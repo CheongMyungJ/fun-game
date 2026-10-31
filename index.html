@@ -410,7 +410,7 @@ const BOSSES={
   angler:{name:'심해 아귀',hp:5200,r:50,spd:56,dmg:26,col:'#7dd3fc'},
   kraken:{name:'크라켄',hp:13000,r:66,spd:34,dmg:30,col:'#ff6b8b'},
 };
-const xpReq=l=>Math.floor(5+(l-1)*4+Math.pow(l-1,2)*.22);
+const xpReq=l=>l<=3?l*3+1:Math.floor(5+(l-1)*4+Math.pow(l-1,2)*.22);
 
 // =====================================================================
 // state
@@ -888,6 +888,7 @@ function updateEB(dt){
 // director
 // =====================================================================
 const EVENTS=[
+  {t:.6,fn:()=>{for(let i=0;i<9;i++){const a=i/9*TAU+.3;mkEnemy('fish',PL.x+Math.cos(a)*rand(230,300),PL.y+Math.sin(a)*rand(230,300))}}},
   {t:40,fn:()=>{ringSpawn('fish',22,330);banner('포위당했다!','틈을 찾아 빠져나가세요','danger')}},
   {t:90,fn:()=>spawnElite('crab')},
   {t:118,fn:()=>{school('needle',28);banner('물고기 떼!','옆으로 피하세요','danger')}},
