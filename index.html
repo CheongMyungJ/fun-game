@@ -127,6 +127,25 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .gi .eqm{position:absolute;right:4px;top:4px;font-size:9px;font-weight:700;background:var(--glow);color:#03121f;border-radius:4px;padding:0 4px;line-height:14px}
 .gi .nw{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--coral);box-shadow:0 0 6px var(--coral)}
 .ginv-empty{grid-column:1/-1;text-align:center;color:var(--mute);font-size:13px;padding:14px 0}
+.cdsum{display:flex;flex-direction:column;gap:6px}
+.cdbar{height:8px;border-radius:4px;background:rgba(134,163,191,.2);overflow:hidden}
+.cdbar i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#c084fc,#ffc857);transform-origin:left}
+.cdsum .t{display:flex;justify-content:space-between;font-family:var(--f-num);font-weight:700}
+.cdsum .t b{color:var(--glow)}
+.cdms{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cdm{padding:8px 6px;border-radius:11px;background:rgba(11,26,46,.88);border:1px solid var(--line);text-align:center;font-size:11.5px;line-height:1.35;min-width:0}
+.cdm b{display:block;font-family:var(--f-num);font-size:14px}
+.cdm.ok{border-color:var(--amber);box-shadow:0 0 14px rgba(255,200,87,.35);color:#fff3cf;animation:shimmer 1.4s infinite}
+.cdm.done{opacity:.5}
+.cdrow{display:grid;grid-template-columns:1fr;gap:6px;padding:10px;border-radius:14px;background:rgba(11,26,46,.88);border:1px solid var(--line)}
+.cdrow.full{border-color:rgba(255,200,87,.6)}
+.cdrow .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}
+.cdrow .h b{font-size:14px}.cdrow .h small{font-size:11px;color:var(--mute);text-align:right}
+.cdrow .h small.on{color:var(--amber)}
+.cdcells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cdcells button{padding:0;aspect-ratio:1;border-radius:11px;min-width:0}
+.cdcells img{width:100%;height:100%;display:block;border-radius:11px}
+.cdslot{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--mute);margin-top:4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--coral);box-shadow:0 0 6px var(--coral);margin-left:6px;vertical-align:middle}
 .gsheet{width:min(400px,100%);background:linear-gradient(180deg,#0f2440,#08172b);border:1px solid #2a5580;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:9px}
 .gsh{display:flex;gap:13px;align-items:center}
@@ -146,11 +165,12 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .gbtns .btn small{display:block;font-family:var(--f-num);font-size:11px;font-weight:700;opacity:.85}
 .gsheet.flash{animation:sflash .6s}
 @keyframes sflash{0%{box-shadow:0 0 0 0 rgba(255,200,87,.9)}100%{box-shadow:0 0 0 30px rgba(255,200,87,0)}}
-.ovgear{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ovgear{display:flex;flex-wrap:wrap;gap:22px 8px;justify-content:center;padding-bottom:16px}
 .ovgear .gi{width:60px}
 .ovgear .gi.rev{animation:flip .45s cubic-bezier(.2,1.5,.4,1)}
 @keyframes flip{0%{transform:rotateY(90deg) scale(.7)}100%{transform:none}}
 .ovgear .gi.hot img{box-shadow:0 0 22px var(--hc,#ffc857)}
+.ovgear .gi .sv.cd{color:var(--amber);font-weight:700}
 .ovgear .gi .sv{position:absolute;left:0;right:0;bottom:-15px;font-size:9.5px;color:var(--mute);text-align:center}
 #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 130px);text-align:center;color:var(--ink);font-weight:600;font-size:16px;
   text-shadow:0 2px 8px #000;pointer-events:none;transition:opacity .6s;padding:0 16px}
@@ -298,7 +318,7 @@ h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;text-ali
     <div class="depths" id="depthSel"></div>
     <button class="btn primary" id="playBtn">잠수 시작</button>
     <div class="row"><button class="btn" id="gearBtn">장비</button><button class="btn" id="shopBtn">영구 강화</button></div>
-    <div class="row"><button class="btn" id="achBtn">도전 과제</button><button class="btn" id="setBtn">설정</button></div>
+    <div class="row"><button class="btn" id="codexBtn">도감</button><button class="btn" id="achBtn">도전 과제</button><button class="btn" id="setBtn">설정</button></div>
     <div class="best" id="bestLine"></div>
   </div>
 </div>
@@ -323,6 +343,19 @@ h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;text-ali
     <div class="ginv" id="gInv"></div>
     <div class="best">장비는 런 중 강적·보스·황금 물고기가 떨어뜨려요. 깊은 심도일수록 좋은 등급이 나옵니다.<br>같은 부위·같은 등급 3개를 합성하면 한 단계 위 등급이 돼요.</div>
     <button class="btn" id="gBack">돌아가기</button>
+  </div>
+</div>
+
+<div id="codex" class="screen dim" hidden>
+  <div class="col">
+    <h2>장비 도감</h2>
+    <div class="cdsum"><div class="t"><span>수집</span><span><b id="cdCount">0</b> / 50</span></div><div class="cdbar"><i id="cdFill"></i></div></div>
+    <div class="gbonus" id="cdBonus"></div>
+    <div class="lbl">수집 보상 · 눌러서 받기</div>
+    <div class="cdms" id="cdMs"></div>
+    <div id="cdList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="best">새 칸을 등록할 때마다 최대 체력 +1. 한 장비의 다섯 등급을 모두 모으면 완성 보너스가 영구 적용돼요.</div>
+    <button class="btn" id="cdBack">돌아가기</button>
   </div>
 </div>
 
@@ -419,7 +452,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 // =====================================================================
 const SAVE_KEY='deepglow.save.v1';
 const DEFAULT_SAVE={gold:0,meta:{},chars:{lumi:true},sel:'lumi',depth:1,depthMax:1,best:{},runs:0,wins:0,
-  opt:{sfx:true,music:true,vib:true,nums:true},ach:{},seenPick:{},inv:[],eq:{},shards:0,nextId:1,gearInit:false,gearSeen:true,tut:false,totalKills:0,seenEvo:false};
+  opt:{sfx:true,music:true,vib:true,nums:true},ach:{},seenPick:{},inv:[],eq:{},shards:0,nextId:1,gearInit:false,gearSeen:true,codex:{},codexClaim:{},tut:false,totalKills:0,seenEvo:false};
 function loadSave(){
   try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const s=JSON.parse(raw);const d=clone(DEFAULT_SAVE);
     for(const k in s){if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))Object.assign(d[k],s[k]);else d[k]=s[k]}return d}}catch(e){}
@@ -511,7 +544,16 @@ function rollRar(d,bump){
   let s=0;for(const x of w)s+=x;let r=Math.random()*s,k=0;for(;k<4;k++){r-=w[k];if(r<=0)break}
   if(bump&&Math.random()<bump)k=Math.min(4,k+1);return k;
 }
-function newItem(b,r){save.nextId=(save.nextId||1)+1;return{id:save.nextId,b,r,l:1,g:0,isNew:true}}
+function newItem(b,r){save.nextId=(save.nextId||1)+1;const it={id:save.nextId,b,r,l:1,g:0,isNew:true};if(markCodex(b,r))it.cdNew=true;return it}
+const CODEX_B={crystal:['dmg',2],pearlcore:['dmg',2],coil:['dmg',2],conch:['hp',10],coral:['hp',10],silverfin:['spd',2],current:['spd',2],scale:['gold',5],eye:['xp',4],whale:['ult',5]};
+const CODEX_MS=[[5,200,5],[10,400,10],[20,800,20],[30,1500,30],[40,2500,50],[50,5000,100]];
+const CODEX_N=GEAR_KEYS.length*5;
+function markCodex(b,r){if(SIM||state==='sim')return false;const k=b+':'+r;if(save.codex[k])return false;save.codex[k]=1;return true}
+const codexCount=()=>Object.keys(save.codex).length;
+const codexDone=b=>[0,1,2,3,4].every(r=>save.codex[b+':'+r]);
+function addCodexBonus(g){g.hp+=codexCount();for(const b of GEAR_KEYS)if(codexDone(b)){const c=CODEX_B[b];g[c[0]]+=c[1]}return g}
+function totalStats(){return addCodexBonus(gearStats(equippedItems()))}
+const codexClaimable=()=>CODEX_MS.filter(m=>codexCount()>=m[0]&&!save.codexClaim[m[0]]).length;
 function cn(v){return Math.round(v*(G&&G.gb&&G.gb.leg.current?.7:1))}
 const META=[
   {id:'might',name:'공격력',desc:'모든 피해 +6%',max:5,base:120},
@@ -631,7 +673,7 @@ function newRun(){
     booms:[],chestQ:[],critBooms:[],trail:[],trailT:0,trailTick:0,coilT:2.5,conchT:0,whaleT:0,gearGot:[],hurtBy:{},combo:0,comboT:0,comboNext:80,frenzyT:0,clamT:3,goldT:55,achT:1,newAch:[],
     ev:[],dmgAcc:0,dpsBuf:[],dpsT:2,st:{evos:0,goldfish:0,clams:0,maxCombo:0,frenzies:0,boss:{}},near:[],gemCombo:0,gemComboT:0,deathT:0};
   PL={x:0,y:0,r:13,hp:100,hurtT:0,invT:0,vx:0,vy:0,fx:1,fy:0,trail:0};
-  G.gb=gearStats(SIM_GEAR||equippedItems());G.comboNext=cn(80);
+  G.gb=SIM_GEAR?gearStats(SIM_GEAR):totalStats();G.comboNext=cn(80);
   for(const k in P)delete P[k];
   recalc();PL.hp=P.maxHp;
   addWeapon(CHARS[G.char].start);
@@ -1803,7 +1845,7 @@ function vib(p){if(SIM||!save.opt.vib)return;try{navigator.vibrate&&navigator.vi
 // =====================================================================
 // UI
 // =====================================================================
-const UI={hud:$('#hud'),menu:$('#menu'),shop:$('#shop'),gear:$('#gear'),achs:$('#achs'),settings:$('#settings'),over:$('#over'),lv:$('#lvModal'),chest:$('#chestModal'),pause:$('#pauseModal'),win:$('#winModal')};
+const UI={hud:$('#hud'),menu:$('#menu'),shop:$('#shop'),gear:$('#gear'),codex:$('#codex'),achs:$('#achs'),settings:$('#settings'),over:$('#over'),lv:$('#lvModal'),chest:$('#chestModal'),pause:$('#pauseModal'),win:$('#winModal')};
 let bannerT=null;
 function banner(title,sub,cls){
   if(SIM||!title)return;
@@ -1812,7 +1854,7 @@ function banner(title,sub,cls){
   if(cls)b.classList.add(cls);void b.offsetWidth;b.classList.add('show');clearTimeout(bannerT);bannerT=setTimeout(()=>b.classList.remove('show'),1900);
 }
 function showScreen(name){
-  for(const k of['menu','shop','gear','achs','settings','over'])UI[k].hidden=k!==name;
+  for(const k of['menu','shop','gear','codex','achs','settings','over'])UI[k].hidden=k!==name;
   $('#gearSheet').hidden=true;
 }
 function openModal(type,data){
@@ -1993,7 +2035,7 @@ function renderMenu(){
       else{$('#charInfo').innerHTML='<b>'+ch.name+'</b> 잠금 해제까지 '+(ch.cost-save.gold).toLocaleString()+' 골드가 더 필요해요.'}
     });
     list.appendChild(b)}
-  gearBadge();$('#mPower').textContent=gearPower(gearStats(equippedItems())).toLocaleString();
+  gearBadge();$('#mPower').textContent=gearPower(totalStats()).toLocaleString();cdBadge();
   const an=ACH.filter(a=>save.ach[a.id]).length;$('#achBtn').textContent='도전 과제 '+an+'/'+ACH.length;
   const ch=CHARS[save.sel];$('#charInfo').innerHTML='<b>'+ch.name+'</b> · '+ch.desc+'<br>필살기: '+ch.ultName;
   const ds=$('#depthSel');ds.innerHTML='';
@@ -2037,11 +2079,12 @@ function gearGlyph(g,b){
 }
 function gearIcon(b,r){
   const k=b+r;if(GICON[k])return GICON[k];
-  const c=mkCanvas(120,120),g=c.getContext('2d');g.scale(120/64,120/64);const col=b.startsWith('empty')?'#3b5878':RAR[r].c;
+  const lock=b.startsWith('lock_');if(lock)b=b.slice(5);
+  const c=mkCanvas(120,120),g=c.getContext('2d');g.scale(120/64,120/64);const col=b.startsWith('empty')?'#3b5878':lock?mix(RAR[r].c,'#030914',.6):RAR[r].c;
   const gr=g.createLinearGradient(0,0,0,64);gr.addColorStop(0,mix(col,'#030914',.6));gr.addColorStop(1,mix(col,'#030914',.88));
   rrect(g,2,2,60,60,12);g.fillStyle=gr;g.fill();g.lineWidth=r>=4?3:2;g.strokeStyle=col;g.stroke();
-  if(r>=3&&!b.startsWith('empty')){g.save();rrect(g,2,2,60,60,12);g.clip();const sh=g.createRadialGradient(32,20,2,32,20,40);sh.addColorStop(0,rgba(col,.35));sh.addColorStop(1,rgba(col,0));g.fillStyle=sh;g.fillRect(0,0,64,64);g.restore()}
-  g.translate(32,32);g.strokeStyle='#f4fbff';g.fillStyle='#f4fbff';g.lineWidth=2.6;g.lineCap='round';g.lineJoin='round';g.shadowColor=col;g.shadowBlur=r>=3?9:4;
+  if(r>=3&&!b.startsWith('empty')&&!lock){g.save();rrect(g,2,2,60,60,12);g.clip();const sh=g.createRadialGradient(32,20,2,32,20,40);sh.addColorStop(0,rgba(col,.35));sh.addColorStop(1,rgba(col,0));g.fillStyle=sh;g.fillRect(0,0,64,64);g.restore()}
+  g.translate(32,32);g.strokeStyle=lock?'#24384f':'#f4fbff';g.fillStyle=lock?'#24384f':'#f4fbff';g.lineWidth=2.6;g.lineCap='round';g.lineJoin='round';g.shadowColor=col;g.shadowBlur=lock?0:r>=3?9:4;
   if(b.startsWith('empty')){g.globalAlpha=.6;gearGlyph(g,{core:'crystal',shell:'conch',fins:'silverfin',charm:'scale'}[b.slice(6)])}else gearGlyph(g,b);
   return GICON[k]=c.toDataURL();
 }
@@ -2058,11 +2101,11 @@ function gearTile(it,onClick){
 function mergeFodder(it){return save.inv.filter(x=>x!==it&&x.r===it.r&&GEAR[x.b].slot===GEAR[it.b].slot&&!isEq(x)).sort((a,b)=>a.l-b.l)}
 function doMerge(it,fod){
   for(const f of fod){save.gold+=f.g;save.inv.splice(save.inv.indexOf(f),1)}
-  it.r++;it.isNew=false;return it;
+  it.r++;it.isNew=false;if(markCodex(it.b,it.r))toast('도감 등록 · '+GEAR[it.b].name+' ('+RAR[it.r].n+') · 최대 체력 +1'+(codexDone(it.b)?' · 완성 보너스!':''));return it;
 }
 function renderGear(){
   save.gearSeen=true;
-  const eq=equippedItems(),gb=gearStats(eq);
+  const gb=totalStats();
   $('#gPower').textContent=gearPower(gb).toLocaleString();$('#gGold').textContent=save.gold.toLocaleString();$('#gShard').textContent=save.shards.toLocaleString();
   const sl=$('#gSlots');sl.innerHTML='';
   for(const k in SLOTS){const it=save.inv.find(x=>x.id===save.eq[k]);const b=document.createElement('button');b.className='gslot'+(it?'':' empty');
@@ -2083,7 +2126,7 @@ function renderGear(){
 function mergeGroups(){const out=[];for(const it of save.inv)if(it.r<4&&mergeFodder(it).length>=2)out.push(it);return out}
 let sheetIt=null,salvArm=false;
 function openSheet(it){if(save.inv.indexOf(it)<0){toast('이미 합성되거나 분해된 장비예요');return}sheetIt=it;salvArm=false;it.isNew=false;$('#gearSheet').hidden=false;renderSheet();persist()}
-function closeSheet(){$('#gearSheet').hidden=true;sheetIt=null;if(!UI.gear.hidden)renderGear();else if(state==='over')refreshReveal()}
+function closeSheet(){$('#gearSheet').hidden=true;sheetIt=null;if(!UI.codex.hidden)renderCodex();else if(!UI.gear.hidden)renderGear();else if(state==='over')refreshReveal()}
 function renderSheet(flash){
   const it=sheetIt;if(!it)return;if(save.inv.indexOf(it)<0){closeSheet();return}const D=GEAR[it.b],col=RAR[it.r].c,max=RMAX[it.r];
   const box=$('#gsBody');box.innerHTML='';box.classList.remove('flash');if(flash){void box.offsetWidth;box.classList.add('flash')}
@@ -2131,9 +2174,47 @@ function showGearReveal(items,shards){
     setTimeout(()=>{if(state!=='over')return;const t2=gearTile(it,()=>{if(!it.salv){SFX.click();openSheet(it)}});t2.classList.add('rev');
       if(it.r>=3){t2.classList.add('hot');t2.style.setProperty('--hc',RAR[it.r].c);SFX.rare();vib([20,20,50])}else SFX.chestHit();
       if(it.salv){const sv=document.createElement('span');sv.className='sv';sv.textContent='가득 차서 분해';t2.appendChild(sv)}
+      else if(it.cdNew){const sv=document.createElement('span');sv.className='sv cd';sv.textContent='도감 NEW';t2.appendChild(sv)}
       tile.replaceWith(t2);TILE.set(it,t2)},650+i*420)});
 }
 function refreshReveal(){for(const it of revealItems){const old=TILE.get(it);if(!old||!old.isConnected||it.salv)continue;const gone=save.inv.indexOf(it)<0;const t2=gearTile(it,gone?null:()=>{SFX.click();openSheet(it)});if(gone)t2.style.opacity=.35;old.replaceWith(t2);TILE.set(it,t2)}}
+function renderCodex(){
+  const n=codexCount();$('#cdCount').textContent=n;$('#cdFill').style.transform='scaleX('+n/CODEX_N+')';
+  const parts=['최대 체력 +'+n];for(const b of GEAR_KEYS)if(codexDone(b)){const c=CODEX_B[b];parts.push(fmtStat(c[0],c[1]))}
+  $('#cdBonus').innerHTML='도감 보너스 · <b>'+parts.join(' · ')+'</b>';
+  const ms=$('#cdMs');ms.innerHTML='';
+  for(const m of CODEX_MS){const ok=n>=m[0],cl=!!save.codexClaim[m[0]];const b=document.createElement('button');b.className='cdm'+(ok&&!cl?' ok':'')+(cl?' done':'');
+    b.innerHTML='<b></b><span></span>';b.firstChild.textContent=(cl?'✓ ':'')+m[0]+'칸';b.lastChild.textContent=m[1].toLocaleString()+'G · 조각 '+m[2];
+    b.addEventListener('click',()=>{if(!ok){toast(m[0]+'칸을 모으면 받을 수 있어요');return}if(cl)return;save.codexClaim[m[0]]=1;save.gold+=m[1];save.shards+=m[2];persist();SFX.chest();vib([20,20,40]);toast('도감 보상 · '+m[1].toLocaleString()+'G · 조각 '+m[2]);renderCodex()});ms.appendChild(b)}
+  const list=$('#cdList');list.innerHTML='';
+  for(const sk in SLOTS){const h=document.createElement('div');h.className='cdslot';h.textContent=SLOTS[sk];list.appendChild(h);
+    for(const b of GEAR_KEYS){if(GEAR[b].slot!==sk)continue;const D=GEAR[b],full=codexDone(b),c=CODEX_B[b];
+      const row=document.createElement('div');row.className='cdrow'+(full?' full':'');
+      const hd=document.createElement('div');hd.className='h';hd.innerHTML='<b></b><small></small>';hd.firstChild.textContent=D.name;
+      hd.lastChild.textContent=(full?'완성 · ':'완성 보너스 · ')+fmtStat(c[0],c[1]);if(full)hd.lastChild.className='on';row.appendChild(hd);
+      const cells=document.createElement('div');cells.className='cdcells';
+      for(let r=0;r<5;r++){const got=!!save.codex[b+':'+r];const bt=document.createElement('button');const img=new Image();img.src=gearIcon((got?'':'lock_')+b,r);img.alt=D.name+' '+RAR[r].n;bt.appendChild(img);
+        bt.addEventListener('click',()=>{SFX.click();openCodexEntry(b,r)});cells.appendChild(bt)}
+      row.appendChild(cells);list.appendChild(row)}}
+  persist();
+}
+function openCodexEntry(b,r){
+  const D=GEAR[b],got=!!save.codex[b+':'+r],col=RAR[r].c;sheetIt=null;
+  const box=$('#gsBody');box.innerHTML='';box.classList.remove('flash');$('#gearSheet').hidden=false;
+  const h=document.createElement('div');h.className='gsh';const img=new Image();img.src=gearIcon((got?'':'lock_')+b,r);h.appendChild(img);
+  const tx=document.createElement('div');tx.innerHTML='<div class="nm"></div><div class="rk"></div><div class="lvl"></div>';
+  tx.children[0].textContent=got?D.name:'???';tx.children[0].style.color=col;tx.children[1].textContent=RAR[r].n+' · '+SLOTS[D.slot];tx.children[1].style.color=col;
+  const own=save.inv.filter(x=>x.b===b&&x.r===r).length;tx.children[2].textContent=got?'보유 '+own+'개 · 최대 Lv '+RMAX[r]:'아직 발견하지 못했어요';h.appendChild(tx);box.appendChild(h);
+  const line=(cls,label,text)=>{const d=document.createElement('div');d.className='gline '+cls;d.innerHTML='<small></small><span></span>';d.firstChild.textContent=label;d.lastChild.textContent=text;box.appendChild(d)};
+  const m=D.main[0];line(got?'':'lock','주 능력 (Lv1 → Lv'+RMAX[r]+')',fmtStat(m,gMain({b,r,l:1}))+' → '+fmtStat(m,gMain({b,r,l:RMAX[r]})).replace(STAT_N[m]+' ',''));
+  line(r>=2?'':'lock',r>=2?'보조 능력':'보조 능력 · 희귀 이상',fmtStat(D.sub[0],r>=2?gSub({b,r}):D.sub[1]));
+  line('leg'+(r>=4?'':' lock'),'전설 효과',D.leg);
+  if(!got)line('mg','얻는 법',r===0?'어느 심도에서나 자주 나와요.':r<=2?'드롭되거나, 같은 부위 '+RAR[r-1].n+' 3개를 합성하면 얻을 수 있어요.':'깊은 심도·보스에게서 드물게 나오고, 같은 부위 '+RAR[r-1].n+' 3개를 합성해도 얻을 수 있어요.');
+  const cl=document.createElement('button');cl.className='btn';cl.textContent='닫기';cl.addEventListener('click',()=>{SFX.click();$('#gearSheet').hidden=true});box.appendChild(cl);
+}
+function cdBadge(){const b=$('#codexBtn');b.innerHTML='도감 '+codexCount()+'/'+CODEX_N+(codexClaimable()?'<span class="dot"></span>':'')}
+$('#codexBtn').addEventListener('click',()=>{audioInit();SFX.click();showScreen('codex');renderCodex()});
+$('#cdBack').addEventListener('click',()=>{SFX.click();toMenu()});
 function gearBadge(){const on=!save.gearSeen||save.inv.some(it=>it.isNew);const b=$('#gearBtn');b.innerHTML='장비'+(on?'<span class="dot"></span>':'')}
 function renderSettings(){
   const box=$('#toggles');box.innerHTML='';
@@ -2228,6 +2309,7 @@ window.DG={
 // ---------- boot
 function starterGift(){const a=newItem('crystal',0),b=newItem('conch',0);save.inv.push(a,b);save.eq.core=a.id;save.eq.shell=b.id;save.gearInit=true;save.gearSeen=false;persist()}
 if(!SIM&&!save.gearInit)starterGift();
+if(!SIM){for(const it of save.inv)markCodex(it.b,it.r);persist()}
 resize();
 if(!SIM){toMenu();requestAnimationFrame(frame)}
 })();
