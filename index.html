@@ -476,7 +476,7 @@ const BOSSES={
   angler:{name:'심해 아귀',hp:5200,r:50,spd:56,dmg:26,col:'#7dd3fc'},
   kraken:{name:'크라켄',hp:13000,r:66,spd:34,dmg:30,col:'#ff6b8b'},
 };
-const BOSS_K=.2;
+const BOSS_K=.2,EVO_T=100;
 const xpReq=l=>l<=3?l*3+1:Math.floor(5+(l-1)*4+Math.pow(l-1,2)*.22);
 
 // =====================================================================
@@ -591,8 +591,8 @@ function spawnBoss(kind){
   const scale=G.endless?1+Math.pow(Math.max(0,G.t-450)/60,1.5)*.6:1;
   const dps=G.dpsBuf.length?G.dpsBuf.reduce((a,b)=>a+b,0)/(G.dpsBuf.length*2):0;
   const fight={nautilus:30,angler:34,kraken:27}[kind];
-  const bhp=clamp(dps*BOSS_K*fight,B.hp*.3*G.dHp,B.hp*3.5*G.dHp);ev('bossdps'+Math.round(dps));
-  const e={id:++EID,type:kind,x:p[0],y:p[1],r:B.r,hp:bhp*scale,spd:B.spd,dmg:B.dmg*G.dDmg,xp:60,kx:0,ky:0,flash:0,dead:false,t:0,
+  const bhp=clamp(dps*BOSS_K*fight,B.hp*.3*G.dHp*scale,B.hp*3.5*G.dHp*scale);ev('bossdps'+Math.round(dps));
+  const e={id:++EID,type:kind,x:p[0],y:p[1],r:B.r,hp:bhp,spd:B.spd,dmg:B.dmg*G.dDmg,xp:60,kx:0,ky:0,flash:0,dead:false,t:0,
     ai:'boss',hitT:{},st:'move',stT:2.5,pat:0,fx:1,fy:0,col:B.col,elite:false,boss:true,stun:0,pd2:0,scale:1,big:true,name:B.name,phase2:false,ang:0};
   e.maxHp=e.hp;G.enemies.push(e);G.bigs.push(e);G.bosses.push(e);ev('boss+'+kind);
   banner(B.name,'거대한 그림자가 다가온다','danger');SFX.boss();vib([60,40,120]);G.shake=Math.max(G.shake,10);
@@ -624,7 +624,7 @@ function killEnemy(e){
   if(rr<.032)dropPick('coin',e.x,e.y);
   else if(rr<.040&&PL.hp<P.maxHp*.85)dropPick('heart',e.x,e.y);
   else if(rr<.0415)dropPick('magnet',e.x,e.y);
-  else if(rr<.0435)dropPick('bomb',e.x,e.y);
+  else if(rr<.0435&&G.t>60)dropPick('bomb',e.x,e.y);
   if(e.elite){dropPick('chest',e.x,e.y);dropPick('heart',e.x+20,e.y+10);for(let i=0;i<6;i++)dropPick('coin',e.x+rand(-30,30),e.y+rand(-30,30));G.shake=Math.max(G.shake,6);SFX.boom()}
   burst(e.x,e.y,e.col,e.elite?26:7,e.elite?260:150);
   SFX.kill();
@@ -878,8 +878,8 @@ function updateEnemies(dt){
         break;
       case 'flee':{
         e.life-=dt;e.stT-=dt;if(e.stT<=0){e.stT=rand(1.6,3);e.dir=-(e.dir||1)}
-        const ra=d<150?1.5:d>290?-.8:.2,tg=e.dir||1;mx=-nx*ra-ny*tg;my=-ny*ra+nx*tg;const l=Math.hypot(mx,my)||1;mx/=l;my/=l;
-        if(d<150)sp*=1.35;
+        const OR=Math.min(VW,VH)*.36,ra=d<OR*.55?1.5:d>OR?-.8:.2,tg=e.dir||1;mx=-nx*ra-ny*tg;my=-ny*ra+nx*tg;const l=Math.hypot(mx,my)||1;mx/=l;my/=l;
+        if(d<OR*.55)sp*=1.35;
         if(e.life<=0||d>1400){e.dead=true;ev('gold-');burst(e.x,e.y,'#ffd166',14,160);toast('황금 물고기가 달아났다…')}
         if(!SIM&&Math.random()<dt*20)G.parts.push({x:e.x,y:e.y,vx:rand(-20,20),vy:rand(-20,20),life:.5,max:.5,col:'#ffd166',sz:2,dead:false});
         break}
@@ -1085,19 +1085,19 @@ function collect(p){
 function genOptions(n,forChest){
   const pool=[];
   const ownW=id=>G.weapons.find(w=>w.id===id);
-  for(const w of G.weapons)if(!w.evo&&w.lvl>=5&&G.passives[WEAP[w.id].evoNeed])pool.push({kind:'evo',id:w.id,wt:1000});
+  if(G.t>=EVO_T)for(const w of G.weapons)if(!w.evo&&w.lvl>=5&&G.passives[WEAP[w.id].evoNeed])pool.push({kind:'evo',id:w.id,wt:1000});
   for(const w of G.weapons)if(!w.evo&&w.lvl<5)pool.push({kind:'wup',id:w.id,wt:10+(G.passives[WEAP[w.id].evoNeed]?3:0)});
   if(G.weapons.length<6)for(const id in WEAP)if(!ownW(id))pool.push({kind:'wnew',id,wt:G.weapons.length<3?9:5});
   for(const id in G.passives)if(G.passives[id]<5)pool.push({kind:'pup',id,wt:7+(EVO_OF[id]&&ownW(EVO_OF[id])?3:0)});
   if(Object.keys(G.passives).length<6)for(const id in PASS)if(!G.passives[id])pool.push({kind:'pnew',id,wt:5+(EVO_OF[id]&&ownW(EVO_OF[id])?4:0)});
-  const wups=pool.filter(o=>o.kind==='wup');
+  const wups=pool.filter(o=>o.kind==='wup'||o.kind==='wnew');
   const out=[];
   while(out.length<n&&pool.length){
     let s=0;for(const o of pool)s+=o.wt;let r=Math.random()*s,idx=0;
     for(;idx<pool.length;idx++){r-=pool[idx].wt;if(r<=0)break}
     idx=Math.min(idx,pool.length-1);out.push(pool[idx]);pool.splice(idx,1);
   }
-  if(!forChest&&wups.length&&out.length>=n&&!out.some(o=>o.kind==='wup'||o.kind==='evo'))out[out.length-1]=wups[Math.random()*wups.length|0];
+  if(!forChest&&wups.length&&out.length>=n&&!out.some(o=>o.kind==='wup'||o.kind==='wnew'||o.kind==='evo'))out[out.length-1]=wups[Math.random()*wups.length|0];
   if(!forChest){
     for(const o of out){const cur=o.kind==='wup'?G.weapons.find(w=>w.id===o.id).lvl:o.kind==='pup'?G.passives[o.id]:o.kind==='wnew'||o.kind==='pnew'?0:-9;
       if(cur>=0&&cur+2<=5&&Math.random()<.06)o.n=2}
@@ -1110,7 +1110,7 @@ function optInfo(o){
     const need=PASS[D.evoNeed].name;
     if(o.n===2)return{name:D.name,lv:l===1?'Lv 2로 시작':'Lv '+(l-1)+' → '+(l+1),desc:D.desc[l-1]+' · '+D.desc[l],icon:'w_'+o.id,rare:true,tag:l===1?'NEW · 희귀':'희귀 ×2',hint:l+1===5&&!G.passives[D.evoNeed]?'진화 조건: '+need+' 보유':null};
     return{name:D.name,lv:'Lv '+l,desc:D.desc[l-1],icon:'w_'+o.id,tag:o.kind==='wnew'?'NEW':null,
-      hint:l===5?(G.passives[D.evoNeed]?'최대 레벨! 다음에 진화 가능':'진화 조건: '+need+' 보유'):(o.kind==='wnew'?'진화 짝: '+need:null)}}
+      hint:l===5?(G.passives[D.evoNeed]?(G.t<EVO_T?'최대 레벨! 1:40부터 진화 가능':'최대 레벨! 다음에 진화 가능'):'진화 조건: '+need+' 보유'):(o.kind==='wnew'?'진화 짝: '+need:null)}}
   if(o.kind==='pup'||o.kind==='pnew'){const D=PASS[o.id];const l=(G.passives[o.id]||0)+1;const ew=EVO_OF[o.id];
     if(o.n===2)return{name:D.name,lv:l===1?'Lv 2로 시작':'Lv '+(l-1)+' → '+(l+1),desc:D.desc+' (두 단계)',icon:'p_'+o.id,pas:true,rare:true,tag:l===1?'NEW · 희귀':'희귀 ×2',hint:ew&&G.weapons.find(w=>w.id===ew&&!w.evo)?WEAP[ew].name+' 진화 재료':null};
     return{name:D.name,lv:'Lv '+l,desc:D.desc,icon:'p_'+o.id,pas:true,tag:o.kind==='pnew'?'NEW':null,
@@ -1732,7 +1732,7 @@ function showChest(d){
   $('#chestTitle').textContent=d.got.some(o=>o.kind==='evo')?'진화의 상자!':d.big?'거대한 보물 상자':'보물 상자';
   const box=$('#chestList');box.innerHTML='';
   const pool=[...Object.keys(WEAP).map(k=>'w_'+k),...Object.keys(PASS).map(k=>'p_'+k)];
-  const items=d.got.map(o=>{const info=optInfo(o);if(o.kind!=='evo'){info.lv='Lv '+o.lvAfter;info.tag=o.kind.endsWith('new')?'NEW':null;info.hint=null}return info});
+  const items=d.got.map(o=>{const info=optInfo(o);if(o.kind!=='evo'){info.lv='Lv '+o.lvAfter;if(o.kind[0]==='w')info.desc=WEAP[o.id].desc[o.lvAfter-1];info.tag=o.kind.endsWith('new')?'NEW':null;info.hint=null}return info});
   items.push({name:'금화',lv:'',desc:'골드 +'+d.gold,icon:'gold'});
   const ok=$('#chestOk');ok.disabled=true;
   items.forEach((info,i)=>{const el=cardEl(info);box.appendChild(el);const img=el.querySelector('img');

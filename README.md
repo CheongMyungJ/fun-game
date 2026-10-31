@@ -38,3 +38,5 @@
 - 밸런스 시뮬레이션: `node tools/batch.js '{"secs":700}' 20` — 헤드리스 봇이 수십 판을 빠르게 돌려 승률/생존 시간을 냅니다.
   옵션: `policy`(`smart`|`random`), `char`(`lumi`|`pearl`|`volt`), `depth`(1~5), `meta`(영구 강화 레벨).
 - `tools/uiflow.js`, `tools/perf.js`: 화면 흐름 스크린샷, 프레임 측정.
+- `tools/pacing.js`: 레벨 업 간격, 보스전 길이, 첫 진화 시점, 황금 물고기 포획률 등 템포 지표.
+- `tools/playserver.js`: 플레이테스트 서버. 브라우저를 띄워 두고 `DG.play(x,y,초)`로 한 걸음씩 직접 조작하며 스크린샷을 확인합니다.

@@ -1,7 +1,7 @@
 // Walks through UI screens and screenshots each: node tools/uiflow.js outdir [w h]
 const {chromium}=require('playwright');const path=require('path');
 (async()=>{
-  const out=process.argv[2];const w=+(process.argv[3]||390),h=+(process.argv[4]||844);
+  const out=process.argv[2]||'/tmp';const w=+(process.argv[3]||390),h=+(process.argv[4]||844);
   const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:2,hasTouch:true,isMobile:true});
   const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await p.goto('file://'+path.join(__dirname,'..','index.html'));await p.waitForTimeout(600);
