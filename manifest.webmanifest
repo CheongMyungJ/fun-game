@@ -1,0 +1,10 @@
+{
+  "name": "심연의 빛 (Deep Glow)",
+  "short_name": "심연의 빛",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#030914",
+  "theme_color": "#030914",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

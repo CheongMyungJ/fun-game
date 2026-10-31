@@ -171,7 +171,7 @@ h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;text-ali
 .res .g b{color:var(--amber)}
 .newbest{font-family:var(--f-num);font-weight:700;color:var(--amber);font-size:12px;letter-spacing:.1em;text-align:center}
 .dmg{display:flex;flex-direction:column;gap:6px}
-.dmg div{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;font-size:12.5px}
+.dmg>div{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;font-size:12.5px}
 .dmg img{width:30px;height:30px;border-radius:7px}
 .dmg .bar{height:8px;border-radius:4px;background:rgba(134,163,191,.15);overflow:hidden;position:relative}
 .dmg .bar i{position:absolute;inset:0;transform-origin:left;background:var(--glow)}
@@ -325,20 +325,20 @@ const CHARS={
     ult:'flash',ultName:'섬광 폭발',cost:0,desc:'균형 잡힌 빛의 정령. <b>빛줄기</b>로 시작합니다.'},
   pearl:{name:'펄',title:'진주 수호자',hp:150,spd:135,armor:1,regen:.4,crit:0,start:'pearl',col:'#ffb3d1',core:'#fff0f6',
     ult:'fortress',ultName:'진주 요새',cost:700,desc:'단단하지만 느립니다. <b>공전 진주</b>로 시작, 방어 +1.'},
-  volt:{name:'볼트',title:'번개 장어',hp:80,spd:168,armor:0,regen:0,crit:.18,start:'eel',col:'#ffe066',core:'#fffbe6',
-    ult:'storm',ultName:'뇌우',cost:1500,desc:'빠르고 연약합니다. <b>연쇄 번개</b>로 시작, 치명타 +18%.'},
+  volt:{name:'볼트',title:'번개 장어',hp:75,spd:160,armor:0,regen:0,crit:.12,start:'eel',col:'#ffe066',core:'#fffbe6',
+    ult:'storm',ultName:'뇌우',cost:1500,desc:'빠르고 연약합니다. <b>연쇄 번개</b>로 시작, 치명타 +12%.'},
 };
 // weapon level tables (index = level-1); E = evolved
 const WEAP={
   shard:{name:'빛줄기',col:'#a8fcff',evoNeed:'overclock',evoName:'프리즘 폭풍',evoDesc:'빛줄기가 폭풍처럼 쏟아지며 3회 관통합니다.',
     desc:['가장 가까운 적에게 빛의 파편을 발사','파편 +1','피해 +40%','파편 +1 · 관통 +1','공격 주기 -25% · 피해 +30%'],
-    L:{cd:[.8,.8,.8,.8,.6],n:[1,2,2,3,3],dmg:[10,10,14,14,18],pierce:[1,1,1,2,2]},E:{cd:.09,n:1,dmg:16,pierce:3}},
+    L:{cd:[.8,.8,.8,.8,.6],n:[1,2,2,3,3],dmg:[12,12,16,16,20],pierce:[1,1,1,2,2]},E:{cd:.09,n:1,dmg:16,pierce:3}},
   pearl:{name:'공전 진주',col:'#ffd1e6',evoNeed:'field',evoName:'진주 은하',evoDesc:'진주 고리가 두 겹으로 늘어나 반대로 회전합니다.',
     desc:['주위를 도는 진주가 닿는 적을 밀쳐냄','진주 +1','피해 +40% · 반경 증가','진주 +1','진주 +1 · 피해 +30% · 회전 가속'],
     L:{n:[2,3,3,4,5],dmg:[9,9,13,13,17],R:[62,62,72,72,80],spin:[3,3,3.2,3.2,3.9]},E:{n:5,dmg:24,R:84,spin:4}},
   eel:{name:'연쇄 번개',col:'#fff07a',evoNeed:'crit',evoName:'천둥 심판',evoDesc:'낙뢰가 4갈래로 떨어지고 8번 전이하며 적을 기절시킵니다.',
     desc:['무작위 적에게 낙뢰, 주변으로 전이','전이 +1','낙뢰 +1','피해 +40%','낙뢰 +1 · 전이 +2'],
-    L:{cd:[1.4,1.4,1.4,1.4,1.25],s:[1,1,2,2,3],ch:[3,4,4,4,6],dmg:[15,15,15,21,24]},E:{cd:.75,s:4,ch:8,dmg:30}},
+    L:{cd:[1.4,1.4,1.4,1.4,1.25],s:[1,1,2,2,3],ch:[3,4,4,4,6],dmg:[13,13,13,18,21]},E:{cd:.75,s:4,ch:8,dmg:26}},
   pulse:{name:'맥동',col:'#9be7ff',evoNeed:'armor',evoName:'해일',evoDesc:'거대한 해일이 적을 쓸어내고 적 탄환을 지웁니다.',
     desc:['주기적으로 충격파를 방출해 밀쳐냄','피해 +30%','범위 +20%','공격 주기 -20%','피해 +30% · 범위 +15%'],
     L:{cd:[2.4,2.4,2.4,1.9,1.9],R:[110,110,132,132,152],dmg:[14,18,18,18,24]},E:{cd:1.15,R:225,dmg:38}},
@@ -392,25 +392,25 @@ const ETYPES={
 };
 // time -> spawn table
 const WAVES=[
-  [20, 1.5, 22, {fish:1}],
-  [45, 2.2, 36, {fish:4,needle:1}],
-  [75, 2.8, 50, {fish:4,needle:2,crab:.6}],
-  [110,3.4, 66, {fish:3,needle:2,crab:1,squid:.8}],
-  [150,4.0, 84, {fish:3,needle:2,crab:1,squid:1,puffer:.6}],
-  [190,4.6, 100,{fish:2,needle:2,crab:1.2,squid:1,puffer:.8,blob:1.2}],
-  [240,5.4, 125,{fish:2,needle:2,crab:1.4,squid:1.1,puffer:1,blob:1.4,shark:.9}],
-  [300,6.4, 150,{fish:2,needle:2.5,crab:1.6,squid:1.2,puffer:1,blob:1.4,shark:1.3}],
-  [360,7.6, 180,{fish:1.5,needle:2.5,crab:2,squid:1.3,puffer:1.2,blob:1.6,shark:1.6}],
-  [420,8.8, 210,{fish:1.5,needle:3,crab:2.2,squid:1.4,puffer:1.3,blob:1.8,shark:2}],
-  [1e9,10,  240,{fish:1.5,needle:3,crab:2.4,squid:1.5,puffer:1.4,blob:2,shark:2.2}],
+  [20, 2.4, 28, {fish:1}],
+  [45, 3.2, 42, {fish:4,needle:1}],
+  [75, 3.8, 58, {fish:4,needle:2,crab:.6}],
+  [110,4.4, 76, {fish:4,needle:2,crab:1,squid:.6}],
+  [150,5.0, 95, {fish:3,needle:2,crab:1,squid:.8,puffer:.5}],
+  [190,5.6, 115,{fish:3,needle:2,crab:1.2,squid:.8,puffer:.7,blob:1.2}],
+  [240,6.4, 140,{fish:2,needle:2,crab:1.4,squid:.9,puffer:.8,blob:1.4,shark:.9}],
+  [300,7.4, 170,{fish:2,needle:2.5,crab:1.6,squid:1,puffer:.9,blob:1.4,shark:1.3}],
+  [360,8.6, 200,{fish:1.5,needle:2.5,crab:2,squid:1.1,puffer:1,blob:1.6,shark:1.6}],
+  [420,9.8, 230,{fish:1.5,needle:3,crab:2.2,squid:1.2,puffer:1.1,blob:1.8,shark:2}],
+  [1e9,11,  260,{fish:1.5,needle:3,crab:2.4,squid:1.5,puffer:1.4,blob:2,shark:2.2}],
 ];
 const BOSS_T=[150,300,450];
 const BOSSES={
-  nautilus:{name:'대왕 앵무조개',hp:2600,r:44,spd:48,dmg:22,col:'#ffb86b'},
-  angler:{name:'심해 아귀',hp:7000,r:50,spd:56,dmg:26,col:'#7dd3fc'},
-  kraken:{name:'크라켄',hp:19000,r:66,spd:34,dmg:30,col:'#ff6b8b'},
+  nautilus:{name:'대왕 앵무조개',hp:1800,r:44,spd:48,dmg:22,col:'#ffb86b'},
+  angler:{name:'심해 아귀',hp:5200,r:50,spd:56,dmg:26,col:'#7dd3fc'},
+  kraken:{name:'크라켄',hp:13000,r:66,spd:34,dmg:30,col:'#ff6b8b'},
 };
-const xpReq=l=>Math.floor(5+(l-1)*6+Math.pow(l-1,2)*.32);
+const xpReq=l=>Math.floor(5+(l-1)*4+Math.pow(l-1,2)*.22);
 
 // =====================================================================
 // state
@@ -422,7 +422,7 @@ const INPUT={x:0,y:0,active:false,ox:0,oy:0,cx:0,cy:0,id:null};
 const KEYS={};
 let W=0,H=0,DPR=1,SCALE=1,VW=0,VH=0;
 const cam={x:0,y:0};
-let BOT=false, BOTPOLICY='smart';
+let BOT=false, BOTPOLICY='smart', AUTOPICK=false;
 
 function lvP(id){return G.passives[id]||0}
 function recalc(){
@@ -436,14 +436,14 @@ function recalc(){
   P.amount=Math.ceil(lvP('multi')/2);
   P.armor=c.armor+(m.armor||0)+lvP('armor');
   P.regen=c.regen+(m.regen||0)*.15+lvP('vital')*.25;
-  P.magnet=62*(1+(m.magnet||0)*.15+lvP('magnet')*.3);
+  P.magnet=80*(1+(m.magnet||0)*.15+lvP('magnet')*.3);
   P.crit=c.crit+lvP('crit')*.07;
   P.xp=1+(m.xp||0)*.06+lvP('growth')*.12;
   P.gold=(1+(m.gold||0)*.1)*G.dGold;
   if(PL&&oldMax&&P.maxHp>oldMax)PL.hp+=P.maxHp-oldMax;
 }
-const hpMul=()=>1+Math.pow(G.t/60,1.32)*.42+(G.endless?Math.pow(Math.max(0,G.t-450)/60,1.6)*.5:0);
-const dmgMul=()=>1+G.t/250;
+const hpMul=()=>1+Math.pow(G.t/60,1.4)*.5+(G.endless?Math.pow(Math.max(0,G.t-450)/60,1.6)*.5:0);
+const dmgMul=()=>1+G.t/190;
 
 function newRun(){
   const d=save.depth;
@@ -452,7 +452,7 @@ function newRun(){
     ultK:0,ultNeed:110,ultUses:0,ultT:0,ultType:CHARS[save.sel].ult,rerolls:1+(save.meta.reroll||0),revives:save.meta.revive||0,
     paused:false,over:false,timeScale:1,slowT:0,shake:0,hurtFlash:0,whiteFlash:0,bosses:[],won:false,endless:false,dmgBy:{},
     ovGem:null,nextElite:0,nextBossE:0,dHp:1+.5*(d-1),dDmg:1+.22*(d-1),dSpd:1+.05*(d-1),dGold:1+.5*(d-1),modal:null,chests:0,
-    booms:[],near:[],gemCombo:0,gemComboT:0,deathT:0};
+    booms:[],hurtBy:{},near:[],gemCombo:0,gemComboT:0,deathT:0};
   PL={x:0,y:0,r:13,hp:100,hurtT:0,invT:0,vx:0,vy:0,fx:1,fy:0,trail:0};
   for(const k in P)delete P[k];
   recalc();PL.hp=P.maxHp;
@@ -687,7 +687,7 @@ function explode(x,y,R,dmg,src,col,hurtsPlayer){
   const cand=query(x,y,R+26);
   for(const e of cand){if(e.dead)continue;const dx=e.x-x,dy=e.y-y,d=Math.hypot(dx,dy);
     if(d<R+e.r){if(src==='puffer'){e.hp-=dmg;e.flash=.09;if(e.hp<=0)killEnemy(e)}else hitEnemy(e,dmg,src,160,dx/(d||1),dy/(d||1))}}
-  if(hurtsPlayer){const d=Math.hypot(PL.x-x,PL.y-y);if(d<R+PL.r)hurtPlayer(hurtsPlayer)}
+  if(hurtsPlayer){const d=Math.hypot(PL.x-x,PL.y-y);if(d<R+PL.r)hurtPlayer(hurtsPlayer,'pufferBoom')}
   G.fx.push({k:'boom',x,y,R,life:.32,max:.32,col});
   if(!SIM)burst(x,y,col,6,R*3);
   SFX.boom();
@@ -749,9 +749,9 @@ function updateMines(dt){
 // =====================================================================
 // enemy AI
 // =====================================================================
-function hurtPlayer(dmg){
+function hurtPlayer(dmg,src){
   if(PL.hurtT>0||PL.invT>0||G.over)return;
-  dmg=Math.max(1,dmg-P.armor);PL.hp-=dmg;PL.hurtT=.5;
+  dmg=Math.max(1,dmg-P.armor);PL.hp-=dmg;PL.hurtT=src==='boss'?.9:.5;G.hurtBy[src||'?']=(G.hurtBy[src||'?']||0)+Math.round(dmg);
   G.shake=Math.max(G.shake,7);G.hurtFlash=.35;SFX.hurt();vib(35);
   if(PL.hp<=0){
     if(G.revives>0){G.revives--;PL.hp=P.maxHp*.6;PL.invT=2.5;
@@ -786,13 +786,13 @@ function updateEnemies(dt){
       case 'shark':
         e.stT-=dt;
         if(e.st===''){if(e.stT<=0&&d<330){e.st='aim';e.stT=.65;e.ax=nx;e.ay=ny}}
-        else if(e.st==='aim'){sp=0;e.ax=nx;e.ay=ny;e.fx=nx;e.fy=ny;if(e.stT<=0){e.st='dash';e.stT=.55}}
+        else if(e.st==='aim'){sp=0;if(e.stT>.3){e.ax=nx;e.ay=ny;e.fx=nx;e.fy=ny}if(e.stT<=0){e.st='dash';e.stT=.55}}
         else if(e.st==='dash'){mx=e.ax;my=e.ay;sp=430;if(e.stT<=0){e.st='';e.stT=rand(2.2,3.6)}}
         break;
       case 'puffer':
-        if(e.st===''){if(d<78){e.st='inf';e.stT=.85}}
-        else{sp=0;e.stT-=dt;e.scale=1+(.85-e.stT)/.85*.7;
-          if(e.stT<=0){e.dead=true;G.kills++;dropGem(e.x,e.y,e.xp);explode(e.x,e.y,74,40*hpMul(),'puffer','#fde047',e.dmg);G.shake=Math.max(G.shake,5)}}
+        if(e.st===''){if(d<72){e.st='inf';e.stT=1.05}}
+        else{sp=0;e.stT-=dt;e.scale=1+(1.05-e.stT)/1.05*.8;
+          if(e.stT<=0){e.dead=true;G.kills++;dropGem(e.x,e.y,e.xp);explode(e.x,e.y,66,40*hpMul(),'puffer','#fde047',e.dmg*.8);G.shake=Math.max(G.shake,5)}}
         break;
       case 'boss':bossAI(e,dt,d,nx,ny);mx=e.mx;my=e.my;sp=e.msp;break;
     }
@@ -805,7 +805,7 @@ function updateEnemies(dt){
     const kd=Math.min(1,dt*9);e.kx-=e.kx*kd;e.ky-=e.ky*kd;
     // contact
     const rs=e.r*(e.scale||1)+PL.r-3;
-    if(d<rs)hurtPlayer(e.dmg);
+    if(d<rs)hurtPlayer(e.dmg,e.boss?'boss':e.type);
     // relocate stragglers
     if(!e.boss&&e.ai!=='school'&&(Math.abs(dx)>farX||Math.abs(dy)>farY)){
       if(e.elite){const p=edgePoint(20);e.x=p[0];e.y=p[1]}
@@ -850,7 +850,7 @@ function bossAI(e,dt,d,nx,ny){
       endPat(e,1.4);break}
     case 'charge':case 'dash':
       if(e.sub===0){e.sub=1;e.subT=.85*fast;e.ax=nx;e.ay=ny;e.tele=true}
-      if(e.sub===1){e.msp=0;e.ax=nx;e.ay=ny;if(e.subT<=0){e.sub=2;e.subT=.6;e.tele=false;SFX.dash()}}
+      if(e.sub===1){e.msp=0;if(e.subT>.35){e.ax=nx;e.ay=ny}if(e.subT<=0){e.sub=2;e.subT=.6;e.tele=false;SFX.dash()}}
       else if(e.sub===2){e.mx=e.ax;e.my=e.ay;e.msp=520;if(e.subT<=0){e.dashes=(e.dashes||0)+1;
         if(e.st==='dash'&&e.dashes<3){e.sub=0}else{e.dashes=0;endPat(e,1.4)}}}
       break;
@@ -878,9 +878,9 @@ function bossAI(e,dt,d,nx,ny){
 function endPat(e,t){e.st='move';e.stT=t*(e.phase2?.7:1);e.tele=false}
 function updateEB(dt){
   for(const b of G.eb){if(b.dead)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0){b.dead=true;continue}
-    const dx=b.x-PL.x,dy=b.y-PL.y,rs=b.r+PL.r*.7;if(dx*dx+dy*dy<rs*rs){b.dead=true;hurtPlayer(b.dmg)}}
+    const dx=b.x-PL.x,dy=b.y-PL.y,rs=b.r+PL.r*.7;if(dx*dx+dy*dy<rs*rs){b.dead=true;hurtPlayer(b.dmg,'bullet')}}
   for(const h of G.hz){if(h.dead)continue;h.t+=dt;if(h.t>=h.warn){h.dead=true;
-    if(Math.hypot(PL.x-h.x,PL.y-h.y)<h.r+PL.r*.5)hurtPlayer(h.dmg);
+    if(Math.hypot(PL.x-h.x,PL.y-h.y)<h.r+PL.r*.5)hurtPlayer(h.dmg,'hazard');
     G.fx.push({k:'boom',x:h.x,y:h.y,R:h.r,life:.3,max:.3,col:'#ff6b8b'});if(!SIM)burst(h.x,h.y,'#ff6b8b',8,200);SFX.boom()}}
 }
 
@@ -1122,8 +1122,10 @@ function botInput(){
   for(const e of near){if(e.dead)continue;const dx=PL.x-e.x,dy=PL.y-e.y,d=Math.max(4,Math.hypot(dx,dy)-e.r);if(d>220)continue;
     const w=(e.boss?3:e.elite?2:1)*Math.pow(48/d,2)*(e.st==='aim'||e.st==='inf'?3:1);fx+=dx/(d+e.r)*w;fy+=dy/(d+e.r)*w}
   for(const b of G.eb){const dx=PL.x-b.x,dy=PL.y-b.y,d=Math.max(4,Math.hypot(dx,dy));if(d>140)continue;
-    const vl=Math.hypot(b.vx,b.vy)||1;const towards=-(dx*b.vx+dy*b.vy)/(d*vl);if(towards>-.2){const w=Math.pow(60/d,2)*2;
+    const vl=Math.hypot(b.vx,b.vy)||1;const towards=(dx*b.vx+dy*b.vy)/(d*vl);if(towards>.3){const w=Math.pow(60/d,2)*2;
       const px=-b.vy/vl,py=b.vx/vl;const s=(dx*px+dy*py)>=0?1:-1;fx+=(px*s+dx/d*.3)*w;fy+=(py*s+dy/d*.3)*w}}
+  for(const e of G.bosses){if((e.tele||(e.st==='aim'))&&e.ax!==undefined){const dx=PL.x-e.x,dy=PL.y-e.y;const s=(dx*-e.ay+dy*e.ax)>=0?1:-1;fx+=-e.ay*s*6;fy+=e.ax*s*6}}
+  for(const e of G.near){if(e.st!=='aim'||e.ai!=='shark')continue;if(e.pd2>300*300)break;const dx=PL.x-e.x,dy=PL.y-e.y;const s=(dx*-e.ay+dy*e.ax)>=0?1:-1;fx+=-e.ay*s*3;fy+=e.ax*s*3}
   for(const h of G.hz){const dx=PL.x-h.x,dy=PL.y-h.y,d=Math.hypot(dx,dy)||1;if(d<h.r+30){fx+=dx/d*8;fy+=dy/d*8}}
   const threat=Math.hypot(fx,fy);
   let tgt=null,bd=1e12;
@@ -1519,7 +1521,7 @@ function showScreen(name){
   for(const k of['menu','shop','settings','over'])UI[k].hidden=k!==name;
 }
 function openModal(type,data){
-  if(SIM){
+  if(SIM||AUTOPICK){
     if(type==='level'){while(G.pending>0){G.pending--;applyOpt(botPick(genOptions(3)))}}
     else if(type==='win'){G.endless=true;G.nextElite=G.t+30;G.nextBossE=G.t+100;if(window.__DG_SIM_STOPWIN)G.ended=true}
     return;
@@ -1566,7 +1568,7 @@ function openChest(big){
   for(let i=0;i<n;i++){const o=genOptions(1,true)[0];if(!o)break;applyOpt(o);got.push(o)}
   const gold=Math.round(randi(12,24)*(big?3:1));G.gold+=gold;
   SFX.chest();vib([30,30,30]);
-  if(SIM)return;
+  if(SIM||AUTOPICK)return;
   openModal('chest',{got,gold,big});
 }
 function showChest(d){
@@ -1725,21 +1727,21 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 // ---------- loop
-const STEP=1/60;let acc=0,last=performance.now(),hudT=0;
+const PERF={step:0,render:0};const STEP=1/60;let acc=0,last=performance.now(),hudT=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.1,(now-last)/1000);last=now;
   if(state==='play'&&G&&!G.paused){
     if(G.slowT>0){G.slowT-=dt;dt*=.3}
-    acc+=dt;let n=0;while(acc>=STEP&&n<4){step(STEP);acc-=STEP;n++}if(n>=4)acc=0;
+    const t0=performance.now();acc+=dt;let n=0;while(acc>=STEP&&n<4){step(STEP);acc-=STEP;n++}if(n>=4)acc=0;PERF.step=PERF.step*.9+(performance.now()-t0)*.1;
   }
-  render(now);
+  const t1=performance.now();render(now);PERF.render=PERF.render*.9+(performance.now()-t1)*.1;
   hudT-=dt;if(state==='play'&&hudT<=0){hudT=.08;updateHUD()}
 }
 
 // ---------- test/sim API
 window.DG={
-  get G(){return G},get P(){return P},get PL(){return PL},
+  get G(){return G},PERF,get P(){return P},get PL(){return PL},
   setBot(on,policy){BOT=on;if(policy)BOTPOLICY=policy},
   sim(o){
     o=o||{};const saved=save;save=clone(DEFAULT_SAVE);save.sel=o.char||'lumi';save.depth=o.depth||1;save.meta=o.meta||{};
@@ -1748,10 +1750,11 @@ window.DG={
     for(;i<max;i++){step(STEP);if(G.ended)break;if(i%(60*30)===0)trace.push([Math.round(G.t),G.lvl,G.enemies.length,Math.round(PL.hp),G.kills])}
     const r={t:Math.round(G.t),won:G.won,lvl:G.lvl,kills:G.kills,gold:G.gold,earned:G.earned||0,dead:G.over,
       build:G.weapons.map(w=>w.id+(w.evo?'*':w.lvl)).join(' ')+' | '+Object.entries(G.passives).map(e=>e[0]+e[1]).join(' '),
-      dmg:Object.fromEntries(Object.entries(G.dmgBy).map(e=>[e[0],Math.round(e[1])])),trace,bossT:G.bosses.map(b=>b.type+':'+Math.round(b.hp/b.maxHp*100)+'%')};
+      hurt:G.hurtBy,dmg:Object.fromEntries(Object.entries(G.dmgBy).filter(e=>e[0]!=='bomb').map(e=>[e[0],Math.round(e[1])])),trace,bossT:G.bosses.map(b=>b.type+':'+Math.round(b.hp/b.maxHp*100)+'%')};
     save=saved;state='menu';return r;
   },
   start(){startRun()},
+  ff(secs){if(G.modal)closeModal();AUTOPICK=true;const end=G.t+secs;while(G.t<end&&!G.over)step(STEP);AUTOPICK=false;return{t:G.t,lvl:G.lvl,en:G.enemies.length}},
 };
 
 // ---------- boot
