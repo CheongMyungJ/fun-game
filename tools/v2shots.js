@@ -17,7 +17,7 @@ const {chromium}=require('playwright');const path=require('path');
   // chest roulette
   await p.evaluate(()=>DG.chest(true));await p.waitForTimeout(500);await p.screenshot({path:out+'/v2_chest_spin.png'});
   await p.waitForTimeout(1800);await p.screenshot({path:out+'/v2_chest_done.png'});
-  await p.tap('#chestOk');await p.waitForTimeout(300);
+  await p.waitForSelector('#chestOk:not([disabled])');await p.tap('#chestOk');await p.waitForTimeout(300);
   await p.tap('#pauseBtn');await p.waitForTimeout(200);await p.tap('#quitBtn');await p.waitForTimeout(500);
   await p.screenshot({path:out+'/v2_over.png',fullPage:true});
   await p.tap('#ovMenu');await p.waitForTimeout(300);await p.screenshot({path:out+'/v2_menu.png'});

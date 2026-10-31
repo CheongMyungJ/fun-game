@@ -357,7 +357,7 @@ function loadSave(){
   return clone(DEFAULT_SAVE);
 }
 let save=loadSave();
-function persist(){if(SIM)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}}
+function persist(){if(SIM||state==='sim')return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}}
 
 // =====================================================================
 // content
@@ -453,7 +453,7 @@ const ACH=[
   {id:'evo1',name:'첫 진화',desc:'무기를 진화시키기',g:150,chk:()=>G.st.evos>=1},
   {id:'gold1',name:'황금 사냥꾼',desc:'황금 물고기 잡기',g:120,chk:()=>G.st.goldfish>=1},
   {id:'naut',name:'껍데기 깨기',desc:'대왕 앵무조개 처치',g:150,chk:()=>G.st.boss.nautilus},
-  {id:'c300',name:'멈추지 않는 빛',desc:'300 콤보 달성',g:150,chk:()=>G.st.maxCombo>=300},
+  {id:'c300',name:'멈추지 않는 빛',desc:'300 콤보 달성 (맞지 않고)',g:150,chk:()=>G.st.maxCombo>=300},
   {id:'clam12',name:'조개 수집가',desc:'한 판에 조개 12개 열기',g:150,chk:()=>G.st.clams>=12},
   {id:'k1000',name:'천 마리의 그림자',desc:'한 판에 1,000마리 처치',g:200,chk:()=>G.kills>=1000},
   {id:'surv5',name:'5분의 빛',desc:'5분 동안 살아남기',g:200,chk:()=>G.t>=300},
@@ -463,7 +463,7 @@ const ACH=[
   {id:'lv40',name:'찬란한 빛',desc:'레벨 40 달성',g:300,chk:()=>G.lvl>=40},
   {id:'kraken',name:'심연 정복',desc:'크라켄 처치',g:500,chk:()=>G.st.boss.kraken},
   {id:'k3000',name:'빛의 폭풍',desc:'한 판에 3,000마리 처치',g:400,chk:()=>G.kills>=3000},
-  {id:'c2000',name:'끝없는 연쇄',desc:'2,000 콤보 달성',g:400,chk:()=>G.st.maxCombo>=2000},
+  {id:'c1000',name:'끝없는 연쇄',desc:'1,000 콤보 달성 (맞지 않고)',g:400,chk:()=>G.st.maxCombo>=1000},
   {id:'pearlw',name:'진주의 승리',desc:'펄로 크라켄 처치',g:500,chk:()=>G.char==='pearl'&&G.st.boss.kraken},
   {id:'voltw',name:'번개의 승리',desc:'볼트로 크라켄 처치',g:500,chk:()=>G.char==='volt'&&G.st.boss.kraken},
   {id:'end10',name:'끝나지 않는 밤',desc:'10분 동안 살아남기',g:600,chk:()=>G.t>=600},
@@ -563,7 +563,7 @@ function mkEnemy(type,x,y,o){
     elite:false,boss:false,stun:0,pd2:0,scale:1,vx:0,vy:0,wob:Math.random()*TAU,ck:0,big:false};
   if(o.elite){e.elite=true;e.r*=1.75;e.hp*=16;e.dmg*=1.4;e.xp*=12;e.spd*=.95}
   if(o.school){e.ai='school';e.vx=o.vx;e.vy=o.vy;e.life=14}
-  e.prop=e.ai==='prop';if(e.ai==='flee')e.life=13;
+  e.prop=e.ai==='prop';if(e.ai==='flee'){e.life=13;e.spd=T.spd*rand(.95,1.02)}
   e.maxHp=e.hp;e.big=e.r>24;
   G.enemies.push(e);if(e.big)G.bigs.push(e);
   return e;
@@ -611,7 +611,7 @@ function killEnemy(e){
   G.kills++;
   if(!G.ultT)G.ultK+=e.boss?40:e.elite?12:1;
   G.combo++;G.comboT=2;if(G.combo>G.st.maxCombo)G.st.maxCombo=G.combo;
-  if(G.combo>=G.comboNext){G.comboNext=G.combo+260+G.st.frenzies*170;startFrenzy(5.5)}
+  if(G.combo>=G.comboNext){G.comboNext=G.combo+250+G.st.frenzies*120;startFrenzy(6)}
   if(e.type==='gold'){goldDeath(e);return}
   if(e.boss){bossDeath(e);return}
   dropGem(e.x,e.y,e.xp);
@@ -629,7 +629,7 @@ function killEnemy(e){
 function openClam(e){
   G.st.clams++;
   const r=Math.random(),low=PL.hp<P.maxHp*.6;
-  if(r<.3||(low&&r<.5))dropPick('heart',e.x,e.y);
+  if((r<.3||(low&&r<.5))&&PL.hp<P.maxHp*.9)dropPick('heart',e.x,e.y);
   else if(r<.6)for(let i=0;i<6;i++)dropPick('coin',e.x+rand(-18,18),e.y+rand(-18,18));
   else if(r<.73)dropPick('magnet',e.x,e.y);
   else if(r<.84)dropPick('bomb',e.x,e.y);
@@ -646,8 +646,8 @@ function goldDeath(e){
   G.shake=Math.max(G.shake,6);SFX.chest();vib([20,20,40]);banner('황금 물고기!','보물이 쏟아진다','gold');
 }
 function startFrenzy(sec){
-  if(G.frenzyT<=0){G.st.frenzies++;banner('광란!','공격·이동 속도 ↑ 경험치 ×1.5','gold');SFX.frenzy();vib([20,30,20])}
-  G.frenzyT=Math.max(G.frenzyT,sec);
+  if(G.frenzyT<=0){G.st.frenzies++;banner('광란!','맞지 않고 '+G.combo+' 콤보! 공격·이동 속도 ↑','gold');SFX.frenzy();vib([20,30,20])}
+  G.frenzyT=Math.max(G.frenzyT,sec);G.frenzyMax=G.frenzyT;
 }
 function bossDeath(e){
   G.bosses=G.bosses.filter(b=>b!==e);G.st.boss[e.type]=true;
@@ -846,7 +846,7 @@ function updateMines(dt){
 // =====================================================================
 function hurtPlayer(dmg,src){
   if(PL.hurtT>0||PL.invT>0||G.over)return;
-  dmg=Math.max(1,dmg-P.armor);PL.hp-=dmg;PL.hurtT=src==='boss'?.9:.5;G.hurtBy[src||'?']=(G.hurtBy[src||'?']||0)+Math.round(dmg);
+  dmg=Math.max(1,dmg-P.armor);PL.hp-=dmg;if(G.combo>=40)toast('콤보 끊김 · '+G.combo);G.combo=0;G.comboT=0;G.comboNext=150+G.st.frenzies*60;PL.hurtT=src==='boss'?.9:.5;G.hurtBy[src||'?']=(G.hurtBy[src||'?']||0)+Math.round(dmg);
   G.shake=Math.max(G.shake,7);G.hurtFlash=.35;SFX.hurt();vib(35);
   if(PL.hp<=0){
     if(G.revives>0){G.revives--;PL.hp=P.maxHp*.6;PL.invT=2.5;
@@ -1059,7 +1059,7 @@ function updatePickups(dt){
 function collect(p){
   switch(p.kind){
     case 'coin':G.gold+=1;SFX.coin();break;
-    case 'heart':{const h=Math.min(P.maxHp-PL.hp,Math.max(30,P.maxHp*.3));PL.hp+=h;addText(PL.x,PL.y-22,'+'+Math.round(h)+' HP',true,'#6ee7b7');G.healFlash=.35;SFX.heal();break}
+    case 'heart':{const h=Math.min(P.maxHp-PL.hp,Math.max(30,P.maxHp*.3));PL.hp+=h;if(h>=1){addText(PL.x,PL.y-22,'+'+Math.round(h)+' HP',true,'#6ee7b7');G.healFlash=.35}SFX.heal();break}
     case 'pearl':startFrenzy(8);break;
     case 'magnet':for(const g of G.gems)g.vac=true;for(const q of G.picks)if(q.kind==='coin')q.vac=true;banner('','',null);SFX.chest();break;
     case 'bomb':{G.whiteFlash=.4;G.shake=12;SFX.bigboom();
@@ -1216,7 +1216,7 @@ function updateFx(dt){
   for(const f of G.fx){f.life-=dt;if(f.life<=0)f.dead=true}
   compact(G.parts);compact(G.texts);compact(G.fx);
   if(G.shake>0)G.shake=Math.max(0,G.shake-dt*30);
-  if(G.hurtFlash>0)G.hurtFlash-=dt;if(G.whiteFlash>0)G.whiteFlash-=dt;
+  if(G.hurtFlash>0)G.hurtFlash-=dt;if(G.healFlash>0)G.healFlash-=dt;if(G.whiteFlash>0)G.whiteFlash-=dt;
 }
 function burst(x,y,col,n,spd){
   if(SIM)return;
@@ -1395,7 +1395,7 @@ function render(now){
   if(G&&state==='play'){
     if(G.hurtFlash>0){cx.fillStyle='rgba(255,40,80,'+(G.hurtFlash*.5)+')';cx.fillRect(0,0,W,H)}
     if(G.frenzyT>0){const a=.18+Math.sin(t*10)*.06;const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);gr.addColorStop(0,'rgba(255,200,87,0)');gr.addColorStop(1,'rgba(255,200,87,'+a+')');cx.fillStyle=gr;cx.fillRect(0,0,W,H)}
-    if(G.healFlash>0){G.healFlash-=1/60;const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);gr.addColorStop(0,'rgba(110,231,183,0)');gr.addColorStop(1,'rgba(110,231,183,'+(G.healFlash*.6)+')');cx.fillStyle=gr;cx.fillRect(0,0,W,H)}
+    if(G.healFlash>0){const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);gr.addColorStop(0,'rgba(110,231,183,0)');gr.addColorStop(1,'rgba(110,231,183,'+(G.healFlash*.6)+')');cx.fillStyle=gr;cx.fillRect(0,0,W,H)}
     if(G.whiteFlash>0){cx.fillStyle='rgba(230,255,255,'+Math.min(.7,G.whiteFlash)+')';cx.fillRect(0,0,W,H)}
     if(PL.hp<P.maxHp*.3&&!G.over){const a=(.25+Math.sin(t*6)*.12)*(1-PL.hp/(P.maxHp*.3));const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);gr.addColorStop(0,'rgba(255,30,70,0)');gr.addColorStop(1,'rgba(255,30,70,'+a+')');cx.fillStyle=gr;cx.fillRect(0,0,W,H)}
     // joystick
@@ -1729,8 +1729,10 @@ $('#chestOk').addEventListener('click',()=>{SFX.click();closeModal()});
 let toastT=null;
 function toast(msg){if(SIM)return;const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function checkAch(){
+  const got=[];
   for(const a of ACH){if(save.ach[a.id])continue;let ok=false;try{ok=a.chk()}catch(e){}
-    if(ok){save.ach[a.id]=true;save.gold+=a.g;G.newAch.push(a);persist();toast('도전 과제 달성 · '+a.name+' +'+a.g+'G');SFX.chest();return}}
+    if(ok){save.ach[a.id]=true;save.gold+=a.g;G.newAch.push(a);got.push(a)}}
+  if(got.length){persist();toast('도전 과제 달성 · '+got.map(a=>a.name).join(', ')+' +'+got.reduce((s,a)=>s+a.g,0)+'G');SFX.chest()}
 }
 function renderAch(){
   const box=$('#achList');box.innerHTML='';let n=0;
@@ -1765,7 +1767,7 @@ function updateHUD(){
   const cb=$('#combo');const con=G.combo>=10||G.frenzyT>0;cb.classList.toggle('on',con);cb.classList.toggle('fz',G.frenzyT>0);
   if(con){const v=String(G.combo);if(hudCache.combo!==v){if(G.combo>(+hudCache.combo||0))cb.classList.remove('bump'),void cb.offsetWidth,cb.classList.add('bump');hudCache.combo=v;cb.firstChild.textContent=v}
     const lbl=G.frenzyT>0?'광란 '+G.frenzyT.toFixed(1)+'s':'COMBO';if(hudCache.cl!==lbl){hudCache.cl=lbl;cb.children[1].textContent=lbl}
-cb.querySelector('i').style.transform='scaleX('+(G.frenzyT>0?G.frenzyT/5.5:clamp(G.combo/G.comboNext,0,1))+')'}
+cb.querySelector('i').style.transform='scaleX('+(G.frenzyT>0?G.frenzyT/(G.frenzyMax||6):clamp(G.combo/G.comboNext,0,1))+')'}
   const ub=$('#ultBtn');const p=G.ultT?0:clamp(G.ultK/G.ultNeed,0,1);ub.style.setProperty('--p',p);ub.classList.toggle('ready',ultReady());
 }
 function buildTimeline(){const tl=$('#tline');tl.querySelectorAll('.tmark').forEach(m=>m.remove());for(const bt of BOSS_T){const m=document.createElement('div');m.className='tmark';m.style.left=(bt/450*100)+'%';tl.appendChild(m)}}
@@ -1803,7 +1805,7 @@ function endRun(){
     const w=G.weapons.find(x=>x.id===k);const nm=k==='ult'?CHARS[G.char].ultName:(w&&w.evo?WEAP[k].evoName:WEAP[k].name);
     const mid=document.createElement('div');mid.innerHTML='<div style="margin-bottom:3px"></div><div class="bar"><i></i></div>';mid.firstChild.textContent=nm;mid.querySelector('i').style.transform='scaleX('+(v/mx)+')';
     const em=document.createElement('em');em.textContent=Math.round(v).toLocaleString();row.append(img,mid,em);box.appendChild(row)}
-  const tips=['반짝이는 조개를 공격하면 하트·자석·폭탄·광란 진주가 나와요. 체력이 낮을 땐 조개를 찾으세요.','콤보를 이어가면 광란 상태가 되어 공격과 이동이 빨라져요.','보라색 희귀 카드는 한 번에 두 단계를 올려 줍니다.','무기가 Lv5에 도달하고 짝이 되는 패시브를 가지면 진화합니다.','강적을 처치하면 보물 상자를 떨어뜨려요. 상자는 진화를 우선 지급합니다.','복어가 부풀어 오르면 바로 멀어지세요. 터지면 주변 적도 휘말립니다.','상어가 붉은 선을 그리면 옆으로 피하세요.','필살기는 적을 처치하면 충전됩니다. 위기 때 아껴 두세요.','영구 강화로 골드를 투자하면 다음 잠수가 훨씬 쉬워집니다.','붉은 원이 차오르면 그 자리를 벗어나세요.'];
+  const tips=['반짝이는 조개를 공격하면 하트·자석·폭탄·광란 진주가 나와요. 체력이 낮을 땐 조개를 찾으세요.','맞지 않고 콤보를 이어가면 광란 상태가 되어 공격과 이동이 빨라져요. 피격되면 콤보가 끊겨요.','보라색 희귀 카드는 한 번에 두 단계를 올려 줍니다.','무기가 Lv5에 도달하고 짝이 되는 패시브를 가지면 진화합니다.','강적을 처치하면 보물 상자를 떨어뜨려요. 상자는 진화를 우선 지급합니다.','복어가 부풀어 오르면 바로 멀어지세요. 터지면 주변 적도 휘말립니다.','상어가 붉은 선을 그리면 옆으로 피하세요.','필살기는 적을 처치하면 충전됩니다. 위기 때 아껴 두세요.','영구 강화로 골드를 투자하면 다음 잠수가 훨씬 쉬워집니다.','붉은 원이 차오르면 그 자리를 벗어나세요.'];
   $('#ovTip').textContent='팁 · '+tips[Math.random()*tips.length|0];
   showScreen('over');
 }
