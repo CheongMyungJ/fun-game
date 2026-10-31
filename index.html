@@ -198,6 +198,7 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .btn.gold{color:#2a1a00;background:linear-gradient(180deg,#ffe29a,#ffb938);border:0}
 .btn[disabled]{opacity:.45}
 .row{display:flex;gap:10px}.row>*{flex:1}
+.row.r3{gap:8px}.row.r3 .btn{font-size:13.5px;padding:10px 6px;white-space:nowrap;min-width:0}
 .lbl{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--mute)}
 .chars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ch{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 9px;border-radius:14px;background:rgba(11,26,46,.85);border:1px solid var(--line);min-width:0}
@@ -318,7 +319,7 @@ h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;text-ali
     <div class="depths" id="depthSel"></div>
     <button class="btn primary" id="playBtn">잠수 시작</button>
     <div class="row"><button class="btn" id="gearBtn">장비</button><button class="btn" id="shopBtn">영구 강화</button></div>
-    <div class="row"><button class="btn" id="codexBtn">도감</button><button class="btn" id="achBtn">도전 과제</button><button class="btn" id="setBtn">설정</button></div>
+    <div class="row r3"><button class="btn" id="codexBtn">도감</button><button class="btn" id="achBtn">도전 과제</button><button class="btn" id="setBtn">설정</button></div>
     <div class="best" id="bestLine"></div>
   </div>
 </div>
@@ -548,8 +549,8 @@ function newItem(b,r){save.nextId=(save.nextId||1)+1;const it={id:save.nextId,b,
 const CODEX_B={crystal:['dmg',2],pearlcore:['dmg',2],coil:['dmg',2],conch:['hp',10],coral:['hp',10],silverfin:['spd',2],current:['spd',2],scale:['gold',5],eye:['xp',4],whale:['ult',5]};
 const CODEX_MS=[[5,200,5],[10,400,10],[20,800,20],[30,1500,30],[40,2500,50],[50,5000,100]];
 const CODEX_N=GEAR_KEYS.length*5;
-function markCodex(b,r){if(SIM||state==='sim')return false;const k=b+':'+r;if(save.codex[k])return false;save.codex[k]=1;return true}
-const codexCount=()=>Object.keys(save.codex).length;
+function markCodex(b,r){if(SIM||state==='sim'||!GEAR[b])return false;const k=b+':'+r;if(save.codex[k])return false;save.codex[k]=1;return true}
+const codexCount=()=>Object.keys(save.codex).filter(k=>GEAR[k.split(':')[0]]).length;
 const codexDone=b=>[0,1,2,3,4].every(r=>save.codex[b+':'+r]);
 function addCodexBonus(g){g.hp+=codexCount();for(const b of GEAR_KEYS)if(codexDone(b)){const c=CODEX_B[b];g[c[0]]+=c[1]}return g}
 function totalStats(){return addCodexBonus(gearStats(equippedItems()))}
@@ -2101,7 +2102,7 @@ function gearTile(it,onClick){
 function mergeFodder(it){return save.inv.filter(x=>x!==it&&x.r===it.r&&GEAR[x.b].slot===GEAR[it.b].slot&&!isEq(x)).sort((a,b)=>a.l-b.l)}
 function doMerge(it,fod){
   for(const f of fod){save.gold+=f.g;save.inv.splice(save.inv.indexOf(f),1)}
-  it.r++;it.isNew=false;if(markCodex(it.b,it.r))toast('도감 등록 · '+GEAR[it.b].name+' ('+RAR[it.r].n+') · 최대 체력 +1'+(codexDone(it.b)?' · 완성 보너스!':''));return it;
+  it.r++;it.isNew=false;return markCodex(it.b,it.r);
 }
 function renderGear(){
   save.gearSeen=true;
@@ -2125,7 +2126,7 @@ function renderGear(){
 }
 function mergeGroups(){const out=[];for(const it of save.inv)if(it.r<4&&mergeFodder(it).length>=2)out.push(it);return out}
 let sheetIt=null,salvArm=false;
-function openSheet(it){if(save.inv.indexOf(it)<0){toast('이미 합성되거나 분해된 장비예요');return}sheetIt=it;salvArm=false;it.isNew=false;$('#gearSheet').hidden=false;renderSheet();persist()}
+function openSheet(it){if(save.inv.indexOf(it)<0){toast('이미 합성되거나 분해된 장비예요');return}sheetIt=it;salvArm=false;it.isNew=false;$('#gearSheet').hidden=false;$('#gearSheet').scrollTop=0;renderSheet();persist()}
 function closeSheet(){$('#gearSheet').hidden=true;sheetIt=null;if(!UI.codex.hidden)renderCodex();else if(!UI.gear.hidden)renderGear();else if(state==='over')refreshReveal()}
 function renderSheet(flash){
   const it=sheetIt;if(!it)return;if(save.inv.indexOf(it)<0){closeSheet();return}const D=GEAR[it.b],col=RAR[it.r].c,max=RMAX[it.r];
@@ -2149,17 +2150,17 @@ function renderSheet(flash){
   const c=upCost(it);const canUp=it.l<max&&save.gold>=c.g&&save.shards>=c.s;
   B(it.l>=max?'최대 레벨':'강화',it.l>=max?(it.r<4?'합성하면 더 강해져요':''):c.g.toLocaleString()+'G · 조각 '+c.s,()=>{if(!canUp)return;save.gold-=c.g;save.shards-=c.s;it.l++;it.g+=c.g;persist();SFX.chestHit();vib(12);renderSheet(true)},!canUp,canUp?'gold':'');
   const fod=mergeFodder(it);
-  B('합성',it.r>=4?'최고 등급':(fod.length>=2?RAR[it.r+1].n+'(으)로':'재료 부족'),()=>{if(it.r>=4||fod.length<2)return;doMerge(it,fod.slice(0,2));persist();SFX.evo();vib([20,30,60]);toast(D.name+' · '+RAR[it.r].n+' 등급 달성!');renderSheet(true)},it.r>=4||fod.length<2);
+  B('합성',it.r>=4?'최고 등급':(fod.length>=2?RAR[it.r+1].n+'(으)로':'재료 부족'),()=>{if(it.r>=4||fod.length<2)return;const cdn=doMerge(it,fod.slice(0,2));persist();SFX.evo();vib([20,30,60]);toast(D.name+' · '+RAR[it.r].n+' 등급 달성!'+(cdn?' · 도감 등록'+(codexDone(it.b)?' · 완성 보너스!':''):''));renderSheet(true)},it.r>=4||fod.length<2);
   B(salvArm?'한 번 더 눌러 분해':'분해','조각 +'+SALV[it.r]+(it.g?' · '+Math.round(it.g*.5)+'G':''),()=>{if(isEq(it)){toast('착용 중인 장비는 분해할 수 없어요');return}
     if(!salvArm){salvArm=true;renderSheet();return}const ix=save.inv.indexOf(it);if(ix<0){closeSheet();return}save.shards+=SALV[it.r];save.gold+=Math.round(it.g*.5);save.inv.splice(ix,1);persist();SFX.coin();closeSheet()},false);
   box.appendChild(btns);
   const cl=document.createElement('button');cl.className='btn';cl.textContent='닫기';cl.addEventListener('click',()=>{SFX.click();closeSheet()});box.appendChild(cl);
 }
 $('#gearSheet').addEventListener('click',e=>{if(e.target.id==='gearSheet')closeSheet()});
-$('#gMerge').addEventListener('click',()=>{let n=0,changed=true;
+$('#gMerge').addEventListener('click',()=>{let cdn=0,n=0,changed=true;
   while(changed){changed=false;for(const k in SLOTS)for(let r=0;r<4;r++){const c=save.inv.filter(x=>x.r===r&&GEAR[x.b].slot===k).sort((a,b)=>(isEq(b)-isEq(a))||b.l-a.l);
-    while(c.length>=3){const t=c.shift();const f=[c.pop(),c.pop()];if(f.some(isEq))break;doMerge(t,f);n++;changed=true}}}
-  if(n){SFX.evo();vib([20,30,60]);toast(n+'번 합성했어요!')}renderGear()});
+    while(c.length>=3){const t=c.shift();const f=[c.pop(),c.pop()];if(f.some(isEq))break;if(doMerge(t,f))cdn++;n++;changed=true}}}
+  if(n){SFX.evo();vib([20,30,60]);toast(n+'번 합성했어요!'+(cdn?' · 도감 '+cdn+'칸 등록':''))}renderGear()});
 let salvAllArm=false;
 $('#gSalv').addEventListener('click',()=>{const list=save.inv.filter(it=>it.r===0&&!isEq(it));if(!list.length)return;
   if(!salvAllArm){salvAllArm=true;$('#gSalv').textContent='한 번 더 눌러 '+list.length+'개 분해';setTimeout(()=>{salvAllArm=false;$('#gSalv').textContent='일반 일괄 분해'},2500);return}
@@ -2173,11 +2174,11 @@ function showGearReveal(items,shards){
   items.forEach((it,i)=>{const tile=gearTile({b:'sealed',r:it.r,l:1,id:-1});tile.querySelector('.lv').textContent='';box.appendChild(tile);
     setTimeout(()=>{if(state!=='over')return;const t2=gearTile(it,()=>{if(!it.salv){SFX.click();openSheet(it)}});t2.classList.add('rev');
       if(it.r>=3){t2.classList.add('hot');t2.style.setProperty('--hc',RAR[it.r].c);SFX.rare();vib([20,20,50])}else SFX.chestHit();
-      if(it.salv){const sv=document.createElement('span');sv.className='sv';sv.textContent='가득 차서 분해';t2.appendChild(sv)}
+      if(it.salv){const sv=document.createElement('span');sv.className='sv';sv.textContent=it.cdNew?'분해 · 도감 NEW':'가득 차서 분해';if(it.cdNew)sv.className='sv cd';t2.appendChild(sv)}
       else if(it.cdNew){const sv=document.createElement('span');sv.className='sv cd';sv.textContent='도감 NEW';t2.appendChild(sv)}
       tile.replaceWith(t2);TILE.set(it,t2)},650+i*420)});
 }
-function refreshReveal(){for(const it of revealItems){const old=TILE.get(it);if(!old||!old.isConnected||it.salv)continue;const gone=save.inv.indexOf(it)<0;const t2=gearTile(it,gone?null:()=>{SFX.click();openSheet(it)});if(gone)t2.style.opacity=.35;old.replaceWith(t2);TILE.set(it,t2)}}
+function refreshReveal(){for(const it of revealItems){const old=TILE.get(it);if(!old||!old.isConnected||it.salv)continue;const gone=save.inv.indexOf(it)<0;const t2=gearTile(it,gone?null:()=>{SFX.click();openSheet(it)});if(gone)t2.style.opacity=.35;if(it.cdNew){const sv=document.createElement('span');sv.className='sv cd';sv.textContent='도감 NEW';t2.appendChild(sv)}old.replaceWith(t2);TILE.set(it,t2)}}
 function renderCodex(){
   const n=codexCount();$('#cdCount').textContent=n;$('#cdFill').style.transform='scaleX('+n/CODEX_N+')';
   const parts=['최대 체력 +'+n];for(const b of GEAR_KEYS)if(codexDone(b)){const c=CODEX_B[b];parts.push(fmtStat(c[0],c[1]))}
@@ -2185,7 +2186,7 @@ function renderCodex(){
   const ms=$('#cdMs');ms.innerHTML='';
   for(const m of CODEX_MS){const ok=n>=m[0],cl=!!save.codexClaim[m[0]];const b=document.createElement('button');b.className='cdm'+(ok&&!cl?' ok':'')+(cl?' done':'');
     b.innerHTML='<b></b><span></span>';b.firstChild.textContent=(cl?'✓ ':'')+m[0]+'칸';b.lastChild.textContent=m[1].toLocaleString()+'G · 조각 '+m[2];
-    b.addEventListener('click',()=>{if(!ok){toast(m[0]+'칸을 모으면 받을 수 있어요');return}if(cl)return;save.codexClaim[m[0]]=1;save.gold+=m[1];save.shards+=m[2];persist();SFX.chest();vib([20,20,40]);toast('도감 보상 · '+m[1].toLocaleString()+'G · 조각 '+m[2]);renderCodex()});ms.appendChild(b)}
+    b.addEventListener('click',()=>{if(save.codexClaim[m[0]])return;if(codexCount()<m[0]){toast(m[0]+'칸을 모으면 받을 수 있어요');return}if(cl)return;save.codexClaim[m[0]]=1;save.gold+=m[1];save.shards+=m[2];persist();SFX.chest();vib([20,20,40]);toast('도감 보상 · '+m[1].toLocaleString()+'G · 조각 '+m[2]);renderCodex()});ms.appendChild(b)}
   const list=$('#cdList');list.innerHTML='';
   for(const sk in SLOTS){const h=document.createElement('div');h.className='cdslot';h.textContent=SLOTS[sk];list.appendChild(h);
     for(const b of GEAR_KEYS){if(GEAR[b].slot!==sk)continue;const D=GEAR[b],full=codexDone(b),c=CODEX_B[b];
@@ -2200,7 +2201,7 @@ function renderCodex(){
 }
 function openCodexEntry(b,r){
   const D=GEAR[b],got=!!save.codex[b+':'+r],col=RAR[r].c;sheetIt=null;
-  const box=$('#gsBody');box.innerHTML='';box.classList.remove('flash');$('#gearSheet').hidden=false;
+  const box=$('#gsBody');box.innerHTML='';box.classList.remove('flash');$('#gearSheet').hidden=false;$('#gearSheet').scrollTop=0;
   const h=document.createElement('div');h.className='gsh';const img=new Image();img.src=gearIcon((got?'':'lock_')+b,r);h.appendChild(img);
   const tx=document.createElement('div');tx.innerHTML='<div class="nm"></div><div class="rk"></div><div class="lvl"></div>';
   tx.children[0].textContent=got?D.name:'???';tx.children[0].style.color=col;tx.children[1].textContent=RAR[r].n+' · '+SLOTS[D.slot];tx.children[1].style.color=col;
