@@ -24,7 +24,7 @@ const {chromium}=require('playwright');const path=require('path');
   await tp('touchStart',200,600);await tp('touchMove',150,600);await p.evaluate(()=>{DG.G.pending=1});await p.waitForTimeout(300);
   await tp('touchEnd');await p.waitForTimeout(500);await p.locator('#cards .card').first().tap();await p.waitForTimeout(200);
   const a=await p.evaluate(()=>DG.PL.x);await tp('touchStart',200,600);for(let i=1;i<=8;i++){await tp('touchMove',200-i*8,600);await p.waitForTimeout(16)}await p.waitForTimeout(400);
-  const c=await p.evaluate(()=>DG.PL.x);await tp('touchEnd');
+  const c=await p.evaluate(()=>DG.PL.x);console.log('dbg',await p.evaluate(()=>({modal:DG.G.modal,paused:DG.G.paused,pend:DG.G.pending,lvHidden:document.querySelector('#lvModal').hidden,chestHidden:document.querySelector('#chestModal').hidden})));await tp('touchEnd');
   console.log('joystick works after level-up modal:',a-c>20,(a-c).toFixed(1));
   console.log(errs.length?errs.join('\n'):'no errors');await b.close();
 })();
