@@ -13,7 +13,7 @@ const {chromium}=require('playwright');const path=require('path');
   await p.click('#cards .card');await p.waitForTimeout(200);
   await p.evaluate(()=>DG.ff(130));await p.waitForTimeout(400);
   await p.screenshot({path:`${out}/${tag}_play130.png`});
-  await p.evaluate(()=>DG.setBot(false));
+  await p.evaluate(()=>{DG.setBot(false);DG.manual(true)});
   while(await p.evaluate(()=>DG.G.modal==='level')){await p.waitForTimeout(450);await p.locator('#cards .card').first().click();await p.waitForTimeout(150)}
   await p.click('#pauseBtn');await p.waitForTimeout(300);await p.screenshot({path:`${out}/${tag}_pause.png`});
   await p.click('#quitBtn');await p.waitForTimeout(500);await p.screenshot({path:`${out}/${tag}_over.png`,fullPage:true});
