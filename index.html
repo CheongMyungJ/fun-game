@@ -947,8 +947,8 @@ function hitEnemy(e,dmg,src,kb,kx,ky){
   let crit=false;
   if(Math.random()<P.crit){dmg*=2;crit=true;if(G.gb.leg.crystal&&src!=='crystal'&&G.t-(G.critBoomT||0)>.07){G.critBoomT=G.t;G.critBooms.push(e.x,e.y,dmg*(G.gb.myth.crystal?.8:.45))}}
   dmg*=P.might;if(e.boss||e.elite)dmg*=P.bossDmg;
-  if(crit&&G.gb.leg.frostcore&&!e.boss){const fd=G.gb.myth.frostcore?2:1;e.stun=Math.max(e.stun,fd);e.frz=G.t+fd}
-  if(e.frz>G.t)dmg*=G.gb.myth.frostcore||e.bzF?1.3:1;if(G.auroraT>0)dmg*=G.gb.myth.aurora?1.5:1.25;
+  if(crit&&G.gb.leg.frostcore)freezeE(e,G.gb.myth.frostcore?2:1);
+  if(e.frz>G.t&&(G.gb.myth.frostcore||e.bzT>G.t))dmg*=1.3;if(G.auroraT>0)dmg*=G.gb.myth.aurora?1.5:1.25;
   e.hp-=dmg;e.flash=.09;
   G.dmgBy[src]=(G.dmgBy[src]||0)+dmg;if(src!=='bomb'&&src!=='ult'&&src!=='revive')G.dmgAcc+=dmg;
   if(kb&&!e.boss){const res=e.elite?.25:1;e.kx+=kx*kb*res;e.ky+=ky*kb*res}
@@ -1147,8 +1147,8 @@ function updateWeapons(dt){
       break}
     case 'frost':{
       const R=ws(w,'R')*P.area,sl=ws(w,'slow');w.tick-=dt;w.ang+=dt*.8;
-      if(w.tick<=0){w.tick=.25;const dm=ws(w,'dps')*.25;for(const e of G.near){if(e.pd2>(R+e.r)*(R+e.r))break;if(e.dead||e.prop)continue;hitEnemy(e,dm,'frost',0,0,0);e.slowT=G.t+.4;e.slowK=e.boss?sl*.5:sl}}
-      if(w.evo){w.cd-=dt;if(w.cd<=0){w.cd=3*P.cd;for(const e of G.near){if(e.pd2>(R+e.r)*(R+e.r))break;if(e.dead||e.prop||e.boss)continue;e.stun=Math.max(e.stun,1.2);e.frz=G.t+1.2}G.fx.push({k:'boom',x:PL.x,y:PL.y,R,life:.45,max:.45,col:'#e6fbff'});SFX.pulse()}}
+      if(w.tick<=0){w.tick=.25;const dm=ws(w,'dps')*.25;for(const e of G.near){if(e.pd2>(R+e.r)*(R+e.r)||e.dead||e.prop)continue;hitEnemy(e,dm,'frost',0,0,0);slowE(e,e.boss?sl*.5:sl,.4)}}
+      if(w.evo){w.cd-=dt;if(w.cd<=0){w.cd=3*P.cd;for(const e of G.near){if(e.pd2>(R+e.r)*(R+e.r)||e.dead||e.prop)continue;freezeE(e,1.2)}G.fx.push({k:'boom',x:PL.x,y:PL.y,R,life:.45,max:.45,col:'#e6fbff'});SFX.pulse()}}
       break}
     case 'urchin':{
       w.cd-=dt;
@@ -1238,13 +1238,15 @@ function updateMines(dt){
 // =====================================================================
 // enemy AI
 // =====================================================================
+function freezeE(e,fd){if(e.boss||e.prop)return;if(e.elite){if(e.frzCD>G.t)return;e.frzCD=G.t+fd+2}e.stun=Math.max(e.stun,fd);e.frz=Math.max(e.frz||0,G.t+fd)}
+function slowE(e,k,dur){if(e.slowT>G.t&&e.slowK>k)k=e.slowK;e.slowK=k;e.slowT=Math.max(e.slowT||0,G.t+dur)}
 function chill(t){if(G.gb.leg.glidefin)return;PL.chill=Math.max(PL.chill||0,t)}
 function hurtPlayer(dmg,src){
   if(PL.hurtT>0||PL.invT>0||G.over)return false;
   if(G.gb.leg.glidefin&&G.shieldT<=0){G.shieldT=G.gb.myth.glidefin?3:5;PL.hurtT=.6;G.fx.push({k:'boom',x:PL.x,y:PL.y,R:60,life:.35,max:.35,col:'#c7f9ff'});SFX.pulse();return false}
   G.hurtN=(G.hurtN||0)+1;dmg=Math.max(1,dmg-P.armor);if(G.gb.leg.shellback)dmg*=G.gb.myth.shellback?.75:.85;PL.hp-=dmg;ev('hurt');if(G.combo>=40)toast('콤보 끊김 · '+G.combo);G.combo=0;G.comboT=0;G.comboNext=cn(100+G.st.frenzies*60);PL.hurtT=(src==='boss'?.9:.5)*(G.gb.myth.shellback?1.5:1);G.hurtBy[src||'?']=(G.hurtBy[src||'?']||0)+Math.round(dmg);
   G.shake=Math.max(G.shake,7);G.hurtFlash=.35;SFX.hurt();vib(35);
-  if(G.gb.leg.icemail&&G.t>=(G.iceMT||0)){G.iceMT=G.t+1;const my=G.gb.myth.icemail,R=my?260:130,fd=my?3:2;for(const e of query(PL.x,PL.y,R+30)){if(e.dead||e.boss||e.prop)continue;if(Math.hypot(e.x-PL.x,e.y-PL.y)<R+e.r){e.stun=Math.max(e.stun,fd);e.frz=G.t+fd}}G.fx.push({k:'boom',x:PL.x,y:PL.y,R,life:.4,max:.4,col:'#bff4ff'})}
+  if(G.gb.leg.icemail&&G.t>=(G.iceMT||0)){G.iceMT=G.t+1;const my=G.gb.myth.icemail,R=my?260:130,fd=my?3:2;for(const e of query(PL.x,PL.y,R+30)){if(e.dead||e.boss||e.prop)continue;if(Math.hypot(e.x-PL.x,e.y-PL.y)<R+e.r)freezeE(e,fd)}G.fx.push({k:'boom',x:PL.x,y:PL.y,R,life:.4,max:.4,col:'#bff4ff'})}
   if(G.gb.leg.conch&&G.t>=G.conchT){const my=G.gb.myth.conch;G.conchT=G.t+(my?1:2);G.rings.push({x:PL.x,y:PL.y,r:0,R:my?230:160,dmg:(my?80:40)*hpMul(),t:0,dur:.35,hit:new Set(),clear:true,col:'#c7f9ff',src:'conch'})}
   if(PL.hp<=0){
     if(G.revives>0){G.revives--;PL.hp=P.maxHp*.6;PL.invT=2.5;
@@ -1264,8 +1266,9 @@ function updateEnemies(dt){
     const nx=dx/d,ny=dy/d;
     if(e.prop){if(d>1500)e.dead=true;continue}
     let mx=nx,my=ny,sp=e.spd;
-    if(e.stun>0){e.stun-=dt;sp=0}
-    switch(e.ai){
+    let frozen=false;
+    if(e.stun>0){e.stun-=dt;sp=0;frozen=!e.boss&&e.ai!=='school'&&e.ai!=='flee'}
+    if(!frozen)switch(e.ai){
       case 'chase':
         if(e.type==='needle'){e.wob+=dt*6;const s=Math.sin(e.wob)*.35;mx=nx-ny*s;my=ny+nx*s}
         break;
@@ -1280,7 +1283,7 @@ function updateEnemies(dt){
         mx=0;my=0;e.x+=e.vx*dt;e.y+=e.vy*dt;e.fx=e.vx;e.fy=e.vy;e.life-=dt;if(e.life<=0)e.dead=true;
         break;
       case 'turret':
-        sp=0;mx=my=0;if(Math.abs(dx)>farX||Math.abs(dy)>farY){e.dead=true;break}
+        sp=0;mx=my=0;if(Math.abs(dx)>farX||Math.abs(dy)>farY){if(e.elite){const a=rand(0,TAU),r=rand(170,Math.min(VW,VH)*.45);e.x=PL.x+Math.cos(a)*r;e.y=PL.y+Math.sin(a)*r;e.t=0}else e.dead=true;break}
         if(e.t>.8&&d<420){e.stT-=dt;if(e.stT<=0){e.stT=rand(2.8,3.4);if(e.type==='fcoral'){const n0=G.eb.length;radial(e,e.elite?10:6,120,(e.rot=(e.rot||0)+.4),6,e.dmg*.8,ICEB);for(let i=n0;i<G.eb.length;i++)G.eb[i].chill=1.2}else aimAt(e,3,160,.5,6,e.dmg*.8,'#ffb36b')}}
         break;
       case 'smoker':
@@ -1315,7 +1318,7 @@ function updateEnemies(dt){
     const kd=Math.min(1,dt*9);e.kx-=e.kx*kd;e.ky-=e.ky*kd;
     // contact
     const rs=e.r*(e.scale||1)+PL.r-3;
-    if(d<rs&&e.dmg>0&&!(e.ai==='turret'&&e.t<.8)&&hurtPlayer(e.dmg,e.boss?'boss':e.type)){const ct=e.boss?(G.zone==='ice'?1.2:0):ETYPES[e.type].chill;if(ct)chill(ct)}
+    if(d<rs&&e.dmg>0&&!(e.ai==='turret'&&e.t<.8)&&!(e.frz>G.t&&!e.boss)&&hurtPlayer(e.dmg,e.boss?'boss':e.type)){const ct=e.boss?(G.zone==='ice'?1.2:0):ETYPES[e.type].chill;if(ct)chill(ct)}
     // relocate stragglers
     if(!e.boss&&e.ai!=='school'&&e.ai!=='flee'&&e.ai!=='turret'&&(Math.abs(dx)>farX||Math.abs(dy)>farY)){
       if(e.elite){const p=edgePoint(20);e.x=p[0];e.y=p[1]}
@@ -1440,11 +1443,11 @@ function bossAI(e,dt,d,nx,ny){
 const ICEB='#bff4ff',ICEH='#7fd8ff';
 function endPat(e,t){e.st='move';e.stT=t*(e.phase2?.7:1);e.tele=false}
 function updateVent(dt){
-  for(const l of G.lava){l.t-=dt;if(l.t>0&&Math.hypot(PL.x-l.x,PL.y-l.y)<l.r+PL.r*.4)hurtPlayer(9*G.dDmg*dmgMul(),'lava')}
+  for(const l of G.lava){l.t-=dt;if(l.t>0&&Math.hypot(PL.x-l.x,PL.y-l.y)<l.r+PL.r*.4)hurtPlayer(9*G.dDmg*G.pz.dmg*dmgMul(),'lava')}
   for(const m of G.smoke)m.t-=dt;
   G.lava=G.lava.filter(l=>l.t>0);G.smoke=G.smoke.filter(m=>m.t>0);
   G.inSmoke=G.smoke.some(m=>Math.hypot(PL.x-m.x,PL.y-m.y)<m.r);
-  if(G.icicleT>0){G.icicleT-=dt;G.iciT-=dt;if(G.iciT<=0){G.iciT=.42;const k=Math.random()<.4?.0:1;hazard(PL.x+PL.vx*.55+rand(-150,150)*k,PL.y+PL.vy*.55+rand(-150,150)*k,44,1.05,10*G.dDmg*dmgMul(),ICEH)}}
+  if(G.icicleT>0){G.icicleT-=dt;G.iciT-=dt;if(G.iciT<=0){G.iciT=.42;const k=Math.random()<.4?.0:1;hazard(PL.x+PL.vx*.55+rand(-150,150)*k,PL.y+PL.vy*.55+rand(-150,150)*k,44,1.05,10*G.dDmg*G.pz.dmg*dmgMul(),ICEH)}}
 }
 function updateEB(dt){
   for(const b of G.eb){if(b.dead)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0){b.dead=true;continue}
@@ -1666,7 +1669,7 @@ function useUlt(){
   else if(G.ultType==='storm'){G.ultT=4.5*P.dur;G.ultTick=0;PL.invT=1}
   else if(G.ultType==='volley'){G.ultT=3*P.dur;G.ultTick=0;G.ultAng=Math.random()*TAU;PL.invT=1.2}
   else if(G.ultType==='blizzard'){PL.invT=1.5;const fd=3.5*P.dur;G.eb.length=0;
-    for(const e of G.enemies){if(e.dead||e.prop)continue;if(Math.abs(e.x-PL.x)<VW/2+40&&Math.abs(e.y-PL.y)<VH/2+40){if(e.boss){e.slowT=G.t+fd;e.slowK=.5}else{e.stun=Math.max(e.stun,fd);e.frz=G.t+fd;e.bzF=1}hitEnemy(e,45*hm*G.dHp,'ult',0,0,0)}}
+    for(const e of G.enemies){if(e.dead||e.prop)continue;if(Math.abs(e.x-PL.x)<VW/2+40&&Math.abs(e.y-PL.y)<VH/2+40){if(e.boss)slowE(e,.5,fd);else{freezeE(e,fd);e.bzT=G.t+fd}hitEnemy(e,45*hm*G.dHp,'ult',0,0,0)}}
     G.fx.push({k:'boom',x:PL.x,y:PL.y,R:Math.max(VW,VH)*.7,life:.7,max:.7,col:'#bff4ff'})}
   if(G.gb.leg.aurora)G.auroraT=8;
   if(G.gb.leg.whale){const w=G.gb.myth.whale?8:5;PL.invT=Math.max(PL.invT,w);G.whaleT=w}
@@ -1740,7 +1743,7 @@ function step(dt){
 }
 function updateGearFx(dt,ix,iy){
   const L=G.gb.leg;
-  if(L.coral&&PL.hp<P.maxHp*(G.gb.myth.coral?.7:.5))PL.hp=Math.min(P.maxHp,PL.hp+(G.gb.myth.coral?6:3)*dt);
+  if(L.coral&&PL.hp<P.maxHp*(G.gb.myth.coral?.7:.5))PL.hp=Math.min(P.maxHp,PL.hp+(G.gb.myth.coral?6:3)*G.pz.heal*dt);
   if(L.coil){G.coilT-=dt;if(G.coilT<=0){G.coilT=G.gb.myth.coil?1.4:2.5;const cands=G.near.filter(e=>!e.dead&&!e.prop&&e.pd2<420*420);const t=cands.length?cands[Math.random()*Math.min(14,cands.length)|0]:null;
     if(t){const hit=new Set();let cur=t;const pts=[t.x+rand(-30,30),t.y-360];
       for(let c=0,cm=G.gb.myth.coil?7:4;c<=cm&&cur;c++){hit.add(cur);pts.push(cur.x,cur.y);hitEnemy(cur,30*hpMul(),'coil',40,0,0);let best=null,bd=150*150;
@@ -2374,7 +2377,7 @@ function checkAch(){
   const got=[];
   for(let pass=0;pass<3;pass++){const n0=got.length;
   for(const a of ACH){if(save.ach[a.id])continue;let ok=false;try{ok=a.chk()}catch(e){}
-    if(ok){save.ach[a.id]=true;save.gold+=a.g||0;save.shards+=a.s||0;if(a.box!=null){const it=newItem(pickBase(save.iceMax?'ice':'abyss'),a.box);if(save.inv.length<INV_MAX)save.inv.push(it);else save.shards+=SALV[a.box]}if(G&&G.newAch)G.newAch.push(a);got.push(a)}}
+    if(ok){save.ach[a.id]=true;save.gold+=a.g||0;save.shards+=a.s||0;if(a.box!=null){const it=newItem(pickBase('abyss'),a.box);if(save.inv.length<INV_MAX)save.inv.push(it);else save.shards+=SALV[a.box]}if(G&&G.newAch)G.newAch.push(a);got.push(a)}}
   if(got.length===n0)break}
   if(got.length){persist();toast('도전 과제 달성 · '+got.map(a=>a.name).join(', ')+' · '+got.map(rewardText).join(', '));SFX.chest()}
 }
