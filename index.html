@@ -132,7 +132,7 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .cdbar i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#c084fc,#ffc857);transform-origin:left}
 .cdsum .t{display:flex;justify-content:space-between;font-family:var(--f-num);font-weight:700}
 .cdsum .t b{color:var(--glow)}
-.cdms{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cdms{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .cdm{padding:8px 6px;border-radius:11px;background:rgba(11,26,46,.88);border:1px solid var(--line);text-align:center;font-size:11.5px;line-height:1.35;min-width:0}
 .cdm b{display:block;font-family:var(--f-num);font-size:14px}
 .cdm.ok{border-color:var(--amber);box-shadow:0 0 14px rgba(255,200,87,.35);color:#fff3cf;animation:shimmer 1.4s infinite}
@@ -142,7 +142,7 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .cdrow .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}
 .cdrow .h b{font-size:14px}.cdrow .h small{font-size:11px;color:var(--mute);text-align:right}
 .cdrow .h small.on{color:var(--amber)}
-.cdcells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cdcells{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .cdcells button{padding:0;aspect-ratio:1;border-radius:11px;min-width:0}
 .cdcells img{width:100%;height:100%;display:block;border-radius:11px}
 .cdslot{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--mute);margin-top:4px}
@@ -358,7 +358,7 @@ h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;text-ali
 <div id="codex" class="screen dim" hidden>
   <div class="col">
     <h2>장비 도감</h2>
-    <div class="cdsum"><div class="t"><span>수집</span><span><b id="cdCount">0</b> / 50</span></div><div class="cdbar"><i id="cdFill"></i></div></div>
+    <div class="cdsum"><div class="t"><span>수집</span><span><b id="cdCount">0</b> / 60</span></div><div class="cdbar"><i id="cdFill"></i></div></div>
     <div class="gbonus" id="cdBonus"></div>
     <div class="lbl">수집 보상 · 눌러서 받기</div>
     <div class="cdms" id="cdMs"></div>
@@ -519,8 +519,8 @@ const PASS={
 };
 const EVO_OF={};for(const k in WEAP)EVO_OF[WEAP[k].evoNeed]=k;
 // ---------- gear
-const RAR=[{n:'일반',c:'#a8b3c2'},{n:'고급',c:'#6ee7b7'},{n:'희귀',c:'#60a5fa'},{n:'영웅',c:'#c084fc'},{n:'전설',c:'#ffc857'}];
-const RMUL=[1,1.5,2.2,3.2,4.5],RMAX=[10,20,30,40,50],SALV=[2,4,8,16,32];
+const RAR=[{n:'일반',c:'#a8b3c2'},{n:'고급',c:'#6ee7b7'},{n:'희귀',c:'#60a5fa'},{n:'영웅',c:'#c084fc'},{n:'전설',c:'#ffc857'},{n:'신화',c:'#ff5fd2'}];
+const RMUL=[1,1.5,2.2,3.2,4.5,6.5],RMAX=[10,20,30,40,50,60],SALV=[2,4,8,16,32,64],TOPR=5;
 const SLOTS={core:'빛의 핵',shell:'껍데기',fins:'지느러미',charm:'부적'};
 const STAT_N={dmg:'피해',hp:'최대 체력',spd:'이동 속도',gold:'골드 획득',xp:'경험치',ult:'필살기 충전',crit:'치명타 확률',area:'공격 범위',cd:'공격 주기 감소',armor:'방어',regen:'초당 회복',magnet:'획득 범위'};
 const PCT={dmg:1,spd:1,gold:1,xp:1,ult:1,crit:1,area:1,cd:1,magnet:1};
@@ -537,33 +537,36 @@ const GEAR={
   whale:{slot:'charm',name:'고래의 노래',main:['ult',6,.08],sub:['regen',.3],leg:'필살기를 쓰면 5초간 무적, 공격 속도 1.5배'},
 };
 const GEAR_KEYS=Object.keys(GEAR);
+const MYTH={crystal:'빛 폭발이 훨씬 크고 강해집니다 (범위 70 · 피해 80%)',pearlcore:'투사체 +2',coil:'1.4초마다 낙뢰, 7번 전이',conch:'충격파가 1초마다, 더 넓고 두 배 강하게',coral:'체력 70% 아래에서 초당 6씩 회복',
+  silverfin:'빛의 궤적 피해 2배',current:'광란 +6초, 필요한 콤보 -50%',scale:'황금 물고기 세 배, 금화 세 배',eye:'레벨 업 카드 5장',whale:'필살기 후 8초간 무적, 공격 속도 2배'};
 const gMain=it=>{const m=GEAR[it.b].main;return m[1]*RMUL[it.r]*(1+(it.l-1)*m[2])};
 const gSub=it=>it.r<2?0:GEAR[it.b].sub[1]*(it.r>=3?2:1);
 const fmtStat=(k,v)=>STAT_N[k]+' +'+(PCT[k]?(Math.round(v*10)/10)+'%':(k==='regen'?v.toFixed(2).replace(/0$/,''):Math.round(v)));
 const upCost=it=>({g:Math.round((12+it.l*it.l*1.3)*(1+it.r*.25)),s:1+Math.floor(it.l/5)});
 function gearStats(items){
-  const g={dmg:0,hp:0,spd:0,gold:0,xp:0,ult:0,crit:0,area:0,cd:0,armor:0,regen:0,magnet:0,leg:{},n:0};
-  for(const it of items){if(!it)continue;const D=GEAR[it.b];g[D.main[0]]+=gMain(it);if(it.r>=2)g[D.sub[0]]+=gSub(it);if(it.r>=4){g.leg[it.b]=true;g.n++}}
+  const g={dmg:0,hp:0,spd:0,gold:0,xp:0,ult:0,crit:0,area:0,cd:0,armor:0,regen:0,magnet:0,leg:{},myth:{},n:0,m:0};
+  for(const it of items){if(!it)continue;const D=GEAR[it.b];g[D.main[0]]+=gMain(it);if(it.r>=2)g[D.sub[0]]+=gSub(it);if(it.r>=4){g.leg[it.b]=true;g.n++}if(it.r>=5){g.myth[it.b]=true;g.m++}}
   return g;
 }
 function equippedItems(){return Object.keys(SLOTS).map(k=>save.inv.find(it=>it.id===save.eq[k])).filter(Boolean)}
-function gearPower(g){return Math.round(100+g.dmg*6+g.hp*1.2+g.spd*5+g.crit*5+g.area*3+g.cd*5+g.armor*40+g.regen*60+g.magnet+g.xp*2+g.gold+g.ult*2+150*g.n)}
-function rollRar(d,bump){
-  const w=[Math.max(12,60-5*(d-1)),28,10+2.5*(d-1),2+1.4*(d-1),.15+.35*(d-1)];
-  let s=0;for(const x of w)s+=x;let r=Math.random()*s,k=0;for(;k<4;k++){r-=w[k];if(r<=0)break}
-  if(bump&&Math.random()<bump)k=Math.min(4,k+1);return k;
+function gearPower(g){return Math.round(100+g.dmg*6+g.hp*1.2+g.spd*5+g.crit*5+g.area*3+g.cd*5+g.armor*40+g.regen*60+g.magnet+g.xp*2+g.gold+g.ult*2+150*g.n+300*g.m)}
+function rollRar(d,bump,z){
+  const v=z==='vent',e=v?10+d:d,top=v?5:4;
+  const w=[Math.max(12,60-5*(e-1)),28,10+2.5*(e-1),2+1.4*(e-1),.15+.35*(e-1),v?.15+.12*(d-1):0];
+  let s=0;for(const x of w)s+=x;let r=Math.random()*s,k=0;for(;k<5;k++){r-=w[k];if(r<=0)break}
+  if(bump&&Math.random()<bump)k=Math.min(top,k+1);return Math.min(k,top);
 }
 function newItem(b,r){save.nextId=(save.nextId||1)+1;const it={id:save.nextId,b,r,l:1,g:0,isNew:true};if(markCodex(b,r))it.cdNew=true;return it}
 const CODEX_B={crystal:['dmg',2],pearlcore:['dmg',2],coil:['dmg',2],conch:['hp',10],coral:['hp',10],silverfin:['spd',2],current:['spd',2],scale:['gold',5],eye:['xp',4],whale:['ult',5]};
-const CODEX_MS=[[5,200,5],[10,400,10],[20,800,20],[30,1500,30],[40,2500,50],[50,5000,100]];
-const CODEX_N=GEAR_KEYS.length*5;
+const CODEX_MS=[[5,200,5],[10,400,10],[20,800,20],[30,1500,30],[40,2500,50],[50,5000,100],[60,9000,180]];
+const CODEX_N=GEAR_KEYS.length*6;
 function markCodex(b,r){if(SIM||state==='sim'||!GEAR[b])return false;const k=b+':'+r;if(save.codex[k])return false;save.codex[k]=1;return true}
 const codexCount=()=>Object.keys(save.codex).filter(k=>GEAR[k.split(':')[0]]).length;
 const codexDone=b=>[0,1,2,3,4].every(r=>save.codex[b+':'+r]);
 function addCodexBonus(g){g.hp+=codexCount();for(const b of GEAR_KEYS)if(codexDone(b)){const c=CODEX_B[b];g[c[0]]+=c[1]}return g}
 function totalStats(){return addCodexBonus(gearStats(equippedItems()))}
 const codexClaimable=()=>CODEX_MS.filter(m=>codexCount()>=m[0]&&!save.codexClaim[m[0]]).length;
-function cn(v){return Math.round(v*(G&&G.gb&&G.gb.leg.current?.7:1))}
+function cn(v){return Math.round(v*(G&&G.gb&&G.gb.leg.current?(G.gb.myth.current?.5:.7):1))}
 const META=[
   {id:'might',name:'공격력',desc:'모든 피해 +6%',max:5,base:120},
   {id:'hp',name:'최대 체력',desc:'최대 체력 +12',max:5,base:90},
@@ -649,8 +652,12 @@ const ACH=[
   {id:'pearlw',name:'진주의 승리',desc:'펄로 크라켄 처치',g:500,chk:()=>G.char==='pearl'&&G.st.boss.kraken},
   {id:'voltw',name:'번개의 승리',desc:'볼트로 크라켄 처치',g:500,chk:()=>G.char==='volt'&&G.st.boss.kraken},
   {id:'end10',name:'끝나지 않는 밤',desc:'10분 동안 살아남기',g:600,chk:()=>G.t>=600},
-  {id:'deep3',name:'수심 3,000m',desc:'심도 3에서 크라켄 처치',g:800,chk:()=>G.depth>=3&&G.st.boss.kraken},
-  {id:'deep5',name:'바닥 없는 심연',desc:'심도 5에서 크라켄 처치',g:2000,chk:()=>G.depth>=5&&G.st.boss.kraken},
+  {id:'deep3',name:'수심 3,000m',desc:'심도 3에서 크라켄 처치',g:800,chk:()=>G.zone!=='vent'&&G.depth>=3&&G.st.boss.kraken},
+  {id:'deep5',name:'바닥 없는 심연',desc:'심도 5에서 크라켄 처치',g:2000,chk:()=>G.zone!=='vent'&&G.depth>=5&&G.st.boss.kraken},
+  {id:'vent1',name:'열수구 정복',desc:'열수구에서 심연의 심장 처치',g:1500,chk:()=>G.zone==='vent'&&G.st.boss.heart},
+  {id:'vent5',name:'끓어오르는 바다',desc:'열수구 5에서 심연의 심장 처치',g:3000,chk:()=>G.zone==='vent'&&G.depth>=5&&G.st.boss.heart},
+  {id:'vent10',name:'세계의 밑바닥',desc:'열수구 10에서 심연의 심장 처치',g:8000,chk:()=>G.zone==='vent'&&G.depth>=10&&G.st.boss.heart},
+  {id:'myth1',name:'신화의 탄생',desc:'신화 등급 장비 얻기',g:1500,chk:()=>save.inv.some(it=>it.r>=5)},
 ];
 const BOSSES={
   nautilus:{name:'대왕 앵무조개',hp:1800,r:44,spd:48,dmg:22,col:'#ffb86b'},
@@ -693,7 +700,7 @@ function recalc(){
   P.gold=(1+(m.gold||0)*.1)*G.dGold;
   const gb=G.gb;
   if(gb){P.maxHp+=gb.hp;P.speed*=1+gb.spd/100;P.might*=1+gb.dmg/100;P.cd*=1-Math.min(40,gb.cd)/100;P.area*=1+gb.area/100;P.armor+=gb.armor;P.regen+=gb.regen;
-    P.magnet*=1+gb.magnet/100;P.crit+=gb.crit/100;P.xp*=1+gb.xp/100;P.gold*=1+gb.gold/100;if(gb.leg.pearlcore)P.amount+=1}
+    P.magnet*=1+gb.magnet/100;P.crit+=gb.crit/100;P.xp*=1+gb.xp/100;P.gold*=1+gb.gold/100;if(gb.leg.pearlcore)P.amount+=gb.myth.pearlcore?2:1}
   P.ult=1+(gb?gb.ult/100:0);
   if(PL&&oldMax&&P.maxHp>oldMax)PL.hp+=P.maxHp-oldMax;
 }
@@ -790,7 +797,7 @@ function spawnBoss(kind){
 function hitEnemy(e,dmg,src,kb,kx,ky){
   if(e.dead)return;
   let crit=false;
-  if(Math.random()<P.crit){dmg*=2;crit=true;if(G.gb.leg.crystal&&src!=='crystal'&&G.t-(G.critBoomT||0)>.07){G.critBoomT=G.t;G.critBooms.push(e.x,e.y,dmg*.45)}}
+  if(Math.random()<P.crit){dmg*=2;crit=true;if(G.gb.leg.crystal&&src!=='crystal'&&G.t-(G.critBoomT||0)>.07){G.critBoomT=G.t;G.critBooms.push(e.x,e.y,dmg*(G.gb.myth.crystal?.8:.45))}}
   dmg*=P.might;
   e.hp-=dmg;e.flash=.09;
   G.dmgBy[src]=(G.dmgBy[src]||0)+dmg;if(src!=='bomb'&&src!=='ult'&&src!=='revive')G.dmgAcc+=dmg;
@@ -835,7 +842,7 @@ function openClam(e){
 }
 function goldDeath(e){
   G.st.goldfish++;ev('gold+');
-  for(let i=0;i<(G.gb.leg.scale?32:16);i++)dropPick('coin',e.x+rand(-34,34),e.y+rand(-34,34));
+  for(let i=0;i<(G.gb.myth.scale?48:G.gb.leg.scale?32:16);i++)dropPick('coin',e.x+rand(-34,34),e.y+rand(-34,34));
   if(Math.random()<.15)dropGear(e.x-16,e.y,0);
   dropGem(e.x,e.y,Math.round(18+G.t/12));
   if(Math.random()<.22)dropPick('chest',e.x+16,e.y);
@@ -844,7 +851,7 @@ function goldDeath(e){
 }
 function startFrenzy(sec){
   if(G.frenzyT<=0){G.st.frenzies++;ev('frenzy');banner('광란!','맞지 않고 '+G.combo+' 콤보! 공격·이동 속도 ↑','gold');SFX.frenzy();vib([20,30,20])}
-  if(G.gb.leg.current)sec+=3;
+  if(G.gb.leg.current)sec+=G.gb.myth.current?6:3;
   G.frenzyT=Math.max(G.frenzyT,sec);G.frenzyMax=G.frenzyT;
 }
 function bossDeath(e){
@@ -1048,7 +1055,7 @@ function hurtPlayer(dmg,src){
   if(PL.hurtT>0||PL.invT>0||G.over)return;
   dmg=Math.max(1,dmg-P.armor);PL.hp-=dmg;ev('hurt');if(G.combo>=40)toast('콤보 끊김 · '+G.combo);G.combo=0;G.comboT=0;G.comboNext=cn(100+G.st.frenzies*60);PL.hurtT=src==='boss'?.9:.5;G.hurtBy[src||'?']=(G.hurtBy[src||'?']||0)+Math.round(dmg);
   G.shake=Math.max(G.shake,7);G.hurtFlash=.35;SFX.hurt();vib(35);
-  if(G.gb.leg.conch&&G.t>=G.conchT){G.conchT=G.t+2;G.rings.push({x:PL.x,y:PL.y,r:0,R:160,dmg:40*hpMul(),t:0,dur:.35,hit:new Set(),clear:true,col:'#c7f9ff',src:'conch'})}
+  if(G.gb.leg.conch&&G.t>=G.conchT){const my=G.gb.myth.conch;G.conchT=G.t+(my?1:2);G.rings.push({x:PL.x,y:PL.y,r:0,R:my?230:160,dmg:(my?80:40)*hpMul(),t:0,dur:.35,hit:new Set(),clear:true,col:'#c7f9ff',src:'conch'})}
   if(PL.hp<=0){
     if(G.revives>0){G.revives--;PL.hp=P.maxHp*.6;PL.invT=2.5;
       G.rings.push({x:PL.x,y:PL.y,r:0,R:420,dmg:200*hpMul(),t:0,dur:.5,hit:new Set(),clear:true,col:'#ffffff',src:'revive'});
@@ -1275,7 +1282,7 @@ function director(dt){
   G.clamT-=dt;
   if(G.clamT<=0){G.clamT=6;let c=0;for(const e of G.enemies)if(e.prop&&!e.dead)c++;
     if(c<3){const a=rand(0,TAU),r=rand(360,700);mkEnemy('clam',PL.x+Math.cos(a)*r,PL.y+Math.sin(a)*r)}}
-  if(t>=G.goldT){G.goldT=t+rand(70,100)*(G.gb.leg.scale?.5:1);const a=rand(0,TAU);const rr=Math.min(VW,VH)*.38;mkEnemy('gold',PL.x+Math.cos(a)*rr,PL.y+Math.sin(a)*rr);banner('황금 물고기!','도망가기 전에 잡으세요','gold');SFX.coin()}
+  if(t>=G.goldT){G.goldT=t+rand(70,100)*(G.gb.myth.scale?.33:G.gb.leg.scale?.5:1);const a=rand(0,TAU);const rr=Math.min(VW,VH)*.38;mkEnemy('gold',PL.x+Math.cos(a)*rr,PL.y+Math.sin(a)*rr);banner('황금 물고기!','도망가기 전에 잡으세요','gold');SFX.coin()}
   if(G.endless){
     if(t>=G.nextElite){G.nextElite=t+38;spawnElite(pickW(G.zone==='vent'?{magma:1,shark:1,fjelly:1,smoker:1,blob:1}:{crab:1,shark:1,squid:1,puffer:1,blob:1}))}
     if(t>=G.nextBossE){G.nextBossE=t+110;spawnBoss(ZONES[G.zone].bosses[randi(0,2)])}
@@ -1290,7 +1297,7 @@ function dropGem(x,y,v){
   const g={x:x+rand(-4,4),y:y+rand(-4,4),v,dead:false,vac:false,sp:0};G.gems.push(g);
   if(G.gems.length>=260)G.ovGem=g;
 }
-function dropGear(x,y,bump){const p=dropPick('gear',x,y);p.r=rollRar(G.depth,bump);return p}
+function dropGear(x,y,bump){const p=dropPick('gear',x,y);p.r=rollRar(G.depth,bump,G.zone);return p}
 function dropPick(kind,x,y){const p={kind,x,y,dead:false,vac:false,sp:0,t:0,big:false};G.picks.push(p);return p}
 const ev=k=>{if(G.ev.length<3000)G.ev.push([+G.t.toFixed(1),k])};
 function gainXp(v){
@@ -1414,7 +1421,7 @@ function useUlt(){
     PL.invT=1.2;
   }else if(G.ultType==='fortress'){G.ultT=6;PL.invT=6}
   else if(G.ultType==='storm'){G.ultT=4.5;G.ultTick=0;PL.invT=1}
-  if(G.gb.leg.whale){PL.invT=Math.max(PL.invT,5);G.whaleT=5}
+  if(G.gb.leg.whale){const w=G.gb.myth.whale?8:5;PL.invT=Math.max(PL.invT,w);G.whaleT=w}
   banner(CHARS[G.char].ultName,'',null);
 }
 function updateUlt(dt){
@@ -1460,7 +1467,7 @@ function step(dt){
   const near=G.near;near.length=0;const nr2=NEAR_R*NEAR_R;
   for(const e of G.enemies){if(e.dead)continue;const dx=e.x-PL.x,dy=e.y-PL.y;e.pd2=dx*dx+dy*dy;if(e.pd2<nr2){e.sk=e.prop?e.pd2+250*250:e.pd2;near.push(e)}}
   near.sort((a,b)=>a.sk-b.sk);
-  if(!G.over){updateWeapons(dt*(G.frenzyT>0?1.45:1)*(G.whaleT>0?1.5:1));updateUlt(dt);updateGearFx(dt,ix,iy)}
+  if(!G.over){updateWeapons(dt*(G.frenzyT>0?1.45:1)*(G.whaleT>0?(G.gb.myth.whale?2:1.5):1));updateUlt(dt);updateGearFx(dt,ix,iy)}
   if(G.whaleT>0)G.whaleT-=dt;
   if(G.frenzyT>0)G.frenzyT-=dt;
   G.dpsT-=dt;if(G.dpsT<=0){G.dpsT=2;G.dpsBuf.push(G.dmgAcc);G.dmgAcc=0;if(G.dpsBuf.length>10)G.dpsBuf.shift()}
@@ -1468,7 +1475,7 @@ function step(dt){
   if(!SIM&&!G.over){G.achT-=dt;if(G.achT<=0){G.achT=.5;checkAch()}}
   updateProj(dt);updateRings(dt);updateMines(dt);
   updateEnemies(dt);updateEB(dt);updateVent(dt);
-  for(let n=0;G.critBooms.length&&n<10;n++){const d=G.critBooms.pop(),y=G.critBooms.pop(),x=G.critBooms.pop();explode(x,y,40,d,'crystal','#fff6b0')}
+  for(let n=0;G.critBooms.length&&n<10;n++){const d=G.critBooms.pop(),y=G.critBooms.pop(),x=G.critBooms.pop();explode(x,y,G.gb.myth.crystal?70:40,d,'crystal','#fff6b0')}
   G.critBooms.length=0;
   for(let n=0;G.booms.length&&n<12;n++){const y=G.booms.pop(),x=G.booms.pop();explode(x,y,62,16*hpMul(),'puffer','#fde047',false)}
   if(!G.over)updatePickups(dt);
@@ -1482,16 +1489,16 @@ function step(dt){
 }
 function updateGearFx(dt,ix,iy){
   const L=G.gb.leg;
-  if(L.coral&&PL.hp<P.maxHp*.5)PL.hp=Math.min(P.maxHp,PL.hp+3*dt);
-  if(L.coil){G.coilT-=dt;if(G.coilT<=0){G.coilT=2.5;const cands=G.near.filter(e=>!e.dead&&!e.prop&&e.pd2<420*420);const t=cands.length?cands[Math.random()*Math.min(14,cands.length)|0]:null;
+  if(L.coral&&PL.hp<P.maxHp*(G.gb.myth.coral?.7:.5))PL.hp=Math.min(P.maxHp,PL.hp+(G.gb.myth.coral?6:3)*dt);
+  if(L.coil){G.coilT-=dt;if(G.coilT<=0){G.coilT=G.gb.myth.coil?1.4:2.5;const cands=G.near.filter(e=>!e.dead&&!e.prop&&e.pd2<420*420);const t=cands.length?cands[Math.random()*Math.min(14,cands.length)|0]:null;
     if(t){const hit=new Set();let cur=t;const pts=[t.x+rand(-30,30),t.y-360];
-      for(let c=0;c<=4&&cur;c++){hit.add(cur);pts.push(cur.x,cur.y);hitEnemy(cur,30*hpMul(),'coil',40,0,0);let best=null,bd=150*150;
+      for(let c=0,cm=G.gb.myth.coil?7:4;c<=cm&&cur;c++){hit.add(cur);pts.push(cur.x,cur.y);hitEnemy(cur,30*hpMul(),'coil',40,0,0);let best=null,bd=150*150;
         for(const e of query(cur.x,cur.y,150)){if(e.dead||hit.has(e))continue;const dd=(e.x-cur.x)**2+(e.y-cur.y)**2;if(dd<bd){bd=dd;best=e}}cur=best}
       G.fx.push({k:'bolt',pts,life:.25,max:.25,col:'#9fe8ff',big:true});SFX.zap()}}}
   if(L.silverfin){
     G.trailT-=dt;if((ix||iy)&&G.trailT<=0){G.trailT=.12;G.trail.push({x:PL.x,y:PL.y,t:2.2});if(G.trail.length>60)G.trail.shift()}
     for(const p of G.trail)p.t-=dt;while(G.trail.length&&G.trail[0].t<=0)G.trail.shift();
-    G.trailTick-=dt;if(G.trailTick<=0){G.trailTick=.2;const d=55*hpMul();
+    G.trailTick-=dt;if(G.trailTick<=0){G.trailTick=.2;const d=55*hpMul()*(G.gb.myth.silverfin?2:1);
       for(const p of G.trail)for(const e of query(p.x,p.y,22+24)){if(e.dead)continue;const dx=e.x-p.x,dy=e.y-p.y,rs=e.r+22;if(dx*dx+dy*dy<rs*rs&&(e.hitT.trail||0)<=G.t){e.hitT.trail=G.t+.24;hitEnemy(e,d,'trail',0,0,0)}}}}
 }
 function updateFx(dt){
@@ -1828,7 +1835,7 @@ function drawPick(p,x,y,t){
     case 'heart':{const sp=sprite('heart2',22,g=>{g.shadowColor='#6ee7b7';g.shadowBlur=14;g.fillStyle='#6ee7b7';g.beginPath();g.moveTo(0,10);g.bezierCurveTo(-19,-3,-10,-18,0,-7);g.bezierCurveTo(10,-18,19,-3,0,10);g.fill();g.fillStyle='#eafff6';g.beginPath();g.arc(-6,-6,2.6,0,TAU);g.fill()});
       const sc=1+Math.sin(t*7)*.12;cx.drawImage(sp.c,x-sp.half*sc,y-sp.half*sc,sp.half*2*sc,sp.half*2*sc);break}
     case 'gear':{const col=RAR[p.r].c;
-      if(p.r>=2){const h=p.r>=4?150:p.r>=3?110:70;const gr=cx.createLinearGradient(0,y-h,0,y);gr.addColorStop(0,rgba(col,0));gr.addColorStop(1,rgba(col,p.r>=4?.55:.4));cx.fillStyle=gr;cx.fillRect(x-(p.r>=4?9:6),y-h,p.r>=4?18:12,h)}
+      if(p.r>=2){const h=p.r>=5?210:p.r>=4?150:p.r>=3?110:70;const gr=cx.createLinearGradient(0,y-h,0,y);gr.addColorStop(0,rgba(col,0));gr.addColorStop(1,rgba(col,p.r>=4?.55:.4));cx.fillStyle=gr;cx.fillRect(x-(p.r>=4?9:6),y-h,p.r>=4?18:12,h)}
       const gs=glowSprite(col,10);const sc=1+Math.sin(t*6)*.15;cx.drawImage(gs.c,x-gs.half*sc,y-gs.half*sc,gs.half*2*sc,gs.half*2*sc);
       const sp=sprite('gearp'+p.r,16,g=>{g.shadowColor=col;g.shadowBlur=10;g.fillStyle=mix(col,'#030914',.45);g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(-10,5);for(let i=0;i<=6;i++){const a=Math.PI+i/6*Math.PI;g.lineTo(Math.cos(a)*10,Math.sin(a)*9+3)}g.closePath();g.fill();g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(0,3,2.6,0,TAU);g.fill()});
       cx.drawImage(sp.c,x-sp.half,y-sp.half,sp.half*2,sp.half*2);break}
@@ -2022,7 +2029,7 @@ function cardEl(info,onPick,delay){
 }
 function showLevel(){
   UI.lv.hidden=false;SFX.level();vib(20);
-  curOpts=genOptions(G.gb.leg.eye?4:3);renderCards();
+  curOpts=genOptions(G.gb.myth.eye?5:G.gb.leg.eye?4:3);renderCards();
   if(curOpts.some(o=>o.n===2||o.kind==='evo'))SFX.rare();
 }
 function renderCards(){
@@ -2031,7 +2038,7 @@ function renderCards(){
   curOpts.forEach((o,i)=>{const el=cardEl(optInfo(o),()=>{SFX.click();G.pending--;applyOpt(o);closeModal()},380);box.appendChild(el);setTimeout(()=>el.classList.add('in'),30+i*70)});
   const rb=$('#rerollBtn');rb.textContent='새로고침 ('+G.rerolls+')';rb.disabled=G.rerolls<=0;
 }
-$('#rerollBtn').addEventListener('click',()=>{if(G.rerolls<=0)return;G.rerolls--;SFX.click();curOpts=genOptions(G.gb.leg.eye?4:3);renderCards();if(curOpts.some(o=>o.n===2))SFX.rare()});
+$('#rerollBtn').addEventListener('click',()=>{if(G.rerolls<=0)return;G.rerolls--;SFX.click();curOpts=genOptions(G.gb.myth.eye?5:G.gb.leg.eye?4:3);renderCards();if(curOpts.some(o=>o.n===2))SFX.rare()});
 function openChest(big){
   G.chests++;ev('chest');
   const n=big?3:(Math.random()<.2?3:1);const got=[];
@@ -2120,7 +2127,7 @@ function endRun(){
   G.earned=earned;
   if(SIM)return;
   save.gold+=earned;save.runs++;save.totalKills+=G.kills;
-  const got=G.gearGot.slice();if(G.t>=90&&!got.length)got.push({r:rollRar(G.depth,0)});
+  const got=G.gearGot.slice();if(G.t>=90&&!got.length)got.push({r:rollRar(G.depth,0,G.zone)});
   const gItems=got.map(x=>newItem(GEAR_KEYS[Math.random()*GEAR_KEYS.length|0],x.r));
   let ovf=0;for(const it of gItems){if(save.inv.length>=INV_MAX){save.shards+=SALV[it.r];ovf+=SALV[it.r];it.salv=true}else save.inv.push(it)}
   const shardGain=Object.keys(G.st.boss).length*4+Math.floor(G.t/60)+Math.floor(G.kills/150)+(G.won?10:0);save.shards+=shardGain;
@@ -2221,6 +2228,7 @@ function gearIcon(b,r){
   const c=mkCanvas(120,120),g=c.getContext('2d');g.scale(120/64,120/64);const col=b.startsWith('empty')?'#3b5878':lock?mix(RAR[r].c,'#030914',.6):RAR[r].c;
   const gr=g.createLinearGradient(0,0,0,64);gr.addColorStop(0,mix(col,'#030914',.6));gr.addColorStop(1,mix(col,'#030914',.88));
   rrect(g,2,2,60,60,12);g.fillStyle=gr;g.fill();g.lineWidth=r>=4?3:2;g.strokeStyle=col;g.stroke();
+  if(r>=5&&!b.startsWith('empty')&&!lock){const pg=g.createLinearGradient(0,0,64,64);pg.addColorStop(0,'#7ff7ff');pg.addColorStop(.5,'#ff5fd2');pg.addColorStop(1,'#ffc857');rrect(g,2,2,60,60,12);g.lineWidth=3.2;g.strokeStyle=pg;g.stroke()}
   if(r>=3&&!b.startsWith('empty')&&!lock){g.save();rrect(g,2,2,60,60,12);g.clip();const sh=g.createRadialGradient(32,20,2,32,20,40);sh.addColorStop(0,rgba(col,.35));sh.addColorStop(1,rgba(col,0));g.fillStyle=sh;g.fillRect(0,0,64,64);g.restore()}
   g.translate(32,32);g.strokeStyle=lock?'#24384f':'#f4fbff';g.fillStyle=lock?'#24384f':'#f4fbff';g.lineWidth=2.6;g.lineCap='round';g.lineJoin='round';g.shadowColor=col;g.shadowBlur=lock?0:r>=3?9:4;
   if(b.startsWith('empty')){g.globalAlpha=.6;gearGlyph(g,{core:'crystal',shell:'conch',fins:'silverfin',charm:'scale'}[b.slice(6)])}else gearGlyph(g,b);
@@ -2261,7 +2269,7 @@ function renderGear(){
   $('#gSalv').disabled=!save.inv.some(it=>it.r===0&&!isEq(it));
   persist();
 }
-function mergeGroups(){const out=[];for(const it of save.inv)if(it.r<4&&mergeFodder(it).length>=2)out.push(it);return out}
+function mergeGroups(){const out=[];for(const it of save.inv)if(it.r<TOPR&&mergeFodder(it).length>=2)out.push(it);return out}
 let sheetIt=null,salvArm=false;
 function openSheet(it){if(save.inv.indexOf(it)<0){toast('이미 합성되거나 분해된 장비예요');return}sheetIt=it;salvArm=false;it.isNew=false;$('#gearSheet').hidden=false;$('#gearSheet').scrollTop=0;renderSheet();persist()}
 function closeSheet(){$('#gearSheet').hidden=true;sheetIt=null;if(!UI.codex.hidden)renderCodex();else if(!UI.gear.hidden)renderGear();else if(state==='over')refreshReveal()}
@@ -2280,14 +2288,15 @@ function renderSheet(flash){
   if(it.r>=2)line('','보조 능력',esc(fmtStat(sk,gSub(it)))+(it.r===2?' <span class="up">(영웅에서 2배)</span>':''));
   else line('lock','보조 능력 · 희귀 이상 해금',esc(fmtStat(sk,D.sub[1])));
   line('leg'+(it.r>=4?'':' lock'),it.r>=4?'전설 효과':'전설 효과 · 전설 등급에서 해금',esc(D.leg));
-  if(it.r<4){const f=mergeFodder(it).length;line('mg','합성','같은 부위 '+RAR[it.r].n+' 장비 3개를 합치면 <b style="color:'+RAR[it.r+1].c+'">'+RAR[it.r+1].n+'</b> 등급이 됩니다 · 재료 '+Math.min(2,f)+'/2')}
+  if(it.r>=4)line('leg'+(it.r>=5?'':' lock'),it.r>=5?'신화 각성':'신화 각성 · 신화 등급에서 해금',esc(MYTH[it.b]));
+  if(it.r<TOPR){const f=mergeFodder(it).length;line('mg','합성','같은 부위 '+RAR[it.r].n+' 장비 3개를 합치면 <b style="color:'+RAR[it.r+1].c+'">'+RAR[it.r+1].n+'</b> 등급이 됩니다 · 재료 '+Math.min(2,f)+'/2')}
   const btns=document.createElement('div');btns.className='gbtns';
   const B=(label,sub,fn,dis,cls)=>{const b=document.createElement('button');b.className='btn'+(cls?' '+cls:'');b.innerHTML='<span></span>'+(sub?'<small></small>':'');b.firstChild.textContent=label;if(sub)b.lastChild.textContent=sub;b.disabled=!!dis;b.addEventListener('click',fn);btns.appendChild(b);return b};
   B(isEq(it)?'해제':'장착',null,()=>{SFX.click();if(isEq(it))delete save.eq[D.slot];else save.eq[D.slot]=it.id;persist();renderSheet()},false,isEq(it)?'':'primary-s');
   const c=upCost(it);const canUp=it.l<max&&save.gold>=c.g&&save.shards>=c.s;
-  B(it.l>=max?'최대 레벨':'강화',it.l>=max?(it.r<4?'합성하면 더 강해져요':''):c.g.toLocaleString()+'G · 조각 '+c.s,()=>{if(!canUp)return;save.gold-=c.g;save.shards-=c.s;it.l++;it.g+=c.g;persist();SFX.chestHit();vib(12);renderSheet(true)},!canUp,canUp?'gold':'');
+  B(it.l>=max?'최대 레벨':'강화',it.l>=max?(it.r<TOPR?'합성하면 더 강해져요':''):c.g.toLocaleString()+'G · 조각 '+c.s,()=>{if(!canUp)return;save.gold-=c.g;save.shards-=c.s;it.l++;it.g+=c.g;persist();SFX.chestHit();vib(12);renderSheet(true)},!canUp,canUp?'gold':'');
   const fod=mergeFodder(it);
-  B('합성',it.r>=4?'최고 등급':(fod.length>=2?RAR[it.r+1].n+'(으)로':'재료 부족'),()=>{if(it.r>=4||fod.length<2)return;const cdn=doMerge(it,fod.slice(0,2));persist();SFX.evo();vib([20,30,60]);toast(D.name+' · '+RAR[it.r].n+' 등급 달성!'+(cdn?' · 도감 등록'+(codexDone(it.b)?' · 완성 보너스!':''):''));renderSheet(true)},it.r>=4||fod.length<2);
+  B('합성',it.r>=TOPR?'최고 등급':(fod.length>=2?RAR[it.r+1].n+'(으)로':'재료 부족'),()=>{if(it.r>=TOPR||fod.length<2)return;const cdn=doMerge(it,fod.slice(0,2));persist();SFX.evo();vib([20,30,60]);toast(D.name+' · '+RAR[it.r].n+' 등급 달성!'+(cdn?' · 도감 등록'+(codexDone(it.b)?' · 완성 보너스!':''):''));renderSheet(true)},it.r>=TOPR||fod.length<2);
   B(salvArm?'한 번 더 눌러 분해':'분해','조각 +'+SALV[it.r]+(it.g?' · '+Math.round(it.g*.5)+'G':''),()=>{if(isEq(it)){toast('착용 중인 장비는 분해할 수 없어요');return}
     if(!salvArm){salvArm=true;renderSheet();return}const ix=save.inv.indexOf(it);if(ix<0){closeSheet();return}save.shards+=SALV[it.r];save.gold+=Math.round(it.g*.5);save.inv.splice(ix,1);persist();SFX.coin();closeSheet()},false);
   box.appendChild(btns);
@@ -2295,7 +2304,7 @@ function renderSheet(flash){
 }
 $('#gearSheet').addEventListener('click',e=>{if(e.target.id==='gearSheet')closeSheet()});
 $('#gMerge').addEventListener('click',()=>{let cdn=0,n=0,changed=true;
-  while(changed){changed=false;for(const k in SLOTS)for(let r=0;r<4;r++){const c=save.inv.filter(x=>x.r===r&&GEAR[x.b].slot===k).sort((a,b)=>(isEq(b)-isEq(a))||b.l-a.l);
+  while(changed){changed=false;for(const k in SLOTS)for(let r=0;r<TOPR;r++){const c=save.inv.filter(x=>x.r===r&&GEAR[x.b].slot===k).sort((a,b)=>(isEq(b)-isEq(a))||b.l-a.l);
     while(c.length>=3){const t=c.shift();const f=[c.pop(),c.pop()];if(f.some(isEq))break;if(doMerge(t,f))cdn++;n++;changed=true}}}
   if(n){SFX.evo();vib([20,30,60]);toast(n+'번 합성했어요!'+(cdn?' · 도감 '+cdn+'칸 등록':''))}renderGear()});
 let salvAllArm=false;
@@ -2331,7 +2340,7 @@ function renderCodex(){
       const hd=document.createElement('div');hd.className='h';hd.innerHTML='<b></b><small></small>';hd.firstChild.textContent=D.name;
       hd.lastChild.textContent=(full?'완성 · ':'완성 보너스 · ')+fmtStat(c[0],c[1]);if(full)hd.lastChild.className='on';row.appendChild(hd);
       const cells=document.createElement('div');cells.className='cdcells';
-      for(let r=0;r<5;r++){const got=!!save.codex[b+':'+r];const bt=document.createElement('button');const img=new Image();img.src=gearIcon((got?'':'lock_')+b,r);img.alt=D.name+' '+RAR[r].n;bt.appendChild(img);
+      for(let r=0;r<6;r++){const got=!!save.codex[b+':'+r];const bt=document.createElement('button');const img=new Image();img.src=gearIcon((got?'':'lock_')+b,r);img.alt=D.name+' '+RAR[r].n;bt.appendChild(img);
         bt.addEventListener('click',()=>{SFX.click();openCodexEntry(b,r)});cells.appendChild(bt)}
       row.appendChild(cells);list.appendChild(row)}}
   persist();
@@ -2347,7 +2356,8 @@ function openCodexEntry(b,r){
   const m=D.main[0];line(got?'':'lock','주 능력 (Lv1 → Lv'+RMAX[r]+')',fmtStat(m,gMain({b,r,l:1}))+' → '+fmtStat(m,gMain({b,r,l:RMAX[r]})).replace(STAT_N[m]+' ',''));
   line(r>=2?'':'lock',r>=2?'보조 능력':'보조 능력 · 희귀 이상',fmtStat(D.sub[0],r>=2?gSub({b,r}):D.sub[1]));
   line('leg'+(r>=4?'':' lock'),'전설 효과',D.leg);
-  if(!got)line('mg','얻는 법',r===0?'어느 심도에서나 자주 나와요.':r<=2?'드롭되거나, 같은 부위 '+RAR[r-1].n+' 3개를 합성하면 얻을 수 있어요.':'깊은 심도·보스에게서 드물게 나오고, 같은 부위 '+RAR[r-1].n+' 3개를 합성해도 얻을 수 있어요.');
+  line('leg'+(r>=5?'':' lock'),'신화 각성',MYTH[b]);
+  if(!got)line('mg','얻는 법',r===5?'열수구에서 드물게 나오거나, 같은 부위 전설 3개를 합성하면 얻을 수 있어요.':r===0?'어느 심도에서나 자주 나와요.':r<=2?'드롭되거나, 같은 부위 '+RAR[r-1].n+' 3개를 합성하면 얻을 수 있어요.':'깊은 심도·보스에게서 드물게 나오고, 같은 부위 '+RAR[r-1].n+' 3개를 합성해도 얻을 수 있어요.');
   const cl=document.createElement('button');cl.className='btn';cl.textContent='닫기';cl.addEventListener('click',()=>{SFX.click();$('#gearSheet').hidden=true});box.appendChild(cl);
 }
 function cdBadge(){const b=$('#codexBtn');b.innerHTML='도감 '+codexCount()+'/'+CODEX_N+(codexClaimable()?'<span class="dot"></span>':'')}
