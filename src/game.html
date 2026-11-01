@@ -547,9 +547,9 @@ const WEAP={
     desc:['지나간 자리에 닿으면 터지는 성게 설치','피해 +30%','설치 주기 -20%','폭발 범위 +20%','피해 +30% · 동시 설치 +4'],
     L:{cd:[1.3,1.3,1.05,1.05,1.05],dmg:[30,39,39,39,50],aoe:[54,54,54,64,64],max:[6,6,6,6,10]},E:{cd:.8,dmg:64,aoe:100,max:12}},
 };
-WEAP.whirl={name:'소용돌이',col:'#7fd8ff',evoNeed:'tide',evoName:'대해류 소용돌이',evoDesc:'거대한 소용돌이 셋이 적을 끌어모아 갈아버립니다.',
+WEAP.whirl={name:'소용돌이',col:'#7fd8ff',evoNeed:'tide',evoName:'대해류 소용돌이',evoDesc:'커다란 소용돌이 둘이 적을 쫓아다니며 끌어모아 갈아버립니다.',
   desc:['적 무리에 적을 빨아들이는 소용돌이 생성','피해 +25%','반경 증가 · 지속 증가','소용돌이 +1','공격 주기 -20% · 피해 +30%'],
-  L:{cd:[3,3,3,3,2.4],n:[1,1,1,2,2],R:[64,64,80,80,88],dmg:[7,9,9,9,12],dur:[2.4,2.4,2.7,2.7,2.9]},E:{cd:2,n:3,R:118,dmg:16,dur:3.6}};
+  L:{cd:[3,3,3,3,2.4],n:[1,1,1,2,2],R:[64,64,80,80,88],dmg:[7,9,9,9,12],dur:[2.4,2.4,2.7,2.7,2.9]},E:{cd:2.5,n:2,R:105,dmg:13,dur:3}};
 WEAP.firefly={name:'반딧불',col:'#d9ff7a',evoNeed:'swarm',evoName:'반딧불 군단',evoDesc:'반딧불 여섯이 쉴 새 없이 관통탄을 쏩니다.',
   desc:['스스로 날아가 적을 쏘는 반딧불 동료','반딧불 +1','피해 +35%','반딧불 +1','반딧불 +1 · 연사 증가'],
   L:{n:[1,2,2,3,4],dmg:[10,10,14,14,17],rate:[.6,.6,.6,.55,.45]},E:{n:6,dmg:18,rate:.28}};
@@ -1227,7 +1227,8 @@ function updateWeapons(dt){
     case 'whirl':{
       w.cd-=dt;
       if(w.cd<=0){const tg=randNear(10,380);if(!tg){w.cd=.3;break}w.cd=ws(w,'cd')*P.cd;const n=ws(w,'n')+P.amount;
-        for(let i=0;i<n;i++){const t=i?(randNear(14,420)||tg):tg;G.vort.push({x:t.x+(i?rand(-30,30):0),y:t.y+(i?rand(-30,30):0),R:ws(w,'R')*P.area,t:0,dur:ws(w,'dur')*P.dur,dmg:ws(w,'dmg'),tick:0,evo:w.evo,ang:Math.random()*TAU,dead:false})}SFX.pulse()}
+        let act=0;for(const v of G.vort)if(!v.dead&&!v.eye)act++;
+        for(let i=0;i<n&&act<(w.evo?5:4);i++,act++){const t=i?(randNear(14,420)||tg):tg;G.vort.push({x:t.x+(i?rand(-30,30):0),y:t.y+(i?rand(-30,30):0),R:ws(w,'R')*P.area,t:0,dur:ws(w,'dur')*P.dur,dmg:ws(w,'dmg'),tick:0,evo:w.evo,ang:Math.random()*TAU,dead:false})}SFX.pulse()}
       break}
     case 'firefly':{
       const n=ws(w,'n')+P.amount;w.dr=w.dr||[];while(w.dr.length<n)w.dr.push({x:PL.x,y:PL.y,cd:Math.random()*.5,ph:Math.random()*TAU});w.dr.length=n;
@@ -1315,7 +1316,7 @@ function updateVort(dt){
     v.t+=dt;v.ang+=dt*(v.evo?7:5);if(v.t>=v.dur){v.dead=true;continue}
     if(v.evo){const tg=G.near.find(e=>!e.dead&&!e.prop);if(tg){const dx=tg.x-v.x,dy=tg.y-v.y,l=Math.hypot(dx,dy)||1;v.x+=dx/l*Math.min(l,60*dt);v.y+=dy/l*Math.min(l,60*dt)}}
     const PR=v.R*1.8;
-    for(const e of query(v.x,v.y,PR)){if(e.dead||e.boss||e.prop)continue;const dx=v.x-e.x,dy=v.y-e.y,d=Math.hypot(dx,dy)||1;if(d<PR&&d>4){const pull=(v.evo?240:170)*(1-d/PR)+30;e.x+=dx/d*pull*dt;e.y+=dy/d*pull*dt}}
+    for(const e of query(v.x,v.y,PR)){if(e.dead||e.boss||e.prop)continue;const dx=v.x-e.x,dy=v.y-e.y,d=Math.hypot(dx,dy)||1;if(d<PR&&d>4){const pull=(v.evo?200:170)*(1-d/PR)+30;e.x+=dx/d*pull*dt;e.y+=dy/d*pull*dt}}
     v.tick-=dt;if(v.tick<=0){v.tick=.25;for(const e of query(v.x,v.y,v.R+24)){if(e.dead)continue;if(Math.hypot(e.x-v.x,e.y-v.y)<v.R+e.r)hitEnemy(e,v.dmg,'whirl',0,0,0)}}
   }
   compact(G.vort);
@@ -1842,7 +1843,7 @@ function step(dt){
     for(let c=0;c<=3&&cur;c++){hit.add(cur);pts.push(cur.x,cur.y);hitEnemy(cur,26,'eel',30,0,0);let best=null,bd=150*150;for(const e of query(cur.x,cur.y,150)){if(e.dead||hit.has(e))continue;const dd=(e.x-cur.x)**2+(e.y-cur.y)**2;if(dd<bd){bd=dd;best=e}}cur=best}
     if(!SIM)G.fx.push({k:'bolt',pts,life:.18,max:.18,col:'#fff07a'})}G.chainQ.length=0;
   for(let n=0;G.fbQ.length&&n<10;n++){const c=G.fbQ.pop(),sr=G.fbQ.pop(),d=G.fbQ.pop(),R=G.fbQ.pop(),y=G.fbQ.pop(),x=G.fbQ.pop();explode(x,y,R,d,sr,c)}if(G.fbQ.length>60)G.fbQ.length=0;
-  if(G.fuse.abysseye){G.eyeT-=dt;if(G.eyeT<=0){G.eyeT=1.5;const bw=G.weapons.find(w=>w.id==='beam');if(bw){const n=ws(bw,'n'),L=ws(bw,'len')*P.area;for(let b=0;b<n;b++){const a=bw.ang+b*TAU/n;G.vort.push({x:PL.x+Math.cos(a)*L*.85,y:PL.y+Math.sin(a)*L*.85,R:52*P.area,t:0,dur:1.3*P.dur,dmg:9,tick:0,evo:false,ang:Math.random()*TAU,dead:false})}}}}
+  if(G.fuse.abysseye){G.eyeT-=dt;if(G.eyeT<=0){G.eyeT=1.5;const bw=G.weapons.find(w=>w.id==='beam');if(bw){const n=ws(bw,'n'),L=ws(bw,'len')*P.area;for(let b=0;b<n;b++){const a=bw.ang+b*TAU/n;G.vort.push({x:PL.x+Math.cos(a)*L*.85,y:PL.y+Math.sin(a)*L*.85,R:52*P.area,t:0,dur:1.3*P.dur,dmg:9,tick:0,evo:false,eye:1,ang:Math.random()*TAU,dead:false})}}}}
   for(let n=0;G.volcQ.length&&n<2;n++){const y=G.volcQ.pop(),x=G.volcQ.pop();explode(x,y,120,120*hpMul()*Math.sqrt(G.dHp),'volc','#ff7a3d');G.shake=Math.max(G.shake,6)}G.volcQ.length=0;
   for(let n=0;G.shatQ.length&&n<6;n++){const y=G.shatQ.pop(),x=G.shatQ.pop(),a0=Math.random()*TAU;for(let i=0;i<8;i++){const a=a0+i/8*TAU;G.proj.push({k:'shard',x,y,vx:Math.cos(a)*480,vy:Math.sin(a)*480,r:5,dmg:28,pierce:2,life:.45,hits:[],src:'shatter',a,dead:false,col:'#d6f6ff'})}}G.shatQ.length=0;
   for(let n=0;G.booms.length&&n<12;n++){const y=G.booms.pop(),x=G.booms.pop();explode(x,y,62,16*hpMul(),'puffer','#fde047',false)}
