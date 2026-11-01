@@ -789,7 +789,7 @@ function school(type,n){
     mkEnemy(type,sx+px*off-dx*back,sy+py*off-dy*back,{school:true,vx:dx*210,vy:dy*210})}
 }
 function spawnElite(type){ev('elite');const p=edgePoint(30);const e=mkEnemy(type,p[0],p[1],{elite:true});banner('강적 출현','상자를 지닌 '+typeName(type),'gold');return e}
-const TYPE_NAMES={fish:'그림자 물고기',needle:'바늘치',crab:'철갑 게',squid:'먹물 오징어',blob:'분열 플랑크톤',mini:'분열체',shark:'그림자 상어',puffer:'자폭 복어'};
+const TYPE_NAMES={magma:'용암 게',worm:'관벌레',fjelly:'불꽃 해파리',smoker:'연기 물고기',fish:'그림자 물고기',needle:'바늘치',crab:'철갑 게',squid:'먹물 오징어',blob:'분열 플랑크톤',mini:'분열체',shark:'그림자 상어',puffer:'자폭 복어'};
 const typeName=t=>TYPE_NAMES[t]||t;
 function spawnBoss(kind){
   const B=BOSSES[kind];const p=edgePoint(20);
@@ -990,7 +990,7 @@ function updateWeapons(dt){
     case 'firefly':{
       const n=ws(w,'n')+P.amount;w.dr=w.dr||[];while(w.dr.length<n)w.dr.push({x:PL.x,y:PL.y,cd:Math.random()*.5,ph:Math.random()*TAU});w.dr.length=n;
       for(let i=0;i<n;i++){const d=w.dr[i];d.ph+=dt*3;const ha=G.t*1.4+i*TAU/n,hx=PL.x+Math.cos(ha)*52,hy=PL.y+Math.sin(ha)*52;
-        let tx=hx,ty=hy;const tg=G.near.length?G.near[i%Math.min(6,G.near.length)]:null;
+        let tx=hx,ty=hy;const fn=G.near.filter(e=>!e.prop&&!e.dead).slice(0,6);const tg=fn.length?fn[i%fn.length]:null;
         if(tg&&!tg.dead&&tg.pd2<340*340){const dx=PL.x-tg.x,dy=PL.y-tg.y,l=Math.hypot(dx,dy)||1;tx=tg.x+dx/l*110+Math.cos(d.ph)*20;ty=tg.y+dy/l*110+Math.sin(d.ph)*20}
         const mx=tx-d.x,my=ty-d.y,ml=Math.hypot(mx,my);if(ml>1){const st=Math.min(ml,420*dt);d.x+=mx/ml*st;d.y+=my/ml*st}
         d.cd-=dt;if(tg&&!tg.dead&&d.cd<=0){const dx=tg.x-d.x,dy=tg.y-d.y,l=Math.hypot(dx,dy);if(l<300){d.cd=ws(w,'rate')*P.cd;const a=Math.atan2(dy,dx);
@@ -1122,8 +1122,8 @@ function updateEnemies(dt){
         mx=0;my=0;e.x+=e.vx*dt;e.y+=e.vy*dt;e.fx=e.vx;e.fy=e.vy;e.life-=dt;if(e.life<=0)e.dead=true;
         break;
       case 'turret':
-        sp=0;mx=my=0;if(d>1000){e.dead=true;break}
-        if(e.t>.8){e.stT-=dt;if(e.stT<=0){e.stT=rand(2.8,3.4);aimAt(e,3,160,.5,6,e.dmg*.8,'#ffb36b')}}
+        sp=0;mx=my=0;if(Math.abs(dx)>farX||Math.abs(dy)>farY){e.dead=true;break}
+        if(e.t>.8&&d<420){e.stT-=dt;if(e.stT<=0){e.stT=rand(2.8,3.4);aimAt(e,3,160,.5,6,e.dmg*.8,'#ffb36b')}}
         break;
       case 'smoker':
         e.stT-=dt;if(e.stT<=0&&d<420){e.stT=rand(3.5,5);G.smoke.push({x:e.x,y:e.y,r:72,t:5,max:5})}
@@ -2049,7 +2049,7 @@ function openModal(type,data){
   if(type==='level')showLevel();
   else if(type==='chest')showChest(data);
   else if(type==='pause')showPause();
-  else if(type==='win'){UI.win.hidden=false;$('#winModal .mtitle').firstChild.textContent=G.zone==='vent'?'심연의 심장 격파!':'크라켄 격파!';SFX.evo()}
+  else if(type==='win'){UI.win.hidden=false;$('#winModal .mtitle').firstChild.textContent=G.zone==='vent'?'심연의 심장 격파!':'크라켄 격파!';$('#winModal .mtitle small').textContent=(G.zone==='vent'?'열수구를':'심연을')+' 정복했습니다. 보상이 확정되었어요.';SFX.evo()}
 }
 function closeModal(){
   for(const k of['lv','chest','pause','win'])UI[k].hidden=true;
@@ -2133,7 +2133,7 @@ $('#pauseBtn').addEventListener('click',()=>{if(state==='play'&&!G.modal&&!G.ove
 $('#resumeBtn').addEventListener('click',()=>{SFX.click();closeModal()});
 $('#pSetBtn').addEventListener('click',()=>{const on=!(save.opt.sfx||save.opt.music);save.opt.sfx=on;save.opt.music=on;applyAudioOpts();persist();showPause()});
 $('#quitBtn').addEventListener('click',()=>{G.pending=0;G.chestQ.length=0;closeModal();G.paused=true;endRun()});
-$('#endlessBtn').addEventListener('click',()=>{SFX.click();G.endless=true;G.nextElite=G.t+30;G.nextBossE=G.t+100;closeModal();banner('무한 심연','얼마나 버틸 수 있을까?','danger')});
+$('#endlessBtn').addEventListener('click',()=>{SFX.click();G.endless=true;G.nextElite=G.t+30;G.nextBossE=G.t+100;closeModal();banner(G.zone==='vent'?'무한 열수구':'무한 심연','얼마나 버틸 수 있을까?','danger')});
 $('#winExit').addEventListener('click',()=>{G.pending=0;G.chestQ.length=0;closeModal();G.paused=true;endRun()});
 $('#ultBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();useUlt()});
 
@@ -2180,6 +2180,7 @@ function endRun(){
     if(G.zone==='abyss'){if(G.depth>=save.depthMax&&save.depthMax<10)save.depthMax=G.depth+1;if(G.depth>=10&&!save.ventMax){save.ventMax=1;G.ventNew=true}}
     else if(G.depth>=save.ventMax&&save.ventMax<10)save.ventMax=G.depth+1}
   const key=(G.zone==='vent'?'v':'d')+G.depth;const best=save.best[key]||{t:0,kills:0,lvl:0};let nb=false;
+  if(G.won)best.won=true;
   if(G.t>best.t){best.t=G.t;nb=true}if(G.kills>best.kills)best.kills=G.kills;if(G.lvl>best.lvl)best.lvl=G.lvl;save.best[key]=best;persist();
   checkAch();
   state='over';UI.hud.hidden=true;$('#combo').classList.remove('on');for(const k of['lv','chest','pause','win'])UI[k].hidden=true;G.modal=null;
@@ -2341,7 +2342,7 @@ function renderSheet(flash){
   const c=upCost(it);const canUp=it.l<max&&save.gold>=c.g&&save.shards>=c.s;
   B(it.l>=max?'최대 레벨':'강화',it.l>=max?(it.r<TOPR?'합성하면 더 강해져요':''):c.g.toLocaleString()+'G · 조각 '+c.s,()=>{if(!canUp)return;save.gold-=c.g;save.shards-=c.s;it.l++;it.g+=c.g;persist();SFX.chestHit();vib(12);renderSheet(true)},!canUp,canUp?'gold':'');
   const fod=mergeFodder(it);
-  B('합성',it.r>=TOPR?'최고 등급':(fod.length>=2?RAR[it.r+1].n+'(으)로':'재료 부족'),()=>{if(it.r>=TOPR||fod.length<2)return;const cdn=doMerge(it,fod.slice(0,2));persist();SFX.evo();vib([20,30,60]);toast(D.name+' · '+RAR[it.r].n+' 등급 달성!'+(cdn?' · 도감 등록'+(codexDone(it.b)?' · 완성 보너스!':''):''));renderSheet(true)},it.r>=TOPR||fod.length<2);
+  B('합성',it.r>=TOPR?'최고 등급':(fod.length>=2?RAR[it.r+1].n+'(으)로':'재료 부족'),()=>{if(it.r>=TOPR||fod.length<2)return;const cdn=doMerge(it,fod.slice(0,2));persist();SFX.evo();vib([20,30,60]);toast(D.name+' · '+RAR[it.r].n+' 등급 달성!'+(cdn?' · 도감 등록'+(it.r<5&&codexDone(it.b)?' · 완성 보너스!':''):''));renderSheet(true)},it.r>=TOPR||fod.length<2);
   B(salvArm?'한 번 더 눌러 분해':'분해','조각 +'+SALV[it.r]+(it.g?' · '+Math.round(it.g*.5)+'G':''),()=>{if(isEq(it)){toast('착용 중인 장비는 분해할 수 없어요');return}
     if(!salvArm){salvArm=true;renderSheet();return}const ix=save.inv.indexOf(it);if(ix<0){closeSheet();return}save.shards+=SALV[it.r];save.gold+=Math.round(it.g*.5);save.inv.splice(ix,1);persist();SFX.coin();closeSheet()},false);
   box.appendChild(btns);
@@ -2480,8 +2481,8 @@ window.DG={
     o=o||{};const saved=save;save=clone(DEFAULT_SAVE);save.sel=o.char||'lumi';save.depth=o.depth||1;save.meta=o.meta||{};
     BOT=true;BOTPOLICY=o.policy||'smart';if(!W){W=o.w||390;H=o.h||844;SCALE=clamp(Math.min(W,H)/470,.72,1.3);VW=W/SCALE;VH=H/SCALE}
     save.zone=o.zone||'abyss';save.ventMax=10;save.vdepth=o.depth||1;
-    const ch0=save.sel,st0=CHARS[ch0].start;if(o.start)CHARS[ch0].start=o.start;setTimeout(()=>{CHARS[ch0].start=st0},0);
-    SIM_GEAR=o.gear?o.gear.map(g=>Object.assign({l:1,r:0},g)):null;newRun();state='sim';const max=(o.secs||600)*60;const trace=[];let i=0;
+    const ch0=save.sel,st0=CHARS[ch0].start;if(o.start)CHARS[ch0].start=o.start;
+    SIM_GEAR=o.gear?o.gear.map(g=>Object.assign({l:1,r:0},g)):null;try{newRun()}finally{CHARS[ch0].start=st0}state='sim';const max=(o.secs||600)*60;const trace=[];let i=0;
     for(;i<max;i++){step(STEP);if(G.ended)break;if(i%(60*30)===0)trace.push([Math.round(G.t),G.lvl,G.enemies.length,Math.round(PL.hp),G.kills])}
     const r={t:Math.round(G.t),won:G.won,lvl:G.lvl,kills:G.kills,gold:G.gold,earned:G.earned||0,dead:G.over,
       build:G.weapons.map(w=>w.id+(w.evo?'*':w.lvl)).join(' ')+' | '+Object.entries(G.passives).map(e=>e[0]+e[1]).join(' '),
@@ -2503,7 +2504,7 @@ window.DG={
 
 // ---------- boot
 function starterGift(){const a=newItem('crystal',0),b=newItem('conch',0);save.inv.push(a,b);save.eq.core=a.id;save.eq.shell=b.id;save.gearInit=true;save.gearSeen=false;persist()}
-if(!SIM&&!save.ventMax&&save.depthMax>=10&&save.best.d10&&save.best.d10.t>=450){save.ventMax=1;persist()}
+if(!SIM&&!save.ventMax&&save.depthMax>=10&&save.best.d10&&(save.best.d10.won||(save.best.d10.t>=450&&save.ach.kraken))){save.ventMax=1;persist()}
 if(!SIM&&!save.gearInit)starterGift();
 if(!SIM){for(const it of save.inv)markCodex(it.b,it.r);persist()}
 resize();
