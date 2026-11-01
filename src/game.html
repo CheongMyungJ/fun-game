@@ -530,13 +530,13 @@ const WEAP={
     L:{cd:[.8,.8,.8,.8,.6],n:[1,2,2,3,3],dmg:[12,12,16,16,20],pierce:[1,1,1,2,2]},E:{cd:.09,n:1,dmg:16,pierce:3}},
   pearl:{name:'공전 진주',col:'#ffd1e6',evoNeed:'field',evoName:'진주 은하',evoDesc:'진주 고리가 두 겹으로 늘어나 반대로 회전합니다.',
     desc:['주위를 도는 진주가 닿는 적을 밀쳐냄','진주 +1','피해 +40% · 반경 증가','진주 +1','진주 +1 · 피해 +30% · 회전 가속'],
-    L:{n:[2,3,3,4,5],dmg:[9,9,13,13,17],R:[62,62,72,72,80],spin:[3,3,3.2,3.2,3.9]},E:{n:5,dmg:24,R:84,spin:4}},
+    L:{n:[2,3,3,4,5],dmg:[30,30,44,44,58],R:[70,70,82,82,92],spin:[3,3,3.2,3.2,3.9]},E:{n:5,dmg:84,R:96,spin:4}},
   eel:{name:'연쇄 번개',col:'#fff07a',evoNeed:'crit',evoName:'천둥 심판',evoDesc:'낙뢰가 4갈래로 떨어지고 8번 전이하며 적을 기절시킵니다.',
     desc:['무작위 적에게 낙뢰, 주변으로 전이','전이 +1','낙뢰 +1','피해 +40%','낙뢰 +1 · 전이 +2'],
-    L:{cd:[1.4,1.4,1.4,1.4,1.25],s:[1,1,2,2,3],ch:[3,4,4,4,6],dmg:[13,13,13,18,21]},E:{cd:.75,s:4,ch:8,dmg:26}},
+    L:{cd:[1.4,1.4,1.4,1.4,1.25],s:[1,1,2,2,3],ch:[3,4,4,4,6],dmg:[12,12,12,16,19]},E:{cd:.75,s:4,ch:8,dmg:23}},
   pulse:{name:'맥동',col:'#9be7ff',evoNeed:'armor',evoName:'해일',evoDesc:'거대한 해일이 적을 쓸어내고 적 탄환을 지웁니다.',
     desc:['주기적으로 충격파를 방출해 밀쳐냄','피해 +30%','범위 +20%','공격 주기 -20%','피해 +30% · 범위 +15%'],
-    L:{cd:[2.4,2.4,2.4,1.9,1.9],R:[110,110,132,132,152],dmg:[14,18,18,18,24]},E:{cd:1.15,R:225,dmg:38}},
+    L:{cd:[2.4,2.4,2.4,1.9,1.9],R:[110,110,132,132,152],dmg:[26,32,32,32,44]},E:{cd:1.15,R:225,dmg:70}},
   jelly:{name:'추적 해파리',col:'#d4b5ff',evoNeed:'multi',evoName:'해파리 군단',evoDesc:'해파리 6마리가 동시에 쫓아가 연쇄 폭발합니다.',
     desc:['적을 쫓아가 폭발하는 해파리','피해 +25%','해파리 +1','폭발 범위 +20%','해파리 +1 · 피해 +25%'],
     L:{cd:[1.6,1.6,1.6,1.6,1.4],n:[1,1,2,2,3],dmg:[20,25,25,25,32],aoe:[44,44,44,54,54]},E:{cd:1,n:6,dmg:36,aoe:68}},
@@ -545,7 +545,7 @@ const WEAP={
     L:{n:[1,1,2,2,3],len:[210,210,210,250,250],dps:[110,140,140,140,175],on:[2.4,2.4,2.4,3,3],off:[2,2,1.8,1.6,1.4]},E:{n:4,len:340,dps:260,on:999,off:0}},
   urchin:{name:'성게 지뢰',col:'#ff9fb2',evoNeed:'magnet',evoName:'블랙홀 성게',evoDesc:'성게가 주변 적을 끌어모은 뒤 크게 폭발합니다.',
     desc:['지나간 자리에 닿으면 터지는 성게 설치','피해 +30%','설치 주기 -20%','폭발 범위 +20%','피해 +30% · 동시 설치 +4'],
-    L:{cd:[1.3,1.3,1.05,1.05,1.05],dmg:[30,39,39,39,50],aoe:[54,54,54,64,64],max:[6,6,6,6,10]},E:{cd:.8,dmg:64,aoe:100,max:12}},
+    L:{cd:[1.3,1.3,1.05,1.05,1.05],dmg:[45,58,58,58,75],aoe:[54,54,54,64,64],max:[6,6,6,6,10]},E:{cd:.8,dmg:96,aoe:100,max:12}},
 };
 WEAP.whirl={name:'소용돌이',col:'#7fd8ff',evoNeed:'tide',evoName:'대해류 소용돌이',evoDesc:'커다란 소용돌이 둘이 적을 쫓아다니며 끌어모아 갈아버립니다.',
   desc:['적 무리에 적을 빨아들이는 소용돌이 생성','피해 +25%','반경 증가 · 지속 증가','소용돌이 +1','공격 주기 -20% · 피해 +30%'],
@@ -558,7 +558,7 @@ WEAP.harpoon={name:'작살',col:'#9fd0ff',evoNeed:'boots',evoName:'해신의 삼
   L:{cd:[1.25,1.25,1.25,1.25,1],n:[1,1,2,2,3],dmg:[26,34,34,34,40],pierce:[3,3,3,5,5]},E:{cd:.62,n:5,dmg:46,pierce:99}};
 WEAP.frost={name:'서리 오라',col:'#bff4ff',evoNeed:'vital',evoName:'절대 영도',evoDesc:'오라가 넓어지고 3초마다 안의 적을 꽁꽁 얼립니다.',
   desc:['주변 적을 느리게 만들고 지속 피해','피해 +30%','범위 +20%','피해 +30% · 둔화 강화','범위 +15% · 피해 +25%'],
-  L:{R:[80,80,96,96,110],dps:[15,20,20,26,32],slow:[.3,.3,.3,.45,.45]},E:{R:140,dps:42,slow:.55}};
+  L:{R:[100,100,120,120,138],dps:[70,90,90,118,145],slow:[.3,.3,.3,.45,.45]},E:{R:175,dps:190,slow:.55}};
 const FUSE={
   thunder:{a:'shard',b:'eel',name:'뇌광 프리즘',desc:'빛줄기 파편이 적중하면 25% 확률로 번개가 3번 전이합니다'},
   tidepearl:{a:'pearl',b:'pulse',name:'조석 진주',desc:'충격파가 퍼질 때 모든 진주가 함께 폭발합니다'},
@@ -706,7 +706,7 @@ function grantAxp(x){save.alv=save.alv||1;save.axp=(save.axp||0)+x;const ups=[];
   return ups}
 function runAxp(){const zm={abyss:1,vent:1.5,ice:2}[G.zone]||1;return Math.round((G.kills/8+G.t/3+Object.keys(G.st.boss).length*60+(G.won?250:0))*(G.rush||G.daily?2:zm)*(1+G.pz.bonus*.5))}
 const PET_MAX=20;const petCost=l=>Math.round(120*l*(1+l*.18)/10)*10;
-const RUSHK={nautilus:2.5,angler:5,kraken:1.1,volcano:8,serpent:5.5,heart:1,manta:6,queen:3,leviathan:1.8};
+const RUSHK={nautilus:3.5,angler:7,kraken:1.6,volcano:11,serpent:7.5,heart:1.5,manta:8,queen:4,leviathan:2.5};
 const RUSH_ORDER=['nautilus','volcano','manta','angler','serpent','queen','kraken','heart','leviathan'];
 const rushOpen=()=>save.ventMax>0;
 const DAILY_RULES={
@@ -937,7 +937,7 @@ function recalc(){
 const hpMul=()=>1+Math.pow(G.t/60,1.4)*1+(G.endless?Math.pow(Math.max(0,G.t-(G.endT0||450))/60,1.6)*.5:0);
 const dmgMul=()=>1+G.t/130;
 
-function rushMul(i){return{hp:2.5*Math.pow(1.32,i),dmg:2.6*Math.pow(1.16,i),spd:1.15+.04*i,gold:8}}
+function rushMul(i){return{hp:2.5*Math.pow(1.32,i),dmg:3.2*Math.pow(1.18,i),spd:1.15+.04*i,gold:8}}
 function newRun(){
   const mode=curMode(),daily=mode==='daily'?dailyInfo():null,rush=mode==='rush';
   const z=daily?daily.zone:rush?'abyss':curZone(),d=daily?daily.depth:rush?1:curDepth(),dm=rush?rushMul(0):depthMul(z,d),ch=daily?daily.char:save.sel,pm=daily?daily.mods:save.press||{};
@@ -1024,11 +1024,11 @@ function spawnBoss(kind){
   const B=BOSSES[kind];const p=edgePoint(20);
   const scale=G.endless?1+Math.pow(Math.max(0,G.t-(G.endT0||450))/60,1.5)*.6:1;
   const dps=G.dpsBuf.length?G.dpsBuf.reduce((a,b)=>a+b,0)/(G.dpsBuf.length*2):0;
-  const fight={nautilus:30,angler:34,kraken:27,volcano:30,serpent:24,heart:28,manta:44,queen:16,leviathan:13}[kind];
+  const fight={nautilus:30,angler:44,kraken:27,volcano:44,serpent:36,heart:18,manta:58,queen:20,leviathan:17}[kind];
   const fl=kind==='leviathan'?.1:kind==='heart'||kind==='serpent'?.16:kind==='queen'?.12:.3;
   const bhp=clamp(dps*BOSS_K*fight*(G.rush?RUSHK[kind]:1),B.hp*fl*G.dHp*scale*(G.rush?.4:1),B.hp*3.5*G.dHp*scale*(G.rush?3:1))*G.pz.bhp;ev('bossdps'+Math.round(dps));
   const e={id:++EID,type:kind,x:p[0],y:p[1],r:B.r,hp:bhp,spd:B.spd,dmg:B.dmg*G.dDmg*G.pz.dmg,xp:60,kx:0,ky:0,flash:0,dead:false,t:0,
-    ai:'boss',hitT:{},st:'move',stT:2.5,pat:0,fx:1,fy:0,col:B.col,elite:false,boss:true,stun:0,pd2:0,scale:1,big:true,name:B.name,phase2:false,ang:0};
+    ai:'boss',spawnT:G.t,hitT:{},st:'move',stT:2.5,pat:0,fx:1,fy:0,col:B.col,elite:false,boss:true,stun:0,pd2:0,scale:1,big:true,name:B.name,phase2:false,ang:0};
   if(G.rule==='twin'&&!G.twinMaking){e.hp*=.65;G.twinMaking=true;const t2=spawnBoss(kind);t2.hp=e.hp;t2.maxHp=e.hp;t2.x=PL.x*2-p[0];t2.y=PL.y*2-p[1];t2.pat=2;G.twinMaking=false}
   e.maxHp=e.hp;G.enemies.push(e);G.bigs.push(e);G.bosses.push(e);ev('boss+'+kind);e.hurtAt=G.hurtN||0;
   banner(B.name,'거대한 그림자가 다가온다','danger');SFX.boss();vib([60,40,120]);G.shake=Math.max(G.shake,10);
@@ -1038,7 +1038,8 @@ function hitEnemy(e,dmg,src,kb,kx,ky){
   if(e.dead)return;
   let crit=false;
   if(Math.random()<P.crit){dmg*=G.gb.s4.abyss?2.6:2;crit=true;if(G.gb.leg.crystal&&src!=='crystal'&&G.t-(G.critBoomT||0)>.07){G.critBoomT=G.t;G.critBooms.push(e.x,e.y,dmg*(G.gb.myth.crystal?.8:.45))}}
-  dmg*=P.might;if(e.boss||e.elite)dmg*=P.bossDmg;if(G.rule==='edge')dmg*=2;
+  dmg*=P.might;if(e.boss||e.elite)dmg*=P.bossDmg;
+  if(e.boss){const ft=G.t-e.spawnT;if(ft>40){dmg*=1+(ft-40)*.08;if(!e.tired){e.tired=true;if(!SIM)toast(e.name+'이(가) 지쳐 간다 · 받는 피해가 점점 늘어나요')}}}if(G.rule==='edge')dmg*=2;
   if(crit&&G.gb.leg.frostcore)freezeE(e,G.gb.myth.frostcore?2:1);else if(crit&&G.gb.s4.frost&&Math.random()<.25)freezeE(e,1);
   if(e.frz>G.t&&(G.gb.myth.frostcore||e.bzT>G.t))dmg*=1.3;
   if(G.gb.s4.tide&&G.frenzyT>0)dmg*=1.3;
@@ -1436,7 +1437,7 @@ function aimAt(e,n,spd,spread,r,dmg,col){
 function radial(e,n,spd,off,r,dmg,col){for(let i=0;i<n;i++){const a=off+i/n*TAU;G.eb.push({x:e.x+Math.cos(a)*e.r*.6,y:e.y+Math.sin(a)*e.r*.6,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r,dmg,life:5,col,dead:false})}}
 function hazard(x,y,r,warn,dmg,col){G.hz.push({x,y,r,t:0,warn,dmg,dead:false,col:col||null})}
 function bossAI(e,dt,d,nx,ny){
-  e.mx=nx;e.my=ny;e.msp=e.spd;e.stT-=dt;e.ang+=dt;
+  e.mx=nx;e.my=ny;e.msp=e.spd*(d>380?2.6:d>300?1.6:1);e.stT-=dt;e.ang+=dt;
   const p2=e.hp<e.maxHp*.5||G.pz.rage;if(p2&&!e.phase2){e.phase2=true;banner('분노!',e.name+'이(가) 격노했다','danger');SFX.boss()}
   const fast=p2?.75:1;const bd=e.dmg*.8;
   const col={kraken:'#ff5c7a',angler:'#5fd4ff',nautilus:'#ffae5c',volcano:'#ff8a3d',serpent:'#ffc65c',heart:'#ff4d7a',manta:'#8fe3ff',queen:'#d4c4ff',leviathan:'#aef6ff'}[e.type];
