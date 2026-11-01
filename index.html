@@ -2129,7 +2129,8 @@ function showLevel(){
 function renderCards(){
   const box=$('#cards');box.innerHTML='';
   const lvS=G.lvl-G.pending+1;$('#lvTitle').firstChild.textContent=lvS<=1?'선행 학습':'레벨 업! Lv '+lvS;
-  curOpts.forEach((o,i)=>{const el=cardEl(optInfo(o),()=>{if(banishMode){if(!o.id||o.kind==='evo'){toast('이 카드는 제외할 수 없어요');return}banishMode=false;G.banish--;G.banned[o.id]=1;SFX.click();toast((WEAP[o.id]||PASS[o.id]).name+' · 이번 잠수에서 제외');curOpts=genOptions(curOpts.length);renderCards();return}SFX.click();G.pending--;applyOpt(o);closeModal()},380);box.appendChild(el);setTimeout(()=>el.classList.add('in'),30+i*70)});
+  curOpts.forEach((o,i)=>{const el=cardEl(optInfo(o),()=>{if(banishMode){if(!o.id||o.kind==='evo'){toast('이 카드는 제외할 수 없어요');return}if(o.kind==='wup'||o.kind==='pup'){toast('이미 가진 무기·패시브는 제외할 수 없어요');return}banishMode=false;G.banish--;G.banned[o.id]=1;SFX.click();toast((WEAP[o.id]||PASS[o.id]).name+' · 이번 잠수에서 제외');
+      const keep=curOpts.filter(x=>x!==o);const rep=genOptions(curOpts.length+2).find(x=>!keep.some(y=>y.kind===x.kind&&y.id===x.id));curOpts[curOpts.indexOf(o)]=rep||{kind:'heal'};renderCards();return}SFX.click();G.pending--;applyOpt(o);closeModal()},380);box.appendChild(el);setTimeout(()=>el.classList.add('in'),30+i*70)});
   const rb=$('#rerollBtn');rb.textContent='새로고침 ('+G.rerolls+')';rb.disabled=G.rerolls<=0;
   const bb=$('#banishBtn');bb.hidden=!(save.meta.banish>0);bb.textContent=banishMode?'제외할 카드를 누르세요':'제외 ('+G.banish+')';bb.disabled=G.banish<=0;bb.classList.toggle('gold',banishMode);
 }
@@ -2165,8 +2166,10 @@ let toastT=null;
 function toast(msg){if(SIM)return;const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function checkAch(){
   const got=[];
+  for(let pass=0;pass<3;pass++){const n0=got.length;
   for(const a of ACH){if(save.ach[a.id])continue;let ok=false;try{ok=a.chk()}catch(e){}
     if(ok){save.ach[a.id]=true;save.gold+=a.g||0;save.shards+=a.s||0;if(a.box!=null){const it=newItem(GEAR_KEYS[Math.random()*GEAR_KEYS.length|0],a.box);if(save.inv.length<INV_MAX)save.inv.push(it);else save.shards+=SALV[a.box]}if(G&&G.newAch)G.newAch.push(a);got.push(a)}}
+  if(got.length===n0)break}
   if(got.length){persist();toast('도전 과제 달성 · '+got.map(a=>a.name).join(', ')+' · '+got.map(rewardText).join(', '));SFX.chest()}
 }
 function rewardText(a){const p=[];if(a.g)p.push(a.g.toLocaleString()+'G');if(a.s)p.push('조각 '+a.s);if(a.box!=null)p.push(RAR[a.box].n+' 장비');return p.join(' · ')}
@@ -2567,7 +2570,7 @@ window.DG={
     opts:G.modal==='level'?curOpts.map(o=>optInfo(o).name+' '+optInfo(o).lv):null}},
   mk(t,x,y){return mkEnemy(t,x,y)},frenzy(s){startFrenzy(s)},chest(big){openChest(big)},
   forceRare(){for(const o of curOpts)if(o.kind==='wup'||o.kind==='pup'||o.kind==='wnew'||o.kind==='pnew'){o.n=2;break}renderCards()},
-  ff(secs){if(G.modal)closeModal();AUTOPICK=true;const end=G.t+secs;while(G.t<end&&!G.over)step(STEP);while(G.pending>0){G.pending--;applyOpt(botPick(genOptions(3)))}AUTOPICK=false;return{t:G.t,lvl:G.lvl,en:G.enemies.length}},
+  ff(secs){AUTOPICK=true;if(G.modal)closeModal();const end=G.t+secs;while(G.t<end&&!G.over)step(STEP);while(G.pending>0){G.pending--;applyOpt(botPick(genOptions(3)))}AUTOPICK=false;return{t:G.t,lvl:G.lvl,en:G.enemies.length}},
 };
 
 // ---------- boot
