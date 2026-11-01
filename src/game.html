@@ -695,7 +695,7 @@ const PRESS=[
 const PETS={
   poko:{name:'포코',title:'꼬마 해마',col:'#7ff7d4',shape:'needle',cost:1500,desc:'가까운 적에게 거품 탄을 쏩니다',eff:l=>'거품 피해 '+(10+3*l)+' · '+Math.max(.35,1.1-.035*l).toFixed(2)+'초마다'},
   luru:{name:'루루',title:'등불 해파리',col:'#ffb3d1',shape:'fjelly',cost:2500,desc:'주기적으로 체력을 회복시켜 줍니다',eff:l=>'8초마다 최대 체력의 '+(3+.4*l).toFixed(1)+'% 회복 · 초당 회복 +'+(.05*l).toFixed(2)},
-  kani:{name:'카니',title:'집게 게',col:'#ffa057',shape:'crab',cost:2500,desc:'획득 범위를 넓히고 근처 적을 집게로 공격',eff:l=>'획득 범위 +'+(3*l)+'% · 집게 피해 '+(30+10*l)+' (주변 적 모두)'},
+  kani:{name:'카니',title:'집게 게',col:'#ffa057',shape:'crab',cost:2500,desc:'획득 범위를 넓히고 근처 적을 집게로 공격',eff:l=>'획득 범위 +'+(3*l)+'% · 집게 피해 '+(30+10*l)+' (주변 적 최대 6)'},
   mobi:{name:'모비',title:'아기 고래',col:'#9fd0ff',shape:'shark',cost:4000,desc:'필살기 충전을 돕고 주기적으로 돌진합니다',eff:l=>'필살기 충전 +'+(2*l)+'% · '+Math.max(6,16-.5*l).toFixed(0)+'초마다 돌진 피해 '+(80+25*l)},
 };
 const alvNeed=l=>400+l*200;
@@ -1327,7 +1327,7 @@ function updateMines(dt){
     if(m.pt>0){m.pt-=dt;
       const cand=query(m.x,m.y,150);
       for(const e of cand){if(e.dead||e.boss||e.prop)continue;const dx=m.x-e.x,dy=m.y-e.y,d=Math.hypot(dx,dy)||1;if(d<150){e.x+=dx/d*260*dt;e.y+=dy/d*260*dt}}
-      if(m.pt<=0){m.dead=true;explode(m.x,m.y,m.aoe*(G.fuse.blackmine?1.5:1),m.dmg,'urchin','#ff9fb2');G.shake=Math.max(G.shake,3)}
+      if(m.pt<=0){m.dead=true;mineBoom(m);G.shake=Math.max(G.shake,3)}
       continue}
     if(m.t>m.life){m.dead=true;mineBoom(m);continue}
     if(m.t<m.arm)continue;
@@ -2462,7 +2462,7 @@ function showLevel(){
   banishMode=false;
   UI.lv.hidden=false;SFX.level();vib(20);
   curOpts=genOptions(G.gb.myth.eye?5:G.gb.leg.eye?4:3);renderCards();
-  if(curOpts.some(o=>o.n===2||o.kind==='evo'))SFX.rare();
+  if(curOpts.some(o=>o.n===2||o.kind==='evo'||o.kind==='fuse'))SFX.rare();
 }
 function renderCards(){
   const box=$('#cards');box.innerHTML='';
@@ -2487,10 +2487,10 @@ function openChest(big){
 }
 function showChest(d){
   UI.chest.hidden=false;
-  $('#chestTitle').textContent=d.got.some(o=>o.kind==='evo')?'진화의 상자!':d.big?'거대한 보물 상자':'보물 상자';
+  $('#chestTitle').textContent=d.got.some(o=>o.kind==='evo'||o.kind==='fuse')?'진화의 상자!':d.big?'거대한 보물 상자':'보물 상자';
   const box=$('#chestList');box.innerHTML='';
   const pool=[...Object.keys(WEAP).map(k=>'w_'+k),...Object.keys(PASS).map(k=>'p_'+k)];
-  const items=d.got.map(o=>{const info=optInfo(o);if(o.kind!=='evo'){info.lv='Lv '+o.lvAfter;if(o.kind[0]==='w')info.desc=WEAP[o.id].desc[o.lvAfter-1];info.tag=o.kind.endsWith('new')?'NEW':null;info.hint=null}return info});
+  const items=d.got.map(o=>{const info=optInfo(o);if(o.kind!=='evo'&&o.kind!=='fuse'){info.lv='Lv '+o.lvAfter;if(o.kind[0]==='w')info.desc=WEAP[o.id].desc[o.lvAfter-1];info.tag=o.kind.endsWith('new')?'NEW':null;info.hint=null}return info});
   items.push({name:'금화',lv:'',desc:'골드 +'+d.gold,icon:'gold'});
   const ok=$('#chestOk');ok.disabled=true;
   items.forEach((info,i)=>{const el=cardEl(info);box.appendChild(el);const img=el.querySelector('img');
@@ -2593,10 +2593,10 @@ function endRun(){
   $('#ovTitle').textContent=G.won?(G.rush?'보스 러시 완주!':G.daily?'오늘의 도전 성공!':ZONES[G.zone].name+' 정복!'):G.rush?'보스 러시 · '+G.rushIdx+' / '+RUSH_ORDER.length:'빛이 꺼졌다';
   if(G.dailyReward)setTimeout(()=>toast('오늘의 보상 · 전설 장비 + 3,000G + 진주 조각 50'),600);
   if(G.zoneNew)setTimeout(()=>toast('새 지역 개방 · '+ZONES[G.zoneNew].name+'!'),900);
-  showGearReveal(gItems.concat(ups.filter(u=>u.it&&!u.it.salv).map(u=>u.it)),shardGain+ovf);
+  showGearReveal(gItems.concat(ups.filter(u=>u.it&&!u.it.salv).map(u=>u.it)),shardGain+ovf+ups.reduce((a,u)=>a+(u.it&&u.it.salv?SALV[u.r.box]:0),0));
   {const ob=$('#ovAlv');ob.hidden=false;ob.querySelector('.alvt').innerHTML='<span></span><span></span>';ob.querySelector('.alvt').firstChild.textContent='잠수 등급 Lv '+save.alv+(ups.length?' ▲':'');ob.querySelector('.alvt').lastChild.textContent='+'+axp.toLocaleString()+' XP';
     const bar=ob.querySelector('.alvbar i');bar.style.width='0';setTimeout(()=>{bar.style.width=Math.min(100,save.axp/alvNeed(save.alv)*100)+'%'},60);
-    ob.querySelector('.alvr').textContent=ups.length?'등급 상승 보상 · '+ups.reduce((a,u)=>a+u.r.g,0).toLocaleString()+'G · 진주 조각 '+ups.reduce((a,u)=>a+u.r.s,0)+ups.filter(u=>u.r.box!=null).map(u=>' · '+RAR[u.r.box].n+' 장비').join(''):''}
+    ob.querySelector('.alvr').textContent=ups.length?'등급 상승 보상 · '+ups.reduce((a,u)=>a+u.r.g,0).toLocaleString()+'G · 진주 조각 '+ups.reduce((a,u)=>a+u.r.s,0)+ups.filter(u=>u.r.box!=null).map(u=>' · '+RAR[u.r.box].n+' 장비'+(u.it&&u.it.salv?'(보관함 가득 · 조각 +'+SALV[u.r.box]+')':'')).join(''):''}
   if(ups.length){SFX.evo();setTimeout(()=>toast('잠수 등급 상승! Lv '+save.alv),400)}
   const oa=$('#ovAch');oa.innerHTML='';
   for(const a of G.newAch){const d=document.createElement('div');d.className='ach new';d.innerHTML='<b></b><small></small><em></em>';d.children[0].textContent='도전 과제 · '+a.name;d.children[1].textContent=a.desc;d.children[2].textContent=rewardText(a);oa.appendChild(d)}
@@ -2676,7 +2676,7 @@ function renderPress(){const box=$('#gsBody');box.innerHTML='';const p=save.pres
 $('#pressBtn').addEventListener('click',()=>{audioInit();SFX.click();openPress()});
 function petCanvas(id,size){const c=mkCanvas(size*2,size*2);const g=c.getContext('2d');g.scale(2,2);const D=PETS[id];const gs=glowSprite(D.col,size*.22);g.globalAlpha=.7;g.drawImage(gs.c,size/2-gs.half,size/2-gs.half,gs.half*2,gs.half*2);g.globalAlpha=1;const sp=creatureSprite(D.shape,size*.2,D.col,'');g.drawImage(sp.c,size/2-sp.half,size/2-sp.half,sp.half*2,sp.half*2);return c}
 function renderPets(){
-  $('#pGold').textContent=save.gold.toLocaleString();const box=$('#petList');box.innerHTML='';
+  checkAch();$('#pGold').textContent=save.gold.toLocaleString();const box=$('#petList');box.innerHTML='';
   for(const id in PETS){const D=PETS[id],lv=save.pets[id]||0,own=lv>0,sel=save.pet===id;
     const row=document.createElement('div');row.className='pet'+(sel?' sel':'');row.appendChild(petCanvas(id,56));
     const pi=document.createElement('div');pi.className='pi';pi.innerHTML='<b></b><small></small><div class="ef"></div>';pi.children[0].textContent=D.name+' · '+D.title+(own?'  Lv '+lv:'');pi.children[1].textContent=D.desc;
@@ -2687,7 +2687,6 @@ function renderPets(){
     else{B(sel?'함께하는 중':'데려가기',()=>{save.pet=sel?null:id;persist();SFX.click();renderPets()},false,sel?'primary-s':'');
       const c=petCost(lv);B(lv>=PET_MAX?'최대 레벨':'강화 '+c.toLocaleString()+'G',()=>{if(lv>=PET_MAX||save.gold<c)return;save.gold-=c;save.pets[id]=lv+1;save.stat.petUp=(save.stat.petUp||0)+1;persist();SFX.chestHit();renderPets()},lv>=PET_MAX||save.gold<c,lv<PET_MAX&&save.gold>=c?'gold':'')}
     row.appendChild(pb);box.appendChild(row)}
-  checkAch();
 }
 $('#petBtn').addEventListener('click',()=>{audioInit();SFX.click();showScreen('pets');renderPets()});
 $('#petBack').addEventListener('click',()=>{SFX.click();toMenu()});
