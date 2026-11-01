@@ -164,6 +164,13 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .gline.leg.lock{border-color:rgba(255,200,87,.16);color:#7c7158}
 .gline.mg{color:#c9b8ff}
 .gline.ax{color:#bfe9ff;line-height:1.6}
+.axr{padding:5px 0 6px;border-top:1px solid rgba(120,170,220,.12)}.axr:first-of-type{border-top:0}
+.axt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.axt b{font-weight:700}.axt i{font-style:normal;font-size:11px;color:var(--mute);font-family:var(--f-num);flex:1;min-width:120px}
+.axl{margin-left:auto;background:rgba(120,170,220,.12);border:1px solid rgba(120,170,220,.25);border-radius:8px;min-width:38px;min-height:32px;font-size:15px;color:inherit;cursor:pointer}
+.axr:not(.on) .axl{opacity:.6}.axr.on .axl{background:rgba(255,200,87,.2);border-color:rgba(255,200,87,.6)}.axr.on b{color:#ffe7ad}
+.axb{height:5px;border-radius:3px;background:rgba(3,9,20,.6);margin-top:4px;overflow:hidden}.axb u{display:block;height:100%;border-radius:3px}
+.axall{margin-top:6px;font-size:12px}.axall summary{cursor:pointer;color:#8fd8ff;font-weight:700;padding:4px 0}
+.axall p{display:flex;justify-content:space-between;margin:0;padding:2px 0;color:#9fb6cc;font-family:var(--f-num)}.axall p.own{color:#ffe7ad}.axall p.nt{display:block;color:var(--mute);font-size:11px;margin-top:4px}
 .gi .st{position:absolute;left:5px;top:3px;font-family:var(--f-num);font-weight:700;font-size:10px;color:#ffe08a;text-shadow:0 1px 3px #000}
 .gi .lk{position:absolute;right:5px;bottom:5px;width:9px;height:7px;border-radius:2px;background:#ffd166;box-shadow:0 0 4px #000}
 .gi .lk::before{content:'';position:absolute;left:1.5px;top:-5px;width:6px;height:6px;border:1.6px solid #ffd166;border-bottom:0;border-radius:4px 4px 0 0;box-sizing:border-box}
@@ -564,6 +571,12 @@ const AFX={dmg:1.5,hp:5,spd:1,crit:1.2,area:2,cd:1.2,xp:2,gold:3,magnet:5,regen:
 const AXN=[0,1,1,2,2,3],AXM=[1,1.4,1.9,2.6,3.5,4.6],RRC=[0,4,8,16,32,64];
 function rollAffix(r,ex){const keys=Object.keys(AFX).filter(k=>!ex.includes(k));const k=keys[Math.random()*keys.length|0];return[k,Math.round(AFX[k]*AXM[r]*rand(.6,1.4)*100)/100]}
 function ensureAffixes(it){it.ax=it.ax||[];while(it.ax.length<AXN[it.r])it.ax.push(rollAffix(it.r,it.ax.map(a=>a[0])))}
+const axRange=(k,r)=>[Math.round(AFX[k]*AXM[r]*.6*100)/100,Math.round(AFX[k]*AXM[r]*1.4*100)/100];
+const axLocks=it=>{const l=(it.axl||[]).slice(0,(it.ax||[]).length);while(l.length<(it.ax||[]).length)l.push(false);return l};
+const rerollCost=it=>RRC[it.r]*(1+axLocks(it).filter(Boolean).length);
+function rerollAffixes(it){const L=axLocks(it);const keep=it.ax.filter((a,i)=>L[i]).map(a=>a[0]);
+  for(let i=0;i<it.ax.length;i++)if(!L[i]){const ex=keep.concat(it.ax.filter((a,j)=>j<i&&!L[j]).map(a=>a[0]));it.ax[i]=rollAffix(it.r,ex)}
+  ensureAffixes(it);it.axl=axLocks(it)}
 const gSub=it=>it.r<2?0:GEAR[it.b].sub[1]*(it.r>=3?2:1);
 const fmtStat=(k,v)=>STAT_N[k]+' +'+(PCT[k]?(Math.round(v*10)/10)+'%':(k==='regen'?v.toFixed(2).replace(/0$/,''):k==='armor'?Math.round(v*10)/10:Math.round(v)));
 const upCost=it=>({g:Math.round((12+it.l*it.l*1.3)*(1+it.r*.25)),s:1+Math.floor(it.l/5)});
@@ -2381,7 +2394,7 @@ function renderGear(){
   persist();
 }
 function mergeGroups(){const out=[];for(const it of save.inv)if(it.r<TOPR&&mergeFodder(it).length>=2)out.push(it);return out}
-let sheetIt=null,salvArm=false;
+let sheetIt=null,salvArm=false,axAllOpen=false;
 function openSheet(it){if(save.inv.indexOf(it)<0){toast('이미 합성되거나 분해된 장비예요');return}sheetIt=it;salvArm=false;it.isNew=false;$('#gearSheet').hidden=false;$('#gearSheet').scrollTop=0;renderSheet();persist()}
 function closeSheet(){$('#gearSheet').hidden=true;sheetIt=null;if(!UI.codex.hidden)renderCodex();else if(!UI.gear.hidden)renderGear();else if(state==='over')refreshReveal()}
 function renderSheet(flash){
@@ -2395,7 +2408,17 @@ function renderSheet(flash){
   const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const mk=D.main[0],cur=gMain(it),nxt=it.l<max?gMain({b:it.b,r:it.r,l:it.l+1}):null;
   line('','주 능력',esc(fmtStat(mk,cur))+(nxt!==null?' <span class="up">→ '+esc(fmtStat(mk,nxt).replace(STAT_N[mk]+' ',''))+'</span>':' (최대 레벨)'));
-  if(AXN[it.r])line('ax','부가 옵션 '+it.ax.length+'줄',it.ax.map(a=>esc(fmtStat(a[0],a[1]))).join('<br>'));
+  if(AXN[it.r]){const L=axLocks(it),nL=L.filter(Boolean).length;const d=document.createElement('div');d.className='gline ax';d.innerHTML='<small></small>';d.firstChild.textContent='부가 옵션 '+it.ax.length+'줄'+(it.ax.length>1?' · 🔒 누르면 그 줄은 재련에서 유지':'');
+    it.ax.forEach((a,i)=>{const[lo,hi]=axRange(a[0],it.r),q=Math.max(0,Math.min(1,(a[1]-lo)/(hi-lo||1)));const row=document.createElement('div');row.className='axr'+(L[i]?' on':'');
+      row.innerHTML='<div class="axt"><b></b><i></i></div><div class="axb"><u></u></div>';row.querySelector('b').textContent=fmtStat(a[0],a[1]);
+      row.querySelector('i').textContent=(a[1]<lo-1e-9?'이전 등급 수치 · ':'')+'범위 '+fmtStat(a[0],lo).replace(STAT_N[a[0]]+' +','')+' ~ '+fmtStat(a[0],hi).replace(STAT_N[a[0]]+' +','')+' · '+Math.round(q*100)+'%';
+      const u=row.querySelector('u');u.style.width=Math.max(3,q*100)+'%';u.style.background=q>=.85?'#ffc857':q>=.5?'#5fe0c0':'#6f8fb3';
+      if(it.ax.length>1){const lb=document.createElement('button');lb.className='axl';lb.textContent=L[i]?'🔒':'🔓';lb.setAttribute('aria-label',L[i]?'옵션 잠금 해제':'옵션 잠금');
+        lb.addEventListener('click',()=>{if(!L[i]&&nL>=it.ax.length-1){toast('적어도 한 줄은 다시 굴려야 해요');return}L[i]=!L[i];it.axl=L;persist();SFX.click();renderSheet()});row.querySelector('.axt').appendChild(lb)}
+      d.appendChild(row)});
+    const det=document.createElement('details');det.className='axall';det.open=axAllOpen;det.addEventListener('toggle',()=>{axAllOpen=det.open});det.innerHTML='<summary>'+RAR[it.r].n+' 등급에서 나올 수 있는 옵션 13종</summary><div></div>';
+    const own=it.ax.map(a=>a[0]);det.lastChild.innerHTML=Object.keys(AFX).map(k=>{const[lo,hi]=axRange(k,it.r);return'<p'+(own.includes(k)?' class="own"':'')+'><span>'+STAT_N[k]+'</span><span>'+fmtStat(k,lo).replace(STAT_N[k]+' ','')+' ~ '+fmtStat(k,hi).replace(STAT_N[k]+' +','')+'</span></p>'}).join('')+'<p class="nt">한 장비에 같은 옵션은 중복되지 않아요 · 레벨·★과 무관하게 등급으로만 정해져요</p>';
+    d.appendChild(det);box.appendChild(d)}
   else line('lock','부가 옵션 · 고급 이상에서 붙어요','등급이 오를수록 옵션이 늘어나요 (최대 3줄)');
   const sk=D.sub[0];
   if(it.r>=2)line('','보조 능력',esc(fmtStat(sk,gSub(it)))+(it.r===2?' <span class="up">(영웅에서 2배)</span>':''));
@@ -2413,8 +2436,8 @@ function renderSheet(flash){
   B(salvArm?'한 번 더 눌러 분해':'분해','조각 +'+SALV[it.r]+(it.g?' · '+Math.round(it.g*.5)+'G':''),()=>{if(isEq(it)){toast('착용 중인 장비는 분해할 수 없어요');return}if(it.lock){toast('잠긴 장비는 분해할 수 없어요');return}
     if(!salvArm){salvArm=true;renderSheet();return}const ix=save.inv.indexOf(it);if(ix<0){closeSheet();return}save.shards+=SALV[it.r];save.gold+=Math.round(it.g*.5);save.inv.splice(ix,1);persist();SFX.coin();closeSheet()},false);
   B(it.lock?'잠금 해제':'잠금',it.lock?'분해·합성 재료 제외 중':'분해·합성 재료에서 제외',()=>{it.lock=!it.lock;persist();SFX.click();renderSheet()},false);
-  const rc=RRC[it.r],canR=AXN[it.r]&&save.shards>=rc;
-  B('재련',AXN[it.r]?'옵션 다시 굴리기 · 조각 '+rc:'옵션 없음',()=>{if(!canR)return;save.shards-=rc;it.ax=[];ensureAffixes(it);save.stat.reroll=(save.stat.reroll||0)+1;persist();SFX.chestHit();vib(12);renderSheet(true)},!canR);
+  const rc=AXN[it.r]?rerollCost(it):0,nLk=AXN[it.r]?axLocks(it).filter(Boolean).length:0,canR=AXN[it.r]&&save.shards>=rc;
+  B('재련',AXN[it.r]?(nLk?nLk+'줄 유지 · ':'옵션 다시 굴리기 · ')+'조각 '+rc:'옵션 없음',()=>{if(!canR)return;save.shards-=rc;rerollAffixes(it);save.stat.reroll=(save.stat.reroll||0)+1;persist();SFX.chestHit();vib(12);renderSheet(true)},!canR);
   box.appendChild(btns);
   const cl=document.createElement('button');cl.className='btn';cl.textContent='닫기';cl.addEventListener('click',()=>{SFX.click();closeSheet()});box.appendChild(cl);
 }
