@@ -17,7 +17,7 @@
     { id: 'last', name: '후미' },
     { id: 'strong', name: '강한 적' },
     { id: 'weak', name: '약한 적' },
-    { id: 'support', name: '치유사 먼저' },
+    { id: 'support', name: '방해꾼 먼저' },
   ];
 
   TD.DTYPES = { phys: '물리', magic: '마법' };
@@ -29,7 +29,7 @@
 
   TD.TOWERS = {
     arrow: {
-      id: 'arrow', name: '화살탑', color: '#f2b84b', kind: 'bolt', dtype: 'phys', cost: 50,
+      id: 'arrow', name: '화살탑', color: '#f2b84b', kind: 'bolt', dtype: 'phys', cost: 50, hp: 100,
       blurb: '한 놈만 끈질기게 쏩니다. 보스와 공중에 강하고 떼에는 약합니다.',
       trait: { name: '집중 사격', desc: '같은 적을 계속 맞히면 한 발마다 피해 +10%, 최대 2배까지 오릅니다.' },
       focus: { per: 0.1, max: 1.0 },
@@ -43,13 +43,13 @@
           blurb: '초고속 연사. 집중이 2.5배까지 오르고 보호막을 금세 벗깁니다.',
           dmg: 14, cd: 0.14, range: 3.1, focus: { per: 0.05, max: 1.5 } },
         { id: 'sniper', name: '별빛 저격수', color: '#fff3c4', cost: 180,
-          blurb: '초장거리, 방어 무시, 25% 치명타. 치유사부터 솎아냅니다.',
+          blurb: '초장거리, 방어 무시, 25% 치명타. 방해꾼부터 솎아냅니다.',
           kind: 'beam', dmg: 280, cd: 1.9, range: 6.5, pierce: true,
           crit: { chance: 0.25, mult: 2.5 }, mode: 'support', focus: null },
       ],
     },
     cannon: {
-      id: 'cannon', name: '대포탑', color: '#ff8552', kind: 'shell', dtype: 'phys', cost: 100, noAir: true,
+      id: 'cannon', name: '대포탑', color: '#ff8552', kind: 'shell', dtype: 'phys', cost: 100, hp: 150, noAir: true,
       blurb: '뭉친 적일수록 크게 터집니다. 공중은 못 맞히고 홀로 오는 적에겐 약합니다.',
       trait: { name: '밀집 포화', desc: '폭발에 휘말린 적 하나마다 피해 +12%, 최대 +60%.' },
       crowd: { per: 0.12, max: 0.6 },
@@ -68,7 +68,7 @@
       ],
     },
     frost: {
-      id: 'frost', name: '서리탑', color: '#7fd8ff', kind: 'frost', dtype: 'magic', cost: 80,
+      id: 'frost', name: '서리탑', color: '#7fd8ff', kind: 'frost', dtype: 'magic', cost: 80, hp: 90,
       blurb: '주변 적을 느리게 하고, 한기가 쌓이면 얼려 버립니다.',
       trait: { name: '한기 누적', desc: '서리를 4번 맞은 적은 얼어붙습니다. 언 적은 물리 피해를 1.5배로 받습니다.' },
       tiers: [
@@ -86,7 +86,7 @@
       ],
     },
     tesla: {
-      id: 'tesla', name: '번개탑', color: '#c9a0ff', kind: 'chain', dtype: 'magic', cost: 140,
+      id: 'tesla', name: '번개탑', color: '#c9a0ff', kind: 'chain', dtype: 'magic', cost: 140, hp: 90,
       blurb: '번개가 여러 적에게 튑니다. 공중도 맞히고 보호막을 빨리 벗깁니다.',
       trait: { name: '정전기', desc: '번개를 3번 맞은 적은 방전을 일으켜 주변에 피해를 줍니다. 느려진 적에겐 1.4배.' },
       static: { need: 3, pct: 0.8, r: 0.9 },
@@ -106,7 +106,7 @@
       ],
     },
     poison: {
-      id: 'poison', name: '독탑', color: '#9be564', kind: 'glob', dtype: 'magic', cost: 100,
+      id: 'poison', name: '독탑', color: '#9be564', kind: 'glob', dtype: 'magic', cost: 100, hp: 90,
       blurb: '독이 3번까지 쌓여 계속 피해를 줍니다. 방어력과 보호막을 무시합니다.',
       trait: { name: '맹독', desc: '중독된 적은 치유받지 못합니다. 독은 방어력과 보호막을 그대로 통과합니다.' },
       tiers: [
@@ -124,7 +124,7 @@
       ],
     },
     gust: {
-      id: 'gust', name: '돌풍탑', color: '#b8f2e6', kind: 'gust', dtype: 'magic', cost: 110,
+      id: 'gust', name: '돌풍탑', color: '#b8f2e6', kind: 'gust', dtype: 'magic', cost: 110, hp: 110,
       blurb: '피해 없이 적을 온 길로 되돌려 보냅니다. 시간을 벌고 다시 맞게 합니다.',
       trait: { name: '밀어내기', desc: '범위 안의 적을 뒤로 밀어냅니다. 한 번 밀린 적은 4초 동안 다시 밀리지 않습니다. 공중의 적은 1.5배로 밀리고 잠시 땅에 떨어집니다.' },
       tiers: [
@@ -144,7 +144,7 @@
     trap: {
       id: 'trap', name: '가시덫', color: '#c9d2e6', kind: 'trap', dtype: 'phys', cost: 60, onPath: true,
       blurb: '길 위에 깝니다. 밟고 지나가는 지상의 적 모두에게 피해를 줍니다.',
-      trait: { name: '길 위 설치', desc: '탑 자리를 쓰지 않습니다. 느려지거나 얼어서 오래 머무는 적일수록 더 아픕니다. 단단한 적에겐 약합니다.' },
+      trait: { name: '길 위 설치', desc: '탑 자리를 쓰지 않고, 바닥에 깔려 있어 적에게 공격받지 않습니다. 오래 머무는 적일수록 더 아프지만 단단한 적에겐 약합니다.' },
       tiers: [
         { dps: 18, range: 0.55 },
         { cost: 50, dps: 30, range: 0.55 },
@@ -160,25 +160,25 @@
       ],
     },
     beacon: {
-      id: 'beacon', name: '등불탑', color: '#ffd9a0', kind: 'buff', cost: 130,
+      id: 'beacon', name: '등불탑', color: '#ffd9a0', kind: 'buff', cost: 130, hp: 120,
       blurb: '공격하지 않고 둘레의 탑을 강하게 만듭니다. 효과는 겹치지 않습니다.',
-      trait: { name: '빛의 가호', desc: '범위 안 탑의 피해를 올립니다. 빛 안에 들어온 유령은 물리 공격에도 맞습니다.' },
+      trait: { name: '빛의 가호', desc: '범위 안 탑의 피해를 올리고 받는 피해를 줄입니다. 빛 안에 들어온 유령은 물리 공격에도 맞습니다.' },
       tiers: [
-        { range: 1.6, aura: { dmg: 0.12 } },
-        { cost: 110, range: 1.6, aura: { dmg: 0.18 } },
-        { cost: 170, range: 1.6, aura: { dmg: 0.25 } },
+        { range: 1.6, aura: { dmg: 0.12, guard: 0.2 } },
+        { cost: 110, range: 1.6, aura: { dmg: 0.18, guard: 0.25 } },
+        { cost: 170, range: 1.6, aura: { dmg: 0.25, guard: 0.3 } },
       ],
       specs: [
         { id: 'drum', name: '전쟁 북', color: '#ff6b6b', cost: 280,
           blurb: '둘레 탑의 피해와 공격 속도를 25%씩 올립니다.',
-          range: 1.6, aura: { dmg: 0.25, spd: 0.25 } },
+          range: 1.6, aura: { dmg: 0.25, spd: 0.25, guard: 0.3 } },
         { id: 'lantern', name: '황금 등불', color: '#ffd166', cost: 280,
           blurb: '더 넓게 비춥니다. 피해 +30%, 사거리 +12%, 골드 +30%.',
-          range: 2.3, aura: { dmg: 0.3, range: 0.12, gold: 0.3 } },
+          range: 2.3, aura: { dmg: 0.3, range: 0.12, gold: 0.3, guard: 0.3 } },
       ],
     },
     mine: {
-      id: 'mine', name: '별빛 광산', color: '#ffd166', kind: 'mine', cost: 90,
+      id: 'mine', name: '별빛 광산', color: '#ffd166', kind: 'mine', cost: 90, hp: 110,
       blurb: '싸우지 않고 골드를 캡니다. 일찍 지을수록 이득이지만 그만큼 방어가 빕니다.',
       trait: { name: '채굴', desc: '웨이브가 끝날 때마다 골드를 벌어 옵니다. 길에서 먼 구석 자리에 지어도 됩니다.' },
       tiers: [
@@ -196,6 +196,11 @@
       ],
     },
   };
+
+  /* ---------------- 탑 내구도 ----------------
+     tier[단계]와 spec은 기본 내구도에 곱하는 값. 내구도가 0이 되면 고장 나 웨이브가 끝날 때까지 멈춘다.
+     regenAfter초 동안 맞지 않으면 초당 regen만큼(비율) 스스로 회복하고, 고장 난 탑은 쓴 골드의 repair만큼 내면 바로 고친다. */
+  TD.DURABILITY = { tier: [1, 1.35, 1.7], spec: 2.2, regenAfter: 5, regen: 0.12, repair: 0.12 };
 
   /* ---------------- 확률 강화 ----------------
      탑마다 +10까지. chance[n]은 +n에서 +n+1로 오를 확률, bonus[n]은 +n일 때의 위력 보너스.
@@ -230,13 +235,20 @@
       tag: '물리 면역', trait: '화살, 대포, 가시덫 같은 물리 공격이 그대로 통과합니다. 마법 탑을 쓰거나 등불탑으로 비추세요.' },
     crystal: { id: 'crystal', name: '보석 슬라임', color: '#ff9d5c', hp: 2.2, speed: 0.85, gold: 10, radius: 0.29, magicResist: 0.85,
       tag: '마법 저항', trait: '서리, 번개, 독, 불 같은 마법 피해를 85% 막아냅니다. 화살, 대포, 가시덫 같은 물리 탑이 필요합니다.' },
+    spitter: { id: 'spitter', name: '포격 슬라임', color: '#c8d94e', hp: 1.3, speed: 0.8, gold: 10, radius: 0.28,
+      spit: { range: 2.6, every: 1.8, dmg: 8, per: 1.0 }, tag: '탑 공격',
+      trait: '지나가면서 가까운 탑에 산성 침을 뱉어 고장 냅니다. 얼리거나 기절시키면 못 뱉습니다. 사거리 긴 탑으로 먼저 잡거나 튼튼한 탑을 앞에 세우세요.' },
+    bomber: { id: 'bomber', name: '폭탄 슬라임', color: '#676d86', hp: 1.5, speed: 1.0, gold: 9, radius: 0.29,
+      bomb: { radius: 1.3, dmg: 22, per: 1.8, enemyPct: 0.35 }, tag: '자폭',
+      trait: '쓰러지면 폭발해 주변의 탑과 적 모두에게 피해를 줍니다. 탑에서 먼 곳이나 적 한가운데에서 터뜨리세요. 언 채로 쓰러지면 터지지 않습니다.' },
     healer: { id: 'healer', name: '치유 슬라임', color: '#f1eedd', hp: 1.3, speed: 1.0, gold: 10, radius: 0.27,
       heal: { pct: 0.05, radius: 1.7, every: 1.4 }, tag: '치유',
       trait: '주변 동료를 치료합니다(치유 슬라임끼리는 못 고칩니다). 중독된 적은 치료받지 못합니다. 저격수가 먼저 잡습니다.' },
     boss: { id: 'boss', name: '킹 슬라임', color: '#4d7cff', hp: 8, speed: 0.6, gold: 150, radius: 0.5,
-      boss: true, lives: 10, tag: '보스', trait: '5웨이브마다 등장. 둔화와 밀어내기가 덜 통하고 기절하거나 얼지 않습니다. 화살탑의 집중 사격이 제격.' },
+      boss: true, lives: 10, tag: '보스', stomp: { radius: 1.6, every: 7, dmg: 22, per: 2.0 },
+      trait: '5웨이브마다 등장. 둔화와 밀어내기가 덜 통하고 기절하거나 얼지 않습니다. 7초마다 땅을 내려찍어 주변 탑을 부숩니다. 화살탑의 집중 사격이 제격.' },
   };
-  TD.ENEMY_ORDER = ['slime', 'runner', 'rock', 'bat', 'splitter', 'shield', 'ghost', 'crystal', 'healer', 'boss'];
+  TD.ENEMY_ORDER = ['slime', 'runner', 'rock', 'bat', 'splitter', 'shield', 'ghost', 'crystal', 'healer', 'spitter', 'bomber', 'boss'];
 
   TD.hpBase = function (w) {
     const k = w - 1;
@@ -260,17 +272,17 @@
     /* 11 */ [['ghost', 8, 1.0, 0], ['slime', 14, 0.6, 2]],
     /* 12 */ [['slime', 16, 0.55, 0], ['healer', 4, 2.2, 1], ['rock', 6, 1.2, 5]],
     /* 13 */ [['crystal', 7, 1.2, 0], ['runner', 20, 0.35, 3]],
-    /* 14 */ [['rock', 10, 0.9, 0], ['healer', 4, 2.0, 2], ['bat', 10, 0.6, 6]],
+    /* 14 */ [['spitter', 5, 1.6, 0], ['rock', 8, 1.0, 2], ['bat', 10, 0.6, 6]],
     /* 15 */ [['splitter', 6, 1.2, 0], ['ghost', 8, 0.8, 3], ['boss', 1, 0, 8]],
-    /* 16 */ [['shield', 10, 0.9, 0], ['runner', 16, 0.35, 5]],
+    /* 16 */ [['bomber', 6, 1.4, 0], ['shield', 10, 0.9, 2], ['runner', 16, 0.35, 6]],
     /* 17 */ [['rock', 12, 0.8, 0], ['bat', 14, 0.5, 4], ['crystal', 6, 1.2, 6]],
-    /* 18 */ [['slime', 30, 0.3, 0], ['healer', 5, 1.6, 2], ['ghost', 8, 0.8, 6]],
-    /* 19 */ [['crystal', 10, 0.9, 0], ['splitter', 10, 0.9, 3], ['bat', 12, 0.5, 6]],
+    /* 18 */ [['slime', 30, 0.3, 0], ['healer', 5, 1.6, 2], ['ghost', 8, 0.8, 6], ['spitter', 4, 1.6, 4]],
+    /* 19 */ [['crystal', 10, 0.9, 0], ['splitter', 10, 0.9, 3], ['bat', 12, 0.5, 6], ['bomber', 6, 1.2, 2]],
     /* 20 */ [['rock', 10, 0.8, 0], ['shield', 8, 0.9, 3], ['boss', 2, 6, 6], ['runner', 16, 0.3, 10]],
-    /* 21 */ [['runner', 36, 0.22, 0], ['bat', 16, 0.4, 4], ['ghost', 10, 0.7, 6]],
-    /* 22 */ [['rock', 16, 0.6, 0], ['healer', 6, 1.3, 2], ['shield', 10, 0.8, 5]],
+    /* 21 */ [['runner', 36, 0.22, 0], ['bat', 16, 0.4, 4], ['ghost', 10, 0.7, 6], ['spitter', 6, 1.4, 2]],
+    /* 22 */ [['rock', 16, 0.6, 0], ['healer', 6, 1.3, 2], ['shield', 10, 0.8, 5], ['bomber', 8, 1.0, 3]],
     /* 23 */ [['splitter', 16, 0.6, 0], ['bat', 16, 0.4, 5], ['crystal', 10, 0.8, 6]],
-    /* 24 */ [['slime', 26, 0.25, 0], ['rock', 10, 0.6, 3], ['ghost', 10, 0.7, 5], ['healer', 5, 1.3, 6], ['shield', 8, 0.8, 9], ['runner', 16, 0.3, 11]],
+    /* 24 */ [['slime', 26, 0.25, 0], ['rock', 10, 0.6, 3], ['ghost', 10, 0.7, 5], ['healer', 5, 1.3, 6], ['shield', 8, 0.8, 9], ['runner', 16, 0.3, 11], ['spitter', 5, 1.4, 4], ['bomber', 6, 1.2, 8]],
     /* 25 */ [['rock', 10, 0.7, 0], ['bat', 12, 0.5, 3], ['ghost', 8, 0.8, 5], ['crystal', 8, 0.8, 7], ['boss', 1, 0, 12, 'final']],
   ];
 
@@ -278,6 +290,7 @@
   TD.THREATS = {
     runner: [4, 0.6, 0.35], rock: [2, 0.3, 1.0], bat: [3, 0.35, 0.6], splitter: [2, 0.25, 1.1],
     shield: [2, 0.3, 1.0], ghost: [3, 0.3, 0.8], crystal: [2, 0.3, 1.0], healer: [1, 0.2, 1.6],
+    spitter: [1, 0.22, 1.5], bomber: [2, 0.25, 1.2],
   };
   TD.THREAT_FROM = 6;
 
@@ -334,6 +347,7 @@
       eliteMax: 0, eliteBonus: 0, swarmMin: 0, swarmSpeed: 0, beaconRange: 0, beaconMul: 1,
       conduct: false, shatter: false, ember: 0, prism: false,
       plusChance: 0, plusCost: 1, plusNoDrop: false, plusDouble: 0,
+      towerHp: 1, autoRepair: 0, repairCost: 1, thorns: 0,
     };
   };
 
@@ -380,6 +394,16 @@
       desc: '확률 강화 비용 -40%. 성공하면 25% 확률로 한 단계가 더 오릅니다.',
       apply: function (m) { m.plusCost *= 0.6; m.plusDouble = 0.25; } },
 
+    { id: 'd_fort', doctrine: true, name: '철벽 교범', icon: 'shield', color: '#9fb4ff',
+      desc: '탑 내구도 2배. 고장 난 탑이 8초 뒤 스스로 복구됩니다.',
+      apply: function (m) { m.towerHp *= 2; m.autoRepair = 8; } },
+
+    { id: 'plating', name: '강철 판금', icon: 'shield', color: '#b8c4d6', desc: '탑 내구도 +60%',
+      apply: function (m) { m.towerHp *= 1.6; } },
+    { id: 'thorns', name: '가시 갑옷', icon: 'trap', color: '#ff9e6b', desc: '탑을 공격한 적은 준 피해의 5배를 그대로 돌려받습니다',
+      apply: function (m) { m.thorns = 5; } },
+    { id: 'mechanic', name: '떠돌이 수리공', icon: 'hammer', color: '#8fd3c8', desc: '고장 난 탑을 골드 없이 고칩니다',
+      apply: function (m) { m.repairCost = 0; } },
     { id: 'lucky', name: '행운의 부적', icon: 'dice', color: '#ffe066', desc: '확률 강화 성공률 +10%p',
       apply: function (m) { m.plusChance += 0.1; } },
     { id: 'anvil', name: '단단한 모루', icon: 'hammer', color: '#c9d2e6', desc: '확률 강화에 실패해도 단계가 떨어지지 않습니다',

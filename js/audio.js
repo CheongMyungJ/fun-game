@@ -100,6 +100,11 @@
     enhGreat: [0, function () { [784, 988, 1175, 1568, 1976, 2349].forEach(function (f, i) { tone({ type: 'triangle', f: f, dur: 0.22, vol: 0.15, at: i * 0.06 }); }); noise({ filter: 'highpass', f: 5000, dur: 0.6, vol: 0.06, at: 0.2 }); }],
     enhFail: [0, function () { tone({ type: 'sine', f: 230, to: 120, dur: 0.22, vol: 0.2 }); noise({ f: 500, dur: 0.12, vol: 0.1 }); }],
     enhDrop: [0, function () { [392, 311, 233].forEach(function (f, i) { tone({ type: 'sawtooth', f: f, dur: 0.18, vol: 0.1, at: i * 0.09 }); }); noise({ f: 700, to: 120, dur: 0.3, vol: 0.14 }); }],
+    spit: [0.12, function () { tone({ type: 'sine', f: 520, to: 260, dur: 0.09, vol: 0.1 }); noise({ filter: 'bandpass', f: 1800, dur: 0.06, vol: 0.06, q: 2 }); }],
+    thunk: [0.09, function () { tone({ type: 'triangle', f: 180, to: 90, dur: 0.08, vol: 0.16 }); }],
+    crash: [0.1, function () { noise({ f: 1800, to: 120, dur: 0.45, vol: 0.3 }); tone({ type: 'sawtooth', f: 140, to: 50, dur: 0.35, vol: 0.16 }); }],
+    fix: [0.05, function () { tone({ type: 'square', f: 1100, dur: 0.05, vol: 0.06 }); tone({ type: 'square', f: 1480, dur: 0.05, vol: 0.06, at: 0.07 }); tone({ type: 'triangle', f: 1760, dur: 0.14, vol: 0.1, at: 0.14 }); }],
+    stomp: [0.2, function () { tone({ type: 'sine', f: 90, to: 32, dur: 0.4, vol: 0.45 }); noise({ f: 400, to: 80, dur: 0.3, vol: 0.2 }); }],
     gust: [0.12, function () { noise({ filter: 'bandpass', f: 500, to: 1900, dur: 0.38, vol: 0.2, attack: 0.08, q: 1.2 }); }],
     shield: [0.06, function () { tone({ type: 'sine', f: 1900, to: 2500, dur: 0.06, vol: 0.06 }); }],
     shieldBreak: [0.1, function () { tone({ type: 'triangle', f: 2400, to: 700, dur: 0.2, vol: 0.1 }); noise({ filter: 'highpass', f: 4000, dur: 0.15, vol: 0.08 }); }],
@@ -200,6 +205,12 @@
         case 'freeze': case 'shatter': A.play('ice'); break;
         case 'discharge': A.play('discharge'); break;
         case 'income': A.play('coin'); break;
+        case 'spit': A.play('spit'); break;
+        case 'towerHit': A.play('thunk'); break;
+        case 'towerBreak': A.play('crash'); break;
+        case 'repair': if (!e.free) A.play('fix'); break;
+        case 'stomp': A.play('stomp'); break;
+        case 'dud': A.play('ice'); break;
         case 'enhance': A.play(e.result === 'great' ? 'enhGreat' : e.result === 'success' ? 'enhOk' : e.result === 'drop' ? 'enhDrop' : 'enhFail'); break;
         case 'explode': A.play('boom'); break;
         case 'kill': A.play(e.boss ? 'boom' : 'pop'); if (e.boss) A.play('coin'); break;

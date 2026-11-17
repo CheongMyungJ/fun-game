@@ -129,6 +129,11 @@ function gamble(g, bot) {
   }
 }
 
+// 고장 난 탑은 골드가 되면 바로 고친다
+function fix(g) {
+  for (const t of g.towers) if (t.broken && g.gold >= g.repairCost(t)) g.repair(t);
+}
+
 function useSkills(g) {
   if (g.phase !== 'wave' || !g.enemies.length) return;
   if (g.skills.meteor.cd <= 0) {
@@ -145,11 +150,12 @@ function useSkills(g) {
 
 function play(mapId, diff, seed, maxWave, build, opts) {
   opts = Object.assign({}, opts || {});
-  const noPlus = !!opts.noPlus;
+  const noPlus = !!opts.noPlus, noFix = !!opts.noFix;
   delete opts.noPlus;
+  delete opts.noFix;
   const g = new TD.Game(Object.assign({ mapId, diff, seed, silent: true }, opts));
   const a = analyse(g);
-  const bot = { rng: rngFrom(seed * 7 + 1), orderIdx: 0, skips: 0, order: BUILDS[build || 'balanced'], land: a.land, road: a.road, noPlus: noPlus };
+  const bot = { rng: rngFrom(seed * 7 + 1), orderIdx: 0, skips: 0, order: BUILDS[build || 'balanced'], land: a.land, road: a.road, noPlus: noPlus, noFix: noFix };
   const leaksByWave = {};
   const leakTypes = {};
   const dt = 1 / 30;
@@ -171,10 +177,10 @@ function play(mapId, diff, seed, maxWave, build, opts) {
     const before = g.lives;
     g.update(dt);
     if (g.lives < before) leaksByWave[g.wave] = (leaksByWave[g.wave] || 0) + (before - g.lives);
-    if (++tick % 30 === 0) { spend(g, bot); if (!bot.noPlus) gamble(g, bot); useSkills(g); }
+    if (++tick % 30 === 0) { if (!bot.noFix) fix(g); spend(g, bot); if (!bot.noPlus) gamble(g, bot); useSkills(g); }
     if (tick > 30 * 60 * 120) break;
   }
-  return { won: g.phase === 'won' || (g.wave >= maxWave && g.phase !== 'over'), wave: g.wave, lives: g.lives, leaksByWave, leakTypes, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length, stalled: tick > 30 * 60 * 120 };
+  return { broken: g.stats.broken || 0, brokenBy: g.stats.brokenBy || {}, won: g.phase === 'won' || (g.wave >= maxWave && g.phase !== 'over'), wave: g.wave, lives: g.lives, leaksByWave, leakTypes, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length, stalled: tick > 30 * 60 * 120 };
 }
 
 function summarize(mapId, diff, build, runs) {

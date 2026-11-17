@@ -280,6 +280,47 @@
       ctx.beginPath();
       ctx.arc(x + shift, by - h * 0.12, w * 0.22, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
+    } else if (o.type === 'spitter') {
+      // 침을 쏘는 대롱
+      const sx = x + dirX * w * 0.25, sy = by - h * 0.8;
+      ctx.fillStyle = '#7d8a2a';
+      ctx.strokeStyle = '#4c551a';
+      ctx.lineWidth = Math.max(1, R * 0.07);
+      roundRect(ctx, sx - R * 0.24, sy - R * 0.46, R * 0.48, R * 0.56, R * 0.1); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2f3610';
+      oval(ctx, sx, sy - R * 0.44, R * 0.18, R * 0.08); ctx.fill();
+      if (!frozen) {
+        const k = (t * 1.2) % 1;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = '#eaf67e';
+        circle(ctx, sx, sy - R * 0.5 - k * R * 0.35, R * 0.08); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    } else if (o.type === 'bomber') {
+      // 타들어 가는 심지
+      const pulse = frozen ? 0 : 0.5 + 0.5 * Math.sin(t * 9);
+      body();
+      ctx.fillStyle = 'rgba(255,80,40,' + (0.1 + pulse * 0.24).toFixed(3) + ')';
+      ctx.fill();
+      const fx = x + R * 0.22, fy = by - h * 1.16;
+      ctx.strokeStyle = '#c9b48a';
+      ctx.lineWidth = Math.max(1, R * 0.09);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, by - h * 0.84);
+      ctx.quadraticCurveTo(x + R * 0.38, by - h * 1.0, fx, fy);
+      ctx.stroke();
+      if (!frozen) {
+        glow(ctx, fx, fy, R * 0.6, '#ffb347', 0.5 + pulse * 0.4);
+        ctx.fillStyle = '#fff3c4';
+        circle(ctx, fx, fy, R * (0.08 + pulse * 0.06)); ctx.fill();
+      }
+      if (!tiny) {
+        ctx.strokeStyle = '#1c1f2e';
+        ctx.lineWidth = Math.max(1, R * 0.1);
+        line(ctx, x - ex * 1.5 + shift, ey - h * 0.15, x - ex * 0.5 + shift, ey - h * 0.07);
+        line(ctx, x + ex * 1.5 + shift, ey - h * 0.15, x + ex * 0.5 + shift, ey - h * 0.07);
+      }
     }
 
     // 상태 표시
@@ -730,6 +771,7 @@
     this.parts = []; this.texts = []; this.bolts = []; this.beams = []; this.rings = [];
     this.shake = 0; this.hurt = 0; this.flash = 0;
     this.said = {};
+    this.spits = [];
     this.bgDirty = true;
     this.tmp = { x: 0, y: 0, dx: 0, dy: 0 };
     this.reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -737,7 +779,7 @@
 
   Renderer.prototype.setGame = function (g) {
     this.game = g;
-    this.parts.length = 0; this.texts.length = 0; this.bolts.length = 0; this.beams.length = 0; this.rings.length = 0;
+    this.parts.length = 0; this.texts.length = 0; this.bolts.length = 0; this.beams.length = 0; this.rings.length = 0; this.spits.length = 0;
     this.shake = 0; this.hurt = 0; this.flash = 0;
     this.bgDirty = true;
   };
@@ -980,7 +1022,8 @@
           this.burst(x, y, 5, e.spec === 'plague' ? '#c58bff' : e.spec === 'corrode' ? '#ffc35a' : '#a6f06a', 1.8, 0.4, 0.06, 2);
           break;
         case 'explode': {
-          const col = e.kind === 'corpse' ? '#8fe88f' : e.kind === 'flame' ? '#ff7a45' : '#ffb347';
+          const col = e.kind === 'corpse' ? '#8fe88f' : e.kind === 'flame' ? '#ff7a45' : e.kind === 'bomber' ? '#ff5a3c' : '#ffb347';
+          if (e.kind === 'bomber') { this.ring(x, y, ts * 0.2, e.r * ts * 1.1, 0.45, '#ffffff', 5); this.burst(x, y, 16, '#ffd166', e.r * 4, 0.5, 0.1); this.addShake(6); }
           this.ring(x, y, ts * 0.15, e.r * ts, 0.32, col, 4);
           this.burst(x, y, e.kind === 'mortar' ? 18 : 10, col, e.r * 3.2, 0.45, 0.09);
           this.burst(x, y, 5, '#fff3c4', e.r * 2, 0.3, 0.06);
@@ -1053,6 +1096,37 @@
           }
           break;
         }
+        case 'spit':
+          this.spits.push({ x1: this.sx(e.x1, e.y1), y1: this.sy(e.x1, e.y1) - ts * 0.3, x2: this.sx(e.x2, e.y2), y2: this.sy(e.x2, e.y2), life: 0.28, max: 0.28 });
+          break;
+        case 'towerHit':
+          this.burst(x, y, 4, '#c3cad9', 2, 0.35, 0.05, 4);
+          break;
+        case 'towerBreak':
+          this.burst(x, y, 16, '#59607a', 2.4, 0.9, 0.15, -0.8);
+          this.burst(x, y, 9, '#ff8552', 3.2, 0.45, 0.07, 3);
+          this.ring(x, y, ts * 0.2, ts * 0.9, 0.4, '#ff6b6b', 4);
+          this.text(x, y - ts * 0.62, '고장!', '#ff6b6b', ts * 0.34, 1.2);
+          this.addShake(5);
+          break;
+        case 'repair':
+          this.ring(x, y, ts * 0.2, ts * 0.75, 0.4, '#6ee7b7', 3);
+          for (let k = 0; k < 8; k++) {
+            const l = 0.5 + Math.random() * 0.3;
+            this.parts.push({ x: x + (Math.random() - 0.5) * ts * 0.7, y: y + ts * 0.2, vx: 0, vy: -ts * (1 + Math.random() * 1.4), life: l, max: l, size: ts * 0.055, color: '#6ee7b7', grav: 0 });
+          }
+          if (!e.free) this.text(x, y - ts * 0.6, '수리 완료', '#6ee7b7', ts * 0.28, 1.0);
+          break;
+        case 'stomp':
+          this.ring(x, y, ts * 0.3, e.r * ts, 0.45, '#ff8f6b', 6);
+          this.ring(x, y, ts * 0.2, e.r * ts * 0.7, 0.35, '#ffffff', 3);
+          this.burst(x, y + ts * 0.2, 14, '#8a7a66', e.r * 2.2, 0.6, 0.1, 2);
+          this.addShake(7);
+          break;
+        case 'dud':
+          this.text(x, y - ts * 0.5, '불발', '#bfeaff', ts * 0.28, 1.0);
+          this.burst(x, y, 6, '#d9f3ff', 2, 0.4, 0.06);
+          break;
         case 'enhance':
           if (e.result === 'success' || e.result === 'great') {
             const great = e.result === 'great';
@@ -1252,8 +1326,10 @@
         roundRect(ctx, x - ts * 0.48, y - ts * 0.48, ts * 0.96, ts * 0.96, ts * 0.2);
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
       }
-      TD.drawTower(ctx, { type: tw.type, level: tw.level, spec: g.specId(tw), angle: ang, fire: tw.fireAnim }, x, y, ts, t + tw.id);
-      if (tw.focus > 0.03 && tw.eff.focus) {
+      if (tw.broken) ctx.globalAlpha = 0.38;
+      TD.drawTower(ctx, { type: tw.type, level: tw.level, spec: g.specId(tw), angle: ang, fire: tw.broken ? 0 : tw.fireAnim }, x, y, ts, tw.broken ? 0 : t + tw.id);
+      ctx.globalAlpha = 1;
+      if (tw.focus > 0.03 && tw.eff.focus && !tw.broken) {
         // 집중 사격 게이지
         ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(10,14,30,0.6)'; ctx.lineWidth = 5;
@@ -1271,6 +1347,37 @@
         ctx.strokeText('+' + tw.plus, x - ts * 0.47, y - ts * 0.48);
         ctx.fillStyle = pc;
         ctx.fillText('+' + tw.plus, x - ts * 0.47, y - ts * 0.48);
+      }
+      if (tw.hurt > 0.02) {
+        roundRect(ctx, x - ts * 0.43, y - ts * 0.43, ts * 0.86, ts * 0.86, ts * 0.17);
+        ctx.fillStyle = 'rgba(255,70,70,' + (tw.hurt * 0.45).toFixed(3) + ')';
+        ctx.fill();
+      }
+      if (tw.broken) {
+        // 고장: 연기와 수리 표지 (누르면 고친다)
+        if (Math.random() < 0.3 && !this.reduced) {
+          const l = 0.9;
+          this.parts.push({ x: x + (Math.random() - 0.5) * ts * 0.4, y: y - ts * 0.1, vx: ts * 0.15, vy: -ts * 0.7, life: l, max: l, size: ts * 0.11, color: '#4f566e', grav: 0 });
+        }
+        const cost = g.repairCost(tw), can = g.gold >= cost;
+        const label = cost > 0 ? '수리 ' + cost : '수리';
+        ctx.font = '400 ' + Math.max(10, ts * 0.25).toFixed(1) + 'px ' + FONT;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const pw = ctx.measureText(label).width + ts * 0.22, ph = Math.max(15, ts * 0.36);
+        const py = y + Math.sin(t * 5 + tw.id) * ts * 0.03;
+        roundRect(ctx, x - pw / 2, py - ph / 2, pw, ph, ph / 2);
+        ctx.fillStyle = can ? '#ffd166' : '#565d78';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(10,14,30,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = can ? '#2a1d00' : '#d5dbee';
+        ctx.fillText(label, x, py + 1);
+      } else if (tw.hp < tw.maxHp) {
+        const bw = ts * 0.62, bh = Math.max(3, ts * 0.07), frac = Math.max(0, tw.hp / tw.maxHp);
+        const by = y - ts * 0.5;
+        ctx.fillStyle = 'rgba(8,12,26,0.85)';
+        roundRect(ctx, x - bw / 2 - 1, by - 1, bw + 2, bh + 2, 2); ctx.fill();
+        ctx.fillStyle = frac > 0.5 ? '#8fdcff' : frac > 0.25 ? '#ffd166' : '#ff6b6b';
+        ctx.fillRect(x - bw / 2, by, bw * frac, bh);
       }
       if (tw.buff.dmg > 0) {
         ctx.fillStyle = '#ffd9a0';
@@ -1504,6 +1611,21 @@
       this.beams[n++] = b;
     }
     this.beams.length = n;
+
+    // 적이 탑에 뱉는 산성 침
+    n = 0;
+    for (let i = 0; i < this.spits.length; i++) {
+      const sp = this.spits[i];
+      sp.life -= dt;
+      if (sp.life <= 0) { this.burst(sp.x2, sp.y2, 6, '#d8ea5a', 2.2, 0.35, 0.06, 4); continue; }
+      const k = 1 - sp.life / sp.max;
+      const px = sp.x1 + (sp.x2 - sp.x1) * k, py = sp.y1 + (sp.y2 - sp.y1) * k - Math.sin(k * Math.PI) * ts * 0.5;
+      glow(ctx, px, py, ts * 0.22, '#d8ea5a', 0.7);
+      ctx.fillStyle = '#f3fbb0';
+      circle(ctx, px, py, ts * 0.075); ctx.fill();
+      this.spits[n++] = sp;
+    }
+    this.spits.length = n;
 
     // 입자
     n = 0;

@@ -68,7 +68,7 @@
 
   /* ---------------- 저장 ---------------- */
   const KEY = 'starlight-defense-v1';
-  const save = { records: {}, settings: { sfx: true, music: true, auto: false, speed: 1, diff: 'normal' }, seen: {}, run: null };
+  const save = { records: {}, settings: { sfx: true, music: true, auto: false, speed: 1, diff: 'normal' }, seen: {}, tips: {}, run: null };
   function loadSave() {
     try {
       const raw = window.localStorage.getItem(KEY);
@@ -78,6 +78,7 @@
       if (d.records && typeof d.records === 'object') save.records = d.records;
       if (d.settings && typeof d.settings === 'object') Object.assign(save.settings, d.settings);
       if (d.seen && typeof d.seen === 'object') save.seen = d.seen;
+      if (d.tips && typeof d.tips === 'object') save.tips = d.tips;
       if (d.run && d.run.v === 2) save.run = d.run;
     } catch (e) { /* 저장소를 못 쓰는 환경에서도 게임은 진행 */ }
     if (!TD.DIFFS[save.settings.diff]) save.settings.diff = 'normal';
@@ -508,6 +509,7 @@
       return;
     }
     const existing = g.towerAt(c, r);
+    if (existing && existing.broken) { tryRepair(existing); return; }
     if (S.buildType) {
       if (existing) { S.buildType = null; S.pending = null; selectTower(existing); return; }
       if (!g.canBuild(c, r, S.buildType)) {
@@ -534,6 +536,26 @@
     }
     if (existing) selectTower(existing === S.selected ? null : existing);
     else if (S.selected) selectTower(null);
+  }
+
+  function tryRepair(t) {
+    const g = S.game;
+    if (needGold(g.repairCost(t))) return false;
+    return g.repair(t);
+  }
+
+  // 고장 난 탑을 싼 것부터, 골드가 되는 만큼 고친다
+  function repairAll() {
+    const g = S.game;
+    if (!g || S.modal) return;
+    const list = g.towers.filter(function (t) { return t.broken; }).sort(function (a, b) { return g.repairCost(a) - g.repairCost(b); });
+    if (!list.length) return;
+    let done = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (g.gold < g.repairCost(list[i])) break;
+      if (g.repair(list[i])) done++;
+    }
+    if (!done) needGold(g.repairCost(list[0]));
   }
 
   function selectTower(t) {
@@ -785,11 +807,12 @@
       '<li><b>고유 특성</b> — 탑마다 처음부터 갖는 특성이 있습니다. 세운 탑을 누르면 화면 위쪽에 설명이 나옵니다.</li>' +
       '<li><b>승급과 각성</b> — 3단계까지 승급한 뒤 두 갈래 중 하나로 각성합니다.</li>' +
       '<li><b>확률 강화</b> — 세운 탑을 누르면 오른쪽의 강화 버튼으로 +10까지 올릴 수 있습니다. 성공하면 위력이 오르고(+10이면 2.25배), 실패하면 골드만 사라집니다. +5부터는 실패하면 한 단계 떨어집니다(▼ 표시). 실패할 때마다 그 탑의 다음 성공률이 5%p 오릅니다.</li>' +
+      '<li><b>탑 내구도</b> — 포격 슬라임의 침, 폭탄 슬라임의 폭발, 보스의 내려찍기에 탑이 피해를 입습니다. 내구도가 다하면 고장 나 멈추고, 누르면 골드로 바로 고칩니다(쓴 골드의 12%). 그냥 두면 웨이브가 끝날 때 저절로 복구됩니다. 5초 동안 맞지 않은 탑은 스스로 회복합니다. 가시덫은 공격받지 않고, 등불탑은 둘레 탑이 받는 피해를 줄여 줍니다.</li>' +
       '<li><b>물리와 마법</b> — 화살·대포·가시덫은 물리, 서리·번개·독·불은 마법입니다. 유령은 물리가 통하지 않고, 보석 슬라임은 마법을 85% 막습니다.</li>' +
       '<li><b>전술과 정찰 보고</b> — 판을 시작할 때 전술 셋 중 하나를 고릅니다. 그 판에 유난히 많이 나올 적 두 종류도 함께 알려 줍니다.</li>' +
       '<li><b>유물</b> — 5웨이브마다 셋 중 하나를 고릅니다.</li>' +
       '<li><b>다음 웨이브</b> — 아래 미리보기의 적 아이콘을 누르면 그 적의 약점을 알려 줍니다.</li>' +
-      '<li><b>겨냥</b> — 탑마다 선두, 후미, 강한 적, 약한 적, 치유사 먼저 중에서 고를 수 있습니다.</li>' +
+      '<li><b>겨냥</b> — 탑마다 선두, 후미, 강한 적, 약한 적, 방해꾼 먼저(치유·포격·폭탄 슬라임) 중에서 고를 수 있습니다.</li>' +
       '<li><b>유성과 빙결</b> — 웨이브 중에만 충전됩니다. 유성은 방어와 보호막을 모두 무시합니다.</li>' +
       '</ul></section>';
     h += '<section><h3>탑</h3><div class="dex">';
@@ -797,7 +820,7 @@
       const d = TD.TOWERS[type];
       const tag = DAMAGE_TOWERS.indexOf(type) >= 0 ? '<span class="dtag dtag-' + d.dtype + '">' + TD.DTYPES[d.dtype] + '</span>' : '';
       h += '<div class="dex-item"><img alt="" src="' + towerIcon(type, 0, null) + '"><div><b>' + d.name + '</b>' + tag + '<span class="cost">' + d.cost +
-        ' 골드</span><p>' + d.blurb + '</p><p class="trait"><i>' + d.trait.name + '</i> ' + d.trait.desc + '</p><p class="specs"><i>' +
+        ' 골드' + (d.hp ? ' · 내구도 ' + d.hp : ' · 공격받지 않음') + '</span><p>' + d.blurb + '</p><p class="trait"><i>' + d.trait.name + '</i> ' + d.trait.desc + '</p><p class="specs"><i>' +
         d.specs[0].name + '</i> ' + d.specs[0].blurb + '</p><p class="specs"><i>' + d.specs[1].name + '</i> ' + d.specs[1].blurb + '</p></div></div>';
     });
     h += '</div></section><section><h3>적</h3><div class="dex">';
@@ -815,7 +838,9 @@
       '<li><b>부식 가마 + 속사 노포</b> — 방어가 녹은 바위 슬라임은 연사에도 뚫립니다.</li>' +
       '<li><b>등불 + 물리 탑</b> — 빛 안에 들어온 유령은 화살과 대포에도 맞습니다.</li>' +
       '<li><b>화살 + 보스</b> — 집중 사격은 오래 버티는 적일수록 강해집니다.</li>' +
-      '<li><b>키보드</b> — 1~9 탑 고르기, 스페이스 웨이브 시작, Q 유성, W 빙결, F 속도, U 승급, E 확률 강화, T 겨냥, P 일시정지, Esc 취소.</li>' +
+      '<li><b>서리 + 폭탄·포격 슬라임</b> — 언 폭탄 슬라임은 터지지 않고, 언 포격 슬라임은 침을 못 뱉습니다.</li>' +
+      '<li><b>돌풍 + 폭탄 슬라임</b> — 탑에서 먼 곳으로 밀어낸 뒤 터뜨리면 피해가 없습니다. 적 한가운데서 터지면 적이 다칩니다.</li>' +
+      '<li><b>키보드</b> — 1~9 탑 고르기, 스페이스 웨이브 시작, Q 유성, W 빙결, F 속도, U 승급, E 확률 강화, R 모두 수리, T 겨냥, P 일시정지, Esc 취소.</li>' +
       '</ul></section>';
     body.innerHTML = h;
   }
@@ -863,6 +888,14 @@
           s.classList.add('hit');
           break;
         }
+        case 'towerBreak':
+          if (!save.tips.broken) {
+            save.tips.broken = 1;
+            persist();
+            S.tip = '탑이 고장 났습니다. 고장 난 탑을 누르면 골드로 바로 고치고, 그냥 두면 웨이브가 끝날 때 저절로 복구됩니다.';
+            S.tipT = 9;
+          }
+          break;
         case 'defeat': S.endTimer = 1.2; S.endKind = 'defeat'; break;
         case 'victory': S.endTimer = 1.6; S.endKind = 'victory'; save.run = null; persist(); break;
         case 'build': case 'upgrade': case 'spec': case 'sell': case 'relic': case 'enhance':
@@ -914,6 +947,25 @@
       const b = $('btn-freeze');
       b.style.setProperty('--cd', (f.cd / f.max).toFixed(2));
       b.classList.toggle('idle', idle);
+    }
+    let brokenN = 0, brokenCost = 0, cheapest = Infinity;
+    for (let i = 0; i < g.towers.length; i++) {
+      const t = g.towers[i];
+      if (!t.broken) continue;
+      const c = g.repairCost(t);
+      brokenN++; brokenCost += c;
+      if (c < cheapest) cheapest = c;
+    }
+    const rk = brokenN ? brokenN + ':' + brokenCost + ':' + (g.gold >= cheapest) : '';
+    if (h.repair !== rk) {
+      h.repair = rk;
+      const b = $('btn-repair');
+      b.hidden = !brokenN;
+      $('next-wave').hidden = !!brokenN;
+      if (brokenN) {
+        b.className = 'repair-all' + (g.gold >= cheapest ? '' : ' poor');
+        b.innerHTML = '<small>고장 ' + brokenN + '</small>모두 수리 ' + brokenCost;
+      }
     }
     const hint = currentHint();
     if (h.hint !== hint) {
@@ -988,6 +1040,7 @@
     $('btn-meteor').addEventListener('click', toggleAim);
     $('btn-freeze').addEventListener('click', castFreeze);
     $('btn-speed').addEventListener('click', cycleSpeed);
+    $('btn-repair').addEventListener('click', repairAll);
     $('btn-pause').addEventListener('click', openPause);
     $('tower-panel').addEventListener('click', onPanelClick);
     $('next-wave').addEventListener('click', function (ev) {
@@ -1039,6 +1092,7 @@
       else if (k === 'f') cycleSpeed();
       else if (k === 'p') openPause();
       else if (k === 'u' && S.selected) { const b = $('tower-panel').querySelector('[data-up]'); if (b) b.click(); }
+      else if (k === 'r') repairAll();
       else if (k === 'e' && S.selected) { const b = $('tower-panel').querySelector('[data-plus]'); if (b) b.click(); }
       else if (k === 't' && S.selected) { const b = $('tower-panel').querySelector('[data-mode]'); if (b) b.click(); }
     });

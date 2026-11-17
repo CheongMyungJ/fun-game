@@ -190,7 +190,8 @@
       level: 0, spec: -1, mode: 'first', cdT: 0, auraT: 0, spent: 0,
       aimX: c + 0.5, aimY: r - 1, fireAnim: 0, dmgDealt: 0, kills: 0, earned: 0,
       focusTarget: null, focusN: 0, focus: 0, zones: null, plus: 0, pity: 0,
-      buff: { dmg: 0, spd: 0, range: 0, gold: 0 }, eff: null,
+      hp: 1, maxHp: 1, broken: false, brokenT: 0, hitT: 99, hurt: 0,
+      buff: { dmg: 0, spd: 0, range: 0, gold: 0, guard: 0 }, eff: null,
     };
   }
 
@@ -245,6 +246,65 @@
     return v;
   };
 
+  /* ----- 탑이 공격받는다 ----- */
+  // 가시덫은 바닥에 깔려 있어 맞지 않는다
+  Game.prototype.canBeHit = function (t) {
+    return !!t.def.hp && !t.broken;
+  };
+
+  Game.prototype.hurtTower = function (t, dmg, src) {
+    if (!this.canBeHit(t) || dmg <= 0) return 0;
+    dmg *= 1 - t.buff.guard;
+    t.hp -= dmg;
+    t.hitT = 0;
+    t.hurt = 1;
+    this.emit('towerHit', { x: t.x, y: t.y, dmg: dmg });
+    if (this.mods.thorns > 0 && src && !src.dead) this.damage(src, dmg * this.mods.thorns, { kind: 'thorns', type: 'pure', pierce: true });
+    if (t.hp <= 0) {
+      t.hp = 0;
+      t.broken = true;
+      t.brokenT = 0;
+      t.focusN = 0; t.focusTarget = null; t.focus = 0;
+      this.stats.broken = (this.stats.broken || 0) + 1;
+      const by = src ? src.type : 'bomber';
+      if (!this.stats.brokenBy) this.stats.brokenBy = {};
+      this.stats.brokenBy[by] = (this.stats.brokenBy[by] || 0) + 1;
+      this.recalc();
+      this.emit('towerBreak', { x: t.x, y: t.y, tower: t.type });
+    }
+    return dmg;
+  };
+
+  Game.prototype.repairCost = function (t) {
+    return Math.round(Math.max(this.mods.repairCost > 0 ? 5 : 0, t.spent * TD.DURABILITY.repair * this.mods.repairCost));
+  };
+
+  // free: 웨이브 종료나 자동 복구처럼 골드 없이 고치는 경우
+  Game.prototype.repair = function (t, free) {
+    if (!t.broken) return false;
+    if (!free) {
+      const cost = this.repairCost(t);
+      if (this.gold < cost) return false;
+      this.gold -= cost;
+    }
+    t.broken = false;
+    t.hp = t.maxHp;
+    t.hitT = 99;
+    t.cdT = 0;
+    this.recalc();
+    this.emit('repair', { x: t.x, y: t.y, free: !!free });
+    return true;
+  };
+
+  // 범위 안의 탑 모두에게 피해
+  Game.prototype.blastTowers = function (x, y, R, dmg, src) {
+    const list = this.towers.slice();
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (Math.hypot(t.x - x, t.y - y) <= R) this.hurtTower(t, dmg, src);
+    }
+  };
+
   // 확률 강화: 지금 시도하면 드는 비용과 성공률
   Game.prototype.plusInfo = function (t) {
     const P = TD.PLUS, n = t.plus;
@@ -287,8 +347,17 @@
     this.beacons = [];
     for (let i = 0; i < n; i++) {
       const t = towers[i], b = t.buff;
-      b.dmg = 0; b.spd = 0; b.range = 0; b.gold = 0;
-      if (t.type === 'beacon') { t.eff = this.computeEff(t); this.beacons.push(t); }
+      b.dmg = 0; b.spd = 0; b.range = 0; b.gold = 0; b.guard = 0;
+      if (t.def.hp) {
+        const D = TD.DURABILITY;
+        const max = Math.round(t.def.hp * (t.spec >= 0 ? D.spec : D.tier[t.level]) * m.towerHp);
+        if (max !== t.maxHp) {
+          // 최대 내구도가 바뀌면 남은 비율을 유지한다 (새로 지은 탑은 가득)
+          t.hp = t.broken ? 0 : Math.max(1, Math.round(max * (t.maxHp > 1 ? t.hp / t.maxHp : 1)));
+          t.maxHp = max;
+        }
+      }
+      if (t.type === 'beacon') { t.eff = this.computeEff(t); if (!t.broken) this.beacons.push(t); }
     }
     for (let i = 0; i < this.beacons.length; i++) {
       const bt = this.beacons[i], a = bt.eff.aura;
@@ -301,6 +370,7 @@
         b.spd = Math.max(b.spd, a.spd);
         b.range = Math.max(b.range, a.range);
         b.gold = Math.max(b.gold, a.gold);
+        b.guard = Math.max(b.guard, a.guard);
       }
     }
     for (let i = 0; i < n; i++) {
@@ -319,7 +389,7 @@
     if (kind === 'buff') {
       const a = s.aura, k = m.beaconMul * (1 + plus * 0.5);
       e.range = s.range + m.beaconRange;
-      e.aura = { dmg: (a.dmg || 0) * k, spd: (a.spd || 0) * k, range: (a.range || 0) * k, gold: (a.gold || 0) * k };
+      e.aura = { dmg: (a.dmg || 0) * k, spd: (a.spd || 0) * k, range: (a.range || 0) * k, gold: (a.gold || 0) * k, guard: Math.min(0.6, (a.guard || 0) * k) };
       return e;
     }
     if (kind === 'mine') {
@@ -456,7 +526,7 @@
       pathIdx: pathIdx, path: path, pathTotal: path.total, dist: dist,
       x: 0, y: 0, dx: 1, dy: 0,
       slowT: 0, slowPct: 0, stunT: 0, frozen: false, vulnT: 0, vuln: 0, shredT: 0,
-      chill: 0, chillImmuneT: 0, staticN: 0, pushImmuneT: 0, healCdT: 0,
+      chill: 0, chillImmuneT: 0, staticN: 0, pushImmuneT: 0, healCdT: 0, atkT: 0, stompT: 3,
       poison: null, burn: null, abilT: 0, healT: this.rng() * 1.4, animT: this.rng() * 6, flash: 0,
       enraged: false, dead: false, leaked: false,
     };
@@ -612,6 +682,14 @@
         this.spawn(en.def.split.type, en.pathIdx, Math.max(0, en.dist + 0.15 - 0.3 * i), false);
       }
     }
+    const bomb = en.def.bomb;
+    if (bomb && !en.frozen) {
+      this.emit('explode', { x: en.x, y: en.y, r: bomb.radius, kind: 'bomber' });
+      this.blastTowers(en.x, en.y, bomb.radius, bomb.dmg + bomb.per * this.wave, null);
+      this.splashHit(en.x, en.y, bomb.radius, en.maxHp * bomb.enemyPct, { kind: 'bomb', type: 'pure', pierce: true }, en);
+    } else if (bomb) {
+      this.emit('dud', { x: en.x, y: en.y });
+    }
     const p = en.poison;
     if (p && p.spread > 0) {
       const list = this.enemies;
@@ -678,7 +756,7 @@
       const rr = R + en.radius * 0.5;
       if (d2 > rr * rr || d2 < minR2) continue;
       if (!this.canHit(e, en)) { if (en.physImmune) ghost = en; continue; }
-      let pri = mode === 'support' ? (en.def.heal ? 0 : 10) : 0;
+      let pri = mode === 'support' ? (en.def.heal || en.def.spit || en.def.bomb ? 0 : 10) : 0;
       if (wantFresh) pri += en.poison ? en.poison.stacks : 0;
       else if (wantUnslowed) pri += en.slowT > 0.35 || en.stunT > 0 ? 1 : 0;
       let score;
@@ -962,7 +1040,14 @@
     const m = this.mods;
     const bonus = 25 + 5 * this.wave + m.waveBonus;
     const interest = m.interest > 0 ? Math.min(60, Math.floor(this.gold * m.interest)) : 0;
-    let mined = 0;
+    let mined = 0, fixed = false;
+    for (let i = 0; i < this.towers.length; i++) {
+      const t = this.towers[i];
+      if (t.broken) { t.broken = false; fixed = true; this.emit('repair', { x: t.x, y: t.y, free: true }); }
+      t.hp = t.maxHp;
+      t.hitT = 99;
+    }
+    if (fixed) this.recalc();
     for (let i = 0; i < this.towers.length; i++) {
       const t = this.towers[i];
       if (t.type !== 'mine') continue;
@@ -1055,6 +1140,49 @@
         }
       }
 
+      const spit = en.def.spit;
+      if (spit && en.stunT <= 0) {
+        en.atkT += dt;
+        if (en.atkT >= spit.every) {
+          let best = null, bd = spit.range * spit.range;
+          for (let j = 0; j < this.towers.length; j++) {
+            const t = this.towers[j];
+            if (!this.canBeHit(t)) continue;
+            const d2 = (t.x - en.x) * (t.x - en.x) + (t.y - en.y) * (t.y - en.y);
+            if (d2 < bd) { bd = d2; best = t; }
+          }
+          if (best) {
+            en.atkT = 0;
+            this.emit('spit', { x1: en.x, y1: en.y, x2: best.x, y2: best.y });
+            this.hurtTower(best, spit.dmg + spit.per * this.wave, en);
+            if (en.dead) continue;
+          } else {
+            en.atkT = spit.every;
+          }
+        }
+      }
+
+      const stomp = en.def.stomp;
+      if (stomp && en.stunT <= 0) {
+        en.stompT += dt;
+        const every = en.final ? stomp.every * 0.75 : stomp.every;
+        if (en.stompT >= every) {
+          let any = false;
+          for (let j = 0; j < this.towers.length && !any; j++) {
+            const t = this.towers[j];
+            if (this.canBeHit(t) && Math.hypot(t.x - en.x, t.y - en.y) <= stomp.radius) any = true;
+          }
+          if (any) {
+            en.stompT = 0;
+            this.emit('stomp', { x: en.x, y: en.y, r: stomp.radius });
+            this.blastTowers(en.x, en.y, stomp.radius, stomp.dmg + stomp.per * this.wave, en);
+            if (en.dead) continue;
+          } else {
+            en.stompT = every;
+          }
+        }
+      }
+
       if (en.boss && this.wave >= 10 && en.stunT <= 0) {
         en.abilT += dt;
         const every = en.final ? 3.2 : 5;
@@ -1077,6 +1205,16 @@
     for (let i = 0; i < towers.length; i++) {
       const t = towers[i];
       if (t.fireAnim > 0) t.fireAnim = Math.max(0, t.fireAnim - dt * 4);
+      if (t.hurt > 0) t.hurt = Math.max(0, t.hurt - dt * 5);
+      if (t.broken) {
+        t.brokenT += dt;
+        if (this.mods.autoRepair > 0 && t.brokenT >= this.mods.autoRepair) this.repair(t, true);
+        continue;
+      }
+      if (t.hp < t.maxHp) {
+        t.hitT += dt;
+        if (t.hitT >= TD.DURABILITY.regenAfter) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * TD.DURABILITY.regen * dt);
+      }
       const e = t.eff, kind = e.kind;
       if (kind === 'buff' || kind === 'mine') continue;
       if (kind === 'aura' || kind === 'trap') {
