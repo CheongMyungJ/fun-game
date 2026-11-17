@@ -40,10 +40,10 @@
       ],
       specs: [
         { id: 'rapid', name: '속사 노포', color: '#ffd86b', cost: 180,
-          blurb: '눈 깜짝할 새 연사. 집중 사격이 2.5배까지 오르고 보호막을 순식간에 벗깁니다.',
+          blurb: '초고속 연사. 집중이 2.5배까지 오르고 보호막을 금세 벗깁니다.',
           dmg: 14, cd: 0.14, range: 3.1, focus: { per: 0.05, max: 1.5 } },
         { id: 'sniper', name: '별빛 저격수', color: '#fff3c4', cost: 180,
-          blurb: '맵 절반을 덮는 사거리, 방어 무시, 25% 치명타. 치유사부터 솎아냅니다.',
+          blurb: '초장거리, 방어 무시, 25% 치명타. 치유사부터 솎아냅니다.',
           kind: 'beam', dmg: 280, cd: 1.9, range: 6.5, pierce: true,
           crit: { chance: 0.25, mult: 2.5 }, mode: 'support', focus: null },
       ],
@@ -60,10 +60,10 @@
       ],
       specs: [
         { id: 'mortar', name: '천둥 박격포', color: '#ffb347', cost: 260,
-          blurb: '아주 멀리, 아주 넓게 쏘고 기절시킵니다. 코앞의 적은 못 맞힙니다.',
+          blurb: '아주 멀리 넓게 쏘고 기절시킵니다. 코앞의 적은 못 맞힙니다.',
           kind: 'mortar', dmg: 120, cd: 2.3, range: 5.2, minRange: 1.6, splash: 1.9, stun: 0.35 },
         { id: 'flame', name: '화염포', color: '#ff5a3c', cost: 260,
-          blurb: '터진 자리에 3초 동안 불바다를 남깁니다. 불은 마법 피해라 유령도 태웁니다.',
+          blurb: '터진 자리에 3초간 불바다. 불은 마법이라 유령도 태웁니다.',
           dmg: 48, cd: 1.2, range: 3.2, splash: 1.25, pool: { dps: 26, dur: 3, r: 1.25 } },
       ],
     },
@@ -78,10 +78,10 @@
       ],
       specs: [
         { id: 'freezer', name: '빙결 수정', color: '#b9ecff', cost: 220,
-          blurb: '3번만 맞혀도 얼리고 1.6초나 묶어 둡니다. 물리 탑과 찰떡.',
+          blurb: '3번만 맞혀도 얼리고 1.6초 묶어 둡니다. 물리 탑과 찰떡.',
           dmg: 12, cd: 0.7, range: 3.0, splash: 1.0, slow: { pct: 0.5, dur: 2.0 }, chill: { need: 3, dur: 1.6 } },
         { id: 'blizzard', name: '눈보라', color: '#e6f7ff', cost: 220,
-          blurb: '범위 안의 모든 적을 계속 느리게 하고 피해를 주며 서서히 얼립니다.',
+          blurb: '범위 안 모든 적을 계속 느리게 하고 피해를 주며 얼립니다.',
           kind: 'aura', dps: 16, range: 2.9, slow: { pct: 0.55, dur: 0.6 }, chill: { need: 4, dur: 1.0, rate: 1.0 } },
       ],
     },
@@ -97,10 +97,10 @@
       ],
       specs: [
         { id: 'storm', name: '연쇄 폭풍', color: '#b48cff', cost: 320,
-          blurb: '번개가 9마리까지 거의 약해지지 않고 튑니다. 방전이 연달아 터집니다.',
+          blurb: '번개가 9마리까지 거의 약해지지 않고 튀며 방전을 터뜨립니다.',
           dmg: 44, cd: 0.8, range: 3.1, chain: { count: 9, falloff: 0.88 } },
         { id: 'overcharge', name: '과충전 코일', color: '#fff07a', cost: 320,
-          blurb: '한 마리에게 벼락을 내리꽂고 0.5초 기절. 2번마다 방전합니다.',
+          blurb: '한 마리에게 벼락을 꽂고 0.5초 기절. 2번마다 방전합니다.',
           dmg: 380, cd: 1.6, range: 3.4, chain: { count: 2, falloff: 0.5 }, stun: 0.5, mode: 'strong',
           static: { need: 2, pct: 0.5, r: 1.1 } },
       ],
@@ -116,29 +116,29 @@
       ],
       specs: [
         { id: 'plague', name: '역병 가마', color: '#b56bff', cost: 260,
-          blurb: '독에 걸린 적이 죽으면 주변으로 독이 번집니다. 떼에 강합니다.',
+          blurb: '중독된 적이 죽으면 주변으로 독이 번집니다. 떼에 강합니다.',
           dmg: 10, cd: 0.6, range: 3.0, poison: { dps: 40, dur: 5, max: 4, spread: 1.8 } },
         { id: 'corrode', name: '부식 가마', color: '#ffb02e', cost: 260,
-          blurb: '적의 방어를 녹여 없애고, 모든 피해를 25% 더 받게 합니다.',
+          blurb: '적의 방어를 녹이고, 모든 피해를 25% 더 받게 합니다.',
           dmg: 10, cd: 0.6, range: 3.0, poison: { dps: 30, dur: 5, max: 3, vuln: 0.25 } },
       ],
     },
     gust: {
-      id: 'gust', name: '돌풍탑', color: '#b8f2e6', kind: 'gust', dtype: 'magic', cost: 100,
+      id: 'gust', name: '돌풍탑', color: '#b8f2e6', kind: 'gust', dtype: 'magic', cost: 110,
       blurb: '피해 없이 적을 온 길로 되돌려 보냅니다. 시간을 벌고 다시 맞게 합니다.',
-      trait: { name: '밀어내기', desc: '범위 안의 적을 뒤로 밀어냅니다. 공중의 적은 2배로 밀리고 잠시 땅에 떨어져 대포와 덫에 맞습니다.' },
+      trait: { name: '밀어내기', desc: '범위 안의 적을 뒤로 밀어냅니다. 한 번 밀린 적은 4초 동안 다시 밀리지 않습니다. 공중의 적은 1.5배로 밀리고 잠시 땅에 떨어집니다.' },
       tiers: [
-        { cd: 3.6, range: 2.0, push: 0.9, ground: 2.0 },
-        { cost: 80, cd: 3.3, range: 2.2, push: 1.1, ground: 2.3 },
-        { cost: 130, cd: 3.0, range: 2.4, push: 1.3, ground: 2.6 },
+        { cd: 4.0, range: 2.0, push: 0.7, ground: 2.0 },
+        { cost: 80, cd: 3.7, range: 2.2, push: 0.85, ground: 2.3 },
+        { cost: 130, cd: 3.4, range: 2.4, push: 1.0, ground: 2.6 },
       ],
       specs: [
         { id: 'vortex', name: '회오리', color: '#9fb4ff', cost: 240,
-          blurb: '범위 안의 적을 한 점으로 끌어모아 묶습니다. 대포와 번개의 밥상.',
-          kind: 'vortex', cd: 4.5, range: 2.7, pull: 0.75, root: 0.9, ground: 1.5 },
+          blurb: '적을 한 점으로 끌어모아 잠깐 묶습니다. 대포와 번개의 밥상.',
+          kind: 'vortex', cd: 5.0, range: 2.7, pull: 0.75, pullMax: 1.6, root: 0.7, ground: 1.5 },
         { id: 'typhoon', name: '태풍', color: '#e0fbff', cost: 240,
-          blurb: '훨씬 세게 밀어내며 피해를 주고, 공중의 적을 오래 떨어뜨립니다.',
-          cd: 3.0, range: 2.7, push: 2.0, dmg: 70, ground: 3.5 },
+          blurb: '더 세게 밀어내며 피해를 주고, 공중의 적을 오래 떨어뜨립니다.',
+          cd: 3.6, range: 2.7, push: 1.5, dmg: 50, ground: 3.0 },
       ],
     },
     trap: {
@@ -152,10 +152,10 @@
       ],
       specs: [
         { id: 'lava', name: '용암 구덩이', color: '#ff7a45', cost: 170,
-          blurb: '마법 피해로 바뀌어 유령도 태웁니다. 지나간 뒤에도 2초간 불탑니다.',
+          blurb: '마법 피해로 바뀌어 유령도 태웁니다. 지나간 뒤 2초 더 불탑니다.',
           dtype: 'magic', dps: 70, range: 0.55, burn: { dps: 30, dur: 2 } },
         { id: 'swamp', name: '끈끈이 늪', color: '#9bbf6a', cost: 170,
-          blurb: '밟은 적을 60% 느리게 하고, 2초 동안 모든 피해를 20% 더 받게 합니다.',
+          blurb: '밟은 적을 60% 느리게 하고 2초간 피해를 20% 더 받게 합니다.',
           dtype: 'magic', dps: 24, range: 0.55, slow: { pct: 0.6, dur: 1.5 }, vuln: { pct: 0.2, dur: 2 } },
       ],
     },
@@ -173,7 +173,7 @@
           blurb: '둘레 탑의 피해와 공격 속도를 25%씩 올립니다.',
           range: 1.6, aura: { dmg: 0.25, spd: 0.25 } },
         { id: 'lantern', name: '황금 등불', color: '#ffd166', cost: 280,
-          blurb: '더 넓게 비춥니다. 피해 +30%, 사거리 +12%, 처치 골드 +30%.',
+          blurb: '더 넓게 비춥니다. 피해 +30%, 사거리 +12%, 골드 +30%.',
           range: 2.3, aura: { dmg: 0.3, range: 0.12, gold: 0.3 } },
       ],
     },
@@ -191,10 +191,22 @@
           blurb: '웨이브마다 58골드를 캡니다.',
           income: 58 },
         { id: 'bounty', name: '현상금 초소', color: '#ff9e6b', cost: 220,
-          blurb: '웨이브마다 30골드. 근처 2.6칸 안에서 쓰러진 적은 골드를 50% 더 줍니다.',
+          blurb: '웨이브마다 30골드. 2.6칸 안에서 쓰러진 적은 골드 +50%.',
           income: 30, range: 2.6, bounty: 0.5 },
       ],
     },
+  };
+
+  /* ---------------- 확률 강화 ----------------
+     탑마다 +10까지. chance[n]은 +n에서 +n+1로 오를 확률, bonus[n]은 +n일 때의 위력 보너스.
+     dropFrom 이상에서 실패하면 한 단계 떨어진다. 실패할 때마다 그 탑의 다음 성공률이 pity만큼 오른다. */
+  TD.PLUS = {
+    max: 10,
+    chance: [0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.25, 0.2],
+    bonus: [0, 0.08, 0.16, 0.25, 0.34, 0.44, 0.55, 0.68, 0.84, 1.02, 1.25],
+    dropFrom: 5,
+    pity: 0.05,
+    cost: function (def, n) { return Math.round(def.cost * (0.3 + 0.1 * n)); },
   };
 
   /* ---------------- 적 ---------------- */
@@ -321,13 +333,14 @@
       poisonMax: 0, poisonDur: 1, pushDmg: 0, mineIncome: 1,
       eliteMax: 0, eliteBonus: 0, swarmMin: 0, swarmSpeed: 0, beaconRange: 0, beaconMul: 1,
       conduct: false, shatter: false, ember: 0, prism: false,
+      plusChance: 0, plusCost: 1, plusNoDrop: false, plusDouble: 0,
     };
   };
 
   // doctrine: true 인 것은 '전술'. 판을 시작할 때 셋 중 하나를 고른다.
   TD.RELICS = [
     { id: 'd_archer', doctrine: true, name: '명사수 교범', icon: 'arrow', color: '#f2b84b',
-      desc: '화살탑 건설·강화 비용 -20%. 집중 사격이 2배 빨리 쌓이고 한도가 +50%p 늘어납니다.',
+      desc: '화살탑 건설·승급 비용 -20%. 집중 사격이 2배 빨리 쌓이고 한도가 +50%p 늘어납니다.',
       apply: function (m) { m.cost.arrow = 0.8; m.focusRate = 2; m.focusMax = 0.5; } },
     { id: 'd_artillery', doctrine: true, name: '포병 교범', icon: 'bomb', color: '#ff8552',
       desc: '대포탑 재장전 20% 단축. 밀집 포화 보너스가 2배(적 하나당 +24%, 최대 +120%).',
@@ -342,11 +355,11 @@
       desc: '독이 2번 더 쌓이고 50% 더 오래갑니다.',
       apply: function (m) { m.poisonMax = 2; m.poisonDur = 1.5; } },
     { id: 'd_trapper', doctrine: true, name: '덫 사냥꾼', icon: 'trap', color: '#c9d2e6',
-      desc: '가시덫 건설·강화 비용 -30%, 가시덫 피해 +30%.',
+      desc: '가시덫 건설·승급 비용 -30%, 가시덫 피해 +30%.',
       apply: function (m) { m.cost.trap = 0.7; m.dmg.trap *= 1.3; } },
     { id: 'd_wind', doctrine: true, name: '바람길 교범', icon: 'wind', color: '#b8f2e6',
-      desc: '돌풍탑 재사용 25% 단축. 밀려나거나 끌려간 적은 최대 체력의 5%를 잃습니다(보스 1%).',
-      apply: function (m) { m.cdMul.gust = 0.75; m.pushDmg = 0.05; } },
+      desc: '돌풍탑 재사용 25% 단축. 밀려나거나 끌려간 적은 최대 체력의 3%를 잃습니다(보스 0.6%).',
+      apply: function (m) { m.cdMul.gust = 0.75; m.pushDmg = 0.03; } },
     { id: 'd_gold', doctrine: true, name: '황금 교범', icon: 'coin', color: '#ffd166',
       desc: '시작 골드 +100, 별빛 광산 수입 +50%.',
       apply: function (m) { m.mineIncome = 1.5; }, pick: function (g) { g.gold += 100; } },
@@ -363,6 +376,14 @@
       desc: '유성과 빙결 대기시간 -45%, 유성 피해 +50%.',
       apply: function (m) { m.meteorCd *= 0.55; m.freezeCd *= 0.55; m.meteorDmg *= 1.5; } },
 
+    { id: 'd_gamble', doctrine: true, name: '승부사', icon: 'dice', color: '#ff8fd0',
+      desc: '확률 강화 비용 -40%. 성공하면 25% 확률로 한 단계가 더 오릅니다.',
+      apply: function (m) { m.plusCost *= 0.6; m.plusDouble = 0.25; } },
+
+    { id: 'lucky', name: '행운의 부적', icon: 'dice', color: '#ffe066', desc: '확률 강화 성공률 +10%p',
+      apply: function (m) { m.plusChance += 0.1; } },
+    { id: 'anvil', name: '단단한 모루', icon: 'hammer', color: '#c9d2e6', desc: '확률 강화에 실패해도 단계가 떨어지지 않습니다',
+      apply: function (m) { m.plusNoDrop = true; } },
     { id: 'sharp', name: '날 선 화살촉', icon: 'arrow', color: '#f2b84b', desc: '화살탑 피해 +30%',
       apply: function (m) { m.dmg.arrow *= 1.3; } },
     { id: 'powder', name: '화약 한 통', icon: 'bomb', color: '#ff8552', desc: '대포탑 피해 +15%, 폭발 범위 +20%',
@@ -393,7 +414,7 @@
       apply: function () {}, pick: function (g) { g.lives += 6; g.maxLives += 6; } },
     { id: 'architect', name: '숙련된 목수', icon: 'hammer', color: '#d9a066', desc: '탑 건설 비용 -12%',
       apply: function (m) { m.buildCost *= 0.88; } },
-    { id: 'smith', name: '대장장이의 망치', icon: 'hammer', color: '#b8c4d6', desc: '강화와 각성 비용 -15%',
+    { id: 'smith', name: '대장장이의 망치', icon: 'hammer', color: '#b8c4d6', desc: '승급과 각성 비용 -15%',
       apply: function (m) { m.upgCost *= 0.85; } },
     { id: 'scope', name: '망원경', icon: 'scope', color: '#8fd3c8', desc: '모든 탑의 사거리 +10%',
       apply: function (m) { m.range *= 1.1; } },
@@ -426,6 +447,13 @@
       blocked: [[4, 4, 'pond'], [0, 5, 'rock'], [11, 3, 'tree'], [4, 0, 'tree'], [8, 8, 'rock']],
     },
     {
+      id: 'zigzag', name: '굽이 고개', tag: '입문', hp: 1.25,
+      note: '길이 가로로 다섯 번 굽이칩니다. 탑 하나가 두 길을 겨누지만 자리는 좁고 길어 가시덫이 빛납니다.',
+      theme: { grassA: '#3a4a2a', grassB: '#3f502d', outer: '#1c2414', path: '#c2b280', edge: '#857a52', tree: '#5b7a35' },
+      paths: [[[-1, 0], [10, 0], [10, 2], [1, 2], [1, 4], [10, 4], [10, 6], [1, 6], [1, 8], [11, 8]]],
+      blocked: [[5, 1, 'rock'], [0, 3, 'tree'], [6, 5, 'pond'], [11, 3, 'tree'], [3, 7, 'rock']],
+    },
+    {
       id: 'twin', name: '쌍둥이 오솔길', tag: '보통', hp: 1.0,
       note: '두 갈래에서 번갈아 몰려와 가운데에서 합쳐집니다.',
       theme: { grassA: '#1d4548', grassB: '#214b4d', outer: '#10262a', path: '#b3a892', edge: '#766c5b', tree: '#2b6a66' },
@@ -443,11 +471,45 @@
       blocked: [[5, 1, 'rock'], [10, 4, 'tree'], [4, 7, 'rock'], [1, 5, 'tree']],
     },
     {
+      id: 'knot', name: '매듭길', tag: '보통', hp: 1.3,
+      note: '길이 한 번 스스로를 가로지릅니다. 고리 안쪽과 교차점 둘레가 명당입니다.',
+      theme: { grassA: '#3c2f4f', grassB: '#423356', outer: '#1f182b', path: '#c7b0c9', edge: '#84708a', tree: '#7a4f9a' },
+      paths: [[[-1, 5], [7, 5], [7, 1], [3, 1], [3, 7], [11, 7]]],
+      blocked: [[5, 3, 'pond'], [0, 2, 'tree'], [10, 3, 'rock'], [9, 5, 'tree'], [1, 8, 'rock']],
+    },
+    {
+      id: 'stairs', name: '달빛 계단', tag: '보통', hp: 0.85,
+      note: '계단처럼 꺾이며 내려오는 짧은 길. 모퉁이마다 좋은 자리가 있지만 지나가는 시간이 짧습니다.',
+      theme: { grassA: '#35506b', grassB: '#3a5672', outer: '#1a2a3a', path: '#d5dde8', edge: '#8c98a8', tree: '#6fa0c8' },
+      paths: [[[-1, 0], [2, 0], [2, 2], [4, 2], [4, 4], [6, 4], [6, 6], [8, 6], [8, 8], [11, 8]]],
+      blocked: [[7, 1, 'pond'], [8, 1, 'pond'], [0, 5, 'rock'], [2, 7, 'tree'], [11, 4, 'tree'], [10, 0, 'rock']],
+    },
+    {
+      id: 'fork', name: '갈림 강', tag: '고수', hp: 0.6,
+      note: '들어온 적이 위아래 두 갈래로 나뉘었다가 다시 만납니다. 갈래마다 따로 막을지, 합쳐지는 곳에 몰지 정해야 합니다.',
+      theme: { grassA: '#1c3f52', grassB: '#20455a', outer: '#0f2430', path: '#a9b8c2', edge: '#6c7b86', tree: '#2f6f8a' },
+      paths: [
+        [[-1, 4], [2, 4], [2, 1], [8, 1], [8, 4], [11, 4]],
+        [[-1, 4], [2, 4], [2, 7], [8, 7], [8, 4], [11, 4]],
+      ],
+      blocked: [[5, 4, 'pond'], [0, 0, 'tree'], [10, 7, 'rock'], [5, 8, 'tree'], [11, 1, 'rock']],
+    },
+    {
       id: 'gorge', name: '바람 협곡', tag: '고수', hp: 0.85,
       note: '길이 짧아 숨 돌릴 틈이 없습니다. 자리 하나하나가 소중합니다.',
       theme: { grassA: '#4a3b2f', grassB: '#503f31', outer: '#261d17', path: '#cdb68c', edge: '#8c7550', tree: '#a8652f' },
       paths: [[[-1, 4], [3, 4], [3, 1], [8, 1], [8, 7], [11, 7]]],
       blocked: [[5, 4, 'rock'], [1, 2, 'tree'], [10, 3, 'pond'], [10, 4, 'pond'], [0, 6, 'rock'], [5, 7, 'tree']],
+    },
+    {
+      id: 'pincer', name: '협공 분지', tag: '고수', hp: 0.52,
+      note: '왼쪽과 오른쪽에서 동시에 밀려와 한가운데의 수정을 노립니다. 두 전선을 함께 지켜야 합니다.',
+      theme: { grassA: '#4a2c2c', grassB: '#503030', outer: '#261616', path: '#d0b0a0', edge: '#8c6b5e', tree: '#a04a3a' },
+      paths: [
+        [[-1, 1], [3, 1], [3, 7], [6, 7], [6, 4]],
+        [[12, 7], [9, 7], [9, 1], [6, 1], [6, 4]],
+      ],
+      blocked: [[1, 4, 'rock'], [11, 4, 'rock'], [4, 4, 'pond'], [8, 4, 'pond'], [0, 8, 'tree'], [11, 0, 'tree']],
     },
   ];
 })(globalThis.TD = globalThis.TD || {});

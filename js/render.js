@@ -1053,6 +1053,24 @@
           }
           break;
         }
+        case 'enhance':
+          if (e.result === 'success' || e.result === 'great') {
+            const great = e.result === 'great';
+            const col = great ? '#ffd166' : '#e6b3ff';
+            this.ring(x, y, ts * 0.2, ts * (great ? 1.7 : 1.1), 0.5, col, 4);
+            if (great) this.ring(x, y, ts * 0.1, ts * 1.2, 0.7, '#ffffff', 2);
+            for (let k = 0; k < (great ? 26 : 14); k++) {
+              const l = 0.55 + Math.random() * 0.4;
+              this.parts.push({ x: x + (Math.random() - 0.5) * ts * 0.8, y: y + ts * 0.25, vx: (Math.random() - 0.5) * ts, vy: -ts * (1.2 + Math.random() * 2), life: l, max: l, size: ts * 0.06, color: k % 3 ? col : '#ffffff', grav: 0 });
+            }
+            this.text(x, y - ts * 0.6, (great ? '대성공 +' : '성공 +') + e.plus, col, ts * 0.38, 1.3);
+          } else {
+            const drop = e.result === 'drop';
+            this.burst(x, y, 10, '#7a8199', 1.8, 0.7, 0.11, -0.6);
+            this.text(x, y - ts * 0.6, drop ? '하락 +' + e.plus : '실패', drop ? '#ff6b6b' : '#b9c0d6', ts * 0.33, 1.2);
+            if (drop) { this.ring(x, y, ts * 0.9, ts * 0.2, 0.4, '#ff6b6b', 3); this.addShake(3); }
+          }
+          break;
         case 'sell':
           this.burst(x, y, 10, '#ffd166', 2.6, 0.5, 0.07, 4);
           this.text(x, y - ts * 0.3, '+' + e.gold, '#ffd166', ts * 0.3, 0.9);
@@ -1242,6 +1260,17 @@
         ctx.beginPath(); ctx.arc(x, y, ts * 0.47, -Math.PI / 2, -Math.PI / 2 + TAU * tw.focus); ctx.stroke();
         ctx.strokeStyle = tw.focus >= 0.99 ? '#ff5a3c' : tw.focus > 0.5 ? '#ff9e4a' : '#ffd166'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(x, y, ts * 0.47, -Math.PI / 2, -Math.PI / 2 + TAU * tw.focus); ctx.stroke();
+      }
+      if (tw.plus > 0) {
+        // 확률 강화 단계
+        const pc = tw.plus >= 10 ? '#ffd166' : tw.plus >= 7 ? '#e6b3ff' : tw.plus >= 4 ? '#8fdcff' : '#ffffff';
+        if (tw.plus >= 7) glow(ctx, x, y, ts * 0.62, pc, 0.16 + 0.06 * Math.sin(t * 3 + tw.id));
+        ctx.font = '400 ' + Math.max(9, ts * 0.27).toFixed(1) + 'px ' + FONT;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,30,0.9)';
+        ctx.strokeText('+' + tw.plus, x - ts * 0.47, y - ts * 0.48);
+        ctx.fillStyle = pc;
+        ctx.fillText('+' + tw.plus, x - ts * 0.47, y - ts * 0.48);
       }
       if (tw.buff.dmg > 0) {
         ctx.fillStyle = '#ffd9a0';

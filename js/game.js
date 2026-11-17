@@ -189,7 +189,7 @@
       id: g.nextId++, type: type, def: TD.TOWERS[type], c: c, r: r, x: c + 0.5, y: r + 0.5,
       level: 0, spec: -1, mode: 'first', cdT: 0, auraT: 0, spent: 0,
       aimX: c + 0.5, aimY: r - 1, fireAnim: 0, dmgDealt: 0, kills: 0, earned: 0,
-      focusTarget: null, focusN: 0, focus: 0, zones: null,
+      focusTarget: null, focusN: 0, focus: 0, zones: null, plus: 0, pity: 0,
       buff: { dmg: 0, spd: 0, range: 0, gold: 0 }, eff: null,
     };
   }
@@ -245,6 +245,40 @@
     return v;
   };
 
+  // 확률 강화: 지금 시도하면 드는 비용과 성공률
+  Game.prototype.plusInfo = function (t) {
+    const P = TD.PLUS, n = t.plus;
+    if (n >= P.max) return null;
+    return {
+      cost: Math.max(1, Math.round(P.cost(t.def, n) * this.mods.plusCost)),
+      chance: Math.min(1, P.chance[n] + this.mods.plusChance + t.pity),
+      drop: n >= P.dropFrom && !this.mods.plusNoDrop,
+      from: n, bonus: P.bonus[n], bonusNext: P.bonus[n + 1],
+    };
+  };
+
+  // 결과: 'great'(두 단계) | 'success' | 'fail'(유지) | 'drop'(한 단계 하락) | null(불가)
+  Game.prototype.enhance = function (t) {
+    const info = this.plusInfo(t);
+    if (!info || this.gold < info.cost || this.towers.indexOf(t) < 0) return null;
+    this.gold -= info.cost;
+    let result;
+    if (this.rng() < info.chance) {
+      t.plus++;
+      t.pity = 0;
+      result = 'success';
+      if (this.mods.plusDouble > 0 && t.plus < TD.PLUS.max && this.rng() < this.mods.plusDouble) { t.plus++; result = 'great'; }
+    } else {
+      t.pity += TD.PLUS.pity;
+      result = 'fail';
+      if (info.drop) { t.plus--; result = 'drop'; }
+    }
+    this.stats.plusTries = (this.stats.plusTries || 0) + 1;
+    this.recalc();
+    this.emit('enhance', { x: t.x, y: t.y, result: result, plus: t.plus, tower: t.type });
+    return result;
+  };
+
   Game.prototype.recalc = function () {
     const towers = this.towers, m = this.mods;
     const n = towers.length;
@@ -280,19 +314,20 @@
   Game.prototype.computeEff = function (t) {
     const s = this.baseStats(t), m = this.mods, b = t.buff, def = t.def;
     const kind = s.kind || def.kind;
+    const plus = TD.PLUS.bonus[t.plus || 0] || 0;
     const e = { kind: kind, dtype: s.dtype || def.dtype || 'phys', range: s.range || 0, cd: s.cd || 0, dmg: s.dmg || 0, noAir: !!def.noAir };
     if (kind === 'buff') {
-      const a = s.aura, k = m.beaconMul;
+      const a = s.aura, k = m.beaconMul * (1 + plus * 0.5);
       e.range = s.range + m.beaconRange;
       e.aura = { dmg: (a.dmg || 0) * k, spd: (a.spd || 0) * k, range: (a.range || 0) * k, gold: (a.gold || 0) * k };
       return e;
     }
     if (kind === 'mine') {
-      e.income = Math.round(s.income * m.mineIncome);
+      e.income = Math.round(s.income * m.mineIncome * (1 + plus));
       e.bounty = s.bounty || 0;
       return e;
     }
-    const dm = (m.dmg[t.type] || 1) * m.allDmg * (1 + b.dmg) * this.countDmg;
+    const dm = (m.dmg[t.type] || 1) * m.allDmg * (1 + b.dmg) * this.countDmg * (1 + plus);
     e.dmg *= dm;
     e.cd = (e.cd * (m.cdMul[t.type] || 1)) / (m.speed * (1 + b.spd) * this.countSpd);
     if (kind !== 'trap') e.range *= m.range * (1 + b.range);
@@ -317,8 +352,8 @@
     if (s.dps) e.dps = s.dps * dm;
     if (s.burn) e.burn = { dps: s.burn.dps * dm, dur: s.burn.dur };
     if (s.vuln) e.vuln = s.vuln;
-    if (s.push) e.push = s.push;
-    if (s.pull) { e.pull = s.pull; e.root = s.root; }
+    if (s.push) e.push = s.push * (1 + plus * 0.3);
+    if (s.pull) { e.pull = s.pull; e.pullMax = s.pullMax * (1 + plus * 0.3); e.root = s.root; }
     if (s.ground) e.ground = s.ground;
     return e;
   };
@@ -408,7 +443,7 @@
     const def = TD.ENEMIES[type];
     const path = this.paths[pathIdx];
     let hp = TD.hpBase(this.wave) * this.diff.hp * this.map.hp * def.hp;
-    if (final) hp *= 2.6;
+    if (final) hp *= 2.2;
     const shield = def.shield ? Math.round(def.shield.base + def.shield.per * this.wave) : 0;
     const en = {
       id: this.nextId++, type: type, def: def, hp: hp, maxHp: hp,
@@ -421,7 +456,7 @@
       pathIdx: pathIdx, path: path, pathTotal: path.total, dist: dist,
       x: 0, y: 0, dx: 1, dy: 0,
       slowT: 0, slowPct: 0, stunT: 0, frozen: false, vulnT: 0, vuln: 0, shredT: 0,
-      chill: 0, chillImmuneT: 0, staticN: 0, pushResist: 0, healCdT: 0,
+      chill: 0, chillImmuneT: 0, staticN: 0, pushImmuneT: 0, healCdT: 0,
       poison: null, burn: null, abilT: 0, healT: this.rng() * 1.4, animT: this.rng() * 6, flash: 0,
       enraged: false, dead: false, leaked: false,
     };
@@ -524,12 +559,11 @@
     else { b.dps = Math.max(b.dps, dps); b.t = Math.max(b.t, dur); b.src = src; }
   };
 
-  // 길을 따라 뒤로 밀어낸다. 연달아 밀수록 덜 밀린다.
+  // 길을 따라 뒤로 밀어낸다. 한 번 밀린 적은 한동안 다시 밀리지 않는다.
   Game.prototype.push = function (en, amount, src) {
-    if (en.dead) return 0;
+    if (en.dead || en.pushImmuneT > 0 || amount <= 0) return 0;
     if (en.boss) amount *= 0.3;
-    amount *= 1 - en.pushResist * 0.8;
-    en.pushResist = 1;
+    en.pushImmuneT = en.boss ? 6 : 4;
     const nd = Math.max(Math.min(en.dist, 0.3), en.dist - amount);
     const moved = en.dist - nd;
     if (moved <= 0) return 0;
@@ -765,9 +799,9 @@
       const en = list[i];
       if (en.dead || en.dist < 0.3) continue;
       if (Math.hypot(en.x - t.x, en.y - t.y) > e.range + en.radius * 0.5) continue;
-      this.push(en, e.push * (en.flying ? 2 : 1), t);
+      const moved = this.push(en, e.push * (en.flying ? 1.5 : 1), t);
       if (en.dead) continue;
-      if (en.flying) en.groundT = Math.max(en.groundT, e.ground || 0);
+      if (moved > 0 && en.flying) en.groundT = Math.max(en.groundT, e.ground || 0);
       if (e.dmg) this.damage(en, e.dmg, { src: t, kind: 'gust', type: e.dtype });
     }
     this.emit('gust', { x: t.x, y: t.y, r: e.range, spec: this.specId(t) });
@@ -786,10 +820,10 @@
           if (en.dist >= zones[z][0] - 0.3 && en.dist <= zones[z][1] + 0.3) { entry = zones[z][0]; break; }
         }
       }
-      const fresh = en.pushResist < 0.5;
-      this.push(en, Math.max(0, en.dist - entry) * e.pull, t);
+      if (en.pushImmuneT > 0) continue;
+      this.push(en, Math.max(0.01, Math.min(e.pullMax, (en.dist - entry) * e.pull)), t);
       if (en.dead) continue;
-      if (fresh) this.stun(en, e.root, false);
+      this.stun(en, e.root, false);
       if (en.flying) en.groundT = Math.max(en.groundT, e.ground || 0);
     }
     this.emit('vortex', { x: t.x, y: t.y, r: e.range });
@@ -961,7 +995,7 @@
       if (en.shredT > 0) en.shredT -= dt;
       if (en.chillImmuneT > 0) en.chillImmuneT -= dt;
       if (en.healCdT > 0) en.healCdT -= dt;
-      if (en.pushResist > 0) en.pushResist = Math.max(0, en.pushResist - dt / 5);
+      if (en.pushImmuneT > 0) en.pushImmuneT -= dt;
       if (en.groundT > 0) en.groundT -= dt;
       en.air = en.flying && en.groundT <= 0;
 
@@ -988,7 +1022,7 @@
       } else if (en.slowPct > 0) {
         sp *= 1 - en.slowPct;
       }
-      if (en.enraged) sp *= 1.4;
+      if (en.enraged) sp *= 1.3;
       en.curSpeed = sp;
       en.dist += sp * dt;
       if (en.dist >= en.pathTotal) { this.leak(en); if (this.phase === 'over') return; continue; }
@@ -1186,7 +1220,7 @@
       endless: this.endless, relics: this.relics.slice(), relicPending: !!this.relicOffer,
       threats: this.threats.slice(), stats: this.stats,
       towers: this.towers.map(function (t) {
-        return { type: t.type, c: t.c, r: t.r, level: t.level, spec: t.spec, mode: t.mode, spent: t.spent, dmgDealt: t.dmgDealt, kills: t.kills, earned: t.earned };
+        return { type: t.type, c: t.c, r: t.r, level: t.level, spec: t.spec, mode: t.mode, spent: t.spent, dmgDealt: t.dmgDealt, kills: t.kills, earned: t.earned, plus: t.plus, pity: t.pity };
       }),
     };
   };
@@ -1205,6 +1239,7 @@
       t.spec = def.specs[s.spec] ? s.spec : -1;
       t.mode = TD.MODES.some(function (m) { return m.id === s.mode; }) ? s.mode : 'first';
       t.spent = s.spent || 0; t.dmgDealt = s.dmgDealt || 0; t.kills = s.kills || 0; t.earned = s.earned || 0;
+      t.plus = Math.max(0, Math.min(TD.PLUS.max, s.plus | 0)); t.pity = +s.pity || 0;
       g.towers.push(t);
     });
     g.applyRelics();

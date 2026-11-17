@@ -115,6 +115,20 @@ function spend(g, bot) {
   }
 }
 
+// 남는 골드로 확률 강화: 가장 활약한 탑부터, 하락 위험이 없는 단계까지만
+function gamble(g, bot) {
+  const reserve = 120 + g.wave * 12;
+  for (let guard = 0; guard < 6; guard++) {
+    if (g.gold < reserve) return;
+    const cand = g.towers.filter(t => t.type !== 'mine' && t.type !== 'gust' && t.plus < TD.PLUS.dropFrom)
+      .sort((a, b) => b.dmgDealt - a.dmgDealt)[0];
+    if (!cand) return;
+    const info = g.plusInfo(cand);
+    if (!info || g.gold - info.cost < reserve * 0.5) return;
+    g.enhance(cand);
+  }
+}
+
 function useSkills(g) {
   if (g.phase !== 'wave' || !g.enemies.length) return;
   if (g.skills.meteor.cd <= 0) {
@@ -130,9 +144,12 @@ function useSkills(g) {
 }
 
 function play(mapId, diff, seed, maxWave, build, opts) {
-  const g = new TD.Game(Object.assign({ mapId, diff, seed, silent: true }, opts || {}));
+  opts = Object.assign({}, opts || {});
+  const noPlus = !!opts.noPlus;
+  delete opts.noPlus;
+  const g = new TD.Game(Object.assign({ mapId, diff, seed, silent: true }, opts));
   const a = analyse(g);
-  const bot = { rng: rngFrom(seed * 7 + 1), orderIdx: 0, skips: 0, order: BUILDS[build || 'balanced'], land: a.land, road: a.road };
+  const bot = { rng: rngFrom(seed * 7 + 1), orderIdx: 0, skips: 0, order: BUILDS[build || 'balanced'], land: a.land, road: a.road, noPlus: noPlus };
   const leaksByWave = {};
   const leakTypes = {};
   const dt = 1 / 30;
@@ -154,7 +171,7 @@ function play(mapId, diff, seed, maxWave, build, opts) {
     const before = g.lives;
     g.update(dt);
     if (g.lives < before) leaksByWave[g.wave] = (leaksByWave[g.wave] || 0) + (before - g.lives);
-    if (++tick % 30 === 0) { spend(g, bot); useSkills(g); }
+    if (++tick % 30 === 0) { spend(g, bot); if (!bot.noPlus) gamble(g, bot); useSkills(g); }
     if (tick > 30 * 60 * 120) break;
   }
   return { won: g.phase === 'won' || (g.wave >= maxWave && g.phase !== 'over'), wave: g.wave, lives: g.lives, leaksByWave, leakTypes, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length, stalled: tick > 30 * 60 * 120 };

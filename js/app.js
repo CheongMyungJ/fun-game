@@ -36,6 +36,7 @@
     close: ['', '<path d="M6 6l12 12M18 6L6 18"/>'],
     target: ['', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
     trap: ['', '<path d="M3 19h18M5 19l2.5-8 2.5 8M9.5 19L12 7l2.5 12M14 19l2.5-8 2.5 8"/>'],
+    dice: ['', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.500 8.500v.01M15.500 8.500v.01M12 12v.01M8.500 15.500v.01M15.500 15.500v.01"/>'],
     wind: ['', '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5"/>'],
     sun: ['', '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'],
   };
@@ -362,7 +363,7 @@
 
   function upgradeDelta(g, t) {
     const a = t.eff;
-    const b = g.computeEff({ type: t.type, def: t.def, level: t.level + 1, spec: -1, buff: t.buff });
+    const b = g.computeEff({ type: t.type, def: t.def, level: t.level + 1, spec: -1, buff: t.buff, plus: t.plus });
     const p = [];
     if (a.kind === 'buff') p.push('피해 버프 ' + pct(a.aura.dmg) + '→' + pct(b.aura.dmg));
     else if (a.kind === 'mine') p.push('수입 ' + a.income + '→' + b.income + ' 골드');
@@ -410,18 +411,31 @@
     } else {
       const cost = g.upgradeCost(t);
       actions = '<button type="button" class="tp-up" data-up="1" data-cost="' + cost + '"><span class="tp-txt"><b>' + (t.level + 2) +
-        '단계로 강화</b><small>' + upgradeDelta(g, t) + '</small></span><em class="price">' + cost + '</em></button>';
+        '단계로 승급</b><small>' + upgradeDelta(g, t) + '</small></span><em class="price">' + cost + '</em></button>';
+    }
+
+    // 확률 강화 버튼
+    const pi = g.plusInfo(t);
+    let plusBtn;
+    if (!pi) {
+      plusBtn = '<button type="button" class="tp-plus maxed" disabled><b>+' + t.plus + ' 최고</b><span>더 올릴 수 없음</span></button>';
+    } else {
+      const pctText = Math.round(pi.chance * 100) + '%';
+      plusBtn = '<button type="button" class="tp-plus' + (pi.drop ? ' risky' : '') + '" data-plus="1" data-cost="' + pi.cost +
+        '" aria-label="확률 강화, 성공 확률 ' + pctText + (pi.drop ? ', 실패하면 한 단계 하락' : '') + ', ' + pi.cost + ' 골드"><b>강화 +' + (t.plus + 1) +
+        '</b><span>' + pctText + (pi.drop ? '▼' : '') + ' · <em class="price">' + pi.cost + '</em></span></button>';
     }
 
     panel.innerHTML =
       '<div class="tp-head"><img alt="" src="' + towerIcon(t.type, t.level, spec ? spec.id : null) + '">' +
-      '<div class="tp-title"><b>' + (spec ? spec.name : t.def.name) + '</b><span class="tp-lv">' + (spec ? '각성' : (t.level + 1) + '단계') + '</span>' +
+      '<div class="tp-title"><b>' + (spec ? spec.name : t.def.name) + '</b>' + (t.plus ? '<span class="tp-plusn">+' + t.plus + '</span>' : '') +
+      '<span class="tp-lv">' + (spec ? '각성' : (t.level + 1) + '단계') + '</span>' +
       (typed ? '<span class="dtag dtag-' + t.eff.dtype + '">' + TD.DTYPES[t.eff.dtype] + '</span>' : '') +
       '<div class="tp-stats">' + statLine(t.eff) + (t.buff.dmg > 0 ? ' · 등불 받는 중' : '') + '</div></div>' +
       (canAim ? '<button type="button" class="tp-btn" data-mode="1" aria-label="겨냥 대상 바꾸기">' + icon('target') + modeName + '</button>' : '') +
-      '<button type="button" class="tp-btn sell" data-sell="1">판매 +' + g.sellValue(t) + '</button>' +
       '<button type="button" class="tp-btn close" data-close="1" aria-label="닫기">' + icon('close') + '</button></div>' +
-      '<div class="tp-actions' + (two ? ' two' : '') + '">' + actions + '</div>';
+      '<div class="tp-body"><div class="tp-actions' + (two ? ' two' : '') + '">' + actions + '</div><div class="tp-side">' + plusBtn +
+      '<button type="button" class="tp-btn sell" data-sell="1">판매 +' + g.sellValue(t) + '</button></div></div>';
     refreshAfford();
   }
 
@@ -449,12 +463,23 @@
       const now = Date.now();
       if (now - S.sellArmed > 2500) {
         S.sellArmed = now;
-        b.textContent = '한 번 더 누르면 판매';
+        b.textContent = '정말 판매?';
         audio.play('click');
         return;
       }
       g.sell(t);
       S.selected = null;
+      renderPanel();
+      return;
+    }
+    if (b.dataset.plus) {
+      const info = g.plusInfo(t);
+      if (!info || needGold(info.cost)) return;
+      const res = g.enhance(t);
+      if (res === 'great') toast('대성공! 두 단계 올라 +' + t.plus, 'good');
+      else if (res === 'success') toast('강화 성공! +' + t.plus + ' · 위력 +' + pct(TD.PLUS.bonus[t.plus]), 'good');
+      else if (res === 'drop') toast('강화 실패 · +' + t.plus + '(으)로 하락', 'boss');
+      else if (res === 'fail') toast('강화 실패 · 다음 성공률 +' + Math.round(TD.PLUS.pity * 100) + '%p');
       renderPanel();
       return;
     }
@@ -638,7 +663,11 @@
       return d.name + (DAMAGE_TOWERS.indexOf(d.id) >= 0 ? ' [' + TD.DTYPES[d.dtype] + ']' : '') + ' · ' + d.trait.name + '\n' + d.blurb;
     }
     if (S.tipT > 0) return S.tip;
-    if (S.selected) return S.selected.def.trait.name + ' — ' + S.selected.def.trait.desc;
+    if (S.selected) {
+      const pi = g.plusInfo(S.selected);
+      return S.selected.def.trait.name + ' — ' + S.selected.def.trait.desc +
+        (pi && pi.drop ? '\n▼ 이 단계부터는 강화에 실패하면 한 단계 떨어집니다' : '');
+    }
     if (g.phase === 'build') {
       if (g.wave === 0) return g.towers.length ? '준비되면 웨이브 시작을 누르세요' : '아래에서 탑을 고르고, 길 옆 빈칸에 세우세요';
       if (g.wave < TD.MAX_WAVE || g.endless) {
@@ -754,7 +783,8 @@
     let h = '<section><h3>기본</h3><ul>' +
       '<li><b>탑 세우기</b> — 아래에서 탑을 고르고 길 옆 빈칸을 누릅니다. 가시덫만은 길 위에 깝니다. 터치 화면에서는 같은 칸을 한 번 더 눌러 확정합니다.</li>' +
       '<li><b>고유 특성</b> — 탑마다 처음부터 갖는 특성이 있습니다. 세운 탑을 누르면 화면 위쪽에 설명이 나옵니다.</li>' +
-      '<li><b>강화와 각성</b> — 3단계까지 강화한 뒤 두 갈래 중 하나로 각성합니다.</li>' +
+      '<li><b>승급과 각성</b> — 3단계까지 승급한 뒤 두 갈래 중 하나로 각성합니다.</li>' +
+      '<li><b>확률 강화</b> — 세운 탑을 누르면 오른쪽의 강화 버튼으로 +10까지 올릴 수 있습니다. 성공하면 위력이 오르고(+10이면 2.25배), 실패하면 골드만 사라집니다. +5부터는 실패하면 한 단계 떨어집니다(▼ 표시). 실패할 때마다 그 탑의 다음 성공률이 5%p 오릅니다.</li>' +
       '<li><b>물리와 마법</b> — 화살·대포·가시덫은 물리, 서리·번개·독·불은 마법입니다. 유령은 물리가 통하지 않고, 보석 슬라임은 마법을 85% 막습니다.</li>' +
       '<li><b>전술과 정찰 보고</b> — 판을 시작할 때 전술 셋 중 하나를 고릅니다. 그 판에 유난히 많이 나올 적 두 종류도 함께 알려 줍니다.</li>' +
       '<li><b>유물</b> — 5웨이브마다 셋 중 하나를 고릅니다.</li>' +
@@ -785,7 +815,7 @@
       '<li><b>부식 가마 + 속사 노포</b> — 방어가 녹은 바위 슬라임은 연사에도 뚫립니다.</li>' +
       '<li><b>등불 + 물리 탑</b> — 빛 안에 들어온 유령은 화살과 대포에도 맞습니다.</li>' +
       '<li><b>화살 + 보스</b> — 집중 사격은 오래 버티는 적일수록 강해집니다.</li>' +
-      '<li><b>키보드</b> — 1~9 탑 고르기, 스페이스 웨이브 시작, Q 유성, W 빙결, F 속도, U 강화, T 겨냥, P 일시정지, Esc 취소.</li>' +
+      '<li><b>키보드</b> — 1~9 탑 고르기, 스페이스 웨이브 시작, Q 유성, W 빙결, F 속도, U 승급, E 확률 강화, T 겨냥, P 일시정지, Esc 취소.</li>' +
       '</ul></section>';
     body.innerHTML = h;
   }
@@ -835,7 +865,7 @@
         }
         case 'defeat': S.endTimer = 1.2; S.endKind = 'defeat'; break;
         case 'victory': S.endTimer = 1.6; S.endKind = 'victory'; save.run = null; persist(); break;
-        case 'build': case 'upgrade': case 'spec': case 'sell': case 'relic':
+        case 'build': case 'upgrade': case 'spec': case 'sell': case 'relic': case 'enhance':
           persistRun();
           break;
       }
@@ -1009,6 +1039,7 @@
       else if (k === 'f') cycleSpeed();
       else if (k === 'p') openPause();
       else if (k === 'u' && S.selected) { const b = $('tower-panel').querySelector('[data-up]'); if (b) b.click(); }
+      else if (k === 'e' && S.selected) { const b = $('tower-panel').querySelector('[data-plus]'); if (b) b.click(); }
       else if (k === 't' && S.selected) { const b = $('tower-panel').querySelector('[data-mode]'); if (b) b.click(); }
     });
   }

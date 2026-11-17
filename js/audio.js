@@ -96,6 +96,10 @@
     clear: [0, function () { [659, 784, 988].forEach(function (f, i) { tone({ type: 'triangle', f: f, dur: 0.2, vol: 0.13, at: i * 0.09 }); }); }],
     leak: [0.1, function () { tone({ type: 'sawtooth', f: 320, to: 80, dur: 0.35, vol: 0.2 }); noise({ f: 500, dur: 0.2, vol: 0.14 }); }],
     heal: [0.3, function () { tone({ type: 'sine', f: 660, to: 990, dur: 0.18, vol: 0.05 }); }],
+    enhOk: [0, function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone({ type: 'triangle', f: f, dur: 0.14, vol: 0.14, at: i * 0.055 }); }); }],
+    enhGreat: [0, function () { [784, 988, 1175, 1568, 1976, 2349].forEach(function (f, i) { tone({ type: 'triangle', f: f, dur: 0.22, vol: 0.15, at: i * 0.06 }); }); noise({ filter: 'highpass', f: 5000, dur: 0.6, vol: 0.06, at: 0.2 }); }],
+    enhFail: [0, function () { tone({ type: 'sine', f: 230, to: 120, dur: 0.22, vol: 0.2 }); noise({ f: 500, dur: 0.12, vol: 0.1 }); }],
+    enhDrop: [0, function () { [392, 311, 233].forEach(function (f, i) { tone({ type: 'sawtooth', f: f, dur: 0.18, vol: 0.1, at: i * 0.09 }); }); noise({ f: 700, to: 120, dur: 0.3, vol: 0.14 }); }],
     gust: [0.12, function () { noise({ filter: 'bandpass', f: 500, to: 1900, dur: 0.38, vol: 0.2, attack: 0.08, q: 1.2 }); }],
     shield: [0.06, function () { tone({ type: 'sine', f: 1900, to: 2500, dur: 0.06, vol: 0.06 }); }],
     shieldBreak: [0.1, function () { tone({ type: 'triangle', f: 2400, to: 700, dur: 0.2, vol: 0.1 }); noise({ filter: 'highpass', f: 4000, dur: 0.15, vol: 0.08 }); }],
@@ -196,6 +200,7 @@
         case 'freeze': case 'shatter': A.play('ice'); break;
         case 'discharge': A.play('discharge'); break;
         case 'income': A.play('coin'); break;
+        case 'enhance': A.play(e.result === 'great' ? 'enhGreat' : e.result === 'success' ? 'enhOk' : e.result === 'drop' ? 'enhDrop' : 'enhFail'); break;
         case 'explode': A.play('boom'); break;
         case 'kill': A.play(e.boss ? 'boom' : 'pop'); if (e.boss) A.play('coin'); break;
         case 'leak': A.play('leak'); break;
