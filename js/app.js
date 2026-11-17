@@ -35,6 +35,9 @@
     book: ['', '<path d="M4 5.5c2.5-1.500 5.500-1.500 8 0 2.500-1.500 5.500-1.500 8 0v13c-2.500-1.500-5.500-1.500-8 0-2.500-1.500-5.500-1.500-8 0zM12 5.500v13"/>'],
     close: ['', '<path d="M6 6l12 12M18 6L6 18"/>'],
     target: ['', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
+    trap: ['', '<path d="M3 19h18M5 19l2.5-8 2.5 8M9.5 19L12 7l2.5 12M14 19l2.5-8 2.5 8"/>'],
+    wind: ['', '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5"/>'],
+    sun: ['', '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'],
   };
   function icon(name, extra) {
     const ic = ICONS[name] || ICONS.star;
@@ -64,7 +67,7 @@
 
   /* ---------------- 저장 ---------------- */
   const KEY = 'starlight-defense-v1';
-  const save = { records: {}, settings: { sfx: true, music: true, auto: false, speed: 1, diff: 'normal' }, run: null };
+  const save = { records: {}, settings: { sfx: true, music: true, auto: false, speed: 1, diff: 'normal' }, seen: {}, run: null };
   function loadSave() {
     try {
       const raw = window.localStorage.getItem(KEY);
@@ -73,7 +76,8 @@
       if (!d || typeof d !== 'object') return;
       if (d.records && typeof d.records === 'object') save.records = d.records;
       if (d.settings && typeof d.settings === 'object') Object.assign(save.settings, d.settings);
-      if (d.run && d.run.v === 1) save.run = d.run;
+      if (d.seen && typeof d.seen === 'object') save.seen = d.seen;
+      if (d.run && d.run.v === 2) save.run = d.run;
     } catch (e) { /* 저장소를 못 쓰는 환경에서도 게임은 진행 */ }
     if (!TD.DIFFS[save.settings.diff]) save.settings.diff = 'normal';
     if ([1, 2, 3].indexOf(save.settings.speed) < 0) save.settings.speed = 1;
@@ -86,7 +90,7 @@
   const S = {
     screen: 'menu', game: null, modal: null, helpFrom: null, paused: false,
     buildType: null, hover: null, pending: null, selected: null, aiming: false, pointer: null,
-    autoTimer: 0, endTimer: 0, endKind: '', sellArmed: 0, hud: {},
+    autoTimer: 0, endTimer: 0, endKind: '', sellArmed: 0, hud: {}, tip: '', tipT: 0,
   };
   let renderer = null;
   let needResize = true;
@@ -95,6 +99,11 @@
 
   function mapById(id) { return TD.MAPS.filter(function (m) { return m.id === id; })[0]; }
   function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+  // 받침 유무에 따라 조사를 고른다
+  function josa(word, withFinal, without) {
+    const code = word.charCodeAt(word.length - 1) - 0xac00;
+    return code >= 0 && code <= 11171 && code % 28 !== 0 ? withFinal : without;
+  }
   function pct(v) { return Math.round(v * 100) + '%'; }
   function num(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
 
@@ -245,20 +254,27 @@
   }
 
   /* ---------------- 도크: 탑 버튼 ---------------- */
+  const SHORT = { arrow: '화살', cannon: '대포', frost: '서리', tesla: '번개', poison: '독', gust: '돌풍', trap: '가시덫', beacon: '등불', mine: '광산' };
+  const DAMAGE_TOWERS = ['arrow', 'cannon', 'frost', 'tesla', 'poison', 'trap'];
+
   function buildTowerBar() {
     const bar = $('tower-bar');
     bar.innerHTML = '';
     TD.TOWER_ORDER.forEach(function (type, i) {
       const def = TD.TOWERS[type];
       const b = el('button', 'tower-btn',
-        '<kbd>' + (i + 1) + '</kbd><img alt="" src="' + towerIcon(type, 0, null) + '"><span class="t-name">' + def.name +
-        '</span><span class="t-cost"></span>');
+        '<kbd>' + (i + 1) + '</kbd><img alt="" src="' + towerIcon(type, 0, null) + '"><span class="t-txt"><span class="t-name">' + SHORT[type] +
+        '</span><span class="t-cost"></span></span>');
       b.type = 'button';
       b.dataset.type = type;
       b.setAttribute('aria-label', def.name);
       b.addEventListener('click', function () { selectBuild(type); });
       bar.appendChild(b);
     });
+    const h = el('button', 'tower-btn help-btn', icon('book') + '<span class="t-txt"><span class="t-name">도감</span></span>');
+    h.type = 'button';
+    h.addEventListener('click', openHelp);
+    bar.appendChild(h);
     refreshAfford();
   }
 
@@ -267,7 +283,9 @@
     if (!g) return;
     const btns = $('tower-bar').children;
     for (let i = 0; i < btns.length; i++) {
-      const b = btns[i], cost = g.buildCost(b.dataset.type);
+      const b = btns[i];
+      if (!b.dataset.type) continue;
+      const cost = g.buildCost(b.dataset.type);
       b.querySelector('.t-cost').textContent = cost;
       b.classList.toggle('poor', g.gold < cost);
       b.classList.toggle('on', S.buildType === b.dataset.type);
@@ -296,22 +314,46 @@
   }
 
   /* ---------------- 도크: 선택한 탑 ---------------- */
+  const AIM_KINDS = ['bolt', 'beam', 'shell', 'mortar', 'frost', 'chain', 'glob'];
+
   function statLine(e) {
     const p = [];
-    if (e.kind === 'buff') {
-      const a = e.aura;
-      p.push('피해 +' + pct(a.dmg));
-      if (a.spd) p.push('공격 속도 +' + pct(a.spd));
-      if (a.range) p.push('사거리 +' + pct(a.range));
-      if (a.gold) p.push('골드 +' + pct(a.gold));
-      p.push('범위 ' + num(e.range));
-      return p.join(' · ');
+    switch (e.kind) {
+      case 'buff': {
+        const a = e.aura;
+        p.push('피해 +' + pct(a.dmg));
+        if (a.spd) p.push('공격 속도 +' + pct(a.spd));
+        if (a.range) p.push('사거리 +' + pct(a.range));
+        if (a.gold) p.push('골드 +' + pct(a.gold));
+        p.push('범위 ' + num(e.range));
+        return p.join(' · ');
+      }
+      case 'mine':
+        p.push('웨이브마다 +' + e.income + ' 골드');
+        if (e.bounty) p.push('근처 처치 골드 +' + pct(e.bounty));
+        return p.join(' · ');
+      case 'aura':
+        return '초당 피해 ' + num(e.dps) + ' · 둔화 ' + pct(e.slow.pct) + ' · 사거리 ' + num(e.range);
+      case 'trap':
+        p.push('초당 피해 ' + num(e.dps));
+        if (e.burn) p.push('화상 ' + num(e.burn.dps) + '/초');
+        if (e.slow) p.push('둔화 ' + pct(e.slow.pct));
+        if (e.vuln) p.push('받는 피해 +' + pct(e.vuln.pct));
+        return p.join(' · ');
+      case 'gust':
+        p.push('밀어내기 ' + num(e.push) + '칸');
+        if (e.dmg) p.push('피해 ' + num(e.dmg));
+        p.push(num(e.cd) + '초마다');
+        p.push('사거리 ' + num(e.range));
+        return p.join(' · ');
+      case 'vortex':
+        return '끌어모으고 ' + num(e.root) + '초 묶기 · ' + num(e.cd) + '초마다 · 사거리 ' + num(e.range);
     }
-    if (e.kind === 'aura') return '초당 피해 ' + num(e.dps) + ' · 둔화 ' + pct(e.slow.pct) + ' · 사거리 ' + num(e.range);
     if (e.poison) p.push('독 ' + num(e.poison.dps) + '/초 ×' + e.poison.max);
     else p.push('피해 ' + num(e.dmg));
     p.push('초당 ' + num(1 / e.cd) + '회');
     p.push('사거리 ' + num(e.range));
+    if (e.focus) p.push('집중 최대 +' + pct(e.focus.max));
     if (e.slow) p.push('둔화 ' + pct(e.slow.pct));
     if (e.chain) p.push('연쇄 ' + e.chain.count);
     if (e.splash && e.kind !== 'frost') p.push('폭발 ' + num(e.splash));
@@ -323,6 +365,9 @@
     const b = g.computeEff({ type: t.type, def: t.def, level: t.level + 1, spec: -1, buff: t.buff });
     const p = [];
     if (a.kind === 'buff') p.push('피해 버프 ' + pct(a.aura.dmg) + '→' + pct(b.aura.dmg));
+    else if (a.kind === 'mine') p.push('수입 ' + a.income + '→' + b.income + ' 골드');
+    else if (a.kind === 'trap') p.push('초당 피해 ' + num(a.dps) + '→' + num(b.dps));
+    else if (a.kind === 'gust') { p.push('밀어내기 ' + num(a.push) + '→' + num(b.push) + '칸'); p.push('간격 ' + num(a.cd) + '→' + num(b.cd) + '초'); }
     else if (a.poison) p.push('독 ' + num(a.poison.dps) + '→' + num(b.poison.dps));
     else p.push('피해 ' + num(a.dmg) + '→' + num(b.dmg));
     if (a.slow && b.slow && b.slow.pct !== a.slow.pct) p.push('둔화 ' + pct(a.slow.pct) + '→' + pct(b.slow.pct));
@@ -344,12 +389,16 @@
     panel.hidden = false;
     S.sellArmed = 0;
     const spec = t.spec >= 0 ? t.def.specs[t.spec] : null;
-    const canAim = t.eff.kind !== 'buff' && t.eff.kind !== 'aura';
+    const canAim = AIM_KINDS.indexOf(t.eff.kind) >= 0;
     const modeName = TD.MODES.filter(function (m) { return m.id === t.mode; })[0].name;
+    const typed = DAMAGE_TOWERS.indexOf(t.type) >= 0;
 
     let actions, two = false;
     if (spec) {
-      actions = '<div class="tp-max"><span>' + spec.blurb + '</span><small>지금까지 피해 ' + fmt(t.dmgDealt) + ' · 처치 ' + t.kills + '</small></div>';
+      let tail = '지금까지 피해 ' + fmt(t.dmgDealt) + ' · 처치 ' + t.kills;
+      if (t.type === 'mine') tail = '지금까지 번 골드 ' + fmt(t.earned);
+      else if (t.type === 'beacon' || t.eff.kind === 'vortex') tail = t.def.trait.name + ' — ' + t.def.trait.desc;
+      actions = '<div class="tp-max"><span>' + spec.blurb + '</span><small>' + tail + '</small></div>';
     } else if (g.canSpec(t)) {
       two = true;
       actions = t.def.specs.map(function (sp, i) {
@@ -366,8 +415,9 @@
 
     panel.innerHTML =
       '<div class="tp-head"><img alt="" src="' + towerIcon(t.type, t.level, spec ? spec.id : null) + '">' +
-      '<div class="tp-title"><b>' + (spec ? spec.name : t.def.name) + '</b><span class="tp-lv">' + (spec ? '각성' : (t.level + 1) + '단계') +
-      '</span><div class="tp-stats">' + statLine(t.eff) + (t.buff.dmg > 0 ? ' · 등불 받는 중' : '') + '</div></div>' +
+      '<div class="tp-title"><b>' + (spec ? spec.name : t.def.name) + '</b><span class="tp-lv">' + (spec ? '각성' : (t.level + 1) + '단계') + '</span>' +
+      (typed ? '<span class="dtag dtag-' + t.eff.dtype + '">' + TD.DTYPES[t.eff.dtype] + '</span>' : '') +
+      '<div class="tp-stats">' + statLine(t.eff) + (t.buff.dmg > 0 ? ' · 등불 받는 중' : '') + '</div></div>' +
       (canAim ? '<button type="button" class="tp-btn" data-mode="1" aria-label="겨냥 대상 바꾸기">' + icon('target') + modeName + '</button>' : '') +
       '<button type="button" class="tp-btn sell" data-sell="1">판매 +' + g.sellValue(t) + '</button>' +
       '<button type="button" class="tp-btn close" data-close="1" aria-label="닫기">' + icon('close') + '</button></div>' +
@@ -435,9 +485,13 @@
     const existing = g.towerAt(c, r);
     if (S.buildType) {
       if (existing) { S.buildType = null; S.pending = null; selectTower(existing); return; }
-      if (!g.canBuild(c, r)) {
+      if (!g.canBuild(c, r, S.buildType)) {
         S.pending = null;
-        if (g.cell(c, r) !== 3) audio.play('deny');
+        const kind = g.cell(c, r);
+        if (kind === 3) return;
+        audio.play('deny');
+        if (TD.TOWERS[S.buildType].onPath && kind !== 1) toast('가시덫은 길 위에만 깔 수 있습니다');
+        else if (!TD.TOWERS[S.buildType].onPath && kind === 1) toast('길 위에는 가시덫만 놓을 수 있습니다');
         return;
       }
       const touch = pointerType !== 'mouse';
@@ -536,17 +590,28 @@
     audio.play('click');
   }
 
+  function freshTypes(def) {
+    return def.order.filter(function (type) { return !save.seen[type]; });
+  }
+
+  function enemyTip(type) {
+    const d = TD.ENEMIES[type];
+    return d.name + (d.tag ? ' [' + d.tag + ']' : '') + ' — ' + d.trait;
+  }
+
   function refreshNextWave() {
     const g = S.game, box = $('next-wave');
     if (!g) return;
     const n = g.wave + 1;
     if (n > TD.MAX_WAVE && !g.endless) { box.innerHTML = '<span class="nw-label">마지막 웨이브</span>'; return; }
-    const def = TD.waveDef(n);
+    const def = g.waveDef(n);
+    const fresh = freshTypes(def);
     let html = '<span class="nw-label">' + (g.phase === 'wave' ? '다음' : '곧') + '</span>';
     def.order.forEach(function (type) {
       const name = TD.ENEMIES[type].name;
-      html += '<span class="chip' + (type === 'boss' ? ' boss-chip' : '') + '" title="' + name + '"><img alt="' + name + '" src="' +
-        enemyIcon(type) + '">' + def.counts[type] + '</span>';
+      html += '<button type="button" class="chip' + (type === 'boss' ? ' boss-chip' : '') + (fresh.indexOf(type) >= 0 ? ' fresh' : '') +
+        '" data-enemy="' + type + '" aria-label="' + name + ' ' + def.counts[type] + '마리, 눌러서 설명 보기"><img alt="" src="' +
+        enemyIcon(type) + '">' + def.counts[type] + '</button>';
     });
     box.innerHTML = html;
   }
@@ -569,10 +634,17 @@
     if (S.aiming) return '유성을 떨어뜨릴 곳을 누르세요';
     if (S.buildType) {
       const d = TD.TOWERS[S.buildType];
-      return S.pending ? '같은 칸을 한 번 더 누르면 ' + d.name + '을 세웁니다' : d.name + ' — ' + d.blurb;
+      if (S.pending) return '같은 칸을 한 번 더 누르면 ' + d.name + josa(d.name, '을', '를') + ' 세웁니다';
+      return d.name + (DAMAGE_TOWERS.indexOf(d.id) >= 0 ? ' [' + TD.DTYPES[d.dtype] + ']' : '') + ' · ' + d.trait.name + '\n' + d.blurb;
     }
-    if (g.wave === 0 && g.phase === 'build' && !S.selected) {
-      return g.towers.length ? '준비되면 웨이브 시작을 누르세요' : '아래에서 탑을 고르고, 길 옆 빈칸에 세우세요';
+    if (S.tipT > 0) return S.tip;
+    if (S.selected) return S.selected.def.trait.name + ' — ' + S.selected.def.trait.desc;
+    if (g.phase === 'build') {
+      if (g.wave === 0) return g.towers.length ? '준비되면 웨이브 시작을 누르세요' : '아래에서 탑을 고르고, 길 옆 빈칸에 세우세요';
+      if (g.wave < TD.MAX_WAVE || g.endless) {
+        const fresh = freshTypes(g.waveDef(g.wave + 1));
+        if (fresh.length) return '새로운 적 · ' + enemyTip(fresh[0]);
+      }
     }
     return '';
   }
@@ -588,14 +660,26 @@
     $('modal-' + name).hidden = false;
   }
 
+  function scoutHtml(g) {
+    if (!g.threats.length) return '';
+    return '<b>정찰 보고</b>이번 판은 ' + g.threats.map(function (id) {
+      const d = TD.ENEMIES[id];
+      return '<span class="threat"><img alt="" src="' + enemyIcon(id) + '">' + d.name + (d.tag ? '<i>' + d.tag + '</i>' : '') + '</span>';
+    }).join(' ') + ' 무리가 ' + TD.THREAT_FROM + '웨이브부터 매번 섞여 나옵니다.';
+  }
+
   function openRelic() {
     const g = S.game;
-    $('relic-eyebrow').textContent = g.wave === 0 ? '출전 준비' : g.wave + '웨이브 돌파';
-    $('relic-title').textContent = g.wave === 0 ? '시작 유물을 하나 고르세요' : '유물을 하나 고르세요';
+    const first = g.wave === 0 && g.relics.length === 0;
+    $('relic-eyebrow').textContent = first ? '출전 준비' : g.wave + '웨이브 돌파';
+    $('relic-title').textContent = first ? '이번 판의 전술을 고르세요' : '유물을 하나 고르세요';
+    const scout = $('scout');
+    scout.hidden = !first || !g.threats.length;
+    scout.innerHTML = first ? scoutHtml(g) : '';
     const list = $('relic-list');
     list.innerHTML = '';
     g.relicOffer.forEach(function (id) {
-      const r = TD.RELICS.filter(function (x) { return x.id === id; })[0];
+      const r = TD.relicById(id);
       const b = el('button', 'relic', '<span class="relic-icon">' + icon(r.icon) + '</span><span><b>' + r.name + '</b><span class="d">' + r.desc + '</span></span>');
       b.type = 'button';
       b.style.setProperty('--c', r.color);
@@ -618,9 +702,11 @@
     S.paused = true;
     $('pause-eyebrow').textContent = g.map.name + ' · ' + g.diff.name;
     const box = $('pause-relics');
-    box.innerHTML = g.relics.length ? '<div class="or-title">모은 유물</div>' : '';
+    box.innerHTML = '';
+    if (g.threats.length) box.appendChild(el('div', 'scout', scoutHtml(g)));
+    if (g.relics.length) box.appendChild(el('div', 'or-title', '전술과 유물'));
     g.relics.forEach(function (id) {
-      const r = TD.RELICS.filter(function (x) { return x.id === id; })[0];
+      const r = TD.relicById(id);
       if (!r) return;
       const row = el('div', 'or', '<b>' + r.name + '</b><span>' + r.desc + '</span>');
       row.style.setProperty('--c', r.color);
@@ -666,31 +752,40 @@
     const body = $('help-body');
     if (body.childElementCount) return;
     let h = '<section><h3>기본</h3><ul>' +
-      '<li><b>탑 세우기</b> — 아래에서 탑을 고르고 길 옆 빈칸을 누릅니다. 터치 화면에서는 같은 칸을 한 번 더 눌러 확정합니다.</li>' +
-      '<li><b>강화와 각성</b> — 세운 탑을 누르면 강화할 수 있고, 3단계에서 두 갈래 중 하나로 각성합니다.</li>' +
-      '<li><b>겨냥</b> — 탑마다 선두, 후미, 강한 적, 가까운 적 중 누구를 먼저 노릴지 바꿀 수 있습니다.</li>' +
-      '<li><b>유성과 빙결</b> — 웨이브 중에만 충전됩니다. 유성은 누른 자리에 떨어지고, 빙결은 모든 적을 멈춰 세웁니다.</li>' +
-      '<li><b>유물</b> — 시작할 때와 5웨이브마다 셋 중 하나를 고릅니다. 판마다 다른 조합이 나옵니다.</li>' +
-      '<li><b>골드</b> — 적을 쓰러뜨리거나 웨이브를 끝내면 받습니다. 탑을 팔면 쓴 골드의 70%를 돌려받습니다.</li>' +
+      '<li><b>탑 세우기</b> — 아래에서 탑을 고르고 길 옆 빈칸을 누릅니다. 가시덫만은 길 위에 깝니다. 터치 화면에서는 같은 칸을 한 번 더 눌러 확정합니다.</li>' +
+      '<li><b>고유 특성</b> — 탑마다 처음부터 갖는 특성이 있습니다. 세운 탑을 누르면 화면 위쪽에 설명이 나옵니다.</li>' +
+      '<li><b>강화와 각성</b> — 3단계까지 강화한 뒤 두 갈래 중 하나로 각성합니다.</li>' +
+      '<li><b>물리와 마법</b> — 화살·대포·가시덫은 물리, 서리·번개·독·불은 마법입니다. 유령은 물리가 통하지 않고, 보석 슬라임은 마법을 85% 막습니다.</li>' +
+      '<li><b>전술과 정찰 보고</b> — 판을 시작할 때 전술 셋 중 하나를 고릅니다. 그 판에 유난히 많이 나올 적 두 종류도 함께 알려 줍니다.</li>' +
+      '<li><b>유물</b> — 5웨이브마다 셋 중 하나를 고릅니다.</li>' +
+      '<li><b>다음 웨이브</b> — 아래 미리보기의 적 아이콘을 누르면 그 적의 약점을 알려 줍니다.</li>' +
+      '<li><b>겨냥</b> — 탑마다 선두, 후미, 강한 적, 약한 적, 치유사 먼저 중에서 고를 수 있습니다.</li>' +
+      '<li><b>유성과 빙결</b> — 웨이브 중에만 충전됩니다. 유성은 방어와 보호막을 모두 무시합니다.</li>' +
       '</ul></section>';
     h += '<section><h3>탑</h3><div class="dex">';
     TD.TOWER_ORDER.forEach(function (type) {
       const d = TD.TOWERS[type];
-      h += '<div class="dex-item"><img alt="" src="' + towerIcon(type, 0, null) + '"><div><b>' + d.name + '</b><span class="cost">' + d.cost +
-        ' 골드</span><p>' + d.blurb + '</p><p class="specs"><i>' + d.specs[0].name + '</i> ' + d.specs[0].blurb + '</p><p class="specs"><i>' +
-        d.specs[1].name + '</i> ' + d.specs[1].blurb + '</p></div></div>';
+      const tag = DAMAGE_TOWERS.indexOf(type) >= 0 ? '<span class="dtag dtag-' + d.dtype + '">' + TD.DTYPES[d.dtype] + '</span>' : '';
+      h += '<div class="dex-item"><img alt="" src="' + towerIcon(type, 0, null) + '"><div><b>' + d.name + '</b>' + tag + '<span class="cost">' + d.cost +
+        ' 골드</span><p>' + d.blurb + '</p><p class="trait"><i>' + d.trait.name + '</i> ' + d.trait.desc + '</p><p class="specs"><i>' +
+        d.specs[0].name + '</i> ' + d.specs[0].blurb + '</p><p class="specs"><i>' + d.specs[1].name + '</i> ' + d.specs[1].blurb + '</p></div></div>';
     });
     h += '</div></section><section><h3>적</h3><div class="dex">';
     TD.ENEMY_ORDER.forEach(function (type) {
       const d = TD.ENEMIES[type];
-      h += '<div class="dex-item"><img alt="" src="' + enemyIcon(type) + '"><div><b>' + d.name + '</b><p>' + d.trait + '</p></div></div>';
+      h += '<div class="dex-item"><img alt="" src="' + enemyIcon(type) + '"><div><b>' + d.name + '</b>' + (d.tag ? '<span class="dtag">' + d.tag + '</span>' : '') +
+        '<p>' + d.trait + '</p></div></div>';
     });
     h += '</div></section><section><h3>알아 두면 좋은 궁합</h3><ul>' +
+      '<li><b>서리 + 화살·대포·가시덫</b> — 언 적은 물리 피해를 1.5배로 받습니다. 가시덫 위에서 얼리면 더 좋습니다.</li>' +
       '<li><b>서리 + 번개</b> — 느려진 적은 번개에 1.4배 피해를 입습니다.</li>' +
-      '<li><b>빙결 + 대포</b> — 꽁꽁 언 적은 대포에 1.5배 피해를 입습니다.</li>' +
-      '<li><b>부식 + 속사</b> — 부식 가마가 방어를 녹이면 속사 노포도 바위 슬라임을 뚫습니다.</li>' +
-      '<li><b>등불탑</b> — 탑이 여럿 모인 자리 한가운데에 세울수록 이득입니다.</li>' +
-      '<li><b>키보드</b> — 1~6 탑 고르기, 스페이스 웨이브 시작, Q 유성, W 빙결, F 속도, U 강화, T 겨냥, P 일시정지, Esc 취소.</li>' +
+      '<li><b>회오리 + 대포</b> — 한 점에 모인 적은 밀집 포화 보너스를 끝까지 채웁니다.</li>' +
+      '<li><b>돌풍 + 대포·가시덫</b> — 떨어진 박쥐는 잠시 지상의 적처럼 맞습니다.</li>' +
+      '<li><b>독 + 치유 슬라임</b> — 중독된 적은 치료받지 못합니다.</li>' +
+      '<li><b>부식 가마 + 속사 노포</b> — 방어가 녹은 바위 슬라임은 연사에도 뚫립니다.</li>' +
+      '<li><b>등불 + 물리 탑</b> — 빛 안에 들어온 유령은 화살과 대포에도 맞습니다.</li>' +
+      '<li><b>화살 + 보스</b> — 집중 사격은 오래 버티는 적일수록 강해집니다.</li>' +
+      '<li><b>키보드</b> — 1~9 탑 고르기, 스페이스 웨이브 시작, Q 유성, W 빙결, F 속도, U 강화, T 겨냥, P 일시정지, Esc 취소.</li>' +
       '</ul></section>';
     body.innerHTML = h;
   }
@@ -719,10 +814,13 @@
       switch (e.type) {
         case 'waveStart':
           toast(e.final ? '마지막 웨이브 — 대왕 슬라임!' : e.boss ? e.wave + '웨이브 — 킹 슬라임 등장!' : e.wave + '웨이브', e.boss ? 'boss' : '');
+          g.waveDef(e.wave).order.forEach(function (type) { save.seen[type] = 1; });
+          persist();
+          S.tipT = 0;
           refreshNextWave();
           break;
         case 'waveClear':
-          toast(e.wave + '웨이브 완료 · +' + (e.bonus + e.interest) + ' 골드', 'good');
+          toast(e.wave + '웨이브 완료 · +' + (e.bonus + e.interest + e.mined) + ' 골드', 'good');
           record(0);
           persistRun();
           refreshNextWave();
@@ -827,6 +925,7 @@
     }
     if (g.relicOffer && !S.modal && S.endTimer <= 0) openRelic();
     if (S.selected && g.towers.indexOf(S.selected) < 0) { S.selected = null; renderPanel(); }
+    if (S.tipT > 0) S.tipT -= dt;
     renderer.draw(S.paused ? 0 : dt, S);
     updateHud();
   }
@@ -861,6 +960,13 @@
     $('btn-speed').addEventListener('click', cycleSpeed);
     $('btn-pause').addEventListener('click', openPause);
     $('tower-panel').addEventListener('click', onPanelClick);
+    $('next-wave').addEventListener('click', function (ev) {
+      const b = ev.target.closest('[data-enemy]');
+      if (!b || S.modal) return;
+      S.tip = enemyTip(b.dataset.enemy);
+      S.tipT = 6;
+      audio.play('click');
+    });
 
     $('btn-resume').addEventListener('click', resume);
     $('btn-restart').addEventListener('click', function () { const g = S.game; save.run = null; persist(); startGame(g.mapId, false); });
@@ -895,7 +1001,7 @@
       }
       if (S.screen !== 'game' || !S.game) return;
       const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
-      if (k >= '1' && k <= '6') selectBuild(TD.TOWER_ORDER[+k - 1]);
+      if (k >= '1' && k <= '9') selectBuild(TD.TOWER_ORDER[+k - 1]);
       else if ((k === ' ' || k === 'enter') && !onButton) { e.preventDefault(); startWave(); }
       else if (k === 'escape') { if (!cancelAll()) openPause(); }
       else if (k === 'q') toggleAim();

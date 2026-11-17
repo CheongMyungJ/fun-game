@@ -96,6 +96,11 @@
     clear: [0, function () { [659, 784, 988].forEach(function (f, i) { tone({ type: 'triangle', f: f, dur: 0.2, vol: 0.13, at: i * 0.09 }); }); }],
     leak: [0.1, function () { tone({ type: 'sawtooth', f: 320, to: 80, dur: 0.35, vol: 0.2 }); noise({ f: 500, dur: 0.2, vol: 0.14 }); }],
     heal: [0.3, function () { tone({ type: 'sine', f: 660, to: 990, dur: 0.18, vol: 0.05 }); }],
+    gust: [0.12, function () { noise({ filter: 'bandpass', f: 500, to: 1900, dur: 0.38, vol: 0.2, attack: 0.08, q: 1.2 }); }],
+    shield: [0.06, function () { tone({ type: 'sine', f: 1900, to: 2500, dur: 0.06, vol: 0.06 }); }],
+    shieldBreak: [0.1, function () { tone({ type: 'triangle', f: 2400, to: 700, dur: 0.2, vol: 0.1 }); noise({ filter: 'highpass', f: 4000, dur: 0.15, vol: 0.08 }); }],
+    ice: [0.08, function () { tone({ type: 'sine', f: 2600, to: 1700, dur: 0.12, vol: 0.06 }); noise({ filter: 'highpass', f: 5500, dur: 0.1, vol: 0.06 }); }],
+    discharge: [0.08, function () { tone({ type: 'square', f: 900, to: 220, dur: 0.1, vol: 0.07 }); }],
     relic: [0, function () { [392, 523, 659, 784, 1047].forEach(function (f, i) { tone({ type: 'sine', f: f, dur: 0.4, vol: 0.12, at: i * 0.06 }); }); }],
     meteor: [0, function () { noise({ filter: 'bandpass', f: 400, to: 2600, dur: 0.65, vol: 0.2, attack: 0.3, q: 2 }); }],
     freeze: [0, function () { [2093, 1568, 2637, 1976].forEach(function (f, i) { tone({ type: 'sine', f: f, dur: 0.5, vol: 0.07, at: i * 0.05 }); }); noise({ filter: 'highpass', f: 6000, dur: 0.6, vol: 0.08 }); }],
@@ -185,7 +190,12 @@
           else if (e.kind === 'frost') A.play('frost');
           else if (e.kind === 'chain') A.play('zap');
           else if (e.kind === 'glob') A.play('glob');
+          else if (e.kind === 'gust' || e.kind === 'vortex') A.play('gust');
           break;
+        case 'shieldHit': A.play(e.left ? 'shield' : 'shieldBreak'); break;
+        case 'freeze': case 'shatter': A.play('ice'); break;
+        case 'discharge': A.play('discharge'); break;
+        case 'income': A.play('coin'); break;
         case 'explode': A.play('boom'); break;
         case 'kill': A.play(e.boss ? 'boom' : 'pop'); if (e.boss) A.play('coin'); break;
         case 'leak': A.play('leak'); break;

@@ -1,4 +1,4 @@
-/* 별빛 방어선 — 게임 데이터: 탑, 적, 웨이브, 유물, 맵 */
+/* 별빛 방어선 — 게임 데이터: 탑, 적, 웨이브, 전술, 유물, 맵 */
 (function (TD) {
   'use strict';
 
@@ -16,16 +16,23 @@
     { id: 'first', name: '선두' },
     { id: 'last', name: '후미' },
     { id: 'strong', name: '강한 적' },
-    { id: 'close', name: '가까운 적' },
+    { id: 'weak', name: '약한 적' },
+    { id: 'support', name: '치유사 먼저' },
   ];
 
-  /* ---------------- 탑 ---------------- */
-  TD.TOWER_ORDER = ['arrow', 'cannon', 'frost', 'tesla', 'poison', 'beacon'];
+  TD.DTYPES = { phys: '물리', magic: '마법' };
+
+  /* ---------------- 탑 ----------------
+     dtype: 피해 속성. 유령은 물리를 무시하고, 보석 슬라임은 마법을 85% 막는다.
+     trait: 1단계부터 갖는 고유 특성. */
+  TD.TOWER_ORDER = ['arrow', 'cannon', 'frost', 'tesla', 'poison', 'gust', 'trap', 'beacon', 'mine'];
 
   TD.TOWERS = {
     arrow: {
-      id: 'arrow', name: '화살탑', color: '#f2b84b', kind: 'bolt', cost: 50,
-      blurb: '싸고 빠른 단일 공격. 공중의 적도 맞힙니다.',
+      id: 'arrow', name: '화살탑', color: '#f2b84b', kind: 'bolt', dtype: 'phys', cost: 50,
+      blurb: '한 놈만 끈질기게 쏩니다. 보스와 공중에 강하고 떼에는 약합니다.',
+      trait: { name: '집중 사격', desc: '같은 적을 계속 맞히면 한 발마다 피해 +10%, 최대 2배까지 오릅니다.' },
+      focus: { per: 0.1, max: 1.0 },
       tiers: [
         { dmg: 8, cd: 0.55, range: 2.6 },
         { cost: 45, dmg: 13, cd: 0.5, range: 2.8 },
@@ -33,86 +40,129 @@
       ],
       specs: [
         { id: 'rapid', name: '속사 노포', color: '#ffd86b', cost: 180,
-          blurb: '숨 쉴 틈 없는 연사. 단단한 적에겐 약합니다.',
-          dmg: 17, cd: 0.14, range: 3.1 },
+          blurb: '눈 깜짝할 새 연사. 집중 사격이 2.5배까지 오르고 보호막을 순식간에 벗깁니다.',
+          dmg: 14, cd: 0.14, range: 3.1, focus: { per: 0.05, max: 1.5 } },
         { id: 'sniper', name: '별빛 저격수', color: '#fff3c4', cost: 180,
-          blurb: '아주 먼 거리에서 방어를 무시하는 한 발. 25% 치명타.',
-          kind: 'beam', dmg: 240, cd: 1.9, range: 6.5, pierce: true,
-          crit: { chance: 0.25, mult: 2.5 }, mode: 'strong' },
+          blurb: '맵 절반을 덮는 사거리, 방어 무시, 25% 치명타. 치유사부터 솎아냅니다.',
+          kind: 'beam', dmg: 280, cd: 1.9, range: 6.5, pierce: true,
+          crit: { chance: 0.25, mult: 2.5 }, mode: 'support', focus: null },
       ],
     },
     cannon: {
-      id: 'cannon', name: '대포탑', color: '#ff8552', kind: 'shell', cost: 100, noAir: true,
-      blurb: '폭발로 뭉친 적을 한꺼번에. 공중은 못 맞힙니다.',
+      id: 'cannon', name: '대포탑', color: '#ff8552', kind: 'shell', dtype: 'phys', cost: 100, noAir: true,
+      blurb: '뭉친 적일수록 크게 터집니다. 공중은 못 맞히고 홀로 오는 적에겐 약합니다.',
+      trait: { name: '밀집 포화', desc: '폭발에 휘말린 적 하나마다 피해 +12%, 최대 +60%.' },
+      crowd: { per: 0.12, max: 0.6 },
       tiers: [
-        { dmg: 20, cd: 1.5, range: 2.7, splash: 0.9 },
-        { cost: 85, dmg: 34, cd: 1.4, range: 2.9, splash: 1.0 },
-        { cost: 140, dmg: 55, cd: 1.3, range: 3.1, splash: 1.15 },
+        { dmg: 16, cd: 1.5, range: 2.7, splash: 0.9 },
+        { cost: 85, dmg: 27, cd: 1.4, range: 2.9, splash: 1.0 },
+        { cost: 140, dmg: 44, cd: 1.3, range: 3.1, splash: 1.15 },
       ],
       specs: [
         { id: 'mortar', name: '천둥 박격포', color: '#ffb347', cost: 260,
-          blurb: '아주 멀리, 아주 넓게. 맞은 적은 잠깐 기절합니다.',
-          kind: 'mortar', dmg: 150, cd: 2.3, range: 5.2, splash: 1.9, stun: 0.35 },
+          blurb: '아주 멀리, 아주 넓게 쏘고 기절시킵니다. 코앞의 적은 못 맞힙니다.',
+          kind: 'mortar', dmg: 120, cd: 2.3, range: 5.2, minRange: 1.6, splash: 1.9, stun: 0.35 },
         { id: 'flame', name: '화염포', color: '#ff5a3c', cost: 260,
-          blurb: '터진 자리에 3초 동안 불바다를 남깁니다.',
-          dmg: 60, cd: 1.2, range: 3.2, splash: 1.25, pool: { dps: 35, dur: 3, r: 1.25 } },
+          blurb: '터진 자리에 3초 동안 불바다를 남깁니다. 불은 마법 피해라 유령도 태웁니다.',
+          dmg: 48, cd: 1.2, range: 3.2, splash: 1.25, pool: { dps: 26, dur: 3, r: 1.25 } },
       ],
     },
     frost: {
-      id: 'frost', name: '서리탑', color: '#7fd8ff', kind: 'frost', cost: 80,
-      blurb: '맞은 자리 주변의 적을 느리게 만듭니다.',
+      id: 'frost', name: '서리탑', color: '#7fd8ff', kind: 'frost', dtype: 'magic', cost: 80,
+      blurb: '주변 적을 느리게 하고, 한기가 쌓이면 얼려 버립니다.',
+      trait: { name: '한기 누적', desc: '서리를 4번 맞은 적은 얼어붙습니다. 언 적은 물리 피해를 1.5배로 받습니다.' },
       tiers: [
-        { dmg: 4, cd: 0.9, range: 2.4, splash: 0.7, slow: { pct: 0.30, dur: 1.5 } },
-        { cost: 70, dmg: 7, cd: 0.85, range: 2.6, splash: 0.8, slow: { pct: 0.38, dur: 1.8 } },
-        { cost: 120, dmg: 11, cd: 0.8, range: 2.8, splash: 0.9, slow: { pct: 0.45, dur: 2.0 } },
+        { dmg: 4, cd: 0.9, range: 2.4, splash: 0.7, slow: { pct: 0.30, dur: 1.5 }, chill: { need: 4, dur: 0.8 } },
+        { cost: 70, dmg: 7, cd: 0.85, range: 2.6, splash: 0.8, slow: { pct: 0.38, dur: 1.8 }, chill: { need: 4, dur: 1.0 } },
+        { cost: 120, dmg: 11, cd: 0.8, range: 2.8, splash: 0.9, slow: { pct: 0.45, dur: 2.0 }, chill: { need: 4, dur: 1.2 } },
       ],
       specs: [
         { id: 'freezer', name: '빙결 수정', color: '#b9ecff', cost: 220,
-          blurb: '20% 확률로 적을 꽁꽁 얼립니다. 언 적은 대포에 1.5배 피해.',
-          dmg: 30, cd: 0.7, range: 3.0, splash: 1.0, slow: { pct: 0.5, dur: 2.0 },
-          freeze: { chance: 0.2, dur: 1.1 } },
+          blurb: '3번만 맞혀도 얼리고 1.6초나 묶어 둡니다. 물리 탑과 찰떡.',
+          dmg: 12, cd: 0.7, range: 3.0, splash: 1.0, slow: { pct: 0.5, dur: 2.0 }, chill: { need: 3, dur: 1.6 } },
         { id: 'blizzard', name: '눈보라', color: '#e6f7ff', cost: 220,
-          blurb: '범위 안의 모든 적을 계속 느리게 하며 피해를 줍니다.',
-          kind: 'aura', dps: 28, range: 2.9, slow: { pct: 0.55, dur: 0.6 } },
+          blurb: '범위 안의 모든 적을 계속 느리게 하고 피해를 주며 서서히 얼립니다.',
+          kind: 'aura', dps: 16, range: 2.9, slow: { pct: 0.55, dur: 0.6 }, chill: { need: 4, dur: 1.0, rate: 1.0 } },
       ],
     },
     tesla: {
-      id: 'tesla', name: '번개탑', color: '#c9a0ff', kind: 'chain', cost: 140,
-      blurb: '번개가 여러 적에게 튑니다. 느려진 적에게 1.4배 피해.',
+      id: 'tesla', name: '번개탑', color: '#c9a0ff', kind: 'chain', dtype: 'magic', cost: 140,
+      blurb: '번개가 여러 적에게 튑니다. 공중도 맞히고 보호막을 빨리 벗깁니다.',
+      trait: { name: '정전기', desc: '번개를 3번 맞은 적은 방전을 일으켜 주변에 피해를 줍니다. 느려진 적에겐 1.4배.' },
+      static: { need: 3, pct: 0.8, r: 0.9 },
       tiers: [
-        { dmg: 18, cd: 1.0, range: 2.5, chain: { count: 3, falloff: 0.75 } },
-        { cost: 120, dmg: 30, cd: 0.95, range: 2.7, chain: { count: 4, falloff: 0.75 } },
-        { cost: 190, dmg: 46, cd: 0.9, range: 2.9, chain: { count: 5, falloff: 0.75 } },
+        { dmg: 16, cd: 1.0, range: 2.5, chain: { count: 3, falloff: 0.75 } },
+        { cost: 120, dmg: 27, cd: 0.95, range: 2.7, chain: { count: 4, falloff: 0.75 } },
+        { cost: 190, dmg: 42, cd: 0.9, range: 2.9, chain: { count: 5, falloff: 0.75 } },
       ],
       specs: [
         { id: 'storm', name: '연쇄 폭풍', color: '#b48cff', cost: 320,
-          blurb: '번개가 9마리까지 거의 약해지지 않고 튑니다.',
-          dmg: 58, cd: 0.8, range: 3.1, chain: { count: 9, falloff: 0.88 } },
+          blurb: '번개가 9마리까지 거의 약해지지 않고 튑니다. 방전이 연달아 터집니다.',
+          dmg: 44, cd: 0.8, range: 3.1, chain: { count: 9, falloff: 0.88 } },
         { id: 'overcharge', name: '과충전 코일', color: '#fff07a', cost: 320,
-          blurb: '한 마리에게 벼락을 내리꽂고 0.5초 기절시킵니다.',
-          dmg: 400, cd: 1.6, range: 3.4, chain: { count: 2, falloff: 0.5 }, stun: 0.5, mode: 'strong' },
+          blurb: '한 마리에게 벼락을 내리꽂고 0.5초 기절. 2번마다 방전합니다.',
+          dmg: 380, cd: 1.6, range: 3.4, chain: { count: 2, falloff: 0.5 }, stun: 0.5, mode: 'strong',
+          static: { need: 2, pct: 0.5, r: 1.1 } },
       ],
     },
     poison: {
-      id: 'poison', name: '독탑', color: '#9be564', kind: 'glob', cost: 110,
-      blurb: '독이 3번까지 쌓여 계속 피해를 줍니다. 방어 무시.',
+      id: 'poison', name: '독탑', color: '#9be564', kind: 'glob', dtype: 'magic', cost: 100,
+      blurb: '독이 3번까지 쌓여 계속 피해를 줍니다. 방어력과 보호막을 무시합니다.',
+      trait: { name: '맹독', desc: '중독된 적은 치유받지 못합니다. 독은 방어력과 보호막을 그대로 통과합니다.' },
       tiers: [
-        { dmg: 3, cd: 1.1, range: 2.5, poison: { dps: 10, dur: 4, max: 3 } },
-        { cost: 95, dmg: 5, cd: 1.0, range: 2.7, poison: { dps: 17, dur: 4, max: 3 } },
-        { cost: 150, dmg: 8, cd: 0.9, range: 2.9, poison: { dps: 26, dur: 4, max: 3 } },
+        { dmg: 3, cd: 0.9, range: 2.5, poison: { dps: 10, dur: 4.5, max: 3 } },
+        { cost: 95, dmg: 5, cd: 0.8, range: 2.7, poison: { dps: 17, dur: 4.5, max: 3 } },
+        { cost: 150, dmg: 8, cd: 0.7, range: 2.9, poison: { dps: 26, dur: 4.5, max: 3 } },
       ],
       specs: [
         { id: 'plague', name: '역병 가마', color: '#b56bff', cost: 260,
-          blurb: '독에 걸린 적이 죽으면 주변으로 독이 번집니다.',
-          dmg: 10, cd: 0.8, range: 3.0, poison: { dps: 40, dur: 4.5, max: 4, spread: 1.5 } },
+          blurb: '독에 걸린 적이 죽으면 주변으로 독이 번집니다. 떼에 강합니다.',
+          dmg: 10, cd: 0.6, range: 3.0, poison: { dps: 40, dur: 5, max: 4, spread: 1.8 } },
         { id: 'corrode', name: '부식 가마', color: '#ffb02e', cost: 260,
           blurb: '적의 방어를 녹여 없애고, 모든 피해를 25% 더 받게 합니다.',
-          dmg: 10, cd: 0.8, range: 3.0, poison: { dps: 30, dur: 4.5, max: 3, vuln: 0.25 } },
+          dmg: 10, cd: 0.6, range: 3.0, poison: { dps: 30, dur: 5, max: 3, vuln: 0.25 } },
+      ],
+    },
+    gust: {
+      id: 'gust', name: '돌풍탑', color: '#b8f2e6', kind: 'gust', dtype: 'magic', cost: 100,
+      blurb: '피해 없이 적을 온 길로 되돌려 보냅니다. 시간을 벌고 다시 맞게 합니다.',
+      trait: { name: '밀어내기', desc: '범위 안의 적을 뒤로 밀어냅니다. 공중의 적은 2배로 밀리고 잠시 땅에 떨어져 대포와 덫에 맞습니다.' },
+      tiers: [
+        { cd: 3.6, range: 2.0, push: 0.9, ground: 2.0 },
+        { cost: 80, cd: 3.3, range: 2.2, push: 1.1, ground: 2.3 },
+        { cost: 130, cd: 3.0, range: 2.4, push: 1.3, ground: 2.6 },
+      ],
+      specs: [
+        { id: 'vortex', name: '회오리', color: '#9fb4ff', cost: 240,
+          blurb: '범위 안의 적을 한 점으로 끌어모아 묶습니다. 대포와 번개의 밥상.',
+          kind: 'vortex', cd: 4.5, range: 2.7, pull: 0.75, root: 0.9, ground: 1.5 },
+        { id: 'typhoon', name: '태풍', color: '#e0fbff', cost: 240,
+          blurb: '훨씬 세게 밀어내며 피해를 주고, 공중의 적을 오래 떨어뜨립니다.',
+          cd: 3.0, range: 2.7, push: 2.0, dmg: 70, ground: 3.5 },
+      ],
+    },
+    trap: {
+      id: 'trap', name: '가시덫', color: '#c9d2e6', kind: 'trap', dtype: 'phys', cost: 60, onPath: true,
+      blurb: '길 위에 깝니다. 밟고 지나가는 지상의 적 모두에게 피해를 줍니다.',
+      trait: { name: '길 위 설치', desc: '탑 자리를 쓰지 않습니다. 느려지거나 얼어서 오래 머무는 적일수록 더 아픕니다. 단단한 적에겐 약합니다.' },
+      tiers: [
+        { dps: 18, range: 0.55 },
+        { cost: 50, dps: 30, range: 0.55 },
+        { cost: 85, dps: 46, range: 0.55 },
+      ],
+      specs: [
+        { id: 'lava', name: '용암 구덩이', color: '#ff7a45', cost: 170,
+          blurb: '마법 피해로 바뀌어 유령도 태웁니다. 지나간 뒤에도 2초간 불탑니다.',
+          dtype: 'magic', dps: 70, range: 0.55, burn: { dps: 30, dur: 2 } },
+        { id: 'swamp', name: '끈끈이 늪', color: '#9bbf6a', cost: 170,
+          blurb: '밟은 적을 60% 느리게 하고, 2초 동안 모든 피해를 20% 더 받게 합니다.',
+          dtype: 'magic', dps: 24, range: 0.55, slow: { pct: 0.6, dur: 1.5 }, vuln: { pct: 0.2, dur: 2 } },
       ],
     },
     beacon: {
       id: 'beacon', name: '등불탑', color: '#ffd9a0', kind: 'buff', cost: 130,
       blurb: '공격하지 않고 둘레의 탑을 강하게 만듭니다. 효과는 겹치지 않습니다.',
+      trait: { name: '빛의 가호', desc: '범위 안 탑의 피해를 올립니다. 빛 안에 들어온 유령은 물리 공격에도 맞습니다.' },
       tiers: [
         { range: 1.6, aura: { dmg: 0.12 } },
         { cost: 110, range: 1.6, aura: { dmg: 0.18 } },
@@ -127,6 +177,24 @@
           range: 2.3, aura: { dmg: 0.3, range: 0.12, gold: 0.3 } },
       ],
     },
+    mine: {
+      id: 'mine', name: '별빛 광산', color: '#ffd166', kind: 'mine', cost: 90,
+      blurb: '싸우지 않고 골드를 캡니다. 일찍 지을수록 이득이지만 그만큼 방어가 빕니다.',
+      trait: { name: '채굴', desc: '웨이브가 끝날 때마다 골드를 벌어 옵니다. 길에서 먼 구석 자리에 지어도 됩니다.' },
+      tiers: [
+        { income: 14 },
+        { cost: 75, income: 22 },
+        { cost: 110, income: 32 },
+      ],
+      specs: [
+        { id: 'gem', name: '보석 광맥', color: '#8ef0ff', cost: 220,
+          blurb: '웨이브마다 58골드를 캡니다.',
+          income: 58 },
+        { id: 'bounty', name: '현상금 초소', color: '#ff9e6b', cost: 220,
+          blurb: '웨이브마다 30골드. 근처 2.6칸 안에서 쓰러진 적은 골드를 50% 더 줍니다.',
+          income: 30, range: 2.6, bounty: 0.5 },
+      ],
+    },
   };
 
   /* ---------------- 적 ---------------- */
@@ -134,25 +202,33 @@
     slime: { id: 'slime', name: '슬라임', color: '#5fd38a', hp: 1, speed: 1.1, gold: 5, radius: 0.27,
       trait: '평범한 녀석. 떼로 몰려옵니다.' },
     runner: { id: 'runner', name: '날쌘 슬라임', color: '#ffd24d', hp: 0.55, speed: 2.1, gold: 4, radius: 0.2,
-      trait: '약하지만 아주 빠릅니다. 서리탑으로 발을 묶으세요.' },
+      tag: '빠름', trait: '약하지만 아주 빠릅니다. 서리, 돌풍, 가시덫으로 발을 묶으세요.' },
     rock: { id: 'rock', name: '바위 슬라임', color: '#9aa7b8', hp: 2.3, speed: 0.75, gold: 9, radius: 0.31, armor: 1,
-      trait: '단단한 껍질이 약한 공격을 튕겨냅니다. 독이나 큰 한 방이 약점.' },
+      tag: '방어력', trait: '껍질이 약한 공격을 튕겨냅니다. 독, 저격, 큰 한 방이 약점. 연사와 가시덫은 거의 안 통합니다.' },
     bat: { id: 'bat', name: '박쥐 슬라임', color: '#a98bff', hp: 0.8, speed: 1.5, gold: 6, radius: 0.23, flying: true,
-      trait: '날아다녀서 대포와 불바다가 닿지 않습니다.' },
+      tag: '공중', trait: '날아다녀서 대포, 불바다, 가시덫이 닿지 않습니다. 돌풍으로 떨어뜨릴 수 있습니다.' },
     splitter: { id: 'splitter', name: '분열 슬라임', color: '#ff7eb6', hp: 2.0, speed: 0.9, gold: 7, radius: 0.34,
-      split: { type: 'mini', count: 3 }, trait: '죽으면 꼬마 셋으로 갈라집니다.' },
+      split: { type: 'mini', count: 3 }, tag: '분열', trait: '죽으면 꼬마 셋으로 갈라집니다. 범위 공격이 좋습니다.' },
     mini: { id: 'mini', name: '꼬마 슬라임', color: '#ffa3cd', hp: 0.4, speed: 1.6, gold: 2, radius: 0.16,
       trait: '분열 슬라임과 보스가 뱉어내는 꼬마.' },
-    healer: { id: 'healer', name: '치유 슬라임', color: '#f1eedd', hp: 1.5, speed: 1.0, gold: 10, radius: 0.27,
-      heal: { pct: 0.07, radius: 1.7, every: 1.4 }, trait: '주변 동료를 계속 치료합니다. 먼저 잡으세요.' },
+    shield: { id: 'shield', name: '방패 슬라임', color: '#4fc3d9', hp: 1.2, speed: 1.0, gold: 9, radius: 0.28,
+      shield: { base: 4, per: 0.34 }, tag: '보호막',
+      trait: '보호막이 공격을 횟수로 막아냅니다. 연사, 번개, 가시덫으로 빨리 벗기거나 독으로 뚫으세요. 큰 한 방은 낭비.' },
+    ghost: { id: 'ghost', name: '유령 슬라임', color: '#dfe7ff', hp: 1.0, speed: 1.2, gold: 8, radius: 0.25, physImmune: true,
+      tag: '물리 면역', trait: '화살, 대포, 가시덫 같은 물리 공격이 그대로 통과합니다. 마법 탑을 쓰거나 등불탑으로 비추세요.' },
+    crystal: { id: 'crystal', name: '보석 슬라임', color: '#ff9d5c', hp: 2.2, speed: 0.85, gold: 10, radius: 0.29, magicResist: 0.85,
+      tag: '마법 저항', trait: '서리, 번개, 독, 불 같은 마법 피해를 85% 막아냅니다. 화살, 대포, 가시덫 같은 물리 탑이 필요합니다.' },
+    healer: { id: 'healer', name: '치유 슬라임', color: '#f1eedd', hp: 1.3, speed: 1.0, gold: 10, radius: 0.27,
+      heal: { pct: 0.05, radius: 1.7, every: 1.4 }, tag: '치유',
+      trait: '주변 동료를 치료합니다(치유 슬라임끼리는 못 고칩니다). 중독된 적은 치료받지 못합니다. 저격수가 먼저 잡습니다.' },
     boss: { id: 'boss', name: '킹 슬라임', color: '#4d7cff', hp: 8, speed: 0.6, gold: 150, radius: 0.5,
-      boss: true, lives: 10, trait: '5웨이브마다 등장. 둔화가 절반만 통하고 기절하지 않습니다.' },
+      boss: true, lives: 10, tag: '보스', trait: '5웨이브마다 등장. 둔화와 밀어내기가 덜 통하고 기절하거나 얼지 않습니다. 화살탑의 집중 사격이 제격.' },
   };
-  TD.ENEMY_ORDER = ['slime', 'runner', 'rock', 'bat', 'splitter', 'healer', 'boss'];
+  TD.ENEMY_ORDER = ['slime', 'runner', 'rock', 'bat', 'splitter', 'shield', 'ghost', 'crystal', 'healer', 'boss'];
 
   TD.hpBase = function (w) {
     const k = w - 1;
-    let hp = 34 * (1 + 0.5 * k + 0.11 * k * k);
+    let hp = 41 * (1 + 0.5 * k + 0.13 * k * k);
     if (w > TD.MAX_WAVE) hp *= Math.pow(1.09, w - TD.MAX_WAVE);
     return hp;
   };
@@ -167,26 +243,33 @@
     /* 6 */ [['rock', 5, 1.4, 0], ['slime', 12, 0.7, 2]],
     /* 7 */ [['bat', 12, 0.7, 0], ['slime', 8, 0.8, 4]],
     /* 8 */ [['splitter', 7, 1.3, 0], ['runner', 8, 0.5, 6]],
-    /* 9 */ [['rock', 9, 1.1, 0], ['runner', 14, 0.45, 4]],
+    /* 9 */ [['shield', 6, 1.3, 0], ['slime', 12, 0.7, 3]],
     /* 10 */ [['slime', 14, 0.5, 0], ['bat', 8, 0.6, 3], ['boss', 1, 0, 9]],
-    /* 11 */ [['slime', 18, 0.55, 0], ['healer', 5, 2.0, 1]],
-    /* 12 */ [['bat', 16, 0.5, 0], ['rock', 8, 1.2, 2]],
-    /* 13 */ [['runner', 26, 0.3, 0], ['splitter', 7, 1.2, 3]],
-    /* 14 */ [['rock', 12, 0.9, 0], ['healer', 6, 1.6, 2], ['slime', 12, 0.6, 6]],
-    /* 15 */ [['bat', 12, 0.5, 0], ['splitter', 6, 1.2, 2], ['boss', 1, 0, 8]],
-    /* 16 */ [['splitter', 12, 0.9, 0], ['runner', 16, 0.35, 5]],
-    /* 17 */ [['rock', 16, 0.8, 0], ['bat', 14, 0.5, 5]],
-    /* 18 */ [['slime', 34, 0.3, 0], ['healer', 8, 1.2, 2]],
-    /* 19 */ [['rock', 10, 0.9, 0], ['splitter', 10, 0.9, 3], ['healer', 5, 1.5, 4], ['bat', 12, 0.5, 6]],
-    /* 20 */ [['rock', 10, 0.8, 0], ['boss', 2, 6, 6], ['runner', 20, 0.3, 10]],
-    /* 21 */ [['runner', 40, 0.22, 0], ['bat', 16, 0.4, 4]],
-    /* 22 */ [['rock', 20, 0.6, 0], ['healer', 10, 1.0, 2]],
-    /* 23 */ [['splitter', 18, 0.6, 0], ['bat', 18, 0.4, 5]],
-    /* 24 */ [['slime', 30, 0.25, 0], ['rock', 14, 0.6, 3], ['healer', 8, 1.0, 5], ['runner', 20, 0.3, 10]],
-    /* 25 */ [['rock', 12, 0.7, 0], ['bat', 14, 0.5, 3], ['splitter', 10, 0.8, 6], ['boss', 1, 0, 12, 'final']],
+    /* 11 */ [['ghost', 8, 1.0, 0], ['slime', 14, 0.6, 2]],
+    /* 12 */ [['slime', 16, 0.55, 0], ['healer', 4, 2.2, 1], ['rock', 6, 1.2, 5]],
+    /* 13 */ [['crystal', 7, 1.2, 0], ['runner', 20, 0.35, 3]],
+    /* 14 */ [['rock', 10, 0.9, 0], ['healer', 4, 2.0, 2], ['bat', 10, 0.6, 6]],
+    /* 15 */ [['splitter', 6, 1.2, 0], ['ghost', 8, 0.8, 3], ['boss', 1, 0, 8]],
+    /* 16 */ [['shield', 10, 0.9, 0], ['runner', 16, 0.35, 5]],
+    /* 17 */ [['rock', 12, 0.8, 0], ['bat', 14, 0.5, 4], ['crystal', 6, 1.2, 6]],
+    /* 18 */ [['slime', 30, 0.3, 0], ['healer', 5, 1.6, 2], ['ghost', 8, 0.8, 6]],
+    /* 19 */ [['crystal', 10, 0.9, 0], ['splitter', 10, 0.9, 3], ['bat', 12, 0.5, 6]],
+    /* 20 */ [['rock', 10, 0.8, 0], ['shield', 8, 0.9, 3], ['boss', 2, 6, 6], ['runner', 16, 0.3, 10]],
+    /* 21 */ [['runner', 36, 0.22, 0], ['bat', 16, 0.4, 4], ['ghost', 10, 0.7, 6]],
+    /* 22 */ [['rock', 16, 0.6, 0], ['healer', 6, 1.3, 2], ['shield', 10, 0.8, 5]],
+    /* 23 */ [['splitter', 16, 0.6, 0], ['bat', 16, 0.4, 5], ['crystal', 10, 0.8, 6]],
+    /* 24 */ [['slime', 26, 0.25, 0], ['rock', 10, 0.6, 3], ['ghost', 10, 0.7, 5], ['healer', 5, 1.3, 6], ['shield', 8, 0.8, 9], ['runner', 16, 0.3, 11]],
+    /* 25 */ [['rock', 10, 0.7, 0], ['bat', 12, 0.5, 3], ['ghost', 8, 0.8, 5], ['crystal', 8, 0.8, 7], ['boss', 1, 0, 12, 'final']],
   ];
 
-  TD.waveDef = function (w) {
+  // 판마다 두 종류가 '위협'으로 뽑혀 6웨이브부터 매번 섞여 나온다: [기본 수, 웨이브당 증가, 간격]
+  TD.THREATS = {
+    runner: [4, 0.6, 0.35], rock: [2, 0.3, 1.0], bat: [3, 0.35, 0.6], splitter: [2, 0.25, 1.1],
+    shield: [2, 0.3, 1.0], ghost: [3, 0.3, 0.8], crystal: [2, 0.3, 1.0], healer: [1, 0.2, 1.6],
+  };
+  TD.THREAT_FROM = 6;
+
+  TD.waveDef = function (w, threats) {
     let groups;
     let mult = 1;
     if (w <= WAVES.length) {
@@ -202,31 +285,84 @@
     let boss = false;
     let final = false;
     const out = [];
+    function add(type, n, gap, at, isFinal) {
+      out.push({ type: type, count: n, gap: gap, at: at, final: isFinal });
+      if (!counts[type]) { counts[type] = 0; order.push(type); }
+      counts[type] += n;
+    }
+    const th = w >= TD.THREAT_FROM && threats ? threats : [];
     for (let i = 0; i < groups.length; i++) {
       const g = groups[i];
       const isBoss = g[0] === 'boss';
-      const n = isBoss ? g[1] : Math.round(g[1] * mult);
-      out.push({ type: g[0], count: n, gap: g[2], at: g[3], final: g[4] === 'final' });
-      if (!counts[g[0]]) { counts[g[0]] = 0; order.push(g[0]); }
-      counts[g[0]] += n;
+      let n = isBoss ? g[1] : Math.round(g[1] * mult);
+      if (th.indexOf(g[0]) >= 0) n = Math.round(n * 1.4);
+      add(g[0], n, g[2], g[3], g[4] === 'final');
       if (isBoss) boss = true;
       if (g[4] === 'final') final = true;
+    }
+    for (let i = 0; i < th.length; i++) {
+      if (counts[th[i]]) continue;
+      const d = TD.THREATS[th[i]];
+      add(th[i], Math.round((d[0] + d[1] * Math.min(w, 30)) * mult), d[2], 2 + i * 3, false);
     }
     return { groups: out, counts: counts, order: order, boss: boss, final: final };
   };
 
-  /* ---------------- 유물 ---------------- */
+  /* ---------------- 전술과 유물 ---------------- */
   TD.baseMods = function () {
     return {
-      dmg: { arrow: 1, cannon: 1, frost: 1, tesla: 1, poison: 1 },
+      dmg: { arrow: 1, cannon: 1, frost: 1, tesla: 1, poison: 1, gust: 1, trap: 1 },
+      cost: {}, cdMul: {},
       allDmg: 1, splash: 1, slowAdd: 0, slowDur: 1, chainAdd: 0,
       gold: 1, interest: 0, waveBonus: 0, buildCost: 1, upgCost: 1,
       range: 1, speed: 1, exec: 0, corpse: 0, crit: 0, bossDmg: 1,
       meteorCd: 1, meteorDmg: 1, freezeDur: 0, freezeCd: 1, sell: 0.7,
+      focusRate: 1, focusMax: 0, crowdMul: 1, chillNeed: 0, frozenAll: false, staticMul: 1,
+      poisonMax: 0, poisonDur: 1, pushDmg: 0, mineIncome: 1,
+      eliteMax: 0, eliteBonus: 0, swarmMin: 0, swarmSpeed: 0, beaconRange: 0, beaconMul: 1,
+      conduct: false, shatter: false, ember: 0, prism: false,
     };
   };
 
+  // doctrine: true 인 것은 '전술'. 판을 시작할 때 셋 중 하나를 고른다.
   TD.RELICS = [
+    { id: 'd_archer', doctrine: true, name: '명사수 교범', icon: 'arrow', color: '#f2b84b',
+      desc: '화살탑 건설·강화 비용 -20%. 집중 사격이 2배 빨리 쌓이고 한도가 +50%p 늘어납니다.',
+      apply: function (m) { m.cost.arrow = 0.8; m.focusRate = 2; m.focusMax = 0.5; } },
+    { id: 'd_artillery', doctrine: true, name: '포병 교범', icon: 'bomb', color: '#ff8552',
+      desc: '대포탑 재장전 20% 단축. 밀집 포화 보너스가 2배(적 하나당 +24%, 최대 +120%).',
+      apply: function (m) { m.cdMul.cannon = 0.8; m.crowdMul = 2; } },
+    { id: 'd_frost', doctrine: true, name: '혹한 교범', icon: 'snow', color: '#7fd8ff',
+      desc: '한기가 1번 덜 쌓여도 얼립니다. 언 적은 물리뿐 아니라 모든 피해를 1.5배로 받습니다.',
+      apply: function (m) { m.chillNeed = 1; m.frozenAll = true; } },
+    { id: 'd_storm', doctrine: true, name: '뇌운 교범', icon: 'bolt', color: '#c9a0ff',
+      desc: '번개가 2마리 더 튀고, 정전기 방전 피해가 2배.',
+      apply: function (m) { m.chainAdd += 2; m.staticMul = 2; } },
+    { id: 'd_venom', doctrine: true, name: '독술 교범', icon: 'drop', color: '#9be564',
+      desc: '독이 2번 더 쌓이고 50% 더 오래갑니다.',
+      apply: function (m) { m.poisonMax = 2; m.poisonDur = 1.5; } },
+    { id: 'd_trapper', doctrine: true, name: '덫 사냥꾼', icon: 'trap', color: '#c9d2e6',
+      desc: '가시덫 건설·강화 비용 -30%, 가시덫 피해 +30%.',
+      apply: function (m) { m.cost.trap = 0.7; m.dmg.trap *= 1.3; } },
+    { id: 'd_wind', doctrine: true, name: '바람길 교범', icon: 'wind', color: '#b8f2e6',
+      desc: '돌풍탑 재사용 25% 단축. 밀려나거나 끌려간 적은 최대 체력의 5%를 잃습니다(보스 1%).',
+      apply: function (m) { m.cdMul.gust = 0.75; m.pushDmg = 0.05; } },
+    { id: 'd_gold', doctrine: true, name: '황금 교범', icon: 'coin', color: '#ffd166',
+      desc: '시작 골드 +100, 별빛 광산 수입 +50%.',
+      apply: function (m) { m.mineIncome = 1.5; }, pick: function (g) { g.gold += 100; } },
+    { id: 'd_elite', doctrine: true, name: '소수 정예', icon: 'star', color: '#ffe066',
+      desc: '세운 탑이 8개 이하인 동안 모든 탑의 피해 +45% (가시덫과 광산도 셉니다).',
+      apply: function (m) { m.eliteMax = 8; m.eliteBonus = 0.45; } },
+    { id: 'd_swarm', doctrine: true, name: '인해전술', icon: 'hammer', color: '#d9a066',
+      desc: '탑 건설 비용 -15%. 세운 탑이 12개 이상이면 모든 탑의 공격 속도 +20%.',
+      apply: function (m) { m.buildCost *= 0.85; m.swarmMin = 12; m.swarmSpeed = 0.2; } },
+    { id: 'd_light', doctrine: true, name: '등불지기', icon: 'sun', color: '#ffd9a0',
+      desc: '등불탑이 0.8칸 더 넓게 비추고 효과가 1.4배.',
+      apply: function (m) { m.beaconRange = 0.8; m.beaconMul = 1.4; } },
+    { id: 'd_skill', doctrine: true, name: '별의 술사', icon: 'meteor', color: '#ff9e6b',
+      desc: '유성과 빙결 대기시간 -45%, 유성 피해 +50%.',
+      apply: function (m) { m.meteorCd *= 0.55; m.freezeCd *= 0.55; m.meteorDmg *= 1.5; } },
+
     { id: 'sharp', name: '날 선 화살촉', icon: 'arrow', color: '#f2b84b', desc: '화살탑 피해 +30%',
       apply: function (m) { m.dmg.arrow *= 1.3; } },
     { id: 'powder', name: '화약 한 통', icon: 'bomb', color: '#ff8552', desc: '대포탑 피해 +15%, 폭발 범위 +20%',
@@ -237,6 +373,16 @@
       apply: function (m) { m.chainAdd += 2; } },
     { id: 'venom', name: '농축 독액', icon: 'drop', color: '#9be564', desc: '독 피해 +35%',
       apply: function (m) { m.dmg.poison *= 1.35; } },
+    { id: 'whet', name: '숫돌', icon: 'trap', color: '#c9d2e6', desc: '가시덫 피해 +35%',
+      apply: function (m) { m.dmg.trap *= 1.35; } },
+    { id: 'conduct', name: '전도성 점액', icon: 'bolt', color: '#b7f06a', desc: '중독된 적이 번개를 맞으면 독이 주변 적에게 번집니다',
+      apply: function (m) { m.conduct = true; } },
+    { id: 'shatter', name: '유리 심장', icon: 'snow', color: '#d6f3ff', desc: '언 채로 쓰러진 적은 얼음 파편으로 터져 주변에 피해와 한기를 줍니다',
+      apply: function (m) { m.shatter = true; } },
+    { id: 'ember', name: '불씨 화살', icon: 'arrow', color: '#ff7a45', desc: '화살이 20% 확률로 적을 3초간 불태웁니다 (마법 피해)',
+      apply: function (m) { m.ember = 0.2; } },
+    { id: 'prism', name: '프리즘', icon: 'star', color: '#e3b6ff', desc: '유령의 물리 면역과 보석 슬라임의 마법 저항을 절반 무시합니다',
+      apply: function (m) { m.prism = true; } },
     { id: 'midas', name: '황금 손길', icon: 'coin', color: '#ffd166', desc: '처치 골드 +20%',
       apply: function (m) { m.gold *= 1.2; } },
     { id: 'bank', name: '별빛 금고', icon: 'coin', color: '#ffe9a8', desc: '웨이브가 끝나면 가진 골드의 6%를 이자로 받습니다 (최대 60)',

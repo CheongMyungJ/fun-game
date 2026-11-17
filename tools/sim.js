@@ -1,4 +1,6 @@
-/* 밸런스 점검용 자동 플레이. 사용법: node tools/sim.js [판 수] [맵] [난이도] */
+/* 밸런스 점검용 자동 플레이.
+   사용법: node tools/sim.js [판 수] [맵|all] [난이도|all] [빌드|all]
+   빌드는 봇이 탑을 짓는 순서로, 한 가지 방식만 통하는지 여러 방식이 통하는지 비교하는 데 씁니다. */
 'use strict';
 require('../js/data.js');
 require('../js/game.js');
@@ -14,39 +16,70 @@ function rngFrom(seed) {
   };
 }
 
-const ORDER = ['arrow', 'arrow', 'cannon', 'frost', 'arrow', 'tesla', 'poison', 'cannon', 'arrow', 'tesla', 'beacon', 'poison', 'cannon', 'frost', 'tesla', 'arrow'];
+const BUILDS = {
+  balanced: ['arrow', 'cannon', 'frost', 'arrow', 'tesla', 'poison', 'trap', 'cannon', 'gust', 'arrow', 'tesla', 'beacon', 'mine', 'poison', 'trap', 'cannon', 'frost', 'tesla'],
+  cannon: ['cannon', 'cannon', 'arrow', 'cannon', 'frost', 'cannon', 'cannon', 'arrow', 'cannon', 'cannon', 'frost', 'cannon', 'beacon', 'cannon', 'cannon'],
+  arrow: ['arrow', 'arrow', 'arrow', 'frost', 'arrow', 'arrow', 'beacon', 'arrow', 'arrow', 'arrow', 'frost', 'arrow', 'arrow', 'arrow'],
+  magic: ['frost', 'tesla', 'poison', 'tesla', 'frost', 'poison', 'tesla', 'beacon', 'tesla', 'poison', 'frost', 'tesla', 'poison', 'tesla'],
+  phys: ['arrow', 'arrow', 'cannon', 'arrow', 'trap', 'cannon', 'arrow', 'beacon', 'trap', 'arrow', 'cannon', 'arrow', 'trap', 'arrow', 'cannon'],
+  trapper: ['arrow', 'trap', 'trap', 'frost', 'trap', 'poison', 'trap', 'tesla', 'trap', 'arrow', 'trap', 'gust', 'trap', 'tesla', 'trap', 'poison'],
+  eco: ['arrow', 'mine', 'cannon', 'mine', 'frost', 'arrow', 'mine', 'tesla', 'poison', 'cannon', 'mine', 'tesla', 'arrow', 'trap', 'beacon', 'poison'],
+  wind: ['arrow', 'gust', 'cannon', 'tesla', 'gust', 'cannon', 'frost', 'poison', 'arrow', 'gust', 'tesla', 'cannon', 'beacon', 'poison'],
+  tesla: ['tesla', 'arrow', 'tesla', 'frost', 'tesla', 'tesla', 'arrow', 'tesla', 'beacon', 'tesla', 'tesla', 'frost', 'tesla'],
+  poison: ['poison', 'arrow', 'poison', 'frost', 'poison', 'poison', 'arrow', 'poison', 'beacon', 'poison', 'poison', 'frost', 'poison'],
+  frost: ['frost', 'arrow', 'frost', 'cannon', 'frost', 'arrow', 'frost', 'cannon', 'frost', 'tesla', 'frost', 'arrow', 'frost'],
+};
 
-function coverage(g) {
+function analyse(g) {
   const pt = { x: 0, y: 0, dx: 0, dy: 0 };
   const samples = [];
   g.paths.forEach(function (p) {
     for (let d = 0.5; d < p.total; d += 0.25) { TD.Game.pathAt(p, d, pt); samples.push({ x: pt.x, y: pt.y }); }
   });
-  const cells = [];
+  const land = [], road = [];
   for (let r = 0; r < TD.ROWS; r++) {
     for (let c = 0; c < TD.COLS; c++) {
-      if (g.cell(c, r) !== 0) continue;
-      let n = 0;
-      for (const s of samples) if (Math.hypot(s.x - c - 0.5, s.y - r - 0.5) <= 2.6) n++;
-      cells.push({ c, r, n });
+      const kind = g.cell(c, r);
+      if (kind === 0) {
+        let n = 0;
+        for (const s of samples) if (Math.hypot(s.x - c - 0.5, s.y - r - 0.5) <= 2.6) n++;
+        land.push({ c, r, n });
+      } else if (kind === 1) {
+        road.push({ c, r });
+      }
     }
   }
-  cells.sort((a, b) => b.n - a.n);
-  return cells;
+  land.sort((a, b) => b.n - a.n);
+  return { land, road };
 }
 
-function bestCell(g, cells, type) {
+function pickCell(g, bot, type) {
   if (type === 'beacon') {
     let best = null, bn = 0;
-    for (const cell of cells) {
-      if (!g.canBuild(cell.c, cell.r)) continue;
+    for (const cell of bot.land) {
+      if (!g.canBuild(cell.c, cell.r, type)) continue;
       let n = 0;
-      for (const t of g.towers) if (t.type !== 'beacon' && Math.hypot(t.x - cell.c - 0.5, t.y - cell.r - 0.5) <= 1.6) n++;
+      for (const t of g.towers) if (t.type !== 'beacon' && t.type !== 'mine' && Math.hypot(t.x - cell.c - 0.5, t.y - cell.r - 0.5) <= 1.6) n++;
       if (n > bn) { bn = n; best = cell; }
     }
     return bn >= 3 ? best : null;
   }
-  for (const cell of cells) if (g.canBuild(cell.c, cell.r)) return cell;
+  if (type === 'trap') {
+    // 다른 탑이 많이 겨누는 길 칸부터
+    let best = null, bn = -1;
+    for (const cell of bot.road) {
+      if (!g.canBuild(cell.c, cell.r, type)) continue;
+      let n = 0;
+      for (const t of g.towers) if (t.type !== 'trap' && t.type !== 'mine' && Math.hypot(t.x - cell.c - 0.5, t.y - cell.r - 0.5) <= 2.4) n++;
+      if (n > bn) { bn = n; best = cell; }
+    }
+    return best;
+  }
+  if (type === 'mine') {
+    for (let i = bot.land.length - 1; i >= 0; i--) if (g.canBuild(bot.land[i].c, bot.land[i].r, type)) return bot.land[i];
+    return null;
+  }
+  for (const cell of bot.land) if (g.canBuild(cell.c, cell.r, type)) return cell;
   return null;
 }
 
@@ -55,18 +88,20 @@ function spend(g, bot) {
     const wantTowers = 3 + Math.floor(g.wave * 0.55);
     const nonMax = g.towers.filter(t => t.spec < 0);
     if (g.towers.length < wantTowers || !nonMax.length) {
-      let type = ORDER[bot.orderIdx % ORDER.length];
-      let cell = bestCell(g, bot.cells, type);
-      if (!cell && type === 'beacon') { bot.orderIdx++; continue; }
-      if (!cell) { if (!nonMax.length) return; } else {
+      const type = bot.order[bot.orderIdx % bot.order.length];
+      const cell = pickCell(g, bot, type);
+      if (!cell) {
+        bot.skips++;
+        if (bot.skips > bot.order.length) { if (!nonMax.length) return; } else { bot.orderIdx++; continue; }
+      } else {
         if (g.gold < g.buildCost(type)) return;
         g.build(type, cell.c, cell.r);
         bot.orderIdx++;
+        bot.skips = 0;
         continue;
       }
     }
     if (!nonMax.length) return;
-    // 가장 낮은 단계부터 강화
     nonMax.sort((a, b) => a.level - b.level || a.id - b.id);
     const t = nonMax[0];
     if (g.canSpec(t)) {
@@ -91,18 +126,19 @@ function useSkills(g) {
     }
     if (best && bn >= 5) g.castMeteor(best.x, best.y);
   }
-  if (g.skills.freeze.cd <= 0) {
-    const danger = g.enemies.some(e => e.pathTotal - e.dist < 5);
-    if (danger) g.castFreeze();
-  }
+  if (g.skills.freeze.cd <= 0 && g.enemies.some(e => e.pathTotal - e.dist < 5)) g.castFreeze();
 }
 
-function play(mapId, diff, seed, maxWave) {
-  const g = new TD.Game({ mapId, diff, seed, silent: true });
-  const bot = { rng: rngFrom(seed * 7 + 1), orderIdx: 0, cells: coverage(g) };
+function play(mapId, diff, seed, maxWave, build, opts) {
+  const g = new TD.Game(Object.assign({ mapId, diff, seed, silent: true }, opts || {}));
+  const a = analyse(g);
+  const bot = { rng: rngFrom(seed * 7 + 1), orderIdx: 0, skips: 0, order: BUILDS[build || 'balanced'], land: a.land, road: a.road };
   const leaksByWave = {};
+  const leakTypes = {};
   const dt = 1 / 30;
   let tick = 0;
+  const origLeak = g.leak;
+  g.leak = function (en) { leakTypes[en.type] = (leakTypes[en.type] || 0) + 1; return origLeak.call(this, en); };
   for (;;) {
     if (g.relicOffer) g.chooseRelic(g.relicOffer[Math.floor(bot.rng() * g.relicOffer.length)]);
     if (g.phase === 'won') {
@@ -119,36 +155,48 @@ function play(mapId, diff, seed, maxWave) {
     g.update(dt);
     if (g.lives < before) leaksByWave[g.wave] = (leaksByWave[g.wave] || 0) + (before - g.lives);
     if (++tick % 30 === 0) { spend(g, bot); useSkills(g); }
-    if (tick > 30 * 60 * 90) break;
+    if (tick > 30 * 60 * 120) break;
   }
-  return { won: g.phase === 'won' || g.wave >= maxWave && g.phase !== 'over', wave: g.wave, lives: g.lives, leaksByWave, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length };
+  return { won: g.phase === 'won' || (g.wave >= maxWave && g.phase !== 'over'), wave: g.wave, lives: g.lives, leaksByWave, leakTypes, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length, stalled: tick > 30 * 60 * 120 };
+}
+
+function summarize(mapId, diff, build, runs) {
+  let wins = 0, waveSum = 0, livesSum = 0, timeSum = 0, stalled = 0;
+  const leak = {}, dmg = {}, types = {};
+  for (let i = 0; i < runs; i++) {
+    const r = play(mapId, diff, 1000 + i * 37, TD.MAX_WAVE, build);
+    if (r.won) wins++;
+    if (r.stalled) stalled++;
+    waveSum += r.wave; livesSum += r.lives; timeSum += r.time;
+    for (const w in r.leaksByWave) leak[w] = (leak[w] || 0) + r.leaksByWave[w];
+    for (const k in r.dmg) dmg[k] = (dmg[k] || 0) + r.dmg[k];
+    for (const k in r.leakTypes) types[k] = (types[k] || 0) + r.leakTypes[k];
+  }
+  return { wins, runs, wave: waveSum / runs, lives: livesSum / runs, time: timeSum / runs / 60, leak, dmg, types, stalled };
 }
 
 function main() {
   const runs = parseInt(process.argv[2] || '12', 10);
-  const maps = process.argv[3] && process.argv[3] !== 'all' ? [process.argv[3]] : TD.MAPS.map(m => m.id);
-  const diffs = process.argv[4] ? [process.argv[4]] : ['easy', 'normal', 'hard'];
+  const pick = (arg, all) => (arg && arg !== 'all' ? [arg] : all);
+  const maps = pick(process.argv[3], TD.MAPS.map(m => m.id));
+  const diffs = pick(process.argv[4], ['easy', 'normal', 'hard']);
+  const builds = process.argv[5] === 'all' ? Object.keys(BUILDS) : [process.argv[5] || 'balanced'];
   for (const mapId of maps) {
     for (const diff of diffs) {
-      let wins = 0, waveSum = 0, livesSum = 0, timeSum = 0, earned = 0;
-      const leak = {};
-      const dmg = {};
-      for (let i = 0; i < runs; i++) {
-        const r = play(mapId, diff, 1000 + i * 37, TD.MAX_WAVE);
-        if (r.won) wins++;
-        waveSum += r.wave; livesSum += r.lives; timeSum += r.time; earned += r.earned;
-        for (const w in r.leaksByWave) leak[w] = (leak[w] || 0) + r.leaksByWave[w];
-        for (const k in r.dmg) dmg[k] = (dmg[k] || 0) + r.dmg[k];
+      for (const build of builds) {
+        const s = summarize(mapId, diff, build, runs);
+        const leakStr = Object.keys(s.leak).sort((a, b) => a - b).map(w => w + ':' + (s.leak[w] / runs).toFixed(1)).join(' ');
+        const tot = Object.values(s.dmg).reduce((a, b) => a + b, 0) || 1;
+        const dmgStr = Object.keys(s.dmg).sort((a, b) => s.dmg[b] - s.dmg[a]).map(k => k + ' ' + Math.round(s.dmg[k] / tot * 100) + '%').join(', ');
+        const typeStr = Object.keys(s.types).sort((a, b) => s.types[b] - s.types[a]).map(k => k + ' ' + (s.types[k] / runs).toFixed(1)).join(', ');
+        console.log(`${mapId.padEnd(7)} ${diff.padEnd(6)} ${build.padEnd(9)} 승률 ${(s.wins / runs * 100).toFixed(0).padStart(3)}%  평균 웨이브 ${s.wave.toFixed(1)}  남은 생명 ${s.lives.toFixed(1)}  시간 ${s.time.toFixed(1)}분${s.stalled ? '  (시간 초과 ' + s.stalled + ')' : ''}`);
+        console.log(`        웨이브별 누수  ${leakStr || '없음'}`);
+        console.log(`        새어 나간 적  ${typeStr || '없음'}`);
+        console.log(`        피해 비중  ${dmgStr}`);
       }
-      const leakStr = Object.keys(leak).sort((a, b) => a - b).map(w => w + ':' + (leak[w] / runs).toFixed(1)).join(' ');
-      const tot = Object.values(dmg).reduce((a, b) => a + b, 0) || 1;
-      const dmgStr = Object.keys(dmg).map(k => k + ' ' + Math.round(dmg[k] / tot * 100) + '%').join(', ');
-      console.log(`${mapId.padEnd(7)} ${diff.padEnd(6)} 승률 ${(wins / runs * 100).toFixed(0).padStart(3)}%  평균 웨이브 ${(waveSum / runs).toFixed(1)}  남은 생명 ${(livesSum / runs).toFixed(1)}  시간 ${(timeSum / runs / 60).toFixed(1)}분  수입 ${Math.round(earned / runs)}`);
-      console.log(`        웨이브별 평균 누수  ${leakStr || '없음'}`);
-      console.log(`        피해 비중  ${dmgStr}`);
     }
   }
 }
 
 if (require.main === module) main();
-module.exports = { play };
+module.exports = { play, summarize, BUILDS };
