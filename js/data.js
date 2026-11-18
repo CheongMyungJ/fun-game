@@ -126,7 +126,7 @@
     gust: {
       id: 'gust', name: '돌풍탑', color: '#b8f2e6', kind: 'gust', dtype: 'magic', cost: 110, hp: 110,
       blurb: '피해 없이 적을 온 길로 되돌려 보냅니다. 시간을 벌고 다시 맞게 합니다.',
-      trait: { name: '밀어내기', desc: '범위 안의 적을 뒤로 밀어냅니다. 한 번 밀린 적은 4초 동안 다시 밀리지 않습니다. 공중의 적은 1.5배로 밀리고 잠시 땅에 떨어집니다.' },
+      trait: { name: '밀어내기', desc: '범위 안의 적을 뒤로 밀어냅니다. 한 번 밀린 적은 4초 동안 다시 밀리지 않고, 같은 적은 세 번째부터 밀릴 때마다 40%씩 덜 밀립니다. 공중의 적은 1.5배로 밀리고 잠시 땅에 떨어집니다.' },
       tiers: [
         { cd: 4.0, range: 2.0, push: 0.7, ground: 2.0 },
         { cost: 80, cd: 3.7, range: 2.2, push: 0.85, ground: 2.3 },
@@ -250,12 +250,27 @@
   };
   TD.ENEMY_ORDER = ['slime', 'runner', 'rock', 'bat', 'splitter', 'shield', 'ghost', 'crystal', 'healer', 'spitter', 'bomber', 'boss'];
 
+  /* ---------------- 무한 모드 ----------------
+     25웨이브 뒤로도 탑이 적을 잡을 수 있도록 성장 속도를 누그러뜨린다.
+     growth: 적 체력에 웨이브마다 더 곱해지는 값 (기본 곡선 위에).
+     ramp: 방어력, 보호막, 탑을 때리는 피해가 26웨이브부터 자라는 속도 (1이면 본편과 같음).
+     finalHp, finalLives: 20웨이브마다 돌아오는 붉은 왕의 체력 배수와, 빠져나갔을 때 잃는 생명. */
+  TD.ENDLESS = { growth: 1.02, ramp: 0.5, finalHp: 1.5, finalLives: 15 };
+
   TD.hpBase = function (w) {
     const k = w - 1;
     let hp = 41 * (1 + 0.5 * k + 0.13 * k * k);
-    if (w > TD.MAX_WAVE) hp *= Math.pow(1.09, w - TD.MAX_WAVE);
+    if (w > TD.MAX_WAVE) hp *= Math.pow(TD.ENDLESS.growth, w - TD.MAX_WAVE);
     return hp;
   };
+
+  // 웨이브에 따라 자라는 수치(방어력, 보호막, 탑 공격)에 쓰는 웨이브 값: 본편이 끝나면 천천히 자란다
+  TD.lateWave = function (w) {
+    return w <= TD.MAX_WAVE ? w : TD.MAX_WAVE + (w - TD.MAX_WAVE) * TD.ENDLESS.ramp;
+  };
+
+  // 밀어내기: 같은 적은 free번까지 온전히 밀리고, 그 뒤로는 밀릴 때마다 거리가 decay배로 줄어든다
+  TD.PUSH = { free: 2, decay: 0.6 };
 
   /* ---------------- 웨이브: [종류, 수, 간격(초), 시작 시각(초)] ---------------- */
   const WAVES = [

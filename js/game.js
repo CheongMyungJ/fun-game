@@ -512,21 +512,23 @@
   Game.prototype.spawn = function (type, pathIdx, dist, final) {
     const def = TD.ENEMIES[type];
     const path = this.paths[pathIdx];
+    const late = this.wave > TD.MAX_WAVE, lw = TD.lateWave(this.wave);
     let hp = TD.hpBase(this.wave) * this.diff.hp * this.map.hp * def.hp;
-    if (final) hp *= 2.2;
-    const shield = def.shield ? Math.round(def.shield.base + def.shield.per * this.wave) : 0;
+    if (final) hp *= late ? TD.ENDLESS.finalHp : 2.2;
+    const shield = def.shield ? Math.round(def.shield.base + def.shield.per * lw) : 0;
     const en = {
       id: this.nextId++, type: type, def: def, hp: hp, maxHp: hp,
-      armor: def.armor ? Math.round(def.armor * (2 + 0.8 * this.wave)) : 0,
+      armor: def.armor ? Math.round(def.armor * (2 + 0.8 * lw)) : 0,
       shield: shield, maxShield: shield,
       physImmune: !!def.physImmune, magicResist: def.magicResist || 0, lit: false,
       baseSpeed: def.speed, curSpeed: def.speed, radius: def.radius * (final ? 1.25 : 1),
-      gold: def.gold * (final ? 3 : 1), lives: final ? 99 : (def.lives || 1),
+      // 본편의 마지막 보스는 놓치면 끝. 무한 모드에서 돌아오는 붉은 왕은 생명을 크게 깎는다.
+      gold: def.gold * (final ? 3 : 1), lives: final ? (late ? TD.ENDLESS.finalLives : 99) : (def.lives || 1),
       flying: !!def.flying, air: !!def.flying, groundT: 0, boss: !!def.boss, final: !!final,
       pathIdx: pathIdx, path: path, pathTotal: path.total, dist: dist,
       x: 0, y: 0, dx: 1, dy: 0,
       slowT: 0, slowPct: 0, stunT: 0, frozen: false, vulnT: 0, vuln: 0, shredT: 0,
-      chill: 0, chillImmuneT: 0, staticN: 0, pushImmuneT: 0, healCdT: 0, atkT: 0, stompT: 3,
+      chill: 0, chillImmuneT: 0, staticN: 0, pushImmuneT: 0, pushN: 0, healCdT: 0, atkT: 0, stompT: 3,
       poison: null, burn: null, abilT: 0, healT: this.rng() * 1.4, animT: this.rng() * 6, flash: 0,
       enraged: false, dead: false, leaked: false,
     };
@@ -629,14 +631,17 @@
     else { b.dps = Math.max(b.dps, dps); b.t = Math.max(b.t, dur); b.src = src; }
   };
 
-  // 길을 따라 뒤로 밀어낸다. 한 번 밀린 적은 한동안 다시 밀리지 않는다.
+  // 길을 따라 뒤로 밀어낸다. 한 번 밀린 적은 한동안 다시 밀리지 않고,
+  // 같은 적은 밀릴 때마다 덜 밀린다 (둔화와 겹쳐도 영영 붙잡아 둘 수는 없게).
   Game.prototype.push = function (en, amount, src) {
     if (en.dead || en.pushImmuneT > 0 || amount <= 0) return 0;
     if (en.boss) amount *= 0.3;
+    if (en.pushN >= TD.PUSH.free) amount *= Math.pow(TD.PUSH.decay, en.pushN - TD.PUSH.free + 1);
     en.pushImmuneT = en.boss ? 6 : 4;
     const nd = Math.max(Math.min(en.dist, 0.3), en.dist - amount);
     const moved = en.dist - nd;
     if (moved <= 0) return 0;
+    if (moved > 0.05) en.pushN++;   // 회오리의 살짝 당기기 같은 미세한 밀림은 세지 않는다
     en.dist = nd;
     pathAt(en.path, nd, en);
     const m = this.mods;
@@ -685,7 +690,7 @@
     const bomb = en.def.bomb;
     if (bomb && !en.frozen) {
       this.emit('explode', { x: en.x, y: en.y, r: bomb.radius, kind: 'bomber' });
-      this.blastTowers(en.x, en.y, bomb.radius, bomb.dmg + bomb.per * this.wave, null);
+      this.blastTowers(en.x, en.y, bomb.radius, bomb.dmg + bomb.per * TD.lateWave(this.wave), null);
       this.splashHit(en.x, en.y, bomb.radius, en.maxHp * bomb.enemyPct, { kind: 'bomb', type: 'pure', pierce: true }, en);
     } else if (bomb) {
       this.emit('dud', { x: en.x, y: en.y });
@@ -1154,7 +1159,7 @@
           if (best) {
             en.atkT = 0;
             this.emit('spit', { x1: en.x, y1: en.y, x2: best.x, y2: best.y });
-            this.hurtTower(best, spit.dmg + spit.per * this.wave, en);
+            this.hurtTower(best, spit.dmg + spit.per * TD.lateWave(this.wave), en);
             if (en.dead) continue;
           } else {
             en.atkT = spit.every;
@@ -1175,7 +1180,7 @@
           if (any) {
             en.stompT = 0;
             this.emit('stomp', { x: en.x, y: en.y, r: stomp.radius });
-            this.blastTowers(en.x, en.y, stomp.radius, stomp.dmg + stomp.per * this.wave, en);
+            this.blastTowers(en.x, en.y, stomp.radius, stomp.dmg + stomp.per * TD.lateWave(this.wave), en);
             if (en.dead) continue;
           } else {
             en.stompT = every;

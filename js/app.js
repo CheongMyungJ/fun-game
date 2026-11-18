@@ -814,6 +814,7 @@
       '<li><b>다음 웨이브</b> — 아래 미리보기의 적 아이콘을 누르면 그 적의 약점을 알려 줍니다.</li>' +
       '<li><b>겨냥</b> — 탑마다 선두, 후미, 강한 적, 약한 적, 방해꾼 먼저(치유·포격·폭탄 슬라임) 중에서 고를 수 있습니다.</li>' +
       '<li><b>유성과 빙결</b> — 웨이브 중에만 충전됩니다. 유성은 방어와 보호막을 모두 무시합니다.</li>' +
+      '<li><b>무한 모드</b> — 25웨이브를 넘기면 이어서 할 수 있습니다. 적은 웨이브마다 조금씩 단단해지고, 20웨이브마다(45, 65, …) 붉은 대왕 슬라임이 돌아옵니다. 놓치면 생명을 ' + TD.ENDLESS.finalLives + ' 잃지만 판은 이어집니다.</li>' +
       '</ul></section>';
     h += '<section><h3>탑</h3><div class="dex">';
     TD.TOWER_ORDER.forEach(function (type) {
@@ -868,7 +869,7 @@
       const e = events[i];
       switch (e.type) {
         case 'waveStart':
-          toast(e.final ? '마지막 웨이브 — 대왕 슬라임!' : e.boss ? e.wave + '웨이브 — 킹 슬라임 등장!' : e.wave + '웨이브', e.boss ? 'boss' : '');
+          toast(e.final ? (e.wave > TD.MAX_WAVE ? e.wave + '웨이브 — 붉은 대왕 슬라임이 돌아왔습니다!' : '마지막 웨이브 — 대왕 슬라임!') : e.boss ? e.wave + '웨이브 — 킹 슬라임 등장!' : e.wave + '웨이브', e.boss ? 'boss' : '');
           g.waveDef(e.wave).order.forEach(function (type) { save.seen[type] = 1; });
           persist();
           S.tipT = 0;
