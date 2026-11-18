@@ -255,6 +255,12 @@ img { display: block; }
 .start:active { transform: translateY(2px); box-shadow: 0 1px 0 #b07a12; }
 .start.ready { animation: ready 1.6s ease-in-out infinite; }
 .start.busy { background: var(--raised); color: var(--ink-dim); box-shadow: none; font-size: 14px; cursor: default; }
+.start small { display: block; font: 700 11px/1.35 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.start.ready small { opacity: 0.78; }
+/* 무한 모드: 다음 웨이브가 겹쳐 오기까지 남은 시간을 바탕의 띠로도 보여 준다 */
+.start.timed { background: linear-gradient(90deg, #2c3a68 calc(var(--t, 0) * 100%), var(--raised) 0); color: var(--ink); }
+.start.timed.hurry { background: linear-gradient(90deg, #6a2630 calc(var(--t, 0) * 100%), var(--raised) 0); }
+.start.timed.hurry small { color: #ffb3b3; }
 @keyframes ready { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 
 .lower { height: var(--lower-h); position: relative; }

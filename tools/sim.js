@@ -1,7 +1,8 @@
 /* 밸런스 점검용 자동 플레이.
    사용법: node tools/sim.js [판 수] [맵|all] [난이도|all] [빌드|all] [최대 웨이브]
    빌드는 봇이 탑을 짓는 순서로, 한 가지 방식만 통하는지 여러 방식이 통하는지 비교하는 데 씁니다.
-   최대 웨이브를 25보다 크게 주면 무한 모드까지 이어서 돌리고, 웨이브별로 탑과 유성이 준 피해 비중을 보여 줍니다. */
+   최대 웨이브를 25보다 크게 주면 무한 모드까지 이어서 돌리고, 웨이브별로 탑과 유성이 준 피해 비중과
+   제한시간을 넘겨 다음 웨이브가 겹쳐 온 횟수를 보여 줍니다. */
 'use strict';
 require('../js/data.js');
 require('../js/game.js');
@@ -161,6 +162,9 @@ function play(mapId, diff, seed, maxWave, build, opts) {
   const leaksByWave = {};
   const leakTypes = {};
   const share = {};   // 웨이브별 피해: 탑 / 유성 / 그 밖(유물의 연쇄 폭발 등)
+  const rush = {};    // 제한시간을 넘긴 웨이브
+  const origRush = g.rushWave;
+  g.rushWave = function () { const w = this.wave; const r = origRush.call(this); if (r) rush[w] = 1; return r; };
   const dt = 1 / 30;
   let tick = 0;
   const origLeak = g.leak;
@@ -190,13 +194,13 @@ function play(mapId, diff, seed, maxWave, build, opts) {
     if (++tick % 30 === 0) { if (!bot.noFix) fix(g); spend(g, bot); if (!bot.noPlus) gamble(g, bot); useSkills(g); }
     if (tick > 30 * 60 * (maxWave > TD.MAX_WAVE ? 600 : 120)) break;
   }
-  return { share: share, broken: g.stats.broken || 0, brokenBy: g.stats.brokenBy || {}, won: g.phase === 'won' || (g.wave >= maxWave && g.phase !== 'over'), wave: g.wave, lives: g.lives, leaksByWave, leakTypes, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length, stalled: tick > 30 * 60 * (maxWave > TD.MAX_WAVE ? 600 : 120) };
+  return { share: share, rush: rush, broken: g.stats.broken || 0, brokenBy: g.stats.brokenBy || {}, won: g.phase === 'won' || (g.wave >= maxWave && g.phase !== 'over'), wave: g.wave, lives: g.lives, leaksByWave, leakTypes, earned: g.stats.earned, time: g.time, dmg: g.stats.dmg, towers: g.towers.length, stalled: tick > 30 * 60 * (maxWave > TD.MAX_WAVE ? 600 : 120) };
 }
 
 function summarize(mapId, diff, build, runs, maxWave) {
   maxWave = maxWave || TD.MAX_WAVE;
   let wins = 0, waveSum = 0, livesSum = 0, timeSum = 0, stalled = 0;
-  const leak = {}, dmg = {}, types = {}, share = {}, reached = [];
+  const leak = {}, dmg = {}, types = {}, share = {}, rush = {}, reached = [];
   for (let i = 0; i < runs; i++) {
     const r = play(mapId, diff, 1000 + i * 37, maxWave, build);
     if (r.won) wins++;
@@ -210,9 +214,10 @@ function summarize(mapId, diff, build, runs, maxWave) {
       const s = share[w] || (share[w] = { tower: 0, meteor: 0, other: 0, runs: 0 });
       s.tower += r.share[w].tower; s.meteor += r.share[w].meteor; s.other += r.share[w].other; s.runs++;
     }
+    for (const w in r.rush) rush[w] = (rush[w] || 0) + 1;
   }
   reached.sort((a, b) => a - b);
-  return { wins, runs, wave: waveSum / runs, lives: livesSum / runs, time: timeSum / runs / 60, leak, dmg, types, stalled, share, reached };
+  return { wins, runs, wave: waveSum / runs, lives: livesSum / runs, time: timeSum / runs / 60, leak, dmg, types, stalled, share, rush, reached };
 }
 
 function main() {
@@ -243,8 +248,15 @@ function main() {
             const t = x.tower + x.meteor + x.other || 1;
             row.push(`${w}웨이브(${x.runs}판) 탑 ${Math.round(x.tower / t * 100)}% 유성 ${Math.round(x.meteor / t * 100)}%`);
           }
+          const late = [];
+          for (let w = TD.MAX_WAVE + 1; w <= maxWave; w += 10) {
+            let n = 0, tot = 0;
+            for (let x = w; x < w + 10; x++) { if (s.share[x]) { tot += s.share[x].runs; n += s.rush[x] || 0; } }
+            if (tot) late.push(`${w}~${w + 9}웨이브 ${Math.round(n / tot * 100)}%`);
+          }
           console.log(`        도달 웨이브  ${s.reached.join(' ')}`);
           console.log(`        무한 모드 피해  ${row.join(' | ')}`);
+          console.log(`        제한시간 초과  ${late.join(' | ')}`);
         }
       }
     }

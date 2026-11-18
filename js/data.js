@@ -254,8 +254,23 @@
      25웨이브 뒤로도 탑이 적을 잡을 수 있도록 성장 속도를 누그러뜨린다.
      growth: 적 체력에 웨이브마다 더 곱해지는 값 (기본 곡선 위에).
      ramp: 방어력, 보호막, 탑을 때리는 피해가 26웨이브부터 자라는 속도 (1이면 본편과 같음).
-     finalHp, finalLives: 20웨이브마다 돌아오는 붉은 왕의 체력 배수와, 빠져나갔을 때 잃는 생명. */
-  TD.ENDLESS = { growth: 1.02, ramp: 0.5, finalHp: 1.5, finalLives: 15 };
+     finalHp, finalLives: 20웨이브마다 돌아오는 붉은 왕의 체력 배수와, 빠져나갔을 때 잃는 생명.
+     무한 모드의 웨이브는 스스로 시작한다. 다 막으면 rest초 쉬고 다음 웨이브가 오고(이어하기 직후에는 restLong초),
+     제한시간 안에 못 막으면 남은 적 위로 다음 웨이브가 겹쳐 온다.
+     제한시간 = 마지막 적이 나오는 시각 + max(minTime, 길 길이 × pace). 보스 웨이브는 bossPace를 쓴다. */
+  TD.ENDLESS = { growth: 1.02, ramp: 0.5, finalHp: 1.5, finalLives: 15,
+    rest: 5, restLong: 12, pace: 1.0, bossPace: 1.5, minTime: 32 };
+
+  // 무한 모드 웨이브의 제한시간(초). def는 TD.waveDef의 결과, len은 가장 긴 길의 길이(칸)
+  TD.waveLimit = function (def, len) {
+    const E = TD.ENDLESS;
+    let last = 0;
+    for (let i = 0; i < def.groups.length; i++) {
+      const g = def.groups[i];
+      last = Math.max(last, g.at + (g.count - 1) * g.gap);
+    }
+    return Math.ceil(last + Math.max(E.minTime, len * (def.boss ? E.bossPace : E.pace)));
+  };
 
   TD.hpBase = function (w) {
     const k = w - 1;

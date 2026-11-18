@@ -722,7 +722,7 @@
   function openRelic() {
     const g = S.game;
     const first = g.wave === 0 && g.relics.length === 0;
-    $('relic-eyebrow').textContent = first ? '출전 준비' : g.wave + '웨이브 돌파';
+    $('relic-eyebrow').textContent = first ? '출전 준비' : (g.relicFor || g.wave) + (g.phase === 'wave' ? '웨이브 보상' : '웨이브 돌파');
     $('relic-title').textContent = first ? '이번 판의 전술을 고르세요' : '유물을 하나 고르세요';
     const scout = $('scout');
     scout.hidden = !first || !g.threats.length;
@@ -785,7 +785,7 @@
     st.hidden = !win;
     st.innerHTML = '★'.repeat(stars) + '<span class="off">' + '★'.repeat(3 - stars) + '</span>';
     $('end-text').textContent = win
-      ? (stars === 3 ? '단 한 마리도 통과시키지 않았습니다. ' : '') + '스물다섯 번의 밤이 지났습니다. 어디까지 버틸 수 있는지 무한 모드에서 시험해 보세요.'
+      ? (stars === 3 ? '단 한 마리도 통과시키지 않았습니다. ' : '') + '스물다섯 번의 밤이 지났습니다. 어디까지 버틸 수 있는지 무한 모드에서 시험해 보세요. 무한 모드의 웨이브는 쉬지 않고 저절로 밀려옵니다.'
       : g.wave + '웨이브에서 무너졌습니다. 탑의 조합과 자리를 바꿔 다시 도전해 보세요.';
     let top = '', topV = 0;
     Object.keys(g.stats.dmg).forEach(function (k) { if (g.stats.dmg[k] > topV) { topV = g.stats.dmg[k]; top = k; } });
@@ -814,7 +814,7 @@
       '<li><b>다음 웨이브</b> — 아래 미리보기의 적 아이콘을 누르면 그 적의 약점을 알려 줍니다.</li>' +
       '<li><b>겨냥</b> — 탑마다 선두, 후미, 강한 적, 약한 적, 방해꾼 먼저(치유·포격·폭탄 슬라임) 중에서 고를 수 있습니다.</li>' +
       '<li><b>유성과 빙결</b> — 웨이브 중에만 충전됩니다. 유성은 방어와 보호막을 모두 무시합니다.</li>' +
-      '<li><b>무한 모드</b> — 25웨이브를 넘기면 이어서 할 수 있습니다. 적은 웨이브마다 조금씩 단단해지고, 20웨이브마다(45, 65, …) 붉은 대왕 슬라임이 돌아옵니다. 놓치면 생명을 ' + TD.ENDLESS.finalLives + ' 잃지만 판은 이어집니다.</li>' +
+      '<li><b>무한 모드</b> — 25웨이브를 넘기면 이어서 할 수 있습니다. 웨이브는 저절로 시작됩니다. 다 막으면 ' + TD.ENDLESS.rest + '초 쉬고 다음 웨이브가 오고, 제한시간 안에 못 막으면 남은 적 위로 다음 웨이브가 겹쳐 옵니다(전장을 비우기 전에는 고장 난 탑이 저절로 복구되지 않습니다). 남은 시간은 웨이브 시작 버튼에 보입니다. 적은 웨이브마다 조금씩 단단해지고, 20웨이브마다(45, 65, …) 붉은 대왕 슬라임이 돌아옵니다. 놓치면 생명을 ' + TD.ENDLESS.finalLives + ' 잃지만 판은 이어집니다.</li>' +
       '</ul></section>';
     h += '<section><h3>탑</h3><div class="dex">';
     TD.TOWER_ORDER.forEach(function (type) {
@@ -875,6 +875,17 @@
           S.tipT = 0;
           refreshNextWave();
           break;
+        case 'waveRush':
+          toast('시간 초과 — ' + e.wave + '웨이브가 겹쳐 옵니다!', 'boss');
+          g.waveDef(e.wave).order.forEach(function (type) { save.seen[type] = 1; });
+          if (!save.tips.rush) {
+            save.tips.rush = 1;
+            S.tip = '제한시간 안에 막지 못해 다음 웨이브가 겹쳐 왔습니다. 전장을 다 비우기 전에는 고장 난 탑이 저절로 복구되지 않습니다.';
+            S.tipT = 10;
+          }
+          persist();
+          refreshNextWave();
+          break;
         case 'waveClear':
           toast(e.wave + '웨이브 완료 · +' + (e.bonus + e.interest + e.mined) + ' 골드', 'good');
           record(0);
@@ -917,19 +928,23 @@
       h.wave = wk;
     }
     const left = g.queue.length + g.enemies.length;
-    const sk = g.phase === 'wave' ? 'w' + left : g.phase + g.wave;
+    // 무한 모드: 웨이브 중에는 다음 웨이브가 겹쳐 오기까지, 웨이브 사이에는 저절로 시작하기까지 남은 초
+    const clock = !g.endless ? -1 : g.phase === 'wave' ? Math.max(0, Math.ceil(g.limitT)) : g.phase === 'build' && !g.relicOffer ? Math.max(0, Math.ceil(g.restT)) : -1;
+    const sk = (g.phase === 'wave' ? 'w' + left : g.phase + g.wave) + ':' + clock;
     if (h.start !== sk) {
       h.start = sk;
       const b = $('btn-start');
       if (g.phase === 'wave') {
-        b.className = 'start busy';
-        b.textContent = '남은 적 ' + left;
+        b.className = 'start busy' + (clock >= 0 ? ' timed' + (clock <= 10 ? ' hurry' : '') : '');
+        b.innerHTML = '남은 적 ' + left + (clock >= 0 ? '<small>다음 웨이브 ' + clock + '초</small>' : '');
+        if (clock >= 0) b.style.setProperty('--t', g.limitMax > 0 ? (g.limitT / g.limitMax).toFixed(3) : '0');
       } else if (g.phase !== 'build') {
         b.className = 'start busy';
         b.textContent = g.phase === 'won' ? '방어 성공' : '방어 실패';
       } else {
         b.className = 'start ready';
-        b.textContent = g.wave + 1 === TD.MAX_WAVE && !g.endless ? '마지막 웨이브' : g.wave + 1 + '웨이브 시작';
+        b.innerHTML = (g.wave + 1 === TD.MAX_WAVE && !g.endless ? '마지막 웨이브' : g.wave + 1 + '웨이브 시작') +
+          (clock >= 0 ? '<small>' + clock + '초 뒤 자동 시작</small>' : '');
       }
     }
     const idle = g.phase !== 'wave';
@@ -1062,6 +1077,8 @@
       closeModal();
       g.continueEndless();
       S.hud = {};
+      S.tip = '무한 모드에서는 웨이브가 저절로 시작됩니다. 제한시간 안에 막지 못하면 남은 적 위로 다음 웨이브가 겹쳐 옵니다.';
+      S.tipT = 12;
       refreshNextWave();
     });
 

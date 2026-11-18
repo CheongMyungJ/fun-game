@@ -221,6 +221,7 @@
         case 'spec': A.play('spec'); break;
         case 'sell': A.play('sell'); break;
         case 'waveStart': A.play(e.boss ? 'boss' : 'wave'); break;
+        case 'waveRush': A.play('boss'); break;
         case 'waveClear': A.play('clear'); break;
         case 'relic': A.play('relic'); break;
         case 'meteorCast': A.play('meteor'); break;

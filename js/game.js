@@ -108,6 +108,11 @@
     this.endless = false;
     this.queue = [];
     this.waveT = 0;
+    this.limitT = 0;    // 무한 모드: 다음 웨이브가 겹쳐 오기까지 남은 시간
+    this.limitMax = 0;
+    this.restT = 0;     // 무한 모드: 다음 웨이브가 저절로 시작하기까지 남은 시간
+    this.relicFor = 0;  // 지금 고르는 유물이 어느 웨이브의 보상인지
+    this.pathLen = 0;
     this.time = 0;
     this.spawnFlip = 0;
     this.nextId = 1;
@@ -485,20 +490,48 @@
     return TD.waveDef(w, this.threats);
   };
 
+  // 웨이브 w의 적들을 지금 시각(offset)부터 등장 대기열에 넣는다
+  Game.prototype.enqueue = function (def, w, offset) {
+    const q = this.queue;
+    for (let i = 0; i < def.groups.length; i++) {
+      const g = def.groups[i];
+      for (let n = 0; n < g.count; n++) q.push({ t: offset + g.at + n * g.gap, type: g.type, final: g.final, w: w });
+    }
+    q.sort(function (a, b) { return a.t - b.t; });
+  };
+
+  Game.prototype.setLimit = function (def) {
+    if (!this.pathLen) this.pathLen = Math.max.apply(null, this.paths.map(function (p) { return p.total; }));
+    this.limitMax = this.endless ? TD.waveLimit(def, this.pathLen) : 0;
+    this.limitT = this.limitMax;
+  };
+
   Game.prototype.startWave = function () {
     if (this.phase !== 'build' || this.relicOffer) return false;
     this.wave++;
     const def = this.waveDef(this.wave);
-    const q = [];
-    for (let i = 0; i < def.groups.length; i++) {
-      const g = def.groups[i];
-      for (let n = 0; n < g.count; n++) q.push({ t: g.at + n * g.gap, type: g.type, final: g.final });
-    }
-    q.sort(function (a, b) { return a.t - b.t; });
-    this.queue = q;
+    this.queue = [];
     this.waveT = 0;
+    this.enqueue(def, this.wave, 0);
+    this.setLimit(def);
     this.phase = 'wave';
     this.emit('waveStart', { wave: this.wave, boss: def.boss, final: def.final });
+    return true;
+  };
+
+  // 무한 모드: 제한시간이 지나면 남은 적 위로 다음 웨이브가 겹쳐 온다.
+  // 지난 웨이브의 골드는 그대로 받지만, 전장이 비지 않았으니 고장 난 탑은 저절로 복구되지 않는다.
+  Game.prototype.rushWave = function () {
+    if (this.phase !== 'wave' || !this.endless) return false;
+    const prev = this.wave;
+    const pay = this.payWave();
+    this.wave++;
+    const def = this.waveDef(this.wave);
+    this.enqueue(def, this.wave, this.waveT);
+    this.setLimit(def);
+    this.stats.rushed = (this.stats.rushed || 0) + 1;
+    this.emit('waveRush', { wave: this.wave, prev: prev, gold: pay.bonus + pay.interest + pay.mined, boss: def.boss, final: def.final });
+    if (prev % 5 === 0) { this.relicFor = prev; this.offerRelics(); }
     return true;
   };
 
@@ -506,14 +539,18 @@
     if (this.phase !== 'won') return;
     this.endless = true;
     this.phase = 'build';
+    this.restT = TD.ENDLESS.restLong;
+    this.relicFor = this.wave;
     this.offerRelics();
   };
 
-  Game.prototype.spawn = function (type, pathIdx, dist, final) {
+  // wave: 겹쳐 온 웨이브가 있을 때, 이 적이 속한 웨이브 (없으면 지금 웨이브)
+  Game.prototype.spawn = function (type, pathIdx, dist, final, wave) {
     const def = TD.ENEMIES[type];
     const path = this.paths[pathIdx];
-    const late = this.wave > TD.MAX_WAVE, lw = TD.lateWave(this.wave);
-    let hp = TD.hpBase(this.wave) * this.diff.hp * this.map.hp * def.hp;
+    const w = wave || this.wave;
+    const late = w > TD.MAX_WAVE, lw = TD.lateWave(w);
+    let hp = TD.hpBase(w) * this.diff.hp * this.map.hp * def.hp;
     if (final) hp *= late ? TD.ENDLESS.finalHp : 2.2;
     const shield = def.shield ? Math.round(def.shield.base + def.shield.per * lw) : 0;
     const en = {
@@ -1017,11 +1054,18 @@
       while (q.length && q[0].t <= this.waveT) {
         const s = q.shift();
         const pi = this.paths.length > 1 ? (this.spawnFlip++ % this.paths.length) : 0;
-        this.spawn(s.type, pi, 0, s.final);
+        this.spawn(s.type, pi, 0, s.final, s.w);
       }
       const sk = this.skills;
       if (sk.meteor.cd > 0) sk.meteor.cd = Math.max(0, sk.meteor.cd - dt);
       if (sk.freeze.cd > 0) sk.freeze.cd = Math.max(0, sk.freeze.cd - dt);
+      if (this.endless) {
+        this.limitT -= dt;
+        if (this.limitT <= 0) this.rushWave();
+      }
+    } else if (this.endless && this.phase === 'build' && !this.relicOffer) {
+      this.restT -= dt;
+      if (this.restT <= 0) this.startWave();
     }
 
     this.updateEnemies(dt);
@@ -1041,18 +1085,12 @@
     if (this.phase === 'wave' && this.queue.length === 0 && n === 0) this.endWave();
   };
 
-  Game.prototype.endWave = function () {
+  // 지금 웨이브의 보상: 웨이브 보너스, 이자, 광산
+  Game.prototype.payWave = function () {
     const m = this.mods;
     const bonus = 25 + 5 * this.wave + m.waveBonus;
     const interest = m.interest > 0 ? Math.min(60, Math.floor(this.gold * m.interest)) : 0;
-    let mined = 0, fixed = false;
-    for (let i = 0; i < this.towers.length; i++) {
-      const t = this.towers[i];
-      if (t.broken) { t.broken = false; fixed = true; this.emit('repair', { x: t.x, y: t.y, free: true }); }
-      t.hp = t.maxHp;
-      t.hitT = 99;
-    }
-    if (fixed) this.recalc();
+    let mined = 0;
     for (let i = 0; i < this.towers.length; i++) {
       const t = this.towers[i];
       if (t.type !== 'mine') continue;
@@ -1063,12 +1101,27 @@
     }
     this.gold += bonus + interest + mined;
     this.stats.earned += bonus + interest + mined;
+    return { bonus: bonus, interest: interest, mined: mined };
+  };
+
+  Game.prototype.endWave = function () {
+    let fixed = false;
+    for (let i = 0; i < this.towers.length; i++) {
+      const t = this.towers[i];
+      if (t.broken) { t.broken = false; fixed = true; this.emit('repair', { x: t.x, y: t.y, free: true }); }
+      t.hp = t.maxHp;
+      t.hitT = 99;
+    }
+    if (fixed) this.recalc();
+    const pay = this.payWave();
     this.phase = 'build';
-    this.emit('waveClear', { wave: this.wave, bonus: bonus, interest: interest, mined: mined });
+    this.restT = TD.ENDLESS.rest;
+    this.emit('waveClear', { wave: this.wave, bonus: pay.bonus, interest: pay.interest, mined: pay.mined });
     if (this.wave === TD.MAX_WAVE && !this.endless) {
       this.phase = 'won';
       this.emit('victory', {});
     } else if (this.wave % 5 === 0) {
+      this.relicFor = this.wave;
       this.offerRelics();
     }
   };
@@ -1372,6 +1425,8 @@
     const g = new Game({ mapId: d.mapId, diff: d.diff, seed: d.seed, noOffer: true, threats: d.threats || [] });
     g.gold = d.gold; g.lives = d.lives; g.maxLives = d.maxLives || d.lives; g.wave = d.wave;
     g.endless = !!d.endless;
+    g.restT = TD.ENDLESS.restLong;
+    g.relicFor = d.wave;
     g.relics = (d.relics || []).filter(function (id) { return !!relicById(id); });
     if (d.stats) g.stats = d.stats;
     (d.towers || []).forEach(function (s) {
