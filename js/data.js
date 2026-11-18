@@ -257,9 +257,9 @@
      finalHp, finalLives: 20웨이브마다 돌아오는 붉은 왕의 체력 배수와, 빠져나갔을 때 잃는 생명.
      무한 모드의 웨이브는 스스로 시작한다. 다 막으면 rest초 쉬고 다음 웨이브가 오고(이어하기 직후에는 restLong초),
      제한시간 안에 못 막으면 남은 적 위로 다음 웨이브가 겹쳐 온다.
-     제한시간 = 마지막 적이 나오는 시각 + max(minTime, 길 길이 × pace). 보스 웨이브는 bossPace를 쓴다. */
+     제한시간 = 마지막 적이 나오는 시각 + max(minTime, 길 길이 × pace). 보스 웨이브는 뒷부분이 bossTime배. */
   TD.ENDLESS = { growth: 1.02, ramp: 0.5, finalHp: 1.5, finalLives: 15,
-    rest: 5, restLong: 12, pace: 1.0, bossPace: 1.5, minTime: 32 };
+    rest: 5, restLong: 12, pace: 0.7, minTime: 23, bossTime: 1.5 };
 
   // 무한 모드 웨이브의 제한시간(초). def는 TD.waveDef의 결과, len은 가장 긴 길의 길이(칸)
   TD.waveLimit = function (def, len) {
@@ -269,7 +269,7 @@
       const g = def.groups[i];
       last = Math.max(last, g.at + (g.count - 1) * g.gap);
     }
-    return Math.ceil(last + Math.max(E.minTime, len * (def.boss ? E.bossPace : E.pace)));
+    return Math.ceil(last + Math.max(E.minTime, len * E.pace) * (def.boss ? E.bossTime : 1));
   };
 
   TD.hpBase = function (w) {
