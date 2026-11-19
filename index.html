@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>별빛 방어선</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 메뉴 -->
+  <section id="menu" class="screen menu">
+    <div class="menu-inner">
+      <canvas id="hero" class="hero" aria-hidden="true"></canvas>
+      <header class="menu-head">
+        <p class="eyebrow">타워 디펜스 · 25웨이브</p>
+        <h1>별빛 방어선</h1>
+        <p class="lede">슬라임 무리가 별의 수정을 노립니다. 판마다 달라지는 적과 전술에 맞춰 탑을 짜고 스물다섯 번의 밤을 버텨내세요.</p>
+      </header>
+
+      <div class="menu-row">
+        <div class="seg" id="diff-seg" role="radiogroup" aria-label="난이도"></div>
+        <div class="menu-tools">
+          <button type="button" class="ghost-btn" id="btn-help"><span data-icon="book"></span>도감</button>
+          <button type="button" class="ghost-btn toggle" id="btn-sfx" aria-pressed="true"><span data-icon="sound"></span>효과음</button>
+          <button type="button" class="ghost-btn toggle" id="btn-music" aria-pressed="true"><span data-icon="music"></span>음악</button>
+        </div>
+      </div>
+
+      <button type="button" class="continue" id="btn-continue" hidden></button>
+
+      <h2 class="section-title">어디를 지킬까요?</h2>
+      <div id="map-list" class="map-list"></div>
+      <p class="foot-note">기록은 이 브라우저에만 저장됩니다.</p>
+    </div>
+  </section>
+
+  <!-- 게임 -->
+  <section id="game" class="screen game" hidden>
+    <header class="hud">
+      <div class="stat stat-lives" id="stat-lives"><span data-icon="heart"></span><b id="hud-lives">20</b></div>
+      <div class="stat stat-gold"><span data-icon="coin"></span><b id="hud-gold">0</b></div>
+      <div class="stat stat-wave"><span class="lbl">웨이브</span><b id="hud-wave">0</b><span class="of" id="hud-wave-max">/25</span></div>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="btn-speed" aria-label="게임 속도">1×</button>
+      <button type="button" class="icon-btn" id="btn-pause" aria-label="일시정지"><span data-icon="pause"></span></button>
+    </header>
+
+    <div id="stage" class="stage">
+      <canvas id="cv"></canvas>
+      <div class="notes">
+        <div id="hint" class="hint" hidden></div>
+        <div id="toast" class="toast" hidden></div>
+      </div>
+    </div>
+
+    <footer class="dock">
+      <div class="actions">
+        <button type="button" class="skill" id="btn-meteor" aria-label="유성"><span class="cd"></span><span data-icon="meteor"></span><span class="skill-name">유성</span></button>
+        <button type="button" class="skill skill-frost" id="btn-freeze" aria-label="빙결"><span class="cd"></span><span data-icon="snow"></span><span class="skill-name">빙결</span></button>
+        <button type="button" class="repair-all" id="btn-repair" hidden></button>
+        <div class="next-wave" id="next-wave"></div>
+        <button type="button" class="start" id="btn-start">웨이브 시작</button>
+      </div>
+      <div class="lower">
+        <div id="tower-bar" class="tower-bar"></div>
+        <div id="tower-panel" class="tower-panel" hidden></div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- 유물 선택 -->
+  <div id="modal-relic" class="modal" hidden>
+    <div class="sheet">
+      <p class="eyebrow" id="relic-eyebrow">유물</p>
+      <h2 id="relic-title">유물을 하나 고르세요</h2>
+      <div id="scout" class="scout" hidden></div>
+      <div id="relic-list" class="relic-list"></div>
+    </div>
+  </div>
+
+  <!-- 일시정지 -->
+  <div id="modal-pause" class="modal" hidden>
+    <div class="sheet">
+      <p class="eyebrow" id="pause-eyebrow">일시정지</p>
+      <h2>잠깐 쉬어 가요</h2>
+      <div class="toggle-row">
+        <button type="button" class="ghost-btn toggle" id="btn-sfx2" aria-pressed="true"><span data-icon="sound"></span>효과음</button>
+        <button type="button" class="ghost-btn toggle" id="btn-music2" aria-pressed="true"><span data-icon="music"></span>음악</button>
+        <button type="button" class="ghost-btn toggle" id="btn-auto" aria-pressed="false"><span data-icon="fast"></span>웨이브 자동 시작</button>
+      </div>
+      <div id="pause-relics" class="owned-relics"></div>
+      <div class="btn-col">
+        <button type="button" class="primary" id="btn-resume">계속하기</button>
+        <button type="button" class="ghost-btn" id="btn-help2"><span data-icon="book"></span>도감 보기</button>
+        <button type="button" class="ghost-btn" id="btn-restart">이 맵 다시 시작</button>
+        <button type="button" class="ghost-btn" id="btn-quit">메뉴로 나가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 결과 -->
+  <div id="modal-end" class="modal" hidden>
+    <div class="sheet end">
+      <p class="eyebrow" id="end-eyebrow"></p>
+      <h2 id="end-title"></h2>
+      <div id="end-stars" class="stars" hidden></div>
+      <p id="end-text" class="end-text"></p>
+      <dl id="end-stats" class="end-stats"></dl>
+      <div class="btn-col">
+        <button type="button" class="primary" id="btn-endless" hidden>무한 모드로 계속하기</button>
+        <button type="button" class="primary" id="btn-again">다시 도전</button>
+        <button type="button" class="ghost-btn" id="btn-menu">메뉴로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 도감 -->
+  <div id="modal-help" class="modal" hidden>
+    <div class="sheet wide">
+      <div class="sheet-head">
+        <div>
+          <p class="eyebrow">도감</p>
+          <h2>이렇게 싸웁니다</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btn-help-close" aria-label="닫기"><span data-icon="close"></span></button>
+      </div>
+      <div id="help-body" class="help-body"></div>
+    </div>
+  </div>
+
+</div>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
