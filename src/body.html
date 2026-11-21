@@ -1,0 +1,60 @@
+<div id="app">
+  <section id="title" class="screen">
+    <div class="title-box">
+      <canvas id="title-art" width="58" height="10" aria-hidden="true"></canvas>
+      <h1>심연 원정</h1>
+      <p class="tagline">내려가고, 줍고, 강화한다.<br>쓰러져도 장비와 레벨은 남는다.</p>
+      <div id="title-save"></div>
+      <div id="title-btns" class="btn-col"></div>
+      <p id="title-hint" class="dim"></p>
+    </div>
+  </section>
+
+  <section id="town" class="screen" hidden>
+    <header id="town-head"></header>
+    <nav id="tabs" aria-label="마을 메뉴"></nav>
+    <main id="town-body"></main>
+  </section>
+
+  <section id="dungeon" class="screen" hidden>
+    <header id="hud">
+      <div class="hud-row">
+        <span class="floor" id="h-floor"></span>
+        <div class="bar hp"><i id="h-hpbar"></i><b id="h-hp"></b></div>
+        <button class="btn sm" data-act="bag">가방</button>
+      </div>
+      <div class="hud-row sub">
+        <span class="lv" id="h-lv"></span>
+        <div class="bar xp"><i id="h-xpbar"></i></div>
+        <span class="cur"><img class="ico" id="h-gico" alt="골드"><b id="h-gold"></b></span>
+        <span class="cur"><img class="ico" id="h-sico" alt="강화석"><b id="h-stone"></b></span>
+        <span id="h-buffs"></span>
+      </div>
+    </header>
+    <div id="view">
+      <canvas id="cv" aria-label="던전 지도. 칸을 누르면 그곳으로 이동합니다."></canvas>
+      <div id="boss-bar" hidden></div>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <div id="pad">
+      <div class="dpad">
+        <button class="pb d-u" data-act="mv" data-d="u" aria-label="위로 이동">▲</button>
+        <button class="pb d-l" data-act="mv" data-d="l" aria-label="왼쪽으로 이동">◀</button>
+        <button class="pb d-c" data-act="wait" aria-label="제자리에서 한 턴 쉬기">●</button>
+        <button class="pb d-r" data-act="mv" data-d="r" aria-label="오른쪽으로 이동">▶</button>
+        <button class="pb d-d" data-act="mv" data-d="d" aria-label="아래로 이동">▼</button>
+      </div>
+      <div id="acts">
+        <button class="act" id="a-smash" data-act="skill" data-id="smash"><b>강타</b><span></span></button>
+        <button class="act" id="a-whirl" data-act="skill" data-id="whirl"><b>회전베기</b><span></span></button>
+        <button class="act" id="a-guard" data-act="skill" data-id="guard"><b>철벽</b><span></span></button>
+        <button class="act" id="a-drain" data-act="skill" data-id="drain"><b>흡혈 일격</b><span></span></button>
+        <button class="act potion" id="a-potion" data-act="potion"><b>포션</b><span></span></button>
+        <button class="act auto" id="a-auto" data-act="auto"><b>탐색</b><span>E</span></button>
+      </div>
+    </div>
+  </section>
+
+  <div id="modal" hidden><div id="modal-box" role="dialog" aria-modal="true"></div></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
