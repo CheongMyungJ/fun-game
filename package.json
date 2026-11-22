@@ -1,0 +1,14 @@
+{
+  "name": "degul-degul",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "판을 기울여 구슬을 굴리는 퍼즐 게임",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test",
+    "levels": "node tools/gen.mjs",
+    "verify": "node tools/verify.mjs",
+    "build": "node tools/build.mjs"
+  }
+}

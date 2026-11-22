@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- app:head -->
+<title>데굴데굴 구슬 퍼즐</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<!-- /app:head -->
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<!-- app:body -->
+<div class="app" id="app">
+  <header class="top">
+    <button class="pill" id="btn-levels" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
+      <span>단계</span>
+    </button>
+    <div class="where">
+      <span class="where-world" id="world-name">첫 굴림</span>
+      <strong class="where-level" id="level-name">1-1</strong>
+    </div>
+    <div class="count">
+      <span class="count-moves"><b id="moves">0</b>수</span>
+      <span class="count-par">목표 <b id="par">2</b>수</span>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="board-wrap" id="board-wrap">
+      <canvas id="board" role="img" aria-label="구슬판"></canvas>
+    </div>
+    <p class="tip" id="tip" aria-live="polite"></p>
+  </main>
+
+  <footer class="controls">
+    <button class="ctl" id="btn-undo" type="button" title="되돌리기 (Z)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      <span>되돌리기</span>
+    </button>
+    <button class="ctl" id="btn-reset" type="button" title="처음부터 (R)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6"/><path d="M5.5 15a8 8 0 1 0 1.2-8.3L4 10"/></svg>
+      <span>처음부터</span>
+    </button>
+    <button class="ctl" id="btn-hint" type="button" title="힌트 (H)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>
+      <span>힌트</span>
+    </button>
+    <button class="ctl" id="btn-sound" type="button" aria-pressed="true" title="소리 켜고 끄기 (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6"/><path class="wave" d="M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+      <span>소리</span>
+    </button>
+  </footer>
+
+  <section class="win" id="win" role="dialog" aria-labelledby="win-title" hidden>
+    <div class="win-card">
+      <div class="win-stars" id="win-stars" aria-hidden="true"><i class="star"></i><i class="star"></i><i class="star"></i></div>
+      <h2 id="win-title">클리어!</h2>
+      <p id="win-text"></p>
+      <div class="win-actions">
+        <button class="btn ghost" id="btn-again" type="button">다시 풀기</button>
+        <button class="btn primary" id="btn-next" type="button">다음 단계</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="levels" role="dialog" aria-labelledby="levels-title" hidden>
+    <div class="sheet-inner">
+      <header class="sheet-top">
+        <div class="brand">
+          <h1 id="levels-title">데굴데굴</h1>
+          <p>판을 기울여 구슬을 제 구멍에 넣는 퍼즐</p>
+        </div>
+        <div class="total" title="모은 별"><i class="star on"></i><b id="total-stars">0</b><span id="total-max">/ 168</span></div>
+        <button class="pill" id="btn-close-levels" type="button" aria-label="단계 목록 닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="sheet-body" id="level-list"></div>
+    </div>
+  </section>
+
+  <div class="busy" id="busy" role="status" hidden><span class="busy-dot"></span>새 퍼즐을 만드는 중</div>
+</div>
+<!-- /app:body -->
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
