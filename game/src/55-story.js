@@ -300,17 +300,27 @@ function bountyPool() {
 function todayBounties() {
   if (Q.bounty && Q.bounty.day === dayNo) return Q.bounty;
   const r = mulberry(dayNo * 7919 + 17), pool = bountyPool(), list = [];
-  while (list.length < 3 && pool.length) {
-    const mob = pool.splice(Math.floor(r() * pool.length), 1)[0], def = MOBS[mob], n = 8 + Math.floor(r() * 8);
-    list.push({ mob: mob, n: n, got: 0, taken: false, paid: false, gold: Math.round(def.lv * n * 4 + 20), exp: Math.round(def.exp * n * 0.5), stone: 1 + Math.floor(def.lv / 5) });
-  }
+  const kill = () => { const mob = pool.splice(Math.floor(r() * pool.length), 1)[0], def = MOBS[mob], n = 8 + Math.floor(r() * 8); return { mob: mob, n: n, got: 0, taken: false, paid: false, gold: Math.round(def.lv * n * 4 + 20), exp: Math.round(def.exp * n * 0.5), stone: 1 + Math.floor(def.lv / 5) }; };
+  list.push(kill());
+  /* 둘째 장: 이름난 요괴 하나, 아니면 또 잡기 */
+  const elites = ['bigrat'].concat(flags.cellar ? ['cavelord'] : [], flags.shard1 ? ['reddok'] : [], flags.shard2 ? ['jangsan'] : [], REGIONS.filter((R) => flags['shard' + (R.n - 1)]).map((R) => R.elite.id));
+  if (r() < 0.5) { const mob = elites[Math.floor(r() * elites.length)], def = MOBS[mob]; list.push({ mob: mob, n: 1, got: 0, taken: false, paid: false, gold: Math.round(def.lv * 30 + 60), exp: Math.round(def.exp * 0.8), stone: 2 + Math.floor(def.lv / 4) }); }
+  else if (pool.length) list.push(kill());
+  /* 셋째 장: 재료 모으기, 낚시, 도깨비 굴 가운데 하나 */
+  const L = Math.max(1, p.lv), kinds = ['mat'].concat(flags.rod ? ['fish'] : [], flags.shard1 ? ['deep'] : []), kind = kinds[Math.floor(r() * kinds.length)];
+  if (kind === 'fish') { const n = 3 + Math.floor(r() * 3); list.push({ kind: 'fish', n: n, base: stats.fish || 0, taken: false, paid: false, gold: Math.round(L * n * 9 + 30), exp: Math.round(needExp(L) * 0.03 * n), stone: 1 + Math.floor(L / 6) }); }
+  else if (kind === 'deep') { const n = 3 + Math.floor(r() * 3); list.push({ kind: 'deep', n: n, base: stats.floors || 0, taken: false, paid: false, gold: Math.round(L * n * 12 + 40), exp: Math.round(needExp(L) * 0.04 * n), stone: 2 + Math.floor(L / 5) }); }
+  else if (pool.length) { const def = MOBS[pool[Math.floor(r() * pool.length)]], mat = def.loot.mats && def.loot.mats[0] ? def.loot.mats[0][0] : 'hide', n = 6 + Math.floor(r() * 5); list.push({ kind: 'mat', mat: mat, n: n, taken: false, paid: false, gold: Math.round(def.lv * n * 7 + 30), exp: Math.round(def.exp * n * 0.6), stone: 1 + Math.floor(def.lv / 5) }); }
   const fb = festBounty();
   if (fb) list.push(fb);
   Q.bounty = { day: dayNo, list: list };
   return Q.bounty;
 }
+/* 현상금 한 장을 얼마나 채웠나 */
+function bountyGot(b) { return b.kind === 'mat' ? inv.mats[b.mat] || 0 : b.kind === 'fish' ? (stats.fish || 0) - b.base : b.kind === 'deep' ? (stats.floors || 0) - b.base : b.got; }
 function bountyPay(b) {
   const g = Math.round(b.gold * (termIdx() === 18 ? 1.5 : 1));
+  if (b.kind === 'mat') inv.mats[b.mat] = Math.max(0, (inv.mats[b.mat] || 0) - b.n);
   b.paid = true; p.gold += g;
   log('현상금 ' + g + '닢을 받았다.', 'loot'); Snd.sfx('coin');
   giveMat('stone', b.stone); gainExp(b.exp); hudDirty = true; saveSoon();

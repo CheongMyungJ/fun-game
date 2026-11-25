@@ -299,9 +299,11 @@ function forge(it, cost, st, rate) {
 function rowsBoard() {
   const B = todayBounties(), rows = [{ text: '날마다 석 장이 새로 붙는다. 오늘은 ' + dayNo + '째 날.' }];
   B.list.forEach((b) => {
-    const def = MOBS[b.mob], full = b.got >= b.n;
-    rows.push({ ico: SPR[def.spr], g: 0, title: (b.fest ? b.fest + ' · ' : '') + def.name + ' ' + b.n + '마리', g2: b.fest, sub: '엽전 ' + b.gold + '닢 · 경험 ' + b.exp + ' · 숫돌 조각 ' + b.stone + (b.taken && !b.paid ? ' · ' + b.got + '/' + b.n : ''),
-      acts: [{ label: b.paid ? '끝' : !b.taken ? '받기' : full ? '받아 가기' : '하는 중', dis: b.paid || (b.taken && !full), act: () => { if (!b.taken) { b.taken = true; Snd.sfx('gong'); } else bountyPay(b); } }], on: b.taken && !b.paid });
+    const def = MOBS[b.mob], got = Math.max(0, bountyGot(b)), full = got >= b.n;
+    const ico = b.kind === 'mat' ? SPR.mat[MATS[b.mat].ico] : b.kind === 'fish' ? SPR.fish.f2 : b.kind === 'deep' ? SPR.gobl : SPR[def.spr];
+    const what = b.kind === 'mat' ? MATS[b.mat].name + ' ' + b.n + '개 모아 오기' : b.kind === 'fish' ? '물고기 ' + b.n + '마리 낚기' : b.kind === 'deep' ? '도깨비 굴 ' + b.n + '켜 내려가기' : def.name + (def.elite ? ' 잡기' : ' ' + b.n + '마리');
+    rows.push({ ico: ico, g: def && def.elite ? 2 : 0, title: (b.fest ? b.fest + ' · ' : '') + what, g2: b.fest, sub: '엽전 ' + b.gold + '닢 · 경험 ' + b.exp + ' · 숫돌 조각 ' + b.stone + (b.taken && !b.paid ? ' · ' + Math.min(got, b.n) + '/' + b.n : ''),
+      acts: [{ label: b.paid ? '끝' : !b.taken ? '받기' : full ? '받아 가기' : '하는 중', dis: b.paid || (b.taken && !full), act: () => { if (!b.taken) { b.taken = true; if (b.kind === 'fish') b.base = stats.fish || 0; if (b.kind === 'deep') b.base = stats.floors || 0; Snd.sfx('gong'); } else bountyPay(b); } }], on: b.taken && !b.paid });
   });
   return rows;
 }

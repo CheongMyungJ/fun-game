@@ -62,7 +62,7 @@ function rowsCook(at) {
 
 /* ----- 도깨비 굴 드나들기 ----- */
 function enterDeep(n) {
-  deep.floor = n; deep.seed = Math.floor(rand() * 1e9) + 1;
+  deep.floor = n; deep.seed = Math.floor(rand() * 1e9) + 1; stats.floors = (stats.floors || 0) + 1;
   delete opened.deep;
   Object.keys(eliteDown).forEach((k) => { if (k.indexOf('deep:') === 0) delete eliteDown[k]; });
   buildDeep();
