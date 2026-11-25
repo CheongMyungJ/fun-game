@@ -1088,18 +1088,135 @@ MOBS.rat.loot = { mat: ['hide', 0.45], gear: [['tooth', 0.06]] };
 MOBS.dok.loot = { mat: ['shard', 0.6], gear: [['club2', 0.03]] };
 MOBS.wisp.loot = { mat: null, gear: [['ember', 0.12]] };
 
-const LOOT = (function () {
-  const bundle = GRADES.map((gr) => {
-    const c = cv(12, 11), g = c.getContext('2d');
-    blob(g, 6, 6.5, 4.6, 3.4, gr.ramp, null);
-    g.fillStyle = gr.ramp[2]; g.fillRect(5, 1, 2, 2);
-    g.fillStyle = gr.ramp[0]; g.fillRect(4, 2, 1, 1); g.fillRect(7, 2, 1, 1);
-    return outline(c, '#1c1728');
+/* ----- 장비 그림 (16x16) ----- */
+const CLUB_ROWS = [
+  '................',
+  '..........ttt...',
+  '........tttttt..',
+  '.......tttyttt..',
+  '.......ttttttt..',
+  '......tttytttt..',
+  '......ttttttt...',
+  '.....tttttyt....',
+  '.....Ttttt......',
+  '....TTtt........',
+  '...TTT..........',
+  '..TTT...........',
+  '.TTT............',
+  '.TT.............',
+  '................',
+  '................'
+];
+const CLUB2_ROWS = [
+  '................',
+  '........y.ttt.y.',
+  '........tttttt..',
+  '......yttyttyt..',
+  '.......ttttttty.',
+  '......ttytttyt..',
+  '.....yttttttt...',
+  '.....ttyttyt....',
+  '.....Ttttt.y....',
+  '....TTtt........',
+  '...TTT..........',
+  '..TTT...........',
+  '.TTT............',
+  '.TT.............',
+  '................',
+  '................'
+];
+const JEOGORI_ROWS = [
+  '................',
+  '................',
+  '.....ww..ww.....',
+  '...wwwb..bwww...',
+  '..wwwwwbbwwwww..',
+  '.wwwwwwbwwwwwww.',
+  '.wwwwwwwbwwwwww.',
+  '.WWWwwwwrwwwWWW.',
+  '....wwwrrwww....',
+  '....wwwrwwww....',
+  '....wwwrwwww....',
+  '....wwwwwwww....',
+  '....WWWWWWWW....',
+  '................',
+  '................',
+  '................'
+];
+const VEST_ROWS = [
+  '................',
+  '................',
+  '....ee....ee....',
+  '...eeee..eeee...',
+  '...eeeewweeee...',
+  '...eeeewweeee...',
+  '..eeeeewweeeee..',
+  '..eeEeewweeEee..',
+  '..eeeeewweeeee..',
+  '..eEeeewweeeEe..',
+  '..eeeeewweeeee..',
+  '..wwwwwwwwwwww..',
+  '..WwWwWwWwWwWw..',
+  '................',
+  '................',
+  '................'
+];
+const TOOTH_ROWS = [
+  '................',
+  '.......rr.......',
+  '......rRRr......',
+  '......rRRr......',
+  '.......rr.......',
+  '.......yy.......',
+  '......wwww......',
+  '.....wwwwww.....',
+  '.....wwwwWw.....',
+  '......wwwW......',
+  '......wwwW......',
+  '.......wwW......',
+  '.......wW.......',
+  '........w.......',
+  '................',
+  '................'
+];
+const EMBER_ROWS = [
+  '................',
+  '.......rr.......',
+  '......yyyy......',
+  '.......AA.......',
+  '......AAaA......',
+  '.....AAaaAA.....',
+  '.....AaaaaA.....',
+  '....AAawwaAA....',
+  '....AaawwaaA....',
+  '....AaawwaaA....',
+  '.....AaaaaA.....',
+  '......AAAA......',
+  '.......rr.......',
+  '......r..r......',
+  '................',
+  '................'
+];
+/* 손에 든 방망이: 쉬고 있을 때 캐릭터 옆에 그린다 */
+const HAND_ROWS = ['.......', '..ttt..', '.ttytt.', '.ttttt.', '.ttytt.', '.ttttt.', '..ttt..', '...T...', '...T...', '...T...', '...T...', '.......'];
+(function buildGearArt() {
+  const line = '#1c1728';
+  const wood = { club0: { t: '#ad7842', T: '#7a522d', y: '#c9965a' }, club1: { t: '#d9b27a', T: '#7a522d', y: '#8f6a3e' }, club2: { t: '#57b8a8', T: '#7a522d', y: '#f2c443' } };
+  Object.keys(wood).forEach((id) => {
+    ITEMS[id].ico = outline(mk(id === 'club2' ? CLUB2_ROWS : CLUB_ROWS, wood[id]), line);
+    ITEMS[id].hand = outline(mk(HAND_ROWS, wood[id]), line);
   });
-  const hide = outline(mk(['..........', '..tttttt..', '.tTttttTt.', '.tttTTttt.', '.tTttttTt.', '..tttttt..', '..........']), '#1c1728');
-  const shard = outline(mk(['..........', '....cc....', '...cCcc...', '..ccCCcc..', '...cCCy...', '....cy....', '..........']), '#1c1728');
-  return { bundle: bundle, hide: hide, shard: shard };
+  ITEMS.cloth0.ico = outline(mk(JEOGORI_ROWS), line);
+  const quilt = JEOGORI_ROWS.map((r, y) => r.replace(/w/g, (m, x) => (y >= 5 && (x + y) % 3 === 0 ? 'W' : 'w')));   // 누빈 자국
+  ITEMS.cloth1.ico = outline(mk(quilt, { w: '#6f93d2', W: '#3f63ad', b: '#f4efe3', r: '#f4efe3' }), line);
+  ITEMS.vest.ico = outline(mk(VEST_ROWS), line);
+  ITEMS.tooth.ico = outline(mk(TOOTH_ROWS), line);
+  ITEMS.ember.ico = outline(mk(EMBER_ROWS), line);
 })();
+const LOOT = {
+  hide: outline(mk(['..........', '..tttttt..', '.tTttttTt.', '.tttTTttt.', '.tTttttTt.', '..tttttt..', '..........']), '#1c1728'),
+  shard: outline(mk(['..........', '....cc....', '...cCcc...', '..ccCCcc..', '...cCCy...', '....cy....', '..........']), '#1c1728')
+};
 
 const inv = { gear: [], mats: { hide: 0, shard: 0 }, eq: { w: null, c: null, a: null }, seen: {}, hinted: false };
 let gearId = 0;
@@ -1140,7 +1257,8 @@ function equip(it) {
 function getGear(it, verb) {
   const b = ITEMS[it.base], gr = GRADES[b.g], fresh = !inv.seen[it.base];
   inv.gear.push(it); inv.seen[it.base] = 1; hudDirty = true;
-  floatText(p.fx * TS + 8, p.fy * TS - 26, gearName(it), gr.c, b.g >= 1 ? 24 : 12);
+  floatText(p.fx * TS + 8, p.fy * TS - 44, gearName(it), gr.c, b.g >= 1 ? 24 : 12);
+  fx.push({ type: 'got', e: p, ico: b.ico, t: 0, d: 1300 });          // 얻은 장비를 머리 위로 들어 보인다
   log((b.g ? gr.n + ' 장비! ' : '') + (it.af ? it.af.n + ' ' : '') + eul(b.name) + ' ' + verb + '.' + (fresh ? ' 도감에 올랐다.' : ''), 'g' + b.g);
   Snd.sfx('loot', b.g);
   if (b.g >= 2) { shake = 220; shakeAmp = 2; burst(p.fx * TS + 8, p.fy * TS, 0, 0, 18, [gr.c, '#ffffff'], 1.3); }
@@ -1176,11 +1294,11 @@ function bagRows() {
     if (!list.length) rows.push({ title: '아직 없음', dis: true });
     list.forEach((it) => {
       const on = inv.eq[sl] === it, g = ITEMS[it.base].g;
-      rows.push({ g: g, title: gearName(it), sub: GRADES[g].n + ' · ' + statText(it), right: on ? '착용 중' : '착용', on: on, act: () => equip(it) });
+      rows.push({ ico: ITEMS[it.base].ico, g: g, title: gearName(it), sub: GRADES[g].n + ' · ' + statText(it), right: on ? '착용 중' : '착용', on: on, act: () => equip(it) });
     });
   });
   rows.push({ sec: '재료' });
-  rows.push({ title: '약초 ' + p.herbs + ' · 쥐가죽 ' + inv.mats.hide + ' · 방망이 조각 ' + inv.mats.shard, dis: true });
+  rows.push({ mats: [[ICONS.herb, '약초', p.herbs], [LOOT.hide, '쥐가죽', inv.mats.hide], [LOOT.shard, '방망이 조각', inv.mats.shard]] });
   return rows;
 }
 function smithRows() {
@@ -1188,37 +1306,59 @@ function smithRows() {
   const rows = [{ sec: '사기' }];
   SHOP.forEach((id) => {
     const b = ITEMS[id], own = inv.gear.some((it) => it.base === id);
-    rows.push({ g: 0, title: b.name, sub: statText(bare(id)), right: own ? '가짐' : b.price + '닢', dis: own || p.gold < b.price, act: () => { p.gold -= b.price; getGear(makeGear(id, false), '샀다'); } });
+    rows.push({ ico: b.ico, g: 0, title: b.name, sub: statText(bare(id)), right: own ? '가짐' : b.price + '닢', dis: own || p.gold < b.price, act: () => { p.gold -= b.price; getGear(makeGear(id, false), '샀다'); } });
   });
-  rows.push({ g: 0, title: '약초', sub: '체력을 30 채운다', right: '12닢', dis: p.gold < 12, act: () => { p.gold -= 12; p.herbs++; hudDirty = true; Snd.sfx('coin'); } });
+  rows.push({ ico: ICONS.herb, g: 0, title: '약초', sub: '체력을 30 채운다', right: '12닢', dis: p.gold < 12, act: () => { p.gold -= 12; p.herbs++; hudDirty = true; Snd.sfx('coin'); } });
   rows.push({ sec: '만들기 · 만들 때마다 붙는 말이 달라진다' });
   RECIPES.forEach((r) => {
     const b = ITEMS[r.base], have = inv.mats[r.mat];
-    rows.push({ g: b.g, title: b.name, sub: MATS[r.mat] + ' ' + have + '/' + r.n + ' · ' + statText(bare(r.base)), right: '만들기', dis: have < r.n, act: () => { inv.mats[r.mat] -= r.n; Snd.sfx('forge'); getGear(makeGear(r.base, true), '만들었다'); } });
+    rows.push({ ico: b.ico, g: b.g, title: b.name, sub: MATS[r.mat] + ' ' + have + '/' + r.n + ' · ' + statText(bare(r.base)), right: '만들기', dis: have < r.n, act: () => { inv.mats[r.mat] -= r.n; Snd.sfx('forge'); getGear(makeGear(r.base, true), '만들었다'); } });
   });
   rows.push({ sec: '벼리기 · 실패해도 부서지지 않는다' });
   ['w', 'c'].forEach((sl) => {
     const it = inv.eq[sl], g = ITEMS[it.base].g;
-    if (it.plus >= 5) { rows.push({ g: g, title: gearName(it), sub: '맛보기에서는 여기까지', dis: true }); return; }
+    if (it.plus >= 5) { rows.push({ ico: ITEMS[it.base].ico, g: g, title: gearName(it), sub: '맛보기에서는 여기까지', dis: true }); return; }
     const cost = PLUS_COST[it.plus], rate = PLUS_RATE[it.plus];
-    rows.push({ g: g, title: gearName(it) + ' → +' + (it.plus + 1), sub: '성공 ' + rate + '% · ' + (sl === 'w' ? '공격+1' : '체력+6'), right: cost + '닢', dis: p.gold < cost, act: () => forge(it, cost, rate) });
+    rows.push({ ico: ITEMS[it.base].ico, g: g, title: gearName(it) + ' → +' + (it.plus + 1), sub: '성공 ' + rate + '% · ' + (sl === 'w' ? '공격+1' : '체력+6'), right: cost + '닢', dis: p.gold < cost, act: () => forge(it, cost, rate) });
   });
   return rows;
+}
+function iconBox(src, g) {
+  const box = document.createElement('span');
+  box.className = 'ib b' + (g || 0);
+  if (src) { const c = document.createElement('canvas'); drawIcon(c, src); box.appendChild(c); }
+  return box;
 }
 function renderWin() {
   const bag = win.kind === 'bag', rows = bag ? bagRows() : smithRows(), keep = el.winList.scrollTop;
   el.winTitle.textContent = bag ? '가방' : '대장간 · 엽전 ' + p.gold + '닢';
-  el.winSub.textContent = bag
-    ? '공격 ' + p.atk[0] + '~' + p.atk[1] + ' · 급소 ' + Math.round(p.critP * 100) + '% · 체력 ' + p.mhp + ' · 방어 ' + p.def + ' · 도감 ' + Object.keys(inv.seen).length + '/' + Object.keys(ITEMS).length
-    : '쥐가죽 ' + inv.mats.hide + ' · 방망이 조각 ' + inv.mats.shard;
+  el.winSub.textContent = '';
+  if (bag) {          // 맨 위에 지금 입은 것 세 칸
+    const strip = document.createElement('div'), st = document.createElement('span');
+    strip.className = 'eqs';
+    ['w', 'c', 'a'].forEach((sl) => {
+      const it = inv.eq[sl], cell = document.createElement('span'), lb = document.createElement('small');
+      cell.className = 'eq'; cell.appendChild(iconBox(it && ITEMS[it.base].ico, it ? ITEMS[it.base].g : 0));
+      lb.textContent = SLOT_NAMES[sl]; cell.appendChild(lb); strip.appendChild(cell);
+    });
+    st.className = 'eq-st';
+    st.textContent = '공격 ' + p.atk[0] + '~' + p.atk[1] + ' · 급소 ' + Math.round(p.critP * 100) + '%\n체력 ' + p.mhp + ' · 방어 ' + p.def + '\n도감 ' + Object.keys(inv.seen).length + '/' + Object.keys(ITEMS).length;
+    strip.appendChild(st); el.winSub.appendChild(strip);
+  } else el.winSub.textContent = '쥐가죽 ' + inv.mats.hide + ' · 방망이 조각 ' + inv.mats.shard;
   el.winList.textContent = '';
   win.acts = [];
   rows.forEach((r) => {
     if (r.sec) { const d = document.createElement('div'); d.className = 'win-sec'; d.textContent = r.sec; el.winList.appendChild(d); return; }
+    if (r.mats) {
+      const d = document.createElement('div'); d.className = 'mats';
+      r.mats.forEach((m) => { const q = document.createElement('span'), c = document.createElement('canvas'); drawIcon(c, m[0]); q.appendChild(c); q.appendChild(document.createTextNode(m[1] + ' ' + m[2])); d.appendChild(q); });
+      el.winList.appendChild(d); return;
+    }
     const b = document.createElement('button'), nm = document.createElement('span'), t = document.createElement('span');
     b.type = 'button'; b.tabIndex = -1; b.className = 'row' + (r.dis ? ' dis' : '') + (r.on ? ' on' : '');
+    if (r.ico) b.appendChild(iconBox(r.ico, r.g));
     nm.className = 'nm'; t.className = 'g' + (r.g || 0); t.textContent = r.title; nm.appendChild(t);
-    if (r.sub) { const s = document.createElement('small'); s.textContent = r.sub; nm.appendChild(s); }
+    if (r.sub) { const q = document.createElement('small'); q.textContent = r.sub; nm.appendChild(q); }
     b.appendChild(nm);
     if (r.right) { const q = document.createElement('span'); q.className = 'rt'; q.textContent = r.right; b.appendChild(q); }
     if (r.act && !r.dis) {
@@ -1331,8 +1471,8 @@ const ICONS = (function () {
 })();
 function drawIcon(c, src) {
   const k = +c.getAttribute('data-scale') || 2, g = c.getContext('2d');
-  c.width = c.height = 16 * k;
-  g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, 16 * k, 16 * k);
+  c.width = src.width * k; c.height = src.height * k;
+  g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height);
 }
 
 /* ================= 화면 요소 ================= */
@@ -1815,6 +1955,10 @@ function drawEntity(e) {
   const img = e.flash > 0 ? flashOf(spr, e.kind === 'player' ? '#ff8f80' : '#ffffff') : spr;
   if (flip) { wctx.save(); wctx.translate(x + spr.width, y); wctx.scale(-1, 1); wctx.drawImage(img, 0, 0); wctx.restore(); }
   else wctx.drawImage(img, x, y);
+  if (e.kind === 'player' && e.atkT <= 0) {          // 쉬고 있을 때는 든 무기가 보인다
+    const h = ITEMS[inv.eq.w.base].hand;
+    wctx.drawImage(e.flash > 0 ? flashOf(h, '#ff8f80') : h, x + { down: -3, up: 11, right: 10, left: -1 }[e.dir], y + 8);
+  }
 }
 function label(str, cx, y, color, size) {
   size = size || 12;
@@ -1829,6 +1973,12 @@ function label(str, cx, y, color, size) {
 }
 function drawFx(f) {
   const k = f.t / f.d;
+  if (f.type === 'got') {
+    const x = Math.round(f.e.fx * TS - cam.x), y = Math.round(f.e.fy * TS - cam.y - 28 - Math.min(1, k * 5) * 6);
+    if (k > 0.8) wctx.globalAlpha = (1 - k) / 0.2;
+    wctx.drawImage(f.ico, x, y); wctx.globalAlpha = 1;
+    return;
+  }
   if (f.type === 'slash') {
     const d = DIRS[f.dir], ph = Math.min(3, Math.floor(k * 4));
     const cx = Math.round(f.e.fx * TS + 8 - cam.x), cy = Math.round(f.e.fy * TS + 5 - cam.y);
@@ -1896,7 +2046,7 @@ function draw() {
     let spr = SPR.coin;
     if (it.type === 'herb') spr = SPR.herb;
     else if (it.type === 'mat') spr = LOOT[it.mat];
-    else if (it.type === 'gear') spr = LOOT.bundle[ITEMS[it.gear.base].g];
+    else if (it.type === 'gear') spr = ITEMS[it.gear.base].ico;
     wctx.drawImage(SPR.shadow, ix + 2, iy + 11);
     wctx.drawImage(spr, ix + 8 - (spr.width >> 1), iy + 12 - spr.height + bob);
   }
@@ -2172,4 +2322,6 @@ window.HMR = { sprites: {
   jang: SPR.jang, sotdae: SPR.sotdae, lantern: SPR.lantern, tower: SPR.tower, jars: SPR.jars, well: SPR.well,
   ico_sword: ICONS.sword, ico_talk: ICONS.talk, ico_spin: ICONS.spin, ico_stone: ICONS.stone, ico_herb: ICONS.herb
 }, snd: Snd, state: { p: p, Q: Q, mobs: mobs, keys: keys, setClock: (h) => { clock = h; }, tp: (x, y) => place(p, x, y), full: () => full, inv: inv, items: items, makeGear: makeGear, getGear: getGear, openWin: openWin } };
+Object.keys(ITEMS).forEach((id) => { window.HMR.sprites['gear_' + id] = ITEMS[id].ico; });
+window.HMR.sprites.mat_hide = LOOT.hide; window.HMR.sprites.mat_shard = LOOT.shard;
 })();

@@ -98,7 +98,16 @@ h3{font-family:var(--body);font-weight:700;font-size:1.08rem;line-height:1.5}
 .win-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid var(--g-gold)}
 .win-head b{font-weight:400;color:var(--g-sys)}
 .win-head button{font:inherit;color:var(--g-ink);background:var(--g-panel);border:1px solid var(--g-gold);padding:5px 12px;cursor:pointer}
-.win-sub{padding:5px 8px;color:var(--g-dim);border-bottom:1px solid var(--g-edge)}
+.win-sub{padding:8px;color:var(--g-dim);border-bottom:1px solid var(--g-edge)}
+.ib{flex:none;width:40px;height:40px;display:grid;place-items:center;background:#0f0c18;border:1px solid var(--g-edge)}
+.ib.b1{border-color:var(--g-g1)} .ib.b2{border-color:var(--g-g2)} .ib.b3{border-color:var(--g-g3)}
+.ib canvas,.mats canvas{display:block;image-rendering:pixelated}
+.eqs{display:flex;align-items:flex-start;gap:8px}
+.eq{display:grid;justify-items:center;gap:2px}
+.eq small{font-size:inherit}
+.eq-st{margin-left:auto;white-space:pre-line;text-align:right;color:var(--g-ink)}
+.mats{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 8px}
+.mats span{display:flex;align-items:center;gap:6px}
 .win-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y}
 .win-sec{padding:8px 8px 3px;color:var(--g-sys)}
 .row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 8px;border:0;border-bottom:1px solid var(--g-edge);background:none;font:inherit;color:var(--g-ink);text-align:left;cursor:pointer}
@@ -247,6 +256,8 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
 .tbl th,.tbl td{text-align:left;vertical-align:top;padding:11px 16px 11px 0;border-bottom:1px solid var(--line)}
 .tbl th{font-family:var(--pixel);font-size:12px;font-weight:400;color:var(--muted)}
 .tbl td:first-child{white-space:nowrap;font-weight:700}
+.gearsheet figcaption{line-height:1.6}
+.gearsheet .gchip{border-color:var(--plate-ink);margin-right:5px}
 .gchip{display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--ink);vertical-align:-1px}
 .pace{display:flex;flex-direction:column;border-top:1px solid var(--line)}
 .pace li{display:grid;grid-template-columns:6.5em 1fr;gap:4px 18px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.96rem;line-height:1.7}
@@ -265,7 +276,7 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
 
 <header class="hero">
   <div class="hero-text">
-    <p class="eyebrow">혼자 하는 도트 탑뷰 RPG · 기획 초안 셋째 판</p>
+    <p class="eyebrow">혼자 하는 도트 탑뷰 RPG · 기획 초안 넷째 판</p>
     <h1>해무리뎐<small>가제</small></h1>
     <p class="lede">해 둘레에 뜨는 둥근 고리, 해무리가 깨진 밤. 열두 고을을 지키던 짐승들에게 탈이 났습니다. 이름을 잃은 길손이 되어 조각난 볕을 하나씩 되찾는 이야기입니다.</p>
     <p class="note">칸 단위로 걷는 조작과 도트 화면은 90년대 말 국산 온라인 RPG의 감성을 따랐고, 세계와 인물과 그림은 전부 새로 지었습니다.</p>
@@ -557,7 +568,20 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
       </tbody>
     </table>
   </div>
-  <p class="prose">한 고을을 지나는 사나흘 동안 여섯 자리 가운데 서너 자리가 바뀌는 속도를 목표로 합니다. 좋은 장비 예닐곱 점, 빼어난 장비 두세 점, 운이 닿으면 신령한 장비 한 점입니다.</p>
+  <p class="prose">한 고을을 지나는 사나흘 동안 여섯 자리 가운데 서너 자리가 바뀌는 속도를 목표로 합니다. 좋은 장비 예닐곱 점, 빼어난 장비 두세 점, 운이 닿으면 신령한 장비 한 점입니다. 이 빈도는 표대로 먼저 만들고, 직접 해 보신 뒤에 조정합니다.</p>
+  <div class="plate">
+    <p class="sheet-title">맛보기에 나오는 장비 · 4배 확대</p>
+    <div class="sheet gearsheet">
+      <figure><canvas data-spr="gear_club0"></canvas><figcaption>나무 방망이<br><i class="gchip" style="background:#f1e9d2"></i>보통</figcaption></figure>
+      <figure><canvas data-spr="gear_club1"></canvas><figcaption>박달 방망이<br><i class="gchip" style="background:#f1e9d2"></i>보통</figcaption></figure>
+      <figure><canvas data-spr="gear_club2"></canvas><figcaption>도깨비 방망이<br><i class="gchip" style="background:#8fb8ff"></i>빼어난</figcaption></figure>
+      <figure><canvas data-spr="gear_cloth0"></canvas><figcaption>삼베옷<br><i class="gchip" style="background:#f1e9d2"></i>보통</figcaption></figure>
+      <figure><canvas data-spr="gear_cloth1"></canvas><figcaption>누비옷<br><i class="gchip" style="background:#f1e9d2"></i>보통</figcaption></figure>
+      <figure><canvas data-spr="gear_vest"></canvas><figcaption>쥐가죽 조끼<br><i class="gchip" style="background:#9fe08f"></i>좋은</figcaption></figure>
+      <figure><canvas data-spr="gear_tooth"></canvas><figcaption>쥐 이빨 노리개<br><i class="gchip" style="background:#9fe08f"></i>좋은</figcaption></figure>
+      <figure><canvas data-spr="gear_ember"></canvas><figcaption>푸른 불씨<br><i class="gchip" style="background:#8fb8ff"></i>빼어난</figcaption></figure>
+    </div>
+  </div>
   <ul class="hooks">
     <li><h3>여섯 자리</h3><p>무기, 머리, 옷, 신, 노리개 둘. 탈은 따로 씁니다.</p></li>
     <li><h3>흔적</h3><p>빼어난 장비가 떨어질 확률은 백에 하나쯤이지만, 그 요괴의 흔적 예순 개로도 만들 수 있습니다. 아무리 운이 나빠도 끝이 보입니다.</p></li>
@@ -570,7 +594,7 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
   </ul>
   <div class="prose">
     <h3>맛보기에서 해 보기</h3>
-    <p>들쥐와 새끼 도깨비가 재료를 떨어뜨리고, 드물게 장비도 떨어뜨립니다. 장비가 떨어지면 등급 빛깔의 빛기둥이 섭니다. 마을 왼쪽 아래 초가집 앞의 대장장이 무쇠에게서 사고, 만들고, 벼릴 수 있고, 가방에서 갈아입습니다. 밤에만 나오는 도깨비불은 푸른 불씨를 떨어뜨립니다.</p>
+    <p>들쥐와 새끼 도깨비가 재료를 떨어뜨리고, 드물게 장비도 떨어뜨립니다. 장비는 제 모습 그대로 땅에 떨어지고 등급 빛깔의 빛기둥이 섭니다. 주우면 머리 위로 들어 보이고, 든 방망이는 캐릭터 손에도 보입니다. 마을 왼쪽 아래 초가집 앞의 대장장이 무쇠에게서 사고, 만들고, 벼릴 수 있고, 가방에서 갈아입습니다. 밤에만 나오는 도깨비불은 푸른 불씨를 떨어뜨립니다.</p>
     <p class="note">금방 보실 수 있게 맛보기의 확률은 본편보다 훨씬 높여 두었습니다. 도깨비 방망이는 본편이라면 며칠이 걸릴 물건입니다.</p>
   </div>
 </section>
@@ -629,7 +653,6 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
     <li>조작. 조이스틱과 버튼 자리가 엄지에 맞는지. 약초를 알아서 먹는 것이 편한지, 직접 누르고 싶은지.</li>
     <li>화면. 세로로 쥐고 하는 지금 방식이 좋은지, 가로로 눕혀서 하고 싶은지.</li>
     <li>소리. 가락의 빠르기와 분위기가 어떤지, 효과음이 과하거나 모자라지 않은지.</li>
-    <li>장비. 빼어난 장비가 하루 이틀에 하나, 신령한 장비가 고을마다 하나쯤이면 적당한지. 더 짜게 할지, 더 후하게 할지.</li>
     <li>그림. 지금 같은 2.5등신 작은 도트가 좋은지, 캐릭터를 더 크고 세밀하게 갈지.</li>
     <li>이야기. 옛이야기 같은 따뜻한 톤이 좋은지, 더 어둡고 무거운 쪽이 좋은지.</li>
     <li>길. 네 갈래 가운데 끌리는 것, 빼거나 바꾸고 싶은 것.</li>
