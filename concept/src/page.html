@@ -81,27 +81,62 @@ h3{font-family:var(--body);font-weight:700;font-size:1.08rem;line-height:1.5}
 .bar.hp i{background:var(--g-hp)} .bar.mp i{background:var(--g-mp)} .bar.xp i{background:var(--g-xp)}
 .bar em{font-style:normal}
 .bar span{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 4px;line-height:12px;text-shadow:1px 1px 0 #14101e}
-.slots{display:flex;gap:4px;margin-top:2px}
-.slots button{flex:1;min-width:0;font:inherit;color:var(--g-ink);background:#0f0c18;border:1px solid var(--g-gold);padding:3px 4px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slots button kbd{color:var(--g-sys);font:inherit;margin-right:4px}
-.slots button.cool{opacity:.45;border-color:var(--g-edge)}
-.pad{display:none;margin-top:6px;justify-content:space-between;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;touch-action:none}
-.pad button{font:inherit;color:var(--g-ink);background:var(--g-panel);border:2px solid var(--g-gold);touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer;padding:0}
-.pad button.on{background:var(--g-gold);color:var(--g-bg)}
-.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}
-.dpad [data-k="up"]{grid-area:1/2} .dpad [data-k="left"]{grid-area:2/1} .dpad [data-k="right"]{grid-area:2/3} .dpad [data-k="down"]{grid-area:3/2}
-.acts{display:grid;grid-template-columns:auto auto;gap:8px;align-items:center}
-.acts .small{display:grid;gap:8px}
-.acts .small button{width:58px;height:42px}
-.acts .big{width:84px;height:84px;border-radius:50%}
-@media (hover:none),(max-width:640px){.pad{display:flex}}
-@media (hover:none){.hint{display:none}}
+.slots{display:flex;gap:5px;margin-top:3px;align-items:center}
+.slot{position:relative;flex:none;width:40px;height:40px;padding:0;display:grid;place-items:center;overflow:hidden;font:inherit;color:var(--g-ink);background:#0f0c18;border:1px solid var(--g-gold);cursor:pointer}
+.slot canvas,.act canvas{display:block;image-rendering:pixelated;pointer-events:none}
+.slot kbd{position:absolute;left:2px;top:0;font:inherit;line-height:12px;color:var(--g-sys);text-shadow:1px 1px 0 #14101e}
+.slot b,.act b{position:absolute;font-weight:400;line-height:12px;text-shadow:1px 1px 0 #14101e,-1px -1px 0 #14101e,1px -1px 0 #14101e,-1px 1px 0 #14101e}
+.slot b{right:2px;bottom:1px} .act b{right:9px;bottom:7px}
+.cd{position:absolute;inset:0;pointer-events:none;background:conic-gradient(rgba(13,10,20,.78) calc(var(--cd,0)*360deg),transparent 0)}
+.slot.off canvas,.act.off canvas{opacity:.35}
+.slot.on,.act.on{background:var(--g-gold)}
+.slot-names{color:var(--g-dim);line-height:1.35;min-width:0}
+
+/* 휴대폰: 시작하면 게임 창이 화면을 가득 채운다. 위는 상태 줄과 게임 화면, 아래는 엄지 자리 */
+.topbar,.pad{display:none}
+.hmr-lock,.hmr-lock body{overflow:hidden}
+.frame.full{position:fixed;inset:0;z-index:50;touch-action:none;max-width:none;margin:0;border:0;box-shadow:none;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.frame.full .topbar{display:flex;position:relative;flex:none;align-items:center;gap:6px;padding:5px 8px 9px}
+.topbar .bar{flex:1 1 0;min-width:0;max-width:190px}
+.topbar .bar.mp{flex:.7 1 0}
+.tb-lv{color:var(--g-sys);white-space:nowrap}
+.tb-gold{white-space:nowrap;margin-right:auto}
+.tb-gold b{font-weight:400;color:var(--g-sys)}
+.tb-btn{flex:none;min-width:32px;height:28px;padding:0 4px;font:inherit;color:var(--g-ink);background:var(--g-panel);border:1px solid var(--g-gold);cursor:pointer}
+.tb-btn.off{color:var(--g-dim);border-color:var(--g-edge);text-decoration:line-through}
+.tb-xp{position:absolute;left:0;right:0;bottom:2px;height:3px;background:#0f0c18}
+.tb-xp i{display:block;height:100%;width:0;background:var(--g-xp)}
+.frame.full .view{flex:none;display:grid;justify-content:center}
+.frame.full #game{max-width:none}
+.frame.full .panel{display:block;flex:none;margin:0}
+.frame.full .status{display:none}
+.frame.full .log{height:56px;border:0;background:none;padding:4px 10px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.frame.full .pad{display:flex;flex:1;min-height:0;position:relative;align-items:stretch;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.stick-zone{flex:1;position:relative;min-width:0;touch-action:none}
+.stick{position:absolute;left:96px;top:50%;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;border:2px solid var(--g-gold);background:radial-gradient(circle,rgba(200,162,74,.18),rgba(200,162,74,.03) 70%);opacity:.7;pointer-events:none}
+.stick.on{opacity:1}
+.stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:var(--g-gold);box-shadow:inset 0 -5px 0 rgba(0,0,0,.25),0 2px 0 rgba(0,0,0,.4)}
+.acts{position:relative;flex:none;align-self:flex-end;width:168px;height:168px;margin:0 10px 12px 0}
+.act{position:absolute;display:grid;place-items:center;padding:0;overflow:hidden;border-radius:50%;border:2px solid var(--g-gold);background:var(--g-panel);font:inherit;color:var(--g-ink);touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.act .cd{border-radius:50%}
+.act.main{right:0;bottom:0;width:88px;height:88px;border-width:3px}
+.act.s1,.act.s2,.act.s3{width:56px;height:56px}
+.act.s1{right:104px;bottom:16px} .act.s2{right:78px;bottom:78px} .act.s3{right:16px;bottom:104px}
+.act.on{transform:scale(.94)}
+.frame.full.land .view{flex:1;align-content:center}
+.frame.full.land .topbar{position:absolute;z-index:2;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);top:env(safe-area-inset-top,0px);background:rgba(27,23,40,.62)}
+.frame.full.land .panel{display:none}
+.frame.full.land .pad{position:absolute;z-index:2;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);height:66%}
+.frame.full.land .stick,.frame.full.land .act{opacity:.85}
+.hint-touch{display:none}
+@media (hover:none){.hint{display:none}.hint.hint-touch{display:block}}
 @media (max-width:640px){.panel{grid-template-columns:minmax(0,1fr)}.log{height:74px;order:2}}
 .stage-tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
 .hint{font-family:var(--pixel);font-size:12px;line-height:1.9;color:var(--muted)}
 .hint kbd,.keys kbd{font-family:var(--pixel);font-size:12px;line-height:1;display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 6px;border:2px solid var(--ink);border-bottom-width:4px;background:var(--surface);color:var(--ink)}
 .tool-btn{font-family:var(--pixel);font-size:12px;line-height:1.5;padding:7px 12px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer}
 .tool-btn:hover{background:var(--jjok);border-color:var(--jjok)}
+.tool-btns{display:flex;flex-wrap:wrap;gap:8px}
 
 /* ---------- 도판 ---------- */
 .plate{background:var(--plate);color:var(--plate-ink);padding:22px 20px 16px}
@@ -128,6 +163,12 @@ h3{font-family:var(--body);font-weight:700;font-size:1.08rem;line-height:1.5}
 .keys kbd.live{background:var(--chija);color:#1b1728}
 .arrows{display:grid;grid-template-columns:repeat(3,32px);grid-template-rows:repeat(2,32px);gap:4px}
 .arrows kbd:nth-child(1){grid-area:1/2} .arrows kbd:nth-child(2){grid-area:2/1} .arrows kbd:nth-child(3){grid-area:2/2} .arrows kbd:nth-child(4){grid-area:2/3}
+.touch{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px 36px}
+.touch li{display:grid;grid-template-columns:60px 1fr;gap:16px;align-items:start;font-size:.95rem;line-height:1.7}
+.touch b{display:block}
+.t-ico{width:60px;height:60px;border-radius:50%;background:var(--g-panel);border:2px solid var(--g-gold);display:grid;place-items:center}
+.t-ico canvas{display:block;image-rendering:pixelated}
+.t-stick{width:26px;height:26px;border-radius:50%;background:var(--g-gold);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
 .legend{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}
 .legend i{width:14px;height:14px;background:var(--chija);border:2px solid var(--ink)}
 
@@ -199,7 +240,7 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
 
 <header class="hero">
   <div class="hero-text">
-    <p class="eyebrow">혼자 하는 도트 탑뷰 RPG · 기획 초안</p>
+    <p class="eyebrow">혼자 하는 도트 탑뷰 RPG · 기획 초안 둘째 판</p>
     <h1>해무리뎐<small>가제</small></h1>
     <p class="lede">해 둘레에 뜨는 둥근 고리, 해무리가 깨진 밤. 열두 고을을 지키던 짐승들에게 탈이 났습니다. 이름을 잃은 길손이 되어 조각난 볕을 하나씩 되찾는 이야기입니다.</p>
     <p class="note">칸 단위로 걷는 조작과 도트 화면은 90년대 말 국산 온라인 RPG의 감성을 따랐고, 세계와 인물과 그림은 전부 새로 지었습니다.</p>
@@ -227,15 +268,25 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
     <p class="eyebrow">맛보기</p>
     <h2>먼저 한번 걸어 보세요</h2>
   </header>
-  <p class="prose">아래 화면은 실제로 움직입니다. 머리 위에 느낌표가 뜬 마루 영감에게 말을 걸면 첫 의뢰가 시작됩니다. 의뢰 둘, 기술 하나, 낮과 밤까지 담았고 저장은 되지 않습니다.</p>
+  <p class="prose">아래 화면은 실제로 움직입니다. 머리 위에 느낌표가 뜬 마루 영감에게 말을 걸면 첫 의뢰가 시작됩니다. 의뢰 둘, 기술 둘, 낮과 밤, 배경음까지 담았고 저장은 되지 않습니다. 휴대폰에서는 시작을 누르면 게임이 화면을 가득 채웁니다.</p>
   <div class="stage-wrap">
     <div class="frame" id="frame">
+      <div class="topbar" id="topbar">
+        <span class="tb-lv" id="tb-lv">Lv.1</span>
+        <div class="bar hp"><i id="tb-hp"></i><span><em>체</em><em id="tb-thp">60/60</em></span></div>
+        <div class="bar mp"><i id="tb-mp"></i><span><em>기</em><em id="tb-tmp">20/20</em></span></div>
+        <span class="tb-gold"><b id="tb-gold">0</b>닢</span>
+        <button type="button" class="tb-btn" id="tb-time" tabindex="-1" aria-label="밤낮 넘기기">밤</button>
+        <button type="button" class="tb-btn" id="tb-snd" tabindex="-1" aria-label="소리 켜고 끄기">♪</button>
+        <button type="button" class="tb-btn" id="tb-exit" tabindex="-1" aria-label="전체 화면 닫기">×</button>
+        <div class="tb-xp"><i id="tb-xp"></i></div>
+      </div>
       <div class="view" id="view" tabindex="0" aria-label="해무리뎐 맛보기 게임 화면">
         <canvas id="game" width="816" height="528"></canvas>
         <div class="dialog" id="dialog" hidden><b id="dlg-name"></b><span id="dlg-text"></span><i>▼</i></div>
         <button class="start" id="start" type="button"><span>▶ 눌러서 시작</span></button>
       </div>
-      <div class="panel">
+      <div class="panel" id="panel">
         <div class="log" id="log" aria-live="polite"></div>
         <div class="status">
           <div class="who"><b>길손</b><span id="st-lv">Lv.1</span><span>엽전 <span id="st-gold">0</span></span></div>
@@ -243,31 +294,31 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
           <div class="bar mp"><i id="bar-mp"></i><span><em>기력</em><em id="tx-mp">20/20</em></span></div>
           <div class="bar xp"><i id="bar-xp"></i><span><em>경험</em><em id="tx-xp">0/16</em></span></div>
           <div class="slots">
-            <button type="button" id="slot-1" data-k="1" tabindex="-1"><kbd>1</kbd>돌개베기</button>
-            <button type="button" id="slot-2" data-k="2" tabindex="-1"><kbd>2</kbd>약초 <span id="slot-herb">×3</span></button>
+            <button type="button" class="slot" data-k="1" data-slot="spin" tabindex="-1" aria-label="돌개베기"><canvas data-ico="spin" data-scale="2"></canvas><i class="cd"></i><kbd>1</kbd></button>
+            <button type="button" class="slot" data-k="2" data-slot="stone" tabindex="-1" aria-label="돌팔매"><canvas data-ico="stone" data-scale="2"></canvas><i class="cd"></i><kbd>2</kbd></button>
+            <button type="button" class="slot" data-k="3" data-slot="herb" tabindex="-1" aria-label="약초"><canvas data-ico="herb" data-scale="2"></canvas><i class="cd"></i><kbd>3</kbd><b data-herb>3</b></button>
+            <span class="slot-names">돌개베기<br>돌팔매 · 약초</span>
           </div>
         </div>
       </div>
       <div class="pad" id="pad" aria-label="터치 조작">
-        <div class="dpad">
-          <button type="button" data-k="up" tabindex="-1" aria-label="위">▲</button>
-          <button type="button" data-k="left" tabindex="-1" aria-label="왼쪽">◀</button>
-          <button type="button" data-k="right" tabindex="-1" aria-label="오른쪽">▶</button>
-          <button type="button" data-k="down" tabindex="-1" aria-label="아래">▼</button>
-        </div>
+        <div class="stick-zone" id="stick-zone"><div class="stick" id="stick"><i id="knob"></i></div></div>
         <div class="acts">
-          <div class="small">
-            <button type="button" data-k="1" tabindex="-1">기술</button>
-            <button type="button" data-k="2" tabindex="-1">약초</button>
-          </div>
-          <button type="button" class="big" data-k="a" tabindex="-1">공격<br>대화</button>
+          <button type="button" class="act s1" data-k="1" data-slot="spin" tabindex="-1" aria-label="돌개베기"><canvas data-ico="spin" data-scale="2"></canvas><i class="cd"></i></button>
+          <button type="button" class="act s2" data-k="2" data-slot="stone" tabindex="-1" aria-label="돌팔매"><canvas data-ico="stone" data-scale="2"></canvas><i class="cd"></i></button>
+          <button type="button" class="act s3" data-k="3" data-slot="herb" tabindex="-1" aria-label="약초"><canvas data-ico="herb" data-scale="2"></canvas><i class="cd"></i><b data-herb>3</b></button>
+          <button type="button" class="act main" data-k="a" tabindex="-1" aria-label="공격 또는 말 걸기"><canvas data-ico="main" data-scale="3"></canvas></button>
         </div>
       </div>
     </div>
   </div>
   <div class="stage-tools">
-    <p class="hint"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> 이동 &nbsp; <kbd>Space</kbd> 대화 · 공격 &nbsp; <kbd>1</kbd> 돌개베기 &nbsp; <kbd>2</kbd> 약초</p>
-    <button type="button" class="tool-btn" id="btn-time">밤으로 넘기기</button>
+    <p class="hint"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> 이동 &nbsp; <kbd>Space</kbd> 대화 · 공격 &nbsp; <kbd>1</kbd> 돌개베기 &nbsp; <kbd>2</kbd> 돌팔매 &nbsp; <kbd>3</kbd> 약초</p>
+    <p class="hint hint-touch">시작을 누르면 게임이 화면을 가득 채웁니다. 왼쪽 아래를 밀면 조이스틱이 나옵니다.</p>
+    <div class="tool-btns">
+      <button type="button" class="tool-btn" id="btn-snd">소리 끄기</button>
+      <button type="button" class="tool-btn" id="btn-time">밤으로 넘기기</button>
+    </div>
   </div>
 </section>
 
@@ -280,6 +331,7 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
     <p>타일 한 칸은 16×16픽셀, 인물은 16×24픽셀의 2.5등신입니다. PC에서는 세 배, 휴대폰에서는 두 배로 키워 픽셀이 또렷하게 보이게 합니다. 초가지붕, 장승, 솟대, 청사초롱, 장독대처럼 옛 마을에만 있는 것들로 화면을 채웁니다.</p>
     <p>색은 서른 가지 안팎만 씁니다. 바탕은 풀빛과 볏짚색으로 차분하게 두고, 옷과 등불과 헝겊에는 쪽빛, 치자, 꼭두서니 같은 전통 염색 빛깔을 진하게 올립니다.</p>
     <p>빛은 시각을 따라 바뀝니다. 해 질 녘에는 화면이 붉어지고 밤에는 등불과 창호 둘레만 밝습니다. 위 화면에서 <b>밤으로 넘기기</b>를 눌러 보세요.</p>
+    <p>싸움은 눈에 잘 띄게 그립니다. 칼을 휘두르면 앞쪽으로 큰 궤적이 남고, 맞은 요괴는 하얗게 번쩍이며 밀려나고 불티가 튑니다. 맞는 순간 화면이 아주 잠깐 멈춰 묵직함을 줍니다. 가끔 터지는 급소 일격은 노란 숫자로 뜹니다.</p>
   </div>
   <div class="plates">
     <div class="plate">
@@ -325,36 +377,52 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
   <p class="note prose">지금 도트는 방향을 보여 드리려고 코드로 찍은 임시본입니다. 방향이 정해지면 걷는 동작, 표정, 장비별 겉모습, 요괴 가짓수를 늘려 갑니다.</p>
 </section>
 
+<section class="sec" id="sound">
+  <header class="sec-head">
+    <p class="eyebrow">소리</p>
+    <h2>굿거리장단에 얹은 배경음</h2>
+  </header>
+  <div class="prose">
+    <p>배경음을 넣었습니다. 낮의 솔메 마을에는 굿거리장단 위로 밝은 가락이 흐르고, 밤이 되면 느리고 낮은 가락과 풀벌레 소리로 바뀝니다. 대금, 가야금, 장구를 흉내 낸 합성음이고 가락은 이 게임을 위해 새로 지었습니다.</p>
+    <p>효과음도 있습니다. 칼 휘두르는 소리, 맞는 소리, 엽전 줍는 소리, 의뢰를 받을 때 울리는 징 소리 같은 것들입니다.</p>
+    <p>본편에서는 고을마다 가락이 다릅니다. 범바위골은 북을 앞세워 묵직하게, 미르못은 물소리와 함께 느리게, 재주골은 꽹과리와 태평소로 떠들썩하게 갑니다.</p>
+  </div>
+  <p class="note prose">소리는 화면을 한 번 누른 뒤부터 납니다. 휴대폰이 무음 모드이면 들리지 않을 수 있습니다.</p>
+</section>
+
 <section class="sec" id="controls">
   <header class="sec-head">
     <p class="eyebrow">조작</p>
-    <h2>키보드 하나로 다 되는 조작</h2>
+    <h2>엄지 두 개로 하는 조작</h2>
   </header>
-  <p class="prose">한 칸씩 끊어 걷는 이동이 핵심입니다. 어느 칸에 서느냐가 곧 전술이라, 좁은 길목에 서서 한 마리씩 상대하거나 등을 벽에 붙여 둘러싸이지 않게 싸웁니다.</p>
+  <div class="prose">
+    <p>휴대폰을 세로로 쥐고 합니다. 화면 위쪽은 게임, 아래쪽은 엄지가 닿는 조작 자리입니다. 왼손 엄지로 조이스틱을, 오른손 엄지로 행동 버튼을 누릅니다.</p>
+    <p>이동은 여전히 한 칸씩입니다. 조이스틱을 민 쪽으로 또박또박 걷고, 어느 칸에 서느냐가 곧 전술입니다. 좁은 길목에 서서 한 마리씩 상대하거나 등을 벽에 붙여 둘러싸이지 않게 싸웁니다.</p>
+  </div>
+  <ul class="touch">
+    <li><span class="t-ico"><i class="t-stick"></i></span><div><b>조이스틱</b>왼쪽 아래 어디든 누르면 그 자리에 생깁니다. 민 채로 있으면 계속 걷고, 톡 튕기면 한 칸만 갑니다.</div></li>
+    <li><span class="t-ico"><canvas data-spr="ico_sword" data-scale="2"></canvas></span><div><b>큰 버튼</b>앞 칸을 공격합니다. 누르고 있으면 계속 휘두릅니다. 사람이나 사물 앞에 서면 그림이 말풍선으로 바뀌고 말 걸기가 됩니다.</div></li>
+    <li><span class="t-ico"><canvas data-spr="ico_spin" data-scale="2"></canvas></span><div><b>둘레 버튼</b>큰 버튼을 감싼 작은 버튼이 기술입니다. 글자 대신 그림으로 구분하고, 다시 쓸 수 있을 때까지 어두운 부채꼴이 시계처럼 걷힙니다. 본편에서는 네 칸까지 늘고 자리는 직접 바꿉니다.</div></li>
+    <li><span class="t-ico"><canvas data-spr="ico_stone" data-scale="2"></canvas></span><div><b>돌팔매</b>맛보기에 새로 넣은 두 번째 기술입니다. 바라보는 쪽으로 다섯 칸까지 돌을 던져, 다가오는 요괴를 먼저 때립니다.</div></li>
+    <li><span class="t-ico"><canvas data-spr="ico_herb" data-scale="2"></canvas></span><div><b>약초</b>남은 개수가 버튼에 보입니다. 체력이 삼분의 일 아래로 떨어지면 알아서 하나 먹으니, 싸우다 말고 버튼을 찾지 않아도 됩니다.</div></li>
+  </ul>
+  <h3>PC에서는 키보드로</h3>
   <div class="keys">
     <div class="kgroup">
       <div class="arrows"><kbd class="live">↑</kbd><kbd class="live">←</kbd><kbd class="live">↓</kbd><kbd class="live">→</kbd></div>
-      <p><b>이동</b>한 번 누르면 한 칸, 누르고 있으면 계속 걷습니다. 막힌 쪽을 누르면 그쪽을 바라봅니다.</p>
+      <p><b>이동</b>한 번 누르면 한 칸, 누르고 있으면 계속 걷습니다.</p>
     </div>
     <div class="kgroup">
       <div class="kcaps"><kbd class="wide live">Space</kbd></div>
-      <p><b>공격 · 말 걸기</b>앞 칸을 공격합니다. 사람이나 사물 앞에서는 말을 걸고 살펴봅니다.</p>
+      <p><b>공격 · 말 걸기</b>큰 버튼과 같습니다.</p>
     </div>
     <div class="kgroup">
-      <div class="kcaps"><kbd class="live">1</kbd><kbd class="live">2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd>8</kbd></div>
-      <p><b>기술 · 물건</b>자주 쓰는 기술과 약을 여덟 칸에 올려 둡니다.</p>
-    </div>
-    <div class="kgroup">
-      <div class="kcaps"><kbd class="wide">Tab</kbd></div>
-      <p><b>대상 고르기</b>활이나 굿처럼 멀리 닿는 기술의 대상을 차례로 바꿉니다.</p>
+      <div class="kcaps"><kbd class="live">1</kbd><kbd class="live">2</kbd><kbd class="live">3</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd></div>
+      <p><b>기술 · 물건</b>둘레 버튼과 같습니다.</p>
     </div>
     <div class="kgroup">
       <div class="kcaps"><kbd>I</kbd><kbd>C</kbd><kbd>K</kbd><kbd>T</kbd><kbd>Q</kbd><kbd>M</kbd></div>
-      <p><b>창 열기</b>가방, 내 정보, 기술, 탈, 의뢰, 지도. <kbd>Esc</kbd>로 닫습니다.</p>
-    </div>
-    <div class="kgroup">
-      <div class="kcaps"><kbd class="live">▲</kbd><kbd class="live">▶</kbd></div>
-      <p><b>휴대폰</b>왼쪽 방향 패드와 오른쪽 행동 버튼. 떨어진 물건은 밟으면 줍습니다.</p>
+      <p><b>창 열기</b>가방, 내 정보, 기술, 탈, 의뢰, 지도. 휴대폰에서는 화면 위쪽 줄의 단추로 엽니다.</p>
     </div>
   </div>
   <p class="legend"><i></i>맛보기에서 바로 눌러 볼 수 있는 키</p>
@@ -474,12 +542,12 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
     <p class="eyebrow">만들기</p>
     <h2>이렇게 만들어 갑니다</h2>
   </header>
-  <p class="prose">설치 없이 브라우저에서 바로 켜지는 게임으로 만듭니다. 진행은 자동으로 저장되고, 저장 파일을 내보내 다른 기기로 옮길 수 있게 합니다. 단계마다 직접 해 볼 수 있는 판을 드리고, 해 보신 뒤 말씀해 주신 것을 다음 단계에 반영합니다.</p>
+  <p class="prose">설치 없이 휴대폰 브라우저에서 바로 켜지는 게임으로 만들고, 세로 화면을 기준으로 삼습니다. 홈 화면에 추가하면 앱처럼 꽉 찬 화면으로 켜지게 합니다. 진행은 자동으로 저장되고, 저장 파일을 내보내 다른 기기로 옮길 수 있게 합니다. 단계마다 직접 해 볼 수 있는 판을 드리고, 해 보신 뒤 말씀해 주신 것을 다음 단계에 반영합니다.</p>
   <ol class="steps">
     <li><p><b>뼈대.</b> 지금 맛보기를 정식으로 만듭니다. 저장, 가방과 장비, 상점, 지도 사이 이동. 솔메 마을과 곳간굴을 끝까지.</p></li>
     <li><p><b>길과 탈.</b> 네 갈래 길과 탈, 누렁들과 범바위골.</p></li>
     <li><p><b>살림.</b> 손일 다섯 가지, 마을 가꾸기, 시진과 절기.</p></li>
-    <li><p><b>고을 넓히기.</b> 고을을 둘씩 더해 이야기 끝까지. 국악기 느낌의 배경음과 효과음도 이때 넣습니다.</p></li>
+    <li><p><b>고을 넓히기.</b> 고을을 둘씩 더해 이야기 끝까지. 고을마다 다른 가락도 이때 붙입니다.</p></li>
   </ol>
 </section>
 
@@ -489,11 +557,12 @@ details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
     <h2>이것만 정해 주세요</h2>
   </header>
   <ol>
+    <li>조작. 조이스틱과 버튼 자리가 엄지에 맞는지. 약초를 알아서 먹는 것이 편한지, 직접 누르고 싶은지.</li>
+    <li>화면. 세로로 쥐고 하는 지금 방식이 좋은지, 가로로 눕혀서 하고 싶은지.</li>
+    <li>소리. 가락의 빠르기와 분위기가 어떤지, 효과음이 과하거나 모자라지 않은지.</li>
     <li>그림. 지금 같은 2.5등신 작은 도트가 좋은지, 캐릭터를 더 크고 세밀하게 갈지.</li>
-    <li>조작. 칸 단위 이동과 공격 속도가 손에 맞는지. 답답하거나 너무 빠르지 않은지.</li>
     <li>이야기. 옛이야기 같은 따뜻한 톤이 좋은지, 더 어둡고 무거운 쪽이 좋은지.</li>
     <li>길. 네 갈래 가운데 끌리는 것, 빼거나 바꾸고 싶은 것.</li>
-    <li>기기. 주로 PC 키보드로 하실지, 휴대폰으로도 하실지.</li>
     <li>난이도. 쓰러지면 잃는 것이 있어야 긴장되는지, 편하게 즐기고 싶은지.</li>
     <li>이름. 해무리뎐은 가제입니다. 마음에 두신 이름이 있으면 알려 주세요.</li>
   </ol>
