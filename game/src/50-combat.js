@@ -194,7 +194,7 @@ function killMob(m) {
   else if (BEST_TIERS.indexOf(best[m.type]) > 0) { log('요괴록이 채워졌다: ' + def.name + ' (' + best[m.type] + '마리)', 'sys'); if (best[m.type] === BEST_TIERS[2]) recalc(); }
   const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = (zodiacHour() ? 1.5 : 1) * (blessed('luck') ? 1.2 : 1) * (termIdx() === 0 && def.night ? 1.5 : 1);
   const gold = Math.round(ri(def.gold[0], def.gold[1]) * (1 + (maskHas('gold') ? MASKS[p.mask].gold : 0)) * (blessed('gold') ? 1.25 : 1));
-  items.push({ x: m.x, y: m.y, type: 'coin', amt: gold, t: 0 });
+  items.push({ x: m.x, y: m.y, type: 'coin', amt: gold + Math.round((m.stolen || 0) * 1.5), t: 0 });
   const L = def.loot;
   (L.use || []).forEach((q) => { if (rand() < q[1]) dropNear(m, { type: 'use', use: q[0], amt: 1 }); });
   (L.mats || []).forEach((q) => { if (rand() < q[1] * (q[1] < 1 ? boost : 1)) dropNear(m, { type: 'mat', mat: q[0], amt: q[0] === 'shard' && termIdx() === 12 ? 2 : 1 }); });
@@ -213,7 +213,18 @@ function mobAttack(m) {
   m.atkT = 180; m.atkDir = m.x < p.x ? 'right' : m.x > p.x ? 'left' : m.y < p.y ? 'down' : 'up';
   const hp0 = p.hp, roll = mobRoll(m);
   hurtPlayer(roll, DIRS[m.atkDir], m);
-  if (m.def.venom && p.hp < hp0) poisonPlayer(Math.round(roll * 0.18), m.def.venom);
+  if (p.hp >= hp0 || p.dead) return;
+  if (m.def.venom) poisonPlayer(Math.round(roll * 0.18), m.def.venom);
+  if (m.def.knock) {          // 날려 보낸다
+    const v = DIRS[m.atkDir]; let x = p.x, y = p.y;
+    for (let i = 0; i < m.def.knock; i++) { if (blocked(x + v[0], y + v[1], p) || portalAt.has(K(x + v[0], y + v[1]))) break; x += v[0]; y += v[1]; }
+    if (x !== p.x || y !== p.y) { fx.push({ type: 'dash', x0: p.x, y0: p.y, x1: x, y1: y, t: 0, d: 220 }); place(p, x, y); }
+  }
+  if (m.def.steal && p.gold > 0) {          // 엽전을 훔쳐 달아난다
+    const g = Math.min(p.gold, m.def.lv * 3);
+    p.gold -= g; m.stolen = (m.stolen || 0) + g; m.flee = time + 2600; hudDirty = true;
+    log(m.name + '가 엽전 ' + g + '닢을 훔쳐 달아난다! 잡으면 덤까지 돌려받는다.', 'warn');
+  }
 }
 function hurtPlayer(raw, d, src) {
   if (p.dead || fade.mode) return;
@@ -227,6 +238,7 @@ function hurtPlayer(raw, d, src) {
   }
   let dmg = Math.max(1, raw - p.def);
   if (p.buffs.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.7));
+  if (maskHas('ward')) dmg = Math.max(1, Math.round(dmg * (1 - MASKS[p.mask].ward)));
   p.hp -= dmg; p.flash = 140; p.lastHit = time; p.idleT = 0; shake = 160; shakeAmp = 3; hudDirty = true;
   floatText(p.fx * TS + 8, p.fy * TS - 14, '-' + dmg, '#ff7a6b', 24);
   burst(p.fx * TS + 8, p.fy * TS + 4, d[0], d[1], 5, ['#ff8f80', '#ffffff', '#d8503f'], 1);
@@ -244,7 +256,7 @@ function telegraph(tiles, delay, dmg, o) {
   tiles.forEach((q, i) => {
     const x = q[0], y = q[1];
     if (x < 0 || y < 0 || x >= MW || y >= MH || solid[K(x, y)] === 1) return;
-    hazards.push({ x: x, y: y, t: 0, delay: delay, dmg: dmg, mine: !!o.mine, mult: o.mult || 1, slow: o.slow || 0, stun: o.stun || 0, after: null });
+    hazards.push({ x: x, y: y, t: 0, delay: delay, dmg: dmg, mine: !!o.mine, mult: o.mult || 1, slow: o.slow || 0, stun: o.stun || 0, chill: o.chill || 0, after: null });
   });
   if (o.after) hazards.push({ x: -1, y: -1, t: 0, delay: delay, dmg: 0, after: o.after });
 }
@@ -259,7 +271,7 @@ function updateHazards(dt) {
     if (h.mine) {
       const m = occ.get(K(h.x, h.y));
       if (m && m.kind === 'mob') { const r = rollHit(h.mult); if (h.slow) m.slow = h.slow; if (h.stun && !m.def.boss) m.stun = h.stun; hitMob(m, r[0], [0, 0], r[1]); }
-    } else if (p.x === h.x && p.y === h.y) hurtPlayer(h.dmg, [0, 0], null);
+    } else if (p.x === h.x && p.y === h.y) { hurtPlayer(h.dmg, [0, 0], null); if (h.chill && !p.dead) { if (!(p.chill > 0)) log('발이 얼어붙는다. 한동안 걸음이 느려진다.', 'warn'); p.chill = h.chill; } }
   }
 }
 

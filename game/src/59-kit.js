@@ -205,6 +205,7 @@ function poisonPlayer(dmg, ms) {
   p.poison = Math.max(p.poison || 0, ms); p.poisonDmg = Math.max(1, dmg); p.poisonT = 0;
 }
 function updateStatus(dt) {
+  if (p.chill > 0) p.chill -= dt;
   if (!(p.poison > 0) || p.dead) return;
   p.poison -= dt; p.poisonT += dt;
   if (p.poisonT < 1000) return;
@@ -226,6 +227,12 @@ function tickDot(m, dt) {
 }
 
 /* ----- 새 수법 ----- */
+PAT.lanes = function (m, fast) {          // 여러 갈래로 휩쓴다: 가로줄 셋이 차례로 터진다
+  const ys = [p.y, p.y + (rand() < 0.5 ? -2 : 2), p.y + (rand() < 0.5 ? -1 : 1)];
+  m.busy = 1900 * fast; Snd.sfx('gong');
+  ys.forEach((y, i) => { const t = []; for (let x = 1; x < MW - 1; x++) t.push([x, y]); telegraph(t, (800 + i * 520) * fast, Math.round(mobRoll(m) * 1.35), i === 2 ? { after: () => { shake = 200; shakeAmp = 3; Snd.sfx('thud'); } } : null); });
+  return 3700 * fast;
+};
 PAT.rain = function (m, fast) {          // 벼락비: 세 차례에 걸쳐 길손 둘레에 떨어진다
   m.busy = 1700 * fast; Snd.sfx('gong');
   for (let w = 0; w < 3; w++) { const t = [[p.x, p.y]]; for (let i = 0; i < 6; i++) t.push([p.x + ri(-3, 3), p.y + ri(-3, 3)]); telegraph(t, (700 + w * 480) * fast, Math.round(mobRoll(m) * 1.25)); }

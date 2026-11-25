@@ -353,7 +353,7 @@ function updateMob(m, dt) {
       if (m.cd <= 0 && d <= 6) {
         m.cd = def.atkCd; m.atkT = 300; facePlayer(m); m.atkDir = m.dir;
         const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([p.x + dx, p.y + dy]);
-        telegraph(t, 950, Math.round(mobRoll(m) * 1.15)); Snd.sfx('bolt');
+        telegraph(t, 950, Math.round(mobRoll(m) * 1.15), { chill: def.chill || 0 }); Snd.sfx('bolt');
         return;
       }
       if (d <= 2) { if (m.think <= 0 && m.root <= 0) { m.think = 200; stepToward(m, p.x, p.y, true); } return; }
@@ -380,7 +380,7 @@ function updateMob(m, dt) {
       return;
     }
     if (m.root > 0) return;
-    if (m.think <= 0) { m.think = 80; stepToward(m, p.x, p.y, false); }
+    if (m.think <= 0) { m.think = 80; if (def.gust && rand() < 0.4) startMove(m, pick(DIR_NAMES), def.speed); else stepToward(m, p.x, p.y, false); }
     return;
   }
   if (m.think <= 0) {

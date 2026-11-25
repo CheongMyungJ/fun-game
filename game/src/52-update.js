@@ -9,6 +9,7 @@ function takeItem(it) {
   const i = items.indexOf(it);
   if (i < 0) return;
   items.splice(i, 1);
+  if (maskHas('twice') && (it.type === 'coin' || it.type === 'mat') && rand() < MASKS[p.mask].twice) { it.amt *= 2; floatText(p.fx * TS + 8, p.fy * TS - 26, '곱절!', '#ffd23f'); }
   if (it.type === 'coin') { p.gold += it.amt; Snd.sfx('coin'); log('엽전 ' + it.amt + '닢을 주웠다.', 'loot'); }
   else if (it.type === 'use') { giveUse(it.use, it.amt, true); Snd.sfx('herb'); log(eul(USES[it.use].name) + ' 주웠다.', 'loot'); }
   else if (it.type === 'mat') { giveMat(it.mat, it.amt, true); Snd.sfx('herb'); log(MATS[it.mat].name + ' ' + (it.amt > 1 ? it.amt + '개를' : '하나를') + ' 주웠다. 이제 ' + inv.mats[it.mat] + '개.', 'loot'); }
@@ -35,11 +36,11 @@ function tryStep(dir) {
     if (time - lastDeny > 2500) { lastDeny = time; say(CUR.name, [why]); }
     return;
   }
-  if (startMove(p, dir, p.moveMs)) p.idleT = 0;
+  if (startMove(p, dir, Math.round(p.moveMs * (p.chill > 0 ? 1.5 : 1)))) p.idleT = 0;
 }
 function respawn() {
   const H = MAPDEFS[p.home] && MAPDEFS[p.home].respawn ? MAPDEFS[p.home] : MAPDEFS.solme, lost = Math.floor(p.gold * 0.08);
-  p.dead = false; p.gold -= lost; p.buffs = {}; p.parryT = 0; p.combo = 0; p.poison = 0;
+  p.dead = false; p.gold -= lost; p.buffs = {}; p.parryT = 0; p.combo = 0; p.poison = 0; p.chill = 0;
   recalc(); p.hp = p.mhp; p.mp = p.mmp;
   loadMap(H.id, H.respawn[0], H.respawn[1], 'down');
   fade.mode = 'in'; fade.t = 0; fade.d = 500;
