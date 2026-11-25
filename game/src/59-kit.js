@@ -58,8 +58,8 @@ function region(R) {
   /* 재료: 요괴 셋, 이름난 요괴, 지킴이 */
   const M = R.mats.map((q, i) => { const mid = id + (i < 3 ? i + 1 : i === 3 ? 'e' : 'b'); MATS[mid] = { name: q[0], ico: mid }; SPR.mat[mid] = outline(mkf(MAT_ROWS[q[1]], q[2]), line); return mid; });
   /* 요괴 */
-  const set3 = [hid + 'b', cid + 'b', fid + 'b'], stat = (L, role, k) => Object.assign({ lv: L, hp: Math.round(32 * L * role.hp * (k ? 11 : 1)), atk: [Math.round(1.4 * L * role.atk * (k ? 1.5 : 1)), Math.round(1.85 * L * role.atk * (k ? 1.5 : 1))],
-    def: Math.round(L / 3), exp: Math.round((0.56 * L * L + 6) * (k ? 11 : 1)), gold: [L * (k ? 10 : 1), Math.round(L * 1.6 * (k ? 10 : 1))], speed: role.speed, atkCd: role.atkCd, sight: role.sight + (k ? 1 : 0), ai: role.ai }, role.x || {});
+  const set3 = [hid + 'b', cid + 'b', fid + 'b'], stat = (L, role, k) => Object.assign({ lv: L, hp: Math.round(32 * L * role.hp * (k ? 11 : 1)), atk: [Math.round(1.25 * L * role.atk * (k ? 1.6 : 1)), Math.round(1.65 * L * role.atk * (k ? 1.6 : 1))],
+    def: Math.round(L / 3), exp: Math.round((0.56 * L * L + 6) * (k ? 11 : 1)), gold: [Math.round(L * 1.5 * (k ? 8 : 1)), Math.round(L * 2.4 * (k ? 8 : 1))], speed: role.speed, atkCd: role.atkCd, sight: role.sight + (k ? 1 : 0), ai: role.ai }, role.x || {});
   R.mobs.forEach((q, i) => {
     const L = lv + i + (i === 2 ? 1 : 0);
     MOBS[q.id] = Object.assign({ id: q.id, name: q.name, spr: q.spr, h: q.h || 14, col: q.col || [C[0], C[1], '#ffffff'], lore: q.lore,

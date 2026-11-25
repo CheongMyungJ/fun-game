@@ -378,7 +378,7 @@ function updateMob(m, dt) {
       if (m.cd <= 0 && d <= 6) {
         m.cd = def.atkCd; m.atkT = 300; facePlayer(m); m.atkDir = m.dir;
         const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([p.x + dx, p.y + dy]);
-        telegraph(t, 950, Math.round(mobRoll(m) * 1.15), { chill: def.chill || 0 }); Snd.sfx('bolt');
+        telegraph(t, 1000, Math.round(mobRoll(m) * 1.05), { chill: def.chill || 0 }); Snd.sfx('bolt');
         return;
       }
       if (d <= 2) { if (m.think <= 0 && m.root <= 0) { m.think = 200; stepToward(m, p.x, p.y, true); } return; }
@@ -401,7 +401,7 @@ function updateMob(m, dt) {
     if (ai === 'charge' && m.cd <= 0 && d >= 2 && d <= 5 && (m.x === p.x || m.y === p.y) && clearLine(m, p)) {
       facePlayer(m); m.cd = def.atkCd + 2400; m.atkT = 200; m.atkDir = m.dir; m.root = 800;
       const dir = m.dir, L = lineTiles(m, dir, 5, false);
-      telegraph(L.tiles, 750, Math.round(mobRoll(m) * 1.6), { after: () => { if (m.hp > 0 && mobs.indexOf(m) >= 0) { rushTo(m, dir, 5); m.stun = Math.max(m.stun, 900); Snd.sfx('thud'); } } });
+      telegraph(L.tiles, 800, Math.round(mobRoll(m) * 1.45), { after: () => { if (m.hp > 0 && mobs.indexOf(m) >= 0) { rushTo(m, dir, 5); m.stun = Math.max(m.stun, 900); Snd.sfx('thud'); } } });
       return;
     }
     if (m.root > 0) return;

@@ -193,7 +193,7 @@ function killMob(m) {
   fx.push({ type: 'puff', x: cx, y: cy - 2, t: 0, d: 340 });
   burst(cx, cy - 2, 0, 0, def.big ? 24 : 12, def.col, 1.1);
   Snd.sfx('kill');
-  if (def.ai === 'boom') { const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([m.x + dx, m.y + dy]); telegraph(t, 800, Math.round(ri(def.atk[0], def.atk[1]) * 1.4)); }
+  if (def.ai === 'boom') { const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([m.x + dx, m.y + dy]); telegraph(t, 900, Math.round(ri(def.atk[0], def.atk[1]) * 1.2)); }
   if (def.catch) { log(eul(def.name) + ' 붙잡았다.', 'loot'); if (def.exp) gainExp(def.exp); storyEvent('kill', m.type); return; }
   if (m.summoned) return;
   stats.kills++;
@@ -223,7 +223,7 @@ function mobAttack(m) {
   const hp0 = p.hp, roll = Math.round(mobRoll(m) * (m.def.soft || 1));
   hurtPlayer(roll, DIRS[m.atkDir], m);
   if (p.hp >= hp0 || p.dead) return;
-  if (m.def.venom) poisonPlayer(Math.round(roll * 0.18), m.def.venom);
+  if (m.def.venom) poisonPlayer(Math.round(roll * 0.14), m.def.venom);
   if (m.def.knock) {          // 날려 보낸다
     const v = DIRS[m.atkDir]; let x = p.x, y = p.y;
     for (let i = 0; i < m.def.knock; i++) { if (blocked(x + v[0], y + v[1], p) || portalAt.has(K(x + v[0], y + v[1]))) break; x += v[0]; y += v[1]; }
@@ -449,7 +449,7 @@ function usePotion(auto) {
   }
   const bk = u.buff ? 'food_' + u.buff.k : '', wantBuff = u.buff && !(p.buffs[bk] > 0);
   if (p.hp >= p.mhp && !wantBuff && !(p.poison > 0 && (id === 'herb' || id === 'tonic'))) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
-  inv.use[id]--; p.potCd = p.potMax = 2000 + Math.min(60, u.pct) * 80;
+  inv.use[id]--; p.potCd = p.potMax = 1500 + Math.min(60, u.pct) * 60;
   if (p.poison > 0 && (id === 'herb' || id === 'tonic')) { p.poison = 0; log('독이 풀렸다.', 'loot'); }
   if (u.buff) { p.buffs[bk] = u.buff.ms; recalc(); log(u.name + ' 기운이 돈다. 한동안 ' + u.buff.txt + '.', 'loot'); }
   const heal = Math.min(healOf(id), p.mhp - p.hp); p.hp += heal; hudDirty = true;
