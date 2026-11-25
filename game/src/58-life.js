@@ -168,10 +168,10 @@ function updatePal(dt) {
   for (const m of mobs) {
     if (!m.aggro || m.hp <= 0) continue;
     const dd = dist(m, p);
-    if (dd <= (id === 'ttuk' ? 1 : 6) && dd < bd) { bd = dd; target = m; }
+    if (dd <= PALS[id].range && dd < bd) { bd = dd; target = m; }
   }
   if (!target) return;
-  const P = PALS[id], mult = P.mult * (1 + 0.06 * (palLv(st.n) - 1));
+  const P = PALS[id], mult = P.mult * (1 + 0.06 * (palLv(st.n) - 1)) * (maskHas('palx') ? MASKS[p.mask].palx : 1) * (P.bane && target.def.float ? 2 : 1);
   pal.cd = P.cd;
   if (id === 'hawk') { const tg = target; fx.push({ type: 'hawk', m: tg, t: 0, d: 420, done: () => { if (tg.hp > 0) { const h = rollHit(mult); hitMob(tg, h[0], [0, 1], h[1]); } } }); Snd.sfx('hawk'); }
   else { const h = rollHit(mult); pal.x = (target.x + p.x) / 2 * TS; pal.y = (target.y + p.y) / 2 * TS; hitMob(target, h[0], [Math.sign(target.x - p.x), Math.sign(target.y - p.y)], h[1]); }
@@ -186,7 +186,7 @@ function drawPal() {
     if (pal.face < 0) { wctx.save(); wctx.translate(x + 8 + s.width / 2, y - 22 + oy); wctx.scale(-1, 1); wctx.drawImage(s, 0, 0); wctx.restore(); } else wctx.drawImage(s, x + 8 - (s.width >> 1), y - 22 + oy);
     return;
   }
-  const s = SPR.ttuk, hop = pal.walk > 0 ? -Math.round(Math.abs(Math.sin(pal.walk / 90)) * 2) : 0;
+  const s = SPR[PALS[id].spr], hop = pal.walk > 0 ? -Math.round(Math.abs(Math.sin(pal.walk / 90)) * 2) : 0;
   wctx.drawImage(SPR.shadow, x + 2, y + 11);
   if (pal.face < 0) { wctx.save(); wctx.translate(x + 16, y + TS - s.height - 2 + hop); wctx.scale(-1, 1); wctx.drawImage(s, 0, 0); wctx.restore(); } else wctx.drawImage(s, x, y + TS - s.height - 2 + hop);
 }
@@ -195,7 +195,7 @@ function rowsPals() {
   if (!ids.length) rows.push({ text: Q.done.m2 ? '아직 길동무가 없다. 솔메 남쪽 풀밭에 씨름을 거는 새끼 도깨비가 있다고 한다.' : '아직 길동무가 없다.' });
   ids.forEach((k) => {
     const P = PALS[k], st = inv.pals[k], on = inv.pal === k;
-    rows.push({ ico: k === 'hawk' ? SPR.hawk[0] : SPR.ttuk, g: 1, title: P.name + ' · ' + palLv(st.n) + '레벨', sub: P.desc + ' 함께 잡은 요괴 ' + st.n + '마리.',
+    rows.push({ ico: k === 'hawk' ? SPR.hawk[0] : SPR[P.spr], g: 1, title: P.name + ' · ' + palLv(st.n) + '레벨', sub: P.desc + ' 함께 잡은 요괴 ' + st.n + '마리.',
       acts: [{ label: on ? '쉬게 하기' : '데려가기', act: () => { inv.pal = on ? null : k; palSnap(); recalc(); } }], on: on });
   });
   return rows;

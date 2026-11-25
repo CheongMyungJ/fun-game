@@ -88,7 +88,7 @@ const ROLE = {
   melee: { hp: 1, atk: 1, speed: 280, atkCd: 1150, sight: 5 }, swarm: { hp: 0.8, atk: 0.85, speed: 210, atkCd: 950, sight: 4, ai: 'swarm' },
   tank: { hp: 1.5, atk: 1.1, speed: 340, atkCd: 1400, sight: 4 }, spit: { hp: 0.85, atk: 1, speed: 320, atkCd: 1400, sight: 6, ai: 'spit' },
   charge: { hp: 1.25, atk: 1.15, speed: 300, atkCd: 1300, sight: 4, ai: 'charge' }, skirmish: { hp: 0.8, atk: 1, speed: 190, atkCd: 1000, sight: 5, ai: 'skirmish' },
-  hex: { hp: 0.8, atk: 1.1, speed: 330, atkCd: 2800, sight: 6, ai: 'hex' }
+  hex: { hp: 0.8, atk: 1.1, speed: 330, atkCd: 2800, sight: 6, ai: 'hex' }, boom: { hp: 0.7, atk: 1.1, speed: 330, atkCd: 1500, sight: 5, ai: 'boom', x: { float: true, glow: '150,100,200' } }
 };
 const REGIONS = [];
 function region(R) {
@@ -117,8 +117,8 @@ function region(R) {
   /* 재료: 요괴 셋, 이름난 요괴, 지킴이 */
   const M = R.mats.map((q, i) => { const mid = id + (i < 3 ? i + 1 : i === 3 ? 'e' : 'b'); MATS[mid] = { name: q[0], ico: mid }; SPR.mat[mid] = outline(mkf(MAT_ROWS[q[1]], q[2]), line); return mid; });
   /* 요괴 */
-  const set3 = [hid + 'b', cid + 'b', fid + 'b'], stat = (L, role, k) => ({ lv: L, hp: Math.round(17 * L * role.hp * (k ? 5 : 1)), atk: [Math.round(1.3 * L * role.atk * (k ? 1.35 : 1)), Math.round(1.75 * L * role.atk * (k ? 1.35 : 1))],
-    def: Math.round(L / 3), exp: Math.round((0.45 * L * L + 5) * (k ? 5.5 : 1)), gold: [L * (k ? 6 : 1), Math.round(L * 1.6 * (k ? 6 : 1))], speed: role.speed, atkCd: role.atkCd, sight: role.sight + (k ? 1 : 0), ai: role.ai });
+  const set3 = [hid + 'b', cid + 'b', fid + 'b'], stat = (L, role, k) => Object.assign({ lv: L, hp: Math.round(17 * L * role.hp * (k ? 5 : 1)), atk: [Math.round(1.3 * L * role.atk * (k ? 1.35 : 1)), Math.round(1.75 * L * role.atk * (k ? 1.35 : 1))],
+    def: Math.round(L / 3), exp: Math.round((0.45 * L * L + 5) * (k ? 5.5 : 1)), gold: [L * (k ? 6 : 1), Math.round(L * 1.6 * (k ? 6 : 1))], speed: role.speed, atkCd: role.atkCd, sight: role.sight + (k ? 1 : 0), ai: role.ai }, role.x || {});
   R.mobs.forEach((q, i) => {
     const L = lv + i + (i === 2 ? 1 : 0);
     MOBS[q.id] = Object.assign({ id: q.id, name: q.name, spr: q.spr, h: q.h || 14, col: q.col || [C[0], C[1], '#ffffff'], lore: q.lore,
@@ -171,7 +171,7 @@ function region(R) {
   QUESTS[qid('d')] = { name: Qs.d.name, main: true, giver: chief, after: qid('c'), offer: Qs.d.offer, steps: [{ kill: E.id, n: 1, t: E.name + ' 잡기', where: where + ' 동쪽 끝' }], back: chief,
     done: Qs.d.done, onDone: () => setFlag('bossgate' + n), reward: { exp: Math.round(ne * 0.8), gold: Math.round(lv * lv * 4.5), mats: { stone: 8 } } };
   QUESTS[qid('e')] = { name: Qs.e.name, main: true, giver: chief, after: qid('d'), offer: Qs.e.offer, steps: [{ flag: B.id + '_freed', t: B.name + ' 되돌리기', where: R.arena }], back: chief,
-    done: Qs.e.done, onDone: () => setFlag('shard' + n), reward: { exp: Math.round(ne * 1.5), gold: Math.round(lv * lv * 11) } };
+    done: Qs.e.done, onDone: () => { setFlag('shard' + n); if (R.after) R.after(); }, reward: { exp: Math.round(ne * 1.5), gold: Math.round(lv * lv * 11) } };
   QUESTS['s' + n + 'x'] = { name: Qs.s.name, giver: N.rest[0], after: qid('a'), offer: Qs.s.offer, steps: [{ have: M[2], n: 15, t: MATS[M[2]].name + ' 모으기', where: R.mobs[2].name }], back: N.rest[0], take: true,
     done: Qs.s.done, reward: { exp: Math.round(ne * 0.4), gold: Math.round(lv * lv * 2), mats: { stone: 8 } } };
   ['a', 'b', 'c', 'd', 'e'].forEach((k) => QUEST_ORDER.push(qid(k))); QUEST_ORDER.push('s' + n + 'x');

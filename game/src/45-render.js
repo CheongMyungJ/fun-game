@@ -260,7 +260,7 @@ function draw() {
     lctx.globalCompositeOperation = 'destination-out';
     const ls = lights.slice();
     ls.push({ x: p.fx * TS + 8, y: p.fy * TS + 2, r: p.light + (CUR.cave ? 14 : 0) });
-    for (const m of mobs) if (m.def.float) ls.push({ x: m.fx * TS + 8, y: m.fy * TS, r: 24, glow: m.def.glow || '120,190,255' });
+    for (const m of mobs) if (m.def.float || m.def.glow) ls.push({ x: m.fx * TS + 8, y: m.fy * TS, r: m.def.big ? 44 : 24, glow: m.def.glow || '120,190,255' });
     for (const a of allies) ls.push({ x: a.x + 8, y: a.y, r: 22, glow: '150,200,255' });
     for (const it of items) if (it.type === 'gear' || it.type === 'mask') ls.push({ x: it.x * TS + 8, y: it.y * TS - 4, r: 26, glow: GRADES[it.type === 'gear' ? ITEMS[it.gear.base].g : MASKS[it.mask].g].rgb });
     for (const h of hazards) if (h.x >= 0) ls.push({ x: h.x * TS + 8, y: h.y * TS + 8, r: 14 });

@@ -61,6 +61,10 @@ function updatePlayer(dt) {
     p.ribAcc += dt;
     if (p.ribAcc >= 400) { p.ribAcc -= 400; fx.push({ type: 'spin', e: p, t: 0, d: 380, trail: 'gold', big: true }); Snd.sfx('swing'); hitTiles(around(2), 0.55); }
   }
+  if (p.buffs.storm > 0) {
+    p.stormAcc += dt;
+    if (p.stormAcc >= 300) { p.stormAcc -= 300; fx.push({ type: 'spin', e: p, t: 0, d: 300, trail: trailOf() }); Snd.sfx('swing'); hitTiles(around(1), 0.8); }
+  }
   if (tickMove(p, dt)) onArrive();
   const busyNow = busy() || !!fade.mode;
   if (!p.moving && !busyNow) {

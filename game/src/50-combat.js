@@ -70,7 +70,7 @@ function recalc() {
   p.mmp = Math.round((20 + (p.lv - 1) * 6) * C.mp) + st.mp;
   const food = p.buffs.food_atk2 > 0 ? 1.15 : p.buffs.food_atk > 0 ? 1.1 : 1;
   p.atk = [Math.round((a0 + st.atk) * food), Math.round((a0 * 1.25 + 2 + st.atk) * food)];
-  p.critP = 0.08 + (C.crit + st.crit + (p.buffs.food_crit > 0 ? 5 : 0) + (inv.pal === 'hawk' ? 3 : 0)) / 100;
+  p.critP = 0.08 + (C.crit + st.crit + (p.buffs.food_crit > 0 ? 5 : 0) + ((PALS[inv.pal] && PALS[inv.pal].crit) || 0)) / 100;
   p.def = Math.floor(p.lv * C.defLv) + st.def + (p.buffs.guard > 0 ? 4 + Math.floor(p.lv / 2) : 0) + (p.buffs.food_def > 0 ? 4 : 0);
   const cheer = p.buffs.cheer > 0;
   p.atkCdMs = Math.round(WSTYLE[weaponType()].cd * (1 - st.spd / 100) * (cheer ? 0.72 : 1));
@@ -163,6 +163,7 @@ function rollHit(mult) {
 }
 function hitMob(m, raw, dirv, crit, basic) {
   if (!m || m.hp <= 0) return;
+  if (maskHas('bane') && (m.def.float || m.def.night)) raw *= 1 + MASKS[p.mask].bane;
   const dmg = Math.max(1, Math.round(raw - m.def.def));
   m.hp -= dmg; m.flash = 140; m.kbx = dirv[0]; m.kby = dirv[1]; m.kbT = 130;
   wake(m); p.lastHit = time; p.idleT = 0;
@@ -175,6 +176,7 @@ function hitMob(m, raw, dirv, crit, basic) {
   if (crit && maskHas('critStun') && !m.def.boss) m.stun = Math.max(m.stun, MASKS[p.mask].critStun);
   if (maskHas('venom') && m.hp > 0) venomMob(m, raw);
   if (basic && p.cls === 'garak') { p.combo = Math.min(4, p.combo + 1); p.comboT = 6000; hudDirty = true; }
+  if (basic && p.buffs.pangut > 0) { const hx = m.x, hy = m.y; later(60, () => hitTiles([[hx + 1, hy], [hx - 1, hy], [hx, hy + 1], [hx, hy - 1]], 0.45)); }
   if (m.hp <= 0) killMob(m);
 }
 function killMob(m) {
@@ -192,7 +194,7 @@ function killMob(m) {
   best[m.type] = (best[m.type] || 0) + 1;
   if (first) log('요괴록에 올랐다: ' + def.name, 'sys');
   else if (BEST_TIERS.indexOf(best[m.type]) > 0) { log('요괴록이 채워졌다: ' + def.name + ' (' + best[m.type] + '마리)', 'sys'); if (best[m.type] === BEST_TIERS[2]) recalc(); }
-  const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = (zodiacHour() ? 1.5 : 1) * (blessed('luck') ? 1.2 : 1) * (termIdx() === 0 && def.night ? 1.5 : 1);
+  const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = (zodiacHour() ? 1.5 : 1) * (blessed('luck') ? 1.2 : 1) * (termIdx() === 0 && def.night ? 1.5 : 1) * (maskHas('luck') ? MASKS[p.mask].luck : 1);
   const gold = Math.round(ri(def.gold[0], def.gold[1]) * (1 + (maskHas('gold') ? MASKS[p.mask].gold : 0)) * (blessed('gold') ? 1.25 : 1));
   items.push({ x: m.x, y: m.y, type: 'coin', amt: gold + Math.round((m.stolen || 0) * 1.5), t: 0 });
   const L = def.loot;

@@ -160,7 +160,7 @@ function stepLine(id) {
 function questText() {
   for (const id of QUEST_ORDER) if (QUESTS[id].main && Q.active[id]) return stepLine(id);
   for (const id of QUEST_ORDER) if (QUESTS[id].main && qAvail(id)) return gwa(NPCS[QUESTS[id].giver].name) + ' 이야기하기';
-  return '고을 ' + shardCount() + '곳의 탈을 벗겼다 · 다음 고을은 준비 중';
+  return flags.ending ? '이야기를 마쳤다 · 세상은 이어진다' : '고을 ' + shardCount() + '곳의 탈을 벗겼다';
 }
 function pinText() {
   if (inv.pin == null) return '';
@@ -273,6 +273,7 @@ function bossScene(id, again, x, y) {
   const B = CUR.boss, npcId = id + 'N', def = NPCS[npcId];
   const stand = () => { if (!occ.get(K(B.x, B.y))) npcs.push(ent({ kind: 'npc', id: npcId, name: def.name, spr: SPR[def.spr], x: B.x, y: B.y, home: null, roam: 0, think: 0 })); Snd.setMood(CUR.cave ? 'cave' : isNight() ? 'night' : 'field'); };
   if (again) { say(def.name, [BOSSTXT[id].again], stand); return; }
+  if (BOSSTXT[id].after) { say('', BOSSTXT[id].scene, () => { flags[B.flag] = 1; BOSSTXT[id].after(stand); storyEvent('flag', B.flag); saveSoon(); }); return; }
   say('', BOSSTXT[id].scene, () => { giveMask(id); stand(); storyEvent('flag', B.flag); saveSoon(); });
 }
 

@@ -86,8 +86,8 @@ const blessed = (k) => flags.blessDay === dayNo && flags.bless === k;
 
 /* ----- 길동무 ----- */
 const PALS = {
-  ttuk: { name: '뚝이', cd: 2200, mult: 0.35, desc: '씨름에 지고 따라붙은 새끼 도깨비. 곁에 붙은 요괴를 방망이로 때리고, 두 칸 안에 떨어진 것을 주워 온다.' },
-  hawk: { name: '보라매', cd: 4200, mult: 0.9, desc: '돌쇠가 길들인 매. 여섯 칸 안에서 덤비는 요괴를 덮친다. 데리고 있으면 급소가 3% 더 잘 보인다.' }
+  ttuk: { name: '뚝이', spr: 'ttuk', cd: 2200, mult: 0.35, range: 1, desc: '씨름에 지고 따라붙은 새끼 도깨비. 곁에 붙은 요괴를 방망이로 때리고, 두 칸 안에 떨어진 것을 주워 온다.' },
+  hawk: { name: '보라매', cd: 4200, mult: 0.9, range: 6, crit: 3, desc: '돌쇠가 길들인 매. 여섯 칸 안에서 덤비는 요괴를 덮친다. 데리고 있으면 급소가 3% 더 잘 보인다.' }
 };
 const PAL_MAX = 20;
 const palLv = (n) => Math.min(PAL_MAX, 1 + Math.floor(Math.sqrt((n || 0) / 8)));
