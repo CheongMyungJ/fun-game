@@ -53,19 +53,19 @@ RECIPES.push(
 SHOPS.hunter = { gear: ['W8', 'h6', 'c7', 'f5'], use: ['herb', 'rice', 'jerky'] };
 
 Object.assign(MOBS, {
-  wolf: { name: '늑대', spr: 'wolf', lv: 16, hp: 270, atk: [20, 27], def: 5, exp: 120, gold: [16, 26], speed: 210, atkCd: 1000, sight: 4, h: 13, ai: 'swarm', col: ['#a3a8ad', '#6c7280', '#f4efe3'],
+  wolf: { name: '늑대', spr: 'wolf', lv: 16, hp: 380, atk: [16, 22], def: 5, exp: 160, gold: [16, 26], speed: 210, atkCd: 1000, sight: 4, h: 13, ai: 'swarm', col: ['#a3a8ad', '#6c7280', '#f4efe3'],
     loot: { mats: [['pelt', 0.4], ['stone', 0.1]], gear: [['f6', 0.006], ['W9', 0.005]], use: [['jerky', 0.06]] },
     lore: ['범바위골의 늑대. 빠르고, 하나를 건드리면 무리가 다 온다.', '가죽을 남긴다. 좁은 길목에 서서 한 마리씩 상대하면 수월하다.', '산군이 탈을 쓴 뒤로 겁 없이 사냥막까지 내려온다.'] },
-  boar: { name: '멧돼지', spr: 'boar', lv: 17, hp: 380, atk: [24, 31], def: 6, exp: 150, gold: [18, 30], speed: 300, atkCd: 1300, sight: 4, h: 13, ai: 'charge', col: ['#ad7842', '#7a522d', '#f4efe3'],
+  boar: { name: '멧돼지', spr: 'boar', lv: 17, hp: 520, atk: [24, 31], def: 6, exp: 200, gold: [18, 30], speed: 300, atkCd: 1300, sight: 4, h: 13, ai: 'charge', col: ['#ad7842', '#7a522d', '#f4efe3'],
     loot: { mats: [['tusk', 0.4], ['stone', 0.1]], gear: [['h7', 0.006], ['a10', 0.006]], use: [['jerky', 0.1]] },
     lore: ['성질 급한 멧돼지. 곧게 들이받는다.', '바닥이 붉어지면 옆으로 한 칸 비키면 된다. 들이받은 뒤에는 잠깐 멍해진다.', '엄니로 좋은 투구를 만든다.'] },
-  chang: { name: '창귀', spr: 'chang', lv: 18, hp: 260, atk: [24, 32], def: 4, exp: 160, gold: [20, 32], speed: 330, atkCd: 1500, sight: 6, h: 24, float: true, ai: 'spit', human: true, glow: '200,230,210', col: ['#f4efe3', '#a9c4b4', '#d8503f'],
+  chang: { name: '창귀', spr: 'chang', lv: 18, hp: 380, atk: [24, 32], def: 4, exp: 210, gold: [20, 32], speed: 330, atkCd: 1500, sight: 6, h: 24, float: true, ai: 'spit', human: true, glow: '200,230,210', col: ['#f4efe3', '#a9c4b4', '#d8503f'],
     loot: { mats: [['thread', 0.4], ['stone', 0.12]], gear: [['a8', 0.0025], ['c8', 0.005]], mask: ['chang', 0.0025] },
     lore: ['범에게 잡아먹힌 넋. 범의 길잡이 노릇을 한다.', '멀리서 곡소리를 쏜다. 곧게 서 있지 말 것.', '산군이 풀려나면 이들도 저승길을 찾을 것이다.'] },
-  jangsan: { name: '장산범', spr: 'jangsan', lv: 20, hp: 1500, atk: [33, 43], def: 8, exp: 800, gold: [120, 180], speed: 230, atkCd: 1000, sight: 7, h: 26, big: true, elite: true, col: ['#f4efe3', '#cdc5b6', '#d8503f'],
+  jangsan: { name: '장산범', spr: 'jangsan', lv: 20, hp: 3600, atk: [40, 52], def: 8, exp: 1500, gold: [120, 180], speed: 230, atkCd: 1000, sight: 7, h: 26, big: true, elite: true, col: ['#f4efe3', '#cdc5b6', '#d8503f'],
     loot: { mats: [['mane', 1], ['thread', 1], ['stone', 1]], gear: [['W10', 0.06], ['c9', 0.05], ['a8', 0.06], ['W9', 0.3]] },
     lore: ['희고 긴 털의 짐승. 사람 목소리를 흉내 내어 꾀어낸다.', '흰 갈기를 반드시 남긴다.', '인시, 범의 시간에 가장 사납다.'] },
-  tiger: { name: '탈 쓴 산군', spr: 'tiger', lv: 22, hp: 11000, atk: [46, 60], def: 9, exp: 4500, gold: [900, 1200], speed: 240, atkCd: 1100, sight: 99, h: 28, big: true, boss: 'tiger', col: ['#f08a3c', '#1c1728', '#f4efe3'],
+  tiger: { name: '탈 쓴 산군', spr: 'tiger', lv: 22, hp: 19000, atk: [58, 74], def: 9, exp: 6500, gold: [900, 1200], speed: 240, atkCd: 1100, sight: 99, h: 28, big: true, boss: 'tiger', col: ['#f08a3c', '#1c1728', '#f4efe3'],
     loot: { mats: [['tigerm', 1], ['mane', 1], ['stone', 1]], gear: [['W11', 0.08], ['a9', 0.08], ['W10', 0.15], ['c9', 0.12], ['W9', 0.5]] },
     lore: ['범 고을의 지킴이, 산군. 산의 임금.', '멀리서 덮치고, 울부짖어 땅을 울린다.', '탈이 벗겨지면 담배 피우던 시절 이야기를 들려준다.'] }
 });

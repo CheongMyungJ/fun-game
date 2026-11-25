@@ -263,7 +263,7 @@ const Snd = (function () {
     bolt: () => { tone('sine', 880, 1320, 0.1, 0.22); hiss(2000, 3500, 0.08, 0.2, 1.5); },
     hawk: () => { tone('sawtooth', 1800, 1200, 0.18, 0.12); tone('sawtooth', 1900, 1000, 0.25, 0.1, 0.2); }
   };
-  function sfx(name, arg) { if (ac && !muted && ac.state === 'running') FX[name](arg); }
+  function sfx(name, arg) { if (ac && !muted && ac.state === 'running' && FX[name]) FX[name](arg); }
   function setMuted(v) {
     muted = v;
     try { localStorage.setItem('hmr-mute', v ? '1' : '0'); } catch (e) { /* 저장 못 해도 이번 판에는 적용된다 */ }

@@ -72,3 +72,32 @@ function drawBridge(g, ox, oy) {
   g.fillStyle = '#6a4526'; g.fillRect(ox, oy, 2, 16); g.fillRect(ox + 14, oy, 2, 16);
   g.fillStyle = '#946538'; g.fillRect(ox, oy, 1, 16); g.fillRect(ox + 14, oy, 1, 16);
 }
+
+/* ----- 새 바닥: 얼음, 진흙, 벼랑, 굴 구멍 ----- */
+function drawIce(g, ox, oy, r) {
+  g.fillStyle = '#cfe8f6'; g.fillRect(ox, oy, 16, 16);
+  for (let i = 0; i < 3; i++) { g.fillStyle = '#b3d6ec'; g.fillRect(ox + (r() * 13 | 0), oy + (r() * 15 | 0), 3, 1); }
+  for (let i = 0; i < 2; i++) { const x = ox + 1 + (r() * 11 | 0), y = oy + 1 + (r() * 12 | 0); g.fillStyle = '#ffffff'; g.fillRect(x, y + 1, 1, 1); g.fillRect(x + 1, y, 2, 1); }
+}
+function drawMud(g, ox, oy, r, frame) {
+  g.fillStyle = '#5c4a36'; g.fillRect(ox, oy, 16, 16);
+  for (let i = 0; i < 5; i++) { g.fillStyle = '#4a3b2b'; g.fillRect(ox + (r() * 14 | 0), oy + (r() * 15 | 0), 3, 1); }
+  for (let i = 0; i < 3; i++) { g.fillStyle = '#75624a'; g.fillRect(ox + (r() * 14 | 0), oy + (r() * 15 | 0), 2, 1); }
+  const bx = ox + 3 + (r() * 9 | 0), by = oy + 3 + (r() * 9 | 0);
+  g.fillStyle = '#3a2e22'; g.fillRect(bx, by, frame ? 3 : 2, 2); g.fillStyle = '#8a7658'; g.fillRect(bx, by, 1, 1);
+  if (r() < 0.4) { g.fillStyle = '#5f6e30'; g.fillRect(ox + (r() * 13 | 0), oy + (r() * 14 | 0), 2, 1); }
+}
+function drawCliff(g, x, y, ox, oy, r) {
+  const snow = !!CUR.snow, top = snow ? '#eef4f8' : '#8d857a';
+  g.fillStyle = '#5f574e'; g.fillRect(ox, oy, 16, 16);
+  g.fillStyle = top; g.fillRect(ox, oy, 16, 4); g.fillStyle = snow ? '#cfdde6' : '#a39a8c'; g.fillRect(ox, oy + 3, 16, 1);
+  g.fillStyle = '#4a433c'; g.fillRect(ox, oy + 9, 16, 1); g.fillRect(ox, oy + 15, 16, 1);
+  const off = (x * 5 + y * 3) % 8;
+  g.fillRect(ox + off, oy + 5, 1, 4); g.fillRect(ox + (off + 9) % 16, oy + 5, 1, 4); g.fillRect(ox + (off + 4) % 16, oy + 10, 1, 5); g.fillRect(ox + (off + 12) % 16, oy + 10, 1, 5);
+  for (let i = 0; i < 3; i++) { g.fillStyle = '#756c61'; g.fillRect(ox + (r() * 14 | 0), oy + 5 + (r() * 9 | 0), 2, 1); }
+}
+function drawHole(g, ox, oy) {
+  g.fillStyle = '#6a5238'; g.fillRect(ox + 2, oy + 4, 12, 9); g.fillRect(ox + 4, oy + 3, 8, 11);
+  g.fillStyle = '#1c1728'; g.fillRect(ox + 4, oy + 5, 8, 7); g.fillRect(ox + 5, oy + 4, 6, 9);
+  g.fillStyle = '#3a2b3a'; g.fillRect(ox + 5, oy + 5, 3, 1); g.fillStyle = '#8f7350'; g.fillRect(ox + 3, oy + 4, 2, 1); g.fillRect(ox + 11, oy + 12, 2, 1);
+}

@@ -35,7 +35,7 @@ MAPDEFS.yeol = {
 };
 MAPDEFS.solme.portals.push({ x: 32, y: 6, to: 'yeol', tx: 10, ty: 12, dir: 'up', deco: 'gate', need: 'shard12', deny: '서낭나무 뒤로 희미한 문이 어른거린다. 조각이 다 모여야 열릴 것 같다.' });
 MAPDEFS.solme.npcs.push(['nabiT', 31, 8]);
-MOBS.nabi = { id: 'nabi', name: '어둑시니에 물든 나비', spr: 'cat', lv: 70, hp: 48000, atk: [150, 190], def: 26, exp: 60000, gold: [5000, 6000], speed: 230, atkCd: 1000, sight: 99, h: 28, big: true, boss: 'nabi', glow: '170,130,230', col: ['#5f4290', '#1c1728', '#f2c443'],
+MOBS.nabi = { id: 'nabi', name: '어둑시니에 물든 나비', spr: 'cat', lv: 70, hp: 120000, atk: [250, 320], def: 26, exp: 60000, gold: [5000, 6000], speed: 230, atkCd: 1000, sight: 99, h: 28, big: true, boss: 'nabi', glow: '170,130,230', col: ['#5f4290', '#1c1728', '#f2c443'],
   loot: { mats: [['stone', 1], ['token', 1]], gear: [['W47', 0.3], ['a12c', 0.3]] },
   lore: ['열두 자리에 들지 못한 열세 번째 짐승, 고양이. 사람들은 나비라 불렀다.', '밤의 가장자리에서 어둑시니의 속삭임을 오래 들었다.', '탈을 씌운 것은 미워서가 아니었다. 자리가 갖고 싶었을 뿐이다.'] };
 BOSS.nabi = bossOf({ calls: [[0.78, 'shade', 3, '어둑시니가 나비의 그림자에서 떨어져 나온다!'], [0.55, 'darkling', 2, '그림자가 일어선다!'], [0.3, 'shade', 4, '어둠이 쏟아진다!']],

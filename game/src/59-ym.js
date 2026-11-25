@@ -104,7 +104,7 @@ const SEASON_EV = {
 const followCache = {};
 function followDef(def) {
   const L = Math.max(def.lv, p.lv), key = def.id + ':' + L;
-  if (!followCache[key]) followCache[key] = Object.assign({}, def, { lv: L, hp: Math.round(17 * L * 3.2), atk: [Math.round(1.3 * L * 1.2), Math.round(1.75 * L * 1.2)], def: Math.round(L / 3),
-    exp: Math.round((0.45 * L * L + 5) * 3.5), gold: [L * 3, L * 5] });
+  if (!followCache[key]) followCache[key] = Object.assign({}, def, { lv: L, hp: Math.round(32 * L * 3.2), atk: [Math.round(1.4 * L * 1.3), Math.round(1.85 * L * 1.3)], def: Math.round(L / 3),
+    exp: Math.round((0.56 * L * L + 6) * 4.5), gold: [L * 3, L * 5] });
   return followCache[key];
 }

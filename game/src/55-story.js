@@ -98,6 +98,7 @@ function stepMet(step, st) {
   if (step.kill) return st.n >= step.n;
   if (step.have) return (step.use ? inv.use[step.have] || 0 : inv.mats[step.have] || 0) >= step.n;
   if (step.flag) return !!flags[step.flag];
+  if (step.count) return (flags[step.count] || 0) >= step.n;
   if (step.reach) return st.n > 0;
   return false;
 }
@@ -156,7 +157,8 @@ function stepLine(id) {
   let n = '';
   if (s.kill) n = ' ' + st.n + '/' + s.n;
   else if (s.have) n = ' ' + Math.min(s.n, (s.use ? inv.use[s.have] : inv.mats[s.have]) || 0) + '/' + s.n;
-  return s.t + n + (s.where ? ' · ' + s.where : '');
+  else if (s.count) n = ' ' + Math.min(s.n, flags[s.count] || 0) + '/' + s.n;
+  return (typeof s.t === 'function' ? s.t() : s.t) + n + (s.where ? ' · ' + s.where : '');
 }
 function questText() {
   for (const id of QUEST_ORDER) if (QUESTS[id].main && Q.active[id]) return stepLine(id);
@@ -195,7 +197,7 @@ function npcTalk(n) {
   }
   for (const qid in Q.active) {          // 찾아가 말하는 단계
     const q = QUESTS[qid], st = Q.active[qid], s = q.steps[st.step];
-    if (s && s.talk === id) { say(name, s.lines, () => { st.step++; st.n = 0; qCheck(qid); }); return; }
+    if (s && s.talk === id) { if (s.cond && !s.cond()) { say(name, s.fail); return; } say(name, s.lines, () => { st.step++; st.n = 0; qCheck(qid); }); return; }
   }
   if (id === 'granny' && !p.cls && Q.active.m4) {
     if (p.lv >= 5) chooseClass(); else say(name, ['아직 다섯 고개를 넘지 못했구나. 지금은 ' + p.lv + '레벨이다. 5레벨이 되거든 오너라.']);
@@ -205,6 +207,7 @@ function npcTalk(n) {
     const q = QUESTS[qid];
     if (q.giver === id && qAvail(qid)) { say(name, q.offer, () => qStart(qid)); return; }
   }
+  if (gigTalk(n)) return;
   const T = TALK[id];
   if (T) T(n);
 }

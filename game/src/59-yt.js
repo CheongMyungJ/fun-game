@@ -5,7 +5,8 @@ function tale(T) {
   TALES.push(T);
   const nid = 't_' + T.id, qid = 'tale_' + T.id, M = MAPDEFS[T.map];
   NPCS[nid] = { name: T.who, spr: T.spr };
-  M.npcs.push([nid, T.x, T.y]);
+  const ts = M.taleSpot || [T.x, T.y];
+  M.npcs.push([nid, ts[0], ts[1]]);
   const step = T.kill ? { kill: T.kill[0], n: T.kill[1], t: MOBS[T.kill[0]].name + ' 물리치기', where: M.name }
     : { have: T.have[0], n: T.have[1], use: !!T.have[2], t: (T.have[2] ? USES : MATS)[T.have[0]].name + ' 모으기', where: T.where || M.name };
   QUESTS[qid] = { name: '설화 · ' + T.name, tale: T.id, giver: nid, after: T.after, offer: T.intro, steps: [step], back: nid, take: !!T.have && !T.have[2],

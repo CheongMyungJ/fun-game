@@ -164,6 +164,7 @@ function rollHit(mult) {
 }
 function hitMob(m, raw, dirv, crit, basic) {
   if (!m || m.hp <= 0) return;
+  if (m.def.peace) { if (time - (m.baaT || 0) > 700) { m.baaT = time; floatText(m.fx * TS + 8, m.fy * TS - 10, '매애!', '#ffffff'); } return; }
   if (maskHas('bane') && (m.def.float || m.def.night)) raw *= 1 + MASKS[p.mask].bane;
   if (maskHas('first') && m.hp >= m.mhp) raw *= 1 + MASKS[p.mask].first;
   const dmg = Math.max(1, Math.round(raw - m.def.def));
@@ -191,13 +192,14 @@ function killMob(m) {
   burst(cx, cy - 2, 0, 0, def.big ? 24 : 12, def.col, 1.1);
   Snd.sfx('kill');
   if (def.ai === 'boom') { const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([m.x + dx, m.y + dy]); telegraph(t, 800, Math.round(ri(def.atk[0], def.atk[1]) * 1.4)); }
+  if (def.catch) { log(eul(def.name) + ' 붙잡았다.', 'loot'); if (def.exp) gainExp(def.exp); storyEvent('kill', m.type); return; }
   if (m.summoned) return;
   stats.kills++;
   const first = !best[m.type];
   best[m.type] = (best[m.type] || 0) + 1;
   if (first) log('요괴록에 올랐다: ' + def.name, 'sys');
   else if (BEST_TIERS.indexOf(best[m.type]) > 0) { log('요괴록이 채워졌다: ' + def.name + ' (' + best[m.type] + '마리)', 'sys'); if (best[m.type] === BEST_TIERS[2]) recalc(); }
-  const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = (zodiacHour() ? 1.5 : 1) * (blessed('luck') ? 1.2 : 1) * (termIdx() === 0 && def.night ? 1.5 : 1) * (maskHas('luck') ? MASKS[p.mask].luck : 1);
+  const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = diff().gain * (zodiacHour() ? 1.5 : 1) * (blessed('luck') ? 1.2 : 1) * (termIdx() === 0 && def.night ? 1.5 : 1) * (maskHas('luck') ? MASKS[p.mask].luck : 1);
   const gold = Math.round(ri(def.gold[0], def.gold[1]) * (1 + (maskHas('gold') ? MASKS[p.mask].gold : 0)) * (blessed('gold') ? 1.25 : 1));
   items.push({ x: m.x, y: m.y, type: 'coin', amt: gold + Math.round((m.stolen || 0) * 1.5), t: 0 });
   const L = def.loot;
@@ -209,7 +211,7 @@ function killMob(m) {
   });
   if (L.mask && inv.masks.indexOf(L.mask[0]) < 0 && rand() < L.mask[1] * boost) { dropNear(m, { type: 'mask', mask: L.mask[0] }); Snd.sfx('drop'); }
   log(eul(def.name) + ' 물리쳤다.', '');
-  gainExp(Math.max(1, Math.round(def.exp * low)));
+  gainExp(Math.max(1, Math.round(def.exp * low * diff().gain)));
   storyEvent('kill', m.type); palKill();
   if (def.boss) bossDown(m);
 }
@@ -241,7 +243,7 @@ function hurtPlayer(raw, d, src) {
     if (src.kind === 'mob' && src.hp > 0) { const h = rollHit(2.4); src.stun = Math.max(src.stun, src.def.boss ? 500 : 1200); hitMob(src, h[0], [-d[0], -d[1]], h[1]); }
     return;
   }
-  let dmg = Math.max(1, raw - p.def);
+  let dmg = Math.max(1, Math.round(raw * defCut() * diff().hurt)); gigHurt();
   if (p.buffs.guard > 0) dmg = Math.max(1, Math.round(dmg * 0.7));
   if (maskHas('ward')) dmg = Math.max(1, Math.round(dmg * (1 - MASKS[p.mask].ward)));
   p.hp -= dmg; p.flash = 140; p.lastHit = time; p.idleT = 0; shake = 160; shakeAmp = 3; hudDirty = true;
@@ -444,7 +446,7 @@ function usePotion(auto) {
   }
   const bk = u.buff ? 'food_' + u.buff.k : '', wantBuff = u.buff && !(p.buffs[bk] > 0);
   if (p.hp >= p.mhp && !wantBuff && !(p.poison > 0 && (id === 'herb' || id === 'tonic'))) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
-  inv.use[id]--; p.potCd = 1200;
+  inv.use[id]--; p.potCd = p.potMax = 2000 + Math.min(60, u.pct) * 80;
   if (p.poison > 0 && (id === 'herb' || id === 'tonic')) { p.poison = 0; log('독이 풀렸다.', 'loot'); }
   if (u.buff) { p.buffs[bk] = u.buff.ms; recalc(); log(u.name + ' 기운이 돈다. 한동안 ' + u.buff.txt + '.', 'loot'); }
   const heal = Math.min(healOf(id), p.mhp - p.hp); p.hp += heal; hudDirty = true;
@@ -584,6 +586,7 @@ function interact() {
   else if (act === 'home') homeUse();
   else if (act === 'travel') travelMenu(look);
   else if (act === 'plot') plotUse(look[3]);
+  else if (act === 'gig') spotUse(look[3]);
   else say(look[0], look[1]);
   return true;
 }

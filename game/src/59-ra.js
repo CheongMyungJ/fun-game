@@ -3,8 +3,8 @@
 region({
   n: 10, id: 'sae', lv: 53, zodiac: 9, name: '새벽재', sub: '닭의 고을', arena: '홰나무 꼭대기',
   theme: { grass: { base: '#b89a7a', dark: '#a3876a', light: '#dcc2a0', deep: '#7a624a' }, tint: 'rgba(255,140,90,.12)', shade: 0.16, weather: 'wind', music: 'dawn' },
-  field: { seed: 10710, village: 'n', gate: 's', water: 'none', patch: ';', dense: 0.45, leafy: 0.3 }, wall: 'R', pillar: 'S',
-  from: { map: 'jae1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief9', 'm9e'],
+  field: { type: 'ridge', seed: 10710, village: 'n', gate: 's', water: 'none', patch: ';', dense: 0.3, leafy: 0.3 }, wall: 'R', pillar: 'S',
+  prev: ['chief9', 'm9e'],
   deny: '숲 끝의 길을 잔나비 떼가 막고 깔깔댄다. 재주꾼이 돌아와야 비켜 주겠다.', gateDeny: '홰나무 위가 조용하다. 닭이 울지 않는다. 종지기가 아직은 오르지 말라고 했다.',
   col: ['#ffe9a0', '#f08a3c', '#9a2e2c'], wpre: ['새벽재', '지네 껍질', '왕지네', '금계의'],
   armor: { h: ['새벽 두건', '부엉이 깃 갓'], c: ['종지기 두루마기', '지네 껍질 갑옷', '새벽빛 도포'], f: ['이슬 신', '깃털 신'], a: ['부엉이 눈 노리개', '왕지네 독니', '금계의 볏'], set: '새벽 한 벌' },
@@ -35,8 +35,8 @@ region({
 region({
   n: 11, id: 'kka', lv: 58, zodiac: 10, name: '까막나루', sub: '개의 고을', arena: '저승길 나루터',
   theme: { grass: { base: '#5f7a72', dark: '#4f6a62', light: '#86a69a', deep: '#3a524c' }, water: { base: '#2f4a5e', dark: '#243a4c', light: '#5f8fa0', foam: '#4a7080' }, shade: 0.5, tint: 'rgba(30,40,80,.14)', weather: 'fog', music: 'night' },
-  field: { seed: 11811, village: 's', gate: 'n', water: 'river', dense: 0.5, leafy: 0.4 }, wall: 'R', pillar: 'L',
-  from: { map: 'sae1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief10', 'm10e'],
+  field: { type: 'harbor', seed: 11811, village: 's', gate: 'n', water: 'river', dense: 0.5, leafy: 0.4 }, wall: 'R', pillar: 'L',
+  prev: ['chief10', 'm10e'],
   deny: '고개 아래가 칠흑 같다. 날이 밝아야 내려갈 수 있겠다.', gateDeny: '나루터에서 개 짖는 소리가 끊이지 않는다. 뱃사공이 아직은 가지 말라고 했다.',
   col: ['#cfe0ff', '#6c7280', '#22386b'], wpre: ['까막나루', '까마귀 깃', '불가사리', '삽살의'],
   armor: { h: ['사공 삿갓', '까마귀 깃 갓'], c: ['사공 도롱이', '쇠비늘 갑옷', '달그림자 도포'], f: ['나루 짚신', '쇠굽 신'], a: ['야광 구슬', '불가사리 쇳조각', '삽살의 방울'], set: '사공 한 벌' },
@@ -67,8 +67,8 @@ region({
 region({
   n: 12, id: 'bok', lv: 63, zodiac: 11, name: '복고개', sub: '돼지의 고을', arena: '복돼지의 곳간',
   theme: { grass: { base: '#a8b060', dark: '#939a50', light: '#c9d07a', deep: '#6f7638' }, tint: 'rgba(255,180,80,.08)', weather: 'firefly', music: 'market' },
-  field: { seed: 12912, village: 'n', gate: 's', water: 'lake', patch: '%', dense: 0.4, leafy: 0.6 }, wall: 'O', pillar: 'K',
-  from: { map: 'kka1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief11', 'm11e'],
+  field: { type: 'town', seed: 12912, village: 'n', gate: 's', water: 'lake', patch: '%', dense: 0.15, leafy: 0.6 }, wall: 'O', pillar: 'K',
+  prev: ['chief11', 'm11e'],
   deny: '강 건너 길에 귀신이 줄을 서 있다. 삽살개가 짖어야 비키겠다.', gateDeny: '곳간에서 꿀꿀대는 소리와 엽전 쏟아지는 소리가 난다. 장터 행수가 아직은 가지 말라고 했다.',
   col: ['#fff1a8', '#f2c443', '#9a2e2c'], wpre: ['복고개', '금빛', '금두꺼비', '복돼지의'],
   armor: { h: ['장돌뱅이 갓', '금테 갓'], c: ['장터 두루마기', '금실 배자', '복 도포'], f: ['장돌뱅이 신', '금실 신'], a: ['복주머니', '금두꺼비 눈', '복돼지의 코'], set: '장터 한 벌' },

@@ -89,7 +89,7 @@ function slotsUpdate() {
     if (b._cd !== f) { b._cd = f; b.style.setProperty('--cd', f); }
     if (b._off !== off) { b._off = off; b.classList.toggle('off', off); }
   });
-  const pf = (p.potCd / 1200).toFixed(2), poff = !(inv.use[p.potion] > 0);
+  const pf = (p.potCd / (p.potMax || 3000)).toFixed(2), poff = !(inv.use[p.potion] > 0);
   if (potBtn._cd !== pf) { potBtn._cd = pf; potBtn.style.setProperty('--cd', pf); }
   if (potBtn._off !== poff) { potBtn._off = poff; potBtn.classList.toggle('off', poff); }
 }
@@ -154,7 +154,7 @@ function tickDialog(dt) {
 /* ----- 창 ----- */
 const win = { open: false, kind: '', tab: 0, acts: [], sel: 0, at: 0, filter: 'all', note: '' };
 let titleOpen = true;
-const busy = () => dlg.open || win.open || titleOpen || ssi.on || yut.on;
+const busy = () => dlg.open || win.open || titleOpen || ssi.on || yut.on || !!gig.mem;
 const MENU_TABS = ['차림', '기술', '탈', '의뢰', '요괴록', '지도', '설정'], SHOP_TABS = ['사기', '만들기', '벼리기', '팔기'];
 const FILTERS = [['all', '전부'], ['w', '무기'], ['h', '머리'], ['c', '옷'], ['f', '신'], ['a', '노리개']];
 function iconBox(src, g) {
@@ -236,6 +236,7 @@ function rowsSettings() {
   return [
     { title: '소리', sub: Snd.isMuted() ? '꺼짐' : '켜짐', acts: [{ label: Snd.isMuted() ? '켜기' : '끄기', act: () => { Snd.toggle(); sndLabel(); } }] },
     { title: '위태로울 때 알아서 먹기', sub: '체력이 삼분의 일 아래로 떨어지면 빠른 칸의 것을 먹는다', acts: [{ label: settings.autoHerb ? '끄기' : '켜기', act: () => { settings.autoHerb = !settings.autoHerb; } }], on: settings.autoHerb },
+    { title: '맵기 · ' + diff().n, sub: ['요괴가 덜 아프게 치고 덜 버틴다', '알맞게 맞춘 세기', '요괴가 더 아프게 치고 더 버틴다. 경험과 떨어뜨리는 것이 조금 는다'][settings.diff], acts: DIFF.map((d, i) => ({ label: d.n, dis: settings.diff === i, act: () => { settings.diff = i; saveSoon(); } })) },
     { title: '지금 저장', sub: cloudNote(), acts: [{ label: '저장', act: () => { saveGame(true); win.note = '저장했다.'; } }] },
     { title: '저장 내보내기', sub: '긴 글자를 베껴 두었다가 다른 기기에서 가져올 수 있다', acts: [{ label: '보기', act: () => { win.note = 'export'; } }] },
     { title: '저장 가져오기', sub: '내보낸 글자를 붙여 넣는다. 지금 진행은 덮어쓴다', acts: [{ label: '열기', act: () => { win.note = 'import'; } }] },
@@ -334,7 +335,7 @@ function renderWin() {
       const mc = document.createElement('span'), ml = document.createElement('small'); mc.className = 'eq'; mc.appendChild(iconBox(p.mask && SPR.mask[p.mask], p.mask ? MASKS[p.mask].g : 0)); ml.textContent = '탈'; mc.appendChild(ml); node.appendChild(mc);
       const st = document.createElement('div'); st.className = 'eq-st';
       const sets = Object.keys(p.sets || {}).filter((k) => p.sets[k] >= 2).map((k) => SETS[k].name + ' ' + p.sets[k] + '점');
-      st.textContent = '공격 ' + p.atk[0] + '~' + p.atk[1] + ' · 급소 ' + Math.round(p.critP * 100) + '% · 방어 ' + p.def + '\n체력 ' + p.mhp + ' · 기력 ' + p.mmp + (sets.length ? '\n' + sets.join(', ') : '');
+      st.textContent = '공격 ' + p.atk[0] + '~' + p.atk[1] + ' · 급소 ' + Math.round(p.critP * 100) + '% · 방어 ' + p.def + ' (피해 -' + Math.round((1 - defCut()) * 100) + '%)\n체력 ' + p.mhp + ' · 기력 ' + p.mmp + (sets.length ? '\n' + sets.join(', ') : '');
       node.appendChild(st);
     } else if (r.slots) {
       node = document.createElement('div'); node.className = 'eqs';

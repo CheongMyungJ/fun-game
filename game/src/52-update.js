@@ -36,7 +36,14 @@ function tryStep(dir) {
     if (time - lastDeny > 2500) { lastDeny = time; say(CUR.name, [why]); }
     return;
   }
-  if (startMove(p, dir, Math.round(p.moveMs * (p.chill > 0 ? 1.5 : 1)))) p.idleT = 0;
+  const mud = !CUR.cave && (MAP[p.y][p.x] === 'u' || (MAP[ny] && MAP[ny][nx] === 'u'));
+  if (startMove(p, dir, Math.round(p.moveMs * (p.chill > 0 ? 1.5 : 1) * (mud ? 1.7 : 1) * gigSpeed()))) { p.idleT = 0; if (mud && time - lastMud > 600) { lastMud = time; Snd.sfx('splash'); } }
+}
+let lastMud = 0;
+/* 얼음 위에서는 막힐 때까지 미끄러진다 */
+function slideOn() {
+  if (CUR.cave || p.dead || fade.mode || p.moving || MAP[p.y][p.x] !== 'i') return;
+  if (startMove(p, p.dir, 85)) { if (time - lastMud > 300) { lastMud = time; Snd.sfx('slide'); } }
 }
 function respawn() {
   const H = MAPDEFS[p.home] && MAPDEFS[p.home].respawn ? MAPDEFS[p.home] : MAPDEFS.solme, lost = Math.floor(p.gold * 0.08);
@@ -65,7 +72,7 @@ function updatePlayer(dt) {
     p.stormAcc += dt;
     if (p.stormAcc >= 300) { p.stormAcc -= 300; fx.push({ type: 'spin', e: p, t: 0, d: 300, trail: trailOf() }); Snd.sfx('swing'); hitTiles(around(1), 0.8); }
   }
-  if (tickMove(p, dt)) onArrive();
+  if (tickMove(p, dt)) { onArrive(); gigArrive(); slideOn(); }
   const busyNow = busy() || !!fade.mode;
   if (!p.moving && !busyNow) {
     const d = tapDir || currentDir();
@@ -151,7 +158,7 @@ function update(dt) {
   if (sijin() !== wasHour) { wasHour = sijin(); if (zodiacHour()) log(ANIMALS[wasHour] + '의 시간이다. 이 고을 요괴가 사나워지고, 귀한 것이 더 잘 나온다.', 'sys'); }
   tickFade(dt);
   if (dlg.open) tickDialog(dt);
-  updatePlayer(dt); updateStatus(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateYut(dt); updateLife(dt);
+  updatePlayer(dt); updateStatus(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateYut(dt); updateLife(dt); gigTick(dt);
   npcs.forEach((n) => updateNpc(n, dt));
   if (!busy() && !fade.mode) {
     for (let i = mobs.length - 1; i >= 0; i--) updateMob(mobs[i], dt);

@@ -3,7 +3,7 @@
 region({
   n: 4, id: 'dal', lv: 23, zodiac: 3, name: '달맞이 언덕', sub: '토끼의 고을', arena: '계수나무 아래',
   theme: { grass: { base: '#7f9a8a', dark: '#6c8878', light: '#b7d2c0', deep: '#4f6c62' }, rice: ['#b9c4b0', '#8f9c88', '#e9efe0', '#ffffff'], shade: 0.34, tint: 'rgba(96,80,170,.10)', weather: 'firefly', music: 'moon' },
-  field: { seed: 4104, village: 'n', gate: 's', water: 'none', patch: '"', dense: 0.45, leafy: 0.5 }, wall: 'T', pillar: 'P',
+  field: { type: 'terrace', seed: 4104, village: 'n', gate: 's', water: 'none', patch: '"', dense: 0.45, leafy: 0.5 }, wall: 'T', pillar: 'P',
   from: { map: 'beom1', x: 43, y: 9, bx: 42, by: 9 }, prev: ['hunter', 'm16'],
   deny: '동쪽 고갯마루에 눈이 쌓여 있다. 아직은 넘을 수 없다.', gateDeny: '언덕 위에서 쿵, 쿵, 방아 소리가 울린다. 촌장이 아직은 올라가지 말라고 했다.',
   col: ['#dfe6ff', '#8f9fd0', '#4a5788'], wpre: ['달맞이', '억새', '계수나무', '옥토끼의'],
@@ -35,8 +35,8 @@ region({
 region({
   n: 5, id: 'mir', lv: 28, zodiac: 4, name: '미르못', sub: '용의 고을', arena: '못 한가운데 바위섬',
   theme: { grass: { base: '#6aa07a', dark: '#588c69', light: '#93c79c', deep: '#3f7256' }, tint: 'rgba(60,90,130,.10)', weather: 'rain', music: 'rain', shade: 0.12 },
-  field: { seed: 5205, village: 's', gate: 'n', water: 'lake', dense: 0.35, leafy: 0.6 }, wall: 'R', pillar: 'R',
-  from: { map: 'dal1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief4', 'm4e'],
+  field: { type: 'isles', seed: 5205, village: 's', gate: 'n', water: 'lake', dense: 0.35, leafy: 0.6 }, wall: 'R', pillar: 'R',
+  prev: ['chief4', 'm4e'],
   deny: '길이 물에 잠겨 있다. 동쪽에서 빗소리가 그치지 않는다.', gateDeny: '못 한가운데에서 천둥이 친다. 못지기가 아직은 건너지 말라고 했다.',
   col: ['#a9f0e4', '#4a9f93', '#22386b'], wpre: ['미르못', '물빛', '이무기', '미르의'],
   armor: { h: ['대삿갓', '자라 등 투구'], c: ['비옷 두루마기', '비늘 갑옷', '이무기 비늘 도포'], f: ['나막신', '비늘 장화'], a: ['물빛 노리개', '이무기 눈 가락지', '여의주 조각'], set: '용궁 한 벌' },
@@ -67,8 +67,8 @@ region({
 region({
   n: 6, id: 'gur', lv: 33, zodiac: 5, name: '구렁늪', sub: '뱀의 고을', arena: '업의 굴',
   theme: { grass: { base: '#7c8a52', dark: '#6a7745', light: '#9fae6c', deep: '#4f5a33' }, water: { base: '#4a6a4a', dark: '#3a573c', light: '#7f9f72', foam: '#93b08a' }, tint: 'rgba(70,90,40,.10)', weather: 'fog', music: 'swamp', shade: 0.2 },
-  field: { seed: 6306, village: 'n', gate: 's', water: 'lake', patch: ';', dense: 0.6, leafy: 0.7 }, wall: 'R', pillar: 'O',
-  from: { map: 'mir1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief5', 'm5e'],
+  field: { type: 'maze', seed: 6306, village: 'n', gate: 's', water: 'lake', patch: ';', dense: 0.6, leafy: 0.7 }, wall: 'R', pillar: 'O',
+  prev: ['chief5', 'm5e'],
   deny: '길이 진창이다. 비가 그쳐야 지나갈 수 있겠다.', gateDeny: '굴 안에서 스스스 소리가 난다. 땅꾼이 아직은 들어가지 말라고 했다.',
   col: ['#d9e6a0', '#8a9a4a', '#463a59'], wpre: ['늪지기', '허물', '구렁이', '업구렁이의'],
   armor: { h: ['갈대 삿갓', '허물 두건'], c: ['늪지기 도롱이', '허물 조끼', '구렁이 가죽 도포'], f: ['갈대 신', '허물 각반'], a: ['독니 노리개', '구렁이 쓸개 주머니', '업의 비늘'], set: '허물 한 벌' },

@@ -144,7 +144,7 @@ const DEEP_GEAR = [['a1', 'h2', 'f2'], ['a3', 'a4', 'c3'], ['a5', 'h4', 'c5'], [
 /* 켜가 깊어질수록 같은 요괴가 세진다 */
 function deepDef(def, L) {
   const dl = L - def.lv, hpK = Math.pow(1.15, dl), aK = (3 + 1.7 * L) / (3 + 1.7 * def.lv);
-  const eK = (0.45 * L * L + 5) / (0.45 * def.lv * def.lv + 5), gK = (L + 3) / (def.lv + 3);
+  const eK = (0.56 * L * L + 6) / (0.56 * def.lv * def.lv + 6), gK = (L + 3) / (def.lv + 3);
   return Object.assign({}, def, {
     lv: L, hp: Math.max(8, Math.round(def.hp * hpK)), atk: [Math.max(1, Math.round(def.atk[0] * aK)), Math.max(2, Math.round(def.atk[1] * aK))],
     def: Math.max(0, Math.round(def.def + dl * 0.35)), exp: Math.max(1, Math.round(def.exp * eK)), gold: [Math.round(def.gold[0] * gK), Math.round(def.gold[1] * gK)],

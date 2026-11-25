@@ -20,7 +20,12 @@ const inv = { gear: [], mats: {}, use: { herb: 3 }, eq: { w: null, h: null, c: n
 const opened = {};
 const eliteDown = {};
 const stats = { play: 0, kills: 0, deaths: 0 };
-const settings = { autoHerb: true };
+const settings = { autoHerb: true, diff: 1 };
+/* 맵기: 받는 피해, 요괴 체력, 얻는 것 */
+const DIFF = [{ n: '순한맛', hurt: 0.7, hp: 0.85, gain: 1 }, { n: '보통', hurt: 1, hp: 1, gain: 1 }, { n: '매운맛', hurt: 1.35, hp: 1.3, gain: 1.2 }];
+const diff = () => DIFF[settings.diff] || DIFF[1];
+/* 방어는 빼는 값이 아니라 줄이는 비율이다. 같은 레벨에서 방어가 레벨만큼이면 넷에 하나쯤 덜 아프다 */
+const defCut = () => (30 + 2 * p.lv) / (30 + 2 * p.lv + p.def);
 
 /* ----- 지금 있는 지도 ----- */
 let CUR = null, MAP = [], MW = 0, MH = 0;
@@ -31,7 +36,7 @@ const objects = [], lights = [], items = [], mobs = [], npcs = [], spawns = [], 
 const fx = [], floats = [], parts = [];
 const lookAt = new Map(), portalAt = new Map(), occ = new Map();
 
-const G_OUT = { ':': 'path', '~': 'water', '=': 'bridge', '%': 'farm', ',': 'flower', '"': 'rice', ';': 'stubble' };
+const G_OUT = { ':': 'path', '~': 'water', '=': 'bridge', '%': 'farm', ',': 'flower', '"': 'rice', ';': 'stubble', i: 'ice', u: 'mud', c: 'cliff', h: 'hole' };
 const G_CAVE = { '#': 'wall', '~': 'water', ',': 'pebble' };
 function gtype(x, y) {
   const ch = MAP[clamp(y, 0, MH - 1)][clamp(x, 0, MW - 1)];
@@ -91,6 +96,10 @@ function buildGround(frame) {
     else if (t === 'water') { if (CUR.cave) drawCaveFloor(g, ox, oy, r, false); drawWater(g, x, y, ox, oy, r, frame); }
     else if (t === 'bridge') { drawWater(g, x, y, ox, oy, r, frame); drawBridge(g, ox, oy); }
     else if (t === 'rice') drawRice(g, ox, oy, r);
+    else if (t === 'ice') drawIce(g, ox, oy, r);
+    else if (t === 'mud') { drawMud(g, ox, oy, r, frame); fringe(g, x, y, ox, oy, r); }
+    else if (t === 'cliff') drawCliff(g, x, y, ox, oy, r);
+    else if (t === 'hole') { drawGrass(g, ox, oy, r, false); drawHole(g, ox, oy); }
     else if (t === 'stubble') { drawStubble(g, ox, oy, r); fringe(g, x, y, ox, oy, r); }
     else if (t === 'wall') drawCaveWall(g, x, y, ox, oy, r);
     else if (t === 'floor' || t === 'pebble') drawCaveFloor(g, ox, oy, r, t === 'pebble');
@@ -122,7 +131,7 @@ function buildObjects() {
   const PINES = snow ? SPR.pinesSnow : SPR.pines, LEAFS = leafSet(), HOUSE = snow ? SPR.houseSnow : SPR.house, INN = snow ? SPR.innSnow : SPR.inn;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const ch = MAP[y][x], h = (x * 31 + y * 17) % 97, k = K(x, y);
-    if (ch === '~' || ch === '#') solid[k] = 1;
+    if (ch === '~' || ch === '#' || ch === 'c') solid[k] = 1;
     if ('TtRPYJSLWOFBHAGNKmo'.indexOf(ch) >= 0) solid[k] = 1;
     if (LOOKS[ch]) lookAt.set(k, LOOKS[ch]);
     if (ch === 'T') addObj(PINES[h % 3], x, y, -9, -1);
@@ -229,7 +238,7 @@ const maskHas = (k) => !!(p.mask && MASKS[p.mask][k]);
 
 function makeMob(type, x, y, sp) {
   const def = CUR && CUR.scaleDef ? CUR.scaleDef(MOBS[type]) : MOBS[type].follow ? followDef(MOBS[type]) : MOBS[type];
-  const m = ent({ kind: 'mob', type: type, def: def, name: def.name, spr: SPR[def.spr], x: x, y: y, hp: def.hp, mhp: def.hp, home: [x, y],
+  const m = ent({ kind: 'mob', type: type, def: def, name: def.name, spr: SPR[def.spr], x: x, y: y, hp: Math.round(def.hp * diff().hp), mhp: Math.round(def.hp * diff().hp), home: [x, y],
     zone: sp ? sp.zone : [x - 5, y - 5, x + 5, y + 5], aggro: false, cd: 0, think: rand() * 1500, sp: sp || null, stun: 0, slow: 0, root: 0, kbT: 0, kbx: 0, kby: 0, st: {} });
   mobs.push(m);
   return m;
@@ -287,6 +296,7 @@ function loadMap(id, x, y, dir) {
   });
   (CUR.finds || []).forEach((f) => { if (Q.active[f.quest] && !inv.mats[f.mat]) items.push({ type: 'mat', mat: f.mat, amt: 1, x: f.x, y: f.y, t: 0, shine: true }); });
   if (CUR.boss) setupBoss();
+  gigEnter();
   palSnap();
   Snd.setMood(moodNow());
   storyEvent('enter', id);
@@ -352,6 +362,8 @@ function updateMob(m, dt) {
   if (!m.aggro && def.sight && !p.dead && !safe && !hide && !cowed && d <= def.sight) wake(m);
   if (m.aggro && (p.dead || d > 11 || (safe && d > 1) || hide)) m.aggro = false;
   const ai = def.ai;
+  if (ai === 'herd') { herdThink(m, d); return; }
+  if (ai === 'run') { runThink(m, d); return; }
   if (ai === 'still') {
     if (m.aggro && d <= 2 && m.cd <= 0 && !p.dead) {
       facePlayer(m); m.cd = def.atkCd; m.atkT = 300; m.atkDir = m.dir;

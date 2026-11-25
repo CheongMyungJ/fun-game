@@ -12,6 +12,7 @@ function fishRoll() {
   const r = rand(), lucky = zodiacHour() ? 1.5 : 1;
   if (r < 0.012 * lucky * (maskHas('fisher') ? 2 : 1)) return 'f4';
   if (r < 0.07) return 'stone';
+  if (CUR.fish && rand() < CUR.fish[1]) return CUR.fish[0];
   if (!CUR.cave && rand() < 0.22) return SEASON_FISH[season()];
   const q = rand();
   if (CUR.cave || isNight()) return q < 0.5 ? 'f3' : q < 0.8 ? 'f1' : 'f2';

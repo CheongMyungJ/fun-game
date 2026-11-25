@@ -339,5 +339,5 @@ function draw() {
     ctx.fillStyle = '#14101e'; ctx.fillRect(bx, by + 2, bwid, 6);
     ctx.fillStyle = boss.rage ? '#ff7a6b' : '#d8503f'; ctx.fillRect(bx, by + 2, Math.max(0, Math.round(bwid * boss.hp / boss.mhp)), 6);
   }
-  drawSsi(); drawYut();
+  drawSsi(); drawYut(); drawGig();
 }

@@ -16,67 +16,6 @@ function drawWeather(w, h) {
 }
 ['beom1', 'beom2', 'beom3'].forEach((k) => { MAPDEFS[k].weather = 'snow'; });
 
-/* ----- 들판 짓기: 큰길은 서에서 동으로, 마을은 서쪽, 지킴이 문은 동쪽 위나 아래 ----- */
-const FIELD_SOLID = 'TtRPYJSLWOFBHAGNK~';
-function genField(o) {
-  const W = 44, H = 30, r = mulberry(o.seed), g = [], ey = 14, top = o.village === 'n', vx = 4, vy = top ? 3 : 19, keep = new Set();
-  for (let y = 0; y < H; y++) { g.push([]); for (let x = 0; x < W; x++) g[y].push(x === 0 || y === 0 || x === W - 1 || y === H - 1 ? 'T' : '.'); }
-  const hold = (x, y) => keep.add(y * W + x), held = (x, y) => keep.has(y * W + x);
-  const set = (x, y, ch) => { if (x > 0 && y > 0 && x < W - 1 && y < H - 1) g[y][x] = ch; };
-  for (let x = 0; x < W; x++) { g[ey][x] = ':'; hold(x, ey); hold(x, ey - 1); hold(x, ey + 1); }
-  for (let y = vy - 1; y <= vy + 7; y++) for (let x = vx - 1; x <= vx + 14; x++) hold(x, y);
-  const stamp = (x, y, s) => { for (let i = 0; i < s.length; i++) set(vx + x + i, vy + y, s[i]); };
-  stamp(1, 1, 'HHH'); stamp(1, 2, 'HHH'); stamp(7, 1, 'HHH'); stamp(7, 2, 'HHH'); stamp(12, 2, 'W');
-  stamp(1, 4, 'L'); stamp(2, 4, ':::::::::'); stamp(11, 4, 'L'); stamp(5, 5, 'N'); stamp(9, 5, 'J'); stamp(10, 3, 'A');
-  const cx = vx + 6, gx = 36, gy = o.gate === 'n' ? 0 : H - 1;
-  for (let y = Math.min(vy + 4, ey); y <= Math.max(vy + 4, ey); y++) { set(cx, y, ':'); hold(cx - 1, y); hold(cx + 1, y); hold(cx, y); }
-  for (let y = Math.min(gy, ey); y <= Math.max(gy, ey); y++) { g[y][gx] = ':'; hold(gx - 1, y); hold(gx + 1, y); hold(gx, y); }
-  if (o.water === 'river') {
-    let rx = 23 + Math.floor(r() * 4);
-    for (let y = 1; y < H - 1; y++) {
-      if (Math.abs(y - ey) > 2 && r() < 0.3) rx = clamp(rx + (r() < 0.5 ? -1 : 1), 21, 29);
-      for (let i = 0; i < 2; i++) g[y][rx + i] = y === ey ? '=' : '~';
-    }
-  } else if (o.water === 'lake') {
-    for (let n = 0; n < 5; n++) {
-      const lx = 18 + Math.floor(r() * 22), ly = 4 + Math.floor(r() * 22), rr = 2 + Math.floor(r() * 3);
-      for (let y = ly - rr; y <= ly + rr; y++) for (let x = lx - rr - 1; x <= lx + rr + 1; x++) { const dx = (x - lx) / (rr + 1), dy = (y - ly) / rr; if (dx * dx + dy * dy <= 1 && !held(x, y) && g[y] && g[y][x] === '.') set(x, y, '~'); }
-    }
-  }
-  for (let n = 0; n < 3 && o.patch; n++) {          // 억새밭이나 갈대밭
-    const px = 16 + Math.floor(r() * 20), py = 3 + Math.floor(r() * 21);
-    for (let y = py; y < py + 4; y++) for (let x = px; x < px + 7; x++) if (!held(x, y) && g[y] && g[y][x] === '.') set(x, y, o.patch);
-  }
-  const tree = () => (r() < (o.leafy || 0.3) ? 't' : 'T');
-  for (let n = 0; n < 7; n++) { const tx = 3 + Math.floor(r() * 38), ty = 3 + Math.floor(r() * 24); for (let y = ty - 2; y <= ty + 2; y++) for (let x = tx - 2; x <= tx + 2; x++) if (!held(x, y) && g[y] && g[y][x] === '.' && r() < 0.55) set(x, y, tree()); }
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    if (g[y][x] !== '.' || held(x, y)) continue;
-    const edge = x === 1 || y === 1 || x === W - 2 || y === H - 2, q = r();
-    if (edge && q < 0.55) g[y][x] = tree(); else if (q < (o.dense || 0.5) * 0.09) g[y][x] = tree(); else if (q < (o.dense || 0.5) * 0.09 + 0.014) g[y][x] = 'R'; else if (q > 0.95) g[y][x] = ',';
-  }
-  /* 닿지 못하는 빈터는 나무로 메운다 */
-  const DV = [[1, 0], [-1, 0], [0, 1], [0, -1]], open = (x, y) => FIELD_SOLID.indexOf(g[y][x]) < 0, dist = new Map([[ey * W + 1, 0]]), q = [[1, ey]];
-  for (let i = 0; i < q.length; i++) { const c = q[i], dd = dist.get(c[1] * W + c[0]); DV.forEach((v) => { const ax = c[0] + v[0], ay = c[1] + v[1]; if (ax < 1 || ay < 0 || ax >= W || ay >= H || !open(ax, ay) || dist.has(ay * W + ax)) return; dist.set(ay * W + ax, dd + 1); q.push([ax, ay]); }); }
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (open(x, y) && !dist.has(y * W + x)) g[y][x] = 'T';
-  /* 약초와 궤짝은 길을 막지 않게 나무가 섰던 칸에 */
-  const rim = [];
-  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-    if ('TtR'.indexOf(g[y][x]) < 0 || held(x, y)) continue;
-    const nb = DV.map((v) => dist.get((y + v[1]) * W + x + v[0])).filter((d) => d != null);
-    if (nb.length) rim.push([x, y, Math.min.apply(null, nb)]);
-  }
-  const take = (minD) => { for (let i = 0; i < 80 && rim.length; i++) { const k = Math.floor(r() * rim.length), c = rim[k]; if (c[2] >= minD && 'TtR'.indexOf(g[c[1]][c[0]]) >= 0) { rim.splice(k, 1); g[c[1]][c[0]] = '.'; return [c[0], c[1]]; } } return null; };
-  const nodes = []; for (let i = 0; i < 6; i++) { const c = take(8); if (c) nodes.push(c); }
-  const chest = take(45) || take(25) || take(8);
-  /* 요괴 자리: 마을을 뺀 다섯 구역 */
-  const cells = [[15, 2, 29, 11], [30, 2, 42, 11], [15, 17, 29, 27], [30, 17, 42, 27], top ? [2, 17, 14, 27] : [2, 2, 14, 11]];
-  const free = (z) => { let n = 0; for (let y = z[1]; y <= z[3]; y++) for (let x = z[0]; x <= z[2]; x++) if (dist.has(y * W + x) && !held(x, y)) n++; return n; };
-  const zones = cells.filter((z) => free(z) >= 24);
-  const ez = o.gate === 'n' ? [30, 2, 42, 9] : [30, 19, 42, 27];
-  for (let i = 0; i < 14 && o.props; i++) { const c = rim.length ? rim.splice(Math.floor(r() * rim.length), 1)[0] : null; if (c && 'TtR'.indexOf(g[c[1]][c[0]]) >= 0) g[c[1]][c[0]] = o.props[i % o.props.length]; }
-  return { rows: g.map((row) => row.join('')), start: [1, ey], ey: ey, respawn: [vx + 6, vy + 5], safe: [[vx - 1, vy - 1, vx + 14, vy + 7]], inns: [(vx + 1) + ',' + (vy + 1)],
-    spots: { chief: [vx + 3, vy + 3], shop: [vx + 9, vy + 3], rest: [vx + 12, vy + 5] }, gate: [gx, gy], zones: zones, elite: ez, nodes: nodes, chest: chest };
-}
 function genArena(wall, pillar) {
   const rows = ['TTTTTTTTTTTTTTTTTTTTT', 'TWWWWWWWWWWWWWWWWWWWT'];
   for (let y = 2; y < 12; y++) rows.push('TW' + (y === 4 || y === 9 ? '...P.........P...' : '.................') + 'WT');
@@ -86,7 +25,7 @@ function genArena(wall, pillar) {
 
 /* ----- 요괴의 구실: 같은 레벨이라도 구실에 따라 몸과 손이 다르다 ----- */
 const ROLE = {
-  melee: { hp: 1, atk: 1, speed: 280, atkCd: 1150, sight: 5 }, swarm: { hp: 0.8, atk: 0.85, speed: 210, atkCd: 950, sight: 4, ai: 'swarm' },
+  melee: { hp: 1, atk: 1, speed: 280, atkCd: 1150, sight: 5 }, swarm: { hp: 0.75, atk: 0.72, speed: 210, atkCd: 950, sight: 4, ai: 'swarm' },
   tank: { hp: 1.5, atk: 1.1, speed: 340, atkCd: 1400, sight: 4 }, spit: { hp: 0.85, atk: 1, speed: 320, atkCd: 1400, sight: 6, ai: 'spit' },
   charge: { hp: 1.25, atk: 1.15, speed: 300, atkCd: 1300, sight: 4, ai: 'charge' }, skirmish: { hp: 0.8, atk: 1, speed: 190, atkCd: 1000, sight: 5, ai: 'skirmish' },
   hex: { hp: 0.8, atk: 1.1, speed: 330, atkCd: 2800, sight: 6, ai: 'hex' }, boom: { hp: 0.7, atk: 1.1, speed: 330, atkCd: 1500, sight: 5, ai: 'boom', x: { float: true, glow: '150,100,200' } }
@@ -119,18 +58,18 @@ function region(R) {
   /* 재료: 요괴 셋, 이름난 요괴, 지킴이 */
   const M = R.mats.map((q, i) => { const mid = id + (i < 3 ? i + 1 : i === 3 ? 'e' : 'b'); MATS[mid] = { name: q[0], ico: mid }; SPR.mat[mid] = outline(mkf(MAT_ROWS[q[1]], q[2]), line); return mid; });
   /* 요괴 */
-  const set3 = [hid + 'b', cid + 'b', fid + 'b'], stat = (L, role, k) => Object.assign({ lv: L, hp: Math.round(17 * L * role.hp * (k ? 5 : 1)), atk: [Math.round(1.3 * L * role.atk * (k ? 1.35 : 1)), Math.round(1.75 * L * role.atk * (k ? 1.35 : 1))],
-    def: Math.round(L / 3), exp: Math.round((0.45 * L * L + 5) * (k ? 5.5 : 1)), gold: [L * (k ? 6 : 1), Math.round(L * 1.6 * (k ? 6 : 1))], speed: role.speed, atkCd: role.atkCd, sight: role.sight + (k ? 1 : 0), ai: role.ai }, role.x || {});
+  const set3 = [hid + 'b', cid + 'b', fid + 'b'], stat = (L, role, k) => Object.assign({ lv: L, hp: Math.round(32 * L * role.hp * (k ? 11 : 1)), atk: [Math.round(1.4 * L * role.atk * (k ? 1.5 : 1)), Math.round(1.85 * L * role.atk * (k ? 1.5 : 1))],
+    def: Math.round(L / 3), exp: Math.round((0.56 * L * L + 6) * (k ? 11 : 1)), gold: [L * (k ? 10 : 1), Math.round(L * 1.6 * (k ? 10 : 1))], speed: role.speed, atkCd: role.atkCd, sight: role.sight + (k ? 1 : 0), ai: role.ai }, role.x || {});
   R.mobs.forEach((q, i) => {
     const L = lv + i + (i === 2 ? 1 : 0);
     MOBS[q.id] = Object.assign({ id: q.id, name: q.name, spr: q.spr, h: q.h || 14, col: q.col || [C[0], C[1], '#ffffff'], lore: q.lore,
-      loot: { mats: [[M[i], 0.4], ['stone', 0.1]], gear: [[set3[i], 0.006], [Wn(1), 0.005]].concat(i === 2 ? [[aid + 'a', 0.006]] : []), use: [['jerky', 0.06]] } }, stat(L, ROLE[q.role]), q.x || {});
+      loot: { mats: [[M[i], 0.45], ['stone', 0.12]], gear: [[set3[i], 0.0075], [Wn(1), 0.006]].concat(i === 2 ? [[aid + 'a', 0.0075]] : []), use: [['jerky', 0.07]] } }, stat(L, ROLE[q.role]), q.x || {});
   });
   const E = R.elite, B = R.boss, mobIds = R.mobs.map((q) => q.id);
   MOBS[E.id] = Object.assign({ id: E.id, name: E.name, spr: E.spr, h: E.h || 28, big: true, elite: true, col: [C[0], C[1], '#ffffff'], lore: E.lore,
     loot: { mats: [[M[3], 1], [M[2], 1], ['stone', 1]], gear: [[Wn(2), 0.06], [cid + 'c', 0.05], [aid + 'b', 0.06], [Wn(1), 0.3]] } }, stat(lv + 4, ROLE[E.role || 'melee'], true), E.x || {});
   const BL = lv + 6;
-  MOBS[B.id] = { id: B.id, name: B.name, spr: B.spr, lv: BL, hp: 500 * BL, atk: [Math.round(2.1 * BL), Math.round(2.7 * BL)], def: Math.round(BL / 2.5), exp: Math.round((0.45 * BL * BL + 5) * 20), gold: [BL * 40, BL * 55],
+  MOBS[B.id] = { id: B.id, name: B.name, spr: B.spr, lv: BL, hp: 1300 * BL, atk: [Math.round(3.4 * BL), Math.round(4.4 * BL)], def: Math.round(BL / 2.5), exp: Math.round((0.56 * BL * BL + 6) * 26), gold: [BL * 50, BL * 70],
     speed: 250, atkCd: 1100, sight: 99, h: B.h || 28, big: true, boss: B.id, col: [C[0], C[2], '#ffffff'], lore: B.lore,
     loot: { mats: [[M[4], 1], [M[3], 1], ['stone', 1]], gear: [[Wn(3), 0.08], [aid + 'c', 0.08], [Wn(2), 0.15], [cid + 'c', 0.12], [Wn(1), 0.5]] } };
   BOSS[B.id] = bossOf({ calls: [[0.68, B.call || mobIds[0], 3, B.callLine], [0.4, B.call || mobIds[0], 3, B.callLine]], rageAt: 0.35, rageLine: B.rageLine, cycle: B.cycle });
@@ -143,19 +82,20 @@ function region(R) {
   SHOPS[sid] = { gear: [Wn(0), hid + 'a', cid + 'a', fid + 'a'], use: ['herb', 'rice', 'jerky', 'tonic'] };
   /* 지도 */
   R.field.props = FIELD_PROPS[id];
-  const F = genField(R.field), f1 = id + '1', f2 = id + '2', T = R.theme, up = R.field.gate === 'n';
-  MAPDEFS[f1] = Object.assign({ id: f1, name: R.name, region: R.sub, zodiac: R.zodiac, rows: F.rows, start: F.start, respawn: F.respawn, safe: F.safe, inns: F.inns,
-    portals: [{ x: 0, y: F.ey, to: R.from.map, tx: R.from.bx, ty: R.from.by, dir: 'left' },
-      { x: F.gate[0], y: F.gate[1], to: f2, tx: 10, ty: 12, dir: up ? 'up' : 'down', need: 'bossgate' + n, deny: R.gateDeny }],
+  const F = R.F = LAY[R.field.type](R.field), f1 = id + '1', f2 = id + '2', T = R.theme, OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const prevR = REGIONS[REGIONS.length - 2], from = R.from || { map: prevR.id + '1', x: prevR.F.outP[0], y: prevR.F.outP[1], bx: prevR.F.outA[0], by: prevR.F.outA[1] };
+  MAPDEFS[f1] = Object.assign({ id: f1, name: R.name, region: R.sub, zodiac: R.zodiac, rows: F.rows, start: F.inA, respawn: F.respawn, safe: F.safe, inns: F.inns, links: F.links || [], taleSpot: F.marks.tale[0],
+    portals: [{ x: F.inP[0], y: F.inP[1], to: from.map, tx: from.bx, ty: from.by, dir: 'left' },
+      { x: F.gate[0], y: F.gate[1], to: f2, tx: 10, ty: 12, dir: F.gateDir, need: 'bossgate' + n, deny: R.gateDeny }],
     npcs: [[N.chief[0], F.spots.chief[0], F.spots.chief[1]], [sid, F.spots.shop[0], F.spots.shop[1]], [N.rest[0], F.spots.rest[0], F.spots.rest[1]]],
-    spawns: F.zones.map((z, i) => [mobIds[[0, 1, 2, 0, 1][i]], z, [4, 3, 3, 4, 3][i], 17000]).concat([[E.id, F.elite, 1, 480000]]),
+    spawns: F.zones.map((z) => [mobIds[z[1]], z[0], z[2], 17000]).concat([[E.id, F.elite, 1, 480000]]),
     nodes: F.nodes, chests: F.chest ? [{ id: f1, x: F.chest[0], y: F.chest[1], gold: lv * 40, mats: { stone: 10 }, gear: aid + 'a' }] : [], looks: {} }, T);
   MAPDEFS[f2] = Object.assign({ id: f2, name: R.arena, region: R.sub, zodiac: R.zodiac, rows: genArena(R.wall || 'R', R.pillar || 'R'), start: [10, 12],
-    portals: [9, 10, 11].map((x) => ({ x: x, y: 14, to: f1, tx: F.gate[0], ty: F.gate[1] + (up ? 1 : -1), dir: up ? 'down' : 'up' })),
+    portals: [9, 10, 11].map((x) => ({ x: x, y: 14, to: f1, tx: F.gateA[0], ty: F.gateA[1], dir: OPP[F.gateDir] })),
     npcs: [], spawns: [], boss: { mob: B.id, x: 10, y: 4, flag: B.id + '_freed' }, looks: {} }, T, { music: 'boss' });
-  const P = MAPDEFS[R.from.map];
-  P.rows[R.from.y] = P.rows[R.from.y].slice(0, R.from.x) + ':' + P.rows[R.from.y].slice(R.from.x + 1);
-  P.portals.push({ x: R.from.x, y: R.from.y, to: f1, tx: 1, ty: F.ey, dir: 'right', need: 'shard' + (n - 1), deny: R.deny });
+  const P = MAPDEFS[from.map];
+  P.rows[from.y] = P.rows[from.y].slice(0, from.x) + ':' + P.rows[from.y].slice(from.x + 1);
+  P.portals.push({ x: from.x, y: from.y, to: f1, tx: F.inA[0], ty: F.inA[1], dir: 'right', need: 'shard' + (n - 1), deny: R.deny });
   /* 사람들 */
   const rest = () => { p.hp = p.mhp; p.mp = p.mmp; hudDirty = true; fx.push({ type: 'heal', e: p, t: 0, d: 600 }); Snd.sfx('heal'); log('한숨 돌리고 기운이 가득 찼다.', 'loot'); };
   NPCS[N.chief[0]] = { name: N.chief[1], spr: N.chief[2] }; NPCS[sid] = { name: N.shop[1], spr: N.shop[2] }; NPCS[N.rest[0]] = { name: N.rest[1], spr: N.rest[2] };

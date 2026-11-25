@@ -3,8 +3,8 @@
 region({
   n: 7, id: 'bar', lv: 38, zodiac: 6, name: '바람벌', sub: '말의 고을', arena: '천마의 언덕',
   theme: { grass: { base: '#c2b06a', dark: '#ad9b58', light: '#e0d08c', deep: '#8a7a40' }, weather: 'wind', music: 'wind' },
-  field: { seed: 7407, village: 's', gate: 'n', water: 'none', patch: '"', dense: 0.2, leafy: 0.2 }, wall: 'F', pillar: 'K',
-  from: { map: 'gur1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief6', 'm6e'],
+  field: { type: 'plain', seed: 7407, village: 's', gate: 'n', water: 'none', patch: '"', dense: 0.12, leafy: 0.2 }, wall: 'F', pillar: 'K',
+  prev: ['chief6', 'm6e'],
   deny: '늪 끝의 길이 안개에 잠겨 있다. 업이 돌아와야 길이 보이겠다.', gateDeny: '언덕 위에서 말발굽 소리가 천둥처럼 울린다. 역참지기가 아직은 오르지 말라고 했다.',
   col: ['#fff1c8', '#c9a25a', '#3f63ad'], wpre: ['바람벌', '갈기', '마적', '천마의'],
   armor: { h: ['말총 갓', '갈기 투구'], c: ['역참 두루마기', '말가죽 갑옷', '바람 도포'], f: ['가죽 장화', '편자 장화'], a: ['말방울', '두목의 귀고리', '천마의 편자'], set: '역참 한 벌' },
@@ -35,8 +35,8 @@ region({
 region({
   n: 8, id: 'gum', lv: 43, zodiac: 7, name: '구름재', sub: '양의 고을', arena: '구름 위 풀밭',
   theme: { grass: GRASS.snow, water: WATER.ice, snow: true, weather: 'snow', music: 'snow' },
-  field: { seed: 8508, village: 'n', gate: 's', water: 'river', dense: 0.5, leafy: 0.2 }, wall: 'R', pillar: 'P',
-  from: { map: 'bar1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief7', 'm7e'],
+  field: { type: 'climb', seed: 8508, village: 'n', gate: 's', water: 'river', dense: 0.3, leafy: 0.2 }, wall: 'R', pillar: 'P',
+  prev: ['chief7', 'm7e'],
   deny: '고갯길에 눈보라가 친다. 길잡이 없이는 넘을 수 없다.', gateDeny: '구름 위에서 방울 소리가 들린다. 목동이 아직은 오르지 말라고 했다.',
   col: ['#ffffff', '#a9c0e0', '#4a5788'], wpre: ['구름재', '서리', '큰뿔', '구름양의'],
   armor: { h: ['털모자', '양털 남바위'], c: ['솜 누비옷', '양털 배자', '서리 도포'], f: ['설피', '양털 장화'], a: ['서리꽃 노리개', '큰뿔 가락지', '구름 방울'], set: '목동 한 벌' },
@@ -67,8 +67,8 @@ region({
 region({
   n: 9, id: 'jae', lv: 48, zodiac: 8, name: '재주골', sub: '원숭이의 고을', arena: '재주꾼의 놀이판',
   theme: { grass: { base: '#9a9a52', dark: '#868644', light: '#bdbd6c', deep: '#5f5f30' }, leaf: 'autumn', weather: 'leaf', music: 'day' },
-  field: { seed: 9609, village: 's', gate: 'n', water: 'river', dense: 0.85, leafy: 0.9 }, wall: 't', pillar: 'O',
-  from: { map: 'gum1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief8', 'm8e'],
+  field: { type: 'groves', seed: 9609, village: 's', gate: 'n', water: 'river', dense: 0.25, leafy: 0.9 }, wall: 't', pillar: 'O',
+  prev: ['chief8', 'm8e'],
   deny: '내리막길이 눈에 덮여 있다. 눈이 그쳐야 내려갈 수 있겠다.', gateDeny: '숲 안쪽에서 꽹과리 소리와 웃음소리가 난다. 광대패 꼭두쇠가 아직은 가지 말라고 했다.',
   col: ['#ffd27a', '#e08a3c', '#7a3a12'], wpre: ['재주골', '잔나비', '흰 털', '재주꾼의'],
   armor: { h: ['고깔', '잔나비 털 고깔'], c: ['광대 저고리', '잔나비 털 배자', '재주꾼 도포'], f: ['줄타기 버선', '잔나비 가죽신'], a: ['도토리 노리개', '흰 털 노리개', '재주꾼의 꽹과리'], set: '광대 한 벌' },
