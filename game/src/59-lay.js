@@ -84,8 +84,8 @@ const LAY = {
     k.road(38, 9, 38, 12, '='); k.road(38, 13, 38, 19); k.road(36, 19, 47, 19); k.road(35, 19, 33, 19, '='); k.road(32, 19, 30, 19);
     k.road(25, 19, 25, 23); k.road(25, 24, 25, 26, '='); k.road(25, 27, 25, 29); k.road(25, 29, 40, 29); k.road(40, 29, 40, 27); k.road(40, 26, 40, 24, '='); k.road(40, 23, 40, 19);
     k.set(30, 18, 'P', true); k.set(30, 20, 'P', true);
-    k.mark('use', 44, 15); k.mark('use', 31, 31); k.mark('use', 32, 3);
-    [[21, 14], [27, 22], [23, 7], [39, 3], [23, 31], [41, 31], [45, 22]].forEach((q) => k.mark('find', q[0], q[1]));
+    k.mark('use', 44, 15); k.mark('use', 31, 27); k.mark('use', 32, 3);
+    [[21, 14], [27, 22], [23, 7], [39, 3], [23, 28], [42, 28], [45, 21]].forEach((q) => k.mark('find', q[0], q[1]));
     k.mark('tale', 13, 21);
     return sealField(k, Object.assign({ fill: '~' }, o), Object.assign(V, { inP: [0, 19], inA: [1, 19], inDir: 'right', outP: [47, 19], outA: [46, 19], outDir: 'right', gate: [30, 19], gateA: [31, 19], gateDir: 'left',
       zones: [[[20, 13, 28, 23], 0, 4], [[22, 2, 30, 8], 1, 3], [[31, 2, 40, 8], 2, 3], [[22, 27, 31, 32], 0, 3], [[32, 27, 42, 32], 1, 3]], elite: [39, 13, 46, 23] }));
@@ -153,11 +153,12 @@ const LAY = {
     for (let y = 1; y < 31; y++) for (let x = 1; x < 45; x++) k.set(x, y, r() < 0.8 ? 't' : 'T');
     const glade = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!((x === x0 || x === x1) && (y === y0 || y === y1))) k.set(x, y, '.'); };
     k.box(1, 1, 17, 12, '.'); glade(22, 2, 31, 11); glade(36, 2, 44, 11); glade(2, 17, 13, 29); glade(18, 16, 29, 29); glade(34, 16, 44, 29);
+    k.box(18, 8, 21, 13, '.'); k.box(14, 21, 17, 26, '.'); k.box(40, 12, 42, 15, '.');
     const V = stampVillage(k, 2, 2);
     k.road(0, 11, 23, 11); k.road(8, 6, 8, 11); k.road(13, 24, 18, 24); k.road(41, 11, 41, 16); k.road(39, 29, 39, 31); k.road(44, 6, 45, 6);
     const links = [[30, 9, 4, 19], [27, 18, 38, 9]];
     links.forEach((l) => { k.set(l[0], l[1], 'h', true); k.set(l[2], l[3], 'h', true); k.box(l[0] - 1, l[1] - 1, l[0] + 1, l[1] + 1, null, true); k.box(l[2] - 1, l[3] - 1, l[2] + 1, l[3] + 1, null, true); });
-    [[31, 3], [3, 28], [28, 28], [43, 3], [23, 3], [12, 18]].forEach((q) => k.mark('find', q[0], q[1]));
+    [[31, 3], [3, 26], [28, 26], [43, 3], [23, 3], [12, 18]].forEach((q) => k.mark('find', q[0], q[1]));
     k.mark('npc', 9, 20); k.mark('tale', 25, 5);
     return sealField(k, Object.assign({ clumps: 0 }, o), Object.assign(V, { inP: [0, 11], inA: [1, 11], inDir: 'right', outP: [45, 6], outA: [44, 6], outDir: 'right', gate: [39, 31], gateA: [39, 30], gateDir: 'down', links: links,
       zones: [[[22, 2, 31, 10], 0, 4], [[2, 17, 13, 29], 1, 4], [[18, 16, 23, 29], 2, 3], [[24, 20, 29, 29], 0, 3], [[36, 2, 44, 11], 1, 3]], elite: [34, 17, 44, 28] }));

@@ -218,7 +218,7 @@ function rowsQuests() {
   return rows;
 }
 function rowsBest() {
-  const rows = [], ids = Object.keys(MOBS);
+  const rows = [], ids = Object.keys(MOBS).filter((id) => !MOBS[id].critter);
   let known = 0;
   ids.forEach((id) => {
     const n = best[id] || 0, def = MOBS[id];

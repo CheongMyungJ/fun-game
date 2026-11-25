@@ -20,6 +20,7 @@ function snapshot() {
 function wipe(o) { for (const k in o) delete o[k]; }
 function resetState() {
   [flags, best, opened, eliteDown, Q.active, Q.done, inv.mats, inv.use, inv.seen, p.cds, p.buffs].forEach(wipe);
+  flags.layv = LAYV;
   Q.bounty = null; inv.gear.length = 0; inv.masks.length = 0; inv.pin = null; inv.use.herb = 3;
   SLOTS.forEach((s) => { inv.eq[s] = null; });
   stats.play = 0; stats.kills = 0; stats.deaths = 0; stats.fish = 0; stats.deep = 0; stats.insam = 0; stats.ssiWin = 0; stats.crops = 0; stats.taleHp = 0; settings.autoHerb = true; settings.diff = 1; deep.floor = 0; fishing.on = false; ssi.on = false; yut.on = false;
@@ -60,9 +61,14 @@ function applySave(s) {
   if (s.p.map === 'deep' && deep.floor > 0) buildDeep(); else delete MAPDEFS.deep;
   let map = MAPDEFS[s.p.map] ? s.p.map : 'solme', x = s.p.x, y = s.p.y;
   if (MAPDEFS[map].boss) { const pt = MAPDEFS[map].portals[0]; map = pt.to; x = pt.tx; y = pt.ty; }          // 지킴이 방에서 끈 판은 문 앞에서 잇는다
+  if ((flags.layv || 1) < LAYV) {          // 고을 지형이 바뀌었다: 옛 자리 대신 그 고을 마을에서 잇는다
+    if (REGIONS.some((r) => map === r.id + '1')) { x = MAPDEFS[map].respawn[0]; y = MAPDEFS[map].respawn[1]; }
+    flags.layv = LAYV;
+  }
   loadMap(map, x, y, p.dir);
   if (solid[K(p.x, p.y)]) { const st = MAPDEFS[map].start; place(p, st[0], st[1]); }
 }
+const LAYV = 2;
 function readLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function pushCloud(s) {
   if (!cloudDoc || cloudBusy) return;

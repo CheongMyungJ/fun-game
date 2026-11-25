@@ -120,7 +120,7 @@ function qStart(id) {
   Q.active[id] = { step: 0, n: 0 };
   if (q.onStart) q.onStart();
   log('의뢰를 받았다 · ' + q.name, 'sys'); Snd.sfx('gong');
-  placeFinds(); qCheck(id); saveSoon();
+  placeFinds(); gigActors(); qCheck(id); saveSoon();
 }
 function qFinish(id, rw) {
   const q = QUESTS[id], r = rw || q.reward || {};
@@ -161,8 +161,8 @@ function stepLine(id) {
   return (typeof s.t === 'function' ? s.t() : s.t) + n + (s.where ? ' · ' + s.where : '');
 }
 function questText() {
-  for (const id of QUEST_ORDER) if (QUESTS[id].main && Q.active[id]) return stepLine(id);
-  for (const id of QUEST_ORDER) if (QUESTS[id].main && qAvail(id)) return gwa(NPCS[QUESTS[id].giver].name) + ' 이야기하기';
+  for (let i = QUEST_ORDER.length - 1; i >= 0; i--) { const id = QUEST_ORDER[i]; if (QUESTS[id].main && Q.active[id]) return stepLine(id); }
+  for (let i = QUEST_ORDER.length - 1; i >= 0; i--) { const id = QUEST_ORDER[i]; if (QUESTS[id].main && qAvail(id)) return gwa(NPCS[QUESTS[id].giver].name) + ' 이야기하기'; }
   return flags.ending ? '이야기를 마쳤다 · 세상은 이어진다' : '고을 ' + shardCount() + '곳의 탈을 벗겼다';
 }
 function pinText() {

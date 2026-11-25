@@ -353,7 +353,7 @@ function drawGig() {
   const cx = Math.round(W / 2), cy = Math.round(H * 0.5), s = 34;
   ctx.fillStyle = 'rgba(20,16,30,.88)'; ctx.fillRect(cx - 96, cy - 92, 192, 176);
   ctx.fillStyle = '#c8a24a'; ctx.fillRect(cx - 96, cy - 92, 192, 1); ctx.fillRect(cx - 96, cy + 83, 192, 1);
-  label('북 재주 · ' + (M.round + 1) + '번째 가락 (' + M.G.rounds + '번 맞히면 이긴다)', cx, cy - 72, '#ffe9a0');
+  label('북 재주 · 가락 ' + Math.min(M.G.rounds, M.round + 1) + '/' + M.G.rounds, cx, cy - 72, '#ffe9a0');
   [['up', 0, -1], ['left', -1, 0], ['right', 1, 0], ['down', 0, 1]].forEach((q) => {
     const x = cx + q[1] * 42 - s / 2, yy = cy + q[2] * 42 - s / 2 - 6, on = M.lit === q[0];
     ctx.fillStyle = '#412a1e'; ctx.fillRect(x - 2, yy - 2, s + 4, s + 4);
