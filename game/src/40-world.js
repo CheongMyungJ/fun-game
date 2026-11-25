@@ -38,14 +38,16 @@ function gtype(x, y) {
   return CUR.cave ? (G_CAVE[ch] || 'floor') : (G_OUT[ch] || 'grass');
 }
 
+let RC = ['#d2b04a', '#b08d34', '#f0dc86', '#fff1a8'];
+const RICE_GOLD = RC;
 function drawRice(g, ox, oy, r) {
-  g.fillStyle = '#d2b04a'; g.fillRect(ox, oy, 16, 16);
+  g.fillStyle = RC[0]; g.fillRect(ox, oy, 16, 16);
   for (let x = 0; x < 16; x += 2) {
     const h = 5 + (r() * 5 | 0), y0 = (r() * 4 | 0);
-    g.fillStyle = '#b08d34'; g.fillRect(ox + x, oy + y0, 1, 16 - y0);
-    g.fillStyle = '#f0dc86'; g.fillRect(ox + x + (r() < 0.5 ? 0 : 1), oy + y0 + (r() * 3 | 0), 1, h > 7 ? 2 : 1);
+    g.fillStyle = RC[1]; g.fillRect(ox + x, oy + y0, 1, 16 - y0);
+    g.fillStyle = RC[2]; g.fillRect(ox + x + (r() < 0.5 ? 0 : 1), oy + y0 + (r() * 3 | 0), 1, h > 7 ? 2 : 1);
   }
-  for (let i = 0; i < 3; i++) { g.fillStyle = '#fff1a8'; g.fillRect(ox + (r() * 15 | 0), oy + (r() * 8 | 0), 1, 1); }
+  for (let i = 0; i < 3; i++) { g.fillStyle = RC[3]; g.fillRect(ox + (r() * 15 | 0), oy + (r() * 8 | 0), 1, 1); }
 }
 function drawStubble(g, ox, oy, r) {
   g.fillStyle = '#b89a5a'; g.fillRect(ox, oy, 16, 16);
@@ -104,7 +106,7 @@ function addObj(spr, x, y, ox, oy, extra) {
 }
 const LOOKS = {
   P: ['돌탑', ['누군가 소원을 빌며 쌓은 돌탑이다. 맨 위에 돌 하나를 살며시 올렸다.']],
-  J: ['장승', ['마을 어귀를 지키는 장승이다. …방금 눈이 마주친 것 같다.']],
+  J: ['장승', ['마을 어귀를 지키는 장승이다. …방금 눈이 마주친 것 같다.'], 'travel'],
   S: ['솟대', ['장대 끝의 나무 오리가 해 뜨는 쪽을 보고 있다.']],
   W: ['우물', ['우물 속에 하늘이 동그랗게 비친다.']],
   A: ['모루', ['달궈진 쇠 냄새가 난다. 대장장이의 모루다.']],
@@ -244,6 +246,8 @@ function spawnMob(sp, anywhere) {
 /* ----- 지도 불러오기 ----- */
 function loadMap(id, x, y, dir) {
   CUR = MAPDEFS[id]; MAP = CUR.rows; MW = MAP[0].length; MH = MAP.length;
+  RC = CUR.rice || RICE_GOLD;
+  if (CUR.respawn) flags['been_' + id] = 1;
   GR = CUR.seasonal ? SEASON_GRASS[season()] : CUR.grass || GRASS.green; WT = CUR.water || (CUR.cave ? WATER.cave : WATER.river);
   solid = new Uint8Array(MW * MH);
   [objects, lights, items, mobs, npcs, spawns, hazards, traps, allies, shots, nodes, fx, floats, parts].forEach((a) => { a.length = 0; });
@@ -325,7 +329,8 @@ function hidden() { return maskHas('stealth') && p.idleT > 2000; }
 function updateMob(m, dt) {
   m.flash = Math.max(0, m.flash - dt); m.cd -= dt; m.think -= dt; m.atkT = Math.max(0, m.atkT - dt); m.kbT = Math.max(0, m.kbT - dt);
   m.slow = Math.max(0, m.slow - dt); m.root = Math.max(0, m.root - dt);
-  tickMove(m, dt);
+  tickMove(m, dt); tickDot(m, dt);
+  if (m.hp <= 0) return;
   if (m.stun > 0) { m.stun -= dt; return; }
   if (m.def.boss) { bossTick(m, dt); return; }
   if (m.moving) return;
@@ -344,16 +349,27 @@ function updateMob(m, dt) {
     return;
   }
   if (m.aggro) {
+    if (ai === 'hex') {          // 가까이 오지 않고 발밑을 노린다
+      if (m.cd <= 0 && d <= 6) {
+        m.cd = def.atkCd; m.atkT = 300; facePlayer(m); m.atkDir = m.dir;
+        const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([p.x + dx, p.y + dy]);
+        telegraph(t, 950, Math.round(mobRoll(m) * 1.15)); Snd.sfx('bolt');
+        return;
+      }
+      if (d <= 2) { if (m.think <= 0 && m.root <= 0) { m.think = 200; stepToward(m, p.x, p.y, true); } return; }
+      if (d <= 4) return;
+    }
+    if (ai === 'skirmish' && m.flee > time) { if (m.think <= 0 && m.root <= 0) { m.think = 60; stepToward(m, p.x, p.y, true); } return; }
     if (d === 1) {
       facePlayer(m);
-      if (m.cd <= 0 && !p.moving) { m.cd = def.atkCd; mobAttack(m); }
+      if (m.cd <= 0 && !p.moving) { m.cd = def.atkCd; mobAttack(m); if (ai === 'skirmish') m.flee = time + 900; }
       else if (m.cd <= 0) m.cd = 200;
       return;
     }
     if (ai === 'spit' && m.cd <= 0 && d <= 5 && (m.x === p.x || m.y === p.y) && clearLine(m, p)) {
       facePlayer(m); m.cd = def.atkCd + 500; m.atkT = 200; m.atkDir = m.dir;
       const v = DIRS[m.dir];
-      shots.push({ foe: true, kind: 'mud', x: m.x * TS + 8 + v[0] * 6, y: m.y * TS + 4 + v[1] * 6, dx: v[0], dy: v[1], left: 6 * TS, tx: m.x, ty: m.y, dmg: Math.round(mobRoll(m) * 0.9), sp: 0.13 });
+      shots.push({ foe: true, kind: 'mud', x: m.x * TS + 8 + v[0] * 6, y: m.y * TS + 4 + v[1] * 6, dx: v[0], dy: v[1], left: 6 * TS, tx: m.x, ty: m.y, dmg: Math.round(mobRoll(m) * 0.9), sp: 0.13, venom: def.venom || 0 });
       Snd.sfx('toss');
       return;
     }

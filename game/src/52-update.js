@@ -39,7 +39,7 @@ function tryStep(dir) {
 }
 function respawn() {
   const H = MAPDEFS[p.home] && MAPDEFS[p.home].respawn ? MAPDEFS[p.home] : MAPDEFS.solme, lost = Math.floor(p.gold * 0.08);
-  p.dead = false; p.gold -= lost; p.buffs = {}; p.parryT = 0; p.combo = 0;
+  p.dead = false; p.gold -= lost; p.buffs = {}; p.parryT = 0; p.combo = 0; p.poison = 0;
   recalc(); p.hp = p.mhp; p.mp = p.mmp;
   loadMap(H.id, H.respawn[0], H.respawn[1], 'down');
   fade.mode = 'in'; fade.t = 0; fade.d = 500;
@@ -93,7 +93,7 @@ function updateShots(dt) {
       const out = tx < 0 || ty < 0 || tx >= MW || ty >= MH, e = out ? null : occ.get(K(tx, ty));
       const wall = out || (solid[K(tx, ty)] === 1 && MAP[ty][tx] !== '~') || solid[K(tx, ty)] === 2;
       if (s.foe) {
-        if (e === p) { hurtPlayer(s.dmg, [s.dx, s.dy], null); gone = true; }
+        if (e === p) { const hp0 = p.hp; hurtPlayer(s.dmg, [s.dx, s.dy], null); if (s.venom && p.hp < hp0) poisonPlayer(Math.round(s.dmg * 0.2), s.venom); gone = true; }
         else if (wall) gone = true;
       } else if (e && e.kind === 'mob') { const h = rollHit(s.mult); hitMob(e, h[0], [s.dx, s.dy], h[1], !!s.basic); gone = true; }
       else if (wall || (e && e.kind === 'npc')) { gone = true; fx.push({ type: 'puff', x: s.x, y: s.y, t: 0, d: 220 }); Snd.sfx('thud'); }
@@ -146,7 +146,7 @@ function update(dt) {
   if (sijin() !== wasHour) { wasHour = sijin(); if (zodiacHour()) log(ANIMALS[wasHour] + '의 시간이다. 이 고을 요괴가 사나워지고, 귀한 것이 더 잘 나온다.', 'sys'); }
   tickFade(dt);
   if (dlg.open) tickDialog(dt);
-  updatePlayer(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateLife(dt);
+  updatePlayer(dt); updateStatus(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateLife(dt);
   npcs.forEach((n) => updateNpc(n, dt));
   if (!busy() && !fade.mode) {
     for (let i = mobs.length - 1; i >= 0; i--) updateMob(mobs[i], dt);

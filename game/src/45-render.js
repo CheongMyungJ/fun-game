@@ -52,6 +52,7 @@ function drawEntity(e) {
       wctx.drawImage(e.flash > 0 ? flashOf(h, '#ff8f80') : h, x + { down: -3, up: 11, right: 10, left: -1 }[e.dir], y + 8);
     }
     wctx.globalAlpha = 1;
+    if (p.poison > 0) { wctx.fillStyle = '#9fe08f'; const q = Math.floor(time / 160) % 3; wctx.fillRect(x + 3 + q * 4, y + 2 - q, 2, 2); wctx.fillRect(x + 11 - q * 3, y + 5 - q, 1, 1); }
     if (p.parryT > 0) { wctx.fillStyle = '#bfe0fa'; wctx.fillRect(x + 1, y + 6, 1, 14); wctx.fillRect(x + 14, y + 6, 1, 14); }
   } else if (e.kind === 'mob') {
     if (e.stun > 0) { wctx.fillStyle = '#ffe27a'; const a = time / 120; for (let i = 0; i < 3; i++) wctx.fillRect(Math.round(bx + 7 + Math.cos(a + i * 2.1) * 6), Math.round(y - 2 + Math.sin(a + i * 2.1) * 2), 2, 2); }
@@ -247,6 +248,7 @@ function draw() {
   for (const s of shots) drawShot(s);
   for (const f of fx) drawFx(f);
   for (const q of parts) { wctx.fillStyle = q.c; wctx.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y), q.s, q.s); }
+  drawWeather(vwp, vhp);
 
   if (dusk > 0.01) { wctx.fillStyle = 'rgba(255,128,48,' + (0.2 * dusk).toFixed(3) + ')'; wctx.fillRect(0, 0, vwp, vhp); }
   if (dark > 0.01) {

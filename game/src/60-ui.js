@@ -303,10 +303,10 @@ function rowsBoard() {
 function renderWin() {
   const menu = win.kind === 'menu', shop = win.kind.indexOf('shop:') === 0, cook = win.kind.indexOf('cook:') === 0, keep = el.winList.scrollTop;
   const tabs = menu ? MENU_TABS : shop ? SHOP_TABS : null;
-  el.winTitle.textContent = menu ? (p.cls ? CLASSES[p.cls].name : '길손') + ' · ' + p.lv + '레벨' : shop ? NPCS[win.kind.slice(5)].name + ' · 엽전 ' + p.gold + '닢' : cook ? (win.kind === 'cook:doctor' ? '약방' : '주막 부엌') + ' · 엽전 ' + p.gold + '닢' : win.kind === 'town' ? '마을 일 · 엽전 ' + p.gold + '닢' : '관아 방';
+  el.winTitle.textContent = menu ? (p.cls ? CLASSES[p.cls].name : '길손') + ' · ' + p.lv + '레벨' : shop ? NPCS[win.kind.slice(5)].name + ' · 엽전 ' + p.gold + '닢' : cook ? (win.kind === 'cook:doctor' ? '약방' : '주막 부엌') + ' · 엽전 ' + p.gold + '닢' : win.kind === 'town' ? '마을 일 · 엽전 ' + p.gold + '닢' : win.kind === 'travel' ? '장승 길' : '관아 방';
   el.winTabs.textContent = ''; el.winTabs.hidden = !tabs;
   if (tabs) tabs.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'tab' + (i === win.tab ? ' on' : ''); b.textContent = t; b.addEventListener('click', () => { win.tab = i; win.note = ''; el.winList.scrollTop = 0; renderWin(); }); el.winTabs.appendChild(b); });
-  const rows = menu ? [rowsBag, rowsSkills, rowsMasks, rowsQuests, rowsBest, rowsSettings][win.tab]() : shop ? rowsShop(win.kind.slice(5), win.tab) : cook ? rowsCook(win.kind.slice(5)) : win.kind === 'town' ? rowsTown() : rowsBoard();
+  const rows = menu ? [rowsBag, rowsSkills, rowsMasks, rowsQuests, rowsBest, rowsSettings][win.tab]() : shop ? rowsShop(win.kind.slice(5), win.tab) : cook ? rowsCook(win.kind.slice(5)) : win.kind === 'town' ? rowsTown() : win.kind === 'travel' ? rowsTravel() : rowsBoard();
   el.winSub.hidden = true; el.winList.textContent = ''; win.acts = [];
   const again = (fn) => () => { fn(); renderWin(); };
   rows.forEach((r) => {

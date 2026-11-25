@@ -160,7 +160,7 @@ function stepLine(id) {
 function questText() {
   for (const id of QUEST_ORDER) if (QUESTS[id].main && Q.active[id]) return stepLine(id);
   for (const id of QUEST_ORDER) if (QUESTS[id].main && qAvail(id)) return gwa(NPCS[QUESTS[id].giver].name) + ' 이야기하기';
-  return '세 고을의 탈을 벗겼다 · 다음 고을은 준비 중';
+  return '고을 ' + shardCount() + '곳의 탈을 벗겼다 · 다음 고을은 준비 중';
 }
 function pinText() {
   if (inv.pin == null) return '';
@@ -227,7 +227,7 @@ const TALK = {
   },
   seoN(n) { rematch(n, 'seo'); }, oxN(n) { rematch(n, 'ox'); }
 };
-const shardCount = () => ['shard1', 'shard2', 'shard3'].filter((k) => flags[k]).length;
+const shardCount = () => { let n = 0; for (let i = 1; i <= 12; i++) if (flags['shard' + i]) n++; return n; };
 /* 지킴이마다의 말: 다시 겨루자는 말, 오늘은 끝났다는 말, 다시 겨룬 뒤의 말, 탈이 벗겨지는 장면 */
 const BOSSTXT = {
   seo: { ask: '허허, 길손이로군. 탈이 없으니 머리가 다 맑네. 몸이나 풀 겸 겨뤄 보겠나? 하루에 한 번일세.', rest: '오늘은 이미 겨뤘네. 날이 바뀌거든 오게.', again: '허허, 좋은 겨룸이었네. 날이 바뀌거든 또 오게.',
@@ -282,6 +282,7 @@ function bountyPool() {
   if (flags.cellar) pool.push('caverat', 'nailrat', 'firewisp');
   if (flags.shard1) pool.push('scare', 'hopper', 'muddok');
   if (flags.shard2) pool.push('wolf', 'boar', 'chang');
+  REGIONS.forEach((R) => { if (flags['shard' + (R.n - 1)]) R.mobs.forEach((q) => pool.push(q.id)); });
   return pool;
 }
 function todayBounties() {

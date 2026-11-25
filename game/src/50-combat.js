@@ -137,7 +137,7 @@ const later = (ms, fn) => fx.push({ type: 'wait', t: 0, d: ms, done: fn });
 
 /* ----- 경험과 레벨 ----- */
 const needExp = (lv) => 30 * lv * lv;
-const LV_MAX = 30;
+const LV_MAX = 70;
 function gainExp(n) {
   if (p.lv >= LV_MAX) return;
   n = Math.round(n * expMult());
@@ -173,6 +173,7 @@ function hitMob(m, raw, dirv, crit, basic) {
   hitStop = Math.max(hitStop, crit ? 80 : 40); shake = Math.max(shake, crit ? 150 : 90); shakeAmp = crit ? 4 : 2;
   Snd.sfx(crit ? 'crit' : 'hit');
   if (crit && maskHas('critStun') && !m.def.boss) m.stun = Math.max(m.stun, MASKS[p.mask].critStun);
+  if (maskHas('venom') && m.hp > 0) venomMob(m, raw);
   if (basic && p.cls === 'garak') { p.combo = Math.min(4, p.combo + 1); p.comboT = 6000; hudDirty = true; }
   if (m.hp <= 0) killMob(m);
 }
@@ -210,7 +211,9 @@ function killMob(m) {
 const mobRoll = (m) => Math.round(ri(m.def.atk[0], m.def.atk[1]) * (zodiacHour() ? 1.2 : 1) * (m.rage ? 1.15 : 1));
 function mobAttack(m) {
   m.atkT = 180; m.atkDir = m.x < p.x ? 'right' : m.x > p.x ? 'left' : m.y < p.y ? 'down' : 'up';
-  hurtPlayer(mobRoll(m), DIRS[m.atkDir], m);
+  const hp0 = p.hp, roll = mobRoll(m);
+  hurtPlayer(roll, DIRS[m.atkDir], m);
+  if (m.def.venom && p.hp < hp0) poisonPlayer(Math.round(roll * 0.18), m.def.venom);
 }
 function hurtPlayer(raw, d, src) {
   if (p.dead || fade.mode) return;
@@ -402,9 +405,9 @@ function useSkill(i) {
   if (p.cds[id] > 0) return;
   if (p.mp < s.mp) { log('기력이 모자라다.', 'warn'); Snd.sfx('no'); return; }
   if (s.use() === false) return;
-  p.mp -= s.mp; p.cds[id] = s.cd; p.idleT = 0; hudDirty = true;
+  p.mp -= s.mp; p.cds[id] = Math.round(s.cd * (1 - (maskHas('cdr') ? MASKS[p.mask].cdr : 0))); p.idleT = 0; hudDirty = true;
 }
-const healOf = (id) => USES[id].heal + Math.round(p.mhp * USES[id].pct / 100);          // 먹을 것은 체력이 늘수록 더 많이 채운다
+const healOf = (id) => Math.round((USES[id].heal + p.mhp * USES[id].pct / 100) * (maskHas('feast') ? MASKS[p.mask].feast : 1));          // 먹을 것은 체력이 늘수록 더 많이 채운다
 function usePotion(auto) {
   const id = p.potion, u = USES[id];
   if (p.dead || p.potCd > 0 || (!auto && busy())) return;
@@ -414,8 +417,9 @@ function usePotion(auto) {
     if (!auto) { log('먹을 것이 없다.', 'warn'); Snd.sfx('no'); } return;
   }
   const bk = u.buff ? 'food_' + u.buff.k : '', wantBuff = u.buff && !(p.buffs[bk] > 0);
-  if (p.hp >= p.mhp && !wantBuff) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
+  if (p.hp >= p.mhp && !wantBuff && !(p.poison > 0 && (id === 'herb' || id === 'tonic'))) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
   inv.use[id]--; p.potCd = 1200;
+  if (p.poison > 0 && (id === 'herb' || id === 'tonic')) { p.poison = 0; log('독이 풀렸다.', 'loot'); }
   if (u.buff) { p.buffs[bk] = u.buff.ms; recalc(); log(u.name + ' 기운이 돈다. 한동안 ' + u.buff.txt + '.', 'loot'); }
   const heal = Math.min(healOf(id), p.mhp - p.hp); p.hp += heal; hudDirty = true;
   fx.push({ type: 'heal', e: p, t: 0, d: 600 });
@@ -552,6 +556,7 @@ function interact() {
   else if (act === 'chest') openChest(look[3], look[4]);
   else if (act === 'node') pickNode(look[3]);
   else if (act === 'home') homeUse();
+  else if (act === 'travel') travelMenu(look);
   else if (act === 'plot') plotUse(look[3]);
   else say(look[0], look[1]);
   return true;

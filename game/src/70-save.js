@@ -24,7 +24,7 @@ function resetState() {
   SLOTS.forEach((s) => { inv.eq[s] = null; });
   stats.play = 0; stats.kills = 0; stats.deaths = 0; stats.fish = 0; stats.deep = 0; stats.insam = 0; stats.ssiWin = 0; stats.crops = 0; settings.autoHerb = true; deep.floor = 0; fishing.on = false; ssi.on = false;
   for (let i = 0; i < inv.farm.length; i++) inv.farm[i] = null;
-  wipe(inv.pals); inv.pal = null;
+  wipe(inv.pals); inv.pal = null; p.poison = 0;
   Object.assign(p, { lv: 1, exp: 0, gold: 0, cls: null, slots: [null, null, null, null], mask: null, potion: 'herb', dead: false, combo: 0, parryT: 0, home: 'solme', dir: 'down' });
   clock = 8.2; dayNo = 1; gearId = 0;
   applyTown();

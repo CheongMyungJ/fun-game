@@ -70,6 +70,18 @@ const Snd = (function () {
       lead: parse('C5:3 Ab4:3 F4:6 | Eb4:3 F4:3 Ab4:3 C5:3 | Bb4:2 Ab4:1 F4:3 Ab4:6 | F4:3 Eb4:3 Bb3:6 | C5:3 Eb5:3 F5:6 | Eb5:2 C5:1 Bb4:3 C5:3 Ab4:3 | Bb4:3 Ab4:3 F4:3 Eb4:3 | F4:9 -:3'),
       drum: [[0, 'kung', 0.6], [6, 'deok', 0.4], [9, 'tap', 0.3]]
     },
+    /* 달맞이 언덕: 달빛 아래 느린 가락과 풀벌레 */
+    moon: {
+      step: 0.36, bars: 'fbfcfbcf', leadGain: 0.17, breath: 0.07, vib: 24, crickets: true,
+      lead: parse('Ab4:6 C5:6 | Bb4:3 Ab4:3 F4:6 | Ab4:3 Bb4:3 C5:3 Eb5:3 | C5:9 -:3 | F5:6 Eb5:3 C5:3 | Bb4:3 C5:3 Ab4:6 | F4:3 Ab4:3 Bb4:3 Ab4:3 | F4:9 -:3'),
+      drum: [[0, 'kung', 0.45], [6, 'tap', 0.25]]
+    },
+    /* 미르못: 빗방울처럼 흘러내리는 가락 */
+    rain: {
+      step: 0.3, bars: 'cfcbcfbf', leadGain: 0.17, breath: 0.05, vib: 16,
+      lead: parse('Eb4:2 F4:1 Ab4:3 F4:3 Eb4:3 | C4:3 Eb4:3 F4:6 | Ab4:2 Bb4:1 C5:3 Bb4:3 Ab4:3 | F4:6 Eb4:6 | C5:3 Bb4:3 Ab4:3 F4:3 | Eb4:3 F4:3 Ab4:6 | Bb4:2 Ab4:1 F4:3 Eb4:3 C4:3 | F4:9 -:3'),
+      drum: [[0, 'kung', 0.5], [3, 'tap', 0.2], [6, 'tap', 0.3], [9, 'tap', 0.2]]
+    },
     /* 지킴이와 겨룰 때: 몰아치는 북과 짧게 끊는 가락 */
     boss: {
       step: 0.2, bars: 'ffcf', leadGain: 0.18, breath: 0.03, vib: 8,
