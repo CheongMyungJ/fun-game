@@ -1,0 +1,555 @@
+<title>해무리뎐 초안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap">
+<style>
+@font-face{font-family:"Galmuri11";src:url(data:font/woff2;base64,/*@FONT@*/) format("woff2");font-display:block}
+
+/* 레이아웃: 맨 위에 실제로 움직이는 게임 창을 두고, 그 아래는 설정 자료집처럼 읽히는 한 단 본문과 넓은 도판을 번갈아 놓는다 */
+:root{
+  --paper:#dfe7e0; --paper-2:#d2ddd5; --surface:#edf2ec; --ink:#16212b; --muted:#4d5d63; --line:#aebfb7;
+  --jjok:#234381; --chija:#c98f10; --kkokdu:#b03a2e; --plate:#b5d3a1; --plate-ink:#1d3320;
+  /* 게임 창은 화면 테마와 상관없이 늘 같은 옻칠빛 */
+  --g-bg:#1b1728; --g-panel:#241f36; --g-edge:#3b3352; --g-gold:#c8a24a; --g-ink:#f1e9d2; --g-dim:#a79fb8;
+  --g-hp:#d8503f; --g-mp:#3f63ad; --g-xp:#c8a24a; --g-loot:#9fe08f; --g-warn:#ff9a8a; --g-sys:#ffe9a0;
+  --display:"Song Myung","Nanum Myeongjo","Apple SD Gothic Neo","Malgun Gothic",serif;
+  --body:"Gowun Batang","Nanum Myeongjo","Apple SD Gothic Neo","Malgun Gothic",serif;
+  --pixel:"Galmuri11","Apple SD Gothic Neo","Malgun Gothic",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f1826; --paper-2:#18263a; --surface:#152132; --ink:#dde7e1; --muted:#93a6ab; --line:#2c3d55;
+    --jjok:#9dbaf0; --chija:#e8b93a; --kkokdu:#e87a6b; --plate:#213a2c; --plate-ink:#d5ead0;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f1826; --paper-2:#18263a; --surface:#152132; --ink:#dde7e1; --muted:#93a6ab; --line:#2c3d55;
+  --jjok:#9dbaf0; --chija:#e8b93a; --kkokdu:#e87a6b; --plate:#213a2c; --plate-ink:#d5ead0;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.8;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p,ol,ul,figure,dl,dd{margin:0}
+ol,ul{padding:0;list-style:none}
+a{color:var(--jjok)}
+:focus-visible{outline:2px solid var(--jjok);outline-offset:2px}
+
+.page{max-width:900px;margin-inline:auto;padding-block:44px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:84px}
+.sec{display:flex;flex-direction:column;gap:28px;min-width:0}
+.sec-head{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--pixel);font-size:12px;line-height:1.5;letter-spacing:.1em;color:var(--jjok)}
+h2{font-family:var(--display);font-weight:400;font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.25;letter-spacing:-.01em;text-wrap:balance}
+h3{font-family:var(--body);font-weight:700;font-size:1.08rem;line-height:1.5}
+.prose{max-width:37em;display:flex;flex-direction:column;gap:1em}
+.prose b,.prose strong{font-weight:700}
+.note{font-size:.9rem;color:var(--muted);line-height:1.7}
+
+/* ---------- 머리 ---------- */
+.hero{display:grid;grid-template-columns:1fr auto;gap:12px 28px;align-items:center}
+.hero-text{display:flex;flex-direction:column;gap:14px;min-width:0}
+.hero h1{font-family:var(--display);font-weight:400;font-size:clamp(3.4rem,15vw,6.6rem);line-height:1;letter-spacing:-.03em;display:flex;align-items:flex-start;gap:.18em}
+.hero h1 small{font-family:var(--pixel);font-size:12px;letter-spacing:.08em;line-height:1.5;color:var(--paper);background:var(--kkokdu);padding:1px 6px;margin-top:.9em}
+.lede{font-size:1.14rem;line-height:1.85;max-width:31em}
+.halo{width:clamp(96px,22vw,188px);height:auto;display:block}
+.halo circle{fill:none;stroke:var(--chija);stroke-width:7}
+@media (max-width:560px){.hero{grid-template-columns:1fr}.halo{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(44px + env(safe-area-inset-top,0px));width:84px;opacity:.9}.hero{position:static}}
+
+/* ---------- 게임 창 ---------- */
+.stage{gap:18px}
+.frame{max-width:100%;margin-inline:auto;border:3px solid var(--g-gold);padding:5px;background:var(--g-bg);box-shadow:0 0 0 2px var(--g-bg),0 18px 40px -18px rgba(10,8,20,.55);font-family:var(--pixel);font-size:12px;line-height:1.5;color:var(--g-ink)}
+.view{position:relative;line-height:0;outline:none;background:#000}
+.view:focus-visible{outline:2px solid var(--g-sys);outline-offset:1px}
+#game{display:block;image-rendering:pixelated;max-width:100%}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(13,10,20,.42);border:0;padding:0;cursor:pointer;font:inherit;color:var(--g-ink)}
+.start span{background:var(--g-bg);border:2px solid var(--g-gold);padding:10px 18px;line-height:1.5;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+.start:hover span,.start:focus-visible span{background:var(--g-gold);color:var(--g-bg)}
+.dialog{position:absolute;left:8px;right:8px;bottom:8px;min-height:68px;background:rgba(27,23,40,.94);border:2px solid var(--g-gold);padding:8px 10px 18px;line-height:1.6;cursor:pointer;text-align:left}
+.dialog b{display:block;color:var(--g-sys);font-weight:400}
+.dialog i{position:absolute;right:10px;bottom:4px;font-style:normal;color:var(--g-dim);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dialog i{animation:none}}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) 244px;gap:5px;margin-top:5px}
+.log,.status{background:var(--g-panel);border:1px solid var(--g-edge);padding:6px 8px}
+.log{height:108px;overflow-y:auto;scrollbar-width:thin}
+.ln{color:var(--g-ink)} .ln.sys{color:var(--g-sys)} .ln.loot{color:var(--g-loot)} .ln.warn{color:var(--g-warn)}
+.status{display:flex;flex-direction:column;gap:4px}
+.who{display:flex;justify-content:space-between;gap:8px}
+.who b{font-weight:400;color:var(--g-sys)}
+.bar{position:relative;height:14px;background:#0f0c18;border:1px solid var(--g-edge)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:100%}
+.bar.hp i{background:var(--g-hp)} .bar.mp i{background:var(--g-mp)} .bar.xp i{background:var(--g-xp)}
+.bar em{font-style:normal}
+.bar span{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 4px;line-height:12px;text-shadow:1px 1px 0 #14101e}
+.slots{display:flex;gap:4px;margin-top:2px}
+.slots button{flex:1;min-width:0;font:inherit;color:var(--g-ink);background:#0f0c18;border:1px solid var(--g-gold);padding:3px 4px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slots button kbd{color:var(--g-sys);font:inherit;margin-right:4px}
+.slots button.cool{opacity:.45;border-color:var(--g-edge)}
+.pad{display:none;margin-top:6px;justify-content:space-between;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;touch-action:none}
+.pad button{font:inherit;color:var(--g-ink);background:var(--g-panel);border:2px solid var(--g-gold);touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer;padding:0}
+.pad button.on{background:var(--g-gold);color:var(--g-bg)}
+.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}
+.dpad [data-k="up"]{grid-area:1/2} .dpad [data-k="left"]{grid-area:2/1} .dpad [data-k="right"]{grid-area:2/3} .dpad [data-k="down"]{grid-area:3/2}
+.acts{display:grid;grid-template-columns:auto auto;gap:8px;align-items:center}
+.acts .small{display:grid;gap:8px}
+.acts .small button{width:58px;height:42px}
+.acts .big{width:84px;height:84px;border-radius:50%}
+@media (hover:none),(max-width:640px){.pad{display:flex}}
+@media (hover:none){.hint{display:none}}
+@media (max-width:640px){.panel{grid-template-columns:minmax(0,1fr)}.log{height:74px;order:2}}
+.stage-tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.hint{font-family:var(--pixel);font-size:12px;line-height:1.9;color:var(--muted)}
+.hint kbd,.keys kbd{font-family:var(--pixel);font-size:12px;line-height:1;display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 6px;border:2px solid var(--ink);border-bottom-width:4px;background:var(--surface);color:var(--ink)}
+.tool-btn{font-family:var(--pixel);font-size:12px;line-height:1.5;padding:7px 12px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer}
+.tool-btn:hover{background:var(--jjok);border-color:var(--jjok)}
+
+/* ---------- 도판 ---------- */
+.plate{background:var(--plate);color:var(--plate-ink);padding:22px 20px 16px}
+.sheet{display:flex;flex-wrap:wrap;gap:22px 26px;align-items:flex-end}
+.sheet figure{display:flex;flex-direction:column;align-items:center;gap:8px}
+.sheet canvas{display:block;image-rendering:pixelated;max-width:100%;height:auto}
+.sheet figcaption{font-family:var(--pixel);font-size:12px;line-height:1.4;text-align:center}
+.sheet-title{font-family:var(--pixel);font-size:12px;letter-spacing:.1em;margin-bottom:16px;opacity:.8}
+.plates{display:flex;flex-direction:column;gap:10px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 18px}
+.swatches li{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;font-size:.9rem;line-height:1.4}
+.swatches i{width:34px;height:34px;border:2px solid var(--ink)}
+.swatches b{display:block;font-family:var(--pixel);font-weight:400;font-size:12px}
+.swatches span{color:var(--muted)}
+
+/* ---------- 조작 ---------- */
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px 32px}
+.kgroup{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+.kgroup p{font-size:.95rem;line-height:1.7}
+.kgroup b{display:block}
+.kcaps{display:flex;flex-wrap:wrap;gap:4px;max-width:124px}
+.keys kbd{min-width:32px;height:32px}
+.keys kbd.wide{min-width:92px}
+.keys kbd.live{background:var(--chija);color:#1b1728}
+.arrows{display:grid;grid-template-columns:repeat(3,32px);grid-template-rows:repeat(2,32px);gap:4px}
+.arrows kbd:nth-child(1){grid-area:1/2} .arrows kbd:nth-child(2){grid-area:2/1} .arrows kbd:nth-child(3){grid-area:2/2} .arrows kbd:nth-child(4){grid-area:2/3}
+.legend{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}
+.legend i{width:14px;height:14px;background:var(--chija);border:2px solid var(--ink)}
+
+/* ---------- 이야기 ---------- */
+.tale{font-size:1.12rem;line-height:2.05;max-width:33em;display:flex;flex-direction:column;gap:1em}
+.tale p:first-child::first-line{font-family:var(--display);font-size:1.5em}
+.acts-list{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.acts-list li{display:grid;grid-template-columns:10.5em 1fr;gap:6px 20px;padding:14px 0;border-bottom:1px solid var(--line)}
+.acts-list b{font-family:var(--display);font-weight:400;font-size:1.15rem;line-height:1.5}
+.acts-list b small{display:block;font-family:var(--pixel);font-size:12px;color:var(--jjok);letter-spacing:.06em}
+.acts-list p{font-size:.98rem;max-width:34em}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 32px}
+.people dt{font-weight:700}
+.people dd{font-size:.95rem;color:var(--muted);line-height:1.7}
+details.spoil{border:1px dashed var(--kkokdu);padding:14px 18px;max-width:39em}
+details.spoil summary{cursor:pointer;font-family:var(--pixel);font-size:12px;line-height:1.7;color:var(--kkokdu)}
+details.spoil[open] summary{margin-bottom:12px}
+details.spoil div{display:flex;flex-direction:column;gap:1em;font-size:.98rem}
+@media (max-width:560px){.acts-list li{grid-template-columns:1fr}}
+
+/* ---------- 고을 ---------- */
+.ring{max-width:470px;width:100%;margin-inline:auto}
+.ring svg{display:block;width:100%;height:auto}
+.ring .w0{fill:var(--surface)} .ring .w1{fill:var(--paper-2)}
+.ring path,.ring .hub{stroke:var(--line);stroke-width:1.5}
+.ring .hub{fill:var(--paper)}
+.ring .shard{fill:none;stroke:var(--chija);stroke-width:5}
+.ring text{text-anchor:middle;fill:var(--ink)}
+.ring .zh{font-family:var(--display);font-size:17px}
+.ring .zn{font-family:var(--body);font-size:12.5px;fill:var(--muted)}
+.ring .hubt{font-family:var(--display);font-size:30px}
+.ring .hubs{font-family:var(--pixel);font-size:12px;fill:var(--muted)}
+.regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:0 36px}
+.regions li{padding:16px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.regions h3{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.regions h3 i{font-family:var(--display);font-style:normal;font-weight:400;font-size:1.5rem;color:var(--jjok);line-height:1}
+.regions .meta{font-family:var(--pixel);font-size:12px;line-height:1.6;color:var(--muted)}
+.regions p{font-size:.93rem;line-height:1.7}
+.regions p b{font-weight:700}
+
+/* ---------- 길, 탈, 장치 ---------- */
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:26px 28px}
+.paths li{display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--ink);padding-top:12px}
+.paths h3{font-family:var(--display);font-weight:400;font-size:1.45rem;line-height:1.3}
+.paths h3 small{display:block;font-family:var(--pixel);font-size:12px;color:var(--jjok);letter-spacing:.06em;line-height:1.6}
+.paths p{font-size:.95rem;line-height:1.7}
+.paths .fork{font-family:var(--pixel);font-size:12px;line-height:1.7;color:var(--muted)}
+.masks{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 32px;max-width:none}
+.masks li{font-size:.96rem;line-height:1.7;padding-left:1.1em;text-indent:-1.1em}
+.masks li::before{content:"◆ ";color:var(--chija);font-family:var(--pixel);font-size:12px}
+.masks b{font-weight:700}
+.hooks{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:24px 40px}
+.hooks li{display:flex;flex-direction:column;gap:4px}
+.hooks p{font-size:.95rem;line-height:1.7;color:var(--muted)}
+.pace{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.pace li{display:grid;grid-template-columns:6.5em 1fr;gap:4px 18px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.96rem;line-height:1.7}
+.pace b{font-family:var(--pixel);font-weight:400;font-size:12px;line-height:2.3;color:var(--jjok)}
+.steps{display:flex;flex-direction:column;gap:14px;counter-reset:s;max-width:39em}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.2em 1fr;gap:4px}
+.steps li::before{content:counter(s);font-family:var(--display);font-size:1.5rem;line-height:1.3;color:var(--jjok)}
+.steps p{font-size:.98rem}
+.ask{background:var(--surface);border:2px solid var(--ink);padding:26px 24px}
+.ask ol{display:flex;flex-direction:column;gap:12px;counter-reset:q;max-width:39em}
+.ask li{counter-increment:q;display:grid;grid-template-columns:1.9em 1fr;font-size:.98rem;line-height:1.7}
+.ask li::before{content:counter(q) ".";font-family:var(--pixel);font-size:12px;line-height:2.3;color:var(--kkokdu)}
+</style>
+
+<div class="page">
+
+<header class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">혼자 하는 도트 탑뷰 RPG · 기획 초안</p>
+    <h1>해무리뎐<small>가제</small></h1>
+    <p class="lede">해 둘레에 뜨는 둥근 고리, 해무리가 깨진 밤. 열두 고을을 지키던 짐승들에게 탈이 났습니다. 이름을 잃은 길손이 되어 조각난 볕을 하나씩 되찾는 이야기입니다.</p>
+    <p class="note">칸 단위로 걷는 조작과 도트 화면은 90년대 말 국산 온라인 RPG의 감성을 따랐고, 세계와 인물과 그림은 전부 새로 지었습니다.</p>
+  </div>
+  <svg class="halo" viewBox="0 0 120 120" role="img" aria-label="열두 조각으로 깨진 해무리">
+    <g transform="translate(60 60)">
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(-87)"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(-57)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="translate(5 -3) rotate(-22)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(3)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(33)"/>
+      <circle r="46" stroke-dasharray="19 270" transform="translate(2 6) rotate(68)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(93)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(123)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="translate(-6 2) rotate(157)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(183)"/>
+      <circle r="46" stroke-dasharray="19 270" transform="rotate(213)" opacity=".4"/>
+      <circle r="46" stroke-dasharray="19 270" transform="translate(-3 -5) rotate(248)" opacity=".4"/>
+    </g>
+  </svg>
+</header>
+
+<section class="sec stage" id="play">
+  <header class="sec-head">
+    <p class="eyebrow">맛보기</p>
+    <h2>먼저 한번 걸어 보세요</h2>
+  </header>
+  <p class="prose">아래 화면은 실제로 움직입니다. 머리 위에 느낌표가 뜬 마루 영감에게 말을 걸면 첫 의뢰가 시작됩니다. 의뢰 둘, 기술 하나, 낮과 밤까지 담았고 저장은 되지 않습니다.</p>
+  <div class="stage-wrap">
+    <div class="frame" id="frame">
+      <div class="view" id="view" tabindex="0" aria-label="해무리뎐 맛보기 게임 화면">
+        <canvas id="game" width="816" height="528"></canvas>
+        <div class="dialog" id="dialog" hidden><b id="dlg-name"></b><span id="dlg-text"></span><i>▼</i></div>
+        <button class="start" id="start" type="button"><span>▶ 눌러서 시작</span></button>
+      </div>
+      <div class="panel">
+        <div class="log" id="log" aria-live="polite"></div>
+        <div class="status">
+          <div class="who"><b>길손</b><span id="st-lv">Lv.1</span><span>엽전 <span id="st-gold">0</span></span></div>
+          <div class="bar hp"><i id="bar-hp"></i><span><em>체력</em><em id="tx-hp">60/60</em></span></div>
+          <div class="bar mp"><i id="bar-mp"></i><span><em>기력</em><em id="tx-mp">20/20</em></span></div>
+          <div class="bar xp"><i id="bar-xp"></i><span><em>경험</em><em id="tx-xp">0/16</em></span></div>
+          <div class="slots">
+            <button type="button" id="slot-1" data-k="1" tabindex="-1"><kbd>1</kbd>돌개베기</button>
+            <button type="button" id="slot-2" data-k="2" tabindex="-1"><kbd>2</kbd>약초 <span id="slot-herb">×3</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="pad" id="pad" aria-label="터치 조작">
+        <div class="dpad">
+          <button type="button" data-k="up" tabindex="-1" aria-label="위">▲</button>
+          <button type="button" data-k="left" tabindex="-1" aria-label="왼쪽">◀</button>
+          <button type="button" data-k="right" tabindex="-1" aria-label="오른쪽">▶</button>
+          <button type="button" data-k="down" tabindex="-1" aria-label="아래">▼</button>
+        </div>
+        <div class="acts">
+          <div class="small">
+            <button type="button" data-k="1" tabindex="-1">기술</button>
+            <button type="button" data-k="2" tabindex="-1">약초</button>
+          </div>
+          <button type="button" class="big" data-k="a" tabindex="-1">공격<br>대화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="stage-tools">
+    <p class="hint"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> 이동 &nbsp; <kbd>Space</kbd> 대화 · 공격 &nbsp; <kbd>1</kbd> 돌개베기 &nbsp; <kbd>2</kbd> 약초</p>
+    <button type="button" class="tool-btn" id="btn-time">밤으로 넘기기</button>
+  </div>
+</section>
+
+<section class="sec" id="graphics">
+  <header class="sec-head">
+    <p class="eyebrow">그래픽</p>
+    <h2>열여섯 칸 도트로 그린 옛 고을</h2>
+  </header>
+  <div class="prose">
+    <p>타일 한 칸은 16×16픽셀, 인물은 16×24픽셀의 2.5등신입니다. PC에서는 세 배, 휴대폰에서는 두 배로 키워 픽셀이 또렷하게 보이게 합니다. 초가지붕, 장승, 솟대, 청사초롱, 장독대처럼 옛 마을에만 있는 것들로 화면을 채웁니다.</p>
+    <p>색은 서른 가지 안팎만 씁니다. 바탕은 풀빛과 볏짚색으로 차분하게 두고, 옷과 등불과 헝겊에는 쪽빛, 치자, 꼭두서니 같은 전통 염색 빛깔을 진하게 올립니다.</p>
+    <p>빛은 시각을 따라 바뀝니다. 해 질 녘에는 화면이 붉어지고 밤에는 등불과 창호 둘레만 밝습니다. 위 화면에서 <b>밤으로 넘기기</b>를 눌러 보세요.</p>
+  </div>
+  <div class="plates">
+    <div class="plate">
+      <p class="sheet-title">사람과 요괴 · 4배 확대</p>
+      <div class="sheet">
+        <figure><canvas data-spr="player_down"></canvas><figcaption>길손 앞</figcaption></figure>
+        <figure><canvas data-spr="player_side"></canvas><figcaption>옆</figcaption></figure>
+        <figure><canvas data-spr="player_up"></canvas><figcaption>뒤</figcaption></figure>
+        <figure><canvas data-spr="elder"></canvas><figcaption>마루 영감</figcaption></figure>
+        <figure><canvas data-spr="jumo"></canvas><figcaption>주모 달래</figcaption></figure>
+        <figure><canvas data-spr="child"></canvas><figcaption>솔이</figcaption></figure>
+        <figure><canvas data-spr="rat"></canvas><figcaption>들쥐</figcaption></figure>
+        <figure><canvas data-spr="dok"></canvas><figcaption>새끼 도깨비</figcaption></figure>
+        <figure><canvas data-spr="wisp"></canvas><figcaption>도깨비불</figcaption></figure>
+      </div>
+    </div>
+    <div class="plate">
+      <p class="sheet-title">마을과 들 · 3배 확대</p>
+      <div class="sheet">
+        <figure><canvas data-spr="house" data-scale="3"></canvas><figcaption>초가집</figcaption></figure>
+        <figure><canvas data-spr="inn" data-scale="3"></canvas><figcaption>주막, 밤</figcaption></figure>
+        <figure><canvas data-spr="shrine" data-scale="3"></canvas><figcaption>서낭나무</figcaption></figure>
+        <figure><canvas data-spr="pine" data-scale="3"></canvas><figcaption>소나무</figcaption></figure>
+        <figure><canvas data-spr="jang" data-scale="3"></canvas><figcaption>장승</figcaption></figure>
+        <figure><canvas data-spr="sotdae" data-scale="3"></canvas><figcaption>솟대</figcaption></figure>
+        <figure><canvas data-spr="lantern" data-scale="3"></canvas><figcaption>청사초롱</figcaption></figure>
+        <figure><canvas data-spr="tower" data-scale="3"></canvas><figcaption>돌탑</figcaption></figure>
+        <figure><canvas data-spr="jars" data-scale="3"></canvas><figcaption>장독</figcaption></figure>
+        <figure><canvas data-spr="well" data-scale="3"></canvas><figcaption>우물</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <ul class="swatches" aria-label="주요 색">
+    <li><i style="background:#3f63ad"></i><div><b>쪽빛</b><span>바지, 물, 밤</span></div></li>
+    <li><i style="background:#f2c443"></i><div><b>치자</b><span>머리띠, 엽전, 불빛</span></div></li>
+    <li><i style="background:#d8503f"></i><div><b>꼭두서니</b><span>치마, 고름, 헝겊</span></div></li>
+    <li><i style="background:#3a7f58"></i><div><b>솔잎</b><span>소나무, 숲</span></div></li>
+    <li><i style="background:#74b356"></i><div><b>풀빛</b><span>들판</span></div></li>
+    <li><i style="background:#dcb863"></i><div><b>볏짚</b><span>지붕, 흙길</span></div></li>
+    <li><i style="background:#f4efe3"></i><div><b>소색</b><span>저고리, 흙벽</span></div></li>
+    <li><i style="background:#1c1728"></i><div><b>먹</b><span>테두리, 갓</span></div></li>
+  </ul>
+  <p class="note prose">지금 도트는 방향을 보여 드리려고 코드로 찍은 임시본입니다. 방향이 정해지면 걷는 동작, 표정, 장비별 겉모습, 요괴 가짓수를 늘려 갑니다.</p>
+</section>
+
+<section class="sec" id="controls">
+  <header class="sec-head">
+    <p class="eyebrow">조작</p>
+    <h2>키보드 하나로 다 되는 조작</h2>
+  </header>
+  <p class="prose">한 칸씩 끊어 걷는 이동이 핵심입니다. 어느 칸에 서느냐가 곧 전술이라, 좁은 길목에 서서 한 마리씩 상대하거나 등을 벽에 붙여 둘러싸이지 않게 싸웁니다.</p>
+  <div class="keys">
+    <div class="kgroup">
+      <div class="arrows"><kbd class="live">↑</kbd><kbd class="live">←</kbd><kbd class="live">↓</kbd><kbd class="live">→</kbd></div>
+      <p><b>이동</b>한 번 누르면 한 칸, 누르고 있으면 계속 걷습니다. 막힌 쪽을 누르면 그쪽을 바라봅니다.</p>
+    </div>
+    <div class="kgroup">
+      <div class="kcaps"><kbd class="wide live">Space</kbd></div>
+      <p><b>공격 · 말 걸기</b>앞 칸을 공격합니다. 사람이나 사물 앞에서는 말을 걸고 살펴봅니다.</p>
+    </div>
+    <div class="kgroup">
+      <div class="kcaps"><kbd class="live">1</kbd><kbd class="live">2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd>8</kbd></div>
+      <p><b>기술 · 물건</b>자주 쓰는 기술과 약을 여덟 칸에 올려 둡니다.</p>
+    </div>
+    <div class="kgroup">
+      <div class="kcaps"><kbd class="wide">Tab</kbd></div>
+      <p><b>대상 고르기</b>활이나 굿처럼 멀리 닿는 기술의 대상을 차례로 바꿉니다.</p>
+    </div>
+    <div class="kgroup">
+      <div class="kcaps"><kbd>I</kbd><kbd>C</kbd><kbd>K</kbd><kbd>T</kbd><kbd>Q</kbd><kbd>M</kbd></div>
+      <p><b>창 열기</b>가방, 내 정보, 기술, 탈, 의뢰, 지도. <kbd>Esc</kbd>로 닫습니다.</p>
+    </div>
+    <div class="kgroup">
+      <div class="kcaps"><kbd class="live">▲</kbd><kbd class="live">▶</kbd></div>
+      <p><b>휴대폰</b>왼쪽 방향 패드와 오른쪽 행동 버튼. 떨어진 물건은 밟으면 줍습니다.</p>
+    </div>
+  </div>
+  <p class="legend"><i></i>맛보기에서 바로 눌러 볼 수 있는 키</p>
+</section>
+
+<section class="sec" id="story">
+  <header class="sec-head">
+    <p class="eyebrow">이야기</p>
+    <h2>해무리가 깨진 밤</h2>
+  </header>
+  <div class="tale">
+    <p>옛날 옛적, 하늘님이 달리기 내기로 열두 짐승을 뽑아 땅의 열두 고을을 하나씩 맡겼습니다. 약속의 증표로 해 둘레에 둥근 고리를 걸어 주었으니, 사람들은 그것을 해무리라 불렀습니다.</p>
+    <p>해무리가 떠 있는 동안 고을마다 볕이 고르게 들었고, 요괴는 밤의 가장자리에만 머물렀습니다.</p>
+    <p>그런데 어느 해 동짓날, 한 해 가운데 가장 긴 밤에 해무리가 소리 없이 깨졌습니다. 조각은 열두 고을로 흩어지고, 고을을 지키던 짐승들은 하나같이 낯선 탈을 쓴 채 넋을 잃었습니다. 사람들은 지킴이에게 탈이 났다고 수군거렸습니다.</p>
+    <p>이튿날 새벽, 솔메 마을 나루터에 이름도 기억도 없는 사람 하나가 떠밀려 옵니다. 손에는 금이 간 방울 하나를 쥐고서.</p>
+  </div>
+  <div class="prose">
+    <p><b>탈</b>은 얼굴에 쓰는 탈이면서 탈이 났다고 할 때의 탈이기도 합니다. 이 말장난이 게임의 중심입니다. 지킴이를 쓰러뜨려 없애는 것이 아니라 탈을 벗겨 제정신으로 되돌리고, 벗긴 탈은 길손이 쓰고 그 힘을 빌립니다.</p>
+  </div>
+  <ol class="acts-list">
+    <li><b><small>서장</small>긴 밤</b><p>솔메 마을에서 몸을 추스르고, 곳간 밑 땅굴에서 첫 지킴이 서생원의 탈을 벗깁니다. 해무리 조각 하나와 첫 탈을 얻습니다.</p></li>
+    <li><b><small>첫째 마당</small>탈 난 지킴이들</b><p>쥐, 소, 범, 토끼의 고을. 길을 고르고, 가는 곳마다 한발 먼저 다녀간 아이 나비의 흔적을 만납니다.</p></li>
+    <li><b><small>둘째 마당</small>흩어진 볕</b><p>용, 뱀, 말, 양의 고을. 물밑 용궁에서 늪과 풀벌과 눈 고개까지 세상이 넓어집니다. 조각이 모일수록 길손의 방울이 저절로 웁니다.</p></li>
+    <li><b><small>셋째 마당</small>열세 번째 자리</b><p>원숭이, 닭, 개, 돼지의 고을. 누가 왜 지킴이들에게 탈을 씌웠는지 드러납니다.</p></li>
+    <li><b><small>끝 마당</small>동지 지나 봄</b><p>해무리를 다시 걸 것인지를 두고 마지막 선택을 합니다. 선택에 따라 결말이 갈리고, 어느 쪽이든 이야기 뒤에도 세상은 이어집니다.</p></li>
+  </ol>
+  <dl class="people">
+    <div><dt>길손</dt><dd>이름과 기억을 잃은 주인공. 금이 간 방울을 지녔습니다.</dd></div>
+    <div><dt>나비</dt><dd>가는 곳마다 먼저 와 있는 아이. 돕는 듯하다가도 조각을 가로챕니다.</dd></div>
+    <div><dt>마루 영감</dt><dd>솔메 마을 촌장. 열두 고을의 옛이야기를 압니다.</dd></div>
+    <div><dt>주모 달래</dt><dd>길손을 업어 온 주막 주인. 소문과 의뢰가 모이는 곳입니다.</dd></div>
+    <div><dt>뚝이</dt><dd>씨름에 지고 따라붙는 새끼 도깨비. 길손의 첫 길동무입니다.</dd></div>
+  </dl>
+  <details class="spoil">
+    <summary>결말의 비밀 보기 · 직접 하면서 알고 싶다면 열지 마세요</summary>
+    <div>
+      <p>탈을 씌운 것은 열세 번째 짐승, 고양이입니다. 달리기 내기 날짜를 쥐에게 속아 열두 자리에 들지 못한 고양이는 오랜 세월 밤의 가장자리에서 어둑시니의 속삭임을 들었습니다. 나비가 바로 사람 모습을 한 그 고양이입니다. 고양이를 "나비야" 하고 부르는 우리말 버릇에서 따온 이름입니다.</p>
+      <p>길손은 사람이 아닙니다. 해무리가 깨질 때 떨어진 열세 번째 조각이 사람 꼴을 얻은 것입니다. 그래서 탈을 쓰고도 넋을 잃지 않습니다. 마지막에 길손은 고릅니다. 하늘로 돌아가 해무리를 온전히 메울 것인가, 사람으로 남아 금 간 해무리 아래에서 고양이에게 열세 번째 자리를 내줄 것인가.</p>
+    </div>
+  </details>
+</section>
+
+<section class="sec" id="world">
+  <header class="sec-head">
+    <p class="eyebrow">세계</p>
+    <h2>열두 고을, 열두 시진</h2>
+  </header>
+  <p class="prose">고을은 십이지 방위대로 솔메 마을을 빙 둘러 있습니다. 쥐가 북쪽, 토끼가 동쪽, 말이 남쪽, 닭이 서쪽입니다. 하루도 열두 시진으로 흐릅니다. 그 짐승의 시간이 되면 해당 고을의 요괴가 사나워지는 대신 귀한 것이 더 잘 나옵니다. 맛보기 화면 왼쪽 위에 지금 시진이 보입니다.</p>
+  <div class="ring" id="ring"></div>
+  <ol class="regions" id="regions"></ol>
+</section>
+
+<section class="sec" id="paths">
+  <header class="sec-head">
+    <p class="eyebrow">길</p>
+    <h2>네 갈래 길</h2>
+  </header>
+  <p class="prose">5레벨에 서낭당에서 길을 고릅니다. 혼자 하는 게임이라 한 번 고르면 끝이 되지 않게 했습니다. 서낭당에서 언제든 다른 길로 갈아탈 수 있고, 길마다 익힌 것은 그대로 남습니다. 30레벨에는 길마다 갈래가 둘로 다시 나뉩니다.</p>
+  <ul class="paths">
+    <li><h3><small>칼의 길</small>칼잡이</h3><p>앞에 서서 버티고 베는 길. 몰아치는 자세와 버티는 자세를 오가고, 맞는 순간 받아치면 크게 벱니다.</p><p class="fork">갈래 · 쌍칼 춤꾼 / 방패 문지기</p></li>
+    <li><h3><small>활의 길</small>사냥꾼</h3><p>거리를 벌리고 덫으로 길목을 막는 길. 매를 날려 멀리 보고 삽살개가 곁을 지킵니다.</p><p class="fork">갈래 · 명궁 / 덫 놓는 산꾼</p></li>
+    <li><h3><small>굿의 길</small>무당</h3><p>방울과 부적으로 신령을 부르는 길. 저주, 회복, 불러내기를 섞어 쓰며 기력 관리가 까다롭습니다.</p><p class="fork">갈래 · 신 내림 / 넋 달램</p></li>
+    <li><h3><small>가락의 길</small>풍물꾼</h3><p>꽹과리, 장구, 북, 징 네 가락을 이어 치는 길. 박자에 맞춰 누르면 가락이 쌓이고, 쌓인 가락을 터뜨려 둘레를 쓸어 버립니다.</p><p class="fork">갈래 · 상쇠 / 북잡이</p></li>
+  </ul>
+</section>
+
+<section class="sec" id="masks">
+  <header class="sec-head">
+    <p class="eyebrow">탈</p>
+    <h2>탈을 쓰면 달라진다</h2>
+  </header>
+  <p class="prose">지킴이 탈 열두 개와 요괴 탈 서른 개 남짓을 모읍니다. 탈은 장비와 다른 칸에 쓰고, 쓰는 순간 겉모습과 기술 하나가 바뀝니다. 길과 탈을 어떻게 짝짓느냐가 이 게임의 육성입니다.</p>
+  <ul class="masks">
+    <li><b>서생원 탈</b> 좁은 틈을 지나가고 요괴 주머니를 슬쩍합니다.</li>
+    <li><b>산군 탈</b> 포효 한 번에 약한 요괴가 달아납니다.</li>
+    <li><b>옥토끼 탈</b> 약과 음식의 효과가 두 배가 됩니다.</li>
+    <li><b>금계 탈</b> 귀신에게 더 아프게 치고, 긴 밤을 한 시진 당겨 끝냅니다.</li>
+    <li><b>도깨비불 탈</b> 밤에 등불 없이도 멀리 봅니다.</li>
+    <li><b>허수아비 탈</b> 가만히 서 있으면 요괴가 못 알아봅니다.</li>
+  </ul>
+</section>
+
+<section class="sec" id="longrun">
+  <header class="sec-head">
+    <p class="eyebrow">오래 하기</p>
+    <h2>수십 일을 붙잡는 장치들</h2>
+  </header>
+  <p class="prose">본 줄거리만 따라가도 하루 한두 시간씩 여섯 주쯤 걸리게 잡았습니다. 새 고을이 열릴 때마다 놀거리가 하나씩 따라 열려서 같은 일을 오래 되풀이하지 않습니다.</p>
+  <ul class="hooks">
+    <li><h3>열두 시진과 스물네 절기</h3><p>게임 속 하루는 24분, 나흘마다 절기가 바뀝니다. 절기마다 날씨, 나오는 요괴, 잡히는 물고기, 명절 의뢰가 달라집니다. 정월 대보름 쥐불놀이, 단오 씨름판, 동지 팥죽 같은 식입니다.</p></li>
+    <li><h3>요괴록</h3><p>요괴 백이십여 종. 많이 만날수록 약점과 얽힌 이야기가 한 줄씩 채워지고, 다 채우면 작은 덤이 붙습니다.</p></li>
+    <li><h3>탈 모으기</h3><p>마흔 개 남짓. 몇몇은 특정 절기의 밤에만 나오는 요괴가 떨어뜨립니다.</p></li>
+    <li><h3>설화 조각</h3><p>선녀와 나무꾼, 해와 달이 된 오누이, 혹부리 영감 같은 옛이야기 마흔 편을 곁의뢰로 다시 씁니다. 고르는 대로 결말이 달라집니다.</p></li>
+    <li><h3>솔메 마을 가꾸기</h3><p>구해 준 사람들이 마을로 이사 옵니다. 대장간, 약방, 서당이 서고 내 집과 텃밭이 생깁니다.</p></li>
+    <li><h3>손일 다섯 가지</h3><p>낚시, 약초 캐기, 대장일, 요리, 농사. 싸우기 싫은 날에도 할 일이 있습니다.</p></li>
+    <li><h3>저승 구층</h3><p>들어갈 때마다 길이 바뀌는 굴. 아홉 층씩 내려갈수록 사나워지고, 가장 깊이 내려간 기록이 남습니다.</p></li>
+    <li><h3>장비 벼리기</h3><p>같은 칼도 붙은 말이 다릅니다. 벼려서 키우고, 한 벌을 맞추면 덤이 붙습니다.</p></li>
+    <li><h3>도깨비 놀이</h3><p>씨름, 수수께끼, 윷놀이. 이기면 도깨비 장터에서만 파는 물건을 삽니다.</p></li>
+    <li><h3>관아 방</h3><p>날마다 바뀌는 현상금 의뢰 석 장.</p></li>
+    <li><h3>길동무</h3><p>혼자 하지만 외롭지 않게. 뚝이, 삽살개, 매 가운데 하나를 데리고 다니며 함께 키웁니다.</p></li>
+  </ul>
+  <h3>언제 무엇이 열리나</h3>
+  <ol class="pace">
+    <li><b>첫날</b><span>솔메 마을, 싸움의 기본, 곳간굴 어귀</span></li>
+    <li><b>2~3일</b><span>길 고르기, 첫 지킴이와 첫 탈, 요괴록</span></li>
+    <li><b>4~7일</b><span>누렁들. 농사와 요리, 낚시, 마을 가꾸기 시작</span></li>
+    <li><b>2주차</b><span>범바위골과 달맞이 언덕. 길동무, 약 달이기, 첫 명절</span></li>
+    <li><b>3주차</b><span>미르못에서 바람벌까지. 물속 탐험, 역참, 30레벨 갈래</span></li>
+    <li><b>4주차</b><span>구름재에서 새벽재까지. 탈 깎기, 저승 구층</span></li>
+    <li><b>5~6주차</b><span>까막나루, 복고개, 그리고 결말</span></li>
+    <li><b>그 뒤</b><span>저승 구층 깊은 층, 지킴이 참모습과 다시 겨루기, 절기 한 바퀴, 요괴록 채우기</span></li>
+  </ol>
+</section>
+
+<section class="sec" id="plan">
+  <header class="sec-head">
+    <p class="eyebrow">만들기</p>
+    <h2>이렇게 만들어 갑니다</h2>
+  </header>
+  <p class="prose">설치 없이 브라우저에서 바로 켜지는 게임으로 만듭니다. 진행은 자동으로 저장되고, 저장 파일을 내보내 다른 기기로 옮길 수 있게 합니다. 단계마다 직접 해 볼 수 있는 판을 드리고, 해 보신 뒤 말씀해 주신 것을 다음 단계에 반영합니다.</p>
+  <ol class="steps">
+    <li><p><b>뼈대.</b> 지금 맛보기를 정식으로 만듭니다. 저장, 가방과 장비, 상점, 지도 사이 이동. 솔메 마을과 곳간굴을 끝까지.</p></li>
+    <li><p><b>길과 탈.</b> 네 갈래 길과 탈, 누렁들과 범바위골.</p></li>
+    <li><p><b>살림.</b> 손일 다섯 가지, 마을 가꾸기, 시진과 절기.</p></li>
+    <li><p><b>고을 넓히기.</b> 고을을 둘씩 더해 이야기 끝까지. 국악기 느낌의 배경음과 효과음도 이때 넣습니다.</p></li>
+  </ol>
+</section>
+
+<section class="sec ask" id="ask">
+  <header class="sec-head">
+    <p class="eyebrow">피드백</p>
+    <h2>이것만 정해 주세요</h2>
+  </header>
+  <ol>
+    <li>그림. 지금 같은 2.5등신 작은 도트가 좋은지, 캐릭터를 더 크고 세밀하게 갈지.</li>
+    <li>조작. 칸 단위 이동과 공격 속도가 손에 맞는지. 답답하거나 너무 빠르지 않은지.</li>
+    <li>이야기. 옛이야기 같은 따뜻한 톤이 좋은지, 더 어둡고 무거운 쪽이 좋은지.</li>
+    <li>길. 네 갈래 가운데 끌리는 것, 빼거나 바꾸고 싶은 것.</li>
+    <li>기기. 주로 PC 키보드로 하실지, 휴대폰으로도 하실지.</li>
+    <li>난이도. 쓰러지면 잃는 것이 있어야 긴장되는지, 편하게 즐기고 싶은지.</li>
+    <li>이름. 해무리뎐은 가제입니다. 마음에 두신 이름이 있으면 알려 주세요.</li>
+  </ol>
+</section>
+
+</div>
+
+<script>
+/*@GAME@*/
+</script>
+<script>
+(function () {
+  var S = window.HMR && window.HMR.sprites;
+  if (S) document.querySelectorAll('canvas[data-spr]').forEach(function (c) {
+    var src = S[c.getAttribute('data-spr')]; if (!src) return;
+    var k = +c.getAttribute('data-scale') || 4;
+    c.width = src.width * k; c.height = src.height * k;
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height);
+  });
+
+  var R = [
+    ['子', '쥐', '곳간굴', '1~8', '자시 · 밤 11시~1시', '솔메 곳간 밑으로 뻗은 땅굴', '들쥐, 손톱 먹은 쥐, 쥐불', '서생원', '첫 탈과 탈 칸'],
+    ['丑', '소', '누렁들', '8~16', '축시 · 새벽 1시~3시', '가을걷이가 멈춘 황금 들판', '허수아비, 메뚜기 떼, 논도깨비', '누렁이', '농사와 요리'],
+    ['寅', '범', '범바위골', '15~24', '인시 · 새벽 3시~5시', '소나무 숲과 바위 고개', '창귀, 늑대, 장산범', '산군', '길동무'],
+    ['卯', '토끼', '달맞이 언덕', '22~32', '묘시 · 아침 5시~7시', '억새밭과 달빛 절구터', '달토끼, 억새 귀신, 두꺼비 장수', '옥토끼', '약 달이기'],
+    ['辰', '용', '미르못', '30~40', '진시 · 아침 7시~9시', '안개 낀 못과 물밑 용궁', '물귀신, 자라 병졸, 이무기', '용이 못 된 이무기', '큰 물고기 낚시, 물속 탐험'],
+    ['巳', '뱀', '구렁이 늪', '38~48', '사시 · 낮 9시~11시', '독안개 늪과 버려진 서낭당', '업구렁이, 독두꺼비, 지네 각시', '상사뱀', '독과 해독, 부적'],
+    ['午', '말', '바람벌', '46~56', '오시 · 낮 11시~1시', '끝없는 풀벌과 역참', '들개 떼, 말 도둑 도깨비, 회오리', '천리마', '역참 빠른 이동, 탈것'],
+    ['未', '양', '구름재', '54~64', '미시 · 낮 1시~3시', '눈 덮인 고갯길과 구름 목장', '눈보라 귀신, 구름양, 산적', '흰 염소 도인', '옷감 짜기와 옷 한 벌'],
+    ['申', '원숭이', '재주골', '62~72', '신시 · 낮 3시~5시', '탈놀이패가 사라진 장터', '꼭두각시, 빈 탈, 줄타기 광대', '잔나비 광대', '탈 깎기와 탈 섞기'],
+    ['酉', '닭', '새벽재', '70~80', '유시 · 저녁 5시~7시', '밤이 끝나지 않는 고개', '달걀귀신, 그슨대, 어둑시니', '금계', '저승 구층 어귀'],
+    ['戌', '개', '까막나루', '78~88', '술시 · 밤 7시~9시', '저승으로 가는 나루터', '불개, 저승 차사, 길 잃은 넋', '불개', '넋 달래기로 기술 틔우기'],
+    ['亥', '돼지', '복고개', '86~95', '해시 · 밤 9시~11시', '도깨비 장터와 금빛 고개', '금돼지, 욕심 도깨비, 빚쟁이 귀신', '복돼지', '도깨비 장터와 내기 놀이']
+  ];
+  var cx = 200, cy = 200, ro = 194, ri = 90, rm = 144;
+  function pt(r, deg) { var a = deg * Math.PI / 180; return (cx + r * Math.sin(a)).toFixed(1) + ' ' + (cy - r * Math.cos(a)).toFixed(1); }
+  var svg = '<svg viewBox="0 0 400 400" role="img" aria-label="솔메 마을을 둘러싼 열두 고을의 방위"><g>';
+  R.forEach(function (d, i) {
+    var a0 = i * 30 - 15, a1 = i * 30 + 15;
+    svg += '<path class="w' + (i % 2) + '" d="M' + pt(ro, a0) + ' A' + ro + ' ' + ro + ' 0 0 1 ' + pt(ro, a1) + ' L' + pt(ri, a1) + ' A' + ri + ' ' + ri + ' 0 0 0 ' + pt(ri, a0) + ' Z"/>';
+  });
+  R.forEach(function (d, i) {
+    var a = i * 30 * Math.PI / 180, x = cx + rm * Math.sin(a), y = cy - rm * Math.cos(a);
+    svg += '<text class="zh" x="' + x.toFixed(1) + '" y="' + (y - 1).toFixed(1) + '">' + d[0] + ' ' + d[1] + '</text>';
+    svg += '<text class="zn" x="' + x.toFixed(1) + '" y="' + (y + 17).toFixed(1) + '">' + d[2] + '</text>';
+  });
+  svg += '<circle class="hub" cx="200" cy="200" r="' + ri + '"/>';
+  svg += '<circle class="shard" cx="200" cy="200" r="70" stroke-dasharray="26 10.65" transform="rotate(-82 200 200)" opacity=".7"/>';
+  svg += '<text class="hubt" x="200" y="205">솔메</text><text class="hubs" x="200" y="226">마을</text></g></svg>';
+  document.getElementById('ring').innerHTML = svg;
+
+  document.getElementById('regions').innerHTML = R.map(function (d) {
+    return '<li><h3><i>' + d[0] + '</i>' + d[1] + '의 고을 · ' + d[2] + '</h3>' +
+      '<p class="meta">Lv ' + d[3] + ' · ' + d[4] + '</p>' +
+      '<p>' + d[5] + '.</p><p><b>요괴</b> ' + d[6] + '</p>' +
+      '<p><b>지킴이</b> ' + d[7] + ' &nbsp; <b>열리는 것</b> ' + d[8] + '</p></li>';
+  }).join('');
+})();
+</script>
