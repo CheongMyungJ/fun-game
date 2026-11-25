@@ -2,7 +2,7 @@
 
 region({
   n: 10, id: 'sae', lv: 53, zodiac: 9, name: '새벽재', sub: '닭의 고을', arena: '홰나무 꼭대기',
-  theme: { grass: { base: '#b89a7a', dark: '#a3876a', light: '#dcc2a0', deep: '#7a624a' }, tint: 'rgba(255,140,90,.12)', shade: 0.16, weather: 'wind', music: 'moon' },
+  theme: { grass: { base: '#b89a7a', dark: '#a3876a', light: '#dcc2a0', deep: '#7a624a' }, tint: 'rgba(255,140,90,.12)', shade: 0.16, weather: 'wind', music: 'dawn' },
   field: { seed: 10710, village: 'n', gate: 's', water: 'none', patch: ';', dense: 0.45, leafy: 0.3 }, wall: 'R', pillar: 'S',
   from: { map: 'jae1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief9', 'm9e'],
   deny: '숲 끝의 길을 잔나비 떼가 막고 깔깔댄다. 재주꾼이 돌아와야 비켜 주겠다.', gateDeny: '홰나무 위가 조용하다. 닭이 울지 않는다. 종지기가 아직은 오르지 말라고 했다.',
@@ -66,7 +66,7 @@ region({
 
 region({
   n: 12, id: 'bok', lv: 63, zodiac: 11, name: '복고개', sub: '돼지의 고을', arena: '복돼지의 곳간',
-  theme: { grass: { base: '#a8b060', dark: '#939a50', light: '#c9d07a', deep: '#6f7638' }, tint: 'rgba(255,180,80,.08)', weather: 'firefly', music: 'field' },
+  theme: { grass: { base: '#a8b060', dark: '#939a50', light: '#c9d07a', deep: '#6f7638' }, tint: 'rgba(255,180,80,.08)', weather: 'firefly', music: 'market' },
   field: { seed: 12912, village: 'n', gate: 's', water: 'lake', patch: '%', dense: 0.4, leafy: 0.6 }, wall: 'O', pillar: 'K',
   from: { map: 'kka1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief11', 'm11e'],
   deny: '강 건너 길에 귀신이 줄을 서 있다. 삽살개가 짖어야 비키겠다.', gateDeny: '곳간에서 꿀꿀대는 소리와 엽전 쏟아지는 소리가 난다. 장터 행수가 아직은 가지 말라고 했다.',

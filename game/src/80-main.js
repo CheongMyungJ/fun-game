@@ -43,6 +43,7 @@ function press(k, key) {
     return;
   }
   if (ssi.on) { if (k === 'a') ssiPress(); return; }
+  if (yut.on) { if (k === 'a') yutPress(); return; }
   if (k === 'esc') { closeWin(); return; }
   if (win.open) { if (key) { if (DIRS[k]) winMove(k); else if (k === 'a') winAct(); } return; }
   if (dlg.open) {
@@ -65,7 +66,7 @@ function release(k) {
 const KEYMAP = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Space: 'a', Enter: 'a',
   Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', KeyF: 'pot', Digit5: 'pot',
-  KeyI: 'menu0', KeyK: 'menu1', KeyT: 'menu2', KeyQ: 'menu3', KeyB: 'menu4', Escape: 'esc'
+  KeyI: 'menu0', KeyK: 'menu1', KeyT: 'menu2', KeyQ: 'menu3', KeyB: 'menu4', KeyM: 'menu5', Escape: 'esc'
 };
 window.addEventListener('keydown', (ev) => {
   if (ev.target && ev.target.tagName === 'TEXTAREA') return;
@@ -167,6 +168,6 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resi
 
 /* 점검과 시험에 쓰는 창구 */
 window.HMR = { p: p, inv: inv, flags: flags, Q: Q, best: best, mobs: mobs, items: items, npcs: npcs, snd: Snd, maps: MAPDEFS, ITEMS: ITEMS, MOBS: MOBS, SKILLS: SKILLS,
-  cur: () => CUR, solid: () => solid, go: (id, x, y) => loadMap(id, x, y, 'down'), tp: (x, y) => place(p, x, y), giveGear: (b) => giveGear(makeGear(b, true), '받았다'), giveMat: giveMat, giveUse: giveUse, giveMask: giveMask, RIDDLES: RIDDLES, REGIONS: REGIONS, QUESTS: QUESTS, MASKS: MASKS, TALES: TALES, BRANCH: BRANCH, MASK_SKILL: MASK_SKILL, SETS: SETS, RECIPES: RECIPES,
+  cur: () => CUR, solid: () => solid, go: (id, x, y) => loadMap(id, x, y, 'down'), tp: (x, y) => place(p, x, y), giveGear: (b) => giveGear(makeGear(b, true), '받았다'), giveMat: giveMat, giveUse: giveUse, giveMask: giveMask, RIDDLES: RIDDLES, REGIONS: REGIONS, QUESTS: QUESTS, MASKS: MASKS, TALES: TALES, BRANCH: BRANCH, MASK_SKILL: MASK_SKILL, SETS: SETS, RECIPES: RECIPES, yut: yut,
   setFlag: setFlag, gainExp: gainExp, recalc: recalc, pickClass: pickClass, setClock: (h) => { clock = h; }, save: () => saveGame(false), snapshot: snapshot, paused: () => paused, win: win, dlg: dlg, press: press, release: release,
-  x: { hitMob: hitMob, killMob: killMob, useSkill: useSkill, openWin: openWin, closeWin: closeWin, npcTalk: npcTalk, interact: interact, travel: travel, qStart: qStart, makeMob: makeMob, applySave: applySave, advance: advance, pickOpt: pickOpt, update: update, draw: draw, usePotion: usePotion, equip: equip, wearMask: wearMask, renderWin: renderWin, todayBounties: todayBounties, startGame: startGame, tryAttack: tryAttack, questText: questText, resize: resize, newDay: newDay, sleepToMorning: sleepToMorning, plotUse: plotUse, homeUse: homeUse, palJoin: palJoin, ssiStart: ssiStart, ssiPress: ssiPress, buildTown: buildTown, refreshSeason: refreshSeason, enterDeep: enterDeep, buildDeep: buildDeep, genDeep: genDeep, updateFish: updateFish, startFish: startFish, fishPull: fishPull, rushTo: rushTo }, deep: deep, fishing: fishing, SPR: SPR, ssi: ssi, pal: pal, TOWN: TOWN, day: () => dayNo, setDay: (d) => { dayNo = d; }, term: () => TERMS[termIdx()], season: season, stats: stats, opened: opened, BOSS: BOSS };
+  x: { hitMob: hitMob, killMob: killMob, useSkill: useSkill, openWin: openWin, closeWin: closeWin, npcTalk: npcTalk, interact: interact, travel: travel, qStart: qStart, makeMob: makeMob, applySave: applySave, advance: advance, pickOpt: pickOpt, update: update, draw: draw, usePotion: usePotion, equip: equip, wearMask: wearMask, renderWin: renderWin, todayBounties: todayBounties, startGame: startGame, tryAttack: tryAttack, questText: questText, resize: resize, yutStart: yutStart, updateYut: updateYut, newDay: newDay, sleepToMorning: sleepToMorning, plotUse: plotUse, homeUse: homeUse, palJoin: palJoin, ssiStart: ssiStart, ssiPress: ssiPress, buildTown: buildTown, refreshSeason: refreshSeason, enterDeep: enterDeep, buildDeep: buildDeep, genDeep: genDeep, updateFish: updateFish, startFish: startFish, fishPull: fishPull, rushTo: rushTo }, deep: deep, fishing: fishing, SPR: SPR, ssi: ssi, pal: pal, TOWN: TOWN, day: () => dayNo, setDay: (d) => { dayNo = d; }, term: () => TERMS[termIdx()], season: season, stats: stats, opened: opened, BOSS: BOSS };

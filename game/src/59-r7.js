@@ -2,7 +2,7 @@
 
 region({
   n: 7, id: 'bar', lv: 38, zodiac: 6, name: '바람벌', sub: '말의 고을', arena: '천마의 언덕',
-  theme: { grass: { base: '#c2b06a', dark: '#ad9b58', light: '#e0d08c', deep: '#8a7a40' }, weather: 'wind', music: 'field' },
+  theme: { grass: { base: '#c2b06a', dark: '#ad9b58', light: '#e0d08c', deep: '#8a7a40' }, weather: 'wind', music: 'wind' },
   field: { seed: 7407, village: 's', gate: 'n', water: 'none', patch: '"', dense: 0.2, leafy: 0.2 }, wall: 'F', pillar: 'K',
   from: { map: 'gur1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief6', 'm6e'],
   deny: '늪 끝의 길이 안개에 잠겨 있다. 업이 돌아와야 길이 보이겠다.', gateDeny: '언덕 위에서 말발굽 소리가 천둥처럼 울린다. 역참지기가 아직은 오르지 말라고 했다.',

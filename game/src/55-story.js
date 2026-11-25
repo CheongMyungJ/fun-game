@@ -301,6 +301,8 @@ function todayBounties() {
     const mob = pool.splice(Math.floor(r() * pool.length), 1)[0], def = MOBS[mob], n = 8 + Math.floor(r() * 8);
     list.push({ mob: mob, n: n, got: 0, taken: false, paid: false, gold: Math.round(def.lv * n * 4 + 20), exp: Math.round(def.exp * n * 0.5), stone: 1 + Math.floor(def.lv / 5) });
   }
+  const fb = festBounty();
+  if (fb) list.push(fb);
   Q.bounty = { day: dayNo, list: list };
   return Q.bounty;
 }

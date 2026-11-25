@@ -151,7 +151,7 @@ function update(dt) {
   if (sijin() !== wasHour) { wasHour = sijin(); if (zodiacHour()) log(ANIMALS[wasHour] + '의 시간이다. 이 고을 요괴가 사나워지고, 귀한 것이 더 잘 나온다.', 'sys'); }
   tickFade(dt);
   if (dlg.open) tickDialog(dt);
-  updatePlayer(dt); updateStatus(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateLife(dt);
+  updatePlayer(dt); updateStatus(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateYut(dt); updateLife(dt);
   npcs.forEach((n) => updateNpc(n, dt));
   if (!busy() && !fade.mode) {
     for (let i = mobs.length - 1; i >= 0; i--) updateMob(mobs[i], dt);

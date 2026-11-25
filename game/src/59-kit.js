@@ -73,6 +73,7 @@ function genField(o) {
   const free = (z) => { let n = 0; for (let y = z[1]; y <= z[3]; y++) for (let x = z[0]; x <= z[2]; x++) if (dist.has(y * W + x) && !held(x, y)) n++; return n; };
   const zones = cells.filter((z) => free(z) >= 24);
   const ez = o.gate === 'n' ? [30, 2, 42, 9] : [30, 19, 42, 27];
+  for (let i = 0; i < 14 && o.props; i++) { const c = rim.length ? rim.splice(Math.floor(r() * rim.length), 1)[0] : null; if (c && 'TtR'.indexOf(g[c[1]][c[0]]) >= 0) g[c[1]][c[0]] = o.props[i % o.props.length]; }
   return { rows: g.map((row) => row.join('')), start: [1, ey], ey: ey, respawn: [vx + 6, vy + 5], safe: [[vx - 1, vy - 1, vx + 14, vy + 7]], inns: [(vx + 1) + ',' + (vy + 1)],
     spots: { chief: [vx + 3, vy + 3], shop: [vx + 9, vy + 3], rest: [vx + 12, vy + 5] }, gate: [gx, gy], zones: zones, elite: ez, nodes: nodes, chest: chest };
 }
@@ -91,6 +92,7 @@ const ROLE = {
   hex: { hp: 0.8, atk: 1.1, speed: 330, atkCd: 2800, sight: 6, ai: 'hex' }, boom: { hp: 0.7, atk: 1.1, speed: 330, atkCd: 1500, sight: 5, ai: 'boom', x: { float: true, glow: '150,100,200' } }
 };
 const REGIONS = [];
+const FIELD_PROPS = { dal: 'PPS', mir: 'OOL', gur: 'PO', bar: 'KKKS', gum: 'PPS', jae: 'OOK', sae: 'SSL', kka: 'LLLP', bok: 'KKOOL' };
 function region(R) {
   REGIONS.push(R);
   const n = R.n, lv = R.lv, id = R.id, C = R.col, base = 4 * n - 4, Wn = (i) => 'W' + (base + i), line = '#1c1728';
@@ -140,6 +142,7 @@ function region(R) {
     [Wn(2), { [M[3]]: 3, [M[2]]: 40 }, 5], [cid + 'c', { [M[3]]: 2, [M[2]]: 30 }, 4.4], [Wn(3), { [M[4]]: 5, [M[3]]: 5 }, 12]].forEach((q) => RECIPES.push({ at: sid, base: q[0], need: q[1], gold: Math.round(g2 * q[2] / 50) * 50 }));
   SHOPS[sid] = { gear: [Wn(0), hid + 'a', cid + 'a', fid + 'a'], use: ['herb', 'rice', 'jerky', 'tonic'] };
   /* 지도 */
+  R.field.props = FIELD_PROPS[id];
   const F = genField(R.field), f1 = id + '1', f2 = id + '2', T = R.theme, up = R.field.gate === 'n';
   MAPDEFS[f1] = Object.assign({ id: f1, name: R.name, region: R.sub, zodiac: R.zodiac, rows: F.rows, start: F.start, respawn: F.respawn, safe: F.safe, inns: F.inns,
     portals: [{ x: 0, y: F.ey, to: R.from.map, tx: R.from.bx, ty: R.from.by, dir: 'left' },

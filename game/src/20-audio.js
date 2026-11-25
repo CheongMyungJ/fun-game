@@ -82,6 +82,30 @@ const Snd = (function () {
       lead: parse('Eb4:2 F4:1 Ab4:3 F4:3 Eb4:3 | C4:3 Eb4:3 F4:6 | Ab4:2 Bb4:1 C5:3 Bb4:3 Ab4:3 | F4:6 Eb4:6 | C5:3 Bb4:3 Ab4:3 F4:3 | Eb4:3 F4:3 Ab4:6 | Bb4:2 Ab4:1 F4:3 Eb4:3 C4:3 | F4:9 -:3'),
       drum: [[0, 'kung', 0.5], [3, 'tap', 0.2], [6, 'tap', 0.3], [9, 'tap', 0.2]]
     },
+    /* 바람벌: 말달리듯 빠른 가락 */
+    wind: {
+      step: 0.22, bars: 'AFAEAFEA', leadGain: 0.19, breath: 0.03, vib: 10,
+      lead: parse('C5:2 Eb5:1 F5:3 Eb5:2 C5:1 Bb4:3 | Ab4:2 Bb4:1 C5:3 Bb4:2 Ab4:1 F4:3 | Eb5:3 F5:2 Ab5:1 F5:3 Eb5:3 | C5:2 Bb4:1 Ab4:2 Bb4:1 C5:6 | F5:2 Eb5:1 C5:3 Eb5:2 C5:1 Bb4:3 | Ab4:3 F4:3 Ab4:2 Bb4:1 C5:3 | Eb5:2 C5:1 Bb4:2 Ab4:1 F4:3 Ab4:3 | Ab4:9 -:3'),
+      drum: [[0, 'dung', 1], [2, 'deok', 0.8], [3, 'kung', 0.8], [4, 'tap', 0.5], [5, 'tap', 0.3], [6, 'kung', 0.9], [8, 'deok', 0.8], [9, 'kung', 0.8], [10, 'tap', 0.5], [11, 'tap', 0.3]]
+    },
+    /* 구렁늪: 낮게 깔리는 느린 가락 */
+    swamp: {
+      step: 0.46, bars: 'fbfcbfcf', leadGain: 0.16, breath: 0.09, vib: 28,
+      lead: parse('F3:6 Ab3:6 | Bb3:4 Ab3:2 F3:6 | -:3 C4:3 Bb3:3 Ab3:3 | Eb3:9 -:3 | Bb3:6 C4:6 | Ab3:3 F3:3 Eb3:6 | C4:4 Bb3:2 Ab3:6 | F3:9 -:3'),
+      drum: [[0, 'kung', 0.4], [9, 'tap', 0.2]]
+    },
+    /* 새벽재: 동틀 녘처럼 차츰 오르는 가락 */
+    dawn: {
+      step: 0.34, bars: 'fcbfcbcf', leadGain: 0.18, breath: 0.06, vib: 18,
+      lead: parse('F4:3 Ab4:3 C5:6 | Eb5:3 C5:3 Bb4:6 | Ab4:2 Bb4:1 C5:3 Eb5:6 | F5:9 -:3 | Eb5:3 F5:3 Ab5:6 | F5:3 Eb5:3 C5:6 | Bb4:3 C5:3 Eb5:3 C5:3 | Ab4:9 -:3'),
+      drum: [[0, 'kung', 0.5], [6, 'deok', 0.35], [9, 'tap', 0.25]]
+    },
+    /* 복고개: 장터처럼 떠들썩한 가락 */
+    market: {
+      step: 0.21, bars: 'AAFAEEFA', leadGain: 0.19, breath: 0.03, vib: 9,
+      lead: parse('Ab4:1 C5:1 Eb5:1 C5:1 Eb5:1 F5:1 Eb5:3 C5:3 | Bb4:1 C5:1 Eb5:1 C5:1 Bb4:1 Ab4:1 F4:3 Ab4:3 | C5:2 Eb5:1 F5:2 Ab5:1 F5:3 Eb5:3 | C5:3 Bb4:3 Ab4:6 | Eb5:1 F5:1 Ab5:1 F5:1 Eb5:1 C5:1 Bb4:3 C5:3 | Eb5:2 C5:1 Bb4:2 Ab4:1 Bb4:3 C5:3 | F4:1 Ab4:1 Bb4:1 C5:1 Eb5:1 F5:1 Eb5:3 C5:3 | Ab4:9 -:3'),
+      drum: [[0, 'dung', 1], [2, 'deok', 0.8], [3, 'kung', 0.8], [4, 'tap', 0.5], [5, 'tap', 0.3], [6, 'kung', 0.9], [8, 'deok', 0.8], [9, 'kung', 0.8], [10, 'tap', 0.5], [11, 'tap', 0.3]]
+    },
     /* 지킴이와 겨룰 때: 몰아치는 북과 짧게 끊는 가락 */
     boss: {
       step: 0.2, bars: 'ffcf', leadGain: 0.18, breath: 0.03, vib: 8,

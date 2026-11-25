@@ -66,7 +66,7 @@ region({
 
 region({
   n: 6, id: 'gur', lv: 33, zodiac: 5, name: '구렁늪', sub: '뱀의 고을', arena: '업의 굴',
-  theme: { grass: { base: '#7c8a52', dark: '#6a7745', light: '#9fae6c', deep: '#4f5a33' }, water: { base: '#4a6a4a', dark: '#3a573c', light: '#7f9f72', foam: '#93b08a' }, tint: 'rgba(70,90,40,.10)', weather: 'fog', music: 'cave', shade: 0.2 },
+  theme: { grass: { base: '#7c8a52', dark: '#6a7745', light: '#9fae6c', deep: '#4f5a33' }, water: { base: '#4a6a4a', dark: '#3a573c', light: '#7f9f72', foam: '#93b08a' }, tint: 'rgba(70,90,40,.10)', weather: 'fog', music: 'swamp', shade: 0.2 },
   field: { seed: 6306, village: 'n', gate: 's', water: 'lake', patch: ';', dense: 0.6, leafy: 0.7 }, wall: 'R', pillar: 'O',
   from: { map: 'mir1', x: 43, y: 14, bx: 42, by: 14 }, prev: ['chief5', 'm5e'],
   deny: '길이 진창이다. 비가 그쳐야 지나갈 수 있겠다.', gateDeny: '굴 안에서 스스스 소리가 난다. 땅꾼이 아직은 들어가지 말라고 했다.',
