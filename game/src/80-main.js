@@ -65,7 +65,7 @@ function release(k) {
 }
 const KEYMAP = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Space: 'a', Enter: 'a',
-  Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', KeyF: 'pot', Digit5: 'pot',
+  Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', Digit5: 's4', Digit6: 's5', KeyF: 'pot',
   KeyI: 'menu0', KeyK: 'menu1', KeyT: 'menu2', KeyQ: 'menu3', KeyB: 'menu4', KeyM: 'menu5', Escape: 'esc'
 };
 window.addEventListener('keydown', (ev) => {

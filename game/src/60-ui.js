@@ -184,13 +184,14 @@ function rowsBag() {
   return rows;
 }
 function rowsSkills() {
-  const rows = [{ slots: true }];
+  if (win.slotAt !== win.at) { win.slotAt = win.at; win.slot = null; win.slotNote = ''; }          // 창을 새로 열면 고른 칸을 잊는다
+  const rows = [{ slots: true }], sel = win.slot;
   SKILL_ORDER.forEach((id) => {
     const s = SKILLS[id];
     if (s.cls && s.cls !== p.cls) return;
     const have = knows(id), at = p.slots.indexOf(id);
     rows.push({ ico: SPR.skill[id], g: s.cls ? 2 : 0, title: s.name, sub: s.desc + ' 기력 ' + s.mp + ' · 쉼 ' + (s.cd / 1000) + '초',
-      acts: [{ label: !have ? s.lv + '레벨' : at >= 0 ? (at + 1) + '번 칸' : '올리기', dis: !have, act: () => { if (at >= 0) p.slots[at] = null; else { const e = p.slots.indexOf(null); p.slots[e >= 0 ? e : 3] = id; } hudDirty = true; } }], on: at >= 0, dim: !have });
+      acts: [{ label: !have ? s.lv + '레벨' : sel != null ? (at === sel ? '내리기' : (sel + 1) + '번에') : at >= 0 ? (at + 1) + '번 칸' : '올리기', dis: !have, act: () => slotSkill(id) }], on: at >= 0, dim: !have });
   });
   if (!p.cls) rows.push({ text: '5레벨이 되면 서낭 할미에게서 길을 고르고, 그 길의 기술을 익힌다.' });
   else if (branchOf()) rows.splice(1, 0, { title: '갈래 · ' + branchOf().name, sub: branchOf().desc, g: 3 });
@@ -338,8 +339,14 @@ function renderWin() {
       node.appendChild(st);
     } else if (r.slots) {
       node = document.createElement('div'); node.className = 'eqs';
-      p.slots.forEach((id, i) => { const cell = document.createElement('span'), lb = document.createElement('small'); cell.className = 'eq'; cell.appendChild(iconBox(id && SPR.skill[id], id ? 2 : 0)); lb.textContent = (i + 1) + '번 칸'; cell.appendChild(lb); node.appendChild(cell); });
-      const st = document.createElement('div'); st.className = 'eq-st'; st.textContent = '기술을 누르면 칸에 올리거나 내린다.\n칸은 공격 단추 둘레에 차례로 놓인다.'; node.appendChild(st);
+      p.slots.forEach((id, i) => {
+        const cell = document.createElement('button'), lb = document.createElement('small'), ico = id === 'stone' && p.mask && MASK_SKILL[p.mask] ? SPR.mask[p.mask] : id && SPR.skill[id];
+        cell.type = 'button'; cell.tabIndex = -1; cell.className = 'eq pick' + (win.slot === i ? ' sel' : ''); cell.appendChild(iconBox(ico, id ? 2 : 0)); lb.textContent = (i + 1) + '번 칸'; cell.appendChild(lb);
+        cell.addEventListener('click', again(() => slotPick(i))); node.appendChild(cell);
+      });
+      const st = document.createElement('div'); st.className = 'eq-st';
+      st.textContent = win.slotNote || (win.slot != null ? (win.slot + 1) + '번 칸을 골랐다. 아래에서 올릴 기술을 누르자.\n칸을 한 번 더 누르면 비운다.' : '칸을 누른 다음 기술을 누르면 그 칸에 들어간다.\n기술만 누르면 빈 칸에 올리거나 내린다.');
+      node.appendChild(st);
     } else {
       node = document.createElement('div'); node.className = 'row' + (r.dis ? ' dis' : '') + (r.on ? ' on' : '') + (r.dim ? ' dim' : '');
       if (r.ico) node.appendChild(iconBox(r.ico, r.g));

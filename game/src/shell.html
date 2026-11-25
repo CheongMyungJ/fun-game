@@ -54,25 +54,27 @@ button:focus-visible{outline:2px solid var(--g-sys);outline-offset:1px}
 .ln.sys{color:var(--g-sys)} .ln.loot{color:var(--g-loot)} .ln.warn{color:var(--g-warn)}
 .g0{color:var(--g-ink)} .g1{color:var(--g-g1)} .g2{color:var(--g-g2)} .g3{color:var(--g-g3)} .g4{color:var(--g-g4)}
 
-.pad{position:relative;flex:none;height:196px;display:flex;align-items:stretch;touch-action:none}
+.pad{position:relative;flex:none;height:218px;display:flex;align-items:stretch;touch-action:none}
 .stick-zone{position:relative;flex:1;min-width:0;touch-action:none}
 .stick{position:absolute;left:50%;top:50%;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid var(--g-gold);background:radial-gradient(circle,rgba(200,162,74,.18),rgba(200,162,74,.03) 70%);opacity:.7;pointer-events:none}
 .stick.on{opacity:1}
 .stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--g-gold);box-shadow:inset 0 -5px 0 rgba(0,0,0,.25),0 2px 0 rgba(0,0,0,.4)}
 .keys-hint{display:none;margin:0;padding:16px;align-self:center;color:var(--g-dim);line-height:2}
-.acts{position:relative;flex:none;align-self:flex-end;width:210px;height:190px;margin:0 8px 4px 0}
+.acts{position:relative;flex:none;align-self:flex-end;width:210px;height:212px;margin:0 8px 4px 0}
 .act{position:absolute;display:grid;place-items:center;padding:0;overflow:hidden;border-radius:50%;border:2px solid var(--g-gold);background:var(--g-panel);touch-action:none;cursor:pointer}
 .act canvas{display:block;image-rendering:pixelated;pointer-events:none}
 .act.main{right:0;bottom:0;width:84px;height:84px;border-width:3px}
 .act.s{width:48px;height:48px}
-.act.s0{left:46px;top:124px} .act.s1{left:59px;top:75px} .act.s2{left:95px;top:39px} .act.s3{left:144px;top:26px}
-.act.pot{left:4px;top:88px;width:44px;height:44px;border-color:var(--g-loot)}
+/* 공격 단추 한가운데(168,170)에서 안쪽 호(반지름 98)에 넷, 바깥 호(150)에 먹기와 둘 */
+.act.s0{left:46px;top:146px} .act.s1{left:59px;top:97px} .act.s2{left:95px;top:61px} .act.s3{left:144px;top:48px}
+.act.s4,.act.s5{width:46px;height:46px} .act.s4{left:39px;top:41px} .act.s5{left:106px;top:2px}
+.act.pot{left:1px;top:109px;width:44px;height:44px;border-color:var(--g-loot)}
 .act.empty{border-style:dashed;border-color:var(--g-edge);background:none}
 .act b{position:absolute;right:7px;bottom:4px;font-weight:400;line-height:12px;text-shadow:1px 1px 0 #14101e,-1px -1px 0 #14101e,1px -1px 0 #14101e,-1px 1px 0 #14101e}
 .cd{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(rgba(13,10,20,.78) calc(var(--cd,0)*360deg),transparent 0)}
 .act.off canvas{opacity:.35}
 .act.on{background:var(--g-gold);transform:scale(.94)}
-.combo{position:absolute;right:2px;top:0;color:var(--g-sys);white-space:nowrap}
+.combo{position:absolute;left:0;top:8px;color:var(--g-sys);white-space:nowrap}
 
 .win{position:absolute;left:6px;right:6px;top:46px;bottom:6px;z-index:5;display:flex;flex-direction:column;background:var(--g-bg);border:2px solid var(--g-gold);text-align:left}
 .win-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid var(--g-gold)}
@@ -99,6 +101,9 @@ button:focus-visible{outline:2px solid var(--g-sys);outline-offset:1px}
 .ib canvas,.mats canvas{display:block;image-rendering:pixelated;max-width:38px;max-height:38px}
 .eqs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding:8px;border-bottom:1px solid var(--g-edge)}
 .eq{display:grid;justify-items:center;gap:2px}
+.eq.pick{padding:0;border:0;background:none;cursor:pointer}
+.eq.pick.sel .ib{border-color:var(--g-sys);box-shadow:0 0 0 2px var(--g-gold)}
+.eq.pick.sel small{color:var(--g-sys)}
 .eq-st{flex:1 1 150px;white-space:pre-line;color:var(--g-ink);padding-left:4px}
 .chips{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-bottom:1px solid var(--g-edge)}
 .chip{padding:5px 9px;background:none;border:1px solid var(--g-edge);color:var(--g-dim);cursor:pointer}
@@ -147,7 +152,7 @@ button:focus-visible{outline:2px solid var(--g-sys);outline-offset:1px}
   <div class="pad" id="pad" aria-label="조작">
     <div class="stick-zone" id="stick-zone">
       <div class="stick" id="stick"><i id="knob"></i></div>
-      <p class="keys-hint" id="keys-hint">방향키 이동 · Space 공격, 말 걸기 · 1 2 3 4 기술 · F 먹기<br>I 차림 · K 기술 · T 탈 · Q 의뢰 · B 요괴록 · M 지도 · Esc 닫기</p>
+      <p class="keys-hint" id="keys-hint">방향키 이동 · Space 공격, 말 걸기 · 1~6 기술 · F 먹기<br>I 차림 · K 기술 · T 탈 · Q 의뢰 · B 요괴록 · M 지도 · Esc 닫기</p>
     </div>
     <div class="acts">
       <div class="combo" id="combo" hidden></div>
@@ -156,6 +161,8 @@ button:focus-visible{outline:2px solid var(--g-sys);outline-offset:1px}
       <button type="button" class="act s s1" data-k="s1" tabindex="-1" aria-label="기술 2"><canvas></canvas><i class="cd"></i></button>
       <button type="button" class="act s s2" data-k="s2" tabindex="-1" aria-label="기술 3"><canvas></canvas><i class="cd"></i></button>
       <button type="button" class="act s s3" data-k="s3" tabindex="-1" aria-label="기술 4"><canvas></canvas><i class="cd"></i></button>
+      <button type="button" class="act s s4" data-k="s4" tabindex="-1" aria-label="기술 5"><canvas></canvas><i class="cd"></i></button>
+      <button type="button" class="act s s5" data-k="s5" tabindex="-1" aria-label="기술 6"><canvas></canvas><i class="cd"></i></button>
       <button type="button" class="act main" data-k="a" tabindex="-1" aria-label="공격 또는 말 걸기"><canvas id="main-ico"></canvas></button>
     </div>
   </div>
