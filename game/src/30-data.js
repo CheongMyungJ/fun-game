@@ -125,8 +125,8 @@ const MATS = {
   oxbell: { name: '누렁이의 워낭 조각', ico: 'bell' }, pin: { name: '녹슨 비녀', ico: 'nail' }, top: { name: '솔이의 팽이', ico: 'horn' }
 };
 const USES = {
-  herb: { name: '약초', heal: 40, price: 12, ico: () => SPR.ui.herb },
-  rice: { name: '주먹밥', heal: 110, price: 34, ico: () => SPR.mat.rice }
+  herb: { name: '약초', heal: 30, pct: 12, price: 12, ico: () => SPR.ui.herb },
+  rice: { name: '주먹밥', heal: 60, pct: 25, price: 34, ico: () => SPR.mat.rice }
 };
 
 /* ----- 만들기 ----- */
@@ -152,47 +152,47 @@ const PLUS = { rate: [100, 90, 80, 65, 50, 40, 30, 20, 12], stone: [1, 1, 2, 2, 
 /* ----- 요괴 ----- */
 /* loot.gear 의 값은 한 마리당 떨어질 확률. 본편 속도에 맞춘 낮은 값이다 */
 const MOBS = {
-  rat: { name: '들쥐', spr: 'rat', lv: 1, hp: 14, atk: [2, 4], def: 0, exp: 6, gold: [1, 3], speed: 250, atkCd: 1100, sight: 0, h: 12, col: ['#a3a8ad', '#6c7280', '#ee96a4'],
-    loot: { mats: [['hide', 0.4]], gear: [['a1', 0.012]], use: [['herb', 0.1]] },
+  rat: { name: '들쥐', spr: 'rat', lv: 1, hp: 14, atk: [2, 4], def: 0, exp: 7, gold: [1, 3], speed: 250, atkCd: 1100, sight: 0, h: 12, col: ['#a3a8ad', '#6c7280', '#ee96a4'],
+    loot: { mats: [['hide', 0.4]], gear: [['a1', 0.008]], use: [['herb', 0.12]] },
     lore: ['곳간을 터는 들쥐. 먼저 덤비지는 않는다.', '쥐가죽을 떨어뜨린다. 드물게 이빨을 노리개로 쓸 만한 놈이 있다.', '해무리가 깨진 밤부터 겁이 없어졌다고 한다.'] },
-  dok: { name: '새끼 도깨비', spr: 'dok', lv: 3, hp: 40, atk: [5, 8], def: 0, exp: 16, gold: [3, 7], speed: 310, atkCd: 1300, sight: 4, h: 22, col: ['#57b8a8', '#34877f', '#f2c443'],
-    loot: { mats: [['shard', 0.45], ['stone', 0.06]], gear: [['club2', 0.005]], mask: ['dok', 0.004], use: [['herb', 0.2]] },
+  dok: { name: '새끼 도깨비', spr: 'dok', lv: 3, hp: 40, atk: [4, 7], def: 0, exp: 18, gold: [3, 7], speed: 310, atkCd: 1300, sight: 3, h: 22, col: ['#57b8a8', '#34877f', '#f2c443'],
+    loot: { mats: [['shard', 0.45], ['stone', 0.06]], gear: [['club2', 0.0025]], mask: ['dok', 0.0025], use: [['herb', 0.2]] },
     lore: ['씨름을 좋아하는 새끼 도깨비. 눈이 마주치면 달려든다.', '방망이 조각을 흘린다. 온전한 방망이는 아주 드물다.', '진 놈은 이긴 놈을 따라다니는 버릇이 있다.'] },
   wisp: { name: '도깨비불', spr: 'wisp', lv: 4, hp: 30, atk: [6, 9], def: 0, exp: 20, gold: [3, 7], speed: 340, atkCd: 1500, sight: 5, h: 20, night: true, float: true, col: ['#d9f3ff', '#7cc0f2', '#ffffff'],
-    loot: { mats: [['stone', 0.08]], gear: [['a2', 0.015]], mask: ['wisp', 0.006] },
+    loot: { mats: [['stone', 0.08]], gear: [['a2', 0.006]], mask: ['wisp', 0.004] },
     lore: ['밤에만 떠도는 푸른 불. 닭이 울면 스러진다.', '꺼지지 않는 불씨를 드물게 남긴다.', '등불 가까이에는 잘 오지 않는다.'] },
   bigrat: { name: '얼룩 대장쥐', spr: 'bigrat', lv: 5, hp: 170, atk: [8, 12], def: 1, exp: 90, gold: [20, 35], speed: 300, atkCd: 1200, sight: 4, h: 22, big: true, elite: true, col: ['#d6cfc0', '#7a6f66', '#ee96a4'],
-    loot: { mats: [['tail', 1], ['hide', 1], ['stone', 0.5]], gear: [['a3', 0.12], ['a1', 0.2], ['h2', 0.06]] },
+    loot: { mats: [['tail', 1], ['hide', 1], ['stone', 0.5]], gear: [['a3', 0.06], ['a1', 0.15], ['h2', 0.06]] },
     lore: ['들쥐 떼를 이끄는 얼룩무늬 대장.', '얼룩 꼬리를 반드시 남긴다.', '한번 쓰러지면 한참 뒤에야 다시 나타난다.'] },
   caverat: { name: '굴쥐', spr: 'caverat', lv: 4, hp: 46, atk: [6, 9], def: 1, exp: 22, gold: [3, 6], speed: 240, atkCd: 1050, sight: 4, h: 12, ai: 'swarm', col: ['#9a7850', '#6a4c30', '#ee96a4'],
-    loot: { mats: [['hide', 0.4], ['stone', 0.08]], gear: [['W2', 0.008], ['f2', 0.006]], use: [['herb', 0.1]] },
+    loot: { mats: [['hide', 0.4], ['stone', 0.08]], gear: [['W2', 0.006], ['f2', 0.006]], use: [['herb', 0.15]] },
     lore: ['곳간 밑 땅굴에 사는 쥐. 하나를 건드리면 둘레가 다 달려든다.', '쥐가죽과 숫돌 조각을 떨어뜨린다.', '서생원의 탈이 난 뒤로 굴을 넓히고 있다.'] },
   firewisp: { name: '쥐불', spr: 'firewisp', lv: 5, hp: 38, atk: [8, 11], def: 0, exp: 26, gold: [4, 7], speed: 330, atkCd: 1500, sight: 5, h: 20, float: true, ai: 'boom', glow: '255,160,80', col: ['#ffd27a', '#f08a3c', '#ffffff'],
-    loot: { mats: [['stone', 0.12]], gear: [['a2', 0.006]] },
+    loot: { mats: [['stone', 0.12]], gear: [['a2', 0.004]] },
     lore: ['굴속을 떠도는 붉은 불. 쥐불놀이에서 달아난 불이라고 한다.', '꺼질 때 둘레를 태운다. 쓰러뜨리면 바로 물러서야 한다.', '정월 대보름에는 들판까지 나온다.'] },
-  nailrat: { name: '손톱 먹은 쥐', spr: 'nailrat', lv: 7, hp: 92, atk: [10, 15], def: 2, exp: 44, gold: [8, 14], speed: 230, atkCd: 950, sight: 6, h: 24, human: true, col: ['#5d4f73', '#2e2539', '#8f1f2a'],
-    loot: { mats: [['nail', 0.5], ['stone', 0.1]], gear: [['a4', 0.008], ['W2', 0.012], ['c3', 0.004]] },
+  nailrat: { name: '손톱 먹은 쥐', spr: 'nailrat', lv: 7, hp: 92, atk: [9, 13], def: 2, exp: 44, gold: [8, 14], speed: 240, atkCd: 1000, sight: 5, h: 24, human: true, col: ['#5d4f73', '#2e2539', '#8f1f2a'],
+    loot: { mats: [['nail', 0.5], ['stone', 0.1]], gear: [['a4', 0.0025], ['W2', 0.008], ['c3', 0.002]], use: [['herb', 0.15]] },
     lore: ['사람 손톱을 주워 먹고 그 사람 모습이 된 쥐. 길손을 흉내 낸다.', '손톱 조각을 남긴다. 드물게 가락지를 끼고 있다.', '진짜와 가짜를 가리는 법은 고양이 앞에 세우는 것이라 한다.'] },
   cavelord: { name: '굴 지킴 큰쥐', spr: 'cavelord', lv: 8, hp: 340, atk: [12, 18], def: 3, exp: 180, gold: [40, 60], speed: 280, atkCd: 1150, sight: 6, h: 22, big: true, elite: true, col: ['#7a5a3a', '#4a321f', '#d8503f'],
-    loot: { mats: [['tail', 1], ['nail', 1], ['stone', 1]], gear: [['W3', 0.1], ['c3', 0.08], ['a4', 0.1]] },
+    loot: { mats: [['tail', 1], ['nail', 1], ['stone', 1]], gear: [['W3', 0.06], ['c3', 0.05], ['a4', 0.05], ['W2', 0.3]] },
     lore: ['서생원의 방 앞을 지키는 큰쥐.', '곳간지기 장비를 지니고 있을 때가 있다.', '쥐의 시간인 자시에 가장 사납다.'] },
-  seo: { name: '탈 쓴 서생원', spr: 'seo', lv: 9, hp: 1600, atk: [13, 20], def: 3, exp: 600, gold: [150, 200], speed: 260, atkCd: 1100, sight: 99, h: 30, big: true, boss: 'seo', col: ['#f4efe3', '#2e2539', '#d8503f'],
-    loot: { mats: [['bellm', 1], ['stone', 1], ['nail', 1]], gear: [['W3', 0.25], ['c3', 0.2], ['a4', 0.15]] },
+  seo: { name: '탈 쓴 서생원', spr: 'seo', lv: 9, hp: 2400, atk: [15, 22], def: 3, exp: 600, gold: [150, 200], speed: 260, atkCd: 1100, sight: 99, h: 30, big: true, boss: 'seo', col: ['#f4efe3', '#2e2539', '#d8503f'],
+    loot: { mats: [['bellm', 1], ['stone', 1], ['nail', 1]], gear: [['W3', 0.15], ['c3', 0.12], ['a4', 0.1], ['W2', 0.5]] },
     lore: ['쥐 고을의 지킴이. 낯선 탈을 쓴 뒤로 넋을 잃었다.', '쌀알을 뿌리고 굴쥐를 부른다.', '탈이 벗겨지면 본디 점잖은 선비다.'] },
   scare: { name: '허수아비', spr: 'scare', lv: 9, hp: 130, atk: [14, 20], def: 3, exp: 56, gold: [8, 14], speed: 400, atkCd: 2300, sight: 2, h: 24, ai: 'still', col: ['#d9bd66', '#d8503f', '#f4efe3'],
-    loot: { mats: [['grain', 0.45], ['stone', 0.08]], gear: [['h4', 0.008], ['c5', 0.006]], mask: ['scare', 0.004] },
+    loot: { mats: [['grain', 0.45], ['stone', 0.08]], gear: [['h4', 0.007], ['c5', 0.006]], mask: ['scare', 0.0025], use: [['herb', 0.12]] },
     lore: ['논 한가운데 선 허수아비. 가까이 가면 팔을 휘두른다.', '휘두르기 전에 바닥이 붉어진다. 그때 물러서면 된다.', '참새를 쫓던 버릇이 사람에게로 옮았다.'] },
-  hopper: { name: '메뚜기 떼', spr: 'hopper', lv: 10, hp: 70, atk: [11, 15], def: 1, exp: 46, gold: [6, 10], speed: 200, atkCd: 900, sight: 5, h: 12, ai: 'swarm', col: ['#62a655', '#3e7c45', '#93cc6c'],
-    loot: { mats: [['wing', 0.45], ['grain', 0.15]], gear: [['a5', 0.01], ['f4', 0.006], ['W5', 0.006]] },
+  hopper: { name: '메뚜기 떼', spr: 'hopper', lv: 10, hp: 70, atk: [9, 13], def: 1, exp: 46, gold: [6, 10], speed: 200, atkCd: 900, sight: 5, h: 12, ai: 'swarm', col: ['#62a655', '#3e7c45', '#93cc6c'],
+    loot: { mats: [['wing', 0.45], ['grain', 0.15]], gear: [['a5', 0.007], ['f4', 0.006], ['W5', 0.005]] },
     lore: ['벼를 갉아 먹는 메뚜기 떼. 빠르고 떼로 덤빈다.', '날개와 볏단을 떨어뜨린다.', '가을걷이가 멈춘 것은 이놈들 탓이 크다.'] },
   muddok: { name: '논도깨비', spr: 'muddok', lv: 12, hp: 190, atk: [17, 24], def: 4, exp: 78, gold: [12, 20], speed: 300, atkCd: 1250, sight: 5, h: 22, ai: 'spit', col: ['#8a9a4a', '#5f6e30', '#c9a25a'],
-    loot: { mats: [['grain', 0.3], ['wing', 0.1], ['stone', 0.12]], gear: [['W5', 0.01], ['c5', 0.008], ['h4', 0.008]] },
+    loot: { mats: [['grain', 0.3], ['wing', 0.1], ['stone', 0.12]], gear: [['W5', 0.007], ['c5', 0.006], ['h4', 0.006]], use: [['rice', 0.05]] },
     lore: ['논바닥에 사는 도깨비. 멀리서 진흙을 던진다.', '옆으로 한 칸만 비켜서면 진흙은 맞지 않는다.', '누렁이가 논을 갈던 시절에는 얌전했다.'] },
   reddok: { name: '외뿔 두목', spr: 'reddok', lv: 13, hp: 720, atk: [22, 30], def: 5, exp: 360, gold: [70, 100], speed: 290, atkCd: 1200, sight: 6, h: 44, big: true, elite: true, col: ['#d8503f', '#9a2e2c', '#f2c443'],
-    loot: { mats: [['horn', 1], ['stone', 1], ['grain', 1]], gear: [['W6', 0.12], ['h5', 0.1], ['a5', 0.2]] },
+    loot: { mats: [['horn', 1], ['stone', 1], ['grain', 1]], gear: [['W6', 0.06], ['h5', 0.05], ['a5', 0.15], ['W5', 0.3]] },
     lore: ['논도깨비를 거느린 붉은 두목.', '뿔 조각을 반드시 남긴다.', '씨름으로 이기면 물러난다는 말이 있지만 아무도 이긴 적이 없다.'] },
-  ox: { name: '탈 쓴 누렁이', spr: 'ox', lv: 15, hp: 2800, atk: [24, 34], def: 6, exp: 1800, gold: [400, 500], speed: 300, atkCd: 1200, sight: 99, h: 28, big: true, boss: 'ox', col: ['#f2c443', '#c48f27', '#f4efe3'],
-    loot: { mats: [['oxbell', 1], ['horn', 1], ['stone', 1]], gear: [['W7', 0.08], ['a6', 0.08], ['W6', 0.25], ['h5', 0.2]] },
+  ox: { name: '탈 쓴 누렁이', spr: 'ox', lv: 15, hp: 4200, atk: [24, 34], def: 6, exp: 1800, gold: [400, 500], speed: 300, atkCd: 1200, sight: 99, h: 28, big: true, boss: 'ox', col: ['#f2c443', '#c48f27', '#f4efe3'],
+    loot: { mats: [['oxbell', 1], ['horn', 1], ['stone', 1]], gear: [['W7', 0.08], ['a6', 0.08], ['W6', 0.15], ['h5', 0.12], ['W5', 0.5]] },
     lore: ['소 고을의 지킴이. 누렁들의 논을 갈던 소.', '곧게 들이받고, 발을 굴러 땅을 울린다.', '탈이 벗겨지면 다시 느릿느릿 논을 간다.'] }
 };
 Object.keys(MOBS).forEach((k) => { MOBS[k].id = k; });

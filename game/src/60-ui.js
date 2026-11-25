@@ -175,7 +175,7 @@ function rowsBag() {
       acts: [{ label: no || (on ? (fixed ? '착용 중' : '벗기') : '착용'), dis: !!no || fixed, act: () => equip(it) }], on: on });
   });
   rows.push({ sec: '먹을 것 · 누르면 빠른 칸에 올린다' });
-  Object.keys(USES).forEach((k) => { if (inv.use[k] > 0 || k === 'herb') rows.push({ ico: USES[k].ico(), g: 0, title: USES[k].name + ' ' + (inv.use[k] || 0) + '개', sub: '체력을 ' + USES[k].heal + ' 채운다', acts: [{ label: p.potion === k ? '빠른 칸' : '올리기', dis: p.potion === k, act: () => { p.potion = k; hudDirty = true; } }], on: p.potion === k }); });
+  Object.keys(USES).forEach((k) => { if (inv.use[k] > 0 || k === 'herb') rows.push({ ico: USES[k].ico(), g: 0, title: USES[k].name + ' ' + (inv.use[k] || 0) + '개', sub: '체력을 ' + healOf(k) + ' 채운다', acts: [{ label: p.potion === k ? '빠른 칸' : '올리기', dis: p.potion === k, act: () => { p.potion = k; hudDirty = true; } }], on: p.potion === k }); });
   const mats = Object.keys(MATS).filter((k) => inv.mats[k] > 0).map((k) => [SPR.mat[MATS[k].ico], MATS[k].name, inv.mats[k]]);
   rows.push({ sec: '재료' });
   rows.push(mats.length ? { mats: mats } : { title: '아직 없다', dis: true });
@@ -246,7 +246,7 @@ function rowsShop(id, tab) {
       const b = ITEMS[base], own = inv.gear.some((it) => it.base === base), full = inv.gear.length >= BAG_MAX;
       rows.push({ ico: gearIco(base), g: b.g, title: b.name, sub: b.lv + '레벨 · ' + statText({ base: base, plus: 0, af: [] }), acts: [{ label: own ? '가짐' : b.price + '닢', dis: own || p.gold < b.price || full, act: () => { p.gold -= b.price; giveGear(makeGear(base, false), '샀다'); } }] });
     });
-    shop.use.forEach((k) => { const u = USES[k]; rows.push({ ico: u.ico(), g: 0, title: u.name + ' (가진 것 ' + (inv.use[k] || 0) + ')', sub: '체력을 ' + u.heal + ' 채운다', acts: [{ label: u.price + '닢', dis: p.gold < u.price, act: () => { p.gold -= u.price; giveUse(k, 1, true); Snd.sfx('coin'); } }] }); });
+    shop.use.forEach((k) => { const u = USES[k]; rows.push({ ico: u.ico(), g: 0, title: u.name + ' (가진 것 ' + (inv.use[k] || 0) + ')', sub: '체력을 ' + healOf(k) + ' 채운다', acts: [{ label: u.price + '닢', dis: p.gold < u.price, act: () => { p.gold -= u.price; giveUse(k, 1, true); Snd.sfx('coin'); } }] }); });
     if (!rows.length) rows.push({ text: '파는 물건이 없다.' });
     if (id === 'smith' && !p.cls) rows.push({ text: '길을 고르면 그 길의 무기를 여기서 판다.' });
   } else if (tab === 1) {

@@ -401,6 +401,7 @@ function useSkill(i) {
   if (s.use() === false) return;
   p.mp -= s.mp; p.cds[id] = s.cd; p.idleT = 0; hudDirty = true;
 }
+const healOf = (id) => USES[id].heal + Math.round(p.mhp * USES[id].pct / 100);          // 먹을 것은 체력이 늘수록 더 많이 채운다
 function usePotion(auto) {
   const id = p.potion, u = USES[id];
   if (p.dead || p.potCd > 0 || (!auto && busy())) return;
@@ -411,7 +412,7 @@ function usePotion(auto) {
   }
   if (p.hp >= p.mhp) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
   inv.use[id]--; p.potCd = 1200;
-  const heal = Math.min(u.heal, p.mhp - p.hp); p.hp += heal; hudDirty = true;
+  const heal = Math.min(healOf(id), p.mhp - p.hp); p.hp += heal; hudDirty = true;
   fx.push({ type: 'heal', e: p, t: 0, d: 600 });
   floatText(p.fx * TS + 8, p.fy * TS - 12, '+' + heal, '#8fe28a', 24);
   Snd.sfx('heal');
