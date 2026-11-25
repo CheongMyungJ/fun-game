@@ -56,7 +56,7 @@ function updatePlayer(dt) {
   for (const k in p.buffs) if (p.buffs[k] > 0) { p.buffs[k] -= dt; if (p.buffs[k] <= 0) { p.buffs[k] = 0; changed = true; } }
   if (changed) recalc();
   if (p.dead) { p.deadT += dt; if (p.deadT > 2400) respawn(); return; }
-  if (p.buffs.heal > 0) { p.healAcc += dt; if (p.healAcc >= 500) { p.healAcc -= 500; p.hp = Math.min(p.mhp, p.hp + Math.ceil(p.mhp * 0.045)); hudDirty = true; } }
+  if (p.buffs.heal > 0) { p.healAcc += dt; if (p.healAcc >= 500) { p.healAcc -= 500; p.hp = Math.min(p.mhp, p.hp + Math.ceil(p.mhp * (br('soothe') ? 0.0675 : 0.045))); hudDirty = true; } }
   if (p.buffs.ribbon > 0) {
     p.ribAcc += dt;
     if (p.ribAcc >= 400) { p.ribAcc -= 400; fx.push({ type: 'spin', e: p, t: 0, d: 380, trail: 'gold', big: true }); Snd.sfx('swing'); hitTiles(around(2), 0.55); }
@@ -126,7 +126,7 @@ function updateTraps() {
     const t = traps[i], m = mobAt(t.x, t.y);
     if (!m) continue;
     traps.splice(i, 1);
-    const h = rollHit(2); m.root = m.def.boss ? 800 : 2500; hitMob(m, h[0], [0, 0], h[1]); Snd.sfx('thud');
+    const h = rollHit(br('trapper') ? 3 : 2); m.root = m.def.boss ? 800 : 2500; hitMob(m, h[0], [0, 0], h[1]); Snd.sfx('thud');
     fx.push({ type: 'blast', x: t.x, y: t.y, t: 0, d: 260, mine: true });
   }
 }
@@ -161,7 +161,7 @@ function update(dt) {
   if (regenT > 1600) {
     regenT = 0;
     if (!p.dead) {
-      if (p.mp < p.mmp) { p.mp = Math.min(p.mmp, p.mp + 1 + (maskHas('mpRegen') ? 1 : 0) + Math.floor(p.mmp / 60)); hudDirty = true; }
+      if (p.mp < p.mmp) { p.mp = Math.min(p.mmp, p.mp + 1 + (maskHas('mpRegen') ? 1 : 0) + (br('soothe') ? 2 : 0) + Math.floor(p.mmp / 60)); hudDirty = true; }
       if (p.hp < p.mhp && maskHas('regen')) { p.hp = Math.min(p.mhp, p.hp + Math.ceil(p.mhp * 0.015)); hudDirty = true; }
       if (p.hp < p.mhp && time - p.lastHit > 5000) { p.hp = Math.min(p.mhp, p.hp + Math.max(2, Math.ceil(p.mhp * (inSafe(p.x, p.y) ? 0.08 : 0.04)))); hudDirty = true; }
     }

@@ -15,7 +15,7 @@ Object.assign(SKILLS, {
   jakdu: { name: '작두 타기', lv: 26, cls: 'gut', mp: 18, cd: 15000, desc: '신이 올라 둘레 두 칸을 크게 치고, 체력을 열에 하나 되찾는다.',
     use() { fx.push({ type: 'spin', e: p, t: 0, d: 520, trail: 'gold', big: true }); shake = 220; shakeAmp = 3; Snd.sfx('gong'); hitTiles(around(2), 2.2, { stun: 500 }); p.hp = Math.min(p.mhp, p.hp + Math.round(p.mhp * 0.1)); fx.push({ type: 'heal', e: p, t: 0, d: 600 }); } },
   pangut: { name: '판굿', lv: 26, cls: 'garak', mp: 16, cd: 18000, desc: '가락을 가득 채우고, 여섯 숨 동안 칠 때마다 둘레가 함께 울린다.',
-    use() { p.combo = 4; p.comboT = 8000; p.buffs.pangut = 6000; fx.push({ type: 'levelup', e: p, t: 0, d: 800 }); Snd.sfx('gong'); } }
+    use() { p.combo = comboMax(); p.comboT = 8000; p.buffs.pangut = 6000; fx.push({ type: 'levelup', e: p, t: 0, d: 800 }); Snd.sfx('gong'); } }
 });
 SKILL_ORDER.push('storm', 'arrowrain', 'jakdu', 'pangut');
 

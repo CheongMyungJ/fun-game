@@ -66,14 +66,14 @@ function recalc() {
   for (const k in best) if (best[k] >= BEST_TIERS[2]) full++;
   const C = p.cls ? CLASSES[p.cls] : { hp: 1, mp: 1, atk: 1, defLv: 0.15, crit: 0 };
   const a0 = (5 + (p.lv - 1) * 2.2) * C.atk;
-  p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp) + st.hp + full * 3 + (stats.insam || 0) * 3 + (stats.taleHp || 0);
+  p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp * (br('wall') ? 1.15 : br('drum') ? 1.1 : 1)) + st.hp + full * 3 + (stats.insam || 0) * 3 + (stats.taleHp || 0);
   p.mmp = Math.round((20 + (p.lv - 1) * 6) * C.mp) + st.mp;
-  const food = p.buffs.food_atk2 > 0 ? 1.15 : p.buffs.food_atk > 0 ? 1.1 : 1;
+  const food = (p.buffs.food_atk2 > 0 ? 1.15 : p.buffs.food_atk > 0 ? 1.1 : 1) * (br('possess') ? 1.125 : 1);
   p.atk = [Math.round((a0 + st.atk) * food), Math.round((a0 * 1.25 + 2 + st.atk) * food)];
-  p.critP = 0.08 + (C.crit + st.crit + (p.buffs.food_crit > 0 ? 5 : 0) + ((PALS[inv.pal] && PALS[inv.pal].crit) || 0)) / 100;
-  p.def = Math.floor(p.lv * C.defLv) + st.def + (p.buffs.guard > 0 ? 4 + Math.floor(p.lv / 2) : 0) + (p.buffs.food_def > 0 ? 4 : 0);
+  p.critP = 0.08 + (C.crit + st.crit + (p.buffs.food_crit > 0 ? 5 : 0) + ((PALS[inv.pal] && PALS[inv.pal].crit) || 0) + (br('sniper') ? 10 : 0)) / 100;
+  p.def = Math.floor(p.lv * C.defLv) + st.def + (p.buffs.guard > 0 ? 4 + Math.floor(p.lv / 2) : 0) + (p.buffs.food_def > 0 ? 4 : 0) + (br('wall') ? Math.floor(p.lv / 4) : 0);
   const cheer = p.buffs.cheer > 0;
-  p.atkCdMs = Math.round(WSTYLE[weaponType()].cd * (1 - st.spd / 100) * (cheer ? 0.72 : 1));
+  p.atkCdMs = Math.round(WSTYLE[weaponType()].cd * (1 - st.spd / 100) * (cheer ? 0.72 : 1) * (br('dual') ? 0.85 : 1));
   p.moveMs = Math.round(MOVE_MS * (1 - st.mv / 100) * (cheer ? 0.85 : 1));
   p.light = 34 + st.light * 18;
   p.hp = Math.min(p.hp, p.mhp); p.mp = Math.min(p.mp, p.mmp);
@@ -150,6 +150,7 @@ function gainExp(n) {
     floatText(p.fx * TS + 8, p.fy * TS - 24, '레벨 업!', '#fff3b0', 24);
     Snd.sfx('level');
     log('레벨이 올랐다! 이제 ' + p.lv + '레벨.', 'sys');
+    if (p.lv === BRANCH_LV && p.cls) log('서른 고개를 넘었다. 서낭 할미에게 가면 갈래를 고를 수 있다.', 'g2');
     learnNew();
     storyEvent('level', p.lv);
   }
@@ -159,7 +160,7 @@ function gainExp(n) {
 /* ----- 주고받는 피해 ----- */
 function rollHit(mult) {
   const crit = rand() < p.critP;
-  return [ri(p.atk[0], p.atk[1]) * mult * (crit ? 1.6 : 1), crit];
+  return [ri(p.atk[0], p.atk[1]) * mult * (crit ? (br('sniper') ? 2 : 1.6) : 1), crit];
 }
 function hitMob(m, raw, dirv, crit, basic) {
   if (!m || m.hp <= 0) return;
@@ -177,7 +178,7 @@ function hitMob(m, raw, dirv, crit, basic) {
   if (crit && maskHas('critStun') && !m.def.boss) m.stun = Math.max(m.stun, MASKS[p.mask].critStun);
   if (maskHas('venom') && m.hp > 0) venomMob(m, raw);
   if (maskHas('leech') && p.hp < p.mhp && !p.dead) { p.hp = Math.min(p.mhp, p.hp + Math.max(1, Math.round(dmg * MASKS[p.mask].leech))); hudDirty = true; }
-  if (basic && p.cls === 'garak') { p.combo = Math.min(4, p.combo + 1); p.comboT = 6000; hudDirty = true; }
+  if (basic && p.cls === 'garak') { p.combo = Math.min(comboMax(), p.combo + 1); p.comboT = 6000; hudDirty = true; }
   if (basic && p.buffs.pangut > 0) { const hx = m.x, hy = m.y; later(60, () => hitTiles([[hx + 1, hy], [hx - 1, hy], [hx, hy + 1], [hx, hy - 1]], 0.45)); }
   if (m.hp <= 0) killMob(m);
 }
@@ -298,13 +299,16 @@ function tryAttack() {
   if (p.atkCd > 0 || p.moving || p.dead) return;
   const style = WSTYLE[weaponType()], d = DIRS[p.dir], f = frontTile();
   p.atkCd = p.atkCdMs; p.atkT = 190; p.atkDir = p.dir; p.idleT = 0;
-  if (style.kind === 'shot') { fire(style.shot, style.mult, { range: style.range, extra: { basic: true } }); Snd.sfx(style.shot === 'arrow' ? 'toss' : 'bolt'); return; }
+  if (style.kind === 'shot') { fire(style.shot, style.mult, { range: style.range + (br('sniper') ? 1 : 0), extra: { basic: true } }); Snd.sfx(style.shot === 'arrow' ? 'toss' : 'bolt'); return; }
   fx.push({ type: 'slash', e: p, dir: p.dir, t: 0, d: 220, trail: trailOf(), blade: bladeOf() });
   Snd.sfx('swing');
   const m = mobAt(f[0], f[1]);
-  if (m) { const h = rollHit(1); hitMob(m, h[0], d, h[1], true); }
+  if (m) {
+    const h = rollHit(1); hitMob(m, h[0], d, h[1], true);
+    if (br('dual') && rand() < 0.25) later(110, () => { if (m.hp > 0) { const h2 = rollHit(0.8); fx.push({ type: 'slash', e: p, dir: p.dir, t: 0, d: 180, trail: trailOf(), blade: bladeOf() }); hitMob(m, h2[0], d, h2[1], true); } });
+  }
   if (style.kind === 'sweep') {
-    [[f[0] - d[1], f[1] - d[0]], [f[0] + d[1], f[1] + d[0]]].forEach((q) => { const s = mobAt(q[0], q[1]); if (s) { const h = rollHit(0.6); hitMob(s, h[0], d, h[1], true); } });
+    [[f[0] - d[1], f[1] - d[0]], [f[0] + d[1], f[1] + d[0]]].forEach((q) => { const s = mobAt(q[0], q[1]); if (s) { const h = rollHit(br('drum') ? 1 : 0.6); hitMob(s, h[0], d, h[1], true); } });
   }
 }
 
@@ -339,7 +343,7 @@ const SKILLS = {
       hitTiles([f, [f[0] - d[1], f[1] - d[0]], [f[0] + d[1], f[1] + d[0]], [f[0] + d[0], f[1] + d[1]]], 1.5);
     } },
   parry: { name: '받아치기', lv: 8, cls: 'kal', mp: 6, cd: 8000, desc: '잠깐 자세를 잡는다. 그사이 맞는 공격을 막고 크게 되받아친다.',
-    use() { p.parryT = 1300; fx.push({ type: 'ring', e: p, t: 0, d: 1300, col: '#bfe0fa' }); Snd.sfx('equip'); } },
+    use() { const t = br('wall') ? 2600 : 1300; p.parryT = t; fx.push({ type: 'ring', e: p, t: 0, d: t, col: '#bfe0fa' }); Snd.sfx('equip'); } },
   dash: { name: '돌진', lv: 12, cls: 'kal', mp: 8, cd: 7000, desc: '앞으로 세 칸을 내달려 처음 부딪친 요괴를 벤다.',
     use() {
       const d = DIRS[p.dir]; let x = p.x, y = p.y, target = null;
@@ -356,7 +360,7 @@ const SKILLS = {
     use() {
       const f = frontTile();
       if (blocked(f[0], f[1], p) || traps.some((t) => t.x === f[0] && t.y === f[1])) { log('여기에는 덫을 놓을 수 없다.', 'warn'); return false; }
-      if (traps.length >= 2) traps.shift();
+      if (traps.length >= (br('trapper') ? 3 : 2)) traps.shift();
       traps.push({ x: f[0], y: f[1], t: 0 }); Snd.sfx('equip');
     } },
   hawk: { name: '매 부르기', lv: 12, cls: 'hwal', mp: 9, cd: 10000, desc: '매가 여섯 칸 안의 가장 센 요괴를 덮친다.',
@@ -380,12 +384,13 @@ const SKILLS = {
       if (!m) { log('부적이 쫓을 요괴가 없다.', 'warn'); return false; }
       p.atkT = 160; p.atkDir = p.dir;
       shots.push({ kind: 'charm', x: p.x * TS + 8, y: p.y * TS + 4, target: m, mult: 1.8, left: 9 * TS, sp: 0.2, dx: 0, dy: 0, tx: -1, ty: -1 });
+      if (br('possess')) later(160, () => { if (m.hp > 0) shots.push({ kind: 'charm', x: p.x * TS + 8, y: p.y * TS + 4, target: m, mult: 1.2, left: 9 * TS, sp: 0.2, dx: 0, dy: 0, tx: -1, ty: -1 }); });
       Snd.sfx('bolt');
     } },
   heal: { name: '달램굿', lv: 8, cls: 'gut', mp: 12, cd: 14000, desc: '네 숨에 걸쳐 체력의 삼분의 일 남짓을 채운다.',
     use() { p.buffs.heal = 4000; p.healAcc = 0; fx.push({ type: 'heal', e: p, t: 0, d: 900 }); Snd.sfx('heal'); } },
   spirit: { name: '넋 부르기', lv: 12, cls: 'gut', mp: 14, cd: 30000, desc: '넋이 스무 숨 동안 곁을 떠돌며 요괴를 친다.',
-    use() { allies.length = 0; allies.push({ life: 20000, cd: 500, x: p.fx * TS, y: p.fy * TS - 14 }); Snd.sfx('gong'); } },
+    use() { allies.length = 0; allies.push({ life: br('soothe') ? 40000 : 20000, cd: 500, x: p.fx * TS, y: p.fy * TS - 14 }); Snd.sfx('gong'); } },
   purge: { name: '살풀이', lv: 16, cls: 'gut', mp: 12, cd: 9000, desc: '앞쪽 아홉 칸에 살을 푼다. 맞은 요괴는 느려진다.',
     use() {
       const d = DIRS[p.dir], m = nearestMob(4, true), cx = m ? m.x : p.x + d[0] * 2, cy = m ? m.y : p.y + d[1] * 2, t = [];
@@ -396,12 +401,12 @@ const SKILLS = {
     use() {
       const d = DIRS[p.dir];
       for (let i = 0; i < 3; i++) later(i * 110, () => { const f = frontTile(), m = mobAt(f[0], f[1]); p.atkT = 120; p.atkDir = p.dir; fx.push({ type: 'slash', e: p, dir: p.dir, t: 0, d: 160, trail: trailOf(), blade: bladeOf() }); Snd.sfx('swing'); if (m) { const h = rollHit(0.65); hitMob(m, h[0], d, h[1]); } });
-      p.combo = Math.min(4, p.combo + 2); p.comboT = 6000;
+      p.combo = Math.min(comboMax(), p.combo + 2); p.comboT = 6000;
     } },
   gong: { name: '징 울림', lv: 8, cls: 'garak', mp: 8, cd: 7000, desc: '둘레 두 칸을 울린다. 쌓인 가락만큼 세지고, 맞은 요괴는 잠깐 얼어붙는다.',
-    use() { const k = p.combo; p.combo = 0; fx.push({ type: 'spin', e: p, t: 0, d: 480, trail: 'gold', big: true }); shake = 200; shakeAmp = 3; Snd.sfx('gong'); hitTiles(around(2), 1.2 * (1 + 0.18 * k), { stun: 600 }); } },
+    use() { const k = p.combo; p.combo = 0; fx.push({ type: 'spin', e: p, t: 0, d: 480, trail: 'gold', big: true }); shake = 200; shakeAmp = 3; Snd.sfx('gong'); hitTiles(around(br('lead') ? 3 : 2), 1.2 * (1 + 0.18 * k), { stun: 600 }); } },
   cheer: { name: '신명', lv: 12, cls: 'garak', mp: 10, cd: 20000, desc: '여덟 숨 동안 손과 발이 빨라진다.',
-    use() { p.buffs.cheer = 8000; recalc(); fx.push({ type: 'levelup', e: p, t: 0, d: 800 }); Snd.sfx('level'); } },
+    use() { p.buffs.cheer = br('drum') ? 16000 : 8000; recalc(); fx.push({ type: 'levelup', e: p, t: 0, d: 800 }); Snd.sfx('level'); } },
   ribbon: { name: '열두 발 상모', lv: 16, cls: 'garak', mp: 14, cd: 16000, desc: '세 숨 동안 상모를 돌려 둘레 두 칸을 잇달아 친다.',
     use() { p.buffs.ribbon = 3000; p.ribAcc = 0; Snd.sfx('spin'); } }
 };
@@ -426,7 +431,7 @@ function useSkill(i) {
   if (p.cds[id] > 0) return;
   if (p.mp < s.mp) { log('기력이 모자라다.', 'warn'); Snd.sfx('no'); return; }
   if (s.use() === false) return;
-  p.mp -= s.mp; p.cds[id] = Math.round(s.cd * (1 - (maskHas('cdr') ? MASKS[p.mask].cdr : 0))); p.idleT = 0; hudDirty = true;
+  p.mp -= s.mp; p.cds[id] = Math.round(s.cd * (1 - (maskHas('cdr') ? MASKS[p.mask].cdr : 0)) * brCd(id)); p.idleT = 0; hudDirty = true;
 }
 const healOf = (id) => Math.round((USES[id].heal + p.mhp * USES[id].pct / 100) * (maskHas('feast') ? MASKS[p.mask].feast : 1));          // 먹을 것은 체력이 늘수록 더 많이 채운다
 function usePotion(auto) {

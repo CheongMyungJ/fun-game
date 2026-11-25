@@ -14,7 +14,7 @@ function snapshot() {
     v: 1, at: Date.now(),
     p: { lv: p.lv, exp: p.exp, hp: Math.max(1, Math.round(p.hp)), mp: Math.round(p.mp), gold: p.gold, cls: p.cls, slots: p.slots, mask: p.mask, potion: p.potion, map: p.map, x: p.x, y: p.y, dir: p.dir, home: p.home },
     gear: inv.gear.map((g) => [g.id, g.base, g.plus, g.af]), eq: eq, mats: inv.mats, use: inv.use, masks: inv.masks, seen: inv.seen, pin: inv.pin,
-    flags: flags, qa: Q.active, qd: Q.done, qb: Q.bounty || null, best: best, opened: opened, elite: eliteDown, stats: stats, settings: settings, clock: clock, day: dayNo, gid: gearId, deep: deep, farm: inv.farm, pals: inv.pals, pal: inv.pal
+    flags: flags, qa: Q.active, qd: Q.done, qb: Q.bounty || null, best: best, opened: opened, elite: eliteDown, stats: stats, settings: settings, clock: clock, day: dayNo, gid: gearId, deep: deep, farm: inv.farm, pals: inv.pals, pal: inv.pal, branch: inv.branch
   };
 }
 function wipe(o) { for (const k in o) delete o[k]; }
@@ -24,7 +24,7 @@ function resetState() {
   SLOTS.forEach((s) => { inv.eq[s] = null; });
   stats.play = 0; stats.kills = 0; stats.deaths = 0; stats.fish = 0; stats.deep = 0; stats.insam = 0; stats.ssiWin = 0; stats.crops = 0; stats.taleHp = 0; settings.autoHerb = true; deep.floor = 0; fishing.on = false; ssi.on = false;
   for (let i = 0; i < inv.farm.length; i++) inv.farm[i] = null;
-  wipe(inv.pals); inv.pal = null; p.poison = 0;
+  wipe(inv.pals); inv.pal = null; p.poison = 0; wipe(inv.branch);
   Object.assign(p, { lv: 1, exp: 0, gold: 0, cls: null, slots: [null, null, null, null], mask: null, potion: 'herb', dead: false, combo: 0, parryT: 0, home: 'solme', dir: 'down' });
   clock = 8.2; dayNo = 1; gearId = 0;
   applyTown();
@@ -45,6 +45,7 @@ function applySave(s) {
   if (p.mask && !MASKS[p.mask]) p.mask = null;
   inv.pin = s.pin == null ? null : s.pin;
   (s.farm || []).forEach((f, i) => { if (i < inv.farm.length) inv.farm[i] = f && CROPS[f.crop] ? f : null; });
+  Object.assign(inv.branch, s.branch || {});
   Object.assign(inv.pals, s.pals || {}); inv.pal = s.pal && PALS[s.pal] && inv.pals[s.pal] ? s.pal : null;
   Object.assign(flags, s.flags); Object.assign(Q.active, s.qa); Object.assign(Q.done, s.qd); Q.bounty = s.qb || null;
   for (const k in Q.active) if (!QUESTS[k]) delete Q.active[k];

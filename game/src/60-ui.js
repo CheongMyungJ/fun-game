@@ -79,7 +79,7 @@ function hud() {
     });
     drawIcon(potCan, USES[p.potion].ico(), p.potion === 'herb' ? 2 : 3);
   }
-  if (p.cls === 'garak') { el.combo.hidden = false; el.combo.textContent = '가락 ' + '●'.repeat(p.combo) + '○'.repeat(4 - p.combo); } else el.combo.hidden = true;
+  if (p.cls === 'garak') { el.combo.hidden = false; el.combo.textContent = '가락 ' + '●'.repeat(p.combo) + '○'.repeat(Math.max(0, comboMax() - p.combo)); } else el.combo.hidden = true;
 }
 function slotsUpdate() {
   slotBtns.forEach((b, i) => {
@@ -193,6 +193,8 @@ function rowsSkills() {
       acts: [{ label: !have ? s.lv + '레벨' : at >= 0 ? (at + 1) + '번 칸' : '올리기', dis: !have, act: () => { if (at >= 0) p.slots[at] = null; else { const e = p.slots.indexOf(null); p.slots[e >= 0 ? e : 3] = id; } hudDirty = true; } }], on: at >= 0, dim: !have });
   });
   if (!p.cls) rows.push({ text: '5레벨이 되면 서낭 할미에게서 길을 고르고, 그 길의 기술을 익힌다.' });
+  else if (branchOf()) rows.splice(1, 0, { title: '갈래 · ' + branchOf().name, sub: branchOf().desc, g: 3 });
+  else rows.splice(1, 0, { text: p.lv >= BRANCH_LV ? '서낭 할미에게 가면 갈래를 고를 수 있다.' : BRANCH_LV + '레벨이 되면 서낭 할미에게서 갈래를 고른다. ' + BRANCH[p.cls].map((b) => b.name).join(' / ') });
   return rows;
 }
 function rowsMasks() {
@@ -304,7 +306,7 @@ function rowsBoard() {
 function renderWin() {
   const menu = win.kind === 'menu', shop = win.kind.indexOf('shop:') === 0, cook = win.kind.indexOf('cook:') === 0, keep = el.winList.scrollTop;
   const tabs = menu ? MENU_TABS : shop ? SHOP_TABS : null;
-  el.winTitle.textContent = menu ? (p.cls ? CLASSES[p.cls].name : '길손') + ' · ' + p.lv + '레벨' : shop ? NPCS[win.kind.slice(5)].name + ' · 엽전 ' + p.gold + '닢' : cook ? (win.kind === 'cook:doctor' ? '약방' : '주막 부엌') + ' · 엽전 ' + p.gold + '닢' : win.kind === 'town' ? '마을 일 · 엽전 ' + p.gold + '닢' : win.kind === 'travel' ? '장승 길' : '관아 방';
+  el.winTitle.textContent = menu ? (branchOf() ? branchOf().name : p.cls ? CLASSES[p.cls].name : '길손') + ' · ' + p.lv + '레벨' : shop ? NPCS[win.kind.slice(5)].name + ' · 엽전 ' + p.gold + '닢' : cook ? (win.kind === 'cook:doctor' ? '약방' : '주막 부엌') + ' · 엽전 ' + p.gold + '닢' : win.kind === 'town' ? '마을 일 · 엽전 ' + p.gold + '닢' : win.kind === 'travel' ? '장승 길' : '관아 방';
   el.winTabs.textContent = ''; el.winTabs.hidden = !tabs;
   if (tabs) tabs.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'tab' + (i === win.tab ? ' on' : ''); b.textContent = t; b.addEventListener('click', () => { win.tab = i; win.note = ''; el.winList.scrollTop = 0; renderWin(); }); el.winTabs.appendChild(b); });
   const rows = menu ? [rowsBag, rowsSkills, rowsMasks, rowsQuests, rowsBest, rowsSettings][win.tab]() : shop ? rowsShop(win.kind.slice(5), win.tab) : cook ? rowsCook(win.kind.slice(5)) : win.kind === 'town' ? rowsTown() : win.kind === 'travel' ? rowsTravel() : rowsBoard();

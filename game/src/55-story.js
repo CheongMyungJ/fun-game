@@ -220,6 +220,7 @@ const TALK = {
   granny(n) {
     const opts = [{ t: '해무리 이야기를 듣는다', f: () => say(n.name, ['조각은 지금 ' + shardCount() + '개가 서낭나무에 걸려 있다. 열두 개가 모여야 고리가 된다.', '탈은 누가 씌웠을까. 열두 자리에 들지 못한 짐승이 하나 있었다는 옛말이 있지.']) }];
     if (p.cls) opts.unshift({ t: '길을 바꾼다 (엽전 ' + p.lv * 60 + '닢)', f: () => { if (p.gold < p.lv * 60) { say(n.name, ['빈손으로 길을 바꿀 수는 없다. 엽전을 모아 오너라.']); return; } chooseClass(true); } });
+    if (p.cls && p.lv >= BRANCH_LV) opts.unshift({ t: inv.branch[p.cls] ? '갈래를 바꾼다' : '갈래를 고른다', f: () => chooseBranch(n) });
     opts.push({ t: '물러간다', f: null });
     choose(n.name, '무엇이 궁금하냐.', opts);
   },

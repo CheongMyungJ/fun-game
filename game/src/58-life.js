@@ -173,7 +173,7 @@ function updatePal(dt) {
     if (dd <= PALS[id].range && dd < bd) { bd = dd; target = m; }
   }
   if (!target) return;
-  const P = PALS[id], mult = P.mult * (1 + 0.06 * (palLv(st.n) - 1)) * (maskHas('palx') ? MASKS[p.mask].palx : 1) * (P.bane && target.def.float ? 2 : 1);
+  const P = PALS[id], mult = P.mult * (1 + 0.06 * (palLv(st.n) - 1)) * (maskHas('palx') ? MASKS[p.mask].palx : 1) * (P.bane && target.def.float ? 2 : 1) * (br('trapper') ? 1.5 : 1);
   pal.cd = P.cd;
   if (id === 'hawk') { const tg = target; fx.push({ type: 'hawk', m: tg, t: 0, d: 420, done: () => { if (tg.hp > 0) { const h = rollHit(mult); hitMob(tg, h[0], [0, 1], h[1]); } } }); Snd.sfx('hawk'); }
   else { const h = rollHit(mult); pal.x = (target.x + p.x) / 2 * TS; pal.y = (target.y + p.y) / 2 * TS; hitMob(target, h[0], [Math.sign(target.x - p.x), Math.sign(target.y - p.y)], h[1]); }
