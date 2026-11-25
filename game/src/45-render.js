@@ -71,9 +71,25 @@ function label(str, cx, y, color, size) {
   if (o === 2) { ctx.fillText(str, x - o, y - o); ctx.fillText(str, x + o, y - o); ctx.fillText(str, x - o, y + o); ctx.fillText(str, x + o, y + o); }
   ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
+/* 바닥에 깔리는 기술: 물든 칸(결계·저승꽃·울림)과 놓인 물건(북). 사람과 요괴 아래에 그린다 */
+function drawGroundFx(f) {
+  const k = f.t / f.d;
+  if (f.type === 'prop') { wctx.drawImage(f.spr, Math.round(f.x * TS + 8 - f.spr.width / 2 - cam.x), Math.round(f.y * TS + 14 - f.spr.height - cam.y) - (time - (f.hop || -999) < 120 ? 2 : 0)); return; }
+  const long = f.d > 800, a = long ? (0.2 + 0.06 * Math.sin(time / 170)) * Math.min(1, (1 - k) / 0.12) : 0.34 * (1 - k);
+  wctx.fillStyle = 'rgba(' + f.col + ',' + Math.max(0, a).toFixed(2) + ')';
+  for (const q of f.tiles) wctx.fillRect(q[0] * TS - cam.x, q[1] * TS - cam.y, 16, 16);
+  if (!f.edge) return;
+  if (!f.set) { f.set = new Set(); f.tiles.forEach((q) => f.set.add(q[0] + ',' + q[1])); }
+  wctx.fillStyle = 'rgba(' + f.col + ',' + (0.5 + 0.3 * Math.sin(time / 120)).toFixed(2) + ')';
+  for (const q of f.tiles) {
+    const x = q[0] * TS - cam.x, y = q[1] * TS - cam.y, has = (dx, dy) => f.set.has((q[0] + dx) + ',' + (q[1] + dy));
+    if (!has(0, -1)) wctx.fillRect(x, y, 16, 1); if (!has(0, 1)) wctx.fillRect(x, y + 15, 16, 1);
+    if (!has(-1, 0)) wctx.fillRect(x, y, 1, 16); if (!has(1, 0)) wctx.fillRect(x + 15, y, 1, 16);
+  }
+}
 function drawFx(f) {
   const k = f.t / f.d;
-  if (f.type === 'wait') return;
+  if (f.type === 'wait' || f.type === 'field' || f.type === 'prop') return;
   if (f.type === 'got') {
     const x = Math.round(f.e.fx * TS - cam.x), y = Math.round(f.e.fy * TS - cam.y - 28 - Math.min(1, k * 5) * 6);
     if (k > 0.8) wctx.globalAlpha = (1 - k) / 0.2;
@@ -193,6 +209,7 @@ function draw() {
     for (let i = 0; i < 4; i++) { wctx.fillRect(x + 4 + i * 2 + (i > 1 ? 1 : 0), y + 5, 1, 2); wctx.fillRect(x + 4 + i * 2 + (i > 1 ? 1 : 0), y + 10, 1, 2); }
     wctx.fillStyle = '#f2c443'; wctx.fillRect(x + 7, y + 8, 2, 1);
   }
+  for (const f of fx) if (f.type === 'field' || f.type === 'prop') drawGroundFx(f);
   for (const it of items) {
     const bob = Math.round(Math.sin(it.t / 220) * 1.2), ix = it.x * TS - cam.x, iy = it.y * TS - cam.y;
     let spr = SPR.coin;
@@ -236,6 +253,12 @@ function draw() {
   }
   for (const a of allies) {          // 불러낸 넋
     const x = Math.round(a.x + 8 - cam.x), y = Math.round(a.y + Math.sin(time / 200) * 2 - cam.y);
+    if (a.big) {          // 신장: 금빛 투구를 쓴 큰 넋
+      wctx.fillStyle = '#7a3a12'; wctx.fillRect(x - 6, y - 8, 12, 14); wctx.fillStyle = '#f2c443'; wctx.fillRect(x - 5, y - 7, 10, 5); wctx.fillStyle = '#d8503f'; wctx.fillRect(x - 1, y - 11, 2, 4);
+      wctx.fillStyle = '#d9f3ff'; wctx.fillRect(x - 4, y - 2, 8, 7); wctx.fillStyle = '#1c1728'; wctx.fillRect(x - 3, y, 2, 1); wctx.fillRect(x + 1, y, 2, 1);
+      wctx.fillStyle = '#7cc0f2'; wctx.fillRect(x - 2, y + 5, 4, 3); wctx.fillRect(x - 1, y + 8, 2, 2); wctx.fillStyle = '#fff1a8'; wctx.fillRect(x + 7, y - 9, 1, 16); wctx.fillRect(x + 6, y - 10, 3, 2);
+      continue;
+    }
     wctx.fillStyle = '#2a437f'; wctx.fillRect(x - 4, y - 4, 8, 8); wctx.fillStyle = '#a9d6f4'; wctx.fillRect(x - 3, y - 3, 6, 6); wctx.fillStyle = '#ffffff'; wctx.fillRect(x - 2, y - 2, 4, 3);
     wctx.fillStyle = '#1c1728'; wctx.fillRect(x - 2, y - 1, 1, 1); wctx.fillRect(x + 1, y - 1, 1, 1); wctx.fillStyle = '#a9d6f4'; wctx.fillRect(x - 1, y + 4, 2, 2); wctx.fillRect(x, y + 6, 1, 1);
   }

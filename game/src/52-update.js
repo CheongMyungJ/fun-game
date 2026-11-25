@@ -64,6 +64,7 @@ function updatePlayer(dt) {
   if (changed) recalc();
   if (p.dead) { p.deadT += dt; if (p.deadT > 2400) respawn(); return; }
   if (p.buffs.heal > 0) { p.healAcc += dt; if (p.healAcc >= 500) { p.healAcc -= 500; p.hp = Math.min(p.mhp, p.hp + Math.ceil(p.mhp * (br('soothe') ? 0.0675 : 0.045))); hudDirty = true; } }
+  skillTick(dt);
   if (p.buffs.ribbon > 0) {
     p.ribAcc += dt;
     if (p.ribAcc >= 400) { p.ribAcc -= 400; fx.push({ type: 'spin', e: p, t: 0, d: 380, trail: 'gold', big: true }); Snd.sfx('swing'); hitTiles(around(2), 0.55); }
@@ -123,9 +124,10 @@ function updateAllies(dt) {
     let target = null, bd = 5;
     for (const m of mobs) { const d = dist(m, p); if (d < bd && (m.aggro || m.def.sight)) { bd = d; target = m; } }
     if (!target) continue;
-    a.cd = 1200;
+    a.cd = a.rate || 1200;
     fx.push({ type: 'zap', x0: a.x + 8, y0: a.y, x1: target.fx * TS + 8, y1: target.fy * TS + 6, t: 0, d: 180 });
-    const h = rollHit(0.6); hitMob(target, h[0], [0, 0], h[1]); Snd.sfx('bolt');
+    const tx = target.x, ty = target.y, h = rollHit(a.mult || 0.6); hitMob(target, h[0], [0, 0], h[1]); Snd.sfx('bolt');
+    if (a.splash) hitTiles([[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]], a.splash);
   }
 }
 function updateTraps() {

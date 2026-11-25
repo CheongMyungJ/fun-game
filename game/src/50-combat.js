@@ -75,6 +75,7 @@ function recalc() {
   const cheer = p.buffs.cheer > 0;
   p.atkCdMs = Math.round(WSTYLE[weaponType()].cd * (1 - st.spd / 100) * (cheer ? 0.72 : 1) * (br('dual') ? 0.85 : 1));
   p.moveMs = Math.round(MOVE_MS * (1 - st.mv / 100) * (cheer ? 0.85 : 1));
+  skillStats();
   p.light = 34 + st.light * 18;
   p.hp = Math.min(p.hp, p.mhp); p.mp = Math.min(p.mp, p.mmp);
   p.sets = sets; hudDirty = true;
@@ -167,6 +168,7 @@ function hitMob(m, raw, dirv, crit, basic) {
   if (m.def.peace) { if (time - (m.baaT || 0) > 700) { m.baaT = time; floatText(m.fx * TS + 8, m.fy * TS - 10, '매애!', '#ffffff'); } return; }
   if (maskHas('bane') && (m.def.float || m.def.night)) raw *= 1 + MASKS[p.mask].bane;
   if (maskHas('first') && m.hp >= m.mhp) raw *= 1 + MASKS[p.mask].first;
+  if (m.markT > time) raw *= 1.25;          // 올가미 표식
   const dmg = Math.max(1, Math.round(raw - m.def.def));
   m.hp -= dmg; m.flash = 140; m.kbx = dirv[0]; m.kby = dirv[1]; m.kbT = 130;
   wake(m); p.lastHit = time; p.idleT = 0;
@@ -215,7 +217,7 @@ function killMob(m) {
   storyEvent('kill', m.type); palKill();
   if (def.boss) bossDown(m);
 }
-const mobRoll = (m) => Math.round(ri(m.def.atk[0], m.def.atk[1]) * (zodiacHour() ? 1.2 : 1) * (m.rage ? 1.15 : 1));
+const mobRoll = (m) => Math.round(ri(m.def.atk[0], m.def.atk[1]) * (zodiacHour() ? 1.2 : 1) * (m.rage ? 1.15 : 1) * (m.weakT > time ? 0.7 : 1));
 function mobAttack(m) {
   m.atkT = 180; m.atkDir = m.x < p.x ? 'right' : m.x > p.x ? 'left' : m.y < p.y ? 'down' : 'up';
   const hp0 = p.hp, roll = mobRoll(m);
@@ -235,6 +237,7 @@ function mobAttack(m) {
 }
 function hurtPlayer(raw, d, src) {
   if (p.dead || fade.mode) return;
+  raw = skillGuard(raw); if (raw < 0) return;          // 재주넘기 중에는 맞지 않는다
   fishing.on = false;
   if (p.parryT > 0 && src) {          // 받아치기
     p.parryT = 0;
@@ -283,7 +286,7 @@ function updateHazards(dt) {
     if (h.mine) {
       const m = occ.get(K(h.x, h.y));
       if (m && m.kind === 'mob') { const r = rollHit(h.mult); if (h.slow) m.slow = h.slow; if (h.stun && !m.def.boss) m.stun = h.stun; hitMob(m, r[0], [0, 0], r[1]); }
-    } else if (p.x === h.x && p.y === h.y) { hurtPlayer(h.dmg, [0, 0], null); if (h.chill && !p.dead) { if (!(p.chill > 0)) log('발이 얼어붙는다. 한동안 걸음이 느려진다.', 'warn'); p.chill = h.chill; } }
+    } else if (p.x === h.x && p.y === h.y) { hurtPlayer(h.dmg, [0, 0], null); if (h.chill && !p.dead && !(p.dodgeT > 0)) { if (!(p.chill > 0)) log('발이 얼어붙는다. 한동안 걸음이 느려진다.', 'warn'); p.chill = h.chill; } }
   }
 }
 
