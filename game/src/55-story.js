@@ -121,8 +121,8 @@ function qStart(id) {
   log('의뢰를 받았다 · ' + q.name, 'sys'); Snd.sfx('gong');
   placeFinds(); qCheck(id); saveSoon();
 }
-function qFinish(id) {
-  const q = QUESTS[id], r = q.reward || {};
+function qFinish(id, rw) {
+  const q = QUESTS[id], r = rw || q.reward || {};
   delete Q.active[id]; Q.done[id] = 1;
   q.steps.forEach((s) => {          // 모아 온 것은 건네준다
     if (!s.have) return;
@@ -134,6 +134,7 @@ function qFinish(id) {
   for (const k in r.use || {}) giveUse(k, r.use[k]);
   for (const k in r.mats || {}) giveMat(k, r.mats[k]);
   if (r.gear) giveGear(makeGear(r.gear, true), '받았다');
+  if (r.perm) { stats.taleHp = (stats.taleHp || 0) + r.perm; recalc(); }
   if (r.exp) gainExp(r.exp);
   if (q.onDone) q.onDone();
   hudDirty = true; saveSoon();
@@ -184,7 +185,13 @@ function npcTalk(n) {
   n.dir = 'down';
   for (const qid in Q.active) {          // 마친 의뢰 돌려주기
     const q = QUESTS[qid];
-    if (qReady(qid) && q.back === id) { say(name, q.done, () => qFinish(qid)); return; }
+    if (qReady(qid) && q.back === id) {
+      if (q.choice) {          // 설화: 끝에서 고른다
+        choose(name, q.choice.ask, q.choice.opts.map((o, i) => ({ t: o.t, f: () => { flags['tale_' + q.tale] = i ? 'b' : 'a'; say(name, o.lines, () => { qFinish(qid, o.reward); log('설화 조각을 얻었다 · ' + q.name.slice(5) + ' (' + taleCount() + '/' + TALES.length + ')', 'g2'); }); } })));
+        return;
+      }
+      say(name, q.done, () => qFinish(qid)); return;
+    }
   }
   for (const qid in Q.active) {          // 찾아가 말하는 단계
     const q = QUESTS[qid], st = Q.active[qid], s = q.steps[st.step];

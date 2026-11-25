@@ -210,6 +210,7 @@ function rowsQuests() {
   if (Q.bounty && Q.bounty.day === dayNo) Q.bounty.list.forEach((b) => { if (b.taken && !b.paid) rows.push({ title: '◇ 현상금 · ' + MOBS[b.mob].name, sub: b.got + '/' + b.n + (b.got >= b.n ? ' · 관아 방에서 받아 가기' : ''), g: 0 }); });
   rows.push({ sec: '해무리 조각 ' + shardCount() + '/12' });
   rows.push({ text: dayLine() + (fest() ? ' · ' + fest().note : '') });
+  rows.push({ text: '설화 조각 ' + taleCount() + '/' + TALES.length + ' · 고을마다 옛이야기 하나가 숨어 있다.' });
   rows.push({ text: '마친 의뢰 ' + Object.keys(Q.done).length + '개 · ' + dayNo + '째 날 · 놀이 시간 ' + fmtTime(stats.play) });
   return rows;
 }

@@ -66,7 +66,7 @@ function recalc() {
   for (const k in best) if (best[k] >= BEST_TIERS[2]) full++;
   const C = p.cls ? CLASSES[p.cls] : { hp: 1, mp: 1, atk: 1, defLv: 0.15, crit: 0 };
   const a0 = (5 + (p.lv - 1) * 2.2) * C.atk;
-  p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp) + st.hp + full * 3 + (stats.insam || 0) * 3;
+  p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp) + st.hp + full * 3 + (stats.insam || 0) * 3 + (stats.taleHp || 0);
   p.mmp = Math.round((20 + (p.lv - 1) * 6) * C.mp) + st.mp;
   const food = p.buffs.food_atk2 > 0 ? 1.15 : p.buffs.food_atk > 0 ? 1.1 : 1;
   p.atk = [Math.round((a0 + st.atk) * food), Math.round((a0 * 1.25 + 2 + st.atk) * food)];
