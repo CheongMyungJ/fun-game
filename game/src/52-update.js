@@ -18,14 +18,15 @@ function onArrive() {
     hudDirty = true;
   }
   const pt = portalAt.get(K(p.x, p.y));
-  if (pt && !fade.mode) travel(pt.to, pt.tx, pt.ty, pt.dir);
+  if (pt && !fade.mode) { if (pt.deep) deepGo(pt); else travel(pt.to, pt.tx, pt.ty, pt.dir); }
 }
 function tryStep(dir) {
   const d = DIRS[dir], nx = p.x + d[0], ny = p.y + d[1];
   const pt = nx >= 0 && ny >= 0 && nx < MW && ny < MH ? portalAt.get(K(nx, ny)) : null;
-  if (pt && pt.need && !flags[pt.need]) {
+  const why = !pt ? '' : pt.need && !flags[pt.need] ? pt.deny : pt.lock ? pt.lock() : '';
+  if (why) {
     p.dir = dir;
-    if (time - lastDeny > 2500) { lastDeny = time; say(CUR.name, [pt.deny]); }
+    if (time - lastDeny > 2500) { lastDeny = time; say(CUR.name, [why]); }
     return;
   }
   if (startMove(p, dir, p.moveMs)) p.idleT = 0;
@@ -58,7 +59,7 @@ function updatePlayer(dt) {
   if (!p.moving && !busyNow) {
     const d = tapDir || currentDir();
     tapDir = null;
-    if (d) tryStep(d); else p.idleT += dt;
+    if (d) { fishing.on = false; tryStep(d); } else p.idleT += dt;
   }
   if (keys.attack && !busyNow) tryAttack();
   if (settings.autoHerb && p.hp > 0 && p.hp <= p.mhp * 0.34 && p.potCd <= 0) usePotion(true);
@@ -139,7 +140,7 @@ function update(dt) {
   if (sijin() !== wasHour) { wasHour = sijin(); if (zodiacHour()) log(ANIMALS[wasHour] + '의 시간이다. 이 고을 요괴가 사나워지고, 귀한 것이 더 잘 나온다.', 'sys'); }
   tickFade(dt);
   if (dlg.open) tickDialog(dt);
-  updatePlayer(dt);
+  updatePlayer(dt); updateFish(dt);
   npcs.forEach((n) => updateNpc(n, dt));
   if (!busy() && !fade.mode) {
     for (let i = mobs.length - 1; i >= 0; i--) updateMob(mobs[i], dt);

@@ -53,7 +53,7 @@ const QUESTS = {
   m10: { name: '누렁이를 찾아서', main: true, giver: 'chief2', after: 'm9',
     offer: ['누렁이는 새끼 때부터 내가 기른 소요. 사람을 받을 아이가 아니오.', '부디 살려서 탈만 벗겨 주시오.'],
     steps: [{ flag: 'ox_freed', t: '탈 쓴 누렁이를 되돌리기', where: '누렁들 북동쪽 울타리 너머' }], back: 'chief2',
-    done: ['누렁이가 돌아왔소! 저 느릿한 걸음을 다시 보다니.', '둘째 조각은 서낭 할미께 전하겠소. 범 고을로 가는 고갯길은 아직 눈에 막혀 있다 하오.', '(여기까지가 지금 만들어진 이야기입니다. 범바위골은 다음 판에서 열립니다.)'],
+    done: ['누렁이가 돌아왔소! 저 느릿한 걸음을 다시 보다니.', '둘째 조각은 서낭 할미께 전하겠소. 남쪽 고갯길의 눈도 녹기 시작했다 하오.', '고개 너머는 범 고을, 범바위골이오. 서낭 할미께 먼저 들러 보시오.'],
     onDone: () => setFlag('shard2'), reward: { exp: 2500, gold: 1000 } },
 
   s1: { name: '주모의 약초', giver: 'jumo', after: 'm1',
@@ -160,7 +160,7 @@ function stepLine(id) {
 function questText() {
   for (const id of QUEST_ORDER) if (QUESTS[id].main && Q.active[id]) return stepLine(id);
   for (const id of QUEST_ORDER) if (QUESTS[id].main && qAvail(id)) return gwa(NPCS[QUESTS[id].giver].name) + ' 이야기하기';
-  return '첫째 마당 앞부분 끝 · 다음 고을은 준비 중';
+  return '세 고을의 탈을 벗겼다 · 다음 고을은 준비 중';
 }
 function pinText() {
   if (inv.pin == null) return '';
@@ -206,12 +206,12 @@ const TALK = {
   jumo(n) {
     choose(n.name, isNight() ? '밤엔 들판에 도깨비불이 돌아다녀. 뭐 줄까?' : '어서 와. 뭐 줄까?', [
       { t: '국밥 한 그릇 (기운을 다 채운다)', f: () => { p.hp = p.mhp; p.mp = p.mmp; hudDirty = true; fx.push({ type: 'heal', e: p, t: 0, d: 600 }); Snd.sfx('heal'); log('국밥을 먹고 기운이 가득 찼다.', 'loot'); } },
-      { t: '물건 사기', f: () => openShop('jumo') }, { t: '다음에 올게요', f: null }]);
+      { t: '물건 사기', f: () => openShop('jumo') }].concat(flags.cook ? [{ t: '음식 만들기 (낚은 물고기로)', f: () => openWin('cook', 0) }] : [], [{ t: '다음에 올게요', f: null }]));
   },
   child(n) { say(n.name, [pick(['길손님, 솟대 위 오리가 어젯밤에 울었어. 진짜야!', '밤이 되면 등불 옆에 있어야 해. 도깨비불이 따라오거든.', '나도 크면 탈을 쓰고 지킴이를 찾으러 갈 거야.', '할아버지가 그러는데, 해무리는 원래 열두 조각이래.', '검은 옷 입은 애가 서낭나무 위에 앉아 있었어. 고양이처럼.'])]); },
   smith(n) { say(n.name, ['어서 오게. 사든지, 만들든지, 벼리든지. 쇠는 두드릴수록 단단해지는 법이지.'], () => openShop('smith')); },
   granny(n) {
-    const opts = [{ t: '해무리 이야기를 듣는다', f: () => say(n.name, ['조각은 지금 ' + ((flags.shard1 ? 1 : 0) + (flags.shard2 ? 1 : 0)) + '개가 서낭나무에 걸려 있다. 열두 개가 모여야 고리가 된다.', '탈은 누가 씌웠을까. 열두 자리에 들지 못한 짐승이 하나 있었다는 옛말이 있지.']) }];
+    const opts = [{ t: '해무리 이야기를 듣는다', f: () => say(n.name, ['조각은 지금 ' + shardCount() + '개가 서낭나무에 걸려 있다. 열두 개가 모여야 고리가 된다.', '탈은 누가 씌웠을까. 열두 자리에 들지 못한 짐승이 하나 있었다는 옛말이 있지.']) }];
     if (p.cls) opts.unshift({ t: '길을 바꾼다 (엽전 ' + p.lv * 60 + '닢)', f: () => { if (p.gold < p.lv * 60) { say(n.name, ['빈손으로 길을 바꿀 수는 없다. 엽전을 모아 오너라.']); return; } chooseClass(true); } });
     opts.push({ t: '물러간다', f: null });
     choose(n.name, '무엇이 궁금하냐.', opts);
@@ -225,13 +225,20 @@ const TALK = {
       { t: '쉬어 간다 (기운을 다 채운다)', f: () => { p.hp = p.mhp; p.mp = p.mmp; hudDirty = true; fx.push({ type: 'heal', e: p, t: 0, d: 600 }); Snd.sfx('heal'); log('한숨 돌리고 기운이 가득 찼다.', 'loot'); } },
       { t: '괜찮습니다', f: null }]);
   },
-  seoN(n) { rematch(n, 'seo', '허허, 길손이로군. 탈이 없으니 머리가 다 맑네. 몸이나 풀 겸 겨뤄 보겠나? 하루에 한 번일세.'); },
-  oxN(n) { rematch(n, 'ox', '음머… (누렁이가 느릿느릿 고개를 숙인다. 겨루자는 뜻 같다. 하루에 한 번.)'); }
+  seoN(n) { rematch(n, 'seo'); }, oxN(n) { rematch(n, 'ox'); }
 };
-function rematch(n, mob, line) {
-  const B = CUR.boss;
-  if (flags[B.flag + '_day'] === dayNo) { say(n.name, [mob === 'seo' ? '오늘은 이미 겨뤘네. 날이 바뀌거든 오게.' : '(누렁이는 되새김질만 한다. 날이 바뀌면 다시 오자.)']); return; }
-  choose(n.name, line, [{ t: '겨룬다', f: () => {
+const shardCount = () => ['shard1', 'shard2', 'shard3'].filter((k) => flags[k]).length;
+/* 지킴이마다의 말: 다시 겨루자는 말, 오늘은 끝났다는 말, 다시 겨룬 뒤의 말, 탈이 벗겨지는 장면 */
+const BOSSTXT = {
+  seo: { ask: '허허, 길손이로군. 탈이 없으니 머리가 다 맑네. 몸이나 풀 겸 겨뤄 보겠나? 하루에 한 번일세.', rest: '오늘은 이미 겨뤘네. 날이 바뀌거든 오게.', again: '허허, 좋은 겨룸이었네. 날이 바뀌거든 또 오게.',
+    scene: ['탈이 쩍 갈라지더니 바닥으로 떨어진다.', '서생원: …어허, 이게 무슨 꼴인가. 내가 곳간을 털었다고?', '서생원: 동짓날 밤, 검은 옷을 입은 아이가 이 탈을 내밀었네. 쓰는 순간부터 기억이 없어.', '서생원: 이 탈은 자네가 가지게. 자네 손에서는 얌전하군. 그리고 이것, 내 품에 박혀 있던 빛 조각일세.', '해무리 조각을 얻었다. 금 간 방울이 맑게 운다.'] },
+  ox: { ask: '음머… (누렁이가 느릿느릿 고개를 숙인다. 겨루자는 뜻 같다. 하루에 한 번.)', rest: '(누렁이는 되새김질만 한다. 날이 바뀌면 다시 오자.)', again: '(누렁이가 꼬리를 흔든다. 즐거웠던 모양이다.)',
+    scene: ['탈이 두 쪽으로 갈라져 논바닥에 떨어진다.', '누렁이가 큰 눈을 끔벅이더니, 길손의 손을 핥는다.', '뿔 사이에 박혀 있던 빛 조각이 굴러떨어진다.', '해무리 조각을 얻었다. 방울 소리가 한층 또렷해졌다.'] }
+};
+function rematch(n, mob) {
+  const B = CUR.boss, T = BOSSTXT[mob];
+  if (flags[B.flag + '_day'] === dayNo) { say(n.name, [T.rest]); return; }
+  choose(n.name, T.ask, [{ t: '겨룬다', f: () => {
     if (occ.get(K(n.x, n.y)) === n) occ.delete(K(n.x, n.y));
     npcs.splice(npcs.indexOf(n), 1);
     const m = makeMob(mob, B.x, B.y, null);
@@ -264,12 +271,9 @@ function pickClass(k, paid) {
 /* ----- 지킴이의 탈이 벗겨지는 장면 ----- */
 function bossScene(id, again, x, y) {
   const B = CUR.boss, npcId = id + 'N', def = NPCS[npcId];
-  const stand = () => { if (!occ.get(K(B.x, B.y))) npcs.push(ent({ kind: 'npc', id: npcId, name: def.name, spr: SPR[def.spr], x: B.x, y: B.y, home: null, roam: 0, think: 0 })); Snd.setMood('cave'); };
-  if (again) { say(def.name, [id === 'seo' ? '허허, 좋은 겨룸이었네. 날이 바뀌거든 또 오게.' : '(누렁이가 꼬리를 흔든다. 즐거웠던 모양이다.)'], stand); return; }
-  const lines = id === 'seo'
-    ? ['탈이 쩍 갈라지더니 바닥으로 떨어진다.', '서생원: …어허, 이게 무슨 꼴인가. 내가 곳간을 털었다고?', '서생원: 동짓날 밤, 검은 옷을 입은 아이가 이 탈을 내밀었네. 쓰는 순간부터 기억이 없어.', '서생원: 이 탈은 자네가 가지게. 자네 손에서는 얌전하군. 그리고 이것, 내 품에 박혀 있던 빛 조각일세.', '해무리 조각을 얻었다. 금 간 방울이 맑게 운다.']
-    : ['탈이 두 쪽으로 갈라져 논바닥에 떨어진다.', '누렁이가 큰 눈을 끔벅이더니, 길손의 손을 핥는다.', '뿔 사이에 박혀 있던 빛 조각이 굴러떨어진다.', '해무리 조각을 얻었다. 방울 소리가 한층 또렷해졌다.'];
-  say('', lines, () => { giveMask(id); stand(); storyEvent('flag', B.flag); saveSoon(); });
+  const stand = () => { if (!occ.get(K(B.x, B.y))) npcs.push(ent({ kind: 'npc', id: npcId, name: def.name, spr: SPR[def.spr], x: B.x, y: B.y, home: null, roam: 0, think: 0 })); Snd.setMood(CUR.cave ? 'cave' : isNight() ? 'night' : 'field'); };
+  if (again) { say(def.name, [BOSSTXT[id].again], stand); return; }
+  say('', BOSSTXT[id].scene, () => { giveMask(id); stand(); storyEvent('flag', B.flag); saveSoon(); });
 }
 
 /* ----- 관아 방: 날마다 바뀌는 현상금 석 장 ----- */
@@ -277,6 +281,7 @@ function bountyPool() {
   const pool = ['rat', 'dok'];
   if (flags.cellar) pool.push('caverat', 'nailrat', 'firewisp');
   if (flags.shard1) pool.push('scare', 'hopper', 'muddok');
+  if (flags.shard2) pool.push('wolf', 'boar', 'chang');
   return pool;
 }
 function todayBounties() {

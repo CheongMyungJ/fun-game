@@ -144,7 +144,7 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resi
   sndLabel();
   const show = () => {
     cont.hidden = !save;
-    if (save) cont.textContent = '이어 하기 · ' + save.p.lv + '레벨 · ' + (MAPDEFS[save.p.map] ? MAPDEFS[save.p.map].name : '솔메 마을');
+    if (save) cont.textContent = '이어 하기 · ' + save.p.lv + '레벨 · ' + (save.p.map === 'deep' ? '도깨비 굴' : MAPDEFS[save.p.map] ? MAPDEFS[save.p.map].name : '솔메 마을');
     note.textContent = cloudNote() + '.';
   };
   show();
@@ -168,4 +168,4 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resi
 window.HMR = { p: p, inv: inv, flags: flags, Q: Q, best: best, mobs: mobs, items: items, npcs: npcs, snd: Snd, maps: MAPDEFS, ITEMS: ITEMS, MOBS: MOBS, SKILLS: SKILLS,
   cur: () => CUR, solid: () => solid, go: (id, x, y) => loadMap(id, x, y, 'down'), tp: (x, y) => place(p, x, y), giveGear: (b) => giveGear(makeGear(b, true), '받았다'), giveMat: giveMat, giveMask: giveMask,
   setFlag: setFlag, gainExp: gainExp, recalc: recalc, pickClass: pickClass, setClock: (h) => { clock = h; }, save: () => saveGame(false), snapshot: snapshot, paused: () => paused, win: win, dlg: dlg, press: press, release: release,
-  x: { hitMob: hitMob, killMob: killMob, useSkill: useSkill, openWin: openWin, closeWin: closeWin, npcTalk: npcTalk, interact: interact, travel: travel, qStart: qStart, makeMob: makeMob, applySave: applySave, advance: advance, pickOpt: pickOpt, update: update, draw: draw, usePotion: usePotion, equip: equip, wearMask: wearMask, renderWin: renderWin, todayBounties: todayBounties, startGame: startGame, tryAttack: tryAttack, questText: questText, resize: resize } };
+  x: { hitMob: hitMob, killMob: killMob, useSkill: useSkill, openWin: openWin, closeWin: closeWin, npcTalk: npcTalk, interact: interact, travel: travel, qStart: qStart, makeMob: makeMob, applySave: applySave, advance: advance, pickOpt: pickOpt, update: update, draw: draw, usePotion: usePotion, equip: equip, wearMask: wearMask, renderWin: renderWin, todayBounties: todayBounties, startGame: startGame, tryAttack: tryAttack, questText: questText, resize: resize, enterDeep: enterDeep, buildDeep: buildDeep, genDeep: genDeep, updateFish: updateFish, startFish: startFish, fishPull: fishPull, rushTo: rushTo }, deep: deep, fishing: fishing, SPR: SPR, stats: stats, opened: opened, BOSS: BOSS };

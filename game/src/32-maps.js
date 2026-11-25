@@ -6,11 +6,13 @@
 
 const GRASS = {
   green: { base: '#74b356', dark: '#62a04b', light: '#93cc6c', deep: '#4b8840' },
-  autumn: { base: '#a9b25a', dark: '#93a04b', light: '#c5cc78', deep: '#7a8a3c' }
+  autumn: { base: '#a9b25a', dark: '#93a04b', light: '#c5cc78', deep: '#7a8a3c' },
+  snow: { base: '#e1e9ef', dark: '#c9d6e0', light: '#ffffff', deep: '#9bb0c2' }
 };
 const WATER = {
   river: { base: '#4f93d6', dark: '#3d7cc0', light: '#a9d6f4', foam: '#c6e4f8' },
-  cave: { base: '#274a5e', dark: '#1d3a4c', light: '#4f8fa0', foam: '#3a6f80' }
+  cave: { base: '#274a5e', dark: '#1d3a4c', light: '#4f8fa0', foam: '#3a6f80' },
+  ice: { base: '#5f9fca', dark: '#4a86b4', light: '#d6eefb', foam: '#eaf6fd' }
 };
 
 const MAPDEFS = {};
@@ -249,8 +251,11 @@ MAPDEFS.nureong2 = {
 };
 
 /* 줄 길이가 어긋난 지도는 고쳐서 쓰고 알린다 */
-Object.keys(MAPDEFS).forEach((id) => {
-  const d = MAPDEFS[id], w = d.rows.reduce((m, r) => Math.max(m, r.length), 0), fill = d.cave ? '#' : 'T';
-  d.id = id;
-  d.rows = d.rows.map((r, i) => { if (r.length !== w) { console.warn('지도 줄 길이', id, i, r.length, w); return r + fill.repeat(w - r.length); } return r; });
-});
+function normMaps() {
+  Object.keys(MAPDEFS).forEach((id) => {
+    const d = MAPDEFS[id], w = d.rows.reduce((m, r) => Math.max(m, r.length), 0), fill = d.cave ? '#' : 'T';
+    d.id = id;
+    d.rows = d.rows.map((r, i) => { if (r.length !== w) { console.warn('지도 줄 길이', id, i, r.length, w); return r + fill.repeat(w - r.length); } return r; });
+  });
+}
+normMaps();

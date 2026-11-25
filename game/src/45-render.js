@@ -171,7 +171,7 @@ function draw() {
   const vwp = VW * TS, vhp = VH * TS, mwp = MW * TS, mhp = MH * TS;
   cam.x = mwp <= vwp ? Math.round((mwp - vwp) / 2) : Math.round(clamp(p.fx * TS + 8 - vwp / 2, 0, mwp - vwp));
   cam.y = mhp <= vhp ? Math.round((mhp - vhp) / 2) : Math.round(clamp(p.fy * TS + 8 - vhp / 2, 0, mhp - vhp));
-  const dark = CUR.dark != null ? CUR.dark : darkness(clock), dusk = CUR.dark != null ? 0 : duskiness(clock);
+  const dark = CUR.dark != null ? CUR.dark : Math.max(CUR.shade || 0, darkness(clock)), dusk = CUR.dark != null ? 0 : duskiness(clock);
   if (shake > 0) { cam.x += Math.round((rand() - 0.5) * 2 * shakeAmp); cam.y += Math.round((rand() - 0.5) * 2 * shakeAmp); }
 
   wctx.fillStyle = CUR.cave ? '#17131f' : '#1d3320'; wctx.fillRect(0, 0, vwp, vhp);
@@ -194,7 +194,7 @@ function draw() {
   for (const it of items) {
     const bob = Math.round(Math.sin(it.t / 220) * 1.2), ix = it.x * TS - cam.x, iy = it.y * TS - cam.y;
     let spr = SPR.coin;
-    if (it.type === 'use') spr = it.use === 'herb' ? SPR.herb : SPR.mat.rice;
+    if (it.type === 'use') spr = it.use === 'herb' ? SPR.herb : USES[it.use].ico();
     else if (it.type === 'mat') spr = SPR.mat[MATS[it.mat].ico];
     else if (it.type === 'gear') spr = gearIco(it.gear);
     else if (it.type === 'mask') spr = SPR.mask[it.mask];
@@ -234,6 +234,13 @@ function draw() {
     const x = Math.round(a.x + 8 - cam.x), y = Math.round(a.y + Math.sin(time / 200) * 2 - cam.y);
     wctx.fillStyle = '#2a437f'; wctx.fillRect(x - 4, y - 4, 8, 8); wctx.fillStyle = '#a9d6f4'; wctx.fillRect(x - 3, y - 3, 6, 6); wctx.fillStyle = '#ffffff'; wctx.fillRect(x - 2, y - 2, 4, 3);
     wctx.fillStyle = '#1c1728'; wctx.fillRect(x - 2, y - 1, 1, 1); wctx.fillRect(x + 1, y - 1, 1, 1); wctx.fillStyle = '#a9d6f4'; wctx.fillRect(x - 1, y + 4, 2, 2); wctx.fillRect(x, y + 6, 1, 1);
+  }
+  if (fishing.on) {          // 낚시찌
+    const bx = fishing.x * TS + 8 - cam.x, by = fishing.y * TS + 8 - cam.y + (fishing.bite > 0 ? 2 : Math.round(Math.sin(time / 300))), px0 = p.fx * TS + 8 - cam.x, py0 = p.fy * TS - 2 - cam.y;
+    wctx.fillStyle = 'rgba(244,239,227,.8)';
+    for (let i = 1; i < 8; i++) wctx.fillRect(Math.round(px0 + (bx - px0) * i / 8), Math.round(py0 + (by - py0) * i / 8 + Math.sin(i / 8 * Math.PI) * 3), 1, 1);
+    wctx.fillStyle = '#f4efe3'; wctx.fillRect(bx - 1, by - 2, 3, 2); wctx.fillStyle = '#d8503f'; wctx.fillRect(bx - 1, by, 3, 2);
+    if (fishing.bite > 0) { wctx.fillStyle = '#ffffff'; const q = 3 + Math.floor(time / 80) % 3; wctx.fillRect(bx - q - 1, by + 1, 2, 1); wctx.fillRect(bx + q, by + 1, 2, 1); wctx.fillRect(bx - 1, by + 3, 3, 1); }
   }
   for (const s of shots) drawShot(s);
   for (const f of fx) drawFx(f);
@@ -295,6 +302,7 @@ function draw() {
     ctx.fillStyle = '#14101e'; ctx.fillRect(Math.round(x - bw / 2) - 1, y - 3, bw + 2, 5);
     ctx.fillStyle = '#e0503f'; ctx.fillRect(Math.round(x - bw / 2), y - 2, Math.max(0, Math.round(bw * m.hp / m.mhp)), 3);
   }
+  if (fishing.on && fishing.bite > 0) label('!', (p.fx * TS + 8 - cam.x) * S, (p.fy * TS - 14 - cam.y) * S, '#ffd23f', 24);
   for (const f of floats) {
     const k = f.t / f.d, x = (f.x - cam.x) * S, y = (f.y - cam.y) * S - (1 - Math.pow(1 - k, 3)) * 16 * S;
     ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
@@ -303,7 +311,7 @@ function draw() {
   }
   /* 시각, 의뢰, 찜한 장비 */
   const idx = sijin(), W = el.canvas.width;
-  const tstr = HANJA[idx] + ' ' + SIJIN[idx] + '시 · ' + CUR.name + (zodiacHour() ? ' · ' + ANIMALS[idx] + '의 시간!' : '');
+  const tstr = HANJA[idx] + ' ' + SIJIN[idx] + '시 · ' + CUR.name + (zodiacHour() ? ' · ' + ANIMALS[idx] + '의 시간!' : CUR.deep ? ' · 남은 요괴 ' + mobs.length : '');
   ctx.font = '12px Galmuri11, monospace';
   const fit = (s) => (ctx.measureText(s).width > W - 44 && s.indexOf(' · ') > 0 ? s.slice(0, s.lastIndexOf(' · ')) : s);          // 좁은 화면에서는 뒷말을 줄인다
   const lines = [fit(tstr), fit('◆ ' + questText())], pin = pinText();

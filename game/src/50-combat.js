@@ -4,7 +4,7 @@
 let gearId = 0;
 const BAG_MAX = 40;
 function resolveBase(id) {
-  const m = /^W(\d)$/.exec(id);
+  const m = /^W(\d+)$/.exec(id);
   if (!m) return id;
   return p.cls ? CLASSES[p.cls].wt + m[1] : null;
 }
@@ -68,7 +68,8 @@ function recalc() {
   const a0 = (5 + (p.lv - 1) * 2.2) * C.atk;
   p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp) + st.hp + full * 3;
   p.mmp = Math.round((20 + (p.lv - 1) * 6) * C.mp) + st.mp;
-  p.atk = [Math.round(a0 + st.atk), Math.round(a0 * 1.25 + 2 + st.atk)];
+  const food = p.buffs.food > 0 ? 1.1 : 1;
+  p.atk = [Math.round((a0 + st.atk) * food), Math.round((a0 * 1.25 + 2 + st.atk) * food)];
   p.critP = 0.08 + (C.crit + st.crit) / 100;
   p.def = Math.floor(p.lv * C.defLv) + st.def + (p.buffs.guard > 0 ? 4 + Math.floor(p.lv / 2) : 0);
   const cheer = p.buffs.cheer > 0;
@@ -212,6 +213,7 @@ function mobAttack(m) {
 }
 function hurtPlayer(raw, d, src) {
   if (p.dead || fade.mode) return;
+  fishing.on = false;
   if (p.parryT > 0 && src) {          // 받아치기
     p.parryT = 0;
     floatText(p.fx * TS + 8, p.fy * TS - 14, '받아쳤다!', '#bfe0fa', 24);
@@ -406,12 +408,14 @@ function usePotion(auto) {
   const id = p.potion, u = USES[id];
   if (p.dead || p.potCd > 0 || (!auto && busy())) return;
   if (!(inv.use[id] > 0)) {
-    const other = Object.keys(USES).find((k) => inv.use[k] > 0);
+    const other = Object.keys(USES).find((k) => inv.use[k] > 0 && !USES[k].keep);
     if (other) { p.potion = other; hudDirty = true; if (!auto) usePotion(false); return; }
     if (!auto) { log('먹을 것이 없다.', 'warn'); Snd.sfx('no'); } return;
   }
-  if (p.hp >= p.mhp) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
+  const wantBuff = u.buff && !(p.buffs.food > 0);
+  if (p.hp >= p.mhp && !wantBuff) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
   inv.use[id]--; p.potCd = 1200;
+  if (u.buff) { p.buffs.food = u.buff; recalc(); log(u.name + ' 기운이 돈다. 한동안 공격이 오른다.', 'loot'); }
   const heal = Math.min(healOf(id), p.mhp - p.hp); p.hp += heal; hudDirty = true;
   fx.push({ type: 'heal', e: p, t: 0, d: 600 });
   floatText(p.fx * TS + 8, p.fy * TS - 12, '+' + heal, '#8fe28a', 24);
@@ -527,11 +531,16 @@ function bossDown(m) {
 /* ----- 살펴보기와 말 걸기 ----- */
 function interact() {
   if (dlg.open) { advance(); return true; }
+  if (fishing.on) { fishPull(); return true; }
   if (p.dead || p.moving || fade.mode) return false;
   const f = frontTile(), e = occ.get(K(f[0], f[1]));
   if (e && e.kind === 'npc') { npcTalk(e); return true; }
   if (f[0] < 0 || f[1] < 0 || f[0] >= MW || f[1] >= MH) return false;
   const look = lookAt.get(K(f[0], f[1]));
+  if (!look && MAP[f[1]][f[0]] === '~') {
+    if (flags.rod) startFish(f[0], f[1]); else say('물가', ['물이 맑다. 낚싯대가 있으면 낚시를 할 수 있겠다.']);
+    return true;
+  }
   if (!look) return false;
   const act = look[2];
   if (act === 'pray') say(look[0], look[1], () => { if (p.mp < p.mmp) { p.mp = p.mmp; hudDirty = true; Snd.sfx('heal'); log('기력이 차올랐다.', 'loot'); } });
@@ -547,7 +556,8 @@ function openChest(ch, o) {
   if (ch.gold) { p.gold += ch.gold; log('궤짝에서 엽전 ' + ch.gold + '닢이 나왔다.', 'loot'); }
   for (const k in ch.mats || {}) giveMat(k, ch.mats[k]);
   for (const k in ch.use || {}) giveUse(k, ch.use[k]);
-  if (ch.gear) giveGear(makeGear(ch.gear, true), '궤짝에서 꺼냈다');
+  const cg = ch.gear && resolveBase(ch.gear);
+  if (cg) giveGear(makeGear(cg, true), '궤짝에서 꺼냈다');
   hudDirty = true; saveSoon();
 }
 function pickNode(n) {

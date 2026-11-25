@@ -114,15 +114,16 @@ const LOOKS = {
   '^': ['좁은 틈', ['벽에 좁은 틈이 나 있다. 쥐라면 지나가겠다.']]
 };
 function buildObjects() {
-  const seen = new Set(), inns = CUR.inns || [];
+  const seen = new Set(), inns = CUR.inns || [], snow = !!CUR.snow;
+  const PINES = snow ? SPR.pinesSnow : SPR.pines, LEAFS = snow ? SPR.leafiesSnow : SPR.leafies, HOUSE = snow ? SPR.houseSnow : SPR.house, INN = snow ? SPR.innSnow : SPR.inn;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const ch = MAP[y][x], h = (x * 31 + y * 17) % 97, k = K(x, y);
     if (ch === '~' || ch === '#') solid[k] = 1;
     if ('TtRPYJSLWOFBHAGNKmo'.indexOf(ch) >= 0) solid[k] = 1;
     if (LOOKS[ch]) lookAt.set(k, LOOKS[ch]);
-    if (ch === 'T') addObj(SPR.pines[h % 3], x, y, -9, -1);
-    else if (ch === 't') addObj(SPR.leafies[h % 2], x, y, -9, -1);
-    else if (ch === 'R') addObj(SPR.rock, x, y, 0, 0);
+    if (ch === 'T') addObj(PINES[h % 3], x, y, -9, -1);
+    else if (ch === 't') addObj(LEAFS[h % 2], x, y, -9, -1);
+    else if (ch === 'R') addObj(snow ? SPR.rockSnow : SPR.rock, x, y, 0, 0);
     else if (ch === 'P') addObj(SPR.tower, x, y, 0, -1);
     else if (ch === 'Y') { addObj(SPR.shrine, x, y, -21, -1); lookAt.set(k, ['서낭나무', ['오색 헝겊이 바람에 나부낀다.', '두 손을 모으자 마음이 가라앉는다.'], 'pray']); }
     else if (ch === 'J') addObj(SPR.jang, x, y, 0, -1);
@@ -141,7 +142,7 @@ function buildObjects() {
       for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) seen.add(K(x + i, y + j));
       if (ch === 'G') objects.push({ spr: SPR.store, px: x * TS - 6, py: (y + 2) * TS - 54, sortY: (y + 2) * TS });
       else {
-        const set = inns.indexOf(x + ',' + y) >= 0 ? SPR.inn : SPR.house;
+        const set = inns.indexOf(x + ',' + y) >= 0 ? INN : HOUSE;
         objects.push({ spr: set[0], lit: set[1], px: x * TS - 6, py: (y + 2) * TS - 54, sortY: (y + 2) * TS });
         lights.push({ x: x * TS + 10, y: (y + 1) * TS + 10, r: 30, glow: '255,205,110' });
       }
@@ -154,6 +155,7 @@ function buildObjects() {
     if (pt.deco === 'trapdoor') addObj(SPR.trapdoor, pt.x, pt.y, 0, 0, { sortY: pt.y * TS + 1 });
     else if (pt.deco === 'ladder') addObj(SPR.ladder, pt.x, pt.y, 0, 0, { sortY: pt.y * TS + 1 });
     else if (pt.deco === 'gate') addObj(SPR.gate, pt.x, pt.y, 0, 0, { sortY: pt.y * TS + 1 });
+    else if (pt.deco === 'cave') addObj(SPR.cave, pt.x, pt.y, -3, 2, { sortY: pt.y * TS + 1 });
     if (pt.deco) lights.push({ x: pt.x * TS + 8, y: pt.y * TS + 6, r: 26, glow: '255,225,170', always: true });
   });
   (CUR.chests || []).forEach((ch) => {
@@ -221,7 +223,7 @@ const p = {
 const maskHas = (k) => !!(p.mask && MASKS[p.mask][k]);
 
 function makeMob(type, x, y, sp) {
-  const def = MOBS[type];
+  const def = CUR && CUR.scaleDef ? CUR.scaleDef(MOBS[type]) : MOBS[type];
   const m = ent({ kind: 'mob', type: type, def: def, name: def.name, spr: SPR[def.spr], x: x, y: y, hp: def.hp, mhp: def.hp, home: [x, y],
     zone: sp ? sp.zone : [x - 5, y - 5, x + 5, y + 5], aggro: false, cd: 0, think: rand() * 1500, sp: sp || null, stun: 0, slow: 0, root: 0, kbT: 0, kbx: 0, kby: 0, st: {} });
   mobs.push(m);
@@ -241,7 +243,7 @@ function spawnMob(sp, anywhere) {
 /* ----- 지도 불러오기 ----- */
 function loadMap(id, x, y, dir) {
   CUR = MAPDEFS[id]; MAP = CUR.rows; MW = MAP[0].length; MH = MAP.length;
-  GR = CUR.grass || GRASS.green; WT = CUR.cave ? WATER.cave : WATER.river;
+  GR = CUR.grass || GRASS.green; WT = CUR.water || (CUR.cave ? WATER.cave : WATER.river);
   solid = new Uint8Array(MW * MH);
   [objects, lights, items, mobs, npcs, spawns, hazards, traps, allies, shots, nodes, fx, floats, parts].forEach((a) => { a.length = 0; });
   lookAt.clear(); portalAt.clear(); occ.clear();
@@ -272,7 +274,7 @@ function loadMap(id, x, y, dir) {
 }
 function moodNow() {
   if (CUR.music === 'day') return isNight() ? 'night' : 'day';
-  if (CUR.music === 'field') return isNight() ? 'night' : 'field';
+  if (CUR.music === 'field' || CUR.music === 'snow') return isNight() ? 'night' : CUR.music;
   return CUR.music;
 }
 
@@ -325,7 +327,8 @@ function updateMob(m, dt) {
   if (m.def.boss) { bossTick(m, dt); return; }
   if (m.moving) return;
   const d = dist(m, p), safe = inSafe(p.x, p.y), def = m.def, hide = hidden();
-  if (!m.aggro && def.sight && !p.dead && !safe && !hide && d <= def.sight) wake(m);
+  const cowed = maskHas('fear') && !def.elite && def.lv <= p.lv - 6;
+  if (!m.aggro && def.sight && !p.dead && !safe && !hide && !cowed && d <= def.sight) wake(m);
   if (m.aggro && (p.dead || d > 11 || (safe && d > 1) || hide)) m.aggro = false;
   const ai = def.ai;
   if (ai === 'still') {
@@ -351,6 +354,12 @@ function updateMob(m, dt) {
       Snd.sfx('toss');
       return;
     }
+    if (ai === 'charge' && m.cd <= 0 && d >= 2 && d <= 5 && (m.x === p.x || m.y === p.y) && clearLine(m, p)) {
+      facePlayer(m); m.cd = def.atkCd + 2400; m.atkT = 200; m.atkDir = m.dir; m.root = 800;
+      const dir = m.dir, L = lineTiles(m, dir, 5, false);
+      telegraph(L.tiles, 750, Math.round(mobRoll(m) * 1.6), { after: () => { if (m.hp > 0 && mobs.indexOf(m) >= 0) { rushTo(m, dir, 5); m.stun = Math.max(m.stun, 900); Snd.sfx('thud'); } } });
+      return;
+    }
     if (m.root > 0) return;
     if (m.think <= 0) { m.think = 80; stepToward(m, p.x, p.y, false); }
     return;
@@ -362,6 +371,14 @@ function updateMob(m, dt) {
       if (nx >= z[0] && nx <= z[2] && ny >= z[1] && ny <= z[3] && !inSafe(nx, ny) && !portalAt.has(K(nx, ny))) startMove(m, dn, def.speed * 1.5);
     }
   }
+}
+/* 줄을 따라 막히기 전까지 내달린다 */
+function rushTo(m, dir, max) {
+  const v = DIRS[dir]; let x = m.x, y = m.y;
+  for (let i = 0; i < max; i++) { if (blocked(x + v[0], y + v[1], m) || portalAt.has(K(x + v[0], y + v[1]))) break; x += v[0]; y += v[1]; }
+  if (x === m.x && y === m.y) return;
+  fx.push({ type: 'dash', x0: m.x, y0: m.y, x1: x, y1: y, t: 0, d: 240 });
+  place(m, x, y);
 }
 function wake(m) {
   if (m.aggro) return;
