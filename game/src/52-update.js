@@ -4,18 +4,24 @@ const keys = { dirs: [], attack: false };
 let tapDir = null, lastDeny = -9999;
 function currentDir() { return keys.dirs.length ? keys.dirs[keys.dirs.length - 1] : null; }
 
+const canTake = (it) => !(it.type === 'gear' && inv.gear.length >= BAG_MAX);
+function takeItem(it) {
+  const i = items.indexOf(it);
+  if (i < 0) return;
+  items.splice(i, 1);
+  if (it.type === 'coin') { p.gold += it.amt; Snd.sfx('coin'); log('엽전 ' + it.amt + '닢을 주웠다.', 'loot'); }
+  else if (it.type === 'use') { giveUse(it.use, it.amt, true); Snd.sfx('herb'); log(eul(USES[it.use].name) + ' 주웠다.', 'loot'); }
+  else if (it.type === 'mat') { giveMat(it.mat, it.amt, true); Snd.sfx('herb'); log(MATS[it.mat].name + ' ' + (it.amt > 1 ? it.amt + '개를' : '하나를') + ' 주웠다. 이제 ' + inv.mats[it.mat] + '개.', 'loot'); }
+  else if (it.type === 'mask') giveMask(it.mask);
+  else giveGear(it.gear, '주웠다');
+  hudDirty = true;
+}
 function onArrive() {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     if (it.x !== p.x || it.y !== p.y) continue;
-    if (it.type === 'gear' && inv.gear.length >= BAG_MAX) { if (time - lastDeny > 2000) { lastDeny = time; log('가방이 가득 찼다. 대장간에서 팔거나 정리하자.', 'warn'); } continue; }
-    items.splice(i, 1);
-    if (it.type === 'coin') { p.gold += it.amt; Snd.sfx('coin'); log('엽전 ' + it.amt + '닢을 주웠다.', 'loot'); }
-    else if (it.type === 'use') { giveUse(it.use, it.amt, true); Snd.sfx('herb'); log(eul(USES[it.use].name) + ' 주웠다.', 'loot'); }
-    else if (it.type === 'mat') { giveMat(it.mat, it.amt, true); Snd.sfx('herb'); log(MATS[it.mat].name + ' 하나를 주웠다. 이제 ' + inv.mats[it.mat] + '개.', 'loot'); }
-    else if (it.type === 'mask') giveMask(it.mask);
-    else giveGear(it.gear, '주웠다');
-    hudDirty = true;
+    if (!canTake(it)) { if (time - lastDeny > 2000) { lastDeny = time; log('가방이 가득 찼다. 대장간에서 팔거나 정리하자.', 'warn'); } continue; }
+    takeItem(it);
   }
   const pt = portalAt.get(K(p.x, p.y));
   if (pt && !fade.mode) { if (pt.deep) deepGo(pt); else travel(pt.to, pt.tx, pt.ty, pt.dir); }
@@ -134,13 +140,13 @@ let regenT = 0, wasNight = null, wasHour = -1, saveT = 0;
 function update(dt) {
   time += dt; stats.play += dt;
   clock += dt * HOUR_PER_MS;
-  if (clock >= 24) { clock -= 24; dayNo++; log('새 날이 밝았다. 관아 방에 새 의뢰가 붙었을 것이다.', 'sys'); }
+  if (clock >= 24) { clock -= 24; newDay(); }
   const night = isNight();
   if (night !== wasNight) { const first = wasNight === null; wasNight = night; if (!first) nightFlip(night); }
   if (sijin() !== wasHour) { wasHour = sijin(); if (zodiacHour()) log(ANIMALS[wasHour] + '의 시간이다. 이 고을 요괴가 사나워지고, 귀한 것이 더 잘 나온다.', 'sys'); }
   tickFade(dt);
   if (dlg.open) tickDialog(dt);
-  updatePlayer(dt); updateFish(dt);
+  updatePlayer(dt); updateFish(dt); updatePal(dt); updateSsi(dt); updateLife(dt);
   npcs.forEach((n) => updateNpc(n, dt));
   if (!busy() && !fade.mode) {
     for (let i = mobs.length - 1; i >= 0; i--) updateMob(mobs[i], dt);

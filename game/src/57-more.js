@@ -12,6 +12,7 @@ function fishRoll() {
   const r = rand(), lucky = zodiacHour() ? 1.5 : 1;
   if (r < 0.012 * lucky) return 'f4';
   if (r < 0.07) return 'stone';
+  if (!CUR.cave && rand() < 0.22) return SEASON_FISH[season()];
   const q = rand();
   if (CUR.cave || isNight()) return q < 0.5 ? 'f3' : q < 0.8 ? 'f1' : 'f2';
   return q < 0.62 ? 'f1' : q < 0.9 ? 'f2' : 'f3';
@@ -27,6 +28,7 @@ function fishPull() {
   else {
     const u = USES[got];
     giveUse(got, 1, true);
+    if (!flags['fish_' + got]) { flags['fish_' + got] = 1; log('처음 낚은 물고기다 · ' + u.name + ' (' + ALL_FISH.filter((k) => flags['fish_' + k]).length + '/' + ALL_FISH.length + '종)', 'sys'); }
     fx.push({ type: 'got', e: p, ico: u.ico(), t: 0, d: 1100 });
     if (got === 'f4') { floatText(p.fx * TS + 8, p.fy * TS - 44, '황금 잉어!', GRADES[3].c, 24); log('황금 잉어를 낚았다! 물비늘이 금빛으로 번쩍인다.', 'g3'); Snd.sfx('loot', 3); shake = 220; shakeAmp = 2; }
     else { log(eul(u.name) + ' 낚았다. 이제 ' + inv.use[got] + '마리.', 'loot'); Snd.sfx('herb'); }
@@ -43,14 +45,15 @@ function updateFish(dt) {
 }
 
 /* ----- 주막 부엌 ----- */
-const FISH_KEYS = ['f1', 'f2', 'f3'];
+const FISH_KEYS = ['f1', 'f2', 'f3', 'f5', 'f6', 'f7', 'f8'];
 const fishCount = () => FISH_KEYS.reduce((s, k) => s + (inv.use[k] || 0), 0);
 function takeFish(n) { FISH_KEYS.forEach((k) => { while (n > 0 && inv.use[k] > 0) { inv.use[k]--; n--; } }); }
-function rowsCook() {
-  const rows = [{ text: '가진 물고기 ' + fishCount() + '마리 (' + FISH_KEYS.map((k) => USES[k].name + ' ' + (inv.use[k] || 0)).join(', ') + ') · 황금 잉어는 쓰지 않는다.' }];
+function rowsCook(at) {
+  const rows = [{ text: at === 'doctor' ? '약초를 달여 약을 만든다. 가진 약초 ' + (inv.use.herb || 0) + '뿌리.' : '가진 물고기 ' + fishCount() + '마리 · 황금 잉어는 쓰지 않는다. 텃밭에서 거둔 것도 재료가 된다.' }];
   COOK.forEach((c) => {
+    if ((c.at || 'jumo') !== at) return;
     const u = USES[c.out], ok = fishCount() >= c.any && Object.keys(c.need).every((k) => (inv.use[k] || 0) >= c.need[k]) && p.gold >= c.gold;
-    rows.push({ ico: u.ico(), g: u.buff ? 1 : 0, title: u.name + ' (가진 것 ' + (inv.use[c.out] || 0) + ')', sub: c.note + ' · ' + c.gold + '닢 · 체력을 ' + healOf(c.out) + ' 채운다',
+    rows.push({ ico: u.ico(), g: u.buff ? 1 : 0, title: u.name + ' (가진 것 ' + (inv.use[c.out] || 0) + ')', sub: c.note + ' · ' + c.gold + '닢 · 체력을 ' + healOf(c.out) + ' 채운다' + (c.n > 1 ? ' · 한 번에 ' + c.n + '개' : ''),
       acts: [{ label: '만들기', dis: !ok, act: () => { takeFish(c.any); for (const k in c.need) inv.use[k] -= c.need[k]; p.gold -= c.gold; giveUse(c.out, c.n, true); Snd.sfx('forge'); log(eul(u.name) + ' 만들었다.', 'loot'); hudDirty = true; } }] });
   });
   return rows;

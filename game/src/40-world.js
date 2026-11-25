@@ -115,14 +115,14 @@ const LOOKS = {
 };
 function buildObjects() {
   const seen = new Set(), inns = CUR.inns || [], snow = !!CUR.snow;
-  const PINES = snow ? SPR.pinesSnow : SPR.pines, LEAFS = snow ? SPR.leafiesSnow : SPR.leafies, HOUSE = snow ? SPR.houseSnow : SPR.house, INN = snow ? SPR.innSnow : SPR.inn;
+  const PINES = snow ? SPR.pinesSnow : SPR.pines, LEAFS = leafSet(), HOUSE = snow ? SPR.houseSnow : SPR.house, INN = snow ? SPR.innSnow : SPR.inn;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const ch = MAP[y][x], h = (x * 31 + y * 17) % 97, k = K(x, y);
     if (ch === '~' || ch === '#') solid[k] = 1;
     if ('TtRPYJSLWOFBHAGNKmo'.indexOf(ch) >= 0) solid[k] = 1;
     if (LOOKS[ch]) lookAt.set(k, LOOKS[ch]);
     if (ch === 'T') addObj(PINES[h % 3], x, y, -9, -1);
-    else if (ch === 't') addObj(LEAFS[h % 2], x, y, -9, -1);
+    else if (ch === 't') addObj(LEAFS[h % 2], x, y, -9, -1, { leaf: h % 2 });
     else if (ch === 'R') addObj(snow ? SPR.rockSnow : SPR.rock, x, y, 0, 0);
     else if (ch === 'P') addObj(SPR.tower, x, y, 0, -1);
     else if (ch === 'Y') { addObj(SPR.shrine, x, y, -21, -1); lookAt.set(k, ['서낭나무', ['오색 헝겊이 바람에 나부낀다.', '두 손을 모으자 마음이 가라앉는다.'], 'pray']); }
@@ -171,6 +171,7 @@ function buildObjects() {
     nodes.push(n);
     lookAt.set(k, ['약초 풀', [], 'node', n]);
   });
+  if (CUR.id === 'solme') townObjects();
 }
 
 /* ----- 엔티티 ----- */
@@ -243,12 +244,13 @@ function spawnMob(sp, anywhere) {
 /* ----- 지도 불러오기 ----- */
 function loadMap(id, x, y, dir) {
   CUR = MAPDEFS[id]; MAP = CUR.rows; MW = MAP[0].length; MH = MAP.length;
-  GR = CUR.grass || GRASS.green; WT = CUR.water || (CUR.cave ? WATER.cave : WATER.river);
+  GR = CUR.seasonal ? SEASON_GRASS[season()] : CUR.grass || GRASS.green; WT = CUR.water || (CUR.cave ? WATER.cave : WATER.river);
   solid = new Uint8Array(MW * MH);
   [objects, lights, items, mobs, npcs, spawns, hazards, traps, allies, shots, nodes, fx, floats, parts].forEach((a) => { a.length = 0; });
   lookAt.clear(); portalAt.clear(); occ.clear();
-  if (!groundCache[id]) groundCache[id] = [buildGround(0), buildGround(1)];
-  ground = groundCache[id];
+  const gk = groundKey();
+  if (!groundCache[gk]) groundCache[gk] = [buildGround(0), buildGround(1)];
+  ground = groundCache[gk];
   buildObjects();
   p.map = id; p.x = x; p.y = y; p.fx = x; p.fy = y; p.moving = false; if (dir) p.dir = dir;
   occ.set(K(x, y), p);
@@ -260,14 +262,15 @@ function loadMap(id, x, y, dir) {
   });
   (CUR.spawns || []).forEach((q, i) => {
     for (let n = 0; n < q[2]; n++) {
-      const sp = { type: q[0], zone: q[1], mob: null, timer: 0, respawn: q[3], key: id + ':' + i };
+      const o = q[4] || {}, sp = { type: q[0], zone: q[1], mob: null, timer: 0, respawn: q[3], key: id + ':' + i, night: !!(MOBS[q[0]].night || o.night), fest: o.fest == null ? null : o.fest };
       if (MOBS[q[0]].elite) { const down = eliteDown[sp.key]; if (down != null) sp.timer = Math.max(0, q[3] - (stats.play - down)); }
       spawns.push(sp);
-      if (!MOBS[q[0]].night && sp.timer <= 0) spawnMob(sp, true);
+      if (!sp.night && sp.fest == null && sp.timer <= 0) spawnMob(sp, true);
     }
   });
   (CUR.finds || []).forEach((f) => { if (Q.active[f.quest] && !inv.mats[f.mat]) items.push({ type: 'mat', mat: f.mat, amt: 1, x: f.x, y: f.y, t: 0, shine: true }); });
   if (CUR.boss) setupBoss();
+  palSnap();
   Snd.setMood(moodNow());
   storyEvent('enter', id);
   hudDirty = true;
@@ -404,7 +407,8 @@ function updateNpc(n, dt) {
 function updateSpawns(dt) {
   const dark = CUR.dark != null ? 0 : darkness(clock);
   for (const sp of spawns) {
-    const night = MOBS[sp.type].night;
+    const night = sp.night;
+    if (sp.fest != null && sp.fest !== termIdx()) { if (sp.mob) removeMob(sp.mob); continue; }
     if (sp.mob) { if (night && dark < 0.25) { removeMob(sp.mob); sp.timer = 0; } continue; }
     if (night && dark < 0.6) continue;
     sp.timer -= dt;

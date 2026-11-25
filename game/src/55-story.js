@@ -206,7 +206,7 @@ const TALK = {
   jumo(n) {
     choose(n.name, isNight() ? '밤엔 들판에 도깨비불이 돌아다녀. 뭐 줄까?' : '어서 와. 뭐 줄까?', [
       { t: '국밥 한 그릇 (기운을 다 채운다)', f: () => { p.hp = p.mhp; p.mp = p.mmp; hudDirty = true; fx.push({ type: 'heal', e: p, t: 0, d: 600 }); Snd.sfx('heal'); log('국밥을 먹고 기운이 가득 찼다.', 'loot'); } },
-      { t: '물건 사기', f: () => openShop('jumo') }].concat(flags.cook ? [{ t: '음식 만들기 (낚은 물고기로)', f: () => openWin('cook', 0) }] : [], [{ t: '다음에 올게요', f: null }]));
+      { t: '물건 사기', f: () => openShop('jumo') }].concat(flags.cook ? [{ t: '음식 만들기', f: () => openWin('cook:jumo', 0) }] : [], fest() && flags.festDay !== dayNo ? [{ t: fest().name + ' 음식 받기', f: () => { flags.festDay = dayNo; giveUse(fest().food, 2); say(n.name, [fest().line]); } }] : [], [{ t: '다음에 올게요', f: null }]));
   },
   child(n) { say(n.name, [pick(['길손님, 솟대 위 오리가 어젯밤에 울었어. 진짜야!', '밤이 되면 등불 옆에 있어야 해. 도깨비불이 따라오거든.', '나도 크면 탈을 쓰고 지킴이를 찾으러 갈 거야.', '할아버지가 그러는데, 해무리는 원래 열두 조각이래.', '검은 옷 입은 애가 서낭나무 위에 앉아 있었어. 고양이처럼.'])]); },
   smith(n) { say(n.name, ['어서 오게. 사든지, 만들든지, 벼리든지. 쇠는 두드릴수록 단단해지는 법이지.'], () => openShop('smith')); },
@@ -295,7 +295,8 @@ function todayBounties() {
   return Q.bounty;
 }
 function bountyPay(b) {
-  b.paid = true; p.gold += b.gold;
-  log('현상금 ' + b.gold + '닢을 받았다.', 'loot'); Snd.sfx('coin');
+  const g = Math.round(b.gold * (termIdx() === 18 ? 1.5 : 1));
+  b.paid = true; p.gold += g;
+  log('현상금 ' + g + '닢을 받았다.', 'loot'); Snd.sfx('coin');
   giveMat('stone', b.stone); gainExp(b.exp); hudDirty = true; saveSoon();
 }

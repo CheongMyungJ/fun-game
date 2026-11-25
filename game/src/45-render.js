@@ -210,9 +210,11 @@ function draw() {
     if (e.fx * TS < cam.x - 40 || e.fx * TS > cam.x + vwp + 24 || e.fy * TS < cam.y - 24 || e.fy * TS > cam.y + vhp + 48) continue;
     list.push({ y: (Math.max(e.fy, e.y) + 1) * TS - 1, e: e });
   }
+  if (inv.pal && inv.pals[inv.pal]) list.push({ y: pal.y + TS - 2, pal: true });
   list.sort((a, b) => a.y - b.y);
   for (const d of list) {
     if (d.o) wctx.drawImage(d.o.lit && dark > 0.35 ? d.o.lit : d.o.spr, d.o.px - cam.x, d.o.py - cam.y);
+    else if (d.pal) drawPal();
     else drawEntity(d.e);
   }
   for (const it of items) {          // 장비와 탈은 등급 빛깔의 빛기둥으로 알린다
@@ -311,7 +313,7 @@ function draw() {
   }
   /* 시각, 의뢰, 찜한 장비 */
   const idx = sijin(), W = el.canvas.width;
-  const tstr = HANJA[idx] + ' ' + SIJIN[idx] + '시 · ' + CUR.name + (zodiacHour() ? ' · ' + ANIMALS[idx] + '의 시간!' : CUR.deep ? ' · 남은 요괴 ' + mobs.length : '');
+  const tstr = HANJA[idx] + ' ' + SIJIN[idx] + '시 · ' + CUR.name + (zodiacHour() ? ' · ' + ANIMALS[idx] + '의 시간!' : CUR.deep ? ' · 남은 요괴 ' + mobs.length : ' · ' + TERMS[termIdx()]);
   ctx.font = '12px Galmuri11, monospace';
   const fit = (s) => (ctx.measureText(s).width > W - 44 && s.indexOf(' · ') > 0 ? s.slice(0, s.lastIndexOf(' · ')) : s);          // 좁은 화면에서는 뒷말을 줄인다
   const lines = [fit(tstr), fit('◆ ' + questText())], pin = pinText();
@@ -334,4 +336,5 @@ function draw() {
     ctx.fillStyle = '#14101e'; ctx.fillRect(bx, by + 2, bwid, 6);
     ctx.fillStyle = boss.rage ? '#ff7a6b' : '#d8503f'; ctx.fillRect(bx, by + 2, Math.max(0, Math.round(bwid * boss.hp / boss.mhp)), 6);
   }
+  drawSsi();
 }

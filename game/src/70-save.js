@@ -14,7 +14,7 @@ function snapshot() {
     v: 1, at: Date.now(),
     p: { lv: p.lv, exp: p.exp, hp: Math.max(1, Math.round(p.hp)), mp: Math.round(p.mp), gold: p.gold, cls: p.cls, slots: p.slots, mask: p.mask, potion: p.potion, map: p.map, x: p.x, y: p.y, dir: p.dir, home: p.home },
     gear: inv.gear.map((g) => [g.id, g.base, g.plus, g.af]), eq: eq, mats: inv.mats, use: inv.use, masks: inv.masks, seen: inv.seen, pin: inv.pin,
-    flags: flags, qa: Q.active, qd: Q.done, qb: Q.bounty || null, best: best, opened: opened, elite: eliteDown, stats: stats, settings: settings, clock: clock, day: dayNo, gid: gearId, deep: deep
+    flags: flags, qa: Q.active, qd: Q.done, qb: Q.bounty || null, best: best, opened: opened, elite: eliteDown, stats: stats, settings: settings, clock: clock, day: dayNo, gid: gearId, deep: deep, farm: inv.farm, pals: inv.pals, pal: inv.pal
   };
 }
 function wipe(o) { for (const k in o) delete o[k]; }
@@ -22,9 +22,12 @@ function resetState() {
   [flags, best, opened, eliteDown, Q.active, Q.done, inv.mats, inv.use, inv.seen, p.cds, p.buffs].forEach(wipe);
   Q.bounty = null; inv.gear.length = 0; inv.masks.length = 0; inv.pin = null; inv.use.herb = 3;
   SLOTS.forEach((s) => { inv.eq[s] = null; });
-  stats.play = 0; stats.kills = 0; stats.deaths = 0; stats.fish = 0; stats.deep = 0; settings.autoHerb = true; deep.floor = 0; fishing.on = false;
+  stats.play = 0; stats.kills = 0; stats.deaths = 0; stats.fish = 0; stats.deep = 0; stats.insam = 0; stats.ssiWin = 0; stats.crops = 0; settings.autoHerb = true; deep.floor = 0; fishing.on = false; ssi.on = false;
+  for (let i = 0; i < inv.farm.length; i++) inv.farm[i] = null;
+  wipe(inv.pals); inv.pal = null;
   Object.assign(p, { lv: 1, exp: 0, gold: 0, cls: null, slots: [null, null, null, null], mask: null, potion: 'herb', dead: false, combo: 0, parryT: 0, home: 'solme', dir: 'down' });
   clock = 8.2; dayNo = 1; gearId = 0;
+  applyTown();
   inv.eq.w = makeGear('club0', false); inv.eq.c = makeGear('c0', false);
   inv.gear.push(inv.eq.w, inv.eq.c); inv.seen.club0 = 1; inv.seen.c0 = 1;
   refreshLook(); recalc(); p.hp = p.mhp; p.mp = p.mmp;
@@ -41,6 +44,8 @@ function applySave(s) {
   (s.masks || []).forEach((m) => { if (MASKS[m]) inv.masks.push(m); });
   if (p.mask && !MASKS[p.mask]) p.mask = null;
   inv.pin = s.pin == null ? null : s.pin;
+  (s.farm || []).forEach((f, i) => { if (i < inv.farm.length) inv.farm[i] = f && CROPS[f.crop] ? f : null; });
+  Object.assign(inv.pals, s.pals || {}); inv.pal = s.pal && PALS[s.pal] && inv.pals[s.pal] ? s.pal : null;
   Object.assign(flags, s.flags); Object.assign(Q.active, s.qa); Object.assign(Q.done, s.qd); Q.bounty = s.qb || null;
   for (const k in Q.active) if (!QUESTS[k]) delete Q.active[k];
   Object.assign(best, s.best); Object.assign(opened, s.opened); Object.assign(eliteDown, s.elite); Object.assign(stats, s.stats); Object.assign(settings, s.settings);
@@ -49,6 +54,7 @@ function applySave(s) {
   refreshLook(); recalc();
   p.hp = clamp(s.p.hp, 1, p.mhp); p.mp = clamp(s.p.mp, 0, p.mmp);
   if (s.deep) { deep.floor = s.deep.floor || 0; deep.seed = s.deep.seed || 1; }
+  applyTown();
   if (s.p.map === 'deep' && deep.floor > 0) buildDeep(); else delete MAPDEFS.deep;
   let map = MAPDEFS[s.p.map] ? s.p.map : 'solme', x = s.p.x, y = s.p.y;
   if (MAPDEFS[map].boss) { const pt = MAPDEFS[map].portals[0]; map = pt.to; x = pt.tx; y = pt.ty; }          // 지킴이 방에서 끈 판은 문 앞에서 잇는다

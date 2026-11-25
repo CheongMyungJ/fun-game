@@ -66,12 +66,12 @@ function recalc() {
   for (const k in best) if (best[k] >= BEST_TIERS[2]) full++;
   const C = p.cls ? CLASSES[p.cls] : { hp: 1, mp: 1, atk: 1, defLv: 0.15, crit: 0 };
   const a0 = (5 + (p.lv - 1) * 2.2) * C.atk;
-  p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp) + st.hp + full * 3;
+  p.mhp = Math.round((60 + (p.lv - 1) * 16) * C.hp) + st.hp + full * 3 + (stats.insam || 0) * 3;
   p.mmp = Math.round((20 + (p.lv - 1) * 6) * C.mp) + st.mp;
-  const food = p.buffs.food > 0 ? 1.1 : 1;
+  const food = p.buffs.food_atk2 > 0 ? 1.15 : p.buffs.food_atk > 0 ? 1.1 : 1;
   p.atk = [Math.round((a0 + st.atk) * food), Math.round((a0 * 1.25 + 2 + st.atk) * food)];
-  p.critP = 0.08 + (C.crit + st.crit) / 100;
-  p.def = Math.floor(p.lv * C.defLv) + st.def + (p.buffs.guard > 0 ? 4 + Math.floor(p.lv / 2) : 0);
+  p.critP = 0.08 + (C.crit + st.crit + (p.buffs.food_crit > 0 ? 5 : 0) + (inv.pal === 'hawk' ? 3 : 0)) / 100;
+  p.def = Math.floor(p.lv * C.defLv) + st.def + (p.buffs.guard > 0 ? 4 + Math.floor(p.lv / 2) : 0) + (p.buffs.food_def > 0 ? 4 : 0);
   const cheer = p.buffs.cheer > 0;
   p.atkCdMs = Math.round(WSTYLE[weaponType()].cd * (1 - st.spd / 100) * (cheer ? 0.72 : 1));
   p.moveMs = Math.round(MOVE_MS * (1 - st.mv / 100) * (cheer ? 0.85 : 1));
@@ -140,6 +140,7 @@ const needExp = (lv) => 30 * lv * lv;
 const LV_MAX = 30;
 function gainExp(n) {
   if (p.lv >= LV_MAX) return;
+  n = Math.round(n * expMult());
   p.exp += n;
   floatText(p.fx * TS + 8, p.fy * TS - 12, '+' + n + ' 경험', '#f2c443');
   while (p.exp >= needExp(p.lv) && p.lv < LV_MAX) {
@@ -190,12 +191,12 @@ function killMob(m) {
   best[m.type] = (best[m.type] || 0) + 1;
   if (first) log('요괴록에 올랐다: ' + def.name, 'sys');
   else if (BEST_TIERS.indexOf(best[m.type]) > 0) { log('요괴록이 채워졌다: ' + def.name + ' (' + best[m.type] + '마리)', 'sys'); if (best[m.type] === BEST_TIERS[2]) recalc(); }
-  const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = zodiacHour() ? 1.5 : 1;
-  const gold = Math.round(ri(def.gold[0], def.gold[1]) * (1 + (maskHas('gold') ? MASKS[p.mask].gold : 0)));
+  const low = def.lv < p.lv - 5 ? 0.3 : 1, boost = (zodiacHour() ? 1.5 : 1) * (blessed('luck') ? 1.2 : 1) * (termIdx() === 0 && def.night ? 1.5 : 1);
+  const gold = Math.round(ri(def.gold[0], def.gold[1]) * (1 + (maskHas('gold') ? MASKS[p.mask].gold : 0)) * (blessed('gold') ? 1.25 : 1));
   items.push({ x: m.x, y: m.y, type: 'coin', amt: gold, t: 0 });
   const L = def.loot;
   (L.use || []).forEach((q) => { if (rand() < q[1]) dropNear(m, { type: 'use', use: q[0], amt: 1 }); });
-  (L.mats || []).forEach((q) => { if (rand() < q[1] * (q[1] < 1 ? boost : 1)) dropNear(m, { type: 'mat', mat: q[0], amt: 1 }); });
+  (L.mats || []).forEach((q) => { if (rand() < q[1] * (q[1] < 1 ? boost : 1)) dropNear(m, { type: 'mat', mat: q[0], amt: q[0] === 'shard' && termIdx() === 12 ? 2 : 1 }); });
   (L.gear || []).forEach((q) => {
     const base = resolveBase(q[0]);
     if (base && rand() < q[1] * boost) { dropNear(m, { type: 'gear', gear: makeGear(base, true) }); Snd.sfx('drop'); }
@@ -203,7 +204,7 @@ function killMob(m) {
   if (L.mask && inv.masks.indexOf(L.mask[0]) < 0 && rand() < L.mask[1] * boost) { dropNear(m, { type: 'mask', mask: L.mask[0] }); Snd.sfx('drop'); }
   log(eul(def.name) + ' 물리쳤다.', '');
   gainExp(Math.max(1, Math.round(def.exp * low)));
-  storyEvent('kill', m.type);
+  storyEvent('kill', m.type); palKill();
   if (def.boss) bossDown(m);
 }
 const mobRoll = (m) => Math.round(ri(m.def.atk[0], m.def.atk[1]) * (zodiacHour() ? 1.2 : 1) * (m.rage ? 1.15 : 1));
@@ -412,10 +413,10 @@ function usePotion(auto) {
     if (other) { p.potion = other; hudDirty = true; if (!auto) usePotion(false); return; }
     if (!auto) { log('먹을 것이 없다.', 'warn'); Snd.sfx('no'); } return;
   }
-  const wantBuff = u.buff && !(p.buffs.food > 0);
+  const bk = u.buff ? 'food_' + u.buff.k : '', wantBuff = u.buff && !(p.buffs[bk] > 0);
   if (p.hp >= p.mhp && !wantBuff) { if (!auto) log('지금은 멀쩡하다.', ''); return; }
   inv.use[id]--; p.potCd = 1200;
-  if (u.buff) { p.buffs.food = u.buff; recalc(); log(u.name + ' 기운이 돈다. 한동안 공격이 오른다.', 'loot'); }
+  if (u.buff) { p.buffs[bk] = u.buff.ms; recalc(); log(u.name + ' 기운이 돈다. 한동안 ' + u.buff.txt + '.', 'loot'); }
   const heal = Math.min(healOf(id), p.mhp - p.hp); p.hp += heal; hudDirty = true;
   fx.push({ type: 'heal', e: p, t: 0, d: 600 });
   floatText(p.fx * TS + 8, p.fy * TS - 12, '+' + heal, '#8fe28a', 24);
@@ -543,10 +544,15 @@ function interact() {
   }
   if (!look) return false;
   const act = look[2];
-  if (act === 'pray') say(look[0], look[1], () => { if (p.mp < p.mmp) { p.mp = p.mmp; hudDirty = true; Snd.sfx('heal'); log('기력이 차올랐다.', 'loot'); } });
+  if (act === 'pray') say(look[0], look[1], () => {
+    if (p.mp < p.mmp) { p.mp = p.mmp; hudDirty = true; Snd.sfx('heal'); log('기력이 차올랐다.', 'loot'); }
+    if (flags.town_shrine && flags.blessDay !== dayNo) { flags.blessDay = dayNo; flags.bless = pick(Object.keys(BLESS)); Snd.sfx('level'); log('오늘의 복을 받았다 · ' + BLESS[flags.bless], 'g2'); saveSoon(); }
+  });
   else if (act === 'board') openBoard();
   else if (act === 'chest') openChest(look[3], look[4]);
   else if (act === 'node') pickNode(look[3]);
+  else if (act === 'home') homeUse();
+  else if (act === 'plot') plotUse(look[3]);
   else say(look[0], look[1]);
   return true;
 }

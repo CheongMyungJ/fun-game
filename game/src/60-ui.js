@@ -154,7 +154,7 @@ function tickDialog(dt) {
 /* ----- 창 ----- */
 const win = { open: false, kind: '', tab: 0, acts: [], sel: 0, at: 0, filter: 'all', note: '' };
 let titleOpen = true;
-const busy = () => dlg.open || win.open || titleOpen;
+const busy = () => dlg.open || win.open || titleOpen || ssi.on;
 const MENU_TABS = ['차림', '기술', '탈', '의뢰', '요괴록', '설정'], SHOP_TABS = ['사기', '만들기', '벼리기', '팔기'];
 const FILTERS = [['all', '전부'], ['w', '무기'], ['h', '머리'], ['c', '옷'], ['f', '신'], ['a', '노리개']];
 function iconBox(src, g) {
@@ -176,7 +176,7 @@ function rowsBag() {
       acts: [{ label: no || (on ? (fixed ? '착용 중' : '벗기') : '착용'), dis: !!no || fixed, act: () => equip(it) }], on: on });
   });
   rows.push({ sec: '먹을 것 · 누르면 빠른 칸에 올린다' });
-  Object.keys(USES).forEach((k) => { if (inv.use[k] > 0 || k === 'herb') rows.push({ ico: USES[k].ico(), g: 0, title: USES[k].name + ' ' + (inv.use[k] || 0) + '개', sub: '체력을 ' + healOf(k) + ' 채운다', acts: [{ label: USES[k].keep ? '귀한 것' : p.potion === k ? '빠른 칸' : '올리기', dis: p.potion === k || !!USES[k].keep, act: () => { p.potion = k; hudDirty = true; } }], on: p.potion === k }); });
+  Object.keys(USES).forEach((k) => { if (inv.use[k] > 0 || k === 'herb') rows.push({ ico: USES[k].ico(), g: 0, title: USES[k].name + ' ' + (inv.use[k] || 0) + '개', sub: (USES[k].perm ? '먹으면 타고난 체력이 ' + USES[k].perm + ' 늘어난다 (' + (stats.insam || 0) + '/' + INSAM_MAX + ')' : '체력을 ' + healOf(k) + ' 채운다' + (USES[k].buff ? ' · 한동안 ' + USES[k].buff.txt : '')), acts: [USES[k].perm ? { label: '먹기', act: () => eatPerm(k) } : { label: USES[k].keep ? '귀한 것' : p.potion === k ? '빠른 칸' : '올리기', dis: p.potion === k || !!USES[k].keep, act: () => { p.potion = k; hudDirty = true; } }], on: p.potion === k }); });
   const mats = Object.keys(MATS).filter((k) => inv.mats[k] > 0).map((k) => [SPR.mat[MATS[k].ico], MATS[k].name, inv.mats[k]]);
   rows.push({ sec: '재료' });
   rows.push(mats.length ? { mats: mats } : { title: '아직 없다', dis: true });
@@ -200,7 +200,7 @@ function rowsMasks() {
   if (!inv.masks.length) rows.push({ text: '아직 탈이 없다. 지킴이의 탈을 벗기거나, 요괴가 아주 드물게 떨어뜨린다.' });
   inv.masks.forEach((id) => { const M = MASKS[id]; rows.push({ ico: SPR.mask[id], g: M.g, title: M.name, sub: M.desc, acts: [{ label: p.mask === id ? '벗기' : '쓰기', act: () => wearMask(id) }], on: p.mask === id }); });
   rows.push({ text: '모은 탈 ' + inv.masks.length + '/' + Object.keys(MASKS).length + ' · 탈은 장비와 따로 하나만 쓴다.' });
-  return rows;
+  return rows.concat(rowsPals());
 }
 function rowsQuests() {
   const rows = [], act = QUEST_ORDER.filter((id) => Q.active[id]);
@@ -209,6 +209,7 @@ function rowsQuests() {
   act.forEach((id) => rows.push({ title: (QUESTS[id].main ? '◆ ' : '◇ ') + QUESTS[id].name, sub: stepLine(id), g: QUESTS[id].main ? 3 : 0 }));
   if (Q.bounty && Q.bounty.day === dayNo) Q.bounty.list.forEach((b) => { if (b.taken && !b.paid) rows.push({ title: '◇ 현상금 · ' + MOBS[b.mob].name, sub: b.got + '/' + b.n + (b.got >= b.n ? ' · 관아 방에서 받아 가기' : ''), g: 0 }); });
   rows.push({ sec: '해무리 조각 ' + shardCount() + '/12' });
+  rows.push({ text: dayLine() + (fest() ? ' · ' + fest().note : '') });
   rows.push({ text: '마친 의뢰 ' + Object.keys(Q.done).length + '개 · ' + dayNo + '째 날 · 놀이 시간 ' + fmtTime(stats.play) });
   return rows;
 }
@@ -248,6 +249,7 @@ function rowsShop(id, tab) {
       rows.push({ ico: gearIco(base), g: b.g, title: b.name, sub: b.lv + '레벨 · ' + statText({ base: base, plus: 0, af: [] }), acts: [{ label: own ? '가짐' : b.price + '닢', dis: own || p.gold < b.price || full, act: () => { p.gold -= b.price; giveGear(makeGear(base, false), '샀다'); } }] });
     });
     shop.use.forEach((k) => { const u = USES[k]; rows.push({ ico: u.ico(), g: 0, title: u.name + ' (가진 것 ' + (inv.use[k] || 0) + ')', sub: '체력을 ' + healOf(k) + ' 채운다', acts: [{ label: u.price + '닢', dis: p.gold < u.price, act: () => { p.gold -= u.price; giveUse(k, 1, true); Snd.sfx('coin'); } }] }); });
+    (shop.mats || []).forEach((k) => { const m = MATS[k]; rows.push({ ico: SPR.mat[m.ico], g: 0, title: m.name + ' (가진 것 ' + (inv.mats[k] || 0) + ')', sub: '내 집 텃밭에 뿌린다', acts: [{ label: m.price + '닢', dis: p.gold < m.price, act: () => { p.gold -= m.price; giveMat(k, 1, true); Snd.sfx('coin'); } }] }); });
     if (!rows.length) rows.push({ text: '파는 물건이 없다.' });
     if (id === 'smith' && !p.cls) rows.push({ text: '길을 고르면 그 길의 무기를 여기서 판다.' });
   } else if (tab === 1) {
@@ -265,7 +267,7 @@ function rowsShop(id, tab) {
     inv.gear.filter((it) => ITEMS[it.base].slot !== 'a').sort((a, b) => (slotOf(b) ? 1 : 0) - (slotOf(a) ? 1 : 0)).forEach((it) => {
       const b = ITEMS[it.base];
       if (it.plus >= 9) { rows.push({ ico: gearIco(it), g: b.g, title: gearName(it), sub: '더 벼릴 수 없다', dis: true }); return; }
-      const cost = (20 + b.lv * 12) * (it.plus + 1), st = PLUS.stone[it.plus], rate = PLUS.rate[it.plus];
+      const cost = (20 + b.lv * 12) * (it.plus + 1), st = PLUS.stone[it.plus], rate = Math.min(100, PLUS.rate[it.plus] + (flags.town_forge ? 5 : 0));
       rows.push({ ico: gearIco(it), g: b.g, title: gearName(it) + ' → +' + (it.plus + 1), sub: '성공 ' + rate + '% · 숫돌 ' + st + ' · ' + cost + '닢' + (slotOf(it) ? ' · 착용 중' : ''),
         acts: [{ label: '벼리기', dis: p.gold < cost || (inv.mats.stone || 0) < st, act: () => forge(it, cost, st, rate) }] });
     });
@@ -278,7 +280,7 @@ function rowsShop(id, tab) {
     Object.keys(USES).forEach((k) => {          // 낚은 물고기
       const u = USES[k], n = inv.use[k] || 0;
       if (!u.sell || !n) return;
-      rows.push({ ico: u.ico(), g: u.keep ? 3 : 0, title: u.name + ' ' + n + '마리', sub: '한 마리 ' + u.sell + '닢', acts: [{ label: '하나', act: () => { inv.use[k]--; p.gold += u.sell; Snd.sfx('coin'); hudDirty = true; } }].concat(u.keep ? [] : [{ label: '전부 ' + u.sell * n + '닢', act: () => { p.gold += u.sell * inv.use[k]; inv.use[k] = 0; Snd.sfx('coin'); hudDirty = true; } }]) });
+      rows.push({ ico: u.ico(), g: u.keep ? 3 : 0, title: u.name + ' ' + n + (u.fish ? '마리' : '개'), sub: '하나에 ' + u.sell + '닢', acts: [{ label: '하나', act: () => { inv.use[k]--; p.gold += u.sell; Snd.sfx('coin'); hudDirty = true; } }].concat(u.keep ? [] : [{ label: '전부 ' + u.sell * n + '닢', act: () => { p.gold += u.sell * inv.use[k]; inv.use[k] = 0; Snd.sfx('coin'); hudDirty = true; } }]) });
     });
   }
   return rows;
@@ -299,12 +301,12 @@ function rowsBoard() {
   return rows;
 }
 function renderWin() {
-  const menu = win.kind === 'menu', shop = win.kind.indexOf('shop:') === 0, keep = el.winList.scrollTop;
+  const menu = win.kind === 'menu', shop = win.kind.indexOf('shop:') === 0, cook = win.kind.indexOf('cook:') === 0, keep = el.winList.scrollTop;
   const tabs = menu ? MENU_TABS : shop ? SHOP_TABS : null;
-  el.winTitle.textContent = menu ? (p.cls ? CLASSES[p.cls].name : '길손') + ' · ' + p.lv + '레벨' : shop ? NPCS[win.kind.slice(5)].name + ' · 엽전 ' + p.gold + '닢' : win.kind === 'cook' ? '주막 부엌 · 엽전 ' + p.gold + '닢' : '관아 방';
+  el.winTitle.textContent = menu ? (p.cls ? CLASSES[p.cls].name : '길손') + ' · ' + p.lv + '레벨' : shop ? NPCS[win.kind.slice(5)].name + ' · 엽전 ' + p.gold + '닢' : cook ? (win.kind === 'cook:doctor' ? '약방' : '주막 부엌') + ' · 엽전 ' + p.gold + '닢' : win.kind === 'town' ? '마을 일 · 엽전 ' + p.gold + '닢' : '관아 방';
   el.winTabs.textContent = ''; el.winTabs.hidden = !tabs;
   if (tabs) tabs.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'tab' + (i === win.tab ? ' on' : ''); b.textContent = t; b.addEventListener('click', () => { win.tab = i; win.note = ''; el.winList.scrollTop = 0; renderWin(); }); el.winTabs.appendChild(b); });
-  const rows = menu ? [rowsBag, rowsSkills, rowsMasks, rowsQuests, rowsBest, rowsSettings][win.tab]() : shop ? rowsShop(win.kind.slice(5), win.tab) : win.kind === 'cook' ? rowsCook() : rowsBoard();
+  const rows = menu ? [rowsBag, rowsSkills, rowsMasks, rowsQuests, rowsBest, rowsSettings][win.tab]() : shop ? rowsShop(win.kind.slice(5), win.tab) : cook ? rowsCook(win.kind.slice(5)) : win.kind === 'town' ? rowsTown() : rowsBoard();
   el.winSub.hidden = true; el.winList.textContent = ''; win.acts = [];
   const again = (fn) => () => { fn(); renderWin(); };
   rows.forEach((r) => {
