@@ -61,11 +61,13 @@ function applySave(s) {
   if (s.p.map === 'deep' && deep.floor > 0) buildDeep(); else delete MAPDEFS.deep;
   let map = MAPDEFS[s.p.map] ? s.p.map : 'solme', x = s.p.x, y = s.p.y;
   if (MAPDEFS[map].boss) { const pt = MAPDEFS[map].portals[0]; map = pt.to; x = pt.tx; y = pt.ty; }          // 지킴이 방에서 끈 판은 문 앞에서 잇는다
-  if ((flags.layv || 1) < LAYV) {          // 고을 지형이 바뀌었다: 옛 자리 대신 그 고을 마을에서 잇는다
+  let news = false;
+  if (!(s.flags && s.flags.layv >= LAYV)) {          // 고을 지형이 바뀌었다: 옛 자리 대신 그 고을 마을에서 잇는다
     if (REGIONS.some((r) => map === r.id + '1')) { x = MAPDEFS[map].respawn[0]; y = MAPDEFS[map].respawn[1]; }
-    flags.layv = LAYV;
+    flags.layv = LAYV; news = true;
   }
   loadMap(map, x, y, p.dir);
+  if (news) later(700, () => say('달라진 것', ['요괴와 지킴이가 예전보다 오래 버티고 아프게 친다. 바닥이 붉어지면 비키고, 먹을 것은 쉼이 길어졌으니 아껴 쓰자.', '너무 맵거나 싱거우면 차림 → 설정의 맵기에서 고를 수 있다.', '기술칸이 여섯이 되었고, 길마다 새 기술이 다섯씩 생겼다. 누구나 쓰는 재주넘기로 공격을 피할 수 있다.', '넷째 고을부터는 지형과 의뢰가 새로 바뀌었다. 지난 고을의 촌장들에게도 새 일거리가 있다.']));
   if (solid[K(p.x, p.y)]) { const st = MAPDEFS[map].start; place(p, st[0], st[1]); }
 }
 const LAYV = 2;
