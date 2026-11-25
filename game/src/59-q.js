@@ -215,6 +215,7 @@ function herdThink(m, d) {
     Snd.sfx('ok'); floatText(m.fx * TS + 8, m.fy * TS - 10, '매애', '#ffffff'); log(G.t + ' ' + flags[G.key] + '/' + G.n, 'sys');
     qCheckAll(); saveSoon(); return;
   }
+  if (G.zone && !inRect(m, G.zone)) { m.think = 220; stepToward(m, (G.pen[0] + G.pen[2]) >> 1, (G.pen[1] + G.pen[3]) >> 1, false); return; }          // 턱을 벗어나면 제 발로 돌아온다
   if (d > 3 || p.dead) { wander(); return; }
   m.think = 150;
   const near = Math.abs(m.x - G.door[0]) + Math.abs(m.y - G.door[1]) <= 4, cx = (G.pen[0] + G.pen[2]) >> 1, cy = (G.pen[1] + G.pen[3]) >> 1;

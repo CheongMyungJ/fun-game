@@ -144,7 +144,7 @@ const LAY = {
     k.mark('use', 2, 32); k.mark('use', 27, 18); k.mark('use', 26, 11);
     [[9, 32], [14, 35], [18, 32], [20, 36]].forEach((q) => k.mark('herd', q[0], q[1]));
     k.mark('npc', 22, 32); k.mark('tale', 26, 47);
-    return sealField(k, o, Object.assign(V, { inP: [0, 49], inA: [1, 49], inDir: 'right', outP: [29, 49], outA: [28, 49], outDir: 'right', gate: [15, 0], gateA: [15, 1], gateDir: 'up', pen: [26, 31, 28, 33], penDoor: [25, 32],
+    return sealField(k, o, Object.assign(V, { inP: [0, 49], inA: [1, 49], inDir: 'right', outP: [29, 49], outA: [28, 49], outDir: 'right', gate: [15, 0], gateA: [15, 1], gateDir: 'up', pen: [26, 31, 28, 33], penDoor: [25, 32], herdZone: [1, 31, 28, 36],
       zones: [[[1, 38, 5, 48], 0, 3], [[19, 24, 28, 29], 1, 3], [[1, 17, 28, 22], 2, 4], [[21, 10, 28, 15], 0, 3], [[1, 24, 9, 29], 1, 3]], elite: [1, 1, 28, 7] }));
   },
   /* 숲 구멍길: 빽빽한 숲 속 빈터 여섯. 잔나비 굴로 건너뛴다 */
