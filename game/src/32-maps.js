@@ -97,7 +97,7 @@ MAPDEFS.gotgan1 = {
   ],
   start: [4, 4],
   portals: [
-    { x: 4, y: 3, to: 'solme', tx: 10, ty: 17, dir: 'up', deco: 'ladder' },
+    { x: 4, y: 3, to: 'solme', tx: 11, ty: 18, dir: 'right', deco: 'ladder' },
     { x: 28, y: 21, to: 'gotgan2', tx: 4, ty: 3, dir: 'down', deco: 'trapdoor' }
   ],
   npcs: [],

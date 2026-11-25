@@ -244,6 +244,16 @@ function spawnMob(sp, anywhere) {
 }
 
 /* ----- 지도 불러오기 ----- */
+/* 막힌 칸에 서게 되는 일이 없도록, 가장 가까운 빈칸을 찾는다 */
+function freeNear(x, y) {
+  for (let r = 0; r <= 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.abs(dx) + Math.abs(dy) !== r) continue;
+    const ax = x + dx, ay = y + dy;
+    if (ax < 0 || ay < 0 || ax >= MW || ay >= MH || solid[K(ax, ay)] || portalAt.has(K(ax, ay))) continue;
+    return [ax, ay];
+  }
+  return CUR.start.slice();
+}
 function loadMap(id, x, y, dir) {
   CUR = MAPDEFS[id]; MAP = CUR.rows; MW = MAP[0].length; MH = MAP.length;
   RC = CUR.rice || RICE_GOLD;
@@ -256,6 +266,7 @@ function loadMap(id, x, y, dir) {
   if (!groundCache[gk]) groundCache[gk] = [buildGround(0), buildGround(1)];
   ground = groundCache[gk];
   buildObjects();
+  if (x < 0 || y < 0 || x >= MW || y >= MH || solid[K(x, y)]) { const q = freeNear(clamp(x, 0, MW - 1), clamp(y, 0, MH - 1)); x = q[0]; y = q[1]; }
   p.map = id; p.x = x; p.y = y; p.fx = x; p.fy = y; p.moving = false; if (dir) p.dir = dir;
   occ.set(K(x, y), p);
   if (CUR.respawn) p.home = id;

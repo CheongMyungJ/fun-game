@@ -59,7 +59,7 @@ function applySave(s) {
   let map = MAPDEFS[s.p.map] ? s.p.map : 'solme', x = s.p.x, y = s.p.y;
   if (MAPDEFS[map].boss) { const pt = MAPDEFS[map].portals[0]; map = pt.to; x = pt.tx; y = pt.ty; }          // 지킴이 방에서 끈 판은 문 앞에서 잇는다
   loadMap(map, x, y, p.dir);
-  if (solid[K(x, y)]) { const st = MAPDEFS[map].start; place(p, st[0], st[1]); }
+  if (solid[K(p.x, p.y)]) { const st = MAPDEFS[map].start; place(p, st[0], st[1]); }
 }
 function readLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function pushCloud(s) {
