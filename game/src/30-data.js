@@ -191,7 +191,7 @@ const MOBS = {
   reddok: { name: '외뿔 두목', spr: 'reddok', lv: 13, hp: 1300, atk: [26, 34], def: 5, exp: 560, gold: [70, 100], speed: 290, atkCd: 1200, sight: 6, h: 44, big: true, elite: true, col: ['#d8503f', '#9a2e2c', '#f2c443'],
     loot: { mats: [['horn', 1], ['stone', 1], ['grain', 1]], gear: [['W6', 0.06], ['h5', 0.05], ['a5', 0.15], ['W5', 0.3]] },
     lore: ['논도깨비를 거느린 붉은 두목.', '뿔 조각을 반드시 남긴다.', '씨름으로 이기면 물러난다는 말이 있지만 아무도 이긴 적이 없다.'] },
-  ox: { name: '탈 쓴 누렁이', spr: 'ox', lv: 15, hp: 8000, atk: [34, 46], def: 6, exp: 2600, gold: [400, 500], speed: 300, atkCd: 1200, sight: 99, h: 28, big: true, boss: 'ox', col: ['#f2c443', '#c48f27', '#f4efe3'],
+  ox: { name: '탈 쓴 누렁이', spr: 'ox', lv: 15, hp: 7500, soft: 0.8, atk: [34, 46], def: 6, exp: 2600, gold: [400, 500], speed: 300, atkCd: 1200, sight: 99, h: 28, big: true, boss: 'ox', col: ['#f2c443', '#c48f27', '#f4efe3'],
     loot: { mats: [['oxbell', 1], ['horn', 1], ['stone', 1]], gear: [['W7', 0.08], ['a6', 0.08], ['W6', 0.15], ['h5', 0.12], ['W5', 0.5]] },
     lore: ['소 고을의 지킴이. 누렁들의 논을 갈던 소.', '곧게 들이받고, 발을 굴러 땅을 울린다.', '탈이 벗겨지면 다시 느릿느릿 논을 간다.'] }
 };

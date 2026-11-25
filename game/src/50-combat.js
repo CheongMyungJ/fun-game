@@ -217,10 +217,10 @@ function killMob(m) {
   storyEvent('kill', m.type); palKill();
   if (def.boss) bossDown(m);
 }
-const mobRoll = (m) => Math.round(ri(m.def.atk[0], m.def.atk[1]) * (zodiacHour() ? 1.2 : 1) * (m.rage ? 1.15 : 1) * (m.weakT > time ? 0.7 : 1));
+const mobRoll = (m) => Math.round(ri(m.def.atk[0], m.def.atk[1]) * (zodiacHour() ? 1.2 : 1) * (m.rage ? 1.15 : 1) * (m.weakT > time ? (m.def.boss ? 0.85 : 0.7) : 1));
 function mobAttack(m) {
   m.atkT = 180; m.atkDir = m.x < p.x ? 'right' : m.x > p.x ? 'left' : m.y < p.y ? 'down' : 'up';
-  const hp0 = p.hp, roll = mobRoll(m);
+  const hp0 = p.hp, roll = Math.round(mobRoll(m) * (m.def.soft || 1));
   hurtPlayer(roll, DIRS[m.atkDir], m);
   if (p.hp >= hp0 || p.dead) return;
   if (m.def.venom) poisonPlayer(Math.round(roll * 0.18), m.def.venom);

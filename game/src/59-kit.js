@@ -69,7 +69,7 @@ function region(R) {
   MOBS[E.id] = Object.assign({ id: E.id, name: E.name, spr: E.spr, h: E.h || 28, big: true, elite: true, col: [C[0], C[1], '#ffffff'], lore: E.lore,
     loot: { mats: [[M[3], 1], [M[2], 1], ['stone', 1]], gear: [[Wn(2), 0.06], [cid + 'c', 0.05], [aid + 'b', 0.06], [Wn(1), 0.3]] } }, stat(lv + 4, ROLE[E.role || 'melee'], true), E.x || {});
   const BL = lv + 6;
-  MOBS[B.id] = { id: B.id, name: B.name, spr: B.spr, lv: BL, hp: 1300 * BL, atk: [Math.round(3.4 * BL), Math.round(4.4 * BL)], def: Math.round(BL / 2.5), exp: Math.round((0.56 * BL * BL + 6) * 26), gold: [BL * 50, BL * 70],
+  MOBS[B.id] = { id: B.id, name: B.name, spr: B.spr, lv: BL, hp: 1000 * BL, soft: 0.5, atk: [Math.round(3.4 * BL), Math.round(4.4 * BL)], def: Math.round(BL / 2.5), exp: Math.round((0.56 * BL * BL + 6) * 26), gold: [BL * 50, BL * 70],
     speed: 250, atkCd: 1100, sight: 99, h: B.h || 28, big: true, boss: B.id, col: [C[0], C[2], '#ffffff'], lore: B.lore,
     loot: { mats: [[M[4], 1], [M[3], 1], ['stone', 1]], gear: [[Wn(3), 0.08], [aid + 'c', 0.08], [Wn(2), 0.15], [cid + 'c', 0.12], [Wn(1), 0.5]] } };
   BOSS[B.id] = bossOf({ calls: [[0.68, B.call || mobIds[0], 3, B.callLine], [0.4, B.call || mobIds[0], 3, B.callLine]], rageAt: 0.35, rageLine: B.rageLine, cycle: B.cycle });
@@ -106,18 +106,26 @@ function region(R) {
   const Qs = R.q, ne = needExp(lv), chief = N.chief[0], qid = (k) => 'm' + n + k, where = R.name;
   QUESTS[qid('a')] = { name: Qs.a.name, main: true, giver: R.prev[0], after: R.prev[1], offer: Qs.a.offer,
     steps: [{ talk: chief, t: N.chief[1] + ' 만나기', where: Qs.a.where, lines: Qs.a.lines }], reward: { exp: Math.round(ne * 0.1) } };
-  [['b', 0, 10, 0.45, 2.3], ['c', 1, 10, 0.55, 3]].forEach((q) => {
-    const S = Qs[q[0]], mob = R.mobs[S.mob == null ? q[1] : S.mob];
-    QUESTS[qid(q[0])] = { name: S.name, main: true, giver: chief, after: qid(q[0] === 'b' ? 'a' : 'b'), offer: S.offer,
-      steps: [{ kill: mob.id, n: S.n || q[2], t: mob.name + ' 물리치기', where: where }], back: chief, done: S.done, reward: { exp: Math.round(ne * q[3]), gold: Math.round(lv * lv * q[4]), mats: { stone: 5 } } };
+  /* 고을마다 다른 일거리: 찾아가기 다음, 이름난 요괴 앞 */
+  const ctx = { n: n, id: id, lv: lv, f1: f1, F: F, chief: chief, shop: sid, rest: N.rest[0], mobs: mobIds, mats: M, elite: E.id, qid: qid, ne: ne, name: R.name,
+    npc(nid, name, spr, at, lines) { NPCS[nid] = { name: name, spr: spr }; MAPDEFS[f1].npcs.push([nid, at[0], at[1]]); if (lines) TALK[nid] = (npc) => say(npc.name, [pick(lines)]); },
+    critter(cid, name, spr, ai, x) { MOBS[cid] = Object.assign({ id: cid, name: name, spr: spr, lv: lv, hp: 1, atk: [0, 0], def: 0, exp: 0, gold: [0, 0], speed: 165, atkCd: 99999, sight: 0, h: 12, ai: ai, peace: ai === 'herd', catch: ai === 'run', critter: true, col: ['#ffffff', C[0], C[1]], loot: {}, lore: [] }, x || {}); } };
+  let prevQ = qid('a');
+  const mids = R.mid ? R.mid(ctx) : [];
+  mids.forEach((S) => {
+    const q = qid(S.k);
+    QUESTS[q] = Object.assign({ main: !S.side, giver: chief, after: S.side ? qid('a') : prevQ, back: chief, reward: { exp: Math.round(ne * (S.xp || 0.5)), gold: Math.round(lv * lv * (S.gp || 2.6)), mats: { stone: 5 } } }, S.q);
+    (S.gigs || []).forEach((g) => gigDef(f1, Object.assign({ q: q }, g)));
+    if (S.carry) CARRY.push(Object.assign({ q: q }, S.carry));
+    if (!S.side) prevQ = q;
   });
-  QUESTS[qid('d')] = { name: Qs.d.name, main: true, giver: chief, after: qid('c'), offer: Qs.d.offer, steps: [{ kill: E.id, n: 1, t: E.name + ' 잡기', where: where + ' 동쪽 끝' }], back: chief,
+  QUESTS[qid('d')] = { name: Qs.d.name, main: true, giver: chief, after: prevQ, offer: Qs.d.offer, steps: [{ kill: E.id, n: 1, t: E.name + ' 잡기', where: R.ew || where }], back: chief,
     done: Qs.d.done, onDone: () => setFlag('bossgate' + n), reward: { exp: Math.round(ne * 0.8), gold: Math.round(lv * lv * 4.5), mats: { stone: 8 } } };
   QUESTS[qid('e')] = { name: Qs.e.name, main: true, giver: chief, after: qid('d'), offer: Qs.e.offer, steps: [{ flag: B.id + '_freed', t: B.name + ' 되돌리기', where: R.arena }], back: chief,
     done: Qs.e.done, onDone: () => { setFlag('shard' + n); if (R.after) R.after(); }, reward: { exp: Math.round(ne * 1.5), gold: Math.round(lv * lv * 11) } };
   QUESTS['s' + n + 'x'] = { name: Qs.s.name, giver: N.rest[0], after: qid('a'), offer: Qs.s.offer, steps: [{ have: M[2], n: 15, t: MATS[M[2]].name + ' 모으기', where: R.mobs[2].name }], back: N.rest[0], take: true,
     done: Qs.s.done, reward: { exp: Math.round(ne * 0.4), gold: Math.round(lv * lv * 2), mats: { stone: 8 } } };
-  ['a', 'b', 'c', 'd', 'e'].forEach((k) => QUEST_ORDER.push(qid(k))); QUEST_ORDER.push('s' + n + 'x');
+  ['a'].concat(mids.map((S) => S.k), ['d', 'e']).forEach((k) => QUEST_ORDER.push(qid(k))); QUEST_ORDER.push('s' + n + 'x');
   DEEP_POOL.push([lv - 3, mobIds]); DEEP_ELITE.push(E.id); DEEP_GEAR.push(set3);
 }
 

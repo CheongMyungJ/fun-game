@@ -65,7 +65,7 @@ Object.assign(MOBS, {
   jangsan: { name: '장산범', spr: 'jangsan', lv: 20, hp: 3600, atk: [40, 52], def: 8, exp: 1500, gold: [120, 180], speed: 230, atkCd: 1000, sight: 7, h: 26, big: true, elite: true, col: ['#f4efe3', '#cdc5b6', '#d8503f'],
     loot: { mats: [['mane', 1], ['thread', 1], ['stone', 1]], gear: [['W10', 0.06], ['c9', 0.05], ['a8', 0.06], ['W9', 0.3]] },
     lore: ['희고 긴 털의 짐승. 사람 목소리를 흉내 내어 꾀어낸다.', '흰 갈기를 반드시 남긴다.', '인시, 범의 시간에 가장 사납다.'] },
-  tiger: { name: '탈 쓴 산군', spr: 'tiger', lv: 22, hp: 19000, atk: [58, 74], def: 9, exp: 6500, gold: [900, 1200], speed: 240, atkCd: 1100, sight: 99, h: 28, big: true, boss: 'tiger', col: ['#f08a3c', '#1c1728', '#f4efe3'],
+  tiger: { name: '탈 쓴 산군', spr: 'tiger', lv: 22, hp: 17000, soft: 0.7, atk: [58, 74], def: 9, exp: 6500, gold: [900, 1200], speed: 240, atkCd: 1100, sight: 99, h: 28, big: true, boss: 'tiger', col: ['#f08a3c', '#1c1728', '#f4efe3'],
     loot: { mats: [['tigerm', 1], ['mane', 1], ['stone', 1]], gear: [['W11', 0.08], ['a9', 0.08], ['W10', 0.15], ['c9', 0.12], ['W9', 0.5]] },
     lore: ['범 고을의 지킴이, 산군. 산의 임금.', '멀리서 덮치고, 울부짖어 땅을 울린다.', '탈이 벗겨지면 담배 피우던 시절 이야기를 들려준다.'] }
 });
