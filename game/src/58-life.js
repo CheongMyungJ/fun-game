@@ -22,6 +22,8 @@ function newDay() {
   if (t === t0) { log('새 날이 밝았다. 관아 방에 새 의뢰가 붙었을 것이다.', 'sys'); return; }
   log('새 날이 밝았다 · ' + TERMS[t] + ' 절기에 들었다.', 'sys');
   if (season() !== s0) { log(SEASON_NAMES[season()] + '이 왔다.', 'sys'); refreshSeason(); }
+  const ev = SEASON_EV[t];
+  if (ev) log('이 절기의 밤에는 ' + ev.where + '에 ' + MOBS[ev.mob].name + '가 나타난다고 한다.', 'g2');
   const f = fest();
   if (f) { log('명절이다 · ' + f.name + '. ' + f.note + ' 주막에서 명절 음식을 나눠 준다.', 'g2'); banner(f.name, '명절'); Snd.sfx('gong'); }
 }
@@ -35,9 +37,9 @@ function sleepToMorning() {
 }
 function dayLine() {
   const t = termIdx(), f = fest();
-  return '오늘은 ' + TERMS[t] + ' ' + ((dayNo - 1) % TERM_LEN + 1) + '째 날 · ' + SEASON_NAMES[season()] + (f ? ' · 명절 ' + f.name : '') + (flags.blessDay === dayNo ? ' · ' + BLESS[flags.bless] : '');
+  return '오늘은 ' + TERMS[t] + ' ' + ((dayNo - 1) % TERM_LEN + 1) + '째 날 · ' + SEASON_NAMES[season()] + (f ? ' · 명절 ' + f.name : '') + (SEASON_EV[t] ? ' · 밤에 ' + SEASON_EV[t].where + '에 ' + MOBS[SEASON_EV[t].mob].name : '') + (flags.blessDay === dayNo ? ' · ' + BLESS[flags.bless] : '');
 }
-const expMult = () => 1 + (flags.town_school ? 0.05 : 0) + (blessed('exp') ? 0.1 : 0);
+const expMult = () => 1 + (flags.town_school ? 0.05 : 0) + (blessed('exp') ? 0.1 : 0) + ((p.mask && MASKS[p.mask].exp) || 0);
 
 /* ----- 마을 일 ----- */
 function applyTown() {

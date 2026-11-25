@@ -3,14 +3,14 @@
 /* ----- 낚시: 물가에서 찌를 던지고, 느낌표가 뜰 때 당긴다 ----- */
 const fishing = { on: false, t: 0, wait: 0, bite: 0, x: 0, y: 0 };
 function startFish(x, y) {
-  fishing.on = true; fishing.t = 0; fishing.wait = 1400 + rand() * 3400; fishing.bite = 0; fishing.x = x; fishing.y = y;
+  fishing.on = true; fishing.t = 0; fishing.wait = (1400 + rand() * 3400) * (maskHas('fisher') ? 0.55 : 1); fishing.bite = 0; fishing.x = x; fishing.y = y;
   p.idleT = 0; keys.attack = false;
   if (!flags.fishHint) { flags.fishHint = 1; log('찌를 던졌다. 느낌표가 뜨면 큰 단추를 한 번 더 누르자.', 'sys'); }
   Snd.sfx('toss');
 }
 function fishRoll() {
   const r = rand(), lucky = zodiacHour() ? 1.5 : 1;
-  if (r < 0.012 * lucky) return 'f4';
+  if (r < 0.012 * lucky * (maskHas('fisher') ? 2 : 1)) return 'f4';
   if (r < 0.07) return 'stone';
   if (!CUR.cave && rand() < 0.22) return SEASON_FISH[season()];
   const q = rand();

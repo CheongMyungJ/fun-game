@@ -164,6 +164,7 @@ function rollHit(mult) {
 function hitMob(m, raw, dirv, crit, basic) {
   if (!m || m.hp <= 0) return;
   if (maskHas('bane') && (m.def.float || m.def.night)) raw *= 1 + MASKS[p.mask].bane;
+  if (maskHas('first') && m.hp >= m.mhp) raw *= 1 + MASKS[p.mask].first;
   const dmg = Math.max(1, Math.round(raw - m.def.def));
   m.hp -= dmg; m.flash = 140; m.kbx = dirv[0]; m.kby = dirv[1]; m.kbT = 130;
   wake(m); p.lastHit = time; p.idleT = 0;
@@ -175,6 +176,7 @@ function hitMob(m, raw, dirv, crit, basic) {
   Snd.sfx(crit ? 'crit' : 'hit');
   if (crit && maskHas('critStun') && !m.def.boss) m.stun = Math.max(m.stun, MASKS[p.mask].critStun);
   if (maskHas('venom') && m.hp > 0) venomMob(m, raw);
+  if (maskHas('leech') && p.hp < p.mhp && !p.dead) { p.hp = Math.min(p.mhp, p.hp + Math.max(1, Math.round(dmg * MASKS[p.mask].leech))); hudDirty = true; }
   if (basic && p.cls === 'garak') { p.combo = Math.min(4, p.combo + 1); p.comboT = 6000; hudDirty = true; }
   if (basic && p.buffs.pangut > 0) { const hx = m.x, hy = m.y; later(60, () => hitTiles([[hx + 1, hy], [hx - 1, hy], [hx, hy + 1], [hx, hy - 1]], 0.45)); }
   if (m.hp <= 0) killMob(m);
@@ -245,6 +247,11 @@ function hurtPlayer(raw, d, src) {
   floatText(p.fx * TS + 8, p.fy * TS - 14, '-' + dmg, '#ff7a6b', 24);
   burst(p.fx * TS + 8, p.fy * TS + 4, d[0], d[1], 5, ['#ff8f80', '#ffffff', '#d8503f'], 1);
   Snd.sfx('hurt');
+  if (maskHas('thorn') && src && src.kind === 'mob' && src.hp > 0) {          // 되돌려 준다
+    const t = Math.max(1, Math.round(dmg * MASKS[p.mask].thorn));
+    src.hp -= t; src.flash = 120; floatText(src.fx * TS + 8, src.fy * TS - 8, t, '#ffb347');
+    if (src.hp <= 0) killMob(src);
+  }
   if (p.hp <= 0) {
     p.hp = 0; p.dead = true; p.deadT = 0; stats.deaths++;
     mobs.forEach((x) => { x.aggro = false; });

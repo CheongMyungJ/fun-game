@@ -162,6 +162,7 @@ function update(dt) {
     regenT = 0;
     if (!p.dead) {
       if (p.mp < p.mmp) { p.mp = Math.min(p.mmp, p.mp + 1 + (maskHas('mpRegen') ? 1 : 0) + Math.floor(p.mmp / 60)); hudDirty = true; }
+      if (p.hp < p.mhp && maskHas('regen')) { p.hp = Math.min(p.mhp, p.hp + Math.ceil(p.mhp * 0.015)); hudDirty = true; }
       if (p.hp < p.mhp && time - p.lastHit > 5000) { p.hp = Math.min(p.mhp, p.hp + Math.max(2, Math.ceil(p.mhp * (inSafe(p.x, p.y) ? 0.08 : 0.04)))); hudDirty = true; }
     }
   }

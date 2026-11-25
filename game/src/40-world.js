@@ -226,7 +226,7 @@ const p = {
 const maskHas = (k) => !!(p.mask && MASKS[p.mask][k]);
 
 function makeMob(type, x, y, sp) {
-  const def = CUR && CUR.scaleDef ? CUR.scaleDef(MOBS[type]) : MOBS[type];
+  const def = CUR && CUR.scaleDef ? CUR.scaleDef(MOBS[type]) : MOBS[type].follow ? followDef(MOBS[type]) : MOBS[type];
   const m = ent({ kind: 'mob', type: type, def: def, name: def.name, spr: SPR[def.spr], x: x, y: y, hp: def.hp, mhp: def.hp, home: [x, y],
     zone: sp ? sp.zone : [x - 5, y - 5, x + 5, y + 5], aggro: false, cd: 0, think: rand() * 1500, sp: sp || null, stun: 0, slow: 0, root: 0, kbT: 0, kbx: 0, kby: 0, st: {} });
   mobs.push(m);
