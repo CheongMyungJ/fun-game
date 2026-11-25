@@ -1,0 +1,102 @@
+/* 해무리뎐 · 저장: 이 기기(브라우저)와 계정(클로드 아티팩트 저장소) 두 곳에 남긴다 */
+
+const SAVE_KEY = 'haemuri-save-1';
+let cloudDoc = null, cloudBusy = false, lastCloud = 0, cloudState = 'local';
+function cloudNote() {
+  return cloudState === 'ok' ? '이 기기와 계정에 함께 저장된다. 다른 기기에서도 이어 할 수 있다'
+    : cloudState === 'ready' ? '이 기기에 저장되고, 곧 계정에도 저장된다'
+      : '지금은 이 기기에만 저장된다. 내보내기로 따로 간수할 수 있다';
+}
+function snapshot() {
+  const eq = {};
+  SLOTS.forEach((s) => { eq[s] = inv.eq[s] ? inv.eq[s].id : 0; });
+  return {
+    v: 1, at: Date.now(),
+    p: { lv: p.lv, exp: p.exp, hp: Math.max(1, Math.round(p.hp)), mp: Math.round(p.mp), gold: p.gold, cls: p.cls, slots: p.slots, mask: p.mask, potion: p.potion, map: p.map, x: p.x, y: p.y, dir: p.dir, home: p.home },
+    gear: inv.gear.map((g) => [g.id, g.base, g.plus, g.af]), eq: eq, mats: inv.mats, use: inv.use, masks: inv.masks, seen: inv.seen, pin: inv.pin,
+    flags: flags, qa: Q.active, qd: Q.done, qb: Q.bounty || null, best: best, opened: opened, elite: eliteDown, stats: stats, settings: settings, clock: clock, day: dayNo, gid: gearId
+  };
+}
+function wipe(o) { for (const k in o) delete o[k]; }
+function resetState() {
+  [flags, best, opened, eliteDown, Q.active, Q.done, inv.mats, inv.use, inv.seen, p.cds, p.buffs].forEach(wipe);
+  Q.bounty = null; inv.gear.length = 0; inv.masks.length = 0; inv.pin = null; inv.use.herb = 3;
+  SLOTS.forEach((s) => { inv.eq[s] = null; });
+  stats.play = 0; stats.kills = 0; stats.deaths = 0; settings.autoHerb = true;
+  Object.assign(p, { lv: 1, exp: 0, gold: 0, cls: null, slots: [null, null, null, null], mask: null, potion: 'herb', dead: false, combo: 0, parryT: 0, home: 'solme', dir: 'down' });
+  clock = 8.2; dayNo = 1; gearId = 0;
+  inv.eq.w = makeGear('club0', false); inv.eq.c = makeGear('c0', false);
+  inv.gear.push(inv.eq.w, inv.eq.c); inv.seen.club0 = 1; inv.seen.c0 = 1;
+  refreshLook(); recalc(); p.hp = p.mhp; p.mp = p.mmp;
+}
+function applySave(s) {
+  resetState();
+  inv.gear.length = 0; wipe(inv.seen);
+  Object.assign(p, { lv: s.p.lv, exp: s.p.exp, gold: s.p.gold, cls: s.p.cls, slots: s.p.slots, mask: s.p.mask, potion: USES[s.p.potion] ? s.p.potion : 'herb', home: s.p.home || 'solme', dir: s.p.dir || 'down' });
+  const byId = {};
+  (s.gear || []).forEach((g) => { if (!ITEMS[g[1]]) return; const it = { id: g[0], base: g[1], plus: g[2], af: g[3] || [] }; inv.gear.push(it); byId[it.id] = it; });
+  SLOTS.forEach((sl) => { inv.eq[sl] = byId[s.eq[sl]] || null; });
+  if (!inv.eq.w) { inv.eq.w = makeGear('club0', false); inv.gear.push(inv.eq.w); }
+  Object.assign(inv.mats, s.mats); Object.assign(inv.use, s.use); Object.assign(inv.seen, s.seen);
+  (s.masks || []).forEach((m) => { if (MASKS[m]) inv.masks.push(m); });
+  if (p.mask && !MASKS[p.mask]) p.mask = null;
+  inv.pin = s.pin == null ? null : s.pin;
+  Object.assign(flags, s.flags); Object.assign(Q.active, s.qa); Object.assign(Q.done, s.qd); Q.bounty = s.qb || null;
+  for (const k in Q.active) if (!QUESTS[k]) delete Q.active[k];
+  Object.assign(best, s.best); Object.assign(opened, s.opened); Object.assign(eliteDown, s.elite); Object.assign(stats, s.stats); Object.assign(settings, s.settings);
+  clock = s.clock || 8; dayNo = s.day || 1; gearId = Math.max(s.gid || 0, gearId, inv.gear.reduce((m, g) => Math.max(m, g.id), 0));
+  p.slots = p.slots.map((id) => (id && SKILLS[id] ? id : null));
+  refreshLook(); recalc();
+  p.hp = clamp(s.p.hp, 1, p.mhp); p.mp = clamp(s.p.mp, 0, p.mmp);
+  let map = MAPDEFS[s.p.map] ? s.p.map : 'solme', x = s.p.x, y = s.p.y;
+  if (MAPDEFS[map].boss) { const pt = MAPDEFS[map].portals[0]; map = pt.to; x = pt.tx; y = pt.ty; }          // 지킴이 방에서 끈 판은 문 앞에서 잇는다
+  loadMap(map, x, y, p.dir);
+  if (solid[K(x, y)]) { const st = MAPDEFS[map].start; place(p, st[0], st[1]); }
+}
+function readLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+function pushCloud(s) {
+  if (!cloudDoc || cloudBusy) return;
+  cloudBusy = true; lastCloud = Date.now();
+  cloudDoc.set({ at: s.at, lv: s.p.lv, json: JSON.stringify(s) }).then(() => { cloudBusy = false; cloudState = 'ok'; }, (e) => {
+    cloudBusy = false; cloudState = 'local';
+    if (e && (e.code === 'invalid_argument' || e.code === 'revoked' || e.code === 'not_granted')) cloudDoc = null;
+  });
+}
+function saveGame(cloud) {
+  if (titleOpen || !CUR || p.dead) return;
+  const s = snapshot();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* 이 기기에 못 쓰면 계정 저장에 기댄다 */ }
+  if (cloud || Date.now() - lastCloud > 90000) pushCloud(s);
+}
+function saveSoon() { saveT = 19500; }
+function wipeSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 지울 것이 없다 */ }
+  if (cloudDoc) cloudDoc.delete().catch(() => {});
+}
+async function initCloud() {
+  try {
+    if (!window.claude || !window.claude.use) return null;
+    const got = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!got[0] || !got[1]) return null;
+    const uid = await got[1].id();
+    if (!uid) return null;
+    cloudDoc = got[0].doc('data/users/' + uid + '/save');
+    cloudState = 'ready';
+    const snap = await cloudDoc.get();
+    if (snap.exists) { cloudState = 'ok'; return JSON.parse(snap.data().json); }
+  } catch (e) { cloudState = 'local'; }
+  return null;
+}
+function exportSave() {
+  try { return btoa(unescape(encodeURIComponent(JSON.stringify(snapshot())))); } catch (e) { return ''; }
+}
+function importSave(txt) {
+  try {
+    const s = JSON.parse(decodeURIComponent(escape(atob(String(txt).trim()))));
+    if (!s || s.v !== 1 || !s.p) return false;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    if (cloudDoc) pushCloud(s);
+    setTimeout(() => location.reload(), 900);
+    return true;
+  } catch (e) { return false; }
+}
