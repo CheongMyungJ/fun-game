@@ -187,7 +187,7 @@ function npcTalk(n) {
     const q = QUESTS[qid];
     if (qReady(qid) && q.back === id) {
       if (q.choice) {          // 설화: 끝에서 고른다
-        choose(name, q.choice.ask, q.choice.opts.map((o, i) => ({ t: o.t, f: () => { flags['tale_' + q.tale] = i ? 'b' : 'a'; say(name, o.lines, () => { qFinish(qid, o.reward); log('설화 조각을 얻었다 · ' + q.name.slice(5) + ' (' + taleCount() + '/' + TALES.length + ')', 'g2'); }); } })));
+        choose(name, q.choice.ask, q.choice.opts.map((o, i) => ({ t: o.t, f: () => { flags['tale_' + q.tale] = i ? 'b' : 'a'; say(name, o.lines, () => { qFinish(qid, o.reward); log('설화 조각을 얻었다 · ' + q.name.slice(5) + ' (' + taleCount() + '/' + TALES.length + ')', 'g2'); taleFlag(); }); } })));
         return;
       }
       say(name, q.done, () => qFinish(qid)); return;

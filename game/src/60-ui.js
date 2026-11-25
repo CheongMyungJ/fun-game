@@ -69,13 +69,13 @@ function hud() {
   el.xp.style.width = (p.lv >= LV_MAX ? 100 : p.exp / need * 100) + '%';
   el.gold.textContent = p.gold;
   el.potN.textContent = inv.use[p.potion] || 0;
-  const sig = p.slots.join(',') + '|' + p.potion;
+  const sig = p.slots.join(',') + '|' + p.potion + '|' + (p.mask || '');
   if (sig !== slotSig) {
     slotSig = sig;
     slotBtns.forEach((b, i) => {
       const id = p.slots[i], c = b.querySelector('canvas');
       b.classList.toggle('empty', !id);
-      if (id) drawIcon(c, SPR.skill[id], 2); else { c.width = c.height = 1; }
+      if (id) drawIcon(c, id === 'stone' && p.mask && MASK_SKILL[p.mask] ? SPR.mask[p.mask] : SPR.skill[id], 2); else { c.width = c.height = 1; }
     });
     drawIcon(potCan, USES[p.potion].ico(), p.potion === 'herb' ? 2 : 3);
   }
@@ -85,7 +85,7 @@ function slotsUpdate() {
   slotBtns.forEach((b, i) => {
     const id = p.slots[i];
     if (!id) return;
-    const s = SKILLS[id], f = ((p.cds[id] || 0) / s.cd).toFixed(2), off = p.mp < s.mp;
+    const s = skillOf(id), f = Math.min(1, (p.cds[id] || 0) / s.cd).toFixed(2), off = p.mp < s.mp;
     if (b._cd !== f) { b._cd = f; b.style.setProperty('--cd', f); }
     if (b._off !== off) { b._off = off; b.classList.toggle('off', off); }
   });
@@ -172,7 +172,7 @@ function rowsBag() {
   if (!list.length) rows.push({ title: '이 자리에 넣을 장비가 아직 없다', dis: true });
   list.forEach((it) => {
     const b = ITEMS[it.base], on = !!slotOf(it), no = on ? '' : canWear(it), fixed = on && (b.slot === 'w' || b.slot === 'c');
-    rows.push({ ico: gearIco(it), g: b.g, title: gearName(it), sub: GRADES[b.g].n + ' · ' + b.lv + '레벨 · ' + statText(it) + (b.set ? ' · ' + SETS[b.set].name : ''),
+    rows.push({ ico: gearIco(it), g: b.g, title: gearName(it), sub: GRADES[b.g].n + ' · ' + b.lv + '레벨 · ' + statText(it) + (b.set ? ' · ' + SETS[b.set].name + ' (' + SETS[b.set].txt.join(' / ') + ')' : ''),
       acts: [{ label: no || (on ? (fixed ? '착용 중' : '벗기') : '착용'), dis: !!no || fixed, act: () => equip(it) }], on: on });
   });
   rows.push({ sec: '먹을 것 · 누르면 빠른 칸에 올린다' });
@@ -200,7 +200,7 @@ function rowsSkills() {
 function rowsMasks() {
   const rows = [];
   if (!inv.masks.length) rows.push({ text: '아직 탈이 없다. 지킴이의 탈을 벗기거나, 요괴가 아주 드물게 떨어뜨린다.' });
-  inv.masks.forEach((id) => { const M = MASKS[id]; rows.push({ ico: SPR.mask[id], g: M.g, title: M.name, sub: M.desc, acts: [{ label: p.mask === id ? '벗기' : '쓰기', act: () => wearMask(id) }], on: p.mask === id }); });
+  inv.masks.forEach((id) => { const M = MASKS[id]; rows.push({ ico: SPR.mask[id], g: M.g, title: M.name, sub: M.desc + (MASK_SKILL[id] ? ' 쓰고 있는 동안 돌팔매 자리가 「' + MASK_SKILL[id].name + '」로 바뀐다: ' + MASK_SKILL[id].desc : ''), acts: [{ label: p.mask === id ? '벗기' : '쓰기', act: () => wearMask(id) }], on: p.mask === id }); });
   rows.push({ text: '모은 탈 ' + inv.masks.length + '/' + Object.keys(MASKS).length + ' · 탈은 장비와 따로 하나만 쓴다.' });
   return rows.concat(rowsPals());
 }
@@ -259,8 +259,8 @@ function rowsShop(id, tab) {
     RECIPES.forEach((r, i) => {
       if (r.at !== id) return;
       const base = resolveBase(r.base); if (!base) return;
-      const b = ITEMS[base], ok = Object.keys(r.need).every((k) => (inv.mats[k] || 0) >= r.need[k]) && p.gold >= r.gold && inv.gear.length < BAG_MAX;
-      rows.push({ ico: gearIco(base), g: b.g, title: b.name, sub: b.lv + '레벨 · ' + statText({ base: base, plus: 0, af: [] }) + ' · ' + Object.keys(r.need).map((k) => MATS[k].name + ' ' + (inv.mats[k] || 0) + '/' + r.need[k]).join(', ') + (r.gold ? ' · ' + r.gold + '닢' : ''),
+      const b = ITEMS[base], ok = Object.keys(r.need).every((k) => (inv.mats[k] || 0) >= r.need[k]) && p.gold >= r.gold && inv.gear.length < BAG_MAX && (!r.cond || r.cond());
+      rows.push({ ico: gearIco(base), g: b.g, title: b.name, sub: b.lv + '레벨 · ' + statText({ base: base, plus: 0, af: [] }) + ' · ' + Object.keys(r.need).map((k) => MATS[k].name + ' ' + (inv.mats[k] || 0) + '/' + r.need[k]).join(', ') + (r.gold ? ' · ' + r.gold + '닢' : '') + (r.cond && !r.cond() ? ' · ' + r.condTxt : ''),
         acts: [{ label: inv.pin === i ? '찜 풀기' : '찜', act: () => { inv.pin = inv.pin === i ? null : i; } }, { label: '만들기', dis: !ok, act: () => { for (const k in r.need) inv.mats[k] -= r.need[k]; p.gold -= r.gold; Snd.sfx('forge'); giveGear(makeGear(base, true), '만들었다'); } }], on: inv.pin === i });
     });
     if (!rows.length) rows.push({ text: '여기서는 만들 수 있는 것이 없다.' });

@@ -60,7 +60,7 @@ function recalc() {
   const st = { atk: 0, hp: 0, mp: 0, crit: 0, def: 0, spd: 0, mv: 0, light: 0 }, sets = {};
   const add = (s) => { for (const k in s) if (st[k] != null) st[k] += s[k]; };
   SLOTS.forEach((sl) => { const it = inv.eq[sl]; if (!it) return; add(gearStats(it)); const b = ITEMS[it.base]; if (b.set) sets[b.set] = (sets[b.set] || 0) + 1; });
-  for (const k in sets) { if (sets[k] >= 2) add(SETS[k][2]); if (sets[k] >= 3) add(SETS[k][3]); }
+  for (const k in sets) { if (sets[k] >= 2) add(SETS[k][2]); if (sets[k] >= 3) add(SETS[k][3]); if (sets[k] >= 5 && SETS[k][5]) add(SETS[k][5]); }
   if (p.mask) add(MASKS[p.mask].st);
   let full = 0;
   for (const k in best) if (best[k] >= BEST_TIERS[2]) full++;
@@ -426,7 +426,7 @@ function learnNew() {
 function useSkill(i) {
   const id = p.slots[i];
   if (!id || p.dead || busy() || fade.mode) return;
-  const s = SKILLS[id];
+  const s = skillOf(id);
   if (!knows(id)) return;
   if (p.cds[id] > 0) return;
   if (p.mp < s.mp) { log('기력이 모자라다.', 'warn'); Snd.sfx('no'); return; }
