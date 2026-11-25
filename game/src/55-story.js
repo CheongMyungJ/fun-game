@@ -91,7 +91,7 @@ const QUESTS = {
 };
 const QUEST_ORDER = Object.keys(QUESTS);
 
-function setFlag(name) { if (flags[name]) return; flags[name] = 1; storyEvent('flag', name); }
+function setFlag(name) { if (flags[name]) return; flags[name] = 1; if (/^shard\d+$/.test(name)) Snd.jingle('shard'); storyEvent('flag', name); }
 function qAvail(id) { const q = QUESTS[id]; return !Q.active[id] && !Q.done[id] && (!q.after || Q.done[q.after]); }
 function qReady(id) { const st = Q.active[id]; return !!st && st.step >= QUESTS[id].steps.length; }
 function stepMet(step, st) {
@@ -130,7 +130,7 @@ function qFinish(id, rw) {
     if (s.use) inv.use[s.have] = Math.max(0, (inv.use[s.have] || 0) - s.n);
     else if (q.take) inv.mats[s.have] = Math.max(0, (inv.mats[s.have] || 0) - s.n);
   });
-  log('의뢰를 마쳤다 · ' + q.name, 'sys'); Snd.sfx('level');
+  log('의뢰를 마쳤다 · ' + q.name, 'sys'); Snd.jingle('quest');
   if (r.gold) { p.gold += r.gold; log('엽전 ' + r.gold + '닢을 받았다.', 'loot'); }
   for (const k in r.use || {}) giveUse(k, r.use[k]);
   for (const k in r.mats || {}) giveMat(k, r.mats[k]);
@@ -182,8 +182,10 @@ function questMark(npc) {
 }
 
 /* ----- 말 걸기 ----- */
+let talkId = '';
 function npcTalk(n) {
   const id = n.id, name = n.name;
+  talkId = id;
   n.dir = 'down';
   for (const qid in Q.active) {          // 마친 의뢰 돌려주기
     const q = QUESTS[qid];
@@ -254,7 +256,7 @@ function rematch(n, mob) {
     npcs.splice(npcs.indexOf(n), 1);
     const m = makeMob(mob, B.x, B.y, null);
     m.aggro = true; m.bt = 2000; m.busy = 0; m.spr = SPR[mob + 'Free']; m.name = NPCS[mob + 'N'].name;
-    Snd.setMood('boss');
+    Snd.setMood(CUR.music);
   } }, { t: '다음에', f: null }]);
 }
 function chooseClass(paid) {
@@ -282,7 +284,7 @@ function pickClass(k, paid) {
 /* ----- 지킴이의 탈이 벗겨지는 장면 ----- */
 function bossScene(id, again, x, y) {
   const B = CUR.boss, npcId = id + 'N', def = NPCS[npcId];
-  const stand = () => { if (!occ.get(K(B.x, B.y))) npcs.push(ent({ kind: 'npc', id: npcId, name: def.name, spr: SPR[def.spr], x: B.x, y: B.y, home: null, roam: 0, think: 0 })); Snd.setMood(CUR.cave ? 'cave' : isNight() ? 'night' : 'field'); };
+  const stand = () => { if (!occ.get(K(B.x, B.y))) npcs.push(ent({ kind: 'npc', id: npcId, name: def.name, spr: SPR[def.spr], x: B.x, y: B.y, home: null, roam: 0, think: 0 })); Snd.setMood(moodNow()); };
   if (again) { say(def.name, [BOSSTXT[id].again], stand); return; }
   if (BOSSTXT[id].after) { say('', BOSSTXT[id].scene, () => { flags[B.flag] = 1; BOSSTXT[id].after(stand); storyEvent('flag', B.flag); saveSoon(); }); return; }
   say('', BOSSTXT[id].scene, () => { giveMask(id); stand(); storyEvent('flag', B.flag); saveSoon(); });

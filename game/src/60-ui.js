@@ -236,6 +236,8 @@ function rowsBest() {
 function rowsSettings() {
   return [
     { title: '소리', sub: Snd.isMuted() ? '꺼짐' : '켜짐', acts: [{ label: Snd.isMuted() ? '켜기' : '끄기', act: () => { Snd.toggle(); sndLabel(); } }] },
+    { title: '가락 크기 · ' + Math.round(Snd.vol('mus') * 100) + '%', sub: '배경 가락의 크기', acts: [['끔', 0], ['작게', 0.4], ['보통', 0.7], ['크게', 1]].map((q) => ({ label: q[0], dis: Math.abs(Snd.vol('mus') - q[1]) < 0.01, act: () => Snd.setVol('mus', q[1]) })) },
+    { title: '효과음 크기 · ' + Math.round(Snd.vol('sfx') * 100) + '%', sub: '치고 맞고 줍는 소리의 크기', acts: [['끔', 0], ['작게', 0.4], ['보통', 0.7], ['크게', 1]].map((q) => ({ label: q[0], dis: Math.abs(Snd.vol('sfx') - q[1]) < 0.01, act: () => { Snd.setVol('sfx', q[1]); Snd.sfx('coin'); } })) },
     { title: '위태로울 때 알아서 먹기', sub: '체력이 삼분의 일 아래로 떨어지면 빠른 칸의 것을 먹는다', acts: [{ label: settings.autoHerb ? '끄기' : '켜기', act: () => { settings.autoHerb = !settings.autoHerb; } }], on: settings.autoHerb },
     { title: '맵기 · ' + diff().n, sub: ['요괴가 덜 아프게 치고 덜 버틴다', '알맞게 맞춘 세기', '요괴가 더 아프게 치고 더 버틴다. 경험과 떨어뜨리는 것이 조금 는다'][settings.diff], acts: DIFF.map((d, i) => ({ label: d.n, dis: settings.diff === i, act: () => { settings.diff = i; saveSoon(); } })) },
     { title: '지금 저장', sub: cloudNote(), acts: [{ label: '저장', act: () => { saveGame(true); win.note = '저장했다.'; } }] },

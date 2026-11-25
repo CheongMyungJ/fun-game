@@ -92,7 +92,7 @@ function region(R) {
     nodes: F.nodes, chests: F.chest ? [{ id: f1, x: F.chest[0], y: F.chest[1], gold: lv * 40, mats: { stone: 10 }, gear: aid + 'a' }] : [], looks: {} }, T);
   MAPDEFS[f2] = Object.assign({ id: f2, name: R.arena, region: R.sub, zodiac: R.zodiac, rows: genArena(R.wall || 'R', R.pillar || 'R'), start: [10, 12],
     portals: [9, 10, 11].map((x) => ({ x: x, y: 14, to: f1, tx: F.gateA[0], ty: F.gateA[1], dir: OPP[F.gateDir] })),
-    npcs: [], spawns: [], boss: { mob: B.id, x: 10, y: 4, flag: B.id + '_freed' }, looks: {} }, T, { music: 'boss' });
+    npcs: [], spawns: [], boss: { mob: B.id, x: 10, y: 4, flag: B.id + '_freed' }, looks: {} }, T, { music: n >= 7 ? 'boss2' : 'boss', calm: T.music });
   const P = MAPDEFS[from.map];
   P.rows[from.y] = P.rows[from.y].slice(0, from.x) + ':' + P.rows[from.y].slice(from.x + 1);
   P.portals.push({ x: from.x, y: from.y, to: f1, tx: F.inA[0], ty: F.inA[1], dir: 'right', need: 'shard' + (n - 1), deny: R.deny });

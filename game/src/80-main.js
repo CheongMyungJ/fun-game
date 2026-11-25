@@ -150,6 +150,7 @@ window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resi
     note.textContent = cloudNote() + '.';
   };
   show();
+  Snd.setMood('title');
   cont.addEventListener('click', () => { Snd.resume(); startGame(save); });
   fresh.addEventListener('click', () => {
     if (save && !sure) { sure = true; fresh.textContent = '정말 새로 시작 · 지금 진행은 지워진다'; return; }

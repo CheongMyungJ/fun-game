@@ -176,7 +176,7 @@ MAPDEFS.gotgan3 = {
 };
 
 MAPDEFS.nureong1 = {
-  name: '누렁들', region: '소의 고을', music: 'field', grass: GRASS.autumn, zodiac: 1,
+  name: '누렁들', region: '소의 고을', music: 'nureong', grass: GRASS.autumn, zodiac: 1,
   rows: [
     'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
     'TTtT....t.....TT........t......TTTT...:..tTTT',
@@ -227,7 +227,7 @@ MAPDEFS.nureong1 = {
 };
 
 MAPDEFS.nureong2 = {
-  name: '누렁이의 논', region: '소의 고을', music: 'boss', grass: GRASS.autumn, zodiac: 1,
+  name: '누렁이의 논', region: '소의 고을', music: 'boss', calm: 'nureong', grass: GRASS.autumn, zodiac: 1,
   rows: [
     'TTTTTTTTTTTTTTTTTTTTT',
     'TFFFFFFFFFFFFFFFFFFFT',

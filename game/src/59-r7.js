@@ -2,7 +2,7 @@
 
 region({
   n: 7, id: 'bar', lv: 38, zodiac: 6, name: '바람벌', sub: '말의 고을', arena: '천마의 언덕',
-  theme: { grass: { base: '#c2b06a', dark: '#ad9b58', light: '#e0d08c', deep: '#8a7a40' }, weather: 'wind', music: 'wind' },
+  theme: { grass: { base: '#c2b06a', dark: '#ad9b58', light: '#e0d08c', deep: '#8a7a40' }, weather: 'wind', music: 'bar' },
   field: { type: 'plain', seed: 7407, village: 's', gate: 'n', water: 'none', patch: '"', dense: 0.12, leafy: 0.2 }, wall: 'F', pillar: 'K',
   prev: ['chief6', 'm6e'],
   deny: '늪 끝의 길이 안개에 잠겨 있다. 업이 돌아와야 길이 보이겠다.', gateDeny: '언덕 위에서 말발굽 소리가 천둥처럼 울린다. 역참지기가 아직은 오르지 말라고 했다.',
@@ -47,7 +47,7 @@ region({
 
 region({
   n: 8, id: 'gum', lv: 43, zodiac: 7, name: '구름재', sub: '양의 고을', arena: '구름 위 풀밭',
-  theme: { grass: GRASS.snow, water: WATER.ice, snow: true, weather: 'snow', music: 'snow' },
+  theme: { grass: GRASS.snow, water: WATER.ice, snow: true, weather: 'snow', music: 'gum' },
   field: { type: 'climb', seed: 8508, village: 'n', gate: 's', water: 'river', dense: 0.3, leafy: 0.2 }, wall: 'R', pillar: 'P',
   prev: ['chief7', 'm7e'],
   deny: '고갯길에 눈보라가 친다. 길잡이 없이는 넘을 수 없다.', gateDeny: '구름 위에서 방울 소리가 들린다. 목동이 아직은 오르지 말라고 했다.',
@@ -90,7 +90,7 @@ region({
 
 region({
   n: 9, id: 'jae', lv: 48, zodiac: 8, name: '재주골', sub: '원숭이의 고을', arena: '재주꾼의 놀이판',
-  theme: { grass: { base: '#9a9a52', dark: '#868644', light: '#bdbd6c', deep: '#5f5f30' }, leaf: 'autumn', weather: 'leaf', music: 'day' },
+  theme: { grass: { base: '#9a9a52', dark: '#868644', light: '#bdbd6c', deep: '#5f5f30' }, leaf: 'autumn', weather: 'leaf', music: 'jae' },
   field: { type: 'groves', seed: 9609, village: 's', gate: 'n', water: 'river', dense: 0.25, leafy: 0.9 }, wall: 't', pillar: 'O',
   prev: ['chief8', 'm8e'],
   deny: '내리막길이 눈에 덮여 있다. 눈이 그쳐야 내려갈 수 있겠다.', gateDeny: '숲 안쪽에서 꽹과리 소리와 웃음소리가 난다. 광대패 꼭두쇠가 아직은 가지 말라고 했다.',

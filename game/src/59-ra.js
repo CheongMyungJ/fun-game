@@ -2,7 +2,7 @@
 
 region({
   n: 10, id: 'sae', lv: 53, zodiac: 9, name: '새벽재', sub: '닭의 고을', arena: '홰나무 꼭대기',
-  theme: { grass: { base: '#b89a7a', dark: '#a3876a', light: '#dcc2a0', deep: '#7a624a' }, tint: 'rgba(255,140,90,.12)', shade: 0.16, weather: 'wind', music: 'dawn' },
+  theme: { grass: { base: '#b89a7a', dark: '#a3876a', light: '#dcc2a0', deep: '#7a624a' }, tint: 'rgba(255,140,90,.12)', shade: 0.16, weather: 'wind', music: 'sae' },
   field: { type: 'ridge', seed: 10710, village: 'n', gate: 's', water: 'none', patch: ';', dense: 0.3, leafy: 0.3 }, wall: 'R', pillar: 'S',
   prev: ['chief9', 'm9e'],
   deny: '숲 끝의 길을 잔나비 떼가 막고 깔깔댄다. 재주꾼이 돌아와야 비켜 주겠다.', gateDeny: '홰나무 위가 조용하다. 닭이 울지 않는다. 종지기가 아직은 오르지 말라고 했다.',
@@ -44,7 +44,7 @@ region({
 
 region({
   n: 11, id: 'kka', lv: 58, zodiac: 10, name: '까막나루', sub: '개의 고을', arena: '저승길 나루터',
-  theme: { grass: { base: '#5f7a72', dark: '#4f6a62', light: '#86a69a', deep: '#3a524c' }, water: { base: '#2f4a5e', dark: '#243a4c', light: '#5f8fa0', foam: '#4a7080' }, shade: 0.5, tint: 'rgba(30,40,80,.14)', weather: 'fog', music: 'night' },
+  theme: { grass: { base: '#5f7a72', dark: '#4f6a62', light: '#86a69a', deep: '#3a524c' }, water: { base: '#2f4a5e', dark: '#243a4c', light: '#5f8fa0', foam: '#4a7080' }, shade: 0.5, tint: 'rgba(30,40,80,.14)', weather: 'fog', music: 'kka' },
   field: { type: 'harbor', seed: 11811, village: 's', gate: 'n', water: 'river', dense: 0.5, leafy: 0.4 }, wall: 'R', pillar: 'L',
   prev: ['chief10', 'm10e'],
   deny: '고개 아래가 칠흑 같다. 날이 밝아야 내려갈 수 있겠다.', gateDeny: '나루터에서 개 짖는 소리가 끊이지 않는다. 뱃사공이 아직은 가지 말라고 했다.',
@@ -95,7 +95,7 @@ region({
 
 region({
   n: 12, id: 'bok', lv: 63, zodiac: 11, name: '복고개', sub: '돼지의 고을', arena: '복돼지의 곳간',
-  theme: { grass: { base: '#a8b060', dark: '#939a50', light: '#c9d07a', deep: '#6f7638' }, tint: 'rgba(255,180,80,.08)', weather: 'firefly', music: 'market' },
+  theme: { grass: { base: '#a8b060', dark: '#939a50', light: '#c9d07a', deep: '#6f7638' }, tint: 'rgba(255,180,80,.08)', weather: 'firefly', music: 'bok' },
   field: { type: 'town', seed: 12912, village: 'n', gate: 's', water: 'lake', patch: '%', dense: 0.15, leafy: 0.6 }, wall: 'O', pillar: 'K',
   prev: ['chief11', 'm11e'],
   deny: '강 건너 길에 귀신이 줄을 서 있다. 삽살개가 짖어야 비키겠다.', gateDeny: '곳간에서 꿀꿀대는 소리와 엽전 쏟아지는 소리가 난다. 장터 행수가 아직은 가지 말라고 했다.',

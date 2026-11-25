@@ -1,7 +1,7 @@
 /* 해무리뎐 · 지도 2: 범바위골(범의 고을), 도깨비 굴(들어갈 때마다 바뀌는 끝없는 굴) */
 
 MAPDEFS.beom1 = {
-  name: '범바위골 사냥막', region: '범의 고을', music: 'snow', grass: GRASS.snow, water: WATER.ice, snow: true, zodiac: 2,
+  name: '범바위골 사냥막', region: '범의 고을', music: 'beom', grass: GRASS.snow, water: WATER.ice, snow: true, zodiac: 2,
   rows: [
     'TTTTTTTTTTTTTTTTTTTT:TTTTTTTTTTTTTTTTTTTTTTT',
     'TTtTTT..TTT...TtT...:...TTtT....TTT..TTTtTTT',
@@ -50,7 +50,7 @@ MAPDEFS.beom1 = {
 };
 
 MAPDEFS.beom2 = {
-  name: '범바위골 깊은 숲', region: '범의 고을', music: 'snow', grass: GRASS.snow, water: WATER.ice, snow: true, shade: 0.34, zodiac: 2,
+  name: '범바위골 깊은 숲', region: '범의 고을', music: 'beom', grass: GRASS.snow, water: WATER.ice, snow: true, shade: 0.34, zodiac: 2,
   rows: [
     'TTTTTTTTTTTTTTTTTTT:TTTTTTTTTTTTTTTTTTTT',
     'TTTTTtTTTT...TTT...:...TTTTT....TTTTTTTT',
@@ -98,7 +98,7 @@ MAPDEFS.beom2 = {
 };
 
 MAPDEFS.beom3 = {
-  name: '범바위', region: '범의 고을', music: 'boss', grass: GRASS.snow, snow: true, zodiac: 2,
+  name: '범바위', region: '범의 고을', music: 'boss', calm: 'beom', grass: GRASS.snow, snow: true, zodiac: 2,
   rows: [
     'TTTTTTTTTTTTTTTTTTTTT',
     'TRRRRRRRRRRRRRRRRRRRT',
@@ -213,7 +213,7 @@ function genDeep(floor, seed) {
   if (big) spawns.push([DEEP_ELITE[(floor / 5 - 1) % DEEP_ELITE.length], [st[0] - 2, st[1] - 2, st[0] + 2, st[1] + 2], 1, 1e12]);
   const L = 3 + floor, cache = {};
   return {
-    id: 'deep', name: '도깨비 굴 ' + floor + '켜', region: '깊이를 모르는 굴', music: 'cave', cave: true, dark: 0.84, deep: true,
+    id: 'deep', name: '도깨비 굴 ' + floor + '켜', region: '깊이를 모르는 굴', music: 'deep', cave: true, dark: 0.84, deep: true,
     rows: g.map((row) => row.join('')), start: start,
     portals: [{ x: lad[0], y: lad[1], to: 'solme', tx: 22, ty: 27, dir: 'up', deco: 'ladder' }, { x: st[0], y: st[1], deep: 'down', deco: 'trapdoor', lock: deepLock }],
     npcs: [], spawns: spawns, chests: chests, looks: {},

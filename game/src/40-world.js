@@ -303,9 +303,23 @@ function loadMap(id, x, y, dir) {
   hudDirty = true;
 }
 function moodNow() {
-  if (CUR.music === 'day') return isNight() ? 'night' : 'day';
-  if (CUR.music === 'field' || CUR.music === 'snow') return isNight() ? 'night' : CUR.music;
-  return CUR.music;
+  if (titleOpen || !CUR) return 'title';
+  if (ssi.on || yut.on || gig.mem) return 'mini';
+  if (dlg.open && talkId.indexOf('t_') === 0) return 'tale';          // 옛이야기를 듣는 동안
+  const m = CUR.music;
+  if (CUR.boss) return mobs.some((q) => q.def.boss) ? m : CUR.id === 'yeol' && flags.ending ? 'ending' : CUR.calm || (CUR.cave ? 'cave' : 'night');          // 지킴이가 물러나면 고을의 여느 가락으로
+  if (m === 'day') return isNight() ? 'solme_night' : fest() && dayNo > TERM_LEN && (dayNo - 1) % TERM_LEN === 0 ? 'fest' : 'solme';          // 명절 첫날 낮에는 풍물
+  if ((m === 'nureong' || m === 'beom') && isNight()) return 'night';
+  return m;
+}
+/* 가락은 반 숨마다 살핀다: 놀이판, 지킴이, 싸움의 열기 */
+let musT = 0;
+function musicTick(dt) {
+  musT -= dt;
+  if (musT > 0) return;
+  musT = 500; Snd.setMood(moodNow());
+  const boss = mobs.find((m) => m.def.boss);
+  Snd.setHeat(p.dead ? 0 : boss ? (boss.rage ? 1 : 0.5) : mobs.some((m) => m.aggro && !m.def.peace) ? 1 : 0);
 }
 
 /* 지도 사이 이동: 화면이 잠깐 어두워졌다 밝아진다 */

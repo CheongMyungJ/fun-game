@@ -28,6 +28,7 @@ function newDay() {
   if (f) { log('명절이다 · ' + f.name + '. ' + f.note + ' 주막에서 명절 음식을 나눠 준다.', 'g2'); banner(f.name, '명절'); Snd.sfx('gong'); }
 }
 function sleepToMorning() {
+  Snd.jingle('rest');
   const late = clock > 12;
   clock = 6.2;
   if (late) newDay();

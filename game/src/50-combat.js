@@ -149,7 +149,7 @@ function gainExp(n) {
     recalc(); p.hp = p.mhp; p.mp = p.mmp;
     fx.push({ type: 'levelup', e: p, t: 0, d: 1100 });
     floatText(p.fx * TS + 8, p.fy * TS - 24, '레벨 업!', '#fff3b0', 24);
-    Snd.sfx('level');
+    Snd.jingle('lvl');
     log('레벨이 올랐다! 이제 ' + p.lv + '레벨.', 'sys');
     if (p.lv === BRANCH_LV && p.cls) log('서른 고개를 넘었다. 서낭 할미에게 가면 갈래를 고를 수 있다.', 'g2');
     learnNew();
@@ -261,7 +261,7 @@ function hurtPlayer(raw, d, src) {
   if (p.hp <= 0) {
     p.hp = 0; p.dead = true; p.deadT = 0; stats.deaths++;
     mobs.forEach((x) => { x.aggro = false; });
-    Snd.sfx('die');
+    Snd.sfx('die'); Snd.jingle('lose');
     log('눈앞이 캄캄해진다…', 'warn');
   }
 }
@@ -560,7 +560,7 @@ function bossDown(m) {
   mobs.slice().forEach((o) => { if (o.summoned) { o.summoned = true; removeMob(o); } });
   hazards.length = 0; shots.length = 0;
   flags[B.flag] = 1; flags[B.flag + '_day'] = dayNo;
-  Snd.sfx('level'); shake = 400; shakeAmp = 4;
+  Snd.jingle('win'); shake = 400; shakeAmp = 4;
   later(900, () => bossScene(id, again, m.x, m.y));
 }
 
