@@ -240,6 +240,7 @@ function rowsSettings() {
     { title: '효과음 크기 · ' + Math.round(Snd.vol('sfx') * 100) + '%', sub: '치고 맞고 줍는 소리의 크기', acts: [['끔', 0], ['작게', 0.4], ['보통', 0.7], ['크게', 1]].map((q) => ({ label: q[0], dis: Math.abs(Snd.vol('sfx') - q[1]) < 0.01, act: () => { Snd.setVol('sfx', q[1]); Snd.sfx('coin'); } })) },
     { title: '위태로울 때 알아서 먹기', sub: '체력이 삼분의 일 아래로 떨어지면 빠른 칸의 것을 먹는다', acts: [{ label: settings.autoHerb ? '끄기' : '켜기', act: () => { settings.autoHerb = !settings.autoHerb; } }], on: settings.autoHerb },
     { title: '맵기 · ' + diff().n, sub: ['요괴가 덜 아프게 치고 덜 버틴다', '알맞게 맞춘 세기', '요괴가 더 아프게 치고 더 버틴다. 경험과 떨어뜨리는 것이 조금 는다'][settings.diff], acts: DIFF.map((d, i) => ({ label: d.n, dis: settings.diff === i, act: () => { settings.diff = i; saveSoon(); } })) },
+    { title: '걸음 빠르기 · ' + (PACE[settings.pace] || PACE[1]).n, sub: '길손과 요괴가 함께 느려지거나 빨라진다. 빠르게가 예전 빠르기', acts: PACE.map((d, i) => ({ label: d.n, dis: (settings.pace == null ? 1 : settings.pace) === i, act: () => { settings.pace = i; saveSoon(); } })) },
     { title: '지금 저장', sub: cloudNote(), acts: [{ label: '저장', act: () => { saveGame(true); win.note = '저장했다.'; } }] },
     { title: '저장 내보내기', sub: '긴 글자를 베껴 두었다가 다른 기기에서 가져올 수 있다', acts: [{ label: '보기', act: () => { win.note = 'export'; } }] },
     { title: '저장 가져오기', sub: '내보낸 글자를 붙여 넣는다. 지금 진행은 덮어쓴다', acts: [{ label: '열기', act: () => { win.note = 'import'; } }] },

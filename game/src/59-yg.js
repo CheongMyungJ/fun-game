@@ -272,7 +272,7 @@ function trick(id, G) {
     next(m) {
       m.n = (m.n || 0) + 1;
       if (!m.yg) m.yg = { last: time };
-      return PAT[G.cycle[m.n % G.cycle.length]](m, Math.max(0.58, (m.rage ? 0.75 : 1) * (G.fast ? G.fast(m) : 1)));
+      return PAT[G.cycle[m.n % G.cycle.length]](m, Math.max(0.58, (m.rage ? 0.75 : 1) * (G.fast ? G.fast(m) : 1)) * tgK());
     }
   };
 }

@@ -122,7 +122,7 @@ function spotUse(s) {
   flags[s.fid] = 1; flags[G.key] = done + 1; spotShow(s, true);
   Snd.sfx(G.sfx || 'ok'); burst(s.x * TS + 8, s.y * TS, 0, 0, 14, [G.col || '#ffe9a0', '#ffffff'], 1.1);
   log(G.t + ' ' + (done + 1) + '/' + G.n, 'sys');
-  if (G.timed && done === 0) { gig.t = gig.max = G.timed; gig.tG = G; }
+  if (G.timed && done === 0) { gig.t = gig.max = G.timed * pace(); gig.tG = G; }
   if (G.timed && done + 1 >= G.n) gig.t = 0;
   if (G.ambush && G.k !== 'find') { log(G.ambushLine, 'warn'); summon(G.ambush[0], G.ambush[1], s); }
   if (G.hints && G.hints[done]) say(G.name, [G.hints[done]]);
@@ -196,7 +196,7 @@ function raceFlag() {
   R.o = addObj(SPR.gig.pennant, q[0], q[1], 2, 0);
   R.l = { x: q[0] * TS + 8, y: q[1] * TS, r: 34, glow: '255,220,120', always: true }; lights.push(R.l);
 }
-function raceStart(G) { gig.race = { G: G, i: 0, t: G.time, o: null, l: null }; raceFlag(); Snd.sfx('horn'); log(G.go, 'sys'); }
+function raceStart(G) { gig.race = { G: G, i: 0, t: G.time * pace(), o: null, l: null }; raceFlag(); Snd.sfx('horn'); log(G.go, 'sys'); }
 function raceEnd(win) {
   const R = gig.race, G = R.G;
   R.i = G.pos.length; raceFlag(); gig.race = null;

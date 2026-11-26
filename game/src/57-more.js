@@ -160,7 +160,7 @@ function bossOf(o) {
       o.calls.forEach((c, i) => { if (r < c[0] && !m['c' + i]) { m['c' + i] = 1; summon(c[1], c[2], m); log(c[3], 'warn'); Snd.sfx('gong'); } });
       if (r < o.rageAt && !m.rage) { m.rage = true; log(o.rageLine, 'warn'); Snd.sfx('gong'); }
     },
-    next(m) { m.n = (m.n || 0) + 1; return PAT[o.cycle[m.n % o.cycle.length]](m, m.rage ? 0.75 : 1); }
+    next(m) { m.n = (m.n || 0) + 1; return PAT[o.cycle[m.n % o.cycle.length]](m, (m.rage ? 0.75 : 1) * tgK()); }
   };
 }
 BOSS.tiger = bossOf({

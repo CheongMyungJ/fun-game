@@ -193,7 +193,7 @@ function killMob(m) {
   fx.push({ type: 'puff', x: cx, y: cy - 2, t: 0, d: 340 });
   burst(cx, cy - 2, 0, 0, def.big ? 24 : 12, def.col, 1.1);
   Snd.sfx('kill');
-  if (def.ai === 'boom') { const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([m.x + dx, m.y + dy]); telegraph(t, 900, Math.round(ri(def.atk[0], def.atk[1]) * 1.2)); }
+  if (def.ai === 'boom') { const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([m.x + dx, m.y + dy]); telegraph(t, Math.round(900 * tgK()), Math.round(ri(def.atk[0], def.atk[1]) * 1.2)); }
   if (def.catch) { log(eul(def.name) + ' 붙잡았다.', 'loot'); if (def.exp) gainExp(def.exp); storyEvent('kill', m.type); return; }
   if (m.summoned) return;
   stats.kills++;
@@ -498,7 +498,7 @@ const BOSS = {
     },
     next(m) {
       m.n = (m.n || 0) + 1;
-      const fast = m.rage ? 0.75 : 1;
+      const fast = (m.rage ? 0.75 : 1) * tgK();
       if (m.n % 3 === 0) {          // 곧게 내달리기
         facePlayer(m);
         const L = lineTiles(m, m.dir, 10, false);
@@ -521,7 +521,7 @@ const BOSS = {
     },
     next(m, r, d) {
       m.n = (m.n || 0) + 1;
-      const fast = m.rage ? 0.75 : 1;
+      const fast = (m.rage ? 0.75 : 1) * tgK();
       if (m.n % 3 === 1) {          // 들이받기: 세 줄 너비
         facePlayer(m);
         const L = lineTiles(m, m.dir, 12, true);

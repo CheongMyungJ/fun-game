@@ -20,7 +20,11 @@ const inv = { gear: [], mats: {}, use: { herb: 3 }, eq: { w: null, h: null, c: n
 const opened = {};
 const eliteDown = {};
 const stats = { play: 0, kills: 0, deaths: 0 };
-const settings = { autoHerb: true, diff: 1 };
+const settings = { autoHerb: true, diff: 1, pace: 1 };
+/* 걸음 빠르기: 길손이든 요괴든 한 칸 딛는 데 걸리는 시간에 곱한다. 맨 끝이 예전 빠르기 */
+const PACE = [{ n: '느긋하게', k: 1.36 }, { n: '보통', k: 1.18 }, { n: '빠르게', k: 1 }];
+const pace = () => (PACE[settings.pace] || PACE[1]).k;
+const tgK = () => 1 + (pace() - 1) * 0.7;          // 걸음이 느려진 만큼 요괴의 예고와 지킴이 수법도 조금 느긋하게
 /* 맵기: 받는 피해, 요괴 체력, 얻는 것 */
 const DIFF = [{ n: '순한맛', hurt: 0.7, hp: 0.85, gain: 1 }, { n: '보통', hurt: 1, hp: 1, gain: 1 }, { n: '매운맛', hurt: 1.35, hp: 1.3, gain: 1.2 }];
 const diff = () => DIFF[settings.diff] || DIFF[1];
@@ -209,7 +213,7 @@ function startMove(e, dir, dur) {
   if (blocked(nx, ny, e)) return false;
   occ.delete(K(e.x, e.y));
   e.sx = e.x; e.sy = e.y; e.x = nx; e.y = ny; occ.set(K(nx, ny), e);
-  e.moving = true; e.mt = 0; e.md = dur;
+  e.moving = true; e.mt = 0; e.md = Math.round(dur * pace());
   return true;
 }
 function tickMove(e, dt) {
@@ -383,7 +387,7 @@ function updateMob(m, dt) {
       facePlayer(m); m.cd = def.atkCd; m.atkT = 300; m.atkDir = m.dir;
       const v = DIRS[m.dir], tiles = [];
       for (let i = -1; i <= 1; i++) for (let j = 1; j <= 2; j++) tiles.push([m.x + v[0] * j + (v[0] ? 0 : i), m.y + v[1] * j + (v[1] ? 0 : i)]);
-      telegraph(tiles, 780, mobRoll(m));
+      telegraph(tiles, Math.round(780 * tgK()), mobRoll(m));
     }
     return;
   }
@@ -392,7 +396,7 @@ function updateMob(m, dt) {
       if (m.cd <= 0 && d <= 6) {
         m.cd = def.atkCd; m.atkT = 300; facePlayer(m); m.atkDir = m.dir;
         const t = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) t.push([p.x + dx, p.y + dy]);
-        telegraph(t, 1000, Math.round(mobRoll(m) * 1.05), { chill: def.chill || 0 }); Snd.sfx('bolt');
+        telegraph(t, Math.round(1000 * tgK()), Math.round(mobRoll(m) * 1.05), { chill: def.chill || 0 }); Snd.sfx('bolt');
         return;
       }
       if (d <= 2) { if (m.think <= 0 && m.root <= 0) { m.think = 200; stepToward(m, p.x, p.y, true); } return; }
@@ -415,7 +419,7 @@ function updateMob(m, dt) {
     if (ai === 'charge' && m.cd <= 0 && d >= 2 && d <= 5 && (m.x === p.x || m.y === p.y) && clearLine(m, p)) {
       facePlayer(m); m.cd = def.atkCd + 2400; m.atkT = 200; m.atkDir = m.dir; m.root = 800;
       const dir = m.dir, L = lineTiles(m, dir, 5, false);
-      telegraph(L.tiles, 800, Math.round(mobRoll(m) * 1.45), { after: () => { if (m.hp > 0 && mobs.indexOf(m) >= 0) { rushTo(m, dir, 5); m.stun = Math.max(m.stun, 900); Snd.sfx('thud'); } } });
+      telegraph(L.tiles, Math.round(800 * tgK()), Math.round(mobRoll(m) * 1.45), { after: () => { if (m.hp > 0 && mobs.indexOf(m) >= 0) { rushTo(m, dir, 5); m.stun = Math.max(m.stun, 900); Snd.sfx('thud'); } } });
       return;
     }
     if (m.root > 0) return;
