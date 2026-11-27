@@ -5,7 +5,7 @@
   'use strict';
   const RD = root.RD;
   const W = RD.COLS, H = RD.ROWS, G = 2, GW = W * G, GH = H * G, CS = 1 / G;
-  const K = { rock: 1, tree: 2, water: 3, wall: 4, cliff: 5 };
+  const K = { rock: 1, tree: 2, water: 3, wall: 4, cliff: 5, barricade: 6 };
   RD.TERRAIN = K;
   RD.GRID = { G, GW, GH, CS };
   const idx = (gx, gy) => gy * GW + gx;
@@ -18,10 +18,11 @@
     return inb(gx, gy) ? idx(gx, gy) : -1;
   };
   /* 통행 불가 여부. 전장 위쪽(적 진입 구역)과 성문 아래는 비어 있는 것으로 본다. */
-  nav.blockedAt = function (map, x, y) {
+  nav.blockedAt = function (map, x, y, ign) { // ign: 바리케이드를 없는 셈 친다 (부수고 지나가는 적용)
     if (x < 0 || x >= W) return y >= 0 && y < H;
     if (y < 0 || y >= H) return false;
-    return map.blk[idx(Math.floor(x * G), Math.floor(y * G))] !== 0;
+    const k = map.blk[idx(Math.floor(x * G), Math.floor(y * G))];
+    return k !== 0 && !(ign && k === K.barricade);
   };
   nav.terrainAt = function (map, x, y) {
     const i = nav.cellOf(x, y);
@@ -30,14 +31,14 @@
     return t;
   };
   /* 두 점 사이가 막힘 없이 트여 있는가 (pad = 몸통 여유) */
-  nav.los = function (map, x0, y0, x1, y1, pad) {
+  nav.los = function (map, x0, y0, x1, y1, pad, ign) {
     const dx = x1 - x0, dy = y1 - y0, d = Math.sqrt(dx * dx + dy * dy);
-    if (d < 1e-6) return !nav.blockedAt(map, x0, y0);
+    if (d < 1e-6) return !nav.blockedAt(map, x0, y0, ign);
     const n = Math.ceil(d / 0.14), nx = (-dy / d) * (pad || 0), ny = (dx / d) * (pad || 0);
     for (let i = 0; i <= n; i++) {
       const x = x0 + (dx * i) / n, y = y0 + (dy * i) / n;
-      if (nav.blockedAt(map, x, y)) return false;
-      if (pad && (nav.blockedAt(map, x + nx, y + ny) || nav.blockedAt(map, x - nx, y - ny))) return false;
+      if (nav.blockedAt(map, x, y, ign)) return false;
+      if (pad && (nav.blockedAt(map, x + nx, y + ny, ign) || nav.blockedAt(map, x - nx, y - ny, ign))) return false;
     }
     return true;
   };
@@ -146,19 +147,21 @@
     return m;
   }
 
-  /* 성문까지의 최단 비용 지도 (다익스트라). 늪은 비싸고, 벽 바로 옆은 살짝 비싸다. */
-  function computeGoal(m) {
+  /* 성문까지의 최단 비용 지도 (다익스트라). 늪은 비싸고, 벽 바로 옆은 살짝 비싸다.
+   * ign = true면 바리케이드를 없는 셈 치고 계산한다. */
+  function field(m, ign) {
     const n = GW * GH;
     const cost = new Float32Array(n), goal = new Float32Array(n).fill(Infinity), done = new Uint8Array(n);
+    const bk = (i) => m.blk[i] !== 0 && !(ign && m.blk[i] === K.barricade);
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const i = idx(gx, gy);
       let c = m.swamp[i] ? 1.65 : 1;
-      for (const [dx, dy] of NB) if (!inb(gx + dx, gy + dy) ? (gx + dx < 0 || gx + dx >= GW) : m.blk[idx(gx + dx, gy + dy)]) { c += 0.3; break; }
+      for (const [dx, dy] of NB) if (!inb(gx + dx, gy + dy) ? (gx + dx < 0 || gx + dx >= GW) : bk(idx(gx + dx, gy + dy))) { c += 0.3; break; }
       cost[i] = c;
     }
     for (const g of m.gates) for (let gx = 0; gx < GW; gx++) {
       const x = (gx + 0.5) * CS;
-      if (x >= g.x0 && x <= g.x1 && !m.blk[idx(gx, GH - 1)]) goal[idx(gx, GH - 1)] = 0;
+      if (x >= g.x0 && x <= g.x1 && !bk(idx(gx, GH - 1))) goal[idx(gx, GH - 1)] = 0;
     }
     for (;;) {
       let best = -1, bd = Infinity;
@@ -168,14 +171,20 @@
       const gx = best % GW, gy = (best - gx) / GW;
       for (const [dx, dy] of NB) {
         const x = gx + dx, y = gy + dy;
-        if (!inb(x, y) || m.blk[idx(x, y)]) continue;
-        if (dx && dy && (m.blk[idx(gx + dx, gy)] || m.blk[idx(gx, gy + dy)])) continue;
+        if (!inb(x, y) || bk(idx(x, y))) continue;
+        if (dx && dy && (bk(idx(gx + dx, gy)) || bk(idx(gx, gy + dy)))) continue;
         const j = idx(x, y), d = bd + (dx && dy ? 0.7071 : 0.5) * (cost[best] + cost[j]) * 0.5;
         if (d < goal[j]) goal[j] = d;
       }
     }
-    m.goal = goal; m.cost = cost;
+    return { goal, cost };
   }
+  function computeGoal(m) {
+    const f = field(m, false);
+    m.goal = f.goal; m.cost = f.cost;
+    if (!m.goalBase) { const b = field(m, true); m.goalBase = b.goal; m.costBase = b.cost; }
+  }
+  nav.rebuild = computeGoal;
 
   RD.genMap = function (id, rng) {
     let m = null;
@@ -190,12 +199,13 @@
     return m;
   };
 
-  function nearestOpen(m, x, y) {
+  function nearestOpen(m, x, y, base) {
+    const bk = (i) => m.blk[i] !== 0 && !(base && m.blk[i] === K.barricade);
     let gx = Math.max(0, Math.min(GW - 1, Math.floor(x * G))), gy = Math.max(0, Math.min(GH - 1, Math.floor(y * G)));
-    if (!m.blk[idx(gx, gy)]) return idx(gx, gy);
+    if (!bk(idx(gx, gy))) return idx(gx, gy);
     let best = -1, bd = Infinity;
     for (let yy = 0; yy < GH; yy++) for (let xx = 0; xx < GW; xx++) {
-      if (m.blk[idx(xx, yy)]) continue;
+      if (bk(idx(xx, yy))) continue;
       const d = (xx - gx) * (xx - gx) + (yy - gy) * (yy - gy);
       if (d < bd) { bd = d; best = idx(xx, yy); }
     }
@@ -204,14 +214,14 @@
   const center = (i) => [((i % GW) + 0.5) * CS, (Math.floor(i / GW) + 0.5) * CS];
 
   /* 칸 중심을 잇는 경로를, 서로 바로 보이는 점끼리 이어 곧게 편다 */
-  function pull(m, pts) {
+  function pull(m, pts, base) {
     const out = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
       let j = pts.length - 1;
       for (; j > i + 1; j--) {
         const a = pts[i], b = pts[j];
-        if (!nav.los(m, a[0], a[1], b[0], b[1], 0.16)) continue;
+        if (!nav.los(m, a[0], a[1], b[0], b[1], 0.16, base)) continue;
         const sa = nav.cellOf(a[0], a[1]), sb = nav.cellOf(b[0], b[1]);
         if (swampOn(m, a[0], a[1], b[0], b[1]) && !(sa >= 0 && m.swamp[sa] && sb >= 0 && m.swamp[sb])) continue;
         break;
@@ -222,23 +232,25 @@
   }
 
   /* (x, y)에서 성문까지의 최적 경로. rng를 주면 비용이 거의 같은 갈래 사이에서 조금씩 다르게 고른다. */
-  nav.routeToGoal = function (m, x, y, rng) {
-    let i = nearestOpen(m, x, y);
+  nav.routeToGoal = function (m, x, y, rng, base) {
+    const goal = base ? m.goalBase : m.goal, cost = base ? m.costBase : m.cost;
+    const bk = (i) => m.blk[i] !== 0 && !(base && m.blk[i] === K.barricade);
+    let i = nearestOpen(m, x, y, base);
     const pts = [];
     if (y < 0 || x < 0 || x > W) pts.push([x, y]);
     pts.push(center(i));
     let guard = 0;
-    while (m.goal[i] > 0 && guard++ < 400) {
+    while (goal[i] > 0 && guard++ < 400) {
       const gx = i % GW, gy = (i - gx) / GW;
       let best = -1, bv = Infinity;
       const opts = [];
       for (const [dx, dy] of NB) {
         const xx = gx + dx, yy = gy + dy;
-        if (!inb(xx, yy) || m.blk[idx(xx, yy)]) continue;
-        if (dx && dy && (m.blk[idx(gx + dx, gy)] || m.blk[idx(gx, gy + dy)])) continue;
+        if (!inb(xx, yy) || bk(idx(xx, yy))) continue;
+        if (dx && dy && (bk(idx(gx + dx, gy)) || bk(idx(gx, gy + dy)))) continue;
         const j = idx(xx, yy);
-        if (!(m.goal[j] < m.goal[i])) continue;
-        const v = m.goal[j] + (dx && dy ? 0.7071 : 0.5) * (m.cost[i] + m.cost[j]) * 0.5;
+        if (!(goal[j] < goal[i])) continue;
+        const v = goal[j] + (dx && dy ? 0.7071 : 0.5) * (cost[i] + cost[j]) * 0.5;
         opts.push([j, v]);
         if (v < bv) { bv = v; best = j; }
       }
@@ -246,7 +258,7 @@
       if (rng) { const near = opts.filter((o) => o[1] <= bv + 0.09); best = near[Math.floor(rng() * near.length)][0]; }
       i = best; pts.push(center(i));
     }
-    const out = pull(m, pts);
+    const out = pull(m, pts, base);
     const last = out[out.length - 1];
     out.push([last[0], H + 0.45]);
     return out;

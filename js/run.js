@@ -34,7 +34,7 @@
       relics: [setup.relic],
       wave: 1, gold: squad.gold,
       gateMax: T.gateHp, gateHp: T.gateHp,
-      capUps: 0, units: [], uid: 1,
+      capUps: 0, units: [], uid: 1, barricades: [], barrStock: 0,
       shop: { offers: [], rerolls: 0 }, repaired: false,
       next: null, phase: 'prep', over: false, won: false,
       stats: { kills: 0, leaks: 0, earned: squad.gold },
@@ -312,6 +312,82 @@
     return { index: w, groups, routes, affix, typeList, isBoss, isElite, total: groups.reduce((n, g) => n + g.n, 0) };
   };
 
+  /* ───────── 바리케이드 ─────────
+   * 1칸 × 1칸(격자 2×2)짜리 통행 불가 설치물. 적은 돌아가야 한다. 길을 완전히 막는 배치는 허용하지 않는다. */
+  const BK = RD.TERRAIN.barricade, GW = RD.GRID.GW, GH = RD.GRID.GH;
+  const barrCells = (o) => [o.gy * GW + o.gx, o.gy * GW + o.gx + 1, (o.gy + 1) * GW + o.gx, (o.gy + 1) * GW + o.gx + 1];
+  RD.barrCenter = (o) => ({ x: (o.gx + 1) * 0.5, y: (o.gy + 1) * 0.5 });
+  RD.barrOwned = (run) => run.barricades.length + run.barrStock;
+  RD.barrCost = (run) => (RD.barrOwned(run) >= T.barrMax ? null : T.barrCost(RD.barrOwned(run)));
+  RD.barrAt = function (run, x, y) {
+    return run.barricades.find((o) => x >= o.gx * 0.5 && x < (o.gx + 2) * 0.5 && y >= o.gy * 0.5 && y < (o.gy + 2) * 0.5) || null;
+  };
+  function applyBarrs(run, list) {
+    const m = run.map;
+    for (let i = 0; i < m.blk.length; i++) if (m.blk[i] === BK) m.blk[i] = 0;
+    for (const o of list) for (const i of barrCells(o)) m.blk[i] = BK;
+    RD.nav.rebuild(m);
+  }
+  RD.refreshRoutes = function (run) {
+    if (!run.next) return;
+    for (const rt of run.next.routes) if (!rt.air) rt.pts = RD.nav.routeToGoal(run.map, rt.entry[0], rt.entry[1], null);
+  };
+  /* 전투에서 부서진 것을 되살리고, 지형·길 정보를 현재 목록에 맞춘다 */
+  RD.syncBarricades = function (run) { applyBarrs(run, run.barricades); RD.refreshRoutes(run); };
+  /* (x, y)를 중심으로 놓을 수 있는지. self = 옮기는 중인 바리케이드 */
+  RD.canBarricadeAt = function (run, x, y, self) {
+    const m = run.map;
+    const gx = Math.round(x * 2) - 1, gy = Math.round(y * 2) - 1, o = { gx, gy };
+    if (gx < 0 || gx + 1 >= GW || gy < 2 || gy + 1 > GH - 3) return Object.assign(fail('그곳에는 설치할 수 없습니다.'), o);
+    for (const i of barrCells(o)) {
+      if (m.blk[i] !== 0 && !(self && m.blk[i] === BK && barrCells(self).indexOf(i) >= 0)) return Object.assign(fail('지형이나 다른 바리케이드와 겹칩니다.'), o);
+    }
+    const cx = (gx + 1) * 0.5, cy = (gy + 1) * 0.5;
+    for (const u of run.units) if (u.x != null && Math.abs(u.x - cx) < 0.72 && Math.abs(u.y - cy) < 0.72) return Object.assign(fail('유닛과 너무 가깝습니다.'), o);
+    for (const e of m.entrances) if (Math.abs(e.gx - gx - 0.5) <= 2.5 && Math.abs(e.gy - gy - 0.5) <= 2.5) return Object.assign(fail('적 진입로 바로 앞에는 설치할 수 없습니다.'), o);
+    applyBarrs(run, run.barricades.filter((b) => b !== self).concat([o]));
+    let open = m.entrances.every((e) => isFinite(m.goal[e.gy * GW + e.gx]));
+    if (open) for (const u of run.units) { if (u.x == null) continue; const c = RD.nav.cellOf(u.x, u.y); if (c < 0 || !isFinite(m.goal[c])) { open = false; break; } }
+    applyBarrs(run, run.barricades);
+    return open ? Object.assign(ok(), o) : Object.assign(fail('길을 완전히 막을 수는 없습니다.'), o);
+  };
+  RD.buyBarricade = function (run) {
+    const cost = RD.barrCost(run);
+    if (cost == null) return fail('바리케이드를 더 가질 수 없습니다.');
+    if (run.gold < cost) return fail('골드가 부족합니다.');
+    run.gold -= cost; run.barrStock++;
+    return ok();
+  };
+  RD.placeBarricade = function (run, x, y) {
+    if (run.barrStock <= 0) return fail('남은 바리케이드가 없습니다.');
+    const chk = RD.canBarricadeAt(run, x, y, null);
+    if (!chk.ok) return chk;
+    run.barricades.push({ id: run.uid++, gx: chk.gx, gy: chk.gy });
+    run.barrStock--;
+    RD.syncBarricades(run);
+    return ok();
+  };
+  RD.moveBarricade = function (run, o, x, y) {
+    const chk = RD.canBarricadeAt(run, x, y, o);
+    if (!chk.ok) return chk;
+    o.gx = chk.gx; o.gy = chk.gy;
+    RD.syncBarricades(run);
+    return ok();
+  };
+  RD.pickupBarricade = function (run, o) {
+    run.barricades.splice(run.barricades.indexOf(o), 1); run.barrStock++;
+    RD.syncBarricades(run);
+    return ok();
+  };
+  RD.barrSellValue = (run) => Math.floor(T.barrCost(Math.max(0, RD.barrOwned(run) - 1)) * T.sellRatio);
+  RD.sellBarricade = function (run, o) {
+    if (!o && run.barrStock <= 0) return fail('팔 바리케이드가 없습니다.');
+    run.gold += RD.barrSellValue(run);
+    if (o) run.barricades.splice(run.barricades.indexOf(o), 1); else run.barrStock--;
+    RD.syncBarricades(run);
+    return ok();
+  };
+
   /* ───────── 전투 진입·정산 ───────── */
   RD.beginBattle = function (run, opts) {
     if (RD.placedCount(run) === 0) return null;
@@ -320,6 +396,7 @@
   };
   RD.endBattle = function (run, battle) {
     const w = run.wave;
+    if (run.barricades.length) RD.syncBarricades(run); // 부서진 바리케이드는 다음 웨이브에 다시 세워진다
     run.gateHp = Math.max(0, battle.gateHp);
     run.stats.kills += battle.kills;
     run.stats.leaks += battle.leaks;

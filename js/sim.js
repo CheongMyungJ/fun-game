@@ -90,6 +90,7 @@
       phoenixUsed: false, enraged: false, dirty: true,
       lullers: [], alive: 0,
       hasBulwark: RD.hasRelic(run, 'bulwark'), hasPhoenix: RD.hasRelic(run, 'phoenix'),
+      barrs: [], repath: false,
       scaleHp: 1 + T.waveHp * (run.wave - 1), scaleAtk: 1 + T.waveAtk * (run.wave - 1),
       shake: 0,
     };
@@ -101,6 +102,8 @@
         cd: 0.2 + b.rng() * 0.4, stunT: 0, wardT: 0, poisonT: 0, poisonDps: 0, hit: 0, anim: 0, hp: 0, st: null });
     }
     reindex(b, true);
+    const bhp = T.barrHp * b.scaleHp;
+    for (const o of run.barricades) b.barrs.push({ ref: o, id: o.id, gx: o.gx, gy: o.gy, x: (o.gx + 1) * 0.5, y: (o.gy + 1) * 0.5, hp: bhp, maxHp: bhp, alive: true, hit: 0 });
     for (const g of run.next.groups) {
       for (let i = 0; i < g.n; i++) b.queue.push({ t: g.t0 + i * g.gap, type: g.type, route: g.route, elite: !!g.elite });
     }
@@ -254,9 +257,31 @@
       m.path = [[m.x, m.y], [end[0] + m.ox, end[1]]]; m.pi = 1;
       return;
     }
-    m.path = RD.nav.routeToGoal(b.map, m.x, m.y, b.rng);
+    const base = !!m.def.siege; // 공성형은 바리케이드를 무시하고 길을 잡는다(부수며 지나간다)
+    m.path = RD.nav.routeToGoal(b.map, m.x, m.y, b.rng, base);
     m.pi = 0;
-    while (m.pi < m.path.length - 2 && RD.nav.los(b.map, m.x, m.y, m.path[m.pi + 1][0], m.path[m.pi + 1][1], 0.14)) m.pi++;
+    while (m.pi < m.path.length - 2 && RD.nav.los(b.map, m.x, m.y, m.path[m.pi + 1][0], m.path[m.pi + 1][1], 0.14, base)) m.pi++;
+  }
+  /* 공성형 몬스터 앞을 가로막은 바리케이드 */
+  function barricadeAhead(b, m) {
+    if (!b.barrs.length || m.pi >= m.path.length) return null;
+    const tx = m.path[m.pi][0], ty = m.path[m.pi][1], dx = tx - m.x, dy = ty - m.y, dd = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (const r of [0.15, 0.45]) {
+      const x = m.x + (dx / dd) * r, y = m.y + (dy / dd) * r;
+      for (const o of b.barrs) if (o.alive && Math.abs(x - o.x) <= 0.5 && Math.abs(y - o.y) <= 0.5) return o;
+    }
+    return null;
+  }
+  function hitBarricade(b, o, dmg) {
+    o.hp -= dmg; o.hit = 0.15;
+    if (b.fxOn) txt(b, o.x, o.y - 0.4, String(Math.round(dmg)), '#ffcf8a');
+    if (o.hp > 0) return;
+    o.alive = false; b.shake = 0.25;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) b.map.blk[(o.gy + dy) * RD.GRID.GW + o.gx + dx] = 0;
+    RD.nav.rebuild(b.map);
+    b.repath = true; // 길이 뚫렸으니 모두 경로를 다시 잡는다
+    fx(b, { k: 'puff', x: o.x, y: o.y, s: 2, d: 0.6 });
+    fx(b, { k: 'txt', x: o.x, y: o.y - 0.3, s: '파괴!', c: '#ffcf8a', d: 0.9 });
   }
   function advance(b, m, dist) {
     const pts = m.path;
@@ -427,6 +452,10 @@
         }
       }
       return;
+    }
+    if (d.siege) {
+      const o = barricadeAhead(b, m);
+      if (o) { if (m.cd <= 0) { m.cd = d.interval; m.anim = 0.18; hitBarricade(b, o, Math.max(m.atk, 14) * 2.5); } return; }
     }
     advance(b, m, m.spd * moveMul * (shot ? 0.35 : 1) * dt);
   }
@@ -748,6 +777,12 @@
       fx(b, { k: 'banner', s: '적이 광란합니다!', d: 2 });
     }
     if (b.dirty) reindex(b, false);
+    if (b.repath) {
+      b.repath = false;
+      for (const m of b.monsters) if (m.alive && !m.flying && !m.blocker) setPath(b, m);
+      for (const u of b.units) u.nav = null;
+    }
+    for (const o of b.barrs) if (o.hit > 0) o.hit -= dt;
     for (let i = 0; i < b.monsters.length; i++) { const m = b.monsters[i]; if (m.alive) stepMonster(b, m, dt); }
     if (b.dirty) reindex(b, false);
     for (const u of b.units) if (u.alive) stepUnit(b, u, dt);

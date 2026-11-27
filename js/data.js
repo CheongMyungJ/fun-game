@@ -36,6 +36,9 @@
     waveHp: 0.04,                      // 웨이브마다 몬스터 체력 증가율
     waveAtk: 0.03,
     eliteHp: 3,
+    barrMax: 4,                        // 가질 수 있는 바리케이드 수
+    barrCost: (n) => 30 + 10 * n,      // n = 이미 가진 수
+    barrHp: 260,
     bossHp: 0.6,                       // 보스 체력 배율 (monsterHp와 따로 조정)
   };
 
@@ -164,17 +167,17 @@
     golem: { name: '철갑 골렘', icon: '🗿', hp: 430, spd: 0.3, atk: 30, interval: 1.8, armor: 10, gate: 4, gold: 13, cost: 12, minWave: 4, gap: 5, size: 1.25, weight: 3,
       tags: ['중장갑', '중량'], desc: '모든 물리 타격을 10씩 깎는다. 마법이나 강한 한 방이 필요하다. 저지 3칸.' },
     ram: { name: '공성추', icon: '🐏', hp: 480, spd: 0.36, atk: 12, interval: 1.5, gate: 8, gold: 12, cost: 11, minWave: 5, gap: 6, size: 1.2, weight: 3,
-      tags: ['공성'], desc: '성벽에 닿으면 8의 큰 피해를 준다. 반드시 막아야 한다. 저지 3칸.' },
+      siege: true, tags: ['공성', '바리케이드 파괴'], desc: '성벽에 닿으면 8의 큰 피해를 준다. 바리케이드를 돌아가지 않고 부수며 직진한다. 저지 3칸.' },
 
     /* 보스 — 성벽에 닿으면 즉시 패배 */
     goblinKing: { name: '고블린 왕', icon: '👺', crown: true, boss: true, hp: 2200, spd: 0.3, atk: 42, interval: 1.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.7, weight: 4,
-      cleave: 1.3, summon: { type: 'goblin', n: 2, interval: 5 }, tags: ['보스', '광역 타격', '소환'], desc: '붙잡은 유닛 주변의 아군까지 함께 후려치고, 고블린을 계속 불러낸다.' },
+      cleave: 1.3, siege: true, summon: { type: 'goblin', n: 2, interval: 5 }, tags: ['보스', '광역 타격', '소환', '바리케이드 파괴'], desc: '붙잡은 유닛 주변의 아군까지 함께 후려치고, 고블린을 계속 불러낸다. 바리케이드를 부수며 직진한다.' },
     lich: { name: '리치', icon: '🧛', crown: true, boss: true, hp: 1700, spd: 0.24, atk: 0, interval: 1, magicRes: 0.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.6, weight: 4,
       bolt: { dmg: 34, interval: 1.6 }, summon: { type: 'skeleton', n: 2, interval: 6 }, tags: ['보스', '전장 저격', '소환', '마법 저항'], desc: '전장 어디든 닿는 암흑 화살로 무작위 아군을 쏘고 해골을 일으킨다. 마법 피해 50% 저항.' },
     wyvern: { name: '와이번', icon: '🐉', boss: true, flying: true, hp: 1800, spd: 0.17, atk: 0, interval: 1, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.8,
       breath: { dmg: 22, interval: 3.2, radius: 1.6 }, tags: ['보스', '비행', '화염 숨결'], desc: '비행. 원거리·마법으로만 공격할 수 있다. 주기적으로 주변 아군 모두에게 불을 뿜는다.' },
     titan: { name: '고대 거신', icon: '🗿', crown: true, boss: true, hp: 2500, spd: 0.26, atk: 50, interval: 2.0, armor: 12, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.8, weight: 4,
-      stomp: { interval: 6, radius: 1.8, stun: 1.6, dmg: 20 }, tags: ['보스', '중장갑', '지진'], desc: '물리 타격을 12씩 깎는다. 6초마다 땅을 굴러 주변 아군을 기절시킨다.' },
+      siege: true, stomp: { interval: 6, radius: 1.8, stun: 1.6, dmg: 20 }, tags: ['보스', '중장갑', '지진', '바리케이드 파괴'], desc: '물리 타격을 12씩 깎는다. 6초마다 땅을 굴러 주변 아군을 기절시킨다. 바리케이드를 부수며 직진한다.' },
   };
 
   /* ───────── 적 군단 ───────── */

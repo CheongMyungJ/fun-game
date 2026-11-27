@@ -11,6 +11,7 @@
     selId: null, selMonster: null, tab: 'wave',
     speed: 1, paused: false, drag: null, t: 0, acc: 0, endTimer: 0,
     sheetOpen: true, toastTimer: 0,
+    selBarr: null, placing: false, ghost: null,
   };
   const face = (cls, lv, spec) => `<img class="face" src="${RD.heroPortrait(cls, lv, spec)}" alt="" style="background:${RD.CLASSES[cls].color}33">`;
   const mark = (spec) => `<span class="mark">${RD.SPECS[spec].mark}</span>`;
@@ -183,6 +184,7 @@
     const seed = (Math.random() * 0xffffffff) >>> 0;
     G.run = RD.newRun(G.setup, seed);
     G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = !isPhone();
+    G.selBarr = null; G.placing = false; G.ghost = null;
     $('#setup').hidden = true; $('#game').hidden = false;
     fitBoard(); refresh(true);
     toast('아래 대기석의 유닛을 전장 아무 곳에나 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 올 길입니다.', 5500);
@@ -236,6 +238,7 @@
     return `<h3>용병소 <button class="btn tiny" data-act="reroll" ${run.gold < rc ? 'disabled' : ''}>새로고침 ${rc === 0 ? '무료' : gold(rc)}</button></h3>
 <ul class="offers">${offers}</ul>
 <div class="services">
+  <button class="service wide" data-act="buyBarr" ${RD.barrCost(run) == null || run.gold < RD.barrCost(run) ? 'disabled' : ''}><span>🚧 바리케이드 +1</span><small>길을 막아 적을 돌아가게 한다 · 보유 ${RD.barrOwned(run)}/${RD.TUNE.barrMax}${run.barrStock ? ' · 설치 대기 ' + run.barrStock : ''}</small><em>${RD.barrCost(run) == null ? '—' : gold(RD.barrCost(run))}</em></button>
   <button class="service" data-act="cap" ${capCost == null || run.gold < capCost ? 'disabled' : ''}><span>🚩 지휘력 +1</span><small>배치 한도 ${cap}${capCost == null ? ' (최대)' : ' → ' + (cap + 1)}</small><em>${capCost == null ? '—' : gold(capCost)}</em></button>
   <button class="service" data-act="repair" ${canRepair ? '' : 'disabled'}><span>🏰 성벽 수리 +${RD.TUNE.repairAmount}</span><small>${run.repaired ? '이번 웨이브에 이미 수리함' : '웨이브마다 1회'}</small><em>${gold(RD.TUNE.repairCost)}</em></button>
 </div>`;
@@ -254,6 +257,13 @@
       return `<div class="unit-head">${mface(m.type)}<div><b>${m.elite ? '정예 ' : ''}${d.name}</b><small>${tags}</small></div></div>
 <dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${Math.round(m.atk) || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>성문 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : m.gate}</dd></div></dl>
 <p class="desc">${d.desc}</p>`;
+    }
+    const barr = !b && run.barricades.find((o) => o.id === G.selBarr);
+    if (barr) {
+      return `<div class="unit-head"><span class="u-icon barr">🚧</span><div><b>바리케이드</b><small>설치물</small></div></div>
+<p class="desc">적이 지나갈 수 없어 돌아가야 합니다. 끌어서 옮길 수 있고, 길을 완전히 막는 자리에는 놓을 수 없습니다.</p>
+<p class="hint">공성추와 일부 보스는 돌아가지 않고 부수며 지나갑니다. 부서져도 다음 웨이브에 다시 세워집니다.</p>
+<div class="unit-actions"><button class="btn" data-act="barrPickup">거두기</button><button class="btn" data-act="barrSell">판매 +${gold(RD.barrSellValue(run))}</button></div>`;
     }
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) {
@@ -309,7 +319,8 @@ ${specHtml}`;
     const run = G.run, b = G.battle;
     if (b) return `${strip()}<div class="battle-status">전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></div>`;
     const placed = RD.placedCount(run);
-    return `${strip()}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
+    const tool = run.barrStock > 0 ? `<button class="btn tool ${G.placing ? 'on' : ''}" data-act="placing">🚧 ${G.placing ? '놓을 곳을 누르세요 (취소하려면 다시 누르기)' : '바리케이드 놓기 · 남은 ' + run.barrStock + '개'}</button>` : '';
+    return `${strip()}${tool}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
   }
 
   function refresh(force) {
@@ -356,6 +367,7 @@ ${specHtml}`;
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
   <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
+  <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 공성추와 일부 보스는 부수고 지나갑니다.</li>
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 보스가 닿으면 패배, 10웨이브를 버티면 승리입니다.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 강화하고(3레벨에서 전직 2택), 지휘력을 올려 더 많이 배치하세요. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
@@ -400,6 +412,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     if (!b) { toast('유닛을 전장에 배치해야 합니다.'); return; }
     b.fx.push({ k: 'banner', s: run.next.isBoss ? '최종 웨이브' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
     G.battle = b; G.acc = 0; G.endTimer = 0; G.paused = false; G.selMonster = null;
+    G.selBarr = null; G.placing = false; G.ghost = null;
     if (isPhone()) G.sheetOpen = false; // 좁은 화면에서는 전투 중 패널을 접어 전장을 넓게 본다
     refresh(true);
   }
@@ -440,6 +453,12 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       }
       case 'cap': result(RD.buyCap(run)); refresh(); break;
       case 'repair': result(RD.repair(run)); refresh(); break;
+      case 'buyBarr':
+        if (result(RD.buyBarricade(run))) { G.placing = true; G.selId = null; G.selBarr = null; if (isPhone()) G.sheetOpen = false; toast('바리케이드를 샀습니다. 전장에서 놓을 곳을 누르세요.'); }
+        refresh(); break;
+      case 'placing': G.placing = !G.placing; G.ghost = null; if (G.placing) { G.selId = null; G.selBarr = null; } refresh(); break;
+      case 'barrPickup': { const o = run.barricades.find((x) => x.id === G.selBarr); if (o) { RD.pickupBarricade(run, o); G.selBarr = null; } refresh(); break; }
+      case 'barrSell': { const o = run.barricades.find((x) => x.id === G.selBarr); if (o) { RD.sellBarricade(run, o); G.selBarr = null; } refresh(); break; }
       case 'upgrade':
         if (!sel) break;
         if (sel.lv === 2) specModal(sel); else { result(RD.upgrade(run, sel)); refresh(); }
@@ -458,7 +477,8 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
   document.addEventListener('keydown', (e) => {
     if (!G.run || !$('#modal').hidden) { if (e.key === 'Escape' && !G.modalSpec && !(G.run && G.run.over)) closeModal(); return; }
     if (e.target && /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && e.key === ' ') return;
-    if (e.key === ' ') { e.preventDefault(); if (G.battle) { G.paused = !G.paused; refresh(); } else startBattle(); }
+    if (e.key === 'Escape' && G.placing) { G.placing = false; G.ghost = null; refresh(); }
+    else if (e.key === ' ') { e.preventDefault(); if (G.battle) { G.paused = !G.paused; refresh(); } else startBattle(); }
     else if (e.key === '1') { G.speed = 1; refresh(); }
     else if (e.key === '2') { G.speed = 2; refresh(); }
     else if (e.key === '3' || e.key === '4') { G.speed = 4; refresh(); }
@@ -494,23 +514,44 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       if (!G.run) return;
       if (isPhone() && G.sheetOpen) { G.sheetOpen = false; refresh(); }
       const p = pos(e), h = G.R.hit(p.x, p.y), u = unitFromHit(h);
-      G.ptr = { x: p.x, y: p.y, h, unit: u };
-      if (u) {
+      const barr = !G.battle && !G.placing && !u && h && h.kind === 'field' ? RD.barrAt(G.run, h.x, h.y) : null;
+      G.ptr = { x: p.x, y: p.y, h, unit: u, barr };
+      if (barr) {
+        G.drag = { barr, x: p.x, y: p.y, active: false, over: h, tx: 0, ty: 0, ok: false, lift: e.pointerType === 'touch' ? -0.75 : 0 };
+        try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      } else if (u && !G.placing) {
         G.drag = { unit: u, x: p.x, y: p.y, active: false, over: h, tx: 0, ty: 0, ok: false, lift: e.pointerType === 'touch' ? -0.75 : 0 };
         try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
       }
     });
+    const ghostAt = (wx, wy, self) => { const chk = RD.canBarricadeAt(G.run, wx, wy, self); return { x: (chk.gx + 1) * 0.5, y: (chk.gy + 1) * 0.5, ok: chk.ok, msg: chk.msg }; };
     cv.addEventListener('pointermove', (e) => {
-      if (!G.drag) return;
       const p = pos(e);
-      if (!G.drag.active && Math.hypot(p.x - G.ptr.x, p.y - G.ptr.y) > 8) { G.drag.active = true; G.selId = G.drag.unit.id; G.selMonster = null; refresh(); }
-      dragTarget(G.drag, p);
+      if (!G.drag) { // 설치 모드: 마우스를 따라 놓을 자리 미리 보기
+        if (G.run && G.placing && !G.battle) { const h = G.R.hit(p.x, p.y); G.ghost = h && h.kind === 'field' ? ghostAt(h.x, h.y, null) : null; }
+        return;
+      }
+      const d = G.drag;
+      if (!d.active && Math.hypot(p.x - G.ptr.x, p.y - G.ptr.y) > 8) {
+        d.active = true; G.selMonster = null;
+        if (d.barr) { G.selBarr = d.barr.id; G.selId = null; } else { G.selId = d.unit.id; G.selBarr = null; }
+        refresh();
+      }
+      if (d.barr) {
+        const S = G.R.S; d.x = p.x; d.y = p.y; d.over = G.R.hit(p.x, p.y + d.lift * S);
+        G.ghost = d.active && d.over && d.over.kind === 'field' ? ghostAt(p.x / S, p.y / S + d.lift, d.barr) : null;
+      } else dragTarget(d, p);
     });
+    cv.addEventListener('pointerleave', () => { if (!G.drag) G.ghost = null; });
     const up = (e) => {
       if (!G.run || !G.ptr) return;
       const p = pos(e), d = G.drag, ptr = G.ptr;
       G.drag = null; G.ptr = null;
-      if (d && d.active) {
+      if (d && d.barr) {
+        const g = G.ghost; G.ghost = null;
+        if (d.active) { if (g) result(RD.moveBarricade(G.run, d.barr, g.x, g.y)); refresh(); }
+        else tap(G.R.hit(p.x, p.y), null);
+      } else if (d && d.active) {
         dragTarget(d, p);
         if (d.over && d.over.kind === 'field') { if (G.battle) order(d.unit, d.tx, d.ty); else result(RD.moveUnit(G.run, d.unit, d.tx, d.ty)); }
         else if (!G.battle && d.over && d.over.kind === 'bench' && d.over.i < RD.BENCH) result(RD.benchUnit(G.run, d.unit, d.over.i));
@@ -549,7 +590,17 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       else { G.selId = null; G.selMonster = null; }
       refresh(); return;
     }
+    if (G.placing && h.kind === 'field') { // 바리케이드 설치
+      const r = RD.placeBarricade(run, h.x, h.y);
+      result(r);
+      if (run.barrStock <= 0) G.placing = false;
+      G.ghost = null;
+      refresh(); return;
+    }
     const u = hitUnit;
+    const barr = !u && h.kind === 'field' ? RD.barrAt(run, h.x, h.y) : null;
+    if (barr) { G.selBarr = G.selBarr === barr.id ? null : barr.id; G.selId = null; G.selMonster = null; refresh(); return; }
+    G.selBarr = null;
     if (u) {
       G.selId = sel === u ? null : u.id;
     } else if (sel && h.kind === 'field' && fy >= RD.FIELD_TOP) {
@@ -604,7 +655,8 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     const selRun = run.units.find((x) => x.id === G.selId) || null;
     let selUnit = selRun;
     if (b && selRun) selUnit = b.units.find((x) => x.id === selRun.id && x.alive) || null;
-    G.R.draw({ run, battle: G.battle, selId: G.selId, selUnit, selMonster: G.selMonster, drag: G.drag, t: G.t, statsOf, reducedMotion });
+    G.R.draw({ run, battle: G.battle, selId: G.selId, selUnit, selMonster: G.selMonster, drag: G.drag, t: G.t, statsOf, reducedMotion,
+      selBarr: G.selBarr, ghost: b ? null : G.ghost });
   }
 
   function init() {
