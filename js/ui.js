@@ -12,6 +12,8 @@
     speed: 1, paused: false, drag: null, t: 0, acc: 0, endTimer: 0,
     sheetOpen: true, toastTimer: 0,
   };
+  const face = (cls, lv, spec) => `<img class="face" src="${RD.heroPortrait(cls, lv, spec)}" alt="" style="background:${RD.CLASSES[cls].color}33">`;
+  const mark = (spec) => `<span class="mark">${RD.SPECS[spec].mark}</span>`;
   const isPhone = () => !!(root.matchMedia && root.matchMedia('(max-width: 699px)').matches);
   RD.G = G;
 
@@ -31,7 +33,7 @@
   <header class="masthead">
     <p class="eyebrow">운명이 조건을 정하고, 판단이 승패를 가른다</p>
     <h1>룰렛 디펜스</h1>
-    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 주어진 조건에서 배치와 강화로 열 번의 공격을 막아내세요.</p>
+    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 웨이브마다 새로 나는 길을 읽고, 배치와 강화로 열 번의 공격을 막아내세요.</p>
   </header>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <footer class="setup-foot">
@@ -47,7 +49,7 @@
   <header class="hud">
     <div class="hud-wave"><span class="label">웨이브</span><strong id="h-wave">1</strong><span class="of">/ ${RD.TOTAL_WAVES}</span></div>
     <div class="hud-stats">
-      <span class="stat" title="성문 체력">🏰<b id="h-gate">20</b></span>
+      <span class="stat" title="성벽 체력">🏰<b id="h-gate">20</b></span>
       <span class="stat" title="골드">💰<b id="h-gold">0</b></span>
       <span class="stat" title="지휘력: 전장에 배치할 수 있는 유닛 수">🚩<b id="h-cap">0/4</b></span>
     </div>
@@ -179,10 +181,10 @@
     if (!G.spun || G.spinning) return;
     const seed = (Math.random() * 0xffffffff) >>> 0;
     G.run = RD.newRun(G.setup, seed);
-    G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = true;
+    G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = !isPhone();
     $('#setup').hidden = true; $('#game').hidden = false;
     fitBoard(); refresh(true);
-    toast('대기석의 유닛을 전장으로 끌어다 놓으세요. 붉은 칸이 다음 공격 경로입니다.', 5000);
+    toast('아래 대기석의 유닛을 전장으로 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 걸어올 길입니다.', 5500);
   }
 
   /* ───────── 패널 ───────── */
@@ -201,7 +203,7 @@
     const head = b
       ? `<h3>웨이브 ${w.index} 진행 중 <span class="count">남은 적 ${b.alive + (b.total - b.qi)}</span></h3>`
       : `<h3>다음 공격 — 웨이브 ${w.index} <span class="count">총 ${w.total}마리</span></h3>`;
-    const hint = b ? '' : '<p class="hint">전장 위쪽 붉은 칸이 적이 내려올 레인입니다. 유닛 이동은 무료이니 매번 진형을 다시 짜세요.</p>';
+    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 칸으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 지상 길, 푸른 점선은 비행 경로입니다. 길은 웨이브마다 새로 나니 매번 진형을 다시 짜세요.</p>';
     const affix = A ? `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>` : '';
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bossName = run.wave >= RD.TOTAL_WAVES || legion.boss ? RD.MONSTERS[run.bossId].name : '???';
@@ -226,7 +228,7 @@
         return `<li class="offer relic ${o.sold ? 'sold' : ''}"><span class="o-icon">${d.icon}</span><div class="o-body"><b>${d.name}</b><span class="tag">유물</span><p>${d.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '구매함' : gold(cost)}</button></li>`;
       }
       const C = RD.CLASSES[o.cls];
-      return `<li class="offer ${o.sold ? 'sold' : ''}"><span class="o-icon" style="background:${C.color}">${C.icon}</span><div class="o-body"><b>${C.name}${o.lv > 1 ? ' ★★' : ''}</b><span class="tag">${C.role}</span><p>${C.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '고용함' : gold(cost)}</button></li>`;
+      return `<li class="offer ${o.sold ? 'sold' : ''}">${face(o.cls, o.lv)}<div class="o-body"><b>${C.name}${o.lv > 1 ? ' ★★' : ''}</b><span class="tag">${C.role}</span><p>${C.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '고용함' : gold(cost)}</button></li>`;
     }).join('');
     const cap = RD.capOf(run), capCost = RD.capCost(run);
     const canRepair = !run.repaired && run.gateHp < run.gateMax && run.gold >= RD.TUNE.repairCost;
@@ -234,7 +236,7 @@
 <ul class="offers">${offers}</ul>
 <div class="services">
   <button class="service" data-act="cap" ${capCost == null || run.gold < capCost ? 'disabled' : ''}><span>🚩 지휘력 +1</span><small>배치 한도 ${cap}${capCost == null ? ' (최대)' : ' → ' + (cap + 1)}</small><em>${capCost == null ? '—' : gold(capCost)}</em></button>
-  <button class="service" data-act="repair" ${canRepair ? '' : 'disabled'}><span>🏰 성문 수리 +${RD.TUNE.repairAmount}</span><small>${run.repaired ? '이번 웨이브에 이미 수리함' : '웨이브마다 1회'}</small><em>${gold(RD.TUNE.repairCost)}</em></button>
+  <button class="service" data-act="repair" ${canRepair ? '' : 'disabled'}><span>🏰 성벽 수리 +${RD.TUNE.repairAmount}</span><small>${run.repaired ? '이번 웨이브에 이미 수리함' : '웨이브마다 1회'}</small><em>${gold(RD.TUNE.repairCost)}</em></button>
 </div>`;
   }
 
@@ -255,8 +257,8 @@
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) {
       return `<h3>유닛</h3><p class="hint">전장이나 대기석의 유닛을 누르면 능력치와 강화 메뉴가 나옵니다.</p>
-<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 빈 칸을 누르세요. 다른 유닛 위에 놓으면 자리를 바꿉니다.</p>
-<p class="hint">강화: 2레벨에서 능력치 상승, 3레벨에서 두 전직 중 하나를 고릅니다.</p>`;
+<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 빈 칸을 누르세요. 전투 중에도 옮길 수 있고, 그때는 유닛이 걸어서 이동합니다.</p>
+<p class="hint">저지: 유닛이 동시에 붙잡아 둘 수 있는 적의 수. 넘치는 적은 그대로 지나갑니다.</p>`;
     }
     const C = RD.CLASSES[u.cls];
     const bu = b ? b.units.find((x) => x.id === u.id) : null;
@@ -265,17 +267,17 @@
     const rows = [
       ['체력', bu ? Math.max(0, Math.ceil(bu.hp)) + ' / ' + st.maxHp : st.maxHp],
       st.kind === 'heal' ? ['치유량', st.heal.toFixed(0)] : ['공격', st.atk.toFixed(0) + (st.dmgType === 'magic' ? ' 마법' : ' 물리')],
-      ['주기', st.interval.toFixed(2) + '초'],
-      [st.kind === 'heal' ? '범위' : '사거리', st.kind === 'heal' ? '주변 ' + st.range + '칸' : st.range.toFixed(1) + '칸'],
-      ['방어', st.armor],
       dps != null ? ['초당 피해', dps.toFixed(1)] : ['초당 치유', (st.heal / st.interval).toFixed(1)],
+      st.kind === 'melee' ? ['구역', (st.leash + st.range).toFixed(1) + '칸'] : [st.kind === 'heal' ? '치유 범위' : '사거리', st.range.toFixed(1) + '칸'],
+      ['방어', st.armor],
+      ['저지', st.block],
     ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const mods = [];
     if (st.tile && RD.TILES[st.tile] && st.tile !== 'swamp') mods.push(`${RD.TILES[st.tile].icon} ${RD.TILES[st.tile].name}: ${RD.TILES[st.tile].desc}`);
     if (st.buffed) mods.push('♪ 음유시인의 오라를 받는 중');
     let specHtml = '';
-    if (u.spec) specHtml = `<p class="spec on">${RD.SPECS[u.spec].icon} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
-    else specHtml = '<p class="spec-title">3레벨 전직 (택 1)</p>' + C.specs.map((s) => `<p class="spec">${RD.SPECS[s].icon} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
+    if (u.spec) specHtml = `<p class="spec on">${mark(u.spec)} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
+    else specHtml = '<p class="spec-title">3레벨 전직 (택 1)</p>' + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
     let actions = '';
     if (!b) {
       const uc = RD.upgradeCost(run, u);
@@ -283,7 +285,7 @@
         : `<button class="btn primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === 2 ? '전직' : '강화'} ★${u.lv + 1} · ${gold(uc)}</button>`;
       actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.r != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>`;
     }
-    return `<div class="unit-head"><span class="u-icon" style="background:${C.color}">${C.icon}</span><div><b>${C.name} <span class="stars">${'★'.repeat(u.lv)}</span></b><small>${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.r == null ? ' · 대기 중' : ''}</small></div></div>
+    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} <span class="stars">${'★'.repeat(u.lv)}</span></b><small>${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.r == null ? ' · 대기 중' : ''}</small></div></div>
 <dl class="stats">${rows}</dl>
 ${actions}
 <p class="desc">${C.desc}</p>
@@ -291,15 +293,22 @@ ${mods.map((m) => `<p class="mod">${m}</p>`).join('')}
 ${specHtml}`;
   }
 
+  /* 좁은 화면용 한 줄 요약: 선택한 유닛과 바로 쓸 수 있는 강화 버튼 */
+  function strip() {
+    const run = G.run, b = G.battle;
+    if (G.selMonster) { const d = G.selMonster.def; return `<button class="strip" data-act="tab" data-tab="unit"><span class="s-emoji">${d.icon}</span><span class="s-name"><b>${d.name}</b> ${d.tags.join(' · ')}</span><span class="s-more">자세히</span></button>`; }
+    const u = run.units.find((x) => x.id === G.selId);
+    if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 칸으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
+    const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
+    const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === 2 ? '전직' : '강화'} ${gold(uc)}</button>`;
+    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> <span class="stars">${'★'.repeat(u.lv)}</span>${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
+  }
+
   function actionBar() {
     const run = G.run, b = G.battle;
-    if (b) return `<div class="battle-status">전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></div>`;
+    if (b) return `${strip()}<div class="battle-status">전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></div>`;
     const placed = RD.placedCount(run);
-    const benchN = run.units.length - placed;
-    let note = '';
-    if (placed === 0) note = '유닛을 전장에 배치해야 시작할 수 있습니다.';
-    else if (benchN > 0 && placed < RD.capOf(run)) note = `대기석에 유닛 ${benchN}명이 남아 있습니다.`;
-    return `${note ? `<p class="bar-note">${note}</p>` : ''}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
+    return `${strip()}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
   }
 
   function refresh(force) {
@@ -337,15 +346,16 @@ ${specHtml}`;
   }
 
   function helpModal() {
-    const classes = Object.keys(RD.CLASSES).map((id) => { const C = RD.CLASSES[id]; return `<li><span class="c-icon" style="background:${C.color}">${C.icon}</span><div><b>${C.name}</b> <span class="tag">${C.role}</span> ${C.desc}</div></li>`; }).join('');
+    const classes = Object.keys(RD.CLASSES).map((id) => { const C = RD.CLASSES[id]; return `<li>${face(id, 1)}<div><b>${C.name}</b> <span class="tag">${C.role}</span> ${C.desc}</div></li>`; }).join('');
     openModal(`<h2>게임 방법</h2>
 <ol class="rules">
   <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
-  <li><b>준비</b>: 전장 위쪽 붉은 칸에 다음 공격이 예고됩니다. 어느 레인으로 무엇이 오는지 보고 유닛을 옮기세요. 이동은 언제나 무료입니다.</li>
-  <li><b>막기</b>: 지상 적은 같은 레인의 유닛에게 막힙니다. 유닛이 없는 레인은 그대로 뚫리고, 비행 적은 유닛을 무시합니다.</li>
-  <li><b>성문</b>: 적이 성문에 닿으면 체력이 깎입니다. 0이 되거나 보스가 닿으면 패배, 10웨이브를 버티면 승리입니다.</li>
+  <li><b>길</b>: 웨이브마다 적이 걸어올 길이 새로 납니다. 붉은 점선은 지상 길, 푸른 점선은 비행 경로입니다. 길을 보고 유닛을 배치하세요.</li>
+  <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
+  <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 칸에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
+  <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 보스가 닿으면 패배, 10웨이브를 버티면 승리입니다.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 강화하고(3레벨에서 전직 2택), 지휘력을 올려 더 많이 배치하세요. 전부 살 수는 없습니다.</li>
-  <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 110초를 넘기면 남은 적이 광란해 성문으로 돌진합니다.</li>
+  <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
 <h3>직업</h3><ul class="cond-list">${classes}</ul>
 <div class="modal-btns"><button class="btn primary" data-act="close">닫기</button></div>`);
@@ -354,8 +364,8 @@ ${specHtml}`;
   function specModal(u) {
     const C = RD.CLASSES[u.cls], cost = RD.upgradeCost(G.run, u);
     G.modalSpec = u.id;
-    openModal(`<h2>${C.icon} ${C.name} 전직</h2><p class="hint">한 번 고르면 바꿀 수 없습니다. 비용 ${gold(cost)}</p>
-<div class="spec-choices">${C.specs.map((s) => `<button class="spec-card" data-act="spec" data-spec="${s}"><span class="s-icon">${RD.SPECS[s].icon}</span><b>${RD.SPECS[s].name}</b><p>${RD.SPECS[s].desc}</p></button>`).join('')}</div>
+    openModal(`<h2>${C.name} 전직</h2><p class="hint">한 번 고르면 바꿀 수 없습니다. 비용 ${gold(cost)}</p>
+<div class="spec-choices">${C.specs.map((s) => `<button class="spec-card" data-act="spec" data-spec="${s}">${mark(s)}<b>${RD.SPECS[s].name}</b><p>${RD.SPECS[s].desc}</p></button>`).join('')}</div>
 <div class="modal-btns"><button class="btn" data-act="close">취소</button></div>`);
   }
 
@@ -369,9 +379,9 @@ ${specHtml}`;
       rec.best = Math.max(rec.best, res.won ? RD.TOTAL_WAVES : run.wave - 1);
       localStorage.setItem('rd_record', JSON.stringify(rec));
     } catch (e) { rec = null; }
-    openModal(`<h2 class="${res.won ? 'win' : 'lose'}">${res.won ? '성문을 지켜냈습니다' : '성문이 무너졌습니다'}</h2>
+    openModal(`<h2 class="${res.won ? 'win' : 'lose'}">${res.won ? '성벽을 지켜냈습니다' : '성벽이 무너졌습니다'}</h2>
 <p class="lede">${res.won ? '열 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
-<dl class="stats wide"><div><dt>막아낸 웨이브</dt><dd>${res.won ? RD.TOTAL_WAVES : run.wave - 1}</dd></div><div><dt>처치</dt><dd>${s.kills}</dd></div><div><dt>놓친 적</dt><dd>${s.leaks}</dd></div><div><dt>남은 성문</dt><dd>${run.gateHp}</dd></div></dl>
+<dl class="stats wide"><div><dt>막아낸 웨이브</dt><dd>${res.won ? RD.TOTAL_WAVES : run.wave - 1}</dd></div><div><dt>처치</dt><dd>${s.kills}</dd></div><div><dt>놓친 적</dt><dd>${s.leaks}</dd></div><div><dt>남은 성벽</dt><dd>${run.gateHp}</dd></div></dl>
 <p class="cond-tags">${cond}</p>
 ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 · 최고 ${rec.best}웨이브</p>` : ''}
 <div class="modal-btns"><button class="btn primary" data-act="again">새 룰렛 돌리기</button></div>`);
@@ -394,7 +404,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
   function finishBattle() {
     const run = G.run, b = G.battle;
     const res = RD.endBattle(run, b);
-    G.battle = null; G.selMonster = null; G.sheetOpen = true;
+    G.battle = null; G.selMonster = null; G.sheetOpen = !isPhone();
     if (res.lost || res.won) { refresh(true); endModal(res); return; }
     G.tab = 'wave';
     refresh(true);
@@ -414,7 +424,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'help': helpModal(); break;
       case 'close': closeModal(); break;
       case 'again': toSetup(); break;
-      case 'tab': G.tab = el.dataset.tab; G.sheetOpen = true; refresh(); break;
+      case 'tab': G.sheetOpen = !(isPhone() && G.sheetOpen && G.tab === el.dataset.tab); G.tab = el.dataset.tab; refresh(); break;
       case 'sheet': G.sheetOpen = !G.sheetOpen; refresh(); break;
       case 'speed': G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; refresh(); break;
       case 'pause': G.paused = !G.paused; refresh(); break;
@@ -422,7 +432,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'reroll': result(RD.reroll(run)); refresh(); break;
       case 'buy': {
         const r = RD.buy(run, +el.dataset.i);
-        if (result(r) && r.unit) { G.selId = r.unit.id; G.selMonster = null; toast('고용했습니다. 전장의 빈 칸을 눌러 배치하세요.'); }
+        if (result(r) && r.unit) { G.selId = r.unit.id; G.selMonster = null; if (isPhone()) G.sheetOpen = false; toast('고용했습니다. 전장의 빈 칸을 눌러 배치하세요.'); }
         refresh(); break;
       }
       case 'cap': result(RD.buyCap(run)); refresh(); break;
@@ -433,7 +443,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
         break;
       case 'spec': {
         const u = run.units.find((x) => x.id === G.modalSpec);
-        if (u && result(RD.upgrade(run, u, el.dataset.spec))) toast(`${RD.SPECS[el.dataset.spec].icon} ${RD.SPECS[el.dataset.spec].name} 전직 완료`);
+        if (u && result(RD.upgrade(run, u, el.dataset.spec))) toast(`${RD.SPECS[el.dataset.spec].name} 전직 완료`);
         closeModal(); refresh(); break;
       }
       case 'sell': if (sel) { RD.sell(run, sel); G.selId = null; refresh(); } break;
@@ -462,9 +472,16 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     cv.addEventListener('pointerdown', (e) => {
       if (!G.run) return;
-      const p = pos(e), h = G.R.hit(p.x, p.y), u = unitFromHit(h);
-      G.ptr = { x: p.x, y: p.y, h };
-      if (u && !G.battle) {
+      if (isPhone() && G.sheetOpen) { G.sheetOpen = false; refresh(); }
+      const p = pos(e), h = G.R.hit(p.x, p.y);
+      let u = unitFromHit(h);
+      if (G.battle && u) { const bu = G.battle.units.find((x) => x.id === u.id); if (!bu || !bu.alive) u = null; }
+      if (G.battle && !u && h && h.kind === 'cell') { // 걸어 다니는 유닛은 자기 칸 밖에 있을 수 있다
+        let bd = 0.45;
+        for (const bu of G.battle.units) { if (!bu.alive) continue; const dd = Math.hypot(bu.x - h.x, bu.y - 0.1 - h.y); if (dd < bd) { bd = dd; u = bu.ref; } }
+      }
+      G.ptr = { x: p.x, y: p.y, h, unit: u };
+      if (u && (!G.battle || u.r != null)) {
         G.drag = { unit: u, x: p.x, y: p.y, active: false, over: h };
         try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
       }
@@ -478,24 +495,33 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     });
     const up = (e) => {
       if (!G.run || !G.ptr) return;
-      const p = pos(e), h = G.R.hit(p.x, p.y), d = G.drag;
-      G.drag = null;
+      const p = pos(e), h = G.R.hit(p.x, p.y), d = G.drag, ptr = G.ptr;
+      G.drag = null; G.ptr = null;
       if (d && d.active) {
-        if (h && h.kind === 'cell') result(RD.moveUnit(G.run, d.unit, h.c, h.r));
+        if (G.battle) { if (h && h.kind === 'cell') order(d.unit, h.c, h.r); }
+        else if (h && h.kind === 'cell') result(RD.moveUnit(G.run, d.unit, h.c, h.r));
         else if (h && h.kind === 'bench' && h.i < RD.BENCH) result(RD.benchUnit(G.run, d.unit, h.i));
         refresh();
-      } else tap(h);
-      G.ptr = null;
+      } else tap(h, ptr.unit);
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', () => { G.drag = null; G.ptr = null; });
   }
 
-  function tap(h) {
+  /* 전투 중 이동 명령 */
+  function order(u, c, r) {
+    const b = G.battle;
+    const bu = b && b.units.find((x) => x.id === u.id);
+    if (!bu) return false;
+    return result(RD.orderMove(b, bu, c, r));
+  }
+
+  function tap(h, hitUnit) {
     const run = G.run;
     if (!h) { G.selId = null; G.selMonster = null; refresh(); return; }
+    const sel = run.units.find((x) => x.id === G.selId);
     if (G.battle) {
-      let best = null, bd = 0.55;
+      let best = null, bd = 0.5;
       if (h.kind === 'cell') {
         for (const m of G.battle.monsters) {
           if (!m.alive) continue;
@@ -503,22 +529,19 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
           if (dd < bd) { bd = dd; best = m; }
         }
       }
-      const u = unitFromHit(h);
-      if (best && !(u && bd > 0.3)) { G.selMonster = best; G.selId = null; G.tab = 'unit'; }
-      else if (u) { G.selId = u.id; G.selMonster = null; G.tab = 'unit'; }
+      if (hitUnit) { G.selId = sel === hitUnit ? null : hitUnit.id; G.selMonster = null; }
+      else if (best) { G.selMonster = best; G.selId = null; }
+      else if (sel && sel.r != null && h.kind === 'cell' && h.r >= RD.FIRST_ROW) order(sel, h.c, h.r);
       else { G.selId = null; G.selMonster = null; }
       refresh(); return;
     }
-    const u = unitFromHit(h);
-    const sel = run.units.find((x) => x.id === G.selId);
+    const u = hitUnit;
     if (u) {
-      if (sel === u) G.selId = null; else { G.selId = u.id; G.tab = 'unit'; }
+      G.selId = sel === u ? null : u.id;
     } else if (sel && h.kind === 'cell' && h.r >= RD.FIRST_ROW) {
       result(RD.moveUnit(run, sel, h.c, h.r));
     } else if (sel && h.kind === 'bench' && h.i < RD.BENCH) {
       result(RD.benchUnit(run, sel, h.i));
-    } else if (h.kind === 'cell' && h.r < RD.FIRST_ROW) {
-      G.selId = null; G.tab = 'wave';
     } else G.selId = null;
     if (!u && !sel && h.kind === 'cell') {
       const tile = RD.TILES[run.tiles[h.r][h.c]];
