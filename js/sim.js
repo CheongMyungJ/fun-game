@@ -128,32 +128,33 @@
 
   /* ───────── 몬스터 능력치 ─────────
    * 웨이브 w에 나오는 type 몬스터의 실제 체력·공격 배율. 전투와 적 정보 화면이 같은 값을 쓴다.
-   * o: { wave, affix, elite } */
+   * o: { wave, affixes, elite } */
   RD.monsterStats = function (run, type, o) {
     const d = RD.MONSTERS[type];
     o = o || {};
     const w = o.wave || run.wave, sc = RD.waveScale(w);
-    const A = o.affix && !d.boss ? RD.AFFIXES[o.affix] : null;
+    const As = d.boss ? [] : (o.affixes || []).map((id) => RD.AFFIXES[id]);
     let hp = d.hp * sc.hp * (RD.MAPS[run.mapId].hpMul || 1);
     let pow = sc.atk;
     const B = d.boss ? T.boss[w] || T.boss[RD.TOTAL_WAVES] : null;
     if (B) { hp *= B.hp; pow *= B.atk; }
-    if (A) { hp *= A.hp || 1; pow *= A.atk || 1; }
+    let armor = Math.round((d.armor || 0) * (B ? B.armor : 1));
+    for (const A of As) { hp *= A.hp || 1; pow *= A.atk || 1; armor += A.armor || 0; }
     if (o.elite) { hp *= T.eliteHp; pow *= 1.5; }
-    return { hp, pow, atk: d.atk * pow, armor: Math.round((d.armor || 0) * (B ? B.armor : 1)) + ((A && A.armor) || 0), gate: B ? B.gate : d.gate };
+    return { hp, pow, atk: d.atk * pow, armor, gate: B ? B.gate : d.gate };
   };
 
   /* ───────── 몬스터 생성 ───────── */
   function spawn(b, type, route, o) {
     const d = RD.MONSTERS[type];
-    const A = b.wave.affix && !d.boss ? RD.AFFIXES[b.wave.affix] : null;
+    const As = d.boss ? [] : (b.wave.affixes || []).map((id) => RD.AFFIXES[id]);
     o = o || {};
-    const ms = RD.monsterStats(b.run, type, { wave: b.run.wave, affix: b.wave.affix, elite: o.elite });
+    const ms = RD.monsterStats(b.run, type, { wave: b.run.wave, affixes: b.wave.affixes, elite: o.elite });
     const hp = ms.hp, pow = ms.pow;
     let spd = d.spd * T.monsterSpd, magicRes = d.magicRes || 0, regen = d.regen || 0;
     const armor = ms.armor;
     let size = d.size || 1, gate = ms.gate, gold = d.gold * T.bounty, weight = d.weight || 1;
-    if (A) {
+    for (const A of As) {
       spd *= A.spd || 1;
       magicRes = 1 - (1 - magicRes) * (1 - (A.magicRes || 0)); regen += A.regen || 0;
     }

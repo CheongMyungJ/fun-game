@@ -199,7 +199,7 @@
   }
   function monsterRow(e) {
     const d = RD.MONSTERS[e.type], run = G.run, w = run.next;
-    const ms = RD.monsterStats(run, e.type, { wave: w.index, affix: w.affix, elite: e.elite });
+    const ms = RD.monsterStats(run, e.type, { wave: w.index, affixes: w.affixes, elite: e.elite });
     const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
     const label = e.boss ? `<span class="tag boss">${w.isFinal ? '최종 보스' : '중간 보스'}</span>` : e.elite ? `<span class="tag boss">정예${e.n > 1 ? ' ×' + e.n : ''}</span>` : `<span class="x">×${e.n}</span>`;
     const extra = e.elite ? ' 정예: 체력 3배, 공격력 1.5배.' : e.boss ? (ms.gate >= 999 ? ' 성벽에 닿으면 즉시 패배.' : ` 약화된 모습으로 먼저 나타난다. 성벽에 닿으면 성벽 −${ms.gate}.`) : '';
@@ -221,7 +221,6 @@
 
   function paneWave() {
     const run = G.run, w = run.next, b = G.battle;
-    const A = w.affix ? RD.AFFIXES[w.affix] : null;
     const legion = RD.LEGIONS[run.legion], map = RD.MAPS[run.mapId];
     const head = b
       ? `<h3>웨이브 ${w.index} 진행 중 <span class="count">남은 적 ${b.alive + (b.total - b.qi)}</span></h3>`
@@ -231,7 +230,7 @@
       ? `<p class="lvline"><b>적 레벨 1</b> 웨이브가 오를 때마다 모든 적의 체력 +${(T.waveHp * 100).toFixed(1)}%, 공격력 +${(T.waveAtk * 100).toFixed(1)}%.</p>`
       : `<p class="lvline"><b>적 레벨 ${w.index}</b> 1웨이브보다 체력 <b>+${Math.round(sc.hpUp * 100)}%</b>, 공격력 <b>+${Math.round(sc.atkUp * 100)}%</b></p>`;
     const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>';
-    const affix = A ? `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>` : '';
+    const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>`; }).join('');
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
     return `${roadmap(run)}${head}${lv}${affix}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
@@ -402,7 +401,7 @@ ${specHtml}`;
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
   <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 공성추와 일부 보스는 부수고 지나갑니다.</li>
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES[0]}웨이브의 중간 보스는 닿아도 성벽 −${RD.TUNE.boss[RD.BOSS_WAVES[0]].gate}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
-  <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. 5·15웨이브에는 정예, 10·20웨이브에는 보스가 옵니다.</li>
+  <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. 5·15웨이브에는 정예, 10·20웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩 겹치기도 합니다.</li>
   <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>

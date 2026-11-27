@@ -26,7 +26,7 @@
     rerollCost: (n) => 10 + 5 * n,     // n = 이번 준비 단계에서 새로고침한 횟수
     sellRatio: 0.6,
     relicCost: (n) => 100 + 25 * n,    // n = 상점에서 이미 산 유물 수
-    waveBudget: (w) => 13 + 2.6 * w + 0.2 * w * w,
+    waveBudget: (w) => 14 + 2.8 * w + 0.21 * w * w,
     clearBonus: (w) => 40 + 6 * w,
     /* 레벨별 능력치 배율 (1~5레벨). 한 단계마다 비슷한 폭으로 오른다 */
     lvHp: [1, 1.3, 1.6, 1.95, 2.35],
@@ -45,7 +45,7 @@
     barrCost: (n) => 30 + 10 * n,      // n = 이미 가진 수
     barrHp: 260,
     /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
-    boss: { 10: { hp: 0.3, atk: 0.8, armor: 0.5, gate: 10 }, 20: { hp: 1.0, atk: 1.0, armor: 1.0, gate: 999 } },
+    boss: { 10: { hp: 0.36, atk: 0.8, armor: 0.5, gate: 10 }, 20: { hp: 1.2, atk: 1.0, armor: 1.0, gate: 999 } },
   };
   /* 웨이브 w에서 몬스터 능력치에 곱해지는 배율 */
   RD.waveScale = function (w) {

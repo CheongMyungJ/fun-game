@@ -234,12 +234,18 @@
     const isBoss = !!bossId, isFinal = w === RD.TOTAL_WAVES;
     let nElite = RD.ELITE_WAVES[w] || 0;
     const isElite = nElite > 0;
-    if (!isBoss && !isElite && w >= 12 && rng() < 0.35) nElite = 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
+    if (!isBoss && !isElite && w >= 11 && rng() < (w >= 16 ? 0.75 : 0.4)) nElite = 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
     let budget = T.waveBudget(w) * run.diff;
-    let affix = null;
-    const affixP = w >= 16 ? 0.8 : w >= 11 ? 0.6 : w >= 3 ? 0.42 : 0;
-    if (!isBoss && rng() < affixP) affix = RD.pick(rng, Object.keys(RD.AFFIXES));
-    const A = affix ? RD.AFFIXES[affix] : {};
+    // 변이: 후반으로 갈수록 자주 붙고, 13웨이브부터는 두 가지가 겹치기도 한다
+    const affixes = [];
+    const affixP = w >= 16 ? 0.85 : w >= 11 ? 0.65 : w >= 3 ? 0.42 : 0;
+    if (!isBoss && rng() < affixP) {
+      const pool = RD.shuffle(rng, Object.keys(RD.AFFIXES));
+      affixes.push(pool[0]);
+      if (w >= 13 && rng() < (w >= 17 ? 0.6 : 0.35)) affixes.push(pool[1]);
+    }
+    const affix = affixes[0] || null;
+    const A = { count: affixes.reduce((k, id) => k * (RD.AFFIXES[id].count || 1), 1) };
     if (isBoss) budget *= 0.6; else if (isElite) budget *= nElite > 1 ? 0.6 : 0.75; else if (nElite) budget *= 0.88;
 
     let nR;
@@ -319,7 +325,7 @@
       if (!e) { e = { key, type: g.type, n: 0, elite: !!g.elite, boss: !!g.boss }; typeList.push(e); }
       e.n += g.n;
     }
-    return { index: w, groups, routes, affix, typeList, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+    return { index: w, groups, routes, affix, affixes, typeList, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
   };
 
   /* ───────── 바리케이드 ─────────

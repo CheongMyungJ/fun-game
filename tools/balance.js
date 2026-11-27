@@ -298,7 +298,7 @@ function playOne(seed) {
       const left = {}; for (const m of b.monsters) if (m.alive || true) left[m.type] = (left[m.type] || 0) + (m.alive ? 1 : 0);
       console.log(`STALL w${run.wave} ${run.legion} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route).join(' ')} leaks=${b.leaks}`);
     }
-    if (process.env.DEBUG_LOSE && b.gateHp <= 0) console.log(`LOSE w${run.wave} ${run.legion} gold=${run.gold} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route + (g.elite ? 'E' : '')).join(' ')} affix=${run.next.affix} leaks=${b.leaks} t=${b.t.toFixed(0)}`);
+    if (process.env.DEBUG_LOSE && b.gateHp <= 0) console.log(`LOSE w${run.wave} ${run.legion} gold=${run.gold} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route + (g.elite ? 'E' : '')).join(' ')} affix=${run.next.affixes.join('+') || '-'} leaks=${b.leaks} t=${b.t.toFixed(0)}`);
     const res = RD.endBattle(run, b);
     if (VERBOSE) console.log(`  w${res.wave} t=${b.t.toFixed(0)}s kills=${b.kills} leaks=${b.leaks} gate=${run.gateHp} gold=${run.gold} units=${run.units.map((u) => u.cls[0] + u.lv).join(',')}`);
   }
