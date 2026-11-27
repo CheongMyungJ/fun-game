@@ -16,9 +16,17 @@ const VERBOSE = process.argv.includes('--verbose');
 // 환경 변수로 조정값 덮어쓰기: HP=0.8 ATK=0.9 BOUNTY=1.5 node tools/balance.js
 if (process.env.HP) RD.TUNE.monsterHp = +process.env.HP;
 if (process.env.ATK) RD.TUNE.monsterAtk = +process.env.ATK;
-if (process.env.BOSS) RD.TUNE.bossHp = +process.env.BOSS;
+if (process.env.BOSS) { const [a, b] = process.env.BOSS.split(',').map(Number); RD.TUNE.boss[10].hp = a; RD.TUNE.boss[20].hp = b; } // BOSS=중간,최종 체력 배율
 if (process.env.BOUNTY) RD.TUNE.bounty = +process.env.BOUNTY;
+if (process.env.WHP) RD.TUNE.waveHp = +process.env.WHP;
+if (process.env.WATK) RD.TUNE.waveAtk = +process.env.WATK;
+if (process.env.GATE) RD.TUNE.gateHp = +process.env.GATE;
+if (process.env.REPAIR) RD.TUNE.repairAmount = +process.env.REPAIR;
+if (process.env.WB) { const [a, b, c] = process.env.WB.split(',').map(Number); RD.TUNE.waveBudget = (w) => a + b * w + c * w * w; } // WB=a,b,c
+if (process.env.CB) { const [a, b] = process.env.CB.split(',').map(Number); RD.TUNE.clearBonus = (w) => a + b * w; }         // CB=a,b
 if (process.env.BUDGET) { const f = RD.TUNE.waveBudget, k = +process.env.BUDGET; RD.TUNE.waveBudget = (w) => f(w) * k; }
+const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
+const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
 let enrages = 0, battles = 0, battleTime = 0;
 
 const FRONT = { guard: 3, sword: 2, lancer: 1 };
@@ -50,7 +58,7 @@ function distToRoute(x, y, rt) {
   for (const p of dense(rt)) { const dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (dd < bd) bd = dd; }
   return Math.sqrt(bd);
 }
-function power(u) { return RD.CLASSES[u.cls].cost * [1, 1.8, 3.2][u.lv - 1]; }
+function power(u) { return RD.CLASSES[u.cls].cost * [1, 1.7, 2.6, 3.8, 5.4][u.lv - 1]; }
 /* 배치 후보 지점: 걸을 수 있는 지형 위 0.5칸 간격 */
 function candidates(run) {
   const out = [];
@@ -191,11 +199,13 @@ function shopSmart(run) {
       if (c != null && c <= run.gold && c < upCost) { upU = u; upCost = c; }
     }
     const capCost = RD.capCost(run);
+    // 성벽이 꽤 깎였으면 수리부터 (웨이브마다 한 번)
+    if (!run.repaired && run.gateHp <= run.gateMax - RD.TUNE.repairAmount && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
     if (best >= 0 && bestScore >= 4) { RD.buy(run, best); continue; }
     if (n > cap && capCost != null && capCost <= run.gold) { RD.buyCap(run); continue; }
     if (upU && (n >= cap || run.gold >= upCost + 40)) { RD.upgrade(run, upU, upU.lv === 2 ? specFor(run, upU) : null); continue; }
     if (best >= 0 && bestScore > 0 && n < cap) { RD.buy(run, best); continue; }
-    if (run.gateHp <= run.gateMax - 3 && !run.repaired && run.gold >= RD.TUNE.repairCost && run.gateHp <= 10) { RD.repair(run); continue; }
+
     if (run.gold >= 150 && RD.rerollCost(run) <= 20 && guardN++ < 3) { RD.reroll(run); continue; }
     break;
   }
@@ -273,8 +283,16 @@ function playOne(seed) {
     else if (BOT === 'oracle') { shopSmart(run); arrangeOracle(run, +(process.env.ITERS || 40)); }
     else if (BOT === 'wall') { shopSmart(run); for (const u of run.units) { u.x = null; u.y = null; u.bench = null; } arrangeNaive(run); let bi = 0; for (const u of run.units) if (u.x == null) u.bench = bi++; }
     else { shopNaive(run); arrangeNaive(run); }
+    {
+      const placed = run.units.filter((u) => u.x != null), pw = (prog[run.wave] = prog[run.wave] || { n: 0, units: 0, lv: 0, gold: 0, gate: 0, leaks: 0, t: 0 });
+      pw.n++; pw.units += placed.length; pw.lv += placed.reduce((a, u) => a + u.lv, 0) / Math.max(1, placed.length); pw.gold += run.stats.earned; pw.gate += run.gateHp;
+    }
     const b = RD.runBattleHeadless(run);
     if (!b) { run.over = true; break; }
+    prog[run.wave].leaks += b.gateHp <= 0 ? 0 : run.gateHp - b.gateHp; prog[run.wave].t += b.t;
+    for (const q of b.queue) { const k = q.type + (q.elite ? '*' : ''); (types[k] = types[k] || { n: 0, leak: 0, gate: 0 }).n++; }
+    for (const k of Object.keys(b.leaked)) { (types[k] = types[k] || { n: 0, leak: 0, gate: 0 }).leak += b.leaked[k]; }
+    { const lw = (legWave[run.legion] = legWave[run.legion] || []); const e = (lw[run.wave] = lw[run.wave] || { n: 0, dmg: 0, lose: 0 }); e.n++; e.dmg += Math.min(run.gateHp, run.gateHp - b.gateHp); if (b.gateHp <= 0) e.lose++; }
     battles++; battleTime += b.t; if (b.enraged) enrages++;
     if (process.env.DEBUG_STALL && b.enraged) {
       const left = {}; for (const m of b.monsters) if (m.alive || true) left[m.type] = (left[m.type] || 0) + (m.alive ? 1 : 0);
@@ -306,4 +324,17 @@ console.log(`평균 전투 시간 ${(battleTime / battles).toFixed(0)}s, 광란 
 console.log('패배 웨이브 분포:', agg.deathWave.map((n, w) => (w >= 1 ? `${w > RD.TOTAL_WAVES ? 'WIN' : 'w' + w}:${n}` : '')).filter(Boolean).join(' '));
 for (const [label, o] of [['legion', agg.byLegion], ['squad', agg.bySquad], ['map', agg.byMap], ['relic', agg.byRelic]]) {
   console.log(label + ': ' + Object.keys(o).sort().map((k) => `${k} ${pct(o[k].w, o[k].n)}(${(o[k].wave / o[k].n).toFixed(1)})`).join('  '));
+}
+if (process.env.BRIEF) { // 웨이브별: 그 웨이브에서 진 비율 / 평균 성벽 피해
+  console.log('웨이브별 패배율·성벽피해: ' + prog.map((p, w) => (p ? `${w}:${pct(agg.deathWave[w], p.n)}/${(p.leaks / p.n).toFixed(1)}` : '')).filter(Boolean).join(' '));
+}
+if (process.env.PROG) {
+  console.log('웨이브별 평균 (도달한 판 기준): 판수 / 배치 유닛 / 평균 레벨 / 누적 수입 / 성벽 / 이 웨이브 성벽 피해 / 전투 시간');
+  prog.forEach((p, w) => { if (p) console.log(`  w${String(w).padStart(2)} n=${String(p.n).padStart(3)} units=${(p.units / p.n).toFixed(1)} lv=${(p.lv / p.n).toFixed(2)} earned=${(p.gold / p.n).toFixed(0)} gate=${(p.gate / p.n).toFixed(1)} dmg=${(p.leaks / p.n).toFixed(1)} t=${(p.t / p.n).toFixed(0)}s`); });
+}
+if (process.env.TYPES) {
+  console.log('몬스터별 성벽 도달률 (등장 수 대비, 소환·분열 제외한 등장 수 기준):');
+  console.log('  ' + Object.keys(types).sort((a, b) => types[b].leak / Math.max(1, types[b].n) - types[a].leak / Math.max(1, types[a].n)).map((k) => `${k} ${pct(types[k].leak, types[k].n)}(${types[k].n})`).join('  '));
+  console.log('군단×웨이브: 평균 성벽 피해 / 패배율');
+  for (const L of Object.keys(legWave).sort()) console.log('  ' + L.padEnd(7) + legWave[L].map((e, w) => (e ? `${w}:${(e.dmg / e.n).toFixed(1)}/${pct(e.lose, e.n)}` : '')).filter(Boolean).join(' '));
 }

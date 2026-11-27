@@ -9,7 +9,11 @@
   RD.COLS = 8;
   RD.ROWS = 10;
   RD.BENCH = 8;         // 대기석 칸 수
-  RD.TOTAL_WAVES = 10;
+  RD.TOTAL_WAVES = 20;
+  RD.MAX_LV = 5;          // 유닛 최고 레벨
+  RD.SPEC_LV = 3;         // 전직하는 레벨
+  RD.BOSS_WAVES = [10, 20];        // 중간 보스, 최종 보스
+  RD.ELITE_WAVES = { 5: 1, 15: 2 }; // 웨이브: 정예 수
 
   /* ───────── 조정용 상수 ───────── */
   RD.TUNE = {
@@ -18,28 +22,36 @@
     maxCap: 10,
     capCost: (n) => 50 + 30 * n,       // n = 이미 구매한 횟수
     repairCost: 30,
-    repairAmount: 3,
+    repairAmount: 5,
     rerollCost: (n) => 10 + 5 * n,     // n = 이번 준비 단계에서 새로고침한 횟수
     sellRatio: 0.6,
-    relicCost: 100,
-    waveBudget: (w) => 10 + 6 * w + 0.5 * w * w,
-    clearBonus: (w) => 50 + 10 * w,
-    lvHp: [1, 1.5, 2.2],
-    lvAtk: [1, 1.45, 2.0],
-    lv2Cost: 0.8,
-    lv3Cost: 1.5,
+    relicCost: (n) => 100 + 25 * n,    // n = 상점에서 이미 산 유물 수
+    waveBudget: (w) => 13 + 2.6 * w + 0.2 * w * w,
+    clearBonus: (w) => 40 + 6 * w,
+    /* 레벨별 능력치 배율 (1~5레벨). 한 단계마다 비슷한 폭으로 오른다 */
+    lvHp: [1, 1.3, 1.6, 1.95, 2.35],
+    lvAtk: [1, 1.28, 1.56, 1.88, 2.25],
+    lvCost: [0.7, 1.1, 1.6, 2.3],      // 2·3·4·5레벨로 올리는 비용 (직업 고용가 대비)
     enrageAt: 120,                     // 초. 이후 남은 적이 광란해 성벽으로 돌진
-    monsterHp: 1.05,
-    monsterAtk: 1,
+    /* 몬스터 레벨 = 웨이브 번호. 1웨이브 기준 배율에서 웨이브마다 waveHp·waveAtk씩 오른다 */
+    monsterHp: 0.9,
+    monsterAtk: 0.9,
     monsterSpd: 1.15,
+    waveHp: 0.075,
+    waveAtk: 0.045,
     bounty: 1.3,                       // 처치 골드 배율
-    waveHp: 0.04,                      // 웨이브마다 몬스터 체력 증가율
-    waveAtk: 0.03,
     eliteHp: 3,
     barrMax: 4,                        // 가질 수 있는 바리케이드 수
     barrCost: (n) => 30 + 10 * n,      // n = 이미 가진 수
     barrHp: 260,
-    bossHp: 0.6,                       // 보스 체력 배율 (monsterHp와 따로 조정)
+    /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
+    boss: { 10: { hp: 0.3, atk: 0.8, armor: 0.5, gate: 10 }, 20: { hp: 1.0, atk: 1.0, armor: 1.0, gate: 999 } },
+  };
+  /* 웨이브 w에서 몬스터 능력치에 곱해지는 배율 */
+  RD.waveScale = function (w) {
+    const T = RD.TUNE;
+    return { hp: T.monsterHp * (1 + T.waveHp * (w - 1)), atk: T.monsterAtk * (1 + T.waveAtk * (w - 1)),
+      hpUp: T.waveHp * (w - 1), atkUp: T.waveAtk * (w - 1) };
   };
 
   /* ───────── 아군 직업 ─────────
@@ -99,85 +111,112 @@
     },
   };
 
-  /* ───────── 3레벨 전직 ───────── */
+  /* ───────── 3레벨 전직 ─────────
+   * 전직은 싸우는 방식을 바꾸는 선택이다. 능력치는 레벨(1~5)로 고르게 오른다. */
   RD.SPECS = {
-    berserker: { name: '광전사', mark: '광', desc: '공격 속도 +40%, 입힌 피해의 20%만큼 체력 회복.' },
-    blademaster: { name: '검성', mark: '검', desc: '회전베기: 주변의 모든 적을 한 번에 벤다.' },
-    thorn: { name: '가시방패', mark: '가', desc: '방어 +3. 근접 공격을 받으면 공격자에게 큰 반사 피해.' },
-    taunt: { name: '도발 기사', mark: '도', desc: '체력 +25%. 넓은 범위(1.9칸)의 적을 길에서 끌어내 붙잡는다. 저지 +3.' },
-    sniper: { name: '저격수', mark: '저', desc: '사거리 +1.5, 피해 +60%, 방어 무시. 체력이 가장 많은 적을 노린다.' },
-    volley: { name: '연발 사수', mark: '연', desc: '한 번에 적 셋에게 화살을 쏜다. 비행 적에게 피해 +50%.' },
-    pyro: { name: '화염술사', mark: '화', desc: '폭발 범위 +70%. 3초간 불태운다(화상 중인 적은 재생 불가).' },
-    cryo: { name: '빙결술사', mark: '빙', desc: '사거리 +0.6. 맞은 적을 2.5초간 35% 느리게 한다.' },
-    bishop: { name: '대사제', mark: '대', desc: '범위 안의 다친 아군 전원을 동시에 치유한다(1명당 치유량 65%).' },
-    warden: { name: '수호사제', mark: '수', desc: '치유 범위 +0.8. 치유받은 아군은 3초간 받는 피해 −25%.' },
-    dragoon: { name: '용기병', mark: '용', desc: '사거리 +0.6, 피해 +30%. 비행 적도 찌를 수 있다.' },
-    phalanx: { name: '철벽창', mark: '철', desc: '체력 +50%, 방어 +3, 저지 +2. 찌른 적을 뒤로 밀쳐낸다(보스 제외).' },
-    warsong: { name: '전쟁 악사', mark: '전', desc: '오라 강화: 공격 속도 +30%, 공격력·치유량 +15%.' },
-    lullaby: { name: '자장가', mark: '자', desc: '반경 2칸 안의 적 이동·공격 속도 −25%.' },
+    berserker: { name: '광전사', mark: '광', desc: '공격 속도 +25%, 입힌 피해의 15%만큼 체력 회복.' },
+    blademaster: { name: '검성', mark: '검', desc: '회전베기: 주변의 모든 적을 한 번에 벤다(적마다 피해 80%).' },
+    thorn: { name: '가시방패', mark: '가', desc: '방어 +2. 근접 공격을 받으면 공격자에게 반사 피해.' },
+    taunt: { name: '도발 기사', mark: '도', desc: '체력 +15%, 저지 +2. 넓은 범위(1.7칸)의 적을 길에서 끌어내 붙잡는다.' },
+    sniper: { name: '저격수', mark: '저', desc: '사거리 +1.2, 피해 +35%, 방어 무시. 체력이 가장 많은 적을 노린다.' },
+    volley: { name: '연발 사수', mark: '연', desc: '한 번에 적 셋에게 화살을 쏜다(화살마다 피해 75%). 비행 적에게 피해 +50%.' },
+    pyro: { name: '화염술사', mark: '화', desc: '폭발 범위 +40%. 3초간 불태운다(화상 중인 적은 재생 불가).' },
+    cryo: { name: '빙결술사', mark: '빙', desc: '사거리 +0.5. 맞은 적을 2.5초간 30% 느리게 한다.' },
+    bishop: { name: '대사제', mark: '대', desc: '범위 안의 다친 아군 전원을 동시에 치유한다(1명당 치유량 55%).' },
+    warden: { name: '수호사제', mark: '수', desc: '치유 범위 +0.6. 치유받은 아군은 3초간 받는 피해 −20%.' },
+    dragoon: { name: '용기병', mark: '용', desc: '사거리 +0.5, 피해 +20%. 비행 적도 찌를 수 있다.' },
+    phalanx: { name: '철벽창', mark: '철', desc: '체력 +30%, 방어 +2, 저지 +1. 찌른 적을 뒤로 밀쳐낸다(보스 제외).' },
+    warsong: { name: '전쟁 악사', mark: '전', desc: '오라 강화: 공격 속도 +28%, 공격력·치유량 +10%.' },
+    lullaby: { name: '자장가', mark: '자', desc: '반경 2칸 안의 적 이동·공격 속도 −20%.' },
   };
 
   /* ───────── 몬스터 ─────────
    * cost: 웨이브 예산에서 차지하는 위협도, gap: 같은 무리 안 출현 간격(초)
-   * weight: 붙잡을 때 차지하는 저지 칸 수 */
+   * weight: 붙잡을 때 차지하는 저지 칸 수
+   * move: 공격 방식 이름과 설명 (적 정보에 표시). 능력치는 1웨이브 기준이며 웨이브마다 오른다(RD.waveScale). */
   RD.MONSTERS = {
-    goblin: { name: '고블린', icon: '👺', hp: 52, spd: 0.62, atk: 7, interval: 1.0, gate: 1, gold: 2, cost: 2, minWave: 1, gap: 0.8,
-      tags: ['물량'], desc: '약하지만 떼로 몰려온다. 붙잡을 수 있는 수를 넘으면 그대로 지나간다.' },
-    wolf: { name: '늑대', icon: '🐺', hp: 44, spd: 1.2, atk: 8, interval: 0.8, gate: 1, gold: 3, cost: 2.5, minWave: 1, gap: 0.7,
-      tags: ['신속'], desc: '매우 빠르다. 원거리 유닛이 쏠 시간이 짧다.' },
-    slime: { name: '슬라임', icon: '🦠', hp: 120, spd: 0.46, atk: 9, interval: 1.1, gate: 1, gold: 3, cost: 5, minWave: 2, gap: 2.0,
-      split: { into: 'slimelet', n: 2 }, tags: ['분열'], desc: '죽으면 작은 슬라임 2마리로 갈라진다. 범위 공격에 약하다.' },
+    goblin: { name: '고블린', icon: '👺', hp: 56, spd: 0.62, atk: 7, interval: 1.0, gate: 1, gold: 2, cost: 2, minWave: 1, gap: 0.8,
+      tags: ['물량'], desc: '약하지만 떼로 몰려온다. 붙잡을 수 있는 수를 넘으면 그대로 지나간다.',
+      move: ['난도질', '평범한 근접 공격. 수로 밀어붙인다.'] },
+    wolf: { name: '늑대', icon: '🐺', hp: 47, spd: 1.2, atk: 8, interval: 0.8, gate: 1, gold: 3, cost: 2.5, minWave: 1, gap: 0.7,
+      savage: { below: 0.5, mul: 1.6 }, tags: ['신속', '사냥 본능'], desc: '매우 빠르다. 원거리 유닛이 쏠 시간이 짧다.',
+      move: ['사냥 본능', '체력이 절반 아래로 떨어진 유닛에게 피해 +60%. 다친 유닛을 앞에 두지 마라.'] },
+    slime: { name: '슬라임', icon: '🦠', hp: 130, spd: 0.46, atk: 9, interval: 1.1, gate: 1, gold: 3, cost: 5, minWave: 3, gap: 2.0,
+      split: { into: 'slimelet', n: 2 }, shred: { amt: 2, dur: 4, max: 3 }, tags: ['분열', '부식'], desc: '죽으면 작은 슬라임 2마리로 갈라진다. 범위 공격에 약하다.',
+      move: ['산성 점액', '맞은 유닛의 방어력을 4초간 2 깎는다(3번까지 겹침). 탱커의 갑옷이 녹는다.'] },
     slimelet: { name: '작은 슬라임', icon: '🦠', hp: 42, spd: 0.62, atk: 5, interval: 1.0, gate: 1, gold: 1, cost: 1.5, minWave: 99, gap: 1, size: 0.72,
-      tags: [], desc: '분열로 생긴 작은 슬라임.' },
-    orc: { name: '오크 전사', icon: '👹', hp: 270, spd: 0.42, atk: 24, interval: 1.4, gate: 2, gold: 8, cost: 7, minWave: 2, gap: 2.6, size: 1.15, weight: 2,
-      tags: ['중량'], desc: '체력과 공격력이 모두 높은 중보병. 붙잡는 데 저지 2칸이 든다.' },
-    bomber: { name: '폭탄 고블린', icon: '💣', hp: 42, spd: 0.95, atk: 0, interval: 1, gate: 2, gold: 4, cost: 4, minWave: 3, gap: 1.6,
-      explode: { dmg: 65, radius: 1.3 }, tags: ['자폭'], desc: '유닛에 닿거나 죽으면 폭발해 주변 아군 모두에게 피해. 멀리서 처치하거나 유닛 간격을 벌려라.' },
-    shaman: { name: '고블린 주술사', icon: '👿', hp: 95, spd: 0.5, atk: 9, interval: 1.6, range: 2.6, dmgType: 'magic', gate: 1, gold: 7, cost: 6, minWave: 4, gap: 3,
-      healer: { amount: 28, radius: 2.2, interval: 2.2 }, maxN: 1, tags: ['치유', '원거리'], desc: '주변 몬스터를 치유한다. 먼저 처치하지 않으면 적 전열이 끝없이 버틴다.' },
+      tags: [], desc: '분열로 생긴 작은 슬라임.', move: ['몸통 박치기', '평범한 근접 공격.'] },
+    orc: { name: '오크 전사', icon: '👹', hp: 250, spd: 0.42, atk: 22, interval: 1.4, gate: 2, gold: 8, cost: 8, minWave: 4, gap: 2.6, size: 1.15, weight: 2,
+      smash: { every: 3, mul: 1.8, stun: 0.6 }, tags: ['중량', '강타'], desc: '체력과 공격력이 모두 높은 중보병. 붙잡는 데 저지 2칸이 든다.',
+      move: ['강타', '세 번째 공격마다 1.8배 피해를 주고 0.6초 기절시킨다. 머리 위 느낌표가 예고.'] },
+    bomber: { name: '폭탄 고블린', icon: '💣', hp: 42, spd: 0.95, atk: 0, interval: 1, gate: 2, gold: 4, cost: 4, minWave: 6, gap: 1.6,
+      explode: { dmg: 65, radius: 1.3 }, tags: ['자폭'], desc: '유닛에 닿거나 죽으면 폭발해 주변 아군 모두에게 피해. 멀리서 처치하거나 유닛 간격을 벌려라.',
+      move: ['자폭', '유닛에 닿거나 죽는 순간 1.3칸 범위로 터진다.'] },
+    shaman: { name: '고블린 주술사', icon: '👿', hp: 95, spd: 0.5, atk: 9, interval: 1.6, range: 2.6, dmgType: 'magic', gate: 1, gold: 7, cost: 6, minWave: 8, gap: 3,
+      healer: { amount: 28, radius: 2.2, interval: 2.2 }, maxN: 1, tags: ['치유', '원거리'], desc: '주변 몬스터를 치유한다. 먼저 처치하지 않으면 적 전열이 끝없이 버틴다.',
+      move: ['주술 화살', '방어력을 무시하는 마법 화살을 쏘고, 틈틈이 가장 다친 몬스터를 치유한다.'] },
 
     skeleton: { name: '해골 병사', icon: '💀', hp: 58, spd: 0.56, atk: 9, interval: 1.0, gate: 1, gold: 3, cost: 3, minWave: 1, gap: 1.0,
-      revive: 0.5, tags: ['부활'], desc: '처음 쓰러지면 체력 50%로 한 번 되살아난다.' },
+      revive: 0.5, tags: ['부활'], desc: '처음 쓰러지면 체력 50%로 한 번 되살아난다.',
+      move: ['녹슨 검', '평범한 근접 공격. 한 번 쓰러뜨려도 다시 일어나 벤다.'] },
     zombie: { name: '좀비', icon: '🧟', hp: 210, spd: 0.34, atk: 15, interval: 1.3, gate: 2, gold: 5, cost: 5, minWave: 2, gap: 2.0, size: 1.05, weight: 2,
-      tags: ['중량'], desc: '느리지만 끈질기다. 붙잡는 데 저지 2칸이 든다.' },
-    skarcher: { name: '해골 궁수', icon: '☠️', hp: 48, spd: 0.55, atk: 13, interval: 1.5, range: 2.8, target: 'weakest', gate: 1, gold: 5, cost: 4.5, minWave: 2, gap: 1.8,
-      tags: ['원거리', '후열 저격'], desc: '걸어가면서 사거리 안에서 체력이 가장 낮은 아군을 쏜다. 후열이 위험하다.' },
-    ghost: { name: '유령', icon: '👻', hp: 85, spd: 0.6, atk: 14, interval: 1.1, physRes: 0.75, gate: 1, gold: 6, cost: 5, minWave: 3, gap: 1.5,
-      tags: ['물리 저항'], desc: '물리 피해를 75% 무시한다. 마법으로 상대하라.' },
-    necro: { name: '강령술사', icon: '🧙', hp: 140, spd: 0.42, atk: 11, interval: 1.8, range: 2.6, dmgType: 'magic', gate: 2, gold: 10, cost: 9, minWave: 5, gap: 5,
-      summon: { type: 'skeleton', n: 1, interval: 4.5 }, maxN: 1, tags: ['소환', '원거리'], desc: '살아 있는 동안 해골 병사를 계속 일으킨다. 빨리 처치하라.' },
+      grasp: { amt: 0.3, dur: 2.5 }, tags: ['중량', '둔화'], desc: '느리지만 끈질기다. 붙잡는 데 저지 2칸이 든다.',
+      move: ['썩은 손아귀', '맞은 유닛의 공격 속도를 2.5초간 30% 늦춘다. 딜러가 붙잡지 않게 하라.'] },
+    skarcher: { name: '해골 궁수', icon: '☠️', hp: 48, spd: 0.55, atk: 13, interval: 1.5, range: 2.8, target: 'weakest', gate: 1, gold: 5, cost: 4.5, minWave: 4, gap: 1.8,
+      tags: ['원거리', '후열 저격'], desc: '걸어가면서 사거리 안에서 체력이 가장 낮은 아군을 쏜다. 후열이 위험하다.',
+      move: ['저격', '2.8칸 안에서 체력이 가장 낮은 아군을 골라 쏜다.'] },
+    ghost: { name: '유령', icon: '👻', hp: 80, spd: 0.6, atk: 12, interval: 1.1, dmgType: 'magic', physRes: 0.7, gate: 1, gold: 6, cost: 6, minWave: 6, gap: 1.5,
+      curse: { dur: 3 }, tags: ['물리 저항', '저주'], desc: '물리 피해를 70% 무시한다. 마법으로 상대하라.',
+      move: ['저주의 손길', '방어력을 무시한다. 맞은 유닛은 3초간 치유받지 못한다.'] },
+    necro: { name: '강령술사', icon: '🧙', hp: 140, spd: 0.42, atk: 11, interval: 1.8, range: 2.6, dmgType: 'magic', gate: 2, gold: 10, cost: 9, minWave: 9, gap: 5,
+      summon: { type: 'skeleton', n: 1, interval: 4.5 }, maxN: 1, tags: ['소환', '원거리'], desc: '살아 있는 동안 해골 병사를 계속 일으킨다. 빨리 처치하라.',
+      move: ['암흑 화살', '방어력을 무시하는 마법 화살을 쏘며 4.5초마다 해골 병사를 일으킨다.'] },
 
-    spider: { name: '독거미', icon: '🕷️', hp: 66, spd: 0.78, atk: 5, interval: 1.0, gate: 1, gold: 4, cost: 3.5, minWave: 1, gap: 1.1,
-      poison: { dps: 7, dur: 3 }, tags: ['독'], desc: '방어력을 무시하는 독을 건다. 방어력 높은 탱커도 녹는다.' },
-    boar: { name: '멧돼지', icon: '🐗', hp: 130, spd: 0.75, atk: 14, interval: 1.2, gate: 2, gold: 5, cost: 5, minWave: 2, gap: 2.0, weight: 2,
-      charge: { dmg: 45, stun: 1.5 }, tags: ['돌진'], desc: '첫 일격이 강력하고, 맞은 유닛을 1.5초 기절시킨다.' },
-    bat: { name: '흡혈박쥐', icon: '🦇', hp: 34, spd: 0.82, atk: 0, interval: 1, flying: true, gate: 1, gold: 3, cost: 2.5, minWave: 2, gap: 0.7,
-      tags: ['비행'], desc: '지형을 무시하고 일직선으로 성문까지 날아간다. 붙잡을 수 없고 원거리·마법만 맞힐 수 있다.' },
-    bear: { name: '동굴곰', icon: '🐻', hp: 400, spd: 0.4, atk: 27, interval: 1.5, regen: 0.035, gate: 3, gold: 11, cost: 10, minWave: 3, gap: 4, size: 1.2, weight: 2,
-      tags: ['재생', '중량'], desc: '초당 체력 3.5%를 재생한다. 화력을 모아 한 번에 쓰러뜨려라.' },
-    leopard: { name: '표범', icon: '🐆', hp: 75, spd: 1.0, atk: 26, interval: 0.8, leap: true, gate: 1, gold: 6, cost: 5.5, minWave: 4, gap: 1.8,
-      tags: ['도약'], desc: '처음 붙잡히려는 순간 뛰어올라 가까운 후열(원거리·지원) 유닛을 덮친다. 후열 곁에 근접 유닛을 두어라.' },
+    spider: { name: '독거미', icon: '🕷️', hp: 66, spd: 0.78, atk: 5, interval: 1.0, gate: 1, gold: 4, cost: 3.5, minWave: 2, gap: 1.1,
+      poison: { dps: 7, dur: 3 }, tags: ['독'], desc: '방어력을 무시하는 독을 건다. 방어력 높은 탱커도 녹는다.',
+      move: ['독니', '물린 유닛은 3초간 방어력을 무시하는 독 피해를 입는다.'] },
+    boar: { name: '멧돼지', icon: '🐗', hp: 130, spd: 0.75, atk: 14, interval: 1.2, gate: 2, gold: 5, cost: 5, minWave: 3, gap: 2.0, weight: 2,
+      charge: { dmg: 45, stun: 1.5 }, tags: ['돌진'], desc: '달려와 들이받는다. 첫 충돌을 누가 받아낼지가 중요하다.',
+      move: ['돌진', '첫 일격이 매우 강하고, 맞은 유닛을 1.5초 기절시킨다.'] },
+    bat: { name: '흡혈박쥐', icon: '🦇', hp: 34, spd: 0.82, atk: 0, interval: 1, flying: true, gate: 1, gold: 3, cost: 2.5, minWave: 5, gap: 0.7,
+      swoop: { dmg: 8, radius: 0.9, interval: 1.3, leech: 0.5 }, tags: ['비행', '흡혈'], desc: '지형을 무시하고 일직선으로 성문까지 날아간다. 붙잡을 수 없고 원거리·마법만 맞힐 수 있다.',
+      move: ['흡혈 급강하', '날아가는 길 0.9칸 안의 유닛을 물어 피해를 주고 그 절반만큼 회복한다.'] },
+    bear: { name: '동굴곰', icon: '🐻', hp: 360, spd: 0.4, atk: 25, interval: 1.5, regen: 0.025, gate: 3, gold: 12, cost: 13, minWave: 7, gap: 4, size: 1.2, weight: 2,
+      cleave: 0.9, tags: ['재생', '중량', '광역 타격'], desc: '초당 체력 2.5%를 재생한다. 화력을 모아 한 번에 쓰러뜨려라.',
+      move: ['후려치기', '붙잡은 유닛 주변 0.9칸의 아군까지 함께 친다. 전열을 붙여 세우지 마라.'] },
+    leopard: { name: '표범', icon: '🐆', hp: 75, spd: 1.0, atk: 26, interval: 0.8, leap: true, gate: 1, gold: 6, cost: 5.5, minWave: 9, gap: 1.8,
+      tags: ['도약'], desc: '전열을 뛰어넘어 후열을 문다. 후열 곁에 근접 유닛을 두어라.',
+      move: ['도약', '처음 붙잡히려는 순간 뛰어올라 가까운 후열(원거리·지원) 유닛을 덮친다.'] },
 
     lizard: { name: '리자드 병사', icon: '🦎', hp: 70, spd: 0.58, atk: 10, interval: 1.0, armor: 3, gate: 1, gold: 3, cost: 3, minWave: 1, gap: 1.1,
-      tags: ['경장갑'], desc: '물리 타격을 3씩 깎는 비늘 갑옷. 약한 연타가 잘 안 통한다.' },
-    rhino: { name: '철갑 코뿔소', icon: '🦏', hp: 230, spd: 0.5, atk: 20, interval: 1.3, rangedRes: 0.7, gate: 2, gold: 8, cost: 7, minWave: 2, gap: 2.6, size: 1.15, weight: 2,
-      tags: ['화살 저항'], desc: '화살 피해를 70% 막는다. 근접이나 마법으로 상대하라.' },
-    runeguard: { name: '룬 파수꾼', icon: '🧞', hp: 150, spd: 0.52, atk: 16, interval: 1.1, magicRes: 0.75, gate: 1, gold: 6, cost: 5, minWave: 3, gap: 1.8,
-      tags: ['마법 저항'], desc: '마법 피해를 75% 무시한다. 물리로 상대하라.' },
-    golem: { name: '철갑 골렘', icon: '🗿', hp: 430, spd: 0.3, atk: 30, interval: 1.8, armor: 10, gate: 4, gold: 13, cost: 12, minWave: 4, gap: 5, size: 1.25, weight: 3,
-      tags: ['중장갑', '중량'], desc: '모든 물리 타격을 10씩 깎는다. 마법이나 강한 한 방이 필요하다. 저지 3칸.' },
-    ram: { name: '공성추', icon: '🐏', hp: 480, spd: 0.36, atk: 12, interval: 1.5, gate: 8, gold: 12, cost: 11, minWave: 5, gap: 6, size: 1.2, weight: 3,
-      siege: true, tags: ['공성', '바리케이드 파괴'], desc: '성벽에 닿으면 8의 큰 피해를 준다. 바리케이드를 돌아가지 않고 부수며 직진한다. 저지 3칸.' },
+      lance: 1.3, tags: ['경장갑', '관통'], desc: '물리 타격을 3씩 깎는 비늘 갑옷. 약한 연타가 잘 안 통한다.',
+      move: ['꿰뚫는 창', '붙잡은 유닛 너머 1.3칸까지 일직선으로 꿰뚫는다. 탱커 바로 뒤에 줄 세우지 마라.'] },
+    rhino: { name: '철갑 코뿔소', icon: '🦏', hp: 215, spd: 0.5, atk: 19, interval: 1.3, rangedRes: 0.7, gate: 2, gold: 9, cost: 9, minWave: 3, gap: 2.6, size: 1.15, weight: 2,
+      breakout: { after: 7, stun: 1 }, tags: ['화살 저항', '돌파'], desc: '화살 피해를 70% 막는다. 근접이나 마법으로 상대하라.',
+      move: ['돌파', '붙잡힌 시간이 7초를 넘으면 유닛을 밀쳐 기절시키고 빠져나간다. 발밑 고리가 차오르기 전에 잡아라.'] },
+    runeguard: { name: '룬 파수꾼', icon: '🧞', hp: 135, spd: 0.52, atk: 15, interval: 1.1, magicRes: 0.75, gate: 1, gold: 7, cost: 6.5, minWave: 5, gap: 1.8,
+      silence: { radius: 2.4, interval: 7, dur: 2.2 }, tags: ['마법 저항', '침묵'], desc: '마법 피해를 75% 무시한다. 물리로 상대하라.',
+      move: ['침묵의 룬', '7초마다 2.4칸 안의 마법사·사제 하나를 2.2초간 침묵시킨다(시전 불가).'] },
+    golem: { name: '철갑 골렘', icon: '🗿', hp: 360, spd: 0.3, atk: 28, interval: 1.8, armor: 7, gate: 4, gold: 15, cost: 17, minWave: 8, gap: 5, size: 1.25, weight: 3,
+      hurl: { range: 4.2, min: 1.3, interval: 6.5, delay: 1.3, radius: 0.85, dmg: 34 }, tags: ['중장갑', '중량', '투석'], desc: '모든 물리 타격을 7씩 깎는다. 마법이나 강한 한 방이 필요하다. 저지 3칸.',
+      move: ['바위 투척', '6.5초마다 4칸 안의 가장 먼 유닛 자리에 바위를 던진다. 떨어질 자리가 붉게 표시되니 유닛을 옮겨 피할 수 있다.'] },
+    ram: { name: '공성추', icon: '🐏', hp: 480, spd: 0.36, atk: 12, interval: 1.5, gate: 5, gold: 12, cost: 12, minWave: 9, gap: 6, size: 1.2, weight: 3, maxN: 2,
+      siege: true, tags: ['공성', '바리케이드 파괴'], desc: '성벽에 닿으면 5의 큰 피해를 준다. 저지 3칸.',
+      move: ['공성', '바리케이드를 돌아가지 않고 부수며 직진한다. 유닛은 약하게 친다.'] },
 
     /* 보스 — 성벽에 닿으면 즉시 패배 */
-    goblinKing: { name: '고블린 왕', icon: '👺', crown: true, boss: true, hp: 2200, spd: 0.3, atk: 42, interval: 1.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.7, weight: 4,
-      cleave: 1.3, siege: true, summon: { type: 'goblin', n: 2, interval: 5 }, tags: ['보스', '광역 타격', '소환', '바리케이드 파괴'], desc: '붙잡은 유닛 주변의 아군까지 함께 후려치고, 고블린을 계속 불러낸다. 바리케이드를 부수며 직진한다.' },
-    lich: { name: '리치', icon: '🧛', crown: true, boss: true, hp: 1700, spd: 0.24, atk: 0, interval: 1, magicRes: 0.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.6, weight: 4,
-      bolt: { dmg: 34, interval: 1.6 }, summon: { type: 'skeleton', n: 2, interval: 6 }, tags: ['보스', '전장 저격', '소환', '마법 저항'], desc: '전장 어디든 닿는 암흑 화살로 무작위 아군을 쏘고 해골을 일으킨다. 마법 피해 50% 저항.' },
+    goblinKing: { name: '고블린 왕', icon: '👺', crown: true, boss: true, hp: 2000, spd: 0.3, atk: 40, interval: 1.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.7, weight: 4,
+      cleave: 1.3, siege: true, summon: { type: 'goblin', n: 2, interval: 6.5 }, tags: ['보스', '광역 타격', '소환', '바리케이드 파괴'], desc: '고블린을 계속 불러낸다. 바리케이드를 부수며 직진한다.',
+      move: ['왕의 철퇴', '붙잡은 유닛 주변 1.3칸의 아군까지 함께 후려친다.'] },
+    lich: { name: '리치', icon: '🧛', crown: true, boss: true, hp: 2000, spd: 0.24, atk: 0, interval: 1, magicRes: 0.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.6, weight: 4,
+      bolt: { dmg: 34, interval: 1.4 }, summon: { type: 'skeleton', n: 2, interval: 6 }, tags: ['보스', '전장 저격', '소환', '마법 저항'], desc: '해골을 일으킨다. 마법 피해 50% 저항.',
+      move: ['암흑 화살', '전장 어디든 닿는 마법 화살로 무작위 아군을 쏜다. 숨을 곳이 없다.'] },
     wyvern: { name: '와이번', icon: '🐉', boss: true, flying: true, hp: 1800, spd: 0.17, atk: 0, interval: 1, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.8,
-      breath: { dmg: 22, interval: 3.2, radius: 1.6 }, tags: ['보스', '비행', '화염 숨결'], desc: '비행. 원거리·마법으로만 공격할 수 있다. 주기적으로 주변 아군 모두에게 불을 뿜는다.' },
+      breath: { dmg: 22, interval: 3.2, radius: 1.6 }, tags: ['보스', '비행', '화염 숨결'], desc: '비행. 원거리·마법으로만 공격할 수 있다.',
+      move: ['화염 숨결', '3.2초마다 주변 1.6칸의 아군 모두에게 불을 뿜는다.'] },
     titan: { name: '고대 거신', icon: '🗿', crown: true, boss: true, hp: 2500, spd: 0.26, atk: 50, interval: 2.0, armor: 12, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.8, weight: 4,
-      siege: true, stomp: { interval: 6, radius: 1.8, stun: 1.6, dmg: 20 }, tags: ['보스', '중장갑', '지진', '바리케이드 파괴'], desc: '물리 타격을 12씩 깎는다. 6초마다 땅을 굴러 주변 아군을 기절시킨다. 바리케이드를 부수며 직진한다.' },
+      siege: true, stomp: { interval: 6, radius: 1.8, stun: 1.6, dmg: 20 }, tags: ['보스', '중장갑', '지진', '바리케이드 파괴'], desc: '물리 타격을 12씩 깎는다. 바리케이드를 부수며 직진한다.',
+      move: ['지진', '6초마다 땅을 굴러 주변 1.8칸의 아군을 기절시킨다. 사이사이 묵직한 주먹을 휘두른다.'] },
   };
 
   /* ───────── 적 군단 ───────── */

@@ -35,7 +35,7 @@
   <header class="masthead">
     <p class="eyebrow">운명이 조건을 정하고, 판단이 승패를 가른다</p>
     <h1>룰렛 디펜스</h1>
-    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 지형과 길목을 읽고, 배치와 강화로 열 번의 공격을 막아내세요.</p>
+    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 지형과 길목을 읽고, 배치와 강화로 스무 번의 공격을 막아내세요.</p>
   </header>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <footer class="setup-foot">
@@ -118,7 +118,7 @@
     const w = RD.WHEELS.find((x) => x.key === key), d = RD[w.table][id];
     let desc = d.desc;
     if (key === 'squad') desc = d.desc + ' · 시작 골드 ' + d.gold;
-    if (key === 'legion') desc = d.desc + ' 보스: ' + (d.boss ? RD.MONSTERS[d.boss].name : '???');
+    if (key === 'legion') desc = d.desc + ' 최종 보스: ' + (d.boss ? RD.MONSTERS[d.boss].name : '무작위');
     return `<strong>${d.icon} ${d.name}</strong><p>${desc}</p>`;
   }
 
@@ -191,12 +191,32 @@
   }
 
   /* ───────── 패널 ───────── */
+  /* 몬스터의 주 공격 수치 (근접이 없는 몬스터는 고유 공격의 피해) */
+  function monAtk(d, ms) {
+    if (d.atk) return Math.round(ms.atk);
+    const base = d.explode ? d.explode.dmg : d.bolt ? d.bolt.dmg : d.breath ? d.breath.dmg : d.swoop ? d.swoop.dmg : 0;
+    return base ? Math.round(base * ms.pow) : 0;
+  }
   function monsterRow(e) {
-    const d = RD.MONSTERS[e.type];
+    const d = RD.MONSTERS[e.type], run = G.run, w = run.next;
+    const ms = RD.monsterStats(run, e.type, { wave: w.index, affix: w.affix, elite: e.elite });
     const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
-    const label = e.boss ? '<span class="tag boss">보스</span>' : e.elite ? '<span class="tag boss">정예</span>' : `<span class="x">×${e.n}</span>`;
-    const extra = e.elite ? ' 정예: 체력 3배, 공격력 1.5배.' : '';
-    return `<li>${mface(e.type)}<div class="mon-body"><div class="mon-head"><b>${e.elite ? '정예 ' : ''}${d.name}</b>${label}${tags}</div><p>${d.desc}${extra}</p></div></li>`;
+    const label = e.boss ? `<span class="tag boss">${w.isFinal ? '최종 보스' : '중간 보스'}</span>` : e.elite ? `<span class="tag boss">정예${e.n > 1 ? ' ×' + e.n : ''}</span>` : `<span class="x">×${e.n}</span>`;
+    const extra = e.elite ? ' 정예: 체력 3배, 공격력 1.5배.' : e.boss ? (ms.gate >= 999 ? ' 성벽에 닿으면 즉시 패배.' : ` 약화된 모습으로 먼저 나타난다. 성벽에 닿으면 성벽 −${ms.gate}.`) : '';
+    const atk = monAtk(d, ms);
+    const nums = `체력 <b>${Math.round(ms.hp)}</b>` + (atk ? ` · 공격 <b>${atk}</b>` : '') + (ms.armor ? ` · 장갑 <b>${ms.armor}</b>` : '');
+    return `<li>${mface(e.type)}<div class="mon-body"><div class="mon-head"><b>${e.elite ? '정예 ' : ''}${d.name}</b>${label}${tags}</div><p class="mon-nums">${nums}</p><p>${d.desc}${extra}</p><p class="move"><b>${d.move[0]}</b> ${d.move[1]}</p></div></li>`;
+  }
+
+  /* 스무 웨이브 가운데 지금 어디인지 — 정예·보스 웨이브를 표시한 진행 띠 */
+  function roadmap(run) {
+    let cells = '';
+    for (let w = 1; w <= RD.TOTAL_WAVES; w++) {
+      const boss = RD.BOSS_WAVES.indexOf(w) >= 0, elite = !!RD.ELITE_WAVES[w];
+      const cls = (w < run.wave ? 'done ' : w === run.wave ? 'now ' : '') + (boss ? 'boss' : elite ? 'elite' : '');
+      cells += `<li class="${cls}" title="웨이브 ${w}${boss ? ' · 보스' : elite ? ' · 정예' : ''}">${boss ? '♛' : elite ? '◆' : ''}</li>`;
+    }
+    return `<ol class="road" aria-label="웨이브 ${run.wave} / ${RD.TOTAL_WAVES}">${cells}</ol>`;
   }
 
   function paneWave() {
@@ -206,14 +226,18 @@
     const head = b
       ? `<h3>웨이브 ${w.index} 진행 중 <span class="count">남은 적 ${b.alive + (b.total - b.qi)}</span></h3>`
       : `<h3>다음 공격 — 웨이브 ${w.index} <span class="count">총 ${w.total}마리</span></h3>`;
+    const sc = RD.waveScale(w.index), T = RD.TUNE;
+    const lv = w.index === 1
+      ? `<p class="lvline"><b>적 레벨 1</b> 웨이브가 오를 때마다 모든 적의 체력 +${(T.waveHp * 100).toFixed(1)}%, 공격력 +${(T.waveAtk * 100).toFixed(1)}%.</p>`
+      : `<p class="lvline"><b>적 레벨 ${w.index}</b> 1웨이브보다 체력 <b>+${Math.round(sc.hpUp * 100)}%</b>, 공격력 <b>+${Math.round(sc.atkUp * 100)}%</b></p>`;
     const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>';
     const affix = A ? `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>` : '';
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
-    const bossName = run.wave >= RD.TOTAL_WAVES || legion.boss ? RD.MONSTERS[run.bossId].name : '???';
-    return `${head}${affix}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
+    const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
+    return `${roadmap(run)}${head}${lv}${affix}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
 <h3>이번 판의 조건</h3>
 <ul class="cond-list">
-  <li><span class="c-icon">${legion.icon}</span><div><b>${legion.name}</b> ${legion.desc} 10웨이브 보스: ${bossName}</div></li>
+  <li><span class="c-icon">${legion.icon}</span><div><b>${legion.name}</b> ${legion.desc}<br>${bosses}</div></li>
   <li><span class="c-icon">${map.icon}</span><div><b>${map.name}</b> ${map.desc}</div></li>
   ${relics}
 </ul>`;
@@ -231,7 +255,7 @@
         return `<li class="offer relic ${o.sold ? 'sold' : ''}"><span class="o-icon">${d.icon}</span><div class="o-body"><b>${d.name}</b><span class="tag">유물</span><p>${d.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '구매함' : gold(cost)}</button></li>`;
       }
       const C = RD.CLASSES[o.cls];
-      return `<li class="offer ${o.sold ? 'sold' : ''}">${face(o.cls, o.lv)}<div class="o-body"><b>${C.name}${o.lv > 1 ? ' ★★' : ''}</b><span class="tag">${C.role}</span><p>${C.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '고용함' : gold(cost)}</button></li>`;
+      return `<li class="offer ${o.sold ? 'sold' : ''}">${face(o.cls, o.lv)}<div class="o-body"><b>${C.name}${o.lv > 1 ? ' <span class="stars">★★</span>' : ''}</b><span class="tag">${C.role}</span><p>${C.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '고용함' : gold(cost)}</button></li>`;
     }).join('');
     const cap = RD.capOf(run), capCost = RD.capCost(run);
     const canRepair = !run.repaired && run.gateHp < run.gateMax && run.gold >= RD.TUNE.repairCost;
@@ -254,8 +278,10 @@
     if (G.selMonster) {
       const m = G.selMonster, d = m.def;
       const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
-      return `<div class="unit-head">${mface(m.type)}<div><b>${m.elite ? '정예 ' : ''}${d.name}</b><small>${tags}</small></div></div>
-<dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${Math.round(m.atk) || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>성문 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : m.gate}</dd></div></dl>
+      const atk = monAtk(d, { atk: m.atk, pow: m.pow });
+      return `<div class="unit-head">${mface(m.type)}<div><b>${m.elite ? '정예 ' : ''}${d.name} <span class="lv">Lv.${run.wave}</span></b><small>${tags}</small></div></div>
+<dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${atk || '—'}</dd></div><div><dt>장갑</dt><dd>${m.armor || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>저지 칸</dt><dd>${m.flying ? '붙잡을 수 없음' : m.weight}</dd></div><div><dt>성벽 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : m.gate}</dd></div></dl>
+<p class="move"><b>${d.move[0]}</b> ${d.move[1]}</p>
 <p class="desc">${d.desc}</p>`;
     }
     const barr = !b && run.barricades.find((o) => o.id === G.selBarr);
@@ -288,13 +314,20 @@
     if (st.buffed) mods.push('♪ 음유시인의 오라를 받는 중');
     let specHtml = '';
     if (u.spec) specHtml = `<p class="spec on">${mark(u.spec)} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
-    else specHtml = '<p class="spec-title">3레벨 전직 (택 1)</p>' + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
+    else specHtml = `<p class="spec-title">★${RD.SPEC_LV}에서 전직 (택 1) · 최고 ★${RD.MAX_LV}</p>` + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
     let actions = '';
     if (!b) {
       const uc = RD.upgradeCost(run, u);
+      const toSpec = u.lv === RD.SPEC_LV - 1;
       const up = uc == null ? '<button class="btn" disabled>최고 레벨</button>'
-        : `<button class="btn primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === 2 ? '전직' : '강화'} ★${u.lv + 1} · ${gold(uc)}</button>`;
-      actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>`;
+        : `<button class="btn primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${toSpec ? '전직' : '강화'} ★${u.lv + 1} · ${gold(uc)}</button>`;
+      let next = '';
+      if (uc != null) { // 강화하면 무엇이 얼마나 오르는지
+        const nx = statsOf(Object.assign({}, u, { lv: u.lv + 1 }));
+        const main = st.kind === 'heal' ? `치유량 ${st.heal.toFixed(0)} → <b>${nx.heal.toFixed(0)}</b>` : `공격 ${st.atk.toFixed(0)} → <b>${nx.atk.toFixed(0)}</b>`;
+        next = `<p class="next">★${u.lv + 1}이 되면 체력 ${st.maxHp} → <b>${nx.maxHp}</b>, ${main}${toSpec ? ' · 전직 선택' : ''}</p>`;
+      }
+      actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
     }
     return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} <span class="stars">${'★'.repeat(u.lv)}</span></b><small>${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
 <dl class="stats">${rows}</dl>
@@ -311,7 +344,7 @@ ${specHtml}`;
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 곳으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
     const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
-    const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === 2 ? '전직' : '강화'} ${gold(uc)}</button>`;
+    const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === RD.SPEC_LV - 1 ? '전직' : '강화'} ${gold(uc)}</button>`;
     return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> <span class="stars">${'★'.repeat(u.lv)}</span>${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
   }
 
@@ -368,8 +401,10 @@ ${specHtml}`;
   <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
   <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 공성추와 일부 보스는 부수고 지나갑니다.</li>
-  <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 보스가 닿으면 패배, 10웨이브를 버티면 승리입니다.</li>
-  <li><b>성장</b>: 골드로 유닛을 고용하고, 강화하고(3레벨에서 전직 2택), 지휘력을 올려 더 많이 배치하세요. 전부 살 수는 없습니다.</li>
+  <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES[0]}웨이브의 중간 보스는 닿아도 성벽 −${RD.TUNE.boss[RD.BOSS_WAVES[0]].gate}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
+  <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. 5·15웨이브에는 정예, 10·20웨이브에는 보스가 옵니다.</li>
+  <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
+  <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
 <h3>직업</h3><ul class="cond-list">${classes}</ul>
@@ -395,7 +430,7 @@ ${specHtml}`;
       localStorage.setItem('rd_record', JSON.stringify(rec));
     } catch (e) { rec = null; }
     openModal(`<h2 class="${res.won ? 'win' : 'lose'}">${res.won ? '성벽을 지켜냈습니다' : '성벽이 무너졌습니다'}</h2>
-<p class="lede">${res.won ? '열 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
+<p class="lede">${res.won ? '스무 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
 <dl class="stats wide"><div><dt>막아낸 웨이브</dt><dd>${res.won ? RD.TOTAL_WAVES : run.wave - 1}</dd></div><div><dt>처치</dt><dd>${s.kills}</dd></div><div><dt>놓친 적</dt><dd>${s.leaks}</dd></div><div><dt>남은 성벽</dt><dd>${run.gateHp}</dd></div></dl>
 <p class="cond-tags">${cond}</p>
 ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 · 최고 ${rec.best}웨이브</p>` : ''}
@@ -410,7 +445,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     if (G.battle || run.over) return;
     const b = RD.beginBattle(run);
     if (!b) { toast('유닛을 전장에 배치해야 합니다.'); return; }
-    b.fx.push({ k: 'banner', s: run.next.isBoss ? '최종 웨이브' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
+    b.fx.push({ k: 'banner', s: run.next.isFinal ? '최종 웨이브' : run.next.isBoss ? '중간 보스 등장' : run.next.isElite ? '웨이브 ' + run.wave + ' · 정예 출현' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
     G.battle = b; G.acc = 0; G.endTimer = 0; G.paused = false; G.selMonster = null;
     G.selBarr = null; G.placing = false; G.ghost = null;
     if (isPhone()) G.sheetOpen = false; // 좁은 화면에서는 전투 중 패널을 접어 전장을 넓게 본다
@@ -461,7 +496,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'barrSell': { const o = run.barricades.find((x) => x.id === G.selBarr); if (o) { RD.sellBarricade(run, o); G.selBarr = null; } refresh(); break; }
       case 'upgrade':
         if (!sel) break;
-        if (sel.lv === 2) specModal(sel); else { result(RD.upgrade(run, sel)); refresh(); }
+        if (sel.lv === RD.SPEC_LV - 1) specModal(sel); else { result(RD.upgrade(run, sel)); refresh(); }
         break;
       case 'spec': {
         const u = run.units.find((x) => x.id === G.modalSpec);

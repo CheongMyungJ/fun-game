@@ -7,6 +7,7 @@
   const W = RD.COLS, H = RD.ROWS;
   const d2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
   RD.AURA_R = 1.6;   // 음유시인 오라 반경
+  const WARSONG = { haste: 0.28, amp: 0.1 };
 
   /* ───────── 유닛 능력치 계산 ─────────
    * u: {cls, lv, spec, c, r}, bards: 배치된(살아 있는) 음유시인 목록 */
@@ -22,22 +23,22 @@
     const st = { kind: C.kind, dmgType: C.dmgType, pierce: !!C.pierce, hitsFlying: !melee, leash: C.leash || 0, engageR: melee ? 0.75 : 0.55 };
 
     switch (u.spec) {
-      case 'berserker': interval /= 1.4; st.lifesteal = 0.2; break;
-      case 'blademaster': st.whirl = true; range = 1.25; break;
-      case 'thorn': armor += 3; st.thorns = 0.6; break;
-      case 'taunt': hp *= 1.25; st.taunt = true; st.engageR = 1.9; block += 3; break;
-      case 'sniper': range += 1.5; atk *= 1.6; st.pierceArmor = true; st.prio = 'tough'; break;
-      case 'volley': st.volley = 3; st.antiAir = 1.5; break;
-      case 'pyro': splash *= 1.7; st.burn = 0.2; break;
-      case 'cryo': range += 0.6; st.chill = { amt: 0.35, dur: 2.5 }; break;
-      case 'bishop': st.healAll = 0.65; break;
-      case 'warden': range += 0.8; st.ward = { amt: 0.25, dur: 3 }; break;
-      case 'dragoon': range += 0.6; atk *= 1.3; st.hitsFlying = true; break;
-      case 'phalanx': hp *= 1.5; armor += 3; block += 2; st.knockback = 0.3; break;
-      case 'lullaby': st.lull = { radius: 2.0, amt: 0.25 }; break;
+      case 'berserker': interval /= 1.25; st.lifesteal = 0.15; break;
+      case 'blademaster': st.whirl = 0.8; range = 1.15; break;
+      case 'thorn': armor += 2; st.thorns = 0.45; break;
+      case 'taunt': hp *= 1.15; st.taunt = true; st.engageR = 1.7; block += 2; break;
+      case 'sniper': range += 1.2; atk *= 1.35; st.pierceArmor = true; st.prio = 'tough'; break;
+      case 'volley': st.volley = 3; st.volleyMul = 0.75; st.antiAir = 1.5; break;
+      case 'pyro': splash *= 1.4; st.burn = 0.15; break;
+      case 'cryo': range += 0.5; st.chill = { amt: 0.3, dur: 2.5 }; break;
+      case 'bishop': st.healAll = 0.55; break;
+      case 'warden': range += 0.6; st.ward = { amt: 0.2, dur: 3 }; break;
+      case 'dragoon': range += 0.5; atk *= 1.2; st.hitsFlying = true; break;
+      case 'phalanx': hp *= 1.3; armor += 2; block += 1; st.knockback = 0.3; break;
+      case 'lullaby': st.lull = { radius: 2.0, amt: 0.2 }; break;
       default: break;
     }
-    if (C.aura) st.aura = u.spec === 'warsong' ? { haste: 0.3, amp: 0.15 } : { haste: C.aura.haste, amp: 0 };
+    if (C.aura) st.aura = u.spec === 'warsong' ? { haste: WARSONG.haste, amp: WARSONG.amp } : { haste: C.aura.haste, amp: 0 };
 
     if (has('heart')) hp *= 1.25;
     if (has('warDrum')) interval /= 1.12;
@@ -64,8 +65,8 @@
         const bx = b.px != null ? b.px : b.x, by = b.py != null ? b.py : b.y;
         if ((bx - px) * (bx - px) + (by - py) * (by - py) <= RD.AURA_R * RD.AURA_R) {
           const warsong = b.spec === 'warsong';
-          haste = Math.max(haste, warsong ? 0.3 : 0.2);
-          if (warsong) amp = 0.15;
+          haste = Math.max(haste, warsong ? WARSONG.haste : 0.2);
+          if (warsong) amp = WARSONG.amp;
         }
       }
     }
@@ -90,7 +91,7 @@
       phoenixUsed: false, enraged: false, dirty: true,
       lullers: [], alive: 0,
       hasBulwark: RD.hasRelic(run, 'bulwark'), hasPhoenix: RD.hasRelic(run, 'phoenix'),
-      barrs: [], repath: false,
+      barrs: [], repath: false, hazards: [], leaked: {},
       scaleHp: 1 + T.waveHp * (run.wave - 1), scaleAtk: 1 + T.waveAtk * (run.wave - 1),
       shake: 0,
     };
@@ -99,7 +100,9 @@
       b.units.push({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec,
         px: u.x, py: u.y, x: u.x, y: u.y, lx: u.x, ly: u.y,
         alive: true, moving: false, walking: false, face: 1, aim: -Math.PI / 2, load: 0, nav: null, aggro: null, aggroT: 0,
-        cd: 0.2 + b.rng() * 0.4, stunT: 0, wardT: 0, poisonT: 0, poisonDps: 0, hit: 0, anim: 0, hp: 0, st: null });
+        cd: 0.2 + b.rng() * 0.4, stunT: 0, wardT: 0, wardAmt: 0, poisonT: 0, poisonDps: 0,
+        shredT: 0, shredN: 0, shredAmt: 0, graspT: 0, graspAmt: 0, curseT: 0, silenceT: 0,
+        hit: 0, anim: 0, hp: 0, st: null });
     }
     reindex(b, true);
     const bhp = T.barrHp * b.scaleHp;
@@ -123,20 +126,38 @@
     b.lullers = alive.filter((u) => u.st.lull);
   }
 
+  /* ───────── 몬스터 능력치 ─────────
+   * 웨이브 w에 나오는 type 몬스터의 실제 체력·공격 배율. 전투와 적 정보 화면이 같은 값을 쓴다.
+   * o: { wave, affix, elite } */
+  RD.monsterStats = function (run, type, o) {
+    const d = RD.MONSTERS[type];
+    o = o || {};
+    const w = o.wave || run.wave, sc = RD.waveScale(w);
+    const A = o.affix && !d.boss ? RD.AFFIXES[o.affix] : null;
+    let hp = d.hp * sc.hp * (RD.MAPS[run.mapId].hpMul || 1);
+    let pow = sc.atk;
+    const B = d.boss ? T.boss[w] || T.boss[RD.TOTAL_WAVES] : null;
+    if (B) { hp *= B.hp; pow *= B.atk; }
+    if (A) { hp *= A.hp || 1; pow *= A.atk || 1; }
+    if (o.elite) { hp *= T.eliteHp; pow *= 1.5; }
+    return { hp, pow, atk: d.atk * pow, armor: Math.round((d.armor || 0) * (B ? B.armor : 1)) + ((A && A.armor) || 0), gate: B ? B.gate : d.gate };
+  };
+
   /* ───────── 몬스터 생성 ───────── */
   function spawn(b, type, route, o) {
     const d = RD.MONSTERS[type];
     const A = b.wave.affix && !d.boss ? RD.AFFIXES[b.wave.affix] : null;
     o = o || {};
-    let hp = d.hp * T.monsterHp * b.scaleHp * (RD.MAPS[b.run.mapId].hpMul || 1) * (d.boss ? T.bossHp : 1);
-    let pow = T.monsterAtk * b.scaleAtk;
-    let spd = d.spd * T.monsterSpd, armor = d.armor || 0, magicRes = d.magicRes || 0, regen = d.regen || 0;
-    let size = d.size || 1, gate = d.gate, gold = d.gold * T.bounty, weight = d.weight || 1;
+    const ms = RD.monsterStats(b.run, type, { wave: b.run.wave, affix: b.wave.affix, elite: o.elite });
+    const hp = ms.hp, pow = ms.pow;
+    let spd = d.spd * T.monsterSpd, magicRes = d.magicRes || 0, regen = d.regen || 0;
+    const armor = ms.armor;
+    let size = d.size || 1, gate = ms.gate, gold = d.gold * T.bounty, weight = d.weight || 1;
     if (A) {
-      hp *= A.hp || 1; pow *= A.atk || 1; spd *= A.spd || 1; armor += A.armor || 0;
+      spd *= A.spd || 1;
       magicRes = 1 - (1 - magicRes) * (1 - (A.magicRes || 0)); regen += A.regen || 0;
     }
-    if (o.elite) { hp *= T.eliteHp; pow *= 1.5; size *= 1.45; regen *= 0.4; gate = Math.min(10, gate * 2); gold *= 4; weight += 1; }
+    if (o.elite) { size *= 1.45; regen *= 0.4; gate = Math.min(10, gate * 2); gold *= 4; weight += 1; }
     if (o.summoned) gold = 0;
     gold = Math.round(gold);
     if (RD.hasRelic(b.run, 'hourglass')) spd *= 0.88;
@@ -152,6 +173,7 @@
       elite: !!o.elite, boss: !!d.boss, flying: !!d.flying,
       tSummon: d.summon ? d.summon.interval * 0.7 : 0, tHeal: d.healer ? d.healer.interval : 0,
       tBolt: d.bolt ? 2.5 : 0, tBreath: d.breath ? 2 : 0, tStomp: d.stomp ? 3 : 0,
+      tSwoop: d.swoop ? 0.4 : 0, tSilence: d.silence ? 2.5 : 0, tHurl: d.hurl ? 3 : 0, hits: 0, heldT: 0,
       hit: 0, anim: 0,
     };
     if (o.at) {
@@ -219,6 +241,7 @@
 
   function leak(b, m) {
     m.alive = false; m.blocker = null; b.alive--; b.leaks++;
+    b.leaked[m.type] = (b.leaked[m.type] || 0) + 1; // 밸런스 점검용 기록
     b.gateHp -= m.gate;
     b.shake = 0.3;
     fx(b, { k: 'leak', x: RD.clamp(m.x, 0.5, W - 0.5), y: H, d: 0.7, s: m.gate >= 999 ? '성벽 붕괴' : '-' + m.gate });
@@ -228,12 +251,12 @@
     if (!u.alive) return;
     const st = u.st;
     const raw = dmg;
-    if (type === 'phys') dmg = Math.max(1, dmg - st.armor);
-    if (u.wardT > 0) dmg *= 0.75;
+    if (type === 'phys') dmg = Math.max(1, dmg - Math.max(0, st.armor - (u.shredT > 0 ? u.shredN * u.shredAmt : 0)));
+    if (u.wardT > 0) dmg *= 1 - u.wardAmt;
     if (b.hasBulwark && u.load > 0) dmg *= 0.8;
     u.hp -= dmg; u.hit = 0.15;
     if (b.fxOn) txt(b, u.x, u.y - 0.45, String(Math.round(dmg)), '#ff8d7a');
-    if (melee && st.thorns && src && src.alive) hurtMonster(b, src, 4 + 4 * u.lv + raw * st.thorns, 'phys', null);
+    if (melee && st.thorns && src && src.alive) hurtMonster(b, src, 3 + 3 * u.lv + raw * st.thorns, 'phys', null);
     if (!melee && src && src.alive && st.kind !== 'heal') { u.aggro = src; u.aggroT = 5; } // 멀리서 맞으면 쫓아가 반격
     if (u.hp <= 0) unitDown(b, u);
   }
@@ -395,6 +418,57 @@
         if (any) { m.tStomp = d.stomp.interval; b.shake = 0.35; fx(b, { k: 'ring', x: m.x, y: m.y, r: R, c: '#d9c9a0', d: 0.5 }); }
       }
     }
+    if (d.silence && inField) { // 침묵의 룬: 가까운 시전자(마법사·사제)의 입을 막는다
+      m.tSilence -= tick;
+      if (m.tSilence <= 0) {
+        let tgt = null, bd = d.silence.radius * d.silence.radius;
+        for (const u of b.units) {
+          if (!u.alive || u.silenceT > 0 || (u.st.kind !== 'magic' && u.st.kind !== 'heal')) continue;
+          const dd = d2(u, m);
+          if (dd < bd) { bd = dd; tgt = u; }
+        }
+        if (tgt) {
+          m.tSilence = d.silence.interval; tgt.silenceT = d.silence.dur;
+          fx(b, { k: 'beam', x: m.x, y: m.y - 0.3, x2: tgt.x, y2: tgt.y - 0.3, c: '#b08cff', d: 0.35 });
+          txt(b, tgt.x, tgt.y - 0.6, '침묵', '#c9a6ff');
+        }
+      }
+    }
+    if (d.hurl && inField) { // 바위 투척: 사거리 안에서 가장 먼 유닛이 서 있는 자리를 노린다. 떨어지기 전에 옮기면 피한다
+      m.tHurl -= tick;
+      if (m.tHurl <= 0) {
+        let tgt = null, bd = d.hurl.min * d.hurl.min;
+        const R2 = d.hurl.range * d.hurl.range;
+        for (const u of b.units) {
+          if (!u.alive) continue;
+          const dd = d2(u, m);
+          if (dd <= R2 && dd > bd) { bd = dd; tgt = u; }
+        }
+        if (tgt) {
+          m.tHurl = d.hurl.interval; m.anim = 0.18;
+          b.hazards.push({ k: 'rock', x: tgt.x, y: tgt.y, r: d.hurl.radius, t: 0, d: d.hurl.delay, dmg: d.hurl.dmg * m.pow, src: m, sx: m.x, sy: m.y - 0.5 * m.size });
+        }
+      }
+    }
+    if (d.swoop) { // 흡혈 급강하: 날아가며 가까운 유닛을 물고 그만큼 회복한다
+      m.tSwoop -= tick;
+      if (m.tSwoop <= 0) {
+        let tgt = null, bd = d.swoop.radius * d.swoop.radius;
+        for (const u of b.units) {
+          if (!u.alive) continue;
+          const dd = d2(u, m);
+          if (dd < bd) { bd = dd; tgt = u; }
+        }
+        if (tgt) {
+          m.tSwoop = d.swoop.interval; m.anim = 0.18;
+          const before = tgt.hp;
+          hitUnit(b, tgt, d.swoop.dmg * m.pow, 'phys', null, false); // 스쳐 지나가는 적은 쫓지 않는다
+          const dealt = Math.max(0, before - Math.max(0, tgt.hp));
+          m.hp = Math.min(m.maxHp, m.hp + dealt * d.swoop.leech);
+          fx(b, { k: 'beam', x: m.x, y: m.y - 0.3, x2: tgt.x, y2: tgt.y - 0.3, c: '#ff6b7a', d: 0.25 });
+        }
+      }
+    }
 
     if (m.blocker && (!m.blocker.alive || m.blocker.moving || b.enraged)) release(b, m);
     if (b.enraged || m.flying) { advance(b, m, m.spd * moveMul * (b.enraged ? 1.8 : 1) * dt); return; }
@@ -433,14 +507,23 @@
       }
       if (Math.abs(blk.x - m.x) > 0.05) m.face = blk.x > m.x ? 1 : -1;
       if (dd <= 0.4 && m.cd <= 0 && m.atk > 0 && !d.range) {
-        m.cd = d.interval; m.anim = 0.18;
+        m.cd = d.interval; m.anim = 0.18; m.hits++;
         let dmg = m.atk, stun = 0;
         if (d.charge && !m.charged) { m.charged = true; dmg = d.charge.dmg * m.pow; stun = d.charge.stun; }
+        if (d.smash && m.hits % d.smash.every === 0) { // 강타: N번째 공격마다
+          dmg *= d.smash.mul; stun = Math.max(stun, d.smash.stun); m.anim = 0.26; b.shake = Math.max(b.shake, 0.12);
+          fx(b, { k: 'ring', x: blk.x, y: blk.y, r: 0.55, c: '#ffb38a', d: 0.3 });
+          txt(b, blk.x, blk.y - 0.7, '강타!', '#ffb38a');
+        }
+        if (d.savage && blk.hp < blk.st.maxHp * d.savage.below) dmg *= d.savage.mul; // 사냥 본능
         const bx = blk.x, by = blk.y;
         hitUnit(b, blk, dmg, d.dmgType || 'phys', m, true);
         if (blk.alive) {
           if (stun) blk.stunT = Math.max(blk.stunT, stun);
           if (d.poison) { blk.poisonT = d.poison.dur; blk.poisonDps = d.poison.dps * m.pow; }
+          if (d.shred) { blk.shredN = Math.min(d.shred.max, (blk.shredT > 0 ? blk.shredN : 0) + 1); blk.shredT = d.shred.dur; blk.shredAmt = d.shred.amt; }
+          if (d.grasp) { blk.graspT = d.grasp.dur; blk.graspAmt = d.grasp.amt; }
+          if (d.curse) blk.curseT = d.curse.dur;
         }
         if (d.cleave) {
           fx(b, { k: 'ring', x: bx, y: by, r: d.cleave, c: '#ff9a6b', d: 0.3 });
@@ -449,6 +532,27 @@
             const ex = u.x - bx, ey = u.y - by;
             if (ex * ex + ey * ey <= d.cleave * d.cleave) hitUnit(b, u, dmg * 0.7, 'phys', m, false);
           }
+        }
+        if (d.lance) { // 꿰뚫는 창: 붙잡은 유닛 너머까지 일직선
+          const ax = bx - m.x, ay = by - m.y, al = Math.sqrt(ax * ax + ay * ay) || 1, ux = ax / al, uy = ay / al;
+          fx(b, { k: 'thrust', x: m.x, y: m.y, a: Math.atan2(ay, ax), r: al + d.lance, c: '#ff9a6b', d: 0.22 });
+          for (const u of b.units) {
+            if (!u.alive || u === blk) continue;
+            const ex = u.x - m.x, ey = u.y - m.y, along = ex * ux + ey * uy;
+            if (along < al * 0.5 || along > al + d.lance) continue;
+            if (Math.abs(ex * uy - ey * ux) <= 0.36) hitUnit(b, u, dmg, 'phys', m, false);
+          }
+        }
+      }
+      if (d.breakout && m.blocker) { // 돌파: 오래 붙잡혀 있으면 밀치고 빠져나간다
+        m.heldT += tick;
+        if (m.heldT >= d.breakout.after) {
+          m.heldT = 0; m.noBlockT = 1.6;
+          if (blk.alive) blk.stunT = Math.max(blk.stunT, d.breakout.stun);
+          b.shake = Math.max(b.shake, 0.15);
+          fx(b, { k: 'ring', x: blk.x, y: blk.y, r: 0.7, c: '#ffcf8a', d: 0.35 });
+          txt(b, m.x, m.y - 0.6 * m.size, '돌파!', '#ffcf8a');
+          release(b, m);
         }
       }
       return;
@@ -553,6 +657,9 @@
     if (u.anim > 0) u.anim -= dt;
     if (u.wardT > 0) u.wardT -= dt;
     if (u.aggroT > 0) u.aggroT -= dt;
+    if (u.shredT > 0) { u.shredT -= dt; if (u.shredT <= 0) u.shredN = 0; }
+    if (u.graspT > 0) u.graspT -= dt;
+    if (u.curseT > 0) u.curseT -= dt;
     if (u.poisonT > 0) {
       u.poisonT -= dt; u.hp -= u.poisonDps * dt;
       if (u.hp <= 0) { unitDown(b, u); if (!u.alive) return; }
@@ -563,7 +670,8 @@
       return;
     }
     if (u.stunT > 0) { u.stunT -= dt; return; }
-    u.cd -= dt;
+    if (u.silenceT > 0) { u.silenceT -= dt; if (st.kind === 'magic' || st.kind === 'heal') return; } // 침묵: 시전 불가
+    u.cd -= dt * (u.graspT > 0 ? 1 - u.graspAmt : 1); // 썩은 손아귀: 공격 속도 감소
 
     if (st.kind === 'melee') {
       let tgt = null, bd = Infinity;
@@ -614,8 +722,8 @@
       u.cd = st.interval; u.anim = 0.22;
       fx(b, { k: st.whirl ? 'whirl' : st.pierce ? 'thrust' : 'slash', x: u.x, y: u.y, a: u.aim, r: st.range, d: 0.2 });
       for (const m of hits) {
-        const dealt = hurtMonster(b, m, st.atk, 'phys', null);
-        if (st.lifesteal) u.hp = Math.min(st.maxHp, u.hp + dealt * st.lifesteal);
+        const dealt = hurtMonster(b, m, st.atk * (st.whirl || 1), 'phys', null);
+        if (st.lifesteal && u.curseT <= 0) u.hp = Math.min(st.maxHp, u.hp + dealt * st.lifesteal);
         if (st.knockback && m.alive && !m.boss && !m.elite) {
           const ex = m.x - u.x, ey = m.y - u.y, ed = Math.sqrt(ex * ex + ey * ey) || 1;
           const kx = m.x + (ex / ed) * st.knockback, ky = m.y + (ey / ed) * st.knockback;
@@ -647,7 +755,7 @@
       if (st.kind === 'ranged') {
         const n = Math.min(st.volley || 1, cands.length);
         for (let i = 0; i < n; i++) {
-          b.projs.push({ k: u.cls === 'bard' ? 'note' : 'arrow', x: u.x, y: u.y - 0.3, m: cands[i], dmg: st.atk, type: 'phys', ranged: true,
+          b.projs.push({ k: u.cls === 'bard' ? 'note' : 'arrow', x: u.x, y: u.y - 0.3, m: cands[i], dmg: st.atk * (st.volleyMul || 1), type: 'phys', ranged: true,
             pierceArmor: !!st.pierceArmor, antiAir: st.antiAir || 1, spd: 11 });
         }
         u.cd = st.interval; u.anim = 0.2;
@@ -665,14 +773,14 @@
       const cands = [];
       const R2 = st.range * st.range;
       for (const v of b.units) {
-        if (!v.alive || v.hp >= v.st.maxHp - 0.5 || d2(u, v) > R2) continue;
+        if (!v.alive || v.curseT > 0 || v.hp >= v.st.maxHp - 0.5 || d2(u, v) > R2) continue; // 저주받은 아군은 치유할 수 없다
         cands.push(v);
       }
       if (!cands.length) return;
       u.cd = st.interval; u.anim = 0.25;
       const heal = (v, amt) => {
         v.hp = Math.min(v.st.maxHp, v.hp + amt);
-        if (st.ward) v.wardT = st.ward.dur;
+        if (st.ward) { v.wardT = st.ward.dur; v.wardAmt = st.ward.amt; }
         fx(b, { k: 'heal', x: v.x, y: v.y, d: 0.5 });
       };
       if (st.healAll) { for (const v of cands) heal(v, st.heal * st.healAll); }
@@ -783,6 +891,15 @@
       for (const u of b.units) u.nav = null;
     }
     for (const o of b.barrs) if (o.hit > 0) o.hit -= dt;
+    for (let i = b.hazards.length - 1; i >= 0; i--) { // 예고된 범위 공격이 떨어진다
+      const h = b.hazards[i];
+      h.t += dt;
+      if (h.t < h.d) continue;
+      b.hazards.splice(i, 1);
+      b.shake = Math.max(b.shake, 0.2);
+      fx(b, { k: 'boom', x: h.x, y: h.y, r: h.r, d: 0.4 });
+      for (const u of b.units) if (u.alive && d2(u, h) <= h.r * h.r) hitUnit(b, u, h.dmg, 'phys', null, false);
+    }
     for (let i = 0; i < b.monsters.length; i++) { const m = b.monsters[i]; if (m.alive) stepMonster(b, m, dt); }
     if (b.dirty) reindex(b, false);
     for (const u of b.units) if (u.alive) stepUnit(b, u, dt);

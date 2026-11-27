@@ -34,7 +34,7 @@
       relics: [setup.relic],
       wave: 1, gold: squad.gold,
       gateMax: T.gateHp, gateHp: T.gateHp,
-      capUps: 0, units: [], uid: 1, barricades: [], barrStock: 0,
+      capUps: 0, relicBuys: 0, units: [], uid: 1, barricades: [], barrStock: 0,
       shop: { offers: [], rerolls: 0 }, repaired: false,
       next: null, phase: 'prep', over: false, won: false,
       stats: { kills: 0, leaks: 0, earned: squad.gold },
@@ -42,7 +42,11 @@
     };
     if (has(run, 'masonry')) run.gateMax += 6;
     run.gateHp = run.gateMax;
-    run.bossId = RD.LEGIONS[setup.legion].boss || RD.pick(rng, RD.BOSSES);
+    // 최종 보스는 군단의 보스, 중간 보스는 다른 보스 중 하나 (판마다 두 가지 보스전을 준비해야 한다)
+    const fin = RD.LEGIONS[setup.legion].boss || RD.pick(rng, RD.BOSSES);
+    const mid = RD.pick(rng, RD.BOSSES.filter((id) => id !== fin));
+    run.bosses = {}; run.bosses[RD.BOSS_WAVES[0]] = mid; run.bosses[RD.BOSS_WAVES[1]] = fin;
+    run.bossId = fin;
     run.map = RD.genMap(setup.map, rng);
 
     const classIds = Object.keys(RD.CLASSES);
@@ -61,7 +65,7 @@
   function makeUnit(run, cls, lv) {
     const base = RD.CLASSES[cls].cost;
     const u = { id: run.uid++, cls, lv: lv || 1, spec: null, x: null, y: null, bench: null,
-      invested: base + (lv >= 2 ? RD.round5(base * T.lv2Cost) : 0) };
+      invested: base + (lv >= 2 ? RD.round5(base * T.lvCost[0]) : 0) };
     run.units.push(u);
     return u;
   }
@@ -99,14 +103,14 @@
     return ok();
   };
   RD.offerCost = function (run, o) {
-    if (o.kind === 'relic') return T.relicCost;
-    let cost = RD.CLASSES[o.cls].cost * (o.lv >= 2 ? 1.7 : 1);
+    if (o.kind === 'relic') return T.relicCost(run.relicBuys);
+    let cost = RD.CLASSES[o.cls].cost * (o.lv >= 2 ? 0.9 + T.lvCost[0] : 1);
     if (has(run, 'contract')) cost *= 0.8;
     return RD.round5(cost);
   };
   RD.upgradeCost = function (run, u) {
-    if (u.lv >= 3) return null;
-    let cost = RD.CLASSES[u.cls].cost * (u.lv === 1 ? T.lv2Cost : T.lv3Cost);
+    if (u.lv >= RD.MAX_LV) return null;
+    let cost = RD.CLASSES[u.cls].cost * T.lvCost[u.lv - 1];
     if (has(run, 'hammer')) cost *= 0.75;
     return RD.round5(cost);
   };
@@ -127,7 +131,8 @@
     if (run.wave >= 2 && pool.length && rng() < (has(run, 'dice') ? 0.5 : 0.28)) relicSlot = Math.floor(rng() * 3);
     for (let i = 0; i < 3; i++) {
       if (i === relicSlot) { offers.push({ kind: 'relic', id: RD.pick(rng, pool), sold: false }); continue; }
-      offers.push({ kind: 'unit', cls: RD.pick(rng, classIds), lv: run.wave >= 4 && rng() < 0.2 ? 2 : 1, sold: false });
+      const lv2 = run.wave >= 15 ? 0.45 : run.wave >= 10 ? 0.32 : run.wave >= 5 ? 0.2 : 0; // 뒤로 갈수록 숙련병이 자주 나온다
+      offers.push({ kind: 'unit', cls: RD.pick(rng, classIds), lv: rng() < lv2 ? 2 : 1, sold: false });
     }
     run.shop.offers = offers;
   };
@@ -144,7 +149,7 @@
     const cost = RD.offerCost(run, o);
     if (run.gold < cost) return fail('골드가 부족합니다.');
     if (o.kind === 'relic') {
-      run.gold -= cost; o.sold = true;
+      run.gold -= cost; o.sold = true; run.relicBuys++;
       run.relics.push(o.id);
       if (o.id === 'masonry') { run.gateMax += 6; run.gateHp += 6; }
       return ok();
@@ -177,7 +182,7 @@
     const cost = RD.upgradeCost(run, u);
     if (cost == null) return fail('이미 최고 레벨입니다.');
     if (run.gold < cost) return fail('골드가 부족합니다.');
-    if (u.lv === 2) {
+    if (u.lv === RD.SPEC_LV - 1) {
       if (!spec || RD.CLASSES[u.cls].specs.indexOf(spec) < 0) return fail('전직을 선택하세요.');
       u.spec = spec;
     }
@@ -225,19 +230,23 @@
   RD.genWave = function (run, w) {
     const rng = run.rng, map = run.map;
     const legion = RD.LEGIONS[run.legion];
-    const isBoss = w === RD.TOTAL_WAVES;
-    const isElite = w === 5;
+    const bossId = run.bosses[w] || null;
+    const isBoss = !!bossId, isFinal = w === RD.TOTAL_WAVES;
+    let nElite = RD.ELITE_WAVES[w] || 0;
+    const isElite = nElite > 0;
+    if (!isBoss && !isElite && w >= 12 && rng() < 0.35) nElite = 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
     let budget = T.waveBudget(w) * run.diff;
     let affix = null;
-    if (w >= 3 && !isBoss && rng() < 0.45) affix = RD.pick(rng, Object.keys(RD.AFFIXES));
+    const affixP = w >= 16 ? 0.8 : w >= 11 ? 0.6 : w >= 3 ? 0.42 : 0;
+    if (!isBoss && rng() < affixP) affix = RD.pick(rng, Object.keys(RD.AFFIXES));
     const A = affix ? RD.AFFIXES[affix] : {};
-    if (isBoss) budget *= 0.6; else if (isElite) budget *= 0.75;
+    if (isBoss) budget *= 0.6; else if (isElite) budget *= nElite > 1 ? 0.6 : 0.75; else if (nElite) budget *= 0.88;
 
     let nR;
     if (w <= 1) nR = 1;
-    else if (w <= 3) nR = 1 + (rng() < 0.6 ? 1 : 0);
-    else if (w <= 7) nR = 2 + (rng() < 0.35 ? 1 : 0);
-    else nR = 2 + (rng() < 0.7 ? 1 : 0);
+    else if (w <= 4) nR = 1 + (rng() < 0.55 ? 1 : 0);
+    else if (w <= 10) nR = 2 + (rng() < 0.3 ? 1 : 0);
+    else nR = 2 + (rng() < 0.65 ? 1 : 0);
     nR = Math.min(nR, map.entrances.length);
     const routes = RD.shuffle(rng, map.entrances).slice(0, nR).map((e) => ({ pts: RD.nav.routeToGoal(map, e.x, e.y, null), air: false, entry: [e.x, e.y], info: [] }));
     const airRoute = () => {
@@ -248,7 +257,7 @@
     };
 
     const unlocked = legion.pool.filter((id) => RD.MONSTERS[id].minWave <= w);
-    let nT = w <= 2 ? 1 + (rng() < 0.5 ? 1 : 0) : w <= 5 ? 2 + (rng() < 0.4 ? 1 : 0) : 3 + (rng() < 0.4 ? 1 : 0);
+    let nT = w <= 2 ? 1 + (rng() < 0.5 ? 1 : 0) : w <= 6 ? 2 + (rng() < 0.4 ? 1 : 0) : w <= 13 ? 3 + (rng() < 0.4 ? 1 : 0) : 3 + Math.floor(rng() * 3);
     nT = Math.min(nT, unlocked.length);
     const types = [];
     const cand = unlocked.slice();
@@ -287,14 +296,15 @@
       });
     }
 
-    if (isElite) {
+    if (nElite) {
       const heavy = unlocked.filter((id) => { const d = RD.MONSTERS[id]; return !d.flying && !d.explode && !d.range; })
-        .sort((a, b) => RD.MONSTERS[b].cost - RD.MONSTERS[a].cost).slice(0, 2);
-      groups.push({ type: RD.pick(rng, heavy), route: Math.floor(rng() * nR), n: 1, t0: 6, gap: 1, elite: true });
+        .sort((a, b) => RD.MONSTERS[b].cost - RD.MONSTERS[a].cost).slice(0, 3);
+      const picks = RD.shuffle(rng, heavy);
+      for (let i = 0; i < nElite; i++) groups.push({ type: picks[i % picks.length], route: nR > 1 ? i % nR : 0, n: 1, t0: 6 + i * 7, gap: 1, elite: true });
     }
     if (isBoss) {
-      const flying = RD.MONSTERS[run.bossId].flying;
-      groups.push({ type: run.bossId, route: flying ? airRoute() : Math.floor(rng() * nR), n: 1, t0: 9, gap: 1, boss: true });
+      const flying = RD.MONSTERS[bossId].flying;
+      groups.push({ type: bossId, route: flying ? airRoute() : Math.floor(rng() * nR), n: 1, t0: 9, gap: 1, boss: true });
     }
 
     for (const g of groups) {
@@ -309,7 +319,7 @@
       if (!e) { e = { key, type: g.type, n: 0, elite: !!g.elite, boss: !!g.boss }; typeList.push(e); }
       e.n += g.n;
     }
-    return { index: w, groups, routes, affix, typeList, isBoss, isElite, total: groups.reduce((n, g) => n + g.n, 0) };
+    return { index: w, groups, routes, affix, typeList, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
   };
 
   /* ───────── 바리케이드 ─────────
