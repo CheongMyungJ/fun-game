@@ -8,7 +8,6 @@
    * 전장은 COLS × ROWS 칸의 평면. 적은 위(또는 옆)에서 들어와 굽은 길을 따라 아래쪽 성벽으로 간다. */
   RD.COLS = 8;
   RD.ROWS = 10;
-  RD.FIRST_ROW = 1;     // 이 줄부터 배치 가능 (0번 줄은 적 진입 구역)
   RD.BENCH = 8;         // 대기석 칸 수
   RD.TOTAL_WAVES = 10;
 
@@ -30,7 +29,7 @@
     lv2Cost: 0.8,
     lv3Cost: 1.5,
     enrageAt: 120,                     // 초. 이후 남은 적이 광란해 성벽으로 돌진
-    monsterHp: 0.9,
+    monsterHp: 1.05,
     monsterAtk: 1,
     monsterSpd: 1.15,
     bounty: 1.3,                       // 처치 골드 배율
@@ -92,7 +91,7 @@
       hp: 90, atk: 7, interval: 1.0, range: 2.2, armor: 0, kind: 'ranged', dmgType: 'phys',
       block: 1, move: 1.7, leash: 0,
       aura: { haste: 0.2 },
-      desc: '자기 자리 주변 8칸에 배치된 아군의 공격·치유 속도 +20%. 자신은 약한 원거리 공격을 한다.',
+      desc: '자기 자리에서 1.6칸 안에 배치된 아군의 공격·치유 속도 +20%. 자신은 약한 원거리 공격을 한다.',
       specs: ['warsong', 'lullaby'],
     },
   };
@@ -150,7 +149,7 @@
     boar: { name: '멧돼지', icon: '🐗', hp: 130, spd: 0.75, atk: 14, interval: 1.2, gate: 2, gold: 5, cost: 5, minWave: 2, gap: 2.0, weight: 2,
       charge: { dmg: 45, stun: 1.5 }, tags: ['돌진'], desc: '첫 일격이 강력하고, 맞은 유닛을 1.5초 기절시킨다.' },
     bat: { name: '흡혈박쥐', icon: '🦇', hp: 34, spd: 0.82, atk: 0, interval: 1, flying: true, gate: 1, gold: 3, cost: 2.5, minWave: 2, gap: 0.7,
-      tags: ['비행'], desc: '길을 따르지 않고 일직선으로 성벽까지 날아간다. 붙잡을 수 없고 원거리·마법만 맞힐 수 있다.' },
+      tags: ['비행'], desc: '지형을 무시하고 일직선으로 성문까지 날아간다. 붙잡을 수 없고 원거리·마법만 맞힐 수 있다.' },
     bear: { name: '동굴곰', icon: '🐻', hp: 400, spd: 0.4, atk: 27, interval: 1.5, regen: 0.035, gate: 3, gold: 11, cost: 10, minWave: 3, gap: 4, size: 1.2, weight: 2,
       tags: ['재생', '중량'], desc: '초당 체력 3.5%를 재생한다. 화력을 모아 한 번에 쓰러뜨려라.' },
     leopard: { name: '표범', icon: '🐆', hp: 75, spd: 1.0, atk: 26, interval: 0.8, leap: true, gate: 1, gold: 6, cost: 5.5, minWave: 4, gap: 1.8,
@@ -207,19 +206,18 @@
 
   /* ───────── 지형 ───────── */
   RD.TILES = {
-    rock: { name: '바위', icon: '🪨', desc: '유닛을 배치할 수 없다. 길도 바위를 피해 난다.' },
-    high: { name: '고지대', icon: '⛰️', desc: '여기 배치한 원거리·마법 유닛은 사거리 +0.7, 피해 +15%.' },
-    well: { name: '마력샘', icon: '💧', desc: '여기 배치한 유닛은 공격·치유 속도 +25%.' },
-    shrine: { name: '성소', icon: '⛩️', desc: '여기 배치한 유닛은 초당 최대 체력의 3%를 회복.' },
-    swamp: { name: '늪', icon: '🌿', desc: '이 칸을 지나는 지상 적은 40% 느려진다.' },
+    high: { name: '고지대', desc: '여기 배치한 원거리·마법 유닛은 사거리 +0.7, 피해 +15%.' },
+    well: { name: '마력샘', desc: '여기 배치한 유닛은 공격·치유 속도 +25%.' },
+    shrine: { name: '성소', desc: '여기 배치한 유닛은 초당 최대 체력의 3%를 회복.' },
+    swamp: { name: '늪', desc: '지나는 지상 적은 40% 느려진다. 적은 늪을 돌아가는 편이 빠르면 돌아간다.' },
   };
 
   RD.MAPS = {
-    plains: { name: '바람의 평원', icon: '🌾', desc: '지형 효과 없음. 탁 트인 시야 덕에 지휘력 +1.' },
-    marsh: { name: '안개 늪지', icon: '🌿', desc: '늪(지상 적 이동 −40%) 12곳. 배치 불가 바위 4곳.' },
-    ruins: { name: '고대 유적', icon: '🏛️', desc: '마력샘(공격 속도 +25%) 3곳, 성소(체력 재생) 3곳, 배치 불가 잔해 5곳.' },
-    canyon: { name: '붉은 협곡', icon: '🏜️', hpMul: 1.15, desc: '지상의 길은 모두 가운데 협곡을 지난다. 양 끝 절벽 위는 고지대. 길목이 뻔한 대신 적 체력 +15%.' },
-    fortress: { name: '낡은 요새', icon: '🏰', hpMul: 1.15, desc: '모든 길이 가운데 성문 앞으로 모인다. 맨 뒷줄은 성벽 위 고지대. 길목이 뻔한 대신 적 체력 +15%.' },
+    plains: { name: '바람의 평원', icon: '🌾', desc: '숲과 바위가 드문드문 있을 뿐, 적이 성벽 어디로든 넘어온다. 대신 지휘력 +1.' },
+    marsh: { name: '안개 늪지', icon: '🌿', desc: '연못이 길을 가르고 늪(이동 −40%)이 곳곳에 깔려 있다. 성문 2곳.' },
+    ruins: { name: '고대 유적', icon: '🏛️', desc: '무너진 성벽 두 줄에 뚫린 통로가 길목이 된다. 마력샘과 성소가 있다. 성문 2곳.' },
+    canyon: { name: '붉은 협곡', icon: '🏜️', hpMul: 1.3, desc: '굽이치는 좁은 협곡 하나로 모든 적이 온다. 절벽 턱은 고지대. 성문 1곳, 적 체력 +30%.' },
+    fortress: { name: '낡은 요새', icon: '🏰', hpMul: 1.2, desc: '바깥 성벽의 틈 세 곳을 지나 성문 하나로 모인다. 성벽 안쪽은 고지대. 적 체력 +20%.' },
   };
 
   /* ───────── 유물 ───────── */

@@ -133,6 +133,8 @@ button { font: inherit; color: inherit; }
 #pane-unit { grid-area: unit; }
 .actionbar { padding: 10px 14px; border-top: 1px solid var(--line); background: var(--panel-2); }
 .face { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); object-fit: contain; }
+.face.enemy { background: rgba(226, 96, 74, 0.14); border-color: rgba(226, 96, 74, 0.45); }
+.mon-list .face { width: 40px; height: 40px; }
 .mark {
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none;
   background: var(--bg); border: 1.5px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 700; line-height: 1;

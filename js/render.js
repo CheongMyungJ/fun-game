@@ -2,11 +2,10 @@
 (function (root) {
   'use strict';
   const RD = root.RD;
-  const COLS = RD.COLS, ROWS = RD.ROWS, FIRST = RD.FIRST_ROW;
+  const COLS = RD.COLS, ROWS = RD.ROWS;
   const GATE_H = 0.5;
   const BENCH_Y = ROWS + GATE_H + 0.14;
   const TOTAL_H = BENCH_Y + 1.0 + 0.08;
-  const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
   const TEXT = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif';
   const DISPLAY = '"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
   const TAU = Math.PI * 2;
@@ -20,7 +19,7 @@
 
   function Renderer(canvas) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
-    this.S = 0; this.dpr = 1; this.sprites = new Map();
+    this.S = 0; this.dpr = 1; this.tcache = null;
   }
   RD.Renderer = Renderer;
   RD.BOARD_ROWS_TOTAL = TOTAL_H;
@@ -34,39 +33,14 @@
     this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
     this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
     this.W = w; this.H = h;
-    this.sprites.clear();
+    this.tcache = null;
   };
 
-  Renderer.prototype.sprite = function (icon, px) {
-    px = Math.max(6, Math.round(px));
-    const key = icon + '|' + px;
-    let s = this.sprites.get(key);
-    if (!s) {
-      const size = Math.ceil(px * 1.5);
-      s = document.createElement('canvas');
-      s.width = s.height = Math.ceil(size * this.dpr);
-      const c = s.getContext('2d');
-      c.scale(this.dpr, this.dpr);
-      c.font = px + 'px ' + EMOJI; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(icon, size / 2, size / 2 + px * 0.07);
-      s._size = size;
-      this.sprites.set(key, s);
-    }
-    return s;
-  };
-  Renderer.prototype.icon = function (icon, x, y, px, alpha, flip) {
-    const s = this.sprite(icon, px), ctx = this.ctx;
-    if (alpha != null) ctx.globalAlpha = alpha;
-    if (flip) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(s, -s._size / 2, -s._size / 2, s._size, s._size); ctx.restore(); }
-    else ctx.drawImage(s, x - s._size / 2, y - s._size / 2, s._size, s._size);
-    if (alpha != null) ctx.globalAlpha = 1;
-  };
-
-  /* 화면 좌표 → 전장 위치 */
+  /* 화면 좌표 → 전장 위치 (칸 없이 연속 좌표) */
   Renderer.prototype.hit = function (px, py) {
     const S = this.S, x = px / S, y = py / S;
     if (x < 0 || x >= COLS || y < 0) return null;
-    if (y < ROWS) return { kind: 'cell', c: Math.floor(x), r: Math.floor(y), x, y };
+    if (y < ROWS) return { kind: 'field', x, y };
     if (y >= BENCH_Y - 0.05 && y < BENCH_Y + 1.05) return { kind: 'bench', i: Math.floor(x), x, y };
     return { kind: 'gate', x, y };
   };
@@ -378,7 +352,7 @@
     ctx.save();
     if (b && b.shake > 0 && !v.reducedMotion) ctx.translate((Math.random() - 0.5) * S * 0.07, (Math.random() - 0.5) * S * 0.07);
 
-    this.ground(v);
+    this.terrain(v);
     this.routes(v);
     this.rangeOverlay(v);
     this.gate(v);
@@ -397,8 +371,8 @@
       this.effects(b, v);
       this.bossBar(b);
     } else {
-      const us = run.units.filter((u) => u.r != null && !(v.drag && v.drag.unit === u && v.drag.active)).sort((a, z) => a.r - z.r);
-      for (const u of us) this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, x: u.c + 0.5, y: u.r + 0.5, alive: true, st: v.statsOf(u), prep: true }, v);
+      const us = run.units.filter((u) => u.x != null && !(v.drag && v.drag.unit === u && v.drag.active)).sort((a, z) => a.y - z.y);
+      for (const u of us) this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v);
     }
     ctx.restore();
 
@@ -410,125 +384,175 @@
     ctx.restore();
   };
 
-  /* ───────── 바닥·지형 ───────── */
-  Renderer.prototype.ground = function (v) {
+  /* ───────── 지형 (한 번 그려 두고 재사용) ───────── */
+  Renderer.prototype.terrain = function (v) {
     const ctx = this.ctx, S = this.S, run = v.run;
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const odd = (r + c) % 2;
-        ctx.fillStyle = r < FIRST ? (odd ? COL.entryA : COL.entryB) : (odd ? COL.fieldA : COL.fieldB);
-        ctx.fillRect(c * S, r * S, S, S);
-        const tile = run.tiles[r][c];
-        if (tile) this.tile(tile, c, r, v);
-      }
-    }
-    const g = ctx.createLinearGradient(0, 0, 0, 1.6 * S);
-    g.addColorStop(0, 'rgba(226,96,74,0.2)'); g.addColorStop(1, 'rgba(226,96,74,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, COLS * S, 1.6 * S);
-    ctx.strokeStyle = COL.grid; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let c = 1; c < COLS; c++) { ctx.moveTo(c * S + 0.5, 0); ctx.lineTo(c * S + 0.5, ROWS * S); }
-    for (let r = 1; r < ROWS; r++) { ctx.moveTo(0, r * S + 0.5); ctx.lineTo(COLS * S, r * S + 0.5); }
-    ctx.stroke();
-    // 배치 가능 칸 표시 (유닛을 골랐거나 끄는 중)
-    const picking = (v.selUnit && !v.battle) || (v.drag && v.drag.active);
-    if (picking) {
-      ctx.fillStyle = 'rgba(233,185,73,0.07)';
-      for (let r = FIRST; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        if (run.tiles[r][c] === 'rock' || RD.unitAt(run, c, r)) continue;
-        rr(ctx, c * S + S * 0.08, r * S + S * 0.08, S * 0.84, S * 0.84, S * 0.14); ctx.fill();
-      }
-    }
-    if (v.drag && v.drag.active && v.drag.over && v.drag.over.kind === 'cell') {
-      const o = v.drag.over, okCell = RD.canPlace(run, o.c, o.r);
-      ctx.fillStyle = okCell ? 'rgba(233,185,73,0.28)' : 'rgba(226,96,74,0.28)';
-      rr(ctx, o.c * S + 2, o.r * S + 2, S - 4, S - 4, S * 0.14); ctx.fill();
-    }
-  };
-
-  Renderer.prototype.tile = function (tile, c, r, v) {
-    const ctx = this.ctx, S = this.S, x = c * S, y = r * S;
-    if (tile === 'rock') {
-      ctx.fillStyle = 'rgba(10,10,16,0.5)'; ctx.fillRect(x, y, S, S);
-      this.icon('🪨', x + S / 2, y + S / 2, S * 0.52, 0.9);
-    } else if (tile === 'high') {
-      ctx.fillStyle = 'rgba(214,180,120,0.18)'; ctx.fillRect(x, y, S, S);
-      ctx.strokeStyle = 'rgba(214,180,120,0.45)'; ctx.lineWidth = 2;
-      ctx.strokeRect(x + 2, y + 2, S - 4, S - 4);
-      ctx.fillStyle = 'rgba(214,180,120,0.75)'; ctx.font = '700 ' + Math.round(S * 0.17) + 'px ' + TEXT;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('▲고지', x + S * 0.07, y + S * 0.06);
-    } else if (tile === 'well' || tile === 'shrine') {
-      const col = tile === 'well' ? '111,180,255' : '233,185,73';
-      const g = ctx.createRadialGradient(x + S / 2, y + S / 2, S * 0.05, x + S / 2, y + S / 2, S * 0.62);
-      const pulse = 0.3 + 0.08 * Math.sin(v.t * 2 + c + r);
+    const key = run.seed + '|' + S + '|' + this.dpr;
+    if (!this.tcache || this.tcache.key !== key) this.tcache = { key, cv: this.buildTerrain(run) };
+    ctx.drawImage(this.tcache.cv, 0, 0, COLS * S, ROWS * S);
+    for (const s of run.map.spots) { // 마력샘·성소는 은은하게 빛난다
+      const col = s.type === 'well' ? '111,180,255' : '233,185,73';
+      const x = s.x * S, y = s.y * S, pulse = 0.34 + 0.1 * Math.sin(v.t * 2 + s.x * 3);
+      const g = ctx.createRadialGradient(x, y, S * 0.04, x, y, S * 0.55);
       g.addColorStop(0, 'rgba(' + col + ',' + pulse + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
-      ctx.fillStyle = g; ctx.fillRect(x, y, S, S);
-      this.icon(tile === 'well' ? '💧' : '⛩️', x + S * 0.2, y + S * 0.2, S * 0.24, 0.9);
-    } else if (tile === 'swamp') {
-      ctx.fillStyle = 'rgba(96,120,48,0.42)'; ctx.fillRect(x, y, S, S);
-      this.icon('🌿', x + S * 0.2, y + S * 0.2, S * 0.24, 0.85);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, S * 0.55, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(' + col + ',0.85)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(x, y, S * 0.45, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(' + col + ',0.95)'; ctx.font = '700 ' + Math.round(S * 0.17) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(s.type === 'well' ? '마력샘' : '성소', x, y);
     }
   };
 
-  /* ───────── 길 (준비 단계에는 예고, 전투 중에는 흐리게) ───────── */
+  Renderer.prototype.buildTerrain = function (run) {
+    const S = this.S, dpr = this.dpr, map = run.map;
+    const { GW, GH, CS } = RD.GRID, Kd = RD.TERRAIN;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(COLS * S * dpr); cv.height = Math.round(ROWS * S * dpr);
+    const c = cv.getContext('2d');
+    c.scale(dpr, dpr);
+    const rng = RD.makeRng((run.seed ^ 0x9e3779b9) >>> 0), u = S * CS;
+    const at = (gx, gy) => (gx < 0 || gx >= GW || gy < 0 || gy >= GH ? -1 : gy * GW + gx);
+    const kind = (gx, gy) => { const i = at(gx, gy); return i < 0 ? -1 : map.blk[i]; };
+    const isHigh = (gx, gy) => { const i = at(gx, gy); return i >= 0 && !!map.high[i]; };
+    // 바닥
+    c.fillStyle = '#213130'; c.fillRect(0, 0, COLS * S, ROWS * S);
+    for (let i = 0; i < 70; i++) { // 얼룩
+      c.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.05)';
+      c.beginPath(); c.ellipse(rng() * COLS * S, rng() * ROWS * S, S * (0.3 + rng() * 0.6), S * (0.15 + rng() * 0.3), rng() * 3, 0, TAU); c.fill();
+    }
+    const g = c.createLinearGradient(0, 0, 0, 1.4 * S);
+    g.addColorStop(0, 'rgba(226,96,74,0.26)'); g.addColorStop(1, 'rgba(226,96,74,0)');
+    c.fillStyle = g; c.fillRect(0, 0, COLS * S, 1.4 * S);
+    c.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let y = 1; y < ROWS; y++) for (let x = 1; x < COLS; x++) c.fillRect(x * S - 1, y * S - 1, 2, 2);
+    // 늪·고지대 (걸을 수 있는 지형)
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const i = at(gx, gy), x = gx * u, y = gy * u;
+      if (map.swamp[i]) { c.fillStyle = 'rgba(92,118,52,0.5)'; c.beginPath(); c.arc(x + u / 2, y + u / 2, u * 0.78, 0, TAU); c.fill(); }
+      if (map.high[i]) { c.fillStyle = 'rgba(214,180,120,0.24)'; c.fillRect(x, y, u + 0.5, u + 0.5); }
+    }
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const i = at(gx, gy), x = gx * u, y = gy * u;
+      if (map.swamp[i] && rng() < 0.45) { // 갈대
+        c.strokeStyle = 'rgba(160,190,90,0.7)'; c.lineWidth = 1.5; c.beginPath();
+        const rx = x + u * (0.2 + rng() * 0.6), ry = y + u * (0.5 + rng() * 0.4);
+        c.moveTo(rx, ry); c.lineTo(rx - u * 0.08, ry - u * 0.35); c.moveTo(rx + u * 0.1, ry); c.lineTo(rx + u * 0.16, ry - u * 0.3); c.stroke();
+      }
+      if (map.high[i]) {
+        c.strokeStyle = 'rgba(214,180,120,0.6)'; c.lineWidth = 2; c.beginPath();
+        if (!isHigh(gx, gy - 1)) { c.moveTo(x, y + 1); c.lineTo(x + u, y + 1); }
+        if (!isHigh(gx, gy + 1)) { c.moveTo(x, y + u - 1); c.lineTo(x + u, y + u - 1); }
+        if (!isHigh(gx - 1, gy)) { c.moveTo(x + 1, y); c.lineTo(x + 1, y + u); }
+        if (!isHigh(gx + 1, gy)) { c.moveTo(x + u - 1, y); c.lineTo(x + u - 1, y + u); }
+        c.stroke();
+        if ((gx + gy) % 3 === 0) { c.fillStyle = 'rgba(214,180,120,0.65)'; c.beginPath(); c.moveTo(x + u * 0.5, y + u * 0.3); c.lineTo(x + u * 0.68, y + u * 0.62); c.lineTo(x + u * 0.32, y + u * 0.62); c.closePath(); c.fill(); }
+      }
+    }
+    // 통행 불가 지형: 바닥 → 장식 순서
+    const base = { [Kd.rock]: '#3d4150', [Kd.tree]: '#1c3327', [Kd.water]: '#27506e', [Kd.wall]: '#565c72', [Kd.cliff]: '#6b4234' };
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const k = kind(gx, gy); if (k <= 0) continue;
+      const x = gx * u, y = gy * u;
+      c.fillStyle = base[k];
+      if (k === Kd.wall || k === Kd.cliff) c.fillRect(x, y, u + 0.5, u + 0.5);
+      else { c.beginPath(); c.arc(x + u / 2, y + u / 2, u * 0.74, 0, TAU); c.fill(); }
+    }
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const k = kind(gx, gy); if (k <= 0) continue;
+      const x = gx * u, y = gy * u, cx = x + u / 2, cy = y + u / 2;
+      c.lineJoin = 'round';
+      if (k === Kd.water) {
+        c.strokeStyle = 'rgba(140,200,235,0.55)'; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(cx + (rng() - 0.5) * u * 0.4, cy + (rng() - 0.5) * u * 0.4, u * 0.2, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      } else if (k === Kd.tree) {
+        for (let n = 0; n < 2; n++) {
+          const tx = cx + (rng() - 0.5) * u * 0.5, ty = cy + (rng() - 0.5) * u * 0.5, r = u * (0.36 + rng() * 0.16);
+          c.fillStyle = '#16261d'; c.beginPath(); c.arc(tx, ty + r * 0.25, r, 0, TAU); c.fill();
+          c.fillStyle = n ? '#3d8650' : '#2f6b3f'; c.strokeStyle = COL.line; c.lineWidth = 1.2;
+          c.beginPath(); c.arc(tx, ty, r, 0, TAU); c.fill(); c.stroke();
+          c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.arc(tx - r * 0.3, ty - r * 0.3, r * 0.4, 0, TAU); c.fill();
+        }
+      } else if (k === Kd.rock) {
+        const r = u * (0.42 + rng() * 0.12), n = 6, pts = [];
+        for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rng() * 0.5, r2 = r * (0.8 + rng() * 0.3); pts.push([cx + Math.cos(a) * r2, cy + Math.sin(a) * r2 * 0.85]); }
+        c.fillStyle = '#6f7482'; c.strokeStyle = COL.line; c.lineWidth = 1.2;
+        c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#9aa0b0'; c.beginPath(); c.moveTo(pts[3][0], pts[3][1]); c.lineTo(pts[4][0], pts[4][1]); c.lineTo(pts[5][0], pts[5][1]); c.lineTo(cx, cy); c.closePath(); c.fill();
+      } else if (k === Kd.wall) {
+        c.strokeStyle = 'rgba(28,26,38,0.55)'; c.lineWidth = 1;
+        const off = gy % 2 ? u * 0.25 : -u * 0.25;
+        c.beginPath(); c.moveTo(x, cy); c.lineTo(x + u, cy); c.moveTo(cx + off, y); c.lineTo(cx + off, cy); c.moveTo(cx, cy); c.lineTo(cx, y + u); c.stroke();
+        c.fillStyle = '#7d859e'; if (kind(gx, gy - 1) !== k) c.fillRect(x, y, u + 0.5, u * 0.16);
+        c.fillStyle = 'rgba(0,0,0,0.35)'; if (kind(gx, gy + 1) !== k) c.fillRect(x, y + u * 0.84, u + 0.5, u * 0.16);
+      } else if (k === Kd.cliff) {
+        c.strokeStyle = 'rgba(160,104,78,0.6)'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(x + rng() * u * 0.3, y + u * 0.35); c.lineTo(x + u * (0.6 + rng() * 0.4), y + u * 0.45); c.stroke();
+        c.fillStyle = '#b0755a';
+        if (kind(gx - 1, gy) === 0) c.fillRect(x, y, u * 0.16, u + 0.5);
+        if (kind(gx + 1, gy) === 0) c.fillRect(x + u * 0.84, y, u * 0.16, u + 0.5);
+        if (kind(gx, gy + 1) === 0) c.fillRect(x, y + u * 0.84, u + 0.5, u * 0.16);
+        if (kind(gx, gy - 1) === 0) c.fillRect(x, y, u + 0.5, u * 0.14);
+      }
+    }
+    return cv;
+  };
+
+  /* ───────── 길 예고: 지형이 정한 최적 경로 ───────── */
   Renderer.prototype.routes = function (v) {
     const ctx = this.ctx, S = this.S, b = v.battle;
     const wave = b ? b.wave : v.run.next;
-    if (!wave) return;
+    if (!wave || b) return;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, COLS * S, ROWS * S); ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const trace = (rt) => { ctx.beginPath(); rt.pts.forEach((p, i) => { if (i) ctx.lineTo(p[0] * S, p[1] * S); else ctx.moveTo(p[0] * S, p[1] * S); }); };
     for (const rt of wave.routes) {
       if (rt.air) continue;
-      trace(rt);
-      ctx.strokeStyle = b ? 'rgba(150,118,84,0.2)' : 'rgba(150,118,84,0.42)'; ctx.lineWidth = S * 0.66; ctx.stroke();
-      ctx.strokeStyle = b ? 'rgba(96,74,52,0.25)' : 'rgba(96,74,52,0.5)'; ctx.lineWidth = S * 0.5; ctx.stroke();
+      trace(rt); ctx.strokeStyle = 'rgba(226,96,74,0.16)'; ctx.lineWidth = S * 0.6; ctx.stroke();
     }
-    if (!b) {
-      const flow = (v.t * 1.1) % 1;
-      for (const rt of wave.routes) {
-        // 흐르는 점선
-        trace(rt);
-        ctx.setLineDash([S * 0.16, S * 0.26]); ctx.lineDashOffset = -flow * S * 0.42;
-        ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.85)' : 'rgba(226,96,74,0.9)'; ctx.lineWidth = rt.air ? 2 : 2.5; ctx.stroke();
-        ctx.setLineDash([]);
-        // 방향 화살촉
-        const n = rt.pts.length;
-        for (let k = 0; k < 3; k++) {
-          const f = ((k + flow) / 3) * (n - 2);
-          const i = Math.floor(f), p = rt.pts[i], q = rt.pts[i + 1];
-          if (!q || p[1] < 0.3 || p[1] > ROWS - 0.2) continue;
-          const a = Math.atan2(q[1] - p[1], q[0] - p[0]);
-          ctx.save(); ctx.translate((p[0] + (q[0] - p[0]) * (f - i)) * S, (p[1] + (q[1] - p[1]) * (f - i)) * S); ctx.rotate(a);
-          ctx.fillStyle = rt.air ? '#8fc7ff' : '#ff8d7a';
-          ctx.beginPath(); ctx.moveTo(S * 0.14, 0); ctx.lineTo(-S * 0.08, -S * 0.1); ctx.lineTo(-S * 0.08, S * 0.1); ctx.closePath(); ctx.fill();
-          ctx.restore();
-        }
+    const flow = (v.t * 1.1) % 1;
+    for (const rt of wave.routes) {
+      trace(rt);
+      ctx.setLineDash([S * 0.16, S * 0.26]); ctx.lineDashOffset = -flow * S * 0.42;
+      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.9)' : 'rgba(255,125,100,0.95)'; ctx.lineWidth = rt.air ? 2 : 2.5; ctx.stroke();
+      ctx.setLineDash([]);
+      // 길을 따라 흐르는 화살촉
+      let total = 0; const seg = [];
+      for (let i = 0; i < rt.pts.length - 1; i++) { const d = Math.hypot(rt.pts[i + 1][0] - rt.pts[i][0], rt.pts[i + 1][1] - rt.pts[i][1]); seg.push(d); total += d; }
+      const n = Math.max(2, Math.round(total / 3));
+      for (let k = 0; k < n; k++) {
+        let d = ((k + flow) / n) * total, i = 0;
+        while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; }
+        const p = rt.pts[i], q = rt.pts[i + 1], f = seg[i] ? d / seg[i] : 0;
+        const x = p[0] + (q[0] - p[0]) * f, y = p[1] + (q[1] - p[1]) * f;
+        if (y < 0.3 || y > ROWS - 0.2) continue;
+        ctx.save(); ctx.translate(x * S, y * S); ctx.rotate(Math.atan2(q[1] - p[1], q[0] - p[0]));
+        ctx.fillStyle = rt.air ? '#8fc7ff' : '#ff8d7a';
+        ctx.beginPath(); ctx.moveTo(S * 0.15, 0); ctx.lineTo(-S * 0.08, -S * 0.11); ctx.lineTo(-S * 0.08, S * 0.11); ctx.closePath(); ctx.fill();
+        ctx.restore();
       }
     }
     ctx.restore();
-    if (b) return;
     // 진입 지점의 몬스터 예고
     const anchors = [];
     for (const rt of wave.routes) {
       if (!rt.info.length) continue;
-      let ax = RD.clamp(rt.entry[0], 0.55, COLS - 0.55), ay = RD.clamp(rt.entry[1], 0.34, ROWS - 1);
-      for (const o of anchors) if (Math.abs(o[0] - ax) < 1.3 && Math.abs(o[1] - ay) < 0.5) ay += 0.56;
+      const ax = RD.clamp(rt.entry[0], 0.55, COLS - 0.55);
+      let ay = RD.clamp(rt.entry[1], 0.36, ROWS - 1);
+      for (const o of anchors) if (Math.abs(o[0] - ax) < 1.5 && Math.abs(o[1] - ay) < 0.55) ay += 0.62;
       anchors.push([ax, ay]);
-      const n = Math.min(3, rt.info.length);
-      const w = n * 0.62 + 0.14;
+      const n = Math.min(3, rt.info.length), w = n * 0.72 + 0.12;
       const x0 = RD.clamp(ax - w / 2, 0.04, COLS - w - 0.04);
-      rr(ctx, x0 * S, (ay - 0.27) * S, w * S, 0.54 * S, S * 0.14);
-      ctx.fillStyle = 'rgba(14,16,24,0.82)'; ctx.fill();
-      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.8)' : 'rgba(226,96,74,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+      rr(ctx, x0 * S, (ay - 0.3) * S, w * S, 0.6 * S, S * 0.14);
+      ctx.fillStyle = 'rgba(14,16,24,0.86)'; ctx.fill();
+      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.85)' : 'rgba(255,125,100,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
       for (let i = 0; i < n; i++) {
-        const e = rt.info[i], d = RD.MONSTERS[e.type];
-        const cx = (x0 + 0.26 + i * 0.62) * S, cy = ay * S;
-        this.icon(d.icon, cx, cy, S * 0.3);
-        ctx.font = '700 ' + Math.round(S * 0.17) + 'px ' + TEXT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        const e = rt.info[i];
+        const cx = (x0 + 0.28 + i * 0.72) * S, cy = ay * S;
+        RD.drawMonster(ctx, e.type, cx, cy + S * 0.2, S * 0.56, { face: 1, t: v.t, seed: i });
+        ctx.font = '700 ' + Math.round(S * 0.18) + 'px ' + TEXT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillStyle = e.boss || e.elite ? COL.gold : COL.ink;
-        ctx.fillText(e.boss ? '보스' : e.elite ? '정예' : String(e.n), cx + S * 0.15, cy + S * 0.08);
+        ctx.fillText(e.boss ? '보스' : e.elite ? '정예' : String(e.n), cx + S * 0.2, cy + S * 0.1);
       }
     }
   };
@@ -536,48 +560,62 @@
   /* ───────── 선택 유닛의 사거리·구역 ───────── */
   Renderer.prototype.rangeOverlay = function (v) {
     const sel = v.selUnit;
-    if (!sel || sel.r == null) return;
+    if (!sel) return;
+    const wx = sel.px != null ? sel.px : sel.x, wy = sel.py != null ? sel.py : sel.y;
+    if (wx == null) return;
     const ctx = this.ctx, S = this.S, st = sel.st || v.statsOf(sel);
-    const px = (sel.px != null ? sel.px : sel.c + 0.5) * S, py = (sel.py != null ? sel.py : sel.r + 0.5) * S;
+    const px = wx * S, py = wy * S;
     const color = RD.CLASSES[sel.cls].color;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, COLS * S, ROWS * S); ctx.clip();
-    ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 2;
-    const circle = (rad, dash, fill) => {
+    ctx.lineWidth = 2;
+    const circle = (rad, dash, fill, col) => {
+      ctx.fillStyle = col || color; ctx.strokeStyle = col || color;
       ctx.beginPath(); ctx.arc(px, py, rad * S, 0, TAU);
-      if (fill) { ctx.globalAlpha = 0.14; ctx.fill(); }
+      if (fill) { ctx.globalAlpha = 0.13; ctx.fill(); }
       ctx.globalAlpha = 0.75; ctx.setLineDash(dash ? [6, 5] : []); ctx.stroke(); ctx.setLineDash([]);
     };
     if (st.kind === 'melee') { circle(st.leash + st.range, false, true); if (st.taunt) circle(st.engageR, true, false); }
     else circle(st.range, false, true);
     if (st.lull) circle(st.lull.radius, true, false);
-    if (st.aura) {
-      const x0 = Math.max(0, sel.c - 1), x1 = Math.min(COLS, sel.c + 2), y0 = Math.max(0, sel.r - 1), y1 = Math.min(ROWS, sel.r + 2);
-      ctx.globalAlpha = 0.75; ctx.strokeStyle = '#8ff0e2'; ctx.setLineDash([6, 5]);
-      ctx.strokeRect(x0 * S + 1, y0 * S + 1, (x1 - x0) * S - 2, (y1 - y0) * S - 2); ctx.setLineDash([]);
-    }
+    if (st.aura) circle(RD.AURA_R, true, false, '#8ff0e2');
     ctx.restore();
   };
 
-  /* ───────── 성벽·대기석 ───────── */
+  /* ───────── 성벽·성문·대기석 ───────── */
   Renderer.prototype.gate = function (v) {
-    const ctx = this.ctx, S = this.S, y = ROWS * S, h = GATE_H * S, W = COLS * S;
+    const ctx = this.ctx, S = this.S, y = ROWS * S, h = GATE_H * S, W = COLS * S, map = v.run.map;
     const hp = v.battle ? v.battle.gateHp : v.run.gateHp, max = v.run.gateMax;
-    ctx.fillStyle = COL.stone; ctx.fillRect(0, y, W, h);
-    ctx.fillStyle = COL.stoneDark;
-    const n = 14, bw = W / n;
-    for (let i = 0; i < n; i += 2) ctx.fillRect(i * bw, y, bw, h * 0.22);
-    ctx.fillRect(0, y + h - 2, W, 2);
-    const bx = S * 0.9, bwid = W - S * 2.1, by = y + h * 0.42, bh = h * 0.34;
-    rr(ctx, bx, by, bwid, bh, bh / 2); ctx.fillStyle = 'rgba(10,12,20,0.7)'; ctx.fill();
-    const ratio = Math.max(0, hp / max);
-    if (ratio > 0) {
-      rr(ctx, bx, by, Math.max(bh, bwid * ratio), bh, bh / 2);
-      ctx.fillStyle = ratio > 0.5 ? COL.jade : ratio > 0.25 ? COL.gold : COL.ember; ctx.fill();
+    if (map.open) { // 탁 트인 전장: 어디로든 넘어올 수 있는 목책
+      ctx.fillStyle = '#5a4030'; ctx.fillRect(0, y, W, h);
+      ctx.fillStyle = '#7a5a3c';
+      const n = COLS * 5, bw = W / n;
+      for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.moveTo(i * bw + 1, y + h); ctx.lineTo(i * bw + 1, y + h * 0.3); ctx.lineTo(i * bw + bw / 2, y + h * 0.08); ctx.lineTo((i + 1) * bw - 1, y + h * 0.3); ctx.lineTo((i + 1) * bw - 1, y + h); ctx.closePath(); ctx.fill(); }
+    } else {
+      ctx.fillStyle = COL.stone; ctx.fillRect(0, y, W, h);
+      ctx.fillStyle = COL.stoneDark;
+      const n = COLS * 2, bw = W / n;
+      for (let i = 0; i < n; i += 2) ctx.fillRect(i * bw, y, bw, h * 0.2);
+      for (const g of map.gates) { // 성문
+        const gx = g.x0 * S, gw = (g.x1 - g.x0) * S;
+        ctx.fillStyle = '#1a1c28'; rr(ctx, gx, y - 1, gw, h + 1, S * 0.1); ctx.fill();
+        ctx.strokeStyle = '#8a6a3c'; ctx.lineWidth = 2;
+        ctx.beginPath(); for (let k = 1; k < 6; k++) { ctx.moveTo(gx + (gw * k) / 6, y); ctx.lineTo(gx + (gw * k) / 6, y + h); } ctx.stroke();
+        ctx.strokeStyle = COL.gold; ctx.lineWidth = 2; rr(ctx, gx, y - 1, gw, h + 1, S * 0.1); ctx.stroke();
+      }
     }
-    this.icon('🏰', S * 0.45, y + h * 0.56, h * 0.62);
-    ctx.font = '700 ' + Math.round(h * 0.36) + 'px ' + TEXT; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = COL.ink; ctx.fillText(Math.max(0, Math.ceil(hp)) + '/' + max, W - S * 0.1, y + h * 0.6);
+    ctx.fillStyle = COL.stoneDark; ctx.fillRect(0, y + h - 2, W, 2);
+    // 체력 막대
+    const bwid = S * 1.9, bh = h * 0.6, by = y + h * 0.2;
+    let bx = (W - bwid) / 2; // 성문을 가리지 않는 자리에 둔다
+    if (!map.open) for (const cx of [COLS / 2, COLS - 1.05, 1.05]) {
+      if (map.gates.every((g) => cx + 0.95 <= g.x0 || cx - 0.95 >= g.x1)) { bx = cx * S - bwid / 2; break; }
+    }
+    rr(ctx, bx, by, bwid, bh, bh / 2); ctx.fillStyle = 'rgba(10,12,20,0.85)'; ctx.fill();
+    const ratio = Math.max(0, hp / max);
+    if (ratio > 0) { rr(ctx, bx, by, Math.max(bh, bwid * ratio), bh, bh / 2); ctx.fillStyle = ratio > 0.5 ? COL.jade : ratio > 0.25 ? '#b8892a' : COL.ember; ctx.fill(); }
+    ctx.font = '700 ' + Math.round(h * 0.4) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.fillText('성벽 ' + Math.max(0, Math.ceil(hp)) + '/' + max, bx + bwid / 2, by + bh / 2 + 1);
   };
 
   Renderer.prototype.bench = function (v) {
@@ -597,6 +635,22 @@
     }
   };
 
+  /* 상태 표시 (기절·독·화상) — 작은 도형으로 그린다 */
+  Renderer.prototype.status = function (kind, x, y, t) {
+    const ctx = this.ctx, S = this.S;
+    if (kind === 'stun') {
+      for (let i = 0; i < 3; i++) { const a = t * 5 + (i * TAU) / 3; star(ctx, x + Math.cos(a) * S * 0.16, y + Math.sin(a) * S * 0.05, S * 0.055); ctx.fillStyle = '#ffe58a'; ctx.fill(); }
+    } else if (kind === 'poison') {
+      ctx.fillStyle = '#8fe05a';
+      for (let i = 0; i < 2; i++) { const k = (t * 1.5 + i * 0.5) % 1; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(x + (i ? 1 : -1) * S * 0.08, y - k * S * 0.25, S * 0.045, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'burn') {
+      const f = 1 + Math.sin(t * 18) * 0.15;
+      ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(x - S * 0.07, y); ctx.quadraticCurveTo(x - S * 0.09, y - S * 0.12 * f, x, y - S * 0.24 * f); ctx.quadraticCurveTo(x + S * 0.09, y - S * 0.12 * f, x + S * 0.07, y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffe58a'; ctx.beginPath(); ctx.arc(x, y - S * 0.05, S * 0.04, 0, TAU); ctx.fill();
+    }
+  };
+
   /* ───────── 유닛 ───────── */
   Renderer.prototype.unit = function (u, v) {
     const ctx = this.ctx, S = this.S;
@@ -611,6 +665,9 @@
       ctx.strokeStyle = 'rgba(233,185,73,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
       ctx.beginPath(); ctx.moveTo(px, py + S * 0.25); ctx.lineTo(u.px * S, u.py * S + S * 0.25); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.ellipse(u.px * S, u.py * S + S * 0.3, S * 0.2, S * 0.07, 0, 0, TAU); ctx.stroke();
+    } else if (battle && Math.hypot(u.x - u.px, u.y - u.py) > 0.9) { // 자리를 벗어나 싸우는 중: 돌아갈 자리 표시
+      ctx.strokeStyle = 'rgba(236,231,218,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.ellipse(u.px * S, u.py * S + S * 0.3, S * 0.2, S * 0.07, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     }
     if (sel) {
       ctx.strokeStyle = COL.gold; ctx.lineWidth = 2.5;
@@ -628,13 +685,11 @@
       ctx.globalAlpha = Math.min(0.55, u.hit * 4); ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.ellipse(px, py - S * 0.12, S * 0.24, S * 0.4, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
     }
-    // 레벨 별
     const sr = S * 0.08, gap = sr * 2.1, x0 = px - ((u.lv - 1) * gap) / 2;
     for (let i = 0; i < u.lv; i++) {
       star(ctx, x0 + i * gap, py + S * 0.44, sr);
       ctx.fillStyle = COL.gold; ctx.fill(); ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
     }
-    // 전직 표식
     if (u.spec) {
       const bx = px - S * 0.3, by = py - S * 0.3, br = S * 0.13;
       ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
@@ -650,13 +705,13 @@
       const ratio = u.hp / u.st.maxHp;
       const top = py - S * (u.cls === 'mage' ? 0.72 : 0.6);
       if (ratio < 0.999) this.bar(px, top, S * 0.62, S * 0.065, ratio, ratio > 0.5 ? COL.jade : ratio > 0.25 ? COL.gold : COL.ember);
-      if (u.st.block > 1 && u.load > 0) { // 붙잡은 수
+      if (u.st.block > 1 && u.load > 0) {
         ctx.font = '700 ' + Math.round(S * 0.15) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = u.load >= u.st.block ? '#ff8d7a' : COL.ink;
         ctx.fillText(Math.min(u.load, u.st.block) + '/' + u.st.block, px, top - S * 0.1);
       }
-      if (u.stunT > 0) this.icon('💫', px, top - S * 0.08, S * 0.28);
-      if (u.poisonT > 0) this.icon('☠️', px - S * 0.3, py + S * 0.2, S * 0.18);
+      if (u.stunT > 0) this.status('stun', px, top - S * 0.06, v.t);
+      if (u.poisonT > 0) this.status('poison', px + S * 0.3, py, v.t);
     }
   };
 
@@ -666,52 +721,57 @@
     ctx.fillStyle = color; ctx.fillRect(cx - w / 2, y, w * Math.max(0, Math.min(1, ratio)), h);
   };
 
-  /* 끌기: 준비 단계에서는 유닛을 들고, 전투 중에는 이동 명령선을 그린다 */
+  /* 끌기: 놓을 자리와 놓을 수 있는지를 보여 준다 */
   Renderer.prototype.dragLayer = function (v) {
     const d = v.drag;
     if (!d || !d.active) return;
-    const ctx = this.ctx, S = this.S;
+    const ctx = this.ctx, S = this.S, tx = d.tx * S, ty = d.ty * S;
+    const onField = d.over && d.over.kind === 'field';
+    if (onField) {
+      ctx.strokeStyle = d.ok ? COL.jade : COL.ember; ctx.fillStyle = d.ok ? 'rgba(92,201,143,0.18)' : 'rgba(226,96,74,0.2)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(tx, ty + S * 0.3, S * 0.32, S * 0.13, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    }
     if (v.battle) {
       const u = v.battle.units.find((x) => x.id === d.unit.id);
       if (!u || !u.alive) return;
       ctx.strokeStyle = COL.gold; ctx.lineWidth = 2.5; ctx.setLineDash([7, 6]);
-      ctx.beginPath(); ctx.moveTo(u.x * S, u.y * S); ctx.lineTo(d.x, d.y); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = COL.gold; ctx.beginPath(); ctx.arc(d.x, d.y, S * 0.09, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(u.x * S, u.y * S + S * 0.25); ctx.lineTo(tx, ty + S * 0.25); ctx.stroke(); ctx.setLineDash([]);
       return;
     }
     ctx.globalAlpha = 0.9;
-    drawHero(ctx, d.unit.cls, d.x, d.y - S * 0.2, S * 1.12, { face: 1, lv: d.unit.lv, spec: d.unit.spec, t: v.t, walk: (v.t * 2.6) % 1, seed: d.unit.id });
+    drawHero(ctx, d.unit.cls, onField ? tx : d.x, onField ? ty : d.y - S * 0.2, S * 1.08, { face: 1, lv: d.unit.lv, spec: d.unit.spec, t: v.t, walk: (v.t * 2.6) % 1, seed: d.unit.id });
     ctx.globalAlpha = 1;
   };
 
   /* ───────── 몬스터 ───────── */
   Renderer.prototype.monster = function (m, v) {
-    const ctx = this.ctx, S = this.S, d = m.def;
-    const px = m.x * S;
-    let py = m.y * S;
-    const size = S * 0.5 * m.size;
-    const bob = Math.sin(v.t * (m.flying ? 7 : 9) + m.id) * S * (m.flying ? 0.05 : 0.02);
-    const fly = m.flying ? S * 0.24 : 0;
-    if (m.anim > 0) py += Math.sin((m.anim / 0.18) * Math.PI) * S * 0.06;
+    const ctx = this.ctx, S = this.S;
+    const px = m.x * S, py = m.y * S, size = m.size;
+    const foot = py + S * 0.2 * size, fly = m.flying ? S * 0.32 : 0;
+    const tall = RD.monsterHeight(m.type) * size * S;
     ctx.fillStyle = 'rgba(0,0,0,' + (m.flying ? 0.2 : 0.34) + ')';
-    ctx.beginPath(); ctx.ellipse(px, py + size * 0.5, size * (m.flying ? 0.35 : 0.5), size * 0.16, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(px, foot, S * 0.24 * size * (m.flying ? 0.7 : 1), S * 0.08 * size, 0, 0, TAU); ctx.fill();
     if (m.elite || m.boss) {
       ctx.strokeStyle = COL.gold; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(px, py + size * 0.5, size * 0.62, size * 0.22, 0, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(px, foot, S * 0.32 * size, S * 0.11 * size, 0, 0, TAU); ctx.stroke();
     }
     if (v.selMonster === m) {
       ctx.strokeStyle = COL.ember; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(px, py - fly, size * 0.75, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(px, foot, S * 0.36 * size, S * 0.13 * size, 0, 0, TAU); ctx.stroke();
     }
-    const scale = m.hit > 0 ? 1.12 : 1;
-    this.icon(d.icon, px, py - fly + bob, size * scale, m.stunT > 0 ? 0.5 : 1, m.face === 1);
-    if (d.crown) this.icon('👑', px, py - fly - size * 0.62, size * 0.4);
-    if (m.slowT > 0) { ctx.strokeStyle = 'rgba(127,212,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py - fly, size * 0.6, 0, TAU); ctx.stroke(); }
-    if (m.burnT > 0) this.icon('🔥', px + size * 0.4, py - fly + size * 0.3, size * 0.42);
-    if (m.revived) this.icon('🦴', px - size * 0.45, py - fly + size * 0.35, size * 0.32);
+    const moving = !m.blocker && m.stunT <= 0;
+    const walk = moving ? (v.t * (1.6 + m.spd * 1.8) + m.id * 0.31) % 1 : null;
+    const atk = m.anim > 0 ? Math.min(1, Math.max(0.01, 1 - m.anim / 0.18)) : 0;
+    if (m.stunT > 0) ctx.globalAlpha = 0.55;
+    RD.drawMonster(ctx, m.type, px, foot - fly, S, { face: m.face, t: v.t, walk, atk, size: size * (m.hit > 0 ? 1.08 : 1), seed: m.id });
+    ctx.globalAlpha = 1;
+    const top = foot - fly - tall;
+    if (m.slowT > 0) { ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, foot, S * 0.28 * size, S * 0.1 * size, 0, 0, TAU); ctx.stroke(); }
+    if (m.burnT > 0) this.status('burn', px + S * 0.2 * size, foot - fly - tall * 0.3, v.t);
+    if (m.stunT > 0) this.status('stun', px, top - S * 0.02, v.t);
     if (!m.boss) {
       const ratio = m.hp / m.maxHp;
-      if (ratio < 0.999 || m.elite) this.bar(px, py - fly - size * 0.72, Math.max(S * 0.34, size * 0.9), S * 0.055, ratio, COL.ember);
+      if (ratio < 0.999 || m.elite) this.bar(px, top - S * 0.1, Math.max(S * 0.34, S * 0.45 * size), S * 0.055, ratio, COL.ember);
     }
   };
 

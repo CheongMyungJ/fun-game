@@ -14,6 +14,7 @@
   };
   const face = (cls, lv, spec) => `<img class="face" src="${RD.heroPortrait(cls, lv, spec)}" alt="" style="background:${RD.CLASSES[cls].color}33">`;
   const mark = (spec) => `<span class="mark">${RD.SPECS[spec].mark}</span>`;
+  const mface = (type) => `<img class="face enemy" src="${RD.monsterPortrait(type)}" alt="">`;
   const isPhone = () => !!(root.matchMedia && root.matchMedia('(max-width: 699px)').matches);
   RD.G = G;
 
@@ -33,7 +34,7 @@
   <header class="masthead">
     <p class="eyebrow">운명이 조건을 정하고, 판단이 승패를 가른다</p>
     <h1>룰렛 디펜스</h1>
-    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 웨이브마다 새로 나는 길을 읽고, 배치와 강화로 열 번의 공격을 막아내세요.</p>
+    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 지형과 길목을 읽고, 배치와 강화로 열 번의 공격을 막아내세요.</p>
   </header>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <footer class="setup-foot">
@@ -184,7 +185,7 @@
     G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = !isPhone();
     $('#setup').hidden = true; $('#game').hidden = false;
     fitBoard(); refresh(true);
-    toast('아래 대기석의 유닛을 전장으로 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 걸어올 길입니다.', 5500);
+    toast('아래 대기석의 유닛을 전장 아무 곳에나 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 올 길입니다.', 5500);
   }
 
   /* ───────── 패널 ───────── */
@@ -193,7 +194,7 @@
     const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
     const label = e.boss ? '<span class="tag boss">보스</span>' : e.elite ? '<span class="tag boss">정예</span>' : `<span class="x">×${e.n}</span>`;
     const extra = e.elite ? ' 정예: 체력 3배, 공격력 1.5배.' : '';
-    return `<li><span class="mon-icon">${d.icon}</span><div class="mon-body"><div class="mon-head"><b>${e.elite ? '정예 ' : ''}${d.name}</b>${label}${tags}</div><p>${d.desc}${extra}</p></div></li>`;
+    return `<li>${mface(e.type)}<div class="mon-body"><div class="mon-head"><b>${e.elite ? '정예 ' : ''}${d.name}</b>${label}${tags}</div><p>${d.desc}${extra}</p></div></li>`;
   }
 
   function paneWave() {
@@ -203,7 +204,7 @@
     const head = b
       ? `<h3>웨이브 ${w.index} 진행 중 <span class="count">남은 적 ${b.alive + (b.total - b.qi)}</span></h3>`
       : `<h3>다음 공격 — 웨이브 ${w.index} <span class="count">총 ${w.total}마리</span></h3>`;
-    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 칸으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 지상 길, 푸른 점선은 비행 경로입니다. 길은 웨이브마다 새로 나니 매번 진형을 다시 짜세요.</p>';
+    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>';
     const affix = A ? `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>` : '';
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bossName = run.wave >= RD.TOTAL_WAVES || legion.boss ? RD.MONSTERS[run.bossId].name : '???';
@@ -241,7 +242,7 @@
   }
 
   function statsOf(u) {
-    const bards = G.run.units.filter((x) => x.r != null && x.cls === 'bard');
+    const bards = G.run.units.filter((x) => x.x != null && x.cls === 'bard');
     return RD.computeStats(G.run, u, bards);
   }
 
@@ -250,14 +251,14 @@
     if (G.selMonster) {
       const m = G.selMonster, d = m.def;
       const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
-      return `<div class="unit-head"><span class="u-icon enemy">${d.icon}</span><div><b>${m.elite ? '정예 ' : ''}${d.name}</b><small>${tags}</small></div></div>
+      return `<div class="unit-head">${mface(m.type)}<div><b>${m.elite ? '정예 ' : ''}${d.name}</b><small>${tags}</small></div></div>
 <dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${Math.round(m.atk) || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>성문 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : m.gate}</dd></div></dl>
 <p class="desc">${d.desc}</p>`;
     }
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) {
       return `<h3>유닛</h3><p class="hint">전장이나 대기석의 유닛을 누르면 능력치와 강화 메뉴가 나옵니다.</p>
-<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 빈 칸을 누르세요. 전투 중에도 옮길 수 있고, 그때는 유닛이 걸어서 이동합니다.</p>
+<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 원하는 지점을 누르세요. 칸이 없으니 어디든 놓을 수 있습니다. 전투 중에는 걸어서 이동합니다.</p>
 <p class="hint">저지: 유닛이 동시에 붙잡아 둘 수 있는 적의 수. 넘치는 적은 그대로 지나갑니다.</p>`;
     }
     const C = RD.CLASSES[u.cls];
@@ -273,7 +274,7 @@
       ['저지', st.block],
     ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const mods = [];
-    if (st.tile && RD.TILES[st.tile] && st.tile !== 'swamp') mods.push(`${RD.TILES[st.tile].icon} ${RD.TILES[st.tile].name}: ${RD.TILES[st.tile].desc}`);
+    if (st.tile && RD.TILES[st.tile]) mods.push(`${RD.TILES[st.tile].name}: ${RD.TILES[st.tile].desc}`);
     if (st.buffed) mods.push('♪ 음유시인의 오라를 받는 중');
     let specHtml = '';
     if (u.spec) specHtml = `<p class="spec on">${mark(u.spec)} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
@@ -283,9 +284,9 @@
       const uc = RD.upgradeCost(run, u);
       const up = uc == null ? '<button class="btn" disabled>최고 레벨</button>'
         : `<button class="btn primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === 2 ? '전직' : '강화'} ★${u.lv + 1} · ${gold(uc)}</button>`;
-      actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.r != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>`;
+      actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>`;
     }
-    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} <span class="stars">${'★'.repeat(u.lv)}</span></b><small>${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.r == null ? ' · 대기 중' : ''}</small></div></div>
+    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} <span class="stars">${'★'.repeat(u.lv)}</span></b><small>${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
 <dl class="stats">${rows}</dl>
 ${actions}
 <p class="desc">${C.desc}</p>
@@ -296,9 +297,9 @@ ${specHtml}`;
   /* 좁은 화면용 한 줄 요약: 선택한 유닛과 바로 쓸 수 있는 강화 버튼 */
   function strip() {
     const run = G.run, b = G.battle;
-    if (G.selMonster) { const d = G.selMonster.def; return `<button class="strip" data-act="tab" data-tab="unit"><span class="s-emoji">${d.icon}</span><span class="s-name"><b>${d.name}</b> ${d.tags.join(' · ')}</span><span class="s-more">자세히</span></button>`; }
+    if (G.selMonster) { const d = G.selMonster.def; return `<button class="strip" data-act="tab" data-tab="unit">${mface(G.selMonster.type)}<span class="s-name"><b>${d.name}</b> ${d.tags.join(' · ')}</span><span class="s-more">자세히</span></button>`; }
     const u = run.units.find((x) => x.id === G.selId);
-    if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 칸으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
+    if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 곳으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
     const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
     const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === 2 ? '전직' : '강화'} ${gold(uc)}</button>`;
     return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> <span class="stars">${'★'.repeat(u.lv)}</span>${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
@@ -350,9 +351,11 @@ ${specHtml}`;
     openModal(`<h2>게임 방법</h2>
 <ol class="rules">
   <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
-  <li><b>길</b>: 웨이브마다 적이 걸어올 길이 새로 납니다. 붉은 점선은 지상 길, 푸른 점선은 비행 경로입니다. 길을 보고 유닛을 배치하세요.</li>
+  <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
+  <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 조금만 떨어져 있으면 됩니다.</li>
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
-  <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 칸에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
+  <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
+  <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 보스가 닿으면 패배, 10웨이브를 버티면 승리입니다.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 강화하고(3레벨에서 전직 2택), 지휘력을 올려 더 많이 배치하세요. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
@@ -461,91 +464,103 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     else if (e.key === '3' || e.key === '4') { G.speed = 4; refresh(); }
   });
 
-  /* ───────── 전장 입력 ───────── */
+  /* ───────── 전장 입력 ─────────
+   * 칸 없이 연속 좌표로 다룬다. 터치로 끌 때는 손가락에 가려지지 않게 놓을 자리를 살짝 위로 띄운다. */
   function unitFromHit(h) {
     if (!h || !G.run) return null;
-    if (h.kind === 'cell') return RD.unitAt(G.run, h.c, h.r);
-    if (h.kind === 'bench') return RD.benchAt(G.run, h.i);
-    return null;
+    if (h.kind === 'bench') return G.battle ? null : RD.benchAt(G.run, h.i);
+    if (h.kind !== 'field') return null;
+    if (G.battle) {
+      let best = null, bd = 0.5;
+      for (const bu of G.battle.units) { if (!bu.alive) continue; const dd = Math.hypot(bu.x - h.x, bu.y - 0.1 - h.y); if (dd < bd) { bd = dd; best = bu.ref; } }
+      return best;
+    }
+    return RD.unitNear(G.run, h.x, h.y + 0.1, 0.5);
+  }
+  function dragTarget(d, p) {
+    const S = G.R.S;
+    d.x = p.x; d.y = p.y;
+    d.over = G.R.hit(p.x, p.y + d.lift * S);
+    d.tx = p.x / S; d.ty = p.y / S + d.lift;
+    if (d.over && d.over.kind === 'field') {
+      d.tx = RD.clamp(d.tx, 0.3, RD.COLS - 0.3); d.ty = RD.clamp(d.ty, RD.FIELD_TOP, RD.ROWS - 0.3);
+      const other = RD.unitNear(G.run, d.tx, d.ty, 0.4);
+      d.ok = (other && other !== d.unit) || RD.canPlaceAt(G.run, d.tx, d.ty, d.unit).ok;
+    } else d.ok = false;
   }
   function bindCanvas(cv) {
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     cv.addEventListener('pointerdown', (e) => {
       if (!G.run) return;
       if (isPhone() && G.sheetOpen) { G.sheetOpen = false; refresh(); }
-      const p = pos(e), h = G.R.hit(p.x, p.y);
-      let u = unitFromHit(h);
-      if (G.battle && u) { const bu = G.battle.units.find((x) => x.id === u.id); if (!bu || !bu.alive) u = null; }
-      if (G.battle && !u && h && h.kind === 'cell') { // 걸어 다니는 유닛은 자기 칸 밖에 있을 수 있다
-        let bd = 0.45;
-        for (const bu of G.battle.units) { if (!bu.alive) continue; const dd = Math.hypot(bu.x - h.x, bu.y - 0.1 - h.y); if (dd < bd) { bd = dd; u = bu.ref; } }
-      }
+      const p = pos(e), h = G.R.hit(p.x, p.y), u = unitFromHit(h);
       G.ptr = { x: p.x, y: p.y, h, unit: u };
-      if (u && (!G.battle || u.r != null)) {
-        G.drag = { unit: u, x: p.x, y: p.y, active: false, over: h };
+      if (u) {
+        G.drag = { unit: u, x: p.x, y: p.y, active: false, over: h, tx: 0, ty: 0, ok: false, lift: e.pointerType === 'touch' ? -0.75 : 0 };
         try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
       }
     });
     cv.addEventListener('pointermove', (e) => {
       if (!G.drag) return;
       const p = pos(e);
-      G.drag.x = p.x; G.drag.y = p.y;
       if (!G.drag.active && Math.hypot(p.x - G.ptr.x, p.y - G.ptr.y) > 8) { G.drag.active = true; G.selId = G.drag.unit.id; G.selMonster = null; refresh(); }
-      G.drag.over = G.R.hit(p.x, p.y);
+      dragTarget(G.drag, p);
     });
     const up = (e) => {
       if (!G.run || !G.ptr) return;
-      const p = pos(e), h = G.R.hit(p.x, p.y), d = G.drag, ptr = G.ptr;
+      const p = pos(e), d = G.drag, ptr = G.ptr;
       G.drag = null; G.ptr = null;
       if (d && d.active) {
-        if (G.battle) { if (h && h.kind === 'cell') order(d.unit, h.c, h.r); }
-        else if (h && h.kind === 'cell') result(RD.moveUnit(G.run, d.unit, h.c, h.r));
-        else if (h && h.kind === 'bench' && h.i < RD.BENCH) result(RD.benchUnit(G.run, d.unit, h.i));
+        dragTarget(d, p);
+        if (d.over && d.over.kind === 'field') { if (G.battle) order(d.unit, d.tx, d.ty); else result(RD.moveUnit(G.run, d.unit, d.tx, d.ty)); }
+        else if (!G.battle && d.over && d.over.kind === 'bench' && d.over.i < RD.BENCH) result(RD.benchUnit(G.run, d.unit, d.over.i));
         refresh();
-      } else tap(h, ptr.unit);
+      } else tap(G.R.hit(p.x, p.y), ptr.unit);
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', () => { G.drag = null; G.ptr = null; });
   }
 
   /* 전투 중 이동 명령 */
-  function order(u, c, r) {
+  function order(u, x, y) {
     const b = G.battle;
-    const bu = b && b.units.find((x) => x.id === u.id);
+    const bu = b && b.units.find((v) => v.id === u.id);
     if (!bu) return false;
-    return result(RD.orderMove(b, bu, c, r));
+    return result(RD.orderMove(b, bu, x, y));
   }
 
   function tap(h, hitUnit) {
     const run = G.run;
     if (!h) { G.selId = null; G.selMonster = null; refresh(); return; }
     const sel = run.units.find((x) => x.id === G.selId);
+    const fx = h.kind === 'field' ? RD.clamp(h.x, 0.3, RD.COLS - 0.3) : 0, fy = h.kind === 'field' ? h.y : 0;
     if (G.battle) {
       let best = null, bd = 0.5;
-      if (h.kind === 'cell') {
+      if (h.kind === 'field') {
         for (const m of G.battle.monsters) {
           if (!m.alive) continue;
-          const dd = Math.hypot(m.x - h.x, m.y - h.y);
+          const dd = Math.hypot(m.x - h.x, m.y - 0.15 - h.y);
           if (dd < bd) { bd = dd; best = m; }
         }
       }
       if (hitUnit) { G.selId = sel === hitUnit ? null : hitUnit.id; G.selMonster = null; }
       else if (best) { G.selMonster = best; G.selId = null; }
-      else if (sel && sel.r != null && h.kind === 'cell' && h.r >= RD.FIRST_ROW) order(sel, h.c, h.r);
+      else if (sel && sel.x != null && h.kind === 'field' && fy >= RD.FIELD_TOP) order(sel, fx, fy);
       else { G.selId = null; G.selMonster = null; }
       refresh(); return;
     }
     const u = hitUnit;
     if (u) {
       G.selId = sel === u ? null : u.id;
-    } else if (sel && h.kind === 'cell' && h.r >= RD.FIRST_ROW) {
-      result(RD.moveUnit(run, sel, h.c, h.r));
+    } else if (sel && h.kind === 'field' && fy >= RD.FIELD_TOP) {
+      result(RD.moveUnit(run, sel, fx, fy));
     } else if (sel && h.kind === 'bench' && h.i < RD.BENCH) {
       result(RD.benchUnit(run, sel, h.i));
     } else G.selId = null;
-    if (!u && !sel && h.kind === 'cell') {
-      const tile = RD.TILES[run.tiles[h.r][h.c]];
-      if (tile) toast(`${tile.icon} <b>${tile.name}</b> — ${tile.desc}`);
+    if (!u && !sel && h.kind === 'field') { // 지형 설명
+      const t = RD.nav.terrainAt(run.map, h.x, h.y);
+      const key = t.spot || (t.high ? 'high' : t.swamp ? 'swamp' : t.blocked ? 'rock' : null);
+      if (key) toast(`<b>${key === 'rock' ? '통행 불가 지형' : RD.TILES[key].name}</b> — ${key === 'rock' ? '적도 아군도 지나갈 수 없습니다. 적은 이런 지형을 돌아서 옵니다.' : RD.TILES[key].desc}`);
     }
     G.selMonster = null;
     refresh();

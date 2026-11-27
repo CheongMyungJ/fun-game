@@ -43,7 +43,7 @@
     if (has(run, 'masonry')) run.gateMax += 6;
     run.gateHp = run.gateMax;
     run.bossId = RD.LEGIONS[setup.legion].boss || RD.pick(rng, RD.BOSSES);
-    run.tiles = genTiles(run);
+    run.map = RD.genMap(setup.map, rng);
 
     const classIds = Object.keys(RD.CLASSES);
     squad.units.forEach((spec, i) => {
@@ -60,50 +60,43 @@
 
   function makeUnit(run, cls, lv) {
     const base = RD.CLASSES[cls].cost;
-    const u = { id: run.uid++, cls, lv: lv || 1, spec: null, c: null, r: null, bench: null,
+    const u = { id: run.uid++, cls, lv: lv || 1, spec: null, x: null, y: null, bench: null,
       invested: base + (lv >= 2 ? RD.round5(base * T.lv2Cost) : 0) };
     run.units.push(u);
     return u;
-  }
-
-  function genTiles(run) {
-    const rng = run.rng;
-    const W = RD.COLS, H = RD.ROWS;
-    const tiles = [];
-    for (let r = 0; r < H; r++) tiles.push(new Array(W).fill(null));
-    const range = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(i); return out; };
-    const free = (rows) => {
-      const cells = [];
-      for (const r of rows) for (let c = 0; c < W; c++) if (!tiles[r][c]) cells.push([r, c]);
-      return RD.shuffle(rng, cells);
-    };
-    const put = (type, n, rows) => { free(rows).slice(0, n).forEach(([r, c]) => { tiles[r][c] = type; }); };
-    const placeable = range(RD.FIRST_ROW + 1, H - 1);
-    switch (run.mapId) {
-      case 'marsh': put('swamp', 12, range(0, H - 2)); put('rock', 4, placeable); break;
-      case 'ruins': put('well', 3, placeable); put('shrine', 3, placeable); put('rock', 5, placeable); break;
-      case 'canyon':
-        for (let r = 0; r < H; r++) { tiles[r][0] = r < RD.FIRST_ROW ? 'rock' : 'high'; tiles[r][W - 1] = r < RD.FIRST_ROW ? 'rock' : 'high'; }
-        break;
-      case 'fortress': for (let c = 0; c < W; c++) tiles[H - 1][c] = 'high'; break;
-      default: break;
-    }
-    return tiles;
   }
 
   /* ───────── 한도·비용 ───────── */
   RD.capOf = function (run) {
     return Math.min(T.maxCap, T.baseCap + run.capUps + (run.mapId === 'plains' ? 1 : 0) + (has(run, 'banner') ? 1 : 0));
   };
-  RD.placedCount = (run) => run.units.reduce((n, u) => n + (u.r != null ? 1 : 0), 0);
-  RD.unitAt = (run, c, r) => run.units.find((u) => u.r === r && u.c === c) || null;
+  RD.placedCount = (run) => run.units.reduce((n, u) => n + (u.x != null ? 1 : 0), 0);
+  RD.MIN_GAP = 0.62;      // 유닛 사이 최소 간격
+  RD.FIELD_TOP = 1.0;     // 이보다 위쪽은 적 진입 구역이라 배치할 수 없다
+  /* (x, y) 근처에 배치된 유닛 */
+  RD.unitNear = function (run, x, y, r) {
+    let best = null, bd = (r || 0.45) * (r || 0.45);
+    for (const u of run.units) {
+      if (u.x == null) continue;
+      const d = (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y);
+      if (d < bd) { bd = d; best = u; }
+    }
+    return best;
+  };
   RD.benchAt = (run, i) => run.units.find((u) => u.bench === i) || null;
   RD.freeBench = function (run) {
     for (let i = 0; i < RD.BENCH; i++) if (!RD.benchAt(run, i)) return i;
     return -1;
   };
-  RD.canPlace = function (run, c, r) {
-    return c >= 0 && c < RD.COLS && r >= RD.FIRST_ROW && r < RD.ROWS && run.tiles[r][c] !== 'rock';
+  /* 자유 배치: 지형 위 아무 지점이나, 다른 유닛과 최소 간격만 지키면 된다 */
+  RD.canPlaceAt = function (run, x, y, self) {
+    if (x < 0.3 || x > RD.COLS - 0.3 || y < RD.FIELD_TOP || y > RD.ROWS - 0.3) return fail('전장 밖에는 배치할 수 없습니다.');
+    if (RD.nav.blockedAt(run.map, x, y)) return fail('지형에 막혀 배치할 수 없는 곳입니다.');
+    for (const u of run.units) {
+      if (u === self || u.x == null) continue;
+      if ((u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < RD.MIN_GAP * RD.MIN_GAP) return fail('다른 유닛과 너무 가깝습니다.');
+    }
+    return ok();
   };
   RD.offerCost = function (run, o) {
     if (o.kind === 'relic') return T.relicCost;
@@ -198,16 +191,20 @@
   };
 
   /* ───────── 배치 ───────── */
-  RD.moveUnit = function (run, u, c, r) {
-    if (!RD.canPlace(run, c, r)) return fail('그곳에는 배치할 수 없습니다.');
-    const other = RD.unitAt(run, c, r);
-    if (other === u) return ok();
-    if (other) { // 자리 바꾸기
-      other.c = u.c; other.r = u.r; other.bench = u.bench;
-    } else if (u.r == null && RD.placedCount(run) >= RD.capOf(run)) {
+  RD.moveUnit = function (run, u, x, y) {
+    const other = RD.unitNear(run, x, y, 0.4);
+    if (other && other !== u) { // 자리 바꾸기
+      const ox = other.x, oy = other.y;
+      other.x = u.x; other.y = u.y; other.bench = u.bench;
+      u.x = ox; u.y = oy; u.bench = null;
+      return ok();
+    }
+    const chk = RD.canPlaceAt(run, x, y, u);
+    if (!chk.ok) return chk;
+    if (u.x == null && RD.placedCount(run) >= RD.capOf(run)) {
       return fail('지휘력이 부족합니다. 상점에서 지휘력을 올리거나 다른 유닛을 빼세요.');
     }
-    u.c = c; u.r = r; u.bench = null;
+    u.x = x; u.y = y; u.bench = null;
     return ok();
   };
   RD.benchUnit = function (run, u, slot) {
@@ -216,110 +213,17 @@
     const other = RD.benchAt(run, slot);
     if (other === u) return ok();
     if (other) {
-      if (u.r != null) { other.c = u.c; other.r = u.r; other.bench = null; }
+      if (u.x != null) { other.x = u.x; other.y = u.y; other.bench = null; }
       else { other.bench = u.bench; }
     }
-    u.c = null; u.r = null; u.bench = slot;
+    u.x = null; u.y = null; u.bench = slot;
     return ok();
   };
 
-  /* ───────── 길 생성 ─────────
-   * 조절점 몇 개를 좌우로 흔들어 놓고 캣멀-롬 곡선으로 이어, 촘촘한 점열(pts)로 만든다. */
-  function smooth(ctrl, step) {
-    const out = [];
-    const P = (i) => ctrl[Math.max(0, Math.min(ctrl.length - 1, i))];
-    for (let i = 0; i < ctrl.length - 1; i++) {
-      const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-      const segLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-      const n = Math.max(2, Math.ceil(segLen / step));
-      for (let k = 0; k < n; k++) {
-        const t = k / n, t2 = t * t, t3 = t2 * t;
-        out.push([
-          0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
-          0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
-        ]);
-      }
-    }
-    out.push(ctrl[ctrl.length - 1].slice());
-    return out;
-  }
-
-  /* 길의 모양: edge = 한쪽 가장자리를 타고 내려옴, cross = 한쪽에서 반대쪽으로 가로지름, zigzag = 크게 굽이침 */
-  RD.genRoute = function (run, rng, air, others) {
-    const W = RD.COLS, H = RD.ROWS;
-    const canyon = run.mapId === 'canyon', fortress = run.mapId === 'fortress';
-    const lo = canyon && !air ? 1.7 : 0.7, hi = W - lo;
-    const band = 1.2;
-    let pts = null;
-    for (let attempt = 0; attempt < 60; attempt++) {
-      const k = rng();
-      const shape = air ? 'air' : canyon ? 'zigzag' : k < 0.3 ? 'edge' : k < 0.55 ? 'cross' : 'zigzag';
-      const left = rng() < 0.5;
-      const inBand = (l) => (l ? lo + rng() * band : hi - rng() * band);
-      const side = !air && !canyon && run.wave >= 2 && rng() < 0.28;
-      let ex, ey;
-      if (side) { ex = left ? -0.6 : W + 0.6; ey = 0.5 + rng() * 2.4; }
-      else { ex = shape === 'edge' || shape === 'cross' ? inBand(left) : lo + rng() * (hi - lo); ey = -0.6; }
-      let exitX = lo + rng() * (hi - lo);
-      if (shape === 'edge') exitX = inBand(left);
-      if (shape === 'cross') exitX = inBand(!left);
-      if (fortress && !air) exitX = W / 2 + (rng() - 0.5) * 1.4;
-      if (air) {
-        pts = [];
-        const n = 24;
-        for (let i = 0; i <= n; i++) pts.push([ex + ((exitX - ex) * i) / n, ey + ((H + 0.45 - ey) * i) / n]);
-        break;
-      }
-      const ctrl = [[ex, ey]];
-      let px = RD.clamp(ex, lo, hi);
-      if (side) { px = left ? lo + 0.3 : hi - 0.3; ctrl.push([px, ey + 0.3]); }
-      const n = 2 + (rng() < 0.55 ? 1 : 0);
-      const y0 = Math.max(ey, 0), x0 = px;
-      let dir = rng() < 0.5 ? -1 : 1;
-      for (let i = 1; i <= n; i++) {
-        const f = i / (n + 1);
-        const y = y0 + (H - 1.2 - y0) * f + (rng() - 0.5) * 0.7;
-        let x;
-        if (shape === 'edge') x = inBand(left) + (rng() - 0.5) * 0.5;
-        else if (shape === 'cross') x = x0 + (exitX - x0) * f + (rng() - 0.5) * 1.6;
-        else {
-          x = px + dir * (1.4 + rng() * 2.4);
-          if (x < lo || x > hi) x = px - dir * (1.4 + rng() * 2.4);
-        }
-        x = RD.clamp(x, lo, hi);
-        dir = x > px ? -1 : 1;           // 다음 굽이는 반대쪽으로
-        ctrl.push([x, y]); px = x;
-      }
-      ctrl.push([exitX, H - 0.6]);
-      ctrl.push([exitX, H + 0.45]);
-      pts = smooth(ctrl, 0.32);
-      for (const p of pts) if (p[1] > 0.2) p[0] = RD.clamp(p[0], 0.45, W - 0.45);
-      let okRoute = true;
-      for (const p of pts) {
-        const c = Math.floor(p[0]), r = Math.floor(p[1]);
-        if (r >= RD.FIRST_ROW && r < H && c >= 0 && c < W && run.tiles[r][c] === 'rock') { okRoute = false; break; }
-      }
-      // 이미 난 길과 거의 겹치면 다시 뽑는다
-      if (okRoute && others && attempt < 40 && !canyon && !fortress) {
-        for (const o of others) {
-          if (o.air) continue;
-          let sum = 0, cnt = 0;
-          for (let i = 0; i < pts.length; i += 3) {
-            let bd = Infinity;
-            for (let j = 0; j < o.pts.length; j += 2) { const dx = pts[i][0] - o.pts[j][0], dy = pts[i][1] - o.pts[j][1]; bd = Math.min(bd, dx * dx + dy * dy); }
-            sum += Math.sqrt(bd); cnt++;
-          }
-          if (sum / cnt < 1.5) { okRoute = false; break; }
-        }
-      }
-      if (okRoute) break;
-    }
-    return { pts, air: !!air, entry: pts[0], info: [] };
-  };
-
-  /* ───────── 웨이브 생성 ───────── */
+  /* ───────── 웨이브 생성 ─────────
+   * 웨이브마다 어느 진입로로 무엇이 오는지가 달라진다. 길 자체는 지형이 정한다(성문까지의 최적 경로). */
   RD.genWave = function (run, w) {
-    const rng = run.rng;
+    const rng = run.rng, map = run.map;
     const legion = RD.LEGIONS[run.legion];
     const isBoss = w === RD.TOTAL_WAVES;
     const isElite = w === 5;
@@ -329,14 +233,19 @@
     const A = affix ? RD.AFFIXES[affix] : {};
     if (isBoss) budget *= 0.6; else if (isElite) budget *= 0.75;
 
-    // 지상 길: 웨이브마다 새로 난다
     let nR;
     if (w <= 1) nR = 1;
-    else if (w <= 3) nR = 2;
-    else if (w <= 7) nR = 2 + (rng() < 0.5 ? 1 : 0);
-    else nR = 3;
-    const routes = [];
-    for (let i = 0; i < nR; i++) routes.push(RD.genRoute(run, rng, false, routes));
+    else if (w <= 3) nR = 1 + (rng() < 0.6 ? 1 : 0);
+    else if (w <= 7) nR = 2 + (rng() < 0.35 ? 1 : 0);
+    else nR = 2 + (rng() < 0.7 ? 1 : 0);
+    nR = Math.min(nR, map.entrances.length);
+    const routes = RD.shuffle(rng, map.entrances).slice(0, nR).map((e) => ({ pts: RD.nav.routeToGoal(map, e.x, e.y, null), air: false, entry: [e.x, e.y], info: [] }));
+    const airRoute = () => {
+      const e = RD.pick(rng, map.entrances), ex = RD.clamp(e.x, 0.6, RD.COLS - 0.6);
+      const gx = RD.nav.gateX(map, ex + (rng() - 0.5) * 3);
+      routes.push({ pts: [[ex, -0.5], [gx, RD.ROWS + 0.45]], air: true, entry: [ex, -0.5], info: [] });
+      return routes.length - 1;
+    };
 
     const unlocked = legion.pool.filter((id) => RD.MONSTERS[id].minWave <= w);
     let nT = w <= 2 ? 1 + (rng() < 0.5 ? 1 : 0) : w <= 5 ? 2 + (rng() < 0.4 ? 1 : 0) : 3 + (rng() < 0.4 ? 1 : 0);
@@ -351,10 +260,9 @@
     }
 
     const groups = [];
-    // 주공 길 하나에 병력이 몰린다 — 고르게 펼친 고정 진형으로는 막기 어렵다
+    // 주공 진입로 하나에 병력이 몰린다
     const lw = routes.map((_, i) => (i === 0 ? 1.5 + rng() * 0.9 : 0.45 + rng() * 0.6));
     const lsum = lw.reduce((a, b) => a + b, 0);
-    const airRoute = () => { routes.push(RD.genRoute(run, rng, true)); return routes.length - 1; };
     for (let i = 0; i < nR; i++) {
       const b = (budget * lw[i]) / lsum;
       const k = types.length > 1 && rng() < 0.55 ? 2 : 1;
@@ -389,7 +297,6 @@
       groups.push({ type: run.bossId, route: flying ? airRoute() : Math.floor(rng() * nR), n: 1, t0: 9, gap: 1, boss: true });
     }
 
-    // 길별 예고 정보
     for (const g of groups) {
       const list = routes[g.route].info;
       const same = list.find((e) => e.type === g.type && !!e.elite === !!g.elite);

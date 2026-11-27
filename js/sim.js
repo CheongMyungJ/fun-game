@@ -6,6 +6,7 @@
   const T = RD.TUNE;
   const W = RD.COLS, H = RD.ROWS;
   const d2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
+  RD.AURA_R = 1.6;   // 음유시인 오라 반경
 
   /* ───────── 유닛 능력치 계산 ─────────
    * u: {cls, lv, spec, c, r}, bards: 배치된(살아 있는) 음유시인 목록 */
@@ -47,17 +48,21 @@
     const shooter = C.kind === 'ranged' || C.kind === 'magic';
     if (shooter && has('lens')) range += 0.7;
 
-    const tile = u.r != null ? run.tiles[u.r][u.c] : null;
-    if (tile === 'high' && shooter) { range += 0.7; atk *= 1.15; }
-    if (tile === 'well') interval /= 1.25;
-    if (tile === 'shrine') st.regen = 0.03;
+    // 지형과 오라는 유닛의 '자리'(post)를 기준으로 한다
+    const px = u.px != null ? u.px : u.x, py = u.py != null ? u.py : u.y;
+    const ter = px != null ? RD.nav.terrainAt(run.map, px, py) : null;
+    const tile = ter ? (ter.spot || (ter.high ? 'high' : null)) : null;
+    if (ter && ter.high && shooter) { range += 0.7; atk *= 1.15; }
+    if (ter && ter.spot === 'well') interval /= 1.25;
+    if (ter && ter.spot === 'shrine') st.regen = 0.03;
     st.tile = tile;
 
     let haste = 0, amp = 0;
-    if (bards && u.r != null) {
+    if (bards && px != null) {
       for (const b of bards) {
         if (b === u || b.id === u.id) continue;
-        if (Math.max(Math.abs(b.c - u.c), Math.abs(b.r - u.r)) <= 1) {
+        const bx = b.px != null ? b.px : b.x, by = b.py != null ? b.py : b.y;
+        if ((bx - px) * (bx - px) + (by - py) * (by - py) <= RD.AURA_R * RD.AURA_R) {
           const warsong = b.spec === 'warsong';
           haste = Math.max(haste, warsong ? 0.3 : 0.2);
           if (warsong) amp = 0.15;
@@ -75,7 +80,7 @@
   /* ───────── 전투 생성 ───────── */
   RD.createBattle = function (run, opts) {
     const b = {
-      run, wave: run.next, routes: run.next.routes, t: 0,
+      run, map: run.map, wave: run.next, routes: run.next.routes, t: 0,
       units: [], monsters: [], projs: [], fx: [],
       queue: [], qi: 0,
       gateHp: run.gateHp, kills: 0, leaks: 0, gold: 0,
@@ -89,10 +94,10 @@
       shake: 0,
     };
     for (const u of run.units) {
-      if (u.r == null) continue;
-      b.units.push({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, c: u.c, r: u.r,
-        px: u.c + 0.5, py: u.r + 0.5, x: u.c + 0.5, y: u.r + 0.5,
-        alive: true, moving: false, walking: false, face: 1, aim: -Math.PI / 2, load: 0,
+      if (u.x == null) continue;
+      b.units.push({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec,
+        px: u.x, py: u.y, x: u.x, y: u.y, lx: u.x, ly: u.y,
+        alive: true, moving: false, walking: false, face: 1, aim: -Math.PI / 2, load: 0, nav: null, aggro: null, aggroT: 0,
         cd: 0.2 + b.rng() * 0.4, stunT: 0, wardT: 0, poisonT: 0, poisonDps: 0, hit: 0, anim: 0, hp: 0, st: null });
     }
     reindex(b, true);
@@ -134,8 +139,8 @@
     if (RD.hasRelic(b.run, 'hourglass')) spd *= 0.88;
     const big = size > 1.3;
     const m = {
-      id: b.nid++, type, def: d, route, wi: 1,
-      ox: (b.rng() - 0.5) * (big ? 0.12 : 0.56), oy: (b.rng() - 0.5) * (big ? 0.1 : 0.4),
+      id: b.nid++, type, def: d, route, path: null, pi: 0,
+      ox: (b.rng() - 0.5) * (big ? 0.08 : 0.32), oy: (b.rng() - 0.5) * (big ? 0.08 : 0.32),
       x: 0, y: 0, face: 1,
       hp, maxHp: hp, pow, atk: d.atk * pow, spd, armor, magicRes, regen, size, gate, gold, weight,
       alive: true, cd: 0.3 + b.rng() * 0.5, reach: 0.5 + 0.14 * size,
@@ -146,8 +151,11 @@
       tBolt: d.bolt ? 2.5 : 0, tBreath: d.breath ? 2 : 0, tStomp: d.stomp ? 3 : 0,
       hit: 0, anim: 0,
     };
-    if (o.at) { m.x = o.at.x + (b.rng() - 0.5) * 0.4; m.y = o.at.y + (b.rng() - 0.5) * 0.4; m.wi = o.at.wi; }
-    else { m.x = route.pts[0][0] + m.ox; m.y = route.pts[0][1] + m.oy; }
+    if (o.at) {
+      m.x = o.at.x + (b.rng() - 0.5) * 0.3; m.y = o.at.y + (b.rng() - 0.5) * 0.3;
+      if (RD.nav.blockedAt(b.map, m.x, m.y)) { m.x = o.at.x; m.y = o.at.y; }
+    } else { m.x = route.entry[0] + m.ox; m.y = route.entry[1] + m.oy; }
+    setPath(b, m);
     b.monsters.push(m);
     b.alive++;
     return m;
@@ -194,7 +202,7 @@
     fx(b, { k: 'puff', x: m.x, y: m.y, s: m.size, d: 0.4 });
     if (m.gold > 0 && b.fxOn) fx(b, { k: 'txt', x: m.x, y: m.y + 0.1, s: '+' + m.gold, c: '#f2cf63', d: 0.8 });
     if (d.split) {
-      for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y, wi: m.wi } });
+      for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y } });
     }
     if (d.explode) {
       const R = d.explode.radius;
@@ -223,6 +231,7 @@
     u.hp -= dmg; u.hit = 0.15;
     if (b.fxOn) txt(b, u.x, u.y - 0.45, String(Math.round(dmg)), '#ff8d7a');
     if (melee && st.thorns && src && src.alive) hurtMonster(b, src, 4 + 4 * u.lv + raw * st.thorns, 'phys', null);
+    if (!melee && src && src.alive && st.kind !== 'heal') { u.aggro = src; u.aggroT = 5; } // 멀리서 맞으면 쫓아가 반격
     if (u.hp <= 0) unitDown(b, u);
   }
 
@@ -237,33 +246,34 @@
     fx(b, { k: 'puff', x: u.x, y: u.y, s: 1.2, d: 0.5 });
   }
 
-  /* ───────── 길 따라 걷기 ───────── */
+  /* ───────── 길찾기와 걷기 ─────────
+   * 몬스터는 지금 위치에서 성문까지의 최적 경로를 받아 따라간다. 붙잡혔다 풀려나면 그 자리에서 다시 구한다. */
+  function setPath(b, m) {
+    if (m.flying) {
+      const end = m.route.pts[m.route.pts.length - 1];
+      m.path = [[m.x, m.y], [end[0] + m.ox, end[1]]]; m.pi = 1;
+      return;
+    }
+    m.path = RD.nav.routeToGoal(b.map, m.x, m.y, b.rng);
+    m.pi = 0;
+    while (m.pi < m.path.length - 2 && RD.nav.los(b.map, m.x, m.y, m.path[m.pi + 1][0], m.path[m.pi + 1][1], 0.14)) m.pi++;
+  }
   function advance(b, m, dist) {
-    const pts = m.route.pts;
-    while (dist > 0 && m.wi < pts.length) {
-      const last = m.wi === pts.length - 1;
-      const tx = pts[m.wi][0] + m.ox, ty = pts[m.wi][1] + (last ? 0 : m.oy);
+    const pts = m.path;
+    while (dist > 0 && m.pi < pts.length) {
+      const last = m.pi >= pts.length - 2; // 성문 앞에서는 흩어지지 않는다
+      const tx = pts[m.pi][0] + (last ? m.ox * 0.4 : m.ox), ty = pts[m.pi][1] + (last ? 0 : m.oy);
       const dx = tx - m.x, dy = ty - m.y, dd = Math.sqrt(dx * dx + dy * dy);
-      if (dd <= dist) { m.x = tx; m.y = ty; m.wi++; dist -= dd; }
+      if (dd <= dist) { m.x = tx; m.y = ty; m.pi++; dist -= dd; }
       else {
         m.x += (dx / dd) * dist; m.y += (dy / dd) * dist;
         if (Math.abs(dx) > 0.004) m.face = dx > 0 ? 1 : -1;
         dist = 0;
       }
     }
-    if (m.wi >= pts.length) leak(b, m);
+    if (m.pi >= pts.length) leak(b, m);
   }
-  /* 붙잡혔다 풀려난 몬스터를 가장 가까운 길 지점으로 돌려보낸다 */
-  function rejoin(m) {
-    const pts = m.route.pts;
-    let best = m.wi, bd = Infinity;
-    for (let i = Math.max(0, m.wi - 6); i < pts.length; i++) {
-      const dx = pts[i][0] - m.x, dy = pts[i][1] - m.y, dd = dx * dx + dy * dy;
-      if (dd < bd) { bd = dd; best = i; }
-    }
-    m.wi = Math.min(pts.length - 1, best + 1);
-  }
-  function release(m) { if (m.blocker) { m.blocker = null; rejoin(m); } }
+  function release(b, m) { if (m.blocker) { m.blocker = null; setPath(b, m); } }
 
   /* ───────── 몬스터 행동 ───────── */
   function stepMonster(b, m, dt) {
@@ -289,8 +299,8 @@
     }
     let moveMul = 1 - slow;
     if (!m.flying) {
-      const c = Math.floor(m.x), r = Math.floor(m.y);
-      if (r >= 0 && r < H && c >= 0 && c < W && b.run.tiles[r][c] === 'swamp') moveMul *= 0.6;
+      const ci = RD.nav.cellOf(m.x, m.y);
+      if (ci >= 0 && b.map.swamp[ci]) moveMul *= 0.6;
     }
     const tick = dt * (1 - slow);
     m.cd -= tick;
@@ -302,7 +312,7 @@
         m.tSummon = d.summon.interval;
         if (b.alive < 70) {
           for (let i = 0; i < d.summon.n; i++) {
-            const s = spawn(b, d.summon.type, m.route, { summoned: true, at: { x: m.x, y: m.y, wi: m.wi } });
+            const s = spawn(b, d.summon.type, m.route, { summoned: true, at: { x: m.x, y: m.y } });
             fx(b, { k: 'ring', x: s.x, y: s.y, r: 0.4, c: '#b388ff', d: 0.4 });
           }
         }
@@ -331,7 +341,7 @@
         const alive = b.units.filter((u) => u.alive);
         if (alive.length) {
           m.tBolt = d.bolt.interval;
-          b.projs.push({ k: 'bolt', x: m.x, y: m.y, u: RD.pick(b.rng, alive), dmg: d.bolt.dmg * m.pow, type: 'magic', spd: 7 });
+          b.projs.push({ k: 'bolt', x: m.x, y: m.y, u: RD.pick(b.rng, alive), dmg: d.bolt.dmg * m.pow, type: 'magic', spd: 7, src: m });
         }
       }
     }
@@ -361,7 +371,7 @@
       }
     }
 
-    if (m.blocker && (!m.blocker.alive || m.blocker.moving || b.enraged)) release(m);
+    if (m.blocker && (!m.blocker.alive || m.blocker.moving || b.enraged)) release(b, m);
     if (b.enraged || m.flying) { advance(b, m, m.spd * moveMul * (b.enraged ? 1.8 : 1) * dt); return; }
 
     if (d.explode) {
@@ -384,7 +394,7 @@
       }
       if (shot && m.cd <= 0) {
         m.cd = d.interval; m.anim = 0.15;
-        b.projs.push({ k: 'marrow', x: m.x, y: m.y, u: shot, dmg: m.atk, type: d.dmgType || 'phys', spd: 8 });
+        b.projs.push({ k: 'marrow', x: m.x, y: m.y, u: shot, dmg: m.atk, type: d.dmgType || 'phys', spd: 8, src: m });
       }
     }
 
@@ -464,6 +474,7 @@
   }
 
   /* ───────── 유닛 행동 ───────── */
+  const CHASE = 5; // 반격하러 자기 자리에서 벗어나는 최대 거리
   function walk(u, tx, ty, dist) {
     const dx = tx - u.x, dy = ty - u.y, dd = Math.sqrt(dx * dx + dy * dy);
     if (dd < 1e-4) return true;
@@ -473,7 +484,38 @@
     u.x += (dx / dd) * dist; u.y += (dy / dd) * dist;
     return false;
   }
-  const progress = (m) => m.route.pts.length - m.wi; // 작을수록 성벽에 가깝다
+  /* 지형을 피해 (tx, ty)로 이동한다. 도착하면 true */
+  function travel(b, u, tx, ty, dist) {
+    if (RD.nav.los(b.map, u.x, u.y, tx, ty, 0.12)) { u.nav = null; return walk(u, tx, ty, dist); }
+    let n = u.nav;
+    if (!n || Math.abs(n.tx - tx) + Math.abs(n.ty - ty) > 0.5 || n.i >= n.pts.length) {
+      const pts = RD.nav.path(b.map, u.x, u.y, tx, ty);
+      n = u.nav = { tx, ty, pts: pts || [[tx, ty]], i: pts && pts.length > 1 ? 1 : 0 };
+    }
+    while (dist > 0 && n.i < n.pts.length) {
+      const p = n.pts[n.i], dx = p[0] - u.x, dy = p[1] - u.y, dd = Math.sqrt(dx * dx + dy * dy);
+      if (Math.abs(dx) > 0.02) u.face = dx > 0 ? 1 : -1;
+      u.walking = true;
+      if (dd <= dist) { u.x = p[0]; u.y = p[1]; dist -= dd; n.i++; }
+      else { u.x += (dx / dd) * dist; u.y += (dy / dd) * dist; dist = 0; }
+    }
+    return n.i >= n.pts.length;
+  }
+  const atPost = (u) => Math.abs(u.x - u.px) + Math.abs(u.y - u.py) < 0.01;
+  /* 성문까지 남은 길 (작을수록 위험) */
+  function threat(b, m) {
+    if (m.flying) return H - m.y;
+    const c = RD.nav.cellOf(m.x, m.y);
+    return c >= 0 && isFinite(b.map.goal[c]) ? b.map.goal[c] : 99;
+  }
+  /* 사거리 밖에서 나를 때린 적 — 살아 있고 너무 멀지 않으면 쫓아간다 */
+  function aggroOf(u) {
+    const a = u.aggro;
+    if (!a) return null;
+    const dx = a.x - u.px, dy = a.y - u.py;
+    if (!a.alive || u.aggroT <= 0 || (a.flying && !u.st.hitsFlying) || dx * dx + dy * dy > CHASE * CHASE) { u.aggro = null; return null; }
+    return a;
+  }
 
   function stepUnit(b, u, dt) {
     const st = u.st;
@@ -481,13 +523,14 @@
     if (u.hit > 0) u.hit -= dt;
     if (u.anim > 0) u.anim -= dt;
     if (u.wardT > 0) u.wardT -= dt;
+    if (u.aggroT > 0) u.aggroT -= dt;
     if (u.poisonT > 0) {
       u.poisonT -= dt; u.hp -= u.poisonDps * dt;
       if (u.hp <= 0) { unitDown(b, u); if (!u.alive) return; }
     }
     if (st.regen && u.hp < st.maxHp) u.hp = Math.min(st.maxHp, u.hp + st.maxHp * st.regen * dt);
     if (u.moving) { // 명령받은 자리로 이동 중 — 공격하지 않는다
-      if (walk(u, u.px, u.py, st.move * 1.2 * dt)) u.moving = false;
+      if (travel(b, u, u.px, u.py, st.move * 1.2 * dt)) u.moving = false;
       return;
     }
     if (u.stunT > 0) { u.stunT -= dt; return; }
@@ -505,16 +548,23 @@
         if (m.blocker === u) dd -= 100; else if (m.blocker) dd += 3;
         if (dd < bd) { bd = dd; tgt = m; }
       }
-      if (!tgt) { walk(u, u.px, u.py, st.move * dt); return; }
+      let chase = false;
+      if (!tgt) { tgt = aggroOf(u); chase = !!tgt; }
+      if (!tgt) { if (!atPost(u)) travel(b, u, u.px, u.py, st.move * dt); return; }
       let dx = tgt.x - u.x, dy = tgt.y - u.y, dd = Math.sqrt(dx * dx + dy * dy);
       const want = Math.max(0.5, st.range - 0.1);
       if (dd > want) {
         const s = Math.min(dd - want, st.move * dt);
-        let nx = u.x + (dx / dd) * s, ny = u.y + (dy / dd) * s;
-        const lx = nx - u.px, ly = ny - u.py, ld = Math.sqrt(lx * lx + ly * ly);
-        if (ld > st.leash) { nx = u.px + (lx / ld) * st.leash; ny = u.py + (ly / ld) * st.leash; }
-        if (Math.abs(nx - u.x) + Math.abs(ny - u.y) > 0.002) u.walking = true;
-        u.x = nx; u.y = ny;
+        if (chase) travel(b, u, tgt.x, tgt.y, s);
+        else {
+          let nx = u.x + (dx / dd) * s, ny = u.y + (dy / dd) * s;
+          const lx = nx - u.px, ly = ny - u.py, ld = Math.sqrt(lx * lx + ly * ly);
+          if (ld > st.leash) { nx = u.px + (lx / ld) * st.leash; ny = u.py + (ly / ld) * st.leash; }
+          if (!RD.nav.blockedAt(b.map, nx, ny)) {
+            if (Math.abs(nx - u.x) + Math.abs(ny - u.y) > 0.002) u.walking = true;
+            u.x = nx; u.y = ny;
+          }
+        }
         dx = tgt.x - u.x; dy = tgt.y - u.y; dd = Math.sqrt(dx * dx + dy * dy);
       }
       if (Math.abs(dx) > 0.05) u.face = dx > 0 ? 1 : -1;
@@ -539,53 +589,50 @@
         if (st.lifesteal) u.hp = Math.min(st.maxHp, u.hp + dealt * st.lifesteal);
         if (st.knockback && m.alive && !m.boss && !m.elite) {
           const ex = m.x - u.x, ey = m.y - u.y, ed = Math.sqrt(ex * ex + ey * ey) || 1;
-          m.x += (ex / ed) * st.knockback; m.y += (ey / ed) * st.knockback;
+          const kx = m.x + (ex / ed) * st.knockback, ky = m.y + (ey / ed) * st.knockback;
+          if (!RD.nav.blockedAt(b.map, kx, ky)) { m.x = kx; m.y = ky; }
         }
       }
       return;
     }
 
-    // 원거리·마법·치유는 자기 자리를 지킨다
-    if (Math.abs(u.x - u.px) + Math.abs(u.y - u.py) > 0.01) { walk(u, u.px, u.py, st.move * dt); return; }
-    if (u.cd > 0) return;
-
-    if (st.kind === 'ranged') {
+    if (st.kind === 'ranged' || st.kind === 'magic') {
       const R2 = st.range * st.range;
       const cands = [];
       for (const m of b.monsters) {
         if (!m.alive || d2(u, m) > R2 || m.y < -0.2) continue;
         cands.push(m);
       }
-      if (!cands.length) return;
+      if (!cands.length) {
+        const a = aggroOf(u);
+        if (a) travel(b, u, a.x, a.y, st.move * dt);              // 사거리에 들어올 때까지 다가간다
+        else if (!atPost(u)) travel(b, u, u.px, u.py, st.move * dt);
+        return;
+      }
+      if (u.cd > 0) return;
       if (st.prio === 'tough') cands.sort((a, z) => z.hp - a.hp);
-      else cands.sort((a, z) => progress(a) - progress(z));
-      const n = Math.min(st.volley || 1, cands.length);
-      for (let i = 0; i < n; i++) {
-        b.projs.push({ k: u.cls === 'bard' ? 'note' : 'arrow', x: u.x, y: u.y - 0.3, m: cands[i], dmg: st.atk, type: 'phys', ranged: true,
-          pierceArmor: !!st.pierceArmor, antiAir: st.antiAir || 1, spd: 11 });
+      else cands.sort((a, z) => (a === u.aggro ? -1 : z === u.aggro ? 1 : threat(b, a) - threat(b, z)));
+      const first = cands[0];
+      u.aim = Math.atan2(first.y - u.y, first.x - u.x);
+      if (Math.abs(first.x - u.x) > 0.05) u.face = first.x > u.x ? 1 : -1;
+      if (st.kind === 'ranged') {
+        const n = Math.min(st.volley || 1, cands.length);
+        for (let i = 0; i < n; i++) {
+          b.projs.push({ k: u.cls === 'bard' ? 'note' : 'arrow', x: u.x, y: u.y - 0.3, m: cands[i], dmg: st.atk, type: 'phys', ranged: true,
+            pierceArmor: !!st.pierceArmor, antiAir: st.antiAir || 1, spd: 11 });
+        }
+        u.cd = st.interval; u.anim = 0.2;
+      } else {
+        u.cd = st.interval; u.anim = 0.25;
+        b.projs.push({ k: 'orb', x: u.x + u.face * 0.2, y: u.y - 0.55, m: first, tx: first.x, ty: first.y, dmg: st.atk, type: 'magic', splash: st.splash,
+          burn: st.burn || 0, chill: st.chill || null, spd: 7, spec: u.spec });
       }
-      u.cd = st.interval; u.anim = 0.2;
-      u.aim = Math.atan2(cands[0].y - u.y, cands[0].x - u.x);
-      if (Math.abs(cands[0].x - u.x) > 0.05) u.face = cands[0].x > u.x ? 1 : -1;
-      return;
-    }
-
-    if (st.kind === 'magic') {
-      let best = null;
-      const R2 = st.range * st.range;
-      for (const m of b.monsters) {
-        if (!m.alive || m.y < -0.2 || d2(u, m) > R2) continue;
-        if (!best || progress(m) < progress(best)) best = m;
-      }
-      if (!best) return;
-      u.cd = st.interval; u.anim = 0.25;
-      if (Math.abs(best.x - u.x) > 0.05) u.face = best.x > u.x ? 1 : -1;
-      b.projs.push({ k: 'orb', x: u.x + u.face * 0.2, y: u.y - 0.55, m: best, tx: best.x, ty: best.y, dmg: st.atk, type: 'magic', splash: st.splash,
-        burn: st.burn || 0, chill: st.chill || null, spd: 7, spec: u.spec });
       return;
     }
 
     if (st.kind === 'heal') {
+      if (!atPost(u)) { travel(b, u, u.px, u.py, st.move * dt); return; }
+      if (u.cd > 0) return;
       const cands = [];
       const R2 = st.range * st.range;
       for (const v of b.units) {
@@ -629,7 +676,10 @@
         c.x += ux * push * fc; c.y += uy * push * fc;
       }
     }
-    for (const u of us) { u.x = RD.clamp(u.x, 0.25, W - 0.25); u.y = RD.clamp(u.y, 0.25, H - 0.25); }
+    for (const u of us) {
+      u.x = RD.clamp(u.x, 0.25, W - 0.25); u.y = RD.clamp(u.y, 0.25, H - 0.25);
+      if (RD.nav.blockedAt(b.map, u.x, u.y)) { u.x = u.lx; u.y = u.ly; } else { u.lx = u.x; u.ly = u.y; }
+    }
   }
 
   /* ───────── 투사체 ───────── */
@@ -645,7 +695,7 @@
       const dx = tx - p.x, dy = ty - p.y, dist = Math.sqrt(dx * dx + dy * dy), stepLen = p.spd * dt;
       if (dist > stepLen) { p.x += (dx / dist) * stepLen; p.y += (dy / dist) * stepLen; p.a = Math.atan2(dy, dx); continue; }
       ps.splice(i, 1);
-      if (p.u) { hitUnit(b, p.u, p.dmg, p.type, null, false); continue; }
+      if (p.u) { hitUnit(b, p.u, p.dmg, p.type, p.src || null, false); continue; }
       if (p.k === 'orb') {
         const R2 = p.splash * p.splash;
         fx(b, { k: 'burst', x: tx, y: ty, r: p.splash, c: p.spec === 'pyro' ? '#ff8a3d' : p.spec === 'cryo' ? '#7fd4ff' : '#b388ff', d: 0.3 });
@@ -667,18 +717,19 @@
 
   /* ───────── 전투 중 이동 명령 ─────────
    * 유닛의 자리(post)를 바꾼다. 유닛은 걸어서 이동하며 그동안 공격하지 않는다. */
-  RD.orderMove = function (b, u, c, r) {
-    const run = b.run;
+  RD.orderMove = function (b, u, x, y) {
     if (!u.alive) return { ok: false, msg: '쓰러진 유닛은 움직일 수 없습니다.' };
-    if (!RD.canPlace(run, c, r)) return { ok: false, msg: '그곳으로는 갈 수 없습니다.' };
-    if (u.c === c && u.r === r) return { ok: true };
-    const other = b.units.find((v) => v !== u && v.c === c && v.r === r);
-    const setPost = (v, cc, rr) => {
-      v.c = cc; v.r = rr; v.ref.c = cc; v.ref.r = rr; v.px = cc + 0.5; v.py = rr + 0.5;
-      if (v.alive) v.moving = true; else { v.x = v.px; v.y = v.py; }
+    const setPost = (v, nx, ny) => {
+      v.px = nx; v.py = ny; v.ref.x = nx; v.ref.y = ny; v.nav = null; v.aggro = null;
+      if (v.alive) v.moving = true; else { v.x = nx; v.y = ny; }
     };
-    if (other) setPost(other, u.c, u.r);
-    setPost(u, c, r);
+    const other = b.units.find((v) => v !== u && Math.hypot(v.px - x, v.py - y) < 0.4);
+    if (other) { const ox = other.px, oy = other.py; setPost(other, u.px, u.py); setPost(u, ox, oy); }
+    else {
+      const chk = RD.canPlaceAt(b.run, x, y, u.ref);
+      if (!chk.ok) return chk;
+      setPost(u, x, y);
+    }
     b.dirty = true;
     return { ok: true };
   };

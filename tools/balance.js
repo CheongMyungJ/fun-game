@@ -7,7 +7,7 @@
  * oracle: smart의 구매 방식 + 여러 배치를 미리 시뮬레이션해 가장 덜 새는 배치를 고르는 탐색 (배치 실력의 상한선) */
 'use strict';
 const path = require('path');
-for (const f of ['data', 'sim', 'run']) require(path.join('..', 'js', f + '.js'));
+for (const f of ['data', 'nav', 'sim', 'run']) require(path.join('..', 'js', f + '.js'));
 const RD = globalThis.RD;
 
 const N = parseInt(process.argv[2] || '300', 10);
@@ -33,62 +33,86 @@ function routeThreat(run) {
   }
   return th;
 }
-function distToRoute(x, y, route) {
+/* 길(꺾은선)을 0.3칸 간격의 점열로 */
+function dense(rt) {
+  if (rt._d) return rt._d;
+  const out = [];
+  for (let k = 0; k < rt.pts.length - 1; k++) {
+    const a = rt.pts[k], b = rt.pts[k + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3));
+    for (let i = 0; i < n; i++) out.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+  }
+  out.push(rt.pts[rt.pts.length - 1]);
+  rt._d = out;
+  return out;
+}
+function distToRoute(x, y, rt) {
   let bd = Infinity;
-  for (const p of route.pts) { const dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (dd < bd) bd = dd; }
+  for (const p of dense(rt)) { const dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (dd < bd) bd = dd; }
   return Math.sqrt(bd);
 }
 function power(u) { return RD.CLASSES[u.cls].cost * [1, 1.8, 3.2][u.lv - 1]; }
+/* 배치 후보 지점: 걸을 수 있는 지형 위 0.5칸 간격 */
+function candidates(run) {
+  const out = [];
+  for (let y = 1.25; y < RD.ROWS - 0.3; y += 0.5) for (let x = 0.25; x < RD.COLS; x += 0.5) {
+    if (x < 0.3 || x > RD.COLS - 0.3 || RD.nav.blockedAt(run.map, x, y)) continue;
+    out.push({ x, y });
+  }
+  return out;
+}
 
 function arrange(run) {
   const cap = RD.capOf(run);
   const routes = run.next.routes, th = routeThreat(run);
   const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && th[i] > 0);
-  for (const u of run.units) { u.c = null; u.r = null; u.bench = null; }
+  for (const u of run.units) { u.x = null; u.y = null; u.bench = null; }
   const field = run.units.slice().sort((a, b) => power(b) - power(a)).slice(0, cap);
-  const cells = [];
-  for (let r = RD.FIRST_ROW; r < RD.ROWS; r++) for (let c = 0; c < RD.COLS; c++) {
-    if (!RD.canPlace(run, c, r)) continue;
-    const x = c + 0.5, y = r + 0.5;
-    const dist = routes.map((rt) => distToRoute(x, y, rt));
-    let near = Infinity;
-    for (const i of ground) near = Math.min(near, dist[i]);
-    cells.push({ c, r, x, y, dist, near, used: false, tile: run.tiles[r][c] });
+  const cells = candidates(run);
+  for (const cell of cells) {
+    cell.dist = routes.map((rt) => distToRoute(cell.x, cell.y, rt));
+    cell.near = Infinity;
+    for (const i of ground) cell.near = Math.min(cell.near, cell.dist[i]);
+    const t = RD.nav.terrainAt(run.map, cell.x, cell.y);
+    cell.tile = t.spot || (t.high ? 'high' : null);
   }
   const placed = [];
-  const put = (u, cell) => { u.c = cell.c; u.r = cell.r; cell.used = true; placed.push({ u, x: cell.x, y: cell.y }); };
-  const best = (score) => { let bc = null, bs = -Infinity; for (const cell of cells) { if (cell.used) continue; const sc = score(cell); if (sc > bs) { bs = sc; bc = cell; } } return bc; };
+  const free = (cell) => placed.every((o) => Math.hypot(o.x - cell.x, o.y - cell.y) >= RD.MIN_GAP);
+  const put = (u, cell) => { u.x = cell.x; u.y = cell.y; placed.push({ u, x: cell.x, y: cell.y }); };
+  const best = (score) => { let bc = null, bs = -Infinity; for (const cell of cells) { if (!free(cell)) continue; const sc = score(cell); if (sc > bs) { bs = sc; bc = cell; } } return bc; };
   const blockers = [];
 
   // 1) 길마다 저지 유닛 하나씩(위협 큰 길부터), 남는 저지 유닛은 위협 대비 전력이 부족한 길에
   const assigned = routes.map(() => 0);
-  const sturdy = (u) => FRONT[u.cls] ? FRONT[u.cls] * 100 + power(u) : power(u) * 0.1;
+  const sturdy = (u) => (FRONT[u.cls] ? FRONT[u.cls] * 100 + power(u) : power(u) * 0.1);
   const pool = field.slice().sort((a, b) => sturdy(b) - sturdy(a));
   const onRoute = (u, ri) => {
     const cell = best((cell) => {
-      if (cell.dist[ri] > 0.55) return -1e9;
-      let sc = -Math.abs(cell.y - RD.ROWS * 0.56) * 2;
-      for (const i of ground) if (i !== ri && cell.dist[i] < 1.0) sc += th[i] * 0.3;
+      if (cell.dist[ri] > 0.45) return -1e9;
+      let sc = -Math.abs(cell.y - RD.ROWS * 0.6) * 2;
+      for (const i of ground) if (i !== ri && cell.dist[i] < 0.9) sc += th[i] * 0.4; // 길이 합쳐지는 길목
       for (const o of blockers) if (Math.hypot(o.x - cell.x, o.y - cell.y) < 1.2) sc -= 6;
       return sc;
     });
     if (cell) { put(u, cell); blockers.push({ x: cell.x, y: cell.y, p: power(u) }); assigned[ri] += power(u); }
   };
   const byThreat = ground.slice().sort((a, b) => th[b] - th[a]);
-  for (const ri of byThreat) { const u = pool.find((x) => x.r == null); if (u) onRoute(u, ri); }
-  for (const u of pool.filter((x) => x.r == null && isBlocker(x))) {
+  for (const ri of byThreat) {
+    if (blockers.some((o) => distToRoute(o.x, o.y, routes[ri]) < 0.6)) continue; // 이미 이 길을 막는 유닛이 있다
+    const u = pool.find((x) => x.x == null);
+    if (u) onRoute(u, ri);
+  }
+  for (const u of pool.filter((x) => x.x == null && isBlocker(x))) {
     if (!ground.length) break;
     let ri = ground[0], worst = -1;
     for (const i of ground) { const need = th[i] / (40 + assigned[i]); if (need > worst) { worst = need; ri = i; } }
     onRoute(u, ri);
   }
   const nearBlock = (cell, R) => { let n = 0; for (const o of blockers) if (Math.hypot(o.x - cell.x, o.y - cell.y) <= R) n += o.p; return n; };
-  // 길 위 지점의 가중치: 저지 유닛 근처에서는 적이 오래 머문다
   const cover = (cell, range, air) => {
     let sc = 0;
     routes.forEach((rt, i) => {
       if (th[i] <= 0 || (rt.air && !air)) return;
-      for (const p of rt.pts) {
+      for (const p of dense(rt)) {
         if (p[1] < 0 || p[1] > RD.ROWS) continue;
         if ((p[0] - cell.x) * (p[0] - cell.x) + (p[1] - cell.y) * (p[1] - cell.y) > range * range) continue;
         let wgt = 1;
@@ -98,28 +122,21 @@ function arrange(run) {
     });
     return sc;
   };
-  const safe = (cell) => (cell.near < 0.95 ? -1e6 : 0);
+  const safe = (cell) => (cell.near < 0.9 ? -1e6 : 0);
   for (const u of field) {
-    if (u.r != null) continue;
+    if (u.x != null) continue;
     const C = RD.CLASSES[u.cls];
     let cell = null;
-    if (u.cls === 'lancer') {
-      cell = best((cell) => (cell.near > 1.1 ? -1e6 : 0) + nearBlock(cell, 1.7) + cover(cell, 1.9, false) * 0.02 - (blockers.length ? 0 : Math.abs(cell.y - 4.8)));
-    } else if (u.cls === 'archer' || u.cls === 'mage') {
-      const range = C.range + (u.cls === 'archer' ? 0 : 0);
-      cell = best((cell) => safe(cell) + cover(cell, range + (cell.tile === 'high' ? 1 : 0), u.cls === 'archer') * (cell.tile === 'high' ? 1.15 : 1) * (cell.tile === 'well' ? 1.25 : 1));
-    } else if (u.cls === 'priest') {
-      cell = best((cell) => safe(cell) + nearBlock(cell, 2.1) - Math.abs(cell.y - 5) * 0.1);
-    } else if (u.cls === 'bard') {
-      cell = best((cell) => { let n = 0; for (const o of placed) if (Math.max(Math.abs(o.x - cell.x), Math.abs(o.y - cell.y)) <= 1.01) n++; return safe(cell) + n * 10 + cover(cell, 3, true) * 0.001; });
-    } else { // 남는 저지 유닛
-      cell = best((cell) => -cell.near * 5 - Math.abs(cell.y - 5));
-    }
+    if (u.cls === 'lancer') cell = best((cell) => (cell.near > 1.1 ? -1e6 : 0) + nearBlock(cell, 1.6) + cover(cell, 1.6, false) * 0.02);
+    else if (u.cls === 'archer' || u.cls === 'mage') cell = best((cell) => safe(cell) + cover(cell, C.range + (cell.tile === 'high' ? 0.7 : 0), u.cls === 'archer') * (cell.tile === 'high' ? 1.15 : 1) * (cell.tile === 'well' ? 1.25 : 1));
+    else if (u.cls === 'priest') cell = best((cell) => safe(cell) + nearBlock(cell, 1.8));
+    else if (u.cls === 'bard') cell = best((cell) => { let n = 0; for (const o of placed) if (Math.hypot(o.x - cell.x, o.y - cell.y) <= 1.6) n++; return safe(cell) + n * 10 + cover(cell, 2.2, true) * 0.001; });
+    else cell = best((cell) => -cell.near * 5);
     if (cell) put(u, cell);
   }
   let bi = 0;
-  for (const u of run.units) if (u.r == null) u.bench = bi < RD.BENCH ? bi++ : null;
-  for (const u of run.units.slice()) if (u.r == null && u.bench == null) RD.sell(run, u);
+  for (const u of run.units) if (u.x == null) u.bench = bi < RD.BENCH ? bi++ : null;
+  for (const u of run.units.slice()) if (u.x == null && u.bench == null) RD.sell(run, u);
 }
 
 function specFor(run, u) {
@@ -197,13 +214,18 @@ function shopNaive(run) {
 }
 
 function arrangeNaive(run) {
-  // 고정 진형: 가운데부터 채우고 다시는 옮기지 않는다
-  const spots = [[3, 6], [4, 6], [3, 7], [4, 7], [2, 6], [5, 6], [2, 7], [5, 7], [3, 5], [4, 5], [1, 6], [6, 6], [1, 7], [6, 7]];
+  // 고정 진형: 성문 앞 가운데부터 채우고 다시는 옮기지 않는다
+  const spots = [[3.5, 7.5], [4.5, 7.5], [3.5, 8.5], [4.5, 8.5], [2.5, 7.5], [5.5, 7.5], [2.5, 8.5], [5.5, 8.5], [3.5, 6.5], [4.5, 6.5], [1.5, 7.5], [6.5, 7.5], [1.5, 8.5], [6.5, 8.5]];
+  const cands = candidates(run);
   for (const u of run.units) {
-    if (u.r != null) continue;
+    if (u.x != null) continue;
     if (RD.placedCount(run) >= RD.capOf(run)) break;
-    const s = spots.find(([c, r]) => RD.canPlace(run, c, r) && !RD.unitAt(run, c, r));
-    if (s) { u.c = s[0]; u.r = s[1]; u.bench = null; }
+    for (const s of spots) {
+      // 지형에 막혀 있으면 가장 가까운 빈 자리로
+      let bc = null, bd = Infinity;
+      for (const c of cands) { const d = Math.hypot(c.x - s[0], c.y - s[1]); if (d < bd && d < 0.8 && RD.canPlaceAt(run, c.x, c.y, u).ok) { bd = d; bc = c; } }
+      if (bc) { u.x = bc.x; u.y = bc.y; u.bench = null; break; }
+    }
   }
 }
 
@@ -216,29 +238,28 @@ function evalLayout(run) {
   run.gold = gold;
   return (run.gateHp - Math.max(0, b.gateHp)) * 100 + (b.gateHp <= 0 ? 1e5 : 0) + b.t * 0.1;
 }
-const snapshot = (run) => run.units.map((u) => [u, u.c, u.r, u.bench]);
-const restore = (snap) => { for (const [u, c, r, bench] of snap) { u.c = c; u.r = r; u.bench = bench; } };
+const snapshot = (run) => run.units.map((u) => [u, u.x, u.y, u.bench]);
+const restore = (snap) => { for (const [u, x, y, bench] of snap) { u.x = x; u.y = y; u.bench = bench; } };
 function arrangeOracle(run, iters) {
   arrange(run);
   let best = snapshot(run), bestScore = evalLayout(run);
-  const tryIt = () => { const sc = evalLayout(run); if (sc < bestScore) { bestScore = sc; best = snapshot(run); } else restore(best); };
-  restore(best);
+  const cands = candidates(run);
   for (let i = 0; i < iters && bestScore > 0.1 * 400; i++) {
-    const placed = run.units.filter((u) => u.r != null);
+    const placed = run.units.filter((u) => u.x != null);
     if (!placed.length) break;
     const u = placed[Math.floor(Math.random() * placed.length)];
     if (Math.random() < 0.25 && placed.length > 1) {
       const v = placed[Math.floor(Math.random() * placed.length)];
-      if (v !== u) { const c = u.c, r = u.r; u.c = v.c; u.r = v.r; v.c = c; v.r = r; }
+      if (v !== u) { const x = u.x, y = u.y; u.x = v.x; u.y = v.y; v.x = x; v.y = y; }
     } else {
-      // 길 근처의 무작위 빈 칸으로
       for (let k = 0; k < 20; k++) {
-        const c = Math.floor(Math.random() * RD.COLS), r = RD.FIRST_ROW + Math.floor(Math.random() * (RD.ROWS - RD.FIRST_ROW));
-        if (!RD.canPlace(run, c, r) || RD.unitAt(run, c, r)) continue;
-        u.c = c; u.r = r; break;
+        const c = cands[Math.floor(Math.random() * cands.length)];
+        if (!RD.canPlaceAt(run, c.x, c.y, u).ok) continue;
+        u.x = c.x; u.y = c.y; break;
       }
     }
-    tryIt();
+    const sc = evalLayout(run);
+    if (sc < bestScore) { bestScore = sc; best = snapshot(run); } else restore(best);
   }
   restore(best);
 }
@@ -250,16 +271,16 @@ function playOne(seed) {
   while (!run.over) {
     if (BOT === 'smart') { shopSmart(run); arrange(run); }
     else if (BOT === 'oracle') { shopSmart(run); arrangeOracle(run, +(process.env.ITERS || 40)); }
-    else if (BOT === 'wall') { shopSmart(run); for (const u of run.units) { u.c = null; u.r = null; u.bench = null; } arrangeNaive(run); let bi = 0; for (const u of run.units) if (u.r == null) u.bench = bi++; }
+    else if (BOT === 'wall') { shopSmart(run); for (const u of run.units) { u.x = null; u.y = null; u.bench = null; } arrangeNaive(run); let bi = 0; for (const u of run.units) if (u.x == null) u.bench = bi++; }
     else { shopNaive(run); arrangeNaive(run); }
     const b = RD.runBattleHeadless(run);
     if (!b) { run.over = true; break; }
     battles++; battleTime += b.t; if (b.enraged) enrages++;
     if (process.env.DEBUG_STALL && b.enraged) {
       const left = {}; for (const m of b.monsters) if (m.alive || true) left[m.type] = (left[m.type] || 0) + (m.alive ? 1 : 0);
-      console.log(`STALL w${run.wave} ${run.legion} units=${run.units.filter((u) => u.r != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.c + ',' + u.r).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route).join(' ')} leaks=${b.leaks}`);
+      console.log(`STALL w${run.wave} ${run.legion} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route).join(' ')} leaks=${b.leaks}`);
     }
-    if (process.env.DEBUG_LOSE && b.gateHp <= 0) console.log(`LOSE w${run.wave} ${run.legion} gold=${run.gold} units=${run.units.filter((u) => u.r != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.c + ',' + u.r).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route + (g.elite ? 'E' : '')).join(' ')} affix=${run.next.affix} leaks=${b.leaks} t=${b.t.toFixed(0)}`);
+    if (process.env.DEBUG_LOSE && b.gateHp <= 0) console.log(`LOSE w${run.wave} ${run.legion} gold=${run.gold} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route + (g.elite ? 'E' : '')).join(' ')} affix=${run.next.affix} leaks=${b.leaks} t=${b.t.toFixed(0)}`);
     const res = RD.endBattle(run, b);
     if (VERBOSE) console.log(`  w${res.wave} t=${b.t.toFixed(0)}s kills=${b.kills} leaks=${b.leaks} gate=${run.gateHp} gold=${run.gold} units=${run.units.map((u) => u.cls[0] + u.lv).join(',')}`);
   }
