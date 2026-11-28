@@ -53,9 +53,9 @@
   /* ───────── 난이도 ─────────
    * hp·atk: 적 능력치 배율, count: 적 수 배율, repair: 성벽 수리량 */
   RD.DIFFS = {
-    normal: { name: '보통', icon: '🌱', hp: 1, atk: 1, count: 1, repair: 5, desc: '기준 난이도. 성벽 수리 +5.' },
-    hard: { name: '어려움', icon: '🔥', hp: 1.2, atk: 1.12, count: 1.08, repair: 4, desc: '적 체력 +20%, 공격력 +12%, 수 +8%. 성벽 수리 +4.' },
-    nightmare: { name: '악몽', icon: '💀', hp: 1.38, atk: 1.22, count: 1.15, repair: 3, desc: '적 체력 +38%, 공격력 +22%, 수 +15%. 성벽 수리 +3.' },
+    normal: { name: '보통', icon: '🌱', hp: 0.9, atk: 0.95, count: 0.95, repair: 5, desc: '적 체력 −10%, 공격력 −5%, 수 −5%. 성벽 수리 +5.' },
+    hard: { name: '어려움', icon: '🔥', hp: 1, atk: 1, count: 1, repair: 4, desc: '기준 난이도. 성벽 수리 +4.' },
+    nightmare: { name: '악몽', icon: '💀', hp: 1.15, atk: 1.1, count: 1.05, repair: 3, desc: '적 체력 +15%, 공격력 +10%, 수 +5%. 성벽 수리 +3.' },
   };
   RD.DEFAULT_DIFF = 'hard';
 
@@ -216,6 +216,14 @@
       siege: true, tags: ['공성', '바리케이드 파괴'], desc: '성벽에 닿으면 5의 큰 피해를 준다. 저지 3칸.',
       move: ['공성', '바리케이드를 돌아가지 않고 부수며 직진한다. 유닛은 약하게 친다.'] },
 
+    /* 군단과 상관없이 섞여 오는 지원 병력 (RD.EXTRAS) */
+    harpy: { name: '하피', icon: '🦅', hp: 55, spd: 0.78, atk: 10, interval: 1.0, flying: true, gate: 1, gold: 3, cost: 3, minWave: 99, gap: 0.5,
+      raid: { radius: 1.9, hits: 4 }, tags: ['비행', '후열 강습'], desc: '지형과 전열을 무시하고 날아온다. 붙잡을 수 없고 원거리·마법만 맞힐 수 있다.',
+      move: ['강습', '날아가다 1.9칸 안에서 후열(원거리·지원) 유닛을 발견하면 내려와 네 번 할퀴고, 다시 성문으로 날아간다.'] },
+    catapult: { name: '투석기', icon: '🪨', hp: 240, spd: 0.34, atk: 0, interval: 1, gate: 3, gold: 12, cost: 13, minWave: 99, gap: 7, size: 1.15, weight: 3,
+      shell: { range: 4.6, radius: 1.05, delay: 1.7, interval: 5.5, dmg: 36 }, tags: ['포격', '장거리'], desc: '유닛이 사거리에 들어오면 그 자리에 멈춰 포격만 한다. 사거리가 아군보다 길어서, 유닛을 보내거나 스킬로 부숴야 한다.',
+      move: ['포격', '4.6칸 안에서 유닛이 가장 몰려 있는 곳에 5.5초마다 돌을 쏜다. 떨어질 자리가 표시되니 흩어지거나 옮겨서 피할 수 있다.'] },
+
     /* 보스 — 성벽에 닿으면 즉시 패배 */
     goblinKing: { name: '고블린 왕', icon: '👺', crown: true, boss: true, hp: 2000, spd: 0.3, atk: 40, interval: 1.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.7, weight: 4,
       cleave: 1.3, siege: true, summon: { type: 'goblin', n: 2, interval: 6.5 },
@@ -255,6 +263,23 @@
       boss: null, desc: '모든 군단이 뒤섞여 온다. 보스도 무작위. 매 웨이브가 새로운 문제다.' },
   };
   RD.BOSSES = ['goblinKing', 'lich', 'wyvern', 'titan'];
+
+  /* ───────── 모든 군단에 섞여 오는 것들 ─────────
+   * 한 길목에 뭉쳐 서는 진형만으로는 막을 수 없게 하는 장치.
+   * from: 나오기 시작하는 웨이브, chance: [전반, 후반(12웨이브부터)] 확률, share: 웨이브 예산 대비 추가 병력 비율 */
+  RD.EXTRAS = {
+    air: { from: 3, chance: [0.55, 0.8], share: 0.2 },     // 공습: 하피(야수 군단은 박쥐도)가 전열을 넘어 후열을 덮친다
+    tunnel: { from: 5, chance: [0.4, 0.6], share: 0.16 },   // 땅굴: 성문 가까운 곳에서 한 무리가 솟아오른다
+    shell: { from: 8, chance: [0.35, 0.5] },                // 투석기: 멀리서 뭉친 곳을 포격한다
+  };
+  /* 한꺼번에 몰려나오는 무리의 크기 (값이 쌀수록, 웨이브가 높을수록 크다) */
+  RD.packSize = function (def, w) {
+    if (def.boss) return 1;
+    if (def.cost <= 3.5) return Math.min(9, 3 + Math.floor(w / 3));
+    if (def.cost <= 6.5) return Math.min(5, 2 + Math.floor(w / 6));
+    if (def.cost <= 10) return Math.min(3, 1 + Math.floor(w / 8));
+    return w >= 12 ? 2 : 1;
+  };
 
   /* ───────── 웨이브 변이 ───────── */
   RD.AFFIXES = {

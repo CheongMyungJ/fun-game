@@ -383,6 +383,7 @@
       for (const u of b.units) list.push({ y: u.alive ? u.y : -99, u });
       for (const m of b.monsters) if (m.alive && !m.flying) list.push({ y: m.y, m });
       for (const o of b.barrs) if (o.alive) list.push({ y: o.y + 0.2, o });
+      for (const rt of b.routes) if (rt.tunnel) this.hole(rt.entry[0], rt.entry[1], v);
       for (const o of b.traps) { if (o.type === 'keg') list.push({ y: o.y + 0.1, t: o }); else this.trap(o, null, v); }
       list.sort((a, z) => a.y - z.y);
       this.zones(b, v);
@@ -772,19 +773,20 @@
       }
     }
     ctx.restore();
+    for (const rt of wave.routes) if (rt.tunnel) this.hole(rt.entry[0], rt.entry[1], v); // 땅굴이 뚫릴 자리
     // 진입 지점의 몬스터 예고
     const anchors = [];
     for (const rt of wave.routes) {
       if (!rt.info.length) continue;
       const ax = RD.clamp(rt.entry[0], 0.55, COLS - 0.55);
-      let ay = RD.clamp(rt.entry[1], 0.36, ROWS - 1);
+      let ay = RD.clamp(rt.tunnel ? rt.entry[1] - 0.7 : rt.entry[1], 0.36, ROWS - 1);
       for (const o of anchors) if (Math.abs(o[0] - ax) < 1.5 && Math.abs(o[1] - ay) < 0.55) ay += 0.62;
       anchors.push([ax, ay]);
       const n = Math.min(3, rt.info.length), w = n * 0.72 + 0.12;
       const x0 = RD.clamp(ax - w / 2, 0.04, COLS - w - 0.04);
       rr(ctx, x0 * S, (ay - 0.3) * S, w * S, 0.6 * S, S * 0.14);
       ctx.fillStyle = 'rgba(14,16,24,0.86)'; ctx.fill();
-      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.85)' : 'rgba(255,125,100,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.85)' : rt.tunnel ? 'rgba(216,162,74,0.95)' : 'rgba(255,125,100,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
       for (let i = 0; i < n; i++) {
         const e = rt.info[i];
         const cx = (x0 + 0.28 + i * 0.72) * S, cy = ay * S;
@@ -794,6 +796,24 @@
         ctx.fillText(e.boss ? '보스' : e.elite ? '정예' : String(e.n), cx + S * 0.2, cy + S * 0.1);
       }
     }
+  };
+
+  /* 땅굴 구멍: 흙더미에 둘러싸인 어두운 구덩이 */
+  Renderer.prototype.hole = function (wx, wy, v) {
+    const ctx = this.ctx, S = this.S, x = wx * S, y = wy * S + S * 0.2;
+    ctx.save();
+    ctx.fillStyle = '#6b4a2e'; ctx.strokeStyle = COL.line; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) { // 둘레의 흙더미
+      const a = (i * TAU) / 9 + 0.3, r = S * 0.36;
+      ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.58, S * 0.13, S * 0.09, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(x, y, S * 0.04, x, y, S * 0.34);
+    g.addColorStop(0, '#05050a'); g.addColorStop(1, '#2a1c14');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, S * 0.32, S * 0.19, 0, 0, TAU); ctx.fill();
+    const p = 0.5 + 0.5 * Math.sin(v.t * 4);
+    ctx.strokeStyle = 'rgba(216,162,74,' + (0.5 + 0.4 * p) + ')'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.ellipse(x, y, S * 0.52, S * 0.32, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
   };
 
   /* ───────── 선택 유닛의 사거리·구역 ───────── */

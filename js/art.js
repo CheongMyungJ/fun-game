@@ -178,6 +178,14 @@
       Pg([0.25, -0.56, 0.18, -0.72, 0.31, -0.6], '#e9e4d4'); Pg([0.33, -0.58, 0.3, -0.74, 0.39, -0.59], '#e9e4d4');
       dot(0.36, -0.52, 0.028, '#ffd23d'); dot(0.37, -0.52, 0.013, OUT);
       if (o.atk) glow(0.5, -0.44, 0.2, 'rgba(255,138,61,0.9)');
+    } else if (p.bird) {
+      Pg([-0.06, -0.2, -0.16, -0.06, -0.08, -0.1, -0.03, -0.02, 0.02, -0.12], p.wing);            // 꼬리깃
+      Ln([-0.03, -0.17, -0.05, -0.08], '#e9b949', 0.022); Ln([0.04, -0.17, 0.05, -0.08], '#e9b949', 0.022); // 발톱
+      E(0, -0.27, 0.1, 0.13, p.col); E(0.01, -0.23, 0.065, 0.075, p.belly);
+      E(0.08, -0.42, 0.085, 0.08, p.skin);                                                           // 얼굴
+      Pg([0.01, -0.5, -0.08, -0.4, -0.03, -0.34, 0.03, -0.46], p.hair); Pg([0.02, -0.5, 0.16, -0.5, 0.1, -0.44], p.hair);
+      Pg([0.15, -0.42, 0.24, -0.39, 0.15, -0.37], '#e9b949');                                        // 부리
+      dot(0.11, -0.43, 0.02, '#ff5a4a');
     } else {
       E(0, -0.28, 0.1, 0.12, p.col);
       Pg([-0.08, -0.36, -0.1, -0.5, -0.01, -0.39], p.col); Pg([0.08, -0.36, 0.1, -0.5, 0.01, -0.39], p.col);
@@ -247,6 +255,24 @@
     }
   }
 
+  /* ───────── 투석기 ───────── */
+  function catapult(p, o) {
+    const roll = (o.walk != null ? o.walk : 0) * TAU, sw = o.atk ? Math.sin(o.atk * Math.PI) : 0;
+    Pg([-0.34, -0.1, -0.3, -0.24, 0.3, -0.24, 0.34, -0.1], '#6b4a2e');                 // 받침대
+    Pg([-0.06, -0.24, 0.02, -0.56, 0.1, -0.24], '#8a5a2b');                            // 지지대
+    c.save(); c.translate(0.02, -0.52); c.rotate(-0.55 + sw * 1.5 + Math.sin(o.t * 2 + o.seed) * 0.015);
+    Rr(-0.44, -0.03, 0.6, 0.06, 0.02, '#a8733f');                                      // 팔
+    E(-0.42, 0, 0.085, 0.07, '#4a3526');                                               // 바구니
+    if (!o.atk) E(-0.42, -0.04, 0.06, 0.055, '#8b8f9c');                               // 장전된 돌
+    Rr(0.12, -0.05, 0.1, 0.12, 0.02, '#5a6078');                                       // 추
+    c.restore();
+    Ln([-0.22, -0.24, 0.02, -0.5], '#2b2420', 0.02);
+    for (const x of [-0.22, 0.22]) {
+      E(x, -0.09, 0.1, 0.1, '#4a3526'); dot(x, -0.09, 0.03, '#8d96a6');
+      c.beginPath(); c.moveTo(x + Math.cos(roll) * 0.09, -0.09 + Math.sin(roll) * 0.09); c.lineTo(x - Math.cos(roll) * 0.09, -0.09 - Math.sin(roll) * 0.09); c.stroke();
+    }
+  }
+
   /* ───────── 종류별 설정 ───────── */
   const ART = {
     goblin: { f: biped, sc: 0.74, p: { skin: '#86b85c', cloth: '#7a5a3a', ears: 1, hr: 0.19, weapon: 'dagger', trim: '#4a3526' } },
@@ -274,6 +300,8 @@
     goblinKing: { f: biped, sc: 0.95, p: { skin: '#7aa852', cloth: '#8a2f2f', ears: 1, hr: 0.19, tusks: 1, crown: 1, cape: '#b0443a', weapon: 'club', pads: '#f2cf63', trim: '#f2cf63' } },
     lich: { f: biped, sc: 0.95, p: { skin: '#e9e4d4', cloth: '#4b2f7a', robe: 1, float: 1, head: 'skull', eye: '#c98bff', crown: 1, weapon: 'staff', orb: '#c98bff', aura: 'rgba(165,139,240,0.35)', cape: '#2a1a4a' } },
     wyvern: { f: flyer, sc: 1.0, p: { big: 1, col: '#4f8f5a', belly: '#d9c98a', wing: '#c9643f', span: 0.6 } },
+    harpy: { f: flyer, sc: 0.95, p: { bird: 1, col: '#8a6a4a', belly: '#d9c9a0', wing: '#b98a5a', skin: '#f0d0a8', hair: '#c9483f', span: 0.42 } },
+    catapult: { f: catapult, sc: 0.98, p: {} },
     titan: { f: golem, sc: 0.95, p: { col: '#7a8478', dark: '#535c52', eye: '#7fe9ff', rune: '#f2cf63', moss: '#5f8f4c' } },
   };
 
@@ -290,7 +318,7 @@
     ctx.restore();
   };
   /* 그림의 대략적인 키 (칸 단위) — 체력 막대 위치용 */
-  RD.monsterHeight = function (type) { const a = ART[type] || ART.goblin; return a.sc * (a.f === beast || a.f === blob || a.f === spider ? 0.48 : a.f === ramCart ? 0.7 : 0.82); };
+  RD.monsterHeight = function (type) { const a = ART[type] || ART.goblin; return a.sc * (a.f === beast || a.f === blob || a.f === spider ? 0.48 : a.f === ramCart || a.f === catapult ? 0.7 : 0.82); };
 
   const portraits = new Map();
   RD.monsterPortrait = function (type) {

@@ -299,6 +299,12 @@
     }
 
     const groups = [];
+    /* 적은 무리를 지어 나온다: pack마리가 gap 간격으로 쏟아지고, rest초 쉬었다가 다음 무리가 온다 */
+    const packed = (g) => {
+      g.pack = RD.packSize(RD.MONSTERS[g.type], w); g.gap = 0.3;
+      g.rest = Math.max(2.4, 4.6 - w * 0.1) * (0.85 + rng() * 0.3);
+      return g;
+    };
     // 주공 진입로 하나에 병력이 몰린다
     const lw = routes.map((_, i) => (i === 0 ? 1.5 + rng() * 0.9 : 0.45 + rng() * 0.6));
     const lsum = lw.reduce((a, b) => a + b, 0);
@@ -317,12 +323,11 @@
           const fill = RD.MONSTERS[legion.pool[0]];
           const fn = Math.round(((n - def.maxN) * def.cost) / fill.cost);
           n = def.maxN;
-          if (fn > 0) groups.push({ type: legion.pool[0], route: i, n: fn, t0: t0 + 0.5, gap: Math.min(fill.gap, 20 / fn) });
+          if (fn > 0) groups.push(packed({ type: legion.pool[0], route: i, n: fn, t0: t0 + 0.5 }));
         }
-        let gap = def.gap * (0.85 + rng() * 0.3);
-        if (n * gap > 24) gap = 24 / n;
-        groups.push({ type: id, route: def.flying ? airRoute() : i, n, t0, gap });
-        t0 += n * gap * 0.5 + 2 + rng() * 3;
+        const g = packed({ type: id, route: def.flying ? airRoute() : i, n, t0 });
+        groups.push(g);
+        t0 += Math.ceil(n / g.pack) * g.rest * 0.5 + 1.5 + rng() * 2.5;
       });
     }
 
@@ -337,6 +342,31 @@
       groups.push({ type: bossId, route: flying ? airRoute() : Math.floor(rng() * nR), n: 1, t0: 9, gap: 1, boss: true });
     }
 
+    // ── 군단과 상관없이 섞여 오는 것들: 공습, 땅굴, 투석기 ──
+    const extras = [], X = RD.EXTRAS, late = w >= 12 ? 1 : 0, base = T.waveBudget(w) * RD.DIFFS[run.diffId].count;
+    if (w >= X.air.from && rng() < X.air.chance[late]) {
+      const type = run.legion === 'beasts' && rng() < 0.5 ? 'bat' : 'harpy', def = RD.MONSTERS[type];
+      const n = Math.max(2, Math.round((base * X.air.share) / def.cost));
+      groups.push({ type, route: airRoute(), n, t0: 4 + rng() * 8, gap: 0.45, pack: Math.min(n, 3 + Math.floor(w / 5)), rest: 5 });
+      extras.push({ k: 'air', type, n });
+    }
+    if (!isBoss && w >= X.tunnel.from && rng() < X.tunnel.chance[late]) {
+      const spot = RD.tunnelSpot(map, rng);
+      const digs = unlocked.filter((id) => { const d = RD.MONSTERS[id]; return !d.flying && !d.explode && !d.range && d.cost <= 5.5; });
+      if (spot && digs.length) {
+        const type = RD.pick(rng, digs), def = RD.MONSTERS[type];
+        const n = Math.max(2, Math.round((base * X.tunnel.share) / def.cost));
+        routes.push({ pts: RD.nav.routeToGoal(map, spot.x, spot.y, null), tunnel: true, air: false, entry: [spot.x, spot.y], info: [] });
+        groups.push({ type, route: routes.length - 1, n, t0: 9 + rng() * 9, gap: 0.22, pack: n, rest: 1 });
+        extras.push({ k: 'tunnel', type, n });
+      }
+    }
+    if (!isBoss && w >= X.shell.from && rng() < X.shell.chance[late]) {
+      const n = w >= 15 ? 2 : 1;
+      groups.push({ type: 'catapult', route: Math.floor(rng() * nR), n, t0: 3 + rng() * 5, gap: 7 });
+      extras.push({ k: 'shell', type: 'catapult', n });
+    }
+
     for (const g of groups) {
       const list = routes[g.route].info;
       const same = list.find((e) => e.type === g.type && !!e.elite === !!g.elite);
@@ -346,10 +376,23 @@
     for (const g of groups) {
       const key = g.type + (g.elite ? '*' : '');
       let e = typeList.find((x) => x.key === key);
-      if (!e) { e = { key, type: g.type, n: 0, elite: !!g.elite, boss: !!g.boss }; typeList.push(e); }
-      e.n += g.n;
+      if (!e) { e = { key, type: g.type, n: 0, elite: !!g.elite, boss: !!g.boss, pack: 0 }; typeList.push(e); }
+      e.n += g.n; e.pack = Math.max(e.pack, Math.min(g.pack || 1, g.n));
     }
-    return { index: w, groups, routes, affix, affixes, typeList, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+    return { index: w, groups, routes, affix, affixes, typeList, extras, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+  };
+
+  /* 땅굴이 뚫릴 자리: 성문에서 1.8~3.8칸 떨어진, 사방이 트인 곳 (전열 뒤쪽이 되기 쉽다) */
+  RD.tunnelSpot = function (map, rng) {
+    const G = RD.GRID, cands = [];
+    for (let gy = 4; gy < G.GH - 2; gy++) for (let gx = 1; gx < G.GW - 1; gx++) {
+      const d = map.goalBase[gy * G.GW + gx];
+      if (!(d >= 1.8 && d <= 3.8)) continue;
+      let open = true;
+      for (let dy = -1; dy <= 1 && open; dy++) for (let dx = -1; dx <= 1; dx++) if (map.blk[(gy + dy) * G.GW + gx + dx] !== 0) { open = false; break; }
+      if (open) cands.push({ x: (gx + 0.5) * G.CS, y: (gy + 0.5) * G.CS });
+    }
+    return cands.length ? RD.pick(rng, cands) : null;
   };
 
   /* ───────── 바리케이드 ─────────
@@ -389,6 +432,7 @@
     const cx = (gx + 1) * 0.5, cy = (gy + 1) * 0.5;
     for (const u of run.units) if (u.x != null && Math.abs(u.x - cx) < 0.72 && Math.abs(u.y - cy) < 0.72) return Object.assign(fail('유닛과 너무 가깝습니다.'), o);
     for (const e of m.entrances) if (Math.abs(e.gx - gx - 0.5) <= 2.5 && Math.abs(e.gy - gy - 0.5) <= 2.5) return Object.assign(fail('적 진입로 바로 앞에는 설치할 수 없습니다.'), o);
+    if (run.next) for (const rt of run.next.routes) if (rt.tunnel && Math.abs(rt.entry[0] - cx) < 1 && Math.abs(rt.entry[1] - cy) < 1) return Object.assign(fail('땅굴 위에는 설치할 수 없습니다.'), o);
     applyBarrs(run, run.barricades.filter((b) => b !== self).concat([o]));
     let open = m.entrances.every((e) => isFinite(m.goal[e.gy * GW + e.gx]));
     if (open) for (const u of run.units) { if (u.x == null) continue; const c = RD.nav.cellOf(u.x, u.y); if (c < 0 || !isFinite(m.goal[c])) { open = false; break; } }

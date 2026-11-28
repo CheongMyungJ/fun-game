@@ -219,7 +219,7 @@
     const d = RD.MONSTERS[e.type], run = G.run, w = run.next;
     const ms = RD.monsterStats(run, e.type, { wave: w.index, affixes: w.affixes, elite: e.elite });
     const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
-    const label = e.boss ? `<span class="tag boss">${w.isFinal ? '최종 보스' : '중간 보스'}</span>` : e.elite ? `<span class="tag boss">정예${e.n > 1 ? ' ×' + e.n : ''}</span>` : `<span class="x">×${e.n}</span>`;
+    const label = e.boss ? `<span class="tag boss">${w.isFinal ? '최종 보스' : '중간 보스'}</span>` : e.elite ? `<span class="tag boss">정예${e.n > 1 ? ' ×' + e.n : ''}</span>` : `<span class="x">×${e.n}</span>${e.pack > 1 ? `<span class="tag pack">${e.pack}마리씩</span>` : ''}`;
     const extra = e.elite ? ' 정예: 체력 3배, 공격력 1.5배.' : e.boss ? (ms.gate >= 999 ? ' 성벽에 닿으면 즉시 패배.' : ` 약화된 모습으로 먼저 나타난다. 성벽에 닿으면 성벽 −${ms.gate}.`) : '';
     const atk = monAtk(d, ms);
     const nums = `체력 <b>${Math.round(ms.hp)}</b>` + (atk ? ` · 공격 <b>${atk}</b>` : '') + (ms.armor ? ` · 장갑 <b>${ms.armor}</b>` : '');
@@ -256,7 +256,11 @@
       const d = RD.SKILLS[k.id], wait = RD.skillWait(run, k);
       return `<li><span class="c-icon">${d.icon}</span><div><b>${d.name}</b><span class="tag ${wait ? '' : 'ok'}">${wait ? (k.usedAt === run.wave ? '이번 웨이브에 사용함' : wait + '웨이브 뒤') : '준비됨'}</span> ${d.desc} ${cdText(d)}.</div></li>`;
     }).join('');
-    return `${roadmap(run)}${head}${lv}${affix}${curses}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
+    const XT = { air: ['🪽', '공습', (x) => `${RD.MONSTERS[x.type].name} ${x.n}마리가 전열을 넘어 날아온다(푸른 점선). 원거리·마법으로만 막을 수 있다.`],
+      tunnel: ['🕳️', '땅굴 기습', (x) => `전장에 표시된 구멍에서 ${RD.MONSTERS[x.type].name} ${x.n}마리가 한꺼번에 솟아오른다. 그 자리를 지킬 유닛이 필요하다.`],
+      shell: ['🪨', '투석기', (x) => `투석기 ${x.n}대가 멀리서 유닛이 몰린 곳을 포격한다. 유닛을 보내거나 스킬로 부숴라.`] };
+    const extras = (w.extras || []).map((x) => `<p class="affix raid">${XT[x.k][0]} <b>${XT[x.k][1]}</b> — ${XT[x.k][2](x)}</p>`).join('');
+    return `${roadmap(run)}${head}${lv}${affix}${curses}${extras}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
 <h3>지휘관 스킬 <span class="count">${run.skills.length}/${RD.TUNE.skillMax}</span></h3>
 <ul class="cond-list">${skills}</ul>
 <h3>이번 판의 조건</h3>
@@ -474,6 +478,8 @@ ${synergyHtml()}`;
   <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
   <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
   <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 조금만 떨어져 있으면 됩니다.</li>
+  <li><b>무리</b>: 적은 한 마리씩 오지 않고 무리를 지어 한꺼번에 몰려옵니다. 무리가 탱커의 저지 수를 넘으면 나머지는 그대로 뒤로 흘러듭니다. 한 줄 방어로는 버티기 어렵습니다.</li>
+  <li><b>공습·땅굴·투석기</b>: 3웨이브부터는 전열을 넘어 후열을 덮치는 하피, 5웨이브부터는 성문 근처에서 솟아오르는 땅굴, 8웨이브부터는 뭉친 곳을 멀리서 쏘는 투석기가 섞여 옵니다. 적 정보 탭과 전장의 표시를 보고 웨이브마다 진형을 바꾸세요.</li>
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
   <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>

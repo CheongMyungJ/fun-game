@@ -140,7 +140,10 @@
     for (const o of run.barricades) b.barrs.push({ ref: o, id: o.id, gx: o.gx, gy: o.gy, x: (o.gx + 1) * 0.5, y: (o.gy + 1) * 0.5, hp: bhp, maxHp: bhp, alive: true, hit: 0 });
     for (const o of run.traps || []) b.traps.push({ ref: o, id: o.id, type: o.type, def: RD.TRAPS[o.type], x: o.x, y: o.y, spent: false, burnT: 0, anim: 0 });
     for (const g of run.next.groups) {
-      for (let i = 0; i < g.n; i++) b.queue.push({ t: g.t0 + i * g.gap, type: g.type, route: g.route, elite: !!g.elite });
+      for (let i = 0; i < g.n; i++) { // 무리(pack)는 한꺼번에 쏟아지고, 무리 사이에는 rest초 쉰다
+        const t = g.pack ? g.t0 + Math.floor(i / g.pack) * g.rest + (i % g.pack) * g.gap : g.t0 + i * g.gap;
+        b.queue.push({ t, type: g.type, route: g.route, elite: !!g.elite });
+      }
     }
     b.queue.sort((a, c) => a.t - c.t);
     b.total = b.queue.length;
@@ -223,12 +226,19 @@
       tSummon: d.summon ? d.summon.interval * 0.7 : 0, tHeal: d.healer ? d.healer.interval : 0,
       tBolt: d.bolt ? 2.5 : 0, tBreath: d.breath ? 2 : 0, tCast: d.cast ? 4.5 : 0, rage: false,
       tSwoop: d.swoop ? 0.4 : 0, tSilence: d.silence ? 2.5 : 0, tHurl: d.hurl ? 3 : 0, hits: 0, heldT: 0,
+      tShell: d.shell ? 2 : 0, halt: false, raidU: null, raidLeft: 0, raided: false,
       hit: 0, anim: 0,
     };
     if (o.at) {
       m.x = o.at.x + (b.rng() - 0.5) * 0.3; m.y = o.at.y + (b.rng() - 0.5) * 0.3;
       if (RD.nav.blockedAt(b.map, m.x, m.y)) { m.x = o.at.x; m.y = o.at.y; }
-    } else { m.x = route.entry[0] + m.ox; m.y = route.entry[1] + m.oy; }
+    } else {
+      m.x = route.entry[0] + m.ox; m.y = route.entry[1] + m.oy;
+      if (route.tunnel) { // 땅굴에서 솟아오른다
+        if (RD.nav.blockedAt(b.map, m.x, m.y)) { m.x = route.entry[0]; m.y = route.entry[1]; }
+        fx(b, { k: 'puff', x: m.x, y: m.y, s: 0.9, d: 0.45 }); snd(b, 'crash');
+      }
+    }
     setPath(b, m);
     b.monsters.push(m);
     b.alive++;
@@ -533,6 +543,49 @@
       }
     }
 
+    if (d.shell && inField && !b.enraged) { // 투석기: 유닛이 사거리에 들어오면 멈춰 서서 가장 몰린 곳을 쏜다
+      const c = d.shell, R2 = c.range * c.range, near = [];
+      for (const u of b.units) if (u.alive && d2(u, m) <= R2) near.push(u);
+      m.halt = near.length > 0 && !m.blocker;
+      if (near.length) {
+        m.tShell -= tick;
+        if (m.tShell <= 0) {
+          let best = near[0], bn = 0;
+          for (const u of near) { let n = 0; for (const v of near) if (d2(u, v) <= c.radius * c.radius) n++; if (n > bn) { bn = n; best = u; } }
+          m.tShell = c.interval; m.anim = 0.3; snd(b, 'warn');
+          b.hazards.push({ k: 'rock', x: best.x, y: best.y, r: c.radius, t: 0, d: c.delay, dmg: c.dmg * m.pow, type: 'phys', stun: 0, sx: m.x, sy: m.y - 0.6 * m.size });
+        }
+      }
+    } else m.halt = false;
+    if (d.raid && !b.enraged) { // 하피: 후열 유닛을 발견하면 내려와 할퀴고 다시 날아간다
+      let t = m.raidU;
+      if (t && (!t.alive || m.raidLeft <= 0)) {
+        if (m.raidLeft <= 0) m.raided = true;
+        m.raidU = t = null; setPath(b, m);
+      }
+      if (!t && !m.raided) {
+        let bd = d.raid.radius * d.raid.radius;
+        for (const u of b.units) {
+          if (!u.alive || u.st.kind === 'melee') continue;
+          const dd = d2(u, m);
+          if (dd < bd) { bd = dd; t = u; }
+        }
+        if (t) { m.raidU = t; m.raidLeft = d.raid.hits; }
+      }
+      if (t) {
+        const dx = t.x - m.x, dy = t.y - m.y, dd = Math.sqrt(dx * dx + dy * dy);
+        if (dd > 0.42) {
+          const sp = Math.min(dd - 0.38, m.spd * 1.6 * moveMul * dt);
+          m.x += (dx / dd) * sp; m.y += (dy / dd) * sp;
+          if (Math.abs(dx) > 0.02) m.face = dx > 0 ? 1 : -1;
+        } else if (m.cd <= 0) {
+          m.cd = d.interval; m.anim = 0.18; m.raidLeft--; snd(b, 'bite');
+          hitUnit(b, t, m.atk, 'phys', m, false);
+        }
+        return;
+      }
+    }
+
     if (m.blocker && (!m.blocker.alive || m.blocker.moving || b.enraged)) release(b, m);
     if (b.enraged || m.flying) { advance(b, m, m.spd * moveMul * (b.enraged ? 1.8 : 1) * dt); return; }
 
@@ -628,6 +681,7 @@
         return;
       }
     }
+    if (m.halt) return; // 포격 중인 투석기는 나아가지 않는다
     advance(b, m, m.spd * moveMul * (shot ? 0.35 : 1) * dt);
   }
 

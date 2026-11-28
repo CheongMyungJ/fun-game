@@ -404,3 +404,7 @@ button { font: inherit; color: inherit; }
 .diff:hover { color: var(--ink); }
 .diff.on { background: rgba(233, 185, 73, 0.18); color: var(--gold); }
 .diff-desc { margin: 0; font-size: 12.5px; color: var(--muted); flex: 1 1 220px; }
+
+/* ───────── 무리·공습·땅굴·투석기 알림 ───────── */
+.tag.pack { color: #ffb3a4; border-color: rgba(226, 96, 74, 0.45); background: rgba(226, 96, 74, 0.1); }
+.affix.raid { background: rgba(216, 162, 74, 0.12); border-color: rgba(216, 162, 74, 0.5); }
