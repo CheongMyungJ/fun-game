@@ -9,6 +9,7 @@
     run: null, battle: null, R: null,
     setup: null, spun: false, spinning: false, rerolls: 2, rot: {},
     selId: null, selMonster: null, tab: 'wave',
+    cycle0: null,                                               // 겹친 유닛을 차례로 고를 때 처음 고른 유닛
     speed: 1, paused: false, drag: null, t: 0, acc: 0, endTimer: 0,
     sheetOpen: true, toastTimer: 0,
     selBarr: null, selTrap: null, placing: null, ghost: null,   // placing: null | 'barr' | 함정 종류
@@ -358,7 +359,7 @@
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) {
       return `${synergyHtml()}<h3>유닛</h3><p class="hint">전장이나 대기석의 유닛을 누르면 능력치와 강화 메뉴가 나옵니다.</p>
-<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 원하는 지점을 누르세요. 칸이 없으니 어디든 놓을 수 있습니다. 전투 중에는 걸어서 이동합니다.</p>
+<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 원하는 지점을 누르세요. 칸이 없으니 어디든, 다른 유닛 위에도 놓을 수 있습니다. 전투 중에는 걸어서 이동합니다.</p>
 <p class="hint">저지: 유닛이 동시에 붙잡아 둘 수 있는 적의 수. 넘치는 적은 그대로 지나갑니다.</p>`;
     }
     const C = RD.CLASSES[u.cls];
@@ -477,7 +478,7 @@ ${synergyHtml()}`;
 <ol class="rules">
   <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
   <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
-  <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 조금만 떨어져 있으면 됩니다.</li>
+  <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 겹쳐 놓아도 됩니다. 겹친 유닛은 누를 때마다 차례로 선택됩니다. 다만 뭉칠수록 범위 공격 한 번에 여럿이 맞습니다.</li>
   <li><b>무리</b>: 적은 한 마리씩 오지 않고 무리를 지어 한꺼번에 몰려옵니다. 무리가 탱커의 저지 수를 넘으면 나머지는 그대로 뒤로 흘러듭니다. 한 줄 방어로는 버티기 어렵습니다.</li>
   <li><b>공습·땅굴·투석기</b>: 3웨이브부터는 전열을 넘어 후열을 덮치는 하피, 5웨이브부터는 성문 근처에서 솟아오르는 땅굴, 8웨이브부터는 뭉친 곳을 멀리서 쏘는 투석기가 섞여 옵니다. 적 정보 탭과 전장의 표시를 보고 웨이브마다 진형을 바꾸세요.</li>
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
@@ -682,16 +683,36 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
 
   /* ───────── 전장 입력 ─────────
    * 칸 없이 연속 좌표로 다룬다. 터치로 끌 때는 손가락에 가려지지 않게 놓을 자리를 살짝 위로 띄운다. */
+  const STACK_R = 0.3; // 이보다 가까이 놓인 유닛들은 한 더미로 보고, 누를 때마다 차례로 고른다
+  /* 누른 자리의 유닛들: 가장 가까운 유닛을 맨 앞에, 그 유닛에 겹쳐 있는 유닛들을 뒤에 */
+  function unitsAt(h) {
+    if (!h || !G.run || h.kind !== 'field') return [];
+    const list = G.battle
+      ? G.battle.units.filter((bu) => bu.alive).map((bu) => ({ u: bu.ref, x: bu.x, y: bu.y }))
+      : G.run.units.filter((u) => u.x != null).map((u) => ({ u, x: u.x, y: u.y }));
+    let best = null, bd = 0.5;
+    for (const o of list) { const dd = Math.hypot(o.x - h.x, o.y - 0.1 - h.y); if (dd < bd) { bd = dd; best = o; } }
+    if (!best) return [];
+    return [best.u].concat(list.filter((o) => o !== best && Math.hypot(o.x - best.x, o.y - best.y) < STACK_R).map((o) => o.u));
+  }
+  /* 겹친 유닛 가운데 이미 골라 둔 유닛이 있으면 그 유닛을 잡는다 */
   function unitFromHit(h) {
     if (!h || !G.run) return null;
     if (h.kind === 'bench') return G.battle ? null : RD.benchAt(G.run, h.i);
-    if (h.kind !== 'field') return null;
-    if (G.battle) {
-      let best = null, bd = 0.5;
-      for (const bu of G.battle.units) { if (!bu.alive) continue; const dd = Math.hypot(bu.x - h.x, bu.y - 0.1 - h.y); if (dd < bd) { bd = dd; best = bu.ref; } }
-      return best;
-    }
-    return RD.unitNear(G.run, h.x, h.y + 0.1, 0.5);
+    const stack = unitsAt(h);
+    return stack.find((u) => u.id === G.selId) || stack[0] || null;
+  }
+  /* 유닛을 눌렀다: 고르고, 다시 누르면 겹쳐 있는 다음 유닛으로 넘어가고, 한 바퀴 돌면 선택을 푼다 */
+  function pickUnit(h, hit) {
+    const stack = unitsAt(h);
+    if (stack.indexOf(hit) < 0) stack.unshift(hit);
+    const sel = stack.find((u) => u.id === G.selId);
+    if (!sel) { G.selId = hit.id; G.cycle0 = hit.id; return; }
+    const units = G.run.units;
+    const ring = stack.slice().sort((a, z) => units.indexOf(a) - units.indexOf(z));
+    if (!ring.some((u) => u.id === G.cycle0)) G.cycle0 = sel.id;
+    const next = ring[(ring.indexOf(sel) + 1) % ring.length];
+    G.selId = next.id === G.cycle0 ? null : next.id;
   }
   function dragTarget(d, p) {
     const S = G.R.S;
@@ -700,8 +721,8 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     d.tx = p.x / S; d.ty = p.y / S + d.lift;
     if (d.over && d.over.kind === 'field') {
       d.tx = RD.clamp(d.tx, 0.3, RD.COLS - 0.3); d.ty = RD.clamp(d.ty, RD.FIELD_TOP, RD.ROWS - 0.3);
-      const other = RD.unitNear(G.run, d.tx, d.ty, 0.4);
-      d.ok = (other && other !== d.unit) || RD.canPlaceAt(G.run, d.tx, d.ty, d.unit).ok;
+      const full = !G.battle && d.unit.x == null && RD.placedCount(G.run) >= RD.capOf(G.run); // 지휘력이 꽉 찼으면 교대만 된다
+      d.ok = RD.canPlaceAt(G.run, d.tx, d.ty).ok && (!full || !!RD.swapTarget(G.run, d.unit, d.tx, d.ty));
     } else d.ok = false;
   }
   function bindCanvas(cv) {
@@ -805,7 +826,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
           if (dd < bd) { bd = dd; best = m; }
         }
       }
-      if (hitUnit) { G.selId = sel === hitUnit ? null : hitUnit.id; G.selMonster = null; }
+      if (hitUnit) { pickUnit(h, hitUnit); G.selMonster = null; }
       else if (best) { G.selMonster = best; G.selId = null; }
       else if (sel && sel.x != null && h.kind === 'field' && fy >= RD.FIELD_TOP) order(sel, fx, fy);
       else { G.selId = null; G.selMonster = null; }
@@ -831,7 +852,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     }
     G.selBarr = null; G.selTrap = null;
     if (u) {
-      G.selId = sel === u ? null : u.id;
+      pickUnit(h, u);
     } else if (sel && h.kind === 'field' && fy >= RD.FIELD_TOP) {
       if (result(RD.moveUnit(run, sel, fx, fy))) snd('place');
     } else if (sel && h.kind === 'bench' && h.i < RD.BENCH) {

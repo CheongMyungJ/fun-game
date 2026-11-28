@@ -78,7 +78,7 @@
     return Math.min(T.maxCap, T.baseCap + run.capUps + (run.mapId === 'plains' ? 1 : 0) + (has(run, 'banner') ? 1 : 0));
   };
   RD.placedCount = (run) => run.units.reduce((n, u) => n + (u.x != null ? 1 : 0), 0);
-  RD.MIN_GAP = 0.62;      // 유닛 사이 최소 간격
+  RD.MIN_GAP = 0.62;      // 균형 측정 봇이 유닛을 벌려 놓는 간격 (플레이어는 겹쳐 놓아도 된다)
   RD.FIELD_TOP = 1.0;     // 이보다 위쪽은 적 진입 구역이라 배치할 수 없다
   /* (x, y) 근처에 배치된 유닛 */
   RD.unitNear = function (run, x, y, r) {
@@ -95,15 +95,16 @@
     for (let i = 0; i < RD.BENCH; i++) if (!RD.benchAt(run, i)) return i;
     return -1;
   };
-  /* 자유 배치: 지형 위 아무 지점이나, 다른 유닛과 최소 간격만 지키면 된다 */
-  RD.canPlaceAt = function (run, x, y, self) {
+  /* 자유 배치: 지형 위 아무 지점이나. 다른 유닛과 겹쳐 놓아도 된다 */
+  RD.canPlaceAt = function (run, x, y) {
     if (x < 0.3 || x > RD.COLS - 0.3 || y < RD.FIELD_TOP || y > RD.ROWS - 0.3) return fail('전장 밖에는 배치할 수 없습니다.');
     if (RD.nav.blockedAt(run.map, x, y)) return fail('지형에 막혀 배치할 수 없는 곳입니다.');
-    for (const u of run.units) {
-      if (u === self || u.x == null) continue;
-      if ((u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) < RD.MIN_GAP * RD.MIN_GAP) return fail('다른 유닛과 너무 가깝습니다.');
-    }
     return ok();
+  };
+  /* 대기석 유닛을 (x, y)에 내놓을 수 있는가. 지휘력이 꽉 찼으면 전장 유닛 위에 놓아 교대할 때만 된다 */
+  RD.swapTarget = function (run, u, x, y) {
+    if (u.x != null || RD.placedCount(run) < RD.capOf(run)) return null;
+    return RD.unitNear(run, x, y, 0.4);
   };
   RD.offerCost = function (run, o) {
     const price = RD.curseMods(run, run.wave).price;
@@ -214,17 +215,13 @@
 
   /* ───────── 배치 ───────── */
   RD.moveUnit = function (run, u, x, y) {
-    const other = RD.unitNear(run, x, y, 0.4);
-    if (other && other !== u) { // 자리 바꾸기
-      const ox = other.x, oy = other.y;
-      other.x = u.x; other.y = u.y; other.bench = u.bench;
-      u.x = ox; u.y = oy; u.bench = null;
-      return ok();
-    }
-    const chk = RD.canPlaceAt(run, x, y, u);
+    const chk = RD.canPlaceAt(run, x, y);
     if (!chk.ok) return chk;
     if (u.x == null && RD.placedCount(run) >= RD.capOf(run)) {
-      return fail('지휘력이 부족합니다. 상점에서 지휘력을 올리거나 다른 유닛을 빼세요.');
+      const other = RD.swapTarget(run, u, x, y); // 지휘력이 꽉 찼으면 놓은 자리의 유닛과 교대한다
+      if (!other) return fail('지휘력이 부족합니다. 상점에서 지휘력을 올리거나, 전장의 유닛 위에 놓아 교대하세요.');
+      x = other.x; y = other.y;
+      other.x = null; other.y = null; other.bench = u.bench;
     }
     u.x = x; u.y = y; u.bench = null;
     return ok();

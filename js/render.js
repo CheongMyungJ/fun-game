@@ -20,6 +20,7 @@
   function Renderer(canvas) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
     this.S = 0; this.dpr = 1; this.tcache = null;
+    this.barUp = new Map(); // 겹친 유닛의 체력 막대를 위로 밀어 올린 높이(칸)
   }
   RD.Renderer = Renderer;
   RD.BOARD_ROWS_TOTAL = TOTAL_H;
@@ -379,8 +380,9 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(0, -S, COLS * S, (ROWS + GATE_H) * S + S); ctx.clip();
     if (b) {
-      const list = [];
-      for (const u of b.units) list.push({ y: u.alive ? u.y : -99, u });
+      const list = [], live = b.units.filter((u) => u.alive);
+      this.barSlots(live);
+      for (const u of b.units) list.push({ y: u.alive ? frontY(u, live, v.selId) : -99, u });
       for (const m of b.monsters) if (m.alive && !m.flying) list.push({ y: m.y, m });
       for (const o of b.barrs) if (o.alive) list.push({ y: o.y + 0.2, o });
       for (const rt of b.routes) if (rt.tunnel) this.hole(rt.entry[0], rt.entry[1], v);
@@ -389,6 +391,7 @@
       this.zones(b, v);
       this.hazards(b, v, false);
       for (const e of list) { if (e.u) this.unit(e.u, v); else if (e.o) this.barricade(e.o, null); else if (e.t) this.trap(e.t, null, v); else this.monster(e.m, v); }
+      this.stackBadges(live);
       for (const m of b.monsters) if (m.alive && m.flying) this.monster(m, v);
       this.hazards(b, v, true);
       if (b.stasisT > 0) { ctx.fillStyle = 'rgba(150,200,255,' + Math.min(0.14, b.stasisT * 0.1) + ')'; ctx.fillRect(0, 0, COLS * S, ROWS * S); }
@@ -397,8 +400,8 @@
       this.effects(b, v);
       this.bossBar(b);
     } else {
-      const list = [];
-      for (const u of run.units) if (u.x != null && !(v.drag && v.drag.unit === u && v.drag.active)) list.push({ y: u.y, u });
+      const list = [], placed = run.units.filter((u) => u.x != null && !(v.drag && v.drag.unit === u && v.drag.active));
+      for (const u of placed) list.push({ y: frontY(u, placed, v.selId), u });
       for (const o of run.barricades) if (!(v.drag && v.drag.barr === o && v.drag.active)) list.push({ y: (o.gy + 1) * 0.5 + 0.2, o });
       for (const o of run.traps) {
         if (v.drag && v.drag.trap === o && v.drag.active) continue;
@@ -413,6 +416,7 @@
         } else if (e.t) this.trap(e.t, v.selTrap === e.t.id ? 'sel' : null, v);
         else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v); }
       }
+      this.stackBadges(placed);
       if (v.ghost) { // 놓을 자리 미리 보기
         if (v.ghost.trap) this.trap({ type: v.ghost.trap, x: v.ghost.x, y: v.ghost.y }, v.ghost.ok ? 'ok' : 'bad', v);
         else this.barricade(v.ghost, v.ghost.ok ? 'ok' : 'bad');
@@ -1167,6 +1171,54 @@
     ctx.restore();
   };
 
+  /* ───────── 겹쳐 놓은 유닛 ───────── */
+  /* 그리는 순서: 겹친 유닛 가운데 고른 유닛은 맨 앞에 온다 */
+  function frontY(u, all, selId) {
+    let y = u.y;
+    if (u.id !== selId) return y;
+    for (const o of all) if (o !== u && o.y >= y && Math.hypot(o.x - u.x, o.y - u.y) < 0.3) y = o.y + 0.001;
+    return y;
+  }
+  const barBase = (u) => u.y - (u.cls === 'mage' ? 0.72 : 0.6);
+  /* 체력 막대와 저지 수 글자가 포개지지 않게, 겹치는 것은 위로 차례로 올린다 */
+  Renderer.prototype.barSlots = function (units) {
+    const used = [];
+    this.barUp.clear();
+    for (const u of units) {
+      const bar = u.hp < u.st.maxHp * 0.999, load = u.st.block > 1 && u.load > 0;
+      if (!bar && !load) continue;
+      const up = load ? 0.18 : 0.015, dn = bar ? 0.08 : -0.02, base = barBase(u);
+      let top = base, moved = true, guard = 0;
+      while (moved && guard++ < 24) {
+        moved = false;
+        for (const o of used) {
+          if (Math.abs(o.x - u.x) >= 0.6 || top + dn <= o.lo || top - up >= o.hi) continue;
+          top = o.lo - dn - 0.012; moved = true;
+        }
+      }
+      used.push({ x: u.x, lo: top - up, hi: top + dn });
+      if (base - top > 1e-6) this.barUp.set(u, base - top);
+    }
+  };
+  /* 거의 같은 자리에 포개진 유닛에는 몇 명인지 적어 둔다 */
+  Renderer.prototype.stackBadges = function (units) {
+    const ctx = this.ctx, S = this.S, near = (a, z) => Math.hypot(a.x - z.x, a.y - z.y) < 0.14;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      let n = 1, lead = true;
+      for (let j = 0; j < units.length && lead; j++) {
+        if (j === i || !near(u, units[j])) continue;
+        if (j < i) lead = false; else n++;
+      }
+      if (!lead || n < 2) continue;
+      const bx = (u.x + 0.34) * S, by = (u.y + 0.2) * S, br = S * 0.13;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
+      ctx.fillStyle = 'rgba(18,20,31,0.92)'; ctx.fill(); ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = COL.ink; ctx.font = '700 ' + Math.round(br * 1.15) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('×' + n, bx, by + br * 0.06);
+    }
+  };
+
   /* ───────── 유닛 ───────── */
   Renderer.prototype.unit = function (u, v) {
     const ctx = this.ctx, S = this.S;
@@ -1224,7 +1276,7 @@
     }
     if (battle) {
       const ratio = u.hp / u.st.maxHp;
-      const top = py - S * (u.cls === 'mage' ? 0.72 : 0.6);
+      const top = (barBase(u) - (this.barUp.get(u) || 0)) * S;
       if (ratio < 0.999) this.bar(px, top, S * 0.62, S * 0.065, ratio, ratio > 0.5 ? COL.jade : ratio > 0.25 ? COL.gold : COL.ember);
       if (u.st.block > 1 && u.load > 0) {
         ctx.font = '700 ' + Math.round(S * 0.15) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

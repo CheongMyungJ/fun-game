@@ -826,7 +826,9 @@
     for (const u of b.units) u.load = 0;
     for (const m of b.monsters) if (m.alive && m.blocker) m.blocker.load += m.weight;
     if (b.enraged) return;
-    for (const u of b.units) {
+    // 겹쳐 선 유닛들이 같은 적을 노릴 때는 더 많이 붙잡을 수 있는 유닛(탱커)이 먼저 붙잡는다
+    const order = b.units.slice().sort((a, z) => z.st.block - a.st.block);
+    for (const u of order) {
       if (!u.alive || u.moving) continue;
       const st = u.st;
       let guard = 0;
@@ -1038,7 +1040,7 @@
     }
   }
 
-  /* 근접 유닛끼리 겹치지 않게 살짝 밀어낸다 */
+  /* 싸우다 뭉친 근접 유닛을 살짝 밀어낸다. 플레이어가 겹쳐 놓은 유닛은 놓은 간격까지 붙어 있어도 된다 */
   function separate(b) {
     const us = b.units;
     for (let i = 0; i < us.length; i++) {
@@ -1051,7 +1053,9 @@
         if (!ma && !mc) continue;
         const dx = c.x - a.x, dy = c.y - a.y, dd = Math.sqrt(dx * dx + dy * dy);
         if (dd >= 0.5) continue;
-        const push = 0.5 - dd, ux = dd > 1e-3 ? dx / dd : 1, uy = dd > 1e-3 ? dy / dd : 0;
+        const qx = c.px - a.px, qy = c.py - a.py, lim = Math.min(0.5, Math.sqrt(qx * qx + qy * qy));
+        if (dd >= lim - 1e-4) continue;
+        const push = lim - dd, ux = dd > 1e-3 ? dx / dd : 1, uy = dd > 1e-3 ? dy / dd : 0;
         const fa = ma ? (mc ? 0.5 : 1) : 0, fc = mc ? (ma ? 0.5 : 1) : 0;
         a.x -= ux * push * fa; a.y -= uy * push * fa;
         c.x += ux * push * fc; c.y += uy * push * fc;
@@ -1102,17 +1106,9 @@
    * 유닛의 자리(post)를 바꾼다. 유닛은 걸어서 이동하며 그동안 공격하지 않는다. */
   RD.orderMove = function (b, u, x, y) {
     if (!u.alive) return { ok: false, msg: '쓰러진 유닛은 움직일 수 없습니다.' };
-    const setPost = (v, nx, ny) => {
-      v.px = nx; v.py = ny; v.ref.x = nx; v.ref.y = ny; v.nav = null; v.aggro = null;
-      if (v.alive) v.moving = true; else { v.x = nx; v.y = ny; }
-    };
-    const other = b.units.find((v) => v !== u && Math.hypot(v.px - x, v.py - y) < 0.4);
-    if (other) { const ox = other.px, oy = other.py; setPost(other, u.px, u.py); setPost(u, ox, oy); }
-    else {
-      const chk = RD.canPlaceAt(b.run, x, y, u.ref);
-      if (!chk.ok) return chk;
-      setPost(u, x, y);
-    }
+    const chk = RD.canPlaceAt(b.run, x, y); // 다른 유닛이 서 있는 자리로도 갈 수 있다
+    if (!chk.ok) return chk;
+    u.px = x; u.py = y; u.ref.x = x; u.ref.y = y; u.nav = null; u.aggro = null; u.moving = true;
     b.dirty = true;
     return { ok: true };
   };

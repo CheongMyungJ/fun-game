@@ -46,6 +46,12 @@ function routeThreat(run) {
   }
   return th;
 }
+/* 봇은 유닛을 겹쳐 놓지 않는다: 놓을 수 있는 자리이면서 다른 유닛과 MIN_GAP 이상 떨어진 곳 */
+function spaced(run, x, y, self) {
+  if (!RD.canPlaceAt(run, x, y).ok) return false;
+  return run.units.every((o) => o === self || o.x == null || Math.hypot(o.x - x, o.y - y) >= RD.MIN_GAP);
+}
+
 /* 길(꺾은선)을 0.3칸 간격의 점열로 */
 function dense(rt) {
   if (rt._d) return rt._d;
@@ -344,13 +350,13 @@ function arrangeBall(run) {
     for (const [back, lats] of rows[u.cls]) {
       for (const lat of lats) {
         const x = P[0] + dx * back + nx * lat, y = P[1] + dy * back + ny * lat;
-        if (RD.canPlaceAt(run, x, y, u).ok) { u.x = x; u.y = y; done = true; break; }
+        if (spaced(run, x, y, u)) { u.x = x; u.y = y; done = true; break; }
       }
       if (done) break;
     }
     if (!done) { // 자리가 없으면 길목에서 가장 가까운 빈 곳
       let bc = null, bd = Infinity;
-      for (const c of cands) { const d = Math.hypot(c.x - P[0] - dx, c.y - P[1] - dy); if (d < bd && RD.canPlaceAt(run, c.x, c.y, u).ok) { bd = d; bc = c; } }
+      for (const c of cands) { const d = Math.hypot(c.x - P[0] - dx, c.y - P[1] - dy); if (d < bd && spaced(run, c.x, c.y, u)) { bd = d; bc = c; } }
       if (bc) { u.x = bc.x; u.y = bc.y; }
     }
   }
@@ -369,7 +375,7 @@ function arrangeNaive(run) {
     for (const s of spots) {
       // 지형에 막혀 있으면 가장 가까운 빈 자리로
       let bc = null, bd = Infinity;
-      for (const c of cands) { const d = Math.hypot(c.x - s[0], c.y - s[1]); if (d < bd && d < 0.8 && RD.canPlaceAt(run, c.x, c.y, u).ok) { bd = d; bc = c; } }
+      for (const c of cands) { const d = Math.hypot(c.x - s[0], c.y - s[1]); if (d < bd && d < 0.8 && spaced(run, c.x, c.y, u)) { bd = d; bc = c; } }
       if (bc) { u.x = bc.x; u.y = bc.y; u.bench = null; break; }
     }
   }
@@ -425,7 +431,7 @@ function botDodge(b) {
     const base = Math.atan2(dy, dx);
     for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
       const tx = h.x + Math.cos(base + da) * (h.r + 0.35), ty = h.y + Math.sin(base + da) * (h.r + 0.35);
-      if (!RD.canPlaceAt(run, tx, ty, u.ref).ok) continue;
+      if (!spaced(run, tx, ty, u.ref)) continue;
       if (b.hazards.some((z) => z !== h && Math.hypot(z.x - tx, z.y - ty) <= z.r + 0.1)) continue;
       const home = { x: u.px, y: u.py };
       if (RD.orderMove(b, u, tx, ty).ok) { u._home = home; break; }
@@ -450,7 +456,7 @@ function botSortie(b) {
     if (!best) continue;
     for (const [ox, oy] of [[0, 0.6], [0.6, 0], [-0.6, 0], [0, -0.6], [0.5, 0.5], [-0.5, 0.5]]) {
       const tx = RD.clamp(m.x + ox, 0.4, RD.COLS - 0.4), ty = RD.clamp(m.y + oy, RD.FIELD_TOP, RD.ROWS - 0.4);
-      if (!RD.canPlaceAt(b.run, tx, ty, best.ref).ok) continue;
+      if (!spaced(b.run, tx, ty, best.ref)) continue;
       const home = { x: best.px, y: best.py };
       if (RD.orderMove(b, best, tx, ty).ok) { best._sHome = home; best._sortie = m; }
       break;
@@ -527,7 +533,7 @@ function arrangeOracle(run, iters) {
     } else {
       for (let k = 0; k < 20; k++) {
         const c = cands[Math.floor(Math.random() * cands.length)];
-        if (!RD.canPlaceAt(run, c.x, c.y, u).ok) continue;
+        if (!spaced(run, c.x, c.y, u)) continue;
         u.x = c.x; u.y = c.y; break;
       }
     }
