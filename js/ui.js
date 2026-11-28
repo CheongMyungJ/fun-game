@@ -13,7 +13,9 @@
     sheetOpen: true, toastTimer: 0,
     selBarr: null, selTrap: null, placing: null, ghost: null,   // placing: null | 'barr' | 함정 종류
     casting: null, aim: null, pact: null, modalLock: false,     // casting: 조준 중인 지휘관 스킬
+    diff: RD.DEFAULT_DIFF,
   };
+  try { const d = localStorage.getItem('rd_diff'); if (RD.DIFFS[d]) G.diff = d; } catch (e) { /* 저장소를 못 쓰면 기본 난이도 */ }
   const snd = (name) => { if (RD.sfx) RD.sfx.play(name); };
   const eul = (w) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'); // 받침에 따라 을/를
   const cdText = (d) => (d.cd === 1 ? '웨이브마다 1회' : d.cd + '웨이브마다 1회');
@@ -45,6 +47,7 @@
     <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 스무 번의 공격을 막아내세요.</p>
   </header>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
+  <div class="diff-row"><span class="diff-label">난이도</span><div class="diffs" id="diffs" role="group" aria-label="난이도"></div><p class="diff-desc" id="diff-desc"></p></div>
   <footer class="setup-foot">
     <p id="setup-info" class="setup-info">룰렛을 돌려 이번 판의 조건을 받으세요.</p>
     <div class="setup-btns">
@@ -159,6 +162,8 @@
   }
 
   function refreshSetup() {
+    $('#diffs').innerHTML = Object.keys(RD.DIFFS).map((id) => `<button class="diff ${G.diff === id ? 'on' : ''}" data-act="diff" data-id="${id}" aria-pressed="${G.diff === id}">${RD.DIFFS[id].icon} ${RD.DIFFS[id].name}</button>`).join('');
+    $('#diff-desc').textContent = RD.DIFFS[G.diff].desc;
     $('#btn-spin').hidden = G.spun;
     $('#btn-go').hidden = !G.spun;
     $('#btn-go').disabled = G.spinning;
@@ -194,6 +199,7 @@
   function startRun() {
     if (!G.spun || G.spinning) return;
     const seed = (Math.random() * 0xffffffff) >>> 0;
+    G.setup.diff = G.diff;
     G.run = RD.newRun(G.setup, seed);
     G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = !isPhone();
     G.selBarr = null; G.selTrap = null; G.placing = null; G.ghost = null; G.casting = null; G.aim = null;
@@ -255,6 +261,7 @@
 <ul class="cond-list">${skills}</ul>
 <h3>이번 판의 조건</h3>
 <ul class="cond-list">
+  <li><span class="c-icon">${RD.DIFFS[run.diffId].icon}</span><div><b>난이도: ${RD.DIFFS[run.diffId].name}</b> ${RD.DIFFS[run.diffId].desc}</div></li>
   <li><span class="c-icon">${legion.icon}</span><div><b>${legion.name}</b> ${legion.desc}<br>${bosses}</div></li>
   <li><span class="c-icon">${map.icon}</span><div><b>${map.name}</b> ${map.desc}</div></li>
   ${relics}
@@ -290,7 +297,7 @@
 <div class="services">
   <button class="service wide" data-act="buyBarr" ${RD.barrCost(run) == null || run.gold < RD.barrCost(run) ? 'disabled' : ''}><span>🚧 바리케이드 +1</span><small>길을 막아 적을 돌아가게 한다 · 보유 ${RD.barrOwned(run)}/${RD.TUNE.barrMax}${run.barrStock ? ' · 설치 대기 ' + run.barrStock : ''}</small><em>${RD.barrCost(run) == null ? '—' : gold(RD.barrCost(run))}</em></button>
   <button class="service" data-act="cap" ${capCost == null || run.gold < capCost ? 'disabled' : ''}><span>🚩 지휘력 +1</span><small>배치 한도 ${cap}${capCost == null ? ' (최대)' : ' → ' + (cap + 1)}</small><em>${capCost == null ? '—' : gold(capCost)}</em></button>
-  <button class="service" data-act="repair" ${canRepair ? '' : 'disabled'}><span>🏰 성벽 수리 +${RD.TUNE.repairAmount}</span><small>${run.repaired ? '이번 웨이브에 이미 수리함' : '웨이브마다 1회'}</small><em>${gold(RD.TUNE.repairCost)}</em></button>
+  <button class="service" data-act="repair" ${canRepair ? '' : 'disabled'}><span>🏰 성벽 수리 +${RD.repairAmount(run)}</span><small>${run.repaired ? '이번 웨이브에 이미 수리함' : '웨이브마다 1회'}</small><em>${gold(RD.TUNE.repairCost)}</em></button>
 </div>
 <h3>함정 <span class="count">${Math.min(RD.trapsOwned(run), 99)}/${RD.TUNE.trapMax}</span></h3>
 <div class="services traps">${traps}</div>
@@ -333,7 +340,7 @@
     if (barr) {
       return `<div class="unit-head"><span class="u-icon barr">🚧</span><div><b>바리케이드</b><small>설치물</small></div></div>
 <p class="desc">적이 지나갈 수 없어 돌아가야 합니다. 끌어서 옮길 수 있고, 길을 완전히 막는 자리에는 놓을 수 없습니다.</p>
-<p class="hint">공성추와 일부 보스는 돌아가지 않고 부수며 지나갑니다. 부서져도 다음 웨이브에 다시 세워집니다.</p>
+<p class="hint">돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적은 돌아가지 않고 바리케이드를 부수며 지나갑니다(붉은 느낌표로 표시). 공성추와 일부 보스는 언제나 부숩니다. 부서져도 다음 웨이브에 다시 세워집니다.</p>
 <div class="unit-actions"><button class="btn" data-act="barrPickup">거두기</button><button class="btn" data-act="barrSell">판매 +${gold(RD.barrSellValue(run))}</button></div>`;
     }
     const trap = !b && run.traps.find((o) => o.id === G.selTrap);
@@ -470,7 +477,7 @@ ${synergyHtml()}`;
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
   <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
-  <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 공성추와 일부 보스는 부수고 지나갑니다.</li>
+  <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적이 돌아가는 대신 부수고 지나갑니다. 공성추와 일부 보스는 언제나 부숩니다.</li>
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES[0]}웨이브의 중간 보스는 닿아도 성벽 −${RD.TUNE.boss[RD.BOSS_WAVES[0]].gate}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
   <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. 5·15웨이브에는 정예, 10·20웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩 겹치기도 합니다.</li>
   <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
@@ -496,7 +503,7 @@ ${synergyHtml()}`;
 
   function endModal(res) {
     const run = G.run, s = run.stats;
-    const cond = [RD.SQUADS[run.squad], RD.RELICS[run.setup.relic], RD.MAPS[run.mapId], RD.LEGIONS[run.legion]].map((d) => `<span class="tag">${d.icon} ${d.name}</span>`).join('');
+    const cond = [RD.DIFFS[run.diffId], RD.SQUADS[run.squad], RD.RELICS[run.setup.relic], RD.MAPS[run.mapId], RD.LEGIONS[run.legion]].map((d) => `<span class="tag">${d.icon} ${d.name}</span>`).join('');
     let rec = null;
     try {
       rec = JSON.parse(localStorage.getItem('rd_record') || '{"plays":0,"wins":0,"best":0}');
@@ -612,6 +619,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'again': toSetup(); break;
       case 'tab': G.sheetOpen = !(isPhone() && G.sheetOpen && G.tab === el.dataset.tab); G.tab = el.dataset.tab; snd('click'); refresh(); break;
       case 'sound': if (RD.sfx) RD.sfx.toggle(); refresh(); break;
+      case 'diff': G.diff = el.dataset.id; try { localStorage.setItem('rd_diff', G.diff); } catch (err) { /* 무시 */ } snd('click'); refreshSetup(); break;
       case 'skill': useSkill(el.dataset.id); break;
       case 'pactAccept': resolvePact(true); break;
       case 'pactDecline': resolvePact(false); break;
@@ -752,7 +760,8 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       if (d && (d.barr || d.trap)) {
         const g = G.ghost; G.ghost = null;
         if (d.active) {
-          if (g && result(d.barr ? RD.moveBarricade(G.run, d.barr, g.x, g.y) : RD.moveTrap(G.run, d.trap, g.x, g.y))) snd('place');
+          const r = g ? (d.barr ? RD.moveBarricade(G.run, d.barr, g.x, g.y) : RD.moveTrap(G.run, d.trap, g.x, g.y)) : null;
+          if (r && result(r)) { snd('place'); if (r.warn) toast(r.warn, 4600); }
           refresh();
         } else tap(G.R.hit(p.x, p.y), null);
       } else if (d && d.active) {
@@ -799,7 +808,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     if (G.placing && h.kind === 'field') { // 바리케이드·함정 설치
       const type = G.placing;
       const r = type === 'barr' ? RD.placeBarricade(run, h.x, h.y) : RD.placeTrap(run, type, RD.clamp(h.x, 0.3, RD.COLS - 0.3), RD.clamp(h.y, RD.FIELD_TOP, RD.ROWS - 0.3));
-      if (result(r)) snd('place');
+      if (result(r)) { snd('place'); if (r.warn) toast(r.warn, 4600); }
       if ((type === 'barr' ? run.barrStock : run.trapStock[type]) <= 0) G.placing = null;
       G.ghost = null;
       refresh(); return;

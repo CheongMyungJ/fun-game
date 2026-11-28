@@ -22,7 +22,6 @@
     maxCap: 10,
     capCost: (n) => 50 + 30 * n,       // n = 이미 구매한 횟수
     repairCost: 30,
-    repairAmount: 5,
     rerollCost: (n) => 10 + 5 * n,     // n = 이번 준비 단계에서 새로고침한 횟수
     sellRatio: 0.6,
     relicCost: (n) => 100 + 25 * n,    // n = 상점에서 이미 산 유물 수
@@ -44,12 +43,22 @@
     barrMax: 4,                        // 가질 수 있는 바리케이드 수
     barrCost: (n) => 30 + 10 * n,      // n = 이미 가진 수
     barrHp: 260,
+    barrDetour: 3,                     // 바리케이드 때문에 이보다 멀리(칸) 돌아가야 하면 적이 부수고 지나간다
     trapMax: 6,                        // 가질 수 있는 함정 수(종류 합계)
     skillMax: 3,                       // 지휘관 스킬 칸
     skillCost: 130,                    // 상점의 전술서 가격
     /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
     boss: { 10: { hp: 0.3, atk: 0.65, armor: 0.5, gate: 10 }, 20: { hp: 1.0, atk: 1.0, armor: 1.0, gate: 999 } },
   };
+  /* ───────── 난이도 ─────────
+   * hp·atk: 적 능력치 배율, count: 적 수 배율, repair: 성벽 수리량 */
+  RD.DIFFS = {
+    normal: { name: '보통', icon: '🌱', hp: 1, atk: 1, count: 1, repair: 5, desc: '기준 난이도. 성벽 수리 +5.' },
+    hard: { name: '어려움', icon: '🔥', hp: 1.2, atk: 1.12, count: 1.08, repair: 4, desc: '적 체력 +20%, 공격력 +12%, 수 +8%. 성벽 수리 +4.' },
+    nightmare: { name: '악몽', icon: '💀', hp: 1.38, atk: 1.22, count: 1.15, repair: 3, desc: '적 체력 +38%, 공격력 +22%, 수 +15%. 성벽 수리 +3.' },
+  };
+  RD.DEFAULT_DIFF = 'hard';
+
   /* 웨이브 w에서 몬스터 능력치에 곱해지는 배율 */
   RD.waveScale = function (w) {
     const T = RD.TUNE;
@@ -309,11 +318,11 @@
   /* ───────── 함정 ─────────
    * 바리케이드와 달리 길을 막지 않는다. 지상 적에게만 통한다. 피해는 적 체력과 같은 비율로 웨이브마다 오른다. */
   RD.TRAPS = {
-    spike: { name: '가시 덫', cost: 35, radius: 0.5, dps: 16,
+    spike: { name: '가시 덫', cost: 35, radius: 0.5, dps: 13,
       desc: '밟고 있는 지상 적에게 계속 피해를 준다(방어 무시). 느려진 적일수록 오래 밟는다.' },
-    oil: { name: '기름 웅덩이', cost: 35, radius: 0.85, slow: 0.4, burnDps: 26, burnDur: 4,
+    oil: { name: '기름 웅덩이', cost: 35, radius: 0.85, slow: 0.4, burnDps: 22, burnDur: 4,
       desc: '지상 적의 이동·공격 속도 −40%. 불(화염술사, 폭발, 낙뢰)이 닿으면 4초 동안 타오르고 그 웨이브에는 사라진다.' },
-    keg: { name: '폭약통', cost: 45, trigger: 0.5, radius: 1.3, dmg: 170,
+    keg: { name: '폭약통', cost: 45, trigger: 0.5, radius: 1.3, dmg: 140,
       desc: '지상 적이 닿으면 터져 1.3칸의 적에게 큰 피해를 준다. 근처 기름과 폭약통에 불을 옮긴다. 웨이브마다 다시 채워진다.' },
   };
 

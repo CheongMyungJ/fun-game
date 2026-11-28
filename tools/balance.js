@@ -21,12 +21,13 @@ if (process.env.BOUNTY) RD.TUNE.bounty = +process.env.BOUNTY;
 if (process.env.WHP) RD.TUNE.waveHp = +process.env.WHP;
 if (process.env.WATK) RD.TUNE.waveAtk = +process.env.WATK;
 if (process.env.GATE) RD.TUNE.gateHp = +process.env.GATE;
-if (process.env.REPAIR) RD.TUNE.repairAmount = +process.env.REPAIR;
+if (process.env.DHP) { const [a, b, c] = process.env.DHP.split(',').map(Number); for (const k of Object.keys(RD.DIFFS)) Object.assign(RD.DIFFS[k], { hp: a, atk: b, count: c }); } // DHP=체력,공격,수 배율을 직접 지정
 if (process.env.WB) { const [a, b, c] = process.env.WB.split(',').map(Number); RD.TUNE.waveBudget = (w) => a + b * w + c * w * w; } // WB=a,b,c
 if (process.env.CB) { const [a, b] = process.env.CB.split(',').map(Number); RD.TUNE.clearBonus = (w) => a + b * w; }         // CB=a,b
 if (process.env.BUDGET) { const f = RD.TUNE.waveBudget, k = +process.env.BUDGET; RD.TUNE.waveBudget = (w) => f(w) * k; }
 const NOSKILL = !!process.env.NOSKILL; // 지휘관 스킬을 쓰지 않는 봇
 const NODODGE = !!process.env.NODODGE; // 예고 공격을 피하지 않는 봇
+const TRAPS = !!process.env.TRAPS;     // 함정을 사서 까는 봇
 const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
 const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
 let enrages = 0, battles = 0, battleTime = 0;
@@ -202,7 +203,7 @@ function shopSmart(run) {
     }
     const capCost = RD.capCost(run);
     // 성벽이 꽤 깎였으면 수리부터 (웨이브마다 한 번)
-    if (!run.repaired && run.gateHp <= run.gateMax - RD.TUNE.repairAmount && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
+    if (!run.repaired && run.gateHp <= run.gateMax - RD.repairAmount(run) && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
     if (best >= 0 && bestScore >= 4) { RD.buy(run, best); continue; }
     if (n > cap && capCost != null && capCost <= run.gold) { RD.buyCap(run); continue; }
     if (upU && (n >= cap || run.gold >= upCost + 40)) { RD.upgrade(run, upU, upU.lv === 2 ? specFor(run, upU) : null); continue; }
@@ -237,6 +238,34 @@ function arrangeNaive(run) {
       let bc = null, bd = Infinity;
       for (const c of cands) { const d = Math.hypot(c.x - s[0], c.y - s[1]); if (d < bd && d < 0.8 && RD.canPlaceAt(run, c.x, c.y, u).ok) { bd = d; bc = c; } }
       if (bc) { u.x = bc.x; u.y = bc.y; u.bench = null; break; }
+    }
+  }
+}
+
+/* 봇의 함정 사용(TRAPS=1): 유닛을 다 산 뒤 남는 돈으로 함정을 사고, 매 웨이브 위협이 큰 길 위에 다시 깐다.
+ * 여러 길이 겹치는 지점을 먼저 고른다. */
+function buyTraps(run) { // 3웨이브부터 웨이브마다 하나씩, 유닛보다 먼저 산다
+  const order = ['spike', 'keg', 'oil', 'spike', 'keg', 'spike'];
+  const type = order[RD.trapsOwned(run) % order.length], c = RD.trapCost(run, type);
+  if (c != null && run.gold >= c && run.wave >= 3) RD.buyTrap(run, type);
+}
+function botTraps(run) {
+  for (const o of run.traps.slice()) RD.pickupTrap(run, o);
+  const routes = run.next.routes, th = routeThreat(run);
+  const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && th[i] > 0).sort((a, b) => th[b] - th[a]);
+  if (!ground.length) return;
+  const pts = [];
+  for (const i of ground) for (const p of dense(routes[i])) {
+    if (p[1] < 1.6 || p[1] > RD.ROWS - 0.8) continue;
+    let sc = th[i];
+    for (const j of ground) if (j !== i && distToRoute(p[0], p[1], routes[j]) < 0.5) sc += th[j];
+    pts.push({ x: p[0], y: p[1], sc: sc - Math.abs(p[1] - 5) * 0.5 });
+  }
+  pts.sort((a, b) => b.sc - a.sc);
+  for (const type of ['keg', 'spike', 'oil']) {
+    for (const p of pts) {
+      if (run.trapStock[type] <= 0) break;
+      RD.placeTrap(run, type, p.x, p.y);
     }
   }
 }
@@ -352,10 +381,12 @@ function arrangeOracle(run, iters) {
 function playOne(seed) {
   const rng = RD.makeRng(seed);
   const setup = RD.rollSetup(rng);
+  if (process.env.DIFF) setup.diff = process.env.DIFF; // DIFF=normal|hard|nightmare
   const run = RD.newRun(setup, seed);
   while (!run.over) {
-    if (BOT === 'smart') { shopSmart(run); arrange(run); }
-    else if (BOT === 'oracle') { shopSmart(run); arrangeOracle(run, +(process.env.ITERS || 40)); }
+    if (TRAPS && BOT !== 'naive') buyTraps(run);
+    if (BOT === 'smart') { shopSmart(run); if (TRAPS) botTraps(run); arrange(run); }
+    else if (BOT === 'oracle') { shopSmart(run); if (TRAPS) botTraps(run); arrangeOracle(run, +(process.env.ITERS || 40)); }
     else if (BOT === 'wall') { shopSmart(run); for (const u of run.units) { u.x = null; u.y = null; u.bench = null; } arrangeNaive(run); let bi = 0; for (const u of run.units) if (u.x == null) u.bench = bi++; }
     else { shopNaive(run); arrangeNaive(run); }
     {

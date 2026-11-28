@@ -405,8 +405,11 @@
       }
       list.sort((a, z) => a.y - z.y);
       for (const e of list) {
-        if (e.o) this.barricade({ x: (e.o.gx + 1) * 0.5, y: (e.o.gy + 1) * 0.5 }, v.selBarr === e.o.id ? 'sel' : null);
-        else if (e.t) this.trap(e.t, v.selTrap === e.t.id ? 'sel' : null, v);
+        if (e.o) { // 적이 부수고 지나갈 바리케이드에는 경고를 띄운다
+          const cx = (e.o.gx + 1) * 0.5, cy = (e.o.gy + 1) * 0.5;
+          const warn = run.next.routes.some((rt) => rt.breach && pathNear(rt.pts, cx, cy, 0.62));
+          this.barricade({ x: cx, y: cy, warn }, v.selBarr === e.o.id ? 'sel' : null);
+        } else if (e.t) this.trap(e.t, v.selTrap === e.t.id ? 'sel' : null, v);
         else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v); }
       }
       if (v.ghost) { // 놓을 자리 미리 보기
@@ -914,7 +917,21 @@
     if (o.hit > 0) { ctx.globalAlpha = Math.min(0.5, o.hit * 4); ctx.fillStyle = '#fff'; rr(ctx, x - S * 0.46, y - S * 0.36, S * 0.92, S * 0.74, S * 0.1); ctx.fill(); }
     ctx.restore();
     if (o.maxHp && o.hp < o.maxHp) this.bar(x, y - S * 0.52, S * 0.7, S * 0.06, o.hp / o.maxHp, '#d8a24a');
+    if (o.warn) { // 길을 너무 멀리 돌려 적이 부수고 지나갈 자리
+      const by = y - S * 0.62;
+      ctx.beginPath(); ctx.arc(x, by, S * 0.15, 0, TAU); ctx.fillStyle = COL.ember; ctx.fill(); ctx.strokeStyle = COL.line; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.font = '900 ' + Math.round(S * 0.22) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText('!', x, by + 1);
+    }
   };
+  /* 꺾은선 pts가 (x, y)에서 r 안쪽을 지나는가 */
+  function pathNear(pts, x, y, r) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i][0], ay = pts[i][1], dx = pts[i + 1][0] - ax, dy = pts[i + 1][1] - ay, L = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+      if ((ax + dx * t - x) * (ax + dx * t - x) + (ay + dy * t - y) * (ay + dy * t - y) <= r * r) return true;
+    }
+    return false;
+  }
 
   Renderer.prototype.bench = function (v) {
     const ctx = this.ctx, S = this.S, y = BENCH_Y * S;

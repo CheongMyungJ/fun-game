@@ -186,8 +186,8 @@
     let armor = Math.round((d.armor || 0) * (B ? B.armor : 1));
     for (const A of As) { hp *= A.hp || 1; pow *= A.atk || 1; armor += A.armor || 0; }
     if (o.elite) { hp *= T.eliteHp; pow *= 1.5; }
-    const cm = RD.curseMods(run, w);
-    hp *= cm.hp; pow *= cm.atk;
+    const cm = RD.curseMods(run, w), D = RD.DIFFS[run.diffId] || RD.DIFFS.normal;
+    hp *= cm.hp * D.hp; pow *= cm.atk * D.atk;
     return { hp, pow, atk: d.atk * pow, armor, gate: B ? B.gate : d.gate };
   };
 
@@ -325,6 +325,15 @@
     fx(b, { k: 'puff', x: u.x, y: u.y, s: 1.2, d: 0.5 });
   }
 
+  /* 바리케이드 때문에 (x, y)에서 성문까지 얼마나 더 돌아가야 하는가(칸) */
+  RD.detourAt = function (map, x, y) {
+    const c = RD.nav.cellOf(RD.clamp(x, 0.01, W - 0.01), RD.clamp(y, 0.01, H - 0.01));
+    if (c < 0 || !map.goalBase || !isFinite(map.goalBase[c])) return 0;
+    return isFinite(map.goal[c]) ? map.goal[c] - map.goalBase[c] : 99;
+  };
+  /* 그 자리에서 출발하는 지상 적이 돌아가는 대신 바리케이드를 부수는가 */
+  RD.breachAt = (map, x, y) => RD.detourAt(map, x, y) > T.barrDetour;
+
   /* ───────── 길찾기와 걷기 ─────────
    * 몬스터는 지금 위치에서 성문까지의 최적 경로를 받아 따라간다. 붙잡혔다 풀려나면 그 자리에서 다시 구한다. */
   function setPath(b, m) {
@@ -333,7 +342,8 @@
       m.path = [[m.x, m.y], [end[0] + m.ox, end[1]]]; m.pi = 1;
       return;
     }
-    const base = !!m.def.siege; // 공성형은 바리케이드를 무시하고 길을 잡는다(부수며 지나간다)
+    // 공성형, 그리고 우회로가 너무 긴 적은 바리케이드를 무시하고 길을 잡는다(부수며 지나간다)
+    const base = m.breach = !!m.def.siege || (b.barrs.length > 0 && RD.breachAt(b.map, m.x, m.y));
     m.path = RD.nav.routeToGoal(b.map, m.x, m.y, b.rng, base);
     m.pi = 0;
     while (m.pi < m.path.length - 2 && RD.nav.los(b.map, m.x, m.y, m.path[m.pi + 1][0], m.path[m.pi + 1][1], 0.14, base)) m.pi++;
@@ -611,9 +621,12 @@
       }
       return;
     }
-    if (d.siege) {
+    if (m.breach) {
       const o = barricadeAhead(b, m);
-      if (o) { if (m.cd <= 0) { m.cd = d.interval; m.anim = 0.18; hitBarricade(b, o, Math.max(m.atk, 14) * 2.5); } return; }
+      if (o) { // 공성형은 큰 피해로, 나머지는 여럿이 달라붙어 몇 초 만에 부순다
+        if (m.cd <= 0) { m.cd = d.interval; m.anim = 0.18; hitBarricade(b, o, d.siege ? Math.max(m.atk, 14) * 2.5 : Math.max(m.atk * 1.5, o.maxHp * 0.1)); }
+        return;
+      }
     }
     advance(b, m, m.spd * moveMul * (shot ? 0.35 : 1) * dt);
   }

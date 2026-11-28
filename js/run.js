@@ -40,7 +40,7 @@
       shop: { offers: [], rerolls: 0 }, repaired: false,
       next: null, phase: 'prep', over: false, won: false,
       stats: { kills: 0, leaks: 0, earned: squad.gold },
-      diff: 1,
+      diffId: RD.DIFFS[setup.diff] ? setup.diff : RD.DEFAULT_DIFF,
     };
     if (has(run, 'masonry')) run.gateMax += 6;
     run.gateHp = run.gateMax;
@@ -184,12 +184,13 @@
     run.gold -= cost; run.capUps++;
     return ok();
   };
+  RD.repairAmount = (run) => RD.DIFFS[run.diffId].repair;
   RD.repair = function (run) {
     if (run.repaired) return fail('성문 수리는 웨이브마다 한 번만 가능합니다.');
     if (run.gateHp >= run.gateMax) return fail('성문이 멀쩡합니다.');
     if (run.gold < T.repairCost) return fail('골드가 부족합니다.');
     run.gold -= T.repairCost; run.repaired = true;
-    run.gateHp = Math.min(run.gateMax, run.gateHp + T.repairAmount);
+    run.gateHp = Math.min(run.gateMax, run.gateHp + RD.repairAmount(run));
     return ok();
   };
 
@@ -254,7 +255,7 @@
     if (!isBoss && !isElite && w >= 11 && rng() < (w >= 16 ? 0.75 : 0.4)) nElite = 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
     const ownElite = nElite; // 계약으로 늘어난 정예는 물량을 줄여 주지 않는다
     if (!isBoss) nElite += cm.elite;
-    let budget = T.waveBudget(w) * run.diff;
+    let budget = T.waveBudget(w) * RD.DIFFS[run.diffId].count;
     // 변이: 후반으로 갈수록 자주 붙고, 13웨이브부터는 두 가지가 겹치기도 한다
     const affixes = [];
     const affixP = w >= 16 ? 0.85 : w >= 11 ? 0.65 : w >= 3 ? 0.42 : 0;
@@ -277,7 +278,7 @@
     else if (w <= 10) nR = 2 + (rng() < 0.3 ? 1 : 0);
     else nR = 2 + (rng() < 0.65 ? 1 : 0);
     nR = Math.min(nR, map.entrances.length);
-    const routes = RD.shuffle(rng, map.entrances).slice(0, nR).map((e) => ({ pts: RD.nav.routeToGoal(map, e.x, e.y, null), air: false, entry: [e.x, e.y], info: [] }));
+    const routes = RD.shuffle(rng, map.entrances).slice(0, nR).map((e) => { const breach = RD.breachAt(map, e.x, e.y); return { pts: RD.nav.routeToGoal(map, e.x, e.y, null, breach), breach, air: false, entry: [e.x, e.y], info: [] }; });
     const airRoute = () => {
       const e = RD.pick(rng, map.entrances), ex = RD.clamp(e.x, 0.6, RD.COLS - 0.6);
       const gx = RD.nav.gateX(map, ex + (rng() - 0.5) * 3);
@@ -369,7 +370,11 @@
   }
   RD.refreshRoutes = function (run) {
     if (!run.next) return;
-    for (const rt of run.next.routes) if (!rt.air) rt.pts = RD.nav.routeToGoal(run.map, rt.entry[0], rt.entry[1], null);
+    for (const rt of run.next.routes) {
+      if (rt.air) continue;
+      rt.breach = RD.breachAt(run.map, rt.entry[0], rt.entry[1]); // 너무 멀리 돌리면 적이 부수고 직진한다
+      rt.pts = RD.nav.routeToGoal(run.map, rt.entry[0], rt.entry[1], null, rt.breach);
+    }
   };
   /* 전투에서 부서진 것을 되살리고, 지형·길 정보를 현재 목록에 맞춘다 */
   RD.syncBarricades = function (run) { applyBarrs(run, run.barricades); RD.refreshRoutes(run); };
@@ -390,6 +395,7 @@
     applyBarrs(run, run.barricades);
     return open ? Object.assign(ok(), o) : Object.assign(fail('길을 완전히 막을 수는 없습니다.'), o);
   };
+  const breachWarn = (run) => (run.next && run.next.routes.some((rt) => rt.breach) ? '길을 너무 멀리 돌렸습니다. 적이 돌아가지 않고 바리케이드를 부수며 지나갑니다.' : null);
   RD.buyBarricade = function (run) {
     const cost = RD.barrCost(run);
     if (cost == null) return fail('바리케이드를 더 가질 수 없습니다.');
@@ -404,14 +410,14 @@
     run.barricades.push({ id: run.uid++, gx: chk.gx, gy: chk.gy });
     run.barrStock--;
     RD.syncBarricades(run);
-    return ok();
+    return ok({ warn: breachWarn(run) });
   };
   RD.moveBarricade = function (run, o, x, y) {
     const chk = RD.canBarricadeAt(run, x, y, o);
     if (!chk.ok) return chk;
     o.gx = chk.gx; o.gy = chk.gy;
     RD.syncBarricades(run);
-    return ok();
+    return ok({ warn: breachWarn(run) });
   };
   RD.pickupBarricade = function (run, o) {
     run.barricades.splice(run.barricades.indexOf(o), 1); run.barrStock++;
