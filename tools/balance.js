@@ -17,7 +17,11 @@ const VERBOSE = process.argv.includes('--verbose');
 // 환경 변수로 조정값 덮어쓰기: HP=0.8 ATK=0.9 BOUNTY=1.5 node tools/balance.js
 if (process.env.HP) RD.TUNE.monsterHp = +process.env.HP;
 if (process.env.ATK) RD.TUNE.monsterAtk = +process.env.ATK;
-if (process.env.BOSS) { const [a, b] = process.env.BOSS.split(',').map(Number); RD.TUNE.boss[10].hp = a; RD.TUNE.boss[20].hp = b; } // BOSS=중간,최종 체력 배율
+if (process.env.BOSS) { const v = process.env.BOSS.split(',').map(Number); RD.BOSS_WAVES.forEach((w, i) => { if (v[i] != null) RD.TUNE.boss[w].hp = v[i]; }); } // BOSS=10,20,30웨이브 보스 체력 배율
+if (process.env.LB) RD.TUNE.lateBudget = +process.env.LB; // LB=3막 웨이브당 예산 증가량
+if (process.env.CAP) RD.TUNE.maxCap = +process.env.CAP; // CAP=지휘력 상한
+const SEED0 = +(process.env.SEED0 || 1000);           // SEED0=첫 판의 시드 (같은 설정을 다른 판들로 다시 재 볼 때)
+if (process.env.LV) { const [a, b] = process.env.LV.split(',').map(Number); RD.TUNE.lvHp[5] = a; RD.TUNE.lvHp[6] = b; RD.TUNE.lvAtk[5] = a * 0.95; RD.TUNE.lvAtk[6] = b * 0.945; } // LV=6레벨,7레벨 체력 배율
 if (process.env.BOUNTY) RD.TUNE.bounty = +process.env.BOUNTY;
 if (process.env.WHP) RD.TUNE.waveHp = +process.env.WHP;
 if (process.env.WATK) RD.TUNE.waveAtk = +process.env.WATK;
@@ -584,7 +588,7 @@ function playOne(seed) {
 const agg = { wins: 0, waves: 0, byLegion: {}, bySquad: {}, byMap: {}, byRelic: {}, deathWave: new Array(RD.TOTAL_WAVES + 2).fill(0), gate: 0 };
 const bump = (o, k, win, wave) => { o[k] = o[k] || { n: 0, w: 0, wave: 0 }; o[k].n++; o[k].w += win ? 1 : 0; o[k].wave += wave; };
 for (let i = 0; i < N; i++) {
-  const { run, setup } = playOne(1000 + i * 7);
+  const { run, setup } = playOne(SEED0 + i * 7);
   const reached = run.won ? RD.TOTAL_WAVES + 1 : run.wave;
   if (VERBOSE) console.log(`#${i} ${setup.squad}/${setup.relic}/${setup.map}/${setup.legion} → ${run.won ? 'WIN' : 'lose@' + run.wave}`);
   agg.wins += run.won ? 1 : 0; agg.waves += reached; agg.deathWave[reached]++;

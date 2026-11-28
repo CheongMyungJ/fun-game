@@ -9,28 +9,32 @@
   RD.COLS = 8;
   RD.ROWS = 10;
   RD.BENCH = 8;         // 대기석 칸 수
-  RD.TOTAL_WAVES = 20;
-  RD.MAX_LV = 5;          // 유닛 최고 레벨
+  RD.TOTAL_WAVES = 30;
+  RD.MAX_LV = 7;          // 유닛 최고 레벨 (6·7레벨은 각성 단계)
+  RD.AWAKEN_LV = 6;       // 이 레벨부터 별이 붉게 바뀐다
   RD.SPEC_LV = 3;         // 전직하는 레벨
-  RD.BOSS_WAVES = [10, 20];        // 중간 보스, 최종 보스
-  RD.ELITE_WAVES = { 5: 1, 15: 2 }; // 웨이브: 정예 수
+  RD.BOSS_WAVES = [10, 20, 30];           // 중간 보스 둘, 최종 보스
+  RD.ELITE_WAVES = { 5: 1, 15: 2, 25: 3 }; // 웨이브: 정예 수
+  RD.LATE_WAVE = 21;      // 여기서부터 3막: 정예·변이·무리가 한 단계 더 거세진다
 
   /* ───────── 조정용 상수 ───────── */
   RD.TUNE = {
     gateHp: 20,
     baseCap: 4,
-    maxCap: 10,
+    maxCap: 12,
     capCost: (n) => 50 + 30 * n,       // n = 이미 구매한 횟수
     repairCost: 30,
     rerollCost: (n) => 10 + 5 * n,     // n = 이번 준비 단계에서 새로고침한 횟수
     sellRatio: 0.6,
     relicCost: (n) => 100 + 25 * n,    // n = 상점에서 이미 산 유물 수
-    waveBudget: (w) => 14 + 2.8 * w + 0.21 * w * w,
+    /* 웨이브 예산(적의 물량). 20웨이브까지는 점점 가파르게, 3막(21~)은 lateBudget씩 일정하게 는다 — 3막은 수보다 레벨·변이·정예로 어려워진다 */
+    waveBudget: (w) => { const q = (x) => 14 + 2.8 * x + 0.21 * x * x; return w <= 20 ? q(w) : q(20) + RD.TUNE.lateBudget * (w - 20); },
+    lateBudget: 6,
     clearBonus: (w) => 36 + 5 * w,
-    /* 레벨별 능력치 배율 (1~5레벨). 한 단계마다 비슷한 폭으로 오른다 */
-    lvHp: [1, 1.3, 1.6, 1.95, 2.35],
-    lvAtk: [1, 1.28, 1.56, 1.88, 2.25],
-    lvCost: [0.7, 1.1, 1.6, 2.3],      // 2·3·4·5레벨로 올리는 비용 (직업 고용가 대비)
+    /* 레벨별 능력치 배율 (1~7레벨). 한 단계마다 비슷한 폭으로 오른다 */
+    lvHp: [1, 1.3, 1.6, 1.95, 2.35, 2.8, 3.3],
+    lvAtk: [1, 1.28, 1.56, 1.88, 2.25, 2.66, 3.12],
+    lvCost: [0.7, 1.1, 1.6, 2.3, 3.1, 4.1], // 2~7레벨로 올리는 비용 (직업 고용가 대비)
     enrageAt: 120,                     // 초. 이후 남은 적이 광란해 성벽으로 돌진
     /* 몬스터 레벨 = 웨이브 번호. 1웨이브 기준 배율에서 웨이브마다 waveHp·waveAtk씩 오른다 */
     monsterHp: 0.9,
@@ -48,7 +52,7 @@
     skillMax: 3,                       // 지휘관 스킬 칸
     skillCost: 130,                    // 상점의 전술서 가격
     /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
-    boss: { 10: { hp: 0.3, atk: 0.65, armor: 0.5, gate: 10 }, 20: { hp: 1.0, atk: 1.0, armor: 1.0, gate: 999 } },
+    boss: { 10: { hp: 0.3, atk: 0.65, armor: 0.5, gate: 10 }, 20: { hp: 0.6, atk: 0.85, armor: 0.75, gate: 12 }, 30: { hp: 1.3, atk: 1.0, armor: 1.0, gate: 999 } },
   };
   /* ───────── 난이도 ─────────
    * hp·atk: 적 능력치 배율, count: 적 수 배율, repair: 성벽 수리량 */
@@ -266,19 +270,19 @@
 
   /* ───────── 모든 군단에 섞여 오는 것들 ─────────
    * 한 길목에 뭉쳐 서는 진형만으로는 막을 수 없게 하는 장치.
-   * from: 나오기 시작하는 웨이브, chance: [전반, 후반(12웨이브부터)] 확률, share: 웨이브 예산 대비 추가 병력 비율 */
+   * from: 나오기 시작하는 웨이브, chance: [1막, 2막(12웨이브부터), 3막(21웨이브부터)] 확률, share: 웨이브 예산 대비 추가 병력 비율 */
   RD.EXTRAS = {
-    air: { from: 3, chance: [0.55, 0.8], share: 0.2 },     // 공습: 하피(야수 군단은 박쥐도)가 전열을 넘어 후열을 덮친다
-    tunnel: { from: 5, chance: [0.4, 0.6], share: 0.16 },   // 땅굴: 성문 가까운 곳에서 한 무리가 솟아오른다
-    shell: { from: 8, chance: [0.35, 0.5] },                // 투석기: 멀리서 뭉친 곳을 포격한다
+    air: { from: 3, chance: [0.55, 0.8, 0.9], share: 0.2 },     // 공습: 하피(야수 군단은 박쥐도)가 전열을 넘어 후열을 덮친다
+    tunnel: { from: 5, chance: [0.4, 0.6, 0.75], share: 0.16 },  // 땅굴: 성문 가까운 곳에서 한 무리가 솟아오른다
+    shell: { from: 8, chance: [0.35, 0.5, 0.65] },               // 투석기: 멀리서 뭉친 곳을 포격한다
   };
   /* 한꺼번에 몰려나오는 무리의 크기 (값이 쌀수록, 웨이브가 높을수록 크다) */
   RD.packSize = function (def, w) {
     if (def.boss) return 1;
-    if (def.cost <= 3.5) return Math.min(9, 3 + Math.floor(w / 3));
-    if (def.cost <= 6.5) return Math.min(5, 2 + Math.floor(w / 6));
-    if (def.cost <= 10) return Math.min(3, 1 + Math.floor(w / 8));
-    return w >= 12 ? 2 : 1;
+    if (def.cost <= 3.5) return Math.min(12, 3 + Math.floor(w / 3));
+    if (def.cost <= 6.5) return Math.min(7, 2 + Math.floor(w / 6));
+    if (def.cost <= 10) return Math.min(4, 1 + Math.floor(w / 8));
+    return w >= 24 ? 3 : w >= 12 ? 2 : 1;
   };
 
   /* ───────── 웨이브 변이 ───────── */
@@ -352,9 +356,9 @@
   };
 
   /* ───────── 운명의 룰렛(중간 계약) ─────────
-   * 5·10·15웨이브를 막은 뒤 한 번씩 돌린다. 보상과 대가가 함께 나오고, 받을지 넘길지 고른다.
+   * 5·10·15·20·25웨이브를 막은 뒤 한 번씩 돌린다. 보상과 대가가 함께 나오고, 받을지 넘길지 고른다.
    * dur: 대가가 이어지는 웨이브 수, mod: 그동안 붙는 배율(spd·hp·atk·count·bounty·price·elite·affix), now: 진행 중일 때 보여 줄 짧은 설명 */
-  RD.PACT_WAVES = [5, 10, 15];
+  RD.PACT_WAVES = [5, 10, 15, 20, 25];
   RD.PACTS = {
     gold: { name: '황금의 계약', icon: '💰', now: '적 이동 속도 +25%', gold: 100, boon: '골드 +100', curse: '다음 3웨이브 동안 적 이동 속도 +25%', dur: 3, mod: { spd: 1.25 } },
     relic: { name: '피의 서약', icon: '🩸', boon: '무작위 유물 1개', curse: '성벽 최대 체력 −5 (끝까지)' },

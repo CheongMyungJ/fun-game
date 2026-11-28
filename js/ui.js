@@ -45,7 +45,7 @@
   <header class="masthead">
     <p class="eyebrow">운명이 조건을 정하고, 판단이 승패를 가른다</p>
     <h1>룰렛 디펜스</h1>
-    <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 스무 번의 공격을 막아내세요.</p>
+    <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 서른 번의 공격을 막아내세요.</p>
   </header>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <div class="diff-row"><span class="diff-label">난이도</span><div class="diffs" id="diffs" role="group" aria-label="난이도"></div><p class="diff-desc" id="diff-desc"></p></div>
@@ -227,7 +227,12 @@
     return `<li>${mface(e.type)}<div class="mon-body"><div class="mon-head"><b>${e.elite ? '정예 ' : ''}${d.name}</b>${label}${tags}</div><p class="mon-nums">${nums}</p><p>${d.desc}${extra}</p><p class="move"><b>${d.move[0]}</b> ${d.move[1]}</p></div></li>`;
   }
 
-  /* 스무 웨이브 가운데 지금 어디인지 — 정예·보스 웨이브를 표시한 진행 띠 */
+  /* 전체 웨이브 가운데 지금 어디인지 — 한 줄이 한 막(10웨이브)이고, 정예·보스 웨이브를 표시한다 */
+  /* 레벨 별: 다섯 개까지만 쓰고, 각성(6·7레벨)하면 앞쪽 별부터 붉게 바뀐다 */
+  function stars(lv) {
+    const aw = Math.max(0, lv - RD.AWAKEN_LV + 1);
+    return `<span class="stars" title="레벨 ${lv}">${aw ? `<i>${'★'.repeat(aw)}</i>` : ''}${'★'.repeat(Math.min(lv, 5) - aw)}</span>`;
+  }
   function roadmap(run) {
     let cells = '';
     for (let w = 1; w <= RD.TOTAL_WAVES; w++) {
@@ -251,7 +256,7 @@
     const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>';
     const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>`; }).join('');
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
-    const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
+    const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i === RD.BOSS_WAVES.length - 1 ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
     const curses = RD.activeCurses(run).map((c) => { const P = RD.PACTS[c.id]; return `<p class="affix curse">${P.icon} <b>${P.name}</b> — ${P.now}${c.left ? ` <span class="tag">${c.left}웨이브 남음</span>` : ' <span class="tag">끝까지</span>'}</p>`; }).join('');
     const skills = run.skills.map((k) => {
       const d = RD.SKILLS[k.id], wait = RD.skillWait(run, k);
@@ -396,7 +401,7 @@
       }
       actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
     }
-    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} <span class="stars">${'★'.repeat(u.lv)}</span></b><small>${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
+    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
 <dl class="stats">${rows}</dl>
 ${actions}
 <p class="desc">${C.desc}</p>
@@ -413,7 +418,7 @@ ${synergyHtml()}`;
     if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 곳으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
     const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
     const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === RD.SPEC_LV - 1 ? '전직' : '강화'} ${gold(uc)}</button>`;
-    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> <span class="stars">${'★'.repeat(u.lv)}</span>${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
+    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> ${stars(u.lv)}${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
   }
 
   /* 전투 중 쓰는 지휘관 스킬 버튼 */
@@ -485,14 +490,15 @@ ${synergyHtml()}`;
   <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
   <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적이 돌아가는 대신 부수고 지나갑니다. 공성추와 일부 보스는 언제나 부숩니다.</li>
-  <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES[0]}웨이브의 중간 보스는 닿아도 성벽 −${RD.TUNE.boss[RD.BOSS_WAVES[0]].gate}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
-  <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. 5·15웨이브에는 정예, 10·20웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩 겹치기도 합니다.</li>
+  <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES.slice(0, -1).join('·')}웨이브의 중간 보스는 닿아도 성벽 −${RD.BOSS_WAVES.slice(0, -1).map((w) => RD.TUNE.boss[w].gate).join('·')}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
+  <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. ${Object.keys(RD.ELITE_WAVES).join('·')}웨이브에는 정예, ${RD.BOSS_WAVES.join('·')}웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩, ${RD.LATE_WAVE}웨이브부터 시작되는 3막에서는 세 가지까지 겹칩니다.</li>
+  <li><b>레벨과 각성</b>: 유닛은 ★${RD.MAX_LV}까지 강화합니다. ★${RD.SPEC_LV}에서 전직하고, ★${RD.AWAKEN_LV}부터는 각성 단계라 별이 붉게 바뀝니다. 지휘력은 ${RD.TUNE.maxCap}까지 늘릴 수 있습니다.</li>
   <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
   <li><b>지휘관 스킬</b>: 전투 중 아래의 스킬 버튼(또는 Q·W·E)으로 직접 씁니다. 조준형은 버튼을 누른 뒤 전장을 누르세요. 한 번 쓰면 스킬마다 정해진 웨이브 수가 지나야 다시 쓸 수 있으니, 지금 쓸지 보스까지 아낄지 정해야 합니다. 최대 3개까지 배웁니다.</li>
   <li><b>보스</b>: 보스는 떨어질 자리가 미리 표시되는 큰 공격을 씁니다. 유닛을 끌어 원 밖으로 빼면 피할 수 있습니다. 체력이 절반이 되면 격노해 더 빨라집니다.</li>
   <li><b>함정</b>: 가시 덫·기름 웅덩이·폭약통을 상점에서 사서 길 위에 깝니다. 길을 막지 않고 지상 적에게만 통합니다. 기름은 불이 닿으면 타오릅니다.</li>
   <li><b>편성 시너지</b>: 같은 직업을 2명·3명 배치하면 그 직업이 강해지고, 직업을 5종 이상 섞으면 전원이 조금 강해집니다. 유닛 탭에서 확인하세요.</li>
-  <li><b>운명의 룰렛</b>: 5·10·15웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
+  <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
@@ -519,7 +525,7 @@ ${synergyHtml()}`;
       localStorage.setItem('rd_record', JSON.stringify(rec));
     } catch (e) { rec = null; }
     openModal(`<h2 class="${res.won ? 'win' : 'lose'}">${res.won ? '성벽을 지켜냈습니다' : '성벽이 무너졌습니다'}</h2>
-<p class="lede">${res.won ? '스무 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
+<p class="lede">${res.won ? '서른 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
 <dl class="stats wide"><div><dt>막아낸 웨이브</dt><dd>${res.won ? RD.TOTAL_WAVES : run.wave - 1}</dd></div><div><dt>처치</dt><dd>${s.kills}</dd></div><div><dt>놓친 적</dt><dd>${s.leaks}</dd></div><div><dt>남은 성벽</dt><dd>${run.gateHp}</dd></div></dl>
 <p class="cond-tags">${cond}</p>
 ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 · 최고 ${rec.best}웨이브</p>` : ''}
@@ -572,7 +578,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     refresh();
   }
 
-  /* 운명의 룰렛: 5·10·15웨이브를 막은 뒤 보상과 대가가 묶인 계약 하나가 나온다 */
+  /* 운명의 룰렛: PACT_WAVES를 막은 뒤 보상과 대가가 묶인 계약 하나가 나온다 */
   function pactModal() {
     const run = G.run, keys = Object.keys(RD.PACTS);
     const id = RD.pick(Math.random, keys);

@@ -45,10 +45,11 @@
     if (has(run, 'masonry')) run.gateMax += 6;
     run.gateHp = run.gateMax;
     RD.addSkill(run, setup.skill || RD.pick(rng, Object.keys(RD.SKILLS)));
-    // 최종 보스는 군단의 보스, 중간 보스는 다른 보스 중 하나 (판마다 두 가지 보스전을 준비해야 한다)
+    // 최종 보스는 군단의 보스, 중간 보스는 나머지 가운데 서로 다른 둘 (판마다 세 가지 보스전을 준비해야 한다)
     const fin = RD.LEGIONS[setup.legion].boss || RD.pick(rng, RD.BOSSES);
-    const mid = RD.pick(rng, RD.BOSSES.filter((id) => id !== fin));
-    run.bosses = {}; run.bosses[RD.BOSS_WAVES[0]] = mid; run.bosses[RD.BOSS_WAVES[1]] = fin;
+    const mids = RD.shuffle(rng, RD.BOSSES.filter((id) => id !== fin));
+    const BW = RD.BOSS_WAVES;
+    run.bosses = {}; BW.forEach((bw, i) => { run.bosses[bw] = i === BW.length - 1 ? fin : mids[i % mids.length]; });
     run.bossId = fin;
     run.map = RD.genMap(setup.map, rng);
 
@@ -142,7 +143,7 @@
     for (let i = 0; i < 3; i++) {
       if (i === relicSlot) { offers.push({ kind: 'relic', id: RD.pick(rng, pool), sold: false }); continue; }
       if (i === skillSlot) { offers.push({ kind: 'skill', id: RD.pick(rng, newSkills), sold: false }); continue; }
-      const lv2 = run.wave >= 15 ? 0.45 : run.wave >= 10 ? 0.32 : run.wave >= 5 ? 0.2 : 0; // 뒤로 갈수록 숙련병이 자주 나온다
+      const lv2 = run.wave >= 20 ? 0.6 : run.wave >= 15 ? 0.45 : run.wave >= 10 ? 0.32 : run.wave >= 5 ? 0.2 : 0; // 뒤로 갈수록 숙련병이 자주 나온다
       offers.push({ kind: 'unit', cls: RD.pick(rng, classIds), lv: rng() < lv2 ? 2 : 1, sold: false });
     }
     run.shop.offers = offers;
@@ -249,31 +250,36 @@
     const cm = RD.curseMods(run, w); // 중간 계약의 대가
     let nElite = RD.ELITE_WAVES[w] || 0;
     const isElite = nElite > 0;
-    if (!isBoss && !isElite && w >= 11 && rng() < (w >= 16 ? 0.75 : 0.4)) nElite = 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
+    const act3 = w >= RD.LATE_WAVE, ramp = act3 ? (w - RD.LATE_WAVE + 1) / (RD.TOTAL_WAVES - RD.LATE_WAVE + 1) : 0; // 3막 안에서 0.1 → 1로 차오른다
+    if (!isBoss && !isElite && w >= 11 && rng() < (act3 ? 0.75 + 0.15 * ramp : w >= 16 ? 0.75 : 0.4)) nElite = act3 && rng() < 0.15 + 0.35 * ramp ? 2 : 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
     const ownElite = nElite; // 계약으로 늘어난 정예는 물량을 줄여 주지 않는다
     if (!isBoss) nElite += cm.elite;
     let budget = T.waveBudget(w) * RD.DIFFS[run.diffId].count;
-    // 변이: 후반으로 갈수록 자주 붙고, 13웨이브부터는 두 가지가 겹치기도 한다
+    // 변이: 후반으로 갈수록 자주 붙고, 13웨이브부터는 두 가지, 23웨이브부터는 세 가지가 겹치기도 한다
     const affixes = [];
-    const affixP = w >= 16 ? 0.85 : w >= 11 ? 0.65 : w >= 3 ? 0.42 : 0;
+    const affixP = act3 ? 0.85 + 0.1 * ramp : w >= 16 ? 0.85 : w >= 11 ? 0.65 : w >= 3 ? 0.42 : 0;
     if (!isBoss && rng() < affixP) {
       const pool = RD.shuffle(rng, Object.keys(RD.AFFIXES));
       affixes.push(pool[0]);
-      if (w >= 13 && rng() < (w >= 17 ? 0.6 : 0.35)) affixes.push(pool[1]);
+      if (w >= 13 && rng() < (act3 ? 0.6 + 0.25 * ramp : w >= 17 ? 0.6 : 0.35)) {
+        affixes.push(pool[1]);
+        if (w >= 23 && rng() < 0.1 + 0.4 * ramp) affixes.push(pool[2]);
+      }
     }
     if (!isBoss && cm.affix) { // 악마의 주사위: 변이가 하나 더
       const rest = RD.shuffle(rng, Object.keys(RD.AFFIXES).filter((id) => affixes.indexOf(id) < 0));
-      for (let i = 0; i < cm.affix && i < rest.length && affixes.length < 3; i++) affixes.push(rest[i]);
+      for (let i = 0; i < cm.affix && i < rest.length && affixes.length < 4; i++) affixes.push(rest[i]);
     }
     const affix = affixes[0] || null;
     const A = { count: affixes.reduce((k, id) => k * (RD.AFFIXES[id].count || 1), 1) * cm.count };
-    if (isBoss) budget *= 0.6; else if (isElite) budget *= ownElite > 1 ? 0.6 : 0.75; else if (ownElite) budget *= 0.88;
+    if (isBoss) budget *= 0.6; else if (isElite) budget *= ownElite > 2 ? 0.55 : ownElite > 1 ? 0.6 : 0.75; else if (ownElite) budget *= ownElite > 1 ? 0.8 : 0.88;
 
     let nR;
     if (w <= 1) nR = 1;
     else if (w <= 4) nR = 1 + (rng() < 0.55 ? 1 : 0);
     else if (w <= 10) nR = 2 + (rng() < 0.3 ? 1 : 0);
-    else nR = 2 + (rng() < 0.65 ? 1 : 0);
+    else if (!act3) nR = 2 + (rng() < 0.65 ? 1 : 0);
+    else nR = 2 + (rng() < 0.7 ? 1 : 0) + (rng() < 0.3 * ramp ? 1 : 0); // 3막: 네 갈래로 오기도 한다
     nR = Math.min(nR, map.entrances.length);
     const routes = RD.shuffle(rng, map.entrances).slice(0, nR).map((e) => { const breach = RD.breachAt(map, e.x, e.y); return { pts: RD.nav.routeToGoal(map, e.x, e.y, null, breach), breach, air: false, entry: [e.x, e.y], info: [] }; });
     const airRoute = () => {
@@ -340,7 +346,7 @@
     }
 
     // ── 군단과 상관없이 섞여 오는 것들: 공습, 땅굴, 투석기 ──
-    const extras = [], X = RD.EXTRAS, late = w >= 12 ? 1 : 0, base = T.waveBudget(w) * RD.DIFFS[run.diffId].count;
+    const extras = [], X = RD.EXTRAS, late = act3 ? 2 : w >= 12 ? 1 : 0, base = T.waveBudget(w) * RD.DIFFS[run.diffId].count;
     if (w >= X.air.from && rng() < X.air.chance[late]) {
       const type = run.legion === 'beasts' && rng() < 0.5 ? 'bat' : 'harpy', def = RD.MONSTERS[type];
       const n = Math.max(2, Math.round((base * X.air.share) / def.cost));
@@ -348,18 +354,22 @@
       extras.push({ k: 'air', type, n });
     }
     if (!isBoss && w >= X.tunnel.from && rng() < X.tunnel.chance[late]) {
-      const spot = RD.tunnelSpot(map, rng);
       const digs = unlocked.filter((id) => { const d = RD.MONSTERS[id]; return !d.flying && !d.explode && !d.range && d.cost <= 5.5; });
-      if (spot && digs.length) {
+      const holes = w >= 23 && rng() < 0.15 + 0.3 * ramp ? 2 : 1, spots = []; // 3막에는 땅굴이 두 곳에 뚫리기도 한다
+      for (let h = 0; h < holes && digs.length; h++) {
+        let spot = null;
+        for (let t = 0; t < 8 && !spot; t++) { const c = RD.tunnelSpot(map, rng); if (c && spots.every((q) => Math.hypot(q.x - c.x, q.y - c.y) > 1.6)) spot = c; }
+        if (!spot) break;
+        spots.push(spot);
         const type = RD.pick(rng, digs), def = RD.MONSTERS[type];
-        const n = Math.max(2, Math.round((base * X.tunnel.share) / def.cost));
+        const n = Math.max(2, Math.round((base * X.tunnel.share) / def.cost / (holes > 1 ? 1.5 : 1)));
         routes.push({ pts: RD.nav.routeToGoal(map, spot.x, spot.y, null), tunnel: true, air: false, entry: [spot.x, spot.y], info: [] });
-        groups.push({ type, route: routes.length - 1, n, t0: 9 + rng() * 9, gap: 0.22, pack: n, rest: 1 });
+        groups.push({ type, route: routes.length - 1, n, t0: 9 + rng() * 9 + h * 6, gap: 0.22, pack: n, rest: 1 });
         extras.push({ k: 'tunnel', type, n });
       }
     }
     if (!isBoss && w >= X.shell.from && rng() < X.shell.chance[late]) {
-      const n = w >= 15 ? 2 : 1;
+      const n = w >= 26 ? 3 : w >= 15 ? 2 : 1;
       groups.push({ type: 'catapult', route: Math.floor(rng() * nR), n, t0: 3 + rng() * 5, gap: 7 });
       extras.push({ k: 'shell', type: 'catapult', n });
     }

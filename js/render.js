@@ -84,18 +84,19 @@
     // 그림자
     ctx.fillStyle = 'rgba(0,0,0,0.34)';
     ctx.beginPath(); ctx.ellipse(0, 0, S * 0.24, S * 0.08, 0, 0, TAU); ctx.fill();
-    if (o.lv >= 4 && !o.dead) { // 고레벨: 발밑에 금빛 기운 (5레벨은 더 밝고 불티가 돈다)
-      const top = o.lv >= 5;
+    if (o.lv >= 4 && !o.dead) { // 고레벨: 발밑에 금빛 기운 (5레벨은 더 밝고 불티가 돈다, 각성한 6·7레벨은 붉게 타오른다)
+      const top = o.lv >= 5, aw = o.lv >= RD.AWAKEN_LV, rgb = aw ? '255,112,88' : '233,185,73';
       ctx.save(); ctx.scale(1, 0.36);
       const g = ctx.createRadialGradient(0, 0, S * 0.08, 0, 0, S * (top ? 0.46 : 0.36));
-      g.addColorStop(0, 'rgba(233,185,73,' + (top ? 0.5 : 0.28) + ')'); g.addColorStop(1, 'rgba(233,185,73,0)');
+      g.addColorStop(0, 'rgba(' + rgb + ',' + (aw ? 0.62 : top ? 0.5 : 0.28) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, S * 0.46, 0, TAU); ctx.fill();
       ctx.restore();
       if (top) {
         const ga = ctx.globalAlpha;
-        ctx.fillStyle = '#ffe9a8';
-        for (let i = 0; i < 3; i++) {
-          const a = t * 1.6 + seed + (i * TAU) / 3, k = (t * 0.7 + i / 3 + seed) % 1;
+        const sparks = o.lv >= RD.MAX_LV ? 5 : 3;
+        ctx.fillStyle = aw ? '#ffc0ae' : '#ffe9a8';
+        for (let i = 0; i < sparks; i++) {
+          const a = t * 1.6 + seed + (i * TAU) / sparks, k = (t * 0.7 + i / sparks + seed) % 1;
           ctx.globalAlpha = ga * 0.85 * (1 - k);
           ctx.beginPath(); ctx.arc(Math.cos(a) * S * 0.3, -k * S * 0.55 + Math.sin(a) * S * 0.05, S * 0.022, 0, TAU); ctx.fill();
         }
@@ -1258,10 +1259,12 @@
       ctx.globalAlpha = Math.min(0.55, u.hit * 4); ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.ellipse(px, py - S * 0.12, S * 0.24, S * 0.4, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
     }
-    const sr = S * (u.lv > 3 ? 0.062 : 0.08), gap = sr * 2.1, x0 = px - ((u.lv - 1) * gap) / 2;
-    for (let i = 0; i < u.lv; i++) {
+    // 레벨 별: 다섯 개까지만 그리고, 각성(6·7레벨)하면 앞쪽 별부터 붉게 바뀐다
+    const nStar = Math.min(u.lv, 5), awake = Math.max(0, u.lv - RD.AWAKEN_LV + 1);
+    const sr = S * (nStar > 3 ? 0.062 : 0.08), gap = sr * 2.1, x0 = px - ((nStar - 1) * gap) / 2;
+    for (let i = 0; i < nStar; i++) {
       star(ctx, x0 + i * gap, py + S * 0.44, sr);
-      ctx.fillStyle = COL.gold; ctx.fill(); ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = i < awake ? '#ff6a55' : COL.gold; ctx.fill(); ctx.strokeStyle = i < awake ? '#5a1410' : COL.line; ctx.lineWidth = 1; ctx.stroke();
     }
     if (u.spec) {
       const bx = px - S * 0.3, by = py - S * 0.3, br = S * 0.13;
