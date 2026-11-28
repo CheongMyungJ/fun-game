@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 const css = read('css/style.css');
-const js = ['data', 'nav', 'sim', 'run', 'art', 'render', 'ui'].map((f) => read('js/' + f + '.js')).join('\n');
+const js = ['data', 'nav', 'sim', 'run', 'art', 'render', 'audio', 'ui'].map((f) => read('js/' + f + '.js')).join('\n');
 if (/<\/script/i.test(js)) throw new Error('JS 안에 </script 문자열이 있습니다.');
 
 const html = `<title>룰렛 디펜스</title>

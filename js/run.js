@@ -13,6 +13,7 @@
     { key: 'relic', label: '유물', table: 'RELICS' },
     { key: 'map', label: '전장', table: 'MAPS' },
     { key: 'legion', label: '적 군단', table: 'LEGIONS' },
+    { key: 'skill', label: '지휘관 스킬', table: 'SKILLS' },
   ];
   RD.rollWheel = function (rng, key) {
     const w = RD.WHEELS.find((x) => x.key === key);
@@ -35,6 +36,7 @@
       wave: 1, gold: squad.gold,
       gateMax: T.gateHp, gateHp: T.gateHp,
       capUps: 0, relicBuys: 0, units: [], uid: 1, barricades: [], barrStock: 0,
+      skills: [], traps: [], trapStock: { spike: 0, oil: 0, keg: 0 }, curses: [], pactDue: false, pactsTaken: 0,
       shop: { offers: [], rerolls: 0 }, repaired: false,
       next: null, phase: 'prep', over: false, won: false,
       stats: { kills: 0, leaks: 0, earned: squad.gold },
@@ -42,6 +44,7 @@
     };
     if (has(run, 'masonry')) run.gateMax += 6;
     run.gateHp = run.gateMax;
+    RD.addSkill(run, setup.skill || RD.pick(rng, Object.keys(RD.SKILLS)));
     // 최종 보스는 군단의 보스, 중간 보스는 다른 보스 중 하나 (판마다 두 가지 보스전을 준비해야 한다)
     const fin = RD.LEGIONS[setup.legion].boss || RD.pick(rng, RD.BOSSES);
     const mid = RD.pick(rng, RD.BOSSES.filter((id) => id !== fin));
@@ -103,10 +106,12 @@
     return ok();
   };
   RD.offerCost = function (run, o) {
-    if (o.kind === 'relic') return T.relicCost(run.relicBuys);
+    const price = RD.curseMods(run, run.wave).price;
+    if (o.kind === 'relic') return RD.round5(T.relicCost(run.relicBuys) * price);
+    if (o.kind === 'skill') return RD.round5(T.skillCost * price);
     let cost = RD.CLASSES[o.cls].cost * (o.lv >= 2 ? 0.9 + T.lvCost[0] : 1);
     if (has(run, 'contract')) cost *= 0.8;
-    return RD.round5(cost);
+    return RD.round5(cost * price);
   };
   RD.upgradeCost = function (run, u) {
     if (u.lv >= RD.MAX_LV) return null;
@@ -129,8 +134,13 @@
     const pool = Object.keys(RD.RELICS).filter((id) => !has(run, id));
     let relicSlot = -1;
     if (run.wave >= 2 && pool.length && rng() < (has(run, 'dice') ? 0.5 : 0.28)) relicSlot = Math.floor(rng() * 3);
+    // 전술서: 아직 없는 지휘관 스킬 (칸이 남아 있을 때만 가끔)
+    const newSkills = RD.skillPool(run);
+    let skillSlot = -1;
+    if (run.wave >= 3 && newSkills.length && rng() < 0.16) { skillSlot = Math.floor(rng() * 3); if (skillSlot === relicSlot) skillSlot = (skillSlot + 1) % 3; }
     for (let i = 0; i < 3; i++) {
       if (i === relicSlot) { offers.push({ kind: 'relic', id: RD.pick(rng, pool), sold: false }); continue; }
+      if (i === skillSlot) { offers.push({ kind: 'skill', id: RD.pick(rng, newSkills), sold: false }); continue; }
       const lv2 = run.wave >= 15 ? 0.45 : run.wave >= 10 ? 0.32 : run.wave >= 5 ? 0.2 : 0; // 뒤로 갈수록 숙련병이 자주 나온다
       offers.push({ kind: 'unit', cls: RD.pick(rng, classIds), lv: rng() < lv2 ? 2 : 1, sold: false });
     }
@@ -152,6 +162,12 @@
       run.gold -= cost; o.sold = true; run.relicBuys++;
       run.relics.push(o.id);
       if (o.id === 'masonry') { run.gateMax += 6; run.gateHp += 6; }
+      return ok();
+    }
+    if (o.kind === 'skill') {
+      if (!RD.skillPool(run).length || run.skills.some((k) => k.id === o.id)) return fail('더 배울 수 없는 스킬입니다.');
+      run.gold -= cost; o.sold = true;
+      RD.addSkill(run, o.id);
       return ok();
     }
     const slot = RD.freeBench(run);
@@ -232,9 +248,12 @@
     const legion = RD.LEGIONS[run.legion];
     const bossId = run.bosses[w] || null;
     const isBoss = !!bossId, isFinal = w === RD.TOTAL_WAVES;
+    const cm = RD.curseMods(run, w); // 중간 계약의 대가
     let nElite = RD.ELITE_WAVES[w] || 0;
     const isElite = nElite > 0;
     if (!isBoss && !isElite && w >= 11 && rng() < (w >= 16 ? 0.75 : 0.4)) nElite = 1; // 후반에는 평범한 웨이브에도 정예가 섞여 온다
+    const ownElite = nElite; // 계약으로 늘어난 정예는 물량을 줄여 주지 않는다
+    if (!isBoss) nElite += cm.elite;
     let budget = T.waveBudget(w) * run.diff;
     // 변이: 후반으로 갈수록 자주 붙고, 13웨이브부터는 두 가지가 겹치기도 한다
     const affixes = [];
@@ -244,9 +263,13 @@
       affixes.push(pool[0]);
       if (w >= 13 && rng() < (w >= 17 ? 0.6 : 0.35)) affixes.push(pool[1]);
     }
+    if (!isBoss && cm.affix) { // 악마의 주사위: 변이가 하나 더
+      const rest = RD.shuffle(rng, Object.keys(RD.AFFIXES).filter((id) => affixes.indexOf(id) < 0));
+      for (let i = 0; i < cm.affix && i < rest.length && affixes.length < 3; i++) affixes.push(rest[i]);
+    }
     const affix = affixes[0] || null;
-    const A = { count: affixes.reduce((k, id) => k * (RD.AFFIXES[id].count || 1), 1) };
-    if (isBoss) budget *= 0.6; else if (isElite) budget *= nElite > 1 ? 0.6 : 0.75; else if (nElite) budget *= 0.88;
+    const A = { count: affixes.reduce((k, id) => k * (RD.AFFIXES[id].count || 1), 1) * cm.count };
+    if (isBoss) budget *= 0.6; else if (isElite) budget *= ownElite > 1 ? 0.6 : 0.75; else if (ownElite) budget *= 0.88;
 
     let nR;
     if (w <= 1) nR = 1;
@@ -305,7 +328,7 @@
     if (nElite) {
       const heavy = unlocked.filter((id) => { const d = RD.MONSTERS[id]; return !d.flying && !d.explode && !d.range; })
         .sort((a, b) => RD.MONSTERS[b].cost - RD.MONSTERS[a].cost).slice(0, 3);
-      const picks = RD.shuffle(rng, heavy);
+      const picks = RD.shuffle(rng, heavy.length ? heavy : unlocked.slice(0, 1));
       for (let i = 0; i < nElite; i++) groups.push({ type: picks[i % picks.length], route: nR > 1 ? i % nR : 0, n: 1, t0: 6 + i * 7, gap: 1, elite: true });
     }
     if (isBoss) {
@@ -404,6 +427,119 @@
     return ok();
   };
 
+  /* ───────── 지휘관 스킬 ───────── */
+  RD.addSkill = function (run, id) {
+    if (run.skills.length >= T.skillMax || run.skills.some((k) => k.id === id)) return false;
+    run.skills.push({ id, readyAt: run.wave, usedAt: 0 });
+    return true;
+  };
+  /* 아직 배우지 않은 스킬 (칸이 가득 찼으면 빈 목록) */
+  RD.skillPool = function (run) {
+    if (run.skills.length >= T.skillMax) return [];
+    return Object.keys(RD.SKILLS).filter((id) => !run.skills.some((k) => k.id === id));
+  };
+  /* 0 = 지금 쓸 수 있음, n = n웨이브 뒤 */
+  RD.skillWait = (run, sk) => Math.max(0, sk.readyAt - run.wave);
+
+  /* ───────── 함정 ─────────
+   * 길을 막지 않는 설치물. 칸 없이 자유롭게 놓고, 함정끼리만 조금 떨어져 있으면 된다. */
+  RD.trapsOwned = (run) => run.traps.length + run.trapStock.spike + run.trapStock.oil + run.trapStock.keg;
+  const trapCount = (run, type) => run.traps.filter((o) => o.type === type).length + run.trapStock[type];
+  RD.trapCost = function (run, type) {
+    if (RD.trapsOwned(run) >= T.trapMax) return null;
+    return RD.round5((RD.TRAPS[type].cost + 10 * trapCount(run, type)) * RD.curseMods(run, run.wave).price);
+  };
+  RD.trapAt = function (run, x, y) {
+    let best = null, bd = 0.45 * 0.45;
+    for (const o of run.traps) { const d = (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y); if (d < bd) { bd = d; best = o; } }
+    return best;
+  };
+  RD.canTrapAt = function (run, x, y, self) {
+    if (x < 0.3 || x > RD.COLS - 0.3 || y < RD.FIELD_TOP || y > RD.ROWS - 0.3) return fail('전장 밖에는 설치할 수 없습니다.');
+    if (RD.nav.blockedAt(run.map, x, y)) return fail('지형이나 바리케이드 위에는 설치할 수 없습니다.');
+    for (const o of run.traps) {
+      if (o !== self && (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < 0.7 * 0.7) return fail('다른 함정과 너무 가깝습니다.');
+    }
+    return ok();
+  };
+  RD.buyTrap = function (run, type) {
+    const cost = RD.trapCost(run, type);
+    if (cost == null) return fail('함정을 더 가질 수 없습니다.');
+    if (run.gold < cost) return fail('골드가 부족합니다.');
+    run.gold -= cost; run.trapStock[type]++;
+    return ok();
+  };
+  RD.placeTrap = function (run, type, x, y) {
+    if (!(run.trapStock[type] > 0)) return fail('남은 함정이 없습니다.');
+    const chk = RD.canTrapAt(run, x, y, null);
+    if (!chk.ok) return chk;
+    run.traps.push({ id: run.uid++, type, x, y });
+    run.trapStock[type]--;
+    return ok();
+  };
+  RD.moveTrap = function (run, o, x, y) {
+    const chk = RD.canTrapAt(run, x, y, o);
+    if (!chk.ok) return chk;
+    o.x = x; o.y = y;
+    return ok();
+  };
+  RD.pickupTrap = function (run, o) {
+    run.traps.splice(run.traps.indexOf(o), 1); run.trapStock[o.type]++;
+    return ok();
+  };
+  RD.trapSellValue = (run, type) => Math.floor((RD.TRAPS[type].cost + 10 * Math.max(0, trapCount(run, type) - 1)) * T.sellRatio);
+  RD.sellTrap = function (run, o) {
+    run.gold += RD.trapSellValue(run, o.type);
+    run.traps.splice(run.traps.indexOf(o), 1);
+    return ok();
+  };
+
+  /* ───────── 운명의 룰렛(중간 계약) ─────────
+   * 받으면 보상을 얻고, 대가는 다음 웨이브부터 dur 웨이브 동안 이어진다. */
+  RD.applyPact = function (run, id) {
+    const P = RD.PACTS[id];
+    if (!P || !run.pactDue) return fail('지금은 계약할 수 없습니다.');
+    const rng = run.rng;
+    let note = P.boon;
+    if (P.gold) run.gold += P.gold;
+    if (id === 'relic') {
+      const pool = Object.keys(RD.RELICS).filter((r) => !has(run, r));
+      if (pool.length) {
+        const r = RD.pick(rng, pool);
+        run.relics.push(r); note = '유물: ' + RD.RELICS[r].name;
+        if (r === 'masonry') { run.gateMax += 6; run.gateHp += 6; }
+      } else { run.gold += 120; note = '남은 유물이 없어 골드 +120'; }
+      run.gateMax = Math.max(5, run.gateMax - 5); run.gateHp = Math.min(run.gateHp, run.gateMax);
+    } else if (id === 'recruit') {
+      const slot = RD.freeBench(run);
+      if (slot >= 0) { const u = makeUnit(run, RD.pick(rng, Object.keys(RD.CLASSES)), 2); u.bench = slot; note = '★★ ' + RD.CLASSES[u.cls].name + ' 합류'; }
+      else { run.gold += 100; note = '대기석이 가득 차 골드 +100'; }
+    } else if (id === 'forge') {
+      const cands = run.units.filter((u) => u.lv < RD.MAX_LV).sort((a, b) => b.lv - a.lv);
+      run.gold = Math.floor(run.gold / 2);
+      if (cands.length) {
+        const u = cands[0];
+        if (u.lv === RD.SPEC_LV - 1) u.spec = RD.pick(rng, RD.CLASSES[u.cls].specs);
+        u.invested += RD.round5(RD.CLASSES[u.cls].cost * T.lvCost[u.lv - 1]); u.lv++;
+        note = RD.CLASSES[u.cls].name + ' ★' + u.lv + (u.spec && u.lv === RD.SPEC_LV ? ' (' + RD.SPECS[u.spec].name + ')' : '');
+      } else note = '강화할 유닛이 없었습니다';
+    } else if (id === 'tactic') {
+      const pool = RD.skillPool(run);
+      if (pool.length) { const k = RD.pick(rng, pool); RD.addSkill(run, k); note = '새 스킬: ' + RD.SKILLS[k].name; }
+      else { run.gold += 120; note = '스킬 칸이 가득 차 골드 +120'; }
+    } else if (id === 'mason') { run.gateMax += 4; run.gateHp = run.gateMax; }
+    else if (id === 'command') run.capUps++;
+    else if (id === 'trapper') { run.trapStock.spike += 2; run.trapStock.keg += 1; }
+    if (P.dur) run.curses.push({ id, until: run.wave + P.dur - 1 });
+    run.pactDue = false; run.pactsTaken++;
+    // 대가가 바로 다음 웨이브부터 반영되도록 다시 짠다
+    run.next = RD.genWave(run, run.wave);
+    return ok({ note });
+  };
+  RD.declinePact = function (run) { run.pactDue = false; return ok(); };
+  /* 지금 걸려 있는 대가 목록: [{ id, left }] */
+  RD.activeCurses = (run) => run.curses.filter((c) => run.wave <= c.until).map((c) => ({ id: c.id, left: c.until >= 99 ? null : c.until - run.wave + 1 }));
+
   /* ───────── 전투 진입·정산 ───────── */
   RD.beginBattle = function (run, opts) {
     if (RD.placedCount(run) === 0) return null;
@@ -424,6 +560,7 @@
     if (has(run, 'masonry')) run.gateHp = Math.min(run.gateMax, run.gateHp + 1);
     if (w >= RD.TOTAL_WAVES) { run.over = true; run.won = true; run.phase = 'over'; res.won = true; return res; }
     run.wave++;
+    run.pactDue = RD.PACT_WAVES.indexOf(w) >= 0; // 운명의 룰렛을 돌릴 차례
     run.next = RD.genWave(run, run.wave);
     run.shop.rerolls = 0; run.repaired = false;
     RD.rollShop(run);

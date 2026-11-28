@@ -25,6 +25,8 @@ if (process.env.REPAIR) RD.TUNE.repairAmount = +process.env.REPAIR;
 if (process.env.WB) { const [a, b, c] = process.env.WB.split(',').map(Number); RD.TUNE.waveBudget = (w) => a + b * w + c * w * w; } // WB=a,b,c
 if (process.env.CB) { const [a, b] = process.env.CB.split(',').map(Number); RD.TUNE.clearBonus = (w) => a + b * w; }         // CB=a,b
 if (process.env.BUDGET) { const f = RD.TUNE.waveBudget, k = +process.env.BUDGET; RD.TUNE.waveBudget = (w) => f(w) * k; }
+const NOSKILL = !!process.env.NOSKILL; // 지휘관 스킬을 쓰지 않는 봇
+const NODODGE = !!process.env.NODODGE; // 예고 공격을 피하지 않는 봇
 const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
 const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
 let enrages = 0, battles = 0, battleTime = 0;
@@ -239,13 +241,86 @@ function arrangeNaive(run) {
   }
 }
 
+/* 봇의 예고 공격 회피: 떨어질 자리 안에 서 있는 유닛을 밖으로 뺐다가, 지나가면 제자리로 돌려보낸다.
+ * 적을 붙잡고 있는 유닛은 치명적일 때만 피한다(자리를 비우면 적이 풀려나므로). */
+function botDodge(b) {
+  const run = b.run;
+  for (const u of b.units) {
+    if (!u.alive) { u._home = null; continue; }
+    if (u._home) { // 피해 있는 중: 원래 자리가 안전해지면 돌아간다
+      const hm = u._home;
+      if (!u.moving && !b.hazards.some((h) => Math.hypot(h.x - hm.x, h.y - hm.y) <= h.r + 0.15)) {
+        if (RD.orderMove(b, u, hm.x, hm.y).ok) u._home = null; else u._home = null;
+      }
+      continue;
+    }
+    if (u.moving) continue;
+    const h = b.hazards.find((z) => Math.hypot(z.x - u.x, z.y - u.y) <= z.r + 0.1);
+    if (!h) continue;
+    if (u.load > 0 && h.dmg < u.hp * 0.5) continue;
+    const left = h.d - h.t, dx = u.x - h.x, dy = u.y - h.y, dd = Math.hypot(dx, dy) || 0.01;
+    if (h.r + 0.3 - dd > u.st.move * 1.2 * left) continue; // 어차피 못 빠져나간다
+    const base = Math.atan2(dy, dx);
+    for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
+      const tx = h.x + Math.cos(base + da) * (h.r + 0.35), ty = h.y + Math.sin(base + da) * (h.r + 0.35);
+      if (!RD.canPlaceAt(run, tx, ty, u.ref).ok) continue;
+      if (b.hazards.some((z) => z !== h && Math.hypot(z.x - tx, z.y - ty) <= z.r + 0.1)) continue;
+      const home = { x: u.px, y: u.py };
+      if (RD.orderMove(b, u, tx, ty).ok) { u._home = home; break; }
+    }
+  }
+}
+function botTick(b) {
+  if (!NODODGE && b.hazards.length || b.units.some((u) => u._home)) botDodge(b);
+  b._n = (b._n || 0) + 1;
+  if (!NOSKILL && b._n % 3 === 0) botSkills(b);
+}
+
+/* 봇의 지휘관 스킬 사용: 조건이 맞으면 바로 쓴다(아껴 두지 않는다) */
+function botSkills(b) {
+  const run = b.run;
+  const ready = (id) => { const k = run.skills.find((x) => x.id === id); return k && run.wave >= k.readyAt; };
+  if (!run.skills.some((k) => run.wave >= k.readyAt)) return;
+  const mons = b.monsters.filter((m) => m.alive && m.y > 0.3);
+  if (!mons.length) return;
+  const units = b.units.filter((u) => u.alive);
+  const cluster = (r, air) => {
+    let best = null, bn = 0;
+    for (const m of mons) {
+      if (!air && m.flying) continue;
+      let n = 0;
+      for (const o of mons) if ((air || !o.flying) && (o.x - m.x) * (o.x - m.x) + (o.y - m.y) * (o.y - m.y) <= r * r) n += o.boss ? 4 : o.elite ? 2 : 1;
+      if (n > bn) { bn = n; best = m; }
+    }
+    return { m: best, n: bn };
+  };
+  const need = Math.max(4, Math.min(7, Math.round(b.total * 0.3)));
+  const late = b.qi >= b.total; // 더 나올 적이 없다
+  if (ready('volley')) { const c = cluster(1.5, true); if (c.m && (c.n >= need || (late && c.n >= 3))) RD.castSkill(b, 'volley', c.m.x, c.m.y); }
+  if (ready('frost')) { const c = cluster(1.7, false); if (c.m && (c.n >= need || (late && c.n >= 3))) RD.castSkill(b, 'frost', c.m.x, c.m.y + 0.5); }
+  if (ready('bolt')) {
+    let t = mons.find((m) => m.boss) || mons.find((m) => m.elite);
+    if (!t) { const big = mons.slice().sort((a, z) => z.hp - a.hp)[0]; if (big.hp > 200 * b.scaleHp) t = big; }
+    if (!t) { const c = cluster(0.85, true); if (c.n >= 3) t = c.m; }
+    if (t) RD.castSkill(b, 'bolt', t.x, t.y);
+  }
+  if (ready('stasis')) {
+    const danger = mons.filter((m) => RD.gateDist(b, m) < 2.5).reduce((a, m) => a + Math.min(10, m.gate), 0);
+    if (danger >= 3) RD.castSkill(b, 'stasis');
+  }
+  if (ready('mend') && units.length) { const low = units.filter((u) => u.hp < u.st.maxHp * 0.45).length; if (low >= Math.max(2, units.length * 0.35)) RD.castSkill(b, 'mend'); }
+  if (ready('warcry') && (mons.length >= Math.max(6, b.total * 0.4) || mons.some((m) => m.boss))) RD.castSkill(b, 'warcry');
+}
+
 /* 탐색형 봇: 이번 웨이브를 여러 배치로 미리 돌려 보고 가장 덜 새는 배치를 고른다 (배치 실력의 상한선 추정용) */
 function evalLayout(run) {
-  const gold = run.gold;
+  const gold = run.gold, sk = run.skills.map((k) => [k.readyAt, k.usedAt]);
+  const pos = run.units.map((u) => [u, u.x, u.y]); // 회피로 자리가 바뀌어도 되돌린다
   const b = RD.createBattle(run, { headless: true });
   let guard = 0;
-  while (!b.over && guard++ < 30 * 400) RD.stepBattle(b, 1 / 30);
-  run.gold = gold;
+  while (!b.over && guard++ < 30 * 400) { RD.stepBattle(b, 1 / 30); if (guard % 6 === 0) botTick(b); }
+  for (const [u, x, y] of pos) { u.x = x; u.y = y; }
+  run.gold = gold; run.skills.forEach((k, i) => { k.readyAt = sk[i][0]; k.usedAt = sk[i][1]; });
   return (run.gateHp - Math.max(0, b.gateHp)) * 100 + (b.gateHp <= 0 ? 1e5 : 0) + b.t * 0.1;
 }
 const snapshot = (run) => run.units.map((u) => [u, u.x, u.y, u.bench]);
@@ -287,7 +362,7 @@ function playOne(seed) {
       const placed = run.units.filter((u) => u.x != null), pw = (prog[run.wave] = prog[run.wave] || { n: 0, units: 0, lv: 0, gold: 0, gate: 0, leaks: 0, t: 0 });
       pw.n++; pw.units += placed.length; pw.lv += placed.reduce((a, u) => a + u.lv, 0) / Math.max(1, placed.length); pw.gold += run.stats.earned; pw.gate += run.gateHp;
     }
-    const b = RD.runBattleHeadless(run);
+    const b = RD.runBattleHeadless(run, BOT === 'naive' ? null : botTick);
     if (!b) { run.over = true; break; }
     prog[run.wave].leaks += b.gateHp <= 0 ? 0 : run.gateHp - b.gateHp; prog[run.wave].t += b.t;
     for (const q of b.queue) { const k = q.type + (q.elite ? '*' : ''); (types[k] = types[k] || { n: 0, leak: 0, gate: 0 }).n++; }
@@ -300,6 +375,10 @@ function playOne(seed) {
     }
     if (process.env.DEBUG_LOSE && b.gateHp <= 0) console.log(`LOSE w${run.wave} ${run.legion} gold=${run.gold} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route + (g.elite ? 'E' : '')).join(' ')} affix=${run.next.affixes.join('+') || '-'} leaks=${b.leaks} t=${b.t.toFixed(0)}`);
     const res = RD.endBattle(run, b);
+    if (run.pactDue) { // 운명의 룰렛: PACT=1이면 무작위로 받고, 아니면 넘긴다
+      if (process.env.PACTID) RD.applyPact(run, process.env.PACTID); // 한 가지 계약만 계속 받는다(계약별 득실 측정)
+      else if (process.env.PACT) RD.applyPact(run, RD.pick(Math.random, Object.keys(RD.PACTS))); else RD.declinePact(run);
+    }
     if (VERBOSE) console.log(`  w${res.wave} t=${b.t.toFixed(0)}s kills=${b.kills} leaks=${b.leaks} gate=${run.gateHp} gold=${run.gold} units=${run.units.map((u) => u.cls[0] + u.lv).join(',')}`);
   }
   return { run, setup };

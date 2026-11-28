@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; }
   font-size: clamp(38px, 9vw, 64px); line-height: 1; color: var(--gold); text-wrap: balance;
 }
 .lede { margin: 10px 0 0; color: var(--muted); max-width: 48ch; }
-.wheels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .wheel-card {
   min-width: 0; display: flex; flex-direction: column; gap: 8px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
@@ -267,6 +267,7 @@ button { font: inherit; color: inherit; }
 
 /* ───────── 중간 폭: 전장 + 탭 패널 ───────── */
 @media (max-width: 1099px) {
+  .wheels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .panel { flex-basis: min(420px, 50%); }
   .tabs { display: flex; }
   .panes { display: block; }
@@ -292,14 +293,18 @@ button { font: inherit; color: inherit; }
   #app { padding-block: 8px; }
   .wheels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .wheel-card { padding: 10px; }
+  .wheel-card:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: 110px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .wheel-card:last-child h2, .wheel-card:last-child .btn { grid-column: 1 / -1; }
   .wheel svg { max-width: 150px; }
   .setup-btns { flex: 1 1 100%; }
   .setup-btns .btn { flex: 1; }
   .hud { padding-bottom: 8px; gap: 6px; }
   .hud-wave .label { display: none; }
   .hud-wave strong { font-size: 24px; }
-  .hud-stats { gap: 9px; font-size: 13px; }
-  .chip { min-width: 36px; }
+  .hud-stats { gap: 7px; font-size: 12.5px; }
+  .hud-ctrl { gap: 4px; }
+  .chip { min-width: 32px; padding: 0 6px; }
+  .hud-wave .of { font-size: 12px; }
   .stage { display: block; position: relative; }
   .board-wrap { position: absolute; left: 0; right: 0; top: 0; bottom: 154px; }
   .panel {
@@ -311,7 +316,16 @@ button { font: inherit; color: inherit; }
   .panes { padding: 10px 12px; }
   .actionbar { padding: 8px 12px; min-height: 113px; justify-content: flex-end; }
   .btn.tool { min-height: 38px; }
-  .actionbar:has(.tool) .strip { display: none; }
+  .actionbar:has(.tool) .strip, .actionbar:has(.skillbar) .strip { display: none; }
+  .tools { flex-direction: row; flex-wrap: wrap; }
+  .tools .btn.tool { flex: 1 1 46%; min-height: 34px; font-size: 12px; padding: 4px 8px; }
+  .skill { padding: 5px 7px; column-gap: 6px; }
+  .skill .sk-icon { font-size: 18px; }
+  .skill .sk-name { font-size: 12.5px; }
+  .skill kbd { display: none; }
+  .actionbar:has(.skillbar) .battle-status { min-height: 30px; font-size: 12.5px; }
+  .pact { grid-template-columns: 1fr; }
+  .pact-wheel svg { max-width: 170px; }
   .btn.big { min-height: 46px; }
   .battle-status { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0; }
   .spec-choices { grid-template-columns: 1fr; }
@@ -319,4 +333,64 @@ button { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .result.landed strong, .toast { animation: none; }
+}
+
+/* ───────── 지휘관 스킬 ───────── */
+.skillbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.skill {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; text-align: left;
+  padding: 7px 10px; border-radius: 12px; cursor: pointer; background: var(--panel); border: 1px solid var(--line); min-height: 48px;
+}
+.skill .sk-icon { grid-row: 1 / span 2; font-size: 22px; line-height: 1; }
+.skill .sk-name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill small { grid-column: 2; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill kbd { position: absolute; top: 4px; right: 6px; font: 600 10px/1 var(--font-body); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+.skill.ready { border-color: rgba(233, 185, 73, 0.6); }
+.skill.ready small { color: var(--gold); }
+.skill.ready:hover { border-color: var(--gold); background: rgba(233, 185, 73, 0.1); }
+.skill.on { border-color: var(--gold); background: rgba(233, 185, 73, 0.18); box-shadow: 0 0 0 2px rgba(233, 185, 73, 0.35); }
+.skill.cool { opacity: 0.5; cursor: not-allowed; }
+.actionbar:has(.skillbar) { display: flex; flex-direction: column; gap: 8px; }
+.actionbar:has(.skillbar) .battle-status { padding: 2px 0; }
+.tag.ok { color: var(--jade); border-color: rgba(92, 201, 143, 0.55); background: rgba(92, 201, 143, 0.12); }
+.cond-list .tag { margin-right: 4px; }
+
+/* ───────── 설치 도구·함정 ───────── */
+.tools { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.services.traps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+.service.trap { grid-template-columns: 1fr; gap: 0; padding: 7px 9px; }
+.service.trap > span { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.service.trap small, .service.trap em { grid-column: 1; grid-row: auto; }
+.t-ic { font-style: normal; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-size: 10px; line-height: 1; background: var(--bg); border: 1px solid var(--line); }
+.t-ic.spike { color: #c9d2e0; }
+.t-ic.oil { color: #8f7fd0; }
+.t-ic.keg { color: var(--ember); }
+.u-icon .t-ic { width: 26px; height: 26px; font-size: 14px; }
+.offer.book { border-color: rgba(127, 190, 255, 0.55); }
+
+/* ───────── 편성 시너지 ───────── */
+.syn-list { margin: 0 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+.syn-list li { padding: 5px 9px; border-radius: 9px; background: var(--panel-2); border: 1px solid transparent; }
+.syn-list li.on { color: var(--ink); border-color: rgba(92, 201, 143, 0.4); }
+.syn-list b { color: var(--ink); margin-right: 4px; }
+.syn-list small { color: var(--muted); font-size: 11.5px; }
+
+/* ───────── 운명의 룰렛 ───────── */
+.affix.curse { background: rgba(165, 139, 240, 0.12); border-color: rgba(165, 139, 240, 0.45); }
+.affix .tag { margin-left: 4px; }
+.pact { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: center; margin: 12px 0 4px; }
+.pact-wheel svg { max-width: 200px; }
+.pact-result { min-height: 7.5em; }
+.pact-result strong { display: block; font-size: 17px; }
+.pact-result p { margin: 6px 0 0; color: var(--muted); }
+.pact-result.landed strong { color: var(--gold); animation: pop 0.35s ease-out; }
+.pact-result .boon, .pact-result .bane { padding: 7px 10px; border-radius: 10px; color: var(--ink); }
+.pact-result .boon { background: rgba(92, 201, 143, 0.12); border: 1px solid rgba(92, 201, 143, 0.45); }
+.pact-result .bane { background: rgba(226, 96, 74, 0.12); border: 1px solid rgba(226, 96, 74, 0.45); }
+.pact-result .boon b { color: var(--jade); margin-right: 6px; }
+.pact-result .bane b { color: #ffb3a4; margin-right: 6px; }
+@media (max-width: 699px) {
+  .pact { grid-template-columns: 1fr; }
+  .services.traps { gap: 6px; }
+  .service.trap > span { font-size: 12px; }
 }

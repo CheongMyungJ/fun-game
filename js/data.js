@@ -27,7 +27,7 @@
     sellRatio: 0.6,
     relicCost: (n) => 100 + 25 * n,    // n = 상점에서 이미 산 유물 수
     waveBudget: (w) => 14 + 2.8 * w + 0.21 * w * w,
-    clearBonus: (w) => 40 + 6 * w,
+    clearBonus: (w) => 36 + 5 * w,
     /* 레벨별 능력치 배율 (1~5레벨). 한 단계마다 비슷한 폭으로 오른다 */
     lvHp: [1, 1.3, 1.6, 1.95, 2.35],
     lvAtk: [1, 1.28, 1.56, 1.88, 2.25],
@@ -37,15 +37,18 @@
     monsterHp: 0.9,
     monsterAtk: 0.9,
     monsterSpd: 1.15,
-    waveHp: 0.075,
-    waveAtk: 0.045,
-    bounty: 1.3,                       // 처치 골드 배율
+    waveHp: 0.085,
+    waveAtk: 0.052,
+    bounty: 1.15,                       // 처치 골드 배율
     eliteHp: 3,
     barrMax: 4,                        // 가질 수 있는 바리케이드 수
     barrCost: (n) => 30 + 10 * n,      // n = 이미 가진 수
     barrHp: 260,
+    trapMax: 6,                        // 가질 수 있는 함정 수(종류 합계)
+    skillMax: 3,                       // 지휘관 스킬 칸
+    skillCost: 130,                    // 상점의 전술서 가격
     /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
-    boss: { 10: { hp: 0.36, atk: 0.8, armor: 0.5, gate: 10 }, 20: { hp: 1.2, atk: 1.0, armor: 1.0, gate: 999 } },
+    boss: { 10: { hp: 0.3, atk: 0.65, armor: 0.5, gate: 10 }, 20: { hp: 1.0, atk: 1.0, armor: 1.0, gate: 999 } },
   };
   /* 웨이브 w에서 몬스터 능력치에 곱해지는 배율 */
   RD.waveScale = function (w) {
@@ -206,17 +209,26 @@
 
     /* 보스 — 성벽에 닿으면 즉시 패배 */
     goblinKing: { name: '고블린 왕', icon: '👺', crown: true, boss: true, hp: 2000, spd: 0.3, atk: 40, interval: 1.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.7, weight: 4,
-      cleave: 1.3, siege: true, summon: { type: 'goblin', n: 2, interval: 6.5 }, tags: ['보스', '광역 타격', '소환', '바리케이드 파괴'], desc: '고블린을 계속 불러낸다. 바리케이드를 부수며 직진한다.',
-      move: ['왕의 철퇴', '붙잡은 유닛 주변 1.3칸의 아군까지 함께 후려친다.'] },
+      cleave: 1.3, siege: true, summon: { type: 'goblin', n: 2, interval: 6.5 },
+      cast: { k: 'slam', pick: 'cluster', range: 3.4, radius: 1.15, delay: 1.5, interval: 8, dmg: 54, stun: 1.2 }, rage: { haste: 0.35 },
+      tags: ['보스', '광역 타격', '소환', '바리케이드 파괴'], desc: '고블린을 계속 불러낸다. 바리케이드를 부수며 직진한다.',
+      move: ['왕의 철퇴', '붙잡은 유닛 주변 1.3칸까지 함께 후려친다. 8초마다 유닛이 몰린 곳에 철퇴를 내던진다(예고됨, 기절). 체력 절반부터 격노해 모든 행동이 35% 빨라진다.'] },
     lich: { name: '리치', icon: '🧛', crown: true, boss: true, hp: 2000, spd: 0.24, atk: 0, interval: 1, magicRes: 0.5, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.6, weight: 4,
-      bolt: { dmg: 34, interval: 1.4 }, summon: { type: 'skeleton', n: 2, interval: 6 }, tags: ['보스', '전장 저격', '소환', '마법 저항'], desc: '해골을 일으킨다. 마법 피해 50% 저항.',
-      move: ['암흑 화살', '전장 어디든 닿는 마법 화살로 무작위 아군을 쏜다. 숨을 곳이 없다.'] },
+      bolt: { dmg: 34, interval: 1.4 }, summon: { type: 'skeleton', n: 2, interval: 6 },
+      cast: { k: 'doom', pick: 'random', n: 2, radius: 0.95, delay: 1.7, interval: 7, dmg: 50, type: 'magic' }, rage: { haste: 0.25, castN: 3 },
+      tags: ['보스', '전장 저격', '소환', '마법 저항'], desc: '해골을 일으킨다. 마법 피해 50% 저항.',
+      move: ['암흑 화살', '전장 어디든 닿는 마법 화살로 무작위 아군을 쏜다. 7초마다 아군 둘의 발밑에 죽음의 원을 그린다(예고됨). 체력 절반부터 격노해 원이 셋으로 늘고 25% 빨라진다.'] },
     wyvern: { name: '와이번', icon: '🐉', boss: true, flying: true, hp: 1800, spd: 0.17, atk: 0, interval: 1, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.8,
-      breath: { dmg: 22, interval: 3.2, radius: 1.6 }, tags: ['보스', '비행', '화염 숨결'], desc: '비행. 원거리·마법으로만 공격할 수 있다.',
-      move: ['화염 숨결', '3.2초마다 주변 1.6칸의 아군 모두에게 불을 뿜는다.'] },
+      breath: { dmg: 22, interval: 3.2, radius: 1.6 },
+      cast: { k: 'fire', pick: 'cluster', range: 4.2, radius: 1.3, delay: 1.6, interval: 7.5, dmg: 45, type: 'magic' }, rage: { haste: 0.25, spd: 1.25 },
+      tags: ['보스', '비행', '화염 숨결'], desc: '비행. 원거리·마법으로만 공격할 수 있다.',
+      move: ['화염 숨결', '3.2초마다 주변 1.6칸에 불을 뿜고, 7.5초마다 유닛이 몰린 곳에 불덩이를 떨어뜨린다(예고됨). 체력 절반부터 격노해 25% 빨라진다.'] },
     titan: { name: '고대 거신', icon: '🗿', crown: true, boss: true, hp: 2500, spd: 0.26, atk: 50, interval: 2.0, armor: 12, gate: 999, gold: 60, cost: 0, minWave: 99, gap: 1, size: 1.8, weight: 4,
-      siege: true, stomp: { interval: 6, radius: 1.8, stun: 1.6, dmg: 20 }, tags: ['보스', '중장갑', '지진', '바리케이드 파괴'], desc: '물리 타격을 12씩 깎는다. 바리케이드를 부수며 직진한다.',
-      move: ['지진', '6초마다 땅을 굴러 주변 1.8칸의 아군을 기절시킨다. 사이사이 묵직한 주먹을 휘두른다.'] },
+      siege: true,
+      cast: { k: 'quake', pick: 'self', radius: 1.9, delay: 1.4, interval: 6.5, dmg: 22, stun: 1.6 }, rage: { haste: 0.15 },
+      hurl: { range: 5, min: 1.3, interval: 5.5, delay: 1.3, radius: 0.9, dmg: 36, rageOnly: true },
+      tags: ['보스', '중장갑', '지진', '바리케이드 파괴'], desc: '물리 타격을 12씩 깎는다. 바리케이드를 부수며 직진한다.',
+      move: ['지진', '6.5초마다 발을 들어 주변 1.9칸을 내려찍는다(예고됨, 기절). 체력 절반부터 격노해 먼 유닛에게 바위까지 던진다.'] },
   };
 
   /* ───────── 적 군단 ───────── */
@@ -260,6 +272,66 @@
     ruins: { name: '고대 유적', icon: '🏛️', desc: '무너진 성벽 두 줄에 뚫린 통로가 길목이 된다. 마력샘과 성소가 있다. 성문 2곳.' },
     canyon: { name: '붉은 협곡', icon: '🏜️', hpMul: 1.3, desc: '굽이치는 좁은 협곡 하나로 모든 적이 온다. 절벽 턱은 고지대. 성문 1곳, 적 체력 +30%.' },
     fortress: { name: '낡은 요새', icon: '🏰', hpMul: 1.2, desc: '바깥 성벽의 틈 세 곳을 지나 성문 하나로 모인다. 성벽 안쪽은 고지대. 적 체력 +20%.' },
+  };
+
+  /* ───────── 지휘관 스킬 ─────────
+   * 전투 중 플레이어가 직접 쓴다. cd = 재사용까지 걸리는 웨이브 수(1 = 웨이브마다 한 번).
+   * 피해량은 적 체력과 같은 비율로 웨이브마다 오른다. */
+  RD.SKILLS = {
+    volley: { name: '화살비', icon: '🏹', target: 'point', radius: 1.5, cd: 1, dmg: 150, dur: 3,
+      desc: '지정한 곳 1.5칸에 3초 동안 화살을 퍼붓는다. 비행 적도 맞는다.' },
+    bolt: { name: '낙뢰', icon: '⚡', target: 'point', radius: 0.85, cd: 1, dmg: 260, stun: 1.2,
+      desc: '지정한 곳 0.85칸에 벼락을 내린다. 큰 피해와 1.2초 기절. 기름과 폭약통에 불을 붙인다.' },
+    frost: { name: '빙결 지대', icon: '❄️', target: 'point', radius: 1.7, cd: 1, dur: 6, slow: 0.55,
+      desc: '지정한 곳 1.7칸을 6초 동안 얼린다. 안의 적 이동·공격 속도 −55% (보스는 절반).' },
+    warcry: { name: '전투 함성', icon: '📯', target: 'none', cd: 2, dur: 7, haste: 0.5,
+      desc: '7초 동안 모든 아군의 공격·치유·이동 속도 +50%.' },
+    mend: { name: '응급 치유', icon: '🩹', target: 'none', cd: 2, heal: 0.4,
+      desc: '모든 아군의 체력을 40% 회복하고 독·부식·둔화·저주·침묵·기절을 지운다.' },
+    stasis: { name: '시간 정지', icon: '⏱️', target: 'none', cd: 3, dur: 3.5,
+      desc: '모든 적을 3.5초 동안 멈춘다(보스는 1.5초).' },
+  };
+
+  /* ───────── 편성 시너지 ─────────
+   * 전장에 배치한 같은 직업의 수에 따라 붙는다. tiers: [필요 수, 설명] */
+  RD.SYNERGY = {
+    sword: { name: '쌍검진', tiers: [[2, '검사 공격 속도 +10%'], [3, '검사 공격 속도 +20%']] },
+    guard: { name: '방패벽', tiers: [[2, '수호기사 체력 +15%'], [3, '수호기사 체력 +30%']] },
+    archer: { name: '일제 사격', tiers: [[2, '궁수 사거리 +0.3'], [3, '궁수 사거리 +0.6']] },
+    mage: { name: '마력 공명', tiers: [[2, '마법사 폭발 범위 +15%'], [3, '마법사 폭발 범위 +30%']] },
+    priest: { name: '합창', tiers: [[2, '사제 치유량 +20%'], [3, '사제 치유량 +40%']] },
+    lancer: { name: '창진', tiers: [[2, '창병 피해 +15%'], [3, '창병 피해 +30%']] },
+    bard: { name: '합주', tiers: [[2, '음유시인 오라 반경 +0.5']] },
+  };
+  /* 여러 직업을 섞어 배치했을 때: [필요한 직업 종류 수, 체력 배율, 공격·치유 배율, 설명] */
+  RD.SYN_MIXED = { name: '혼성 부대', tiers: [[5, 1.08, 1.05, '직업 5종 이상: 모든 아군 체력 +8%, 공격·치유 +5%'], [7, 1.15, 1.1, '직업 7종 전부: 모든 아군 체력 +15%, 공격·치유 +10%']] };
+
+  /* ───────── 함정 ─────────
+   * 바리케이드와 달리 길을 막지 않는다. 지상 적에게만 통한다. 피해는 적 체력과 같은 비율로 웨이브마다 오른다. */
+  RD.TRAPS = {
+    spike: { name: '가시 덫', cost: 35, radius: 0.5, dps: 16,
+      desc: '밟고 있는 지상 적에게 계속 피해를 준다(방어 무시). 느려진 적일수록 오래 밟는다.' },
+    oil: { name: '기름 웅덩이', cost: 35, radius: 0.85, slow: 0.4, burnDps: 26, burnDur: 4,
+      desc: '지상 적의 이동·공격 속도 −40%. 불(화염술사, 폭발, 낙뢰)이 닿으면 4초 동안 타오르고 그 웨이브에는 사라진다.' },
+    keg: { name: '폭약통', cost: 45, trigger: 0.5, radius: 1.3, dmg: 170,
+      desc: '지상 적이 닿으면 터져 1.3칸의 적에게 큰 피해를 준다. 근처 기름과 폭약통에 불을 옮긴다. 웨이브마다 다시 채워진다.' },
+  };
+
+  /* ───────── 운명의 룰렛(중간 계약) ─────────
+   * 5·10·15웨이브를 막은 뒤 한 번씩 돌린다. 보상과 대가가 함께 나오고, 받을지 넘길지 고른다.
+   * dur: 대가가 이어지는 웨이브 수, mod: 그동안 붙는 배율(spd·hp·atk·count·bounty·price·elite·affix), now: 진행 중일 때 보여 줄 짧은 설명 */
+  RD.PACT_WAVES = [5, 10, 15];
+  RD.PACTS = {
+    gold: { name: '황금의 계약', icon: '💰', now: '적 이동 속도 +25%', gold: 100, boon: '골드 +100', curse: '다음 3웨이브 동안 적 이동 속도 +25%', dur: 3, mod: { spd: 1.25 } },
+    relic: { name: '피의 서약', icon: '🩸', boon: '무작위 유물 1개', curse: '성벽 최대 체력 −5 (끝까지)' },
+    recruit: { name: '용병왕의 제안', icon: '🤝', now: '상점 가격 +30%', boon: '★★ 무작위 유닛 1명이 합류', curse: '다음 2웨이브 동안 상점 가격 +30%', dur: 2, mod: { price: 1.3 } },
+    forge: { name: '대장장이의 도박', icon: '⚒️', boon: '가장 레벨 높은 유닛 1명 레벨 +1 (전직 단계면 전직은 무작위)', curse: '가진 골드의 절반을 잃는다' },
+    tactic: { name: '전술가의 내기', icon: '📜', now: '정예 1마리 추가', boon: '새 지휘관 스킬 1개 (칸이 가득 차 있으면 골드 +120)', curse: '다음 4웨이브에 정예가 1마리씩 더 온다', dur: 4, mod: { elite: 1 } },
+    mason: { name: '석공 길드의 청구서', icon: '🧱', now: '처치 골드 −30%', boon: '성벽 완전 수리, 최대 체력 +4', curse: '다음 3웨이브 동안 처치 골드 −30%', dur: 3, mod: { bounty: 0.7 } },
+    command: { name: '지휘관의 야망', icon: '🚩', now: '적 공격력 +25%', boon: '지휘력 +1', curse: '다음 3웨이브 동안 적 공격력 +25%', dur: 3, mod: { atk: 1.25 } },
+    devil: { name: '악마의 주사위', icon: '🎲', now: '변이 하나 추가', gold: 170, boon: '골드 +170', curse: '남은 모든 웨이브에 변이가 하나씩 더 붙는다', dur: 99, mod: { affix: 1 } },
+    hunt: { name: '사냥감 몰이', icon: '🦌', now: '적 수 +35%, 처치 골드 +40%', boon: '다음 3웨이브 동안 처치 골드 +40%', curse: '같은 동안 적 수 +35%', dur: 3, mod: { bounty: 1.4, count: 1.35 } },
+    trapper: { name: '함정 장인', icon: '🪤', now: '적 체력 +20%', boon: '가시 덫 2개와 폭약통 1개 (한도와 별개)', curse: '다음 3웨이브 동안 적 체력 +20%', dur: 3, mod: { hp: 1.2 } },
   };
 
   /* ───────── 유물 ───────── */

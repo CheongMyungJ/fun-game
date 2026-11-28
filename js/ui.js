@@ -11,8 +11,13 @@
     selId: null, selMonster: null, tab: 'wave',
     speed: 1, paused: false, drag: null, t: 0, acc: 0, endTimer: 0,
     sheetOpen: true, toastTimer: 0,
-    selBarr: null, placing: false, ghost: null,
+    selBarr: null, selTrap: null, placing: null, ghost: null,   // placing: null | 'barr' | 함정 종류
+    casting: null, aim: null, pact: null, modalLock: false,     // casting: 조준 중인 지휘관 스킬
   };
+  const snd = (name) => { if (RD.sfx) RD.sfx.play(name); };
+  const eul = (w) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'); // 받침에 따라 을/를
+  const cdText = (d) => (d.cd === 1 ? '웨이브마다 1회' : d.cd + '웨이브마다 1회');
+  const TRAP_ICON = { spike: '▲', oil: '●', keg: '◆' };
   const face = (cls, lv, spec) => `<img class="face" src="${RD.heroPortrait(cls, lv, spec)}" alt="" style="background:${RD.CLASSES[cls].color}33">`;
   const mark = (spec) => `<span class="mark">${RD.SPECS[spec].mark}</span>`;
   const mface = (type) => `<img class="face enemy" src="${RD.monsterPortrait(type)}" alt="">`;
@@ -25,6 +30,8 @@
     relic: ['#4b3a86', '#6350a8', '#3a2c6b'],
     map: ['#1f5b4d', '#2b7463', '#18463b'],
     legion: ['#7a2f26', '#9b3f31', '#5e221b'],
+    skill: ['#1f4f7a', '#2a6a9e', '#173c5e'],
+    pact: ['#5e3a1c', '#7d4f27', '#472a13'],
   };
 
   /* ───────── 뼈대 ───────── */
@@ -35,7 +42,7 @@
   <header class="masthead">
     <p class="eyebrow">운명이 조건을 정하고, 판단이 승패를 가른다</p>
     <h1>룰렛 디펜스</h1>
-    <p class="lede">네 개의 룰렛이 이번 판의 부대·유물·전장·적을 정합니다. 지형과 길목을 읽고, 배치와 강화로 스무 번의 공격을 막아내세요.</p>
+    <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 스무 번의 공격을 막아내세요.</p>
   </header>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <footer class="setup-foot">
@@ -58,6 +65,7 @@
     <div class="hud-ctrl">
       <button class="chip" data-act="speed" id="h-speed" aria-label="전투 속도">×1</button>
       <button class="chip" data-act="pause" id="h-pause" aria-label="일시 정지">⏸</button>
+      <button class="chip" data-act="sound" id="h-sound" aria-label="소리 켜기/끄기">🔊</button>
       <button class="chip" data-act="help" aria-label="게임 방법">?</button>
     </div>
   </header>
@@ -84,9 +92,9 @@
   }
 
   /* ───────── 룰렛 ───────── */
-  function wheelCard(w) {
-    const table = RD[w.table], keys = Object.keys(table), n = keys.length, seg = 360 / n;
-    const cols = WHEEL_COLORS[w.key];
+  function wheelSvg(tableName, key, label) {
+    const table = RD[tableName], keys = Object.keys(table), n = keys.length, seg = 360 / n;
+    const cols = WHEEL_COLORS[key];
     let paths = '';
     keys.forEach((k, i) => {
       const a0 = ((i * seg - 90) * Math.PI) / 180, a1 = (((i + 1) * seg - 90) * Math.PI) / 180;
@@ -98,17 +106,18 @@
       paths += `<path d="M0 0 L${x0} ${y0} A100 100 0 0 1 ${x1} ${y1} Z" fill="${fill}" stroke="#12141f" stroke-width="1.5"/>` +
         `<text transform="rotate(${mid.toFixed(2)}) translate(0 -${n > 12 ? 76 : 68})" font-size="${fs}" text-anchor="middle" dominant-baseline="central">${table[k].icon}</text>`;
     });
+    return `<svg viewBox="-108 -112 216 222" role="img" aria-label="${label} 룰렛">
+      <circle r="104" fill="#0c0e16" stroke="#e9b949" stroke-width="3"/>
+      <g class="spin" id="spin-${key}">${paths}</g>
+      <circle r="13" fill="#12141f" stroke="#e9b949" stroke-width="3"/>
+      <path d="M-11 -112 L11 -112 L0 -90 Z" fill="#e9b949" stroke="#12141f" stroke-width="2"/>
+    </svg>`;
+  }
+  function wheelCard(w) {
     return `
 <article class="wheel-card" data-wheel="${w.key}">
   <h2>${w.label}</h2>
-  <div class="wheel">
-    <svg viewBox="-108 -112 216 222" role="img" aria-label="${w.label} 룰렛">
-      <circle r="104" fill="#0c0e16" stroke="#e9b949" stroke-width="3"/>
-      <g class="spin" id="spin-${w.key}">${paths}</g>
-      <circle r="13" fill="#12141f" stroke="#e9b949" stroke-width="3"/>
-      <path d="M-11 -112 L11 -112 L0 -90 Z" fill="#e9b949" stroke="#12141f" stroke-width="2"/>
-    </svg>
-  </div>
+  <div class="wheel">${wheelSvg(w.table, w.key, w.label)}</div>
   <div class="result" id="res-${w.key}"><strong>?</strong><p>아직 돌리지 않았습니다.</p></div>
   <button class="btn small" data-act="respin" data-wheel="${w.key}" disabled>이것만 다시 돌리기</button>
 </article>`;
@@ -119,6 +128,7 @@
     let desc = d.desc;
     if (key === 'squad') desc = d.desc + ' · 시작 골드 ' + d.gold;
     if (key === 'legion') desc = d.desc + ' 최종 보스: ' + (d.boss ? RD.MONSTERS[d.boss].name : '무작위');
+    if (key === 'skill') desc = d.desc + ' ' + cdText(d) + '.';
     return `<strong>${d.icon} ${d.name}</strong><p>${desc}</p>`;
   }
 
@@ -139,9 +149,11 @@
     const res = $('#res-' + key);
     res.classList.remove('landed');
     res.innerHTML = '<strong>…</strong><p>룰렛이 돌아가는 중</p>';
+    if (order === 0 && RD.sfx) RD.sfx.spin(dur);
     return new Promise((resolve) => setTimeout(() => {
       res.innerHTML = resultHtml(key, id);
       res.classList.add('landed');
+      snd('land');
       resolve();
     }, dur * 1000 + 60));
   }
@@ -184,7 +196,7 @@
     const seed = (Math.random() * 0xffffffff) >>> 0;
     G.run = RD.newRun(G.setup, seed);
     G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = !isPhone();
-    G.selBarr = null; G.placing = false; G.ghost = null;
+    G.selBarr = null; G.selTrap = null; G.placing = null; G.ghost = null; G.casting = null; G.aim = null;
     $('#setup').hidden = true; $('#game').hidden = false;
     fitBoard(); refresh(true);
     toast('아래 대기석의 유닛을 전장 아무 곳에나 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 올 길입니다.', 5500);
@@ -233,7 +245,14 @@
     const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>`; }).join('');
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
-    return `${roadmap(run)}${head}${lv}${affix}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
+    const curses = RD.activeCurses(run).map((c) => { const P = RD.PACTS[c.id]; return `<p class="affix curse">${P.icon} <b>${P.name}</b> — ${P.now}${c.left ? ` <span class="tag">${c.left}웨이브 남음</span>` : ' <span class="tag">끝까지</span>'}</p>`; }).join('');
+    const skills = run.skills.map((k) => {
+      const d = RD.SKILLS[k.id], wait = RD.skillWait(run, k);
+      return `<li><span class="c-icon">${d.icon}</span><div><b>${d.name}</b><span class="tag ${wait ? '' : 'ok'}">${wait ? (k.usedAt === run.wave ? '이번 웨이브에 사용함' : wait + '웨이브 뒤') : '준비됨'}</span> ${d.desc} ${cdText(d)}.</div></li>`;
+    }).join('');
+    return `${roadmap(run)}${head}${lv}${affix}${curses}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
+<h3>지휘관 스킬 <span class="count">${run.skills.length}/${RD.TUNE.skillMax}</span></h3>
+<ul class="cond-list">${skills}</ul>
 <h3>이번 판의 조건</h3>
 <ul class="cond-list">
   <li><span class="c-icon">${legion.icon}</span><div><b>${legion.name}</b> ${legion.desc}<br>${bosses}</div></li>
@@ -253,23 +272,50 @@
         const d = RD.RELICS[o.id];
         return `<li class="offer relic ${o.sold ? 'sold' : ''}"><span class="o-icon">${d.icon}</span><div class="o-body"><b>${d.name}</b><span class="tag">유물</span><p>${d.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '구매함' : gold(cost)}</button></li>`;
       }
+      if (o.kind === 'skill') {
+        const d = RD.SKILLS[o.id];
+        return `<li class="offer book ${o.sold ? 'sold' : ''}"><span class="o-icon">${d.icon}</span><div class="o-body"><b>${d.name}</b><span class="tag">전술서</span><p>${d.desc} ${cdText(d)}.</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '배움' : gold(cost)}</button></li>`;
+      }
       const C = RD.CLASSES[o.cls];
       return `<li class="offer ${o.sold ? 'sold' : ''}">${face(o.cls, o.lv)}<div class="o-body"><b>${C.name}${o.lv > 1 ? ' <span class="stars">★★</span>' : ''}</b><span class="tag">${C.role}</span><p>${C.desc}</p></div><button class="btn buy" data-act="buy" data-i="${i}" ${cant ? 'disabled' : ''}>${o.sold ? '고용함' : gold(cost)}</button></li>`;
     }).join('');
     const cap = RD.capOf(run), capCost = RD.capCost(run);
     const canRepair = !run.repaired && run.gateHp < run.gateMax && run.gold >= RD.TUNE.repairCost;
+    const traps = Object.keys(RD.TRAPS).map((type) => {
+      const d = RD.TRAPS[type], c = RD.trapCost(run, type), stock = run.trapStock[type];
+      return `<button class="service trap" data-act="buyTrap" data-type="${type}" title="${d.desc}" ${c == null || run.gold < c ? 'disabled' : ''}><span><i class="t-ic ${type}">${TRAP_ICON[type]}</i>${d.name}</span><small>${stock ? '설치 대기 ' + stock : type === 'spike' ? '밟으면 피해' : type === 'oil' ? '둔화 · 불붙음' : '닿으면 폭발'}</small><em>${c == null ? '—' : gold(c)}</em></button>`;
+    }).join('');
     return `<h3>용병소 <button class="btn tiny" data-act="reroll" ${run.gold < rc ? 'disabled' : ''}>새로고침 ${rc === 0 ? '무료' : gold(rc)}</button></h3>
 <ul class="offers">${offers}</ul>
 <div class="services">
   <button class="service wide" data-act="buyBarr" ${RD.barrCost(run) == null || run.gold < RD.barrCost(run) ? 'disabled' : ''}><span>🚧 바리케이드 +1</span><small>길을 막아 적을 돌아가게 한다 · 보유 ${RD.barrOwned(run)}/${RD.TUNE.barrMax}${run.barrStock ? ' · 설치 대기 ' + run.barrStock : ''}</small><em>${RD.barrCost(run) == null ? '—' : gold(RD.barrCost(run))}</em></button>
   <button class="service" data-act="cap" ${capCost == null || run.gold < capCost ? 'disabled' : ''}><span>🚩 지휘력 +1</span><small>배치 한도 ${cap}${capCost == null ? ' (최대)' : ' → ' + (cap + 1)}</small><em>${capCost == null ? '—' : gold(capCost)}</em></button>
   <button class="service" data-act="repair" ${canRepair ? '' : 'disabled'}><span>🏰 성벽 수리 +${RD.TUNE.repairAmount}</span><small>${run.repaired ? '이번 웨이브에 이미 수리함' : '웨이브마다 1회'}</small><em>${gold(RD.TUNE.repairCost)}</em></button>
-</div>`;
+</div>
+<h3>함정 <span class="count">${Math.min(RD.trapsOwned(run), 99)}/${RD.TUNE.trapMax}</span></h3>
+<div class="services traps">${traps}</div>
+<p class="hint">함정은 길을 막지 않고 지상 적에게만 통합니다. 바리케이드로 길을 몰고 그 길에 까세요. 기름은 화염술사·폭발·낙뢰로 불을 붙일 수 있습니다.</p>`;
   }
 
+  /* 지금 전장에 서 있는 유닛들(전투 중에는 살아 있는 유닛) 기준의 편성 시너지 */
+  function synNow() {
+    return RD.synergyOf(G.battle ? G.battle.units.filter((u) => u.alive) : G.run.units.filter((u) => u.x != null));
+  }
   function statsOf(u) {
-    const bards = G.run.units.filter((x) => x.x != null && x.cls === 'bard');
-    return RD.computeStats(G.run, u, bards);
+    const placed = G.run.units.filter((x) => x.x != null);
+    return RD.computeStats(G.run, u, placed.filter((x) => x.cls === 'bard'), RD.synergyOf(placed));
+  }
+  function synergyHtml() {
+    const syn = synNow();
+    const rows = Object.keys(RD.SYNERGY).filter((cls) => syn.counts[cls]).map((cls) => {
+      const Sy = RD.SYNERGY[cls], n = syn.counts[cls], t = syn.tier[cls], next = Sy.tiers[t];
+      const body = t ? `<span class="tag ok">${Sy.name}</span> ${Sy.tiers[t - 1][1]}${next ? ` <small>· ${next[0]}명이면 ${next[1].replace(/^\S+ /, '')}</small>` : ''}`
+        : `<small>${next[0]}명이면 ${Sy.name}: ${next[1]}</small>`;
+      return `<li class="${t ? 'on' : ''}"><b>${RD.CLASSES[cls].name} ×${n}</b> ${body}</li>`;
+    });
+    const M = RD.SYN_MIXED, mt = M.tiers[syn.mixed];
+    rows.push(`<li class="${syn.mixed ? 'on' : ''}"><b>직업 ${syn.kinds}종</b> ${syn.mixed ? `<span class="tag ok">${M.name}</span> ${M.tiers[syn.mixed - 1][3].replace(/^[^:]+: /, '')}` : ''}${mt ? ` <small>${syn.mixed ? '· ' : ''}${mt[3]}</small>` : ''}</li>`);
+    return `<h3>편성 시너지</h3><ul class="syn-list">${rows.join('')}</ul>`;
   }
 
   function paneUnit() {
@@ -290,9 +336,17 @@
 <p class="hint">공성추와 일부 보스는 돌아가지 않고 부수며 지나갑니다. 부서져도 다음 웨이브에 다시 세워집니다.</p>
 <div class="unit-actions"><button class="btn" data-act="barrPickup">거두기</button><button class="btn" data-act="barrSell">판매 +${gold(RD.barrSellValue(run))}</button></div>`;
     }
+    const trap = !b && run.traps.find((o) => o.id === G.selTrap);
+    if (trap) {
+      const d = RD.TRAPS[trap.type];
+      return `<div class="unit-head"><span class="u-icon barr"><i class="t-ic ${trap.type}">${TRAP_ICON[trap.type]}</i></span><div><b>${d.name}</b><small>함정</small></div></div>
+<p class="desc">${d.desc}</p>
+<p class="hint">끌어서 옮길 수 있습니다. 피해는 웨이브가 오를수록 적 체력과 같은 비율로 커집니다.</p>
+<div class="unit-actions"><button class="btn" data-act="trapPickup">거두기</button><button class="btn" data-act="trapSell">판매 +${gold(RD.trapSellValue(run, trap.type))}</button></div>`;
+    }
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) {
-      return `<h3>유닛</h3><p class="hint">전장이나 대기석의 유닛을 누르면 능력치와 강화 메뉴가 나옵니다.</p>
+      return `${synergyHtml()}<h3>유닛</h3><p class="hint">전장이나 대기석의 유닛을 누르면 능력치와 강화 메뉴가 나옵니다.</p>
 <p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 원하는 지점을 누르세요. 칸이 없으니 어디든 놓을 수 있습니다. 전투 중에는 걸어서 이동합니다.</p>
 <p class="hint">저지: 유닛이 동시에 붙잡아 둘 수 있는 적의 수. 넘치는 적은 그대로 지나갑니다.</p>`;
     }
@@ -311,6 +365,8 @@
     const mods = [];
     if (st.tile && RD.TILES[st.tile]) mods.push(`${RD.TILES[st.tile].name}: ${RD.TILES[st.tile].desc}`);
     if (st.buffed) mods.push('♪ 음유시인의 오라를 받는 중');
+    if (st.syn) mods.push(`${RD.SYNERGY[u.cls].name}: ${RD.SYNERGY[u.cls].tiers[st.syn - 1][1]}`);
+    if (st.mixed) mods.push(`${RD.SYN_MIXED.name}: ${RD.SYN_MIXED.tiers[st.mixed - 1][3].replace(/^[^:]+: /, '')}`);
     let specHtml = '';
     if (u.spec) specHtml = `<p class="spec on">${mark(u.spec)} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
     else specHtml = `<p class="spec-title">★${RD.SPEC_LV}에서 전직 (택 1) · 최고 ★${RD.MAX_LV}</p>` + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
@@ -333,7 +389,8 @@
 ${actions}
 <p class="desc">${C.desc}</p>
 ${mods.map((m) => `<p class="mod">${m}</p>`).join('')}
-${specHtml}`;
+${specHtml}
+${synergyHtml()}`;
   }
 
   /* 좁은 화면용 한 줄 요약: 선택한 유닛과 바로 쓸 수 있는 강화 버튼 */
@@ -347,12 +404,25 @@ ${specHtml}`;
     return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> <span class="stars">${'★'.repeat(u.lv)}</span>${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
   }
 
+  /* 전투 중 쓰는 지휘관 스킬 버튼 */
+  function skillbar() {
+    const run = G.run;
+    return `<div class="skillbar">${run.skills.map((k, i) => {
+      const d = RD.SKILLS[k.id], wait = RD.skillWait(run, k), on = G.casting === k.id;
+      const state = wait ? (k.usedAt === run.wave ? '사용함' : wait + '웨이브 뒤') : on ? '위치 선택' : d.target === 'point' ? '조준' : '즉시 사용';
+      return `<button class="skill ${wait ? 'cool' : 'ready'} ${on ? 'on' : ''}" data-act="skill" data-id="${k.id}" title="${d.desc}" ${wait ? 'disabled' : ''}><span class="sk-icon">${d.icon}</span><span class="sk-name">${d.name}</span><small>${state}</small><kbd>${'QWE'[i]}</kbd></button>`;
+    }).join('')}</div>`;
+  }
+
   function actionBar() {
     const run = G.run, b = G.battle;
-    if (b) return `${strip()}<div class="battle-status">전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></div>`;
+    if (b) return `${strip()}${skillbar()}<div class="battle-status">전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></div>`;
     const placed = RD.placedCount(run);
-    const tool = run.barrStock > 0 ? `<button class="btn tool ${G.placing ? 'on' : ''}" data-act="placing">🚧 ${G.placing ? '놓을 곳을 누르세요 (취소하려면 다시 누르기)' : '바리케이드 놓기 · 남은 ' + run.barrStock + '개'}</button>` : '';
-    return `${strip()}${tool}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
+    const tools = [];
+    const tool = (type, label, n) => { if (n > 0) tools.push(`<button class="btn tool ${G.placing === type ? 'on' : ''}" data-act="placing" data-type="${type}">${G.placing === type ? label + ' — 놓을 곳을 누르세요 (다시 누르면 취소)' : label + ' 놓기 · 남은 ' + n + '개'}</button>`); };
+    tool('barr', '🚧 바리케이드', run.barrStock);
+    for (const type of Object.keys(RD.TRAPS)) tool(type, RD.TRAPS[type].name, run.trapStock[type]);
+    return `${strip()}${tools.length ? `<div class="tools">${tools.join('')}</div>` : ''}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
   }
 
   function refresh(force) {
@@ -366,6 +436,7 @@ ${specHtml}`;
     $('#h-cap').textContent = RD.placedCount(run) + '/' + RD.capOf(run);
     $('#h-speed').textContent = '×' + G.speed;
     $('#h-pause').textContent = G.paused ? '▶' : '⏸';
+    $('#h-sound').textContent = RD.sfx && RD.sfx.on ? '🔊' : '🔇';
     $('#h-gate').parentElement.classList.toggle('danger', gate <= run.gateMax * 0.3);
     document.querySelectorAll('#tabs button').forEach((t) => t.classList.toggle('on', t.dataset.tab === G.tab));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === G.tab));
@@ -381,7 +452,7 @@ ${specHtml}`;
 
   /* ───────── 모달·토스트 ───────── */
   function openModal(html) { $('#modal-card').innerHTML = html; $('#modal').hidden = false; }
-  function closeModal() { $('#modal').hidden = true; G.modalSpec = null; }
+  function closeModal() { $('#modal').hidden = true; G.modalSpec = null; G.modalLock = false; }
   function toast(msg, ms) {
     const el = $('#toast');
     el.innerHTML = msg; el.hidden = false;
@@ -393,7 +464,7 @@ ${specHtml}`;
     const classes = Object.keys(RD.CLASSES).map((id) => { const C = RD.CLASSES[id]; return `<li>${face(id, 1)}<div><b>${C.name}</b> <span class="tag">${C.role}</span> ${C.desc}</div></li>`; }).join('');
     openModal(`<h2>게임 방법</h2>
 <ol class="rules">
-  <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
+  <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
   <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
   <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 조금만 떨어져 있으면 됩니다.</li>
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
@@ -403,6 +474,11 @@ ${specHtml}`;
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES[0]}웨이브의 중간 보스는 닿아도 성벽 −${RD.TUNE.boss[RD.BOSS_WAVES[0]].gate}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
   <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. 5·15웨이브에는 정예, 10·20웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩 겹치기도 합니다.</li>
   <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
+  <li><b>지휘관 스킬</b>: 전투 중 아래의 스킬 버튼(또는 Q·W·E)으로 직접 씁니다. 조준형은 버튼을 누른 뒤 전장을 누르세요. 한 번 쓰면 스킬마다 정해진 웨이브 수가 지나야 다시 쓸 수 있으니, 지금 쓸지 보스까지 아낄지 정해야 합니다. 최대 3개까지 배웁니다.</li>
+  <li><b>보스</b>: 보스는 떨어질 자리가 미리 표시되는 큰 공격을 씁니다. 유닛을 끌어 원 밖으로 빼면 피할 수 있습니다. 체력이 절반이 되면 격노해 더 빨라집니다.</li>
+  <li><b>함정</b>: 가시 덫·기름 웅덩이·폭약통을 상점에서 사서 길 위에 깝니다. 길을 막지 않고 지상 적에게만 통합니다. 기름은 불이 닿으면 타오릅니다.</li>
+  <li><b>편성 시너지</b>: 같은 직업을 2명·3명 배치하면 그 직업이 강해지고, 직업을 5종 이상 섞으면 전원이 조금 강해집니다. 유닛 탭에서 확인하세요.</li>
+  <li><b>운명의 룰렛</b>: 5·10·15웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
@@ -437,33 +513,93 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
   }
 
   /* ───────── 행동 ───────── */
-  function result(r) { if (r && !r.ok && r.msg) toast(r.msg); return r && r.ok; }
+  function result(r) { if (r && !r.ok) { if (r.msg) toast(r.msg); snd('deny'); } return r && r.ok; }
 
   function startBattle() {
     const run = G.run;
-    if (G.battle || run.over) return;
+    if (G.battle || run.over || run.pactDue) return;
     const b = RD.beginBattle(run);
     if (!b) { toast('유닛을 전장에 배치해야 합니다.'); return; }
     b.fx.push({ k: 'banner', s: run.next.isFinal ? '최종 웨이브' : run.next.isBoss ? '중간 보스 등장' : run.next.isElite ? '웨이브 ' + run.wave + ' · 정예 출현' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
     G.battle = b; G.acc = 0; G.endTimer = 0; G.paused = false; G.selMonster = null;
-    G.selBarr = null; G.placing = false; G.ghost = null;
+    G.selBarr = null; G.selTrap = null; G.placing = null; G.ghost = null; G.casting = null; G.aim = null;
     if (isPhone()) G.sheetOpen = false; // 좁은 화면에서는 전투 중 패널을 접어 전장을 넓게 본다
+    snd(run.next.isBoss ? 'roar' : 'wave');
     refresh(true);
   }
 
   function finishBattle() {
     const run = G.run, b = G.battle;
     const res = RD.endBattle(run, b);
-    G.battle = null; G.selMonster = null; G.sheetOpen = !isPhone();
-    if (res.lost || res.won) { refresh(true); endModal(res); return; }
+    G.battle = null; G.selMonster = null; G.sheetOpen = !isPhone(); G.casting = null; G.aim = null;
+    if (res.lost || res.won) { refresh(true); snd(res.won ? 'win' : 'lose'); endModal(res); return; }
     G.tab = 'wave';
     refresh(true);
+    snd('clear');
     toast(`웨이브 ${res.wave} 방어 성공 · 처치 ${gold(res.killGold)} + 보상 ${gold(res.bonus)}` + (res.leaks ? ` · 놓친 적 ${res.leaks}` : ' · 완벽 방어'), 3600);
+    if (run.pactDue) pactModal();
+  }
+
+  /* 지휘관 스킬: 조준형은 조준 상태로 들어가고, 즉발형은 바로 쓴다 */
+  function useSkill(id) {
+    const b = G.battle, d = RD.SKILLS[id];
+    if (!b || b.over || !d) return;
+    if (d.target === 'point') {
+      G.casting = G.casting === id ? null : id; G.aim = null;
+      if (G.casting) { G.selId = null; G.selMonster = null; }
+    } else { result(RD.castSkill(b, id)); G.casting = null; }
+    refresh();
+  }
+  function castAt(x, y) {
+    const b = G.battle;
+    if (!b || !G.casting) return;
+    result(RD.castSkill(b, G.casting, x, y));
+    G.casting = null; G.aim = null;
+    refresh();
+  }
+
+  /* 운명의 룰렛: 5·10·15웨이브를 막은 뒤 보상과 대가가 묶인 계약 하나가 나온다 */
+  function pactModal() {
+    const run = G.run, keys = Object.keys(RD.PACTS);
+    const id = RD.pick(Math.random, keys);
+    G.pact = { id, ready: false };
+    openModal(`<h2>운명의 룰렛</h2>
+<p class="hint">웨이브 ${run.wave - 1}을 막아냈습니다. 룰렛이 보상과 대가를 한 묶음으로 내놓습니다. 받을지 넘길지는 직접 정하세요.</p>
+<div class="pact"><div class="wheel pact-wheel">${wheelSvg('PACTS', 'pact', '운명의')}</div>
+<div class="pact-result" id="pact-res"><strong>…</strong><p>룰렛이 돌아가는 중</p></div></div>
+<div class="modal-btns"><button class="btn" data-act="pactDecline" id="pact-no" disabled>넘긴다</button><button class="btn primary" data-act="pactAccept" id="pact-yes" disabled>계약한다</button></div>`);
+    G.modalLock = true;
+    const seg = 360 / keys.length, i = keys.indexOf(id);
+    const rot = 360 * (reducedMotion ? 1 : 5) + 360 - (i + 0.5) * seg + (Math.random() - 0.5) * seg * 0.6;
+    const dur = reducedMotion ? 0.3 : 2.6;
+    const el = $('#spin-pact');
+    requestAnimationFrame(() => { el.style.transition = 'transform ' + dur + 's cubic-bezier(0.12, 0.75, 0.18, 1)'; el.style.transform = 'rotate(' + rot + 'deg)'; });
+    if (RD.sfx) RD.sfx.spin(dur);
+    setTimeout(() => {
+      if (!G.pact || G.pact.id !== id || !$('#pact-res')) return;
+      const P = RD.PACTS[id];
+      G.pact.ready = true;
+      $('#pact-res').innerHTML = `<strong>${P.icon} ${P.name}</strong><p class="boon"><b>보상</b> ${P.boon}</p><p class="bane"><b>대가</b> ${P.curse}</p>`;
+      $('#pact-res').classList.add('landed');
+      $('#pact-no').disabled = false; $('#pact-yes').disabled = false;
+      snd('land');
+    }, dur * 1000 + 80);
+  }
+  function resolvePact(accept) {
+    const run = G.run;
+    if (!G.pact || !G.pact.ready || !run.pactDue) return;
+    const P = RD.PACTS[G.pact.id];
+    if (accept) {
+      const r = RD.applyPact(run, G.pact.id);
+      if (r.ok) { toast(`<b>${P.name}</b> — ${r.note}`, 4200); snd('up'); }
+    } else { RD.declinePact(run); toast('계약을 넘겼습니다.'); }
+    G.pact = null;
+    closeModal(); refresh(true);
   }
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
-    if (!el) { if (e.target.id === 'modal' && !G.modalSpec && !(G.run && G.run.over)) closeModal(); return; }
+    if (!el) { if (e.target.id === 'modal' && !G.modalSpec && !G.modalLock && !(G.run && G.run.over)) closeModal(); return; }
     if (el.disabled) return;
     const run = G.run, act = el.dataset.act;
     const sel = run ? run.units.find((x) => x.id === G.selId) : null;
@@ -474,44 +610,56 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'help': helpModal(); break;
       case 'close': closeModal(); break;
       case 'again': toSetup(); break;
-      case 'tab': G.sheetOpen = !(isPhone() && G.sheetOpen && G.tab === el.dataset.tab); G.tab = el.dataset.tab; refresh(); break;
+      case 'tab': G.sheetOpen = !(isPhone() && G.sheetOpen && G.tab === el.dataset.tab); G.tab = el.dataset.tab; snd('click'); refresh(); break;
+      case 'sound': if (RD.sfx) RD.sfx.toggle(); refresh(); break;
+      case 'skill': useSkill(el.dataset.id); break;
+      case 'pactAccept': resolvePact(true); break;
+      case 'pactDecline': resolvePact(false); break;
       case 'sheet': G.sheetOpen = !G.sheetOpen; refresh(); break;
       case 'speed': G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; refresh(); break;
       case 'pause': G.paused = !G.paused; refresh(); break;
       case 'start': startBattle(); break;
-      case 'reroll': result(RD.reroll(run)); refresh(); break;
+      case 'reroll': if (result(RD.reroll(run))) snd('click'); refresh(); break;
       case 'buy': {
         const r = RD.buy(run, +el.dataset.i);
-        if (result(r) && r.unit) { G.selId = r.unit.id; G.selMonster = null; if (isPhone()) G.sheetOpen = false; toast('고용했습니다. 전장의 빈 칸을 눌러 배치하세요.'); }
+        if (result(r)) snd('coin');
+        if (r.ok && r.unit) { G.selId = r.unit.id; G.selMonster = null; if (isPhone()) G.sheetOpen = false; toast('고용했습니다. 전장에서 놓을 곳을 누르세요.'); }
         refresh(); break;
       }
-      case 'cap': result(RD.buyCap(run)); refresh(); break;
-      case 'repair': result(RD.repair(run)); refresh(); break;
+      case 'cap': if (result(RD.buyCap(run))) snd('coin'); refresh(); break;
+      case 'repair': if (result(RD.repair(run))) snd('coin'); refresh(); break;
       case 'buyBarr':
-        if (result(RD.buyBarricade(run))) { G.placing = true; G.selId = null; G.selBarr = null; if (isPhone()) G.sheetOpen = false; toast('바리케이드를 샀습니다. 전장에서 놓을 곳을 누르세요.'); }
+        if (result(RD.buyBarricade(run))) { snd('coin'); G.placing = 'barr'; G.selId = null; G.selBarr = null; G.selTrap = null; if (isPhone()) G.sheetOpen = false; toast('바리케이드를 샀습니다. 전장에서 놓을 곳을 누르세요.'); }
         refresh(); break;
-      case 'placing': G.placing = !G.placing; G.ghost = null; if (G.placing) { G.selId = null; G.selBarr = null; } refresh(); break;
+      case 'buyTrap':
+        if (result(RD.buyTrap(run, el.dataset.type))) { snd('coin'); G.placing = el.dataset.type; G.selId = null; G.selBarr = null; G.selTrap = null; if (isPhone()) G.sheetOpen = false; toast(`${eul(RD.TRAPS[el.dataset.type].name)} 샀습니다. 전장에서 놓을 곳을 누르세요.`); }
+        refresh(); break;
+      case 'placing': G.placing = G.placing === el.dataset.type ? null : el.dataset.type; G.ghost = null; if (G.placing) { G.selId = null; G.selBarr = null; G.selTrap = null; } snd('click'); refresh(); break;
       case 'barrPickup': { const o = run.barricades.find((x) => x.id === G.selBarr); if (o) { RD.pickupBarricade(run, o); G.selBarr = null; } refresh(); break; }
-      case 'barrSell': { const o = run.barricades.find((x) => x.id === G.selBarr); if (o) { RD.sellBarricade(run, o); G.selBarr = null; } refresh(); break; }
+      case 'barrSell': { const o = run.barricades.find((x) => x.id === G.selBarr); if (o) { RD.sellBarricade(run, o); G.selBarr = null; snd('coin'); } refresh(); break; }
+      case 'trapPickup': { const o = run.traps.find((x) => x.id === G.selTrap); if (o) { RD.pickupTrap(run, o); G.selTrap = null; } refresh(); break; }
+      case 'trapSell': { const o = run.traps.find((x) => x.id === G.selTrap); if (o) { RD.sellTrap(run, o); G.selTrap = null; snd('coin'); } refresh(); break; }
       case 'upgrade':
         if (!sel) break;
-        if (sel.lv === RD.SPEC_LV - 1) specModal(sel); else { result(RD.upgrade(run, sel)); refresh(); }
+        if (sel.lv === RD.SPEC_LV - 1) specModal(sel); else { if (result(RD.upgrade(run, sel))) snd('up'); refresh(); }
         break;
       case 'spec': {
         const u = run.units.find((x) => x.id === G.modalSpec);
-        if (u && result(RD.upgrade(run, u, el.dataset.spec))) toast(`${RD.SPECS[el.dataset.spec].name} 전직 완료`);
+        if (u && result(RD.upgrade(run, u, el.dataset.spec))) { toast(`${RD.SPECS[el.dataset.spec].name} 전직 완료`); snd('up'); }
         closeModal(); refresh(); break;
       }
-      case 'sell': if (sel) { RD.sell(run, sel); G.selId = null; refresh(); } break;
+      case 'sell': if (sel) { RD.sell(run, sel); G.selId = null; snd('coin'); refresh(); } break;
       case 'bench': if (sel) { result(RD.benchUnit(run, sel)); refresh(); } break;
       default: break;
     }
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!G.run || !$('#modal').hidden) { if (e.key === 'Escape' && !G.modalSpec && !(G.run && G.run.over)) closeModal(); return; }
+    if (!G.run || !$('#modal').hidden) { if (e.key === 'Escape' && !G.modalSpec && !G.modalLock && !(G.run && G.run.over)) closeModal(); return; }
     if (e.target && /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && e.key === ' ') return;
-    if (e.key === 'Escape' && G.placing) { G.placing = false; G.ghost = null; refresh(); }
+    const sk = G.battle ? 'qwe'.indexOf(e.key.toLowerCase()) : -1;
+    if (e.key === 'Escape' && (G.placing || G.casting)) { G.placing = null; G.casting = null; G.aim = null; G.ghost = null; refresh(); }
+    else if (sk >= 0 && e.key.length === 1 && G.run.skills[sk]) useSkill(G.run.skills[sk].id);
     else if (e.key === ' ') { e.preventDefault(); if (G.battle) { G.paused = !G.paused; refresh(); } else startBattle(); }
     else if (e.key === '1') { G.speed = 1; refresh(); }
     else if (e.key === '2') { G.speed = 2; refresh(); }
@@ -544,50 +692,72 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
   }
   function bindCanvas(cv) {
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    /* 놓을 자리 미리 보기: 바리케이드는 칸에 맞추고, 함정은 누른 자리 그대로 */
+    const ghostAt = (wx, wy, self) => { const chk = RD.canBarricadeAt(G.run, wx, wy, self); return { x: (chk.gx + 1) * 0.5, y: (chk.gy + 1) * 0.5, ok: chk.ok, msg: chk.msg }; };
+    const trapGhost = (type, wx, wy, self) => { const x = RD.clamp(wx, 0.3, RD.COLS - 0.3), y = RD.clamp(wy, RD.FIELD_TOP, RD.ROWS - 0.3); return { trap: type, x, y, ok: RD.canTrapAt(G.run, x, y, self).ok }; };
+    const aimAt = (p, lift) => { const S = G.R.S; G.aim = { x: RD.clamp(p.x / S, 0, RD.COLS), y: RD.clamp(p.y / S + (lift || 0), 0, RD.ROWS) }; };
     cv.addEventListener('pointerdown', (e) => {
       if (!G.run) return;
       if (isPhone() && G.sheetOpen) { G.sheetOpen = false; refresh(); }
-      const p = pos(e), h = G.R.hit(p.x, p.y), u = unitFromHit(h);
-      const barr = !G.battle && !G.placing && !u && h && h.kind === 'field' ? RD.barrAt(G.run, h.x, h.y) : null;
-      G.ptr = { x: p.x, y: p.y, h, unit: u, barr };
-      if (barr) {
-        G.drag = { barr, x: p.x, y: p.y, active: false, over: h, tx: 0, ty: 0, ok: false, lift: e.pointerType === 'touch' ? -0.75 : 0 };
+      const p = pos(e), h = G.R.hit(p.x, p.y);
+      const lift = e.pointerType === 'touch' ? -0.75 : 0;
+      if (G.battle && G.casting) { // 스킬 조준: 누른 채 움직여 자리를 고르고, 떼면 쓴다
+        G.ptr = { x: p.x, y: p.y, h, cast: true, lift };
+        aimAt(p, 0);
         try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
-      } else if (u && !G.placing) {
-        G.drag = { unit: u, x: p.x, y: p.y, active: false, over: h, tx: 0, ty: 0, ok: false, lift: e.pointerType === 'touch' ? -0.75 : 0 };
-        try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+        return;
       }
+      const u = unitFromHit(h);
+      const free = !G.battle && !G.placing && !u && h && h.kind === 'field';
+      const trap = free ? RD.trapAt(G.run, h.x, h.y) : null;
+      const barr = free && !trap ? RD.barrAt(G.run, h.x, h.y) : null;
+      G.ptr = { x: p.x, y: p.y, h, unit: u, barr, trap };
+      const base = { x: p.x, y: p.y, active: false, over: h, tx: 0, ty: 0, ok: false, lift };
+      if (trap) G.drag = Object.assign(base, { trap });
+      else if (barr) G.drag = Object.assign(base, { barr });
+      else if (u && !G.placing) G.drag = Object.assign(base, { unit: u });
+      if (G.drag) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ } }
     });
-    const ghostAt = (wx, wy, self) => { const chk = RD.canBarricadeAt(G.run, wx, wy, self); return { x: (chk.gx + 1) * 0.5, y: (chk.gy + 1) * 0.5, ok: chk.ok, msg: chk.msg }; };
     cv.addEventListener('pointermove', (e) => {
       const p = pos(e);
+      if (G.battle && G.casting) { aimAt(p, G.ptr && G.ptr.cast && Math.hypot(p.x - G.ptr.x, p.y - G.ptr.y) > 8 ? G.ptr.lift : 0); return; }
       if (!G.drag) { // 설치 모드: 마우스를 따라 놓을 자리 미리 보기
-        if (G.run && G.placing && !G.battle) { const h = G.R.hit(p.x, p.y); G.ghost = h && h.kind === 'field' ? ghostAt(h.x, h.y, null) : null; }
+        if (G.run && G.placing && !G.battle) {
+          const h = G.R.hit(p.x, p.y);
+          G.ghost = h && h.kind === 'field' ? (G.placing === 'barr' ? ghostAt(h.x, h.y, null) : trapGhost(G.placing, h.x, h.y, null)) : null;
+        }
         return;
       }
       const d = G.drag;
       if (!d.active && Math.hypot(p.x - G.ptr.x, p.y - G.ptr.y) > 8) {
         d.active = true; G.selMonster = null;
-        if (d.barr) { G.selBarr = d.barr.id; G.selId = null; } else { G.selId = d.unit.id; G.selBarr = null; }
+        G.selId = d.unit ? d.unit.id : null; G.selBarr = d.barr ? d.barr.id : null; G.selTrap = d.trap ? d.trap.id : null;
         refresh();
       }
-      if (d.barr) {
+      if (d.barr || d.trap) {
         const S = G.R.S; d.x = p.x; d.y = p.y; d.over = G.R.hit(p.x, p.y + d.lift * S);
-        G.ghost = d.active && d.over && d.over.kind === 'field' ? ghostAt(p.x / S, p.y / S + d.lift, d.barr) : null;
+        const on = d.active && d.over && d.over.kind === 'field';
+        G.ghost = !on ? null : d.barr ? ghostAt(p.x / S, p.y / S + d.lift, d.barr) : trapGhost(d.trap.type, p.x / S, p.y / S + d.lift, d.trap);
       } else dragTarget(d, p);
     });
-    cv.addEventListener('pointerleave', () => { if (!G.drag) G.ghost = null; });
+    cv.addEventListener('pointerleave', () => { if (!G.drag) { G.ghost = null; if (!(G.ptr && G.ptr.cast)) G.aim = null; } });
     const up = (e) => {
       if (!G.run || !G.ptr) return;
       const p = pos(e), d = G.drag, ptr = G.ptr;
       G.drag = null; G.ptr = null;
-      if (d && d.barr) {
+      if (ptr.cast) { // 조준한 자리에 스킬을 쓴다
+        if (G.battle && G.casting && G.aim && p.y / G.R.S < RD.ROWS + 0.6) castAt(G.aim.x, G.aim.y); else { G.aim = null; }
+        return;
+      }
+      if (d && (d.barr || d.trap)) {
         const g = G.ghost; G.ghost = null;
-        if (d.active) { if (g) result(RD.moveBarricade(G.run, d.barr, g.x, g.y)); refresh(); }
-        else tap(G.R.hit(p.x, p.y), null);
+        if (d.active) {
+          if (g && result(d.barr ? RD.moveBarricade(G.run, d.barr, g.x, g.y) : RD.moveTrap(G.run, d.trap, g.x, g.y))) snd('place');
+          refresh();
+        } else tap(G.R.hit(p.x, p.y), null);
       } else if (d && d.active) {
         dragTarget(d, p);
-        if (d.over && d.over.kind === 'field') { if (G.battle) order(d.unit, d.tx, d.ty); else result(RD.moveUnit(G.run, d.unit, d.tx, d.ty)); }
+        if (d.over && d.over.kind === 'field') { if (G.battle) order(d.unit, d.tx, d.ty); else if (result(RD.moveUnit(G.run, d.unit, d.tx, d.ty))) snd('place'); }
         else if (!G.battle && d.over && d.over.kind === 'bench' && d.over.i < RD.BENCH) result(RD.benchUnit(G.run, d.unit, d.over.i));
         refresh();
       } else tap(G.R.hit(p.x, p.y), ptr.unit);
@@ -601,7 +771,9 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     const b = G.battle;
     const bu = b && b.units.find((v) => v.id === u.id);
     if (!bu) return false;
-    return result(RD.orderMove(b, bu, x, y));
+    const ok = result(RD.orderMove(b, bu, x, y));
+    if (ok) snd('click');
+    return ok;
   }
 
   function tap(h, hitUnit) {
@@ -624,21 +796,29 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       else { G.selId = null; G.selMonster = null; }
       refresh(); return;
     }
-    if (G.placing && h.kind === 'field') { // 바리케이드 설치
-      const r = RD.placeBarricade(run, h.x, h.y);
-      result(r);
-      if (run.barrStock <= 0) G.placing = false;
+    if (G.placing && h.kind === 'field') { // 바리케이드·함정 설치
+      const type = G.placing;
+      const r = type === 'barr' ? RD.placeBarricade(run, h.x, h.y) : RD.placeTrap(run, type, RD.clamp(h.x, 0.3, RD.COLS - 0.3), RD.clamp(h.y, RD.FIELD_TOP, RD.ROWS - 0.3));
+      if (result(r)) snd('place');
+      if ((type === 'barr' ? run.barrStock : run.trapStock[type]) <= 0) G.placing = null;
       G.ghost = null;
       refresh(); return;
     }
     const u = hitUnit;
-    const barr = !u && h.kind === 'field' ? RD.barrAt(run, h.x, h.y) : null;
-    if (barr) { G.selBarr = G.selBarr === barr.id ? null : barr.id; G.selId = null; G.selMonster = null; refresh(); return; }
-    G.selBarr = null;
+    const trap = !u && h.kind === 'field' ? RD.trapAt(run, h.x, h.y) : null;
+    const barr = !u && !trap && h.kind === 'field' ? RD.barrAt(run, h.x, h.y) : null;
+    if (trap || barr) {
+      G.selTrap = trap && G.selTrap !== trap.id ? trap.id : null;
+      G.selBarr = barr && G.selBarr !== barr.id ? barr.id : null;
+      G.selId = null; G.selMonster = null;
+      if ((G.selTrap || G.selBarr) && !isPhone()) G.tab = 'unit';
+      refresh(); return;
+    }
+    G.selBarr = null; G.selTrap = null;
     if (u) {
       G.selId = sel === u ? null : u.id;
     } else if (sel && h.kind === 'field' && fy >= RD.FIELD_TOP) {
-      result(RD.moveUnit(run, sel, fx, fy));
+      if (result(RD.moveUnit(run, sel, fx, fy))) snd('place');
     } else if (sel && h.kind === 'bench' && h.i < RD.BENCH) {
       result(RD.benchUnit(run, sel, h.i));
     } else G.selId = null;
@@ -676,6 +856,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
           let guard = 0;
           while (G.acc >= step && guard++ < 12 && !b.over) { RD.stepBattle(b, step); G.acc -= step; }
           if (G.selMonster && !G.selMonster.alive) G.selMonster = null;
+          if (b.snd.length) { for (const name of b.snd) snd(name); b.snd.length = 0; } // 전투가 쌓아 둔 소리
         }
       } else {
         G.endTimer += dt;
@@ -690,7 +871,8 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     let selUnit = selRun;
     if (b && selRun) selUnit = b.units.find((x) => x.id === selRun.id && x.alive) || null;
     G.R.draw({ run, battle: G.battle, selId: G.selId, selUnit, selMonster: G.selMonster, drag: G.drag, t: G.t, statsOf, reducedMotion,
-      selBarr: G.selBarr, ghost: b ? null : G.ghost });
+      selBarr: G.selBarr, selTrap: G.selTrap, ghost: b ? null : G.ghost,
+      aim: b && G.casting && G.aim ? { x: G.aim.x, y: G.aim.y, r: RD.SKILLS[G.casting].radius } : null });
   }
 
   function init() {
@@ -699,6 +881,7 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
     bindCanvas($('#board'));
     if (root.ResizeObserver) new ResizeObserver(fitBoard).observe($('#board-wrap'));
     root.addEventListener('resize', fitBoard);
+    document.addEventListener('pointerdown', () => { if (RD.sfx) RD.sfx.unlock(); }, true); // 첫 조작 때 소리 재생을 허용받는다
     refreshSetup();
     requestAnimationFrame(frame);
   }
