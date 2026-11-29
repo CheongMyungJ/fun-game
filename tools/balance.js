@@ -5,7 +5,11 @@
  * naive : 고정 진형에 무작위로 구매·강화하는 봇 (획일 전략이 통하는지 확인용)
  * wall  : 고정 진형 + smart의 구매 방식
  * oracle: smart의 구매 방식 + 여러 배치를 미리 시뮬레이션해 가장 덜 새는 배치를 고르는 탐색 (배치 실력의 상한선)
- * ball  : 길이 겹치는 길목 하나에 탱커를 앞세우고 나머지를 뒤에 뭉쳐 세우는 봇 (한 길목 방어가 얼마나 통하는지 확인용) */
+ * ball  : 길이 겹치는 길목 하나에 탱커를 앞세우고 나머지를 뒤에 뭉쳐 세우는 봇 (한 길목 방어가 얼마나 통하는지 확인용)
+ * camp  : 적 진입로 바로 앞에 광역 딜러(회전베기 검사 + 마법사)를 겹쳐 세우는 봇 (사람이 찾아낸 "진입로 몰아 잡기"가 얼마나 통하는지 확인용)
+ *         WANT=mage,sword,...  사고 싶은 직업 순서,  SPEC=sword:berserker,...  전직,  AWK=sword:execute,...  각성 을 바꿔 가며 직업·선택지의 값어치를 잰다
+ *         DEEP=2.5 이면 진입로에서 그만큼(칸) 안쪽에 진을 친다
+ * TALLY=1 이면 직업별로 투자한 골드 대비 입힌 피해를 출력한다 (주술사는 저주로 늘어난 피해를 따로 센다) */
 'use strict';
 const path = require('path');
 for (const f of ['data', 'nav', 'sim', 'run']) require(path.join('..', 'js', f + '.js'));
@@ -34,6 +38,8 @@ const NOSKILL = !!process.env.NOSKILL; // 지휘관 스킬을 쓰지 않는 봇
 const NODODGE = !!process.env.NODODGE; // 예고 공격을 피하지 않는 봇
 const TRAPS = !!process.env.TRAPS;     // 함정을 사서 까는 봇
 const FUNNEL = !!process.env.FUNNEL;   // 바리케이드로 길을 한곳에 모으는 봇(ball 전용)
+const TALLY = !!process.env.TALLY;     // 직업별 피해 집계
+const tally = {};
 const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
 const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
 let enrages = 0, battles = 0, battleTime = 0;
@@ -77,7 +83,7 @@ function distToRoute(x, y, rt) {
   for (const p of dense(rt)) { const dd = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y); if (dd < bd) bd = dd; }
   return Math.sqrt(bd);
 }
-function power(u) { return RD.CLASSES[u.cls].cost * [1, 1.7, 2.6, 3.8, 5.4][u.lv - 1]; }
+function power(u) { return RD.CLASSES[u.cls].cost * [1, 1.7, 2.6, 3.8, 5.4, 7.4, 9.8][u.lv - 1]; }
 /* 배치 후보 지점: 걸을 수 있는 지형 위 0.5칸 간격 */
 function candidates(run) {
   const out = [];
@@ -331,7 +337,7 @@ function arrangeBall(run) {
   const routes = run.next.routes, th = routeThreat(run);
   const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && !routes[i].tunnel && th[i] > 0).sort((a, b) => th[b] - th[a]);
   for (const u of run.units) { u.x = null; u.y = null; u.bench = null; }
-  const order = { guard: 0, sword: 1, lancer: 2, mage: 3, archer: 4, priest: 5, bard: 6 };
+  const order = { guard: 0, sword: 1, lancer: 2, mage: 3, archer: 4, engineer: 4, hexer: 4, priest: 5, bard: 6 };
   const field = run.units.slice().sort((a, b) => power(b) - power(a)).slice(0, cap).sort((a, b) => order[a.cls] - order[b.cls] || power(b) - power(a));
   if (!ground.length) { arrange(run); return; }
   const pts = dense(routes[ground[0]]);
@@ -354,6 +360,7 @@ function arrangeBall(run) {
     mage: [[1.5, [0, 0.7, -0.7, 1.4, -1.4]], [2.2, [0.35, -0.35, 1.05, -1.05]]], archer: [[1.5, [0.7, -0.7, 0, 1.4, -1.4]], [2.2, [0.35, -0.35, 1.05, -1.05]]],
     priest: [[1.1, [0.35, -0.35, 1.05, -1.05]], [2.2, [0, 0.7, -0.7]]], bard: [[1.1, [-0.35, 0.35, -1.05, 1.05]], [2.2, [0, 0.7, -0.7]]],
   };
+  rows.engineer = rows.archer; rows.hexer = rows.mage;
   const cands = candidates(run);
   for (const u of field) {
     let done = false;
@@ -369,6 +376,89 @@ function arrangeBall(run) {
       for (const c of cands) { const d = Math.hypot(c.x - P[0] - dx, c.y - P[1] - dy); if (d < bd && spaced(run, c.x, c.y, u)) { bd = d; bc = c; } }
       if (bc) { u.x = bc.x; u.y = bc.y; }
     }
+  }
+  let bi = 0;
+  for (const u of run.units) if (u.x == null) u.bench = bi < RD.BENCH ? bi++ : null;
+  for (const u of run.units.slice()) if (u.x == null && u.bench == null) RD.sell(run, u);
+}
+
+/* ───────── 진입로 몰아 잡기 봇(camp) ─────────
+ * 적이 들어오는 자리 바로 앞에 근접 광역 딜러를 겹쳐 세우고, 그 뒤에 마법사를 겹쳐 세운다.
+ * 길마다 위협에 비례해 병력을 나눈다. 땅굴이 뚫리면 그 자리도 진입로로 본다. */
+const envMap = (name) => { const o = {}; for (const kv of (process.env[name] || '').split(',')) { const [k, v] = kv.split(':'); if (k && v) o[k] = v; } return o; };
+const CAMP_WANT = (process.env.WANT || 'mage,sword,mage,sword,mage,bard,mage,sword,priest,mage,sword,mage').split(',');
+const CAMP_SPEC = Object.assign({ sword: 'blademaster', mage: 'pyro', guard: 'taunt', archer: 'volley', priest: 'bishop', lancer: 'phalanx', bard: 'warsong', engineer: 'mortar', hexer: 'plague' }, envMap('SPEC'));
+const CAMP_AWK = Object.assign({}, BOT_AWK, { sword: 'bloodlust' }, envMap('AWK'));
+const DEEP = +(process.env.DEEP || 0);
+function shopCamp(run) {
+  let rerolls = 0;
+  const choice = (u) => (u.lv === RD.SPEC_LV - 1 ? CAMP_SPEC[u.cls] : u.lv === RD.AWAKEN_LV - 1 ? CAMP_AWK[u.cls] : null);
+  for (let iter = 0; iter < 50; iter++) {
+    const cap = RD.capOf(run), n = run.units.length;
+    const counts = {};
+    for (const u of run.units) counts[u.cls] = (counts[u.cls] || 0) + 1;
+    const want = {};
+    for (const c of CAMP_WANT.slice(0, Math.min(CAMP_WANT.length, cap + 1))) want[c] = (want[c] || 0) + 1;
+    if (!run.repaired && run.gateHp <= run.gateMax - RD.repairAmount(run) && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
+    let best = -1, bs = 0;
+    run.shop.offers.forEach((o, i) => {
+      if (o.sold || RD.offerCost(run, o) > run.gold) return;
+      let sc = 0;
+      if (o.kind === 'relic') sc = run.gold >= RD.offerCost(run, o) + 80 ? 3 : 0;
+      else if (o.kind === 'skill') sc = run.gold >= RD.offerCost(run, o) + 60 ? 4 : 0;
+      else if (n < cap + 1 && RD.freeBench(run) >= 0) sc = (want[o.cls] || 0) > (counts[o.cls] || 0) ? 10 + (o.lv === 2 ? 1 : 0) : n < 3 ? 2 : 0;
+      if (sc > bs) { bs = sc; best = i; }
+    });
+    if (best >= 0) { RD.buy(run, best); continue; }
+    if (n > cap && RD.capCost(run) != null && RD.capCost(run) <= run.gold) { RD.buyCap(run); continue; }
+    if (n >= cap && RD.capCost(run) != null && RD.capCost(run) + 60 <= run.gold) { RD.buyCap(run); continue; }
+    if (n < cap && rerolls < 2 && run.gold >= RD.rerollCost(run) + 60) { rerolls++; RD.reroll(run); continue; }
+    // 원하지 않는 직업(시작 부대에 섞여 온 것)은 원하는 직업이 자리를 채우면 판다
+    const extra = run.units.find((u) => !(want[u.cls] > 0) && n > cap);
+    if (extra) { RD.sell(run, extra); continue; }
+    let upU = null, upCost = Infinity;
+    for (const u of run.units) { const c = RD.upgradeCost(run, u); if (c != null && c <= run.gold && c < upCost && (want[u.cls] > 0 || n <= cap)) { upU = u; upCost = c; } }
+    if (upU) { RD.upgrade(run, upU, choice(upU)); continue; }
+    break;
+  }
+}
+function arrangeCamp(run) {
+  const cap = RD.capOf(run), GAP = 0.3;
+  const routes = run.next.routes, th = routeThreat(run);
+  const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && th[i] > 0).sort((a, b) => th[b] - th[a]);
+  for (const u of run.units) { u.x = null; u.y = null; u.bench = null; }
+  const field = run.units.slice().sort((a, b) => power(b) - power(a)).slice(0, cap);
+  if (!ground.length) { arrange(run); return; }
+  // 길마다 진을 칠 자리: 배치할 수 있는 첫 지점(진입로 바로 앞)에서 DEEP칸 더 들어간 곳과, 적이 나아가는 방향
+  const camps = ground.map((i) => {
+    const pts = dense(routes[i]);
+    let k = pts.findIndex((p) => p[1] >= RD.FIELD_TOP + 0.25 && p[0] >= 0.5 && p[0] <= RD.COLS - 0.5);
+    if (k < 0) k = 0;
+    if (!routes[i].tunnel) k = Math.min(pts.length - 4, k + Math.round(DEEP / 0.3));
+    const P = pts[k], Q = pts[Math.min(pts.length - 1, k + 4)];
+    let dx = Q[0] - P[0], dy = Q[1] - P[1]; const dl = Math.hypot(dx, dy) || 1;
+    return { i, P, dx: dx / dl, dy: dy / dl, th: th[i], got: 0 };
+  });
+  const total = camps.reduce((a, c) => a + c.th, 0);
+  const free = (x, y, u) => RD.canPlaceAt(run, x, y).ok && run.units.every((o) => o === u || o.x == null || Math.hypot(o.x - x, o.y - y) >= GAP);
+  const cands = candidates(run);
+  const lats = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
+  const put = (u, c, backs) => {
+    for (const back of backs) for (const lat of lats) {
+      const x = c.P[0] + c.dx * back - c.dy * lat, y = c.P[1] + c.dy * back + c.dx * lat;
+      if (free(x, y, u)) { u.x = x; u.y = y; return true; }
+    }
+    let bc = null, bd = Infinity;
+    for (const q of cands) { const d = Math.hypot(q.x - c.P[0], q.y - c.P[1]); if (d < bd && free(q.x, q.y, u)) { bd = d; bc = q; } }
+    if (bc) { u.x = bc.x; u.y = bc.y; return true; }
+    return false;
+  };
+  const BACK = { sword: [0, 0.35], guard: [0, 0.35], lancer: [0.5, 0.9], mage: [1.0, 1.4, 1.8], hexer: [1.0, 1.4, 1.8], archer: [1.2, 1.6, 2.0], engineer: [1.2, 1.6, 2.0], priest: [0.8, 1.2], bard: [0.8, 1.2] };
+  // 전력이 큰 유닛부터, 위협 대비 전력이 가장 모자란 길에
+  for (const u of field) {
+    let c = camps[0], worst = -Infinity;
+    for (const q of camps) { const need = q.th / total - q.got / Math.max(1, field.reduce((a, v) => a + power(v), 0)); if (need > worst) { worst = need; c = q; } }
+    if (put(u, c, BACK[u.cls] || [1.2, 1.6])) c.got += power(u);
   }
   let bi = 0;
   for (const u of run.units) if (u.x == null) u.bench = bi < RD.BENCH ? bi++ : null;
@@ -562,6 +652,7 @@ function playOne(seed) {
     if (TRAPS && BOT !== 'naive') buyTraps(run);
     if (BOT === 'smart') { shopSmart(run); if (TRAPS) botTraps(run); arrange(run); }
     else if (BOT === 'oracle') { shopSmart(run); if (TRAPS) botTraps(run); arrangeOracle(run, +(process.env.ITERS || 40)); }
+    else if (BOT === 'camp') { shopCamp(run); arrangeCamp(run); }
     else if (BOT === 'ball') { if (FUNNEL) buyBarrs(run); shopBall(run); if (FUNNEL) botFunnel(run); if (TRAPS) botTraps(run); arrangeBall(run); }
     else if (BOT === 'wall') { shopSmart(run); for (const u of run.units) { u.x = null; u.y = null; u.bench = null; } arrangeNaive(run); let bi = 0; for (const u of run.units) if (u.x == null) u.bench = bi++; }
     else { shopNaive(run); arrangeNaive(run); }
@@ -569,13 +660,17 @@ function playOne(seed) {
       const placed = run.units.filter((u) => u.x != null), pw = (prog[run.wave] = prog[run.wave] || { n: 0, units: 0, lv: 0, gold: 0, gate: 0, leaks: 0, t: 0 });
       pw.n++; pw.units += placed.length; pw.lv += placed.reduce((a, u) => a + u.lv, 0) / Math.max(1, placed.length); pw.gold += run.stats.earned; pw.gate += run.gateHp;
     }
-    const b = RD.runBattleHeadless(run, BOT === 'naive' ? null : botTick);
+    const b = RD.runBattleHeadless(run, BOT === 'naive' ? null : botTick, TALLY);
     if (!b) { run.over = true; break; }
     prog[run.wave].leaks += b.gateHp <= 0 ? 0 : run.gateHp - b.gateHp; prog[run.wave].t += b.t;
     for (const q of b.queue) { const k = q.type + (q.elite ? '*' : ''); (types[k] = types[k] || { n: 0, leak: 0, gate: 0 }).n++; }
     for (const k of Object.keys(b.leaked)) { (types[k] = types[k] || { n: 0, leak: 0, gate: 0 }).leak += b.leaked[k]; }
     { const lw = (legWave[run.legion] = legWave[run.legion] || []); const e = (lw[run.wave] = lw[run.wave] || { n: 0, dmg: 0, lose: 0 }); e.n++; e.dmg += Math.min(run.gateHp, run.gateHp - b.gateHp); if (b.gateHp <= 0) e.lose++; }
     battles++; battleTime += b.t; if (b.enraged) enrages++;
+    if (TALLY) {
+      for (const u of run.units) if (u.x != null) { const e = (tally[u.cls] = tally[u.cls] || { gold: 0, dmg: 0, n: 0 }); e.gold += u.invested; e.n++; }
+      for (const k of Object.keys(b.tally || {})) { const e = (tally[k] = tally[k] || { gold: 0, dmg: 0, n: 0 }); e.dmg += b.tally[k]; }
+    }
     if (process.env.DEBUG_STALL && b.enraged) {
       const left = {}; for (const m of b.monsters) if (m.alive || true) left[m.type] = (left[m.type] || 0) + (m.alive ? 1 : 0);
       console.log(`STALL w${run.wave} ${run.legion} units=${run.units.filter((u) => u.x != null).map((u) => u.cls[0] + u.lv + (u.spec ? '*' : '') + '@' + u.x + ',' + u.y).join(' ')} wave=${run.next.groups.map((g) => g.type + 'x' + g.n + '@' + g.route).join(' ')} leaks=${b.leaks}`);
@@ -623,5 +718,14 @@ if (process.env.TYPES) {
   console.log('  ' + Object.keys(types).sort((a, b) => types[b].leak / Math.max(1, types[b].n) - types[a].leak / Math.max(1, types[a].n)).map((k) => `${k} ${pct(types[k].leak, types[k].n)}(${types[k].n})`).join('  '));
   console.log('군단×웨이브: 평균 성벽 피해 / 패배율');
   for (const L of Object.keys(legWave).sort()) console.log('  ' + L.padEnd(7) + legWave[L].map((e, w) => (e ? `${w}:${(e.dmg / e.n).toFixed(1)}/${pct(e.lose, e.n)}` : '')).filter(Boolean).join(' '));
+}
+if (TALLY) {
+  console.log('직업별 (배치된 전투 수 / 전투당 평균 투자 골드 / 투자 골드 1당 피해):');
+  const hexAmp = tally.hexAmp ? tally.hexAmp.dmg : 0;
+  for (const k of Object.keys(RD.CLASSES)) {
+    const e = tally[k]; if (!e || !e.n) continue;
+    const extra = k === 'hexer' ? ` (+저주로 늘어난 아군 피해 ${(hexAmp / e.gold).toFixed(2)})` : '';
+    console.log(`  ${k.padEnd(9)} n=${String(e.n).padStart(5)} gold=${(e.gold / e.n).toFixed(0).padStart(4)} dmg/gold=${(e.dmg / e.gold).toFixed(2)}${extra}`);
+  }
 }
 if (FUNNEL && funnelStat.n) console.log(`길 몰기: 한 지점을 지나는 적의 비율 평균 ${(100 * funnelStat.sum / funnelStat.n).toFixed(0)}%`);

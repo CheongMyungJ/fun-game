@@ -179,6 +179,7 @@ button { font: inherit; color: inherit; }
 .road li.boss { color: var(--ember); border-color: rgba(226, 96, 74, 0.6); }
 .road li.done { background: rgba(92, 201, 143, 0.28); border-color: rgba(92, 201, 143, 0.5); }
 .road li.now { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.rush-b { margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(226, 96, 74, 0.16); border: 1px solid rgba(226, 96, 74, 0.45); color: #ffb3a4; font-weight: 600; }
 .lvline { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
 .lvline b { color: var(--ink); }
 .lvline b:first-child { margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(226, 96, 74, 0.16); border: 1px solid rgba(226, 96, 74, 0.45); color: #ffb3a4; }

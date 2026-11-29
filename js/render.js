@@ -410,6 +410,7 @@
     if (b && b.shake > 0 && !v.reducedMotion) ctx.translate((Math.random() - 0.5) * S * 0.07, (Math.random() - 0.5) * S * 0.07);
 
     this.terrain(v);
+    this.rushZones(v);
     this.routes(v);
     this.rangeOverlay(v);
     this.gate(v);
@@ -780,6 +781,37 @@
   };
 
   /* ───────── 길 예고: 지형이 정한 최적 경로 ───────── */
+  /* 진입 돌격 구역: 진입 지점 둘레의 붉은 땅. 이 안의 적은 빠르고, 덜 다치고, 붙잡히지 않는다 */
+  Renderer.prototype.rushZones = function (v) {
+    const ctx = this.ctx, S = this.S, b = v.battle;
+    const wave = b ? b.wave : v.run.next;
+    if (!wave) return;
+    const R = RD.TUNE.rush.r * S, k = b ? 0.8 : 1.15; // 전투 중에는 옅게
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, COLS * S, ROWS * S); ctx.clip();
+    const seen = [];
+    for (const rt of wave.routes) {
+      if (rt.air || rt.tunnel) continue;
+      const ex = rt.entry[0], ey = rt.entry[1];
+      if (seen.some((p) => p[0] === ex && p[1] === ey)) continue;
+      seen.push([ex, ey]);
+      const g = ctx.createRadialGradient(ex * S, ey * S, R * 0.2, ex * S, ey * S, R);
+      g.addColorStop(0, 'rgba(226,96,74,' + 0.3 * k + ')'); g.addColorStop(0.85, 'rgba(226,96,74,' + 0.13 * k + ')'); g.addColorStop(1, 'rgba(226,96,74,' + 0.07 * k + ')');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ex * S, ey * S, R, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,125,100,' + 0.6 * k + ')'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([S * 0.1, S * 0.14]); ctx.lineDashOffset = v.reducedMotion ? 0 : -v.t * S * 0.12;
+      ctx.beginPath(); ctx.arc(ex * S, ey * S, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      if (!b) { // 준비 단계: 구역 이름표를 테두리 안쪽, 전장 한가운데를 향한 자리에
+        const dx = COLS / 2 - ex, dy = ROWS / 2 - ey, dl = Math.hypot(dx, dy) || 1;
+        const lx = RD.clamp(ex + (dx / dl) * (RD.TUNE.rush.r - 0.3), 0.7, COLS - 0.7), ly = ey + (dy / dl) * (RD.TUNE.rush.r - 0.3);
+        ctx.font = '600 ' + Math.round(S * 0.17) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(14,16,24,0.75)'; ctx.strokeText('돌격 구역', lx * S, ly * S);
+        ctx.fillStyle = 'rgba(255,179,164,0.95)'; ctx.fillText('돌격 구역', lx * S, ly * S);
+      }
+    }
+    ctx.restore();
+  };
+
   Renderer.prototype.routes = function (v) {
     const ctx = this.ctx, S = this.S, b = v.battle;
     const wave = b ? b.wave : v.run.next;
@@ -1440,6 +1472,10 @@
     ctx.globalAlpha = 1;
     const top = foot - fly - tall;
     if (m.slowT > 0) { ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, foot, S * 0.28 * size, S * 0.1 * size, 0, 0, TAU); ctx.stroke(); }
+    if (m.rush) { // 진입 돌격 중: 발밑에 흐르는 붉은 점선 고리
+      ctx.strokeStyle = 'rgba(255,150,120,0.9)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.lineDashOffset = -v.t * 30;
+      ctx.beginPath(); ctx.ellipse(px, foot, S * 0.31 * size, S * 0.115 * size, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
     if (m.burnT > 0) this.status('burn', px + S * 0.2 * size, foot - fly - tall * 0.3, v.t);
     if (m.hexT > 0) { // 저주: 보랏빛 눈 표식
       const hx = px - S * 0.2 * size, hy = foot - fly - tall * 0.55, hr = S * 0.075;

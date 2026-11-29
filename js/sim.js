@@ -39,8 +39,8 @@
     const st = { kind: C.kind, dmgType: C.dmgType, pierce: !!C.pierce, hitsFlying: !melee, leash: C.leash || 0, engageR: melee ? 0.75 : 0.55 };
 
     switch (u.spec) {
-      case 'berserker': interval /= 1.25; st.lifesteal = 0.15; break;
-      case 'blademaster': st.whirl = 0.8; range = 1.15; break;
+      case 'berserker': interval /= 1.25; st.lifesteal = 0.2; break;
+      case 'blademaster': st.whirl = 0.7; st.whirlMax = 5; range = 1.15; break;
       case 'thorn': armor += 2; st.thorns = 0.45; break;
       case 'taunt': hp *= 1.15; st.taunt = true; st.engageR = 1.7; block += 2; break;
       case 'sniper': range += 1.2; atk *= 1.35; st.pierceArmor = true; st.prio = 'tough'; break;
@@ -63,7 +63,7 @@
       case 'daunt': st.daunt = 0.25; break;
       case 'deadeye': st.crit = { p: 0.25, mul: 2 }; break;
       case 'skyhunter': range += 0.4; st.antiAir = (st.antiAir || 1) * 1.8; break;
-      case 'overload': st.overload = { every: 4, splash: 1.6, dmg: 1.4 }; break;
+      case 'overload': st.overload = { every: 4, splash: 1.4, dmg: 1.4 }; break;
       case 'focus': st.focus = 0.6; break;
       case 'revive': st.revive = 0.5; break;
       case 'cleanse': st.cleanse = true; break;
@@ -72,7 +72,7 @@
       case 'discord': st.discord = { radius: 2.0, amt: 0.12 }; break;
       case 'apshot': st.turretAp = true; turMul *= 1.15; break;
       case 'rapid': turHaste *= 1.35; break;
-      case 'deephex': if (st.hex) st.hex.vuln = 0.3; break;
+      case 'deephex': if (st.hex) st.hex.vuln = 0.35; break;
       case 'widehex': splash *= 1.7; if (st.hex) st.hex.dur += 2; break;
       default: break;
     }
@@ -92,7 +92,7 @@
       if (u.cls === 'sword') interval /= 1 + 0.1 * tier;
       else if (u.cls === 'guard') hp *= 1 + 0.15 * tier;
       else if (u.cls === 'archer') range += 0.3 * tier;
-      else if (u.cls === 'mage') splash *= 1 + 0.15 * tier;
+      else if (u.cls === 'mage') splash *= 1 + 0.1 * tier;
       else if (u.cls === 'priest') heal *= 1 + 0.2 * tier;
       else if (u.cls === 'lancer') atk *= 1 + 0.15 * tier;
       else if (u.cls === 'engineer') turHaste *= 1 + 0.1 * tier;
@@ -132,8 +132,8 @@
     st.range = range; st.armor = armor; st.splash = splash; st.block = block; st.move = move;
     if (C.turret) { // 공병의 포탑: 공병이 받는 강화(레벨·유물·오라·고지대)를 그대로 따라간다
       const k = atk / C.atk, sp = interval / C.interval, mortar = u.spec === 'mortar', n = u.spec === 'battery' ? 2 : 1;
-      st.turret = { atk: C.turret.atk * k * turMul * (n > 1 ? 0.65 : 1), interval: (C.turret.interval * sp * (mortar ? 1.6 : 1)) / turHaste,
-        range: C.turret.range + (range - C.range) + (mortar ? 0.8 : 0), build: C.turret.build, n, splash: mortar ? 0.8 : 0, ap: !!st.turretAp };
+      st.turret = { atk: C.turret.atk * k * turMul * (n > 1 ? 0.75 : 1), interval: (C.turret.interval * sp * (mortar ? 1.4 : 1)) / turHaste,
+        range: C.turret.range + (range - C.range) + (mortar ? 0.8 : 0), build: C.turret.build, n, splash: mortar ? 1.0 : 0, ap: !!st.turretAp };
     }
     return st;
   };
@@ -226,6 +226,12 @@
     return { hp, pow, atk: d.atk * pow, armor, gate: B ? B.gate : d.gate };
   };
 
+  /* (x, y)가 이번 웨이브의 진입 돌격 구역 안인가 — 전장 가장자리 진입 지점에서 TUNE.rush.r칸 이내 (땅굴·비행 경로 제외) */
+  RD.rushAt = function (wave, x, y) {
+    const r2 = T.rush.r * T.rush.r;
+    return !!wave && wave.routes.some((rt) => !rt.air && !rt.tunnel && (rt.entry[0] - x) * (rt.entry[0] - x) + (rt.entry[1] - y) * (rt.entry[1] - y) < r2);
+  };
+
   /* ───────── 몬스터 생성 ───────── */
   function spawn(b, type, route, o) {
     const d = RD.MONSTERS[type];
@@ -261,11 +267,13 @@
       tShell: d.shell ? 2 : 0, halt: false, raidU: null, raidLeft: 0, raided: false,
       hidden: !!d.stealth, ambushed: false, hexT: 0, hexAmt: 0, hexWeak: 0, hexDps: 0,
       hit: 0, anim: 0,
+      rushPt: !d.flying && !route.air && !route.tunnel ? route.entry : null, rush: false, // 진입 돌격 구역을 벗어나기 전까지
     };
     if (d.guardAura || d.howl) b.auras.push(m); // 오라를 두른 몬스터 목록
     if (o.at) {
       m.x = o.at.x + (b.rng() - 0.5) * 0.3; m.y = o.at.y + (b.rng() - 0.5) * 0.3;
       if (RD.nav.blockedAt(b.map, m.x, m.y)) { m.x = o.at.x; m.y = o.at.y; }
+      if (!o.rush) m.rushPt = null; // 구역 밖에서 생겨난(분열·소환) 적은 돌격하지 않는다
     } else {
       m.x = route.entry[0] + m.ox; m.y = route.entry[1] + m.oy;
       if (route.tunnel) { // 땅굴에서 솟아오른다
@@ -306,7 +314,9 @@
         if (g && a.alive && d2(a, m) <= g.radius * g.radius) { dmg *= 1 - g.cut; break; }
       }
     }
-    if (m.hexT > 0) dmg *= 1 + m.hexAmt; // 주술사의 저주: 받는 피해 증가
+    if (m.rush) dmg *= 1 - T.rush.cut; // 진입 돌격 중에는 덜 다친다
+    const hexed = m.hexT > 0 ? m.hexAmt : 0;
+    if (hexed) dmg *= 1 + hexed; // 주술사의 저주: 받는 피해 증가
     for (const u of b.discords) { // 음유시인의 불협화음
       const dc = u.st.discord;
       if (u.alive && dc && d2(u, m) <= dc.radius * dc.radius) { dmg *= 1 + dc.amt; break; }
@@ -317,6 +327,11 @@
       if (m.armor && !(o && o.pierceArmor)) dmg = Math.max(1, dmg - m.armor);
     } else if (type === 'magic') {
       if (m.magicRes) dmg *= 1 - m.magicRes;
+    }
+    if (b.tally) { // 균형 측정용: 누가 얼마나 깎았는지 (넘치는 피해는 세지 않는다)
+      const eff = Math.min(dmg, m.hp), k = b.src ? b.src.cls : 'other';
+      b.tally[k] = (b.tally[k] || 0) + eff;
+      if (hexed) b.tally.hexAmp = (b.tally.hexAmp || 0) + (eff * hexed) / (1 + hexed);
     }
     m.hp -= dmg;
     if (type !== 'burn') {
@@ -341,7 +356,7 @@
     fx(b, { k: 'puff', x: m.x, y: m.y, s: m.size, d: 0.4 });
     if (m.gold > 0 && b.fxOn) fx(b, { k: 'txt', x: m.x, y: m.y + 0.1, s: '+' + m.gold, c: '#f2cf63', d: 0.8 });
     if (d.split) {
-      for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y } });
+      for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y }, rush: m.rush });
     }
     if (d.explode) {
       const R = d.explode.radius;
@@ -495,6 +510,11 @@
       if (b.enraged) m.hidden = false;
       else for (const u of b.units) if (u.alive && d2(u, m) <= R * R) { reveal(b, m); break; }
     }
+    if (m.rushPt) { // 진입 돌격: 진입 지점에서 멀어지면 끝난다
+      const rx = m.x - m.rushPt[0], ry = m.y - m.rushPt[1];
+      m.rush = rx * rx + ry * ry < T.rush.r * T.rush.r;
+      if (!m.rush) m.rushPt = null;
+    }
     if (m.stunT > 0) { m.stunT -= dt; return; }
 
     let slow = m.slowT > 0 ? m.slowAmt : 0;
@@ -510,6 +530,7 @@
       if (ci >= 0 && b.map.swamp[ci]) moveMul *= 0.6;
     }
     if (m.rage && d.rage.spd) moveMul *= d.rage.spd;
+    if (m.rush) moveMul *= T.rush.spd;
     let howl = 0; // 우두머리 늑대의 통솔 오라
     if (b.auras.length && !d.howl) for (const a of b.auras) { const h = a.def.howl; if (h && a.alive && d2(a, m) <= h.radius * h.radius) { howl = h.haste; break; } }
     moveMul *= 1 + howl;
@@ -628,6 +649,7 @@
       const c = d.shell, R2 = c.range * c.range, near = [];
       for (const u of b.units) if (u.alive && d2(u, m) <= R2) near.push(u);
       m.halt = near.length > 0 && !m.blocker;
+      if (m.halt && m.rushPt) { m.rushPt = null; m.rush = false; } // 멈춰 서서 포격을 시작하면 돌격은 끝난다
       if (near.length) {
         m.tShell -= tick;
         if (m.tShell <= 0) {
@@ -917,7 +939,7 @@
       while (u.load < st.block && guard++ < 12) {
         let best = null, bd = st.engageR * st.engageR;
         for (const m of b.monsters) {
-          if (!m.alive || m.flying || m.blocker || m.def.explode || m.noBlockT > 0 || m.hidden) continue;
+          if (!m.alive || m.flying || m.blocker || m.def.explode || m.noBlockT > 0 || m.hidden || m.rush) continue;
           const dd = d2(u, m);
           if (dd < bd) { bd = dd; best = m; }
         }
@@ -1003,7 +1025,7 @@
     for (let i = 0; i < Math.min(tr.n, cands.length); i++) {
       const m = cands[i], sx = u.x + (i ? -0.42 : 0.42);
       b.projs.push({ k: tr.splash ? 'shell' : 'tbolt', x: sx, y: u.y - 0.2, m, tx: m.x, ty: m.y, dmg: tr.atk, type: 'phys', ranged: true,
-        pierceArmor: tr.ap, antiAir: 1, spd: tr.splash ? 6.5 : 13, splash: tr.splash });
+        pierceArmor: tr.ap, antiAir: 1, spd: tr.splash ? 6.5 : 13, splash: tr.splash, owner: u });
     }
   }
 
@@ -1069,8 +1091,9 @@
       u.aim = Math.atan2(dy, dx);
       if (dd > st.range + 0.05 || u.cd > 0) return;
       const hits = [];
-      if (st.whirl) {
+      if (st.whirl) { // 회전베기: 가까운 순서로 whirlMax마리까지
         for (const m of b.monsters) if (m.alive && !m.flying && d2(u, m) <= st.range * st.range) hits.push(m);
+        if (hits.length > st.whirlMax) { hits.sort((a, z) => d2(u, a) - d2(u, z)); hits.length = st.whirlMax; }
       } else if (st.pierce) {
         const ux = dx / (dd || 1), uy = dy / (dd || 1);
         for (const m of b.monsters) {
@@ -1082,11 +1105,13 @@
       } else hits.push(tgt);
       u.cd = st.interval; u.anim = 0.22; snd(b, st.pierce ? 'thrust' : 'slash');
       fx(b, { k: st.whirl ? 'whirl' : st.pierce ? 'thrust' : 'slash', x: u.x, y: u.y, a: u.aim, r: st.range, d: 0.2 });
+      b.src = u;
+      let fed = false; // 각성 '피의 갈증'은 한 번의 공격에 한 번만 회복한다
       for (const m of hits) {
         const ex = st.execute && m.hp < m.maxHp * st.execute.below ? st.execute.mul : 1; // 각성 '처형자'
         const dealt = hurtMonster(b, m, st.atk * (st.whirl || 1) * ex, 'phys', st.pierceArmor ? AP : null);
         if (st.lifesteal && u.curseT <= 0) u.hp = Math.min(st.maxHp, u.hp + dealt * st.lifesteal);
-        if (st.killHeal && !m.alive && u.curseT <= 0) { u.hp = Math.min(st.maxHp, u.hp + st.maxHp * st.killHeal); fx(b, { k: 'heal', x: u.x, y: u.y, d: 0.4 }); }
+        if (st.killHeal && !fed && !m.alive && u.curseT <= 0) { fed = true; u.hp = Math.min(st.maxHp, u.hp + st.maxHp * st.killHeal); fx(b, { k: 'heal', x: u.x, y: u.y, d: 0.4 }); }
         if (st.hamstring && m.alive && !m.boss) { m.slowAmt = m.slowT > 0 ? Math.max(m.slowAmt, st.hamstring.amt) : st.hamstring.amt; m.slowT = Math.max(m.slowT, st.hamstring.dur); }
         if (st.knockback && m.alive && !m.boss && !m.elite) {
           const ex = m.x - u.x, ey = m.y - u.y, ed = Math.sqrt(ex * ex + ey * ey) || 1;
@@ -1094,6 +1119,7 @@
           if (!RD.nav.blockedAt(b.map, kx, ky)) { m.x = kx; m.y = ky; }
         }
       }
+      b.src = null;
       return;
     }
 
@@ -1112,6 +1138,7 @@
       }
       if (u.cd > 0) return;
       if (st.prio === 'tough') cands.sort((a, z) => z.hp - a.hp);
+      else if (st.hex) cands.sort((a, z) => (a.hexT > 0.6 ? 1 : 0) - (z.hexT > 0.6 ? 1 : 0) || threat(b, a) - threat(b, z)); // 주술사: 아직 저주받지 않은 적부터
       else cands.sort((a, z) => (a === u.aggro ? -1 : z === u.aggro ? 1 : threat(b, a) - threat(b, z)));
       const first = cands[0];
       u.aim = Math.atan2(first.y - u.y, first.x - u.x);
@@ -1209,6 +1236,7 @@
       if (dist > stepLen) { p.x += (dx / dist) * stepLen; p.y += (dy / dist) * stepLen; p.a = Math.atan2(dy, dx); continue; }
       ps.splice(i, 1);
       if (p.u) { hitUnit(b, p.u, p.dmg, p.type, p.src || null, false); continue; }
+      b.src = p.from || p.owner || null;
       if (p.k === 'orb') {
         const R2 = p.splash * p.splash;
         fx(b, { k: 'burst', x: tx, y: ty, r: p.splash, c: p.hex ? '#a5e06a' : p.spec === 'pyro' ? '#ff8a3d' : p.spec === 'cryo' ? '#7fd4ff' : '#b388ff', d: 0.3 });
@@ -1237,6 +1265,7 @@
         if (p.crit && b.fxOn) txt(b, m.x, m.y - 0.55 * m.size, '치명타', '#ffd166');
         reflectTo(b, m, hurtMonster(b, m, p.dmg * (m.flying ? p.antiAir : 1), p.type, p), p.from);
       }
+      b.src = null;
     }
   }
 
@@ -1318,9 +1347,10 @@
   };
 
   /* 머리 없는(headless) 전투 한 판을 끝까지 돌린다 — 밸런스 테스트용 */
-  RD.runBattleHeadless = function (run, onTick) {
+  RD.runBattleHeadless = function (run, onTick, tally) {
     const b = RD.beginBattle(run, { headless: true });
     if (!b) return null;
+    if (tally) b.tally = {}; // 직업별 피해 집계
     const dt = 1 / 30;
     let guard = 0;
     while (!b.over && guard++ < 30 * 400) {

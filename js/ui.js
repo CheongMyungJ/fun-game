@@ -368,7 +368,9 @@
     const lv = w.index === 1
       ? `<p class="lvline"><b>적 레벨 1</b> 웨이브가 오를 때마다 모든 적의 체력 +${(T.waveHp * 100).toFixed(1)}%, 공격력 +${(T.waveAtk * 100).toFixed(1)}%.</p>`
       : `<p class="lvline"><b>적 레벨 ${w.index}</b> 1웨이브보다 체력 <b>+${Math.round(sc.hpUp * 100)}%</b>, 공격력 <b>+${Math.round(sc.atkUp * 100)}%</b></p>`;
-    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : '<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>';
+    const RU = RD.TUNE.rush;
+    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : `<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>
+<p class="hint"><b class="rush-b">돌격 구역</b> 진입로 둘레의 붉은 땅에서는 적이 달려 들어옵니다 — 이동 속도 +${Math.round((RU.spd - 1) * 100)}%, 받는 피해 −${Math.round(RU.cut * 100)}%, 붙잡을 수 없음. 구역을 벗어난 길목에서 막으세요.</p>`;
     const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>`; }).join('');
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i === RD.BOSS_WAVES.length - 1 ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
@@ -459,6 +461,7 @@
       return `<div class="unit-head">${mface(m.type)}<div><b>${m.elite ? '정예 ' : ''}${d.name} <span class="lv">Lv.${run.wave}</span></b><small>${tags}</small></div></div>
 <dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${atk || '—'}</dd></div><div><dt>장갑</dt><dd>${m.armor || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>저지 칸</dt><dd>${m.flying ? '붙잡을 수 없음' : m.weight}</dd></div><div><dt>성벽 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : m.gate}</dd></div></dl>
 <p class="move"><b>${d.move[0]}</b> ${d.move[1]}</p>
+${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어날 때까지 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%, 붙잡을 수 없다.</p>` : ''}
 <p class="desc">${d.desc}</p>`;
     }
     const barr = !b && run.barricades.find((o) => o.id === G.selBarr);
@@ -611,6 +614,7 @@ ${synergyHtml()}`;
   <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
   <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
   <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 겹쳐 놓아도 됩니다. 겹친 유닛은 누를 때마다 차례로 선택됩니다. 다만 뭉칠수록 범위 공격 한 번에 여럿이 맞습니다.</li>
+  <li><b>돌격 구역</b>: 진입로 둘레 ${RD.TUNE.rush.r}칸(전장에 붉게 표시)에서는 적이 달려 들어옵니다. 그 안의 적은 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%이고 붙잡을 수 없습니다. 진입로 코앞에 화력을 몰아 두기보다, 구역을 벗어난 길목에서 싸우세요. 땅굴에서 솟는 적은 돌격하지 않습니다.</li>
   <li><b>무리</b>: 적은 한 마리씩 오지 않고 무리를 지어 한꺼번에 몰려옵니다. 무리가 탱커의 저지 수를 넘으면 나머지는 그대로 뒤로 흘러듭니다. 한 줄 방어로는 버티기 어렵습니다.</li>
   <li><b>공습·땅굴·투석기</b>: 3웨이브부터는 전열을 넘어 후열을 덮치는 하피, 5웨이브부터는 성문 근처에서 솟아오르는 땅굴, 8웨이브부터는 뭉친 곳을 멀리서 쏘는 투석기가 섞여 옵니다. 적 정보 탭과 전장의 표시를 보고 웨이브마다 진형을 바꾸세요.</li>
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
@@ -629,7 +633,7 @@ ${synergyHtml()}`;
   <li><b>저장</b>: 진행 상황은 준비 단계마다 이 기기에 자동 저장됩니다. 창을 닫거나 화면 위의 <b>🏠 로비</b>로 나가도 첫 화면에서 이어할 수 있고, 전투 도중이었다면 그 웨이브의 준비 단계로 돌아옵니다. 자동 저장은 판이 끝나면 사라집니다.</li>
   <li><b>직접 저장</b>: 화면 위의 <b>💾 저장</b>을 누르면 그 시점이 따로 남습니다. 이 저장은 패배해도 지워지지 않아, 패배 화면이나 첫 화면에서 저장한 곳부터 다시 이어할 수 있습니다. 한 칸뿐이라 다시 누르면 덮어쓰고, 전투 중에 누르면 그 전투 직전 상태가 남습니다.</li>
   <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
-  <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
+  <li><b>성장</b>: 골드로 유닛을 고용하고, ${RD.MAX_LV}레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
 <h3>직업</h3><ul class="cond-list">${classes}</ul>
@@ -947,13 +951,21 @@ ${retry}
         } else tap(G.R.hit(p.x, p.y), null);
       } else if (d && d.active) {
         dragTarget(d, p);
-        if (d.over && d.over.kind === 'field') { if (G.battle) order(d.unit, d.tx, d.ty); else if (result(RD.moveUnit(G.run, d.unit, d.tx, d.ty))) snd('place'); }
+        if (d.over && d.over.kind === 'field') { if (G.battle) order(d.unit, d.tx, d.ty); else if (result(RD.moveUnit(G.run, d.unit, d.tx, d.ty))) { snd('place'); rushNote(d.unit); } }
         else if (!G.battle && d.over && d.over.kind === 'bench' && d.over.i < RD.BENCH) result(RD.benchUnit(G.run, d.unit, d.over.i));
         refresh();
       } else tap(G.R.hit(p.x, p.y), ptr.unit);
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', () => { G.drag = null; G.ptr = null; });
+  }
+
+  /* 준비 단계에 유닛을 돌격 구역 안에 놓았으면 웨이브마다 한 번 알려 준다 */
+  function rushNote(u) {
+    const run = G.run;
+    if (G.battle || !u || u.x == null || G.rushWarned === run.wave || !RD.rushAt(run.next, u.x, u.y)) return;
+    G.rushWarned = run.wave;
+    toast(`<b>돌격 구역 안입니다.</b> 여기서는 적을 붙잡을 수 없고, 적이 받는 피해도 ${Math.round(RD.TUNE.rush.cut * 100)}% 줄어듭니다. 붉은 땅을 벗어난 길목이 더 좋습니다.`, 4600);
   }
 
   /* 전투 중 이동 명령 */
@@ -1008,7 +1020,7 @@ ${retry}
     if (u) {
       pickUnit(h, u);
     } else if (sel && h.kind === 'field' && fy >= RD.FIELD_TOP) {
-      if (result(RD.moveUnit(run, sel, fx, fy))) snd('place');
+      if (result(RD.moveUnit(run, sel, fx, fy))) { snd('place'); rushNote(sel); }
     } else if (sel && h.kind === 'bench' && h.i < RD.BENCH) {
       result(RD.benchUnit(run, sel, h.i));
     } else G.selId = null;
@@ -1016,6 +1028,7 @@ ${retry}
       const t = RD.nav.terrainAt(run.map, h.x, h.y);
       const key = t.spot || (t.high ? 'high' : t.swamp ? 'swamp' : t.blocked ? 'rock' : null);
       if (key) toast(`<b>${key === 'rock' ? '통행 불가 지형' : RD.TILES[key].name}</b> — ${key === 'rock' ? '적도 아군도 지나갈 수 없습니다. 적은 이런 지형을 돌아서 옵니다.' : RD.TILES[key].desc}`);
+      else if (RD.rushAt(run.next, h.x, h.y)) toast(`<b>돌격 구역</b> — 이 안의 적은 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%이고 붙잡을 수 없습니다.`, 3600);
     }
     G.selMonster = null;
     refresh();

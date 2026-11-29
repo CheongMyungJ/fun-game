@@ -44,6 +44,9 @@
     waveAtk: 0.052,
     bounty: 1.15,                       // 처치 골드 배율
     eliteHp: 3,
+    /* 진입 돌격: 전장 가장자리의 진입 지점에서 r칸 안에 있는 지상 적은 달려 들어온다 — 이동 속도 ×spd, 받는 피해 −cut, 붙잡을 수 없다.
+     * 진입로 코앞에 화력을 몰아 두고 나오는 족족 잡는 것을 막는다. 땅굴에는 적용되지 않는다. */
+    rush: { r: 2.5, spd: 1.5, cut: 0.4 },
     barrMax: 4,                        // 가질 수 있는 바리케이드 수
     barrCost: (n) => 30 + 10 * n,      // n = 이미 가진 수
     barrHp: 260,
@@ -59,7 +62,7 @@
   RD.DIFFS = {
     normal: { name: '보통', icon: '🌱', hp: 0.9, atk: 0.95, count: 0.95, repair: 5, desc: '적 체력 −10%, 공격력 −5%, 수 −5%. 성벽 수리 +5.' },
     hard: { name: '어려움', icon: '🔥', hp: 1, atk: 1, count: 1, repair: 4, desc: '기준 난이도. 성벽 수리 +4.' },
-    nightmare: { name: '악몽', icon: '💀', hp: 1.15, atk: 1.1, count: 1.05, repair: 3, desc: '적 체력 +15%, 공격력 +10%, 수 +5%. 성벽 수리 +3.' },
+    nightmare: { name: '악몽', icon: '💀', hp: 1.22, atk: 1.15, count: 1.1, repair: 3, desc: '적 체력 +22%, 공격력 +15%, 수 +10%. 성벽 수리 +3.' },
   };
   RD.DEFAULT_DIFF = 'hard';
 
@@ -127,27 +130,27 @@
     },
     engineer: {
       name: '공병', color: '#c9963f', role: '포탑 설치', cost: 65,
-      hp: 110, atk: 7, interval: 1.0, range: 1.8, armor: 1, kind: 'ranged', dmgType: 'phys',
+      hp: 110, atk: 9, interval: 1.0, range: 1.8, armor: 1, kind: 'ranged', dmgType: 'phys',
       block: 1, move: 1.5, leash: 0,
-      turret: { atk: 13, interval: 0.9, range: 2.3, build: 2.5 },
-      desc: '자리를 잡고 2.5초 뒤 포탑을 세운다. 포탑은 2.3칸 안의 적(비행 포함)을 쏜다. 자리를 옮기면 포탑을 다시 세워야 한다. 포탑의 피해는 거울 기사에게 반사되지 않는다.',
+      turret: { atk: 17, interval: 0.85, range: 2.3, build: 1.5 },
+      desc: '자리를 잡고 1.5초 뒤 포탑을 세운다. 포탑은 2.3칸 안의 적(비행 포함)을 쏜다. 자리를 옮기면 포탑을 다시 세워야 한다. 포탑의 피해는 거울 기사에게 반사되지 않는다.',
       specs: ['battery', 'mortar'],
     },
     hexer: {
       name: '주술사', color: '#7a4fb8', role: '약화', cost: 65,
-      hp: 80, atk: 12, interval: 1.5, range: 2.0, splash: 0.6, armor: 0, kind: 'magic', dmgType: 'magic',
+      hp: 80, atk: 14, interval: 1.3, range: 2.0, splash: 0.85, armor: 0, kind: 'magic', dmgType: 'magic',
       block: 1, move: 1.5, leash: 0,
-      hex: { dur: 4, vuln: 0.18 },
-      desc: '저주 구슬을 던진다. 맞은 적은 4초간 받는 모든 피해 +18%. 자신의 피해는 약하지만 아군 전체의 화력을 끌어올린다.',
+      hex: { dur: 4, vuln: 0.22 },
+      desc: '저주 구슬을 던진다. 맞은 적은 4초간 받는 모든 피해 +22%. 아직 저주받지 않은 적부터 노린다. 자신의 피해는 약하지만 아군 전체의 화력을 끌어올린다.',
       specs: ['plague', 'enfeeble'],
     },
   };
 
   /* ───────── 3레벨 전직 ─────────
-   * 전직은 싸우는 방식을 바꾸는 선택이다. 능력치는 레벨(1~5)로 고르게 오른다. */
+   * 전직은 싸우는 방식을 바꾸는 선택이다. 능력치는 레벨(1~7)로 고르게 오른다. */
   RD.SPECS = {
-    berserker: { name: '광전사', mark: '광', desc: '공격 속도 +25%, 입힌 피해의 15%만큼 체력 회복.' },
-    blademaster: { name: '검성', mark: '검', desc: '회전베기: 주변의 모든 적을 한 번에 벤다(적마다 피해 80%).' },
+    berserker: { name: '광전사', mark: '광', desc: '공격 속도 +25%, 입힌 피해의 20%만큼 체력 회복.' },
+    blademaster: { name: '검성', mark: '검', desc: '회전베기: 주변의 적을 가까운 순서로 5마리까지 한 번에 벤다(적마다 피해 70%).' },
     thorn: { name: '가시방패', mark: '가', desc: '방어 +2. 근접 공격을 받으면 공격자에게 반사 피해.' },
     taunt: { name: '도발 기사', mark: '도', desc: '체력 +15%, 저지 +2. 넓은 범위(1.7칸)의 적을 길에서 끌어내 붙잡는다.' },
     sniper: { name: '저격수', mark: '저', desc: '사거리 +1.2, 피해 +35%, 방어 무시. 체력이 가장 많은 적을 노린다.' },
@@ -160,8 +163,8 @@
     phalanx: { name: '철벽창', mark: '철', desc: '체력 +30%, 방어 +2, 저지 +1. 찌른 적을 뒤로 밀쳐낸다(보스 제외).' },
     warsong: { name: '전쟁 악사', mark: '전', desc: '오라 강화: 공격 속도 +28%, 공격력·치유량 +10%.' },
     lullaby: { name: '자장가', mark: '자', desc: '반경 2칸 안의 적 이동·공격 속도 −20%.' },
-    battery: { name: '쌍포대', mark: '포', desc: '포탑을 둘 세워 적 둘을 동시에 쏜다(포탑마다 피해 65%).' },
-    mortar: { name: '박격포', mark: '박', desc: '포탑이 0.8칸 범위로 터지는 포탄을 쏜다. 사거리 +0.8, 발사 간격 +60%. 비행 적은 맞히지 못한다.' },
+    battery: { name: '쌍포대', mark: '포', desc: '포탑을 둘 세워 적 둘을 동시에 쏜다(포탑마다 피해 75%).' },
+    mortar: { name: '박격포', mark: '박', desc: '포탑이 1칸 범위로 터지는 포탄을 쏜다. 사거리 +0.8, 발사 간격 +40%. 비행 적은 맞히지 못한다.' },
     plague: { name: '역병술사', mark: '역', desc: '저주받은 적은 매초 최대 체력의 2.5%를 잃는다(보스는 4분의 1).' },
     enfeeble: { name: '약화술사', mark: '약', desc: '저주받은 적의 공격력 −30%.' },
   };
@@ -174,12 +177,12 @@
   };
   RD.AWKS = {
     execute: { name: '처형자', mark: '처', desc: '체력이 30% 아래인 적에게 피해 +80%.' },
-    bloodlust: { name: '피의 갈증', mark: '갈', desc: '적을 처치할 때마다 최대 체력의 10%를 회복한다.' },
+    bloodlust: { name: '피의 갈증', mark: '갈', desc: '적을 처치한 공격마다 최대 체력의 10%를 회복한다(한 번에 여럿을 처치해도 한 번만).' },
     unyielding: { name: '불굴', mark: '불', desc: '전투마다 한 번, 쓰러질 피해를 받아도 체력 40%로 버틴다.' },
     daunt: { name: '위압', mark: '위', desc: '붙잡고 있는 적의 공격 속도 −25%.' },
     deadeye: { name: '명사수', mark: '명', desc: '25% 확률로 치명타(피해 2배).' },
     skyhunter: { name: '대공 사수', mark: '공', desc: '사거리 +0.4, 비행 적에게 피해 +80%.' },
-    overload: { name: '과부하', mark: '과', desc: '네 번째 주문마다 폭발 범위 +60%, 피해 +40%.' },
+    overload: { name: '과부하', mark: '과', desc: '네 번째 주문마다 폭발 범위 +40%, 피해 +40%.' },
     focus: { name: '집중 포화', mark: '집', desc: '겨냥한 적 하나에게는 피해 +60% (정예·보스 사냥용).' },
     revive: { name: '부활', mark: '부', desc: '전투마다 한 번, 치유 범위 안에서 쓰러지는 아군을 체력 50%로 되살린다.' },
     cleanse: { name: '정화', mark: '정', desc: '치유할 때 독·부식·둔화·저주·침묵을 함께 지운다.' },
@@ -189,7 +192,7 @@
     discord: { name: '불협화음', mark: '협', desc: '반경 2칸 안의 적이 받는 피해 +12%.' },
     apshot: { name: '철갑탄', mark: '갑', desc: '포탑이 방어력을 무시하고 피해 +15%.' },
     rapid: { name: '속사 장치', mark: '속', desc: '포탑 발사 속도 +35%.' },
-    deephex: { name: '깊은 저주', mark: '깊', desc: '저주의 피해 증가가 +18%에서 +30%로 커진다.' },
+    deephex: { name: '깊은 저주', mark: '깊', desc: '저주의 피해 증가가 +22%에서 +35%로 커진다.' },
     widehex: { name: '번지는 저주', mark: '번', desc: '저주 구슬의 범위 +70%, 저주 지속 +2초.' },
   };
 
@@ -398,7 +401,7 @@
     sword: { name: '쌍검진', tiers: [[2, '검사 공격 속도 +10%'], [3, '검사 공격 속도 +20%']] },
     guard: { name: '방패벽', tiers: [[2, '수호기사 체력 +15%'], [3, '수호기사 체력 +30%']] },
     archer: { name: '일제 사격', tiers: [[2, '궁수 사거리 +0.3'], [3, '궁수 사거리 +0.6']] },
-    mage: { name: '마력 공명', tiers: [[2, '마법사 폭발 범위 +15%'], [3, '마법사 폭발 범위 +30%']] },
+    mage: { name: '마력 공명', tiers: [[2, '마법사 폭발 범위 +10%'], [3, '마법사 폭발 범위 +20%']] },
     priest: { name: '합창', tiers: [[2, '사제 치유량 +20%'], [3, '사제 치유량 +40%']] },
     lancer: { name: '창진', tiers: [[2, '창병 피해 +15%'], [3, '창병 피해 +30%']] },
     bard: { name: '합주', tiers: [[2, '음유시인 오라 반경 +0.5']] },
