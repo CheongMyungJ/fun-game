@@ -107,7 +107,7 @@
     ctx.scale(face, 1);
     ctx.strokeStyle = COL.line; ctx.lineWidth = lw;
 
-    const robe = cls === 'mage' || cls === 'priest';
+    const robe = cls === 'mage' || cls === 'priest' || cls === 'hexer';
     // 발
     const fs = walking ? Math.sin(ph) * S * 0.06 : 0;
     ctx.fillStyle = '#3a2a22';
@@ -154,6 +154,14 @@
     } else if (cls === 'guard') {
       ctx.fillStyle = COL.steel; rr(ctx, -S * 0.15, -S * 0.42, S * 0.3, S * 0.12, S * 0.05); ctx.fill(); ctx.stroke();
       ctx.fillStyle = dark; ctx.fillRect(-S * 0.145, -S * 0.2, S * 0.29, S * 0.035);
+    } else if (cls === 'hexer') { // 뼈 목걸이와 허리끈
+      ctx.fillStyle = dark; ctx.fillRect(-S * 0.185, -S * 0.12, S * 0.37, S * 0.04);
+      ctx.fillStyle = '#efe6cf';
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-S * 0.075 + i * S * 0.05, -S * 0.34 + Math.sin((i / 3) * Math.PI) * S * 0.035, S * 0.02, 0, TAU); ctx.fill(); ctx.stroke(); }
+    } else if (cls === 'engineer') { // 가죽 앞치마와 공구 띠
+      ctx.fillStyle = '#6b4a2e'; rr(ctx, -S * 0.1, -S * 0.36, S * 0.2, S * 0.26, S * 0.03); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3a2a22'; ctx.fillRect(-S * 0.145, -S * 0.22, S * 0.29, S * 0.04);
+      ctx.fillStyle = '#aab4c0'; ctx.fillRect(-S * 0.06, -S * 0.2, S * 0.025, S * 0.07); ctx.fillRect(S * 0.02, -S * 0.2, S * 0.025, S * 0.06);
     } else {
       ctx.fillStyle = '#5a3d28'; ctx.fillRect(-S * 0.145, -S * 0.22, S * 0.29, S * 0.04);     // 허리띠
       ctx.fillStyle = light; ctx.fillRect(-S * 0.11, -S * 0.4, S * 0.06, S * 0.14);            // 옷 하이라이트
@@ -178,8 +186,13 @@
       ctx.fillStyle = '#f6f1e2';
       ctx.beginPath(); ctx.arc(hx - S * 0.02, hy, hr * 1.18, 0, TAU); ctx.fill(); ctx.stroke();
     }
+    if (cls === 'hexer') { // 짙은 두건 뒷부분
+      ctx.fillStyle = '#3a2452';
+      ctx.beginPath(); ctx.arc(hx - S * 0.02, hy - S * 0.01, hr * 1.22, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx - hr * 1.1, hy - hr * 0.5); ctx.lineTo(hx - hr * 1.8, hy + hr * 0.35); ctx.lineTo(hx - hr * 0.8, hy + hr * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.fillStyle = cls === 'guard' ? COL.steel : COL.skin;
-    ctx.beginPath(); ctx.arc(hx, hy, cls === 'archer' || cls === 'priest' ? hr * 0.88 : hr, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx, hy, cls === 'archer' || cls === 'priest' || cls === 'hexer' ? hr * 0.88 : hr, 0, TAU); ctx.fill(); ctx.stroke();
     // 눈
     const blink = ((t + seed) % 3.4) < 0.12;
     if (cls === 'guard') {
@@ -243,6 +256,19 @@
         ctx.beginPath(); ctx.moveTo(hx - hr * 0.4, hy - hr * 0.9); ctx.quadraticCurveTo(hx - hr * 1.5, hy - hr * 2.2, hx - hr * 1.7, hy - hr * 1.2); ctx.stroke();
         ctx.strokeStyle = COL.line; ctx.lineWidth = lw;
         break;
+      case 'engineer': // 안전모와 고글
+        ctx.fillStyle = '#e9b949';
+        ctx.beginPath(); ctx.arc(hx, hy - hr * 0.12, hr * 1.06, Math.PI, TAU); ctx.closePath(); ctx.fill(); ctx.stroke();
+        rr(ctx, hx - hr * 1.2, hy - hr * 0.3, hr * 2.6, hr * 0.24, hr * 0.1); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8fd8ff';
+        for (const ex of [0.05, 0.6]) { ctx.beginPath(); ctx.arc(hx + hr * ex, hy - hr * 0.68, hr * 0.22, 0, TAU); ctx.fill(); ctx.stroke(); }
+        break;
+      case 'hexer': // 두건 앞챙과 뿔 장식
+        ctx.fillStyle = '#4a2f6b';
+        ctx.beginPath(); ctx.arc(hx - S * 0.005, hy, hr * 1.02, Math.PI * 1.08, Math.PI * 1.9); ctx.lineTo(hx + hr * 0.5, hy - hr * 0.35); ctx.quadraticCurveTo(hx, hy - hr * 0.62, hx - hr * 0.7, hy - hr * 0.3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#efe6cf';
+        for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + sx * hr * 0.45, hy - hr * 0.85); ctx.quadraticCurveTo(hx + sx * hr * 1.0, hy - hr * 1.3, hx + sx * hr * 0.85, hy - hr * 1.85); ctx.quadraticCurveTo(hx + sx * hr * 0.55, hy - hr * 1.3, hx + sx * hr * 0.15, hy - hr * 0.98); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        break;
       default: break;
     }
 
@@ -290,16 +316,27 @@
         hand(S * 0.19, -S * 0.3);
         break;
       }
-      case 'mage': case 'priest': {
+      case 'engineer': { // 렌치
+        const ang = atk ? -1.7 + atk * 2.4 : -0.5 + Math.sin(t * 2 + seed) * 0.04;
+        ctx.save(); ctx.translate(handX, handY); ctx.rotate(ang);
+        ctx.fillStyle = '#aab4c0';
+        ctx.fillRect(-S * 0.024, -S * 0.27, S * 0.048, S * 0.3); ctx.strokeRect(-S * 0.024, -S * 0.27, S * 0.048, S * 0.3);
+        ctx.beginPath(); ctx.arc(0, -S * 0.31, S * 0.07, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2a2030'; ctx.fillRect(-S * 0.024, -S * 0.39, S * 0.048, S * 0.075);
+        ctx.restore();
+        hand(handX, handY);
+        break;
+      }
+      case 'mage': case 'priest': case 'hexer': {
         const lift = swing * S * 0.05;
         ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 3.2;
         ctx.beginPath(); ctx.moveTo(handX, -S * 0.02); ctx.lineTo(handX + S * 0.02, -S * 0.72 - lift); ctx.stroke();
-        ctx.strokeStyle = cls === 'mage' ? COL.wood : '#e9d9a6'; ctx.lineWidth = lw * 1.8;
+        ctx.strokeStyle = cls === 'mage' ? COL.wood : cls === 'hexer' ? '#d8d2c4' : '#e9d9a6'; ctx.lineWidth = lw * 1.8;
         ctx.beginPath(); ctx.moveTo(handX, -S * 0.02); ctx.lineTo(handX + S * 0.02, -S * 0.72 - lift); ctx.stroke();
         ctx.strokeStyle = COL.line; ctx.lineWidth = lw;
         const ox = handX + S * 0.02, oy = -S * 0.78 - lift;
-        if (cls === 'mage') {
-          const oc = o.spec === 'pyro' ? '#ff8a3d' : o.spec === 'cryo' ? '#7fd4ff' : '#c9a6ff';
+        if (cls === 'mage' || cls === 'hexer') {
+          const oc = cls === 'hexer' ? (o.spec === 'plague' ? '#c8f06a' : o.spec === 'enfeeble' ? '#ff8fc0' : '#9be06a') : o.spec === 'pyro' ? '#ff8a3d' : o.spec === 'cryo' ? '#7fd4ff' : '#c9a6ff';
           const gr = S * (0.1 + swing * 0.09);
           const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, gr * 1.8);
           g.addColorStop(0, oc); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -415,7 +452,7 @@
           const warn = run.next.routes.some((rt) => rt.breach && pathNear(rt.pts, cx, cy, 0.62));
           this.barricade({ x: cx, y: cy, warn }, v.selBarr === e.o.id ? 'sel' : null);
         } else if (e.t) this.trap(e.t, v.selTrap === e.t.id ? 'sel' : null, v);
-        else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v); }
+        else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v); }
       }
       this.stackBadges(placed);
       if (v.ghost) { // 놓을 자리 미리 보기
@@ -427,7 +464,7 @@
 
     for (const u of run.units) {
       if (u.bench == null || (v.drag && v.drag.unit === u && v.drag.active)) continue;
-      this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, x: u.bench + 0.5, y: BENCH_Y + 0.5, alive: true, prep: true, benched: true }, v);
+      this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.bench + 0.5, y: BENCH_Y + 0.5, alive: true, prep: true, benched: true }, v);
     }
     this.dragLayer(v);
     ctx.restore();
@@ -842,6 +879,8 @@
     if (st.kind === 'melee') { circle(st.leash + st.range, false, true); if (st.taunt) circle(st.engageR, true, false); }
     else circle(st.range, false, true);
     if (st.lull) circle(st.lull.radius, true, false);
+    if (st.discord) circle(st.discord.radius, true, false);
+    if (st.turret) circle(st.turret.range, true, false, '#f2cf63');
     if (st.aura) circle(st.auraR || RD.AURA_R, true, false, '#8ff0e2');
     ctx.restore();
   };
@@ -1251,6 +1290,12 @@
       ctx.strokeStyle = 'rgba(160,220,255,0.85)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(px, py - S * 0.12, S * 0.42, 0, TAU); ctx.stroke();
     }
+    if (u.st && u.st.turret) { // 공병의 포탑 (짓는 중에는 반투명)
+      const tr = u.st.turret, k = battle ? (u.turUp ? 1 : Math.min(0.95, u.turT / tr.build)) : 1;
+      if (!battle || u.turUp || u.turT > 0) {
+        for (let i = 0; i < tr.n; i++) this.turret(u.x + (i ? -0.42 : 0.42), u.y, { k, aim: tr.splash ? (i ? -2.0 : -1.14) : battle && u.turUp ? u.taim : -Math.PI / 2, flash: battle && u.tflash > 0, mortar: !!tr.splash });
+      }
+    }
     const walk = battle && (u.walking || u.moving) ? (v.t * 2.6 + u.id * 0.37) % 1 : null;
     const dur = u.st && (u.st.kind === 'melee') ? 0.22 : 0.25;
     const atk = battle && u.anim > 0 ? Math.min(1, Math.max(0.01, 1 - u.anim / dur)) : 0;
@@ -1273,6 +1318,13 @@
       ctx.fillStyle = COL.gold; ctx.font = '700 ' + Math.round(br * 1.25) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(RD.SPECS[u.spec].mark, bx, by + br * 0.08);
     }
+    if (u.awk) { // 각성 배지 (전직 배지 아래, 붉은 테)
+      const bx = px - S * 0.3, by = py - S * 0.03, br = S * 0.12;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
+      ctx.fillStyle = 'rgba(31,16,18,0.92)'; ctx.fill(); ctx.strokeStyle = '#ff6a55'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#ff9d8e'; ctx.font = '700 ' + Math.round(br * 1.25) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(RD.AWKS[u.awk].mark, bx, by + br * 0.08);
+    }
     if (u.st && u.st.buffed) {
       ctx.font = '700 ' + Math.round(S * 0.2) + 'px ' + TEXT; ctx.fillStyle = '#8ff0e2'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('♪', px + S * 0.32, py - S * 0.34 + Math.sin(v.t * 4 + px) * 1.5);
@@ -1293,8 +1345,33 @@
       if (u.graspT > 0) marks.push(['grasp', 0]);
       if (u.curseT > 0) marks.push(['curse', 0]);
       if (u.silenceT > 0) marks.push(['silence', 0]);
-      marks.forEach((mk, i) => this.status(mk[0], px - S * 0.36, py - S * 0.36 + i * S * 0.2 + (u.spec ? S * 0.26 : 0), mk[1]));
+      marks.forEach((mk, i) => this.status(mk[0], px - S * 0.36, py - S * 0.36 + i * S * 0.2 + (u.spec ? S * 0.26 : 0) + (u.awk ? S * 0.26 : 0), mk[1]));
     }
+  };
+
+  /* 공병의 포탑. o.k: 세워진 정도(1 = 완성), aim: 겨누는 각도, flash: 발사 섬광, mortar: 박격포 */
+  Renderer.prototype.turret = function (wx, wy, o) {
+    const ctx = this.ctx, S = this.S, lw = Math.max(1, S * 0.026);
+    ctx.save(); ctx.translate(wx * S, wy * S + S * 0.3);
+    if (o.k < 1) ctx.globalAlpha *= 0.3 + 0.4 * o.k;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 0, S * 0.17, S * 0.055, 0, 0, TAU); ctx.fill();
+    for (const [w, col] of [[lw * 3.2, COL.line], [lw * 1.6, COL.wood]]) { // 삼각대
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(0, -S * 0.2); ctx.lineTo(-S * 0.13, 0); ctx.moveTo(0, -S * 0.2); ctx.lineTo(S * 0.13, 0); ctx.moveTo(0, -S * 0.2); ctx.lineTo(0, S * 0.02); ctx.stroke();
+    }
+    ctx.strokeStyle = COL.line; ctx.lineWidth = lw;
+    ctx.translate(0, -S * 0.24); ctx.rotate(o.aim);
+    if (o.mortar) { // 짧고 굵은 포신
+      ctx.fillStyle = '#5a6078'; rr(ctx, -S * 0.06, -S * 0.065, S * 0.24, S * 0.13, S * 0.035); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2a2030'; ctx.beginPath(); ctx.ellipse(S * 0.18, 0, S * 0.02, S * 0.05, 0, 0, TAU); ctx.fill();
+    } else { // 석궁 포탑
+      ctx.fillStyle = '#7a5a3a'; rr(ctx, -S * 0.08, -S * 0.045, S * 0.3, S * 0.09, S * 0.025); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = COL.line; ctx.lineWidth = lw * 2.6; ctx.beginPath(); ctx.moveTo(S * 0.15, -S * 0.12); ctx.quadraticCurveTo(S * 0.2, 0, S * 0.15, S * 0.12); ctx.stroke();
+      ctx.strokeStyle = '#aab4c0'; ctx.lineWidth = lw * 1.3; ctx.beginPath(); ctx.moveTo(S * 0.15, -S * 0.12); ctx.quadraticCurveTo(S * 0.2, 0, S * 0.15, S * 0.12); ctx.stroke();
+    }
+    if (o.flash) { const g = ctx.createRadialGradient(S * 0.24, 0, 0, S * 0.24, 0, S * 0.14); g.addColorStop(0, 'rgba(255,240,180,0.95)'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(S * 0.24, 0, S * 0.14, 0, TAU); ctx.fill(); }
+    ctx.restore();
   };
 
   Renderer.prototype.bar = function (cx, y, w, h, ratio, color) {
@@ -1348,15 +1425,28 @@
       ctx.strokeStyle = COL.ember; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(px, foot, S * 0.36 * size, S * 0.13 * size, 0, 0, TAU); ctx.stroke();
     }
+    const au = m.def.guardAura || m.def.howl;
+    if (au) { // 오라 범위: 방패 대장은 금빛, 우두머리 늑대는 붉은 고리
+      const rgb = m.def.guardAura ? '255,209,102' : '255,110,90';
+      ctx.fillStyle = 'rgba(' + rgb + ',0.07)'; ctx.strokeStyle = 'rgba(' + rgb + ',' + (0.5 + 0.2 * Math.sin(v.t * 4)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -v.t * 14;
+      ctx.beginPath(); ctx.arc(m.x * S, m.y * S, au.radius * S, 0, TAU); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    }
     const moving = !m.blocker && m.stunT <= 0;
     const walk = moving ? (v.t * (1.6 + m.spd * 1.8) + m.id * 0.31) % 1 : null;
     const atk = m.anim > 0 ? Math.min(1, Math.max(0.01, 1 - m.anim / 0.18)) : 0;
     if (m.stunT > 0) ctx.globalAlpha = 0.55;
+    if (m.hidden) ctx.globalAlpha = 0.28 + 0.08 * Math.sin(v.t * 5 + m.id); // 은신: 희미한 그림자만 보인다
     RD.drawMonster(ctx, m.type, px, foot - fly, S, { face: m.face, t: v.t, walk, atk, size: size * (m.hit > 0 ? 1.08 : 1), seed: m.id });
     ctx.globalAlpha = 1;
     const top = foot - fly - tall;
     if (m.slowT > 0) { ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, foot, S * 0.28 * size, S * 0.1 * size, 0, 0, TAU); ctx.stroke(); }
     if (m.burnT > 0) this.status('burn', px + S * 0.2 * size, foot - fly - tall * 0.3, v.t);
+    if (m.hexT > 0) { // 저주: 보랏빛 눈 표식
+      const hx = px - S * 0.2 * size, hy = foot - fly - tall * 0.55, hr = S * 0.075;
+      ctx.fillStyle = 'rgba(40,20,60,0.9)'; ctx.strokeStyle = '#c98bff'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(hx, hy, hr * 1.5, hr, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e9c8ff'; ctx.beginPath(); ctx.arc(hx, hy, hr * 0.45, 0, TAU); ctx.fill();
+    }
     if (m.stunT > 0) this.status('stun', px, top - S * 0.02, v.t);
     const d = m.def;
     if (d.smash && m.blocker && (m.hits + 1) % d.smash.every === 0) { // 다음 공격이 강타
@@ -1393,15 +1483,18 @@
     const ctx = this.ctx, S = this.S;
     for (const p of b.projs) {
       const x = p.x * S, y = p.y * S, a = p.a || -Math.PI / 2;
-      if (p.k === 'arrow' || p.k === 'marrow') {
-        const len = S * 0.3;
-        ctx.strokeStyle = p.k === 'arrow' ? '#f0e4c0' : '#ff8d7a'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      if (p.k === 'shell') { // 박격포탄
+        ctx.fillStyle = '#2a2d3a'; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, S * 0.075, 0, TAU); ctx.fill(); ctx.stroke();
+      } else if (p.k === 'arrow' || p.k === 'marrow' || p.k === 'tbolt') {
+        const len = S * (p.k === 'tbolt' ? 0.22 : 0.3);
+        ctx.strokeStyle = p.k === 'arrow' ? '#f0e4c0' : p.k === 'tbolt' ? '#ffd98a' : '#ff8d7a'; ctx.lineWidth = p.k === 'tbolt' ? 3 : 2.2; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * len, y - Math.sin(a) * len); ctx.lineTo(x, y); ctx.stroke();
       } else if (p.k === 'note') {
         ctx.font = '700 ' + Math.round(S * 0.28) + 'px ' + TEXT; ctx.fillStyle = '#8ff0e2'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('♪', x, y);
       } else {
-        const c = p.k === 'bolt' ? '#7b3fd1' : p.spec === 'pyro' ? '#ff8a3d' : p.spec === 'cryo' ? '#7fd4ff' : '#b388ff';
+        const c = p.k === 'bolt' ? '#7b3fd1' : p.hex ? '#a5e06a' : p.spec === 'pyro' ? '#ff8a3d' : p.spec === 'cryo' ? '#7fd4ff' : '#b388ff';
         const g = ctx.createRadialGradient(x, y, 0, x, y, S * 0.2);
         g.addColorStop(0, '#fff'); g.addColorStop(0.35, c); g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, S * 0.2, 0, TAU); ctx.fill();

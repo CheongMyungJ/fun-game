@@ -139,6 +139,9 @@ button { font: inherit; color: inherit; }
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none;
   background: var(--bg); border: 1.5px solid var(--gold); color: var(--gold); font-size: 12px; font-weight: 700; line-height: 1;
 }
+.mark.awk { background: rgba(255, 106, 85, 0.16); border-color: #ff6a55; color: #ff9d8e; }
+.spec.awk { border-color: rgba(255, 106, 85, 0.5); }
+.spec-card.awk:hover, .spec-card.awk:focus-visible { border-color: #ff6a55; }
 /* 선택한 유닛 한 줄 요약 — 패널이 탭으로 접히는 폭에서만 보인다 */
 .strip { display: none; }
 .battle-status { text-align: center; padding: 12px 0; color: var(--muted); }
@@ -404,6 +407,17 @@ button { font: inherit; color: inherit; }
 .diff:last-child { border-right: 0; }
 .diff:hover { color: var(--ink); }
 .diff.on { background: rgba(233, 185, 73, 0.18); color: var(--gold); }
+.diff small { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.diff-desc .rec { display: block; margin-top: 2px; color: var(--ink); }
+.newrec { color: var(--gold); }
+.resume {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 12px 16px; margin-bottom: 14px; border: 1px solid rgba(233, 185, 73, 0.5); border-radius: 14px; background: rgba(233, 185, 73, 0.08);
+}
+.resume[hidden] { display: none; }
+.resume b { margin-right: 8px; color: var(--gold); }
+.resume small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.resume-btns { display: flex; gap: 8px; }
 .diff-desc { margin: 0; font-size: 12.5px; color: var(--muted); flex: 1 1 220px; }
 
 /* ───────── 무리·공습·땅굴·투석기 알림 ───────── */

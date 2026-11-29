@@ -38,6 +38,10 @@ const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
 const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
 let enrages = 0, battles = 0, battleTime = 0;
 
+/* 봇이 고르는 각성 (직업마다 무난한 쪽 하나) */
+const BOT_AWK = { sword: 'execute', guard: 'unyielding', archer: 'deadeye', mage: 'overload', priest: 'revive', lancer: 'sunder', bard: 'anthem', engineer: 'rapid', hexer: 'deephex' };
+/* 강화할 때 넘길 선택: 3레벨이 될 때는 전직(spec), 6레벨이 될 때는 각성 */
+const choiceFor = (u, spec) => (u.lv === RD.SPEC_LV - 1 ? spec : u.lv === RD.AWAKEN_LV - 1 ? BOT_AWK[u.cls] : null);
 const FRONT = { guard: 3, sword: 2, lancer: 1 };
 const isFront = (u) => FRONT[u.cls] > 0;
 const isBlocker = (u) => u.cls === 'guard' || u.cls === 'sword';
@@ -172,8 +176,10 @@ function specFor(run, u) {
     priest: 'bishop',
     lancer: L === 'beasts' ? 'dragoon' : 'phalanx',
     bard: 'warsong',
+    engineer: L === 'horde' || L === 'undead' ? 'mortar' : 'battery',
+    hexer: L === 'iron' ? 'enfeeble' : 'plague',
   };
-  return Math.random() < 0.8 ? m[u.cls] : RD.CLASSES[u.cls].specs[Math.floor(Math.random() * 2)];
+  return Math.random() < 0.8 && m[u.cls] ? m[u.cls] : RD.CLASSES[u.cls].specs[Math.floor(Math.random() * 2)];
 }
 
 function shopSmart(run) {
@@ -218,7 +224,7 @@ function shopSmart(run) {
     if (!run.repaired && run.gateHp <= run.gateMax - RD.repairAmount(run) && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
     if (best >= 0 && bestScore >= 4) { RD.buy(run, best); continue; }
     if (n > cap && capCost != null && capCost <= run.gold) { RD.buyCap(run); continue; }
-    if (upU && (n >= cap || run.gold >= upCost + 40)) { RD.upgrade(run, upU, upU.lv === 2 ? specFor(run, upU) : null); continue; }
+    if (upU && (n >= cap || run.gold >= upCost + 40)) { RD.upgrade(run, upU, choiceFor(upU, specFor(run, upU))); continue; }
     if (best >= 0 && bestScore > 0 && n < cap) { RD.buy(run, best); continue; }
 
     if (run.gold >= 150 && RD.rerollCost(run) <= 20 && guardN++ < 3) { RD.reroll(run); continue; }
@@ -241,7 +247,7 @@ function shopBall(run) {
     if (!run.repaired && run.gateHp <= run.gateMax - RD.repairAmount(run) && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
     // 탱커가 전직 전이면 그것부터
     const tank = run.units.filter((u) => u.cls === 'guard' && u.lv < 3).sort((a, b) => b.lv - a.lv)[0];
-    if (tank && n >= 3) { const c = RD.upgradeCost(run, tank); if (c <= run.gold) { RD.upgrade(run, tank, tank.lv === 2 ? 'taunt' : null); continue; } }
+    if (tank && n >= 3) { const c = RD.upgradeCost(run, tank); if (c <= run.gold) { RD.upgrade(run, tank, choiceFor(tank, 'taunt')); continue; } }
     let best = -1, bs = 0;
     run.shop.offers.forEach((o, i) => {
       if (o.sold || RD.offerCost(run, o) > run.gold) return;
@@ -257,7 +263,7 @@ function shopBall(run) {
     if (n < cap && rerolls < 2 && run.gold >= RD.rerollCost(run) + 60) { rerolls++; RD.reroll(run); continue; }
     let upU = null, upCost = Infinity;
     for (const u of run.units) { const c = RD.upgradeCost(run, u); if (c != null && c <= run.gold && c < upCost) { upU = u; upCost = c; } }
-    if (upU) { RD.upgrade(run, upU, upU.lv === 2 ? BALL_SPEC[upU.cls] : null); continue; }
+    if (upU) { RD.upgrade(run, upU, choiceFor(upU, BALL_SPEC[upU.cls] || RD.CLASSES[upU.cls].specs[0])); continue; }
     break;
   }
 }
@@ -268,7 +274,7 @@ function shopNaive(run) {
   for (let iter = 0; iter < 10; iter++) {
     const opts = [];
     run.shop.offers.forEach((o, i) => { if (!o.sold && RD.offerCost(run, o) <= run.gold && (o.kind === 'relic' || RD.freeBench(run) >= 0)) opts.push(() => RD.buy(run, i)); });
-    for (const u of run.units) { const c = RD.upgradeCost(run, u); if (c != null && c <= run.gold) opts.push(() => RD.upgrade(run, u, u.lv === 2 ? RD.CLASSES[u.cls].specs[Math.floor(Math.random() * 2)] : null)); }
+    for (const u of run.units) { const c = RD.upgradeCost(run, u); if (c != null && c <= run.gold) opts.push(() => RD.upgrade(run, u, choiceFor(u, RD.CLASSES[u.cls].specs[Math.floor(Math.random() * 2)]))); }
     const cc = RD.capCost(run);
     if (cc != null && cc <= run.gold && run.units.length > RD.capOf(run)) opts.push(() => RD.buyCap(run));
     if (!opts.length) break;

@@ -23,6 +23,7 @@
   const TRAP_ICON = { spike: '▲', oil: '●', keg: '◆' };
   const face = (cls, lv, spec) => `<img class="face" src="${RD.heroPortrait(cls, lv, spec)}" alt="" style="background:${RD.CLASSES[cls].color}33">`;
   const mark = (spec) => `<span class="mark">${RD.SPECS[spec].mark}</span>`;
+  const amark = (id) => `<span class="mark awk">${RD.AWKS[id].mark}</span>`;
   const mface = (type) => `<img class="face enemy" src="${RD.monsterPortrait(type)}" alt="">`;
   const isPhone = () => !!(root.matchMedia && root.matchMedia('(max-width: 699px)').matches);
   RD.G = G;
@@ -47,6 +48,7 @@
     <h1>룰렛 디펜스</h1>
     <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 서른 번의 공격을 막아내세요.</p>
   </header>
+  <div class="resume" id="resume" hidden></div>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <div class="diff-row"><span class="diff-label">난이도</span><div class="diffs" id="diffs" role="group" aria-label="난이도"></div><p class="diff-desc" id="diff-desc"></p></div>
   <footer class="setup-foot">
@@ -162,9 +164,40 @@
     }, dur * 1000 + 60));
   }
 
+  /* ───────── 저장·기록 (이 기기의 브라우저에만 남는다. 저장소를 못 쓰면 그냥 없이 돌아간다) ───────── */
+  const store = {
+    get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { root.localStorage.removeItem(k); } catch (e) { /* 무시 */ } },
+  };
+  let lastSave = null;
+  /* 준비 단계의 상태를 자동 저장한다. 전투 중에 닫으면 그 웨이브의 준비 단계로 돌아온다 */
+  function persist() {
+    const run = G.run;
+    if (!run || G.battle) return;
+    if (run.over) { store.del('rd_save'); lastSave = null; return; }
+    const s = RD.saveRun(run);
+    if (s && s !== lastSave && store.set('rd_save', s)) lastSave = s;
+  }
+  function records() {
+    let r = null;
+    try { r = JSON.parse(store.get('rd_record2') || 'null'); } catch (e) { r = null; }
+    r = r && typeof r === 'object' ? r : {};
+    for (const id of Object.keys(RD.DIFFS)) r[id] = Object.assign({ plays: 0, wins: 0, best: 0 }, r[id] || {});
+    return r;
+  }
+  const recText = (e) => (e.wins ? `👑 ${e.wins}승` : e.best ? `최고 ${e.best}` : '기록 없음');
+
   function refreshSetup() {
-    $('#diffs').innerHTML = Object.keys(RD.DIFFS).map((id) => `<button class="diff ${G.diff === id ? 'on' : ''}" data-act="diff" data-id="${id}" aria-pressed="${G.diff === id}">${RD.DIFFS[id].icon} ${RD.DIFFS[id].name}</button>`).join('');
-    $('#diff-desc').textContent = RD.DIFFS[G.diff].desc;
+    const rec = records(), cur = rec[G.diff];
+    $('#diffs').innerHTML = Object.keys(RD.DIFFS).map((id) => `<button class="diff ${G.diff === id ? 'on' : ''}" data-act="diff" data-id="${id}" aria-pressed="${G.diff === id}">${RD.DIFFS[id].icon} ${RD.DIFFS[id].name}<small>${recText(rec[id])}</small></button>`).join('');
+    $('#diff-desc').innerHTML = RD.DIFFS[G.diff].desc + (cur.plays ? ` <span class="rec">이 난이도 기록: ${cur.plays}판 ${cur.wins}승 · 최고 ${cur.best}웨이브</span>` : '');
+    const sv = RD.peekSave(store.get('rd_save') || ''), box = $('#resume');
+    box.hidden = !sv;
+    if (sv) {
+      box.innerHTML = `<div><b>저장된 판</b> 웨이브 ${sv.wave} / ${RD.TOTAL_WAVES} · ${(RD.DIFFS[sv.setup.diff] || RD.DIFFS[RD.DEFAULT_DIFF]).name} · ${RD.LEGIONS[sv.setup.legion].name} · ${RD.MAPS[sv.setup.map].name}<small>새 판을 출정하면 이 저장은 사라집니다.</small></div>
+<div class="resume-btns"><button class="btn ghost" data-act="dropsave">지우기</button><button class="btn primary" data-act="resume">이어하기</button></div>`;
+    }
     $('#btn-spin').hidden = G.spun;
     $('#btn-go').hidden = !G.spun;
     $('#btn-go').disabled = G.spinning;
@@ -197,16 +230,28 @@
     closeModal(); refreshSetup();
   }
 
-  function startRun() {
-    if (!G.spun || G.spinning) return;
-    const seed = (Math.random() * 0xffffffff) >>> 0;
-    G.setup.diff = G.diff;
-    G.run = RD.newRun(G.setup, seed);
+  function enterGame(run) {
+    G.run = run;
     G.battle = null; G.selId = null; G.selMonster = null; G.tab = 'wave'; G.paused = false; G.sheetOpen = !isPhone();
     G.selBarr = null; G.selTrap = null; G.placing = null; G.ghost = null; G.casting = null; G.aim = null;
     $('#setup').hidden = true; $('#game').hidden = false;
     fitBoard(); refresh(true);
+  }
+  function startRun() {
+    if (!G.spun || G.spinning) return;
+    const seed = (Math.random() * 0xffffffff) >>> 0;
+    G.setup.diff = G.diff;
+    enterGame(RD.newRun(G.setup, seed));
     toast('아래 대기석의 유닛을 전장 아무 곳에나 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 올 길입니다.', 5500);
+  }
+  /* 저장된 판을 이어서 한다 */
+  function resumeRun() {
+    const run = RD.loadRun(store.get('rd_save') || '');
+    if (!run) { store.del('rd_save'); refreshSetup(); toast('저장된 판을 불러올 수 없습니다. 게임이 갱신되면서 형식이 바뀌었을 수 있습니다.', 4200); return; }
+    G.setup = run.setup; G.diff = run.diffId;
+    enterGame(run);
+    toast(`웨이브 ${run.wave}의 준비 단계부터 이어집니다.`, 3200);
+    if (run.pactDue) pactModal();
   }
 
   /* ───────── 패널 ───────── */
@@ -378,7 +423,13 @@
       st.kind === 'melee' ? ['구역', (st.leash + st.range).toFixed(1) + '칸'] : [st.kind === 'heal' ? '치유 범위' : '사거리', st.range.toFixed(1) + '칸'],
       ['방어', st.armor],
       ['저지', st.block],
-    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    ];
+    if (st.turret) { // 공병: 포탑이 주 화력이다
+      const tr = st.turret;
+      rows.push(['포탑 피해', tr.atk.toFixed(0) + (tr.n > 1 ? ' ×' + tr.n : '') + (tr.splash ? ' 범위' : '')], ['포탑 초당 피해', ((tr.atk * tr.n) / tr.interval).toFixed(1)], ['포탑 사거리', tr.range.toFixed(1) + '칸']);
+    }
+    if (st.hex) rows.push(['저주', '받는 피해 +' + Math.round(st.hex.vuln * 100) + '%'], ['저주 지속', st.hex.dur + '초'], ['저주 범위', st.splash.toFixed(2) + '칸']);
+    const rowsHtml = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const mods = [];
     if (st.tile && RD.TILES[st.tile]) mods.push(`${RD.TILES[st.tile].name}: ${RD.TILES[st.tile].desc}`);
     if (st.buffed) mods.push('♪ 음유시인의 오라를 받는 중');
@@ -386,23 +437,25 @@
     if (st.mixed) mods.push(`${RD.SYN_MIXED.name}: ${RD.SYN_MIXED.tiers[st.mixed - 1][3].replace(/^[^:]+: /, '')}`);
     let specHtml = '';
     if (u.spec) specHtml = `<p class="spec on">${mark(u.spec)} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
-    else specHtml = `<p class="spec-title">★${RD.SPEC_LV}에서 전직 (택 1) · 최고 ★${RD.MAX_LV}</p>` + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
+    else specHtml = `<p class="spec-title">Lv.${RD.SPEC_LV}에서 전직 (택 1)</p>` + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
+    if (u.awk) specHtml += `<p class="spec on awk">${amark(u.awk)} <b>${RD.AWKS[u.awk].name}</b> — ${RD.AWKS[u.awk].desc}</p>`;
+    else specHtml += `<p class="spec-title">Lv.${RD.AWAKEN_LV}에서 각성 (택 1) · 최고 Lv.${RD.MAX_LV}</p>` + RD.AWAKENS[u.cls].map((s) => `<p class="spec">${amark(s)} <b>${RD.AWKS[s].name}</b> — ${RD.AWKS[s].desc}</p>`).join('');
     let actions = '';
     if (!b) {
       const uc = RD.upgradeCost(run, u);
-      const toSpec = u.lv === RD.SPEC_LV - 1;
+      const toSpec = u.lv === RD.SPEC_LV - 1, toAwk = u.lv === RD.AWAKEN_LV - 1;
       const up = uc == null ? '<button class="btn" disabled>최고 레벨</button>'
-        : `<button class="btn primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${toSpec ? '전직' : '강화'} ★${u.lv + 1} · ${gold(uc)}</button>`;
+        : `<button class="btn primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${toSpec ? '전직' : toAwk ? '각성' : '강화'} Lv.${u.lv + 1} · ${gold(uc)}</button>`;
       let next = '';
       if (uc != null) { // 강화하면 무엇이 얼마나 오르는지
         const nx = statsOf(Object.assign({}, u, { lv: u.lv + 1 }));
         const main = st.kind === 'heal' ? `치유량 ${st.heal.toFixed(0)} → <b>${nx.heal.toFixed(0)}</b>` : `공격 ${st.atk.toFixed(0)} → <b>${nx.atk.toFixed(0)}</b>`;
-        next = `<p class="next">★${u.lv + 1}이 되면 체력 ${st.maxHp} → <b>${nx.maxHp}</b>, ${main}${toSpec ? ' · 전직 선택' : ''}</p>`;
+        next = `<p class="next">Lv.${u.lv + 1}이 되면 체력 ${st.maxHp} → <b>${nx.maxHp}</b>, ${main}${toSpec ? ' · 전직 선택' : toAwk ? ' · 각성 선택' : ''}</p>`;
       }
       actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
     }
-    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
-<dl class="stats">${rows}</dl>
+    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.awk ? ' · ' + RD.AWKS[u.awk].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
+<dl class="stats">${rowsHtml}</dl>
 ${actions}
 <p class="desc">${C.desc}</p>
 ${mods.map((m) => `<p class="mod">${m}</p>`).join('')}
@@ -417,7 +470,7 @@ ${synergyHtml()}`;
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 곳으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
     const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
-    const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === RD.SPEC_LV - 1 ? '전직' : '강화'} ${gold(uc)}</button>`;
+    const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === RD.SPEC_LV - 1 ? '전직' : u.lv === RD.AWAKEN_LV - 1 ? '각성' : '강화'} ${gold(uc)}</button>`;
     return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> ${stars(u.lv)}${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
   }
 
@@ -446,6 +499,7 @@ ${synergyHtml()}`;
     const run = G.run;
     if (!run) return;
     const b = G.battle;
+    if (!b) persist();
     const gate = b ? Math.max(0, Math.ceil(b.gateHp)) : run.gateHp;
     $('#h-wave').textContent = run.wave;
     $('#h-gate').textContent = gate + '/' + run.gateMax;
@@ -492,43 +546,47 @@ ${synergyHtml()}`;
   <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적이 돌아가는 대신 부수고 지나갑니다. 공성추와 일부 보스는 언제나 부숩니다.</li>
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES.slice(0, -1).join('·')}웨이브의 중간 보스는 닿아도 성벽 −${RD.BOSS_WAVES.slice(0, -1).map((w) => RD.TUNE.boss[w].gate).join('·')}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
   <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. ${Object.keys(RD.ELITE_WAVES).join('·')}웨이브에는 정예, ${RD.BOSS_WAVES.join('·')}웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩, ${RD.LATE_WAVE}웨이브부터 시작되는 3막에서는 세 가지까지 겹칩니다.</li>
-  <li><b>레벨과 각성</b>: 유닛은 ★${RD.MAX_LV}까지 강화합니다. ★${RD.SPEC_LV}에서 전직하고, ★${RD.AWAKEN_LV}부터는 각성 단계라 별이 붉게 바뀝니다. 지휘력은 ${RD.TUNE.maxCap}까지 늘릴 수 있습니다.</li>
+  <li><b>레벨·전직·각성</b>: 유닛은 Lv.${RD.MAX_LV}까지 강화합니다. Lv.${RD.SPEC_LV}에서 전직을, Lv.${RD.AWAKEN_LV}에서 각성을 각각 둘 중 하나로 고릅니다. 둘은 따로 고르므로 직업마다 네 가지 조합이 나옵니다. 각성한 유닛은 별이 붉게 바뀝니다. 지휘력은 ${RD.TUNE.maxCap}까지 늘릴 수 있습니다.</li>
+  <li><b>3막의 적</b>: ${RD.LATE_WAVE}웨이브부터는 군단마다 상위 몬스터가 섞여 옵니다 — 주변 적을 감싸는 방패 대장, 가까이 오기 전에는 보이지 않는 그림자 망령, 무리를 빠르게 하는 우두머리 늑대, 화살과 마법을 되돌리는 거울 기사.</li>
   <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
   <li><b>지휘관 스킬</b>: 전투 중 아래의 스킬 버튼(또는 Q·W·E)으로 직접 씁니다. 조준형은 버튼을 누른 뒤 전장을 누르세요. 한 번 쓰면 스킬마다 정해진 웨이브 수가 지나야 다시 쓸 수 있으니, 지금 쓸지 보스까지 아낄지 정해야 합니다. 최대 3개까지 배웁니다.</li>
   <li><b>보스</b>: 보스는 떨어질 자리가 미리 표시되는 큰 공격을 씁니다. 유닛을 끌어 원 밖으로 빼면 피할 수 있습니다. 체력이 절반이 되면 격노해 더 빨라집니다.</li>
   <li><b>함정</b>: 가시 덫·기름 웅덩이·폭약통을 상점에서 사서 길 위에 깝니다. 길을 막지 않고 지상 적에게만 통합니다. 기름은 불이 닿으면 타오릅니다.</li>
   <li><b>편성 시너지</b>: 같은 직업을 2명·3명 배치하면 그 직업이 강해지고, 직업을 5종 이상 섞으면 전원이 조금 강해집니다. 유닛 탭에서 확인하세요.</li>
+  <li><b>저장</b>: 진행 상황은 준비 단계마다 이 기기에 자동 저장됩니다. 창을 닫았다 열면 첫 화면에서 이어할 수 있고, 전투 도중에 닫았다면 그 웨이브의 준비 단계로 돌아옵니다.</li>
   <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
 <h3>직업</h3><ul class="cond-list">${classes}</ul>
-<div class="modal-btns"><button class="btn primary" data-act="close">닫기</button></div>`);
+<div class="modal-btns">${G.run && !G.battle && !G.run.over && !G.run.pactDue ? '<button class="btn" data-act="quit">저장하고 처음 화면으로</button>' : ''}<button class="btn primary" data-act="close">닫기</button></div>`);
   }
 
+  /* 전직(3레벨)·각성(6레벨) 고르기 */
   function specModal(u) {
-    const C = RD.CLASSES[u.cls], cost = RD.upgradeCost(G.run, u);
+    const C = RD.CLASSES[u.cls], cost = RD.upgradeCost(G.run, u), awk = u.lv === RD.AWAKEN_LV - 1;
+    const list = awk ? RD.AWAKENS[u.cls] : C.specs, T = awk ? RD.AWKS : RD.SPECS;
     G.modalSpec = u.id;
-    openModal(`<h2>${C.name} 전직</h2><p class="hint">한 번 고르면 바꿀 수 없습니다. 비용 ${gold(cost)}</p>
-<div class="spec-choices">${C.specs.map((s) => `<button class="spec-card" data-act="spec" data-spec="${s}">${mark(s)}<b>${RD.SPECS[s].name}</b><p>${RD.SPECS[s].desc}</p></button>`).join('')}</div>
+    openModal(`<h2>${C.name} ${awk ? '각성' : '전직'}</h2><p class="hint">${awk ? '전직은 그대로 두고, 여기에 하나를 더 얹습니다. ' : ''}한 번 고르면 바꿀 수 없습니다. 비용 ${gold(cost)}</p>
+<div class="spec-choices">${list.map((s) => `<button class="spec-card ${awk ? 'awk' : ''}" data-act="spec" data-spec="${s}">${awk ? amark(s) : mark(s)}<b>${T[s].name}</b><p>${T[s].desc}</p></button>`).join('')}</div>
 <div class="modal-btns"><button class="btn" data-act="close">취소</button></div>`);
   }
 
   function endModal(res) {
     const run = G.run, s = run.stats;
     const cond = [RD.DIFFS[run.diffId], RD.SQUADS[run.squad], RD.RELICS[run.setup.relic], RD.MAPS[run.mapId], RD.LEGIONS[run.legion]].map((d) => `<span class="tag">${d.icon} ${d.name}</span>`).join('');
-    let rec = null;
-    try {
-      rec = JSON.parse(localStorage.getItem('rd_record') || '{"plays":0,"wins":0,"best":0}');
-      rec.plays++; if (res.won) rec.wins++;
-      rec.best = Math.max(rec.best, res.won ? RD.TOTAL_WAVES : run.wave - 1);
-      localStorage.setItem('rd_record', JSON.stringify(rec));
-    } catch (e) { rec = null; }
+    // 난이도별 기록
+    const all = records(), rec = all[run.diffId], reached = res.won ? RD.TOTAL_WAVES : run.wave - 1;
+    const fresh = reached > rec.best || (res.won && !rec.wins);
+    rec.plays++; if (res.won) rec.wins++;
+    rec.best = Math.max(rec.best, reached);
+    const kept = store.set('rd_record2', JSON.stringify(all));
+    store.del('rd_save'); lastSave = null;
     openModal(`<h2 class="${res.won ? 'win' : 'lose'}">${res.won ? '성벽을 지켜냈습니다' : '성벽이 무너졌습니다'}</h2>
 <p class="lede">${res.won ? '서른 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
 <dl class="stats wide"><div><dt>막아낸 웨이브</dt><dd>${res.won ? RD.TOTAL_WAVES : run.wave - 1}</dd></div><div><dt>처치</dt><dd>${s.kills}</dd></div><div><dt>놓친 적</dt><dd>${s.leaks}</dd></div><div><dt>남은 성벽</dt><dd>${run.gateHp}</dd></div></dl>
 <p class="cond-tags">${cond}</p>
-${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 · 최고 ${rec.best}웨이브</p>` : ''}
+${kept ? `<p class="hint">${fresh && reached > 0 ? '<b class="newrec">새 기록!</b> ' : ''}${RD.DIFFS[run.diffId].name} 난이도 기록: ${rec.plays}판 중 ${rec.wins}승 · 최고 ${rec.best}웨이브</p>` : ''}
 <div class="modal-btns"><button class="btn primary" data-act="again">새 룰렛 돌리기</button></div>`);
   }
 
@@ -630,6 +688,9 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'help': helpModal(); break;
       case 'close': closeModal(); break;
       case 'again': toSetup(); break;
+      case 'resume': resumeRun(); break;
+      case 'quit': persist(); toSetup(); break;
+      case 'dropsave': store.del('rd_save'); lastSave = null; snd('click'); refreshSetup(); break;
       case 'tab': G.sheetOpen = !(isPhone() && G.sheetOpen && G.tab === el.dataset.tab); G.tab = el.dataset.tab; snd('click'); refresh(); break;
       case 'sound': if (RD.sfx) RD.sfx.toggle(); refresh(); break;
       case 'diff': G.diff = el.dataset.id; try { localStorage.setItem('rd_diff', G.diff); } catch (err) { /* 무시 */ } snd('click'); refreshSetup(); break;
@@ -662,11 +723,11 @@ ${rec ? `<p class="hint">이 기기 기록: ${rec.plays}판 중 ${rec.wins}승 �
       case 'trapSell': { const o = run.traps.find((x) => x.id === G.selTrap); if (o) { RD.sellTrap(run, o); G.selTrap = null; snd('coin'); } refresh(); break; }
       case 'upgrade':
         if (!sel) break;
-        if (sel.lv === RD.SPEC_LV - 1) specModal(sel); else { if (result(RD.upgrade(run, sel))) snd('up'); refresh(); }
+        if (sel.lv === RD.SPEC_LV - 1 || sel.lv === RD.AWAKEN_LV - 1) specModal(sel); else { if (result(RD.upgrade(run, sel))) snd('up'); refresh(); }
         break;
       case 'spec': {
         const u = run.units.find((x) => x.id === G.modalSpec);
-        if (u && result(RD.upgrade(run, u, el.dataset.spec))) { toast(`${RD.SPECS[el.dataset.spec].name} 전직 완료`); snd('up'); }
+        if (u && result(RD.upgrade(run, u, el.dataset.spec))) { const id = el.dataset.spec; toast(RD.SPECS[id] ? `${RD.SPECS[id].name} 전직 완료` : `${RD.AWKS[id].name} 각성 완료`); snd('up'); }
         closeModal(); refresh(); break;
       }
       case 'sell': if (sel) { RD.sell(run, sel); G.selId = null; snd('coin'); refresh(); } break;

@@ -125,6 +125,22 @@
       desc: '자기 자리에서 1.6칸 안에 배치된 아군의 공격·치유 속도 +20%. 자신은 약한 원거리 공격을 한다.',
       specs: ['warsong', 'lullaby'],
     },
+    engineer: {
+      name: '공병', color: '#c9963f', role: '포탑 설치', cost: 65,
+      hp: 110, atk: 7, interval: 1.0, range: 1.8, armor: 1, kind: 'ranged', dmgType: 'phys',
+      block: 1, move: 1.5, leash: 0,
+      turret: { atk: 13, interval: 0.9, range: 2.3, build: 2.5 },
+      desc: '자리를 잡고 2.5초 뒤 포탑을 세운다. 포탑은 2.3칸 안의 적(비행 포함)을 쏜다. 자리를 옮기면 포탑을 다시 세워야 한다. 포탑의 피해는 거울 기사에게 반사되지 않는다.',
+      specs: ['battery', 'mortar'],
+    },
+    hexer: {
+      name: '주술사', color: '#7a4fb8', role: '약화', cost: 65,
+      hp: 80, atk: 12, interval: 1.5, range: 2.0, splash: 0.6, armor: 0, kind: 'magic', dmgType: 'magic',
+      block: 1, move: 1.5, leash: 0,
+      hex: { dur: 4, vuln: 0.18 },
+      desc: '저주 구슬을 던진다. 맞은 적은 4초간 받는 모든 피해 +18%. 자신의 피해는 약하지만 아군 전체의 화력을 끌어올린다.',
+      specs: ['plague', 'enfeeble'],
+    },
   };
 
   /* ───────── 3레벨 전직 ─────────
@@ -144,6 +160,37 @@
     phalanx: { name: '철벽창', mark: '철', desc: '체력 +30%, 방어 +2, 저지 +1. 찌른 적을 뒤로 밀쳐낸다(보스 제외).' },
     warsong: { name: '전쟁 악사', mark: '전', desc: '오라 강화: 공격 속도 +28%, 공격력·치유량 +10%.' },
     lullaby: { name: '자장가', mark: '자', desc: '반경 2칸 안의 적 이동·공격 속도 −20%.' },
+    battery: { name: '쌍포대', mark: '포', desc: '포탑을 둘 세워 적 둘을 동시에 쏜다(포탑마다 피해 65%).' },
+    mortar: { name: '박격포', mark: '박', desc: '포탑이 0.8칸 범위로 터지는 포탄을 쏜다. 사거리 +0.8, 발사 간격 +60%. 비행 적은 맞히지 못한다.' },
+    plague: { name: '역병술사', mark: '역', desc: '저주받은 적은 매초 최대 체력의 2.5%를 잃는다(보스는 4분의 1).' },
+    enfeeble: { name: '약화술사', mark: '약', desc: '저주받은 적의 공격력 −30%.' },
+  };
+
+  /* ───────── 6레벨 각성 ─────────
+   * 직업마다 둘 중 하나를 고른다. 전직과는 따로 고르므로 직업마다 네 가지 조합이 나온다. */
+  RD.AWAKENS = {
+    sword: ['execute', 'bloodlust'], guard: ['unyielding', 'daunt'], archer: ['deadeye', 'skyhunter'], mage: ['overload', 'focus'],
+    priest: ['revive', 'cleanse'], lancer: ['sunder', 'hamstring'], bard: ['anthem', 'discord'], engineer: ['apshot', 'rapid'], hexer: ['deephex', 'widehex'],
+  };
+  RD.AWKS = {
+    execute: { name: '처형자', mark: '처', desc: '체력이 30% 아래인 적에게 피해 +80%.' },
+    bloodlust: { name: '피의 갈증', mark: '갈', desc: '적을 처치할 때마다 최대 체력의 10%를 회복한다.' },
+    unyielding: { name: '불굴', mark: '불', desc: '전투마다 한 번, 쓰러질 피해를 받아도 체력 40%로 버틴다.' },
+    daunt: { name: '위압', mark: '위', desc: '붙잡고 있는 적의 공격 속도 −25%.' },
+    deadeye: { name: '명사수', mark: '명', desc: '25% 확률로 치명타(피해 2배).' },
+    skyhunter: { name: '대공 사수', mark: '공', desc: '사거리 +0.4, 비행 적에게 피해 +80%.' },
+    overload: { name: '과부하', mark: '과', desc: '네 번째 주문마다 폭발 범위 +60%, 피해 +40%.' },
+    focus: { name: '집중 포화', mark: '집', desc: '겨냥한 적 하나에게는 피해 +60% (정예·보스 사냥용).' },
+    revive: { name: '부활', mark: '부', desc: '전투마다 한 번, 치유 범위 안에서 쓰러지는 아군을 체력 50%로 되살린다.' },
+    cleanse: { name: '정화', mark: '정', desc: '치유할 때 독·부식·둔화·저주·침묵을 함께 지운다.' },
+    sunder: { name: '갑옷 뚫기', mark: '뚫', desc: '창이 적의 방어력을 무시한다.' },
+    hamstring: { name: '발목 베기', mark: '발', desc: '찌른 적을 2초간 30% 느리게 한다(보스 제외).' },
+    anthem: { name: '수호의 노래', mark: '호', desc: '오라 안의 아군이 받는 피해 −12%.' },
+    discord: { name: '불협화음', mark: '협', desc: '반경 2칸 안의 적이 받는 피해 +12%.' },
+    apshot: { name: '철갑탄', mark: '갑', desc: '포탑이 방어력을 무시하고 피해 +15%.' },
+    rapid: { name: '속사 장치', mark: '속', desc: '포탑 발사 속도 +35%.' },
+    deephex: { name: '깊은 저주', mark: '깊', desc: '저주의 피해 증가가 +18%에서 +30%로 커진다.' },
+    widehex: { name: '번지는 저주', mark: '번', desc: '저주 구슬의 범위 +70%, 저주 지속 +2초.' },
   };
 
   /* ───────── 몬스터 ─────────
@@ -220,6 +267,20 @@
       siege: true, tags: ['공성', '바리케이드 파괴'], desc: '성벽에 닿으면 5의 큰 피해를 준다. 저지 3칸.',
       move: ['공성', '바리케이드를 돌아가지 않고 부수며 직진한다. 유닛은 약하게 친다.'] },
 
+    /* 3막(21웨이브~)에만 나오는 상위 몬스터 — 군단마다 하나씩 */
+    shieldorc: { name: '방패 대장', icon: '🛡️', hp: 300, spd: 0.4, atk: 16, interval: 1.4, armor: 3, gate: 3, gold: 12, cost: 12, minWave: 21, gap: 4, size: 1.15, weight: 2, maxN: 2,
+      guardAura: { radius: 1.6, cut: 0.35 }, tags: ['보호 오라', '중량'], desc: '주변 1.6칸의 다른 적이 받는 모든 피해를 35% 줄인다. 먼저 쓰러뜨리거나 무리에서 떼어 놓아라.',
+      move: ['방패 진형', '금빛 고리 안의 적은 피해를 덜 받는다. 체력이 많은 적을 노리는 저격수나 낙뢰로 먼저 잡아라.'] },
+    shade: { name: '그림자 망령', icon: '🥷', hp: 110, spd: 0.8, atk: 30, interval: 0.9, dmgType: 'magic', gate: 1, gold: 8, cost: 7, minWave: 21, gap: 1.6,
+      stealth: { reveal: 1.25, ambush: 2.5 }, tags: ['은신', '기습'], desc: '유닛에게 1.25칸까지 다가오기 전에는 겨냥할 수도 붙잡을 수도 없다. 범위 공격·함정·스킬에 맞으면 드러난다.',
+      move: ['기습', '모습을 드러낸 뒤 첫 공격은 2.5배 피해(방어 무시). 지나는 길마다 가까이에 유닛을 두어야 드러난다.'] },
+    alpha: { name: '우두머리 늑대', icon: '🐺', hp: 240, spd: 0.85, atk: 20, interval: 0.9, gate: 2, gold: 12, cost: 11, minWave: 21, gap: 3, size: 1.2, weight: 2, maxN: 2,
+      howl: { radius: 1.9, haste: 0.3 }, savage: { below: 0.5, mul: 1.6 }, tags: ['통솔 오라', '신속'], desc: '주변 1.9칸의 다른 적 이동·공격 속도 +30%. 무리보다 먼저 잡아라.',
+      move: ['통솔', '붉은 고리 안의 적은 30% 빨라진다. 자신도 사냥 본능(체력 절반 아래 유닛에게 피해 +60%)을 지녔다.'] },
+    mirror: { name: '거울 기사', icon: '🪞', hp: 230, spd: 0.5, atk: 21, interval: 1.2, armor: 3, gate: 2, gold: 10, cost: 10, minWave: 21, gap: 2.6, size: 1.1, weight: 2,
+      reflect: 0.25, tags: ['반사', '경장갑'], desc: '화살과 마법으로 입은 피해의 25%를 쏜 유닛에게 되돌린다. 근접 유닛이나 포탑으로 상대하라.',
+      move: ['거울 방패', '원거리·마법 유닛이 준 피해의 25%가 그 유닛에게 되돌아간다(방어 무시). 포탑·함정·스킬은 반사되지 않는다.'] },
+
     /* 군단과 상관없이 섞여 오는 지원 병력 (RD.EXTRAS) */
     harpy: { name: '하피', icon: '🦅', hp: 55, spd: 0.78, atk: 10, interval: 1.0, flying: true, gate: 1, gold: 3, cost: 3, minWave: 99, gap: 0.5,
       raid: { radius: 1.9, hits: 4 }, tags: ['비행', '후열 강습'], desc: '지형과 전열을 무시하고 날아온다. 붙잡을 수 없고 원거리·마법만 맞힐 수 있다.',
@@ -254,16 +315,17 @@
 
   /* ───────── 적 군단 ───────── */
   RD.LEGIONS = {
-    horde: { name: '고블린 대군단', icon: '👺', color: '#7fb55a', pool: ['goblin', 'wolf', 'slime', 'orc', 'bomber', 'shaman'], boss: 'goblinKing',
+    horde: { name: '고블린 대군단', icon: '👺', color: '#7fb55a', pool: ['goblin', 'wolf', 'slime', 'orc', 'bomber', 'shaman', 'shieldorc'], boss: 'goblinKing',
       desc: '끝없는 물량과 자폭병. 범위 공격과 유닛 간격이 중요하다.' },
-    undead: { name: '언데드 군단', icon: '💀', color: '#a9a4c9', pool: ['skeleton', 'zombie', 'skarcher', 'ghost', 'necro'], boss: 'lich',
+    undead: { name: '언데드 군단', icon: '💀', color: '#a9a4c9', pool: ['skeleton', 'zombie', 'skarcher', 'ghost', 'necro', 'shade'], boss: 'lich',
       desc: '되살아나는 해골, 물리가 안 통하는 유령, 후열을 노리는 궁수.' },
-    beasts: { name: '야수 무리', icon: '🐺', color: '#c98f5a', pool: ['wolf', 'spider', 'boar', 'bat', 'bear', 'leopard'], boss: 'wyvern',
+    beasts: { name: '야수 무리', icon: '🐺', color: '#c98f5a', pool: ['wolf', 'spider', 'boar', 'bat', 'bear', 'leopard', 'alpha'], boss: 'wyvern',
       desc: '빠르고, 날고, 뛰어넘는다. 원거리 화력과 후열 보호가 필요하다.' },
-    iron: { name: '강철 군단', icon: '⚙️', color: '#8fa3b8', pool: ['lizard', 'rhino', 'runeguard', 'orc', 'golem', 'ram'], boss: 'titan',
+    iron: { name: '강철 군단', icon: '⚙️', color: '#8fa3b8', pool: ['lizard', 'rhino', 'runeguard', 'orc', 'golem', 'ram', 'mirror'], boss: 'titan',
       desc: '화살도 마법도 튕겨내는 중장갑 부대. 상대에 맞는 피해 유형을 준비하라.' },
     chaos: { name: '혼돈의 군세', icon: '🌀', color: '#c96fb0',
-      pool: ['goblin', 'wolf', 'slime', 'orc', 'bomber', 'shaman', 'skeleton', 'zombie', 'skarcher', 'ghost', 'necro', 'spider', 'boar', 'bat', 'bear', 'leopard', 'lizard', 'rhino', 'runeguard', 'golem', 'ram'],
+      pool: ['goblin', 'wolf', 'slime', 'orc', 'bomber', 'shaman', 'skeleton', 'zombie', 'skarcher', 'ghost', 'necro', 'spider', 'boar', 'bat', 'bear', 'leopard', 'lizard', 'rhino', 'runeguard', 'golem', 'ram',
+        'shieldorc', 'shade', 'alpha', 'mirror'],
       boss: null, desc: '모든 군단이 뒤섞여 온다. 보스도 무작위. 매 웨이브가 새로운 문제다.' },
   };
   RD.BOSSES = ['goblinKing', 'lich', 'wyvern', 'titan'];
@@ -340,9 +402,11 @@
     priest: { name: '합창', tiers: [[2, '사제 치유량 +20%'], [3, '사제 치유량 +40%']] },
     lancer: { name: '창진', tiers: [[2, '창병 피해 +15%'], [3, '창병 피해 +30%']] },
     bard: { name: '합주', tiers: [[2, '음유시인 오라 반경 +0.5']] },
+    engineer: { name: '공병대', tiers: [[2, '포탑 발사 속도 +10%'], [3, '포탑 발사 속도 +20%']] },
+    hexer: { name: '주문 합창', tiers: [[2, '저주 지속 +1초'], [3, '저주 지속 +2초']] },
   };
   /* 여러 직업을 섞어 배치했을 때: [필요한 직업 종류 수, 체력 배율, 공격·치유 배율, 설명] */
-  RD.SYN_MIXED = { name: '혼성 부대', tiers: [[5, 1.08, 1.05, '직업 5종 이상: 모든 아군 체력 +8%, 공격·치유 +5%'], [7, 1.15, 1.1, '직업 7종 전부: 모든 아군 체력 +15%, 공격·치유 +10%']] };
+  RD.SYN_MIXED = { name: '혼성 부대', tiers: [[5, 1.08, 1.05, '직업 5종 이상: 모든 아군 체력 +8%, 공격·치유 +5%'], [7, 1.15, 1.1, '직업 7종 이상: 모든 아군 체력 +15%, 공격·치유 +10%']] };
 
   /* ───────── 함정 ─────────
    * 바리케이드와 달리 길을 막지 않는다. 지상 적에게만 통한다. 피해는 적 체력과 같은 비율로 웨이브마다 오른다. */
@@ -363,7 +427,7 @@
     gold: { name: '황금의 계약', icon: '💰', now: '적 이동 속도 +25%', gold: 100, boon: '골드 +100', curse: '다음 3웨이브 동안 적 이동 속도 +25%', dur: 3, mod: { spd: 1.25 } },
     relic: { name: '피의 서약', icon: '🩸', boon: '무작위 유물 1개', curse: '성벽 최대 체력 −5 (끝까지)' },
     recruit: { name: '용병왕의 제안', icon: '🤝', now: '상점 가격 +30%', boon: '★★ 무작위 유닛 1명이 합류', curse: '다음 2웨이브 동안 상점 가격 +30%', dur: 2, mod: { price: 1.3 } },
-    forge: { name: '대장장이의 도박', icon: '⚒️', boon: '가장 레벨 높은 유닛 1명 레벨 +1 (전직 단계면 전직은 무작위)', curse: '가진 골드의 절반을 잃는다' },
+    forge: { name: '대장장이의 도박', icon: '⚒️', boon: '가장 레벨 높은 유닛 1명 레벨 +1 (전직·각성 단계면 무작위로 정해진다)', curse: '가진 골드의 절반을 잃는다' },
     tactic: { name: '전술가의 내기', icon: '📜', now: '정예 1마리 추가', boon: '새 지휘관 스킬 1개 (칸이 가득 차 있으면 골드 +120)', curse: '다음 4웨이브에 정예가 1마리씩 더 온다', dur: 4, mod: { elite: 1 } },
     mason: { name: '석공 길드의 청구서', icon: '🧱', now: '처치 골드 −30%', boon: '성벽 완전 수리, 최대 체력 +4', curse: '다음 3웨이브 동안 처치 골드 −30%', dur: 3, mod: { bounty: 0.7 } },
     command: { name: '지휘관의 야망', icon: '🚩', now: '적 공격력 +25%', boon: '지휘력 +1', curse: '다음 3웨이브 동안 적 공격력 +25%', dur: 3, mod: { atk: 1.25 } },
@@ -405,18 +469,23 @@
     elite: { name: '정예 2인조', icon: '🌟', units: [['sword', 2], ['mage', 2]], gold: 30, desc: '2레벨 검사 · 2레벨 마법사' },
     merchant: { name: '상인 호위대', icon: '🪙', units: ['guard'], gold: 200, desc: '수호기사 1명과 두둑한 자금' },
     mercs: { name: '떠돌이 용병단', icon: '🎲', units: ['?', '?', '?'], gold: 70, desc: '무작위 용병 3명' },
+    sappers: { name: '공병 소대', icon: '🔧', units: ['guard', 'engineer', 'engineer'], gold: 40, desc: '수호기사 · 공병 2' },
+    coven: { name: '주술 결사', icon: '🔮', units: ['sword', 'hexer', 'archer'], gold: 50, desc: '검사 · 주술사 · 궁수' },
   };
 
   /* ───────── 유틸 ───────── */
   RD.makeRng = function (seed) {
     let a = seed >>> 0;
-    return function () {
+    const next = function () {
       a = (a + 0x6d2b79f5) >>> 0;
       let t = a;
       t = Math.imul(t ^ (t >>> 15), t | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    next.get = () => a;                     // 저장·이어하기용: 지금 상태를 꺼내고 되돌린다
+    next.set = (v) => { a = v >>> 0; };
+    return next;
   };
   RD.pick = function (rng, arr) { return arr[Math.floor(rng() * arr.length)]; };
   RD.shuffle = function (rng, arr) {

@@ -68,7 +68,7 @@
 
   function makeUnit(run, cls, lv) {
     const base = RD.CLASSES[cls].cost;
-    const u = { id: run.uid++, cls, lv: lv || 1, spec: null, x: null, y: null, bench: null,
+    const u = { id: run.uid++, cls, lv: lv || 1, spec: null, awk: null, x: null, y: null, bench: null,
       invested: base + (lv >= 2 ? RD.round5(base * T.lvCost[0]) : 0) };
     run.units.push(u);
     return u;
@@ -197,13 +197,17 @@
   };
 
   /* ───────── 강화·판매 ───────── */
-  RD.upgrade = function (run, u, spec) {
+  /* choice: 3레벨이 될 때는 전직, 6레벨이 될 때는 각성 (둘 중 하나를 골라 넘긴다) */
+  RD.upgrade = function (run, u, choice) {
     const cost = RD.upgradeCost(run, u);
     if (cost == null) return fail('이미 최고 레벨입니다.');
     if (run.gold < cost) return fail('골드가 부족합니다.');
     if (u.lv === RD.SPEC_LV - 1) {
-      if (!spec || RD.CLASSES[u.cls].specs.indexOf(spec) < 0) return fail('전직을 선택하세요.');
-      u.spec = spec;
+      if (!choice || RD.CLASSES[u.cls].specs.indexOf(choice) < 0) return fail('전직을 선택하세요.');
+      u.spec = choice;
+    } else if (u.lv === RD.AWAKEN_LV - 1) {
+      if (!choice || RD.AWAKENS[u.cls].indexOf(choice) < 0) return fail('각성을 선택하세요.');
+      u.awk = choice;
     }
     run.gold -= cost; u.invested += cost; u.lv++;
     return ok();
@@ -295,7 +299,8 @@
     const types = [];
     const cand = unlocked.slice();
     while (types.length < nT) {
-      const wts = cand.map((id) => { const mw = RD.MONSTERS[id].minWave; return 1 + (mw === w ? 4 : 0) + (mw === w - 1 ? 1 : 0); });
+      // 막 풀린 몬스터는 자주 나오고, 3막 전용 몬스터는 3막 내내 자주 섞인다
+      const wts = cand.map((id) => { const mw = RD.MONSTERS[id].minWave; return 1 + (mw === w ? 4 : 0) + (mw === w - 1 ? 1 : 0) + (mw >= RD.LATE_WAVE ? 2 : 0); });
       let x = rng() * wts.reduce((a, b) => a + b, 0), k = 0;
       while (k < wts.length - 1 && x >= wts[k]) { x -= wts[k]; k++; }
       types.push(cand.splice(k, 1)[0]);
@@ -363,7 +368,7 @@
         spots.push(spot);
         const type = RD.pick(rng, digs), def = RD.MONSTERS[type];
         const n = Math.max(2, Math.round((base * X.tunnel.share) / def.cost / (holes > 1 ? 1.5 : 1)));
-        routes.push({ pts: RD.nav.routeToGoal(map, spot.x, spot.y, null), tunnel: true, air: false, entry: [spot.x, spot.y], info: [] });
+        routes.push({ pts: RD.nav.routeToGoal(map, spot.x, spot.y, null), breach: false, tunnel: true, air: false, entry: [spot.x, spot.y], info: [] });
         groups.push({ type, route: routes.length - 1, n, t0: 9 + rng() * 9 + h * 6, gap: 0.22, pack: n, rest: 1 });
         extras.push({ k: 'tunnel', type, n });
       }
@@ -577,8 +582,9 @@
       if (cands.length) {
         const u = cands[0];
         if (u.lv === RD.SPEC_LV - 1) u.spec = RD.pick(rng, RD.CLASSES[u.cls].specs);
+        if (u.lv === RD.AWAKEN_LV - 1) u.awk = RD.pick(rng, RD.AWAKENS[u.cls]);
         u.invested += RD.round5(RD.CLASSES[u.cls].cost * T.lvCost[u.lv - 1]); u.lv++;
-        note = RD.CLASSES[u.cls].name + ' ★' + u.lv + (u.spec && u.lv === RD.SPEC_LV ? ' (' + RD.SPECS[u.spec].name + ')' : '');
+        note = RD.CLASSES[u.cls].name + ' Lv.' + u.lv + (u.spec && u.lv === RD.SPEC_LV ? ' (' + RD.SPECS[u.spec].name + ')' : '') + (u.awk && u.lv === RD.AWAKEN_LV ? ' (' + RD.AWKS[u.awk].name + ')' : '');
       } else note = '강화할 유닛이 없었습니다';
     } else if (id === 'tactic') {
       const pool = RD.skillPool(run);
@@ -623,6 +629,39 @@
     RD.rollShop(run);
     run.phase = 'prep';
     return res;
+  };
+
+  /* ───────── 저장·이어하기 ─────────
+   * 준비 단계의 상태를 글자로 만든다. 전장(지형)은 같은 시드로 다시 만들고 그 위에 진행 상황을 덮어쓴다.
+   * 데이터 구조가 바뀌면 SAVE_VER를 올려 예전 저장을 버린다. */
+  RD.SAVE_VER = 12;
+  const SAVE_KEYS = ['wave', 'gold', 'gateMax', 'gateHp', 'capUps', 'relicBuys', 'uid', 'barrStock', 'trapStock', 'curses', 'pactDue', 'pactsTaken',
+    'repaired', 'stats', 'relics', 'units', 'barricades', 'traps', 'skills', 'shop', 'next', 'bosses'];
+  RD.saveRun = function (run) {
+    if (!run || run.over || run.phase !== 'prep') return null;
+    const o = { v: RD.SAVE_VER, seed: run.seed, setup: run.setup, rng: run.rng.get() };
+    for (const k of SAVE_KEYS) o[k] = run[k];
+    return JSON.stringify(o);
+  };
+  /* 저장된 판의 겉모습만 읽는다(이어하기 버튼에 보여 줄 것). 못 쓰는 저장이면 null */
+  RD.peekSave = function (text) {
+    let o = null;
+    try { o = JSON.parse(text); } catch (e) { return null; }
+    if (!o || o.v !== RD.SAVE_VER || !o.setup || !RD.SQUADS[o.setup.squad] || !RD.LEGIONS[o.setup.legion] || !RD.MAPS[o.setup.map] || !(o.wave >= 1)) return null;
+    return o;
+  };
+  RD.loadRun = function (text) {
+    const o = RD.peekSave(text);
+    if (!o) return null;
+    try {
+      const run = RD.newRun(o.setup, o.seed);
+      for (const k of SAVE_KEYS) if (o[k] !== undefined) run[k] = o[k];
+      if (run.units.some((u) => !RD.CLASSES[u.cls]) || !run.next || !run.next.routes) return null;
+      run.rng.set(o.rng);
+      run.phase = 'prep'; run.over = false; run.won = false;
+      RD.syncBarricades(run);
+      return run;
+    } catch (e) { return null; }
   };
 
   function ok(extra) { return Object.assign({ ok: true }, extra || {}); }
