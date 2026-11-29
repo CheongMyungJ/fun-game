@@ -107,6 +107,10 @@ button { font: inherit; color: inherit; }
   background: var(--panel); border: 1px solid var(--line); color: var(--ink);
 }
 .chip:hover { border-color: var(--gold); }
+/* 저장·로비: 글자가 붙는 넓은 버튼. 속도·정지 같은 전투 조작과는 가는 선으로 나눈다 */
+.chip.wide { padding: 0 11px; white-space: nowrap; }
+.chip .lbl { margin-left: 5px; font-size: 13px; }
+.hud-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 3px; background: var(--line); }
 
 .stage { flex: 1; min-height: 0; display: flex; gap: 16px; }
 .board-wrap { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; justify-content: center; align-items: flex-start; }
@@ -249,7 +253,9 @@ button { font: inherit; color: inherit; }
 .modal-card .lede { margin: 0 0 12px; }
 .rules { list-style: decimal; padding-left: 1.3em; gap: 6px; color: var(--muted); }
 .rules b { color: var(--ink); }
-.modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.modal-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.keep-note { margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; color: var(--muted); background: rgba(233, 185, 73, 0.08); border: 1px solid rgba(233, 185, 73, 0.5); }
+.keep-note b { display: block; color: var(--gold); }
 .cond-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
 .spec-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .spec-card {
@@ -292,6 +298,10 @@ button { font: inherit; color: inherit; }
   .hint-strip { justify-content: center; color: var(--muted); font-size: 12.5px; }
   .battle-status { padding: 8px 0; }
 }
+@media (min-width: 700px) and (max-width: 759px) {
+  .chip .lbl { display: none; }
+  .chip.wide { padding: 0 8px; }
+}
 /* ───────── 좁은 폭: 전장을 크게 쓰고, 패널은 아래에서 올라오는 시트 ───────── */
 @media (max-width: 699px) {
   #app { padding-block: 8px; }
@@ -302,12 +312,15 @@ button { font: inherit; color: inherit; }
   .wheel svg { max-width: 150px; }
   .setup-btns { flex: 1 1 100%; }
   .setup-btns .btn { flex: 1; }
-  .hud { padding-bottom: 8px; gap: 6px; }
+  .hud { padding-bottom: 8px; gap: 6px; flex-wrap: wrap; }
+  .hud-ctrl { order: -1; flex: 1 1 100%; }
+  .hud-sep { flex: 1; margin: 0; background: none; }
+  .chip.wide { padding: 0 10px; }
   .hud-wave .label { display: none; }
   .hud-wave strong { font-size: 24px; }
   .hud-stats { gap: 7px; font-size: 12.5px; }
-  .hud-ctrl { gap: 4px; }
-  .chip { min-width: 32px; padding: 0 6px; }
+  .hud-ctrl { gap: 5px; }
+  .chip { min-width: 36px; padding: 0 6px; }
   .hud-wave .of { font-size: 12px; }
   .stage { display: block; position: relative; }
   .board-wrap { position: absolute; left: 0; right: 0; top: 0; bottom: 154px; }
@@ -333,6 +346,7 @@ button { font: inherit; color: inherit; }
   .btn.big { min-height: 46px; }
   .battle-status { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0; }
   .spec-choices { grid-template-columns: 1fr; }
+  .modal-btns .btn { flex: 1 1 auto; }
   .stats.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -410,11 +424,11 @@ button { font: inherit; color: inherit; }
 .diff small { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
 .diff-desc .rec { display: block; margin-top: 2px; color: var(--ink); }
 .newrec { color: var(--gold); }
+.saves { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .resume {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
-  padding: 12px 16px; margin-bottom: 14px; border: 1px solid rgba(233, 185, 73, 0.5); border-radius: 14px; background: rgba(233, 185, 73, 0.08);
+  padding: 12px 16px; border: 1px solid rgba(233, 185, 73, 0.5); border-radius: 14px; background: rgba(233, 185, 73, 0.08);
 }
-.resume[hidden] { display: none; }
 .resume b { margin-right: 8px; color: var(--gold); }
 .resume small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .resume-btns { display: flex; gap: 8px; }

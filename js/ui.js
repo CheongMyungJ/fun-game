@@ -48,7 +48,7 @@
     <h1>룰렛 디펜스</h1>
     <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 서른 번의 공격을 막아내세요.</p>
   </header>
-  <div class="resume" id="resume" hidden></div>
+  <div class="saves" id="resume" hidden></div>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
   <div class="diff-row"><span class="diff-label">난이도</span><div class="diffs" id="diffs" role="group" aria-label="난이도"></div><p class="diff-desc" id="diff-desc"></p></div>
   <footer class="setup-foot">
@@ -69,6 +69,9 @@
       <span class="stat" title="지휘력: 전장에 배치할 수 있는 유닛 수">🚩<b id="h-cap">0/4</b></span>
     </div>
     <div class="hud-ctrl">
+      <button class="chip wide" data-act="save" aria-label="저장" title="지금 상태를 저장합니다. 패배해도 저장한 곳에서 다시 이어할 수 있습니다.">💾<span class="lbl">저장</span></button>
+      <button class="chip wide" data-act="lobby" aria-label="로비로 나가기" title="로비(첫 화면)로 나갑니다. 하던 판은 자동 저장됩니다.">🏠<span class="lbl">로비</span></button>
+      <span class="hud-sep" aria-hidden="true"></span>
       <button class="chip" data-act="speed" id="h-speed" aria-label="전투 속도">×1</button>
       <button class="chip" data-act="pause" id="h-pause" aria-label="일시 정지">⏸</button>
       <button class="chip" data-act="sound" id="h-sound" aria-label="소리 켜기/끄기">🔊</button>
@@ -170,15 +173,33 @@
     set(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
     del(k) { try { root.localStorage.removeItem(k); } catch (e) { /* 무시 */ } },
   };
+  /* 저장은 두 칸이다.
+   *   rd_save — 자동 저장. 하던 판의 가장 최근 준비 단계. 판이 끝나면(승리·패배) 사라진다.
+   *   rd_keep — 💾 버튼으로 직접 남긴 저장. 패배하거나 새 판을 시작해도 남고, 다시 저장하거나 지울 때만 바뀐다. */
   let lastSave = null;
+  let prepSnap = null; // 가장 최근 준비 단계의 상태. 전투는 저장할 수 없어서, 전투 중에 저장하면 이것(전투 직전)을 남긴다
   /* 준비 단계의 상태를 자동 저장한다. 전투 중에 닫으면 그 웨이브의 준비 단계로 돌아온다 */
   function persist() {
     const run = G.run;
     if (!run || G.battle) return;
-    if (run.over) { store.del('rd_save'); lastSave = null; return; }
+    if (run.over) { store.del('rd_save'); lastSave = null; prepSnap = null; return; }
     const s = RD.saveRun(run);
-    if (s && s !== lastSave && store.set('rd_save', s)) lastSave = s;
+    if (!s) return;
+    prepSnap = s;
+    if (s !== lastSave && store.set('rd_save', s)) lastSave = s;
   }
+  /* 💾 직접 저장 */
+  function saveNow() {
+    const run = G.run;
+    if (!run || run.over) return;
+    persist();
+    if (!prepSnap || !store.set('rd_keep', prepSnap)) { snd('deny'); toast('저장하지 못했습니다. 이 브라우저에서 저장소 사용이 막혀 있습니다.', 3600); return; }
+    snd('coin');
+    toast(G.battle
+      ? `<b>저장했습니다</b> · 웨이브 ${run.wave} 전투 직전 상태로 남겼습니다. 전투 도중의 상황은 저장되지 않습니다.`
+      : `<b>저장했습니다</b> · 웨이브 ${run.wave} 준비 단계. 패배해도 여기서부터 다시 이어할 수 있습니다.`, 3000);
+  }
+  const saveLine = (sv) => `웨이브 ${sv.wave} / ${RD.TOTAL_WAVES} · ${(RD.DIFFS[sv.setup.diff] || RD.DIFFS[RD.DEFAULT_DIFF]).name} · ${RD.LEGIONS[sv.setup.legion].name} · ${RD.MAPS[sv.setup.map].name}`;
   function records() {
     let r = null;
     try { r = JSON.parse(store.get('rd_record2') || 'null'); } catch (e) { r = null; }
@@ -192,12 +213,17 @@
     const rec = records(), cur = rec[G.diff];
     $('#diffs').innerHTML = Object.keys(RD.DIFFS).map((id) => `<button class="diff ${G.diff === id ? 'on' : ''}" data-act="diff" data-id="${id}" aria-pressed="${G.diff === id}">${RD.DIFFS[id].icon} ${RD.DIFFS[id].name}<small>${recText(rec[id])}</small></button>`).join('');
     $('#diff-desc').innerHTML = RD.DIFFS[G.diff].desc + (cur.plays ? ` <span class="rec">이 난이도 기록: ${cur.plays}판 ${cur.wins}승 · 최고 ${cur.best}웨이브</span>` : '');
-    const sv = RD.peekSave(store.get('rd_save') || ''), box = $('#resume');
-    box.hidden = !sv;
-    if (sv) {
-      box.innerHTML = `<div><b>저장된 판</b> 웨이브 ${sv.wave} / ${RD.TOTAL_WAVES} · ${(RD.DIFFS[sv.setup.diff] || RD.DIFFS[RD.DEFAULT_DIFF]).name} · ${RD.LEGIONS[sv.setup.legion].name} · ${RD.MAPS[sv.setup.map].name}<small>새 판을 출정하면 이 저장은 사라집니다.</small></div>
-<div class="resume-btns"><button class="btn ghost" data-act="dropsave">지우기</button><button class="btn primary" data-act="resume">이어하기</button></div>`;
-    }
+    // 이어할 수 있는 판: 하던 판(자동 저장)과 직접 저장한 판. 둘이 같은 상태면 한 줄로 보여 준다
+    const autoText = store.get('rd_save') || '', keepText = store.get('rd_keep') || '';
+    const auto = RD.peekSave(autoText), keep = RD.peekSave(keepText), same = !!auto && autoText === keepText;
+    const card = (slot, title, sv, note, go, main) => `<div class="resume"><div><b>${title}</b> ${saveLine(sv)}<small>${note}</small></div>
+<div class="resume-btns"><button class="btn ghost" data-act="dropsave" data-slot="${slot}">지우기</button><button class="btn ${main ? 'primary' : ''}" data-act="resume" data-slot="${slot}">${go}</button></div></div>`;
+    const cards = [];
+    if (auto && !same) cards.push(card('auto', '하던 판', auto, '자동 저장 · 새 판을 출정하거나 이 판이 끝나면 사라집니다.', '이어하기', true));
+    if (keep) cards.push(card('keep', '💾 저장한 판', keep, '직접 저장 · 패배하거나 새 판을 시작해도 남습니다.' + (auto && !same ? ' 불러오면 하던 판은 이 저장으로 바뀝니다.' : ''), same || !auto ? '이어하기' : '불러오기', same || !auto));
+    const box = $('#resume');
+    box.hidden = !cards.length;
+    box.innerHTML = cards.join('');
     $('#btn-spin').hidden = G.spun;
     $('#btn-go').hidden = !G.spun;
     $('#btn-go').disabled = G.spinning;
@@ -244,14 +270,58 @@
     enterGame(RD.newRun(G.setup, seed));
     toast('아래 대기석의 유닛을 전장 아무 곳에나 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 올 길입니다.', 5500);
   }
-  /* 저장된 판을 이어서 한다 */
-  function resumeRun() {
-    const run = RD.loadRun(store.get('rd_save') || '');
-    if (!run) { store.del('rd_save'); refreshSetup(); toast('저장된 판을 불러올 수 없습니다. 게임이 갱신되면서 형식이 바뀌었을 수 있습니다.', 4200); return; }
+  /* 저장된 판을 이어서 한다. slot: 'auto'(하던 판) | 'keep'(직접 저장한 판). 첫 화면에서도, 패배 화면에서도 부른다 */
+  function resumeRun(slot) {
+    const key = slot === 'keep' ? 'rd_keep' : 'rd_save';
+    const run = RD.loadRun(store.get(key) || '');
+    if (!run) {
+      store.del(key); if (key === 'rd_save') lastSave = null;
+      if (!$('#setup').hidden) refreshSetup();
+      toast('저장된 판을 불러올 수 없습니다. 게임이 갱신되면서 형식이 바뀌었을 수 있습니다.', 4200);
+      return false;
+    }
+    closeModal();
     G.setup = run.setup; G.diff = run.diffId;
     enterGame(run);
-    toast(`웨이브 ${run.wave}의 준비 단계부터 이어집니다.`, 3200);
+    toast(slot === 'keep' ? `저장한 곳에서 다시 시작합니다 · 웨이브 ${run.wave} 준비 단계` : `웨이브 ${run.wave}의 준비 단계부터 이어집니다.`, 3200);
     if (run.pactDue) pactModal();
+    return true;
+  }
+  /* 🏠 로비로: 준비 단계라면 그대로 나간다(자동 저장되어 있다). 전투 중이거나 저장이 안 되는 기기라면 잃는 것이 있으니 먼저 묻는다 */
+  function toLobby() {
+    const run = G.run;
+    if (!run) return;
+    if (run.over) { toSetup(); return; }
+    persist();
+    const kept = !!prepSnap && store.get('rd_save') === prepSnap;
+    if (!G.battle && kept) { leaveRun(); return; }
+    const msg = !kept ? '이 브라우저에서는 저장소를 쓸 수 없어, 나가면 이 판은 사라집니다.'
+      : `지금 전투는 사라지고, 웨이브 ${run.wave}의 준비 단계(전투 직전)부터 다시 이어할 수 있습니다.`;
+    if (G.battle && !G.paused) { G.paused = true; G.unpause = true; refresh(); } // 묻는 동안 전투를 멈춘다
+    openModal(`<h2>로비로 나갈까요?</h2><p class="lede">${msg}</p>
+<div class="modal-btns"><button class="btn" data-act="close">${G.battle ? '계속 싸우기' : '취소'}</button><button class="btn primary" data-act="leave">로비로 나가기</button></div>`);
+  }
+  function leaveRun() {
+    const run = G.run;
+    if (!run) return;
+    persist();
+    const kept = !!prepSnap && store.get('rd_save') === prepSnap;
+    toSetup();
+    if (kept && !run.over) toast('하던 판은 자동 저장되었습니다. 위의 <b>이어하기</b>로 돌아올 수 있습니다.', 3600);
+  }
+  /* 저장 지우기 (되돌릴 수 없으니 한 번 묻는다) */
+  function dropModal(slot) {
+    const sv = RD.peekSave(store.get(slot === 'keep' ? 'rd_keep' : 'rd_save') || '');
+    if (!sv) { refreshSetup(); return; }
+    openModal(`<h2>저장을 지울까요?</h2><p class="lede"><b>${slot === 'keep' ? '💾 저장한 판' : '하던 판'}</b> · ${saveLine(sv)}<br>지우면 되돌릴 수 없습니다.</p>
+<div class="modal-btns"><button class="btn" data-act="close">취소</button><button class="btn primary" data-act="dropyes" data-slot="${slot}">지우기</button></div>`);
+  }
+  function dropSave(slot) {
+    if (slot === 'keep') { // 하던 판과 같은 상태로 한 줄에 보이던 저장이면 함께 지운다
+      if (store.get('rd_save') === store.get('rd_keep')) { store.del('rd_save'); lastSave = null; }
+      store.del('rd_keep');
+    } else { store.del('rd_save'); lastSave = null; }
+    closeModal(); refreshSetup();
   }
 
   /* ───────── 패널 ───────── */
@@ -523,7 +593,10 @@ ${synergyHtml()}`;
 
   /* ───────── 모달·토스트 ───────── */
   function openModal(html) { $('#modal-card').innerHTML = html; $('#modal').hidden = false; }
-  function closeModal() { $('#modal').hidden = true; G.modalSpec = null; G.modalLock = false; }
+  function closeModal() {
+    $('#modal').hidden = true; G.modalSpec = null; G.modalLock = false;
+    if (G.unpause) { G.unpause = false; G.paused = false; if (G.run) refresh(); } // 로비 확인 창이 멈춰 둔 전투를 다시 돌린다
+  }
   function toast(msg, ms) {
     const el = $('#toast');
     el.innerHTML = msg; el.hidden = false;
@@ -553,13 +626,14 @@ ${synergyHtml()}`;
   <li><b>보스</b>: 보스는 떨어질 자리가 미리 표시되는 큰 공격을 씁니다. 유닛을 끌어 원 밖으로 빼면 피할 수 있습니다. 체력이 절반이 되면 격노해 더 빨라집니다.</li>
   <li><b>함정</b>: 가시 덫·기름 웅덩이·폭약통을 상점에서 사서 길 위에 깝니다. 길을 막지 않고 지상 적에게만 통합니다. 기름은 불이 닿으면 타오릅니다.</li>
   <li><b>편성 시너지</b>: 같은 직업을 2명·3명 배치하면 그 직업이 강해지고, 직업을 5종 이상 섞으면 전원이 조금 강해집니다. 유닛 탭에서 확인하세요.</li>
-  <li><b>저장</b>: 진행 상황은 준비 단계마다 이 기기에 자동 저장됩니다. 창을 닫았다 열면 첫 화면에서 이어할 수 있고, 전투 도중에 닫았다면 그 웨이브의 준비 단계로 돌아옵니다.</li>
+  <li><b>저장</b>: 진행 상황은 준비 단계마다 이 기기에 자동 저장됩니다. 창을 닫거나 화면 위의 <b>🏠 로비</b>로 나가도 첫 화면에서 이어할 수 있고, 전투 도중이었다면 그 웨이브의 준비 단계로 돌아옵니다. 자동 저장은 판이 끝나면 사라집니다.</li>
+  <li><b>직접 저장</b>: 화면 위의 <b>💾 저장</b>을 누르면 그 시점이 따로 남습니다. 이 저장은 패배해도 지워지지 않아, 패배 화면이나 첫 화면에서 저장한 곳부터 다시 이어할 수 있습니다. 한 칸뿐이라 다시 누르면 덮어쓰고, 전투 중에 누르면 그 전투 직전 상태가 남습니다.</li>
   <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, 5레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>
 <h3>직업</h3><ul class="cond-list">${classes}</ul>
-<div class="modal-btns">${G.run && !G.battle && !G.run.over && !G.run.pactDue ? '<button class="btn" data-act="quit">저장하고 처음 화면으로</button>' : ''}<button class="btn primary" data-act="close">닫기</button></div>`);
+<div class="modal-btns"><button class="btn primary" data-act="close">닫기</button></div>`);
   }
 
   /* 전직(3레벨)·각성(6레벨) 고르기 */
@@ -578,16 +652,25 @@ ${synergyHtml()}`;
     // 난이도별 기록
     const all = records(), rec = all[run.diffId], reached = res.won ? RD.TOTAL_WAVES : run.wave - 1;
     const fresh = reached > rec.best || (res.won && !rec.wins);
-    rec.plays++; if (res.won) rec.wins++;
+    // 저장한 곳에서 이어해 같은 판을 다시 끝내도 판 수·승수는 한 번만 센다
+    const log = Array.isArray(all.log) ? all.log : (all.log = []);
+    let seen = log.find((e) => e[0] === run.seed);
+    if (!seen) { seen = [run.seed, 0]; log.push(seen); if (log.length > 40) log.shift(); rec.plays++; }
+    if (res.won && !seen[1]) { seen[1] = 1; rec.wins++; }
     rec.best = Math.max(rec.best, reached);
     const kept = store.set('rd_record2', JSON.stringify(all));
-    store.del('rd_save'); lastSave = null;
+    store.del('rd_save'); lastSave = null; prepSnap = null; // 자동 저장은 판과 함께 끝난다. 직접 저장(rd_keep)은 그대로 둔다
+    const sv = res.won ? null : RD.peekSave(store.get('rd_keep') || '');
+    const retry = res.won ? '' : sv
+      ? `<p class="keep-note"><b>💾 저장한 판이 남아 있습니다</b> ${saveLine(sv)}${sv.seed === run.seed ? '' : ' <span class="tag">다른 판</span>'}</p>`
+      : '<p class="hint">화면 위의 <b>💾 저장</b>을 눌러 두면, 패배해도 저장한 곳에서 다시 이어할 수 있습니다.</p>';
     openModal(`<h2 class="${res.won ? 'win' : 'lose'}">${res.won ? '성벽을 지켜냈습니다' : '성벽이 무너졌습니다'}</h2>
 <p class="lede">${res.won ? '서른 번의 공격을 모두 막아냈습니다.' : `웨이브 ${run.wave}에서 패배했습니다.`}</p>
 <dl class="stats wide"><div><dt>막아낸 웨이브</dt><dd>${res.won ? RD.TOTAL_WAVES : run.wave - 1}</dd></div><div><dt>처치</dt><dd>${s.kills}</dd></div><div><dt>놓친 적</dt><dd>${s.leaks}</dd></div><div><dt>남은 성벽</dt><dd>${run.gateHp}</dd></div></dl>
 <p class="cond-tags">${cond}</p>
 ${kept ? `<p class="hint">${fresh && reached > 0 ? '<b class="newrec">새 기록!</b> ' : ''}${RD.DIFFS[run.diffId].name} 난이도 기록: ${rec.plays}판 중 ${rec.wins}승 · 최고 ${rec.best}웨이브</p>` : ''}
-<div class="modal-btns"><button class="btn primary" data-act="again">새 룰렛 돌리기</button></div>`);
+${retry}
+<div class="modal-btns"><button class="btn ${sv ? '' : 'primary'}" data-act="again">새 룰렛 돌리기</button>${sv ? `<button class="btn primary" data-act="resume" data-slot="keep">저장한 곳에서 이어하기 · 웨이브 ${sv.wave}</button>` : ''}</div>`);
   }
 
   /* ───────── 행동 ───────── */
@@ -596,6 +679,7 @@ ${kept ? `<p class="hint">${fresh && reached > 0 ? '<b class="newrec">새 기록
   function startBattle() {
     const run = G.run;
     if (G.battle || run.over || run.pactDue) return;
+    persist(); // 전투 직전 상태: 전투 중에 저장하거나 나가면 여기로 돌아온다
     const b = RD.beginBattle(run);
     if (!b) { toast('유닛을 전장에 배치해야 합니다.'); return; }
     b.fx.push({ k: 'banner', s: run.next.isFinal ? '최종 웨이브' : run.next.isBoss ? '중간 보스 등장' : run.next.isElite ? '웨이브 ' + run.wave + ' · 정예 출현' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
@@ -688,9 +772,12 @@ ${kept ? `<p class="hint">${fresh && reached > 0 ? '<b class="newrec">새 기록
       case 'help': helpModal(); break;
       case 'close': closeModal(); break;
       case 'again': toSetup(); break;
-      case 'resume': resumeRun(); break;
-      case 'quit': persist(); toSetup(); break;
-      case 'dropsave': store.del('rd_save'); lastSave = null; snd('click'); refreshSetup(); break;
+      case 'resume': if (!resumeRun(el.dataset.slot)) el.disabled = true; break;
+      case 'save': saveNow(); break;
+      case 'lobby': toLobby(); break;
+      case 'leave': leaveRun(); break;
+      case 'dropsave': snd('click'); dropModal(el.dataset.slot); break;
+      case 'dropyes': dropSave(el.dataset.slot); break;
       case 'tab': G.sheetOpen = !(isPhone() && G.sheetOpen && G.tab === el.dataset.tab); G.tab = el.dataset.tab; snd('click'); refresh(); break;
       case 'sound': if (RD.sfx) RD.sfx.toggle(); refresh(); break;
       case 'diff': G.diff = el.dataset.id; try { localStorage.setItem('rd_diff', G.diff); } catch (err) { /* 무시 */ } snd('click'); refreshSetup(); break;
