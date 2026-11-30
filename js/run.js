@@ -25,6 +25,9 @@
     return s;
   };
 
+  /* 룰렛 화면에서 미리 보여 줄 전장. 같은 시드로 출정하면(setup.gen = 2) 이 지형 그대로 싸운다 */
+  RD.previewMap = function (mapId, seed) { return RD.genMap(mapId, RD.makeRng((Math.imul(seed ^ 0x51ed270b, 0x9e3779b1) ^ 0x2c1b3c6d) >>> 0)); };
+
   /* ───────── 새 판 ───────── */
   RD.newRun = function (setup, seed) {
     const rng = RD.makeRng(seed);
@@ -51,7 +54,9 @@
     const BW = RD.BOSS_WAVES;
     run.bosses = {}; BW.forEach((bw, i) => { run.bosses[bw] = i === BW.length - 1 ? fin : mids[i % mids.length]; });
     run.bossId = fin;
-    run.map = RD.genMap(setup.map, rng);
+    // 전장은 시드와 전장 종류만으로 정해진다 — 룰렛 화면의 미리보기(RD.previewMap)와 실제 전장이 같다.
+    // (gen이 없는 예전 저장은 예전 방식 그대로 만들어야 같은 지형이 나온다)
+    run.map = setup.gen >= 2 ? RD.previewMap(setup.map, seed) : RD.genMap(setup.map, rng);
 
     const classIds = Object.keys(RD.CLASSES);
     squad.units.forEach((spec, i) => {
@@ -75,9 +80,10 @@
   }
 
   /* ───────── 한도·비용 ───────── */
-  RD.capOf = function (run) {
-    return Math.min(T.maxCap, T.baseCap + run.capUps + (run.mapId === 'plains' ? 1 : 0) + (has(run, 'banner') ? 1 : 0));
-  };
+  /* 지휘력: 기본 + 구매·계약 + 평원 보너스는 maxCap까지. 지휘관의 깃발은 그 한도와 별개로 +1 */
+  const capBase = (run) => Math.min(T.maxCap, T.baseCap + run.capUps + (run.mapId === 'plains' ? 1 : 0));
+  RD.capOf = function (run) { return capBase(run) + (has(run, 'banner') ? 1 : 0); };
+  RD.capMax = (run) => T.maxCap + (has(run, 'banner') ? 1 : 0);
   RD.placedCount = (run) => run.units.reduce((n, u) => n + (u.x != null ? 1 : 0), 0);
   RD.MIN_GAP = 0.62;      // 균형 측정 봇이 유닛을 벌려 놓는 간격 (플레이어는 겹쳐 놓아도 된다)
   RD.FIELD_TOP = 1.0;     // 이보다 위쪽은 적 진입 구역이라 배치할 수 없다
@@ -122,7 +128,7 @@
     return RD.round5(cost);
   };
   RD.sellValue = (run, u) => Math.floor(u.invested * T.sellRatio);
-  RD.capCost = (run) => (RD.capOf(run) >= T.maxCap ? null : T.capCost(run.capUps));
+  RD.capCost = (run) => (capBase(run) >= T.maxCap ? null : T.capCost(run.capUps));
   RD.rerollCost = function (run) {
     if (has(run, 'dice') && run.shop.rerolls === 0) return 0;
     return T.rerollCost(run.shop.rerolls - (has(run, 'dice') ? 1 : 0));
@@ -270,9 +276,11 @@
         if (w >= 23 && rng() < 0.1 + 0.4 * ramp) affixes.push(pool[2]);
       }
     }
-    if (!isBoss && cm.affix) { // 악마의 주사위: 변이가 하나 더
+    const D = RD.DIFFS[run.diffId];
+    const moreAffix = cm.affix + (D.affix && w >= (D.affixFrom || 1) ? D.affix : 0); // 악마의 주사위, 그리고 지옥 난이도: 변이가 하나씩 더
+    if (!isBoss && moreAffix) {
       const rest = RD.shuffle(rng, Object.keys(RD.AFFIXES).filter((id) => affixes.indexOf(id) < 0));
-      for (let i = 0; i < cm.affix && i < rest.length && affixes.length < 4; i++) affixes.push(rest[i]);
+      for (let i = 0; i < moreAffix && i < rest.length && affixes.length < 4; i++) affixes.push(rest[i]);
     }
     const affix = affixes[0] || null;
     const A = { count: affixes.reduce((k, id) => k * (RD.AFFIXES[id].count || 1), 1) * cm.count };
@@ -384,6 +392,7 @@
       const same = list.find((e) => e.type === g.type && !!e.elite === !!g.elite);
       if (same) same.n += g.n; else list.push({ type: g.type, n: g.n, elite: !!g.elite, boss: !!g.boss });
     }
+    for (const rt of routes) rt.siege = siegePath(run, rt);
     const typeList = [];
     for (const g of groups) {
       const key = g.type + (g.elite ? '*' : '');
@@ -423,12 +432,19 @@
     for (const o of list) for (const i of barrCells(o)) m.blk[i] = BK;
     RD.nav.rebuild(m);
   }
+  /* 공성형(공성추·일부 보스)이 오는 길: 바리케이드를 돌아가지 않고 부수며 직진한다. 예고된 길과 다를 때만 따로 적어 둔다 */
+  function siegePath(run, rt) {
+    if (rt.air || !run.barricades.length || !rt.info.some((e) => RD.MONSTERS[e.type].siege)) return null;
+    const pts = RD.nav.routeToGoal(run.map, rt.entry[0], rt.entry[1], null, true);
+    return JSON.stringify(pts) === JSON.stringify(rt.pts) ? null : pts;
+  }
   RD.refreshRoutes = function (run) {
     if (!run.next) return;
     for (const rt of run.next.routes) {
       if (rt.air) continue;
       rt.breach = RD.breachAt(run.map, rt.entry[0], rt.entry[1]); // 너무 멀리 돌리면 적이 부수고 직진한다
       rt.pts = RD.nav.routeToGoal(run.map, rt.entry[0], rt.entry[1], null, rt.breach);
+      rt.siege = siegePath(run, rt);
     }
   };
   /* 전투에서 부서진 것을 되살리고, 지형·길 정보를 현재 목록에 맞춘다 */
@@ -591,7 +607,7 @@
       if (pool.length) { const k = RD.pick(rng, pool); RD.addSkill(run, k); note = '새 스킬: ' + RD.SKILLS[k].name; }
       else { run.gold += 120; note = '스킬 칸이 가득 차 골드 +120'; }
     } else if (id === 'mason') { run.gateMax += 4; run.gateHp = run.gateMax; }
-    else if (id === 'command') run.capUps++;
+    else if (id === 'command') { if (capBase(run) >= T.maxCap) { run.gold += 120; note = '지휘력이 이미 최대라 골드 +120'; } else run.capUps++; }
     else if (id === 'trapper') { run.trapStock.spike += 2; run.trapStock.keg += 1; }
     if (P.dur) run.curses.push({ id, until: run.wave + P.dur - 1 });
     run.pactDue = false; run.pactsTaken++;

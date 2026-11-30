@@ -7,7 +7,8 @@
 
   const G = {
     run: null, battle: null, R: null,
-    setup: null, spun: false, spinning: false, rerolls: 2, rot: {},
+    setup: null, seed: 0, spun: false, spinning: false, rerolls: 2, rot: {},     // seed: 룰렛을 돌릴 때 정해 두는 이번 판의 시드(미리보기 = 실제 전장)
+    help: { tab: 'rules', cls: 'sword' },                       // 게임 방법 창에서 보고 있던 탭과 직업
     selId: null, selMonster: null, tab: 'wave',
     cycle0: null,                                               // 겹친 유닛을 차례로 고를 때 처음 고른 유닛
     speed: 1, paused: false, drag: null, t: 0, acc: 0, endTimer: 0,
@@ -26,6 +27,8 @@
   const amark = (id) => `<span class="mark awk">${RD.AWKS[id].mark}</span>`;
   const mface = (type) => `<img class="face enemy" src="${RD.monsterPortrait(type)}" alt="">`;
   const isPhone = () => !!(root.matchMedia && root.matchMedia('(max-width: 699px)').matches);
+  /* 홀드를 걸 수 있는 직업인가 — 사제와 공병은 원래 자리를 떠나지 않는다 */
+  const canHold = (u) => { const C = RD.CLASSES[u.cls]; return C.kind !== 'heal' && !C.turret; };
   RD.G = G;
 
   const gold = (n) => '<span class="g">' + n + '</span>';
@@ -138,7 +141,60 @@
     if (key === 'squad') desc = d.desc + ' · 시작 골드 ' + d.gold;
     if (key === 'legion') desc = d.desc + ' 최종 보스: ' + (d.boss ? RD.MONSTERS[d.boss].name : '무작위');
     if (key === 'skill') desc = d.desc + ' ' + cdText(d) + '.';
-    return `<strong>${d.icon} ${d.name}</strong><p>${desc}</p>`;
+    let pv = '';
+    if (key === 'legion') { // 나오는 적들의 얼굴 (누르면 자세히)
+      const show = d.pool.slice(0, d.pool.length > 8 ? 7 : 8);
+      pv = `<button class="pv pv-foes" data-act="preview" data-key="legion" aria-label="이 군단의 적 ${d.pool.length}종 미리보기">${show.map(mface).join('')}${d.pool.length > show.length ? `<i>+${d.pool.length - show.length}</i>` : ''}<span>🔍 적 ${d.pool.length}종 보기</span></button>`;
+    }
+    return `<strong>${d.icon} ${d.name}</strong><p>${desc}</p>${pv}`;
+  }
+  /* 전장 미리보기: 이번 판에 실제로 싸울 지형의 축소판을 결과 칸에 넣는다 (누르면 크게) */
+  function mapThumb(id, res) {
+    const btn = document.createElement('button');
+    btn.className = 'pv pv-map'; btn.dataset.act = 'preview'; btn.dataset.key = 'map';
+    btn.setAttribute('aria-label', '전장 미리보기 크게 보기');
+    btn.appendChild(RD.mapPreview(RD.previewMap(id, G.seed), G.seed, 20));
+    btn.insertAdjacentHTML('beforeend', '<span>🔍 크게 보기</span>');
+    res.insertBefore(btn, res.querySelector('p'));
+  }
+  /* 미리보기 창: 전장(지형·진입로·길)이나 적 군단(나오는 적·보스)을 자세히 */
+  function previewModal(key) {
+    const id = G.setup && G.setup[key];
+    if (!id || (key !== 'map' && key !== 'legion')) return;
+    const close = '<div class="modal-btns"><button class="btn primary" data-act="close">닫기</button></div>';
+    if (key === 'map') {
+      const d = RD.MAPS[id], map = RD.previewMap(id, G.seed);
+      const tiles = [];
+      if (map.high.some((x) => x)) tiles.push('high');
+      if (map.swamp.some((x) => x)) tiles.push('swamp');
+      for (const t of ['well', 'shrine']) if (map.spots.some((sp) => sp.type === t)) tiles.push(t);
+      openModal(`<h2>${d.icon} ${d.name}</h2><p class="lede">${d.desc}</p>
+<div class="map-pv" id="map-pv"></div>
+<ul class="legend">
+  <li><i class="lg entry"></i><div><b>진입로 ${map.entrances.length}곳</b> 웨이브마다 이 가운데 몇 곳으로 적이 들어옵니다. 어디로 올지는 준비 단계마다 예고됩니다.</div></li>
+  <li><i class="lg road"></i><div><b>붉은 점선</b> 각 진입로에서 성문까지 적이 걷는 길. 여러 길이 겹치는 곳이 지키기 좋은 길목입니다.</div></li>
+  <li><i class="lg gate"></i><div><b>성문 ${map.open ? '— 성벽 전체' : map.gates.length + '곳'}</b> ${map.open ? '적이 아래쪽 목책 어디로든 넘어옵니다.' : '적은 아래쪽 성문으로만 들어옵니다.'}</div></li>
+  ${tiles.map((t) => `<li><i class="lg ${t}"></i><div><b>${RD.TILES[t].name}</b> ${RD.TILES[t].desc}</div></li>`).join('')}
+</ul>
+<p class="hint">지금 보이는 지형 그대로 싸웁니다. 같은 전장이라도 바위·물·성벽 틈의 배치는 판마다 달라집니다.</p>${close}`);
+      $('#map-pv').appendChild(RD.mapPreview(map, G.seed, 40));
+      return;
+    }
+    const L = RD.LEGIONS[id];
+    let bosses = null; // 중간 보스는 조건이 모두 정해진 뒤에야 알 수 있다
+    if (G.spun && !G.spinning) { try { bosses = RD.newRun(Object.assign({}, G.setup, { diff: G.diff }), G.seed).bosses; } catch (e) { bosses = null; } }
+    const row = (type, label, extra) => { const m = RD.MONSTERS[type]; return `<li>${mface(type)}<div class="mon-body"><div class="mon-head"><b>${m.name}</b>${label}${m.tags.filter((t) => t !== '보스').map((t) => `<span class="tag">${t}</span>`).join('')}</div><p>${m.desc}${extra || ''}</p><p class="move"><b>${m.move[0]}</b> ${m.move[1]}</p></div></li>`; };
+    const bossRows = bosses
+      ? RD.BOSS_WAVES.map((bw, i) => row(bosses[bw], `<span class="tag boss">${bw}웨이브 ${i === RD.BOSS_WAVES.length - 1 ? '최종 보스' : '중간 보스'}</span>`, i === RD.BOSS_WAVES.length - 1 ? ' 성벽에 닿으면 즉시 패배.' : ' 약화된 모습으로 먼저 나타난다.')).join('')
+      : L.boss ? row(L.boss, '<span class="tag boss">최종 보스</span>', ' 성벽에 닿으면 즉시 패배.') : '<li><div class="mon-body"><p>보스는 넷 가운데 무작위로 정해집니다.</p></div></li>';
+    const foes = L.pool.slice().sort((a, z) => RD.MONSTERS[a].minWave - RD.MONSTERS[z].minWave)
+      .map((t) => row(t, `<span class="tag ${RD.MONSTERS[t].minWave >= RD.LATE_WAVE ? 'boss' : ''}">${RD.MONSTERS[t].minWave <= 1 ? '처음부터' : RD.MONSTERS[t].minWave + '웨이브부터'}</span>`)).join('');
+    const X = RD.EXTRAS;
+    openModal(`<h2>${L.icon} ${L.name}</h2><p class="lede">${L.desc}</p>
+<h3>보스 <span class="count">${RD.BOSS_WAVES.join(' · ')}웨이브</span></h3><ul class="mon-list">${bossRows}</ul>
+<h3>나오는 적 <span class="count">${L.pool.length}종</span></h3><ul class="mon-list">${foes}</ul>
+<p class="hint">군단과 상관없이 ${X.air.from}웨이브부터는 후열을 덮치는 하피의 공습, ${X.tunnel.from}웨이브부터는 성문 근처에서 솟는 땅굴, ${X.shell.from}웨이브부터는 멀리서 포격하는 투석기가 섞여 옵니다. 능력치는 웨이브가 오를수록 강해집니다.</p>${close}`);
+    $('#modal-card').scrollTop = 0;
   }
 
   function spinWheel(key, order) {
@@ -161,6 +217,7 @@
     if (order === 0 && RD.sfx) RD.sfx.spin(dur);
     return new Promise((resolve) => setTimeout(() => {
       res.innerHTML = resultHtml(key, id);
+      if (key === 'map') mapThumb(id, res);
       res.classList.add('landed');
       snd('land');
       resolve();
@@ -238,7 +295,7 @@
 
   async function spinAll() {
     if (G.spinning) return;
-    G.spinning = true; G.setup = {}; refreshSetup();
+    G.spinning = true; G.setup = { gen: 2 }; G.seed = (Math.random() * 0xffffffff) >>> 0; refreshSetup(); // 시드를 지금 정해 두어야 미리 보여 준 전장으로 싸운다
     await Promise.all(RD.WHEELS.map((w, i) => spinWheel(w.key, i)));
     G.spinning = false; G.spun = true; refreshSetup();
   }
@@ -265,9 +322,8 @@
   }
   function startRun() {
     if (!G.spun || G.spinning) return;
-    const seed = (Math.random() * 0xffffffff) >>> 0;
     G.setup.diff = G.diff;
-    enterGame(RD.newRun(G.setup, seed));
+    enterGame(RD.newRun(G.setup, G.seed));
     toast('아래 대기석의 유닛을 전장 아무 곳에나 끌어다 놓으세요. 붉은 점선이 이번 웨이브에 적이 올 길입니다.', 5500);
   }
   /* 저장된 판을 이어서 한다. slot: 'auto'(하던 판) | 'keep'(직접 저장한 판). 첫 화면에서도, 패배 화면에서도 부른다 */
@@ -369,7 +425,7 @@
       ? `<p class="lvline"><b>적 레벨 1</b> 웨이브가 오를 때마다 모든 적의 체력 +${(T.waveHp * 100).toFixed(1)}%, 공격력 +${(T.waveAtk * 100).toFixed(1)}%.</p>`
       : `<p class="lvline"><b>적 레벨 ${w.index}</b> 1웨이브보다 체력 <b>+${Math.round(sc.hpUp * 100)}%</b>, 공격력 <b>+${Math.round(sc.atkUp * 100)}%</b></p>`;
     const RU = RD.TUNE.rush;
-    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : `<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 가장 빠른 길, 푸른 점선은 비행 경로입니다. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>
+    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : `<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 길, 푸른 점선은 비행 경로입니다. 적은 예고된 길을 그대로 따라옵니다${w.routes.some((rt) => rt.siege) ? ' (금빛 점선: 공성추·보스가 바리케이드를 부수며 직진할 길)' : ''}. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>
 <p class="hint"><b class="rush-b">돌격 구역</b> 진입로 둘레의 붉은 땅에서는 적이 달려 들어옵니다 — 이동 속도 +${Math.round((RU.spd - 1) * 100)}%, 받는 피해 −${Math.round(RU.cut * 100)}%, 붙잡을 수 없음. 구역을 벗어난 길목에서 막으세요.</p>`;
     const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>`; }).join('');
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
@@ -468,7 +524,7 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
     if (barr) {
       return `<div class="unit-head"><span class="u-icon barr">🚧</span><div><b>바리케이드</b><small>설치물</small></div></div>
 <p class="desc">적이 지나갈 수 없어 돌아가야 합니다. 끌어서 옮길 수 있고, 길을 완전히 막는 자리에는 놓을 수 없습니다.</p>
-<p class="hint">돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적은 돌아가지 않고 바리케이드를 부수며 지나갑니다(붉은 느낌표로 표시). 공성추와 일부 보스는 언제나 부숩니다. 부서져도 다음 웨이브에 다시 세워집니다.</p>
+<p class="hint">돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적은 돌아가지 않고 바리케이드를 부수며 지나갑니다(붉은 느낌표로 표시). 공성추와 일부 보스는 언제나 부수며 직진합니다 — 그들이 올 때는 그 길이 금빛 점선으로 따로 표시됩니다. 부서져도 다음 웨이브에 다시 세워집니다.</p>
 <div class="unit-actions"><button class="btn" data-act="barrPickup">거두기</button><button class="btn" data-act="barrSell">판매 +${gold(RD.barrSellValue(run))}</button></div>`;
     }
     const trap = !b && run.traps.find((o) => o.id === G.selTrap);
@@ -493,7 +549,7 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
       ['체력', bu ? Math.max(0, Math.ceil(bu.hp)) + ' / ' + st.maxHp : st.maxHp],
       st.kind === 'heal' ? ['치유량', st.heal.toFixed(0)] : ['공격', st.atk.toFixed(0) + (st.dmgType === 'magic' ? ' 마법' : ' 물리')],
       dps != null ? ['초당 피해', dps.toFixed(1)] : ['초당 치유', (st.heal / st.interval).toFixed(1)],
-      st.kind === 'melee' ? ['구역', (st.leash + st.range).toFixed(1) + '칸'] : [st.kind === 'heal' ? '치유 범위' : '사거리', st.range.toFixed(1) + '칸'],
+      st.kind === 'melee' ? ['구역', ((u.hold ? 0 : st.leash) + st.range).toFixed(1) + '칸'] : [st.kind === 'heal' ? '치유 범위' : '사거리', st.range.toFixed(1) + '칸'],
       ['방어', st.armor],
       ['저지', st.block],
     ];
@@ -527,15 +583,24 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
       }
       actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
     }
-    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.awk ? ' · ' + RD.AWKS[u.awk].name : ''}${u.x == null ? ' · 대기 중' : ''}</small></div></div>
+    const holdHtml = canHold(u)
+      ? `<div class="hold-row">${holdBtn(u)}<small>${u.hold ? (st.kind === 'melee' ? '자리를 지킵니다. 구역으로 달려 나가지 않고 닿는 적만 벱니다.' : '자리를 지킵니다. 멀리서 맞아도 쫓아가지 않습니다.') : '켜면 자리를 떠나지 않습니다 — 적을 쫓거나 반격하러 나가지 않고, 닿는 적만 공격합니다.'} <kbd>H</kbd></small></div>`
+      : '<p class="hint hold-note">이 직업은 언제나 자리를 지킵니다(홀드가 따로 필요 없습니다).</p>';
+    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.awk ? ' · ' + RD.AWKS[u.awk].name : ''}${u.x == null ? ' · 대기 중' : ''}${u.hold ? ' · 홀드' : ''}</small></div></div>
 <dl class="stats">${rowsHtml}</dl>
 ${actions}
+${holdHtml}
 <p class="desc">${C.desc}</p>
 ${mods.map((m) => `<p class="mod">${m}</p>`).join('')}
 ${specHtml}
+<p class="tree-link"><button class="btn tiny" data-act="help" data-tab="tree" data-cls="${u.cls}">${C.name} 전직 트리 보기</button></p>
 ${synergyHtml()}`;
   }
 
+  /* 홀드 켜기/끄기 버튼. short: 좁은 자리에 넣는 짧은 꼴 */
+  function holdBtn(u, short, named) {
+    return `<button class="btn ${short ? 'small' : ''} hold ${u.hold ? 'on' : ''}" data-act="hold" aria-pressed="${!!u.hold}" title="홀드: 자리를 떠나지 않고 닿는 적만 공격합니다 (H)">✋ ${named ? RD.CLASSES[u.cls].name + ' ' : ''}홀드${short && !named ? '' : u.hold ? ' 켜짐' : ' 꺼짐'}</button>`;
+  }
   /* 좁은 화면용 한 줄 요약: 선택한 유닛과 바로 쓸 수 있는 강화 버튼 */
   function strip() {
     const run = G.run, b = G.battle;
@@ -544,7 +609,7 @@ ${synergyHtml()}`;
     if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 곳으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
     const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
     const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === RD.SPEC_LV - 1 ? '전직' : u.lv === RD.AWAKEN_LV - 1 ? '각성' : '강화'} ${gold(uc)}</button>`;
-    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> ${stars(u.lv)}${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${up}</div>`;
+    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> ${stars(u.lv)}${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${canHold(u) ? holdBtn(u, true) : ''}${up}</div>`;
   }
 
   /* 전투 중 쓰는 지휘관 스킬 버튼 */
@@ -559,7 +624,10 @@ ${synergyHtml()}`;
 
   function actionBar() {
     const run = G.run, b = G.battle;
-    if (b) return `${strip()}${skillbar()}<div class="battle-status">전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></div>`;
+    if (b) { // 전투 중: 고른 유닛의 홀드를 바로 켜고 끌 수 있다
+      const su = run.units.find((x) => x.id === G.selId), live = su && b.units.some((x) => x.id === su.id && x.alive);
+      return `${strip()}${skillbar()}<div class="battle-status"><span>전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></span>${live && canHold(su) ? holdBtn(su, true, true) : ''}</div>`;
+    }
     const placed = RD.placedCount(run);
     const tools = [];
     const tool = (type, label, n) => { if (n > 0) tools.push(`<button class="btn tool ${G.placing === type ? 'on' : ''}" data-act="placing" data-type="${type}">${G.placing === type ? label + ' — 놓을 곳을 누르세요 (다시 누르면 취소)' : label + ' 놓기 · 남은 ' + n + '개'}</button>`); };
@@ -607,12 +675,56 @@ ${synergyHtml()}`;
     G.toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2600);
   }
 
-  function helpModal() {
-    const classes = Object.keys(RD.CLASSES).map((id) => { const C = RD.CLASSES[id]; return `<li>${face(id, 1)}<div><b>${C.name}</b> <span class="tag">${C.role}</span> ${C.desc}</div></li>`; }).join('');
-    openModal(`<h2>게임 방법</h2>
-<ol class="rules">
-  <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다.</li>
-  <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
+  /* 직업 하나의 전직 트리: 기본 → 3레벨 전직(택 1) → 6레벨 각성(택 1), 레벨별 능력치와 시너지 */
+  function treeHtml(cls) {
+    const C = RD.CLASSES[cls], T = RD.TUNE, heal = C.kind === 'heal';
+    const tabs = Object.keys(RD.CLASSES).map((id) => `<button class="cls-tab ${id === cls ? 'on' : ''}" data-act="help" data-tab="tree" data-cls="${id}" aria-pressed="${id === cls}">${face(id, 1)}<span>${RD.CLASSES[id].name}</span></button>`).join('');
+    const base = [
+      ['체력', C.hp],
+      heal ? ['치유량', C.heal] : ['공격', C.atk + (C.dmgType === 'magic' ? ' 마법' : ' 물리')],
+      [heal ? '치유 간격' : '공격 간격', C.interval + '초'],
+      C.kind === 'melee' ? ['구역', (C.leash + C.range).toFixed(1) + '칸'] : [heal ? '치유 범위' : '사거리', C.range.toFixed(1) + '칸'],
+      ['방어', C.armor || 0], ['저지', C.block], ['이동', C.move + '칸/초'],
+    ];
+    if (C.splash) base.push(['폭발 범위', C.splash + '칸']);
+    if (C.turret) base.push(['포탑 피해', C.turret.atk], ['포탑 간격', C.turret.interval + '초'], ['포탑 사거리', C.turret.range + '칸']);
+    if (C.hex) base.push(['저주', '받는 피해 +' + Math.round(C.hex.vuln * 100) + '%'], ['저주 지속', C.hex.dur + '초']);
+    if (C.aura) base.push(['오라', '공격 속도 +' + Math.round(C.aura.haste * 100) + '%'], ['오라 반경', RD.AURA_R + '칸']);
+    const node = (kind, id) => { const d = kind === 'awk' ? RD.AWKS[id] : RD.SPECS[id]; return `<div class="t-node t-${kind}">${kind === 'awk' ? amark(id) : mark(id)}<b>${d.name}</b><p>${d.desc}</p></div>`; };
+    let rows = '';
+    for (let lv = 1; lv <= RD.MAX_LV; lv++) {
+      const cost = lv === 1 ? '고용 ' + C.cost : RD.round5(C.cost * T.lvCost[lv - 2]);
+      rows += `<tr class="${lv === RD.SPEC_LV ? 'r-spec' : lv === RD.AWAKEN_LV ? 'r-awk' : ''}"><th>Lv.${lv}</th><td>${Math.round(C.hp * T.lvHp[lv - 1])}</td><td>${((heal ? C.heal : C.atk) * T.lvAtk[lv - 1]).toFixed(0)}</td><td>${cost}</td><td>${lv === RD.SPEC_LV ? '전직' : lv === RD.AWAKEN_LV ? '각성' : lv === RD.MAX_LV ? '최고 레벨' : ''}</td></tr>`;
+    }
+    const Sy = RD.SYNERGY[cls];
+    return `<div class="cls-tabs" role="group" aria-label="직업">${tabs}</div>
+<div class="tree">
+  <div class="t-node base">${face(cls, 1)}<div><b>${C.name}</b><span class="tag">${C.role}</span><span class="tag">고용 ${C.cost}골드</span><p>${C.desc}</p></div></div>
+  <dl class="stats t-stats">${base.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+  <div class="t-stem"></div>
+  <p class="t-step"><b>Lv.${RD.SPEC_LV} 전직</b> 둘 중 하나 — 싸우는 방식이 바뀝니다</p>
+  <div class="t-fork"></div>
+  <div class="t-row">${C.specs.map((id) => node('spec', id)).join('')}</div>
+  <div class="t-join"></div>
+  <p class="t-step awk"><b>Lv.${RD.AWAKEN_LV} 각성</b> 둘 중 하나 — 전직과 따로 고릅니다</p>
+  <div class="t-fork awk"></div>
+  <div class="t-row">${RD.AWAKENS[cls].map((id) => node('awk', id)).join('')}</div>
+  <p class="hint">전직 2 × 각성 2 = 네 가지 조합. 한 번 고르면 바꿀 수 없습니다.</p>
+</div>
+<h3>레벨별 능력치 <span class="count">유물·지형·시너지 제외</span></h3>
+<table class="lv-table"><thead><tr><th>레벨</th><th>체력</th><th>${heal ? '치유량' : '공격'}</th><th>강화 비용</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+<h3>편성 시너지 — ${Sy.name}</h3>
+<ul class="syn-list">${Sy.tiers.map((tr) => `<li class="on"><b>${C.name} ${tr[0]}명</b> ${tr[1]}</li>`).join('')}</ul>`;
+  }
+  /* 게임 방법 창. tab: 'rules'(규칙) | 'tree'(직업·전직 트리), cls: 트리에서 볼 직업 */
+  function helpModal(tab, cls) {
+    const H = G.help, moved = tab && tab !== H.tab;
+    if (tab) H.tab = tab;
+    if (cls && RD.CLASSES[cls]) H.cls = cls;
+    const tabs = `<nav class="htabs"><button class="${H.tab === 'rules' ? 'on' : ''}" data-act="help" data-tab="rules" aria-pressed="${H.tab === 'rules'}">규칙</button><button class="${H.tab === 'tree' ? 'on' : ''}" data-act="help" data-tab="tree" aria-pressed="${H.tab === 'tree'}">직업 · 전직 트리</button></nav>`;
+    const body = H.tab === 'tree' ? treeHtml(H.cls) : `<ol class="rules">
+  <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다. 전장과 적 군단은 결과 칸의 미리보기를 누르면 실제로 싸울 지형과 나올 적·보스를 출정 전에 볼 수 있습니다.</li>
+  <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 적은 예고된 길을 그대로 따라 걷고, 유닛에게 끌려 나갔다 풀려나면 가던 길로 돌아갑니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
   <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 겹쳐 놓아도 됩니다. 겹친 유닛은 누를 때마다 차례로 선택됩니다. 다만 뭉칠수록 범위 공격 한 번에 여럿이 맞습니다.</li>
   <li><b>돌격 구역</b>: 진입로 둘레 ${RD.TUNE.rush.r}칸(전장에 붉게 표시)에서는 적이 달려 들어옵니다. 그 안의 적은 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%이고 붙잡을 수 없습니다. 진입로 코앞에 화력을 몰아 두기보다, 구역을 벗어난 길목에서 싸우세요. 땅굴에서 솟는 적은 돌격하지 않습니다.</li>
   <li><b>무리</b>: 적은 한 마리씩 오지 않고 무리를 지어 한꺼번에 몰려옵니다. 무리가 탱커의 저지 수를 넘으면 나머지는 그대로 뒤로 흘러듭니다. 한 줄 방어로는 버티기 어렵습니다.</li>
@@ -620,10 +732,11 @@ ${synergyHtml()}`;
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
   <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
-  <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적이 돌아가는 대신 부수고 지나갑니다. 공성추와 일부 보스는 언제나 부숩니다.</li>
+  <li><b>홀드</b>: 유닛을 고르고 <b>✋ 홀드</b>(또는 H)를 켜면 그 유닛은 자리를 떠나지 않습니다. 근접 유닛은 구역으로 달려 나가지 않고 닿는 적만 베며, 원거리 유닛은 멀리서 맞아도 쫓아가지 않습니다. 유닛마다 따로 켜고 끄고, 전투 중에도 바꿀 수 있습니다. 홀드 중인 유닛에는 자물쇠 표시가 붙습니다. 사제와 공병은 원래 자리를 지킵니다.</li>
+  <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적이 돌아가는 대신 부수고 지나갑니다. 공성추와 일부 보스는 언제나 부수며 직진하고, 그 길은 금빛 점선으로 따로 예고됩니다.</li>
   <li><b>성벽</b>: 적이 성벽에 닿으면 체력이 깎입니다. 0이 되거나 최종 보스가 닿으면 패배, ${RD.TOTAL_WAVES}웨이브를 버티면 승리입니다. ${RD.BOSS_WAVES.slice(0, -1).join('·')}웨이브의 중간 보스는 닿아도 성벽 −${RD.BOSS_WAVES.slice(0, -1).map((w) => RD.TUNE.boss[w].gate).join('·')}에 그칩니다. 상점에서 웨이브마다 한 번 수리할 수 있습니다.</li>
   <li><b>적의 성장</b>: 적 레벨은 웨이브 번호와 같고, 웨이브마다 체력 +${(RD.TUNE.waveHp * 100).toFixed(1)}%, 공격력 +${(RD.TUNE.waveAtk * 100).toFixed(1)}%씩 강해집니다. ${Object.keys(RD.ELITE_WAVES).join('·')}웨이브에는 정예, ${RD.BOSS_WAVES.join('·')}웨이브에는 보스가 옵니다. 후반에는 정예가 수시로 섞이고 변이가 두 가지씩, ${RD.LATE_WAVE}웨이브부터 시작되는 3막에서는 세 가지까지 겹칩니다.</li>
-  <li><b>레벨·전직·각성</b>: 유닛은 Lv.${RD.MAX_LV}까지 강화합니다. Lv.${RD.SPEC_LV}에서 전직을, Lv.${RD.AWAKEN_LV}에서 각성을 각각 둘 중 하나로 고릅니다. 둘은 따로 고르므로 직업마다 네 가지 조합이 나옵니다. 각성한 유닛은 별이 붉게 바뀝니다. 지휘력은 ${RD.TUNE.maxCap}까지 늘릴 수 있습니다.</li>
+  <li><b>레벨·전직·각성</b>: 유닛은 Lv.${RD.MAX_LV}까지 강화합니다. Lv.${RD.SPEC_LV}에서 전직을, Lv.${RD.AWAKEN_LV}에서 각성을 각각 둘 중 하나로 고릅니다. 둘은 따로 고르므로 직업마다 네 가지 조합이 나옵니다. 각성한 유닛은 별이 붉게 바뀝니다. 직업마다 무엇을 고를 수 있는지는 이 창의 <b>직업 · 전직 트리</b> 탭에 있습니다. 지휘력은 ${RD.TUNE.maxCap}까지 늘릴 수 있고, 유물 <b>지휘관의 깃발</b>은 그 한도와 별개로 +1입니다.</li>
   <li><b>3막의 적</b>: ${RD.LATE_WAVE}웨이브부터는 군단마다 상위 몬스터가 섞여 옵니다 — 주변 적을 감싸는 방패 대장, 가까이 오기 전에는 보이지 않는 그림자 망령, 무리를 빠르게 하는 우두머리 늑대, 화살과 마법을 되돌리는 거울 기사.</li>
   <li><b>적의 공격 방식</b>: 몬스터마다 공격이 다릅니다 — 세 번째마다 강타, 방어력을 녹이는 산성, 치유를 막는 저주, 탱커 뒤까지 꿰뚫는 창, 시전자를 막는 침묵, 미리 표시되는 바위 투척 등. 적 정보 탭에서 이번 웨이브의 공격 방식을 확인하고 배치를 바꾸세요.</li>
   <li><b>지휘관 스킬</b>: 전투 중 아래의 스킬 버튼(또는 Q·W·E)으로 직접 씁니다. 조준형은 버튼을 누른 뒤 전장을 누르세요. 한 번 쓰면 스킬마다 정해진 웨이브 수가 지나야 다시 쓸 수 있으니, 지금 쓸지 보스까지 아낄지 정해야 합니다. 최대 3개까지 배웁니다.</li>
@@ -635,9 +748,11 @@ ${synergyHtml()}`;
   <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, ${RD.MAX_LV}레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
-</ol>
-<h3>직업</h3><ul class="cond-list">${classes}</ul>
+</ol>`;
+    const fresh = $('#modal').hidden;
+    openModal(`<h2>게임 방법</h2>${tabs}${body}
 <div class="modal-btns"><button class="btn primary" data-act="close">닫기</button></div>`);
+    if (fresh || moved) $('#modal-card').scrollTop = 0;
   }
 
   /* 전직(3레벨)·각성(6레벨) 고르기 */
@@ -704,6 +819,18 @@ ${retry}
     snd('clear');
     toast(`웨이브 ${res.wave} 방어 성공 · 처치 ${gold(res.killGold)} + 보상 ${gold(res.bonus)}` + (res.leaks ? ` · 놓친 적 ${res.leaks}` : ' · 완벽 방어'), 3600);
     if (run.pactDue) pactModal();
+  }
+
+  /* 고른 유닛의 홀드를 켜고 끈다. 준비 단계에도, 전투 중에도 된다 */
+  function toggleHold() {
+    const run = G.run, u = run && run.units.find((x) => x.id === G.selId);
+    if (!u || run.over) return;
+    const name = RD.CLASSES[u.cls].name;
+    if (!canHold(u)) { toast(`${name}: 이 직업은 언제나 자리를 지킵니다.`); return; }
+    u.hold = !u.hold;
+    snd('click');
+    toast(u.hold ? `<b>${name} 홀드</b> — 자리를 지킵니다. 닿는 적만 공격하고 쫓아가지 않습니다.` : `<b>${name} 홀드 해제</b> — 다시 적을 쫓고 반격하러 나갑니다.`, 2400);
+    refresh();
   }
 
   /* 지휘관 스킬: 조준형은 조준 상태로 들어가고, 즉발형은 바로 쓴다 */
@@ -773,7 +900,9 @@ ${retry}
       case 'spin': spinAll(); break;
       case 'respin': respin(el.dataset.wheel); break;
       case 'go': startRun(); break;
-      case 'help': helpModal(); break;
+      case 'help': snd('click'); helpModal(el.dataset.tab || 'rules', el.dataset.cls); break;
+      case 'preview': snd('click'); previewModal(el.dataset.key); break;
+      case 'hold': toggleHold(); break;
       case 'close': closeModal(); break;
       case 'again': toSetup(); break;
       case 'resume': if (!resumeRun(el.dataset.slot)) el.disabled = true; break;
@@ -830,9 +959,13 @@ ${retry}
   document.addEventListener('keydown', (e) => {
     if (!G.run || !$('#modal').hidden) { if (e.key === 'Escape' && !G.modalSpec && !G.modalLock && !(G.run && G.run.over)) closeModal(); return; }
     if (e.target && /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName) && e.key === ' ') return;
-    const sk = G.battle ? 'qwe'.indexOf(e.key.toLowerCase()) : -1;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 글쇠 자리로 읽는다(한글 입력 상태에서도 Q·W·E·H가 듣는다). 자리를 알 수 없으면 글자로
+    const letter = /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : e.key.length === 1 ? e.key.toLowerCase() : '';
+    const sk = G.battle && letter ? 'qwe'.indexOf(letter) : -1;
     if (e.key === 'Escape' && (G.placing || G.casting)) { G.placing = null; G.casting = null; G.aim = null; G.ghost = null; refresh(); }
-    else if (sk >= 0 && e.key.length === 1 && G.run.skills[sk]) useSkill(G.run.skills[sk].id);
+    else if (sk >= 0 && G.run.skills[sk]) useSkill(G.run.skills[sk].id);
+    else if (letter === 'h') toggleHold();
     else if (e.key === ' ') { e.preventDefault(); if (G.battle) { G.paused = !G.paused; refresh(); } else startBattle(); }
     else if (e.key === '1') { G.speed = 1; refresh(); }
     else if (e.key === '2') { G.speed = 2; refresh(); }

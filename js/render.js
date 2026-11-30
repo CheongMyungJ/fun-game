@@ -400,6 +400,40 @@
     return url;
   };
 
+  /* ───────── 전장 미리보기 (룰렛 화면) ─────────
+   * 지형·성문 위에, 적이 들어올 수 있는 모든 진입로와 거기서 성문까지의 길을 그린 캔버스를 돌려준다.
+   * map: RD.previewMap으로 만든 전장, S: 한 칸의 화면 크기(px) */
+  RD.mapPreview = function (map, seed, S) {
+    const cv = document.createElement('canvas');
+    const r = new Renderer(cv), dpr = 2;
+    r.S = S; r.dpr = dpr; r.W = COLS * S; r.H = Math.round((ROWS + GATE_H) * S);
+    cv.width = Math.round(r.W * dpr); cv.height = Math.round(r.H * dpr);
+    const ctx = r.ctx, v = { run: { seed, map, gateHp: 1, gateMax: 1 }, t: 0.4, battle: null, preview: true };
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    r.terrain(v);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, COLS * S, ROWS * S); ctx.clip();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const paths = map.entrances.map((e) => RD.nav.routeToGoal(map, e.x, e.y, null, false));
+    const trace = (pts) => { ctx.beginPath(); pts.forEach((p, i) => { if (i) ctx.lineTo(p[0] * S, p[1] * S); else ctx.moveTo(p[0] * S, p[1] * S); }); };
+    for (const pts of paths) { trace(pts); ctx.strokeStyle = 'rgba(226,96,74,0.15)'; ctx.lineWidth = S * 0.6; ctx.stroke(); }
+    for (const pts of paths) {
+      trace(pts); ctx.setLineDash([S * 0.16, S * 0.26]);
+      ctx.strokeStyle = 'rgba(255,125,100,0.95)'; ctx.lineWidth = Math.max(1.5, S * 0.06); ctx.stroke(); ctx.setLineDash([]);
+    }
+    map.entrances.forEach((e, i) => { // 진입로: 전장 안쪽을 가리키는 붉은 화살표
+      const side = e.x < 0 ? 1 : e.x > COLS ? -1 : 0;
+      const x = RD.clamp(e.x, 0.34, COLS - 0.34) * S, y = Math.max(0.34, e.y) * S, a = side > 0 ? 0 : side < 0 ? Math.PI : Math.PI / 2, k = S * 0.3;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(-k * 0.7, -k * 0.85); ctx.lineTo(-k * 0.25, 0); ctx.lineTo(-k * 0.7, k * 0.85); ctx.closePath();
+      ctx.fillStyle = '#ff7d64'; ctx.fill(); ctx.strokeStyle = '#1c1a26'; ctx.lineWidth = Math.max(1, S * 0.04); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+    r.gate(v);
+    return cv;
+  };
+
   /* ───────── 전체 그리기 ───────── */
   Renderer.prototype.draw = function (v) {
     const ctx = this.ctx, S = this.S, b = v.battle, run = v.run;
@@ -450,7 +484,7 @@
       for (const e of list) {
         if (e.o) { // 적이 부수고 지나갈 바리케이드에는 경고를 띄운다
           const cx = (e.o.gx + 1) * 0.5, cy = (e.o.gy + 1) * 0.5;
-          const warn = run.next.routes.some((rt) => rt.breach && pathNear(rt.pts, cx, cy, 0.62));
+          const warn = run.next.routes.some((rt) => (rt.breach && pathNear(rt.pts, cx, cy, 0.62)) || (rt.siege && pathNear(rt.siege, cx, cy, 0.62)));
           this.barricade({ x: cx, y: cy, warn }, v.selBarr === e.o.id ? 'sel' : null);
         } else if (e.t) this.trap(e.t, v.selTrap === e.t.id ? 'sel' : null, v);
         else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v); }
@@ -846,6 +880,12 @@
         ctx.restore();
       }
     }
+    for (const rt of wave.routes) { // 공성추·보스가 바리케이드를 부수며 직진할 길 (예고된 길과 다를 때만, 금빛 점선)
+      if (!rt.siege) continue;
+      ctx.beginPath(); rt.siege.forEach((p, i) => { if (i) ctx.lineTo(p[0] * S, p[1] * S); else ctx.moveTo(p[0] * S, p[1] * S); });
+      ctx.setLineDash([S * 0.02, S * 0.2]); ctx.lineDashOffset = -flow * S * 0.44;
+      ctx.strokeStyle = 'rgba(233,185,73,0.95)'; ctx.lineWidth = Math.max(3, S * 0.07); ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.restore();
     for (const rt of wave.routes) if (rt.tunnel) this.hole(rt.entry[0], rt.entry[1], v); // 땅굴이 뚫릴 자리
     // 진입 지점의 몬스터 예고
@@ -908,7 +948,8 @@
       if (fill) { ctx.globalAlpha = 0.13; ctx.fill(); }
       ctx.globalAlpha = 0.75; ctx.setLineDash(dash ? [6, 5] : []); ctx.stroke(); ctx.setLineDash([]);
     };
-    if (st.kind === 'melee') { circle(st.leash + st.range, false, true); if (st.taunt) circle(st.engageR, true, false); }
+    const hold = !!(sel.ref || sel).hold; // 홀드 중인 근접 유닛은 쫓아 나가지 않으니 닿는 범위만 보여 준다
+    if (st.kind === 'melee') { circle((hold ? 0 : st.leash) + st.range, false, true); if (st.taunt) circle(st.engageR, true, false); }
     else circle(st.range, false, true);
     if (st.lull) circle(st.lull.radius, true, false);
     if (st.discord) circle(st.discord.radius, true, false);
@@ -964,6 +1005,7 @@
       }
     }
     ctx.fillStyle = 'rgba(8,10,16,0.5)'; ctx.fillRect(0, y + h - 2, W, 2);
+    if (v.preview) return;
     // 체력 막대 — 성문을 가리지 않는 자리에 둔다
     const bwid = S * 1.9, bh = h * 0.6, by = y + h * 0.2;
     let bx = (W - bwid) / 2;
@@ -1360,6 +1402,13 @@
     if (u.st && u.st.buffed) {
       ctx.font = '700 ' + Math.round(S * 0.2) + 'px ' + TEXT; ctx.fillStyle = '#8ff0e2'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('♪', px + S * 0.32, py - S * 0.34 + Math.sin(v.t * 4 + px) * 1.5);
+    }
+    if (u.ref && u.ref.hold) { // 홀드 배지: 자물쇠
+      const bx = px + S * 0.31, by = py - S * 0.05, br = S * 0.115;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
+      ctx.fillStyle = 'rgba(16,24,36,0.92)'; ctx.fill(); ctx.strokeStyle = '#8fc7ff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.lineWidth = Math.max(1.2, br * 0.2); ctx.beginPath(); ctx.arc(bx, by - br * 0.12, br * 0.3, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = '#8fc7ff'; rr(ctx, bx - br * 0.46, by - br * 0.12, br * 0.92, br * 0.64, br * 0.12); ctx.fill();
     }
     if (battle) {
       const ratio = u.hp / u.st.maxHp;

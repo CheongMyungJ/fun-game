@@ -213,25 +213,28 @@
   }
   const center = (i) => [((i % GW) + 0.5) * CS, (Math.floor(i / GW) + 0.5) * CS];
 
+  /* 두 점을 곧장 이어 걸어도 되는가: 막힘 없이 트여 있고, 늪을 가로지르지 않는다(양 끝이 모두 늪 안이면 괜찮다) */
+  nav.straight = function (m, x0, y0, x1, y1, pad, base) {
+    if (!nav.los(m, x0, y0, x1, y1, pad, base)) return false;
+    if (!swampOn(m, x0, y0, x1, y1)) return true;
+    const sa = nav.cellOf(x0, y0), sb = nav.cellOf(x1, y1);
+    return sa >= 0 && !!m.swamp[sa] && sb >= 0 && !!m.swamp[sb];
+  };
+
   /* 칸 중심을 잇는 경로를, 서로 바로 보이는 점끼리 이어 곧게 편다 */
   function pull(m, pts, base) {
     const out = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
       let j = pts.length - 1;
-      for (; j > i + 1; j--) {
-        const a = pts[i], b = pts[j];
-        if (!nav.los(m, a[0], a[1], b[0], b[1], 0.16, base)) continue;
-        const sa = nav.cellOf(a[0], a[1]), sb = nav.cellOf(b[0], b[1]);
-        if (swampOn(m, a[0], a[1], b[0], b[1]) && !(sa >= 0 && m.swamp[sa] && sb >= 0 && m.swamp[sb])) continue;
-        break;
-      }
+      for (; j > i + 1; j--) if (nav.straight(m, pts[i][0], pts[i][1], pts[j][0], pts[j][1], 0.16, base)) break;
       out.push(pts[j]); i = j;
     }
     return out;
   }
 
-  /* (x, y)에서 성문까지의 최적 경로. rng를 주면 비용이 거의 같은 갈래 사이에서 조금씩 다르게 고른다. */
+  /* (x, y)에서 성문까지의 최적 경로. 같은 자리에서는 언제나 같은 길이 나온다(예고한 길과 실제 이동이 어긋나지 않게).
+   * rng를 주면 비용이 거의 같은 갈래 사이에서 조금씩 다르게 고르지만, 게임에서는 쓰지 않는다. */
   nav.routeToGoal = function (m, x, y, rng, base) {
     const goal = base ? m.goalBase : m.goal, cost = base ? m.costBase : m.cost;
     const bk = (i) => m.blk[i] !== 0 && !(base && m.blk[i] === K.barricade);

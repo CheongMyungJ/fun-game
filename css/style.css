@@ -77,7 +77,7 @@ button { font: inherit; color: inherit; }
 .wheel-card h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted); }
 .wheel svg { display: block; width: 100%; max-width: 200px; margin: 0 auto; }
 .wheel text { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-.result { flex: 1; min-height: 5.6em; }
+.result { flex: 1; min-height: 5.6em; display: flow-root; }
 .result strong { display: block; font-size: 15px; }
 .result p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
 .result.landed strong { color: var(--gold); animation: pop 0.35s ease-out; }
@@ -148,7 +148,7 @@ button { font: inherit; color: inherit; }
 .spec-card.awk:hover, .spec-card.awk:focus-visible { border-color: #ff6a55; }
 /* 선택한 유닛 한 줄 요약 — 패널이 탭으로 접히는 폭에서만 보인다 */
 .strip { display: none; }
-.battle-status { text-align: center; padding: 12px 0; color: var(--muted); }
+.battle-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 12px 0; color: var(--muted); }
 .battle-status b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .pane h3 {
@@ -438,3 +438,93 @@ button { font: inherit; color: inherit; }
 /* ───────── 무리·공습·땅굴·투석기 알림 ───────── */
 .tag.pack { color: #ffb3a4; border-color: rgba(226, 96, 74, 0.45); background: rgba(226, 96, 74, 0.1); }
 .affix.raid { background: rgba(216, 162, 74, 0.12); border-color: rgba(216, 162, 74, 0.5); }
+
+/* ───────── 홀드 ───────── */
+.btn.hold { border-color: rgba(143, 199, 255, 0.45); white-space: nowrap; }
+.btn.hold:hover:not(:disabled) { border-color: #8fc7ff; }
+.btn.hold.on { background: rgba(143, 199, 255, 0.16); border-color: #8fc7ff; color: #cfe6ff; }
+.hold-row { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.hold-row .btn { flex: none; min-height: 36px; padding: 5px 12px; font-size: 13px; }
+.hold-row small { min-width: 0; font-size: 12px; color: var(--muted); }
+.hold-note { margin: 0 0 10px; }
+kbd { font: 600 10.5px/1 var(--font-body); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; white-space: nowrap; }
+.tree-link { margin: 10px 0 0; }
+.battle-status .btn.hold { min-height: 30px; padding: 3px 10px; }
+
+/* ───────── 룰렛 결과 미리보기 ───────── */
+.pv { cursor: pointer; background: transparent; border: 0; padding: 0; color: var(--muted); font-size: 11px; line-height: 1.3; text-align: center; }
+.pv span { display: block; margin-top: 3px; color: var(--gold); }
+.pv:hover span, .pv:focus-visible span { text-decoration: underline; }
+.pv-map { float: right; width: 44%; max-width: 104px; margin: 4px 0 4px 10px; animation: pop 0.35s ease-out; }
+.pv-map canvas { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.pv-foes { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; width: 100%; margin-top: 8px; text-align: left; }
+.pv-foes .face { width: 28px; height: 28px; border-radius: 8px; }
+.pv-foes i { font-style: normal; font-weight: 700; color: var(--ink); padding: 0 4px; }
+.pv-foes span { flex: 1 1 100%; margin-top: 2px; }
+.map-pv canvas { display: block; width: min(100%, 340px); height: auto; margin: 0 auto; border-radius: 12px; border: 1px solid var(--line); }
+.legend { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: var(--muted); }
+.legend li { display: flex; gap: 10px; align-items: flex-start; }
+.legend b { color: var(--ink); margin-right: 4px; }
+.lg { flex: none; width: 22px; height: 14px; margin-top: 3px; border-radius: 4px; }
+.lg.entry { background: #ff7d64; clip-path: polygon(50% 100%, 0 0, 50% 28%, 100% 0); border-radius: 0; }
+.lg.road { height: 0; margin-top: 9px; border-top: 3px dashed #ff7d64; border-radius: 0; }
+.lg.gate { background: #7a5230; border: 2px solid #8990a8; }
+.lg.high { background: #365440; border: 1.5px solid rgba(150, 200, 150, 0.7); }
+.lg.swamp { background: #324226; border: 1.5px solid #5d6f3a; }
+.lg.well { background: rgba(120, 190, 255, 0.25); border: 1.5px solid rgb(120, 190, 255); border-radius: 50%; width: 16px; height: 16px; margin: 1px 3px 0; }
+.lg.shrine { background: rgba(240, 196, 90, 0.25); border: 1.5px solid rgb(240, 196, 90); border-radius: 50%; width: 16px; height: 16px; margin: 1px 3px 0; }
+.modal-card h3 .count { margin-left: 4px; color: var(--ink); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+
+/* ───────── 게임 방법: 탭과 전직 트리 ───────── */
+.htabs { display: flex; gap: 6px; margin: 0 0 14px; padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.htabs button { flex: 1; min-height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
+.htabs button:hover { color: var(--ink); }
+.htabs button.on { background: var(--panel-2); color: var(--gold); }
+.cls-tabs { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; }
+.cls-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 6px 2px 5px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
+.cls-tab .face { width: 36px; height: 36px; border-radius: 10px; }
+.cls-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cls-tab:hover { color: var(--ink); }
+.cls-tab.on { border-color: var(--gold); background: rgba(233, 185, 73, 0.1); color: var(--gold); }
+.tree { --wire: #56608a; }
+.t-node { min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+.t-node p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.t-node b { font-size: 14.5px; }
+.t-node.base { display: flex; gap: 12px; align-items: flex-start; }
+.t-node.base .face { width: 52px; height: 52px; }
+.t-node.base .tag { margin-left: 6px; }
+.t-node.t-spec { border-color: rgba(233, 185, 73, 0.5); }
+.t-node.t-spec b { color: var(--gold); margin-left: 7px; }
+.t-node.t-awk { border-color: rgba(255, 106, 85, 0.5); }
+.t-node.t-awk b { color: #ff9d8e; margin-left: 7px; }
+.t-stats { margin: 8px 0 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.t-stem { width: 2px; height: 14px; margin: 0 auto; background: var(--wire); }
+.t-step { margin: 0 auto; width: fit-content; max-width: 100%; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--wire); font-size: 12px; color: var(--muted); text-align: center; }
+.t-step b { color: var(--gold); margin-right: 6px; }
+.t-step.awk b { color: #ff9d8e; }
+.t-fork { height: 12px; margin: 0 25%; border: 2px solid var(--wire); border-bottom: 0; border-radius: 10px 10px 0 0; position: relative; }
+.t-fork::before { content: ""; position: absolute; left: 50%; top: -8px; width: 2px; height: 8px; margin-left: -1px; background: var(--wire); }
+.t-fork { margin-top: 8px; }
+.t-join { height: 12px; margin: 0 25%; border: 2px solid var(--wire); border-top: 0; border-radius: 0 0 10px 10px; position: relative; margin-bottom: 8px; }
+.t-join::after { content: ""; position: absolute; left: 50%; bottom: -10px; width: 2px; height: 8px; margin-left: -1px; background: var(--wire); }
+.t-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.lv-table th, .lv-table td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.lv-table thead th { font-size: 11px; font-weight: 600; color: var(--muted); }
+.lv-table th:first-child { text-align: left; color: var(--ink); }
+.lv-table td:last-child { text-align: left; font-size: 11.5px; color: var(--muted); }
+.lv-table tr.r-spec td:last-child { color: var(--gold); }
+.lv-table tr.r-awk td:last-child { color: #ff9d8e; }
+
+@media (max-width: 699px) {
+  .diffs { display: flex; width: 100%; }
+  .diff { flex: 1 1 0; min-width: 0; padding: 8px 4px; }
+  .pv-map { max-width: 84px; margin-left: 8px; }
+  .pv-foes .face { width: 26px; height: 26px; }
+  .strip .btn.hold { flex: none; min-height: 34px; padding: 4px 9px; }
+  .cls-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .t-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .t-row { gap: 8px; }
+  .t-node { padding: 9px 10px; }
+  .hold-row { align-items: flex-start; }
+}

@@ -30,6 +30,8 @@ if (process.env.BOUNTY) RD.TUNE.bounty = +process.env.BOUNTY;
 if (process.env.WHP) RD.TUNE.waveHp = +process.env.WHP;
 if (process.env.WATK) RD.TUNE.waveAtk = +process.env.WATK;
 if (process.env.GATE) RD.TUNE.gateHp = +process.env.GATE;
+if (process.env.LANE) RD.TUNE.lane = +process.env.LANE; // LANE=적이 길을 따라 퍼지는 폭(칸)
+if (process.env.AFX) RD.DIFFS.hell.affixFrom = +process.env.AFX; // AFX=지옥 난이도에서 변이가 하나씩 더 붙기 시작하는 웨이브
 if (process.env.DHP) { const [a, b, c] = process.env.DHP.split(',').map(Number); for (const k of Object.keys(RD.DIFFS)) Object.assign(RD.DIFFS[k], { hp: a, atk: b, count: c }); } // DHP=체력,공격,수 배율을 직접 지정
 if (process.env.WB) { const [a, b, c] = process.env.WB.split(',').map(Number); RD.TUNE.waveBudget = (w) => a + b * w + c * w * w; } // WB=a,b,c
 if (process.env.CB) { const [a, b] = process.env.CB.split(',').map(Number); RD.TUNE.clearBonus = (w) => a + b * w; }         // CB=a,b
@@ -646,7 +648,7 @@ function arrangeOracle(run, iters) {
 function playOne(seed) {
   const rng = RD.makeRng(seed);
   const setup = RD.rollSetup(rng);
-  if (process.env.DIFF) setup.diff = process.env.DIFF; // DIFF=normal|hard|nightmare
+  if (process.env.DIFF) setup.diff = process.env.DIFF; // DIFF=normal|hard|nightmare|hell
   const run = RD.newRun(setup, seed);
   while (!run.over) {
     if (TRAPS && BOT !== 'naive') buyTraps(run);

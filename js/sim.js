@@ -254,7 +254,7 @@
     const big = size > 1.3;
     const m = {
       id: b.nid++, type, def: d, route, path: null, pi: 0,
-      ox: (b.rng() - 0.5) * (big ? 0.08 : 0.32), oy: (b.rng() - 0.5) * (big ? 0.08 : 0.32),
+      ox: (b.rng() - 0.5) * (big ? 0.08 : T.lane), oy: (b.rng() - 0.5) * (big ? 0.08 : T.lane),
       x: 0, y: 0, face: 1,
       hp, maxHp: hp, pow, atk: d.atk * pow, spd, armor, magicRes, regen, size, gate, gold, weight,
       alive: true, cd: 0.3 + b.rng() * 0.5, reach: 0.5 + 0.14 * size,
@@ -274,14 +274,20 @@
       m.x = o.at.x + (b.rng() - 0.5) * 0.3; m.y = o.at.y + (b.rng() - 0.5) * 0.3;
       if (RD.nav.blockedAt(b.map, m.x, m.y)) { m.x = o.at.x; m.y = o.at.y; }
       if (!o.rush) m.rushPt = null; // 구역 밖에서 생겨난(분열·소환) 적은 돌격하지 않는다
+      // 분열·소환으로 생긴 적은 어미가 가던 길을 이어 간다 (바리케이드를 부수며 직진하는 어미의 길은 물려받지 않는다)
+      const par = o.from;
+      if (par && par.path && !par.flying && !m.flying && !(par.def.siege && b.barrs.length)) {
+        m.path = par.path; m.pi = par.pi; m.breach = par.breach;
+        if (!rejoin(b, m)) setPath(b, m);
+      } else setPath(b, m);
     } else {
       m.x = route.entry[0] + m.ox; m.y = route.entry[1] + m.oy;
       if (route.tunnel) { // 땅굴에서 솟아오른다
         if (RD.nav.blockedAt(b.map, m.x, m.y)) { m.x = route.entry[0]; m.y = route.entry[1]; }
         fx(b, { k: 'puff', x: m.x, y: m.y, s: 0.9, d: 0.45 }); snd(b, 'crash');
       }
+      if (m.flying) setPath(b, m); else followRoute(b, m);
     }
-    setPath(b, m);
     b.monsters.push(m);
     b.alive++;
     return m;
@@ -356,7 +362,7 @@
     fx(b, { k: 'puff', x: m.x, y: m.y, s: m.size, d: 0.4 });
     if (m.gold > 0 && b.fxOn) fx(b, { k: 'txt', x: m.x, y: m.y + 0.1, s: '+' + m.gold, c: '#f2cf63', d: 0.8 });
     if (d.split) {
-      for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y }, rush: m.rush });
+      for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y }, rush: m.rush, from: m });
     }
     if (d.explode) {
       const R = d.explode.radius;
@@ -428,7 +434,27 @@
   RD.breachAt = (map, x, y) => RD.detourAt(map, x, y) > T.barrDetour;
 
   /* ───────── 길찾기와 걷기 ─────────
-   * 몬스터는 지금 위치에서 성문까지의 최적 경로를 받아 따라간다. 붙잡혔다 풀려나면 그 자리에서 다시 구한다. */
+   * 진입로(와 땅굴)에서 나온 적은 준비 단계에 예고된 길(route.pts)을 그대로 따라간다 — 붉은 점선과 실제 이동이 어긋나지 않는다.
+   * 유닛에게 끌려 길에서 벗어났다가 풀려나면 가던 길로 돌아가고, 그럴 수 없을 때(멀리 끌려갔거나 바리케이드가 부서져 길이 바뀌었을 때)만
+   * 그 자리에서 성문까지의 최적 경로를 새로 구한다. 새로 구하는 길도 같은 자리에서는 언제나 같다. */
+  const STRAIGHT = 0.14; // 곧장 걸어갈 수 있는지 볼 때의 몸통 여유
+  /* 예고된 길을 탄다. 공성형은 바리케이드를 무시한 길(route.siege)로 직진한다 */
+  function followRoute(b, m) {
+    const rt = m.route, siege = !!m.def.siege;
+    if (siege && b.barrs.length && !rt.siege) rt.siege = RD.nav.routeToGoal(b.map, rt.entry[0], rt.entry[1], null, true);
+    m.path = (siege && b.barrs.length && rt.siege) || rt.pts;
+    m.breach = siege || !!rt.breach;
+    m.pi = 0;
+  }
+  /* 가던 길의 남은 구간이 곧장 보이면 그리로 돌아간다 (지나쳐 온 굽이는 건너뛴다) */
+  function rejoin(b, m) {
+    const p = m.path;
+    if (!p || m.flying || m.pi >= p.length) return false;
+    const see = (i) => RD.nav.straight(b.map, m.x, m.y, p[i][0], p[i][1], STRAIGHT, m.breach);
+    if (!see(m.pi)) return false;
+    while (m.pi < p.length - 2 && see(m.pi + 1)) m.pi++;
+    return true;
+  }
   function setPath(b, m) {
     if (m.flying) {
       const end = m.route.pts[m.route.pts.length - 1];
@@ -437,9 +463,9 @@
     }
     // 공성형, 그리고 우회로가 너무 긴 적은 바리케이드를 무시하고 길을 잡는다(부수며 지나간다)
     const base = m.breach = !!m.def.siege || (b.barrs.length > 0 && RD.breachAt(b.map, m.x, m.y));
-    m.path = RD.nav.routeToGoal(b.map, m.x, m.y, b.rng, base);
+    m.path = RD.nav.routeToGoal(b.map, m.x, m.y, null, base);
     m.pi = 0;
-    while (m.pi < m.path.length - 2 && RD.nav.los(b.map, m.x, m.y, m.path[m.pi + 1][0], m.path[m.pi + 1][1], 0.14, base)) m.pi++;
+    while (m.pi < m.path.length - 2 && RD.nav.straight(b.map, m.x, m.y, m.path[m.pi + 1][0], m.path[m.pi + 1][1], STRAIGHT, base)) m.pi++;
   }
   /* 공성형 몬스터 앞을 가로막은 바리케이드 */
   function barricadeAhead(b, m) {
@@ -458,6 +484,7 @@
     o.alive = false; b.shake = 0.25; snd(b, 'crash');
     for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) b.map.blk[(o.gy + dy) * RD.GRID.GW + o.gx + dx] = 0;
     RD.nav.rebuild(b.map);
+    if (RD.refreshRoutes) RD.refreshRoutes(b.run); // 뒤이어 나오는 적은 뚫린 길을 기준으로 다시 잡은 길을 탄다
     b.repath = true; // 길이 뚫렸으니 모두 경로를 다시 잡는다
     fx(b, { k: 'puff', x: o.x, y: o.y, s: 2, d: 0.6 });
     fx(b, { k: 'txt', x: o.x, y: o.y - 0.3, s: '파괴!', c: '#ffcf8a', d: 0.9 });
@@ -466,7 +493,8 @@
     const pts = m.path;
     while (dist > 0 && m.pi < pts.length) {
       const last = m.pi >= pts.length - 2; // 성문 앞에서는 흩어지지 않는다
-      const tx = pts[m.pi][0] + (last ? m.ox * 0.4 : m.ox), ty = pts[m.pi][1] + (last ? 0 : m.oy);
+      let tx = pts[m.pi][0] + (last ? m.ox * 0.4 : m.ox), ty = pts[m.pi][1] + (last ? 0 : m.oy);
+      if (!last && RD.nav.blockedAt(b.map, tx, ty, m.breach)) { tx = pts[m.pi][0]; ty = pts[m.pi][1]; } // 길 폭이 좁은 굽이에서는 한가운데로 지난다
       const dx = tx - m.x, dy = ty - m.y, dd = Math.sqrt(dx * dx + dy * dy);
       if (dd <= dist) { m.x = tx; m.y = ty; m.pi++; dist -= dd; }
       else {
@@ -477,7 +505,7 @@
     }
     if (m.pi >= pts.length) leak(b, m);
   }
-  function release(b, m) { if (m.blocker) { m.blocker = null; setPath(b, m); } }
+  function release(b, m) { if (m.blocker) { m.blocker = null; if (!rejoin(b, m)) setPath(b, m); } }
 
   /* ───────── 몬스터 행동 ───────── */
   function stepMonster(b, m, dt) {
@@ -544,7 +572,7 @@
         m.tSummon = d.summon.interval;
         if (b.alive < 70) {
           for (let i = 0; i < d.summon.n; i++) {
-            const s = spawn(b, d.summon.type, m.route, { summoned: true, at: { x: m.x, y: m.y } });
+            const s = spawn(b, d.summon.type, m.route, { summoned: true, at: { x: m.x, y: m.y }, from: m });
             fx(b, { k: 'ring', x: s.x, y: s.y, r: 0.4, c: '#b388ff', d: 0.4 });
           }
         }
@@ -1052,13 +1080,15 @@
       return;
     }
     if (st.turret) stepTurret(b, u, dt * cry);
+    const hold = !!(u.ref && u.ref.hold); // 홀드: 자리를 떠나지 않고, 그 자리에서 닿는 적만 상대한다
     if (u.stunT > 0) { u.stunT -= dt; return; }
     if (u.silenceT > 0) { u.silenceT -= dt; if (st.kind === 'magic' || st.kind === 'heal') return; } // 침묵: 시전 불가
     u.cd -= dt * cry * (u.graspT > 0 ? 1 - u.graspAmt : 1); // 썩은 손아귀: 공격 속도 감소
 
     if (st.kind === 'melee') {
       let tgt = null, bd = Infinity;
-      const zone = st.leash + st.range, z2 = zone * zone;
+      const leash = hold ? 0 : st.leash;
+      const zone = leash + st.range, z2 = zone * zone;
       for (const m of b.monsters) {
         if (!m.alive || m.hidden || (m.flying && !st.hitsFlying)) continue;
         const pdx = m.x - u.px, pdy = m.y - u.py;
@@ -1069,17 +1099,21 @@
         if (dd < bd) { bd = dd; tgt = m; }
       }
       let chase = false;
-      if (!tgt) { tgt = aggroOf(u); chase = !!tgt; }
+      if (!tgt && !hold) { tgt = aggroOf(u); chase = !!tgt; }
       if (!tgt) { if (!atPost(u)) travel(b, u, u.px, u.py, mv * dt); return; }
       let dx = tgt.x - u.x, dy = tgt.y - u.y, dd = Math.sqrt(dx * dx + dy * dy);
       const want = Math.max(0.5, st.range - 0.1);
-      if (dd > want) {
+      const ox = u.x - u.px, oy = u.y - u.py, out = ox * ox + oy * oy > (leash + 0.06) * (leash + 0.06);
+      if (!chase && out) { // 구역 밖에 나가 있었으면(반격하러 나갔거나 홀드를 막 켰으면) 걸어서 돌아온다
+        travel(b, u, u.px, u.py, mv * dt);
+        dx = tgt.x - u.x; dy = tgt.y - u.y; dd = Math.sqrt(dx * dx + dy * dy);
+      } else if (dd > want) {
         const s = Math.min(dd - want, mv * dt);
         if (chase) travel(b, u, tgt.x, tgt.y, s);
         else {
           let nx = u.x + (dx / dd) * s, ny = u.y + (dy / dd) * s;
           const lx = nx - u.px, ly = ny - u.py, ld = Math.sqrt(lx * lx + ly * ly);
-          if (ld > st.leash) { nx = u.px + (lx / ld) * st.leash; ny = u.py + (ly / ld) * st.leash; }
+          if (ld > leash) { nx = u.px + (ld ? lx / ld : 0) * leash; ny = u.py + (ld ? ly / ld : 0) * leash; }
           if (!RD.nav.blockedAt(b.map, nx, ny)) {
             if (Math.abs(nx - u.x) + Math.abs(ny - u.y) > 0.002) u.walking = true;
             u.x = nx; u.y = ny;
@@ -1124,6 +1158,7 @@
     }
 
     if (st.kind === 'ranged' || st.kind === 'magic') {
+      if (hold && !atPost(u)) { travel(b, u, u.px, u.py, mv * dt); return; } // 홀드를 켜면 먼저 제자리로 돌아온다
       const R2 = st.range * st.range;
       const cands = [];
       for (const m of b.monsters) {
@@ -1131,7 +1166,7 @@
         cands.push(m);
       }
       if (!cands.length) {
-        const a = aggroOf(u);
+        const a = hold ? null : aggroOf(u);
         if (a) travel(b, u, a.x, a.y, mv * dt);              // 사거리에 들어올 때까지 다가간다
         else if (!atPost(u)) travel(b, u, u.px, u.py, mv * dt);
         return;
@@ -1296,7 +1331,7 @@
     if (b.dirty) reindex(b, false);
     if (b.repath) {
       b.repath = false;
-      for (const m of b.monsters) if (m.alive && !m.flying && !m.blocker) setPath(b, m);
+      for (const m of b.monsters) if (m.alive && !m.flying) { if (m.blocker) m.path = null; else setPath(b, m); } // 붙잡힌 적은 풀려날 때 새로 잡는다
       for (const u of b.units) u.nav = null;
     }
     for (const o of b.barrs) if (o.hit > 0) o.hit -= dt;
