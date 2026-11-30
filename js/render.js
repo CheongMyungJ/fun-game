@@ -1468,12 +1468,19 @@
     const ctx = this.ctx, S = this.S, tx = d.tx * S, ty = d.ty * S;
     const onField = d.over && d.over.kind === 'field';
     if (onField) {
+      if (d.snap) { // 설 수 없는 곳을 가리키고 있다: 가리킨 곳에 ×를 치고, 실제로 설 가장 가까운 자리까지 점선으로 잇는다
+        const rx = d.rx * S, ry = d.ry * S + S * 0.3, k = S * 0.09;
+        ctx.strokeStyle = 'rgba(236,231,218,0.75)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(rx - k, ry - k); ctx.lineTo(rx + k, ry + k); ctx.moveTo(rx + k, ry - k); ctx.lineTo(rx - k, ry + k); ctx.stroke();
+        ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(tx, ty + S * 0.3); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+      }
       ctx.strokeStyle = d.ok ? COL.jade : COL.ember; ctx.fillStyle = d.ok ? 'rgba(92,201,143,0.18)' : 'rgba(226,96,74,0.2)'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.ellipse(tx, ty + S * 0.3, S * 0.32, S * 0.13, 0, 0, TAU); ctx.fill(); ctx.stroke();
     }
     if (v.battle) {
       const u = v.battle.units.find((x) => x.id === d.unit.id);
-      if (!u || !u.alive) return;
+      if (!u || !u.alive || !onField) return; // 전장 밖에 놓으면 명령이 취소된다
       ctx.strokeStyle = COL.gold; ctx.lineWidth = 2.5; ctx.setLineDash([7, 6]);
       ctx.beginPath(); ctx.moveTo(u.x * S, u.y * S + S * 0.25); ctx.lineTo(tx, ty + S * 0.25); ctx.stroke(); ctx.setLineDash([]);
       return;

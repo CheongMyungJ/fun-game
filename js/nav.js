@@ -310,6 +310,48 @@
     return out;
   };
 
+  /* (x, y)에서 걸어서 닿을 수 있는 칸들 (nav.path와 같은 규칙: 여덟 방향, 모서리는 끼어 지나가지 못한다) */
+  nav.reach = function (m, x, y) {
+    const seen = new Uint8Array(GW * GH), s = nearestOpen(m, x, y);
+    if (s < 0) return seen;
+    const stack = [s];
+    seen[s] = 1;
+    while (stack.length) {
+      const cur = stack.pop(), gx = cur % GW, gy = (cur - gx) / GW;
+      for (const [dx, dy] of NB) {
+        const xx = gx + dx, yy = gy + dy;
+        if (!inb(xx, yy)) continue;
+        const j = idx(xx, yy);
+        if (seen[j] || m.blk[j]) continue;
+        if (dx && dy && (m.blk[idx(gx + dx, gy)] || m.blk[idx(gx, gy + dy)])) continue;
+        seen[j] = 1; stack.push(j);
+      }
+    }
+    return seen;
+  };
+
+  /* (x, y)에 가장 가까운, 설 수 있는 지점 [x, y]. 그 자리에 설 수 있으면 그대로 돌려준다.
+   * box = { x0, y0, x1, y1 }: 설 수 있는 범위, mask: 이 칸들 안에서만 고른다(없으면 막히지 않은 모든 칸).
+   * 설 곳이 하나도 없으면 null */
+  nav.nearestSpot = function (m, x, y, box, mask) {
+    const cx = Math.max(box.x0, Math.min(box.x1, x)), cy = Math.max(box.y0, Math.min(box.y1, y));
+    const c = nav.cellOf(cx, cy);
+    if (c >= 0 && !m.blk[c] && (!mask || mask[c])) return [cx, cy];
+    const E = 0.1; // 막힌 칸에 딱 붙지 않게 칸 안쪽으로 들이는 여유
+    let best = null, bd = Infinity;
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const i = idx(gx, gy);
+      if (m.blk[i] || (mask && !mask[i])) continue;
+      const x0 = Math.max(box.x0, gx * CS + E), x1 = Math.min(box.x1, (gx + 1) * CS - E);
+      const y0 = Math.max(box.y0, gy * CS + E), y1 = Math.min(box.y1, (gy + 1) * CS - E);
+      if (x0 > x1 || y0 > y1) continue;
+      const px = Math.max(x0, Math.min(x1, x)), py = Math.max(y0, Math.min(y1, y));
+      const d = (px - x) * (px - x) + (py - y) * (py - y);
+      if (d < bd) { bd = d; best = [px, py]; }
+    }
+    return best;
+  };
+
   /* 가장 가까운 성문 중심의 x (비행 몬스터용) */
   nav.gateX = function (m, x) {
     if (m.open) return Math.max(0.6, Math.min(W - 0.6, x));

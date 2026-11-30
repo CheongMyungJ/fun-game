@@ -538,7 +538,7 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
     const u = run.units.find((x) => x.id === G.selId);
     if (!u) {
       return `${synergyHtml()}<h3>유닛</h3><p class="hint">전장이나 대기석의 유닛을 누르면 능력치와 강화 메뉴가 나옵니다.</p>
-<p class="hint">옮기기: 유닛을 끌어다 놓거나, 유닛을 고른 뒤 원하는 지점을 누르세요. 칸이 없으니 어디든, 다른 유닛 위에도 놓을 수 있습니다. 전투 중에는 걸어서 이동합니다.</p>
+<p class="hint">옮기기: 유닛을 끌어다 놓으세요. 누르는 것은 고르기만 하고, 빈 땅을 누르면 선택이 풀립니다. 칸이 없으니 어디든, 다른 유닛 위에도 놓을 수 있습니다. 바위나 물처럼 설 수 없는 곳에 놓으면 가장 가까운 자리로 갑니다. 전투 중에는 걸어서 이동합니다.</p>
 <p class="hint">저지: 유닛이 동시에 붙잡아 둘 수 있는 적의 수. 넘치는 적은 그대로 지나갑니다.</p>`;
     }
     const C = RD.CLASSES[u.cls];
@@ -725,12 +725,12 @@ ${synergyHtml()}`;
     const body = H.tab === 'tree' ? treeHtml(H.cls) : `<ol class="rules">
   <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다. 전장과 적 군단은 결과 칸의 미리보기를 누르면 실제로 싸울 지형과 나올 적·보스를 출정 전에 볼 수 있습니다.</li>
   <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 적은 예고된 길을 그대로 따라 걷고, 유닛에게 끌려 나갔다 풀려나면 가던 길로 돌아갑니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
-  <li><b>자유 배치</b>: 칸이 없습니다. 지형 위 어디든 유닛을 놓을 수 있고, 유닛끼리 겹쳐 놓아도 됩니다. 겹친 유닛은 누를 때마다 차례로 선택됩니다. 다만 뭉칠수록 범위 공격 한 번에 여럿이 맞습니다.</li>
+  <li><b>자유 배치</b>: 칸이 없습니다. 유닛을 끌어서 지형 위 어디든 놓을 수 있고, 유닛끼리 겹쳐 놓아도 됩니다. 누르는 것은 고르기만 하고(빈 땅을 누르면 선택이 풀립니다), 옮기는 것은 끌어서만 됩니다. 바위·물·성벽처럼 설 수 없는 곳에 놓으면 가장 가까운 설 수 있는 자리에 놓입니다. 겹친 유닛은 누를 때마다 차례로 선택됩니다. 다만 뭉칠수록 범위 공격 한 번에 여럿이 맞습니다.</li>
   <li><b>돌격 구역</b>: 진입로 둘레 ${RD.TUNE.rush.r}칸(전장에 붉게 표시)에서는 적이 달려 들어옵니다. 그 안의 적은 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%이고 붙잡을 수 없습니다. 진입로 코앞에 화력을 몰아 두기보다, 구역을 벗어난 길목에서 싸우세요. 땅굴에서 솟는 적은 돌격하지 않습니다.</li>
   <li><b>무리</b>: 적은 한 마리씩 오지 않고 무리를 지어 한꺼번에 몰려옵니다. 무리가 탱커의 저지 수를 넘으면 나머지는 그대로 뒤로 흘러듭니다. 한 줄 방어로는 버티기 어렵습니다.</li>
   <li><b>공습·땅굴·투석기</b>: 3웨이브부터는 전열을 넘어 후열을 덮치는 하피, 5웨이브부터는 성문 근처에서 솟아오르는 땅굴, 8웨이브부터는 뭉친 곳을 멀리서 쏘는 투석기가 섞여 옵니다. 적 정보 탭과 전장의 표시를 보고 웨이브마다 진형을 바꾸세요.</li>
   <li><b>붙잡기</b>: 근접 유닛은 자기 구역에 들어온 적에게 달려가 붙잡습니다. 유닛마다 붙잡을 수 있는 수(저지)가 정해져 있고, 넘치는 적은 그대로 지나갑니다. 원거리 유닛도 적과 부딪히면 붙잡히니 길에서 떨어뜨려 두세요.</li>
-  <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
+  <li><b>전투 중 이동</b>: 유닛을 끌어서 다른 곳에 놓으면 걸어서 자리를 옮깁니다. 갈 수 없는 곳을 가리키면 걸어서 닿을 수 있는 가장 가까운 자리로 갑니다. 전장 밖(성벽 아래)에 놓거나 Esc를 누르면 명령이 취소됩니다. 이동 중에는 싸우지 못합니다. 일시 정지 중에도 명령할 수 있습니다.</li>
   <li><b>반격</b>: 사거리 밖에서 공격받은 유닛은 그 적을 쫓아가 때린 뒤 제자리로 돌아옵니다.</li>
   <li><b>홀드</b>: 유닛을 고르고 <b>✋ 홀드</b>(또는 H)를 켜면 그 유닛은 자리를 떠나지 않습니다. 근접 유닛은 구역으로 달려 나가지 않고 닿는 적만 베며, 원거리 유닛은 멀리서 맞아도 쫓아가지 않습니다. 유닛마다 따로 켜고 끄고, 전투 중에도 바꿀 수 있습니다. 홀드 중인 유닛에는 자물쇠 표시가 붙습니다. 사제와 공병은 원래 자리를 지킵니다.</li>
   <li><b>바리케이드</b>: 상점에서 사서 준비 단계에 설치합니다. 적은 돌아가야 하므로 길을 좁히거나 원하는 길목으로 몰 수 있습니다. 길을 완전히 막을 수는 없고, 돌아가는 길이 ${RD.TUNE.barrDetour}칸 넘게 길어지면 적이 돌아가는 대신 부수고 지나갑니다. 공성추와 일부 보스는 언제나 부수며 직진하고, 그 길은 금빛 점선으로 따로 예고됩니다.</li>
@@ -925,7 +925,7 @@ ${retry}
       case 'buy': {
         const r = RD.buy(run, +el.dataset.i);
         if (result(r)) snd('coin');
-        if (r.ok && r.unit) { G.selId = r.unit.id; G.selMonster = null; if (isPhone()) G.sheetOpen = false; toast('고용했습니다. 전장에서 놓을 곳을 누르세요.'); }
+        if (r.ok && r.unit) { G.selId = r.unit.id; G.selMonster = null; if (isPhone()) G.sheetOpen = false; toast('고용했습니다. 대기석의 유닛을 전장으로 끌어다 놓으세요.'); }
         refresh(); break;
       }
       case 'cap': if (result(RD.buyCap(run))) snd('coin'); refresh(); break;
@@ -963,7 +963,8 @@ ${retry}
     // 글쇠 자리로 읽는다(한글 입력 상태에서도 Q·W·E·H가 듣는다). 자리를 알 수 없으면 글자로
     const letter = /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : e.key.length === 1 ? e.key.toLowerCase() : '';
     const sk = G.battle && letter ? 'qwe'.indexOf(letter) : -1;
-    if (e.key === 'Escape' && (G.placing || G.casting)) { G.placing = null; G.casting = null; G.aim = null; G.ghost = null; refresh(); }
+    if (e.key === 'Escape' && G.drag && G.drag.active) { G.drag = null; G.ptr = null; G.ghost = null; refresh(); } // 끌던 것을 제자리에 둔다
+    else if (e.key === 'Escape' && (G.placing || G.casting)) { G.placing = null; G.casting = null; G.aim = null; G.ghost = null; refresh(); }
     else if (sk >= 0 && G.run.skills[sk]) useSkill(G.run.skills[sk].id);
     else if (letter === 'h') toggleHold();
     else if (e.key === ' ') { e.preventDefault(); if (G.battle) { G.paused = !G.paused; refresh(); } else startBattle(); }
@@ -1005,16 +1006,22 @@ ${retry}
     const next = ring[(ring.indexOf(sel) + 1) % ring.length];
     G.selId = next.id === G.cycle0 ? null : next.id;
   }
+  /* 끌고 있는 유닛이 놓일 자리. (rx, ry)는 가리킨 곳, (tx, ty)는 실제로 설 곳이다.
+   * 바위·물·전장 밖처럼 설 수 없는 곳을 가리키면 가장 가까운 설 수 있는 자리로 맞춘다(전투 중에는 걸어서 닿는 곳 가운데에서). */
   function dragTarget(d, p) {
     const S = G.R.S;
     d.x = p.x; d.y = p.y;
     d.over = G.R.hit(p.x, p.y + d.lift * S);
-    d.tx = p.x / S; d.ty = p.y / S + d.lift;
-    if (d.over && d.over.kind === 'field') {
-      d.tx = RD.clamp(d.tx, 0.3, RD.COLS - 0.3); d.ty = RD.clamp(d.ty, RD.FIELD_TOP, RD.ROWS - 0.3);
-      const full = !G.battle && d.unit.x == null && RD.placedCount(G.run) >= RD.capOf(G.run); // 지휘력이 꽉 찼으면 교대만 된다
-      d.ok = RD.canPlaceAt(G.run, d.tx, d.ty).ok && (!full || !!RD.swapTarget(G.run, d.unit, d.tx, d.ty));
-    } else d.ok = false;
+    d.rx = d.tx = p.x / S; d.ry = d.ty = p.y / S + d.lift;
+    d.ok = false; d.snap = false;
+    if (!d.over || d.over.kind !== 'field') return;
+    const bu = G.battle ? G.battle.units.find((v) => v.id === d.unit.id) : null;
+    const spot = RD.nearestPlace(G.run, d.rx, d.ry, bu ? [bu.x, bu.y] : null);
+    if (!spot) return;
+    d.tx = spot.x; d.ty = spot.y;
+    d.snap = Math.hypot(spot.x - d.rx, spot.y - d.ry) > 0.12;
+    const full = !G.battle && d.unit.x == null && RD.placedCount(G.run) >= RD.capOf(G.run); // 지휘력이 꽉 찼으면 교대만 된다
+    d.ok = !full || !!RD.swapTarget(G.run, d.unit, d.tx, d.ty);
   }
   function bindCanvas(cv) {
     const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -1111,11 +1118,12 @@ ${retry}
     return ok;
   }
 
+  /* 누르기: 고르거나 선택을 풀기만 한다. 유닛을 옮기는 것은 끌어서만 된다
+   * (다른 유닛을 고르려다, 또는 선택을 풀려고 빈 땅을 누르다가 유닛이 움직이지 않게). */
   function tap(h, hitUnit) {
     const run = G.run;
     if (!h) { G.selId = null; G.selMonster = null; refresh(); return; }
     const sel = run.units.find((x) => x.id === G.selId);
-    const fx = h.kind === 'field' ? RD.clamp(h.x, 0.3, RD.COLS - 0.3) : 0, fy = h.kind === 'field' ? h.y : 0;
     if (G.battle) {
       let best = null, bd = 0.5;
       if (h.kind === 'field') {
@@ -1127,7 +1135,6 @@ ${retry}
       }
       if (hitUnit) { pickUnit(h, hitUnit); G.selMonster = null; }
       else if (best) { G.selMonster = best; G.selId = null; }
-      else if (sel && sel.x != null && h.kind === 'field' && fy >= RD.FIELD_TOP) order(sel, fx, fy);
       else { G.selId = null; G.selMonster = null; }
       refresh(); return;
     }
@@ -1150,13 +1157,7 @@ ${retry}
       refresh(); return;
     }
     G.selBarr = null; G.selTrap = null;
-    if (u) {
-      pickUnit(h, u);
-    } else if (sel && h.kind === 'field' && fy >= RD.FIELD_TOP) {
-      if (result(RD.moveUnit(run, sel, fx, fy))) { snd('place'); rushNote(sel); }
-    } else if (sel && h.kind === 'bench' && h.i < RD.BENCH) {
-      result(RD.benchUnit(run, sel, h.i));
-    } else G.selId = null;
+    if (u) pickUnit(h, u); else G.selId = null;
     if (!u && !sel && h.kind === 'field') { // 지형 설명
       const t = RD.nav.terrainAt(run.map, h.x, h.y);
       const key = t.spot || (t.high ? 'high' : t.swamp ? 'swamp' : t.blocked ? 'rock' : null);

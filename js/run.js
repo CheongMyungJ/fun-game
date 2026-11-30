@@ -108,6 +108,13 @@
     if (RD.nav.blockedAt(run.map, x, y)) return fail('지형에 막혀 배치할 수 없는 곳입니다.');
     return ok();
   };
+  /* (x, y)에 유닛을 놓으려 할 때 실제로 설 자리 { x, y }. 지형에 막혔거나 전장 밖이면 가장 가까운 설 수 있는 지점으로 맞춘다.
+   * from = [x, y]를 주면(전투 중 이동) 거기서 걸어서 닿을 수 있는 곳 가운데에서 고른다. 설 곳이 전혀 없으면 null */
+  RD.nearestPlace = function (run, x, y, from) {
+    const box = { x0: 0.3, y0: RD.FIELD_TOP, x1: RD.COLS - 0.3, y1: RD.ROWS - 0.3 };
+    const p = RD.nav.nearestSpot(run.map, x, y, box, from ? RD.nav.reach(run.map, from[0], from[1]) : null);
+    return p ? { x: p[0], y: p[1] } : null;
+  };
   /* 대기석 유닛을 (x, y)에 내놓을 수 있는가. 지휘력이 꽉 찼으면 전장 유닛 위에 놓아 교대할 때만 된다 */
   RD.swapTarget = function (run, u, x, y) {
     if (u.x != null || RD.placedCount(run) < RD.capOf(run)) return null;
