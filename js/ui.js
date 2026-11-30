@@ -39,6 +39,7 @@
     legion: ['#7a2f26', '#9b3f31', '#5e221b'],
     skill: ['#1f4f7a', '#2a6a9e', '#173c5e'],
     pact: ['#5e3a1c', '#7d4f27', '#472a13'],
+    loot: ['#8a6a1c', '#b08a2a', '#6b5216'],
   };
 
   /* ───────── 뼈대 ───────── */
@@ -391,10 +392,11 @@
     const d = RD.MONSTERS[e.type], run = G.run, w = run.next;
     const ms = RD.monsterStats(run, e.type, { wave: w.index, affixes: w.affixes, elite: e.elite });
     const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
-    const label = e.boss ? `<span class="tag boss">${w.isFinal ? '최종 보스' : '중간 보스'}</span>` : e.elite ? `<span class="tag boss">정예${e.n > 1 ? ' ×' + e.n : ''}</span>` : `<span class="x">×${e.n}</span>${e.pack > 1 ? `<span class="tag pack">${e.pack}마리씩</span>` : ''}`;
+    const label = d.treasure ? '<span class="tag boss">보물</span>' : e.boss ? `<span class="tag boss">${w.isFinal ? '최종 보스' : '중간 보스'}</span>` : e.elite ? `<span class="tag boss">정예${e.n > 1 ? ' ×' + e.n : ''}</span>` : `<span class="x">×${e.n}</span>${e.pack > 1 ? `<span class="tag pack">${e.pack}마리씩</span>` : ''}`;
     const extra = e.elite ? ' 정예: 체력 3배, 공격력 1.5배.' : e.boss ? (ms.gate >= 999 ? ' 성벽에 닿으면 즉시 패배.' : ` 약화된 모습으로 먼저 나타난다. 성벽에 닿으면 성벽 −${ms.gate}.`) : '';
     const atk = monAtk(d, ms);
-    const nums = `체력 <b>${Math.round(ms.hp)}</b>` + (atk ? ` · 공격 <b>${atk}</b>` : '') + (ms.armor ? ` · 장갑 <b>${ms.armor}</b>` : '');
+    const nums = `체력 <b>${Math.round(ms.hp)}</b>` + (atk ? ` · 공격 <b>${atk}</b>` : '') + (ms.armor ? ` · 장갑 <b>${ms.armor}</b>` : '')
+      + (d.golden ? ` · 이동 <b>${ms.spd.toFixed(2)}</b>칸/초 · 처치 골드 ${gold(ms.gold)}` : '');
     return `<li>${mface(e.type)}<div class="mon-body"><div class="mon-head"><b>${e.elite ? '정예 ' : ''}${d.name}</b>${label}${tags}</div><p class="mon-nums">${nums}</p><p>${d.desc}${extra}</p><p class="move"><b>${d.move[0]}</b> ${d.move[1]}</p></div></li>`;
   }
 
@@ -405,39 +407,55 @@
     return `<span class="stars" title="레벨 ${lv}">${aw ? `<i>${'★'.repeat(aw)}</i>` : ''}${'★'.repeat(Math.min(lv, 5) - aw)}</span>`;
   }
   function roadmap(run) {
+    const hunt = !!(run.next && run.next.bonus); // 황금 사냥 중에는 방금 막은 보스 웨이브 칸이 '지금'이다
     let cells = '';
     for (let w = 1; w <= RD.TOTAL_WAVES; w++) {
-      const boss = RD.BOSS_WAVES.indexOf(w) >= 0, elite = !!RD.ELITE_WAVES[w];
-      const cls = (w < run.wave ? 'done ' : w === run.wave ? 'now ' : '') + (boss ? 'boss' : elite ? 'elite' : '');
-      cells += `<li class="${cls}" title="웨이브 ${w}${boss ? ' · 보스' : elite ? ' · 정예' : ''}">${boss ? '♛' : elite ? '◆' : ''}</li>`;
+      const boss = RD.BOSS_WAVES.indexOf(w) >= 0, elite = !!RD.ELITE_WAVES[w], bonus = RD.BONUS_AFTER.indexOf(w) >= 0;
+      const cls = (w < run.wave ? 'done ' : w === run.wave && !hunt ? 'now ' : '') + (boss ? 'boss' : elite ? 'elite' : '') + (bonus ? ' gold' : '') + (bonus && hunt && w === run.wave - 1 ? ' hunt' : '');
+      cells += `<li class="${cls}" title="웨이브 ${w}${boss ? ' · 보스' : elite ? ' · 정예' : ''}${bonus ? ' · 막으면 황금 사냥' : ''}">${boss ? '♛' : elite ? '◆' : ''}</li>`;
     }
     return `<ol class="road" aria-label="웨이브 ${run.wave} / ${RD.TOTAL_WAVES}">${cells}</ol>`;
+  }
+
+  /* 황금 사냥(보너스 라운드)의 규칙 안내 */
+  function huntInfo(run, w) {
+    const pot = w.typeList.reduce((a, e) => a + e.n * RD.monsterStats(run, e.type, { wave: w.index }).gold, 0);
+    return `<p class="affix gold">🪙 <b>황금 사냥</b> — 웨이브 ${w.after}의 보스를 막아낸 보상. 황금 몬스터들이 금빛 점선을 따라 성벽 너머로 달아난다. 붙잡을 수 없고, 유닛을 공격하지 않으며, 성벽에 닿아도 피해가 없다. 달아나기 전에 잡은 만큼 골드를 얻는다(모두 잡으면 ${gold(pot)}). 둔화·기절·함정은 통한다.</p>
+<p class="affix gold">👑 <b>보물 고블린</b> — 한 마리가 섞여 온다. 닿는 곳에 들어오면 유닛들이 이것부터 노린다. 잡으면 보물 룰렛이 유닛·전술서·유물 가운데 하나를 준다.</p>
+<p class="affix gold">📯 <b>지휘관 스킬</b> — 이 라운드에서는 재사용 대기와 상관없이 스킬마다 한 번씩 쓸 수 있고, 여기서 써도 다음 웨이브의 대기에 영향이 없다.</p>
+<p class="lvline">이 라운드는 웨이브로 세지 않습니다. 끝나면 웨이브 ${run.wave}의 적 정보가 나옵니다. 변이와 계약의 대가는 황금 몬스터에게 적용되지 않습니다.</p>`;
   }
 
   function paneWave() {
     const run = G.run, w = run.next, b = G.battle;
     const legion = RD.LEGIONS[run.legion], map = RD.MAPS[run.mapId];
+    const hunt = !!w.bonus; // 보너스 라운드 '황금 사냥'
     const head = b
-      ? `<h3>웨이브 ${w.index} 진행 중 <span class="count">남은 적 ${b.alive + (b.total - b.qi)}</span></h3>`
-      : `<h3>다음 공격 — 웨이브 ${w.index} <span class="count">총 ${w.total}마리</span></h3>`;
+      ? `<h3>${hunt ? '황금 사냥' : '웨이브 ' + w.index} 진행 중 <span class="count">남은 적 ${b.alive + (b.total - b.qi)}</span></h3>`
+      : hunt ? `<h3>보너스 라운드 — 황금 사냥 <span class="count">총 ${w.total}마리</span></h3>`
+        : `<h3>다음 공격 — 웨이브 ${w.index} <span class="count">총 ${w.total}마리</span></h3>`;
     const sc = RD.waveScale(w.index), T = RD.TUNE;
-    const lv = w.index === 1
+    const lv = hunt ? huntInfo(run, w) : w.index === 1
       ? `<p class="lvline"><b>적 레벨 1</b> 웨이브가 오를 때마다 모든 적의 체력 +${(T.waveHp * 100).toFixed(1)}%, 공격력 +${(T.waveAtk * 100).toFixed(1)}%.</p>`
       : `<p class="lvline"><b>적 레벨 ${w.index}</b> 1웨이브보다 체력 <b>+${Math.round(sc.hpUp * 100)}%</b>, 공격력 <b>+${Math.round(sc.atkUp * 100)}%</b></p>`;
     const RU = RD.TUNE.rush;
-    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : `<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 길, 푸른 점선은 비행 경로입니다. 적은 예고된 길을 그대로 따라옵니다${w.routes.some((rt) => rt.siege) ? ' (금빛 점선: 공성추·보스가 바리케이드를 부수며 직진할 길)' : ''}. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>
+    const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>'
+      : hunt ? `<p class="hint">금빛 점선이 황금 몬스터가 달아나는 길입니다. 싸움을 걸어오지 않으니 유닛을 길 바로 옆에 붙여 세워도 됩니다. 사거리가 길을 오래 덮는 자리, 두 길이 겹치는 자리에 화력을 모으세요.</p>
+<p class="hint"><b class="rush-b">돌격 구역</b> 진입로 둘레의 붉은 땅에서는 황금 몬스터도 더 빨리 달리고 피해를 ${Math.round(RU.cut * 100)}% 덜 받습니다. 구역을 벗어난 곳에서 노리세요.</p>`
+      : `<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 길, 푸른 점선은 비행 경로입니다. 적은 예고된 길을 그대로 따라옵니다${w.routes.some((rt) => rt.siege) ? ' (금빛 점선: 공성추·보스가 바리케이드를 부수며 직진할 길)' : ''}. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>
 <p class="hint"><b class="rush-b">돌격 구역</b> 진입로 둘레의 붉은 땅에서는 적이 달려 들어옵니다 — 이동 속도 +${Math.round((RU.spd - 1) * 100)}%, 받는 피해 −${Math.round(RU.cut * 100)}%, 붙잡을 수 없음. 구역을 벗어난 길목에서 막으세요.</p>`;
     const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix ${A.hell ? 'hell' : ''}">${A.icon} <b>${A.hell ? '지옥 변이' : '변이'}: ${A.name}</b> — ${A.desc}</p>`; }).join('');
     const HL = RD.TUNE.hell;
     const fires = w.fires && w.fires.length ? `<p class="affix hell">🔥 <b>업화의 땅 ${w.fires.length}곳</b> — 전장에 표시된 자리에서 ${HL.firePeriod}초마다 불기둥이 ${HL.fireBurn}초 동안 솟는다. 그 안의 유닛은 초당 ${Math.round(HL.fireDps * (1 + T.waveAtk * (w.index - 1)))}의 피해(방어 무시)를 받는다. 솟기 ${HL.fireWarn}초 전에 땅이 달아오르고, 적은 타지 않는다. 자리는 웨이브마다 바뀐다.</p>` : '';
     const hurtU = b ? [] : run.units.filter((u) => RD.isHurt(run, u));
-    const hurt = hurtU.length ? `<p class="affix wound">🩹 <b>부상 ${hurtU.length}명</b> — ${hurtU.map((u) => RD.CLASSES[u.cls].name).join(', ')}. 지난 전투에서 쓰러져 이번 웨이브에는 싸우지 못하고, 다음 웨이브에 돌아온다. 유닛을 눌러 골드로 치료하거나 대기석의 유닛과 교대하라.</p>` : '';
+    const hurt = hurtU.length ? `<p class="affix wound">🩹 <b>부상 ${hurtU.length}명</b> — ${hurtU.map((u) => RD.CLASSES[u.cls].name).join(', ')}. 지난 전투에서 쓰러져 ${hunt ? '황금 사냥과 웨이브 ' + run.wave : '이번 웨이브'}에는 싸우지 못하고, 그다음 웨이브에 돌아온다. 유닛을 눌러 골드로 치료하거나 대기석의 유닛과 교대하라.</p>` : '';
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i === RD.BOSS_WAVES.length - 1 ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
-    const curses = RD.activeCurses(run).map((c) => { const P = RD.PACTS[c.id]; return `<p class="affix curse">${P.icon} <b>${P.name}</b> — ${P.now}${c.left ? ` <span class="tag">${c.left}웨이브 남음</span>` : ' <span class="tag">끝까지</span>'}</p>`; }).join('');
+    const curses = hunt ? '' : RD.activeCurses(run).map((c) => { const P = RD.PACTS[c.id]; return `<p class="affix curse">${P.icon} <b>${P.name}</b> — ${P.now}${c.left ? ` <span class="tag">${c.left}웨이브 남음</span>` : ' <span class="tag">끝까지</span>'}</p>`; }).join('');
     const skills = run.skills.map((k) => {
       const d = RD.SKILLS[k.id], wait = RD.skillWait(run, k);
-      return `<li><span class="c-icon">${d.icon}</span><div><b>${d.name}</b><span class="tag ${wait ? '' : 'ok'}">${wait ? (k.usedAt === run.wave ? '이번 웨이브에 사용함' : wait + '웨이브 뒤') : '준비됨'}</span> ${d.desc} ${cdText(d)}.</div></li>`;
+      const used = hunt && b && b.used[k.id], tagTxt = hunt ? (used ? '황금 사냥에 사용함' : '황금 사냥에 사용 가능') : wait ? (k.usedAt === run.wave ? '이번 웨이브에 사용함' : wait + '웨이브 뒤') : '준비됨';
+      return `<li><span class="c-icon">${d.icon}</span><div><b>${d.name}</b><span class="tag ${(hunt ? used : wait) ? '' : 'ok'}">${tagTxt}</span> ${d.desc} ${cdText(d)}.</div></li>`;
     }).join('');
     const XT = { air: ['🪽', '공습', (x) => `${RD.MONSTERS[x.type].name} ${x.n}마리가 전열을 넘어 날아온다(푸른 점선). 원거리·마법으로만 막을 수 있다.`],
       tunnel: ['🕳️', '땅굴 기습', (x) => `전장에 표시된 구멍에서 ${RD.MONSTERS[x.type].name} ${x.n}마리가 한꺼번에 솟아오른다. 그 자리를 지킬 유닛이 필요하다.`],
@@ -525,7 +543,7 @@
       const tags = d.tags.map((t) => `<span class="tag">${t}</span>`).join('');
       const atk = monAtk(d, { atk: m.atk, pow: m.pow });
       return `<div class="unit-head">${mface(m.type)}<div><b>${m.elite ? '정예 ' : ''}${d.name} <span class="lv">Lv.${run.wave}</span></b><small>${tags}</small></div></div>
-<dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${atk || '—'}</dd></div><div><dt>장갑</dt><dd>${m.armor || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>저지 칸</dt><dd>${m.flying ? '붙잡을 수 없음' : m.weight}</dd></div><div><dt>성벽 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : m.gate}</dd></div></dl>
+<dl class="stats"><div><dt>체력</dt><dd>${Math.max(0, Math.ceil(m.hp))} / ${Math.ceil(m.maxHp)}</dd></div><div><dt>공격</dt><dd>${atk || '—'}</dd></div><div><dt>장갑</dt><dd>${m.armor || '—'}</dd></div><div><dt>이동</dt><dd>${m.spd.toFixed(2)}칸/초</dd></div><div><dt>저지 칸</dt><dd>${m.flying ? '붙잡을 수 없음' : m.weight}</dd></div><div><dt>성벽 피해</dt><dd>${m.gate >= 999 ? '즉시 패배' : d.golden ? '없음' : m.gate}</dd></div>${d.golden ? `<div><dt>처치 골드</dt><dd>${gold(m.gold)}</dd></div>` : ''}</dl>
 <p class="move"><b>${d.move[0]}</b> ${d.move[1]}</p>
 ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어날 때까지 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%, 붙잡을 수 없다.</p>` : ''}
 <p class="desc">${d.desc}</p>`;
@@ -592,7 +610,7 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
         next = `<p class="next">Lv.${u.lv + 1}이 되면 체력 ${st.maxHp} → <b>${nx.maxHp}</b>, ${main}${toSpec ? ' · 전직 선택' : toAwk ? ' · 각성 선택' : ''}</p>`;
       }
       const tc = wounded ? RD.treatCost(run, u) : 0;
-      const treat = wounded ? `<p class="affix wound">🩹 <b>부상</b> — 지난 전투에서 쓰러져 이번 웨이브(${run.wave})에는 싸우지 못합니다. 다음 웨이브에 돌아옵니다.${u.x != null ? ' 전장에 두면 지휘력만 차지하니, 치료하거나 대기석의 유닛과 교대하세요.' : ''}</p>
+      const treat = wounded ? `<p class="affix wound">🩹 <b>부상</b> — 지난 전투에서 쓰러져 ${run.next.bonus ? '황금 사냥과 ' : ''}이번 웨이브(${run.wave})에는 싸우지 못합니다. 다음 웨이브에 돌아옵니다.${u.x != null ? ' 전장에 두면 지휘력만 차지하니, 치료하거나 대기석의 유닛과 교대하세요.' : ''}</p>
 <div class="unit-actions"><button class="btn treat" data-act="treat" ${run.gold < tc ? 'disabled' : ''}>🩹 지금 치료 · ${gold(tc)}</button></div>` : '';
       actions = `${treat}<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
     }
@@ -629,10 +647,10 @@ ${synergyHtml()}`;
 
   /* 전투 중 쓰는 지휘관 스킬 버튼 */
   function skillbar() {
-    const run = G.run;
+    const run = G.run, b = G.battle, hunt = !!(b && b.bonus); // 황금 사냥에서는 재사용 대기와 상관없이 한 번씩 쓴다
     return `<div class="skillbar">${run.skills.map((k, i) => {
-      const d = RD.SKILLS[k.id], wait = RD.skillWait(run, k), on = G.casting === k.id;
-      const state = wait ? (k.usedAt === run.wave ? '사용함' : wait + '웨이브 뒤') : on ? '위치 선택' : d.target === 'point' ? '조준' : '즉시 사용';
+      const d = RD.SKILLS[k.id], wait = hunt ? (b.used[k.id] ? 1 : 0) : RD.skillWait(run, k), on = G.casting === k.id;
+      const state = wait ? (hunt || k.usedAt === run.wave ? '사용함' : wait + '웨이브 뒤') : on ? '위치 선택' : d.target === 'point' ? '조준' : '즉시 사용';
       return `<button class="skill ${wait ? 'cool' : 'ready'} ${on ? 'on' : ''}" data-act="skill" data-id="${k.id}" title="${d.desc}" ${wait ? 'disabled' : ''}><span class="sk-icon">${d.icon}</span><span class="sk-name">${d.name}</span><small>${state}</small><kbd>${'QWE'[i]}</kbd></button>`;
     }).join('')}</div>`;
   }
@@ -641,14 +659,14 @@ ${synergyHtml()}`;
     const run = G.run, b = G.battle;
     if (b) { // 전투 중: 고른 유닛의 홀드를 바로 켜고 끌 수 있다
       const su = run.units.find((x) => x.id === G.selId), live = su && b.units.some((x) => x.id === su.id && x.alive);
-      return `${strip()}${skillbar()}<div class="battle-status"><span>전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></span>${live && canHold(su) ? holdBtn(su, true, true) : ''}</div>`;
+      return `${strip()}${skillbar()}<div class="battle-status"><span>${b.bonus ? '황금 사냥' : '전투 중'} · 남은 적 <b>${b.alive + (b.total - b.qi)}</b>${b.bonus ? ' · 번 골드 ' + gold(b.gold) : ''}</span>${live && canHold(su) ? holdBtn(su, true, true) : ''}</div>`;
     }
     const placed = RD.placedCount(run), out = placed - RD.fitCount(run); // out: 전장에 있지만 부상으로 빠지는 수
     const tools = [];
     const tool = (type, label, n) => { if (n > 0) tools.push(`<button class="btn tool ${G.placing === type ? 'on' : ''}" data-act="placing" data-type="${type}">${G.placing === type ? label + ' — 놓을 곳을 누르세요 (다시 누르면 취소)' : label + ' 놓기 · 남은 ' + n + '개'}</button>`); };
     tool('barr', '🚧 바리케이드', run.barrStock);
     for (const type of Object.keys(RD.TRAPS)) tool(type, RD.TRAPS[type].name, run.trapStock[type]);
-    return `${strip()}${tools.length ? `<div class="tools">${tools.join('')}</div>` : ''}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작${out ? ` <small>부상 ${out}명 제외</small>` : ''}</button>`;
+    return `${strip()}${tools.length ? `<div class="tools">${tools.join('')}</div>` : ''}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>${run.next.bonus ? '🪙 황금 사냥 시작' : `웨이브 ${run.wave} 전투 시작`}${out ? ` <small>부상 ${out}명 제외</small>` : ''}</button>`;
   }
 
   function refresh(force) {
@@ -657,7 +675,10 @@ ${synergyHtml()}`;
     const b = G.battle;
     if (!b) persist();
     const gate = b ? Math.max(0, Math.ceil(b.gateHp)) : run.gateHp;
-    $('#h-wave').textContent = run.wave;
+    const hunt = !!(run.next && run.next.bonus); // 황금 사냥은 웨이브 번호 대신 표시한다
+    $('#h-wave').textContent = hunt ? '🪙' : run.wave;
+    $('#h-wave').parentElement.classList.toggle('hunt', hunt);
+    $('#h-wave').previousElementSibling.textContent = hunt ? '황금 사냥' : '웨이브';
     $('#h-gate').textContent = gate + '/' + run.gateMax;
     $('#h-gold').textContent = run.gold;
     $('#h-cap').textContent = RD.placedCount(run) + '/' + RD.capOf(run);
@@ -763,6 +784,7 @@ ${synergyHtml()}`;
   <li><b>직접 저장</b>: 화면 위의 <b>💾 저장</b>을 누르면 그 시점이 따로 남습니다. 이 저장은 패배해도 지워지지 않아, 패배 화면이나 첫 화면에서 저장한 곳부터 다시 이어할 수 있습니다. 한 칸뿐이라 다시 누르면 덮어쓰고, 전투 중에 누르면 그 전투 직전 상태가 남습니다.</li>
   <li><b>지옥 난이도</b>: 수치만 높은 것이 아니라 지옥에만 있는 규칙이 붙습니다. <b>업화의 땅</b> — 웨이브마다 전장 몇 곳(주로 적이 오는 길 위)이 불타는 땅으로 예고되고, 전투 중 ${RD.TUNE.hell.firePeriod}초마다 불기둥이 솟아 그 안의 유닛을 태웁니다. 솟기 직전에 땅이 달아오르니 유닛을 끌어 잠깐 비킬 수 있습니다. <b>죽음의 무게</b> — 전투에서 쓰러진 유닛은 다음 웨이브를 부상으로 쉽니다. 골드를 내고 바로 치료하거나 대기석의 유닛과 교대하세요. <b>지옥 변이</b> — ${RD.DIFFS.hell.affixFrom}웨이브부터 웨이브마다 하나씩 붙습니다: ${Object.keys(RD.AFFIXES).filter((id) => RD.AFFIXES[id].hell).map((id) => RD.AFFIXES[id].name).join(' · ')}.</li>
   <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
+  <li><b>황금 사냥</b>: ${RD.BONUS_AFTER.join('·')}웨이브의 중간 보스를 막으면 다음 웨이브 전에 보너스 라운드가 한 번 열립니다. 황금 몬스터들이 금빛 점선을 따라 성벽 너머로 달아나는데, 붙잡을 수 없고 유닛을 공격하지 않으며 성벽에 닿아도 피해가 없습니다. 달아나기 전에 잡은 만큼 골드를 얻습니다. 한 마리 섞여 오는 <b>보물 고블린</b>을 잡으면 보물 룰렛이 유닛·전술서·유물 가운데 하나를 줍니다(유닛들은 닿는 곳에 들어온 보물 고블린부터 노립니다). 이 라운드는 웨이브로 세지 않고, 지휘관 스킬을 재사용 대기와 상관없이 스킬마다 한 번씩 쓸 수 있습니다.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, ${RD.MAX_LV}레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
 </ol>`;
@@ -818,11 +840,11 @@ ${retry}
     persist(); // 전투 직전 상태: 전투 중에 저장하거나 나가면 여기로 돌아온다
     const b = RD.beginBattle(run);
     if (!b) { toast('유닛을 전장에 배치해야 합니다.'); return; }
-    b.fx.push({ k: 'banner', s: run.next.isFinal ? '최종 웨이브' : run.next.isBoss ? '중간 보스 등장' : run.next.isElite ? '웨이브 ' + run.wave + ' · 정예 출현' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
+    b.fx.push({ k: 'banner', s: run.next.bonus ? '황금 사냥' : run.next.isFinal ? '최종 웨이브' : run.next.isBoss ? '중간 보스 등장' : run.next.isElite ? '웨이브 ' + run.wave + ' · 정예 출현' : '웨이브 ' + run.wave, t: 0, d: 1.3 });
     G.battle = b; G.acc = 0; G.endTimer = 0; G.paused = false; G.selMonster = null;
     G.selBarr = null; G.selTrap = null; G.placing = null; G.ghost = null; G.casting = null; G.aim = null;
     if (isPhone()) G.sheetOpen = false; // 좁은 화면에서는 전투 중 패널을 접어 전장을 넓게 본다
-    snd(run.next.isBoss ? 'roar' : 'wave');
+    snd(run.next.bonus ? 'land' : run.next.isBoss ? 'roar' : 'wave');
     refresh(true);
   }
 
@@ -834,8 +856,14 @@ ${retry}
     G.tab = 'wave';
     refresh(true);
     snd('clear');
+    if (res.hunt) { // 황금 사냥이 끝났다: 번 골드를 알리고, 보물 고블린을 잡았으면 보물 룰렛을 돌린다
+      const h = res.hunt;
+      toast(`<b>황금 사냥 종료</b> · 처치 ${res.kills}/${h.total} · 골드 ${gold('+' + res.killGold)}` + (h.treasure ? '' : ' · 보물 고블린은 달아났습니다'), 4200);
+      if (h.reward) treasureModal(h.reward);
+      return;
+    }
     toast(`웨이브 ${res.wave} 방어 성공 · 처치 ${gold(res.killGold)} + 보상 ${gold(res.bonus)}` + (res.leaks ? ` · 놓친 적 ${res.leaks}` : ' · 완벽 방어') + (res.hurt ? ` · <b>부상 ${res.hurt}명</b>(다음 웨이브를 쉽니다)` : ''), res.hurt ? 5200 : 3600);
-    if (run.pactDue) pactModal();
+    if (run.pactDue) pactModal(); else if (run.next.bonus) huntModal(); // 계약을 정한 뒤에(resolvePact) 황금 사냥을 알린다
   }
 
   /* 고른 유닛의 홀드를 켜고 끈다. 준비 단계에도, 전투 중에도 된다 */
@@ -895,6 +923,66 @@ ${retry}
       snd('land');
     }, dur * 1000 + 80);
   }
+  /* 황금 사냥이 열렸다: 규칙을 한 번 알려 준다 (좁은 화면에서는 적 정보 탭이 접혀 있어 따로 보여 줘야 한다) */
+  function huntModal() {
+    const run = G.run, w = run.next;
+    const pot = w.typeList.reduce((a, e) => a + e.n * RD.monsterStats(run, e.type, { wave: w.index }).gold, 0);
+    openModal(`<h2 class="win">황금 사냥</h2>
+<p class="lede">웨이브 ${w.after}의 보스를 막아낸 보상으로 보너스 라운드가 열립니다.</p>
+<ul class="cond-list">
+  <li>${mface('goldgob')}<div><b>황금 몬스터 ${w.total}마리</b> 금빛 점선을 따라 성벽 너머로 달아납니다. 붙잡을 수 없고, 유닛을 공격하지 않으며, 성벽에 닿아도 피해가 없습니다. 달아나기 전에 잡은 만큼 골드를 얻습니다(모두 잡으면 ${gold(pot)}).</div></li>
+  <li>${mface('goldking')}<div><b>보물 고블린</b> 한 마리가 섞여 옵니다. 잡으면 보물 룰렛이 유닛·전술서·유물 가운데 하나를 줍니다. 닿는 곳에 들어오면 유닛들이 이것부터 노립니다.</div></li>
+  <li><span class="c-icon">📯</span><div><b>지휘관 스킬</b> 이 라운드에서는 재사용 대기와 상관없이 스킬마다 한 번씩 쓸 수 있고, 여기서 써도 다음 웨이브의 대기에 영향이 없습니다.</div></li>
+</ul>
+<p class="hint">웨이브로 세지 않는 라운드입니다. 상점과 강화는 그대로 쓸 수 있습니다. 유닛을 금빛 길 옆으로 옮긴 뒤 시작하세요 — 싸움을 걸어오지 않으니 길에 바짝 붙여도 됩니다.</p>
+<div class="modal-btns"><button class="btn primary" data-act="close">확인</button></div>`);
+    snd('land');
+  }
+
+  /* 보물 룰렛: 보물 고블린을 잡으면 유닛·전술서·유물 가운데 하나가 나온다.
+   * 무엇이 나올지는 전투 정산 때 이미 정해져 지급됐고(RD.grantTreasure), 룰렛은 그것을 보여 준다 */
+  function lootHtml(rw) {
+    if (rw.kind === 'unit') return `<strong>${face(rw.id, rw.lv)} ${rw.name} ${stars(rw.lv)}</strong><p class="boon"><b>용병</b> 대기석에 합류했습니다. 전장으로 끌어다 놓으세요.</p><p>${rw.desc}</p>`;
+    if (rw.kind === 'skill') { const d = RD.SKILLS[rw.id]; return `<strong>${d.icon} ${d.name}</strong><p class="boon"><b>전술서</b> 새 지휘관 스킬을 배웠습니다.</p><p>${d.desc} ${cdText(d)}.</p>`; }
+    if (rw.kind === 'relic') { const d = RD.RELICS[rw.id]; return `<strong>${d.icon} ${d.name}</strong><p class="boon"><b>유물</b> ${d.desc}</p>`; }
+    return `<strong>💰 ${rw.name}</strong><p>${rw.desc}</p>`;
+  }
+  function treasureModal(rw) {
+    G.loot = rw;
+    if (!RD.TREASURES[rw.kind]) { // 받을 수 있는 보물이 없어 골드로 받았다
+      openModal(`<h2>보물 고블린의 자루</h2><div class="pact-result landed loot-only">${lootHtml(rw)}</div>
+<div class="modal-btns"><button class="btn primary" data-act="lootOk">받기</button></div>`);
+      G.modalLock = true; snd('coin');
+      return;
+    }
+    const keys = Object.keys(RD.TREASURES);
+    openModal(`<h2>보물 룰렛</h2>
+<p class="hint">보물 고블린을 잡았습니다. 자루에서 유닛·전술서·유물 가운데 하나가 나옵니다.</p>
+<div class="pact"><div class="wheel pact-wheel">${wheelSvg('TREASURES', 'loot', '보물')}</div>
+<div class="pact-result" id="loot-res"><strong>…</strong><p>룰렛이 돌아가는 중</p></div></div>
+<div class="modal-btns"><button class="btn primary" data-act="lootOk" id="loot-ok" disabled>받기</button></div>`);
+    G.modalLock = true;
+    const seg = 360 / keys.length, i = keys.indexOf(rw.kind);
+    const rot = 360 * (reducedMotion ? 1 : 5) + 360 - (i + 0.5) * seg + (Math.random() - 0.5) * seg * 0.6;
+    const dur = reducedMotion ? 0.3 : 2.4;
+    const el = $('#spin-loot');
+    requestAnimationFrame(() => { el.style.transition = 'transform ' + dur + 's cubic-bezier(0.12, 0.75, 0.18, 1)'; el.style.transform = 'rotate(' + rot + 'deg)'; });
+    if (RD.sfx) RD.sfx.spin(dur);
+    setTimeout(() => {
+      if (G.loot !== rw || !$('#loot-res')) return;
+      $('#loot-res').innerHTML = lootHtml(rw);
+      $('#loot-res').classList.add('landed');
+      $('#loot-ok').disabled = false;
+      snd('up');
+    }, dur * 1000 + 80);
+  }
+  function takeLoot() {
+    const rw = G.loot;
+    G.loot = null;
+    closeModal();
+    if (rw && rw.kind === 'unit' && G.run && G.run.units.some((u) => u.id === rw.unit)) { G.selId = rw.unit; G.selMonster = null; } // 새로 온 용병을 골라 둔다
+    if (G.run) refresh(true);
+  }
   function resolvePact(accept) {
     const run = G.run;
     if (!G.pact || !G.pact.ready || !run.pactDue) return;
@@ -905,6 +993,7 @@ ${retry}
     } else { RD.declinePact(run); toast('계약을 넘겼습니다.'); }
     G.pact = null;
     closeModal(); refresh(true);
+    if (run.next.bonus) huntModal();
   }
 
   document.addEventListener('click', (e) => {
@@ -934,6 +1023,7 @@ ${retry}
       case 'skill': useSkill(el.dataset.id); break;
       case 'pactAccept': resolvePact(true); break;
       case 'pactDecline': resolvePact(false); break;
+      case 'lootOk': takeLoot(); break;
       case 'sheet': G.sheetOpen = !G.sheetOpen; refresh(); break;
       case 'speed': G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; refresh(); break;
       case 'pause': G.paused = !G.paused; refresh(); break;

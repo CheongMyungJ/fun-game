@@ -88,6 +88,13 @@
     c.translate(0, -(w ? Math.abs(Math.sin(ph)) * 0.03 : Math.sin(o.t * 2.5 + o.seed) * 0.008) - (p.float ? 0.1 + Math.sin(o.t * 3 + o.seed) * 0.025 : 0));
     if (p.aura) glow(0, -0.35, 0.5, p.aura);
     if (p.cape) Pg([-0.13, -0.4, -0.28, -0.04 + Math.sin(o.t * 3 + o.seed) * 0.015, -0.02, -0.1, 0.05, -0.4], p.cape);
+    if (p.sack) { // 등에 멘 보물 자루: 걸을 때마다 출렁이고, 금화가 비어져 나온다
+      const k = p.sack, bob = (w ? Math.sin(ph * 2) : Math.sin(o.t * 2.5 + o.seed)) * 0.012, sx = -0.2 - 0.03 * k, sy = -0.33 - 0.03 * k + bob;
+      Ln([0.02, -0.4, sx + 0.05, sy - 0.12 * k], '#8a6a3a', 0.03);
+      E(sx, sy, 0.13 * k, 0.15 * k, '#c9a05a'); E(sx + 0.01, sy - 0.15 * k, 0.05 * k, 0.03 * k, '#a8803f');
+      E(sx - 0.03 * k, sy - 0.17 * k, 0.035, 0.035, '#ffd84a'); E(sx + 0.05 * k, sy - 0.18 * k, 0.03, 0.03, '#ffe58a');
+      c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(sx - 0.05 * k, sy - 0.04 * k, 0.03 * k, 0.06 * k, -0.4, 0, TAU); c.fill();
+    }
     if (!p.armsOut && p.weapon !== 'bomb') E(-0.17, -0.26 + (w ? Math.sin(ph) * 0.03 : 0), 0.045, 0.045, p.skin);
     if (p.robe) Pg(p.float ? [-0.13, -0.42, 0.13, -0.42, 0.2, -0.06, 0.1, 0.0, 0, -0.07, -0.1, 0.0, -0.2, -0.06] : [-0.13, -0.42, 0.13, -0.42, 0.2, -0.04, -0.2, -0.04], p.cloth);
     else Rr(-0.15, -0.42, 0.3, 0.32, 0.08, p.cloth);
@@ -304,6 +311,9 @@
     shade: { f: biped, sc: 0.86, p: { skin: '#241f33', cloth: '#1d1830', robe: 1, float: 1, hood: '#15112a', eye: '#ff5a7a', weapon: 'dagger', blade: '#c9b8f0', cape: '#15112a' } },
     alpha: { f: beast, sc: 1.02, p: { col: '#4a4f63', dark: '#2c3040', snout: '#9aa0b3', ear: 1, tail: 'bushy', fangs: 1, mane: 1, eye: '#ff5a4a', len: 0.28, ht: 0.16, hd: 0.125 } },
     mirror: { f: biped, sc: 0.96, p: { skin: '#aeb8c8', cloth: '#6b7890', helm: '#dbe3ee', eye: '#ffffff', weapon: 'sword', blade: '#eef4ff', shield: '#cfe6ff', rune: '#ffffff', pads: '#dbe3ee', trim: '#3f4a6b' } },
+    goldgob: { f: biped, sc: 0.74, p: { skin: '#f2cf63', cloth: '#a8762a', ears: 1, hr: 0.19, weapon: 'none', sack: 1, trim: '#6b4a1e', feet: '#6b4a1e', aura: 'rgba(255,214,102,0.22)' } },
+    goldboar: { f: beast, sc: 0.98, p: { col: '#f0c64a', dark: '#b8862f', snout: '#f7e3a0', ear: 1, tusk: 1, mane: 1, armor: '#d99a2e', len: 0.26, ht: 0.16, leg: 0.1, eye: '#fff8d6' } },
+    goldking: { f: biped, sc: 0.92, p: { skin: '#f2cf63', cloth: '#5a3d8a', ears: 1, hr: 0.19, tusks: 1, crown: 1, cape: '#3a2a6b', weapon: 'none', sack: 1.5, pads: '#ffe58a', trim: '#ffe58a', feet: '#3a2a6b', aura: 'rgba(255,214,102,0.32)' } },
     harpy: { f: flyer, sc: 0.95, p: { bird: 1, col: '#8a6a4a', belly: '#d9c9a0', wing: '#b98a5a', skin: '#f0d0a8', hair: '#c9483f', span: 0.42 } },
     catapult: { f: catapult, sc: 0.98, p: {} },
     titan: { f: golem, sc: 0.95, p: { col: '#7a8478', dark: '#535c52', eye: '#7fe9ff', rune: '#f2cf63', moss: '#5f8f4c' } },

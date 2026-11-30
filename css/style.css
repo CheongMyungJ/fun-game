@@ -179,6 +179,13 @@ button { font: inherit; color: inherit; }
 .road li.boss { color: var(--ember); border-color: rgba(226, 96, 74, 0.6); }
 .road li.done { background: rgba(92, 201, 143, 0.28); border-color: rgba(92, 201, 143, 0.5); }
 .road li.now { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+/* 황금 사냥이 뒤따르는 웨이브(중간 보스): 모서리의 금빛 점. 사냥 중에는 그 칸이 '지금'이다 */
+.road li.gold { position: relative; }
+.road li.gold::after { content: ''; position: absolute; right: -2px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); border: 1px solid var(--bg); }
+.road li.hunt { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.hud-wave.hunt .of { display: none; }
+.hud-wave.hunt strong { font-family: inherit; font-size: 22px; }
+.hud-wave.hunt .label { display: inline; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--gold); }
 .rush-b { margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(226, 96, 74, 0.16); border: 1px solid rgba(226, 96, 74, 0.45); color: #ffb3a4; font-weight: 600; }
 .lvline { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
 .lvline b { color: var(--ink); }
@@ -398,6 +405,9 @@ button { font: inherit; color: inherit; }
 .affix.curse { background: rgba(165, 139, 240, 0.12); border-color: rgba(165, 139, 240, 0.45); }
 /* 지옥 난이도: 지옥 변이·업화의 땅은 더 짙은 불빛, 부상은 붕대색 */
 .affix.hell { background: rgba(255, 96, 40, 0.16); border-color: rgba(255, 122, 60, 0.75); }
+.affix.gold { background: rgba(233, 185, 73, 0.12); border-color: rgba(233, 185, 73, 0.6); }
+.pact-result.loot-only { min-height: 0; margin: 12px 0 4px; }
+.pact-result strong .face { width: 34px; height: 34px; vertical-align: middle; margin-right: 6px; }
 .affix.wound { background: rgba(244, 239, 226, 0.08); border-color: rgba(244, 239, 226, 0.45); }
 .wound-t { color: #ff9d8e; font-weight: 600; }
 .btn.treat { border-color: rgba(244, 239, 226, 0.6); }

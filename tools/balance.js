@@ -42,6 +42,10 @@ const NOHELL = !!process.env.NOHELL;   // 지옥 난이도의 장치(업화의 �
 const TRAPS = !!process.env.TRAPS;     // 함정을 사서 까는 봇
 const FUNNEL = !!process.env.FUNNEL;   // 바리케이드로 길을 한곳에 모으는 봇(ball 전용)
 const TALLY = !!process.env.TALLY;     // 직업별 피해 집계
+if (process.env.GOLD) { const v = process.env.GOLD.split(',').map(Number); RD.TUNE.gold.hp = [v[0], v[1]]; if (v[2] != null) RD.TUNE.gold.bounty = [v[2], v[3]]; } // GOLD=1차,2차 황금 몬스터 체력 배율[,1차,2차 골드 배율]
+if (process.env.GOLDHP) { const v = process.env.GOLDHP.split(',').map(Number); ['goldgob', 'goldboar', 'goldking'].forEach((t, i) => { if (v[i]) RD.MONSTERS[t].hp = v[i]; }); } // GOLDHP=황금 고블린,황금 멧돼지,보물 고블린의 기본 체력
+if (process.env.NOBONUS) RD.BONUS_AFTER.length = 0; // 황금 사냥 없이 (있을 때와 견줄 때)
+const hunts = [];                      // 황금 사냥 차수별 결과
 const tally = {};
 const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
 const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
@@ -587,8 +591,8 @@ function botTick(b) {
 /* 봇의 지휘관 스킬 사용: 조건이 맞으면 바로 쓴다(아껴 두지 않는다) */
 function botSkills(b) {
   const run = b.run;
-  const ready = (id) => { const k = run.skills.find((x) => x.id === id); return k && run.wave >= k.readyAt; };
-  if (!run.skills.some((k) => run.wave >= k.readyAt)) return;
+  const ready = (id) => { const k = run.skills.find((x) => x.id === id); return k && RD.skillUsable(b, k); };
+  if (!run.skills.some((k) => RD.skillUsable(b, k))) return;
   const mons = b.monsters.filter((m) => m.alive && m.y > 0.3);
   if (!mons.length) return;
   const units = b.units.filter((u) => u.alive);
@@ -671,6 +675,16 @@ function playOne(seed) {
     else if (BOT === 'ball') { if (FUNNEL) buyBarrs(run); shopBall(run); if (FUNNEL) botFunnel(run); if (TRAPS) botTraps(run); arrangeBall(run); }
     else if (BOT === 'wall') { shopSmart(run); for (const u of run.units) { u.x = null; u.y = null; u.bench = null; } arrangeNaive(run); let bi = 0; for (const u of run.units) if (u.x == null) u.bench = bi++; }
     else { shopNaive(run); arrangeNaive(run); }
+    if (run.next.bonus) { // 황금 사냥: 웨이브 통계에 넣지 않고 따로 센다
+      const tier = run.next.bonus - 1, pot = run.next.typeList.reduce((a, e) => a + e.n * RD.monsterStats(run, e.type, { wave: run.wave }).gold, 0);
+      const b = RD.runBattleHeadless(run, BOT === 'naive' ? null : botTick);
+      if (!b) { run.over = true; break; }
+      const res = RD.endBattle(run, b), h = (hunts[tier] = hunts[tier] || { n: 0, kills: 0, total: 0, gold: 0, pot: 0, treasure: 0, t: 0, kinds: {} });
+      h.n++; h.kills += b.kills; h.total += b.total; h.gold += b.gold; h.pot += pot; h.t += b.t; if (b.treasure) h.treasure++;
+      if (res.hunt.reward) h.kinds[res.hunt.reward.kind] = (h.kinds[res.hunt.reward.kind] || 0) + 1;
+      if (VERBOSE) console.log(`  황금 사냥 ${tier + 1}차 t=${b.t.toFixed(0)}s kills=${b.kills}/${b.total} gold=+${b.gold}/${pot} treasure=${res.hunt.reward ? res.hunt.reward.kind + ':' + res.hunt.reward.name : '-'}`);
+      continue;
+    }
     {
       const placed = run.units.filter((u) => u.x != null), pw = (prog[run.wave] = prog[run.wave] || { n: 0, units: 0, lv: 0, gold: 0, gate: 0, leaks: 0, t: 0 });
       pw.n++; pw.units += placed.length; pw.lv += placed.reduce((a, u) => a + u.lv, 0) / Math.max(1, placed.length); pw.gold += run.stats.earned; pw.gate += run.gateHp;
@@ -721,6 +735,7 @@ console.log('패배 웨이브 분포:', agg.deathWave.map((n, w) => (w >= 1 ? `$
 for (const [label, o] of [['legion', agg.byLegion], ['squad', agg.bySquad], ['map', agg.byMap], ['relic', agg.byRelic]]) {
   console.log(label + ': ' + Object.keys(o).sort().map((k) => `${k} ${pct(o[k].w, o[k].n)}(${(o[k].wave / o[k].n).toFixed(1)})`).join('  '));
 }
+hunts.forEach((h, i) => { if (h) console.log(`황금 사냥 ${i + 1}차: ${h.n}판 · 처치 ${pct(h.kills, h.total)} · 골드 평균 +${(h.gold / h.n).toFixed(0)} / 최대 ${(h.pot / h.n).toFixed(0)} · 보물 고블린 처치 ${pct(h.treasure, h.n)} (${Object.keys(h.kinds).map((k) => k + ' ' + h.kinds[k]).join(', ') || '-'}) · 평균 ${(h.t / h.n).toFixed(0)}초`); });
 if (process.env.BRIEF) { // 웨이브별: 그 웨이브에서 진 비율 / 평균 성벽 피해
   console.log('웨이브별 패배율·성벽피해: ' + prog.map((p, w) => (p ? `${w}:${pct(agg.deathWave[w], p.n)}/${(p.leaks / p.n).toFixed(1)}` : '')).filter(Boolean).join(' '));
 }

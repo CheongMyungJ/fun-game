@@ -71,6 +71,11 @@
     return run;
   };
 
+  /* 유물을 얻는다 (상점·계약·보물 공통) */
+  function gainRelic(run, id) {
+    run.relics.push(id);
+    if (id === 'masonry') { run.gateMax += 6; run.gateHp += 6; }
+  }
   function makeUnit(run, cls, lv) {
     const base = RD.CLASSES[cls].cost;
     const u = { id: run.uid++, cls, lv: lv || 1, spec: null, awk: null, x: null, y: null, bench: null,
@@ -187,8 +192,7 @@
     if (run.gold < cost) return fail('골드가 부족합니다.');
     if (o.kind === 'relic') {
       run.gold -= cost; o.sold = true; run.relicBuys++;
-      run.relics.push(o.id);
-      if (o.id === 'masonry') { run.gateMax += 6; run.gateHp += 6; }
+      gainRelic(run, o.id);
       return ok();
     }
     if (o.kind === 'skill') {
@@ -412,6 +416,13 @@
       extras.push({ k: 'shell', type: 'catapult', n });
     }
 
+    const typeList = listWave(run, groups, routes);
+    const fires = D.fires ? RD.fireSpots(run, routes, w, rng) : null; // 지옥 난이도: 업화의 땅 (다른 난이도의 난수 흐름은 건드리지 않게 맨 끝에서 뽑는다)
+    return { index: w, groups, routes, affix, affixes, typeList, extras, fires, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+  };
+
+  /* 길마다 무엇이 오는지(route.info)와 종류별 합계(typeList)를 적는다 — 준비 단계의 예고에 쓴다 */
+  function listWave(run, groups, routes) {
     for (const g of groups) {
       const list = routes[g.route].info;
       const same = list.find((e) => e.type === g.type && !!e.elite === !!g.elite);
@@ -425,8 +436,50 @@
       if (!e) { e = { key, type: g.type, n: 0, elite: !!g.elite, boss: !!g.boss, pack: 0 }; typeList.push(e); }
       e.n += g.n; e.pack = Math.max(e.pack, Math.min(g.pack || 1, g.n));
     }
-    const fires = D.fires ? RD.fireSpots(run, routes, w, rng) : null; // 지옥 난이도: 업화의 땅 (다른 난이도의 난수 흐름은 건드리지 않게 맨 끝에서 뽑는다)
-    return { index: w, groups, routes, affix, affixes, typeList, extras, fires, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+    return typeList;
+  }
+
+  /* ───────── 황금 사냥(보너스 라운드) ─────────
+   * BONUS_AFTER 웨이브(중간 보스)를 막으면 다음 웨이브 전에 한 번 열린다. 웨이브로 치지 않는다(run.wave는 이미 다음 웨이브 번호다).
+   * 황금 몬스터들이 예고된 길로 달아나고, 보물 고블린 한 마리가 섞여 온다. 판의 난수 흐름과 따로 뽑아, 있든 없든 뒤의 웨이브가 달라지지 않는다. */
+  RD.genBonus = function (run, after) {
+    const GB = T.gold, map = run.map, tier = Math.max(0, RD.BONUS_AFTER.indexOf(after));
+    const rng = RD.makeRng((Math.imul(run.seed ^ 0x6f1d5eed, 0x9e3779b1) + after * 7919) >>> 0);
+    const nR = Math.min(2, map.entrances.length);
+    const routes = RD.shuffle(rng, map.entrances).slice(0, nR).map((e) => { const breach = RD.breachAt(map, e.x, e.y); return { pts: RD.nav.routeToGoal(map, e.x, e.y, null, breach), breach, air: false, entry: [e.x, e.y], info: [] }; });
+    const groups = [];
+    const share = (n, i) => (nR === 1 ? n : i === 0 ? Math.ceil(n * 0.6) : n - Math.ceil(n * 0.6)); // 주공 길에 조금 더 몰린다
+    for (let i = 0; i < nR; i++) {
+      const n = share(GB.gob[tier], i), pack = GB.pack[tier];
+      if (n > 0) groups.push({ type: 'goldgob', route: i, n, t0: 1.5 + (i * 3) % 4, gap: 0.22, pack, rest: GB.span / Math.ceil(n / pack) });
+      const k = share(GB.boar[tier], i);
+      if (k > 0) groups.push({ type: 'goldboar', route: i, n: k, t0: 5 + i * 2.5, gap: GB.span / k });
+    }
+    groups.push({ type: 'goldking', route: 0, n: 1, t0: 10, gap: 1, treasure: true });
+    const typeList = listWave(run, groups, routes);
+    return { index: run.wave, bonus: tier + 1, after, groups, routes, affix: null, affixes: [], typeList, extras: [], fires: null,
+      isBoss: false, isFinal: false, isElite: false, total: groups.reduce((n, g) => n + g.n, 0) };
+  };
+  /* 보물 고블린의 전리품: 유닛·지휘관 스킬·유물 가운데 하나를 뽑아 바로 준다.
+   * 받을 수 없는 종류(대기석이 가득 참, 스킬 칸이 가득 참, 남은 유물 없음)는 빼고 뽑는다. 하나도 못 받으면 골드를 준다. */
+  RD.grantTreasure = function (run) {
+    const rng = run.rng, GB = T.gold;
+    const relics = Object.keys(RD.RELICS).filter((r) => !has(run, r)), skills = RD.skillPool(run), slot = RD.freeBench(run);
+    const kinds = [];
+    if (slot >= 0) kinds.push('unit');
+    if (skills.length) kinds.push('skill');
+    if (relics.length) kinds.push('relic');
+    if (!kinds.length) { run.gold += GB.fallback; run.stats.earned += GB.fallback; return { kind: 'gold', gold: GB.fallback, name: '골드 +' + GB.fallback, desc: '대기석과 스킬 칸이 가득 차고 유물도 모두 가져서, 보물 대신 골드를 받았습니다.' }; }
+    const kind = RD.pick(rng, kinds);
+    if (kind === 'unit') {
+      const u = makeUnit(run, RD.pick(rng, Object.keys(RD.CLASSES)), GB.unitLv);
+      u.bench = slot;
+      return { kind, id: u.cls, unit: u.id, lv: u.lv, name: RD.CLASSES[u.cls].name, desc: RD.CLASSES[u.cls].desc };
+    }
+    if (kind === 'skill') { const id = RD.pick(rng, skills); RD.addSkill(run, id); return { kind, id, name: RD.SKILLS[id].name, desc: RD.SKILLS[id].desc }; }
+    const id = RD.pick(rng, relics);
+    gainRelic(run, id);
+    return { kind, id, name: RD.RELICS[id].name, desc: RD.RELICS[id].desc };
   };
 
   /* 지옥 난이도 '업화의 땅': 이번 웨이브에 불기둥이 솟을 자리들 [{ x, y, r }].
@@ -641,8 +694,7 @@
       const pool = Object.keys(RD.RELICS).filter((r) => !has(run, r));
       if (pool.length) {
         const r = RD.pick(rng, pool);
-        run.relics.push(r); note = '유물: ' + RD.RELICS[r].name;
-        if (r === 'masonry') { run.gateMax += 6; run.gateHp += 6; }
+        gainRelic(run, r); note = '유물: ' + RD.RELICS[r].name;
       } else { run.gold += 120; note = '남은 유물이 없어 골드 +120'; }
       run.gateMax = Math.max(5, run.gateMax - 5); run.gateHp = Math.min(run.gateHp, run.gateMax);
     } else if (id === 'recruit') {
@@ -668,8 +720,8 @@
     else if (id === 'trapper') { run.trapStock.spike += 2; run.trapStock.keg += 1; }
     if (P.dur) run.curses.push({ id, until: run.wave + P.dur - 1 });
     run.pactDue = false; run.pactsTaken++;
-    // 대가가 바로 다음 웨이브부터 반영되도록 다시 짠다
-    run.next = RD.genWave(run, run.wave);
+    // 대가가 바로 다음 웨이브부터 반영되도록 다시 짠다 (황금 사냥이 먼저 끼어 있으면 다음 웨이브는 그 뒤에 짠다)
+    if (!run.next.bonus) run.next = RD.genWave(run, run.wave);
     return ok({ note });
   };
   RD.declinePact = function (run) { run.pactDue = false; return ok(); };
@@ -690,6 +742,12 @@
     run.stats.leaks += battle.leaks;
     run.stats.earned += battle.gold;
     const res = { wave: w, kills: battle.kills, leaks: battle.leaks, killGold: battle.gold, bonus: 0, lost: false, won: false };
+    if (battle.bonus) { // 황금 사냥: 웨이브로 치지 않는다. 방어 보상도 부상도 없고, 끝나면 미뤄 둔 다음 웨이브를 짠다
+      res.hunt = { total: battle.total, fled: battle.fled, treasure: battle.treasure, reward: battle.treasure ? RD.grantTreasure(run) : null };
+      run.next = RD.genWave(run, run.wave);
+      run.phase = 'prep';
+      return res;
+    }
     if (run.gateHp <= 0) { run.over = true; run.won = false; run.phase = 'over'; res.lost = true; return res; }
     res.bonus = T.clearBonus(w) + (has(run, 'goldPouch') ? 15 : 0);
     run.gold += res.bonus; run.stats.earned += res.bonus;
@@ -701,7 +759,7 @@
     }
     run.wave++;
     run.pactDue = RD.PACT_WAVES.indexOf(w) >= 0; // 운명의 룰렛을 돌릴 차례
-    run.next = RD.genWave(run, run.wave);
+    run.next = RD.BONUS_AFTER.indexOf(w) >= 0 ? RD.genBonus(run, w) : RD.genWave(run, run.wave); // 중간 보스를 막았으면 황금 사냥부터
     run.shop.rerolls = 0; run.repaired = false;
     RD.rollShop(run);
     run.phase = 'prep';

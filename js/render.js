@@ -875,15 +875,16 @@
     ctx.beginPath(); ctx.rect(0, 0, COLS * S, ROWS * S); ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const trace = (rt) => { ctx.beginPath(); rt.pts.forEach((p, i) => { if (i) ctx.lineTo(p[0] * S, p[1] * S); else ctx.moveTo(p[0] * S, p[1] * S); }); };
+    const hunt = !!wave.bonus; // 황금 사냥: 달아나는 길은 금빛으로 그린다
     for (const rt of wave.routes) {
       if (rt.air) continue;
-      trace(rt); ctx.strokeStyle = 'rgba(226,96,74,0.16)'; ctx.lineWidth = S * 0.6; ctx.stroke();
+      trace(rt); ctx.strokeStyle = hunt ? 'rgba(242,207,99,0.16)' : 'rgba(226,96,74,0.16)'; ctx.lineWidth = S * 0.6; ctx.stroke();
     }
     const flow = (v.t * 1.1) % 1;
     for (const rt of wave.routes) {
       trace(rt);
       ctx.setLineDash([S * 0.16, S * 0.26]); ctx.lineDashOffset = -flow * S * 0.42;
-      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.9)' : 'rgba(255,125,100,0.95)'; ctx.lineWidth = rt.air ? 2 : 2.5; ctx.stroke();
+      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.9)' : hunt ? 'rgba(255,214,102,0.95)' : 'rgba(255,125,100,0.95)'; ctx.lineWidth = rt.air ? 2 : 2.5; ctx.stroke();
       ctx.setLineDash([]);
       // 길을 따라 흐르는 화살촉
       let total = 0; const seg = [];
@@ -896,7 +897,7 @@
         const x = p[0] + (q[0] - p[0]) * f, y = p[1] + (q[1] - p[1]) * f;
         if (y < 0.3 || y > ROWS - 0.2) continue;
         ctx.save(); ctx.translate(x * S, y * S); ctx.rotate(Math.atan2(q[1] - p[1], q[0] - p[0]));
-        ctx.fillStyle = rt.air ? '#8fc7ff' : '#ff8d7a';
+        ctx.fillStyle = rt.air ? '#8fc7ff' : hunt ? '#ffd84a' : '#ff8d7a';
         ctx.beginPath(); ctx.moveTo(S * 0.15, 0); ctx.lineTo(-S * 0.08, -S * 0.11); ctx.lineTo(-S * 0.08, S * 0.11); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
@@ -921,14 +922,15 @@
       const x0 = RD.clamp(ax - w / 2, 0.04, COLS - w - 0.04);
       rr(ctx, x0 * S, (ay - 0.3) * S, w * S, 0.6 * S, S * 0.14);
       ctx.fillStyle = 'rgba(14,16,24,0.86)'; ctx.fill();
-      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.85)' : rt.tunnel ? 'rgba(216,162,74,0.95)' : 'rgba(255,125,100,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = rt.air ? 'rgba(143,199,255,0.85)' : rt.tunnel ? 'rgba(216,162,74,0.95)' : hunt ? 'rgba(255,214,102,0.95)' : 'rgba(255,125,100,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
       for (let i = 0; i < n; i++) {
         const e = rt.info[i];
         const cx = (x0 + 0.28 + i * 0.72) * S, cy = ay * S;
         RD.drawMonster(ctx, e.type, cx, cy + S * 0.2, S * 0.56, { face: 1, t: v.t, seed: i });
         ctx.font = '700 ' + Math.round(S * 0.18) + 'px ' + TEXT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = e.boss || e.elite ? COL.gold : COL.ink;
-        ctx.fillText(e.boss ? '보스' : e.elite ? '정예' : String(e.n), cx + S * 0.2, cy + S * 0.1);
+        const loot = !!RD.MONSTERS[e.type].treasure;
+        ctx.fillStyle = e.boss || e.elite || loot ? COL.gold : COL.ink;
+        ctx.fillText(e.boss ? '보스' : e.elite ? '정예' : loot ? '보물' : String(e.n), cx + S * 0.2, cy + S * 0.1);
       }
     }
   };
@@ -1573,6 +1575,15 @@
     RD.drawMonster(ctx, m.type, px, foot - fly, S, { face: m.face, t: v.t, walk, atk, size: size * (m.hit > 0 ? 1.08 : 1), seed: m.id });
     ctx.globalAlpha = 1;
     const top = foot - fly - tall;
+    if (m.def.golden) { // 황금 몬스터: 몸 둘레에서 반짝이는 빛
+      for (let i = 0; i < (m.boss ? 3 : 2); i++) {
+        const ph = (v.t * 1.3 + m.id * 0.37 + i * 0.41) % 1, a = m.id * 2.1 + i * 2.4;
+        const gx = px + Math.cos(a) * S * 0.24 * size, gy = foot - tall * (0.25 + 0.6 * ((i * 0.37 + m.id * 0.13) % 1)), gr = S * 0.07 * size * Math.sin(ph * Math.PI);
+        ctx.fillStyle = 'rgba(255,244,190,' + (0.9 * Math.sin(ph * Math.PI)) + ')';
+        ctx.beginPath(); ctx.moveTo(gx, gy - gr); ctx.lineTo(gx + gr * 0.28, gy - gr * 0.28); ctx.lineTo(gx + gr, gy); ctx.lineTo(gx + gr * 0.28, gy + gr * 0.28);
+        ctx.lineTo(gx, gy + gr); ctx.lineTo(gx - gr * 0.28, gy + gr * 0.28); ctx.lineTo(gx - gr, gy); ctx.lineTo(gx - gr * 0.28, gy - gr * 0.28); ctx.closePath(); ctx.fill();
+      }
+    }
     if (m.slowT > 0) { ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, foot, S * 0.28 * size, S * 0.1 * size, 0, 0, TAU); ctx.stroke(); }
     if (m.rush) { // 진입 돌격 중: 발밑에 흐르는 붉은 점선 고리
       ctx.strokeStyle = 'rgba(255,150,120,0.9)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.lineDashOffset = -v.t * 30;
@@ -1605,7 +1616,7 @@
     }
     if (!m.boss) {
       const ratio = m.hp / m.maxHp;
-      if (ratio < 0.999 || m.elite) this.bar(px, top - S * 0.1, Math.max(S * 0.34, S * 0.45 * size), S * 0.055, ratio, COL.ember);
+      if (ratio < 0.999 || m.elite) this.bar(px, top - S * 0.1, Math.max(S * 0.34, S * 0.45 * size), S * 0.055, ratio, m.def.golden ? COL.gold : COL.ember);
     }
   };
 
@@ -1615,7 +1626,7 @@
     const ctx = this.ctx, S = this.S, W = COLS * S;
     const w = W * 0.86, x = (W - w) / 2, y = S * 0.1, h = S * 0.22;
     rr(ctx, x - 3, y - 3, w + 6, h + 6, 6); ctx.fillStyle = 'rgba(10,12,20,0.85)'; ctx.fill();
-    rr(ctx, x, y, Math.max(4, w * Math.max(0, boss.hp / boss.maxHp)), h, 4); ctx.fillStyle = COL.ember; ctx.fill();
+    rr(ctx, x, y, Math.max(4, w * Math.max(0, boss.hp / boss.maxHp)), h, 4); ctx.fillStyle = boss.def.golden ? '#b98a1e' : COL.ember; ctx.fill();
     ctx.font = '700 ' + Math.round(S * 0.17) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff'; ctx.fillText(boss.def.name + '  ' + Math.ceil(boss.hp) + ' / ' + Math.ceil(boss.maxHp), W / 2, y + h / 2 + 1);
   };
@@ -2082,6 +2093,17 @@
           ctx.globalAlpha = a * 0.6; ctx.fillStyle = '#d8d3c4';
           ctx.beginPath(); ctx.arc(x, y, S * 0.3 * (f.s || 1) * (0.5 + k), 0, TAU); ctx.fill();
           break;
+        case 'coins': { // 황금 몬스터를 잡았다: 금화가 튀어 올랐다 떨어진다
+          const n = f.s > 1.3 ? 9 : 4;
+          for (let i = 0; i < n; i++) {
+            const ang = -Math.PI / 2 + (i - (n - 1) / 2) * (1.9 / n) + Math.sin(i * 7.3 + f.x * 5) * 0.2, sp = S * (0.55 + 0.3 * ((i * 0.61) % 1)) * (f.s > 1.3 ? 1.5 : 1);
+            const cx = x + Math.cos(ang) * sp * k, cy = y - S * 0.25 + Math.sin(ang) * sp * k + S * 1.1 * k * k, cr = S * 0.055;
+            ctx.globalAlpha = Math.min(1, a * 2);
+            ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.ellipse(cx, cy, cr * Math.abs(Math.cos(k * 9 + i)) + cr * 0.25, cr, 0, 0, TAU); ctx.fill(); ctx.stroke();
+          }
+          break;
+        }
         case 'jump':
           ctx.globalAlpha = a; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
           ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo((x + f.x2 * S) / 2, Math.min(y, f.y2 * S) - S * 0.8, f.x2 * S, f.y2 * S); ctx.stroke(); ctx.setLineDash([]);

@@ -147,7 +147,8 @@
       gateHp: run.gateHp, kills: 0, leaks: 0, gold: 0,
       over: false, won: false, nid: 1,
       fxOn: !(opts && opts.headless),
-      rng: RD.makeRng((run.seed * 31 + run.wave * 7919) >>> 0),
+      rng: RD.makeRng((run.seed * 31 + run.wave * 7919 + (run.next.bonus ? 104729 : 0)) >>> 0),
+      bonus: run.next.bonus || 0, used: {}, fled: 0, treasure: false, // 황금 사냥: 이 전투에서 쓴 스킬, 달아난 수, 보물 고블린을 잡았는가
       phoenixUsed: false, enraged: false, dirty: true,
       lullers: [], discords: [], alive: 0,
       hasBulwark: RD.hasRelic(run, 'bulwark'), hasPhoenix: RD.hasRelic(run, 'phoenix'),
@@ -207,6 +208,10 @@
     return m;
   };
 
+  const NO_CURSE = { spd: 1, hp: 1, atk: 1, count: 1, bounty: 1, price: 1, elite: 0, affix: 0 };
+  /* 웨이브 w가 몇 번째 황금 사냥 뒤인가 (0 = 1차, 1 = 2차). 황금 몬스터의 체력·골드 배율을 고른다 */
+  RD.bonusTier = (w) => Math.max(0, RD.BONUS_AFTER.filter((a) => a < w).length - 1);
+
   /* ───────── 몬스터 능력치 ─────────
    * 웨이브 w에 나오는 type 몬스터의 실제 체력·공격 배율. 전투와 적 정보 화면이 같은 값을 쓴다.
    * o: { wave, affixes, elite } */
@@ -214,16 +219,20 @@
     const d = RD.MONSTERS[type];
     o = o || {};
     const w = o.wave || run.wave, sc = RD.waveScale(w);
-    const As = d.boss ? [] : (o.affixes || []).map((id) => RD.AFFIXES[id]);
+    const As = d.boss || d.golden ? [] : (o.affixes || []).map((id) => RD.AFFIXES[id]);
     let hp = d.hp * sc.hp * (RD.MAPS[run.mapId].hpMul || 1);
     let pow = sc.atk;
-    const B = d.boss ? T.boss[w] || T.boss[RD.TOTAL_WAVES] : null;
+    const B = d.boss && !d.golden ? T.boss[w] || T.boss[RD.TOTAL_WAVES] : null;
     if (B) { hp *= B.hp; pow *= B.atk; }
     let armor = Math.round((d.armor || 0) * (B ? B.armor : 1));
     for (const A of As) { hp *= A.hp || 1; pow *= A.atk || 1; armor += A.armor || 0; }
     if (o.elite) { hp *= T.eliteHp; pow *= 1.5; }
-    const cm = RD.curseMods(run, w), D = RD.DIFFS[run.diffId] || RD.DIFFS.normal;
+    const cm = d.golden ? NO_CURSE : RD.curseMods(run, w), D = RD.DIFFS[run.diffId] || RD.DIFFS.normal;
     hp *= cm.hp * D.hp; pow *= cm.atk * D.atk;
+    if (d.golden) { // 황금 몬스터: 차수에 따라 체력과 처치 골드가 오른다
+      const tier = RD.bonusTier(w);
+      return { hp: hp * T.gold.hp[tier], pow, atk: 0, armor, gate: 0, gold: Math.round(d.gold * T.bounty * T.gold.bounty[tier]), spd: d.spd * T.monsterSpd * (RD.hasRelic(run, 'hourglass') ? 0.88 : 1) };
+    }
     return { hp, pow, atk: d.atk * pow, armor, gate: B ? B.gate : d.gate };
   };
 
@@ -241,7 +250,7 @@
   /* ───────── 몬스터 생성 ───────── */
   function spawn(b, type, route, o) {
     const d = RD.MONSTERS[type];
-    const As = d.boss ? [] : (b.wave.affixes || []).map((id) => RD.AFFIXES[id]);
+    const As = d.boss || d.golden ? [] : (b.wave.affixes || []).map((id) => RD.AFFIXES[id]);
     o = o || {};
     const ms = RD.monsterStats(b.run, type, { wave: b.run.wave, affixes: b.wave.affixes, elite: o.elite });
     const hp = ms.hp, pow = ms.pow;
@@ -254,8 +263,8 @@
     }
     if (o.elite) { size *= 1.45; regen *= 0.4; gate = Math.min(10, gate * 2); gold *= 4; weight += 1; }
     if (o.summoned) gold = 0;
-    const cm = RD.curseMods(b.run, b.run.wave);
-    gold = Math.round(gold * cm.bounty); spd *= cm.spd;
+    const cm = d.golden ? NO_CURSE : RD.curseMods(b.run, b.run.wave);
+    gold = d.golden ? ms.gold : Math.round(gold * cm.bounty); spd *= cm.spd;
     if (RD.hasRelic(b.run, 'hourglass')) spd *= 0.88;
     const big = size > 1.3;
     const m = {
@@ -370,8 +379,14 @@
     }
     m.alive = false; m.hp = 0; m.blocker = null; b.alive--; b.kills++;
     b.run.gold += m.gold; b.gold += m.gold;
-    snd(b, m.boss ? 'bossdown' : 'kill');
+    snd(b, m.boss ? 'bossdown' : d.golden ? 'coin' : 'kill');
     fx(b, { k: 'puff', x: m.x, y: m.y, s: m.size, d: 0.4 });
+    if (d.golden) fx(b, { k: 'coins', x: m.x, y: m.y, s: m.size, d: 0.6 });
+    if (d.treasure) { // 보물 고블린: 전투가 끝나면 보물 룰렛을 돌린다
+      b.treasure = true; b.shake = Math.max(b.shake, 0.3);
+      fx(b, { k: 'callout', s: '보물 획득!', c: '#ffd166', d: 1.8 });
+      fx(b, { k: 'ring', x: m.x, y: m.y, r: 1.4, c: '#ffd166', d: 0.6 });
+    }
     if (m.gold > 0 && b.fxOn) fx(b, { k: 'txt', x: m.x, y: m.y + 0.1, s: '+' + m.gold, c: '#f2cf63', d: 0.8 });
     if (d.split) {
       for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y }, rush: m.rush, from: m });
@@ -394,6 +409,12 @@
   }
 
   function leak(b, m) {
+    if (m.def.golden) { // 황금 몬스터는 성벽을 치지 않고 달아날 뿐이다
+      m.alive = false; m.blocker = null; b.alive--; b.fled++;
+      if (m.def.treasure) { fx(b, { k: 'callout', s: m.def.name + '이 달아났습니다', c: '#c9b88a', d: 1.8 }); snd(b, 'deny'); }
+      fx(b, { k: 'txt', x: RD.clamp(m.x, 0.5, W - 0.5), y: H - 0.15, s: '달아남', c: '#c9b88a', d: 0.7 });
+      return;
+    }
     m.alive = false; m.blocker = null; b.alive--; b.leaks++;
     b.leaked[m.type] = (b.leaked[m.type] || 0) + 1; // 밸런스 점검용 기록
     b.gateHp -= m.gate;
@@ -936,13 +957,17 @@
 
   /* ───────── 지휘관 스킬 ─────────
    * 플레이어가 전투 중에 직접 쓴다. 한 번 쓰면 SKILLS[id].cd 웨이브 뒤에 다시 쓸 수 있다. */
+  /* 전투 b에서 스킬 sk를 지금 쓸 수 있는가. 황금 사냥에서는 재사용 대기와 상관없이 스킬마다 한 번씩 쓸 수 있다 */
+  RD.skillUsable = (b, sk) => (b.bonus ? !b.used[sk.id] : b.run.wave >= sk.readyAt);
   RD.castSkill = function (b, id, x, y) {
     const run = b.run, d = RD.SKILLS[id], sk = (run.skills || []).find((k) => k.id === id);
     if (!d || !sk) return { ok: false, msg: '가지고 있지 않은 스킬입니다.' };
     if (b.over) return { ok: false };
-    if (run.wave < sk.readyAt) return { ok: false, msg: sk.usedAt === run.wave ? d.name + ': 이번 웨이브에는 이미 썼습니다.' : d.name + ': ' + (sk.readyAt - run.wave) + '웨이브 뒤에 다시 쓸 수 있습니다.' };
+    if (b.bonus) { if (b.used[id]) return { ok: false, msg: d.name + ': 이번 황금 사냥에는 이미 썼습니다.' }; }
+    else if (run.wave < sk.readyAt) return { ok: false, msg: sk.usedAt === run.wave ? d.name + ': 이번 웨이브에는 이미 썼습니다.' : d.name + ': ' + (sk.readyAt - run.wave) + '웨이브 뒤에 다시 쓸 수 있습니다.' };
     if (d.target === 'point') { x = RD.clamp(x, 0, W); y = RD.clamp(y, 0, H); }
-    sk.readyAt = run.wave + d.cd; sk.usedAt = run.wave;
+    if (b.bonus) b.used[id] = true; // 황금 사냥에서 쓴 스킬은 재사용 대기에 들지 않는다
+    else { sk.readyAt = run.wave + d.cd; sk.usedAt = run.wave; }
     const pow = b.scaleHp;
     fx(b, { k: 'callout', s: d.name, c: '#ffe58a', d: 1.1 });
     if (id === 'volley') {
@@ -1009,7 +1034,7 @@
       while (u.load < st.block && guard++ < 12) {
         let best = null, bd = st.engageR * st.engageR;
         for (const m of b.monsters) {
-          if (!m.alive || m.flying || m.blocker || m.def.explode || m.noBlockT > 0 || m.hidden || m.rush) continue;
+          if (!m.alive || m.flying || m.blocker || m.def.explode || m.def.golden || m.noBlockT > 0 || m.hidden || m.rush) continue;
           const dd = d2(u, m);
           if (dd < bd) { bd = dd; best = m; }
         }
@@ -1069,6 +1094,12 @@
     return a;
   }
 
+  /* 황금 사냥: 보물 고블린이 사거리에 들어와 있으면 그것부터 노린다 */
+  function lootFirst(cands) {
+    const k = cands.findIndex((m) => m.def.treasure);
+    if (k > 0) cands.unshift(cands.splice(k, 1)[0]);
+  }
+
   /* ───────── 공병의 포탑 ─────────
    * 공병이 제자리에 있으면 build초 뒤에 서고, 사거리 안에서 성문에 가장 가까운 적부터 쏜다. 기절·침묵과 상관없이 돌아간다. */
   function stepTurret(b, u, dt) {
@@ -1090,6 +1121,7 @@
     }
     if (!cands.length) return;
     cands.sort((a, z) => threat(b, a) - threat(b, z));
+    if (b.bonus) lootFirst(cands);
     u.tcd = tr.interval; u.tflash = 0.12; u.taim = Math.atan2(cands[0].y - u.y, cands[0].x - u.x);
     snd(b, tr.splash ? 'burst' : 'bow');
     for (let i = 0; i < Math.min(tr.n, cands.length); i++) {
@@ -1138,6 +1170,7 @@
         let dd = d2(u, m);
         if (m.def.explode && dd > st.range * st.range) continue; // 자폭병은 쫓아가지 않는다
         if (m.blocker === u) dd -= 100; else if (m.blocker) dd += 3;
+        if (m.def.treasure) dd -= 50; // 보물 고블린이 구역에 들어오면 그것부터 친다
         if (dd < bd) { bd = dd; tgt = m; }
       }
       let chase = false;
@@ -1220,6 +1253,7 @@
       if (st.prio === 'tough') cands.sort((a, z) => z.hp - a.hp);
       else if (st.hex) cands.sort((a, z) => (a.hexT > 0.6 ? 1 : 0) - (z.hexT > 0.6 ? 1 : 0) || threat(b, a) - threat(b, z)); // 주술사: 아직 저주받지 않은 적부터
       else cands.sort((a, z) => (a === u.aggro ? -1 : z === u.aggro ? 1 : threat(b, a) - threat(b, z)));
+      if (b.bonus) lootFirst(cands);
       const first = cands[0];
       u.aim = Math.atan2(first.y - u.y, first.x - u.x);
       if (Math.abs(first.x - u.x) > 0.05) u.face = first.x > u.x ? 1 : -1;
