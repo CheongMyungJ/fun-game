@@ -459,6 +459,7 @@
     this.terrain(v);
     this.rushZones(v);
     this.routes(v);
+    this.fires(v, false);
     this.rangeOverlay(v);
     this.auras(v);
     this.gate(v);
@@ -472,15 +473,21 @@
       for (const u of b.units) list.push({ y: u.alive ? frontY(u, live, v.selId) : -99, u });
       for (const m of b.monsters) if (m.alive && !m.flying) list.push({ y: m.y, m });
       for (const o of b.barrs) if (o.alive) list.push({ y: o.y + 0.2, o });
+      for (const u of run.units) if (u.x != null && RD.isHurt(run, u)) list.push({ y: u.y - 0.02, w: u }); // 부상자: 싸우지 못하고 누워 있다
       for (const rt of b.routes) if (rt.tunnel) this.hole(rt.entry[0], rt.entry[1], v);
       for (const o of b.traps) { if (o.type === 'keg') list.push({ y: o.y + 0.1, t: o }); else this.trap(o, null, v); }
       list.sort((a, z) => a.y - z.y);
       this.zones(b, v);
       this.hazards(b, v, false);
-      for (const e of list) { if (e.u) this.unit(e.u, v); else if (e.o) this.barricade(e.o, null); else if (e.t) this.trap(e.t, null, v); else this.monster(e.m, v); }
+      for (const e of list) {
+        if (e.u) this.unit(e.u, v); else if (e.o) this.barricade(e.o, null); else if (e.t) this.trap(e.t, null, v);
+        else if (e.w) { drawHero(ctx, e.w.cls, e.w.x * S, e.w.y * S, S, { face: 1, lv: e.w.lv, spec: e.w.spec, t: 0, dead: true, seed: e.w.id }); this.woundBadge(e.w.x * S + S * 0.3, e.w.y * S - S * 0.1); }
+        else this.monster(e.m, v);
+      }
       this.stackBadges(live);
       for (const m of b.monsters) if (m.alive && m.flying) this.monster(m, v);
       this.hazards(b, v, true);
+      this.fires(v, true);
       if (b.stasisT > 0) { ctx.fillStyle = 'rgba(150,200,255,' + Math.min(0.14, b.stasisT * 0.1) + ')'; ctx.fillRect(0, 0, COLS * S, ROWS * S); }
       if (v.aim) this.aim(v.aim, v);
       this.projectiles(b);
@@ -501,7 +508,7 @@
           const warn = run.next.routes.some((rt) => (rt.breach && pathNear(rt.pts, cx, cy, 0.62)) || (rt.siege && pathNear(rt.siege, cx, cy, 0.62)));
           this.barricade({ x: cx, y: cy, warn }, v.selBarr === e.o.id ? 'sel' : null);
         } else if (e.t) this.trap(e.t, v.selTrap === e.t.id ? 'sel' : null, v);
-        else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true }, v); }
+        else { const u = e.u; this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.x, y: u.y, alive: true, st: v.statsOf(u), prep: true, hurt: RD.isHurt(run, u) }, v); }
       }
       this.stackBadges(placed);
       if (v.ghost) { // 놓을 자리 미리 보기
@@ -513,7 +520,7 @@
 
     for (const u of run.units) {
       if (u.bench == null || (v.drag && v.drag.unit === u && v.drag.active)) continue;
-      this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.bench + 0.5, y: BENCH_Y + 0.5, alive: true, prep: true, benched: true }, v);
+      this.unit({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk, x: u.bench + 0.5, y: BENCH_Y + 0.5, alive: true, prep: true, benched: true, hurt: RD.isHurt(run, u) }, v);
     }
     this.dragLayer(v);
     ctx.restore();
@@ -1381,7 +1388,7 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(px, py - S * 0.12, S * 0.34, -2.5, -1.9); ctx.stroke();
     }
-    if (u.st && u.st.buffed) this.songFoot(u, px, py, v);
+    if (u.st && u.st.buffed && !u.hurt) this.songFoot(u, px, py, v);
     if (u.st && u.st.turret) { // 공병의 포탑 (짓는 중에는 반투명)
       const tr = u.st.turret, k = battle ? (u.turUp ? 1 : Math.min(0.95, u.turT / tr.build)) : 1;
       if (!battle || u.turUp || u.turT > 0) {
@@ -1391,7 +1398,9 @@
     const walk = battle && (u.walking || u.moving) ? (v.t * 2.6 + u.id * 0.37) % 1 : null;
     const dur = u.st && (u.st.kind === 'melee') ? 0.22 : 0.25;
     const atk = battle && u.anim > 0 ? Math.min(1, Math.max(0.01, 1 - u.anim / dur)) : 0;
-    drawHero(ctx, u.cls, px, py, S, { face: battle ? u.face : 1, walk, atk, aim: u.aim, lv: u.lv, spec: u.spec, t: v.t, seed: u.id });
+    if (u.hurt) ctx.globalAlpha = 0.5; // 부상: 흐릿하게 서 있다
+    drawHero(ctx, u.cls, px, py, S, { face: battle ? u.face : 1, walk, atk, aim: u.aim, lv: u.lv, spec: u.spec, t: u.hurt ? 0 : v.t, seed: u.id });
+    ctx.globalAlpha = 1;
     if (battle && u.hit > 0) {
       ctx.globalAlpha = Math.min(0.55, u.hit * 4); ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.ellipse(px, py - S * 0.12, S * 0.24, S * 0.4, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
@@ -1417,7 +1426,8 @@
       ctx.fillStyle = '#ff9d8e'; ctx.font = '700 ' + Math.round(br * 1.25) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(RD.AWKS[u.awk].mark, bx, by + br * 0.08);
     }
-    if (u.st && u.st.buffed) this.songNotes(u, px, py, v);
+    if (u.st && u.st.buffed && !u.hurt) this.songNotes(u, px, py, v);
+    if (u.hurt) this.woundBadge(px + S * 0.3, py - S * 0.42);
     if (battle && u.st.overload) { // 과부하: 주문을 쓸 때마다 지팡이 위에 불이 하나씩 켜지고, 셋이 다 켜지면 다음이 큰 주문
       const n = u.casts % u.st.overload.every, need = u.st.overload.every - 1, full = n >= need;
       const ox = px + u.face * S * 0.21, oy = py - S * 0.48;
@@ -1610,13 +1620,81 @@
     ctx.fillStyle = '#fff'; ctx.fillText(boss.def.name + '  ' + Math.ceil(boss.hp) + ' / ' + Math.ceil(boss.maxHp), W / 2, y + h / 2 + 1);
   };
 
+  /* 부상 표시: 붉은 십자가 그려진 흰 딱지 */
+  Renderer.prototype.woundBadge = function (bx, by) {
+    const ctx = this.ctx, S = this.S, br = S * 0.13;
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
+    ctx.fillStyle = '#f4efe2'; ctx.fill(); ctx.strokeStyle = '#7a1a16'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#d6392e'; ctx.fillRect(bx - br * 0.2, by - br * 0.62, br * 0.4, br * 1.24); ctx.fillRect(bx - br * 0.62, by - br * 0.2, br * 1.24, br * 0.4);
+  };
+
+  /* ───────── 업화의 땅 (지옥 난이도) ─────────
+   * 준비 단계부터 그을린 땅으로 보인다. 전투 중에는 예고 단계에 틈이 달아오르며 안쪽부터 차오르고, 불기둥 단계에 불길이 솟는다.
+   * over = false: 바닥(유닛 아래에 그린다), true: 솟는 불길(유닛 위에 반투명하게 그린다) */
+  Renderer.prototype.fires = function (v, over) {
+    const b = v.battle, list = b ? b.fires : (v.run.next && v.run.next.fires) || [];
+    if (!list || !list.length) return;
+    const ctx = this.ctx, S = this.S, t = v.reducedMotion ? 0 : v.t;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, -S, COLS * S, ROWS * S + S); ctx.clip();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i], x = f.x * S, y = f.y * S, r = f.r * S, st = b ? f.st : 0, k = b ? f.k : 0;
+      if (over) { if (st === 2) this.flames(x, y, r, k, t, i); continue; }
+      const heat = st === 2 ? 1 : st === 1 ? 0.35 + 0.65 * k : 0.2 + 0.08 * Math.sin(t * 2 + i); // 얼마나 달아올랐나
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+      ctx.fillStyle = 'rgba(22,9,11,0.5)'; ctx.fill();
+      const g = ctx.createRadialGradient(x, y, r * 0.08, x, y, r);
+      g.addColorStop(0, 'rgba(255,130,50,' + (0.12 + 0.42 * heat) + ')'); g.addColorStop(0.65, 'rgba(150,38,22,' + (0.2 + 0.3 * heat) + ')'); g.addColorStop(1, 'rgba(60,14,12,0)');
+      ctx.fillStyle = g; ctx.fill();
+      if (st === 1) { ctx.fillStyle = 'rgba(255,160,70,0.2)'; ctx.beginPath(); ctx.arc(x, y, r * k, 0, TAU); ctx.fill(); } // 예고: 안쪽부터 차오른다
+      ctx.strokeStyle = 'rgba(255,' + Math.round(100 + 120 * heat) + ',60,' + (0.45 + 0.5 * heat) + ')'; ctx.lineWidth = 1.4 + heat * 1.6;
+      for (let c = 0; c < 5; c++) { // 갈라진 틈
+        const an = (c * TAU) / 5 + i * 1.3;
+        ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * r * 0.1, y + Math.sin(an) * r * 0.1);
+        for (let q = 1; q <= 3; q++) { const rad = r * (0.1 + 0.27 * q), a2 = an + (((c * 7 + q * 3 + i) % 5) - 2) * 0.14; ctx.lineTo(x + Math.cos(a2) * rad, y + Math.sin(a2) * rad); }
+        ctx.stroke();
+      }
+      ctx.setLineDash(st ? [] : [S * 0.1, S * 0.09]); ctx.lineDashOffset = -t * S * 0.2;
+      ctx.strokeStyle = 'rgba(255,' + (st === 1 ? 190 : 125) + ',70,' + (st === 2 ? 0.95 : st === 1 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 9)) : 0.65) + ')'; ctx.lineWidth = st ? 2.6 : 1.6;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      if (st !== 2 && !v.reducedMotion) { // 떠오르는 불티
+        ctx.fillStyle = '#ffb46a';
+        for (let e = 0; e < 4; e++) { const q = (t * 0.5 + e * 0.27 + i * 0.4) % 1, an = e * 2.1 + i; ctx.globalAlpha = (1 - q) * 0.8; ctx.beginPath(); ctx.arc(x + Math.cos(an) * r * 0.55, y + Math.sin(an) * r * 0.4 - q * S * 0.5, S * 0.022, 0, TAU); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      }
+      if (!b) { // 준비 단계: 이름표
+        ctx.font = '700 ' + Math.round(S * 0.16) + 'px ' + TEXT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,20,31,0.85)'; ctx.strokeText('업화의 땅', x, y + r + S * 0.14);
+        ctx.fillStyle = '#ffb38a'; ctx.fillText('업화의 땅', x, y + r + S * 0.14);
+      }
+    }
+    ctx.restore();
+  };
+  /* 솟는 불길. 안에 선 유닛이 비쳐 보이도록 반투명하게 그린다 */
+  Renderer.prototype.flames = function (x, y, r, k, t, seed) {
+    const ctx = this.ctx, S = this.S, fade = Math.min(1, k * 6, (1 - k) * 4);
+    ctx.globalAlpha = 0.5 * fade;
+    const g = ctx.createLinearGradient(0, y - S * 1.5, 0, y + r * 0.4);
+    g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(0.5, 'rgba(255,140,50,0.6)'); g.addColorStop(1, 'rgba(255,220,120,0.85)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y - S * 0.55, r * 0.9, S * 1.0, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.72 * fade;
+    for (let i = 0; i < 10; i++) {
+      const an = (i * TAU) / 10 + seed, d = r * (0.2 + 0.065 * ((i * 37) % 10)), bx = x + Math.cos(an) * d, by = y + Math.sin(an) * d * 0.6;
+      const h = S * (0.45 + 0.35 * Math.abs(Math.sin(t * 9 + i * 1.7)));
+      ctx.fillStyle = i % 3 === 0 ? '#ffe58a' : i % 3 === 1 ? '#ff8a3d' : '#ff5a2a';
+      ctx.beginPath(); ctx.moveTo(bx - S * 0.1, by); ctx.quadraticCurveTo(bx - S * 0.05, by - h * 0.5, bx + Math.sin(t * 7 + i) * S * 0.04, by - h); ctx.quadraticCurveTo(bx + S * 0.07, by - h * 0.4, bx + S * 0.1, by); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
   /* ───────── 오라 ─────────
    * 음유시인의 노래가 닿는 범위는 고르지 않아도 언제나 바닥에 보인다. 전직·각성에 따라 색과 고리가 달라진다:
    *   기본 청록 ♪ · 전쟁 악사 주황 ♫ · 자장가 연보라 고리(z) · 수호의 노래 금빛 안쪽 고리(◆) · 불협화음 붉은 톱니 고리(♯) */
   Renderer.prototype.auras = function (v) {
     const ctx = this.ctx, S = this.S, b = v.battle;
     const drag = v.drag && v.drag.active ? v.drag.unit : null;
-    const list = b ? b.units.filter((u) => u.alive) : v.run.units.filter((u) => u.x != null && u !== drag);
+    const list = b ? b.units.filter((u) => u.alive) : v.run.units.filter((u) => u.x != null && u !== drag && !RD.isHurt(v.run, u)); // 부상자는 노래하지도 듣지도 못한다
     if (!list.some((u) => u.cls === 'bard')) return;
     const post = (u) => [u.px != null ? u.px : u.x, u.py != null ? u.py : u.y]; // 오라는 유닛의 '자리'를 기준으로 걸린다
     ctx.save();

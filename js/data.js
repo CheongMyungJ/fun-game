@@ -57,6 +57,14 @@
     skillCost: 130,                    // 상점의 전술서 가격
     /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
     boss: { 10: { hp: 0.3, atk: 0.65, armor: 0.5, gate: 10 }, 20: { hp: 0.6, atk: 0.85, armor: 0.75, gate: 12 }, 30: { hp: 1.3, atk: 1.0, armor: 1.0, gate: 999 } },
+    /* 지옥 난이도에만 있는 장치들 (RD.DIFFS.hell의 fires·wounds·hellAffix) */
+    hell: {
+      fireR: 0.8,                                    // 업화의 땅 한 곳의 반경(칸)
+      fireN: (w) => (w >= 21 ? 4 : w >= 11 ? 3 : 2), // 웨이브마다 불타는 자리 수
+      firePeriod: 8, fireWarn: 1.5, fireBurn: 2.5,   // 한 주기(초): 잠잠 → 예고(fireWarn) → 불기둥(fireBurn)
+      fireDps: 10,                                   // 불기둥 안의 유닛이 받는 초당 피해. 방어를 무시하고, 웨이브마다 적 공격력과 같은 비율로 오른다
+      treat: 0.15, treatMin: 10,                     // 부상 치료비: 그 유닛에 들인 골드의 15% (최소 10)
+    },
   };
   /* ───────── 난이도 ─────────
    * hp·atk: 적 능력치 배율, count: 적 수 배율, repair: 성벽 수리량
@@ -65,8 +73,9 @@
     normal: { name: '보통', icon: '🌱', hp: 0.9, atk: 0.95, count: 0.95, repair: 5, desc: '적 체력 −10%, 공격력 −5%, 수 −5%. 성벽 수리 +5.' },
     hard: { name: '어려움', icon: '🔥', hp: 1, atk: 1, count: 1, repair: 4, desc: '기준 난이도. 성벽 수리 +4.' },
     nightmare: { name: '악몽', icon: '💀', hp: 1.22, atk: 1.15, count: 1.1, repair: 3, desc: '적 체력 +22%, 공격력 +15%, 수 +10%. 성벽 수리 +3.' },
-    hell: { name: '지옥', icon: '😈', hp: 1.4, atk: 1.2, count: 1.15, repair: 2, affix: 1, affixFrom: 11,
-      desc: '적 체력 +40%, 공격력 +20%, 수 +15%. 11웨이브부터 모든 웨이브에 변이가 하나씩 더 붙는다(보스 웨이브 제외). 성벽 수리 +2.' },
+    /* 지옥에만 있는 장치: fires = 업화의 땅, wounds = 죽음의 무게(쓰러진 유닛은 다음 웨이브를 쉰다), hellAffix = 더 붙는 변이를 지옥 전용 목록에서 뽑는다 */
+    hell: { name: '지옥', icon: '😈', hp: 1.4, atk: 1.2, count: 1.15, repair: 2, affix: 1, affixFrom: 11, hellAffix: true, fires: true, wounds: true,
+      desc: '적 체력 +40%, 공격력 +20%, 수 +15%. 업화의 땅: 웨이브마다 전장 몇 곳에서 불기둥이 솟는다. 죽음의 무게: 쓰러진 유닛은 다음 웨이브를 쉰다. 11웨이브부터 모든 웨이브에 지옥 변이가 하나씩 붙는다(보스 웨이브 제외). 성벽 수리 +2.' },
   };
   RD.DEFAULT_DIFF = 'hard';
 
@@ -363,6 +372,11 @@
     horde: { name: '물량', icon: '👥', desc: '수 +40%, 체력 −20%', count: 1.4, hp: 0.8 },
     armored: { name: '중무장', icon: '⛓️', desc: '물리 타격 4씩 감소', armor: 4 },
     warded: { name: '결계', icon: '🧿', desc: '마법 피해 −35%', magicRes: 0.35 },
+    /* 지옥 변이: 지옥 난이도에서만 붙는다(hell: true). 능력치가 아니라 싸우는 방식을 바꾼다 */
+    pyre: { name: '업화', icon: '🌋', hell: true, desc: '죽을 때 그 자리에서 불길이 터져 0.9칸 안의 유닛을 태운다(방어 무시). 기름과 폭약통에도 불이 붙는다. 근접 유닛을 뭉쳐 두지 마라.', pyre: { radius: 0.9, dmg: 8 } },
+    undying: { name: '불사', icon: '☠️', hell: true, desc: '처음 쓰러지면 체력 30%로 한 번 되살아난다.', undying: 0.3 },
+    leech: { name: '탐식', icon: '🩸', hell: true, desc: '유닛을 때릴 때마다 최대 체력의 5%를 회복한다. 화력이 모자라면 끝없이 버틴다.', leech: 0.05 },
+    blight: { name: '저주의 손길', icon: '🕯️', hell: true, desc: '근접 공격에 맞은 유닛은 2초간 치유받지 못한다. 물러나 있게 하거나, 정화 사제로 저주를 지워라.', blight: 2 },
   };
 
   /* ───────── 지형 ───────── */

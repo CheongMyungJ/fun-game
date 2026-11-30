@@ -85,6 +85,18 @@
   RD.capOf = function (run) { return capBase(run) + (has(run, 'banner') ? 1 : 0); };
   RD.capMax = (run) => T.maxCap + (has(run, 'banner') ? 1 : 0);
   RD.placedCount = (run) => run.units.reduce((n, u) => n + (u.x != null ? 1 : 0), 0);
+  /* 지옥 난이도 '죽음의 무게': 전투에서 쓰러진 유닛은 다음 웨이브(u.hurt)에 싸우지 못한다. 전장에 그대로 둘 수는 있지만 지휘력만 차지한다 */
+  RD.isHurt = (run, u) => !!RD.DIFFS[run.diffId].wounds && u.hurt === run.wave;
+  RD.fitCount = (run) => run.units.reduce((n, u) => n + (u.x != null && !RD.isHurt(run, u) ? 1 : 0), 0); // 이번 전투에 실제로 나서는 유닛 수
+  RD.treatCost = (run, u) => RD.round5(Math.max(T.hell.treatMin, u.invested * T.hell.treat));
+  /* 골드를 내고 부상을 바로 치료한다 */
+  RD.treat = function (run, u) {
+    if (!RD.isHurt(run, u)) return fail('부상당한 유닛이 아닙니다.');
+    const cost = RD.treatCost(run, u);
+    if (run.gold < cost) return fail('골드가 부족합니다.');
+    run.gold -= cost; u.hurt = 0;
+    return ok();
+  };
   RD.MIN_GAP = 0.62;      // 균형 측정 봇이 유닛을 벌려 놓는 간격 (플레이어는 겹쳐 놓아도 된다)
   RD.FIELD_TOP = 1.0;     // 이보다 위쪽은 적 진입 구역이라 배치할 수 없다
   /* (x, y) 근처에 배치된 유닛 */
@@ -274,9 +286,10 @@
     let budget = T.waveBudget(w) * RD.DIFFS[run.diffId].count;
     // 변이: 후반으로 갈수록 자주 붙고, 13웨이브부터는 두 가지, 23웨이브부터는 세 가지가 겹치기도 한다
     const affixes = [];
+    const basePool = Object.keys(RD.AFFIXES).filter((id) => !RD.AFFIXES[id].hell); // 지옥 변이는 지옥 난이도에서만, 따로 뽑는다
     const affixP = act3 ? 0.85 + 0.1 * ramp : w >= 16 ? 0.85 : w >= 11 ? 0.65 : w >= 3 ? 0.42 : 0;
     if (!isBoss && rng() < affixP) {
-      const pool = RD.shuffle(rng, Object.keys(RD.AFFIXES));
+      const pool = RD.shuffle(rng, basePool);
       affixes.push(pool[0]);
       if (w >= 13 && rng() < (act3 ? 0.6 + 0.25 * ramp : w >= 17 ? 0.6 : 0.35)) {
         affixes.push(pool[1]);
@@ -284,10 +297,15 @@
       }
     }
     const D = RD.DIFFS[run.diffId];
-    const moreAffix = cm.affix + (D.affix && w >= (D.affixFrom || 1) ? D.affix : 0); // 악마의 주사위, 그리고 지옥 난이도: 변이가 하나씩 더
+    const diffAffix = D.affix && w >= (D.affixFrom || 1) ? D.affix : 0; // 난이도가 더 붙이는 변이 수
+    const moreAffix = cm.affix + (D.hellAffix ? 0 : diffAffix); // 악마의 주사위: 변이가 하나씩 더
     if (!isBoss && moreAffix) {
-      const rest = RD.shuffle(rng, Object.keys(RD.AFFIXES).filter((id) => affixes.indexOf(id) < 0));
+      const rest = RD.shuffle(rng, basePool.filter((id) => affixes.indexOf(id) < 0));
       for (let i = 0; i < moreAffix && i < rest.length && affixes.length < 4; i++) affixes.push(rest[i]);
+    }
+    if (!isBoss && D.hellAffix && diffAffix) { // 지옥 난이도: 지옥 전용 변이가 하나씩 더 (위의 한도와 별개)
+      const hells = RD.shuffle(rng, Object.keys(RD.AFFIXES).filter((id) => RD.AFFIXES[id].hell));
+      for (let i = 0; i < diffAffix && i < hells.length; i++) affixes.push(hells[i]);
     }
     const affix = affixes[0] || null;
     const A = { count: affixes.reduce((k, id) => k * (RD.AFFIXES[id].count || 1), 1) * cm.count };
@@ -407,7 +425,39 @@
       if (!e) { e = { key, type: g.type, n: 0, elite: !!g.elite, boss: !!g.boss, pack: 0 }; typeList.push(e); }
       e.n += g.n; e.pack = Math.max(e.pack, Math.min(g.pack || 1, g.n));
     }
-    return { index: w, groups, routes, affix, affixes, typeList, extras, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+    const fires = D.fires ? RD.fireSpots(run, routes, w, rng) : null; // 지옥 난이도: 업화의 땅 (다른 난이도의 난수 흐름은 건드리지 않게 맨 끝에서 뽑는다)
+    return { index: w, groups, routes, affix, affixes, typeList, extras, fires, isBoss, isFinal, isElite: nElite > 0, total: groups.reduce((n, g) => n + g.n, 0) };
+  };
+
+  /* 지옥 난이도 '업화의 땅': 이번 웨이브에 불기둥이 솟을 자리들 [{ x, y, r }].
+   * 주로 적이 오는 길 위(돌격 구역 밖)에서 고른다 — 지키기 좋은 길목일수록 불바다가 되기 쉽다. */
+  RD.fireSpots = function (run, routes, w, rng) {
+    const HL = T.hell, map = run.map, n = HL.fireN(w), spots = [];
+    const ground = routes.filter((rt) => !rt.air && !rt.tunnel), rush2 = T.rush.r * T.rush.r;
+    const pointOn = (pts, k) => { // 길 전체 길이의 k(0~1) 지점
+      let len = 0;
+      for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      let at = len * k;
+      for (let i = 1; i < pts.length; i++) {
+        const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        if (at <= seg && seg > 0) return [pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * at) / seg, pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * at) / seg];
+        at -= seg;
+      }
+      return pts[pts.length - 1];
+    };
+    for (let t = 0; t < 80 && spots.length < n; t++) {
+      let x, y;
+      if (ground.length && rng() < 0.8) { // 길 위의 한 점에서 조금 비껴난 곳
+        const p = pointOn(RD.pick(rng, ground).pts, rng());
+        x = p[0] + (rng() - 0.5) * 1.2; y = p[1] + (rng() - 0.5) * 1.2;
+      } else { x = rng() * RD.COLS; y = rng() * RD.ROWS; }
+      x = Math.round(RD.clamp(x, 0.8, RD.COLS - 0.8) * 100) / 100; y = Math.round(RD.clamp(y, RD.FIELD_TOP + 0.6, RD.ROWS - 0.9) * 100) / 100;
+      if (RD.nav.blockedAt(map, x, y)) continue;
+      if (ground.some((rt) => (rt.entry[0] - x) * (rt.entry[0] - x) + (rt.entry[1] - y) * (rt.entry[1] - y) < rush2)) continue; // 돌격 구역 안은 어차피 싸울 자리가 아니다
+      if (spots.some((q) => Math.hypot(q.x - x, q.y - y) < 2.0)) continue;
+      spots.push({ x, y, r: HL.fireR });
+    }
+    return spots;
   };
 
   /* 땅굴이 뚫릴 자리: 성문에서 1.8~3.8칸 떨어진, 사방이 트인 곳 (전열 뒤쪽이 되기 쉽다) */
@@ -645,6 +695,10 @@
     run.gold += res.bonus; run.stats.earned += res.bonus;
     if (has(run, 'masonry')) run.gateHp = Math.min(run.gateMax, run.gateHp + 1);
     if (w >= RD.TOTAL_WAVES) { run.over = true; run.won = true; run.phase = 'over'; res.won = true; return res; }
+    if (RD.DIFFS[run.diffId].wounds) { // 지옥 난이도 '죽음의 무게': 쓰러진 채 전투가 끝난 유닛은 다음 웨이브를 쉰다
+      res.hurt = 0;
+      for (const bu of battle.units) if (!bu.alive && bu.ref) { bu.ref.hurt = w + 1; res.hurt++; }
+    }
     run.wave++;
     run.pactDue = RD.PACT_WAVES.indexOf(w) >= 0; // 운명의 룰렛을 돌릴 차례
     run.next = RD.genWave(run, run.wave);

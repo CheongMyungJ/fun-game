@@ -427,7 +427,11 @@
     const RU = RD.TUNE.rush;
     const hint = b ? '<p class="hint">전투 중에도 유닛을 끌어 다른 곳으로 보낼 수 있습니다. 걸어가는 동안은 싸우지 못합니다.</p>' : `<p class="hint">붉은 점선은 적이 지형을 따라 성문까지 가는 길, 푸른 점선은 비행 경로입니다. 적은 예고된 길을 그대로 따라옵니다${w.routes.some((rt) => rt.siege) ? ' (금빛 점선: 공성추·보스가 바리케이드를 부수며 직진할 길)' : ''}. 웨이브마다 진입로가 달라지니 길목을 다시 읽으세요.</p>
 <p class="hint"><b class="rush-b">돌격 구역</b> 진입로 둘레의 붉은 땅에서는 적이 달려 들어옵니다 — 이동 속도 +${Math.round((RU.spd - 1) * 100)}%, 받는 피해 −${Math.round(RU.cut * 100)}%, 붙잡을 수 없음. 구역을 벗어난 길목에서 막으세요.</p>`;
-    const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix">${A.icon} <b>변이: ${A.name}</b> — ${A.desc}</p>`; }).join('');
+    const affix = w.affixes.map((id) => { const A = RD.AFFIXES[id]; return `<p class="affix ${A.hell ? 'hell' : ''}">${A.icon} <b>${A.hell ? '지옥 변이' : '변이'}: ${A.name}</b> — ${A.desc}</p>`; }).join('');
+    const HL = RD.TUNE.hell;
+    const fires = w.fires && w.fires.length ? `<p class="affix hell">🔥 <b>업화의 땅 ${w.fires.length}곳</b> — 전장에 표시된 자리에서 ${HL.firePeriod}초마다 불기둥이 ${HL.fireBurn}초 동안 솟는다. 그 안의 유닛은 초당 ${Math.round(HL.fireDps * (1 + T.waveAtk * (w.index - 1)))}의 피해(방어 무시)를 받는다. 솟기 ${HL.fireWarn}초 전에 땅이 달아오르고, 적은 타지 않는다. 자리는 웨이브마다 바뀐다.</p>` : '';
+    const hurtU = b ? [] : run.units.filter((u) => RD.isHurt(run, u));
+    const hurt = hurtU.length ? `<p class="affix wound">🩹 <b>부상 ${hurtU.length}명</b> — ${hurtU.map((u) => RD.CLASSES[u.cls].name).join(', ')}. 지난 전투에서 쓰러져 이번 웨이브에는 싸우지 못하고, 다음 웨이브에 돌아온다. 유닛을 눌러 골드로 치료하거나 대기석의 유닛과 교대하라.</p>` : '';
     const relics = run.relics.map((id) => `<li><span class="c-icon">${RD.RELICS[id].icon}</span><div><b>${RD.RELICS[id].name}</b> ${RD.RELICS[id].desc}</div></li>`).join('');
     const bosses = RD.BOSS_WAVES.map((bw, i) => `${bw}웨이브 ${i === RD.BOSS_WAVES.length - 1 ? '최종' : '중간'} 보스: <b>${RD.MONSTERS[run.bosses[bw]].name}</b>`).join(' · ');
     const curses = RD.activeCurses(run).map((c) => { const P = RD.PACTS[c.id]; return `<p class="affix curse">${P.icon} <b>${P.name}</b> — ${P.now}${c.left ? ` <span class="tag">${c.left}웨이브 남음</span>` : ' <span class="tag">끝까지</span>'}</p>`; }).join('');
@@ -439,7 +443,7 @@
       tunnel: ['🕳️', '땅굴 기습', (x) => `전장에 표시된 구멍에서 ${RD.MONSTERS[x.type].name} ${x.n}마리가 한꺼번에 솟아오른다. 그 자리를 지킬 유닛이 필요하다.`],
       shell: ['🪨', '투석기', (x) => `투석기 ${x.n}대가 멀리서 유닛이 몰린 곳을 포격한다. 유닛을 보내거나 스킬로 부숴라.`] };
     const extras = (w.extras || []).map((x) => `<p class="affix raid">${XT[x.k][0]} <b>${XT[x.k][1]}</b> — ${XT[x.k][2](x)}</p>`).join('');
-    return `${roadmap(run)}${head}${lv}${affix}${curses}${extras}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
+    return `${roadmap(run)}${head}${lv}${hurt}${affix}${fires}${curses}${extras}<ul class="mon-list">${w.typeList.map(monsterRow).join('')}</ul>${hint}
 <h3>지휘관 스킬 <span class="count">${run.skills.length}/${RD.TUNE.skillMax}</span></h3>
 <ul class="cond-list">${skills}</ul>
 <h3>이번 판의 조건</h3>
@@ -489,10 +493,10 @@
 
   /* 지금 전장에 서 있는 유닛들(전투 중에는 살아 있는 유닛) 기준의 편성 시너지 */
   function synNow() {
-    return RD.synergyOf(G.battle ? G.battle.units.filter((u) => u.alive) : G.run.units.filter((u) => u.x != null));
+    return RD.synergyOf(G.battle ? G.battle.units.filter((u) => u.alive) : G.run.units.filter((u) => u.x != null && !RD.isHurt(G.run, u)));
   }
   function statsOf(u) {
-    let placed = G.run.units.filter((x) => x.x != null);
+    let placed = G.run.units.filter((x) => x.x != null && !RD.isHurt(G.run, x)); // 부상자는 시너지에도 오라에도 들지 않는다
     const d = G.drag;
     if (!G.battle && d && d.active && d.unit && d.ok && d.over && d.over.kind === 'field') { // 준비 단계에 유닛을 끄는 동안은 놓일 자리를 기준으로 미리 보여 준다(누가 노래를 듣게 되는지 등)
       const ghost = Object.assign({}, d.unit, { x: d.tx, y: d.ty });
@@ -547,7 +551,7 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
 <p class="hint">옮기기: 유닛을 끌어다 놓으세요. 누르는 것은 고르기만 하고, 빈 땅을 누르면 선택이 풀립니다. 칸이 없으니 어디든, 다른 유닛 위에도 놓을 수 있습니다. 바위나 물처럼 설 수 없는 곳에 놓으면 가장 가까운 자리로 갑니다. 전투 중에는 걸어서 이동합니다.</p>
 <p class="hint">저지: 유닛이 동시에 붙잡아 둘 수 있는 적의 수. 넘치는 적은 그대로 지나갑니다.</p>`;
     }
-    const C = RD.CLASSES[u.cls];
+    const C = RD.CLASSES[u.cls], wounded = RD.isHurt(run, u);
     const bu = b ? b.units.find((x) => x.id === u.id) : null;
     const st = bu && bu.st ? bu.st : statsOf(u);
     const dps = st.kind === 'heal' ? null : st.atk / st.interval;
@@ -587,12 +591,15 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
         const main = st.kind === 'heal' ? `치유량 ${st.heal.toFixed(0)} → <b>${nx.heal.toFixed(0)}</b>` : `공격 ${st.atk.toFixed(0)} → <b>${nx.atk.toFixed(0)}</b>`;
         next = `<p class="next">Lv.${u.lv + 1}이 되면 체력 ${st.maxHp} → <b>${nx.maxHp}</b>, ${main}${toSpec ? ' · 전직 선택' : toAwk ? ' · 각성 선택' : ''}</p>`;
       }
-      actions = `<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
+      const tc = wounded ? RD.treatCost(run, u) : 0;
+      const treat = wounded ? `<p class="affix wound">🩹 <b>부상</b> — 지난 전투에서 쓰러져 이번 웨이브(${run.wave})에는 싸우지 못합니다. 다음 웨이브에 돌아옵니다.${u.x != null ? ' 전장에 두면 지휘력만 차지하니, 치료하거나 대기석의 유닛과 교대하세요.' : ''}</p>
+<div class="unit-actions"><button class="btn treat" data-act="treat" ${run.gold < tc ? 'disabled' : ''}>🩹 지금 치료 · ${gold(tc)}</button></div>` : '';
+      actions = `${treat}<div class="unit-actions">${up}<button class="btn" data-act="sell">판매 +${gold(RD.sellValue(run, u))}</button>${u.x != null ? '<button class="btn" data-act="bench">대기석으로</button>' : ''}</div>${next}`;
     }
     const holdHtml = canHold(u)
       ? `<div class="hold-row">${holdBtn(u)}<small>${u.hold ? (st.kind === 'melee' ? '자리를 지킵니다. 구역으로 달려 나가지 않고 닿는 적만 벱니다.' : '자리를 지킵니다. 멀리서 맞아도 쫓아가지 않습니다.') : '켜면 자리를 떠나지 않습니다 — 적을 쫓거나 반격하러 나가지 않고, 닿는 적만 공격합니다.'} <kbd>H</kbd></small></div>`
       : '<p class="hint hold-note">이 직업은 언제나 자리를 지킵니다(홀드가 따로 필요 없습니다).</p>';
-    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.awk ? ' · ' + RD.AWKS[u.awk].name : ''}${u.x == null ? ' · 대기 중' : ''}${u.hold ? ' · 홀드' : ''}</small></div></div>
+    return `<div class="unit-head">${face(u.cls, u.lv, u.spec)}<div><b>${C.name} ${stars(u.lv)}</b><small>Lv.${u.lv}${u.lv >= RD.AWAKEN_LV ? ' 각성' : ''} · ${C.role}${u.spec ? ' · ' + RD.SPECS[u.spec].name : ''}${u.awk ? ' · ' + RD.AWKS[u.awk].name : ''}${u.x == null ? ' · 대기 중' : ''}${u.hold ? ' · 홀드' : ''}${wounded ? ' · <span class="wound-t">부상</span>' : ''}</small></div></div>
 <dl class="stats">${rowsHtml}</dl>
 ${actions}
 ${holdHtml}
@@ -615,7 +622,9 @@ ${synergyHtml()}`;
     if (!u) return `<p class="strip hint-strip">${b ? '유닛을 끌어서 다른 곳으로 보낼 수 있습니다.' : '유닛을 끌어 배치 · 눌러서 정보와 강화'}</p>`;
     const C = RD.CLASSES[u.cls], uc = b ? null : RD.upgradeCost(run, u);
     const up = uc == null ? '' : `<button class="btn small primary" data-act="upgrade" ${run.gold < uc ? 'disabled' : ''}>${u.lv === RD.SPEC_LV - 1 ? '전직' : u.lv === RD.AWAKEN_LV - 1 ? '각성' : '강화'} ${gold(uc)}</button>`;
-    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> ${stars(u.lv)}${u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${canHold(u) ? holdBtn(u, true) : ''}${up}</div>`;
+    const wounded = !b && RD.isHurt(run, u), tc = wounded ? RD.treatCost(run, u) : 0;
+    const mid = wounded ? `<button class="btn small treat" data-act="treat" ${run.gold < tc ? 'disabled' : ''}>🩹 치료 ${gold(tc)}</button>` : canHold(u) ? holdBtn(u, true) : '';
+    return `<div class="strip"><button class="strip-main" data-act="tab" data-tab="unit">${face(u.cls, u.lv, u.spec)}<span class="s-name"><b>${C.name}</b> ${stars(u.lv)}${wounded ? ' <span class="wound-t">부상</span>' : u.spec ? ' ' + RD.SPECS[u.spec].name : ''}</span><span class="s-more">자세히</span></button>${mid}${up}</div>`;
   }
 
   /* 전투 중 쓰는 지휘관 스킬 버튼 */
@@ -634,12 +643,12 @@ ${synergyHtml()}`;
       const su = run.units.find((x) => x.id === G.selId), live = su && b.units.some((x) => x.id === su.id && x.alive);
       return `${strip()}${skillbar()}<div class="battle-status"><span>전투 중 · 남은 적 <b>${b.alive + (b.total - b.qi)}</b></span>${live && canHold(su) ? holdBtn(su, true, true) : ''}</div>`;
     }
-    const placed = RD.placedCount(run);
+    const placed = RD.placedCount(run), out = placed - RD.fitCount(run); // out: 전장에 있지만 부상으로 빠지는 수
     const tools = [];
     const tool = (type, label, n) => { if (n > 0) tools.push(`<button class="btn tool ${G.placing === type ? 'on' : ''}" data-act="placing" data-type="${type}">${G.placing === type ? label + ' — 놓을 곳을 누르세요 (다시 누르면 취소)' : label + ' 놓기 · 남은 ' + n + '개'}</button>`); };
     tool('barr', '🚧 바리케이드', run.barrStock);
     for (const type of Object.keys(RD.TRAPS)) tool(type, RD.TRAPS[type].name, run.trapStock[type]);
-    return `${strip()}${tools.length ? `<div class="tools">${tools.join('')}</div>` : ''}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작</button>`;
+    return `${strip()}${tools.length ? `<div class="tools">${tools.join('')}</div>` : ''}<button class="btn primary big" data-act="start" ${placed === 0 ? 'disabled' : ''}>웨이브 ${run.wave} 전투 시작${out ? ` <small>부상 ${out}명 제외</small>` : ''}</button>`;
   }
 
   function refresh(force) {
@@ -752,6 +761,7 @@ ${synergyHtml()}`;
   <li><b>오라 보기</b>: 음유시인의 노래가 닿는 범위는 고르지 않아도 바닥에 점선 고리로 보입니다. 노래를 듣는 유닛은 발밑이 빛나고 옆에서 음표가 피어오릅니다(전쟁 악사의 노래는 주황 ♫, 수호의 노래를 들으면 금빛 방패 호). 자장가(z)와 불협화음(♯)은 적에게 걸리는 고리가 따로 보이고, 걸린 적의 체력 막대 옆에 같은 글자가 붙습니다. 음유시인을 끄는 동안에는 놓일 자리의 범위와 노래를 듣게 될 유닛이 미리 보입니다.</li>
   <li><b>저장</b>: 진행 상황은 준비 단계마다 이 기기에 자동 저장됩니다. 창을 닫거나 화면 위의 <b>🏠 로비</b>로 나가도 첫 화면에서 이어할 수 있고, 전투 도중이었다면 그 웨이브의 준비 단계로 돌아옵니다. 자동 저장은 판이 끝나면 사라집니다.</li>
   <li><b>직접 저장</b>: 화면 위의 <b>💾 저장</b>을 누르면 그 시점이 따로 남습니다. 이 저장은 패배해도 지워지지 않아, 패배 화면이나 첫 화면에서 저장한 곳부터 다시 이어할 수 있습니다. 한 칸뿐이라 다시 누르면 덮어쓰고, 전투 중에 누르면 그 전투 직전 상태가 남습니다.</li>
+  <li><b>지옥 난이도</b>: 수치만 높은 것이 아니라 지옥에만 있는 규칙이 붙습니다. <b>업화의 땅</b> — 웨이브마다 전장 몇 곳(주로 적이 오는 길 위)이 불타는 땅으로 예고되고, 전투 중 ${RD.TUNE.hell.firePeriod}초마다 불기둥이 솟아 그 안의 유닛을 태웁니다. 솟기 직전에 땅이 달아오르니 유닛을 끌어 잠깐 비킬 수 있습니다. <b>죽음의 무게</b> — 전투에서 쓰러진 유닛은 다음 웨이브를 부상으로 쉽니다. 골드를 내고 바로 치료하거나 대기석의 유닛과 교대하세요. <b>지옥 변이</b> — ${RD.DIFFS.hell.affixFrom}웨이브부터 웨이브마다 하나씩 붙습니다: ${Object.keys(RD.AFFIXES).filter((id) => RD.AFFIXES[id].hell).map((id) => RD.AFFIXES[id].name).join(' · ')}.</li>
   <li><b>운명의 룰렛</b>: ${RD.PACT_WAVES.join('·')}웨이브를 막으면 룰렛이 보상과 대가가 묶인 계약을 내놓습니다. 받을지 넘길지 고르세요.</li>
   <li><b>성장</b>: 골드로 유닛을 고용하고, ${RD.MAX_LV}레벨까지 강화하고, 지휘력을 올려 더 많이 배치하세요. 능력치는 레벨마다 고르게 오르고, 3레벨의 전직(2택)은 싸우는 방식을 바꿉니다. 전부 살 수는 없습니다.</li>
   <li>쓰러진 유닛은 다음 웨이브에 다시 일어납니다. 전투가 ${RD.TUNE.enrageAt}초를 넘기면 남은 적이 광란해 성벽으로 돌진합니다.</li>
@@ -824,7 +834,7 @@ ${retry}
     G.tab = 'wave';
     refresh(true);
     snd('clear');
-    toast(`웨이브 ${res.wave} 방어 성공 · 처치 ${gold(res.killGold)} + 보상 ${gold(res.bonus)}` + (res.leaks ? ` · 놓친 적 ${res.leaks}` : ' · 완벽 방어'), 3600);
+    toast(`웨이브 ${res.wave} 방어 성공 · 처치 ${gold(res.killGold)} + 보상 ${gold(res.bonus)}` + (res.leaks ? ` · 놓친 적 ${res.leaks}` : ' · 완벽 방어') + (res.hurt ? ` · <b>부상 ${res.hurt}명</b>(다음 웨이브를 쉽니다)` : ''), res.hurt ? 5200 : 3600);
     if (run.pactDue) pactModal();
   }
 
@@ -959,6 +969,7 @@ ${retry}
       }
       case 'sell': if (sel) { RD.sell(run, sel); G.selId = null; snd('coin'); refresh(); } break;
       case 'bench': if (sel) { result(RD.benchUnit(run, sel)); refresh(); } break;
+      case 'treat': if (sel && result(RD.treat(run, sel))) { snd('heal'); toast(`<b>${RD.CLASSES[sel.cls].name}</b> 치료 완료 — 이번 웨이브부터 다시 싸웁니다.`); } refresh(); break;
       default: break;
     }
   });
@@ -1110,7 +1121,13 @@ ${retry}
   /* 준비 단계에 유닛을 돌격 구역 안에 놓았으면 웨이브마다 한 번 알려 준다 */
   function rushNote(u) {
     const run = G.run;
-    if (G.battle || !u || u.x == null || G.rushWarned === run.wave || !RD.rushAt(run.next, u.x, u.y)) return;
+    if (G.battle || !u || u.x == null) return;
+    if (G.fireWarned !== run.wave && RD.fireAt(run.next, u.x, u.y)) { // 지옥 난이도: 불타는 자리에 세웠다
+      G.fireWarned = run.wave;
+      toast(`<b>업화의 땅 위입니다.</b> ${RD.TUNE.hell.firePeriod}초마다 불기둥이 솟아 이 안의 유닛을 태웁니다(방어 무시). 버틸 수 있는 유닛만 두거나 자리를 비키세요.`, 4600);
+      return;
+    }
+    if (G.rushWarned === run.wave || !RD.rushAt(run.next, u.x, u.y)) return;
     G.rushWarned = run.wave;
     toast(`<b>돌격 구역 안입니다.</b> 여기서는 적을 붙잡을 수 없고, 적이 받는 피해도 ${Math.round(RD.TUNE.rush.cut * 100)}% 줄어듭니다. 붉은 땅을 벗어난 길목이 더 좋습니다.`, 4600);
   }
@@ -1169,6 +1186,7 @@ ${retry}
       const t = RD.nav.terrainAt(run.map, h.x, h.y);
       const key = t.spot || (t.high ? 'high' : t.swamp ? 'swamp' : t.blocked ? 'rock' : null);
       if (key) toast(`<b>${key === 'rock' ? '통행 불가 지형' : RD.TILES[key].name}</b> — ${key === 'rock' ? '적도 아군도 지나갈 수 없습니다. 적은 이런 지형을 돌아서 옵니다.' : RD.TILES[key].desc}`);
+      else if (RD.fireAt(run.next, h.x, h.y)) toast(`<b>업화의 땅</b> — ${RD.TUNE.hell.firePeriod}초마다 불기둥이 ${RD.TUNE.hell.fireBurn}초 동안 솟아, 이 안의 유닛을 태웁니다(방어 무시). 적은 타지 않습니다. 기름과 폭약통에는 불이 붙습니다.`, 4200);
       else if (RD.rushAt(run.next, h.x, h.y)) toast(`<b>돌격 구역</b> — 이 안의 적은 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%이고 붙잡을 수 없습니다.`, 3600);
     }
     G.selMonster = null;

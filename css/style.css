@@ -396,6 +396,13 @@ button { font: inherit; color: inherit; }
 
 /* ───────── 운명의 룰렛 ───────── */
 .affix.curse { background: rgba(165, 139, 240, 0.12); border-color: rgba(165, 139, 240, 0.45); }
+/* 지옥 난이도: 지옥 변이·업화의 땅은 더 짙은 불빛, 부상은 붕대색 */
+.affix.hell { background: rgba(255, 96, 40, 0.16); border-color: rgba(255, 122, 60, 0.75); }
+.affix.wound { background: rgba(244, 239, 226, 0.08); border-color: rgba(244, 239, 226, 0.45); }
+.wound-t { color: #ff9d8e; font-weight: 600; }
+.btn.treat { border-color: rgba(244, 239, 226, 0.6); }
+.btn.treat:hover:not(:disabled) { border-color: #f4efe2; }
+.btn.big small { margin-left: 8px; font-size: 12px; font-weight: 600; opacity: 0.75; }
 .affix .tag { margin-left: 4px; }
 .pact { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: center; margin: 12px 0 4px; }
 .pact-wheel svg { max-width: 200px; }

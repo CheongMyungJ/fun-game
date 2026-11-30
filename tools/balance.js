@@ -38,6 +38,7 @@ if (process.env.CB) { const [a, b] = process.env.CB.split(',').map(Number); RD.T
 if (process.env.BUDGET) { const f = RD.TUNE.waveBudget, k = +process.env.BUDGET; RD.TUNE.waveBudget = (w) => f(w) * k; }
 const NOSKILL = !!process.env.NOSKILL; // 지휘관 스킬을 쓰지 않는 봇
 const NODODGE = !!process.env.NODODGE; // 예고 공격을 피하지 않는 봇
+const NOHELL = !!process.env.NOHELL;   // 지옥 난이도의 장치(업화의 땅·부상)에 대응하지 않는 봇
 const TRAPS = !!process.env.TRAPS;     // 함정을 사서 까는 봇
 const FUNNEL = !!process.env.FUNNEL;   // 바리케이드로 길을 한곳에 모으는 봇(ball 전용)
 const TALLY = !!process.env.TALLY;     // 직업별 피해 집계
@@ -62,9 +63,20 @@ function routeThreat(run) {
   }
   return th;
 }
+/* 지옥 난이도 대응: 불타는 자리(업화의 땅)에는 유닛을 세우지 않고, 부상당한 유닛은 돈이 되는 대로 치료하고 나머지는 쉬게 한다 */
+function inFire(run, x, y) {
+  if (NOHELL || !run.next.fires) return false;
+  return run.next.fires.some((f) => Math.hypot(f.x - x, f.y - y) < f.r + 0.15);
+}
+const fit = (run) => run.units.filter((u) => NOHELL || !RD.isHurt(run, u)); // 이번 전투에 내보낼 수 있는 유닛
+function botTreat(run) {
+  if (NOHELL) return;
+  const hurt = run.units.filter((u) => RD.isHurt(run, u)).sort((a, b) => power(b) - power(a));
+  for (const u of hurt) if (run.gold >= RD.treatCost(run, u)) RD.treat(run, u);
+}
 /* 봇은 유닛을 겹쳐 놓지 않는다: 놓을 수 있는 자리이면서 다른 유닛과 MIN_GAP 이상 떨어진 곳 */
 function spaced(run, x, y, self) {
-  if (!RD.canPlaceAt(run, x, y).ok) return false;
+  if (!RD.canPlaceAt(run, x, y).ok || inFire(run, x, y)) return false;
   return run.units.every((o) => o === self || o.x == null || Math.hypot(o.x - x, o.y - y) >= RD.MIN_GAP);
 }
 
@@ -90,7 +102,7 @@ function power(u) { return RD.CLASSES[u.cls].cost * [1, 1.7, 2.6, 3.8, 5.4, 7.4,
 function candidates(run) {
   const out = [];
   for (let y = 1.25; y < RD.ROWS - 0.3; y += 0.5) for (let x = 0.25; x < RD.COLS; x += 0.5) {
-    if (x < 0.3 || x > RD.COLS - 0.3 || RD.nav.blockedAt(run.map, x, y)) continue;
+    if (x < 0.3 || x > RD.COLS - 0.3 || RD.nav.blockedAt(run.map, x, y) || inFire(run, x, y)) continue;
     out.push({ x, y });
   }
   return out;
@@ -101,7 +113,7 @@ function arrange(run) {
   const routes = run.next.routes, th = routeThreat(run);
   const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && th[i] > 0);
   for (const u of run.units) { u.x = null; u.y = null; u.bench = null; }
-  const field = run.units.slice().sort((a, b) => power(b) - power(a)).slice(0, cap);
+  const field = fit(run).sort((a, b) => power(b) - power(a)).slice(0, cap);
   const cells = candidates(run);
   for (const cell of cells) {
     cell.dist = routes.map((rt) => distToRoute(cell.x, cell.y, rt));
@@ -340,7 +352,7 @@ function arrangeBall(run) {
   const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && !routes[i].tunnel && th[i] > 0).sort((a, b) => th[b] - th[a]);
   for (const u of run.units) { u.x = null; u.y = null; u.bench = null; }
   const order = { guard: 0, sword: 1, lancer: 2, mage: 3, archer: 4, engineer: 4, hexer: 4, priest: 5, bard: 6 };
-  const field = run.units.slice().sort((a, b) => power(b) - power(a)).slice(0, cap).sort((a, b) => order[a.cls] - order[b.cls] || power(b) - power(a));
+  const field = fit(run).sort((a, b) => power(b) - power(a)).slice(0, cap).sort((a, b) => order[a.cls] - order[b.cls] || power(b) - power(a));
   if (!ground.length) { arrange(run); return; }
   const pts = dense(routes[ground[0]]);
   let bk = -1, bs = -1;
@@ -429,7 +441,7 @@ function arrangeCamp(run) {
   const routes = run.next.routes, th = routeThreat(run);
   const ground = routes.map((r, i) => i).filter((i) => !routes[i].air && th[i] > 0).sort((a, b) => th[b] - th[a]);
   for (const u of run.units) { u.x = null; u.y = null; u.bench = null; }
-  const field = run.units.slice().sort((a, b) => power(b) - power(a)).slice(0, cap);
+  const field = fit(run).sort((a, b) => power(b) - power(a)).slice(0, cap);
   if (!ground.length) { arrange(run); return; }
   // 길마다 진을 칠 자리: 배치할 수 있는 첫 지점(진입로 바로 앞)에서 DEEP칸 더 들어간 곳과, 적이 나아가는 방향
   const camps = ground.map((i) => {
@@ -442,7 +454,7 @@ function arrangeCamp(run) {
     return { i, P, dx: dx / dl, dy: dy / dl, th: th[i], got: 0 };
   });
   const total = camps.reduce((a, c) => a + c.th, 0);
-  const free = (x, y, u) => RD.canPlaceAt(run, x, y).ok && run.units.every((o) => o === u || o.x == null || Math.hypot(o.x - x, o.y - y) >= GAP);
+  const free = (x, y, u) => RD.canPlaceAt(run, x, y).ok && !inFire(run, x, y) && run.units.every((o) => o === u || o.x == null || Math.hypot(o.x - x, o.y - y) >= GAP);
   const cands = candidates(run);
   const lats = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
   const put = (u, c, backs) => {
@@ -651,6 +663,7 @@ function playOne(seed) {
   if (process.env.DIFF) setup.diff = process.env.DIFF; // DIFF=normal|hard|nightmare|hell
   const run = RD.newRun(setup, seed);
   while (!run.over) {
+    if (BOT !== 'naive') botTreat(run); // 지옥: 부상자부터 치료한다
     if (TRAPS && BOT !== 'naive') buyTraps(run);
     if (BOT === 'smart') { shopSmart(run); if (TRAPS) botTraps(run); arrange(run); }
     else if (BOT === 'oracle') { shopSmart(run); if (TRAPS) botTraps(run); arrangeOracle(run, +(process.env.ITERS || 40)); }

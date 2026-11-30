@@ -153,11 +153,12 @@
       hasBulwark: RD.hasRelic(run, 'bulwark'), hasPhoenix: RD.hasRelic(run, 'phoenix'),
       barrs: [], repath: false, hazards: [], leaked: {}, auras: [],
       traps: [], zones: [], snd: [], warcryT: 0, warcryAmt: 0, stasisT: 0,
+      fires: (run.next.fires || []).map((f, i) => ({ x: f.x, y: f.y, r: f.r, t: i * 1.3, st: 0, k: 0, acc: 0 })), // 지옥 난이도 '업화의 땅' (st: 0 잠잠, 1 예고, 2 불기둥)
       scaleHp: 1 + T.waveHp * (run.wave - 1), scaleAtk: 1 + T.waveAtk * (run.wave - 1),
       shake: 0,
     };
     for (const u of run.units) {
-      if (u.x == null) continue;
+      if (u.x == null || (RD.isHurt && RD.isHurt(run, u))) continue; // 부상당한 유닛은 이번 전투에 나서지 못한다
       b.units.push({ ref: u, id: u.id, cls: u.cls, lv: u.lv, spec: u.spec, awk: u.awk || null,
         stood: false, revUsed: false, casts: 0, turUp: false, turT: 0, tcd: 0, taim: -Math.PI / 2, tflash: 0,
         px: u.x, py: u.y, x: u.x, y: u.y, lx: u.x, ly: u.y,
@@ -232,6 +233,11 @@
     return !!wave && wave.routes.some((rt) => !rt.air && !rt.tunnel && (rt.entry[0] - x) * (rt.entry[0] - x) + (rt.entry[1] - y) * (rt.entry[1] - y) < r2);
   };
 
+  /* (x, y)가 이번 웨이브의 '업화의 땅'(지옥 난이도) 안인가 */
+  RD.fireAt = function (wave, x, y) {
+    return !!wave && !!wave.fires && wave.fires.some((f) => (f.x - x) * (f.x - x) + (f.y - y) * (f.y - y) < f.r * f.r);
+  };
+
   /* ───────── 몬스터 생성 ───────── */
   function spawn(b, type, route, o) {
     const d = RD.MONSTERS[type];
@@ -269,6 +275,12 @@
       hit: 0, anim: 0,
       rushPt: !d.flying && !route.air && !route.tunnel ? route.entry : null, rush: false, // 진입 돌격 구역을 벗어나기 전까지
     };
+    for (const A of As) { // 지옥 변이
+      if (A.pyre) m.pyre = A.pyre;
+      if (A.undying) m.undying = A.undying;
+      if (A.leech) m.leech = A.leech;
+      if (A.blight) m.blight = A.blight;
+    }
     if (d.guardAura || d.howl) b.auras.push(m); // 오라를 두른 몬스터 목록
     if (o.at) {
       m.x = o.at.x + (b.rng() - 0.5) * 0.3; m.y = o.at.y + (b.rng() - 0.5) * 0.3;
@@ -350,8 +362,8 @@
 
   function killMonster(b, m, selfDestruct) {
     const d = m.def;
-    if (d.revive && !m.revived && !selfDestruct) {
-      m.revived = true; m.hp = m.maxHp * d.revive; m.stunT = 1.4; m.burnT = 0;
+    if ((d.revive || m.undying) && !m.revived && !selfDestruct) { // 해골의 부활, 지옥 변이 '불사'
+      m.revived = true; m.hp = m.maxHp * Math.max(d.revive || 0, m.undying || 0); m.stunT = 1.4; m.burnT = 0;
       fx(b, { k: 'ring', x: m.x, y: m.y, r: 0.5, c: '#b9b4e0', d: 0.5 });
       txt(b, m.x, m.y - 0.4, '부활', '#b9b4e0');
       return;
@@ -363,6 +375,12 @@
     if (m.gold > 0 && b.fxOn) fx(b, { k: 'txt', x: m.x, y: m.y + 0.1, s: '+' + m.gold, c: '#f2cf63', d: 0.8 });
     if (d.split) {
       for (let i = 0; i < d.split.n; i++) spawn(b, d.split.into, m.route, { at: { x: m.x, y: m.y }, rush: m.rush, from: m });
+    }
+    if (m.pyre) { // 지옥 변이 '업화': 죽은 자리에서 불길이 터져 가까운 유닛을 태운다
+      const R = m.pyre.radius;
+      fx(b, { k: 'boom', x: m.x, y: m.y, r: R, d: 0.4 }); snd(b, 'fire');
+      for (const u of b.units) if (u.alive && d2(u, m) <= R * R) hitUnit(b, u, m.pyre.dmg * m.pow * m.size, 'magic', null, false);
+      ignite(b, m.x, m.y, R * 0.7);
     }
     if (d.explode) {
       const R = d.explode.radius;
@@ -394,6 +412,8 @@
     if (b.hasBulwark && u.load > 0) dmg *= 0.8;
     u.hp -= dmg; u.hit = 0.15;
     if (b.fxOn) txt(b, u.x, u.y - 0.45, String(Math.round(dmg)), '#ff8d7a');
+    if (src && src.alive && src.leech) { src.hp = Math.min(src.maxHp, src.hp + src.maxHp * src.leech); fx(b, { k: 'heal', x: src.x - 0.2, y: src.y, d: 0.35 }); } // 지옥 변이 '탐식'
+    if (melee && src && src.blight) u.curseT = Math.max(u.curseT, src.blight); // 지옥 변이 '저주의 손길'
     if (melee && st.thorns && src && src.alive) { fx(b, { k: 'thorn', x: src.x, y: src.y, d: 0.3 }); hurtMonster(b, src, 3 + 3 * u.lv + raw * st.thorns, 'phys', null); }
     if (!melee && src && src.alive && st.kind !== 'heal' && !st.turret) { u.aggro = src; u.aggroT = 5; } // 멀리서 맞으면 쫓아가 반격 (사제와 공병은 자리를 지킨다)
     if (u.hp <= 0) unitDown(b, u);
@@ -894,6 +914,26 @@
     }
   }
 
+  /* ───────── 업화의 땅 (지옥 난이도) ─────────
+   * 자리마다 잠잠 → 예고 → 불기둥을 되풀이한다. 불기둥 안의 유닛은 방어를 무시하는 피해를 받는다. 적은 타지 않는다. */
+  function stepFires(b, dt) {
+    const F = T.hell, idle = F.firePeriod - F.fireWarn - F.fireBurn;
+    for (const f of b.fires) {
+      f.t += dt;
+      const ph = f.t % F.firePeriod, was = f.st;
+      f.st = ph < idle ? 0 : ph < idle + F.fireWarn ? 1 : 2;
+      f.k = f.st === 0 ? ph / idle : f.st === 1 ? (ph - idle) / F.fireWarn : (ph - idle - F.fireWarn) / F.fireBurn; // 그 단계의 진행도(그림용)
+      const near = (pad) => b.units.some((u) => u.alive && d2(u, f) <= (f.r + pad) * (f.r + pad)); // 소리는 유닛이 가까이 있을 때만 낸다
+      if (f.st === 1 && was !== 1 && near(0)) snd(b, 'warn');
+      if (f.st !== 2) continue;
+      if (was !== 2) { f.acc = 0.3; if (near(0.6)) snd(b, 'fire'); ignite(b, f.x, f.y, f.r * 0.9); } // 솟는 순간 기름·폭약통에 불이 붙는다
+      f.acc += dt;
+      if (f.acc < 0.5) continue;
+      f.acc -= 0.5;
+      for (const u of b.units) if (u.alive && d2(u, f) <= f.r * f.r) hitUnit(b, u, F.fireDps * b.scaleAtk * 0.5, 'magic', null, false);
+    }
+  }
+
   /* ───────── 지휘관 스킬 ─────────
    * 플레이어가 전투 중에 직접 쓴다. 한 번 쓰면 SKILLS[id].cd 웨이브 뒤에 다시 쓸 수 있다. */
   RD.castSkill = function (b, id, x, y) {
@@ -1206,7 +1246,7 @@
       const cands = [];
       const R2 = st.range * st.range;
       for (const v of b.units) {
-        if (!v.alive || v.curseT > 0 || v.hp >= v.st.maxHp - 0.5 || d2(u, v) > R2) continue; // 저주받은 아군은 치유할 수 없다
+        if (!v.alive || (v.curseT > 0 && !st.cleanse) || v.hp >= v.st.maxHp - 0.5 || d2(u, v) > R2) continue; // 저주받은 아군은 치유할 수 없다 (각성 '정화'는 저주를 지우며 치유한다)
         cands.push(v);
       }
       if (!cands.length) return;
@@ -1365,6 +1405,7 @@
       }
       if (h.k === 'fire') ignite(b, h.x, h.y, h.r * 0.8);
     }
+    if (b.fires.length) stepFires(b, dt);
     if (b.warcryT > 0) b.warcryT -= dt;
     if (b.stasisT > 0) b.stasisT -= dt;
     for (let i = b.zones.length - 1; i >= 0; i--) { // 화살비·빙결 지대
