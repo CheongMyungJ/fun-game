@@ -9,12 +9,16 @@ import android.provider.OpenableColumns
 data class VideoInfo(val name: String, val durationMs: Long, val width: Int, val height: Int)
 
 fun readVideoInfo(context: Context, uri: Uri): VideoInfo {
-    var name = "영상"
+    var found: String? = null
     runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
+            if (c.moveToFirst() && !c.isNull(0)) found = c.getString(0)
         }
     }
+    // 파일 경로로 직접 연 경우에는 경로의 파일 이름을 쓴다.
+    val name = found?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment?.takeIf { uri.scheme == "file" && it.isNotBlank() }
+        ?: "영상"
     val retriever = MediaMetadataRetriever()
     try {
         retriever.setDataSource(context, uri)
