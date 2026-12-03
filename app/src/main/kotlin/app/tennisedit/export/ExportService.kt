@@ -69,6 +69,11 @@ class ExportService : Service() {
         return START_NOT_STICKY
     }
 
+    /** 안드로이드 15부터: 백그라운드 작업 허용 시간을 넘기면 곧바로 멈춰야 한다(안 멈추면 앱이 강제 종료된다). */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }

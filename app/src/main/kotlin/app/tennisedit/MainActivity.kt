@@ -1,6 +1,8 @@
 package app.tennisedit
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,7 +84,18 @@ class MainActivity : ComponentActivity() {
                             )
                             else -> HomeScreen(
                                 projects = projects,
-                                onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
+                                onPickVideo = {
+                                    try {
+                                        pickVideo.launch(arrayOf("video/*"))
+                                    } catch (e: ActivityNotFoundException) {
+                                        // 파일을 고르는 기본 앱이 없는 기기.
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "이 기기에서 파일을 고르는 앱을 찾지 못했습니다.",
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                },
                                 onOpen = { vm.open(it.id) },
                                 onDelete = { vm.deleteProject(it.id) },
                             )

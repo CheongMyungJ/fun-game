@@ -44,7 +44,7 @@
 ```
 ./gradlew :core:test                      # 랠리 감지·점수·편집 계획 테스트
 ./gradlew :app:assembleRelease            # 설치용 APK (app/build/outputs/apk/release)
-./gradlew :app:connectedDebugAndroidTest  # 폰이나 에뮬레이터를 연결해 소리 분석·내보내기 시험
+./gradlew :app:connectedDebugAndroidTest  # 폰이나 에뮬레이터를 연결해 소리 분석·내보내기·화면 흐름 시험
 ```
 
 - `core/`: 안드로이드와 무관한 로직(랠리 감지, 점수 계산, 편집 계획)
