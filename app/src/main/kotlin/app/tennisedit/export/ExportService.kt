@@ -99,9 +99,5 @@ class ExportService : Service() {
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java)) }
         }
-
-        fun stop(context: Context) {
-            context.stopService(Intent(context, ExportService::class.java))
-        }
     }
 }

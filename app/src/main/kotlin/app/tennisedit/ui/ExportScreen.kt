@@ -81,7 +81,17 @@ fun ExportScreen(project: Project, onOptions: (ExportOptions) -> Unit, onBack: (
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(title = "내보내기", onBack = if (running) null else onBack)
+        TopBar(
+            title = "내보내기",
+            onBack = if (running) {
+                null
+            } else {
+                {
+                    ExportManager.clear()
+                    onBack()
+                }
+            },
+        )
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

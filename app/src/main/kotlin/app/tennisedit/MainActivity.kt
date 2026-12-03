@@ -58,7 +58,10 @@ class MainActivity : ComponentActivity() {
                             when (screen) {
                                 Screen.ANALYZING -> vm.cancelAnalysis()
                                 Screen.REVIEW -> vm.goHome()
-                                Screen.EXPORT -> if (!exporting) vm.goTo(Screen.REVIEW)
+                                Screen.EXPORT -> if (!exporting) {
+                                    ExportManager.clear()
+                                    vm.goTo(Screen.REVIEW)
+                                }
                                 Screen.HOME -> Unit
                             }
                         }

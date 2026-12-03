@@ -112,7 +112,7 @@ class OverlayPainter(private val videoAspect: Float?) {
         val nameW = maxOf(text.measureText(nameA), text.measureText(nameB), 80 * u)
         val sets = b.setsA.size
         val showPoints = b.matchWinner == null
-        val total = pad + serveW + nameW + pad + sets * setW + gameW + (if (showPoints) pointW else 0f)
+        val total = pad + serveW + nameW + pad + sets * setW + (if (showPoints) gameW + pointW else pad / 2)
 
         // 바탕
         fill.color = 0xD9101814.toInt()
@@ -157,7 +157,6 @@ class OverlayPainter(private val videoAspect: Float?) {
 
                 fill.color = ACCENT
                 if (i == 0) {
-                    rect.set(cx, top, cx + pointW, top + row + 14 * u)
                     c.save()
                     c.clipRect(cx, top, cx + pointW, top + row)
                     c.drawRoundRect(RectF(cx - 14 * u, top, cx + pointW, top + row + 14 * u), 14 * u, 14 * u, fill)
@@ -170,11 +169,8 @@ class OverlayPainter(private val videoAspect: Float?) {
                 }
                 text.color = 0xFF10180F.toInt()
                 c.drawText(if (i == 0) b.pointA else b.pointB, cx + pointW / 2, baseline, text)
-            } else {
-                // 경기 종료: 마지막 세트까지만 보여준다.
-                text.color = if (b.matchWinner == side) ACCENT else 0x99FFFFFF.toInt()
-                c.drawText(if (b.matchWinner == side) "WIN" else "", cx + gameW / 2, baseline, text)
             }
+            // 경기가 끝나면 세트 점수만 남기고, 이긴 쪽 이름을 강조색으로 보여준다.
         }
         text.textAlign = Paint.Align.LEFT
     }

@@ -4,16 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.provider.MediaStore
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
-import androidx.media3.transformer.Transformer
 import app.tennisedit.core.EditPlanner
 import app.tennisedit.core.ExportOptions
 import app.tennisedit.core.OutputKind
@@ -24,21 +17,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** 완성된 편집본 하나. */
 data class ExportOutput(val kind: OutputKind, val uri: Uri, val name: String, val durationMs: Long)
@@ -59,7 +46,6 @@ sealed interface ExportState {
 @UnstableApi
 object ExportManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val _state = MutableStateFlow<ExportState>(ExportState.Idle)
     val state: StateFlow<ExportState> = _state.asStateFlow()
     private var job: Job? = null
@@ -91,8 +77,8 @@ object ExportManager {
             } catch (e: Exception) {
                 error = describe(e)
             } finally {
+                // 서비스는 이 상태를 보고 스스로 멈춘다.
                 _state.value = ExportState.Done(outputs, error)
-                ExportService.stop(app)
             }
         }
     }
@@ -116,44 +102,8 @@ object ExportManager {
         val dir = app.getExternalFilesDir(null) ?: app.cacheDir
         val tmp = File(dir, "export_${kind.fileSuffix}.mp4")
         tmp.delete()
-        val built = CompositionFactory.build(project, kind, plan)
-        val transformer = Transformer.Builder(app)
-            .setVideoMimeType(MimeTypes.VIDEO_H264)
-            .setAudioMimeType(MimeTypes.AUDIO_AAC)
-            .build()
         try {
-            coroutineScope {
-                val poll = launch {
-                    val holder = ProgressHolder()
-                    while (isActive) {
-                        if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                            onProgress(holder.progress / 100f)
-                        }
-                        delay(400)
-                    }
-                }
-                try {
-                    suspendCancellableCoroutine { cont ->
-                        transformer.addListener(object : Transformer.Listener {
-                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                                if (cont.isActive) cont.resume(Unit)
-                            }
-
-                            override fun onError(
-                                composition: Composition,
-                                exportResult: ExportResult,
-                                exportException: ExportException,
-                            ) {
-                                if (cont.isActive) cont.resumeWithException(exportException)
-                            }
-                        })
-                        transformer.start(built.composition, tmp.absolutePath)
-                        cont.invokeOnCancellation { mainHandler.post { runCatching { transformer.cancel() } } }
-                    }
-                } finally {
-                    poll.cancel()
-                }
-            }
+            VideoExporter.export(app, project, kind, plan, tmp, onProgress)
             onProgress(1f)
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val base = project.videoName.substringBeforeLast('.').take(40).ifBlank { "tennis" }
@@ -162,7 +112,6 @@ object ExportManager {
             return ExportOutput(kind, uri, name, EditPlanner.outputDurationMs(plan))
         } finally {
             tmp.delete()
-            built.painter.release()
         }
     }
 

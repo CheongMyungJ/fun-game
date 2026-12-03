@@ -89,7 +89,10 @@ object CompositionFactory {
             builder.build()
         }
 
-        val composition = Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items)).build()
+        val composition = Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items))
+            // HDR로 찍은 영상은 일반 밝기로 바꿔서 만든다. 자막을 얹기 쉽고 어디서나 재생된다.
+            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .build()
         return Built(composition, painter)
     }
 
