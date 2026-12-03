@@ -44,6 +44,7 @@
 ```
 ./gradlew :core:test                      # 랠리 감지·점수·편집 계획 테스트
 ./gradlew :app:assembleRelease            # 설치용 APK (app/build/outputs/apk/release)
+                                          # 배포용은 -PversionCode=$(git rev-list --count HEAD) 를 붙여 버전 번호를 올립니다
 ./gradlew :app:connectedDebugAndroidTest  # 폰이나 에뮬레이터를 연결해 소리 분석·내보내기·화면 흐름 시험
 ```
 
