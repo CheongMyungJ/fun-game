@@ -127,14 +127,22 @@ object RallyDetector {
             Draft(max(0.0, start), min(durationSec, end), shots, nearShots.size)
         }
 
-        // 앞뒤 랠리의 여유 구간이 겹치면 가운데에서 나눈다.
+        // 앞뒤 구간의 여유가 겹칠 때: 둘 다 편집본에 들어가거나 둘 다 빠지면 가운데에서 나누고,
+        // 한쪽만 들어가면 빠지는 후보 쪽이 물러난다(후보 때문에 랠리의 앞뒤가 잘리지 않게).
         for (i in 1 until drafts.size) {
             val prev = drafts[i - 1]
             val cur = drafts[i]
-            if (cur.start < prev.end) {
-                val cut = (prev.shots.last() + cur.shots.first()) / 2
-                prev.end = min(prev.end, cut)
-                cur.start = max(cur.start, cut)
+            if (cur.start >= prev.end) continue
+            val prevKept = prev.strongCount >= params.minStrongHits
+            val curKept = cur.strongCount >= params.minStrongHits
+            when {
+                prevKept == curKept -> {
+                    val cut = (prev.shots.last() + cur.shots.first()) / 2
+                    prev.end = min(prev.end, cut)
+                    cur.start = max(cur.start, cut)
+                }
+                prevKept -> cur.start = min(prev.end, cur.shots.first())
+                else -> prev.end = max(cur.start, prev.shots.last())
             }
         }
 

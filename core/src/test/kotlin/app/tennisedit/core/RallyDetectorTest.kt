@@ -127,6 +127,23 @@ class RallyDetectorTest {
     }
 
     @Test
+    fun excludedCandidateDoesNotTrimRally() {
+        val s = Scene(sampleRate, 60.0)
+        s.rally(5.0, 5, nearFirst = true, interval = 1.5)
+        // 마지막 큰 타구(11초 무렵)에서 6.5초 뒤의 한 번짜리 타구: 별도 후보로만 남아야 한다.
+        s.hit(17.5, 0.5)
+        val rallies = RallyDetector.detect(s.envelope()).rallies
+        assertEquals(2, rallies.size)
+        val (rally, single) = rallies
+        assertTrue(rally.included)
+        assertTrue(!single.included)
+        // 랠리의 끝은 마지막 큰 타구 뒤 4초 여유를 그대로 갖는다.
+        assertTrue("끝 ${rally.endMs}", rally.endMs in 14_700..15_300)
+        assertTrue(single.startMs >= rally.endMs)
+        assertTrue(17_500 in single.startMs..single.endMs)
+    }
+
+    @Test
     fun silenceGivesNothing() {
         val env = EnvelopeBuilder(sampleRate).apply { addMono(FloatArray(sampleRate * 20)) }.build()
         assertTrue(RallyDetector.detect(env).rallies.isEmpty())
