@@ -88,6 +88,7 @@ data class PlannedClip(
 object EditPlanner {
     private const val SHORTS_LIMIT_MS = 58_000L
     private const val REPLAY_SPEED = 0.5f
+    private const val SINGLE_TITLE = "BEST RALLY"
 
     /** 각 랠리가 시작할 때와 끝난 뒤의 점수. 포인트가 하나도 표시되지 않았으면 빈 맵. */
     fun scoreByRally(project: Project): Map<Int, Pair<ScoreState, ScoreState>> {
@@ -166,12 +167,12 @@ object EditPlanner {
                 }
                 if (picked.isEmpty()) {
                     // 가장 긴 랠리 하나가 제한 시간을 넘으면 끝부분만 쓴다.
-                    return listOf(base(top, startMs = max(top.startMs, top.endMs - SHORTS_LIMIT_MS)))
+                    return listOf(base(top, startMs = max(top.startMs, top.endMs - SHORTS_LIMIT_MS), title = SINGLE_TITLE))
                 }
                 val order = ranked.filter { it in picked }
                 val out = ArrayList<PlannedClip>()
                 for (i in order.indices.reversed()) {
-                    val title = if (order.size > 1) "BEST ${i + 1}" else null
+                    val title = if (order.size > 1) "BEST ${i + 1}" else SINGLE_TITLE
                     out.add(base(order[i], title = title))
                 }
                 if (options.slowMoReplay) {

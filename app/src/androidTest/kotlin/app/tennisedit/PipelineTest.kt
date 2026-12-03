@@ -167,12 +167,21 @@ class PipelineTest {
     fun exportsVerticalShorts() {
         val project = analyze()
         val out = export(project, OutputKind.SHORTS, ExportOptions(highlightCount = 1, slowMoReplay = false))
-        assertEquals(1080L, metadata(out, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
-        assertEquals(1920L, metadata(out, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
-        // 위아래 여백은 검정, 가운데는 영상이어야 한다.
+        // 세로 영상은 카메라 앱처럼 가로로 인코딩하고 회전 정보를 붙여 저장한다.
+        val width = metadata(out, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+        val height = metadata(out, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+        val rotation = metadata(out, MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+        val shown = if (rotation == 90L || rotation == 270L) height to width else width to height
+        assertEquals("화면에 보이는 크기", 1080L to 1920L, shown)
+
+        // 재생할 때는 세로로 보이고, 위아래 여백은 검정, 가운데는 영상이어야 한다.
         val frame = frameAt(out, 3000)
-        val top = frame.getPixel(540, 60)
-        val brightness = ((top shr 16) and 0xFF) + ((top shr 8) and 0xFF) + (top and 0xFF)
-        assertTrue("위쪽 여백이 검정이 아님", brightness < 60)
+        assertTrue("세로 화면이 아님 (${frame.width}x${frame.height})", frame.height > frame.width)
+        fun brightness(x: Int, y: Int): Int {
+            val p = frame.getPixel(x, y)
+            return ((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)
+        }
+        assertTrue("위쪽 여백이 검정이 아님", brightness(frame.width / 2, frame.height / 30) < 60)
+        assertTrue("가운데에 영상이 없음", brightness(frame.width / 2, frame.height / 2) > 120)
     }
 }
