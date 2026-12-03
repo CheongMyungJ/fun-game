@@ -143,6 +143,66 @@ class RallyDetectorTest {
         assertTrue(17_500 in single.startMs..single.endMs)
     }
 
+    /** 치기 직전의 바운드는 타구로 세지 않고, 상대의 타구는 바운드가 아닌 실제 타구 시각에 맞춘다. */
+    @Test
+    fun bouncesAreNotCounted() {
+        val s = Scene(sampleRate, 40.0)
+        // 가까운 쪽(큰 소리)이 0, 3.2, 6.4, 9.6초에, 먼 쪽(작은 소리)이 그 사이 1.6초마다 친다.
+        val start = 10.0
+        for (k in 0..6) {
+            val t = start + k * 1.6
+            val near = k % 2 == 0
+            // 치기 0.5초 전에 공이 튄다. 가까운 쪽 바운드는 먼 쪽 타구보다 크게 들린다.
+            if (k > 0) s.hit(t - 0.5, if (near) 0.12 else 0.02)
+            s.hit(t, if (near) 0.5 else 0.06)
+        }
+        val rally = RallyDetector.detect(s.envelope()).rallies.single { it.included }
+        assertEquals("타구 시각 ${rally.shotTimesMs}", 7, rally.shotCount)
+        for (k in 0..6) {
+            val expected = ((start + k * 1.6) * 1000).toLong()
+            assertTrue("타구 $k: ${rally.shotTimesMs[k]} (기대 $expected)", kotlin.math.abs(rally.shotTimesMs[k] - expected) < 150)
+        }
+    }
+
+    /** 서브 전에 공을 튀기는 소리는 타구로 세지 않는다. */
+    @Test
+    fun dribblingBeforeServeIsNotCounted() {
+        val s = Scene(sampleRate, 40.0)
+        for (k in 0..3) s.hit(8.0 + k * 0.5, 0.2)
+        s.rally(11.5, 5, nearFirst = true)
+        val rally = RallyDetector.detect(s.envelope()).rallies.single { it.included }
+        assertEquals("타구 시각 ${rally.shotTimesMs}", 5, rally.shotCount)
+        assertTrue("첫 타구 ${rally.shotTimesMs.first()}", rally.shotTimesMs.first() in 11_300..11_700)
+    }
+
+    /** 포인트가 끝나고 살살 넘겨주는 타구 두 번은 랠리가 아니다. */
+    @Test
+    fun softFeedsAreNotARally() {
+        val s = Scene(sampleRate, 60.0)
+        s.rally(5.0, 7, nearFirst = true)
+        s.hit(26.0, 0.2)
+        s.hit(29.0, 0.18)
+        s.rally(40.0, 5, nearFirst = true)
+        val rallies = RallyDetector.detect(s.envelope()).rallies
+        assertEquals("포함된 랠리: $rallies", 2, rallies.count { it.included })
+        assertTrue(rallies.any { !it.included && it.startMs < 29_000 && it.endMs > 26_000 })
+    }
+
+    /** 랠리가 끝난 뒤 한참 있다가 난 타구는 그 랠리에 붙이지 않는다. */
+    @Test
+    fun lateHitAfterFastRallyIsSeparate() {
+        val s = Scene(sampleRate, 60.0)
+        // 가까운 쪽 타구가 2.6초마다 이어지는 빠른 랠리
+        s.rally(5.0, 9, nearFirst = true, interval = 1.3)
+        val lastNear = 5.0 + 8 * 1.3
+        // 5.5초 뒤의 타구: 예전 기준(6초)으로는 같은 랠리로 묶였다.
+        s.hit(lastNear + 5.5, 0.5)
+        val rallies = RallyDetector.detect(s.envelope()).rallies
+        val rally = rallies.first { it.included }
+        assertTrue("끝 ${rally.endMs}", rally.endMs < (lastNear + 5.0) * 1000)
+        assertEquals(9, rally.shotCount)
+    }
+
     @Test
     fun silenceGivesNothing() {
         val env = EnvelopeBuilder(sampleRate).apply { addMono(FloatArray(sampleRate * 20)) }.build()
