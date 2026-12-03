@@ -66,15 +66,15 @@ class UiFlowTest {
         device.findObjects(By.textContains("")).mapNotNull { runCatching { it.text }.getOrNull() }
             .filter { it.isNotBlank() }.joinToString(" | ").take(600)
 
-    private fun find(text: String, timeoutMs: Long = 20_000): UiObject2 =
+    private fun find(text: String, timeoutMs: Long = 40_000): UiObject2 =
         device.wait(Until.findObject(By.text(text)), timeoutMs)
             ?: throw AssertionError("화면에 '$text' 없음. 보이는 글자: ${visibleTexts()}")
 
-    private fun findContaining(text: String, timeoutMs: Long = 20_000): UiObject2 =
+    private fun findContaining(text: String, timeoutMs: Long = 40_000): UiObject2 =
         device.wait(Until.findObject(By.textContains(text)), timeoutMs)
             ?: throw AssertionError("화면에 '$text' 포함 글자 없음. 보이는 글자: ${visibleTexts()}")
 
-    private fun tap(text: String, timeoutMs: Long = 20_000) {
+    private fun tap(text: String, timeoutMs: Long = 40_000) {
         find(text, timeoutMs).click()
     }
 
@@ -112,7 +112,8 @@ class UiFlowTest {
         findContaining("랠리를 찾는 중", 10_000)
         waitUntil("분석", 300_000) { vm.screen.value == Screen.REVIEW || vm.analysis.value.error != null }
         assertNull("분석 오류", vm.analysis.value.error)
-        findContaining("랠리 2개")
+        // 느린 기기에서는 랠리 확인 화면이 뜨기까지 시간이 걸린다.
+        findContaining("랠리 2개", 90_000)
         return vm
     }
 
