@@ -1,0 +1,151 @@
+package app.tennisedit.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** 합성한 소리로 랠리 감지를 검증한다. 실제 코트 녹음과는 다르므로 기본 동작만 확인한다. */
+class RallyDetectorTest {
+    private val sampleRate = 16000
+
+    private class Scene(val sampleRate: Int, seconds: Double, seed: Int = 7) {
+        val rnd = Random(seed)
+        val samples = FloatArray((seconds * sampleRate).toInt())
+
+        init {
+            // 바닥 소음 + 바람 같은 저역 소리
+            for (i in samples.indices) {
+                samples[i] = (rnd.nextFloat() - 0.5f) * 0.006f +
+                    (0.05 * sin(2 * PI * 80.0 * i / sampleRate)).toFloat()
+            }
+        }
+
+        /** 타구음: 순간적으로 커졌다가 15ms쯤에 잦아드는 잡음. */
+        fun hit(t: Double, amp: Double) {
+            val start = (t * sampleRate).toInt()
+            val len = (0.12 * sampleRate).toInt()
+            for (i in 0 until len) {
+                val idx = start + i
+                if (idx >= samples.size) break
+                val envelope = exp(-i / (0.015 * sampleRate))
+                samples[idx] += ((rnd.nextFloat() - 0.5f) * 2 * amp * envelope).toFloat()
+            }
+        }
+
+        /** 함성처럼 길게 이어지는 큰 소리. */
+        fun shout(t: Double, seconds: Double, amp: Double) {
+            val start = (t * sampleRate).toInt()
+            val len = (seconds * sampleRate).toInt()
+            for (i in 0 until len) {
+                val idx = start + i
+                if (idx >= samples.size) break
+                samples[idx] += ((rnd.nextFloat() - 0.5f) * 2 * amp).toFloat()
+            }
+        }
+
+        /** 가까운 선수(큰 소리)와 먼 선수(작은 소리)가 번갈아 치는 랠리. */
+        fun rally(start: Double, shots: Int, nearFirst: Boolean, interval: Double = 1.6) {
+            for (k in 0 until shots) {
+                val near = (k % 2 == 0) == nearFirst
+                val jitter = (rnd.nextDouble() - 0.5) * 0.2
+                hit(start + k * interval + jitter, if (near) 0.45 + rnd.nextDouble() * 0.15 else 0.05 + rnd.nextDouble() * 0.03)
+            }
+        }
+
+        fun envelope(): Envelope = EnvelopeBuilder(sampleRate).apply { addMono(samples) }.build()
+    }
+
+    private fun scene(): Scene = Scene(sampleRate, 130.0).apply {
+        rally(10.0, 5, nearFirst = true)
+        rally(40.0, 4, nearFirst = false)
+        hit(70.0, 0.5) // 공을 넘겨주는 한 번의 타구
+        shout(80.0, 0.7, 0.4)
+        rally(100.0, 11, nearFirst = true)
+        // 옆 코트 타구음
+        var t = 3.0
+        while (t < 128.0) {
+            hit(t, 0.04)
+            t += 2.3 + rnd.nextDouble() * 1.5
+        }
+    }
+
+    @Test
+    fun findsRalliesAndIgnoresNoise() {
+        val result = RallyDetector.detect(scene().envelope())
+        val kept = result.rallies.filter { it.included }
+        assertEquals("포함된 랠리 수: ${result.rallies}", 3, kept.size)
+
+        val starts = listOf(10.0, 40.0, 100.0)
+        val ends = listOf(10.0 + 4 * 1.6, 40.0 + 3 * 1.6, 100.0 + 10 * 1.6)
+        for (i in 0 until 3) {
+            val r = kept[i]
+            assertTrue("랠리 $i 시작 ${r.startMs}", r.startMs / 1000.0 in (starts[i] - 4.5)..(starts[i] - 0.5))
+            assertTrue("랠리 $i 끝 ${r.endMs}", r.endMs / 1000.0 in (ends[i] + 1.0)..(ends[i] + 5.5))
+        }
+        // 옆 코트 소리가 앞뒤에 하나씩 끼어들 수 있어 최대 2까지 더 세는 것은 허용한다.
+        assertTrue("타구 수 ${kept[0].shotCount}", kept[0].shotCount in 5..7)
+        assertTrue("타구 수 ${kept[1].shotCount}", kept[1].shotCount in 4..6)
+        assertTrue("타구 수 ${kept[2].shotCount}", kept[2].shotCount in 11..13)
+    }
+
+    @Test
+    fun countsShotsExactlyOnQuietCourt() {
+        val s = Scene(sampleRate, 60.0)
+        s.rally(10.0, 7, nearFirst = true)
+        s.rally(35.0, 6, nearFirst = false)
+        val kept = RallyDetector.detect(s.envelope()).rallies.filter { it.included }
+        assertEquals(listOf(7, 6), kept.map { it.shotCount })
+    }
+
+    @Test
+    fun singleHitIsListedButExcluded() {
+        val result = RallyDetector.detect(scene().envelope())
+        val single = result.rallies.filter { !it.included }
+        assertTrue("한 번짜리 타구는 후보로만 남는다: $single", single.any { 70_000 in it.startMs..it.endMs })
+        assertTrue(single.all { it.strongHits < 2 })
+    }
+
+    @Test
+    fun sustainedSoundIsNotAHit() {
+        val result = RallyDetector.detect(scene().envelope())
+        assertTrue(result.hits.filter { it.strong }.none { it.timeMs in 79_900..80_800 })
+    }
+
+    @Test
+    fun ralliesDoNotOverlap() {
+        val s = Scene(sampleRate, 60.0)
+        s.rally(5.0, 5, nearFirst = true)
+        // 앞 랠리의 마지막 큰 타구에서 6.4초 뒤: 다른 랠리지만 여유 구간이 겹친다.
+        s.rally(5.0 + 4 * 1.6 + 6.4, 5, nearFirst = true)
+        val rallies = RallyDetector.detect(s.envelope()).rallies
+        assertEquals(2, rallies.size)
+        assertTrue(rallies[0].endMs <= rallies[1].startMs)
+    }
+
+    @Test
+    fun silenceGivesNothing() {
+        val env = EnvelopeBuilder(sampleRate).apply { addMono(FloatArray(sampleRate * 20)) }.build()
+        assertTrue(RallyDetector.detect(env).rallies.isEmpty())
+    }
+
+    @Test
+    fun stereoPcm16MatchesMono() {
+        val s = scene()
+        val mono = s.envelope()
+        val stereo = ShortArray(s.samples.size * 2)
+        for (i in s.samples.indices) {
+            val v = (s.samples[i] * 32767).toInt().coerceIn(-32768, 32767).toShort()
+            stereo[2 * i] = v
+            stereo[2 * i + 1] = v
+        }
+        val env = EnvelopeBuilder(sampleRate).apply { addPcm16(stereo, stereo.size, 2) }.build()
+        assertEquals(mono.size, env.size)
+        val a = RallyDetector.detect(mono).rallies.filter { it.included }.size
+        val b = RallyDetector.detect(env).rallies.filter { it.included }.size
+        assertEquals(a, b)
+    }
+}
