@@ -40,6 +40,8 @@
     skill: ['#1f4f7a', '#2a6a9e', '#173c5e'],
     pact: ['#5e3a1c', '#7d4f27', '#472a13'],
     loot: ['#8a6a1c', '#b08a2a', '#6b5216'],
+    guild: ['#6b4a2e', '#8a6038', '#523823'],
+    doctrine: ['#3d4a6b', '#52628a', '#2e3852'],
   };
 
   /* ───────── 뼈대 ───────── */
@@ -50,7 +52,7 @@
   <header class="masthead">
     <p class="eyebrow">운명이 조건을 정하고, 판단이 승패를 가른다</p>
     <h1>룰렛 디펜스</h1>
-    <p class="lede">다섯 개의 룰렛이 이번 판의 부대·유물·전장·적·지휘관 스킬을 정합니다. 지형과 길목을 읽고, 배치와 강화로 서른 번의 공격을 막아내세요.</p>
+    <p class="lede">일곱 개의 룰렛이 이번 판의 부대·유물·전장·적·스킬, 고용할 수 있는 직업과 편성 보너스를 정합니다. 판마다 다른 재료로 답을 찾아 서른 번의 공격을 막아내세요.</p>
   </header>
   <div class="saves" id="resume" hidden></div>
   <div class="wheels" id="wheels">${RD.WHEELS.map(wheelCard).join('')}</div>
@@ -147,6 +149,10 @@
       const show = d.pool.slice(0, d.pool.length > 8 ? 7 : 8);
       pv = `<button class="pv pv-foes" data-act="preview" data-key="legion" aria-label="이 군단의 적 ${d.pool.length}종 미리보기">${show.map(mface).join('')}${d.pool.length > show.length ? `<i>+${d.pool.length - show.length}</i>` : ''}<span>🔍 적 ${d.pool.length}종 보기</span></button>`;
     }
+    if (key === 'guild') { // 고용할 수 있는 여섯 직업의 얼굴과, 빠진 직업
+      const out = Object.keys(RD.CLASSES).filter((c) => d.classes.indexOf(c) < 0);
+      pv = `<div class="pv-guild" aria-label="고용할 수 있는 직업">${d.classes.map((c) => `<span title="${RD.CLASSES[c].name}">${face(c, 1)}</span>`).join('')}</div><p class="out">상점에 없는 직업: ${out.map((c) => RD.CLASSES[c].name).join(' · ')}</p>`;
+    }
     return `<strong>${d.icon} ${d.name}</strong><p>${desc}</p>${pv}`;
   }
   /* 전장 미리보기: 이번 판에 실제로 싸울 지형의 축소판을 결과 칸에 넣는다 (누르면 크게) */
@@ -208,7 +214,7 @@
     const delta = (((target - prev) % 360) + 360) % 360;
     const rot = prev + 360 * (reducedMotion ? 1 : 4 + order) + delta;
     G.rot[key] = rot;
-    const dur = reducedMotion ? 0.3 : 2.2 + order * 0.55;
+    const dur = reducedMotion ? 0.3 : 2.2 + order * 0.4;
     const el = $('#spin-' + key);
     el.style.transition = 'transform ' + dur + 's cubic-bezier(0.12, 0.75, 0.18, 1)';
     el.style.transform = 'rotate(' + rot + 'deg)';
@@ -469,6 +475,8 @@
   <li><span class="c-icon">${RD.DIFFS[run.diffId].icon}</span><div><b>난이도: ${RD.DIFFS[run.diffId].name}</b> ${RD.DIFFS[run.diffId].desc}</div></li>
   <li><span class="c-icon">${legion.icon}</span><div><b>${legion.name}</b> ${legion.desc}<br>${bosses}</div></li>
   <li><span class="c-icon">${map.icon}</span><div><b>${map.name}</b> ${map.desc}</div></li>
+  ${RD.GUILDS[run.guild] ? `<li><span class="c-icon">${RD.GUILDS[run.guild].icon}</span><div><b>용병 길드: ${RD.GUILDS[run.guild].name}</b> ${RD.GUILDS[run.guild].desc} 상점에 나오는 직업: ${RD.GUILDS[run.guild].classes.map((c) => RD.CLASSES[c].name).join(' · ')}.</div></li>` : ''}
+  ${RD.DOCTRINES[run.doctrine] ? `<li><span class="c-icon">${RD.DOCTRINES[run.doctrine].icon}</span><div><b>전투 교리: ${RD.DOCTRINES[run.doctrine].name}</b> ${RD.DOCTRINES[run.doctrine].desc}</div></li>` : ''}
   ${relics}
 </ul>`;
   }
@@ -497,8 +505,10 @@
       const d = RD.TRAPS[type], c = RD.trapCost(run, type), stock = run.trapStock[type];
       return `<button class="service trap" data-act="buyTrap" data-type="${type}" title="${d.desc}" ${c == null || run.gold < c ? 'disabled' : ''}><span><i class="t-ic ${type}">${TRAP_ICON[type]}</i>${d.name}</span><small>${stock ? '설치 대기 ' + stock : type === 'spike' ? '밟으면 피해' : type === 'oil' ? '둔화 · 불붙음' : '닿으면 폭발'}</small><em>${c == null ? '—' : gold(c)}</em></button>`;
     }).join('');
+    const g = RD.GUILDS[run.guild];
+    const guild = g ? `<p class="guild-line"><span>${g.icon} <b>${g.name}</b> 상점에는 이 여섯 직업만 나옵니다</span><span class="pv-guild">${g.classes.map((c) => `<span title="${RD.CLASSES[c].name}">${face(c, 1)}</span>`).join('')}</span><small>없는 직업: ${Object.keys(RD.CLASSES).filter((c) => g.classes.indexOf(c) < 0).map((c) => RD.CLASSES[c].name).join(' · ')} (계약·보물로만)</small></p>` : '';
     return `<h3>용병소 <button class="btn tiny" data-act="reroll" ${run.gold < rc ? 'disabled' : ''}>새로고침 ${rc === 0 ? '무료' : gold(rc)}</button></h3>
-<ul class="offers">${offers}</ul>
+${guild}<ul class="offers">${offers}</ul>
 <div class="services">
   <button class="service wide" data-act="buyBarr" ${RD.barrCost(run) == null || run.gold < RD.barrCost(run) ? 'disabled' : ''}><span>🚧 바리케이드 +1</span><small>길을 막아 적을 돌아가게 한다 · 보유 ${RD.barrOwned(run)}/${RD.TUNE.barrMax}${run.barrStock ? ' · 설치 대기 ' + run.barrStock : ''}</small><em>${RD.barrCost(run) == null ? '—' : gold(RD.barrCost(run))}</em></button>
   <button class="service" data-act="cap" ${capCost == null || run.gold < capCost ? 'disabled' : ''}><span>🚩 지휘력 +1</span><small>배치 한도 ${cap}${capCost == null ? ' (최대)' : ' → ' + (cap + 1)}</small><em>${capCost == null ? '—' : gold(capCost)}</em></button>
@@ -511,17 +521,28 @@
 
   /* 지금 전장에 서 있는 유닛들(전투 중에는 살아 있는 유닛) 기준의 편성 시너지 */
   function synNow() {
-    return RD.synergyOf(G.battle ? G.battle.units.filter((u) => u.alive) : G.run.units.filter((u) => u.x != null && !RD.isHurt(G.run, u)));
+    const b = G.battle, placed = G.run.units.filter((u) => u.x != null && !RD.isHurt(G.run, u));
+    const syn = RD.synergyOf(b ? b.units.filter((u) => u.alive) : placed);
+    syn.doc = b ? b.syn.doc : RD.doctrineOf(G.run, placed); // 교리는 전투에 나선 편성 전체로 판정한다
+    return syn;
   }
-  function statsOf(u) {
+  /* 준비 단계의 편성: 전장에 선(부상자 뺀) 유닛들. 유닛을 끄는 동안은 놓일 자리를 기준으로 미리 본다(누가 노래를 듣게 되는지, 교리가 켜지는지 등) */
+  function fieldNow() {
     let placed = G.run.units.filter((x) => x.x != null && !RD.isHurt(G.run, x)); // 부상자는 시너지에도 오라에도 들지 않는다
     const d = G.drag;
-    if (!G.battle && d && d.active && d.unit && d.ok && d.over && d.over.kind === 'field') { // 준비 단계에 유닛을 끄는 동안은 놓일 자리를 기준으로 미리 보여 준다(누가 노래를 듣게 되는지 등)
-      const ghost = Object.assign({}, d.unit, { x: d.tx, y: d.ty });
+    let ghost = null;
+    if (!G.battle && d && d.active && d.unit && d.ok && d.over && d.over.kind === 'field') {
+      ghost = Object.assign({}, d.unit, { x: d.tx, y: d.ty });
       placed = placed.filter((x) => x !== d.unit).concat(ghost);
-      if (u === d.unit) u = ghost;
     }
-    return RD.computeStats(G.run, u, placed.filter((x) => x.cls === 'bard'), RD.synergyOf(placed));
+    const syn = RD.synergyOf(placed);
+    syn.doc = RD.doctrineOf(G.run, placed);
+    return { placed, ghost, syn, aura: RD.auraPlan(placed, syn) };
+  }
+  function statsOf(u) {
+    const f = fieldNow();
+    if (f.ghost && u === G.drag.unit) u = f.ghost;
+    return RD.computeStats(G.run, u, f.aura, f.syn);
   }
   function synergyHtml() {
     const syn = synNow();
@@ -531,9 +552,9 @@
         : `<small>${next[0]}명이면 ${Sy.name}: ${next[1]}</small>`;
       return `<li class="${t ? 'on' : ''}"><b>${RD.CLASSES[cls].name} ×${n}</b> ${body}</li>`;
     });
-    const M = RD.SYN_MIXED, mt = M.tiers[syn.mixed];
-    rows.push(`<li class="${syn.mixed ? 'on' : ''}"><b>직업 ${syn.kinds}종</b> ${syn.mixed ? `<span class="tag ok">${M.name}</span> ${M.tiers[syn.mixed - 1][3].replace(/^[^:]+: /, '')}` : ''}${mt ? ` <small>${syn.mixed ? '· ' : ''}${mt[3]}</small>` : ''}</li>`);
-    return `<h3>편성 시너지</h3><ul class="syn-list">${rows.join('')}</ul>`;
+    const doc = syn.doc; // 이번 판의 전투 교리: 조건을 채웠는지와 지금 상태
+    const docRow = doc ? `<h3>전투 교리</h3><ul class="syn-list"><li class="doc ${doc.on ? 'on' : ''}"><b>${doc.def.icon} ${doc.def.name}</b> <span class="tag ${doc.on ? 'ok' : ''}">${doc.text}</span> ${doc.def.desc}</li></ul>` : '';
+    return `${docRow}<h3>편성 시너지</h3><ul class="syn-list">${rows.join('') || '<li><small>같은 직업을 2명 이상 배치하면 그 직업이 강해집니다.</small></li>'}</ul>`;
   }
 
   function paneUnit() {
@@ -590,8 +611,13 @@ ${m.rush ? `<p class="affix">💨 <b>돌격 중</b> — 돌격 구역을 벗어�
     const mods = [];
     if (st.tile && RD.TILES[st.tile]) mods.push(`${RD.TILES[st.tile].name}: ${RD.TILES[st.tile].desc}`);
     if (st.buffed) mods.push('♪ 음유시인의 오라를 받는 중');
+    if (st.aura && u.x != null) { // 음유시인: 지금 누가 노래를 듣는가 (가까운 순서로 auraMax명까지)
+      const plan = b ? b.aura || {} : fieldNow().aura, ids = Object.keys(plan).filter((id) => plan[id].from.indexOf(u.id) >= 0);
+      const names = ids.map((id) => { const o = run.units.find((x) => x.id === +id); return o ? RD.CLASSES[o.cls].name : ''; }).filter(Boolean);
+      mods.push(`♪ 노래를 듣는 아군 ${names.length}/${RD.TUNE.auraMax}명${names.length ? ': ' + names.join(', ') : ''} — 반경 안에서 가장 가까운 ${RD.TUNE.auraMax}명까지만 듣습니다.`);
+    }
     if (st.syn) mods.push(`${RD.SYNERGY[u.cls].name}: ${RD.SYNERGY[u.cls].tiers[st.syn - 1][1]}`);
-    if (st.mixed) mods.push(`${RD.SYN_MIXED.name}: ${RD.SYN_MIXED.tiers[st.mixed - 1][3].replace(/^[^:]+: /, '')}`);
+    if (st.doc && RD.DOCTRINES[run.doctrine]) mods.push(`${RD.DOCTRINES[run.doctrine].icon} ${RD.DOCTRINES[run.doctrine].name}: 보너스를 받는 중`);
     let specHtml = '';
     if (u.spec) specHtml = `<p class="spec on">${mark(u.spec)} <b>${RD.SPECS[u.spec].name}</b> — ${RD.SPECS[u.spec].desc}</p>`;
     else specHtml = `<p class="spec-title">Lv.${RD.SPEC_LV}에서 전직 (택 1)</p>` + C.specs.map((s) => `<p class="spec">${mark(s)} <b>${RD.SPECS[s].name}</b> — ${RD.SPECS[s].desc}</p>`).join('');
@@ -725,7 +751,9 @@ ${synergyHtml()}`;
     if (C.splash) base.push(['폭발 범위', C.splash + '칸']);
     if (C.turret) base.push(['포탑 피해', C.turret.atk], ['포탑 간격', C.turret.interval + '초'], ['포탑 사거리', C.turret.range + '칸']);
     if (C.hex) base.push(['저주', '받는 피해 +' + Math.round(C.hex.vuln * 100) + '%'], ['저주 지속', C.hex.dur + '초']);
-    if (C.aura) base.push(['오라', '공격 속도 +' + Math.round(C.aura.haste * 100) + '%'], ['오라 반경', RD.AURA_R + '칸']);
+    if (C.aura) base.push(['오라', '공격 속도 +' + Math.round(C.aura.haste * 100) + '%'], ['오라 반경', RD.AURA_R + '칸'], ['오라 대상', '가까운 아군 ' + T.auraMax + '명']);
+    const gd = RD.GUILDS[(G.run && G.run.guild) || (G.setup && G.setup.guild)]; // 이번 판의 길드에 없는 직업이면 알려 준다
+    const noHire = gd && gd.classes.indexOf(cls) < 0 ? `<span class="tag boss">이번 판 상점에 없음 (${gd.name})</span>` : '';
     const node = (kind, id) => { const d = kind === 'awk' ? RD.AWKS[id] : RD.SPECS[id]; return `<div class="t-node t-${kind}">${kind === 'awk' ? amark(id) : mark(id)}<b>${d.name}</b><p>${d.desc}</p></div>`; };
     let rows = '';
     for (let lv = 1; lv <= RD.MAX_LV; lv++) {
@@ -735,7 +763,7 @@ ${synergyHtml()}`;
     const Sy = RD.SYNERGY[cls];
     return `<div class="cls-tabs" role="group" aria-label="직업">${tabs}</div>
 <div class="tree">
-  <div class="t-node base">${face(cls, 1)}<div><b>${C.name}</b><span class="tag">${C.role}</span><span class="tag">고용 ${C.cost}골드</span><p>${C.desc}</p></div></div>
+  <div class="t-node base">${face(cls, 1)}<div><b>${C.name}</b><span class="tag">${C.role}</span><span class="tag">고용 ${C.cost}골드</span>${noHire}<p>${C.desc}</p></div></div>
   <dl class="stats t-stats">${base.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
   <div class="t-stem"></div>
   <p class="t-step"><b>Lv.${RD.SPEC_LV} 전직</b> 둘 중 하나 — 싸우는 방식이 바뀝니다</p>
@@ -759,7 +787,7 @@ ${synergyHtml()}`;
     if (cls && RD.CLASSES[cls]) H.cls = cls;
     const tabs = `<nav class="htabs"><button class="${H.tab === 'rules' ? 'on' : ''}" data-act="help" data-tab="rules" aria-pressed="${H.tab === 'rules'}">규칙</button><button class="${H.tab === 'tree' ? 'on' : ''}" data-act="help" data-tab="tree" aria-pressed="${H.tab === 'tree'}">직업 · 전직 트리</button></nav>`;
     const body = H.tab === 'tree' ? treeHtml(H.cls) : `<ol class="rules">
-  <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬을 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다. 전장과 적 군단은 결과 칸의 미리보기를 누르면 실제로 싸울 지형과 나올 적·보스를 출정 전에 볼 수 있습니다.</li>
+  <li><b>룰렛</b>이 시작 부대, 유물, 전장, 적 군단, 지휘관 스킬, 용병 길드, 전투 교리를 정합니다. 재회전권 2장으로 일부만 다시 돌릴 수 있습니다. 전장과 적 군단은 결과 칸의 미리보기를 누르면 실제로 싸울 지형과 나올 적·보스를 출정 전에 볼 수 있습니다.</li>
   <li><b>지형과 길</b>: 적은 바위·숲·물·성벽을 피해 성문까지 가장 빠른 길로 옵니다(늪은 느려서 돌아가기도 합니다). 웨이브마다 진입로가 달라지고, 붉은 점선으로 예고됩니다. 적은 예고된 길을 그대로 따라 걷고, 유닛에게 끌려 나갔다 풀려나면 가던 길로 돌아갑니다. 푸른 점선은 지형을 무시하는 비행 경로입니다. 좁은 길목을 찾아 지키세요.</li>
   <li><b>자유 배치</b>: 칸이 없습니다. 유닛을 끌어서 지형 위 어디든 놓을 수 있고, 유닛끼리 겹쳐 놓아도 됩니다. 누르는 것은 고르기만 하고(빈 땅을 누르면 선택이 풀립니다), 옮기는 것은 끌어서만 됩니다. 바위·물·성벽처럼 설 수 없는 곳에 놓으면 가장 가까운 설 수 있는 자리에 놓입니다. 겹친 유닛은 누를 때마다 차례로 선택됩니다. 다만 뭉칠수록 범위 공격 한 번에 여럿이 맞습니다.</li>
   <li><b>돌격 구역</b>: 진입로 둘레 ${RD.TUNE.rush.r}칸(전장에 붉게 표시)에서는 적이 달려 들어옵니다. 그 안의 적은 이동 속도 +${Math.round((RD.TUNE.rush.spd - 1) * 100)}%, 받는 피해 −${Math.round(RD.TUNE.rush.cut * 100)}%이고 붙잡을 수 없습니다. 진입로 코앞에 화력을 몰아 두기보다, 구역을 벗어난 길목에서 싸우세요. 땅굴에서 솟는 적은 돌격하지 않습니다.</li>
@@ -778,7 +806,10 @@ ${synergyHtml()}`;
   <li><b>지휘관 스킬</b>: 전투 중 아래의 스킬 버튼(또는 Q·W·E)으로 직접 씁니다. 조준형은 버튼을 누른 뒤 전장을 누르세요. 한 번 쓰면 스킬마다 정해진 웨이브 수가 지나야 다시 쓸 수 있으니, 지금 쓸지 보스까지 아낄지 정해야 합니다. 최대 3개까지 배웁니다.</li>
   <li><b>보스</b>: 보스는 떨어질 자리가 미리 표시되는 큰 공격을 씁니다. 유닛을 끌어 원 밖으로 빼면 피할 수 있습니다. 체력이 절반이 되면 격노해 더 빨라집니다.</li>
   <li><b>함정</b>: 가시 덫·기름 웅덩이·폭약통을 상점에서 사서 길 위에 깝니다. 길을 막지 않고 지상 적에게만 통합니다. 기름은 불이 닿으면 타오릅니다.</li>
-  <li><b>편성 시너지</b>: 같은 직업을 2명·3명 배치하면 그 직업이 강해지고, 직업을 5종 이상 섞으면 전원이 조금 강해집니다. 유닛 탭에서 확인하세요.</li>
+  <li><b>용병 길드</b>: 상점에는 이번 판의 길드에 속한 여섯 직업만 나옵니다(길드는 ${Object.keys(RD.GUILDS).length}곳, 저마다 세 직업이 빠져 있습니다). 길드에 없는 직업은 시작 부대, 계약(용병왕의 제안), 보물 고블린으로만 얻을 수 있습니다. 판마다 쓸 수 있는 재료가 다르니 조합도 새로 짜야 합니다.</li>
+  <li><b>전투 교리</b>: 판마다 하나씩 정해지는 편성 보너스입니다 — ${Object.keys(RD.DOCTRINES).map((id) => RD.DOCTRINES[id].name).join(' · ')}. 근접 4명 이상, 지원 1명 이하, 같은 직업 3명, 배치 5명 이하, 서로 떨어져 서기, 한 명만 가장 높은 레벨로 키우기처럼 교리마다 조건이 다르고, 채우면 보너스가 붙습니다. 유닛 탭에서 지금 상태를 볼 수 있습니다. 전투에 나선 편성으로 판정하므로 전투 중 유닛이 쓰러져도 바뀌지 않습니다.</li>
+  <li><b>편성 시너지</b>: 같은 직업을 2명·3명 배치하면 그 직업이 강해집니다. 유닛 탭에서 확인하세요.</li>
+  <li><b>지원의 한계</b>: 음유시인 한 명의 노래는 반경 안에서 가장 가까운 아군 ${RD.TUNE.auraMax}명까지만 듣고, 대사제는 한 번에 가장 다친 ${RD.TUNE.healAllMax}명까지만 치유합니다. 한곳에 뭉친다고 지원 효과가 끝없이 커지지 않습니다.</li>
   <li><b>오라 보기</b>: 음유시인의 노래가 닿는 범위는 고르지 않아도 바닥에 점선 고리로 보입니다. 노래를 듣는 유닛은 발밑이 빛나고 옆에서 음표가 피어오릅니다(전쟁 악사의 노래는 주황 ♫, 수호의 노래를 들으면 금빛 방패 호). 자장가(z)와 불협화음(♯)은 적에게 걸리는 고리가 따로 보이고, 걸린 적의 체력 막대 옆에 같은 글자가 붙습니다. 음유시인을 끄는 동안에는 놓일 자리의 범위와 노래를 듣게 될 유닛이 미리 보입니다.</li>
   <li><b>저장</b>: 진행 상황은 준비 단계마다 이 기기에 자동 저장됩니다. 창을 닫거나 화면 위의 <b>🏠 로비</b>로 나가도 첫 화면에서 이어할 수 있고, 전투 도중이었다면 그 웨이브의 준비 단계로 돌아옵니다. 자동 저장은 판이 끝나면 사라집니다.</li>
   <li><b>직접 저장</b>: 화면 위의 <b>💾 저장</b>을 누르면 그 시점이 따로 남습니다. 이 저장은 패배해도 지워지지 않아, 패배 화면이나 첫 화면에서 저장한 곳부터 다시 이어할 수 있습니다. 한 칸뿐이라 다시 누르면 덮어쓰고, 전투 중에 누르면 그 전투 직전 상태가 남습니다.</li>
@@ -806,7 +837,7 @@ ${synergyHtml()}`;
 
   function endModal(res) {
     const run = G.run, s = run.stats;
-    const cond = [RD.DIFFS[run.diffId], RD.SQUADS[run.squad], RD.RELICS[run.setup.relic], RD.MAPS[run.mapId], RD.LEGIONS[run.legion]].map((d) => `<span class="tag">${d.icon} ${d.name}</span>`).join('');
+    const cond = [RD.DIFFS[run.diffId], RD.SQUADS[run.squad], RD.RELICS[run.setup.relic], RD.MAPS[run.mapId], RD.LEGIONS[run.legion], RD.GUILDS[run.guild], RD.DOCTRINES[run.doctrine]].filter(Boolean).map((d) => `<span class="tag">${d.icon} ${d.name}</span>`).join('');
     // 난이도별 기록
     const all = records(), rec = all[run.diffId], reached = res.won ? RD.TOTAL_WAVES : run.wave - 1;
     const fresh = reached > rec.best || (res.won && !rec.wins);

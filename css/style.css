@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; }
   font-size: clamp(38px, 9vw, 64px); line-height: 1; color: var(--gold); text-wrap: balance;
 }
 .lede { margin: 10px 0 0; color: var(--muted); max-width: 48ch; }
-.wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.wheels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
 .wheel-card {
   min-width: 0; display: flex; flex-direction: column; gap: 8px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
@@ -77,10 +77,22 @@ button { font: inherit; color: inherit; }
 .wheel-card h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted); }
 .wheel svg { display: block; width: 100%; max-width: 200px; margin: 0 auto; }
 .wheel text { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+@media (max-width: 1199px) { /* 일곱 개가 한 줄에 들어가지 않는 폭: 네 개씩 두 줄 */
+  .wheels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wheel svg { max-width: 150px; }
+}
 .result { flex: 1; min-height: 5.6em; display: flow-root; }
 .result strong { display: block; font-size: 15px; }
 .result p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
 .result.landed strong { color: var(--gold); animation: pop 0.35s ease-out; }
+/* 용병 길드: 고용할 수 있는 직업의 얼굴들 */
+.pv-guild { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+.pv-guild .face { display: block; width: 28px; height: 28px; border-radius: 8px; }
+.result .out { font-size: 11.5px; }
+.guild-line { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.guild-line .pv-guild { margin-top: 0; }
+.guild-line small { flex: 1 1 100%; color: var(--muted); }
+.syn-list li.doc { display: block; }
 @keyframes pop { from { transform: scale(0.8); opacity: 0.3; } to { transform: scale(1); opacity: 1; } }
 .setup-foot {
   position: sticky; bottom: 0; margin-top: auto; padding: 10px 0 2px;
@@ -285,7 +297,6 @@ button { font: inherit; color: inherit; }
 
 /* ───────── 중간 폭: 전장 + 탭 패널 ───────── */
 @media (max-width: 1099px) {
-  .wheels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .panel { flex-basis: min(420px, 50%); }
   .tabs { display: flex; }
   .panes { display: block; }

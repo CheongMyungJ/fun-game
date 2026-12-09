@@ -55,6 +55,8 @@
     barrDetour: 3,                     // 바리케이드 때문에 이보다 멀리(칸) 돌아가야 하면 적이 부수고 지나간다
     trapMax: 6,                        // 가질 수 있는 함정 수(종류 합계)
     skillMax: 3,                       // 지휘관 스킬 칸
+    auraMax: 3,                        // 음유시인 한 명의 노래를 듣는 아군 수(가까운 순서). 뭉칠수록 끝없이 강해지지 않게 하는 상한
+    healAllMax: 3,                     // 대사제가 한 번에 치유하는 아군 수(가장 다친 순서)
     skillCost: 130,                    // 상점의 전술서 가격
     /* 보스 배율 (웨이브별). 중간 보스는 체력·공격·장갑이 모두 낮은 약화판이고, 성벽에 닿아도 즉시 패배가 아니라 큰 피해(gate)만 준다 */
     boss: { 10: { hp: 0.3, atk: 0.65, armor: 0.5, gate: 10 }, 20: { hp: 0.6, atk: 0.85, armor: 0.75, gate: 12 }, 30: { hp: 1.3, atk: 1.0, armor: 1.0, gate: 999 } },
@@ -149,7 +151,7 @@
       hp: 90, atk: 7, interval: 1.0, range: 2.2, armor: 0, kind: 'ranged', dmgType: 'phys',
       block: 1, move: 1.7, leash: 0,
       aura: { haste: 0.2 },
-      desc: '자기 자리에서 1.6칸 안에 배치된 아군의 공격·치유 속도 +20%. 자신은 약한 원거리 공격을 한다.',
+      desc: '자기 자리에서 1.6칸 안의 아군 가운데 가장 가까운 3명의 공격·치유 속도 +20%. 자신은 약한 원거리 공격을 한다.',
       specs: ['warsong', 'lullaby'],
     },
     engineer: {
@@ -181,7 +183,7 @@
     volley: { name: '연발 사수', mark: '연', desc: '한 번에 적 셋에게 화살을 쏜다(화살마다 피해 75%). 비행 적에게 피해 +50%.' },
     pyro: { name: '화염술사', mark: '화', desc: '폭발 범위 +40%. 3초간 불태운다(화상 중인 적은 재생 불가).' },
     cryo: { name: '빙결술사', mark: '빙', desc: '사거리 +0.5. 맞은 적을 2.5초간 30% 느리게 한다.' },
-    bishop: { name: '대사제', mark: '대', desc: '범위 안의 다친 아군 전원을 동시에 치유한다(1명당 치유량 55%).' },
+    bishop: { name: '대사제', mark: '대', desc: '범위 안에서 가장 다친 아군 3명까지 동시에 치유한다(1명당 치유량 55%).' },
     warden: { name: '수호사제', mark: '수', desc: '치유 범위 +0.6. 치유받은 아군은 3초간 받는 피해 −20%.' },
     dragoon: { name: '용기병', mark: '용', desc: '사거리 +0.5, 피해 +20%. 비행 적도 찌를 수 있다.' },
     phalanx: { name: '철벽창', mark: '철', desc: '체력 +30%, 방어 +2, 저지 +1. 찌른 적을 뒤로 밀쳐낸다(보스 제외).' },
@@ -212,7 +214,7 @@
     cleanse: { name: '정화', mark: '정', desc: '치유할 때 독·부식·둔화·저주·침묵을 함께 지운다.' },
     sunder: { name: '갑옷 뚫기', mark: '뚫', desc: '창이 적의 방어력을 무시한다.' },
     hamstring: { name: '발목 베기', mark: '발', desc: '찌른 적을 2초간 30% 느리게 한다(보스 제외).' },
-    anthem: { name: '수호의 노래', mark: '호', desc: '오라 안의 아군이 받는 피해 −12%.' },
+    anthem: { name: '수호의 노래', mark: '호', desc: '노래를 듣는 아군이 받는 피해 −12%.' },
     discord: { name: '불협화음', mark: '협', desc: '반경 2칸 안의 적이 받는 피해 +12%.' },
     apshot: { name: '철갑탄', mark: '갑', desc: '포탑이 방어력을 무시하고 피해 +15%.' },
     rapid: { name: '속사 장치', mark: '속', desc: '포탑 발사 속도 +35%.' },
@@ -449,8 +451,63 @@
     engineer: { name: '공병대', tiers: [[2, '포탑 발사 속도 +10%'], [3, '포탑 발사 속도 +20%']] },
     hexer: { name: '주문 합창', tiers: [[2, '저주 지속 +1초'], [3, '저주 지속 +2초']] },
   };
-  /* 여러 직업을 섞어 배치했을 때: [필요한 직업 종류 수, 체력 배율, 공격·치유 배율, 설명] */
-  RD.SYN_MIXED = { name: '혼성 부대', tiers: [[5, 1.08, 1.05, '직업 5종 이상: 모든 아군 체력 +8%, 공격·치유 +5%'], [7, 1.15, 1.1, '직업 7종 이상: 모든 아군 체력 +15%, 공격·치유 +10%']] };
+  /* ───────── 직업의 갈래 ─────────
+   * 전투 교리의 조건에 쓴다. 근접: 붙잡고 싸운다 · 사격: 멀리서 피해를 준다 · 지원: 아군을 강하게, 적을 약하게 한다 */
+  RD.ROLE = { sword: 'melee', guard: 'melee', lancer: 'melee', archer: 'shot', mage: 'shot', engineer: 'shot', priest: 'aid', bard: 'aid', hexer: 'aid' };
+  RD.ROLE_NAME = { melee: '근접', shot: '사격', aid: '지원' };
+
+  /* ───────── 전투 교리 ─────────
+   * 룰렛이 판마다 하나를 정한다. 편성(전장에 배치한 유닛들)이 조건을 채우면 보너스가 붙는다 — 판마다 다른 편성으로 끌어당기는 힘.
+   * on(c): 조건을 채웠는가, who(u, c): 보너스를 받는 유닛(없으면 전원), prog(c): 지금 상태를 한 줄로.
+   *   c = { n: 배치 수, counts: 직업별 수, role: 갈래별 수, top·topN: 가장 높은 레벨과 그 레벨인 유닛 수, gap: 유닛 id별 가장 가까운 아군과의 거리 }
+   * hp·atk: 체력, 공격·치유 배율 · range: 사거리 더하기 · dr: 받는 피해 감소 */
+  const most = (c) => Object.keys(c.counts).reduce((m, k) => Math.max(m, c.counts[k]), 0);
+  const solos = (c) => Object.keys(c.counts).filter((k) => c.counts[k] < 2).length;
+  RD.DOCTRINES = {
+    charge: { name: '돌격 교리', icon: '⚔️', hp: 1.2, atk: 1.2,
+      desc: '근접 직업(검사·수호기사·창병)을 4명 이상 배치하면 근접 유닛의 체력 +20%, 공격 +20%.',
+      on: (c) => c.role.melee >= 4, who: (u) => RD.ROLE[u.cls] === 'melee', prog: (c) => `근접 ${c.role.melee}/4명` },
+    gunline: { name: '사격 교리', icon: '🎯', atk: 1.12, range: 0.3,
+      desc: '사격 직업(궁수·마법사·공병)을 4명 이상 배치하면 사격 유닛의 공격 +12%, 사거리 +0.3.',
+      on: (c) => c.role.shot >= 4, who: (u) => RD.ROLE[u.cls] === 'shot', prog: (c) => `사격 ${c.role.shot}/4명` },
+    lean: { name: '화력 교리', icon: '🔥', hp: 1.1, atk: 1.15,
+      desc: '지원 직업(사제·음유시인·주술사)이 합쳐서 1명 이하이면 모든 아군의 체력 +10%, 공격·치유 +15%.',
+      on: (c) => c.role.aid <= 1, prog: (c) => `지원 ${c.role.aid}명 (1명 이하)` },
+    mono: { name: '단일 병과', icon: '🎖️', hp: 1.15, atk: 1.25,
+      desc: '같은 직업을 3명 이상 배치하면 그 직업 유닛의 체력 +15%, 공격·치유 +25%.',
+      on: (c) => most(c) >= 3, who: (u, c) => c.counts[u.cls] >= 3, prog: (c) => `같은 직업 최대 ${most(c)}/3명` },
+    elite: { name: '소수 정예', icon: '🌟', hp: 1.3, atk: 1.25,
+      desc: '전장에 배치한 유닛이 5명 이하이면 모든 아군의 체력 +30%, 공격·치유 +25%.',
+      on: (c) => c.n <= 5, prog: (c) => `배치 ${c.n}명 (5명 이하)` },
+    spread: { name: '산개 대형', icon: '🧭', atk: 1.12, dr: 0.25, gap: 1.5,
+      desc: '가장 가까운 아군과 1.5칸 이상 떨어져 자리 잡은 유닛은 받는 피해 −25%, 공격·치유 +12%.',
+      on: () => true, who: (u, c) => c.gap[u.id] >= 1.5, prog: (c) => `떨어져 선 유닛 ${Object.keys(c.gap).filter((k) => c.gap[k] >= 1.5).length}/${c.n}명` },
+    pairs: { name: '쌍둥이 편제', icon: '👥', hp: 1.15, atk: 1.12,
+      desc: '배치한 직업이 모두 2명 이상이면(혼자인 직업이 없으면) 모든 아군의 체력 +15%, 공격·치유 +12%. 4명 이상 배치해야 한다.',
+      on: (c) => c.n >= 4 && solos(c) === 0, prog: (c) => (c.n < 4 ? `배치 ${c.n}/4명` : `혼자인 직업 ${solos(c)}종`) },
+    hero: { name: '영웅 교리', icon: '🦸', hp: 1.5, atk: 1.4,
+      desc: '배치한 유닛 가운데 레벨이 가장 높은 유닛이 하나뿐이면, 그 유닛의 체력 +50%, 공격·치유 +40%.',
+      on: (c) => c.topN === 1 && c.n > 1, who: (u, c) => u.lv === c.top, prog: (c) => (c.topN === 1 && c.n > 1 ? `영웅 Lv.${c.top}` : `최고 레벨 Lv.${c.top}이 ${c.topN}명 (1명이어야 한다)`) },
+  };
+
+  /* ───────── 용병 길드 ─────────
+   * 룰렛이 판마다 하나를 정한다. 상점(용병소)에는 길드에 속한 여섯 직업만 나온다 — 판마다 쓸 수 있는 재료가 달라진다.
+   * 아홉 직업이 저마다 열두 길드 가운데 여덟 곳에 들어 있다. 어느 길드든 붙잡는 직업(검사·수호기사) 하나와 멀리서 싸우는 직업(궁수·마법사·공병·주술사) 둘 이상은 갖췄다.
+   * 길드에 없는 직업은 시작 부대, 계약(용병왕의 제안), 보물 고블린으로만 얻는다. */
+  RD.GUILDS = {
+    iron: { name: '철혈단', icon: '🩸', classes: ['sword', 'guard', 'archer', 'mage', 'lancer', 'engineer'], desc: '무기와 화력뿐. 치유도 노래도 저주도 없다.' },
+    moon: { name: '달빛 서원', icon: '🌙', classes: ['guard', 'archer', 'mage', 'priest', 'bard', 'hexer'], desc: '수호기사의 방패 뒤에서 주문과 노래로 싸운다.' },
+    border: { name: '변경 순찰대', icon: '🏕️', classes: ['sword', 'archer', 'priest', 'lancer', 'engineer', 'hexer'], desc: '방패도 마법사도 없이 칼과 창, 덫으로 버틴다.' },
+    crimson: { name: '붉은 깃발단', icon: '🏴', classes: ['sword', 'guard', 'mage', 'lancer', 'bard', 'hexer'], desc: '북소리에 맞춰 밀고 들어가는 근접 부대. 치유는 없다.' },
+    citadel: { name: '성채 수비대', icon: '🏰', classes: ['guard', 'archer', 'priest', 'lancer', 'bard', 'engineer'], desc: '방패와 창, 화살과 포탑. 버티는 싸움에 능하다.' },
+    troupe: { name: '유랑 극단', icon: '🎭', classes: ['sword', 'mage', 'priest', 'lancer', 'bard', 'engineer'], desc: '검무와 불꽃, 노래. 든든한 방패는 없다.' },
+    royal: { name: '왕립 원정대', icon: '🦁', classes: ['sword', 'guard', 'archer', 'mage', 'priest', 'hexer'], desc: '교범대로 짜인 정규군. 창도 노래도 포탑도 없다.' },
+    hammer: { name: '검은 망치단', icon: '🔩', classes: ['sword', 'guard', 'lancer', 'bard', 'engineer', 'hexer'], desc: '쇠와 저주의 부대. 화살도 마법도 치유도 없다.' },
+    barrage: { name: '포화 연대', icon: '💥', classes: ['guard', 'archer', 'mage', 'lancer', 'bard', 'engineer'], desc: '화살·불꽃·포탄을 퍼붓는다. 치유는 없다.' },
+    shadow: { name: '그림자 상단', icon: '🌑', classes: ['sword', 'archer', 'priest', 'bard', 'engineer', 'hexer'], desc: '검사 하나를 앞세운 재주꾼들. 방패도 창도 마법사도 없다.' },
+    abbey: { name: '침묵의 수도원', icon: '🔔', classes: ['guard', 'mage', 'priest', 'lancer', 'engineer', 'hexer'], desc: '기도와 저주, 그리고 방패. 검도 활도 노래도 없다.' },
+    dawn: { name: '새벽 원정단', icon: '🌅', classes: ['sword', 'archer', 'mage', 'priest', 'bard', 'hexer'], desc: '검사들 뒤에 선 주문과 노래. 방패도 창도 포탑도 없다.' },
+  };
 
   /* ───────── 함정 ─────────
    * 바리케이드와 달리 길을 막지 않는다. 지상 적에게만 통한다. 피해는 적 체력과 같은 비율로 웨이브마다 오른다. */
@@ -470,7 +527,7 @@
   RD.PACTS = {
     gold: { name: '황금의 계약', icon: '💰', now: '적 이동 속도 +25%', gold: 100, boon: '골드 +100', curse: '다음 3웨이브 동안 적 이동 속도 +25%', dur: 3, mod: { spd: 1.25 } },
     relic: { name: '피의 서약', icon: '🩸', boon: '무작위 유물 1개', curse: '성벽 최대 체력 −5 (끝까지)' },
-    recruit: { name: '용병왕의 제안', icon: '🤝', now: '상점 가격 +30%', boon: '★★ 무작위 유닛 1명이 합류', curse: '다음 2웨이브 동안 상점 가격 +30%', dur: 2, mod: { price: 1.3 } },
+    recruit: { name: '용병왕의 제안', icon: '🤝', now: '상점 가격 +30%', boon: '★★ 무작위 유닛 1명이 합류 (길드에 없는 직업도 나온다)', curse: '다음 2웨이브 동안 상점 가격 +30%', dur: 2, mod: { price: 1.3 } },
     forge: { name: '대장장이의 도박', icon: '⚒️', boon: '가장 레벨 높은 유닛 1명 레벨 +1 (전직·각성 단계면 무작위로 정해진다)', curse: '가진 골드의 절반을 잃는다' },
     tactic: { name: '전술가의 내기', icon: '📜', now: '정예 1마리 추가', boon: '새 지휘관 스킬 1개 (칸이 가득 차 있으면 골드 +120)', curse: '다음 4웨이브에 정예가 1마리씩 더 온다', dur: 4, mod: { elite: 1 } },
     mason: { name: '석공 길드의 청구서', icon: '🧱', now: '처치 골드 −30%', boon: '성벽 완전 수리, 최대 체력 +4', curse: '다음 3웨이브 동안 처치 골드 −30%', dur: 3, mod: { bounty: 0.7 } },
@@ -483,7 +540,7 @@
   /* ───────── 보물 룰렛 ─────────
    * 황금 사냥에서 보물 고블린을 잡으면 이 가운데 하나를 얻는다 (RD.grantTreasure) */
   RD.TREASURES = {
-    unit: { name: '용병', icon: '⚔️', desc: '★★ 무작위 유닛 1명이 대기석에 합류' },
+    unit: { name: '용병', icon: '⚔️', desc: '★★ 무작위 유닛 1명이 대기석에 합류 (길드에 없는 직업도 나온다)' },
     skill: { name: '전술서', icon: '📜', desc: '새 지휘관 스킬 1개' },
     relic: { name: '유물', icon: '💎', desc: '무작위 유물 1개' },
   };

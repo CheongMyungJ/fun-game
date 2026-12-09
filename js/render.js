@@ -1708,6 +1708,7 @@
     const list = b ? b.units.filter((u) => u.alive) : v.run.units.filter((u) => u.x != null && u !== drag && !RD.isHurt(v.run, u)); // 부상자는 노래하지도 듣지도 못한다
     if (!list.some((u) => u.cls === 'bard')) return;
     const post = (u) => [u.px != null ? u.px : u.x, u.py != null ? u.py : u.y]; // 오라는 유닛의 '자리'를 기준으로 걸린다
+    const plan = RD.auraPlan(list, RD.synergyOf(list)); // 누가 누구의 노래를 듣는가 (음유시인마다 가까운 몇 명까지만)
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, COLS * S, ROWS * S); ctx.clip();
     for (const u of list) {
@@ -1723,7 +1724,7 @@
       for (const o of list) {
         if (o === u || (v.selId !== u.id && v.selId !== o.id)) continue;
         const [ox, oy] = post(o);
-        if ((ox - bx) * (ox - bx) + (oy - by) * (oy - by) > R * R) continue;
+        if (!plan[o.id] || plan[o.id].from.indexOf(u.id) < 0) continue;
         ctx.strokeStyle = rgba(c, 0.65); ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
         ctx.beginPath(); ctx.moveTo(bx * S, by * S + S * 0.3); ctx.lineTo(ox * S, oy * S + S * 0.3); ctx.stroke(); ctx.setLineDash([]);
       }

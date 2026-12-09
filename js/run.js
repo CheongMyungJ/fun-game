@@ -14,6 +14,8 @@
     { key: 'map', label: '전장', table: 'MAPS' },
     { key: 'legion', label: '적 군단', table: 'LEGIONS' },
     { key: 'skill', label: '지휘관 스킬', table: 'SKILLS' },
+    { key: 'guild', label: '용병 길드', table: 'GUILDS' },       // 이번 판에 고용할 수 있는 직업
+    { key: 'doctrine', label: '전투 교리', table: 'DOCTRINES' }, // 이번 판의 편성 보너스
   ];
   RD.rollWheel = function (rng, key) {
     const w = RD.WHEELS.find((x) => x.key === key);
@@ -44,6 +46,8 @@
       next: null, phase: 'prep', over: false, won: false,
       stats: { kills: 0, leaks: 0, earned: squad.gold },
       diffId: RD.DIFFS[setup.diff] ? setup.diff : RD.DEFAULT_DIFF,
+      guild: RD.GUILDS[setup.guild] ? setup.guild : null,          // 없으면(예전 저장) 모든 직업을 고용할 수 있다
+      doctrine: RD.DOCTRINES[setup.doctrine] ? setup.doctrine : null,
     };
     if (has(run, 'masonry')) run.gateMax += 6;
     run.gateHp = run.gateMax;
@@ -159,10 +163,12 @@
   };
 
   /* ───────── 상점 ───────── */
+  /* 이번 판에 상점에서 고용할 수 있는 직업들 (용병 길드) */
+  RD.hireable = (run) => (run.guild ? RD.GUILDS[run.guild].classes : Object.keys(RD.CLASSES));
   RD.rollShop = function (run) {
     const rng = run.rng;
     const offers = [];
-    const classIds = Object.keys(RD.CLASSES);
+    const classIds = RD.hireable(run);
     const pool = Object.keys(RD.RELICS).filter((id) => !has(run, id));
     let relicSlot = -1;
     if (run.wave >= 2 && pool.length && rng() < (has(run, 'dice') ? 0.5 : 0.28)) relicSlot = Math.floor(rng() * 3);

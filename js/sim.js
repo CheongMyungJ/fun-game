@@ -10,7 +10,7 @@
   const WARSONG = { haste: 0.28, amp: 0.1 };
 
   /* ───────── 편성 시너지 ─────────
-   * list: 전장에 있는 유닛들. 직업별 수와 단계, 섞인 직업 종류 수를 돌려준다. */
+   * list: 전장에 있는 유닛들. 직업별 수와 단계를 돌려준다. */
   RD.synergyOf = function (list) {
     const counts = {}, tier = {};
     for (const u of list) counts[u.cls] = (counts[u.cls] || 0) + 1;
@@ -19,15 +19,65 @@
       RD.SYNERGY[cls].tiers.forEach((tr, i) => { if ((counts[cls] || 0) >= tr[0]) t = i + 1; });
       tier[cls] = t;
     }
-    const kinds = Object.keys(counts).length;
-    let mixed = 0;
-    RD.SYN_MIXED.tiers.forEach((tr, i) => { if (kinds >= tr[0]) mixed = i + 1; });
-    return { counts, tier, kinds, mixed };
+    return { counts, tier, doc: null };
+  };
+  const postOf = (u) => [u.px != null ? u.px : u.x, u.py != null ? u.py : u.y]; // 오라와 교리는 유닛의 '자리'를 기준으로 본다
+
+  /* ───────── 전투 교리 ─────────
+   * 이번 판의 교리(run.doctrine)를 편성 list에 견준다. 교리가 없는 판이면 null.
+   * 돌려주는 값: { id, def, c(판정에 쓴 수치), on(조건을 채웠는가), text(지금 상태 한 줄), has(u)(이 유닛이 보너스를 받는가) } */
+  RD.doctrineOf = function (run, list) {
+    const D = run && RD.DOCTRINES[run.doctrine];
+    if (!D) return null;
+    const c = { n: list.length, counts: {}, role: { melee: 0, shot: 0, aid: 0 }, top: 0, topN: 0, gap: {} };
+    for (const u of list) {
+      c.counts[u.cls] = (c.counts[u.cls] || 0) + 1; c.role[RD.ROLE[u.cls]]++;
+      if (u.lv > c.top) { c.top = u.lv; c.topN = 1; } else if (u.lv === c.top) c.topN++;
+    }
+    if (D.gap) { // 유닛마다 가장 가까운 아군과의 거리
+      for (const u of list) {
+        const [x, y] = postOf(u);
+        let bd = Infinity;
+        for (const o of list) { if (o === u || o.id === u.id) continue; const [ox, oy] = postOf(o); bd = Math.min(bd, Math.hypot(ox - x, oy - y)); }
+        c.gap[u.id] = bd;
+      }
+    }
+    const on = c.n > 0 && D.on(c);
+    return { id: run.doctrine, def: D, c, on, text: D.prog(c), has: (u) => on && (!D.who || !!D.who(u, c)) };
+  };
+
+  /* ───────── 음유시인의 오라 ─────────
+   * 노래는 반경 안에서 가장 가까운 아군 TUNE.auraMax명까지만 듣는다(음유시인마다 따로 센다).
+   * list: 전장의 유닛들, syn: RD.synergyOf 결과. 돌려주는 값: { 유닛 id: { haste, amp, dr, from: [음유시인 id] } } */
+  RD.auraPlan = function (list, syn) {
+    const R = RD.AURA_R + (syn && syn.tier.bard ? 0.5 : 0), out = {};
+    for (const b of list) {
+      if (b.cls !== 'bard') continue;
+      const [bx, by] = postOf(b), near = [];
+      if (bx == null) continue;
+      for (const u of list) {
+        if (u === b || u.id === b.id) continue;
+        const [x, y] = postOf(u);
+        if (x == null) continue;
+        const dd = (x - bx) * (x - bx) + (y - by) * (y - by);
+        if (dd <= R * R) near.push([dd, u]);
+      }
+      near.sort((a, z) => a[0] - z[0] || a[1].id - z[1].id);
+      const warsong = b.spec === 'warsong';
+      for (const [, u] of near.slice(0, T.auraMax)) {
+        const e = out[u.id] || (out[u.id] = { haste: 0, amp: 0, dr: 0, from: [] });
+        e.haste = Math.max(e.haste, warsong ? WARSONG.haste : 0.2);
+        if (warsong) e.amp = WARSONG.amp;
+        if (b.awk === 'anthem') e.dr = 0.12; // 수호의 노래
+        e.from.push(b.id);
+      }
+    }
+    return out;
   };
 
   /* ───────── 유닛 능력치 계산 ─────────
-   * u: {cls, lv, spec, x, y}, bards: 배치된(살아 있는) 음유시인 목록, syn: RD.synergyOf 결과(없어도 됨) */
-  RD.computeStats = function (run, u, bards, syn) {
+   * u: {cls, lv, spec, x, y}, aura: RD.auraPlan 결과(누가 노래를 듣는가), syn: RD.synergyOf 결과에 교리 판정(syn.doc)을 붙인 것. 둘 다 없어도 된다 */
+  RD.computeStats = function (run, u, aura, syn) {
     const C = RD.CLASSES[u.cls];
     const has = (id) => run.relics.indexOf(id) >= 0;
     let hp = C.hp * T.lvHp[u.lv - 1];
@@ -98,8 +148,13 @@
       else if (u.cls === 'engineer') turHaste *= 1 + 0.1 * tier;
       else if (u.cls === 'hexer' && st.hex) st.hex.dur += tier;
     }
-    if (syn && syn.mixed) { const M = RD.SYN_MIXED.tiers[syn.mixed - 1]; hp *= M[1]; atk *= M[2]; heal *= M[2]; }
-    st.syn = tier; st.mixed = syn ? syn.mixed : 0;
+    const doc = syn && syn.doc && syn.doc.has(u) ? syn.doc : null; // 전투 교리
+    if (doc) {
+      const D = doc.def;
+      hp *= D.hp || 1; atk *= D.atk || 1; heal *= D.atk || 1; range += D.range || 0;
+      if (D.dr) st.guard = D.dr; // 받는 피해 감소 (수호의 노래와 따로 곱한다)
+    }
+    st.syn = tier; st.doc = !!doc;
     const auraR = RD.AURA_R + (syn && syn.tier.bard ? 0.5 : 0);
     if (C.aura) st.auraR = auraR;
 
@@ -112,19 +167,8 @@
     if (ter && ter.spot === 'shrine') st.regen = 0.03;
     st.tile = tile;
 
-    let haste = 0, amp = 0, dr = 0;
-    if (bards && px != null) {
-      for (const b of bards) {
-        if (b === u || b.id === u.id) continue;
-        const bx = b.px != null ? b.px : b.x, by = b.py != null ? b.py : b.y;
-        if ((bx - px) * (bx - px) + (by - py) * (by - py) <= auraR * auraR) {
-          const warsong = b.spec === 'warsong';
-          haste = Math.max(haste, warsong ? WARSONG.haste : 0.2);
-          if (warsong) amp = WARSONG.amp;
-          if (b.awk === 'anthem') dr = 0.12; // 수호의 노래
-        }
-      }
-    }
+    const au = (aura && px != null && aura[u.id]) || null; // 이 유닛이 듣는 노래
+    const haste = au ? au.haste : 0, amp = au ? au.amp : 0, dr = au ? au.dr : 0;
     interval /= 1 + haste; atk *= 1 + amp; heal *= 1 + amp;
     st.buffed = haste > 0; st.amp = amp; st.dr = dr; // amp > 0: 전쟁 악사의 노래, dr > 0: 수호의 노래 (그림 쪽에서 오라 색을 가른다)
 
@@ -186,10 +230,11 @@
   function reindex(b, init) {
     b.dirty = false;
     const alive = b.units.filter((u) => u.alive);
-    const bards = alive.filter((u) => u.cls === 'bard');
     b.syn = RD.synergyOf(alive);
+    b.syn.doc = RD.doctrineOf(b.run, b.units); // 교리는 전투에 나선 편성 전체로 판정한다(쓰러져도 바뀌지 않는다)
+    b.aura = RD.auraPlan(alive, b.syn);
     for (const u of alive) {
-      u.st = RD.computeStats(b.run, u, bards, b.syn);
+      u.st = RD.computeStats(b.run, u, b.aura, b.syn);
       if (init) u.hp = u.st.maxHp; else u.hp = Math.min(u.hp, u.st.maxHp);
     }
     b.lullers = alive.filter((u) => u.st.lull);
@@ -430,6 +475,7 @@
     if (type === 'phys') dmg = Math.max(1, dmg - Math.max(0, st.armor - (u.shredT > 0 ? u.shredN * u.shredAmt : 0)));
     if (u.wardT > 0) dmg *= 1 - u.wardAmt;
     if (st.dr) dmg *= 1 - st.dr;
+    if (st.guard) dmg *= 1 - st.guard;
     if (b.hasBulwark && u.load > 0) dmg *= 0.8;
     u.hp -= dmg; u.hit = 0.15;
     if (b.fxOn) txt(b, u.x, u.y - 0.45, String(Math.round(dmg)), '#ff8d7a');
@@ -1294,7 +1340,11 @@
         }
         fx(b, { k: 'heal', x: v.x, y: v.y, d: 0.5 });
       };
-      if (st.healAll) { fx(b, { k: 'healwave', x: u.x, y: u.y, r: st.range, d: 0.5 }); for (const v of cands) heal(v, st.heal * st.healAll); }
+      if (st.healAll) { // 대사제: 가장 다친 순서로 healAllMax명까지
+        fx(b, { k: 'healwave', x: u.x, y: u.y, r: st.range, d: 0.5 });
+        if (cands.length > T.healAllMax) { cands.sort((a, z) => a.hp / a.st.maxHp - z.hp / z.st.maxHp); cands.length = T.healAllMax; }
+        for (const v of cands) heal(v, st.heal * st.healAll);
+      }
       else {
         let best = cands[0];
         for (const v of cands) if (v.hp / v.st.maxHp < best.hp / best.st.maxHp) best = v;

@@ -46,6 +46,8 @@ if (process.env.GOLD) { const v = process.env.GOLD.split(',').map(Number); RD.TU
 if (process.env.GOLDHP) { const v = process.env.GOLDHP.split(',').map(Number); ['goldgob', 'goldboar', 'goldking'].forEach((t, i) => { if (v[i]) RD.MONSTERS[t].hp = v[i]; }); } // GOLDHP=황금 고블린,황금 멧돼지,보물 고블린의 기본 체력
 if (process.env.NOBONUS) RD.BONUS_AFTER.length = 0; // 황금 사냥 없이 (있을 때와 견줄 때)
 const hunts = [];                      // 황금 사냥 차수별 결과
+if (process.env.AURAMAX) RD.TUNE.auraMax = +process.env.AURAMAX;   // AURAMAX=음유시인 노래를 듣는 아군 수 (99면 상한 없음)
+if (process.env.HEALMAX) RD.TUNE.healAllMax = +process.env.HEALMAX; // HEALMAX=대사제가 한 번에 치유하는 수
 const tally = {};
 const prog = []; // 웨이브별 진행 상황(도달한 판의 평균)
 const types = {}, legWave = {}; // 몬스터별 누출률, 군단×웨이브별 성벽 피해
@@ -258,8 +260,8 @@ function shopSmart(run) {
 
 /* 뭉치기 봇의 구매: 도발 기사를 앞세우고 창병·마법사·궁수를 뒤에 세우는 편성을 노린다.
  * 탱커부터 전직시키고, 원하는 직업이 없으면 새로고침한다. */
-const BALL_WANT = ['guard', 'mage', 'lancer', 'archer', 'guard', 'mage', 'lancer', 'archer', 'priest', 'mage'];
-const BALL_SPEC = { guard: 'taunt', lancer: 'phalanx', mage: 'pyro', archer: 'volley', priest: 'bishop', sword: 'blademaster', bard: 'warsong' };
+const BALL_WANT = process.env.BWANT ? process.env.BWANT.split(',') : ['guard', 'mage', 'lancer', 'archer', 'guard', 'mage', 'lancer', 'archer', 'priest', 'mage']; // BWANT=hexer,mage,bard,...  뭉치기 봇이 사 모을 직업 순서
+const BALL_SPEC = { guard: 'taunt', lancer: 'phalanx', mage: 'pyro', archer: 'volley', priest: 'bishop', sword: 'blademaster', bard: 'warsong', engineer: 'mortar', hexer: 'plague' };
 function shopBall(run) {
   let rerolls = 0;
   for (let iter = 0; iter < 40; iter++) {
@@ -270,7 +272,7 @@ function shopBall(run) {
     for (const c of BALL_WANT.slice(0, Math.min(BALL_WANT.length, cap + 1))) want[c] = (want[c] || 0) + 1;
     if (!run.repaired && run.gateHp <= run.gateMax - RD.repairAmount(run) && run.gateHp <= run.gateMax * 0.75 && run.gold >= RD.TUNE.repairCost) { RD.repair(run); continue; }
     // 탱커가 전직 전이면 그것부터
-    const tank = run.units.filter((u) => u.cls === 'guard' && u.lv < 3).sort((a, b) => b.lv - a.lv)[0];
+    const tank = run.units.filter((u) => u.cls === 'guard' && u.lv < 3 && BALL_WANT.indexOf('guard') >= 0).sort((a, b) => b.lv - a.lv)[0];
     if (tank && n >= 3) { const c = RD.upgradeCost(run, tank); if (c <= run.gold) { RD.upgrade(run, tank, choiceFor(tank, 'taunt')); continue; } }
     let best = -1, bs = 0;
     run.shop.offers.forEach((o, i) => {
@@ -665,6 +667,8 @@ function playOne(seed) {
   const rng = RD.makeRng(seed);
   const setup = RD.rollSetup(rng);
   if (process.env.DIFF) setup.diff = process.env.DIFF; // DIFF=normal|hard|nightmare|hell
+  if (process.env.GUILD) setup.guild = process.env.GUILD === 'none' ? null : process.env.GUILD;          // GUILD=iron|moon|…|none(모든 직업 고용 가능)
+  if (process.env.DOCTRINE) setup.doctrine = process.env.DOCTRINE === 'none' ? null : process.env.DOCTRINE; // DOCTRINE=charge|lean|…|none(교리 없음)
   const run = RD.newRun(setup, seed);
   while (!run.over) {
     if (BOT !== 'naive') botTreat(run); // 지옥: 부상자부터 치료한다
