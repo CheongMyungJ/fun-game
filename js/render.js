@@ -1,0 +1,552 @@
+/* 뒤에서 내려다보는 유사 3D 화면: 경기장, 코트, 네트, 선수, 공, 효과 */
+(function (root) {
+  'use strict';
+  const MG = root.MG;
+  const C = MG.C;
+  const INK = MG.INK;
+  const PI = Math.PI;
+  const CROWD_COLORS = ['#FFD9E3', '#FFE9A8', '#BFE8FF', '#C9F2D0', '#E3D2FF', '#FFFFFF', '#FFC7A6'];
+  const WALL_H = 1.3;
+
+  function rnd(seed) {
+    let s = seed;
+    return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  class Renderer {
+    constructor(canvas) {
+      this.cv = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.W = 0; this.H = 0; this.dpr = 1;
+      this.cam = { x: 0, y: -30, z: 12, cos: 1, sin: 0, f: 500, cx: 0, cy: 0 };
+      this.t = 0;
+      this.trail = [];
+      this.parts = [];
+      this.cheer = 0;
+      this.netShake = 0;
+      this.shake = 0;
+      this.botPad = 24;
+      this.topPad = 86;
+      this.landing = null; this.landingId = -1;
+      this.crowd = this.makeCrowd();
+      this.resize();
+    }
+
+    makeCrowd() {
+      const r = rnd(20241);
+      const list = [];
+      // 뒤쪽 관중석
+      for (let k = 0; k < 9; k++) {
+        for (let x = -17; x <= 17; x += 0.95) {
+          if (r() < 0.12) continue;
+          list.push({ x: x + (r() - 0.5) * 0.3, y: C.BOUND_Y + 0.9 + k * 1.15, z: WALL_H + 0.45 + k * 0.85, c: Math.floor(r() * CROWD_COLORS.length), ph: r() * 6.28 });
+        }
+      }
+      // 양옆 관중석
+      for (let side = -1; side <= 1; side += 2) {
+        for (let k = 0; k < 6; k++) {
+          for (let y = -12; y <= C.BOUND_Y; y += 1.05) {
+            if (r() < 0.15) continue;
+            list.push({ x: side * (C.BOUND_X + 0.9 + k * 1.15), y: y + (r() - 0.5) * 0.3, z: WALL_H + 0.45 + k * 0.85, c: Math.floor(r() * CROWD_COLORS.length), ph: r() * 6.28 });
+          }
+        }
+      }
+      list.sort((a, b) => b.y - a.y);
+      return list;
+    }
+
+    resize() {
+      const cv = this.cv;
+      const W = cv.clientWidth || 800, H = cv.clientHeight || 600;
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      if (W === this.W && H === this.H && dpr === this.dpr) return;
+      this.W = W; this.H = H; this.dpr = dpr;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      this.fitCamera();
+    }
+
+    setPads(top, bot) {
+      if (top === this.topPad && bot === this.botPad) return;
+      this.topPad = top; this.botPad = bot;
+      this.fitCamera();
+    }
+
+    // 화면 비율에 맞춰 카메라 높이(앙각)와 배율을 고른다: 가로 화면은 낮게, 세로 화면은 높게.
+    fitCamera() {
+      const W = this.W, H = this.H;
+      const R = 40, ly = -0.5;
+      const cands = [];
+      for (let deg = 23; deg <= 58; deg += 1) {
+        const e = deg * PI / 180;
+        const cos = Math.cos(e), sin = Math.sin(e);
+        const cy = ly - R * cos, cz = R * sin;
+        const pr = (x, y, z) => {
+          const dy = y - cy, dz = z - cz;
+          const zc = dy * cos - dz * sin, yc = dy * sin + dz * cos;
+          return { x: x / zc, y: -yc / zc };
+        };
+        const n = pr(C.HALF_W + 2.3, -(C.HALF_L + 1.5), 0);
+        const bot = pr(0, -(C.HALF_L + 4.7), 0);
+        const top = pr(0, C.BOUND_Y, WALL_H + 1.4);
+        const fh = (W * 0.5 * 0.985) / n.x;
+        const fv = (H - this.topPad - this.botPad) / (bot.y - top.y);
+        cands.push({ f: Math.min(fh, fv), cos, sin, cy, cz, botY: bot.y });
+      }
+      // 배율이 거의 최대인 후보 중 가장 높은 각도: 건너편 코트가 덜 납작해 보인다
+      let fmax = 0;
+      for (const c of cands) fmax = Math.max(fmax, c.f);
+      let best = cands[0];
+      for (const c of cands) if (c.f >= fmax * 0.97) best = c;
+      const cam = this.cam;
+      cam.f = best.f; cam.cos = best.cos; cam.sin = best.sin;
+      cam.y = best.cy; cam.z = best.cz;
+      cam.cx = W / 2;
+      cam.cy = (H - this.botPad) - best.f * best.botY;
+    }
+
+    P(x, y, z) {
+      const c = this.cam;
+      const dx = x - c.x, dy = y - c.y, dz = z - c.z;
+      const zc = dy * c.cos - dz * c.sin;
+      const yc = dy * c.sin + dz * c.cos;
+      const s = c.f / zc;
+      return { x: c.cx + dx * s, y: c.cy - yc * s, s };
+    }
+
+    quad(pts, fill) {
+      const ctx = this.ctx;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const p = this.P(pts[i][0], pts[i][1], pts[i][2]);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+    }
+
+    groundRect(x0, y0, x1, y1, fill) {
+      this.quad([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], fill);
+    }
+
+    // ───────── 효과 ─────────
+    addRing(x, y, color, size) {
+      this.parts.push({ k: 'ring', x, y, t: 0, life: 0.45, color, size: size || 0.6 });
+    }
+
+    addBurst(x, y, z, color, n, speed) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * PI * 2, v = (0.4 + Math.random() * 0.6) * (speed || 3);
+        this.parts.push({ k: 'dot', x, y, z, vx: Math.cos(a) * v, vy: (Math.random() - 0.5) * v, vz: Math.sin(a) * v * 0.8 + 1, t: 0, life: 0.35 + Math.random() * 0.2, color, size: 0.07 + Math.random() * 0.06 });
+      }
+    }
+
+    addStar(x, y, z, color, size) {
+      this.parts.push({ k: 'star', x, y, z, t: 0, life: 0.26, color, size: size || 0.5 });
+    }
+
+    onEvent(e, match) {
+      const surf = match.surf;
+      switch (e.type) {
+        case 'bounce':
+          if (e.n <= 2) {
+            this.addRing(e.x, e.y, '#FFFFFF', 0.55);
+            const col = surf.key === 'clay' ? '#FFD2A8' : surf.key === 'grass' ? '#C9F5B0' : '#FFFFFF';
+            this.addBurst(e.x, e.y, 0.05, col, surf.key === 'clay' ? 7 : 4, 1.6);
+          }
+          break;
+        case 'hit': {
+          const col = (MG.SHOTS[e.shot] || MG.SHOTS.flat).color;
+          this.addStar(e.x, e.y, e.z, e.smash ? '#FFFFFF' : col, e.smash ? 0.9 : 0.45 + 0.35 * e.charge);
+          this.addBurst(e.x, e.y, e.z, col, e.smash ? 10 : 5, e.smash ? 5 : 3);
+          if (e.smash || (e.serve && e.q > 0.85)) this.shake = 0.18;
+          break;
+        }
+        case 'net': case 'cord': this.netShake = 1; break;
+        case 'point': this.cheer = 1; break;
+      }
+    }
+
+    // ───────── 그리기 ─────────
+    draw(match, dt, view) {
+      const ctx = this.ctx;
+      this.resize();
+      this.t += dt;
+      const W = this.W, H = this.H;
+      const cam = this.cam;
+      const p0 = match.players[0];
+      const tx = MG.clamp(p0.x * 0.45, -3.4, 3.4);
+      cam.x += (tx - cam.x) * Math.min(1, dt * 5);
+      this.cheer = Math.max(0, this.cheer - dt * 0.45);
+      this.netShake = Math.max(0, this.netShake - dt * 3);
+      this.shake = Math.max(0, this.shake - dt);
+
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 40, (Math.random() - 0.5) * this.shake * 40);
+
+      this.drawBackdrop(match);
+      this.drawCourt(match, view);
+      this.drawDecals(match, view, dt);
+      this.drawEntities(match, view, dt);
+    }
+
+    drawBackdrop(match) {
+      const ctx = this.ctx, W = this.W, H = this.H, surf = match.surf;
+      // 하늘
+      const g = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+      g.addColorStop(0, '#7CCBFF'); g.addColorStop(1, '#D8F2FF');
+      ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
+      // 구름
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 0.31 + this.t * 0.004 * (1 + i * 0.3)) % 1.3 - 0.15) * W;
+        const cy = 18 + (i * 37) % 60;
+        const r = 16 + (i % 3) * 7;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, PI * 2); ctx.arc(cx + r * 1.1, cy + 4, r * 0.8, 0, PI * 2); ctx.arc(cx - r * 1.1, cy + 5, r * 0.7, 0, PI * 2);
+        ctx.fill();
+      }
+
+      const BX = C.BOUND_X, BY = C.BOUND_Y;
+      // 뒤쪽 관중석
+      this.quad([[-BX - 12, BY, WALL_H], [BX + 12, BY, WALL_H], [BX + 12, BY + 11.5, WALL_H + 8.6], [-BX - 12, BY + 11.5, WALL_H + 8.6]], '#8E7BD6');
+      // 양옆 관중석
+      for (let s = -1; s <= 1; s += 2) {
+        this.quad([[s * BX, -BY - 16, WALL_H], [s * BX, BY, WALL_H], [s * (BX + 8), BY, WALL_H + 5.9], [s * (BX + 8), -BY - 16, WALL_H + 5.9]], s < 0 ? '#9A88DE' : '#9684DA');
+      }
+      // 관중
+      const cheer = this.cheer;
+      const groups = [];
+      for (let i = 0; i < CROWD_COLORS.length; i++) groups.push([]);
+      for (let i = 0; i < this.crowd.length; i++) groups[this.crowd[i].c].push(this.crowd[i]);
+      for (let gi = 0; gi < groups.length; gi++) {
+        ctx.fillStyle = CROWD_COLORS[gi];
+        ctx.beginPath();
+        const arr = groups[gi];
+        for (let i = 0; i < arr.length; i++) {
+          const c = arr[i];
+          const hop = cheer > 0 ? Math.abs(Math.sin(this.t * 9 + c.ph)) * 0.32 * cheer : Math.sin(this.t * 1.5 + c.ph) * 0.025;
+          const p = this.P(c.x, c.y, c.z + hop);
+          if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.s <= 0) continue;
+          const r = 0.3 * p.s;
+          ctx.moveTo(p.x + r, p.y);
+          ctx.arc(p.x, p.y, r, 0, PI * 2);
+          ctx.rect(p.x - r * 0.95, p.y + r * 0.6, r * 1.9, r * 1.1);
+        }
+        ctx.fill();
+      }
+
+      // 바닥
+      ctx.fillStyle = surf.out2;
+      const hz = this.P(0, BY, 0);
+      ctx.fillRect(-40, hz.y, W + 80, H - hz.y + 40);
+      this.quad([[-BX, -BY - 16, 0], [BX, -BY - 16, 0], [BX, BY, 0], [-BX, BY, 0]], surf.out);
+
+      // 담장
+      this.quad([[-BX, BY, 0], [BX, BY, 0], [BX, BY, WALL_H], [-BX, BY, WALL_H]], surf.wall);
+      for (let s = -1; s <= 1; s += 2) {
+        this.quad([[s * BX, -BY - 16, 0], [s * BX, BY, 0], [s * BX, BY, WALL_H], [s * BX, -BY - 16, WALL_H]], surf.wall);
+      }
+      // 담장 윗선
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = Math.max(1.5, 0.09 * hz.s);
+      ctx.beginPath();
+      let a = this.P(-BX, -BY - 16, WALL_H), b = this.P(-BX, BY, WALL_H), c = this.P(BX, BY, WALL_H), d = this.P(BX, -BY - 16, WALL_H);
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+      ctx.stroke();
+      // 뒷담장 글자
+      const tp = this.P(0, BY, WALL_H * 0.5);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = `${Math.max(8, WALL_H * 0.6 * tp.s)}px "Bagel Fat One", "Jua", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = -1; i <= 1; i++) {
+        const q = this.P(i * 6.2, BY, WALL_H * 0.48);
+        ctx.fillText(i === 0 ? '몽글 오픈' : 'MONGGLE', q.x, q.y);
+      }
+    }
+
+    drawCourt(match) {
+      const ctx = this.ctx, surf = match.surf;
+      const HW = C.HALF_W, HL = C.HALF_L, SV = C.SERVICE;
+      if (surf.key === 'hard') this.groundRect(-HW - 1.6, -HL - 2.6, HW + 1.6, HL + 2.6, surf.out2);
+      this.groundRect(-HW, -HL, HW, HL, surf.court);
+      if (surf.key === 'grass') {
+        const n = 12, h = (HL * 2) / n;
+        for (let i = 0; i < n; i += 2) this.groundRect(-HW, -HL + i * h, HW, -HL + (i + 1) * h, surf.court2);
+        ctx.globalAlpha = 0.22;
+        this.groundRect(-1.6, -HL - 0.9, 1.6, -HL + 0.5, '#C9B37A');
+        this.groundRect(-1.6, HL - 0.5, 1.6, HL + 0.9, '#C9B37A');
+        ctx.globalAlpha = 1;
+      } else if (surf.key === 'clay') {
+        const n = 16, h = (HL * 2) / n;
+        for (let i = 0; i < n; i += 2) this.groundRect(-HW, -HL + i * h, HW, -HL + (i + 0.5) * h, surf.court2);
+      } else {
+        this.groundRect(-HW, -SV, HW, SV, surf.court2);
+      }
+      // 라인
+      const L = '#FFFFFF';
+      const w = 0.035, wb = 0.06;
+      ctx.globalAlpha = 0.96;
+      this.groundRect(-HW - w, -HL - wb, HW + w, -HL + wb, L);
+      this.groundRect(-HW - w, HL - wb, HW + w, HL + wb, L);
+      this.groundRect(-HW - w, -HL, -HW + w, HL, L);
+      this.groundRect(HW - w, -HL, HW + w, HL, L);
+      this.groundRect(-HW, -SV - w, HW, -SV + w, L);
+      this.groundRect(-HW, SV - w, HW, SV + w, L);
+      this.groundRect(-w, -SV, w, SV, L);
+      this.groundRect(-w, -HL, w, -HL + 0.3, L);
+      this.groundRect(-w, HL - 0.3, w, HL, L);
+      ctx.globalAlpha = 1;
+    }
+
+    groundEllipse(x, y, r, fill, stroke, lw, a0, a1) {
+      const ctx = this.ctx;
+      const p = this.P(x, y, 0);
+      const q = this.P(x, y + r, 0);
+      const rx = r * p.s, ry = Math.max(1, Math.abs(p.y - q.y));
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, rx, ry, 0, a0 == null ? 0 : a0, a1 == null ? PI * 2 : a1);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+      return p;
+    }
+
+    drawDecals(match, view, dt) {
+      const ctx = this.ctx;
+      const b = match.ball;
+      const me = match.players[0];
+      const st = match.state;
+
+      // 서브 넣을 박스 표시
+      if ((st === 'serve' || st === 'toss') && view.showAim && match.score.server === 0) {
+        const bs = match.serveBoxSign(me);
+        ctx.globalAlpha = 0.16 + Math.sin(this.t * 5) * 0.05;
+        this.groundRect(Math.min(0, bs * C.HALF_W), 0, Math.max(0, bs * C.HALF_W), C.SERVICE, '#FFF27A');
+        ctx.globalAlpha = 1;
+        const tg = match.serveTargetFor(me, 'flat', me.aim);
+        this.drawAim(tg.x, tg.y, '#FFFFFF');
+      }
+
+      // 상대 공이 떨어질 자리
+      if (st === 'rally' && view.showLanding && b.lastHitter === 1 && b.bounces === 0) {
+        if (this.landingId !== b.hitId) { this.landingId = b.hitId; this.landing = MG.predictBounce(b, match.surf); }
+        const l = this.landing;
+        if (l && l.y < 0.5) {
+          const pulse = 0.5 + Math.sin(this.t * 12) * 0.08;
+          ctx.globalAlpha = 0.9;
+          this.groundEllipse(l.x, l.y, pulse, 'rgba(255,255,255,0.25)', '#FFFFFF', 2.5);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // 내가 겨냥한 곳
+      if (st === 'rally' && view.showAim && (me.charging || me.buffer > 0) && me.shotType) {
+        const tg = match.targetFor(me, me.shotType, me.aim);
+        this.drawAim(tg.x, tg.y, MG.SHOTS[me.shotType].color);
+      }
+
+      // 바닥 효과(링)
+      for (let i = this.parts.length - 1; i >= 0; i--) {
+        const p = this.parts[i];
+        if (p.k !== 'ring') continue;
+        p.t += dt;
+        if (p.t >= p.life) { this.parts.splice(i, 1); continue; }
+        const u = p.t / p.life;
+        ctx.globalAlpha = 1 - u;
+        this.groundEllipse(p.x, p.y, p.size * (0.3 + u), null, p.color, 2.5);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    drawAim(x, y, color) {
+      const ctx = this.ctx;
+      const r = 0.55 + Math.sin(this.t * 8) * 0.05;
+      ctx.globalAlpha = 0.9;
+      this.groundEllipse(x, y, r, null, INK, 5);
+      this.groundEllipse(x, y, r, null, color, 3);
+      this.groundEllipse(x, y, 0.14, color, null);
+      ctx.globalAlpha = 1;
+    }
+
+    drawEntities(match, view, dt) {
+      const ctx = this.ctx;
+      const b = match.ball;
+      const items = [];
+      for (const p of match.players) items.push({ y: p.y, k: 'player', p });
+      items.push({ y: 0, k: 'net' });
+      if (b.visible) items.push({ y: b.y - 0.01, k: 'ball' });
+      items.sort((a, c) => c.y - a.y);
+
+      // 그림자 먼저
+      for (const p of match.players) {
+        ctx.globalAlpha = 0.22;
+        this.groundEllipse(p.x, p.y, 0.5, INK, null);
+        ctx.globalAlpha = 1;
+      }
+      if (b.visible) {
+        const k = MG.clamp(1 - b.z / 9, 0.35, 1);
+        ctx.globalAlpha = 0.28 * k + 0.05;
+        this.groundEllipse(b.x, b.y, 0.17 * (0.7 + 0.3 * k), INK, null);
+        ctx.globalAlpha = 1;
+      }
+
+      for (const it of items) {
+        if (it.k === 'net') this.drawNet();
+        else if (it.k === 'ball') this.drawBall(match, dt);
+        else this.drawPlayer(match, it.p, view);
+      }
+
+      // 공중 효과
+      for (let i = this.parts.length - 1; i >= 0; i--) {
+        const p = this.parts[i];
+        if (p.k === 'ring') continue;
+        p.t += dt;
+        if (p.t >= p.life) { this.parts.splice(i, 1); continue; }
+        const u = p.t / p.life;
+        if (p.k === 'dot') {
+          p.vz -= 9 * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt);
+          const q = this.P(p.x, p.y, p.z);
+          ctx.globalAlpha = 1 - u;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1.2, p.size * q.s), 0, PI * 2); ctx.fill();
+        } else if (p.k === 'star') {
+          const q = this.P(p.x, p.y, p.z);
+          const r = p.size * q.s * (0.5 + u * 1.1);
+          ctx.globalAlpha = 1 - u * u;
+          ctx.fillStyle = p.color; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, 0.04 * q.s);
+          ctx.beginPath();
+          for (let j = 0; j < 16; j++) {
+            const a = j * PI / 8 + 0.3, rr = j % 2 ? r * 0.5 : r;
+            const X = q.x + Math.cos(a) * rr, Y = q.y + Math.sin(a) * rr;
+            if (j === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    drawNet() {
+      const ctx = this.ctx;
+      const NW = C.NET_HALF_W;
+      const n = 24;
+      const top = [], bot = [];
+      for (let i = 0; i <= n; i++) {
+        const x = -NW + (2 * NW * i) / n;
+        const wob = this.netShake > 0 ? Math.sin(this.t * 60 + i) * 0.05 * this.netShake : 0;
+        top.push(this.P(x, 0, MG.netHeightAt(x) + wob));
+        bot.push(this.P(x, 0, 0));
+      }
+      ctx.beginPath();
+      ctx.moveTo(bot[0].x, bot[0].y);
+      for (let i = 0; i <= n; i++) ctx.lineTo(top[i].x, top[i].y);
+      ctx.lineTo(bot[n].x, bot[n].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(59,42,74,0.3)';
+      ctx.fill();
+      // 그물
+      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 1; i < n; i++) { ctx.moveTo(bot[i].x, bot[i].y); ctx.lineTo(top[i].x, top[i].y); }
+      for (let k = 1; k < 4; k++) {
+        const f = k / 4;
+        for (let i = 0; i <= n; i++) {
+          const X = bot[i].x + (top[i].x - bot[i].x) * f, Y = bot[i].y + (top[i].y - bot[i].y) * f;
+          if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+      }
+      ctx.stroke();
+      // 흰 띠
+      const s = top[n >> 1].s;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) { if (i === 0) ctx.moveTo(top[i].x, top[i].y); else ctx.lineTo(top[i].x, top[i].y); }
+      ctx.strokeStyle = INK; ctx.lineWidth = Math.max(4, 0.16 * s); ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2.2, 0.1 * s); ctx.stroke();
+      // 기둥
+      for (let side = 0; side <= n; side += n) {
+        const a = bot[side], bb = this.P(side === 0 ? -NW : NW, 0, C.NET_POST_H + 0.08);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(bb.x, bb.y);
+        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(5, 0.2 * s); ctx.stroke();
+        ctx.strokeStyle = '#FFE45C'; ctx.lineWidth = Math.max(2.5, 0.11 * s); ctx.stroke();
+      }
+    }
+
+    drawBall(match, dt) {
+      const ctx = this.ctx;
+      const b = match.ball;
+      const col = (MG.SHOTS[b.shot] || MG.SHOTS.flat).color;
+      const speed = Math.hypot(b.vx, b.vy, b.vz);
+      // 궤적
+      const tr = this.trail;
+      if (match.state === 'rally' && speed > 5) tr.push({ x: b.x, y: b.y, z: b.z });
+      else if (tr.length) tr.shift();
+      while (tr.length > 9) tr.shift();
+      for (let i = 0; i < tr.length; i++) {
+        const q = this.P(tr[i].x, tr[i].y, tr[i].z + 0.1);
+        const u = (i + 1) / (tr.length + 1);
+        ctx.globalAlpha = u * 0.42;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, 0.1 * q.s * (0.4 + u * 0.6)), 0, PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      const p = this.P(b.x, b.y, b.z + 0.1);
+      const r = Math.max(3.4, 0.115 * p.s);
+      // 서브 타이밍 링
+      if (match.state === 'toss') {
+        const q = match.serveQuality();
+        const off = Math.abs(match.tossT - C.TOSS_IDEAL);
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 3 + off * p.s * 1.5, 0, PI * 2);
+        ctx.strokeStyle = q > 0.8 ? '#7CFF9B' : '#FFFFFF';
+        ctx.lineWidth = q > 0.8 ? 4 : 2.5; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, PI * 2);
+      ctx.fillStyle = '#E6FF4D'; ctx.fill();
+      ctx.lineWidth = Math.max(1.5, r * 0.28); ctx.strokeStyle = INK; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x - r * 0.9, p.y, r * 0.95, -0.7, 0.7);
+      ctx.lineWidth = Math.max(1, r * 0.16); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
+    }
+
+    drawPlayer(match, p, view) {
+      const ctx = this.ctx;
+      const q = this.P(p.x, p.y, 0);
+      const s = q.s * 1.12;
+      // 차지 게이지(발밑 링)
+      if (p.charging && p.charge > 0.02) {
+        const col = p.idx === 0 && p.shotType ? MG.SHOTS[p.shotType].color : '#FFFFFF';
+        const full = p.charge >= 1;
+        ctx.globalAlpha = 0.5;
+        this.groundEllipse(p.x, p.y, 0.78, null, '#FFFFFF', Math.max(3, 0.1 * q.s));
+        ctx.globalAlpha = 1;
+        const pr = this.P(p.x, p.y, 0), pq = this.P(p.x, p.y + 0.78, 0);
+        ctx.beginPath();
+        ctx.ellipse(pr.x, pr.y, 0.78 * pr.s, Math.max(1, Math.abs(pr.y - pq.y)), 0, -PI / 2, -PI / 2 + PI * 2 * p.charge);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(4, (full ? 0.17 + Math.sin(this.t * 30) * 0.03 : 0.13) * q.s);
+        ctx.lineCap = 'round'; ctx.stroke();
+      }
+      const isServer = match.score.server === p.idx;
+      MG.drawChar(ctx, q.x, q.y, s, p.char, {
+        view: p.idx === 0 ? 'back' : 'front',
+        outfit: MG.OUTFITS[p.idx],
+        t: this.t + p.idx * 1.7,
+        moving: p.moving, runPhase: p.runPhase,
+        charging: p.charging, charge: p.charging ? p.charge : 0,
+        swingT: p.swingT, swingKind: p.swingKind,
+        emote: p.emote,
+        tossing: isServer && match.state === 'toss',
+      });
+      // "나" 표시
+      if (view.showMe && p.idx === 0 && match.state === 'intro') {
+        ctx.font = `${Math.max(13, 0.5 * q.s)}px "Jua", sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = '#FFFFFF';
+        const ty = q.y - 2.25 * s;
+        ctx.strokeText('나', q.x, ty); ctx.fillText('나', q.x, ty);
+      }
+    }
+  }
+
+  MG.Renderer = Renderer;
+})(typeof window !== 'undefined' ? window : globalThis);

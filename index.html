@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>몽글 테니스 챔피언십</title>
+<meta name="claude:search" content="몽글 테니스 챔피언십은 귀여운 동물 캐릭터로 즐기는 테니스 게임입니다. 선수 뒤에서 코트를 내려다보는 시점으로 탑스핀, 플랫, 슬라이스, 로브, 드롭샷을 힘을 모아 치고, 컴퓨터와의 대전이나 8강 토너먼트, 방 코드로 친구와 겨루는 온라인 대전을 할 수 있습니다. 파스텔 색의 만화풍 경기장과 스티커 같은 메뉴 화면으로 되어 있습니다. cartoon tennis game, arcade sports game.">
+<meta name="theme-color" content="#7CCBFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&amp;family=Jua&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv" aria-label="테니스 코트"></canvas>
+
+  <!-- 경기 중 화면 -->
+  <div id="hud" hidden>
+    <div id="board" aria-live="polite"></div>
+    <div id="stake" hidden></div>
+    <div id="hud-btns">
+      <span id="ping" hidden></span>
+      <button type="button" class="icon-btn" id="btn-sound" aria-label="소리 켜기/끄기"></button>
+      <button type="button" class="icon-btn" id="btn-pause" aria-label="일시정지">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"></rect><rect x="14" y="4" width="5" height="16" rx="1.5"></rect></svg>
+      </button>
+    </div>
+    <div id="callout" hidden><div id="callout-main"></div><div id="callout-sub"></div></div>
+    <div id="hint" hidden></div>
+    <div id="keys" hidden>
+      <span><kbd>방향키</kbd> 이동·조준</span>
+      <span><kbd>Z</kbd> 탑스핀</span><span><kbd>X</kbd> 플랫</span><span><kbd>C</kbd> 슬라이스</span><span><kbd>V</kbd> 로브</span><span><kbd>B</kbd> 드롭</span>
+    </div>
+  </div>
+
+  <div id="touch" hidden>
+    <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
+    <div id="shots">
+      <button type="button" class="shot s-lob" data-shot="lob">로브</button>
+      <button type="button" class="shot s-drop" data-shot="drop">드롭</button>
+      <button type="button" class="shot s-slice" data-shot="slice">슬라이스</button>
+      <button type="button" class="shot s-flat" data-shot="flat">플랫</button>
+      <button type="button" class="shot s-topspin" data-shot="topspin">탑스핀</button>
+    </div>
+  </div>
+
+  <!-- 메뉴 화면 -->
+  <main id="screens">
+    <section class="screen" id="s-title">
+      <div class="title-wrap">
+        <h1 class="logo">
+          <span class="logo-top">몽글 테니스</span>
+          <span class="logo-ribbon">챔피언십</span>
+        </h1>
+        <nav class="menu" aria-label="게임 모드">
+          <button type="button" class="btn big" data-go="ai"><b>AI 대전</b><small>컴퓨터와 한 판</small></button>
+          <button type="button" class="btn big" data-go="tour"><b>토너먼트</b><small>8강부터 우승까지</small></button>
+          <button type="button" class="btn big" data-go="online"><b>온라인 대전</b><small>방 코드로 친구와</small></button>
+          <button type="button" class="btn big alt" data-go="help"><b>조작법</b><small>샷 5가지와 서브</small></button>
+        </nav>
+        <div class="title-foot">
+          <button type="button" class="chip" id="opt-sound" aria-pressed="true">효과음</button>
+          <button type="button" class="chip" id="opt-voice" aria-pressed="true">심판 음성</button>
+          <span class="trophies" id="trophies" hidden></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-setup" hidden>
+      <div class="panel">
+        <header class="panel-head">
+          <button type="button" class="btn small ghost" data-back>뒤로</button>
+          <h2 id="setup-title">AI 대전</h2>
+        </header>
+        <div class="panel-body" id="setup-body"></div>
+        <footer class="panel-foot">
+          <button type="button" class="btn primary wide" id="setup-go">경기 시작</button>
+        </footer>
+      </div>
+    </section>
+
+    <section class="screen" id="s-online" hidden>
+      <div class="panel narrow">
+        <header class="panel-head">
+          <button type="button" class="btn small ghost" data-back>뒤로</button>
+          <h2>온라인 대전</h2>
+        </header>
+        <div class="panel-body">
+          <p class="lead">한 사람이 방을 만들고, 다른 사람이 방 코드를 입력하면 각자 기기에서 맞붙어요.</p>
+          <div class="choice">
+            <button type="button" class="btn big" data-go="host"><b>방 만들기</b><small>코드를 친구에게 알려주기</small></button>
+            <button type="button" class="btn big" data-go="join"><b>코드로 참가</b><small>친구가 알려준 코드 입력</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-lobby" hidden>
+      <div class="panel narrow center">
+        <h2 id="lobby-title">방을 만드는 중</h2>
+        <div id="lobby-code" class="code" hidden></div>
+        <p id="lobby-text" class="lead"></p>
+        <div class="row-btns" id="lobby-share" hidden>
+          <button type="button" class="btn small" id="lobby-copy">코드 복사</button>
+          <button type="button" class="btn small" id="lobby-link">초대 링크 복사</button>
+        </div>
+        <div class="dots" id="lobby-dots"><i></i><i></i><i></i></div>
+        <button type="button" class="btn ghost" id="lobby-cancel">취소</button>
+      </div>
+    </section>
+
+    <section class="screen" id="s-bracket" hidden>
+      <div class="panel">
+        <header class="panel-head">
+          <button type="button" class="btn small ghost" id="bracket-quit">그만두기</button>
+          <h2 id="bracket-title">토너먼트</h2>
+        </header>
+        <div class="panel-body">
+          <div id="bracket-banner" class="banner" hidden></div>
+          <div id="bracket"></div>
+        </div>
+        <footer class="panel-foot">
+          <button type="button" class="btn primary wide" id="bracket-go">경기 시작</button>
+        </footer>
+      </div>
+    </section>
+
+    <section class="screen" id="s-result" hidden>
+      <div class="panel narrow center">
+        <h2 id="result-title" class="result-title">승리!</h2>
+        <div id="result-score" class="result-score"></div>
+        <div id="result-faces" class="result-faces"></div>
+        <table id="result-stats" class="stats"></table>
+        <p id="result-note" class="lead"></p>
+        <div class="row-btns">
+          <button type="button" class="btn primary" id="result-again">다시 하기</button>
+          <button type="button" class="btn ghost" id="result-menu">메뉴로</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" id="m-pause" hidden>
+    <div class="panel narrow center">
+      <h2>잠깐 쉬는 중</h2>
+      <p class="lead" id="pause-note"></p>
+      <div class="col-btns">
+        <button type="button" class="btn primary" id="pause-resume">계속하기</button>
+        <button type="button" class="btn" id="pause-help">조작법</button>
+        <button type="button" class="btn ghost" id="pause-quit">그만두기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="m-help" hidden>
+    <div class="panel">
+      <header class="panel-head">
+        <button type="button" class="btn small ghost" id="help-close">닫기</button>
+        <h2>조작법</h2>
+      </header>
+      <div class="panel-body help">
+        <h3>움직이기와 조준</h3>
+        <p><b>키보드</b> 방향키 또는 WASD · <b>터치</b> 화면 왼쪽을 누른 채 끌기</p>
+        <p>샷 버튼을 누르고 있는 동안에는 같은 방향 입력이 <b>공을 보낼 코스</b>가 됩니다. 좌우로 코너를, 위아래로 길이를 정해요.</p>
+
+        <h3>샷 5가지</h3>
+        <ul class="shotlist">
+          <li><i class="dot s-topspin"></i><b>탑스핀</b><kbd>Z</kbd><kbd>J</kbd><span>안정적으로 휘어 떨어지고 높게 튀어요. 기본 샷.</span></li>
+          <li><i class="dot s-flat"></i><b>플랫</b><kbd>X</kbd><kbd>K</kbd><span>가장 빠르지만 네트와 라인을 벗어나기 쉬워요. 높은 공에는 스매시.</span></li>
+          <li><i class="dot s-slice"></i><b>슬라이스</b><kbd>C</kbd><kbd>L</kbd><span>낮게 깔리는 느린 공. 몰렸을 때 버티기 좋아요.</span></li>
+          <li><i class="dot s-lob"></i><b>로브</b><kbd>V</kbd><kbd>I</kbd><span>높이 띄워 네트 앞 상대의 머리 위로 넘겨요.</span></li>
+          <li><i class="dot s-drop"></i><b>드롭샷</b><kbd>B</kbd><kbd>O</kbd><span>네트 바로 뒤에 톡 떨어뜨려요. 상대가 멀리 있을 때.</span></li>
+        </ul>
+
+        <h3>힘 모으기</h3>
+        <p>버튼을 <b>미리 누르고 있으면</b> 발밑 링이 차오르며 힘이 모이고, 공이 오면 알아서 스윙합니다. 가득 모으면 빠르지만 그만큼 빗나가기 쉬워요. 공이 닿는 거리에 있을 때 버튼을 떼면 그 순간 바로 칩니다.</p>
+        <p>뛰면서 치거나 팔을 뻗어 겨우 받으면 공이 약하고 부정확해져요. 먼저 자리를 잡으세요. 흰 원이 공이 떨어질 자리입니다.</p>
+
+        <h3>서브</h3>
+        <p>아무 샷 버튼이나 눌러 공을 띄우고, <b>공이 가장 높이 올랐을 때</b> 한 번 더 누르세요. 링이 초록색일 때가 가장 좋은 타이밍입니다. 두 번째로 누른 버튼이 서브 종류(플랫은 빠르게, 탑스핀은 안전하게)를, 좌우 방향이 코스를 정해요.</p>
+
+        <h3>규칙</h3>
+        <p>정식 테니스 규칙입니다. 15 → 30 → 40 → 게임, 40 대 40은 듀스. 서브는 대각선 서비스 박스에 넣어야 하고 두 번 실패하면 더블 폴트로 실점해요.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="m-msg" hidden>
+    <div class="panel narrow center">
+      <h2 id="msg-title">알림</h2>
+      <p class="lead" id="msg-text"></p>
+      <button type="button" class="btn primary" id="msg-ok">확인</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/vendor/peerjs.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
