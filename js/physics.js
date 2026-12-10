@@ -126,7 +126,8 @@
     return null;
   };
 
-  // 궤적 샘플링 (AI 예측용). 1/60초 간격으로 두 번째 바운드까지.
+  // 궤적 샘플링 (AI 예측용). 1/60초 간격으로, 두 번째 바운드나 담장에 닿기 전까지(그 뒤의 공은 칠 수 없다).
+  // 돌려주는 배열에 wall(담장에 닿아 끝났는가), cord(네트를 스쳤는가)를 함께 적는다.
   MG.tracePath = function (b, surf, maxT) {
     const c = MG.copyBall(b);
     const ev = [];
@@ -134,19 +135,55 @@
     const pts = [];
     const n = Math.floor((maxT || 4) / dt);
     let net = false;
+    pts.wall = false;
     for (let i = 0; i < n; i++) {
       MG.stepBall(c, dt, surf, ev);
-      let bounced = false;
+      let bounced = false, wall = false;
       for (let k = 0; k < ev.length; k++) {
         if (ev[k].type === 'bounce') bounced = true;
-        if (ev[k].type === 'net') net = true;
+        else if (ev[k].type === 'net') net = true;
+        else if (ev[k].type === 'wall') wall = true;
       }
       ev.length = 0;
       if (i % 2 === 1 || bounced) {
         pts.push({ t: (i + 1) * dt, x: c.x, y: c.y, z: c.z, vz: c.vz, nb: c.bounces, bounced, net });
       }
+      if (wall) { pts.wall = true; break; }
       if (c.bounces >= 2) break;
     }
+    pts.cord = c.touchedNet;
     return pts;
+  };
+
+  // 코트의 선(바닥 좌표의 사각형 [x0, y0, x1, y1]). 판정과 똑같이 맞춘 정밀한 선이다:
+  // 공 자국(반지름 MARK_R)이 선에 조금이라도 닿으면 인, 곧 선의 바깥 가장자리는 경계에서 LINE_TOL - MARK_R 만큼 밖에 있다.
+  MG.courtLines = function (halfW) {
+    const o = C.LINE_TOL - C.MARK_R;
+    const HL = C.HALF_L, SV = C.SERVICE, SW = C.HALF_W;
+    const L = [];
+    for (let s = -1; s <= 1; s += 2) {
+      const band = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
+      let q = band(halfW - 0.05, halfW + o);
+      L.push([q[0], -HL - o, q[1], HL + o]);                // 사이드라인
+      if (halfW > SW + 0.01) { q = band(SW - 0.05, SW + o); L.push([q[0], -HL - o, q[1], HL + o]); } // 복식 코트의 단식 사이드라인
+      q = band(HL - 0.08, HL + o);
+      L.push([-halfW - o, q[0], halfW + o, q[1]]);          // 베이스라인
+      q = band(SV - 0.03, SV + o);
+      L.push([-SW - o, q[0], SW + o, q[1]]);                // 서비스 라인
+      q = band(HL - 0.3, HL);
+      L.push([-o, q[0], o, q[1]]);                          // 센터 마크
+    }
+    L.push([-o, -SV - o, o, SV + o]);                       // 센터 서비스 라인
+    return L;
+  };
+
+  // 공 자국이 어느 선에든 닿았는가(분필 가루 효과용)
+  MG.onLine = function (x, y, halfW) {
+    const r = C.MARK_R, L = MG.courtLines(halfW);
+    for (let i = 0; i < L.length; i++) {
+      const q = L[i];
+      if (x + r >= q[0] && x - r <= q[2] && y + r >= q[1] && y - r <= q[3]) return true;
+    }
+    return false;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

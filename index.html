@@ -35,6 +35,17 @@
       </div>
     </div>
     <div id="callout" hidden><div id="callout-main"></div><div id="callout-sub"></div></div>
+    <div id="hawk" hidden aria-live="polite">
+      <div class="hawk-head"><i></i><span>비디오 판독</span></div>
+      <canvas id="hawk-cv" aria-label="공이 떨어진 자리를 확대한 화면"></canvas>
+      <div class="hawk-foot">
+        <div id="hawk-wait">판독 중<span class="dots"><i></i><i></i><i></i></span></div>
+        <div id="hawk-result" hidden>
+          <div class="hawk-line"><b id="hawk-call"></b><span id="hawk-mm"></span></div>
+          <div id="hawk-sub"></div>
+        </div>
+      </div>
+    </div>
     <div id="hint" hidden></div>
     <div id="keys" hidden>
       <span><kbd>방향키</kbd> 이동 · 샷 누르는 동안은 조준</span>
@@ -219,6 +230,8 @@
 
         <h3>규칙</h3>
         <p>정식 테니스 규칙입니다. 15 → 30 → 40 → 게임, 40 대 40은 듀스. 서브는 대각선 서비스 박스에 넣어야 하고 두 번 실패하면 더블 폴트로 실점해요.</p>
+        <p>공은 <b>담장에 닿기 전에</b> 쳐야 해요. 코트에 한 번 떨어진 공이 담장에 닿으면 받지 못한 것으로 보고 상대가 득점합니다.</p>
+        <p>공이 라인에 조금이라도 걸치면 인입니다. 아슬아슬한 공은 <b>비디오 판독</b> 화면이 몇 mm 차이인지 보여 줘요. 상대가 도저히 닿을 수 없는 위너가 나오면 그 순간이 <b>느린 화면</b>으로 지나갑니다.</p>
 
         <h3>복식</h3>
         <p>두 명씩 팀을 이뤄 <b>양옆으로 넓어진 코트</b>를 씁니다. 서브는 네 선수가 한 게임씩 돌아가며 넣고, 서브는 <b>정해진 리시버만</b> 받을 수 있어요. 그다음부터는 우리 팀 누구든 가까운 사람이 치면 됩니다. 파트너가 서브할 때는 네트 앞에서 발리를 노려 보세요.</p>
@@ -247,6 +260,7 @@
 <script src="js/game.js"></script>
 <script src="js/chars.js"></script>
 <script src="js/render.js"></script>
+<script src="js/hawk.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/net.js"></script>

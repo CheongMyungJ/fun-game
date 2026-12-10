@@ -225,6 +225,8 @@
           }
           if (fb.net || yy <= 0) return { leave: true };
           if (out && Math.random() < a.leaveOut) return { leave: true };
+        } else if (path.wall && Math.random() < a.leaveOut) {
+          return { leave: true }; // 바운드 없이 담장까지 날아가는 공
         }
       }
 

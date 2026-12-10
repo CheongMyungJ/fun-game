@@ -13,6 +13,18 @@
   const ASSIST_SPEED = 0.55; // 조준 중 자동으로 자리를 잡을 때의 속도(최고 속도 대비)
   const r3 = v => Math.round(v * 1000) / 1000;
 
+  // 한 방향으로 d 만큼 가는 데 걸리는 시간(선수 이동과 같은 가속 규칙: 출발·가속 15, 역동작 제동 28)
+  function runTime(d, v0, vmax) {
+    if (d <= 1e-6) return 0;
+    if (vmax <= 1e-6) return 1e9;
+    let t = 0;
+    if (v0 < 0) { t = -v0 / 28; d += v0 * v0 / 56; v0 = 0; }
+    v0 = Math.min(v0, vmax);
+    const ta = (vmax - v0) / 15, da = (v0 + vmax) * 0.5 * ta;
+    if (d <= da) return t + (Math.sqrt(v0 * v0 + 30 * d) - v0) / 15;
+    return t + ta + (d - da) / vmax;
+  }
+
   function mkPlayer(idx, char, ctrl) {
     const team = idx & 1;
     const sg = team === 0 ? -1 : 1;
@@ -40,7 +52,8 @@
 
   class Match {
     /* o: { chars:[...2|4], ctrl:['human'|'ai'|'remote', ...], names, surface, format,
-            firstServer(팀), aiLevel:[...], online, host, vslot, humanRemote:[...], send } */
+            firstServer(팀), aiLevel:[...], online, host, vslot, humanRemote:[...], send,
+            review(아슬아슬한 판정을 비디오 판독으로 보여 줄지, 기본 켬) } */
     constructor(o) {
       const n = o.chars.length;
       this.doubles = n === 4;
@@ -66,6 +79,10 @@
       this.rally = 0;
       this.maxRally = 0;
       this.pointDur = 2.3;
+      this.holdDur = 1.4;  // 폴트·렛 뒤 다음 서브까지
+      this.review = o.review !== false;
+      this.clean = null;   // 받을 수 없는 위너가 나왔을 때: { t(첫 바운드 시각), x, y, kind }
+      this.cheerW = -1; this.cheerAt = 0; // 판독이 있으면 결과가 나온 뒤에 기뻐한다
       this.pending = null; // 방장: 멀리 있는 선수의 타구 소식을 잠깐 기다리는 판정
       this.events = [];
       this.ballEv = [];
@@ -157,7 +174,7 @@
       if (this.pending && this.time >= this.pending.t) {
         const pd = this.pending;
         this.pending = null;
-        if (this.state === 'rally' && this.rally === pd.rally) this.endPoint(pd.w, pd.reason);
+        if (this.state === 'rally' && this.rally === pd.rally) this.endPoint(pd.w, pd.reason, pd.hk);
       }
 
       switch (this.state) {
@@ -165,6 +182,7 @@
           if (this.stateT >= 1.7) { this.state = 'serve'; this.stateT = 0; this.emit('serveSetup', { server: this.srv, num: this.score.serveNum }); }
           break;
         case 'point':
+          if (this.cheerW >= 0 && this.stateT >= this.cheerAt) this.celebrate();
           if (this.stateT >= this.pointDur) {
             if (this.score.winner >= 0) { this.state = 'over'; this.stateT = 0; this.emit('matchOver', { winner: this.score.winner }); }
             else this.setupServe();
@@ -172,7 +190,7 @@
           break;
         case 'fault':
         case 'let':
-          if (this.stateT >= 1.4) this.setupServe();
+          if (this.stateT >= this.holdDur) this.setupServe();
           break;
       }
 
@@ -464,7 +482,16 @@
       b.spinA = s.spinA; b.shot = s.shot; b.isServe = !!s.isServe; b.boxSign = s.boxSign;
       b.bounces = 0; b.rolling = false; b.touchedNet = false; b.dead = false;
       b.lastHitter = idx; b.lastTeam = idx & 1; b.hitId++; b.visible = true;
+      b.mark = null; b.smash = !!meta.smash;
       this.pending = null;
+      // 받을 수 없는 타구인지는 친 기기에서 한 번만 따지고, 다른 기기에는 타구 소식에 실어 보낸다
+      if (!remote) meta.cw = this.cleanShot(p);
+      const cw = meta.cw === 1 || meta.cw === 2 ? meta.cw : 0;
+      this.clean = null;
+      if (cw) {
+        const pb = MG.predictBounce(b, this.surf);
+        if (pb) this.clean = { t: this.time + pb.t, x: pb.x, y: pb.y, kind: cw };
+      }
       p.swingT = 0; p.swingKind = meta.kind; p.swingHit = true;
       p.recover = 0.26; p.charging = false; p.charge = 0; p.buffer = 0;
       if (this.state !== 'rally') { this.state = 'rally'; this.stateT = 0; }
@@ -472,7 +499,7 @@
       this.emit('hit', {
         p: idx, shot: s.shot, smash: !!meta.smash, volley: !!meta.volley, serve: !!s.isServe,
         charge: meta.charge || 0, q: meta.q || 0, x: s.x, y: s.y, z: s.z,
-        speed: Math.hypot(s.vx, s.vy, s.vz),
+        speed: Math.hypot(s.vx, s.vy, s.vz), clean: this.clean ? this.clean.kind : 0,
       });
       if (this.online && !remote) {
         const F = this.flip ? -1 : 1;
@@ -507,8 +534,10 @@
       const b = this.ball;
       b.visible = true; b.vx = b.vy = b.vz = 0; b.bounces = 0; b.rolling = false;
       b.lastHitter = -1; b.lastTeam = -1; b.dead = false; b.isServe = false; b.touchedNet = false; b.spinA = 0;
+      b.mark = null;
       this.rally = 0;
       this.pending = null;
+      this.clean = null;
     }
 
     setupServe() {
@@ -557,7 +586,102 @@
       return true;
     }
 
+    // ───────── 받을 수 없는 타구 ─────────
+    // 방금 친 공을 상대가 아무도 받을 수 없으면 1(네트 앞 상대를 지나치는 패싱샷이면 2)을 돌려준다.
+    // 친 순간 상대의 위치·속도·최고 속도로 따져서, 가장 빨리 움직여도 닿지 않을 때만 인정한다.
+    cleanShot(p) {
+      const b = this.ball;
+      const path = MG.tracePath(b, this.surf, 5);
+      let fb = null;
+      for (let i = 0; i < path.length; i++) if (path[i].bounced) { fb = path[i]; break; }
+      if (!fb) return 0;
+      const yy = fb.y * p.fwd;
+      if (yy <= 0 || this.lineExcess(fb.x, yy) > C.LINE_TOL) return 0; // 코트에 들어가는 공이어야 한다
+      if (b.isServe && path.cord) return 0;                            // 네트를 스친 서브는 렛
+      let passing = false;
+      for (const q of this.players) {
+        if (q.team === p.team || (b.isServe && q.idx !== this.rcv)) continue;
+        if (this.canReach(q, path)) return 0;
+        if (Math.abs(q.y) < 6 && Math.abs(fb.y) > Math.abs(q.y) + 1) passing = true;
+      }
+      return passing && !b.isServe ? 2 : 1;
+    }
+
+    // 선수 q 가 궤적 위의 어느 한 점에라도 제때 닿을 수 있는가
+    canReach(q, path) {
+      const b = this.ball;
+      const vmax = q.maxSpeed * q.speedMul;
+      // 움직이기 시작할 때까지의 시간: 컴퓨터는 반응이 조금 늦고, 다른 기기의 선수는 지연만큼 이미 더 움직였을 수 있다
+      // (방장이 보는 손님은 왕복 지연만큼, 손님이 보는 다른 선수는 방장을 거쳐 오므로 그 두 배만큼 여유를 준다)
+      const head = q.ai ? Math.min(q.ai.react * 0.75, 0.22)
+        : q.ctrl === 'remote' ? -clamp((this.authority ? 1 : 2) * q.lag, 0.08, 0.5) : 0.08;
+      const yF = C.HALF_L + 4.2;
+      for (let i = 0; i < path.length; i++) {
+        const pt = path[i];
+        if (pt.nb >= 2) break;
+        if (pt.y * q.sg <= 0 || pt.z > C.SMASH_REACH_Z) continue;
+        if (b.isServe && pt.nb === 0) continue;
+        const dx = pt.x - q.x, ry = (pt.y - q.y) * q.fwd;
+        const mx = Math.sign(dx) * Math.max(0, Math.abs(dx) - C.REACH_X);
+        const my = (ry > C.REACH_FRONT ? ry - C.REACH_FRONT : ry < -C.REACH_BACK ? ry + C.REACH_BACK : 0) * q.fwd;
+        if (Math.abs(q.x + mx) > this.xLimit) continue; // 선수가 갈 수 없는 자리
+        const ay = (q.y + my) * q.sg;
+        if (ay < 0.7 || ay > yF) continue;
+        const d = Math.hypot(mx, my);
+        let t = 0;
+        if (d > 1e-6) {
+          t = head + Math.max(
+            runTime(Math.abs(mx), q.vx * Math.sign(mx), vmax * Math.abs(mx) / d),
+            runTime(Math.abs(my), q.vy * Math.sign(my), vmax * Math.abs(my) / d));
+        }
+        if (t <= pt.t + 0.03) return true;
+      }
+      return false;
+    }
+
+    // 받을 수 없는 위너가 떨어지는 앞뒤로 시간이 느리게 흐른다(0 = 보통, 1 = 가장 느림).
+    // 공의 진행에만 달려 있어서 모든 기기가 같은 장면을 같은 길이로 본다.
+    slowAmt() {
+      const c = this.clean;
+      if (!c) return 0;
+      const u = this.time - c.t;
+      if (u <= -0.34 || u >= 0.36) return 0;
+      const k = u < -0.18 ? (u + 0.34) / 0.16 : u > 0.12 ? (0.36 - u) / 0.24 : 1;
+      return k * k * (3 - 2 * k);
+    }
+
+    timeScale() {
+      return 1 - 0.74 * this.slowAmt();
+    }
+
     // ───────── 판정 ─────────
+    // 첫 바운드가 경계를 얼마나 벗어났는가(음수면 안쪽). yy 는 네트에서 건너편 쪽으로 잰 거리.
+    lineExcess(x, yy) {
+      const b = this.ball;
+      if (b.isServe) {
+        const bx = x * b.boxSign;
+        return Math.max(yy - C.SERVICE, bx - C.HALF_W, -bx);
+      }
+      return Math.max(yy - C.HALF_L, Math.abs(x) - this.halfW);
+    }
+
+    // 아슬아슬하게 떨어진 공의 자국: 위치, 날아온 방향(d), 가장 가까운 경계의 바깥 방향(n), 인/아웃과 그 차이(mm)
+    makeMark(e, ex, inb, fwd) {
+      const b = this.ball;
+      const v = Math.hypot(b.vx, b.vy) || 1;
+      let nx = 0, ny = fwd;
+      if (b.isServe) {
+        const bx = e.x * b.boxSign;
+        if (bx - C.HALF_W >= ex - 1e-9) { nx = b.boxSign; ny = 0; }
+        else if (-bx >= ex - 1e-9) { nx = -b.boxSign; ny = 0; }
+      } else if (Math.abs(e.x) - this.halfW >= ex - 1e-9) { nx = Math.sign(e.x) || 1; ny = 0; }
+      return {
+        x: e.x, y: e.y, dx: b.vx / v, dy: b.vy / v, nx, ny, in: inb,
+        mm: Math.max(1, Math.round(Math.abs(ex - C.LINE_TOL) * 1000)),
+        bx: b.isServe ? b.boxSign : 0, // 서브라면 넣어야 하는 박스가 어느 쪽인지
+      };
+    }
+
     handleBallEvents() {
       const b = this.ball;
       const evs = this.ballEv;
@@ -571,13 +695,10 @@
         let w = -1, reason = null, fault = null, isLet = false;
         if (e.type === 'bounce' && e.n === 1) {
           const yy = e.y * hp.fwd;
-          let inb;
-          if (b.isServe) {
-            const bx = e.x * b.boxSign;
-            inb = yy > 0 && yy <= C.SERVICE + tol && bx >= -tol && bx <= C.HALF_W + tol;
-          } else {
-            inb = yy > 0 && yy <= C.HALF_L + tol && Math.abs(e.x) <= this.halfW + tol;
-          }
+          const ex = this.lineExcess(e.x, yy);
+          const inb = yy > 0 && ex <= tol;
+          // 라인 근처에 떨어진 공은 자국을 남겨 두었다가, 그 공으로 포인트가 끝나면 판독 화면으로 보여 준다
+          b.mark = yy > 0 && Math.abs(ex - tol) <= C.HAWK_NEAR ? this.makeMark(e, ex, inb, hp.fwd) : null;
           if (!inb) {
             b.dead = true; // 이미 벗어난 공은 더 칠 수 없다
             const why = yy <= 0 ? 'net' : 'out';
@@ -587,18 +708,21 @@
           }
         } else if (e.type === 'bounce' && e.n === 2) {
           w = ht; reason = b.isServe ? 'ace' : 'winner';
-        } else if (e.type === 'wall' && b.bounces === 0) {
+        } else if (e.type === 'wall' && !b.dead) {
+          // 담장에 닿은 공은 끝난 공이다: 바운드 전이면 아웃, 코트에 한 번 떨어진 뒤면 받지 못한 것
           b.dead = true;
-          if (b.isServe) fault = 'out'; else { w = 1 - ht; reason = 'out'; }
+          if (b.bounces === 0) { if (b.isServe) fault = 'out'; else { w = 1 - ht; reason = 'out'; } }
+          else { w = ht; reason = b.isServe ? 'ace' : 'winner'; }
         }
         if (!this.authority || this.pending) continue;
-        if (fault) this.fault(fault);
+        const hk = this.review && !isLet && b.mark ? b.mark : null;
+        if (fault) this.fault(fault, false, fault === 'out' ? hk : null);
         else if (isLet) this.callLet();
         else if (w >= 0) {
           // 받는 쪽에 다른 기기의 사람이 있으면, 그 사람이 먼저 친 소식이 오는 중일 수 있어 잠깐 기다린다
           const g = this.graceFor(1 - ht, b.isServe);
-          if (g > 0) this.pending = { t: this.time + g, rally: this.rally, w, reason };
-          else this.endPoint(w, reason);
+          if (g > 0) this.pending = { t: this.time + g, rally: this.rally, w, reason, hk };
+          else this.endPoint(w, reason, hk);
         }
       }
       evs.length = 0;
@@ -615,7 +739,7 @@
       return g;
     }
 
-    endPoint(w, reason) {
+    endPoint(w, reason, hk) {
       const st = this.stats;
       const evs = this.score.award(w);
       st[w].points++;
@@ -627,9 +751,26 @@
       if (this.online) {
         const m = this.snapshot();
         m.t = 'pt'; m.w = w ^ this.flip; m.reason = reason;
+        if (hk) m.hk = this.hkOut(hk);
         this.send(m);
       }
-      this.finishPoint(w, reason, evs);
+      this.finishPoint(w, reason, evs, hk);
+    }
+
+    // 판독 자국을 공통 좌표로 바꿔 보내고, 받은 것은 이 화면의 좌표로 되돌린다
+    hkOut(k) {
+      const F = this.flip ? -1 : 1;
+      return [r3(F * k.x), r3(F * k.y), r3(F * k.dx), r3(F * k.dy), F * k.nx, F * k.ny, k.in ? 1 : 0, k.mm, F * k.bx];
+    }
+
+    hkIn(a) {
+      if (!Array.isArray(a) || a.length < 8) return null;
+      for (let i = 0; i < 8; i++) if (!Number.isFinite(a[i])) return null;
+      const F = this.flip ? -1 : 1;
+      return {
+        x: F * a[0], y: F * a[1], dx: F * a[2], dy: F * a[3], nx: F * Math.sign(a[4]), ny: F * Math.sign(a[5]),
+        in: !!a[6], mm: clamp(Math.round(a[7]), 1, 999), bx: F * (Math.sign(a[8]) || 0),
+      };
     }
 
     // 공통 좌표 기준의 점수 상태(득점 알림, 늦게 들어온 관전자 맞추기용)
@@ -644,33 +785,47 @@
       this.maxRally = m.mr | 0;
     }
 
-    finishPoint(w, reason, evs) {
+    finishPoint(w, reason, evs, hk) {
       this.state = 'point'; this.stateT = 0;
       this.pending = null;
       const big = evs.some(e => e.type === 'game' || e.type === 'set' || e.type === 'match');
-      this.pointDur = big ? 3.3 : 2.3;
-      for (const p of this.players) {
-        p.charging = false; p.charge = 0; p.buffer = 0;
-        p.emote = p.team === w ? 'joy' : 'sad';
-        p.emoteT = 1.9;
-      }
-      this.emit('point', { winner: w, reason, evs, rally: this.rally });
+      const wait = hk ? C.HAWK_T : 0; // 판독 화면이 나오는 동안은 결과를 모른다
+      this.pointDur = (big ? 3.3 : 2.3) + wait;
+      for (const p of this.players) { p.charging = false; p.charge = 0; p.buffer = 0; }
+      this.cheerW = w; this.cheerAt = wait;
+      if (!wait) this.celebrate();
+      const cl = this.clean && (reason === 'winner' || reason === 'ace') && w === this.ball.lastTeam ? this.clean.kind : 0;
+      this.emit('point', { winner: w, reason, evs, rally: this.rally, hk: hk || null, clean: cl, shot: this.ball.shot, smash: !!this.ball.smash });
     }
 
-    fault(reason, remote) {
+    celebrate() {
+      for (const p of this.players) {
+        p.emote = p.team === this.cheerW ? 'joy' : 'sad';
+        p.emoteT = 1.9;
+      }
+      this.cheerW = -1;
+    }
+
+    fault(reason, remote, hk) {
       const sc = this.score;
       if (sc.serveNum === 1) {
         sc.serveNum = 2;
         this.state = 'fault'; this.stateT = 0;
-        this.emit('fault', { reason, server: this.srv });
-        if (this.online && !remote) this.send({ t: 'fault', reason });
+        this.holdDur = 1.4 + (hk ? C.HAWK_T : 0);
+        this.emit('fault', { reason, server: this.srv, hk: hk || null });
+        if (this.online && !remote) {
+          const m = { t: 'fault', reason };
+          if (hk) m.hk = this.hkOut(hk);
+          this.send(m);
+        }
       } else if (!remote) {
-        this.endPoint(1 - sc.server, 'doublefault');
+        this.endPoint(1 - sc.server, 'doublefault', hk);
       }
     }
 
     callLet(remote) {
       this.state = 'let'; this.stateT = 0;
+      this.holdDur = 1.4;
       this.emit('let', {});
       if (this.online && !remote) this.send({ t: 'let' });
     }
@@ -734,12 +889,12 @@
           const w = m.w ^ this.flip;
           const evs = this.score.award(w);
           this.loadSnapshot(m);
-          this.finishPoint(w, m.reason, evs);
+          this.finishPoint(w, m.reason, evs, this.hkIn(m.hk));
           return true;
         }
         case 'fault':
           if (this.authority) return false;
-          this.fault(m.reason, true);
+          this.fault(m.reason, true, this.hkIn(m.hk));
           return true;
         case 'let':
           if (this.authority) return false;

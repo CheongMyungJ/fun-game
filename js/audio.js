@@ -105,6 +105,27 @@
       for (let i = 0; i < n; i++) this.noise(0.025, 0.07, 'bandpass', 1700 + Math.random() * 1500, 2, 0.1 + Math.random() * (big ? 1.8 : 1.0));
     },
     ooh() { this.noise(0.9, 0.1, 'bandpass', 500, 1.2, 0, 0.2); },
+    // 느린 화면이 시작될 때: 가라앉는 소리와 관중의 탄성
+    slowIn() {
+      this.tone(520, 0.55, 'sine', 0.14, 120);
+      this.noise(0.75, 0.12, 'lowpass', 480, 0.8, 0, 0.14);
+      this.ooh();
+    },
+    // 느린 화면 속에서 공이 코트에 꽂히는 소리
+    impact() {
+      this.tone(130, 0.34, 'sine', 0.5, 46);
+      this.noise(0.2, 0.28, 'lowpass', 320, 0.7);
+      this.tone(1568, 0.3, 'triangle', 0.07, null, 0.03);
+    },
+    // 비디오 판독: 시작 신호와 다가가는 소리, 그리고 결과
+    review() {
+      for (let i = 0; i < 3; i++) this.tone(988, 0.06, 'square', 0.045, null, i * 0.12);
+      this.tone(260, 0.95, 'sine', 0.06, 820, 0.36);
+    },
+    verdict(inb) {
+      if (inb) { this.tone(784, 0.12, 'triangle', 0.16); this.tone(1175, 0.32, 'triangle', 0.16, null, 0.1); }
+      else { this.tone(349, 0.16, 'square', 0.07); this.tone(233, 0.34, 'square', 0.07, null, 0.15); }
+    },
     jingle(kind) {
       const seq = {
         win: [523, 659, 784], lose: [392, 330], game: [523, 659, 784, 1047],

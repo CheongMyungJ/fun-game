@@ -25,6 +25,10 @@
       this.cheer = 0;
       this.netShake = 0;
       this.shake = 0;
+      this.zoom = 0;                 // 느린 화면에서 공이 떨어질 곳으로 다가가는 정도(0~1)
+      this.focus = { x: 0, y: 0 };
+      this.flash = 0;
+      this.calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); // 움직임 줄이기 설정
       this.botPad = 24;
       this.topPad = 86;
       this.landing = null; this.landingId = -1;
@@ -154,6 +158,20 @@
             const col = surf.key === 'clay' ? '#FFD2A8' : surf.key === 'grass' ? '#C9F5B0' : '#FFFFFF';
             this.addBurst(e.x, e.y, 0.05, col, surf.key === 'clay' ? 7 : 4, 1.6);
           }
+          if (e.n === 1) {
+            // 라인을 스친 공은 하얀 가루가 튄다
+            if (MG.onLine(e.x, e.y, match.halfW)) { this.addBurst(e.x, e.y, 0.05, '#FFFFFF', 9, 2.4); this.addRing(e.x, e.y, '#FFFFFF', 0.8); }
+            // 받을 수 없는 위너가 코트에 꽂히는 순간
+            const c = match.clean;
+            if (c && match.state === 'rally' && Math.abs(match.time - c.t) < 0.1) {
+              const hot = (MG.SHOTS[e.shot] || MG.SHOTS.flat).color;
+              this.addRing(e.x, e.y, '#FFE45C', 1.5);
+              this.addRing(e.x, e.y, hot, 1.0);
+              this.addStar(e.x, e.y, 0.1, '#FFE45C', 0.75);
+              this.addBurst(e.x, e.y, 0.05, '#FFE45C', 12, 3.4);
+              this.flash = 1; this.shake = Math.max(this.shake, 0.1);
+            }
+          }
           break;
         case 'hit': {
           const col = (MG.SHOTS[e.shot] || MG.SHOTS.flat).color;
@@ -181,14 +199,44 @@
       this.cheer = Math.max(0, this.cheer - dt * 0.45);
       this.netShake = Math.max(0, this.netShake - dt * 3);
       this.shake = Math.max(0, this.shake - dt);
+      this.flash = Math.max(0, this.flash - dt * 3.5);
+      // 느린 화면: 효과도 경기 시간에 맞춰 느려지고, 화면은 공이 떨어질 곳으로 조금 다가간다
+      const slow = match.slowAmt();
+      const fdt = dt * match.timeScale();
+      this.slow = slow;
+      if (match.clean) { this.focus.x = match.clean.x; this.focus.y = match.clean.y; }
+      this.zoom += ((this.calm ? 0 : slow) - this.zoom) * Math.min(1, dt * 9);
+      if (this.zoom < 0.002) this.zoom = 0;
+      if (this.calm) this.flash = 0;
 
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 40, (Math.random() - 0.5) * this.shake * 40);
+      let fx = W / 2, fy = H / 2;
+      if (this.zoom > 0) {
+        const f = this.P(this.focus.x, this.focus.y, 0.4);
+        fx = MG.clamp(f.x, W * 0.12, W * 0.88); fy = MG.clamp(f.y, H * 0.18, H * 0.86);
+        const sc = 1 + (this.focus.y > 0 ? 0.5 : 0.24) * this.zoom; // 건너편에 떨어지는 공은 멀어서 더 다가간다
+        ctx.translate(fx, fy); ctx.scale(sc, sc); ctx.translate(-fx, -fy);
+      }
 
       this.drawBackdrop(match);
       this.drawCourt(match, view);
-      this.drawDecals(match, view, dt);
-      this.drawEntities(match, view, dt);
+      this.drawDecals(match, view, fdt);
+      this.drawEntities(match, view, fdt);
+
+      if (this.zoom > 0 || this.flash > 0) {
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        if (this.zoom > 0) {
+          // 가장자리를 어둡게 눌러 공이 떨어지는 곳으로 눈이 가게 한다
+          const R = Math.max(Math.hypot(fx, fy), Math.hypot(W - fx, fy), Math.hypot(fx, H - fy), Math.hypot(W - fx, H - fy));
+          const g = ctx.createRadialGradient(fx, fy, R * 0.22, fx, fy, R);
+          g.addColorStop(0, 'rgba(43,30,58,0)'); g.addColorStop(1, `rgba(43,30,58,${(0.62 * this.zoom).toFixed(3)})`);
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        }
+        if (this.flash > 0) {
+          ctx.globalAlpha = this.flash * 0.3; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+        }
+      }
     }
 
     drawBackdrop(match) {
@@ -505,17 +553,27 @@
       const tr = this.trail;
       if (match.state === 'rally' && speed > 5) tr.push({ x: b.x, y: b.y, z: b.z });
       else if (tr.length) tr.shift();
-      while (tr.length > 9) tr.shift();
+      // 느린 화면에서는 꼬리가 길고 진해진다
+      const hot = match.clean && match.state === 'rally' ? this.slow : 0;
+      const maxTr = 9 + Math.round(30 * hot);
+      while (tr.length > maxTr) tr.shift();
       for (let i = 0; i < tr.length; i++) {
         const q = this.P(tr[i].x, tr[i].y, tr[i].z + 0.1);
         const u = (i + 1) / (tr.length + 1);
-        ctx.globalAlpha = u * 0.42;
+        ctx.globalAlpha = u * (0.42 + 0.3 * hot);
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, 0.1 * q.s * (0.4 + u * 0.6)), 0, PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, 0.1 * q.s * (0.4 + u * (0.6 + 0.5 * hot))), 0, PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
       const p = this.P(b.x, b.y, b.z + 0.1);
       const r = Math.max(3.4, 0.115 * p.s);
+      if (hot > 0) {
+        // 공 둘레의 빛
+        ctx.fillStyle = '#FFFFFF';
+        ctx.globalAlpha = 0.22 * hot; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.6, 0, PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.4 * hot; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.7, 0, PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       // 서브 타이밍 링
       if (match.state === 'toss') {
         const q = match.serveQuality();

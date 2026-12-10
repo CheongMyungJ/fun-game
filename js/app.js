@@ -52,7 +52,7 @@
   };
 
   function later(fn, ms) { const id = setTimeout(fn, ms); app.timers.push(id); return id; }
-  function clearTimers() { app.timers.forEach(clearTimeout); app.timers.length = 0; }
+  function clearTimers() { app.timers.forEach(clearTimeout); app.timers.length = 0; MG.Hawk.hide(); }
 
   // ───────── 화면 전환 ─────────
   function showScreen(id) {
@@ -262,9 +262,10 @@
       chars: cfg.chars, ctrl: cfg.ctrl, names: cfg.names, surface: cfg.surface, format: cfg.format,
       firstServer: cfg.firstServer, aiLevel: cfg.aiLevel, online,
       host: cfg.host, vslot: cfg.vslot, humanRemote: cfg.humanRemote, send: cfg.send || null,
+      review: cfg.mode !== 'attract', // 타이틀 뒤에서 도는 시범 경기에는 판독 화면이 없다
     });
     const m = app.match;
-    app.paused = false; app.acc = 0;
+    app.paused = false; app.acc = 0; app.slowOn = false;
     const playing = cfg.mode !== 'attract';
     const mine = playing && !app.spectate;
     app.view = {
@@ -408,19 +409,53 @@
     }
   }
 
+  // 받을 수 없는 위너에 붙는 이름
+  function cleanTitle(e) {
+    if (e.reason === 'ace') return '서브 에이스!';
+    if (e.smash) return '스매시 위너!';
+    if (e.shot === 'drop') return '드롭샷 위너!';
+    if (e.shot === 'lob') return '로브 위너!';
+    return e.clean === 2 ? '패싱샷!' : '클린 위너!';
+  }
+
   function onPoint(m, e) {
-    updateBoard(m);
     $('#stake').hidden = true;
     hideHint();
-    const w = e.winner;
+    const w = e.winner, hk = e.hk, cls = sideCls(w);
     const R = { out: ['아웃!', '아웃'], net: ['네트!', '네트'], ace: ['에이스!', '에이스'], winner: ['위너!', null], doublefault: ['더블 폴트!', '더블 폴트'] }[e.reason] || ['포인트!', null];
-    callout(R[0], `${label(w)} 득점`, sideCls(w), 1100);
-    if (R[1]) A.say(R[1], true);
-    if (e.reason === 'out') A.out();
-    const big = e.evs.some(x => x.type !== 'point');
-    A.cheer(big || e.rally >= 7 || e.reason === 'ace');
-    A.jingle(app.spectate || w === 0 ? 'win' : 'lose');
-    later(() => scoreCall(m, e), 1150);
+    const title = e.clean ? cleanTitle(e) : R[0];
+    const announce = () => {
+      if (app.match !== m) return;
+      updateBoard(m);
+      // 판독이 있었으면 결과와 득점은 판독 화면에 나온다
+      if (!hk) callout(title, `${label(w)} 득점`, cls + (e.clean ? ' gold' : ''), e.clean ? 1250 : 1100);
+      if (hk) { A.verdict(hk.in); A.say(hk.in ? '인' : '아웃', true); }
+      if (R[1] && !(hk && e.reason === 'out')) A.say(R[1], !hk);
+      if (e.reason === 'out' && !hk) A.out();
+      const big = e.evs.some(x => x.type !== 'point');
+      A.cheer(big || e.rally >= 7 || e.reason === 'ace' || !!e.clean);
+      A.jingle(app.spectate || w === 0 ? 'win' : 'lose');
+      later(() => scoreCall(m, e), 1150);
+    };
+    if (!hk) { announce(); return; }
+    // 아슬아슬한 공: 점수는 판독 결과가 나온 뒤에 알린다
+    MG.Hawk.show(hk, m, { sub: `${title} · ${label(w)} 득점`, cls });
+    A.review();
+    later(announce, MG.C.HAWK_T * 1000);
+  }
+
+  function onFault(m, e) {
+    const net = e.reason === 'net';
+    const announce = () => {
+      if (app.match !== m) return;
+      if (e.hk) A.verdict(false); else A.fault();
+      A.say('폴트', true);
+      if (!e.hk) callout('폴트!', (net ? '네트에 걸렸어요' : '서비스 박스를 벗어났어요') + ' · 세컨드 서브', app.spectate ? '' : 'bad', 1300);
+    };
+    if (!e.hk) { announce(); return; }
+    MG.Hawk.show(e.hk, m, { sub: '폴트 · 세컨드 서브', cls: '' });
+    A.review();
+    later(announce, MG.C.HAWK_T * 1000);
   }
 
   function scoreCall(m, e) {
@@ -465,16 +500,16 @@
           A.hit(e.shot, e.serve ? e.q : e.charge, e.smash);
           if (e.serve) { hideHint(); if (e.p === 0 && !app.spectate && e.q > 0.85) A.perfect(); }
           break;
-        case 'bounce': if (e.n <= 3) A.bounce(e.speed, m.surf.key); break;
+        case 'bounce':
+          if (e.n <= 3) A.bounce(e.speed, m.surf.key);
+          if (e.n === 1 && m.clean && m.state === 'rally' && Math.abs(m.time - m.clean.t) < 0.1) A.impact();
+          break;
         case 'net': case 'cord': A.net(); break;
         case 'whiff': A.whiff(); break;
         case 'toss': A.toss(); break;
         case 'chargeFull': A.chargeFull(); break;
         case 'serveSetup': onServeSetup(m); break;
-        case 'fault':
-          A.fault(); A.say('폴트', true);
-          callout('폴트!', (e.reason === 'net' ? '네트에 걸렸어요' : '서비스 박스를 벗어났어요') + ' · 세컨드 서브', app.spectate ? '' : 'bad', 1300);
-          break;
+        case 'fault': onFault(m, e); break;
         case 'let':
           A.say('렛', true);
           callout('렛!', '네트를 스쳤어요 · 다시 서브', '', 1300);
@@ -702,7 +737,7 @@
   // ───────── 온라인 방 ─────────
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
-  const PROTO = 2;
+  const PROTO = 3;
   const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {
@@ -955,7 +990,7 @@
         const k = m.m && typeof m.m === 'object' ? m.m : {};
         return {
           t: 'hit', s: seat, b: m.b.slice(0, 6), sa: m.sa, sh: m.sh, sv: m.sv ? 1 : 0, bs: m.bs < 0 ? -1 : 1, r: m.r | 0, sn: m.sn === 2 ? 2 : 1,
-          m: { kind: String(k.kind || 'fh').slice(0, 8), smash: !!k.smash, volley: !!k.volley, charge: +k.charge || 0, q: +k.q || 0 },
+          m: { kind: String(k.kind || 'fh').slice(0, 8), smash: !!k.smash, volley: !!k.volley, charge: +k.charge || 0, q: +k.q || 0, cw: k.cw === 1 || k.cw === 2 ? k.cw : 0 },
         };
       }
     }
@@ -1150,6 +1185,10 @@
         const p = m.players[x.seat ^ m.vslot];
         if (p && r > 0) p.lag = r / 1000; // 판정을 기다려 줄 시간에 쓰인다
       }
+    }
+    else if (ms > 0) {
+      // 손님: 다른 선수들의 위치가 얼마나 늦게 보이는지(받을 수 없는 타구를 가릴 때 쓴다)
+      for (const p of m.players) if (p.ctrl === 'remote') p.lag = MG.clamp(ms / 1000, 0.05, 0.4);
     }
     const w = R ? R.watchers | 0 : 0;
     $('#ping').textContent = (ms ? `${ms}ms` : '연결됨') + (w ? ` · 관전 ${w}` : '');
@@ -1361,7 +1400,10 @@
     if (!m) return;
     if (!app.paused) {
       const inp = I.poll();
-      app.acc += dt;
+      // 받을 수 없는 위너가 떨어지는 순간에는 경기 시간이 느리게 흐른다
+      const slow = m.slowAmt() > 0;
+      if (slow !== app.slowOn) { app.slowOn = slow; if (slow && app.mode !== 'attract') A.slowIn(); }
+      app.acc += dt * m.timeScale();
       let stepped = false;
       while (app.acc >= MG.C.DT) {
         m.step(MG.C.DT, inp);

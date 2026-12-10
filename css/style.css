@@ -362,6 +362,44 @@ kbd {
   box-shadow: 0 3px 0 var(--ink);
 }
 #callout-sub:empty { display: none; }
+/* 받을 수 없는 위너 */
+#callout.gold #callout-main { color: var(--butter); font-size: clamp(46px, 12vw, 104px); animation: shine .9s ease-out; }
+#callout.bad.gold #callout-main { color: #FFB3C4; }
+@keyframes shine {
+  0% { transform: rotate(-3deg) scale(1.3); filter: brightness(2.2); }
+  45% { transform: rotate(-3deg) scale(.96); filter: brightness(1.25); }
+  100% { transform: rotate(-3deg) scale(1); filter: none; }
+}
+
+/* ───────── 비디오 판독 ───────── */
+#hawk {
+  position: absolute; left: 50%; top: 19%; transform: translateX(-50%);
+  width: min(92%, 400px);
+  background: var(--ink); color: #fff;
+  border: var(--line) solid var(--ink); border-radius: 20px;
+  box-shadow: 0 6px 0 rgba(43, 30, 58, .45), 0 0 0 3px var(--paper);
+  padding: 8px 10px 10px;
+  animation: hawk-in .28s cubic-bezier(.3, 1.5, .5, 1);
+}
+@keyframes hawk-in { 0% { transform: translateX(-50%) scale(.6); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+.hawk-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; font-size: 16px; letter-spacing: .04em; }
+.hawk-head i { width: 11px; height: 11px; border-radius: 50%; background: var(--berry); animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+#hawk-cv { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 12px; background: #2B1E3A; }
+.hawk-foot { min-height: 64px; display: grid; place-items: center; padding-top: 8px; text-align: center; }
+#hawk-wait { font-size: 17px; color: #D9CFEA; display: flex; align-items: center; gap: 8px; }
+#hawk-wait .dots { gap: 5px; }
+#hawk-wait .dots i { width: 7px; height: 7px; background: #D9CFEA; }
+#hawk-result { display: grid; gap: 2px; justify-items: center; animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+.hawk-line { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px 12px; }
+#hawk-call { font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: 1; letter-spacing: .04em; }
+#hawk.in #hawk-call { color: #7CFF9B; }
+#hawk.out #hawk-call { color: var(--berry); }
+#hawk-mm { font-size: 17px; }
+#hawk-sub { font-size: 15px; color: #D9CFEA; }
+#hawk-sub:empty { display: none; }
+#hawk.good #hawk-sub { color: var(--ball); }
+#hawk.bad #hawk-sub { color: #FFB3C4; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
 #hint {
@@ -496,6 +534,12 @@ kbd {
   .btn.big small { font-size: 12px; }
   .title-wrap { width: min(480px, 100%); }
   #callout { top: 16%; }
+  #hawk { top: 5%; width: min(64%, 330px); padding: 6px 8px 8px; }
+  #hawk-cv { aspect-ratio: 16 / 8.2; }
+  .hawk-head { font-size: 14px; padding-bottom: 4px; }
+  .hawk-foot { min-height: 52px; padding-top: 5px; }
+  #hawk-call { font-size: 32px; }
+  #hawk-mm { font-size: 15px; }
   /* 눕힌 폰: 대기실을 두 칸으로 나눠 경기 시작 버튼까지 한 화면에 */
   #s-lobby .panel.center { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px 18px; align-items: center; justify-items: center; padding: 12px 18px; }
   #s-lobby .panel.center > * { grid-column: 1 / -1; }
@@ -508,6 +552,6 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dots i, #callout, #stake, .chat-toast { animation: none; }
+  .dots i, #callout, #stake, .chat-toast, #hawk, #hawk-result, .hawk-head i, #callout.gold #callout-main { animation: none; }
   .btn, .shot { transition: none; }
 }
