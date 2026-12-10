@@ -16,7 +16,7 @@
   };
 
   const I = {
-    state: { mx: 0, my: 0, held: {}, edges: [] },
+    state: { mx: 0, my: 0, ax: 0, ay: 0, held: {}, edges: [] },
     keys: { l: 0, r: 0, u: 0, d: 0 },
     keyHeld: {},      // code -> true
     shotCount: {},    // type -> 누르고 있는 입력 수
@@ -148,20 +148,26 @@
       if (!on) { this.releaseAll(); this.state.edges.length = 0; }
     },
 
-    // 매 프레임 호출: 이동 방향 갱신
+    // 매 프레임 호출: 이동 방향(mx,my)과 조준 방향(ax,ay) 갱신
     poll() {
       const k = this.keys;
       let mx = (k.r > 0 ? 1 : 0) - (k.l > 0 ? 1 : 0);
       let my = (k.u > 0 ? 1 : 0) - (k.d > 0 ? 1 : 0);
+      // 조준은 축마다 따로: 대각선으로 눌러도 코너 끝·베이스라인 끝까지 겨냥한다
+      let ax = mx, ay = my;
       if (mx && my) { mx *= 0.7071; my *= 0.7071; }
       if (this.stick.id !== null) {
         let sx = this.stick.x, sy = -this.stick.y;
         const d = Math.hypot(sx, sy);
         if (d < 0.18) { sx = 0; sy = 0; }
         else { const g = Math.min(1, (d - 0.18) / 0.62) / d; sx *= g; sy *= g; }
-        if (sx || sy) { mx = sx; my = sy; }
+        if (sx || sy) {
+          mx = sx; my = sy;
+          ax = Math.max(-1, Math.min(1, sx * 1.4)); ay = Math.max(-1, Math.min(1, sy * 1.4));
+        }
       }
       this.state.mx = mx; this.state.my = my;
+      this.state.ax = ax; this.state.ay = ay;
       return this.state;
     },
 

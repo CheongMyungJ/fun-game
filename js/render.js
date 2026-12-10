@@ -341,7 +341,10 @@
       // 내가 겨냥한 곳
       if (st === 'rally' && view.showAim && (me.charging || me.buffer > 0) && me.shotType) {
         const tg = match.targetFor(me, me.shotType, me.aim);
-        this.drawAim(tg.x, tg.y, MG.SHOTS[me.shotType].color);
+        const col = MG.SHOTS[me.shotType].color;
+        // 조준 모드에서는 선수에서 목표까지 점선으로 이어 방향 입력이 조준임을 보여 준다
+        if (me.aiming) this.drawAimLine(me.x, me.y, tg.x, tg.y, col);
+        this.drawAim(tg.x, tg.y, col);
       }
 
       // 바닥 효과(링)
@@ -355,6 +358,17 @@
         this.groundEllipse(p.x, p.y, p.size * (0.3 + u), null, p.color, 2.5);
         ctx.globalAlpha = 1;
       }
+    }
+
+    drawAimLine(x0, y0, x1, y1, color) {
+      const ctx = this.ctx;
+      const a = this.P(x0, y0, 0), b = this.P(x1, y1, 0);
+      ctx.save();
+      ctx.setLineDash([12, 10]); ctx.lineDashOffset = -this.t * 46; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.globalAlpha = 0.35; ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.globalAlpha = 0.85; ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
+      ctx.restore();
     }
 
     drawAim(x, y, color) {

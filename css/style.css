@@ -345,6 +345,8 @@ kbd {
 }
 #stick-base.on { background: rgba(255, 253, 246, .45); border-color: var(--ink); }
 #stick-knob { width: 52px; height: 52px; border-radius: 50%; background: var(--paper); border: var(--line) solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+#stick-base.aim { background: rgba(230, 255, 77, .35); }
+#stick-base.aim #stick-knob { background: var(--ball); }
 #shots {
   position: absolute; right: 10px; bottom: 14px; pointer-events: none;
   display: grid; grid-template-columns: repeat(6, 31px); grid-template-rows: 60px 78px; gap: 8px 4px;

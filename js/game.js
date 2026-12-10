@@ -8,6 +8,7 @@
   const TOSS_V0 = 5.6;
   const SERVE_Y = C.HALF_L + 0.45;
   const K_YAW = 0.019, K_SPD = 0.016, K_VZ = 0.25; // 타구 오차 크기
+  const ASSIST_SPEED = 0.55; // 조준 중 자동으로 자리를 잡을 때의 속도(최고 속도 대비)
 
   function mkPlayer(idx, char, ctrl) {
     const sg = idx === 0 ? -1 : 1;
@@ -22,7 +23,7 @@
       buffer: 0, bufType: null, bufCharge: 0,
       swingT: -1, swingKind: 'fh', swingHit: false,
       recover: 0, runPhase: 0, moving: false,
-      aim: { x: 0, y: 0 }, emote: null, emoteT: 0,
+      aim: { x: 0, y: 0 }, aiming: false, assist: null, emote: null, emoteT: 0,
       ai: null,
       net: { x: 0, y: 0, has: false },
     };
@@ -180,13 +181,16 @@
       if (!inp) { p.wishX = p.wishY = 0; return; }
       const st = this.state;
       const mx = inp.mx, my = inp.my;
+      // 조준 값은 이동 값과 따로 받는다(키보드 대각선도 코너 끝까지 겨냥할 수 있게)
+      const ax = inp.ax != null ? inp.ax : mx, ay = inp.ay != null ? inp.ay : my;
       const k = Math.min(1, dt * 14);
-      p.aim.x += (mx - p.aim.x) * k;
-      p.aim.y += (my - p.aim.y) * k;
+      p.aim.x += (ax - p.aim.x) * k;
+      p.aim.y += (ay - p.aim.y) * k;
       const edges = inp.edges;
+      p.aiming = false;
 
       if (st === 'serve' || st === 'toss' || st === 'intro') {
-        p.charging = false; p.buffer = 0;
+        p.charging = false; p.buffer = 0; p.assist = null;
         if (this.score.server === p.idx) {
           p.wishX = st === 'serve' ? mx * 0.5 : 0;
           p.wishY = 0;
@@ -202,7 +206,7 @@
         return;
       }
       if (st !== 'rally') {
-        p.charging = false; p.buffer = 0;
+        p.charging = false; p.buffer = 0; p.assist = null;
         p.wishX = mx; p.wishY = my;
         return;
       }
@@ -231,14 +235,77 @@
         if (this.canHit(p)) { p.buffer = 0; this.doHit(p, p.bufType, p.aim, p.bufCharge); }
         else if (p.buffer <= 0) this.whiff(p);
       }
-      const slow = p.charging ? 0.45 : 1;
-      p.wishX = mx * slow; p.wishY = my * slow;
+      // 조준 모드: 상대 공이 오는 동안 샷 버튼을 누르고 있으면 방향 입력은 조준에만 쓰이고,
+      // 선수는 공을 칠 자리로 스스로 움직인다. 버튼을 누르기 전까지는 직접 뛰어야 한다.
+      const b = this.ball;
+      if (p.charging && b.lastHitter >= 0 && b.lastHitter !== p.idx) {
+        p.aiming = true;
+        this.assistMove(p);
+      } else {
+        p.assist = null;
+        const slow = p.charging ? 0.45 : 1;
+        p.wishX = mx * slow; p.wishY = my * slow;
+      }
     }
 
     releaseSwing(p) {
       p.charging = false;
       if (this.canHit(p)) this.doHit(p, p.shotType, p.aim, p.charge);
+      else if (this.ballFar(p)) p.charge = 0; // 공이 아직 멀면 헛스윙 없이 자세만 푼다
       else { p.buffer = 0.26; p.bufType = p.shotType; p.bufCharge = p.charge; }
+    }
+
+    // 지금 휘둘러도 닿을 가망이 없을 만큼 공이 먼가
+    ballFar(p) {
+      const b = this.ball;
+      if (b.lastHitter < 0 || b.lastHitter === p.idx) return true;
+      const gap = (b.y - p.y) * p.fwd;
+      const approach = -b.vy * p.fwd;
+      return gap > 0 && (approach < 0.5 || gap / approach > 0.45);
+    }
+
+    // ───────── 조준 중 자동 자리 잡기 ─────────
+    assistMove(p) {
+      const b = this.ball;
+      let a = p.assist;
+      if (!a || a.hitId !== b.hitId || a.nb !== b.bounces) a = p.assist = this.planContact(p);
+      const dx = a.px - p.x, dy = a.py - p.y, d = Math.hypot(dx, dy);
+      if (!a.ok || d < 0.06) { p.wishX = p.wishY = 0; return; }
+      const s = ASSIST_SPEED * Math.min(1, d / 0.5);
+      p.wishX = dx / d * s; p.wishY = dy / d * s;
+    }
+
+    // 지금 위치에서 가장 무리 없이 공을 맞힐 수 있는 자리를 고른다
+    planContact(p) {
+      const b = this.ball;
+      const res = { hitId: b.hitId, nb: b.bounces, ok: false, px: p.x, py: p.y };
+      const path = MG.tracePath(b, this.surf, 3.5);
+      const sp = p.maxSpeed * p.speedMul * ASSIST_SPEED;
+      const nearNet = Math.abs(p.y) < 6.5;
+      let best = -1e9;
+      for (let i = 0; i < path.length; i++) {
+        const pt = path[i];
+        if (pt.nb >= 2) break;
+        if (pt.y * p.sg <= 0.4) continue;
+        if (pt.z > C.REACH_Z || pt.z < 0.25) continue;
+        const volley = pt.nb === 0;
+        if (volley) {
+          if (b.isServe || pt.z < 0.5) continue;
+          if (!nearNet && pt.z < C.SMASH_Z) continue;
+        }
+        // 공이 오는 쪽에 맞춰 포핸드/백핸드 자리를 정한다(애매하면 포핸드)
+        const side = (pt.x - p.x) * p.fwd >= -0.35 ? 1 : -1;
+        const px = clamp(pt.x - p.fwd * side * 0.45, -7.4, 7.4);
+        let py = pt.y - p.fwd * 0.5;
+        py = p.sg < 0 ? clamp(py, -(C.HALF_L + 4.1), -0.8) : clamp(py, 0.8, C.HALF_L + 4.1);
+        const dist = Math.hypot(px - p.x, py - p.y);
+        const slack = pt.t - dist / sp;
+        let score = slack >= 0 ? 2 + Math.min(slack, 0.4) : slack * 4;
+        score -= Math.abs(pt.z - 1.0) * 0.8 + dist * 0.35;
+        if (volley && pt.z >= C.SMASH_Z) score += 0.6;
+        if (score > best) { best = score; res.ok = true; res.px = px; res.py = py; }
+      }
+      return res;
     }
 
     whiff(p) {
@@ -367,6 +434,7 @@
       for (const p of this.players) {
         p.vx = p.vy = 0; p.wishX = p.wishY = 0;
         p.charging = false; p.charge = 0; p.buffer = 0; p.recover = 0;
+        p.aiming = false; p.assist = null;
         if (p.ctrl === 'remote') p.net.has = false;
         if (p.ai) MG.AI.reset(p.ai);
       }

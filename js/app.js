@@ -312,12 +312,12 @@
       stake.hidden = false;
     } else stake.hidden = true;
     const touch = isTouch();
-    if (sc.server === 0) {
-      if (sc.serveNum === 2) hint('세컨드 서브 · 탑스핀이 안전해요', 3500);
-      else if (app.serveHints < 3) { app.serveHints++; hint(`${touch ? '샷 버튼으로' : 'Z·X·C 키로'} 토스 → 가장 높을 때 한 번 더!`); }
-    } else if (app.rallyHints < 2) {
-      app.rallyHints++;
-      hint(`${touch ? '샷 버튼을' : 'Z 키를'} 미리 누르고 있으면 알아서 쳐요`, 5000);
+    if (sc.server === 0 && sc.serveNum === 2) hint('세컨드 서브 · 탑스핀이 안전해요', 3500);
+    else if (sc.server === 0 && app.serveHints < 2) { app.serveHints++; hint(`${touch ? '샷 버튼으로' : 'Z·X·C 키로'} 토스 → 가장 높을 때 한 번 더!`); }
+    else if (app.rallyHints < 4) {
+      const n = app.rallyHints++;
+      hint(n % 2 === 0 ? `${touch ? '샷 버튼을' : 'Z 키를'} 꾹 누르면 알아서 자리 잡아요`
+        : `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`, 5000);
     }
   }
 
@@ -768,6 +768,9 @@
         if (app.pingT <= 0) { app.pingT = 1; $('#ping').textContent = Net.rtt ? `${Net.rtt}ms` : '연결됨'; }
       }
     }
+    // 조준 모드일 때 조이스틱 색을 바꿔 지금 입력이 조준임을 알린다
+    const aiming = !!(app.view.showAim && m.players[0].aiming);
+    if (aiming !== app.aimOn) { app.aimOn = aiming; $('#stick-base').classList.toggle('aim', aiming); }
     app.r.draw(m, app.paused ? 0 : dt, app.view);
   }
 
