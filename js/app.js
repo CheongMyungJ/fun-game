@@ -57,6 +57,7 @@
   // ───────── 화면 전환 ─────────
   function showScreen(id) {
     $$('.screen').forEach(s => { s.hidden = s.id !== id; });
+    $('#chat-toasts').classList.toggle('menu', !!id); // 메뉴 화면에서는 채팅 알림을 화면 위쪽 가운데로
   }
   function hideModals() { $$('.modal').forEach(m => { m.hidden = true; }); }
   function showMsg(title, text, cb) {
@@ -273,6 +274,7 @@
     $('#hud').hidden = !playing;
     $('#ping').hidden = !online;
     $('#watch-tag').hidden = !app.spectate;
+    syncChatBtns();
     $('#stake').hidden = true; $('#callout').hidden = true; $('#hint').hidden = true;
     I.setActive(mine);
     layout();
@@ -534,9 +536,11 @@
       menu.textContent = host ? '방 닫기' : '나가기';
       app.on.asked = false;
       updateResultNote();
+      syncChatBtns();
     } else {
       again.textContent = '다시 하기'; menu.textContent = '메뉴로';
     }
+    if (mode !== 'online') $('#result-chat').hidden = true;
     A.jingle(spec || won ? 'match' : 'sad');
     showScreen('s-result');
   }
@@ -699,7 +703,7 @@
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
   const PROTO = 2;
-  const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start'];
+  const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {
     const host = role === 'host';
@@ -718,6 +722,7 @@
     Net.onError = msg => {
       if (!app.on.role) return;
       app.on.role = null; app.room = null;
+      chatReset();
       showMsg('연결하지 못했어요', msg, () => showScreen('s-online'));
     };
   }
@@ -777,6 +782,7 @@
     $('#lobby-watchers').textContent = `관전석 ${R.watchers | 0}명` + (you < 0 ? ' · 나도 여기 있어요' : '');
     $('#lobby-sit').hidden = !(lobby && you >= 0);
     $('#lobby-start').hidden = !(host && lobby);
+    syncChatBtns();
     showScreen('s-lobby');
     requestAnimationFrame(() => paints.forEach(p => p()));
   }
@@ -832,6 +838,7 @@
       phase: 'lobby', first: 0, slots: null, gone: false,
       mem: { host: { id: 'host', char: okChar(prefs.char), nick: myNick(), seat: 0, ok: true, again: false } },
     };
+    chatReset();
     openLobby('host');
     wireNet();
     Net.onCode = () => hostSync();
@@ -983,8 +990,13 @@
           Net.sendTo(pid, app.match.snapshot());
         }
         if (why) Net.sendTo(pid, { t: 'note', k: why });
+        const hi = { t: 'chat', sys: 'in', n: x.nick || MG.charById(x.char).name };
+        Net.broadcast(hi, pid); chatShow(hi);
         break;
       }
+      case 'chat':
+        hostChat(pid, m.x);
+        break;
       case 'seat':
         hostSeat(pid, m.slot);
         break;
@@ -1038,12 +1050,15 @@
       return;
     }
     hostSync();
+    const bye = { t: 'chat', sys: 'out', n: x.nick || MG.charById(x.char).name };
+    Net.broadcast(bye); chatShow(bye);
   }
 
   // ── 손님(선수·관전자) ──
   function joinRoom(code, watch) {
     app.on = { role: 'guest', slot: -1, room: null, asked: false, left: '' };
     app.room = null;
+    chatReset();
     openLobby('guest', code);
     wireNet();
     Net.onOpen = () => {
@@ -1064,6 +1079,7 @@
         break;
       case 'start': startOnline(m); break;
       case 'note': note(m.k, m.n); break;
+      case 'chat': chatShow(m); break;
       case 'no':
         app.on.role = null;
         Net.teardown();
@@ -1142,16 +1158,161 @@
   function leaveOnline() {
     if (!app.on.role) return;
     app.on.role = null; app.room = null;
+    chatReset();
     Net.close();
   }
 
   function onNetLost() {
     if (!app.on.role) return;
     app.on.role = null; app.room = null;
+    chatReset();
     Net.teardown();
     I.setActive(false);
     hideModals();
     showMsg('연결이 끊어졌어요', '방장이 방을 닫았거나 인터넷 연결이 불안정해요.', goTitle);
+  }
+
+  // ───────── 채팅 (온라인 방 안에서 선수·관전자 모두) ─────────
+  const CHAT_QUICK = ['안녕!', '나이스!', '아깝다!', 'ㅋㅋㅋ', '잘했어!', '미안!', '잠깐만!', '한 판 더?'];
+  const chat = { open: false, unread: 0 };
+
+  function cleanChat(s) {
+    return Array.from(String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 60).join('');
+  }
+  // 지금 이 기기에서 선수를 직접 조종하는 중인가
+  const playingNow = () => !!app.match && app.mode !== 'attract' && !app.spectate && app.match.state !== 'over';
+
+  function chatLine(it, cls) {
+    if (it.sys) return el('div', { class: cls + ' sys', text: it.x });
+    const dot = el('i', { class: 'cdot' });
+    const you = app.on.slot;
+    if (it.s >= 0) dot.style.background = MG.OUTFITS[you >= 0 ? (it.s ^ you) & 1 : it.s & 1]; // 팀 색. 관전자는 빈 동그라미
+    return el('div', { class: cls + (it.me ? ' me' : '') },
+      [dot, el('b', { text: it.n }), it.s < 0 ? el('small', { text: '관전' }) : null, el('span', { text: it.x })]);
+  }
+
+  // 방장이 정리해서 보내 준 메시지를 화면에 올린다
+  function chatShow(m) {
+    if (!app.on.role || !m) return;
+    const n = cleanNick(m.n) || '손님';
+    let it;
+    if (m.sys) {
+      const x = { in: `${n} 님이 들어왔어요`, out: `${n} 님이 나갔어요` }[m.sys];
+      if (!x) return;
+      it = { sys: true, x };
+    } else {
+      const x = cleanChat(m.x);
+      if (!x) return;
+      it = { n, x, s: Number.isInteger(m.s) ? m.s : -1, me: !!m.me };
+    }
+    const list = $('#chat-list');
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    list.append(chatLine(it, 'chat-row'));
+    while (list.children.length > 80) list.firstChild.remove();
+    if (chat.open) { if (atEnd || it.me) list.scrollTop = list.scrollHeight; return; }
+    if (!it.me) { chat.unread++; A.select(); }
+    const box = $('#chat-toasts'), t = chatLine(it, 'chat-toast');
+    box.append(t);
+    while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(() => t.remove(), 6500);
+    syncChatBtns();
+  }
+
+  function syncChatBtns() {
+    const on = !!(app.on.role && app.on.room);
+    $('#btn-chat').hidden = !(on && app.mode === 'online');
+    $('#lobby-chat').hidden = !on;
+    $('#result-chat').hidden = !on;
+    const n = chat.unread > 9 ? '9+' : String(chat.unread);
+    for (const id of ['btn-chat', 'lobby-chat', 'result-chat']) {
+      if (chat.unread > 0) $('#' + id).setAttribute('data-n', n); else $('#' + id).removeAttribute('data-n');
+    }
+  }
+
+  function openChat(focus) {
+    if (!app.on.role || !app.on.room) return;
+    const box = $('#chat');
+    // 터치 조작 버튼과 화면 키보드를 피해 위쪽에 띄운다
+    box.classList.toggle('top', isTouch() || window.innerWidth <= 640);
+    box.hidden = false;
+    chat.open = true; chat.unread = 0;
+    $('#chat-toasts').textContent = '';
+    syncChatBtns();
+    const list = $('#chat-list');
+    list.scrollTop = list.scrollHeight;
+    if (focus) $('#chat-input').focus();
+  }
+
+  function closeChat() {
+    $('#chat-input').blur();
+    chat.open = false;
+    $('#chat').hidden = true;
+  }
+
+  function chatReset() {
+    closeChat();
+    chat.unread = 0;
+    $('#chat-list').textContent = ''; $('#chat-toasts').textContent = ''; $('#chat-input').value = '';
+    syncChatBtns();
+  }
+
+  function chatSubmit(text) {
+    text = cleanChat(text);
+    if (!text || !app.on.role) return;
+    if (app.on.role === 'host') hostChat('host', text);
+    else Net.send({ t: 'chat', x: text });
+    if (playingNow()) closeChat(); // 경기 중에는 보내자마자 닫아서 바로 다시 뛸 수 있게
+  }
+
+  // 방장: 보낸 사람의 이름과 자리를 직접 붙여 모두에게 전한다(이름을 속일 수 없게). 도배는 막는다
+  function hostChat(id, text) {
+    const R = app.room, x = R && R.mem[id];
+    if (!x || !x.ok) return;
+    text = cleanChat(text);
+    if (!text) return;
+    const now = Date.now();
+    x.said = (x.said || []).filter(t => now - t < 5000);
+    if (x.said.length >= 5) return;
+    x.said.push(now);
+    let seat = x.seat;
+    if (seat >= 0 && R.phase !== 'lobby' && !(R.slots && R.slots[seat] && R.slots[seat].id === id)) seat = -1;
+    const m = { t: 'chat', n: x.nick || MG.charById(x.char).name, x: text, s: seat };
+    for (const k in R.mem) {
+      if (k !== 'host' && R.mem[k].ok) Net.sendTo(k, k === id ? Object.assign({ me: 1 }, m) : m);
+    }
+    chatShow(id === 'host' ? Object.assign({ me: 1 }, m) : m);
+  }
+
+  function initChat() {
+    const inp = $('#chat-input'), quick = $('#chat-quick');
+    CHAT_QUICK.forEach(t => {
+      const b = el('button', { type: 'button', class: 'chipq', text: t });
+      b.addEventListener('click', () => { A.select(); chatSubmit(t); });
+      quick.append(b);
+    });
+    const sendInput = () => {
+      const v = inp.value;
+      inp.value = '';
+      chatSubmit(v);
+    };
+    // 한글처럼 조합해서 쓰는 글자는, 조합이 끝난 뒤에 보내야 마지막 글자가 빠지거나 두 번 가지 않는다
+    let wantSend = false;
+    inp.addEventListener('compositionend', () => { if (wantSend) { wantSend = false; setTimeout(sendInput, 0); } });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); closeChat(); return; }
+      if (e.key !== 'Enter' && e.code !== 'Enter' && e.code !== 'NumpadEnter') { wantSend = false; return; }
+      e.preventDefault();
+      if (e.isComposing) { wantSend = true; return; }
+      sendInput();
+    });
+    // 글을 쓰는 동안에는 키 입력이 선수에게 가지 않게 한다
+    inp.addEventListener('focus', () => I.setActive(false));
+    inp.addEventListener('blur', () => { if (playingNow() && !app.paused && $('#m-pause').hidden) I.setActive(true); });
+    $('#chat-send').addEventListener('click', () => { A.click(); sendInput(); if (chat.open) inp.focus(); });
+    $('#chat-close').addEventListener('click', () => { A.click(); closeChat(); });
+    for (const id of ['btn-chat', 'lobby-chat', 'result-chat']) {
+      $('#' + id).addEventListener('click', () => { A.click(); if (chat.open) closeChat(); else openChat(!isTouch()); });
+    }
   }
 
   // ───────── 일시정지 / 조작법 ─────────
@@ -1236,6 +1397,17 @@
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
       A.unlock();
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        // 온라인 방에서는 엔터로 채팅 입력칸을 연다(메뉴 버튼에 놓인 엔터는 그 버튼의 것)
+        if (!app.on.role || !app.on.room || $$('.modal').some(x => !x.hidden)) return;
+        const ae = document.activeElement;
+        if (ae && ae.tagName === 'BUTTON' && !ae.closest('#hud')) return;
+        e.preventDefault();
+        if (ae && ae !== document.body && ae.blur) ae.blur();
+        openChat(true);
+        return;
+      }
+      if (e.code === 'Escape' && chat.open) { closeChat(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (!$('#m-help').hidden) { $('#m-help').hidden = true; return; }
         if (!$('#m-pause').hidden) closePause(); else openPause();
@@ -1290,6 +1462,7 @@
     $('#lobby-copy').addEventListener('click', e => copy(e.currentTarget, Net.code));
     $('#lobby-link').addEventListener('click', e => copy(e.currentTarget, location.href.split('#')[0] + '#join-' + Net.code));
 
+    initChat();
     syncSound();
     goTitle();
     const h = /^#join-([A-Za-z0-9]{5})$/.exec(location.hash || '');
