@@ -1,4 +1,5 @@
-/* 컴퓨터 선수: 공의 궤적을 예측해 자리를 잡고, 상황에 맞는 샷과 코스를 고른다. */
+/* 컴퓨터 선수: 공의 궤적을 예측해 자리를 잡고, 상황에 맞는 샷과 코스를 고른다.
+   복식에서는 파트너와 누가 받을지 정하고, 받지 않는 쪽은 빈 자리를 지킨다. */
 (function (root) {
   'use strict';
   const MG = root.MG;
@@ -33,19 +34,18 @@
         lag: lerp(0.4, 0.1, L),
         hitId: -1, reactT: 0, plan: null, wait: 0,
         serveT: 0, serveArmed: false, tossHitT: 0.7, serveType: 'flat', serveAim: 0,
-        netMode: false,
+        netMode: false, side: 0,
       };
     },
 
     reset(a) {
       a.hitId = -1; a.reactT = 0; a.plan = null; a.wait = 0;
-      a.serveT = 0; a.serveArmed = false; a.netMode = false;
+      a.serveT = 0; a.serveArmed = false; a.netMode = false; a.side = 0;
     },
 
     update(m, p, dt) {
       const a = p.ai, b = m.ball, st = m.state;
-      const o = m.players[1 - p.idx];
-      const isServer = m.score.server === p.idx;
+      const isServer = m.srv === p.idx;
       p.wishX = 0; p.wishY = 0;
 
       if (st === 'serve') {
@@ -73,13 +73,14 @@
       }
       if (st !== 'rally') { p.charging = false; return; }
 
-      if (b.lastHitter === p.idx) {
-        // 내가 친 공이 날아가는 중: 다음 공에 대비해 자리로 돌아간다
+      if (m.doubles) AI.formation(m, p, a);
+
+      if (b.lastTeam === p.team) {
+        // 우리 팀이 친 공이 날아가는 중: 다음 공에 대비해 자리로 돌아간다
         a.plan = null; p.charging = false;
         if (p.swingT >= 0 && p.swingT < a.lag) return; // 친 직후 잠깐 공을 바라본다
-        const hx = clamp(b.x * 0.18, -1.4, 1.4);
-        const hy = a.netMode ? p.sg * 3.0 : p.sg * (C.HALF_L + 0.7);
-        moveTo(p, hx, hy, 0.25);
+        const h = AI.home(m, p, a);
+        moveTo(p, h.x, h.y, 0.25);
         p.wishX *= 0.8; p.wishY *= 0.8;
         return;
       }
@@ -90,6 +91,16 @@
         a.plan = null; a.wait = 0;
       }
       if (a.reactT > 0) { a.reactT -= dt; return; }
+
+      if (m.doubles && AI.taker(m, p.team) !== p.idx) {
+        // 파트너가 받을 공: 빈 쪽을 지킨다
+        a.plan = null; p.charging = false; a.wait = 0;
+        const h = AI.cover(m, p, a);
+        moveTo(p, h.x, h.y, 0.25);
+        p.wishX *= 0.8; p.wishY *= 0.8;
+        return;
+      }
+
       if (!a.plan) a.plan = AI.makePlan(m, p);
       const pl = a.plan;
       if (pl.leave) { p.charging = false; return; }
@@ -100,13 +111,98 @@
       p.charging = tLeft < 0.6 && tLeft > -0.3;
       p.charge = clamp(a.wait / 0.7, 0, a.chargeMax);
       if (!pl.whiff && m.canHit(p) && (tLeft <= 0.02 || m.shouldAutoSwing(p))) {
-        const c = AI.chooseShot(m, p, a, o, pl);
+        const c = AI.chooseShot(m, p, a, pl);
         const atNet = Math.abs(p.y) < 5.0;
-        m.doHit(p, c.type, c.aim, p.charge);
+        m.doHit(p, c.type, c.aim, c.putAway ? Math.max(p.charge, 0.45 + 0.45 * a.L) : p.charge);
         // 짧은 공을 받았을 때는 네트로 전진해 마무리를 노린다
         const shortBall = Math.abs(b.y) < 8.5 && c.type !== 'lob';
         a.netMode = a.L > 0.3 && (atNet || (shortBall && Math.random() < 0.5 * a.L) || (c.type === 'drop' && Math.random() < 0.5));
       }
+    },
+
+    // ───────── 복식 대형 ─────────
+    // 파트너와 좌우를 나눠 맡는다. 포인트가 시작될 때 서 있던 자리로 앞/뒤 역할도 정해진다.
+    formation(m, p, a) {
+      const mate = m.players[p.idx ^ 2];
+      if (!a.side) {
+        a.side = p.x >= mate.x ? 1 : -1;
+        a.netMode = Math.abs(p.y) < 6.5;
+      } else if ((p.x - mate.x) * a.side < -0.8) {
+        a.side = -a.side; // 파트너와 자리가 엇갈렸으면 지금 있는 쪽을 맡는다
+      }
+    },
+
+    home(m, p, a) {
+      const b = m.ball;
+      if (!m.doubles) return { x: clamp(b.x * 0.18, -1.4, 1.4), y: a.netMode ? p.sg * 3.0 : p.sg * (C.HALF_L + 0.7) };
+      return { x: a.side * 2.75 + clamp(b.x * 0.12, -0.7, 0.7), y: a.netMode ? p.sg * 3.3 : p.sg * (C.HALF_L + 0.5) };
+    },
+
+    cover(m, p, a) {
+      const h = AI.home(m, p, a);
+      const k = m._tk && m._tk[p.team];
+      // 파트너가 내 쪽까지 넘어와서 받으면 반대쪽을 메운다
+      if (k && k.px != null && k.px * a.side > 1.0) h.x = -a.side * 2.4;
+      return h;
+    },
+
+    // 이 공을 팀에서 누가 받을지. 두 선수가 같은 계산을 하므로 서로 미루거나 겹치지 않는다.
+    taker(m, team) {
+      const b = m.ball;
+      const tk = m._tk || (m._tk = [{ hitId: -1, until: 0, idx: -1, px: null }, { hitId: -1, until: 0, idx: -1, px: null }]);
+      const k = tk[team];
+      if (k.hitId === b.hitId && m.time < k.until) return k.idx;
+      const prev = k.hitId === b.hitId ? k.idx : -1;
+      let idx = team, px = null;
+      if (b.isServe) {
+        idx = m.rcv;
+      } else {
+        const path = MG.tracePath(b, m.surf, 5);
+        let bs = -1e9;
+        for (let j = 0; j < 2; j++) {
+          const q = m.players[team + j * 2];
+          const e = AI.evalReach(m, q, path);
+          let s = e ? e.score - e.dist * 0.25 : -50;
+          if (q.ctrl !== 'ai') s += 0.3;   // 사람 파트너에게는 조금 양보한다
+          if (q.idx === prev) s += 0.3;    // 한번 정했으면 쉽게 바꾸지 않는다
+          if (s > bs) { bs = s; idx = q.idx; px = e ? e.px : null; }
+        }
+      }
+      k.hitId = b.hitId; k.until = m.time + 0.2; k.idx = idx; k.px = px;
+      return idx;
+    },
+
+    // 선수가 이 공을 가장 무리 없이 맞힐 수 있는 지점과 그 여유
+    evalReach(m, p, path) {
+      const b = m.ball;
+      const sp = p.maxSpeed * p.speedMul;
+      const nearNet = Math.abs(p.y) < 6.5;
+      const lim = m.xLimit - 0.2;
+      let best = null, bestScore = -1e9;
+      for (let i = 0; i < path.length; i++) {
+        const pt = path[i];
+        if (pt.nb >= 2) break;
+        if (pt.y * p.sg <= 0.4) continue;
+        if (pt.z > C.REACH_Z + 0.2) continue;
+        const volley = pt.nb === 0;
+        if (volley) {
+          if (b.isServe) continue;
+          if (!nearNet && pt.z < C.SMASH_Z) continue;
+          if (pt.z < 0.5) continue;
+        }
+        const px = clamp(pt.x - p.fwd * 0.45, -lim, lim);
+        let py = pt.y - p.fwd * 0.3;
+        py = p.sg < 0 ? clamp(py, -(C.HALF_L + 4.1), -0.8) : clamp(py, 0.8, C.HALF_L + 4.1);
+        const dist = Math.hypot(px - p.x, py - p.y);
+        const need = Math.max(0, dist - 0.9) / sp;
+        const slack = pt.t - need;
+        let score = slack >= 0 ? 2 + Math.min(slack, 0.6) : slack * 4;
+        score -= Math.abs(pt.z - 1.05) * 1.2;
+        if (volley) score += pt.z >= C.SMASH_Z ? 0.9 : 0.3;
+        score -= pt.t * 0.15;
+        if (score > bestScore) { bestScore = score; best = { pt, px, py, slack, dist, score }; }
+      }
+      return best;
     },
 
     makePlan(m, p) {
@@ -125,39 +221,14 @@
             const bx = fb.x * b.boxSign;
             out = yy <= 0 || yy > C.SERVICE + mg || bx < -mg || bx > C.HALF_W + mg;
           } else {
-            out = yy <= 0 || yy > C.HALF_L + mg || Math.abs(fb.x) > C.HALF_W + mg;
+            out = yy <= 0 || yy > C.HALF_L + mg || Math.abs(fb.x) > m.halfW + mg;
           }
           if (fb.net || yy <= 0) return { leave: true };
           if (out && Math.random() < a.leaveOut) return { leave: true };
         }
       }
 
-      const sp = p.maxSpeed * p.speedMul;
-      const nearNet = Math.abs(p.y) < 6.5;
-      let best = null, bestScore = -1e9;
-      for (let i = 0; i < path.length; i++) {
-        const pt = path[i];
-        if (pt.nb >= 2) break;
-        if (pt.y * p.sg <= 0.4) continue;
-        if (pt.z > C.REACH_Z + 0.2) continue;
-        const volley = pt.nb === 0;
-        if (volley) {
-          if (b.isServe) continue;
-          if (!nearNet && pt.z < C.SMASH_Z) continue;
-          if (pt.z < 0.5) continue;
-        }
-        const px = clamp(pt.x - p.fwd * 0.45, -7.4, 7.4);
-        let py = pt.y - p.fwd * 0.3;
-        py = p.sg < 0 ? clamp(py, -(C.HALF_L + 4.1), -0.8) : clamp(py, 0.8, C.HALF_L + 4.1);
-        const dist = Math.hypot(px - p.x, py - p.y);
-        const need = Math.max(0, dist - 0.9) / sp;
-        const slack = pt.t - need;
-        let score = slack >= 0 ? 2 + Math.min(slack, 0.6) : slack * 4;
-        score -= Math.abs(pt.z - 1.05) * 1.2;
-        if (volley) score += pt.z >= C.SMASH_Z ? 0.9 : 0.3;
-        score -= pt.t * 0.15;
-        if (score > bestScore) { bestScore = score; best = { pt, px, py, slack }; }
-      }
+      const best = AI.evalReach(m, p, path);
       if (!best) return { leave: true };
       return {
         px: best.px + gauss() * a.posErr,
@@ -169,28 +240,54 @@
       };
     },
 
-    chooseShot(m, p, a, o, pl) {
+    chooseShot(m, p, a, pl) {
       const b = m.ball, L = a.L;
-      const oNet = Math.abs(o.y) < 5.0;
-      const oDeep = Math.abs(o.y) > C.HALF_L + 1.0;
+      const opps = [];
+      for (const q of m.players) if (q.team !== p.team) opps.push(q);
+      let nNet = 0, nDeep = 0;
+      for (const o of opps) {
+        if (Math.abs(o.y) < 5.0) nNet++;
+        if (Math.abs(o.y) > C.HALF_L + 1.0) nDeep++;
+      }
+      const oNet = nNet === opps.length;   // 상대가 모두 네트 앞
+      const oDeep = nDeep === opps.length; // 상대가 모두 뒤쪽
       const stretch = Math.abs(b.x - p.x) / C.REACH_X;
       const defensive = pl.late || stretch > 0.75;
       const r = Math.random();
       let type;
       if (b.z >= C.SMASH_Z) type = 'flat';
       else if (oNet) type = r < 0.25 + 0.3 * L ? 'lob' : (r < 0.8 ? 'topspin' : 'flat');
+      else if (m.doubles && nNet > 0 && r < 0.07 + 0.1 * L) type = 'lob';
       else if (defensive) type = r < 0.5 ? 'slice' : (r < 0.7 ? 'lob' : 'topspin');
       else if (oDeep && Math.abs(b.y) < 9.5 && r < 0.25 * L) type = 'drop';
       else type = r < 0.5 ? 'topspin' : (r < 0.72 + 0.12 * L ? 'flat' : 'slice');
+      // 복식의 네트 플레이: 높이 뜬 발리는 빈 곳으로 강하게 끝낸다
+      const putAway = m.doubles && b.bounces === 0 && b.z > 1.05 && b.z < C.SMASH_Z
+        && Math.abs(p.y) < 6.5 && Math.random() < 0.35 + 0.5 * L;
+      if (putAway) type = 'flat';
 
-      const open = o.x >= 0 ? -1 : 1;
       let ax;
-      if (Math.random() < a.aggro) ax = open * (0.5 + 0.5 * Math.random());
-      else ax = (Math.random() * 2 - 1) * 0.6;
+      if (!putAway && Math.random() >= a.aggro) {
+        ax = (Math.random() * 2 - 1) * 0.6;
+      } else if (!m.doubles) {
+        const open = opps[0].x >= 0 ? -1 : 1;
+        ax = open * (0.5 + 0.5 * Math.random());
+      } else {
+        // 두 상대에게서 가장 먼 코스를 고른다(네트 앞 선수는 옆으로 덜 움직인다고 본다)
+        let bd = -1; ax = 0;
+        for (const c of [-1, -0.5, 0, 0.5, 1]) {
+          const tx = c * (m.halfW - 0.9);
+          let d = 99;
+          for (const o of opps) d = Math.min(d, Math.abs(o.x - tx) + (Math.abs(o.y) < 5 ? 0 : 0.8));
+          d += Math.random() * 0.9;
+          if (d > bd) { bd = d; ax = c; }
+        }
+      }
       let ay = lerp(-0.3, 0.55, Math.random()) * (0.5 + 0.5 * L);
       if (type === 'lob') ay = 0.1;
       if (type === 'drop') ay = Math.random() * 0.6 - 0.3;
-      return { type, aim: { x: ax, y: ay } };
+      if (putAway) ay = -0.35;
+      return { type, aim: { x: ax, y: ay }, putAway };
     },
   };
 

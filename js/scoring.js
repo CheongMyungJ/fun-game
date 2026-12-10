@@ -15,6 +15,7 @@
       this.sets = [];            // 끝난 세트: {g:[a,b], tb:null|패자 타이브레이크 점수}
       this.setsWon = [0, 0];
       this.gameServer = firstServer | 0; // 이번 게임(또는 타이브레이크 첫 포인트)의 서버
+      this.turn = 0;             // 지금까지 끝난 게임 수(복식 서브 순서 계산용)
       this.tiebreak = false;
       this.serveNum = 1;         // 1: 퍼스트, 2: 세컨드
       this.winner = -1;
@@ -24,6 +25,13 @@
       if (!this.tiebreak) return this.gameServer;
       const n = this.points[0] + this.points[1];
       return Math.floor((n + 1) / 2) % 2 === 0 ? this.gameServer : 1 - this.gameServer;
+    }
+
+    // 복식: 서브 차례가 팀의 두 번째 선수인가(0|1). 순서는 A1 → B1 → A2 → B2.
+    get serverHigh() {
+      const n = this.points[0] + this.points[1];
+      const t = this.turn + (this.tiebreak ? Math.floor((n + 1) / 2) : 0);
+      return Math.floor(t / 2) % 2;
     }
 
     // 듀스 코트(오른쪽) / 애드 코트(왼쪽)
@@ -71,6 +79,7 @@
       this.points = [0, 0];
       this.tiebreak = false;
       this.gameServer = 1 - this.gameServer;
+      this.turn++;
       const g = this.games;
       const setWon = wasTB || (g[w] >= this.gamesToWin && g[w] - g[l] >= 2);
       if (setWon) {
@@ -116,7 +125,7 @@
       return {
         f: this.format, p: this.points.slice(), g: this.games.slice(),
         s: this.sets.map(s => ({ g: s.g.slice(), tb: s.tb })), sw: this.setsWon.slice(),
-        gs: this.gameServer, tb: this.tiebreak, sn: this.serveNum, w: this.winner,
+        gs: this.gameServer, tb: this.tiebreak, sn: this.serveNum, w: this.winner, tn: this.turn,
       };
     }
 
@@ -126,7 +135,7 @@
       this.points = d.p.slice(); this.games = d.g.slice();
       this.sets = d.s.map(s => ({ g: s.g.slice(), tb: s.tb }));
       this.setsWon = d.sw.slice(); this.gameServer = d.gs; this.tiebreak = d.tb;
-      this.serveNum = d.sn; this.winner = d.w;
+      this.serveNum = d.sn; this.winner = d.w; this.turn = d.tn | 0;
       return this;
     }
 
@@ -136,7 +145,7 @@
       return {
         f: d.f, p: sw(d.p), g: sw(d.g),
         s: d.s.map(s => ({ g: sw(s.g), tb: s.tb })), sw: sw(d.sw),
-        gs: 1 - d.gs, tb: d.tb, sn: d.sn, w: d.w < 0 ? -1 : 1 - d.w,
+        gs: 1 - d.gs, tb: d.tb, sn: d.sn, w: d.w < 0 ? -1 : 1 - d.w, tn: d.tn | 0,
       };
     }
   }

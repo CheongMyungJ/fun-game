@@ -6,11 +6,13 @@
   // 코트 규격(미터). y=0 이 네트, 내 진영은 y<0, 상대 진영은 y>0.
   MG.C = {
     HALF_W: 4.115,        // 단식 사이드라인
+    HALF_W_D: 5.485,      // 복식 사이드라인
     HALF_L: 11.885,       // 베이스라인
     SERVICE: 6.40,        // 서비스 라인
     NET_H: 0.914,
     NET_POST_H: 1.07,
     NET_HALF_W: 5.03,
+    NET_HALF_W_D: 6.40,   // 복식 네트 기둥
     BOUND_X: 9.2,         // 옆 담장
     BOUND_Y: 18.5,        // 뒤 담장
     G: 9.8,
@@ -58,7 +60,7 @@
     return MG.CHARS.find(c => c.id === id) || MG.CHARS[0];
   };
 
-  MG.OUTFITS = ['#FF6B8B', '#4DA6FF']; // 0: 나, 1: 상대
+  MG.OUTFITS = ['#FF6B8B', '#4DA6FF']; // 0: 우리 팀, 1: 상대 팀
   MG.INK = '#3B2A4A';
 
   MG.SURFACES = {
@@ -71,6 +73,11 @@
     short:    { key: 'short',    name: '짧게', desc: '3게임 1세트',  games: 3, sets: 1 },
     standard: { key: 'standard', name: '표준', desc: '6게임 1세트',  games: 6, sets: 1 },
     long:     { key: 'long',     name: '길게', desc: '3세트 2선승',  games: 6, sets: 2 },
+  };
+
+  MG.KINDS = {
+    singles: { key: 'singles', name: '단식', desc: '1 대 1' },
+    doubles: { key: 'doubles', name: '복식', desc: '2 대 2' },
   };
 
   MG.DIFFS = {

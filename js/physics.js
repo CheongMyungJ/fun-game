@@ -4,8 +4,8 @@
   const MG = root.MG;
   const C = MG.C;
 
-  MG.netHeightAt = function (x) {
-    const t = Math.min(1, Math.abs(x) / C.NET_HALF_W);
+  MG.netHeightAt = function (x, nw) {
+    const t = Math.min(1, Math.abs(x) / (nw || C.NET_HALF_W));
     return C.NET_H + (C.NET_POST_H - C.NET_H) * t * t;
   };
 
@@ -13,7 +13,7 @@
     return {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
       spinA: 0, shot: 'flat', bounces: 0, rolling: false,
-      lastHitter: -1, isServe: false, boxSign: 1, touchedNet: false,
+      lastHitter: -1, lastTeam: -1, dead: false, isServe: false, boxSign: 1, touchedNet: false,
       hitId: 0, visible: false,
     };
   };
@@ -35,8 +35,9 @@
       const t = py / (py - b.y);
       const xi = px + (b.x - px) * t;
       const zi = pz + (b.z - pz) * t;
-      if (Math.abs(xi) <= C.NET_HALF_W) {
-        const nh = MG.netHeightAt(xi);
+      const NW = surf.netHalfW || C.NET_HALF_W;
+      if (Math.abs(xi) <= NW) {
+        const nh = MG.netHeightAt(xi, NW);
         if (zi < nh - 0.03) {
           // 네트에 걸림: 친 쪽 코트로 떨어진다
           b.x = xi;
@@ -95,14 +96,14 @@
   };
 
   // 목표 지점에 떨어지는 초기 속도 계산. 네트를 clear 만큼 넘기도록 필요하면 궤적을 띄운다.
-  MG.solveShot = function (p0, tx, ty, vh, g, clear) {
+  MG.solveShot = function (p0, tx, ty, vh, g, clear, nw) {
     const dx = tx - p0.x, dy = ty - p0.y;
     const d = Math.hypot(dx, dy) || 0.001;
     let t = d / Math.max(vh, 1);
     if ((p0.y < 0) !== (ty < 0) && Math.abs(dy) > 0.01) {
       const f = MG.clamp(Math.abs(p0.y) / Math.abs(dy), 0.03, 0.97);
       const xn = p0.x + dx * f;
-      const zn = MG.netHeightAt(xn) + clear;
+      const zn = MG.netHeightAt(xn, nw) + clear;
       const rhs = 2 * (zn - p0.z * (1 - f)) / (g * f * (1 - f));
       if (rhs > 0) t = Math.max(t, Math.sqrt(rhs));
     }

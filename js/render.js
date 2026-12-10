@@ -28,6 +28,7 @@
       this.botPad = 24;
       this.topPad = 86;
       this.landing = null; this.landingId = -1;
+      this.courtHW = C.HALF_W; // 지금 그리는 코트의 반폭(복식이면 더 넓다)
       this.crowd = this.makeCrowd();
       this.resize();
     }
@@ -85,7 +86,7 @@
           const zc = dy * cos - dz * sin, yc = dy * sin + dz * cos;
           return { x: x / zc, y: -yc / zc };
         };
-        const n = pr(C.HALF_W + 2.3, -(C.HALF_L + 1.5), 0);
+        const n = pr(this.courtHW + 2.3, -(C.HALF_L + 1.5), 0);
         const bot = pr(0, -(C.HALF_L + 4.7), 0);
         const top = pr(0, C.BOUND_Y, WALL_H + 1.4);
         const fh = (W * 0.5 * 0.985) / n.x;
@@ -173,9 +174,10 @@
       this.t += dt;
       const W = this.W, H = this.H;
       const cam = this.cam;
-      const p0 = match.players[0];
-      const tx = MG.clamp(p0.x * 0.45, -3.4, 3.4);
-      cam.x += (tx - cam.x) * Math.min(1, dt * 5);
+      if (match.halfW !== this.courtHW) { this.courtHW = match.halfW; this.fitCamera(); }
+      // 카메라는 주인공을 따라 좌우로 조금 움직인다(관전 중에는 공을 따라간다)
+      const tx = view.spectate ? MG.clamp(match.ball.x * 0.25, -2.2, 2.2) : MG.clamp(match.players[0].x * 0.45, -3.4, 3.4);
+      cam.x += (tx - cam.x) * Math.min(1, dt * (view.spectate ? 2.5 : 5));
       this.cheer = Math.max(0, this.cheer - dt * 0.45);
       this.netShake = Math.max(0, this.netShake - dt * 3);
       this.shake = Math.max(0, this.shake - dt);
@@ -266,7 +268,9 @@
 
     drawCourt(match) {
       const ctx = this.ctx, surf = match.surf;
-      const HW = C.HALF_W, HL = C.HALF_L, SV = C.SERVICE;
+      const HL = C.HALF_L, SV = C.SERVICE;
+      const SW = C.HALF_W;          // 단식 사이드라인(서비스 박스의 바깥 선)
+      const HW = match.halfW;       // 이 경기의 바깥 사이드라인
       if (surf.key === 'hard') this.groundRect(-HW - 1.6, -HL - 2.6, HW + 1.6, HL + 2.6, surf.out2);
       this.groundRect(-HW, -HL, HW, HL, surf.court);
       if (surf.key === 'grass') {
@@ -280,7 +284,7 @@
         const n = 16, h = (HL * 2) / n;
         for (let i = 0; i < n; i += 2) this.groundRect(-HW, -HL + i * h, HW, -HL + (i + 0.5) * h, surf.court2);
       } else {
-        this.groundRect(-HW, -SV, HW, SV, surf.court2);
+        this.groundRect(-SW, -SV, SW, SV, surf.court2);
       }
       // 라인
       const L = '#FFFFFF';
@@ -290,8 +294,13 @@
       this.groundRect(-HW - w, HL - wb, HW + w, HL + wb, L);
       this.groundRect(-HW - w, -HL, -HW + w, HL, L);
       this.groundRect(HW - w, -HL, HW + w, HL, L);
-      this.groundRect(-HW, -SV - w, HW, -SV + w, L);
-      this.groundRect(-HW, SV - w, HW, SV + w, L);
+      if (HW > SW) {
+        // 복식 코트: 안쪽에 단식 사이드라인이 하나 더 있다
+        this.groundRect(-SW - w, -HL, -SW + w, HL, L);
+        this.groundRect(SW - w, -HL, SW + w, HL, L);
+      }
+      this.groundRect(-SW, -SV - w, SW, -SV + w, L);
+      this.groundRect(-SW, SV - w, SW, SV + w, L);
       this.groundRect(-w, -SV, w, SV, L);
       this.groundRect(-w, -HL, w, -HL + 0.3, L);
       this.groundRect(-w, HL - 0.3, w, HL, L);
@@ -317,7 +326,7 @@
       const st = match.state;
 
       // 서브 넣을 박스 표시
-      if ((st === 'serve' || st === 'toss') && view.showAim && match.score.server === 0) {
+      if ((st === 'serve' || st === 'toss') && view.showAim && match.srv === 0) {
         const bs = match.serveBoxSign(me);
         ctx.globalAlpha = 0.16 + Math.sin(this.t * 5) * 0.05;
         this.groundRect(Math.min(0, bs * C.HALF_W), 0, Math.max(0, bs * C.HALF_W), C.SERVICE, '#FFF27A');
@@ -327,7 +336,7 @@
       }
 
       // 상대 공이 떨어질 자리
-      if (st === 'rally' && view.showLanding && b.lastHitter === 1 && b.bounces === 0) {
+      if (st === 'rally' && view.showLanding && b.lastTeam === 1 && b.bounces === 0) {
         if (this.landingId !== b.hitId) { this.landingId = b.hitId; this.landing = MG.predictBounce(b, match.surf); }
         const l = this.landing;
         if (l && l.y < 0.5) {
@@ -404,7 +413,7 @@
       }
 
       for (const it of items) {
-        if (it.k === 'net') this.drawNet();
+        if (it.k === 'net') this.drawNet(match);
         else if (it.k === 'ball') this.drawBall(match, dt);
         else this.drawPlayer(match, it.p, view);
       }
@@ -440,15 +449,15 @@
       }
     }
 
-    drawNet() {
+    drawNet(match) {
       const ctx = this.ctx;
-      const NW = C.NET_HALF_W;
+      const NW = match.surf.netHalfW || C.NET_HALF_W;
       const n = 24;
       const top = [], bot = [];
       for (let i = 0; i <= n; i++) {
         const x = -NW + (2 * NW * i) / n;
         const wob = this.netShake > 0 ? Math.sin(this.t * 60 + i) * 0.05 * this.netShake : 0;
-        top.push(this.P(x, 0, MG.netHeightAt(x) + wob));
+        top.push(this.P(x, 0, MG.netHeightAt(x, NW) + wob));
         bot.push(this.P(x, 0, 0));
       }
       ctx.beginPath();
@@ -540,10 +549,10 @@
         ctx.lineWidth = Math.max(4, (full ? 0.17 + Math.sin(this.t * 30) * 0.03 : 0.13) * q.s);
         ctx.lineCap = 'round'; ctx.stroke();
       }
-      const isServer = match.score.server === p.idx;
+      const isServer = match.srv === p.idx;
       MG.drawChar(ctx, q.x, q.y, s, p.char, {
-        view: p.idx === 0 ? 'back' : 'front',
-        outfit: MG.OUTFITS[p.idx],
+        view: p.sg < 0 ? 'back' : 'front',
+        outfit: MG.OUTFITS[p.team],
         t: this.t + p.idx * 1.7,
         moving: p.moving, runPhase: p.runPhase,
         charging: p.charging, charge: p.charging ? p.charge : 0,
@@ -551,13 +560,16 @@
         emote: p.emote,
         tossing: isServer && match.state === 'toss',
       });
-      // "나" 표시
-      if (view.showMe && p.idx === 0 && match.state === 'intro') {
-        ctx.font = `${Math.max(13, 0.5 * q.s)}px "Jua", sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-        ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = '#FFFFFF';
-        const ty = q.y - 2.25 * s;
-        ctx.strokeText('나', q.x, ty); ctx.fillText('나', q.x, ty);
+      // 경기 시작 때 머리 위 이름표: 내 캐릭터에는 "나", 여럿이 하는 경기에서는 모두의 이름
+      if (match.state === 'intro') {
+        const tag = view.showMe && p.idx === 0 ? '나' : (view.showNames ? match.names[p.idx] : null);
+        if (tag) {
+          ctx.font = `${Math.max(13, 0.5 * q.s)}px "Jua", sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = p.idx === 0 && view.showMe ? '#FFFFFF' : MG.OUTFITS[p.team];
+          const ty = q.y - 2.25 * s;
+          ctx.strokeText(tag, q.x, ty); ctx.fillText(tag, q.x, ty);
+        }
       }
     }
   }
