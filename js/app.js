@@ -30,10 +30,14 @@
     sound: true, voice: true, char: 'dog', opp: 'random', partner: 'random', diff: 'normal',
     court: 'hard', format: 'short', kind: 'singles', nick: '', trophies: 0,
     ctrl: 'five', // 샷 조작: 'five' 버튼 5개 | 'one' 버튼 하나(밀어서 치기)
+    landing: true,  // 상대 공이 떨어질 자리 표시(AI 대전·토너먼트)
+    roomLand: 'on', // 내가 방을 만들 때의 방 설정(온라인은 방장이 정한 대로 모두가 따른다)
   };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* 저장소 없음 */ }
   if (!MG.KINDS[prefs.kind]) prefs.kind = 'singles';
   if (prefs.ctrl !== 'one') prefs.ctrl = 'five';
+  prefs.landing = prefs.landing !== false;
+  if (prefs.roomLand !== 'off') prefs.roomLand = 'on';
   function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* noop */ } }
 
   // 닉네임은 화면에 그대로 찍히므로 길이와 글자를 제한한다
@@ -95,6 +99,27 @@
     $('#opt-voice').setAttribute('aria-pressed', String(prefs.voice));
   }
   function toggleSound() { prefs.sound = !prefs.sound; savePrefs(); syncSound(); if (prefs.sound) A.click(); }
+
+  // ───────── 낙하지점 표시 ─────────
+  // 온라인 경기는 방 설정을, 그 밖에는 내 설정을 따른다
+  const ONOFF = { on: { name: '켜기', desc: '흰 원으로 보여요' }, off: { name: '끄기', desc: '더 어려워요' } };
+  const inRoomMatch = () => !!app.match && app.mode === 'online';
+  const landOn = () => (inRoomMatch() ? app.cfg.landing !== false : prefs.landing);
+  function syncLand() {
+    const on = landOn(), room = inRoomMatch();
+    $('#opt-land').setAttribute('aria-pressed', String(prefs.landing));
+    $('#pause-land-label').textContent = room ? '낙하지점 표시 · 방 설정' : '낙하지점 표시';
+    $$('#pause-land [data-land]').forEach(b => {
+      b.setAttribute('aria-pressed', String((b.dataset.land === 'on') === on));
+      b.disabled = room;
+    });
+    if (app.view) app.view.showLanding = !!app.view.showMe && on;
+  }
+  function setLand(on) {
+    if (inRoomMatch()) return; // 방 설정은 경기 중에 바꿀 수 없다
+    prefs.landing = !!on;
+    savePrefs(); syncLand(); A.select();
+  }
 
   // ───────── 샷 조작 방식 ─────────
   const oneBtn = () => prefs.ctrl === 'one';
@@ -227,6 +252,7 @@
     if (mode === 'ai' || mode === 'host') row.append(segField('코트', 'court', MG.SURFACES, true));
     if (mode !== 'join') row.append(segField('경기 길이', 'format', MG.FORMATS));
     if (mode === 'host') row.append(segField('빈 자리를 채울 컴퓨터', 'diff', MG.DIFFS));
+    if (mode === 'host') row.append(segField('낙하지점 표시 (방 설정)', 'roomLand', ONOFF));
     if (row.children.length) body.append(row);
     if (mode === 'tour') body.append(el('p', { class: 'lead', text: '세 번 이기면 우승! 코트는 8강 하드, 준결승 클레이, 결승 잔디로 바뀌어요.' }));
     if (mode === 'host') body.append(el('p', { class: 'lead', text: '방을 만들면 코드가 나와요. 친구들은 그 코드로 선수나 관전자로 들어올 수 있어요.' }));
@@ -287,7 +313,7 @@
     const playing = cfg.mode !== 'attract';
     const mine = playing && !app.spectate;
     app.view = {
-      showAim: mine, showLanding: mine, showMe: mine,
+      showAim: mine, showLanding: mine && landOn(), showMe: mine,
       showNames: playing && (app.spectate || online || m.doubles), spectate: app.spectate,
     };
     $('#hud').hidden = !playing;
@@ -304,7 +330,7 @@
       showScreen(null); hideModals();
       buildBoard(m);
       const f = MG.FORMATS[cfg.format], s = MG.SURFACES[cfg.surface];
-      callout(app.spectate ? '관전 시작!' : '경기 시작!', `${m.teamName(0)} vs ${m.teamName(1)} · ${s.name} 코트 · ${f.desc}`, '', 1600);
+      callout(app.spectate ? '관전 시작!' : '경기 시작!', `${m.teamName(0)} vs ${m.teamName(1)} · ${s.name} 코트 · ${f.desc}${landOn() ? '' : ' · 낙하지점 숨김'}`, '', 1600);
       A.jingle('start');
       if (online) updatePing();
     }
@@ -763,8 +789,8 @@
   // ───────── 온라인 방 ─────────
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
-  const PROTO = 3;
-  const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
+  const PROTO = 4;
+  const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-land', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {
     const host = role === 'host';
@@ -802,7 +828,12 @@
     const kind = MG.KINDS[R.doubles ? 'doubles' : 'singles'];
     const s = MG.SURFACES[R.court] || MG.SURFACES.hard, f = MG.FORMATS[R.format] || MG.FORMATS.short;
     const info = $('#lobby-info');
-    info.textContent = `${kind.name} · ${s.name} 코트 · ${f.desc}`; info.hidden = false;
+    const land = R.land !== false;
+    info.textContent = `${kind.name} · ${s.name} 코트 · ${f.desc}${land || (host && lobby) ? '' : ' · 낙하지점 숨김'}`; info.hidden = false;
+    // 방 설정: 방장은 대기실에서 낙하지점 표시를 바꿀 수 있다
+    const lb = $('#lobby-land');
+    lb.hidden = !(host && lobby);
+    lb.setAttribute('aria-pressed', String(land));
     $('#lobby-text').textContent = R.phase === 'playing' ? '경기가 진행 중이에요. 곧 관전 화면으로 들어가요.'
       : R.phase === 'result' ? '경기가 막 끝났어요. 방장이 다음 경기를 정하고 있어요.'
       : host ? '친구에게 코드를 알려주세요. 다 모이면 경기 시작! 빈 자리는 컴퓨터가 채워요.'
@@ -896,6 +927,7 @@
     app.on = { role: 'host', slot: 0, room: null, asked: false, left: '' };
     app.room = {
       doubles: prefs.kind === 'doubles', court: prefs.court, format: prefs.format, lv: MG.DIFFS[prefs.diff].level,
+      land: prefs.roomLand !== 'off',
       phase: 'lobby', first: 0, slots: null, gone: false,
       mem: { host: { id: 'host', char: okChar(prefs.char), nick: myNick(), seat: 0, ok: true, again: false } },
     };
@@ -926,13 +958,13 @@
     }
     let w = 0;
     for (const k in R.mem) if (R.mem[k].ok && R.mem[k].seat < 0) w++;
-    return { t: 'room', doubles: R.doubles, court: R.court, format: R.format, phase: R.phase, slots, watchers: w, you: R.mem[id] ? R.mem[id].seat : -1 };
+    return { t: 'room', doubles: R.doubles, court: R.court, format: R.format, land: R.land, phase: R.phase, slots, watchers: w, you: R.mem[id] ? R.mem[id].seat : -1 };
   }
 
   function startMsgFor(id) {
     const R = app.room;
     return {
-      t: 'start', doubles: R.doubles, court: R.court, format: R.format, first: R.first, lv: R.lv,
+      t: 'start', doubles: R.doubles, court: R.court, format: R.format, land: R.land, first: R.first, lv: R.lv,
       slots: R.slots.map(pub), you: R.mem[id] ? R.mem[id].seat : -1,
     };
   }
@@ -1174,7 +1206,7 @@
     startMatch({
       mode: 'online', spectate: you < 0, chars, ctrl, names, humanRemote, aiLevel,
       surface: MG.SURFACES[msg.court] ? msg.court : 'hard', format: MG.FORMATS[msg.format] ? msg.format : 'short',
-      firstServer: (msg.first ? 1 : 0) ^ (vslot & 1), host, vslot,
+      firstServer: (msg.first ? 1 : 0) ^ (vslot & 1), host, vslot, landing: msg.land !== false,
       send: host ? (m => Net.broadcast(m)) : (you >= 0 ? (m => Net.send(m)) : null),
     });
   }
@@ -1397,6 +1429,9 @@
       : '준비되면 계속하기를 눌러 주세요.';
     $('#pause-resume').textContent = app.spectate ? '계속 보기' : '계속하기';
     $('#pause-ctrl').hidden = app.spectate;
+    $('#pause-land').hidden = app.spectate;
+    $('#m-pause').classList.toggle('plain', app.spectate); // 관전 중에는 설정 칸이 없다
+    syncLand();
     $('#pause-quit').textContent = host ? '방 닫기' : online ? '방에서 나가기' : '그만두기';
     $('#m-pause').hidden = false;
   }
@@ -1465,7 +1500,7 @@
       shotBtns: $$('#shots .shot'),
       oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'),
     });
-    syncCtrl();
+    syncCtrl(); syncLand();
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
       A.unlock();
@@ -1514,6 +1549,15 @@
     $('#opt-voice').addEventListener('click', () => { prefs.voice = !prefs.voice; savePrefs(); syncSound(); A.click(); });
     $('#btn-pause').addEventListener('click', () => { A.click(); openPause(); });
     $('#opt-ctrl').addEventListener('click', () => setCtrl(oneBtn() ? 'five' : 'one'));
+    $('#opt-land').addEventListener('click', () => setLand(!prefs.landing));
+    $$('#pause-land [data-land]').forEach(b => b.addEventListener('click', () => setLand(b.dataset.land === 'on')));
+    $('#lobby-land').addEventListener('click', () => {
+      const R = app.room;
+      if (!R || app.on.role !== 'host' || R.phase !== 'lobby') return;
+      R.land = !R.land;
+      prefs.roomLand = R.land ? 'on' : 'off';
+      savePrefs(); A.select(); hostSync();
+    });
     $$('#pause-ctrl [data-ctrl]').forEach(b => b.addEventListener('click', () => setCtrl(b.dataset.ctrl)));
     $('#pause-resume').addEventListener('click', () => { A.click(); closePause(); });
     $('#pause-help').addEventListener('click', () => { A.click(); openHelp('pause'); });
