@@ -29,9 +29,11 @@
   const prefs = {
     sound: true, voice: true, char: 'dog', opp: 'random', partner: 'random', diff: 'normal',
     court: 'hard', format: 'short', kind: 'singles', nick: '', trophies: 0,
+    ctrl: 'five', // 샷 조작: 'five' 버튼 5개 | 'one' 버튼 하나(밀어서 치기)
   };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* 저장소 없음 */ }
   if (!MG.KINDS[prefs.kind]) prefs.kind = 'singles';
+  if (prefs.ctrl !== 'one') prefs.ctrl = 'five';
   function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* noop */ } }
 
   // 닉네임은 화면에 그대로 찍히므로 길이와 글자를 제한한다
@@ -48,7 +50,7 @@
     setupMode: 'ai', tour: null, tourDone: false,
     on: { role: null, slot: -1, room: null, asked: false, left: '' }, // 온라인: 내 역할과 방장이 알려 준 방 상태
     room: null,                                                      // 방장만: 방의 원본 상태
-    timers: [], sb: null, serveHints: 0, rallyHints: 0, teamHints: 0, pingT: 0, helpFrom: null,
+    timers: [], sb: null, serveHints: 0, rallyHints: 0, teamHints: 0, swipeHints: 0, pingT: 0, helpFrom: null,
   };
 
   function later(fn, ms) { const id = setTimeout(fn, ms); app.timers.push(id); return id; }
@@ -93,6 +95,22 @@
     $('#opt-voice').setAttribute('aria-pressed', String(prefs.voice));
   }
   function toggleSound() { prefs.sound = !prefs.sound; savePrefs(); syncSound(); if (prefs.sound) A.click(); }
+
+  // ───────── 샷 조작 방식 ─────────
+  const oneBtn = () => prefs.ctrl === 'one';
+  function syncCtrl() {
+    const one = oneBtn();
+    I.setMode(prefs.ctrl);
+    $('#touch').classList.toggle('one', one);
+    $('#keys').classList.toggle('one', one);
+    $('#opt-ctrl').setAttribute('aria-pressed', String(one));
+    $$('#pause-ctrl [data-ctrl]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ctrl === prefs.ctrl)));
+  }
+  function setCtrl(v) {
+    prefs.ctrl = v === 'one' ? 'one' : 'five';
+    savePrefs(); syncCtrl(); A.select();
+    app.serveHints = 0; app.rallyHints = 0; app.swipeHints = 0; // 바뀐 조작법으로 다시 안내한다
+  }
 
   // ───────── 설정 화면 ─────────
   function charCards(selected, onPick, opts) {
@@ -397,14 +415,22 @@
     } else stake.hidden = true;
     if (app.spectate) return;
     const touch = isTouch(), srv = m.srv;
-    if (srv === 0 && sc.serveNum === 2) hint('세컨드 서브 · 탑스핀이 안전해요', 3500);
-    else if (srv === 0 && app.serveHints < 2) { app.serveHints++; hint(`${touch ? '샷 버튼으로' : 'Z·X·C 키로'} 토스 → 가장 높을 때 한 번 더!`); }
+    const one = oneBtn(), btn = one ? (touch ? '샷 버튼을' : '마우스를') : (touch ? '샷 버튼을' : 'Z 키를');
+    if (srv === 0 && sc.serveNum === 2) hint(one ? '세컨드 서브 · 위로 밀며 떼면 안전한 탑스핀' : '세컨드 서브 · 탑스핀이 안전해요', 3500);
+    else if (srv === 0 && app.serveHints < 2) {
+      app.serveHints++;
+      hint(one ? `${btn} 눌러 토스 → 가장 높을 때 떼기!` : `${touch ? '샷 버튼으로' : 'Z·X·C 키로'} 토스 → 가장 높을 때 한 번 더!`);
+    }
     else if (m.doubles && app.teamHints < 4 && (srv === 2 || m.rcv === 2)) {
       app.teamHints++;
       hint(srv === 2 ? '파트너가 서브해요 · 네트 앞을 지켜 주세요' : '이번 서브는 파트너가 받아요', 3500);
+    } else if (one && app.swipeHints < 3) {
+      const n = app.swipeHints++;
+      hint([`${btn} 누른 채 위로 밀면 탑스핀, 아래로 밀면 슬라이스`, '더 길게 밀면 로브와 드롭 · 그대로 떼면 플랫',
+        `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`][n], 5000);
     } else if (app.rallyHints < 4) {
       const n = app.rallyHints++;
-      hint(n % 2 === 0 ? `${touch ? '샷 버튼을' : 'Z 키를'} 꾹 누르면 알아서 자리 잡아요`
+      hint(n % 2 === 0 ? `${btn} 꾹 누르면 알아서 자리 잡아요`
         : `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`, 5000);
     }
   }
@@ -1370,6 +1396,7 @@
       : online ? '온라인 경기는 멈추지 않아요. 다른 선수들이 기다리고 있어요!'
       : '준비되면 계속하기를 눌러 주세요.';
     $('#pause-resume').textContent = app.spectate ? '계속 보기' : '계속하기';
+    $('#pause-ctrl').hidden = app.spectate;
     $('#pause-quit').textContent = host ? '방 닫기' : online ? '방에서 나가기' : '그만두기';
     $('#m-pause').hidden = false;
   }
@@ -1400,6 +1427,7 @@
     if (!m) return;
     if (!app.paused) {
       const inp = I.poll();
+      I.setServing(m.srv === 0 && (m.state === 'serve' || m.state === 'toss'));
       // 받을 수 없는 위너가 떨어지는 순간에는 경기 시간이 느리게 흐른다
       const slow = m.slowAmt() > 0;
       if (slow !== app.slowOn) { app.slowOn = slow; if (slow && app.mode !== 'attract') A.slowIn(); }
@@ -1435,7 +1463,9 @@
     I.init({
       stickZone: $('#stick-zone'), stickBase: $('#stick-base'), stickKnob: $('#stick-knob'),
       shotBtns: $$('#shots .shot'),
+      oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'),
     });
+    syncCtrl();
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
       A.unlock();
@@ -1483,6 +1513,8 @@
     $('#btn-sound').addEventListener('click', toggleSound);
     $('#opt-voice').addEventListener('click', () => { prefs.voice = !prefs.voice; savePrefs(); syncSound(); A.click(); });
     $('#btn-pause').addEventListener('click', () => { A.click(); openPause(); });
+    $('#opt-ctrl').addEventListener('click', () => setCtrl(oneBtn() ? 'five' : 'one'));
+    $$('#pause-ctrl [data-ctrl]').forEach(b => b.addEventListener('click', () => setCtrl(b.dataset.ctrl)));
     $('#pause-resume').addEventListener('click', () => { A.click(); closePause(); });
     $('#pause-help').addEventListener('click', () => { A.click(); openHelp('pause'); });
     $('#pause-quit').addEventListener('click', quitMatch);

@@ -412,6 +412,8 @@ kbd {
   background: rgba(255, 253, 246, .82); border-radius: 12px; padding: 6px 10px; font-size: 13px; max-width: 70%;
 }
 #keys span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#keys .k1, #keys.one .k5 { display: none; }
+#keys.one .k1 { display: inline-flex; }
 #keys { transition: opacity .8s; }
 #keys.fade { opacity: 0; }
 
@@ -494,6 +496,51 @@ kbd {
 .shot.s-lob, .shot.s-drop, .shot.s-slice { grid-column: span 2; width: 60px; height: 60px; justify-self: center; }
 .shot.s-flat, .shot.s-topspin { grid-column: span 3; width: 78px; height: 78px; justify-self: center; font-size: 17px; }
 
+/* 버튼 하나 방식: 누른 채 위아래로 밀어 샷을 고른다 */
+#shot-one {
+  position: absolute; right: 0; bottom: 0; width: 176px; height: 240px;
+  pointer-events: auto; touch-action: none; -webkit-touch-callout: none;
+  display: none; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px;
+  /* 아래로 밀 자리가 남도록 버튼을 화면 끝에서 띄워 둔다 */
+  padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+}
+#touch.one #shots { display: none; }
+#touch.one #shot-one { display: flex; }
+#one-btn {
+  width: 98px; height: 98px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c-flat); border: var(--line) solid var(--ink); box-shadow: 0 5px 0 var(--ink);
+  font-size: 21px; line-height: 1; opacity: .95; transition: transform .08s, box-shadow .08s, background .1s;
+}
+#shot-one.on #one-btn { transform: translateY(4px) scale(.97); box-shadow: 0 1px 0 var(--ink); opacity: 1; }
+#shot-one[data-shot="topspin"] #one-btn { background: var(--c-topspin); }
+#shot-one[data-shot="slice"] #one-btn { background: var(--c-slice); }
+#shot-one[data-shot="lob"] #one-btn { background: var(--c-lob); }
+#shot-one[data-shot="drop"] #one-btn { background: var(--c-drop); }
+.one-tip { font-size: 12.5px; line-height: 1.5; white-space: nowrap; background: rgba(255, 253, 246, .84); border-radius: 999px; padding: 0 10px; }
+#shot-one.on .one-tip { visibility: hidden; }
+
+/* 누른 자리 옆에 뜨는 안내 띠. 칸 높이 + 간격(48px)이 샷이 바뀌는 거리와 같다 */
+#swipe-rail {
+  position: absolute; z-index: 30; width: 96px; margin: -118px 0 0 -48px; pointer-events: none;
+  display: grid; grid-auto-rows: 44px; gap: 4px;
+}
+#swipe-rail span {
+  display: grid; place-items: center; border-radius: 14px; font-size: 15px; line-height: 1;
+  background: rgba(255, 253, 246, .8); color: var(--muted); border: 2.5px solid rgba(59, 42, 74, .4);
+  transition: transform .07s;
+}
+#swipe-rail span.on { color: var(--ink); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); transform: scale(1.1); font-size: 17px; }
+#swipe-rail span.on[data-shot="lob"] { background: var(--c-lob); }
+#swipe-rail span.on[data-shot="topspin"] { background: var(--c-topspin); }
+#swipe-rail span.on[data-shot="flat"] { background: var(--c-flat); }
+#swipe-rail span.on[data-shot="slice"] { background: var(--c-slice); }
+#swipe-rail span.on[data-shot="drop"] { background: var(--c-drop); }
+#swipe-rail.mouse span:not(.on) { background: rgba(255, 253, 246, .5); border-color: rgba(59, 42, 74, .22); color: rgba(59, 42, 74, .7); }
+#swipe-rail.serve span[data-shot="lob"], #swipe-rail.serve span[data-shot="drop"] { visibility: hidden; }
+#pause-ctrl { width: 100%; max-width: 300px; text-align: left; }
+#pause-ctrl .seg button { font-size: 16px; min-height: 48px; }
+.shotlist.swipe li { grid-template-columns: 18px 5em 1fr; }
+
 /* ───────── 좁은 화면 ───────── */
 @media (max-width: 640px) {
   .cards { grid-template-columns: repeat(4, 1fr); }
@@ -553,5 +600,5 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .dots i, #callout, #stake, .chat-toast, #hawk, #hawk-result, .hawk-head i, #callout.gold #callout-main { animation: none; }
-  .btn, .shot { transition: none; }
+  .btn, .shot, #one-btn, #swipe-rail span { transition: none; }
 }

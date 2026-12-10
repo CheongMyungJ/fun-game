@@ -268,6 +268,12 @@
           p.wishY = 0;
           for (let i = 0; i < edges.length; i++) {
             const e = edges[i];
+            if (e.sw) {
+              // 버튼 하나(밀어서 치기): 누르면 토스, 떼는 순간에 치고 그때 민 방향이 서브 종류가 된다
+              if (e.down) { if (!e.chg && this.state === 'serve' && this.stateT > 0.3) this.toss(p); }
+              else if (this.state === 'toss') this.serveHit(p, e.type, p.aim);
+              continue;
+            }
             if (!e.down) continue;
             if (this.state === 'serve' && this.stateT > 0.3) this.toss(p);
             else if (this.state === 'toss') this.serveHit(p, e.type, p.aim);
@@ -287,6 +293,7 @@
         const e = edges[i];
         if (e.down) {
           if (!p.charging) {
+            if (e.chg) continue; // 누른 채 샷만 바꾼 것으로는 새로 힘을 모으지 않는다
             p.charging = true; p.charge = 0; p.shotType = e.type; p.buffer = 0;
           } else if (e.type !== p.shotType) {
             p.shotType = e.type;

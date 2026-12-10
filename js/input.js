@@ -1,4 +1,5 @@
-/* 입력: 키보드(방향키/WASD + ZXCVB 또는 JKLIO)와 터치(조이스틱 + 샷 버튼 5개) */
+/* 입력: 키보드(방향키/WASD + ZXCVB 또는 JKLIO)와 터치(조이스틱 + 샷 버튼 5개).
+   '버튼 하나' 방식에서는 샷 버튼(터치)이나 마우스를 누른 채 위아래로 민 거리로 샷을 고른다. */
 (function (root) {
   'use strict';
   const MG = root.MG;
@@ -15,7 +16,15 @@
     ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd',
   };
 
+  // 밀어서 치기: 누른 자리에서 위로 밀수록 탑스핀 → 로브, 아래로 밀수록 슬라이스 → 드롭, 그대로면 플랫
+  const SWIPE = ['lob', 'topspin', 'flat', 'slice', 'drop'];
+  const SW_EDGE = [-72, -24, 24, 72]; // 구간의 경계(px, 아래쪽이 +). 안내 띠의 칸 높이(48px)와 맞춘다
+  const SW_STICK = 6;                 // 경계에서 오락가락하지 않게 두는 여유
+
   const I = {
+    mode: 'five',     // 'five' 버튼 5개 | 'one' 버튼 하나(밀어서 치기)
+    sw: { id: null, el: null, y0: 0, idx: 2 },
+    serving: false,   // 서브할 차례에는 로브·드롭 칸이 없다
     state: { mx: 0, my: 0, ax: 0, ay: 0, held: {}, edges: [] },
     keys: { l: 0, r: 0, u: 0, d: 0 },
     keyHeld: {},      // code -> true
@@ -99,6 +108,97 @@
         btn.addEventListener('pointercancel', up);
         btn.addEventListener('contextmenu', e => e.preventDefault());
       });
+
+      // 버튼 하나 방식: 터치는 오른쪽 아래 샷 구역에서, 마우스는 코트 화면 어디서든 누른 채 민다
+      const bind = (el, ok) => {
+        if (!el) return;
+        el.addEventListener('pointerdown', e => {
+          if (this.mode !== 'one' || !this.active || this.sw.id !== null || !ok(e)) return;
+          e.preventDefault();
+          try { el.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+          this.swipeStart(e, el);
+        });
+        el.addEventListener('pointermove', e => { if (e.pointerId === this.sw.id) this.swipeMove(e.clientY); });
+        // 떼는 자리까지 반영한 뒤에 친다(빠르게 튕기듯 밀면 이동 이벤트가 따로 오지 않을 수 있다)
+        const up = e => { if (e.pointerId === this.sw.id) { if (e.type === 'pointerup') this.swipeMove(e.clientY); this.swipeEnd(); } };
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+        el.addEventListener('contextmenu', e => { if (this.mode === 'one' && this.active) e.preventDefault(); });
+      };
+      bind(els.oneZone, () => true);
+      bind(els.canvas, e => e.pointerType !== 'touch' && e.button === 0);
+    },
+
+    setMode(mode) {
+      mode = mode === 'one' ? 'one' : 'five';
+      if (mode === this.mode) return;
+      this.swipeEnd();
+      this.mode = mode;
+    },
+
+    setServing(on) {
+      if (on === this.serving) return;
+      this.serving = on;
+      if (this.els && this.els.rail) this.els.rail.classList.toggle('serve', on);
+    },
+
+    swipeStart(e, el) {
+      const s = this.sw, els = this.els;
+      s.id = e.pointerId; s.el = el; s.y0 = e.clientY; s.idx = 2;
+      this.shotDown('flat', true, false);
+      if (els.oneZone) els.oneZone.classList.add('on');
+      const rail = els.rail;
+      if (rail) {
+        // 안내 띠: 누른 자리 높이에 가운데(플랫) 칸이 온다. 터치는 손가락에 가리지 않게 왼쪽 옆에,
+        // 마우스는 코트를 덜 가리게 화면 바깥쪽 옆에 흐리게 둔다
+        rail.hidden = false;
+        const r = (rail.offsetParent || document.body).getBoundingClientRect();
+        const touch = e.pointerType === 'touch';
+        let x = e.clientX - r.left;
+        x += touch ? -104 : (x > r.width / 2 ? 78 : -78);
+        x = Math.max(54, Math.min(r.width - 54, x));
+        rail.classList.toggle('mouse', !touch);
+        rail.style.left = x + 'px';
+        rail.style.top = (e.clientY - r.top) + 'px';
+      }
+      this.swipeShow();
+    },
+
+    // 민 거리로 구간을 고른다. 한번 들어간 구간은 경계를 조금 넘어야 바뀐다
+    swipeMove(y) {
+      const s = this.sw;
+      if (s.id === null) return;
+      const dy = y - s.y0;
+      let idx = s.idx;
+      while (idx < 4 && dy > SW_EDGE[idx] + SW_STICK) idx++;
+      while (idx > 0 && dy < SW_EDGE[idx - 1] - SW_STICK) idx--;
+      if (this.serving) idx = Math.max(1, Math.min(3, idx));
+      if (idx === s.idx) return;
+      const old = SWIPE[s.idx];
+      s.idx = idx;
+      // 새 샷을 먼저 누르고 옛 샷은 소리 없이 뗀다: 모으던 힘은 그대로, 샷 종류만 바뀐다
+      this.shotDown(SWIPE[idx], true, true);
+      this.shotUp(old, true, true);
+      this.swipeShow();
+    },
+
+    swipeEnd() {
+      const s = this.sw, els = this.els;
+      if (s.id === null) return;
+      try { s.el.releasePointerCapture(s.id); } catch (err) { /* noop */ }
+      s.id = null;
+      this.shotUp(SWIPE[s.idx], true, false);
+      s.idx = 2;
+      if (els.oneZone) els.oneZone.classList.remove('on');
+      if (els.rail) els.rail.hidden = true;
+      this.swipeShow();
+    },
+
+    swipeShow() {
+      const els = this.els, type = SWIPE[this.sw.idx];
+      if (els.oneZone) els.oneZone.dataset.shot = this.sw.id === null ? '' : type;
+      if (els.oneName) els.oneName.textContent = this.sw.id === null ? '샷' : (MG.SHOTS[type] ? MG.SHOTS[type].name.replace('드롭샷', '드롭') : type);
+      if (els.rail) for (const c of els.rail.children) c.classList.toggle('on', c.dataset.shot === type);
     },
 
     updateKnob() {
@@ -122,19 +222,27 @@
       if (shot) { if (down) this.shotDown(shot); else this.shotUp(shot); }
     },
 
-    shotDown(type) {
+    // sw: 밀어서 치기에서 온 입력, chg: 누른 채 샷 종류만 바꾼 것, quiet: 경기에 알리지 않고 뗀다
+    shotDown(type, sw, chg) {
       const n = (this.shotCount[type] || 0) + 1;
       this.shotCount[type] = n;
-      if (n === 1) { this.state.held[type] = true; if (this.active) this.state.edges.push({ type, down: true }); }
+      if (n === 1) {
+        this.state.held[type] = true;
+        if (this.active) this.state.edges.push(sw ? { type, down: true, sw: true, chg: !!chg } : { type, down: true });
+      }
     },
 
-    shotUp(type) {
+    shotUp(type, sw, quiet) {
       const n = Math.max(0, (this.shotCount[type] || 0) - 1);
       this.shotCount[type] = n;
-      if (n === 0 && this.state.held[type]) { this.state.held[type] = false; if (this.active) this.state.edges.push({ type, down: false }); }
+      if (n === 0 && this.state.held[type]) {
+        this.state.held[type] = false;
+        if (this.active && !quiet) this.state.edges.push(sw ? { type, down: false, sw: true } : { type, down: false });
+      }
     },
 
     releaseAll() {
+      this.swipeEnd();
       this.keys.l = this.keys.r = this.keys.u = this.keys.d = 0;
       this.keyHeld = {};
       for (const t in this.shotCount) {
