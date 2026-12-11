@@ -15,6 +15,7 @@
       spinA: 0, shot: 'flat', bounces: 0, rolling: false,
       lastHitter: -1, lastTeam: -1, dead: false, isServe: false, boxSign: 1, touchedNet: false,
       hitId: 0, visible: false,
+      fx: null, // 이 공에 실린 필살기(없으면 null)
     };
   };
 

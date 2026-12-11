@@ -174,10 +174,30 @@
           }
           break;
         case 'hit': {
-          const col = (MG.SHOTS[e.shot] || MG.SHOTS.flat).color;
+          const sp = e.sp ? MG.SPECIALS[e.sp] : null;
+          const col = sp ? sp.color : (MG.SHOTS[e.shot] || MG.SHOTS.flat).color;
+          if (sp) {
+            // 필살기가 실린 타구: 큰 별과 불꽃, 발밑의 고리
+            this.addStar(e.x, e.y, e.z, '#FFFFFF', 1.25);
+            this.addStar(e.x, e.y, e.z, col, 0.85);
+            this.addBurst(e.x, e.y, e.z, col, 16, 5.5);
+            this.addRing(e.x, e.y, col, 1.3);
+            this.shake = Math.max(this.shake, 0.22);
+            break;
+          }
           this.addStar(e.x, e.y, e.z, e.smash ? '#FFFFFF' : col, e.smash ? 0.9 : 0.45 + 0.35 * e.charge);
           this.addBurst(e.x, e.y, e.z, col, e.smash ? 10 : 5, e.smash ? 5 : 3);
           if (e.smash || (e.serve && e.q > 0.85)) this.shake = 0.18;
+          break;
+        }
+        case 'special': {
+          // 필살기를 쓰는 순간: 선수 둘레에 고리와 불꽃
+          const p = match.players[e.p], sp = MG.SPECIALS[e.id];
+          if (!p || !sp) break;
+          this.addRing(p.x, p.y, sp.color, 1.6);
+          this.addRing(p.x, p.y, '#FFFFFF', 1.0);
+          this.addBurst(p.x, p.y, 1.0, sp.color, 14, 4);
+          this.addStar(p.x, p.y, 1.5, sp.color, 0.7);
           break;
         }
         case 'net': case 'cord': this.netShake = 1; break;
@@ -224,6 +244,15 @@
       this.drawDecals(match, view, fdt);
       this.drawEntities(match, view, fdt);
 
+      // 안개: 화면 전체에 옅은 막을 씌운다
+      if (match.surf.veil) {
+        ctx.save();
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        ctx.globalAlpha = match.surf.veil[1]; ctx.fillStyle = match.surf.veil[0];
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
       if (this.zoom > 0 || this.flash > 0) {
         ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
         if (this.zoom > 0) {
@@ -243,10 +272,11 @@
       const ctx = this.ctx, W = this.W, H = this.H, surf = match.surf;
       // 하늘
       const g = ctx.createLinearGradient(0, 0, 0, H * 0.5);
-      g.addColorStop(0, '#7CCBFF'); g.addColorStop(1, '#D8F2FF');
+      const sky = surf.sky; // 스토리의 실내·야간 코트는 하늘색이 다르다
+      g.addColorStop(0, sky ? sky[0] : '#7CCBFF'); g.addColorStop(1, sky ? sky[1] : '#D8F2FF');
       ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
       // 구름
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillStyle = sky ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.85)';
       for (let i = 0; i < 4; i++) {
         const cx = ((i * 0.31 + this.t * 0.004 * (1 + i * 0.3)) % 1.3 - 0.15) * W;
         const cy = 18 + (i * 37) % 60;
@@ -384,7 +414,7 @@
       }
 
       // 상대 공이 떨어질 자리
-      if (st === 'rally' && view.showLanding && b.lastTeam === 1 && b.bounces === 0) {
+      if (st === 'rally' && view.showLanding && b.lastTeam === 1 && b.bounces === 0 && b.fx !== 'ghost') {
         if (this.landingId !== b.hitId) { this.landingId = b.hitId; this.landing = MG.predictBounce(b, match.surf); }
         const l = this.landing;
         if (l && l.y < 0.5) {
@@ -553,26 +583,37 @@
     drawBall(match, dt) {
       const ctx = this.ctx;
       const b = match.ball;
-      const col = (MG.SHOTS[b.shot] || MG.SHOTS.flat).color;
+      // 필살기가 실린 공(b.fx)은 그 필살기의 색으로 길게 꼬리를 끈다
+      const fx = match.state === 'rally' && b.fx ? MG.SPECIALS[b.fx] : null;
+      const col = fx ? fx.color : (MG.SHOTS[b.shot] || MG.SHOTS.flat).color;
       const speed = Math.hypot(b.vx, b.vy, b.vz);
+      // 도깨비 샷: 첫 바운드까지 공이 흐릿하고 꼬리가 없다(상대가 친 공은 더 흐릿하다)
+      const ghost = fx && fx.key === 'ghost' && b.bounces === 0;
       // 궤적
       const tr = this.trail;
-      if (match.state === 'rally' && speed > 5) tr.push({ x: b.x, y: b.y, z: b.z });
+      if (match.state === 'rally' && speed > 5 && !ghost) tr.push({ x: b.x, y: b.y, z: b.z });
       else if (tr.length) tr.shift();
       // 느린 화면에서는 꼬리가 길고 진해진다
       const hot = match.clean && match.state === 'rally' ? this.slow : 0;
-      const maxTr = 9 + Math.round(30 * hot);
+      const maxTr = (fx ? 16 : 9) + Math.round(30 * hot);
       while (tr.length > maxTr) tr.shift();
       for (let i = 0; i < tr.length; i++) {
         const q = this.P(tr[i].x, tr[i].y, tr[i].z + 0.1);
         const u = (i + 1) / (tr.length + 1);
-        ctx.globalAlpha = u * (0.42 + 0.3 * hot);
+        ctx.globalAlpha = u * ((fx ? 0.6 : 0.42) + 0.3 * hot);
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, 0.1 * q.s * (0.4 + u * (0.6 + 0.5 * hot))), 0, PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, (fx ? 0.14 : 0.1) * q.s * (0.4 + u * (0.6 + 0.5 * hot))), 0, PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
       const p = this.P(b.x, b.y, b.z + 0.1);
       const r = Math.max(3.4, 0.115 * p.s);
+      if (fx && !ghost) {
+        // 필살기 공 둘레의 빛
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.3 + Math.sin(this.t * 30) * 0.08; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.1, 0, PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      if (ghost) ctx.globalAlpha = (b.lastTeam === 1 ? 0.2 : 0.45) + Math.sin(this.t * 22) * 0.08;
       if (hot > 0) {
         // 공 둘레의 빛
         ctx.fillStyle = '#FFFFFF';
@@ -593,12 +634,39 @@
       ctx.lineWidth = Math.max(1.5, r * 0.28); ctx.strokeStyle = INK; ctx.stroke();
       ctx.beginPath(); ctx.arc(p.x - r * 0.9, p.y, r * 0.95, -0.7, 0.7);
       ctx.lineWidth = Math.max(1, r * 0.16); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 필살기를 준비했거나(다음 샷에 실린다) 효과가 이어지는 동안 발밑에 도는 고리
+    drawAura(p, q) {
+      const sp = p.sp ? MG.SPECIALS[p.sp] : null;
+      if (!sp || !(p.spArmed || p.buff)) return;
+      const ctx = this.ctx;
+      const left = p.buff ? p.buff.t / p.buff.dur : 1;
+      const R = 0.95 + Math.sin(this.t * 9) * 0.06;
+      ctx.globalAlpha = 0.28;
+      this.groundEllipse(p.x, p.y, R, sp.color, null);
+      ctx.globalAlpha = 1;
+      const c = this.P(p.x, p.y, 0), e = this.P(p.x, p.y + R, 0);
+      const ry = Math.max(1, Math.abs(c.y - e.y));
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, R * c.s, ry, 0, -PI / 2, -PI / 2 + PI * 2 * left);
+      ctx.strokeStyle = INK; ctx.lineWidth = Math.max(5, 0.17 * q.s); ctx.lineCap = 'round'; ctx.stroke();
+      ctx.strokeStyle = sp.color; ctx.lineWidth = Math.max(3, 0.1 * q.s); ctx.stroke();
+      // 고리를 따라 도는 반짝이
+      for (let i = 0; i < 3; i++) {
+        const a = this.t * 4 + i * PI * 2 / 3;
+        const x = c.x + Math.cos(a) * R * c.s, y = c.y + Math.sin(a) * ry - (0.25 + 0.2 * Math.sin(this.t * 7 + i)) * q.s;
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, Math.max(2, 0.07 * q.s), 0, PI * 2); ctx.fill(); ctx.stroke();
+      }
     }
 
     drawPlayer(match, p, view) {
       const ctx = this.ctx;
       const q = this.P(p.x, p.y, 0);
       const s = q.s * 1.12;
+      this.drawAura(p, q);
       // 차지 게이지(발밑 링)
       if (p.charging && p.charge > 0.02) {
         const col = p.idx === 0 && p.shotType ? MG.SHOTS[p.shotType].color : '#FFFFFF';

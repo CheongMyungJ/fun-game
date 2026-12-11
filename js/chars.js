@@ -20,6 +20,8 @@
   }
 
   function ease(u) { return 1 - Math.pow(1 - u, 3); }
+  // 어떤 동물로 그릴지: 직접 만든 캐릭터와 스토리의 등장인물은 종(sp)을 따로 가진다
+  const kind = ch => ch.sp || ch.id;
 
   // 라켓 손 위치와 각도 (a: 위쪽 기준, 라켓 든 쪽으로 +)
   function racketPose(o, side) {
@@ -68,7 +70,7 @@
     const lw = 0.045;
     const front = view === 'front';
     for (let i = -1; i <= 1; i += 2) {
-      switch (ch.id) {
+      switch (kind(ch)) {
         case 'cat':
           tri(ctx, i * 0.12, hy - 0.38, i * 0.44, hy - 0.2, i * 0.4, hy - 0.62, ch.fur, lw);
           if (front) tri(ctx, i * 0.2, hy - 0.37, i * 0.38, hy - 0.27, i * 0.36, hy - 0.52, '#FF9DB4', 0);
@@ -104,11 +106,11 @@
   function drawFace(ctx, ch, hy, emote) {
     const ey = hy - 0.02;
     // 종별 얼굴 무늬
-    if (ch.id === 'penguin') ell(ctx, 0, hy + 0.07, 0.34, 0.3, 0, ch.fur2, 0);
-    if (ch.id === 'fox') { ell(ctx, -0.2, hy + 0.16, 0.2, 0.15, 0.3, ch.fur2, 0); ell(ctx, 0.2, hy + 0.16, 0.2, 0.15, -0.3, ch.fur2, 0); }
-    if (ch.id === 'panda') { ell(ctx, -0.18, ey, 0.105, 0.13, 0.35, ch.dark, 0); ell(ctx, 0.18, ey, 0.105, 0.13, -0.35, ch.dark, 0); }
-    if (ch.id === 'dog' || ch.id === 'bear') ell(ctx, 0, hy + 0.14, 0.17, 0.125, 0, ch.fur2, 0);
-    if (ch.id === 'cat' || ch.id === 'rabbit') ell(ctx, 0, hy + 0.15, 0.15, 0.1, 0, ch.fur2, 0);
+    if (kind(ch) === 'penguin') ell(ctx, 0, hy + 0.07, 0.34, 0.3, 0, ch.fur2, 0);
+    if (kind(ch) === 'fox') { ell(ctx, -0.2, hy + 0.16, 0.2, 0.15, 0.3, ch.fur2, 0); ell(ctx, 0.2, hy + 0.16, 0.2, 0.15, -0.3, ch.fur2, 0); }
+    if (kind(ch) === 'panda') { ell(ctx, -0.18, ey, 0.105, 0.13, 0.35, ch.dark, 0); ell(ctx, 0.18, ey, 0.105, 0.13, -0.35, ch.dark, 0); }
+    if (kind(ch) === 'dog' || kind(ch) === 'bear') ell(ctx, 0, hy + 0.14, 0.17, 0.125, 0, ch.fur2, 0);
+    if (kind(ch) === 'cat' || kind(ch) === 'rabbit') ell(ctx, 0, hy + 0.15, 0.15, 0.1, 0, ch.fur2, 0);
 
     // 볼터치
     ctx.globalAlpha = 0.65;
@@ -117,7 +119,7 @@
     ctx.globalAlpha = 1;
 
     // 눈
-    const eyeCol = ch.id === 'panda' ? '#FFFFFF' : INK;
+    const eyeCol = kind(ch) === 'panda' ? '#FFFFFF' : INK;
     ctx.lineCap = 'round';
     for (let i = -1; i <= 1; i += 2) {
       const ex = i * 0.175;
@@ -129,36 +131,45 @@
         ctx.lineWidth = 0.045; ctx.strokeStyle = eyeCol; ctx.stroke();
         ell(ctx, ex + i * 0.06, ey + 0.1, 0.028, 0.045, 0, '#7FD4FF', 0);
       } else {
-        ell(ctx, ex, ey, 0.055, 0.062, 0, eyeCol, 0);
-        ell(ctx, ex - 0.018, ey - 0.022, 0.02, 0.02, 0, ch.id === 'panda' ? INK : '#FFFFFF', 0);
+        const big = emote === 'wow' ? 1.3 : 1;
+        ell(ctx, ex, ey, 0.055 * big, 0.062 * big, 0, eyeCol, 0);
+        ell(ctx, ex - 0.018, ey - 0.022, 0.02 * big, 0.02 * big, 0, kind(ch) === 'panda' ? INK : '#FFFFFF', 0);
+        if (emote === 'mad') {
+          // 치켜뜬 눈썹
+          ctx.beginPath(); ctx.moveTo(ex - i * 0.085, ey - 0.085); ctx.lineTo(ex + i * 0.07, ey - 0.15);
+          ctx.lineWidth = 0.045; ctx.strokeStyle = eyeCol; ctx.stroke();
+        }
       }
     }
 
     // 코와 입
     const ny = hy + 0.1;
-    if (ch.id === 'penguin') {
+    if (kind(ch) === 'penguin') {
       tri(ctx, -0.085, ny - 0.02, 0.085, ny - 0.02, 0, ny + 0.085, '#FFB03B', 0.035);
-    } else if (ch.id === 'pig') {
+    } else if (kind(ch) === 'pig') {
       ell(ctx, 0, ny + 0.03, 0.13, 0.09, 0, ch.fur2, 0.04);
       ell(ctx, -0.045, ny + 0.03, 0.018, 0.03, 0, INK, 0);
       ell(ctx, 0.045, ny + 0.03, 0.018, 0.03, 0, INK, 0);
     } else {
-      const pink = ch.id === 'cat' || ch.id === 'rabbit';
+      const pink = kind(ch) === 'cat' || kind(ch) === 'rabbit';
       ell(ctx, 0, ny, pink ? 0.035 : 0.05, pink ? 0.026 : 0.036, 0, pink ? '#FF7FA0' : INK, 0);
       ctx.lineWidth = 0.032; ctx.strokeStyle = INK;
       ctx.beginPath();
       if (emote === 'joy') {
         ctx.arc(0, ny + 0.05, 0.065, 0.1, PI - 0.1);
         ctx.fillStyle = '#FF7FA0'; ctx.fill();
-      } else if (emote === 'sad') {
+      } else if (emote === 'sad' || emote === 'mad') {
         ctx.arc(0, ny + 0.13, 0.05, PI * 1.15, PI * 1.85);
+      } else if (emote === 'wow') {
+        ctx.ellipse(0, ny + 0.085, 0.04, 0.05, 0, 0, PI * 2);
+        ctx.fillStyle = '#FF7FA0'; ctx.fill();
       } else {
         ctx.arc(-0.045, ny + 0.04, 0.045, 0.1, PI - 0.3);
         ctx.moveTo(0.09, ny + 0.045);
         ctx.arc(0.045, ny + 0.04, 0.045, 0.1, PI - 0.3);
       }
       ctx.stroke();
-      if (ch.id === 'cat') {
+      if (kind(ch) === 'cat') {
         ctx.lineWidth = 0.022; ctx.beginPath();
         for (let i = -1; i <= 1; i += 2) {
           ctx.moveTo(i * 0.26, ny + 0.03); ctx.lineTo(i * 0.47, ny - 0.01);
@@ -173,7 +184,7 @@
     const lw = 0.045;
     const f = flip ? -1 : 1;
     ctx.lineCap = 'round';
-    switch (ch.id) {
+    switch (kind(ch)) {
       case 'dog': {
         const w = Math.sin(t * 11) * 0.35;
         ctx.save(); ctx.translate(f * 0.05, by + 0.12); ctx.rotate(w + f * 0.25);
@@ -229,7 +240,7 @@
     const sqx = 1 + 0.07 * c, sqy = (o.emote === 'sad' ? 0.95 : 1) - 0.09 * c;
 
     // 발
-    const shoe = ch.id === 'penguin' ? '#FFB03B' : '#FFFFFF';
+    const shoe = ch.shoe || (kind(ch) === 'penguin' ? '#FFB03B' : '#FFFFFF');
     for (let i = -1; i <= 1; i += 2) {
       let fy = -0.06, fx = i * 0.19;
       if (o.moving) { const ph = Math.sin(o.runPhase + (i > 0 ? 0 : PI)); fy -= Math.max(0, ph) * 0.13; fx += ph * 0.05; }
@@ -252,14 +263,14 @@
     }
 
     // 라켓을 안 든 팔
-    const armFill = ch.id === 'panda' ? ch.dark : ch.fur;
+    const armFill = kind(ch) === 'panda' ? ch.dark : ch.fur;
     if (o.tossing || o.emote === 'joy') ell(ctx, -side * 0.43, by - 0.52, 0.1, 0.17, -side * 0.25, armFill, lw);
     else ell(ctx, -side * 0.41, by - 0.08, 0.1, 0.15, -side * 0.35, armFill, lw);
 
     // 머리
-    if (ch.id !== 'dog') drawEars(ctx, ch, hy, back ? 'back' : 'front');
+    if (kind(ch) !== 'dog') drawEars(ctx, ch, hy, back ? 'back' : 'front');
     ell(ctx, 0, hy, 0.46, 0.44, 0, ch.fur, lw);
-    if (ch.id === 'dog') drawDogEars(ctx, ch, hy);
+    if (kind(ch) === 'dog') drawDogEars(ctx, ch, hy);
     if (!back) drawFace(ctx, ch, hy, o.emote);
 
     // 머리띠
@@ -276,7 +287,7 @@
     ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(rp.hx, rp.hy); ctx.stroke();
     ctx.strokeStyle = armFill; ctx.lineWidth = 0.2 - lw;
     ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(rp.hx, rp.hy); ctx.stroke();
-    const rcol = '#FFE45C';
+    const rcol = ch.racket || '#FFE45C';
     if (o.swingT >= 0 && o.swingT < 0.24) {
       // 스윙 잔상
       for (let k = 3; k >= 1; k--) {

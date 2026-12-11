@@ -34,6 +34,13 @@
         </button>
       </div>
     </div>
+    <!-- 스토리: 도전 조건과 상대의 필살기 게이지 -->
+    <div id="st-hud" hidden>
+      <div id="goal" hidden></div>
+      <div id="sp-opp"></div>
+    </div>
+    <div id="sp-flash" hidden></div>
+    <button type="button" id="sp-btn" hidden aria-label="필살기"><span id="sp-name"></span><kbd>F</kbd></button>
     <div id="callout" hidden><div id="callout-main"></div><div id="callout-sub"></div></div>
     <div id="hawk" hidden aria-live="polite">
       <div class="hawk-head"><i></i><span>비디오 판독</span></div>
@@ -82,6 +89,7 @@
           <span class="logo-ribbon">챔피언십</span>
         </h1>
         <nav class="menu" aria-label="게임 모드">
+          <button type="button" class="btn big story" data-go="story" id="go-story"><b>스토리</b><small>내 캐릭터를 키워 챔피언까지</small></button>
           <button type="button" class="btn big" data-go="ai"><b>AI 대전</b><small>컴퓨터와 단식·복식</small></button>
           <button type="button" class="btn big" data-go="tour"><b>토너먼트</b><small>8강부터 우승까지</small></button>
           <button type="button" class="btn big" data-go="online"><b>온라인 대전</b><small>친구와 단식·복식, 관전</small></button>
@@ -187,6 +195,68 @@
         </div>
       </div>
     </section>
+
+    <!-- 스토리 모드 -->
+    <section class="screen" id="s-st-slots" hidden>
+      <div class="panel narrow">
+        <header class="panel-head">
+          <button type="button" class="btn small ghost" id="st-slots-back">뒤로</button>
+          <h2>스토리</h2>
+        </header>
+        <div class="panel-body">
+          <p class="lead">내 캐릭터를 만들어 동네 코트에서 몽글 챔피언십 우승까지 키워 보세요. 진행은 이 기기에 저장돼요.</p>
+          <div id="st-slots" class="st-slots"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-st-new" hidden>
+      <div class="panel">
+        <header class="panel-head">
+          <button type="button" class="btn small ghost" id="st-new-back">뒤로</button>
+          <h2>내 캐릭터 만들기</h2>
+        </header>
+        <div class="panel-body" id="st-new-body"></div>
+        <footer class="panel-foot">
+          <button type="button" class="btn primary wide" id="st-new-go">이 캐릭터로 시작</button>
+        </footer>
+      </div>
+    </section>
+
+    <section class="screen" id="s-st-hub" hidden>
+      <div class="panel">
+        <header class="panel-head">
+          <button type="button" class="btn small ghost" id="st-hub-back">나가기</button>
+          <h2 id="st-hub-title">스토리</h2>
+        </header>
+        <div class="panel-body" id="st-hub-body"></div>
+        <footer class="panel-foot st-foot">
+          <button type="button" class="btn" id="st-open-stat">능력치</button>
+          <button type="button" class="btn" id="st-open-shop">장비</button>
+          <button type="button" class="btn" id="st-open-skill">필살기</button>
+        </footer>
+      </div>
+    </section>
+
+    <section class="screen" id="s-st-stage" hidden>
+      <div class="panel narrow center" id="st-stage"></div>
+    </section>
+
+    <section class="screen" id="s-st-talk" hidden>
+      <div id="talk-bg"><i class="sun"></i><i class="far"></i><i class="ground"></i></div>
+      <canvas id="talk-l" class="talk-face" width="220" height="220"></canvas>
+      <canvas id="talk-r" class="talk-face" width="220" height="220"></canvas>
+      <button type="button" class="btn small" id="talk-skip">건너뛰기</button>
+      <div id="talk-box" role="button" tabindex="0" aria-live="polite">
+        <b id="talk-name"></b>
+        <p id="talk-text"></p>
+        <i id="talk-next" aria-hidden="true"></i>
+      </div>
+    </section>
+
+    <section class="screen" id="s-st-result" hidden>
+      <div class="panel narrow center" id="st-result"></div>
+    </section>
   </main>
 
   <!-- 온라인 방 채팅: 새 메시지는 잠깐 떠오르고, 창을 열면 지난 대화와 입력칸이 나온다 -->
@@ -276,10 +346,25 @@
         <p>두 명씩 팀을 이뤄 <b>양옆으로 넓어진 코트</b>를 씁니다. 서브는 네 선수가 한 게임씩 돌아가며 넣고, 서브는 <b>정해진 리시버만</b> 받을 수 있어요. 그다음부터는 우리 팀 누구든 가까운 사람이 치면 됩니다. 파트너가 서브할 때는 네트 앞에서 발리를 노려 보세요.</p>
         <p>AI 대전 복식에서는 <b>파트너, 상대 1, 상대 2의 캐릭터와 난이도를 각각</b> 고를 수 있어요. 약한 파트너와 강한 상대를 붙이는 식으로 원하는 판을 짜 보세요.</p>
 
+        <h3>스토리와 필살기</h3>
+        <p><b>스토리</b>에서는 동물과 털색, 이름을 골라 내 캐릭터를 만들고, 여덟 장(40경기)의 이야기를 따라 동네 코트에서 몽글 챔피언십 결승까지 올라갑니다. 경기를 치르면 경험치와 코인을 받아요. 레벨이 오를 때마다 받는 <b>능력치 포인트</b>를 스피드·파워·컨트롤에 나눠 주고(언제든 다시 나눌 수 있어요), 코인으로 <b>장비</b>를 삽니다. 져도 위로 경험치를 받고 바로 다시 도전할 수 있어요.</p>
+        <p>각 장의 마지막에는 <b>보스</b>가 기다립니다. 보스를 이기면 그 보스의 <b>필살기</b>를 배우고, 배운 것 가운데 하나를 골라 장착해요. 랠리를 주고받고 포인트가 끝날 때마다 게이지가 차고, 가득 차면 <b>필살기 버튼</b>(PC는 <kbd>F</kbd> 키나 <b>마우스 오른쪽 버튼</b>)으로 씁니다. 타구에 실리는 필살기는 누른 다음에 치는 공에 실리고, 몸에 거는 필살기는 누르자마자 몇 초 동안 이어져요. 보스의 게이지는 화면 오른쪽 위에 보입니다.</p>
+        <p>키운 캐릭터는 <b>AI 대전과 토너먼트</b>에서도 그대로 쓸 수 있어요(캐릭터 고르는 곳 맨 앞). <b>온라인</b>에서는 공평하도록 모습만 쓰고, 능력치는 그 동물의 기본값이며 필살기는 나오지 않습니다. 진행은 이 기기에 저장되고, 저장 칸은 세 개예요.</p>
+
         <h3>온라인과 관전</h3>
         <p>방을 만든 사람이 단식·복식을 정하고, 친구들은 방 코드로 들어와 <b>대기실</b>에서 빈 자리를 눌러 팀을 고릅니다. 빈 자리는 컴퓨터가 채우고, <b>자리마다 컴퓨터 난이도</b>를 방장이 대기실에서 눌러 바꿀 수 있어요. <b>관전하기</b>로 들어오면 경기를 구경만 하고, 경기 도중에도 들어올 수 있어요. 방을 만든 사람이 나가면 방이 닫힙니다.</p>
         <p>방 안에서는 선수와 관전자 모두 <b>채팅</b>을 할 수 있어요. 말풍선 버튼이나 <kbd>Enter</kbd>로 창을 열고, 경기 중에는 "나이스!" 같은 빠른 말을 한 번 눌러 보낼 수 있습니다.</p>
       </div>
+    </div>
+  </div>
+
+  <div class="modal" id="m-st" hidden>
+    <div class="panel">
+      <header class="panel-head">
+        <button type="button" class="btn small ghost" id="m-st-close">닫기</button>
+        <h2 id="m-st-title"></h2>
+      </header>
+      <div class="panel-body" id="m-st-body"></div>
     </div>
   </div>
 
@@ -304,6 +389,9 @@
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/net.js"></script>
+<script src="js/story-data.js"></script>
+<script src="js/story-text.js"></script>
+<script src="js/story.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

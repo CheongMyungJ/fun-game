@@ -59,6 +59,34 @@
   for (const k in FEEL) Object.assign(MG.SHOTS[k], FEEL[k]);
   MG.SHOT_KEYS = ['topspin', 'flat', 'slice', 'lob', 'drop'];
 
+  /* 필살기(스토리 모드): 랠리로 게이지를 모아 쓰는 기술.
+       kind 'shot'  다음 타구에 실린다. shot 이 있으면 그 전용 타구로 바뀌고, 없으면 고른 샷에 v(속도)·errK(오차) 배율만 붙는다.
+       kind 'buff'  dur 초(랠리 중에만 흐른다) 동안 몸 상태가 달라진다. */
+  MG.SPECIALS = {
+    focus:   { key: 'focus',   name: '집중 샷',       color: '#FFE45C', kind: 'shot', v: 1.12, errK: 0.08, desc: '다음 샷이 흔들림 없이 겨냥한 곳에 꽂혀요.' },
+    heavy:   { key: 'heavy',   name: '묵직한 한 방',   color: '#FF8FB0', kind: 'shot', shot: 'sp_heavy',   desc: '묵직하게 튀어 오르는 공. 받는 쪽의 샷이 밀리고 흔들려요.' },
+    feather: { key: 'feather', name: '깃털 드롭',     color: '#C58BFF', kind: 'shot', shot: 'sp_feather', desc: '네트 바로 뒤에 떨어져 거의 튀지 않는 드롭샷.' },
+    dash:    { key: 'dash',    name: '번개 발',       color: '#7CFF9B', kind: 'buff', dur: 7, desc: '랠리 7초 동안 발이 훨씬 빨라져요.' },
+    ice:     { key: 'ice',     name: '빙판 슬라이스', color: '#9FE8FF', kind: 'shot', shot: 'sp_ice',     desc: '바운드 뒤에 낮고 빠르게 미끄러지는 슬라이스.' },
+    ghost:   { key: 'ghost',   name: '도깨비 샷',     color: '#B79CFF', kind: 'shot', v: 1.08, errK: 0.6, desc: '날아가는 공이 흐릿해져서 어디에 떨어질지 읽기 어려워요.' },
+    wall:    { key: 'wall',    name: '철벽',          color: '#8FD3FF', kind: 'buff', dur: 8, desc: '랠리 8초 동안 멀리 뻗어 받고, 몰려도 샷이 흔들리지 않아요.' },
+    cannon:  { key: 'cannon',  name: '대포 샷',       color: '#FF6B4D', kind: 'shot', shot: 'sp_cannon',  desc: '코트에 꽂혀 빠르게 빠져나가는 강타.' },
+  };
+  // 필살기 전용 타구. base 는 어떤 샷의 한 갈래인지(기록·소리·도전 조건에 쓴다). MG.SHOT_KEYS 에는 넣지 않는다.
+  const SP_FEEL = { chg: 0, kS: 0.5, kR: 0.4, kP: 0.4, kL: 0.1, kH: 0.2, kF: 0, kW: 0, lift: 0, eS: 1, eZ: 1, eUp: 0 };
+  const SP_SHOTS = {
+    sp_heavy:   { base: 'topspin', name: '묵직한 한 방',   v0: 19.5, v1: 23.5, spin: 8.5,  depth: 9.0, depthRange: 1.8, margin: 1.1, clear: 1.0,  bounceV: 1.2,  bounceH: 0.05,  err: 0.5,  heavy: 3.2 },
+    sp_feather: { base: 'drop',    name: '깃털 드롭',     v0: 9.0,  v1: 9.0,  spin: -3.6, depth: 1.7, depthRange: 0.5, margin: 1.3, clear: 0.42, bounceV: 0.32, bounceH: -0.6,  err: 0.3,  heavy: 0.5 },
+    sp_ice:     { base: 'slice',   name: '빙판 슬라이스', v0: 21.0, v1: 23.5, spin: -1.8, depth: 9.6, depthRange: 1.6, margin: 1.0, clear: 0.32, bounceV: 0.68, bounceH: 0.14,  err: 0.4,  heavy: 1.0 },
+    sp_cannon:  { base: 'flat',    name: '대포 샷',       v0: 33.0, v1: 36.0, spin: 7.5,  depth: 9.4, depthRange: 1.6, margin: 1.0, clear: 0.22, bounceV: 0.95, bounceH: 0.06,  err: 0.7,  heavy: 1.6 },
+  };
+  for (const k in SP_SHOTS) {
+    const sp = Object.keys(MG.SPECIALS).find(id => MG.SPECIALS[id].shot === k);
+    MG.SHOTS[k] = Object.assign({ key: k, color: MG.SPECIALS[sp].color }, SP_FEEL, SP_SHOTS[k]);
+  }
+  // 샷의 갈래: 필살기 타구는 바탕이 되는 샷으로 본다
+  MG.shotBase = k => (MG.SHOTS[k] && MG.SHOTS[k].base) || k;
+
   MG.SERVES = {
     flat:    { v0: 18.5, v1: 28.0, spin: 1.5, clear: 0.12, err: 1.5,  depth: 5.3 },
     topspin: { v0: 15.5, v1: 20.5, spin: 5.5, clear: 0.50, err: 0.75, depth: 4.9 },
@@ -76,7 +104,40 @@
     { id: 'pig',     name: '꿀이', species: '돼지',   tag: '묵직한 한 방',  spd: 3, pow: 4, ctl: 3, fur: '#FFC4D0', fur2: '#FF9DB4', dark: '#F08FA8' },
     { id: 'panda',   name: '판판', species: '판다',   tag: '든든한 수비',   spd: 3, pow: 2, ctl: 5, fur: '#FFFFFF', fur2: '#FFFFFF', dark: '#3D3550' },
   ];
+  // 직접 만드는 캐릭터의 털색
+  MG.FURS = [
+    { name: '크림',   fur: '#FFF8F1', fur2: '#FFDCE6', dark: '#E9D9CC' },
+    { name: '밀색',   fur: '#F4CC8E', fur2: '#FFF3DC', dark: '#C48A4A' },
+    { name: '귤색',   fur: '#FFB36B', fur2: '#FFF2E0', dark: '#E0853A' },
+    { name: '밤색',   fur: '#B98866', fur2: '#F2D9BD', dark: '#8D6146' },
+    { name: '분홍',   fur: '#FFC4D0', fur2: '#FFE6EC', dark: '#F08FA8' },
+    { name: '노랑',   fur: '#FFE58A', fur2: '#FFFBE0', dark: '#E0B84A' },
+    { name: '민트',   fur: '#A8E6CF', fur2: '#F0FFF8', dark: '#6CC3A0' },
+    { name: '하늘',   fur: '#A9D8FF', fur2: '#F2FAFF', dark: '#6FAEE0' },
+    { name: '라벤더', fur: '#CDB8F5', fur2: '#F6F0FF', dark: '#9C82D6' },
+    { name: '회색',   fur: '#B9BDC9', fur2: '#F3F4F8', dark: '#8A8FA0' },
+    { name: '남색',   fur: '#55668C', fur2: '#FFFFFF', dark: '#3C4A6B' },
+    { name: '까망',   fur: '#4A4458', fur2: '#D9D3E6', dark: '#2F2A3B' },
+  ];
+  /* 종(sp)과 털색(col: MG.FURS 의 번호)으로 만든 캐릭터. 능력치는 그 종의 기본 캐릭터를 따른다.
+     id 는 'c:종:털색' 이라서 온라인에서도 아이디만 주고받으면 같은 모습이 된다. */
+  MG.makeChar = function (sp, col) {
+    const base = MG.CHARS.find(c => c.id === sp) || MG.CHARS[0];
+    const f = MG.FURS[col] || MG.FURS[0];
+    const o = { id: 'c:' + base.id + ':' + (MG.FURS[col] ? col : 0), sp: base.id, name: base.species, species: base.species, tag: f.name,
+      spd: base.spd, pow: base.pow, ctl: base.ctl, fur: f.fur, fur2: f.fur2, dark: f.dark };
+    if (base.id === 'panda') o.dark = '#3D3550';                    // 판다의 무늬는 늘 짙게
+    else if (base.id === 'pig') o.fur2 = f.dark;                    // 돼지 코는 한 톤 진하게
+    else if (base.id === 'fox') { o.fur2 = '#FFFFFF'; o.dark = '#6B4032'; }
+    else if (base.id === 'penguin') o.fur2 = '#FFFFFF';
+    return o;
+  };
   MG.charById = function (id) {
+    if (typeof id === 'string' && id.charCodeAt(0) === 99 && id.charCodeAt(1) === 58) { // 'c:종:털색'
+      const a = id.split(':');
+      return MG.makeChar(a[1], +a[2] | 0);
+    }
+    if (id === 'me' && MG.Story && MG.Story.myChar) { const c = MG.Story.myChar(); if (c) return c; }
     return MG.CHARS.find(c => c.id === id) || MG.CHARS[0];
   };
 
@@ -89,11 +150,20 @@
     grass: { key: 'grass', name: '잔디',   desc: '낮고 빠른 바운드', e: 0.66, f: 0.83, court: '#72CC6E', court2: '#64BF62', out: '#58B05A', out2: '#52A855', wall: '#3F6E4E' },
   };
 
+  // 스토리 모드에만 나오는 코트는 MG.XSURFACES(story-data.js)에 따로 있다
+  MG.surfaceOf = k => MG.SURFACES[k] || (MG.XSURFACES && MG.XSURFACES[k]) || MG.SURFACES.hard;
+
   MG.FORMATS = {
     short:    { key: 'short',    name: '짧게', desc: '3게임 1세트',  games: 3, sets: 1 },
     standard: { key: 'standard', name: '표준', desc: '6게임 1세트',  games: 6, sets: 1 },
     long:     { key: 'long',     name: '길게', desc: '3세트 2선승',  games: 6, sets: 2 },
   };
+
+  // 스토리 모드의 도전 과제에만 쓰는 경기 길이(메뉴에는 나오지 않는다)
+  MG.XFORMATS = {
+    tb7: { key: 'tb7', name: '타이브레이크', desc: '7점 타이브레이크', games: 6, sets: 1, tbOnly: true },
+  };
+  MG.formatOf = k => MG.FORMATS[k] || MG.XFORMATS[k] || MG.FORMATS.short;
 
   MG.KINDS = {
     singles: { key: 'singles', name: '단식', desc: '1 대 1' },

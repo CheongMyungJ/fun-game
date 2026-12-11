@@ -16,11 +16,13 @@
   }
 
   const AI = {
-    // level 0(초보) ~ 1(고수)
-    create(level) {
+    /* level 0(초보) ~ 1(고수). style 은 선수의 버릇(스토리 모드의 상대들): 아래 값들을 덮어쓴다.
+         rush  치고 나서 네트로 달려드는 정도(0~1)      stay  절대 네트로 나오지 않는다
+         mix   평소 샷 배합 [탑스핀, 플랫, 슬라이스]   dropK·lobK  드롭샷·로브를 즐기는 정도(1 이 보통) */
+    create(level, style) {
       const L = clamp(level, 0, 1);
-      return {
-        L,
+      const a = {
+        L, rush: 0, stay: false, mix: null, dropK: 1, lobK: 1,
         react: lerp(0.5, 0.24, L),
         speedMul: lerp(0.78, 1.0, L),
         posErr: lerp(0.5, 0.08, L),
@@ -36,6 +38,8 @@
         serveT: 0, serveArmed: false, tossHitT: 0.7, serveType: 'flat', serveAim: 0,
         netMode: false, side: 0,
       };
+      if (style) Object.assign(a, style);
+      return a;
     },
 
     reset(a) {
@@ -68,7 +72,9 @@
         return;
       }
       if (st === 'toss') {
-        if (isServer && m.tossT >= a.tossHitT) m.serveHit(p, a.serveType, { x: a.serveAim, y: 0 });
+        if (isServer && m.tossT >= a.tossHitT && m.serveHit(p, a.serveType, { x: a.serveAim, y: 0 })) {
+          if (a.rush && Math.random() < a.rush) a.netMode = true; // 서브 앤 발리
+        }
         return;
       }
       if (st !== 'rally') { p.charging = false; return; }
@@ -87,7 +93,7 @@
 
       if (a.hitId !== b.hitId) {
         a.hitId = b.hitId;
-        a.reactT = a.react * (0.75 + 0.5 * Math.random());
+        a.reactT = a.react * (0.75 + 0.5 * Math.random()) + (b.fx === 'ghost' ? 0.2 : 0); // 도깨비 샷은 읽는 데 한 박자 더 걸린다
         a.plan = null; a.wait = 0;
       }
       if (a.reactT > 0) { a.reactT -= dt; return; }
@@ -104,6 +110,7 @@
       if (!a.plan) a.plan = AI.makePlan(m, p);
       const pl = a.plan;
       if (pl.leave) { p.charging = false; return; }
+      if (p.sp && p.gauge >= 1) AI.special(m, p, pl);
 
       const d = moveTo(p, pl.px, pl.py, 0.12);
       const tLeft = pl.t - m.time;
@@ -116,8 +123,27 @@
         m.doHit(p, c.type, c.aim, c.putAway ? Math.max(p.charge, 0.45 + 0.45 * a.L) : p.charge);
         // 짧은 공을 받았을 때는 네트로 전진해 마무리를 노린다
         const shortBall = Math.abs(b.y) < 8.5 && c.type !== 'lob';
-        a.netMode = a.L > 0.3 && (atNet || (shortBall && Math.random() < 0.5 * a.L) || (c.type === 'drop' && Math.random() < 0.5));
+        a.netMode = !a.stay && (a.L > 0.3 || a.rush > 0) && (atNet || (shortBall && Math.random() < 0.5 * a.L)
+          || (c.type === 'drop' && Math.random() < 0.5) || Math.random() < a.rush * (shortBall ? 1 : 0.45));
       }
+    },
+
+    // 필살기: 강화형은 필요할 때 바로 쓰고, 타구형은 무리 없이 칠 수 있는 공에 걸어 둔다(상대가 미리 알아챌 틈이 생긴다)
+    special(m, p, pl) {
+      const S = MG.SPECIALS[p.sp];
+      if (S.kind === 'buff') {
+        if (p.buff) return;
+        const far = Math.hypot(pl.px - p.x, pl.py - p.y) > 2.2;
+        if (p.sp !== 'dash' || far || pl.late) m.useSpecial(p);
+        return;
+      }
+      if (p.spArmed || pl.whiff || pl.late) return;
+      if (p.sp === 'feather') {
+        // 깃털 드롭은 상대가 뒤에 물러나 있고, 내가 너무 뒤에 있지 않을 때만
+        for (const q of m.players) if (q.team !== p.team && Math.abs(q.y) < C.HALF_L - 1.5) return;
+        if (Math.abs(pl.py) > C.HALF_L + 0.5) return;
+      }
+      m.useSpecial(p);
     },
 
     // ───────── 복식 대형 ─────────
@@ -232,9 +258,10 @@
 
       const best = AI.evalReach(m, p, path);
       if (!best) return { leave: true };
+      const pe = a.posErr + (b.fx === 'ghost' ? 0.5 : 0); // 흐릿한 공은 자리를 잘못 잡기 쉽다
       return {
-        px: best.px + gauss() * a.posErr,
-        py: best.py + gauss() * a.posErr * 0.6,
+        px: best.px + gauss() * pe,
+        py: best.py + gauss() * pe * 0.6,
         t: m.time + best.pt.t,
         late: best.slack < 0.12,
         whiff: best.slack < 0.3 && Math.random() < a.whiff,
@@ -263,12 +290,20 @@
         heavy: m.heavyOf(p), smash: false, volley: b.bounces === 0,
       }) / (p.ctlF * p.errMul);
       const dropOk = dropRisk <= lerp(3.0, 1.9, L);
+      const mix = a.mix;
+      // 드롭샷을 즐기는 선수는 상대가 베이스라인 근처에만 있어도 노린다
+      const dropSpot = a.dropK > 1 ? opps.every(o => Math.abs(o.y) > C.HALF_L - 1.2) && Math.abs(b.y) < 10.5 : oDeep && Math.abs(b.y) < 9.5;
       let type;
       if (b.z >= C.SMASH_Z) type = 'flat';
-      else if (oNet) type = r < 0.25 + 0.3 * L ? 'lob' : (r < 0.8 ? 'topspin' : 'flat');
+      else if (oNet) type = r < (0.25 + 0.3 * L) * a.lobK ? 'lob' : (r < 0.8 ? 'topspin' : 'flat');
       else if (m.doubles && nNet > 0 && r < 0.07 + 0.1 * L) type = 'lob';
       else if (defensive) type = r < 0.5 ? 'slice' : (r < 0.7 ? 'lob' : 'topspin');
-      else if (oDeep && Math.abs(b.y) < 9.5 && dropOk && r < 0.25 * L) type = 'drop';
+      else if (dropSpot && dropOk && r < 0.25 * L * a.dropK) type = 'drop';
+      else if (a.lobK > 1 && Math.random() < 0.05 * (a.lobK - 1)) type = 'lob';
+      else if (mix) {
+        const t = Math.random() * (mix[0] + mix[1] + mix[2]);
+        type = t < mix[0] ? 'topspin' : (t < mix[0] + mix[1] ? 'flat' : 'slice');
+      }
       else type = r < 0.5 ? 'topspin' : (r < 0.72 + 0.12 * L ? 'flat' : 'slice');
       // 낮게 깔린 공을 플랫으로 때리면 그물에 걸리기 쉽다: 감아 올리거나 깎아서 넘긴다
       if (type === 'flat' && b.bounces > 0 && b.z < 0.45 && Math.random() < 0.25 + 0.6 * L) type = Math.random() < 0.6 ? 'topspin' : 'slice';
@@ -278,7 +313,7 @@
       if (putAway) type = 'flat';
 
       let ax;
-      if (!putAway && Math.random() >= a.aggro) {
+      if (!putAway && !p.spArmed && Math.random() >= a.aggro) {
         ax = (Math.random() * 2 - 1) * 0.6;
       } else if (!m.doubles) {
         const open = opps[0].x >= 0 ? -1 : 1;
@@ -298,6 +333,7 @@
       if (type === 'lob') ay = 0.1;
       if (type === 'drop') ay = Math.random() * 0.6 - 0.3;
       if (putAway) ay = -0.35;
+      if (p.spArmed) ay = p.sp === 'feather' ? -0.3 : 0.25; // 필살기는 빈 곳 깊숙이(깃털 드롭은 짧게)
       return { type, aim: { x: ax, y: ay }, putAway };
     },
   };

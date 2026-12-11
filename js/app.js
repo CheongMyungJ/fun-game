@@ -51,10 +51,20 @@
   function cleanNick(s) {
     return Array.from(String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim()).slice(0, 6).join('');
   }
-  const okChar = id => (MG.CHARS.some(c => c.id === id) ? id : MG.CHARS[0].id);
+  // 기본 캐릭터의 id, 또는 직접 만든 모습('c:종:털색')만 받아들인다
+  const okChar = id => {
+    if (MG.CHARS.some(c => c.id === id)) return id;
+    const c = /^c:([a-z]+):(\d{1,2})$/.exec(typeof id === 'string' ? id : '');
+    if (c && MG.CHARS.some(x => x.id === c[1]) && +c[2] < MG.FURS.length) return 'c:' + c[1] + ':' + (+c[2]);
+    return MG.CHARS[0].id;
+  };
+  // 스토리에서 키운 내 캐릭터('me'): AI 대전·토너먼트에서는 키운 그대로, 온라인에서는 모습만 쓴다
+  const hasMe = () => !!MG.Story.myChar();
+  const mineId = () => (prefs.char === 'me' ? (hasMe() ? 'me' : MG.CHARS[0].id) : okChar(prefs.char));
+  const netChar = () => (prefs.char === 'me' ? (MG.Story.lookId() || MG.CHARS[0].id) : okChar(prefs.char));
   const okDiff = k => (MG.DIFFS[k] ? k : 'normal');
   const diffLevel = k => MG.DIFFS[okDiff(k)].level;
-  const myNick = () => cleanNick(prefs.nick);
+  const myNick = () => cleanNick(prefs.nick) || (prefs.char === 'me' && hasMe() ? cleanNick(MG.Story.myChar().name) : '');
 
   const app = {
     r: null, match: null, mode: 'attract', cfg: null, spectate: false,
@@ -92,6 +102,7 @@
     const touch = mine && isTouch();
     $('#touch').hidden = !touch;
     $('#keys').hidden = !mine || touch;
+    $('#hud').classList.toggle('touch', !!touch);
     const W = window.innerWidth, H = window.innerHeight;
     const top = H < 480 ? 56 : (playing ? 92 : 60);
     if (app.r) app.r.setPads(top, touch ? (W < H ? 170 : 40) : (playing ? 30 : 16));
@@ -113,19 +124,21 @@
   // 온라인 경기는 방 설정을, 그 밖에는 내 설정을 따른다
   const ONOFF = { on: { name: '켜기', desc: '흰 원으로 보여요' }, off: { name: '끄기', desc: '더 어려워요' } };
   const inRoomMatch = () => !!app.match && app.mode === 'online';
-  const landOn = () => (inRoomMatch() ? app.cfg.landing !== false : prefs.landing);
+  // 스토리의 도전 가운데에는 낙하지점을 숨기는 것이 조건인 경기가 있다
+  const storyNoLand = () => !!app.match && app.mode === 'story' && !!app.cfg.noLand;
+  const landOn = () => (inRoomMatch() ? app.cfg.landing !== false : storyNoLand() ? false : prefs.landing);
   function syncLand() {
-    const on = landOn(), room = inRoomMatch();
+    const on = landOn(), room = inRoomMatch(), fixed = room || storyNoLand();
     $('#opt-land').setAttribute('aria-pressed', String(prefs.landing));
-    $('#pause-land-label').textContent = room ? '낙하지점 표시 · 방 설정' : '낙하지점 표시';
+    $('#pause-land-label').textContent = room ? '낙하지점 표시 · 방 설정' : fixed ? '낙하지점 표시 · 도전 조건' : '낙하지점 표시';
     $$('#pause-land [data-land]').forEach(b => {
       b.setAttribute('aria-pressed', String((b.dataset.land === 'on') === on));
-      b.disabled = room;
+      b.disabled = fixed;
     });
     if (app.view) app.view.showLanding = !!app.view.showMe && on;
   }
   function setLand(on) {
-    if (inRoomMatch()) return; // 방 설정은 경기 중에 바꿀 수 없다
+    if (inRoomMatch() || storyNoLand()) return; // 방 설정과 도전 조건은 경기 중에 바꿀 수 없다
     prefs.landing = !!on;
     savePrefs(); syncLand(); A.select();
   }
@@ -154,6 +167,7 @@
       cards.push(b); wrap.append(b);
     };
     if (opts && opts.random) add('random', '랜덤', null);
+    if (opts && opts.me && hasMe()) { const c = MG.Story.myChar(); add('me', c.name, c); wrap.classList.add('nine'); }
     MG.CHARS.forEach(c => add(c.id, c.name, c));
     wrap._paint = () => cards.forEach(b => { if (b._cv) MG.drawPortrait(b._cv, b._ch, opts && opts.outfit); });
     return wrap;
@@ -165,13 +179,15 @@
     return b;
   }
 
-  function charDetail(ch) {
+  // note: 캐릭터 설명 대신 보여 줄 한 줄(스토리에서 키운 캐릭터)
+  function charDetail(ch, note) {
+    const r = v => Math.round(v);
     return el('div', { class: 'detail' }, [
-      el('div', { class: 'who' }, [el('b', { text: ch.name }), el('span', { text: `${ch.species} · ${ch.tag}` })]),
+      el('div', { class: 'who' }, [el('b', { text: ch.name }), el('span', { text: note || `${ch.species} · ${ch.tag}` })]),
       el('div', { class: 'bars' }, [
-        el('span', { text: '스피드' }), statBar(ch.spd, 'b1'),
-        el('span', { text: '파워' }), statBar(ch.pow, 'b2'),
-        el('span', { text: '컨트롤' }), statBar(ch.ctl, 'b3'),
+        el('span', { text: '스피드' }), statBar(r(ch.spd), 'b1'),
+        el('span', { text: '파워' }), statBar(r(ch.pow), 'b2'),
+        el('span', { text: '컨트롤' }), statBar(r(ch.ctl), 'b3'),
       ]),
     ]);
   }
@@ -217,20 +233,28 @@
       body.append(segField('경기 방식', 'kind', MG.KINDS, false, k => { if (kindChanged) kindChanged(k); }));
     }
     if (online) {
-      const nick = el('input', { id: 'nick', class: 'text-input', type: 'text', maxlength: 6, autocomplete: 'off', spellcheck: 'false', placeholder: MG.charById(prefs.char).name });
-      nick.value = myNick();
+      const nick = el('input', { id: 'nick', class: 'text-input', type: 'text', maxlength: 6, autocomplete: 'off', spellcheck: 'false', placeholder: MG.charById(mineId()).name });
+      nick.value = cleanNick(prefs.nick);
       nick.addEventListener('input', () => { prefs.nick = cleanNick(nick.value); savePrefs(); });
       body.append(el('div', { class: 'field' }, [el('label', { for: 'nick', text: '닉네임 · 비워 두면 캐릭터 이름' }), nick]));
     }
 
     const detailBox = el('div');
     const setDetail = id => {
-      detailBox.textContent = ''; detailBox.append(charDetail(MG.charById(id)));
+      detailBox.textContent = '';
+      if (id === 'me') {
+        // 키운 능력치는 혼자 하는 경기에서만 쓴다. 온라인에서는 모습만 가져가고 능력치는 그 동물의 기본값
+        const c = MG.charById('me'), look = MG.charById(MG.Story.lookId());
+        const sk = c.special ? MG.SPECIALS[c.special].name : '필살기 없음';
+        detailBox.append(online
+          ? charDetail(Object.assign({}, look, { name: c.name }), `${look.species} · 온라인에서는 모습만 써요(능력치는 기본)`)
+          : charDetail(c, `${c.species} · ${c.tag} · ${sk}`));
+      } else detailBox.append(charDetail(MG.charById(id)));
       const n = $('#nick'); if (n) n.placeholder = MG.charById(id).name;
     };
-    const mine = charCards(prefs.char, id => { prefs.char = id; savePrefs(); setDetail(id); });
+    const mine = charCards(mineId(), id => { prefs.char = id; savePrefs(); setDetail(id); }, { me: true });
     painters.push(mine._paint);
-    setDetail(prefs.char);
+    setDetail(mineId());
     body.append(el('div', { class: 'field' }, [el('span', { class: 'label', text: '내 캐릭터' }), mine, detailBox]));
 
     if (mode === 'ai') {
@@ -277,7 +301,7 @@
     A.click();
     const m = app.setupMode;
     if (m === 'ai') {
-      const me = MG.charById(prefs.char);
+      const me = MG.charById(mineId());
       const used = new Set([me.id]);
       const pool = shuffle(MG.CHARS);
       // 직접 고른 캐릭터는 그대로, 랜덤이면 아직 안 나온 캐릭터에서 뽑는다
@@ -315,6 +339,7 @@
     app.match = new MG.Match({
       chars: cfg.chars, ctrl: cfg.ctrl, names: cfg.names, surface: cfg.surface, format: cfg.format,
       firstServer: cfg.firstServer, aiLevel: cfg.aiLevel, online,
+      start: cfg.start, oneServe: cfg.oneServe, gauge: cfg.gauge, fixServer: cfg.fixServer, // 스토리의 도전 조건
       host: cfg.host, vslot: cfg.vslot, humanRemote: cfg.humanRemote, send: cfg.send || null,
       review: cfg.mode !== 'attract', // 타이틀 뒤에서 도는 시범 경기에는 판독 화면이 없다
     });
@@ -331,6 +356,8 @@
     $('#watch-tag').hidden = !app.spectate;
     syncChatBtns();
     $('#stake').hidden = true; $('#callout').hidden = true; $('#hint').hidden = true;
+    $('#goal').hidden = true; $('#sp-flash').hidden = true;
+    buildSp(m, mine);
     I.setActive(mine);
     layout();
     // 키 안내는 처음 30초만 보여준다 (일시정지 → 조작법에서 다시 볼 수 있다)
@@ -339,8 +366,9 @@
     if (playing) {
       showScreen(null); hideModals();
       buildBoard(m);
-      const f = MG.FORMATS[cfg.format], s = MG.SURFACES[cfg.surface];
-      callout(app.spectate ? '관전 시작!' : '경기 시작!', `${m.teamName(0)} vs ${m.teamName(1)} · ${s.name} 코트 · ${f.desc}${landOn() ? '' : ' · 낙하지점 숨김'}`, '', 1600);
+      const f = MG.formatOf(cfg.format), s = MG.surfaceOf(cfg.surface);
+      if (cfg.intro) callout(cfg.intro.main, cfg.intro.sub, '', 2400);
+      else callout(app.spectate ? '관전 시작!' : '경기 시작!', `${m.teamName(0)} vs ${m.teamName(1)} · ${s.name} 코트 · ${f.desc}${landOn() ? '' : ' · 낙하지점 숨김'}`, '', 1600);
       A.jingle('start');
       if (online) updatePing();
     }
@@ -365,6 +393,63 @@
     t.textContent = `우승 ${prefs.trophies}회`;
     showScreen('s-title');
     startAttract();
+  }
+
+  // ───────── 필살기 게이지 ─────────
+  // 내 게이지는 필살기 버튼에, 상대(와 파트너)의 게이지는 화면 오른쪽 위에 보여 준다
+  let spUi = null, spFlashT = 0;
+  function buildSp(m, mine) {
+    const me = m.players[0], on = mine && m.gaugeOn;
+    const btn = $('#sp-btn'), box = $('#sp-opp');
+    box.textContent = '';
+    spUi = on ? { st: '', g: -1, rows: [], hinted: false } : null;
+    $('#st-hud').hidden = !on && app.mode !== 'story';
+    btn.hidden = !(on && me.sp);
+    if (!on) return;
+    if (me.sp) {
+      const S = MG.SPECIALS[me.sp];
+      $('#sp-name').textContent = S.name;
+      btn.style.setProperty('--c', S.color);
+      btn.className = '';
+    }
+    for (const p of m.players) {
+      if (p.idx === 0 || !p.sp) continue;
+      const S = MG.SPECIALS[p.sp], bar = el('i');
+      const row = el('div', { class: 'spo', style: `--c:${S.color}` }, [el('span', { text: `${m.names[p.idx]} · ${S.name}` }), el('span', { class: 'gz' }, [bar])]);
+      box.append(row);
+      spUi.rows.push({ p, row, bar, g: -1, full: false });
+    }
+  }
+  function updateSp(m) {
+    const u = spUi;
+    if (!u) return;
+    const me = m.players[0];
+    if (me.sp) {
+      const btn = $('#sp-btn');
+      const st = me.buff ? 'buff' : me.spArmed ? 'armed' : me.gauge >= 1 ? 'full' : '';
+      const g = me.buff ? me.buff.t / me.buff.dur : me.gauge;
+      if (st !== u.st) { u.st = st; btn.className = st; }
+      if (Math.abs(g - u.g) > 0.004) { u.g = g; btn.style.setProperty('--g', g.toFixed(3)); }
+    }
+    for (const r of u.rows) {
+      const p = r.p, full = p.gauge >= 1 || p.spArmed || !!p.buff;
+      const g = p.buff ? p.buff.t / p.buff.dur : full ? 1 : p.gauge;
+      if (Math.abs(g - r.g) > 0.004) { r.g = g; r.bar.style.width = Math.round(g * 100) + '%'; }
+      if (full !== r.full) { r.full = full; r.row.classList.toggle('full', full); }
+    }
+  }
+  function onSpecial(m, e) {
+    const S = MG.SPECIALS[e.id];
+    if (!S) return;
+    const mine = m.players[e.p].team === 0;
+    const f = $('#sp-flash');
+    f.textContent = '';
+    f.append(S.name, el('small', { text: m.names[e.p] + (S.kind === 'buff' ? ' · 발동!' : ' · 다음 샷에 실려요') }));
+    f.style.setProperty('--c', S.color);
+    f.hidden = true; void f.offsetWidth; f.hidden = false; // 연달아 나와도 애니메이션이 다시 돈다
+    clearTimeout(spFlashT);
+    spFlashT = setTimeout(() => { f.hidden = true; }, 1300);
+    A.special(mine);
   }
 
   // 화면에 띄우는 팀 이름: 단식은 선수 이름, 복식은 우리 팀/상대 팀, 관전 중에는 선수 이름 그대로
@@ -477,8 +562,10 @@
   function cleanTitle(e) {
     if (e.reason === 'ace') return '서브 에이스!';
     if (e.smash) return '스매시 위너!';
-    if (e.shot === 'drop') return '드롭샷 위너!';
-    if (e.shot === 'lob') return '로브 위너!';
+    const shot = MG.shotBase(e.shot);
+    if (shot !== e.shot) return '필살기 위너!';
+    if (shot === 'drop') return '드롭샷 위너!';
+    if (shot === 'lob') return '로브 위너!';
     return e.clean === 2 ? '패싱샷!' : '클린 위너!';
   }
 
@@ -561,8 +648,15 @@
       if (quiet) { if (e.type === 'matchOver') later(startAttract, 800); continue; }
       switch (e.type) {
         case 'hit':
-          A.hit(e.shot, e.serve ? e.q : e.charge, e.smash);
+          A.hit(MG.shotBase(e.shot), e.serve ? e.q : e.charge, e.smash);
+          if (e.sp) A.spHit();
           if (e.serve) { hideHint(); if (e.p === 0 && !app.spectate && e.q > 0.85) A.perfect(); }
+          break;
+        case 'special': onSpecial(m, e); break;
+        case 'gaugeFull':
+          if (e.p !== 0 || app.spectate) break;
+          A.gaugeFull();
+          if (spUi && !spUi.hinted) { spUi.hinted = true; hint(isTouch() ? '필살기 준비! 반짝이는 필살기 버튼을 누르세요' : '필살기 준비! F 키나 마우스 오른쪽 버튼', 4500); }
           break;
         case 'bounce':
           if (e.n <= 3) A.bounce(e.speed, m.surf.key);
@@ -581,6 +675,8 @@
         case 'point': onPoint(m, e); break;
         case 'matchOver': onMatchOver(m, e.winner); break;
       }
+      // 스토리: 도전 조건을 센다(조건이 결판나면 다음 서브 준비 때 경기를 끝낸다)
+      if (app.mode === 'story') MG.Story.onEvent(e, m);
     }
     evs.length = 0;
   }
@@ -597,6 +693,7 @@
     const spec = app.spectate, won = w === 0;
     const mode = app.mode;
     $('#hud').hidden = true; $('#touch').hidden = true;
+    if (mode === 'story') { MG.Story.onResult(m, w); return; } // 스토리는 보상까지 따로 보여 준다
     const title = $('#result-title');
     title.textContent = spec ? `${m.teamName(w)} 승리!` : (won ? '승리!' : '아쉬운 패배');
     title.classList.toggle('lose', !spec && !won);
@@ -666,9 +763,11 @@
 
   // ───────── 토너먼트 ─────────
   function newTour() {
+    const me = mineId(), first = shuffle(MG.CHARS.map(c => c.id));
+    if (me === 'me') first[Math.floor(Math.random() * first.length)] = 'me'; // 내 캐릭터는 여덟 자리 가운데 하나를 차지한다
     app.tour = {
-      me: prefs.char, diff: prefs.diff, format: prefs.format, round: 0,
-      rounds: [shuffle(MG.CHARS.map(c => c.id)), [null, null, null, null], [null, null]],
+      me, diff: prefs.diff, format: prefs.format, round: 0,
+      rounds: [first, [null, null, null, null], [null, null]],
       res: [[null, null, null, null], [null, null], [null]],
       champion: null, out: false, beatenBy: null,
     };
@@ -801,7 +900,7 @@
   // ───────── 온라인 방 ─────────
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
-  const PROTO = 5;
+  const PROTO = 6;
   const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-land', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {
@@ -952,7 +1051,7 @@
       ai: [prefs.diff, prefs.diff, prefs.diff, prefs.diff], // 자리마다, 비었을 때 들어올 컴퓨터의 난이도
       land: prefs.roomLand !== 'off',
       phase: 'lobby', first: 0, slots: null, gone: false,
-      mem: { host: { id: 'host', char: okChar(prefs.char), nick: myNick(), seat: 0, ok: true, again: false } },
+      mem: { host: { id: 'host', char: netChar(), nick: myNick(), seat: 0, ok: true, again: false } },
     };
     chatReset();
     openLobby('host');
@@ -1188,7 +1287,7 @@
     wireNet();
     Net.onOpen = () => {
       $('#lobby-text').textContent = '방을 찾았어요!';
-      Net.send({ t: 'hello', v: PROTO, char: prefs.char, nick: myNick(), watch: !!watch });
+      Net.send({ t: 'hello', v: PROTO, char: netChar(), nick: myNick(), watch: !!watch });
     };
     Net.join(code);
   }
@@ -1458,7 +1557,7 @@
     $('#pause-note').textContent = host ? '온라인 경기는 멈추지 않아요. 방장이 나가면 방이 닫혀요.'
       : app.spectate ? '경기는 계속 진행되고 있어요.'
       : online ? '온라인 경기는 멈추지 않아요. 다른 선수들이 기다리고 있어요!'
-      : '준비되면 계속하기를 눌러 주세요.';
+      : (app.mode === 'story' && MG.Story.pauseNote()) || '준비되면 계속하기를 눌러 주세요.';
     $('#pause-resume').textContent = app.spectate ? '계속 보기' : '계속하기';
     $('#pause-land').hidden = app.spectate;
     $('#m-pause').classList.toggle('plain', app.spectate); // 관전 중에는 설정 칸이 없다
@@ -1475,7 +1574,16 @@
 
   function quitMatch() {
     A.click();
+    if (app.mode === 'story') { MG.Story.quit(); return; }
     goTitle();
+  }
+
+  // 경기 화면의 것들을 치운다(스토리의 메뉴 화면으로 돌아갈 때)
+  function endMatchUi() {
+    clearTimers(); hideModals();
+    A.stopVoice();
+    I.setActive(false);
+    $('#hud').hidden = true; $('#touch').hidden = true;
   }
 
   function openHelp(from) {
@@ -1515,6 +1623,7 @@
     // 조준 모드일 때 조이스틱 색을 바꿔 지금 입력이 조준임을 알린다
     const aiming = !!(app.view.showAim && m.players[0].aiming);
     if (aiming !== app.aimOn) { app.aimOn = aiming; $('#stick-base').classList.toggle('aim', aiming); }
+    updateSp(m);
     app.r.draw(m, app.paused ? 0 : dt, app.view);
   }
 
@@ -1528,12 +1637,14 @@
     app.r = new MG.Renderer($('#cv'));
     I.init({
       stickZone: $('#stick-zone'), stickBase: $('#stick-base'), stickKnob: $('#stick-knob'),
-      oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'),
+      oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'), spBtn: $('#sp-btn'),
     });
+    MG.Story.init({ $, $$, el, A, app, showScreen, showMsg, startMatch, startAttract, goTitle, later, endMatchUi });
     syncPc(); syncLand();
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
       A.unlock();
+      if (MG.Story.onKey(e)) return; // 스토리의 대화 장면
       if (e.code === 'Enter' || e.code === 'NumpadEnter') {
         // 온라인 방에서는 엔터로 채팅 입력칸을 연다(메뉴 버튼에 놓인 엔터는 그 버튼의 것)
         if (!app.on.role || !app.on.room || $$('.modal').some(x => !x.hidden)) return;
@@ -1547,6 +1658,7 @@
       if (e.code === 'Escape' && chat.open) { closeChat(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (!$('#m-help').hidden) { $('#m-help').hidden = true; return; }
+        if (!$('#m-st').hidden) { if (e.code === 'Escape') $('#m-st-close').click(); return; }
         if (!$('#m-pause').hidden) closePause(); else openPause();
       }
     };
@@ -1576,6 +1688,7 @@
       A.click();
       const go = b.dataset.go;
       if (go === 'online') showScreen('s-online');
+      else if (go === 'story') MG.Story.open();
       else if (go === 'help') openHelp('title');
       else openSetup(go);
     }));

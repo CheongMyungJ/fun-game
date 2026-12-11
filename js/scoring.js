@@ -6,7 +6,7 @@
 
   class Score {
     constructor(formatKey, firstServer) {
-      const f = MG.FORMATS[formatKey] || MG.FORMATS.short;
+      const f = MG.formatOf(formatKey);
       this.format = f.key;
       this.gamesToWin = f.games;
       this.setsToWin = f.sets;
@@ -16,7 +16,7 @@
       this.setsWon = [0, 0];
       this.gameServer = firstServer | 0; // 이번 게임(또는 타이브레이크 첫 포인트)의 서버
       this.turn = 0;             // 지금까지 끝난 게임 수(복식 서브 순서 계산용)
-      this.tiebreak = false;
+      this.tiebreak = !!f.tbOnly; // 타이브레이크 한 번으로 끝나는 승부
       this.serveNum = 1;         // 1: 퍼스트, 2: 세컨드
       this.winner = -1;
     }
@@ -130,7 +130,7 @@
     }
 
     load(d) {
-      const f = MG.FORMATS[d.f] || MG.FORMATS.short;
+      const f = MG.formatOf(d.f);
       this.format = f.key; this.gamesToWin = f.games; this.setsToWin = f.sets;
       this.points = d.p.slice(); this.games = d.g.slice();
       this.sets = d.s.map(s => ({ g: s.g.slice(), tb: s.tb }));

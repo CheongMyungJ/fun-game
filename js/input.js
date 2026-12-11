@@ -12,6 +12,7 @@
     KeyV: 'lob', KeyI: 'lob',
     KeyB: 'drop', KeyO: 'drop',
   };
+  const KEY_SPECIAL = { KeyF: 1, ShiftLeft: 1, ShiftRight: 1 }; // 필살기
   const KEY_MOVE = {
     ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r',
     ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd',
@@ -106,6 +107,17 @@
       };
       bind(els.oneZone, () => true);
       bind(els.canvas, e => e.pointerType !== 'touch' && e.button === 0);
+
+      // 필살기: 터치는 전용 버튼, 마우스는 오른쪽 버튼
+      if (els.spBtn) els.spBtn.addEventListener('pointerdown', e => { e.preventDefault(); this.special(); });
+      // 왼쪽 버튼을 누른 채 오른쪽 버튼을 누르면 pointerdown 이 아니라 pointermove(button 2)로 온다
+      const rc = e => { if (e.pointerType !== 'touch' && e.button === 2 && (e.type === 'pointerdown' || (e.buttons & 2))) this.special(); };
+      els.canvas.addEventListener('pointerdown', rc);
+      els.canvas.addEventListener('pointermove', rc);
+    },
+
+    special() {
+      if (this.active) this.state.edges.push({ type: 'special', down: true });
     },
 
     setServing(on) {
@@ -186,6 +198,11 @@
       if (!this.active) return;
       const mv = KEY_MOVE[e.code];
       const shot = KEY_SHOT[e.code];
+      if (KEY_SPECIAL[e.code]) {
+        e.preventDefault();
+        if (down && !e.repeat) this.special();
+        return;
+      }
       if (!mv && !shot) return;
       e.preventDefault();
       if (down && e.repeat) return;

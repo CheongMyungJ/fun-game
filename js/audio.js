@@ -137,6 +137,18 @@
     perfect() { this.tone(988, 0.08, 'triangle', 0.14); this.tone(1480, 0.14, 'triangle', 0.14, null, 0.06); },
     fault() { this.tone(300, 0.14, 'square', 0.07); this.tone(220, 0.2, 'square', 0.07, null, 0.14); },
     out() { this.tone(520, 0.1, 'square', 0.06, 380); },
+    // 필살기: 게이지가 가득 찼을 때, 쓸 때(내 것은 밝게, 상대 것은 낮게), 필살기가 실린 타구
+    gaugeFull() { [784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.1, null, i * 0.05)); },
+    special(mine) {
+      if (mine) { this.tone(392, 0.4, 'sawtooth', 0.07, 1568); this.tone(1568, 0.3, 'triangle', 0.12, null, 0.3); }
+      else { this.tone(330, 0.45, 'sawtooth', 0.07, 110); this.tone(147, 0.3, 'square', 0.05, null, 0.3); }
+      this.noise(0.4, 0.1, 'bandpass', 2400, 1.4, 0, 0.2);
+    },
+    spHit() { this.noise(0.2, 0.3, 'bandpass', 900, 0.7); this.tone(120, 0.28, 'sine', 0.45, 48); this.tone(1976, 0.2, 'triangle', 0.07, null, 0.02); },
+    // 스토리: 레벨 업, 코인, 대화 글자 소리
+    levelUp() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.14, null, i * 0.08)); this.tone(1568, 0.4, 'triangle', 0.12, null, 0.42); },
+    coin() { this.tone(1319, 0.06, 'square', 0.05); this.tone(1760, 0.16, 'square', 0.05, null, 0.06); },
+    talk(me) { this.tone(me ? 620 : 470, 0.03, 'triangle', 0.035); },
     cheer(big) {
       const v = big ? 0.3 : 0.17;
       this.noise(big ? 2.4 : 1.5, v, 'bandpass', 1100, 0.6, 0, 0.25);
