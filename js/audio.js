@@ -6,32 +6,73 @@
   const A = {
     ctx: null, master: null, noiseBuf: null,
     enabled: true, voice: true, crowdGain: null,
+    away: false, // 화면을 떠나 있는 동안(다른 앱·바탕화면·다른 창)에는 아무 소리도 내지 않는다
+    ran: false,  // 오디오가 한 번이라도 돌기 시작했는가
 
     unlock() {
-      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+      if (this.ctx) { this.resume(); return; }
       try {
         const AC = root.AudioContext || root.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
+        this.ctx.onstatechange = () => { if (this.ctx.state === 'running') this.ran = true; };
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.enabled ? 0.9 : 0;
+        this.master.gain.value = this.level();
         this.master.connect(this.ctx.destination);
         const len = this.ctx.sampleRate * 1.5;
         this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const d = this.noiseBuf.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         this.startCrowd();
+        if (this.away) this.ctx.suspend().catch(() => {});
       } catch (e) { this.ctx = null; }
+    },
+
+    level() { return this.enabled && !this.away ? 0.9 : 0; },
+    // 지금 소리를 낼 수 있는가. 멈춰 있는 동안 예약한 소리는 다시 켜질 때 한꺼번에 터지므로 아예 만들지 않는다
+    // (처음 켜지는 순간만은 예외: 아직 돌기 전이어도 첫 효과음은 예약해 둔다)
+    live() {
+      const c = this.ctx;
+      if (!c || !this.enabled || this.away) return false;
+      if (c.state === 'running') { this.ran = true; return true; }
+      return !this.ran;
+    },
+    setGain(v, ramp) {
+      const c = this.ctx, g = this.master && this.master.gain;
+      if (!g) return;
+      g.cancelScheduledValues(c.currentTime);
+      if (ramp) { g.setValueAtTime(0, c.currentTime); g.linearRampToValueAtTime(v, c.currentTime + ramp); }
+      else g.value = v;
+    },
+    resume() {
+      const c = this.ctx;
+      if (c && !this.away && c.state !== 'running') c.resume().catch(() => {});
     },
 
     setEnabled(on) {
       this.enabled = on;
-      if (this.master) this.master.gain.value = on ? 0.9 : 0;
+      this.setGain(this.level());
       if (!on) this.stopVoice();
     },
 
+    // 화면이 가려지거나 창이 포커스를 잃으면 오디오를 통째로 멈추고, 돌아오면 다시 켠다.
+    // (멈추지 않으면 반복되는 관중 소리가 게임 밖에서도 계속 들린다)
+    setAway(away) {
+      away = !!away;
+      if (away === this.away) { if (!away) this.resume(); return; }
+      this.away = away;
+      const c = this.ctx;
+      if (away) {
+        this.stopVoice();
+        if (c) { this.setGain(0); if (c.suspend) c.suspend().catch(() => {}); }
+      } else if (c) {
+        this.setGain(this.level(), 0.25);
+        this.resume();
+      }
+    },
+
     tone(freq, dur, type, vol, slideTo, delay) {
-      const c = this.ctx; if (!c || !this.enabled) return;
+      const c = this.ctx; if (!this.live()) return;
       const t0 = c.currentTime + (delay || 0);
       const o = c.createOscillator(), g = c.createGain();
       o.type = type || 'sine';
@@ -45,7 +86,7 @@
     },
 
     noise(dur, vol, type, freq, q, delay, attack) {
-      const c = this.ctx; if (!c || !this.enabled) return;
+      const c = this.ctx; if (!this.live()) return;
       const t0 = c.currentTime + (delay || 0);
       const s = c.createBufferSource(); s.buffer = this.noiseBuf;
       const f = c.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq || 1500; f.Q.value = q || 1;
@@ -138,7 +179,7 @@
 
     // 심판 음성
     say(text, flush) {
-      if (!this.enabled || !this.voice) return;
+      if (!this.enabled || !this.voice || this.away) return;
       try {
         const ss = root.speechSynthesis;
         if (!ss || !root.SpeechSynthesisUtterance) return;

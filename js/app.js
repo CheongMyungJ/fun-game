@@ -1520,7 +1520,20 @@
         if (!$('#m-pause').hidden) closePause(); else openPause();
       }
     };
-    window.addEventListener('pointerdown', () => A.unlock(), { capture: true });
+    // 화면을 떠나 있는 동안에는 소리를 모두 끈다: 화면이 가려졌거나(다른 앱·바탕화면·다른 탭) 창이 포커스를 잃었을 때.
+    // 포커스 이벤트가 오지 않는 환경도 있으니, 화면을 누르거나 키를 치면 돌아온 것으로 본다.
+    let focused = true;
+    const syncAway = () => A.setAway(document.hidden || !focused);
+    const here = () => { if (!focused) { focused = true; syncAway(); } };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) focused = !document.hasFocus || document.hasFocus(); syncAway(); });
+    window.addEventListener('blur', () => { focused = false; syncAway(); });
+    window.addEventListener('focus', () => { focused = true; syncAway(); });
+    window.addEventListener('pagehide', () => A.setAway(true));
+    window.addEventListener('pageshow', syncAway);
+    document.addEventListener('freeze', () => A.setAway(true));
+    document.addEventListener('resume', syncAway);
+    window.addEventListener('keydown', here, { capture: true });
+    window.addEventListener('pointerdown', () => { here(); A.unlock(); }, { capture: true });
     window.addEventListener('resize', layout);
     document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode !== 'online') openPause(); });
     window.addEventListener('pagehide', () => { if (app.on.role) Net.close(); });
