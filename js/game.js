@@ -10,6 +10,7 @@
   const TOSS_V0 = 5.6;
   const SERVE_Y = C.HALF_L + 0.45;
   const K_YAW = 0.019, K_SPD = 0.016, K_VZ = 0.25; // 타구 오차 크기
+  const ERR_MAX = 12;                              // 아무리 몰려도 오차는 이 배율을 넘지 않는다
   const ASSIST_SPEED = 0.55; // 조준 중 자동으로 자리를 잡을 때의 속도(최고 속도 대비)
   const r3 = v => Math.round(v * 1000) / 1000;
 
@@ -39,7 +40,7 @@
       buffer: 0, bufType: null, bufCharge: 0,
       swingT: -1, swingKind: 'fh', swingHit: false,
       recover: 0, runPhase: 0, moving: false,
-      aim: { x: 0, y: 0 }, aiming: false, assist: null, emote: null, emoteT: 0,
+      aim: { x: 0, y: 0 }, aiming: false, assist: null, est: null, emote: null, emoteT: 0,
       ai: null,
       net: { x: 0, y: 0, has: false },
       remoteHuman: false, lag: 0.15, // 온라인: 다른 기기의 사람인지, 그쪽까지의 지연(초)
@@ -358,7 +359,7 @@
     // 지금 위치에서 가장 무리 없이 공을 맞힐 수 있는 자리를 고른다
     planContact(p) {
       const b = this.ball;
-      const res = { hitId: b.hitId, nb: b.bounces, ok: false, px: p.x, py: p.y };
+      const res = { hitId: b.hitId, nb: b.bounces, ok: false, px: p.x, py: p.y, z: 1, v: 0, at: this.time };
       const path = MG.tracePath(b, this.surf, 3.5);
       const sp = p.maxSpeed * p.speedMul * ASSIST_SPEED;
       const nearNet = Math.abs(p.y) < 6.5;
@@ -384,7 +385,7 @@
         let score = slack >= 0 ? 2 + Math.min(slack, 0.4) : slack * 4;
         score -= Math.abs(pt.z - 1.0) * 0.8 + dist * 0.35;
         if (volley && pt.z >= C.SMASH_Z) score += 0.6;
-        if (score > best) { best = score; res.ok = true; res.px = px; res.py = py; }
+        if (score > best) { best = score; res.ok = true; res.px = px; res.py = py; res.z = pt.z; res.v = pt.v; }
       }
       return res;
     }
@@ -442,6 +443,54 @@
     }
 
     // ───────── 타구 ─────────
+    /* 타구가 얼마나 흔들리는가(오차 배율). 샷마다 기본 정확도가 다르고, 치는 상황과 받는 공에 따라 달라진다.
+       k: { charge, stretch(팔을 뻗은 정도), run(달리는 정도), pace(받는 공의 빠르기), z(맞는 높이),
+            dist(네트까지의 거리), heavy(받는 공의 스핀), smash, volley } */
+    shotError(p, type, k) {
+      const S = MG.SHOTS[type] || MG.SHOTS.topspin;
+      const low = k.smash ? 0 : clamp((0.6 - k.z) / 0.4, 0, 1);    // 무릎 아래: 퍼 올려야 한다
+      const high = k.smash ? 0 : clamp((k.z - 1.35) / 0.6, 0, 1);  // 어깨 위: 눌러 치기 어렵다
+      const far = clamp((k.dist - 7) / 6, 0, 1);                   // 네트에서 멀수록 섬세한 샷이 어렵다
+      let e = S.err * (S.chg ? 0.7 + S.chg * k.charge * k.charge : 1)
+        * (1 + S.kS * k.stretch * k.stretch) * (1 + S.kR * k.run * k.run) * (1 + S.kP * k.pace)
+        * (1 + S.kL * low) * (1 + S.kH * high) * (1 + S.kF * far) * (1 + S.kW * k.heavy);
+      if (k.smash) e *= 1.1; else if (k.volley) e *= 0.9;
+      return Math.min(e, ERR_MAX) * p.ctlF * p.errMul;
+    }
+
+    // 지금 날아오는 공이 받는 쪽에게 얼마나 묵직한가(스핀)
+    heavyOf(p) {
+      const b = this.ball;
+      if (b.lastHitter < 0 || b.lastTeam === p.team) return 0;
+      return (MG.SHOTS[b.shot] || MG.SHOTS.flat).heavy || 0;
+    }
+
+    /* 조준 표시의 크기(미터): 지금 이 샷을 치면 얼마나 흩어질지. 공이 오는 중이면 칠 자리의 높이·속도로 미리 따진다. */
+    aimSpread(p) {
+      const type = p.shotType || 'topspin';
+      const S = MG.SHOTS[type] || MG.SHOTS.topspin;
+      const b = this.ball;
+      const k = { charge: clamp(p.charge, 0, 1), stretch: 0.25, run: clamp(Math.hypot(p.vx, p.vy) / p.maxSpeed, 0, 1),
+        pace: 0, z: 1, dist: Math.abs(p.y), heavy: 0, smash: false, volley: false };
+      if (this.state === 'rally' && b.lastTeam === 1 - p.team && !b.dead && b.bounces < 2) {
+        let a = p.assist;
+        if (!a || a.hitId !== b.hitId || a.nb !== b.bounces) {
+          // 직접 뛰는 중이면 칠 자리가 계속 바뀌므로 조금씩 다시 가늠한다
+          a = p.est;
+          if (!a || a.hitId !== b.hitId || a.nb !== b.bounces || this.time - a.at > 0.25) a = p.est = this.planContact(p);
+        }
+        k.heavy = this.heavyOf(p);
+        if (a.ok) {
+          k.z = a.z; k.pace = clamp((a.v - 11) / 13, 0, 1); k.dist = Math.abs(a.py);
+          // 자리를 잡으러 가는 중이면 도착할 무렵에는 멈춰 있을 것으로 본다
+          if (p.aiming) k.run *= clamp(Math.hypot(a.px - p.x, a.py - p.y) / 1.5, 0.25, 1);
+          k.smash = k.z >= C.SMASH_Z && (type === 'flat' || type === 'topspin');
+        }
+      }
+      const e = this.shotError(p, type, k);
+      return clamp(0.25 + 0.25 * e * Math.sqrt(((S.eS || 1) + (S.eZ || 1)) / 2), 0.4, 2.4);
+    }
+
     doHit(p, type, aim, charge) {
       const b = this.ball;
       const S = MG.SHOTS[type] || MG.SHOTS.topspin;
@@ -456,28 +505,29 @@
       // 파워가 좋을수록 공을 더 강하게 눌러 쳐서, 빠른 공도 코트 안에 떨어뜨린다
       if (type === 'topspin' || type === 'flat') spinA += (p.char.pow - 3) * 0.4;
       let depth = S.depth + aim.y * S.depthRange;
-      // 압박 요소: 뛰면서 치거나, 빠른 공을 받거나, 팔을 뻗어 칠수록 부정확해진다
+      // 압박 요소: 뛰면서 치거나, 빠르고 묵직한 공을 받거나, 팔을 뻗거나, 너무 낮거나 높은 공을 칠수록 부정확해진다
       const run = clamp(Math.hypot(p.vx, p.vy) / p.maxSpeed, 0, 1);
       const pace = clamp((Math.hypot(b.vx, b.vy, b.vz) - 11) / 13, 0, 1);
-      let err = S.err * (0.7 + 0.8 * charge * charge) * (1 + 1.3 * stretch * stretch)
-        * (1 + 0.9 * run * run) * (1 + 1.0 * pace) * p.ctlF * p.errMul;
+      const err = this.shotError(p, type, { charge, stretch, run, pace, z: b.z, dist: Math.abs(b.y), heavy: this.heavyOf(p), smash, volley });
       if (smash) {
         vh = lerp(26, 33, charge) * p.powF; spinA = 2; clear = 0.3;
-        depth = 7.6 + aim.y * 2.2; err *= 1.1;
-      } else if (volley) {
-        vh *= 0.92; depth -= 0.5; err *= 0.9;
+        depth = 7.6 + aim.y * 2.2;
+      } else {
+        if (volley) { vh *= 0.92; depth -= 0.5; }
+        // 낮게 깔린 공은 퍼 올려야 해서 강하게 치기 어렵다
+        if (S.lift) vh *= 1 - S.lift * clamp((0.6 - b.z) / 0.4, 0, 1);
       }
-      if (b.z < 0.22 && type !== 'slice' && type !== 'drop' && type !== 'lob') { vh *= 0.88; err *= 1.15; }
       vh *= (1 - 0.2 * stretch * stretch) * (1 - 0.14 * run);
       const tx = clamp(aim.x, -1, 1) * (this.halfW - margin);
       const ty = p.fwd * clamp(depth, 1.3, C.HALF_L - 0.4);
       const p0 = { x: b.x, y: b.y, z: Math.max(b.z, 0.12) };
       const sol = MG.solveShot(p0, tx, ty, vh, C.G + spinA, clear, this.surf.netHalfW);
       const yaw = gauss() * err * K_YAW, cs = Math.cos(yaw), sn = Math.sin(yaw);
-      const sp = 1 + gauss() * err * K_SPD;
+      const sp = 1 + gauss() * err * K_SPD * (S.eS || 1);
       const vx = (sol.vx * cs - sol.vy * sn) * sp;
       const vy = (sol.vx * sn + sol.vy * cs) * sp;
-      const vz = sol.vz + gauss() * err * K_VZ;
+      // 섬세한 샷을 빗맞히면 공이 죽지 않고 떠 버리는 쪽이 더 흔하다(eUp)
+      const vz = sol.vz + (gauss() + (S.eUp || 0)) * err * K_VZ * (S.eZ || 1);
       this.applyHit(p.idx,
         { x: p0.x, y: p0.y, z: p0.z, vx, vy, vz, spinA, shot: type, isServe: false, boxSign: 1 },
         { smash, volley, charge, kind: smash ? 'smash' : (rx * p.fwd >= 0 ? 'fh' : 'bh') }, false);
@@ -534,7 +584,7 @@
       for (const p of this.players) {
         p.vx = p.vy = 0; p.wishX = p.wishY = 0;
         p.charging = false; p.charge = 0; p.buffer = 0; p.recover = 0;
-        p.aiming = false; p.assist = null;
+        p.aiming = false; p.assist = null; p.est = null;
         if (p.ctrl === 'remote') p.net.has = false;
         if (p.ai) MG.AI.reset(p.ai);
       }

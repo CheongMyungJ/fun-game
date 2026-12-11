@@ -401,7 +401,12 @@
         const col = MG.SHOTS[me.shotType].color;
         // 조준 모드에서는 선수에서 목표까지 점선으로 이어 방향 입력이 조준임을 보여 준다
         if (me.aiming) this.drawAimLine(me.x, me.y, tg.x, tg.y, col);
-        this.drawAim(tg.x, tg.y, col);
+        // 원의 크기가 곧 정확도: 무리한 샷일수록 공이 흩어지는 만큼 커진다
+        const want = match.aimSpread(me);
+        this.aimR = this.aimR ? this.aimR + (want - this.aimR) * Math.min(1, dt * 9) : want;
+        this.drawAim(tg.x, tg.y, col, this.aimR);
+      } else {
+        this.aimR = 0;
       }
 
       // 바닥 효과(링)
@@ -428,9 +433,10 @@
       ctx.restore();
     }
 
-    drawAim(x, y, color) {
+    drawAim(x, y, color, size) {
       const ctx = this.ctx;
-      const r = 0.55 + Math.sin(this.t * 8) * 0.05;
+      const r = (size || 0.55) + Math.sin(this.t * 8) * 0.05;
+      if (size) { ctx.globalAlpha = 0.16; this.groundEllipse(x, y, r, color, null); }
       ctx.globalAlpha = 0.9;
       this.groundEllipse(x, y, r, null, INK, 5);
       this.groundEllipse(x, y, r, null, color, 3);

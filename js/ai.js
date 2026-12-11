@@ -256,13 +256,22 @@
       const stretch = Math.abs(b.x - p.x) / C.REACH_X;
       const defensive = pl.late || stretch > 0.75;
       const r = Math.random();
+      // 드롭샷은 가장 예민한 샷이라, 지금 자세와 받는 공으로 무리 없이 칠 수 있을 때만 노린다(고수일수록 가린다)
+      const dropRisk = m.shotError(p, 'drop', {
+        charge: 0, stretch: clamp(stretch, 0, 1), run: clamp(Math.hypot(p.vx, p.vy) / p.maxSpeed, 0, 1),
+        pace: clamp((Math.hypot(b.vx, b.vy, b.vz) - 11) / 13, 0, 1), z: b.z, dist: Math.abs(b.y),
+        heavy: m.heavyOf(p), smash: false, volley: b.bounces === 0,
+      }) / (p.ctlF * p.errMul);
+      const dropOk = dropRisk <= lerp(3.0, 1.9, L);
       let type;
       if (b.z >= C.SMASH_Z) type = 'flat';
       else if (oNet) type = r < 0.25 + 0.3 * L ? 'lob' : (r < 0.8 ? 'topspin' : 'flat');
       else if (m.doubles && nNet > 0 && r < 0.07 + 0.1 * L) type = 'lob';
       else if (defensive) type = r < 0.5 ? 'slice' : (r < 0.7 ? 'lob' : 'topspin');
-      else if (oDeep && Math.abs(b.y) < 9.5 && r < 0.25 * L) type = 'drop';
+      else if (oDeep && Math.abs(b.y) < 9.5 && dropOk && r < 0.25 * L) type = 'drop';
       else type = r < 0.5 ? 'topspin' : (r < 0.72 + 0.12 * L ? 'flat' : 'slice');
+      // 낮게 깔린 공을 플랫으로 때리면 그물에 걸리기 쉽다: 감아 올리거나 깎아서 넘긴다
+      if (type === 'flat' && b.bounces > 0 && b.z < 0.45 && Math.random() < 0.25 + 0.6 * L) type = Math.random() < 0.6 ? 'topspin' : 'slice';
       // 복식의 네트 플레이: 높이 뜬 발리는 빈 곳으로 강하게 끝낸다
       const putAway = m.doubles && b.bounces === 0 && b.z > 1.05 && b.z < C.SMASH_Z
         && Math.abs(p.y) < 6.5 && Math.random() < 0.35 + 0.5 * L;

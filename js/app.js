@@ -805,7 +805,7 @@
   // ───────── 온라인 방 ─────────
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
-  const PROTO = 4;
+  const PROTO = 5;
   const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-land', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {

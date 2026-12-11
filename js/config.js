@@ -34,12 +34,29 @@
 
   // 샷 종류. v0→v1: 차지에 따른 속도, spin: 추가 낙하 가속(+탑스핀, -백스핀)
   MG.SHOTS = {
-    topspin: { key: 'topspin', name: '탑스핀', color: '#FF8A3D', v0: 17.0, v1: 25.0, spin: 5.0, depth: 8.6, depthRange: 2.2, margin: 1.0, clear: 0.75, err: 0.85, bounceV: 1.12, bounceH: 0.06 },
-    flat:    { key: 'flat',    name: '플랫',   color: '#FFD23F', v0: 20.0, v1: 30.0, spin: 1.0, depth: 9.0, depthRange: 2.0, margin: 0.9, clear: 0.30, err: 1.1, bounceV: 1.0,  bounceH: 0.0 },
-    slice:   { key: 'slice',   name: '슬라이스', color: '#5CC8FF', v0: 14.5, v1: 20.5, spin: -2.6, depth: 8.4, depthRange: 2.4, margin: 0.9, clear: 0.50, err: 0.6,  bounceV: 0.70, bounceH: -0.06 },
-    lob:     { key: 'lob',     name: '로브',   color: '#6DDB8B', v0: 11.5, v1: 10.0, spin: 1.5, depth: 9.8, depthRange: 1.2, margin: 1.4, clear: 3.2, err: 0.8, bounceV: 1.05, bounceH: -0.05 },
-    drop:    { key: 'drop',    name: '드롭샷', color: '#C58BFF', v0: 9.6,  v1: 8.6,  spin: -3.4, depth: 2.4, depthRange: 1.1, margin: 1.2, clear: 0.55, err: 0.9, bounceV: 0.55, bounceH: -0.42 },
+    topspin: { key: 'topspin', name: '탑스핀', color: '#FF8A3D', v0: 17.0, v1: 25.0, spin: 5.0, depth: 8.6, depthRange: 2.2, margin: 1.0, clear: 0.75, bounceV: 1.12, bounceH: 0.06 },
+    flat:    { key: 'flat',    name: '플랫',   color: '#FFD23F', v0: 20.0, v1: 30.0, spin: 1.0, depth: 9.0, depthRange: 2.0, margin: 0.9, clear: 0.30, bounceV: 1.0,  bounceH: 0.0 },
+    slice:   { key: 'slice',   name: '슬라이스', color: '#5CC8FF', v0: 14.5, v1: 20.5, spin: -2.6, depth: 8.4, depthRange: 2.4, margin: 0.9, clear: 0.50,  bounceV: 0.70, bounceH: -0.06 },
+    lob:     { key: 'lob',     name: '로브',   color: '#6DDB8B', v0: 11.5, v1: 10.0, spin: 1.5, depth: 9.8, depthRange: 1.2, margin: 1.4, clear: 3.2, bounceV: 1.05, bounceH: -0.05 },
+    drop:    { key: 'drop',    name: '드롭샷', color: '#C58BFF', v0: 9.6,  v1: 8.6,  spin: -3.4, depth: 2.4, depthRange: 1.1, margin: 1.2, clear: 0.55, bounceV: 0.55, bounceH: -0.42 },
   };
+
+  /* 샷의 손맛: 샷마다 정확도가 다르고, 어떤 상황에서 어떤 공을 받아 치느냐에 따라 흔들리는 정도도 다르다.
+       err  기본 오차            chg  힘을 모을수록 늘어나는 오차(0 이면 힘과 무관한 터치 샷)
+       kS   팔을 뻗어 칠 때      kR   달리면서 칠 때          kP  빠른 공을 받을 때
+       kL   무릎 아래 낮은 공    kH   어깨 위 높은 공         kF  네트에서 멀리 떨어져 칠 때
+       kW   스핀이 묵직한 공     lift 낮은 공을 퍼 올리느라 줄어드는 속도
+       eS·eZ  오차가 길이(속도)와 높이로 나타나는 정도. 로브와 드롭샷은 길이 맞추기가 어렵다.
+       eUp  빗맞았을 때 공이 뜨는 쪽으로 쏠리는 정도(드롭샷은 죽지 않고 떠서 길어지기 쉽다)
+       heavy  이 샷을 받는 쪽이 느끼는 스핀의 묵직함 */
+  const FEEL = {
+    topspin: { err: 0.82, chg: 0.8, kS: 1.3, kR: 0.9, kP: 1.0, kL: 0.3, kH: 0.4, kF: 0,   kW: 0.10, lift: 0.12, eS: 1,   eZ: 1,   eUp: 0,   heavy: 1.0 },
+    flat:    { err: 1.05, chg: 0.8, kS: 1.3, kR: 0.9, kP: 1.0, kL: 0.5, kH: 0.3, kF: 0,   kW: 0.15, lift: 0.12, eS: 1,   eZ: 1,   eUp: 0,   heavy: 0.2 },
+    slice:   { err: 0.62, chg: 0.6, kS: 1.0, kR: 0.6, kP: 0.6, kL: 0,   kH: 0.6, kF: 0,   kW: 0.05, lift: 0,    eS: 1,   eZ: 1,   eUp: 0,   heavy: 0.6 },
+    lob:     { err: 0.80, chg: 0,   kS: 0.7, kR: 0.5, kP: 0.7, kL: 0,   kH: 0.3, kF: 0,   kW: 0.10, lift: 0,    eS: 2.6, eZ: 1,   eUp: 0,   heavy: 0.6 },
+    drop:    { err: 0.95, chg: 0,   kS: 1.3, kR: 1.2, kP: 0.9, kL: 0.2, kH: 0.7, kF: 0.25, kW: 0.20, lift: 0,   eS: 2.0, eZ: 1.1, eUp: 0.6, heavy: 0.5 },
+  };
+  for (const k in FEEL) Object.assign(MG.SHOTS[k], FEEL[k]);
   MG.SHOT_KEYS = ['topspin', 'flat', 'slice', 'lob', 'drop'];
 
   MG.SERVES = {

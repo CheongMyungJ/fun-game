@@ -146,7 +146,7 @@
       }
       ev.length = 0;
       if (i % 2 === 1 || bounced) {
-        pts.push({ t: (i + 1) * dt, x: c.x, y: c.y, z: c.z, vz: c.vz, nb: c.bounces, bounced, net });
+        pts.push({ t: (i + 1) * dt, x: c.x, y: c.y, z: c.z, vz: c.vz, v: Math.hypot(c.vx, c.vy, c.vz), nb: c.bounces, bounced, net });
       }
       if (wall) { pts.wall = true; break; }
       if (c.bounces >= 2) break;
