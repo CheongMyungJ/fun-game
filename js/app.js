@@ -442,6 +442,7 @@
     const S = MG.SPECIALS[e.id];
     if (!S) return;
     const mine = m.players[e.p].team === 0;
+    hideHint();
     const f = $('#sp-flash');
     f.textContent = '';
     f.append(S.name, el('small', { text: m.names[e.p] + (S.kind === 'buff' ? ' · 발동!' : ' · 다음 샷에 실려요') }));
@@ -516,6 +517,7 @@
   function hint(text, ms) {
     const h = $('#hint');
     h.textContent = text; h.hidden = false;
+    $('#sp-flash').hidden = true; // 같은 자리에 뜨는 필살기 알림과 겹치지 않게
     clearTimeout(hintTimer);
     if (ms) hintTimer = setTimeout(() => { h.hidden = true; }, ms);
   }
@@ -1677,6 +1679,16 @@
     window.addEventListener('keydown', here, { capture: true });
     window.addEventListener('pointerdown', () => { here(); A.unlock(); }, { capture: true });
     window.addEventListener('resize', layout);
+    // 화면은 스크롤되지 않는다. 글자판이나 포커스 때문에 밀려 올라간 화면은 제자리로 돌려놓는다
+    const unscroll = () => {
+      const a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return; // 글을 쓰는 동안은 브라우저에 맡긴다
+      if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+      for (const e of [document.documentElement, document.body, $('#app')]) if (e.scrollTop || e.scrollLeft) { e.scrollTop = 0; e.scrollLeft = 0; }
+    };
+    window.addEventListener('scroll', unscroll, { capture: true, passive: true });
+    window.addEventListener('resize', unscroll);
+    document.addEventListener('focusout', () => setTimeout(unscroll, 60));
     document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode !== 'online') openPause(); });
     window.addEventListener('pagehide', () => { if (app.on.role) Net.close(); });
     // 방장의 화면이 가려지면 화면 갱신이 멈추므로, 그동안에는 타이머로 경기를 굴린다

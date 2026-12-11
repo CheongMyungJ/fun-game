@@ -41,7 +41,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
 h2, h3 { text-wrap: balance; font-weight: 400; }
 
-#app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+/* clip: 포커스나 글자판 때문에도 화면이 밀려 올라가지 않는다(hidden 은 스크립트·포커스로는 스크롤된다) */
+#app { position: relative; width: 100%; height: 100%; overflow: hidden; overflow: clip; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 /* ───────── 버튼 ───────── */
@@ -841,25 +842,27 @@ kbd {
 .spo.full .gz i { background: #fff; }
 @keyframes blink2 { to { filter: brightness(1.25); } }
 #sp-flash {
-  position: absolute; left: 50%; top: 13%; transform: translateX(-50%) rotate(-2deg); white-space: nowrap;
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%) rotate(-2deg); white-space: nowrap; /* 관중석 높이: 코트와 선수를 가리지 않는다 */
   font-family: var(--font-display); font-size: clamp(22px, 5.4vw, 40px); line-height: 1.1; color: #fff;
   background: var(--c, var(--berry)); border: var(--line) solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink);
   padding: 2px 20px 5px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
-  animation: pop .3s cubic-bezier(.3, 1.6, .5, 1);
+  animation: sp-pop .3s cubic-bezier(.3, 1.6, .5, 1);
 }
+@keyframes sp-pop { 0% { transform: translateX(-50%) rotate(-2deg) scale(.4); opacity: 0; } 100% { transform: translateX(-50%) rotate(-2deg) scale(1); opacity: 1; } }
 #sp-flash small { display: block; font-family: var(--font-ui); font-size: 14px; -webkit-text-stroke: 0; color: var(--ink); background: var(--paper); border-radius: 999px; padding: 0 10px; margin-top: 2px; }
 #sp-btn {
-  position: absolute; left: 12px; bottom: 96px; pointer-events: auto; touch-action: none;
+  position: absolute; left: 12px; bottom: 96px; pointer-events: auto; touch-action: none; cursor: pointer; -webkit-touch-callout: none;
   display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 16px;
   border: var(--line) solid var(--ink); border-radius: 999px; box-shadow: 0 4px 0 var(--ink); font-size: 15px; line-height: 1.1; color: var(--ink);
   background: linear-gradient(90deg, var(--c, var(--butter)) calc(var(--g, 0) * 100%), var(--paper) calc(var(--g, 0) * 100%));
 }
 #sp-btn.full { animation: sp-pulse .7s infinite ease-in-out; }
+#sp-btn[data-dim] { opacity: .3; } /* 샷 버튼을 누르는 동안: 그 옆에 뜨는 안내 띠가 잘 보이도록 */
 #sp-btn.armed, #sp-btn.buff { background: var(--c, var(--butter)); box-shadow: 0 1px 0 var(--ink); transform: translateY(3px); }
 #sp-btn.buff { background: linear-gradient(90deg, var(--c, var(--butter)) calc(var(--g, 0) * 100%), var(--paper) calc(var(--g, 0) * 100%)); }
 @keyframes sp-pulse { 50% { box-shadow: 0 4px 0 var(--ink), 0 0 0 7px rgba(255, 255, 255, .75); } }
 #hud.touch #sp-btn {
-  left: auto; right: 150px; bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+  left: auto; right: 150px; bottom: calc(176px + env(safe-area-inset-bottom, 0px)); z-index: 5; /* 조이스틱·샷 영역보다 위 */
   width: 74px; height: 74px; min-height: 0; padding: 0 4px; border-radius: 50%; justify-content: center; text-align: center; font-size: 13px;
   background: conic-gradient(var(--c, var(--butter)) calc(var(--g, 0) * 360deg), var(--paper) 0);
 }
@@ -879,10 +882,21 @@ kbd {
   .kind { width: 48px; font-size: 13px; }
   .st-stat { grid-template-columns: 3.6em 1fr 2.2em 38px 38px; gap: 6px; font-size: 15px; }
   .pm { width: 38px; height: 38px; }
-  #st-hud { top: 146px; }
-  #sp-flash { top: 188px; }
-  #goal { font-size: 13px; padding: 1px 10px 2px; }
-  #goal b { font-size: 15px; }
+  /* 목표와 상대 게이지는 관중석 위(오른쪽 버튼 아래)에 작게: 코트를 가리지 않는다 */
+  #st-hud { top: 56px; right: 8px; gap: 3px; }
+  #goal { font-size: 12px; padding: 0 9px 1px; border-radius: 10px; box-shadow: 0 2px 0 var(--ink); }
+  #goal b { font-size: 14px; margin-left: 5px; }
+  #goal small { display: inline; margin-left: 5px; font-size: 11px; }
+  .spo { font-size: 11px; grid-template-columns: auto 46px; padding: 1px 6px 1px 8px; }
+  .spo .gz { height: 8px; }
+  /* 필살기 알림은 담장 높이에 한 줄로: 상대 선수를 가리지 않는다 */
+  #sp-flash { top: 104px; font-size: 19px; padding: 2px 12px 3px 14px; -webkit-text-stroke: 4px var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; gap: 8px; }
+  #sp-flash small { margin: 0; font-size: 11px; }
+  /* 필살기 버튼은 조이스틱과 샷 버튼 사이, 코트 아래쪽 빈 자리에 */
+  #hud.touch #sp-btn {
+    left: 50%; right: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    width: min(64px, 17vw); height: min(64px, 17vw); margin-left: calc(min(64px, 17vw) / -2); font-size: 12px;
+  }
   .talk-face { bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #talk-box { min-height: 142px; padding: 24px 16px 20px; }
 }
@@ -906,7 +920,8 @@ kbd {
   #talk-box { min-height: 100px; padding: 20px 18px 14px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
   #talk-text { min-height: 2.6em; font-size: 17px; }
   #st-hud { top: 58px; }
-  #sp-flash { top: 60px; font-size: 26px; }
+  #sp-flash { top: 7px; font-size: 20px; padding: 1px 12px 2px 14px; -webkit-text-stroke: 4px var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; gap: 8px; }
+  #sp-flash small { margin: 0; font-size: 11px; }
   #hud.touch #sp-btn { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 160px; width: 66px; height: 66px; }
 }
 @media (prefers-reduced-motion: reduce) {

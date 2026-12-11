@@ -143,8 +143,10 @@
         x += touch ? -104 : (x > r.width / 2 ? 78 : -78);
         x = Math.max(54, Math.min(r.width - 54, x));
         rail.classList.toggle('mouse', !touch);
+        if (touch && els.spBtn) els.spBtn.dataset.dim = '1'; // 띠가 필살기 버튼 위에 겹쳐 뜨는 동안 버튼을 흐리게
         rail.style.left = x + 'px';
-        rail.style.top = (e.clientY - r.top) + 'px';
+        // 화면 밖으로 삐져나가지 않게 한다(삐져나가면 그만큼 화면이 밀려 올라갈 수 있다)
+        rail.style.top = Math.max(128, Math.min(r.height - 128, e.clientY - r.top)) + 'px';
       }
       this.swipeShow();
     },
@@ -176,6 +178,7 @@
       s.idx = 2;
       if (els.oneZone) els.oneZone.classList.remove('on');
       if (els.rail) els.rail.hidden = true;
+      if (els.spBtn) delete els.spBtn.dataset.dim;
       this.swipeShow();
     },
 
