@@ -28,6 +28,7 @@
   const KEY = 'mg-tennis-v1';
   const prefs = {
     sound: true, voice: true, char: 'dog', opp: 'random', partner: 'random', diff: 'normal',
+    opp2: 'random', diffP: '', diff2: '', // 복식: 두 번째 상대, 파트너와 두 번째 상대의 난이도
     court: 'hard', format: 'short', kind: 'singles', nick: '', trophies: 0,
     ctrl: 'five', // 샷 조작: 'five' 버튼 5개 | 'one' 버튼 하나(밀어서 치기)
     landing: true,  // 상대 공이 떨어질 자리 표시(AI 대전·토너먼트)
@@ -35,6 +36,10 @@
   };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* 저장소 없음 */ }
   if (!MG.KINDS[prefs.kind]) prefs.kind = 'singles';
+  if (!MG.DIFFS[prefs.diff]) prefs.diff = 'normal';
+  // 따로 고른 적이 없는 컴퓨터는 기본 난이도를 따른다
+  if (!MG.DIFFS[prefs.diffP]) prefs.diffP = prefs.diff;
+  if (!MG.DIFFS[prefs.diff2]) prefs.diff2 = prefs.diff;
   if (prefs.ctrl !== 'one') prefs.ctrl = 'five';
   prefs.landing = prefs.landing !== false;
   if (prefs.roomLand !== 'off') prefs.roomLand = 'on';
@@ -45,6 +50,8 @@
     return Array.from(String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim()).slice(0, 6).join('');
   }
   const okChar = id => (MG.CHARS.some(c => c.id === id) ? id : MG.CHARS[0].id);
+  const okDiff = k => (MG.DIFFS[k] ? k : 'normal');
+  const diffLevel = k => MG.DIFFS[okDiff(k)].level;
   const myNick = () => cleanNick(prefs.nick);
 
   const app = {
@@ -204,7 +211,7 @@
     body.textContent = '';
     const painters = [];
     const online = mode === 'host' || mode === 'join';
-    let partnerField = null, partnerPaint = null;
+    let kindChanged = null;
 
     if (mode === 'join') {
       const inp = el('input', { id: 'join-code', class: 'code-input', type: 'text', maxlength: 5, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCDE', inputmode: 'text' });
@@ -213,11 +220,7 @@
       body.append(el('div', { class: 'field' }, [el('label', { for: 'join-code', text: '방 코드 5자리' }), inp]));
     }
     if (mode === 'ai' || mode === 'host') {
-      body.append(segField('경기 방식', 'kind', MG.KINDS, false, k => {
-        if (!partnerField) return;
-        partnerField.hidden = k !== 'doubles';
-        if (k === 'doubles') requestAnimationFrame(partnerPaint);
-      }));
+      body.append(segField('경기 방식', 'kind', MG.KINDS, false, k => { if (kindChanged) kindChanged(k); }));
     }
     if (online) {
       const nick = el('input', { id: 'nick', class: 'text-input', type: 'text', maxlength: 6, autocomplete: 'off', spellcheck: 'false', placeholder: MG.charById(prefs.char).name });
@@ -237,25 +240,38 @@
     body.append(el('div', { class: 'field' }, [el('span', { class: 'label', text: '내 캐릭터' }), mine, detailBox]));
 
     if (mode === 'ai') {
-      const partner = charCards(prefs.partner, id => { prefs.partner = id; savePrefs(); }, { random: true, mini: true, outfit: MG.OUTFITS[0] });
-      partnerPaint = partner._paint;
-      painters.push(partnerPaint);
-      partnerField = el('div', { class: 'field' }, [el('span', { class: 'label', text: '파트너 (컴퓨터)' }), partner]);
-      partnerField.hidden = prefs.kind !== 'doubles';
-      body.append(partnerField);
-      const opp = charCards(prefs.opp, id => { prefs.opp = id; savePrefs(); }, { random: true, mini: true, outfit: MG.OUTFITS[1] });
-      painters.push(opp._paint);
-      body.append(el('div', { class: 'field' }, [el('span', { class: 'label', text: '상대' }), opp]));
+      // 컴퓨터 선수마다 캐릭터와 난이도를 따로 고른다
+      const aiField = (label, charKey, diffKey, outfit) => {
+        const cards = charCards(prefs[charKey], id => { prefs[charKey] = id; savePrefs(); }, { random: true, mini: true, outfit });
+        painters.push(cards._paint);
+        const lv = segField('난이도', diffKey, MG.DIFFS);
+        lv.classList.add('sub');
+        const lab = el('span', { class: 'label', text: label });
+        const f = el('div', { class: 'field ai-field' }, [lab, cards, lv]);
+        f._paint = cards._paint; f._label = lab;
+        return f;
+      };
+      const partner = aiField('파트너 (컴퓨터)', 'partner', 'diffP', MG.OUTFITS[0]);
+      const opp = aiField('상대', 'opp', 'diff', MG.OUTFITS[1]);
+      const opp2 = aiField('상대 2', 'opp2', 'diff2', MG.OUTFITS[1]);
+      kindChanged = k => {
+        const dbl = k === 'doubles';
+        partner.hidden = opp2.hidden = !dbl;
+        opp._label.textContent = dbl ? '상대 1' : '상대';
+        if (dbl) requestAnimationFrame(() => { partner._paint(); opp2._paint(); });
+      };
+      kindChanged(prefs.kind);
+      body.append(partner, opp, opp2);
     }
     const row = el('div', { class: 'fields-row' });
-    if (mode === 'ai' || mode === 'tour') row.append(segField('난이도', 'diff', MG.DIFFS));
+    if (mode === 'tour') row.append(segField('난이도', 'diff', MG.DIFFS));
     if (mode === 'ai' || mode === 'host') row.append(segField('코트', 'court', MG.SURFACES, true));
     if (mode !== 'join') row.append(segField('경기 길이', 'format', MG.FORMATS));
     if (mode === 'host') row.append(segField('빈 자리를 채울 컴퓨터', 'diff', MG.DIFFS));
     if (mode === 'host') row.append(segField('낙하지점 표시 (방 설정)', 'roomLand', ONOFF));
     if (row.children.length) body.append(row);
     if (mode === 'tour') body.append(el('p', { class: 'lead', text: '세 번 이기면 우승! 코트는 8강 하드, 준결승 클레이, 결승 잔디로 바뀌어요.' }));
-    if (mode === 'host') body.append(el('p', { class: 'lead', text: '방을 만들면 코드가 나와요. 친구들은 그 코드로 선수나 관전자로 들어올 수 있어요.' }));
+    if (mode === 'host') body.append(el('p', { class: 'lead', text: '방을 만들면 코드가 나와요. 친구들은 그 코드로 선수나 관전자로 들어올 수 있어요. 컴퓨터 난이도는 대기실에서 자리마다 따로 바꿀 수 있어요.' }));
     if (mode === 'join') body.append(el('p', { class: 'lead', text: '코트와 경기 방식은 방을 만든 친구가 정해요. 관전하기로 들어가면 경기를 구경만 해요.' }));
 
     showScreen('s-setup');
@@ -276,13 +292,13 @@
         used.add(c.id);
         return c;
       };
-      const L = MG.DIFFS[prefs.diff].level;
+      const lv = k => diffLevel(prefs[k]);
       const base = { mode: 'ai', surface: prefs.court, format: prefs.format, firstServer: Math.random() < 0.5 ? 0 : 1 };
       if (prefs.kind === 'doubles') {
-        const opp1 = take(prefs.opp), partner = take(prefs.partner), opp2 = take('random');
-        startMatch(Object.assign(base, { chars: [me, opp1, partner, opp2], ctrl: ['human', 'ai', 'ai', 'ai'], aiLevel: [0, L, L, L] }));
+        const opp1 = take(prefs.opp), partner = take(prefs.partner), opp2 = take(prefs.opp2);
+        startMatch(Object.assign(base, { chars: [me, opp1, partner, opp2], ctrl: ['human', 'ai', 'ai', 'ai'], aiLevel: [0, lv('diff'), lv('diffP'), lv('diff2')] }));
       } else {
-        startMatch(Object.assign(base, { chars: [me, take(prefs.opp)], ctrl: ['human', 'ai'], aiLevel: [0, L] }));
+        startMatch(Object.assign(base, { chars: [me, take(prefs.opp)], ctrl: ['human', 'ai'], aiLevel: [0, lv('diff')] }));
       }
     } else if (m === 'tour') {
       newTour(); openBracket();
@@ -836,7 +852,7 @@
     lb.setAttribute('aria-pressed', String(land));
     $('#lobby-text').textContent = R.phase === 'playing' ? '경기가 진행 중이에요. 곧 관전 화면으로 들어가요.'
       : R.phase === 'result' ? '경기가 막 끝났어요. 방장이 다음 경기를 정하고 있어요.'
-      : host ? '친구에게 코드를 알려주세요. 다 모이면 경기 시작! 빈 자리는 컴퓨터가 채워요.'
+      : host ? '친구에게 코드를 알려주세요. 빈 자리는 컴퓨터가 채우고, 난이도는 눌러서 바꿔요.'
       : '방장이 경기를 시작하기를 기다리고 있어요.';
 
     const box = $('#lobby-roster');
@@ -855,13 +871,23 @@
             el('span', { class: 'who' }, [el('b', { text: '빈 자리' }), el('small', { text: lobby ? '눌러서 앉기' : '' })]));
           if (lobby) b.addEventListener('click', () => { A.select(); requestSeat(c); });
           else b.disabled = true;
+          if (MG.DIFFS[sl.d]) {
+            // 이 자리가 비어 있으면 들어올 컴퓨터의 난이도. 방장은 눌러서 바꾼다
+            const name = MG.DIFFS[sl.d].name, can = host && lobby;
+            const lv = el('button', { type: 'button', class: 'lvl', 'data-seat': String(c), 'aria-label': `이 자리를 채울 컴퓨터 난이도 ${name}` + (can ? ', 눌러서 바꾸기' : '') },
+              [el('small', { text: '컴퓨터' }), el('b', { text: name })]);
+            if (can) lv.addEventListener('click', () => { A.select(); hostSeatLevel(c); });
+            else lv.disabled = true;
+            team.append(el('div', { class: 'seat-wrap' }, [b, lv]));
+            continue;
+          }
         } else {
           const ch = MG.charById(okChar(sl.char)), cv = el('canvas', { width: 44, height: 44 });
           paints.push(() => MG.drawPortrait(cv, ch, MG.OUTFITS[rel]));
           const tags = [];
           if (mine) tags.push('나');
           if (sl.host) tags.push('방장');
-          if (sl.kind === 'ai') tags.push('컴퓨터');
+          if (sl.kind === 'ai') tags.push(MG.DIFFS[sl.d] ? `컴퓨터 ${MG.DIFFS[sl.d].name}` : '컴퓨터');
           b.append(cv, el('span', { class: 'who' }, [el('b', { text: cleanNick(sl.nick) || ch.name }), el('small', { text: tags.join(' · ') || ch.name })]));
           b.disabled = true;
         }
@@ -926,7 +952,8 @@
   function hostRoom() {
     app.on = { role: 'host', slot: 0, room: null, asked: false, left: '' };
     app.room = {
-      doubles: prefs.kind === 'doubles', court: prefs.court, format: prefs.format, lv: MG.DIFFS[prefs.diff].level,
+      doubles: prefs.kind === 'doubles', court: prefs.court, format: prefs.format,
+      ai: [prefs.diff, prefs.diff, prefs.diff, prefs.diff], // 자리마다, 비었을 때 들어올 컴퓨터의 난이도
       land: prefs.roomLand !== 'off',
       phase: 'lobby', first: 0, slots: null, gone: false,
       mem: { host: { id: 'host', char: okChar(prefs.char), nick: myNick(), seat: 0, ok: true, again: false } },
@@ -948,13 +975,13 @@
     for (const id in R.mem) { const x = R.mem[id]; if (x.ok && x.seat === c) return x; }
     return null;
   }
-  const pub = s => ({ kind: s.kind, char: s.char, nick: s.nick, host: s.id === 'host' });
+  const pub = s => ({ kind: s.kind, char: s.char, nick: s.nick, host: s.id === 'host', d: s.kind === 'ai' ? s.d : undefined });
 
   function roomMsgFor(id) {
     const R = app.room, n = R.doubles ? 4 : 2, slots = [];
     for (let c = 0; c < n; c++) {
       if (R.phase !== 'lobby' && R.slots) slots.push(pub(R.slots[c]));
-      else { const x = seatMember(R, c); slots.push(x ? { kind: 'human', char: x.char, nick: x.nick, host: x.id === 'host' } : { kind: 'open' }); }
+      else { const x = seatMember(R, c); slots.push(x ? { kind: 'human', char: x.char, nick: x.nick, host: x.id === 'host' } : { kind: 'open', d: R.ai[c] }); }
     }
     let w = 0;
     for (const k in R.mem) if (R.mem[k].ok && R.mem[k].seat < 0) w++;
@@ -964,7 +991,7 @@
   function startMsgFor(id) {
     const R = app.room;
     return {
-      t: 'start', doubles: R.doubles, court: R.court, format: R.format, land: R.land, first: R.first, lv: R.lv,
+      t: 'start', doubles: R.doubles, court: R.court, format: R.format, land: R.land, first: R.first,
       slots: R.slots.map(pub), you: R.mem[id] ? R.mem[id].seat : -1,
     };
   }
@@ -976,6 +1003,15 @@
     app.on.room = roomMsgFor('host');
     app.on.slot = app.on.room.you;
     onRoomChanged();
+  }
+
+  // 방장이 대기실에서 빈 자리의 컴퓨터 난이도를 바꾼다(쉬움 → 보통 → 어려움 → 쉬움)
+  function hostSeatLevel(c) {
+    const R = app.room;
+    if (!R || app.on.role !== 'host' || R.phase !== 'lobby') return;
+    const keys = Object.keys(MG.DIFFS);
+    R.ai[c] = keys[(keys.indexOf(okDiff(R.ai[c])) + 1) % keys.length];
+    hostSync();
   }
 
   function hostSeat(id, slot) {
@@ -998,7 +1034,7 @@
     }
     const pool = shuffle(MG.CHARS.filter(c => !used.has(c.id)));
     for (let c = 0; c < n; c++) {
-      if (!slots[c]) slots[c] = { kind: 'ai', char: (pool.pop() || pick(MG.CHARS)).id, nick: '', id: null };
+      if (!slots[c]) slots[c] = { kind: 'ai', char: (pool.pop() || pick(MG.CHARS)).id, nick: '', id: null, d: okDiff(R.ai[c]) };
     }
     R.slots = slots; R.phase = 'playing'; R.gone = false;
     R.first = Math.random() < 0.5 ? 0 : 1;
@@ -1121,11 +1157,11 @@
     const s = x.seat >= 0 && R.phase !== 'lobby' && R.slots ? R.slots[x.seat] : null;
     if (s && s.id === pid) {
       const name = s.nick || MG.charById(s.char).name;
-      s.kind = 'ai'; s.id = null;
+      s.kind = 'ai'; s.id = null; s.d = okDiff(R.ai[x.seat]);
       const m = app.match, live = app.mode === 'online' && !!m;
       if (R.phase === 'playing' && live && R.doubles) {
         // 복식은 컴퓨터가 자리를 이어받아 경기를 계속한다
-        m.takeOver(x.seat ^ m.vslot, R.lv);
+        m.takeOver(x.seat ^ m.vslot, diffLevel(s.d));
         hostSync();
         Net.broadcast({ t: 'note', k: 'ai', n: name }); note('ai', name);
         return;
@@ -1200,7 +1236,7 @@
       else if (host && s.kind === 'ai') ctrl[i] = 'ai';
       else ctrl[i] = 'remote';
       humanRemote[i] = ctrl[i] === 'remote' && s.kind === 'human';
-      aiLevel[i] = fin(msg.lv) ? MG.clamp(msg.lv, 0, 1) : 0.5;
+      aiLevel[i] = diffLevel(s.d);
     }
     app.on.left = ''; app.on.asked = false;
     startMatch({

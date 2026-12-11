@@ -121,7 +121,7 @@ h2, h3 { text-wrap: balance; font-weight: 400; }
 .panel-foot { padding: 12px 18px 18px; display: flex; gap: 12px; }
 .panel-foot .btn.wide { flex: 1 1 0; width: auto; min-width: 0; }
 .panel h2 { font-family: var(--font-display); font-size: 28px; line-height: 1.15; }
-.lead { color: var(--muted); font-size: 16px; max-width: 34em; }
+.lead { color: var(--muted); font-size: 16px; max-width: 34em; word-break: keep-all; overflow-wrap: break-word; }
 .row-btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .col-btns { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 260px; }
 
@@ -233,6 +233,26 @@ h2, h3 { text-wrap: balance; font-weight: 400; }
 .seat .who b { font-weight: 400; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seat .who small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seat:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+/* 빈 자리 옆에는 그 자리를 채울 컴퓨터의 난이도가 붙는다(방장은 눌러서 바꾼다) */
+.seat-wrap { display: flex; align-items: stretch; gap: 4px; }
+.seat-wrap .seat { flex: 1 1 0; min-width: 0; }
+.seat-wrap .seat .q { width: 22px; font-size: 20px; }
+.lvl {
+  flex: none; width: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: 2px 4px; line-height: 1.15; color: var(--ink);
+  background: var(--paper-2); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink);
+}
+.lvl small { font-size: 11px; color: var(--muted); }
+.lvl b { font-weight: 400; font-size: 14px; white-space: nowrap; }
+.lvl:not(:disabled):hover { background: #fff; }
+.lvl:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.lvl:disabled { cursor: default; opacity: 1; background: transparent; border: 2px dashed rgba(59, 42, 74, .3); box-shadow: none; }
+.lvl:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+/* 설정 화면: 컴퓨터 선수마다 붙는 난이도 고르기 */
+.field.sub { flex-direction: row; align-items: center; gap: 10px; }
+.field.sub > .label { flex: none; font-size: 14px; }
+.field.sub .seg { flex: 1; max-width: 330px; }
+.field.sub .seg button { min-height: 38px; padding: 4px 6px; font-size: 15px; }
 .watch-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; font-size: 15px; color: var(--muted); }
 .note { background: var(--butter); border: var(--line) solid var(--ink); border-radius: 14px; padding: 4px 14px; font-size: 15px; }
 .dots { display: flex; gap: 8px; }
@@ -567,6 +587,13 @@ kbd {
   .seat { padding: 4px 6px 4px 4px; gap: 6px; min-height: 54px; }
   .seat canvas, .seat .q { width: 38px; height: 38px; }
   .seat .who b { font-size: 15px; }
+  /* 좁은 화면: 난이도는 빈 자리 아래에 한 줄로 */
+  .seat-wrap { flex-direction: column; gap: 3px; }
+  .seat-wrap .seat { flex: none; min-height: 40px; }
+  .seat-wrap .seat .q { height: 28px; }
+  .lvl { width: auto; flex-direction: row; gap: 6px; min-height: 30px; }
+  .lvl small { font-size: 12px; }
+  #s-lobby .share { flex-direction: row; }
   #watch-tag { font-size: 12px; padding: 0 8px 1px; }
   .sb-row canvas { width: 22px; height: 22px; }
   #hud-btns { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
@@ -601,17 +628,34 @@ kbd {
   #hawk-call { font-size: 32px; }
   #hawk-mm { font-size: 15px; }
   /* 눕힌 폰: 대기실을 두 칸으로 나눠 경기 시작 버튼까지 한 화면에 */
-  #s-lobby .panel.center { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px 18px; align-items: center; justify-items: center; padding: 12px 18px; }
+  #s-lobby .panel.center { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px 18px; align-items: center; justify-items: center; padding: 10px 18px 12px; }
   #s-lobby .panel.center > * { grid-column: 1 / -1; }
+  #s-lobby .panel.center > h2 { grid-row: 1; }
+  /* 자리가 보이면 안내 글은 왼쪽 칸, 버튼은 오른쪽 칸 맨 아래에 둬서 한 줄을 아낀다 */
+  #s-lobby .roster:not([hidden]) ~ .lead { grid-column: 1; grid-row: 5; }
+  #s-lobby .roster:not([hidden]) ~ .row-btns { grid-column: 2; grid-row: 5; gap: 8px; }
+  #s-lobby .roster:not([hidden]) ~ .note { grid-row: 1; z-index: 1; }
+  #s-lobby .pill { font-size: 13px; padding: 3px 12px; }
   #s-lobby .panel.center > .code-row, #s-lobby .panel.center > .watch-row, #s-lobby .rule-row > .pill { grid-column: 1; }
-  #s-lobby .panel.center > .roster { grid-column: 2; grid-row: 2 / span 2; }
+  #s-lobby .panel.center > .roster { grid-column: 2; grid-row: 2 / span 2; min-width: 0; }
   /* 방 설정 토글은 오른쪽 칸, 선수 자리 아래에 둔다 */
   #s-lobby .rule-row { display: contents; }
   #s-lobby .rule-row > .chip { grid-column: 2; grid-row: 4; }
   #s-lobby .panel h2 { font-size: 22px; }
   #s-lobby .lead { font-size: 14px; }
-  #s-lobby .seat { min-height: 50px; }
-  #s-lobby .seat canvas, #s-lobby .seat .q { width: 38px; height: 38px; }
+  #s-lobby .code-row .code { font-size: 38px; }
+  #s-lobby .seat { min-height: 44px; }
+  #s-lobby .seat canvas, #s-lobby .seat .q { width: 34px; height: 34px; }
+  #s-lobby .seat-wrap .seat .q { width: 20px; }
+}
+/* 좁은 눕힌 폰: 빈 자리 칸은 글자만 남겨 난이도 버튼 자리를 낸다 */
+@media (max-height: 520px) and (min-width: 641px) and (max-width: 780px) {
+  #s-lobby .roster { gap: 6px; }
+  #s-lobby .seat-wrap .seat { padding: 4px 6px; }
+  #s-lobby .seat-wrap .seat .q { display: none; }
+  #s-lobby .seat .who b { font-size: 15px; }
+  #s-lobby .lvl { width: 52px; padding: 2px; }
+  #s-lobby .lvl b { font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
