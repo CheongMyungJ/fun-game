@@ -1,5 +1,6 @@
-/* 입력: 키보드(방향키/WASD + ZXCVB 또는 JKLIO)와 터치(조이스틱 + 샷 버튼 5개).
-   '버튼 하나' 방식에서는 샷 버튼(터치)이나 마우스를 누른 채 위아래로 민 거리로 샷을 고른다. */
+/* 입력: 이동은 키보드(방향키/WASD)나 터치 조이스틱으로 한다.
+   샷은 샷 버튼(터치)이나 마우스를 누른 채 위아래로 민 거리로 고른다(밀어서 치기).
+   PC에서는 ZXCVB·JKLIO 키로도 칠 수 있다. */
 (function (root) {
   'use strict';
   const MG = root.MG;
@@ -22,8 +23,8 @@
   const SW_STICK = 6;                 // 경계에서 오락가락하지 않게 두는 여유
 
   const I = {
-    mode: 'five',     // 'five' 버튼 5개 | 'one' 버튼 하나(밀어서 치기)
     sw: { id: null, el: null, y0: 0, idx: 2 },
+    lastShot: '',     // 마지막으로 샷을 친 입력: 'key' | 'mouse' | 'touch' (안내 문구를 고르는 데 쓴다)
     serving: false,   // 서브할 차례에는 로브·드롭 칸이 없다
     state: { mx: 0, my: 0, ax: 0, ay: 0, held: {}, edges: [] },
     keys: { l: 0, r: 0, u: 0, d: 0 },
@@ -87,33 +88,11 @@
       zone.addEventListener('pointerup', end);
       zone.addEventListener('pointercancel', end);
 
-      els.shotBtns.forEach(btn => {
-        const type = btn.dataset.shot;
-        let pid = null;
-        btn.addEventListener('pointerdown', e => {
-          e.preventDefault();
-          if (pid !== null) return;
-          pid = e.pointerId;
-          try { btn.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
-          btn.classList.add('on');
-          this.shotDown(type);
-        });
-        const up = e => {
-          if (e.pointerId !== pid) return;
-          pid = null;
-          btn.classList.remove('on');
-          this.shotUp(type);
-        };
-        btn.addEventListener('pointerup', up);
-        btn.addEventListener('pointercancel', up);
-        btn.addEventListener('contextmenu', e => e.preventDefault());
-      });
-
-      // 버튼 하나 방식: 터치는 오른쪽 아래 샷 구역에서, 마우스는 코트 화면 어디서든 누른 채 민다
+      // 밀어서 치기: 터치는 오른쪽 아래 샷 구역에서, 마우스는 코트 화면 어디서든 누른 채 민다
       const bind = (el, ok) => {
         if (!el) return;
         el.addEventListener('pointerdown', e => {
-          if (this.mode !== 'one' || !this.active || this.sw.id !== null || !ok(e)) return;
+          if (!this.active || this.sw.id !== null || !ok(e)) return;
           e.preventDefault();
           try { el.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
           this.swipeStart(e, el);
@@ -123,17 +102,10 @@
         const up = e => { if (e.pointerId === this.sw.id) { if (e.type === 'pointerup') this.swipeMove(e.clientY); this.swipeEnd(); } };
         el.addEventListener('pointerup', up);
         el.addEventListener('pointercancel', up);
-        el.addEventListener('contextmenu', e => { if (this.mode === 'one' && this.active) e.preventDefault(); });
+        el.addEventListener('contextmenu', e => { if (this.active) e.preventDefault(); });
       };
       bind(els.oneZone, () => true);
       bind(els.canvas, e => e.pointerType !== 'touch' && e.button === 0);
-    },
-
-    setMode(mode) {
-      mode = mode === 'one' ? 'one' : 'five';
-      if (mode === this.mode) return;
-      this.swipeEnd();
-      this.mode = mode;
     },
 
     setServing(on) {
@@ -145,6 +117,7 @@
     swipeStart(e, el) {
       const s = this.sw, els = this.els;
       s.id = e.pointerId; s.el = el; s.y0 = e.clientY; s.idx = 2;
+      this.lastShot = e.pointerType === 'touch' ? 'touch' : 'mouse';
       this.shotDown('flat', true, false);
       if (els.oneZone) els.oneZone.classList.add('on');
       const rail = els.rail;
@@ -219,7 +192,7 @@
       if (down === !!this.keyHeld[e.code]) return;
       this.keyHeld[e.code] = down;
       if (mv) this.keys[mv] += down ? 1 : -1;
-      if (shot) { if (down) this.shotDown(shot); else this.shotUp(shot); }
+      if (shot) { if (down) { this.lastShot = 'key'; this.shotDown(shot); } else this.shotUp(shot); }
     },
 
     // sw: 밀어서 치기에서 온 입력, chg: 누른 채 샷 종류만 바꾼 것, quiet: 경기에 알리지 않고 뗀다

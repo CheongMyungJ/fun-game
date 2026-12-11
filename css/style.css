@@ -433,8 +433,9 @@ kbd {
   background: rgba(255, 253, 246, .82); border-radius: 12px; padding: 6px 10px; font-size: 13px; max-width: 70%;
 }
 #keys span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-#keys .k1, #keys.one .k5 { display: none; }
-#keys.one .k1 { display: inline-flex; }
+/* PC 안내는 두 벌: 키보드로 칠 때(.kk)와 마우스로 밀어서 칠 때(.km). 마지막으로 쓴 쪽을 보여 준다 */
+#keys .km, #keys.mouse .kk { display: none; }
+#keys.mouse .km { display: inline-flex; }
 #keys { transition: opacity .8s; }
 #keys.fade { opacity: 0; }
 
@@ -501,32 +502,14 @@ kbd {
 #stick-knob { width: 52px; height: 52px; border-radius: 50%; background: var(--paper); border: var(--line) solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
 #stick-base.aim { background: rgba(230, 255, 77, .35); }
 #stick-base.aim #stick-knob { background: var(--ball); }
-#shots {
-  position: absolute; right: 10px; bottom: 14px; pointer-events: none;
-  display: grid; grid-template-columns: repeat(6, 31px); grid-template-rows: 60px 78px; gap: 8px 4px;
-  justify-content: end; align-items: end;
-}
-.shot {
-  pointer-events: auto; touch-action: none;
-  border: var(--line) solid var(--ink); border-radius: 50%;
-  box-shadow: 0 4px 0 var(--ink); color: var(--ink);
-  font-size: 14px; line-height: 1; padding: 0;
-  opacity: .93;
-}
-.shot.on { transform: translateY(4px) scale(.96); box-shadow: 0 0 0 var(--ink); opacity: 1; }
-.shot.s-lob, .shot.s-drop, .shot.s-slice { grid-column: span 2; width: 60px; height: 60px; justify-self: center; }
-.shot.s-flat, .shot.s-topspin { grid-column: span 3; width: 78px; height: 78px; justify-self: center; font-size: 17px; }
-
-/* 버튼 하나 방식: 누른 채 위아래로 밀어 샷을 고른다 */
+/* 샷 버튼: 누른 채 위아래로 밀어 샷을 고른다 */
 #shot-one {
   position: absolute; right: 0; bottom: 0; width: 176px; height: 240px;
   pointer-events: auto; touch-action: none; -webkit-touch-callout: none;
-  display: none; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px;
   /* 아래로 밀 자리가 남도록 버튼을 화면 끝에서 띄워 둔다 */
   padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
 }
-#touch.one #shots { display: none; }
-#touch.one #shot-one { display: flex; }
 #one-btn {
   width: 98px; height: 98px; border-radius: 50%; display: grid; place-items: center;
   background: var(--c-flat); border: var(--line) solid var(--ink); box-shadow: 0 5px 0 var(--ink);
@@ -558,8 +541,8 @@ kbd {
 #swipe-rail span.on[data-shot="drop"] { background: var(--c-drop); }
 #swipe-rail.mouse span:not(.on) { background: rgba(255, 253, 246, .5); border-color: rgba(59, 42, 74, .22); color: rgba(59, 42, 74, .7); }
 #swipe-rail.serve span[data-shot="lob"], #swipe-rail.serve span[data-shot="drop"] { visibility: hidden; }
-#pause-ctrl, #pause-land { width: 100%; max-width: 300px; text-align: left; }
-#pause-ctrl .seg button, #pause-land .seg button { font-size: 16px; min-height: 48px; }
+#pause-land { width: 100%; max-width: 300px; text-align: left; }
+#pause-land .seg button { font-size: 16px; min-height: 48px; }
 #pause-land .seg button:disabled { opacity: .55; cursor: default; }
 .rule-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
 #lobby-land { min-height: 34px; }
@@ -618,8 +601,8 @@ kbd {
   #m-pause:not(.plain) .panel { width: min(640px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; align-items: center; justify-items: center; padding: 14px 22px 16px; }
   #m-pause:not(.plain) .panel > h2, #m-pause:not(.plain) .panel > .lead { grid-column: 1 / -1; }
   #m-pause:not(.plain) .panel > .field { grid-column: 1; }
-  #m-pause:not(.plain) .panel > .col-btns { grid-column: 2; grid-row: 3 / span 2; }
-  #pause-ctrl .seg button, #pause-land .seg button { min-height: 44px; }
+  #m-pause:not(.plain) .panel > .col-btns { grid-column: 2; grid-row: 3; }
+  #pause-land .seg button { min-height: 44px; }
   #s-lobby .share { flex-direction: row; }
   #callout { top: 16%; }
   #hawk { top: 5%; width: min(64%, 330px); padding: 6px 8px 8px; }
@@ -661,5 +644,5 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .dots i, #callout, #stake, .chat-toast, #hawk, #hawk-result, .hawk-head i, #callout.gold #callout-main { animation: none; }
-  .btn, .shot, #one-btn, #swipe-rail span { transition: none; }
+  .btn, #one-btn, #swipe-rail span { transition: none; }
 }

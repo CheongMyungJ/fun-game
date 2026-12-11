@@ -270,7 +270,7 @@
           for (let i = 0; i < edges.length; i++) {
             const e = edges[i];
             if (e.sw) {
-              // 버튼 하나(밀어서 치기): 누르면 토스, 떼는 순간에 치고 그때 민 방향이 서브 종류가 된다
+              // 밀어서 치기(터치·마우스): 누르면 토스, 떼는 순간에 치고 그때 민 방향이 서브 종류가 된다
               if (e.down) { if (!e.chg && this.state === 'serve' && this.stateT > 0.3) this.toss(p); }
               else if (this.state === 'toss') this.serveHit(p, e.type, p.aim);
               continue;

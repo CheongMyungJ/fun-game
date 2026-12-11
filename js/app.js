@@ -30,7 +30,7 @@
     sound: true, voice: true, char: 'dog', opp: 'random', partner: 'random', diff: 'normal',
     opp2: 'random', diffP: '', diff2: '', // 복식: 두 번째 상대, 파트너와 두 번째 상대의 난이도
     court: 'hard', format: 'short', kind: 'singles', nick: '', trophies: 0,
-    ctrl: 'five', // 샷 조작: 'five' 버튼 5개 | 'one' 버튼 하나(밀어서 치기)
+    pcShot: '',     // PC에서 샷을 치는 손: 'key' 키보드 | 'mouse' 마우스로 밀어서 치기(쓰는 대로 따라간다)
     landing: true,  // 상대 공이 떨어질 자리 표시(AI 대전·토너먼트)
     roomLand: 'on', // 내가 방을 만들 때의 방 설정(온라인은 방장이 정한 대로 모두가 따른다)
   };
@@ -40,7 +40,9 @@
   // 따로 고른 적이 없는 컴퓨터는 기본 난이도를 따른다
   if (!MG.DIFFS[prefs.diffP]) prefs.diffP = prefs.diff;
   if (!MG.DIFFS[prefs.diff2]) prefs.diff2 = prefs.diff;
-  if (prefs.ctrl !== 'one') prefs.ctrl = 'five';
+  // 예전의 '버튼 5개 / 버튼 하나' 설정은 없어졌다. 마우스로 치던 사람에게는 마우스 안내를 그대로 보여 준다
+  if (prefs.pcShot !== 'mouse' && prefs.pcShot !== 'key') prefs.pcShot = prefs.ctrl === 'one' ? 'mouse' : 'key';
+  delete prefs.ctrl;
   prefs.landing = prefs.landing !== false;
   if (prefs.roomLand !== 'off') prefs.roomLand = 'on';
   function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* noop */ } }
@@ -128,20 +130,12 @@
     savePrefs(); syncLand(); A.select();
   }
 
-  // ───────── 샷 조작 방식 ─────────
-  const oneBtn = () => prefs.ctrl === 'one';
-  function syncCtrl() {
-    const one = oneBtn();
-    I.setMode(prefs.ctrl);
-    $('#touch').classList.toggle('one', one);
-    $('#keys').classList.toggle('one', one);
-    $('#opt-ctrl').setAttribute('aria-pressed', String(one));
-    $$('#pause-ctrl [data-ctrl]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ctrl === prefs.ctrl)));
-  }
-  function setCtrl(v) {
-    prefs.ctrl = v === 'one' ? 'one' : 'five';
-    savePrefs(); syncCtrl(); A.select();
-    app.serveHints = 0; app.rallyHints = 0; app.swipeHints = 0; // 바뀐 조작법으로 다시 안내한다
+  // ───────── PC의 샷 안내 ─────────
+  // PC에서는 마우스(밀어서 치기)와 키보드 둘 다 쓸 수 있다. 안내는 마지막으로 쓴 쪽에 맞춘다
+  function syncPc() {
+    const v = I.lastShot;
+    if ((v === 'key' || v === 'mouse') && v !== prefs.pcShot) { prefs.pcShot = v; savePrefs(); }
+    $('#keys').classList.toggle('mouse', prefs.pcShot === 'mouse');
   }
 
   // ───────── 설정 화면 ─────────
@@ -457,16 +451,18 @@
     } else stake.hidden = true;
     if (app.spectate) return;
     const touch = isTouch(), srv = m.srv;
-    const one = oneBtn(), btn = one ? (touch ? '샷 버튼을' : '마우스를') : (touch ? '샷 버튼을' : 'Z 키를');
-    if (srv === 0 && sc.serveNum === 2) hint(one ? '세컨드 서브 · 위로 밀며 떼면 안전한 탑스핀' : '세컨드 서브 · 탑스핀이 안전해요', 3500);
+    syncPc();
+    const swipe = touch || prefs.pcShot === 'mouse'; // 밀어서 치는 중(터치·마우스)인지, 키보드로 치는 중인지
+    const btn = touch ? '샷 버튼을' : swipe ? '마우스를' : 'Z 키를';
+    if (srv === 0 && sc.serveNum === 2) hint(swipe ? '세컨드 서브 · 위로 밀며 떼면 안전한 탑스핀' : '세컨드 서브 · 탑스핀이 안전해요', 3500);
     else if (srv === 0 && app.serveHints < 2) {
       app.serveHints++;
-      hint(one ? `${btn} 눌러 토스 → 가장 높을 때 떼기!` : `${touch ? '샷 버튼으로' : 'Z·X·C 키로'} 토스 → 가장 높을 때 한 번 더!`);
+      hint(swipe ? `${btn} 눌러 토스 → 가장 높을 때 떼기!` : 'Z·X·C 키로 토스 → 가장 높을 때 한 번 더!');
     }
     else if (m.doubles && app.teamHints < 4 && (srv === 2 || m.rcv === 2)) {
       app.teamHints++;
       hint(srv === 2 ? '파트너가 서브해요 · 네트 앞을 지켜 주세요' : '이번 서브는 파트너가 받아요', 3500);
-    } else if (one && app.swipeHints < 3) {
+    } else if (swipe && app.swipeHints < 3) {
       const n = app.swipeHints++;
       hint([`${btn} 누른 채 위로 밀면 탑스핀, 아래로 밀면 슬라이스`, '더 길게 밀면 로브와 드롭 · 그대로 떼면 플랫',
         `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`][n], 5000);
@@ -1464,7 +1460,6 @@
       : online ? '온라인 경기는 멈추지 않아요. 다른 선수들이 기다리고 있어요!'
       : '준비되면 계속하기를 눌러 주세요.';
     $('#pause-resume').textContent = app.spectate ? '계속 보기' : '계속하기';
-    $('#pause-ctrl').hidden = app.spectate;
     $('#pause-land').hidden = app.spectate;
     $('#m-pause').classList.toggle('plain', app.spectate); // 관전 중에는 설정 칸이 없다
     syncLand();
@@ -1533,10 +1528,9 @@
     app.r = new MG.Renderer($('#cv'));
     I.init({
       stickZone: $('#stick-zone'), stickBase: $('#stick-base'), stickKnob: $('#stick-knob'),
-      shotBtns: $$('#shots .shot'),
       oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'),
     });
-    syncCtrl(); syncLand();
+    syncPc(); syncLand();
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
       A.unlock();
@@ -1597,7 +1591,6 @@
     $('#btn-sound').addEventListener('click', toggleSound);
     $('#opt-voice').addEventListener('click', () => { prefs.voice = !prefs.voice; savePrefs(); syncSound(); A.click(); });
     $('#btn-pause').addEventListener('click', () => { A.click(); openPause(); });
-    $('#opt-ctrl').addEventListener('click', () => setCtrl(oneBtn() ? 'five' : 'one'));
     $('#opt-land').addEventListener('click', () => setLand(!prefs.landing));
     $$('#pause-land [data-land]').forEach(b => b.addEventListener('click', () => setLand(b.dataset.land === 'on')));
     $('#lobby-land').addEventListener('click', () => {
@@ -1607,7 +1600,6 @@
       prefs.roomLand = R.land ? 'on' : 'off';
       savePrefs(); A.select(); hostSync();
     });
-    $$('#pause-ctrl [data-ctrl]').forEach(b => b.addEventListener('click', () => setCtrl(b.dataset.ctrl)));
     $('#pause-resume').addEventListener('click', () => { A.click(); closePause(); });
     $('#pause-help').addEventListener('click', () => { A.click(); openHelp('pause'); });
     $('#pause-quit').addEventListener('click', quitMatch);

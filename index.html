@@ -49,10 +49,12 @@
     <div id="hint" hidden></div>
     <div id="keys" hidden>
       <span><kbd>방향키</kbd> 이동 · 샷 누르는 동안은 조준</span>
-      <span class="k5"><kbd>Z</kbd> 탑스핀</span><span class="k5"><kbd>X</kbd> 플랫</span><span class="k5"><kbd>C</kbd> 슬라이스</span><span class="k5"><kbd>V</kbd> 로브</span><span class="k5"><kbd>B</kbd> 드롭</span>
-      <span class="k1"><kbd>마우스</kbd> 누른 채 밀기</span><span class="k1">↑ 탑스핀</span><span class="k1">↑↑ 로브</span><span class="k1">↓ 슬라이스</span><span class="k1">↓↓ 드롭</span><span class="k1">그대로 떼면 플랫</span>
+      <span class="kk"><kbd>Z</kbd> 탑스핀</span><span class="kk"><kbd>X</kbd> 플랫</span><span class="kk"><kbd>C</kbd> 슬라이스</span><span class="kk"><kbd>V</kbd> 로브</span><span class="kk"><kbd>B</kbd> 드롭</span>
+      <span class="kk"><kbd>마우스</kbd> 누른 채 위아래로 밀어도 쳐요</span>
+      <span class="km"><kbd>마우스</kbd> 누른 채 밀기</span><span class="km">↑ 탑스핀</span><span class="km">↑↑ 로브</span><span class="km">↓ 슬라이스</span><span class="km">↓↓ 드롭</span><span class="km">그대로 떼면 플랫</span>
+      <span class="km"><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><kbd>B</kbd> 키로도 쳐요</span>
     </div>
-    <!-- 버튼 하나 방식: 누른 자리 옆에 뜨는 샷 안내 띠 -->
+    <!-- 밀어서 치기: 누른 자리 옆에 뜨는 샷 안내 띠 -->
     <div id="swipe-rail" hidden aria-hidden="true">
       <span data-shot="lob">로브</span>
       <span data-shot="topspin">탑스핀</span>
@@ -64,13 +66,6 @@
 
   <div id="touch" hidden>
     <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
-    <div id="shots">
-      <button type="button" class="shot s-lob" data-shot="lob">로브</button>
-      <button type="button" class="shot s-drop" data-shot="drop">드롭</button>
-      <button type="button" class="shot s-slice" data-shot="slice">슬라이스</button>
-      <button type="button" class="shot s-flat" data-shot="flat">플랫</button>
-      <button type="button" class="shot s-topspin" data-shot="topspin">탑스핀</button>
-    </div>
     <div id="shot-one" aria-label="샷 버튼: 누른 채 위아래로 밀어 샷을 고릅니다">
       <span class="one-tip">↑ 탑스핀 · 더 밀면 로브</span>
       <div id="one-btn"><span id="one-name">샷</span></div>
@@ -95,7 +90,6 @@
         <div class="title-foot">
           <button type="button" class="chip" id="opt-sound" aria-pressed="true">효과음</button>
           <button type="button" class="chip" id="opt-voice" aria-pressed="true">심판 음성</button>
-          <button type="button" class="chip" id="opt-ctrl" aria-pressed="false">버튼 하나로 밀어 치기</button>
           <button type="button" class="chip" id="opt-land" aria-pressed="true" title="AI 대전과 토너먼트에 적용돼요. 온라인은 방 설정을 따라요.">낙하지점 표시</button>
           <span class="trophies" id="trophies" hidden></span>
         </div>
@@ -211,13 +205,6 @@
     <div class="panel narrow center">
       <h2 id="pause-title">잠깐 쉬는 중</h2>
       <p class="lead" id="pause-note"></p>
-      <div class="field" id="pause-ctrl">
-        <span class="label">샷 조작</span>
-        <div class="seg" role="group" aria-label="샷 조작 방식">
-          <button type="button" data-ctrl="five" aria-pressed="true"><span>버튼 5개</span><small>샷마다 버튼</small></button>
-          <button type="button" data-ctrl="one" aria-pressed="false"><span>버튼 하나</span><small>밀어서 고르기</small></button>
-        </div>
-      </div>
       <div class="field" id="pause-land">
         <span class="label" id="pause-land-label">낙하지점 표시</span>
         <div class="seg" role="group" aria-label="낙하지점 표시">
@@ -245,6 +232,18 @@
         <p>평소에는 방향 입력으로 <b>뛰어다니고</b>, 상대 공이 올 때 <b>샷 버튼을 누르고 있는 동안</b>에는 같은 입력이 <b>조준</b>으로 바뀝니다. 그동안 선수는 공을 칠 자리로 스스로 움직이니, 코트 위 표시를 보면서 좌우로 코스를, 위아래로 길이를 정하세요.</p>
         <p>버튼을 누른 채로는 천천히만 움직입니다. 공이 멀면 먼저 뛰어가서 누르세요. 공이 아직 멀 때 버튼을 떼면 조준이 풀리고 다시 직접 뛸 수 있어요.</p>
 
+        <h3>샷 치기</h3>
+        <p>화면 오른쪽 아래의 <b>샷 버튼</b> 하나(PC는 <b>마우스 왼쪽 버튼</b>)로 다섯 가지 샷을 모두 칩니다. 누르고 있는 동안 힘이 모이고, <b>누른 자리에서 민 방향과 거리</b>가 샷이 됩니다.</p>
+        <ul class="shotlist swipe">
+          <li><i class="dot s-lob"></i><b>로브</b><span>위로 길게 밀기</span></li>
+          <li><i class="dot s-topspin"></i><b>탑스핀</b><span>위로 살짝 밀기</span></li>
+          <li><i class="dot s-flat"></i><b>플랫</b><span>밀지 않고 그대로</span></li>
+          <li><i class="dot s-slice"></i><b>슬라이스</b><span>아래로 살짝 밀기</span></li>
+          <li><i class="dot s-drop"></i><b>드롭샷</b><span>아래로 길게 밀기</span></li>
+        </ul>
+        <p>누른 자리 옆에 뜨는 띠에서 지금 고른 샷을 볼 수 있어요. 고른 채로 기다리면 알아서 스윙하고, 밀면서 바로 떼면 그 샷으로 곧장 칩니다.</p>
+        <p><b>PC</b>에서는 코트 화면 어디를 눌러도 되고, 마우스 대신 <b>키보드</b>로 쳐도 됩니다. 샷마다 키가 따로 있어요(아래 목록의 키).</p>
+
         <h3>샷 5가지</h3>
         <ul class="shotlist">
           <li><i class="dot s-topspin"></i><b>탑스핀</b><kbd>Z</kbd><kbd>J</kbd><span>안정적으로 휘어 떨어지고 높게 튀어요. 기본 샷. 묵직해서 받는 쪽이 정확히 치기 어려워요.</span></li>
@@ -259,25 +258,14 @@
         <p><b>뛰면서</b> 치거나 <b>팔을 뻗어</b> 받을 때, <b>빠른 공</b>이나 <b>묵직한 탑스핀</b>을 받을 때, <b>낮게 깔린 슬라이스</b>를 걷어 올리거나 <b>어깨 위로 튄 공</b>을 칠 때 부정확해져요. 탑스핀·플랫·슬라이스는 힘을 모을수록 더 흔들립니다.</p>
         <p><b>드롭샷</b>은 실제처럼 성공시키기 어려운 샷이에요. 네트에서 멀수록, 공이 빠를수록, 뛰고 있을수록 <b>그물에 걸리거나 붕 떠서 길어져</b> 상대에게 기회를 줍니다. 베이스라인 랠리 중에는 절반쯤만 제대로 들어가니, 짧고 느린 공을 코트 안에서 받을 때 쓰세요. <b>로브</b>는 뛰면서도 넘길 수 있지만 길이가 들쭉날쭉해서, 짧으면 스매시를 맞고 길면 아웃이에요.</p>
 
-        <h3>버튼 하나로 밀어 치기</h3>
-        <p>타이틀 화면이나 일시정지 화면에서 <b>샷 조작</b>을 <b>버튼 하나</b>로 바꾸면, 샷 버튼 하나(PC는 <b>마우스 왼쪽 버튼</b>)만으로 다섯 가지 샷을 칩니다. 누르고 있는 동안 힘이 모이고, <b>누른 자리에서 민 방향과 거리</b>가 샷이 됩니다.</p>
-        <ul class="shotlist swipe">
-          <li><i class="dot s-lob"></i><b>로브</b><span>위로 길게 밀기</span></li>
-          <li><i class="dot s-topspin"></i><b>탑스핀</b><span>위로 살짝 밀기</span></li>
-          <li><i class="dot s-flat"></i><b>플랫</b><span>밀지 않고 그대로</span></li>
-          <li><i class="dot s-slice"></i><b>슬라이스</b><span>아래로 살짝 밀기</span></li>
-          <li><i class="dot s-drop"></i><b>드롭샷</b><span>아래로 길게 밀기</span></li>
-        </ul>
-        <p>누른 자리 옆에 뜨는 띠에서 지금 고른 샷을 볼 수 있어요. 고른 채로 기다리면 알아서 스윙하고, 밀면서 바로 떼면 그 샷으로 곧장 칩니다. 이동과 조준은 그대로 조이스틱·방향키로 하고, PC에서는 화면 어디를 눌러도 되며 Z·X·C·V·B 키도 계속 쓸 수 있어요.</p>
-        <p>서브는 <b>눌러서 토스 → 공이 가장 높을 때 떼기</b>입니다. 그대로 떼면 플랫, 위로 밀며 떼면 탑스핀, 아래로 밀며 떼면 슬라이스 서브예요. 톡 눌러 토스했다면 한 번 더 눌렀다가 떼면 됩니다.</p>
-
         <h3>힘 모으기</h3>
         <p>버튼을 <b>미리 누르고 있으면</b> 발밑 링이 차오르며 힘이 모이고, 공이 오면 알아서 스윙합니다. 가득 모으면 빠르지만 그만큼 빗나가기 쉬워요. 공이 닿는 거리에 있을 때 버튼을 떼면 그 순간 바로 칩니다. 버튼을 짧게 톡 누르면 뛰던 방향 그대로 빠르게 받아쳐요.</p>
         <p>뛰면서 치거나 팔을 뻗어 겨우 받으면 공이 약하고 부정확해져요. 먼저 자리를 잡으세요. 흰 원이 공이 떨어질 자리입니다. 드롭샷과 로브는 힘과 상관없는 샷이라 오래 눌러도 정확도가 그대로예요.</p>
         <p>더 어렵게 하고 싶다면 <b>낙하지점 표시</b>를 꺼 보세요. 흰 원 없이 공의 궤적만 보고 자리를 잡아야 해요. AI 대전과 토너먼트는 타이틀 화면이나 일시정지 화면에서 바꾸고, 온라인은 <b>방장이 정한 방 설정</b>을 모두가 따릅니다.</p>
 
         <h3>서브</h3>
-        <p>아무 샷 버튼이나 눌러 공을 띄우고, <b>공이 가장 높이 올랐을 때</b> 한 번 더 누르세요. 링이 초록색일 때가 가장 좋은 타이밍입니다. 두 번째로 누른 버튼이 서브 종류(플랫은 빠르게, 탑스핀은 안전하게)를, 좌우 방향이 코스를 정해요.</p>
+        <p>샷 버튼을 <b>눌러 공을 띄우고</b>, <b>공이 가장 높이 올랐을 때 떼세요</b>. 링이 초록색일 때가 가장 좋은 타이밍입니다. 그대로 떼면 빠른 플랫, 위로 밀며 떼면 안전한 탑스핀, 아래로 밀며 떼면 슬라이스 서브이고, 좌우 방향이 코스를 정해요. 톡 눌러 토스했다면 한 번 더 눌렀다가 떼면 됩니다.</p>
+        <p>키보드로는 아무 샷 키나 눌러 띄우고, 가장 높을 때 <b>한 번 더</b> 누르세요. 두 번째로 누른 키가 서브 종류가 됩니다.</p>
 
         <h3>규칙</h3>
         <p>정식 테니스 규칙입니다. 15 → 30 → 40 → 게임, 40 대 40은 듀스. 서브는 대각선 서비스 박스에 넣어야 하고 두 번 실패하면 더블 폴트로 실점해요.</p>
