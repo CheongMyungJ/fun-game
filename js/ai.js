@@ -16,18 +16,22 @@
   }
 
   const AI = {
-    /* level 0(초보) ~ 1(고수). style 은 선수의 버릇(스토리 모드의 상대들): 아래 값들을 덮어쓴다.
+    /* level 0(초보) ~ 1(고수), 1 을 넘으면 달인(1.2 까지). style 은 선수의 버릇: 아래 값들을 덮어쓴다.
          rush  치고 나서 네트로 달려드는 정도(0~1)      stay  절대 네트로 나오지 않는다
-         mix   평소 샷 배합 [탑스핀, 플랫, 슬라이스]   dropK·lobK  드롭샷·로브를 즐기는 정도(1 이 보통) */
+         mix   평소 샷 배합 [탑스핀, 플랫, 슬라이스]   dropK·lobK  드롭샷·로브를 즐기는 정도(1 이 보통)
+         perf·off  타이밍이 퍼펙트일 확률 / 어긋날 확률   smart  상대의 역동작과 지친 틈을 노리는 정도(0~1) */
     create(level, style) {
-      const L = clamp(level, 0, 1);
+      const L = clamp(level, 0, 1), X = clamp((level - 1) / 0.2, 0, 1);
       const a = {
         L, rush: 0, stay: false, mix: null, dropK: 1, lobK: 1,
-        react: lerp(0.5, 0.24, L),
+        react: lerp(0.5, 0.24, L) - 0.05 * X,
         speedMul: lerp(0.78, 1.0, L),
         posErr: lerp(0.5, 0.08, L),
-        errMul: lerp(1.9, 0.8, L),
-        aggro: lerp(0.12, 0.9, L),
+        errMul: lerp(1.9, 0.8, L) - 0.1 * X,
+        aggro: lerp(0.12, 0.9, L) + 0.1 * X,
+        perf: lerp(0.1, 0.4, L) + 0.12 * X,
+        off: lerp(0.2, 0.04, L) - 0.015 * X,
+        smart: clamp((L - 0.35) / 0.55, 0, 1) * (0.75 + 0.25 * X),
         chargeMax: lerp(0.2, 1.0, L),
         leaveOut: lerp(0.35, 0.98, L),
         serveQ: lerp(0.3, 0.93, L),
@@ -120,12 +124,25 @@
       if (!pl.whiff && m.canHit(p) && (tLeft <= 0.02 || m.shouldAutoSwing(p))) {
         const c = AI.chooseShot(m, p, a, pl);
         const atNet = Math.abs(p.y) < 5.0;
-        m.doHit(p, c.type, c.aim, c.putAway ? Math.max(p.charge, 0.45 + 0.45 * a.L) : p.charge);
+        m.doHit(p, c.type, c.aim, c.putAway ? Math.max(p.charge, 0.45 + 0.45 * a.L) : p.charge, AI.timing(m, p, pl));
         // 짧은 공을 받았을 때는 네트로 전진해 마무리를 노린다
         const shortBall = Math.abs(b.y) < 8.5 && c.type !== 'lob';
         a.netMode = !a.stay && (a.L > 0.3 || a.rush > 0) && (atNet || (shortBall && Math.random() < 0.5 * a.L)
           || (c.type === 'drop' && Math.random() < 0.5) || Math.random() < a.rush * (shortBall ? 1 : 0.45));
       }
+    },
+
+    /* 이번 타구의 타이밍. 사람은 버튼을 떼는 순간으로 가리지만, 컴퓨터는 실력에 따른 확률로 정한다.
+       몰려서 치거나(늦게 도착, 팔을 뻗음) 지쳤을수록 어긋나기 쉽다: 상대를 흔들면 실수가 나온다. */
+    timing(m, p, pl) {
+      const a = p.ai, fat = m.fatigue(p);
+      const press = (pl.late ? 1 : 0) + clamp(Math.abs(m.ball.x - p.x) / C.REACH_X - 0.55, 0, 0.45) * 2.2;
+      const perf = a.perf * (1 - 0.6 * fat) / (1 + 1.2 * press);
+      const off = Math.min(0.8, a.off * (1 + 1.4 * fat) * (1 + press));
+      const r = Math.random();
+      if (r < perf) return { g: 1, k: 0 };
+      if (r < perf + off) return Math.random() < 0.45 ? { g: 2, k: Math.random() * 0.8 } : { g: 3, k: 0.3 + Math.random() * 0.6 };
+      return { g: 0, k: 0 };
     },
 
     // 필살기: 강화형은 필요할 때 바로 쓰고, 타구형은 무리 없이 칠 수 있는 공에 걸어 둔다(상대가 미리 알아챌 틈이 생긴다)
@@ -201,7 +218,7 @@
     // 선수가 이 공을 가장 무리 없이 맞힐 수 있는 지점과 그 여유
     evalReach(m, p, path) {
       const b = m.ball;
-      const sp = p.maxSpeed * p.speedMul;
+      const sp = m.topSpeed(p);
       const nearNet = Math.abs(p.y) < 6.5;
       const lim = m.xLimit - 0.2;
       let best = null, bestScore = -1e9;
@@ -305,6 +322,9 @@
         type = t < mix[0] ? 'topspin' : (t < mix[0] + mix[1] ? 'flat' : 'slice');
       }
       else type = r < 0.5 ? 'topspin' : (r < 0.72 + 0.12 * L ? 'flat' : 'slice');
+      // 숨이 찰 때는 느린 공으로 시간을 번다
+      const fat = m.fatigue(p);
+      if (fat > 0.45 && !oNet && b.z < C.SMASH_Z && type !== 'drop' && Math.random() < 0.55 * fat) type = Math.random() < 0.6 ? 'slice' : 'lob';
       // 낮게 깔린 공을 플랫으로 때리면 그물에 걸리기 쉽다: 감아 올리거나 깎아서 넘긴다
       if (type === 'flat' && b.bounces > 0 && b.z < 0.45 && Math.random() < 0.25 + 0.6 * L) type = Math.random() < 0.6 ? 'topspin' : 'slice';
       // 복식의 네트 플레이: 높이 뜬 발리는 빈 곳으로 강하게 끝낸다
@@ -313,11 +333,18 @@
       if (putAway) type = 'flat';
 
       let ax;
-      if (!putAway && !p.spArmed && Math.random() >= a.aggro) {
+      // 지친 상대는 더 집요하게 뛰게 만든다
+      let tired = 0;
+      for (const o of opps) tired = Math.max(tired, m.fatigue(o));
+      const hunt = a.smart * tired;
+      if (!putAway && !p.spArmed && Math.random() >= a.aggro + (1 - a.aggro) * hunt) {
         ax = (Math.random() * 2 - 1) * 0.6;
       } else if (!m.doubles) {
-        const open = opps[0].x >= 0 ? -1 : 1;
+        const o = opps[0];
+        const open = o.x >= 0 ? -1 : 1;
         ax = open * (0.5 + 0.5 * Math.random());
+        // 빈 곳으로 달려가는 상대의 뒤(역동작)를 찌른다
+        if (o.vx * open > 2.6 && Math.abs(o.x) < 2.2 && Math.random() < 0.45 * a.smart) ax = -open * (0.55 + 0.4 * Math.random());
       } else {
         // 두 상대에게서 가장 먼 코스를 고른다(네트 앞 선수는 옆으로 덜 움직인다고 본다)
         let bd = -1; ax = 0;

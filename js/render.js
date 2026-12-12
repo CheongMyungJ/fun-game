@@ -22,6 +22,12 @@
       this.t = 0;
       this.trail = [];
       this.parts = [];
+      this.labels = [];              // 선수 머리 위에 잠깐 뜨는 글자(타이밍 판정)
+      this.staA = [0, 0, 0, 0];      // 체력 막대가 보이는 정도
+      this.punch = 0;                // 잘 맞은 타구에 화면이 살짝 다가왔다 돌아온다
+      this.buzz = 0;                 // 랠리가 길어질수록 술렁이는 관중
+      this.tense = 0;                // 큰 포인트의 긴장(가장자리가 어두워진다)
+      this.fdt = 0;
       this.cheer = 0;
       this.netShake = 0;
       this.shake = 0;
@@ -149,6 +155,11 @@
       this.parts.push({ k: 'star', x, y, z, t: 0, life: 0.26, color, size: size || 0.5 });
     }
 
+    addLabel(p, text, color, size) {
+      for (let i = this.labels.length - 1; i >= 0; i--) if (this.labels[i].p === p) this.labels.splice(i, 1);
+      this.labels.push({ p, text, color, size: size || 1, t: 0, life: 0.75 });
+    }
+
     onEvent(e, match) {
       const surf = match.surf;
       switch (e.type) {
@@ -176,6 +187,23 @@
         case 'hit': {
           const sp = e.sp ? MG.SPECIALS[e.sp] : null;
           const col = sp ? sp.color : (MG.SHOTS[e.shot] || MG.SHOTS.flat).color;
+          // 타이밍 판정: 퍼펙트는 누구의 것이든 금빛으로 터지고, 글자는 이 기기에서 치는 사람에게만 보인다
+          const hp = match.players[e.p];
+          if (!e.serve && hp) {
+            const mine = hp.ctrl === 'human';
+            if (e.tq === 1) {
+              this.addStar(e.x, e.y, e.z, '#FFE45C', 0.95);
+              this.addRing(hp.x, hp.y, '#FFE45C', 1.25);
+              this.addBurst(e.x, e.y, e.z, '#FFF6B0', 9, 4.5);
+              this.punch = 1;
+              if (mine) this.addLabel(hp, e.run >= 2 ? '퍼펙트 ×' + e.run : '퍼펙트!', '#FFE45C', 1.25);
+            } else if (mine) {
+              if (e.tq === 2) this.addLabel(hp, '빠름', '#9FE8FF', 1);
+              else if (e.tq === 3) this.addLabel(hp, '늦음', '#FF9DB4', 1);
+              else this.addLabel(hp, '좋아요', '#FFFFFF', 0.8);
+            }
+            if (e.smash) this.punch = 1;
+          }
           if (sp) {
             // 필살기가 실린 타구: 큰 별과 불꽃, 발밑의 고리
             this.addStar(e.x, e.y, e.z, '#FFFFFF', 1.25);
@@ -220,10 +248,14 @@
       this.netShake = Math.max(0, this.netShake - dt * 3);
       this.shake = Math.max(0, this.shake - dt);
       this.flash = Math.max(0, this.flash - dt * 3.5);
+      this.punch = Math.max(0, this.punch - dt * 7);
+      const live = match.state === 'rally' || match.state === 'serve' || match.state === 'toss';
+      this.buzz += ((match.state === 'rally' ? MG.clamp((match.rally - 4) / 10, 0, 1) : 0) - this.buzz) * Math.min(1, dt * 3);
+      this.tense += ((live ? view.tense || 0 : 0) - this.tense) * Math.min(1, dt * 3);
       // 느린 화면: 효과도 경기 시간에 맞춰 느려지고, 화면은 공이 떨어질 곳으로 조금 다가간다
       const slow = match.slowAmt();
       const fdt = dt * match.timeScale();
-      this.slow = slow;
+      this.slow = slow; this.fdt = fdt;
       if (match.clean) { this.focus.x = match.clean.x; this.focus.y = match.clean.y; }
       this.zoom += ((this.calm ? 0 : slow) - this.zoom) * Math.min(1, dt * 9);
       if (this.zoom < 0.002) this.zoom = 0;
@@ -231,6 +263,10 @@
 
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 40, (Math.random() - 0.5) * this.shake * 40);
+      if (this.punch > 0 && !this.calm) {
+        const s = 1 + 0.02 * this.punch;
+        ctx.translate(W / 2, H * 0.58); ctx.scale(s, s); ctx.translate(-W / 2, -H * 0.58);
+      }
       let fx = W / 2, fy = H / 2;
       if (this.zoom > 0) {
         const f = this.P(this.focus.x, this.focus.y, 0.4);
@@ -253,6 +289,14 @@
         ctx.restore();
       }
 
+      if (this.tense > 0.01 && this.zoom <= 0) {
+        // 세트·매치 포인트: 가장자리를 살짝 눌러 숨죽인 분위기를 만든다
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        const R = Math.hypot(W, H) / 2;
+        const g = ctx.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R);
+        g.addColorStop(0, 'rgba(43,30,58,0)'); g.addColorStop(1, `rgba(43,30,58,${(0.34 * this.tense).toFixed(3)})`);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
       if (this.zoom > 0 || this.flash > 0) {
         ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
         if (this.zoom > 0) {
@@ -294,7 +338,7 @@
         this.quad([[s * BX, -BY - 16, WALL_H], [s * BX, BY, WALL_H], [s * (BX + 8), BY, WALL_H + 5.9], [s * (BX + 8), -BY - 16, WALL_H + 5.9]], s < 0 ? '#9A88DE' : '#9684DA');
       }
       // 관중
-      const cheer = this.cheer;
+      const cheer = this.cheer, buzz = this.buzz;
       const groups = [];
       for (let i = 0; i < CROWD_COLORS.length; i++) groups.push([]);
       for (let i = 0; i < this.crowd.length; i++) groups[this.crowd[i].c].push(this.crowd[i]);
@@ -304,7 +348,7 @@
         const arr = groups[gi];
         for (let i = 0; i < arr.length; i++) {
           const c = arr[i];
-          const hop = cheer > 0 ? Math.abs(Math.sin(this.t * 9 + c.ph)) * 0.32 * cheer : Math.sin(this.t * 1.5 + c.ph) * 0.025;
+          const hop = cheer > 0 ? Math.abs(Math.sin(this.t * 9 + c.ph)) * 0.32 * cheer : Math.sin(this.t * (1.5 + 4.5 * buzz) + c.ph) * (0.025 + 0.07 * buzz);
           const p = this.P(c.x, c.y, c.z + hop);
           if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.s <= 0) continue;
           const r = 0.3 * p.s;
@@ -411,6 +455,22 @@
         ctx.globalAlpha = 1;
         const tg = match.serveTargetFor(me, 'flat', me.aim);
         this.drawAim(tg.x, tg.y, '#FFFFFF');
+      }
+
+      // 연습장의 과녁(이번에 노릴 것만 밝게)
+      if (match.drill) {
+        const d = match.drill;
+        for (let i = 0; i < d.targets.length; i++) {
+          const t = d.targets[i], on = d.active < 0 || d.active === i;
+          if (!on) continue;
+          const hit = match.time - t.hitT < 0.5;
+          const k = 1 + Math.sin(this.t * 5 + i) * 0.04;
+          ctx.globalAlpha = 0.92;
+          this.groundEllipse(t.x, t.y, t.r * k, hit ? '#FFE45C' : '#FF6B8B', '#FFFFFF', 3);
+          this.groundEllipse(t.x, t.y, t.r * 0.7 * k, '#FFFFFF', null);
+          this.groundEllipse(t.x, t.y, t.r * 0.42 * k, hit ? '#FFC93C' : '#FF6B8B', null);
+          ctx.globalAlpha = 1;
+        }
       }
 
       // 상대 공이 떨어질 자리
@@ -531,6 +591,24 @@
         }
         ctx.globalAlpha = 1;
       }
+
+      // 머리 위 글자: 톡 튀어나와 떠오르며 사라진다
+      for (let i = this.labels.length - 1; i >= 0; i--) {
+        const l = this.labels[i];
+        l.t += dt;
+        if (l.t >= l.life) { this.labels.splice(i, 1); continue; }
+        const u = l.t / l.life;
+        const q = this.P(l.p.x, l.p.y, 0);
+        const pop = u < 0.16 ? 0.55 + 0.6 * (u / 0.16) : 1.15 - 0.15 * Math.min(1, (u - 0.16) / 0.12);
+        const size = Math.max(19, 0.6 * q.s) * l.size * pop;
+        const x = MG.clamp(q.x, 46, this.W - 46), y = q.y - (l.p.low ? 0.5 : 2.3 * 1.12) * q.s - u * 0.45 * q.s; // low: 땅에 떨어진 자리에서
+        ctx.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1;
+        ctx.font = `${size}px "Bagel Fat One", "Jua", sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.lineWidth = Math.max(3.5, size * 0.24); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.fillStyle = l.color;
+        ctx.strokeText(l.text, x, y); ctx.fillText(l.text, x, y);
+        ctx.globalAlpha = 1;
+      }
     }
 
     drawNet(match) {
@@ -585,7 +663,8 @@
       const b = match.ball;
       // 필살기가 실린 공(b.fx)은 그 필살기의 색으로 길게 꼬리를 끈다
       const fx = match.state === 'rally' && b.fx ? MG.SPECIALS[b.fx] : null;
-      const col = fx ? fx.color : (MG.SHOTS[b.shot] || MG.SHOTS.flat).color;
+      const perf = !fx && b.perf && match.state === 'rally'; // 퍼펙트 타구는 금빛 꼬리를 끈다
+      const col = fx ? fx.color : perf ? '#FFE45C' : (MG.SHOTS[b.shot] || MG.SHOTS.flat).color;
       const speed = Math.hypot(b.vx, b.vy, b.vz);
       // 도깨비 샷: 첫 바운드까지 공이 흐릿하고 꼬리가 없다(상대가 친 공은 더 흐릿하다)
       const ghost = fx && fx.key === 'ghost' && b.bounces === 0;
@@ -595,14 +674,14 @@
       else if (tr.length) tr.shift();
       // 느린 화면에서는 꼬리가 길고 진해진다
       const hot = match.clean && match.state === 'rally' ? this.slow : 0;
-      const maxTr = (fx ? 16 : 9) + Math.round(30 * hot);
+      const maxTr = (fx ? 16 : perf ? 13 : 9) + Math.round(30 * hot);
       while (tr.length > maxTr) tr.shift();
       for (let i = 0; i < tr.length; i++) {
         const q = this.P(tr[i].x, tr[i].y, tr[i].z + 0.1);
         const u = (i + 1) / (tr.length + 1);
-        ctx.globalAlpha = u * ((fx ? 0.6 : 0.42) + 0.3 * hot);
+        ctx.globalAlpha = u * ((fx ? 0.6 : perf ? 0.58 : 0.42) + 0.3 * hot);
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, (fx ? 0.14 : 0.1) * q.s * (0.4 + u * (0.6 + 0.5 * hot))), 0, PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(2, (fx ? 0.14 : perf ? 0.125 : 0.1) * q.s * (0.4 + u * (0.6 + 0.5 * hot))), 0, PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
       const p = this.P(b.x, b.y, b.z + 0.1);
@@ -662,6 +741,58 @@
       }
     }
 
+    /* 타이밍 고리: 공이 타점에 가까워질수록 바깥 고리가 발밑 원으로 오므라든다. 둘이 겹치는 순간(금빛)에 버튼을 떼면 퍼펙트.
+       복식에서는 내가 칠 공일 때(버튼을 누르고 있을 때)만 보인다. */
+    drawTiming(match, p, q) {
+      const eta = match.hitEta(p);
+      if (eta == null || eta > 0.62 || eta < -0.2) return;
+      if (match.doubles && !(p.charging || p.buffer > 0)) return;
+      const ctx = this.ctx, T = MG.TIMING;
+      const R0 = 0.78, R = R0 * (1 + 2.1 * Math.max(0, eta));
+      const hot = Math.abs(eta) <= T.PERF, late = eta < -T.LATE;
+      const a = eta > 0 ? MG.clamp(1.25 - eta / 0.62, 0.35, 1) : MG.clamp(1 + eta / 0.2, 0, 1);
+      const lw = Math.max(hot ? 5 : 3.5, (hot ? 0.15 : 0.1) * q.s);
+      ctx.globalAlpha = a * 0.6;
+      this.groundEllipse(p.x, p.y, R0, null, '#FFFFFF', Math.max(2.5, 0.06 * q.s));
+      ctx.globalAlpha = a;
+      this.groundEllipse(p.x, p.y, R, null, INK, lw + 3);
+      this.groundEllipse(p.x, p.y, R, null, hot ? '#FFE45C' : late ? '#FF9DB4' : '#FFFFFF', lw);
+      ctx.globalAlpha = 1;
+    }
+
+    // 체력 막대: 가득 차 있을 때는 숨고, 줄어들면 발밑에 나타난다. 절반 아래(지침)는 노랑, 바닥나면 빨강.
+    drawStamina(match, p) {
+      const i = p.idx & 3, s = p.sta;
+      this.staA[i] += ((s < 0.97 && match.state !== 'intro' ? 1 : 0) - this.staA[i]) * 0.12;
+      const a = this.staA[i];
+      if (a < 0.04) return;
+      const ctx = this.ctx;
+      const c = this.P(p.x, p.y - 0.78, 0);
+      const w = Math.max(36, 1.2 * c.s), h = Math.max(6, 0.13 * c.s), x = c.x - w / 2, y = c.y - h / 2, r = h / 2;
+      const bar = (bw, fill) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y); ctx.lineTo(x + bw - r, y); ctx.arc(x + bw - r, y + r, r, -PI / 2, PI / 2);
+        ctx.lineTo(x + r, y + h); ctx.arc(x + r, y + r, r, PI / 2, PI * 1.5); ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+      };
+      ctx.globalAlpha = a * 0.85;
+      bar(w, INK);
+      const low = s < 0.25;
+      if (low) ctx.globalAlpha = a * (0.65 + 0.3 * Math.sin(this.t * 14));
+      if (s > 0.02) {
+        const bw = Math.max(h, (w - 3) * s);
+        ctx.save(); ctx.translate(1.5, 1.5);
+        const hh = h; // 안쪽 막대는 테두리만큼 작게
+        ctx.beginPath();
+        const ih = hh - 3, ir = ih / 2;
+        ctx.moveTo(x + ir, y); ctx.lineTo(x + bw - ir, y); ctx.arc(x + bw - ir, y + ir, ir, -PI / 2, PI / 2);
+        ctx.lineTo(x + ir, y + ih); ctx.arc(x + ir, y + ir, ir, PI / 2, PI * 1.5); ctx.closePath();
+        ctx.fillStyle = s > 0.5 ? '#7CFF9B' : low ? '#FF7A8A' : '#FFE45C'; ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     drawPlayer(match, p, view) {
       const ctx = this.ctx;
       const q = this.P(p.x, p.y, 0);
@@ -681,7 +812,14 @@
         ctx.lineWidth = Math.max(4, (full ? 0.17 + Math.sin(this.t * 30) * 0.03 : 0.13) * q.s);
         ctx.lineCap = 'round'; ctx.stroke();
       }
+      if (view.showAim && p.idx === 0) this.drawTiming(match, p, q);
       const isServer = match.srv === p.idx;
+      const fat = match.fatigue(p);
+      if (fat > 0.3 && this.fdt > 0 && Math.random() < this.fdt * (3 + 9 * fat)) {
+        // 지치면 땀방울이 튄다
+        this.parts.push({ k: 'dot', x: p.x + (Math.random() - 0.5) * 0.5, y: p.y - 0.05, z: 1.55, vx: (Math.random() - 0.5) * 1.6, vy: 0, vz: 1.4, t: 0, life: 0.42, color: '#CFF1FF', size: 0.055 });
+      }
+      this.drawStamina(match, p);
       MG.drawChar(ctx, q.x, q.y, s, p.char, {
         view: p.sg < 0 ? 'back' : 'front',
         outfit: MG.OUTFITS[p.team],

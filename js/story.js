@@ -661,6 +661,21 @@
     myChar,
     // 온라인에서는 모습만 보낸다
     lookId() { const s = sv(); return s ? 'c:' + s.sp + ':' + s.col : null; },
+    // 기록실에 알려 주는 진행 요약(저장 칸 가운데 가장 멀리 간 것): 끝낸 장 수, 결승과 숨은 경기를 이겼는지
+    summary() {
+      const o = { ch: 0, end: false, extra: false };
+      for (const s of store.slots) {
+        if (!s) continue;
+        let n = 0;
+        for (const c of S.CHAPTERS) if (S.STAGES.filter(st => st.ch === c.n && !st.extra).every(st => cleared(s, st))) n++;
+        o.ch = Math.max(o.ch, n);
+        for (const st of S.STAGES) if (cleared(s, st)) { if (st.end) o.end = true; if (st.extra) o.extra = true; }
+      }
+      return o;
+    },
+    // 연습장에서 번 코인을 지금 쓰는 저장 칸에 넣는다. 저장 칸이 없으면 false
+    addCoin(n) { const s = sv(); if (!s) return false; s.coin = Math.min(1e7, s.coin + Math.max(0, Math.floor(n))); save(); return true; },
+    who() { const s = sv(); return s ? s.name : ''; },
     onEvent,
     onResult,
     // 일시정지 창에 보여 줄 도전 조건

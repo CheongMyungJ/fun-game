@@ -15,7 +15,21 @@
   // 필살기 게이지가 차는 양: 랠리 타구(+힘을 모은 만큼), 서브, 포인트를 땄을 때 / 잃었을 때
   // 한 포인트 안에서 타구로 채울 수 있는 양에는 한도(G_CAP)가 있다: 랠리가 아무리 길어도 필살기는 네댓 포인트에 한 번
   const G_HIT = 0.024, G_CHG = 0.012, G_SRV = 0.02, G_CAP = 0.2, G_WIN = 0.06, G_LOSE = 0.04;
-  const MOD0 = { runK: 1, stretchK: 1, paceK: 1, serve: 1, serveErr: 1, gauge: 1, charge: 1, err: null };
+  const MOD0 = { runK: 1, stretchK: 1, paceK: 1, lowK: 1, highK: 1, heavyK: 1, sta: 1, serve: 1, serveErr: 1, gauge: 1, charge: 1, err: null };
+  /* 타이밍: 공이 몸 앞 T_RY 지점(가장 치기 좋은 타점)을 지나는 순간이 기준이다. 버튼을 뗀 순간이 그보다 얼마나 이르거나 늦었는지(초)로
+     퍼펙트(±T_PERF) / 좋음 / 빠름(T_EARLY 보다 이름) / 늦음(T_LATE 보다 늦음)을 가린다. 끝까지 누르고만 있으면 T_AUTO 뒤에 늦은 스윙이 나간다.
+     느린 공은 T_VMIN 의 속도로 오는 것처럼 따져서, 공과의 거리만 맞으면 된다. */
+  const T_RY = 0.55, T_PERF = 0.048, T_EARLY = 0.10, T_LATE = 0.085, T_AUTO = 0.095, T_VMIN = 5, T_LOW = 0.4;
+  // 한 번 튄 공이 다시 걷어 올리기 힘든 높이(T_LOW)로 내려앉기까지 걸리는 시간
+  function fallTime(z, vz, g) {
+    const d = vz * vz + 2 * g * (z - T_LOW);
+    if (d < 0) return Math.max(0, vz / g);          // 그 높이까지 오르지도 못한다: 꼭대기에서 끝
+    return z < T_LOW && vz <= 0 ? 0 : (vz + Math.sqrt(d)) / g;
+  }
+  const TM_GOOD = { g: 0, k: 0 };
+  const G_PERF = 0.014; // 퍼펙트 타구에 더 차는 필살기 게이지
+  /* 체력: 전력으로 뛰거나 힘껏 칠수록 줄고, 서 있거나 포인트가 끝나면 돌아온다. 절반 아래로 떨어지면 지친다(발이 느려지고 샷이 흔들린다). */
+  const STA_RUN = 0.062, STA_HIT = 0.02, STA_STRETCH = 0.035, STA_REST = 0.03, STA_TIRED = 0.5;
   const r3 = v => Math.round(v * 1000) / 1000;
 
   // 한 방향으로 d 만큼 가는 데 걸리는 시간(선수 이동과 같은 가속 규칙: 출발·가속 15, 역동작 제동 28)
@@ -50,13 +64,14 @@
       mod: Object.assign({}, MOD0, char.mods),
       sp: char.special && MG.SPECIALS[char.special] ? char.special : null,
       gauge: 0, gPt: 0, spArmed: false, buff: null, reachMul: 1,
+      sta: 1, bufTm: null, perfRun: 0,
       net: { x: 0, y: 0, has: false },
       remoteHuman: false, lag: 0.15, // 온라인: 다른 기기의 사람인지, 그쪽까지의 지연(초)
     };
   }
 
   function mkStats() {
-    return { points: 0, aces: 0, winners: 0, dfs: 0, errors: 0 };
+    return { points: 0, aces: 0, winners: 0, dfs: 0, errors: 0, perf: 0 };
   }
 
   class Match {
@@ -100,6 +115,7 @@
       this.stats = [mkStats(), mkStats()];
       this.posTimer = 0;
       this.lastServeQ = 0;
+      this.rest = 0;       // 다음 포인트 전에 얼마나 쉬는가(0 포인트 사이, 1 게임이 끝남, 2 세트가 끝남)
       for (const p of this.players) {
         if (p.ctrl === 'ai') this.makeAI(p, (o.aiLevel && o.aiLevel[p.idx] != null) ? o.aiLevel[p.idx] : 0.5);
         if (o.humanRemote && o.humanRemote[p.idx]) p.remoteHuman = true;
@@ -119,7 +135,10 @@
     }
 
     makeAI(p, level) {
-      p.ai = MG.AI.create(level, p.char.style);
+      // 버릇과 약점: 캐릭터에 따로 정해져 있지 않으면 그 종의 것을 따른다
+      const st = MG.STYLES[p.char.sp || p.char.id];
+      p.ai = MG.AI.create(level, p.char.style || (st && st.style));
+      if (st && st.weak && !p.char.mods) Object.assign(p.mod, st.weak);
       p.speedMul = p.ai.speedMul;
       p.errMul = p.ai.errMul;
     }
@@ -226,7 +245,7 @@
           let a = null;
           for (const p of this.players) {
             if (p.ctrl === 'remote') continue;
-            (a || (a = [])).push([p.idx ^ this.vslot, r3(F * p.x), r3(F * p.y), r3(F * p.vx), r3(F * p.vy), p.charging ? r3(p.charge) : -1]);
+            (a || (a = [])).push([p.idx ^ this.vslot, r3(F * p.x), r3(F * p.y), r3(F * p.vx), r3(F * p.vy), p.charging ? r3(p.charge) : -1, r3(p.sta)]);
           }
           if (a) this.send({ t: 'ps', a });
         }
@@ -234,8 +253,17 @@
     }
 
     // ───────── 선수 이동 ─────────
+    // 지친 정도(0 = 멀쩡, 1 = 녹초)
+    fatigue(p) {
+      return clamp((STA_TIRED - p.sta) / STA_TIRED, 0, 1);
+    }
+
+    topSpeed(p) {
+      return p.maxSpeed * p.speedMul * (1 - 0.16 * this.fatigue(p));
+    }
+
     movePlayer(p, dt) {
-      let sp = p.maxSpeed * p.speedMul;
+      let sp = this.topSpeed(p);
       if (p.recover > 0) sp *= 0.45;
       const tvx = p.wishX * sp, tvy = p.wishY * sp;
       // 출발은 묵직하게, 멈출 때는 빠르게: 역동작에 걸리면 따라가기 어렵다
@@ -258,6 +286,14 @@
       const v = Math.hypot(p.vx, p.vy);
       p.moving = v > 0.5;
       if (p.moving) p.runPhase += dt * (4 + v * 1.3);
+      if (st === 'rally') {
+        const r = clamp(v / (p.maxSpeed * p.speedMul), 0, 1);
+        if (r > 0.3) {
+          const was = p.sta;
+          p.sta = Math.max(0, p.sta - STA_RUN * r * r * dt / p.mod.sta);
+          if (was >= 0.25 && p.sta < 0.25) this.emit('tired', { p: p.idx });
+        } else p.sta = Math.min(1, p.sta + STA_REST * dt);
+      }
     }
 
     remoteMove(p, dt) {
@@ -333,11 +369,11 @@
         const was = p.charge;
         p.charge = Math.min(1, p.charge + dt / C.CHARGE_TIME * p.mod.charge);
         if (was < 1 && p.charge >= 1) this.emit('chargeFull', { p: p.idx });
-        if (this.shouldAutoSwing(p)) this.doHit(p, p.shotType, p.aim, p.charge);
+        if (this.shouldAutoSwing(p)) this.doHit(p, p.shotType, p.aim, p.charge, this.judge(0, true));
       }
       if (p.buffer > 0) {
         p.buffer -= dt;
-        if (this.canHit(p)) { p.buffer = 0; this.doHit(p, p.bufType, p.aim, p.bufCharge); }
+        if (this.canHit(p)) { p.buffer = 0; this.doHit(p, p.bufType, p.aim, p.bufCharge, p.bufTm); }
         else if (p.buffer <= 0) this.whiff(p);
       }
       // 조준 모드: 상대 공이 오는 동안 샷 버튼을 누르고 있으면 방향 입력은 조준에만 쓰이고,
@@ -356,9 +392,41 @@
 
     releaseSwing(p) {
       p.charging = false;
-      if (this.canHit(p)) this.doHit(p, p.shotType, p.aim, p.charge);
+      const eta = this.hitEta(p);
+      const tm = this.judge(eta == null ? 0 : -eta, false); // 버튼을 뗀 이 순간이 판정 기준이다
+      if (this.canHit(p)) this.doHit(p, p.shotType, p.aim, p.charge, tm);
       else if (this.ballFar(p)) p.charge = 0; // 공이 아직 멀면 헛스윙 없이 자세만 푼다
-      else { p.buffer = 0.26; p.bufType = p.shotType; p.bufCharge = p.charge; }
+      else { p.buffer = 0.26; p.bufType = p.shotType; p.bufCharge = p.charge; p.bufTm = tm; }
+    }
+
+    /* 가장 좋은 타점까지 남은 시간(초). 이미 지나쳤으면 음수, 칠 공이 없으면 null.
+       보통은 공이 몸 앞 T_RY 에 닿는 때이고, 그 전에 공이 죽는(두 번째로 떨어지는) 짧고 낮은 공이면 죽기 T_AUTO 전이다.
+       타점보다 앞에 떨어져 튀어 오는 공은 바운드로 느려지는 만큼을 더한다(공기 저항은 없어서 그 밖에는 등속). */
+    hitEta(p) {
+      const b = this.ball;
+      if (this.state !== 'rally' || b.lastTeam !== 1 - p.team || b.dead || b.bounces >= 2 || !b.visible) return null;
+      const gap = (b.y - p.y) * p.fwd - T_RY;
+      const ap = -b.vy * p.fwd;
+      const g = C.G + b.spinA;
+      if (b.bounces >= 1) return Math.min(gap / Math.max(T_VMIN, ap), fallTime(b.z, b.vz, g) - T_AUTO);
+      if (gap <= 0 || ap <= 0.5) return gap / Math.max(T_VMIN, ap);
+      const vin = Math.sqrt(b.vz * b.vz + 2 * g * Math.max(b.z, 0));
+      const tb = (b.vz + vin) / g;
+      if (gap <= ap * tb) return gap / Math.max(T_VMIN, ap); // 바운드 전에 닿는 공(발리)
+      const S = MG.SHOTS[b.shot] || MG.SHOTS.flat;
+      const f = clamp(this.surf.f + S.bounceH, 0.2, 0.95);
+      const v1 = vin * this.surf.e * S.bounceV;
+      const dead = tb + (v1 < 0.7 ? 0 : fallTime(0, v1, C.G + b.spinA * 0.25));
+      return Math.min(tb + (gap - ap * tb) / Math.max(T_VMIN, ap * f), dead - T_AUTO);
+    }
+
+    // 타이밍 판정. g: 0 좋음, 1 퍼펙트, 2 빠름, 3 늦음 / k: 어긋난 정도(0~1) / auto: 누르고만 있어서 나간 스윙
+    judge(dt, auto) {
+      if (auto) return { g: 3, k: 0.36, auto: true };
+      if (Math.abs(dt) <= T_PERF) return { g: 1, k: 0 };
+      if (dt < -T_EARLY) return { g: 2, k: clamp((-dt - T_EARLY) / 0.14, 0, 1) };
+      if (dt > T_LATE) return { g: 3, k: 0.3 + 0.7 * clamp((dt - T_LATE) / 0.12, 0, 1) };
+      return TM_GOOD;
     }
 
     // 지금 휘둘러도 닿을 가망이 없을 만큼 공이 먼가
@@ -367,7 +435,7 @@
       if (b.lastTeam !== 1 - p.team) return true;
       const gap = (b.y - p.y) * p.fwd;
       const approach = -b.vy * p.fwd;
-      return gap > 0 && (approach < 0.5 || gap / approach > 0.45);
+      return gap > 0 && (approach < 0.5 || gap / approach > 0.42);
     }
 
     // ───────── 조준 중 자동 자리 잡기 ─────────
@@ -386,7 +454,7 @@
       const b = this.ball;
       const res = { hitId: b.hitId, nb: b.bounces, ok: false, px: p.x, py: p.y, z: 1, v: 0, at: this.time };
       const path = MG.tracePath(b, this.surf, 3.5);
-      const sp = p.maxSpeed * p.speedMul * ASSIST_SPEED;
+      const sp = this.topSpeed(p) * ASSIST_SPEED;
       const nearNet = Math.abs(p.y) < 6.5;
       const lim = this.xLimit - 0.2;
       let best = -1e9;
@@ -436,15 +504,14 @@
       return true;
     }
 
-    // 버튼을 누르고 있으면 가장 치기 좋은 순간에 자동으로 스윙한다
+    // 버튼을 끝까지 누르고만 있으면, 공을 놓치기 직전에야 스윙이 나간다(늦은 타이밍으로 친 것이 된다)
     shouldAutoSwing(p) {
       if (!this.canHit(p)) return false;
       const b = this.ball;
-      const ry = (b.y - p.y) * p.fwd;
-      const approach = -b.vy * p.fwd;
-      if (ry <= 0.55) return true;
-      if (approach < 2.5) return true;
-      if (b.bounces === 1 && b.vz < 0 && b.z < 0.4) return true;
+      const eta = this.hitEta(p);
+      if (eta != null && -eta >= T_AUTO) return true;                        // 타점을 지나쳤다
+      if ((b.y - p.y) * p.fwd <= -C.REACH_BACK * p.reachMul + 0.3) return true; // 몸 뒤로 빠져나가기 직전
+      if (b.bounces === 1 && b.vz < 0 && b.z < T_LOW) return true;           // 두 번 튀기 직전
       return false;
     }
 
@@ -479,9 +546,10 @@
       const far = clamp((k.dist - 7) / 6, 0, 1);                   // 네트에서 멀수록 섬세한 샷이 어렵다
       let e = S.err * (S.chg ? 0.7 + S.chg * k.charge * k.charge : 1)
         * (1 + S.kS * M.stretchK * k.stretch * k.stretch) * (1 + S.kR * M.runK * k.run * k.run) * (1 + S.kP * M.paceK * k.pace)
-        * (1 + S.kL * low) * (1 + S.kH * high) * (1 + S.kF * far) * (1 + S.kW * k.heavy);
+        * (1 + S.kL * M.lowK * low) * (1 + S.kH * M.highK * high) * (1 + S.kF * far) * (1 + S.kW * M.heavyK * k.heavy);
       if (k.smash) e *= 1.1; else if (k.volley) e *= 0.9;
       if (M.err) e *= M.err[S.base || type] || 1; // 장비: 특정 샷의 정확도
+      e *= 1 + 0.45 * this.fatigue(p);            // 지치면 샷이 흔들린다
       return Math.min(e, ERR_MAX) * p.ctlF * p.errMul;
     }
 
@@ -520,11 +588,13 @@
       return clamp(0.25 + 0.25 * e * Math.sqrt(((S.eS || 1) + (S.eZ || 1)) / 2), spc ? 0.3 : 0.4, 2.4);
     }
 
-    doHit(p, type, aim, charge) {
+    doHit(p, type, aim, charge, tm) {
       const b = this.ball;
       // 필살기를 걸어 두었으면 이번 타구에 실린다(전용 타구가 있는 기술은 고른 샷을 대신한다)
       const spc = p.spArmed && p.sp ? MG.SPECIALS[p.sp] : null;
       if (spc && spc.shot) type = spc.shot;
+      tm = tm || TM_GOOD;
+      if (spc && tm.g > 1) tm = TM_GOOD; // 필살기는 타이밍이 어긋나도 제대로 맞는다
       const wall = !!p.buff && p.buff.id === 'wall'; // 철벽: 뻗거나 뛰면서 쳐도 흔들리지 않는다
       const S = MG.SHOTS[type] || MG.SHOTS.topspin;
       const rx = b.x - p.x;
@@ -554,9 +624,16 @@
         // 낮게 깔린 공은 퍼 올려야 해서 강하게 치기 어렵다
         if (S.lift) vh *= 1 - S.lift * clamp((0.6 - b.z) / 0.4, 0, 1);
       }
-      vh *= (1 - 0.2 * stretch * stretch) * (1 - 0.14 * run);
+      vh *= (1 - 0.2 * stretch * stretch) * (1 - 0.14 * run) * (1 - 0.06 * this.fatigue(p));
       if (spc && spc.v) vh *= spc.v;
-      const tx = clamp(aim.x, -1, 1) * (this.halfW - margin);
+      /* 타이밍: 퍼펙트는 더 빠르고 정확하다. 이르면 공을 당겨 쳐서 공이 온 반대쪽으로, 늦으면 밀려서 공이 온 쪽으로 쏠리고 흔들린다.
+         늦은 공은 힘이 실리지 않아 느리고 짧다. 많이 어긋날수록 크게 쏠려서, 코너를 노리다가는 아웃이 된다. */
+      let pull = 0;
+      if (tm.g === 1) { err *= 0.62; vh *= 1.06; }
+      else if (tm.g === 2) { err *= 1.2 + 0.8 * tm.k; vh *= 1 - 0.03 * tm.k; pull = -(0.2 + 1.1 * tm.k); }
+      else if (tm.g === 3) { err *= 1.1 + 0.6 * tm.k; vh *= 0.9 - 0.12 * tm.k; pull = 1.2 * Math.pow(tm.k, 1.5); if (!smash) depth -= 1.1 * tm.k; }
+      p.sta = Math.max(0, p.sta - (STA_HIT * (0.5 + 0.5 * charge) + STA_STRETCH * stretch * stretch) / p.mod.sta);
+      const tx = clamp(aim.x, -1, 1) * (this.halfW - margin) + pull * (rx >= 0 ? 1 : -1);
       const ty = p.fwd * clamp(depth, 1.3, C.HALF_L - 0.4);
       const p0 = { x: b.x, y: b.y, z: Math.max(b.z, 0.12) };
       const sol = MG.solveShot(p0, tx, ty, vh, C.G + spinA, clear, this.surf.netHalfW);
@@ -569,7 +646,7 @@
       if (spc) { p.spArmed = false; p.gauge = 0; }
       this.applyHit(p.idx,
         { x: p0.x, y: p0.y, z: p0.z, vx, vy, vz, spinA, shot: type, isServe: false, boxSign: 1 },
-        { smash, volley, charge, kind: smash ? 'smash' : (rx * p.fwd >= 0 ? 'fh' : 'bh'), sp: spc ? spc.key : null }, false);
+        { smash, volley, charge, kind: smash ? 'smash' : (rx * p.fwd >= 0 ? 'fh' : 'bh'), sp: spc ? spc.key : null, tq: tm.g, au: tm.auto ? 1 : 0 }, false);
     }
 
     // ───────── 필살기 ─────────
@@ -627,6 +704,9 @@
       b.lastHitter = idx; b.lastTeam = idx & 1; b.hitId++; b.visible = true;
       b.mark = null; b.smash = !!meta.smash;
       b.fx = meta.sp || null;
+      const tq = meta.tq === 1 || meta.tq === 2 || meta.tq === 3 ? meta.tq : 0;
+      b.perf = tq === 1;
+      if (tq === 1) { p.perfRun++; this.stats[p.team].perf++; } else if (!s.isServe) p.perfRun = 0;
       this.pending = null;
       // 받을 수 없는 타구인지는 친 기기에서 한 번만 따지고, 다른 기기에는 타구 소식에 실어 보낸다
       if (!remote) meta.cw = this.cleanShot(p);
@@ -640,10 +720,10 @@
       p.recover = 0.26; p.charging = false; p.charge = 0; p.buffer = 0;
       if (this.state !== 'rally') { this.state = 'rally'; this.stateT = 0; }
       this.rally++;
-      if (this.gaugeOn) this.addGauge(p, s.isServe ? G_SRV : G_HIT + G_CHG * (meta.charge || 0), true);
+      if (this.gaugeOn) this.addGauge(p, s.isServe ? G_SRV : G_HIT + G_CHG * (meta.charge || 0) + (tq === 1 ? G_PERF : 0), true);
       this.emit('hit', {
         p: idx, shot: s.shot, smash: !!meta.smash, volley: !!meta.volley, serve: !!s.isServe,
-        charge: meta.charge || 0, q: meta.q || 0, x: s.x, y: s.y, z: s.z,
+        charge: meta.charge || 0, q: meta.q || 0, x: s.x, y: s.y, z: s.z, tq, auto: !!meta.au, run: p.perfRun,
         speed: Math.hypot(s.vx, s.vy, s.vz), clean: this.clean ? this.clean.kind : 0, sp: meta.sp || null,
       });
       if (this.online && !remote) {
@@ -672,14 +752,14 @@
       for (const p of this.players) {
         p.vx = p.vy = 0; p.wishX = p.wishY = 0;
         p.charging = false; p.charge = 0; p.buffer = 0; p.recover = 0;
-        p.aiming = false; p.assist = null; p.est = null;
+        p.aiming = false; p.assist = null; p.est = null; p.bufTm = null; p.perfRun = 0;
         if (p.ctrl === 'remote') p.net.has = false;
         if (p.ai) MG.AI.reset(p.ai);
       }
       const b = this.ball;
       b.visible = true; b.vx = b.vy = b.vz = 0; b.bounces = 0; b.rolling = false;
       b.lastHitter = -1; b.lastTeam = -1; b.dead = false; b.isServe = false; b.touchedNet = false; b.spinA = 0;
-      b.mark = null;
+      b.mark = null; b.perf = false;
       this.rally = 0;
       this.pending = null;
       this.clean = null;
@@ -690,7 +770,14 @@
       this.placeForServe();
       this.state = 'serve'; this.stateT = 0;
       if (this.oneServe && this.oneServe[this.score.server]) this.score.serveNum = 2; // 서브 기회가 한 번뿐인 도전
-      if (this.score.serveNum === 1 || this.oneServe) for (const p of this.players) p.gPt = 0;
+      if (this.score.serveNum === 1 || this.oneServe) {
+        // 새 포인트: 숨을 고른다(게임이 끝났으면 더 많이, 세트가 끝났으면 다 돌아온다)
+        const rest = this.rest; this.rest = 0;
+        for (const p of this.players) {
+          p.gPt = 0;
+          if (p.ctrl !== 'remote') p.sta = rest >= 2 ? 1 : Math.min(1, p.sta + (1 - p.sta) * (rest ? 0.6 : 0.34) + 0.05);
+        }
+      }
       this.emit('serveSetup', { server: this.srv, num: this.score.serveNum });
     }
 
@@ -718,8 +805,9 @@
       const st = type === 'lob' ? 'topspin' : type === 'drop' ? 'slice' : (MG.SERVES[type] ? type : 'flat');
       const S = MG.SERVES[st];
       const tg = this.serveTargetFor(p, st, aim);
-      const vh = lerp(S.v0, S.v1, q) * (0.55 + 0.45 * p.powF) * p.mod.serve;
-      const err = S.err * (1.5 - 0.9 * q) * p.ctlF * p.errMul * p.mod.serveErr;
+      const fat = this.fatigue(p);
+      const vh = lerp(S.v0, S.v1, q) * (0.55 + 0.45 * p.powF) * p.mod.serve * (1 - 0.05 * fat);
+      const err = S.err * (1.5 - 0.9 * q) * p.ctlF * p.errMul * p.mod.serveErr * (1 + 0.3 * fat);
       const p0 = { x: b.x, y: b.y, z: b.z };
       const sol = MG.solveShot(p0, tg.x, tg.y, vh, C.G + S.spin, S.clear, this.surf.netHalfW);
       const yaw = gauss() * err * 0.014, cs = Math.cos(yaw), sn = Math.sin(yaw);
@@ -758,7 +846,7 @@
     // 선수 q 가 궤적 위의 어느 한 점에라도 제때 닿을 수 있는가
     canReach(q, path) {
       const b = this.ball;
-      const vmax = q.maxSpeed * q.speedMul;
+      const vmax = this.topSpeed(q);
       // 움직이기 시작할 때까지의 시간: 컴퓨터는 반응이 조금 늦고, 다른 기기의 선수는 지연만큼 이미 더 움직였을 수 있다
       // (방장이 보는 손님은 왕복 지연만큼, 손님이 보는 다른 선수는 방장을 거쳐 오므로 그 두 배만큼 여유를 준다)
       const head = q.ai ? Math.min(q.ai.react * 0.75, 0.22)
@@ -939,6 +1027,7 @@
       this.state = 'point'; this.stateT = 0;
       this.pending = null;
       const big = evs.some(e => e.type === 'game' || e.type === 'set' || e.type === 'match');
+      this.rest = evs.some(e => e.type === 'set') ? 2 : big ? 1 : 0;
       const wait = hk ? C.HAWK_T : 0; // 판독 화면이 나오는 동안은 결과를 모른다
       this.pointDur = (big ? 3.3 : 2.3) + wait;
       for (const p of this.players) { p.charging = false; p.charge = 0; p.buffer = 0; this.addGauge(p, p.team === w ? G_WIN : G_LOSE); }
@@ -996,6 +1085,7 @@
             if (!rp.net.has) { rp.x = x; rp.y = y; rp.net.has = true; }
             rp.charging = e[5] >= 0;
             rp.charge = e[5] >= 0 ? e[5] : 0;
+            if (Number.isFinite(e[6])) rp.sta = clamp(e[6], 0, 1);
           }
           return true;
         }
@@ -1062,4 +1152,5 @@
   }
 
   MG.Match = Match;
+  MG.TIMING = { PERF: T_PERF, EARLY: T_EARLY, LATE: T_LATE, AUTO: T_AUTO };
 })(typeof window !== 'undefined' ? window : globalThis);

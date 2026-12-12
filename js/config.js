@@ -172,8 +172,9 @@
 
   MG.DIFFS = {
     easy:   { key: 'easy',   name: '쉬움',   level: 0.12 },
-    normal: { key: 'normal', name: '보통',   level: 0.5 },
+    normal: { key: 'normal', name: '보통',   level: 0.6 },
     hard:   { key: 'hard',   name: '어려움', level: 0.92 },
+    master: { key: 'master', name: '달인',   level: 1.2 },
   };
 
   // 토너먼트 라운드별 AI 수준 (선택한 난이도 기준)
@@ -181,6 +182,20 @@
     easy:   [0.05, 0.25, 0.45],
     normal: [0.3, 0.55, 0.78],
     hard:   [0.6, 0.82, 1.0],
+    master: [0.9, 1.05, 1.2],
+  };
+
+  /* 컴퓨터가 맡았을 때의 버릇(style: MG.AI.create 참고)과 약점(weak: 그 상황에서 샷이 더 흔들리는 배율, sta 는 체력).
+     tip 은 상대를 고를 때와 경기 시작 때 보여 주는 한 줄: 어떻게 이길지 궁리할 거리를 준다. */
+  MG.STYLES = {
+    dog:     { play: '고르게 잘 쳐요',           tip: '뚜렷한 약점이 없어요. 타이밍과 코스로 승부!', style: null, weak: null },
+    cat:     { play: '빠른 발로 다 받아내요',     tip: '묵직한 탑스핀에는 밀려요',       style: { stay: true, mix: [5, 2, 3] },            weak: { heavyK: 6 } },
+    bear:    { play: '강타로 밀어붙여요',         tip: '좌우로 뛰게 하면 금방 지쳐요',   style: { mix: [3, 6, 1], chargeMax: 1 },          weak: { sta: 0.6, runK: 1.5 } },
+    rabbit:  { play: '드롭샷과 로브로 흔들어요',  tip: '빠른 공에는 밀려요',             style: { dropK: 2.2, lobK: 1.8, mix: [4, 1, 5] }, weak: { paceK: 1.9 } },
+    penguin: { play: '코너를 정확히 찔러요',      tip: '발이 느려요. 멀리 뛰게 하세요',  style: { stay: true, mix: [5, 3, 2] },            weak: { runK: 1.7, stretchK: 1.4 } },
+    fox:     { play: '틈만 나면 네트로 달려들어요', tip: '로브로 머리 위를 넘기세요',    style: { rush: 0.7, mix: [3, 6, 1] },             weak: { highK: 2.4 } },
+    pig:     { play: '묵직한 탑스핀을 쳐요',      tip: '낮게 깔리는 슬라이스가 약점!',   style: { stay: true, mix: [8, 1, 1] },            weak: { lowK: 3.2 } },
+    panda:   { play: '끈질기게 넘겨요',           tip: '네트 앞 짧은 공에 약해요',       style: { stay: true, mix: [4, 1, 5], lobK: 1.6 }, weak: { lowK: 2, runK: 1.5 } },
   };
   MG.TOUR_ROUNDS = ['8강', '준결승', '결승'];
   MG.TOUR_COURTS = ['hard', 'clay', 'grass'];

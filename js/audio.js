@@ -135,9 +135,23 @@
     select() { this.tone(520, 0.05, 'triangle', 0.1, 700); },
     chargeFull() { this.tone(1320, 0.09, 'triangle', 0.1); this.tone(1760, 0.12, 'triangle', 0.08, null, 0.05); },
     perfect() { this.tone(988, 0.08, 'triangle', 0.14); this.tone(1480, 0.14, 'triangle', 0.14, null, 0.06); },
+    // 타이밍: 내 퍼펙트(딱 맞은 소리가 한 겹 더), 상대의 퍼펙트, 어긋난 타구(둔탁하게)
+    sweet(run) { this.tone(130, 0.12, 'sine', 0.4, 70); this.tone(1175 + Math.min(run || 0, 5) * 110, 0.1, 'triangle', 0.13); this.tone(1760 + Math.min(run || 0, 5) * 165, 0.16, 'triangle', 0.12, null, 0.05); },
+    sweetFar() { this.tone(880, 0.1, 'triangle', 0.06); },
+    mistime() { this.tone(150, 0.1, 'square', 0.05, 95); },
+    pant() { this.noise(0.22, 0.07, 'bandpass', 900, 1.5, 0, 0.08); this.noise(0.22, 0.06, 'bandpass', 800, 1.5, 0.3, 0.08); },
+    heart() { for (let i = 0; i < 3; i++) { this.tone(62, 0.12, 'sine', 0.4, 44, i * 0.62); this.tone(55, 0.14, 'sine', 0.3, 40, i * 0.62 + 0.17); } },
+    // 관중의 술렁임: 0(평소) ~ 1(긴 랠리), -1 은 큰 포인트 직전의 숨죽임
+    crowdLevel(k) {
+      const g = this.crowdGain, c = this.ctx;
+      if (!g || !c) return;
+      const v = k < 0 ? 0.004 : 0.012 + 0.05 * MG.clamp(k, 0, 1);
+      try { g.gain.setTargetAtTime(v, c.currentTime, 0.35); } catch (e) { /* noop */ }
+    },
     fault() { this.tone(300, 0.14, 'square', 0.07); this.tone(220, 0.2, 'square', 0.07, null, 0.14); },
     out() { this.tone(520, 0.1, 'square', 0.06, 380); },
     // 필살기: 게이지가 가득 찼을 때, 쓸 때(내 것은 밝게, 상대 것은 낮게), 필살기가 실린 타구
+    award() { [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.11, null, i * 0.07)); },
     gaugeFull() { [784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.1, null, i * 0.05)); },
     special(mine) {
       if (mine) { this.tone(392, 0.4, 'sawtooth', 0.07, 1568); this.tone(1568, 0.3, 'triangle', 0.12, null, 0.3); }

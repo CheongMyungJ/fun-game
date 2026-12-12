@@ -1,7 +1,7 @@
 /* 앱 컨트롤러: 메뉴 화면, 경기 진행 루프, 점수판/콜, 토너먼트, 온라인 방(선수·관전) */
 (function () {
   'use strict';
-  const MG = window.MG, A = MG.Audio, I = MG.Input, Net = MG.Net;
+  const MG = window.MG, A = MG.Audio, I = MG.Input, Net = MG.Net, Meta = MG.Meta;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -32,6 +32,7 @@
     court: 'hard', format: 'short', kind: 'singles', nick: '', trophies: 0,
     pcShot: '',     // PC에서 샷을 치는 손: 'key' 키보드 | 'mouse' 마우스로 밀어서 치기(쓰는 대로 따라간다)
     landing: true,  // 상대 공이 떨어질 자리 표시(AI 대전·토너먼트)
+    vib: true,      // 잘 맞은 타구에 손끝 진동(지원하는 기기만)
     roomLand: 'on', // 내가 방을 만들 때의 방 설정(온라인은 방장이 정한 대로 모두가 따른다)
   };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* 저장소 없음 */ }
@@ -74,7 +75,12 @@
     on: { role: null, slot: -1, room: null, asked: false, left: '' }, // 온라인: 내 역할과 방장이 알려 준 방 상태
     room: null,                                                      // 방장만: 방의 원본 상태
     timers: [], sb: null, serveHints: 0, rallyHints: 0, teamHints: 0, swipeHints: 0, pingT: 0, helpFrom: null,
+    hitStop: 0,                              // 잘 맞은 타구에 경기가 아주 잠깐 멈칫한다(초)
+    lateRun: 0, lateHints: 0, tiredHints: 0, // 타이밍·체력 안내를 몇 번 했는지
+    scouted: false,                          // 이번 경기에서 상대의 버릇을 알려 주었는가
   };
+  const canVib = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  function buzz(ms) { if (canVib && prefs.vib && !app.spectate) try { navigator.vibrate(ms); } catch (e) { /* noop */ } }
 
   function later(fn, ms) { const id = setTimeout(fn, ms); app.timers.push(id); return id; }
   function clearTimers() { app.timers.forEach(clearTimeout); app.timers.length = 0; MG.Hawk.hide(); }
@@ -117,6 +123,8 @@
     $('#btn-sound').innerHTML = prefs.sound ? ICON_ON : ICON_OFF;
     $('#opt-sound').setAttribute('aria-pressed', String(prefs.sound));
     $('#opt-voice').setAttribute('aria-pressed', String(prefs.voice));
+    const v = $('#opt-vib');
+    v.hidden = !canVib; v.setAttribute('aria-pressed', String(prefs.vib !== false));
   }
   function toggleSound() { prefs.sound = !prefs.sound; savePrefs(); syncSound(); if (prefs.sound) A.click(); }
 
@@ -260,12 +268,20 @@
     if (mode === 'ai') {
       // 컴퓨터 선수마다 캐릭터와 난이도를 따로 고른다
       const aiField = (label, charKey, diffKey, outfit) => {
-        const cards = charCards(prefs[charKey], id => { prefs[charKey] = id; savePrefs(); }, { random: true, mini: true, outfit });
+        // 고른 선수의 버릇과(상대라면) 공략법을 한 줄로 보여 준다
+        const scout = el('p', { class: 'scout' });
+        const setScout = id => {
+          const st = MG.STYLES[id];
+          scout.hidden = !st;
+          if (st) scout.textContent = outfit === MG.OUTFITS[1] ? `${st.play} · 공략: ${st.tip}` : st.play;
+        };
+        const cards = charCards(prefs[charKey], id => { prefs[charKey] = id; savePrefs(); setScout(id); }, { random: true, mini: true, outfit });
         painters.push(cards._paint);
+        setScout(prefs[charKey]);
         const lv = segField('난이도', diffKey, MG.DIFFS);
         lv.classList.add('sub');
         const lab = el('span', { class: 'label', text: label });
-        const f = el('div', { class: 'field ai-field' }, [lab, cards, lv]);
+        const f = el('div', { class: 'field ai-field' }, [lab, cards, scout, lv]);
         f._paint = cards._paint; f._label = lab;
         return f;
       };
@@ -336,7 +352,10 @@
     app.cfg = cfg; app.mode = cfg.mode;
     const online = cfg.mode === 'online';
     app.spectate = !!cfg.spectate;
-    app.match = new MG.Match({
+    // 혼자 하는 경기에서는 내 캐릭터가 기록실에서 고른 차림으로 나온다(온라인은 방에서 받은 차림 그대로)
+    if (cfg.mode !== 'attract' && !online && !app.spectate) cfg.chars = cfg.chars.map((c, i) => (i === 0 ? Meta.dress(c) : c));
+    app.match = new (cfg.mode === 'drill' ? MG.Drill : MG.Match)({
+      kind: cfg.drill,
       chars: cfg.chars, ctrl: cfg.ctrl, names: cfg.names, surface: cfg.surface, format: cfg.format,
       firstServer: cfg.firstServer, aiLevel: cfg.aiLevel, online,
       start: cfg.start, oneServe: cfg.oneServe, gauge: cfg.gauge, fixServer: cfg.fixServer, // 스토리의 도전 조건
@@ -345,12 +364,16 @@
     });
     const m = app.match;
     app.paused = false; app.acc = 0; app.slowOn = false;
+    app.hitStop = 0; app.lateRun = 0; app.scouted = cfg.mode === 'drill';
     const playing = cfg.mode !== 'attract';
     const mine = playing && !app.spectate;
+    if (mine) Meta.begin(); else Meta.abort();
     app.view = {
       showAim: mine, showLanding: mine && landOn(), showMe: mine,
-      showNames: playing && (app.spectate || online || m.doubles), spectate: app.spectate,
+      showNames: playing && (app.spectate || online || m.doubles), spectate: app.spectate, tense: 0,
     };
+    $('#rally').hidden = true;
+    A.crowdLevel(0);
     $('#hud').hidden = !playing;
     $('#ping').hidden = !online;
     $('#watch-tag').hidden = !app.spectate;
@@ -466,6 +489,7 @@
   // ───────── 점수판 / 콜 ─────────
   function buildBoard(m) {
     const board = $('#board');
+    if (m.drill) { app.sb = null; MG.DrillUI.board(m, board); return; }
     board.textContent = '';
     app.sb = [];
     const paints = [];
@@ -526,6 +550,13 @@
   const READ = { 0: '러브', 15: '피프틴', 30: '서티', 40: '포티' };
 
   function onServeSetup(m) {
+    if (m.drill) {
+      $('#stake').hidden = true; $('#rally').hidden = true;
+      app.view.tense = 0; A.crowdLevel(0);
+      syncPc();
+      MG.DrillUI.setup(m, isTouch() ? '샷 버튼을' : prefs.pcShot === 'mouse' ? '마우스를' : 'Z 키를');
+      return;
+    }
     updateBoard(m);
     const sc = m.score;
     const st = sc.stakes();
@@ -536,6 +567,11 @@
       stake.className = st.player === 0 ? '' : 'opp';
       stake.hidden = false;
     } else stake.hidden = true;
+    // 세트·매치 포인트: 관중이 숨을 죽이고 심장 소리가 들린다
+    const tense = st ? { match: 1, set: 0.75, break: 0.4 }[st.kind] || 0 : 0;
+    app.view.tense = tense;
+    $('#rally').hidden = true;
+    if (tense >= 0.7 && m.score.serveNum === 1) { A.heart(); A.crowdLevel(-1); } else A.crowdLevel(0);
     if (app.spectate) return;
     const touch = isTouch(), srv = m.srv;
     syncPc();
@@ -549,15 +585,42 @@
     else if (m.doubles && app.teamHints < 4 && (srv === 2 || m.rcv === 2)) {
       app.teamHints++;
       hint(srv === 2 ? '파트너가 서브해요 · 네트 앞을 지켜 주세요' : '이번 서브는 파트너가 받아요', 3500);
-    } else if (swipe && app.swipeHints < 3) {
+    } else if (!app.scouted && scoutText(m)) {
+      app.scouted = true;
+      hint(scoutText(m), 5000);
+    } else if (swipe && app.swipeHints < 4) {
       const n = app.swipeHints++;
-      hint([`${btn} 누른 채 위로 밀면 탑스핀, 아래로 밀면 슬라이스`, '더 길게 밀면 로브와 드롭 · 그대로 떼면 플랫',
-        `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`][n], 5000);
-    } else if (app.rallyHints < 4) {
-      const n = app.rallyHints++;
-      hint(n % 2 === 0 ? `${btn} 꾹 누르면 알아서 자리 잡아요`
-        : `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`, 5000);
+      hint([`${btn} 누르고 있다가, 고리가 발밑 원에 겹치는 순간 떼세요!`, `${btn} 누른 채 위로 밀면 탑스핀, 아래로 밀면 슬라이스`,
+        `누르는 동안 ${touch ? '조이스틱은' : '방향키는'} 조준이에요!`, '더 길게 밀면 로브와 드롭 · 그대로 떼면 플랫'][n], 5000);
+    } else if (app.rallyHints < (swipe ? 2 : 4)) {
+      const n = app.rallyHints++ + (swipe ? 2 : 0);
+      hint([`${btn} 누르고 있다가, 고리가 발밑 원에 겹치는 순간 떼세요!`, '누르는 동안 방향키는 조준이에요!',
+        '일찍 떼면 빠름, 끝까지 누르면 늦음 · 코너를 노릴수록 위험해요', '많이 뛰면 지쳐요 · 상대를 좌우로 뛰게 만드세요'][n], 5000);
     }
+  }
+
+  // 혼자 하는 단식: 상대의 버릇과 공략법(경기마다 한 번 알려 준다)
+  function scoutText(m) {
+    if (m.doubles || (app.mode !== 'ai' && app.mode !== 'tour')) return '';
+    const c = m.players[1].char, st = MG.STYLES[c.sp || c.id];
+    return st ? `${c.name}: ${st.play} · ${st.tip}` : '';
+  }
+
+  // 누르고만 있어서 늦게 맞는 일이 이어지면 타이밍을 다시 알려 준다
+  function timingCoach(e) {
+    if (e.auto) app.lateRun++; else app.lateRun = 0;
+    if (app.lateRun >= 2 && app.lateHints < 4) {
+      app.lateRun = 0; app.lateHints++;
+      hint('계속 누르고 있으면 늦게 맞아요 · 고리가 발밑 원에 겹칠 때 떼세요!', 4200);
+    }
+  }
+
+  function showRally(m) {
+    const r = $('#rally'), n = m.rally;
+    if (n < 6 || m.state !== 'rally') { r.hidden = true; return; }
+    r.textContent = ''; r.append('랠리', el('b', { text: n }));
+    r.classList.toggle('hot', n >= 12);
+    r.hidden = false;
   }
 
   // 받을 수 없는 위너에 붙는 이름
@@ -572,7 +635,9 @@
   }
 
   function onPoint(m, e) {
-    $('#stake').hidden = true;
+    $('#stake').hidden = true; $('#rally').hidden = true;
+    app.view.tense = 0;
+    A.crowdLevel(0);
     hideHint();
     const w = e.winner, hk = e.hk, cls = sideCls(w);
     const R = { out: ['아웃!', '아웃'], net: ['네트!', '네트'], ace: ['에이스!', '에이스'], winner: ['위너!', null], doublefault: ['더블 폴트!', '더블 폴트'] }[e.reason] || ['포인트!', null];
@@ -581,7 +646,8 @@
       if (app.match !== m) return;
       updateBoard(m);
       // 판독이 있었으면 결과와 득점은 판독 화면에 나온다
-      if (!hk) callout(title, `${label(w)} 득점`, cls + (e.clean ? ' gold' : ''), e.clean ? 1250 : 1100);
+      if (!hk) callout(title, (e.rally >= 9 ? `${e.rally}타 랠리 · ` : '') + `${label(w)} 득점`, cls + (e.clean ? ' gold' : ''), e.clean ? 1250 : 1100);
+      if (!app.spectate && w === 0 && (e.clean || e.reason === 'ace')) buzz(30);
       if (hk) { A.verdict(hk.in); A.say(hk.in ? '인' : '아웃', true); }
       if (R[1] && !(hk && e.reason === 'out')) A.say(R[1], !hk);
       if (e.reason === 'out' && !hk) A.out();
@@ -648,11 +714,30 @@
       const e = evs[i];
       app.r.onEvent(e, m);
       if (quiet) { if (e.type === 'matchOver') later(startAttract, 800); continue; }
+      if (m.drill && MG.DrillUI.onEvent(e, m, app.r)) { MG.DrillUI.board(m, $('#board')); continue; }
       switch (e.type) {
-        case 'hit':
+        case 'hit': {
           A.hit(MG.shotBase(e.shot), e.serve ? e.q : e.charge, e.smash);
           if (e.sp) A.spHit();
-          if (e.serve) { hideHint(); if (e.p === 0 && !app.spectate && e.q > 0.85) A.perfect(); }
+          const mineHit = e.p === 0 && !app.spectate;
+          if (e.serve) { hideHint(); if (mineHit && e.q > 0.85) { A.perfect(); buzz(12); } }
+          else {
+            // 타이밍: 퍼펙트는 맑은 소리와 함께 경기가 아주 잠깐 멈칫한다
+            if (e.tq === 1) { if (mineHit) { A.sweet(e.run); buzz(14); } else A.sweetFar(); }
+            else if (mineHit && e.tq >= 2) A.mistime();
+            if (mineHit) { timingCoach(e); if (e.smash) buzz(22); }
+            if (!m.online && ((e.tq === 1 && mineHit) || e.smash || e.sp)) app.hitStop = e.sp ? 0.075 : 0.045;
+          }
+          // 랠리가 길어질수록 관중이 술렁인다
+          if (!(app.view.tense >= 0.7 && m.rally < 3)) A.crowdLevel(MG.clamp((m.rally - 4) / 10, 0, 1));
+          if (m.rally === 9 || m.rally === 15 || m.rally === 21) A.ooh();
+          showRally(m);
+          break;
+        }
+        case 'tired':
+          if (e.p !== 0 || app.spectate) break;
+          A.pant();
+          if (app.tiredHints < 2) { app.tiredHints++; hint('숨이 차요! 지치면 느려지고 샷이 흔들려요 · 덜 뛰면 돌아와요', 4200); }
           break;
         case 'special': onSpecial(m, e); break;
         case 'gaugeFull':
@@ -677,6 +762,7 @@
         case 'point': onPoint(m, e); break;
         case 'matchOver': onMatchOver(m, e.winner); break;
       }
+      if (!app.spectate) Meta.onEvent(e, m);
       // 스토리: 도전 조건을 센다(조건이 결판나면 다음 서브 준비 때 경기를 끝낸다)
       if (app.mode === 'story') MG.Story.onEvent(e, m);
     }
@@ -695,7 +781,9 @@
     const spec = app.spectate, won = w === 0;
     const mode = app.mode;
     $('#hud').hidden = true; $('#touch').hidden = true;
-    if (mode === 'story') { MG.Story.onResult(m, w); return; } // 스토리는 보상까지 따로 보여 준다
+    if (mode === 'drill') { MG.DrillUI.onResult(m); return; }
+    if (mode === 'story') { MG.Story.onResult(m, w); Meta.toast(Meta.finish(m, w, app.cfg)); return; } // 스토리는 보상까지 따로 보여 준다
+    const got = spec ? [] : Meta.finish(m, w, app.cfg);
     const title = $('#result-title');
     title.textContent = spec ? `${m.teamName(w)} 승리!` : (won ? '승리!' : '아쉬운 패배');
     title.classList.toggle('lose', !spec && !won);
@@ -711,7 +799,8 @@
         if (p.team !== t) continue;
         const cv = el('canvas', { width: 84, height: 84 });
         paints.push(() => MG.drawPortrait(cv, p.char, MG.OUTFITS[t], t === w ? 'joy' : 'sad'));
-        faces.append(el('figure', null, [cv, el('figcaption', { text: p.idx === 0 && !spec ? `${m.names[0]}(나)` : m.names[p.idx] })]));
+        const ti = Meta.titleName(app.cfg.titles ? app.cfg.titles[p.idx] : (p.idx === 0 && !spec ? Meta.myTitle() : ''));
+        faces.append(el('figure', null, [cv, el('figcaption', { text: p.idx === 0 && !spec ? `${m.names[0]}(나)` : m.names[p.idx] }), ti ? el('small', { class: 'ttl', text: ti }) : null]));
       }
     }
     requestAnimationFrame(() => paints.forEach(f => f()));
@@ -720,12 +809,12 @@
     [['포인트', 'points'], ['에이스', 'aces'], ['위너', 'winners'], ['더블 폴트', 'dfs'], ['실수', 'errors']].forEach(([name, k]) => {
       tb.append(el('tr', null, [el('td', { text: st[0][k] }), el('td', { text: name }), el('td', { text: st[1][k] })]));
     });
-    $('#result-note').textContent = `가장 긴 랠리 ${m.maxRally}타`;
+    $('#result-note').textContent = `가장 긴 랠리 ${m.maxRally}타` + (spec ? '' : ` · 퍼펙트 ${st[0].perf}번`);
     const again = $('#result-again'), menu = $('#result-menu'), lobby = $('#result-lobby');
     again.disabled = false; again.hidden = false; menu.hidden = false; lobby.hidden = true;
     if (mode === 'tour') {
       again.textContent = '대진표 보기'; menu.hidden = true;
-      if (!app.tourDone) { app.tourDone = true; tourFinishRound(app.tour, won, m); }
+      if (!app.tourDone) { app.tourDone = true; tourFinishRound(app.tour, won, m); if (app.tour.champion === app.tour.me) got.push(...Meta.cup(app.tour.diff)); }
     } else if (mode === 'online') {
       const host = app.on.role === 'host';
       again.textContent = host ? '한 판 더' : '한 판 더 하자!';
@@ -741,6 +830,7 @@
     if (mode !== 'online') $('#result-chat').hidden = true;
     A.jingle(spec || won ? 'match' : 'sad');
     showScreen('s-result');
+    if (got.length) later(() => Meta.toast(got), 1500);
   }
 
   function resultAgain() {
@@ -902,7 +992,7 @@
   // ───────── 온라인 방 ─────────
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
-  const PROTO = 6;
+  const PROTO = 7;
   const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-land', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {
@@ -979,9 +1069,10 @@
             continue;
           }
         } else {
-          const ch = MG.charById(okChar(sl.char)), cv = el('canvas', { width: 44, height: 44 });
+          const ch = Meta.dress(MG.charById(okChar(sl.char)), sl.kind === 'human' ? Meta.parseWear(sl.w) : null), cv = el('canvas', { width: 44, height: 44 });
           paints.push(() => MG.drawPortrait(cv, ch, MG.OUTFITS[rel]));
           const tags = [];
+          if (sl.kind === 'human' && Meta.titleName(sl.ti)) tags.push(Meta.titleName(sl.ti));
           if (mine) tags.push('나');
           if (sl.host) tags.push('방장');
           if (sl.kind === 'ai') tags.push(MG.DIFFS[sl.d] ? `컴퓨터 ${MG.DIFFS[sl.d].name}` : '컴퓨터');
@@ -1053,7 +1144,7 @@
       ai: [prefs.diff, prefs.diff, prefs.diff, prefs.diff], // 자리마다, 비었을 때 들어올 컴퓨터의 난이도
       land: prefs.roomLand !== 'off',
       phase: 'lobby', first: 0, slots: null, gone: false,
-      mem: { host: { id: 'host', char: netChar(), nick: myNick(), seat: 0, ok: true, again: false } },
+      mem: { host: { id: 'host', char: netChar(), nick: myNick(), w: Meta.wearStr(), ti: Meta.myTitle(), seat: 0, ok: true, again: false } },
     };
     chatReset();
     openLobby('host');
@@ -1066,19 +1157,19 @@
   }
 
   // 방에 들어온 기기 하나. 인사(hello)를 받기 전에는 아직 방 식구로 치지 않는다(ok=false)
-  const newMember = id => ({ id, char: MG.CHARS[0].id, nick: '', seat: -1, ok: false, again: false });
+  const newMember = id => ({ id, char: MG.CHARS[0].id, nick: '', w: '', ti: '', seat: -1, ok: false, again: false });
 
   function seatMember(R, c) {
     for (const id in R.mem) { const x = R.mem[id]; if (x.ok && x.seat === c) return x; }
     return null;
   }
-  const pub = s => ({ kind: s.kind, char: s.char, nick: s.nick, host: s.id === 'host', d: s.kind === 'ai' ? s.d : undefined });
+  const pub = s => ({ kind: s.kind, char: s.char, nick: s.nick, w: s.w || undefined, ti: s.ti || undefined, host: s.id === 'host', d: s.kind === 'ai' ? s.d : undefined });
 
   function roomMsgFor(id) {
     const R = app.room, n = R.doubles ? 4 : 2, slots = [];
     for (let c = 0; c < n; c++) {
       if (R.phase !== 'lobby' && R.slots) slots.push(pub(R.slots[c]));
-      else { const x = seatMember(R, c); slots.push(x ? { kind: 'human', char: x.char, nick: x.nick, host: x.id === 'host' } : { kind: 'open', d: R.ai[c] }); }
+      else { const x = seatMember(R, c); slots.push(x ? { kind: 'human', char: x.char, nick: x.nick, w: x.w || undefined, ti: x.ti || undefined, host: x.id === 'host' } : { kind: 'open', d: R.ai[c] }); }
     }
     let w = 0;
     for (const k in R.mem) if (R.mem[k].ok && R.mem[k].seat < 0) w++;
@@ -1127,7 +1218,7 @@
     const n = R.doubles ? 4 : 2, slots = [], used = new Set();
     for (let c = 0; c < n; c++) {
       const x = seatMember(R, c);
-      if (x) { slots[c] = { kind: 'human', char: x.char, nick: x.nick, id: x.id }; used.add(x.char); }
+      if (x) { slots[c] = { kind: 'human', char: x.char, nick: x.nick, w: x.w, ti: x.ti, id: x.id }; used.add(x.char); }
     }
     const pool = shuffle(MG.CHARS.filter(c => !used.has(c.id)));
     for (let c = 0; c < n; c++) {
@@ -1201,6 +1292,7 @@
           return;
         }
         x.ok = true; x.char = okChar(m.char); x.nick = cleanNick(m.nick); x.seat = -1;
+        x.w = Meta.okWear(m.w); x.ti = Meta.okTitle(m.ti);
         let why = '';
         if (!m.watch) {
           if (R.phase !== 'lobby') why = 'late';
@@ -1289,7 +1381,7 @@
     wireNet();
     Net.onOpen = () => {
       $('#lobby-text').textContent = '방을 찾았어요!';
-      Net.send({ t: 'hello', v: PROTO, char: netChar(), nick: myNick(), watch: !!watch });
+      Net.send({ t: 'hello', v: PROTO, char: netChar(), nick: myNick(), w: Meta.wearStr(), ti: Meta.myTitle(), watch: !!watch });
     };
     Net.join(code);
   }
@@ -1323,11 +1415,12 @@
     if (!Array.isArray(msg.slots) || msg.slots.length < n) return;
     const you = Number.isInteger(msg.you) && msg.you >= 0 && msg.you < n ? msg.you : -1;
     const vslot = you >= 0 ? you : 0;
-    const chars = [], ctrl = [], names = [], humanRemote = [], aiLevel = [];
+    const chars = [], ctrl = [], names = [], humanRemote = [], aiLevel = [], titles = [];
     for (let i = 0; i < n; i++) {
       const s = msg.slots[i ^ vslot] || {};
-      const ch = MG.charById(okChar(s.char));
+      const ch = Meta.dress(MG.charById(okChar(s.char)), s.kind === 'human' ? Meta.parseWear(s.w) : null);
       chars[i] = ch;
+      titles[i] = s.kind === 'human' ? Meta.okTitle(s.ti) : '';
       names[i] = cleanNick(s.nick) || ch.name;
       if (you >= 0 && i === 0) ctrl[i] = 'human';
       else if (host && s.kind === 'ai') ctrl[i] = 'ai';
@@ -1337,7 +1430,7 @@
     }
     app.on.left = ''; app.on.asked = false;
     startMatch({
-      mode: 'online', spectate: you < 0, chars, ctrl, names, humanRemote, aiLevel,
+      mode: 'online', spectate: you < 0, chars, ctrl, names, humanRemote, aiLevel, titles,
       surface: MG.SURFACES[msg.court] ? msg.court : 'hard', format: MG.FORMATS[msg.format] ? msg.format : 'short',
       firstServer: (msg.first ? 1 : 0) ^ (vslot & 1), host, vslot, landing: msg.land !== false,
       send: host ? (m => Net.broadcast(m)) : (you >= 0 ? (m => Net.send(m)) : null),
@@ -1577,11 +1670,13 @@
   function quitMatch() {
     A.click();
     if (app.mode === 'story') { MG.Story.quit(); return; }
+    if (app.mode === 'drill') { Meta.abort(); leaveMatchView(); MG.DrillUI.open(); return; }
     goTitle();
   }
 
   // 경기 화면의 것들을 치운다(스토리의 메뉴 화면으로 돌아갈 때)
   function endMatchUi() {
+    Meta.abort();
     clearTimers(); hideModals();
     A.stopVoice();
     I.setActive(false);
@@ -1607,7 +1702,7 @@
       // 받을 수 없는 위너가 떨어지는 순간에는 경기 시간이 느리게 흐른다
       const slow = m.slowAmt() > 0;
       if (slow !== app.slowOn) { app.slowOn = slow; if (slow && app.mode !== 'attract') A.slowIn(); }
-      app.acc += dt * m.timeScale();
+      if (app.hitStop > 0) app.hitStop -= dt; else app.acc += dt * m.timeScale();
       let stepped = false;
       while (app.acc >= MG.C.DT) {
         m.step(MG.C.DT, inp);
@@ -1642,6 +1737,8 @@
       oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'), spBtn: $('#sp-btn'),
     });
     MG.Story.init({ $, $$, el, A, app, showScreen, showMsg, startMatch, startAttract, goTitle, later, endMatchUi });
+    Meta.init({ $, $$, el, A, showScreen, myLook: () => MG.charById(mineId()), myName: () => myNick() || MG.charById(mineId()).name });
+    MG.DrillUI.init({ $, el, A, showScreen, startMatch, later, hint, callout, toAttract: leaveMatchView, myLook: () => MG.charById(mineId()) });
     syncPc(); syncLand();
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
@@ -1702,6 +1799,8 @@
       if (go === 'online') showScreen('s-online');
       else if (go === 'story') MG.Story.open();
       else if (go === 'help') openHelp('title');
+      else if (go === 'meta') Meta.open();
+      else if (go === 'drill') MG.DrillUI.open();
       else openSetup(go);
     }));
     $$('[data-back]').forEach(b => b.addEventListener('click', () => {
@@ -1715,6 +1814,7 @@
     $('#opt-sound').addEventListener('click', toggleSound);
     $('#btn-sound').addEventListener('click', toggleSound);
     $('#opt-voice').addEventListener('click', () => { prefs.voice = !prefs.voice; savePrefs(); syncSound(); A.click(); });
+    $('#opt-vib').addEventListener('click', () => { prefs.vib = prefs.vib === false; savePrefs(); syncSound(); A.click(); buzz(20); });
     $('#btn-pause').addEventListener('click', () => { A.click(); openPause(); });
     $('#opt-land').addEventListener('click', () => setLand(!prefs.landing));
     $$('#pause-land [data-land]').forEach(b => b.addEventListener('click', () => setLand(b.dataset.land === 'on')));
