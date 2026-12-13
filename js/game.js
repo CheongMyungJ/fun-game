@@ -121,8 +121,8 @@
         if (o.humanRemote && o.humanRemote[p.idx]) p.remoteHuman = true;
         if (o.gauge && o.gauge[p.idx] != null && p.sp) p.gauge = clamp(o.gauge[p.idx], 0, 1);
       }
-      this.gaugeOn = !this.online && this.players.some(p => p.sp); // 필살기는 혼자 하는 경기에서만
-      if (this.online) for (const p of this.players) p.sp = null;
+      // 필살기: 캐릭터에 필살기가 있을 때만(온라인은 방 설정이 켜져 있을 때만 필살기를 실어 보낸다)
+      this.gaugeOn = this.players.some(p => p.sp);
       this.oneServe = o.oneServe || null;
       this.fixServer = o.fixServer != null && !this.doubles ? o.fixServer : null; // 서브 연습: 늘 같은 쪽이 서브한다
       if (this.fixServer != null) this.score.gameServer = this.fixServer;
@@ -149,6 +149,8 @@
       if (!p || p.ctrl !== 'remote') return;
       p.ctrl = 'ai'; p.remoteHuman = false;
       p.charging = false; p.charge = 0;
+      if (p.buff) this.endBuff(p); // 강화 중이었으면 풀고 이어받는다(빨라진 발이 그대로 남지 않게)
+      p.spArmed = false;
       this.makeAI(p, level);
     }
 
@@ -190,7 +192,8 @@
         if (p.swingT >= 0) { p.swingT += dt; if (p.swingT > 0.42) p.swingT = -1; }
         if (p.recover > 0) p.recover -= dt;
         if (p.emoteT > 0) { p.emoteT -= dt; if (p.emoteT <= 0) p.emote = null; }
-        if (p.buff && this.state === 'rally') { p.buff.t -= dt; if (p.buff.t <= 0) this.endBuff(p); }
+        // 다른 기기의 선수는 그쪽에서 알려 주는 대로 따라간다(netSp)
+        if (p.buff && this.state === 'rally' && p.ctrl !== 'remote') { p.buff.t -= dt; if (p.buff.t <= 0) this.endBuff(p); }
       }
 
       const st = this.state;
@@ -245,7 +248,10 @@
           let a = null;
           for (const p of this.players) {
             if (p.ctrl === 'remote') continue;
-            (a || (a = [])).push([p.idx ^ this.vslot, r3(F * p.x), r3(F * p.y), r3(F * p.vx), r3(F * p.vy), p.charging ? r3(p.charge) : -1, r3(p.sta)]);
+            const e = [p.idx ^ this.vslot, r3(F * p.x), r3(F * p.y), r3(F * p.vx), r3(F * p.vy), p.charging ? r3(p.charge) : -1, r3(p.sta)];
+            // 필살기: 게이지, 상태(1 걸어 둠, 2 강화 중), 강화가 남은 시간
+            if (p.sp) e.push(r3(p.gauge), p.buff ? 2 : p.spArmed ? 1 : 0, p.buff ? r3(p.buff.t) : 0);
+            (a || (a = [])).push(e);
           }
           if (a) this.send({ t: 'ps', a });
         }
@@ -653,7 +659,7 @@
 
     // ───────── 필살기 ─────────
     addGauge(p, v, hit) {
-      if (!this.gaugeOn || !p.sp || p.gauge >= 1) return;
+      if (!this.gaugeOn || !p.sp || p.gauge >= 1 || p.ctrl === 'remote') return; // 게이지는 그 선수를 움직이는 기기가 센다
       if (hit) { v = Math.min(v, G_CAP - p.gPt); if (v <= 0) return; p.gPt += v; }
       p.gauge = Math.min(1, p.gauge + v * p.mod.gauge);
       if (p.gauge >= 1) this.emit('gaugeFull', { p: p.idx });
@@ -668,15 +674,33 @@
       if (S.kind === 'buff') {
         if (p.buff) return false;
         p.gauge = 0;
-        p.buff = { id: S.key, t: S.dur, dur: S.dur };
-        if (S.key === 'dash') p.speedMul *= 1.45;
-        else if (S.key === 'wall') p.reachMul = 1.3;
+        this.startBuff(p, S);
       } else {
         if (p.spArmed) return false;
         p.spArmed = true;
       }
       this.emit('special', { p: p.idx, id: S.key, kind: S.kind });
       return true;
+    }
+
+    startBuff(p, S) {
+      p.buff = { id: S.key, t: S.dur, dur: S.dur };
+      if (S.key === 'dash') p.speedMul *= 1.45;
+      else if (S.key === 'wall') p.reachMul = 1.3;
+    }
+
+    // 온라인: 다른 기기가 움직이는 선수의 필살기 상태를 그대로 따라간다(g 게이지, st 1 걸어 둠·2 강화 중, t 강화가 남은 시간)
+    netSp(p, g, st, t) {
+      const S = MG.SPECIALS[p.sp];
+      p.gauge = clamp(g, 0, 1);
+      if (S.kind === 'buff') {
+        if (st === 2) {
+          if (!p.buff) { this.startBuff(p, S); this.emit('special', { p: p.idx, id: S.key, kind: S.kind }); }
+          if (Number.isFinite(t)) p.buff.t = clamp(t, 0, S.dur);
+        } else if (p.buff) this.endBuff(p);
+      } else if (st === 1) {
+        if (!p.spArmed) { p.spArmed = true; this.emit('special', { p: p.idx, id: S.key, kind: S.kind }); }
+      } else p.spArmed = false;
     }
 
     endBuff(p) {
@@ -1088,6 +1112,7 @@
             rp.charging = e[5] >= 0;
             rp.charge = e[5] >= 0 ? e[5] : 0;
             if (Number.isFinite(e[6])) rp.sta = clamp(e[6], 0, 1);
+            if (this.gaugeOn && rp.sp && Number.isFinite(e[7])) this.netSp(rp, e[7], e[8], e[9]);
           }
           return true;
         }
@@ -1111,12 +1136,21 @@
             if (m.sv) { if (i !== this.srv || this.state === 'rally' || this.state === 'intro') return false; }
             else if (this.state !== 'rally' || (m.r | 0) !== this.rally + 1 || this.ball.lastTeam === rp.team) return false;
           }
+          // 필살기가 실린 타구는 그 선수의 필살기일 때만 받아들인다(전용 타구는 필살기로만 칠 수 있다)
+          const meta = m.m || { kind: 'fh' };
+          const spShot = MG.SHOTS[m.sh] && MG.SHOTS[m.sh].base ? m.sh : null;
+          const S = meta.sp && this.gaugeOn && rp.sp === meta.sp ? MG.SPECIALS[rp.sp] : null;
+          if (meta.sp ? (!S || S.kind !== 'shot' || m.sv || (S.shot || null) !== spShot) : !!spShot) return false;
           if (m.sv && this.state !== 'serve' && this.state !== 'toss' && this.state !== 'rally') this.setupServe();
           if (m.sv && !this.authority) this.score.serveNum = m.sn;
+          if (S) {
+            if (!rp.spArmed) this.emit('special', { p: rp.idx, id: S.key, kind: S.kind }); // 걸자마자 쳐서, 걸었다는 소식이 아직 안 왔다
+            rp.spArmed = false; rp.gauge = 0;
+          }
           this.rally = Math.max(0, (m.r | 0) - 1);
           this.applyHit(i,
             { x: F * a[0], y: F * a[1], z: a[2], vx: F * a[3], vy: F * a[4], vz: a[5], spinA: m.sa, shot: m.sh, isServe: !!m.sv, boxSign: F * m.bs },
-            m.m || { kind: 'fh' }, true);
+            meta, true);
           return true;
         }
         case 'whiff': {

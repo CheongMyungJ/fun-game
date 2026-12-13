@@ -211,7 +211,7 @@ h2, h3 { text-wrap: balance; font-weight: 400; }
   border: var(--line) solid var(--ink); border-radius: 18px; box-shadow: var(--drop);
   -webkit-user-select: text; user-select: text;
 }
-#s-lobby .panel.center { gap: 10px; padding: 18px 18px 16px; }
+#s-lobby .panel.center { gap: 10px; padding: 18px 18px 16px; width: min(470px, 100%); }
 .code-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
 .code-row .code { font-size: clamp(30px, 9vw, 44px); padding: 6px 10px 8px 18px; }
 .share { display: flex; flex-direction: column; gap: 8px; }
@@ -232,7 +232,7 @@ h2, h3 { text-wrap: balance; font-weight: 400; }
 .seat .q { width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-family: var(--font-display); font-size: 24px; color: var(--lilac); }
 .seat .who { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .seat .who b { font-weight: 400; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seat .who small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat .who small { font-size: 12px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; }
 .seat:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
 /* 빈 자리 옆에는 그 자리를 채울 컴퓨터의 난이도가 붙는다(방장은 눌러서 바꾼다) */
 .seat-wrap { display: flex; align-items: stretch; gap: 4px; }
@@ -360,6 +360,7 @@ kbd {
 #rally.hot { background: var(--berry); }
 #rally.hot b { color: #fff; }
 .scout { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.detail + .scout { margin-top: 6px; }
 #hud-btns { position: absolute; right: 10px; top: 10px; display: flex; align-items: center; gap: 8px; pointer-events: auto; }
 #hud-btns .tags, #hud-btns .btns { display: flex; align-items: center; gap: 8px; }
 .icon-btn {
@@ -552,7 +553,37 @@ kbd {
 #pause-land .seg button { font-size: 16px; min-height: 48px; }
 #pause-land .seg button:disabled { opacity: .55; cursor: default; }
 .rule-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
-#lobby-land { min-height: 34px; }
+#lobby-land, #lobby-sp { min-height: 34px; }
+.rule-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; }
+.rule-chips:not(:has(> :not([hidden]))) { display: none; }
+/* 필살기를 쓰는 방: 내 필살기 고르기 */
+.skill-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 3px 12px 3px 9px;
+  border: var(--line) solid var(--ink); border-radius: 999px; background: var(--butter); box-shadow: 0 3px 0 var(--ink); font-size: 14px;
+}
+.skill-btn i { width: 15px; height: 15px; flex: none; border-radius: 50%; border: 2.5px solid var(--ink); }
+.skill-btn::after { content: ""; width: 6px; height: 6px; margin-left: 1px; border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: rotate(-45deg); }
+.skill-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.skill-btn:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.skill-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.skill-item {
+  display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: 2px 8px; text-align: left; padding: 6px 10px 7px;
+  border: var(--line) solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink);
+}
+.skill-item i { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--c); }
+.skill-item b { font-weight: 400; font-size: 16px; }
+.skill-item small { grid-column: 1 / -1; font-size: 12px; line-height: 1.3; color: var(--muted); word-break: keep-all; }
+.skill-item[aria-pressed="true"] { background: #FFFCE0; box-shadow: 0 4px 0 var(--ink); }
+.skill-item:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.bal { margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink); background: var(--paper-2); border-radius: 12px; padding: 3px 12px; word-break: keep-all; }
+/* 낮은 세로 화면: 능력치 맞춤 안내가 나오면 도움말 한 줄은 접어서 경기 시작 버튼까지 한 화면에 담는다 */
+@media (max-height: 700px) and (max-width: 640px) {
+  #s-lobby .roster.with-bal ~ .lead { display: none; }
+  #s-lobby .panel.center { gap: 8px; padding: 14px 14px 14px; }
+  #s-lobby .panel h2 { font-size: 24px; }
+  #s-lobby .roster.with-bal ~ .row-btns { gap: 6px; flex-wrap: nowrap; }
+  #s-lobby .roster.with-bal ~ .row-btns .btn { padding-left: 14px; padding-right: 14px; white-space: nowrap; }
+}
 .shotlist.swipe li { grid-template-columns: 18px 5em 1fr; }
 
 /* ───────── 좁은 화면 ───────── */
@@ -627,13 +658,23 @@ kbd {
   /* 자리가 보이면 안내 글은 왼쪽 칸, 버튼은 오른쪽 칸 맨 아래에 둬서 한 줄을 아낀다 */
   #s-lobby .roster:not([hidden]) ~ .lead { grid-column: 1; grid-row: 5; }
   #s-lobby .roster:not([hidden]) ~ .row-btns { grid-column: 2; grid-row: 5; gap: 8px; }
+  /* 능력치 맞춤 안내는 오른쪽 칸, 선수 자리 바로 아래에 */
+  #s-lobby .roster:not([hidden]) ~ .bal { grid-column: 2; grid-row: 3; font-size: 12px; padding: 3px 10px; }
   #s-lobby .roster:not([hidden]) ~ .note { grid-row: 1; z-index: 1; }
   #s-lobby .pill { font-size: 13px; padding: 3px 12px; }
   #s-lobby .panel.center > .code-row, #s-lobby .panel.center > .watch-row, #s-lobby .rule-row > .pill { grid-column: 1; }
   #s-lobby .panel.center > .roster { grid-column: 2; grid-row: 2 / span 2; min-width: 0; }
+  #s-lobby .panel.center > .roster.with-bal { grid-row: 2; }
   /* 방 설정 토글은 오른쪽 칸, 선수 자리 아래에 둔다 */
   #s-lobby .rule-row { display: contents; }
-  #s-lobby .rule-row > .chip { grid-column: 2; grid-row: 4; }
+  #s-lobby .rule-row > .rule-chips { grid-column: 2; grid-row: 4; }
+  #s-lobby .skill-btn, #s-lobby .rule-chips .chip { min-height: 30px; font-size: 13px; }
+  #m-skill .panel { width: min(680px, 100%); padding: 10px 16px 12px; gap: 6px; }
+  #m-skill .lead { font-size: 13px; }
+  #m-skill .skill-list { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #m-skill .skill-item { padding: 4px 8px 5px; }
+  #m-skill .skill-item b { font-size: 14px; }
+  #m-skill .skill-item small { font-size: 11px; }
   #s-lobby .panel h2 { font-size: 22px; }
   #s-lobby .lead { font-size: 14px; }
   #s-lobby .code-row .code { font-size: 38px; }
@@ -892,6 +933,7 @@ kbd {
   .pm { width: 38px; height: 38px; }
   /* 목표와 상대 게이지는 관중석 위(오른쪽 버튼 아래)에 작게: 코트를 가리지 않는다 */
   #st-hud { top: 56px; right: 8px; gap: 3px; }
+  #hud.net #st-hud { top: 84px; } /* 온라인: 버튼 아래에 연결 상태가 있어서 그 밑으로 */
   #goal { font-size: 12px; padding: 0 9px 1px; border-radius: 10px; box-shadow: 0 2px 0 var(--ink); }
   #goal b { font-size: 14px; margin-left: 5px; }
   #goal small { display: inline; margin-left: 5px; font-size: 11px; }

@@ -141,6 +141,26 @@
     return MG.CHARS.find(c => c.id === id) || MG.CHARS[0];
   };
 
+  /* 온라인 능력치 맞춤: 스토리에서 키운 캐릭터가 끼면, 모든 선수의 능력치 합계를 가장 높은 선수에 맞춰 올린다.
+     모자란 만큼을 세 능력치에 고르게 더하되, 한 능력치가 그 방에서 가장 높은 능력치(적어도 5)를 넘지는 않는다.
+     list: [[스피드, 파워, 컨트롤], ...] → 같은 꼴의 새 배열 */
+  MG.levelStats = function (list) {
+    const sum = a => a[0] + a[1] + a[2];
+    let top = 0, cap = 5;
+    for (const a of list) { top = Math.max(top, sum(a)); cap = Math.max(cap, a[0], a[1], a[2]); }
+    return list.map(a => {
+      const o = a.slice(0, 3);
+      let need = top - sum(o);
+      for (let n = 0; n < 3 && need > 1e-6; n++) {
+        const open = [0, 1, 2].filter(i => o[i] < cap - 1e-9);
+        if (!open.length) break;
+        const each = need / open.length;
+        for (const i of open) { const d = Math.min(each, cap - o[i]); o[i] += d; need -= d; }
+      }
+      return o.map(v => Math.round(v * 100) / 100);
+    });
+  };
+
   MG.OUTFITS = ['#FF6B8B', '#4DA6FF']; // 0: 우리 팀, 1: 상대 팀
   MG.INK = '#3B2A4A';
 

@@ -150,9 +150,14 @@
         </div>
         <div class="rule-row">
           <p id="lobby-info" class="pill" hidden></p>
-          <button type="button" class="chip" id="lobby-land" aria-pressed="true" hidden>낙하지점 표시</button>
+          <div class="rule-chips">
+            <button type="button" class="chip" id="lobby-land" aria-pressed="true" hidden>낙하지점 표시</button>
+            <button type="button" class="chip" id="lobby-sp" aria-pressed="false" hidden>필살기</button>
+            <button type="button" class="skill-btn" id="lobby-skill" hidden></button>
+          </div>
         </div>
         <div id="lobby-roster" class="roster" hidden></div>
+        <p id="lobby-bal" class="bal" hidden></p>
         <div id="lobby-watch" class="watch-row" hidden>
           <span id="lobby-watchers"></span>
           <button type="button" class="btn small" id="lobby-sit">관전석으로</button>
@@ -414,7 +419,7 @@
         <h3>스토리와 필살기</h3>
         <p><b>스토리</b>에서는 동물과 털색, 이름을 골라 내 캐릭터를 만들고, 여덟 장(40경기)의 이야기를 따라 동네 코트에서 몽글 챔피언십 결승까지 올라갑니다. 경기를 치르면 경험치와 코인을 받아요. 레벨이 오를 때마다 받는 <b>능력치 포인트</b>를 스피드·파워·컨트롤에 나눠 주고(언제든 다시 나눌 수 있어요), 코인으로 <b>장비</b>를 삽니다. 져도 위로 경험치를 받고 바로 다시 도전할 수 있어요.</p>
         <p>각 장의 마지막에는 <b>보스</b>가 기다립니다. 보스를 이기면 그 보스의 <b>필살기</b>를 배우고, 배운 것 가운데 하나를 골라 장착해요. 랠리를 주고받고 포인트가 끝날 때마다 게이지가 차고, 가득 차면 <b>필살기 버튼</b>(PC는 <kbd>F</kbd> 키나 <b>마우스 오른쪽 버튼</b>)으로 씁니다. 타구에 실리는 필살기는 누른 다음에 치는 공에 실리고, 몸에 거는 필살기는 누르자마자 몇 초 동안 이어져요. 보스의 게이지는 화면 오른쪽 위에 보입니다.</p>
-        <p>키운 캐릭터는 <b>AI 대전과 토너먼트</b>에서도 그대로 쓸 수 있어요(캐릭터 고르는 곳 맨 앞). <b>온라인</b>에서는 공평하도록 모습만 쓰고, 능력치는 그 동물의 기본값이며 필살기는 나오지 않습니다. 진행은 이 기기에 저장되고, 저장 칸은 세 개예요.</p>
+        <p>키운 캐릭터는 <b>AI 대전과 토너먼트</b>에서도 그대로 쓸 수 있어요(캐릭터 고르는 곳 맨 앞). <b>온라인</b>에도 키운 능력치 그대로 나갈 수 있어요(아래 '온라인과 관전' 참고). 진행은 이 기기에 저장되고, 저장 칸은 세 개예요.</p>
 
         <h3>스토리 시즌 2: 별빛 투어</h3>
         <p>스토리 1장을 끝내면 진행 화면 맨 위에 <b>시즌 2 · 별빛 투어</b>가 열립니다. 배를 타고 다섯 섬을 돌며 섬마다 3주를 보내요. 한 주는 <b>평일 일정 세 번</b>과 <b>주말 경기</b>로 이루어집니다. 평일에는 <b>훈련장</b>(미니게임으로 체력·서브·집중·기술을 기르기), <b>숙소</b>(쉬어서 컨디션 올리기), <b>광장</b>(친구와 어울리기) 가운데 고르고, 주말 경기를 이기면 다음 주로 넘어갑니다. 3주차의 섬 챔피언을 이기면 다음 섬으로 떠나요.</p>
@@ -429,6 +434,8 @@
 
         <h3>온라인과 관전</h3>
         <p>방을 만든 사람이 단식·복식을 정하고, 친구들은 방 코드로 들어와 <b>대기실</b>에서 빈 자리를 눌러 팀을 고릅니다. 빈 자리는 컴퓨터가 채우고, <b>자리마다 컴퓨터 난이도</b>를 방장이 대기실에서 눌러 바꿀 수 있어요. <b>관전하기</b>로 들어오면 경기를 구경만 하고, 경기 도중에도 들어올 수 있어요. 방을 만든 사람이 나가면 방이 닫힙니다.</p>
+        <p>스토리에서 <b>키운 캐릭터</b>로 들어가면 키운 능력치(장비가 올려 주는 능력치 포함) 그대로 뜁니다. 대신 공평하도록 <b>능력치 맞춤</b>이 걸려서, 그 방의 모든 선수(컴퓨터도)의 능력치 합계가 가장 높은 선수에 맞춰 함께 올라가요. 모자란 만큼을 스피드·파워·컨트롤에 고르게 더하기 때문에 캐릭터마다의 개성은 남습니다. 장비와 투어 능력의 특수 효과는 온라인에서 쓰지 않아요.</p>
+        <p>방장이 방 설정에서 <b>필살기</b>를 켜면 필살기를 쓰는 방이 됩니다. 대기실의 <b>내 필살기</b> 버튼으로 여덟 가지 가운데 하나를 고르고(스토리를 하지 않았어도 모두 고를 수 있어요), 경기에서 게이지가 가득 차면 <kbd>F</kbd> 키·마우스 오른쪽 버튼·필살기 버튼으로 씁니다. 빈 자리를 채운 컴퓨터는 그 동물의 필살기를 써요.</p>
         <p>방 안에서는 선수와 관전자 모두 <b>채팅</b>을 할 수 있어요. 말풍선 버튼이나 <kbd>Enter</kbd>로 창을 열고, 경기 중에는 "나이스!" 같은 빠른 말을 한 번 눌러 보낼 수 있습니다.</p>
       </div>
     </div>
@@ -441,6 +448,15 @@
         <h2 id="m-st-title"></h2>
       </header>
       <div class="panel-body" id="m-st-body"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="m-skill" hidden>
+    <div class="panel narrow center">
+      <h2>내 필살기</h2>
+      <p class="lead">랠리를 하면 게이지가 차요. 가득 차면 한 번 쓸 수 있어요.</p>
+      <div id="skill-list" class="skill-list"></div>
+      <button type="button" class="btn ghost" id="skill-close">닫기</button>
     </div>
   </div>
 

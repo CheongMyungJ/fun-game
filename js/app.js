@@ -34,6 +34,8 @@
     landing: true,  // 상대 공이 떨어질 자리 표시(AI 대전·토너먼트)
     vib: true,      // 잘 맞은 타구에 손끝 진동(지원하는 기기만)
     roomLand: 'on', // 내가 방을 만들 때의 방 설정(온라인은 방장이 정한 대로 모두가 따른다)
+    roomSp: 'off',  // 방 설정: 필살기를 쓰는 방인가
+    netSp: '',      // 필살기를 쓰는 방에서 내가 고른 필살기
   };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* 저장소 없음 */ }
   if (!MG.KINDS[prefs.kind]) prefs.kind = 'singles';
@@ -46,6 +48,7 @@
   delete prefs.ctrl;
   prefs.landing = prefs.landing !== false;
   if (prefs.roomLand !== 'off') prefs.roomLand = 'on';
+  if (prefs.roomSp !== 'on') prefs.roomSp = 'off';
   function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* noop */ } }
 
   // 닉네임은 화면에 그대로 찍히므로 길이와 글자를 제한한다
@@ -59,13 +62,44 @@
     if (c && MG.CHARS.some(x => x.id === c[1]) && +c[2] < MG.FURS.length) return 'c:' + c[1] + ':' + (+c[2]);
     return MG.CHARS[0].id;
   };
-  // 스토리에서 키운 내 캐릭터('me'): AI 대전·토너먼트에서는 키운 그대로, 온라인에서는 모습만 쓴다
+  // 스토리에서 키운 내 캐릭터('me'): AI 대전·토너먼트에서는 키운 그대로, 온라인에서는 모습과 능력치를 가져간다(netGrown)
   const hasMe = () => !!MG.Story.myChar();
   const mineId = () => (prefs.char === 'me' ? (hasMe() ? 'me' : MG.CHARS[0].id) : okChar(prefs.char));
   const netChar = () => (prefs.char === 'me' ? (MG.Story.lookId() || MG.CHARS[0].id) : okChar(prefs.char));
   const okDiff = k => (MG.DIFFS[k] ? k : 'normal');
   const diffLevel = k => MG.DIFFS[okDiff(k)].level;
   const myNick = () => cleanNick(prefs.nick) || (prefs.char === 'me' && hasMe() ? cleanNick(MG.Story.myChar().name) : '');
+
+  /* 온라인에 들고 가는 것. 키운 캐릭터를 고르면 모습에 더해 능력치(장비가 올려 주는 몫까지), 레벨, 장비의 색을 보낸다.
+     장비·투어의 특수 효과(체력, 타이밍 등)는 서로 맞출 수 없어서 온라인에서는 쓰지 않는다.
+     남이 보낸 값은 모두 여기 있는 ok* 로 걸러서 쓴다. */
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const ST_LO = 1, ST_HI = 6.2; // 능력치 하나가 가질 수 있는 범위(가장 좋은 장비를 다 낀 만렙이 6.0)
+  const okStats = a => (Array.isArray(a) && a.length >= 3 && a.slice(0, 3).every(fin)
+    ? a.slice(0, 3).map(v => Math.round(MG.clamp(v, ST_LO, ST_HI) * 100) / 100) : null);
+  const okHex = v => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : '');
+  const okGear = a => (Array.isArray(a) && a.length >= 3 && a.slice(0, 3).some(okHex) ? a.slice(0, 3).map(okHex) : null);
+  const okLv = v => (Number.isInteger(v) && v >= 1 && v <= 99 ? v : 0);
+  const okSp = id => (own(MG.SPECIALS, id) ? id : '');
+  const baseStats = id => { const c = MG.charById(okChar(id)); return [c.spd, c.pow, c.ctl]; };
+  const statSum = a => a[0] + a[1] + a[2];
+  // 그 동물이 원래 쓰는 필살기(스토리의 보스들이 쓰는 것)
+  const sigSp = id => { const c = MG.charById(okChar(id)), b = MG.STORY.BOSS[c.sp || c.id]; return (b && okSp(b.sp)) || 'focus'; };
+  function netGrown() {
+    if (prefs.char !== 'me' || !hasMe()) return null;
+    const c = MG.Story.myChar();
+    return { st: okStats([c.spd, c.pow, c.ctl]), lv: okLv(c.lv), eq: okGear([c.racket, c.shoe, c.band]) };
+  }
+  // 방장이 알려 준 자리 정보 → 대기실에 그리고 경기에 내보낼 캐릭터(맞춘 능력치, 장비의 색, 꾸미기, 필살기를 쓰는 방이면 필살기)
+  function slotChar(s, skill) {
+    const ch = Object.assign({}, MG.charById(okChar(s.char)), { special: skill ? okSp(s.sp) || null : null });
+    const st = okStats(s.st), eq = s.kind === 'human' ? okGear(s.eq) : null;
+    if (st) { ch.spd = st[0]; ch.pow = st[1]; ch.ctl = st[2]; }
+    if (eq) { ch.racket = eq[0] || null; ch.shoe = eq[1] || null; ch.band = eq[2] || null; }
+    return Meta.dress(ch, s.kind === 'human' ? Meta.parseWear(s.w) : null);
+  }
+  // 필살기를 쓰는 방에서 내 필살기: 고른 것 → 키운 캐릭터가 끼고 있는 것 → 그 동물의 필살기
+  const mySp = () => okSp(prefs.netSp) || (prefs.char === 'me' && hasMe() ? okSp(MG.Story.myChar().special) : '') || sigSp(netChar());
 
   const app = {
     r: null, match: null, mode: 'attract', cfg: null, spectate: false,
@@ -131,6 +165,7 @@
   // ───────── 낙하지점 표시 ─────────
   // 온라인 경기는 방 설정을, 그 밖에는 내 설정을 따른다
   const ONOFF = { on: { name: '켜기', desc: '흰 원으로 보여요' }, off: { name: '끄기', desc: '더 어려워요' } };
+  const SPMODE = { off: { name: '없음', desc: '기본 규칙' }, on: { name: '쓰기', desc: '각자 하나씩 골라요' } };
   const inRoomMatch = () => !!app.match && app.mode === 'online';
   // 스토리의 도전 가운데에는 낙하지점을 숨기는 것이 조건인 경기가 있다
   const storyNoLand = () => !!app.match && app.mode === 'story' && !!app.cfg.noLand;
@@ -251,12 +286,11 @@
     const setDetail = id => {
       detailBox.textContent = '';
       if (id === 'me') {
-        // 키운 능력치는 혼자 하는 경기에서만 쓴다. 온라인에서는 모습만 가져가고 능력치는 그 동물의 기본값
-        const c = MG.charById('me'), look = MG.charById(MG.Story.lookId());
+        // 키운 캐릭터는 온라인에서도 키운 능력치 그대로 나간다. 대신 방의 모든 선수가 가장 높은 선수에 맞춰 올라간다
+        const c = MG.charById('me');
         const sk = c.special ? MG.SPECIALS[c.special].name : '필살기 없음';
-        detailBox.append(online
-          ? charDetail(Object.assign({}, look, { name: c.name }), `${look.species} · 온라인에서는 모습만 써요(능력치는 기본)`)
-          : charDetail(c, `${c.species} · ${c.tag} · ${sk}`));
+        detailBox.append(charDetail(c, online ? `${c.species} · ${c.tag} · 키운 능력치 그대로` : `${c.species} · ${c.tag} · ${sk}`));
+        if (online) detailBox.append(el('p', { class: 'scout', text: '키운 캐릭터가 방에 있으면, 모든 선수의 능력치가 가장 높은 선수에 맞춰 함께 올라가요. 장비의 특수 효과는 온라인에서 쓰지 않아요.' }));
       } else detailBox.append(charDetail(MG.charById(id)));
       const n = $('#nick'); if (n) n.placeholder = MG.charById(id).name;
     };
@@ -303,9 +337,10 @@
     if (mode !== 'join') row.append(segField('경기 길이', 'format', MG.FORMATS));
     if (mode === 'host') row.append(segField('빈 자리를 채울 컴퓨터', 'diff', MG.DIFFS));
     if (mode === 'host') row.append(segField('낙하지점 표시 (방 설정)', 'roomLand', ONOFF));
+    if (mode === 'host') row.append(segField('필살기 (방 설정)', 'roomSp', SPMODE));
     if (row.children.length) body.append(row);
     if (mode === 'tour') body.append(el('p', { class: 'lead', text: '세 번 이기면 우승! 코트는 8강 하드, 준결승 클레이, 결승 잔디로 바뀌어요.' }));
-    if (mode === 'host') body.append(el('p', { class: 'lead', text: '방을 만들면 코드가 나와요. 친구들은 그 코드로 선수나 관전자로 들어올 수 있어요. 컴퓨터 난이도는 대기실에서 자리마다 따로 바꿀 수 있어요.' }));
+    if (mode === 'host') body.append(el('p', { class: 'lead', text: '방을 만들면 코드가 나와요. 친구들은 그 코드로 선수나 관전자로 들어올 수 있어요. 컴퓨터 난이도는 대기실에서 자리마다 따로 바꿀 수 있어요. 필살기를 쓰는 방에서는 대기실에서 각자 필살기를 하나씩 골라요.' }));
     if (mode === 'join') body.append(el('p', { class: 'lead', text: '코트와 경기 방식은 방을 만든 친구가 정해요. 관전하기로 들어가면 경기를 구경만 해요.' }));
 
     showScreen('s-setup');
@@ -376,6 +411,7 @@
     A.crowdLevel(0);
     $('#hud').hidden = !playing;
     $('#ping').hidden = !online;
+    $('#hud').classList.toggle('net', online);
     $('#watch-tag').hidden = !app.spectate;
     syncChatBtns();
     $('#stake').hidden = true; $('#callout').hidden = true; $('#hint').hidden = true;
@@ -422,21 +458,23 @@
   // 내 게이지는 필살기 버튼에, 상대(와 파트너)의 게이지는 화면 오른쪽 위에 보여 준다
   let spUi = null, spFlashT = 0;
   function buildSp(m, mine) {
-    const me = m.players[0], on = mine && m.gaugeOn;
+    // 관전 중에는 모든 선수의 게이지를 오른쪽 위에 보여 준다
+    const watch = app.mode === 'online' && app.spectate;
+    const me = m.players[0], on = (mine || watch) && m.gaugeOn;
     const btn = $('#sp-btn'), box = $('#sp-opp');
     box.textContent = '';
-    spUi = on ? { st: '', g: -1, rows: [], hinted: false } : null;
+    spUi = on ? { st: '', g: -1, rows: [], hinted: false, mine } : null;
     $('#st-hud').hidden = !on && app.mode !== 'story';
-    btn.hidden = !(on && me.sp);
+    btn.hidden = !(on && mine && me.sp);
     if (!on) return;
-    if (me.sp) {
+    if (mine && me.sp) {
       const S = MG.SPECIALS[me.sp];
       $('#sp-name').textContent = S.name;
       btn.style.setProperty('--c', S.color);
       btn.className = '';
     }
     for (const p of m.players) {
-      if (p.idx === 0 || !p.sp) continue;
+      if ((mine && p.idx === 0) || !p.sp) continue;
       const S = MG.SPECIALS[p.sp], bar = el('i');
       const row = el('div', { class: 'spo', style: `--c:${S.color}` }, [el('span', { text: `${m.names[p.idx]} · ${S.name}` }), el('span', { class: 'gz' }, [bar])]);
       box.append(row);
@@ -447,7 +485,7 @@
     const u = spUi;
     if (!u) return;
     const me = m.players[0];
-    if (me.sp) {
+    if (u.mine && me.sp) {
       const btn = $('#sp-btn');
       const st = me.buff ? 'buff' : me.spArmed ? 'armed' : me.gauge >= 1 ? 'full' : '';
       const g = me.buff ? me.buff.t / me.buff.dur : me.gauge;
@@ -992,8 +1030,8 @@
   // ───────── 온라인 방 ─────────
   /* 방장이 방의 원본 상태(app.room)를 갖고, 바뀔 때마다 모두에게 'room' 소식으로 알린다.
      자리 번호는 모두 같은 기준: 0·2 가 한 팀, 1·3 이 다른 팀(단식은 0, 1). 자리가 없으면(-1) 관전석. */
-  const PROTO = 7;
-  const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-land', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
+  const PROTO = 8;
+  const LOBBY_PARTS = ['lobby-code', 'lobby-share', 'lobby-info', 'lobby-land', 'lobby-sp', 'lobby-skill', 'lobby-bal', 'lobby-roster', 'lobby-watch', 'lobby-note', 'lobby-start', 'lobby-chat'];
 
   function openLobby(role, code) {
     const host = role === 'host';
@@ -1031,12 +1069,35 @@
     const kind = MG.KINDS[R.doubles ? 'doubles' : 'singles'];
     const s = MG.SURFACES[R.court] || MG.SURFACES.hard, f = MG.FORMATS[R.format] || MG.FORMATS.short;
     const info = $('#lobby-info');
-    const land = R.land !== false;
-    info.textContent = `${kind.name} · ${s.name} 코트 · ${f.desc}${land || (host && lobby) ? '' : ' · 낙하지점 숨김'}`; info.hidden = false;
-    // 방 설정: 방장은 대기실에서 낙하지점 표시를 바꿀 수 있다
-    const lb = $('#lobby-land');
-    lb.hidden = !(host && lobby);
+    const land = R.land !== false, skill = !!R.skill;
+    info.textContent = `${kind.name} · ${s.name} 코트 · ${f.desc}${land || (host && lobby) ? '' : ' · 낙하지점 숨김'}${skill && !(host && lobby) ? ' · 필살기' : ''}`; info.hidden = false;
+    // 방 설정: 방장은 대기실에서 낙하지점 표시와 필살기를 바꿀 수 있다
+    const lb = $('#lobby-land'), sb = $('#lobby-sp');
+    lb.hidden = sb.hidden = !(host && lobby);
     lb.setAttribute('aria-pressed', String(land));
+    sb.setAttribute('aria-pressed', String(skill));
+    // 필살기를 쓰는 방: 자리에 앉은 사람은 자기 필살기를 고른다
+    const mySeat = you >= 0 && Array.isArray(R.slots) ? R.slots[you] : null;
+    const pickBtn = $('#lobby-skill');
+    pickBtn.hidden = !(skill && lobby && mySeat && mySeat.kind === 'human');
+    if (!pickBtn.hidden) {
+      const S = MG.SPECIALS[okSp(mySeat.sp) || mySp()];
+      pickBtn.textContent = '';
+      pickBtn.append(el('i', { style: `background:${S.color}` }), el('span', { text: `내 필살기 · ${S.name}` }));
+      pickBtn.setAttribute('aria-label', `내 필살기 ${S.name}, 눌러서 바꾸기`);
+    } else if (!$('#m-skill').hidden) $('#m-skill').hidden = true;
+    // 능력치 맞춤: 키운 캐릭터가 앉아 있으면, 모두를 가장 높은 선수에 맞춰 올린다는 것을 미리 알려 준다
+    const bal = $('#lobby-bal');
+    let grown = false, top = 0;
+    if (lobby && Array.isArray(R.slots)) {
+      for (let c = 0; c < n; c++) {
+        const sl = R.slots[c] || {}, st = sl.kind === 'human' ? okStats(sl.st) : null;
+        if (st) grown = true;
+        top = Math.max(top, statSum(st || baseStats(sl.kind === 'human' ? sl.char : null)));
+      }
+    }
+    bal.hidden = !grown;
+    if (grown) bal.textContent = `능력치 맞춤 · 모든 선수가 가장 높은 선수(합계 ${top.toFixed(1)})에 맞춰 올라가요`;
     $('#lobby-text').textContent = R.phase === 'playing' ? '경기가 진행 중이에요. 곧 관전 화면으로 들어가요.'
       : R.phase === 'result' ? '경기가 막 끝났어요. 방장이 다음 경기를 정하고 있어요.'
       : host ? '친구에게 코드를 알려주세요. 빈 자리는 컴퓨터가 채우고, 난이도는 눌러서 바꿔요.'
@@ -1044,7 +1105,7 @@
 
     const box = $('#lobby-roster');
     box.textContent = ''; box.hidden = false;
-    box.className = 'roster' + (R.doubles ? ' dbl' : '');
+    box.className = 'roster' + (R.doubles ? ' dbl' : '') + (grown ? ' with-bal' : '');
     const paints = [];
     for (const t of [0, 1]) {
       const rel = you >= 0 ? t ^ (you & 1) : t; // 내 팀은 늘 같은 색으로 보인다
@@ -1069,9 +1130,11 @@
             continue;
           }
         } else {
-          const ch = Meta.dress(MG.charById(okChar(sl.char)), sl.kind === 'human' ? Meta.parseWear(sl.w) : null), cv = el('canvas', { width: 44, height: 44 });
+          const ch = slotChar(sl, skill), cv = el('canvas', { width: 44, height: 44 });
           paints.push(() => MG.drawPortrait(cv, ch, MG.OUTFITS[rel]));
           const tags = [];
+          if (sl.kind === 'human' && okLv(sl.lv)) tags.push('Lv.' + sl.lv);
+          if (skill && okSp(sl.sp)) tags.push(MG.SPECIALS[sl.sp].name);
           if (sl.kind === 'human' && Meta.titleName(sl.ti)) tags.push(Meta.titleName(sl.ti));
           if (mine) tags.push('나');
           if (sl.host) tags.push('방장');
@@ -1143,8 +1206,9 @@
       doubles: prefs.kind === 'doubles', court: prefs.court, format: prefs.format,
       ai: [prefs.diff, prefs.diff, prefs.diff, prefs.diff], // 자리마다, 비었을 때 들어올 컴퓨터의 난이도
       land: prefs.roomLand !== 'off',
-      phase: 'lobby', first: 0, slots: null, gone: false,
-      mem: { host: { id: 'host', char: netChar(), nick: myNick(), w: Meta.wearStr(), ti: Meta.myTitle(), seat: 0, ok: true, again: false } },
+      skill: prefs.roomSp === 'on', // 필살기를 쓰는 방인가
+      phase: 'lobby', first: 0, slots: null, gone: false, bal: 0,
+      mem: { host: Object.assign(newMember('host'), { char: netChar(), nick: myNick(), w: Meta.wearStr(), ti: Meta.myTitle(), seat: 0, ok: true, sp: mySp() }, netGrown()) },
     };
     chatReset();
     openLobby('host');
@@ -1157,29 +1221,35 @@
   }
 
   // 방에 들어온 기기 하나. 인사(hello)를 받기 전에는 아직 방 식구로 치지 않는다(ok=false)
-  const newMember = id => ({ id, char: MG.CHARS[0].id, nick: '', w: '', ti: '', seat: -1, ok: false, again: false });
+  // st·lv·eq: 키운 캐릭터로 들어왔을 때의 능력치·레벨·장비 색(아니면 null), sp: 필살기를 쓰는 방에서 쓸 필살기
+  const newMember = id => ({ id, char: MG.CHARS[0].id, nick: '', w: '', ti: '', seat: -1, ok: false, again: false, st: null, lv: 0, eq: null, sp: 'focus' });
 
   function seatMember(R, c) {
     for (const id in R.mem) { const x = R.mem[id]; if (x.ok && x.seat === c) return x; }
     return null;
   }
-  const pub = s => ({ kind: s.kind, char: s.char, nick: s.nick, w: s.w || undefined, ti: s.ti || undefined, host: s.id === 'host', d: s.kind === 'ai' ? s.d : undefined });
+  const pub = s => ({
+    kind: s.kind, char: s.char, nick: s.nick, w: s.w || undefined, ti: s.ti || undefined, host: s.id === 'host', d: s.kind === 'ai' ? s.d : undefined,
+    st: s.st || undefined, lv: s.lv || undefined, eq: s.eq || undefined, sp: s.sp || undefined,
+  });
+  // 대기실에서 자리에 앉아 있는 사람(능력치는 아직 맞추기 전의 것)
+  const pubSeat = (R, x) => pub({ kind: 'human', char: x.char, nick: x.nick, w: x.w, ti: x.ti, id: x.id, st: x.st, lv: x.lv, eq: x.eq, sp: R.skill ? x.sp : '' });
 
   function roomMsgFor(id) {
     const R = app.room, n = R.doubles ? 4 : 2, slots = [];
     for (let c = 0; c < n; c++) {
       if (R.phase !== 'lobby' && R.slots) slots.push(pub(R.slots[c]));
-      else { const x = seatMember(R, c); slots.push(x ? { kind: 'human', char: x.char, nick: x.nick, w: x.w || undefined, ti: x.ti || undefined, host: x.id === 'host' } : { kind: 'open', d: R.ai[c] }); }
+      else { const x = seatMember(R, c); slots.push(x ? pubSeat(R, x) : { kind: 'open', d: R.ai[c] }); }
     }
     let w = 0;
     for (const k in R.mem) if (R.mem[k].ok && R.mem[k].seat < 0) w++;
-    return { t: 'room', doubles: R.doubles, court: R.court, format: R.format, land: R.land, phase: R.phase, slots, watchers: w, you: R.mem[id] ? R.mem[id].seat : -1 };
+    return { t: 'room', doubles: R.doubles, court: R.court, format: R.format, land: R.land, skill: R.skill, phase: R.phase, slots, watchers: w, you: R.mem[id] ? R.mem[id].seat : -1 };
   }
 
   function startMsgFor(id) {
     const R = app.room;
     return {
-      t: 'start', doubles: R.doubles, court: R.court, format: R.format, land: R.land, first: R.first,
+      t: 'start', doubles: R.doubles, court: R.court, format: R.format, land: R.land, skill: R.skill, bal: R.bal, first: R.first,
       slots: R.slots.map(pub), you: R.mem[id] ? R.mem[id].seat : -1,
     };
   }
@@ -1212,17 +1282,56 @@
     hostSync();
   }
 
+  // 필살기를 쓰는 방: 대기실에서 자기 필살기를 고른다
+  function hostPick(id, sp) {
+    const R = app.room, x = R && R.mem[id];
+    if (!x || !x.ok || R.phase === 'playing' || !okSp(sp)) return;
+    x.sp = sp;
+    hostSync();
+  }
+  function pickSkill(sp) {
+    if (!okSp(sp)) return;
+    prefs.netSp = sp; savePrefs();
+    if (app.on.role === 'host') hostPick('host', sp);
+    else if (app.on.role === 'guest') Net.send({ t: 'pick', sp });
+  }
+  function openSkillPick() {
+    const R = app.on.room, sl = R && app.on.slot >= 0 && Array.isArray(R.slots) ? R.slots[app.on.slot] : null;
+    if (!sl) return;
+    const cur = okSp(sl.sp) || mySp();
+    const box = $('#skill-list');
+    box.textContent = '';
+    for (const k of Object.keys(MG.SPECIALS)) {
+      const S = MG.SPECIALS[k];
+      const b = el('button', { type: 'button', class: 'skill-item', 'aria-pressed': String(k === cur), style: `--c:${S.color}` }, [
+        el('i'), el('b', { text: S.name }), el('small', { text: (S.kind === 'buff' ? '강화 · ' : '타구 · ') + S.desc }),
+      ]);
+      b.addEventListener('click', () => { A.select(); $('#m-skill').hidden = true; pickSkill(k); });
+      box.append(b);
+    }
+    $('#m-skill').hidden = false;
+  }
+
   function hostStart() {
     const R = app.room;
     if (!R || R.phase === 'playing') return;
     const n = R.doubles ? 4 : 2, slots = [], used = new Set();
     for (let c = 0; c < n; c++) {
       const x = seatMember(R, c);
-      if (x) { slots[c] = { kind: 'human', char: x.char, nick: x.nick, w: x.w, ti: x.ti, id: x.id }; used.add(x.char); }
+      if (x) { slots[c] = { kind: 'human', char: x.char, nick: x.nick, w: x.w, ti: x.ti, id: x.id, st: x.st, lv: x.lv, eq: x.eq, sp: R.skill ? x.sp : '' }; used.add(x.char); }
     }
     const pool = shuffle(MG.CHARS.filter(c => !used.has(c.id)));
     for (let c = 0; c < n; c++) {
-      if (!slots[c]) slots[c] = { kind: 'ai', char: (pool.pop() || pick(MG.CHARS)).id, nick: '', id: null, d: okDiff(R.ai[c]) };
+      if (slots[c]) continue;
+      const id = (pool.pop() || pick(MG.CHARS)).id;
+      slots[c] = { kind: 'ai', char: id, nick: '', id: null, d: okDiff(R.ai[c]), st: null, sp: R.skill ? sigSp(id) : '' };
+    }
+    // 능력치 맞춤: 키운 캐릭터가 끼어 있으면, 모든 선수(컴퓨터까지)의 능력치 합계를 가장 높은 선수에 맞춰 올린다
+    R.bal = 0;
+    if (slots.some(s => s.st)) {
+      const lv = MG.levelStats(slots.map(s => s.st || baseStats(s.char)));
+      slots.forEach((s, c) => { s.st = lv[c]; R.bal = Math.max(R.bal, statSum(lv[c])); });
+      R.bal = Math.round(R.bal * 10) / 10;
     }
     R.slots = slots; R.phase = 'playing'; R.gone = false;
     R.first = Math.random() < 0.5 ? 0 : 1;
@@ -1253,13 +1362,20 @@
   }
 
   // 선수가 보낸 경기 소식이 형식에 맞는지 본다(다른 사람에게 전하기 전에)
-  function cleanGameMsg(m, seat) {
+  // sp: 그 자리 선수의 필살기(필살기를 쓰지 않는 방이면 '')
+  function cleanGameMsg(m, seat, sp) {
     switch (m.t) {
       case 'ps': {
         if (!Array.isArray(m.a)) return null;
         const e = m.a.find(v => Array.isArray(v) && v[0] === seat);
         if (!e || e.length < 6 || !e.slice(0, 6).every(fin)) return null;
-        return { t: 'ps', a: [e.slice(0, 6)] };
+        const o = e.slice(0, 6);
+        if (fin(e[6])) {
+          o.push(MG.clamp(e[6], 0, 1)); // 체력
+          // 필살기: 게이지, 상태(1 걸어 둠, 2 강화 중), 강화가 남은 시간
+          if (sp && fin(e[7])) o.push(MG.clamp(e[7], 0, 1), e[8] === 1 || e[8] === 2 ? e[8] : 0, fin(e[9]) ? MG.clamp(e[9], 0, 30) : 0);
+        }
+        return { t: 'ps', a: [o] };
       }
       case 'toss':
         return fin(m.x) && fin(m.y) ? { t: 'toss', s: seat, x: m.x, y: m.y } : null;
@@ -1268,11 +1384,18 @@
       case 'hit': {
         if (!Array.isArray(m.b) || m.b.length < 6 || !m.b.slice(0, 6).every(fin)) return null;
         if (!fin(m.sa) || !fin(m.bs) || !fin(m.r) || typeof m.sh !== 'string') return null;
-        if (!MG.SHOTS[m.sh] && !MG.SERVES[m.sh]) return null;
+        if (!own(MG.SHOTS, m.sh) && !own(MG.SERVES, m.sh)) return null;
         const k = m.m && typeof m.m === 'object' ? m.m : {};
+        // 필살기가 실린 타구는 그 선수가 고른 필살기일 때만. 필살기 전용 타구(sp_*)도 그때만 칠 수 있다
+        const S = sp && k.sp === sp && !m.sv ? MG.SPECIALS[sp] : null;
+        const spShot = own(MG.SHOTS, m.sh) && MG.SHOTS[m.sh].base ? m.sh : null;
+        if (spShot !== ((S && S.kind === 'shot' && S.shot) || null)) return null;
         return {
           t: 'hit', s: seat, b: m.b.slice(0, 6), sa: m.sa, sh: m.sh, sv: m.sv ? 1 : 0, bs: m.bs < 0 ? -1 : 1, r: m.r | 0, sn: m.sn === 2 ? 2 : 1,
-          m: { kind: String(k.kind || 'fh').slice(0, 8), smash: !!k.smash, volley: !!k.volley, charge: +k.charge || 0, q: +k.q || 0, cw: k.cw === 1 || k.cw === 2 ? k.cw : 0 },
+          m: {
+            kind: String(k.kind || 'fh').slice(0, 8), smash: !!k.smash, volley: !!k.volley, charge: +k.charge || 0, q: +k.q || 0, cw: k.cw === 1 || k.cw === 2 ? k.cw : 0,
+            tq: k.tq === 1 || k.tq === 2 || k.tq === 3 ? k.tq : 0, au: k.au ? 1 : 0, sp: S && S.kind === 'shot' ? sp : null,
+          },
         };
       }
     }
@@ -1293,6 +1416,10 @@
         }
         x.ok = true; x.char = okChar(m.char); x.nick = cleanNick(m.nick); x.seat = -1;
         x.w = Meta.okWear(m.w); x.ti = Meta.okTitle(m.ti);
+        // 키운 캐릭터로 들어왔으면 그 능력치·레벨·장비 색을 받는다(모습이 직접 만든 캐릭터일 때만)
+        x.st = x.char.charCodeAt(1) === 58 ? okStats(m.st) : null;
+        x.lv = x.st ? okLv(m.lv) : 0; x.eq = x.st ? okGear(m.eq) : null;
+        x.sp = okSp(m.sp) || sigSp(x.char);
         let why = '';
         if (!m.watch) {
           if (R.phase !== 'lobby') why = 'late';
@@ -1318,6 +1445,9 @@
       case 'seat':
         hostSeat(pid, m.slot);
         break;
+      case 'pick':
+        hostPick(pid, m.sp);
+        break;
       case 'again':
         if (x.ok && x.seat >= 0 && R.phase === 'result') { x.again = true; updateResultNote(); }
         break;
@@ -1329,7 +1459,7 @@
         if (R.phase !== 'playing' || !match || app.mode !== 'online' || !x.ok || x.seat < 0) return;
         const s = R.slots && R.slots[x.seat];
         if (!s || s.id !== pid) return; // 자기 자리의 선수만 움직일 수 있다
-        const g = cleanGameMsg(m, x.seat);
+        const g = cleanGameMsg(m, x.seat, R.skill ? okSp(s.sp) : '');
         if (g && match.onNet(g) !== false) Net.broadcast(g, pid);
         break;
       }
@@ -1381,7 +1511,7 @@
     wireNet();
     Net.onOpen = () => {
       $('#lobby-text').textContent = '방을 찾았어요!';
-      Net.send({ t: 'hello', v: PROTO, char: netChar(), nick: myNick(), w: Meta.wearStr(), ti: Meta.myTitle(), watch: !!watch });
+      Net.send(Object.assign({ t: 'hello', v: PROTO, char: netChar(), nick: myNick(), w: Meta.wearStr(), ti: Meta.myTitle(), watch: !!watch, sp: mySp() }, netGrown()));
     };
     Net.join(code);
   }
@@ -1416,9 +1546,11 @@
     const you = Number.isInteger(msg.you) && msg.you >= 0 && msg.you < n ? msg.you : -1;
     const vslot = you >= 0 ? you : 0;
     const chars = [], ctrl = [], names = [], humanRemote = [], aiLevel = [], titles = [];
+    const skill = !!msg.skill;
     for (let i = 0; i < n; i++) {
       const s = msg.slots[i ^ vslot] || {};
-      const ch = Meta.dress(MG.charById(okChar(s.char)), s.kind === 'human' ? Meta.parseWear(s.w) : null);
+      // 방장이 맞춰 준 능력치와, 필살기를 쓰는 방이면 그 선수의 필살기를 얹는다(장비의 특수 효과는 없다)
+      const ch = slotChar(s, skill);
       chars[i] = ch;
       titles[i] = s.kind === 'human' ? Meta.okTitle(s.ti) : '';
       names[i] = cleanNick(s.nick) || ch.name;
@@ -1432,9 +1564,13 @@
     startMatch({
       mode: 'online', spectate: you < 0, chars, ctrl, names, humanRemote, aiLevel, titles,
       surface: MG.SURFACES[msg.court] ? msg.court : 'hard', format: MG.FORMATS[msg.format] ? msg.format : 'short',
-      firstServer: (msg.first ? 1 : 0) ^ (vslot & 1), host, vslot, landing: msg.land !== false,
+      firstServer: (msg.first ? 1 : 0) ^ (vslot & 1), host, vslot, landing: msg.land !== false, skill,
       send: host ? (m => Net.broadcast(m)) : (you >= 0 ? (m => Net.send(m)) : null),
     });
+    // 경기 시작 안내가 지나간 뒤에, 이 방의 규칙을 한 줄로 알려 준다
+    const bal = fin(msg.bal) && msg.bal > 0 ? `능력치 맞춤 · 모든 선수의 능력치 합계를 ${(+msg.bal).toFixed(1)}에 맞췄어요` : '';
+    const sk = skill ? (you >= 0 ? '필살기 방 · 게이지가 차면 필살기를 쓸 수 있어요' : '필살기 방 · 오른쪽 위에 선수들의 게이지가 보여요') : '';
+    if (bal || sk) later(() => hint([bal, sk].filter(Boolean).join(' / '), 5200), 2000);
   }
 
   function updateResultNote() {
@@ -1826,6 +1962,15 @@
       prefs.roomLand = R.land ? 'on' : 'off';
       savePrefs(); A.select(); hostSync();
     });
+    $('#lobby-sp').addEventListener('click', () => {
+      const R = app.room;
+      if (!R || app.on.role !== 'host' || R.phase !== 'lobby') return;
+      R.skill = !R.skill;
+      prefs.roomSp = R.skill ? 'on' : 'off';
+      savePrefs(); A.select(); hostSync();
+    });
+    $('#lobby-skill').addEventListener('click', () => { A.click(); openSkillPick(); });
+    $('#skill-close').addEventListener('click', () => { A.click(); $('#m-skill').hidden = true; });
     $('#pause-resume').addEventListener('click', () => { A.click(); closePause(); });
     $('#pause-help').addEventListener('click', () => { A.click(); openHelp('pause'); });
     $('#pause-quit').addEventListener('click', quitMatch);

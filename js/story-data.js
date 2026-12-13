@@ -260,7 +260,7 @@
       // 시즌 2(별빛 투어)에서 기른 능력
       if (sv.t2 && MG.TOUR) MG.TOUR.applyAbil(mods, sv.t2.ab);
       return Object.assign(base, {
-        id: 'me', name: sv.name, tag: 'Lv.' + sv.lv, custom: true,
+        id: 'me', name: sv.name, tag: 'Lv.' + sv.lv, lv: sv.lv, custom: true,
         spd: S.eff(st.spd), pow: S.eff(st.pow), ctl: S.eff(st.ctl),
         mods, special: sv.skill && MG.SPECIALS[sv.skill] ? sv.skill : null,
         racket: look.racket || null, shoe: look.shoes || null, band: look.band || null,
