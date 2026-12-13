@@ -244,7 +244,7 @@
     playerChar(sv) {
       const base = MG.makeChar(sv.sp, sv.col);
       const st = { spd: sv.st.spd, pow: sv.st.pow, ctl: sv.st.ctl };
-      const mods = { runK: 1, stretchK: 1, paceK: 1, serve: 1, serveErr: 1, gauge: 1, charge: 1, err: {} };
+      const mods = { runK: 1, stretchK: 1, paceK: 1, lowK: 1, sta: 1, serve: 1, serveErr: 1, gauge: 1, charge: 1, tw: 1, err: {} };
       const eq = sv.eq || {};
       const look = {};
       for (const slot of ['racket', 'shoes', 'band']) {
@@ -257,6 +257,8 @@
         }
         if (it.col) look[slot] = it.col;
       }
+      // 시즌 2(별빛 투어)에서 기른 능력
+      if (sv.t2 && MG.TOUR) MG.TOUR.applyAbil(mods, sv.t2.ab);
       return Object.assign(base, {
         id: 'me', name: sv.name, tag: 'Lv.' + sv.lv, custom: true,
         spd: S.eff(st.spd), pow: S.eff(st.pow), ctl: S.eff(st.ctl),
@@ -273,9 +275,9 @@
       const style = e.style ? STYLE[e.style] : (B ? B.style : null);
       return {
         id: 's:' + e.id, sp: boss ? boss.id : n.sp, name: n.name, species: boss ? boss.species : '', tag: n.tag,
-        fur: n.fur, fur2: n.fur2, dark: n.dark,
+        fur: n.fur, fur2: n.fur2, dark: n.dark, wear: n.wear || null,
         spd: e.st[0], pow: e.st[1], ctl: e.st[2],
-        style: style || null, special: B ? B.sp : null,
+        style: style || null, special: e.sp || (B ? B.sp : null),
       };
     },
 

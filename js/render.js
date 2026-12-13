@@ -541,6 +541,12 @@
       for (const p of match.players) items.push({ y: p.y, k: 'player', p });
       items.push({ y: 0, k: 'net' });
       if (b.visible) items.push({ y: b.y - 0.01, k: 'ball' });
+      const dr = match.drill;
+      if (dr) {
+        if (dr.balloons) for (const o of dr.balloons) items.push({ y: o.y, k: 'balloon', o });
+        if (dr.crates) for (const o of dr.crates) if (o.hp > 0) items.push({ y: o.y - 0.4, k: 'crate', o });
+        if (dr.stars) for (const o of dr.stars) items.push({ y: o.y + 0.01, k: 'pick', o });
+      }
       items.sort((a, c) => c.y - a.y);
 
       // 그림자 먼저
@@ -559,7 +565,10 @@
       for (const it of items) {
         if (it.k === 'net') this.drawNet(match);
         else if (it.k === 'ball') this.drawBall(match, dt);
-        else this.drawPlayer(match, it.p, view);
+        else if (it.k === 'player') this.drawPlayer(match, it.p, view);
+        else if (it.k === 'balloon') this.drawBalloon(match, it.o);
+        else if (it.k === 'crate') this.drawCrate(match, it.o);
+        else this.drawPick(it.o);
       }
 
       // 공중 효과
@@ -601,7 +610,8 @@
         const q = this.P(l.p.x, l.p.y, 0);
         const pop = u < 0.16 ? 0.55 + 0.6 * (u / 0.16) : 1.15 - 0.15 * Math.min(1, (u - 0.16) / 0.12);
         const size = Math.max(19, 0.6 * q.s) * l.size * pop;
-        const x = MG.clamp(q.x, 46, this.W - 46), y = q.y - (l.p.low ? 0.5 : 2.3 * 1.12) * q.s - u * 0.45 * q.s; // low: 땅에 떨어진 자리에서
+        const lift = l.p.h != null ? l.p.h : l.p.low ? 0.5 : 2.3 * 1.12; // low: 땅에 떨어진 자리에서, h: 그 높이에서
+        const x = MG.clamp(q.x, 46, this.W - 46), y = q.y - lift * q.s - u * 0.45 * q.s;
         ctx.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1;
         ctx.font = `${size}px "Bagel Fat One", "Jua", sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -609,6 +619,90 @@
         ctx.strokeText(l.text, x, y); ctx.fillText(l.text, x, y);
         ctx.globalAlpha = 1;
       }
+    }
+
+    // ───────── 미니게임의 물건들 ─────────
+    // 풍선: 바닥에 묶인 줄 끝에서 살랑거린다. 줄 밑동이 겨눌 자리다
+    drawBalloon(match, o) {
+      const ctx = this.ctx;
+      const g = this.P(o.x, o.y, 0);
+      const c = this.P(o.x + Math.sin(this.t * 1.3 + o.ph) * 0.05, o.y, o.z + Math.sin(this.t * 2 + o.ph) * 0.06);
+      const r = o.r * c.s * (0.3 + 0.7 * MG.clamp((match.time - o.born) / 0.25, 0, 1));
+      const lw = Math.max(2, 0.07 * c.s);
+      ctx.globalAlpha = 0.22; this.groundEllipse(o.x, o.y, 0.28, INK, null); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.quadraticCurveTo(g.x + (c.x - g.x) * 2, (g.y + c.y) / 2, c.x, c.y + r * 1.2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1.2, 0.035 * c.s); ctx.stroke();
+      ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(c.x, c.y + r * 1.02); ctx.lineTo(c.x - r * 0.16, c.y + r * 1.24); ctx.lineTo(c.x + r * 0.16, c.y + r * 1.24); ctx.closePath();
+      ctx.fillStyle = o.col; ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, r * 0.92, r * 1.08, 0, 0, PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(c.x - r * 0.34, c.y - r * 0.42, r * 0.17, r * 0.28, 0.5, 0, PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+      if (o.gold) this.starPath(c.x + r * 0.08, c.y + r * 0.12, r * 0.42, 1, '#FFFFFF', null);
+    }
+
+    // 상자: 남은 튼튼함만큼 위에 점이 뜨고, 맞은 만큼 금이 간다
+    drawCrate(match, o) {
+      const ctx = this.ctx, K = MG.Drill.CR;
+      const hitAge = match.time - o.hitT;
+      const sh = hitAge < 0.25 ? Math.sin(hitAge * 70) * 0.06 * (1 - hitAge / 0.25) : 0;
+      const x0 = o.x - K.w + sh, x1 = o.x + K.w + sh, y0 = o.y - K.d, y1 = o.y + K.d, h = K.h;
+      const col = o.max >= 3 ? ['#C6CEDB', '#9AA5B8', '#5E6880'] : o.max === 2 ? ['#D29A66', '#B27A48', '#7E5632'] : ['#F0CE98', '#DDAE6E', '#A8793F'];
+      ctx.globalAlpha = 0.2; this.groundRect(x0 - 0.12, y0 - 0.2, x1 + 0.12, y1, INK); ctx.globalAlpha = 1;
+      this.quad([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]], col[0]);
+      this.quad([[x0, y0, 0], [x1, y0, 0], [x1, y0, h], [x0, y0, h]], col[1]);
+      const a = this.P(x0, y0, 0), b = this.P(x1, y0, 0), c = this.P(x1, y0, h), d = this.P(x0, y0, h), e = this.P(x1, y1, h), f = this.P(x0, y1, h);
+      const lw = Math.max(2, 0.06 * a.s), pad = lw * 1.6;
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      // 버팀목(엑스 자)과 테두리
+      ctx.strokeStyle = col[2]; ctx.lineWidth = Math.max(2.5, 0.1 * a.s);
+      ctx.beginPath(); ctx.moveTo(a.x + pad, a.y - pad); ctx.lineTo(c.x - pad, c.y + pad); ctx.moveTo(b.x - pad, b.y - pad); ctx.lineTo(d.x + pad, d.y + pad); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+      ctx.moveTo(d.x, d.y); ctx.lineTo(f.x, f.y); ctx.lineTo(e.x, e.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+      // 금
+      const W = b.x - a.x, H = a.y - d.y;
+      ctx.lineWidth = Math.max(1.5, 0.04 * a.s);
+      for (let i = 0; i < o.max - o.hp; i++) {
+        const cx = a.x + W * (i ? 0.7 : 0.32), cy = d.y + H * (i ? 0.2 : 0.1);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - W * 0.1, cy + H * 0.25); ctx.lineTo(cx + W * 0.06, cy + H * 0.4); ctx.lineTo(cx - W * 0.05, cy + H * 0.7); ctx.stroke();
+      }
+      // 남은 튼튼함
+      const top = this.P(o.x + sh, o.y, h + 0.42), pr = Math.max(3.5, 0.13 * top.s);
+      for (let i = 0; i < o.max; i++) {
+        ctx.beginPath(); ctx.arc(top.x + (i - (o.max - 1) / 2) * pr * 2.6, top.y, pr, 0, PI * 2);
+        ctx.fillStyle = i < o.hp ? '#FFE45C' : 'rgba(59,42,74,0.35)'; ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, 0.035 * top.s); ctx.stroke();
+      }
+    }
+
+    // 주울 별: 바닥의 고리가 남은 시간만큼 줄어든다
+    drawPick(o) {
+      const ctx = this.ctx, u = MG.clamp(1 - o.t / o.life, 0, 1);
+      const blink = u < 0.25 && Math.sin(this.t * 22) > 0 ? 0.45 : 1;
+      ctx.globalAlpha = 0.9 * blink;
+      this.groundEllipse(o.x, o.y, 0.85, 'rgba(255,255,255,0.2)', null);
+      this.groundEllipse(o.x, o.y, 0.85, null, INK, 5, -PI / 2, -PI / 2 + PI * 2 * u);
+      this.groundEllipse(o.x, o.y, 0.85, null, u < 0.25 ? '#FF6B8B' : o.gold ? '#FFD23F' : '#FFFFFF', 3, -PI / 2, -PI / 2 + PI * 2 * u);
+      const q = this.P(o.x, o.y, 0.8 + Math.sin(this.t * 4 + o.x * 3) * 0.1);
+      this.starPath(q.x, q.y, (o.gold ? 0.52 : 0.42) * q.s, 0.35 + 0.65 * Math.abs(Math.cos(this.t * 2.6 + o.y)), o.gold ? '#FFC93C' : '#FFF27A', INK, Math.max(2, 0.06 * q.s));
+      ctx.globalAlpha = 1;
+    }
+
+    // 다섯 꼭지 별. sx: 가로로 눌린 정도(빙글 도는 것처럼 보인다)
+    starPath(x, y, r, sx, fill, stroke, lw) {
+      const ctx = this.ctx;
+      ctx.beginPath();
+      for (let j = 0; j < 10; j++) {
+        const a = -PI / 2 + j * PI / 5, rr = j % 2 ? r * 0.46 : r;
+        const X = x + Math.cos(a) * rr * sx, Y = y + Math.sin(a) * rr;
+        if (j === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      }
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+      ctx.fillStyle = fill; ctx.fill();
     }
 
     drawNet(match) {
@@ -749,7 +843,8 @@
       if (match.doubles && !(p.charging || p.buffer > 0)) return;
       const ctx = this.ctx, T = MG.TIMING;
       const R0 = 0.78, R = R0 * (1 + 2.1 * Math.max(0, eta));
-      const hot = Math.abs(eta) <= T.PERF, late = eta < -T.LATE;
+      const tw = p.mod.tw || 1; // 집중력이 좋으면 금빛으로 빛나는 순간이 길다
+      const hot = Math.abs(eta) <= T.PERF * tw, late = eta < -T.LATE * (1 + (tw - 1) * 0.5);
       const a = eta > 0 ? MG.clamp(1.25 - eta / 0.62, 0.35, 1) : MG.clamp(1 + eta / 0.2, 0, 1);
       const lw = Math.max(hot ? 5 : 3.5, (hot ? 0.15 : 0.1) * q.s);
       ctx.globalAlpha = a * 0.6;

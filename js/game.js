@@ -15,7 +15,7 @@
   // 필살기 게이지가 차는 양: 랠리 타구(+힘을 모은 만큼), 서브, 포인트를 땄을 때 / 잃었을 때
   // 한 포인트 안에서 타구로 채울 수 있는 양에는 한도(G_CAP)가 있다: 랠리가 아무리 길어도 필살기는 네댓 포인트에 한 번
   const G_HIT = 0.024, G_CHG = 0.012, G_SRV = 0.02, G_CAP = 0.2, G_WIN = 0.06, G_LOSE = 0.04;
-  const MOD0 = { runK: 1, stretchK: 1, paceK: 1, lowK: 1, highK: 1, heavyK: 1, sta: 1, serve: 1, serveErr: 1, gauge: 1, charge: 1, err: null };
+  const MOD0 = { runK: 1, stretchK: 1, paceK: 1, lowK: 1, highK: 1, heavyK: 1, sta: 1, serve: 1, serveErr: 1, gauge: 1, charge: 1, tw: 1, err: null };
   /* 타이밍: 공이 몸 앞 T_RY 지점(가장 치기 좋은 타점)을 지나는 순간이 기준이다. 버튼을 뗀 순간이 그보다 얼마나 이르거나 늦었는지(초)로
      퍼펙트(±T_PERF) / 좋음 / 빠름(T_EARLY 보다 이름) / 늦음(T_LATE 보다 늦음)을 가린다. 끝까지 누르고만 있으면 T_AUTO 뒤에 늦은 스윙이 나간다.
      느린 공은 T_VMIN 의 속도로 오는 것처럼 따져서, 공과의 거리만 맞으면 된다. */
@@ -369,7 +369,7 @@
         const was = p.charge;
         p.charge = Math.min(1, p.charge + dt / C.CHARGE_TIME * p.mod.charge);
         if (was < 1 && p.charge >= 1) this.emit('chargeFull', { p: p.idx });
-        if (this.shouldAutoSwing(p)) this.doHit(p, p.shotType, p.aim, p.charge, this.judge(0, true));
+        if (this.shouldAutoSwing(p)) this.doHit(p, p.shotType, p.aim, p.charge, this.judge(0, true, p));
       }
       if (p.buffer > 0) {
         p.buffer -= dt;
@@ -393,7 +393,7 @@
     releaseSwing(p) {
       p.charging = false;
       const eta = this.hitEta(p);
-      const tm = this.judge(eta == null ? 0 : -eta, false); // 버튼을 뗀 이 순간이 판정 기준이다
+      const tm = this.judge(eta == null ? 0 : -eta, false, p); // 버튼을 뗀 이 순간이 판정 기준이다
       if (this.canHit(p)) this.doHit(p, p.shotType, p.aim, p.charge, tm);
       else if (this.ballFar(p)) p.charge = 0; // 공이 아직 멀면 헛스윙 없이 자세만 푼다
       else { p.buffer = 0.26; p.bufType = p.shotType; p.bufCharge = p.charge; p.bufTm = tm; }
@@ -421,11 +421,13 @@
     }
 
     // 타이밍 판정. g: 0 좋음, 1 퍼펙트, 2 빠름, 3 늦음 / k: 어긋난 정도(0~1) / auto: 누르고만 있어서 나간 스윙
-    judge(dt, auto) {
+    // 집중력(mod.tw)이 좋은 선수는 퍼펙트의 폭이 넓고, 빠름·늦음도 조금 더 봐준다
+    judge(dt, auto, p) {
       if (auto) return { g: 3, k: 0.36, auto: true };
-      if (Math.abs(dt) <= T_PERF) return { g: 1, k: 0 };
-      if (dt < -T_EARLY) return { g: 2, k: clamp((-dt - T_EARLY) / 0.14, 0, 1) };
-      if (dt > T_LATE) return { g: 3, k: 0.3 + 0.7 * clamp((dt - T_LATE) / 0.12, 0, 1) };
+      const tw = p ? p.mod.tw : 1, w2 = 1 + (tw - 1) * 0.5;
+      if (Math.abs(dt) <= T_PERF * tw) return { g: 1, k: 0 };
+      if (dt < -T_EARLY * w2) return { g: 2, k: clamp((-dt - T_EARLY * w2) / 0.14, 0, 1) };
+      if (dt > T_LATE * w2) return { g: 3, k: 0.3 + 0.7 * clamp((dt - T_LATE * w2) / 0.12, 0, 1) };
       return TM_GOOD;
     }
 

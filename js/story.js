@@ -8,7 +8,7 @@
   const STAT = [['spd', '스피드', '발이 빨라져요'], ['pow', '파워', '공이 빨라져요'], ['ctl', '컨트롤', '공이 덜 흩어져요']];
   const SLOT = [['racket', '라켓'], ['shoes', '신발'], ['band', '액세서리']];
   // 대화 장면에서 입는 옷 색(주인공은 우리 팀 색)
-  const OUT = { co: '#8E7BD6', bo: '#6DDB8B', le: '#4DA6FF' };
+  const OUT = { co: '#8E7BD6', bo: '#6DDB8B', le: '#4DA6FF', mo: '#FF8A3D', dal: '#FFE9A8' };
 
   // ───────── 저장 ─────────
   const store = { cur: -1, slots: [null, null, null] };
@@ -39,6 +39,10 @@
     o.skill = o.skills.includes(s.skill) ? s.skill : (o.skills[0] || null);
     if (s.clear) for (const st of S.STAGES) if (s.clear[st.id] > 0) o.clear[st.id] = n(s.clear[st.id], 1, 9999, 1);
     if (s.seen) for (const k in s.seen) if (s.seen[k]) o.seen[k] = 1;
+    // 시즌 2(별빛 투어): 시작했을 때만 생긴다
+    const t2 = MG.TOUR.clean(s.t2);
+    if (t2) o.t2 = t2;
+    o.season = s.season === 2 && t2 ? 2 : 1;
     return o;
   }
   function load() {
@@ -83,7 +87,7 @@
     const boss = MG.CHARS.find(c => c.id === id);
     if (boss) return boss;
     const n = S.NPC[id];
-    return n ? { id: 's:' + id, sp: n.sp, name: n.name, fur: n.fur, fur2: n.fur2, dark: n.dark } : null;
+    return n ? { id: 's:' + id, sp: n.sp, name: n.name, fur: n.fur, fur2: n.fur2, dark: n.dark, wear: n.wear || null } : null;
   }
 
   // ───────── 저장 슬롯 ─────────
@@ -217,18 +221,22 @@
   function enter() {
     const s = sv();
     if (!s.seen.prologue) { scene('prologue', 'park', () => openHub()); return; }
-    openHub();
+    if (s.season === 2 && s.t2) MG.Tour.open(); else openHub();
   }
 
   // ───────── 대화 장면 ─────────
-  const talk = { lines: null, i: 0, done: null, typing: 0, full: '', shown: 0, L: null, R: null, on: false };
-  // key: 본 장면으로 적어 둘 이름. lines 를 주지 않으면 TXT[key] 를 쓴다.
-  function scene(key, bg, done, lines) {
+  const talk = { lines: null, i: 0, done: null, typing: 0, full: '', shown: 0, L: null, R: null, on: false, choosing: null, onPick: null };
+  /* key: 본 장면으로 적어 둘 이름. lines 를 주지 않으면 TXT[key] 를 쓴다.
+     한 줄은 [누가, 대사, 표정]. 선택지는 ['?', [[문구, 효과, [이어지는 줄들]], ...]] 로 적는다.
+     onPick(효과): 고른 선택지의 효과를 적용하고, 알려 줄 말이 있으면 돌려준다(다시 보기에서는 주지 않는다). */
+  function scene(key, bg, done, lines, onPick) {
     const s = sv();
     lines = lines || TXT[key];
     if (s && key) { s.seen[key] = 1; save(); }
     if (!lines || !lines.length) { done(); return; }
-    talk.lines = lines; talk.i = -1; talk.done = done; talk.L = talk.R = null; talk.on = true;
+    talk.lines = lines.slice(); talk.i = -1; talk.done = done; talk.L = talk.R = null; talk.on = true;
+    talk.choosing = null; talk.onPick = onPick || null;
+    $('#talk-choices').hidden = true;
     $('#talk-bg').dataset.bg = bg || 'park';
     $('#talk-l').classList.add('off'); $('#talk-r').classList.add('off');
     X.showScreen('s-st-talk');
@@ -238,11 +246,46 @@
     if (!talk.on) return;
     talk.on = false;
     clearInterval(talk.typing); talk.typing = 0;
+    talk.choosing = null; $('#talk-choices').hidden = true;
     const d = talk.done; talk.done = null; talk.lines = null;
     if (d) d();
   }
-  function talkNext() {
+  // 건너뛰기: 아직 고르지 않은 선택지가 남아 있으면 거기까지만 건너뛴다
+  function talkSkip() {
     if (!talk.on) return;
+    if (talk.choosing) return;
+    const at = talk.lines.findIndex((l, i) => i > talk.i && l[0] === '?');
+    if (at < 0) { talkEnd(); return; }
+    clearInterval(talk.typing); talk.typing = 0;
+    // 선택지 바로 앞의 줄(무엇을 묻는지)은 보여 준 채로 고르게 한다
+    if (at - 1 > talk.i) { talk.i = at - 2; talkNext(); clearInterval(talk.typing); talk.typing = 0; }
+    if (at > 0) $('#talk-text').textContent = talk.full;
+    talkNext();
+  }
+  function talkAsk(opts) {
+    const box = $('#talk-choices');
+    box.textContent = '';
+    talk.choosing = opts;
+    opts.forEach((o, i) => {
+      const b = el('button', { type: 'button', class: 'btn talk-choice' }, [el('i', { text: String(i + 1) }), fill(o[0])]);
+      b.addEventListener('click', e => { e.stopPropagation(); talkPick(i); });
+      box.append(b);
+    });
+    box.hidden = false;
+    $('#talk-box').classList.remove('ready');
+  }
+  function talkPick(i) {
+    const o = talk.choosing && talk.choosing[i];
+    if (!o) return;
+    A.click();
+    talk.choosing = null; $('#talk-choices').hidden = true;
+    const note = talk.onPick && o[1] ? talk.onPick(o[1]) : null;
+    const more = (o[2] || []).concat(note ? [['', note]] : []);
+    talk.lines = talk.lines.slice(0, talk.i + 1).concat(more, talk.lines.slice(talk.i + 1));
+    talkNext();
+  }
+  function talkNext() {
+    if (!talk.on || talk.choosing) return;
     const box = $('#talk-box'), text = $('#talk-text');
     if (talk.typing) { // 글자가 나오는 중에 누르면 한꺼번에 보여 준다
       clearInterval(talk.typing); talk.typing = 0;
@@ -250,6 +293,7 @@
       return;
     }
     if (++talk.i >= talk.lines.length) { talkEnd(); return; }
+    if (talk.lines[talk.i][0] === '?') { talkAsk(talk.lines[talk.i][1]); return; }
     const [who, raw, emo] = talk.lines[talk.i];
     const ch = who ? castChar(who) : null;
     const side = who === 'me' ? 'L' : 'R';
@@ -265,7 +309,7 @@
     nm.textContent = ch ? ch.name : '';
     nm.classList.toggle('me', who === 'me');
     box.classList.toggle('narr', !ch);
-    box.classList.toggle('title', !ch && /^(\d장 ·|—)/.test(raw));
+    box.classList.toggle('title', !ch && /^(\d장 ·|—|시즌 2 ·|별빛 투어 ·)/.test(raw));
     box.classList.remove('ready');
     talk.full = fill(raw); talk.shown = 0;
     text.textContent = '';
@@ -332,7 +376,15 @@
       else row.disabled = true;
       list.append(row);
     }
-    body.append(me, el('div', { class: 'st-chap' }, [prev, el('h3', null, [`${C.n}장 · ${C.title}`, el('small', { text: C.place })]), next]), list);
+    // 시즌 2 로 가는 길: 1장을 끝내면 열린다
+    const can = !!s.clear[MG.TOUR.UNLOCK];
+    const tour = el('button', { type: 'button', class: 'st-season' + (can ? '' : ' lock') }, [
+      el('b', { text: '시즌 2 · 별빛 투어' }),
+      el('small', { text: can ? (s.t2 ? `다섯 섬을 도는 여름 투어 · 별 ${MG.TOUR.stars(s.t2)}개` : '새 이야기! 다섯 섬을 돌며 별을 모아요') : '1장의 동네 대표 결정전을 이기면 열려요' }),
+    ]);
+    if (can) tour.addEventListener('click', () => { A.click(); MG.Tour.open(); }); else tour.disabled = true;
+    s.season = 1;
+    body.append(me, tour, el('div', { class: 'st-chap' }, [prev, el('h3', null, [`${C.n}장 · ${C.title}`, el('small', { text: C.place })]), next]), list);
     const sb = $('#st-open-stat');
     if (s.free > 0) sb.dataset.n = s.free; else delete sb.dataset.n;
     X.showScreen('s-st-hub');
@@ -368,6 +420,7 @@
     if (!skipTalk && T.pre && !s.seen['pre:' + st.id]) { scene('pre:' + st.id, C.bg, () => openStage(st, true), T.pre); return; }
     const box = $('#st-stage');
     box.textContent = '';
+    box.classList.remove('tour');
     const f = faces(st);
     const goals = el('ul', { class: 'goals' });
     for (const g of S.goalText(st)) goals.append(el('li', { text: g }));
@@ -397,10 +450,11 @@
   }
 
   // ───────── 경기 ─────────
-  const run = { stage: null, m: null, T: null, pending: false };
+  const run = { stage: null, m: null, T: null, pending: false, ext: null };
   function startStage(st) {
     const s = sv();
     cur = st;
+    run.ext = null;
     const cfg = S.matchConfig(st, S.playerChar(s));
     const gt = S.goalText(st);
     cfg.mode = 'story';
@@ -413,8 +467,9 @@
     goalShow();
   }
 
-  function goalShow() {
-    const T = run.T, st = run.stage, g = $('#goal');
+  function goalShow(T, st) {
+    if (!arguments.length) { T = run.T; st = run.stage; }
+    const g = $('#goal');
     if (!T || !st) { g.hidden = true; return; }
     const short = S.goalShort(st);
     g.textContent = '';
@@ -476,6 +531,7 @@
     const count = st.goal.t !== 'win' || st.rule.maxErr != null;
     const box = $('#st-result');
     box.textContent = '';
+    box.classList.remove('tour');
     const title = el('h2', { class: 'result-title' + (ok ? '' : ' lose'), text: ok ? (st.kind === 'ch' ? '도전 성공!' : '승리!') : (st.kind === 'ch' ? '도전 실패' : '아쉬운 패배') });
     let line = m.score.sets.map(x => `${x.g[0]}-${x.g[1]}${x.tb != null ? `(${x.tb})` : ''}`).join('   ');
     if (st.goal.t === 'count') line = `${S.goalShort(st)} ${Math.min(T.n, T.need)} / ${T.need}`;
@@ -543,7 +599,7 @@
     $('#m-st').hidden = false;
     body.scrollTop = 0;
   }
-  function closeModal() { $('#m-st').hidden = true; if (!$('#s-st-hub').hidden) openHub(); }
+  function closeModal() { $('#m-st').hidden = true; if (!$('#s-st-hub').hidden) openHub(); else if (!$('#s-tour').hidden) MG.Tour.refresh(); }
 
   function plusOf(s) {
     const p = { spd: 0, pow: 0, ctl: 0 };
@@ -564,6 +620,7 @@
         }, 1),
         el('p', { class: 'lead', text: '스피드는 발, 파워는 공의 빠르기, 컨트롤은 정확도예요. 빗금 친 부분은 장비가 더해 주는 만큼이에요. 눈금 5칸이 기본 캐릭터의 별 하나와 같아요.' }),
       );
+      if (s.t2) body.append(MG.Tour.abilBox(s));
     });
   }
 
@@ -590,12 +647,14 @@
         const own = s.own.includes(it.id), on = s.eq[it.slot] === it.id;
         if (it.price < 0 && !own) continue;         // 특별한 장비는 얻은 뒤에만 보인다
         if (!own && it.ch > top + 1) continue;      // 다다음 장의 물건은 아직 모른다
-        const locked = !own && it.ch > top;
+        const isle = s.t2 ? (s.t2.end ? 9 : s.t2.isle) : 0;
+        if (it.isle && !own && (!s.t2 || it.isle > isle + 1)) continue; // 투어의 물건은 투어를 시작해야, 다음 섬 것까지만 보인다
+        const locked = !own && (it.ch > top || (it.isle || 0) > isle);
         const can = own || s.coin >= it.price;
         const stat = itemLine(it);
         const row = el('button', { type: 'button', class: 'shop-item' + (on ? ' on' : '') + (locked ? ' locked' : !can ? ' cant' : '') }, [
           el('span', { class: 'ico' + (it.col ? '' : ' none'), style: it.col ? `--c:${it.col}` : '' }),
-          el('span', null, [el('b', { text: locked ? '???' : it.name }), stat && !locked ? el('small', { class: 'plus', text: stat }) : null, el('small', { text: locked ? `${it.ch}장에 가면 살 수 있어요` : it.desc })]),
+          el('span', null, [el('b', { text: locked ? '???' : it.name }), stat && !locked ? el('small', { class: 'plus', text: stat }) : null, el('small', { text: locked ? (it.isle ? `별빛 투어의 ${MG.TOUR.isle(it.isle).name}에 가면 살 수 있어요` : `${it.ch}장에 가면 살 수 있어요`) : it.desc })]),
           locked ? el('span', { class: 'act', text: '잠김' }) : on ? el('span', { class: 'act', text: '장착 중' }) : own ? el('span', { class: 'act', text: '장착하기' }) : el('span', { class: 'act coin', text: it.price }),
         ]);
         if (locked) row.disabled = true;
@@ -654,7 +713,7 @@
       $('#m-st-close').addEventListener('click', () => { A.click(); closeModal(); });
       $('#talk-box').addEventListener('click', () => talkNext());
       $('#s-st-talk').addEventListener('click', e => { if (e.target.id === 'talk-bg' || e.target.classList.contains('talk-face') || e.target.parentNode.id === 'talk-bg') talkNext(); });
-      $('#talk-skip').addEventListener('click', e => { e.stopPropagation(); A.click(); talkEnd(); });
+      $('#talk-skip').addEventListener('click', e => { e.stopPropagation(); A.click(); talkSkip(); });
     },
     open() { openSlots(); },
     // 다른 모드에서 쓰는 내 캐릭터(키운 능력치·장비·필살기 그대로). 없으면 null
@@ -671,25 +730,37 @@
         o.ch = Math.max(o.ch, n);
         for (const st of S.STAGES) if (cleared(s, st)) { if (st.end) o.end = true; if (st.extra) o.extra = true; }
       }
+      o.t = MG.Tour.sum(store.slots); // 시즌 2 의 진행
       return o;
     },
     // 연습장에서 번 코인을 지금 쓰는 저장 칸에 넣는다. 저장 칸이 없으면 false
     addCoin(n) { const s = sv(); if (!s) return false; s.coin = Math.min(1e7, s.coin + Math.max(0, Math.floor(n))); save(); return true; },
     who() { const s = sv(); return s ? s.name : ''; },
-    onEvent,
-    onResult,
+    // 시즌 2 의 경기는 tour.js(run.ext)가 받는다
+    onEvent(e, m) { if (run.ext) run.ext.onEvent(e, m); else onEvent(e, m); },
+    onResult(m) { if (run.ext) run.ext.onResult(m); else onResult(m); },
     // 일시정지 창에 보여 줄 도전 조건
-    pauseNote() { return run.stage ? '목표 · ' + S.goalText(run.stage).join(' · ') : ''; },
+    pauseNote() { return run.ext ? run.ext.pauseNote() : run.stage ? '목표 · ' + S.goalText(run.stage).join(' · ') : ''; },
     // 경기를 그만두고 진행 화면으로
-    quit() { run.T = null; run.m = null; openHub(run.stage ? run.stage.ch : 0); },
+    quit() {
+      if (run.ext) { const x = run.ext; run.ext = null; x.quit(); return; }
+      run.T = null; run.m = null; openHub(run.stage ? run.stage.ch : 0);
+    },
     // 대화 장면의 키 입력. 처리했으면 true
     onKey(e) {
       if (!talk.on || $('#s-st-talk').hidden) return false;
+      if (talk.choosing) { // 선택지: 숫자 키로 고른다(단추에 초점을 두고 Enter 를 눌러도 된다)
+        const n = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+        if (n && talk.choosing[n[2] - 1]) { e.preventDefault(); talkPick(n[2] - 1); return true; }
+        return false;
+      }
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ArrowRight') { e.preventDefault(); talkNext(); return true; }
-      if (e.code === 'Escape') { talkEnd(); return true; }
+      if (e.code === 'Escape') { talkSkip(); return true; }
       return false;
     },
     _store: store, _sv: sv, _save: save, _openHub: openHub, _run: run,
+    // tour.js 가 함께 쓰는 것들
+    _x: { sv, save, scene, fill, addXp, goalShow, openStat, openShop, openSkill, openModal, openHub, faces, castChar, slots: () => store.slots },
   };
   MG.Story = Story;
 })();

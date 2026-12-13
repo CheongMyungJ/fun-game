@@ -162,6 +162,7 @@
   // 스토리 모드의 도전 과제에만 쓰는 경기 길이(메뉴에는 나오지 않는다)
   MG.XFORMATS = {
     tb7: { key: 'tb7', name: '타이브레이크', desc: '7점 타이브레이크', games: 6, sets: 1, tbOnly: true },
+    bo3s: { key: 'bo3s', name: '결승', desc: '3게임 3세트 2선승', games: 3, sets: 2 },
   };
   MG.formatOf = k => MG.FORMATS[k] || MG.XFORMATS[k] || MG.FORMATS.short;
 

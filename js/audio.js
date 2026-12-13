@@ -162,6 +162,9 @@
     // 스토리: 레벨 업, 코인, 대화 글자 소리
     levelUp() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.14, null, i * 0.08)); this.tone(1568, 0.4, 'triangle', 0.12, null, 0.42); },
     coin() { this.tone(1319, 0.06, 'square', 0.05); this.tone(1760, 0.16, 'square', 0.05, null, 0.06); },
+    // 미니게임: 풍선이 터지는 소리, 상자에 금이 가거나 부서지는 소리
+    pop(gold) { this.noise(0.07, 0.34, 'highpass', 1800, 0.7); this.tone(gold ? 1568 : 880, 0.09, 'triangle', 0.12, gold ? 2093 : 1320); },
+    crack(broke) { this.noise(broke ? 0.26 : 0.12, broke ? 0.36 : 0.24, 'lowpass', broke ? 900 : 1400, 0.8); this.tone(broke ? 140 : 210, 0.12, 'square', 0.08, 80); },
     talk(me) { this.tone(me ? 620 : 470, 0.03, 'triangle', 0.035); },
     cheer(big) {
       const v = big ? 0.3 : 0.17;

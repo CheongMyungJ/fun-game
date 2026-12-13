@@ -355,7 +355,7 @@
     // 혼자 하는 경기에서는 내 캐릭터가 기록실에서 고른 차림으로 나온다(온라인은 방에서 받은 차림 그대로)
     if (cfg.mode !== 'attract' && !online && !app.spectate) cfg.chars = cfg.chars.map((c, i) => (i === 0 ? Meta.dress(c) : c));
     app.match = new (cfg.mode === 'drill' ? MG.Drill : MG.Match)({
-      kind: cfg.drill,
+      kind: cfg.drill, short: cfg.short,
       chars: cfg.chars, ctrl: cfg.ctrl, names: cfg.names, surface: cfg.surface, format: cfg.format,
       firstServer: cfg.firstServer, aiLevel: cfg.aiLevel, online,
       start: cfg.start, oneServe: cfg.oneServe, gauge: cfg.gauge, fixServer: cfg.fixServer, // 스토리의 도전 조건
@@ -1670,7 +1670,7 @@
   function quitMatch() {
     A.click();
     if (app.mode === 'story') { MG.Story.quit(); return; }
-    if (app.mode === 'drill') { Meta.abort(); leaveMatchView(); MG.DrillUI.open(); return; }
+    if (app.mode === 'drill') { Meta.abort(); MG.DrillUI.quit(); return; }
     goTitle();
   }
 
@@ -1737,8 +1737,9 @@
       oneZone: $('#shot-one'), oneName: $('#one-name'), rail: $('#swipe-rail'), canvas: $('#cv'), spBtn: $('#sp-btn'),
     });
     MG.Story.init({ $, $$, el, A, app, showScreen, showMsg, startMatch, startAttract, goTitle, later, endMatchUi });
+    MG.Tour.init({ $, $$, el, A, app, showScreen, showMsg, startMatch, startAttract, goTitle, later, endMatchUi });
     Meta.init({ $, $$, el, A, showScreen, myLook: () => MG.charById(mineId()), myName: () => myNick() || MG.charById(mineId()).name });
-    MG.DrillUI.init({ $, el, A, showScreen, startMatch, later, hint, callout, toAttract: leaveMatchView, myLook: () => MG.charById(mineId()) });
+    MG.DrillUI.init({ $, el, A, app, showScreen, startMatch, later, hint, callout, toAttract: leaveMatchView, myLook: () => MG.charById(mineId()) });
     syncPc(); syncLand();
     I.onTouchSeen = layout;
     I.onAnyKey = e => {
