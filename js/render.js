@@ -21,6 +21,7 @@
       this.cam = { x: 0, y: -30, z: 12, cos: 1, sin: 0, f: 500, cx: 0, cy: 0 };
       this.t = 0;
       this.trail = [];
+      this.deco = []; this.decoK = 0; this.decoAt = null; this.decoFade = 0; // 꾸미기의 공 효과가 지나간 자리(trail.js 가 그린다)
       this.parts = [];
       this.labels = [];              // 선수 머리 위에 잠깐 뜨는 글자(타이밍 판정)
       this.staA = [0, 0, 0, 0];      // 체력 막대가 보이는 정도
@@ -766,6 +767,46 @@
       const tr = this.trail;
       if (match.state === 'rally' && speed > 5 && !ghost) tr.push({ x: b.x, y: b.y, z: b.z });
       else if (tr.length) tr.shift();
+      // 꾸미기의 공 효과: 공을 친 선수가 고른 장식이 뒤에 남는다(원래 꼬리 밑에 깔린다).
+      // 화면 주사율과 상관없이 같은 모양이 되도록, 공이 0.3m 나아갈 때마다 점을 하나씩 남긴다
+      const dc = this.deco, STEP = 0.3;
+      if (match.state === 'rally' && speed > 5 && !ghost) {
+        const hp = match.players[b.lastHitter], wr = hp && hp.char.wear, id = (wr && wr.tr) || '';
+        let at = this.decoAt;
+        const far = at ? Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) : 0;
+        if (!at || !dc.length || far > STEP * 9) { dc.length = 0; at = this.decoAt = { x: b.x, y: b.y, z: b.z }; dc.push({ x: b.x, y: b.y, z: b.z, k: this.decoK++, id }); }
+        else {
+          for (let d = far; d >= STEP; d -= STEP) {
+            const f = STEP / d;
+            at.x += (b.x - at.x) * f; at.y += (b.y - at.y) * f; at.z += (b.z - at.z) * f;
+            dc.push({ x: at.x, y: at.y, z: at.z, k: this.decoK++, id });
+          }
+        }
+        this.decoFade = 0;
+        while (dc.length > 20) dc.shift();
+        // 받아친 직후에는 두 사람의 효과가 잠깐 같이 보인다. 같은 선수의 타구끼리 묶어서 그린다
+        const n = dc.length + 1;
+        for (let i = 0; i < dc.length;) {
+          let j = i;
+          const seg = [];
+          while (j < dc.length && dc[j].id === dc[i].id) { const q = this.P(dc[j].x, dc[j].y, dc[j].z + 0.1); seg.push({ x: q.x, y: q.y, s: q.s, k: dc[j].k }); j++; }
+          // 마지막 토막은 공이 지금 있는 자리까지 잇는다
+          if (j === dc.length && dc[i].id === id) { const q = this.P(b.x, b.y, b.z + 0.1); seg.push({ x: q.x, y: q.y, s: q.s, k: this.decoK }); }
+          if (dc[i].id) MG.Trail.draw(ctx, dc[i].id, seg, this.t, 1, i, n);
+          i = j;
+        }
+      } else if (dc.length) {
+        // 공이 멈추면 뒤에서부터 사라진다
+        this.decoFade = (this.decoFade || 0) + dt * 70;
+        while (this.decoFade >= 1 && dc.length) { dc.shift(); this.decoFade -= 1; }
+        for (let i = 0; i < dc.length;) {
+          let j = i;
+          const seg = [];
+          while (j < dc.length && dc[j].id === dc[i].id) { const q = this.P(dc[j].x, dc[j].y, dc[j].z + 0.1); seg.push({ x: q.x, y: q.y, s: q.s, k: dc[j].k }); j++; }
+          if (dc[i].id) MG.Trail.draw(ctx, dc[i].id, seg, this.t, 1, i + 20 - dc.length, 21);
+          i = j;
+        }
+      }
       // 느린 화면에서는 꼬리가 길고 진해진다
       const hot = match.clean && match.state === 'rally' ? this.slow : 0;
       const maxTr = (fx ? 16 : perf ? 13 : 9) + Math.round(30 * hot);

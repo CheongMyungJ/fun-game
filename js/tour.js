@@ -964,11 +964,11 @@
     });
   }
 
-  // ───────── 업적(칭호만) ─────────
+  // ───────── 업적 ─────────
   MG.Meta.addAch([
     { id: 't1', name: '섬 여행자', desc: '별빛 투어에서 첫 번째 섬의 챔피언 이기기', title: 1, goal: 1, get: (s, x) => (x.t ? x.t.done : 0) },
     { id: 't2', name: '별빛 챔피언', desc: '별빛 컵에서 우승하기', title: 1, goal: 1, get: (s, x) => (x.t ? x.t.end : 0) },
-    { id: 't3', name: '별 수집가', desc: '별빛 투어에서 별 45개 모으기', title: 1, goal: 45, get: (s, x) => (x.t ? x.t.stars : 0) },
+    { id: 't3', name: '별 수집가', desc: '별빛 투어에서 별 45개 모으기', title: 1, goal: 45, item: 'trbow', get: (s, x) => (x.t ? x.t.stars : 0) },
     { id: 't4', name: '별빛 완전 정복', desc: '별빛 투어의 별 90개를 모두 모으기', title: 1, goal: 90, get: (s, x) => (x.t ? x.t.stars : 0) },
     { id: 't5', name: '도감 박사', desc: '선수 카드 30장 모으기', title: 1, goal: 30, get: (s, x) => (x.t ? x.t.cards : 0) },
     { id: 't6', name: '랭킹 1위', desc: '랭킹전에서 1위에 오르기', title: 1, goal: 1, get: (s, x) => (x.t ? x.t.rank1 : 0) },

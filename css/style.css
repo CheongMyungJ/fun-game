@@ -1022,6 +1022,9 @@ kbd {
 .wear-view canvas { width: 120px; height: 120px; background: var(--paper-2); border-radius: 18px; }
 .wear-view figcaption { font-size: 12.5px; color: var(--muted); }
 .wear-tip { max-width: none; font-size: 14px; }
+/* 공 효과 미리보기: 공이 되풀이해서 날아간다 */
+.trail-view { display: block; width: 100%; max-width: 440px; height: 76px; border-radius: 14px; border: var(--line) solid var(--ink); background: #4C8FE6; }
+.trail-cap { display: block; font-size: 12.5px; color: var(--muted); margin: 2px 0 4px; }
 .wear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
 .wear { position: relative; display: flex; flex-direction: column; align-items: center; padding: 4px 2px 5px; border: var(--line) solid transparent; border-radius: 14px; background: var(--paper-2); font-size: 13px; line-height: 1.2; }
 .wear canvas { width: 60px; height: 60px; }
