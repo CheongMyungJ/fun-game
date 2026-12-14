@@ -148,6 +148,44 @@
     if (app.r) app.r.setPads(top, touch ? (W < H ? 170 : 40) : (playing ? 30 : 16));
   }
 
+  /* 끌기가 화면 전체의 스크롤로 넘어가지 않게 막는다.
+     이 화면은 통째로는 스크롤되지 않지만, 목록 끝에서 더 끌거나 스크롤할 것이 없는 곳을 끌면 브라우저는 남은 움직임을
+     화면 전체(와 브라우저를 품은 앱)에 넘긴다. 카카오톡 같은 앱 안 브라우저는 그것을 받아 화면을 통째로 밀어 올리고,
+     그 상태로 경기에 들어가면 위쪽이 잘린다. 그래서 손가락이 움직이기 시작할 때, 그 방향으로 실제로 움직일 목록이
+     없으면 그 끌기를 스크롤로 만들지 않는다(누르기와 게임 조작은 그대로다) */
+  function guardPan() {
+    const scrolls = v => v === 'auto' || v === 'scroll';
+    // el 과 그 조상 가운데, 이 방향으로 더 움직일 수 있는 스크롤 칸이 있는가
+    const canPan = (el, dx, dy) => {
+      const vert = Math.abs(dy) >= Math.abs(dx);
+      for (let e = el; e && e.nodeType === 1 && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+        if (!vert && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA')) return true; // 긴 글을 옆으로 넘겨 보는 것은 둔다
+        const cs = getComputedStyle(e);
+        if (vert) {
+          if (scrolls(cs.overflowY) && e.scrollHeight > e.clientHeight + 1 && (dy > 0 ? e.scrollTop > 0 : e.scrollTop + e.clientHeight < e.scrollHeight - 1)) return true;
+        } else if (scrolls(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && (dx > 0 ? e.scrollLeft > 0 : e.scrollLeft + e.clientWidth < e.scrollWidth - 1)) return true;
+      }
+      return false;
+    };
+    let pan = null;
+    document.addEventListener('touchstart', e => {
+      const t = e.touches[0];
+      pan = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target, ok: null } : { ok: false };
+    }, { capture: true, passive: true });
+    document.addEventListener('touchmove', e => {
+      if (!pan || !e.cancelable) return;
+      if (pan.ok === null) {
+        const t = e.touches[0], dx = t.clientX - pan.x, dy = t.clientY - pan.y;
+        if (Math.abs(dx) + Math.abs(dy) < 3) return; // 아직 방향을 알 수 없다
+        pan.ok = canPan(pan.el, dx, dy);
+      }
+      if (!pan.ok) e.preventDefault();
+    }, { capture: true, passive: false });
+    const end = e => { if (!e.touches.length) pan = null; };
+    document.addEventListener('touchend', end, { capture: true, passive: true });
+    document.addEventListener('touchcancel', end, { capture: true, passive: true });
+  }
+
   // ───────── 소리 버튼 ─────────
   const ICON_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2.2" stroke-linecap="round"></path></svg>';
   const ICON_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke-width="2.2" stroke-linecap="round"></path></svg>';
@@ -1922,6 +1960,7 @@
     };
     window.addEventListener('scroll', unscroll, { capture: true, passive: true });
     window.addEventListener('resize', unscroll);
+    guardPan();
     document.addEventListener('focusout', () => setTimeout(unscroll, 60));
     document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode !== 'online') openPause(); });
     window.addEventListener('pagehide', () => { if (app.on.role) Net.close(); });
