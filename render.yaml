@@ -1,0 +1,18 @@
+# Render 배포 설정 (Blueprint).  README 의 "배포" 항목 참고.
+services:
+  - type: web
+    name: tiger-hill
+    runtime: docker
+    plan: free
+    region: singapore                         # 한국에서 가장 가까운 지역
+    branch: claude/wonderful-hawking-lj253k   # main 에 합친 뒤에는 이 줄을 지우세요
+    healthCheckPath: /api/status
+    envVars:
+      - key: TRUST_PROXY                      # Render 프록시 뒤에서 접속 IP 를 구분
+        value: "1"
+    # 무료 플랜은 서버가 쉬거나 다시 켜질 때 계정·캐릭터가 지워집니다.
+    # 계속 보존하려면 위 plan 을 starter 로 바꾸고 아래 디스크의 주석을 푸세요.
+    # disk:
+    #   name: tiger-data
+    #   mountPath: /data
+    #   sizeGB: 1

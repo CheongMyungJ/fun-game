@@ -151,6 +151,23 @@ tools/bot.js  서버 점검용 봇
 
 서버가 계속 켜져 있어야 하고 WebSocket이 필요하므로, 정적 호스팅(GitHub Pages 등)만으로는 안 됩니다. Docker를 지원하는 서비스(Fly.io, Render, Railway, 직접 운영하는 서버 등)에 올리면 됩니다.
 
+### Render 에 올리기
+
+저장소에 들어 있는 `render.yaml` 로 바로 배포할 수 있습니다.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/CheongMyungJ/fun-game/tree/claude/wonderful-hawking-lj253k)
+
+1. 위 버튼을 누르고 Render 에 가입(또는 로그인)합니다.
+2. 설정 내용을 확인하고 **Deploy Blueprint**(또는 Apply)를 누릅니다.
+3. 몇 분 뒤 빌드가 끝나면 `https://tiger-hill-….onrender.com` 형태의 주소가 생깁니다. 이 주소를 폰 브라우저에서 엽니다.
+
+무료 플랜에서 알아둘 점:
+
+- 15분 동안 접속이 없으면 서버가 잠들고, 다시 접속하면 깨어나는 데 1분쯤 걸립니다. 게임을 하는 동안에는 잠들지 않습니다.
+- 디스크가 보존되지 않아 **서버가 잠들거나 다시 배포되면 계정·캐릭터가 지워집니다.** 계속 보존하려면 `render.yaml` 의 `plan` 을 `starter` 로 바꾸고 `disk` 주석을 풀어 유료 플랜으로 올리세요.
+
+### Docker 로 직접 올리기
+
 ```bash
 docker build -t tiger-hill .
 docker run -d -p 8080:8080 -v tiger-data:/data tiger-hill
