@@ -1,0 +1,107 @@
+// 퀘스트: 수락/진행/완료
+import { QUEST_BY_ID } from '../../shared/quests.js';
+import { NPC_BY_ID } from '../../shared/world.js';
+import { ITEMS } from '../../shared/items.js';
+import { NPC_RANGE } from '../../shared/constants.js';
+import { countItem, removeItem, canAddAll } from './inventory.js';
+import { addXp, giveItems } from './rewards.js';
+
+const MAX_ACTIVE = 8;
+
+export function nearNpc(world, p, npcId) {
+  const npc = typeof npcId === 'string' ? NPC_BY_ID[npcId] : null;
+  if (!npc) return null;
+  if (p.dead) return null;
+  if (Math.hypot(p.x - npc.x, p.z - npc.z) > NPC_RANGE) { world.sys(p, `${npc.name}에게 더 가까이 가세요.`, 'warn'); return null; }
+  return npc;
+}
+
+function matches(o, type, key) {
+  if (o.type !== type) return false;
+  switch (type) {
+    case 'kill': return o.target === key;
+    case 'gather': return !o.kind || o.kind === key;
+    case 'craft': return !o.item || o.item === key;
+    default: return true;   // fish, tradeSell, enhance
+  }
+}
+
+// 진행 중인 퀘스트의 목표에 n 만큼 진척
+export function questCredit(world, p, type, key, n = 1) {
+  let changed = false;
+  for (const [id, prog] of Object.entries(p.q.active)) {
+    const def = QUEST_BY_ID[id];
+    if (!def) continue;
+    def.obj.forEach((o, i) => {
+      if (!matches(o, type, key) || prog[i] >= o.n) return;
+      prog[i] = Math.min(o.n, prog[i] + n);
+      changed = true;
+    });
+  }
+  if (changed) world.sendQuests(p);
+}
+
+// 'collect' 목표의 진행 수는 가방에 든 개수를 그대로 반영한다(가방이 바뀔 때마다 호출)
+export function refreshCollect(world, p) {
+  let changed = false;
+  for (const [id, prog] of Object.entries(p.q.active)) {
+    const def = QUEST_BY_ID[id];
+    if (!def) continue;
+    def.obj.forEach((o, i) => {
+      if (o.type !== 'collect') return;
+      const have = Math.min(o.n, countItem(p.inv, o.item));
+      if (prog[i] !== have) { prog[i] = have; changed = true; }
+    });
+  }
+  if (changed) world.sendQuests(p);
+}
+
+export function handleQAccept(world, p, msg) {
+  const def = QUEST_BY_ID[msg.id];
+  if (!def) return;
+  if (!nearNpc(world, p, def.giver)) return;
+  if (p.q.active[def.id] || p.q.done.includes(def.id)) return;
+  if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 받을 수 있는 의뢰입니다.`, 'warn');
+  if (def.prereq && !p.q.done.includes(def.prereq)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
+  if (Object.keys(p.q.active).length >= MAX_ACTIVE) return world.sys(p, `의뢰는 한 번에 ${MAX_ACTIVE}개까지 받을 수 있습니다.`, 'warn');
+  p.q.active[def.id] = def.obj.map((o) => (o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : 0));
+  world.sendQuests(p);
+  world.sys(p, `의뢰 수락: ${def.name}`, 'good');
+}
+
+export function handleQTurnIn(world, p, msg) {
+  const def = QUEST_BY_ID[msg.id];
+  if (!def) return;
+  const prog = p.q.active[def.id];
+  if (!prog) return;
+  if (!nearNpc(world, p, def.turnIn)) return;
+  for (let i = 0; i < def.obj.length; i++) {
+    const o = def.obj[i];
+    const have = o.type === 'collect' ? countItem(p.inv, o.item) : prog[i];
+    if (have < o.n) return world.sys(p, '아직 의뢰를 끝내지 못했습니다.', 'warn');
+  }
+  const rewards = (def.reward.items || []).map(([id, n]) => (ITEMS[id].type === 'equip' ? { id, n, r: 1 } : { id, n }));
+  // 수집품을 낸 뒤의 가방에 보상이 들어가는지 확인
+  const test = p.inv.map((it) => (it ? { ...it } : null));
+  for (const o of def.obj) if (o.type === 'collect') removeItem(test, o.item, o.n);
+  if (!canAddAll(test, rewards)) return world.sys(p, '가방이 가득 차서 보상을 받을 수 없습니다.', 'warn');
+
+  for (const o of def.obj) if (o.type === 'collect') removeItem(p.inv, o.item, o.n);
+  delete p.q.active[def.id];
+  p.q.done.push(def.id);
+  const got = giveItems(world, p, rewards);
+  p.gold += def.reward.gold || 0;
+  world.send(p, { t: 'loot', items: got, gold: def.reward.gold || 0, xp: def.reward.xp || 0 });
+  world.sendGold(p);
+  world.sendQuests(p);
+  world.sendInv(p);
+  world.sys(p, `의뢰 완료: ${def.name}`, 'good');
+  addXp(world, p, def.reward.xp || 0);
+  world.savePlayer(p);
+}
+
+export function handleQAbandon(world, p, msg) {
+  if (typeof msg.id !== 'string' || !p.q.active[msg.id]) return;
+  delete p.q.active[msg.id];
+  world.sendQuests(p);
+}

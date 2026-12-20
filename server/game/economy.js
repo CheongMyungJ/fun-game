@@ -1,0 +1,197 @@
+// 경제: 상점, 무역 시세, 제작/요리, 강화
+import { ITEMS, SHOPS, TRADE, TRADE_GOODS, RECIPE_BY_ID, hasTag } from '../../shared/items.js';
+import { TOWNS } from '../../shared/world.js';
+import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, enhanceInfo } from '../../shared/formulas.js';
+import { EQUIP_SLOTS, INV_SIZE, LIFE_NAMES } from '../../shared/constants.js';
+import { nearNpc, questCredit } from './quests.js';
+import { addItem, removeItem, countItem, cloneInv, removeFromSlot, canAddAll } from './inventory.js';
+import { addLifeXp } from './life.js';
+import { recalc } from './player.js';
+import { isInt } from './util.js';
+
+const SELL_ROLES = ['shop', 'forge', 'cook', 'fish', 'trade'];
+const MONEY = '엽전';
+
+// ---------------------------------------------------------------- 상점
+export function handleBuy(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc) return;
+  const def = typeof msg.item === 'string' ? ITEMS[msg.item] : null;
+  if (!def || !def.buy || !npc.shop || !SHOPS[npc.shop]?.includes(def.id)) return;
+  if (!isInt(msg.n, 1, 99)) return;
+  const cost = def.buy * msg.n;
+  if (p.gold < cost) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
+  if (!canAddAll(p.inv, [{ id: def.id, n: msg.n }])) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
+  addItem(p.inv, def.id, msg.n);
+  p.gold -= cost;
+  world.sendGold(p);
+  world.sendInv(p);
+}
+
+export function handleSell(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.some((r) => SELL_ROLES.includes(r))) return;
+  if (!isInt(msg.slot, 0, INV_SIZE - 1)) return;
+  const it = p.inv[msg.slot];
+  if (!it) return;
+  const have = it.n ?? 1;
+  const n = msg.n === undefined ? have : msg.n;
+  if (!isInt(n, 1, have)) return;
+  const def = ITEMS[it.id];
+  let unit = sellValue(it);
+  if (def.type === 'fish' && npc.roles.includes('fish')) unit = Math.round(unit * 1.2);
+  removeFromSlot(p.inv, msg.slot, n);
+  p.gold += unit * n;
+  world.sendGold(p);
+  world.sendInv(p);
+}
+
+// ---------------------------------------------------------------- 무역
+export function createMarket(now) {
+  const m = { stock: {}, restockAt: {}, sold: {}, decayAt: now + TRADE.demandRecoverSec * 1000 };
+  for (const g of TRADE_GOODS) { m.stock[g] = TRADE.stockMax; m.restockAt[g] = now + TRADE.restockSec * 1000; }
+  for (const t of TOWNS) {
+    m.sold[t.id] = {};
+    for (const g of TRADE_GOODS) m.sold[t.id][g] = 0;
+  }
+  return m;
+}
+
+export function updateMarket(m, now) {
+  for (const g of TRADE_GOODS) {
+    if (now < m.restockAt[g]) continue;
+    m.restockAt[g] = now + TRADE.restockSec * 1000;
+    if (m.stock[g] < TRADE.stockMax) m.stock[g]++;
+  }
+  if (now >= m.decayAt) {
+    m.decayAt = now + TRADE.demandRecoverSec * 1000;
+    for (const t of TOWNS) for (const g of TRADE_GOODS) if (m.sold[t.id][g] > 0) m.sold[t.id][g]--;
+  }
+}
+
+function marketMsg(world, p, town) {
+  const m = world.market, lv = p.life.trade.lv;
+  return {
+    t: 'market', town,
+    goods: TRADE_GOODS.map((id) => {
+      const here = ITEMS[id].origin === town;
+      return { id, buy: here ? tradeBuyPrice(id) : null, sell: tradeSellPrice(id, town, demandFactor(m.sold[town][id]), lv), stock: here ? m.stock[id] : null };
+    }),
+  };
+}
+
+function traderNpc(world, p, npcId) {
+  const npc = nearNpc(world, p, npcId);
+  return npc && npc.town && npc.roles.includes('trade') ? npc : null;
+}
+
+export function handleTradeInfo(world, p, msg) {
+  const npc = traderNpc(world, p, msg.npc);
+  if (npc) world.send(p, marketMsg(world, p, npc.town));
+}
+
+export function handleTradeBuy(world, p, msg) {
+  const npc = traderNpc(world, p, msg.npc);
+  if (!npc) return;
+  const def = typeof msg.item === 'string' ? ITEMS[msg.item] : null;
+  if (!def || def.type !== 'trade' || def.origin !== npc.town) return;
+  if (!isInt(msg.n, 1, 99)) return;
+  const m = world.market;
+  if (m.stock[def.id] < msg.n) { world.sys(p, '재고가 부족합니다.', 'warn'); return world.send(p, marketMsg(world, p, npc.town)); }
+  const cost = tradeBuyPrice(def.id) * msg.n;
+  if (p.gold < cost) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
+  if (!canAddAll(p.inv, [{ id: def.id, n: msg.n }])) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
+  addItem(p.inv, def.id, msg.n);
+  m.stock[def.id] -= msg.n;
+  p.gold -= cost;
+  world.sendGold(p);
+  world.sendInv(p);
+  world.send(p, marketMsg(world, p, npc.town));
+}
+
+export function handleTradeSell(world, p, msg) {
+  const npc = traderNpc(world, p, msg.npc);
+  if (!npc || !isInt(msg.slot, 0, INV_SIZE - 1)) return;
+  const it = p.inv[msg.slot];
+  const def = it && ITEMS[it.id];
+  if (!def || def.type !== 'trade') return;
+  const n = msg.n === undefined ? it.n : msg.n;
+  if (!isInt(n, 1, it.n)) return;
+  const m = world.market, town = npc.town, lv = p.life.trade.lv;
+  const away = def.origin !== town;
+  let total = 0;
+  for (let i = 0; i < n; i++) total += tradeSellPrice(def.id, town, demandFactor(m.sold[town][def.id] + (away ? i : 0)), lv);
+  removeFromSlot(p.inv, msg.slot, n);
+  p.gold += total;
+  world.sendGold(p);
+  world.sendInv(p);
+  if (away) {
+    m.sold[town][def.id] += n;
+    const profit = total - tradeBuyPrice(def.id) * n;
+    addLifeXp(world, p, 'trade', Math.max(5, Math.round(profit / 10)));
+    questCredit(world, p, 'tradeSell', def.id, n);
+  }
+  world.send(p, marketMsg(world, p, town));
+}
+
+// ---------------------------------------------------------------- 제작/요리
+// 태그 재료는 값싼 것부터 쓴다
+function removeByTag(inv, tag, n) {
+  const slots = [];
+  for (let i = 0; i < inv.length; i++) if (inv[i] && hasTag(inv[i].id, tag)) slots.push(i);
+  slots.sort((a, b) => ITEMS[inv[a].id].value - ITEMS[inv[b].id].value);
+  for (const i of slots) {
+    if (n <= 0) break;
+    n -= removeFromSlot(inv, i, n);
+  }
+  return n <= 0;
+}
+
+export function handleCraft(world, p, msg) {
+  const rec = typeof msg.recipe === 'string' ? RECIPE_BY_ID[msg.recipe] : null;
+  if (!rec) return;
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.includes(rec.station)) return;
+  const n = msg.n === undefined ? 1 : msg.n;
+  if (!isInt(n, 1, 20)) return;
+  if (p.life[rec.life].lv < rec.lv) return world.sys(p, `${LIFE_NAMES[rec.life]} Lv.${rec.lv} 필요`, 'warn');
+  const inv = cloneInv(p.inv);
+  for (const ing of rec.in) {
+    const ok = ing.id ? removeItem(inv, ing.id, ing.n * n) : removeByTag(inv, ing.tag, ing.n * n);
+    if (!ok) return world.sys(p, '재료가 부족합니다.', 'warn');
+  }
+  const outDef = ITEMS[rec.out.id];
+  const count = outDef.type === 'equip' ? n : rec.out.n * n;
+  if (addItem(inv, rec.out.id, count, { r: rec.out.r || 0, e: 0 }) > 0) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
+  p.inv = inv;
+  world.send(p, { t: 'craftOk', recipe: rec.id, n, item: rec.out.id });
+  world.sendInv(p);
+  addLifeXp(world, p, rec.life, rec.xp * n);
+  questCredit(world, p, 'craft', rec.out.id, count);
+}
+
+// ---------------------------------------------------------------- 강화
+export function handleEnhance(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.includes('forge')) return;
+  let inst = null;
+  if (msg.where === 'inv' && isInt(msg.slot, 0, INV_SIZE - 1)) inst = p.inv[msg.slot];
+  else if (msg.where === 'eq' && EQUIP_SLOTS.includes(msg.slot)) inst = p.eq[msg.slot];
+  if (!inst || ITEMS[inst.id]?.type !== 'equip') return;
+  const info = enhanceInfo(inst);
+  if (!info) return world.sys(p, '더 이상 강화할 수 없습니다.', 'warn');
+  if (countItem(p.inv, info.stone) < 1) return world.sys(p, `${ITEMS[info.stone].name}이 필요합니다.`, 'warn');
+  if (p.gold < info.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
+  removeItem(p.inv, info.stone, 1);
+  p.gold -= info.gold;
+  const ok = Math.random() < info.chance;
+  if (ok) { inst.e = (inst.e || 0) + 1; delete inst.f; } else inst.f = (inst.f || 0) + 1;
+  world.send(p, { t: 'enh', ok, e: inst.e || 0, where: msg.where, slot: msg.slot });
+  world.sendGold(p);
+  world.sendInv(p);
+  if (msg.where === 'eq') {
+    world.sendEq(p);
+    if (ok) { recalc(p); world.sendStats(p); world.sendHp(p); }
+  }
+  if (ok) questCredit(world, p, 'enhance', inst.id, 1);
+}

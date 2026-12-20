@@ -11,12 +11,14 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "test": "node --disable-warning=ExperimentalWarning tools/bot.js"
   },
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "dependencies": {
-    "three": "^0.171.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "three": "^0.171.0",
     "vite": "^6.0.0"
   }
 }

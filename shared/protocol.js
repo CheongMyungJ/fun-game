@@ -45,12 +45,13 @@
 //  enter     { e: [Entity, ...] }              시야에 들어온 엔티티들
 //  leave     { ids: [id, ...] }
 //  snap      { s: [[id, x, z, r, m], ...] }    움직인 엔티티 위치(10Hz). m: 1 이동 / 0 정지. 자기 자신은 포함하지 않음
-//  cast      { id, k, x, z, r, d? }            다른 플레이어의 동작 시전(연출용)
+//  cast      { id, k, x, z, r, d? }            다른 플레이어의 동작 시전(연출용). k 가 'dodge' 면 회피(r: 구르는 방향)
 //  matk      { id, a, x, z, r, tx?, tz? }      몬스터가 공격 a 번 예고 시작 (windup 뒤 판정). atTarget 이면 tx,tz 가 목표 지점
 //  proj      { id, x, z, r, speed, range, rad, n?, spread? }   몬스터가 탄 발사(연출용. 플레이어 탄은 cast 로 연출)
 //  hit       { s, g, d, c, hp, k?, kb?, stun? } s 가 g 에게 d 피해. c: 치명타 1/0, hp: g 의 남은 체력,
 //                                              kb: [x, z] 넉백 후 g 의 위치(몬스터), stun: 초
 //  miss      { s, g }                          g 가 무적으로 피함
+//  hp        { id, hp, mhp }                   피해 이외의 체력 변화(회복·재생·레벨 업·귀환한 몬스터의 체력 초기화). 자기 자신 것은 me 로 온다
 //  die       { id, by }                        사망. 몬스터는 잠시 뒤 leave 됨
 //  revive    { id, x, z, hp }                  플레이어 부활
 //  st        { id, st }                        엔티티 상태 비트 변경 (아래 ST_*)

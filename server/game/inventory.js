@@ -1,0 +1,112 @@
+// 인벤토리 조작 도우미. 칸 형식: null | { id, n } | { id, r, e, f? }
+import { ITEMS } from '../../shared/items.js';
+import { INV_SIZE, EQUIP_SLOTS } from '../../shared/constants.js';
+
+export function emptyInv() {
+  return new Array(INV_SIZE).fill(null);
+}
+
+export function isEquipInst(it) {
+  return !!it && ITEMS[it.id]?.type === 'equip';
+}
+
+function cleanSlot(it) {
+  if (!it || typeof it !== 'object') return null;
+  const def = ITEMS[it.id];
+  if (!def) return null;
+  if (def.type === 'equip') {
+    const out = { id: def.id, r: Math.min(4, Math.max(0, it.r | 0)), e: Math.min(10, Math.max(0, it.e | 0)) };
+    if (it.f > 0) out.f = it.f | 0;
+    return out;
+  }
+  const n = it.n | 0;
+  return n > 0 ? { id: def.id, n: Math.min(n, def.stack) } : null;
+}
+
+// 저장된 데이터를 안전한 형태로 정리
+export function sanitizeInv(raw) {
+  const inv = emptyInv();
+  if (Array.isArray(raw)) for (let i = 0; i < INV_SIZE && i < raw.length; i++) inv[i] = cleanSlot(raw[i]);
+  return inv;
+}
+export function sanitizeEq(raw) {
+  const eq = {};
+  for (const s of EQUIP_SLOTS) {
+    const it = cleanSlot(raw?.[s]);
+    eq[s] = it && ITEMS[it.id].type === 'equip' && ITEMS[it.id].slot === s ? it : null;
+  }
+  return eq;
+}
+
+export function countItem(inv, id) {
+  let n = 0;
+  for (const it of inv) if (it && it.id === id) n += it.n || 1;
+  return n;
+}
+
+export function freeSlots(inv) {
+  let n = 0;
+  for (const it of inv) if (!it) n++;
+  return n;
+}
+
+// 아이템을 넣고, 못 넣은 개수를 돌려준다. 장비는 inst({ r, e })를 복사해 칸마다 하나씩.
+export function addItem(inv, id, n = 1, inst = null) {
+  const def = ITEMS[id];
+  if (!def || n <= 0) return n;
+  if (def.type === 'equip') {
+    for (let i = 0; i < inv.length && n > 0; i++) {
+      if (!inv[i]) { inv[i] = { id, r: inst?.r || 0, e: inst?.e || 0 }; n--; }
+    }
+    return n;
+  }
+  for (let i = 0; i < inv.length && n > 0; i++) {
+    const it = inv[i];
+    if (it && it.id === id && it.n < def.stack) {
+      const k = Math.min(n, def.stack - it.n);
+      it.n += k; n -= k;
+    }
+  }
+  for (let i = 0; i < inv.length && n > 0; i++) {
+    if (!inv[i]) {
+      const k = Math.min(n, def.stack);
+      inv[i] = { id, n: k }; n -= k;
+    }
+  }
+  return n;
+}
+
+// 쌓이는 아이템을 id 기준으로 n 개 제거. 부족하면 아무것도 하지 않고 false.
+export function removeItem(inv, id, n) {
+  if (countItem(inv, id) < n) return false;
+  for (let i = inv.length - 1; i >= 0 && n > 0; i--) {
+    const it = inv[i];
+    if (!it || it.id !== id) continue;
+    const k = Math.min(n, it.n || 1);
+    n -= k;
+    if (it.n === undefined || it.n - k <= 0) inv[i] = null; else it.n -= k;
+  }
+  return true;
+}
+
+// 칸에서 n 개 제거(장비는 통째로). 실제 제거한 개수
+export function removeFromSlot(inv, slot, n) {
+  const it = inv[slot];
+  if (!it) return 0;
+  if (it.n === undefined) { inv[slot] = null; return 1; }
+  const k = Math.min(n, it.n);
+  it.n -= k;
+  if (it.n <= 0) inv[slot] = null;
+  return k;
+}
+
+export function cloneInv(inv) {
+  return inv.map((it) => (it ? { ...it } : null));
+}
+
+// list: [{ id, n, r? }] 가 모두 들어가는지 (복사본에 넣어 본다)
+export function canAddAll(inv, list) {
+  const copy = cloneInv(inv);
+  for (const it of list) if (addItem(copy, it.id, it.n, it) > 0) return false;
+  return true;
+}
