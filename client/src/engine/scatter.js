@@ -5,6 +5,8 @@ import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
 import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS } from './terrain.js';
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
+import { outlineGeometry } from '../models/util.js';
+import { fadeU, lodU, propOutline, FADE_PARS, fadeGLSL } from '../models/propkit.js';
 
 const HALF = WORLD.half;
 const CELL = 6;                       // 나무 배치 격자(m)
@@ -22,8 +24,7 @@ const BIOME_TREES = {
 };
 
 // ------------------------------------------------------------ 카메라 가까이의 나무·건물 비쳐 보이기
-// 카메라와 캐릭터 사이를 가로막는 물체를 점점이 지워(디더) 시야를 틔운다.
-const fadeU = { uFadeNear: { value: 2.4 }, uFadeFar: { value: 5.9 } };
+// 카메라와 캐릭터 사이를 가로막는 물체를 점점이 지워(디더) 시야를 틔운다. (외곽선 재질은 propOutline 이 같은 일을 한다)
 const fadeCache = new Map();
 function fadeMaterial(src) {
   let m = fadeCache.get(src);
@@ -34,27 +35,44 @@ function fadeMaterial(src) {
     if (prev) prev.call(m, shader, renderer);
     shader.uniforms.uFadeNear = fadeU.uFadeNear;
     shader.uniforms.uFadeFar = fadeU.uFadeFar;
+    shader.uniforms.uFadeHole = fadeU.uFadeHole;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFadeNear;\nuniform float uFadeFar;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  {
-    float nf = smoothstep(uFadeNear, uFadeFar, 1.0 / gl_FragCoord.w);
-    if (nf < 1.0) {
-      float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      if (dn > nf) discard;
-    }
-  }`);
+      .replace('#include <common>', '#include <common>\n' + FADE_PARS)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + fadeGLSL('1.0 / gl_FragCoord.w'));
   };
   m.customProgramCacheKey = () => 'nearfade:' + (src.customProgramCacheKey ? src.customProgramCacheKey() : '');
   fadeCache.set(src, m);
   return m;
 }
-function applyFade(obj) {
-  obj.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material)) return;
-    o.material = fadeMaterial(o.material);
-  });
+// ------------------------------------------------------------ 멀리 있는 나무(저해상도)
+// 가까운 구역(lodU) 안의 인스턴스는 고해상도 모델이 대신 그려지므로 정점 셰이더에서 화면 밖으로 치운다.
+const farCache = new Map();
+function farMaterial(src) {
+  let m = farCache.get(src);
+  if (m) return m;
+  m = src.clone();
+  const prev = src.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev.call(m, shader, renderer);
+    shader.uniforms.uLodC = lodU.uLodC;
+    shader.uniforms.uLodR = lodU.uLodR;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLodC;\nuniform float uLodR;')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+  #ifdef USE_INSTANCING
+  {
+    vec2 ld = instanceMatrix[3].xz - uLodC.xz;
+    if (dot(ld, ld) < uLodR * uLodR) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }
+  #endif`);
+  };
+  m.customProgramCacheKey = () => 'lodfar:' + (src.customProgramCacheKey ? src.customProgramCacheKey() : '');
+  farCache.set(src, m);
+  return m;
 }
+// 품질별 고해상도 구역 반지름(m)과 외곽선 여부
+const NEAR = { low: { r: 18, line: 0 }, mid: { r: 32, line: 24 }, high: { r: 50, line: 36 } };
+const NEAR_CELL = 24;
 
 // ------------------------------------------------------------ 충돌체 (공간 해시)
 const CGRID = 8;
@@ -157,9 +175,32 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   root.name = 'scatter';
   const chunkList = [];
 
+  // 종류 목록과, 가까운 구역을 채울 때 쓰는 인스턴스 색인
+  const types = [];
+  const typeIndex = new Map();
+  const typeOf = (key) => {
+    let i = typeIndex.get(key);
+    if (i === undefined) {
+      const def = key[0] === 't' ? trees[key.slice(2)] : key[0] === 'r' ? rocks[+key.slice(2)] : bush;
+      i = types.length;
+      types.push({ key, def, shadow: key[0] !== 'b', near: null });
+      typeIndex.set(key, i);
+    }
+    return i;
+  };
+  const nearGrid = new Map();     // 칸 → [{ k, x, z, m }]
+  const ncell = (x, z) => Math.floor((x + HALF) / NEAR_CELL) * 1024 + Math.floor((z + HALF) / NEAR_CELL);
+
   for (let cz = 0; cz < CHUNKS; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
     const buckets = new Map();     // 종류 → 행렬 배열
-    const push = (key, m) => { if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(m.clone()); };
+    const push = (key, m, x, z) => {
+      if (!buckets.has(key)) buckets.set(key, []);
+      const mm = m.clone();
+      buckets.get(key).push(mm);
+      const c = ncell(x, z);
+      if (!nearGrid.has(c)) nearGrid.set(c, []);
+      nearGrid.get(c).push({ k: typeOf(key), x, z, m: mm.elements });
+    };
     for (let j = 0; j < CELLS_PER_CHUNK; j++) for (let i = 0; i < CELLS_PER_CHUNK; i++) {
       const ix = cx * CELLS_PER_CHUNK + i, iz = cz * CELLS_PER_CHUNK + j;
       const x = -HALF + (ix + 0.15 + 0.7 * hash2(ix, iz, 11)) * CELL;
@@ -177,41 +218,38 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       const wild = BIOME_TREES.plains.d + 0.24 * smoothstep(0.52, 0.7, fbm(x / 70, z / 70, 41, 3));
       const k = bi.biome === 'plains' ? 0 : smoothstep(0, 0.3, bi.w);
       const density = lerp(wild, zone.d, k);
-      const types = k > 0.4 ? zone.types : BIOME_TREES.plains.types;
+      const zt = k > 0.4 ? zone.types : BIOME_TREES.plains.types;
       const roll = hash2(ix, iz, 13), pick = hash2(ix, iz, 14), rot = hash2(ix, iz, 15) * Math.PI * 2;
 
       if (roll < density) {
-        let name = pickType(types, pick);
+        let name = pickType(zt, pick);
         if (!trees[name]) name = 'broadleaf';
         const t = trees[name];
         const sc = 0.8 + hash2(ix, iz, 16) * 0.55;
         _p.set(x, h - 0.15, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc * (0.9 + hash2(ix, iz, 17) * 0.25), sc);
-        push('t:' + name, _m.compose(_p, _q, _s));
+        push('t:' + name, _m.compose(_p, _q, _s), x, z);
         addCollider({ x, z, r: Math.max(0.3, (t.trunkRadius || 0.35) * sc) }, 1.5);
       } else if (roll > 0.972) {
         const ri = Math.floor(pick * rocks.length) % rocks.length;
         const sc = 0.7 + hash2(ix, iz, 16) * 1.3;
         _p.set(x, h - 0.2 * sc, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc * (0.7 + hash2(ix, iz, 17) * 0.5), sc);
-        push('r:' + ri, _m.compose(_p, _q, _s));
+        push('r:' + ri, _m.compose(_p, _q, _s), x, z);
         addCollider({ x, z, r: (rocks[ri].radius || 0.8) * sc * 0.85 }, 3);
       } else if (!low && roll > 0.86) {
         const sc = 0.7 + hash2(ix, iz, 16) * 0.8;
         _p.set(x, h - 0.05, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc, sc);
-        push('b', _m.compose(_p, _q, _s));
+        push('b', _m.compose(_p, _q, _s), x, z);
       }
     }
     if (!buckets.size) continue;
     const g = new THREE.Group();
     for (const [key, mats] of buckets) {
-      let def;
-      if (key[0] === 't') def = trees[key.slice(2)];
-      else if (key[0] === 'r') def = rocks[+key.slice(2)];
-      else def = bush;
-      const im = new THREE.InstancedMesh(def.geometry, fadeMaterial(def.material), mats.length);
+      const def = types[typeIndex.get(key)].def;
+      const im = new THREE.InstancedMesh(def.lod || def.geometry, farMaterial(def.lodMaterial || def.material), mats.length);
       for (let n = 0; n < mats.length; n++) im.setMatrixAt(n, mats[n]);
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
-      im.castShadow = key[0] !== 'b';
+      im.castShadow = false;          // 그림자는 가까운(고해상도) 쪽이 드리운다
       im.receiveShadow = false;
       im.matrixAutoUpdate = false;
       g.add(im);
@@ -221,8 +259,91 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     chunkList.push({ g, x: -HALF + (cx + 0.5) * CHUNK_SIZE, z: -HALF + (cz + 0.5) * CHUNK_SIZE });
   }
 
+  // ---- 가까운 구역: 종류마다 고해상도 인스턴스 + 외곽선(인스턴스 행렬 공유)
+  const nearRoot = new THREE.Group();
+  nearRoot.name = 'scatter-near';
+  nearRoot.matrixAutoUpdate = false;
+  root.add(nearRoot);
+  function allocNear(t, cap) {
+    const old = t.near;
+    if (old) { nearRoot.remove(old.main); old.main.dispose(); if (old.line) { nearRoot.remove(old.line); old.line.dispose(); } }
+    const def = t.def;
+    const main = new THREE.InstancedMesh(def.geometry, fadeMaterial(def.material), cap);
+    main.frustumCulled = false; main.matrixAutoUpdate = false; main.receiveShadow = false; main.castShadow = t.shadow; main.count = 0;
+    nearRoot.add(main);
+    // 외곽선: def.line(줄기만) 이 있으면 그것만, 없으면 전체. def.outline 이 null 이면 외곽선 없음
+    let line = null;
+    const ol = def.outline;
+    const lg = def.line === undefined ? def.geometry : def.line;
+    if (ol && lg) {
+      line = new THREE.InstancedMesh(outlineGeometry(lg), propOutline({ thick: ol.thick, sway: def.sway || null, fadeT: ol.fadeT, lod: true }), cap);
+      line.instanceMatrix = main.instanceMatrix;
+      line.frustumCulled = false; line.matrixAutoUpdate = false; line.receiveShadow = false; line.castShadow = false; line.count = 0;
+      line.userData.outline = true;
+      nearRoot.add(line);
+    }
+    t.near = { main, line, cap, n: 0, nLine: 0 };
+  }
+  const near = { x: 1e9, z: 1e9, r: 0, line: -1 };
+  const counts = [];
+  function refillNear(cx, cz, r, rLine) {
+    near.x = cx; near.z = cz; near.r = r; near.line = rLine;
+    lodU.uLodC.value.set(cx, 0, cz);
+    lodU.uLodR.value = r;
+    lodU.uLineR.value = Math.max(1, rLine);
+    const r2 = r * r, rl2 = rLine * rLine;
+    const x0 = Math.floor((cx - r + HALF) / NEAR_CELL), x1 = Math.floor((cx + r + HALF) / NEAR_CELL);
+    const z0 = Math.floor((cz - r + HALF) / NEAR_CELL), z1 = Math.floor((cz + r + HALF) / NEAR_CELL);
+    for (let i = 0; i < types.length; i++) counts[i] = 0;
+    const inner = [], outer = [];
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
+      const list = nearGrid.get(gx * 1024 + gz);
+      if (!list) continue;
+      for (const it of list) {
+        const dx = it.m[12] - cx, dz = it.m[14] - cz, d2 = dx * dx + dz * dz;
+        if (d2 >= r2) continue;
+        (d2 < rl2 ? inner : outer).push(it);
+        counts[it.k]++;
+      }
+    }
+    for (let i = 0; i < types.length; i++) {
+      const t = types[i];
+      if (counts[i] && (!t.near || t.near.cap < counts[i])) allocNear(t, Math.max(32, Math.ceil(counts[i] * 1.5)));
+      if (t.near) t.near.n = t.near.nLine = 0;
+    }
+    // 외곽선을 그릴(안쪽) 인스턴스를 앞에 채운다 → 외곽선 메시는 앞의 nLine 개만 그린다
+    for (const it of inner) { const nr = types[it.k].near; nr.main.instanceMatrix.array.set(it.m, nr.n * 16); nr.n++; nr.nLine++; }
+    for (const it of outer) { const nr = types[it.k].near; nr.main.instanceMatrix.array.set(it.m, nr.n * 16); nr.n++; }
+    for (const t of types) {
+      const nr = t.near;
+      if (!nr) continue;
+      nr.main.count = nr.n;
+      nr.main.instanceMatrix.needsUpdate = true;
+      nr.main.visible = nr.n > 0;
+      if (nr.line) { nr.line.count = nr.nLine; nr.line.visible = nr.nLine > 0; }
+    }
+  }
+
   // 구조물
   const structures = [];
+  // 반환: 그 구조물의 외곽선 메시들(품질이 낮거나 멀면 끈다)
+  const dress = (obj) => {
+    const lines = [];
+    obj.traverse((o) => {
+      if (o.userData.outline) { o.castShadow = false; o.receiveShadow = false; lines.push(o); return; }
+      if (o.userData.lamp || o.name === 'lamp') {
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of ms) if (m && m.emissive && !world3d.lamps.includes(m)) world3d.lamps.push(m);
+        o.castShadow = false;
+        return;
+      }
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = !o.userData.sway;
+      if (!Array.isArray(o.material)) o.material = fadeMaterial(o.material);
+    });
+    return lines;
+  };
   for (const s of STRUCTURE_LIST) {
     const def = STRUCTURES[s.kind];
     let obj;
@@ -230,19 +351,10 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     if (!obj) continue;
     obj.position.set(s.x, groundAt(s.x, s.z) - 0.05, s.z);
     obj.rotation.y = s.rot;
-    obj.traverse((o) => {
-      if (o.isMesh) {
-        o.castShadow = true; o.receiveShadow = true;
-        if (o.userData.lamp || o.name === 'lamp') {
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of ms) if (m.emissive && !world3d.lamps.includes(m)) world3d.lamps.push(m);
-          o.castShadow = false;
-        } else if (!Array.isArray(o.material)) o.material = fadeMaterial(o.material);
-      }
-    });
+    const lines = dress(obj);
     obj.updateMatrixWorld(true);
     root.add(obj);
-    structures.push({ obj, x: s.x, z: s.z });
+    structures.push({ obj, x: s.x, z: s.z, lines });
     if (def?.solid) {
       if (def.round) addCollider({ x: s.x, z: s.z, r: def.w / 2, camH: s.kind === 'bigtree' ? 9 : 0 }, def.w / 2 + 1.5);
       else addCollider({ x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), camH: def.w >= 5 && def.d >= 4 ? 4.6 : 0 }, Math.hypot(def.w, def.d) / 2 + 1.5);
@@ -253,27 +365,38 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     try { obj = createDeck(d); } catch (e) { console.error('상판 생성 실패', d.id, e); continue; }
     obj.position.set(d.x, d.y, d.z);
     obj.rotation.y = d.rot;
-    obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    applyFade(obj);
+    const lines = dress(obj);
     root.add(obj);
-    structures.push({ obj, x: d.x, z: d.z, big: true });
+    structures.push({ obj, x: d.x, z: d.z, big: true, lines });
   }
 
   scene.add(root);
 
   return {
     root,
-    // 멀리 있는 청크/구조물은 그리지 않는다
     // camDist: 카메라와 캐릭터 사이 거리. 그보다 가까운 물체만 비쳐 보이게 한다
     setFade(camDist) {
       const far = Math.max(1.5, camDist * 0.8);
       fadeU.uFadeFar.value = far;
       fadeU.uFadeNear.value = far * 0.5;
     },
+    // 캐릭터를 가리는 물체에 구멍을 낸다. (px, py): 캐릭터의 화면 좌표(그리기 버퍼 픽셀), r: 반지름(px), depth: 캐릭터까지 거리. r = 0 이면 끔
+    setHole(px, py, r, depth) {
+      fadeU.uFadeHole.value.set(px, py, Math.max(1, r), r > 0 ? depth : 0);
+    },
+    // 멀리 있는 청크/구조물은 그리지 않는다. (x, z) 둘레는 고해상도 모델 + 외곽선으로 바꾼다
     update(camX, camZ, viewDist) {
       const far = viewDist + 75;
       for (const c of chunkList) c.g.visible = Math.hypot(c.x - camX, c.z - camZ) < far;
-      for (const s of structures) s.obj.visible = Math.hypot(s.x - camX, s.z - camZ) < viewDist + (s.big ? 40 : 25);
+      const q = NEAR[world3d.quality] || NEAR.mid;
+      const lineR = q.line > 0 ? q.line + 34 : 0;          // 구조물 외곽선은 가까운 것만(멀면 선이 뭉개지고 그리기 호출만 는다)
+      for (const s of structures) {
+        const d = Math.hypot(s.x - camX, s.z - camZ);
+        s.obj.visible = d < viewDist + (s.big ? 40 : 25);
+        const on = d < lineR + (s.big ? 30 : 0);
+        for (const o of s.lines) o.visible = on;
+      }
+      if (q.r !== near.r || q.line !== near.line || Math.hypot(camX - near.x, camZ - near.z) > 5) refillNear(camX, camZ, q.r, q.line);
     },
   };
 }

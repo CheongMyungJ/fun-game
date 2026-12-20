@@ -15,6 +15,17 @@
 
 그림·소리 파일 없이 지형, 캐릭터, 건물, 효과음, 배경 음악까지 모두 코드로 만들어집니다.
 
+### 그림 스타일
+
+애니메이션풍 **셀 셰이딩**으로 그립니다.
+
+- 캐릭터·몬스터·건물·나무에 두 단계 명암과 외곽선, 가장자리 빛(림 라이트)
+- 뼈대에 붙여 부드럽게 휘는 캐릭터·몬스터 12종, 눈 깜빡임, 흔들리는 머리카락·옷자락·꼬리
+- 손으로 칠한 듯한 지형 얼룩, 바람에 눕는 풀과 꽃, 물가 거품이 이는 물, 두 톤 구름과 먼 산
+- 시간대에 따라 흩날리는 꽃잎·낙엽과 밤의 반딧불이
+- 검기·충격파·번개·얼음 같은 스킬 이펙트, 타격 순간의 멈춤·화면 흔들림·번쩍임
+- 설정의 **그래픽 품질**(낮음·중간·높음)로 풀 밀도, 외곽선 거리, 그림자를 조절합니다. 끊기면 자동으로 한 단계 낮춥니다.
+
 | | |
 | --- | --- |
 | ![시작 화면](docs/screenshots/01-title.jpg) | ![캐릭터 만들기](docs/screenshots/02-create.jpg) |
@@ -49,6 +60,7 @@ npm start         # http://localhost:8080
 | `DATA_DIR` | `./data` | 계정·캐릭터가 저장되는 SQLite 파일 위치 |
 | `DEV_CHEATS` | 꺼짐 | `1` 이면 채팅 치트 명령 사용 가능(개발용) |
 | `TRUST_PROXY` | 꺼짐 | `1` 이면 프록시 뒤에서 `X-Forwarded-For` 로 접속 IP 판별 |
+| `REGISTER_LIMIT` | `20` | 같은 IP에서 한 시간 동안 허용하는 가입 횟수(자동 점검 때 늘려 씁니다) |
 
 ## 조작
 
@@ -77,6 +89,7 @@ npm run dev:client                # Vite 개발 서버 :5173 (/api, /ws 는 :808
 ```
 
 `http://localhost:5173` 으로 접속합니다. 서버 주소를 바꾸려면 `GAME_SERVER=http://호스트:포트 npm run dev:client`.
+파일을 고칠 때 화면이 저절로 새로 고쳐지는 것을 끄려면 `VITE_HMR=0 npm run dev:client`.
 
 ```bash
 npm test                          # 임시 서버를 띄우고 봇으로 가입·전투·생활·무역·결투 흐름을 점검 (약 45초)
@@ -113,8 +126,11 @@ server/     Node.js 게임 서버 (판정은 모두 서버가 함)
   db.js         SQLite 저장
   game/         월드 틱, 전투, 몬스터 AI, 가방, 임무, 생활, 무역, 결투, 채팅
 client/     Three.js 클라이언트 (Vite)
-  src/engine/   지형·물·하늘·낮밤, 나무·바위·건물 배치, 카메라, 이펙트
-  src/models/   코드로 만든 캐릭터·몬스터·건물·자연물 모델
+  src/engine/   지형·물·하늘·낮밤(world3d, terrain), 풀·꽃(grass), 꽃잎·반딧불이(ambient),
+                나무·바위·건물 배치(scatter), 카메라, 이펙트(fx)
+  src/models/   코드로 만든 모델: 사람 몸·얼굴(body, face), 직업 옷·무기(character), 몬스터(monster),
+                나무·바위(nature), 건물(structures), 셀 셰이딩 재질·외곽선(util, propkit)
+  src/combatfx.js 스킬·타격 연출
   src/ui/       HUD, 가방·장비·임무·지도·상점·제작·무역 패널, 로그인 화면
   src/player.js 내 캐릭터 조작·자동 사냥
   src/entities.js 다른 플레이어·몬스터·NPC 표시와 보간

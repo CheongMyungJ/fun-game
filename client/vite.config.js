@@ -13,6 +13,8 @@ export default defineConfig({
     host: true,
     port: Number(process.env.VITE_PORT) || 5173,
     fs: { allow: [path.resolve(here, '..')] },
+    // VITE_HMR=0 → 파일이 바뀌어도 열린 페이지를 다시 읽지 않는다(자동 테스트용)
+    hmr: process.env.VITE_HMR === '0' ? false : undefined,
     proxy: {
       '/api': SERVER,
       '/ws': { target: SERVER.replace(/^http/, 'ws'), ws: true },

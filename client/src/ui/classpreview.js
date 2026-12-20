@@ -17,8 +17,8 @@ function ensure() {
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 0);
   scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5a48, 1.35));
-  const key = new THREE.DirectionalLight(0xfff0d8, 2.2);
+  scene.add(new THREE.HemisphereLight(0xe4ecff, 0xa69a92, 1.55));
+  const key = new THREE.DirectionalLight(0xfff3e0, 1.9);
   key.position.set(2.5, 4, 3.5);
   scene.add(key);
   camera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);

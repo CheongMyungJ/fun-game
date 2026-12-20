@@ -8,7 +8,7 @@ import { state, events, serverNow } from './state.js';
 import { net } from './net.js';
 import { heightAt, groundAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
-import { playAction } from './combatfx.js';
+import { playAction, playDodge, playHeal, playSparkle } from './combatfx.js';
 import { openPanel } from './ui/panels.js';
 
 const out2 = [0, 0];
@@ -283,6 +283,7 @@ export class PlayerController {
     me.sta -= DODGE.cost;
     net.send({ t: 'dodge', x: r2(ent.x), z: r2(ent.z), r: r3(r) });
     ent.model.play('dodge', DODGE.dur);
+    playDodge(this.game, ent, r);
     this.game.sfx.play('dodge');
     events.emit('me', {});
     return true;
@@ -351,7 +352,11 @@ export class PlayerController {
       this.ent.model.play('gather', msg.dur + 0.3, { loop: true });
       events.emit('channel', { label: '채집 중…', dur: msg.dur });
     } else {
-      if (msg.s === 'done') this.game.sfx.play('pickup');
+      if (msg.s === 'done') {
+        this.game.sfx.play('pickup');
+        const node = this.gather && this.game.ents.get(this.gather.id);
+        if (node) playSparkle(this.game, node.x, node.y + 0.8, node.z);
+      }
       this.endGather();
     }
   }
@@ -380,6 +385,7 @@ export class PlayerController {
       if (msg.s === 'catch') {
         this.game.sfx.play('ok');
         this.ent.model.play('cheer', 0.8);
+        playSparkle(this.game, this.ent.x + Math.sin(this.ent.r) * 0.6, this.ent.y + 1.5, this.ent.z + Math.cos(this.ent.r) * 0.6, '#bfe8ff');
         events.emit('fishing', { state: 'catch', item: msg.item });
       } else events.emit('fishing', { state: 'fail', why: msg.why });
       this.fishing = null;
@@ -417,7 +423,8 @@ export class PlayerController {
     net.send({ t: 'use', slot: best });
     state.cds.potion = serverNow() + POTION_CD * 1000;
     events.emit('cd', { k: 'potion' });
-    this.game.sfx.play('pickup');
+    this.game.sfx.play('heal');
+    playHeal(this.game, this.ent, kind);
     return true;
   }
 

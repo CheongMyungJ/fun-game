@@ -35,14 +35,15 @@ const night = Q.get('night') === '1';
 const sky = night ? 0x1a2238 : 0xcfe3f0;
 scene.background = new THREE.Color(sky);
 scene.fog = new THREE.Fog(sky, 70, 260);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, night ? 0.35 : 1.1));
-const sun = new THREE.DirectionalLight(night ? 0x8fa8ff : 0xfff2dd, night ? 0.5 : 2.2);
+// 게임(world3d.js)의 한낮/밤 조명과 같은 값
+scene.add(new THREE.HemisphereLight(night ? 0x9fb2f0 : 0xe4ecff, night ? 0x3d4468 : 0xa69a92, night ? 1.0 : 1.55));
+const sun = new THREE.DirectionalLight(night ? 0x9ab0ff : 0xfff3e0, night ? 0.8 : 1.9);
 sun.position.set(30, 50, 25);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun, sun.target);
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: 0x6f9a55 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: 0x7fb85a }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);

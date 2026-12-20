@@ -1,7 +1,32 @@
 // 전투 동작의 시각·청각 연출을 예약한다. (판정은 서버가 한다)
 import { MONSTERS } from '@shared/monsters.js';
+import { CLASSES } from '@shared/classes.js';
+import { state } from './state.js';
+import { groundAt } from './engine/terrain.js';
 
-const CLASS_COLOR = { swordsman: '#ffe2b0', archer: '#e2ffc8', mage: '#bfe0ff', assassin: '#dcc4ff' };
+// 직업별 기본 색(심·몸·가장자리)과 기술별 색
+const PAL = {
+  swordsman: { main: '#9ad6ff', core: '#ffffff', edge: '#2f6bff' },
+  archer: { main: '#c9ff7a', core: '#ffffff', edge: '#0f9a52' },
+  mage: { main: '#bfeaff', core: '#ffffff', edge: '#49a8ff' },
+  assassin: { main: '#d9b8ff', core: '#ffffff', edge: '#8a3df0' },
+};
+const SKILL_PAL = {
+  sw_roar: { main: '#ffd76a', core: '#ffffff', edge: '#ff8a1e' },
+  sw_tiger: { main: '#ff9a2a', core: '#fff1c8', edge: '#f0321a' },
+  ar_snipe: { main: '#fff7a8', core: '#ffffff', edge: '#ffb300' },
+  mg_fire: { main: '#ff7a1e', core: '#ffe66a', edge: '#d92a0a' },
+  mg_frost: { main: '#9fe8ff', core: '#ffffff', edge: '#3a9ae8' },
+  mg_blink: { main: '#c9b8ff', core: '#ffffff', edge: '#7a4de0' },
+  mg_thunder: { main: '#ffe94a', core: '#ffffff', edge: '#ffa800' },
+  as_stealth: { main: '#9a86c8', core: '#e6dcff', edge: '#4a3a78' },
+  as_storm: { main: '#ff7f9c', core: '#ffe1e8', edge: '#d81e4a' },
+};
+const FINISH = { main: '#ffb49a', core: '#fff6ee', edge: '#ff3b2a' };      // 검객 연속기의 마지막 내려베기
+const MON = { main: '#ff9a7a', core: '#fff0e0', edge: '#e0301a' };
+const HEAVY = new Set(['sw_tiger', 'sw_dash', 'ar_snipe', 'ar_back', 'mg_fire', 'mg_thunder', 'as_stab', 'b2', 'b3']);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const _d2 = [0, 0];
 
 // 부채꼴로 퍼지는 탄의 방향들 (서버와 같은 공식)
 export function fanYaws(r, n = 1, spreadDeg = 0) {
@@ -15,63 +40,218 @@ export function fanYaws(r, n = 1, spreadDeg = 0) {
 
 // 플레이어 동작 연출. d: 지면 조준 거리
 export function playAction(game, ent, cls, action, r, d) {
-  const { fx, ents, sfx } = game;
+  const { fx, ents, sfx, cam } = game;
   ent.r = ent.tr = r;
   ent.model.play(action.anim, action.dur);
-  const color = action.fx?.color || CLASS_COLOR[cls.id] || '#ffffff';
-  const kind = action.fx?.kind || (cls.weapon === 'bow' ? 'arrow' : cls.weapon === 'staff' ? 'bolt' : 'melee');
+  const id = action.id, basic = !!action.basic, step = action.step || 0;
+  const weapon = cls.weapon;
+  const pal = SKILL_PAL[id] || (weapon === 'sword' && basic && action.anim === 'slashDown' ? FINISH : PAL[cls.id]) || PAL.swordsman;
+  const kind = action.fx?.kind || (weapon === 'bow' ? 'arrow' : weapon === 'staff' ? 'bolt' : 'melee');
   const mine = !!ent.isMe;
-  const near = mine || (ents.me && Math.hypot(ent.x - ents.me.x, ent.z - ents.me.z) < 30);
+  const near = mine || (ents.me && Math.hypot(ent.x - ents.me.x, ent.z - ents.me.z) < 34);
+  const fX = Math.sin(r), fZ = Math.cos(r);
+  const melee = weapon === 'sword' || weapon === 'dagger';
+  const play = (n) => { if (near) sfx.play(n); };
 
+  // 무기 궤적
+  if (melee && action.hits.length) ents.armTrail(ent, action.dur * 0.9, pal.main, pal.core, pal.edge);
+
+  // 지면 조준 기술: 떨어질 자리 표시
   let gx = null, gz = null;
   if (action.aim === 'ground') {
     const dd = d ?? action.aimDefault ?? 8;
-    gx = ent.x + Math.sin(r) * dd; gz = ent.z + Math.cos(r) * dd;
+    gx = ent.x + fX * dd; gz = ent.z + fZ * dd;
     const first = action.hits[0], last = action.hits[action.hits.length - 1];
-    fx.telegraph({ shape: 'circle', rad: first.rad }, gx, gz, 0, first.t, color, 0.55);
-    if (kind === 'rain') ents.schedule(ent, Math.max(0, first.t - 0.2), () => fx.rain(gx, gz, first.rad, last.t - first.t + 0.3, color));
+    fx.telegraph({ shape: 'circle', rad: first.rad }, gx, gz, 0, first.t, pal.main, 0.5);
+    if (kind === 'rain') {
+      // 하늘로 쏘아 올린 화살
+      ents.schedule(ent, 0.22, () => { fx.thrust(ent.x + fX * 0.4, ent.y + 1.7, ent.z + fZ * 0.4, r, { len: 11, width: 0.5, color: pal.main, life: 0.26, pitch: -1.25 }); fx.glints(ent.x + fX * 0.4, ent.y + 1.9, ent.z + fZ * 0.4, { color: pal.main, n: 4, rad: 0.3, life: 0.4, rise: 4 }); });
+      ents.schedule(ent, Math.max(0, first.t - 0.2), () => fx.rain(gx, gz, first.rad, last.t - first.t + 0.3, pal.main));
+    } else if (kind === 'thunder') {
+      fx.sigil(gx, gz, { rad: first.rad, color: pal.main, life: last.t + 0.35 });
+    }
   }
-  if (kind === 'blink') {
-    fx.smoke(ent.x, ent.y, ent.z, { color });
-    ents.schedule(ent, (action.move?.t1 || 0.1) + 0.03, () => { fx.smoke(ent.x, ent.y, ent.z, { color }); });
-  }
-  if (kind === 'smoke') fx.smoke(ent.x, ent.y, ent.z, { color, n: 16, life: 0.8 });
-  if (near) sfx.play(kind === 'arrow' ? 'bow' : kind === 'bolt' || kind === 'fireball' ? 'cast' : kind === 'melee' || kind === 'slash' || kind === 'flurry' || kind === 'spin' ? 'swing' : 'cast');
 
+  // ---- 시작할 때의 연출
+  if (kind === 'blink') {
+    const sx = ent.x, sy = ent.y, sz = ent.z;
+    fx.smoke(sx, sy, sz, { color: pal.main, n: 6, life: 0.45, size: 0.7 });
+    fx.ring(sx, sz, { rad: 2, color: pal.main, life: 0.3 });
+    play('blink');
+    ents.schedule(ent, (action.move?.t1 || 0.1) + 0.03, () => {
+      const len = Math.hypot(ent.x - sx, ent.z - sz);
+      if (len > 0.5) fx.thrust(sx, sy + 1.1, sz, Math.atan2(ent.x - sx, ent.z - sz), { len: len + 0.6, width: 0.9, color: pal.main, life: 0.24 });
+      fx.glints(ent.x, ent.y + 1, ent.z, { color: pal.main, n: 8, rad: 0.9, life: 0.5, rise: 1.6 });
+      fx.flash(ent.x, ent.y + 1.1, ent.z, { color: pal.main, size: 2.6, life: 0.2 });
+    });
+  } else if (kind === 'smoke') {
+    fx.smoke(ent.x, ent.y, ent.z, { color: pal.main, n: 12, life: 0.8 });
+    fx.ring(ent.x, ent.z, { rad: 2.4, color: pal.main, life: 0.34, teeth: 14 });
+    fx.aura(ent.x, ent.y, ent.z, { color: pal.main, dur: 0.35, rate: 30, glint: false });
+    play('stealth');
+  } else if (kind === 'frost') {
+    fx.sigil(ent.x, ent.z, { rad: action.hits[0].rad, color: pal.main, life: action.hits[0].t + 0.9 });
+    play('cast');
+  } else if (action.fx?.charge) {
+    const t = action.hits[0].t;
+    fx.charge(ent.x + fX * 0.55, ent.y + 1.35, ent.z + fZ * 0.55, t, { color: pal.main, rad: 2.3 });
+    fx.sigil(ent.x, ent.z, { rad: 1.7, color: pal.main, life: t + 0.25 });
+    play('charge');
+  } else if (melee) {
+    play(action.move && action.move.dist > 3 ? 'dash' : weapon === 'dagger' && (action.anim === 'stabR' || action.anim === 'stabL') ? 'stab'
+      : action.anim === 'slashDown' || action.anim === 'crossSlash' || kind === 'smash' ? 'swingBig' : 'swing');
+  } else play(weapon === 'bow' ? 'bow' : 'cast');
+  if (action.buff) fx.aura(ent.x, ent.y, ent.z, { color: pal.main, dur: 0.9 });
+
+  // 돌진·도약: 박차는 먼지와 속도선
+  const mv = action.move;
+  if (mv && !mv.blink && Math.abs(mv.dist) > 3) {
+    const sgn = Math.sign(mv.dist);
+    ents.schedule(ent, mv.t0, () => {
+      _d2[0] = -fX * sgn * 1.6; _d2[1] = -fZ * sgn * 1.6;
+      fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.6, speed: 2.4, dir: _d2 });
+      fx.speedLines(ent.x + fX * sgn * 1.2, ent.y, ent.z + fZ * sgn * 1.2, fX * sgn, fZ * sgn, { n: 10, color: pal.core, speed: 18, rad: 0.9, life: 0.22 });
+    });
+    ents.schedule(ent, (mv.t0 + mv.t1) / 2, () => fx.speedLines(ent.x + fX * sgn, ent.y, ent.z + fZ * sgn, fX * sgn, fZ * sgn, { n: 7, color: pal.main, speed: 16, rad: 0.8, life: 0.2 }));
+    if (kind === 'smash') ents.schedule(ent, mv.t0 + 0.02, () => fx.ring(ent.x, ent.z, { rad: 2.2, color: '#f6efdf', core: '#ffffff', life: 0.3, teeth: 12 }));
+  }
+
+  // ---- 판정 시각의 연출
   action.hits.forEach((hit, i) => {
-    ents.schedule(ent, hit.t, () => {
+    // 베기 궤적은 칼이 지나가는 순간에 맞춰 판정보다 조금 먼저 그린다
+    ents.schedule(ent, hit.shape === 'arc' ? Math.max(0, hit.t - (weapon === 'dagger' ? 0.04 : 0.075)) : hit.t, () => {
       const x = ent.x, y = ent.y, z = ent.z;
       if (hit.shape === 'arc') {
-        const flip = ((action.step || 0) + i) % 2 === 1;
-        fx.slash(x, y, z, r, { range: hit.range, angle: hit.angle, color, flip, tilt: kind === 'flurry' ? (i % 2 ? 0.5 : -0.5) : action.anim === 'slashDown' ? 0.9 : flip ? 0.18 : -0.18 });
-        if (kind === 'flurry' && near) sfx.play('swing');
-      } else if (hit.shape === 'rect') {
-        fx.slash(x, y, z, r, { range: Math.max(3, hit.wid * 1.2), angle: 160, color });
-        const back = hit.back || 0;
-        for (let s = 1; s <= 3; s++) fx.sparks(x - Math.sin(r) * back * (s / 4), y + 1, z - Math.cos(r) * back * (s / 4), { color, n: 3, speed: 2, life: 0.25 });
-      } else if (hit.shape === 'circle') {
-        const cx = gx ?? x + Math.sin(r) * (hit.fwd || 0), cz = gz ?? z + Math.cos(r) * (hit.fwd || 0);
-        if (kind === 'thunder') { fx.lightning(cx, cz, { color, rad: hit.rad }); if (near) { sfx.play('thunder'); game.cam.addShake(mine ? 0.35 : 0.15); } }
-        else if (kind === 'rain') { /* 화살비는 따로 그린다 */ }
-        else if (kind === 'spin') { fx.spin(x, y, z, { rad: hit.rad, color }); if (near && i > 0) sfx.play('swing'); }
-        else if (kind === 'frost') { fx.ring(cx, cz, { rad: hit.rad, color }); fx.burst(cx, y + 0.8, cz, { rad: hit.rad * 0.6, color }); fx.sparks(cx, y + 0.6, cz, { color, n: 24, speed: 7, gravity: 1, life: 0.6 }); if (near) sfx.play('frost'); }
-        else if (kind === 'smash') { fx.ring(cx, cz, { rad: hit.rad, color }); fx.burst(cx, y + 0.6, cz, { rad: hit.rad * 0.55, color }); fx.sparks(cx, y + 0.4, cz, { color, n: 20, speed: 8 }); if (near) { sfx.play('boom'); game.cam.addShake(mine ? 0.55 : 0.2); } }
-        else if (kind === 'shock') { fx.ring(cx, cz, { rad: hit.rad, color }); fx.ring(cx, cz, { rad: hit.rad * 0.6, color, life: 0.3 }); if (near) { sfx.play('roar'); game.cam.addShake(mine ? 0.25 : 0.1); } }
-        else fx.ring(cx, cz, { rad: hit.rad, color });
-      } else if (hit.shape === 'proj') {
-        const pk = kind === 'fireball' ? 'fireball' : cls.weapon === 'bow' ? 'arrow' : 'bolt';
-        for (const yaw of fanYaws(r, hit.n || 1, hit.spread || 0)) {
-          fx.projectile({ x: x + Math.sin(yaw) * 0.7, y: y + 1.25, z: z + Math.cos(yaw) * 0.7, yaw, speed: hit.speed, range: hit.range, rad: hit.rad, kind: pk, color, pierce: !!hit.pierce, explode: hit.explode || 0, big: !!action.fx?.big });
+        const flip = (step + i) % 2 === 1;
+        const R = hit.range * 0.8;
+        if (weapon === 'dagger') {
+          if (kind === 'flurry') {
+            const last = i === action.hits.length - 1;
+            if (last) {
+              fx.slash(x, y, z, r, { range: R * 1.1, angle: 150, tilt: 0.8, flip: false, life: 0.22, width: 0.5, color: pal.main, core: pal.core, edge: pal.edge });
+              fx.slash(x, y, z, r, { range: R * 1.1, angle: 150, tilt: -0.8, flip: true, life: 0.22, width: 0.5, color: pal.main, core: pal.core, edge: pal.edge });
+              fx.flash(x + fX * 1.7, y + 1.15, z + fZ * 1.7, { color: pal.main, size: 2.6, life: 0.18 });
+              play('swingBig');
+            } else {
+              fx.slash(x, y, z, r, { range: R * rnd(0.9, 1.1), angle: 120, tilt: (i % 2 ? 1 : -1) * rnd(0.5, 1.15), flip, life: 0.15, width: 0.36, color: pal.main, core: pal.core, edge: pal.edge, height: rnd(0.9, 1.3) });
+              play('stab');
+            }
+            // 눈에 안 보이는 칼금들
+            for (let c = 0; c < (last ? 3 : 2); c++) {
+              fx.line(x + fX * rnd(1.2, 2.2) + rnd(-0.5, 0.5), y + rnd(0.7, 1.7), z + fZ * rnd(1.2, 2.2) + rnd(-0.5, 0.5), { color: c % 2 ? pal.main : pal.core, len: rnd(1.8, 3), width: 0.07, ang: rnd(0, 3.14), life: 0.14, delay: c * 0.03 });
+            }
+          } else if (action.anim === 'crossSlash') {
+            fx.slash(x, y, z, r, { range: R * 1.05, angle: hit.angle + 20, tilt: 0.72, flip: false, life: 0.2, width: 0.46, color: pal.main, core: pal.core, edge: pal.edge });
+            fx.slash(x, y, z, r, { range: R * 1.05, angle: hit.angle + 20, tilt: -0.72, flip: true, life: 0.2, width: 0.46, color: pal.main, core: pal.core, edge: pal.edge });
+          } else {
+            // 찌르기: 손에서 뻗는 짧은 창날 + 좁은 초승달
+            const side = flip ? 0.22 : -0.22;
+            fx.thrust(x + fX * 0.5 + fZ * side, y + 1.15, z + fZ * 0.5 - fX * side, r, { len: hit.range + 0.2, width: 0.36, color: pal.main, core: pal.core, edge: pal.edge, life: 0.15 });
+            fx.slash(x, y, z, r, { range: R, angle: 80, tilt: flip ? 0.5 : -0.5, flip, life: 0.14, width: 0.3, color: pal.main, core: pal.core, edge: pal.edge, height: 1.15 });
+          }
+        } else if (action.anim === 'slashDown') {
+          // 내려베기: 세로로 선 큰 초승달 + 땅을 치는 먼지
+          fx.slash(x + fX * 0.5, y, z + fZ * 0.5, r, { range: 2.3, angle: 170, tilt: -1.42, pitch: 0, flip: false, life: 0.24, width: 0.6, color: pal.main, core: pal.core, edge: pal.edge, height: 1.25 });
+          ents.schedule(ent, 0.11, () => {
+            const cx = ent.x + fX * 2, cz = ent.z + fZ * 2;
+            fx.dust(cx, ent.y, cz, { n: 5, size: 0.5, speed: 2.2 });
+            fx.ring(cx, cz, { rad: 1.7, color: pal.main, life: 0.28, teeth: 12 });
+          });
+        } else {
+          fx.slash(x, y, z, r, { range: R, angle: hit.angle + 10, flip, tilt: flip ? 0.3 : -0.3, pitch: -0.22, life: 0.2, width: 0.52, color: pal.main, core: pal.core, edge: pal.edge, height: 1.0 });
         }
-        if (near && i > 0) sfx.play(pk === 'arrow' ? 'bow' : 'cast');
+      } else if (hit.shape === 'rect') {
+        // 돌진: 지나온 길을 가르는 긴 창날 + 끝의 큰 초승달
+        const back = hit.back || 0;
+        fx.thrust(x - fX * back, y + 1.1, z - fZ * back, r, { len: back + hit.len, width: weapon === 'dagger' ? 0.7 : 0.95, color: pal.main, core: pal.core, edge: pal.edge, life: 0.28 });
+        fx.slash(x, y, z, r, { range: Math.max(3, hit.wid * 1.1), angle: 150, flip: weapon === 'dagger', tilt: weapon === 'dagger' ? 0.5 : -0.2, life: 0.24, width: 0.55, color: pal.main, core: pal.core, edge: pal.edge });
+        for (let s = 1; s <= 3; s++) {
+          const px = x - fX * back * (s / 4), pz = z - fZ * back * (s / 4);
+          if (weapon === 'dagger') fx.puffs(px, y + 0.9, pz, { color: pal.edge, color2: pal.main, n: 2, speed: 0.6, size: 0.6, life: 0.4, alpha: 0.7 });
+          else fx.dust(px, y, pz, { n: 2, size: 0.45, speed: 1.2 });
+        }
+      } else if (hit.shape === 'circle') {
+        const cx = gx ?? x + fX * (hit.fwd || 0), cz = gz ?? z + fZ * (hit.fwd || 0);
+        const cy = gx != null ? Math.max(groundAt(cx, cz), 0) : y;      // 먼 곳을 겨눈 기술은 그 자리의 땅 높이
+        if (kind === 'thunder') {
+          fx.lightning(cx, cz, { color: pal.main, rad: hit.rad });
+          if (i === action.hits.length - 1) fx.crack(cx, cz, { rad: hit.rad * 0.8, color: pal.main, life: 1.4 });
+          if (near) { sfx.play('thunder'); cam.addShake(mine ? 0.3 : 0.12); }
+        } else if (kind === 'rain') {      // 화살 줄기는 따로 그린다. 여기서는 판정마다 바닥이 울린다
+          fx.ring(cx, cz, { rad: hit.rad, color: pal.main, core: pal.core, life: 0.3, width: 0.6, from: 0.55 });
+          fx.dust(cx, cy, cz, { n: 4, size: 0.5, speed: 2.4, ring: hit.rad * 0.45, life: 0.45 });
+          if (near) sfx.play('thok');
+        } else if (kind === 'spin') {
+          const storm = id === 'as_storm';
+          fx.spin(x, y, z, { rad: hit.rad, color: pal.main, core: pal.core, edge: pal.edge, yaw: r + i * 1.3, flip: i % 2 === 1, tilt: (i % 2 ? 0.14 : -0.14), life: storm ? 0.24 : 0.3, follow: storm ? ent : null });
+          fx.dust(x, y, z, { n: 6, size: 0.5, speed: 3, ring: hit.rad * 0.45 });
+          if (storm) fx.shards(x, y + 1, z, { color: pal.main, n: 6, speed: 5, size: 0.2, gravity: 4, life: 0.5, opq: 0.5 });
+          if (near) sfx.play(i ? 'swingBig' : 'swing');
+        } else if (kind === 'frost') {
+          fx.spikes(cx, cz, { rad: hit.rad * 0.92, height: 3.6, life: 1.4 });
+          fx.ring(cx, cz, { rad: hit.rad, color: pal.main, life: 0.45 });
+          fx.shards(cx, cy + 0.5, cz, { color: pal.main, n: 16, speed: 8, size: 0.26, gravity: 12, life: 0.75 });
+          fx.glints(cx, cy + 1, cz, { color: '#ffffff', n: 10, rad: hit.rad * 0.7, life: 0.9, rise: 0.8 });
+          fx.puffs(cx, cy + 0.3, cz, { color: '#bfeaff', color2: '#ffffff', n: 8, speed: hit.rad * 0.9, size: 0.9, life: 0.6, rad: hit.rad * 0.3, up: 0.5, opq: 0.7, alpha: 0.7 });
+          if (near) { sfx.play('frost'); cam.addShake(mine ? 0.14 : 0.06); }
+        } else if (kind === 'smash') {
+          // 범의 일격: 세 줄 발톱 + 갈라지는 땅
+          for (let c = -1; c <= 1; c++) {
+            fx.slash(x + fZ * c * 0.8 - fX * 0.6, y, z - fX * c * 0.8 - fZ * 0.6, r, { range: 4, angle: 150, tilt: -1.4 + c * 0.2, pitch: 0, life: 0.3, width: 0.5, color: pal.main, core: pal.core, edge: pal.edge, height: 1.2 });
+          }
+          fx.crack(cx, cz, { rad: hit.rad * 0.95, color: pal.main, life: 1.9 });
+          fx.ring(cx, cz, { rad: hit.rad, color: pal.main, life: 0.45 });
+          fx.ring(cx, cz, { rad: hit.rad * 0.6, color: pal.core, life: 0.32, teeth: 12 });
+          fx.burst(cx, cy + 0.6, cz, { rad: hit.rad * 0.32, color: pal.main, smoke: false });
+          fx.dust(cx, cy, cz, { n: 10, size: 0.9, speed: 4.5, ring: hit.rad * 0.35, life: 0.7 });
+          fx.shards(cx, cy + 0.2, cz, { color: '#6b5a48', color2: '#a89880', n: 12, speed: 8, size: 0.24, gravity: 18, life: 0.8 });
+          fx.sparks(cx, cy + 0.4, cz, { color: pal.main, n: 14, speed: 10, life: 0.45 });
+          if (near) { sfx.play('boom'); cam.addShake(mine ? 0.5 : 0.18); if (mine) { cam.punch(3.5); cam.kick(0, 0, 0, -0.12); } }
+        } else if (kind === 'shock') {
+          fx.ring(cx, cz, { rad: hit.rad, color: pal.main, life: 0.42 });
+          fx.ring(cx, cz, { rad: hit.rad * 0.62, color: pal.core, life: 0.32, teeth: 14 });
+          fx.flash(x, y + 1.3, z, { color: pal.main, size: 3, life: 0.22 });
+          fx.dust(x, y, z, { n: 8, size: 0.6, speed: 4, ring: 0.8 });
+          if (near) { sfx.play('roar'); cam.addShake(mine ? 0.22 : 0.09); if (mine) cam.punch(2); }
+        } else if (kind === 'blink') {
+          fx.ring(cx, cz, { rad: hit.rad, color: pal.main, life: 0.34 });
+          fx.sparks(cx, cy + 0.8, cz, { color: pal.main, n: 8, speed: 6, gravity: 2 });
+        } else fx.ring(cx, cz, { rad: hit.rad, color: pal.main });
+      } else if (hit.shape === 'proj') {
+        const pk = kind === 'fireball' ? 'fireball' : weapon === 'bow' ? 'arrow' : 'bolt';
+        const big = !!action.fx?.big;
+        for (const yaw of fanYaws(r, hit.n || 1, hit.spread || 0)) {
+          fx.projectile({ x: x + Math.sin(yaw) * 0.7, y: y + 1.25, z: z + Math.cos(yaw) * 0.7, yaw, speed: hit.speed, range: hit.range, rad: hit.rad, kind: pk, color: pal.main, core: pal.core, edge: pal.edge, pierce: !!hit.pierce, explode: hit.explode || 0, big });
+        }
+        if (big) {
+          // 큰 한 발: 시위를 놓는 순간의 충격
+          fx.flash(x + fX * 1.3, y + 1.3, z + fZ * 1.3, { color: pal.main, size: action.fx?.charge ? 2.6 : 1.8, life: 0.18 });
+          fx.ringDir(x + fX * 1.5, y + 1.3, z + fZ * 1.5, r, { color: pal.main, core: pal.core, rad: action.fx?.charge ? 2.2 : 1.5, life: 0.26 });
+          _d2[0] = -fX; _d2[1] = -fZ;
+          fx.dust(x, y, z, { n: 5, size: 0.5, speed: 2.4, dir: _d2 });
+          if (near) { sfx.play('bowBig'); if (mine) { cam.kick(-fX, -fZ, action.fx?.charge ? 0.3 : 0.16); cam.addShake(action.fx?.charge ? 0.2 : 0.08); if (action.fx?.charge) cam.punch(3); } }
+        } else if (pk === 'fireball') {
+          fx.flames(x + fX * 0.7, y + 1.2, z + fZ * 0.7, { n: 5, rad: 0.25, size: 0.6 });
+          if (near) sfx.play('cast');
+        } else if (near && i > 0) sfx.play(pk === 'arrow' ? 'bow' : 'cast');
       }
     });
   });
 }
 
+// 구르기(회피): 박차는 먼지와 속도선
+export function playDodge(game, ent, r) {
+  const { fx } = game;
+  const fX = Math.sin(r), fZ = Math.cos(r);
+  _d2[0] = -fX * 1.4; _d2[1] = -fZ * 1.4;
+  fx.dust(ent.x, ent.y, ent.z, { n: 5, size: 0.5, speed: 2, dir: _d2 });
+  fx.speedLines(ent.x + fX, ent.y, ent.z + fZ, fX, fZ, { n: 6, color: '#ffffff', speed: 14, rad: 0.7, life: 0.18, height: 1.3 });
+  game.ents.schedule(ent, 0.26, () => fx.dust(ent.x, ent.y, ent.z, { n: 3, size: 0.4, speed: 1.2 }));
+}
+
 // 몬스터 공격 예고 + 타격 연출
 export function playMonsterAttack(game, ent, msg) {
-  const { fx, ents, sfx } = game;
+  const { fx, ents, sfx, cam } = game;
   const def = MONSTERS[ent.mid];
   const atk = def?.attacks[msg.a];
   if (!atk) return;
@@ -97,20 +277,37 @@ export function playMonsterAttack(game, ent, msg) {
     if (ent.dead || ent.atkSeq !== seq) return;      // 기절로 끊긴 공격
     ent.model.play('strike', 0.28, { attack: msg.a });
     const me = ents.me;
-    const near = me && Math.hypot(ent.x - me.x, ent.z - me.z) < 30;
-    const color = def.look?.glow || '#ff6a4a';
+    const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99;
+    const near = dist < 32;
+    const fX = Math.sin(msg.r), fZ = Math.cos(msg.r);
+    const sc = Math.max(1, ent.radius * 1.2);
     if (atk.shape === 'circle') {
-      fx.ring(tg.x, tg.z, { rad: atk.rad, color: '#ffb090' });
-      fx.sparks(tg.x, Math.max(ent.y, 0) + 0.4, tg.z, { color: '#ffd0a0', n: big ? 22 : 10, speed: big ? 9 : 5 });
-      if (near) { sfx.play(big ? 'boom' : 'thud'); if (big) game.cam.addShake(0.4); }
+      const gy = Math.max(ent.y, 0);
+      fx.ring(tg.x, tg.z, { rad: atk.rad, color: MON.main, life: 0.42 });
+      fx.dust(tg.x, gy, tg.z, { n: big ? 10 : 6, size: big ? 0.9 : 0.6, speed: atk.rad, ring: atk.rad * 0.3, life: 0.6 });
+      fx.sparks(tg.x, gy + 0.4, tg.z, { color: MON.main, n: big ? 16 : 8, speed: big ? 9 : 6 });
+      if (big || atk.rad >= 3) {
+        fx.crack(tg.x, tg.z, { rad: atk.rad * 0.9, color: MON.main, life: 1.6 });
+        fx.shards(tg.x, gy + 0.2, tg.z, { color: '#6b5a48', color2: '#a89880', n: big ? 12 : 6, speed: 7, size: 0.24, gravity: 18, life: 0.8 });
+      }
+      if (near) { sfx.play(big ? 'boom' : 'thud'); cam.addShake(big ? Math.max(0.1, 0.42 - dist * 0.01) : Math.max(0, 0.12 - dist * 0.008)); }
     } else if (atk.shape === 'arc') {
-      fx.slash(ent.x, ent.y + (ent.height - 1.8) * 0.4, ent.z, msg.r, { range: atk.range, angle: atk.angle, color: '#ff8a6a', life: 0.2 });
-      if (near) sfx.play('swing');
+      const hy = ent.y + (ent.height - 1.8) * 0.4;
+      const claw = def.look?.arch && def.look.arch !== 'biped';
+      if (claw) {
+        // 짐승: 세 줄 발톱 자국
+        for (let c = -1; c <= 1; c++) fx.slash(ent.x, hy + c * 0.24 * sc, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: -0.5, life: 0.2, width: 0.26, color: MON.main, core: MON.core, edge: MON.edge, height: 0.9 });
+      } else fx.slash(ent.x, hy, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: rnd(-0.3, 0.3), flip: Math.random() < 0.5, life: 0.22, width: 0.52, color: MON.main, core: MON.core, edge: MON.edge });
+      if (near) sfx.play(big ? 'swingBig' : 'swing');
     } else if (atk.shape === 'rect') {
-      if (near) sfx.play('swing');
-      if (atk.charge) fx.sparks(ent.x, ent.y + 0.3, ent.z, { color: '#d8c8a8', n: 8, speed: 3 });
+      if (near) sfx.play('dash');
+      fx.thrust(ent.x, ent.y + Math.min(1.2, ent.height * 0.5), ent.z, msg.r, { len: atk.len, width: Math.max(0.8, atk.wid * 0.7), color: MON.main, core: MON.core, life: 0.3 });
+      if (atk.charge) {
+        _d2[0] = -fX * 2; _d2[1] = -fZ * 2;
+        fx.dust(ent.x, ent.y, ent.z, { n: 7, size: 0.6 * sc, speed: 2.6, dir: _d2 });
+        fx.speedLines(ent.x + fX * 2, ent.y, ent.z + fZ * 2, fX, fZ, { n: 8, color: '#fff0e0', speed: 16, rad: sc, life: 0.22, height: ent.height });
+      }
     }
-    void color;
   });
 }
 
@@ -132,4 +329,116 @@ export function playMonsterProjectiles(game, ent, msg) {
     game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: 'orb', color, hostile: true });
   }
   game.sfx.play('cast');
+}
+
+// ---------------------------------------------------------- 타격 (서버의 hit 메시지)
+export function playHit(game, m) {
+  const E = game.ents, me = E.me, fx = game.fx, cam = game.cam, sfx = game.sfx;
+  const g = E.get(m.g);
+  if (!g) return;
+  const s = E.get(m.s);                       // 때린 쪽(시야 밖이면 없다)
+  const mine = !!me && m.s === me.id, onMe = g === me;
+  E.setHp(g, m.hp);
+  if (m.stun && g.kind === 'm' && !g.boss) cancelMonsterAttack(game, g);
+  g.model.flash?.(onMe ? 0xff5544 : 0xffffff);
+  if (!g.dead && !(g.windupUntil > E.clock) && !onMe) g.model.play?.('hit', 0.22);
+  if (m.kb && !onMe) { g.tx = m.kb[0]; g.tz = m.kb[1]; }
+
+  // 때린 방향
+  let dx = s ? g.x - s.x : -Math.sin(g.r), dz = s ? g.z - s.z : -Math.cos(g.r);
+  const dl = Math.hypot(dx, dz);
+  if (dl > 0.01) { dx /= dl; dz /= dl; } else { dx = -Math.sin(g.r); dz = -Math.cos(g.r); }
+  const crit = !!m.c;
+  const heavy = !!(m.kb || m.stun) || HEAVY.has(m.k);
+  const power = crit ? 1 : heavy ? 0.8 : 0.5;
+  E.hitReact(g, dx, dz, power);
+
+  const near = me && Math.hypot(g.x - me.x, g.z - me.z) < 34;
+  const sCls = s && s.kind === 'p' ? s.classId : null;
+  if (near) {
+    const pal = (m.k && SKILL_PAL[m.k]) || PAL[sCls];
+    const color = crit ? '#ffd23a' : onMe || !pal ? '#ff8a6a' : pal.main;
+    _d2[0] = dx; _d2[1] = dz;
+    fx.hit(g.x - dx * g.radius * 0.5, g.y + Math.min(g.height * 0.6, g.height - 0.3), g.z - dz * g.radius * 0.5, { color, dir: _d2, crit, heavy, size: Math.min(1.8, 0.8 + g.radius * 0.5) });
+  }
+  if (onMe) {
+    const frac = m.d / Math.max(1, state.me.mhp);
+    state.me.hp = m.hp;
+    game.hud.refreshMe();
+    game.hud.damage(g, m.d, 'taken');
+    cam.addShake(Math.min(0.42, 0.1 + frac * 1.8));
+    cam.kick(dx, dz, Math.min(0.4, 0.1 + frac * 1.5));
+    hurtFlash(game, Math.min(0.5, frac * 2.5));
+    sfx.play('hurt');
+    if (game.player.gather) game.player.endGather();
+  } else if (mine) {
+    game.hud.damage(g, m.d, crit ? 'crit' : 'dealt');
+    const melee = CLASSES[me.classId]?.range < 5;
+    sfx.play(crit ? 'crit' : melee ? 'cut' : 'hit');
+    cam.addShake(crit ? 0.14 : heavy ? 0.09 : 0.04);
+    cam.kick(dx, dz, crit ? 0.16 : heavy ? 0.1 : 0.045);
+    if (crit) cam.punch(-2.4); else if (heavy) cam.punch(-1.2);
+    // 타격 정지: 맞은 쪽은 조금 더 길게, 근접이면 때린 나도 멈칫
+    const stop = crit ? 0.1 : heavy ? 0.075 : 0.045;
+    E.freeze(g, stop * 1.4);
+    if (melee && Math.hypot(g.x - me.x, g.z - me.z) < 6) E.freeze(me, stop);
+    if (g.kind === 'm' && !game.player.target) game.player.target = g;
+  } else if (near) game.hud.damage(g, m.d, 'other');
+}
+
+// 쓰러짐
+export function playDeath(game, ent) {
+  const { fx, ents } = game;
+  const me = ents.me;
+  if (me && Math.hypot(ent.x - me.x, ent.z - me.z) > 45) return;
+  if (ent.kind === 'm') {
+    const sz = Math.min(2.4, 0.8 + ent.radius * 0.7);
+    fx.flash(ent.x, ent.y + ent.height * 0.5, ent.z, { color: '#fff3c8', size: 2.4 * sz, life: 0.22 });
+    fx.glints(ent.x, ent.y + ent.height * 0.5, ent.z, { color: '#ffe9a8', n: 6, rad: 0.6 * sz, life: 0.8, rise: 2 });
+    ents.schedule(ent, 0.45, () => fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.5 * sz, speed: 2.2, ring: ent.radius * 0.6 }));
+    if (ent.boss) { fx.ring(ent.x, ent.z, { rad: 7, color: '#fff3c8', life: 0.7 }); game.cam.addShake(0.3); }
+    if (me && Math.hypot(ent.x - me.x, ent.z - me.z) < 30) game.sfx.play('pop');
+  } else {
+    fx.puffs(ent.x, ent.y + 0.8, ent.z, { color: '#6a6078', color2: '#b8aec8', n: 8, speed: 2, size: 0.8, life: 0.7, up: 1.2 });
+  }
+}
+
+// 레벨 업
+export function playLevelUp(game, ent) {
+  const { fx, cam, ents } = game;
+  fx.pillar(ent.x, ent.z);
+  fx.aura(ent.x, ent.y, ent.z, { color: '#ffd86a', dur: 1.2, rad: 0.9 });
+  if (ent.isMe) { cam.punch(4); cam.addShake(0.12); }
+  void ents;
+}
+
+// 회복(물약): 초록빛이 몸을 타고 오른다
+export function playHeal(game, ent, kind = 'hp') {
+  const color = kind === 'hp' ? '#8dffa0' : '#8fd0ff';
+  game.fx.aura(ent.x, ent.y, ent.z, { color, dur: 0.7, rad: 0.65, rate: 34 });
+  game.fx.ring(ent.x, ent.z, { rad: 1.6, color, life: 0.45, teeth: 10 });
+  game.fx.glints(ent.x, ent.y + 1.0, ent.z, { color, n: 7, rad: 0.7, life: 0.8, size: 0.4, rise: 2.2 });
+}
+
+// 채집·낚시 성공: 반짝이는 별
+export function playSparkle(game, x, y, z, color = '#fff3b0') {
+  const P = game.fx;
+  P.glints(x, y, z, { color, n: 9, rad: 0.6, life: 0.85, size: 0.4, rise: 1.9 });
+  P.glints(x, y + 0.15, z, { color: '#ffffff', n: 1, rad: 0.01, life: 0.5, size: 1.5, rise: 0.25, spread: 0 });   // 가운데 큰 별
+  P.ringBB(x, y, z, { color, size: 1.7, life: 0.24 });
+}
+
+// 맞았을 때 화면 가장자리가 붉게 번쩍인다
+let vig = null;
+function hurtFlash(game, k) {
+  if (!vig) {
+    vig = document.createElement('div');
+    vig.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse closest-side at center, rgba(255,40,30,0) 62%, rgba(255,40,30,0.5) 100%);box-shadow:inset 0 0 12vmin 2vmin rgba(255,40,30,0.5);';
+    game.uiRoot.insertBefore(vig, game.uiRoot.firstChild);
+  }
+  vig.style.transition = 'none';
+  vig.style.opacity = String(Math.min(1, 0.4 + k));
+  void vig.offsetWidth;
+  vig.style.transition = 'opacity 0.5s ease-out';
+  vig.style.opacity = '0';
 }

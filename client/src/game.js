@@ -2,6 +2,8 @@
 import { World3D } from './engine/world3d.js';
 import { buildTerrain, createWater, groundAt } from './engine/terrain.js';
 import { buildScatter } from './engine/scatter.js';
+import { Grass } from './engine/grass.js';
+import { Ambient } from './engine/ambient.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
 import { Input } from './input.js';
@@ -10,7 +12,7 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
-import { playAction, playMonsterAttack, playMonsterProjectiles, cancelMonsterAttack } from './combatfx.js';
+import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge } from './combatfx.js';
 import { initPanels, openPanel, closePanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, saveSettings } from './state.js';
@@ -57,13 +59,15 @@ export class Game {
   async init(onProgress = () => {}) {
     const scene = this.world.scene;
     this.terrain = await buildTerrain(scene, (p) => onProgress(p * 0.8));
-    const water = createWater();
+    const water = createWater(this.terrain.heightTex);
     scene.add(water);
     this.world.waterMat = water.material;
     onProgress(0.85);
     await new Promise((r) => setTimeout(r, 0));
     this.applyQuality(state.settings.quality, true);
     this.scatter = buildScatter(scene, this.world, { low: this.world.quality === 'low' });
+    this.grass = new Grass(scene, this.world.quality);
+    this.ambient = new Ambient(scene, this.world.quality);
     onProgress(0.95);
     await new Promise((r) => setTimeout(r, 0));
     this.ents.spawnNpcs();
@@ -83,6 +87,8 @@ export class Game {
       this.autoQuality = true;
     } else this.autoQuality = false;
     this.world.setQuality(name);
+    this.grass?.setQuality(this.world.quality);
+    this.ambient?.setQuality(this.world.quality);
     if (!initial) this.world.applyShadows(state.settings.shadows);
   }
   setQuality(q) { this.applyQuality(q); }
@@ -91,6 +97,7 @@ export class Game {
   startTitle() {
     this.mode = 'title';
     this.scatter?.setFade(2);
+    this.scatter?.setHole(0, 0, 0, 0);
     this.music.setMood('title'); this.music.start();
     this.hud.show(false);
     this.ents.platesEl.classList.add('hidden');
@@ -197,7 +204,7 @@ export class Game {
     net.on('cast', (m) => {
       const ent = E.get(m.id);
       if (!ent || ent.isMe || ent.kind !== 'p') return;
-      if (m.k === 'dodge') { ent.r = ent.tr = m.r; ent.model.play?.('dodge', DODGE.dur); return; }
+      if (m.k === 'dodge') { ent.r = ent.tr = m.r; ent.model.play?.('dodge', DODGE.dur); playDodge(this, ent, m.r); return; }
       const cls = CLASSES[ent.classId], def = getAction(ent.classId, m.k);
       if (!cls || !def) return;
       ent.tx = m.x; ent.tz = m.z;
@@ -223,6 +230,7 @@ export class Game {
       this.dangers = this.dangers.filter((d) => d.id !== ent.id);
       if (ent.atkFx) { ent.atkFx.dead = true; ent.atkFx = null; }
       if (this.player.target === ent) this.player.target = null;
+      playDeath(this, ent);
       if (ent.isMe) {
         state.me.dead = true; state.me.hp = 0;
         this.player.reset(); this.player.ent = ent; this.player.cls = CLASSES[state.me.classId];
@@ -230,8 +238,6 @@ export class Game {
         closePanels();
         this.hud.refreshMe(); this.hud.showDeath();
         this.sfx.play('die');
-      } else if (ent.kind === 'm') {
-        this.fx.sparks(ent.x, ent.y + ent.height * 0.5, ent.z, { color: '#d8d0ff', n: 10, speed: 4, gravity: 3, life: 0.6 });
       }
     });
     net.on('revive', (m) => {
@@ -257,7 +263,7 @@ export class Game {
       const ent = E.get(m.id);
       if (!ent) return;
       ent.lv = m.lv;
-      this.fx.pillar(ent.x, ent.z);
+      playLevelUp(this, ent);
       ent.model.play?.('cheer', 1.0);
       if (ent.isMe || Math.hypot(ent.x - E.me.x, ent.z - E.me.z) < 30) this.sfx.play('levelup');
       const sp = ent.plate?.querySelector('.pl-name span');
@@ -272,32 +278,7 @@ export class Game {
     net.on('duel', (m) => events.emit('duel', m));
   }
 
-  onHit(m) {
-    const E = this.ents, me = E.me;
-    const g = E.get(m.g);
-    if (!g) return;
-    const mine = me && m.s === me.id, onMe = g === me;
-    E.setHp(g, m.hp);
-    if (m.stun && g.kind === 'm' && !g.boss) cancelMonsterAttack(this, g);
-    g.model.flash?.(onMe ? 0xff5544 : 0xffffff);
-    if (!g.dead && !(g.windupUntil > E.clock) && !onMe) g.model.play?.('hit', 0.22);
-    if (m.kb && !onMe) { g.tx = m.kb[0]; g.tz = m.kb[1]; }
-    const near = me && Math.hypot(g.x - me.x, g.z - me.z) < 32;
-    if (near) this.fx.sparks(g.x, g.y + g.height * 0.55, g.z, { color: m.c ? '#ffd23a' : onMe ? '#ff7a6a' : '#fff2c0', n: m.c ? 12 : 6, speed: m.c ? 7 : 4.5 });
-    if (onMe) {
-      state.me.hp = m.hp;
-      this.hud.refreshMe();
-      this.hud.damage(g, m.d, 'taken');
-      this.cam.addShake(Math.min(0.5, 0.12 + (m.d / Math.max(1, state.me.mhp)) * 2));
-      this.sfx.play('hurt');
-      if (this.player.gather) this.player.endGather();
-    } else if (mine) {
-      this.hud.damage(g, m.d, m.c ? 'crit' : 'dealt');
-      this.sfx.play(m.c ? 'crit' : 'hit');
-      this.cam.addShake(m.c ? 0.16 : 0.05);
-      if (g.kind === 'm' && !this.player.target) this.player.target = g;
-    } else if (near) this.hud.damage(g, m.d, 'other');
-  }
+  onHit(m) { playHit(this, m); }
 
   // ---------------------------------------------------------- 프레임
   _loop(t) {
@@ -323,10 +304,12 @@ export class Game {
     cam.position.set(cx, Math.max(groundAt(cx, cz), t.h) + 24, cz);
     cam.lookAt(t.x, t.h + 4, t.z);
     cam.updateMatrixWorld();
-    this.world.setDay(0.725);
+    this.world.setDay(0.64);
     this.ents.me = null;
     for (const ent of this.ents.npcs) ent.model.update?.(dt);
     this.world.update(dt, { x: t.x, y: t.h, z: t.z });
+    this.grass.update(cx + (t.x - cx) * 0.4, t.h, cz + (t.z - cz) * 0.4);
+    this.ambient.update(dt, cam, this.world.night, this.canvas.height);
     this._cull(cam.position.x, cam.position.z);
   }
 
@@ -342,6 +325,7 @@ export class Game {
     this.cam.update(dt, me.x, y, me.z);
     this.scatter.setFade(this.cam.curDist);
     this.world.camera.updateMatrixWorld();
+    this._setHole(me.x, y + 1.0, me.z);
     this.ents.update(dt, this.world.camera);
     this.fx.update(dt);
 
@@ -349,6 +333,8 @@ export class Game {
     state.day = (state.day + dt / DAY_LENGTH) % 1;
     this.world.setDay(state.day);
     this.world.update(dt, { x: me.x, y, z: me.z });
+    this.grass.update(me.x, y, me.z);
+    this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height);
     this._cull(me.x, me.z);
 
     // 만료된 예고 정리
@@ -367,6 +353,18 @@ export class Game {
     this._autoQuality(dt);
   }
 
+  // 캐릭터를 가리는 나무·건물을 비쳐 보이게: 캐릭터의 화면 위치와 거리를 지우기 셰이더에 알린다
+  _setHole(x, y, z) {
+    const cam = this.world.camera, v = this._hv || (this._hv = cam.position.clone());
+    v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
+    const depth = -v.z;
+    if (depth < 0.5) { this.scatter.setHole(0, 0, 0, 0); return; }
+    v.applyMatrix4(cam.projectionMatrix);
+    const w = this.canvas.width, h = this.canvas.height;
+    const r = (1.25 / (depth * Math.tan((cam.fov * Math.PI) / 360))) * (h / 2);
+    this.scatter.setHole((v.x * 0.5 + 0.5) * w, (v.y * 0.5 + 0.5) * h, r, depth);
+  }
+
   _cull(x, z) {
     const vd = this.world.viewDist;
     if (this.terrain) for (const c of this.terrain.chunks) c.mesh.visible = Math.hypot(c.cx - x, c.cz - z) < vd + 80;
@@ -383,6 +381,8 @@ export class Game {
     if (fps < 26) this.fpsLow++; else this.fpsLow = 0;
     if (this.fpsLow >= 2 && this.world.quality !== 'low') {
       this.world.setQuality(this.world.quality === 'high' ? 'mid' : 'low');
+      this.grass.setQuality(this.world.quality);
+      this.ambient.setQuality(this.world.quality);
       this.world.applyShadows(state.settings.shadows);
       this.fpsLow = 0;
     }

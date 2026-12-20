@@ -11,14 +11,14 @@ export function worldToMap(x, z, size) {
 }
 
 const BIOME_RGB = {
-  plains: [126, 168, 88],
-  pine: [74, 122, 76],
-  bamboo: [118, 178, 98],
-  pass: [150, 158, 100],
-  maple: [198, 118, 62],
-  marsh: [92, 120, 88],
-  ruins: [140, 146, 132],
-  hill: [98, 84, 112],
+  plains: [140, 200, 100],
+  pine: [95, 164, 97],
+  bamboo: [158, 208, 108],
+  pass: [174, 188, 112],
+  maple: [214, 150, 80],
+  marsh: [108, 154, 104],
+  ruins: [155, 176, 136],
+  hill: [124, 118, 144],
 };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 

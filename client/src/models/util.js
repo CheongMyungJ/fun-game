@@ -8,21 +8,157 @@ const _mat = new THREE.Matrix4();
 const _eul = new THREE.Euler();
 
 // ------------------------------------------------------------------ 재질(공유)
-let _lambert = null;
+// 그림체: 셀 셰이딩(밝은 면/그늘 두 단계 + 가장 밝은 띠) + 가장자리 빛(림) + 뒤집힌 껍질 외곽선.
+export const wind = { uTime: { value: 0 } };      // 엔진이 매 프레임 갱신(잎·풀 흔들림)
+export const WHITE_UV = [0.5, 0.12];              // 얼굴 텍스처의 흰 칸(무늬 없는 정점용)
+
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let _ramp = null;
+export function toonRamp() {
+  if (_ramp) return _ramp;
+  const W = 128, data = new Uint8Array(W * 4);
+  for (let i = 0; i < W; i++) {
+    const n = ((i + 0.5) / W) * 2 - 1;                 // N·L
+    const v = sstep(-0.03, 0.035, n) * 0.87 + sstep(0.62, 0.7, n) * 0.13;
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = Math.round(v * 255);
+    data[i * 4 + 3] = 255;
+  }
+  _ramp = new THREE.DataTexture(data, W, 1, THREE.RGBAFormat);
+  _ramp.minFilter = _ramp.magFilter = THREE.LinearFilter;
+  _ramp.generateMipmaps = false;
+  _ramp.needsUpdate = true;
+  return _ramp;
+}
+
+const TOON_OUT = 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;';
+const TOON_RIM = `float rimD = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
+	vec3 rimC = reflectedLight.indirectDiffuse * ( smoothstep( 0.6, 0.76, rimD ) * RIM_K );
+	vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + rimC + totalEmissiveRadiance;`;
+const SWAY = `#include <begin_vertex>
+	{
+		#ifdef USE_INSTANCING
+			vec3 swO = instanceMatrix[3].xyz;
+		#else
+			vec3 swO = modelMatrix[3].xyz;
+		#endif
+		float swH = max( 0.0, position.y - SWAY_Y0 );
+		float swP = uTime * 1.25 + swO.x * 0.21 + swO.z * 0.17;
+		float swA = swH * SWAY_K;
+		transformed.x += ( sin( swP + position.y * 0.6 ) + 0.4 * sin( swP * 2.3 + position.z * 1.7 ) ) * swA;
+		transformed.z += ( cos( swP * 0.8 + position.x * 0.9 ) * 0.7 ) * swA;
+	}`;
+
+// 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { rim, sway:{k, y0} }
+// (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
+export function makeToon(opts = {}) {
+  const { rim = 0.5, sway = null, emissiveByColor = false, ...rest } = opts;
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)));
+    // 등불: 발광색이 정점 색을 따른다(emissiveIntensity 로 밝기 조절)
+    if (emissiveByColor) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n\t#endif');
+    if (sway) {
+      sh.uniforms.uTime = wind.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <begin_vertex>', SWAY.replace('SWAY_K', (sway.k ?? 0.012).toFixed(4)).replace('SWAY_Y0', (sway.y0 ?? 1.2).toFixed(3)));
+    }
+  };
+  m.customProgramCacheKey = () => 'toon:' + rim.toFixed(3) + (emissiveByColor ? ':ec' : '') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '');
+  return m;
+}
+
+let _toon = null;
+let _toonDouble = null;
+let _foliage = null;
 let _glow = null;
-let _lambertDouble = null;
+// 공유 재질(정점 색, 매끈한 음영). 건물·바위·채집물·무기 등
 export function baseMaterial() {
-  if (!_lambert) _lambert = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  return _lambert;
+  if (!_toon) _toon = makeToon();
+  return _toon;
 }
 export function doubleMaterial() {
-  if (!_lambertDouble) _lambertDouble = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-  return _lambertDouble;
+  if (!_toonDouble) _toonDouble = makeToon({ side: THREE.DoubleSide });
+  return _toonDouble;
+}
+// 바람에 흔들리는 잎·나무(밑동에서 y0 위쪽만 흔들린다)
+export function foliageMaterial() {
+  if (!_foliage) _foliage = makeToon({ rim: 0.35, sway: { k: 0.014, y0: 1.4 } });
+  return _foliage;
 }
 // 빛을 받지 않고 스스로 밝은 부분(눈, 등불, 기운)
 export function glowMaterial() {
   if (!_glow) _glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   return _glow;
+}
+
+// 외곽선(뒤집힌 껍질): 뒷면만 그리고 법선 쪽으로 살짝 부풀린다. 선 색 = 정점 색을 어둡게.
+export function makeOutline(thick = 0.011) {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, color: 0x3d3038 });
+  const u = { value: thick };
+  m.userData.thick = u;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uThick = u;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uThick;')
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+	{
+		#ifdef USE_SKINNING
+			vec3 olN = normalize( objectNormal );
+		#else
+			vec3 olN = normalize( normal );
+		#endif
+		float olD = -( modelViewMatrix * vec4( transformed, 1.0 ) ).z;
+		transformed += olN * ( uThick * clamp( olD * 0.11, 0.55, 3.2 ) );
+	}`);
+  };
+  m.customProgramCacheKey = () => 'outline';
+  return m;
+}
+let _outline = null;
+export function outlineMaterial() {
+  if (!_outline) _outline = makeOutline();
+  return _outline;
+}
+
+// 같은 자리의 정점 법선을 평균 낸 외곽선용 지오메트리(모서리에서 껍질이 벌어지지 않게). 속성은 원본과 공유한다.
+export function outlineGeometry(geo) {
+  if (geo.userData.outline) return geo.userData.outline;
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  const n = pos.count;
+  const acc = new Map();
+  const keys = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = Math.round(pos.getX(i) * 2500) + ',' + Math.round(pos.getY(i) * 2500) + ',' + Math.round(pos.getZ(i) * 2500);
+    keys[i] = k;
+    let a = acc.get(k);
+    if (!a) { a = [0, 0, 0]; acc.set(k, a); }
+    a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i);
+  }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = acc.get(keys[i]);
+    let l = Math.hypot(a[0], a[1], a[2]);
+    if (l < 1e-6) { out[i * 3] = nor.getX(i); out[i * 3 + 1] = nor.getY(i); out[i * 3 + 2] = nor.getZ(i); continue; }
+    out[i * 3] = a[0] / l; out[i * 3 + 1] = a[1] / l; out[i * 3 + 2] = a[2] / l;
+  }
+  const g = new THREE.BufferGeometry();
+  for (const name in geo.attributes) if (name !== 'normal' && name !== 'uv') g.setAttribute(name, geo.attributes[name]);
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  g.setIndex(geo.index);
+  g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
+  geo.userData.outline = g;
+  return g;
+}
+
+// 고정 메시(건물 소품, 채집물, 무기)에 외곽선 짝을 붙인다. 반환: 외곽선 메시
+export function addOutline(mesh, material = outlineMaterial()) {
+  const o = new THREE.Mesh(outlineGeometry(mesh.geometry), material);
+  o.name = 'outline';
+  o.userData.outline = true;
+  o.matrixAutoUpdate = false;
+  mesh.add(o);
+  return o;
 }
 
 // ------------------------------------------------------------------ 난수
@@ -87,15 +223,29 @@ export function mix(a, b, t) {
 // ------------------------------------------------------------------ 지오메트리 빌더
 // 부품을 모아 정점 색이 들어간 하나의 BufferGeometry 로 합친다.
 // rig 를 주면 부품마다 bone 을 지정해(본 로컬 좌표) 스키닝 속성까지 만든다.
+// 음영은 지오메트리의 법선을 그대로 쓴다(둥근 것은 매끈, 상자는 각짐). o.flat 을 주면 면마다 각진 음영.
+const _colCache = new Map();
+function colRGB(c) {
+  let v = _colCache.get(c);
+  if (!v) { _c1.set(c); v = [_c1.r, _c1.g, _c1.b]; _colCache.set(c, v); }
+  return v;
+}
+const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3(), _vd = new THREE.Vector3();
+
 export class Builder {
-  constructor(rig = null) {
+  // opts.uv: 얼굴 텍스처를 쓰는 모델(캐릭터)용. 모든 정점에 uv 를 넣는다(기본은 흰 칸).
+  constructor(rig = null, opts = {}) {
     this.rig = rig;
+    this.uv = !!opts.uv;
     this.geos = [];
   }
 
-  // o: { pos:[x,y,z], rot:[x,y,z], scale: n | [x,y,z], bone, color2, axis }  (적용 순서: scale → rot → pos)
+  // o: { pos:[x,y,z], rot:[x,y,z], scale: n | [x,y,z], bone, color2, axis, flat, keepUV }  (적용 순서: scale → rot → pos)
   add(geo, color, o = {}) {
-    if (geo.attributes.uv) geo.deleteAttribute('uv');
+    if (o.flat) {
+      if (geo.index) { const g2 = geo.toNonIndexed(); geo.dispose(); geo = g2; }
+      geo.computeVertexNormals();
+    }
     if (o.scale != null) {
       const s = o.scale;
       if (typeof s === 'number') geo.scale(s, s, s);
@@ -108,7 +258,7 @@ export class Builder {
     if (o.pos) geo.translate(o.pos[0], o.pos[1], o.pos[2]);
     if (color != null) paint(geo, color, o.color2 ?? null, o.axis ?? 1);
     const n = geo.attributes.position.count;
-    if (this.rig) {
+    if (this.rig && !geo.attributes.skinIndex) {
       const bi = this.rig.index[o.bone ?? this.rig.names[0]];
       if (bi === undefined) throw new Error('unknown bone ' + o.bone);
       const w = this.rig.world[bi];
@@ -119,6 +269,13 @@ export class Builder {
       geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
       geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     }
+    if (this.uv) {
+      if (!(o.keepUV && geo.attributes.uv)) {
+        const uv = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) { uv[i * 2] = WHITE_UV[0]; uv[i * 2 + 1] = WHITE_UV[1]; }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      }
+    } else if (geo.attributes.uv) geo.deleteAttribute('uv');
     if (!geo.index) {
       const idx = new Array(n);
       for (let i = 0; i < n; i++) idx[i] = i;
@@ -146,6 +303,14 @@ export class Builder {
     return this.add(g, color, o);
   }
   ball(r, color, o = {}, detail = 1) { return this.add(new THREE.IcosahedronGeometry(r, detail), color, o); }
+  // 매끈한 공/타원체(위도·경도 분할). scale 로 타원체를 만든다
+  orb(r, color, o = {}, ws = 14, hs = 10) { return this.add(new THREE.SphereGeometry(r, ws, hs), color, o); }
+  // 세로(Y)로 선 캡슐: 반지름 r, 원통부 길이 len
+  capsule(r, len, color, o = {}, seg = 10, cap = 4) { return this.add(new THREE.CapsuleGeometry(r, len, cap, seg), color, o); }
+  // Y 축 둘레로 돌린 회전체. pts: [[반지름, 높이], ...] (아래 → 위)
+  lathe(pts, seg, color, o = {}) {
+    return this.add(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[0]), p[1])), seg), color, o);
+  }
   cone(r, h, seg, color, o = {}) { return this.add(new THREE.ConeGeometry(r, h, seg, 1, !!o.open), color, o); }
   // 두 점을 잇는 각목
   beam(p0, p1, w, d, color, o = {}) {
@@ -173,6 +338,213 @@ export class Builder {
     const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, steps: 1 });
     g.translate(0, 0, -depth / 2);
     return this.add(g, color, o);
+  }
+
+  // ---------------------------------------------------------------- 매끈한 관(스윕)
+  // 경로를 따라 타원 단면을 이어 붙인다. 팔다리·몸통·옷자락·머리카락 가닥·꼬리 등 거의 모든 둥근 형태의 기본.
+  //   rings: [{ p:[x,y,z], r | rx, rz, col, w:{본:가중치} | bone }]
+  //     r: 반지름(원), rx/rz: 타원(rz 가 o.ref 방향. 세로로 선 경로면 rx = 좌우, rz = 앞뒤)
+  //     col: 색(없으면 앞 고리의 색). w/bone: 스키닝(없으면 o.bone)
+  //   o: { seg=12, ref=[0,0,1], capStart, capEnd: 'round' | 'flat' | null, capLen, bone,
+  //        shape:(a, i) => 반지름 배율,  colorFn:(a, i) => 색 | null,  skin:(pos:Vector3, i, a) => {본:가중치} | null }
+  //     각도 a: 0 = 경로 진행 방향 × ref 쪽(위로 가는 경로면 +X), PI/2 = ref 쪽(앞).
+  //   좌표: 고리에 w/bone 이 있거나 o.skin 이 있으면 바인드(모델) 좌표, o.bone 만 있으면 그 본의 로컬 좌표.
+  // 반환: 표면 조회 객체(band 에 쓴다)
+  sweep(rings, o = {}) {
+    const seg = o.seg ?? 12;
+    const n = rings.length;
+    const rig = this.rig;
+    const perRing = !!o.skin || rings.some((r) => r.w || r.bone);
+    const C = [], T = [], U = [], V = [], RX = [], RZ = [], COL = [], W = [];
+    let lastCol = o.color || '#ffffff', lastW = o.bone ? { [o.bone]: 1 } : (rig ? { [rig.names[0]]: 1 } : null);
+    for (let i = 0; i < n; i++) {
+      const r = rings[i];
+      C.push(new THREE.Vector3(r.p[0], r.p[1], r.p[2]));
+      RX.push(r.rx ?? r.r ?? 0); RZ.push(r.rz ?? r.r ?? 0);
+      if (r.col) lastCol = r.col;
+      COL.push(lastCol);
+      if (r.w) lastW = r.w; else if (r.bone) lastW = { [r.bone]: 1 };
+      W.push(lastW);
+    }
+    const ref = new THREE.Vector3(...(o.ref || [0, 0, 1]));
+    let prevV = null;
+    for (let i = 0; i < n; i++) {
+      const t = new THREE.Vector3().subVectors(C[Math.min(n - 1, i + 1)], C[Math.max(0, i - 1)]);
+      if (t.lengthSq() < 1e-12) t.copy(T[i - 1] || _va.set(0, 1, 0));
+      t.normalize();
+      const v = (prevV || ref).clone();
+      v.addScaledVector(t, -v.dot(t));
+      if (v.lengthSq() < 1e-8) { v.set(1, 0, 0).addScaledVector(t, -t.x); if (v.lengthSq() < 1e-8) v.set(0, 1, 0).addScaledVector(t, -t.y); }
+      v.normalize();
+      T.push(t); V.push(v); U.push(new THREE.Vector3().crossVectors(t, v));
+      prevV = v;
+    }
+
+    // 가상 고리 목록(둥근 마개의 줄어드는 고리 포함)
+    const VR = [];
+    const capN = o.capSeg ?? 3;
+    const mkCap = (i, dir, kind) => {
+      const list = [];
+      if (kind === 'round') {
+        const len = o.capLen ?? Math.min(RX[i], RZ[i]);
+        for (let s = 1; s < capN; s++) {
+          const th = (s / capN) * Math.PI / 2;
+          list.push({ i, c: C[i].clone().addScaledVector(T[i], dir * len * Math.sin(th)), k: Math.cos(th) });
+        }
+        return { list, pole: C[i].clone().addScaledVector(T[i], dir * len) };
+      }
+      if (kind === 'flat') return { list: [{ i, c: C[i].clone(), k: 1 }], pole: C[i].clone() };
+      return null;
+    };
+    const cs = mkCap(0, -1, o.capStart), ce = mkCap(n - 1, 1, o.capEnd);
+    if (cs) for (let s = cs.list.length - 1; s >= 0; s--) VR.push(cs.list[s]);
+    const first = VR.length;
+    for (let i = 0; i < n; i++) VR.push({ i, c: C[i], k: 1 });
+    if (ce) for (const r of ce.list) VR.push(r);
+
+    const pos = [], col = [], si = [], sw = [], idx = [];
+    const p = new THREE.Vector3();
+    const skinOf = (w) => {
+      const e = Object.entries(w).filter((x) => x[1] > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      let sum = 0;
+      for (const x of e) sum += x[1];
+      const out = [0, 0, 0, 0, 0, 0, 0, 0];
+      e.forEach((x, k) => {
+        const bi = rig.index[x[0]];
+        if (bi === undefined) throw new Error('unknown bone ' + x[0]);
+        out[k] = bi; out[4 + k] = x[1] / sum;
+      });
+      if (!e.length) out[4] = 1;
+      return out;
+    };
+    const ringSkin = rig ? W.map(skinOf) : null;
+    const boneOff = rig && !perRing ? rig.world[rig.index[o.bone ?? rig.names[0]]] : null;
+    if (rig && !perRing && boneOff === undefined) throw new Error('unknown bone ' + o.bone);
+    const pushV = (pt, c, i, a) => {
+      let sk = ringSkin ? ringSkin[i] : null;
+      if (o.skin && rig) { const w = o.skin(pt, i, a); if (w) sk = skinOf(w); }
+      if (boneOff) pos.push(pt.x + boneOff.x, pt.y + boneOff.y, pt.z + boneOff.z); else pos.push(pt.x, pt.y, pt.z);
+      const rgb = colRGB(c);
+      col.push(rgb[0], rgb[1], rgb[2]);
+      if (sk) { si.push(sk[0], sk[1], sk[2], sk[3]); sw.push(sk[4], sk[5], sk[6], sk[7]); }
+    };
+    for (const r of VR) {
+      const i = r.i;
+      for (let j = 0; j < seg; j++) {
+        const a = (j / seg) * Math.PI * 2;
+        const k = r.k * (o.shape ? o.shape(a, i) : 1);
+        p.copy(r.c).addScaledVector(U[i], RX[i] * Math.cos(a) * k).addScaledVector(V[i], RZ[i] * Math.sin(a) * k);
+        pushV(p, (o.colorFn && o.colorFn(a, i)) || COL[i], i, a);
+      }
+    }
+    for (let r = 0; r < VR.length - 1; r++) {
+      const a0 = r * seg, b0 = (r + 1) * seg;
+      for (let j = 0; j < seg; j++) {
+        const j1 = (j + 1) % seg;
+        idx.push(a0 + j, b0 + j, a0 + j1, a0 + j1, b0 + j, b0 + j1);
+      }
+    }
+    if (cs) {
+      const pi = pos.length / 3;
+      pushV(cs.pole, COL[0], 0, 0);
+      for (let j = 0; j < seg; j++) idx.push(pi, j, (j + 1) % seg);
+    }
+    if (ce) {
+      const pi = pos.length / 3, l0 = (VR.length - 1) * seg;
+      pushV(ce.pole, COL[n - 1], n - 1, 0);
+      for (let j = 0; j < seg; j++) idx.push(l0 + j, pi, l0 + (j + 1) % seg);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (rig) {
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    }
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    this.add(g, null, {});
+
+    // 표면 조회(f: 고리 번호(소수 가능), a: 각도)
+    const lerpN = (arr, f) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(f))), i1 = Math.min(n - 1, i0 + 1); return arr[i0] + (arr[i1] - arr[i0]) * (f - i0); };
+    const surf = {
+      n, seg, off: boneOff,
+      point(a, f, out = new THREE.Vector3()) {
+        const i0 = Math.max(0, Math.min(n - 1, Math.floor(f))), i1 = Math.min(n - 1, i0 + 1), t = f - i0;
+        const k = o.shape ? o.shape(a, i0) * (1 - t) + o.shape(a, i1) * t : 1;
+        _va.copy(C[i0]).lerp(C[i1], t);
+        _vb.copy(U[i0]).lerp(U[i1], t).normalize();
+        _vc.copy(V[i0]).lerp(V[i1], t).normalize();
+        out.copy(_va).addScaledVector(_vb, lerpN(RX, f) * Math.cos(a) * k).addScaledVector(_vc, lerpN(RZ, f) * Math.sin(a) * k);
+        return out;
+      },
+      normal(a, f, out = new THREE.Vector3()) {
+        const e = 0.02, p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3();
+        surf.point(a - e, f, p0); surf.point(a + e, f, p1);
+        surf.point(a, Math.max(0, f - e * 4), p2); surf.point(a, Math.min(n - 1, f + e * 4), p3);
+        out.crossVectors(p3.sub(p2), p1.sub(p0)).normalize();
+        return out;
+      },
+      weights(f) {
+        if (!rig) return null;
+        const i0 = Math.max(0, Math.min(n - 1, Math.floor(f))), i1 = Math.min(n - 1, i0 + 1), t = f - i0;
+        const w = {};
+        for (const k in W[i0]) w[k] = (w[k] || 0) + W[i0][k] * (1 - t);
+        for (const k in W[i1]) w[k] = (w[k] || 0) + W[i1][k] * t;
+        return w;
+      },
+    };
+    return surf;
+  }
+
+  // 스윕 표면 위에 얹는 띠(깃, 고름, 허리띠 무늬 등). path: [[a, f, 폭?], ...]  (a 라디안, f 고리 번호)
+  // o: { lift=0.004, sub=4, skin:(pos, f, a) => 가중치 }
+  band(surf, path, width, color, o = {}) {
+    const lift = o.lift ?? 0.004, sub = o.sub ?? 4;
+    const pts = [];
+    for (let i = 0; i < path.length - 1; i++) {
+      const A = path[i], B = path[i + 1];
+      for (let s = 0; s < sub; s++) {
+        const t = s / sub;
+        pts.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, (A[2] ?? width) + ((B[2] ?? width) - (A[2] ?? width)) * t]);
+      }
+    }
+    const L = path[path.length - 1];
+    pts.push([L[0], L[1], L[2] ?? width]);
+    const m = pts.length;
+    const P = pts.map((q) => surf.point(q[0], q[1])), N = pts.map((q) => surf.normal(q[0], q[1]));
+    const pos = [], nor = [], col = [], si = [], sw = [], idx = [];
+    const rgb = colRGB(color);
+    const rig = this.rig;
+    const side = new THREE.Vector3(), tan = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let i = 0; i < m; i++) {
+      tan.subVectors(P[Math.min(m - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();
+      side.crossVectors(N[i], tan).normalize();
+      const hw = pts[i][2] / 2;
+      for (const sgn of [-1, 1]) {
+        v.copy(P[i]).addScaledVector(N[i], lift).addScaledVector(side, sgn * hw);
+        if (surf.off) v.add(surf.off);
+        pos.push(v.x, v.y, v.z); nor.push(N[i].x, N[i].y, N[i].z); col.push(rgb[0], rgb[1], rgb[2]);
+        if (rig) {
+          const w = (o.skin && o.skin(v, pts[i][1], pts[i][0])) || surf.weights(pts[i][1]);
+          const e = Object.entries(w).filter((x) => x[1] > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4);
+          let sum = 0;
+          for (const x of e) sum += x[1];
+          for (let k = 0; k < 4; k++) { si.push(e[k] ? rig.index[e[k][0]] : 0); sw.push(e[k] ? e[k][1] / sum : 0); }
+        }
+      }
+      if (i < m - 1) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (rig) {
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    }
+    g.setIndex(idx);
+    return this.add(g, null, {});
   }
 
   get empty() { return this.geos.length === 0; }
@@ -292,7 +664,8 @@ export function sampleAction(action, u, out) {
 // ------------------------------------------------------------------ 모델 기반 클래스
 // 리그 하나 + 스킨 메시(본체) + 선택적 발광 메시. 하위 클래스가 locomotion()을 구현한다.
 export class RigModel {
-  constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null }) {
+  // opts: { rig, geometry, glowGeometry, scale, height, bound, map(얼굴 텍스처), outline(기본 true), outlineThick }
+  constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null, map = null, outline = true, outlineThick = 0.011 }) {
     this.group = new THREE.Group();
     this.rig = rig;
     this.scale = scale;
@@ -307,12 +680,20 @@ export class RigModel {
     this.rootBone = sk.root;
     this.inner.add(this.rootBone);
 
-    this.material = baseMaterial().clone();
+    this.material = makeToon(map ? { map } : {});
     this._mats = [this.material];
     const b = bound || new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), height * 1.25);
     this.mesh = bindSkinned(geometry, this.material, this.skeleton, b);
     this.mesh.castShadow = true;
     this.inner.add(this.mesh);
+    this.outlineMat = null;
+    this.outline = null;
+    if (outline) {
+      this.outlineMat = makeOutline(outlineThick / Math.sqrt(scale));
+      this.outline = bindSkinned(outlineGeometry(geometry), this.outlineMat, this.skeleton, b);
+      this.outline.userData.outline = true;
+      this.inner.add(this.outline);
+    }
     this.glowMesh = null;
     if (glowGeometry) {
       this.glowMesh = bindSkinned(glowGeometry, glowMaterial(), this.skeleton, b);
@@ -337,6 +718,9 @@ export class RigModel {
     this._flashT = 0;
     this._stealth = false;
     this._extraDispose = [];
+    this.dangles = [];                       // 중력·관성으로 흔들리는 본(머리카락, 옷자락, 꼬리)
+    this._punch = 0;                         // 맞았을 때 움찔(찌그러짐) 세기
+    this._punchT = 0;
   }
 
   // 하위 클래스 구현: 걷기/대기 포즈를 P 에 채운다
@@ -382,6 +766,12 @@ export class RigModel {
     for (const m of this._mats) if (m.emissive) m.emissive.set(hex).multiplyScalar(0.7);
   }
 
+  // 맞았을 때 몸이 순간 찌그러졌다 돌아오는 반동. k: 0..1
+  impact(k = 0.6) {
+    this._punch = Math.max(this._punch, Math.min(1, k));
+    this._punchT = 0;
+  }
+
   setStealth(on) {
     on = !!on;
     if (on === this._stealth) return;
@@ -393,8 +783,85 @@ export class RigModel {
       m.needsUpdate = true;
     }
     if (this.glowMesh) this.glowMesh.visible = !on;
+    if (this.outline) this.outline.visible = !on && this._outlineOn !== false;
     this.mesh.castShadow = !on;
     this.onStealth?.(on);
+  }
+
+  // 멀리 있을 때 외곽선을 꺼 그리는 양을 줄인다
+  setOutline(on) {
+    this._outlineOn = !!on;
+    if (this.outline) this.outline.visible = this._outlineOn && !this._stealth;
+    this.onOutline?.(this._outlineOn && !this._stealth);
+  }
+
+  // 흔들리는 본을 등록한다. 리그에 같은 이름의 본이 있어야 한다(부모 → 자식 순으로 등록).
+  //   rest: 부모 본 기준 쉬는 방향,  grav: 중력에 끌리는 정도,  hold: 쉬는 방향을 지키려는 정도,
+  //   drag: 움직임에 뒤처지는 정도,  k/damp: 용수철 세기·감쇠,  max: 쉬는 방향에서 벗어날 수 있는 최대 각,
+  //   limit(dir): 부모 기준 방향을 고쳐 몸을 뚫지 않게 한다
+  addDangle(name, o = {}) {
+    const i = this.rig.index[name];
+    if (i === undefined) return null;
+    const rest = new THREE.Vector3(...(o.rest || [0, -1, 0])).normalize();
+    const parentBone = this.bones[i].parent;
+    const d = {
+      i, rest, grav: o.grav ?? 1, hold: o.hold ?? 0.4, drag: o.drag ?? 0.1, k: o.k ?? 70, damp: o.damp ?? 7, max: o.max ?? 1.4,
+      limit: o.limit || null, sway: o.sway ?? 0.03, phase: Math.random() * 6.28,
+      dir: new THREE.Vector3(), vel: new THREE.Vector3(), last: new THREE.Vector3(), sv: new THREE.Vector3(), wq: new THREE.Quaternion(),
+      init: false, parent: this.dangles.find((x) => this.bones[x.i] === parentBone) || null,
+    };
+    this.dangles.push(d);
+    return d;
+  }
+
+  _updateDangles(dt) {
+    this.group.updateMatrixWorld(true);
+    const t = this.time;
+    for (const d of this.dangles) {
+      const bone = this.bones[d.i];
+      if (d.parent) _dq.copy(d.parent.wq);
+      else { bone.parent.matrixWorld.decompose(_dp, _dq, _ds); }
+      _dp.setFromMatrixPosition(bone.matrixWorld);
+      _dr.copy(d.rest).applyQuaternion(_dq);                       // 쉬는 방향(월드)
+      if (!d.init || !(dt > 0)) {
+        d.init = true;
+        d.last.copy(_dp); d.sv.set(0, 0, 0); d.vel.set(0, 0, 0);
+        d.dir.copy(_dr).multiplyScalar(d.hold).add(_dv.set(0, -d.grav, 0)).normalize();
+      } else {
+        _dv.subVectors(_dp, d.last).divideScalar(dt);
+        d.last.copy(_dp);
+        const sp = _dv.length();
+        if (sp > 16) _dv.multiplyScalar(16 / sp);
+        d.sv.lerp(_dv, Math.min(1, dt * 14));
+        // 목표 방향: 쉬는 방향 + 중력 − 속도(뒤처짐) + 산들바람
+        _dt.copy(_dr).multiplyScalar(d.hold);
+        _dt.y -= d.grav;
+        _dt.addScaledVector(d.sv, -d.drag);
+        _dt.x += Math.sin(t * 1.7 + d.phase) * d.sway;
+        _dt.z += Math.cos(t * 1.3 + d.phase) * d.sway;
+        if (_dt.lengthSq() < 1e-6) _dt.copy(_dr);
+        _dt.normalize();
+        d.vel.addScaledVector(_dt.sub(d.dir), d.k * dt);
+        d.vel.multiplyScalar(Math.exp(-d.damp * dt));
+        d.dir.addScaledVector(d.vel, dt).normalize();
+      }
+      // 부모 기준으로 옮겨 제한을 건 뒤 본 회전으로
+      _dqi.copy(_dq).invert();
+      _dl.copy(d.dir).applyQuaternion(_dqi);
+      let hitLimit = false;
+      if (d.limit) { _dv.copy(_dl); d.limit(_dl); _dl.normalize(); hitLimit = _dv.distanceToSquared(_dl) > 1e-6; }
+      const ang = d.rest.angleTo(_dl);
+      _dqq.setFromUnitVectors(d.rest, _dl);
+      if (ang > d.max) { _dqq.slerpQuaternions(_dident, _dqq, d.max / ang); hitLimit = true; }
+      bone.quaternion.copy(_dqq);
+      d.wq.copy(_dq).multiply(_dqq);
+      if (hitLimit) {
+        // 제한에 걸렸으면 그쪽으로 가던 속도를 죽이고 방향을 제한선으로 되돌린다
+        _dl.copy(d.rest).applyQuaternion(d.wq);
+        d.vel.multiplyScalar(0.5);
+        d.dir.lerp(_dl, 0.7).normalize();
+      }
+    }
   }
 
   update(dt) {
@@ -470,6 +937,15 @@ export class RigModel {
 
     this.applyPose(P, groundW);
     this.cur.set(P);
+    if (this._punch > 0) {
+      // 감쇠하는 출렁임: 위아래로 눌렸다가 되돌아온다
+      this._punchT += dt;
+      const e = this._punch * Math.exp(-this._punchT * 11) * Math.cos(this._punchT * 34);
+      const sc = this.scale;
+      this.inner.scale.set(sc * (1 + e * 0.09), sc * (1 - e * 0.13), sc * (1 + e * 0.09));
+      if (this._punchT > 0.45) { this._punch = 0; this.inner.scale.setScalar(sc); }
+    }
+    if (this.dangles.length) this._updateDangles(dt);
     this.afterUpdate?.(dt);
   }
 
@@ -491,11 +967,14 @@ export class RigModel {
   dispose() {
     this.group.removeFromParent();
     for (const m of this._mats) m.dispose();
+    if (this.outlineMat) this.outlineMat.dispose();
     this.skeleton.dispose();
     for (const fn of this._extraDispose) fn();
     this._extraDispose = [];
   }
 }
+const _dp = new THREE.Vector3(), _ds = new THREE.Vector3(), _dr = new THREE.Vector3(), _dv = new THREE.Vector3(), _dt = new THREE.Vector3(), _dl = new THREE.Vector3();
+const _dq = new THREE.Quaternion(), _dqi = new THREE.Quaternion(), _dqq = new THREE.Quaternion(), _dident = new THREE.Quaternion();
 RigModel.prototype.rollBone = -1;
 RigModel.prototype.legMask = null;
 

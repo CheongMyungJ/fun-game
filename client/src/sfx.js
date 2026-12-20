@@ -20,7 +20,11 @@ export class Sfx {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.42;
-      this.master.connect(this.ctx.destination);
+      // 여러 소리가 겹쳐도 찢어지지 않게 눌러 준다
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.12;
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
       const len = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, len, len);
       const d = this.noise.getChannelData(0);
@@ -55,35 +59,55 @@ export class Sfx {
     s.start(t, Math.random() * 0.5, dur + 0.05);
   }
 
+  // 음높이를 조금씩 흔들어 같은 소리가 기계처럼 반복되지 않게 한다
   play(name) {
     if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return;
     const now = performance.now();
     if (now - (this.last.get(name) || 0) < 45) return;
     this.last.set(name, now);
+    const v = 0.94 + Math.random() * 0.12;
+    const T = (type, f0, f1, dur, gain, delay) => this._tone(type, f0 * v, f1 * v, dur, gain, delay);
+    const N = (type, f0, f1, dur, gain, q, delay) => this._noise(type, f0 * v, f1 * v, dur, gain, q, delay);
     switch (name) {
-      case 'swing': this._noise('bandpass', 900, 2600, 0.14, 0.32, 1.2); break;
-      case 'bow': this._noise('bandpass', 2200, 700, 0.1, 0.28, 2); this._tone('triangle', 520, 180, 0.09, 0.14); break;
-      case 'cast': this._tone('sine', 420, 880, 0.16, 0.16); this._noise('highpass', 3000, 6000, 0.14, 0.08); break;
-      case 'hit': this._noise('lowpass', 1400, 300, 0.09, 0.5); this._tone('square', 160, 70, 0.07, 0.12); break;
-      case 'crit': this._noise('lowpass', 2600, 300, 0.14, 0.6); this._tone('square', 240, 60, 0.12, 0.2); this._tone('triangle', 1400, 700, 0.1, 0.1); break;
-      case 'hurt': this._tone('sawtooth', 190, 80, 0.16, 0.2); this._noise('lowpass', 900, 200, 0.12, 0.35); break;
-      case 'thud': this._tone('sine', 120, 45, 0.18, 0.5); this._noise('lowpass', 500, 120, 0.14, 0.4); break;
-      case 'boom': this._tone('sine', 110, 32, 0.4, 0.7); this._noise('lowpass', 900, 90, 0.38, 0.6); break;
-      case 'thunder': this._noise('lowpass', 5000, 150, 0.45, 0.7); this._tone('sawtooth', 90, 35, 0.3, 0.3); break;
-      case 'frost': this._noise('highpass', 5000, 1800, 0.3, 0.22); this._tone('sine', 1500, 2400, 0.25, 0.08); break;
-      case 'roar': this._tone('sawtooth', 150, 70, 0.4, 0.3); this._noise('bandpass', 500, 250, 0.4, 0.3, 0.8); break;
-      case 'dodge': this._noise('bandpass', 600, 1800, 0.16, 0.2, 0.8); break;
+      // ---- 휘두름
+      case 'swing': N('bandpass', 700, 3200, 0.15, 0.34, 1.1); N('highpass', 2500, 6000, 0.1, 0.07, 0.7, 0.03); break;
+      case 'swingBig': N('bandpass', 380, 2400, 0.24, 0.42, 0.9); N('bandpass', 900, 4200, 0.16, 0.16, 1.4, 0.06); T('sine', 150, 70, 0.16, 0.12, 0.05); break;
+      case 'stab': N('bandpass', 2200, 5600, 0.08, 0.3, 1.6); N('highpass', 5000, 8000, 0.05, 0.08, 0.7, 0.02); break;
+      case 'dash': N('bandpass', 500, 2600, 0.12, 0.3, 0.8); N('bandpass', 2600, 700, 0.18, 0.22, 0.8, 0.1); break;
+      case 'bow': N('bandpass', 2400, 700, 0.1, 0.3, 2); T('triangle', 560, 170, 0.1, 0.16); N('highpass', 4000, 7000, 0.07, 0.06, 0.7, 0.02); break;
+      case 'bowBig': N('bandpass', 2000, 500, 0.16, 0.4, 1.6); T('triangle', 420, 110, 0.16, 0.22); T('sine', 130, 45, 0.22, 0.3); N('highpass', 3500, 8000, 0.14, 0.1, 0.7, 0.03); break;
+      case 'cast': T('sine', 420, 920, 0.16, 0.16); T('triangle', 840, 1500, 0.12, 0.06, 0.04); N('highpass', 3000, 6500, 0.15, 0.08); break;
+      case 'charge': T('sine', 180, 760, 0.6, 0.12); T('triangle', 360, 1500, 0.6, 0.05); N('bandpass', 800, 4200, 0.6, 0.07, 3); break;
+      case 'blink': T('sine', 300, 1900, 0.11, 0.14); N('bandpass', 4200, 900, 0.16, 0.14, 1.2, 0.03); T('sine', 1900, 500, 0.12, 0.08, 0.1); break;
+      case 'stealth': N('lowpass', 2600, 260, 0.36, 0.26); T('sine', 520, 180, 0.3, 0.07); break;
+      // ---- 맞음
+      case 'hit': N('lowpass', 2000, 260, 0.085, 0.52); T('sine', 170, 58, 0.11, 0.3); T('square', 820, 260, 0.03, 0.07); break;
+      case 'cut': N('lowpass', 2400, 320, 0.07, 0.42); N('bandpass', 4600, 7200, 0.09, 0.16, 5); T('sine', 190, 64, 0.09, 0.22); T('triangle', 2500, 1700, 0.07, 0.05); break;
+      case 'thok': N('lowpass', 2800, 520, 0.05, 0.42); T('triangle', 400, 150, 0.07, 0.2); break;
+      case 'crit': N('lowpass', 3000, 240, 0.16, 0.62); T('sine', 210, 38, 0.24, 0.5); T('square', 1000, 220, 0.04, 0.1);
+        T('triangle', 1760, 1740, 0.3, 0.09, 0.02); T('triangle', 2640, 2600, 0.24, 0.06, 0.03); N('bandpass', 5200, 7600, 0.14, 0.14, 6, 0.01); break;
+      case 'hurt': T('sawtooth', 200, 78, 0.16, 0.2); N('lowpass', 1100, 180, 0.13, 0.4); T('sine', 120, 50, 0.14, 0.25); break;
+      case 'thud': T('sine', 125, 42, 0.2, 0.52); N('lowpass', 600, 110, 0.15, 0.42); break;
+      case 'boom': T('sine', 118, 28, 0.46, 0.75); N('lowpass', 1300, 80, 0.44, 0.62); N('bandpass', 2600, 500, 0.12, 0.2, 0.8); N('highpass', 3200, 5200, 0.05, 0.1, 0.7, 0.05); break;
+      case 'fire': T('sine', 140, 34, 0.38, 0.6); N('lowpass', 1800, 120, 0.4, 0.55); N('bandpass', 900, 2600, 0.3, 0.16, 0.7, 0.05); N('highpass', 4200, 2600, 0.2, 0.07, 0.7, 0.1); break;
+      case 'thunder': N('highpass', 6000, 2600, 0.035, 0.5); N('lowpass', 5200, 130, 0.55, 0.72, 1, 0.02); T('sawtooth', 92, 30, 0.36, 0.3, 0.02); N('lowpass', 420, 70, 0.7, 0.3, 1, 0.2); break;
+      case 'frost': N('highpass', 5200, 1900, 0.3, 0.22); T('sine', 1560, 2400, 0.22, 0.08); [1900, 2500, 3300].forEach((f, i) => T('triangle', f, f * 0.98, 0.2, 0.06, 0.04 + i * 0.05)); N('bandpass', 3000, 6000, 0.08, 0.18, 4, 0.02); break;
+      case 'roar': T('sawtooth', 160, 66, 0.42, 0.3); T('sawtooth', 242, 96, 0.38, 0.14); N('bandpass', 520, 240, 0.42, 0.32, 0.8); T('sine', 90, 40, 0.3, 0.3, 0.02); break;
+      case 'dodge': N('bandpass', 600, 2000, 0.17, 0.22, 0.8); N('lowpass', 500, 160, 0.1, 0.12, 1, 0.1); break;
+      case 'pop': T('sine', 520, 110, 0.2, 0.16); N('lowpass', 1500, 300, 0.2, 0.2); T('triangle', 1320, 1900, 0.18, 0.05, 0.06); break;
+      case 'heal': [660, 880, 1320].forEach((f, i) => T('sine', f, f * 1.02, 0.22, 0.1, i * 0.06)); N('highpass', 5000, 7000, 0.2, 0.04); break;
+      // ---- 그 밖
       case 'coin': this._tone('triangle', 1250, 1250, 0.07, 0.14); this._tone('triangle', 1700, 1700, 0.12, 0.14, 0.06); break;
       case 'pickup': this._tone('sine', 700, 1050, 0.1, 0.16); break;
-      case 'levelup': [523, 659, 784, 1047].forEach((f, i) => this._tone('triangle', f, f, 0.26, 0.2, i * 0.1)); break;
+      case 'levelup': [523, 659, 784, 1047].forEach((f, i) => this._tone('triangle', f, f, 0.26, 0.2, i * 0.1)); this._noise('highpass', 4000, 8000, 0.5, 0.05, 0.7, 0.1); this._tone('sine', 131, 131, 0.5, 0.18); break;
       case 'quest': [659, 880, 1175].forEach((f, i) => this._tone('sine', f, f, 0.22, 0.18, i * 0.09)); break;
       case 'ui': this._tone('sine', 880, 660, 0.05, 0.1); break;
       case 'fail': this._tone('square', 220, 140, 0.2, 0.12); break;
       case 'ok': this._tone('triangle', 660, 990, 0.16, 0.18); break;
       case 'bite': this._tone('sine', 1300, 1300, 0.07, 0.25); this._tone('sine', 1300, 1300, 0.07, 0.25, 0.12); break;
-      case 'splash': this._noise('bandpass', 1200, 500, 0.25, 0.3, 0.7); break;
-      case 'chop': this._noise('lowpass', 1800, 400, 0.07, 0.4); this._tone('square', 300, 150, 0.05, 0.08); break;
-      case 'die': this._tone('sawtooth', 300, 50, 0.6, 0.25); break;
+      case 'splash': N('bandpass', 1200, 500, 0.25, 0.3, 0.7); break;
+      case 'chop': N('lowpass', 1800, 400, 0.07, 0.4); T('square', 300, 150, 0.05, 0.08); break;
+      case 'die': this._tone('sawtooth', 300, 50, 0.6, 0.25); this._noise('lowpass', 800, 100, 0.5, 0.2); break;
       default: break;
     }
   }

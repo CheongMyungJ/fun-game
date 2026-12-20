@@ -7,13 +7,19 @@ export class FollowCamera {
   constructor(camera) {
     this.camera = camera;
     this.yaw = Math.PI;          // 카메라가 바라보는 방향(전방 = (sin, cos))
-    this.pitch = 0.42;
-    this.dist = 9.5;
-    this.targetDist = 9.5;
+    this.pitch = 0.38;
+    this.dist = 8.6;
+    this.targetDist = 8.6;
     this.tx = 0; this.ty = 0; this.tz = 0;
-    this.shake = 0;
+    this.shake = 0;             // 흔들림 세기(대략 미터)
+    this.shakeT = Math.random() * 100;
+    this.kx = 0; this.ky = 0; this.kz = 0;       // 타격 방향으로 밀린 정도(용수철로 돌아온다)
+    this.kvx = 0; this.kvy = 0; this.kvz = 0;
+    this.fovBase = camera.fov;
+    this.fovKick = 0;           // 시야각 펀치(도). 음수: 확 당겨짐, 양수: 밀려남
+    this._fovOn = false;
     this.clip = 99;             // 건물에 가려 줄어든 거리
-    this.curDist = 9.5;         // 이번 프레임의 실제 카메라 거리
+    this.curDist = 8.6;         // 이번 프레임의 실제 카메라 거리
     this.initialized = false;
   }
 
@@ -23,6 +29,10 @@ export class FollowCamera {
   }
   zoom(delta) { this.targetDist = clamp(this.targetDist + delta, 5, 16); }
   addShake(v) { this.shake = Math.min(0.9, this.shake + v); }
+  // 한 방향으로 툭 밀렸다 돌아오는 반동. (dx, dz): 밀리는 방향, amt: 세기(미터 가량)
+  kick(dx, dz, amt = 0.15, up = 0) { this.kvx += dx * amt * 26; this.kvz += dz * amt * 26; this.kvy += up * 26; }
+  // 시야각이 순간 좁아졌다(음수)/넓어졌다(양수) 돌아온다
+  punch(deg) { this.fovKick = Math.max(-7, Math.min(8, this.fovKick + deg)); }
 
   update(dt, px, py, pz) {
     if (!this.initialized) { this.tx = px; this.ty = py; this.tz = pz; this.initialized = true; }
@@ -56,13 +66,45 @@ export class FollowCamera {
       cx = this.tx - fx * cp * d; cz = this.tz - fz * cp * d; cy = lookY + sp * d;
     }
     cy = Math.max(cy, Math.max(groundAt(cx, cz), 0) + 0.7);
+    // 반동(용수철)
+    if (this.kx || this.kz || this.ky || this.kvx || this.kvz || this.kvy) {
+      const K = 190, D = 20;
+      // 프레임이 느려도 터지지 않게 잘게 나눠 적분한다
+      for (let h = dt; h > 1e-5; h -= 1 / 120) {
+        const st = Math.min(h, 1 / 120);
+        this.kvx += (-K * this.kx - D * this.kvx) * st; this.kvy += (-K * this.ky - D * this.kvy) * st; this.kvz += (-K * this.kz - D * this.kvz) * st;
+        this.kx += this.kvx * st; this.ky += this.kvy * st; this.kz += this.kvz * st;
+      }
+      if (Math.abs(this.kx) + Math.abs(this.ky) + Math.abs(this.kz) < 0.0015 && Math.abs(this.kvx) + Math.abs(this.kvy) + Math.abs(this.kvz) < 0.02) {
+        this.kx = this.ky = this.kz = this.kvx = this.kvy = this.kvz = 0;
+      }
+      cx += this.kx; cy += this.ky; cz += this.kz;
+    }
+    // 흔들림: 프레임마다 튀는 난수 대신 부드러운 떨림(주파수가 다른 사인 합)
+    let roll = 0;
     if (this.shake > 0.001) {
-      const s = this.shake;
-      cx += (Math.random() - 0.5) * s; cy += (Math.random() - 0.5) * s; cz += (Math.random() - 0.5) * s;
-      this.shake *= Math.pow(0.0015, dt);
+      const s = this.shake, t = (this.shakeT += dt);
+      const rx = fz, rz = -fx;      // 화면 오른쪽
+      const n1 = Math.sin(t * 97) * 0.6 + Math.sin(t * 61 + 1.3) * 0.4;
+      const n2 = Math.sin(t * 83 + 2.1) * 0.6 + Math.sin(t * 53 + 0.4) * 0.4;
+      cx += rx * n1 * s * 0.55; cz += rz * n1 * s * 0.55; cy += n2 * s * 0.5;
+      roll = Math.sin(t * 71 + 0.7) * s * 0.035;
+      this.shake *= Math.pow(0.002, dt);
     }
     this.curDist = d;
     this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(this.tx, lookY, this.tz);
+    this.camera.lookAt(this.tx + this.kx * 0.5, lookY + this.ky * 0.5, this.tz + this.kz * 0.5);
+    if (roll) this.camera.rotateZ(roll);
+    // 시야각 펀치
+    if (Math.abs(this.fovKick) > 0.03) {
+      this.fovKick *= Math.pow(0.0006, dt);
+      this.camera.fov = this.fovBase + this.fovKick;
+      this.camera.updateProjectionMatrix();
+      this._fovOn = true;
+    } else if (this._fovOn) {
+      this._fovOn = false; this.fovKick = 0;
+      this.camera.fov = this.fovBase;
+      this.camera.updateProjectionMatrix();
+    }
   }
 }

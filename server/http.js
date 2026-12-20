@@ -11,6 +11,8 @@ import { newCharacterData } from './game/player.js';
 
 const scrypt = promisify(crypto.scrypt);
 const MAX_BODY = 4096;
+// IP 당 시간당 가입 허용 수 (테스트 서버는 REGISTER_LIMIT 로 늘릴 수 있다)
+const REGISTER_LIMIT = Math.max(1, Number(process.env.REGISTER_LIMIT) || 20);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -108,7 +110,7 @@ export function createHttpHandler({ db, world, distDir }) {
       if (typeof password !== 'string' || password.length < 6 || password.length > 64) return fail(res, 400, '비밀번호는 6~64자로 입력해 주세요.');
 
       if (pathname === '/api/register') {
-        if (limited(ip, 'register', 20, 3600000)) return fail(res, 429, '계정을 너무 많이 만들었습니다. 나중에 다시 시도해 주세요.');
+        if (limited(ip, 'register', REGISTER_LIMIT, 3600000)) return fail(res, 429, '계정을 너무 많이 만들었습니다. 나중에 다시 시도해 주세요.');
         if (db.getAccount(username)) return fail(res, 409, '이미 사용 중인 아이디입니다.');
         const salt = crypto.randomBytes(16).toString('hex');
         const hash = await hashPassword(password, salt);
