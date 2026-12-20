@@ -1,0 +1,351 @@
+// 모델 뷰어(개발용). 모든 절차적 모델을 바닥 위에 늘어놓고 애니메이션을 돌려 본다.
+//
+// URL 파라미터:
+//   show=all|characters|npcs|monsters|structures|decks|trees|nodes   (쉼표로 여러 개)
+//   only=id,id        해당 id 만
+//   anim=이름          캐릭터/몬스터에 반복 재생할 동작 (몬스터: windup|strike|hit, 또는 attack=번호 와 함께)
+//   dur=초            동작 길이(기본 0.7)      freeze=0..1  동작의 해당 지점에서 멈춤(스크린샷용)
+//   move=0..1         걷기/달리기 정도          t=초        freeze 없이 고정 시각까지 진행 후 멈춤
+//   tier=1..5         무기 단계                 dead=1  stealth=1  flash=1
+//   cam=거리,요(도),피치(도)   look=x,y,z      labels=0   shadows=0   night=1
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const Q = new URLSearchParams(location.search);
+const num = (k, d) => (Q.has(k) ? Number(Q.get(k)) : d);
+const SHOW = (Q.get('show') || 'all').split(',');
+const ONLY = Q.get('only') ? Q.get('only').split(',') : null;
+const want = (sec) => SHOW.includes('all') || SHOW.includes(sec);
+const ANIM = Q.get('anim');
+const DUR = num('dur', 0.7);
+const FREEZE = Q.has('freeze') ? num('freeze', 0.4) : null;
+const FIXT = Q.has('t') ? num('t', 0) : null;
+const MOVE = num('move', 0);
+const TIER = num('tier', 1);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = Q.get('shadows') !== '0';
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const night = Q.get('night') === '1';
+const sky = night ? 0x1a2238 : 0xcfe3f0;
+scene.background = new THREE.Color(sky);
+scene.fog = new THREE.Fog(sky, 70, 260);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, night ? 0.35 : 1.1));
+const sun = new THREE.DirectionalLight(night ? 0x8fa8ff : 0xfff2dd, night ? 0.5 : 2.2);
+sun.position.set(30, 50, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: 0x6f9a55 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const camera = new THREE.PerspectiveCamera(num('fov', 40), innerWidth / innerHeight, 0.1, 900);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+const labelsEl = document.getElementById('labels');
+const items = [];     // { obj, label, el, model?, h }
+const stats = {};
+window.__stats = stats;
+
+function meshStats(root) {
+  let tris = 0, draws = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    const g = o.geometry;
+    const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    if (o.isInstancedMesh) { tris += n * o.count; draws++; } else { tris += n; draws++; }
+  });
+  return { tris: Math.round(tris), draws };
+}
+
+function addItem(section, id, obj, x, z, h, model) {
+  obj.position.set(x, 0, z);
+  scene.add(obj);
+  if (Q.get('axis') === '1') {
+    const ar = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(x, 0.03, z), 1.6, 0xff2222, 0.3, 0.2);
+    scene.add(ar);
+  }
+  const st = meshStats(obj);
+  stats[section + ':' + id] = st;
+  const el = document.createElement('div');
+  el.className = 'lb';
+  el.innerHTML = `${id}<br><small>${st.tris}△ · ${st.draws}dc</small>`;
+  if (Q.get('labels') !== '0') labelsEl.appendChild(el);
+  const it = { section, id, obj, el, model, h: h ?? 2, x, z };
+  items.push(it);
+  return it;
+}
+
+let rowZ = 0;
+const bounds = new THREE.Box3();
+function row(section, list, spacingFn, make) {
+  let x = 0;
+  const made = [];
+  for (const id of list) {
+    if (ONLY && !ONLY.includes(id)) continue;
+    let r;
+    try { r = make(id); } catch (e) { console.error(section, id, e); continue; }
+    if (!r) continue;
+    const sp = spacingFn(id, r);
+    x += sp / 2;
+    made.push({ id, r, x, sp });
+    x += sp / 2;
+  }
+  const total = x;
+  let depth = 3;
+  for (const m of made) {
+    const it = addItem(section, m.id, m.r.obj, m.x - total / 2, rowZ, m.r.h, m.r.model);
+    it.extra = m.r;
+    depth = Math.max(depth, m.r.depth || m.sp);
+    bounds.expandByPoint(new THREE.Vector3(m.x - total / 2 - m.sp / 2, 0, rowZ - depth / 2));
+    bounds.expandByPoint(new THREE.Vector3(m.x - total / 2 + m.sp / 2, m.r.h || 2, rowZ + depth / 2));
+  }
+  if (made.length) rowZ -= depth + 2;
+}
+
+async function build() {
+  const errs = [];
+  const imp = async (p) => { try { return await p(); } catch (e) { console.error(e); errs.push(String(e)); return null; } };
+
+  if (want('characters') || want('npcs')) {
+    const C = await imp(() => import('../src/models/character.js'));
+    if (C && want('characters')) {
+      row('characters', ['swordsman', 'archer', 'mage', 'assassin'], () => 2.4, (id) => {
+        const m = C.createCharacter({ classId: id, weaponTier: TIER, seed: num('seed', 0) });
+        return { obj: m.group, model: m, h: m.height };
+      });
+    }
+    if (C && want('npcs')) {
+      row('npcs', C.NPC_LOOKS, () => 2.2, (id) => {
+        const m = C.createCharacter({ npcLook: id, seed: id.length });
+        return { obj: m.group, model: m, h: m.height };
+      });
+    }
+  }
+  if (want('monsters')) {
+    const M = await imp(() => import('../src/models/monster.js'));
+    const D = await imp(() => import('@shared/monsters.js'));
+    if (M && D) {
+      row('monsters', D.MONSTER_IDS, (id) => 2.2 + (D.MONSTERS[id].look.scale || 1) * 2.2, (id) => {
+        const m = M.createMonster(id);
+        return { obj: m.group, model: m, h: m.height };
+      });
+    }
+  }
+  if (want('structures')) {
+    const S = await imp(() => import('../src/models/structures.js'));
+    const W = await imp(() => import('@shared/world.js'));
+    if (S && W) {
+      const kinds = Object.keys(W.STRUCTURES);
+      const big = kinds.filter((k) => W.STRUCTURES[k].w >= 5);
+      const small = kinds.filter((k) => W.STRUCTURES[k].w < 5);
+      for (const list of [big, small]) {
+        row('structures', list, (id) => W.STRUCTURES[id].w + 4, (id) => {
+          const o = S.createStructure(id);
+          const bb = new THREE.Box3().setFromObject(o);
+          return { obj: o, h: bb.max.y, depth: W.STRUCTURES[id].d + 4 };
+        });
+      }
+    }
+  }
+  if (want('decks')) {
+    const S = await imp(() => import('../src/models/structures.js'));
+    const W = await imp(() => import('@shared/world.js'));
+    if (S && W) {
+      row('decks', W.DECKS.map((d) => d.id), () => 14, (id) => {
+        const d = W.DECKS.find((k) => k.id === id);
+        const o = S.createDeck(d);
+        const g = new THREE.Group();
+        o.position.y = 7.2;
+        g.add(o);
+        return { obj: g, h: 9, depth: d.len + 4 };
+      });
+    }
+  }
+  if (want('trees')) {
+    const N = await imp(() => import('../src/models/nature.js'));
+    if (N) {
+      const T = N.getTreeTypes();
+      row('trees', Object.keys(T), () => 7, (id) => {
+        const t = T[id];
+        const g = new THREE.Group();
+        for (let i = 0; i < 3; i++) {
+          const m = new THREE.Mesh(t.geometry, t.material);
+          m.castShadow = true;
+          m.position.set((i - 1) * 2.2, 0, (i % 2) * 1.6 - 0.8);
+          m.rotation.y = i * 2.1;
+          m.scale.setScalar(0.85 + i * 0.15);
+          g.add(m);
+        }
+        return { obj: g, h: t.height, depth: 6 };
+      });
+      const R = N.getRockTypes();
+      row('rocks', [...R.map((_, i) => 'rock' + i), 'bush'], () => 4, (id) => {
+        const t = id === 'bush' ? N.getBushType() : R[Number(id.slice(4))];
+        const g = new THREE.Group();
+        const n = id === 'bush' ? 5 : 1;
+        for (let i = 0; i < n; i++) {
+          const m = new THREE.Mesh(t.geometry, t.material);
+          m.castShadow = true;
+          m.position.set((i - (n - 1) / 2) * 0.7, 0, (i % 2) * 0.5);
+          m.rotation.y = i * 1.3;
+          g.add(m);
+        }
+        return { obj: g, h: 1.6 };
+      });
+    }
+  }
+  if (want('nodes')) {
+    const N = await imp(() => import('../src/models/nature.js'));
+    const W = await imp(() => import('@shared/world.js'));
+    if (N && W) {
+      const list = [];
+      for (const k of Object.keys(W.NODE_TYPES)) { list.push(k); list.push(k + ':off'); }
+      row('nodes', list, () => 2.6, (id) => {
+        const [k, off] = id.split(':');
+        const n = N.createNode(k);
+        if (off) n.setUp(false);
+        return { obj: n.group, h: 1.8, node: n };
+      });
+    }
+  }
+  document.getElementById('help').textContent = errs.length ? errs.join(' | ') : (Q.get('labels') === '0' ? '' : 'show / only / anim / dur / freeze / move / tier / dead / stealth / cam / look');
+  if (Q.get('labels') === '0') document.getElementById('help').style.display = 'none';
+}
+
+function placeCamera() {
+  const c = bounds.isEmpty() ? new THREE.Vector3(0, 1, 0) : bounds.getCenter(new THREE.Vector3());
+  const size = bounds.isEmpty() ? new THREE.Vector3(6, 2, 6) : bounds.getSize(new THREE.Vector3());
+  let dist = Math.max(size.x * 0.75, size.z * 1.1, size.y * 2.2, 6) + 2, yaw = 0, pitch = 22;
+  if (Q.has('cam')) { const [d, y, p] = Q.get('cam').split(',').map(Number); if (d) dist = d; if (y != null && !isNaN(y)) yaw = y; if (p != null && !isNaN(p)) pitch = p; }
+  const look = Q.has('look') ? new THREE.Vector3(...Q.get('look').split(',').map(Number)) : new THREE.Vector3(c.x, Math.min(size.y * 0.45, 3), c.z);
+  const yr = (yaw * Math.PI) / 180, pr = (pitch * Math.PI) / 180;
+  camera.position.set(look.x + Math.sin(yr) * Math.cos(pr) * dist, look.y + Math.sin(pr) * dist, look.z + Math.cos(yr) * Math.cos(pr) * dist);
+  controls.target.copy(look);
+  controls.update();
+  sun.target.position.copy(look);
+  sun.position.set(look.x + 30, look.y + 55, look.z + 28);
+  const s = Math.max(20, dist * 0.9);
+  Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 200 });
+  sun.shadow.camera.updateProjectionMatrix();
+}
+
+const v = new THREE.Vector3();
+function updateLabels() {
+  for (const it of items) {
+    v.set(it.x, it.h + 0.25, it.z).project(camera);
+    it.el.style.left = ((v.x + 1) / 2) * innerWidth + 'px';
+    it.el.style.top = ((1 - v.y) / 2) * innerHeight + 'px';
+    it.el.style.display = v.z < 1 ? '' : 'none';
+  }
+}
+
+function playAll() {
+  if (!ANIM) return;
+  const opts = {};
+  if (Q.has('attack')) opts.attack = num('attack', 0);
+  if (Q.get('loop') === '1') opts.loop = true;
+  for (const it of items) if (it.model) it.model.play(ANIM, DUR, opts);
+}
+
+// strip 모드: 한 모델을 여러 개 복제해 동작의 여러 시점을 한 장에 늘어놓는다
+//   strip=swordsman&anims=slashR,slashL&us=0.1,0.25,0.42,0.6,0.8   (몬스터 id 도 가능, anims 에 strike 를 쓰면 windup 뒤 strike)
+async function buildStrip() {
+  const id = Q.get('strip');
+  const anims = (Q.get('anims') || ANIM || 'slashR').split(',');
+  const us = (Q.get('us') || '0.1,0.25,0.4,0.55,0.75,0.95').split(',').map(Number);
+  const C = await import('../src/models/character.js');
+  const M = await import('../src/models/monster.js');
+  const D = await import('@shared/monsters.js');
+  const isMon = !!D.MONSTERS[id];
+  const sp = num('sp', isMon ? 2 + (D.MONSTERS[id].look.scale || 1) * 2.4 : 2.3);
+  const step = 1 / 240;
+  for (const spec of anims) {
+    // 'strike:1' 처럼 쓰면 공격 번호를 줄마다 다르게 줄 수 있다
+    const [an, atk] = spec.split(':');
+    row(spec, us.map((u) => spec + '@' + u), () => sp, (key) => {
+      const u = Number(key.split('@')[1]);
+      const m = isMon ? M.createMonster(id) : C.NPC_LOOKS.includes(id) ? C.createCharacter({ npcLook: id }) : C.createCharacter({ classId: id, weaponTier: TIER });
+      m.setMove(MOVE);
+      for (let t = 0; t < 0.4; t += step) m.update(step);
+      const opts = { attack: atk != null ? Number(atk) : num('attack', 0), loop: Q.get('loop') === '1' };
+      if (an === 'run') { m.setMove(1); for (let t = 0; t < 0.5 + u * 0.42; t += step) m.update(step); }
+      else if (an === 'dead') { m.setDead(true); for (let t = 0; t < u * 0.8; t += step) m.update(step); }
+      else if (an === 'strike') {
+        m.play('windup', 0.5, opts); for (let t = 0; t < 0.6; t += step) m.update(step);
+        m.play('strike', DUR, opts); for (let t = 0; t < u * DUR; t += step) m.update(step);
+      } else { m.play(an, DUR, opts); for (let t = 0; t < u * DUR; t += step) m.update(step); }
+      return { obj: m.group, model: null, h: m.height, depth: sp };
+    });
+  }
+}
+
+if (Q.has('strip')) await buildStrip(); else await build();
+// 게임 엔진과 같은 식으로 등불 밝기를 준다(낮 0.25, 밤 1.85)
+scene.traverse((o) => { if (o.isMesh && (o.name === 'lamp' || o.userData.lamp) && o.material.emissive) o.material.emissiveIntensity = night ? 1.85 : 0.25; });
+placeCamera();
+for (const it of items) {
+  if (!it.model) continue;
+  it.model.setMove(MOVE);
+  if (Q.get('dead') === '1') it.model.setDead(true);
+  if (Q.get('stealth') === '1') it.model.setStealth(true);
+}
+
+const frozen = FREEZE != null || FIXT != null || Q.has('strip');
+if (frozen) {
+  // 고정 스텝으로 원하는 지점까지 진행한 뒤 멈춘다
+  const step = 1 / 120;
+  const settle = Q.get('dead') === '1' ? 1.2 : 0.4;
+  for (let t = 0; t < settle; t += step) for (const it of items) it.model?.update(step);
+  if (FIXT != null) {
+    for (let t = 0; t < FIXT; t += step) for (const it of items) it.model?.update(step);
+  }
+  if (FREEZE != null && ANIM) {
+    playAll();
+    const end = FREEZE * DUR;
+    for (let t = 0; t < end; t += step) for (const it of items) it.model?.update(step);
+    if (Q.get('strike') === '1') {
+      // 몬스터: windup 을 끝까지 채운 뒤 strike 의 FREEZE 지점
+      for (const it of items) it.model?.play('strike', 0.3, { attack: num('attack', 0) });
+      for (let t = 0; t < FREEZE * 0.3; t += step) for (const it of items) it.model?.update(step);
+    }
+  }
+  if (Q.get('flash') === '1') for (const it of items) it.model?.flash();
+}
+
+let last = performance.now();
+let acc = 0;
+let frames = 0;
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!frozen) {
+    acc += dt;
+    if (ANIM && acc > DUR + 0.5) { acc = 0; playAll(); }
+    for (const it of items) {
+      it.model?.update(dt);
+      it.extra?.node?.update?.(dt);
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  updateLabels();
+  frames++;
+  if (frames === 3) window.__ready = true;
+  requestAnimationFrame(loop);
+}
+if (!frozen) playAll();
+requestAnimationFrame(loop);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});

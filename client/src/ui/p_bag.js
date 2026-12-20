@@ -1,0 +1,135 @@
+// 가방(인벤토리)·캐릭터(장비/능력치) 패널
+import { state, serverNow } from '../state.js';
+import { net } from '../net.js';
+import { ITEMS } from '@shared/items.js';
+import { CLASSES } from '@shared/classes.js';
+import { INV_SIZE, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/constants.js';
+import { xpToNext, equipStats } from '@shared/formulas.js';
+import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox } from './dom.js';
+
+export function inventoryPanel(ctx) {
+  let sel = -1;
+  return {
+    title: '가방', seal: '囊', tickMs: 500,
+    tick() { if ((state.cds?.potion || 0) > serverNow() - 600) ctx.refresh(); },
+    head() {
+      const used = state.inv.filter(Boolean).length;
+      return [h('span', { class: 'pn-count' }, `${used} / ${INV_SIZE}`), coin(state.me?.gold || 0, 'big')];
+    },
+    render() {
+      const inv = state.inv || [];
+      const me = state.me;
+      if (sel >= 0 && !inv[sel]) sel = -1;
+      const grid = h('div', { class: 'bag-grid' });
+      for (let i = 0; i < INV_SIZE; i++) {
+        const it = inv[i] || null;
+        grid.appendChild(itemTile(it, { selected: i === sel, onClick: it ? () => { sel = i; ctx.refresh(); } : null }));
+      }
+
+      const it = sel >= 0 ? inv[sel] : null;
+      const acts = [];
+      let extra = null;
+      if (it) {
+        const def = ITEMS[it.id];
+        const slot = sel;
+        if (def.type === 'equip') {
+          const why = equipBlock(it, me);
+          if (why) extra = h('p', { class: 'id-warn' }, why);
+          acts.push(h('button', { class: 'btn gold', disabled: !!why, onclick: () => net.send({ t: 'equip', slot }) }, '착용'));
+        } else if (def.type === 'consum' && def.use && !def.noUse) {
+          const low = (def.lv || 1) > me.lv;
+          if (low) extra = h('p', { class: 'id-warn' }, `레벨 ${def.lv}부터 쓸 수 있습니다.`);
+          const wait = it.id.startsWith('pot_') ? Math.ceil(((state.cds?.potion || 0) - serverNow()) / 1000) : 0;
+          acts.push(h('button', { class: 'btn gold', disabled: low || wait > 0, onclick: () => net.send({ t: 'use', slot }) }, wait > 0 ? `사용 (${wait}초)` : '사용'));
+        }
+        acts.push(h('button', {
+          class: 'btn', onclick: async () => {
+            const n = await confirmDialog({
+              title: '버리기', text: `${itemLabel(it)}을(를) 버리면 되찾을 수 없습니다.`, ok: '버리기', danger: true,
+              qty: { max: it.n || 1, value: it.n || 1, label: '버릴 수량' },
+            });
+            if (n) net.send({ t: 'drop', slot, n: n === true ? 1 : n });
+          },
+        }, '버리기'));
+      }
+      const compare = it && ITEMS[it.id].type === 'equip' ? state.eq[ITEMS[it.id].slot] : null;
+      return h('div', { class: 'bag' },
+        h('div', { class: 'bag-left scroll', 'data-scroll': 'bag' }, grid),
+        h('div', { class: 'bag-right' },
+          detailBox('bagd', itemDetail(it, { compare, me, extra, emptyText: '물건을 누르면 자세한 내용과 사용·착용·버리기 버튼이 나옵니다.' }), acts)));
+    },
+  };
+}
+
+const BUFF_FX = [['atk', '공격력'], ['def', '방어력'], ['mhp', '최대 체력'], ['crit', '치명타']];
+export function buffText(b) {
+  const out = [];
+  for (const [k, label] of BUFF_FX) if (b[k]) out.push(`${label} +${pct(b[k])}`);
+  if (b.regen) out.push(`초당 체력 +${b.regen}`);
+  return out.join(' · ');
+}
+
+export function characterPanel(ctx) {
+  let sel = null;   // 선택한 장비 슬롯
+  return {
+    title: '캐릭터', seal: '身', tickMs: 1000,
+    tick() { if ((state.buffs || []).length) ctx.refresh(); },
+    render() {
+      const me = state.me;
+      const cls = CLASSES[me.classId];
+      const eq = state.eq || {};
+      if (sel && !eq[sel]) sel = null;
+
+      const need = xpToNext(me.lv);
+      const maxed = me.lv >= MAX_LEVEL;
+      const idCard = h('div', { class: 'ch-id' },
+        h('div', { class: 'ch-badge', style: { '--cc': cls.color } }, CLASS_GLYPH[me.classId] || '武'),
+        h('div', { class: 'ch-idtext' },
+          h('b', null, me.name),
+          h('small', null, `${cls.name} · ${cls.role}`),
+          h('div', { class: 'ch-lv' }, h('em', null, 'Lv.' + me.lv),
+            bar(maxed ? 1 : me.xp / need, 'xp', maxed ? '최고 레벨' : `${fmt(me.xp)} / ${fmt(need)}`))));
+
+      const slots = h('div', { class: 'ch-slots' }, EQUIP_SLOTS.map((s) => {
+        const it = eq[s];
+        const st = it ? equipStats(it) : null;
+        const sum = st ? [st.atk && `공 +${st.atk}`, st.def && `방 +${st.def}`, st.hp && `체 +${st.hp}`, st.crit && `치 +${pct(st.crit)}`].filter(Boolean).join(' ') : '';
+        return h('button', { class: 'ch-slot' + (sel === s ? ' sel' : '') + (it ? '' : ' none'), onclick: it ? () => { sel = s; ctx.refresh(); } : null },
+          itemTile(it, { placeholder: EQUIP_SLOT_NAMES[s][0] }),
+          h('span', { class: 'ch-slot-txt' },
+            h('small', null, EQUIP_SLOT_NAMES[s], sum ? h('i', null, sum) : null),
+            it ? h('b', { style: { color: itemColor(it) } }, itemLabel(it)) : h('b', { class: 'muted' }, '비어 있음')));
+      }));
+
+      const stat = (label, value, cls2) => h('div', { class: 'ch-stat ' + (cls2 || '') }, h('span', null, label), h('b', null, value));
+      const stats = h('div', { class: 'ch-stats' },
+        stat('체력', `${fmt(me.hp)} / ${fmt(me.mhp)}`, 'hp'),
+        stat('내공', `${fmt(me.mp)} / ${fmt(me.mmp)}`, 'mp'),
+        stat('공격력', fmt(me.atk)),
+        stat('방어력', fmt(me.def)),
+        stat('치명타', pct(me.crit || 0)),
+        stat('엽전', fmt(me.gold || 0)));
+
+      const now = serverNow();
+      const buffs = (state.buffs || []).filter((b) => b.until > now);
+      const buffBox = h('div', { class: 'ch-buffs' },
+        h('h4', null, '걸려 있는 효과'),
+        buffs.length ? buffs.map((b) => h('div', { class: 'ch-buff' },
+          h('b', null, b.name), h('span', null, buffText(b)), h('em', null, fmtTime((b.until - now) / 1000))))
+          : h('p', { class: 'muted' }, '음식을 먹거나 무공을 쓰면 효과가 여기에 표시됩니다.'));
+
+      const it = sel ? eq[sel] : null;
+      const eslot = sel;
+      const right = it
+        ? detailBox('chd', itemDetail(it, { me }), [h('button', { class: 'btn', onclick: () => net.send({ t: 'unequip', eslot }) }, '해제')])
+        : h('div', { class: 'scroll', 'data-scroll': 'chb' }, buffBox);
+
+      return h('div', { class: 'chr' },
+        h('div', { class: 'chr-left scroll', 'data-scroll': 'chl' }, idCard, slots),
+        h('div', { class: 'chr-mid scroll', 'data-scroll': 'chm' }, h('h4', null, '능력치'), stats, it ? buffBox : null),
+        h('div', { class: 'chr-right' }, right));
+    },
+  };
+}
+
+export const CLASS_GLYPH = { swordsman: '劍', archer: '弓', mage: '道', assassin: '刺' };

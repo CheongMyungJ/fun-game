@@ -1,0 +1,500 @@
+// 내 캐릭터 조작: 이동·충돌, 콤보/스킬/회피, 조준 보조, 상호작용, 자동사냥, 자동 물약.
+import { CLASSES, SKILLS, getAction } from '@shared/classes.js';
+import { RUN_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD } from '@shared/constants.js';
+import { WORLD, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
+import { ITEMS } from '@shared/items.js';
+import { angleDiff, clamp } from '@shared/noise.js';
+import { state, events, serverNow } from './state.js';
+import { net } from './net.js';
+import { heightAt, groundAt } from './engine/terrain.js';
+import { resolveCollision } from './engine/scatter.js';
+import { playAction } from './combatfx.js';
+import { openPanel } from './ui/panels.js';
+
+const out2 = [0, 0];
+const mv2 = [0, 0];
+const r2 = (v) => Math.round(v * 100) / 100;
+const r3 = (v) => Math.round(v * 1000) / 1000;
+
+export class PlayerController {
+  constructor(game) {
+    this.game = game;
+    this.ent = null;
+    this.cls = null;
+    this.t = 0;
+    this.reset();
+  }
+
+  reset() {
+    this.action = null;        // { def, k, t, r, lunge }
+    this.buffer = null;        // 선입력 { type:'basic'|'skill'|'dodge', k }
+    this.dodge = null;         // { t, r }
+    this.comboStep = 0; this.comboExpire = 0;
+    this.attackHeld = false;
+    this.target = null;
+    this.moveYaw = 0; this.inputMoving = false;
+    this.gather = null;        // { id, t, dur }
+    this.fishing = null;       // { state:'wait'|'bite', until }
+    this.interactTarget = null;
+    this.sendAcc = 0; this.lastSent = { x: 0, z: 0, r: 0, m: 0 };
+    this.checkAcc = 0; this.potAcc = 0;
+    this.autoTarget = null; this.autoAnchor = null; this.autoPauseUntil = 0;
+    this._auto = { move: null, attack: false, skill: null };
+  }
+
+  bind(ent) {
+    this.reset();
+    this.ent = ent;
+    this.cls = CLASSES[state.me.classId];
+    this.lastSent = { x: ent.x, z: ent.z, r: ent.r, m: 0 };
+  }
+
+  cdLeft(k) { return (state.cds[k] || 0) - serverNow(); }
+  cancelAt(a) { return a.def.cancel ?? a.def.dur * 0.75; }
+
+  // ---------------------------------------------------------- 매 프레임
+  update(dt) {
+    const ent = this.ent, me = state.me;
+    if (!ent || !me) return;
+    this.t += dt;
+    if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * dt);
+    if (me.dead) { ent.model.setMove(0); return; }
+
+    const mv = this.game.input.getMove(mv2);
+    const camYaw = this.game.cam.yaw;
+    let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
+    let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
+    const manual = mv[0] !== 0 || mv[1] !== 0;
+
+    let cmd = null;
+    if (state.auto) {
+      if (manual || this.attackHeld) this.autoPauseUntil = this.t + 1.0;
+      else if (this.t >= this.autoPauseUntil) cmd = this.autoThink();
+    }
+    if (cmd && cmd.move) { wx = cmd.move[0]; wz = cmd.move[1]; }
+    const mag = Math.min(1, Math.hypot(wx, wz));
+    const moving = mag > 0.01;
+    this.inputMoving = moving;
+    this.moveYaw = moving ? Math.atan2(wx, wz) : ent.r;
+
+    if (moving && this.gather) { net.send({ t: 'gatherCancel' }); this.endGather(); }
+    if (moving && this.fishing) { net.send({ t: 'fishCancel' }); this.endFishing(); }
+    if (this.gather) {
+      this.gather.t += dt;
+      if (this.gather.t > this.gather.dur + 2) this.endGather();
+    }
+
+    let speed = 0;
+    if (this.dodge) {
+      const d = this.dodge;
+      const step = Math.max(0, Math.min(dt, DODGE.dur - d.t));
+      d.t += dt;
+      const v = DODGE.dist / DODGE.dur;
+      this.moveBy(Math.sin(d.r) * v * step, Math.cos(d.r) * v * step);
+      if (d.t >= DODGE.dur) { this.dodge = null; if (this.buffer) { const b = this.buffer; this.buffer = null; this.exec(b); } }
+    } else if (this.action) {
+      const a = this.action, t0 = a.t;
+      a.t += dt;
+      const m = a.lunge || a.def.move;
+      if (m) {
+        if (m.blink) {
+          if (t0 <= m.t0 && a.t > m.t0) this.moveBy(Math.sin(a.r) * m.dist, Math.cos(a.r) * m.dist);
+        } else {
+          const s = clamp(a.t, m.t0, m.t1) - clamp(t0, m.t0, m.t1);
+          if (s > 0) { const v = m.dist / (m.t1 - m.t0); this.moveBy(Math.sin(a.r) * v * s, Math.cos(a.r) * v * s); }
+        }
+      }
+      if (a.t >= this.cancelAt(a)) {
+        if (this.buffer) { const b = this.buffer; this.buffer = null; this.action = null; this.exec(b); }
+        else if (moving) { this.action = null; ent.model.stop(); }
+        else if (a.t >= a.def.dur) this.action = null;
+      }
+    }
+
+    if (!this.dodge && !this.action) {
+      if (moving && !this.gather && !this.fishing) {
+        const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
+        const sp = RUN_SPEED * mag * wade;
+        ent.r += angleDiff(this.moveYaw, ent.r) * Math.min(1, dt * 16);
+        this.moveBy(Math.sin(this.moveYaw) * sp * dt, Math.cos(this.moveYaw) * sp * dt);
+        speed = mag * wade;
+      }
+      if (cmd && cmd.skill) this.trySkill(cmd.skill);
+      else if (this.attackHeld || (cmd && cmd.attack)) this.tryBasic();
+    } else if (this.action && !this.buffer) {
+      if (cmd && cmd.skill) this.buffer = { type: 'skill', k: cmd.skill };
+      else if (this.attackHeld || (cmd && cmd.attack)) this.buffer = { type: 'basic' };
+    }
+
+    ent.model.setMove(speed);
+    ent.tx = ent.x; ent.tz = ent.z; ent.tr = ent.r;
+    me.x = ent.x; me.z = ent.z; me.r = ent.r;
+    this.sendMove(dt, speed > 0 || !!this.dodge);
+
+    this.checkAcc += dt;
+    if (this.checkAcc > 0.15) { this.checkAcc = 0; this.updateInteract(); }
+    this.potAcc += dt;
+    if (this.potAcc > 0.4) { this.potAcc = 0; this.autoPotion(); }
+  }
+
+  // ---------------------------------------------------------- 이동·충돌
+  passable(x0, z0, x1, z1) {
+    if (Math.abs(x1) > WORLD.bound - 2 || Math.abs(z1) > WORLD.bound - 2) return false;
+    const g1 = groundAt(x1, z1);
+    if (g1 < -(MAX_WADE_DEPTH - 0.15)) return false;
+    const d = Math.hypot(x1 - x0, z1 - z0);
+    if (d > 0.01 && (g1 - groundAt(x0, z0)) / d > 1.6) return false;   // 너무 가파른 오르막
+    return true;
+  }
+
+  moveBy(dx, dz) {
+    const ent = this.ent;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-5) return;
+    const steps = Math.max(1, Math.ceil(len / 0.5));
+    const sx = dx / steps, sz = dz / steps;
+    for (let i = 0; i < steps; i++) {
+      resolveCollision(ent.x + sx, ent.z + sz, 0.42, out2);
+      if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
+      resolveCollision(ent.x + sx, ent.z, 0.42, out2);
+      if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
+      resolveCollision(ent.x, ent.z + sz, 0.42, out2);
+      if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
+      break;
+    }
+  }
+
+  sendMove(dt, moving) {
+    this.sendAcc += dt;
+    if (this.sendAcc < 1 / MOVE_SEND_HZ) return;
+    this.sendAcc = 0;
+    const ent = this.ent, ls = this.lastSent, m = moving ? 1 : 0;
+    if (Math.abs(ent.x - ls.x) < 0.02 && Math.abs(ent.z - ls.z) < 0.02 && Math.abs(angleDiff(ent.r, ls.r)) < 0.04 && m === ls.m) return;
+    ls.x = ent.x; ls.z = ent.z; ls.r = ent.r; ls.m = m;
+    net.send({ t: 'mv', x: r2(ent.x), z: r2(ent.z), r: r3(ent.r), m });
+  }
+
+  // 서버의 강제 위치 보정
+  forcePos(x, z, r) {
+    const ent = this.ent;
+    ent.x = ent.tx = x; ent.z = ent.tz = z;
+    if (r !== undefined) ent.r = ent.tr = r;
+    this.action = null; this.dodge = null; this.buffer = null;
+    this.lastSent = { x, z, r: ent.r, m: 0 };
+    this.game.cam.initialized = false;
+  }
+
+  // ---------------------------------------------------------- 전투 입력
+  exec(b) {
+    if (b.type === 'basic') this.tryBasic();
+    else if (b.type === 'skill') this.trySkill(b.k);
+    else if (b.type === 'dodge') this.tryDodge();
+  }
+
+  busy() { return this.action && this.action.t < this.cancelAt(this.action); }
+
+  tryBasic() {
+    if (state.me.dead) return false;
+    if (this.dodge || this.busy()) { this.buffer = { type: 'basic' }; return false; }
+    if (this.t > this.comboExpire) this.comboStep = 0;
+    const step = this.comboStep, n = this.cls.basic.length;
+    if (!this.startAction('b' + step)) return false;
+    this.comboStep = (step + 1) % n;
+    this.comboExpire = this.t + this.cls.basic[step].dur + 0.55;
+    return true;
+  }
+
+  trySkillIndex(i) { return this.trySkill(this.cls.skills[i]); }
+
+  trySkill(k) {
+    const me = state.me, def = SKILLS[k];
+    if (!def || me.dead) return false;
+    if (me.lv < def.lv) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
+    if (this.cdLeft(k) > 0) return false;
+    if (me.mp < def.mp) { events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }
+    if (this.dodge || this.busy()) { this.buffer = { type: 'skill', k }; return false; }
+    return this.startAction(k);
+  }
+
+  pickTarget(maxRange, yaw) {
+    const ent = this.ent, ents = this.game.ents;
+    let t = this.target;
+    if (t && (t.dead || ents.get(t.id) !== t || Math.hypot(t.x - ent.x, t.z - ent.z) - t.radius > maxRange)) t = null;
+    if (t && this.inputMoving && Math.abs(angleDiff(Math.atan2(t.x - ent.x, t.z - ent.z), yaw)) > 1.8) t = null;
+    if (!t) t = ents.nearestEnemy(ent.x, ent.z, maxRange, this.inputMoving ? { dirYaw: yaw, cone: 1.15 } : { dirYaw: ent.r, cone: Math.PI });
+    return t;
+  }
+
+  startAction(k) {
+    const ent = this.ent, me = state.me;
+    const def = getAction(this.cls.id, k);
+    if (!def) return false;
+    this.cancelChannel();
+    let r = this.inputMoving ? this.moveYaw : ent.r;
+    let d, lunge = null;
+    const blink = def.move && def.move.blink;
+    const h0 = def.hits[0];
+    const reach = def.basic ? (h0.range || this.cls.range) : def.range;
+    if (!blink && reach > 0) {
+      const tgt = this.pickTarget(reach + (this.cls.range < 5 ? 3.2 : 4), r);
+      if (tgt) {
+        const dx = tgt.x - ent.x, dz = tgt.z - ent.z, dist = Math.hypot(dx, dz);
+        r = Math.atan2(dx, dz);
+        this.target = tgt;
+        if (def.aim === 'ground') d = clamp(dist, 1.5, def.aimMax || 15);
+        if (def.basic && h0.shape === 'arc') {
+          const gap = dist - tgt.radius - (h0.range - 0.7);
+          if (gap > 0.15 && gap < 3.4) lunge = { dist: Math.min(gap, 2.6), t0: 0, t1: 0.1 };
+        }
+      }
+    }
+    if (def.aim === 'ground' && d === undefined) d = def.aimDefault || 8;
+    if (lunge && def.move && def.move.dist >= lunge.dist) lunge = null;
+
+    const msg = { t: 'cast', k, x: r2(ent.x), z: r2(ent.z), r: r3(r) };
+    if (d !== undefined) msg.d = r2(d);
+    net.send(msg);
+    this.action = { def, k, t: 0, r, lunge };
+    ent.r = r;
+    if (!def.basic) {
+      state.cds[k] = serverNow() + def.cd * 1000;
+      me.mp = Math.max(0, me.mp - def.mp);
+      events.emit('cd', { k });
+      events.emit('me', {});
+    }
+    playAction(this.game, ent, this.cls, def, r, d);
+    return true;
+  }
+
+  // 서버가 시전을 거부했을 때
+  castDenied(k) {
+    if (this.action && this.action.k === k) { this.action = null; this.ent.model.stop(); }
+  }
+
+  tryDodge() {
+    const me = state.me, ent = this.ent;
+    if (me.dead || this.dodge) return false;
+    if (me.sta < DODGE.cost) { events.emit('nosta', {}); return false; }
+    this.cancelChannel();
+    this.action = null; this.buffer = null;
+    const r = this.inputMoving ? this.moveYaw : ent.r;
+    this.dodge = { t: 0, r };
+    ent.r = r;
+    me.sta -= DODGE.cost;
+    net.send({ t: 'dodge', x: r2(ent.x), z: r2(ent.z), r: r3(r) });
+    ent.model.play('dodge', DODGE.dur);
+    this.game.sfx.play('dodge');
+    events.emit('me', {});
+    return true;
+  }
+
+  // ---------------------------------------------------------- 상호작용 (대화/채집/낚시)
+  updateInteract() {
+    const ent = this.ent;
+    let it = null;
+    if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: '🎣', hot: this.fishing.state === 'bite' };
+    else if (this.gather) it = { type: 'stop', label: '그만', icon: '✋' };
+    else {
+      const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
+      if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: '💬' };
+      else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: near.def.kind === 'herb' ? '🌿' : near.def.kind === 'ore' ? '⛏️' : '🪓' };
+      else if (heightAt(ent.x, ent.z) > -0.3 || deckHeight(ent.x, ent.z) > -Infinity) {
+        const spot = fishingSpotAt(ent.x, ent.z);
+        if (spot) it = { type: 'fish', spot, label: '낚시', icon: '🎣' };
+      }
+    }
+    const key = it ? it.type + ':' + (it.ent ? it.ent.id : '') + ':' + it.label : '';
+    if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
+    else this.interactTarget = it;
+  }
+
+  interact() {
+    const it = this.interactTarget, ent = this.ent;
+    if (!it || state.me.dead) return;
+    if (it.type === 'reel') {
+      if (this.fishing && this.fishing.state === 'bite') net.send({ t: 'fishReel' });
+      else { net.send({ t: 'fishCancel' }); this.endFishing(); }
+    } else if (it.type === 'stop') {
+      net.send({ t: 'gatherCancel' }); this.endGather();
+    } else if (it.type === 'npc') {
+      this.game.input.reset();
+      this.attackHeld = false;
+      ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
+      openPanel('npc', it.ent.npc.id);
+      this.game.sfx.play('ui');
+    } else if (it.type === 'node') {
+      if (this.busy() || this.dodge) return;
+      ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
+      net.send({ t: 'gather', id: it.ent.id });
+    } else if (it.type === 'fish') {
+      if (this.busy() || this.dodge) return;
+      // 물 쪽을 바라본다
+      let best = ent.r, bestH = Infinity;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const h = heightAt(ent.x + Math.sin(a) * 6, ent.z + Math.cos(a) * 6);
+        if (h < bestH) { bestH = h; best = a; }
+      }
+      ent.r = best;
+      net.send({ t: 'fish' });
+    }
+  }
+
+  cancelChannel() {
+    if (this.gather) { net.send({ t: 'gatherCancel' }); this.endGather(); }
+    if (this.fishing) { net.send({ t: 'fishCancel' }); this.endFishing(); }
+  }
+
+  onGather(msg) {
+    if (msg.s === 'start') {
+      this.gather = { id: msg.id, t: 0, dur: msg.dur };
+      this.ent.model.play('gather', msg.dur + 0.3, { loop: true });
+      events.emit('channel', { label: '채집 중…', dur: msg.dur });
+    } else {
+      if (msg.s === 'done') this.game.sfx.play('pickup');
+      this.endGather();
+    }
+  }
+  endGather() {
+    if (!this.gather) return;
+    this.gather = null;
+    this.ent.model.stop();
+    events.emit('channel', null);
+    this._itKey = null;
+  }
+
+  onFish(msg) {
+    if (msg.s === 'cast') {
+      this.fishing = { state: 'wait' };
+      this.ent.model.play('fishCast', 0.6);
+      this.game.ents.schedule(this.ent, 0.6, () => { if (this.fishing) this.ent.model.play('fishIdle', 600, { loop: true }); });
+      this.game.sfx.play('splash');
+      events.emit('fishing', { state: 'wait' });
+    } else if (msg.s === 'bite') {
+      if (!this.fishing) return;
+      this.fishing.state = 'bite';
+      this.game.sfx.play('bite');
+      if (navigator.vibrate) { try { navigator.vibrate(80); } catch { /* 무시 */ } }
+      events.emit('fishing', { state: 'bite', win: msg.win });
+    } else {
+      if (msg.s === 'catch') {
+        this.game.sfx.play('ok');
+        this.ent.model.play('cheer', 0.8);
+        events.emit('fishing', { state: 'catch', item: msg.item });
+      } else events.emit('fishing', { state: 'fail', why: msg.why });
+      this.fishing = null;
+      this._itKey = null;
+      if (msg.s !== 'catch') this.ent.model.stop();
+    }
+  }
+  endFishing() {
+    if (!this.fishing) return;
+    this.fishing = null;
+    this.ent.model.stop();
+    events.emit('fishing', null);
+    this._itKey = null;
+  }
+
+  // ---------------------------------------------------------- 물약
+  // kind: 'hp' | 'mp'. 가진 것 중 가장 알맞은 물약을 쓴다
+  usePotion(kind, silent = false) {
+    const me = state.me;
+    if (me.dead) return false;
+    if (this.cdLeft('potion') > 0) return false;
+    let best = -1, bestV = 0;
+    for (let i = 0; i < state.inv.length; i++) {
+      const s = state.inv[i];
+      const def = s && ITEMS[s.id];
+      if (!def || def.type !== 'consum' || !def.use || def.use.buff) continue;
+      const v = kind === 'hp' ? def.use.heal : def.use.mp;
+      if (!v || (def.lv && me.lv < def.lv)) continue;
+      // 넘치지 않는 선에서 가장 큰 것, 없으면 가장 작은 것
+      const missing = kind === 'hp' ? me.mhp - me.hp : me.mmp - me.mp;
+      const score = v <= missing ? v : 1 / v;
+      if (best < 0 || score > bestV) { best = i; bestV = score; }
+    }
+    if (best < 0) { if (!silent) events.emit('sys', { text: kind === 'hp' ? '약초탕이 없습니다.' : '내공단이 없습니다.', kind: 'warn' }); return false; }
+    net.send({ t: 'use', slot: best });
+    state.cds.potion = serverNow() + POTION_CD * 1000;
+    events.emit('cd', { k: 'potion' });
+    this.game.sfx.play('pickup');
+    return true;
+  }
+
+  autoPotion() {
+    const me = state.me;
+    if (!state.settings.autoPotion || me.dead) return;
+    if (me.hp / me.mhp < 0.4) this.usePotion('hp', true);
+    else if (me.mp / me.mmp < 0.2 && state.auto) this.usePotion('mp', true);
+  }
+
+  // ---------------------------------------------------------- 자동사냥
+  setAuto(on) {
+    state.auto = !!on;
+    this.autoTarget = null;
+    this.autoAnchor = on ? { x: this.ent.x, z: this.ent.z } : null;
+    events.emit('auto', state.auto);
+  }
+
+  autoThink() {
+    const ent = this.ent, me = state.me, ents = this.game.ents, out = this._auto;
+    out.move = null; out.attack = false; out.skill = null;
+    if (this.gather || this.fishing) return out;
+
+    // 예고 장판 피하기
+    if (!this.dodge && me.sta >= DODGE.cost) {
+      for (const dg of this.game.dangers) {
+        const left = dg.until - ents.clock;
+        if (left > 0 && left < 0.42 && inShape(dg, ent.x, ent.z)) {
+          let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
+          if (dg.shape.shape === 'rect') r = dg.r + Math.PI / 2;
+          else if (dg.shape.shape === 'arc') r = dg.r;      // 앞으로(몬스터 반대편) 빠져나간다
+          this.moveYaw = r; this.inputMoving = true;
+          this.tryDodge();
+          this.inputMoving = false;
+          return out;
+        }
+      }
+    }
+
+    const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
+    let tgt = this.autoTarget;
+    if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > 50)) tgt = null;
+    if (!tgt) {
+      tgt = ents.nearestEnemy(ent.x, ent.z, 32, { from: { x: anchor.x, z: anchor.z, r: 44 } });
+      if (tgt && tgt.kind !== 'm') tgt = null;
+      this.autoTarget = tgt;
+    }
+    if (!tgt) {
+      const dx = anchor.x - ent.x, dz = anchor.z - ent.z, d = Math.hypot(dx, dz);
+      if (d > 5) out.move = [dx / d, dz / d];
+      return out;
+    }
+    this.target = tgt;
+    const dx = tgt.x - ent.x, dz = tgt.z - ent.z, len = Math.hypot(dx, dz) || 0.001;
+    const dist = len - tgt.radius;
+    const ranged = this.cls.range > 5;
+    const want = ranged ? this.cls.range * 0.8 : this.cls.range * 0.8;
+    if (dist > want) { out.move = [dx / len, dz / len]; return out; }
+    if (!this.busy()) ent.r += angleDiff(Math.atan2(dx, dz), ent.r) * 0.5;
+    for (let i = this.cls.skills.length - 1; i >= 0; i--) {
+      const k = this.cls.skills[i], def = SKILLS[k];
+      if (me.lv < def.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;
+      if (k === 'mg_blink') continue;
+      if (k === 'ar_back' && dist > 6) continue;
+      if (def.range > 0 && dist > def.range) continue;
+      out.skill = k;
+      return out;
+    }
+    out.attack = true;
+    return out;
+  }
+}
+
+function inShape(dg, x, z) {
+  const s = dg.shape, dx = x - dg.x, dz = z - dg.z, pad = 0.5;
+  if (s.shape === 'circle') return Math.hypot(dx, dz) < s.rad + pad;
+  if (s.shape === 'arc') return Math.hypot(dx, dz) < s.range + pad && Math.abs(angleDiff(Math.atan2(dx, dz), dg.r)) < ((s.angle || 90) * Math.PI) / 360 + 0.2;
+  const along = dx * Math.sin(dg.r) + dz * Math.cos(dg.r), side = Math.abs(dx * Math.cos(dg.r) - dz * Math.sin(dg.r));
+  return along > -pad - (s.back || 0) && along < s.len + pad && side < s.wid / 2 + pad;
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>호랑이언덕 모델 뷰어</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3f0; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  .lb { position: absolute; transform: translate(-50%, -100%); color: #fff; font-size: 12px; line-height: 1.25; text-align: center; white-space: nowrap;
+        text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+  .lb small { opacity: .85; font-size: 10px; }
+  #help { position: fixed; left: 8px; bottom: 8px; color: #123; font-size: 12px; background: #ffffffb0; padding: 6px 8px; border-radius: 6px; max-width: 70vw; }
+</style>
+</head>
+<body>
+<div id="labels"></div>
+<div id="help"></div>
+<script type="module" src="./models.js"></script>
+</body>
+</html>

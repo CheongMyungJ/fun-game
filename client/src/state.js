@@ -1,0 +1,70 @@
+// 클라이언트 전역 상태와 이벤트 버스.
+// net.js 가 서버 메시지를 받아 state 를 갱신한 뒤 같은 이름의 이벤트를 발생시킨다.
+//   events.on('inv', fn) / events.emit('inv', msg)
+// 주요 이벤트: me, inv, eq, q, life, buffs, cd, market, chat, sys, loot, craftOk, enh, duel, gather, fish,
+//             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings
+
+class Emitter {
+  constructor() { this.m = new Map(); }
+  on(name, fn) {
+    if (!this.m.has(name)) this.m.set(name, new Set());
+    this.m.get(name).add(fn);
+    return () => this.m.get(name)?.delete(fn);
+  }
+  emit(name, data) {
+    const s = this.m.get(name);
+    if (s) for (const fn of [...s]) { try { fn(data); } catch (e) { console.error('[event ' + name + ']', e); } }
+  }
+}
+export const events = new Emitter();
+
+const SETTINGS_KEY = 'tigerhill.settings';
+const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true };
+function loadSettings() {
+  try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { ...defaultSettings }; }
+}
+
+export const state = {
+  token: localStorage.getItem('tigerhill.token') || null,
+  charId: null,
+  // 내 캐릭터 수치: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit, dead }
+  me: null,
+  inv: [],            // Slot|null 배열 (INV_SIZE)
+  eq: {},             // { weapon, head, body, feet, acc }
+  quests: { active: {}, done: [] },
+  life: {},           // { gather:{lv,xp}, ... }
+  buffs: [],          // [{ id, name, until, ... }]
+  cds: {},            // { [스킬 id | 'potion']: until(서버 ms) }
+  market: null,       // 마지막으로 받은 무역 시세
+  day: 0.4,           // 0..1
+  timeOffset: 0,      // 서버 시각 - 내 시각 (ms)
+  ping: 0,
+  auto: false,        // 자동사냥
+  duel: null,         // { a, b, at } 진행 중인 결투
+  area: null,         // 현재 지역 (areaAt 결과)
+  settings: loadSettings(),
+};
+
+export function serverNow() { return Date.now() + state.timeOffset; }
+
+export function setToken(token) {
+  state.token = token;
+  if (token) localStorage.setItem('tigerhill.token', token); else localStorage.removeItem('tigerhill.token');
+}
+
+export function saveSettings(patch) {
+  Object.assign(state.settings, patch);
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch { /* 저장 실패는 무시 */ }
+  events.emit('settings', state.settings);
+}
+
+// 인벤토리 헬퍼
+export function countItem(id) {
+  let n = 0;
+  for (const s of state.inv) if (s && s.id === id) n += s.n || 1;
+  return n;
+}
+export function findItemSlot(pred) {
+  for (let i = 0; i < state.inv.length; i++) if (state.inv[i] && pred(state.inv[i], i)) return i;
+  return -1;
+}

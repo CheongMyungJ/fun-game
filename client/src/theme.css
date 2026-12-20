@@ -1,0 +1,53 @@
+/* 호랑이언덕 UI 공통 테마: 먹(검정) · 한지(미색) · 단청(붉은색/청록/금색) */
+:root {
+  --ink: #17130f;            /* 먹색 배경 */
+  --ink-2: #241d17;
+  --ink-3: #33291f;
+  --paper: #efe6d2;          /* 한지 */
+  --paper-2: #dccfb4;
+  --paper-dim: #a99b82;
+  --red: #c8402f;            /* 단청 붉은색 */
+  --red-2: #8f2a20;
+  --teal: #2f8f83;           /* 단청 청록 */
+  --gold: #e2b458;           /* 금색 강조 */
+  --gold-2: #a97f2e;
+  --hp: #d94a3d;
+  --mp: #3f8fd9;
+  --sta: #e0c24a;
+  --xp: #7bc46a;
+  --good: #7bd36f;
+  --warn: #ff8a5c;
+  --line: rgba(226, 180, 88, 0.35);
+  --panel-bg: rgba(23, 19, 15, 0.92);
+  --hud-bg: rgba(23, 19, 15, 0.6);
+  --radius: 10px;
+  --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-title: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #0b0907; color: var(--paper);
+  font-family: var(--font); font-size: 14px; line-height: 1.4;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: none; overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+input { font: inherit; }
+.hidden { display: none !important; }
+
+/* 공통 버튼 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 8px 16px; border-radius: 8px;
+  background: linear-gradient(#3a2f24, #2a2119); border: 1px solid var(--line); color: var(--paper);
+  font-weight: 600; letter-spacing: 0.02em;
+}
+.btn:active { transform: translateY(1px); filter: brightness(1.2); }
+.btn.primary { background: linear-gradient(#d24a38, #9b2c21); border-color: #f0a08f55; color: #fff; }
+.btn.gold { background: linear-gradient(#e6bd66, #b08431); border-color: #fff3; color: #2a1c08; }
+.btn.small { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.btn:disabled, .btn.disabled { opacity: 0.45; pointer-events: none; }
