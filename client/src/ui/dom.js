@@ -3,6 +3,7 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { equipStats, sellValue } from '@shared/formulas.js';
 import { EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { CLASSES } from '@shared/classes.js';
+import { itemIcon } from './icons.js';
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -64,7 +65,7 @@ export function itemTile(inst, opts = {}) {
     onclick: opts.onClick || null,
   });
   if (!def) { if (opts.placeholder) el.appendChild(h('span', { class: 'ph' }, opts.placeholder)); return el; }
-  el.appendChild(h('span', { class: 'ico' }, def.icon || '❔'));
+  el.appendChild(h('span', { class: 'ico', html: itemIcon(inst.id) }));
   const n = opts.count != null ? opts.count : inst.n;
   if (n != null && (n > 1 || opts.count != null)) el.appendChild(h('span', { class: 'cnt' }, n));
   if (inst.e) el.appendChild(h('span', { class: 'enh' }, '+' + inst.e));
@@ -115,7 +116,8 @@ export function confirmDialog(opts) {
         h('div', { class: 'dlg-btns' },
           h('button', { class: 'btn', onclick: () => done(false) }, opts.cancel || '취소'),
           h('button', { class: 'btn ' + (opts.danger ? 'primary' : 'gold'), onclick: () => done(opts.qty ? n : true) }, opts.ok || '확인'))));
-    (document.getElementById('panels') || document.body).appendChild(wrap);
+    const host = document.getElementById('panels');
+    (host && !host.classList.contains('hidden') ? host : document.body).appendChild(wrap);
   });
 }
 

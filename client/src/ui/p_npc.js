@@ -1,4 +1,5 @@
 // NPC 대화 패널: 임무, 상점(구매/판매), 요리·제작, 강화, 무역
+import { josa } from '@shared/josa.js';
 import { state, countItem } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPES, RECIPE_BY_ID, hasTag, RARITY } from '@shared/items.js';
@@ -8,6 +9,7 @@ import { LIFE_NAMES } from '@shared/constants.js';
 import { equipStats, enhanceInfo, sellValue, MAX_ENHANCE } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
+import { itemIcon } from './icons.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
 
 const SEAL = { elder: '長', tavern: '酒', smith: '鍛', merchant: '商', trader: '客', villager_f: '藥', fisher: '漁', warrior: '將' };
@@ -212,9 +214,9 @@ export function npcPanel(ctx, npcId) {
     const ings = h('div', { class: 'ings' }, h('h4', null, '재료'), r.in.map((ing) => {
       const have = haveOf(ing);
       const name = ing.id ? ITEMS[ing.id].name : TAG_NAMES[ing.tag] || ing.tag;
-      const icon = ing.id ? ITEMS[ing.id].icon : '🐟';
+      const icon = itemIcon(ing.id || 'crucian');
       return h('div', { class: 'ing' + (have >= ing.n ? '' : ' lack') },
-        h('span', { class: 'ing-ico' }, icon), h('span', null, name), h('b', null, `${have} / ${ing.n}`));
+        h('span', { class: 'ing-ico', html: icon }), h('span', null, name), h('b', null, `${have} / ${ing.n}`));
     }));
     const detail = sideBox('ncd',
       itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings }),
@@ -257,7 +259,7 @@ export function npcPanel(ctx, npcId) {
       body = [
         h('div', { class: 'id-stats' }, diff.map(([label, a, b]) => h('div', null, h('span', null, label), h('b', null, `${a} → ${b}`), h('i', { class: 'up' }, '▲' + (b - a))))),
         h('div', { class: 'ings' },
-          h('div', { class: 'ing' + (okStone ? '' : ' lack') }, h('span', { class: 'ing-ico' }, ITEMS[info.stone].icon), h('span', null, ITEMS[info.stone].name), h('b', null, `${haveStone} / 1`)),
+          h('div', { class: 'ing' + (okStone ? '' : ' lack') }, h('span', { class: 'ing-ico', html: itemIcon(info.stone) }), h('span', null, ITEMS[info.stone].name), h('b', null, `${haveStone} / 1`)),
           h('div', { class: 'ing' + (okGold ? '' : ' lack') }, h('span', { class: 'ing-ico' }, coin('')), h('span', null, '엽전'), h('b', null, `${fmt(me.gold)} / ${fmt(info.gold)}`))),
         h('p', { class: 'muted small' }, c.it.f ? `실패 ${c.it.f}번의 기운이 쌓여 확률이 올랐습니다. 실패해도 장비는 상하지 않습니다.` : '실패해도 장비는 상하지 않고, 다음 확률이 조금 오릅니다.'),
       ];
@@ -275,7 +277,7 @@ export function npcPanel(ctx, npcId) {
         info ? h('div', { class: 'enh-steps' }, h('em', null, '+' + e), h('i', null, '➜'), h('em', { class: 'next' }, '+' + (e + 1))) : null),
       body], footer,
       enhFlash ? h('div', { class: 'enh-flash ' + (enhFlash.ok ? 'ok' : 'fail') }, h('b', null, enhFlash.ok ? '성공!' : '실패…'),
-        h('span', null, enhFlash.ok ? `+${enhFlash.e} 이(가) 되었습니다` : '다음에는 확률이 조금 오릅니다')) : null);
+        h('span', null, enhFlash.ok ? `+${josa(enhFlash.e, '이')} 되었습니다` : '다음에는 확률이 조금 오릅니다')) : null);
     return h('div', { class: 'two' }, left, detail);
   }
 

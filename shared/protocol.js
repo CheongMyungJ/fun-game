@@ -1,13 +1,22 @@
 // 통신 규약. 서버와 클라이언트가 이 파일을 기준으로 구현한다.
 //
 // ============================== HTTP (JSON) ==============================
-//  POST /api/register  { username, password }      → { ok, token } | { ok:false, error }
-//  POST /api/login     { username, password }      → { ok, token } | { ok:false, error }
-//  GET  /api/characters      (Authorization: Bearer <token>)  → { ok, characters:[{ id, name, classId, level }] }
+//  실패하면 모두 { ok:false, error }. error 는 사용자에게 그대로 보여줄 한국어 문장.
+//  POST /api/register  { username, password, agree:true }  → { ok, token, recovery }   recovery: 한 번만 보여주는 복구 코드
+//  POST /api/login     { username, password }              → { ok, token }
+//  POST /api/recover   { username, code, password }        → { ok, token, recovery }   비밀번호를 새로 정한다(새 복구 코드 발급)
+//  이하 Authorization: Bearer <token> 필요
+//  POST /api/logout    {}                                  → { ok }
+//  POST /api/password  { current, next }                   → { ok, token }             다른 기기는 모두 로그아웃
+//  POST /api/recovery  { password }                        → { ok, recovery }          복구 코드 다시 받기
+//  DELETE /api/account { password }                        → { ok }                    탈퇴(모든 자료 삭제)
+//  GET  /api/characters      → { ok, characters:[{ id, name, classId, level }] }
 //  POST /api/characters      { name, classId }     → { ok, character:{ id, name, classId, level } } | { ok:false, error }
 //  DELETE /api/characters/:id                      → { ok }
-//  username: 영문/숫자/_ 4~16자, password: 6~64자, 캐릭터 이름: 한글/영문/숫자 2~10자(중복 불가), 계정당 CHAR_SLOTS 개.
-//  error 는 사용자에게 그대로 보여줄 한국어 문장.
+//  로그인 없이
+//  GET  /api/ranking   → { ok, ranking:[{ name, classId, level }], at }      GET /api/status → { ok, online, max }
+//  POST /api/client-error { message, stack?, where?, gpu?, ver? }  → { ok }     GET /healthz → 상태 점검    GET /metrics → 지표(토큰 필요)
+//  username: 영문/숫자/_ 4~16자, password: 8~64자, 캐릭터 이름: 한글/영문/숫자 2~10자(중복 불가), 계정당 CHAR_SLOTS 개.
 //
 // ============================== WebSocket  /ws ==============================
 //  모든 메시지는 JSON 객체 { t: 종류, ... }.  좌표는 미터, 각도 r 은 라디안(전방 = (sin r, cos r)).
@@ -32,7 +41,13 @@
 //  craft     { npc, recipe, n }                제작/요리 (cook → 주모, forge → 대장장이)
 //  enhance   { npc, where:'inv'|'eq', slot }   강화 (대장장이). slot: 인벤토리 칸 번호 또는 장비 슬롯 이름
 //  qAccept   { id }      qTurnIn { id }      qAbandon { id }
-//  chat      { text }                          일반 채팅(주변 + 전체 채널 겸용). 최대 80자
+//  chat      { text, ch?, to? }                채팅. ch: 'all'(기본)|'near'|'party'|'w'(귓속말, to: 받는 사람 이름). 최대 80자
+//  block     { id | n }   unblock { n }        차단/해제(계정 단위). 결과는 blocks
+//  report    { id | n, kind, memo? }           신고. kind: REPORT_KINDS 의 id
+//  partyReq  { id | n }                        파티 초대(파티가 없으면 새로 만든다)
+//  partyAns  { id, ok }                        id(초대한 사람)의 초대에 응답
+//  partyLeave {}   partyKick { cid }   partyLead { cid }      cid: 캐릭터 id
+//  dailyClaim { i: 0|1|2|'bonus' }             일일 의뢰 보상 받기    attClaim {}   출석 보상 받기
 //  duelReq   { id }                            대상 플레이어에게 결투 신청
 //  duelAns   { id, ok }                        id(신청자)의 결투 신청에 응답
 //  duelQuit  {}                                결투 포기
@@ -40,8 +55,10 @@
 //  ping      { c }                             → pong { c, now }
 //
 // ---------------- 서버 → 클라이언트 ----------------
-//  welcome   { id, now, day, char }            char: 내 전체 상태(아래 CharState)
-//  err       { msg, fatal? }                   오류. fatal 이면 연결 종료(재로그인 필요)
+//  welcome   { id, now, day, char, bosses }    char: 내 전체 상태(아래 CharState). bosses: [{ m, up, at(다시 나타나는 때) }]
+//  err       { msg, fatal?, code? }            오류. fatal 이면 곧 연결이 끊긴다. code: 'auth' 다시 로그인 | 'char' 캐릭터 없음 |
+//                                              'dup' 다른 곳에서 접속 | 'kick' 추방·정지 | 'busy' 잠시 후 다시 접속해 볼 것
+//                                              (err 없이 끊기거나 서버가 1012 로 닫으면 클라이언트가 알아서 다시 접속한다)
 //  enter     { e: [Entity, ...] }              시야에 들어온 엔티티들
 //  leave     { ids: [id, ...] }
 //  snap      { s: [[id, x, z, r, m], ...] }    움직인 엔티티 위치(10Hz). m: 1 이동 / 0 정지. 자기 자신은 포함하지 않음
@@ -73,7 +90,13 @@
 //  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
 //  enh       { ok, e, where, slot }            강화 결과 (ok: 성공 여부, e: 결과 강화 수치)
-//  chat      { id, n, text }                   채팅
+//  chat      { id, n, text, ch, to?, gm? }     채팅. gm: 운영자
+//  notice    { text }                          운영자 공지
+//  boss      { s:'up', m } | { s:'down', m, by:[이름], at }      우두머리 등장/처치
+//  blocks    { list: [이름] }                  내 차단 목록
+//  party     { s:'req', id, n, lv, c } | { s:'none' } | { s:'set', lead(cid), m:[{ cid, id, n, c, lv, hp, mhp, x, z, on }] }
+//  pst       { m: [[cid, hp, mhp, lv, x, z, id], ...] }          접속 중인 파티원 상태(1초마다, 바뀌었을 때)
+//  daily     { daily, att }                    일일 의뢰·출석 갱신(CharState 의 같은 이름 칸과 같은 모양)
 //  sys       { text, kind? }                   시스템 알림. kind: 'info'|'good'|'warn'
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
 //                                              at: 결투 시작 서버 시각(카운트다운 끝). 결투 중에는 서로에게 hit 이 들어간다
@@ -86,7 +109,8 @@
 //  Entity(채집지):   { id, k:'n', m: 채집지 종류, x, z, up: 1|0 }
 //  Slot: { id, n } (쌓이는 아이템) | { id, r, e, f? } (장비)
 //  CharState: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit,
-//               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool }
+//               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool,
+//               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }
 
 export const ST_DEAD = 1;      // 사망
 export const ST_STEALTH = 2;   // 은신
@@ -98,6 +122,7 @@ export const ST_COMBAT = 64;   // 몬스터: 전투(추격) 중
 
 export const WS_PATH = '/ws';
 export const CHAT_MAX = 80;
+export const REPORT_KINDS = [{ id: 'abuse', name: '욕설·비방' }, { id: 'spam', name: '도배·광고' }, { id: 'cheat', name: '부정 이용' }, { id: 'name', name: '부적절한 이름' }, { id: 'etc', name: '그 밖' }];
 
 export const NAME_RE = /^[가-힣a-zA-Z0-9]{2,10}$/;
 export const USER_RE = /^[a-zA-Z0-9_]{4,16}$/;

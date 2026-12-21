@@ -39,6 +39,7 @@ export function spawnMonster(world, slot) {
   world.monsters.set(m.id, m);
   world.grid.add(m);
   slot.mon = m;
+  if (def.boss) world.bossUp(m);
   return m;
 }
 
@@ -296,8 +297,8 @@ export function killMonster(world, m, killer) {
   m.dead = true; m.hp = 0; m.state = 'dead'; m.cur = null; m.awake = false; m.mv = 0;
   m.st = ST_DEAD;
   world.sendNear(m, { t: 'die', id: m.id, by: killer ? killer.id : 0 });
-  rewardKill(world, m, killer);
   m.slot.respawnAt = now + CORPSE_MS + m.slot.spawn.respawn * 1000;
+  rewardKill(world, m, killer);
   world.schedule(now + CORPSE_MS, () => {
     world.grid.remove(m);
     world.monsters.delete(m.id);

@@ -5,7 +5,9 @@ import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove } from '.
 import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance } from './economy.js';
 import { handleQAccept, handleQTurnIn, handleQAbandon } from './quests.js';
 import { handleDuelReq, handleDuelAns, handleDuelQuit } from './duel.js';
-import { handleChat } from './social.js';
+import { handleChat, handleBlock, handleUnblock, handleReport } from './social.js';
+import { handlePartyReq, handlePartyAns, handlePartyLeave, handlePartyKick, handlePartyLead } from './party.js';
+import { handleDailyClaim, handleAttClaim } from './daily.js';
 
 const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
@@ -17,7 +19,9 @@ const H = new Map(Object.entries({
   craft: handleCraft, enhance: handleEnhance,
   qAccept: handleQAccept, qTurnIn: handleQTurnIn, qAbandon: handleQAbandon,
   duelReq: handleDuelReq, duelAns: handleDuelAns, duelQuit: handleDuelQuit,
-  chat: handleChat,
+  chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,
+  partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
+  dailyClaim: handleDailyClaim, attClaim: handleAttClaim,
   ping: (world, p, msg) => world.send(p, { t: 'pong', c: typeof msg.c === 'number' ? msg.c : 0, now: Date.now() }),
 }));
 

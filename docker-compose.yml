@@ -1,0 +1,19 @@
+# 한 대의 서버에서 바로 쓰기: docker compose up -d
+# HTTPS 가 필요하므로 앞에 Caddy·Nginx 같은 프록시를 두세요(README 의 "내 서버에 올리기").
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    ports: ["${PORT:-8080}:8080"]
+    volumes: ["tigerhill:/data"]
+    stop_grace_period: 25s          # 꺼질 때 캐릭터를 모두 저장할 시간
+    environment:
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      ADMIN_USERS: ${ADMIN_USERS:-}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}
+      HOSTING_INFO: ${HOSTING_INFO:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      DATABASE_URL: ${DATABASE_URL:-}   # 비우면 /data 의 SQLite 를 쓴다
+volumes:
+  tigerhill:

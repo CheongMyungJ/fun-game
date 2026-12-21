@@ -1,0 +1,145 @@
+// 사람들(파티·순위·차단), 다른 플레이어, 오늘의 일(일일 의뢰·출석)
+import { state, serverNow } from '../state.js';
+import { net } from '../net.js';
+import { api } from '../api.js';
+import { CLASSES } from '@shared/classes.js';
+import { ITEMS } from '@shared/items.js';
+import { DUEL, PARTY } from '@shared/constants.js';
+import { REPORT_KINDS } from '@shared/protocol.js';
+import { dailyQuests, dailyBonus, dailyLabel, msToNextDay, ATTENDANCE } from '@shared/daily.js';
+import { h, bar, coin, tabs, fmt } from './dom.js';
+import { itemIcon, uiIcon } from './icons.js';
+import { CLASS_GLYPH } from './p_bag.js';
+
+const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' : ''), style: { '--cc': CLASSES[classId]?.color || '#666' } }, CLASS_GLYPH[classId] || '人');
+
+// ------------------------------------------------------------ 사람들
+let rankCache = null;
+export function peoplePanel(ctx, first) {
+  let tab = first || (state.party ? 'party' : 'rank');
+  let loading = false;
+  const loadRank = async () => {
+    if (loading || (rankCache && Date.now() - rankCache.got < 60000)) return;
+    loading = true;
+    const r = await api.ranking();
+    loading = false;
+    rankCache = r.ok ? { list: r.ranking, got: Date.now() } : { list: rankCache?.list || null, got: Date.now() - 50000 };
+    ctx.refresh();
+  };
+
+  function renderParty() {
+    const p = state.party;
+    if (!p) {
+      return h('div', { class: 'pp-none' }, h('span', { class: 'pp-big', html: uiIcon('party') }),
+        h('b', null, '파티가 없습니다'),
+        h('p', null, `다른 사람의 이름표나 채팅에 나온 이름을 눌러 초대하세요. ${PARTY.max}명까지 함께하며, ${PARTY.shareRange}m 안에서 잡은 몬스터의 경험치와 임무 진행을 나눕니다. 여럿이 함께 잡으면 경험치가 더 나옵니다.`));
+    }
+    const mine = p.m.find((x) => x.id === state.me.id), lead = mine && p.lead === mine.cid;
+    return h('div', { class: 'pp scroll', 'data-scroll': 'pp' }, p.m.map((x) => h('div', { class: 'pp-row' + (x.on ? '' : ' off') }, badge(x.c, true),
+      h('div', { class: 'pp-txt' }, h('b', null, x.n, p.lead === x.cid ? h('em', null, '파티장') : null), h('small', null, `Lv.${x.lv} ${CLASSES[x.c]?.name || ''}${x.on ? '' : ' · 접속 끊김'}`), bar(x.on ? x.hp / Math.max(1, x.mhp) : 0, 'hp')),
+      lead && x !== mine ? h('div', { class: 'pp-acts' },
+        x.on ? h('button', { class: 'btn small', onclick: () => net.send({ t: 'partyLead', cid: x.cid }) }, '파티장 넘기기') : null,
+        h('button', { class: 'btn small', onclick: () => net.send({ t: 'partyKick', cid: x.cid }) }, '내보내기')) : null)),
+    h('div', { class: 'pp-foot' }, h('p', { class: 'muted small' }, lead && p.m.length < PARTY.max ? '이름표를 눌러 더 초대할 수 있습니다.' : ''),
+      h('button', { class: 'btn small primary', onclick: () => net.send({ t: 'partyLeave' }) }, '파티 나가기')));
+  }
+
+  function renderRank() {
+    loadRank();
+    const list = rankCache?.list;
+    if (!list) return h('p', { class: 'pn-empty' }, rankCache ? '순위를 불러오지 못했습니다.' : '순위를 불러오는 중…');
+    if (!list.length) return h('p', { class: 'pn-empty' }, '아직 순위가 없습니다.');
+    return h('div', { class: 'rk scroll', 'data-scroll': 'rk' }, list.map((r, i) =>
+      h('div', { class: 'rk-row' + (r.name === state.me.name ? ' me' : '') + (i < 3 ? ' top' + (i + 1) : '') },
+        h('b', { class: 'rk-n' }, i + 1), badge(r.classId, true), h('span', null, r.name), h('small', null, CLASSES[r.classId]?.name || ''), h('em', null, 'Lv.' + r.level))));
+  }
+
+  function renderBlocks() {
+    if (!state.blocks.length) return h('p', { class: 'pn-empty' }, '차단한 사람이 없습니다. 차단하면 그 사람의 말과 신청이 보이지 않습니다.');
+    return h('div', { class: 'pp scroll', 'data-scroll': 'bl' }, state.blocks.map((n) => h('div', { class: 'pp-row' }, h('div', { class: 'pp-txt' }, h('b', null, n)),
+      h('button', { class: 'btn small', onclick: () => net.send({ t: 'unblock', n }) }, '차단 풀기'))));
+  }
+
+  return {
+    title: '사람들', seal: '伴',
+    head: () => tabs([['party', '파티', state.party ? state.party.m.length : null], ['rank', '순위'], ['block', '차단', state.blocks.length || null]], tab, (k) => { tab = k; ctx.refresh(); }),
+    render: () => (tab === 'party' ? renderParty() : tab === 'rank' ? renderRank() : renderBlocks()),
+  };
+}
+
+// ------------------------------------------------------------ 다른 플레이어
+// target: { id?, name, classId?, lv? } — 채팅에서 눌렀으면 이름만 있다
+export function playerPanel(ctx, target) {
+  if (!target || !target.name) return null;
+  const who = target.id ? { id: target.id } : { n: target.name };
+  const cls = CLASSES[target.classId];
+  let reporting = false;
+  return {
+    title: reporting ? '신고' : '만난 사람', seal: '客', small: true,
+    render() {
+      const blocked = state.blocks.includes(target.name);
+      const inParty = state.party?.m.some((x) => x.n === target.name);
+      const full = state.party && state.party.m.length >= PARTY.max;
+      const head = h('div', { class: 'ch-id' }, badge(target.classId),
+        h('div', { class: 'ch-idtext' }, h('b', null, target.name), cls ? h('small', null, `Lv.${target.lv} ${cls.name}`) : null));
+      if (reporting) {
+        const memo = h('input', { type: 'text', class: 'txt', maxlength: 100, placeholder: '무슨 일이 있었나요? (선택)' });
+        return h('div', { class: 'ply' }, head,
+          h('p', { class: 'muted' }, '신고하면 이 사람이 최근에 한 말이 함께 전달됩니다. 까닭을 골라 주세요.'), memo,
+          h('div', { class: 'ply-grid' }, REPORT_KINDS.map((k) => h('button', { class: 'btn small', onclick: () => { net.send({ t: 'report', ...who, kind: k.id, memo: memo.value.trim() }); ctx.close(); } }, k.name))),
+          h('button', { class: 'btn small', onclick: () => { reporting = false; ctx.refresh(); } }, '뒤로'));
+      }
+      return h('div', { class: 'ply' }, head,
+        h('div', { class: 'ply-grid' },
+          h('button', { class: 'btn small', disabled: blocked, onclick: () => { ctx.close(); ctx.game?.app?.hud.openChat('w', target.name); } }, '귓속말'),
+          h('button', { class: 'btn small', disabled: blocked || inParty || full, onclick: () => { net.send({ t: 'partyReq', ...who }); ctx.close(); } }, inParty ? '같은 파티' : '파티 초대'),
+          target.id ? h('button', { class: 'btn small', disabled: blocked || !!state.duel, onclick: () => { net.send({ t: 'duelReq', id: target.id }); ctx.close(); } }, '결투 신청') : null,
+          h('button', { class: 'btn small', onclick: () => { net.send(blocked ? { t: 'unblock', n: target.name } : { t: 'block', ...who }); ctx.close(); } }, blocked ? '차단 풀기' : '차단'),
+          h('button', { class: 'btn small', onclick: () => { reporting = true; ctx.refresh(); } }, '신고')),
+        target.id ? h('p', { class: 'muted small' }, `결투는 서로 동의해야 시작됩니다. 결투 중에는 죽지 않고, 체력이 1이 되면 승부가 납니다. ${DUEL.leash}m 넘게 멀어지면 끝납니다.`) : null);
+    },
+  };
+}
+
+// ------------------------------------------------------------ 오늘의 일 (임무 패널의 탭)
+function rewards(r) {
+  return h('div', { class: 'dl-rw' }, r.xp ? h('span', { class: 'chip xp' }, `경험치 ${fmt(r.xp)}`) : null, r.gold ? coin(r.gold) : null,
+    (r.items || []).map(([id, n]) => h('span', { class: 'dl-it', title: ITEMS[id].name }, h('i', { html: itemIcon(id) }), `×${n}`)));
+}
+export const dailyReady = () => {
+  const d = state.daily;
+  let n = state.att?.can ? 1 : 0;
+  if (d) { const qs = dailyQuests(d.day, d.lv); qs.forEach((q, i) => { if (d.p[i] >= q.obj.n && !d.c[i]) n++; }); if (d.c.every(Boolean) && !d.b) n++; }
+  return n;
+};
+export function renderDaily(ctx) {
+  const d = state.daily, att = state.att;
+  if (!d) return h('p', { class: 'pn-empty' }, '불러오는 중…');
+  const qs = dailyQuests(d.day, d.lv), done = d.c.filter(Boolean).length;
+  const left = msToNextDay(serverNow()) / 60000;
+  const claim = (i) => net.send({ t: 'dailyClaim', i });
+  const today = att ? (att.can ? att.n : att.n - 1) : 0;
+  const week = today - (today % 7);
+  return h('div', { class: 'dl scroll', 'data-scroll': 'dl' },
+    h('div', { class: 'dl-left' },
+      h('h4', null, '오늘의 의뢰', h('small', null, `새 의뢰까지 ${Math.floor(left / 60)}시간 ${Math.floor(left % 60)}분`)),
+      qs.map((q, i) => {
+        const full = d.p[i] >= q.obj.n;
+        return h('div', { class: 'dl-row' + (d.c[i] ? ' got' : '') },
+          h('div', { class: 'dl-txt' }, h('b', null, q.name), h('small', null, dailyLabel(q.obj)), bar(d.p[i] / q.obj.n, 'obj', `${Math.min(d.p[i], q.obj.n)} / ${q.obj.n}`), rewards(q.reward)),
+          d.c[i] ? h('span', { class: 'dl-ok' }, '받음') : full ? h('button', { class: 'btn small gold', onclick: () => claim(i) }, '받기')
+            : h('button', { class: 'btn small', onclick: () => ctx.game?.nav?.toDaily(i) }, '가기'));
+      }),
+      h('div', { class: 'dl-row bonus' + (d.b ? ' got' : '') },
+        h('div', { class: 'dl-txt' }, h('b', null, '셋 모두 끝내기'), bar(done / 3, 'obj', `${done} / 3`), rewards(dailyBonus(d.lv))),
+        d.b ? h('span', { class: 'dl-ok' }, '받음') : h('button', { class: 'btn small gold', disabled: done < 3, onclick: () => claim('bonus') }, '받기'))),
+    h('div', { class: 'dl-right' },
+      h('h4', null, '출석', h('small', null, att ? `${att.n}일째` : '')),
+      h('div', { class: 'at-grid' }, ATTENDANCE.map((r, i) => {
+        const n = week + i, got = att && n < att.n, now = att?.can && n === att.n;
+        const id = r.items[0]?.[0];
+        return h('div', { class: 'at' + (got ? ' got' : '') + (now ? ' now' : '') }, h('small', null, `${i + 1}일`),
+          h('i', { html: id ? itemIcon(id) : uiIcon('coin') }), h('span', null, [r.gold ? `엽전 ${r.gold}` : null, ...r.items.map(([k, c]) => `${ITEMS[k].name} ${c}`)].filter(Boolean).join(', ')));
+      })),
+      h('button', { class: 'btn gold', disabled: !att?.can, onclick: () => net.send({ t: 'attClaim' }) }, att?.can ? '오늘 출석 보상 받기' : '오늘은 받았습니다')));
+}

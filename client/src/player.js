@@ -67,7 +67,11 @@ export class PlayerController {
     const manual = mv[0] !== 0 || mv[1] !== 0;
 
     let cmd = null;
-    if (state.auto) {
+    const nav = this.game.nav;
+    if (nav.active) {
+      if (manual || this.attackHeld) nav.stop();
+      else cmd = nav.think(dt);
+    } else if (state.auto) {
       if (manual || this.attackHeld) this.autoPauseUntil = this.t + 1.0;
       else if (this.t >= this.autoPauseUntil) cmd = this.autoThink();
     }
@@ -293,15 +297,15 @@ export class PlayerController {
   updateInteract() {
     const ent = this.ent;
     let it = null;
-    if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: '🎣', hot: this.fishing.state === 'bite' };
-    else if (this.gather) it = { type: 'stop', label: '그만', icon: '✋' };
+    if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: 'hook', hot: this.fishing.state === 'bite' };
+    else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
     else {
       const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
-      if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: '💬' };
-      else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: near.def.kind === 'herb' ? '🌿' : near.def.kind === 'ore' ? '⛏️' : '🪓' };
+      if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
+      else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: near.def.kind === 'herb' ? 'herb' : near.def.kind === 'ore' ? 'pick' : 'axe' };
       else if (heightAt(ent.x, ent.z) > -0.3 || deckHeight(ent.x, ent.z) > -Infinity) {
         const spot = fishingSpotAt(ent.x, ent.z);
-        if (spot) it = { type: 'fish', spot, label: '낚시', icon: '🎣' };
+        if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : '') + ':' + it.label : '';
@@ -325,8 +329,7 @@ export class PlayerController {
       this.game.sfx.play('ui');
     } else if (it.type === 'node') {
       if (this.busy() || this.dodge) return;
-      ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
-      net.send({ t: 'gather', id: it.ent.id });
+      this.gatherNode(it.ent);
     } else if (it.type === 'fish') {
       if (this.busy() || this.dodge) return;
       // 물 쪽을 바라본다
@@ -339,6 +342,12 @@ export class PlayerController {
       ent.r = best;
       net.send({ t: 'fish' });
     }
+  }
+
+  gatherNode(node) {
+    this.action = null; this.buffer = null;
+    this.ent.r = Math.atan2(node.x - this.ent.x, node.z - this.ent.z);
+    net.send({ t: 'gather', id: node.id });
   }
 
   cancelChannel() {
@@ -358,6 +367,7 @@ export class PlayerController {
         if (node) playSparkle(this.game, node.x, node.y + 0.8, node.z);
       }
       this.endGather();
+      events.emit('gathered', { ok: msg.s === 'done', why: msg.why });
     }
   }
   endGather() {
@@ -435,12 +445,41 @@ export class PlayerController {
     else if (me.mp / me.mmp < 0.2 && state.auto) this.usePotion('mp', true);
   }
 
+  // 연결이 끊겼을 때: 하던 동작을 모두 멈춘다
+  halt() {
+    this.attackHeld = false; this.action = null; this.buffer = null; this.dodge = null;
+    if (this.gather) this.endGather();
+    if (this.fishing) this.endFishing();
+    if (state.auto) this.setAuto(false);
+    this.ent?.model.setMove(0);
+  }
+
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
+    if (on) this.game.nav.stop();
     state.auto = !!on;
     this.autoTarget = null;
     this.autoAnchor = on ? { x: this.ent.x, z: this.ent.z } : null;
     events.emit('auto', state.auto);
+  }
+
+  // 몬스터 공격 예고 안에 있으면 구른다. 굴렀으면 true
+  dodgeDanger() {
+    const ent = this.ent;
+    if (this.dodge || state.me.sta < DODGE.cost) return false;
+    for (const dg of this.game.dangers) {
+      const left = dg.until - this.game.ents.clock;
+      if (left > 0 && left < 0.42 && inShape(dg, ent.x, ent.z)) {
+        let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
+        if (dg.shape.shape === 'rect') r = dg.r + Math.PI / 2;
+        else if (dg.shape.shape === 'arc') r = dg.r;      // 앞으로(몬스터 반대편) 빠져나간다
+        this.moveYaw = r; this.inputMoving = true;
+        this.tryDodge();
+        this.inputMoving = false;
+        return true;
+      }
+    }
+    return false;
   }
 
   autoThink() {
@@ -448,21 +487,7 @@ export class PlayerController {
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
 
-    // 예고 장판 피하기
-    if (!this.dodge && me.sta >= DODGE.cost) {
-      for (const dg of this.game.dangers) {
-        const left = dg.until - ents.clock;
-        if (left > 0 && left < 0.42 && inShape(dg, ent.x, ent.z)) {
-          let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
-          if (dg.shape.shape === 'rect') r = dg.r + Math.PI / 2;
-          else if (dg.shape.shape === 'arc') r = dg.r;      // 앞으로(몬스터 반대편) 빠져나간다
-          this.moveYaw = r; this.inputMoving = true;
-          this.tryDodge();
-          this.inputMoving = false;
-          return out;
-        }
-      }
-    }
+    if (this.dodgeDanger()) return out;
 
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
     let tgt = this.autoTarget;

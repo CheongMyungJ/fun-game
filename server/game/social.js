@@ -1,94 +1,116 @@
-// 채팅과 개발용 치트 명령(DEV_CHEATS=1 일 때만)
-import { CHAT_MAX } from '../../shared/protocol.js';
-import { ITEMS } from '../../shared/items.js';
-import { walkable } from '../../shared/world.js';
-import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
-import { recalc } from './player.js';
-import { killMonster } from './monsters.js';
-import { giveItems } from './rewards.js';
-import { isNum, clamp, r2 } from './util.js';
+// 채팅(전체·주변·파티·귓속말), 차단, 신고
+import { CHAT_MAX, REPORT_KINDS } from '../../shared/protocol.js';
+import { maskChat } from '../filter.js';
+import { partyOf, partyPlayers } from './party.js';
+import { command } from './admin.js';
+import { isInt } from './util.js';
+
+const BLOCK_MAX = 100;
+
+// { id } 또는 { n: 이름 } 으로 접속 중인 사람 찾기
+export function findOnline(world, msg) {
+  if (isInt(msg.id, 1, 1e9)) { const p = world.players.get(msg.id); return p && !p.gone ? p : null; }
+  if (typeof msg.n === 'string') return world.byName.get(msg.n.toLowerCase()) || null;
+  return null;
+}
+
+export function muteLeft(p, now) { return p.mutedUntil > now ? Math.ceil((p.mutedUntil - now) / 60000) : 0; }
 
 export function handleChat(world, p, msg) {
   if (typeof msg.text !== 'string') return;
   // eslint-disable-next-line no-control-regex
-  const text = msg.text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, CHAT_MAX);
+  let text = msg.text.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, ' ').trim();
+  text = [...text].slice(0, CHAT_MAX).join('');
   if (!text) return;
+  if (text[0] === '/' && command(world, p, text)) return;
+
   const now = world.now;
-  if (world.cheats && text[0] === '/') return cheat(world, p, text);
+  const mute = muteLeft(p, now);
+  if (mute) return world.sys(p, `채팅이 제한된 상태입니다. (${mute}분 남음)`, 'warn');
   p.chatTimes = p.chatTimes.filter((t) => now - t < 6000);
   if (p.chatTimes.length >= 5) return world.sys(p, '채팅을 너무 빨리 보내고 있습니다.', 'warn');
-  p.chatTimes.push(now);
-  world.sendAll({ t: 'chat', id: p.id, n: p.name, text });
+  // 같은 말을 되풀이하는 도배 막기
+  if (text === p.lastChat && now - p.lastChatAt < 20000) { if (++p.chatRepeat >= 3) return world.sys(p, '같은 말을 되풀이할 수 없습니다.', 'warn'); }
+  else p.chatRepeat = 0;
+  p.chatTimes.push(now); p.lastChat = text; p.lastChatAt = now;
+  p.chatLog.push(`${new Date(now).toISOString()} [${msg.ch || 'all'}] ${text}`);   // 신고가 들어왔을 때만 함께 저장된다
+  if (p.chatLog.length > 12) p.chatLog.shift();
+  world.metrics.chats++;
+
+  const out = { t: 'chat', id: p.id, n: p.name, text: maskChat(text), ch: 'all' };
+  if (p.role === 'admin') out.gm = 1;
+  const deliver = (list, s) => { for (const q of list) if (!q.blocked.has(p.accountId)) world.send(q, s); };
+  switch (msg.ch) {
+    case 'near': {
+      out.ch = 'near';
+      const s = JSON.stringify(out);
+      world.grid.forNear(p.cell, (c) => deliver(c.players, s));
+      break;
+    }
+    case 'party': {
+      const party = partyOf(world, p);
+      if (!party) return world.sys(p, '파티에 들어 있지 않습니다.', 'warn');
+      out.ch = 'party';
+      deliver(partyPlayers(party), JSON.stringify(out));
+      break;
+    }
+    case 'w': {
+      const t = findOnline(world, { n: typeof msg.to === 'string' ? msg.to : '' });
+      if (!t) return world.sys(p, '접속해 있지 않은 사람입니다.', 'warn');
+      if (t === p) return;
+      out.ch = 'w'; out.to = t.name;
+      const s = JSON.stringify(out);
+      world.send(p, s);
+      deliver([t], s);        // 차단당했는지는 알리지 않는다
+      break;
+    }
+    default: deliver(world.players.values(), JSON.stringify(out));
+  }
 }
 
-function cheat(world, p, text) {
-  const [cmd, ...a] = text.slice(1).split(/\s+/);
-  const now = world.now;
-  switch (cmd) {
-    case 'tp': {
-      const x = Number(a[0]), z = Number(a[1]);
-      if (p.dead || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
-      world.teleport(p, x, z);
-      break;
-    }
-    case 'lv': {
-      p.lv = clamp(Math.floor(Number(a[0])) || 1, 1, MAX_LEVEL);
-      p.xp = 0;
-      recalc(p);
-      if (!p.dead) { p.hp = p.stats.mhp; p.mp = p.stats.mmp; }
-      world.sendNear(p, { t: 'lvup', id: p.id, lv: p.lv });
-      world.sendStats(p);
-      world.sendHp(p);
-      break;
-    }
-    case 'gold':
-      p.gold = Math.max(0, p.gold + (Math.floor(Number(a[0])) || 0));
-      world.sendGold(p);
-      break;
-    case 'give': {
-      const def = ITEMS[a[0]];
-      if (!def) return world.sys(p, '없는 아이템입니다.', 'warn');
-      const n = clamp(Math.floor(Number(a[1])) || 1, 1, 999);
-      const r = clamp(Math.floor(Number(a[2])) || 0, 0, 4);
-      giveItems(world, p, [def.type === 'equip' ? { id: def.id, n, r } : { id: def.id, n }]);
-      world.sendInv(p);
-      break;
-    }
-    case 'heal':
-      if (p.dead) return;
-      p.hp = p.stats.mhp; p.mp = p.stats.mmp; p.sta = STAMINA_MAX;
-      world.sendVitals(p);
-      world.sendHp(p);
-      break;
-    case 'kill': {
-      const rad = Number(a[0]) > 0 ? Math.min(60, Number(a[0])) : 8;
-      const list = [];
-      world.grid.forNear(p.cell, (c) => {
-        for (const e of c.others) if (e.kind === 'm' && !e.dead && Math.hypot(e.x - p.x, e.z - p.z) <= rad) list.push(e);
-      });
-      for (const m of list) {
-        m.dmgBy.set(p.id, m.mhp);
-        world.sendNear(m, { t: 'hit', s: p.id, g: m.id, d: m.hp, c: 0, hp: 0 });
-        killMonster(world, m, p);
-      }
-      break;
-    }
-    case 'life': {
-      if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');
-      p.life[a[0]] = { lv: clamp(Math.floor(Number(a[1])) || 1, 1, LIFE_MAX_LEVEL), xp: 0 };
-      world.sendLife(p);
-      break;
-    }
-    case 'time': {
-      const v = clamp(Number(a[0]) || 0, 0, 1);
-      world.dayBase = now - v * DAY_LENGTH * 1000;
-      world.sendAll({ t: 'time', now, day: Math.round(world.dayTime(now) * 10000) / 10000 });
-      break;
-    }
-    case 'pos':
-      world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
-      break;
-    default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /heal, /kill [반경], /life 기술 lv, /time 0~1, /pos', 'warn');
+// ---------------------------------------------------------------- 차단
+export function sendBlocks(world, p) { world.send(p, { t: 'blocks', list: [...p.blocked.values()] }); }
+
+export function handleBlock(world, p, msg) {
+  const t = findOnline(world, msg);
+  if (!t) return world.sys(p, '접속해 있지 않은 사람입니다.', 'warn');
+  if (t === p || p.blocked.has(t.accountId)) return;
+  if (t.role === 'admin') return world.sys(p, '운영자는 차단할 수 없습니다.', 'warn');
+  if (p.blocked.size >= BLOCK_MAX) return world.sys(p, `차단은 ${BLOCK_MAX}명까지 할 수 있습니다.`, 'warn');
+  p.blocked.set(t.accountId, t.name);
+  world.db.addBlock(p.accountId, t.accountId, t.name).catch((e) => world.fail('차단 저장', e));
+  world.sys(p, `${t.name}님을 차단했습니다. 이제 이 사람의 말과 신청이 보이지 않습니다.`);
+  sendBlocks(world, p);
+}
+export function handleUnblock(world, p, msg) {
+  if (typeof msg.n !== 'string') return;
+  for (const [id, name] of p.blocked) {
+    if (name !== msg.n) continue;
+    p.blocked.delete(id);
+    world.db.removeBlock(p.accountId, id).catch((e) => world.fail('차단 해제 저장', e));
+    world.sys(p, `${name}님의 차단을 풀었습니다.`);
+    sendBlocks(world, p);
+    return;
   }
+}
+
+// ---------------------------------------------------------------- 신고
+export function handleReport(world, p, msg) {
+  const kind = REPORT_KINDS.find((k) => k.id === msg.kind);
+  const t = findOnline(world, msg);
+  if (!kind) return;
+  if (!t) return world.sys(p, '접속해 있지 않은 사람입니다.', 'warn');
+  if (t === p) return;
+  const now = world.now;
+  p.reportTimes = p.reportTimes.filter((x) => now - x < 3600000);
+  if (p.reportTimes.length >= 5) return world.sys(p, '신고는 한 시간에 다섯 번까지 할 수 있습니다.', 'warn');
+  p.reportTimes.push(now);
+  const memo = typeof msg.memo === 'string' ? msg.memo.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200) : '';
+  world.metrics.reports++;
+  world.db.addReport({ reporterId: p.accountId, reporter: p.name, targetId: t.accountId, target: t.name, kind: kind.id, memo, chat: t.chatLog.join('\n') })
+    .then(() => {
+      world.sys(p, '신고를 접수했습니다. 살펴보고 조치하겠습니다.', 'good');
+      for (const q of world.players.values()) if (q.role === 'admin') world.sys(q, `[신고] ${p.name} → ${t.name} (${kind.name}) ${memo}`, 'warn');
+    })
+    .catch((e) => { world.fail('신고 저장', e); world.sys(p, '신고를 접수하지 못했습니다. 잠시 후 다시 해 주세요.', 'warn'); });
 }

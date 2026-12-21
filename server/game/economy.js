@@ -11,12 +11,13 @@ import { isInt } from './util.js';
 
 const SELL_ROLES = ['shop', 'forge', 'cook', 'fish', 'trade'];
 const MONEY = '엽전';
+const itemOf = (id) => (typeof id === 'string' && Object.hasOwn(ITEMS, id) ? ITEMS[id] : null);
 
 // ---------------------------------------------------------------- 상점
 export function handleBuy(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc) return;
-  const def = typeof msg.item === 'string' ? ITEMS[msg.item] : null;
+  const def = itemOf(msg.item);
   if (!def || !def.buy || !npc.shop || !SHOPS[npc.shop]?.includes(def.id)) return;
   if (!isInt(msg.n, 1, 99)) return;
   const cost = def.buy * msg.n;
@@ -57,6 +58,16 @@ export function createMarket(now) {
   return m;
 }
 
+// 저장해 둔 시세 되살리기(서버를 다시 켤 때)
+export function restoreMarket(m, saved) {
+  if (!saved || typeof saved !== 'object') return;
+  for (const g of TRADE_GOODS) {
+    const st = saved.stock?.[g];
+    if (Number.isInteger(st)) m.stock[g] = Math.max(0, Math.min(TRADE.stockMax, st));
+    for (const t of TOWNS) { const v = saved.sold?.[t.id]?.[g]; if (Number.isInteger(v)) m.sold[t.id][g] = Math.max(0, Math.min(10000, v)); }
+  }
+}
+
 export function updateMarket(m, now) {
   for (const g of TRADE_GOODS) {
     if (now < m.restockAt[g]) continue;
@@ -93,7 +104,7 @@ export function handleTradeInfo(world, p, msg) {
 export function handleTradeBuy(world, p, msg) {
   const npc = traderNpc(world, p, msg.npc);
   if (!npc) return;
-  const def = typeof msg.item === 'string' ? ITEMS[msg.item] : null;
+  const def = itemOf(msg.item);
   if (!def || def.type !== 'trade' || def.origin !== npc.town) return;
   if (!isInt(msg.n, 1, 99)) return;
   const m = world.market;
@@ -148,7 +159,7 @@ function removeByTag(inv, tag, n) {
 }
 
 export function handleCraft(world, p, msg) {
-  const rec = typeof msg.recipe === 'string' ? RECIPE_BY_ID[msg.recipe] : null;
+  const rec = typeof msg.recipe === 'string' && Object.hasOwn(RECIPE_BY_ID, msg.recipe) ? RECIPE_BY_ID[msg.recipe] : null;
   if (!rec) return;
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.includes(rec.station)) return;

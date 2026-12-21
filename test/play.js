@@ -1,196 +1,13 @@
-// 서버 통합 테스트.  `npm test`  (또는 `node tools/bot.js soak` 로 4봇 부하 테스트)
+// 놀이 흐름 통합 테스트(계정, 전투, 생활, 거래, 임무, 결투, 저장).  `node test/play.js`  (`node test/play.js soak` 은 4봇 부하 시험)
 // 임시 데이터 폴더와 빈 포트로 서버를 띄우고, HTTP + WebSocket 으로 실제 플레이 흐름을 검증한다.
-import { spawn } from 'node:child_process';
-import net from 'node:net';
-import os from 'node:os';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import WebSocket from 'ws';
+import { check, step, api, Bot, sleep, serverErrors, runSuite } from './harness.js';
 import { CLASSES, SKILLS } from '../shared/classes.js';
 import { SPAWN_POINT, NPC_BY_ID, generateNodes, fishingSpotAt, walkable, TOWN_BY_ID, SPAWNS } from '../shared/world.js';
 import { ITEMS, RECIPE_BY_ID } from '../shared/items.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { CHAR_SLOTS, DEATH, DODGE, INV_SIZE } from '../shared/constants.js';
-import { WS_PATH } from '../shared/protocol.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOAK = process.argv.includes('soak');
-const VERBOSE = process.argv.includes('-v');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ---------------------------------------------------------------- 결과 집계
-let passed = 0, failed = 0;
-const failures = [];
-function check(name, cond, detail = '') {
-  if (cond) { passed++; console.log(`PASS  ${name}`); }
-  else { failed++; failures.push(name); console.log(`FAIL  ${name}${detail ? '  — ' + detail : ''}`); }
-  return !!cond;
-}
-async function step(name, fn) {
-  try { await fn(); } catch (e) { check(name, false, e.message); if (VERBOSE) console.error(e); }
-}
-
-// ---------------------------------------------------------------- 서버 실행
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-    s.on('error', reject);
-  });
-}
-
-const serverErrors = [];
-async function startServer() {
-  const port = await freePort();
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tigerhill-test-'));
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
-    cwd: ROOT, env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, DEV_CHEATS: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let ready;
-  const started = new Promise((resolve, reject) => { ready = resolve; setTimeout(() => reject(new Error('서버가 10초 안에 뜨지 않았습니다')), 10000); });
-  child.stdout.on('data', (d) => { const s = d.toString(); if (VERBOSE) process.stdout.write('[srv] ' + s); if (s.includes('listening')) ready(); });
-  child.stderr.on('data', (d) => { const s = d.toString(); serverErrors.push(s); process.stderr.write('[srv:err] ' + s); });
-  child.on('exit', (code) => { child.exited = true; child.code = code; });
-  await started;
-  return { child, port, dataDir, base: `http://127.0.0.1:${port}` };
-}
-
-async function stopServer(srv) {
-  if (!srv.child.exited) {
-    srv.child.kill('SIGTERM');
-    for (let i = 0; i < 40 && !srv.child.exited; i++) await sleep(50);
-    if (!srv.child.exited) srv.child.kill('SIGKILL');
-  }
-  try { fs.rmSync(srv.dataDir, { recursive: true, force: true }); } catch { /* 무시 */ }
-}
-
-// ---------------------------------------------------------------- HTTP
-let BASE = '';
-async function api(method, p, body, token) {
-  const headers = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(BASE + p, { method, headers, body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined });
-  let data = null;
-  try { data = await res.json(); } catch { /* JSON 아님 */ }
-  return { status: res.status, data: data || {} };
-}
-
-// ---------------------------------------------------------------- 봇
-class Bot {
-  constructor(label) {
-    this.label = label;
-    this.log = [];
-    this.waiters = [];
-    this.ents = new Map();
-    this.me = null;
-    this.inv = []; this.eq = {}; this.q = { active: {}, done: [] }; this.life = {};
-    this.closed = false; this.fatal = null;
-  }
-
-  connect(token, charId) {
-    return new Promise((resolve, reject) => {
-      const ws = new WebSocket(BASE.replace('http', 'ws') + WS_PATH);
-      this.ws = ws;
-      const timer = setTimeout(() => reject(new Error(this.label + ': welcome 시간 초과')), 5000);
-      ws.on('open', () => ws.send(JSON.stringify({ t: 'auth', token, charId })));
-      ws.on('message', (d) => {
-        let msg;
-        try { msg = JSON.parse(d.toString()); } catch { return; }
-        this.onMsg(msg);
-        if (msg.t === 'welcome') { clearTimeout(timer); resolve(msg); }
-        if (msg.t === 'err' && !this.me) { clearTimeout(timer); reject(new Error(msg.msg)); }
-      });
-      ws.on('close', () => { this.closed = true; });
-      ws.on('error', (e) => { clearTimeout(timer); reject(e); });
-    });
-  }
-
-  onMsg(msg) {
-    switch (msg.t) {
-      case 'welcome':
-        this.me = { ...msg.char, id: msg.id, charId: msg.char.id };
-        this.inv = msg.char.inv; this.eq = msg.char.eq; this.q = msg.char.q; this.life = msg.char.life;
-        break;
-      case 'me': Object.assign(this.me, msg); delete this.me.t; break;
-      case 'inv': this.inv = msg.inv; break;
-      case 'eq': this.eq = msg.eq; break;
-      case 'q': this.q = msg.q; break;
-      case 'life': this.life = msg.life; break;
-      case 'enter': for (const e of msg.e) this.ents.set(e.id, e); break;
-      case 'leave': for (const id of msg.ids) this.ents.delete(id); break;
-      case 'snap': for (const [id, x, z, r] of msg.s) { const e = this.ents.get(id); if (e) { e.x = x; e.z = z; e.r = r; } } break;
-      case 'hit': {
-        if (this.me && msg.g === this.me.id) this.me.hp = msg.hp;
-        const e = this.ents.get(msg.g);
-        if (e) { e.hp = msg.hp; if (msg.kb) { e.x = msg.kb[0]; e.z = msg.kb[1]; } }
-        break;
-      }
-      case 'hp': { const e = this.ents.get(msg.id); if (e) e.hp = msg.hp; break; }
-      case 'st': { const e = this.ents.get(msg.id); if (e) e.st = msg.st; break; }
-      case 'die': { const e = this.ents.get(msg.id); if (e) e.dead = true; if (this.me && msg.id === this.me.id) this.me.dead = true; break; }
-      case 'revive': if (this.me && msg.id === this.me.id) { this.me.dead = false; this.me.hp = msg.hp; } break;
-      case 'pos': this.me.x = msg.x; this.me.z = msg.z; if (msg.r !== undefined) this.me.r = msg.r; break;
-      case 'node': { const e = this.ents.get(msg.id); if (e) e.up = msg.up; break; }
-      case 'err': if (msg.fatal) this.fatal = msg.msg; break;
-      default: break;
-    }
-    this.log.push(msg);
-    if (this.log.length > 6000) this.log.splice(0, 2000), this.base = (this.base || 0) + 2000;
-    for (let i = this.waiters.length - 1; i >= 0; i--) {
-      const w = this.waiters[i];
-      if (w.pred(msg)) { this.waiters.splice(i, 1); clearTimeout(w.timer); w.resolve(msg); }
-    }
-  }
-
-  mark() { return (this.base || 0) + this.log.length; }
-
-  // since(mark) 이후 도착했거나 앞으로 도착할, pred 를 만족하는 첫 메시지
-  waitFor(pred, since, timeout = 5000, desc = '메시지') {
-    const from = Math.max(0, (since ?? this.mark()) - (this.base || 0));
-    for (let i = from; i < this.log.length; i++) if (pred(this.log[i])) return Promise.resolve(this.log[i]);
-    return new Promise((resolve, reject) => {
-      const w = { pred, resolve };
-      w.timer = setTimeout(() => {
-        const i = this.waiters.indexOf(w);
-        if (i >= 0) this.waiters.splice(i, 1);
-        reject(new Error(`${this.label}: ${desc} 을(를) ${timeout}ms 안에 받지 못함`));
-      }, timeout);
-      this.waiters.push(w);
-    });
-  }
-
-  send(o) { if (this.ws.readyState === 1) this.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); }
-  cmd(text) { this.send({ t: 'chat', text }); }
-
-  async tp(x, z) {
-    const m = this.mark();
-    this.cmd(`/tp ${x.toFixed(2)} ${z.toFixed(2)}`);
-    await this.waitFor((g) => g.t === 'pos', m, 3000, `tp(${x.toFixed(0)},${z.toFixed(0)}) pos`);
-    await sleep(160);   // 다음 AOI 갱신까지
-  }
-
-  // NPC 옆으로 순간이동
-  async tpNpc(id) { const n = NPC_BY_ID[id]; await this.tp(n.x + 1.2, n.z + 1.2); }
-
-  mv(x, z, r = 0, m = 1) { this.me.x = x; this.me.z = z; this.send({ t: 'mv', x, z, r, m }); }
-
-  count(id) { let n = 0; for (const it of this.inv) if (it && it.id === id) n += it.n ?? 1; return n; }
-  slotOf(id) { return this.inv.findIndex((it) => it && it.id === id); }
-
-  nearest(filter) {
-    let best = null, bd = Infinity;
-    for (const e of this.ents.values()) {
-      if (!filter(e)) continue;
-      const d = Math.hypot(e.x - this.me.x, e.z - this.me.z);
-      if (d < bd) { bd = d; best = e; }
-    }
-    return best;
-  }
-
-  close() { try { this.ws.close(); } catch { /* 무시 */ } }
-}
 
 // 실제 시전으로 몬스터 하나를 잡는다
 async function fight(bot, id, timeout = 20000) {
@@ -228,15 +45,15 @@ async function runTests(srv) {
 
   // ---------------------------------------------------- 계정
   await step('계정: 가입/로그인/검증', async () => {
-    let r = await api('POST', '/api/register', { username: 'ab', password: 'secret12' });
+    let r = await api('POST', '/api/register', { username: 'ab', password: 'secret12', agree: true });
     check('가입 거부: 짧은 아이디', r.data.ok === false && typeof r.data.error === 'string');
-    r = await api('POST', '/api/register', { username: 'tester_a', password: '123' });
+    r = await api('POST', '/api/register', { username: 'tester_a', password: '123', agree: true });
     check('가입 거부: 짧은 비밀번호', r.data.ok === false);
     r = await api('POST', '/api/register', '{bad json');
     check('가입 거부: 깨진 JSON', r.data.ok === false);
-    r = await api('POST', '/api/register', { username: 'tester_a', password: 'secret12' });
+    r = await api('POST', '/api/register', { username: 'tester_a', password: 'secret12', agree: true });
     check('가입 성공 + 토큰', r.data.ok === true && typeof r.data.token === 'string' && r.data.token.length > 20);
-    r = await api('POST', '/api/register', { username: 'Tester_A', password: 'secret12' });
+    r = await api('POST', '/api/register', { username: 'Tester_A', password: 'secret12', agree: true });
     check('가입 거부: 중복 아이디(대소문자 무시)', r.data.ok === false);
     r = await api('POST', '/api/login', { username: 'tester_a', password: 'wrongpass' });
     check('로그인 거부: 틀린 비밀번호', r.data.ok === false && r.status === 401);
@@ -245,7 +62,7 @@ async function runTests(srv) {
     r = await api('POST', '/api/login', { username: 'tester_a', password: 'secret12' });
     check('로그인 성공', r.data.ok === true && !!r.data.token);
     T.a = r.data.token;
-    r = await api('POST', '/api/register', { username: 'tester_b', password: 'secret34' });
+    r = await api('POST', '/api/register', { username: 'tester_b', password: 'secret34', agree: true });
     T.b = r.data.token;
     check('두 번째 계정 가입', !!T.b);
   });
@@ -304,7 +121,7 @@ async function runTests(srv) {
     check('welcome: CharState 필드', keys.every((k) => c[k] !== undefined), keys.filter((k) => c[k] === undefined).join(','));
     check('welcome: id/now/day', Number.isInteger(w.id) && Math.abs(w.now - Date.now()) < 5000 && w.day >= 0 && w.day < 1);
     check('새 캐릭터 시작 상태', c.lv === 1 && c.gold === 50 && c.inv.length === INV_SIZE && c.eq.weapon?.id === 'w_sword_1' && c.hp === c.mhp
-      && Math.abs(c.x - SPAWN_POINT.x) < 0.01 && Math.abs(c.z - SPAWN_POINT.z) < 0.01 && A.count('pot_hp1') === 5);
+      && Math.hypot(c.x - SPAWN_POINT.x, c.z - SPAWN_POINT.z) < 3.1 && A.count('pot_hp1') === 5);
   });
   if (!A?.me) throw new Error('입장 실패로 이후 테스트를 진행할 수 없습니다');
 
@@ -838,13 +655,13 @@ async function runTests(srv) {
 
   // ---------------------------------------------------- 정적 파일
   await step('정적 파일/기타 HTTP', async () => {
-    let res = await fetch(BASE + '/');
+    let res = await fetch(srv.base + '/');
     const html = await res.text();
     check('GET / (빌드 유무에 따라 200 또는 안내 503)', (res.status === 200 || res.status === 503) && html.includes('호랑이언덕'));
-    res = await fetch(BASE + '/..%2f..%2fpackage.json');
+    res = await fetch(srv.base + '/..%2f..%2fpackage.json');
     const body = await res.text();
     check('경로 탈출 차단', !body.includes('"tiger-hill"'));
-    res = await fetch(BASE + '/api/nope');
+    res = await fetch(srv.base + '/api/nope');
     check('없는 API → 404 JSON', res.status === 404 && (await res.json()).ok === false);
     const st = await api('GET', '/api/status');
     check('상태 API', st.data.ok === true && st.data.online === 2);
@@ -862,7 +679,7 @@ async function runSoak(srv, seconds = 30) {
   const zones = [SPAWNS[0], SPAWNS[2], SPAWNS[3], SPAWNS[0]];
   const bots = [];
   for (let i = 0; i < 4; i++) {
-    const reg = await api('POST', '/api/register', { username: 'soak_' + i, password: 'secret12' });
+    const reg = await api('POST', '/api/register', { username: 'soak_' + i, password: 'secret12', agree: true });
     const ch = await api('POST', '/api/characters', { name: '소크' + i, classId: classes[i] }, reg.data.token);
     const b = new Bot('S' + i);
     await b.connect(reg.data.token, ch.data.character.id);
@@ -930,18 +747,4 @@ async function runSoak(srv, seconds = 30) {
 }
 
 // ================================================================= 실행
-const t0 = Date.now();
-const srv = await startServer();
-BASE = srv.base;
-let crashed = null;
-try {
-  if (SOAK) await runSoak(srv, Number(process.argv[process.argv.indexOf('soak') + 1]) || 30);
-  else await runTests(srv);
-} catch (e) {
-  crashed = e;
-  console.error('테스트 중단:', e);
-}
-await stopServer(srv);
-console.log(`\n${failed === 0 && !crashed ? '전체 통과' : '실패 있음'}: PASS ${passed}, FAIL ${failed}  (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
-if (failures.length) console.log('실패 목록:\n  - ' + failures.join('\n  - '));
-process.exit(failed === 0 && !crashed ? 0 : 1);
+await runSuite(SOAK ? '부하' : '놀이', (srv) => (SOAK ? runSoak(srv, Number(process.argv[process.argv.indexOf('soak') + 1]) || 30) : runTests(srv)));

@@ -2,6 +2,7 @@
 import { performance } from 'node:perf_hooks';
 import { TICK_HZ, SNAP_HZ, DAY_LENGTH } from '../../shared/constants.js';
 import { SPAWNS, generateNodes } from '../../shared/world.js';
+import { MONSTERS } from '../../shared/monsters.js';
 import { ST_DEAD, ST_GATHER, ST_FISH } from '../../shared/protocol.js';
 import { Grid } from './aoi.js';
 import { createPlayer, updatePlayer, saveData, charState, publicBuffs, weaponTier, BUDGET_CAP } from './player.js';
@@ -9,21 +10,37 @@ import { spawnMonster, updateMonster } from './monsters.js';
 import { updateProjectiles } from './combat.js';
 import { stopLife } from './life.js';
 import { updateDuels, endDuel } from './duel.js';
-import { createMarket, updateMarket } from './economy.js';
+import { createMarket, updateMarket, restoreMarket } from './economy.js';
+import { partyJoinWorld, partyLeaveWorld, updateParties } from './party.js';
+import { rollDaily, attState } from './daily.js';
+import { sendBlocks } from './social.js';
+import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
 import { r2 } from './util.js';
 
 const SNAP_EVERY = Math.max(1, Math.round(TICK_HZ / SNAP_HZ));
+const SEND_LIMIT = 1024 * 1024;   // 받는 쪽이 느려 이만큼 쌓이면 연결을 끊는다(다시 접속하면 된다)
 
 export class World {
-  constructor(db, opts = {}) {
+  // saves: SaveQueue, log: 로거, metrics: createMetrics()
+  constructor({ db, saves, log, metrics, cheats }) {
     this.db = db;
-    this.cheats = !!opts.cheats;
+    this.saves = saves;
+    this.log = log;
+    this.metrics = metrics;
+    this.cheats = !!cheats;
+    this.failAt = new Map();
     this.grid = new Grid();
     this.nextId = 1;
     this.now = Date.now();
     this.players = new Map();     // 엔티티 id → 플레이어
     this.byAccount = new Map();   // 계정 id → 플레이어
+    this.byName = new Map();      // 이름(소문자) → 플레이어
+    this.parties = new Map();
+    this.partyByChar = new Map(); // 캐릭터 id → 파티
+    this.nextPartyId = 1;
+    this.day = dayKey(this.now);
+    this.booting = true;
     this.monsters = new Map();
     this.nodes = new Map();
     this.projectiles = [];
@@ -49,19 +66,43 @@ export class World {
       this.nodes.set(node.id, node);
       this.grid.add(node);
     }
+    this.booting = false;
   }
 
   start() {
     this.lastT = performance.now();
     this.timer = setInterval(() => {
-      try { this.tick(); } catch (e) { console.error('[tick 오류]', e); }
+      const t = performance.now();
+      try { this.tick(); } catch (e) { this.fail('틱', e); }
+      this.metrics.tick(performance.now() - t);
     }, 1000 / TICK_HZ);
   }
 
+  // 게임 진행을 멈추고 모두 저장 대기열에 넣는다
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.saveAll();
+  }
+
+  // 틱이 멈춘 지 오래됐는가(상태 점검용)
+  stalled() { return !this.timer || performance.now() - this.lastT > 15000; }
+
+  // 같은 종류의 오류가 매 틱 쏟아져도 로그는 5초에 한 번만
+  fail(what, e) {
+    this.metrics.errors++;
+    const now = Date.now();
+    if (now - (this.failAt.get(what) || 0) < 5000) return;
+    this.failAt.set(what, now);
+    this.log.error(`${what} 오류`, { err: e });
+  }
+
+  // ------------------------------------------------------------ 서버를 다시 켜도 이어지는 것(시세, 시각)
+  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase }; }
+  restore(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    restoreMarket(this.market, saved.market);
+    if (Number.isFinite(saved.dayBase)) this.dayBase = saved.dayBase;
   }
 
   saveAll() {
@@ -80,6 +121,7 @@ export class World {
   send(p, obj) {
     const ws = p.ws;
     if (!ws || ws.readyState !== 1) return;
+    if (ws.bufferedAmount > SEND_LIMIT) { this.metrics.droppedSockets++; ws.terminate(); return; }
     try { ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch { /* 끊긴 소켓 */ }
   }
 
@@ -121,6 +163,7 @@ export class World {
   sendEq(p) { this.send(p, { t: 'eq', eq: p.eq }); }
   sendQuests(p) { this.send(p, { t: 'q', q: p.q }); }
   sendLife(p) { this.send(p, { t: 'life', life: p.life }); }
+  sendDaily(p) { this.send(p, { t: 'daily', daily: p.daily, att: attState(p, this.now) }); }
   sendBuffs(p) { this.send(p, { t: 'buffs', b: publicBuffs(p) }); }
 
   // 남들에게 보이는 체력 갱신(피해 이외의 변화)
@@ -175,27 +218,41 @@ export class World {
   }
 
   // ------------------------------------------------------------ 접속/종료
-  addPlayer(ws, row) {
+  // row: claimCharacter 가 돌려준 최신 캐릭터 행. 같은 계정의 이전 접속은 부르는 쪽(index.js)이 먼저 정리한다
+  addPlayer(ws, row, acc, blocks = []) {
     const now = Date.now();
     this.now = now;
-    const old = this.byAccount.get(row.account_id);
-    if (old) this.kick(old, '다른 곳에서 접속하여 연결이 종료되었습니다.');
-    // kick 이 저장했으니 최신 데이터를 다시 읽는다
-    const fresh = this.db.getCharacter(row.id) || row;
-    const p = createPlayer(this.nextId++, ws, fresh, now);
+    const p = createPlayer(this.nextId++, ws, row, acc, now);
+    for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
+    p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
     this.byAccount.set(p.accountId, p);
+    this.byName.set(p.name.toLowerCase(), p);
     this.grid.add(p);
-    this.send(p, { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p) });
+    this.send(p, { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p, now), bosses: this.bossList() });
+    if (p.blocked.size) sendBlocks(this, p);
+    partyJoinWorld(this, p);
     return p;
   }
 
-  kick(p, msg) {
-    this.send(p, { t: 'err', msg, fatal: true });
+  // code: 'dup' 다른 곳에서 접속 | 'kick' 추방·정지 등
+  kick(p, msg, code = 'kick') {
+    this.send(p, { t: 'err', msg, fatal: true, code });
     const ws = p.ws;
     this.removePlayer(p);
     try { ws.close(4001, 'kicked'); } catch { /* 무시 */ }
   }
+  kickAccount(accountId, msg, code) {
+    const p = this.byAccount.get(accountId);
+    if (p) this.kick(p, msg, code);
+  }
+
+  // ------------------------------------------------------------ 우두머리 소식
+  bossList() {
+    return this.slots.filter((s) => MONSTERS[s.spawn.m].boss).map((s) => ({ m: s.spawn.m, up: s.mon && !s.mon.dead ? 1 : 0, at: s.respawnAt }));
+  }
+  bossUp(m) { if (!this.booting) this.sendAll({ t: 'boss', s: 'up', m: m.type }); }
+  bossDown(m, players) { this.sendAll({ t: 'boss', s: 'down', m: m.type, by: players.slice(0, 6).map((p) => p.name), at: m.slot.respawnAt }); }
 
   removePlayer(p) {
     if (p.gone) return;
@@ -203,14 +260,16 @@ export class World {
     if (p.duel) endDuel(this, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'leave');
     stopLife(this, p, null);
     this.savePlayer(p);
+    partyLeaveWorld(this, p);
     this.players.delete(p.id);
+    if (this.byName.get(p.name.toLowerCase()) === p) this.byName.delete(p.name.toLowerCase());
     if (this.byAccount.get(p.accountId) === p) this.byAccount.delete(p.accountId);
     this.grid.remove(p);
     p.ws = null;
   }
 
   savePlayer(p) {
-    try { this.db.saveCharacter(p.charId, p.lv, saveData(p, Date.now())); } catch (e) { console.error('[저장 실패]', p.name, e.message); }
+    try { this.saves.put(p.charId, p.rev, p.lv, p.xp, JSON.stringify(saveData(p, Date.now()))); } catch (e) { this.fail('저장 준비', e); }
   }
 
   // ------------------------------------------------------------ 틱
@@ -233,14 +292,15 @@ export class World {
       this.events.length = keep;
       if (due.length > 1) due.sort((a, b) => a.at - b.at);
       for (const ev of due) {
-        try { ev.fn(); } catch (e) { console.error('[이벤트 오류]', e); }
+        try { ev.fn(); } catch (e) { this.fail('예약 작업', e); }
       }
     }
 
-    for (const p of this.players.values()) updatePlayer(this, p, now, dt);
-    for (const m of this.monsters.values()) if (m.awake) updateMonster(this, m, now, dt);
-    if (this.projectiles.length) updateProjectiles(this, now, dt);
-    if (this.duels.size) updateDuels(this, now);
+    // 하나가 잘못돼도 나머지 세계는 계속 돌아가게 따로 감싼다
+    for (const p of this.players.values()) { try { updatePlayer(this, p, now, dt); } catch (e) { this.fail('플레이어 갱신', e); } }
+    for (const m of this.monsters.values()) if (m.awake) { try { updateMonster(this, m, now, dt); } catch (e) { this.fail('몬스터 갱신', e); } }
+    if (this.projectiles.length) { try { updateProjectiles(this, now, dt); } catch (e) { this.projectiles.length = 0; this.fail('탄 갱신', e); } }
+    if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 
     if (++this.tickN % SNAP_EVERY === 0) this.aoiPass();
     if (now >= this.nextSecond) {
@@ -310,12 +370,19 @@ export class World {
     }
 
     updateMarket(this.market, now);
+    if (this.parties.size) updateParties(this, now);
+    const day = dayKey(now);
+    if (day !== this.day) {
+      this.day = day;
+      for (const p of this.players.values()) if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); }
+    }
 
     for (const p of this.players.values()) {
       if (now >= p.nextSaveAt) { p.nextSaveAt = now + 30000; this.savePlayer(p); }
       const hp = Math.max(0, Math.ceil(p.hp));
       if (hp !== p.lastHpB) this.sendHp(p);
       if (p.duelReqs.size) for (const [id, exp] of p.duelReqs) if (exp < now) p.duelReqs.delete(id);
+      if (p.partyReqs.size) for (const [id, exp] of p.partyReqs) if (exp < now) p.partyReqs.delete(id);
     }
 
     if (now >= this.nextTimeMsg) {

@@ -1,0 +1,278 @@
+// 길 안내: 임무나 지도를 누르면 그곳까지 스스로 걸어가고, 닿으면 할 일을 이어서 한다(대화, 사냥, 채집, 낚시).
+import { josa } from '@shared/josa.js';
+import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, TOWN_BY_ID, LAKE, DECKS, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
+import { MONSTERS } from '@shared/monsters.js';
+import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
+import { QUEST_BY_ID } from '@shared/quests.js';
+import { INTERACT_RANGE } from '@shared/constants.js';
+import { dailyQuests } from '@shared/daily.js';
+import { state, events, countItem } from './state.js';
+import { openPanel, closePanels } from './ui/panels.js';
+import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
+
+let NODES = null;
+const nodes = () => NODES || (NODES = generateNodes());
+const myDist = (o) => Math.hypot(o.x - state.me.x, o.z - state.me.z);
+const nearest = (list) => list.reduce((a, b) => (!a || myDist(b) < myDist(a) ? b : a), null);
+
+// ------------------------------------------------------------ 목표가 있는 곳
+function npcGoal(id) {
+  const n = NPC_BY_ID[id];
+  return n && { type: 'npc', npc: id, x: n.x, z: n.z, r: 2.6, label: n.name, area: n.town ? TOWN_BY_ID[n.town].name : LAKE.name };
+}
+const roleGoal = (role, skip) => { const n = nearest(NPCS.filter((o) => o.roles.includes(role) && !(skip && skip.has(o.town)))); return n && npcGoal(n.id); };
+function huntGoal(mid) {
+  const list = SPAWNS.filter((s) => s.m === mid);
+  const s = nearest(list);
+  if (!s) return null;
+  const boss = !!MONSTERS[mid].boss;
+  const zone = ZONES.find((z) => Math.hypot(z.x - s.x, z.z - s.z) < z.r);
+  return { type: 'hunt', x: s.x, z: s.z, r: boss ? 15 : Math.max(8, s.r * 0.55), boss, label: MONSTERS[mid].name, area: zone ? zone.name : '' };
+}
+function nodeGoal(kind, item) {
+  const lv = state.life?.gather?.lv || 1;
+  const ok = (n) => { const d = NODE_TYPES[n.type]; return d.lv <= lv && (!kind || d.kind === kind) && (!item || d.item === item); };
+  const n = nearest(nodes().filter((o) => ok(o)));
+  return n && { type: 'gather', kind, item, x: n.x, z: n.z, r: INTERACT_RANGE - 1.4, label: NODE_TYPES[n.type].name, area: '' };
+}
+const fishSpots = {};
+function fishGoal(item) {
+  const spot = item ? Object.keys(FISH_TABLE).find((k) => FISH_TABLE[k].some((f) => f[0] === item && !f[2])) || 'lake' : state.me.x > 230 && state.me.z > -120 ? 'sea' : 'lake';
+  if (spot === 'sea') { const d = DECKS.find((o) => o.id === 'pier_naru'); return { type: 'fish', x: d.x + d.len * 0.36, z: d.z, r: 2, label: '바다 낚시터', area: TOWN_BY_ID.naru.name }; }
+  if (!fishSpots.lake) {
+    fishSpots.lake = [];
+    for (let a = 0; a < Math.PI * 2; a += 0.12) for (let r = LAKE.r + 14; r > LAKE.r * 0.5; r -= 1) {
+      const x = LAKE.x + Math.sin(a) * r, z = LAKE.z + Math.cos(a) * r, h = terrainHeight(x, z);
+      if (h < 0.05) break;
+      if (h < 1.1 && fishingSpotAt(x, z) === 'lake') { fishSpots.lake.push({ x, z }); break; }
+    }
+  }
+  const p = nearest(fishSpots.lake);
+  return p && { type: 'fish', x: p.x, z: p.z, r: 1.6, label: `${LAKE.name} 낚시터`, area: '' };
+}
+
+function objectiveGoal(o) {
+  switch (o.type) {
+    case 'kill': return huntGoal(o.target);
+    case 'killAny': {
+      const lv = state.me.lv;
+      const ms = Object.values(MONSTERS).filter((m) => !m.boss && m.lv <= lv + 1).sort((a, b) => b.lv - a.lv);
+      return huntGoal((ms[0] || MONSTERS.imp).id);
+    }
+    case 'gather': return nodeGoal(o.kind);
+    case 'fish': return fishGoal();
+    case 'craft': { const st = o.item ? RECIPES.find((r) => r.out.id === o.item)?.station : 'cook'; return roleGoal(st || 'forge'); }
+    case 'enhance': return roleGoal('forge');
+    case 'tradeSell': {
+      const from = new Set(state.inv.filter((s) => s && ITEMS[s.id]?.type === 'trade').map((s) => ITEMS[s.id].origin));
+      return roleGoal('trade', from.size && from.size < 3 ? from : null);
+    }
+    case 'collect': {
+      if (ITEMS[o.item].type === 'fish') return fishGoal(o.item);
+      const m = Object.values(MONSTERS).find((d) => !d.boss && d.drops?.some((x) => x.id === o.item));
+      return m ? huntGoal(m.id) : nodeGoal(null, o.item);
+    }
+    default: return null;
+  }
+}
+
+// 임무에서 다음에 갈 곳. 받기 전이면 의뢰인, 다 했으면 완료할 사람, 아니면 첫 번째 못 끝낸 목표
+export function questGoal(id) {
+  const q = QUEST_BY_ID[id];
+  if (!q || !state.me) return null;
+  const prog = state.quests.active?.[id];
+  if (!prog) return npcGoal(q.giver);
+  const o = q.obj.find((x, i) => (x.type === 'collect' ? countItem(x.item) : prog[i] || 0) < x.n);
+  return o ? objectiveGoal(o) : npcGoal(q.turnIn);
+}
+export function dailyGoal(i) {
+  const d = state.daily;
+  return d ? objectiveGoal(dailyQuests(d.day, d.lv)[i].obj) : null;
+}
+
+// ------------------------------------------------------------ 걷기
+export class Navigator {
+  constructor(game) {
+    this.game = game;
+    this.goal = null;
+    this.path = null; this.i = 0;
+    this.search = null;
+    this.bad = new Set();
+    this.loop = null;            // 연달아 채집: { done(): 끝났나, seen: Map }
+    this._out = { move: null, attack: false, skill: null };
+    events.on('gathered', (m) => this._gathered(m));
+  }
+
+  get active() { return !!this.goal; }
+
+  toNpc(id) { return this.go(npcGoal(id)); }
+  toPoint(x, z, label = '가리킨 곳') {
+    const p = nearestWalkable(x, z);
+    if (!p) { events.emit('sys', { text: '갈 수 없는 곳입니다.', kind: 'warn' }); return false; }
+    return this.go({ type: 'point', x: p.x, z: p.z, r: 1.5, label, area: '' });
+  }
+  toQuest(id) {
+    const g = questGoal(id);
+    const active = () => !!state.quests.active?.[id];
+    return this.go(g, () => !active() || questGoal(id)?.type !== 'gather');
+  }
+  toDaily(i) {
+    const day = state.daily?.day;
+    return this.go(dailyGoal(i), () => { const d = state.daily; return !d || d.day !== day || d.p[i] >= dailyQuests(d.day, d.lv)[i].obj.n; });
+  }
+
+  go(goal, doneFn = null) {
+    if (!goal || !state.me || state.me.dead) return false;
+    const p = this.game.player;
+    if (state.duel) { events.emit('sys', { text: '결투 중에는 쓸 수 없습니다.', kind: 'warn' }); return false; }
+    closePanels();
+    p.setAuto(false);
+    p.cancelChannel();
+    this.loop = goal.type === 'gather' ? { done: doneFn || (() => true), seen: new Map() } : null;
+    this.bad.clear(); this.tries = 0;
+    this._start(goal);
+    return true;
+  }
+
+  _start(goal) {
+    this.goal = goal;
+    this.path = null; this.i = 0; this.waiting = 0;
+    this.checkT = 0; this.cx = state.me.x; this.cz = state.me.z; this.side = 0; this.look = 0;
+    this.search = new PathSearch(state.me.x, state.me.z, goal, { level: state.me.lv, bad: this.bad.size ? this.bad : null });
+    this._emit();
+  }
+  repath() { if (this.goal && !this.waiting) this._start(this.goal); }
+
+  stop(why = '') {
+    if (!this.goal) return;
+    this.goal = null; this.path = null; this.search = null; this.loop = null; this.waiting = 0;
+    if (why) events.emit('sys', { text: why, kind: 'info' });
+    events.emit('nav', null);
+  }
+
+  // 남은 거리(m)
+  left() {
+    const me = state.me, g = this.goal;
+    if (!g) return 0;
+    if (!this.path) return Math.hypot(g.x - me.x, g.z - me.z);
+    let x = me.x, z = me.z, d = 0;
+    for (let k = this.i; k < this.path.length; k++) { d += Math.hypot(this.path[k][0] - x, this.path[k][1] - z); x = this.path[k][0]; z = this.path[k][1]; }
+    return d;
+  }
+  _emit() { const g = this.goal; if (g) events.emit('nav', { label: g.label, dist: this.left(), waiting: this.waiting }); }
+
+  update(dt) {
+    if (!this.goal) return;
+    if (state.me.dead) { this.stop(); return; }
+    if (this.search) {
+      this.search.step(5);
+      if (!this.search.done) return;
+      this.path = this.search.path; this.i = 0; this.search = null;
+      if (!this.path) {
+        if (this.bad.size) { this.bad.clear(); if (++this.tries < 4) { this._start(this.goal); return; } }
+        this.stop('그곳까지 가는 길을 찾지 못했습니다.');
+        return;
+      }
+    }
+    this.emitT = (this.emitT || 0) + dt;
+    if (this.emitT > 0.4) { this.emitT = 0; this._emit(); }
+  }
+
+  // PlayerController 가 매 프레임 묻는다. 어느 쪽으로 걸을지
+  think(dt) {
+    const out = this._out, me = this.game.player.ent, g = this.goal;
+    out.move = null;
+    if (!g || !this.path || this.waiting) return out;
+    if (this.game.player.dodgeDanger()) return out;
+    const gd = Math.hypot(g.x - me.x, g.z - me.z);
+    if (gd <= g.r || (this.i >= this.path.length && gd <= g.r + 2.2)) { this._arrive(); return out; }
+
+    while (this.i < this.path.length && Math.hypot(this.path[this.i][0] - me.x, this.path[this.i][1] - me.z) < 1.4) this.i++;
+    // 앞쪽 꺾이는 점까지 곧장 갈 수 있으면 건너뛴다
+    this.look -= dt;
+    if (this.look <= 0) {
+      this.look = 0.25;
+      for (let k = Math.min(this.path.length - 1, this.i + 4); k > this.i; k--) {
+        const [px, pz] = this.path[k];
+        if (Math.hypot(px - me.x, pz - me.z) < 22 && canWalkStraight(me.x, me.z, px, pz)) { this.i = k; break; }
+      }
+    }
+    const t = this.i < this.path.length ? this.path[this.i] : [g.x, g.z];
+    let dx = t[0] - me.x, dz = t[1] - me.z;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d; dz /= d;
+
+    // 제자리걸음이면 옆으로 비켜 보고, 그래도 안 되면 그 칸을 막힌 것으로 치고 다시 찾는다
+    this.checkT += dt;
+    if (this.checkT > 0.9) {
+      const moved = Math.hypot(me.x - this.cx, me.z - this.cz);
+      this.checkT = 0; this.cx = me.x; this.cz = me.z;
+      if (moved < 1.2) {
+        if (gd < g.r + 2.5) { this._arrive(); return out; }
+        if (!this.side) this.side = Math.random() < 0.5 ? 1 : -1;
+        else {
+          this.side = 0;
+          if (++this.tries > 7) { this.stop('길이 막혀 멈췄습니다.'); return out; }
+          blockCell(this.bad, me.x + dx * 2.4, me.z + dz * 2.4);
+          this._start(g);
+          return out;
+        }
+      } else this.side = 0;
+    }
+    if (this.side) out.move = [dx * 0.35 - dz * this.side, dz * 0.35 + dx * this.side];
+    else out.move = [dx, dz];
+    return out;
+  }
+
+  // ---------------------------------------------------------- 닿은 뒤
+  _arrive() {
+    const g = this.goal, p = this.game.player;
+    if (g.type === 'gather') { this._gather(); return; }
+    this.stop();
+    if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); }
+    else if (g.type === 'hunt') {
+      if (g.boss) events.emit('sys', { text: `${josa(g.label, '이')} 나타나는 곳입니다. 준비하고 다가가세요.`, kind: 'info' });
+      else p.setAuto(true);
+    } else if (g.type === 'fish') {
+      p.checkAcc = 1; p.updateInteract();
+      if (p.interactTarget?.type === 'fish') p.interact();
+    }
+  }
+
+  _gather() {
+    const p = this.game.player, g = this.goal;
+    let node = null;
+    for (const e of this.game.ents.map.values()) if (e.kind === 'n' && e.up && Math.hypot(e.x - g.x, e.z - g.z) < 1) { node = e; break; }
+    this.loop.seen.set(g.x + ',' + g.z, performance.now());
+    if (!node) { this._nextNode(); return; }
+    this.path = null; this.waiting = 1;
+    this._emit();
+    p.gatherNode(node);
+    clearTimeout(this._gt);
+    const goal = g;
+    this._gt = setTimeout(() => { if (this.goal === goal && this.waiting && !p.gather) this._nextNode(); }, 1500);   // 거절당했으면 다음으로
+  }
+  _gathered({ ok, why }) {
+    if (!this.goal || !this.waiting) return;
+    if (!ok && !/캐 갔/.test(why || '')) { this.stop(); return; }
+    // 임무 진행 수는 바로 뒤이어 온다
+    const goal = this.goal;
+    setTimeout(() => {
+      if (this.goal !== goal || !this.waiting) return;
+      if (this.loop.done()) this.stop('필요한 만큼 모았습니다.'); else this._nextNode();
+    }, 250);
+  }
+  _nextNode() {
+    const { kind, item } = this.goal, now = performance.now(), seen = this.loop.seen, lv = state.life?.gather?.lv || 1;
+    const down = new Set();
+    for (const e of this.game.ents.map.values()) if (e.kind === 'n' && !e.up) down.add(e.x + ',' + e.z);
+    const list = nodes().filter((n) => {
+      const d = NODE_TYPES[n.type], key = n.x + ',' + n.z;
+      return d.lv <= lv && (!kind || d.kind === kind) && (!item || d.item === item) && !down.has(key) && !(now - seen.get(key) < 90000);
+    });
+    const n = nearest(list);
+    if (!n || myDist(n) > 260) { this.stop('가까이에 더 캘 것이 없습니다.'); return; }
+    this.bad.clear(); this.tries = 0;
+    this._start({ type: 'gather', kind, item, x: n.x, z: n.z, r: INTERACT_RANGE - 1.4, label: NODE_TYPES[n.type].name, area: '' });
+  }
+}

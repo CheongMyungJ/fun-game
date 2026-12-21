@@ -2,40 +2,65 @@
 // 엔티티/전투 같은 실시간 메시지는 handlers 로 game 쪽에 직접 넘긴다.
 import { state, events } from './state.js';
 import { WS_PATH } from '@shared/protocol.js';
+import { reportError } from './report.js';
+
+const PING_MS = 4000;
+const DEAD_MS = 14000;          // 이만큼 아무 소식이 없으면 끊긴 것으로 본다(이동 통신망이 바뀌면 끊김 통지가 안 온다)
+const CONNECT_MS = 12000;
 
 let ws = null;
 let pingTimer = null;
-const handlers = new Map();   // t → fn(msg)  (game.js 가 등록)
+let lastRx = 0;
+const handlers = new Map();     // t → fn(msg)  (game.js 가 등록)
+
+function connErr(message, code) { const e = new Error(message); e.code = code || 'net'; return e; }
 
 export const net = {
   on(t, fn) { handlers.set(t, fn); },
   connected() { return !!ws && ws.readyState === WebSocket.OPEN; },
+  // 마지막으로 서버 소식을 들은 뒤 지난 시간(ms)
+  silence() { return ws ? performance.now() - lastRx : 0; },
 
-  // 접속하고 welcome 을 기다린다
+  // 접속하고 welcome 을 기다린다. 실패하면 code 가 붙은 오류: 'net' 연결 문제, 그 밖에는 서버가 준 코드
   connect(token, charId) {
+    this.close();
     return new Promise((resolve, reject) => {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const sock = new WebSocket(`${proto}//${location.host}${WS_PATH}`);
+      let sock;
+      try { sock = new WebSocket(`${proto}//${location.host}${WS_PATH}`); } catch { reject(connErr('서버에 연결할 수 없습니다.')); return; }
       ws = sock;
-      let welcomed = false;
+      let welcomed = false, fatal = null;
+      const timer = setTimeout(() => { if (!welcomed) { detach(); reject(connErr('서버가 답하지 않습니다.')); } }, CONNECT_MS);
+      const detach = () => {
+        clearTimeout(timer);
+        sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null;
+        try { sock.close(); } catch { /* 이미 닫힘 */ }
+        if (ws === sock) { ws = null; stopPing(); }
+      };
+      const lost = (code) => {
+        detach();
+        if (welcomed) events.emit('disconnect', { code, err: fatal });
+        else reject(fatal ? connErr(fatal.msg, fatal.code || 'net') : connErr('서버와의 연결이 끊어졌습니다.'));
+      };
       sock.onopen = () => sock.send(JSON.stringify({ t: 'auth', token, charId }));
       sock.onmessage = (ev) => {
+        lastRx = performance.now();
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.t === 'err' && (msg.fatal || !welcomed)) { fatal = msg; lost(0); return; }
         if (!welcomed) {
-          if (msg.t === 'welcome') { welcomed = true; applyWelcome(msg); resolve(msg); startPing(); events.emit('welcome', msg); }
-          else if (msg.t === 'err') { reject(new Error(msg.msg || '접속에 실패했습니다.')); }
+          if (msg.t !== 'welcome') return;
+          welcomed = true; clearTimeout(timer);
+          applyWelcome(msg);
+          startPing(lost);
+          resolve(msg);
+          events.emit('welcome', msg);
           return;
         }
         dispatch(msg);
       };
-      sock.onerror = () => { if (!welcomed) reject(new Error('서버에 연결할 수 없습니다.')); };
-      sock.onclose = () => {
-        if (ws === sock) ws = null;
-        stopPing();
-        if (welcomed) events.emit('disconnect', {});
-        else reject(new Error('서버와의 연결이 끊어졌습니다.'));
-      };
+      sock.onerror = () => {};           // 뒤이어 onclose 가 온다
+      sock.onclose = (ev) => lost(ev.code);
     });
   },
 
@@ -43,16 +68,30 @@ export const net = {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
   },
 
+  // 스스로 끊는다(disconnect 이벤트는 나지 않는다)
   close() {
     stopPing();
-    if (ws) { const s = ws; ws = null; try { s.close(); } catch { /* 이미 닫힘 */ } }
+    if (!ws) return;
+    const s = ws; ws = null;
+    s.onopen = s.onmessage = s.onerror = s.onclose = null;
+    try { s.close(); } catch { /* 이미 닫힘 */ }
   },
 };
 
-function startPing() {
+function startPing(lost) {
   stopPing();
-  pingTimer = setInterval(() => net.send({ t: 'ping', c: Date.now() }), 4000);
-  net.send({ t: 'ping', c: Date.now() });
+  lastRx = performance.now();
+  let lastTick = performance.now();
+  const beat = () => {
+    const now = performance.now();
+    // 화면이 꺼져 있다가 깨어난 직후라면 소식을 들을 틈을 준다
+    if (now - lastTick > PING_MS * 2.5) lastRx = Math.max(lastRx, now - DEAD_MS + PING_MS);
+    lastTick = now;
+    if (now - lastRx > DEAD_MS) { lost(4408); return; }
+    net.send({ t: 'ping', c: Date.now() });
+  };
+  pingTimer = setInterval(beat, PING_MS);
+  beat();
 }
 function stopPing() { if (pingTimer) clearInterval(pingTimer); pingTimer = null; }
 
@@ -62,7 +101,7 @@ function applyWelcome(msg) {
   state.day = msg.day ?? 0.4;
   state.me = {
     id: msg.id, name: c.name, classId: c.classId, lv: c.lv, xp: c.xp, gold: c.gold, x: c.x, z: c.z, r: c.r || 0,
-    hp: c.hp, mp: c.mp, sta: c.sta ?? 100, mhp: c.mhp, mmp: c.mmp, atk: c.atk, def: c.def, crit: c.crit, dead: !!c.dead,
+    hp: c.hp, mp: c.mp, sta: c.sta ?? 100, mhp: c.mhp, mmp: c.mmp, atk: c.atk, def: c.def, crit: c.crit, dead: !!c.dead, gm: !!c.gm,
   };
   state.inv = c.inv || [];
   state.eq = c.eq || {};
@@ -70,6 +109,12 @@ function applyWelcome(msg) {
   state.life = c.life || {};
   state.buffs = c.buffs || [];
   state.cds = c.cds || {};
+  state.daily = c.daily || null;
+  state.att = c.att || null;
+  state.bosses = {};
+  for (const b of msg.bosses || []) state.bosses[b.m] = { up: !!b.up, at: b.at || 0 };
+  state.party = null;
+  state.blocks = [];
   state.duel = null;
   state.auto = false;
 }
@@ -93,14 +138,28 @@ function dispatch(msg) {
     case 'market': state.market = msg; events.emit('market', msg); break;
     case 'time': state.timeOffset = msg.now - Date.now(); state.day = msg.day; break;
     case 'pong': state.ping = Math.max(0, Date.now() - msg.c); state.timeOffset = msg.now - (Date.now() - state.ping / 2); break;
-    case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh':
-      events.emit(msg.t, msg); break;
-    case 'err':
-      events.emit('sys', { text: msg.msg, kind: 'warn' });
-      if (msg.fatal) events.emit('fatal', msg);
+    case 'daily': state.daily = msg.daily; state.att = msg.att; events.emit('daily', msg); break;
+    case 'boss': state.bosses[msg.m] = { up: msg.s === 'up', at: msg.at || 0 }; events.emit('boss', msg); break;
+    case 'blocks': state.blocks = msg.list || []; events.emit('blocks', msg); break;
+    case 'party':
+      if (msg.s === 'set') state.party = { lead: msg.lead, m: msg.m };
+      else if (msg.s === 'none') state.party = null;
+      events.emit('party', msg);
       break;
+    case 'pst':
+      if (state.party) {
+        for (const [cid, hp, mhp, lv, x, z, id] of msg.m) {
+          const p = state.party.m.find((q) => q.cid === cid);
+          if (p) Object.assign(p, { hp, mhp, lv, x, z, id });
+        }
+        events.emit('pst', msg);
+      }
+      break;
+    case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'notice':
+      events.emit(msg.t, msg); break;
+    case 'err': events.emit('sys', { text: msg.msg, kind: 'warn' }); break;
     default: break;
   }
   const h = handlers.get(msg.t);
-  if (h) { try { h(msg); } catch (e) { console.error('[net ' + msg.t + ']', e); } }
+  if (h) { try { h(msg); } catch (e) { console.error('[net ' + msg.t + ']', e); reportError(e.message, e.stack, 'net ' + msg.t); } }
 }

@@ -12,10 +12,12 @@ import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { groundAt } from './engine/terrain.js';
 import { state, events, countItem } from './state.js';
+import { uiIcon } from './ui/icons.js';
 
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _dir2 = [0, 0];
-const ROLE_ICON = { quest: '', shop: '🛒', cook: '🍲', forge: '⚒️', trade: '⚖️', fish: '🎣' };
+const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook') };
+const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe') };
 
 function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
@@ -115,7 +117,7 @@ export class Entities {
         this._attach(ent, createMonster(e.m));
         const diff = def.lv - (state.me?.lv || 1);
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
-        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : ''), `<div class="pl-name">${def.boss ? '★ ' : ''}${def.name} <span>Lv.${def.lv}</span></div><div class="pl-hp"><i></i></div>`);
+        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${def.name} <span>Lv.${def.lv}</span></div><div class="pl-hp"><i></i></div>`);
       } else if (e.k === 'n') {
         const def = NODE_TYPES[e.m];
         ent.def = def; ent.nid = e.m; ent.name = def.name; ent.up = e.up !== 0; ent.radius = 0.8;
@@ -123,7 +125,7 @@ export class Entities {
         ent.node = node;
         this._attach(ent, { group: node.group, height: 1.4, update: node.update ? (dt) => node.update(dt) : null });
         node.setUp(ent.up);
-        ent.plate = this._plate('p-node', `<div class="pl-name">${def.kind === 'herb' ? '🌿' : def.kind === 'ore' ? '⛏️' : '🪓'} ${def.name}</div>`);
+        ent.plate = this._plate('p-node', `<div class="pl-name">${NODE_ICON[def.kind] || ''}${def.name}</div>`);
       } else return null;
     } catch (err) { console.error('엔티티 생성 실패', e, err); return null; }
     this._setHpBar(ent);
@@ -441,7 +443,7 @@ export class Entities {
       }
       if (!mark) { mark = ent.npc.roles.map((r) => ROLE_ICON[r]).filter(Boolean)[0] || ''; cls = 'role'; }
       const el = ent.plate.querySelector('.pl-mark');
-      el.textContent = mark;
+      if (el._mark !== mark) { el._mark = mark; if (cls === 'role') el.innerHTML = mark; else el.textContent = mark; }
       el.className = 'pl-mark ' + cls;
       ent.mark = cls;
     }

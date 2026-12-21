@@ -1,12 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#3a2a1c"/><stop offset="1" stop-color="#120d09"/></radialGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c56a"/><stop offset="1" stop-color="#d9532f"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2a5e"/><stop offset=".55" stop-color="#8a3a5a"/><stop offset="1" stop-color="#e8743a"/></linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#f07f22"/></linearGradient>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
-  <circle cx="256" cy="212" r="118" fill="url(#sun)"/>
-  <path d="M40 400 Q150 250 256 300 Q360 240 472 400 L472 512 L40 512 Z" fill="#1c241c"/>
-  <path d="M96 420 Q190 300 256 340 Q330 300 416 420 L416 512 L96 512 Z" fill="#0f150f"/>
-  <text x="256" y="258" text-anchor="middle" font-family="'Noto Serif KR','Nanum Myeongjo',serif" font-weight="900" font-size="150" fill="#1a120b">虎</text>
-  <rect x="16" y="16" width="480" height="480" rx="84" fill="none" stroke="#e2b458" stroke-width="10" opacity="0.7"/>
+  <rect width="512" height="512" rx="104" fill="url(#sky)"/>
+  <circle cx="256" cy="236" r="190" fill="#ffd98a" opacity=".92"/>
+  <g stroke="#2a1410" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M128 226 Q92 118 138 108 Q190 104 218 160Z" fill="url(#fur)"/>
+    <path d="M384 226 Q420 118 374 108 Q322 104 294 160Z" fill="url(#fur)"/>
+    <path d="M146 182 Q128 142 150 136 Q172 136 186 160Z" fill="#ffe1cf" stroke="none"/>
+    <path d="M366 182 Q384 142 362 136 Q340 136 326 160Z" fill="#ffe1cf" stroke="none"/>
+    <path d="M256 140 C346 140 408 200 410 278 C412 326 392 344 402 362 C372 366 366 410 256 412 C146 410 140 366 110 362 C120 344 100 326 102 278 C104 200 166 140 256 140Z" fill="url(#fur)"/>
+    <path d="M256 296 C302 288 344 306 342 342 C338 378 302 396 256 396 C210 396 174 378 170 342 C168 306 210 288 256 296Z" fill="#fff6e6" stroke="none"/>
+    <path d="M178 224 Q206 196 238 224" fill="#fff6e6" stroke="none"/><path d="M334 224 Q306 196 274 224" fill="#fff6e6" stroke="none"/>
+    <ellipse cx="200" cy="258" rx="34" ry="32" fill="#fffbe8"/><ellipse cx="312" cy="258" rx="34" ry="32" fill="#fffbe8"/>
+    <circle cx="208" cy="260" r="13" fill="#2a1410" stroke="none"/><circle cx="304" cy="260" r="13" fill="#2a1410" stroke="none"/>
+    <path d="M232 306 Q256 296 280 306 Q276 330 256 334 Q236 330 232 306Z" fill="#d8443a"/>
+    <path d="M256 334 V352 M256 352 Q234 376 206 360 M256 352 Q278 376 306 360" fill="none"/>
+    <path d="M256 152 V200 M226 158 Q228 180 238 196 M286 158 Q284 180 274 196" fill="none" stroke-width="15"/>
+    <path d="M112 270 Q136 272 150 282 M112 306 Q136 304 152 308 M400 270 Q376 272 362 282 M400 306 Q376 304 360 308" fill="none" stroke-width="15"/>
+  </g>
+  <rect x="14" y="14" width="484" height="484" rx="92" fill="none" stroke="#ffe0a0" stroke-width="9" opacity=".75"/>
 </svg>

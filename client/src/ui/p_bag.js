@@ -1,4 +1,5 @@
 // 가방(인벤토리)·캐릭터(장비/능력치) 패널
+import { josa } from '@shared/josa.js';
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS } from '@shared/items.js';
@@ -45,7 +46,7 @@ export function inventoryPanel(ctx) {
         acts.push(h('button', {
           class: 'btn', onclick: async () => {
             const n = await confirmDialog({
-              title: '버리기', text: `${itemLabel(it)}을(를) 버리면 되찾을 수 없습니다.`, ok: '버리기', danger: true,
+              title: '버리기', text: `${josa(itemLabel(it), '을')} 버리면 되찾을 수 없습니다.`, ok: '버리기', danger: true,
               qty: { max: it.n || 1, value: it.n || 1, label: '버릴 수량' },
             });
             if (n) net.send({ t: 'drop', slot, n: n === true ? 1 : n });

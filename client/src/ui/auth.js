@@ -1,12 +1,14 @@
 // 시작 화면: 로그인/회원가입 → 캐릭터 선택 → 캐릭터 만들기 → 접속
 import '../theme.css';
 import './auth.css';
-import { state, setToken } from '../state.js';
+import { state, setToken, load, store } from '../state.js';
 import { api } from '../api.js';
 import { CLASSES, CLASS_IDS, SKILLS } from '@shared/classes.js';
 import { CHAR_SLOTS, GAME_NAME } from '@shared/constants.js';
 import { USER_RE, NAME_RE } from '@shared/protocol.js';
 import { h } from './dom.js';
+import { showRecovery } from './account.js';
+import { canInstall, install, isStandalone, isIos } from '../version.js';
 
 const CLASS_GLYPH = { swordsman: '劍', archer: '弓', mage: '道', assassin: '刺' };
 const LAST_CHAR_KEY = 'tigerhill.lastChar';
@@ -83,15 +85,39 @@ function titleBlock(small) {
     small ? null : h('p', null, '검은 기운에 물든 산군의 언덕을 되찾아라'));
 }
 
-// ------------------------------------------------------------ 로그인 / 회원가입
+// 제목 아래: 접속자 수, 앱 설치 안내. (서버가 잠들어 있었다면 이 요청이 깨운다)
+function titleFoot() {
+  const online = h('small', { class: 'auth-online' });
+  api.status().then((r) => { if (r.ok && r.online > 1) online.textContent = `지금 ${r.online}명이 함께하고 있습니다`; });
+  let tip = null;
+  if (!isStandalone()) {
+    if (canInstall()) tip = h('button', { class: 'btn small', onclick: () => { install(); tip.remove(); } }, '앱으로 설치');
+    else if (isIos()) tip = h('small', { class: 'auth-tip' }, '공유 단추 → 「홈 화면에 추가」로 열면 전체 화면으로 즐길 수 있습니다');
+  }
+  return h('div', { class: 'auth-foot2' }, online, tip);
+}
+
+// ------------------------------------------------------------ 로그인 / 회원가입 / 비밀번호 되찾기
+const MODES = {
+  login: { ok: '로그인', wait: '로그인하는 중…' },
+  register: { ok: '가입하고 시작', wait: '가입하는 중…' },
+  recover: { ok: '새 비밀번호로 바꾸기', wait: '확인하는 중…' },
+};
 function showLogin(mode = 'login', errText = '') {
   busy = false;
-  const isReg = mode === 'register';
+  const isReg = mode === 'register', isRec = mode === 'recover', fresh = isReg || isRec;
   const err = h('p', { class: 'auth-err' }, errText);
-  const user = h('input', { type: 'text', placeholder: '아이디', maxlength: 16, autocomplete: 'username', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', value: localStorage.getItem(LAST_USER_KEY) || '' });
-  const pass = h('input', { type: 'password', placeholder: '비밀번호', maxlength: 64, autocomplete: isReg ? 'new-password' : 'current-password' });
-  const pass2 = isReg ? h('input', { type: 'password', placeholder: '비밀번호 확인', maxlength: 64, autocomplete: 'new-password' }) : null;
-  const submit = h('button', { class: 'btn primary wide', type: 'submit' }, isReg ? '가입하고 시작' : '로그인');
+  const user = h('input', { type: 'text', name: 'username', placeholder: '아이디', maxlength: 16, autocomplete: 'username', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', value: isReg ? '' : load(LAST_USER_KEY) || '' });
+  const code = isRec ? h('input', { type: 'text', placeholder: '복구 코드 (XXXX-XXXX-XXXX-XXXX)', maxlength: 24, autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false' }) : null;
+  const pass = h('input', { type: 'password', name: 'password', placeholder: isRec ? '새 비밀번호' : '비밀번호', maxlength: 64, autocomplete: fresh ? 'new-password' : 'current-password' });
+  const pass2 = fresh ? h('input', { type: 'password', placeholder: '비밀번호 확인', maxlength: 64, autocomplete: 'new-password' }) : null;
+  const check = (label, href) => {
+    const box = h('input', { type: 'checkbox' });
+    return { box, el: h('label', { class: 'auth-check' }, box, h('span', null, label), href ? h('a', { href, target: '_blank', rel: 'noopener' }, '보기') : null) };
+  };
+  const agree1 = isReg ? check('만 14세 이상이며 이용약관에 동의합니다', './terms.html') : null;
+  const agree2 = isReg ? check('개인정보 수집·이용에 동의합니다', './privacy.html') : null;
+  const submit = h('button', { class: 'btn primary wide', type: 'submit' }, MODES[mode].ok);
 
   const form = h('form', {
     class: 'auth-card', onsubmit: async (e) => {
@@ -99,30 +125,35 @@ function showLogin(mode = 'login', errText = '') {
       if (busy) return;
       const u = user.value.trim(), p = pass.value;
       if (!USER_RE.test(u)) { err.textContent = '아이디는 영문·숫자·밑줄(_) 4~16자로 적어 주세요.'; return; }
-      if (p.length < 6 || p.length > 64) { err.textContent = '비밀번호는 6자 이상으로 적어 주세요.'; return; }
-      if (isReg && p !== pass2.value) { err.textContent = '비밀번호 확인이 서로 다릅니다.'; return; }
+      if (isRec && code.value.replace(/[^a-z0-9]/gi, '').length !== 16) { err.textContent = '복구 코드 열여섯 자리를 적어 주세요.'; return; }
+      if (fresh && p.length < 8) { err.textContent = '비밀번호는 8자 이상으로 적어 주세요.'; return; }
+      if (!p) { err.textContent = '비밀번호를 적어 주세요.'; return; }
+      if (fresh && p !== pass2.value) { err.textContent = '비밀번호 확인이 서로 다릅니다.'; return; }
+      if (isReg && !(agree1.box.checked && agree2.box.checked)) { err.textContent = '약관과 개인정보 수집·이용에 동의해 주세요.'; return; }
       busy = true; submit.disabled = true; err.textContent = '';
-      submit.textContent = isReg ? '가입하는 중…' : '로그인하는 중…';
-      const res = isReg ? await api.register(u, p) : await api.login(u, p);
+      submit.textContent = MODES[mode].wait;
+      const res = isReg ? await api.register(u, p) : isRec ? await api.recover(u, code.value.trim(), p) : await api.login(u, p);
       busy = false;
       if (!res.ok || !res.token) {
-        submit.disabled = false; submit.textContent = isReg ? '가입하고 시작' : '로그인';
+        submit.disabled = false; submit.textContent = MODES[mode].ok;
         err.textContent = res.error || '요청을 처리하지 못했습니다.';
         return;
       }
-      try { localStorage.setItem(LAST_USER_KEY, u); } catch { /* 무시 */ }
+      store(LAST_USER_KEY, u);
       setToken(res.token);
       pendingMsg = null; renderNotice();
-      loadCharacters(false);
+      if (res.recovery) showRecovery(res.recovery, { title: isRec ? '새 복구 코드' : '복구 코드', onDone: () => loadCharacters(false) });
+      else loadCharacters(false);
     },
   },
     h('div', { class: 'auth-tabs' },
-      h('button', { type: 'button', class: isReg ? '' : 'on', onclick: () => showLogin('login') }, '로그인'),
+      h('button', { type: 'button', class: mode === 'login' ? 'on' : '', onclick: () => showLogin('login') }, '로그인'),
       h('button', { type: 'button', class: isReg ? 'on' : '', onclick: () => showLogin('register') }, '회원가입')),
-    user, pass, pass2, err, submit,
-    h('p', { class: 'auth-hint' }, isReg ? '아이디: 영문·숫자 4~16자 / 비밀번호: 6자 이상' : '처음이라면 회원가입을 눌러 계정을 만드세요.'));
+    user, code, pass, pass2, agree1?.el, agree2?.el, err, submit,
+    mode === 'login' ? h('button', { type: 'button', class: 'auth-link', onclick: () => showLogin('recover') }, '비밀번호를 잊었어요')
+      : h('p', { class: 'auth-hint' }, isReg ? '아이디: 영문·숫자 4~16자 / 비밀번호: 8자 이상' : '가입할 때 받은 복구 코드로 비밀번호를 새로 정합니다.'));
 
-  setStage(h('div', { class: 'auth-login' }, titleBlock(false), form));
+  setStage(h('div', { class: 'auth-login' }, h('div', { class: 'auth-side' }, titleBlock(false), titleFoot()), form));
 }
 
 // ------------------------------------------------------------ 캐릭터 목록
@@ -130,20 +161,22 @@ async function loadCharacters(fromSavedToken, selectId) {
   setStage(h('div', { class: 'auth-center' }, titleBlock(false), h('p', { class: 'auth-loading' }, '불러오는 중…')));
   const res = await api.characters();
   if (!res.ok) {
-    const network = /연결할 수 없|서버 오류/.test(res.error || '');
-    if (fromSavedToken && network) { showRetry(res.error); return; }
+    // 연결 문제라면 로그인 정보를 버리지 않는다
+    if (res.offline || res.status >= 500 || res.status === 429) { showRetry(res.error); return; }
     setToken(null);
-    showLogin('login', fromSavedToken ? '다시 로그인해 주세요.' : res.error || '캐릭터를 불러오지 못했습니다.');
+    showLogin('login', res.status === 401 ? '다시 로그인해 주세요.' : res.error || '캐릭터를 불러오지 못했습니다.');
     return;
   }
   showCharacters(res.characters || [], selectId);
 }
 
+function signOut() { api.logout(); setToken(null); showLogin(); }
+
 function showRetry(text) {
   setStage(h('div', { class: 'auth-center' }, titleBlock(false),
     h('p', { class: 'auth-err' }, text || '서버에 연결할 수 없습니다.'),
     h('div', { class: 'auth-btnrow' },
-      h('button', { class: 'btn', onclick: () => { setToken(null); showLogin(); } }, '다른 계정으로'),
+      h('button', { class: 'btn', onclick: signOut }, '다른 계정으로'),
       h('button', { class: 'btn primary', onclick: () => loadCharacters(true) }, '다시 시도'))));
 }
 
@@ -155,7 +188,7 @@ function previewBox(classId, extraClass) {
 
 function showCharacters(chars, selectId) {
   busy = false;
-  const saved = localStorage.getItem(LAST_CHAR_KEY);
+  const saved = load(LAST_CHAR_KEY);
   let sel = selectId ?? chars.find((c) => String(c.id) === saved)?.id ?? null;
   if (!chars.some((c) => c.id === sel)) sel = chars[0]?.id ?? null;
   const err = h('p', { class: 'auth-err' });
@@ -179,7 +212,7 @@ function showCharacters(chars, selectId) {
     const cur = chars.find((c) => c.id === sel);
     setStage(h('div', { class: 'auth-wide' },
       h('div', { class: 'auth-head' }, titleBlock(true), h('h2', null, '캐릭터 선택'),
-        h('button', { class: 'btn small', onclick: () => { setToken(null); showLogin(); } }, '로그아웃')),
+        h('button', { class: 'btn small', onclick: signOut }, '로그아웃')),
       h('div', { class: 'char-row' }, cards),
       err,
       h('div', { class: 'auth-foot' },
@@ -209,14 +242,14 @@ function confirmDelete(c, chars) {
   const wrap = h('div', { class: 'auth-dlg-wrap', onclick: (e) => { if (e.target === wrap) close(); } },
     h('div', { class: 'auth-dlg' },
       h('h3', null, '캐릭터 삭제'),
-      h('p', null, h('b', null, c.name), ` (Lv.${c.level} ${CLASSES[c.classId]?.name || ''}) 을(를) 정말 지울까요? 지운 캐릭터는 되살릴 수 없습니다.`),
+      h('p', null, h('b', null, c.name), ` (Lv.${c.level} ${CLASSES[c.classId]?.name || ''})를 정말 지울까요? 지운 캐릭터는 되살릴 수 없습니다.`),
       err,
       h('div', { class: 'auth-btnrow' }, h('button', { class: 'btn', onclick: close }, '취소'), del)));
   root.appendChild(wrap);
 }
 
 function enter(charId) {
-  try { localStorage.setItem(LAST_CHAR_KEY, String(charId)); } catch { /* 무시 */ }
+  store(LAST_CHAR_KEY, charId);
   state.charId = charId;
   pendingMsg = null;
   const done = resolveFlow;
@@ -264,7 +297,7 @@ function showCreate(chars) {
   setStage(h('form', { class: 'auth-wide', onsubmit: submit },
     h('div', { class: 'auth-head' }, titleBlock(true), h('h2', null, '캐릭터 만들기'),
       chars.length ? h('button', { type: 'button', class: 'btn small', onclick: () => showCharacters(chars) }, '뒤로')
-        : h('button', { type: 'button', class: 'btn small', onclick: () => { setToken(null); showLogin(); } }, '로그아웃')),
+        : h('button', { type: 'button', class: 'btn small', onclick: signOut }, '로그아웃')),
     cardsEl, infoEl, err,
     h('div', { class: 'auth-foot' }, name, create)));
   draw();

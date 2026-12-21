@@ -6,12 +6,25 @@ services:
     plan: free
     region: singapore                         # 한국에서 가장 가까운 지역
     branch: claude/wonderful-hawking-lj253k   # main 에 합친 뒤에는 이 줄을 지우세요
-    healthCheckPath: /api/status
+    healthCheckPath: /healthz
     envVars:
-      - key: TRUST_PROXY                      # Render 프록시 뒤에서 접속 IP 를 구분
+      - key: CLIENT_IP_HEADER                 # Render 앞단(Cloudflare)이 넣어 주는 실제 접속 IP
+        value: cf-connecting-ip
+      - key: TRUST_PROXY
         value: "1"
-    # 무료 플랜은 서버가 쉬거나 다시 켜질 때 계정·캐릭터가 지워집니다.
-    # 계속 보존하려면 위 plan 을 starter 로 바꾸고 아래 디스크의 주석을 푸세요.
+      # 아래는 처음 만들 때 Render 가 값을 물어봅니다. 비워 두어도 켜지지만,
+      # DATABASE_URL 이 없으면 무료 플랜에서는 서버가 다시 켜질 때 계정과 캐릭터가 지워집니다.
+      - key: DATABASE_URL                     # 예: Neon 무료 Postgres 주소
+        sync: false
+      - key: ADMIN_USERS                      # 관리자로 쓸 아이디(쉼표로 여럿)
+        sync: false
+      - key: OPERATOR_NAME                    # 약관·개인정보 처리방침에 적힐 운영자 이름
+        sync: false
+      - key: OPERATOR_CONTACT                 # 〃 연락처(이메일 등)
+        sync: false
+      - key: HOSTING_INFO
+        value: "게임 서버: Render(미국 회사, 싱가포르 서버)"
+    # Postgres 대신 디스크에 저장하려면 plan 을 starter 로 바꾸고 아래 주석을 푸세요.
     # disk:
     #   name: tiger-data
     #   mountPath: /data

@@ -4,6 +4,7 @@ import { buildTerrain, createWater, groundAt } from './engine/terrain.js';
 import { buildScatter } from './engine/scatter.js';
 import { Grass } from './engine/grass.js';
 import { Ambient } from './engine/ambient.js';
+import { TownLife } from './townlife.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
 import { Input } from './input.js';
@@ -15,7 +16,11 @@ import { Music } from './music.js';
 import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge } from './combatfx.js';
 import { initPanels, openPanel, closePanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
-import { state, events, saveSettings } from './state.js';
+import { state, events, setToken } from './state.js';
+import { Navigator } from './nav.js';
+import { showOverlay, hideOverlay } from './ui/overlay.js';
+import { reportError, setGpuName } from './report.js';
+import { updateIfNew, markResume } from './version.js';
 import { CLASSES, getAction } from '@shared/classes.js';
 import { areaAt, TOWNS } from '@shared/world.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
@@ -36,12 +41,17 @@ export class Game {
     this.input = new Input(this.touch);
     this.ents = new Entities(this);
     this.player = new PlayerController(this);
+    this.nav = new Navigator(this);
     this.hud = new Hud(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
-    this.mode = 'idle';         // 'idle' | 'title' | 'play'
+    this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
     this.ready = false;
-    this.last = 0;
+    this.last = 0; this.lastT = 0;
+    this.frameErrors = 0;
+    this.ctxLost = false;
+    this.saving = false;        // 절전 모드(화면을 그리지 않는다)
+    this.retry = null;          // 다시 접속하는 작업
     this.areaAcc = 0;
     this.fpsAcc = 0; this.fpsN = 0; this.fpsLow = 0;
     this.titleT = 0;
@@ -52,7 +62,34 @@ export class Game {
     this._loop = this._loop.bind(this);
     window.addEventListener('resize', () => this.world.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.world.resize(), 250));
-    document.addEventListener('visibilitychange', () => { this.last = 0; });
+    document.addEventListener('visibilitychange', () => { this.last = 0; this.sfx.setHidden(document.visibilityState !== 'visible'); });
+    this._watchContext();
+  }
+
+  // 기기가 그래픽 메모리를 거둬 가면(다른 앱을 쓰다 돌아왔을 때) 되살아나기를 기다린다
+  _watchContext() {
+    const gl = this.world.renderer.getContext();
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      setGpuName(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    } catch { /* 이름을 숨기는 브라우저 */ }
+    let timer = 0;
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.ctxLost = true;
+      reportError('WebGL context lost', '', this.mode);
+      showOverlay({ title: '그래픽을 되살리는 중…', spin: true });
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (this.ctxLost) showOverlay({ title: '그래픽이 멈췄습니다', text: '화면을 다시 읽으면 하던 곳에서 이어집니다.', buttons: [['다시 읽기', () => { if (state.me) markResume(state.charId); location.reload(); }, 'primary']] }); }, 6000);
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.ctxLost = false;
+      clearTimeout(timer);
+      hideOverlay();
+      this.last = 0;
+      this.world.resize();
+      this.world.applyShadows(state.settings.shadows);
+    });
   }
 
   // ---------------------------------------------------------- 월드 생성
@@ -68,6 +105,7 @@ export class Game {
     this.scatter = buildScatter(scene, this.world, { low: this.world.quality === 'low' });
     this.grass = new Grass(scene, this.world.quality);
     this.ambient = new Ambient(scene, this.world.quality);
+    this.townlife = new TownLife(this);
     onProgress(0.95);
     await new Promise((r) => setTimeout(r, 0));
     this.ents.spawnNpcs();
@@ -104,32 +142,22 @@ export class Game {
     this.touch.style.display = 'none';
   }
 
-  // 접속 완료 후 호출. 세션이 끝나면(로그아웃/끊김) 사유 문자열로 resolve
+  // 접속 완료 후 호출. 세션이 끝나면(로그아웃/끊김) 사유 문자열로 resolve. 연결이 잠깐 끊긴 것은 안에서 다시 잇는다
   play() {
     return new Promise((resolve) => {
-      const me = state.me;
-      this.ents.clear();
-      this.dangers.length = 0;
-      const ent = this.ents.addMe(me);
-      this.player.bind(ent);
-      this.cam.initialized = false;
-      this.cam.yaw = (me.r || 0);
       if (!this.panelsReady) {
-        initPanels({ game: { logout: () => this.logout(), setQuality: (q) => this.setQuality(q), getPlayerPos: () => ({ x: state.me.x, z: state.me.z, r: state.me.r }) } });
+        initPanels({ game: { app: this, nav: this.nav, logout: (why) => this.logout(why), setQuality: (q) => this.setQuality(q), getPlayerPos: () => ({ x: state.me.x, z: state.me.z, r: state.me.r }) } });
         this.panelsReady = true;
       }
-      this.hud.show(true);
-      this.hud.refreshAll();
-      this.ents.platesEl.classList.remove('hidden');
-      this.touch.style.display = '';
-      this.ents.refreshNpcMarkers();
-      state.area = null;
-      this.areaAcc = 1;
-      this.mode = 'play';
+      this._enter(false);
       this.onExit = (reason) => {
         this.onExit = null;
+        this.retry = null;
         this.mode = 'title';
+        if (!this.ctxLost) hideOverlay();
+        net.close();
         closePanels();
+        this.nav.stop();
         this.hud.show(false);
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
@@ -143,9 +171,98 @@ export class Game {
     });
   }
 
-  logout() {
+  // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
+  _enter(resumed) {
+    const me = state.me;
+    this.ents.clear();
+    this.nav.stop();
+    this.dangers.length = 0;
+    const ent = this.ents.addMe(me);
+    this.player.bind(ent);
+    if (!resumed) { this.cam.initialized = false; this.cam.yaw = (me.r || 0); }
+    this.hud.show(true);
+    this.hud.refreshAll(resumed);
+    this.ents.platesEl.classList.remove('hidden');
+    this.touch.style.display = '';
+    this.ents.refreshNpcMarkers();
+    state.area = null;
+    this.areaAcc = 1;
+    this.mode = 'play';
+  }
+
+  logout(why = '') {
     net.close();
-    if (this.onExit) this.onExit('');
+    if (this.onExit) this.onExit(why);
+  }
+
+  // ---------------------------------------------------------- 끊김·다시 접속
+  _onDisconnect({ code, err }) {
+    if (!this.onExit) return;
+    // 서버가 까닭을 밝히고 끊었으면(추방, 다른 곳에서 접속) 다시 접속하지 않는다
+    if (err && err.code !== 'busy') {
+      if (err.code === 'auth') setToken(null);
+      this.onExit(err.msg || '연결이 종료되었습니다.');
+      return;
+    }
+    this._reconnect(code === 1012);
+  }
+
+  async _reconnect(restart) {
+    if (this.retry) return;
+    const job = this.retry = { wake: null };
+    const auto = state.auto;
+    this.mode = 'hold';
+    this.input.reset();
+    this.player.halt();
+    this.nav.stop();
+    this.dangers.length = 0;
+    closePanels();
+    const leave = ['처음 화면으로', () => { if (this.retry === job && this.onExit) this.onExit(''); }];
+    const spin = (n) => showOverlay({
+      title: restart ? '서버를 새로 고치는 중입니다' : '연결이 끊어져 다시 접속하는 중…',
+      text: restart ? '잠시만 기다리면 하던 곳에서 이어집니다.' : n > 3 ? '통신 상태를 확인해 주세요. 연결되면 하던 곳에서 이어집니다.' : '', spin: true, buttons: n > 1 ? [leave] : [],
+    });
+    // 기다리는 동안 통신이 돌아오거나 화면을 다시 켜면 바로 시도한다
+    const sleep = (ms) => new Promise((r) => {
+      const t = setTimeout(done, ms);
+      const wake = () => { if (document.visibilityState === 'visible') done(); };
+      function done() { clearTimeout(t); window.removeEventListener('online', done); document.removeEventListener('visibilitychange', wake); r(); }
+      window.addEventListener('online', done);
+      document.addEventListener('visibilitychange', wake);
+      job.wake = done;
+    });
+    const WAIT = [300, 1000, 2000, 3000, 4000, 5000];
+    let until = performance.now() + 150000;
+    for (let n = 0; ; n++) {
+      spin(n);
+      await sleep(WAIT[Math.min(n, 5)] * (restart ? 1.5 : 1) + Math.random() * (restart ? 2000 : 600));
+      if (this.retry !== job) return;
+      if (document.visibilityState !== 'visible') { until += 5000; if (n > 6) continue; }
+      try {
+        await net.connect(state.token, state.charId);
+        if (this.retry !== job) { net.close(); return; }
+        break;
+      } catch (e) {
+        if (this.retry !== job) return;
+        if (e.code !== 'net' && e.code !== 'busy') {
+          if (e.code === 'auth') setToken(null);
+          this.onExit?.(e.message);
+          return;
+        }
+      }
+      if (performance.now() > until) {
+        await new Promise((r) => showOverlay({ title: '서버에 연결할 수 없습니다', text: '진행한 내용은 서버에 저장되어 있습니다.', buttons: [leave, ['다시 시도', r, 'primary']] }));
+        if (this.retry !== job) return;
+        until = performance.now() + 60000; n = 0;
+      }
+    }
+    this.retry = null;
+    // 서버와 함께 앱도 새 판이 나왔으면 다시 읽는다(바로 이어서 접속된다)
+    if (await updateIfNew(state.charId)) return;
+    if (!this.onExit || !state.me || !net.connected()) return;
+    hideOverlay();
+    this.hud.toast('다시 접속했습니다.', 'good');
+    if (auto && !state.me.dead) this.player.setAuto(true);
   }
 
   // ---------------------------------------------------------- 입력 연결
@@ -173,7 +290,7 @@ export class Game {
       if (!me || this.mode !== 'play') return;
       if (ent.kind === 'npc') {
         if (Math.hypot(ent.x - me.x, ent.z - me.z) < INTERACT_RANGE + 1.5) { this.input.reset(); openPanel('npc', ent.npc.id); }
-        else events.emit('sys', { text: `${ent.npc.name}에게 가까이 가서 말을 거세요.`, kind: 'info' });
+        else this.nav.toNpc(ent.npc.id);
       } else if (ent.kind === 'p') {
         this.input.reset();
         openPanel('player', { id: ent.id, name: ent.name, classId: ent.classId, lv: ent.lv });
@@ -184,8 +301,9 @@ export class Game {
     events.on('q', () => this.ents.refreshNpcMarkers());
     events.on('inv', () => this.ents.refreshNpcMarkers());
     events.on('levelup', () => this.ents.refreshNpcMarkers());
-    events.on('disconnect', () => { if (this.onExit) this.onExit('서버와의 연결이 끊어졌습니다.'); });
-    events.on('fatal', (m) => { net.close(); if (this.onExit) this.onExit(m.msg || '연결이 종료되었습니다.'); });
+    events.on('disconnect', (m) => this._onDisconnect(m));
+    // 다시 접속했을 때: 상태를 받자마자(다음 메시지가 오기 전에) 화면을 새로 꾸민다
+    events.on('welcome', () => { if (this.mode === 'hold' && this.onExit) this._enter(true); });
     events.on('enh', (m) => this.sfx.play(m.ok ? 'levelup' : 'fail'));
   }
 
@@ -270,7 +388,7 @@ export class Game {
       if (sp) sp.textContent = 'Lv.' + m.lv;
     });
     net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') ent.model.setWeaponTier?.(m.w); });
-    net.on('pos', (m) => { if (this.player.ent) this.player.forcePos(m.x, m.z, m.r); });
+    net.on('pos', (m) => { if (this.player.ent) { this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
     net.on('castNo', (m) => this.player.castDenied(m.k));
     net.on('gather', (m) => this.player.onGather(m));
     net.on('node', (m) => { const ent = E.get(m.id); if (ent && ent.node) { ent.up = !!m.up; ent.node.setUp(ent.up); } });
@@ -284,15 +402,37 @@ export class Game {
   _loop(t) {
     requestAnimationFrame(this._loop);
     if (!this.ready) return;
+    // 프레임 제한: 설정 값, 또는 메뉴를 보거나 시작 화면일 때는 30
+    const cap = state.settings.fps === 30 || this.mode === 'title' || isPanelOpen() ? 30 : 60;
+    if (t - this.lastT < 1000 / cap - 6) return;
+    this.lastT = t;
     const now = t / 1000;
     let dt = this.last ? now - this.last : 0.016;
     this.last = now;
     if (dt > 0.1) dt = 0.1;
     if (dt <= 0) return;
-    if (this.mode === 'play') this._play(dt);
-    else if (this.mode === 'title') this._title(dt);
-    else return;
-    this.world.render();
+    try {
+      if (this.mode === 'play') this._play(dt);
+      else if (this.mode === 'title') this._title(dt);
+      else if (this.mode === 'hold') this._hold(dt);
+      else return;
+    } catch (e) {
+      // 한 프레임의 오류로 게임 전체가 멈추지 않게 한다
+      if (this.frameErrors < 5) { this.frameErrors++; console.error('[frame]', e); reportError(e.message, e.stack, 'frame ' + this.mode); }
+    }
+    if (!this.ctxLost && !this.saving) this.world.render();
+  }
+
+  // 다시 접속하는 동안: 세계는 그대로 두고 내 조작만 멈춘다
+  _hold(dt) {
+    const me = this.ents.me;
+    if (!me) return;
+    const y = Math.max(groundAt(me.x, me.z), -0.9);
+    this.cam.update(dt, me.x, y, me.z);
+    this.world.camera.updateMatrixWorld();
+    this.ents.update(dt, this.world.camera);
+    this.fx.update(dt);
+    this.world.update(dt, { x: me.x, y, z: me.z });
   }
 
   _title(dt) {
@@ -310,6 +450,7 @@ export class Game {
     this.world.update(dt, { x: t.x, y: t.h, z: t.z });
     this.grass.update(cx + (t.x - cx) * 0.4, t.h, cz + (t.z - cz) * 0.4);
     this.ambient.update(dt, cam, this.world.night, this.canvas.height);
+    this.townlife.update(dt, cam);
     this._cull(cam.position.x, cam.position.z);
   }
 
@@ -320,6 +461,7 @@ export class Game {
     if (panel && this.input.enabled) this.input.reset();
     this.input.enabled = !panel;
 
+    this.nav.update(dt);
     this.player.update(dt);
     const y = Math.max(groundAt(me.x, me.z), -0.9);
     this.cam.update(dt, me.x, y, me.z);
@@ -335,6 +477,7 @@ export class Game {
     this.world.update(dt, { x: me.x, y, z: me.z });
     this.grass.update(me.x, y, me.z);
     this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height);
+    this.townlife.update(dt, this.world.camera);
     this._cull(me.x, me.z);
 
     // 만료된 예고 정리
@@ -373,12 +516,12 @@ export class Game {
 
   // 자동 품질: 프레임이 계속 낮으면 한 단계 내린다
   _autoQuality(dt) {
-    if (!this.autoQuality) return;
+    if (!this.autoQuality || this.saving || isPanelOpen()) { this.fpsAcc = 0; this.fpsN = 0; return; }
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc < 4) return;
     const fps = this.fpsN / this.fpsAcc;
     this.fpsAcc = 0; this.fpsN = 0;
-    if (fps < 26) this.fpsLow++; else this.fpsLow = 0;
+    if (fps < (state.settings.fps === 30 ? 21 : 26)) this.fpsLow++; else this.fpsLow = 0;
     if (this.fpsLow >= 2 && this.world.quality !== 'low') {
       this.world.setQuality(this.world.quality === 'high' ? 'mid' : 'low');
       this.grass.setQuality(this.world.quality);
@@ -388,4 +531,3 @@ export class Game {
     }
   }
 }
-void saveSettings;

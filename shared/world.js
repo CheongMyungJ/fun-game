@@ -206,7 +206,7 @@ export const SPAWNS = [
   { m: 'boar', x: -170, z: 250, r: 60, n: 15, respawn: 15 },
   { m: 'wolf', x: -210, z: 40, r: 72, n: 17, respawn: 16 },
   { m: 'dokkaebi', x: 200, z: -80, r: 62, n: 16, respawn: 18 },
-  { m: 'dokkaebi_boss', x: 236, z: -118, r: 4, n: 1, respawn: 180 },
+  { m: 'dokkaebi_boss', x: 236, z: -118, r: 4, n: 1, respawn: 240 },
   { m: 'jangseung', x: -70, z: -50, r: 52, n: 13, respawn: 18 },
   { m: 'fox', x: -190, z: -290, r: 62, n: 14, respawn: 20 },
   { m: 'gumiho', x: -222, z: -330, r: 4, n: 1, respawn: 240 },
@@ -216,7 +216,7 @@ export const SPAWNS = [
   { m: 'shadowtiger', x: 78, z: -240, r: 30, n: 5, respawn: 24 },
   { m: 'shadowtiger', x: 0, z: -338, r: 30, n: 5, respawn: 24 },
   { m: 'shadowtiger', x: -18, z: -178, r: 24, n: 4, respawn: 24 },
-  { m: 'heukho', x: 0, z: -258, r: 3, n: 1, respawn: 300 },
+  { m: 'heukho', x: 0, z: -258, r: 3, n: 1, respawn: 600 },
 ];
 
 // ---------------------------------------------------------------- 채집지

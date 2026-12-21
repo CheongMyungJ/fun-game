@@ -2,10 +2,11 @@
 import { xpToNext, xpScale } from '../../shared/formulas.js';
 import { CLASSES } from '../../shared/classes.js';
 import { RARITY_WEIGHTS } from '../../shared/items.js';
-import { MAX_LEVEL } from '../../shared/constants.js';
+import { MAX_LEVEL, PARTY } from '../../shared/constants.js';
 import { recalc } from './player.js';
 import { addItem } from './inventory.js';
 import { questCredit } from './quests.js';
+import { nearbyParty } from './party.js';
 import { randInt } from './util.js';
 
 // 경험치 지급. 레벨이 오르면 true
@@ -65,8 +66,9 @@ function rollEquip(p, eq) {
   return { id, n: 1, r: rollRarity(eq.minRarity || 0) };
 }
 
-function rewardOne(world, p, def) {
-  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv)));
+// xpMul: 파티 가산 등 경험치 배율
+function rewardOne(world, p, def, xpMul = 1) {
+  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul));
   const gold = randInt(def.gold[0], def.gold[1]);
   const items = [];
   for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
@@ -80,17 +82,35 @@ function rewardOne(world, p, def) {
   questCredit(world, p, 'kill', def.id, 1);
 }
 
-// 몬스터 처치 보상: 최대 체력의 10% 이상 피해를 준 사람과 막타를 친 사람 모두에게
+// 직접 때리지 못한 파티원: 전리품 없이 경험치 일부와 임무 진척만. 레벨이 한참 낮으면 거의 얻지 못한다(대리 사냥 방지)
+function rewardAssist(world, p, def, xpMul) {
+  const k = def.lv - p.lv > 6 ? 0.1 : 0.5;
+  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * k * xpMul));
+  world.send(p, { t: 'loot', items: [], gold: 0, xp });
+  addXp(world, p, xp);
+  questCredit(world, p, 'kill', def.id, 1);
+}
+
+// 몬스터 처치 보상: 최대 체력의 10%(우두머리는 3%) 이상 피해를 준 사람과 막타를 친 사람 모두에게, 그리고 가까운 파티원에게
 export function rewardKill(world, m, killer) {
   const def = m.def;
+  const need = def.hp * (def.boss ? 0.03 : 0.1);
   const done = new Set();
   for (const [pid, dmg] of m.dmgBy) {
     const p = world.players.get(pid);
     if (!p || p.gone) continue;
-    if (dmg < def.hp * 0.1 && p !== killer) continue;
+    if (dmg < need && p !== killer) continue;
     if (Math.hypot(p.x - m.x, p.z - m.z) > 100) continue;
     done.add(p);
-    rewardOne(world, p, def);
   }
-  if (killer && !killer.gone && !done.has(killer)) rewardOne(world, killer, def);
+  if (killer && !killer.gone) done.add(killer);
+  const assists = new Map();
+  for (const p of done) {
+    const near = nearbyParty(world, p, m.x, m.z);
+    const mul = 1 + PARTY.xpBonus * near.length;
+    rewardOne(world, p, def, mul);
+    for (const q of near) if (!done.has(q)) assists.set(q, mul);
+  }
+  for (const [q, mul] of assists) rewardAssist(world, q, def, mul);
+  if (def.boss) world.bossDown(m, [...done]);
 }

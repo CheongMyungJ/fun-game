@@ -1,4 +1,5 @@
 // 무공(스킬)·임무(퀘스트)·생활 패널
+import { josa } from '@shared/josa.js';
 import { state, countItem } from '../state.js';
 import { net } from '../net.js';
 import { CLASSES, SKILLS } from '@shared/classes.js';
@@ -9,6 +10,7 @@ import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL, DODGE } from '@shared/constant
 import { lifeXpToNext } from '@shared/formulas.js';
 import { h, fmt, itemTile, coin, bar, tabs, confirmDialog } from './dom.js';
 import { CLASS_GLYPH } from './p_bag.js';
+import { renderDaily, dailyReady } from './p_people.js';
 
 // ------------------------------------------------------------ 무공
 export function skillsPanel() {
@@ -86,7 +88,7 @@ export function objectiveRows(q) {
 
 // ------------------------------------------------------------ 임무
 export function questsPanel(ctx) {
-  let tab = 'active';
+  let tab = dailyReady() && !Object.keys(state.quests.active || {}).some((id) => questComplete(QUEST_BY_ID[id])) ? 'daily' : 'active';
   let sel = null;
   return {
     title: '임무', seal: '任',
@@ -95,11 +97,12 @@ export function questsPanel(ctx) {
       const nAct = Object.keys(qs.active || {}).length;
       const nAvail = QUESTS.filter((q) => questAvailable(q)).length;
       return [
-        tabs([['active', '진행 중', nAct || null], ['avail', '받을 수 있는 임무', nAvail || null]], tab, (k) => { tab = k; sel = null; ctx.refresh(); }),
+        tabs([['active', '진행 중', nAct || null], ['avail', '받을 수 있는 임무', nAvail || null], ['daily', '오늘의 일', dailyReady() || null]], tab, (k) => { tab = k; sel = null; ctx.refresh(); }),
         h('span', { class: 'pn-count' }, `완료 ${(qs.done || []).length} / ${QUESTS.length}`),
       ];
     },
     render() {
+      if (tab === 'daily') return renderDaily(ctx);
       const me = state.me;
       const list = tab === 'active'
         ? QUESTS.filter((q) => q.id in (state.quests.active || {}))
@@ -131,11 +134,11 @@ export function questsPanel(ctx) {
           h('div', { class: 'q-where' }, h('span', null, '완료할 곳'), h('b', null, npcWhere(q.turnIn))),
           h('div', { class: 'q-acts' }, h('button', {
             class: 'btn small', onclick: async () => {
-              if (await confirmDialog({ title: '임무 포기', text: `「${q.name}」을(를) 포기합니다. 진행한 내용은 사라집니다.`, ok: '포기', danger: true })) {
+              if (await confirmDialog({ title: '임무 포기', text: `「${josa(q.name + '」', '을')} 포기합니다. 진행한 내용은 사라집니다.`, ok: '포기', danger: true })) {
                 net.send({ t: 'qAbandon', id: q.id });
               }
             },
-          }, '임무 포기')));
+          }, '임무 포기'), h('button', { class: 'btn small gold', onclick: () => ctx.game?.nav?.toQuest(q.id) }, complete ? '완료하러 가기' : '하러 가기')));
       } else {
         const low = me.lv < q.lv;
         detail = h('div', { class: 'q-detail scroll', 'data-scroll': 'qd' },
@@ -144,7 +147,8 @@ export function questsPanel(ctx) {
           h('p', { class: 'q-text quote' }, q.offer),
           objectiveRows(q),
           rewardRow(q),
-          h('div', { class: 'q-where' }, h('span', null, '받을 곳'), h('b', null, npcWhere(q.giver))));
+          h('div', { class: 'q-where' }, h('span', null, '받을 곳'), h('b', null, npcWhere(q.giver))),
+          low ? null : h('div', { class: 'q-acts' }, h('button', { class: 'btn small gold', onclick: () => ctx.game?.nav?.toQuest(q.id) }, '받으러 가기')));
       }
       return h('div', { class: 'two' }, left, detail);
     },

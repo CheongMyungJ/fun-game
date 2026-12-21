@@ -2,10 +2,11 @@
 import { getAction } from '../../shared/classes.js';
 import { DODGE, DUEL, DEATH } from '../../shared/constants.js';
 import { calcDamage } from '../../shared/formulas.js';
-import { walkable, TOWNS, SPAWN_POINT } from '../../shared/world.js';
+import { walkable, TOWNS } from '../../shared/world.js';
 import { angleDiff } from '../../shared/noise.js';
+import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
-import { isInvulnerable, addBuff } from './player.js';
+import { isInvulnerable, addBuff, startPoint } from './player.js';
 import { engage, killMonster, stunMonster, knockback } from './monsters.js';
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
@@ -46,12 +47,23 @@ export function projAngle(r, k, n, spreadDeg) {
 }
 
 // ---------------------------------------------------------------- 이동
+// 건물을 뚫고 지나갔는가. 클라이언트가 벽을 스치는 정도는 봐준다(안쪽으로 0.6m 줄여서 검사).
+// 이미 안에 있으면(순간이동 등) 나올 수 있게 막지 않는다
+function crossesSolid(x0, z0, x1, z1, dist) {
+  if (insideSolid(x0, z0, -0.6)) return false;
+  const n = Math.max(1, Math.ceil(dist / 0.7));
+  for (let i = 1; i <= n; i++) if (insideSolid(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, -0.6)) return true;
+  return false;
+}
+
 // 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다
 export function applyMove(world, p, x, z, r, mv) {
   const dist = Math.hypot(x - p.x, z - p.z);
   if (dist > 0.001) {
-    if (dist > p.budget + 0.6 || !walkable(x, z)) {
+    if (dist > p.budget + 0.6 || !walkable(x, z) || crossesSolid(p.x, p.z, x, z, dist)) {
       world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z) });
+      world.metrics.moveRejects++;
+      if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, name: p.name, x: r2(p.x), z: r2(p.z) });
       return false;
     }
     p.budget -= dist;
@@ -362,7 +374,7 @@ function respawnPoint(p) {
     const d = Math.hypot(p.x - t.x, p.z - t.z);
     if (d < bestD) { bestD = d; best = t; }
   }
-  if (best.id === 'beomgol') return { x: SPAWN_POINT.x, z: SPAWN_POINT.z, r: SPAWN_POINT.r };
+  if (best.id === 'beomgol') return startPoint();
   return { x: best.x, z: best.z + 2, r: Math.PI };
 }
 

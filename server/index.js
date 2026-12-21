@@ -1,60 +1,129 @@
 // 호랑이언덕 게임 서버 진입점: HTTP(API + 정적 파일) + WebSocket(/ws) + 게임 월드
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { openDb } from './db.js';
-import { createHttpHandler } from './http.js';
+import { loadConfig } from './config.js';
+import { log } from './log.js';
+import { openDb } from './db/index.js';
+import { SaveQueue } from './db/saves.js';
+import { RateLimiter } from './ratelimit.js';
+import { createMetrics } from './metrics.js';
+import { createHttpHandler, makeClientIp, banText } from './http.js';
 import { World } from './game/world.js';
 import { handleMessage } from './game/handlers.js';
 import { WS_PATH } from '../shared/protocol.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 8080;
-const DATA_DIR = process.env.DATA_DIR || path.resolve(here, '../data');
-const DIST_DIR = path.resolve(here, '../dist');
-const CHEATS = process.env.DEV_CHEATS === '1';
-
 const MSG_RATE = 60;     // 연결당 초당 허용 메시지
 const MSG_BURST = 150;
 
-const db = openDb(DATA_DIR);
-const world = new World(db, { cheats: CHEATS });
-const server = http.createServer(createHttpHandler({ db, world, distDir: DIST_DIR }));
-const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+async function main() {
+  const config = loadConfig();
+  const db = await openDb({ dataDir: config.dataDir, databaseUrl: config.databaseUrl, dbPoolMax: config.dbPoolMax, log });
+  await db.clean();
+  const metrics = createMetrics();
+  let world;
+  const saves = new SaveQueue(db, {
+    log,
+    // 저장이 거부됨 = 캐릭터가 지워졌거나 다른 서버(배포 교체)로 옮겨 갔다. 여기 남은 접속은 끊는다
+    onLost: (charId, rev) => {
+      for (const p of world.players.values()) if (p.charId === charId && p.rev === rev) { world.kick(p, '다른 곳에서 접속하여 연결이 종료되었습니다.', 'dup'); return; }
+    },
+  });
+  world = new World({ db, saves, log, metrics, cheats: config.cheats });
+  world.restore(await db.kvGet('world'));
+  metrics.world = world;
+  metrics.saves = saves;
 
-server.on('upgrade', (req, socket, head) => {
-  let pathname = '';
-  try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { /* 아래에서 거부 */ }
-  if (pathname !== WS_PATH) { socket.destroy(); return; }
-  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
-});
+  const limiter = new RateLimiter();
+  const clientIp = makeClientIp(config);
+  const server = http.createServer(createHttpHandler({ db, world, config, limiter, log, clientIp, metrics }));
+  server.requestTimeout = 20000;
+  server.headersTimeout = 15000;
+  server.keepAliveTimeout = 65000;   // 앞단 프록시(보통 60초)보다 길게
 
-wss.on('connection', (ws) => {
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-  let player = null;
-  const authTimer = setTimeout(() => { if (!player) ws.close(4000, 'auth timeout'); }, 10000);
+  // ------------------------------------------------------------ WebSocket
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  metrics.sockets = () => wss.clients.size;
+  const perIp = new Map();
+  let closing = false;
 
-  const reject = (msg) => {
-    try { ws.send(JSON.stringify({ t: 'err', msg, fatal: true })); } catch { /* 무시 */ }
-    ws.close(4003, 'auth failed');
-  };
+  server.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => socket.destroy());
+    const refuse = (status) => { socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
+    let pathname = '';
+    try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { /* 아래에서 거부 */ }
+    if (pathname !== WS_PATH) return refuse('404 Not Found');
+    if (closing) return refuse('503 Service Unavailable');
+    if (config.allowedOrigins.size && req.headers.origin && !config.allowedOrigins.has(req.headers.origin)) return refuse('403 Forbidden');
+    const ip = clientIp(req);
+    if ((perIp.get(ip) || 0) >= config.maxConnPerIp) return refuse('429 Too Many Requests');
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      perIp.set(ip, (perIp.get(ip) || 0) + 1);
+      ws.on('close', () => { const n = perIp.get(ip) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
+      wss.emit('connection', ws);
+    });
+  });
 
-  ws.on('message', (data, isBinary) => {
-    if (isBinary) return;
-    let msg;
-    try { msg = JSON.parse(data.toString()); } catch { return; }
-    if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
-    try {
+  // 같은 계정의 접속 처리는 한 번에 하나씩
+  const loginQueue = new Map();
+  function lockAccount(id, fn) {
+    const job = (loginQueue.get(id) || Promise.resolve()).then(fn);
+    const tail = job.catch(() => {});
+    loginQueue.set(id, tail);
+    tail.then(() => { if (loginQueue.get(id) === tail) loginQueue.delete(id); });
+    return job;
+  }
+  class Refuse extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+
+  async function enterWorld(ws, msg) {
+    const acc = await db.sessionAccount(msg.token);
+    if (!acc) throw new Refuse('auth', '로그인 정보가 만료되었습니다. 다시 로그인해 주세요.');
+    const ban = banText(acc);
+    if (ban) throw new Refuse('kick', ban);
+    if (config.adminUsers.has(acc.username)) acc.role = 'admin';
+    return lockAccount(acc.id, async () => {
+      const row = Number.isSafeInteger(msg.charId) ? await db.getCharacter(msg.charId) : null;
+      if (!row || row.account_id !== acc.id) throw new Refuse('char', '캐릭터를 찾을 수 없습니다.');
+      if (world.players.size >= config.maxPlayers && !world.byAccount.has(acc.id) && acc.role !== 'admin') throw new Refuse('busy', '지금 접속한 사람이 너무 많습니다. 잠시 후 다시 들어와 주세요.');
+      // 이전 접속을 끊고 그 저장이 끝난 뒤에 최신 상태를 읽는다
+      world.kickAccount(acc.id, '다른 곳에서 접속하여 연결이 종료되었습니다.', 'dup');
+      if (!await saves.flush(msg.charId)) throw new Refuse('busy', '저장이 밀려 있습니다. 잠시 후 다시 접속해 주세요.');
+      const blocks = await db.blocks(acc.id);
+      if (ws.readyState !== 1 || closing) return null;
+      const fresh = await db.claimCharacter(msg.charId, acc.id);
+      if (!fresh) throw new Refuse('char', '캐릭터를 찾을 수 없습니다.');
+      if (ws.readyState !== 1 || closing) return null;
+      metrics.logins++;
+      return world.addPlayer(ws, fresh, acc, blocks);
+    });
+  }
+
+  wss.on('connection', (ws) => {
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
+    let player = null, entering = false;
+    const authTimer = setTimeout(() => { if (!player && !entering) ws.close(4000, 'auth timeout'); }, 10000);
+
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      let msg;
+      try { msg = JSON.parse(data.toString()); } catch { return; }
+      if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
       if (!player) {
-        if (msg.t !== 'auth') return;
-        const accountId = db.sessionAccount(msg.token);
-        if (!accountId) return reject('로그인 정보가 만료되었습니다. 다시 로그인해 주세요.');
-        const row = Number.isInteger(msg.charId) ? db.getCharacter(msg.charId) : null;
-        if (!row || row.account_id !== accountId) return reject('캐릭터를 찾을 수 없습니다.');
-        clearTimeout(authTimer);
-        player = world.addPlayer(ws, row);
+        if (msg.t !== 'auth' || entering) return;
+        entering = true;
+        enterWorld(ws, msg).then((p) => {
+          clearTimeout(authTimer);
+          player = p;
+          if (p && ws.readyState !== 1) world.removePlayer(p);
+        }, (e) => {
+          clearTimeout(authTimer);
+          if (!(e instanceof Refuse)) { metrics.errors++; log.error('접속 처리 오류', { err: e }); }
+          const refuse = e instanceof Refuse ? e : new Refuse('busy', '서버가 바쁩니다. 잠시 후 다시 접속합니다.');
+          try { ws.send(JSON.stringify({ t: 'err', msg: refuse.message, fatal: true, code: refuse.code })); } catch { /* 무시 */ }
+          ws.close(4003, 'refused');
+        });
         return;
       }
       if (player.gone) return;
@@ -64,45 +133,84 @@ wss.on('connection', (ws) => {
       player.msgAt = now;
       if (player.msgTokens < 1) return;
       player.msgTokens -= 1;
-      handleMessage(world, player, msg);
-    } catch (e) {
-      console.error('[메시지 오류]', msg.t, e);
+      try { handleMessage(world, player, msg); } catch (e) { world.fail(`메시지(${msg.t.slice(0, 20)}) 처리`, e); }
+    });
+
+    ws.on('close', () => {
+      clearTimeout(authTimer);
+      if (player) world.removePlayer(player);
+    });
+    ws.on('error', () => { /* close 에서 정리 */ });
+  });
+
+  // 죽은 소켓 정리
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.isAlive) { ws.terminate(); continue; }
+      ws.isAlive = false;
+      try { ws.ping(); } catch { /* 무시 */ }
     }
-  });
+  }, 15000);
 
-  ws.on('close', () => {
-    clearTimeout(authTimer);
-    if (player) world.removePlayer(player);
-  });
-  ws.on('error', () => { /* close 에서 정리 */ });
-});
+  // ------------------------------------------------------------ 주기 작업
+  // 아무도 없으면 DB 를 건드리지 않는다(쓴 시간만큼 요금이 나오는 서버리스 Postgres 가 쉴 수 있게)
+  let busy = false;
+  const saveWorld = async () => {
+    if (!busy && !world.players.size) return;
+    busy = world.players.size > 0;
+    try { await db.kvSet('world', world.worldState()); } catch (e) { world.fail('세계 상태 저장', e); }
+  };
+  const worldTimer = setInterval(saveWorld, 300000);
+  const cleanTimer = setInterval(() => { if (world.players.size) db.clean().catch((e) => world.fail('지난 자료 정리', e)); }, 6 * 3600000);
 
-// 죽은 소켓 정리
-const heartbeat = setInterval(() => {
-  for (const ws of wss.clients) {
-    if (!ws.isAlive) { ws.terminate(); continue; }
-    ws.isAlive = false;
-    try { ws.ping(); } catch { /* 무시 */ }
+  // SQLite 파일 백업. dataDir/backups 에 날짜별로 남기고 오래된 것은 지운다
+  async function backup() {
+    const dir = path.join(config.dataDir, 'backups');
+    await fs.promises.mkdir(dir, { recursive: true });
+    const old = (await fs.promises.readdir(dir)).filter((f) => /^tigerhill-[\dT-]+\.db$/.test(f)).sort();
+    const last = old.length ? (await fs.promises.stat(path.join(dir, old[old.length - 1]))).mtimeMs : 0;
+    if (Date.now() - last < config.backupHours * 3600000) return;
+    const file = path.join(dir, `tigerhill-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.db`);
+    await db.backup(file);
+    log.info('DB 백업', { file });
+    for (const f of old.slice(0, Math.max(0, old.length + 1 - config.backupKeep))) await fs.promises.unlink(path.join(dir, f));
   }
-}, 15000);
+  const runBackup = () => backup().catch((e) => world.fail('DB 백업', e));
+  const backupTimers = db.backup && config.backupHours ? [setTimeout(runBackup, 60000), setInterval(runBackup, 3600000)] : [];
 
-world.start();
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[호랑이언덕] 서버 listening on http://localhost:${PORT}  (몬스터 ${world.monsters.size}, 채집지 ${world.nodes.size}${CHEATS ? ', 치트 켜짐' : ''})`);
-});
+  // ------------------------------------------------------------ 시작·종료
+  async function shutdown(reason, code = 0) {
+    if (closing) return;
+    closing = true;
+    log.info('종료를 시작합니다. 캐릭터를 저장합니다.', { reason, players: world.players.size });
+    setTimeout(() => { log.error('종료가 너무 오래 걸려 강제로 끝냅니다.', { pending: saves.pending }); process.exit(1); }, 20000).unref();
+    for (const t of [heartbeat, worldTimer, cleanTimer, ...backupTimers]) clearTimeout(t);
+    try {
+      world.sendAll({ t: 'sys', text: '서버를 새로 고치고 있습니다. 곧 자동으로 다시 접속합니다.', kind: 'warn' });
+      world.stop();
+      const [ok] = await Promise.all([saves.flushAll(12000), db.kvSet('world', world.worldState()).catch((e) => log.warn('세계 상태 저장 실패', { err: e }))]);
+      if (!ok) log.error('저장하지 못한 캐릭터가 있습니다.', { pending: saves.pending });
+      // 저장이 끝난 뒤에 연결을 닫는다. 클라이언트는 새 서버로 다시 접속해 저장된 상태를 이어받는다
+      for (const ws of wss.clients) { ws.removeAllListeners('close'); try { ws.close(1012, 'restart'); } catch { /* 무시 */ } }
+      await new Promise((r) => { server.close(r); server.closeIdleConnections(); setTimeout(() => { for (const ws of wss.clients) ws.terminate(); server.closeAllConnections(); }, 800); });
+      await db.close();
+      log.info('종료했습니다.');
+    } catch (e) { log.error('종료 중 오류', { err: e }); code = 1; }
+    process.exit(code);
+  }
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  // 알 수 없는 상태로 계속 돌지 않고, 저장한 뒤 끝낸다(호스팅이 다시 켠다)
+  process.on('uncaughtException', (e) => { log.error('처리되지 않은 오류', { err: e }); shutdown('uncaughtException', 1); });
+  process.on('unhandledRejection', (e) => { metrics.errors++; log.error('처리되지 않은 거부', { err: e instanceof Error ? e : new Error(String(e)) }); });
 
-let closing = false;
-function shutdown() {
-  if (closing) return;
-  closing = true;
-  console.log('[호랑이언덕] 종료 중… 캐릭터를 저장합니다.');
-  clearInterval(heartbeat);
-  world.stop();
-  for (const ws of wss.clients) { try { ws.close(1001, 'server shutdown'); } catch { /* 무시 */ } }
-  server.close(() => { db.close(); process.exit(0); });
-  setTimeout(() => { db.close(); process.exit(0); }, 1500).unref();
+  world.start();
+  server.on('error', (e) => { log.error('서버를 열 수 없습니다', { port: config.port, err: e }); process.exit(1); });
+  server.listen(config.port, config.host, () => {
+    log.info(`서버 listening on http://localhost:${config.port}`, { db: db.kind, monsters: world.monsters.size, nodes: world.nodes.size, ...(config.cheats ? { cheats: true } : {}) });
+    if (config.production && !(config.operatorName && config.operatorContact && config.hostingInfo)) log.warn('약관과 개인정보 처리방침에 빈칸이 있습니다. OPERATOR_NAME, OPERATOR_CONTACT, HOSTING_INFO 를 채워 주세요.');
+    if (config.cheats && config.production) log.warn('DEV_CHEATS 가 켜져 있습니다. 누구나 치트를 쓸 수 있으니 실제 서비스에서는 끄세요.');
+  });
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
-process.on('uncaughtException', (e) => { console.error('[처리되지 않은 오류]', e); });
-process.on('unhandledRejection', (e) => { console.error('[처리되지 않은 거부]', e); });
+
+main().catch((e) => { log.error('서버를 시작하지 못했습니다', { err: e }); process.exit(1); });

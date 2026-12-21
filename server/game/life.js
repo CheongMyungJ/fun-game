@@ -1,4 +1,5 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
+import { josa } from '../../shared/josa.js';
 import { NODE_TYPES, fishingSpotAt } from '../../shared/world.js';
 import { ITEMS, FISH_TABLE, FISHING } from '../../shared/items.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
@@ -110,7 +111,7 @@ export function handleFishReel(world, p) {
   world.sendInv(p);
   addLifeXp(world, p, 'fish', entry[2] ? FISHING.rareXp : FISHING.xp);
   questCredit(world, p, 'fish', id, 1);
-  if (entry[2]) world.sys(p, `귀한 ${ITEMS[id].name}을(를) 낚았습니다!`, 'good');
+  if (entry[2]) world.sys(p, `귀한 ${josa(ITEMS[id].name, '을')} 낚았습니다!`, 'good');
 }
 
 export function handleFishCancel(world, p) {

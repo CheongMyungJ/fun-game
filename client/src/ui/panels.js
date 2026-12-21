@@ -3,22 +3,26 @@ import '../theme.css';
 import './panels.css';
 import { state, events } from '../state.js';
 import { net } from '../net.js';
+import { CLASSES } from '@shared/classes.js';
+import { PARTY } from '@shared/constants.js';
 import { h } from './dom.js';
+import { uiIcon } from './icons.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
 import { skillsPanel, questsPanel, lifePanel } from './p_info.js';
-import { mapPanel, settingsPanel, playerPanel } from './p_misc.js';
+import { mapPanel, settingsPanel } from './p_misc.js';
+import { peoplePanel, playerPanel } from './p_people.js';
 import { npcPanel } from './p_npc.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
-  life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel,
+  life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
 };
 // 왼쪽 메뉴 레일: [패널, 도장 글자, 이름]
 const RAIL = [
   ['inventory', '囊', '가방'], ['character', '身', '캐릭터'], ['skills', '武', '무공'], ['quests', '任', '임무'],
-  ['life', '生', '생활'], ['map', '圖', '지도'], ['settings', '設', '설정'],
+  ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['settings', '設', '설정'],
 ];
-const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings'];
+const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'blocks', 'boss'];
 const PASS_EVENTS = ['craftOk', 'enh', 'market'];
 
 let root = null;
@@ -37,7 +41,8 @@ export function initPanels({ game: g }) {
   for (const ev of PASS_EVENTS) events.on(ev, (msg) => { if (cur?.panel.onEvent) { cur.panel.onEvent(ev, msg); scheduleRefresh(); } });
   events.on('sys', (msg) => { if (cur && msg?.text) notice(msg.text, msg.kind); });
   events.on('duel', onDuel);
-  events.on('disconnect', () => { closePanels(); hideDuelPopup(); });
+  events.on('party', onParty);
+  events.on('disconnect', () => { closePanels(); hideAsk(); });
 }
 
 export function isPanelOpen() { return !!cur; }
@@ -79,10 +84,12 @@ export function openPanel(name, arg) {
         h('span', { class: 'pn-seal' }, panel.seal || '虎'),
         h('h2', null, panel.title || ''),
         headEl,
-        h('button', { class: 'pn-close', 'aria-label': '닫기', onclick: closePanels }, '✕')),
+        h('button', { class: 'pn-close', 'aria-label': '닫기', html: uiIcon('close'), onclick: closePanels })),
       bodyEl, noticeEl),
     h('i', { class: 'pn-corner tl' }), h('i', { class: 'pn-corner tr' }), h('i', { class: 'pn-corner bl' }), h('i', { class: 'pn-corner br' }));
-  const backdrop = h('div', { class: 'pn-backdrop', onclick: closePanels });
+  // 창을 연 그 손짓이 곧바로 바깥 누르기로 이어지지 않게 한다
+  const openedAt = performance.now();
+  const backdrop = h('div', { class: 'pn-backdrop', onclick: () => { if (performance.now() - openedAt > 350) closePanels(); } });
   root.prepend(backdrop, sheet);
   root.classList.remove('hidden');
   root.classList.add('open');
@@ -127,32 +134,46 @@ function notice(text, kind) {
   noticeTimer = setTimeout(() => el.classList.add('hidden'), 2600);
 }
 
-// ------------------------------------------------------------ 결투 신청 알림
-let duelPop = null;
-let duelTimer = null;
-const DUEL_WAIT = 15;
+// ------------------------------------------------------------ 결투 신청·파티 초대 알림
+let ask = null;          // { el, timer, kind, from }
 
-function hideDuelPopup() {
-  clearTimeout(duelTimer); duelTimer = null;
-  if (duelPop) { duelPop.remove(); duelPop = null; }
+function hideAsk() {
+  if (!ask) return;
+  clearTimeout(ask.timer);
+  ask.el.remove(); ask = null;
   if (root && !root.children.length) root.classList.add('hidden');
+}
+function showAsk({ kind, seal, name, text, hint, sec, answer }) {
+  if (ask) { answer(false); return; }     // 이미 다른 신청을 보고 있음
+  const reply = (ok) => { hideAsk(); answer(ok); if (ok) closePanels(); };
+  const el = h('div', { class: 'duel-pop ' + kind },
+    h('div', { class: 'duel-seal' }, seal),
+    h('div', { class: 'duel-text' }, h('b', null, name || '누군가'), text, h('small', null, hint)),
+    h('div', { class: 'duel-btns' },
+      h('button', { class: 'btn small', onclick: () => reply(false) }, '거절'),
+      h('button', { class: 'btn small primary', onclick: () => reply(true) }, '수락')),
+    h('i', { class: 'duel-timer', style: { 'animation-duration': sec + 's' } }));
+  root.appendChild(el);
+  root.classList.remove('hidden');
+  ask = { el, kind, timer: setTimeout(() => reply(false), sec * 1000) };
 }
 
 function onDuel(msg) {
   if (!msg || !root) return;
-  if (msg.s !== 'req') { if (msg.s === 'start' || msg.s === 'end') hideDuelPopup(); return; }
-  if (duelPop) { net.send({ t: 'duelAns', id: msg.id, ok: false }); return; }   // 이미 다른 신청을 보고 있음
-  const answer = (ok) => { net.send({ t: 'duelAns', id: msg.id, ok }); hideDuelPopup(); if (ok) closePanels(); };
-  duelPop = h('div', { class: 'duel-pop' },
-    h('div', { class: 'duel-seal' }, '決'),
-    h('div', { class: 'duel-text' }, h('b', null, msg.n || '누군가'), ' 님이 결투를 신청했습니다.', h('small', null, '결투에서는 죽지 않으며, 끝나면 체력이 회복됩니다.')),
-    h('div', { class: 'duel-btns' },
-      h('button', { class: 'btn small', onclick: () => answer(false) }, '거절'),
-      h('button', { class: 'btn small primary', onclick: () => answer(true) }, '수락')),
-    h('i', { class: 'duel-timer', style: { 'animation-duration': DUEL_WAIT + 's' } }));
-  root.appendChild(duelPop);
-  root.classList.remove('hidden');
-  duelTimer = setTimeout(() => answer(false), DUEL_WAIT * 1000);
+  if (msg.s !== 'req') { if ((msg.s === 'start' || msg.s === 'end') && ask?.kind === 'duel') hideAsk(); return; }
+  showAsk({
+    kind: 'duel', seal: '決', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 끝나면 체력이 회복됩니다.', sec: 15,
+    answer: (ok) => net.send({ t: 'duelAns', id: msg.id, ok }),
+  });
+}
+function onParty(msg) {
+  if (!root) return;
+  if (msg.s === 'set' && ask?.kind === 'party') hideAsk();
+  if (msg.s !== 'req') return;
+  showAsk({
+    kind: 'party', seal: '伴', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 파티에 초대했습니다.', hint: '가까이에서 함께 사냥하면 경험치와 임무 진행을 나눕니다.', sec: PARTY.inviteSec - 1,
+    answer: (ok) => net.send({ t: 'partyAns', id: msg.id, ok }),
+  });
 }
 
 // 개발용: 현재 상태 확인

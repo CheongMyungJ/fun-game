@@ -88,6 +88,18 @@ function addCollider(c, reach) {
   }
 }
 
+// 건물 벽이 pad 안쪽에 있는가 (길찾기에서 꼼꼼히 따질 곳을 고르는 용도)
+export function nearWall(x, z, pad) {
+  const list = colliders.get(ckey(Math.floor(x / CGRID), Math.floor(z / CGRID)));
+  if (!list) return false;
+  for (const c of list) {
+    if (c.r !== undefined) continue;
+    const dx = x - c.x, dz = z - c.z;
+    if (Math.abs(dx * c.cos - dz * c.sin) < c.hw + pad && Math.abs(dx * c.sin + dz * c.cos) < c.hd + pad) return true;
+  }
+  return false;
+}
+
 // (x,z) 가 건물 안이면 그 건물의 대략적인 높이, 아니면 0 (카메라 가림 판정용)
 export function buildingHeightAt(x, z) {
   const list = colliders.get(ckey(Math.floor(x / CGRID), Math.floor(z / CGRID)));

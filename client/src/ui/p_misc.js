@@ -1,17 +1,20 @@
-// 지도·설정·다른 플레이어 패널
-import { state, saveSettings } from '../state.js';
-import { net } from '../net.js';
-import { TOWNS, ZONES, NPCS, LAKE, areaAt } from '@shared/world.js';
+// 지도·설정 패널
+import { state, saveSettings, serverNow } from '../state.js';
+import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, WORLD, areaAt } from '@shared/world.js';
+import { MONSTERS } from '@shared/monsters.js';
+import { QUEST_BY_ID } from '@shared/quests.js';
 import { CLASSES } from '@shared/classes.js';
-import { DUEL } from '@shared/constants.js';
 import { h, confirmDialog } from './dom.js';
+import { questGoal } from '../nav.js';
+import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
+import { VERSION, canInstall, install, isStandalone, isIos } from '../version.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
-import { CLASS_GLYPH } from './p_bag.js';
 
 // ------------------------------------------------------------ 지도
 export function mapPanel(ctx) {
   let focus = null;
-  let arrow = null, hereEl = null;
+  let arrow = null, hereEl = null, route = null, mates = null;
+  const bossRows = [];
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   canvas.className = 'map-canvas';
@@ -30,7 +33,25 @@ export function mapPanel(ctx) {
     place(arrow, p.x, p.z);
     arrow.style.transform = `translate(-50%, -50%) rotate(${Math.PI - (p.r || 0)}rad)`;
     if (hereEl) hereEl.textContent = areaAt(p.x, p.z).name;
+    // 가는 길, 파티원
+    const nav = ctx.game?.nav;
+    const pts = nav?.goal && nav.path ? [[p.x, p.z], ...nav.path.slice(nav.i)] : [];
+    route.setAttribute('points', pts.map(([x, z]) => worldToMap(x, z, 100).map((v) => v.toFixed(2)).join(',')).join(' '));
+    mates.replaceChildren(...(state.party?.m || []).filter((m) => m.on && m.id !== state.me?.id).map((m) => place(h('span', { class: 'map-mate' }, m.n), m.x, m.z)));
+    // 우두머리가 다시 나타나는 때
+    for (const [id, el] of bossRows) {
+      const b = state.bosses[id], left = b && !b.up ? Math.max(0, Math.ceil((b.at - serverNow()) / 1000)) : 0;
+      el.textContent = !b ? '' : b.up || !left ? '지금 나타나 있음' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} 뒤`;
+      el.className = 'chip ' + (b?.up ? 'ok' : '');
+    }
   }
+  // 지도의 빈 곳을 누르면 그리로 걸어간다
+  function tapMap(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * WORLD.size - WORLD.half, z = ((e.clientY - r.top) / r.height) * WORLD.size - WORLD.half;
+    ctx.game?.nav?.toPoint(x, z, areaAt(x, z).name);
+  }
+  const goBtn = (x, z, label) => h('span', { class: 'btn small gold map-go', role: 'button', onclick: (e) => { e.stopPropagation(); ctx.game?.nav?.toPoint(x, z, label); } }, '이동');
 
   return {
     title: '지도', seal: '圖', tickMs: 200,
@@ -48,20 +69,37 @@ export function mapPanel(ctx) {
       for (const t of TOWNS) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
+      // 하고 있는 임무의 다음 갈 곳
+      for (const id of Object.keys(state.quests.active || {})) {
+        const g = questGoal(id);
+        if (g) marks.push(place(h('button', { class: 'map-quest', title: QUEST_BY_ID[id].name, onclick: () => ctx.game?.nav?.toQuest(id) }, '!'), g.x, g.z));
+      }
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'map-route');
+      route = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      svg.appendChild(route);
+      mates = h('div', { class: 'map-mates' });
+      canvas.onclick = tapMap;
       arrow = h('div', { class: 'map-me' });
       hereEl = h('b');
-      const map = h('div', { class: 'map-box' }, h('div', { class: 'map-inner' }, canvas, marks, arrow));
+      const map = h('div', { class: 'map-box' }, h('div', { class: 'map-inner' }, canvas, svg, marks, mates, arrow));
 
+      bossRows.length = 0;
+      const bosses = SPAWNS.filter((s) => MONSTERS[s.m].boss).map((s) => {
+        const el = h('span'); bossRows.push([s.m, el]);
+        return h('div', { class: 'map-row' }, h('b', null, MONSTERS[s.m].name, h('small', null, ` Lv.${MONSTERS[s.m].lv}`)), el, goBtn(s.x, s.z + 16, MONSTERS[s.m].name));
+      });
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
         h('h4', null, '마을'),
         TOWNS.map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
-          h('b', null, t.name), h('small', null, t.desc),
+          h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,
           focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
         h('h4', null, '사냥터'),
         ZONES.map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, `Lv.${z.lv[0]}~${z.lv[1]}`))),
-        h('p', { class: 'map-tip' }, '초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));
+          h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, `Lv.${z.lv[0]}~${z.lv[1]}`), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
+        h('h4', null, '우두머리'), bosses,
+        h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));
       return h('div', { class: 'map' }, map, legend);
     },
     afterRender: updateArrow,
@@ -104,8 +142,11 @@ export function settingsPanel(ctx) {
       return h('div', { class: 'set scroll', 'data-scroll': 'set' },
         h('h4', null, '화면'),
         row('그래픽 품질', '기기가 뜨거워지거나 끊기면 낮춰 보세요.', seg(QUALITY, s.quality, (q) => { saveSettings({ quality: q }); ctx.game?.setQuality?.(q); })),
+        row('부드러움', '60은 더 부드럽고, 30은 배터리를 아낍니다.', seg([[30, '30'], [60, '60']], s.fps === 30 ? 30 : 60, (v) => saveSettings({ fps: v }))),
         row('그림자', null, toggle(s.shadows, (v) => { saveSettings({ shadows: v }); ctx.game?.setQuality?.(state.settings.quality); })),   // 품질을 다시 적용하면 그림자 설정도 함께 반영된다
         row('이름표 표시', '다른 사람과 몬스터의 이름을 머리 위에 보여 줍니다.', toggle(s.showNames, (v) => saveSettings({ showNames: v }))),
+        !isStandalone() && canInstall() ? row('앱으로 설치', '홈 화면에서 바로, 주소창 없이 열립니다.', h('button', { class: 'btn small gold', onclick: async () => { await install(); ctx.refresh(); } }, '설치')) : null,
+        !isStandalone() && isIos() ? row('전체 화면으로 하려면', '브라우저의 공유 단추 → 「홈 화면에 추가」로 연 뒤 접속하세요.', null) : null,
         canFullscreen() ? row('전체 화면', null, toggle(isFullscreen(), toggleFullscreen)) : null,
         h('h4', null, '조작'),
         row('카메라 감도', '화면을 끌어 시점을 돌리는 빠르기', seg(SENS, nearest, (v) => saveSettings({ camSens: v }))),
@@ -118,28 +159,11 @@ export function settingsPanel(ctx) {
             class: 'btn small', onclick: async () => {
               if (await confirmDialog({ title: '로그아웃', text: '캐릭터를 저장하고 처음 화면으로 돌아갑니다.', ok: '로그아웃' })) { ctx.close(); ctx.game?.logout?.(); }
             },
-          }, '로그아웃')));
-    },
-  };
-}
-
-// ------------------------------------------------------------ 다른 플레이어
-export function playerPanel(ctx, target) {
-  if (!target) return null;
-  const cls = CLASSES[target.classId] || { name: '', color: '#888', role: '' };
-  return {
-    title: '만난 사람', seal: '客', small: true,
-    render() {
-      return h('div', { class: 'ply' },
-        h('div', { class: 'ch-id' },
-          h('div', { class: 'ch-badge', style: { '--cc': cls.color } }, CLASS_GLYPH[target.classId] || '人'),
-          h('div', { class: 'ch-idtext' }, h('b', null, target.name), h('small', null, `Lv.${target.lv} ${cls.name}`))),
-        h('p', { class: 'muted' }, `결투는 서로 동의해야 시작됩니다. 결투 중에는 죽지 않고, 체력이 1이 되면 승부가 납니다. ${DUEL.leash}m 넘게 멀어지면 끝납니다.`),
-        h('div', { class: 'id-acts' },
-          h('button', { class: 'btn', onclick: ctx.close }, '닫기'),
-          h('button', {
-            class: 'btn primary', disabled: !!state.duel, onclick: () => { net.send({ t: 'duelReq', id: target.id }); ctx.close(); },
-          }, '결투 신청')));
+          }, '로그아웃')),
+        row('비밀번호', null, h('button', { class: 'btn small', onclick: () => changePassword(ctx.notice) }, '바꾸기')),
+        row('복구 코드', '비밀번호를 잊었을 때 계정을 되찾는 열쇠입니다.', h('button', { class: 'btn small', onclick: reissueRecovery }, '다시 받기')),
+        row('회원 탈퇴', '계정과 캐릭터를 모두 지웁니다.', h('button', { class: 'btn small', onclick: () => deleteAccount(() => ctx.game?.logout?.('탈퇴했습니다. 그동안 함께해 주셔서 고맙습니다.')) }, '탈퇴')),
+        h('div', { class: 'set-foot' }, legalLinks(), h('small', null, `판 ${VERSION}`)));
     },
   };
 }

@@ -1,12 +1,16 @@
-// 진입점: 월드 준비 → 로그인/캐릭터 선택 → 접속 → 플레이 → (끊기면) 다시 로그인 화면
+// 진입점: 월드 준비 → 로그인/캐릭터 선택 → 접속 → 플레이 → (끝나면) 다시 처음 화면
 import './theme.css';
 import './ui/hud.css';
 import './ui/panels.css';
 import { Game } from './game.js';
 import { net } from './net.js';
-import { state } from './state.js';
+import { state, setToken } from './state.js';
 import { runAuthFlow, showAuthMessage } from './ui/auth.js';
 import { startClassPreviews, stopClassPreviews } from './ui/classpreview.js';
+import { showOverlay } from './ui/overlay.js';
+import { uiIcon } from './ui/icons.js';
+import { watchErrors, reportError } from './report.js';
+import { registerWorker, updateIfNew, takeResume, markResume } from './version.js';
 
 const loading = document.getElementById('loading');
 const loadingText = document.getElementById('loading-text');
@@ -36,44 +40,80 @@ let wakeLock = null;
 async function keepAwake() {
   try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch { /* 무시 */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.me) keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (!state.me) return;
+  if (document.visibilityState === 'visible') keepAwake(); else markResume(state.charId);
+});
 
 // 브라우저 기본 동작 막기 (확대, 길게 눌러 메뉴 등)
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); });
 
+function webglWorks() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch { return false; }
+}
+
 async function main() {
-  const game = new Game(document.getElementById('game-canvas'), document.getElementById('ui'));
-  window.__game = game; game.net = net; game.state = state;
+  document.querySelector('#rotate .ph').innerHTML = uiIcon('phone');
+  watchErrors();
+  registerWorker();
+  if (!webglWorks()) {
+    hideLoading();
+    showOverlay({ title: '이 기기에서는 게임을 그릴 수 없습니다', text: '브라우저를 최신판으로 올리거나 다른 브라우저(크롬, 사파리, 삼성 인터넷)로 열어 주세요. 설정에서 하드웨어 가속이 꺼져 있다면 켜 주세요.' });
+    return;
+  }
   showLoading('세계를 그리는 중…', 0);
-  let initError = null;
-  const init = game.init((p) => { loadingBar.style.width = Math.round(p * 100) + '%'; }).catch((e) => { initError = e; console.error(e); });
-  await init;
-  if (initError) { showLoading('게임을 불러오지 못했습니다. 새로고침해 주세요.'); return; }
-  hideLoading();
+  let game;
+  try {
+    game = new Game(document.getElementById('game-canvas'), document.getElementById('ui'));
+    window.__game = game; game.net = net; game.state = state;
+    await game.init((p) => { loadingBar.style.width = Math.round(p * 100) + '%'; });
+  } catch (e) {
+    console.error(e);
+    reportError(e.message, e.stack, 'init');
+    hideLoading();
+    showOverlay({ title: '게임을 불러오지 못했습니다', text: '다른 앱을 닫고 다시 시도해 주세요.', buttons: [['다시 읽기', () => location.reload(), 'primary']] });
+    return;
+  }
   document.body.classList.add('has-world');
   game.startTitle();
 
   let notice = '';
+  let resumeId = takeResume();
+  if (resumeId === null) hideLoading();
   for (;;) {
-    const auth = runAuthFlow();
-    startClassPreviews();
-    if (notice) showAuthMessage(notice);
-    const { charId } = await auth;
-    stopClassPreviews();
-    tryFullscreen();
-    showLoading('접속 중…', 1);
+    let charId = resumeId;
+    const resumed = charId !== null;
+    resumeId = null;
+    if (!resumed) {
+      if (await updateIfNew()) return;
+      const auth = runAuthFlow();
+      startClassPreviews();
+      if (notice) showAuthMessage(notice);
+      charId = (await auth).charId;
+      stopClassPreviews();
+      tryFullscreen();
+    }
+    state.charId = charId;
+    showLoading(resumed ? '이어서 접속하는 중…' : '접속 중…', 1);
     try {
       await net.connect(state.token, charId);
     } catch (e) {
-      notice = e.message || '접속에 실패했습니다.';
+      if (e.code === 'auth') setToken(null);
+      notice = resumed ? '' : e.message || '접속에 실패했습니다.';
       hideLoading();
       continue;
     }
     hideLoading();
     keepAwake();
+    markResume(charId);
     notice = await game.play();
+    markResume(null);
   }
 }
 

@@ -18,7 +18,7 @@ const KEYS = [
   { t: 0.5, top: '#2f86ea', hor: '#c4e8ff', sun: '#fff3e0', sunI: 1.9, hemi: 1.55, hemiSky: '#e4ecff', hemiGnd: '#a69a92', cl: '#ffffff', cs: '#b2c9f2' },
   { t: 0.66, top: '#3a8ae2', hor: '#d2e8f6', sun: '#fff0d8', sunI: 1.75, hemi: 1.45, hemiSky: '#e8eeff', hemiGnd: '#a69a92', cl: '#fffaf0', cs: '#b9c8e8' },
   { t: 0.74, top: '#5566b8', hor: '#ffa06c', sun: '#ff9c62', sunI: 1.3, hemi: 1.15, hemiSky: '#ffc9b4', hemiGnd: '#7a6068', cl: '#ffd2a6', cs: '#a877a4' },
-  { t: 0.8, top: '#222c66', hor: '#7a548a', sun: '#a2b0ff', sunI: 0.8, hemi: 1.0, hemiSky: '#a8a8e8', hemiGnd: '#423e60', cl: '#6a62a4', cs: '#2e2c62' },
+  { t: 0.8, top: '#222c66', hor: '#5c4a84', sun: '#a2b0ff', sunI: 0.8, hemi: 1.0, hemiSky: '#a8a8e8', hemiGnd: '#423e60', cl: '#6a62a4', cs: '#2e2c62' },
   { t: 1.0, top: '#0d1433', hor: '#27356a', sun: '#9ab0ff', sunI: 0.8, hemi: 1.0, hemiSky: '#9fb2f0', hemiGnd: '#3d4468', cl: '#2e3c72', cs: '#182248' },
 ];
 for (const k of KEYS) for (const f of ['top', 'hor', 'sun', 'hemiSky', 'hemiGnd', 'cl', 'cs']) k[f] = new THREE.Color(k[f]);
@@ -183,7 +183,9 @@ export class World3D {
     u.uHor.value.copy(a.hor).lerp(b.hor, k);
     u.uCloudLit.value.copy(a.cl).lerp(b.cl, k);
     u.uCloudShade.value.copy(a.cs).lerp(b.cs, k);
-    this.scene.fog.color.copy(u.uHor.value);
+    // 밤에는 안개를 먼 산 빛으로 눌러, 멀리 있는 숲이 하늘보다 밝게 뜨지 않게 한다
+    const dusk = 1 - Math.min(1, Math.max(0, Math.min(day - 0.22, 0.8 - day) / 0.05));
+    this.scene.fog.color.copy(u.uHor.value).lerp(u.uTop.value, 0.42 * dusk);
     this.sun.color.copy(a.sun).lerp(b.sun, k);
     this.sun.intensity = a.sunI + (b.sunI - a.sunI) * k;
     this.hemi.intensity = a.hemi + (b.hemi - a.hemi) * k;

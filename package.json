@@ -1,6 +1,6 @@
 {
   "name": "tiger-hill",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "호랑이언덕 - 한국풍 판타지 모바일 웹 MMORPG",
@@ -9,12 +9,15 @@
     "dev:client": "vite --config client/vite.config.js",
     "build": "vite build --config client/vite.config.js",
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning tools/bot.js"
+    "test": "node test/run.js",
+    "test:load": "node --disable-warning=ExperimentalWarning test/load.js",
+    "admin": "node --disable-warning=ExperimentalWarning tools/admin.js"
   },
   "engines": {
     "node": ">=22.5"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "ws": "^8.18.0"
   },
   "devDependencies": {

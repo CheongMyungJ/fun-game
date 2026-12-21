@@ -204,6 +204,30 @@ const NPC_LOOK = {
     stance: { armL: [-0.1, 0, 0.15], foreL: [-1.3, 0, 0], armR: [0.02, 0, -0.1], foreR: [-0.25, 0, 0] },
     gait: { leg: 0.4, knee: 0.7, f1: 9 },
   },
+  // 아래 둘은 이름 없이 마을을 오가는 주민
+  farmer: {
+    spec: {
+      build: 'm', skin: '#e2ab7e', hair: '#2e2420', eye: '#4a3020', hairStyle: 'short', bangs: 'm',
+      coat: '#f0e8d4', coat2: '#dcd2b8', coatLen: 0.3, coatFlare: 0.24, trim: '#c8bc9c', sash: '#6a7a4a', sashTails: 0,
+      pants: '#d8ceb2', legWrap: '#ece6d6', boots: '#c8a45a', sleeve: 'narrow', bracer: '#dcd2b8', hat: 'headband', hatColor: '#f4efe2',
+      extras(B) {
+        // 지게와 땔나무
+        for (const sx of [1, -1]) B.beam([sx * 0.13, 0.26, -0.13], [sx * 0.17, -0.42, -0.17], 0.026, 0.026, '#8a5f38', { bone: 'chest' });
+        for (const y of [0.16, -0.08, -0.3]) B.box(0.3, 0.022, 0.022, '#7a5230', { bone: 'chest', pos: [0, y, -0.15] });
+        for (let i = 0; i < 9; i++) B.cyl(0.03, 0.03, 0.5, 6, i % 3 ? '#a87a4c' : '#8f6238', { bone: 'chest', pos: [0, -0.12 + Math.floor(i / 3) * 0.062, -0.21 - (i % 3) * 0.062], rot: [0, 0, Math.PI / 2] });
+      },
+    },
+    stance: { spine: [0.16, 0, 0], head: [-0.12, 0, 0], armL: [-0.3, 0, 0.1], foreL: [-1.6, -0.4, 0], armR: [-0.3, 0, -0.1], foreR: [-1.6, 0.4, 0] },
+  },
+  lady: {
+    spec: {
+      build: 'f', hair: '#241c20', eye: '#4a3a5a', hairStyle: 'bun', bangs: 'part', sideLock: -30,
+      skirt: '#e8906a', skirtFlare: 0.34, skirtLen: 1.0, coat: '#dff0d2', coat2: '#dff0d2', trim: '#ffffff', ribbon: '#8a4a9a', hem: '#d0744e',
+      sleeve: 'narrow', bracer: '#dff0d2', bracerTrim: '#ffffff', boots: '#f6f3ea',
+    },
+    stance: { armL: [-0.15, 0, 0.2], foreL: [-1.15, -0.95, 0], armR: [-0.15, 0, -0.2], foreR: [-1.15, 0.95, 0] },
+    gait: { leg: 0.38, knee: 0.66, f1: 9 },
+  },
   fisher: {
     spec: {
       build: 'm', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairStyle: 'short', bangs: 'none', beard: '#dcdce0', brow: '#dcdce0',

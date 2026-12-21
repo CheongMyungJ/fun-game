@@ -1,0 +1,46 @@
+// 새 판이 배포됐는지 확인하고, 앱을 새로 읽는다. (판 번호는 빌드할 때 정해진다)
+import { state } from './state.js';
+
+export const VERSION = __APP_VERSION__;
+const RESUME = 'tigerhill.resume', TRIED = 'tigerhill.updatedTo';
+const get = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+const set = (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* 무시 */ } };
+
+// 놀던 중 화면이 새로 읽혀도(기기가 메모리를 비우거나 새 판이 나왔을 때) 바로 이어서 들어가기 위한 표시
+export function markResume(charId) { set(RESUME, charId == null ? null : JSON.stringify({ charId, at: Date.now() })); }
+export function takeResume() {
+  let r = null;
+  try { r = JSON.parse(get(RESUME) || 'null'); } catch { /* 무시 */ }
+  markResume(null);
+  return r && state.token && Date.now() - r.at < 20 * 60000 ? r.charId : null;
+}
+
+async function latest() {
+  if (VERSION === 'dev') return null;
+  try {
+    const r = await fetch('version.json', { cache: 'no-store' });
+    return r.ok ? (await r.json()).version || null : null;
+  } catch { return null; }
+}
+// 새 판이 있으면 새로 읽는다(true). 같은 판을 두고 되풀이하지 않게 한 번만 시도한다
+export async function updateIfNew(charId = null) {
+  const v = await latest();
+  if (!v || v === VERSION || get(TRIED) === v) return false;
+  set(TRIED, v);
+  if (charId != null) markResume(charId);
+  location.reload();
+  return true;
+}
+
+export function registerWorker() {
+  if (VERSION === 'dev' || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+
+// ------------------------------------------------------------ 앱으로 설치
+let prompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
+export const isStandalone = () => !!(window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone);
+export const canInstall = () => !!prompt;
+export async function install() { const p = prompt; prompt = null; try { await p?.prompt(); } catch { /* 무시 */ } }
+export const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

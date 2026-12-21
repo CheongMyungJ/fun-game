@@ -5,11 +5,13 @@ import { ITEMS } from '../../shared/items.js';
 import { NPC_RANGE } from '../../shared/constants.js';
 import { countItem, removeItem, canAddAll } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
+import { dailyCredit } from './daily.js';
 
 const MAX_ACTIVE = 8;
+const questOf = (id) => (typeof id === 'string' && Object.hasOwn(QUEST_BY_ID, id) ? QUEST_BY_ID[id] : null);
 
 export function nearNpc(world, p, npcId) {
-  const npc = typeof npcId === 'string' ? NPC_BY_ID[npcId] : null;
+  const npc = typeof npcId === 'string' && Object.hasOwn(NPC_BY_ID, npcId) ? NPC_BY_ID[npcId] : null;
   if (!npc) return null;
   if (p.dead) return null;
   if (Math.hypot(p.x - npc.x, p.z - npc.z) > NPC_RANGE) { world.sys(p, `${npc.name}에게 더 가까이 가세요.`, 'warn'); return null; }
@@ -28,6 +30,7 @@ function matches(o, type, key) {
 
 // 진행 중인 퀘스트의 목표에 n 만큼 진척
 export function questCredit(world, p, type, key, n = 1) {
+  dailyCredit(world, p, type, key, n);
   let changed = false;
   for (const [id, prog] of Object.entries(p.q.active)) {
     const def = QUEST_BY_ID[id];
@@ -57,7 +60,7 @@ export function refreshCollect(world, p) {
 }
 
 export function handleQAccept(world, p, msg) {
-  const def = QUEST_BY_ID[msg.id];
+  const def = questOf(msg.id);
   if (!def) return;
   if (!nearNpc(world, p, def.giver)) return;
   if (p.q.active[def.id] || p.q.done.includes(def.id)) return;
@@ -70,7 +73,7 @@ export function handleQAccept(world, p, msg) {
 }
 
 export function handleQTurnIn(world, p, msg) {
-  const def = QUEST_BY_ID[msg.id];
+  const def = questOf(msg.id);
   if (!def) return;
   const prog = p.q.active[def.id];
   if (!prog) return;
@@ -101,7 +104,7 @@ export function handleQTurnIn(world, p, msg) {
 }
 
 export function handleQAbandon(world, p, msg) {
-  if (typeof msg.id !== 'string' || !p.q.active[msg.id]) return;
+  if (typeof msg.id !== 'string' || !Object.hasOwn(p.q.active, msg.id)) return;
   delete p.q.active[msg.id];
   world.sendQuests(p);
 }

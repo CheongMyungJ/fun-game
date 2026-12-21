@@ -1,0 +1,170 @@
+// '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { josa } from '../../shared/josa.js';
+import { ITEMS } from '../../shared/items.js';
+import { walkable } from '../../shared/world.js';
+import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
+import { recalc } from './player.js';
+import { killMonster } from './monsters.js';
+import { giveItems } from './rewards.js';
+import { isNum, clamp, r2 } from './util.js';
+
+const DAY = 86400000;
+const FOREVER = 100 * 365 * DAY;
+
+// 처리했으면 true. 관리자도 치트도 아니면 false 를 돌려 평범한 채팅으로 보낸다
+export function command(world, p, text) {
+  const [cmd, ...a] = text.slice(1).split(/\s+/);
+  if (p.role === 'admin' && ADMIN[cmd]) {
+    Promise.resolve(ADMIN[cmd](world, p, a, text.slice(cmd.length + 1).trim()))
+      .catch((e) => { world.fail('관리자 명령', e); world.sys(p, '명령을 처리하지 못했습니다.', 'warn'); });
+    return true;
+  }
+  if (world.cheats) { cheat(world, p, cmd, a); return true; }
+  if (p.role === 'admin') { world.sys(p, '없는 명령입니다. /도움 을 입력해 보세요.', 'warn'); return true; }
+  return false;
+}
+
+// 이름 → { accountId, name, p(접속 중이면) }
+async function target(world, name) {
+  if (!name) return null;
+  const p = world.byName.get(name.toLowerCase());
+  if (p) return { accountId: p.accountId, name: p.name, p };
+  const c = await world.db.findCharacter(name);
+  return c ? { accountId: c.account_id, name: c.name, p: world.byAccount.get(c.account_id) || null } : null;
+}
+
+const ADMIN = {
+  도움: (world, p) => world.sys(p, '/공지 내용 · /접속 · /추방 이름 [사유] · /정지 이름 일수(0=영구) [사유] · /해제 이름 · /채금 이름 분(0=해제) · /신고 · /처리 번호 · /가기 이름'),
+  공지: (world, p, a, rest) => {
+    if (!rest) return world.sys(p, '/공지 내용', 'warn');
+    world.sendAll({ t: 'notice', text: rest.slice(0, 200) });
+    return world.db.audit(p.name, '공지', '', rest.slice(0, 200));
+  },
+  접속: (world, p) => {
+    const names = [...world.players.values()].slice(0, 40).map((q) => `${q.name}(${q.lv})`).join(', ');
+    world.sys(p, `접속 ${world.players.size}명: ${names}`);
+  },
+  추방: async (world, p, [name, ...why]) => {
+    const t = await target(world, name);
+    if (!t?.p) return world.sys(p, '접속해 있지 않은 사람입니다.', 'warn');
+    const reason = why.join(' ').slice(0, 100);
+    world.kick(t.p, `운영자가 접속을 끊었습니다.${reason ? ' 사유: ' + reason : ''}`);
+    await world.db.audit(p.name, '추방', t.name, reason);
+    world.sys(p, `${t.name}님을 추방했습니다.`, 'good');
+  },
+  정지: async (world, p, [name, days, ...why]) => {
+    const t = await target(world, name), n = Number(days);
+    if (!t || !Number.isFinite(n) || n < 0) return world.sys(p, '/정지 이름 일수(0=영구) [사유]', 'warn');
+    if (t.accountId === p.accountId) return world.sys(p, '자신은 정지할 수 없습니다.', 'warn');
+    const reason = why.join(' ').slice(0, 100);
+    const until = Date.now() + (n === 0 ? FOREVER : n * DAY);
+    await world.db.setBan(t.accountId, until, reason);
+    await world.db.deleteSessions(t.accountId);
+    world.kickAccount(t.accountId, `이용이 정지되었습니다.${reason ? ' 사유: ' + reason : ''}`);
+    await world.db.audit(p.name, '정지', t.name, `${n === 0 ? '영구' : n + '일'} ${reason}`);
+    world.sys(p, `${t.name}님을 ${n === 0 ? '영구' : n + '일'} 정지했습니다.`, 'good');
+  },
+  해제: async (world, p, [name]) => {
+    const t = await target(world, name);
+    if (!t) return world.sys(p, '없는 이름입니다.', 'warn');
+    await world.db.setBan(t.accountId, 0, '');
+    await world.db.audit(p.name, '정지 해제', t.name);
+    world.sys(p, `${t.name}님의 정지를 풀었습니다.`, 'good');
+  },
+  채금: async (world, p, [name, min]) => {
+    const t = await target(world, name), n = Number(min);
+    if (!t || !Number.isFinite(n) || n < 0) return world.sys(p, '/채금 이름 분(0=해제)', 'warn');
+    const until = n > 0 ? Date.now() + Math.min(n, 525600) * 60000 : 0;
+    await world.db.setMute(t.accountId, until);
+    if (t.p) { t.p.mutedUntil = until; world.sys(t.p, n > 0 ? `운영자가 ${n}분 동안 채팅을 제한했습니다.` : '채팅 제한이 풀렸습니다.', 'warn'); }
+    await world.db.audit(p.name, '채팅 제한', t.name, `${n}분`);
+    world.sys(p, `${t.name}님의 채팅을 ${n > 0 ? n + '분 동안 제한했습니다' : '다시 허용했습니다'}.`, 'good');
+  },
+  신고: async (world, p) => {
+    const list = await world.db.openReports(5);
+    if (!list.length) return world.sys(p, '남은 신고가 없습니다.', 'good');
+    for (const r of list.reverse()) world.sys(p, `#${r.id} ${r.reporter} → ${r.target} [${r.kind}] ${r.memo || ''} ${r.chat ? '· ' + r.chat.split('\n').slice(-2).map((l) => l.slice(25)).join(' / ') : ''}`);
+  },
+  처리: async (world, p, [id]) => {
+    const n = await world.db.closeReport(Number(id) || 0);
+    if (n) await world.db.audit(p.name, '신고 처리', String(id));
+    world.sys(p, n ? `신고 #${josa(id, '을')} 처리했습니다.` : '없는 신고 번호입니다.', n ? 'good' : 'warn');
+  },
+  가기: async (world, p, [name]) => {
+    const t = await target(world, name);
+    if (!t?.p || p.dead || p.duel) return world.sys(p, '갈 수 없습니다.', 'warn');
+    world.teleport(p, t.p.x, t.p.z);
+    await world.db.audit(p.name, '이동', t.name);
+  },
+};
+
+function cheat(world, p, cmd, a) {
+  const now = world.now;
+  switch (cmd) {
+    case 'tp': {
+      const x = Number(a[0]), z = Number(a[1]);
+      if (p.dead || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
+      world.teleport(p, x, z);
+      break;
+    }
+    case 'lv': {
+      p.lv = clamp(Math.floor(Number(a[0])) || 1, 1, MAX_LEVEL);
+      p.xp = 0;
+      recalc(p);
+      if (!p.dead) { p.hp = p.stats.mhp; p.mp = p.stats.mmp; }
+      world.sendNear(p, { t: 'lvup', id: p.id, lv: p.lv });
+      world.sendStats(p);
+      world.sendHp(p);
+      break;
+    }
+    case 'gold':
+      p.gold = Math.max(0, p.gold + (Math.floor(Number(a[0])) || 0));
+      world.sendGold(p);
+      break;
+    case 'give': {
+      const def = Object.hasOwn(ITEMS, a[0]) ? ITEMS[a[0]] : null;
+      if (!def) return world.sys(p, '없는 아이템입니다.', 'warn');
+      const n = clamp(Math.floor(Number(a[1])) || 1, 1, 999);
+      const r = clamp(Math.floor(Number(a[2])) || 0, 0, 4);
+      giveItems(world, p, [def.type === 'equip' ? { id: def.id, n, r } : { id: def.id, n }]);
+      world.sendInv(p);
+      break;
+    }
+    case 'heal':
+      if (p.dead) return;
+      p.hp = p.stats.mhp; p.mp = p.stats.mmp; p.sta = STAMINA_MAX;
+      world.sendVitals(p);
+      world.sendHp(p);
+      break;
+    case 'kill': {
+      const rad = Number(a[0]) > 0 ? Math.min(60, Number(a[0])) : 8;
+      const list = [];
+      world.grid.forNear(p.cell, (c) => {
+        for (const e of c.others) if (e.kind === 'm' && !e.dead && Math.hypot(e.x - p.x, e.z - p.z) <= rad) list.push(e);
+      });
+      for (const m of list) {
+        m.dmgBy.set(p.id, m.mhp);
+        world.sendNear(m, { t: 'hit', s: p.id, g: m.id, d: m.hp, c: 0, hp: 0 });
+        killMonster(world, m, p);
+      }
+      break;
+    }
+    case 'life': {
+      if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');
+      p.life[a[0]] = { lv: clamp(Math.floor(Number(a[1])) || 1, 1, LIFE_MAX_LEVEL), xp: 0 };
+      world.sendLife(p);
+      break;
+    }
+    case 'time': {
+      const v = clamp(Number(a[0]) || 0, 0, 1);
+      world.dayBase = now - v * DAY_LENGTH * 1000;
+      world.sendAll({ t: 'time', now, day: Math.round(world.dayTime(now) * 10000) / 10000 });
+      break;
+    }
+    case 'pos':
+      world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
+      break;
+    default:
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /heal, /kill [반경], /life 기술 lv, /time 0~1, /pos', 'warn');
+  }
+}

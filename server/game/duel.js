@@ -8,6 +8,7 @@ export function handleDuelReq(world, p, msg) {
   if (!isInt(msg.id, 1, 1e9) || p.dead) return;
   const t = world.players.get(msg.id);
   if (!t || t === p || t.gone || t.dead) return;
+  if (t.blocked.has(p.accountId) || p.blocked.has(t.accountId)) return world.sys(p, '결투를 신청할 수 없는 상대입니다.', 'warn');
   if (p.duel) return world.sys(p, '이미 결투 중입니다.', 'warn');
   if (t.duel) return world.sys(p, '상대가 이미 결투 중입니다.', 'warn');
   if (Math.hypot(p.x - t.x, p.z - t.z) > DUEL.reqRange) return world.sys(p, '상대가 너무 멀리 있습니다.', 'warn');

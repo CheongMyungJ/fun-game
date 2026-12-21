@@ -2,7 +2,8 @@
 // net.js 가 서버 메시지를 받아 state 를 갱신한 뒤 같은 이름의 이벤트를 발생시킨다.
 //   events.on('inv', fn) / events.emit('inv', msg)
 // 주요 이벤트: me, inv, eq, q, life, buffs, cd, market, chat, sys, loot, craftOk, enh, duel, gather, fish,
-//             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings
+//             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings,
+//             daily, party, pst, boss, blocks, notice, nav(자동 이동 상태)
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -18,14 +19,18 @@ class Emitter {
 }
 export const events = new Emitter();
 
+// 저장소를 못 쓰는 환경(비공개 창 등)에서도 게임은 돌아가야 한다
+export function load(key) { try { return localStorage.getItem(key); } catch { return null; } }
+export function store(key, v) { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, String(v)); } catch { /* 무시 */ } }
+
 const SETTINGS_KEY = 'tigerhill.settings';
-const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true };
+const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true, fps: 60 };
 function loadSettings() {
   try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { ...defaultSettings }; }
 }
 
 export const state = {
-  token: localStorage.getItem('tigerhill.token') || null,
+  token: load('tigerhill.token'),
   charId: null,
   // 내 캐릭터 수치: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit, dead }
   me: null,
@@ -42,6 +47,11 @@ export const state = {
   auto: false,        // 자동사냥
   duel: null,         // { a, b, at } 진행 중인 결투
   area: null,         // 현재 지역 (areaAt 결과)
+  daily: null,        // 오늘의 의뢰 { day, lv, p:[진행 3], c:[받음 3], b }
+  att: null,          // 출석 { n, can }
+  party: null,        // { lead: cid, m: [{ cid, id, n, c, lv, hp, mhp, x, z, on }] }
+  bosses: {},         // { [우두머리 id]: { up, at } }
+  blocks: [],         // 차단한 사람 이름
   settings: loadSettings(),
 };
 
@@ -49,7 +59,7 @@ export function serverNow() { return Date.now() + state.timeOffset; }
 
 export function setToken(token) {
   state.token = token;
-  if (token) localStorage.setItem('tigerhill.token', token); else localStorage.removeItem('tigerhill.token');
+  store('tigerhill.token', token || null);
 }
 
 export function saveSettings(patch) {

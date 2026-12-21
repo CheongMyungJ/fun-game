@@ -8,12 +8,12 @@ export class Sfx {
     this.noise = null;
     this.last = new Map();
     const unlock = () => this._init();
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock, { passive: true });
+    // 아이폰은 손을 뗄 때(pointerup/touchend)라야 소리를 켤 수 있다
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(ev, unlock, { passive: true, capture: true });
   }
 
   _init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !this.hidden) this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
@@ -30,6 +30,13 @@ export class Sfx {
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     } catch { this.ctx = null; }
+  }
+
+  // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈춘다
+  setHidden(hidden) {
+    this.hidden = hidden;
+    if (!this.ctx) return;
+    (hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
   }
 
   _tone(type, f0, f1, dur, gain, delay = 0) {

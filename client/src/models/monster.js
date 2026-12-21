@@ -1075,6 +1075,7 @@ const QUAD = {
 
 function quadPalette(kind, look, boss) {
   const eyes = look.eyes;
+  if (look.pal) return { eyes, ...look.pal };
   if (kind === 'boar') return { body: '#84552f', back: '#5e3a22', belly: '#6b4428', leg: '#4a2f20', paw: '#2a1c16', muzzle: '#a3704a', snout: '#e0a090', crest: '#3a2318', earIn: '#b07a62', nose: '#5a2e2a', eyes, lid: '#5e3a22' };
   if (kind === 'wolf') return { body: '#8b96b0', back: '#59637f', belly: '#f0f3f8', leg: '#8b96b0', sock: '#aab3c8', paw: '#c9d0de', toe: '#e9edf4', earIn: '#e3aab4', nose: '#1f1c26', eyes, lid: '#454d66', tip: '#f0f3f8', tailBase: '#59637f' };
   if (kind === 'fox') {
@@ -1865,6 +1866,17 @@ class SerpentModel extends RigModel {
 const protos = new Map();
 
 export const MONSTER_ANIMS = ['windup', 'strike', 'hit'];
+
+// 마을 개(누렁이·흰둥이). 늑대와 같은 뼈대를 작고 순하게 쓴다
+const DOGS = {
+  yellow: { body: '#e6a55c', back: '#cf8a42', belly: '#fff1da', leg: '#e6a55c', sock: '#f2c88c', paw: '#fff1da', toe: '#ffffff', earIn: '#f0b8a8', nose: '#2a1c18', lid: '#b87434', tip: '#fff1da', tailBase: '#cf8a42' },
+  white: { body: '#f6f2ea', back: '#e6dfd2', belly: '#ffffff', leg: '#f6f2ea', sock: '#ffffff', paw: '#ffffff', toe: '#ffffff', earIn: '#f2bcb0', nose: '#2a2020', lid: '#d8cfc0', tip: '#ffffff', tailBase: '#e6dfd2' },
+};
+export function createDog(color = 'yellow') {
+  const id = 'dog:' + color;
+  if (!protos.has(id)) protos.set(id, buildQuad({ id }, { arch: 'quad', eyes: '#3a2418', scale: 0.5, pal: DOGS[color] }));
+  return protos.get(id).create();
+}
 
 export function createMonster(monsterId) {
   const def = MONSTERS[monsterId] || MONSTERS.imp;
