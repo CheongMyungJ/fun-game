@@ -163,8 +163,9 @@ async function runTests(srv) {
 
   // ---------------------------------------------------- 퀘스트 수락
   await step('퀘스트: 수락', async () => {
+    await A.tp(3, 214);   // 촌장에게서 10m 넘게 떨어진 곳
     let m = A.mark();
-    A.send({ t: 'qAccept', id: 'm1' });   // 촌장에게서 10m 넘게 떨어져 있음
+    A.send({ t: 'qAccept', id: 'm1' });
     await sleep(200);
     check('수락 거부: NPC 와 멀다', !A.q.active.m1);
     await A.tpNpc('chief_beomgol');

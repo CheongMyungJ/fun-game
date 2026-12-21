@@ -1,5 +1,5 @@
 // 계정 관리 창: 비밀번호 바꾸기, 복구 코드, 탈퇴, 약관 보기
-import { state, setToken } from '../state.js';
+import { state, setToken, store } from '../state.js';
 import { api } from '../api.js';
 import { h } from './dom.js';
 
@@ -72,6 +72,7 @@ export function deleteAccount(onDone) {
       setToken(null);
       const r = await job;
       if (!r.ok) { setToken(token); return r.error; }
+      store('tigerhill.lastUser', '');
       onDone?.();
       return null;
     },

@@ -1,5 +1,6 @@
 // 지도·설정 패널
-import { state, saveSettings, serverNow } from '../state.js';
+import { state, saveSettings, serverNow, setToken } from '../state.js';
+import { api } from '../api.js';
 import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, WORLD, areaAt } from '@shared/world.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
@@ -124,6 +125,11 @@ export function settingsPanel(ctx) {
   const onFs = () => ctx.refresh();
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
+  const leave = async (title, text, out) => {
+    if (!await confirmDialog({ title, text, ok: title })) return;
+    if (out) { api.logout(); setToken(null); }
+    ctx.close(); ctx.game?.logout?.();
+  };
   return {
     title: '설정', seal: '設',
     destroy() {
@@ -155,11 +161,9 @@ export function settingsPanel(ctx) {
         row('배경 음악', null, toggle(s.bgm !== false, (v) => saveSettings({ bgm: v }))),
         h('h4', null, '계정'),
         row(state.me ? `${state.me.name} (Lv.${state.me.lv} ${CLASSES[state.me.classId].name})` : '접속 중', `응답 속도 ${state.ping || 0}ms`,
-          h('button', {
-            class: 'btn small', onclick: async () => {
-              if (await confirmDialog({ title: '로그아웃', text: '캐릭터를 저장하고 처음 화면으로 돌아갑니다.', ok: '로그아웃' })) { ctx.close(); ctx.game?.logout?.(); }
-            },
-          }, '로그아웃')),
+          h('div', { class: 'set-btns' },
+            h('button', { class: 'btn small', onclick: () => leave('캐릭터 바꾸기', '캐릭터를 저장하고 캐릭터 고르는 화면으로 돌아갑니다.', false) }, '캐릭터 바꾸기'),
+            h('button', { class: 'btn small', onclick: () => leave('로그아웃', '캐릭터를 저장하고 이 기기에서 로그아웃합니다.', true) }, '로그아웃'))),
         row('비밀번호', null, h('button', { class: 'btn small', onclick: () => changePassword(ctx.notice) }, '바꾸기')),
         row('복구 코드', '비밀번호를 잊었을 때 계정을 되찾는 열쇠입니다.', h('button', { class: 'btn small', onclick: reissueRecovery }, '다시 받기')),
         row('회원 탈퇴', '계정과 캐릭터를 모두 지웁니다.', h('button', { class: 'btn small', onclick: () => deleteAccount(() => ctx.game?.logout?.('탈퇴했습니다. 그동안 함께해 주셔서 고맙습니다.')) }, '탈퇴')),

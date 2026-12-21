@@ -401,6 +401,9 @@ button.itile:active { filter: brightness(1.3); }
 /* ---------------- 계정 ---------------- */
 .dlg-wrap.top { position: fixed; z-index: 80; }
 body > .dlg-wrap { position: fixed; z-index: 80; }
+.dlg { max-height: calc(100dvh - 16px); overflow-y: auto; } .dlg p:empty { display: none; }
+.set-btns { display: flex; gap: 6px; }
+@media (max-height: 400px) { .dlg { gap: 9px; padding: 12px 16px; } .dlg .txt { height: 38px; } }
 .rec-code { display: block; text-align: center; font-size: 21px; letter-spacing: 0.08em; padding: 10px; border-radius: 8px; background: #0008; border: 1px dashed var(--gold); color: #ffe9a8; -webkit-user-select: text; user-select: text; font-variant-numeric: tabular-nums; }
 .legal { display: flex; gap: 16px; } .legal a { color: var(--paper-2); font-size: 12px; text-decoration: underline; padding: 6px 0; }
 .set-foot { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 2px; } .set-foot small { color: var(--paper-dim); font-size: 10.5px; }
