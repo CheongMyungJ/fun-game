@@ -8,26 +8,33 @@ import { spawnProjectiles, damagePlayer } from './combat.js';
 import { isInvulnerable } from './player.js';
 import { rewardKill } from './rewards.js';
 import { gridOf } from './aoi.js';
-import { onEvade, onKill, poiseMax } from './effects.js';
+import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
 import { trialKill } from './trial.js';
 import { eventKill } from './events.js';
+import { COMBAT } from '../../shared/constants.js';
+import { dunWalk } from '../../shared/dungeons.js';
+import { dunSteer } from './dunpath.js';
+import { bodyOf, hurtPawn } from './pawns.js';
+import { tryParry, gainSpirit } from './arts.js';
+import { countDeed } from './deeds.js';
 import { r2 } from './util.js';
 
 const PLAYER_RADIUS = 0.4;
 const CORPSE_MS = 1500;
 
 // 몬스터가 설 수 있는 곳인가
-export function monsterOk(def, x, z) {
+export function monsterOk(def, x, z, run = null) {
+  if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3);
   if (!inBounds(x, z) || inTown(x, z)) return false;
   return terrainHeight(x, z) > (def.amphibious ? -0.8 : 0.3);
 }
 
 // (x,z) 둘레 r 안에서 설 수 있는 자리
-export function spotNear(def, x, z, r) {
+export function spotNear(def, x, z, r, run = null) {
   for (let i = 0; i < 40; i++) {
     const a = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * r;
     const cx = x + Math.sin(a) * rad, cz = z + Math.cos(a) * rad;
-    if (monsterOk(def, cx, cz)) return [cx, cz];
+    if (monsterOk(def, cx, cz, run)) return [cx, cz];
   }
   return [x, z];
 }
@@ -56,7 +63,7 @@ export function createMonster(world, def, x, z, o = {}) {
     atkReady: def.attacks.map(() => 0),
     meleeStop: def.attacks.length ? Math.max(0.9, Math.min(...def.attacks.map((a) => a.trigger)) * 0.75) : 1,
     phase: 0, haste: 1, atkMul: 1, forced: -1, hazSeq: 0, poise: 0, poiseMax: poiseMax(def), brokenUntil: 0, lostAt: 0,
-    stunUntil: 0, slowUntil: 0, slowPct: 0,
+    stunUntil: 0, slowUntil: 0, slowPct: 0, weakUntil: 0, weakPct: 0, moodUntil: 0, diving: false, stalkAt: 0, spin: 0, spinAt: 0, purse: null,
     dmgBy: new Map(), nextScan: now + Math.random() * 400, nextWander: now + 2000 + Math.random() * 6000, wander: null,
   };
   world.monsters.set(m.id, m);
@@ -64,12 +71,12 @@ export function createMonster(world, def, x, z, o = {}) {
   return m;
 }
 
-function setMv(world, m, v) {
+export function setMv(world, m, v) {
   if (m.mv !== v) { m.mv = v; world.markMoved(m); }
 }
 
 // (tx,tz)로 한 걸음. 도착했거나 막혔으면 true
-function stepToward(world, m, tx, tz, speed, dt) {
+export function stepToward(world, m, tx, tz, speed, dt) {
   const dx = tx - m.x, dz = tz - m.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.05) { setMv(world, m, 0); return true; }
@@ -77,12 +84,12 @@ function stepToward(world, m, tx, tz, speed, dt) {
   const ux = dx / d, uz = dz / d;
   m.r = Math.atan2(dx, dz);
   let nx = m.x + ux * step, nz = m.z + uz * step;
-  if (!monsterOk(m.def, nx, nz)) {
+  if (!monsterOk(m.def, nx, nz, m.run)) {
     // 옆으로 미끄러져 본다
     nx = m.x + uz * step; nz = m.z - ux * step;
-    if (!monsterOk(m.def, nx, nz)) {
+    if (!monsterOk(m.def, nx, nz, m.run)) {
       nx = m.x - uz * step; nz = m.z + ux * step;
-      if (!monsterOk(m.def, nx, nz)) { setMv(world, m, 0); return true; }
+      if (!monsterOk(m.def, nx, nz, m.run)) { setMv(world, m, 0); return true; }
     }
   }
   m.mv = 1;
@@ -91,8 +98,9 @@ function stepToward(world, m, tx, tz, speed, dt) {
 }
 
 function validTarget(t) {
-  return !!t && !t.dead && !t.gone && !(t.st & ST_STEALTH) && !inTown(t.x, t.z);
+  return !!t && !t.dead && !t.gone && !(t.st & ST_STEALTH) && (!t.isPlayer || !inTown(t.x, t.z));
 }
+const hasteOf = (m, now) => m.haste * (now < m.moodUntil ? 1.35 : 1);
 
 function findTarget(world, m, range) {
   let best = null, bestD = range;
@@ -101,6 +109,11 @@ function findTarget(world, m, range) {
       if (!validTarget(p)) continue;
       const d = Math.hypot(p.x - m.x, p.z - m.z);
       if (d <= bestD) { bestD = d; best = p; }
+    }
+    if (world.pawns.size) for (const e of c.others) {
+      if (e.kind !== 'e' || !e.bait || e.dead) continue;
+      const d = Math.hypot(e.x - m.x, e.z - m.z);
+      if (d <= bestD) { bestD = d; best = e; }
     }
   });
   return best;
@@ -117,10 +130,13 @@ function pickAttacker(world, m) {
   return best;
 }
 
-// 공격받거나 플레이어를 발견했을 때
-export function engage(world, m, p) {
+// 공격받거나 플레이어를 발견했을 때. alone: 동무를 부르지 않는다
+export function engage(world, m, p, alone = false) {
   if (m.dead || m.state === 'return') return;
   if (m.state === 'idle') {
+    // 무리 짓는 몬스터는 가까운 동무와 함께 덤빈다
+    if (m.def.pack && !alone && !m.run) for (const o of kinNear(world, m, m.def.pack)) if (o.state === 'idle') engage(world, o, p, true);
+    if (m.def.stalk) world.setSt(m, m.st | ST_STEALTH);
     m.target = p.id;
     m.state = 'chase';
     m.wander = null;
@@ -134,17 +150,30 @@ export function engage(world, m, p) {
   }
 }
 
+// 둘레 rad 안의 같은 종류
+function kinNear(world, m, rad) {
+  const out = [];
+  gridOf(world, m).forNear(m.cell, (c) => { for (const o of c.others) if (o.kind === 'm' && o !== m && !o.dead && o.type === m.type && Math.hypot(o.x - m.x, o.z - m.z) < rad) out.push(o); });
+  return out;
+}
+// 잠시 날뛴다: 빨라지고 세진다
+function enrage(world, m, sec) {
+  m.moodUntil = world.now + sec * 1000;
+  world.sendNear(m, { t: 'mood', id: m.id, dur: sec });
+}
+
 function startReturn(world, m, now) {
   m.state = 'return';
   m.target = 0;
   m.cur = null; m.forced = -1; m.hazSeq++;
   m.dmgBy.clear();
+  m.diving = false; m.moodUntil = 0; m.purse = null;
   m.poise = 0; m.poiseMax = poiseMax(m.def);
   if (m.phase) { m.phase = 0; m.haste = m.atkMul = 1; world.sendNear(m, { t: 'phase', id: m.id, p: 0 }); }
   dismissCalled(world, m);
   m.returnUntil = now + 12000;
   if (m.hp < m.mhp) { m.hp = m.mhp; world.sendHp(m); }
-  world.setSt(m, m.st & ~ST_COMBAT);
+  world.setSt(m, m.st & ~(ST_COMBAT | ST_STEALTH));
 }
 
 function idle(world, m, now, dt) {
@@ -159,7 +188,7 @@ function idle(world, m, now, dt) {
     m.nextWander = now + 4000 + Math.random() * 7000;
     const a = Math.random() * Math.PI * 2, rad = 1.5 + Math.random() * 4;
     const x = m.hx + Math.sin(a) * rad, z = m.hz + Math.cos(a) * rad;
-    if (monsterOk(m.def, x, z)) m.wander = { x, z };
+    if (monsterOk(m.def, x, z, m.run)) m.wander = { x, z };
   }
 }
 
@@ -176,14 +205,14 @@ function separate(world, m, dt) {
     if (d < 1e-3) { const a = (m.id * 2.399) % (Math.PI * 2); dx = Math.sin(a); dz = Math.cos(a); d = 1; }
     const push = Math.min(min - d + 0.01, m.def.speed * dt * 0.7);
     const nx = m.x + (dx / d) * push, nz = m.z + (dz / d) * push;
-    if (monsterOk(m.def, nx, nz)) world.moveEnt(m, nx, nz);
+    if (monsterOk(m.def, nx, nz, m.run)) world.moveEnt(m, nx, nz);
     return;
   }
 }
 
 function chase(world, m, now, dt) {
   const def = m.def;
-  let t = world.players.get(m.target);
+  let t = bodyOf(world, m.target);
   const dHome = Math.hypot(m.x - m.hx, m.z - m.hz);
   if (dHome > def.leash && !m.run) return startReturn(world, m, now);
   if (!validTarget(t)) {
@@ -202,20 +231,36 @@ function chase(world, m, now, dt) {
   const dx = t.x - m.x, dz = t.z - m.z, d = Math.hypot(dx, dz);
   if (d > def.leash + 12 && !m.run) return startReturn(world, m, now);
 
-  if (now >= m.gcd) {
+  // 숨어서 다가오는 몬스터는 가까워지면 모습을 드러낸다. 한동안 맞지 않으면 다시 숨는다
+  if (def.stalk) {
+    if (m.st & ST_STEALTH) { if (d < 3.2) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); } } else if (now > m.stalkAt && d > 5) world.setSt(m, m.st | ST_STEALTH);
+  }
+  const strong = def.boss || def.elite, free = strong || !t.isPlayer || hasToken(m, t, now);
+  if (now >= m.gcd && free) {
     let best = -1;
     for (let i = 0; i < def.attacks.length; i++) {
       const a = def.attacks[i];
       if (now < m.atkReady[i] || d > a.trigger + 0.4 || (a.ph || 0) > m.phase) continue;
       if (a.charge && d < Math.min(3, a.trigger * 0.4)) continue;
+      if (a.shape === 'howl' && !kinNear(world, m, a.rad).some((o) => o.state !== 'return')) continue;
       if (best < 0 || a.cd > def.attacks[best].cd) best = i;
     }
     if (best >= 0) return startAttack(world, m, t, best, now);
   }
 
+  const speed = def.speed * hasteOf(m, now) * (now < m.slowUntil ? 1 - m.slowPct : 1);
+  // 차례가 아니면 둘레를 돌며 틈을 본다
+  const ring = m.meleeStop + 2 + (m.id % 3) * 0.7;
+  if (!free && d < ring + 1.5) {
+    if (now >= m.spinAt) { m.spinAt = now + 1400 + Math.random() * 1800; m.spin = Math.random() < 0.5 ? -1 : 1; }
+    const a = Math.atan2(m.x - t.x, m.z - t.z) + m.spin * 0.5;
+    if (stepToward(world, m, t.x + Math.sin(a) * ring, t.z + Math.cos(a) * ring, speed * 0.5, dt)) m.spin = -m.spin;
+    m.r = Math.atan2(t.x - m.x, t.z - m.z);
+    separate(world, m, dt);
+    return;
+  }
   if (d > m.meleeStop) {
-    const speed = def.speed * m.haste * (now < m.slowUntil ? 1 - m.slowPct : 1);
-    stepToward(world, m, t.x, t.z, speed, dt);
+    if (m.run?.dun) { const [x, z] = dunSteer(m.run, m.x, m.z, t.x, t.z); stepToward(world, m, x, z, speed, dt); } else stepToward(world, m, t.x, t.z, speed, dt);
     separate(world, m, dt);
   } else {
     const r = Math.atan2(dx, dz);
@@ -223,24 +268,44 @@ function chase(world, m, now, dt) {
   }
 }
 
-function startAttack(world, m, t, idx, now) {
+// 한 사람을 한꺼번에 때리는 보통 몬스터의 수를 막는다. 무리에 둘러싸여도 하나씩 읽고 피할 수 있게
+function hasToken(m, t, now) {
+  if (t.tok.length) t.tok = t.tok.filter((k) => k.until > now);
+  return t.tok.length < COMBAT.tokens + (m.run ? 1 : 0) || t.tok.some((k) => k.id === m.id);
+}
+
+export function startAttack(world, m, t, idx, now) {
   const a = m.def.attacks[idx];
+  // 속임수: 가끔 한 박자 늦게 내려친다
+  const windup = a.feint && Math.random() < a.feint ? a.windup * 1.7 : a.windup;
+  if (t.isPlayer && !m.def.boss && !m.def.elite) t.tok.push({ id: m.id, until: now + windup * 1000 + 500 });
+  if (m.st & ST_STEALTH) world.setSt(m, m.st & ~ST_STEALTH);
   const r = Math.atan2(t.x - m.x, t.z - m.z);
   m.r = r; m.mv = 0;
-  m.cur = { idx, at: now + a.windup * 1000, x: m.x, z: m.z, r, tx: t.x, tz: t.z };
+  m.cur = { idx, at: now + windup * 1000, x: m.x, z: m.z, r, tx: t.x, tz: t.z };
   m.state = 'windup';
-  m.atkReady[idx] = now + (a.windup + a.cd / m.haste) * 1000;
+  m.atkReady[idx] = now + (windup + a.cd / hasteOf(m, now)) * 1000;
   world.markMoved(m);
   const msg = { t: 'matk', id: m.id, a: idx, x: r2(m.x), z: r2(m.z), r: r2(r) };
   if (a.atTarget) { msg.tx = r2(t.x); msg.tz = r2(t.z); }
+  if (windup !== a.windup) msg.w = r2(windup);
+  if (a.dive) m.diving = true;      // 물·땅속에 있는 동안은 때릴 수 없다
   world.sendNear(m, msg);
 }
 
+const atkOf = (world, m) => m.def.atk * m.atkMul * (world.now < m.moodUntil ? 1.2 : 1);
 function monsterHit(world, m, p, a) {
   if (p.dead) return;
+  if (!p.isPlayer) { hurtPawn(world, p, m.id, atkOf(world, m), a.mult, m.def.lv); return; }
   if (isInvulnerable(p, world.now)) { world.sendNear(p, { t: 'miss', s: m.id, g: p.id }); onEvade(world, p); return; }
-  const dmg = hurtDamage(m.def.atk * m.atkMul, a.mult, p.stats.def, m.def.lv, Math.random());
+  if (tryParry(world, p)) return;
+  const dmg = hurtDamage(atkOf(world, m), a.mult, p.stats.def, m.def.lv, Math.random());
   damagePlayer(world, m.id, p, dmg);
+  // 도깨비는 때리면서 엽전을 슬쩍한다. 잡으면 두 배로 돌려받는다
+  if (m.def.thief && !m.dead && !p.dead) {
+    const n = Math.min(p.gold, m.def.lv * 2);
+    if (n > 0) { p.gold -= n; (m.purse ||= new Map()).set(p.id, (m.purse.get(p.id) || 0) + n); world.sendGold(p); world.send(p, { t: 'steal', id: m.id, n }); }
+  }
   if (m.def.elite === 'leech' && !m.dead) { m.hp = Math.min(m.mhp, m.hp + dmg * 4); world.sendHp(m); }
 }
 
@@ -257,6 +322,7 @@ function hazard(world, m, a, x, z, rad, delay, hit) {
         hit.set(p.id, now);
         monsterHit(world, m, p, a);
       }
+      if (world.pawns.size) for (const e of c.others) if (e.kind === 'e' && !e.dead && Math.hypot(e.x - x, e.z - z) <= rad) monsterHit(world, m, e, a);
     });
   });
 }
@@ -279,7 +345,7 @@ function castHazards(world, m, cur, a) {
       if (m.dead || m.hazSeq !== seq) return;
       const list = [];
       gridOf(world, m).forNear(m.cell, (c) => { for (const p of c.players) if (validTarget(p) && Math.hypot(p.x - m.x, p.z - m.z) < 30) list.push(p); });
-      const t = world.players.get(m.target);
+      const t = bodyOf(world, m.target);
       const p = list.length > 1 && i % 2 ? list[Math.floor(Math.random() * list.length)] : validTarget(t) ? t : list[0];
       if (p) hazard(world, m, a, p.x, p.z, a.rad, a.delay, hit);
     });
@@ -301,11 +367,11 @@ function callHelp(world, m, call) {
   const base = scaleDef(MONSTERS[call.m], Math.max(1, m.def.lv - 2), { hp: 0.6, atk: 0.8 });
   const def = { ...base, xp: Math.round(base.xp * 0.25), eq: { ...base.eq, p: 0 }, leash: m.def.leash + 10, aggro: 30 };
   for (let i = 0; i < call.n; i++) {
-    const [x, z] = spotNear(def, m.x, m.z, 6);
+    const [x, z] = spotNear(def, m.x, m.z, 6, m.run);
     const c = createMonster(world, def, x, z, { run: m.run, ev: m.ev, by: m.id });
     c.awake = true;
     if (m.run) m.run.mons.add(c);
-    const t = world.players.get(m.target);
+    const t = bodyOf(world, m.target);
     if (t) engage(world, c, t);
   }
 }
@@ -331,10 +397,17 @@ function dropEntity(world, m) {
 function resolveAttack(world, m, now) {
   const cur = m.cur, a = m.def.attacks[cur.idx];
   m.cur = null;
+  let hits = -1;
   if (a.shape === 'haz') {
     castHazards(world, m, cur, a);
+  } else if (a.shape === 'hop') {
+    hop(world, m, a, cur);
+  } else if (a.shape === 'howl') {
+    enrage(world, m, a.dur);
+    const t = bodyOf(world, m.target);
+    for (const o of kinNear(world, m, a.rad)) { if (o.state === 'return') continue; enrage(world, o, a.dur); if (t) engage(world, o, t, true); }
   } else if (a.shape === 'proj') {
-    spawnProjectiles(world, m.id, false, cur.x, cur.z, cur.r, a, null, m.def.atk * m.atkMul, gridOf(world, m), m.def.lv);
+    spawnProjectiles(world, m.id, false, cur.x, cur.z, cur.r, a, null, atkOf(world, m), gridOf(world, m), m.def.lv);
     // 한 번의 발사(일제 사격)당 메시지 하나. 클라이언트가 같은 공식(projAngle)으로 n 발을 펼친다
     world.sendNear(m, { t: 'proj', id: m.id, x: r2(cur.x), z: r2(cur.z), r: r2(cur.r), speed: a.speed, range: a.range, rad: a.rad, n: a.n || 1, spread: a.spread || 0 });
   } else {
@@ -342,30 +415,52 @@ function resolveAttack(world, m, now) {
     if (a.shape === 'circle' && a.atTarget) {
       ox = cur.tx; oz = cur.tz;
       shape = { shape: 'circle', rad: a.rad, fwd: 0 };
-      if (a.leap && monsterOk(m.def, ox, oz)) world.moveEnt(m, ox, oz);
+      if (a.leap && monsterOk(m.def, ox, oz, m.run)) world.moveEnt(m, ox, oz);
+      m.diving = false;
     }
     const victims = [];
     const g = gridOf(world, m);
     g.forNear(g.cellOf(ox, oz), (c) => {
       for (const p of c.players) if (!p.dead && inShape(shape, ox, oz, cur.r, p.x, p.z, PLAYER_RADIUS)) victims.push(p);
+      if (world.pawns.size) for (const e of c.others) if (e.kind === 'e' && !e.dead && inShape(shape, ox, oz, cur.r, e.x, e.z, PLAYER_RADIUS)) victims.push(e);
     });
+    hits = victims.length;
     for (const p of victims) monsterHit(world, m, p, a);
     if (a.charge) {
       const fx = Math.sin(cur.r), fz = Math.cos(cur.r);
       let x = m.x, z = m.z;
       for (let s = 0.5; s <= a.len; s += 0.5) {
         const nx = m.x + fx * s, nz = m.z + fz * s;
-        if (!monsterOk(m.def, nx, nz)) break;
+        if (!monsterOk(m.def, nx, nz, m.run)) break;
         x = nx; z = nz;
       }
+      const x0 = m.x, z0 = m.z;
       world.moveEnt(m, x, z);
+      m.onCharge?.(x0, z0);
+      // 지나온 자리에 불길이 남는다
+      if (a.trail) {
+        const seen = new Map(), len = Math.hypot(x - x0, z - z0);
+        for (let s = 0; s <= len; s += a.trail.rad * 1.5) hazard(world, m, { mult: a.trail.mult }, x0 + fx * s, z0 + fz * s, a.trail.rad, a.trail.delay + s * 0.02, seen);
+      }
     }
   }
+  if (m.dead) return;
   m.state = 'recover';
   m.until = now + (a.recover ?? 0.4) * 1000;
   m.gcd = m.until + 200;
+  // 돌진이 빗나가면 제풀에 비틀거린다
+  if (a.whiff && hits === 0 && now >= m.stunUntil) { m.stunUntil = now + a.whiff * 1000; m.until = m.stunUntil; m.gcd = m.until + 200; world.setSt(m, m.st | ST_STUN); return; }
   // 이어지는 공격: 경직 없이 곧바로
   if (a.next !== undefined && Math.random() < (a.nextP ?? 1)) { m.forced = a.next; m.until = now + 160; }
+}
+
+// 훌쩍 물러나기: 대상에게서 멀어지는 쪽으로
+function hop(world, m, a, cur) {
+  for (let i = 0; i < 8; i++) {
+    const r = cur.r + Math.PI + (Math.random() - 0.5) * (0.8 + i * 0.5);
+    const x = m.x + Math.sin(r) * a.dist, z = m.z + Math.cos(r) * a.dist;
+    if (monsterOk(m.def, x, z, m.run) && (m.run || Math.hypot(x - m.hx, z - m.hz) < m.def.leash)) { world.moveEnt(m, x, z); m.r = cur.r; return; }
+  }
 }
 
 // 달아나는 몬스터(금도깨비): 가까운 사람의 반대쪽으로 뛴다
@@ -379,7 +474,7 @@ function flee(world, m, now, dt) {
     for (let i = 0; i < 9; i++) {
       const a = away + (Math.random() - 0.5) * (i < 5 ? 1.8 : 5.6), d = 7 + Math.random() * 5;
       const x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
-      if (!monsterOk(m.def, x, z) || Math.hypot(x - m.hx, z - m.hz) > 48) continue;
+      if (!monsterOk(m.def, x, z, m.run) || Math.hypot(x - m.hx, z - m.hz) > 48) continue;
       const far = Math.hypot(x - t.x, z - t.z);
       if (far > bestD) { bestD = far; best = { x, z }; }
     }
@@ -395,6 +490,7 @@ export function updateMonster(world, m, now, dt) {
     m.stunUntil = 0;
     world.setSt(m, m.st & ~(ST_STUN | ST_BROKEN));
   }
+  if (m.brain && m.state !== 'idle' && m.brain(m, now, dt)) return;      // 던전 우두머리의 별난 짓
   if (m.def.flee) return flee(world, m, now, dt);
   switch (m.state) {
     case 'idle': idle(world, m, now, dt); break;
@@ -404,7 +500,7 @@ export function updateMonster(world, m, now, dt) {
       if (now < m.until) break;
       m.state = 'chase';
       if (m.forced >= 0) {
-        const idx = m.forced, t = world.players.get(m.target);
+        const idx = m.forced, t = bodyOf(world, m.target);
         m.forced = -1;
         if (validTarget(t) && Math.hypot(t.x - m.x, t.z - m.z) < 22) startAttack(world, m, t, idx, now);
       }
@@ -428,13 +524,29 @@ export function stunMonster(world, m, sec) {
   if (boss && m.state === 'windup') return 0;
   const dur = sec * (boss ? 0.3 : m.def.elite ? 0.5 : 1);
   m.stunUntil = Math.max(m.stunUntil, world.now + dur * 1000);
-  if (m.state === 'windup') { m.cur = null; m.state = 'chase'; }   // 예고 중이던 공격은 취소된다
+  if (m.state === 'windup') { m.cur = null; m.state = 'chase'; m.diving = false; }   // 예고 중이던 공격은 취소된다
   return dur;
+}
+
+// 맥 끊기: 푸른 빛으로 모으는 큰 기술(brk)을 도중에 끊는다. 정예와 우두머리도 잠시 멈추고 자세가 크게 흔들린다
+export function cutAttack(world, p, m) {
+  const now = world.now;
+  if (m.dead || m.state !== 'windup' || !m.cur || !m.def.attacks[m.cur.idx].brk || m.diving) return false;
+  const dur = m.def.boss ? COMBAT.cutBoss : COMBAT.cutElite;
+  m.cur = null; m.forced = -1; m.state = 'chase';
+  m.stunUntil = Math.max(m.stunUntil, now + dur * 1000);
+  m.gcd = m.stunUntil + 300;
+  world.setSt(m, m.st | ST_STUN);
+  world.sendNear(m, { t: 'cut', id: m.id, by: p.id, dur });
+  gainSpirit(world, p);
+  countDeed(world, p, 'cut', 1);
+  if (m.poiseMax) addPoise(world, p, m, m.poiseMax * COMBAT.cutPoise);
+  return true;
 }
 
 // 넉백. 예고 중에는 밀리지 않는다. 밀렸으면 true
 export function knockback(world, m, fromX, fromZ, dist, fallbackR) {
-  if (m.state === 'windup') return false;
+  if (m.state === 'windup' || m.diving) return false;
   dist *= m.def.boss ? 0.2 : m.def.elite ? 0.5 : 1;
   let dx = m.x - fromX, dz = m.z - fromZ;
   let d = Math.hypot(dx, dz);
@@ -446,13 +558,18 @@ export function knockback(world, m, fromX, fromZ, dist, fallbackR) {
   if (d < 0.05) { dx = Math.sin(fallbackR); dz = Math.cos(fallbackR); d = 1; }
   for (let s = dist; s > 0.2; s -= 0.5) {
     const nx = m.x + (dx / d) * s, nz = m.z + (dz / d) * s;
-    if (monsterOk(m.def, nx, nz)) { world.moveEnt(m, nx, nz); return true; }
+    if (monsterOk(m.def, nx, nz, m.run)) { world.moveEnt(m, nx, nz); return true; }
   }
   return false;
 }
 
-export function killMonster(world, m, killer) {
+// back: 등 뒤에서 마무리했다
+export function killMonster(world, m, killer, back = false) {
   const now = world.now;
+  if (back && killer) gainSpirit(world, killer);
+  // 동무가 쓰러지면 날뛰는 몬스터
+  if (m.def.avenge) for (const o of kinNear(world, m, 13)) if (o.state !== 'return' && o.state !== 'idle') enrage(world, o, 7);
+  if (m.def.deathHaz) { const h = m.def.deathHaz; hazard(world, m, { mult: h.mult, after: true }, m.x, m.z, h.rad, h.delay, new Map()); }
   m.dead = true; m.hp = 0; m.state = 'dead'; m.cur = null; m.awake = false; m.mv = 0;
   m.st = ST_DEAD;
   world.sendNear(m, { t: 'die', id: m.id, by: killer ? killer.id : 0 });

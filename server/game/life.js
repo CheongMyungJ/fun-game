@@ -9,6 +9,7 @@ import { addItem, countItem, removeItem, freeSlots } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { giveItems, rollDrop } from './rewards.js';
+import { finishTouch } from './pawns.js';
 import { isInt, randInt, randRange, weightedPick } from './util.js';
 
 export function addLifeXp(world, p, skill, xp) {
@@ -57,9 +58,10 @@ export function handleGather(world, p, msg) {
 
 function finishGather(world, p) {
   const g = p.gather;
-  const node = world.nodes.get(g.id);
   p.gather = null;
   world.setSt(p, p.st & ~ST_GATHER);
+  if (g.prop) return finishTouch(world, p, g.prop);
+  const node = world.nodes.get(g.id);
   if (!node || !node.up) return world.send(p, { t: 'gather', s: 'cancel', why: gone(node) });
   const type = NODE_TYPES[node.type];
   if (type.kind === 'chest') return openChest(world, p, node, type);

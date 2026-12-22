@@ -7,6 +7,7 @@ export const RANK_MAX = 5;
 export const TRAIT_RANK = 3;                 // 이 단부터 비결을 고를 수 있다
 const RANK_MULT = 0.08, RANK_CD = 0.04, RANK_BUFF = 0.1;
 
+const art = (o) => (a) => ({ art: { ...a.art, ...(typeof o === 'function' ? o(a.art) : o) } });      // 이어지는 기술의 값을 바꾼다
 const each = (a, fn) => a.hits.map((h, i) => ({ ...h, ...fn(h, i) }));
 
 // 비결: 기술의 모양을 바꾼다. mod(동작) → 바꿀 칸만 담은 객체
@@ -28,6 +29,14 @@ export const TRAITS = {
     { name: '산울림', desc: '땅울림이 한 번 더 넓게 번진다.', mod: (a) => ({ hits: [...a.hits, { t: 0.85, shape: 'circle', rad: 7.8, fwd: 1.5, mult: 1.9, slow: { pct: 0.4, dur: 2 } }] }) },
     { name: '범의 심장', desc: '치명타 확률이 30% 오르고 준 피해의 12%를 체력으로 되찾는다.', mod: (a) => ({ hits: each(a, () => ({ crit: 0.3, leech: 0.12 })) }) },
   ],
+  sw_parry: [
+    { name: '물 흐르듯', desc: '성공하면 재사용 대기가 모두 사라진다.', mod: art({ refund: 1 }) },
+    { name: '철벽', desc: '성공하면 체력을 12% 되찾고 5초 동안 방어력이 50% 오른다.', mod: art({ heal: 0.12, def: 0.5 }) },
+  ],
+  sw_swords: [
+    { name: '만검', desc: '칼이 세 자루 늘어난다.', mod: art((a) => ({ n: a.n + 3 })) },
+    { name: '검막', desc: '칼이 돌고 있는 동안 받는 피해가 25% 준다.', mod: art({ cut: 0.25 }) },
+  ],
   // 궁사
   ar_rapid: [
     { name: '부챗살', desc: '앞으로 넓게 퍼지는 화살 다섯 발씩 두 번 쏜다.', mod: (a) => ({ dur: 0.75, cancel: 0.6, range: 10, hits: [0.2, 0.48].map((t) => ({ ...a.hits[0], t, n: 5, spread: 44, mult: 0.72 })) }) },
@@ -44,6 +53,14 @@ export const TRAITS = {
   ar_snipe: [
     { name: '산을 뚫는 화살', desc: '맞은 자리마다 치명타 확률이 50% 오르고 피해가 15% 는다.', mod: (a) => ({ hits: each(a, (h) => ({ crit: 0.5, mult: h.mult * 1.15 })) }) },
     { name: '숨 고르기', desc: '재사용 대기가 40% 줄고 더 빨리 쏜다.', mod: (a) => ({ cd: a.cd * 0.6, dur: 0.85, cancel: 0.68, hits: each(a, () => ({ t: 0.45 })) }) },
+  ],
+  ar_trap: [
+    { name: '덫 밭', desc: '세 개까지 깔 수 있고 재사용 대기가 3초 준다.', mod: (a) => ({ cd: a.cd - 3, ...art({ max: 3 })(a) }) },
+    { name: '쇠 가시', desc: '더 넓게 터지고 피해가 60% 는다.', mod: art((a) => ({ boom: 5, mult: a.mult * 1.6 })) },
+  ],
+  ar_hawk: [
+    { name: '날랜 매', desc: '훨씬 자주 쪼아 댄다.', mod: art({ every: 0.55 }) },
+    { name: '매서운 발톱', desc: '쪼인 적이 받는 피해가 30% 늘어난다.', mod: art({ weak: 0.3 }) },
   ],
   // 도사
   mg_fire: [
@@ -62,6 +79,14 @@ export const TRAITS = {
     { name: '뇌우', desc: '벼락이 두 번 더 내리친다.', mod: (a) => ({ hits: [0.5, 0.72, 0.94, 1.16, 1.4].map((t, i) => ({ ...a.hits[i === 4 ? 2 : 0], t })) }) },
     { name: '천벌', desc: '한 줄기에 모든 힘을 모은다. 치명타 확률이 40% 오른다.', mod: (a) => ({ hits: [{ ...a.hits[2], t: 0.6, rad: 4, mult: 5.6, crit: 0.4, stun: 1.5 }] }) },
   ],
+  mg_well: [
+    { name: '큰 소용돌이', desc: '훨씬 넓은 곳의 적을 끌어모은다.', mod: art({ rad: 9.5, pull: 1.7 }) },
+    { name: '맥을 묶는 진', desc: '터질 때 피해가 두 배가 되고 1.5초 기절시킨다.', mod: art((a) => ({ end: a.end * 2, stun: 1.5 })) },
+  ],
+  mg_ward: [
+    { name: '철옹성', desc: '안에서 받는 피해가 65% 준다.', mod: art({ cut: 0.65 }) },
+    { name: '영천', desc: '안에 있는 우리 편이 1초마다 체력과 내공을 3%씩 되찾는다.', mod: art({ heal: 0.03 }) },
+  ],
   // 자객
   as_stab: [
     { name: '그림자 잇기', desc: '재사용 대기가 절반으로 준다.', mod: (a) => ({ cd: a.cd * 0.5 }) },
@@ -78,6 +103,14 @@ export const TRAITS = {
   as_storm: [
     { name: '끝없는 바람', desc: '세 번 더 베고 더 멀리 돌진한다.', mod: (a) => ({ dur: 1.15, cancel: 1, move: { ...a.move, dist: 11, t1: 1 }, iframe: [0.1, 1], hits: [0.16, 0.3, 0.44, 0.58, 0.72, 0.86, 1].map((t) => ({ ...a.hits[0], t, mult: 1.05 })) }) },
     { name: '피바람', desc: '적을 끌어모으고 준 피해의 10%를 체력으로 되찾는다.', mod: (a) => ({ hits: each(a, () => ({ kb: -2.5, rad: 4.2, leech: 0.1 })) }) },
+  ],
+  as_decoy: [
+    { name: '독 그림자', desc: '터질 때 피해가 60% 늘고 4초 동안 적을 크게 늦춘다.', mod: art((a) => ({ mult: a.mult * 1.6, slow: { pct: 0.6, dur: 4 } })) },
+    { name: '질긴 그림자', desc: '분신이 7초 동안 버틴다.', mod: art({ dur: 7 }) },
+  ],
+  as_exec: [
+    { name: '저승길', desc: '체력이 절반 아래인 적에게부터 피해가 크게 는다.', mod: (a) => ({ hits: each(a, () => ({ exec: 0.5 })) }) },
+    { name: '사냥꾼의 맥', desc: '쓰러뜨리면 6초 동안 공격력이 30% 오르고 체력을 8% 되찾는다.', mod: (a) => ({ hits: each(a, () => ({ onKill: { heal: 0.08, buff: { id: 'hunt', name: '사냥꾼의 맥', atk: 0.3 }, dur: 6 } })) }) },
   ],
 };
 
@@ -96,7 +129,9 @@ export const skillsOf = (classId) => [...CLASSES[classId].skills, CLASSES[classI
 export const rankOf = (sk, id) => sk?.r?.[id] || 1;
 export const traitOf = (sk, id) => (rankOf(sk, id) >= TRAIT_RANK ? sk?.t?.[id] || 0 : 0);
 
-export const pointsTotal = (lv) => Math.max(0, lv - 1);
+// 레벨마다 1점, 새 기술을 배우는 15·25레벨에는 2점을 더 얻는다
+export const POINT_BONUS = { 15: 2, 25: 2 };
+export const pointsTotal = (lv) => Math.max(0, lv - 1) + Object.entries(POINT_BONUS).reduce((n, [at, v]) => n + (lv >= +at ? v : 0), 0);
 export function pointsSpent(sk) {
   let n = 0;
   for (const v of Object.values(sk?.r || {})) n += v - 1;
@@ -140,6 +175,8 @@ export function resolveAction(classId, k, rank = 1, trait = 0) {
   const n = rank - 1;
   if (n > 0) {
     a.hits = a.hits.map((h) => ({ ...h, mult: h.mult * (1 + RANK_MULT * n) }));
+    if (a.art?.mult) a.art = { ...a.art, mult: a.art.mult * (1 + RANK_MULT * n) };
+    else if (a.art?.dur) a.art = { ...a.art, dur: a.art.dur * (1 + RANK_BUFF * n) };
     if (!a.ult) a.cd *= 1 - RANK_CD * n;
     if (a.buff) a.buff = { ...a.buff, dur: a.buff.dur * (1 + RANK_BUFF * n) };
   }
@@ -154,8 +191,8 @@ export const buildAction = (classId, k, sk) => resolveAction(classId, k, rankOf(
 export function rankGain(id) {
   const s = SKILLS[id];
   const out = [];
-  if (s.hits.length) out.push(`피해 +${Math.round(RANK_MULT * 100)}%`);
+  if (s.hits.length || s.art?.mult) out.push(`피해 +${Math.round(RANK_MULT * 100)}%`);
   if (!s.ult) out.push(`재사용 -${Math.round(RANK_CD * 100)}%`);
-  if (s.buff) out.push(`지속 +${Math.round(RANK_BUFF * 100)}%`);
+  if (s.buff || (s.art?.dur && !s.art.mult)) out.push(`지속 +${Math.round(RANK_BUFF * 100)}%`);
   return out.join(', ');
 }

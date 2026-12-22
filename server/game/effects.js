@@ -2,12 +2,14 @@
 import { calcDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { COMBAT, STAMINA_MAX } from '../../shared/constants.js';
 import { UNIQUE_CD } from '../../shared/gear.js';
-import { ST_STUN, ST_BROKEN } from '../../shared/protocol.js';
+import { ST_STUN, ST_BROKEN, ST_STEALTH } from '../../shared/protocol.js';
 import { addBuff } from './player.js';
 import { killMonster, checkPhase, engage } from './monsters.js';
 import { gridOf } from './aoi.js';
 import { countDeed } from './deeds.js';
 import { eventHit } from './events.js';
+import { artOnHit, artOnDodge, gainSpirit } from './arts.js';
+import { normAngle } from './util.js';
 
 const has = (p, id) => p.fx[id] || 0;
 
@@ -46,18 +48,23 @@ export function onEvade(world, p) {
     for (const k of Object.keys(p.cds)) if (k !== 'potion' && p.cds[k] > now) { p.cds[k] -= 1500; world.send(p, { t: 'cd', k, until: p.cds[k] }); }
   }
   countDeed(world, p, 'evade', 1);
+  gainSpirit(world, p);
 }
 
 // ---------------------------------------------------------------- 자세(정예와 우두머리)
 export const poiseMax = (def) => (def.boss ? COMBAT.poiseBoss : def.elite ? COMBAT.poiseElite : 0);
-function addPoise(world, p, m, v) {
+export function addPoise(world, p, m, v) {
   const now = world.now;
   if (!m.poiseMax || now < m.brokenUntil) return;
   m.poise += v / (1 + 0.5 * Math.max(0, m.dmgBy.size - 1));      // 여럿이 때리면 그만큼 버틴다
   if (m.poise < m.poiseMax) return;
+  breakPose(world, m, m.def.boss ? COMBAT.brokenBoss : COMBAT.brokenElite);
+}
+// 자세를 무너뜨린다: 그동안 움직이지 못하고 더 아프게 맞는다
+export function breakPose(world, m, dur) {
+  const now = world.now;
   m.poise = 0;
   m.poiseMax *= 1.12;
-  const dur = m.def.boss ? COMBAT.brokenBoss : COMBAT.brokenElite;
   m.brokenUntil = m.stunUntil = now + dur * 1000;
   m.cur = null; m.forced = -1; m.hazSeq++;
   if (m.state === 'windup' || m.state === 'recover') m.state = 'chase';
@@ -67,14 +74,26 @@ function addPoise(world, p, m, v) {
 }
 
 // ---------------------------------------------------------------- 플레이어 → 몬스터 피해
-// o: { kind: 'basic'|'skill'|'ult'|'fx', k: 동작 id, crit: 치명타 가산, leech, stun }.  준 피해량(0이면 이미 죽음)을 돌려준다
+// o: { kind: 'basic'|'skill'|'ult'|'fx', k: 동작 id, crit: 치명타 가산, leech, stun, exec, execMul }
+// 돌려주는 값: { dmg, crit, back 등 뒤, block 앞을 막음 }. 때릴 수 없으면 null
 export function strike(world, p, m, mult, o = {}) {
-  if (m.dead || m.state === 'return') return null;
+  if (m.dead || m.state === 'return' || m.diving) return null;
   const now = world.now, s = p.stats, mods = s.mods, kind = o.kind || 'skill';
   const strong = m.def.boss || m.def.elite;
   let k = mult * (1 + (kind === 'basic' ? mods.basic : kind === 'ult' ? mods.ult : kind === 'skill' ? mods.skill : 0));
   if (strong) k *= 1 + mods.boss;
   if (now < m.brokenUntil) k *= COMBAT.brokenDmg;
+  if (now < m.weakUntil) k *= 1 + m.weakPct;
+  if (o.exec && m.hp < m.mhp * o.exec) k *= o.execMul;
+  let back = false, block = false;
+  if (kind !== 'fx' && m.state !== 'idle' && !m.def.flee) {
+    back = Math.abs(normAngle(Math.atan2(p.x - m.x, p.z - m.z) - m.r)) > (COMBAT.backDeg * Math.PI) / 180;
+    if (back) k *= COMBAT.backDmg;
+    // 앞을 막는 몬스터: 공격을 준비하거나 마친 틈, 기절했을 때는 막지 못한다
+    else if (m.def.guard && m.state === 'chase' && now >= m.stunUntil) { block = true; k *= 1 - m.def.guard; }
+  }
+  if (m.frail) k *= 1 + m.frail;
+  if (m.armor) { k *= 1 - m.armor; block = true; }      // 던전 우두머리의 갑옷
   if (has(p, 'finisher') && m.hp < m.mhp * 0.3) k *= 1 + 0.3 * has(p, 'finisher');
   const crit = Math.random() < s.crit + (o.crit || 0);
   const dmg = calcDamage(s.atk, k, m.def.def, crit, Math.random(), CRIT_MULT + mods.critd);
@@ -89,7 +108,8 @@ export function strike(world, p, m, mult, o = {}) {
     addPoise(world, p, m, (mult * (kind === 'fx' ? 0.4 : 1) + (o.stun || 0) * 3) * (1 + mods.stag) * (now < p.counterUntil ? 2 : 1));
     checkPhase(world, m);
   }
-  return { dmg, crit, k: o.k };
+  if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }
+  return { dmg, crit, k: o.k, back, block };
 }
 
 // 특별한 효과가 주는 둘레 피해. 이 피해로는 다시 효과가 터지지 않는다
@@ -103,11 +123,12 @@ function hitFx(world, p, m, mult, name) {
   world.sendNear(m, { t: 'hit', s: p.id, g: m.id, d: r.dmg, c: r.crit ? 1 : 0, hp: Math.max(0, m.hp), k: 'fx_' + name });
   if (m.hp <= 0) killMonster(world, m, p);
 }
-const show = (world, p, name, x, z, rad, to) => world.sendNear(p, { t: 'fx', id: p.id, f: name, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rad, ...(to ? { to } : null) });
+export const show = (world, p, name, x, z, rad, to) => world.sendNear(p, { t: 'fx', id: p.id, f: name, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rad, ...(to ? { to } : null) });
 
 // 판정이 끝난 뒤(기절·넉백까지 적용한 뒤) 부른다. fx 로 준 피해에서는 부르지 않는다
 export function afterHit(world, p, m, r, kind) {
   const now = world.now;
+  if (p.orbs || p.hawk) artOnHit(world, p, m);
   if (r.crit && has(p, 'thunder') && now - p.thunderAt >= 1000) {
     p.thunderAt = now;
     const x = m.x, z = m.z, n = has(p, 'thunder');
@@ -126,6 +147,7 @@ export function afterHit(world, p, m, r, kind) {
 }
 
 export function onDodge(world, p, x, z) {
+  artOnDodge(world, p);
   const n = has(p, 'gale');
   if (n) { show(world, p, 'gale', x, z, 3.6); area(world, p, x, z, 3.6, 1.3 * n, 'gale'); }
 }

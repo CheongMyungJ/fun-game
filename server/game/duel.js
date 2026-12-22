@@ -12,7 +12,7 @@ export function handleDuelReq(world, p, msg) {
   if (t.blocked.has(p.accountId) || p.blocked.has(t.accountId)) return world.sys(p, '결투를 신청할 수 없는 상대입니다.', 'warn');
   if (p.duel) return world.sys(p, '이미 결투 중입니다.', 'warn');
   if (t.duel) return world.sys(p, '상대가 이미 결투 중입니다.', 'warn');
-  if (p.run || t.run) return world.sys(p, '시련 중에는 결투할 수 없습니다.', 'warn');
+  if (p.run || t.run) return world.sys(p, '지금은 결투할 수 없습니다.', 'warn');
   if (Math.hypot(p.x - t.x, p.z - t.z) > DUEL.reqRange) return world.sys(p, '상대가 너무 멀리 있습니다.', 'warn');
   if (now - p.lastDuelReqAt < 3000) return world.sys(p, '잠시 후 다시 신청하세요.', 'warn');
   p.lastDuelReqAt = now;

@@ -34,8 +34,12 @@ const KEYS = [
 const MOODS = {
   nether: { top: '#54405e', hor: '#d08e78', sun: '#ffb692', cl: '#e0ab9a', cs: '#7e5c76', k: 0.78 },
   altar: { top: '#40398a', hor: '#f2aaae', sun: '#ffdcc4', cl: '#ffd3c6', cs: '#a07eb4', k: 0.72 },
+  // 던전: 시각이 멈춰 있고(day) 안개와 물빛도 따로다. water: [얕은 곳, 중간, 깊은 곳], fog: [시작, 끝]
+  temple: { top: '#5f86b4', hor: '#e6e2cc', sun: '#ffe2b0', cl: '#ffffff', cs: '#c4ccd8', k: 0.9, day: 0.31, fog: [34, 118], water: ['#f4f2e6', '#e2e6e2', '#cdd6da'] },
+  palace: { top: '#0a3f78', hor: '#2f9fb8', sun: '#c4f6ff', cl: '#5ac0d0', cs: '#1f6a90', k: 1, day: 0.45, fog: [20, 92], water: ['#4ad0c8', '#1f86a8', '#0e4a7c'], hemi: '#a8e8ff' },
+  forge: { top: '#1c1220', hor: '#a03c1e', sun: '#ffb47a', cl: '#b05030', cs: '#3a1c24', k: 1, day: 0.38, fog: [30, 112], water: ['#fff0a0', '#ff8a24', '#e0400e'], hemi: '#ffc0a0', lava: 1 },
 };
-for (const m of Object.values(MOODS)) for (const f of ['top', 'hor', 'sun', 'cl', 'cs']) m[f] = new THREE.Color(m[f]);
+for (const m of Object.values(MOODS)) { for (const f of ['top', 'hor', 'sun', 'cl', 'cs', 'hemi']) if (m[f]) m[f] = new THREE.Color(m[f]); if (m.water) m.water = m.water.map((c) => new THREE.Color(c)); }
 for (const k of KEYS) for (const f of ['top', 'hor', 'sun', 'hemiSky', 'hemiGnd', 'cl', 'cs']) k[f] = new THREE.Color(k[f]);
 
 export class World3D {
@@ -251,6 +255,7 @@ export class World3D {
 
   // 낮밤 갱신. day: 0..1
   setDay(day) {
+    if (this.mood?.day && this.moodK > 0.5) day = this.mood.day;
     let a = KEYS[0], b = KEYS[KEYS.length - 1];
     for (let i = 0; i < KEYS.length - 1; i++) if (day >= KEYS[i].t && day <= KEYS[i + 1].t) { a = KEYS[i]; b = KEYS[i + 1]; break; }
     const k = b.t > a.t ? (day - a.t) / (b.t - a.t) : 0;
@@ -271,6 +276,8 @@ export class World3D {
     this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, k);
     this.hemi.groundColor.copy(a.hemiGnd).lerp(b.hemiGnd, k);
 
+    if (md?.hemi && mk > 0) this.hemi.color.lerp(md.hemi, mk * 0.8);
+    { const f = md?.fog, F = this.q.fogFar; this.scene.fog.near = f ? F * 0.34 + (f[0] - F * 0.34) * mk : F * 0.34; this.scene.fog.far = f ? F + (Math.min(F, f[1]) - F) * mk : F; }
     // 해(낮)·달(밤)의 방향
     const ang = (day - 0.25) * Math.PI * 2;      // 0.25 일출, 0.5 남중
     const isDay = day > 0.235 && day < 0.775;
@@ -289,6 +296,9 @@ export class World3D {
       const w = this.waterMat.uniforms;
       w.uSky.value.copy(u.uHor.value); w.uTop.value.copy(u.uTop.value); w.uSunCol.value.copy(u.uSunCol.value); w.uSunDir.value.copy(this.sunDir);
       w.uLight.value = 1 - 0.68 * this.night;
+      const tint = md?.water && mk > 0.5 ? md : null;
+      if (this._wt !== tint) { this._wt = tint; this._wb ||= [w.uShallow.value.clone(), w.uMid.value.clone(), w.uDeep.value.clone()]; const c = tint ? tint.water : this._wb; w.uShallow.value.copy(c[0]); w.uMid.value.copy(c[1]); w.uDeep.value.copy(c[2]); }
+      if (tint) { w.uSky.value.copy(tint.water[0]); w.uTop.value.copy(tint.lava ? tint.water[1] : tint.water[0]); w.uLight.value = tint.lava ? 1.5 : 1; }
     }
     void night;
   }

@@ -1300,7 +1300,7 @@ export class FX {
         const ent = self.findHit(px, pz, rad, hostile, hitSet);
         if (ent) {
           hitSet.add(ent);
-          impact(px, py, pz, ent);
+          impact(px, py, pz, ent.ward ? null : ent);
           if (!pierce) return false;
         }
       }

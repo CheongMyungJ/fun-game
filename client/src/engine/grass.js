@@ -24,6 +24,7 @@ const BIOME = {
   ruins: { d: 0.6, h: 1, f: 0.6, cols: ['#c59cff', '#ffffff'] },
   hill: { d: 0.3, h: 0.8, f: 0.15, cols: ['#b9a6ff'] },
   nether: { d: 0.22, h: 0.75, f: 0.9, cols: ['#ff3a2a', '#ff5a48', '#e8283a'] },      // 마른 풀 사이로 핀 붉은 꽃무릇
+  temple: { d: 0.7, h: 0.9, f: 0.7, cols: ['#ffffff', '#ffd0e4', '#ffe36a'] }, palace: { d: 0, h: 1, f: 0, cols: ['#ffffff'] }, forge: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
   altar: { d: 0.16, h: 0.6, f: 0.5, cols: ['#fff3c0', '#ffffff'] },
 };
 for (const b of Object.values(BIOME)) b.cols = b.cols.map(lin);
@@ -276,6 +277,7 @@ function fillFlowers(cx, cz, tuft, tint, start, K) {
 const BRUSH = {
   plains: [0.16, '#4f9a3e'], pine: [0.85, '#3f8a56'], bamboo: [0.9, '#5aa24a'], pass: [0.3, '#8a9a4a'], maple: [0.8, '#a8843a'],
   marsh: [0.7, '#4f8a58'], ruins: [0.4, '#6a9468'], hill: [0.3, '#6e6a94'], nether: [0.2, '#7a4a48'], altar: [0.05, '#8a9a62'],
+  temple: [0.5, '#6f9a56'], palace: [0, '#7ac0b0'], forge: [0, '#6a4a4a'],
 };
 for (const k in BRUSH) BRUSH[k] = { d: BRUSH[k][0], c: lin(BRUSH[k][1]) };
 function fillBrush(cx, cz, tuft, tint, start, K) {

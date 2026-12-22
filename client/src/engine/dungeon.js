@@ -1,0 +1,168 @@
+// 던전의 배경: 들어갈 때 짓고 나올 때 허문다. 방 둘레의 담(인스턴스)과 큰 볼거리(한 덩이), 떠다니는 것들
+//   temple 기와 담장과 석탑, 구름바다 | palace 산호 울타리와 물고기 떼 | forge 검은 바위와 쇳물 바다
+import * as THREE from 'three';
+import { DUNGEONS, DUNGEON, dunEdge, roomPos, inDir, outDir } from '@shared/dungeons.js';
+import { Builder, baseMaterial, glowMaterial, rng } from '../models/util.js';
+import { rockBlob, propOutline } from '../models/propkit.js';
+import { getTreeTypes } from '../models/nature.js';
+import { createStructure } from '../models/structures.js';
+import { fadeMaterial } from './scatter.js';
+
+const PI = Math.PI, TAU = PI * 2;
+const ST = { a: '#b2b0a4', d: '#85837a', l: '#d6d3c6' };
+
+// ---------------------------------------------------------------- 담의 한 칸(길이 2, 가운데가 원점, +Z 가 바깥)
+const WALLS = {
+  temple: [
+    (B) => { B.box(2.08, 0.55, 0.56, ST.d, { pos: [0, 0.2, 0] }); for (const x of [-0.7, 0, 0.7]) B.box(0.62, 0.3, 0.06, ST.a, { pos: [x, 0.3, -0.29] }); B.box(2.06, 0.75, 0.4, '#efe3c6', { pos: [0, 0.82, 0] }); B.box(2.08, 0.1, 0.46, '#8c5c3e', { pos: [0, 1.22, 0] }); for (const s of [1, -1]) B.box(2.12, 0.08, 0.5, '#46566f', { pos: [0, 1.38, s * 0.2], rot: [s * 0.55, 0, 0] }); for (let i = 0; i < 5; i++) for (const s of [1, -1]) B.cyl(0.05, 0.05, 0.5, 5, '#5d6f8c', { pos: [-0.84 + i * 0.42, 1.43, s * 0.2], rot: [PI / 2 + s * 0.55, 0, 0] }); B.box(2.1, 0.14, 0.16, '#dcdcd0', { pos: [0, 1.55, 0] }); },
+    // 허물어진 칸
+    (B) => { B.box(2.06, 0.5, 0.56, ST.d, { pos: [0, 0.2, 0] }); B.box(0.8, 0.5, 0.4, '#e2d3b2', { pos: [-0.62, 0.68, 0] }); for (let i = 0; i < 5; i++) rockBlob(B, { p: [0.2 + (i % 3) * 0.35, 0.5 + (i % 2) * 0.12, -0.1 + (i % 3) * 0.12], r: 0.24, seed: i, detail: 0, moss: '#86b05c' }); B.orb(0.5, '#7fae58', { pos: [0.4, 0.5, 0.1], scale: [1.2, 0.4, 0.8] }, 8, 5); },
+  ],
+  palace: [
+    (B, G) => { rockBlob(B, { p: [0, 0.15, 0], r: 0.9, s: [1.25, 0.42, 0.6], seed: 2, c0: '#4e7f8e', c1: '#b8d8d0' }); for (const [x, h, c, r] of [[-0.7, 1.5, '#ff8a80', 0.12], [-0.25, 1.05, '#ffb09a', 0.1], [0.3, 1.7, '#f2707c', 0.13], [0.78, 1.15, '#ffa088', 0.1]]) { B.tube([x, 0.1, 0], [x + 0.12, h * 0.55, 0.05], r, r * 0.8, 6, c); B.tube([x + 0.12, h * 0.55, 0.05], [x - 0.14, h, -0.05], r * 0.8, r * 0.45, 6, c); B.tube([x + 0.1, h * 0.5, 0.05], [x + 0.4, h * 0.85, 0.1], r * 0.62, r * 0.35, 6, c); B.orb(r * 0.62, '#ffe2d8', { pos: [x - 0.14, h, -0.05] }, 6, 4); B.orb(r * 0.5, '#ffe2d8', { pos: [x + 0.4, h * 0.85, 0.1] }, 6, 4); } G.orb(0.07, '#c8fbff', { pos: [0.05, 0.55, -0.45] }, 6, 4); },
+    // 조가비 기둥
+    (B, G) => { B.cyl(0.4, 0.5, 0.36, 9, '#e8dcc2', { pos: [0, 0.18, 0] }); B.cyl(0.24, 0.28, 1.5, 9, '#6fc0b4', { pos: [0, 1.05, 0] }); for (const y of [0.5, 1.0, 1.5]) B.add(new THREE.TorusGeometry(0.285, 0.045, 5, 14), '#f2c650', { pos: [0, y, 0], rot: [PI / 2, 0, 0] }); for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.3; B.orb(1, i % 2 ? '#f8d8cc' : '#f2b8a8', { pos: [Math.sin(a) * 0.3, 2.0 + Math.cos(a) * 0.3, 0], scale: [0.11, 0.36, 0.13], rot: [0, 0, -a] }, 7, 5); } G.orb(0.17, '#eafcff', { pos: [0, 1.98, -0.16] }, 10, 7); for (const s of [1, -1]) rockBlob(B, { p: [s * 0.75, 0.12, 0], r: 0.45, s: [1, 0.5, 0.8], seed: 5 + s, c0: '#4e7f8e', c1: '#a8ccc8' }); },
+  ],
+  forge: [
+    (B, G) => { for (const [x, h, r] of [[-0.75, 1.35, 0.5], [-0.1, 1.95, 0.56], [0.62, 1.2, 0.5]]) { B.cone(r, h, 5, '#4a4048', { pos: [x, h / 2 - 0.1, 0.1], rot: [0.05, x * 3, x * 0.12] }); B.cone(r * 0.62, h * 0.62, 5, '#6a5a60', { pos: [x + 0.24, h * 0.28, -0.24], rot: [-0.1, x, -0.1] }); } G.box(0.05, 0.5, 0.05, '#ff7a2a', { pos: [0.24, 0.3, -0.38], rot: [0, 0, 0.5] }); G.box(0.04, 0.36, 0.05, '#ffb04a', { pos: [0.1, 0.55, -0.36], rot: [0, 0, -0.4] }); },
+    // 쇠말뚝 울
+    (B, G) => { B.box(2.1, 0.3, 0.6, '#3e363c', { pos: [0, 0.1, 0] }); for (const x of [-0.8, -0.4, 0, 0.4, 0.8]) { B.box(0.1, 1.5, 0.1, '#525866', { pos: [x, 0.9, 0], rot: [0, PI / 4, 0] }); B.cone(0.12, 0.34, 4, '#7c8496', { pos: [x, 1.8, 0] }); } B.box(2.08, 0.1, 0.08, '#6b7284', { pos: [0, 1.25, 0] }); B.box(2.08, 0.1, 0.08, '#6b7284', { pos: [0, 0.6, 0] }); G.orb(0.09, '#ff8a3a', { pos: [0, 1.25, -0.08] }, 7, 5); },
+  ],
+};
+
+// ---------------------------------------------------------------- 큰 볼거리(던전마다 한 덩이). put(x, z) 는 땅 높이
+function templeScene(B, G, d, at) {
+  // 석탑
+  const pagoda = (x, z, s) => { const y = at(x, z); B.box(2.6 * s, 0.6 * s, 2.6 * s, ST.d, { pos: [x, y + 0.3 * s, z] }); let h = y + 0.6 * s; for (let i = 0; i < 5; i++) { const w = (1.8 - i * 0.26) * s, t = (i ? 0.62 : 1.3) * s; B.box(w, t, w, ST.a, { pos: [x, h + t / 2, z] }); h += t; B.box(w * 1.55, 0.16 * s, w * 1.55, ST.l, { pos: [x, h + 0.08 * s, z] }); B.cyl(w * 0.52, w * 1.02, 0.24 * s, 4, ST.d, { pos: [x, h + 0.28 * s, z], rot: [0, PI / 4, 0] }); h += 0.36 * s; } B.cyl(0.07 * s, 0.1 * s, 1.3 * s, 6, '#d8b040', { pos: [x, h + 0.6 * s, z] }); for (const k of [0.3, 0.6, 0.9]) B.orb(0.19 * s, '#e8c458', { pos: [x, h + k * s, z], scale: [1, 0.6, 1] }, 8, 5); };
+  // 빈 터의 주춧돌과 부러진 기둥
+  const col = (x, z, h) => { const y = at(x, z); B.cyl(0.75, 0.85, 0.4, 9, ST.d, { pos: [x, y + 0.2, z] }); B.cyl(0.42, 0.46, h, 10, '#a5503c', { pos: [x, y + 0.4 + h / 2, z] }); B.cyl(0.3, 0.44, 0.24, 7, '#6d3a2c', { pos: [x + 0.05, y + 0.4 + h + 0.08, z], rot: [0.2, 0, 0.15] }); };
+  return { pagoda, col };
+}
+const SETS = {
+  temple(B, G, d, at, o, R) {
+    const { pagoda, col } = templeScene(B, G, d, at);
+    for (const [i, a, s] of [[1, 0.9, 1.2], [2, -1.2, 1.0], [3, 2.4, 1.1]]) { const [x, z, r] = [d.x + d.rooms[i][0], d.z + d.rooms[i][1], d.rooms[i][2]]; const q = free(d, i, a); pagoda(x + Math.sin(q) * (r + 4.6), z + Math.cos(q) * (r + 4.6), s); }
+    for (let i = 1; i < 4; i++) for (let k = 0; k < 3; k++) { const q = free(d, i, k * 2.1 + i), r = d.rooms[i][2] + 3.2; col(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 1.4 + R() * 2.6); }
+    // 법당: 우두머리 방 너머
+    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), hall = createStructure('pavilion'); hall.position.set(bx + Math.sin(a) * 27, 3.8, bz + Math.cos(a) * 27); hall.rotation.y = a + PI; hall.scale.setScalar(2.0); o.add(hall);
+    for (const s of [1, -1]) { const g = createStructure('house_tile'); g.position.set(bx + Math.sin(a + s * 0.85) * 30, 3.6, bz + Math.cos(a + s * 0.85) * 30); g.rotation.y = a + s * 0.85 + PI; o.add(g); }
+    // 연등: 방 위에 걸린 줄
+    for (let i = 1; i <= 4; i++) { const [x, z] = roomPos(d, i), r = d.rooms[i][2], q = inDir(d, i) + PI / 2, y = d.h; for (const s of [-0.55, 0.55]) { const n = 9, p = (t) => [x + Math.sin(q) * (t - 0.5) * r * 1.9 + Math.sin(q + PI / 2) * s * r, y + 6.4 - Math.sin(t * PI) * 1.5, z + Math.cos(q) * (t - 0.5) * r * 1.9 + Math.cos(q + PI / 2) * s * r];
+      for (let k = 0; k < n; k++) { const A = p(k / n), C = p((k + 1) / n); B.tube(A, C, 0.02, 0.02, 4, '#e4cc88'); if (k) { const c = ['#ff7a8a', '#ffd86a', '#8ae0b0', '#ffa0d0'][k % 4]; G.orb(0.24, c, { pos: [A[0], A[1] - 0.3, A[2]], scale: [1, 0.85, 1] }, 9, 6); B.box(0.05, 0.3, 0.02, c, { pos: [A[0], A[1] - 0.68, A[2]] }); } }
+      for (const t of [0, 1]) { const A = p(t); B.cyl(0.1, 0.13, A[1] - y + 0.6, 6, '#8c5c3e', { pos: [A[0], (A[1] + y - 0.6) / 2, A[2]] }); } } }
+  },
+  palace(B, G, d, at, o, R) {
+    // 용기둥: 방 둘레에 선 높은 기둥과 휘감은 용
+    const pillar = (x, z, h) => { const y = at(x, z) - 0.6; B.cyl(1.3, 1.6, 0.8, 10, '#e8dcc2', { pos: [x, y + 0.4, z] }); B.cyl(0.62, 0.72, h, 12, '#d8efe6', { pos: [x, y + 0.8 + h / 2, z] }); B.cyl(1.1, 0.7, 0.5, 10, '#f2c650', { pos: [x, y + 1.0 + h, z] }); const pts = []; for (let i = 0; i <= 34; i++) { const t = i / 34, q = t * TAU * 2.4; pts.push({ p: [x + Math.sin(q) * 0.86, y + 1 + t * (h - 1), z + Math.cos(q) * 0.86], r: 0.24 * (0.5 + Math.sin(Math.min(1, t * 1.15) * PI) * 0.6) + 0.03, col: i % 2 ? '#2f9a9a' : '#46b8a8' }); } B.sweep(pts, { seg: 7, capStart: 'round', capEnd: 'round' }); const e = pts.at(-1).p; B.orb(0.36, '#46b8a8', { pos: e, scale: [1, 0.8, 1.3] }, 10, 7); for (const s of [1, -1]) { G.orb(0.07, '#ffe27a', { pos: [e[0] + s * 0.2, e[1] + 0.12, e[2] + 0.3] }, 6, 4); B.tube([e[0] + s * 0.16, e[1] + 0.2, e[2] - 0.1], [e[0] + s * 0.3, e[1] + 0.62, e[2] - 0.35], 0.06, 0.02, 5, '#fff0c8'); } G.orb(0.26, '#c8fbff', { pos: [x, y + 1.6 + h, z] }, 10, 7); };
+    for (let i = 1; i <= 4; i++) for (const k of i === 4 ? [0.6, -0.6, 2.2, -2.2] : [1.3, -1.7]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 2.6; pillar(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 5.5 + R() * 1.6); }
+    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), hall = createStructure('pavilion'); hall.position.set(bx + Math.sin(a) * 27, 2.0, bz + Math.cos(a) * 27); hall.rotation.y = a + PI; hall.scale.setScalar(2.1); o.add(hall);
+    // 거대한 조개와 바위
+    for (let i = 0; i < 26; i++) { const q = R() * TAU, r = 40 + R() * 70, x = d.x + Math.sin(q) * r, z = d.z + Math.cos(q) * r; const e = dunEdge(d, x, z); if (e < 6 || e > 34) continue; rockBlob(B, { p: [x, -1.5, z], r: 2.4 + R() * 3, s: [1, 0.8 + R() * 0.9, 1], seed: i, c0: '#2f6478', c1: '#7fb8b8', detail: 1 }); if (i % 2) for (let k = 0; k < 4; k++) { const t = R() * TAU, h = 2 + R() * 3; B.tube([x + Math.sin(t) * 1.4, 0, z + Math.cos(t) * 1.4], [x + Math.sin(t) * 2.4, h, z + Math.cos(t) * 2.4], 0.3, 0.12, 6, k % 2 ? '#ff8a80' : '#c87ad0'); } }
+  },
+  forge(B, G, d, at, o, R) {
+    // 굴뚝 가마, 쇠사슬, 거대한 모루
+    const chimney = (x, z, h) => { const y = -1; B.lathe([[0, 0], [2.6, 0], [2.2, h * 0.3], [1.4, h * 0.62], [1.1, h], [1.35, h + 0.1], [1.35, h + 0.5], [0.9, h + 0.5]], 9, '#5a4a4c', { pos: [x, y, z] }); for (const k of [0.16, 0.4, 0.75]) B.add(new THREE.TorusGeometry(lerp3(k), 0.13, 5, 18), '#3a3e4a', { pos: [x, y + h * k, z], rot: [PI / 2, 0, 0] }); G.cyl(0.85, 0.85, 0.1, 9, '#ff8a2a', { pos: [x, y + h + 0.46, z] }); for (let i = 0; i < 4; i++) { const q = i * 1.6 + x; G.box(0.5, 0.7, 0.1, '#ff6a1a', { pos: [x + Math.sin(q) * 2.05, y + h * 0.32, z + Math.cos(q) * 2.05], rot: [0, q, 0] }); } };
+    const lerp3 = (k) => (k < 0.3 ? 2.6 - k * 1.4 : k < 0.62 ? 2.2 - (k - 0.3) * 2.5 : 1.4 - (k - 0.62) * 0.7);
+    for (let i = 1; i <= 4; i++) for (const k of [1.1, -1.4]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 6.5; chimney(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 7 + R() * 5); }
+    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), ax = bx + Math.sin(a) * 26, az = bz + Math.cos(a) * 26, q = (x, y, z) => [ax + Math.cos(a) * x + Math.sin(a) * z, y, az - Math.sin(a) * x + Math.cos(a) * z], bx2 = (w, h, t, c, x, y, z) => B.box(w, h, t, c, { pos: q(x, y, z), rot: [0, a, 0] });
+    bx2(9, 3.4, 5, '#454a58', 0, 1.6, 0); bx2(5.5, 3, 3.4, '#525866', 0, 4.6, 0); bx2(13, 2.8, 5, '#6b7284', 0, 7.4, 0); bx2(13.2, 0.3, 5.2, '#949db0', 0, 8.85, 0); G.box(6, 0.2, 1.1, '#ff7a2a', { pos: q(0, 9.05, 0), rot: [0, a, 0] });
+    // 쇳물 폭포가 걸린 검은 벼랑
+    for (let i = 0; i < 22; i++) { const t = R() * TAU, r = 45 + R() * 70, x = d.x + Math.sin(t) * r, z = d.z + Math.cos(t) * r, e = dunEdge(d, x, z); if (e < 8 || e > 40) continue; const h = 5 + R() * 12, w = 2.4 + R() * 3; B.cone(w, h, 6, '#3c333a', { pos: [x, h / 2 - 2, z], rot: [0, R() * 3, (R() - 0.5) * 0.2] }); B.cone(w * 0.7, h * 0.66, 5, '#54464c', { pos: [x + w * 0.5, h * 0.3 - 2, z + w * 0.4], rot: [0, R() * 3, 0.1] }); if (i % 2) G.box(0.3, h * 0.5, 0.2, '#ff7a2a', { pos: [x - w * 0.42, h * 0.24 - 1.4, z], rot: [0, 0, -0.3] }); }
+    // 방 위를 가로지르는 쇠사슬
+    for (let i = 1; i <= 4; i++) { const [x, z] = roomPos(d, i), r = d.rooms[i][2] + 5, t = inDir(d, i) + 1.4, n = 26; for (let k = 0; k < n; k++) { const u = k / (n - 1) - 0.5, y = d.h + 8.5 - Math.cos(u * PI) * 2.4; B.add(new THREE.TorusGeometry(0.3, 0.085, 4, 9), '#4a4f5c', { pos: [x + Math.sin(t) * u * 2 * r, y, z + Math.cos(t) * u * 2 * r], rot: [k % 2 ? PI / 2 : 0, t + PI / 2, 0], order: 'YXZ' }); } }
+  },
+};
+// 길이 나지 않은 쪽으로 각도를 비킨다
+function free(d, i, a) {
+  for (let k = 0; k < 24; k++) { const q = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.27, r = d.rooms[i][2]; if (dunEdge(d, d.x + d.rooms[i][0] + Math.sin(q) * (r + 3.5), d.z + d.rooms[i][1] + Math.cos(q) * (r + 3.5)) > 2.6) return q; }
+  return a;
+}
+
+// ---------------------------------------------------------------- 짓기
+export class DungeonScene {
+  constructor(world, id, groundAt) {
+    const d = DUNGEONS[id], R = rng(77 + d.lv), g = (this.group = new THREE.Group());
+    this.world = world; this.d = d; this.t = 0; this.mats = [];
+    g.name = 'dungeon';
+    const mat = fadeMaterial(baseMaterial()), line = propOutline({ thick: 0.02 }), glow = glowMaterial();
+    const mesh = (B, G, inst) => {
+      const b = B.build(), l = G.build(), out = [];
+      for (const [geo, m, sh] of [[b, mat, true], [l, glow, false]]) {
+        if (!geo) continue;
+        const o = inst ? new THREE.InstancedMesh(geo, m, inst.length) : new THREE.Mesh(geo, m);
+        o.castShadow = sh; o.receiveShadow = sh; out.push(o);
+        if (sh) { const h = inst ? new THREE.InstancedMesh(geo, line, inst.length) : new THREE.Mesh(geo, line); h.userData.outline = true; out.push(h); }
+      }
+      for (const o of out) { if (inst) { inst.forEach((mm, i) => o.setMatrixAt(i, mm)); o.computeBoundingSphere?.(); } o.matrixAutoUpdate = false; g.add(o); }
+      return out;
+    };
+    // ---- 담: 방과 길의 가장자리를 따라 2m 마다
+    const kinds = WALLS[id], slots = kinds.map(() => []), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+    let n = 0;
+    const put = (x, z, yaw, len) => {
+      if (dunEdge(d, x, z) < 0.55) return;
+      n++;
+      const k = id === 'temple' ? (R() < 0.12 ? 1 : 0) : id === 'palace' ? (n % 4 === 0 ? 1 : 0) : R() < 0.3 ? 1 : 0;
+      p.set(x, d.h - 0.12, z); q.setFromAxisAngle(up, yaw); s.set(len / 2, id === 'temple' ? 1 : 0.85 + R() * 0.35, id === 'forge' && !k ? 0.9 + R() * 0.5 : 1);
+      slots[k].push(m.compose(p, q, s).clone());
+    };
+    const off = 0.75;
+    for (const [rx, rz, r] of d.rooms) { const cnt = Math.round((TAU * (r + off)) / 2), len = (TAU * (r + off)) / cnt + 0.06; for (let i = 0; i < cnt; i++) { const a = (i / cnt) * TAU; put(d.x + rx + Math.sin(a) * (r + off), d.z + rz + Math.cos(a) * (r + off), a, len); } }
+    for (let i = 0; i + 1 < d.rooms.length; i++) {
+      const a = d.rooms[i], b = d.rooms[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, w = DUNGEON.hall + off, cnt = Math.round(L / 2);
+      for (let k = 0; k < cnt; k++) for (const sd of [1, -1]) { const t = ((k + 0.5) / cnt) * L; put(d.x + a[0] + ux * t + uz * sd * w, d.z + a[1] + uz * t - ux * sd * w, Math.atan2(uz * sd, -ux * sd), L / cnt + 0.06); }
+    }
+    slots.forEach((list, k) => { if (!list.length) return; const B = new Builder(), G = new Builder(); kinds[k](B, G); mesh(B, G, list); });
+    // ---- 큰 볼거리
+    { const B = new Builder(), G = new Builder(); SETS[id](B, G, d, (x, z) => Math.max(groundAt(x, z), -0.5), g, R); mesh(B, G); }
+    this[id]?.(g, R, groundAt);
+    this.windows = []; g.traverse((o) => { if (o.userData.lamp) this.windows.push(o.material); });
+    for (const w of new Set(this.windows)) if (!world.lamps.includes(w)) world.lamps.push(w);
+    world.scene.add(g);
+  }
+
+  // 절터: 담 너머의 소나무와 벚나무
+  temple(g, R) {
+    const T = getTreeTypes(), d = this.d, lists = { pine: [], cherry: [], maple: [] }, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < 260; i++) {
+      const x = d.x + (R() - 0.5) * 2 * d.R, z = d.z + (R() - 0.5) * 2 * d.R, e = dunEdge(d, x, z);
+      if (e < 2.2 || e > 4.4) continue;
+      const k = 0.75 + R() * 0.5, y = d.h + (0 - d.h) * Math.min(1, Math.max(0, (e - 1.2) / 5));
+      lists[R() < 0.6 ? 'pine' : R() < 0.6 ? 'cherry' : 'maple'].push(m.compose(new THREE.Vector3(x, y - 0.3, z), q.setFromAxisAngle(up, R() * TAU), new THREE.Vector3(k, k, k)).clone());
+    }
+    for (const id in lists) { const def = T[id], l = lists[id]; if (!def || !l.length) continue; const o = new THREE.InstancedMesh(def.geometry, fadeMaterial(def.material), l.length); l.forEach((mm, i) => o.setMatrixAt(i, mm)); o.castShadow = true; o.userData.keep = true; o.computeBoundingSphere(); g.add(o); }
+  }
+
+  // 용궁: 물고기 떼와 해파리, 내리비치는 빛
+  palace(g, R) {
+    const d = this.d, B = new Builder();
+    B.orb(0.3, '#ffffff', { scale: [0.38, 0.62, 1.3] }, 9, 6); B.cone(0.2, 0.34, 4, '#ffffff', { pos: [0, 0, -0.5], rot: [PI / 2, 0, 0], scale: [0.4, 1, 1] }); B.orb(0.045, '#20303a', { pos: [0.09, 0.05, 0.24] }, 5, 4); B.orb(0.045, '#20303a', { pos: [-0.09, 0.05, 0.24] }, 5, 4);
+    const geo = B.build(), N = 60, fish = new THREE.InstancedMesh(geo, baseMaterial(), N), cols = ['#ff9a4a', '#ffd84a', '#6ad0ff', '#ff7a9a', '#f4f4ff'].map((c) => new THREE.Color(c));
+    fish.frustumCulled = false; g.add(fish);
+    this.fish = { o: fish, list: [...Array(N)].map((_, i) => { const s = i % 6, [x, z] = roomPos(d, 1 + (s % 4)); fish.setColorAt(i, cols[s % 5]); return { x: x + Math.sin(s * 2) * 4, z: z + Math.cos(s * 2) * 4, r: 7 + s * 1.6, y: d.h + 4.2 + (s % 3) * 1.3, w: (s % 2 ? 1 : -1) * (0.16 + s * 0.02), a: (i / 6) * 0.13 + s, k: 0.7 + R() * 0.6, o: R() * 9, d: (R() - 0.5) * 1.8 }; }) };
+    // 빛줄기
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 v; varying float s; void main(){ v = uv; s = instanceMatrix[3].x + instanceMatrix[3].z; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float t; varying vec2 v; varying float s; void main(){ float a = smoothstep(0.0, 0.5, v.x) * smoothstep(1.0, 0.5, v.x) * smoothstep(0.0, 0.35, v.y) * smoothstep(1.0, 0.6, v.y); a *= 0.55 + 0.45 * sin(t * 0.7 + s); gl_FragColor = vec4(vec3(0.5, 0.9, 1.0) * a * 0.16, 1.0); }' });
+    const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, 34), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < 34; i++) { const [x, z] = roomPos(d, 1 + (i % 4)), a = R() * TAU, r = R() * 15; m.compose(new THREE.Vector3(x + Math.sin(a) * r, d.h + 7, z + Math.cos(a) * r), q.setFromEuler(e.set(0.1, R() * PI, 0.26)), new THREE.Vector3(2 + R() * 3, 18, 1)); beams.setMatrixAt(i, m); }
+    beams.frustumCulled = false; beams.renderOrder = 7; g.add(beams); this.mats.push(mat); this.beams = mat;
+  }
+
+  // 틀마다: 물고기 떼가 돈다
+  update(dt) {
+    this.t += dt;
+    if (this.beams) this.beams.uniforms.t.value = this.t;
+    if (this.fish) {
+      const { o, list } = this.fish, m = _m, q = _q;
+      list.forEach((f, i) => { const a = f.a + this.t * f.w, y = f.y + Math.sin(this.t * 0.8 + f.o) * 0.4, r = f.r + f.d; q.setFromAxisAngle(_up, a + (f.w > 0 ? PI / 2 : -PI / 2) + Math.sin(this.t * 9 + f.o) * 0.16); m.compose(_p.set(f.x + Math.sin(a) * r, y, f.z + Math.cos(a) * r), q, _s.setScalar(f.k)); o.setMatrixAt(i, m); });
+      o.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  dispose() {
+    this.world.scene.remove(this.group);
+    this.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.userData.keep && o.parent === this.group) o.geometry.dispose(); });
+    for (const m of this.mats) m.dispose();
+  }
+}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _s = new THREE.Vector3();

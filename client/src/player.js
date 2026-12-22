@@ -14,6 +14,19 @@ import { playAction, playDodge, playHeal, playSparkle } from './combatfx.js';
 import { buzz } from './impact.js';
 import { openPanel } from './ui/panels.js';
 
+// 자동사냥이 새 기술을 쓰는 때. c: { me, tgt, dist, near(대상 둘레의 적 수), close(내 둘레의 적 수) }
+const AUTO_WHEN = {
+  mg_blink: (c) => traitOf(state.sk, 'mg_blink') === 1 && c.dist < 11 && c.dist > 6,
+  ar_back: (c) => c.dist <= 6,
+  sw_swords: (c) => c.tgt.strong || c.near >= 2,
+  ar_trap: (c) => c.tgt.strong || c.near >= 2,
+  ar_hawk: (c) => c.tgt.strong || c.near >= 2,
+  mg_well: (c) => c.tgt.strong || c.near >= 2,
+  mg_ward: (c) => c.me.hp < c.me.mhp * 0.65 || c.tgt.boss,
+  as_decoy: (c) => c.me.hp < c.me.mhp * 0.55 || c.close >= 3,
+  as_exec: (c) => c.tgt.hp < c.tgt.mhp * 0.4 || c.tgt.strong,
+};
+
 const out2 = [0, 0];
 const mv2 = [0, 0];
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -257,7 +270,7 @@ export class PlayerController {
     if (!def) return false;
     this.cancelChannel();
     let r = this.inputMoving ? this.moveYaw : ent.r;
-    let d, lunge = null, leap = null;
+    let d, lunge = null, leap = null, seek = null;
     const blink = def.move && def.move.blink;
     const h0 = def.hits[0];
     const reach = def.basic ? (h0.range || this.cls.range) : def.range;
@@ -267,8 +280,9 @@ export class PlayerController {
         const dx = tgt.x - ent.x, dz = tgt.z - ent.z, dist = Math.hypot(dx, dz);
         r = Math.atan2(dx, dz);
         this.target = tgt;
+        if (def.aim === 'seek') seek = tgt;
         if (def.aim === 'ground') d = clamp(dist, 1.5, def.aimMax || 15);
-        if ((def.basic || !def.move) && h0?.shape === 'arc') {      // 한 걸음 모자라면 다가붙으며 벤다
+        if ((def.basic || !def.move) && !seek && h0?.shape === 'arc') {      // 한 걸음 모자라면 다가붙으며 벤다
           const gap = dist - tgt.radius - (h0.range - 0.7);
           if (gap > 0.15 && gap < 3.4) lunge = { dist: Math.min(gap, 2.6), t0: 0, t1: 0.1 };
         }
@@ -280,8 +294,20 @@ export class PlayerController {
     if (lunge && def.move && def.move.dist >= lunge.dist) lunge = null;
 
     const msg = { t: 'cast', k, x: r2(ent.x), z: r2(ent.z), r: r3(r) };
+    if (seek) {
+      // 적의 등 뒤로 옮겨 가 마주 선다. 막힌 곳이면 갈 수 있는 데까지만
+      const x0 = ent.x, z0 = ent.z, gap = seek.radius + 1.15;
+      let bx = seek.x - Math.sin(seek.r) * gap, bz = seek.z - Math.cos(seek.r) * gap;
+      if (Math.hypot(bx - x0, bz - z0) > def.aimMax) { bx = seek.x - Math.sin(r) * gap; bz = seek.z - Math.cos(r) * gap; }
+      this.moveBy(bx - x0, bz - z0);
+      if (Math.hypot(ent.x - bx, ent.z - bz) > 1.2) { ent.x = x0; ent.z = z0; this.moveBy(seek.x - Math.sin(r) * gap - x0, seek.z - Math.cos(r) * gap - z0); }
+      d = Math.hypot(ent.x - x0, ent.z - z0);
+      r = msg.r = r3(Math.atan2(seek.x - ent.x, seek.z - ent.z));
+      ent.fromX = x0; ent.fromZ = z0;
+    }
     if (d !== undefined) msg.d = r2(d);
     net.send(msg);
+    if (seek) { net.send({ t: 'mv', x: r2(ent.x), z: r2(ent.z), r: r3(r), m: 1 }); this.lastSent = { x: ent.x, z: ent.z, r, m: 1 }; }
     this.action = { def, k, t: 0, r, lunge: leap || lunge };
     ent.r = r;
     if (!def.basic) {
@@ -339,7 +365,8 @@ export class PlayerController {
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
     else {
       const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
-      if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
+      if (near && near.kind === 'o') it = { type: 'prop', ent: near, label: near.look.verb || '살피기', icon: near.look.icon || 'hand' };
+      else if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
       else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: { herb: 'herb', ore: 'pick', chest: 'chest' }[near.def.kind] || 'axe' };
       else if (heightAt(ent.x, ent.z) > -0.3 || deckHeight(ent.x, ent.z) > -Infinity) {
         const spot = fishingSpotAt(ent.x, ent.z);
@@ -364,6 +391,11 @@ export class PlayerController {
       this.attackHeld = false;
       ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
       openPanel('npc', it.ent.npc.id); this.game.ents.greet(it.ent.npc.id);
+      this.game.sfx.play('ui');
+    } else if (it.type === 'prop') {
+      if (this.busy() || this.dodge) return;
+      ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
+      net.send({ t: 'touch', id: it.ent.id });
       this.game.sfx.play('ui');
     } else if (it.type === 'node') {
       if (this.busy() || this.dodge) return;
@@ -397,11 +429,12 @@ export class PlayerController {
     if (msg.s === 'start') {
       this.gather = { id: msg.id, t: 0, dur: msg.dur };
       this.ent.model.play('gather', msg.dur + 0.3, { loop: true });
-      events.emit('channel', { label: this.game.ents.get(msg.id)?.def.kind === 'chest' ? '궤짝을 여는 중…' : '채집 중…', dur: msg.dur });
+      const o = this.game.ents.get(msg.id);
+      events.emit('channel', { label: o?.kind === 'o' ? o.look.doing || '손대는 중…' : o?.def?.kind === 'chest' ? '궤짝을 여는 중…' : '채집 중…', dur: msg.dur });
     } else {
       if (msg.s === 'done') {
         const node = this.gather && this.game.ents.get(this.gather.id);
-        const chest = node?.def.kind === 'chest';
+        const chest = node?.def?.kind === 'chest';
         this.game.sfx.play(chest ? 'chest' : 'pickup');
         if (node) playSparkle(this.game, node.x, node.y + 0.8, node.z, chest ? '#ffd76a' : undefined);
         if (chest) this.game.fx.pillar(node.x, node.z, { color: '#ffd76a', rad: 0.9, height: 6, life: 0.9 });
@@ -507,9 +540,11 @@ export class PlayerController {
   dodgeDanger() {
     const ent = this.ent;
     if (this.dodge || state.me.sta < this.dodgeCost()) return false;
+    // 일찌감치 비켜난다. 맞기 직전에 흘리는 '간파'와 신명은 손으로 할 때의 몫이다
+    const late = (COMBAT.evadeMs + 40 + Math.min(150, state.ping || 0)) / 1000;
     for (const dg of this.game.dangers) {
       const left = dg.until - this.game.ents.clock;
-      if (left > 0 && left < 0.42 && inShape(dg, ent.x, ent.z)) {
+      if (left > late && left < late + 0.36 && inShape(dg, ent.x, ent.z)) {
         let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
         if (dg.shape.shape === 'rect') r = dg.r + Math.PI / 2;
         else if (dg.shape.shape === 'arc') r = dg.r;      // 앞으로(몬스터 반대편) 빠져나간다
@@ -554,11 +589,11 @@ export class PlayerController {
     // 필살기는 정예·우두머리나 여럿이 모였을 때 쓴다
     const ult = SKILLS[this.cls.ult];
     if (me.lv >= ult.lv && me.rage >= COMBAT.rageMax && this.cdLeft(ult.id) <= 0 && dist <= Math.min(12, ult.range) && (tgt.strong || ents.countNear(tgt.x, tgt.z, 6) >= 3)) { out.skill = ult.id; return out; }
+    const c = { me, tgt, dist, near: ents.countNear(tgt.x, tgt.z, 6), close: ents.countNear(ent.x, ent.z, 5) };
     for (let i = this.cls.skills.length - 1; i >= 0; i--) {
       const k = this.cls.skills[i], base = SKILLS[k], def = this.actionOf(k);
-      if (me.lv < base.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;
-      if (k === 'mg_blink' && !(traitOf(state.sk, k) === 1 && dist < 11 && dist > 6)) continue;
-      if (k === 'ar_back' && dist > 6) continue;
+      if (base.manual || me.lv < base.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;
+      if (AUTO_WHEN[k] && !AUTO_WHEN[k](c)) continue;
       if (def.range > 0 && dist > def.range) continue;
       out.skill = k;
       return out;

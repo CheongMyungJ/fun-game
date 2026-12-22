@@ -1,5 +1,6 @@
 // 월드 장식: 나무·바위·덤불(인스턴싱), 마을 구조물, 다리/선착장. 그리고 충돌체.
 import * as THREE from 'three';
+import { DUNGEON_IDS } from '@shared/dungeons.js';
 import { WORLD, TOWNS, HILL, ALTAR, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist } from '@shared/world.js';
 import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
 import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS } from './terrain.js';
@@ -23,12 +24,13 @@ const BIOME_TREES = {
   hill: { d: 0.17, types: [['dead', 0.7], ['pine', 0.3]] },
   nether: { d: 0.11, types: [['dead', 0.92], ['pine', 0.08]] },
   altar: { d: 0, types: [['pine', 1]] },
+  temple: { d: 0, types: [['pine', 1]] }, palace: { d: 0, types: [['pine', 1]] }, forge: { d: 0, types: [['pine', 1]] },      // 던전은 engine/dungeon.js 가 꾸민다
 };
 
 // ------------------------------------------------------------ 카메라 가까이의 나무·건물 비쳐 보이기
 // 카메라와 캐릭터 사이를 가로막는 물체를 점점이 지워(디더) 시야를 틔운다. (외곽선 재질은 propOutline 이 같은 일을 한다)
 const fadeCache = new Map();
-function fadeMaterial(src) {
+export function fadeMaterial(src) {
   let m = fadeCache.get(src);
   if (m) return m;
   m = src.clone();
@@ -222,6 +224,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       const h = heightAt(x, z);
       if (h < 0.45) continue;
       const bi = biomeAt(x, z);
+      if (DUNGEON_IDS.includes(bi.biome)) continue;
       if (h < 0.9 && bi.biome !== 'marsh') continue;
       if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;

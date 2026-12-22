@@ -15,7 +15,10 @@ import { partyJoinWorld, partyLeaveWorld, updateParties } from './party.js';
 import { rollDaily, attState } from './daily.js';
 import { sendBlocks } from './social.js';
 import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrials } from './trial.js';
+import { updateDungeons } from './dungeon.js';
 import { updateEvents, eventMsg } from './events.js';
+import { updateArts, clearArts } from './arts.js';
+import { pawnMsg } from './pawns.js';
 import { updateEffects } from './effects.js';
 import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
@@ -63,6 +66,8 @@ export class World {
     this.nextTimeMsg = 0;
     this.timer = null;
     this._vis = new Set();
+    this.pawns = new Map();       // 우리 편과 기물(pawns.js)
+    this.zones = [];              // 자리에 남는 기술(arts.js)
     this.runs = new Map();        // 산군의 시련: 도전 id → 도전
     this.runByChar = new Map();   // 캐릭터 id → 도전
     this.trialBoard = { wk: '', list: [] };
@@ -204,8 +209,10 @@ export class World {
       if (e.def.scaled) o.lv = e.def.lv;
       if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
       if (e.phase) o.ph = e.phase;
+      if (e.form) o.fm = e.form;
       return o;
     }
+    if (e.kind !== 'n') return pawnMsg(e);
     return { id: e.id, k: 'n', m: e.type, x: e.x, z: e.z, up: e.up };
   }
 
@@ -233,6 +240,7 @@ export class World {
     gridOf(this, p).forNear(p.cell, (c) => {
       for (const q of c.players) if (q !== p && q.known.delete(p.id)) this.send(q, leave);
     });
+    if (grid !== p.grid || Math.hypot(x - p.x, z - p.z) > 40) clearArts(this, p);
     p.x = x; p.z = z;
     if (r !== undefined) p.r = r;
     p.mv = 0;
@@ -287,6 +295,7 @@ export class World {
     p.gone = true;
     if (p.duel) endDuel(this, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'leave');
     stopLife(this, p, null);
+    clearArts(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
     trialLeaveWorld(this, p);
     partyLeaveWorld(this, p);
@@ -328,7 +337,9 @@ export class World {
     // 하나가 잘못돼도 나머지 세계는 계속 돌아가게 따로 감싼다
     for (const p of this.players.values()) { try { updatePlayer(this, p, now, dt); updateEffects(this, p, now); } catch (e) { this.fail('플레이어 갱신', e); } }
     for (const m of this.monsters.values()) if (m.awake) { try { updateMonster(this, m, now, dt); } catch (e) { this.fail('몬스터 갱신', e); } }
+    try { updateArts(this, now, dt); } catch (e) { this.zones.length = 0; this.fail('기술 갱신', e); }
     if (this.projectiles.length) { try { updateProjectiles(this, now, dt); } catch (e) { this.projectiles.length = 0; this.fail('탄 갱신', e); } }
+    if (this.runs.size) { try { updateDungeons(this, now); } catch (e) { this.fail('던전 갱신', e); } }
     if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 

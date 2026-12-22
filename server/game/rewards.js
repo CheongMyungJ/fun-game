@@ -4,12 +4,13 @@ import { CLASSES } from '../../shared/classes.js';
 import { RARITY_WEIGHTS } from '../../shared/items.js';
 import { gearName, rollOptions } from '../../shared/gear.js';
 import { josa } from '../../shared/josa.js';
-import { MAX_LEVEL, PARTY } from '../../shared/constants.js';
+import { MAX_LEVEL, PARTY, SPIRIT } from '../../shared/constants.js';
 import { recalc } from './player.js';
 import { addItem } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { nearbyParty } from './party.js';
+import { spiritOf } from './arts.js';
 import { randInt } from './util.js';
 
 // 경험치 지급. 레벨이 오르면 true
@@ -71,20 +72,22 @@ function rollRarity(min = 0, luck = 0) {
 }
 
 const ARMOR_SLOTS = ['head', 'body', 'feet', 'acc'];
-export function rollDrop(p, tier, minRarity = 0) {
+export function rollDrop(p, tier, minRarity = 0, luck = 0) {
   const id = Math.random() < 0.34
     ? `w_${CLASSES[p.classId].weapon}_${tier}`
     : `a_${ARMOR_SLOTS[randInt(0, ARMOR_SLOTS.length - 1)]}_${tier}`;
-  return rollOptions({ id, n: 1, r: rollRarity(minRarity, p.stats.mods.luck), e: 0 });
+  return rollOptions({ id, n: 1, r: rollRarity(minRarity, p.stats.mods.luck + luck), e: 0 });
 }
 
 // xpMul: 파티 가산 등 경험치 배율
-function rewardOne(world, p, def, xpMul = 1) {
-  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul));
-  const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold));
+// purse: 몬스터가 빼앗아 간 엽전(도깨비)
+function rewardOne(world, p, def, xpMul = 1, purse = 0) {
+  const sp = spiritOf(world, p), joy = 1 + SPIRIT.xp * sp;
+  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul * joy));
+  const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold) * joy) + purse;
   const items = [];
   for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
-  if (def.eq && Math.random() < def.eq.p) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0));
+  if (def.eq && Math.random() < def.eq.p) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
   const got = giveItems(world, p, items);
   p.gold += gold;
   world.send(p, { t: 'loot', items: got, gold, xp });
@@ -126,7 +129,7 @@ export function rewardKill(world, m, killer) {
   for (const p of done) {
     const near = nearbyParty(world, p, m.x, m.z);
     const mul = 1 + PARTY.xpBonus * near.length;
-    rewardOne(world, p, def, mul);
+    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2);
     for (const q of near) if (!done.has(q)) assists.set(q, mul);
   }
   for (const [q, mul] of assists) rewardAssist(world, q, def, mul);

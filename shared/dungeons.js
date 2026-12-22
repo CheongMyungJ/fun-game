@@ -1,0 +1,149 @@
+// 던전 세 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
+//
+// rooms[i]: [x, z, 반지름] (던전 한가운데 기준). 0 은 들머리, 마지막은 우두머리 방. 이웃한 방은 곧은 길로 이어진다.
+//   길 i 는 방 i 와 i+1 사이. 방 i 의 일을 마치면 열린다(open = 열린 길의 수)
+// posts: [x, z, 반지름]  지나갈 수 없는 기둥
+// stages[i]: 방 i 에서 할 일
+//   fight  : waves [[몬스터, 수, 정예 수?], ...] 물결마다 모두 쓰러뜨린다
+//   lamps  : 비석의 수수께끼대로 석등 넷을 켠다. 틀리면 모두 꺼지고 요괴가 나온다
+//   bell   : 종을 울린 뒤 sec 초 동안 종을 지킨다
+//   tide   : 때때로 방에 물이 찬다(빛나는 물방울 안은 안전하다). 종 셋을 모두 울린 상태로 만든다
+//   clams  : 조개를 열어 진주 셋을 찾는다. 거품을 뿜는 조개에 진주가 있다
+//   carry  : 화로의 불씨를 용광로로 n 번 나른다. 기술을 쓰면 불씨가 꺼진다
+//   lava   : 바닥에서 쇳물이 번갈아 솟는다. 지렛대 둘을 당긴다
+//   boss   : 우두머리
+import { smoothstep } from './noise.js';
+
+export const DUNGEON = {
+  max: 4, joinSec: 15, keepSec: 90, limitSec: 25 * 60,
+  lives: 3,                    // 함께 쓰는 넋. 쓰러져도 이만큼은 다시 일어난다(한 사람 늘 때마다 하나 더)
+  hpPerPlayer: 0.6, hall: 3.7,  // hall: 길의 반폭
+  hard: { lv: 30, minLv: 28, hp: 1.3, atk: 1.12 },
+  roomXp: 0.03, clearXp: 0.09, dayXp: 0.22,       // 그 레벨의 다음 레벨까지 필요한 경험치에 대한 비율
+};
+
+export const DUNGEONS = {
+  temple: {
+    name: '잊힌 절터', glyph: '寺', color: '#c8a24a', lv: 12, minLv: 10, x: 420, z: -420, h: 5, mood: 'temple',
+    desc: '안개 바다에 잠긴 옛 절. 돌부처 하나가 아직도 빈 법당을 지킨다고 합니다.',
+    tip: '석등에 불을 켜는 차례, 종을 지키는 싸움, 돌기둥을 이용해야 하는 우두머리',
+    rooms: [[0, 86, 8], [0, 56, 14], [-36, 30, 14], [-12, -10, 14], [24, -46, 19]],
+    posts: [[14, -36, 1.3], [34, -36, 1.3], [14, -56, 1.3], [34, -56, 1.3]],
+    stages: [null,
+      { kind: 'fight', waves: [['jangseung', 3], ['fox', 4], ['jangseung', 3, 1]] },
+      { kind: 'lamps', guard: ['statue', 2], foe: ['geuseundae', 2] },
+      { kind: 'bell', sec: 60, every: 10, foes: [['jangseung', 2], ['geuseundae', 2], ['fox', 3]] },
+      { kind: 'boss', m: 'mireuk' }],
+  },
+  palace: {
+    name: '가라앉은 용궁', glyph: '龍', color: '#3ac0c8', lv: 18, minLv: 16, x: -440, z: -440, h: 3.2, mood: 'palace',
+    desc: '용왕이 떠난 뒤 물에 잠긴 궁궐. 새우와 게 병졸들은 주인이 돌아온 줄만 압니다.',
+    tip: '차오르는 밀물, 진주를 품은 조개, 껍데기에 숨는 우두머리',
+    rooms: [[-78, 44, 8], [-50, 26, 14], [-12, 44, 15], [28, 22, 14], [20, -32, 19]],
+    posts: [],
+    stages: [null,
+      { kind: 'fight', waves: [['saeu', 4], ['ge', 3], ['saeu', 4, 1]] },
+      { kind: 'tide', every: 15, foe: [['saeu', 2], ['ge', 1]], most: 4 },
+      { kind: 'clams', guard: ['ge', 3], foe: ['saeu', 3] },
+      { kind: 'boss', m: 'jara' }],
+  },
+  forge: {
+    name: '저승 대장간', glyph: '冶', color: '#ff7a3a', lv: 25, minLv: 23, x: 420, z: 440, h: 5, mood: 'forge',
+    desc: '저승의 쇠를 벼리던 곳. 쇠란 쇠는 모조리 먹어 치우는 짐승이 자리를 잡았습니다.',
+    tip: '꺼지기 쉬운 불씨 나르기, 솟구치는 쇳물, 쇠를 먹고 커지는 우두머리',
+    rooms: [[66, 62, 8], [40, 40, 14], [-2, 52, 14], [-40, 22, 15], [-16, -32, 19]],
+    posts: [],
+    stages: [null,
+      { kind: 'fight', waves: [['yacha', 3], ['bulgae', 3], ['yacha', 3, 1]] },
+      { kind: 'carry', n: 3, every: 11, foe: [['bulgae', 1], ['geuseundae', 2]], most: 4 },
+      { kind: 'lava', every: 3.1, guard: ['geuseundae', 3] },
+      { kind: 'boss', m: 'bulgasari' }],
+  },
+};
+export const DUNGEON_IDS = Object.keys(DUNGEONS);
+for (const id of DUNGEON_IDS) { const d = DUNGEONS[id]; d.id = id; d.R = Math.max(...d.rooms.map((r) => Math.hypot(r[0], r[1]) + r[2])) + 8; }
+const LIST = Object.values(DUNGEONS);
+
+// ---------------------------------------------------------------- 모양
+function segDist(px, pz, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t);
+}
+// 던전 바닥 가장자리까지의 거리(안쪽이 음수)
+export function dunEdge(d, x, z) {
+  const lx = x - d.x, lz = z - d.z;
+  let e = Infinity;
+  for (let i = 0; i < d.rooms.length; i++) {
+    const r = d.rooms[i];
+    e = Math.min(e, Math.hypot(lx - r[0], lz - r[1]) - r[2]);
+    if (i) e = Math.min(e, segDist(lx, lz, d.rooms[i - 1], r) - DUNGEON.hall);
+  }
+  return e;
+}
+// (x,z) 둘레의 던전
+export function dungeonAt(x, z, pad = 0) {
+  if (Math.abs(x) < 240 || Math.abs(z) < 240) return null;
+  for (const d of LIST) if (Math.hypot(x - d.x, z - d.z) < d.R + pad) return d;
+  return null;
+}
+// 지형: 방과 길만 물 위로 솟는다
+export function dungeonHeight(x, z, h) {
+  const d = dungeonAt(x, z, 4);
+  if (!d) return h;
+  const e = dunEdge(d, x, z);
+  return e > 5 ? h : h + (d.h - h) * smoothstep(5, 1.2, e);
+}
+// 던전 안에서 걸을 수 있는 곳인가. open: 열린 길의 수
+export function dunWalk(d, open, x, z, pad = 0) {
+  const lx = x - d.x, lz = z - d.z;
+  let ok = false;
+  for (let i = 0; i <= open && i < d.rooms.length && !ok; i++) {
+    const r = d.rooms[i];
+    ok = Math.hypot(lx - r[0], lz - r[1]) < r[2] - pad || (i < open && i + 1 < d.rooms.length && segDist(lx, lz, r, d.rooms[i + 1]) < DUNGEON.hall - pad);
+  }
+  if (ok) for (const p of d.posts) if (Math.hypot(lx - p[0], lz - p[1]) < p[2] + pad) return false;
+  return ok;
+}
+export const roomPos = (d, i) => [d.x + d.rooms[i][0], d.z + d.rooms[i][1]];
+// 몇 번째 방 안인가(없으면 -1)
+export function roomAt(d, x, z, pad = 0) {
+  for (let i = d.rooms.length - 1; i >= 0; i--) { const r = d.rooms[i]; if (Math.hypot(x - d.x - r[0], z - d.z - r[1]) < r[2] - pad) return i; }
+  return -1;
+}
+// 길 i 를 막는 문의 자리: 방 i 의 가장자리, 다음 방을 바라본다
+export function gatePos(d, i) {
+  const a = d.rooms[i], b = d.rooms[i + 1], r = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  return { x: d.x + a[0] + Math.sin(r) * (a[2] + 0.6), z: d.z + a[1] + Math.cos(r) * (a[2] + 0.6), r };
+}
+// 방 i 에서 다음 길이 난 쪽의 방향, 들어온 쪽의 방향
+export const outDir = (d, i) => { const a = d.rooms[i], b = d.rooms[i + 1] || [2 * a[0] - d.rooms[i - 1][0], 2 * a[1] - d.rooms[i - 1][1]]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
+export const inDir = (d, i) => { const a = d.rooms[i], b = d.rooms[i - 1]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
+
+// ---------------------------------------------------------------- 석등 수수께끼: names 는 켜야 하는 차례
+export const RIDDLES = [
+  { text: '꽃 피고, 매미 울고, 단풍 들고, 눈이 내린다.', names: ['봄', '여름', '가을', '겨울'] },
+  { text: '열두 띠가 도는 차례로 불을 밝혀라.', names: ['소', '토끼', '말', '닭'] },
+  { text: '열두 띠가 도는 차례로 불을 밝혀라.', names: ['쥐', '호랑이', '뱀', '돼지'] },
+  { text: '작은 것이 먼저, 큰 것이 나중이다.', names: ['개미', '참새', '사슴', '고래'] },
+  { text: '물은 높은 데서 낮은 데로 흐른다.', names: ['구름', '산', '내', '바다'] },
+  { text: '어린 것이 자라 늙은 것이 된다.', names: ['씨앗', '새싹', '나무', '그루터기'] },
+  { text: '새벽부터 밤까지 하루가 흐른다.', names: ['닭 울음', '한낮 해', '노을', '부엉이'] },
+];
+
+// ---------------------------------------------------------------- 보상
+export function dungeonChest(lv, hard, first) {
+  return { essence: Math.round((8 + lv * 0.9) * (hard ? 2 : 1)), gold: Math.round((120 + lv * lv * 1.6) * (hard ? 1.5 : 1)), minRarity: (hard ? 2 : 1) + (first ? 1 : 0), gear: hard ? 2 : 1, stones: 1 + (hard ? 2 : 0) };
+}
+// 저장되는 기록 { day, got: { 던전: 1 } 오늘 처음 받은 것, n: { 던전: 깬 횟수 }, best: { 던전|던전+ : 초 } }
+export function sanitizeDungeon(s) {
+  const out = { day: typeof s?.day === 'string' ? s.day.slice(0, 10) : '', got: {}, n: {}, best: {} };
+  for (const id of DUNGEON_IDS) {
+    if (s?.got?.[id]) out.got[id] = 1;
+    for (const k of [id, id + '+']) {
+      if (s?.n?.[k] > 0) out.n[k] = Math.min(1e6, s.n[k] | 0);
+      if (s?.best?.[k] > 0) out.best[k] = Math.min(1e5, s.best[k] | 0);
+    }
+  }
+  return out;
+}

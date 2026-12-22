@@ -3,7 +3,8 @@
 // 동작(action) 공통 형식:
 //   id, name, glyph(버튼에 표시할 한자), lv(습득 레벨), mp, cd(초), dur(동작 길이 초),
 //   cancel(이 시간 이후 다음 동작 입력 가능), anim(모델 애니메이션 이름), range(자동 조준·자동사냥용 유효 사거리),
-//   aim: 'dir'(바라보는 방향) | 'ground'(전방 d 미터 지점, cast 메시지의 d 사용, 최대 aimMax),
+//   aim: 'dir'(바라보는 방향) | 'ground'(전방 d 미터 지점, cast 메시지의 d 사용, 최대 aimMax) | 'seek'(적의 등 뒤로 d 미터 옮겨 간다),
+//   manual: 자동사냥이 쓰지 않는 기술,
 //   move: { dist, t0, t1, blink? }  동작 중 전방(음수면 후방) 이동,
 //   iframe: [t0, t1]  무적 구간,
 //   hits: [ 판정 ],  buff: { id, name, dur, atk?, def?, crit? ... (배율 가산) },  stealth: 초
@@ -13,8 +14,19 @@
 //   shape 'circle' : rad, fwd(전방 오프셋)     - aim 'ground' 면 fwd 대신 d 사용
 //   shape 'rect'   : len(전방), back(후방), wid
 //   shape 'proj'   : speed, range, rad, pierce, explode(폭발 반경), n(발수), spread(도)
-//   그 밖에: crit(치명타 확률 가산), leech(준 피해의 이만큼 체력 회복), kb 가 음수면 끌어당긴다
+//   그 밖에: exec·execMul(체력이 exec 비율 아래인 적에게 피해 배율), reset(쓰러뜨리면 재사용 대기가 없어진다),
+//            crit(치명타 확률 가산), leech(준 피해의 이만큼 체력 회복), kb 가 음수면 끌어당긴다
 // 판정 원점은 "판정 시각의 시전자 위치", 방향은 "시전 시 방향 r" 이다.
+//
+// 15·25레벨 기술은 때리고 끝나지 않고 싸우는 방식을 바꾼다. art 에 적고 server/game/arts.js 가 다룬다.
+//   parry : t0..t1 사이에 맞을 공격을 흘리고 둘레 rad 에 되받아친다(mult, stun). refund: 성공하면 돌려받는 재사용 대기의 비율
+//   orbs  : 칼 n 자루가 dur 초 동안 몸을 돈다. 공격을 맞힐 때마다 한 자루씩 날아가고, 구르면 남은 것이 모두 쏟아진다
+//   trap  : 밟으면 터지는 덫(rad 밟는 반경, boom 터지는 반경, arm 준비 시간, max 한꺼번에 놓을 수 있는 수)
+//   hawk  : 매가 dur 초 동안 내가 때린 적을 every 초마다 쪼고, 쪼인 적은 받는 피해가 weak 만큼 는다
+//   well  : 자리에 남아 every 초마다 적을 pull 미터씩 끌어당긴다. 끝날 때 end 배율로 터진다
+//   ward  : 안에 있는 우리 편이 받는 피해를 cut 만큼 줄이고, 적의 탄을 지우고, 재사용 대기를 haste 배로 흘려 보낸다
+//   decoy : 서 있던 자리에 분신을 남긴다. taunt 안의 적이 dur 초 동안 분신을 노리고, 끝나면 boom 반경으로 터진다
+//   seek  : 겨눈 적의 등 뒤로 옮겨 간다(cast 의 d 만큼). 체력이 exec 아래면 피해가 execMul 배, 쓰러뜨리면 곧바로 다시 쓸 수 있다
 //
 // 필살기(ult: true)는 내공 대신 기세(rage)를 다 써서 낸다. 기술 단련과 비결은 growth.js 의 resolveAction 이 덧입힌다.
 
@@ -48,6 +60,19 @@ export const SKILLS = {
     desc: '뛰어올라 내려찍어 넓은 범위에 큰 피해를 준다.',
   },
 
+  sw_parry: {
+    id: 'sw_parry', name: '되받아치기', glyph: '返', lv: 15, mp: 14, cd: 11, dur: 1.1, cancel: 0.95, anim: 'guard', range: 3, aim: 'dir', manual: true,
+    hits: [], art: { k: 'parry', t0: 0.03, t1: 0.95, rad: 4.8, mult: 3.4, stun: 1.4, refund: 0.6 },
+    fx: { kind: 'guard', color: '#ffe08a' },
+    desc: '1초 남짓 칼을 세워 버틴다. 그 사이 맞을 공격을 흘리고 둘레의 적을 크게 되받아친다. 성공하면 재사용 대기가 60% 줄어든다.',
+  },
+  sw_swords: {
+    id: 'sw_swords', name: '어검술', glyph: '劍', lv: 25, mp: 32, cd: 26, dur: 0.6, cancel: 0.45, anim: 'swordUp', range: 7, aim: 'dir',
+    hits: [], art: { k: 'orbs', n: 6, dur: 14, mult: 1.15 },
+    fx: { kind: 'orbs', color: '#bfe8ff' },
+    desc: '칼 여섯 자루를 불러 몸에 두른다. 공격이 맞을 때마다 한 자루가 날아가 꽂히고, 구르면 남은 칼이 한꺼번에 쏟아진다.',
+  },
+
   // ------------------------------------------------------------ 궁사
   ar_rapid: {
     id: 'ar_rapid', name: '속사', glyph: '連', lv: 1, mp: 10, cd: 5, dur: 0.95, cancel: 0.8, anim: 'rapid', range: 17, aim: 'dir',
@@ -75,6 +100,19 @@ export const SKILLS = {
     desc: '기를 모아 모든 것을 꿰뚫는 화살 한 발을 쏜다.',
   },
 
+  ar_trap: {
+    id: 'ar_trap', name: '올무', glyph: '罠', lv: 15, mp: 14, cd: 9, dur: 0.5, cancel: 0.36, anim: 'plant', range: 9, aim: 'ground', aimMax: 9, aimDefault: 1.5,
+    hits: [], art: { k: 'trap', rad: 1.5, boom: 3.4, arm: 0.6, dur: 25, max: 2, mult: 2.3, stun: 2 },
+    fx: { kind: 'trap', color: '#ffe07a' },
+    desc: '바닥에 덫을 놓는다. 밟은 적과 둘레의 적을 2초 묶는다. 두 개까지 미리 깔아 두고 적을 끌어들일 수 있다.',
+  },
+  ar_hawk: {
+    id: 'ar_hawk', name: '매 부르기', glyph: '鷹', lv: 25, mp: 28, cd: 28, dur: 0.6, cancel: 0.45, anim: 'skyShot', range: 16, aim: 'dir',
+    hits: [], art: { k: 'hawk', dur: 15, every: 0.9, mult: 0.85, weak: 0.15 },
+    fx: { kind: 'hawk', color: '#ffd890' },
+    desc: '매를 띄운다. 15초 동안 내가 때린 적을 쫓아 쪼고, 쪼인 적은 잠시 받는 피해가 15% 는다.',
+  },
+
   // ------------------------------------------------------------ 도사
   mg_fire: {
     id: 'mg_fire', name: '화염부', glyph: '火', lv: 1, mp: 12, cd: 4, dur: 0.6, cancel: 0.45, anim: 'castFwd', range: 16, aim: 'dir',
@@ -100,6 +138,19 @@ export const SKILLS = {
     hits: [{ t: 0.5, shape: 'circle', rad: 4.8, mult: 1.6 }, { t: 0.8, shape: 'circle', rad: 4.8, mult: 1.6 }, { t: 1.1, shape: 'circle', rad: 4.8, mult: 1.6, stun: 1 }],
     fx: { kind: 'thunder', color: '#fff48a' },
     desc: '지정한 곳에 벼락을 세 번 내리친다.',
+  },
+
+  mg_well: {
+    id: 'mg_well', name: '태극진', glyph: '陣', lv: 15, mp: 24, cd: 14, dur: 0.7, cancel: 0.5, anim: 'castUp', range: 14, aim: 'ground', aimMax: 15, aimDefault: 8,
+    hits: [], art: { k: 'well', rad: 6.5, arm: 0.35, dur: 4, every: 0.4, mult: 0.32, pull: 1.3, end: 1.5 },
+    fx: { kind: 'well', color: '#8fb8ff' },
+    desc: '땅에 소용돌이치는 진을 펼쳐 4초 동안 적을 가운데로 끌어모으고, 끝날 때 터진다.',
+  },
+  mg_ward: {
+    id: 'mg_ward', name: '금강결계', glyph: '界', lv: 25, mp: 34, cd: 30, dur: 0.6, cancel: 0.45, anim: 'castUp', range: 9, aim: 'dir',
+    hits: [], art: { k: 'ward', rad: 6, dur: 9, cut: 0.4, haste: 2 },
+    fx: { kind: 'ward', color: '#ffe6a0' },
+    desc: '선 자리에 결계를 친다. 9초 동안 안에 있는 우리 편은 피해를 40% 덜 받고 재사용 대기가 두 배로 빨리 돌며, 날아드는 탄이 지워진다.',
   },
 
   // ------------------------------------------------------------ 자객
@@ -130,6 +181,20 @@ export const SKILLS = {
     hits: [0.2, 0.4, 0.6, 0.8].map((t) => ({ t, shape: 'circle', rad: 3.3, fwd: 0, mult: 1.2 })),
     fx: { kind: 'spin', color: '#ff7a9a' },
     desc: '회오리처럼 돌진하며 주변의 적을 네 번 벤다. 이동 중 무적.',
+  },
+
+  as_decoy: {
+    id: 'as_decoy', name: '그림자 분신', glyph: '分', lv: 15, mp: 16, cd: 15, dur: 0.45, cancel: 0.32, anim: 'vanish', range: 6, aim: 'dir',
+    move: { dist: -4.5, t0: 0.02, t1: 0.24 }, iframe: [0, 0.4],
+    hits: [], art: { k: 'decoy', dur: 4.5, taunt: 12, boom: 4.2, mult: 2.6 },
+    fx: { kind: 'smoke', color: '#9a7ae0' },
+    desc: '그림자를 남기고 뒤로 물러난다. 둘레의 적이 4.5초 동안 분신을 쫓고, 분신은 사라지며 터진다.',
+  },
+  as_exec: {
+    id: 'as_exec', name: '숨통 끊기', glyph: '斷', lv: 25, mp: 24, cd: 16, dur: 0.5, cancel: 0.36, anim: 'crossSlash', range: 11, aim: 'seek', aimMax: 14, iframe: [0, 0.32],
+    hits: [{ t: 0.16, shape: 'arc', range: 3, angle: 140, mult: 2.8, exec: 0.35, execMul: 1.9, reset: true }], art: { k: 'seek' },
+    fx: { kind: 'exec', color: '#ff6a8a' },
+    desc: '적의 등 뒤로 단숨에 옮겨 가 벤다. 체력이 35% 아래면 피해가 두 배 가까이 늘고, 쓰러뜨리면 바로 다시 쓸 수 있다.',
   },
 
   // ------------------------------------------------------------ 필살기 (기세 100)
@@ -173,7 +238,7 @@ export const CLASSES = {
       B({ dur: 0.42, cancel: 0.3, anim: 'slashL', hits: [{ t: 0.16, shape: 'arc', range: 2.9, angle: 130, mult: 1.05 }] }),
       B({ dur: 0.62, cancel: 0.48, anim: 'slashDown', move: { dist: 0.9, t0: 0.05, t1: 0.2 }, hits: [{ t: 0.26, shape: 'arc', range: 3.3, angle: 150, mult: 1.5, kb: 1.5 }] }),
     ],
-    skills: ['sw_dash', 'sw_spin', 'sw_roar', 'sw_tiger'], ult: 'sw_ult',
+    skills: ['sw_dash', 'sw_spin', 'sw_roar', 'sw_tiger', 'sw_parry', 'sw_swords'], ult: 'sw_ult',
   },
   archer: {
     id: 'archer', name: '궁사', role: '원거리 · 궁수', weapon: 'bow', range: 15, color: '#2e8b57',
@@ -184,7 +249,7 @@ export const CLASSES = {
       B({ dur: 0.45, cancel: 0.34, anim: 'shoot', hits: [{ t: 0.2, shape: 'proj', speed: 40, range: 20, rad: 0.5, mult: 0.95 }] }),
       B({ dur: 0.6, cancel: 0.46, anim: 'shoot2', hits: [{ t: 0.25, shape: 'proj', speed: 40, range: 20, rad: 0.5, mult: 0.85, n: 2, spread: 7 }] }),
     ],
-    skills: ['ar_rapid', 'ar_back', 'ar_rain', 'ar_snipe'], ult: 'ar_ult',
+    skills: ['ar_rapid', 'ar_back', 'ar_rain', 'ar_snipe', 'ar_trap', 'ar_hawk'], ult: 'ar_ult',
   },
   mage: {
     id: 'mage', name: '도사', role: '원거리 · 마법사', weapon: 'staff', range: 13, color: '#3a7bd5',
@@ -195,7 +260,7 @@ export const CLASSES = {
       B({ dur: 0.5, cancel: 0.36, anim: 'castFwd2', hits: [{ t: 0.22, shape: 'proj', speed: 26, range: 17, rad: 0.6, mult: 1.0 }] }),
       B({ dur: 0.65, cancel: 0.5, anim: 'castFwd', hits: [{ t: 0.28, shape: 'proj', speed: 26, range: 17, rad: 0.7, mult: 1.2, explode: 2.3 }] }),
     ],
-    skills: ['mg_fire', 'mg_frost', 'mg_blink', 'mg_thunder'], ult: 'mg_ult',
+    skills: ['mg_fire', 'mg_frost', 'mg_blink', 'mg_thunder', 'mg_well', 'mg_ward'], ult: 'mg_ult',
   },
   assassin: {
     id: 'assassin', name: '자객', role: '근접 · 암살자', weapon: 'dagger', range: 2.2, color: '#6c3fa0',
@@ -207,7 +272,7 @@ export const CLASSES = {
       B({ dur: 0.3, cancel: 0.22, anim: 'stabR', hits: [{ t: 0.1, shape: 'arc', range: 2.5, angle: 110, mult: 0.75 }] }),
       B({ dur: 0.5, cancel: 0.38, anim: 'crossSlash', move: { dist: 0.8, t0: 0.04, t1: 0.16 }, hits: [{ t: 0.2, shape: 'arc', range: 2.8, angle: 130, mult: 1.3, kb: 1 }] }),
     ],
-    skills: ['as_stab', 'as_flurry', 'as_stealth', 'as_storm'], ult: 'as_ult',
+    skills: ['as_stab', 'as_flurry', 'as_stealth', 'as_storm', 'as_decoy', 'as_exec'], ult: 'as_ult',
   },
 };
 export const CLASS_IDS = Object.keys(CLASSES);

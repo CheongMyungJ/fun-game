@@ -7,12 +7,16 @@ import { inShape } from '../../shared/geom.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
 import { isInvulnerable, addBuff, addBudget, startPoint } from './player.js';
-import { engage, killMonster, stunMonster, knockback } from './monsters.js';
+import { engage, killMonster, stunMonster, knockback, cutAttack } from './monsters.js';
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
 import { gridOf } from './aoi.js';
 import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal } from './effects.js';
 import { trialDeath, leaveTrial } from './trial.js';
+import { dunRise, carryEnd } from './dungeon.js';
+import { dunWalk } from '../../shared/dungeons.js';
+import { castArt, tryParry, wardBlocks, clearArts, guardCut } from './arts.js';
+import { hurtPawn } from './pawns.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
 const PLAYER_RADIUS = 0.45;
@@ -39,7 +43,7 @@ function crossesSolid(x0, z0, x1, z1, dist) {
 export function applyMove(world, p, x, z, r, mv) {
   const dist = Math.hypot(x - p.x, z - p.z);
   if (dist > 0.001) {
-    if (dist > p.budget + 0.6 || !walkable(x, z) || crossesSolid(p.x, p.z, x, z, dist)) {
+    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && !dunWalk(p.run.dun, p.run.open, x, z, -0.7)) || crossesSolid(p.x, p.z, x, z, dist)) {
       world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z) });
       world.metrics.moveRejects++;
       if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, x: r2(p.x), z: r2(p.z) });
@@ -81,6 +85,7 @@ export function handleDodge(world, p, msg) {
   // 회피는 진행 중인 동작의 '아직 안 나간' 판정을 끊는다
   if (p.curCast && now < p.curCast.cancelAt) p.cutCast = { seq: p.curCast.seq, before: p.curCast.cancelAt };
   stopLife(world, p, '');
+  p.parry = null;
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, 1);
   p.actReadyAt = now + DODGE.dur * 1000 * 0.8;
   p.sent.sta = Math.floor(p.sta);
@@ -113,6 +118,7 @@ export function handleCast(world, p, msg) {
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
   stopLife(world, p, '');
+  if (p.carry) carryEnd(world, p, p.carry.k === 'ember' ? '기술을 쓰는 바람에 불씨가 꺼졌습니다.' : '기술을 쓰느라 짐을 떨어뜨렸습니다.');
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, p.mv);
   const r = normAngle(msg.r);
   p.r = r;
@@ -135,7 +141,11 @@ export function handleCast(world, p, msg) {
   if (a.aim === 'ground') {
     d = clamp(isNum(msg.d) ? msg.d : a.aimDefault, 0, a.aimMax);
     gx = p.x + Math.sin(r) * d; gz = p.z + Math.cos(r) * d;
+  } else if (a.aim === 'seek') {      // 적의 등 뒤로: 옮겨 갈 만큼만 이동 예산을 얹어 준다
+    d = clamp(isNum(msg.d) ? msg.d : 0, 0, a.aimMax);
+    addBudget(p, d + 1.5);
   }
+  p.parry = null;
   for (const h of a.hits) {
     const at = now + h.t * 1000;
     world.schedule(at, () => playerHit(world, p, a, h, r, gx, gz, seq, at));
@@ -153,6 +163,7 @@ export function handleCast(world, p, msg) {
   if (a.buff) addBuff(world, p, a.buff, a.buff.dur);
   if (a.heal) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * a.heal); world.sendVitals(p); world.sendHp(p); }
   if (a.ult) onUlt(world, p);
+  if (a.art) castArt(world, p, a, r, gx, gz, seq);
 }
 
 const kindOf = (k) => (k[0] === 'b' && k.length === 2 ? 'basic' : k.endsWith('_ult') ? 'ult' : 'skill');
@@ -197,17 +208,21 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     if (t.dead) return;
     if (t.state === 'return') { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
     const kind = kindOf(k);
-    const res = strike(world, p, t, h.mult, { kind, k, crit: h.crit, leech: h.leech, stun: h.stun });
+    const res = strike(world, p, t, h.mult, { kind, k, crit: h.crit, leech: h.leech, stun: h.stun, exec: h.exec, execMul: h.execMul });
     if (!res) return;
     breakStealth(world, p);
     const msg = { t: 'hit', s: p.id, g: t.id, d: res.dmg, c: res.crit ? 1 : 0, hp: Math.max(0, t.hp), k };
+    if (res.back) msg.b = 1; else if (res.block) msg.b = 2;
     if (t.poiseMax) msg.po = Math.min(100, Math.round((t.poise / t.poiseMax) * 100));
     if (t.hp <= 0) {
       world.sendNear(t, msg);
-      killMonster(world, t, p);
+      killMonster(world, t, p, res.back);
+      if (h.reset) onExecKill(world, p, h, k);
       return;
     }
     let stunned = 0;
+    // 맥 끊기: 큰 기술을 모으는 동안 기절시키거나 세게 밀치거나 등 뒤를 기술로 찌르면
+    if (h.stun || Math.abs(h.kb || 0) >= COMBAT.cutKb || (res.back && kind === 'skill')) cutAttack(world, p, t);
     if (h.stun) stunned = stunMonster(world, t, h.stun);
     if (stunned) msg.stun = r2(stunned);
     if (h.kb && knockback(world, t, fromX, fromZ, h.kb, r)) msg.kb = [r2(t.x), r2(t.z)];
@@ -221,6 +236,7 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
 
   // 결투 상대
   const duel = p.duel;
+  if (duel && now >= duel.at && (duel.a === t || duel.b === t) && t !== p && !isInvulnerable(t, now) && tryParry(world, t)) return;
   if (!duel || now < duel.at || t === p || t.dead || (duel.a !== t && duel.b !== t)) return;
   if (isInvulnerable(t, now)) { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
   const crit = Math.random() < p.stats.crit;
@@ -243,6 +259,16 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
   if (!p.known.has(t.id)) world.send(p, msg);
   if (msg.stun) world.setSt(t, t.st | ST_STUN);
   if (t.hp <= 1) endDuel(world, duel, p, t, 'ko');
+}
+
+// 숨통 끊기로 쓰러뜨렸다: 바로 다시 쓸 수 있다
+function onExecKill(world, p, h, k) {
+  p.cds[k] = world.now;
+  world.send(p, { t: 'cd', k, until: p.cds[k] });
+  p.sta = Math.min(100, p.sta + 15); p.nextMeAt = 0;
+  if (!h.onKill) return;
+  p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * h.onKill.heal);
+  addBuff(world, p, h.onKill.buff, h.onKill.dur);
 }
 
 // ---------------------------------------------------------------- 투사체
@@ -301,6 +327,7 @@ function collidePlayerProj(world, pr, owner) {
 }
 
 function collideMonsterProj(world, pr) {
+  if (world.zones.length && wardBlocks(world, pr)) return true;
   let victim = null, best = Infinity;
   pr.grid.forNear(pr.grid.cellOf(pr.x, pr.z), (c) => {
     for (const p of c.players) {
@@ -308,14 +335,21 @@ function collideMonsterProj(world, pr) {
       const d = Math.hypot(p.x - pr.x, p.z - pr.z);
       if (d <= pr.rad + PLAYER_RADIUS && d < best) { best = d; victim = p; }
     }
+    if (world.pawns.size) for (const e of c.others) {
+      if (e.kind !== 'e' || e.dead || pr.seen.has(e.id)) continue;
+      const d = Math.hypot(e.x - pr.x, e.z - pr.z);
+      if (d <= pr.rad + PLAYER_RADIUS && d < best) { best = d; victim = e; }
+    }
   });
   if (!victim) return false;
+  if (!victim.isPlayer) { hurtPawn(world, victim, pr.owner, pr.atk, pr.h.mult, pr.lv); return true; }
   if (isInvulnerable(victim, world.now)) {
     pr.seen.add(victim.id);   // 무적으로 통과
     world.sendNear(victim, { t: 'miss', s: pr.owner, g: victim.id });
     onEvade(world, victim);
     return false;
   }
+  if (tryParry(world, victim)) return true;
   damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult, victim.stats.def, pr.lv, Math.random()));
   return true;
 }
@@ -346,7 +380,9 @@ export function updateProjectiles(world, now, dt) {
 
 // ---------------------------------------------------------------- 피해/사망/부활
 export function damagePlayer(world, srcId, p, dmg) {
-  if (p.dead) return;
+  if (p.dead || world.now < p.graceUntil) return;
+  const cut = guardCut(world, p);
+  if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');
@@ -364,6 +400,8 @@ export function killPlayer(world, p, byId) {
   p.deadAt = world.now;
   p.mv = 0;
   p.stunUntil = 0; p.stealthUntil = 0;
+  p.spiritUntil = 0;
+  clearArts(world, p);
   stopLife(world, p, '');
   world.setSt(p, ST_DEAD | (p.st & ST_DUEL));
   world.sendNear(p, { t: 'die', id: p.id, by: byId || 0 });
@@ -386,6 +424,7 @@ function respawnPoint(p) {
 export function handleRespawn(world, p) {
   const now = world.now;
   if (!p.dead || now < p.deadAt + DEATH.respawnDelay * 1000 - 100) return;
+  if (p.run?.dun) return dunRise(world, p);
   if (p.run) return leaveTrial(world, p);      // 시련에서 쓰러졌으면 포기하고 나간다
   p.dead = false;
   p.hp = Math.ceil(p.stats.mhp * 0.5);

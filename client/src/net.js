@@ -159,6 +159,7 @@ function dispatch(msg) {
     case 'q': state.quests = msg.q; events.emit('q', msg); break;
     case 'life': state.life = msg.life; events.emit('life', msg); break;
     case 'buffs': state.buffs = msg.b; events.emit('buffs', msg); break;
+    case 'spirit': state.me.spirit = msg.n; state.me.spiritUntil = msg.until; events.emit('spirit', msg); break;
     case 'cd': state.cds[msg.k] = msg.until; events.emit('cd', msg); break;
     case 'market': state.market = msg; events.emit('market', msg); break;
     case 'time': state.timeOffset = msg.now - Date.now(); state.day = msg.day; break;

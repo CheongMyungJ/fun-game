@@ -26,7 +26,12 @@ export const COMBAT = {
   rageMax: 100, rageLv: 5, rageBasic: 3, rageSkill: 2.4, rageEvade: 16, rageHurt: 3, rageBroke: 18,
   evadeMs: 330, evadeSta: 18, counterSec: 2.5, counterAtk: 0.3,          // 맞기 직전 evadeMs 안에 구르면 '간파'
   poiseBoss: 130, poiseElite: 26, brokenBoss: 4.5, brokenElite: 3.5, brokenDmg: 1.3,   // 자세가 무너진 동안 받는 피해 배율
+  backDmg: 1.2, backDeg: 110,         // 등 뒤에서 때리면. 바라보는 쪽에서 backDeg 도보다 더 돌아간 자리
+  cutKb: 2, cutBoss: 1.7, cutElite: 2.2, cutPoise: 0.3,       // 맥 끊기: 밀쳐 내는 힘이 cutKb 넘거나 기절시키는 공격으로. 끊긴 뒤 멈추는 초, 자세 막대 비율
+  tokens: 2,                          // 한 사람을 한꺼번에 때리는 보통 몬스터 수. 나머지는 둘레를 돌며 기다린다
 };
+// 신명: 간파·되받아치기·맥 끊기·등 뒤 마무리로 쌓인다. 한 겹마다 경험치·엽전 +xp, 좋은 등급 +luck
+export const SPIRIT = { max: 5, sec: 30, xp: 0.06, luck: 0.03 };
 
 export const POTION_CD = 4;       // 물약 공용 재사용 시간(초)
 export const DAY_LENGTH = 1200;   // 게임 속 하루(초)

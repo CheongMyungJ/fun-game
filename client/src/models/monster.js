@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { MONSTERS } from '@shared/monsters.js';
 import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade as shadeRaw, mix, TAU } from './util.js';
+import { dunBiped, IRON, ironDress, ironForm } from './dunmon.js';
 import { makeLeg, bipedLegs, restFeet, bipedGait, bipedGround, footAngle, quadRest, quadGait, quadGround } from './gait.js';
 
 const PI = Math.PI;
@@ -964,9 +965,12 @@ class BipedMonster extends RigModel {
 }
 
 function bipedProto(def, look) {
-  let body, cfg, defs;
+  let body, cfg, defs, init = null;
   const scale = look.scale || 1;
-  if (look.totem) {
+  if (look.sea || look.buddha) {
+    const q = dunBiped(look);
+    body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = bipedDefs({ spinCircle: look.sea === 'crab' });
+  } else if (look.totem) {
     body = buildTotem(look);
     cfg = {
       scale, toon: WOOD, waddle: 0.13, stiff: 1, lie: 0.29,
@@ -995,7 +999,7 @@ function bipedProto(def, look) {
   const I = body.rig.index;
   return {
     body, cfg, defs, compiled: new Map(), kinds: (def.attacks || []).map(attackKind), shake: [I.spine, I.head],
-    create() { return new BipedMonster(this); },
+    create() { const m = new BipedMonster(this); init?.(m, body); return m; },
   };
 }
 
@@ -1038,6 +1042,7 @@ const QUAD = {
 
 function quadPalette(kind, look, boss) {
   const eyes = look.eyes;
+  if (look.iron) return { eyes, ...IRON.pal };
   if (look.pal) return { eyes, ...look.pal };
   if (kind === 'boar') return { body: '#84552f', back: '#5e3a22', belly: '#6b4428', leg: '#4a2f20', paw: '#2a1c16', muzzle: '#a3704a', snout: '#e0a090', crest: '#3a2318', earIn: '#b07a62', nose: '#5a2e2a', eyes, lid: '#5e3a22' };
   if (kind === 'wolf' && look.glow) return { body: '#7a2418', back: '#3c1412', belly: '#ff9a48', leg: '#5a1a14', sock: '#34110f', paw: '#2a0e0e', toe: '#ff8a3a', earIn: '#ff8a3a', nose: '#140a0a', eyes, lid: '#2c0f0e', tip: '#ffb04a', tailBase: '#3c1412', glow: look.glow };      // 불개
@@ -1291,7 +1296,8 @@ function buildQuad(def, look) {
   for (const [n, par, sx, z] of LEGS) {
     rigDef.push(['leg' + n, par, sx * s.sw, -0.04, z], ['shin' + n, 'leg' + n, 0, -s.legU, 0], ['paw' + n, 'shin' + n, 0, -(s.legD - s.pawH), 0]);
   }
-  const dangles = [];
+  const dangles = look.iron ? [...IRON.dangles] : [];
+  if (look.iron) rigDef.push(...IRON.bones);
   for (const c of chains) {
     const js = joints[c];
     js.forEach((j, k) => {
@@ -1344,7 +1350,8 @@ function buildQuad(def, look) {
 
   // ---- 털 장식
   const ch = (p) => [p[0], p[1] - H, p[2]];       // 바인드 → body/chest 본 좌표
-  if (kind === 'boar') {
+  if (look.iron) ironDress(B, G, rig, prof, H, look.glow);
+  else if (kind === 'boar') {
     // 등줄기의 억센 갈기
     for (const [z, h, bone] of [[0.52, 0.13, 'chest'], [0.38, 0.16, 'chest'], [0.22, 0.17, 'chest'], [0.06, 0.15, 'chest'], [-0.1, 0.12, 'body'], [-0.26, 0.1, 'body'], [-0.42, 0.07, 'body']]) {
       const pr = prof(z);
@@ -1471,7 +1478,7 @@ function buildQuad(def, look) {
     q: { kick: 1, ...s, H, chains, tailBones: chains.map((c) => I['tail' + c + '1']) },
     legMask: makeMask(rig, LEGS.flatMap(([n]) => ['leg' + n, 'shin' + n, 'paw' + n])),
     defs: quadDefs(kind, chains), compiled: new Map(), kinds: (def.attacks || []).map(attackKind), shake: [I.head, I.chest],
-    create() { return new QuadModel(this); },
+    create() { const m = new QuadModel(this); if (look.iron) ironForm(m); return m; },
   };
 }
 
@@ -1805,3 +1812,6 @@ export function createMonster(monsterId) {
   m.refSpeed = def.speed;
   return m;
 }
+
+// 던전 몬스터(dunmon.js)가 함께 쓰는 도우미
+export { shade, bipedDims, bipedRigDef, chainW, column, sup, bipedArm, bipedFist, bipedLeg, bipedFoot, addEye, onSurf, surfPatch, patch, tuft, horn, domeGeo, add3, norm3, D2R, lerp, clamp, smooth, SIDES };

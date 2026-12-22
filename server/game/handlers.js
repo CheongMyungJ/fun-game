@@ -10,11 +10,14 @@ import { handlePartyReq, handlePartyAns, handlePartyLeave, handlePartyKick, hand
 import { handleDailyClaim, handleAttClaim } from './daily.js';
 import { handleSkUp, handleSkTrait, handleSkReset } from './growth.js';
 import { handleDeedClaim, handleTitle } from './deeds.js';
-import { handleTrialGo, handleTrialAns, handleTrialPick, handleTrialLeave, handleTrialClaim } from './trial.js';
+import { handleTouch } from './pawns.js';
+import { handleTrialGo, handleTrialPick, handleTrialLeave, handleTrialClaim } from './trial.js';
+import { handleAnswer } from './invite.js';
+import { handleDunGo } from './dungeon.js';
 
 const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
-  gather: handleGather, gatherCancel: handleGatherCancel,
+  touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
   fish: handleFish, fishReel: handleFishReel, fishCancel: handleFishCancel,
   use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, dress: handleDress,
   buy: handleBuy, sell: handleSell,
@@ -22,7 +25,7 @@ const H = new Map(Object.entries({
   craft: handleCraft, enhance: handleEnhance, salvage: handleSalvage, reroll: handleReroll,
   skUp: handleSkUp, skTrait: handleSkTrait, skReset: handleSkReset,
   deed: handleDeedClaim, title: handleTitle,
-  trialGo: handleTrialGo, trialAns: handleTrialAns, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim,
+  trialGo: handleTrialGo, trialAns: handleAnswer, dunGo: handleDunGo, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim,
   qAccept: handleQAccept, qTurnIn: handleQTurnIn, qAbandon: handleQAbandon,
   duelReq: handleDuelReq, duelAns: handleDuelAns, duelQuit: handleDuelQuit,
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,

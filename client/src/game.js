@@ -13,8 +13,9 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
-import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, clearHazards, playEvade, playBroken, playPhase, playPerk } from './combatfx.js';
+import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, clearHazards, playEvade, playBroken, playPhase, playPerk, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
+import { Arts } from './arts.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -43,6 +44,7 @@ export class Game {
     uiRoot.appendChild(this.touch);
     this.input = new Input(this.touch);
     this.ents = new Entities(this);
+    this.arts = new Arts(this);
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
@@ -175,7 +177,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.ents.clear();
+        this.ents.clear(); this.arts.clear();
         this.player.reset();
         this.player.ent = null;
         state.me = null;
@@ -187,7 +189,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.ents.clear();
+    this.ents.clear(); this.arts.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -312,7 +314,7 @@ export class Game {
         openPanel('player', { id: ent.id, name: ent.name, classId: ent.classId, lv: ent.lv });
       }
     };
-    this.fx.findHit = (x, z, rad, hostile, skip) => this.ents.findHit(x, z, rad, hostile, skip);
+    this.fx.findHit = (x, z, rad, hostile, skip) => (hostile && this.arts.zones.size && this.arts.blocks(x, z) ? { ward: true } : this.ents.findHit(x, z, rad, hostile, skip));
     events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
     events.on('trial', (m) => this._onTrial(m));
     events.on('eq', () => this.ents.refreshMyLook());
@@ -355,6 +357,13 @@ export class Game {
     net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
     net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });
     net.on('fx', (m) => playPerk(this, E.get(m.id), m));
+    net.on('zone', (m) => this.arts.onZone(m));
+    net.on('zoneEnd', (m) => this.arts.onZoneEnd(m));
+    net.on('art', (m) => this.arts.onArt(m));
+    net.on('cut', (m) => { const ent = E.get(m.id); if (ent) { cancelMonsterAttack(this, ent); this.arts.onCut(ent, m); } });
+    net.on('mood', (m) => { const ent = E.get(m.id); if (ent) E.setMood(ent, m.dur); });
+    net.on('steal', (m) => { const ent = E.get(m.id), me = E.me; this.hud.toast(`${ent?.name || '도깨비'}가 엽전 ${m.n}을 빼앗았습니다! 잡으면 두 배로 돌려받습니다`, 'warn'); if (ent) this.fx.glints(me.x, me.y + 1, me.z, { color: '#ffd23a', n: 8, rad: 0.5, life: 0.6, rise: 2.4 }); this.sfx.play('coin'); });
+    net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {
       const g = E.get(m.g), w = g && m.s === E.me?.id ? untilContact(this, g, m.k) : 0;
@@ -533,6 +542,7 @@ export class Game {
     this._setHole(me.x, y + 1.0, me.z);
     this.ents.update(dt, this.world.camera);
     this.fx.update(dt);
+    this.arts.update(dt);
     dt = real;
 
     // 낮밤

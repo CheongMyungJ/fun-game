@@ -13,12 +13,15 @@ import { giveItems, addXp, rollDrop } from './rewards.js';
 import { canAddAll } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
-import { partyOf, partyPlayers } from './party.js';
+import { gather } from './invite.js';
+import { dunKill, dunDeath, leaveDungeon, dunLeaveWorld, dunJoinWorld } from './dungeon.js';
 import { isInt } from './util.js';
 
 const BOARD_MAX = 50;
 let nextRun = 1;
 const spare = [];          // 다 쓴 격자는 돌려쓴다
+export const nextRunId = () => nextRun++;
+export const openGrid = () => spare.pop() || new Grid();
 
 // ---------------------------------------------------------------- 저장되는 기록
 // { best: 가장 높이 넘은 층, wk: 이번 주, wf: 이번 주 최고, last: 지난주 최고(보상을 아직 안 받았으면) }
@@ -58,58 +61,18 @@ function record(world, p, f, now) {
 export const trialRanking = (world) => { const b = board(world); return { week: b.wk, list: b.list.map(({ n, c, lv, f }) => ({ name: n, classId: c, level: lv, floor: f })) }; };
 
 // ---------------------------------------------------------------- 들어가기
-function whyNot(world, p) {
-  if (p.run) return '이미 시련 중입니다.';
-  if (p.lv < TRIAL.minLv) return `레벨 ${TRIAL.minLv}부터 도전할 수 있습니다.`;
-  if (p.dead) return '쓰러진 상태입니다.';
-  if (p.duel) return '결투 중에는 들어갈 수 없습니다.';
-  if (world.now - p.lastCombatAt < 4000) return '싸움을 마친 뒤에 들어갈 수 있습니다.';
-  return '';
-}
-
 export function handleTrialGo(world, p, msg) {
-  const now = world.now;
-  if (now - p.lastTrialAt < 1500) return;
-  p.lastTrialAt = now;
   const start = msg.f === undefined ? 1 : msg.f;
   if (!isInt(start, 1, TRIAL.maxFloor) || !startFloors(p.trial.best).includes(start)) return world.sys(p, '아직 갈 수 없는 층입니다.', 'warn');
-  const no = whyNot(world, p);
-  if (no) return world.sys(p, no, 'warn');
-  if (world.runs.size >= 200) return world.sys(p, '제단이 붐빕니다. 잠시 뒤에 다시 와 주세요.', 'warn');
-  const party = msg.solo ? null : partyOf(world, p);
-  const mates = party ? partyPlayers(party).filter((q) => q !== p && !q.run && q.lv >= TRIAL.minLv) : [];
-  if (party && party.lead !== p.charId) return world.sys(p, '파티장이 시련을 시작할 수 있습니다. 혼자 도전하려면 "혼자"를 고르세요.', 'warn');
-  if (!mates.length) return begin(world, [p], start);
-  const inv = { at: now + TRIAL.joinSec * 1000, start, lead: p, wait: new Set(mates.map((q) => q.id)), yes: [p] };
-  p.trialInv = inv;
-  for (const q of mates) { q.trialAsk = inv; world.send(q, { t: 'trial', s: 'req', n: p.name, f: start, sec: TRIAL.joinSec }); }
-  world.send(p, { t: 'trial', s: 'wait', sec: TRIAL.joinSec, n: mates.length });
-  world.schedule(inv.at, () => launch(world, inv));
-}
-export function handleTrialAns(world, p, msg) {
-  const inv = p.trialAsk;
-  if (!inv) return;
-  p.trialAsk = null;
-  if (inv.done || !inv.wait.delete(p.id)) return;
-  if (msg.ok) {
-    const no = whyNot(world, p);
-    if (no) world.sys(p, no, 'warn'); else inv.yes.push(p);
-  }
-  if (!msg.ok && !inv.lead.gone) world.sys(inv.lead, `${p.name}님은 이번 시련에 함께하지 않습니다.`);
-  if (!inv.wait.size) launch(world, inv);
-}
-function launch(world, inv) {
-  if (inv.done) return;
-  inv.done = true;
-  inv.lead.trialInv = null;
-  const list = inv.yes.filter((q) => !q.gone && !whyNot(world, q));
-  if (!list.includes(inv.lead)) { for (const q of list) world.sys(q, '시련이 취소되었습니다.', 'warn'); return; }
-  begin(world, list, inv.start);
+  gather(world, p, {
+    what: '시련이', solo: !!msg.solo, minLv: TRIAL.minLv, sec: TRIAL.joinSec, begin: (list) => begin(world, list, start),
+    ask: { t: 'trial', s: 'req', n: p.name, f: start, sec: TRIAL.joinSec }, wait: (n) => ({ t: 'trial', s: 'wait', sec: TRIAL.joinSec, n }),
+  });
 }
 
 function begin(world, list, start) {
   const run = {
-    id: nextRun++, grid: spare.pop() || new Grid(), floor: start, start, cleared: start - 1, state: 'pick', until: 0, mons: new Set(), waves: [], wave: 0, floorEnd: 0, pausedAt: 0,
+    id: nextRunId(), grid: openGrid(), floor: start, start, cleared: start - 1, state: 'pick', until: 0, mons: new Set(), waves: [], wave: 0, floorEnd: 0, pausedAt: 0,
     mem: list.map((p) => ({ cid: p.charId, name: p.name, p: null, boons: {}, picks: startPicks(start), ch: null, sum: { xp: 0, gold: 0, items: {} }, down: false, left: 0 })),
   };
   world.runs.set(run.id, run);
@@ -202,6 +165,7 @@ function spawnWave(world, run) {
 export function trialKill(world, m, killer) {
   const run = m.run;
   run.mons.delete(m);
+  if (run.dun) return dunKill(world, m, killer);
   if (killer) countDeed(world, killer, 'kill', 1);
   if (killer && m.def.elite) countDeed(world, killer, 'elite', 1);
   if (run.state !== 'fight') return;
@@ -246,10 +210,11 @@ function clearFloor(world, run) {
   startPick(world, run);
 }
 
-function revive(world, p, mem) {
+// 쓰러진 자리에서 다시 일으킨다
+export function revive(world, p, mem, pct = 0.5) {
   mem.down = false;
   p.dead = false;
-  p.hp = Math.ceil(p.stats.mhp * 0.5); p.mp = Math.max(p.mp, Math.ceil(p.stats.mmp * 0.5));
+  p.hp = Math.ceil(p.stats.mhp * pct); p.mp = Math.max(p.mp, Math.ceil(p.stats.mmp * pct));
   p.st &= ~ST_DEAD;
   world.send(p, { t: 'revive', id: p.id, x: p.x, z: p.z, hp: p.hp });
   world.sendNear(p, { t: 'revive', id: p.id, x: p.x, z: p.z, hp: p.hp }, p);
@@ -260,6 +225,7 @@ function revive(world, p, mem) {
 
 export function trialDeath(world, p) {
   const run = p.run;
+  if (run.dun) return dunDeath(world, p);
   p.mem.down = true;
   const left = alive(run).length;
   world.send(p, { t: 'trial', s: 'down', left });
@@ -267,12 +233,20 @@ export function trialDeath(world, p) {
 }
 
 // ---------------------------------------------------------------- 나가기
-export function leaveTrial(world, p) { if (p.run) exit(world, p, 'quit'); }
+export function leaveTrial(world, p) { if (p.run?.dun) leaveDungeon(world, p); else if (p.run) exit(world, p, 'quit'); }
 export function handleTrialLeave(world, p) { leaveTrial(world, p); }
 
 function exit(world, p, why) {
-  const run = p.run, mem = p.mem, ret = p.ret, fell = p.dead;
+  const run = p.run, mem = p.mem;
   detach(world, run, mem);
+  backHome(world, p);
+  const rank = board(world).list.findIndex((x) => x.id === p.charId) + 1;
+  world.send(p, { t: 'trial', s: 'end', why, f: run.cleared >= run.start ? run.cleared : 0, rec: mem.record ? 1 : 0, sum: mem.sum, rank });
+  world.savePlayer(p);
+}
+// 들어오기 전 자리로 돌려보낸다
+export function backHome(world, p) {
+  const ret = p.ret, fell = p.dead;
   p.run = null; p.mem = null; p.ret = null;
   p.dead = false;
   p.st &= ~ST_DEAD;
@@ -284,18 +258,16 @@ function exit(world, p, why) {
   if (fell) world.send(p, { t: 'revive', id: p.id, x: ret.x, z: ret.z, hp: p.hp });
   world.send(p, { t: 'st', id: p.id, st: p.st });
   world.sendStats(p);
-  const rank = board(world).list.findIndex((x) => x.id === p.charId) + 1;
-  world.send(p, { t: 'trial', s: 'end', why, f: run.cleared >= run.start ? run.cleared : 0, rec: mem.record ? 1 : 0, sum: mem.sum, rank });
-  world.savePlayer(p);
 }
 function detach(world, run, mem) {
   run.mem = run.mem.filter((x) => x !== mem);
   world.runByChar.delete(mem.cid);
   mem.p = null;
-  if (!run.mem.length) return close(world, run);
+  if (!run.mem.length) return closeRun(world, run);
   if (!alive(run).length && run.mem.some((x) => x.p) && run.state !== 'over') { run.state = 'over'; run.why = 'dead'; run.until = world.now + 1500; }
 }
-function close(world, run) {
+// 빈 공간을 치운다
+export function closeRun(world, run) {
   if (!world.runs.delete(run.id)) return;
   run.state = 'closed';
   for (const m of world.monsters.values()) if (m.run === run) { m.dead = true; run.grid.remove(m); world.monsters.delete(m.id); }
@@ -309,6 +281,7 @@ function close(world, run) {
 export function trialLeaveWorld(world, p) {
   const run = p.run, mem = p.mem;
   if (!run) return;
+  if (run.dun) return dunLeaveWorld(world, p);
   if (mem.down) return detach(world, run, mem);
   mem.phoenix = p.phoenixUsed;
   mem.p = null; mem.left = world.now;
@@ -318,6 +291,7 @@ export function trialLeaveWorld(world, p) {
 export function trialJoinWorld(world, p) {
   const run = world.runByChar.get(p.charId);
   if (!run || run.state === 'over') return;
+  if (run.dun) return dunJoinWorld(world, p, run);
   const mem = run.mem.find((x) => x.cid === p.charId);
   if (run.pausedAt) { const d = world.now - run.pausedAt; run.floorEnd += d; run.until += d; run.pausedAt = 0; }
   enter(world, run, mem, p);
@@ -329,6 +303,7 @@ export function trialJoinWorld(world, p) {
 // ---------------------------------------------------------------- 매 틱
 export function updateTrials(world, now) {
   for (const run of [...world.runs.values()]) {
+    if (run.dun) continue;
     for (const mem of [...run.mem]) if (!mem.p && now - mem.left > TRIAL.keepSec * 1000) detach(world, run, mem);
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'pick' && now >= run.until) finishPick(world, run);

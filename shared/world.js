@@ -3,6 +3,7 @@
 // 방향(yaw) r 의 전방 벡터는 (sin r, cos r) 이다. (three.js 에서 rotation.y = r 인 +Z 전방 모델과 같다)
 import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry32, clamp } from './noise.js';
 import { MAX_WADE_DEPTH } from './constants.js';
+import { dungeonAt, dungeonHeight } from './dungeons.js';
 
 export const WORLD = { size: 1152, half: 576, seaLevel: 0, seed: 20261, bound: 560 };
 const S = WORLD.seed;
@@ -114,7 +115,7 @@ export function terrainHeight(x, z) {
     const df = Math.hypot(x - f.x, z - f.z);
     if (df < f.r + 10) h = lerp(h, f.h, smoothstep(f.r + 9, f.r - 1, df));
   }
-  return h;
+  return dungeonHeight(x, z, h);
 }
 export const SUMMIT_H = 58.5;
 
@@ -183,6 +184,8 @@ export const ZONES = [
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
 export function areaAt(x, z) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
+  const dn = dungeonAt(x, z);
+  if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
   if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
   let best = null, bestK = 1;
   for (const zn of ZONES) {
@@ -204,6 +207,8 @@ export function inTown(x, z) {
 // 지형 장식용 생태(나무 종류/밀도 결정). w 는 지역 중심에 가까울수록 1.
 export function biomeAt(x, z) {
   if (Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 14) return { biome: 'altar', w: 1 };
+  const dn = dungeonAt(x, z);
+  if (dn) return { biome: dn.mood, w: 1 };
   let best = 'plains', w = 0;
   for (const zn of ZONES) {
     const k = 1 - Math.hypot(x - zn.x, z - zn.z) / (zn.r * 1.15);

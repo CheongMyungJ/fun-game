@@ -161,6 +161,28 @@ export class Sfx {
       case 'evade': T('triangle', 1980, 2020, 0.34, 0.14); T('sine', 2960, 2980, 0.26, 0.08, 0.02); N('bandpass', 3600, 900, 0.2, 0.16, 1.4); T('sine', 240, 90, 0.2, 0.2, 0.03); break;
       case 'ult': T('sawtooth', 70, 210, 0.42, 0.22); T('sine', 98, 392, 0.45, 0.24); N('bandpass', 300, 5200, 0.46, 0.34, 0.8); T('triangle', 784, 1568, 0.4, 0.09, 0.08); N('highpass', 5000, 8000, 0.4, 0.07, 0.7, 0.2); break;
       case 'broke': T('square', 640, 90, 0.16, 0.16); T('sine', 160, 34, 0.42, 0.6); N('lowpass', 4200, 160, 0.3, 0.6); [2300, 3100, 1700].forEach((f, i) => T('triangle', f, f * 0.7, 0.24, 0.07, 0.03 + i * 0.05)); break;
+      case 'guard': T('triangle', 1400, 1500, 0.12, 0.1); N('bandpass', 3000, 5200, 0.1, 0.12, 3); break;
+      case 'parry': [2093, 3136, 4186].forEach((f, i) => T('triangle', f, f * 0.995, 0.5 - i * 0.1, 0.15 - i * 0.03, i * 0.008)); N('highpass', 5200, 3000, 0.06, 0.45); T('sine', 200, 60, 0.26, 0.5, 0.02); N('bandpass', 700, 3400, 0.22, 0.34, 0.9, 0.05); break;
+      case 'cut': T('square', 980, 240, 0.1, 0.13); [1760, 2637].forEach((f, i) => T('triangle', f, f * 0.8, 0.3, 0.13, 0.02 + i * 0.05)); N('lowpass', 3600, 200, 0.2, 0.45); break;
+      case 'trap': N('lowpass', 2400, 300, 0.09, 0.5); T('square', 420, 120, 0.09, 0.16); N('bandpass', 1800, 600, 0.16, 0.24, 2, 0.05); break;
+      case 'plant': N('lowpass', 1200, 300, 0.12, 0.3); T('triangle', 300, 180, 0.08, 0.1, 0.05); break;
+      case 'hawk': T('sine', 2600, 3300, 0.1, 0.12); T('sine', 3300, 1900, 0.34, 0.13, 0.1); N('bandpass', 1200, 2600, 0.3, 0.08, 1, 0.06); break;
+      case 'peck': N('bandpass', 3200, 1200, 0.07, 0.3, 1.6); T('triangle', 900, 420, 0.06, 0.09); break;
+      case 'orbs': [1047, 1319, 1568, 2093].forEach((f, i) => T('triangle', f, f * 1.01, 0.4, 0.09, i * 0.05)); N('highpass', 4200, 7600, 0.35, 0.1, 0.8); break;
+      case 'ward': [196, 294, 392].forEach((f, i) => T('sine', f, f, 0.9, 0.15, i * 0.02)); T('triangle', 1175, 1175, 0.7, 0.06, 0.06); N('bandpass', 500, 2400, 0.4, 0.12, 1); break;
+      case 'well': T('sine', 90, 260, 0.6, 0.26); N('bandpass', 300, 1500, 0.7, 0.2, 2); T('triangle', 440, 220, 0.5, 0.08, 0.1); break;
+      case 'howl': T('sine', 300, 620, 0.35, 0.2); T('sine', 620, 480, 0.6, 0.2, 0.32); T('triangle', 610, 470, 0.6, 0.06, 0.34); break;
+      // ---- 던전 장치
+      case 'gate': N('lowpass', 900, 160, 1.1, 0.5); T('sawtooth', 62, 44, 1.0, 0.18); for (let i = 0; i < 6; i++) N('bandpass', 1400, 700, 0.05, 0.16, 4, i * 0.17); T('sine', 90, 34, 0.4, 0.5, 1.05); break;
+      case 'ignite': N('bandpass', 600, 2600, 0.3, 0.36, 0.8); N('lowpass', 1800, 300, 0.5, 0.2, 1, 0.08); T('sine', 220, 440, 0.25, 0.08, 0.04); break;
+      case 'snuff': N('highpass', 5200, 1800, 0.35, 0.18); T('sine', 420, 140, 0.25, 0.08); break;
+      case 'chime': [1175, 1760, 2349, 3520].forEach((f, i) => T('sine', f, f * 0.998, 1.1 - i * 0.2, 0.15 / (1 + i * 0.6), i * 0.012)); break;
+      case 'bubble': [420, 620, 880].forEach((f, i) => T('sine', f, f * 1.7, 0.13, 0.13, i * 0.07)); N('bandpass', 700, 1900, 0.3, 0.08, 2); break;
+      case 'tide': N('lowpass', 300, 1500, 1.5, 0.45); N('lowpass', 1600, 240, 1.4, 0.55, 1, 1.4); T('sine', 60, 38, 1.8, 0.3, 0.6); break;
+      case 'lava': N('lowpass', 700, 120, 0.5, 0.55); T('sine', 95, 38, 0.4, 0.45); N('bandpass', 1800, 500, 0.3, 0.14, 1, 0.05); break;
+      case 'crash': this.hit('heavy', { gain: 0.8, rate: 0.7 }); T('sine', 110, 28, 0.6, 0.75); N('lowpass', 2200, 90, 0.7, 0.75); for (let i = 0; i < 5; i++) N('bandpass', 900 + i * 260, 400, 0.08, 0.26, 2, 0.12 + i * 0.09); break;
+      case 'fanfare': [523, 659, 784, 1047, 1319].forEach((f, i) => this._tone('triangle', f, f, 0.42, 0.17, i * 0.085)); [262, 392].forEach((f) => this._tone('sine', f, f, 0.9, 0.13, 0.34)); N('highpass', 5200, 8200, 0.8, 0.05, 0.7, 0.3); break;
+      case 'bell': [146, 293, 441, 587].forEach((f, i) => T('sine', f, f * 0.995, 1.8 - i * 0.3, 0.22 / (i + 1))); N('bandpass', 900, 400, 0.08, 0.2, 2); break;
       case 'boon': [523, 698, 880, 1175].forEach((f, i) => T('sine', f, f, 0.4, 0.11, i * 0.06)); N('highpass', 5200, 8200, 0.5, 0.05, 0.7, 0.05); break;
       case 'clear': [392, 523, 659, 784].forEach((f, i) => this._tone('triangle', f, f, 0.3, 0.17, i * 0.09)); this._tone('sine', 98, 98, 0.6, 0.24); N('lowpass', 900, 90, 0.4, 0.24); break;
       case 'chest': T('square', 180, 120, 0.09, 0.1); N('lowpass', 1200, 300, 0.12, 0.4); [880, 1109, 1319, 1760].forEach((f, i) => T('sine', f, f, 0.26, 0.11, 0.14 + i * 0.07)); break;

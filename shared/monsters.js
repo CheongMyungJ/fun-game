@@ -9,7 +9,14 @@
 //   shape 'ring'   : rad, inner             (고리. inner 안쪽, 곧 몬스터 발치가 안전하다)
 //   shape 'haz'    : pat, n, rad, delay ...  (windup 동안 몸짓만 하고, 그 뒤 바닥에 위험 지대를 깐다. 몬스터는 그대로 다음 행동을 한다)
 //                    pat 'rain' 대상 둘레 spread 안에 n 개 한꺼번에,  'chase' gap 초마다 대상 발밑에 하나씩 n 번,  'line' 앞으로 한 줄로 n 개 차례로
+//   shape 'hop'    : dist                    대상에게서 훌쩍 물러난다
+//   shape 'howl'   : rad, dur                둘레의 같은 종류를 dur 초 동안 날뛰게 한다
 //   공통: windup(초), mult(공격력 배율), cd(초), trigger(시전 시작 거리), recover(판정 뒤 경직 초), ph(이 단계부터 쓴다), next(이어서 바로 쓰는 공격 번호)
+//   버릇: whiff(빗나가면 이만큼 비틀거린다), feint(이 확률로 한 박자 늦게 친다), brk(도중에 끊을 수 있는 큰 기술: '맥 끊기'),
+//         dive(예고하는 동안 물·땅속에 숨어 때릴 수 없다), trail(돌진한 자리에 불길이 남는다 { rad, delay, mult })
+//
+// 몬스터의 버릇: guard(앞에서 때리면 이만큼 막는다. 틈이나 등 뒤를 노려야 한다), pack(이 안의 동무와 함께 덤빈다), stalk(숨어서 다가온다),
+//   avenge(동무가 쓰러지면 날뛴다), deathHaz(쓰러진 자리가 터진다), thief(때리면서 엽전을 빼앗는다).  habit: 처음 만났을 때 알려 주는 한 줄
 //
 // phases[]: 우두머리의 단계. 체력이 at 비율 아래로 내려가면 넘어간다. haste(움직임·재사용), atk(공격력), call({ m, n } 졸개를 부른다), text(알림)
 //
@@ -18,43 +25,45 @@
 
 export const MONSTERS = {
   imp: {
-    name: '새끼 도깨비', lv: 1, hp: 45, atk: 8, def: 0, xp: 14, gold: [1, 4], speed: 2.8, aggro: 7, leash: 24, radius: 0.5,
+    name: '새끼 도깨비', habit: '방망이를 들면 옆으로 구르거나 뒤로 돌아가세요. 등 뒤를 때리면 더 아파합니다.', lv: 1, hp: 45, atk: 8, def: 0, xp: 14, gold: [1, 4], speed: 2.8, aggro: 7, leash: 24, radius: 0.5,
     attacks: [{ shape: 'arc', range: 1.9, angle: 110, windup: 0.55, mult: 1, cd: 1.9, trigger: 1.6, recover: 0.4 }],
     drops: [{ id: 'club_shard', p: 0.4, n: [1, 1] }, { id: 'pot_hp1', p: 0.08, n: [1, 1] }], eq: { p: 0.05, tier: 1 },
     look: { arch: 'biped', scale: 0.72, skin: '#86c06c', cloth: '#8a5a2b', horns: 1, weapon: 'club', eyes: '#fff27a' },
   },
   boar: {
-    name: '멧돼지', lv: 3, hp: 140, atk: 18, def: 2, xp: 34, gold: [2, 6], speed: 3.4, aggro: 8, leash: 26, radius: 0.8,
+    name: '멧돼지', habit: '돌진을 피하면 제풀에 비틀거립니다. 그때가 기회입니다.', lv: 3, hp: 140, atk: 18, def: 2, xp: 34, gold: [2, 6], speed: 3.4, aggro: 8, leash: 26, radius: 0.8,
     attacks: [
-      { shape: 'rect', len: 6.5, wid: 2.0, charge: true, windup: 0.85, mult: 1.35, cd: 4.5, trigger: 6, recover: 0.7 },
+      { shape: 'rect', len: 6.5, wid: 2.0, charge: true, whiff: 1.8, windup: 0.85, mult: 1.35, cd: 4.5, trigger: 6, recover: 0.7 },
       { shape: 'arc', range: 2.2, angle: 100, windup: 0.5, mult: 1, cd: 2.0, trigger: 1.9, recover: 0.4 },
     ],
     drops: [{ id: 'boar_hide', p: 0.5, n: [1, 2] }, { id: 'pot_hp1', p: 0.08, n: [1, 1] }], eq: { p: 0.06, tier: 1 },
     look: { arch: 'quad', scale: 0.95, body: '#6b4a32', belly: '#4a3324', tusks: true, snout: 'long', tail: 'short', eyes: '#ffb37a' },
   },
   wolf: {
-    name: '잿빛 늑대', lv: 5, hp: 275, atk: 30, def: 3, xp: 62, gold: [3, 9], speed: 4.4, aggro: 10, leash: 30, radius: 0.7,
+    name: '잿빛 늑대', pack: 10, habit: '무리 지어 덤빕니다. 울부짖기 시작하면 기절시켜 끊으세요. 끝까지 울면 모두 날뜁니다.', lv: 5, hp: 275, atk: 30, def: 3, xp: 62, gold: [3, 9], speed: 4.4, aggro: 10, leash: 30, radius: 0.7,
     attacks: [
       { shape: 'arc', range: 2.3, angle: 100, windup: 0.42, mult: 1, cd: 1.6, trigger: 2.0, recover: 0.35 },
       { shape: 'rect', len: 5, wid: 1.8, charge: true, windup: 0.6, mult: 1.3, cd: 5, trigger: 5, recover: 0.5 },
+      { shape: 'howl', rad: 13, dur: 7, windup: 1.3, mult: 0, cd: 15, trigger: 10, recover: 0.4, brk: 1 },
     ],
     drops: [{ id: 'wolf_fang', p: 0.45, n: [1, 2] }, { id: 'stone_a', p: 0.02, n: [1, 1] }], eq: { p: 0.07, tier: 2 },
     look: { arch: 'quad', scale: 0.9, body: '#8b8f98', belly: '#c9ccd2', snout: 'long', ears: 'point', tail: 'bushy', eyes: '#ffe46b' },
   },
   dokkaebi: {
-    name: '도깨비', lv: 7, hp: 510, atk: 48, def: 5, xp: 98, gold: [5, 14], speed: 3.0, aggro: 9, leash: 28, radius: 0.75,
+    name: '도깨비', thief: true, habit: '속임수로 한 박자 늦게 내려치기도 합니다. 맞으면 엽전을 빼앗기지만, 잡으면 두 배로 돌려받습니다.', lv: 7, hp: 510, atk: 48, def: 5, xp: 98, gold: [5, 14], speed: 3.0, aggro: 9, leash: 28, radius: 0.75,
     attacks: [
-      { shape: 'arc', range: 2.8, angle: 130, windup: 0.6, mult: 1, cd: 2.0, trigger: 2.4, recover: 0.4 },
+      { shape: 'arc', range: 2.8, angle: 130, windup: 0.6, feint: 0.35, mult: 1, cd: 2.0, trigger: 2.4, recover: 0.4 },
       { shape: 'circle', rad: 2.6, fwd: 2.0, windup: 0.9, mult: 1.4, cd: 5.5, trigger: 3.2, recover: 0.6 },
     ],
     drops: [{ id: 'dokkaebi_horn', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.025, n: [1, 1] }, { id: 'pot_hp2', p: 0.06, n: [1, 1] }], eq: { p: 0.07, tier: 2 },
     look: { arch: 'biped', scale: 1.15, skin: '#c0564a', cloth: '#3b5a7a', horns: 2, weapon: 'spikedClub', eyes: '#fff27a', bulky: true },
   },
   jangseung: {
-    name: '장승귀', lv: 9, hp: 720, atk: 60, def: 9, xp: 140, gold: [6, 16], speed: 2.3, aggro: 8, leash: 26, radius: 0.8,
+    name: '장승귀', guard: 0.55, habit: '앞에서 때리면 단단한 몸이 막아 냅니다. 뒤로 돌아가거나 내려친 틈을 노리세요.', lv: 9, hp: 720, atk: 60, def: 9, xp: 140, gold: [6, 16], speed: 2.3, aggro: 8, leash: 26, radius: 0.8,
     attacks: [
       { shape: 'circle', rad: 3.6, fwd: 0, windup: 1.1, mult: 1.3, cd: 4.5, trigger: 3.0, recover: 0.6 },
-      { shape: 'arc', range: 2.8, angle: 120, windup: 0.7, mult: 1, cd: 2.2, trigger: 2.4, recover: 0.45 },
+      { shape: 'arc', range: 2.8, angle: 120, windup: 0.7, mult: 1, cd: 2.2, trigger: 2.4, recover: 0.6 },
+      { shape: 'haz', pat: 'line', n: 5, gap: 0.13, rad: 1.6, delay: 0.75, windup: 0.6, mult: 1.1, cd: 9, trigger: 9, recover: 0.6 },
     ],
     drops: [{ id: 'cursed_wood', p: 0.45, n: [1, 1] }, { id: 'stone_a', p: 0.03, n: [1, 1] }, { id: 'pine_log', p: 0.3, n: [1, 2] }], eq: { p: 0.07, tier: 3 },
     look: { arch: 'biped', scale: 1.25, skin: '#6e5238', cloth: '#4a3826', totem: true, eyes: '#ff5a3a', stiff: true },
@@ -64,7 +73,7 @@ export const MONSTERS = {
     attacks: [
       { shape: 'arc', range: 5.0, angle: 160, windup: 0.9, mult: 1, cd: 2.6, trigger: 4.2, recover: 0.5 },
       { shape: 'circle', rad: 6, atTarget: true, windup: 1.4, mult: 1.6, cd: 9, trigger: 12, recover: 0.8, leap: true },
-      { shape: 'circle', rad: 5.2, fwd: 0, windup: 1.1, mult: 1.3, cd: 7, trigger: 4.5, recover: 0.6 },
+      { shape: 'circle', rad: 5.2, fwd: 0, windup: 1.3, mult: 1.4, cd: 7, trigger: 4.5, recover: 0.6, brk: 1 },
       { shape: 'haz', pat: 'chase', n: 4, gap: 0.55, rad: 2.8, delay: 0.95, windup: 0.7, mult: 1.2, cd: 12, trigger: 14, recover: 0.4, ph: 1 },
       { shape: 'ring', rad: 10, inner: 3.6, windup: 1.35, mult: 1.6, cd: 13, trigger: 9, recover: 0.7, ph: 1 },
     ],
@@ -74,10 +83,11 @@ export const MONSTERS = {
     look: { arch: 'biped', scale: 2.0, skin: '#8a2e2e', cloth: '#2a2a3a', horns: 2, weapon: 'spikedClub', eyes: '#ffd23a', bulky: true, mane: '#1a1a1a' },
   },
   fox: {
-    name: '불여우', lv: 12, hp: 1260, atk: 83, def: 8, xp: 220, gold: [9, 22], speed: 4.0, aggro: 12, leash: 32, radius: 0.7,
+    name: '불여우', habit: '다가가면 훌쩍 물러나 불덩이를 쏩니다. 구석으로 몰거나 단숨에 파고드세요.', lv: 12, hp: 1260, atk: 83, def: 8, xp: 220, gold: [9, 22], speed: 4.0, aggro: 12, leash: 32, radius: 0.7,
     attacks: [
       { shape: 'proj', speed: 14, range: 17, rad: 0.7, windup: 0.7, mult: 1, cd: 2.6, trigger: 12, recover: 0.4 },
       { shape: 'arc', range: 2.3, angle: 100, windup: 0.45, mult: 1.1, cd: 2.0, trigger: 2.0, recover: 0.35 },
+      { shape: 'hop', dist: 8, windup: 0.35, mult: 0, cd: 8, trigger: 3, recover: 0.1, next: 0 },
     ],
     drops: [{ id: 'fox_orb', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.03, n: [1, 1] }, { id: 'pot_mp2', p: 0.06, n: [1, 1] }], eq: { p: 0.07, tier: 3 },
     look: { arch: 'quad', scale: 0.85, body: '#e07a2e', belly: '#fff1dc', snout: 'long', ears: 'point', tail: 'bushy', tails: 3, eyes: '#7ad7ff', glow: '#6ad0ff' },
@@ -90,7 +100,7 @@ export const MONSTERS = {
       { shape: 'rect', len: 11, wid: 3, charge: true, windup: 0.9, mult: 1.5, cd: 8, trigger: 11, recover: 0.7 },
       { shape: 'arc', range: 4.2, angle: 130, windup: 0.6, mult: 1, cd: 2.2, trigger: 3.6, recover: 0.4 },
       { shape: 'haz', pat: 'rain', n: 9, rad: 2.6, spread: 11, delay: 1.2, windup: 0.7, mult: 1.1, cd: 11, trigger: 18, recover: 0.4, ph: 1 },
-      { shape: 'proj', speed: 11, range: 24, rad: 0.8, n: 12, spread: 360, windup: 1.0, mult: 0.9, cd: 10, trigger: 16, recover: 0.4, ph: 1, next: 6 },
+      { shape: 'proj', speed: 11, range: 24, rad: 0.8, n: 12, spread: 360, windup: 1.2, mult: 0.9, cd: 10, trigger: 16, recover: 0.4, ph: 1, next: 6, brk: 1 },
       { shape: 'proj', speed: 16, range: 24, rad: 0.8, n: 7, spread: 80, windup: 0.6, mult: 0.9, cd: 10, trigger: 99, recover: 0.5, ph: 9 },
       { shape: 'ring', rad: 12, inner: 4, windup: 1.3, mult: 1.6, cd: 13, trigger: 11, recover: 0.6, ph: 2 },
     ],
@@ -103,26 +113,27 @@ export const MONSTERS = {
     look: { arch: 'quad', scale: 1.9, body: '#f4f1ea', belly: '#ffffff', snout: 'long', ears: 'point', tail: 'bushy', tails: 9, eyes: '#ff4a6a', glow: '#8ad8ff' },
   },
   imugi: {
-    name: '이무기', lv: 14, hp: 1600, atk: 101, def: 10, xp: 290, gold: [10, 26], speed: 3.2, aggro: 10, leash: 28, radius: 0.9, amphibious: true,
+    name: '이무기', habit: '물속으로 사라지면 발밑을 보세요. 솟구친 뒤에는 한동안 숨을 고릅니다.', lv: 14, hp: 1600, atk: 101, def: 10, xp: 290, gold: [10, 26], speed: 3.2, aggro: 10, leash: 28, radius: 0.9, amphibious: true,
     attacks: [
       { shape: 'arc', range: 3.2, angle: 90, windup: 0.5, mult: 1, cd: 2.0, trigger: 2.8, recover: 0.4 },
       { shape: 'circle', rad: 3.8, fwd: 0, windup: 0.95, mult: 1.35, cd: 5.5, trigger: 3.2, recover: 0.6 },
       { shape: 'proj', speed: 13, range: 15, rad: 0.7, windup: 0.8, mult: 0.9, cd: 6, trigger: 11, recover: 0.4 },
+      { shape: 'circle', rad: 3.2, atTarget: true, leap: true, dive: true, windup: 1.25, mult: 1.5, cd: 10, trigger: 12, recover: 1.3 },
     ],
     drops: [{ id: 'imugi_scale', p: 0.45, n: [1, 1] }, { id: 'stone_a', p: 0.035, n: [1, 1] }], eq: { p: 0.07, tier: 4 },
     look: { arch: 'serpent', scale: 1.2, body: '#2f6b5e', belly: '#c9d8a0', horns: 1, eyes: '#ffd23a', glow: '#7affc0' },
   },
   statue: {
-    name: '석상 병사', lv: 16, hp: 2100, atk: 120, def: 22, xp: 370, gold: [12, 30], speed: 2.5, aggro: 9, leash: 26, radius: 0.85,
+    name: '석상 병사', guard: 0.7, habit: '정면은 돌벽과 같습니다. 창을 내지른 틈에 뒤로 돌아가세요.', lv: 16, hp: 2100, atk: 120, def: 22, xp: 370, gold: [12, 30], speed: 2.5, aggro: 9, leash: 26, radius: 0.85,
     attacks: [
-      { shape: 'rect', len: 5.2, wid: 1.7, windup: 0.8, mult: 1.2, cd: 2.6, trigger: 4.2, recover: 0.5 },
+      { shape: 'rect', len: 5.2, wid: 1.7, windup: 0.8, mult: 1.2, cd: 2.6, trigger: 4.2, recover: 0.8 },
       { shape: 'circle', rad: 3.8, fwd: 1.5, windup: 1.15, mult: 1.5, cd: 6, trigger: 3.4, recover: 0.7 },
     ],
     drops: [{ id: 'statue_core', p: 0.42, n: [1, 1] }, { id: 'jade', p: 0.1, n: [1, 1] }, { id: 'stone_w', p: 0.04, n: [1, 1] }], eq: { p: 0.07, tier: 4 },
     look: { arch: 'biped', scale: 1.35, skin: '#8d8f8a', cloth: '#6c6e69', stone: true, weapon: 'spear', eyes: '#7affea', helmet: true, stiff: true },
   },
   shadowtiger: {
-    name: '먹범', lv: 18, hp: 2800, atk: 146, def: 14, xp: 460, gold: [15, 36], speed: 4.8, aggro: 12, leash: 32, radius: 0.95,
+    name: '먹범', stalk: true, habit: '그림자에 숨어 다가옵니다. 일렁이는 자리를 잘 보세요.', lv: 18, hp: 2800, atk: 146, def: 14, xp: 460, gold: [15, 36], speed: 4.8, aggro: 12, leash: 32, radius: 0.95,
     attacks: [
       { shape: 'arc', range: 2.9, angle: 120, windup: 0.42, mult: 1, cd: 1.7, trigger: 2.5, recover: 0.35 },
       { shape: 'rect', len: 8, wid: 2.2, charge: true, windup: 0.7, mult: 1.45, cd: 5.5, trigger: 8, recover: 0.6 },
@@ -135,7 +146,7 @@ export const MONSTERS = {
     attacks: [
       { shape: 'arc', range: 6.5, angle: 150, windup: 0.75, mult: 1, cd: 2.2, trigger: 5.5, recover: 0.45, next: 8, nextP: 0.45 },
       { shape: 'rect', len: 15, wid: 4.2, charge: true, windup: 1.0, mult: 1.5, cd: 7, trigger: 15, recover: 0.8 },
-      { shape: 'circle', rad: 9.5, fwd: 0, windup: 1.6, mult: 1.7, cd: 11, trigger: 8, recover: 0.8 },
+      { shape: 'circle', rad: 9.5, fwd: 0, windup: 1.6, mult: 1.7, cd: 11, trigger: 8, recover: 0.8, brk: 1 },
       { shape: 'proj', speed: 12, range: 26, rad: 0.9, n: 10, spread: 360, windup: 1.1, mult: 0.9, cd: 9, trigger: 20, recover: 0.5 },
       { shape: 'circle', rad: 5.5, atTarget: true, windup: 1.2, mult: 1.4, cd: 6, trigger: 18, recover: 0.6, leap: true },
       { shape: 'haz', pat: 'chase', n: 5, gap: 0.5, rad: 3.4, delay: 0.95, windup: 0.7, mult: 1.2, cd: 13, trigger: 22, recover: 0.4, ph: 1 },
@@ -154,7 +165,7 @@ export const MONSTERS = {
 
   // ---------------------------------------------------------------- 저승 어귀 (22~28)
   yacha: {
-    name: '야차', lv: 22, hp: 4250, atk: 184, def: 24, xp: 690, gold: [22, 48], speed: 3.8, aggro: 11, leash: 32, radius: 0.85,
+    name: '야차', pack: 9, avenge: true, habit: '동무가 쓰러지면 남은 야차가 날뜁니다. 한꺼번에 쓰러뜨리거나 거리를 두세요.', lv: 22, hp: 4250, atk: 184, def: 24, xp: 690, gold: [22, 48], speed: 3.8, aggro: 11, leash: 32, radius: 0.85,
     attacks: [
       { shape: 'arc', range: 3.2, angle: 140, windup: 0.55, mult: 1, cd: 1.9, trigger: 2.7, recover: 0.35, next: 2, nextP: 0.4 },
       { shape: 'rect', len: 8, wid: 2.4, charge: true, windup: 0.75, mult: 1.4, cd: 6, trigger: 8, recover: 0.6 },
@@ -164,7 +175,7 @@ export const MONSTERS = {
     look: { arch: 'biped', scale: 1.3, skin: '#4a62b0', cloth: '#5e1f2c', horns: 2, weapon: 'spikedClub', eyes: '#ffe04a', bulky: true, mane: '#c0392b' },
   },
   geuseundae: {
-    name: '그슨대', lv: 24, hp: 4500, atk: 195, def: 18, xp: 790, gold: [24, 54], speed: 3.0, aggro: 12, leash: 30, radius: 0.85,
+    name: '그슨대', deathHaz: { rad: 3.8, delay: 1.1, mult: 1.6 }, habit: '쓰러지면 그림자가 터집니다. 숨을 끊자마자 물러나세요.', lv: 24, hp: 4500, atk: 195, def: 18, xp: 790, gold: [24, 54], speed: 3.0, aggro: 12, leash: 30, radius: 0.85,
     attacks: [
       { shape: 'proj', speed: 13, range: 18, rad: 0.75, n: 3, spread: 36, windup: 0.75, mult: 0.9, cd: 3.2, trigger: 13, recover: 0.4 },
       { shape: 'haz', pat: 'chase', n: 3, gap: 0.6, rad: 2.5, delay: 0.9, windup: 0.6, mult: 1.15, cd: 8, trigger: 13, recover: 0.3 },
@@ -174,10 +185,10 @@ export const MONSTERS = {
     look: { arch: 'biped', scale: 1.5, skin: '#2b2436', cloth: '#16111f', totem: true, eyes: '#e05aff', stiff: true, glow: '#9a5aff' },
   },
   bulgae: {
-    name: '불개', lv: 26, hp: 5850, atk: 221, def: 20, xp: 900, gold: [27, 60], speed: 5.0, aggro: 13, leash: 34, radius: 0.95,
+    name: '불개', habit: '달려간 자리에 불길이 남습니다. 지나간 길을 밟지 마세요.', lv: 26, hp: 5850, atk: 221, def: 20, xp: 900, gold: [27, 60], speed: 5.0, aggro: 13, leash: 34, radius: 0.95,
     attacks: [
       { shape: 'arc', range: 3, angle: 120, windup: 0.42, mult: 1, cd: 1.7, trigger: 2.5, recover: 0.35 },
-      { shape: 'rect', len: 9, wid: 2.4, charge: true, windup: 0.7, mult: 1.45, cd: 5.5, trigger: 9, recover: 0.5 },
+      { shape: 'rect', len: 9, wid: 2.4, charge: true, trail: { rad: 1.7, delay: 0.7, mult: 0.9 }, windup: 0.7, mult: 1.45, cd: 5.5, trigger: 9, recover: 0.5 },
       { shape: 'haz', pat: 'line', n: 5, gap: 0.12, rad: 2, delay: 0.85, windup: 0.5, mult: 1.15, cd: 7, trigger: 11, recover: 0.4 },
     ],
     drops: [{ id: 'ember', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.06, n: [1, 1] }, { id: 'pot_hp3', p: 0.07, n: [1, 1] }], eq: { p: 0.085, tier: 6 },
@@ -188,12 +199,12 @@ export const MONSTERS = {
     attacks: [
       { shape: 'arc', range: 7, angle: 140, windup: 0.75, mult: 1, cd: 2.2, trigger: 6, recover: 0.4, next: 8, nextP: 0.5 },
       { shape: 'rect', len: 17, wid: 4.6, windup: 1.05, mult: 1.6, cd: 8, trigger: 16, recover: 0.7 },
-      { shape: 'circle', rad: 9, fwd: 0, windup: 1.4, mult: 1.6, cd: 10, trigger: 8, recover: 0.7 },
+      { shape: 'circle', rad: 9, fwd: 0, windup: 1.5, mult: 1.6, cd: 10, trigger: 8, recover: 0.7, brk: 1 },
       { shape: 'proj', speed: 14, range: 26, rad: 0.9, n: 9, spread: 110, windup: 0.9, mult: 0.9, cd: 6, trigger: 20, recover: 0.4 },
       { shape: 'haz', pat: 'line', n: 8, gap: 0.1, rad: 3, delay: 0.95, windup: 0.6, mult: 1.3, cd: 9, trigger: 22, recover: 0.4 },
       { shape: 'haz', pat: 'rain', n: 14, rad: 3.2, spread: 16, delay: 1.25, windup: 0.8, mult: 1.2, cd: 12, trigger: 24, recover: 0.4, ph: 1 },
       { shape: 'ring', rad: 16, inner: 5.2, windup: 1.35, mult: 1.7, cd: 14, trigger: 15, recover: 0.6, ph: 1 },
-      { shape: 'proj', speed: 12, range: 28, rad: 0.9, n: 16, spread: 360, windup: 0.9, mult: 0.9, cd: 10, trigger: 22, recover: 0.4, ph: 2, next: 4 },
+      { shape: 'proj', speed: 12, range: 28, rad: 0.9, n: 16, spread: 360, windup: 1.2, mult: 0.9, cd: 10, trigger: 22, recover: 0.4, ph: 2, next: 4, brk: 1 },
       { shape: 'circle', rad: 6, fwd: 3, windup: 0.55, mult: 1.25, cd: 2, trigger: 99, recover: 0.5, ph: 9 },
       { shape: 'haz', pat: 'chase', n: 6, gap: 0.45, rad: 3.4, delay: 0.9, windup: 0.6, mult: 1.2, cd: 13, trigger: 24, recover: 0.4, ph: 2 },
     ],
@@ -211,6 +222,81 @@ export const MONSTERS = {
     name: '금도깨비', lv: 1, hp: 60, atk: 1, def: 0, xp: 60, gold: [30, 50], speed: 5.4, aggro: 0, leash: 999, radius: 0.6, flee: true,
     attacks: [], drops: [], eq: { p: 1, tier: 1, minRarity: 1 },
     look: { arch: 'biped', scale: 0.8, skin: '#f2c53a', cloth: '#a8321f', horns: 1, weapon: 'club', eyes: '#ffffff', glow: '#ffd84a' },
+  },
+  // ---- 던전에서만 만나는 요괴
+  saeu: {
+    name: '새우 병졸', habit: '찌르고 나면 꼬리로 바닥을 차고 물러납니다. 물러난 자리를 바로 쫓으세요.', lv: 18, hp: 2350, atk: 138, def: 11, xp: 430, gold: [14, 34], speed: 4.3, aggro: 11, leash: 30, radius: 0.7,
+    attacks: [
+      { shape: 'rect', len: 4.6, wid: 1.5, windup: 0.5, mult: 1, cd: 1.9, trigger: 3.8, recover: 0.4 },
+      { shape: 'circle', rad: 3, fwd: 0, windup: 0.6, mult: 1.1, cd: 6, trigger: 2.4, recover: 0.15, next: 2 },
+      { shape: 'hop', dist: 6.5, windup: 0.15, mult: 0, cd: 6, trigger: 0, recover: 0.5 },
+      { shape: 'proj', speed: 15, range: 17, rad: 0.6, n: 3, spread: 22, windup: 0.7, mult: 0.85, cd: 5, trigger: 14, recover: 0.4 },
+    ],
+    drops: [{ id: 'jade', p: 0.16, n: [1, 1] }, { id: 'pot_hp2', p: 0.08, n: [1, 1] }, { id: 'stone_a', p: 0.05, n: [1, 1] }], eq: { p: 0.08, tier: 4 },
+    look: { arch: 'biped', sea: 'shrimp', scale: 1.05, skin: '#ff8a6a', cloth: '#2f6a8a', eyes: '#1a1420', weapon: 'spear' },
+  },
+  ge: {
+    name: '꽃게 장수', guard: 0.6, habit: '집게로 앞을 막습니다. 옆걸음으로 들이받은 뒤에 등이 빕니다.', lv: 19, hp: 3300, atk: 150, def: 20, xp: 520, gold: [16, 38], speed: 3.3, aggro: 11, leash: 30, radius: 0.95,
+    attacks: [
+      { shape: 'arc', range: 3.4, angle: 150, windup: 0.6, mult: 1, cd: 2.1, trigger: 2.8, recover: 0.6 },
+      { shape: 'rect', len: 8, wid: 2.8, charge: true, windup: 0.85, mult: 1.35, cd: 6, trigger: 8, recover: 1.1, whiff: 1.2 },
+      { shape: 'circle', rad: 3.8, fwd: 1.4, windup: 1.0, mult: 1.5, cd: 7, trigger: 3.2, recover: 0.8 },
+    ],
+    drops: [{ id: 'jade', p: 0.2, n: [1, 1] }, { id: 'stone_w', p: 0.05, n: [1, 1] }, { id: 'pot_mp2', p: 0.08, n: [1, 1] }], eq: { p: 0.09, tier: 4 },
+    look: { arch: 'biped', sea: 'crab', scale: 1.25, skin: '#e2503a', cloth: '#7a2a3a', eyes: '#1a1420' },
+  },
+  mireuk: {
+    name: '돌미륵', title: '빈 법당의 파수', boss: true, lv: 12, hp: 26000, atk: 100, def: 14, xp: 2400, gold: [140, 220], speed: 3.0, aggro: 30, leash: 99, radius: 1.7,
+    attacks: [
+      { shape: 'arc', range: 5.4, angle: 150, windup: 0.9, mult: 1, cd: 2.6, trigger: 4.6, recover: 0.5 },
+      { shape: 'rect', len: 24, wid: 4, charge: true, windup: 1.25, mult: 1.5, cd: 9.5, trigger: 24, recover: 1.0 },
+      { shape: 'circle', rad: 6.6, fwd: 0, windup: 1.3, mult: 1.45, cd: 7, trigger: 5.5, recover: 0.7 },
+      { shape: 'haz', pat: 'line', n: 7, gap: 0.12, rad: 2.6, delay: 0.95, windup: 0.6, mult: 1.15, cd: 9, trigger: 18, recover: 0.4 },
+      { shape: 'ring', rad: 13, inner: 4.6, windup: 1.45, mult: 1.6, cd: 12, trigger: 12, recover: 0.6, ph: 1, brk: 1 },
+      { shape: 'haz', pat: 'rain', n: 9, rad: 2.8, spread: 11, delay: 1.25, windup: 0.8, mult: 1.1, cd: 11, trigger: 20, recover: 0.4, ph: 2 },
+    ],
+    phases: [
+      { at: 0.65, haste: 1.1, text: '돌미륵의 눈에 푸른 불이 켜집니다!' },
+      { at: 0.3, haste: 1.22, atk: 1.1, text: '돌미륵이 무너진 법당의 돌을 불러 모읍니다!' },
+    ],
+    drops: [{ id: 'statue_core', p: 1, n: [2, 4] }, { id: 'essence', p: 1, n: [6, 12] }], eq: { p: 0.6, tier: 3, minRarity: 1 },
+    look: { arch: 'biped', scale: 2.5, skin: '#9a9c94', cloth: '#7c8078', stone: true, buddha: true, eyes: '#7ac8ff', stiff: true },
+  },
+  jara: {
+    name: '자라 장군', title: '주인 없는 용궁의 대장군', boss: true, lv: 18, hp: 74000, atk: 158, def: 20, xp: 6800, gold: [320, 480], speed: 3.8, aggro: 30, leash: 99, radius: 1.6,
+    attacks: [
+      { shape: 'arc', range: 5.4, angle: 140, windup: 0.75, mult: 1, cd: 2.4, trigger: 4.6, recover: 0.5 },
+      { shape: 'rect', len: 9, wid: 2.4, windup: 0.8, mult: 1.3, cd: 5, trigger: 8, recover: 0.5 },
+      { shape: 'circle', rad: 5.4, atTarget: true, windup: 1.25, mult: 1.45, cd: 9, trigger: 16, recover: 0.8, leap: true },
+      { shape: 'proj', speed: 14, range: 24, rad: 0.8, n: 7, spread: 84, windup: 0.85, mult: 0.85, cd: 7, trigger: 18, recover: 0.4 },
+      { shape: 'circle', rad: 8.5, fwd: 0, windup: 1.6, mult: 1.7, cd: 13, trigger: 7, recover: 0.7, brk: 1 },
+      { shape: 'haz', pat: 'rain', n: 11, rad: 2.8, spread: 13, delay: 1.2, windup: 0.7, mult: 1.1, cd: 12, trigger: 22, recover: 0.4, ph: 1 },
+      { shape: 'rect', len: 26, wid: 4.4, charge: true, windup: 0.95, mult: 1.35, cd: 1, trigger: 99, recover: 0.5, ph: 9 },
+    ],
+    phases: [
+      { at: 0.7, haste: 1.08, text: '자라 장군이 껍데기 속으로 숨습니다! 종을 울려 뒤집으세요.' },
+      { at: 0.38, haste: 1.18, atk: 1.08, text: '자라 장군이 다시 껍데기로 숨습니다! 종을 울리세요.' },
+    ],
+    drops: [{ id: 'jade', p: 1, n: [3, 6] }, { id: 'essence', p: 1, n: [10, 18] }], eq: { p: 0.6, tier: 4, minRarity: 1 },
+    look: { arch: 'biped', sea: 'turtle', scale: 1.9, skin: '#5a9a6a', cloth: '#8a3a2a', eyes: '#ffe27a', weapon: 'spear' },
+  },
+  bulgasari: {
+    name: '불가사리', title: '쇠를 먹는 짐승', boss: true, lv: 25, hp: 175000, atk: 232, def: 26, xp: 15500, gold: [700, 1050], speed: 4.1, aggro: 30, leash: 99, radius: 2.0,
+    attacks: [
+      { shape: 'arc', range: 6.4, angle: 140, windup: 0.75, mult: 1, cd: 2.3, trigger: 5.4, recover: 0.45 },
+      { shape: 'rect', len: 16, wid: 4.6, charge: true, windup: 1.05, mult: 1.5, cd: 8, trigger: 15, recover: 0.8 },
+      { shape: 'circle', rad: 8.8, fwd: 0, windup: 1.55, mult: 1.65, cd: 11, trigger: 7.5, recover: 0.7, brk: 1 },
+      { shape: 'proj', speed: 15, range: 25, rad: 0.8, n: 9, spread: 100, windup: 0.9, mult: 0.85, cd: 7, trigger: 20, recover: 0.4 },
+      { shape: 'haz', pat: 'chase', n: 5, gap: 0.5, rad: 3.2, delay: 0.95, windup: 0.6, mult: 1.15, cd: 12, trigger: 24, recover: 0.4, ph: 1 },
+      { shape: 'ring', rad: 15, inner: 5, windup: 1.4, mult: 1.6, cd: 14, trigger: 14, recover: 0.6, ph: 1 },
+      { shape: 'haz', pat: 'rain', n: 13, rad: 3, spread: 15, delay: 1.25, windup: 0.8, mult: 1.15, cd: 12, trigger: 24, recover: 0.4, ph: 2 },
+    ],
+    phases: [
+      { at: 0.66, haste: 1.08, text: '불가사리의 쇠털이 붉게 달아오릅니다!' },
+      { at: 0.33, haste: 1.18, atk: 1.08, text: '불가사리가 배를 채우려고 미쳐 날뜁니다!' },
+    ],
+    drops: [{ id: 'ember', p: 1, n: [3, 6] }, { id: 'essence', p: 1, n: [16, 28] }], eq: { p: 0.6, tier: 6, minRarity: 1 },
+    look: { arch: 'quad', scale: 1.75, tusks: true, iron: true, eyes: '#ff9a3a', glow: '#ff7a2a' },
   },
 };
 for (const [id, m] of Object.entries(MONSTERS)) m.id = id;
@@ -233,11 +319,14 @@ export function eliteDef(def, kind) {
   let d = eliteCache.get(key);
   if (d) return d;
   const e = ELITES[kind];
+  // 가장 크게 휘두르는 기술 하나는 끊을 수 있게 조금 더 오래 모은다
+  let big = -1;
+  def.attacks.forEach((a, i) => { if (a.mult > 0 && !a.dive && (big < 0 || a.windup * a.mult > def.attacks[big].windup * def.attacks[big].mult)) big = i; });
   d = {
     ...def, elite: kind, name: `${e.name} ${def.name}`,
     hp: Math.round(def.hp * 3.6 * (e.hp || 1)), atk: Math.round(def.atk * 1.2 * (e.atk || 1)), def: def.def + (e.def || 0),
     xp: Math.round(def.xp * 4), gold: [def.gold[0] * 4, def.gold[1] * 4], speed: def.speed * (e.speed || 1), radius: def.radius * 1.2,
-    attacks: e.cd ? def.attacks.map((a) => ({ ...a, cd: a.cd * e.cd })) : def.attacks,
+    attacks: def.attacks.map((a, i) => ({ ...a, cd: a.cd * (e.cd || 1), ...(i === big ? { windup: Math.max(1.05, a.windup), brk: 1 } : null) })),
     drops: [...def.drops.map((x) => ({ ...x, p: Math.min(1, x.p * 2.2) })), { id: 'essence', p: 1, n: [2 + (def.lv >> 2), 5 + (def.lv >> 1)] }],
     eq: { p: 1, tier: def.eq.tier, minRarity: 1 },
   };

@@ -6,7 +6,7 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { NPC_BY_ID, TOWNS } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
-import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT } from '@shared/constants.js';
+import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { BOONS } from '@shared/boons.js';
@@ -91,6 +91,8 @@ const HTML = `
   <button class="act skill s1" data-i="1"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s2" data-i="2"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s3" data-i="3"><span></span><i class="cd"></i><b class="cdt"></b></button>
+  <button class="act skill s4" data-i="4"><span></span><i class="cd"></i><b class="cdt"></b></button>
+  <button class="act skill s5" data-i="5"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act ult"><span></span><i class="rg"></i><b class="cdt"></b></button>
   <button class="act dodge"><span>避</span></button>
   <button class="act pot pot-hp"><span>${itemIcon('pot_hp1')}</span><b></b><i class="cd"></i></button>
@@ -98,6 +100,8 @@ const HTML = `
   <button class="act interact hidden"><span class="itc"></span><em></em></button>
   <button class="act auto"><span>자동</span></button>
 </div>
+<div class="hud-spirit hidden"><b>신명</b>${'<i></i>'.repeat(SPIRIT.max)}<span></span></div>
+<div class="hud-habit hidden"></div>
 <div class="hud-xp"><i></i><span></span></div>
 <div class="hud-death hidden"><div class="death-title">쓰러졌습니다</div><div class="death-sub"></div><button class="btn primary death-btn">부활</button></div>
 <div class="hud-duel hidden"><span></span><button class="btn small duel-quit">포기</button></div>
@@ -114,6 +118,7 @@ const HTML = `
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
+const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!' };
 // 결투가 끝난 까닭: [이겼을 때, 졌을 때, 비겼을 때]
 const DUEL_WHY = {
   ko: ['상대를 쓰러뜨렸습니다', '상대에게 쓰러졌습니다'], quit: ['상대가 물러났습니다', '결투에서 물러났습니다'], leave: ['상대가 떠났습니다', ''],
@@ -320,7 +325,8 @@ export class Hud {
     events.on('interact', (it) => this.setInteract(it));
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
     events.on('zone', (a) => this.onZone(a));
-    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); });
+    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); });
+    events.on('spirit', (m) => this.onSpirit(m));
     events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
       this.channel = c ? { ...c, t: 0 } : null;
@@ -347,6 +353,7 @@ export class Hud {
     });
     this.ultBtn = this.q('.act.ult');
     this.ultBtn.querySelector('span').textContent = SKILLS[cls.ult].glyph;
+    this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
     this.refreshRun(); this.refreshEvents();
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
@@ -804,7 +811,7 @@ export class Hud {
     let el = this.dmgPool.pop();
     if (!el) { el = document.createElement('div'); this.q('#dmg').appendChild(el); }
     el.className = 'dn ' + kind;
-    el.textContent = kind === 'miss' ? '회피' : kind === 'evade' ? '간파!' : kind === 'broke' ? '무너짐!' : kind === 'heal' ? '+' + amount : String(amount);
+    el.textContent = DN_WORD[kind] || (kind === 'heal' ? '+' + amount : String(amount));
     const side = dx * -Math.cos(this.game.cam.yaw) + dz * Math.sin(this.game.cam.yaw);      // 화면에서 튀는 쪽
     const H = window.innerHeight, x = (_v.x * 0.5 + 0.5) * window.innerWidth + ((slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 0.075 + (Math.random() - 0.5) * 0.02) * H;
     const y = (-_v.y * 0.5 + 0.5) * H - slot * 0.028 * H;
@@ -812,6 +819,34 @@ export class Hud {
     el.style.top = Math.max(34, y).toFixed(0) + 'px';
     el.style.setProperty('--dx', (side * 0.07 * H + (slot % 2 ? 1 : -1) * 0.012 * H).toFixed(0) + 'px');
     setTimeout(() => { el.className = 'dn off'; this.dmgPool.push(el); }, 850);
+  }
+  _newSkill(lv) { const s = CLASSES[state.me.classId].skills.map((k) => SKILLS[k]).find((o) => o.lv === lv); return s ? `새 기술 ‘${s.name}’을 익혔습니다` : ''; }
+  // 신명: 솜씨를 부릴 때마다 한 겹씩 쌓인다
+  onSpirit(m) {
+    const el = this.q('.hud-spirit'), was = this._spN || 0;
+    this._spN = m.n;
+    el.classList.toggle('hidden', !m.n);
+    [...el.querySelectorAll('i')].forEach((e, i) => e.classList.toggle('on', i < m.n));
+    el.querySelector('span').textContent = `벌이 +${Math.round(m.n * SPIRIT.xp * 100)}%`;
+    el.classList.toggle('full', m.n >= SPIRIT.max);
+    if (m.n > was) { el.classList.toggle('pa', !(this._sa = !this._sa)); el.classList.toggle('pb', this._sa); }
+  }
+  // 몬스터를 처음 만났을 때(종류마다 두 번) 버릇과 상대하는 법을 한 줄로 알려 준다
+  habit(ent) {
+    const def = ent.def, me = this.game.ents.me;
+    if (!def?.habit || !me || Math.hypot(ent.x - me.x, ent.z - me.z) > 16) return;
+    const now = performance.now(), seen = this._habits ||= load('th_habit') || {}, n = seen[ent.mid] || 0;
+    if (n >= 2 || now < (this._habitAt || 0) || this._habitMid === ent.mid) return;
+    this._habitMid = ent.mid; this._habitAt = now + 9000;
+    seen[ent.mid] = n + 1; store('th_habit', seen);
+    this.tip(def.name, def.habit, 7500);
+  }
+  tip(title, text, ms = 7000) {
+    const el = this.q('.hud-habit');
+    el.innerHTML = `<b>${esc(title)}</b><span>${esc(text)}</span>`;
+    el.classList.remove('hidden', 'out'); void el.offsetWidth; el.classList.add('in');
+    clearTimeout(this._tipT);
+    this._tipT = setTimeout(() => el.classList.add('hidden'), ms);
   }
   // 집중선: 끝장내는 한 방에 화면 가장자리로 쏠리는 빗살이 스친다
   focusLines(k = 0.6) {
@@ -832,6 +867,7 @@ export class Hud {
 
     // 재사용 대기 표시
     const now = serverNow();
+    if (this._spN && now > (me.spiritUntil || 0)) this.onSpirit({ n: 0 });
     for (const b of this.skillBtns) {
       const def = SKILLS[b.dataset.k];
       if (!def || me.lv < def.lv) continue;

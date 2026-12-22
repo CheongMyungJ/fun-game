@@ -2,7 +2,7 @@
 import { state } from '../state.js';
 import { net } from '../net.js';
 import { CLASSES, SKILLS, getAction } from '@shared/classes.js';
-import { DODGE, COMBAT, MAX_LEVEL } from '@shared/constants.js';
+import { DODGE, COMBAT, SPIRIT, MAX_LEVEL } from '@shared/constants.js';
 import { TRAITS, TRAIT_RANK, RANK_MAX, PASSIVES, PASSIVE_MAX, skillsOf, rankOf, traitOf, pointsLeft, pointsSpent, resetCost, resolveAction, rankGain } from '@shared/growth.js';
 import { DEEDS, DEED_BY_ID, DEED_GROUPS } from '@shared/deeds.js';
 import { OPTIONS } from '@shared/gear.js';
@@ -24,7 +24,12 @@ function skillNumbers(a) {
   const power = a.hits.reduce((s, x) => s + x.mult * (x.n || 1), 0);
   if (power) out['피해 합계'] = [Math.round(power * 100), '%'];
   if (a.ult) out['쓰는 기세'] = [a.rage, '']; else { out['재사용 대기'] = [round(a.cd), '초', true]; out['쓰는 내공'] = [a.mp, '', true]; }
-  const stun = Math.max(0, ...a.hits.map((x) => x.stun || 0));
+  const t = a.art;
+  if (t?.mult) out[{ parry: '되받아치는 피해', orbs: '칼 한 자루 피해', trap: '덫 피해', hawk: '쪼는 피해', well: '한 번 피해', decoy: '터지는 피해' }[t.k] || '피해'] = [Math.round(t.mult * 100), '%'];
+  if (t?.n) out['칼 수'] = [t.n, '자루'];
+  if (t?.dur) out['이어지는 시간'] = [round(t.dur), '초'];
+  if (t?.cut) out['받는 피해 감소'] = [Math.round(t.cut * 100), '%'];
+  const stun = Math.max(0, t?.stun || 0, ...a.hits.map((x) => x.stun || 0));
   if (stun) out['기절'] = [round(stun), '초'];
   if (a.buff) out[a.buff.name] = [round(a.buff.dur), '초'];
   if (a.heal) out['체력 회복'] = [Math.round(a.heal * 100), '%'];
@@ -85,6 +90,9 @@ export function skillsPanel(ctx) {
       para(CLASS_GLYPH[state.me.classId], '기본 공격', `이어서 누르면 ${cls.basic.length}번까지 이어지고 마지막 타격이 가장 강합니다. 맞힐 때마다 기세가 오릅니다.`),
       para('避', '회피', `지구력 ${DODGE.cost}을 써서 누른 방향으로 몸을 날립니다. 움직이는 동안에는 맞지 않습니다.`),
       para('看', '간파', `공격을 맞기 바로 전에 구르면 간파입니다. 지구력을 돌려받고 기세가 크게 오르며, ${COMBAT.counterSec}초 동안 공격력이 ${COMBAT.counterAtk * 100}% 오릅니다.`),
+      para('脈', '맥 끊기', '푸른 빛으로 힘을 모으는 큰 기술은 도중에 끊을 수 있습니다. 기절시키거나 세게 밀쳐 내는 기술을 맞히거나, 등 뒤를 기술로 찌르세요.'),
+      para('背', '배후', `등 뒤에서 때리면 피해가 ${Math.round((COMBAT.backDmg - 1) * 100)}% 늘고, 앞을 막는 몬스터도 막지 못합니다.`),
+      para('興', '신명', `간파, 되받아치기, 맥 끊기, 등 뒤 마무리를 할 때마다 신명이 오릅니다. 한 겹마다 경험치와 엽전이 ${SPIRIT.xp * 100}% 늘고 좋은 장비가 잘 나옵니다. 자동사냥으로는 오르지 않습니다.`),
       para('勢', '기세와 필살기', `레벨 ${COMBAT.rageLv}부터 싸울수록 기세가 찹니다. 가득 차면 필살기를 쓸 수 있습니다.`),
       para('崩', '자세 무너뜨리기', '정예와 우두머리는 체력 아래에 자세 막대가 있습니다. 계속 몰아쳐 막대를 비우면 쓰러져서 한동안 움직이지 못하고, 그동안 피해를 30% 더 입습니다.')));
   }

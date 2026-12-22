@@ -1,13 +1,14 @@
 // 모델 뷰어(개발용). 모든 절차적 모델을 바닥 위에 늘어놓고 애니메이션을 돌려 본다.
 //
 // URL 파라미터:
-//   show=all|characters|npcs|monsters|structures|decks|trees|nodes   (쉼표로 여러 개)
+//   show=all|characters|npcs|monsters|props|structures|decks|trees|nodes   (쉼표로 여러 개)
 //   only=id,id        해당 id 만
 //   anim=이름          캐릭터/몬스터에 반복 재생할 동작 (몬스터: windup|strike|hit, 또는 attack=번호 와 함께)
 //   dur=초            동작 길이(기본 0.7)      freeze=0..1  동작의 해당 지점에서 멈춤(스크린샷용)
 //   move=0..1         걷기/달리기 정도          t=초        freeze 없이 고정 시각까지 진행 후 멈춤
 //   tier=1..6         무기 단계                 dead=1  stealth=1  flash=1
 //   dress=모습|모습…  겉모습(shared/looks.js: 무기.머리.얼굴.몸.등.발.장신구) 여럿이면 직업마다 하나씩 늘어놓는다. cls=직업,직업
+//   form=번호  몬스터의 형태·기물의 상태(setForm/setState)
 //   cam=거리,요(도),피치(도)   look=x,y,z      labels=0   shadows=0   night=1   turn=도(바라보는 쪽)   alert=1(싸움 자세)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -142,9 +143,14 @@ async function build() {
     if (M && D) {
       row('monsters', D.MONSTER_IDS, (id) => 2.2 + (D.MONSTERS[id].look.scale || 1) * 2.2, (id) => {
         const m = M.createMonster(id);
+        if (Q.has('form')) m.setForm?.(num('form', 0), true);
         return { obj: m.group, model: m, h: m.height };
       });
     }
+  }
+  if (want('props')) {
+    const P = await imp(() => import('../src/models/props.js'));
+    if (P) row('props', P.PROP_IDS, (id) => (id === 'gate' ? 12 : id === 'bell' || id === 'furnace' || id === 'post' || id === 'bubble' ? 5.5 : 3.6), (id) => { const m = P.createProp(id); m.setState?.(num('form', 0), true); m.setMove = m.play = m.setDead = m.setStealth = m.flash = () => {}; return { obj: m.group, model: m, h: m.height }; });
   }
   if (want('structures')) {
     const S = await imp(() => import('../src/models/structures.js'));

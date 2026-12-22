@@ -1,0 +1,277 @@
+// 손댈 수 있는 기물의 모습(던전 장치, 임무의 물건). createProp(종류) → { group, height, update(dt), setState(s, 처음인가, game, ent), dispose }
+//   PROPS[종류] = { name 이름표, rad 손이 닿는 반지름, verb 단추 글, doing 하는 동안의 글, icon, solid 막아서는 반지름 }
+// 도형은 종류마다 한 번만 만들어 나눠 쓴다
+import * as THREE from 'three';
+import { Builder, addOutline, baseMaterial, glowMaterial, shade } from './util.js';
+import { rockBlob } from './propkit.js';
+
+const PI = Math.PI, TAU = PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => k * k * (3 - 2 * k);
+
+export const PROPS = {
+  gate: { rad: 1 },
+  lamp: { name: '석등', rad: 0.9, verb: '불 켜기', doing: '불을 붙이는 중…', icon: 'hand', solid: 0.55 },
+  stele: { name: '비석', rad: 1.1, verb: '읽기', doing: '읽는 중…', icon: 'talk', solid: 0.8 },
+  bell: { name: '범종', rad: 1.6, verb: '울리기', doing: '당목을 당기는 중…', icon: 'hand', solid: 1.3 },
+  wbell: { name: '물종', rad: 0.9, verb: '울리기', doing: '종을 울리는 중…', icon: 'hand', solid: 0.6 },
+  bubble: { rad: 1 },
+  clam: { name: '큰 조개', rad: 1.1, verb: '열기', doing: '조개를 여는 중…', icon: 'hand', solid: 0.8 },
+  brazier: { name: '불씨 화로', rad: 1, verb: '불씨 들기', doing: '불씨를 담는 중…', icon: 'hand', solid: 0.7 },
+  furnace: { name: '용광로', rad: 2, verb: '불씨 넣기', doing: '불씨를 넣는 중…', icon: 'hand', solid: 1.7 },
+  lever: { name: '지렛대', rad: 1, verb: '당기기', doing: '지렛대를 당기는 중…', icon: 'hand', solid: 0.6 },
+  post: { name: '', rad: 1.2, solid: 1.1 },
+  stake: { name: '쇠말뚝', rad: 0.9, verb: '달구기', doing: '말뚝을 달구는 중…', icon: 'hand', solid: 0.45 },
+  treasure: { name: '보물 궤', rad: 1.3, verb: '열기', doing: '궤를 여는 중…', icon: 'hand', solid: 0.9 },
+  portal: { name: '돌아가는 길', rad: 1.3, verb: '나가기', icon: 'hand' },
+};
+
+// ---------------------------------------------------------------- 도형 창고
+const cache = new Map();
+// 이름마다 한 번만 빚는다. fn(B 빛 받는 부분, G 스스로 밝은 부분)
+function part(key, fn, line = true) {
+  let e = cache.get(key);
+  if (!e) { const B = new Builder(), G = new Builder(); fn(B, G); e = { b: B.build(), g: G.build() }; cache.set(key, e); }
+  const o = new THREE.Group();
+  if (e.b) { const m = new THREE.Mesh(e.b, baseMaterial()); m.castShadow = m.receiveShadow = true; if (line) addOutline(m); o.add(m); }
+  if (e.g) o.add(new THREE.Mesh(e.g, glowMaterial()));
+  return o;
+}
+const add = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+// 불꽃: 겹친 물방울 셋이 흔들린다
+let flameGeo = null;
+function flame(size = 1) {
+  if (!flameGeo) {
+    const p = [[0.0, 0], [0.2, 0.06], [0.26, 0.2], [0.2, 0.42], [0.1, 0.66], [0, 0.92]].map(([x, y]) => new THREE.Vector2(x, y));
+    flameGeo = new THREE.LatheGeometry(p, 9);
+    const pos = flameGeo.attributes.position, col = new Float32Array(pos.count * 3), a = new THREE.Color('#ffd060'), b = new THREE.Color('#ff4a12'), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { c.copy(a).lerp(b, Math.min(1, pos.getY(i) / 0.8)).multiplyScalar(0.9 - pos.getY(i) * 0.5); col.set([c.r, c.g, c.b], i * 3); }
+    flameGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  const g = new THREE.Group(), ms = [0, 1, 2].map((i) => { const m = new THREE.Mesh(flameGeo, add); m.position.set(Math.sin(i * 2.1) * 0.07 * (i ? 1 : 0), 0, Math.cos(i * 2.1) * 0.07 * (i ? 1 : 0)); g.add(m); return m; });
+  let t = Math.random() * 9;
+  g.scale.setScalar(size); g.userData.k = 1;
+  g.userData.tick = (dt) => { t += dt; ms.forEach((m, i) => { const w = 0.85 + 0.2 * Math.sin(t * (9 + i * 3) + i * 2); m.scale.set((1 - i * 0.2) * (1.1 - w * 0.12), (1 - i * 0.16) * w, 1 - i * 0.2); m.rotation.z = Math.sin(t * (5 + i) + i) * 0.1; }); };
+  return g;
+}
+// 바닥에 깔리는 빛 고리
+let glowTex = null;
+function halo(r, color, a = 0.8) {
+  if (!glowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.36)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+    glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  m.rotation.x = -PI / 2; m.position.y = 0.06; m.renderOrder = 3;
+  return m;
+}
+const burst = (game, ent, y, color, n = 16) => { if (!game || !ent) return; game.fx.sparks(ent.x, ent.y + y, ent.z, { color, n, speed: 3.6, life: 0.5, gravity: 5 }); game.fx.glints(ent.x, ent.y + y, ent.z, { color, n: 8, rad: 0.6, life: 0.7, rise: 1.8 }); };
+const near = (game, ent, d = 30) => !!(game && ent && game.ents.me && Math.hypot(game.ents.me.x - ent.x, game.ents.me.z - ent.z) < d);
+
+const ST = { a: '#b6b4a8', d: '#87857b', l: '#d8d5c8', wood: '#8a5a3c', woodD: '#573624', gold: '#f2c650', iron: '#4a4f5c', ironL: '#8b94a4', red: '#c4402f', bronze: '#6f8a6a', bronzeL: '#a8bf8c', bronzeD: '#4d6550' };
+const BUILD = {
+  // ---- 길목의 문: 돌기둥 둘에 홍살을 두른 쇠창살. 열리면 땅속으로 가라앉는다
+  gate() {
+    const g = new THREE.Group();
+    g.add(part('gate:frame', (B, G) => {
+      for (const s of [1, -1]) {
+        B.box(1.2, 0.5, 1.2, ST.d, { pos: [s * 4.2, 0.25, 0] }); B.cyl(0.42, 0.5, 4.2, 10, ST.a, { pos: [s * 4.2, 2.5, 0] });
+        B.box(1.05, 0.26, 1.05, ST.l, { pos: [s * 4.2, 4.66, 0] }); B.box(0.8, 0.24, 0.8, ST.d, { pos: [s * 4.2, 4.42, 0] });
+        G.box(0.12, 1.0, 0.03, '#ffcf6a', { pos: [s * 4.2, 2.6, 0.45] }); G.box(0.12, 1.0, 0.03, '#ffcf6a', { pos: [s * 4.2, 2.6, -0.45] });
+      }
+      B.box(10.4, 0.34, 0.5, ST.red, { pos: [0, 4.95, 0] }); B.box(9.6, 0.24, 0.4, '#8f2d25', { pos: [0, 4.42, 0] });
+      for (let i = -7; i <= 7; i++) { B.box(0.1, 1.15 - Math.abs(i) * 0.035, 0.1, ST.red, { pos: [i * 0.5, 5.3, 0] }); B.cone(0.09, 0.24, 4, ST.gold, { pos: [i * 0.5, 5.98 - Math.abs(i) * 0.018, 0] }); }
+      B.orb(0.42, ST.gold, { pos: [0, 4.95, 0], scale: [1, 1, 0.75] }, 14, 8); B.orb(0.3, ST.red, { pos: [0, 4.95, 0.12], scale: [1, 1, 0.75] }, 12, 8);
+    }));
+    const bars = part('gate:bars', (B) => {
+      for (let i = -6; i <= 6; i++) { B.box(0.15, 4.0, 0.15, ST.woodD, { pos: [i * 0.58, 2.0, 0] }); B.cone(0.13, 0.3, 4, ST.iron, { pos: [i * 0.58, 4.12, 0] }); }
+      for (const y of [0.6, 1.9, 3.3]) { B.box(7.5, 0.26, 0.24, ST.wood, { pos: [0, y, 0] }); for (let i = -6; i <= 6; i += 2) for (const z of [0.14, -0.14]) B.orb(0.075, ST.gold, { pos: [i * 0.58, y, z] }, 6, 4); }
+    });
+    // 봉인: 부적 무늬의 막
+    const seal = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 4), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 1 } },
+      vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float t, k; varying vec2 v; void main(){ vec2 p = (v - 0.5) * vec2(7.4, 4.0); float d = length(p);
+        float ring = smoothstep(0.06, 0.0, abs(d - 1.25)) + smoothstep(0.04, 0.0, abs(d - 1.05)); float a = atan(p.y, p.x) + t * 0.4;
+        float tri = smoothstep(0.12, 0.0, abs(fract(a * 8.0 / 6.2832) - 0.5) - 0.28) * smoothstep(0.03, 0.0, abs(d - 1.45) - 0.07);
+        float flow = 0.5 + 0.5 * sin(p.y * 5.0 - t * 2.4 + sin(p.x * 2.0 + t)); float edge = smoothstep(0.0, 0.14, v.x) * smoothstep(0.0, 0.14, 1.0 - v.x);
+        gl_FragColor = vec4(vec3(1.0, 0.62, 0.26) * (ring * 0.9 + tri * 0.9 + 0.1 + flow * 0.12) * edge * k, 1.0); }`,
+    }));
+    seal.position.y = 2; seal.renderOrder = 5; bars.add(seal);
+    g.add(bars);
+    let open = 0, want = 0;
+    return {
+      group: g, height: 5, update(dt) { seal.material.uniforms.t.value += dt; if (open !== want) { open = Math.min(want, open + dt / 1.6); bars.position.y = -4.4 * ease(open); bars.position.x = open < 1 ? Math.sin(open * 90) * 0.025 : 0; seal.material.uniforms.k.value = Math.max(0, 1 - open * 2.4); bars.visible = open < 1; } },
+      setState(s, now, game, ent) { want = s ? 1 : 0; if (now) { open = want - 1e-4; } else if (s && near(game, ent, 45)) { game.sfx.play('gate'); game.cam.addShake(0.25); for (const k of [-3, -1, 1, 3]) game.fx.dust(ent.x + Math.cos(ent.r) * k, ent.y, ent.z - Math.sin(ent.r) * k, { n: 5 }); } },
+      dispose() { seal.geometry.dispose(); seal.material.dispose(); },
+    };
+  },
+
+  // ---- 석등
+  lamp() {
+    const g = part('lamp', (B) => {
+      B.cyl(0.62, 0.72, 0.22, 8, ST.d, { pos: [0, 0.11, 0] }); B.cyl(0.4, 0.58, 0.2, 8, ST.a, { pos: [0, 0.32, 0] });
+      B.cyl(0.17, 0.2, 0.85, 8, ST.a, { pos: [0, 0.84, 0] }); B.cyl(0.5, 0.26, 0.24, 8, ST.l, { pos: [0, 1.38, 0] });
+      for (let i = 0; i < 4; i++) { const a = PI / 4 + (i * PI) / 2; B.box(0.12, 0.5, 0.12, ST.a, { pos: [Math.sin(a) * 0.36, 1.74, Math.cos(a) * 0.36], rot: [0, a, 0] }); }
+      B.cyl(0.42, 0.42, 0.08, 8, ST.d, { pos: [0, 1.52, 0] }); B.cyl(0.3, 0.74, 0.28, 8, ST.d, { pos: [0, 2.12, 0] }); B.cyl(0.1, 0.3, 0.16, 8, ST.a, { pos: [0, 2.32, 0] }); B.orb(0.12, ST.l, { pos: [0, 2.48, 0] }, 8, 6);
+      B.orb(0.24, '#7fae58', { pos: [0.34, 2.2, -0.1], scale: [1, 0.35, 1] }, 7, 4);
+    });
+    const f = flame(0.52); f.position.y = 1.56; const h = halo(2.6, '#ffb04a', 0); h.position.y = 0.05; g.add(f, h);
+    let k = 0, want = 0;
+    return { group: g, height: 2.6, update(dt) { f.userData.tick(dt); k += (want - k) * Math.min(1, dt * 6); f.scale.setScalar(0.52 * Math.max(0.001, k)); f.visible = k > 0.02; h.material.opacity = 0.5 * k; },
+      setState(s, now, game, ent) { if (!now && s !== want && near(game, ent)) { game.sfx.play(s ? 'ignite' : 'snuff'); if (s) burst(game, ent, 1.8, '#ffb04a', 10); else game.fx.smoke(ent.x, ent.y + 1.8, ent.z, { n: 3 }); } want = s ? 1 : 0; if (now) k = want; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 비석(거북 받침)
+  stele() {
+    const g = part('stele', (B, G) => {
+      B.orb(1, ST.d, { pos: [0, 0.3, 0], scale: [0.95, 0.42, 1.2] }, 14, 7); B.orb(0.32, ST.a, { pos: [0, 0.42, 1.3], scale: [0.85, 0.8, 1.1] }, 10, 7);
+      for (const s of [1, -1]) { B.orb(0.05, '#3a3a34', { pos: [s * 0.18, 0.52, 1.52] }, 6, 4); for (const z of [0.75, -0.7]) B.orb(0.28, ST.a, { pos: [s * 0.85, 0.16, z], scale: [1.2, 0.6, 1] }, 8, 5); }
+      B.box(1.15, 1.9, 0.32, ST.a, { pos: [0, 1.55, 0] }); B.box(1.36, 0.34, 0.5, ST.l, { pos: [0, 2.62, 0] }); B.orb(0.5, ST.l, { pos: [0, 2.74, 0], scale: [1.2, 0.5, 0.42] }, 12, 6);
+      B.box(0.98, 1.62, 0.02, '#4a4a44', { pos: [0, 1.52, 0.165] });
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 7; r++) { const w = 0.1 + ((c * 7 + r * 3) % 4) * 0.018; G.box(w, 0.025, 0.01, '#ffdf9a', { pos: [-0.36 + c * 0.24, 2.14 - r * 0.21, 0.18] }); G.box(0.022, 0.11, 0.01, '#ffdf9a', { pos: [-0.36 + c * 0.24 + (r % 2 ? 0.03 : -0.02), 2.12 - r * 0.21, 0.18] }); if ((c + r) % 2) G.box(w * 0.7, 0.022, 0.01, '#ffdf9a', { pos: [-0.36 + c * 0.24, 2.08 - r * 0.21, 0.18] }); }
+    });
+    const h = halo(2.4, '#ffdf9a', 0.3); g.add(h); let t = 0;
+    return { group: g, height: 3, update(dt) { t += dt; h.material.opacity = 0.28 + 0.1 * Math.sin(t * 2); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 범종(종틀과 당목)
+  bell() {
+    const g = part('bell:frame', (B) => {
+      for (const s of [1, -1]) for (const z of [0.9, -0.9]) { B.box(0.3, 3.9, 0.3, ST.red, { pos: [s * 1.75, 1.95, z], rot: [z > 0 ? -0.06 : 0.06, 0, s * 0.05] }); B.box(0.6, 0.26, 0.6, ST.a, { pos: [s * 1.84, 0.13, z * 1.07] }); }
+      B.box(4.6, 0.36, 0.42, ST.wood, { pos: [0, 3.9, 0] }); for (const s of [1, -1]) { B.box(0.32, 0.28, 2.6, ST.wood, { pos: [s * 1.68, 3.72, 0] }); B.box(0.24, 0.22, 2.0, '#2f9a7c', { pos: [s * 1.72, 2.9, 0] }); }
+      for (const s of [1, -1]) B.box(5.0, 0.14, 1.75, '#46566f', { pos: [0, 4.36, s * 0.72], rot: [s * 0.5, 0, 0] }); B.box(5.1, 0.24, 0.3, '#e2e3da', { pos: [0, 4.76, 0] });
+    });
+    const swing = new THREE.Group(); swing.position.y = 3.72;
+    const bell = part('bell:bell', (B) => {
+      B.lathe([[0, -0.32], [0.42, -0.36], [0.72, -0.5], [0.84, -0.8], [0.9, -1.4], [0.94, -2.0], [1.0, -2.36], [1.05, -2.48], [0.92, -2.5], [0.84, -2.0], [0.7, -0.8]].reverse(), 20, ST.bronze);
+      for (const [y, r] of [[-0.62, 0.79], [-0.94, 0.88], [-2.24, 0.99]]) B.add(new THREE.TorusGeometry(r, 0.045, 6, 24), ST.bronzeL, { pos: [0, y, 0], rot: [PI / 2, 0, 0] });
+      for (let i = 0; i < 4; i++) { const a = (i * PI) / 2 + PI / 4; for (let j = 0; j < 9; j++) B.orb(0.045, ST.bronzeL, { pos: [Math.sin(a + ((j % 3) - 1) * 0.17) * 0.885, -1.08 - Math.floor(j / 3) * 0.15, Math.cos(a + ((j % 3) - 1) * 0.17) * 0.885] }, 6, 4); }
+      for (let i = 0; i < 2; i++) { const a = (i * PI) + PI / 2; B.orb(0.21, ST.bronzeL, { pos: [Math.sin(a) * 0.93, -1.86, Math.cos(a) * 0.93], scale: [0.4, 1, 1] }, 10, 6); }
+      B.add(new THREE.TorusGeometry(0.17, 0.06, 6, 14), ST.bronzeD, { pos: [0, -0.2, 0] });
+    });
+    swing.add(bell); g.add(swing);
+    const log = part('bell:log', (B) => { B.cyl(0.14, 0.14, 1.5, 8, ST.woodD, { pos: [0, 1.85, 2.05], rot: [PI / 2, 0, 0] }); B.cyl(0.17, 0.17, 0.14, 8, ST.gold, { pos: [0, 1.85, 1.4], rot: [PI / 2, 0, 0] }); for (const z of [1.7, 2.4]) B.cyl(0.022, 0.022, 2.0, 4, '#e4cc88', { pos: [0, 2.85, z] }); });
+    g.add(log);
+    let a = 0, v = 0, l = 0;
+    return { group: g, height: 4.6, update(dt) { v += (-a * 16 - v * 0.9) * dt; a += v * dt; swing.rotation.x = a; l *= Math.exp(-dt * 3); log.position.z = -l; }, flash() {}, impact(k = 0.5) { v += k * 0.7; }, setState(s, now) { if (!now && s) { v -= 1.2; l = 0.45; } }, ring() { v -= 1.5; l = 0.45; } };
+  },
+
+  // ---- 물종: 산호 받침에 걸린 옥종
+  wbell() {
+    const g = part('wbell:stand', (B) => {
+      rockBlob(B, { p: [0, 0.16, 0], r: 0.62, s: [1, 0.45, 1], seed: 4, c0: '#5a7f92', c1: '#a8cdd0' });
+      const cor = (s, c) => { B.tube([s * 0.42, 0.15, 0], [s * 0.6, 1.3, 0], 0.13, 0.1, 7, c); B.tube([s * 0.6, 1.3, 0], [s * 0.36, 2.1, 0], 0.1, 0.07, 7, c); B.tube([s * 0.36, 2.1, 0], [0, 2.32, 0], 0.075, 0.07, 7, c); B.tube([s * 0.58, 1.1, 0], [s * 0.86, 1.62, 0.1], 0.07, 0.035, 6, c); B.orb(0.05, '#ffd0c4', { pos: [s * 0.87, 1.66, 0.1] }, 6, 4); B.tube([s * 0.5, 1.7, 0], [s * 0.74, 2.2, -0.08], 0.055, 0.03, 6, c); B.orb(0.045, '#ffd0c4', { pos: [s * 0.75, 2.24, -0.08] }, 6, 4); };
+      cor(1, '#ff7f78'); cor(-1, '#f0686a');
+    });
+    const sw = new THREE.Group(); sw.position.y = 2.3;
+    sw.add(part('wbell:bell', (B, G) => { B.lathe([[0, -0.1], [0.16, -0.14], [0.27, -0.34], [0.31, -0.7], [0.36, -0.9], [0.31, -0.9], [0.24, -0.5]].reverse(), 14, '#4fb8a4'); for (const [y, r] of [[-0.36, 0.28], [-0.8, 0.345]]) B.add(new THREE.TorusGeometry(r, 0.025, 5, 16), ST.gold, { pos: [0, y, 0], rot: [PI / 2, 0, 0] }); G.orb(0.07, '#bff6ff', { pos: [0, -0.98, 0] }, 8, 6); }));
+    const h = halo(3, '#5ad8ff', 0), hb = halo(0.95, '#8aeaff', 0); hb.rotation.x = 0; hb.position.set(0, 1.75, 0); g.add(sw, h, hb);
+    let k = 0, want = 0, t = 0, u = false;
+    return { group: g, height: 2.5, update(dt, cam) { t += dt; k += (want - k) * Math.min(1, dt * 5); sw.rotation.x = Math.sin(t * 7) * 0.34 * k + Math.sin(t * 1.4) * 0.04; h.material.opacity = 0.7 * k; hb.material.opacity = 0.6 * k + (u ? 0.14 + 0.08 * Math.sin(t * 4) : 0); void cam; },
+      setState(s, now, game, ent) { u = !!ent?.usable && !s; if (!now && s && !want && near(game, ent, 40)) { game.sfx.play('chime'); game.fx.ring(ent.x, ent.z, { rad: 5, color: '#7ae8ff', life: 0.8 }); burst(game, ent, 1.6, '#9af0ff', 10); } want = s ? 1 : 0; if (now) k = want; }, dispose() { for (const m of [h, hb]) { m.geometry.dispose(); m.material.dispose(); } } };
+  },
+
+  // ---- 물방울 자리
+  bubble() {
+    const g = part('bubble', (B, G) => { for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.orb(0.2, i % 2 ? '#ffe0c8' : '#f2a89a', { pos: [Math.sin(a) * 2.5, 0.06, Math.cos(a) * 2.5], scale: [1, 0.45, 1] }, 8, 5); } G.add(new THREE.TorusGeometry(2.3, 0.03, 4, 40), '#6adcf0', { pos: [0, 0.07, 0], rot: [PI / 2, 0, 0] }); });
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 }, t: { value: 0 } },
+      vertexShader: 'varying vec3 n, e, p; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; e = -m.xyz; p = position; gl_Position = projectionMatrix * m; }',
+      fragmentShader: 'uniform float k, t; varying vec3 n, e, p; void main(){ float f = 1.0 - abs(dot(normalize(n), normalize(e))); float w = 0.5 + 0.5 * sin(p.y * 4.0 + p.x * 2.0 + t * 2.0); vec3 c = mix(vec3(0.35, 0.85, 1.0), vec3(0.95, 0.75, 1.0), w * f); gl_FragColor = vec4(c, (0.1 + f * f * 0.75 + w * 0.05) * k); }' });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.7, 28, 14, 0, TAU, 0, PI / 2), mat); dome.renderOrder = 6;
+    const h = halo(4, '#6ae4ff', 0); g.add(dome, h);
+    let k = 0, want = 0;
+    return { group: g, height: 2.7, update(dt) { k += (want - k) * Math.min(1, dt * 5); mat.uniforms.k.value = k; mat.uniforms.t.value += dt; dome.visible = k > 0.02; dome.scale.setScalar(Math.max(0.01, k * (1 + 0.02 * Math.sin(mat.uniforms.t.value * 4)))); h.material.opacity = 0.8 * k; },
+      setState(s, now, game, ent) { if (!now && s && near(game, ent, 40)) game.sfx.play('bubble'); want = s ? 1 : 0; }, dispose() { dome.geometry.dispose(); mat.dispose(); h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 큰 조개. 1 은 숨을 쉰다
+  clam() {
+    const shell = (B, up) => { const n = 22, c1 = '#7d6f9a', c2 = '#b7a6cc'; for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.5; B.orb(1, i % 2 ? c1 : c2, { pos: [Math.sin(a) * 0.52, up * 0.16, Math.cos(a) * 0.52 + 0.05], scale: [0.2, 0.2, 0.52], rot: [0, a, 0], order: 'YXZ' }, 8, 6); } B.orb(1, c1, { pos: [0, up * 0.13, 0.22], scale: [0.78, 0.26, 0.66] }, n, 8); B.orb(0.2, '#5c5078', { pos: [0, up * 0.1, -0.36], scale: [1.6, 0.8, 0.8] }, 10, 6); };
+    const g = part('clam:low', (B, G) => { shell(B, 1); B.orb(1, '#f6c8d0', { pos: [0, 0.3, 0.24], scale: [0.66, 0.1, 0.56] }, 14, 6); void G; });
+    const top = new THREE.Group(); top.position.set(0, 0.34, -0.4);
+    const lid = part('clam:top', (B) => { shell(B, 1); B.orb(1, '#f2bcc8', { pos: [0, 0.02, 0.22], scale: [0.68, 0.06, 0.58] }, 14, 5); }); lid.position.set(0, 0, 0.4); lid.scale.y = 1; top.add(lid);
+    const pearl = part('clam:pearl', (B, G) => { G.orb(0.21, '#fff4ff', { pos: [0, 0.5, 0.2] }, 14, 10); }); const h = halo(1.8, '#ffd8ff', 0);
+    g.add(top, pearl, h);
+    let s0 = 0, a = 0.1, t = Math.random() * 9, tick = 0, G = null, E = null;
+    return { group: g, height: 1.1, update(dt) {
+      t += dt; const breath = Math.max(0, Math.sin(t * 1.5)), want = s0 >= 2 ? 1.15 : s0 === 1 ? 0.06 + 0.2 * breath : 0.05;
+      a += (want - a) * Math.min(1, dt * (s0 >= 2 ? 6 : 8)); top.rotation.x = -a; pearl.visible = s0 === 2 || (s0 === 1 && a > 0.12); h.material.opacity = s0 === 2 ? 0.7 : s0 === 1 ? breath * 0.4 : 0;
+      if (s0 === 1 && G && (tick -= dt) < 0) { tick = 0.35 + Math.random() * 0.4; if (breath > 0.3) G.fx.glints(E.x, E.y + 0.6, E.z, { color: '#d8f6ff', n: 2, rad: 0.4, life: 1.1, size: 0.16, rise: 1.4 }); }
+    }, setState(s, now, game, ent) { G = game; E = ent; if (!now && s !== s0 && s >= 2 && near(game, ent)) { game.sfx.play(s === 2 ? 'chime' : 'thud'); burst(game, ent, 0.7, s === 2 ? '#ffe0ff' : '#8a9ab0', 12); } s0 = s; if (now && s >= 2) a = 1.15; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 불씨 화로
+  brazier() {
+    const g = part('brazier', (B, G) => { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; B.tube([Math.sin(a) * 0.55, 0, Math.cos(a) * 0.55], [Math.sin(a) * 0.3, 0.7, Math.cos(a) * 0.3], 0.07, 0.06, 6, ST.iron); } B.lathe([[0, 0.55], [0.4, 0.6], [0.62, 0.86], [0.7, 1.06], [0.62, 1.06], [0.5, 0.9], [0, 0.86]], 14, ST.iron); B.add(new THREE.TorusGeometry(0.67, 0.05, 6, 18), ST.gold, { pos: [0, 1.05, 0], rot: [PI / 2, 0, 0] }); for (let i = 0; i < 7; i++) G.orb(0.17, i % 2 ? '#ff7a2a' : '#ffb03a', { pos: [Math.sin(i * 2.4) * 0.34, 0.98, Math.cos(i * 2.4) * 0.34], scale: [1, 0.6, 1] }, 7, 5); });
+    const f = flame(1.25); f.position.y = 1.0; const h = halo(3.4, '#ff8a3a', 0.6); g.add(f, h);
+    return { group: g, height: 2.2, update(dt) { f.userData.tick(dt); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 용광로: 불씨가 들어갈수록 타오른다
+  furnace() {
+    const g = part('furnace', (B, G) => {
+      B.lathe([[0, 0], [1.75, 0], [1.8, 0.4], [1.62, 1.3], [1.25, 2.3], [0.85, 3.1], [0.78, 3.7], [0.9, 3.78], [0.9, 3.95], [0.62, 3.95], [0.6, 3.5]], 12, '#8a6a5a');
+      for (const [y, r] of [[0.42, 1.8], [1.35, 1.63], [2.35, 1.25]]) B.add(new THREE.TorusGeometry(r, 0.09, 6, 24), ST.iron, { pos: [0, y, 0], rot: [PI / 2, 0, 0] });
+      for (let i = 0; i < 24; i++) { const a = i * 2.4, y = 0.25 + (i % 8) * 0.32, r = lerp(1.78, 1.2, y / 2.6); if (Math.cos(a) > 0.72 && y < 1.5) continue; B.box(0.42, 0.2, 0.12, i % 3 ? '#a5806c' : '#6f5448', { pos: [Math.sin(a) * r, y, Math.cos(a) * r], rot: [0, a, 0] }); }
+      B.box(1.5, 1.35, 0.5, ST.iron, { pos: [0, 0.75, 1.55] }); B.box(1.1, 0.95, 0.3, '#1c1412', { pos: [0, 0.75, 1.72] }); B.box(1.8, 0.24, 0.8, ST.a, { pos: [0, 0.12, 1.8] }); for (const s of [1, -1]) B.orb(0.09, ST.gold, { pos: [s * 0.62, 1.3, 1.8] }, 7, 5);
+      G.box(0.9, 0.12, 0.06, '#ff6a1a', { pos: [0, 0.36, 1.86] });
+    });
+    const f = flame(1); f.position.set(0, 0.36, 1.8); const top = flame(1); top.position.y = 3.7; const h = halo(4, '#ff7a2a', 0.2); h.position.z = 2; g.add(f, top, h);
+    let k = 0, want = 0;
+    return { group: g, height: 4.2, update(dt) { f.userData.tick(dt); top.userData.tick(dt); k += (want - k) * Math.min(1, dt * 3); f.scale.setScalar(0.45 + k * 0.32); top.scale.setScalar(Math.max(0.001, k * 0.75)); top.visible = k > 0.05; h.material.opacity = 0.2 + k * 0.25; },
+      setState(s, now, game, ent) { if (!now && s > want && near(game, ent, 40)) { game.sfx.play('ignite'); burst(game, ent, 1.0, '#ff9a3a', 22); game.cam.addShake(0.15); } want = s; if (now) k = s; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 지렛대
+  lever() {
+    const g = part('lever', (B) => { B.box(1.1, 0.3, 0.9, ST.d, { pos: [0, 0.15, 0] }); for (const s of [1, -1]) { B.box(0.16, 0.9, 0.5, ST.iron, { pos: [s * 0.32, 0.7, 0] }); B.cyl(0.12, 0.12, 0.1, 10, ST.gold, { pos: [s * 0.44, 0.9, 0], rot: [0, 0, PI / 2] }); } B.cyl(0.26, 0.26, 0.4, 12, ST.ironL, { pos: [0, 0.9, 0], rot: [0, 0, PI / 2] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.box(0.36, 0.1, 0.1, ST.iron, { pos: [0, 0.9 + Math.sin(a) * 0.27, Math.cos(a) * 0.27], rot: [-a, 0, 0] }); } });
+    const arm = part('lever:arm', (B, G) => { B.cyl(0.055, 0.075, 1.5, 7, ST.ironL, { pos: [0, 0.75, 0] }); B.orb(0.15, ST.red, { pos: [0, 1.55, 0] }, 10, 7); G.orb(0.05, '#ffd86a', { pos: [0, 1.6, 0.12] }, 6, 4); }); arm.position.y = 0.9; g.add(arm);
+    let a = 0.75, want = 0.75;
+    return { group: g, height: 2.3, update(dt) { a += (want - a) * Math.min(1, dt * 7); arm.rotation.x = a; }, setState(s, now, game, ent) { want = s ? -0.85 : 0.75; if (now) a = want; else if (s && near(game, ent, 40)) { game.sfx.play('gate'); game.fx.sparks(ent.x, ent.y + 0.9, ent.z, { n: 14 }); } } };
+  },
+
+  // ---- 돌기둥(돌미륵이 들이받는다)
+  post() {
+    const g = new THREE.Group();
+    const full = part('post', (B) => { B.cyl(1.25, 1.35, 0.4, 10, ST.d, { pos: [0, 0.2, 0] }); B.cyl(0.8, 0.92, 4.4, 12, ST.a, { pos: [0, 2.6, 0] }); for (const [y, c] of [[0.62, ST.gold], [4.5, ST.gold]]) B.cyl(0.9, 0.95, 0.16, 12, c, { pos: [0, y, 0] }); B.box(2.0, 0.34, 2.0, ST.red, { pos: [0, 4.95, 0] }); B.box(1.5, 0.3, 1.5, '#2f9a7c', { pos: [0, 4.66, 0] }); for (let i = 0; i < 5; i++) B.orb(0.18, '#7fae58', { pos: [Math.sin(i * 1.7) * 0.84, 0.9 + i * 0.55, Math.cos(i * 1.7) * 0.84], scale: [1.2, 1.6, 0.5], rot: [0, i * 1.7, 0] }, 6, 4); });
+    const bits = part('post:bits', (B) => { B.cyl(1.25, 1.35, 0.4, 10, ST.d, { pos: [0, 0.2, 0] }); B.cyl(0.5, 0.92, 0.7, 9, ST.a, { pos: [0.1, 0.7, 0] }); for (let i = 0; i < 9; i++) { const a = i * 2.3, r = 1.2 + (i % 3) * 0.55; rockBlob(B, { p: [Math.sin(a) * r, 0.2, Math.cos(a) * r], r: 0.3 + (i % 4) * 0.1, seed: i + 3, detail: 0 }); } B.cyl(0.78, 0.8, 1.6, 12, ST.a, { pos: [1.9, 0.72, -0.8], rot: [PI / 2, 0.7, 0], order: 'YXZ' }); });
+    bits.visible = false; g.add(full, bits); let rise = 1;
+    return { group: g, height: 5, solidOff: () => bits.visible, update(dt) { if (rise < 1) { rise = Math.min(1, rise + dt / 1.2); full.position.y = -5 * (1 - ease(rise)); } },
+      setState(s, now, game, ent) { full.visible = !s; bits.visible = !!s; if (now) return; if (s) { game?.sfx.play('crash'); game?.cam.addShake(0.6); for (let i = 0; i < 5; i++) game?.fx.debris(ent.x, ent.y + 0.8 + i * 0.8, ent.z, { p: 1, size: 1.8, mat: 'stone', tint: ST.a, tint2: ST.l }); game?.fx.dust(ent.x, ent.y + 0.3, ent.z, { n: 16 }); } else { rise = 0; full.position.y = -5; game?.fx.dust(ent.x, ent.y, ent.z, { n: 8 }); } } };
+  },
+
+  // ---- 쇠말뚝: 1 달궈짐, 2 먹힘
+  stake() {
+    const g = part('stake:base', (B) => { B.cyl(0.55, 0.65, 0.3, 8, ST.d, { pos: [0, 0.15, 0] }); B.cyl(0.2, 0.22, 0.3, 8, ST.iron, { pos: [0, 0.42, 0] }); });
+    const cold = part('stake:cold', (B) => { B.cyl(0.17, 0.2, 2.1, 8, ST.ironL, { pos: [0, 1.4, 0] }); for (const y of [0.8, 1.5, 2.2]) B.cyl(0.24, 0.24, 0.12, 8, ST.iron, { pos: [0, y, 0] }); B.cone(0.2, 0.42, 8, ST.ironL, { pos: [0, 2.64, 0] }); });
+    const hot = part('stake:hot', (B, G) => { G.cyl(0.17, 0.2, 2.1, 8, '#ff7a2a', { pos: [0, 1.4, 0] }); for (const y of [0.8, 1.5, 2.2]) G.cyl(0.24, 0.24, 0.12, 8, '#ffb84a', { pos: [0, y, 0] }); G.cone(0.2, 0.42, 8, '#ffd27a', { pos: [0, 2.64, 0] }); });
+    const h = halo(2.4, '#ff7a2a', 0); g.add(cold, hot, h); let s0 = 0, t = 0, up = 1;
+    hot.visible = false;
+    return { group: g, height: 2.8, solidOff: () => s0 === 2, update(dt) { t += dt; h.material.opacity = s0 === 1 ? 0.6 + 0.2 * Math.sin(t * 6) : 0; if (up < 1) { up = Math.min(1, up + dt); cold.position.y = -2.6 * (1 - up); } },
+      setState(s, now, game, ent) { if (!now && s0 === 2 && s === 0) { up = 0; } cold.visible = s === 0; hot.visible = s === 1; if (!now && s === 1 && near(game, ent, 40)) { game.sfx.play('ignite'); game.fx.sparks(ent.x, ent.y + 1.4, ent.z, { n: 16 }); } if (!now && s === 2) game?.sfx.play('crash'); s0 = s; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 보물 궤
+  treasure() {
+    const W = 1.7, D = 1.05;
+    const g = part('tre:box', (B, G) => { B.box(W + 0.3, 0.18, D + 0.3, ST.a, { pos: [0, 0.09, 0] }); B.box(W, 0.72, D, '#8f2d25', { pos: [0, 0.54, 0] }); for (const x of [-0.72, 0, 0.72]) B.box(0.13, 0.76, D + 0.05, ST.gold, { pos: [x, 0.54, 0] }); B.box(W + 0.05, 0.1, D + 0.05, ST.gold, { pos: [0, 0.88, 0] }); for (const x of [-0.37, 0.37]) B.orb(0.12, ST.gold, { pos: [x, 0.54, D / 2 + 0.02], scale: [1, 1, 0.3] }, 10, 6); G.box(W - 0.2, 0.05, D - 0.2, '#ffe08a', { pos: [0, 0.92, 0] }); for (let i = 0; i < 12; i++) G.orb(0.12, i % 3 ? '#ffd24a' : '#ff9adf', { pos: [Math.sin(i * 2.4) * 0.6, 0.95, Math.cos(i * 1.9) * 0.3], scale: [1, 0.6, 1] }, 7, 5); });
+    const lid = new THREE.Group(); lid.position.set(0, 0.94, -D / 2);
+    const l = part('tre:lid', (B) => { B.box(W + 0.06, 0.22, D + 0.06, '#a5372c', { pos: [0, 0.11, D / 2] }); B.box(W - 0.2, 0.16, D - 0.2, '#8f2d25', { pos: [0, 0.29, D / 2] }); for (const x of [-0.72, 0, 0.72]) B.box(0.13, 0.26, D + 0.1, ST.gold, { pos: [x, 0.12, D / 2] }); B.box(0.34, 0.36, 0.1, ST.gold, { pos: [0, -0.02, D + 0.05] }); B.orb(0.07, ST.red, { pos: [0, 0.0, D + 0.12] }, 7, 5); }); lid.add(l);
+    const h = halo(3.4, '#ffd86a', 0.45); g.add(lid, h); let a = 0, want = 0, t = 0;
+    return { group: g, height: 1.5, update(dt) { t += dt; a += (want - a) * Math.min(1, dt * 5); lid.rotation.x = -a; h.material.opacity = 0.4 + 0.15 * Math.sin(t * 3) + (want ? 0.25 : 0); }, setState(s, now, game, ent) { want = s ? 1.7 : 0; if (now) a = want; else if (s) { game?.sfx.play('fanfare'); burst(game, ent, 1.2, '#ffd86a', 26); } }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ---- 돌아가는 길
+  portal() {
+    const g = part('portal', (B, G) => { for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; rockBlob(B, { p: [Math.sin(a) * 1.45, 0.18, Math.cos(a) * 1.45], r: 0.28, seed: i, detail: 0 }); G.orb(0.07, '#bfe8ff', { pos: [Math.sin(a) * 1.45, 0.52, Math.cos(a) * 1.45] }, 6, 4); } });
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float t; varying vec2 v; void main(){ float f = fract(v.y * 1.0 - t * 0.35 + v.x * 2.0); float s = smoothstep(0.75, 1.0, f) * (1.0 - v.y); gl_FragColor = vec4(vec3(0.45, 0.8, 1.0) * (s * 0.7 + (1.0 - v.y) * (1.0 - v.y) * 0.35), 1.0); }' });
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 3.4, 28, 1, true), mat); c.position.y = 1.7; const h = halo(2.6, '#7ad0ff', 0.8); g.add(c, h);
+    return { group: g, height: 2.4, update(dt) { mat.uniforms.t.value += dt; }, dispose() { c.geometry.dispose(); mat.dispose(); h.geometry.dispose(); h.material.dispose(); } };
+  },
+};
+void shade;
+export const PROP_IDS = Object.keys(BUILD);
+export function createProp(type) { return BUILD[type](); }

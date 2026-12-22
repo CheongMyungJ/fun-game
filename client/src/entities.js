@@ -4,6 +4,7 @@ import { createCharacter, sameBody, bodyReady } from './models/character.js';
 import { strHash } from './models/util.js';
 import { createMonster } from './models/monster.js';
 import { createNode } from './models/nature.js';
+import { createProp, PROPS } from './models/props.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
 import { lookString, parseLook } from '@shared/looks.js';
@@ -182,6 +183,22 @@ export class Entities {
         this._attach(ent, { group: node.group, height: 1.4, update: node.update ? (dt) => node.update(dt) : null });
         node.setUp(ent.up);
         ent.plate = this._plate('p-node', `<div class="pl-name">${NODE_ICON[def.kind] || ''}${def.name}</div>`);
+      } else if (e.k === 'e') {
+        // 우리 편: 분신, 길동무, 지켜야 할 것
+        ent.name = e.n || ''; ent.ally = true; ent.own = e.own; ent.mid = e.m;
+        const prop = PROPS[e.m];
+        if (prop) { ent.look = prop; const o = createProp(e.m); this._attach(ent, o); ent.radius = prop.rad || 0.8; }
+        else {
+          this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
+          if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; }
+        }
+        if (e.m !== 'decoy') ent.plate = this._plate('p-ally', `<div class="pl-name">${esc(ent.name)}</div><div class="pl-hp"><b></b><i></i></div>`);
+      } else if (e.k === 'o') {
+        const look = PROPS[e.m];
+        ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
+        this._attach(ent, createProp(e.m));
+        ent.model.setState?.(e.s, true);
+        if (ent.name) ent.plate = this._plate('p-node', `<div class="pl-name">${esc(ent.name)}</div>`);
       } else return null;
     } catch (err) { console.error('엔티티 생성 실패', e, err); return null; }
     this._setHpBar(ent);
@@ -241,7 +258,7 @@ export class Entities {
     if (!ent || ent.isMe || ent.kind === 'npc') return;
     // 쓰러진 몬스터가 사라질 때: 넋이 흩어진다
     const me = this.me;
-    if (ent.kind === 'm' && ent.dead && me && Math.hypot(ent.x - me.x, ent.z - me.z) < 45) {
+    if (ent.kind === 'm' && ent.dead && !(ent.sink < 0) && me && Math.hypot(ent.x - me.x, ent.z - me.z) < 45) {
       this.game.fx.poof(ent.x, ent.y, ent.z, { size: Math.min(2.2, 0.7 + ent.radius * 0.7) });
       if (Math.hypot(ent.x - me.x, ent.z - me.z) < 18) this.game.sfx.play('pop');
     }
@@ -290,6 +307,10 @@ export class Entities {
     const bar = ent.plate?.querySelector('.pl-po i');
     if (bar) bar.style.width = v + '%';
   }
+  // 끊을 수 있는 큰 기술을 모으는 동안 이름표 위에 '끊기!' 를 띄운다
+  setCut(ent, sec) { ent.cutUntil = sec ? this.clock + sec : 0; ent.plate?.classList.toggle('cuttable', sec > 0); }
+  setMood(ent, sec) { ent.moodUntil = this.clock + sec; ent.moodT = 0; ent.plate?.classList.add('mad'); }
+  setProp(ent, s, usable) { ent.s = s; ent.usable = usable; ent.model.setState?.(s, false, this.game, ent); }
   setHp(ent, hp) {
     ent.hp = hp; this._setHpBar(ent); ent.showHpUntil = this.clock + 6;
     const el = ent.kind === 'm' && ent.plate?.querySelector('.pl-hp');
@@ -437,7 +458,7 @@ export class Entities {
     this.contact.begin(this.game.world.sun.castShadow);
     for (const ent of this.map.values()) {
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
-      if (!ent.isMe && ent.kind !== 'npc' && ent.kind !== 'n') {
+      if (!ent.isMe && ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o') {
         const dx = ent.tx - ent.x, dz = ent.tz - ent.z;
         const d = Math.hypot(dx, dz);
         if (d > 14) { ent.x = ent.tx; ent.z = ent.tz; }
@@ -445,11 +466,12 @@ export class Entities {
         else if (d > 0.001 && !(ent.hitstop > 0)) { const k = 1 - Math.exp(-dt * 13); ent.x += dx * k; ent.z += dz * k; }
         ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 14));
         const ref = ent.kind === 'm' ? ent.def.speed : RUN_SPEED;
+        if (ent.sink !== undefined && (ent.yOff || 0) !== ent.sink) { const y = ent.yOff || 0, st = dt * (ent.sink < y ? 6 : 16) * Math.max(1, ent.height * 0.5); ent.yOff = Math.abs(ent.sink - y) <= st ? ent.sink : y + Math.sign(ent.sink - y) * st; }
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
         ent.lastX = ent.x; ent.lastZ = ent.z;
         ent.model.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
       }
-      if (ent.kind !== 'npc' && ent.kind !== 'n' || ent.isMe) {
+      if (ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o' || ent.isMe) {
         if (ent.hy > 0 || ent.hvy > 0 || ent.fvx || ent.fvz) this._air(ent, dt);
         const gy = Math.max(groundAt(ent.x, ent.z), -0.9) + (ent.yOff || 0);
         ent.y = gy;
@@ -511,7 +533,9 @@ export class Entities {
         }
       }
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
-      if (ent.kind !== 'n' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) {
+      if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
+      if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) {
         this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
         if (dist < 20) this.contact.feet(ent);
       }
@@ -546,8 +570,10 @@ export class Entities {
       const pl = ent.plate;
       if (!pl) continue;
       let show = !far && showNames;
-      if (ent.kind === 'm') show = !ent.dead && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
+      if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & ST_STEALTH) && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
       else if (ent.kind === 'n') show = ent.up && dist < 16;
+      else if (ent.kind === 'o') show = ent.usable && dist < 18;
+      else if (ent.kind === 'e') show = !ent.dead && dist < 40;
       else if (ent.kind === 'npc') show = dist < 34;
       else if (ent.isMe) show = false;
       else show = show && dist < 45 && !(ent.st & ST_STEALTH);
@@ -596,7 +622,7 @@ export class Entities {
       if (!hostile) continue;
       const dx = ent.x - x, dz = ent.z - z;
       const d = Math.hypot(dx, dz) - ent.radius;
-      if (d > maxDist) continue;
+      if (d > maxDist || (ent.kind === 'm' && ((ent.st & ST_STEALTH) && d > 5 || ent.sink < 0))) continue;
       if (from && Math.hypot(ent.x - from.x, ent.z - from.z) > from.r) continue;
       let score = d;
       if (dirYaw !== null) {
@@ -620,8 +646,8 @@ export class Entities {
   nearestInteract(x, z, range) {
     let best = null, bestD = range;
     for (const ent of this.map.values()) {
-      if (ent.kind === 'npc' || (ent.kind === 'n' && ent.up)) {
-        const d = Math.hypot(ent.x - x, ent.z - z) - (ent.kind === 'npc' ? 0.6 : 0);
+      if (ent.kind === 'npc' || (ent.kind === 'n' && ent.up) || (ent.kind === 'o' && ent.usable)) {
+        const d = Math.hypot(ent.x - x, ent.z - z) - (ent.kind === 'npc' ? 0.6 : ent.kind === 'o' ? ent.radius : 0);
         if (d < bestD) { bestD = d; best = ent; }
       }
     }

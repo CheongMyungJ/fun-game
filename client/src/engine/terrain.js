@@ -1,6 +1,7 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
 import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, HILL, ALTAR, MARSH } from '@shared/world.js';
+import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { makeToon, shading } from '../models/util.js';
@@ -56,6 +57,7 @@ const COL = {
   maple: lin('#d2b25e'), marsh: lin('#6c9a68'), ruins: lin('#9bb088'), hill: lin('#8d84a8'),
   sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#d3aa74'),
   town: lin('#d6bb88'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
+  temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'),
   nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 const tmp = [0, 0, 0];
@@ -101,8 +103,16 @@ function colorAt(x, z, h, slope, out = _gc) {
       pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
     }
   }
+  // 던전 바닥: 방과 길에는 돌을 깐다
+  const dn = dungeonAt(x, z, 4), de = dn ? dunEdge(dn, x, z) : 9;
+  if (dn && de < 6) {
+    ow = Math.max(ow, smoothstep(0.6, -1.2, de)); if (de < 0.6) oc = COL['d' + dn.id];
+    pave = dn.id === 'forge' ? 0 : smoothstep(0.4, -1.6, de) * (dn.id === 'temple' ? 0.62 + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1 : 0.9);
+    if (dn.id === 'forge') { const w = vnoise(x / 4, z / 4, 56); if (w > 0.6 && de < 0) oc = COL.scorch; }
+    if (de >= 0.6) { oc = COL.rock; ow = Math.max(ow, dn.id === 'temple' ? 0.35 : 0.9); }
+  }
   // 물가 모래, 물밑
-  if (h < 1.3 && !(dm < 90)) { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }
+  if (!(dn && de < 6) && h < 1.3 && !(dm < 90)) { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }
   if (h < -0.4) {
     const src = dm < 90 ? COL.mud : COL.sand;
     oc = mix(src, COL.bed, smoothstep(-0.4, -2.5, h)).slice(); ow = 1;

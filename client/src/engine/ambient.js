@@ -8,6 +8,7 @@ const BIOME = {
   plains: ['#ffd9ea', '#ffffff'], pine: ['#eaf6d8', '#cfe8a8'], bamboo: ['#b9e58a', '#e4f7c0'], pass: ['#f2e2a6', '#fff4d0'],
   maple: ['#ff8a45', '#ffc24d'], marsh: ['#d7ecd8', '#b6d6c4'], ruins: ['#e6dcff', '#ffffff'], hill: ['#b6a2e8', '#8f86b8'],
   nether: ['#ff8a4a', '#a89a9c'], altar: ['#ffe9a0', '#ffffff'],
+  temple: ['#ffd9ea', '#fff4d8'], palace: ['#c8f6ff', '#8ae0ff'], forge: ['#ff9a3a', '#ffd06a'],
 };
 
 export class Ambient {
