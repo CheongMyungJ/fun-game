@@ -823,7 +823,7 @@ class Character extends Figure {
     for (const h of hands) {
       // 무기는 쇠 광택이 도는 재질을 따로 쓴다(번쩍임·은신은 몸과 함께 바뀐다)
       if (!this.weaponMat) {
-        this.weaponMat = makeToon({ rim: 0.55, spec: { k: 0.42, p: 18 } });
+        this.weaponMat = makeToon({ wx: false, rim: 0.55, spec: { k: 0.42, p: 18 } });
         if (this._stealth) { this.weaponMat.transparent = true; this.weaponMat.opacity = this.material.opacity; this.weaponMat.depthWrite = false; }
         this._mats.push(this.weaponMat);
       }

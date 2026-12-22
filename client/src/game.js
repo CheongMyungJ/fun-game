@@ -30,7 +30,9 @@ import { resolveAction } from '@shared/growth.js';
 import { areaAt, TOWNS } from '@shared/world.js';
 import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
-import { ST_DEAD } from '@shared/protocol.js';
+import { WEATHER, weatherAt } from '@shared/weather.js';
+import { Weather } from './engine/weather.js';
+import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
 export class Game {
   constructor(canvas, uiRoot) {
@@ -117,6 +119,8 @@ export class Game {
     this.scatter = buildScatter(scene, this.world, { low: this.world.quality === 'low' });
     this.grass = new Grass(scene, this.world.quality);
     this.ambient = new Ambient(scene, this.world.quality);
+    this.weather = new Weather(this.world, this.world.quality);
+    this.weather.onThunder = (sec) => this.sfx.thunder(sec);
     this.townlife = new TownLife(this);
     onProgress(0.95);
     await new Promise((r) => setTimeout(r, 0));
@@ -135,6 +139,7 @@ export class Game {
     this.world.setQuality(name);
     this.grass?.setQuality(this.world.quality);
     this.ambient?.setQuality(this.world.quality);
+    this.weather?.setQuality(this.world.quality);
     if (!initial) this.world.applyShadows(state.settings.shadows);
   }
   setQuality(q) { this.applyQuality(q); }
@@ -449,7 +454,7 @@ export class Game {
     net.on('duel', (m) => events.emit('duel', m));
   }
 
-  onHit(m) { playHit(this, m); }
+  onHit(m) { const me = this.ents.me?.id; if (m.s === me || m.g === me) this.foughtAt = this.ents.clock; playHit(this, m); }
 
   // 던전에 들고 날 때는 시련과 같다. 나머지 연출은 dungeon.js
   _onDun(m) {
@@ -565,12 +570,13 @@ export class Game {
     this.dun.update(dt);
     dt = real;
 
-    // 낮밤
+    // 날씨와 낮밤
+    this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
     state.day = (state.day + dt / DAY_LENGTH) % 1;
     this.world.setDay(state.day);
     this.world.update(dt, { x: me.x, y, z: me.z });
     this.grass.update(me.x, y, me.z);
-    this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height);
+    this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height, Math.min(1, (this.world.wx.rain + this.world.wx.snow + this.world.wx.fog * 0.6) * 1.4));
     this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
     this.townlife.update(dt, this.world.camera);
     this._cull(me.x, me.z);
@@ -586,11 +592,41 @@ export class Game {
       if (!state.area || state.area.id !== a.id) { state.area = a; events.emit('zone', a); }
       // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤
       { const far = a.kind === 'trial' || a.kind === 'dun'; this.world.setMood(a.biome, far || this._altar); this._altar = far; }
-      this.music.setMood(a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this._sky(a, me);
+      const h = this._heat(a, me);
+      this.music.setHeat(h.k);
+      this.music.setMood(h.boss ? 'battle' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);
     this._autoQuality(dt);
+  }
+
+  // 내가 선 곳의 날씨
+  _sky(a, me) {
+    const w = weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
+    const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
+    this._wxAt = { x: me.x, z: me.z };
+    this.weather.set(w, state.sky ? Math.max(0, at + state.timeOffset - state.sky.at) / 1000 : 0, snap);
+    this.sfx.air(this.world.wx.rain, this.world.wx.snow * 0.9 + this.world.wx.fog * 0.35 + this.world.wx.rain * 0.4);
+    if (state.weather.k !== w.k) {
+      // 바뀐 날씨와 하는 일을 한 줄로 알린다(경계를 오갈 때 되풀이하지 않게)
+      const said = this._said ||= {};
+      if (here && at - (said[w.k] || 0) > 90000 && (w.k !== 'clear' || at - (said.any || 0) < 1200000)) { said[w.k] = at; if (w.k !== 'clear') said.any = at; events.emit('sys', { text: WEATHER[w.k].text, kind: 'info' }); }
+    }
+    state.weather = w;
+  }
+
+  // 싸움의 뜨거움(배경 음악에 북과 현을 얹는다): 맞붙은 수, 끌어온 시간, 정예·우두머리
+  _heat(a, me) {
+    const now = this.ents.clock, out = { k: 0, boss: false };
+    if (!this.foughtAt || now - this.foughtAt > 6 || me.dead || a.kind === 'town') { this.fightFrom = 0; return out; }
+    this.fightFrom ||= now;
+    let n = 0, big = 0;
+    for (const e of this.ents.map.values()) if (e.kind === 'm' && !e.dead && e.st & ST_COMBAT && Math.hypot(e.x - me.x, e.z - me.z) < 22) { n++; if (e.boss) big = 2; else if (e.elite) big = Math.max(big, 1); }
+    out.k = Math.min(1, 0.26 + 0.12 * n + 0.3 * big + Math.min(0.4, (now - this.fightFrom) / 40));
+    out.boss = big === 2 && a.kind !== 'trial' && a.kind !== 'dun';
+    return out;
   }
 
   // 캐릭터를 가리는 나무·건물을 비쳐 보이게: 캐릭터의 화면 위치와 거리를 지우기 셰이더에 알린다
@@ -626,6 +662,7 @@ export class Game {
       this.world.setQuality(this.world.quality === 'high' ? 'mid' : 'low');
       this.grass.setQuality(this.world.quality);
       this.ambient.setQuality(this.world.quality);
+      this.weather.setQuality(this.world.quality);
       this.world.applyShadows(state.settings.shadows);
       this.fpsLow = 0;
     }

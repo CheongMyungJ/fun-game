@@ -1,6 +1,7 @@
 // 게임 월드: 틱 루프, 엔티티 관리, AOI(시야) 동기화, 메시지 전송
 import { performance } from 'node:perf_hooks';
 import { TICK_HZ, SNAP_HZ, DAY_LENGTH } from '../../shared/constants.js';
+import { WEATHER, frontAt, weatherAt } from '../../shared/weather.js';
 import { SPAWNS, generateNodes } from '../../shared/world.js';
 import { MONSTERS, ELITE_CHANCE } from '../../shared/monsters.js';
 import { ST_DEAD, ST_GATHER, ST_FISH } from '../../shared/protocol.js';
@@ -65,6 +66,8 @@ export class World {
     this.movedList = [];
     this.market = createMarket(this.now);
     this.dayBase = this.now - 0.35 * DAY_LENGTH * 1000;   // 서버 시작 시각 = 아침
+    this.front = this.quiet ? { id: 'clear', v: 1, at: 0 } : frontAt(this.now);   // 하늘(shared/weather.js). 시험할 때는 늘 맑다
+    this.frontUntil = 0;          // 운영자가 바꾼 날씨는 이때까지 그대로 둔다
     this.tickN = 0;
     this.nextSecond = 0;
     this.nextTimeMsg = 0;
@@ -139,6 +142,10 @@ export class World {
   dayTime(now = this.now) {  // 0..1
     return (((now - this.dayBase) / 1000 / DAY_LENGTH) % 1 + 1) % 1;
   }
+
+  // 그 자리의 날씨가 하는 일(shared/weather.js WEATHER)
+  weather(x, z) { return WEATHER[weatherAt(this.front, x, z).k]; }
+  setFront(f) { this.front = f; this.sendAll({ t: 'sky', f }); }
 
   schedule(at, fn) {
     this.events.push({ at, fn });
@@ -268,7 +275,7 @@ export class World {
     const now = this.clock();
     this.now = now;
     const p = createPlayer(this.nextId++, ws, row, acc, now);
-    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
+    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
     for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
     p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
@@ -431,6 +438,7 @@ export class World {
     }
 
     herdsSecond(this, now);
+    if (!this.quiet && now > this.frontUntil) { const f = frontAt(now); if (f.at !== this.front.at || f.id !== this.front.id) this.setFront(f); }
     updateMarket(this.market, now);
     if (this.parties.size) updateParties(this, now);
     try { scanScenes(this); } catch (e) { this.fail('임무 현장 찾기', e); }

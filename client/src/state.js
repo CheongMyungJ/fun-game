@@ -49,6 +49,8 @@ export const state = {
   cds: {},            // { [스킬 id | 'potion']: until(서버 ms) }
   market: null,       // 마지막으로 받은 무역 시세
   day: 0.4,           // 0..1
+  sky: null,          // 하늘의 흐름(shared/weather.js frontAt)
+  weather: { k: 'clear', v: 0 },   // 내가 선 곳의 날씨
   timeOffset: 0,      // 서버 시각 - 내 시각 (ms)
   ping: 0,
   auto: false,        // 자동사냥

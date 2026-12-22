@@ -1,5 +1,6 @@
 // 깊이 있는 놀이 통합 테스트: 필살기, 정예와 자세, 우두머리 단계, 단련, 옵션·재련·분해, 궤짝, 돌발 사건, 업적·칭호, 산군의 시련, 말.  `node test/deeper.js`
 // 서로 떨어진 곳에서 여러 봇이 동시에 진행한다.
+import { weatherAt } from '../shared/weather.js';
 import { check, step, api, Bot, sleep, serverErrors, runSuite, join } from './harness.js';
 import { COMBAT } from '../shared/constants.js';
 import { MONSTERS, ELITE_IDS } from '../shared/monsters.js';
@@ -321,6 +322,14 @@ async function riding(R, S) {
   const ran = new Map(), hear = R.onMsg.bind(R);
   R.onMsg = (g) => { if (g.t === 'hact' && g.a === 'bolt') ran.set(g.id, Date.now()); hear(g); };
   const wild = () => R.nearest((e) => e.k === 'h' && !(Date.now() - ran.get(e.id) < 9000));
+  await step('날씨', async () => {
+    let m = R.mark();
+    check('날씨: 접속하면 지금 하늘을 받는다', R.log.find((g) => g.t === 'welcome')?.sky?.id === 'clear');
+    R.cmd('/sky wet 0.9');
+    const f = (await R.waitFor((g) => g.t === 'sky', m, 1500, '하늘')).f;
+    check('날씨: 하늘이 바뀌면 모두에게 알린다', f.id === 'wet' && f.v === 0.9 && weatherAt(f, 0, 210).k === 'rain' && weatherAt(f, -190, -290).k === 'snow', JSON.stringify(f));
+    m = R.mark(); R.cmd('/sky clear'); await R.waitFor((g) => g.t === 'sky' && g.f.id === 'clear', m, 1500, '갬');
+  });
   await step('들말 길들이기', async () => {
     let m = R.mark();
     R.send({ t: 'ride', on: 1 });

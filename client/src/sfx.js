@@ -113,6 +113,39 @@ export class Sfx {
     }
   }
 
+  // 빗소리와 바람(0..1). 이어지는 소리라 크기만 서서히 바꾼다
+  air(rain, wind) {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.bus) return;
+    if (!state.settings.sfx) rain = wind = 0;
+    const c = this.ctx, t = c.currentTime;
+    if (!this.airs) {
+      if (rain + wind < 0.02) return;
+      const sr = 22050, len = sr * 5, lap = 4000, x = new Float32Array(len + lap), b = c.createBuffer(1, len, sr);
+      // 고르게 깔리는 '쏴아' 위에 가까이 떨어지는 방울들
+      let a = 0, d = 0;
+      for (let i = 0; i < x.length; i++) { const w = Math.random() * 2 - 1; a += (w - a) * 0.55; d += (a - d) * 0.06; x[i] = (a - d) * 0.3 * (1 + 0.16 * Math.sin((i / len) * 12.566)); }
+      for (let k = 0; k < 520; k++) { const o = Math.floor(Math.random() * (len - 700)), f = (900 + Math.random() * 2600) / sr * 6.283, g = 0.06 + Math.random() ** 3 * 0.34; for (let i = 0; i < 420; i++) x[o + i] += Math.sin(i * f * (1 + i * 0.0004)) * g * Math.exp(-i / 62); }
+      for (let i = 0; i < lap; i++) { const k = i / lap; x[i] = x[i] * Math.sqrt(k) + x[len + i] * Math.sqrt(1 - k); }        // 고리의 이음매를 겹친다
+      b.copyToChannel(x.subarray(0, len), 0);
+      const loop = (buf, type, f, q) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.bus); s.start(); return { fl, g }; };
+      this.airs = { rain: loop(b, 'highpass', 260, 0.3), wind: loop(this.noise, 'bandpass', 380, 0.7) };
+    }
+    this.airs.rain.g.gain.setTargetAtTime(rain * 0.23, t, 1.4);
+    // 바람은 불었다 잦아들었다 한다
+    this.airs.wind.g.gain.setTargetAtTime(wind * (0.05 + Math.random() * 0.07), t, 1.1);
+    this.airs.wind.fl.frequency.setTargetAtTime(280 + Math.random() * 260, t, 1.3);
+  }
+  // 먼 천둥: 몇 번 겹쳐 우르릉거린다
+  thunder(delay = 1) {
+    if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return;
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.Q.value = 0.6;
+    f.frequency.setValueAtTime(420, t); f.frequency.exponentialRampToValueAtTime(70, t + 3);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const [at, v] of [[0.08, 0.5], [0.4, 0.2], [0.65, 0.42], [1.2, 0.16], [1.5, 0.28], [3.2, 0.0001]]) g.gain.exponentialRampToValueAtTime(v, t + at);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 3.3);
+  }
+
   // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈춘다
   setHidden(hidden) {
     this.hidden = hidden;

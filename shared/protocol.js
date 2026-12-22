@@ -200,6 +200,7 @@
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
 //                                              at: 결투 시작 서버 시각(카운트다운 끝). 결투 중에는 서로에게 hit 이 들어간다
 //  time      { now, day }                      day: 0..1 (0 = 자정, 0.5 = 정오)
+//  sky       { f: { id, v, at } }              하늘이 바뀜(weather.js frontAt). welcome 에도 sky 로 실린다. 땅마다 비·눈·안개 가운데 무엇인지는 weatherAt 이 정한다
 //  pong      { c, now }
 //
 // ---------------- 자료형 ----------------

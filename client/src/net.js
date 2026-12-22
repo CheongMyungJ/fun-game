@@ -115,6 +115,7 @@ function applyWelcome(msg) {
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
   state.buffs = c.buffs || [];
+  state.sky = msg.sky || null;
   state.cds = c.cds || {};
   state.daily = c.daily || null;
   state.att = c.att || null;
@@ -194,6 +195,7 @@ function dispatch(msg) {
     case 'spirit': state.me.spirit = msg.n; state.me.spiritUntil = msg.until; events.emit('spirit', msg); break;
     case 'cd': state.cds[msg.k] = msg.until; events.emit('cd', msg); break;
     case 'market': state.market = msg; events.emit('market', msg); break;
+    case 'sky': state.sky = msg.f; break;
     case 'time': state.timeOffset = msg.now - Date.now(); state.day = msg.day; break;
     case 'pong': state.ping = Math.max(0, Date.now() - msg.c); state.timeOffset = msg.now - (Date.now() - state.ping / 2); break;
     case 'daily': state.daily = msg.daily; state.att = msg.att; events.emit('daily', msg); break;

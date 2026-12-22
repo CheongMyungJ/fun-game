@@ -205,10 +205,16 @@ function cheat(world, p, cmd, a) {
       world.sendAll({ t: 'time', now, day: Math.round(world.dayTime(now) * 10000) / 10000 });
       break;
     }
+    case 'sky': {         // /sky clear|wet|mist [세기]: 십 분 동안 그 날씨로 둔다. 아무것도 적지 않으면 원래대로
+      if (a[0] && !['clear', 'wet', 'mist'].includes(a[0])) return world.sys(p, '하늘: clear, wet, mist', 'warn');
+      world.frontUntil = a[0] ? now + 600000 : 0;
+      if (a[0]) world.setFront({ id: a[0], v: clamp(Number(a[1]) || 1, 0.3, 1), at: now });
+      break;
+    }
     case 'pos':
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /rage, /floor n, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

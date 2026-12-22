@@ -113,6 +113,20 @@ const TH4 = {
   B: 'D5 1 F5 1 G5 2 | A5 3 G5 1 | E5 1.5 G5 .5 E5 2 | D5 3 C5 1 | D5 1 F5 1 A5 2 | C6 3 A5 1 | G5 1.5 F5 .5 D5 2 | F5 2 E5 2',
 };
 
+// 들판에서 사냥할 때 지금 흐르는 곡 위에 얹는 조각: 먼저 북(h1), 싸움이 커지면 잘게 켜는 현과 호른(h2). 화음은 바탕 곡을 따른다
+const hunt = (kit, fill, k = 1) => ({
+  h1: beat(kit, 0.95 * k, { fill }),
+  h2: (S) => [
+    ...ost('str', [2, 2, 4, 2, 3, 2, 4, 2, 2, 2, 5, 2, 4, 2, 3, 2], [1, 0.42, 0.5, 0.86, 0.42, 0.5, 0.92, 0.46], 0.25, 0.74 * k)(S),
+    ...ost('str', [0, null, 0, 0, 0, null, 0, 0], [1, 0, 0.6, 0.45, 0.8, 0, 0.6, 0.5], 0.5, 0.8 * k)(S),
+    ...root('horn', 0.36 * k, { a: 0.09, r: 0.4 })(S),
+  ],
+});
+const HUNT4 = [{ buk: [[0, 1], [0.75, 0.55], [1.5, 0.8], [2.5, 0.6], [3, 0.85]], tom: [[0.5, 0.2], [1, 0.36], [1.25, 0.22], [2, 0.5], [2.25, 0.24], [2.75, 0.3], [3.5, 0.5], [3.75, 0.36]], deok: [[1, 0.22], [3, 0.28]], shake: [[0, 0.16], [0.5, 0.1], [1, 0.18], [1.5, 0.1], [2, 0.16], [2.5, 0.1], [3, 0.18], [3.5, 0.12]] },
+  { buk: [[0, 1], [0.75, 0.55], [1.5, 0.8], [2, 0.6], [3, 0.9]], tom: [[0.5, 0.2], [1, 0.36], [2, 0.36], [2.25, 0.4], [2.5, 0.44], [2.75, 0.48], [3, 0.52], [3.25, 0.56], [3.5, 0.6], [3.75, 0.64]], deok: [[1, 0.22], [3.5, 0.34]] }];
+const HUNT3 = [{ buk: [[0, 1], [1.5, 0.7], [2.25, 0.5]], tom: [[0.5, 0.26], [0.75, 0.2], [1, 0.4], [1.75, 0.26], [2, 0.5], [2.5, 0.4], [2.75, 0.32]], deok: [[1, 0.18], [2, 0.24]], shake: [[0, 0.14], [0.5, 0.1], [1, 0.16], [1.5, 0.1], [2, 0.16], [2.5, 0.12]] },
+  { buk: [[0, 1], [1.5, 0.8], [2, 0.6]], tom: [[0.5, 0.26], [1, 0.4], [1.25, 0.36], [1.5, 0.4], [1.75, 0.44], [2, 0.5], [2.25, 0.54], [2.5, 0.58], [2.75, 0.62]] }];
+
 // form: [구절, '편곡 조각 이름들']. 한 바퀴 돌 때마다 forms 를 번갈아 쓴다
 export const PIECES = {
   // 첫 화면: 피아노로 조용히 열고 현악과 대금이 넓게 받는다
@@ -168,6 +182,7 @@ export const PIECES = {
       B: { ch: 'Cmaj9 D Bm7 Em9 Am9 G/B Cmaj9 Dsus4,D', mel: line(TH4.B, 2) },
     },
     parts: {
+      ...hunt(...HUNT4),
       arp: arp('piano', [0, 1, 3, 4, 5, 4, 3, 1, 0, 1, 2, 4, 6, 4, 3, null], 0.5, 0.34), thin: arp('piano', [0, null, null, 3, null, 4, null, null, 0, null, 1, null, 5, null, null, null], 0.5, 0.38, { hold: 5 }),
       pad: pad('str', 0.32, { a: 1.6, r: 2 }), warm: pad('choir', 0.26, { a: 1.8, r: 2 }), low: root('str', 0.42, { a: 0.8 }), bass: root('bass', 0.5),
       flute: lead('flute', 0.6), gaya: lead('gaya', 0.62), piano: lead('piano', 0.6), horn: lead('horn', 0.42, { up: -12, a: 0.16, r: 0.5 }), cnt: lead('gaya', 0.4, { key: 'cnt' }),
@@ -189,6 +204,7 @@ export const PIECES = {
       B: { ch: 'Gmaj9 Aadd9 F#m7 Bm9 Em9 D/F# Gmaj9 Asus4,A', mel: line(TH.B, -3) },
     },
     parts: {
+      ...hunt(...HUNT3, 0.94),
       thin: arp('piano', [0, null, 1, 3, 4, null], 0.5, 0.34, { hold: 4 }), pad: pad('str', 0.24, { a: 1.8, r: 2.4 }), warm: pad('choir', 0.3, { a: 1.8, r: 2.4 }), low: root('str', 0.3, { a: 0.9 }),
       piano: lead('piano', 0.6), flute: lead('flute', 0.5), gaya: lead('gaya', 0.5),
       bell: bells([[0, 1, 'F#6', 0.5], [1, 2, 'B6', 0.4], [3, 1.5, 'D7', 0.35], [6, 0.5, 'F#6', 0.4]], 0.4),
@@ -207,6 +223,7 @@ export const PIECES = {
       B: { ch: 'Fmaj7 G Am7 Am7 Fmaj7 G Esus4 Em7', mel: line('C5 2 A4 1 C5 1 | D5 3 B4 1 | C5 1 E5 1 D5 1 C5 1 | A4 4 | C5 2 A4 1 C5 1 | D5 2 G5 2 | E5 2 D5 1 B4 1 | E5 4') },
     },
     parts: {
+      ...hunt(...HUNT4, 0.92),
       ost: ost('str', [2, 2, 4, 2, 3, 2, 4, 2], [1, 0.45, 0.6, 0.9, 0.45, 0.55, 0.85, 0.5], 0.5, 0.72), ost2: ost('str', [2, 2, 4, 2, 5, 2, 4, 3], [1, 0.45, 0.6, 1, 0.45, 0.6, 1, 0.55], 0.5, 0.84),
       pad: pad('str', 0.26, { a: 1.4, lo: 50, hi: 70 }), dark: pad('choir', 0.3, { a: 1.6, lo: 48, hi: 69 }), low: root('str', 0.42, { a: 0.4 }), deep: root('horn', 0.32, { a: 0.5, from: 36 }),
       thin: arp('piano', [0, null, null, 4, null, 3, null, null, 0, null, null, 5, null, null, 4, null], 0.5, 0.4, { hold: 5 }),
@@ -274,6 +291,8 @@ export function play(piece, name, parts) {
   evs.sort((a, b) => a.t - b.t);
   return { evs, beats: wp(L) };
 }
+// 싸울 때 얹는 조각이 있는 곡인가
+export const hunts = (piece) => !!PIECES[piece].parts.h1;
 // 곡에 나오는 악기
 export function needs(piece) {
   const l = new Set(PIECES[piece].forms.flat().flatMap(([s, p]) => play(piece, s, p).evs.map((e) => e.i)));

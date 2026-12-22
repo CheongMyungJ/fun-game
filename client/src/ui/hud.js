@@ -1088,7 +1088,8 @@ export class Hud {
   _tickClock() {
     const d = state.day;
     const [icon, name] = d < 0.2 || d > 0.82 ? ['moon', '밤'] : d < 0.3 ? ['dawn', '새벽'] : d < 0.45 ? ['sun', '아침'] : d < 0.62 ? ['sun', '낮'] : d < 0.74 ? ['sun', '오후'] : ['sunset', '저녁'];
-    if (this._clock !== name) { this._clock = name; this.q('.map-time').innerHTML = `${uiIcon(icon)}${name}`; }
+    const w = state.weather.k, [wi, wn] = w === 'rain' ? ['rain', '비 오는 '] : w === 'snow' ? ['snow', '눈 오는 '] : w === 'fog' ? ['fog', '안개 낀 '] : [icon, ''], all = wn + name;
+    if (this._clock !== all) { this._clock = all; this.q('.map-time').innerHTML = `${uiIcon(wi)}${all}`; }
   }
 
   // 던전에서는 지도 대신 방과 길을 그린다. 아직 열리지 않은 곳은 어둡다

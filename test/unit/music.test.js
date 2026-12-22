@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PIECES, play, chord, voice, open, line, midi, needs } from '../../client/src/music/score.js';
+import { PIECES, play, chord, voice, open, line, midi, needs, hunts } from '../../client/src/music/score.js';
 import { BANK, SR, hz, room, drift } from '../../client/src/music/instruments.js';
 
 test('음이름과 화음 읽기', () => {
@@ -37,6 +37,15 @@ test('모든 편곡이 제대로 펼쳐진다', () => {
         for (const n of e.notes || (e.m ? [e] : [])) assert.ok(n.m >= 28 && n.m <= 103 && n.d > 0, `${k} ${s} ${e.part} 음 ${n.m}`);
       }
     }
+  }
+});
+
+test('사냥할 때 얹는 북과 현이 들판의 세 곡 모든 구절에 맞는다', () => {
+  assert.deepEqual(Object.keys(PIECES).filter(hunts).sort(), ['field', 'night', 'wild']);
+  for (const k of ['field', 'night', 'wild']) for (const s of Object.keys(PIECES[k].secs)) for (const h of ['h1', 'h2']) {
+    const { evs, beats } = play(k, s, h);
+    assert.ok(evs.length > 20 && beats === play(k, s, PIECES[k].forms[0][0][1]).beats, `${k} ${s} ${h}`);
+    for (const e of evs) assert.ok(BANK[e.i] && e.v > 0 && e.v < 1.4 && e.t <= beats + 1e-6 && (h === 'h1' ? !e.m : e.m >= 28 && e.m < 90), `${k} ${s} ${e.i} ${e.m}`);
   }
 });
 

@@ -21,7 +21,7 @@ export class Ambient {
       transparent: true, depthWrite: false,
       uniforms: {
         uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uScale: { value: 400 },
-        uColA: { value: this.colA }, uColB: { value: this.colB }, uNight: { value: 0 }, uLight: { value: 1 },
+        uColA: { value: this.colA }, uColB: { value: this.colB }, uNight: { value: 0 }, uLight: { value: 1 }, uGone: { value: 0 },
       },
       vertexShader: `
         attribute vec4 aSeed;
@@ -49,7 +49,7 @@ export class Ambient {
           gl_PointSize = clamp(size * uScale / max(0.5, -mv.z), 1.0, 40.0);
         }`,
       fragmentShader: `
-        uniform float uTime; uniform vec3 uColA; uniform vec3 uColB; uniform float uLight;
+        uniform float uTime; uniform vec3 uColA; uniform vec3 uColB; uniform float uLight; uniform float uGone;
         varying vec4 vSeed; varying float vFade; varying float vFly;
         void main() {
           vec2 q = gl_PointCoord - 0.5;
@@ -70,7 +70,7 @@ export class Ambient {
             a = 1.0 - smoothstep(0.82, 1.0, d);
             col = mix(uColA, uColB, step(0.5, vSeed.y)) * (0.86 + 0.14 * flip) * uLight;
           }
-          a *= vFade;
+          a *= vFade * (1.0 - uGone);
           if (a < 0.02) discard;
           gl_FragColor = vec4(col, a);
           #include <colorspace_fragment>
@@ -93,8 +93,10 @@ export class Ambient {
     this.points.renderOrder = 3;
     this.scene.add(this.points);
   }
-  // night: 0 낮 … 1 밤
-  update(dt, camera, night, viewH) {
+  // night: 0 낮 … 1 밤, gone: 비·눈·안개에 가려지는 정도
+  update(dt, camera, night, viewH, gone = 0) {
+    this.mat.uniforms.uGone.value = gone;
+    this.points.visible = gone < 0.98;
     const u = this.mat.uniforms;
     u.uTime.value += dt;
     u.uCam.value.copy(camera.position);

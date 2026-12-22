@@ -2,7 +2,7 @@
 // 장소가 바뀌면 다음 곡으로 부드럽게 넘어가고, 한 바퀴 돌 때마다 편곡이 달라진다.
 import { state } from './state.js';
 import { BANK, SR, hz, room, drift } from './music/instruments.js';
-import { PIECES, play, needs } from './music/score.js';
+import { PIECES, play, needs, hunts } from './music/score.js';
 import { seeded } from './hitsound.js';
 
 const LEVEL = 0.28, AHEAD = 1.1;
@@ -23,9 +23,17 @@ class Deck {
     this.dry.connect(out); this.wet.connect(wet);
     this.dry.gain.value = this.wet.gain.value = TRIM[name];
   }
-  // 악기의 길. side: 넓게 벌리는 악기의 왼쪽(-1)·오른쪽(1)
-  to(i, side = 0) {
-    const key = i + side;
+  // 싸움에 얹히는 층(1 북, 2 현과 호른): 크기를 따로 여닫는다
+  layer(n) {
+    if (!n) return this;
+    const L = this.lays ||= {};
+    if (!L[n]) { const o = L[n] = { dry: this.c.createGain(), wet: this.c.createGain() }; o.dry.connect(this.dry); o.wet.connect(this.wet); o.dry.gain.value = o.wet.gain.value = 0; }
+    return L[n];
+  }
+  heat(n, v, sec) { const o = this.layer(n), t = this.c.currentTime; for (const g of [o.dry.gain, o.wet.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, sec); } }
+  // 악기의 길. side: 넓게 벌리는 악기의 왼쪽(-1)·오른쪽(1), lay: 싸움에 얹히는 층
+  to(i, side = 0, lay = 0) {
+    const key = i + side + '/' + lay, L = this.layer(lay);
     if (this.ch[key]) return this.ch[key];
     const c = this.c, [g, pan, send, cut] = MIX[i], n = c.createGain(), s = c.createGain();
     n.gain.value = g; s.gain.value = send;
@@ -33,7 +41,7 @@ class Deck {
     if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.5; end.connect(f); end = f; }
     const p = side ? side * 0.75 : pan;
     if (p && c.createStereoPanner) { const q = c.createStereoPanner(); q.pan.value = p; end.connect(q); end = q; }
-    end.connect(this.dry); end.connect(s); s.connect(this.wet);
+    end.connect(L.dry); end.connect(s); s.connect(L.wet);
     return (this.ch[key] = n);
   }
   fade(sec, at) {
@@ -54,10 +62,17 @@ export class Music {
     this.pos = {};             // 곡마다 어디까지 연주했는지: 다시 돌아오면 이어서 한다
     this.raw = []; this.bank = {}; this.ready = new Set();
     this.on = false; this.timer = 0;
+    this.fight = [0, 0, 0];    // 싸움에 얹히는 층마다 지금 크기
     this.rnd = seeded(77);
   }
 
   setMood(name) { if (PIECES[name] && name !== this.mood) { this.mood = name; this.moodAt = performance.now() / 1000; } }
+
+  // 싸움의 뜨거움 0..1. 북이 먼저 들어오고 커지면 현과 호른이 붙는다. 싸움이 끝나면 천천히 잦아든다
+  setHeat(h) {
+    const ease = Math.max(0, Math.min(1, (h - 0.4) / 0.4)), want = [0, h > 0 ? 0.46 + 0.14 * h : 0, 1.35 * ease * ease * (3 - 2 * ease)];
+    for (const n of [1, 2]) if (Math.abs(want[n] - this.fight[n]) > 0.04 || (!want[n] && this.fight[n])) { const up = want[n] > this.fight[n]; this.fight[n] = want[n]; this.deck?.heat(n, want[n], up ? 0.35 : 1.4); }
+  }
 
   start() {
     if (this.timer) return;
@@ -154,6 +169,7 @@ export class Music {
     if (this.deck) { const sec = this.mood === 'battle' ? 0.9 : 3; this.deck.fade(sec, now); this.old.push(this.deck); this.queue = []; this.nextT = now + sec * (this.mood === 'battle' ? 0.5 : 0.75); }
     else this.nextT = Math.max(this.nextT, now + 0.15);
     this.deck = new Deck(this.ctx, this.sum, this.wet, this.mood);
+    for (const n of [1, 2]) if (this.fight[n]) this.deck.heat(n, this.fight[n], 0.3);
     if (this.mood === 'battle') this.pos.battle = null;                           // 싸움은 늘 처음부터
   }
   _needs(name) { return (this._need ||= {})[name] ||= needs(name); }
@@ -161,13 +177,14 @@ export class Music {
   // until 시각까지의 음을 미리 예약한다
   schedule(until) {
     while (this.nextT < until + 1.5) this._section();
-    while (this.queue.length && this.queue[0].at < until) { const { e, at } = this.queue.shift(); this._note(e, Math.max(at, 0)); }
+    while (this.queue.length && this.queue[0].at < until) { const { e, at } = this.queue.shift(); if (!e.lay || (this.fight[e.lay] > 0 && this.ready.has(e.i))) this._note(e, Math.max(at, 0)); }
   }
 
   // 다음 구절을 펼쳐 줄 세운다. 사람이 치듯 때와 세기를 아주 조금 흩뜨린다
   _section() {
     const name = this.deck.name, P = PIECES[name], p = this.pos[name] ||= { form: 0, i: 0 }, spb = 60 / P.bpm, f = P.forms[p.form % P.forms.length], [sec, parts] = f[p.i];
     const { evs, beats } = play(name, sec, parts), loose = name === 'battle' ? 0.004 : 0.011;
+    if (hunts(name)) for (const n of [1, 2]) for (const e of play(name, sec, 'h' + n).evs) evs.push({ ...e, lay: n });
     for (const e of evs) {
       const at = this.nextT + e.t * spb - (e.back || 0) + (e.wide ? 0 : (this.rnd() - 0.4) * loose);
       this.queue.push({ at, e: { ...e, v: e.v * (0.93 + this.rnd() * 0.14), spb } });
@@ -191,7 +208,7 @@ export class Music {
   _note(e, t) {
     if (e.notes) return this._phrase(e, t);
     const c = this.ctx, s = this._pick(e.i, e.m), dur = (e.d || 0) * e.spb;
-    if (!s.f || e.i === 'bell') { const g = c.createGain(), n = this._src(s, e.m, t); if (!s.f) n.playbackRate.value = 0.98 + this.rnd() * 0.04; g.gain.value = e.v; n.connect(g); g.connect(this.deck.to(e.i)); return; }
+    if (!s.f || e.i === 'bell') { const g = c.createGain(), n = this._src(s, e.m, t); if (!s.f) n.playbackRate.value = 0.98 + this.rnd() * 0.04; g.gain.value = e.v; n.connect(g); g.connect(this.deck.to(e.i, 0, e.lay)); return; }
     if (s.loop) return this._bow(e, s, t, dur);
     // 뜯거나 두드리는 소리: 여리게 칠수록 어둡다
     const g = c.createGain(), lp = c.createBiquadFilter(), n = this._src(s, e.m, t), f = hz(e.m), end = t + dur, r = e.i === 'bass' ? 0.09 : e.i === 'gaya' ? 0.5 : 0.45;
@@ -218,7 +235,7 @@ export class Music {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a);
       if (e.short) g.gain.setTargetAtTime(v * 0.35, t + a, 0.07);
       g.gain.setTargetAtTime(0, end, r / 3);
-      n.connect(g); g.connect(this.deck.to(e.i, side));
+      n.connect(g); g.connect(this.deck.to(e.i, side, e.lay));
       n.stop(end + r * 2);
     }
   }

@@ -61,6 +61,7 @@ export class World3D {
     this.lamps = [];           // 밤에 밝아지는 재질들
     this.lights = new Lamps(this.scene);
     this.waterMat = null;
+    this.wx = { rain: 0, snow: 0, fog: 0, wet: 0, cover: 0, flash: 0 };      // 날씨(engine/weather.js 가 매 프레임 갱신)
 
     this.hemi = new THREE.HemisphereLight(0xe4ecff, 0xa69a92, 1.55);
     this.scene.add(this.hemi);
@@ -86,12 +87,12 @@ export class World3D {
         uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uFog: { value: this.scene.fog.color },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 },
         uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-        uTime: { value: 0 }, uNoise: { value: noiseTexture() },
+        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 },
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
         uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;
-        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise;
+        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver;
         varying vec3 vDir;
         float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
         // 별: 하늘을 칸으로 나눠 몇 칸에만 하나씩, 칸마다 크기·색·깜박임이 다르다
@@ -114,8 +115,8 @@ export class World3D {
           col += uSunCol * (pow(s, 22.0) * 0.26 + pow(s, 4.0) * 0.1 + pow(s, 2.0) * low * exp(-abs(h) * 5.0) * 0.32);
           float open = 1.0;             // 구름·산에 가려지지 않은 하늘(빛줄기의 재료)
           // 별과 은하수
-          if (uNight > 0.02 && h > 0.0) {
-            vec3 t1, t2; float up = smoothstep(0.02, 0.3, h) * uNight;
+          if (uNight > 0.02 && h > 0.0 && uOver < 0.9) {
+            vec3 t1, t2; float up = smoothstep(0.02, 0.3, h) * uNight * (1.0 - uOver);
             float a1 = stars(d, 74.0, 0.955, t1), a2 = stars(d, 40.0, 0.984, t2);
             vec3 ax = normalize(vec3(0.55, 0.42, -0.72));
             float mw = exp(-pow(dot(d, ax) * 3.4, 2.0));
@@ -129,8 +130,8 @@ export class World3D {
           vec3 discCol = mix(vec3(1.0, 0.97, 0.86) + uSunCol * 0.4, vec3(0.93, 0.96, 1.0), uNight);
           discCol *= 1.0 - uNight * 0.2 * smoothstep(0.42, 0.62, texture2D(uNoise, d.xy * 5.0).r);
           float halo = smoothstep(rad - mix(0.02, 0.05, uNight), rad, s);
-          col += uSunCol * (halo * halo * mix(0.45, 0.5, uNight) + pow(s, 90.0) * 0.3) * (1.0 - disc);
-          col = mix(col, discCol, disc);
+          col += uSunCol * (halo * halo * mix(0.45, 0.5, uNight) + pow(s, 90.0) * 0.3) * (1.0 - disc) * (1.0 - uOver * 0.85);
+          col = mix(col, discCol, disc * (1.0 - smoothstep(0.3, 0.8, uOver)));
 
           float az = atan(d.x, d.z) / 6.2831853 + 0.5;
           // 높이 뜬 구름(납작한 판에 투영): 큰 덩이를 잔 덩이로 깎고, 해를 향한 가장자리는 밝게
@@ -145,12 +146,12 @@ export class World3D {
             #else
             float dc = texture2D(uNoise, (uv - ls) * 0.075 + w).r * 0.62 + texture2D(uNoise, (uv - ls) * 0.24 + w * 1.8).g * 0.26 + 0.07;
             #endif
-            float cover = 0.6;
-            float a = smoothstep(cover, cover + 0.045, dn) * smoothstep(0.04, 0.24, h);
-            float shade = smoothstep(cover + 0.03, cover + 0.15, dc);
+            float cover = mix(0.6, 0.3, uOver);          // 궂은 날은 하늘을 덮는다
+            float a = smoothstep(cover, cover + mix(0.045, 0.2, uOver), dn) * smoothstep(0.04, 0.24, h);
+            float shade = smoothstep(cover + 0.03, cover + mix(0.15, 0.34, uOver), dc);
             vec3 cc = mix(uCloudLit, uCloudShade, shade * 0.8);
             float rimC = a * (1.0 - smoothstep(cover + 0.05, cover + 0.1, dn));
-            cc += uSunCol * (pow(s, 6.0) * 0.3 + rimC * (0.12 + pow(s, 3.0) * 0.4));
+            cc += uSunCol * (pow(s, 6.0) * 0.3 + rimC * (0.12 + pow(s, 3.0) * 0.4)) * (1.0 - uOver * 0.8);
             // 깃털구름: 더 높은 곳에 얇게
             #ifndef LITE
             float ci = smoothstep(0.5, 0.95, texture2D(uNoise, uv * vec2(0.05, 0.2) + w * 0.5 + 0.31).a) * smoothstep(0.12, 0.4, h);
@@ -161,7 +162,7 @@ export class World3D {
           }
           // 지평선의 뭉게구름(낮은 띠에만 있으니 그 밖에서는 건너뛴다)
           if (h > -0.02 && h < 0.23) {
-            float present = smoothstep(0.38, 0.62, texture2D(uNoise, vec2(az * 2.0 + uTime * 0.0004, 0.41)).a);
+            float present = (1.0 - uOver * 0.7) * smoothstep(0.38, 0.62, texture2D(uNoise, vec2(az * 2.0 + uTime * 0.0004, 0.41)).a);
             vec2 q = vec2(az * 4.0 + uTime * 0.0006, h * 1.5 + 0.2);
             float n = texture2D(uNoise, q).g * 0.62 + texture2D(uNoise, q * vec2(3.0, 2.6) + 0.37).g * 0.38;
             float dn = n * (0.4 + 0.6 * present) + present * 0.26 - h * 3.3 - 0.06;
@@ -233,7 +234,8 @@ export class World3D {
     this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.needsUpdate = true; } });
   }
 
-  get viewDist() { return this.q.fogFar; }
+  // 짙은 안개 속에서는 어차피 안 보이는 먼 것을 그리지 않는다
+  get viewDist() { return Math.min(this.q.fogFar, this.scene.fog.far + 6); }
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -266,18 +268,27 @@ export class World3D {
     u.uCloudShade.value.copy(a.cs).lerp(b.cs, k);
     const mk = this._mood(), md = this.mood;
     if (mk > 0) { u.uTop.value.lerp(md.top, mk); u.uHor.value.lerp(md.hor, mk); u.uCloudLit.value.lerp(md.cl, mk); u.uCloudShade.value.lerp(md.cs, mk); }
+    const W = this.wx, over = Math.min(1, W.rain + W.snow * 0.92 + W.fog * 0.8);
+    if (over > 0.004) this._overcast(u, W, over);
+    u.uOver.value = over;
     // 밤에는 안개를 먼 산 빛으로 눌러, 멀리 있는 숲이 하늘보다 밝게 뜨지 않게 한다
     const dusk = 1 - Math.min(1, Math.max(0, Math.min(day - 0.22, 0.8 - day) / 0.05));
     this.scene.fog.color.copy(u.uHor.value).lerp(u.uTop.value, 0.17 + 0.16 * dusk);
     this.sun.color.copy(a.sun).lerp(b.sun, k);
     if (mk > 0) this.sun.color.lerp(md.sun, mk);
-    this.sun.intensity = a.sunI + (b.sunI - a.sunI) * k;
-    this.hemi.intensity = a.hemi + (b.hemi - a.hemi) * k;
+    this.sun.color.lerp(this._grayOf(this.sun.color), over * 0.7);
+    this.sun.intensity = (a.sunI + (b.sunI - a.sunI) * k) * (1 - 0.62 * W.rain - 0.42 * W.snow - 0.5 * W.fog);
+    this.hemi.intensity = (a.hemi + (b.hemi - a.hemi) * k) * (1 - 0.1 * W.rain + 0.03 * W.snow + 0.06 * W.fog) + W.flash * 1.5;
     this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, k);
     this.hemi.groundColor.copy(a.hemiGnd).lerp(b.hemiGnd, k);
 
     if (md?.hemi && mk > 0) this.hemi.color.lerp(md.hemi, mk * 0.8);
     { const f = md?.fog, F = this.q.fogFar; this.scene.fog.near = f ? F * 0.34 + (f[0] - F * 0.34) * mk : F * 0.34; this.scene.fog.far = f ? F + (Math.min(F, f[1]) - F) * mk : F; }
+    if (over > 0.004) {
+      const f = this.scene.fog, F = f.far, L = (v, to, n) => v + (to - v) * n;
+      f.near = L(L(L(f.near, F * 0.14, W.rain), F * 0.08, W.snow), 1, W.fog);
+      f.far = L(L(L(F, F * 0.74, W.rain), F * 0.62, W.snow), Math.min(F, 58), W.fog);
+    }
     // 해(낮)·달(밤)의 방향
     const ang = (day - 0.25) * Math.PI * 2;      // 0.25 일출, 0.5 남중
     const isDay = day > 0.235 && day < 0.775;
@@ -290,17 +301,35 @@ export class World3D {
     const edge = Math.min(Math.abs(day - 0.235), Math.abs(day - 0.775));
     this.night = isDay ? Math.max(0, 1 - edge / 0.04) * 0.5 : Math.min(1, 0.5 + edge / 0.04 * 0.5);
     u.uNight.value = this.night;
-    for (const m of this.lamps) m.emissiveIntensity = 0.25 + this.night * 1.9;
+    for (const m of this.lamps) m.emissiveIntensity = 0.25 + Math.max(this.night, over * 0.5) * 1.9;         // 궂은 날에도 등불이 켜진다
+    env.uWx.value.set(W.wet, W.cover, W.rain, this.time % 1000);
     this._grade(isDay ? Math.max(0, 1 - Math.min(Math.abs(day - 0.255), Math.abs(day - 0.75)) / 0.075) : 0, mk);
     if (this.waterMat) {
       const w = this.waterMat.uniforms;
       w.uSky.value.copy(u.uHor.value); w.uTop.value.copy(u.uTop.value); w.uSunCol.value.copy(u.uSunCol.value); w.uSunDir.value.copy(this.sunDir);
-      w.uLight.value = 1 - 0.68 * this.night;
+      w.uLight.value = (1 - 0.68 * this.night) * (1 - 0.3 * W.rain - 0.12 * W.fog);
       const tint = md?.water && mk > 0.5 ? md : null;
       if (this._wt !== tint) { this._wt = tint; this._wb ||= [w.uShallow.value.clone(), w.uMid.value.clone(), w.uDeep.value.clone()]; const c = tint ? tint.water : this._wb; w.uShallow.value.copy(c[0]); w.uMid.value.copy(c[1]); w.uDeep.value.copy(c[2]); }
       if (tint) { w.uSky.value.copy(tint.water[0]); w.uTop.value.copy(tint.lava ? tint.water[1] : tint.water[0]); w.uLight.value = tint.lava ? 1.5 : 1; }
     }
     void night;
+  }
+
+  // 궂은 하늘: 그 시각의 밝기는 그대로 두고 색을 눌러 낮과 밤에 모두 어울리게 한다
+  _grayOf(c) { return (this._gc ||= new THREE.Color()).setScalar(c.r * 0.3 + c.g * 0.55 + c.b * 0.15); }
+  _overcast(u, W, over) {
+    const s = Math.max(1e-4, W.rain + W.snow + W.fog), w = (r, n, f) => (r * W.rain + n * W.snow + f * W.fog) / s;
+    const to = (c, r, g, b, k) => { const y = this._grayOf(c).r; c.r += (y * r - c.r) * k; c.g += (y * g - c.g) * k; c.b += (y * b - c.b) * k; };
+    const hy = this._grayOf(u.uHor.value).r, ty = this._grayOf(u.uTop.value).r;
+    // 하늘 꼭대기도 지평선만큼 밝아져 납작한 잿빛 지붕이 된다
+    const lift = (ty + (hy - ty) * w(0.42, 0.7, 0.85)) / Math.max(ty, 1e-4), v = w(0.78, 0.96, 0.97);
+    // 비 오는 날은 푸르스름하게, 눈과 안개는 희게
+    const cr = w(0.8, 0.93, 0.96), cg = w(0.97, 0.98, 0.99), cb = w(1.24, 1.08, 1.04);
+    to(u.uTop.value, lift * v * cr, lift * v * cg, lift * v * cb, over * 0.96);
+    to(u.uHor.value, v * cr, v * cg, v * cb, over * 0.94);
+    to(u.uCloudLit.value, v * w(0.86, 0.96, 0.97) * cr, v * w(0.86, 0.96, 0.97) * cg, v * w(0.86, 0.96, 0.97) * cb, over * 0.95);
+    to(u.uCloudShade.value, v * w(0.62, 0.98, 1.02) * cr, v * w(0.62, 0.98, 1.02) * cg, v * w(0.62, 0.98, 1.02) * cb, over * 0.95);
+    if (W.flash > 0) for (const c of [u.uTop.value, u.uHor.value, u.uCloudLit.value, u.uCloudShade.value]) c.addScalar(W.flash * 0.35);
   }
 
   // 시간대에 맞춘 색 보정. dusk: 노을 정도(0..1), mk: 땅의 기운 정도
@@ -314,7 +343,9 @@ export class World3D {
     u.uBloom.value = L(0.42, 0.62, 0.95);
     u.uVig.value = L(0.3, 0.42, 0.55);
     this.post.bright.uniforms.uCut.value.set(L(0.86, 0.76, 0.6), L(1.05, 1.0, 0.92));
-    this.shaftK = L(0.3, 0.62, 0.3);
+    const W = this.wx, g = Math.min(1, W.rain + W.snow * 0.7 + W.fog);
+    u.uSat.value *= 1 - 0.16 * g; u.uCon.value *= 1 - 0.35 * (W.fog + W.snow * 0.4);
+    this.shaftK = L(0.3, 0.62, 0.3) * (1 - Math.min(1, g * 1.3));
   }
 
   // 매 프레임: 하늘·그림자를 플레이어 주변으로

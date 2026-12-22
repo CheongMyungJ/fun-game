@@ -215,12 +215,13 @@ function feel(world, dt) {
   for (const e of world.horses.values()) {
     if (e.state === 'flee' || e.state === 'held') continue;
     let add = 0, who = null;
+    const hush = world.weather(e.x, e.z).hush;             // 눈과 안개는 발소리를 묻는다
     world.grid.forNear(e.cell, (c) => {
       for (const p of c.players) {
         if (p.dead || p.stealthUntil > world.now) continue;
         const d = Math.hypot(p.x - e.x, p.z - e.z);
-        if (d > WARY.sight || p.pace <= WARY.calm) continue;
-        const v = (d < WARY.close ? 2.2 : 1) * (p.ride ? 0.7 : 1) * clamp((p.pace - WARY.calm) / (RUN_SPEED - WARY.calm), 0.25, 1);
+        if (d > WARY.sight * hush || p.pace <= WARY.calm) continue;
+        const v = (d < WARY.close * hush ? 2.2 : 1) * (p.ride ? 0.7 : 1) * clamp((p.pace - WARY.calm) / (RUN_SPEED - WARY.calm), 0.25, 1);
         if (v > add) { add = v; who = p; }
       }
     });

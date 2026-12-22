@@ -1,4 +1,5 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
+import { EXTRA_CHANCE } from '../../shared/weather.js';
 import { josa } from '../../shared/josa.js';
 import { NODE_TYPES, ZONES, areaAt, fishingSpotAt } from '../../shared/world.js';
 import { ITEMS, FISH_TABLE, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
@@ -69,6 +70,7 @@ function finishGather(world, p) {
   if (type.kind === 'chest') return openChest(world, p, node, type);
   let n = randInt(type.n[0], type.n[1]);
   if (Math.random() < gatherBonusChance(p.life.gather.lv)) n++;
+  if (world.weather(node.x, node.z).extra === type.kind && Math.random() < EXTRA_CHANCE) n++;
   const left = addItem(p.inv, type.item, n);
   if (left >= n) {
     world.send(p, { t: 'gather', s: 'cancel', why: '가방이 가득 찼습니다.' });
@@ -120,7 +122,7 @@ export function handleFish(world, p) {
   if (!spot) return world.send(p, { t: 'fish', s: 'fail', why: '물가에서만 낚시할 수 있습니다.' });
   stopLife(world, p, '');
   dismount(world, p, 'act');
-  p.fishing = { state: 'wait', at: world.now + randRange(FISHING.waitMin, FISHING.waitMax) * 1000, spot, x: p.x, z: p.z };
+  p.fishing = { state: 'wait', at: world.now + randRange(FISHING.waitMin, FISHING.waitMax) * 1000 * world.weather(p.x, p.z).bite, spot, x: p.x, z: p.z };
   p.mv = 0;
   world.setSt(p, p.st | ST_FISH);
   world.send(p, { t: 'fish', s: 'cast', spot });

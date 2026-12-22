@@ -224,6 +224,9 @@ function terrainMaterial() {
 		gc *= 1.0 - smoothstep( 0.36, 0.47, om ) * ( 1.0 - ow ) * 0.2;
 		gc *= 1.0 + smoothstep( 0.52, 0.56, om ) * ( 1.0 - smoothstep( 0.58, 0.7, om ) ) * 0.08;
 		diffuseColor.rgb = gc;
+		// 날씨: 길은 밟혀서 눈이 얇고, 맨땅의 낮은 얼룩에 물이 고인다
+		gSnow = 1.0 - 0.34 * ow;
+		gPud = ow * ( 1.0 - rk ) * smoothstep( 0.555, 0.6, nB.r * 0.5 + nA.g * 0.3 + nC.g * 0.2 - blade * vKind.r * 0.2 );
 	}`);
   };
   m.customProgramCacheKey = () => (shading.lite ? 'terrain:lite' : 'terrain');
@@ -405,6 +408,9 @@ export function createWater(heightTex = null) {
         // 물가 거품: 물가를 두른 띠 + 밀려오는 줄
         float sh = depth + (a2.g - 0.5) * 0.34;
         float foam = 1.0 - smoothstep(0.06, 0.16, sh);
+        // 바닥이 판판한 얕은 늪이 온통 거품으로 덮이지 않게, 물가가 비탈진 곳에서만 인다
+        float slope = length(vec2(dFdx(depth), dFdy(depth))) / max(1e-4, length(vec2(length(dFdx(p)), length(dFdy(p)))));
+        foam *= smoothstep(0.02, 0.09, slope);
         float ph = fract(sh * 1.25 + uTime * 0.2);
         foam = max(foam, smoothstep(0.78, 0.88, ph) * (1.0 - smoothstep(0.91, 0.98, ph)) * (1.0 - smoothstep(0.4, 1.4, sh)) * smoothstep(0.36, 0.46, a1.r) * 0.85);
         foam *= 0.7 + 0.3 * smoothstep(0.35, 0.5, a3.b);

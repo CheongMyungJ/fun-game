@@ -180,7 +180,7 @@ function startReturn(world, m, now) {
 function idle(world, m, now, dt) {
   if (now >= m.nextScan) {
     m.nextScan = now + 350 + Math.random() * 100;
-    const t = findTarget(world, m, m.def.aggro);
+    const t = findTarget(world, m, m.run ? m.def.aggro : m.def.aggro * world.weather(m.x, m.z).sight);
     if (t) { engage(world, m, t); return; }
   }
   if (m.wander) {

@@ -41,6 +41,7 @@ export const env = {
   uLampK: { value: 0 },                                                                     // 0 이면 끔(낮, 낮은 품질)
   uCloud: { value: new THREE.Vector4(0, 0, 0, 0) },                                          // 흐른 거리 xy, 세기, -
   uNoise: { value: null },
+  uWx: { value: new THREE.Vector4(0, 0, 0, 0) },                                             // 날씨: 젖음, 쌓인 눈, 지금 내리는 비, 시각
 };
 
 // 낮은 품질: 결·등불·구름 그림자를 뺀 가벼운 셰이더로 만든다(바꾼 뒤에는 재질마다 needsUpdate 가 필요하다)
@@ -54,7 +55,52 @@ uniform vec3 uLampCol;
 uniform float uLampK;
 uniform vec4 uCloud;
 uniform sampler2D uNoise;
-float gWob = 0.0;`;
+uniform vec4 uWx;
+float gWob = 0.0;
+float gSnow = 1.0;
+float gPud = 0.0;`;
+// 비에 젖어 짙어지고, 눈은 위를 보는 곳에만 쌓인다. gSnow: 눈이 덜 쌓이는 길, gPud: 물이 고이는 자리(땅 재질이 정한다)
+const TOON_WX = `
+	if ( uWx.x + uWx.y > 0.0 ) {
+		float wxU = dot( normal, viewMatrix[ 1 ].xyz );
+		vec3 wxP = cameraPosition - vViewPosition * mat3( viewMatrix );
+		diffuseColor.rgb *= 1.0 - uWx.x * 0.34 * smoothstep( -0.3, 0.6, wxU );
+		float wxW = gPud * smoothstep( 0.35, 0.9, uWx.x ) * smoothstep( 0.93, 0.985, wxU ) * ( 1.0 - uWx.y );
+		if ( wxW > 0.01 ) {
+			// 고인 물: 하늘을 비추고 빗방울이 동그라미를 그린다
+			float wxR = 0.0;
+			#ifndef LITE
+			for ( int i = 0; i < 2; i ++ ) {
+				vec2 rp = wxP.xz * 1.7 + float( i ) * 3.37, rc = floor( rp );
+				float rh = fract( sin( dot( rc, vec2( 12.99, 78.23 ) ) ) * 4375.85 ), rt = fract( uWx.w * ( 0.7 + rh * 0.5 ) + rh * 7.0 );
+				float rd = length( rp - rc - 0.5 - ( rh - 0.5 ) * 0.3 );
+				wxR += ( 1.0 - smoothstep( 0.0, 0.07, abs( rd - rt * 0.42 ) ) ) * ( 1.0 - rt );
+			}
+			#endif
+			float wxF = 0.35 + 0.65 * pow( 1.0 - saturate( dot( normalize( vViewPosition ), normal ) ), 2.0 );
+			diffuseColor.rgb *= 1.0 - wxW * 0.6;
+			totalEmissiveRadiance += fogColor * wxW * ( wxF * 0.5 + wxR * uWx.z * 0.45 );
+		}
+		if ( uWx.y > 0.0 ) {
+			#ifdef LITE
+			float wxN = 0.5;
+			#else
+			float wxN = texture2D( uNoise, wxP.xz * 0.11 + wxP.y * 0.07 ).r * 0.55 + texture2D( uNoise, wxP.xz * 0.47 - wxP.y * 0.1 ).g * 0.45;
+			#endif
+			float wxS = smoothstep( 0.4, 0.56, wxU * 1.1 + ( wxN - 0.5 ) * 0.9 - ( 1.0 - uWx.y * gSnow ) * 1.3 );
+			// 눈밭: 두둑한 곳은 희고 골은 푸른 그늘이 진다. 가까이서는 알갱이가 반짝인다
+			float wxD = 0.6;
+			#ifndef LITE
+			wxD = texture2D( uNoise, vec2( wxP.x * 0.018 + wxP.z * 0.006, wxP.z * 0.05 ) ).r * 0.7 + wxN * 0.3;
+			#endif
+			vec3 wxC = mix( vec3( 0.5, 0.63, 0.86 ), vec3( 0.86, 0.89, 0.94 ), smoothstep( 0.42, 0.6, wxD ) * 0.8 + 0.2 );
+			#ifndef LITE
+			wxC += step( 0.985, fract( sin( dot( floor( wxP.xz * 26.0 ), vec2( 12.99, 78.23 ) ) ) * 4375.85 ) ) * 0.35 * smoothstep( 9.0, 3.0, length( vViewPosition ) );
+			#endif
+			diffuseColor.rgb = mix( diffuseColor.rgb, wxC, wxS * 0.95 );
+		}
+	}
+	#include <lights_toon_fragment>`;
 // 셀 경계를 붓으로 그은 듯 살짝 흔들고(gWob), 경계 색 띠를 살린다
 const TOON_GRAD = `
 uniform sampler2D gradientMap;
@@ -125,10 +171,10 @@ const SWAY = `#include <begin_vertex>
 		transformed.z += ( cos( swP * 0.8 + position.x * 0.9 ) * 0.7 ) * swA;
 	}`;
 
-// 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
+// 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
-  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, detail = null, spec = null, trans = 0, ...rest } = opts;
+  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
   m.onBeforeCompile = (sh) => {
@@ -138,6 +184,7 @@ export function makeToon(opts = {}) {
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
       .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('SKIN_K', skin ? TOON_SKIN : ''));
+    if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
       sh.vertexShader = sh.vertexShader
@@ -153,7 +200,7 @@ export function makeToon(opts = {}) {
         .replace('#include <begin_vertex>', SWAY.replace('SWAY_K', (sway.k ?? 0.012).toFixed(4)).replace('SWAY_Y0', (sway.y0 ?? 1.2).toFixed(3)));
     }
   };
-  const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
+  const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (wx ? '' : ':nw') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
     + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
@@ -991,7 +1038,7 @@ export class RigModel {
     this.rootBone = sk.root;
     this.inner.add(this.rootBone);
 
-    this.material = makeToon({ ...(map ? { map } : null), ...toon });
+    this.material = makeToon({ wx: false, ...(map ? { map } : null), ...toon });
     this._mats = [this.material];
     const b = bound || new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), height * 1.25);
     this.mesh = bindSkinned(geometry, this.material, this.skeleton, b);
