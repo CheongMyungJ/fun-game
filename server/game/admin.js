@@ -7,6 +7,7 @@ import { walkable } from '../../shared/world.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
 import { recalc } from './player.js';
 import { killMonster, createMonster, spotNear } from './monsters.js';
+import { QUEST_BY_ID } from '../../shared/quests.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { FIELD_EVENTS } from '../../shared/fieldevents.js';
 import { gridOf } from './aoi.js';
@@ -161,6 +162,14 @@ function cheat(world, p, cmd, a) {
     }
     // /hp n  둘레 몬스터의 체력을 n% 로
     case 'hp': gridOf(world, p).forNear(p.cell, (c) => { for (const e of c.others) if (e.kind === 'm' && !e.dead) { e.hp = Math.max(1, Math.round(e.mhp * clamp(Number(a[0]) || 50, 1, 100) / 100)); e.dmgBy.set(p.id, 1); world.sendHp(e); } }); break;
+    // /quest id [목표 차례]  임무를 바로 받고 그 목표까지 마친 것으로 한다
+    case 'quest': {
+      const q = Object.hasOwn(QUEST_BY_ID, a[0]) ? QUEST_BY_ID[a[0]] : null;
+      if (!q) return world.sys(p, '그런 임무가 없습니다.', 'warn');
+      p.q.active = { [q.id]: q.obj.map((o, i) => (i < (Number(a[1]) || 0) ? o.n : 0)) };
+      world.sendQuests(p);
+      break;
+    }
     // /mob 종류 [레벨] [정예]  옆에 몬스터를 불러낸다
     case 'mob': {
       const base = Object.hasOwn(MONSTERS, a[0]) ? MONSTERS[a[0]] : null;

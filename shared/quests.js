@@ -9,67 +9,98 @@
 //   { type:'collect', item, n }                        완료 시 인벤토리에서 차감
 //   { type:'elite', n }  정예 처치    { type:'chest', n }  보물 궤짝 열기    { type:'event', n }  돌발 사건 해결
 //   { type:'trial', floor, n:1 }                       산군의 시련 floor 층 넘기
+//   { type:'dungeon', id?, hard?, n }                  던전 끝까지 깨기
+//   { type:'errand', n }                               되풀이 부탁(rep) 들어주기
+// 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
+//   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
+//   { type:'slay', m, name, elite, at:[x,z], n:1 }     이름난 놈 하나. 그 자리에 가면 나타난다
+//   { type:'escort', who:{name,look}, path:[[x,z]…], foes:[[길의 어디쯤 0~1, 몬스터, 수]…], n:1 }  길동무를 데려다준다
+//   { type:'tail', who, path, n:1 }                    들키지 않고 뒤를 밟는다. 돌아볼 때는 멈춰 서야 한다
+//   { type:'riddle', pts, n:pts 수, foe:[몬스터, 수] } 말하는 장승의 수수께끼. 틀리면 요괴가 나온다
+//   { type:'steal', prop, pts, n:pts 수, foe, label }  놈들 틈에서 물건을 되찾는다. 집어 들면 둘레의 놈들이 알아챈다
+//   { type:'courier', to: NPC id, at:[x,z], sec, frail, foe:[몬스터, 수], n:1, label }  시간 안에 짐을 나른다. 맞으면 금이 가고 무기를 쓰면 떨어뜨린다
+//   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
 // giver 에게서 받고 turnIn(없으면 giver)에게 완료한다. reward.items 의 장비는 '고급' 등급으로 지급.
+// rep 가 있으면 날마다 한 번씩 다시 받을 수 있는 부탁이다. 보상은 rep(다음 레벨까지의 경험치에 대한 비율)와 받는 사람의 레벨로 정한다.
 import { MONSTERS } from './monsters.js';
 import { ITEMS } from './items.js';
+import { NPC_BY_ID } from './world.js';
+import { xpToNext } from './formulas.js';
+import { MAX_LEVEL } from './constants.js';
+import { DUNGEONS } from './dungeons.js';
 
-const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn) =>
-  ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text });
+const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
+  ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
 
 export const QUESTS = [
   Q('m1', '범골의 새내기', 'chief_beomgol', 1, null, [{ type: 'kill', target: 'imp', n: 5 }],
     { xp: 70, gold: 30, items: [['pot_hp1', 5]] },
     { offer: '어서 오게. 요즘 들판에 새끼 도깨비들이 장난이 심하네. 솜씨도 볼 겸 다섯 마리만 혼내 주겠나?', progress: '마을 북쪽 들판에 가면 새끼 도깨비가 보일 걸세.', done: '허허, 제법이구먼! 이건 수고비일세.' }),
-  Q('m2', '멧돼지 소동', 'chief_beomgol', 2, 'm1', [{ type: 'kill', target: 'boar', n: 6 }],
+  Q('m2', '멧돼지 소동', 'chief_beomgol', 2, 'm1', [{ type: 'kill', target: 'boar', n: 3 },
+    { type: 'defend', at: [-150, 228], who: { name: '허수아비', prop: 'scarecrow' }, sec: 40, foes: [['boar', 2]], label: '허수아비 밭 지키기', n: 1 }],
     { xp: 200, gold: 60, items: [['a_head_1', 1]] },
-    { offer: '서쪽 밭을 멧돼지 떼가 다 파헤쳐 놓았네. 돌진할 때 붉은 표시가 보이면 옆으로 구르게나.', progress: '서쪽 길을 따라가다 남쪽 갈림길로 가면 멧돼지 밭이네.', done: '덕분에 올해 농사는 살렸네. 이 투구를 쓰게.' }),
-  Q('m3', '늑대 숲의 울음', 'chief_beomgol', 4, 'm2', [{ type: 'kill', target: 'wolf', n: 8 }],
+    { offer: '서쪽 밭을 멧돼지 떼가 다 파헤쳐 놓았네. 몇 마리 쫓아낸 다음, 밭 가운데 허수아비를 잠깐만 지켜 주게. 그것마저 쓰러지면 올해 농사는 끝일세.', progress: '돌진할 때 붉은 표시가 보이면 옆으로 구르게. 허수아비 옆의 징을 치면 놈들이 몰려올 걸세.', done: '덕분에 올해 농사는 살렸네. 이 투구를 쓰게.' }),
+  Q('m3', '늑대 숲의 울음', 'chief_beomgol', 4, 'm2', [{ type: 'track', prop: 'trace', pts: [[-165, 120], [-185, 88], [-222, 66], [-240, 30]], label: '늑대의 자취 쫓기',
+      say: ['발자국이 유난히 크다. 북서쪽 숲으로 이어진다.', '소나무 껍질에 깊은 발톱 자국. 놈은 서쪽으로 갔다.', '핏자국과 부러진 화살. 한쪽 눈을 맞은 모양이다. 북쪽이다.', '털이 아직 따뜻하다. 바로 이 앞이다!'], n: 4 },
+    { type: 'slay', m: 'wolf', name: '애꾸눈', elite: 'swift', at: [-232, -2], n: 1 }],
     { xp: 520, gold: 120, items: [['a_feet_2', 1]] },
-    { offer: '밤마다 서쪽 소나무 숲에서 늑대 울음이 들리네. 나무꾼들이 무서워 숲에 못 들어가. 수를 좀 줄여 주게.', progress: '늑대는 빠르니 등을 보이지 말게.', done: '이제 나무꾼들도 한시름 놓겠구먼.' }),
+    { offer: '밤마다 서쪽 소나무 숲에서 늑대 울음이 들리네. 한 놈이 무리를 이끈다더군. 나무꾼이 화살로 한쪽 눈을 맞혔다는데, 그 자취를 밟아 우두머리를 찾아 주게.', progress: '숲 어귀에서 자취를 찾아보게. 자취 하나가 다음 자취를 일러 줄 걸세.', done: '애꾸눈을 잡았다고! 이제 나무꾼들도 한시름 놓겠구먼.' }),
   Q('m4', '해오름 나루로', 'chief_beomgol', 6, 'm3', [],
     { xp: 300, gold: 100, items: [['pot_hp2', 3]] },
     { offer: '동쪽 해오름 나루의 선주 해랑이 사람을 찾는다는구먼. 동쪽 길로 다리를 건너 쭉 가면 나루일세. 내 이름을 대게.', progress: '동쪽 길로 다리를 건너 계속 가게.', done: '범골 촌장님이 보내셨다고? 마침 잘 왔소!' }, 'chief_naru'),
-  Q('m5', '도깨비 터', 'chief_naru', 7, 'm4', [{ type: 'kill', target: 'dokkaebi', n: 10 }],
+  Q('m5', '도깨비 터', 'chief_naru', 7, 'm4', [{ type: 'steal', prop: 'sack', pts: [[178, -66], [205, -58], [222, -88], [196, -108]], foe: 'dokkaebi', label: '빼앗긴 봇짐 되찾기', n: 4 },
+    { type: 'kill', target: 'dokkaebi', n: 4 }],
     { xp: 1100, gold: 220, items: [['stone_w', 1]] },
-    { offer: '나루 북서쪽 대나무 숲에 도깨비들이 터를 잡았소. 짐꾼들이 털리는 일이 잦으니 좀 쫓아 주시오.', progress: '나루 북쪽 길을 따라 대나무 숲으로 가시오.', done: '속이 다 시원하오! 이 영석은 무기 강화에 쓰시오.' }),
+    { offer: '나루 북서쪽 대나무 숲에 도깨비들이 터를 잡고 짐꾼들의 봇짐을 털어 갔소. 숲 여기저기에 쌓아 두었다 하니 네 개만 되찾아 주시오. 집어 드는 순간 놈들이 알아챌 거요.', progress: '봇짐을 챙기는 동안 맞으면 놓치오. 둘레를 먼저 살피시오.', done: '짐이 돌아왔구려! 이 영석은 무기 강화에 쓰시오.' }),
   Q('m6', '두억시니', 'chief_naru', 9, 'm5', [{ type: 'kill', target: 'dokkaebi_boss', n: 1 }],
     { xp: 2400, gold: 500, items: [['stone_w', 2], ['stone_a', 2]] },
     { offer: '도깨비들의 우두머리 두억시니가 대나무 숲 깊은 곳에 있소. 혼자는 벅찰 테니 동료를 구해 가시오.', progress: '두억시니가 뛰어오르면 바닥의 붉은 원 밖으로 피하시오.', done: '두억시니를 잡다니! 나루의 은인이오.' }),
-  Q('m7', '장승 고개의 저주', 'chief_beomgol', 8, 'm4', [{ type: 'kill', target: 'jangseung', n: 10 }],
+  Q('m7', '장승 고개의 저주', 'chief_beomgol', 8, 'm4', [{ type: 'riddle', pts: [[-62, -10], [-88, -48], [-52, -84]], foe: ['jangseung', 1], label: '장승의 수수께끼 풀기', n: 3 },
+    { type: 'kill', target: 'jangseung', n: 4 }],
     { xp: 1500, gold: 260, items: [['a_acc_2', 1]] },
-    { offer: '북쪽 고개의 장승들이 검은 기운에 씌어 움직인다네. 호랑이언덕에서 내려오는 기운 탓이야. 고개를 좀 정리해 주게.', progress: '북쪽 길을 따라가면 장승 고개일세.', done: '고맙네. 언덕의 기운이 날로 짙어져 걱정이구먼.' }),
-  Q('m8', '구름재 산채로', 'chief_naru', 10, 'm6', [],
+    { offer: '북쪽 고개의 장승들이 검은 기운에 씌어 움직인다네. 아직 정신이 남은 장승 셋이 길 가는 사람에게 수수께끼를 낸다더군. 답을 맞히면 제정신을 찾는다니, 한번 가 보게.', progress: '틀리면 성을 내니 잘 생각하고 답하게. 북쪽 길을 따라가면 장승 고개일세.', done: '고맙네. 언덕의 기운이 날로 짙어져 걱정이구먼.' }),
+  Q('m8', '구름재 산채로', 'chief_naru', 10, 'm6', [{ type: 'escort', who: { name: '짐꾼 덕구', look: 'merchant' }, path: [[-200, 50], [-245, -50], [-286, -124]], foes: [[0.3, 'wolf', 2], [0.68, 'wolf', 3]], label: '덕구와 함께 산길 오르기', n: 1 }],
     { xp: 600, gold: 200, items: [['pot_hp2', 5]] },
-    { offer: '북서쪽 산중에 구름재 산채가 있소. 그곳 두령 장백이 호랑이언덕의 변고를 쫓고 있다 하오. 범골에서 서쪽 길을 따라 숲을 지나 올라가시오.', progress: '범골 서쪽 길 → 늑대 숲 → 산길 순으로 가시오.', done: '나루에서 여기까지 왔다고? 쓸 만한 자로군.' }, 'chief_sanchae'),
-  Q('m9', '여우고개', 'chief_sanchae', 11, 'm8', [{ type: 'kill', target: 'fox', n: 10 }],
+    { offer: '북서쪽 산중에 구름재 산채가 있소. 그곳 두령 장백이 호랑이언덕의 변고를 쫓고 있다 하오. 마침 산채로 쌀을 지고 가는 짐꾼 덕구가 늑대 숲에서 발이 묶였다니, 함께 올라가 주시오.', progress: '범골 서쪽 길을 따라가면 늑대 숲 한가운데에 덕구가 있소. 곁에서 멀어지면 덕구가 멈춰 서오.', done: '덕구를 데려온 게 너냐? 나루에서 여기까지, 쓸 만한 자로군.' }, 'chief_sanchae'),
+  Q('m9', '여우고개', 'chief_sanchae', 11, 'm8', [{ type: 'tail', who: { name: '수상한 나그네', look: 'villager_f' }, path: [[-291, -212], [-262, -236], [-240, -255], [-222, -266]], label: '나그네의 뒤 밟기', n: 1 },
+    { type: 'slay', m: 'fox', name: '둔갑한', elite: 'swift', at: [-214, -272], n: 1 }, { type: 'kill', target: 'fox', n: 4 }],
     { xp: 3000, gold: 420, items: [['stone_a', 2]] },
-    { offer: '산채 북동쪽 단풍 고개에 불여우가 들끓는다. 멀리서 여우불을 쏘니 붙어서 싸워라.', progress: '산채 아래 단풍 든 고개가 여우고개다.', done: '좋다. 실력이 진짜로군.' }),
+    { offer: '산채에 드나드는 나그네가 하나 있는데, 그림자에 꼬리가 비친다는 말이 돈다. 산채 북쪽 길목에서 기다렸다가 몰래 뒤를 밟아라. 놈이 돌아볼 때는 꼼짝도 하지 마라.', progress: '너무 붙으면 들키고, 너무 떨어지면 놓친다. 돌아보려 하면 멈춰 서라.', done: '역시 여우였군. 실력이 진짜구나.' }),
   Q('m10', '천년 구미호', 'chief_sanchae', 13, 'm9', [{ type: 'kill', target: 'gumiho', n: 1 }],
     { xp: 6500, gold: 1200, items: [['stone_w', 3], ['stone_a', 3]] },
     { offer: '여우고개 깊은 곳에 꼬리 아홉 달린 구미호가 산다. 흑호의 기운을 받아 미쳐 날뛰고 있지. 놈을 쓰러뜨려라.', progress: '여우불이 부채꼴로 날아온다. 사이로 파고들어라.', done: '구미호를 잡았다고! 산채가 술렁이겠군.' }),
-  Q('m11', '이무기 늪', 'chief_naru', 13, 'm8', [{ type: 'kill', target: 'imugi', n: 10 }],
+  Q('m11', '이무기 늪', 'chief_naru', 13, 'm8', [{ type: 'track', prop: 'beacon', pts: [[232, -104], [238, -138], [250, -172], [258, -205], [262, -238]], sec: 26, label: '늪길에 등불 밝히기',
+      say: ['첫 등불이 켜졌다. 불이 꺼지기 전에 북쪽 등대로!', '둘째 등불. 물가를 따라 더 깊이.', '셋째 등불. 이무기들이 불빛을 싫어한다.', '넷째 등불. 하나 남았다!', '늪길이 끝까지 환해졌다.'], n: 5 },
+    { type: 'kill', target: 'imugi', n: 5 }],
     { xp: 3800, gold: 480, items: [['pot_hp3', 3]] },
-    { offer: '도깨비 터 북쪽 늪에 이무기가 늘었소. 용이 못 된 한으로 사람을 해치니 줄여 주시오.', progress: '대나무 숲에서 북쪽 길로 가면 늪이오.', done: '고생했소. 늪길이 한결 안전해졌소.' }),
-  Q('m12', '옛 성터의 병사들', 'chief_sanchae', 15, 'm10', [{ type: 'kill', target: 'statue', n: 12 }],
+    { offer: '도깨비 터 북쪽 늪에 이무기가 늘어 밤길을 다닐 수가 없소. 늪길의 등대 다섯에 불을 밝혀 주시오. 기름이 적어 하나가 꺼지기 전에 다음 것을 켜야 하오.', progress: '등대는 도깨비 터 북쪽 길에서 시작해 늪 안쪽으로 이어지오. 스물여섯 셀 동안 다음 등대에 닿으시오.', done: '나루에서도 불빛이 보이더이다. 늪길이 한결 안전해졌소.' }),
+  Q('m12', '옛 성터의 병사들', 'chief_sanchae', 15, 'm10', [{ type: 'defend', at: [168, -312], who: { name: '서생 윤필', look: 'trader' }, sec: 70, foes: [['statue', 1], ['statue', 2]], label: '비문을 베끼는 서생 지키기', n: 1 },
+    { type: 'kill', target: 'statue', n: 5 }],
     { xp: 5500, gold: 700, items: [['stone_w', 2]] },
-    { offer: '언덕 동쪽 옛 성터의 석상들이 깨어났다. 느리지만 한 방이 무겁다. 창끝을 조심해라.', progress: '늪에서 서쪽 길, 혹은 언덕 동쪽 기슭으로 가라.', done: '성터가 조용해졌군. 이제 남은 건 언덕뿐이다.' }),
-  Q('m13', '호랑이언덕의 그림자', 'chief_sanchae', 17, 'm12', [{ type: 'kill', target: 'shadowtiger', n: 12 }],
+    { offer: '언덕 동쪽 옛 성터의 석상들이 깨어났다. 그런데 서생 하나가 그 난리 통에 비문을 베끼겠다고 들어갔다지 뭐냐. 비문에 흑호의 내력이 적혀 있다니, 다 베낄 때까지 지켜 줘라.', progress: '서생은 성터 남동쪽 어귀에 있다. 석상은 느리지만 한 방이 무겁다.', done: '비문은 잘 받았다. "산군이 물들면 언덕이 운다"…. 이제 남은 건 언덕뿐이다.' }),
+  Q('m13', '호랑이언덕의 그림자', 'chief_sanchae', 17, 'm12', [{ type: 'track', prop: 'beacon', pts: [[-46, -196], [-96, -262], [-34, -338]], sec: 40, label: '언덕 둘레에 봉화 올리기',
+      say: ['첫 봉화가 올랐다. 산채에서 북을 울린다. 서쪽 기슭으로!', '둘째 봉화. 북쪽 기슭 하나가 남았다.', '세 봉화가 언덕을 에워쌌다. 먹범들이 불빛을 피해 흩어진다.'], n: 3 },
+    { type: 'kill', target: 'shadowtiger', n: 6 }],
     { xp: 8000, gold: 1000, items: [['stone_w', 3], ['stone_a', 3]] },
-    { offer: '호랑이언덕 기슭을 먹범들이 지키고 있다. 흑호의 그림자에서 태어난 놈들이지. 길을 열어라.', progress: '언덕 기슭 사방에 먹범 무리가 있다.', done: '길이 열렸다. 정상에 흑호가 있다.' }),
+    { offer: '호랑이언덕 기슭을 먹범들이 지키고 있다. 흑호의 그림자에서 태어난 놈들이라 불빛을 꺼린다. 기슭 세 곳에 봉화를 올려라. 하나가 사그라들기 전에 다음 것을 올려야 한다.', progress: '남서쪽 기슭에서 시작해 서쪽, 북쪽으로 돌아라. 싸우느라 멈추면 불이 꺼진다.', done: '길이 열렸다. 정상에 흑호가 있다.' }),
   Q('m14', '흑호', 'chief_sanchae', 19, 'm13', [{ type: 'kill', target: 'heukho', n: 1 }],
     { xp: 20000, gold: 5000, items: [['a_acc_5', 1], ['food_feast', 3]] },
     { offer: '본디 이 땅을 지키던 산군이 검은 기운에 물들어 흑호가 되었다. 정상의 산신각 앞에서 놈을 쓰러뜨리고 언덕을 되찾아라. 반드시 동료와 함께 가라.', progress: '포효할 때는 멀리 물러나고, 돌진은 옆으로 피해라.', done: '해냈구나…! 이제 호랑이언덕에 다시 해가 들겠지. 네 이름은 이 땅에 오래 남을 것이다.' }),
 
-  Q('m15', '언덕 너머', 'chief_sanchae', 20, 'm14', [{ type: 'kill', target: 'yacha', n: 12 }],
+  Q('m15', '언덕 너머', 'chief_sanchae', 20, 'm14', [{ type: 'escort', who: { name: '무녀 연화', look: 'shaman' }, path: [[-172, -320], [-155, -345], [-100, -390], [-92, -394]], foes: [[0.28, 'yacha', 1], [0.62, 'yacha', 2]], label: '연화를 저승 어귀까지 데려가기', n: 1 },
+    { type: 'kill', target: 'yacha', n: 5 }],
     { xp: 16000, gold: 1800, items: [['stone_w', 4]] },
-    { offer: '흑호가 쓰러졌는데도 검은 기운이 가시지 않는다. 언덕 북쪽 너머, 저승 어귀에서 야차들이 넘어오고 있다. 흑호를 물들인 것도 그 너머의 무엇이겠지. 가서 살펴 다오.', progress: '여우고개나 옛 성터에서 북쪽 길로 가면 저승 어귀다. 야차는 한 번 휘두르고 바로 내려찍는다.', done: '야차가 문지기였다고? 그럼 문 안쪽에 누가 있다는 말이군.' }),
-  Q('m16', '올려다볼수록 커지는 것', 'chief_sanchae', 22, 'm15', [{ type: 'kill', target: 'geuseundae', n: 14 }],
+    { offer: '흑호가 쓰러졌는데도 검은 기운이 가시지 않는다. 언덕 북쪽 너머, 저승 어귀에서 야차들이 넘어오고 있다. 무녀 연화가 그곳에 금줄을 치겠다고 먼저 떠났다. 곁을 지켜 다오.', progress: '연화는 여우고개 북동쪽 길에서 기다린다. 야차는 한 번 휘두르고 바로 내려찍는다.', done: '야차가 문지기였다고? 그럼 문 안쪽에 누가 있다는 말이군.' }),
+  Q('m16', '올려다볼수록 커지는 것', 'chief_sanchae', 22, 'm15', [{ type: 'defend', at: [44, -398], who: { name: '혼불 등롱', prop: 'lantern' }, sec: 75, foes: [['geuseundae', 1], ['geuseundae', 2]], label: '혼불 등롱 지키기', n: 1 },
+    { type: 'kill', target: 'geuseundae', n: 6 }],
     { xp: 22000, gold: 2200, items: [['stone_a', 4]] },
-    { offer: '어둠 속에서 올려다볼수록 커지는 귀신, 그슨대다. 발밑이 붉어지면 멈추지 말고 계속 움직여라. 놈은 네가 선 자리만 노린다.', progress: '그슨대는 저승 어귀 동쪽에 있다.', done: '겁먹지 않고 똑바로 보았구나. 잘했다.' }),
-  Q('m17', '해를 물려던 개', 'chief_sanchae', 24, 'm16', [{ type: 'kill', target: 'bulgae', n: 14 }, { type: 'elite', n: 3 }],
+    { offer: '어둠 속에서 올려다볼수록 커지는 귀신, 그슨대다. 놈들은 빛을 못 견딘다. 저승 어귀 동쪽에 연화가 걸어 둔 혼불 등롱이 있다. 불이 다 자랄 때까지 지켜라.', progress: '발밑이 붉어지면 멈추지 말고 계속 움직여라. 놈은 네가 선 자리만 노린다.', done: '겁먹지 않고 똑바로 보았구나. 잘했다.' }),
+  Q('m17', '해를 물려던 개', 'chief_sanchae', 24, 'm16', [{ type: 'track', prop: 'ember', pts: [[60, -392], [24, -398], [-14, -404], [-46, -428]], label: '타다 남은 불씨 쫓기',
+      say: ['땅이 아직 뜨겁다. 불씨가 서쪽으로 떨어져 있다.', '이빨 자국이 난 해 조각. 삼키지는 못했다.', '불개 여럿이 한 놈을 따라간 자국이다.', '숨소리가 들린다. 바닷가 쪽이다!'], n: 4 },
+    { type: 'slay', m: 'bulgae', name: '해를 문', elite: 'fierce', at: [-58, -446], n: 1 }, { type: 'elite', n: 2 }],
     { xp: 30000, gold: 2800, items: [['stone_w', 5], ['stone_a', 5]] },
-    { offer: '불개가 하늘의 해를 물어 오라는 명을 받았다더군. 명을 내린 놈이 곧 우리가 찾는 놈이다. 불개 떼를 흩고, 앞을 막는 센 놈들도 치워라.', progress: '이름 앞에 별난 머리글이 붙은 놈이 정예다.', done: '강철이…. 용이 되지 못해 온 땅을 말려 버린다는 그놈이었나.' }),
+    { offer: '불개가 하늘의 해를 물어 오라는 명을 받았다더군. 명을 내린 놈이 곧 우리가 찾는 놈이다. 놈들이 흘린 불씨를 따라가 해를 문 놈을 찾아라. 앞을 막는 센 놈들도 치워라.', progress: '불씨는 저승 어귀 동쪽 끝에서 시작된다. 이름 앞에 별난 머리글이 붙은 놈이 정예다.', done: '강철이…. 용이 되지 못해 온 땅을 말려 버린다는 그놈이었나.' }),
   Q('m18', '강철이', 'chief_sanchae', 26, 'm17', [{ type: 'kill', target: 'gangcheori', n: 1 }],
     { xp: 60000, gold: 9000, items: [['a_acc_6', 1], ['food_feast', 5]] },
     { offer: '강철이가 지나간 가을은 봄과 같다는 말이 있다. 거둘 것이 하나도 남지 않으니까. 저승 어귀 끝, 바닷가에 놈이 똬리를 틀고 있다. 이 땅의 마지막 싸움이 될 게다.', progress: '포효하면 놈의 발치로 파고들어라. 거기만 안전하다.', done: '비가 온다…! 네가 이 땅에 비를 돌려주었다.' }),
@@ -119,12 +150,103 @@ export const QUESTS = [
   Q('l10', '어디선가 소란이', 'chief_naru', 7, null, [{ type: 'event', n: 2 }],
     { xp: 1200, gold: 400, items: [['stone_w', 1], ['stone_a', 1]] },
     { offer: '사냥터 여기저기서 돌발 사건이 벌어진다 하오. 화면에 알림이 뜨면 노란 표시로 달려가 거들어 주시오. 두 번이면 되오.', progress: '사건은 사람이 있는 사냥터 근처에서 벌어진다오.', done: '고맙소. 혼자보다 여럿이 거들면 더 쉽다오.' }),
+
+  // 던전
+  Q('d1', '절터의 종소리', 'shaman_beomgol', 12, null, [{ type: 'dungeon', id: 'temple', n: 1 }],
+    { xp: 3600, gold: 700, items: [['stone_w', 2], ['stone_a', 2]] },
+    { offer: '안개 바다 쪽에서 밤마다 종소리가 들려요. 오래전에 가라앉은 절터에서 나는 소리예요. 누가 종을 치는지 보고 와 주시겠어요?', progress: '메뉴의 던전에서 「잊힌 절터」로 들어갈 수 있어요. 혼자서도, 넷이서도 갈 수 있답니다.', done: '돌부처가 혼자 종을 지키고 있었군요…. 이제 편히 쉬겠네요.' }),
+  Q('d2', '용왕이 떠난 자리', 'chief_naru', 18, 'd1', [{ type: 'dungeon', id: 'palace', n: 1 }],
+    { xp: 9000, gold: 1500, items: [['stone_w', 3], ['stone_a', 3], ['jade', 3]] },
+    { offer: '그물에 용궁 기왓장이 걸려 올라오오. 바다 밑 궁궐이 가라앉고 있다는 말이지. 새우 병졸들이 어선까지 덮치니, 안에 무슨 일이 있는지 봐 주시오.', progress: '물이 차오르면 빛나는 물방울 안으로 들어가시오. 메뉴의 던전에서 갈 수 있소.', done: '자라 장수가 주인을 기다리고 있었다…. 딱한 노릇이오.' }),
+  Q('d3', '쇠를 먹는 짐승', 'smith_sanchae', 25, 'd2', [{ type: 'dungeon', id: 'forge', n: 1 }],
+    { xp: 24000, gold: 3500, items: [['stone_w', 5], ['stone_a', 5]] },
+    { offer: '밤새 모루가 사라졌어. 이빨 자국을 남기고 말이야! 저승 대장간에 쇠를 먹는 짐승이 산다더니 그놈이 여기까지 온 거야. 가서 혼쭐을 내 줘.', progress: '놈이 쇠말뚝을 먹기 전에 불씨로 달궈 둬. 뜨거운 쇠는 못 삼킨다고. 메뉴의 던전에서 갈 수 있어.', done: '모루 조각을 찾아왔구나! 이걸로 다시 벼리면 돼.' }),
+  Q('d4', '어려운 길', 'chief_sanchae', 28, 'd3', [{ type: 'dungeon', hard: 1, n: 3 }],
+    { xp: 40000, gold: 9000, items: [['essence', 120], ['stone_w', 6], ['stone_a', 6]] },
+    { offer: '세 곳을 다 돌아보았다지? 그곳들은 달이 차면 훨씬 사나워진다. 어려운 던전을 세 번 깨고 오면 네 솜씨를 인정하지.', progress: '메뉴의 던전에서 어려움을 고르면 된다. 같은 곳을 되풀이해도 된다.', done: '이제 너보다 던전을 잘 아는 자는 없겠군.' }),
+
+  // 마을 사람들의 부탁
+  Q('l11', '식기 전에', 'tavern_beomgol', 3, null, [{ type: 'courier', to: 'fisher_lake', at: [-22, 202], sec: 60, frail: 3, foe: ['imp', 2], label: '강 영감에게 국밥 나르기', n: 1 }],
+    { xp: 260, gold: 90, items: [['food_fish', 2]] },
+    { offer: '달못의 강 영감이 새벽부터 굶고 있대요. 이 국밥 좀 갖다줄래요? 식으면 맛이 없으니 예순 셀 동안에요. 아, 한 손이 묶이니 무기는 못 써요!', progress: '가게 앞의 짐을 들고 달못까지 뛰어요. 도깨비가 덤비면 싸우지 말고 구르면서 피해요.', done: '허허, 아직 김이 나는구먼! 살 것 같네.' }, 'fisher_lake'),
+
+  // 날마다 다시 받을 수 있는 부탁(rep). 몬스터는 받는 사람의 레벨에 맞춘다
+  Q('r1', '급한 전갈', 'tavern_sanchae', 9, null, [{ type: 'courier', to: 'tavern_beomgol', at: [-312, -160], sec: 150, frail: 4, foe: ['wolf', 2], label: '범골 주모에게 술독 나르기', n: 1 }],
+    { items: [['pot_hp2', 3]] },
+    { offer: '범골 주모한테 줄 술독이 있는데, 짐꾼이 다리를 삐었지 뭐야. 산길로 달려가 줘. 깨뜨리면 처음부터야!', progress: '산채 어귀의 짐을 들고 서쪽 길로 내려가. 네 번 맞으면 술독이 깨져.', done: '아유, 하나도 안 깨졌네! 고마워요.' }, 'tavern_beomgol', 0.055),
+  Q('r2', '숯가마 지키기', 'trader_sanchae', 10, null, [{ type: 'defend', at: [-262, -118], who: { name: '숯가마', prop: 'kiln' }, sec: 65, foes: [['wolf', 2], ['jangseung', 1]], label: '숯가마 지키기', n: 1 }],
+    { items: [['iron_ingot', 2]] },
+    { offer: '숯은 불을 붙이고 나면 자리를 뜰 수가 없소. 그런데 요즘 짐승들이 연기만 보면 달려든다오. 한 가마 구울 동안만 봐 주시오.', progress: '산채 동쪽 비탈에 가마가 있소. 징을 치면 불을 넣겠소.', done: '잘 구워졌소. 두드리면 쇳소리가 나는구려.' }, null, 0.05),
+  Q('r3', '소금 장수의 길', 'trader_naru', 12, null, [{ type: 'escort', who: { name: '소금 장수', look: 'trader' }, path: [[330, 98], [250, 125], [176, 160]], foes: [[0.25, 'dokkaebi', 2], [0.55, 'imp', 3], [0.82, 'dokkaebi', 2]], label: '소금 장수를 다리까지 데려가기', n: 1 }],
+    { items: [['pot_hp2', 3]] },
+    { offer: '소금 장수가 도깨비한테 두 번이나 털렸다네. 강 건너는 데까지만 같이 걸어 주게.', progress: '나루 서쪽 어귀에서 기다리고 있네. 앞서 달리지 말고 나란히 걷게.', done: '무사히 건넜다고? 덕분에 범골 김장은 걱정 없겠구먼.' }, null, 0.055),
+  Q('r4', '젓갈 항아리', 'tavern_naru', 14, null, [{ type: 'steal', prop: 'sack', pts: [[238, -186], [268, -206], [280, -238], [240, -246]], foe: 'imugi', label: '떠내려간 젓갈 항아리 찾기', n: 4 }],
+    { items: [['food_fish', 3]] },
+    { offer: '배가 뒤집혀서 젓갈 항아리가 늪까지 떠내려갔지 뭐예요. 이무기들이 냄새를 맡기 전에 네 개만 건져다 줘요.', progress: '늪 한가운데예요. 건지는 동안 맞으면 놓치니까 둘레를 먼저 살펴요.', done: '하나도 안 샜네! 삼 년 묵은 거라고요, 이게.' }, null, 0.05),
+  Q('r5', '달아난 산삼 동자', 'merchant_sanchae', 15, null, [{ type: 'track', prop: 'sprout', pts: [[-322, -222], [-346, -204], [-354, -176], [-342, -146], [-318, -126], [-280, -122]], sec: 9, label: '산삼 동자 뒤쫓기',
+      say: ['까르르! 땅속으로 쏙 들어가 서쪽에서 솟았다.', '흙이 들썩인다. 남쪽이다!', '빨간 열매가 비탈 아래로 굴러간다.', '숨이 찼는지 느려졌다. 거의 잡았다.', '산채 어귀 쪽이다. 마지막이다!', '잡았다! 붉은 실을 묶어 주었다.'], n: 6 }],
+    { items: [['insam', 3]] },
+    { offer: '백 년 묵은 산삼은 아이 모습으로 돌아다닌다네. 붉은 실만 묶어 두면 달아나지 못하지. 발이 빠르니 숨 돌릴 틈도 주지 말게.', progress: '산채 북쪽 바위 밭에서 봤다네. 놓치면 처음 자리로 돌아가 버려.', done: '허허, 진짜 잡았구먼! 잔뿌리 몇 개는 자네 몫일세.' }, null, 0.05),
+  Q('r6', '산신각 가는 길', 'shaman_beomgol', 17, null, [{ type: 'track', prop: 'beacon', pts: [[-62, -40], [-45, -110], [-20, -165], [-5, -205], [0, -230]], sec: 24, label: '산신각 길에 등불 밝히기',
+      say: ['첫 등불. 북쪽 길로 달리세요.', '둘째 등불. 언덕이 가팔라져요.', '셋째 등불. 먹범을 조심하세요.', '넷째 등불. 산신각이 보여요!', '산길이 환해졌어요.'], n: 5 }],
+    { items: [['essence', 12]] },
+    { offer: '산신각에 올라가는 길에 등불을 밝혀 주세요. 바람이 세서 금방 꺼지니, 고개에서 꼭대기까지 쉬지 않고 이어야 해요.', progress: '장승 고개에서 시작해 언덕 꼭대기까지예요. 싸우느라 멈추면 불이 꺼져요.', done: '산군께서 웃으셨어요. 정말이에요.' }, null, 0.055),
+  Q('r7', '도깨비 봇짐장수', 'chief_naru', 19, null, [{ type: 'tail', who: { name: '봇짐장수', look: 'merchant' }, path: [[178, 158], [214, 142], [250, 125], [292, 110]], label: '봇짐장수의 뒤 밟기', n: 1 },
+      { type: 'slay', m: 'dokkaebi', name: '봇짐 진', elite: 'fierce', at: [300, 122], n: 1 }],
+    { items: [['stone_a', 1]] },
+    { offer: '아침이면 가랑잎으로 바뀌는 엽전을 쓰는 봇짐장수가 있소. 도깨비가 틀림없지. 다리목에서 기다렸다가 어디로 가는지 밟아 보시오.', progress: '돌아보려 하면 멈춰 서시오. 셋 셀 동안만 참으면 되오.', done: '가랑잎이 한 자루나 나왔다고? 내 엽전도 거기 있었겠군….' }, null, 0.06),
+  Q('r8', '봉화대 지키기', 'chief_sanchae', 20, null, [{ type: 'defend', at: [-28, -150], who: { name: '봉화대', prop: 'beacon' }, sec: 80, foes: [['shadowtiger', 1], ['shadowtiger', 2]], label: '봉화대 지키기', n: 1 }],
+    { items: [['stone_w', 1]] },
+    { offer: '언덕 남쪽 봉화대에 불을 올리면 먹범들이 끄러 온다. 산채 아이들이 물을 길어 올 동안만 버텨라.', progress: '봉화대 옆의 징을 치면 불이 오른다. 봉화대가 무너지면 처음부터다.', done: '봉화가 산채에서도 똑똑히 보였다.' }, null, 0.055),
+  Q('r9', '길 잃은 넋', 'shaman_beomgol', 23, null, [{ type: 'escort', who: { name: '길 잃은 넋', look: 'villager_f', ghost: 1 }, path: [[-92, -394], [-155, -345], [-176, -314]], foes: [[0.2, 'yacha', 2], [0.5, 'bulgae', 2], [0.8, 'geuseundae', 2]], label: '넋을 저승 어귀 밖으로 데려가기', n: 1 }],
+    { items: [['essence', 18]] },
+    { offer: '아직 갈 때가 아닌 넋이 저승 어귀에서 헤매고 있어요. 여우고개 쪽 길로 데리고 나와 주세요. 야차들이 붙잡으려 들 거예요.', progress: '저승 어귀 서쪽 들머리에 있어요. 멀어지면 무서워서 멈춰 선답니다.', done: '조금 전에 범골의 아이가 눈을 떴대요. 고마워요.' }, null, 0.065),
+  Q('r10', '저승의 장부', 'smith_sanchae', 25, null, [{ type: 'steal', prop: 'scroll', pts: [[-84, -402], [-58, -426], [-18, -434], [16, -408], [-32, -402]], foe: 'yacha', label: '흩어진 장부 줍기', n: 5 }],
+    { items: [['stone_w', 1], ['stone_a', 1]] },
+    { offer: '저승사자가 장부를 흘리고 갔대. 거기 내 이름이 있으면 곤란하잖아? 야차들이 줍기 전에 다섯 장만 가져와 줘.', progress: '저승 어귀 여기저기에 흩어져 있어. 집어 들면 야차가 알아챈다고.', done: '휴, 내 이름은 없네. …네 이름은 있던데? 농담이야.' }, null, 0.065),
 ];
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
+// 되풀이 부탁의 보상은 레벨에 따라 자란다. 더 오를 레벨이 없으면 엽전으로 갈음한다
+export function questReward(q, lv) {
+  if (!q.rep) return q.reward;
+  const top = lv >= MAX_LEVEL;
+  return { ...q.reward, xp: top ? 0 : Math.round(xpToNext(lv) * q.rep / 10) * 10, gold: Math.round((60 + lv * 22) * (top ? 2 : 1)) };
+}
+// 들판에 현장이 차려지는 목표
+export const SCENE_TYPES = new Set(['track', 'slay', 'escort', 'tail', 'riddle', 'steal', 'courier', 'defend']);
+// 임무의 몬스터 레벨: 되풀이 부탁은 받는 사람을 따라 오른다
+export const sceneLevel = (q, lv) => (q.rep ? Math.max(q.lv, Math.min(lv, MAX_LEVEL)) : q.lv);
+// 지금 할 목표(처음으로 못 끝낸 것)의 차례. 다 했으면 -1
+export function currentObj(q, prog) { return q.obj.findIndex((o, i) => o.type !== 'collect' && (prog[i] || 0) < o.n); }
+export const slayName = (o) => `${o.name} ${MONSTERS[o.m].name}`;
+
+// 장승이 내는 수수께끼: [글, 답, 틀린 답 둘]
+export const RIDDLES = [
+  ['올려다볼수록 커지고 내려다보면 사라지는 것은?', '그슨대', '제 그림자', '굴뚝 연기'],
+  ['낮에도 서 있고 밤에도 서 있는데 다리 아프단 말을 않는 것은?', '장승', '두루미', '문지기'],
+  ['깎으면 깎을수록 커지는 것은?', '구멍', '연필', '손톱'],
+  ['바닷물에서 태어났는데 물에 들어가면 사라지는 것은?', '소금', '진주', '미역'],
+  ['먹어도 먹어도 배부르지 않고, 물을 마시면 죽는 것은?', '불', '도깨비', '항아리'],
+  ['머리 풀고 하늘로 올라가는 것은?', '연기', '구미호', '버드나무'],
+  ['내 것인데 남이 더 많이 쓰는 것은?', '이름', '지갑', '신발'],
+  ['다리가 넷이어도 걷지 못하는 것은?', '밥상', '거북', '돌다리'],
+  ['앞으로 가도 뒤로 가도 늘 나를 따라오는데 어둠은 무서워하는 것은?', '그림자', '강아지', '바람'],
+  ['들어갈 때는 가볍고 나올 때는 무거운 것은?', '두레박', '문고리', '짚신'],
+  ['등에 집을 지고 다니는데 이사는 가지 않는 것은?', '달팽이', '봇짐장수', '제비'],
+  ['위로 먹고 옆으로 내놓으며 빙글빙글 도는 것은?', '맷돌', '물레', '팽이'],
+  ['산에서는 푸르고 집에서는 하얗고 불에 들면 붉은 것은?', '장작', '호랑이', '고사리'],
+  ['해가 뜨면 나가고 해가 지면 돌아오는데 발이 없는 것은?', '햇빛', '나무꾼', '닭'],
+];
+
 // 목표 설명 문구
 export function objectiveLabel(o) {
+  if (o.label) return o.label;
   switch (o.type) {
+    case 'slay': return `${slayName(o)} 처치`;
+    case 'courier': return `${NPC_BY_ID[o.to].name}에게 짐 나르기`;
+    case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
+    case 'errand': return '되풀이 부탁 들어주기';
     case 'kill': return `${MONSTERS[o.target].name} 처치`;
     case 'gather': return o.kind === 'herb' ? '약초 캐기' : o.kind === 'ore' ? '광석 캐기' : o.kind === 'wood' ? '나무 베기' : '채집하기';
     case 'fish': return '물고기 낚기';

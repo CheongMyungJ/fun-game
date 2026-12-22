@@ -3,11 +3,12 @@ import { josa } from '@shared/josa.js';
 import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, TOWN_BY_ID, LAKE, DECKS, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
-import { QUEST_BY_ID } from '@shared/quests.js';
+import { QUESTS, QUEST_BY_ID, slayName } from '@shared/quests.js';
+import { dayKey } from '@shared/daily.js';
 import { INTERACT_RANGE } from '@shared/constants.js';
 import { dailyQuests } from '@shared/daily.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
-import { state, events, countItem } from './state.js';
+import { state, events, countItem, serverNow } from './state.js';
 import { openPanel, closePanels } from './ui/panels.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
 
@@ -61,8 +62,36 @@ export function eventGoal(id) {
   return e ? { type: 'event', id: e.id, x: e.x, z: e.z, r: 5, label: FIELD_EVENTS[e.k].name, area: '' } : null;
 }
 
-function objectiveGoal(o) {
+// 임무 현장이 있는 곳. n: 진행한 수, id: 임무
+function sceneGoal(o, n, id) {
+  const live = state.scenes.get(id), at = (p, r, more) => ({ type: 'point', x: p[0], z: p[1], r, label: o.label || '', area: '', ...more });
   switch (o.type) {
+    // 자취는 근처까지만 데려다준다. 찾는 것은 눈으로
+    case 'track': return at(o.pts[Math.min(n, o.pts.length - 1)], o.sec ? 2 : 8, { label: o.sec ? '다음 불 피울 곳' : '자취가 있는 근처' });
+    case 'slay': return at(o.at, 11, { type: 'hunt', boss: true, label: slayName(o) });
+    case 'escort': return at(live ? [live.x, live.z] : o.path[0], 3.4, { label: o.who.name });
+    case 'tail': return at(live ? [live.x, live.z] : o.path[0], 15, { label: o.who.name });
+    case 'riddle': return at(o.pts[Math.min(n, o.pts.length - 1)], 2.2, { label: '말하는 장승' });
+    case 'steal': {
+      const seen = game && [...game.ents.map.values()].filter((e) => e.kind === 'o' && e.usable && e.mid === o.prop);
+      const p = seen?.length ? nearest(seen) : nearest(o.pts.slice(n).map(([x, z]) => ({ x, z })));
+      return p && at([p.x, p.z], 1.9);
+    }
+    case 'courier': return state.carry ? npcGoal(o.to) : at(live ? [live.x, live.z] : o.at, 1.8, { label: '나를 짐' });
+    case 'defend': return at([o.at[0] + 2.6, o.at[1] + 1.2], 1.8, { label: o.who.name });
+    default: return null;
+  }
+}
+let game = null;
+
+function objectiveGoal(o, n = 0, id = '') {
+  switch (o.type) {
+    case 'dungeon': return { type: 'panel', panel: 'dungeon', label: '던전', area: '' };
+    case 'errand': {
+      const day = dayKey(serverNow()), q = nearest(QUESTS.filter((x) => x.rep && x.lv <= state.me.lv && !(x.id in (state.quests.active || {})) && state.quests.rep?.[x.id] !== day).map((x) => NPC_BY_ID[x.giver]));
+      return q && npcGoal(q.id);
+    }
+    case 'track': case 'slay': case 'escort': case 'tail': case 'riddle': case 'steal': case 'courier': case 'defend': return sceneGoal(o, n, id);
     case 'chest': return nodeGoal('chest');
     case 'event': return eventGoal();
     case 'trial': return roleGoal('trial');
@@ -95,8 +124,8 @@ export function questGoal(id) {
   if (!q || !state.me) return null;
   const prog = state.quests.active?.[id];
   if (!prog) return npcGoal(q.giver);
-  const o = q.obj.find((x, i) => (x.type === 'collect' ? countItem(x.item) : prog[i] || 0) < x.n);
-  return o ? objectiveGoal(o) : npcGoal(q.turnIn);
+  const i = q.obj.findIndex((x, k) => (x.type === 'collect' ? countItem(x.item) : prog[k] || 0) < x.n);
+  return i >= 0 ? objectiveGoal(q.obj[i], prog[i] || 0, id) : npcGoal(q.turnIn);
 }
 export function dailyGoal(i) {
   const d = state.daily;
@@ -105,8 +134,8 @@ export function dailyGoal(i) {
 
 // ------------------------------------------------------------ 걷기
 export class Navigator {
-  constructor(game) {
-    this.game = game;
+  constructor(g) {
+    this.game = game = g;
     this.goal = null;
     this.path = null; this.i = 0;
     this.search = null;
@@ -140,6 +169,7 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (goal.type === 'panel') { openPanel(goal.panel); return true; }
     closePanels();
     p.setAuto(false);
     p.cancelChannel();

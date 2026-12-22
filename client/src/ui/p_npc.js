@@ -57,6 +57,7 @@ export function npcPanel(ctx, npcId) {
   if (!npc) return null;
   const has = (r) => npc.roles.includes(r);
   const shopList = npc.shop && SHOPS[npc.shop] ? SHOPS[npc.shop] : null;
+  const hasQuest = QUESTS.some((q) => q.giver === npc.id || q.turnIn === npc.id);
   const canSell = ['shop', 'forge', 'cook', 'fish', 'trade'].some(has);
   const fishBonus = has('fish');
 
@@ -76,7 +77,7 @@ export function npcPanel(ctx, npcId) {
 
   const tabList = () => {
     const t = [];
-    if (has('quest')) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
+    if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
     if (has('sew')) t.push(['sew', '옷 짓기']);
@@ -119,7 +120,7 @@ export function npcPanel(ctx, npcId) {
       h('button', { class: 'q-item' + (q.id === sel.quest ? ' sel' : '') + (kind === 'lock' ? ' low' : ''), onclick: () => { sel.quest = q.id; ctx.refresh(); } },
         h('span', { class: 'q-mark ' + kind }, mark[kind]),
         h('span', { class: 'q-item-txt' }, h('b', null, q.name),
-          h('small', null, kind === 'done' ? '완료할 수 있음' : kind === 'new' ? `새 임무 · Lv.${q.lv}` : kind === 'prog' ? '진행 중' : `Lv.${q.lv}부터`)))));
+          h('small', null, kind === 'done' ? '완료할 수 있음' : kind === 'new' ? `${q.rep ? '날마다 부탁' : '새 임무'} · Lv.${q.lv}` : kind === 'prog' ? '진행 중' : `Lv.${q.lv}부터`)))));
 
     const { q, kind } = cur;
     const nActive = Object.keys(state.quests.active || {}).length;

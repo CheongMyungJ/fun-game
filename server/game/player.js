@@ -51,13 +51,14 @@ export function newCharacterData(classId) {
   const st = playerStats(classId, 1, kit.equipment);
   return {
     xp: 0, gold: kit.gold, ...startPoint(), hp: st.mhp, mp: st.mmp,
-    inv, eq: kit.equipment, q: { active: {}, done: [] }, life: defaultLife(), food: null,
+    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {} }, life: defaultLife(), food: null,
   };
 }
 
 function sanitizeQuests(q) {
-  const out = { active: {}, done: [] };
+  const out = { active: {}, done: [], rep: {} };
   if (!q || typeof q !== 'object') return out;
+  if (q.rep && typeof q.rep === 'object') for (const [id, day] of Object.entries(q.rep)) if (QUEST_BY_ID[id]?.rep && /^\d{4}-\d\d-\d\d$/.test(day)) out.rep[id] = day;
   if (Array.isArray(q.done)) for (const id of q.done) if (QUEST_BY_ID[id] && !out.done.includes(id)) out.done.push(id);
   if (q.active && typeof q.active === 'object') {
     for (const [id, prog] of Object.entries(q.active)) {

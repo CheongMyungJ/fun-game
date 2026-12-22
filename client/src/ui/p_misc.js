@@ -2,6 +2,7 @@
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
 import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, WORLD, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
+import { DUNGEONS } from '@shared/dungeons.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
@@ -70,13 +71,14 @@ export function mapPanel(ctx) {
       }
       marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
       marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
+      for (const d of Object.values(DUNGEONS)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), d.x * 0.93, d.z));
       for (const t of TOWNS) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
       // 하고 있는 임무의 다음 갈 곳
       for (const id of Object.keys(state.quests.active || {})) {
         const g = questGoal(id);
-        if (g) marks.push(place(h('button', { class: 'map-quest', title: QUEST_BY_ID[id].name, onclick: () => ctx.game?.nav?.toQuest(id) }, '!'), g.x, g.z));
+        if (g && g.x !== undefined) marks.push(place(h('button', { class: 'map-quest', title: QUEST_BY_ID[id].name, onclick: () => ctx.game?.nav?.toQuest(id) }, '!'), g.x, g.z));
       }
       // 돌발 사건
       const now = serverNow(), evs = [...state.events.values()].filter((e) => e.until > now);

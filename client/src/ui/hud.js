@@ -50,6 +50,7 @@ const HTML = `
 </div>
 <div class="hud-zone"></div>
 <div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><b></b><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
+<div class="hud-scene hidden"><i class="sc-eye"></i><div class="sc-top"><b></b><span></span></div><p class="sc-v"><i></i></p><p class="sc-hp"><i></i></p></div>
 <div class="hud-line hidden"></div>
 <div class="hud-cut"></div>
 <div class="hud-combo hidden"><b></b><span>연타</span></div>
@@ -345,6 +346,7 @@ export class Hud {
     events.on('fishing', (f) => this.onFishing(f));
     events.on('duel', (m) => this.onDuel(m));
     events.on('dun', (m) => this.onDun(m));
+    events.on('scene', (m) => this.onScene(m));
     events.on('craftOk', (m) => { this.game.sfx.play('ok'); this.feed(`${itemIcon(m.item)}${ITEMS[m.item]?.name || ''} 제작 완료`, 'good'); });
   }
 
@@ -689,6 +691,30 @@ export class Hud {
     this._tickRun();
   }
 
+  // ---------------------------------------------------------- 임무 현장(길동무, 뒤밟기, 지키기, 봉화 …)
+  onScene(m) {
+    const { sfx, player } = this.game;
+    if (m.s === 'line') { if (m.txt) this.bossLine(m.txt); sfx.play(m.bad ? 'alarm' : 'ok'); return; }
+    if (m.s === 'ask') { this.game.input.reset(); player.attackHeld = false; openPanel('riddle', m); return; }
+    if (m.s === 'end') { this._eye = 0; if (m.ok) { sfx.play('clear'); const q = QUEST_BY_ID[m.id], o = q?.obj.findLast((x, i) => (state.quests.active?.[m.id]?.[i] || 0) >= x.n); if (o) this.toast(`${objectiveLabel(o)} 완료`, 'good', true); } }
+    this.refreshScene();
+  }
+  refreshScene() {
+    const el = this.q('.hud-scene'), show = (m) => m.v !== undefined || m.hp !== undefined || m.until || m.eye !== undefined;
+    const m = state.run ? null : [...state.scenes.values()].find(show);
+    el.classList.toggle('hidden', !m);
+    if (!m) return;
+    const [eye, top, v, hp] = el.children;
+    el.dataset.k = m.k; el.classList.toggle('foe', !!m.foe);
+    top.firstChild.textContent = m.txt || '';
+    const left = m.until ? Math.max(0, Math.ceil((m.until - serverNow()) / 1000)) : 0;
+    top.lastChild.textContent = m.until ? mmss(left) : m.sub || ''; top.lastChild.classList.toggle('hurry', !!m.until && left <= 8 && m.k === 'track');
+    v.classList.toggle('hidden', m.v === undefined); v.firstChild.style.width = (m.v || 0) + '%'; v.classList.toggle('hot', m.k === 'tail' && m.v >= 60);
+    hp.classList.toggle('hidden', m.hp === undefined); hp.firstChild.style.width = (m.hp || 0) + '%'; hp.classList.toggle('hot', m.hp < 35);
+    eye.classList.toggle('hidden', m.eye === undefined); eye.dataset.s = m.eye || 0;
+    if (m.eye !== undefined && m.eye !== this._eye) { if (m.eye) this.game.sfx.play(m.eye === 2 ? 'alarm' : 'ui'); this._eye = m.eye; }
+  }
+
   // ---------------------------------------------------------- 던전
   onDun(m) {
     const r = state.run;
@@ -970,7 +996,7 @@ export class Hud {
       this._trackGoal();
       this._tickBoss();
       this._tickClock();
-      this._tickRun(); this.refreshEvents();
+      this._tickRun(); this.refreshEvents(); if (state.scenes.size) this.refreshScene();
       this.q('.hud-net').classList.toggle('hidden', net.silence() < 6000);
       if (this.game.saving) this._tickSave();
       if (!this.q('.hud-death').classList.contains('hidden')) {
@@ -999,7 +1025,7 @@ export class Hud {
       const [x, z] = roomPos(r.d, r.room); this.trackGoal = me && Math.hypot(x - me.x, z - me.z) > r.d.rooms[r.room][2] ? { x, z } : null;
       return;
     }
-    this.trackGoal = id ? questGoal(id) : null;
+    const g = id && questGoal(id); this.trackGoal = g && g.x !== undefined ? g : null;
   }
 
   _tickBoss() {

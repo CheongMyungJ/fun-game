@@ -554,6 +554,7 @@ body > .dlg-wrap { position: fixed; z-index: 80; }
 .rk-wrap { display: flex; flex-direction: column; gap: 8px; } .rk-wrap > :last-child { flex: 1; min-height: 0; } .rk-seg { align-self: flex-start; } .rk-seg button { min-height: 34px; }
 .map-inner > .map-event { background: radial-gradient(circle at 35% 30%, #ffb0a0, #c8301f); color: #fff; font-family: var(--font-title); animation: map-pulse 1.2s ease-in-out infinite; }
 .map-zone.altar { color: #ffe9b0; pointer-events: none; }
+.map-zone.dun { border: 1px solid currentColor; border-radius: 8px; padding: 2px 7px; background: #0a1830a0; }
 
 /* ---------------- 결투 신청 ---------------- */
 .duel-pop {
@@ -608,3 +609,6 @@ body > .dlg-wrap { position: fixed; z-index: 80; }
   .bag-grid { --tile: clamp(34px, calc((100vw - 130px) / 8 - 4px), 54px); }
   .map-box { height: auto; width: 100%; max-width: none; }
 }
+
+/* 장승의 수수께끼 */
+.rd { display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 6px 8px; } .rd-q { font-family: var(--font-title); font-weight: 700; font-size: 1.25em; text-align: center; color: #ffe9b0; margin: 4px 0; } .rd-a { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; } .rd-a .btn { min-height: 48px; font-size: 1.05em; }

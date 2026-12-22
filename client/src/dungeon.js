@@ -7,6 +7,7 @@ import { groundAt } from './engine/terrain.js';
 import { DungeonScene } from './engine/dungeon.js';
 import { state } from './state.js';
 import { shade } from './models/util.js';
+import { createProp } from './models/props.js';
 
 const TAU = Math.PI * 2;
 const CARRY = {
@@ -97,18 +98,22 @@ export class Dungeon {
     });
   }
 
+  _unhold(h) {
+    this.game.ents.scene.remove(h.obj);
+    if (h.obj.userData.prop) h.obj.userData.prop.dispose(); else h.obj.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  }
   // 짐을 들었다 / 내려놓았다(k 가 비었을 때)
   carry(m) {
     const { fx, sfx, ents, hud } = this.game, ent = ents.get(m.id), old = this.held.get(m.id);
-    if (old) { ents.scene.remove(old.obj); old.obj.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.held.delete(m.id); }
-    if (ent?.isMe) hud.setCarry(m.k ? { k: m.k, dur: m.dur } : null);
+    if (old) { this._unhold(old); this.held.delete(m.id); }
+    if (ent?.isMe) { state.carry = m.k ? { k: m.k } : null; if (m.k) this.game.player.setAuto(false); hud.setCarry(m.k ? { k: m.k, dur: m.dur } : null); }
     if (!ent) return;
     if (!m.k) { if (old) { fx.smoke(ent.x, ent.y + ent.height + 0.3, ent.z, { n: 3, size: 0.4 }); if (ent.isMe && old.k === 'ember') sfx.play('snuff'); } return; }
     const c = CARRY[m.k] || CARRY.pack, g = new THREE.Group();
     if (c.glow) {
       g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9), new THREE.MeshBasicMaterial({ color: c.core })));
       g.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), new THREE.MeshBasicMaterial({ color: c.color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })));
-    } else {
+    } else if (m.k === 'pack') { const p = createProp('parcel'); p.setState(1, true); p.group.scale.setScalar(0.72); g.add(p.group); g.userData.prop = p; } else {
       const lam = (col) => new THREE.MeshLambertMaterial({ color: col });
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.44), lam(c.color)); g.add(b);
       for (const x of [-0.18, 0.18]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.47), lam(shade(c.color, -0.35))); s.position.x = x; g.add(s); }
@@ -154,11 +159,11 @@ export class Dungeon {
     }
     for (const [id, h] of this.held) {
       const e = ents.get(id);
-      if (!e || !e.group) { ents.scene.remove(h.obj); this.held.delete(id); continue; }
+      if (!e || !e.group) { this._unhold(h); this.held.delete(id); continue; }
       h.obj.position.set(e.x, e.y + e.height + 0.35 + (h.c.glow ? Math.sin(this.t * 4) * 0.07 : 0), e.z); h.obj.rotation.y = h.c.glow ? this.t : e.r;
       if (h.c.glow && (h.tick -= dt) < 0) { h.tick = 0.07; fx.flames(e.x, e.y + e.height + 0.3, e.z, { n: 1, rad: 0.14, size: 0.4, speed: 1.2 }); }
     }
     void me;
   }
-  clear() { this._raze(); for (const h of this.held.values()) this.game.ents.scene.remove(h.obj); this.held.clear(); this.game.hud.setCarry(null); }
+  clear() { this._raze(); for (const h of this.held.values()) this._unhold(h); this.held.clear(); state.carry = null; this.game.hud.setCarry(null); }
 }

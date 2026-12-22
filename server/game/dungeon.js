@@ -494,6 +494,7 @@ function win(world, run) {
     sendRecord(world, p);
     pay(world, x, { xp: Math.round(xpToNext(run.lv) * (DUNGEON.clearXp + (x.first ? DUNGEON.dayXp : 0)) * xpScale(p.lv, run.lv)), gold: 0, items: [] });
     questCredit(world, p, 'dungeon', d.id, 1);
+    if (run.hard) questCredit(world, p, 'dungeon', 'hard', 1);
     countDeed(world, p, 'dungeon', 1);
     if (run.hard) countDeed(world, p, 'dunHard', 1);
     world.savePlayer(p);
@@ -502,7 +503,7 @@ function win(world, run) {
   world.schedule(now + 1600, () => {
     if (!world.runs.has(run.id)) return;
     for (const e of [...run.props]) if (e.type !== 'gate' && e.type !== 'post') drop(world, run, e);
-    const box = prop(world, run, 'treasure', cx, cz, { r, hold: 0.9, rad: 1, can: (p) => (p.mem?.chest ? '이미 보물을 챙겼습니다.' : ''), use: (p) => { chest(world, run, p.mem); if (!box.s) setProp(world, box, 1); } });
+    const box = prop(world, run, 'treasure', cx, cz, { r, hold: 0.9, rad: 1, can: (p) => (p.mem?.chest ? '이미 보물을 챙겼습니다.' : ''), use: (p) => { chest(world, run, p.mem); setProp(world, box, 1, run.mem.some((x) => x.p && !x.chest)); } });
     prop(world, run, 'portal', cx + Math.sin(r + Math.PI) * 7, cz + Math.cos(r + Math.PI) * 7, { r, rad: 1, use: (p) => leaveDungeon(world, p) });
     say(world, run, { s: 'won', sec });
     goal(world, run, { txt: '보물을 챙기고 돌아가세요', until: run.until });

@@ -9,7 +9,7 @@ import { DUNGEONS } from '@shared/dungeons.js';
 import { h } from './dom.js';
 import { uiIcon } from './icons.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
-import { questsPanel, lifePanel } from './p_info.js';
+import { questsPanel, lifePanel, riddlePanel } from './p_info.js';
 import { skillsPanel, deedsPanel } from './p_growth.js';
 import { trialQuitPanel, trialEndPanel } from './p_trial.js';
 import { dungeonPanel, dungeonEndPanel } from './p_dungeon.js';
@@ -21,7 +21,7 @@ import { marketPanel } from './p_market.js';
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
-  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel,
+  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
 };
 // 왼쪽 메뉴 레일: [패널, 도장 글자, 이름]
 const RAIL = [

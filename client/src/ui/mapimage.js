@@ -1,4 +1,5 @@
 // 월드 지도 이미지. 공용 지형 함수로 한 번만 그려 두고 지도 패널과 미니맵이 함께 쓴다.
+import { dungeonAt } from '@shared/dungeons.js';
 import { WORLD, terrainHeight, biomeAt, ROADS, TOWNS, DECKS } from '@shared/world.js';
 
 const SIZE = 512;      // 결과 캔버스 크기(px)
@@ -29,7 +30,10 @@ export function getMapCanvas() {
   const step = WORLD.size / GRID;
   const hts = new Float32Array((GRID + 1) * (GRID + 1));
   for (let j = 0; j <= GRID; j++) {
-    for (let i = 0; i <= GRID; i++) hts[j * (GRID + 1) + i] = terrainHeight(-WORLD.half + i * step, -WORLD.half + j * step);
+    for (let i = 0; i <= GRID; i++) {      // 바다 저편의 던전은 지도에 그리지 않는다
+      const x = -WORLD.half + i * step, z = -WORLD.half + j * step;
+      hts[j * (GRID + 1) + i] = dungeonAt(x, z, 14) ? -6 : terrainHeight(x, z);
+    }
   }
   const small = document.createElement('canvas');
   small.width = small.height = GRID;

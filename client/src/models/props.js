@@ -25,6 +25,19 @@ export const PROPS = {
   stake: { name: '쇠말뚝', rad: 0.9, verb: '달구기', doing: '말뚝을 달구는 중…', icon: 'hand', solid: 0.45 },
   treasure: { name: '보물 궤', rad: 1.3, verb: '열기', doing: '궤를 여는 중…', icon: 'hand', solid: 0.9 },
   portal: { name: '돌아가는 길', rad: 1.3, verb: '나가기', icon: 'hand' },
+  // 임무 현장
+  trace: { name: '자취', rad: 1, verb: '살피기', doing: '자취를 살피는 중…', icon: 'hand' },
+  ember: { name: '타다 남은 불씨', rad: 1, verb: '살피기', doing: '불씨를 살피는 중…', icon: 'hand' },
+  sprout: { name: '산삼 동자', rad: 1, verb: '붙잡기', doing: '붉은 실을 묶는 중…', icon: 'hand' },
+  sack: { name: '봇짐', rad: 0.9, verb: '챙기기', doing: '짐을 챙기는 중…', icon: 'hand' },
+  scroll: { name: '저승 장부', rad: 0.8, verb: '줍기', doing: '장부를 줍는 중…', icon: 'hand' },
+  parcel: { name: '나를 짐', rad: 0.9, verb: '들기', doing: '짐을 드는 중…', icon: 'hand' },
+  beacon: { name: '봉화대', rad: 1.1, verb: '불 붙이기', doing: '불을 붙이는 중…', icon: 'hand', solid: 0.75 },
+  totem: { name: '말하는 장승', rad: 0.9, verb: '말 걸기', icon: 'scroll', solid: 0.5 },
+  gong: { name: '징', rad: 0.9, verb: '치기', doing: '징채를 드는 중…', icon: 'hand', solid: 0.45 },
+  scarecrow: { name: '허수아비', rad: 0.8, solid: 0.35 },
+  lantern: { name: '혼불 등롱', rad: 0.9, solid: 0.5 },
+  kiln: { name: '숯가마', rad: 2, solid: 1.7 },
 };
 
 // ---------------------------------------------------------------- 도형 창고
@@ -68,6 +81,12 @@ function halo(r, color, a = 0.8) {
   return m;
 }
 const burst = (game, ent, y, color, n = 16) => { if (!game || !ent) return; game.fx.sparks(ent.x, ent.y + y, ent.z, { color, n, speed: 3.6, life: 0.5, gravity: 5 }); game.fx.glints(ent.x, ent.y + y, ent.z, { color, n: 8, rad: 0.6, life: 0.7, rise: 1.8 }); };
+// 살피거나 줍는 작은 물건: 멀리서도 눈에 띄게 반짝이고, 손대고 나면 빛을 잃는다
+function clue(g, color, sound, fire = null) {
+  const h = halo(1.7, color, 0.5); g.add(h); let t = Math.random() * 4, k = 1, want = 1, tick = 0, G = null, E = null;
+  return { group: g, height: 1.2, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 4); h.material.opacity = (0.4 + 0.2 * Math.sin(t * 3)) * k; if (fire) { fire.userData.tick(dt); fire.scale.setScalar(0.42 * Math.max(0.15, k)); } if (want && G && (tick -= dt) < 0) { tick = 0.5; G.fx.glints(E.x, E.y + 0.5, E.z, { color, n: 2, rad: 0.7, life: 1.2, size: 0.2, rise: 1.1 }); } },
+    setState(s, now, game, ent) { G = game; E = ent; if (!now && s && want && near(game, ent)) { game.sfx.play(sound); burst(game, ent, 0.5, color, 12); } want = s ? 0 : 1; if (now) k = want; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+}
 const near = (game, ent, d = 30) => !!(game && ent && game.ents.me && Math.hypot(game.ents.me.x - ent.x, game.ents.me.z - ent.z) < d);
 
 const ST = { a: '#b6b4a8', d: '#87857b', l: '#d8d5c8', wood: '#8a5a3c', woodD: '#573624', gold: '#f2c650', iron: '#4a4f5c', ironL: '#8b94a4', red: '#c4402f', bronze: '#6f8a6a', bronzeL: '#a8bf8c', bronzeD: '#4d6550' };
@@ -271,6 +290,135 @@ const BUILD = {
       fragmentShader: 'uniform float t; varying vec2 v; void main(){ float f = fract(v.y * 1.0 - t * 0.35 + v.x * 2.0); float s = smoothstep(0.75, 1.0, f) * (1.0 - v.y); gl_FragColor = vec4(vec3(0.45, 0.8, 1.0) * (s * 0.7 + (1.0 - v.y) * (1.0 - v.y) * 0.35), 1.0); }' });
     const c = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 3.4, 28, 1, true), mat); c.position.y = 1.7; const h = halo(2.6, '#7ad0ff', 0.8); g.add(c, h);
     return { group: g, height: 2.4, update(dt) { mat.uniforms.t.value += dt; }, dispose() { c.geometry.dispose(); mat.dispose(); h.geometry.dispose(); h.material.dispose(); } };
+  },
+
+  // ================================================================ 임무 현장
+  // ---- 자취: 커다란 발자국 줄. 살피고 나면 흐려진다
+  trace() {
+    const g = part('trace', (B) => {
+      for (let i = 0; i < 5; i++) {
+        const s = i % 2 ? 1 : -1, z = -1.5 + i * 0.75, x = s * 0.22 + Math.sin(i * 1.3) * 0.08;
+        B.orb(0.17, '#3b2c1e', { pos: [x, 0.015, z], scale: [1, 0.12, 1.1] }, 10, 5);
+        for (let k = -1.5; k <= 1.5; k++) B.orb(0.06, '#33261a', { pos: [x + k * 0.095, 0.015, z + 0.22 - Math.abs(k) * 0.035], scale: [0.9, 0.2, 1.2] }, 6, 4);
+      }
+      for (let i = 0; i < 7; i++) B.tube([Math.sin(i * 2.4) * 0.5, 0.02, Math.cos(i * 2.4) * 0.9], [Math.sin(i * 2.4) * 0.5 + 0.12, 0.05, Math.cos(i * 2.4) * 0.9 + 0.08], 0.012, 0.004, 4, '#d8d2c4');
+    }, false);
+    return clue(g, '#ffe6a0', 'chime');
+  },
+  // ---- 타다 남은 불씨
+  ember() {
+    const g = part('ember', (B, G) => {
+      for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.15 + (i % 3) * 0.3; rockBlob(B, { p: [Math.sin(a) * r, 0.05, Math.cos(a) * r], r: 0.13 + (i % 2) * 0.06, c0: '#1f1a1a', c1: '#4a3c36', seed: i, detail: 0 }); G.orb(0.05, i % 2 ? '#ff7a2a' : '#ffc04a', { pos: [Math.sin(a + 0.5) * r, 0.09, Math.cos(a + 0.5) * r] }, 6, 4); }
+    }, false);
+    const f = flame(0.42); f.position.y = 0.06; g.add(f);
+    return clue(g, '#ff8a3a', 'ignite', f);
+  },
+  // ---- 산삼 동자: 잎을 인 뿌리 아이가 폴짝거린다
+  sprout() {
+    const g = new THREE.Group(), b = part('sprout', (B, G) => {
+      B.orb(0.26, '#f0dcae', { pos: [0, 0.34, 0], scale: [1, 1.25, 0.9] }, 14, 10); B.orb(0.23, '#f4e4bc', { pos: [0, 0.76, 0] }, 14, 10);
+      for (const s of [1, -1]) {
+        B.tube([s * 0.2, 0.5, 0], [s * 0.42, 0.66, 0.05], 0.06, 0.02, 6, '#f0dcae'); B.tube([s * 0.12, 0.16, 0], [s * 0.18, 0, 0.04], 0.08, 0.05, 6, '#e6cf9c');
+        B.orb(0.035, '#3a2a1c', { pos: [s * 0.085, 0.78, 0.205] }, 8, 6); B.orb(0.04, '#f2a48c', { pos: [s * 0.14, 0.7, 0.18], scale: [1.2, 0.7, 0.4] }, 8, 5);
+        for (const z of [-1, 1]) B.orb(0.17, z > 0 ? '#5fa83e' : '#4b8e34', { pos: [s * 0.2, 1.14, z * 0.16], scale: [1.4, 0.22, 0.8], rot: [0, s * z * 0.7, s * 0.35] }, 10, 5);
+      }
+      B.tube([0, 0.95, 0], [0, 1.24, 0], 0.03, 0.02, 6, '#5c9a3c'); for (let i = 0; i < 6; i++) B.orb(0.05, '#e0402f', { pos: [Math.sin(i) * 0.06, 1.28 + (i % 2) * 0.05, Math.cos(i * 1.7) * 0.06] }, 7, 5);
+      B.add(new THREE.TorusGeometry(0.2, 0.02, 5, 16), '#c4402f', { pos: [0, 0.56, 0], rot: [PI / 2, 0, 0] });
+    });
+    const h = halo(1.6, '#c8ff9a', 0.4); g.add(b, h); let t = Math.random() * 5, k = 0, want = 1;
+    return { group: g, height: 1.5, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 9); const j = Math.abs(Math.sin(t * 5)); b.position.y = j * 0.32 - (1 - k) * 1.5; b.rotation.y = Math.sin(t * 2.5) * 0.6; b.scale.set(1.06 - j * 0.1, 0.92 + j * 0.14, 1.06 - j * 0.1); h.material.opacity = 0.35 * k; },
+      setState(s, now, game, ent) { if (s && !now && near(game, ent)) { game.sfx.play('pop'); game.fx.dust?.(ent.x, ent.y, ent.z, { n: 6 }); burst(game, ent, 0.8, '#c8ff9a', 12); } want = s ? 0 : 1; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 봇짐 더미
+  sack() {
+    const g = part('sack', (B) => {
+      B.orb(0.5, '#c9a46a', { pos: [0, 0.38, 0], scale: [1, 0.85, 0.95] }, 12, 9); B.orb(0.34, '#b98a54', { pos: [0.52, 0.26, 0.24], scale: [1, 0.85, 1] }, 10, 8); B.orb(0.3, '#7d8fb0', { pos: [-0.46, 0.24, 0.3], scale: [1.1, 0.8, 1] }, 10, 8);
+      B.cyl(0.12, 0.2, 0.2, 8, '#b58f58', { pos: [0, 0.84, 0] }); B.orb(0.15, '#c9a46a', { pos: [0, 0.98, 0], scale: [1.2, 0.8, 1.2] }, 8, 6);
+      for (const r of [0, PI / 2]) B.add(new THREE.TorusGeometry(0.5, 0.025, 5, 20), '#7a5230', { pos: [0, 0.38, 0], rot: [0, r, 0], scale: [1, 0.86, 1] });
+      B.add(new THREE.TorusGeometry(0.15, 0.03, 5, 12), '#c4402f', { pos: [0, 0.86, 0], rot: [PI / 2, 0, 0] });
+    });
+    return clue(g, '#ffd86a', 'coin');
+  },
+  // ---- 저승 장부: 펼쳐진 두루마리
+  scroll() {
+    const g = part('scroll', (B, G) => {
+      B.box(0.62, 0.02, 0.9, '#f0e4c4', { pos: [0, 0.04, 0] }); for (const z of [0.46, -0.46]) { B.cyl(0.06, 0.06, 0.7, 8, '#efe2c0', { pos: [0, 0.07, z], rot: [0, 0, PI / 2] }); for (const s of [1, -1]) B.orb(0.06, '#2c2430', { pos: [s * 0.38, 0.07, z] }, 7, 5); }
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 6; r++) G.box(0.06, 0.006, 0.05, (c * 5 + r) % 7 === 0 ? '#ff5a4a' : '#6a4ad0', { pos: [-0.2 + c * 0.135, 0.055, -0.3 + r * 0.12] });
+    });
+    return clue(g, '#b08aff', 'ui');
+  },
+  // ---- 나를 짐: 보자기로 싼 항아리
+  parcel() {
+    const g = part('parcel', (B) => {
+      B.lathe([[0, 0], [0.3, 0.02], [0.42, 0.24], [0.4, 0.46], [0.24, 0.62], [0.2, 0.7], [0, 0.72]], 14, '#c4483a'); B.box(0.75, 0.05, 0.06, '#f2c650', { pos: [0, 0.3, 0.38] });
+      for (const s of [1, -1]) { B.orb(0.12, '#d85a48', { pos: [s * 0.13, 0.8, 0], scale: [1.3, 0.7, 0.6], rot: [0, 0, s * 0.5] }, 8, 6); B.tube([s * 0.05, 0.76, 0], [s * 0.26, 0.62, 0.12], 0.05, 0.015, 5, '#b23c30'); }
+      B.orb(0.07, '#d85a48', { pos: [0, 0.76, 0] }, 7, 5); B.box(1, 0.08, 0.7, '#8a5a3c', { pos: [0, -0.02, 0] });
+    });
+    return clue(g, '#ffd86a', 'ui');
+  },
+  // ---- 봉화대: 돌탑 위의 장작에 불이 오른다
+  beacon() {
+    const g = part('beacon', (B) => {
+      B.lathe([[0, 0], [0.85, 0], [0.88, 0.2], [0.72, 1.15], [0.8, 1.25], [0.8, 1.42], [0, 1.42]], 9, ST.a);
+      for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 0.14 + (i % 6) * 0.19; B.box(0.32, 0.17, 0.1, i % 3 ? ST.d : ST.l, { pos: [Math.sin(a) * lerp(0.86, 0.72, y / 1.2), y, Math.cos(a) * lerp(0.86, 0.72, y / 1.2)], rot: [0, a, 0] }); }
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; B.tube([Math.sin(a) * 0.5, 1.4, Math.cos(a) * 0.5], [Math.sin(a) * 0.08, 2.05, Math.cos(a) * 0.08], 0.06, 0.05, 6, i % 2 ? ST.wood : ST.woodD); }
+    });
+    const f = flame(1.7); f.position.y = 1.55; const h = halo(5, '#ffa04a', 0); g.add(f, h); let k = 0, want = 0, tick = 0, G = null, E = null;
+    return { group: g, height: 2.7, update(dt) { f.userData.tick(dt); k += (want - k) * Math.min(1, dt * 4); f.visible = k > 0.02; f.scale.setScalar(1.7 * Math.max(0.001, k)); h.material.opacity = 0.55 * k; if (k > 0.5 && G && (tick -= dt) < 0) { tick = 0.3; G.fx.smoke(E.x, E.y + 3, E.z, { n: 1 }); } },
+      setState(s, now, game, ent) { G = game; E = ent; if (!now && s && !want && near(game, ent, 60)) { game.sfx.play('ignite'); burst(game, ent, 2, '#ffb04a', 24); game.cam.addShake(0.12); } want = s ? 1 : 0; if (now) k = want; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 말하는 장승: 0 기다림, 1 제정신, 2 성남
+  totem() {
+    const g = new THREE.Group(), b = part('totem', (B) => {
+      B.cyl(0.4, 0.46, 2.5, 10, '#9a6a42', { pos: [0, 1.25, 0] }); B.cyl(0.56, 0.42, 0.34, 10, '#2f3038', { pos: [0, 2.6, 0] }); B.cyl(0.72, 0.72, 0.06, 12, '#2f3038', { pos: [0, 2.46, 0] }); B.cyl(0.34, 0.36, 0.34, 10, '#2f3038', { pos: [0, 2.86, 0] });
+      B.orb(0.17, '#b9824f', { pos: [0, 1.82, 0.42], scale: [1, 1.5, 0.9] }, 10, 7); B.box(0.5, 0.2, 0.1, '#5a2a20', { pos: [0, 1.38, 0.4] }); for (let i = 0; i < 6; i++) B.box(0.07, 0.09, 0.05, '#f6efdc', { pos: [-0.2 + i * 0.08, 1.41, 0.45] });
+      for (const s of [1, -1]) { B.orb(0.15, '#fdf6e4', { pos: [s * 0.2, 2.06, 0.34], scale: [1, 1, 0.5] }, 12, 8); B.tube([s * 0.06, 2.22, 0.42], [s * 0.36, 2.34, 0.3], 0.045, 0.02, 6, '#3a2618'); B.orb(0.1, '#9a6a42', { pos: [s * 0.44, 1.95, 0] , scale: [0.5, 1.5, 1] }, 7, 5); B.tube([s * 0.04, 1.62, 0.44], [s * 0.3, 1.56, 0.4], 0.03, 0.012, 5, '#3a2618'); }
+      B.box(0.34, 0.86, 0.04, '#f0e4c4', { pos: [0, 0.72, 0.43] }); for (let i = 0; i < 4; i++) { B.box(0.16, 0.022, 0.02, '#2a2420', { pos: [0, 1.02 - i * 0.19, 0.455] }); B.box(0.022, 0.12, 0.02, '#2a2420', { pos: [0.02, 0.98 - i * 0.19, 0.455] }); }
+      B.tube([0.05, 1.2, 0.42], [0.02, 0.98, 0.52], 0.09, 0.02, 6, '#e8e2d4');
+    });
+    const eye = (c) => part('totem:eye' + c, (B, G) => { for (const s of [1, -1]) G.orb(0.07, c, { pos: [s * 0.2, 2.05, 0.42], scale: [1, 1, 0.5] }, 10, 7); }), es = [eye('#5a7ad8'), eye('#ffd24a'), eye('#ff3a2a')], h = halo(2.2, '#9ac0ff', 0.45); g.add(b, h); b.add(...es);
+    let t = 0, s0 = 0, jolt = 0;
+    const show = () => { es.forEach((e, i) => { e.visible = i === s0; }); h.material.color.set(['#9ac0ff', '#ffe08a', '#ff5a3a'][s0]); };
+    show();
+    return { group: g, height: 3.1, update(dt) { t += dt; jolt = Math.max(0, jolt - dt * 1.6); b.rotation.z = Math.sin(t * 1.3) * 0.02 + Math.sin(t * 40) * 0.07 * jolt; b.position.y = s0 === 1 ? Math.abs(Math.sin(t * 7)) * 0.16 * Math.min(1, jolt * 2) : 0; h.material.opacity = 0.35 + 0.15 * Math.sin(t * 2.4); },
+      setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { jolt = 1; if (s === 1) { game.sfx.play('boon'); burst(game, ent, 2, '#ffe08a', 22); } else if (s === 2) { game.sfx.play('roar'); burst(game, ent, 2, '#ff5a3a', 18); game.cam.addShake(0.25); } } s0 = s; show(); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 징
+  gong() {
+    const g = part('gong', (B) => { for (const s of [1, -1]) { B.cyl(0.06, 0.08, 2, 8, ST.wood, { pos: [s * 0.72, 1, 0] }); B.box(0.16, 0.1, 0.8, ST.woodD, { pos: [s * 0.72, 0.05, 0] }); } B.box(1.9, 0.12, 0.14, ST.wood, { pos: [0, 2.02, 0] }); for (const s of [1, -1]) B.orb(0.1, ST.red, { pos: [s * 0.95, 2.05, 0] }, 8, 6); });
+    const d = new THREE.Group(), dd = part('gong:disc', (B) => { B.cyl(0.5, 0.5, 0.1, 22, ST.gold, { pos: [0, -0.72, 0], rot: [PI / 2, 0, 0] }); B.cyl(0.2, 0.26, 0.08, 16, '#d8a83a', { pos: [0, -0.72, 0.08], rot: [PI / 2, 0, 0] }); for (const s of [1, -1]) B.tube([s * 0.3, -0.36, 0], [s * 0.3, 0, 0], 0.02, 0.02, 5, ST.red); });
+    d.add(dd); d.position.y = 1.96; g.add(d); let a = 0;
+    return { group: g, height: 2.3, update(dt) { a = Math.max(0, a - dt * 0.5); d.rotation.x = Math.sin(a * 26) * 0.45 * a; }, setState(s, now, game, ent) { if (!now && s && near(game, ent, 50)) { a = 1; game.sfx.play('bell'); for (let i = 0; i < 3; i++) game.ents.later(i * 0.16, () => game.fx.ring(ent.x, ent.z, { rad: 4 + i * 3, color: '#ffe6a0', core: '#ffffff', life: 0.7, width: 0.5 })); } }, dispose() {} };
+  },
+  // ---- 허수아비
+  scarecrow() {
+    const g = new THREE.Group(), b = part('scarecrow', (B) => {
+      B.cyl(0.05, 0.06, 1.9, 7, ST.wood, { pos: [0, 0.95, 0] }); B.cyl(0.04, 0.04, 1.7, 6, ST.wood, { pos: [0, 1.4, 0], rot: [0, 0, PI / 2] });
+      B.lathe([[0.36, 0.72], [0.32, 1], [0.24, 1.35], [0.13, 1.58], [0, 1.6]], 10, '#7d8f6a'); for (const s of [1, -1]) { B.box(0.62, 0.3, 0.2, '#7d8f6a', { pos: [s * 0.45, 1.4, 0], rot: [0, 0, s * -0.08] }); for (let i = 0; i < 6; i++) B.tube([s * 0.78, 1.38, 0], [s * (0.95 + (i % 3) * 0.03), 1.22 + i * 0.06, -0.12 + (i % 4) * 0.08], 0.018, 0.006, 4, '#dcc070'); }
+      B.orb(0.24, '#e6cf96', { pos: [0, 1.82, 0], scale: [1, 1.05, 1] }, 12, 9); for (const s of [1, -1]) B.box(0.1, 0.03, 0.02, '#3a2a1c', { pos: [s * 0.09, 1.86, 0.22] }); B.box(0.14, 0.025, 0.02, '#3a2a1c', { pos: [0, 1.73, 0.225], rot: [0, 0, 0.15] });
+      B.cone(0.52, 0.34, 14, '#c8a552', { pos: [0, 2.14, 0] }); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; B.tube([Math.sin(a) * 0.3, 0.8, Math.cos(a) * 0.3], [Math.sin(a) * 0.4, 0.55, Math.cos(a) * 0.4], 0.02, 0.008, 4, '#dcc070'); }
+    });
+    g.add(b); let t = Math.random() * 6; return { group: g, height: 2.4, update(dt) { t += dt; b.rotation.z = Math.sin(t * 1.7) * 0.05; b.rotation.y = Math.sin(t * 0.8) * 0.12; }, setState() {}, setDead() { b.rotation.x = -1.4; }, dispose() {} };
+  },
+  // ---- 혼불 등롱: 지키는 동안 불이 자란다
+  lantern() {
+    const g = part('lantern', (B, G) => {
+      B.cyl(0.5, 0.6, 0.2, 8, ST.d, { pos: [0, 0.1, 0] }); B.cyl(0.07, 0.09, 2.5, 8, ST.woodD, { pos: [0, 1.35, 0] }); B.tube([0, 2.55, 0], [0, 2.7, 0.62], 0.05, 0.04, 6, ST.woodD);
+      B.cyl(0.3, 0.42, 0.14, 8, ST.red, { pos: [0, 2.52, 0.62] }); B.cyl(0.28, 0.22, 0.1, 8, ST.red, { pos: [0, 1.72, 0.62] }); G.cyl(0.36, 0.32, 0.66, 12, '#bfe8ff', { pos: [0, 2.1, 0.62] }); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; B.box(0.03, 0.68, 0.03, ST.red, { pos: [Math.sin(a) * 0.36, 2.1, 0.62 + Math.cos(a) * 0.36], rot: [0, a, 0] }); }
+      for (let i = 0; i < 3; i++) B.tube([Math.sin(i * 2) * 0.05, 1.68, 0.62], [Math.sin(i * 2) * 0.08, 1.34, 0.62 + Math.cos(i * 2) * 0.05], 0.018, 0.008, 4, ST.gold);
+    });
+    const h = halo(4, '#9ad8ff', 0.5); h.position.z = 0.4; g.add(h); let t = 0, k = 0, want = 0;
+    return { group: g, height: 2.9, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 0.4); h.scale.setScalar(1 + k * 0.9); h.material.opacity = 0.4 + 0.25 * k + 0.08 * Math.sin(t * 3); }, setState(s) { want = s ? 1 : 0; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 숯가마
+  kiln() {
+    const g = part('kiln', (B, G) => {
+      B.orb(1.9, '#a5714c', { pos: [0, 0.1, 0], scale: [1, 0.86, 1.05] }, 18, 12); for (let i = 0; i < 26; i++) { const a = i * 2.4, y = 0.2 + (i % 5) * 0.28, r = Math.sqrt(Math.max(0, 1 - (y / 1.72) ** 2)) * 1.92; if (Math.cos(a) > 0.75 && y < 1.1) continue; rockBlob(B, { p: [Math.sin(a) * r, y, Math.cos(a) * r], r: 0.24, c0: '#7a6450', c1: i % 2 ? '#b09a80' : '#9c866c', seed: i, detail: 0 }); }
+      B.box(1.1, 1.05, 0.5, ST.d, { pos: [0, 0.55, 1.75] }); B.box(0.76, 0.78, 0.2, '#1c1412', { pos: [0, 0.46, 1.95] }); G.box(0.6, 0.12, 0.05, '#ff7a2a', { pos: [0, 0.14, 2.06] }); B.cyl(0.26, 0.34, 0.6, 9, '#8a5a3c', { pos: [0, 1.9, -0.5] });
+      for (let i = 0; i < 8; i++) B.cyl(0.09, 0.09, 1, 7, i % 2 ? ST.wood : ST.woodD, { pos: [2.15 + (i % 3) * 0.19, 0.1 + ((i / 3) | 0) * 0.18, 0.2], rot: [PI / 2, 0, 0] });
+    });
+    const f = flame(0.9); f.position.set(0, 0.14, 1.95); g.add(f); let tick = 0, on = 0, G = null, E = null;
+    return { group: g, height: 2.5, update(dt) { f.userData.tick(dt); f.scale.setScalar(0.35 + on * 0.65); if (on && G && (tick -= dt) < 0) { tick = 0.24; G.fx.smoke(E.x, E.y + 2.4, E.z - 0.5, { n: 1 }); } }, setState(s, now, game, ent) { G = game; E = ent; if (s && !on && !now) game.sfx.play('ignite'); on = s ? 1 : 0; }, dispose() {} };
   },
 };
 export const PROP_IDS = Object.keys(BUILD);

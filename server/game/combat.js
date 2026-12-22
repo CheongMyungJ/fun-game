@@ -14,6 +14,7 @@ import { gridOf } from './aoi.js';
 import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal } from './effects.js';
 import { trialDeath, leaveTrial } from './trial.js';
 import { dunRise, carryEnd } from './dungeon.js';
+import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut } from './arts.js';
 import { hurtPawn } from './pawns.js';
@@ -118,7 +119,7 @@ export function handleCast(world, p, msg) {
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
   stopLife(world, p, '');
-  if (p.carry) carryEnd(world, p, p.carry.k === 'ember' ? '기술을 쓰는 바람에 불씨가 꺼졌습니다.' : '기술을 쓰느라 짐을 떨어뜨렸습니다.');
+  if (p.carry) { if (p.carry.drop) p.carry.drop(); else carryEnd(world, p, p.carry.k === 'ember' ? '기술을 쓰는 바람에 불씨가 꺼졌습니다.' : '기술을 쓰느라 짐을 떨어뜨렸습니다.'); }
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, p.mv);
   const r = normAngle(msg.r);
   p.r = r;
@@ -390,6 +391,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   const hp = Math.max(0, Math.ceil(p.hp));
   p.lastHpB = hp;
   world.sendNear(p, { t: 'hit', s: srcId, g: p.id, d: dmg, c: 0, hp });
+  if (p.carry?.sc) carryHurt(world, p);
   if (p.hp <= 0) killPlayer(world, p, srcId); else onHurt(world, p);
 }
 

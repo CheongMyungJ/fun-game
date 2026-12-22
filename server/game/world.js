@@ -20,6 +20,7 @@ import { updateEvents, eventMsg } from './events.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
 import { updateEffects } from './effects.js';
+import { updateScenes, scanScenes } from './errand.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
 import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
@@ -67,6 +68,7 @@ export class World {
     this.nextTimeMsg = 0;
     this.timer = null;
     this._vis = new Set();
+    this.scenes = new Map();      // 임무 현장(errand.js)
     this.pawns = new Map();       // 우리 편과 기물(pawns.js)
     this.zones = [];              // 자리에 남는 기술(arts.js)
     this.runs = new Map();        // 산군의 시련: 도전 id → 도전
@@ -210,6 +212,7 @@ export class World {
       if (e.form) o.fm = e.form;
       if (e.def.elite) o.el = e.def.elite;
       if (e.def.scaled) o.lv = e.def.lv;
+      if (e.def.tag) o.nm = e.def.tag;
       if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
       if (e.phase) o.ph = e.phase;
       if (e.form) o.fm = e.form;
@@ -348,6 +351,7 @@ export class World {
     if (this.projectiles.length) { try { updateProjectiles(this, now, dt); } catch (e) { this.projectiles.length = 0; this.fail('탄 갱신', e); } }
     if (this.runs.size) { try { updateDungeons(this, now); } catch (e) { this.fail('던전 갱신', e); } }
     if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
+    if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 
     if (++this.tickN % SNAP_EVERY === 0) this.aoiPass();
@@ -372,6 +376,7 @@ export class World {
           else if (e.moved) (snap ||= []).push([e.id, r2(e.x), r2(e.z), r2(e.r), e.mv]);
         }
         for (const e of c.others) {
+          if (e.only && !e.only(p)) continue;
           if (!known.has(e.id)) {
             if (e.dead) continue;   // 이미 죽은 몬스터는 새로 보여주지 않는다
             vis.add(e.id);
@@ -420,6 +425,7 @@ export class World {
 
     updateMarket(this.market, now);
     if (this.parties.size) updateParties(this, now);
+    try { scanScenes(this); } catch (e) { this.fail('임무 현장 찾기', e); }
     try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);

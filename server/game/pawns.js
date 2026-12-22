@@ -1,6 +1,8 @@
 // 사람도 몬스터도 아닌 것들: 몬스터가 노리는 우리 편(분신, 길동무, 지켜야 할 것)과 손댈 수 있는 기물(석등, 종, 짐)
 //   kind 'e' 우리 편: hp 가 있고 몬스터가 노린다(bait). 움직이면 mv·r 을 함께 바꾼다
+//             safe 면 다치지 않는다
 //   kind 'o' 기물   : s(모습 번호)만 바뀐다. use(p) 가 있으면 가까이서 손댈 수 있다. hold 는 손대는 데 걸리는 초
+//                  only(p) 가 있으면 그 사람에게만 보인다
 import { hurtDamage } from '../../shared/formulas.js';
 import { ST_GATHER } from '../../shared/protocol.js';
 import { gridOf } from './aoi.js';
@@ -30,7 +32,7 @@ export function removePawn(world, e) {
 export const bodyOf = (world, id) => world.players.get(id) || world.pawns.get(id);
 
 export function pawnMsg(e) {
-  if (e.kind === 'e') return { id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined };
+  if (e.kind === 'e') return { id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined, gh: e.ghost || undefined };
   return { id: e.id, k: 'o', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), s: e.s, u: e.use ? 1 : 0, n: e.name || undefined, d: e.hold || undefined };
 }
 
@@ -43,7 +45,7 @@ export function setProp(world, e, s, usable) {
 
 // 몬스터에게 맞음. o: { atk, mult, lv }
 export function hurtPawn(world, e, srcId, atk, mult, lv) {
-  if (e.dead || e.gone) return 0;
+  if (e.dead || e.gone || e.safe) return 0;
   const dmg = hurtDamage(atk, mult, e.guard, lv, Math.random());
   e.hp -= dmg;
   world.sendNear(e, { t: 'hit', s: srcId, g: e.id, d: dmg, c: 0, hp: Math.max(0, Math.ceil(e.hp)) });
@@ -60,7 +62,7 @@ export function hurtPawn(world, e, srcId, atk, mult, lv) {
 export function handleTouch(world, p, msg) {
   if (!isInt(msg.id, 1, 1e12) || p.dead || p.gather || p.fishing || p.stunUntil > world.now) return;
   const e = world.pawns.get(msg.id);
-  if (!e || e.kind !== 'o' || !e.use || e.usable === false || e.gone || (e.grid || null) !== (p.grid || null)) return;
+  if (!e || e.kind !== 'o' || (e.only && !e.only(p)) || !e.use || e.usable === false || e.gone || (e.grid || null) !== (p.grid || null)) return;
   if (Math.hypot(e.x - p.x, e.z - p.z) > TOUCH_RANGE + (e.rad || 0)) return world.sys(p, '너무 멉니다.', 'warn');
   const why = e.can?.(p);
   if (why) return world.sys(p, why, 'warn');

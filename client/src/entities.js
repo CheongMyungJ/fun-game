@@ -12,12 +12,13 @@ import { eliteGlow } from './combatfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
+import { dayKey } from '@shared/daily.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { groundAt, heightAt, normalAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
-import { state, events, countItem } from './state.js';
+import { state, events, countItem, serverNow } from './state.js';
 import { uiIcon } from './ui/icons.js';
 
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
@@ -166,7 +167,7 @@ export class Entities {
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
         const el = ELITES[e.el], lv = e.lv || def.lv;
-        ent.def = def; ent.mid = e.m; ent.name = (el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
+        ent.def = def; ent.mid = e.m; ent.name = (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null;
         this._attach(ent, createMonster(e.m));
@@ -192,9 +193,9 @@ export class Entities {
         if (prop) { ent.look = prop; this._attach(ent, createProp(e.m)); ent.radius = prop.rad || 0.8; ent.model.setState?.(0, true, this.game, ent); this.props.add(ent); }
         else {
           this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
-          if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; }
+          if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
-        if (e.m !== 'decoy') ent.plate = this._plate('p-ally', `<div class="pl-name">${esc(ent.name)}</div><div class="pl-hp"><b></b><i></i></div>`);
+        if (e.m !== 'decoy') ent.plate = this._plate('p-ally', `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
       } else if (e.k === 'o') {
         const look = PROPS[e.m];
         ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
@@ -661,7 +662,7 @@ export class Entities {
   // ---------------------------------------------------------- NPC 머리 위 표시(퀘스트)
   refreshNpcMarkers() {
     const me = state.me;
-    const q = state.quests || { active: {}, done: [] };
+    const q = state.quests || { active: {}, done: [] }, day = dayKey(serverNow());
     for (const ent of this.npcs) {
       let mark = '', cls = '';
       for (const quest of QUESTS) {
@@ -670,6 +671,8 @@ export class Entities {
           const done = quest.obj.every((o, i) => (o.type === 'collect' ? countItem(o.item) : prog[i] || 0) >= o.n);
           if (done) { mark = '?'; cls = 'ready'; break; }
           if (!mark) { mark = '?'; cls = 'wait'; }
+        } else if (quest.rep) {      // 날마다 다시 받는 부탁은 다른 빛깔로
+          if (!prog && !mark && me && quest.giver === ent.npc.id && me.lv >= quest.lv && q.rep?.[quest.id] !== day) { mark = '!'; cls = 'rep'; }
         } else if (!prog && me && quest.giver === ent.npc.id && !q.done.includes(quest.id)
           && me.lv >= quest.lv && (!quest.prereq || q.done.includes(quest.prereq))) {
           if (cls !== 'ready') { mark = '!'; cls = 'offer'; }

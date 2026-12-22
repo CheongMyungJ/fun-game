@@ -534,6 +534,7 @@ export class PlayerController {
 
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
+    if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
     if (on) this.game.nav.stop();
     state.auto = !!on;
     this.autoTarget = null;

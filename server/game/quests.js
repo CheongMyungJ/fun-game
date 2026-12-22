@@ -1,11 +1,13 @@
 // 퀘스트: 수락/진행/완료
-import { QUEST_BY_ID } from '../../shared/quests.js';
+import { QUEST_BY_ID, questReward } from '../../shared/quests.js';
+import { dayKey } from '../../shared/daily.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ITEMS } from '../../shared/items.js';
 import { NPC_RANGE } from '../../shared/constants.js';
 import { countItem, removeItem, canAddAll } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
 import { dailyCredit } from './daily.js';
+import { countDeed } from './deeds.js';
 
 const MAX_ACTIVE = 8;
 const questOf = (id) => (typeof id === 'string' && Object.hasOwn(QUEST_BY_ID, id) ? QUEST_BY_ID[id] : null);
@@ -25,6 +27,7 @@ function matches(o, type, key) {
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;
     case 'trial': return key >= o.floor;
+    case 'dungeon': return o.hard ? key === 'hard' : o.id === key;
     default: return true;   // fish, tradeSell, enhance, elite, chest, event
   }
 }
@@ -65,6 +68,7 @@ export function handleQAccept(world, p, msg) {
   if (!def) return;
   if (!nearNpc(world, p, def.giver)) return;
   if (p.q.active[def.id] || p.q.done.includes(def.id)) return;
+  if (def.rep && p.q.rep[def.id] === dayKey(world.now)) return world.sys(p, '오늘은 이미 들어준 부탁입니다. 내일 다시 와 주세요.', 'warn');
   if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 받을 수 있는 의뢰입니다.`, 'warn');
   if (def.prereq && !p.q.done.includes(def.prereq)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
   if (Object.keys(p.q.active).length >= MAX_ACTIVE) return world.sys(p, `의뢰는 한 번에 ${MAX_ACTIVE}개까지 받을 수 있습니다.`, 'warn');
@@ -84,7 +88,8 @@ export function handleQTurnIn(world, p, msg) {
     const have = o.type === 'collect' ? countItem(p.inv, o.item) : prog[i];
     if (have < o.n) return world.sys(p, '아직 의뢰를 끝내지 못했습니다.', 'warn');
   }
-  const rewards = (def.reward.items || []).map(([id, n]) => (ITEMS[id].type === 'equip' ? { id, n, r: 1 } : { id, n }));
+  const pay = questReward(def, p.lv);
+  const rewards = (pay.items || []).map(([id, n]) => (ITEMS[id].type === 'equip' ? { id, n, r: 1 } : { id, n }));
   // 수집품을 낸 뒤의 가방에 보상이 들어가는지 확인
   const test = p.inv.map((it) => (it ? { ...it } : null));
   for (const o of def.obj) if (o.type === 'collect') removeItem(test, o.item, o.n);
@@ -92,15 +97,16 @@ export function handleQTurnIn(world, p, msg) {
 
   for (const o of def.obj) if (o.type === 'collect') removeItem(p.inv, o.item, o.n);
   delete p.q.active[def.id];
-  p.q.done.push(def.id);
+  if (def.rep) p.q.rep[def.id] = dayKey(world.now); else p.q.done.push(def.id);
   const got = giveItems(world, p, rewards);
-  p.gold += def.reward.gold || 0;
-  world.send(p, { t: 'loot', items: got, gold: def.reward.gold || 0, xp: def.reward.xp || 0 });
+  p.gold += pay.gold || 0;
+  world.send(p, { t: 'loot', items: got, gold: pay.gold || 0, xp: pay.xp || 0 });
   world.sendGold(p);
   world.sendQuests(p);
   world.sendInv(p);
   world.sys(p, `의뢰 완료: ${def.name}`, 'good');
-  addXp(world, p, def.reward.xp || 0);
+  addXp(world, p, pay.xp || 0);
+  if (def.rep) { questCredit(world, p, 'errand', def.id, 1); countDeed(world, p, 'errand', 1); }
   world.savePlayer(p);
 }
 

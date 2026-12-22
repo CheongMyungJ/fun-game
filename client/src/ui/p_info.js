@@ -1,8 +1,9 @@
 // 임무(퀘스트)·생활 패널
 import { josa } from '@shared/josa.js';
-import { state, countItem } from '../state.js';
+import { state, countItem, serverNow } from '../state.js';
 import { net } from '../net.js';
-import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
+import { QUESTS, QUEST_BY_ID, objectiveLabel, questReward } from '@shared/quests.js';
+import { dayKey } from '@shared/daily.js';
 import { ITEMS, RECIPES } from '@shared/items.js';
 import { NPC_BY_ID, TOWN_BY_ID, NODE_TYPES, LAKE } from '@shared/world.js';
 import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL } from '@shared/constants.js';
@@ -29,11 +30,12 @@ export function questComplete(q) {
 export function questAvailable(q, ignoreLevel) {
   const qs = state.quests;
   if ((q.id in (qs.active || {})) || (qs.done || []).includes(q.id)) return false;
+  if (q.rep && qs.rep?.[q.id] === dayKey(serverNow())) return false;
   if (q.prereq && !(qs.done || []).includes(q.prereq)) return false;
   return ignoreLevel || state.me.lv >= q.lv;
 }
 export function rewardRow(q) {
-  const r = q.reward || {};
+  const r = questReward(q, state.me.lv) || {};
   return h('div', { class: 'q-rewards' },
     h('span', { class: 'q-rlabel' }, '보상'),
     r.xp ? h('span', { class: 'chip xp' }, `경험치 ${fmt(r.xp)}`) : null,
@@ -41,6 +43,7 @@ export function rewardRow(q) {
     (r.items || []).map(([id, n]) => h('span', { class: 'q-ritem' },
       itemTile(ITEMS[id].type === 'equip' ? { id, r: 1 } : { id, n }, { cls: 'mini' }), `${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`)));
 }
+export const questKind = (q) => (q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련' }[q.id[0]] || '이야기');
 export function objectiveRows(q) {
   if (!q.obj.length) return h('div', { class: 'q-objs' }, h('div', { class: 'q-obj' }, h('span', null, `${NPC_BY_ID[q.turnIn].name}에게 찾아가기`)));
   const prog = questProgress(q);
@@ -49,6 +52,18 @@ export function objectiveRows(q) {
     return h('div', { class: 'q-obj' + (a >= b ? ' done' : '') },
       h('span', null, objectiveLabel(o)), bar(a / b, 'obj', `${a} / ${b}`));
   }));
+}
+
+// ------------------------------------------------------------ 장승의 수수께끼
+export function riddlePanel(ctx, m) {
+  if (!m?.q) return null;
+  let sent = false;
+  const pick = (i) => { if (sent) return; sent = true; net.send({ t: 'riddle', i }); ctx.close(); };
+  return {
+    title: '장승의 수수께끼', seal: '謎', small: true, cls: 'pn-riddle',
+    render: () => h('div', { class: 'rd' }, h('p', { class: 'rd-q' }, m.q), h('div', { class: 'rd-a' }, m.a.map((t, i) => h('button', { class: 'btn', onclick: () => pick(i) }, t))),
+      h('p', { class: 'muted small' }, '틀리면 장승이 성을 냅니다.')),
+  };
 }
 
 // ------------------------------------------------------------ 임무
@@ -63,7 +78,7 @@ export function questsPanel(ctx) {
       const nAvail = QUESTS.filter((q) => questAvailable(q)).length;
       return [
         tabs([['active', '진행 중', nAct || null], ['avail', '받을 수 있는 임무', nAvail || null], ['daily', '오늘의 일', dailyReady() || null]], tab, (k) => { tab = k; sel = null; ctx.refresh(); }),
-        h('span', { class: 'pn-count' }, `완료 ${(qs.done || []).length} / ${QUESTS.length}`),
+        h('span', { class: 'pn-count' }, `완료 ${(qs.done || []).length} / ${QUESTS.filter((q) => !q.rep).length}`),
       ];
     },
     render() {
@@ -85,7 +100,7 @@ export function questsPanel(ctx) {
         const low = tab === 'avail' && me.lv < it.lv;
         return h('button', { class: 'q-item' + (it.id === sel ? ' sel' : '') + (low ? ' low' : ''), onclick: () => { sel = it.id; ctx.refresh(); } },
           h('span', { class: 'q-mark ' + (tab === 'avail' ? (low ? 'lock' : 'new') : done ? 'done' : 'prog') }, tab === 'avail' ? (low ? '封' : '!') : done ? '?' : '…'),
-          h('span', { class: 'q-item-txt' }, h('b', null, it.name), h('small', null, `${it.id[0] === 'l' ? '생활' : '이야기'} · Lv.${it.lv}`)));
+          h('span', { class: 'q-item-txt' }, h('b', null, it.name), h('small', null, `${questKind(it)} · Lv.${it.lv}`)));
       }));
 
       let detail;

@@ -66,6 +66,7 @@
 .plate.p-npc .pl-title { font-size: 10px; font-weight: 500; color: #e8dcc0; }
 .plate.p-npc .pl-mark { font-size: 20px; line-height: 1; height: 22px; font-weight: 900; }
 .plate.p-npc .pl-mark.offer { color: #ffd23a; animation: bob 1s ease-in-out infinite; }
+.plate.p-npc .pl-mark.rep { color: #7fd4ff; animation: bob 1.4s ease-in-out infinite; }
 .plate.p-npc .pl-mark.ready { color: #ffd23a; animation: bob 0.7s ease-in-out infinite; }
 .plate.p-npc .pl-mark.wait { color: #b8b8b8; }
 .plate.p-npc .pl-mark.role { color: #ffe9b0; }
@@ -140,6 +141,17 @@
 .bar.poise.broken { animation: brokenbar 0.4s infinite; } .bar.poise.broken i { background: linear-gradient(#fff, #ffd23a); }
 @keyframes brokenbar { 50% { box-shadow: 0 0 10px 3px #ffd23a; } }
 .hud-boss.elite .boss-name { color: #ffd76a; } .hud-boss.elite .bar.boss { height: calc(9 * var(--u)); }
+.hud-scene { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); width: min(34%, 290px); padding: 5px 14px 7px; border-radius: 10px; background: #14100cd9; border: 1px solid #e0b34c88; text-align: left; font-size: calc(12 * var(--u)); color: #f3e6c0; }
+.hud-scene .sc-top { display: flex; justify-content: space-between; gap: 10px; } .hud-scene b { color: #ffe08a; } .hud-scene span { font-variant-numeric: tabular-nums; font-weight: 700; } .hud-scene span.hurry { color: #ff6a4a; animation: blink 0.5s infinite alternate; }
+.hud-scene p { height: calc(5 * var(--u)); margin: 4px 0 0; border-radius: 3px; background: #000a; overflow: hidden; } .hud-scene p i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(#ffe08a, #e0a53a); transition: width 0.25s linear; }
+.hud-scene .sc-hp i { background: linear-gradient(#a8f0a0, #4aa84a); } .hud-scene .sc-hp.hot i, .hud-scene .sc-v.hot i { background: linear-gradient(#ff9a7a, #d8341c); }
+.hud-scene[data-k=slay] { border-color: #ff7a5a99; } .hud-scene[data-k=slay] .sc-v i { background: linear-gradient(#ff8a6a, #c8321c); }
+.hud-scene[data-k=tail] { padding-left: calc(54 * var(--u)); } .hud-scene[data-k=tail] .sc-v i { background: linear-gradient(#ffd27a, #ff8a2a); }
+.sc-eye { position: absolute; left: calc(12 * var(--u)); top: 50%; width: calc(32 * var(--u)); height: calc(32 * var(--u)); margin-top: calc(-16 * var(--u)); border-radius: 50%; background: #0008; border: 2px solid #9fd0ff; }
+.sc-eye::before { content: ''; position: absolute; left: 14%; right: 14%; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 50%; background: #9fd0ff; transition: height 0.18s, margin 0.18s, background 0.18s; }
+.sc-eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-radius: 50%; background: #1a0f0a; transform: translate(-50%, -50%); transition: width 0.18s, height 0.18s; }
+.sc-eye[data-s="1"] { border-color: #ffd23a; } .sc-eye[data-s="1"]::before { height: 30%; margin-top: -15%; background: #ffd23a; } .sc-eye[data-s="1"]::after { width: 20%; height: 20%; }
+.sc-eye[data-s="2"] { border-color: #ff4a2a; box-shadow: 0 0 16px #ff4a2a; animation: blink 0.25s infinite alternate; } .sc-eye[data-s="2"]::before { height: 62%; margin-top: -31%; background: #ff6a4a; } .sc-eye[data-s="2"]::after { width: 28%; height: 28%; }
 .hud-line { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); white-space: nowrap; padding: 5px 34px; font-family: var(--font-title); font-weight: 700; font-size: calc(15 * var(--u)); color: #ffe0c8; text-shadow: 0 0 10px #ff3a1a, 0 1px 3px #000; background: linear-gradient(90deg, transparent, #3a0c08d8 22%, #3a0c08d8 78%, transparent); animation: bossline 3.8s ease-out forwards; }
 @keyframes bossline { 0% { opacity: 0; letter-spacing: 0.4em; } 10% { opacity: 1; letter-spacing: 0.04em; } 85% { opacity: 1; } 100% { opacity: 0; } }
 /* 필살기: 붓글씨 한 자가 비스듬히 지나간다 */
@@ -347,6 +359,7 @@
 .hud-spirit.full { animation: glow 1.2s infinite; } .hud-spirit.pa b { animation: spa 0.35s; } .hud-spirit.pb b { animation: spb 0.35s; }
 @keyframes spa { 40% { transform: scale(1.5); } } @keyframes spb { 40% { transform: scale(1.51); } }
 .hud-habit { position: absolute; left: 46%; bottom: calc(76 * var(--u) + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(9 * var(--u)); width: max-content; max-width: calc(292 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); border-radius: 10px; background: rgba(18, 26, 38, 0.88); border: 1px solid #6ac0ff88; font-size: calc(12 * var(--u)); line-height: 1.4; color: #e8f2ff; text-shadow: 0 1px 2px #000; }
+.hud-nav:not(.hidden) ~ .hud-habit { bottom: calc(100 * var(--u) + var(--safe-b)); }
 .hud-habit b { flex: none; color: #8ad8ff; font-family: var(--font-title); font-size: calc(14 * var(--u)); } .hud-habit.in { animation: pop 0.25s; }
 .hud-xp { position: absolute; left: 0; right: 0; bottom: 0; height: calc(6 * var(--u) + var(--safe-b) * 0.3); background: #000a; }
 .hud-xp i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #5aa64a, #9fe07a); transition: width 0.3s; }
@@ -407,3 +420,5 @@
 /* ---------------- 주민의 한마디 ---------------- */
 .say { position: absolute; left: 0; top: 0; max-width: 210px; padding: 4px 11px; border-radius: 12px; background: rgba(255, 250, 236, 0.94); color: #3a2a1a; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 6px #0006; pointer-events: none; animation: sayin 0.2s ease-out; }
 @keyframes sayin { from { opacity: 0; } }
+
+@keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }

@@ -12,6 +12,7 @@ import { handleSkUp, handleSkTrait, handleSkReset } from './growth.js';
 import { handleDeedClaim, handleTitle } from './deeds.js';
 import { handleTouch } from './pawns.js';
 import { handleTrialGo, handleTrialPick, handleTrialLeave, handleTrialClaim } from './trial.js';
+import { handleRiddle } from './errand.js';
 import { handleAnswer } from './invite.js';
 import { handleDunGo } from './dungeon.js';
 import { TOGETHER } from './together.js';
@@ -26,7 +27,7 @@ const H = new Map(Object.entries({
   craft: handleCraft, enhance: handleEnhance, salvage: handleSalvage, reroll: handleReroll,
   skUp: handleSkUp, skTrait: handleSkTrait, skReset: handleSkReset,
   deed: handleDeedClaim, title: handleTitle,
-  trialGo: handleTrialGo, trialAns: handleAnswer, dunGo: handleDunGo, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim,
+  trialGo: handleTrialGo, trialAns: handleAnswer, riddle: handleRiddle, dunGo: handleDunGo, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim,
   qAccept: handleQAccept, qTurnIn: handleQTurnIn, qAbandon: handleQAbandon,
   duelReq: handleDuelReq, duelAns: handleDuelAns, duelQuit: handleDuelQuit,
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,

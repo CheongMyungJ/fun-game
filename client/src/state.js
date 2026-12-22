@@ -39,7 +39,9 @@ export const state = {
   inv: [],            // Slot|null 배열 (INV_SIZE)
   eq: {},             // { weapon, head, body, feet, acc }
   dress: newDress(),  // 옷장: { own: [모아 둔 겉모습의 물건 id], sel: { 부위: 물건 id | '-' | 'x' } } (shared/looks.js)
-  quests: { active: {}, done: [] },
+  quests: { active: {}, done: [], rep: {} },
+  scenes: new Map(),           // 임무 현장: 임무 id → 서버가 알려 준 모습(글, 게이지, 자리)
+  carry: null,                 // 들고 있는 짐 { k, until }
   life: {},           // { gather:{lv,xp}, ... }
   buffs: [],          // [{ id, name, until, ... }]
   cds: {},            // { [스킬 id | 'potion']: until(서버 ms) }

@@ -11,6 +11,7 @@ import { gridOf } from './aoi.js';
 import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
 import { trialKill } from './trial.js';
 import { eventKill } from './events.js';
+import { sceneKill } from './errand.js';
 import { COMBAT } from '../../shared/constants.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { dunSteer } from './dunpath.js';
@@ -55,7 +56,7 @@ export function spawnMonster(world, slot) {
 export function createMonster(world, def, x, z, o = {}) {
   const now = world.now;
   const m = {
-    id: world.nextId++, kind: 'm', isPlayer: false, def, type: def.id, slot: o.slot || null, run: o.run || null, ev: o.ev || null, by: o.by || 0,
+    id: world.nextId++, kind: 'm', isPlayer: false, def, type: def.id, slot: o.slot || null, run: o.run || null, ev: o.ev || null, sc: null, by: o.by || 0,
     grid: o.run ? o.run.grid : null,
     hx: x, hz: z, x, z, r: Math.random() * Math.PI * 2 - Math.PI, mv: 0, st: 0, cell: -1, moved: false,
     hp: def.hp, mhp: def.hp, dead: false, awake: false,
@@ -579,5 +580,6 @@ export function killMonster(world, m, killer, back = false) {
   if (killer) onKill(world, killer, m);
   if (m.run) trialKill(world, m, killer); else rewardKill(world, m, killer);
   if (m.ev) eventKill(world, m, killer);
+  if (m.sc) sceneKill(world, m);
   world.schedule(now + CORPSE_MS, () => dropEntity(world, m));
 }

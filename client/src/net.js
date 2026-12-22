@@ -110,7 +110,8 @@ function applyWelcome(msg) {
   state.inv = c.inv || [];
   state.eq = c.eq || {};
   state.dress = c.dress || newDress();
-  state.quests = c.q || { active: {}, done: [] };
+  state.scenes.clear(); state.carry = null;
+  state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
   state.buffs = c.buffs || [];
   state.cds = c.cds || {};
@@ -214,6 +215,7 @@ function dispatch(msg) {
       events.emit('deed', msg);
       break;
     case 'trial': applyTrial(msg); events.emit('trial', msg); break;
+    case 'sc': if (msg.s === 'on') state.scenes.set(msg.id, msg); else if (msg.s === 'end') state.scenes.delete(msg.id); events.emit('scene', msg); break;
     case 'dun': applyDun(msg); events.emit('dun', msg); break;
     case 'event':
       if (msg.s === 'start') state.events.set(msg.e.id, msg.e);
