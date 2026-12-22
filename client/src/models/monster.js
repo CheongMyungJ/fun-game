@@ -5,6 +5,7 @@
 //   몸은 모두 Builder.sweep 으로 빚은 매끈한 스킨 메시 하나(+ 외곽선 + 눈·무늬 발광 메시)이고,
 //   귀·꼬리·갈기·천 조각 같은 곁가지는 addDangle 로 흔들린다. 눈은 'eyes' 본의 크기로 깜빡인다.
 import * as THREE from 'three';
+import { hangul } from './hangul.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade as shadeRaw, mix, TAU } from './util.js';
 import { dunBiped, IRON, ironDress, ironForm } from './dunmon.js';
@@ -608,13 +609,8 @@ function buildGoblin(look, v, kind) {
 }
 
 // ================================================================== 장승(걷는 나무 기둥)
-// 몸통 글씨: 붓글씨 느낌의 획 묶음(칸 안 좌표 -1..1)
-const TOTEM_GLYPHS = [
-  [[-0.9, 0.8, 0.9, 0.8], [-0.7, 0.2, 0.7, 0.2], [0, 0.8, 0, 0.15], [0, 0.2, -0.9, -0.9], [0, 0.2, 0.9, -0.9]],
-  [[-0.9, 0.8, 0.9, 0.8], [0, 0.8, 0, -0.9], [0.15, 0.3, 0.75, -0.25]],
-  [[-0.9, 0.3, 0.9, 0.3], [0, 0.9, 0, 0.25], [0, 0.3, -0.9, -0.9], [0, 0.3, 0.9, -0.9]],
-  [[-0.8, 0.85, 0.8, 0.85], [-0.8, 0.3, 0.8, 0.3], [-0.8, -0.3, 0.8, -0.3], [0, 0.85, 0, -0.95], [-0.8, 0.85, -0.8, 0.3], [0.8, 0.85, 0.8, 0.3]],
-];
+// 몸통에 내려쓴 글씨
+const TOTEM_TEXT = hangul('언덕지기');
 function buildTotem(look) {
   const d = bipedDims({ thigh: 0.17, shin: 0.19, ankle: 0.05, hipW: 0.125, legDrop: 0.02, spineY: 0.3, chestY: 0.4, shoulderY: 0.1, shoulderW: 0.31, neckY: 0.26, upperArm: 0.3, foreArm: 0.3, headR: 0.29 });
   const yH = d.hipY, yW = yH + d.spineY, yC = yW + d.chestY, ySh = yC + d.shoulderY, yN = yC + d.neckY, R = d.headR, HH = 0.62;
@@ -651,7 +647,7 @@ function buildTotem(look) {
   const rect = sup(7);
   surfPatch(B, body, 90 * D2R, 5.05, 25 * D2R, 1.8, red, { seg: 16, rings: 2, lift: 0.004, shape: rect });
   surfPatch(B, body, 90 * D2R, 5.05, 21.5 * D2R, 1.65, paper, { seg: 16, rings: 2, lift: 0.008, shape: rect });
-  TOTEM_GLYPHS.forEach((gl, i) => {
+  TOTEM_TEXT.forEach((gl, i) => {
     const fc = 6.16 - i * 0.74;
     for (const [u0, v0, u1, v1] of gl) B.band(body, [[(90 - u0 * 14) * D2R, fc + v0 * 0.3], [(90 - u1 * 14) * D2R, fc + v1 * 0.3]], 0.02, ink, { lift: 0.012, sub: 1 });
   });
@@ -1126,7 +1122,7 @@ function catHead(B, G, rig, P, s, o) {
   jawGeo(B, [[-0.02, -0.026, 0.09, 0.042], [0.06, -0.03, 0.112, 0.046], [0.14, -0.028, 0.1, 0.042], [0.19, -0.022, 0.07, 0.032]], k, P.muzzle, '#e0667a');
   // 이마 줄무늬
   for (const [f, a0, a1, w] of [[1.5, 60, 120, 0.032], [2.05, 56, 124, 0.036], [2.6, 64, 116, 0.03]]) SB.band(surf, [[a0 * D2R, f + 0.14, 0], [90 * D2R, f, w * k], [a1 * D2R, f + 0.14, 0]], w, P.stripe, { lift });
-  if (o.king) SB.band(surf, [[90 * D2R, 1.35, 0.014 * k], [90 * D2R, 2.85, 0.03 * k]], 0.02, P.stripe, { lift: lift + 0.003 });
+  if (o.king) SB.band(surf, [[90 * D2R, 2.85, 0.03 * k], [90 * D2R, 3.3, 0]], 0.02, P.stripe, { lift });
   for (const sx of [1, -1]) {
     const A = (deg) => (sx > 0 ? 180 - deg : deg) * D2R;
     SB.band(surf, [[A(40), 1.5, 0], [A(18), 1.62, 0.034 * k], [A(-8), 1.8, 0]], 0.03, P.stripe, { lift });

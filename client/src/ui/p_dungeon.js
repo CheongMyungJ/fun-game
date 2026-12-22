@@ -7,6 +7,7 @@ import { ITEMS } from '@shared/items.js';
 import { dayKey } from '@shared/daily.js';
 import { h, fmt, coin, itemTile, itemColor, itemLabel } from './dom.js';
 import { itemIcon } from './icons.js';
+import { mark } from './marks.js';
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const doneToday = (id) => state.dun.day === dayKey(serverNow()) && !!state.dun.got[id];
@@ -18,7 +19,7 @@ export function dungeonPanel(ctx, arg) {
   if (typeof arg === 'string' && DUNGEONS[arg]) pick = arg;
   if (!pick) pick = [...DUNGEON_IDS].reverse().find((id) => me.lv >= DUNGEONS[id].minLv) || DUNGEON_IDS[0];
   return {
-    title: '던전', seal: '洞',
+    title: '던전', seal: 'hongsal',
     render: () => {
       const d = DUNGEONS[pick], canHard = me.lv >= DUNGEON.hard.minLv && !!state.dun.n[pick], H = hard && canHard, key = pick + (H ? '+' : '');
       const party = state.party, lead = !party || party.m.find((x) => x.id === me.id)?.cid === party.lead;
@@ -29,10 +30,10 @@ export function dungeonPanel(ctx, arg) {
         h('div', { class: 'dn-list scroll', 'data-scroll': 'dn' }, DUNGEON_IDS.map((id) => {
           const x = DUNGEONS[id], shut = me.lv < x.minLv;
           return h('button', { class: 'dn-item' + (id === pick ? ' on' : '') + (shut ? ' shut' : ''), style: { '--dc': x.color }, onclick: () => { pick = id; ctx.refresh(); } },
-            h('i', null, x.glyph), h('div', null, h('b', null, x.name), h('small', null, shut ? `레벨 ${x.minLv}부터` : `권장 레벨 ${x.lv}`)), doneToday(id) ? h('em', null, '오늘 완료') : null);
+            h('i', { html: mark('d_' + id) }), h('div', null, h('b', null, x.name), h('small', null, shut ? `레벨 ${x.minLv}부터` : `권장 레벨 ${x.lv}`)), doneToday(id) ? h('em', null, '오늘 완료') : null);
         }), h('p', { class: 'muted small' }, '어디에서든 바로 들어가고, 끝나면 있던 자리로 돌아옵니다.')),
         h('div', { class: 'dn-main scroll', 'data-scroll': 'dm', style: { '--dc': d.color } },
-          h('div', { class: 'dn-head' }, h('i', null, d.glyph), h('div', null, h('b', null, d.name), h('small', null, `요괴 레벨 ${lv} · 1~${DUNGEON.max}명 · 10분 안팎`)),
+          h('div', { class: 'dn-head' }, h('i', { html: mark('d_' + pick) }), h('div', null, h('b', null, d.name), h('small', null, `요괴 레벨 ${lv} · 1~${DUNGEON.max}명 · 10분 안팎`)),
             h('div', { class: 'seg' }, h('button', { class: H ? '' : 'on', onclick: () => { hard = false; ctx.refresh(); } }, '보통'), h('button', { class: H ? 'on' : '', disabled: !canHard, onclick: () => { hard = true; ctx.refresh(); } }, '어려움'))),
           h('p', { class: 'id-desc' }, d.desc),
           h('p', { class: 'dn-tip' }, h('b', null, '이곳의 고비'), d.tip),
@@ -55,7 +56,7 @@ export function dungeonEndPanel(ctx, m) {
   if (!m) return null;
   const s = m.sum || {}, items = Object.entries(s.items || {}), d = DUNGEONS[m.d];
   return {
-    title: m.ok ? '던전을 깼습니다' : '던전에서 나왔습니다', seal: '洞', small: true,
+    title: m.ok ? '던전을 깼습니다' : '던전에서 나왔습니다', seal: 'hongsal', small: true,
     render: () => h('div', { class: 'tr-end scroll', 'data-scroll': 'de' },
       h('div', { class: 'te-top' }, h('small', null, d.name + (m.hard ? ' · 어려움' : '')), h('b', null, m.ok ? mmss(m.sec) : `${m.room}번째 방`), m.rec ? h('em', null, '새 기록') : m.first ? h('em', null, '오늘 첫 완료') : null),
       s.xp || s.gold ? h('div', { class: 'te-got' },

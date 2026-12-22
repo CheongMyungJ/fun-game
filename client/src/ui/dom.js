@@ -7,6 +7,7 @@ import { state } from '../state.js';
 import { UNIQUES, gearName, optionText, optionQuality } from '@shared/gear.js';
 import { LOOK_SLOT_NAMES } from '@shared/looks.js';
 import { itemIcon, uiIcon } from './icons.js';
+import { mark } from './marks.js';
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -74,7 +75,8 @@ export function itemTile(inst, opts = {}) {
     onclick: opts.onClick || null,
   });
   if (!def) {
-    if (opts.placeholder) el.appendChild(h('span', { class: 'ph' }, opts.placeholder));
+    if (opts.mark) el.appendChild(h('span', { class: 'ph', html: mark(opts.mark) }));
+    else if (opts.placeholder) el.appendChild(h('span', { class: 'ph' }, opts.placeholder));
     if (opts.badge) el.appendChild(h('span', { class: 'bdg' }, opts.badge));
     return el;
   }

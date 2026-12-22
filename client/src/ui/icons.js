@@ -160,7 +160,8 @@ const UI = {
   chest: t('M3.5 11c0-3.5 2-5.5 5-5.5h7c3 0 5 2 5 5.5v8.5h-17z') + o('M3.5 11.5h17M10 11.5v3.5h4v-3.5'),
   medal: t('M12 9.5a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6z') + o('M9 10.3L5.5 3.5h4L12 8l2.5-4.5h4L15 10.3M10 15.3l1.5 1.5 2.8-3'),
   trial: t('M4 20.5V9l8-5.5L20 9v11.5z') + o('M2.5 9.5L12 3l9.5 6.5M8 20.5v-7h8v7M12 13.5v7'),
-  torii: t('M6.5 9h11v11.5h-11z') + o('M3 5.5c6 1.4 12 1.4 18 0M4.5 9h15M7 5.9V20.5M17 5.9V20.5M12 13.5v7'),
+  // 홍살문: 곧은 두 기둥과 가로대 사이로 화살이 솟는다
+  hongsal: o('M4.5 4v17M19.5 4v17M2.5 8.5h19M2.5 13h19M8.3 13V4.5M12 13V3.5M15.7 13V4.5') + s('M8.3 1.7l1.3 3.3H7zM12 .5l1.3 3.5h-2.600zM15.7 1.7L17 5h-2.600zM4.5 1.5l1.200 3H3.3zM19.5 1.5l1.200 3h-2.400z'),
   lock: t('M5.5 11h13v9.5h-13z') + o('M8 11V8a4 4 0 0 1 8 0v3M12 14.5v2.5'),
   spark: t('M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z'),
   boss: t('M4 9L3 3.5l5 2.3c2.5-1 5.5-1 8 0l5-2.3L20 9c1.5 5-1 11-8 11.5C5 20 2.5 14 4 9z') + o('M7.5 11l3 1.5M16.5 11l-3 1.5M9 16.5c2 1 4 1 6 0M12 6v2.5'),
@@ -168,5 +169,6 @@ const UI = {
 export function uiIcon(name, cls = '') {
   return `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI[name] || ''}</svg>`;
 }
+export const hasUiIcon = (name) => Object.hasOwn(UI, name);
 export const UI_ICONS = Object.keys(UI);
 export const ITEM_ICON_IDS = Object.keys(ITEM);

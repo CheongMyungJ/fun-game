@@ -1,7 +1,7 @@
 // 직업과 전투 동작(기본 공격 콤보, 스킬) 정의.
 //
 // 동작(action) 공통 형식:
-//   id, name, glyph(버튼에 표시할 한자), lv(습득 레벨), mp, cd(초), dur(동작 길이 초),
+//   id, name, lv(습득 레벨), mp, cd(초), dur(동작 길이 초),
 //   cancel(이 시간 이후 다음 동작 입력 가능), anim(모델 애니메이션 이름), range(자동 조준·자동사냥용 유효 사거리),
 //   aim: 'dir'(바라보는 방향) | 'ground'(전방 d 미터 지점, cast 메시지의 d 사용, 최대 aimMax) | 'seek'(적의 등 뒤로 d 미터 옮겨 간다),
 //   manual: 자동사냥이 쓰지 않는 기술,
@@ -33,27 +33,27 @@
 export const SKILLS = {
   // ------------------------------------------------------------ 검객
   sw_dash: {
-    id: 'sw_dash', name: '돌진 베기', glyph: '突', lv: 1, mp: 8, cd: 5, dur: 0.5, cancel: 0.36, anim: 'dashSlash', range: 7, aim: 'dir',
+    id: 'sw_dash', name: '돌진 베기', lv: 1, mp: 8, cd: 5, dur: 0.5, cancel: 0.36, anim: 'dashSlash', range: 7, aim: 'dir',
     move: { dist: 7, t0: 0.04, t1: 0.26 },
     hits: [{ t: 0.27, shape: 'rect', len: 2.6, back: 7, wid: 3.0, mult: 2.0, kb: 1 }],
     fx: { kind: 'slash', color: '#ffd9a0' },
     desc: '전방으로 빠르게 파고들며 경로의 적을 벤다.',
   },
   sw_spin: {
-    id: 'sw_spin', name: '회전 베기', glyph: '旋', lv: 3, mp: 14, cd: 8, dur: 0.8, cancel: 0.62, anim: 'spin', range: 3.2, aim: 'dir',
+    id: 'sw_spin', name: '회전 베기', lv: 3, mp: 14, cd: 8, dur: 0.8, cancel: 0.62, anim: 'spin', range: 3.2, aim: 'dir',
     hits: [{ t: 0.2, shape: 'circle', rad: 3.9, fwd: 0, mult: 1.25 }, { t: 0.5, shape: 'circle', rad: 3.9, fwd: 0, mult: 1.6, kb: 2 }],
     fx: { kind: 'spin', color: '#ffe6b0' },
     desc: '검을 크게 휘둘러 주변의 적을 두 번 벤다.',
   },
   sw_roar: {
-    id: 'sw_roar', name: '호령', glyph: '吼', lv: 6, mp: 18, cd: 16, dur: 0.7, cancel: 0.5, anim: 'roar', range: 4.5, aim: 'dir',
+    id: 'sw_roar', name: '호령', lv: 6, mp: 18, cd: 16, dur: 0.7, cancel: 0.5, anim: 'roar', range: 4.5, aim: 'dir',
     hits: [{ t: 0.3, shape: 'circle', rad: 5.6, fwd: 0, mult: 0.6, stun: 1.8 }],
     buff: { id: 'roar', name: '호령', dur: 8, def: 0.4 },
     fx: { kind: 'shock', color: '#ffcf70' },
     desc: '기합으로 주변 적을 기절시키고 8초간 방어력이 40% 오른다.',
   },
   sw_tiger: {
-    id: 'sw_tiger', name: '범의 일격', glyph: '虎', lv: 10, mp: 30, cd: 22, dur: 1.0, cancel: 0.8, anim: 'leapSmash', range: 6.5, aim: 'dir',
+    id: 'sw_tiger', name: '범의 일격', lv: 10, mp: 30, cd: 22, dur: 1.0, cancel: 0.8, anim: 'leapSmash', range: 6.5, aim: 'dir',
     move: { dist: 5, t0: 0.1, t1: 0.45 }, iframe: [0.1, 0.5],
     hits: [{ t: 0.55, shape: 'circle', rad: 5.2, fwd: 1.5, mult: 4.1, kb: 3, stun: 0.8 }],
     fx: { kind: 'smash', color: '#ff9a3c' },
@@ -61,13 +61,13 @@ export const SKILLS = {
   },
 
   sw_parry: {
-    id: 'sw_parry', name: '되받아치기', glyph: '返', lv: 15, mp: 14, cd: 11, dur: 1.1, cancel: 0.95, anim: 'guard', range: 3, aim: 'dir', manual: true,
+    id: 'sw_parry', name: '되받아치기', lv: 15, mp: 14, cd: 11, dur: 1.1, cancel: 0.95, anim: 'guard', range: 3, aim: 'dir', manual: true,
     hits: [], art: { k: 'parry', t0: 0.03, t1: 0.95, rad: 4.8, mult: 3.4, stun: 1.4, refund: 0.6 },
     fx: { kind: 'guard', color: '#ffe08a' },
     desc: '1초 남짓 칼을 세워 버틴다. 그 사이 맞을 공격을 흘리고 둘레의 적을 크게 되받아친다. 성공하면 재사용 대기가 60% 줄어든다.',
   },
   sw_swords: {
-    id: 'sw_swords', name: '어검술', glyph: '劍', lv: 25, mp: 32, cd: 26, dur: 0.6, cancel: 0.45, anim: 'swordUp', range: 7, aim: 'dir',
+    id: 'sw_swords', name: '춤추는 칼', lv: 25, mp: 32, cd: 26, dur: 0.6, cancel: 0.45, anim: 'swordUp', range: 7, aim: 'dir',
     hits: [], art: { k: 'orbs', n: 6, dur: 14, mult: 1.15 },
     fx: { kind: 'orbs', color: '#bfe8ff' },
     desc: '칼 여섯 자루를 불러 몸에 두른다. 공격이 맞을 때마다 한 자루가 날아가 꽂히고, 구르면 남은 칼이 한꺼번에 쏟아진다.',
@@ -75,39 +75,39 @@ export const SKILLS = {
 
   // ------------------------------------------------------------ 궁사
   ar_rapid: {
-    id: 'ar_rapid', name: '속사', glyph: '連', lv: 1, mp: 10, cd: 5, dur: 0.95, cancel: 0.8, anim: 'rapid', range: 17, aim: 'dir',
+    id: 'ar_rapid', name: '잇달아 쏘기', lv: 1, mp: 10, cd: 5, dur: 0.95, cancel: 0.8, anim: 'rapid', range: 17, aim: 'dir',
     hits: [0.15, 0.3, 0.45, 0.6, 0.75].map((t) => ({ t, shape: 'proj', speed: 42, range: 20, rad: 0.55, mult: 0.65 })),
     fx: { kind: 'arrow', color: '#e8ffd0' },
     desc: '화살 다섯 발을 잇달아 쏜다.',
   },
   ar_back: {
-    id: 'ar_back', name: '물러 쏘기', glyph: '退', lv: 3, mp: 12, cd: 7, dur: 0.6, cancel: 0.45, anim: 'backShot', range: 14, aim: 'dir',
+    id: 'ar_back', name: '물러 쏘기', lv: 3, mp: 12, cd: 7, dur: 0.6, cancel: 0.45, anim: 'backShot', range: 14, aim: 'dir',
     move: { dist: -6, t0: 0, t1: 0.28 }, iframe: [0, 0.3],
     hits: [{ t: 0.36, shape: 'proj', speed: 48, range: 22, rad: 0.85, pierce: true, mult: 1.8, kb: 2 }],
     fx: { kind: 'arrow', color: '#b8ff9a', big: true },
     desc: '뒤로 뛰어 물러나며 관통 화살을 쏜다. 도약 중 무적.',
   },
   ar_rain: {
-    id: 'ar_rain', name: '화살비', glyph: '雨', lv: 6, mp: 20, cd: 12, dur: 0.7, cancel: 0.55, anim: 'skyShot', range: 14, aim: 'ground', aimMax: 15, aimDefault: 9,
+    id: 'ar_rain', name: '화살비', lv: 6, mp: 20, cd: 12, dur: 0.7, cancel: 0.55, anim: 'skyShot', range: 14, aim: 'ground', aimMax: 15, aimDefault: 9,
     hits: [0.5, 0.8, 1.1, 1.4].map((t) => ({ t, shape: 'circle', rad: 4.3, mult: 0.75, slow: { pct: 0.3, dur: 2 } })),
     fx: { kind: 'rain', color: '#d8ffc0' },
     desc: '하늘로 쏜 화살이 지정한 곳에 비처럼 쏟아진다.',
   },
   ar_snipe: {
-    id: 'ar_snipe', name: '신궁의 일시', glyph: '貫', lv: 10, mp: 30, cd: 20, dur: 1.1, cancel: 0.9, anim: 'snipe', range: 24, aim: 'dir',
+    id: 'ar_snipe', name: '꿰뚫는 화살', lv: 10, mp: 30, cd: 20, dur: 1.1, cancel: 0.9, anim: 'snipe', range: 24, aim: 'dir',
     hits: [{ t: 0.7, shape: 'proj', speed: 62, range: 30, rad: 1.1, pierce: true, mult: 4.2, kb: 3 }],
     fx: { kind: 'arrow', color: '#fff7a8', big: true, charge: true },
     desc: '기를 모아 모든 것을 꿰뚫는 화살 한 발을 쏜다.',
   },
 
   ar_trap: {
-    id: 'ar_trap', name: '올무', glyph: '罠', lv: 15, mp: 14, cd: 9, dur: 0.5, cancel: 0.36, anim: 'plant', range: 9, aim: 'ground', aimMax: 9, aimDefault: 1.5,
+    id: 'ar_trap', name: '올무', lv: 15, mp: 14, cd: 9, dur: 0.5, cancel: 0.36, anim: 'plant', range: 9, aim: 'ground', aimMax: 9, aimDefault: 1.5,
     hits: [], art: { k: 'trap', rad: 1.5, boom: 3.4, arm: 0.6, dur: 25, max: 2, mult: 2.3, stun: 2 },
     fx: { kind: 'trap', color: '#ffe07a' },
     desc: '바닥에 덫을 놓는다. 밟은 적과 둘레의 적을 2초 묶는다. 두 개까지 미리 깔아 두고 적을 끌어들일 수 있다.',
   },
   ar_hawk: {
-    id: 'ar_hawk', name: '매 부르기', glyph: '鷹', lv: 25, mp: 28, cd: 28, dur: 0.6, cancel: 0.45, anim: 'skyShot', range: 16, aim: 'dir',
+    id: 'ar_hawk', name: '매 부르기', lv: 25, mp: 28, cd: 28, dur: 0.6, cancel: 0.45, anim: 'skyShot', range: 16, aim: 'dir',
     hits: [], art: { k: 'hawk', dur: 15, every: 0.9, mult: 0.85, weak: 0.15 },
     fx: { kind: 'hawk', color: '#ffd890' },
     desc: '매를 띄운다. 15초 동안 내가 때린 적을 쫓아 쪼고, 쪼인 적은 잠시 받는 피해가 15% 는다.',
@@ -115,68 +115,68 @@ export const SKILLS = {
 
   // ------------------------------------------------------------ 도사
   mg_fire: {
-    id: 'mg_fire', name: '화염부', glyph: '火', lv: 1, mp: 12, cd: 4, dur: 0.6, cancel: 0.45, anim: 'castFwd', range: 16, aim: 'dir',
+    id: 'mg_fire', name: '불부적', lv: 1, mp: 12, cd: 4, dur: 0.6, cancel: 0.45, anim: 'castFwd', range: 16, aim: 'dir',
     hits: [{ t: 0.3, shape: 'proj', speed: 24, range: 20, rad: 0.8, mult: 1.9, explode: 3.2 }],
     fx: { kind: 'fireball', color: '#ff7a2a' },
     desc: '불타는 부적을 날려 닿은 곳을 폭발시킨다.',
   },
   mg_frost: {
-    id: 'mg_frost', name: '빙결진', glyph: '氷', lv: 3, mp: 18, cd: 10, dur: 0.7, cancel: 0.5, anim: 'castUp', range: 4.5, aim: 'dir',
+    id: 'mg_frost', name: '서릿발', lv: 3, mp: 18, cd: 10, dur: 0.7, cancel: 0.5, anim: 'castUp', range: 4.5, aim: 'dir',
     hits: [{ t: 0.3, shape: 'circle', rad: 5.6, fwd: 0, mult: 1.2, stun: 1.5, slow: { pct: 0.5, dur: 3 } }],
     fx: { kind: 'frost', color: '#9fe8ff' },
     desc: '주변을 얼려 적을 잠시 얼리고 느리게 만든다.',
   },
   mg_blink: {
-    id: 'mg_blink', name: '축지', glyph: '縮', lv: 6, mp: 14, cd: 8, dur: 0.35, cancel: 0.25, anim: 'blink', range: 0, aim: 'dir',
+    id: 'mg_blink', name: '축지', lv: 6, mp: 14, cd: 8, dur: 0.35, cancel: 0.25, anim: 'blink', range: 0, aim: 'dir',
     move: { dist: 9, t0: 0, t1: 0.1, blink: true }, iframe: [0, 0.35],
     hits: [{ t: 0.14, shape: 'circle', rad: 3.2, fwd: 0, mult: 1.0, kb: 1.5 }],
     fx: { kind: 'blink', color: '#c9b8ff' },
     desc: '순식간에 전방으로 이동한다. 도착 지점 주변에 충격을 준다.',
   },
   mg_thunder: {
-    id: 'mg_thunder', name: '낙뢰', glyph: '雷', lv: 10, mp: 34, cd: 20, dur: 1.0, cancel: 0.8, anim: 'castUp', range: 14, aim: 'ground', aimMax: 15, aimDefault: 9,
+    id: 'mg_thunder', name: '벼락 내리기', lv: 10, mp: 34, cd: 20, dur: 1.0, cancel: 0.8, anim: 'castUp', range: 14, aim: 'ground', aimMax: 15, aimDefault: 9,
     hits: [{ t: 0.5, shape: 'circle', rad: 4.8, mult: 1.6 }, { t: 0.8, shape: 'circle', rad: 4.8, mult: 1.6 }, { t: 1.1, shape: 'circle', rad: 4.8, mult: 1.6, stun: 1 }],
     fx: { kind: 'thunder', color: '#fff48a' },
     desc: '지정한 곳에 벼락을 세 번 내리친다.',
   },
 
   mg_well: {
-    id: 'mg_well', name: '태극진', glyph: '陣', lv: 15, mp: 24, cd: 14, dur: 0.7, cancel: 0.5, anim: 'castUp', range: 14, aim: 'ground', aimMax: 15, aimDefault: 8,
+    id: 'mg_well', name: '태극 소용돌이', lv: 15, mp: 24, cd: 14, dur: 0.7, cancel: 0.5, anim: 'castUp', range: 14, aim: 'ground', aimMax: 15, aimDefault: 8,
     hits: [], art: { k: 'well', rad: 6.5, arm: 0.35, dur: 4, every: 0.4, mult: 0.32, pull: 1.3, end: 1.5 },
     fx: { kind: 'well', color: '#8fb8ff' },
-    desc: '땅에 소용돌이치는 진을 펼쳐 4초 동안 적을 가운데로 끌어모으고, 끝날 때 터진다.',
+    desc: '땅에 태극을 돌려 4초 동안 적을 가운데로 끌어모으고, 끝날 때 터진다.',
   },
   mg_ward: {
-    id: 'mg_ward', name: '금강결계', glyph: '界', lv: 25, mp: 34, cd: 30, dur: 0.6, cancel: 0.45, anim: 'castUp', range: 9, aim: 'dir',
+    id: 'mg_ward', name: '금줄 치기', lv: 25, mp: 34, cd: 30, dur: 0.6, cancel: 0.45, anim: 'castUp', range: 9, aim: 'dir',
     hits: [], art: { k: 'ward', rad: 6, dur: 9, cut: 0.4, haste: 2 },
     fx: { kind: 'ward', color: '#ffe6a0' },
-    desc: '선 자리에 결계를 친다. 9초 동안 안에 있는 우리 편은 피해를 40% 덜 받고 재사용 대기가 두 배로 빨리 돌며, 날아드는 탄이 지워진다.',
+    desc: '선 자리에 금줄을 두른다. 9초 동안 안에 있는 우리 편은 피해를 40% 덜 받고 재사용 대기가 두 배로 빨리 돌며, 날아드는 탄이 지워진다.',
   },
 
   // ------------------------------------------------------------ 자객
   as_stab: {
-    id: 'as_stab', name: '그림자 찌르기', glyph: '影', lv: 1, mp: 8, cd: 4, dur: 0.4, cancel: 0.28, anim: 'dashStab', range: 6.5, aim: 'dir',
+    id: 'as_stab', name: '그림자 찌르기', lv: 1, mp: 8, cd: 4, dur: 0.4, cancel: 0.28, anim: 'dashStab', range: 6.5, aim: 'dir',
     move: { dist: 6.5, t0: 0, t1: 0.18 }, iframe: [0, 0.18],
     hits: [{ t: 0.19, shape: 'rect', len: 2.2, back: 6.5, wid: 2.4, mult: 1.8 }],
     fx: { kind: 'slash', color: '#c9a0ff' },
     desc: '그림자처럼 적을 꿰뚫고 지나간다. 이동 중 무적.',
   },
   as_flurry: {
-    id: 'as_flurry', name: '연환참', glyph: '亂', lv: 3, mp: 14, cd: 7, dur: 0.9, cancel: 0.75, anim: 'flurry', range: 2.6, aim: 'dir',
+    id: 'as_flurry', name: '몰아 베기', lv: 3, mp: 14, cd: 7, dur: 0.9, cancel: 0.75, anim: 'flurry', range: 2.6, aim: 'dir',
     hits: [0.1, 0.25, 0.4, 0.55].map((t) => ({ t, shape: 'arc', range: 3.1, angle: 120, mult: 0.6 }))
       .concat([{ t: 0.7, shape: 'arc', range: 3.3, angle: 130, mult: 0.9, kb: 1.5 }]),
     fx: { kind: 'flurry', color: '#e0c0ff' },
     desc: '눈에 보이지 않는 속도로 다섯 번 벤다.',
   },
   as_stealth: {
-    id: 'as_stealth', name: '은신', glyph: '隱', lv: 6, mp: 16, cd: 16, dur: 0.3, cancel: 0.2, anim: 'vanish', range: 0, aim: 'dir',
+    id: 'as_stealth', name: '은신', lv: 6, mp: 16, cd: 16, dur: 0.3, cancel: 0.2, anim: 'vanish', range: 0, aim: 'dir',
     hits: [], stealth: 3.5,
     buff: { id: 'ambush', name: '기습', dur: 6, atk: 0.5 },
     fx: { kind: 'smoke', color: '#7a6a9a' },
     desc: '3.5초간 모습을 감춰 적의 눈을 피하고, 6초간 공격력이 50% 오른다.',
   },
   as_storm: {
-    id: 'as_storm', name: '혈풍', glyph: '嵐', lv: 10, mp: 30, cd: 20, dur: 1.0, cancel: 0.85, anim: 'spinDash', range: 7, aim: 'dir',
+    id: 'as_storm', name: '칼바람', lv: 10, mp: 30, cd: 20, dur: 1.0, cancel: 0.85, anim: 'spinDash', range: 7, aim: 'dir',
     move: { dist: 8, t0: 0.1, t1: 0.8 }, iframe: [0.1, 0.8],
     hits: [0.2, 0.4, 0.6, 0.8].map((t) => ({ t, shape: 'circle', rad: 3.3, fwd: 0, mult: 1.2 })),
     fx: { kind: 'spin', color: '#ff7a9a' },
@@ -184,14 +184,14 @@ export const SKILLS = {
   },
 
   as_decoy: {
-    id: 'as_decoy', name: '그림자 분신', glyph: '分', lv: 15, mp: 16, cd: 15, dur: 0.45, cancel: 0.32, anim: 'vanish', range: 6, aim: 'dir',
+    id: 'as_decoy', name: '그림자 분신', lv: 15, mp: 16, cd: 15, dur: 0.45, cancel: 0.32, anim: 'vanish', range: 6, aim: 'dir',
     move: { dist: -4.5, t0: 0.02, t1: 0.24 }, iframe: [0, 0.4],
     hits: [], art: { k: 'decoy', dur: 4.5, taunt: 12, boom: 4.2, mult: 2.6 },
     fx: { kind: 'smoke', color: '#9a7ae0' },
     desc: '그림자를 남기고 뒤로 물러난다. 둘레의 적이 4.5초 동안 분신을 쫓고, 분신은 사라지며 터진다.',
   },
   as_exec: {
-    id: 'as_exec', name: '숨통 끊기', glyph: '斷', lv: 25, mp: 24, cd: 16, dur: 0.5, cancel: 0.36, anim: 'crossSlash', range: 11, aim: 'seek', aimMax: 14, iframe: [0, 0.32],
+    id: 'as_exec', name: '숨통 끊기', lv: 25, mp: 24, cd: 16, dur: 0.5, cancel: 0.36, anim: 'crossSlash', range: 11, aim: 'seek', aimMax: 14, iframe: [0, 0.32],
     hits: [{ t: 0.16, shape: 'arc', range: 3, angle: 140, mult: 2.8, exec: 0.35, execMul: 1.9, reset: true }], art: { k: 'seek' },
     fx: { kind: 'exec', color: '#ff6a8a' },
     desc: '적의 등 뒤로 단숨에 옮겨 가 벤다. 체력이 35% 아래면 피해가 두 배 가까이 늘고, 쓰러뜨리면 바로 다시 쓸 수 있다.',
@@ -199,26 +199,26 @@ export const SKILLS = {
 
   // ------------------------------------------------------------ 필살기 (기세 100)
   sw_ult: {
-    id: 'sw_ult', name: '백호 강림', glyph: '白', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.6, cancel: 1.35, anim: 'leapSmash', range: 8, aim: 'dir',
+    id: 'sw_ult', name: '범 내려온다', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.6, cancel: 1.35, anim: 'leapSmash', range: 8, aim: 'dir',
     move: { dist: 5, t0: 0.15, t1: 0.5 }, iframe: [0, 1.35],
     hits: [{ t: 0.5, shape: 'circle', rad: 6, fwd: 1.5, mult: 3.6, stun: 1 }, { t: 0.85, shape: 'circle', rad: 7.2, fwd: 1.5, mult: 3.6 }, { t: 1.2, shape: 'circle', rad: 8.5, fwd: 1.5, mult: 6, kb: 4, stun: 1.2 }],
     fx: { kind: 'smash', color: '#dff2ff' },
     desc: '흰 범의 기운을 두르고 뛰어올라 땅을 세 번 뒤흔든다. 쓰는 동안 무적.',
   },
   ar_ult: {
-    id: 'ar_ult', name: '하늘을 덮는 화살', glyph: '天', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.0, cancel: 0.8, anim: 'skyShot', range: 16, aim: 'ground', aimMax: 17, aimDefault: 9, iframe: [0, 0.8],
+    id: 'ar_ult', name: '하늘을 덮는 화살', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.0, cancel: 0.8, anim: 'skyShot', range: 16, aim: 'ground', aimMax: 17, aimDefault: 9, iframe: [0, 0.8],
     hits: [0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9].map((t, i) => ({ t, shape: 'circle', rad: 6.5, mult: i === 7 ? 3.4 : 1.4, slow: { pct: 0.4, dur: 2 }, ...(i === 7 ? { stun: 1 } : null) })),
     fx: { kind: 'rain', color: '#fff3a0' },
     desc: '하늘을 뒤덮을 만큼 화살을 쏟아부어 넓은 곳을 쓸어 버린다.',
   },
   mg_ult: {
-    id: 'mg_ult', name: '오방신뢰', glyph: '五', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.3, cancel: 1.0, anim: 'castUp', range: 15, aim: 'ground', aimMax: 16, aimDefault: 9, iframe: [0, 0.9],
+    id: 'mg_ult', name: '오방 벼락', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.3, cancel: 1.0, anim: 'castUp', range: 15, aim: 'ground', aimMax: 16, aimDefault: 9, iframe: [0, 0.9],
     hits: [0.5, 0.75, 1.0, 1.25, 1.6].map((t, i) => ({ t, shape: 'circle', rad: i === 4 ? 7.5 : 6.2, mult: i === 4 ? 5.2 : 2, ...(i === 4 ? { stun: 1.6 } : null) })),
     fx: { kind: 'thunder', color: '#c9b8ff' },
     desc: '다섯 방위의 신장을 불러 벼락을 잇달아 내리꽂는다.',
   },
   as_ult: {
-    id: 'as_ult', name: '만월난영', glyph: '月', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.4, cancel: 1.2, anim: 'spinDash', range: 7, aim: 'dir',
+    id: 'as_ult', name: '보름달 칼춤', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.4, cancel: 1.2, anim: 'spinDash', range: 7, aim: 'dir',
     move: { dist: 7, t0: 0.05, t1: 1.0 }, iframe: [0, 1.25],
     hits: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((t) => ({ t, shape: 'circle', rad: 4.6, fwd: 0, mult: 1.5 })).concat([{ t: 1.15, shape: 'circle', rad: 5.6, fwd: 0, mult: 4.6, crit: 0.5, kb: 2 }]),
     fx: { kind: 'spin', color: '#e8dcff' },

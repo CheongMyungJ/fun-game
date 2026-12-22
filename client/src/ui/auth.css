@@ -84,7 +84,7 @@ body.has-world .auth::after { background: linear-gradient(90deg, rgba(8, 6, 5, 0
 .char-card.sel b, .class-card.sel b { color: var(--gold); }
 .char-card.empty { border-style: dashed; background: rgba(18, 14, 10, 0.55); color: var(--paper-dim); }
 
-/* 3D 미리보기가 들어올 자리 (기본은 직업색 + 큰 한자) */
+/* 3D 미리보기가 들어올 자리 (기본은 직업색 + 큰 표식) */
 .class-preview {
   --cc: #666;
   position: relative; width: min(120px, 100%); height: clamp(64px, 26vh, 160px); border-radius: 10px; overflow: hidden; display: grid; place-items: center;
@@ -106,7 +106,7 @@ body.has-world .auth::after { background: linear-gradient(90deg, rgba(8, 6, 5, 0
 .class-skills i {
   --gc: var(--red);
   width: 24px; height: 24px; display: grid; place-items: center; font-style: normal; font-family: var(--font-title); font-weight: 700; font-size: 13px; color: #fff6e4;
-  border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--gc) 60%, #fff 40%), color-mix(in srgb, var(--gc) 75%, #000 25%) 65%, color-mix(in srgb, var(--gc) 40%, #000 60%));
+  border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--gc) 78%, #000 22%), color-mix(in srgb, var(--gc) 52%, #000 48%) 65%, color-mix(in srgb, var(--gc) 26%, #000 74%));
   box-shadow: 0 0 0 1.5px rgba(226, 180, 88, 0.5); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 .auth-foot { display: flex; align-items: center; gap: 10px; }

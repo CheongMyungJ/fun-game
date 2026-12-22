@@ -7,10 +7,10 @@ import { CLASSES, CLASS_IDS, SKILLS } from '@shared/classes.js';
 import { CHAR_SLOTS, GAME_NAME } from '@shared/constants.js';
 import { USER_RE, NAME_RE } from '@shared/protocol.js';
 import { h } from './dom.js';
+import { mark } from './marks.js';
 import { showRecovery } from './account.js';
 import { canInstall, install, isStandalone, isIos } from '../version.js';
 
-const CLASS_GLYPH = { swordsman: '劍', archer: '弓', mage: '道', assassin: '刺' };
 const LAST_CHAR_KEY = 'tigerhill.lastChar';
 const LAST_USER_KEY = 'tigerhill.lastUser';
 
@@ -80,7 +80,7 @@ function setStage(...kids) { stage.replaceChildren(...kids); }
 
 function titleBlock(small) {
   return h('div', { class: 'auth-title' + (small ? ' small' : '') },
-    h('span', { class: 'auth-seal' }, '虎'),
+    h('span', { class: 'auth-seal', html: mark('tiger') }),
     h('h1', null, GAME_NAME),
     small ? null : h('p', null, '검은 기운에 물든 산군의 언덕을 되찾아라'));
 }
@@ -183,7 +183,7 @@ function showRetry(text) {
 function previewBox(classId, extraClass) {
   const c = CLASSES[classId];
   return h('div', { class: 'class-preview' + (extraClass ? ' ' + extraClass : ''), 'data-class': classId, style: { '--cc': c ? c.color : '#666' } },
-    h('span', { class: 'cp-glyph' }, CLASS_GLYPH[classId] || '?'));
+    h('span', { class: 'cp-glyph', html: c ? mark('c_' + classId) : '?' }));
 }
 
 function showCharacters(chars, selectId) {
@@ -277,7 +277,7 @@ function showCreate(chars) {
     const c = CLASSES[cls];
     infoEl.replaceChildren(
       h('p', null, c.desc),
-      h('div', { class: 'class-skills' }, c.skills.map((sid) => h('span', null, h('i', { style: { '--gc': SKILLS[sid].fx?.color || c.color } }, SKILLS[sid].glyph), SKILLS[sid].name))));
+      h('div', { class: 'class-skills' }, c.skills.map((sid) => h('span', null, h('i', { style: { '--gc': SKILLS[sid].fx?.color || c.color }, html: mark(sid) }), SKILLS[sid].name))));
     root.dispatchEvent(new CustomEvent('auth-previews'));
   };
 

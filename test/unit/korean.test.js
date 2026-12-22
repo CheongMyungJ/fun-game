@@ -1,0 +1,57 @@
+// 게임에 한자가 섞이지 않는가, 글자 대신 쓰는 표식이 빠짐없이 있는가, 현판의 한글이 제대로 풀리는가
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { SKILLS, CLASSES } from '../../shared/classes.js';
+import { BOONS } from '../../shared/boons.js';
+import { PASSIVES } from '../../shared/growth.js';
+import { DUNGEONS } from '../../shared/dungeons.js';
+import { FIELD_EVENTS } from '../../shared/fieldevents.js';
+import { LOOK_SLOTS } from '../../shared/looks.js';
+import { NPCS } from '../../shared/world.js';
+import { mark, hasMark, MARKS } from '../../client/src/ui/marks.js';
+import { hangul } from '../../client/src/models/hangul.js';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const HANJA = /[\u2e80-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+test('화면과 코드에 한자가 없다', () => {
+  const bad = [];
+  for (const dir of ['client/src', 'client/public', 'client/index.html', 'shared', 'server']) {
+    const at = path.join(root, dir), list = fs.statSync(at).isFile() ? [at] : fs.readdirSync(at, { recursive: true }).map((f) => path.join(at, f));
+    for (const f of list) {
+      if (!/\.(js|css|html|svg|webmanifest)$/.test(f)) continue;
+      fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (HANJA.test(l)) bad.push(`${path.relative(root, f)}:${i + 1}`); });
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('기술·가호·직업·던전마다 표식이 있다', () => {
+  const need = [...Object.keys(SKILLS), ...Object.keys(CLASSES).map((k) => 'c_' + k), ...Object.keys(BOONS).map((k) => 'b_' + k), ...Object.keys(PASSIVES).map((k) => 'p_' + k),
+    ...Object.keys(DUNGEONS).map((k) => 'd_' + k), ...Object.keys(FIELD_EVENTS).map((k) => 'e_' + k), ...LOOK_SLOTS.map((k) => 's_' + k)];
+  assert.deepEqual(need.filter((k) => !hasMark(k)), []);
+  for (const k of MARKS) { const s = mark(k); assert.match(s, /<(path|circle|ellipse)/, k); assert.doesNotMatch(s, /undefined|NaN/, k); }
+  // 한 직업 안에서 같은 그림이 겹치면 단추를 헷갈린다
+  for (const c of Object.values(CLASSES)) { const l = [...c.skills, c.ult, 'dodge', 'c_' + c.id].map((k) => mark(k)); assert.equal(new Set(l).size, l.length, c.id); }
+});
+
+test('화면 코드가 부르는 도장 그림이 모두 있다', () => {
+  const ui = path.join(root, 'client/src/ui'), miss = [];
+  for (const f of fs.readdirSync(ui).filter((x) => x.endsWith('.js'))) {
+    const t = fs.readFileSync(path.join(ui, f), 'utf8');
+    for (const m of t.matchAll(/(?:seal: |mark\(|para\()'([a-z_]+)'[,) }]/g)) if (!m[1].endsWith('_') && !hasMark(m[1])) miss.push(`${f}: ${m[1]}`);
+  }
+  assert.deepEqual(miss, []);
+  assert.ok(NPCS.some((n) => hasMark('n_' + n.look)));
+});
+
+test('현판 글씨: 글자마다 획이 있고 칸을 벗어나지 않는다', () => {
+  for (const text of ['호랑이언덕', '산신각', '솔바람', '언덕지기', '주막']) {
+    const l = hangul(text);
+    assert.equal(l.length, text.length);
+    for (const segs of l) { assert.ok(segs.length >= 3, text); for (const s of segs) for (const v of s) assert.ok(Math.abs(v) <= 1.05, `${text} ${v}`); }
+  }
+  assert.throws(() => hangul('뷁'));
+});

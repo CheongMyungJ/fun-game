@@ -323,9 +323,8 @@ const HEAD = {
     const S = headSurf(ctx, 1.275, [0, 0.012, -0.012]);
     for (const s of [1, -1]) stripes(B, S, [[s * 0.95, 128, s * 0.28, 138, 0.03], [s * 1.25, 108, s * 0.62, 118, 0.03], [s * 1.75, 122, s * 1.15, 146, 0.03], [s * 2.2, 98, s * 1.7, 112, 0.028], [s * 2.6, 118, s * 2.15, 140, 0.03], [s * 3.0, 90, s * 2.5, 104, 0.028], [s * 2.0, 70, s * 1.72, 90, 0.022]]);
     B.band(S, [[0, 136, 0.004], [0, 146, 0.02], [0, 156, 0.004]], 0.02, INK, { lift: 0.004 });
-    // 이마의 王
-    for (const [y, w] of [[126, 0.05], [121, 0.04], [116, 0.05]]) decal(B, S, 0, y, [{ w, h: 0.009, col: INK, edge: INK, lift: 0.004 }]);
-    decal(B, S, 0, 121, [{ w: 0.009, h: 0.055, col: INK, edge: INK, lift: 0.0035 }]);
+    // 이마의 범 줄무늬: 가운데가 처진 세 줄
+    for (const [y, w] of [[127, 0.16], [121.5, 0.22], [116, 0.15]]) B.band(S, [[-w, y + 3, 0.002], [-w * 0.4, y, 0.011], [0, y - 1.2, 0.013], [w * 0.4, y, 0.011], [w, y + 3, 0.002]], 0.02, INK, { lift: 0.004 });
     // 귀
     for (const sx of [1, -1]) { B.orb(0.05, TIGER, { bone: 'head', pos: headAt(ctx, sx * 0.86, 1.0, -0.1), scale: [1, 1.1, 0.55], rot: [0, sx * 0.3, -sx * 0.4] }, 12, 8); B.orb(0.03, IVORY, { bone: 'head', pos: headAt(ctx, sx * 0.88, 1.0, 0.08), scale: [1, 1.1, 0.5], rot: [0, sx * 0.3, -sx * 0.4] }, 10, 7); }
     // 눈과 송곳니
@@ -560,7 +559,7 @@ const COSTUME = {
       patch(B, S, (u, v) => [-PI + u * TAU, v * 2], 32, 2, GOLD, { th: 0.007, inner: '#b8862a' });
       for (const f of [0.12, 1.88]) B.band(S, Array.from({ length: 25 }, (_, i) => [(i / 24) * TAU, f]), 0.008, '#fff0b8', { lift: 0.004, sub: 1 });
       const P = (a, y, k = 1.18) => headAt(ctx, Math.sin(a) * k, y, Math.cos(a) * k - 0.07);
-      // 나뭇가지 세움 장식(出 모양)
+      // 나뭇가지 세움 장식
       for (const a of [0, 0.72, -0.72]) {
         const top = a ? 1.75 : 2.05, w = 0.2;
         B.tube(P(a, 0.8), P(a, top, 1.2), 0.0075, 0.006, 6, GOLD, { bone: 'head' });

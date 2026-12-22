@@ -9,7 +9,7 @@ import { OPTIONS } from '@shared/gear.js';
 import { ITEMS } from '@shared/items.js';
 import { h, fmt, bar, coin, tabs, confirmDialog } from './dom.js';
 import { itemIcon } from './icons.js';
-import { CLASS_GLYPH } from './p_bag.js';
+import { mark } from './marks.js';
 
 const round = (v, k = 10) => Math.round(v * k) / k;
 const pips = (n, max) => h('span', { class: 'pips' }, Array.from({ length: max }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
@@ -56,7 +56,7 @@ export function skillsPanel(ctx) {
     return h('div', { class: 'side' },
       h('div', { class: 'side-main scroll', 'data-scroll': 'skd' },
         h('div', { class: 'sk-head' },
-          h('div', { class: 'glyph', style: { '--gc': s.fx?.color || '#8a8a8a' } }, s.glyph),
+          h('div', { class: 'glyph', style: { '--gc': s.fx?.color || '#8a8a8a' }, html: mark(s.id) }),
           h('div', null, h('b', null, s.name), s.ult ? h('span', { class: 'chip bad' }, '필살기') : null, h('small', null, `${rank}단`), pips(rank, RANK_MAX))),
         h('p', { class: 'id-desc' }, s.desc),
         numberRows(now, locked ? null : next),
@@ -76,7 +76,7 @@ export function skillsPanel(ctx) {
     const times = (k) => modText(Object.fromEntries(Object.entries(p.mods).map(([key, v]) => [key, v * k])));
     return h('div', { class: 'side' },
       h('div', { class: 'side-main scroll', 'data-scroll': 'skd' },
-        h('div', { class: 'sk-head' }, h('div', { class: 'glyph teal' }, p.glyph), h('div', null, h('b', null, p.name), h('small', null, `${n}단`), pips(n, PASSIVE_MAX))),
+        h('div', { class: 'sk-head' }, h('div', { class: 'glyph teal', html: mark('p_' + id) }), h('div', null, h('b', null, p.name), h('small', null, `${n}단`), pips(n, PASSIVE_MAX))),
         h('p', { class: 'id-desc' }, `한 단마다 ${p.desc}. 언제나 저절로 듣습니다.`),
         h('div', { class: 'id-stats' },
           h('div', null, h('span', null, '지금'), h('b', null, n ? times(n) : '없음')),
@@ -85,20 +85,20 @@ export function skillsPanel(ctx) {
         full ? null : h('button', { class: 'btn gold', disabled: left < 1, onclick: () => up(id) }, left < 1 ? '점수 부족' : '수련 (1점)')));
   }
   function detailBasics() {
-    const cls = CLASSES[state.me.classId], para = (seal, name, text) => h('div', { class: 'basic' }, h('b', null, h('i', null, seal), name), h('p', null, text));
+    const cls = CLASSES[state.me.classId], para = (seal, name, text) => h('div', { class: 'basic' }, h('b', null, h('i', { html: mark(seal) }), name), h('p', null, text));
     return h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'skd' },
-      para(CLASS_GLYPH[state.me.classId], '기본 공격', `이어서 누르면 ${cls.basic.length}번까지 이어지고 마지막 타격이 가장 강합니다. 맞힐 때마다 기세가 오릅니다.`),
-      para('避', '회피', `지구력 ${DODGE.cost}을 써서 누른 방향으로 몸을 날립니다. 움직이는 동안에는 맞지 않습니다.`),
-      para('看', '간파', `공격을 맞기 바로 전에 구르면 간파입니다. 지구력을 돌려받고 기세가 크게 오르며, ${COMBAT.counterSec}초 동안 공격력이 ${COMBAT.counterAtk * 100}% 오릅니다.`),
-      para('脈', '맥 끊기', '푸른 빛으로 힘을 모으는 큰 기술은 도중에 끊을 수 있습니다. 기절시키거나 세게 밀쳐 내는 기술을 맞히거나, 등 뒤를 기술로 찌르세요.'),
-      para('背', '배후', `등 뒤에서 때리면 피해가 ${Math.round((COMBAT.backDmg - 1) * 100)}% 늘고, 앞을 막는 몬스터도 막지 못합니다.`),
-      para('興', '신명', `간파, 되받아치기, 맥 끊기, 등 뒤 마무리를 할 때마다 신명이 오릅니다. 한 겹마다 경험치와 엽전이 ${SPIRIT.xp * 100}% 늘고 좋은 장비가 잘 나옵니다. 자동사냥으로는 오르지 않습니다.`),
-      para('勢', '기세와 필살기', `레벨 ${COMBAT.rageLv}부터 싸울수록 기세가 찹니다. 가득 차면 필살기를 쓸 수 있습니다.`),
-      para('崩', '자세 무너뜨리기', '정예와 우두머리는 체력 아래에 자세 막대가 있습니다. 계속 몰아쳐 막대를 비우면 쓰러져서 한동안 움직이지 못하고, 그동안 피해를 30% 더 입습니다.')));
+      para('c_' + state.me.classId, '기본 공격', `이어서 누르면 ${cls.basic.length}번까지 이어지고 마지막 타격이 가장 강합니다. 맞힐 때마다 기세가 오릅니다.`),
+      para('dodge', '회피', `지구력 ${DODGE.cost}을 써서 누른 방향으로 몸을 날립니다. 움직이는 동안에는 맞지 않습니다.`),
+      para('eye', '간파', `공격을 맞기 바로 전에 구르면 간파입니다. 지구력을 돌려받고 기세가 크게 오르며, ${COMBAT.counterSec}초 동안 공격력이 ${COMBAT.counterAtk * 100}% 오릅니다.`),
+      para('cut', '맥 끊기', '푸른 빛으로 힘을 모으는 큰 기술은 도중에 끊을 수 있습니다. 기절시키거나 세게 밀쳐 내는 기술을 맞히거나, 등 뒤를 기술로 찌르세요.'),
+      para('back', '배후', `등 뒤에서 때리면 피해가 ${Math.round((COMBAT.backDmg - 1) * 100)}% 늘고, 앞을 막는 몬스터도 막지 못합니다.`),
+      para('janggu', '신명', `간파, 되받아치기, 맥 끊기, 등 뒤 마무리를 할 때마다 신명이 오릅니다. 한 겹마다 경험치와 엽전이 ${SPIRIT.xp * 100}% 늘고 좋은 장비가 잘 나옵니다. 자동사냥으로는 오르지 않습니다.`),
+      para('flame', '기세와 필살기', `레벨 ${COMBAT.rageLv}부터 싸울수록 기세가 찹니다. 가득 차면 필살기를 쓸 수 있습니다.`),
+      para('crack', '자세 무너뜨리기', '정예와 우두머리는 체력 아래에 자세 막대가 있습니다. 계속 몰아쳐 막대를 비우면 쓰러져서 한동안 움직이지 못하고, 그동안 피해를 30% 더 입습니다.')));
   }
 
   return {
-    title: '무공', seal: '武',
+    title: '무공', seal: 'swords',
     head() {
       const left = pointsLeft(state.me.lv, state.sk), spent = pointsSpent(state.sk), cost = resetCost(state.me.lv);
       return [
@@ -113,22 +113,22 @@ export function skillsPanel(ctx) {
     render() {
       const me = state.me, sk = state.sk, left = pointsLeft(me.lv, sk), ids = skillsOf(me.classId);
       if (!sel) sel = ids.find((id) => me.lv >= SKILLS[id].lv && rankOf(sk, id) >= TRAIT_RANK && TRAITS[id] && !traitOf(sk, id)) || ids[0];
-      const row = (id, glyph, color, name, sub, extra, cls) => h('button', { class: 'row sk-item' + (sel === id ? ' sel' : '') + (cls || ''), onclick: () => { sel = id; ctx.refresh(); } },
-        h('span', { class: 'glyph mini', style: { '--gc': color } }, glyph), h('span', { class: 'row-txt' }, h('b', null, name), sub), extra || null);
+      const row = (id, sign, color, name, sub, extra, cls) => h('button', { class: 'row sk-item' + (sel === id ? ' sel' : '') + (cls || ''), onclick: () => { sel = id; ctx.refresh(); } },
+        h('span', { class: 'glyph mini', style: { '--gc': color }, html: mark(sign) }), h('span', { class: 'row-txt' }, h('b', null, name), sub), extra || null);
       const plus = (id, ok) => (ok && left > 0 ? h('span', { class: 'plus', role: 'button', 'aria-label': '올리기', onclick: (e) => { e.stopPropagation(); sel = id; up(id); ctx.refresh(); } }, '+') : null);
       return h('div', { class: 'two sk2' },
         h('div', { class: 'row-list scroll', 'data-scroll': 'skl' },
           h('h4', null, '기술', left ? null : h('small', null, me.lv < MAX_LEVEL ? '레벨이 오르면 1점씩 얻습니다' : '')),
           ids.map((id) => {
             const s = SKILLS[id], locked = me.lv < s.lv, r = rankOf(sk, id), t = traitOf(sk, id);
-            return row(id, s.glyph, s.fx?.color || '#8a8a8a', s.name,
+            return row(id, id, s.fx?.color || '#8a8a8a', s.name,
               locked ? h('small', null, `Lv.${s.lv}에 익힘`) : h('small', null, pips(r, RANK_MAX), t ? TRAITS[id][t - 1].name : r >= TRAIT_RANK && TRAITS[id] ? h('u', null, '비결을 고르세요') : null),
               plus(id, !locked && r < RANK_MAX), locked ? ' low' : '');
           }),
           h('h4', null, '심신 수련'),
-          Object.entries(PASSIVES).map(([id, p]) => { const n = sk.p[id] || 0; return row(id, p.glyph, '#2f8f83', p.name, h('small', null, pips(n, PASSIVE_MAX)), plus(id, n < PASSIVE_MAX)); }),
+          Object.entries(PASSIVES).map(([id, p]) => { const n = sk.p[id] || 0; return row(id, 'p_' + id, '#2f8f83', p.name, h('small', null, pips(n, PASSIVE_MAX)), plus(id, n < PASSIVE_MAX)); }),
           h('h4', null, '알아 두기'),
-          row('basics', '基', '#8a7a66', '싸움의 기본', h('small', null, '간파 · 기세 · 자세'))),
+          row('basics', 'fist', '#8a7a66', '싸움의 기본', h('small', null, '간파 · 기세 · 자세'))),
         sel === 'basics' ? detailBasics() : PASSIVES[sel] ? detailPassive(sel) : getAction(me.classId, sel) ? detailSkill(sel) : detailBasics());
     },
   };
@@ -166,7 +166,7 @@ export function deedsPanel(ctx) {
       }));
   }
   return {
-    title: '업적', seal: '功',
+    title: '업적', seal: 'medal',
     head: () => [
       tabs([...DEED_GROUPS.map((g) => [g, g, DEEDS.filter((d) => d.group === g && deedReady(d)).length || null]), ['title', '칭호']], tab, (k) => { tab = k; ctx.refresh(); }),
       h('span', { class: 'pn-count' }, `${state.deeds.got.length} / ${DEEDS.length}`),

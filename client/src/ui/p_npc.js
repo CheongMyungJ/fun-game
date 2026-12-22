@@ -10,6 +10,7 @@ import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_E
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
+import { mark, hasMark } from './marks.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
 import { rerollTab, salvageTab } from './p_forge.js';
 import { newDressView, tryLook } from './p_dress.js';
@@ -17,7 +18,6 @@ import { LOOK_SLOT_NAMES, dressable } from '@shared/looks.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
 
-const SEAL = { elder: '長', tavern: '酒', smith: '鍛', merchant: '商', trader: '客', villager_f: '藥', fisher: '漁', warrior: '將', shaman: '巫', tailor: '針' };
 const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
@@ -115,10 +115,10 @@ export function npcPanel(ctx, npcId) {
     if (!rows.length) return h('p', { class: 'pn-empty' }, '지금은 맡길 일이 없습니다.');
     if (!sel.quest || !rows.some((r) => r.q.id === sel.quest)) sel.quest = rows[0].q.id;
     const cur = rows.find((r) => r.q.id === sel.quest);
-    const mark = { done: '?', new: '!', prog: '…', lock: '封' };
+    const sign = { done: '?', new: '!', prog: '…' };
     const left = h('div', { class: 'q-list scroll', 'data-scroll': 'nq' }, rows.map(({ q, kind }) =>
       h('button', { class: 'q-item' + (q.id === sel.quest ? ' sel' : '') + (kind === 'lock' ? ' low' : ''), onclick: () => { sel.quest = q.id; ctx.refresh(); } },
-        h('span', { class: 'q-mark ' + kind }, mark[kind]),
+        h('span', { class: 'q-mark ' + kind }, sign[kind] || h('i', { html: mark('lock') })),
         h('span', { class: 'q-item-txt' }, h('b', null, q.name),
           h('small', null, kind === 'done' ? '완료할 수 있음' : kind === 'new' ? `${q.rep ? '날마다 부탁' : '새 임무'} · Lv.${q.lv}` : kind === 'prog' ? '진행 중' : `Lv.${q.lv}부터`)))));
 
@@ -389,7 +389,7 @@ export function npcPanel(ctx, npcId) {
   }
 
   return {
-    title: npc.name, seal: SEAL[npc.look] || '人',
+    title: npc.name, seal: hasMark('n_' + npc.look) ? 'n_' + npc.look : 'person',
     head() { return [h('small', { class: 'npc-title' }, npc.title), tabs(tabList(), tab, setTab)]; },
     onEvent(name, msg) {
       if (name === 'craftOk') {

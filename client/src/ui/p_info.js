@@ -9,6 +9,7 @@ import { NPC_BY_ID, TOWN_BY_ID, NODE_TYPES, LAKE } from '@shared/world.js';
 import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL } from '@shared/constants.js';
 import { lifeXpToNext } from '@shared/formulas.js';
 import { h, fmt, itemTile, coin, bar, tabs, confirmDialog } from './dom.js';
+import { mark } from './marks.js';
 import { renderDaily, dailyReady } from './p_people.js';
 
 // ------------------------------------------------------------ 임무 공용 함수
@@ -60,7 +61,7 @@ export function riddlePanel(ctx, m) {
   let sent = false;
   const pick = (i) => { if (sent) return; sent = true; net.send({ t: 'riddle', i }); ctx.close(); };
   return {
-    title: '장승의 수수께끼', seal: '謎', small: true, cls: 'pn-riddle',
+    title: '장승의 수수께끼', seal: 'totem', small: true, cls: 'pn-riddle',
     render: () => h('div', { class: 'rd' }, h('p', { class: 'rd-q' }, m.q), h('div', { class: 'rd-a' }, m.a.map((t, i) => h('button', { class: 'btn', onclick: () => pick(i) }, t))),
       h('p', { class: 'muted small' }, '틀리면 장승이 성을 냅니다.')),
   };
@@ -71,7 +72,7 @@ export function questsPanel(ctx) {
   let tab = dailyReady() && !Object.keys(state.quests.active || {}).some((id) => questComplete(QUEST_BY_ID[id])) ? 'daily' : 'active';
   let sel = null;
   return {
-    title: '임무', seal: '任',
+    title: '임무', seal: 'scroll',
     head() {
       const qs = state.quests;
       const nAct = Object.keys(qs.active || {}).length;
@@ -99,7 +100,7 @@ export function questsPanel(ctx) {
         const done = tab === 'active' && questComplete(it);
         const low = tab === 'avail' && me.lv < it.lv;
         return h('button', { class: 'q-item' + (it.id === sel ? ' sel' : '') + (low ? ' low' : ''), onclick: () => { sel = it.id; ctx.refresh(); } },
-          h('span', { class: 'q-mark ' + (tab === 'avail' ? (low ? 'lock' : 'new') : done ? 'done' : 'prog') }, tab === 'avail' ? (low ? '封' : '!') : done ? '?' : '…'),
+          h('span', { class: 'q-mark ' + (tab === 'avail' ? (low ? 'lock' : 'new') : done ? 'done' : 'prog') }, tab === 'avail' ? (low ? h('i', { html: mark('lock') }) : '!') : done ? '?' : '…'),
           h('span', { class: 'q-item-txt' }, h('b', null, it.name), h('small', null, `${questKind(it)} · Lv.${it.lv}`)));
       }));
 
@@ -137,11 +138,11 @@ export function questsPanel(ctx) {
 
 // ------------------------------------------------------------ 생활
 const LIFE_INFO = {
-  gather: ['採', '들판의 약초, 광맥, 나무에서 재료를 얻습니다. 레벨이 오르면 귀한 채집지를 캘 수 있고 덤을 얻을 확률이 오릅니다.'],
-  fish: ['漁', '물가에서 낚싯대를 드리웁니다. 찌가 흔들릴 때 당기세요. 레벨이 오르면 귀한 물고기가 더 잘 낚입니다.'],
-  cook: ['食', '주모에게 재료를 가져가 음식과 약을 만듭니다. 음식은 한동안 능력치를 올려 줍니다.'],
-  craft: ['匠', '대장장이에게서 쇳덩이와 장비, 영석을 만듭니다. 레벨이 오르면 더 좋은 장비 제작법이 열립니다.'],
-  trade: ['商', '객주에게서 특산품을 사서 다른 마을에 팝니다. 멀리 갈수록 비싸게 팔리고, 레벨마다 파는 값이 1% 오릅니다.'],
+  gather: ['herb', '들판의 약초, 광맥, 나무에서 재료를 얻습니다. 레벨이 오르면 귀한 채집지를 캘 수 있고 덤을 얻을 확률이 오릅니다.'],
+  fish: ['hook', '물가에서 낚싯대를 드리웁니다. 찌가 흔들릴 때 당기세요. 레벨이 오르면 귀한 물고기가 더 잘 낚입니다.'],
+  cook: ['cook', '주모에게 재료를 가져가 음식과 약을 만듭니다. 음식은 한동안 능력치를 올려 줍니다.'],
+  craft: ['forge', '대장장이에게서 쇳덩이와 장비, 영석을 만듭니다. 레벨이 오르면 더 좋은 장비 제작법이 열립니다.'],
+  trade: ['scales', '객주에게서 특산품을 사서 다른 마을에 팝니다. 멀리 갈수록 비싸게 팔리고, 레벨마다 파는 값이 1% 오릅니다.'],
 };
 function lifeHint(key, lv) {
   if (key === 'gather') {
@@ -163,14 +164,14 @@ function lifeHint(key, lv) {
 
 export function lifePanel() {
   return {
-    title: '생활', seal: '生',
+    title: '생활', seal: 'sprout',
     render() {
       return h('div', { class: 'life scroll', 'data-scroll': 'life' }, LIFE_SKILLS.map((key) => {
         const st = state.life?.[key] || { lv: 1, xp: 0 };
         const maxed = st.lv >= LIFE_MAX_LEVEL;
         const need = lifeXpToNext(st.lv);
         return h('div', { class: 'life-card' },
-          h('div', { class: 'glyph teal' }, LIFE_INFO[key][0]),
+          h('div', { class: 'glyph teal', html: mark(LIFE_INFO[key][0]) }),
           h('div', { class: 'life-txt' },
             h('div', { class: 'life-top' }, h('b', null, LIFE_NAMES[key]), h('em', null, 'Lv.' + st.lv),
               bar(maxed ? 1 : st.xp / need, 'life', maxed ? '최고 레벨' : `${fmt(st.xp)} / ${fmt(need)}`)),

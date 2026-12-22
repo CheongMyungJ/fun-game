@@ -447,7 +447,7 @@ function playUltStart(game, ent, action, pal, near) {
   game.slow(0.32, 0.35);
   game.hud.ultCut(action, pal);
 }
-// 백호 강림: 하늘에서 내리긋는 네 줄기 발톱
+// 범 내려온다: 하늘에서 내리긋는 네 줄기 발톱
 function tigerClaws(fx, x, y, z, yaw, rad, pal, last) {
   const fX = Math.sin(yaw), fZ = Math.cos(yaw);
   for (let c = -1.5; c <= 1.5; c++) {

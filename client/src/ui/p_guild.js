@@ -6,6 +6,7 @@ import { GUILD, GRADES, guildNeed, guildQuests } from '@shared/guild.js';
 import { msToNextWeek } from '@shared/trial.js';
 import { h, bar, coin, confirmDialog, fmt } from './dom.js';
 import { uiIcon } from './icons.js';
+import { mark } from './marks.js';
 import { badge } from './p_people.js';
 import { ago, invite, textInput, whisper } from './p_friends.js';
 
@@ -83,7 +84,7 @@ export function guildView(ctx) {
     };
     return h('div', { class: 'gd' },
       h('div', { class: 'gd-box scroll', 'data-scroll': 'gi' },
-        h('div', { class: 'gd-head' }, h('span', { class: 'gd-seal' }, '門'), h('div', null, h('b', null, g.n), h('small', null, `문파원 모두 경험치·엽전 +${g.lv}%`))),
+        h('div', { class: 'gd-head' }, h('span', { class: 'gd-seal', html: mark('gate') }), h('div', null, h('b', null, g.n), h('small', null, `문파원 모두 경험치·엽전 +${g.lv}%`))),
         h('div', { class: 'gd-lv' }, h('em', null, `Lv.${g.lv}`), need ? bar(g.xp / need, 'xp', `${fmt(g.xp)} / ${fmt(need)}`) : bar(1, 'xp', '가장 높은 레벨')),
         h('div', { class: 'gd-note' }, h('p', null, g.note || (g.me >= 1 ? '문파 사람들에게 알릴 말을 적어 두세요.' : '아직 알림글이 없습니다.')),
           g.me >= 1 ? h('button', { class: 'btn small', onclick: async () => { const t = await askText({ title: '문파 알림글', value: g.note, max: GUILD.noteMax, ok: '바꾸기', placeholder: '문파를 찾는 사람에게도 보입니다' }); if (t !== null) net.send({ t: 'guildNote', text: t }); } }, '고치기') : null),

@@ -111,7 +111,7 @@ export function marketPanel(ctx, first) {
   }
 
   return {
-    title: '장터', seal: '市',
+    title: '장터', seal: 'shop',
     head: () => tabs([['buy', '사기'], ['sell', '팔기'], ['mine', '내 물건', mine?.length || null], ['mail', '우편함', state.mail.list.length || null]], tab, (k) => { tab = k; if (k === 'mine') net.send({ t: 'mkMine' }); ctx.refresh(); }),
     render: () => ({ buy: renderBuy, sell: renderSell, mine: renderMine, mail: renderMail })[tab](),
     onEvent(ev, m) {

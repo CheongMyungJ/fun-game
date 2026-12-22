@@ -1,4 +1,4 @@
-// 15·25레벨 기술의 보이는 것: 바닥에 남는 덫·태극진·결계, 몸을 도는 칼, 하늘의 매, 되받아치기, 몬스터의 기분(날뜀)
+// 15·25레벨 기술의 보이는 것: 바닥에 남는 덫·태극 소용돌이·결계, 몸을 도는 칼, 하늘의 매, 되받아치기, 몬스터의 기분(날뜀)
 // 판정은 모두 서버가 한다. 여기서는 zone·zoneEnd·art·fx 메시지를 그린다
 import * as THREE from 'three';
 import { groundAt } from './engine/terrain.js';
@@ -44,13 +44,25 @@ const taegeuk = () => canvasTex('taegeuk', 512, (g, R) => {
   g.lineWidth = R * 0.012; g.beginPath(); g.arc(0, 0, R * 0.62, 0, TAU); g.stroke();
   trigrams(g, R * 0.88, R * 0.26, R * 0.045, '#e8f4ff');
 });
+// 금줄: 왼새끼로 꼰 새끼줄을 둥글게 두르고 한지와 고추, 솔잎을 끼운다. 가운데는 연꽃무늬
 const wardTex = () => canvasTex('ward', 512, (g, R) => {
-  g.strokeStyle = '#fff0b8'; g.lineWidth = R * 0.03; g.beginPath(); g.arc(0, 0, R * 0.96, 0, TAU); g.stroke();
-  g.lineWidth = R * 0.012; g.beginPath(); g.arc(0, 0, R * 0.78, 0, TAU); g.stroke();
-  // 두 겹의 네모(금강저를 본뜬 여덟 모서리)
-  for (let k = 0; k < 2; k++) { g.save(); g.rotate((k * Math.PI) / 4); g.strokeRect(-R * 0.55, -R * 0.55, R * 1.1, R * 1.1); g.restore(); }
-  g.fillStyle = '#fff0b8'; g.font = `700 ${R * 0.13}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  [...'金剛不壞金剛不壞'].forEach((ch, i) => { g.save(); g.rotate((i / 8) * TAU + 0.39); g.fillText(ch, 0, -R * 0.87); g.restore(); });
+  const rr = R * 0.86;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = '#c99a45'; g.lineWidth = R * 0.075; g.beginPath(); g.arc(0, 0, rr, 0, TAU); g.stroke();
+  g.strokeStyle = '#fff0b8'; g.lineWidth = R * 0.018;
+  for (let i = 0; i < 72; i++) { const a = (i / 72) * TAU; g.beginPath(); g.moveTo(Math.cos(a) * (rr - R * 0.036), Math.sin(a) * (rr - R * 0.036)); g.lineTo(Math.cos(a + 0.07) * (rr + R * 0.036), Math.sin(a + 0.07) * (rr + R * 0.036)); g.stroke(); }
+  for (let i = 0; i < 16; i++) {
+    g.save(); g.rotate((i / 16) * TAU); g.translate(0, -rr + R * 0.05);
+    if (i % 2 === 0) { g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(-R * 0.03, 0); g.lineTo(R * 0.03, 0); g.lineTo(R * 0.03, R * 0.08); g.lineTo(R * 0.055, R * 0.09); g.lineTo(R * 0.035, R * 0.19); g.lineTo(-R * 0.025, R * 0.17); g.lineTo(-R * 0.005, R * 0.09); g.lineTo(-R * 0.03, R * 0.08); g.closePath(); g.fill(); }
+    else if (i % 4 === 1) { g.fillStyle = '#ff5a3a'; g.beginPath(); g.moveTo(-R * 0.022, 0); g.quadraticCurveTo(R * 0.05, R * 0.06, -R * 0.005, R * 0.16); g.quadraticCurveTo(-R * 0.035, R * 0.08, -R * 0.022, 0); g.fill(); }
+    else { g.strokeStyle = '#a8e07a'; g.lineWidth = R * 0.01; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(k * R * 0.024, R * 0.13); g.stroke(); } }
+    g.restore();
+  }
+  g.strokeStyle = '#fff0b8'; g.lineWidth = R * 0.014;
+  for (const [n, r0, r1, w] of [[8, 0.2, 0.56, 0.2], [8, 0.14, 0.4, 0.15]]) for (let i = 0; i < n; i++) {
+    g.save(); g.rotate(((i + (r0 < 0.18 ? 0.5 : 0)) / n) * TAU); g.beginPath(); g.moveTo(0, -R * r0); g.quadraticCurveTo(R * w, -R * (r0 + r1) * 0.5, 0, -R * r1); g.quadraticCurveTo(-R * w, -R * (r0 + r1) * 0.5, 0, -R * r0); g.stroke(); g.restore();
+  }
+  g.beginPath(); g.arc(0, 0, R * 0.12, 0, TAU); g.stroke();
 });
 
 // 땅의 높낮이를 따라 덮는 판. 무늬는 텍스처를 돌려서 움직인다

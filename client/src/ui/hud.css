@@ -154,11 +154,11 @@
 .sc-eye[data-s="2"] { border-color: #ff4a2a; box-shadow: 0 0 16px #ff4a2a; animation: blink 0.25s infinite alternate; } .sc-eye[data-s="2"]::before { height: 62%; margin-top: -31%; background: #ff6a4a; } .sc-eye[data-s="2"]::after { width: 28%; height: 28%; }
 .hud-line { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); white-space: nowrap; padding: 5px 34px; font-family: var(--font-title); font-weight: 700; font-size: calc(15 * var(--u)); color: #ffe0c8; text-shadow: 0 0 10px #ff3a1a, 0 1px 3px #000; background: linear-gradient(90deg, transparent, #3a0c08d8 22%, #3a0c08d8 78%, transparent); animation: bossline 3.8s ease-out forwards; }
 @keyframes bossline { 0% { opacity: 0; letter-spacing: 0.4em; } 10% { opacity: 1; letter-spacing: 0.04em; } 85% { opacity: 1; } 100% { opacity: 0; } }
-/* 필살기: 붓글씨 한 자가 비스듬히 지나간다 */
+/* 필살기: 큰 표식이 비스듬히 지나간다 */
 .hud-cut { position: absolute; inset: 0; overflow: hidden; }
 .cut i { position: absolute; left: -10%; right: -10%; top: 27%; height: 32%; transform: rotate(-5deg); background: linear-gradient(90deg, transparent, var(--e) 18%, var(--c) 50%, var(--e) 82%, transparent); opacity: 0.5; animation: cutband 0.9s ease-out forwards; }
-.cut b { position: absolute; left: 50%; top: 43%; font-family: var(--font-title); font-weight: 900; font-size: calc(150 * var(--u)); line-height: 1; color: #fff; text-shadow: 0 0 26px var(--c), 0 0 60px var(--e), 0 5px 10px #000a; animation: cutglyph 0.9s cubic-bezier(.15,.9,.3,1) forwards; }
-.cut span { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-family: var(--font-title); font-weight: 700; font-size: calc(19 * var(--u)); letter-spacing: 0.3em; text-indent: 0.3em; color: #fff; text-shadow: 0 0 10px var(--e), 0 2px 4px #000; animation: cutname 0.9s ease-out forwards; }
+.cut b { position: absolute; left: 50%; top: 41%; font-size: calc(112 * var(--u)); line-height: 1; color: #fff; filter: drop-shadow(0 0 12px var(--c)) drop-shadow(0 4px 6px #000a); animation: cutglyph 0.9s cubic-bezier(.15,.9,.3,1) forwards; }
+.cut span { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-family: var(--font-title); font-weight: 900; font-size: calc(27 * var(--u)); letter-spacing: 0.16em; text-indent: 0.16em; white-space: nowrap; color: #fff; text-shadow: 0 0 10px var(--e), 0 2px 4px #000; animation: cutname 0.9s ease-out forwards; }
 @keyframes cutband { 0% { transform: rotate(-5deg) scaleY(0); } 14% { transform: rotate(-5deg) scaleY(1); } 65% { opacity: 0.42; } 100% { transform: rotate(-5deg) scaleY(0); opacity: 0; } }
 @keyframes cutglyph { 0% { transform: translate(-50%, -50%) scale(2.6) rotate(-14deg); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; } 65% { transform: translate(-46%, -50%) scale(1.03) rotate(-3deg); opacity: 0.95; } 100% { transform: translate(-30%, -50%) scale(1.12) rotate(-2deg); opacity: 0; } }
 @keyframes cutname { 0%, 14% { opacity: 0; } 26% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -422,3 +422,5 @@
 @keyframes sayin { from { opacity: 0; } }
 
 @keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }
+/* 튜토리얼 글 속의 작은 표식 */
+.tut em .mk { display: inline-block; vertical-align: -0.25em; }

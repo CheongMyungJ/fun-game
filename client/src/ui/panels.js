@@ -8,6 +8,7 @@ import { PARTY } from '@shared/constants.js';
 import { DUNGEONS } from '@shared/dungeons.js';
 import { h } from './dom.js';
 import { uiIcon } from './icons.js';
+import { mark } from './marks.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
 import { questsPanel, lifePanel, riddlePanel } from './p_info.js';
 import { skillsPanel, deedsPanel } from './p_growth.js';
@@ -23,10 +24,10 @@ const REGISTRY = {
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
 };
-// 왼쪽 메뉴 레일: [패널, 도장 글자, 이름]
+// 왼쪽 메뉴 레일: [패널, 도장 그림, 이름]
 const RAIL = [
-  ['inventory', '囊', '가방'], ['character', '身', '캐릭터'], ['skills', '武', '무공'], ['quests', '任', '임무'],
-  ['dungeon', '洞', '던전'], ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['bazaar', '市', '장터'], ['settings', '設', '설정'],
+  ['inventory', 'bag', '가방'], ['character', 'person', '캐릭터'], ['skills', 'swords', '무공'], ['quests', 'scroll', '임무'],
+  ['dungeon', 'hongsal', '던전'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
 const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress'];
 const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll', 'mk', 'guild'];
@@ -119,10 +120,10 @@ export function openPanel(name, arg) {
   const noticeEl = h('div', { class: 'pn-notice hidden' });
   const sheet = h('div', { class: 'pn-sheet' + (panel.small ? ' small' : '') + (onRail ? ' with-rail' : '') + ` pn-${name}` },
     onRail ? h('nav', { class: 'pn-rail' }, RAIL.map(([key, seal, label]) =>
-      h('button', { class: key === name ? 'on' : '', onclick: () => { if (key !== cur?.name) openPanel(key); } }, h('b', null, seal), h('span', null, label)))) : null,
+      h('button', { class: key === name ? 'on' : '', onclick: () => { if (key !== cur?.name) openPanel(key); } }, h('b', { html: mark(seal) }), h('span', null, label)))) : null,
     h('div', { class: 'pn-main' },
       h('header', { class: 'pn-head' },
-        h('span', { class: 'pn-seal' }, panel.seal || '虎'),
+        h('span', { class: 'pn-seal', html: mark(panel.seal || 'tiger') }),
         h('h2', null, panel.title || ''),
         headEl,
         h('button', { class: 'pn-close', 'aria-label': '닫기', html: uiIcon('close'), onclick: closePanels })),
@@ -199,7 +200,7 @@ function showAsk({ kind, seal, name, text, hint, sec, answer }) {
   if (ask) { answer(false, true); return; }     // 이미 다른 신청을 보고 있음
   const reply = (ok, late) => { hideAsk(); answer(ok, late); if (ok) closePanels(); };
   const el = h('div', { class: 'duel-pop ' + kind },
-    h('div', { class: 'duel-seal' }, seal),
+    h('div', { class: 'duel-seal', html: mark(seal) }),
     h('div', { class: 'duel-text' }, h('b', null, name || '누군가'), text, h('small', null, hint)),
     h('div', { class: 'duel-btns' },
       h('button', { class: 'btn small', onclick: () => reply(false) }, '거절'),
@@ -214,7 +215,7 @@ function onDuel(msg) {
   if (!msg || !root) return;
   if (msg.s !== 'req') { if ((msg.s === 'start' || msg.s === 'end') && ask?.kind === 'duel') hideAsk(); return; }
   showAsk({
-    kind: 'duel', seal: '決', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 결투로 잃은 체력은 끝나면 돌아옵니다.', sec: 15,
+    kind: 'duel', seal: 'swords', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 결투로 잃은 체력은 끝나면 돌아옵니다.', sec: 15,
     answer: (ok) => net.send({ t: 'duelAns', id: msg.id, ok }),
   });
 }
@@ -224,7 +225,7 @@ function onTrial(msg) {
   if (msg.s === 'in' && cur) closePanels();
   if (msg.s !== 'req') return;
   showAsk({
-    kind: 'trial', seal: '虎', name: msg.n, text: ` 님이 산군의 시련 ${msg.f}층에 함께 오르자고 합니다.`, hint: '어디에 있든 바로 제단으로 갑니다. 시련이 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
+    kind: 'trial', seal: 'tiger', name: msg.n, text: ` 님이 산군의 시련 ${msg.f}층에 함께 오르자고 합니다.`, hint: '어디에 있든 바로 제단으로 갑니다. 시련이 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
     answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
 }
@@ -234,7 +235,7 @@ function onDun(msg) {
   if (msg.s !== 'req') return;
   const d = DUNGEONS[msg.d];
   showAsk({
-    kind: 'trial', seal: d.glyph, name: msg.n, text: ` 님이 ‘${d.name}’${msg.hard ? '(어려움)' : ''}에 함께 들어가자고 합니다.`, hint: '어디에 있든 바로 들어갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
+    kind: 'trial', seal: 'd_' + msg.d, name: msg.n, text: ` 님이 ‘${d.name}’${msg.hard ? '(어려움)' : ''}에 함께 들어가자고 합니다.`, hint: '어디에 있든 바로 들어갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
     answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
 }
@@ -243,7 +244,7 @@ function onParty(msg) {
   if (msg.s === 'set' && ask?.kind === 'party') hideAsk();
   if (msg.s !== 'req') return;
   showAsk({
-    kind: 'party', seal: '伴', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 파티에 초대했습니다.', hint: '가까이에서 함께 사냥하면 경험치와 임무 진행을 나눕니다.', sec: PARTY.inviteSec - 1,
+    kind: 'party', seal: 'party', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 파티에 초대했습니다.', hint: '가까이에서 함께 사냥하면 경험치와 임무 진행을 나눕니다.', sec: PARTY.inviteSec - 1,
     answer: (ok) => net.send({ t: 'partyAns', id: msg.id, ok }),
   });
 }
@@ -251,14 +252,14 @@ function onParty(msg) {
 function onFriends(msg) {
   if (!root || msg.s !== 'req') return;
   showAsk({
-    kind: 'friend', seal: '友', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 친구가 되고 싶어 합니다.', hint: '나중에 메뉴의 사람들 → 친구에서 답할 수도 있습니다.', sec: 15,
+    kind: 'friend', seal: 'friend', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 친구가 되고 싶어 합니다.', hint: '나중에 메뉴의 사람들 → 친구에서 답할 수도 있습니다.', sec: 15,
     answer: (ok, late) => { if (!late) net.send({ t: 'friendAns', cid: msg.cid, ok }); },
   });
 }
 function onGuild(msg) {
   if (!root || msg.s !== 'inv') return;
   showAsk({
-    kind: 'guild', seal: '門', name: msg.n, text: ` 님이 문파 「${msg.gn}」(Lv.${msg.lv})에 초대했습니다.`, hint: '나중에 메뉴의 사람들 → 문파에서 답할 수도 있습니다.', sec: 15,
+    kind: 'guild', seal: 'gate', name: msg.n, text: ` 님이 문파 「${msg.gn}」(Lv.${msg.lv})에 초대했습니다.`, hint: '나중에 메뉴의 사람들 → 문파에서 답할 수도 있습니다.', sec: 15,
     answer: (ok, late) => { if (!late) net.send({ t: 'guildAns', id: msg.id, ok }); },
   });
 }

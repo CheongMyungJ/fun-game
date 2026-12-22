@@ -9,12 +9,12 @@ import { REPORT_KINDS } from '@shared/protocol.js';
 import { dailyQuests, dailyBonus, dailyLabel, msToNextDay, ATTENDANCE } from '@shared/daily.js';
 import { h, bar, coin, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
-import { CLASS_GLYPH } from './p_bag.js';
+import { mark } from './marks.js';
 import { trialBoard } from './p_trial.js';
 import { friendsView } from './p_friends.js';
 import { guildView, guildWaiting } from './p_guild.js';
 
-export const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' : ''), style: { '--cc': CLASSES[classId]?.color || '#666' } }, CLASS_GLYPH[classId] || '人');
+export const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' : ''), style: { '--cc': CLASSES[classId]?.color || '#666' }, html: mark(CLASSES[classId] ? 'c_' + classId : 'person') });
 
 // ------------------------------------------------------------ 사람들
 let rankCache = null;
@@ -71,7 +71,7 @@ export function peoplePanel(ctx, first) {
   }
 
   return {
-    title: '사람들', seal: '伴',
+    title: '사람들', seal: 'party',
     head: () => tabs([['friend', '친구', state.friends.reqs.length || null], ['party', '파티', state.party ? state.party.m.length : null], ['guild', '문파', guildWaiting() || null], ['rank', '순위'], ['block', '차단', state.blocks.length || null]], tab, (k) => { tab = k; fresh(); ctx.refresh(); }),
     render: () => ({ friend: friend.render, party: renderParty, guild: guild.render, rank: renderRank, block: renderBlocks })[tab](),
     onEvent: (ev, m) => { if (ev === 'guild') guild.onEvent(m); },
@@ -88,7 +88,7 @@ export function playerPanel(ctx, target) {
   let reporting = false;
   const memo = h('input', { type: 'text', class: 'txt', maxlength: 100, placeholder: '무슨 일이 있었나요? (선택)' });   // 다시 그려도 쓰던 글이 남게 한 번만 만든다
   return {
-    title: '만난 사람', seal: '客', small: true,
+    title: '만난 사람', seal: 'person', small: true,
     render() {
       const blocked = state.blocks.includes(target.name);
       const inParty = state.party?.m.some((x) => x.n === target.name);

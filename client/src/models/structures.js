@@ -8,6 +8,7 @@
 //     원점 = 상판 중심, 길이 deck.len 은 +Z, 폭 deck.wid 는 X, 걷는 면이 y = 0, 기둥은 약 7m 아래까지.
 // 지오메트리는 kind 별로 한 번만 만들어 공유한다. 기와·초가·돌담·나뭇결·단청 무늬는 코드로 그린 띠 아틀라스(structAtlas).
 import * as THREE from 'three';
+import { hangul } from './hangul.js';
 import { Builder, makeToon, outlineGeometry, shade as shadeRaw, mix, rng, WHITE_UV } from './util.js';
 import { propOutline, leafCanopy, Cards, joinLeaves, leafMaterial, LEAF, rockBlob, limb, hash3 } from './propkit.js';
 
@@ -425,17 +426,20 @@ function door(P, x, y, z, w, h, nv = 3, nh = 3, frame = C.woodD) {
   for (let i = 1; i <= nv; i++) P.det(frame, 0.035, h, 0.02, x - w / 2 + (w * i) / (nv + 1), y, z + 0.052);
   for (let i = 1; i <= nh; i++) P.det(frame, w, 0.035, 0.02, x, y - h / 2 + (h * i) / (nh + 1), z + 0.052);
 }
-// 현판·글씨 흉내(어두운 판 위의 금색 획)
-function plaque(P, x, y, z, w, h, board = C.ink, glyph = C.gold, tilt = 0.12, n = 3) {
-  P.box(glyph, w + 0.12, h + 0.12, 0.05, x, y, z, [tilt, 0, 0]);
-  P.det(board, w, h, 0.05, x, y, z + 0.014, [tilt, 0, 0]);
-  const cw = w / n;
-  for (let i = 0; i < n; i++) {
-    const gx = x - w / 2 + cw * (i + 0.5);
-    P.det(glyph, cw * 0.55, h * 0.1, 0.02, gx, y + h * 0.22, z + 0.048, [tilt, 0, 0]);
-    P.det(glyph, cw * 0.12, h * 0.5, 0.02, gx, y - h * 0.02, z + 0.048, [tilt, 0, 0]);
-    P.det(glyph, cw * 0.6, h * 0.1, 0.02, gx, y - h * 0.26, z + 0.048, [tilt, 0, 0]);
+// 획 하나씩 붙여 쓴 한글. (x, y, z)는 글자 칸의 가운데, w·h 는 칸 크기, face 가 -1 이면 뒷면에서 읽힌다
+function writeSyl(P, col, segs, x, y, z, w, h, th, tilt = 0, face = 1) {
+  const ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (const [a, b, c, d] of segs) {
+    const x0 = (a * w * face) / 2, y0 = (b * h) / 2, x1 = (c * w * face) / 2, y1 = (d * h) / 2, my = (y0 + y1) / 2;
+    P.det(col, Math.hypot(x1 - x0, y1 - y0) + th * 0.8, th, 0.018, x + (x0 + x1) / 2, y + my * ct, z + my * st, [tilt, 0, Math.atan2(y1 - y0, x1 - x0)]);
   }
+}
+// 현판: 어두운 판 위의 금색 한글
+function plaque(P, text, x, y, z, w, h, board = C.ink, col = C.gold, tilt = 0.12) {
+  P.box(col, w + 0.12, h + 0.12, 0.05, x, y, z, [tilt, 0, 0]);
+  P.det(board, w, h, 0.05, x, y, z + 0.014, [tilt, 0, 0]);
+  const syl = hangul(text), cw = (w * 0.94) / syl.length, s = Math.min(cw * 0.8, h * 0.76);
+  syl.forEach((segs, i) => writeSyl(P, col, segs, x + cw * (i - (syl.length - 1) / 2), y, z + 0.046, s, s, s * 0.115, tilt));
 }
 // 한옥 몸체: 벽, 화방벽(아랫벽), 기둥, 창방(윗보), 중방
 function hanokBody(P, o) {
@@ -571,17 +575,12 @@ const BUILD = {
     Lm.box(0.44, 0.2, 0.06, '#ff8a2a', { pos: [3.25, y0 + 0.2, zf + 1.75], color2: '#ffd86a' });
     // 술 항아리
     P.jar('#6a4432', 0.3, 2.4, y0, zf + 2.25).jar('#7a4e36', 0.24, 2.95, y0, zf + 2.4);
-    // 깃대와 주(酒) 깃발
-    P.cyl(C.woodD, 0.05, 0.07, 4.0, 6, -4.55, 2.0, 3.05);
-    P.box(C.woodD, 0.9, 0.06, 0.06, -4.15, 3.85, 3.05);
-    P.box('#fbf6ea', 0.7, 1.5, 0.03, -4.1, 3.05, 3.05);
-    P.det(C.red, 0.7, 0.12, 0.035, -4.1, 3.74, 3.05);
-    for (const s of [1, -1]) {
-      P.det(C.ink, 0.36, 0.07, 0.02, -4.1, 3.4, 3.05 + s * 0.022);
-      P.det(C.ink, 0.07, 0.5, 0.02, -4.2, 3.05, 3.05 + s * 0.022);
-      P.det(C.ink, 0.07, 0.5, 0.02, -4.0, 3.05, 3.05 + s * 0.022);
-      P.det(C.ink, 0.4, 0.07, 0.02, -4.1, 2.75, 3.05 + s * 0.022);
-    }
+    // 깃대와 ‘주막’ 깃발
+    P.cyl(C.woodD, 0.05, 0.07, 5.1, 6, -4.55, 2.55, 3.05);
+    P.box(C.woodD, 0.9, 0.06, 0.06, -4.15, 4.95, 3.05);
+    P.box('#fbf6ea', 0.7, 1.5, 0.03, -4.1, 4.15, 3.05);
+    P.det(C.red, 0.7, 0.12, 0.035, -4.1, 4.84, 3.05);
+    for (const s of [1, -1]) hangul('주막').forEach((q, i) => writeSyl(P, C.ink, q, -4.1, 4.46 - i * 0.62, 3.05 + s * 0.022, 0.46, 0.5, 0.065, 0, s));
     // 청사초롱
     for (const x of [-2.7, 0.2]) paperLamp(P, x, y0 + h - 0.62, zf + 2.72, '#ff6a50', '#5a8aff');
     addRoof(K, { tex: 'thatch', a: 5.25, b: 3.75, y0: y0 + h + 0.02, rise: 1.8, round: 3.8, sx: 10, sz: 8, color: C.thatchD, color2: C.thatch, edge: shade(C.thatchD, -0.04), under: C.woodL });
@@ -686,7 +685,7 @@ const BUILD = {
       R.box(C.redD, 4.3, 0.06, 0.08, 0, 0.2, 0);
       for (const dx of [-1.6, -0.8, 0, 0.8, 1.6]) R.box(C.redD, 0.08, 0.5, 0.08, dx, 0.28, 0);
     }
-    plaque(P, 0, 2.7, 2.42, 1.5, 0.5, C.ink, C.gold, 0.15);
+    plaque(P, '솔바람', 0, 2.7, 2.42, 1.5, 0.5, C.ink, C.gold, 0.15);
     addRoof(K, { a: 3.5, b: 3.5, y0: 3.0, rise: 1.95, lift: 0.8, sx: 8, sz: 8, color: C.tile, color2: C.tileL, edge: C.tileL, under: C.soffit, ridge: C.ridge, finial: 0.2 });
   },
 
@@ -704,7 +703,7 @@ const BUILD = {
     P.box(C.red, 7.8, 0.12, 0.36, 0, 4.42, 0);
     P.tbox('#ffffff', BAND.dan, 1.4, 7.2, 0.3, 0.24, 0, 3.55, 0, null, { faces: 'all' });
     for (let i = 0; i < 9; i++) P.box(i % 2 ? C.red : C.blue, 0.3, 0.22, 0.5, (i - 4) * 0.8, 4.58, 0);
-    for (const s of [1, -1]) plaque(new Part(K, 0, 0, 0, s > 0 ? 0 : PI), 0, 3.86, 0.2, 2.0, 0.62, '#22355a', C.gold, 0.14);
+    for (const s of [1, -1]) plaque(new Part(K, 0, 0, 0, s > 0 ? 0 : PI), '호랑이언덕', 0, 3.86, 0.2, 2.5, 0.62, '#22355a', C.gold, 0.14);
     addRoof(K, { a: 5.15, b: 2.05, y0: 4.72, rise: 1.5, lift: 0.85, sx: 12, sz: 4, color: C.tile, color2: C.tileL, edge: C.tileL, under: C.soffit, ridge: C.ridge });
   },
 
@@ -785,7 +784,7 @@ const BUILD = {
     B.cyl(0.21, 0.25, 1.6, 10, shade(wood, -0.06), { pos: [0, 0.8, 0], color2: wood });
     B.cyl(0.27, 0.22, 0.85, 10, wood, { pos: [0, 2.0, 0], color2: shade(wood, 0.06) });
     P.det(C.paper, 0.17, 0.9, 0.02, 0, 0.95, 0.235);
-    for (const [w, h, y] of [[0.11, 0.03, 1.3], [0.03, 0.12, 1.2], [0.12, 0.03, 1.08], [0.09, 0.08, 0.96], [0.03, 0.12, 0.82], [0.12, 0.03, 0.7], [0.08, 0.06, 0.6]]) P.det(C.ink, w, h, 0.012, 0, y, 0.25);
+    hangul('언덕지기').forEach((q, i) => writeSyl(P, C.ink, q, 0, 1.28 - i * 0.215, 0.25, 0.13, 0.165, 0.018));
     P.det(dark, 0.5, 0.07, 0.12, 0, 2.2, 0.22, [0.3, 0, 0]);
     for (const s of [1, -1]) {
       P.cyl(C.paper, 0.08, 0.08, 0.05, 8, s * 0.115, 2.08, 0.235, [PI / 2, 0, 0]);
@@ -882,7 +881,7 @@ const BUILD = {
       P.tbox('#ffffff', BAND.dan, 1.4, W + 0.3, 0.26, 0.22, 0, y0 + h - 0.13, z, null, { faces: 'all' });
       P.box(C.red, W + 0.4, 0.08, 0.26, 0, y0 + h + 0.04, z);
     }
-    plaque(P, 0, y0 + h + 0.36, zf + 0.2, 1.3, 0.42, C.ink, C.gold, 0.2);
+    plaque(P, '산신각', 0, y0 + h - 0.02, zf + 0.26, 1.3, 0.42, C.ink, C.gold, 0.2);
     // 호랑이 그림(산신도)
     const zb = zc - D / 2 + 0.09;
     P.box(C.gold, 1.86, 1.36, 0.03, 0, y0 + 1.25, zb);

@@ -6,6 +6,7 @@ import { LOOK_SLOTS, LOOK_SLOT_NAMES, BASE, BARE, canBare, isGearSlot, dressable
 import { h, itemTile, itemColor } from './dom.js';
 import { DressView } from './dressview.js';
 import { itemIcon } from './icons.js';
+import { mark } from './marks.js';
 import { strHash } from '../models/util.js';
 
 const same = (a, b) => (a || '') === (b || '');
@@ -16,7 +17,6 @@ export const newDressView = () => new DressView(state.me.classId, strHash(state.
 // 장비 그림의 재료: 무기는 직업마다 다르다
 const gearIds = (slot, cls) => Object.keys(ITEMS).filter((id) => ITEMS[id].type === 'equip' && ITEMS[id].slot === slot && dressable(id, cls));
 
-const SEALS = { weapon: '武', head: '首', face: '面', body: '衣', back: '背', feet: '履', acc: '佩' };
 
 export function dressTab(ctx, arg) {
   let slot = arg?.slot || 'head', pick = arg?.id ?? null, view = null;
@@ -24,9 +24,9 @@ export function dressTab(ctx, arg) {
 
   function choices() {
     const own = new Set(state.dress.own), out = [];
-    out.push({ v: '', name: isGearSlot(slot) ? '찬 장비 그대로' : '기본 차림', sub: isGearSlot(slot) ? '장비를 바꾸면 따라 바뀝니다' : '직업의 본디 모습', inst: isGearSlot(slot) ? state.eq[slot] : null, seal: '本' });
-    if (isGearSlot(slot) && slot !== 'weapon') out.push({ v: BASE, name: '기본 차림', sub: '장비를 감추고 직업의 본디 모습으로', seal: '素' });
-    if (canBare(slot)) out.push({ v: BARE, name: slot === 'head' ? '맨머리' : '맨얼굴', sub: '아무것도 걸치지 않습니다', seal: '無' });
+    out.push({ v: '', name: isGearSlot(slot) ? '찬 장비 그대로' : '기본 차림', sub: isGearSlot(slot) ? '장비를 바꾸면 따라 바뀝니다' : '직업의 본디 모습', inst: isGearSlot(slot) ? state.eq[slot] : null, seal: 'person' });
+    if (isGearSlot(slot) && slot !== 'weapon') out.push({ v: BASE, name: '기본 차림', sub: '장비를 감추고 직업의 본디 모습으로', seal: 'hanger' });
+    if (canBare(slot)) out.push({ v: BARE, name: slot === 'head' ? '맨머리' : '맨얼굴', sub: '아무것도 걸치지 않습니다', seal: 'bare' });
     const costume = COSTUMES.filter((id) => ITEMS[id].slot === slot && dressable(id, cls)), gear = isGearSlot(slot) ? gearIds(slot, cls) : [];
     const row = (id) => ({ v: id, name: ITEMS[id].name, own: own.has(id), id });
     const all = [...costume.map(row), ...gear.map(row).reverse()];
@@ -36,7 +36,7 @@ export function dressTab(ctx, arg) {
   function slotButton(s) {
     const v = state.dress.sel[s] || '', id = v && v !== BASE && v !== BARE ? v : v === '' && isGearSlot(s) ? state.eq[s]?.id : null;
     return h('button', { class: 'dr-slot' + (s === slot ? ' sel' : ''), onclick: () => { if (s !== slot) { slot = s; pick = null; ctx.refresh(); } } },
-      id ? h('span', { class: 'ico', html: itemIcon(id) }) : h('span', { class: 'ph' }, v === BARE ? '無' : SEALS[s]),
+      id ? h('span', { class: 'ico', html: itemIcon(id) }) : h('span', { class: 'ph', html: mark(v === BARE ? 'bare' : 's_' + s) }),
       h('small', null, LOOK_SLOT_NAMES[s]), v ? h('i', { class: 'dot' }) : null);
   }
 
@@ -55,7 +55,7 @@ export function dressTab(ctx, arg) {
         const onClick = () => { pick = q.v; ctx.refresh(); };
         const badge = on ? '✔' : null, selected = same(q.v, shown);
         if (q.id) return itemTile({ id: q.id, r: 0 }, { selected, onClick, dim: locked, badge, lock: locked });
-        const el = q.inst ? itemTile({ id: q.inst.id, r: q.inst.r || 0 }, { selected, onClick, badge }) : itemTile(null, { selected, onClick, badge, placeholder: q.seal });
+        const el = q.inst ? itemTile({ id: q.inst.id, r: q.inst.r || 0 }, { selected, onClick, badge }) : itemTile(null, { selected, onClick, badge, mark: q.seal });
         el.classList.add('basic'); el.setAttribute('aria-label', q.name);
         return el;
       }));

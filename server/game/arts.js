@@ -1,4 +1,4 @@
-// 15·25레벨 기술의 뒷일: 자리에 남는 것(덫, 태극진, 결계), 몸에 두르는 것(되받아치기, 어검술, 매), 분신, 신명
+// 15·25레벨 기술의 뒷일: 자리에 남는 것(덫, 태극 소용돌이, 결계), 몸에 두르는 것(되받아치기, 춤추는 칼, 매), 분신, 신명
 //   기술의 값은 classes.js 의 art. 자리에 남는 것은 world.zones 에 있고 zone/zoneEnd 로 알린다
 import { COMBAT, SPIRIT, STAMINA_MAX } from '../../shared/constants.js';
 import { ST_STUN } from '../../shared/protocol.js';
@@ -174,7 +174,7 @@ export function tryParry(world, p) {
   return true;
 }
 
-// ---------------------------------------------------------------- 어검술과 매
+// ---------------------------------------------------------------- 춤추는 칼과 매
 // 기본 공격이나 기술이 맞은 뒤(effects.js 의 afterHit 이 부른다)
 export function artOnHit(world, p, m) {
   const now = world.now;

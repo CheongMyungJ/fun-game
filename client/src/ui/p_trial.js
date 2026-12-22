@@ -7,9 +7,9 @@ import { ITEMS } from '@shared/items.js';
 import { TRIAL, startFloors, startPicks, floorLevel, weeklyReward, weekKey, msToNextWeek } from '@shared/trial.js';
 import { h, fmt, coin, itemTile, itemColor, itemLabel } from './dom.js';
 import { itemIcon } from './icons.js';
-import { CLASS_GLYPH } from './p_bag.js';
+import { mark } from './marks.js';
 
-const badge = (classId) => h('div', { class: 'ch-badge sm', style: { '--cc': CLASSES[classId]?.color || '#666' } }, CLASS_GLYPH[classId] || '人');
+const badge = (classId) => h('div', { class: 'ch-badge sm', style: { '--cc': CLASSES[classId]?.color || '#666' }, html: mark(CLASSES[classId] ? 'c_' + classId : 'person') });
 const rewardLine = (r) => h('div', { class: 'dl-rw' }, r.gold ? coin(r.gold) : null, r.items.map(([id, n]) => h('span', { class: 'dl-it' }, h('i', { html: itemIcon(id) }), `${ITEMS[id].name} ×${n}`)));
 
 // 이번 주 순위. 여러 창이 함께 쓴다
@@ -64,7 +64,7 @@ export function renderTrial(ctx) {
 export function trialQuitPanel(ctx) {
   if (!state.run) return null;
   return {
-    title: state.run.d ? '던전에서 나갈까요?' : '시련을 그만둘까요?', seal: state.run.d?.glyph || '虎', small: true,
+    title: state.run.d ? '던전에서 나갈까요?' : '시련을 그만둘까요?', seal: state.run.d ? 'hongsal' : 'tiger', small: true,
     render: () => h('div', { class: 'ply' },
       h('p', null, state.run?.d ? (state.run.won ? '아직 열지 않은 보물은 나갈 때 함께 챙깁니다.' : '지금까지 얻은 것은 남지만, 다시 들어오면 첫 방부터 시작합니다.') : `지금까지 넘은 층의 기록과 얻은 물건은 그대로 남습니다. 고른 가호는 사라집니다.`),
       h('div', { class: 'ply-grid' },
@@ -79,7 +79,7 @@ export function trialEndPanel(ctx, m) {
   board = null;
   const s = m.sum || {}, items = Object.entries(s.items || {});
   return {
-    title: '시련의 끝', seal: '虎', small: true,
+    title: '시련의 끝', seal: 'tiger', small: true,
     render: () => h('div', { class: 'tr-end scroll', 'data-scroll': 'te' },
       h('div', { class: 'te-top' }, h('small', null, WHY[m.why] || ''), h('b', null, m.f ? `${m.f}층` : '오르지 못함'), m.rec ? h('em', null, '새 기록') : null),
       m.rank ? h('p', { class: 'muted small' }, `이번 주 순위 ${m.rank}위`) : null,

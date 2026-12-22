@@ -8,6 +8,7 @@ import { MONSTERS } from '@shared/monsters.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
 import { CLASSES } from '@shared/classes.js';
 import { h, confirmDialog } from './dom.js';
+import { mark } from './marks.js';
 import { questGoal } from '../nav.js';
 import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
@@ -58,7 +59,7 @@ export function mapPanel(ctx) {
   const goBtn = (x, z, label) => h('span', { class: 'btn small gold map-go', role: 'button', onclick: (e) => { e.stopPropagation(); ctx.game?.nav?.toPoint(x, z, label); } }, '이동');
 
   return {
-    title: '지도', seal: '圖', tickMs: 200,
+    title: '지도', seal: 'map', tickMs: 200,
     tick: updateArrow,
     render() {
       if (!painted) { canvas.getContext('2d').drawImage(getMapCanvas(), 0, 0, 512, 512); painted = true; }
@@ -82,7 +83,7 @@ export function mapPanel(ctx) {
       }
       // 돌발 사건
       const now = serverNow(), evs = [...state.events.values()].filter((e) => e.until > now);
-      for (const e of evs) marks.push(place(h('button', { class: 'map-quest map-event', title: FIELD_EVENTS[e.k].name, onclick: () => ctx.game?.nav?.toEvent(e.id) }, FIELD_EVENTS[e.k].glyph), e.x, e.z));
+      for (const e of evs) marks.push(place(h('button', { class: 'map-quest map-event', title: FIELD_EVENTS[e.k].name, onclick: () => ctx.game?.nav?.toEvent(e.id), html: mark('e_' + e.k) }), e.x, e.z));
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'map-route');
       route = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
@@ -143,7 +144,7 @@ export function settingsPanel(ctx) {
     ctx.close(); ctx.game?.logout?.();
   };
   return {
-    title: '설정', seal: '設',
+    title: '설정', seal: 'gear',
     destroy() {
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('webkitfullscreenchange', onFs);

@@ -23,10 +23,10 @@ import { openPanel, isPanelOpen, closePanels } from './panels.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
 import { uiIcon, itemIcon } from './icons.js';
+import { mark } from './marks.js';
 import { questGoal } from '../nav.js';
 import { guildWaiting } from './p_guild.js';
 
-const CLASS_GLYPH = { swordsman: '劍', archer: '弓', mage: '道', assassin: '影' };
 const _v = new THREE.Vector3();
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -67,7 +67,7 @@ const HTML = `
 <div class="hud-more hidden">
   <button data-panel="character">${uiIcon('person')}캐릭터</button>
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
-  <button data-panel="dungeon">${uiIcon('torii')}던전<i class="dot d-dun hidden"></i></button>
+  <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
@@ -94,7 +94,7 @@ const HTML = `
   <div class="cb-line"><button type="button" class="cb-to hidden"></button><input type="text" maxlength="80" enterkeyhint="send" autocomplete="off"><button type="submit" class="btn small primary">보내기</button></div>
 </form>
 <div class="hud-actions">
-  <button class="act attack"><span>攻</span></button>
+  <button class="act attack" aria-label="공격"><span></span></button>
   <button class="act skill s0" data-i="0"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s1" data-i="1"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s2" data-i="2"><span></span><i class="cd"></i><b class="cdt"></b></button>
@@ -102,7 +102,7 @@ const HTML = `
   <button class="act skill s4" data-i="4"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s5" data-i="5"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act ult"><span></span><i class="rg"></i><b class="cdt"></b></button>
-  <button class="act dodge"><span>避</span></button>
+  <button class="act dodge" aria-label="회피"><span>${mark('dodge')}</span></button>
   <button class="act pot pot-hp"><span>${itemIcon('pot_hp1')}</span><b></b><i class="cd"></i></button>
   <button class="act pot pot-mp"><span>${itemIcon('pot_mp1')}</span><b></b><i class="cd"></i></button>
   <button class="act interact hidden"><span class="itc"></span><em></em></button>
@@ -120,7 +120,7 @@ const HTML = `
   <div class="tut t-cam"><b>시점</b>화면 오른쪽을 끌어 돌리기</div>
   <div class="tut t-quest"><b>임무 안내</b>누르면 그곳까지 알아서 걸어갑니다</div>
   <div class="tut t-auto"><b>자동</b>자동 사냥 켜기 · 끄기</div>
-  <div class="tut t-atk"><b>攻 공격</b>누르고 있으면 연속 공격<br>한자 버튼은 무공 · <em>避</em>는 회피<br>맞기 직전에 <em>避</em>하면 <b class="in">간파</b>! 기력과 기세가 찹니다</div>
+  <div class="tut t-atk"><b>공격</b>누르고 있으면 연속 공격<br>둘레의 단추는 기술 · <em>${mark('dodge')}</em>는 회피<br>맞기 직전에 회피하면 <b class="in">간파</b>! 기력과 기세가 찹니다</div>
   <div class="tut-go">화면을 누르면 시작합니다</div>
 </div>
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
@@ -353,17 +353,18 @@ export class Hud {
   // 접속 직후 전체 갱신
   refreshAll(resumed = false) {
     const me = state.me, cls = CLASSES[me.classId];
-    this.q('.st-glyph').textContent = CLASS_GLYPH[me.classId] || '';
+    this.q('.st-glyph').innerHTML = mark('c_' + me.classId);
     this.q('.st-badge').style.setProperty('--cls', cls.color);
     this.q('.st-name').textContent = me.name;
     this.skillBtns.forEach((b, i) => {
       const def = SKILLS[cls.skills[i]];
-      b.querySelector('span').textContent = def.glyph;
+      b.querySelector('span').innerHTML = mark(def.id);
       b.dataset.k = def.id;
       b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞 캐릭터의 재사용 표시 지우기
     });
     this.ultBtn = this.q('.act.ult');
-    this.ultBtn.querySelector('span').textContent = SKILLS[cls.ult].glyph;
+    this.ultBtn.querySelector('span').innerHTML = mark(cls.ult);
+    this.q('.act.attack span').innerHTML = mark('c_' + me.classId);
     this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
     this.refreshRun(); this.refreshEvents();
@@ -573,7 +574,7 @@ export class Hud {
     const me = state.me;
     box.innerHTML = p.m.filter((x) => x.id !== me.id).map((x) => {
       const d = x.on ? Math.hypot(x.x - me.x, x.z - me.z) : 0;
-      return `<div class="pf${x.on ? '' : ' off'}" data-cid="${x.cid}"><span class="pf-g" style="--cls:${CLASSES[x.c]?.color || '#666'}">${CLASS_GLYPH[x.c] || ''}</span><div><b>${p.lead === x.cid ? uiIcon('crown') : ''}${esc(x.n)}</b><small>Lv.${x.lv}${x.on ? (d > 60 ? ` · ${Math.round(d)}m` : '') : ' · 끊김'}</small><div class="bar hp"><i style="width:${x.on ? Math.max(0, Math.min(100, (x.hp / Math.max(1, x.mhp)) * 100)) : 0}%"></i></div></div></div>`;
+      return `<div class="pf${x.on ? '' : ' off'}" data-cid="${x.cid}"><span class="pf-g" style="--cls:${CLASSES[x.c]?.color || '#666'}">${mark('c_' + x.c)}</span><div><b>${p.lead === x.cid ? uiIcon('crown') : ''}${esc(x.n)}</b><small>Lv.${x.lv}${x.on ? (d > 60 ? ` · ${Math.round(d)}m` : '') : ' · 끊김'}</small><div class="bar hp"><i style="width:${x.on ? Math.max(0, Math.min(100, (x.hp / Math.max(1, x.mhp)) * 100)) : 0}%"></i></div></div></div>`;
     }).join('');
   }
   refreshDots() {
@@ -627,7 +628,7 @@ export class Hud {
     const key = list.map((x) => x.e.id).join();
     if (key !== this._evKey) {
       this._evKey = key;
-      box.innerHTML = list.map(({ e }) => { const def = FIELD_EVENTS[e.k]; return `<div class="hq ev" data-e="${e.id}"><b><i>${def.glyph}</i>${def.name} <small>Lv.${e.lv}</small></b><div></div><p class="bar"><i></i></p><em></em></div>`; }).join('');
+      box.innerHTML = list.map(({ e }) => { const def = FIELD_EVENTS[e.k]; return `<div class="hq ev" data-e="${e.id}"><b><i>${mark('e_' + e.k)}</i>${def.name} <small>Lv.${e.lv}</small></b><div></div><p class="bar"><i></i></p><em></em></div>`; }).join('');
     }
     list.forEach(({ e, d }, i) => {
       const el = box.children[i];
@@ -664,7 +665,7 @@ export class Hud {
     const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
     box.querySelector('b').textContent = r.f + '층';
     box.children[1].textContent = what;
-    box.children[2].innerHTML = boons.map(([id, n]) => `<span class="${BOONS[id].rare ? 'rare' : ''}">${BOONS[id].glyph}${n > 1 ? `<i>${n}</i>` : ''}</span>`).join('');
+    box.children[2].innerHTML = boons.map(([id, n]) => `<span class="${BOONS[id].rare ? 'rare' : ''}">${mark('b_' + id)}${n > 1 ? `<i>${n}</i>` : ''}</span>`).join('');
     this._tickRun();
   }
   _tickRun() {
@@ -686,7 +687,7 @@ export class Hud {
     el.classList.remove('hidden');
     el.innerHTML = `<div class="pk-head"><b>산군의 가호</b><span>${r.picks > 1 ? `${r.picks}개 더 고를 수 있습니다` : '하나를 고르세요'} · <em class="pk-time"></em>초</span></div><div class="pk-row">${r.ch.map((id, i) => {
       const b = BOONS[id], n = r.boons[id] || 0;
-      return `<button class="pk${b.rare ? ' rare' : ''}" data-b="${id}" style="--i:${i}"><i>${b.glyph}</i><b>${b.name}</b><p>${b.desc}</p><small>${b.max > 1 ? '●'.repeat(n) + '<u>●</u>' + '○'.repeat(Math.max(0, b.max - n - 1)) : '한 번만'}</small></button>`;
+      return `<button class="pk${b.rare ? ' rare' : ''}" data-b="${id}" style="--i:${i}"><i>${mark('b_' + id)}</i><b>${b.name}</b><p>${b.desc}</p><small>${b.max > 1 ? '●'.repeat(n) + '<u>●</u>' + '○'.repeat(Math.max(0, b.max - n - 1)) : '한 번만'}</small></button>`;
     }).join('')}</div>`;
     this._tickRun();
   }
@@ -761,10 +762,10 @@ export class Hud {
   }
 
   // ---------------------------------------------------------- 전투 연출
-  // 필살기: 붓글씨가 화면을 가른다
+  // 필살기: 큰 표식이 화면을 가른다
   ultCut(action, pal) {
     const el = this.q('.hud-cut');
-    el.innerHTML = `<div class="cut" style="--c:${pal.main};--e:${pal.edge}"><i></i><b>${action.glyph}</b><span>${esc(action.name)}</span></div>`;
+    el.innerHTML = `<div class="cut" style="--c:${pal.main};--e:${pal.edge}"><i></i><b>${mark(action.id)}</b><span>${esc(action.name)}</span></div>`;
     clearTimeout(this._cutT);
     this._cutT = setTimeout(() => { el.innerHTML = ''; }, 1000);
   }

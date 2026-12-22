@@ -23,7 +23,7 @@ export const TRAITS = {
   ],
   sw_roar: [
     { name: '산천을 울리는 호령', desc: '범위가 넓어지고 1초 더 오래 기절시킨다.', mod: (a) => ({ hits: each(a, (h) => ({ rad: 7.6, stun: h.stun + 1 })) }) },
-    { name: '전의', desc: '체력을 15% 되찾고, 호령이 이어지는 동안 공격력도 25% 오른다.', mod: (a) => ({ heal: 0.15, buff: { ...a.buff, atk: 0.25 } }) },
+    { name: '끓는 투지', desc: '체력을 15% 되찾고, 호령이 이어지는 동안 공격력도 25% 오른다.', mod: (a) => ({ heal: 0.15, buff: { ...a.buff, atk: 0.25 } }) },
   ],
   sw_tiger: [
     { name: '산울림', desc: '땅울림이 한 번 더 넓게 번진다.', mod: (a) => ({ hits: [...a.hits, { t: 0.85, shape: 'circle', rad: 7.8, fwd: 1.5, mult: 1.9, slow: { pct: 0.4, dur: 2 } }] }) },
@@ -34,13 +34,13 @@ export const TRAITS = {
     { name: '철벽', desc: '성공하면 체력을 12% 되찾고 5초 동안 방어력이 50% 오른다.', mod: art({ heal: 0.12, def: 0.5 }) },
   ],
   sw_swords: [
-    { name: '만검', desc: '칼이 세 자루 늘어난다.', mod: art((a) => ({ n: a.n + 3 })) },
-    { name: '검막', desc: '칼이 돌고 있는 동안 받는 피해가 25% 준다.', mod: art({ cut: 0.25 }) },
+    { name: '아홉 자루', desc: '칼이 세 자루 늘어난다.', mod: art((a) => ({ n: a.n + 3 })) },
+    { name: '칼 울타리', desc: '칼이 돌고 있는 동안 받는 피해가 25% 준다.', mod: art({ cut: 0.25 }) },
   ],
   // 궁사
   ar_rapid: [
     { name: '부챗살', desc: '앞으로 넓게 퍼지는 화살 다섯 발씩 두 번 쏜다.', mod: (a) => ({ dur: 0.75, cancel: 0.6, range: 10, hits: [0.2, 0.48].map((t) => ({ ...a.hits[0], t, n: 5, spread: 44, mult: 0.72 })) }) },
-    { name: '일점사', desc: '화살이 두 발 늘고 뒤로 갈수록 세진다.', mod: (a) => ({ hits: [0.12, 0.24, 0.36, 0.48, 0.6, 0.7, 0.8].map((t, i) => ({ ...a.hits[0], t, mult: 0.55 + i * 0.05 })) }) },
+    { name: '한곳 쏘기', desc: '화살이 두 발 늘고 뒤로 갈수록 세진다.', mod: (a) => ({ hits: [0.12, 0.24, 0.36, 0.48, 0.6, 0.7, 0.8].map((t, i) => ({ ...a.hits[0], t, mult: 0.55 + i * 0.05 })) }) },
   ],
   ar_back: [
     { name: '발목 화살', desc: '맞은 적이 1.4초 동안 기절한다.', mod: (a) => ({ hits: each(a, () => ({ stun: 1.4 })) }) },
@@ -68,7 +68,7 @@ export const TRAITS = {
     { name: '큰불', desc: '폭발이 넓고 거세지지만 재사용 대기가 1초 는다.', mod: (a) => ({ cd: a.cd + 1, hits: each(a, () => ({ explode: 5, mult: 2.7, kb: 1.5 })) }) },
   ],
   mg_frost: [
-    { name: '한파', desc: '범위가 넓어지고 1초 더 오래 얼린다.', mod: (a) => ({ hits: each(a, (h) => ({ rad: 7.4, stun: h.stun + 1 })) }) },
+    { name: '된서리', desc: '범위가 넓어지고 1초 더 오래 얼린다.', mod: (a) => ({ hits: each(a, (h) => ({ rad: 7.4, stun: h.stun + 1 })) }) },
     { name: '서리 갑옷', desc: '6초 동안 방어력이 60% 오르고 체력을 12% 되찾는다.', mod: () => ({ heal: 0.12, buff: { id: 'frostarmor', name: '서리 갑옷', dur: 6, def: 0.6 } }) },
   ],
   mg_blink: [
@@ -76,16 +76,16 @@ export const TRAITS = {
     { name: '구름 걸음', desc: '재사용 대기가 절반으로 준다.', mod: (a) => ({ cd: a.cd * 0.5 }) },
   ],
   mg_thunder: [
-    { name: '뇌우', desc: '벼락이 두 번 더 내리친다.', mod: (a) => ({ hits: [0.5, 0.72, 0.94, 1.16, 1.4].map((t, i) => ({ ...a.hits[i === 4 ? 2 : 0], t })) }) },
-    { name: '천벌', desc: '한 줄기에 모든 힘을 모은다. 치명타 확률이 40% 오른다.', mod: (a) => ({ hits: [{ ...a.hits[2], t: 0.6, rad: 4, mult: 5.6, crit: 0.4, stun: 1.5 }] }) },
+    { name: '소나기 벼락', desc: '벼락이 두 번 더 내리친다.', mod: (a) => ({ hits: [0.5, 0.72, 0.94, 1.16, 1.4].map((t, i) => ({ ...a.hits[i === 4 ? 2 : 0], t })) }) },
+    { name: '하늘의 벌', desc: '한 줄기에 모든 힘을 모은다. 치명타 확률이 40% 오른다.', mod: (a) => ({ hits: [{ ...a.hits[2], t: 0.6, rad: 4, mult: 5.6, crit: 0.4, stun: 1.5 }] }) },
   ],
   mg_well: [
     { name: '큰 소용돌이', desc: '훨씬 넓은 곳의 적을 끌어모은다.', mod: art({ rad: 9.5, pull: 1.7 }) },
-    { name: '맥을 묶는 진', desc: '터질 때 피해가 두 배가 되고 1.5초 기절시킨다.', mod: art((a) => ({ end: a.end * 2, stun: 1.5 })) },
+    { name: '맥을 묶는 태극', desc: '터질 때 피해가 두 배가 되고 1.5초 기절시킨다.', mod: art((a) => ({ end: a.end * 2, stun: 1.5 })) },
   ],
   mg_ward: [
-    { name: '철옹성', desc: '안에서 받는 피해가 65% 준다.', mod: art({ cut: 0.65 }) },
-    { name: '영천', desc: '안에 있는 우리 편이 1초마다 체력과 내공을 3%씩 되찾는다.', mod: art({ heal: 0.03 }) },
+    { name: '무쇠 울타리', desc: '안에서 받는 피해가 65% 준다.', mod: art({ cut: 0.65 }) },
+    { name: '맑은 샘', desc: '안에 있는 우리 편이 1초마다 체력과 내공을 3%씩 되찾는다.', mod: art({ heal: 0.03 }) },
   ],
   // 자객
   as_stab: [
@@ -116,11 +116,11 @@ export const TRAITS = {
 
 // 심신 수련: 한 단마다 mods 만큼 오른다(배율 가산)
 export const PASSIVES = {
-  might: { name: '근력 단련', glyph: '力', desc: '공격력 +2%', mods: { atk: 0.02 } },
-  body: { name: '강골', glyph: '骨', desc: '최대 체력 +3%, 방어력 +2%', mods: { mhp: 0.03, def: 0.02 } },
-  keen: { name: '급소 공부', glyph: '眼', desc: '치명타 확률 +1%, 치명타 피해 +4%', mods: { crit: 0.01, critd: 0.04 } },
-  spirit: { name: '기백', glyph: '氣', desc: '기세 획득 +8%, 자세 피해 +6%', mods: { rage: 0.08, stag: 0.06 } },
-  breath: { name: '호흡법', glyph: '息', desc: '재사용 대기 -1%, 내공 회복 +15%', mods: { cdr: 0.01, mpr: 0.15 } },
+  might: { name: '근력 단련', desc: '공격력 +2%', mods: { atk: 0.02 } },
+  body: { name: '강골', desc: '최대 체력 +3%, 방어력 +2%', mods: { mhp: 0.03, def: 0.02 } },
+  keen: { name: '급소 공부', desc: '치명타 확률 +1%, 치명타 피해 +4%', mods: { crit: 0.01, critd: 0.04 } },
+  spirit: { name: '기백', desc: '기세 획득 +8%, 자세 피해 +6%', mods: { rage: 0.08, stag: 0.06 } },
+  breath: { name: '호흡법', desc: '재사용 대기 -1%, 내공 회복 +15%', mods: { cdr: 0.01, mpr: 0.15 } },
 };
 export const PASSIVE_MAX = 5;
 

@@ -26,7 +26,7 @@ test('되받아치기: 맞을 공격을 흘리고 되받아친다', () => {
   fin(s);
 });
 
-test('어검술: 맞힐 때마다 한 자루씩, 구르면 남은 칼이 쏟아진다', () => {
+test('춤추는 칼: 맞힐 때마다 한 자루씩, 구르면 남은 칼이 쏟아진다', () => {
   const s = new Sim(), p = s.join('swordsman', 25, [X, Z]), m = calm(s.mob('boar', X, Z + 2));
   m.hp = m.mhp = 1e7;
   s.cast(p, 'sw_swords', s.face(p, m)); s.run(0.8);
@@ -66,7 +66,7 @@ test('매: 내가 때린 적을 쫓아 쪼고, 쪼인 적은 더 아프다', () 
   fin(s);
 });
 
-test('태극진: 적을 가운데로 모으고 터진다', () => {
+test('태극 소용돌이: 적을 가운데로 모으고 터진다', () => {
   const s = new Sim(), p = s.join('mage', 15, [X, Z]);
   const mobs = [[5, 8], [-5, 8], [0, 13]].map(([dx, dz]) => { const m = calm(s.mob('boar', X + dx, Z + dz)); m.hp = m.mhp = 1e6; m.stunUntil = s.t + 1e5; return m; });
   s.cast(p, 'mg_well', 0, 8); s.run(4.2);
@@ -76,7 +76,7 @@ test('태극진: 적을 가운데로 모으고 터진다', () => {
   fin(s);
 });
 
-test('금강결계: 피해를 줄이고 탄을 지우고 재사용 대기를 빨리 돌린다', () => {
+test('금줄 치기: 피해를 줄이고 탄을 지우고 재사용 대기를 빨리 돌린다', () => {
   const s = new Sim(), p = s.join('mage', 25, [X, Z]);
   s.cast(p, 'mg_ward', 0); s.run(0.6);
   p.cds.mg_fire = s.t + 10000;

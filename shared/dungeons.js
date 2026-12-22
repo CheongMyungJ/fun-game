@@ -24,7 +24,7 @@ export const DUNGEON = {
 
 export const DUNGEONS = {
   temple: {
-    name: '잊힌 절터', glyph: '寺', color: '#c8a24a', lv: 12, minLv: 10, x: 420, z: -420, h: 5, mood: 'temple',
+    name: '잊힌 절터', color: '#c8a24a', lv: 12, minLv: 10, x: 420, z: -420, h: 5, mood: 'temple',
     desc: '안개 바다에 잠긴 옛 절. 돌부처 하나가 아직도 빈 법당을 지킨다고 합니다.',
     tip: '석등에 불을 켜는 차례, 종을 지키는 싸움, 돌기둥을 이용해야 하는 우두머리',
     rooms: [[0, 86, 8], [0, 56, 14], [-36, 30, 14], [-12, -10, 14], [24, -46, 19]],
@@ -36,7 +36,7 @@ export const DUNGEONS = {
       { kind: 'boss', m: 'mireuk' }],
   },
   palace: {
-    name: '가라앉은 용궁', glyph: '龍', color: '#3ac0c8', lv: 18, minLv: 16, x: -440, z: -440, h: 3.2, mood: 'palace',
+    name: '가라앉은 용궁', color: '#3ac0c8', lv: 18, minLv: 16, x: -440, z: -440, h: 3.2, mood: 'palace',
     desc: '용왕이 떠난 뒤 물에 잠긴 궁궐. 새우와 게 병졸들은 주인이 돌아온 줄만 압니다.',
     tip: '차오르는 밀물, 진주를 품은 조개, 껍데기에 숨는 우두머리',
     rooms: [[-78, 44, 8], [-50, 26, 14], [-12, 44, 15], [28, 22, 14], [20, -32, 19]],
@@ -48,7 +48,7 @@ export const DUNGEONS = {
       { kind: 'boss', m: 'jara' }],
   },
   forge: {
-    name: '저승 대장간', glyph: '冶', color: '#ff7a3a', lv: 25, minLv: 23, x: 420, z: 440, h: 5, mood: 'forge',
+    name: '저승 대장간', color: '#ff7a3a', lv: 25, minLv: 23, x: 420, z: 440, h: 5, mood: 'forge',
     desc: '저승의 쇠를 벼리던 곳. 쇠란 쇠는 모조리 먹어 치우는 짐승이 자리를 잡았습니다.',
     tip: '꺼지기 쉬운 불씨 나르기, 솟구치는 쇳물, 쇠를 먹고 커지는 우두머리',
     rooms: [[66, 62, 8], [40, 40, 14], [-2, 52, 14], [-40, 22, 15], [-16, -32, 19]],
