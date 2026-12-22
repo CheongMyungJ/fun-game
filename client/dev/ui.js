@@ -34,6 +34,7 @@ const inv = [
 state.inv = Array.from({ length: 40 }, (_, i) => inv[i] || null);
 state.eq = { weapon: { id: `w_${ { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger' }[cls]}_3`, r: 2, e: 4 }, head: { id: 'a_head_2', r: 1, e: 1 }, body: { id: 'a_body_2', r: 0, e: 2 }, feet: null, acc: { id: 'a_acc_2', r: 3, e: 0 } };
 for (const it of [...state.inv, ...Object.values(state.eq)]) if (it && ITEMS[it.id].type === 'equip') rollOptions(it);
+state.horses = { on: 2, list: [{ id: 1, c: 'jeolda', n: '번개', lv: 3, xp: 120, full: 0 }, { id: 2, c: 'dalbit', n: '달려라 콩떡', lv: 16, xp: 1900, full: 62.4 }, { id: 3, c: 'wora', n: '먹구름', lv: 7, xp: 300, full: 100 }] };
 state.dress = { sel: q.get('dress') ? JSON.parse(q.get('dress')) : {}, own: (q.get('own') || 'a_head_2,a_body_2,a_acc_2,w_sword_3,w_sword_1,a_body_1,c_head_gat,c_head_hogeon,c_face_fox,c_body_maehwa,c_back_wings,c_feet_cloud,c_weapon_plum').split(',') };
 state.quests = { active: { m5: [6], m7: [10], l3: [1], l7: [0], l5: [0] }, done: ['m1', 'm2', 'm3', 'm4', 'l1', 'l2', 'l4'] };
 state.life = { gather: { lv: 4, xp: 120 }, fish: { lv: 2, xp: 30 }, cook: { lv: 3, xp: 60 }, craft: { lv: 3, xp: 10 }, trade: { lv: 1, xp: 20 } };

@@ -1550,7 +1550,7 @@ function quadDefs(kind, chains) {
 
 class QuadModel extends RigModel {
   constructor(proto) {
-    super({ rig: proto.rig, geometry: proto.geometry, glowGeometry: proto.glowGeometry, scale: proto.scale, height: proto.height, bound: proto.bound, toon: FUR });
+    super({ rig: proto.rig, geometry: proto.geometry, glowGeometry: proto.glowGeometry, scale: proto.scale, height: proto.height, bound: proto.bound, toon: proto.toon || FUR });
     this.proto = proto;
     this.I = proto.rig.index;
     this.q = proto.q;
@@ -1810,4 +1810,4 @@ export function createMonster(monsterId) {
 }
 
 // 던전 몬스터(dunmon.js)가 함께 쓰는 도우미
-export { shade, bipedDims, bipedRigDef, chainW, column, sup, bipedArm, bipedFist, bipedLeg, bipedFoot, addEye, onSurf, surfPatch, patch, tuft, horn, domeGeo, add3, norm3, D2R, lerp, clamp, smooth, SIDES };
+export { QuadModel, facePaint, FUR, shade, bipedDims, bipedRigDef, chainW, column, sup, bipedArm, bipedFist, bipedLeg, bipedFoot, addEye, onSurf, surfPatch, patch, tuft, horn, domeGeo, add3, norm3, D2R, lerp, clamp, smooth, SIDES };

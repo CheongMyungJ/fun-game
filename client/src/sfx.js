@@ -94,6 +94,25 @@ export class Sfx {
     g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.012); g.setTargetAtTime(1, t + sec, 0.16);
   }
 
+  // 말발굽: beats 번 '따가닥'. gap: 박자 사이(초)
+  hoof(gain, beats, gap, pan = 0) {
+    if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running' || gain < 0.03) return;
+    const c = this.ctx, bus = c.createGain();
+    bus.gain.value = gain;
+    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; bus.connect(p); p.connect(this.master); } else bus.connect(this.master);
+    for (let i = 0; i < beats; i++) {
+      const t = c.currentTime + i * gap, k = i === beats - 1 ? 1 : 0.72, f = (i % 2 ? 118 : 96) * (0.93 + Math.random() * 0.14);
+      const o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(f * 1.9, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.045);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.62 * k, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+      o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.12);
+      const s = c.createBufferSource(), fl = c.createBiquadFilter(), h = c.createGain();
+      s.buffer = this.noise; fl.type = 'bandpass'; fl.Q.value = 1.4; fl.frequency.value = (i % 2 ? 1250 : 940) * (0.9 + Math.random() * 0.2);
+      h.gain.setValueAtTime(0.0001, t); h.gain.exponentialRampToValueAtTime(0.4 * k, t + 0.003); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+      s.connect(fl); fl.connect(h); h.connect(bus); s.start(t, Math.random() * 0.9, 0.06);
+    }
+  }
+
   // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈춘다
   setHidden(hidden) {
     this.hidden = hidden;
@@ -190,6 +209,23 @@ export class Sfx {
       case 'dodge': N('bandpass', 600, 2000, 0.17, 0.22, 0.8); N('lowpass', 500, 160, 0.1, 0.12, 1, 0.1); break;
       case 'pop': T('sine', 520, 110, 0.2, 0.16); N('lowpass', 1500, 300, 0.2, 0.2); T('triangle', 1320, 1900, 0.18, 0.05, 0.06); break;
       case 'heal': [660, 880, 1320].forEach((f, i) => T('sine', f, f * 1.02, 0.22, 0.1, i * 0.06)); N('highpass', 5000, 7000, 0.2, 0.04); break;
+      // ---- 말
+      case 'neigh': {        // 히히힝: 높이 치솟았다 떨리며 내려온다
+        const c = this.ctx, t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), f = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth'; o2.type = 'triangle';
+        for (const [x, m] of [[o, 1], [o2, 2.01]]) { x.frequency.setValueAtTime(620 * v * m, t); x.frequency.linearRampToValueAtTime(1120 * v * m, t + 0.13); x.frequency.exponentialRampToValueAtTime(430 * v * m, t + 0.95); }
+        l.frequency.setValueAtTime(11, t); l.frequency.linearRampToValueAtTime(17, t + 0.9); lg.gain.setValueAtTime(20, t); lg.gain.linearRampToValueAtTime(120, t + 0.6);
+        l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+        f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(1500, t); f.frequency.linearRampToValueAtTime(2300, t + 0.14); f.frequency.exponentialRampToValueAtTime(900, t + 0.95);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.17, t + 0.05); g.gain.setValueAtTime(0.17, t + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+        o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+        for (const x of [o, o2, l]) { x.start(t); x.stop(t + 1.02); }
+        N('bandpass', 2400, 900, 0.8, 0.05, 1.4, 0.04); break;
+      }
+      case 'snort': N('bandpass', 420, 260, 0.13, 0.4, 1.6); N('bandpass', 1500, 700, 0.24, 0.24, 0.9, 0.09); T('sawtooth', 74, 52, 0.2, 0.09, 0.08); break;
+      case 'whistle': T('sine', 1500, 2350, 0.13, 0.15); T('sine', 2350, 1750, 0.2, 0.15, 0.17); N('highpass', 5000, 6500, 0.3, 0.03); break;
+      case 'gallop': N('bandpass', 420, 2100, 0.3, 0.34, 0.8); N('lowpass', 500, 90, 0.3, 0.4, 1, 0.02); T('sine', 130, 60, 0.18, 0.32); break;
+      case 'rein': N('bandpass', 1900, 3600, 0.07, 0.3, 1.8); T('triangle', 260, 180, 0.09, 0.13); N('lowpass', 900, 300, 0.1, 0.2, 1, 0.02); break;
       // ---- 그 밖
       case 'coin': this._tone('triangle', 1250, 1250, 0.07, 0.14); this._tone('triangle', 1700, 1700, 0.12, 0.14, 0.06); break;
       case 'pickup': this._tone('sine', 700, 1050, 0.1, 0.16); break;

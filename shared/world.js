@@ -324,6 +324,7 @@ export const STRUCTURES = {
   jangseung: { w: 0.8, d: 0.8, solid: true, round: true, name: '장승' },
   cairn: { w: 1.6, d: 1.6, solid: true, round: true, name: '돌탑' },
   crate: { w: 1.4, d: 1.4, solid: true, name: '짐 상자' },
+  stable: { w: 9, d: 5, solid: true, name: '마구간' },
   boat: { w: 2.2, d: 6, solid: false, name: '나룻배' },
   tigershrine: { w: 5, d: 4, solid: true, name: '산신각' },
 };
@@ -339,7 +340,7 @@ const TOWN_LAYOUT = {
     ['gate', 0, -45, 0], ['jangseung', -6, -49, 0], ['jangseung', 6, -49, 0],
     ['bigtree', 3, 2, 0], ['well', -8, -3, 0], ['pavilion', -15, 24, 0],
     ['lantern', -5, 20, 0], ['lantern', 5, 20, 0], ['lantern', -12, -8, 0], ['lantern', 12, -6, 0],
-    ['cairn', -24, -34, 0], ['crate', -19, -12, 0.3], ['crate', 20, 4, 0.2],
+    ['stable', 21, -34, -P / 2], ['cairn', -24, -34, 0], ['crate', -19, -12, 0.3], ['crate', 20, 4, 0.2],
   ],
   naru: [
     ['house_tile', 0, -22, 0], ['tavern', -24, 4, P / 2], ['forge', -10, 28, P],
@@ -385,7 +386,7 @@ STRUCTURE_LIST.push(
 );
 
 // ---------------------------------------------------------------- NPC
-// roles: trial(산군의 시련), quest(퀘스트), shop(잡화), sew(옷 짓기), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
+// roles: stable(마구간), trial(산군의 시련), quest(퀘스트), shop(잡화), sew(옷 짓기), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
 function npc(id, name, title, town, dx, dz, rot, roles, look, shop) {
   const t = town ? TOWN_BY_ID[town] : { x: 0, z: 0 };
   return { id, name, title, town, x: t.x + dx, z: t.z + dz, r: rot, roles, look, shop: shop || null };
@@ -399,6 +400,7 @@ export const NPCS = [
   npc('herbalist_beomgol', '순이', '약초꾼', 'beomgol', -9, -33, 0.4, ['quest'], 'villager_f'),
   npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 8, 26, P + 0.5, ['trial', 'quest'], 'shaman'),
   npc('tailor_beomgol', '옥단', '침선장', 'beomgol', 12.3, 18.8, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew1'),
+  npc('groom_beomgol', '막동', '마방지기', 'beomgol', 14.5, -33.5, -P / 2, ['stable', 'quest', 'shop'], 'groom', 'groom'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_naru', '해랑', '나루 선주', 'naru', 0, -14, 0, ['quest'], 'elder'),

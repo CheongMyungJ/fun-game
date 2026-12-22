@@ -5,6 +5,8 @@ import { strHash } from './models/util.js';
 import { createMonster } from './models/monster.js';
 import { createNode } from './models/nature.js';
 import { createProp, PROPS } from './models/props.js';
+import { createHorse } from './models/horse.js';
+import { COATS, HORSE_GRADES } from '@shared/horses.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
 import { lookString, parseLook } from '@shared/looks.js';
@@ -24,7 +26,7 @@ import { uiIcon } from './ui/icons.js';
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _camR = new THREE.Vector3();
 const _dir2 = [0, 0], _out = [0, 0];
-const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial') };
+const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse') };
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
 
 // 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번
@@ -106,6 +108,7 @@ export class Entities {
       model: null, group: null, plate: null, height: 1.8, radius: 0.5, timeline: [], name: '', lv: 0,
       showHpUntil: 0, windupUntil: 0, removeAt: 0, lastX: 0, lastZ: 0,
       // 연출용: 타격 정지, 밀림 반동(용수철), 발걸음, 외곽선 LOD, 무기 궤적
+      horse: null, lift: 0,
       hitstop: 0, jit: 0, jitS: 1, hy: 0, hvy: 0, fvx: 0, fvz: 0, fly: null, last: null, rc: 0, rcv: 0, rcx: 0, rcz: 0, stepX: 0, stepZ: 0, stepAcc: 0, stepSide: 1, stepHalf: -1, skipT: 0, olOn: true, trails: null, trailUntil: 0, tipPrev: null,
     };
   }
@@ -163,6 +166,14 @@ export class Entities {
         ent.wantLook = lk; ent.look = ready ? lk : lk.split('.')[0];
         this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed }));
         ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
+        ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
+        if (e.rd) this.game.riding.mount(ent, e.rd, false);
+      } else if (e.k === 'h') {
+        // 들말
+        const c = COATS[e.c];
+        ent.coat = e.c; ent.name = c.name; ent.radius = 0.8; ent.fleeing = !!e.w; ent.fleeMin = 0; ent.heldBy = e.by || 0; ent.grazeT = 1 + Math.random() * 4; ent.alertUntil = 0; ent.slope = 0;
+        this._attach(ent, createHorse(e.c, 0));
+        ent.plate = this._plate('p-horse g' + c.g, `<div class="pl-name">${uiIcon('horse')}${c.name} <span>${HORSE_GRADES[c.g]}</span></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
@@ -271,6 +282,7 @@ export class Entities {
 
   _destroy(ent) {
     this.props.delete(ent);
+    this.game.riding.drop(ent);
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
     if (ent.group) this.scene.remove(ent.group);
     try { ent.model?.dispose?.(); } catch { /* 무시 */ }
@@ -433,7 +445,7 @@ export class Entities {
   _pose(ent, dist) {
     const m = ent.model;
     if (m.lookYaw === undefined) return;
-    m.ground = dist < 22 && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) && !(ent.hy > 0) ? groundAt : null;
+    m.ground = dist < 22 && !ent.horse && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) && !(ent.hy > 0) ? groundAt : null;
     let t = null;
     if (!ent.dead) {
       if (ent.isMe) { const g = this.game.player?.target; t = g && !g.dead && this.map.get(g.id) === g && Math.hypot(g.x - ent.x, g.z - ent.z) < 16 ? g : null; }
@@ -445,6 +457,8 @@ export class Entities {
     if (d < 0.6 || Math.abs(a) > 1.9) return;          // 등 뒤는 돌아보지 않는다
     m.lookYaw = a; m.lookPitch = clamp(Math.atan2(ent.y + ent.height * 0.88 - (t.y + t.height * 0.8), d) * 0.8, -0.4, 0.4);
   }
+
+  _step(ent, dt) { if (ent.horse) this.game.riding.sit(ent, dt); else ent.model.update(dt); }
 
   // ---------------------------------------------------------- 매 프레임
   update(dt, camera) {
@@ -460,6 +474,7 @@ export class Entities {
     const fx = this.game.fx;
     fx.density = this.game.world.quality === 'low' ? 0.55 : 1;
     this._dressQueue();
+    this.game.riding.begin();
     this.contact.begin(this.game.world.sun.castShadow);
     for (const ent of this.map.values()) {
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
@@ -470,11 +485,11 @@ export class Entities {
         // 멎어 있는 동안에는 자리도 멎었다가 한꺼번에 밀려난다
         else if (d > 0.001 && !(ent.hitstop > 0)) { const k = 1 - Math.exp(-dt * 13); ent.x += dx * k; ent.z += dz * k; }
         ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 14));
-        const ref = ent.kind === 'm' ? ent.def.speed : RUN_SPEED;
+        const mover = ent.horse || ent.model, ref = ent.kind === 'm' ? ent.def.speed : ent.horse || ent.kind === 'h' ? mover.refSpeed : RUN_SPEED;
         if (ent.sink !== undefined && (ent.yOff || 0) !== ent.sink) { const y = ent.yOff || 0, st = dt * (ent.sink < y ? 6 : 16) * Math.max(1, ent.height * 0.5); ent.yOff = Math.abs(ent.sink - y) <= st ? ent.sink : y + Math.sign(ent.sink - y) * st; }
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
         ent.lastX = ent.x; ent.lastZ = ent.z;
-        ent.model.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
+        mover.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
       }
       if (ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o' || ent.isMe) {
         if (ent.hy > 0 || ent.hvy > 0 || ent.fvx || ent.fvz) this._air(ent, dt);
@@ -505,8 +520,10 @@ export class Entities {
         if (ent.jit > 0) {
           if (ent.hitstop > 0) { ent.jitS = -ent.jitS; const j = ent.jit * ent.jitS * Math.min(1, ent.hitstop * 14); ox -= camR.x * j; oz -= camR.z * j; } else ent.jit = 0;
         }
-        ent.group.position.set(ent.x + ox, gy + ent.hy, ent.z + oz);
-        ent.group.rotation.set(tiltX, ent.r, tiltZ);
+        // 말을 탔으면 말을 세우고, 사람은 그 안장에 앉힌다(riding.sit)
+        const body = ent.horse ? ent.horse.group : ent.group;
+        body.position.set(ent.x + ox, gy + ent.hy, ent.z + oz);
+        body.rotation.set(tiltX + (ent.horse || ent.kind === 'h' ? this.game.riding.slope(ent, dt) : 0), ent.r, tiltZ);
         // 발걸음 먼지 / 물 튀김
         const sdx = ent.x - ent.stepX, sdz = ent.z - ent.stepZ, sd = Math.hypot(sdx, sdz);
         if (sd > 0.001) {
@@ -514,17 +531,18 @@ export class Entities {
           if (sd < 3 && !ent.dead) {
             // 다리가 있으면 발이 땅에 닿는 순간에, 없으면 움직인 거리마다
             ent.stepAcc += sd;
-            const half = ent.model.legs ? Math.floor(ent.model.cyc * 2) : -1;
+            const legs = ent.horse || ent.model, half = legs.legs ? Math.floor(legs.cyc * 2) : -1;
             if (half < 0 ? ent.stepAcc > 0.9 + ent.radius * 0.9 : half !== ent.stepHalf) {
               ent.stepAcc = 0; ent.stepHalf = half; ent.stepSide = half < 0 ? -ent.stepSide : half ? 1 : -1;
-              const dme = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99;
+              const dme = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99, big = ent.horse || ent.kind === 'h';
+              if (big && gy > -0.3) this.game.riding.hoof(ent, half, legs.v, dme);
               if (dme < 30 && sd / Math.max(dt, 0.001) > 2.6 && !((ent.st & ST_STEALTH) && !ent.isMe)) {
                 const ux = sdx / sd, uz = sdz / sd, side = ent.stepSide * 0.14 * (ent.kind === 'm' ? ent.radius * 1.6 : 1);
                 const px = ent.x - ux * 0.25 - uz * side, pz = ent.z - uz * 0.25 + ux * side;
-                if (gy < -0.1) fx.splash(px, pz, { size: ent.kind === 'm' ? 0.6 + ent.radius * 0.6 : 0.8 });
+                if (gy < -0.1) fx.splash(px, pz, { size: big ? 1.3 : ent.kind === 'm' ? 0.6 + ent.radius * 0.6 : 0.8 });
                 else {
                   _dir2[0] = -ux * 0.6; _dir2[1] = -uz * 0.6;
-                  fx.dust(px, gy, pz, { n: ent.kind === 'm' && ent.radius > 0.9 ? 2 : 1, size: ent.kind === 'm' ? 0.26 + ent.radius * 0.22 : 0.3, speed: 0.7, dir: _dir2, life: 0.42 });
+                  fx.dust(px, gy, pz, { n: big || ent.kind === 'm' && ent.radius > 0.9 ? 2 : 1, size: big ? 0.42 : ent.kind === 'm' ? 0.26 + ent.radius * 0.22 : 0.3, speed: 0.7, dir: _dir2, life: 0.42 });
                 }
               }
             }
@@ -541,18 +559,23 @@ export class Entities {
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
       if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) {
-        this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
-        if (dist < 20) this.contact.feet(ent);
+        if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
+        else {
+          this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
+          if (dist < 20) this.contact.feet(ent);
+        }
       }
       const far = dist > 70;
       ent.group.visible = !far;
+      if (ent.horse) ent.horse.group.visible = !far;
+      if (ent.kind === 'h') this.game.riding.wild(ent, dt, dist);
       if (!far && ent.model.update) {
         // 타격 정지: 잠깐 동작이 거의 멎는다
         this._pose(ent, dist);
         ent.model.tickFlash?.(dt);
-        if (ent.hitstop > 0) { ent.hitstop -= dt; ent.model.update(dt * 0.05); }
+        if (ent.hitstop > 0) { ent.hitstop -= dt; this._step(ent, dt * 0.05); }
         else if (dist > 42 && ent.skipT === 0) ent.skipT = dt;      // 멀리 있으면 두 프레임에 한 번만 움직인다
-        else { ent.model.update(dt + ent.skipT); ent.skipT = 0; }
+        else { this._step(ent, dt + ent.skipT); ent.skipT = 0; }
         if (ent.trails) this._sampleTrails(ent, dt);
         if (ent.glow && !ent.dead && dist < 40) eliteGlow(this.game, ent, dt);
         // 멀리 있으면 외곽선을 끈다
@@ -560,7 +583,7 @@ export class Entities {
           const dc2 = (camPos.x - ent.x) * (camPos.x - ent.x) + (camPos.z - ent.z) * (camPos.z - ent.z);
           const q = this.game.world.quality, on = q === 'low' ? 20 : q === 'mid' ? 38 : 47;
           const want = dc2 < (ent.olOn ? (on + 7) * (on + 7) : on * on);
-          if (want !== ent.olOn) { ent.olOn = want; ent.model.setOutline(want); }
+          if (want !== ent.olOn) { ent.olOn = want; ent.model.setOutline(want); ent.horse?.setOutline(want); }
         }
       }
 
@@ -579,11 +602,12 @@ export class Entities {
       else if (ent.kind === 'n') show = ent.up && dist < 16;
       else if (ent.kind === 'o') show = ent.usable && dist < 18;
       else if (ent.kind === 'e') show = !ent.dead && dist < 40;
+      else if (ent.kind === 'h') show = dist < 32;
       else if (ent.kind === 'npc') show = dist < 34;
       else if (ent.isMe) show = false;
       else show = show && dist < 45 && !(ent.st & ST_STEALTH);
       if (show) {
-        _v.set(ent.x, ent.y + ent.height + (ent.kind === 'n' ? 0.1 : 0.32), ent.z).project(camera);
+        _v.set(ent.x, ent.y + ent.height + ent.lift + (ent.kind === 'n' ? 0.1 : 0.32), ent.z).project(camera);
         if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.15) show = false;
         else {
           const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
@@ -651,8 +675,8 @@ export class Entities {
   nearestInteract(x, z, range) {
     let best = null, bestD = range;
     for (const ent of this.map.values()) {
-      if (ent.kind === 'npc' || (ent.kind === 'n' && ent.up) || (ent.kind === 'o' && ent.usable)) {
-        const d = Math.hypot(ent.x - x, ent.z - z) - (ent.kind === 'npc' ? 0.6 : ent.kind === 'o' ? ent.radius : 0);
+      if (ent.kind === 'npc' || (ent.kind === 'n' && ent.up) || (ent.kind === 'o' && ent.usable) || (ent.kind === 'h' && !ent.fleeing && !ent.heldBy)) {
+        const d = Math.hypot(ent.x - x, ent.z - z) - (ent.kind === 'npc' || ent.kind === 'h' ? 0.6 : ent.kind === 'o' ? ent.radius : 0);
         if (d < bestD) { bestD = d; best = ent; }
       }
     }

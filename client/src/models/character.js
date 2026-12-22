@@ -284,6 +284,22 @@ const NPC_LOOK = {
     stance: { armL: [-0.3, 0, 0.3], foreL: [-1.35, -0.85, 0], armR: [-0.3, 0, -0.3], foreR: [-1.3, 0.9, 0], spine: [0.02, 0, 0] },
     gait: { stride: 0.84, kick: 0.5 },
   },
+  // 마방지기: 짚모자에 걷어붙인 소매, 허리에 솔과 고삐 줄, 앞치마에 홍당무
+  groom: {
+    spec: {
+      build: 'm', skin: '#dda274', hair: '#4a3222', eye: '#4a3020', hairStyle: 'short', bangs: 'm',
+      coat: '#c98a4a', coat2: '#a86c34', coatLen: 0.26, coatFlare: 0.22, trim: '#f0e2c0', sash: '#5a3a26', sashTails: 0,
+      pants: '#7a6a54', legWrap: '#d8c8a4', boots: '#4a3424', sleeve: 'bare', bracer: '#f0e2c0', hat: 'straw',
+      extras(B) {
+        B.box(0.21, 0.24, 0.02, '#e8dcc0', { bone: 'hips', pos: [0, -0.1, 0.165], rot: [-0.12, 0, 0] });
+        for (const [x, r] of [[-0.035, 0.2], [0.02, -0.12], [0.055, 0.28]]) { B.cone(0.018, 0.12, 7, '#f08a34', { bone: 'hips', pos: [x, -0.05, 0.19], rot: [PI, 0, r] }); B.orb(0.018, '#5aa84a', { bone: 'hips', pos: [x + r * 0.05, 0.018, 0.19], scale: [0.8, 1.5, 0.8] }, 6, 5); }
+        // 어깨에 둘러멘 고삐 줄과 허리의 말빗
+        B.add(new THREE.TorusGeometry(0.19, 0.014, 6, 24), '#6a3f28', { bone: 'chest', rot: [0.12, 0.25, 0.6], pos: [0.02, 0.06, 0.0], scale: [1, 1.15, 0.86] });
+        B.box(0.05, 0.1, 0.04, '#8a5c34', { bone: 'hips', pos: [0.19, -0.06, 0.05] }); B.box(0.018, 0.09, 0.036, '#f0e2c0', { bone: 'hips', pos: [0.222, -0.06, 0.05] });
+      },
+    },
+    stance: { armL: [-0.1, 0, 0.42], foreL: [-1.55, -0.55, 0], armR: [0.05, 0, -0.14], foreR: [-0.35, 0, 0], spine: [0.02, 0, 0] },
+  },
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
     spec: {
@@ -368,6 +384,7 @@ const DRAW_UP = { ...AIM_UP, armR: [-1.0, -2.15, 0], foreR: [-2.25, 1.57, 0] };
 const LOOSE_UP = { ...AIM_UP, armR: [-0.95, -2.5, 0], foreR: [-1.5, 1.57, 0] };
 
 const CROUCH = { spine: [0.75, 0, 0], head: [-0.15, 0, 0], legL: [-1.5, 0, 0.15], shinL: [2.3, 0, 0], legR: [-1.1, 0, -0.15], shinR: [2.25, 0, 0], armL: [-0.9, -0.2, 0.1], foreL: [-0.5, 0, 0], armR: [-0.9, 0.2, -0.1], foreR: [-0.5, 0, 0] };
+const REIN = { hips: [-0.04, 0, 0], spine: [-0.06, 0.12, 0], head: [0.06, -0.06, 0], armR: [-1.12, 0.24, -0.1], foreR: [-0.62, 0, 0], handR: [0.2, 0, 0], armL: [-1.24, -0.34, 0.1], foreL: [-0.42, 0, 0], handL: [0.2, 0, 0], legL: [-0.42, 0, 0.1], shinL: [0.34, 0, 0], legR: [0.3, 0, -0.12], shinR: [0.2, 0, 0] };
 const FISH = { spine: [0.05, 0, 0], armR: [-0.45, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, -0.3, 0.1], foreL: [-1.0, -0.5, 0], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
 
 // 공처럼 말아 구르는 자세
@@ -633,6 +650,16 @@ const ACTIONS = {
       Q[I.foreR * 3] += 0.04 * s; Q[I.spine * 3] += 0.015 * s; Q[I.handR * 3] += 0.03 * Math.sin(t * 2.3);
     },
   },
+  // 고삐 잡기: 두 손으로 줄을 쥐고 버틴다. 당기면 몸을 뒤로 젖힌다
+  rein: {
+    calm: true, hideWeapon: true, loop: true,
+    keys: [[0, REIN], [1, REIN]],
+    fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 2.6), k = Math.sin(t * 7.1) * 0.5; Q[I.spine * 3] += 0.04 * s; Q[I.foreR * 3] += 0.07 * s + 0.03 * k; Q[I.foreL * 3] += 0.07 * s - 0.03 * k; },
+  },
+  reinPull: {
+    calm: true, hideWeapon: true,
+    keys: [[0.28, { ...REIN, hips: [-0.12, 0, 0], spine: [-0.26, 0.1, 0], head: [0.16, 0, 0], armR: [-0.5, 0.2, -0.2], foreR: [-1.7, 0, 0], armL: [-0.62, -0.25, 0.2], foreL: [-1.55, 0, 0], legR: [0.36, 0, -0.12], legL: [-0.62, 0, 0.12], shinL: [0.5, 0, 0], root: [0, -0.07, -0.12] }, 'snap'], [0.7, { ...REIN, spine: [-0.12, 0.1, 0] }]],
+  },
   // ---- 가만히 있을 때의 잔동작(윗몸만): 칼날 살피기, 시위 튕겨 보기, 갓 고쳐 쓰기, 목 풀기, 둘러보기
   idleSword: {
     calm: true, top: true,
@@ -716,6 +743,14 @@ function trimBodies() {
   }
 }
 
+// 등(가슴 본)이나 허리에 멘 무기의 자리. +Z 가 칼끝
+const STOW = {
+  sword: { bone: 'chest', p: [-0.17, 0.3, -0.15], r: [0.95, 1.5, 0] },
+  staff: { bone: 'chest', p: [0.02, 0.0, -0.17], r: [-0.82, 1.62, 0] },
+  bow: { bone: 'chest', p: [0.0, 0.08, -0.17], r: [-0.9, 1.6, 0] },
+  dagger: { bone: 'hips', p: [-0.12, 0.09, -0.13], r: [0.3, 1.5, 0] },
+};
+
 class Character extends Figure {
   constructor(body, def, key, classId, scale = 1) {
     super(body, { scale, stance: def.stance || NPC_STANCE, calm: def.calm, gait: def.gait, runOver: def.runOver });
@@ -746,7 +781,7 @@ class Character extends Figure {
   update(dt) {
     const a = this.action;
     if (a && a.def.top && (this.moveTarget > 0 || this.dead)) this.stop();
-    if (a || this.move > 0 || this.calmW < 0.98 || this.dead || this._stealth) this._idleT = Math.max(this._idleT, 4);
+    if (a || this.ride || this.move > 0 || this.calmW < 0.98 || this.dead || this._stealth) this._idleT = Math.max(this._idleT, 4);
     else if ((this._idleT -= dt) <= 0) {
       this._idleT = 9 + Math.random() * 11;
       this.play(IDLES[this.classId] && Math.random() < 0.7 ? IDLES[this.classId] : 'idleLook', 2.6 + Math.random() * 0.8);
@@ -805,7 +840,27 @@ class Character extends Figure {
       }
     }
     this.weaponTip.position.set(0, GRIP_Y, w.tipZ);
+    if (this.ride) this._stow(true);
     this._applyWeaponVis();
+  }
+
+  // 말을 타면 무기를 등에 멘다
+  setRide(ride) {
+    const was = !!this.ride;
+    super.setRide(ride);
+    if (!!ride !== was) this._stow(!!ride);
+  }
+  _stow(on) {
+    const hands = this.weaponKind === 'bow' ? ['handL'] : this.weaponKind === 'dagger' ? ['handR', 'handL'] : ['handR'];
+    const per = this.weaponMeshes.length / hands.length;
+    this.weaponMeshes.forEach((m, i) => {
+      const h = Math.floor(i / per), q = STOW[this.weaponKind];
+      m.removeFromParent();
+      if (!on) { m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); this.bones[this.I[hands[h]]].add(m); return; }
+      const sx = h ? -1 : 1;
+      m.position.set(q.p[0] * sx, q.p[1], q.p[2]); m.rotation.set(q.r[0], q.r[1] * sx, q.r[2] * sx, 'YXZ');
+      this.bones[this.I[q.bone]].add(m);
+    });
   }
 
   _applyWeaponVis() {

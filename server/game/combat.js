@@ -18,6 +18,7 @@ import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut } from './arts.js';
 import { hurtPawn } from './pawns.js';
+import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
 const PLAYER_RADIUS = 0.45;
@@ -53,6 +54,7 @@ export function applyMove(world, p, x, z, r, mv) {
     p.budget -= dist;
     p.x = x; p.z = z;
     gridOf(world, p).update(p);
+    if (p.ride) rideMoved(world, p, dist);
     const act = p.gather || p.fishing;
     if (act && Math.hypot(x - act.x, z - act.z) > 0.6) stopLife(world, p, p.gather ? '움직여서 채집이 취소되었습니다.' : '움직여서 낚시가 취소되었습니다.');
   }
@@ -75,6 +77,8 @@ export function handleDodge(world, p, msg) {
   const now = world.now;
   if (!isNum(msg.r) || p.dead || p.stunUntil > now) return;
   if (now - p.lastDodgeAt < 300) return;
+  if (p.tame) endTame(world, p, '');
+  dismount(world, p, 'act');
   const cost = dodgeCost(p, DODGE.cost);
   if (p.sta < cost) { world.send(p, { t: 'castNo', k: 'dodge', why: 'sta' }); return; }
   p.sta -= cost;
@@ -119,6 +123,8 @@ export function handleCast(world, p, msg) {
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
   stopLife(world, p, '');
+  if (p.tame) endTame(world, p, '');
+  dismount(world, p, 'act');
   if (p.carry) { if (p.carry.drop) p.carry.drop(); else carryEnd(world, p, p.carry.k === 'ember' ? '기술을 쓰는 바람에 불씨가 꺼졌습니다.' : '기술을 쓰느라 짐을 떨어뜨렸습니다.'); }
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, p.mv);
   const r = normAngle(msg.r);
@@ -387,6 +393,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');
+  rideHurt(world, p, dmg);
   if (p.hp <= 0) surviveLethal(world, p);
   const hp = Math.max(0, Math.ceil(p.hp));
   p.lastHpB = hp;
@@ -405,6 +412,7 @@ export function killPlayer(world, p, byId) {
   p.spiritUntil = 0;
   clearArts(world, p);
   stopLife(world, p, '');
+  dismount(world, p, 'fall');
   world.setSt(p, ST_DEAD | (p.st & ST_DUEL));
   world.sendNear(p, { t: 'die', id: p.id, by: byId || 0 });
   p.sent.hp = 0;

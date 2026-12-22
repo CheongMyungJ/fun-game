@@ -7,6 +7,7 @@ import { hurtDamage } from '../../shared/formulas.js';
 import { ST_GATHER } from '../../shared/protocol.js';
 import { gridOf } from './aoi.js';
 import { stopLife } from './life.js';
+import { dismount } from './horse.js';
 import { r2, isInt } from './util.js';
 
 const TOUCH_RANGE = 3.4;
@@ -66,6 +67,7 @@ export function handleTouch(world, p, msg) {
   if (Math.hypot(e.x - p.x, e.z - p.z) > TOUCH_RANGE + (e.rad || 0)) return world.sys(p, '너무 멉니다.', 'warn');
   const why = e.can?.(p);
   if (why) return world.sys(p, why, 'warn');
+  dismount(world, p, 'act');
   if (!e.hold) return e.use(p);
   stopLife(world, p, '');
   p.gather = { prop: e, id: e.id, x: p.x, z: p.z, endAt: world.now + e.hold * 1000 };

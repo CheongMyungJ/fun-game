@@ -10,6 +10,7 @@ import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { giveItems, rollDrop } from './rewards.js';
 import { finishTouch } from './pawns.js';
+import { dismount } from './horse.js';
 import { isInt, randInt, randRange, weightedPick } from './util.js';
 
 export function addLifeXp(world, p, skill, xp) {
@@ -50,6 +51,7 @@ export function handleGather(world, p, msg) {
   if (!node.up) return world.send(p, { t: 'gather', s: 'cancel', why: gone(node) });
   if (p.life.gather.lv < type.lv) return world.sys(p, `채집 Lv.${type.lv} 필요`, 'warn');
   stopLife(world, p, '');
+  dismount(world, p, 'act');
   p.gather = { id: node.id, endAt: world.now + type.dur * 1000, x: p.x, z: p.z };
   p.mv = 0;
   world.setSt(p, p.st | ST_GATHER);
@@ -117,6 +119,7 @@ export function handleFish(world, p) {
   const spot = fishingSpotAt(p.x, p.z);
   if (!spot) return world.send(p, { t: 'fish', s: 'fail', why: '물가에서만 낚시할 수 있습니다.' });
   stopLife(world, p, '');
+  dismount(world, p, 'act');
   p.fishing = { state: 'wait', at: world.now + randRange(FISHING.waitMin, FISHING.waitMax) * 1000, spot, x: p.x, z: p.z };
   p.mv = 0;
   world.setSt(p, p.st | ST_FISH);

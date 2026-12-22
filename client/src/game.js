@@ -21,6 +21,7 @@ import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
 import { Navigator } from './nav.js';
+import { Riding } from './riding.js';
 import { showOverlay, hideOverlay } from './ui/overlay.js';
 import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
@@ -50,6 +51,7 @@ export class Game {
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
+    this.riding = new Riding(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -179,7 +181,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.ents.clear(); this.arts.clear(); this.dun.clear();
+        this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
         this.player.reset();
         this.player.ent = null;
         state.me = null;
@@ -191,7 +193,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.ents.clear(); this.arts.clear(); this.dun.clear();
+    this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -298,7 +300,8 @@ export class Game {
       if (a[0] === 's' && a.length === 2) p.trySkillIndex(+a[1]);
       else if (a === 'ult') p.tryUlt();
       else if (a === 'dodge') p.tryDodge();
-      else if (a === 'interact') p.interact();
+      else if (a === 'interact') { if (this.riding.tame) this.riding.pull(); else p.interact(); }
+      else if (a === 'ride') this.riding.toggle();
       else if (a === 'auto') p.setAuto(!state.auto);
       else if (a === 'potHp') p.usePotion('hp');
       else if (a === 'potMp') p.usePotion('mp');
@@ -311,7 +314,8 @@ export class Game {
       if (ent.kind === 'npc') {
         if (Math.hypot(ent.x - me.x, ent.z - me.z) < INTERACT_RANGE + 1.5) { this.input.reset(); openPanel('npc', ent.npc.id); }
         else this.nav.toNpc(ent.npc.id);
-      } else if (ent.kind === 'p') {
+      } else if (ent.kind === 'h') this.nav.toHorse(ent);
+      else if (ent.kind === 'p') {
         this.input.reset();
         openPanel('player', { id: ent.id, name: ent.name, classId: ent.classId, lv: ent.lv, look: ent.wantLook || ent.look });
       }
@@ -552,8 +556,10 @@ export class Game {
     this.cam.update(dt, me.x, y, me.z);
     this.scatter.setFade(this.cam.curDist);
     this.world.camera.updateMatrixWorld();
-    this._setHole(me.x, y + 1.0, me.z);
+    const L = this.cam.look;
+    if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     this.ents.update(dt, this.world.camera);
+    this.riding.update(dt);
     this.fx.update(dt);
     this.arts.update(dt);
     this.dun.update(dt);
@@ -588,14 +594,14 @@ export class Game {
   }
 
   // 캐릭터를 가리는 나무·건물을 비쳐 보이게: 캐릭터의 화면 위치와 거리를 지우기 셰이더에 알린다
-  _setHole(x, y, z) {
+  _setHole(x, y, z, rad = 1.25) {
     const cam = this.world.camera, v = this._hv || (this._hv = cam.position.clone());
     v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
     const depth = -v.z;
     if (depth < 0.5) { this.scatter.setHole(0, 0, 0, 0); return; }
     v.applyMatrix4(cam.projectionMatrix);
     const w = this.canvas.width, h = this.canvas.height;
-    const r = (1.25 / (depth * Math.tan((cam.fov * Math.PI) / 360))) * (h / 2);
+    const r = (rad / (depth * Math.tan((cam.fov * Math.PI) / 360))) * (h / 2);
     this.scatter.setHole((v.x * 0.5 + 0.5) * w, (v.y * 0.5 + 0.5) * h, r, depth);
   }
 

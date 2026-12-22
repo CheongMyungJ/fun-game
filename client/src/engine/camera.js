@@ -23,6 +23,8 @@ export class FollowCamera {
     this.clip = 99;             // 건물에 가려 줄어든 거리
     this.curDist = 8.6;         // 이번 프레임의 실제 카메라 거리
     this.initialized = false;
+    this.lift = 0; this.far = 0; this.wide = 0;      // 말을 탔을 때 더 높고 멀리, 넓게 본다
+    this.look = null;           // 잠깐 정해 둔 곳을 본다 { yaw, pitch, x, z, dist } (들말을 길들일 때)
   }
 
   rotate(dx, dy, sens = 1) {
@@ -43,12 +45,17 @@ export class FollowCamera {
     const k = Math.min(1, dt * 14);
     this.tx += (px - this.tx) * k; this.tz += (pz - this.tz) * k;
     this.ty += (py - this.ty) * Math.min(1, dt * 8);
-    this.dist += (this.targetDist - this.dist) * Math.min(1, dt * 8);
+    this.dist += ((this.look ? this.look.dist : this.targetDist) - this.dist) * Math.min(1, dt * (this.look ? 4 : 8));
+    if (this.look) {
+      const L = this.look, e = Math.min(1, dt * 4), a = L.yaw - this.yaw;
+      this.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * e; this.pitch += (L.pitch - this.pitch) * e;
+      this.tx += ((px + L.x) / 2 - this.tx) * k; this.tz += ((pz + L.z) / 2 - this.tz) * k;
+    }
 
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    const lookY = this.ty + 1.55;
-    let d = this.dist;
+    const lookY = this.ty + 1.55 + this.lift;
+    let d = this.dist + this.far;
     // 지형에 파묻히지 않게 거리를 줄인다
     let cx, cy, cz;
     for (let i = 0; i < 6; i++) {
@@ -105,9 +112,9 @@ export class FollowCamera {
     this.camera.lookAt(this.tx + this.kx * 0.5, lookY + this.ky * 0.5, this.tz + this.kz * 0.5);
     if (roll) this.camera.rotateZ(roll);
     // 시야각 펀치
-    if (Math.abs(this.fovKick) > 0.03) {
+    if (Math.abs(this.fovKick) > 0.03 || this.wide > 0.05) {
       this.fovKick *= Math.pow(0.0006, dt);
-      this.camera.fov = this.fovBase + this.fovKick;
+      this.camera.fov = this.fovBase + this.fovKick + this.wide;
       this.camera.updateProjectionMatrix();
       this._fovOn = true;
     } else if (this._fovOn) {

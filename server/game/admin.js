@@ -1,4 +1,5 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { giveHorse } from './horse.js';
 import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
@@ -186,6 +187,9 @@ function cheat(world, p, cmd, a) {
       startEvent(world, a[0], p.x, p.z, p.lv);
       break;
     }
+    case 'horse':          // /horse 털빛 [lv]
+      if (!giveHorse(world, p, a[0] || 'jeolda', Number(a[1]) || 1)) world.sys(p, '줄 수 없는 말입니다.', 'warn');
+      break;
     case 'rage': p.rage = 100; world.send(p, { t: 'me', rage: 100 }); p.sent.rage = 100; break;
     case 'room': if (p.run?.dun) skipTo(world, p, Math.floor(Number(a[0])) || 1); break;
     case 'floor': p.trial.best = clamp(Math.floor(Number(a[0])) || 0, 0, 50); world.send(p, { t: 'trial', s: 'rec', trial: p.trial }); break;
@@ -205,6 +209,6 @@ function cheat(world, p, cmd, a) {
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /rage, /floor n, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

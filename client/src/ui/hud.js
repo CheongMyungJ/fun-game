@@ -11,6 +11,7 @@ import { MONSTERS } from '@shared/monsters.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { BOONS } from '@shared/boons.js';
 import { DEEDS, DEED_BY_ID } from '@shared/deeds.js';
+import { HORSE } from '@shared/horses.js';
 import { pointsLeft } from '@shared/growth.js';
 import { lookString } from '@shared/looks.js';
 import { gearName } from '@shared/gear.js';
@@ -71,6 +72,7 @@ const HTML = `
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
   <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
+  <button data-panel="horse">${uiIcon('horse')}말<i class="dot d-horse hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
   <button data-panel="people">${uiIcon('party')}사람들<i class="dot d-people hidden"></i></button>
@@ -104,11 +106,12 @@ const HTML = `
   <button class="act skill s4" data-i="4"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s5" data-i="5"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act ult"><span></span><i class="rg"></i><b class="cdt"></b></button>
-  <button class="act dodge" aria-label="회피"><span>${mark('dodge')}</span></button>
+  <button class="act dodge" aria-label="회피"><span>${mark('dodge')}</span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act pot pot-hp"><span>${itemIcon('pot_hp1')}</span><b></b><i class="cd"></i></button>
   <button class="act pot pot-mp"><span>${itemIcon('pot_mp1')}</span><b></b><i class="cd"></i></button>
   <button class="act interact hidden"><span class="itc"></span><em></em></button>
   <button class="act auto"><span>자동</span></button>
+  <button class="act ride hidden"><span>${uiIcon('horse')}</span><em>말 타기</em></button>
 </div>
 <div class="hud-spirit hidden"><b>신명</b>${'<i></i>'.repeat(SPIRIT.max)}<span></span></div>
 <div class="hud-habit hidden"></div>
@@ -186,6 +189,7 @@ export class Hud {
     press(this.q('.act.ult'), () => g.player.tryUlt());
     press(this.q('.act.interact'), () => g.player.interact());
     press(this.q('.act.auto'), () => g.player.setAuto(!state.auto));
+    press(this.q('.act.ride'), () => g.riding.toggle());
     press(this.q('.pot-hp'), () => g.player.usePotion('hp'));
     press(this.q('.pot-mp'), () => g.player.usePotion('mp'));
 
@@ -336,7 +340,8 @@ export class Hud {
     events.on('chat', (m) => this.onChat(m));
     events.on('interact', (it) => this.setInteract(it));
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
-    events.on('zone', (a) => this.onZone(a));
+    events.on('zone', (a) => { this.onZone(a); this.refreshRide(); });
+    for (const k of ['ride', 'horses']) events.on(k, () => this.refreshRide());
     events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
     events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
@@ -371,7 +376,7 @@ export class Hud {
     this.q('.act.attack span').innerHTML = mark('c_' + me.classId);
     this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
-    this.refreshRun(); this.refreshEvents();
+    this.refreshRun(); this.refreshEvents(); this.refreshRide();
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
     this.closeChat();
     this.setSaving(this.game.saving && resumed);
@@ -388,6 +393,22 @@ export class Hud {
     this.setInteract(null);
     if (me.dead) this.showDeath();
     this._maybeTutorial();
+  }
+
+  // 말 단추와, 말 위에서는 '질주'가 되는 회피 단추
+  refreshRide() {
+    const on = !!this.game.riding?.on, b = this.q('.act.ride'), d = this.q('.act.dodge'), hungry = state.horses.list.some((h) => h.full <= 0);
+    b.classList.toggle('hidden', !state.horses.list.length || !!state.run);
+    b.classList.toggle('on', on);
+    b.querySelector('em').textContent = on ? '내리기' : '말 타기';
+    if (this._onHorse !== on) { this._onHorse = on; d.classList.toggle('gallop', on); d.setAttribute('aria-label', on ? '질주' : '회피'); d.querySelector('span').innerHTML = on ? uiIcon('gallop') : mark('dodge'); }
+    this.q('.d-horse').classList.toggle('hidden', !hungry);
+  }
+  _tickDash(now) {
+    const b = this._dash ||= this.q('.act.dodge'), cd = b.querySelector('.cd'), R = this.game.riding, left = R.on ? (R.dashAt - now) / 1000 : 0;
+    if (left <= 0) { if (this._dashOn) { this._dashOn = false; cd.style.display = 'none'; b.querySelector('.cdt').textContent = ''; b.classList.remove('cooling'); } return; }
+    if (!this._dashOn) { this._dashOn = true; cd.style.display = 'block'; b.classList.add('cooling'); }
+    cd.style.setProperty('--p', Math.min(1, left / HORSE.dash.cd)); b.querySelector('.cdt').textContent = Math.ceil(left);
   }
 
   // 상태창의 얼굴 사진. 옷차림이 바뀌면 새로 그린다
@@ -663,7 +684,7 @@ export class Hud {
     else if (m.s === 'clear') { this.hideDeath(); this.center('돌파!', `${m.f}층을 넘었습니다`, 'gold'); }
     else if (m.s === 'time') this.center('시간 끝', '제한 시간이 지났습니다', 'red');
     else if (m.s === 'down') this.showDeath(m.left);
-    if (r || m.s === 'end') { this.refreshRun(); this.refreshPick(m); }
+    if (r || m.s === 'end') { this.refreshRun(); this.refreshPick(m); this.refreshRide(); }
   }
   refreshRun() {
     const r = state.run, box = this.q('.hud-run');
@@ -739,7 +760,7 @@ export class Hud {
     else if (m.s === 'line') this.bossLine(m.txt);
     else if (m.s === 'down') this.showDeath();
     else if (m.s === 'won') { this.hideDeath(); this.center(r?.d.name || '', `${mmss(m.sec)} 만에 깼습니다!`, 'gold'); }
-    if (r || m.s === 'end') this.refreshRun();
+    if (r || m.s === 'end') { this.refreshRun(); this.refreshRide(); }
     this.refreshDots();
   }
   _drawDun(r, box) {
@@ -913,7 +934,7 @@ export class Hud {
     if (now - (ent.dnAt || 0) > 700) ent.dnI = 0;
     const i = ent.dnI = (ent.dnI || 0) + 1, slot = (i - 1) % 5;
     ent.dnAt = now;
-    _v.set(ent.x, ent.y + (ent.hy || 0) + ent.height * 0.82, ent.z).project(cam);
+    _v.set(ent.x, ent.y + (ent.hy || 0) + (ent.lift || 0) + ent.height * 0.82, ent.z).project(cam);
     if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) return;
     let el = this.dmgPool.pop();
     if (!el) { el = document.createElement('div'); this.q('#dmg').appendChild(el); }
@@ -992,6 +1013,7 @@ export class Hud {
       if (pl > 0) { cd.style.setProperty('--p', Math.min(1, pl / POTION_CD)); cd.style.display = 'block'; } else cd.style.display = 'none';
     }
     this._potCd = pl > 0;
+    this._tickDash(now);
 
     if (this.channel) {
       this.channel.t += dt;
@@ -1126,6 +1148,7 @@ export class Hud {
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
       else if (e.kind === 'e') { if (!e.dead && !e.ghost) dot(e.x, e.z, '#7ef0a0', 3.6); }
       else if (e.kind === 'o') { if (e.usable) dot(e.x, e.z, '#ffd84a', 3); }
+      else if (e.kind === 'h') dot(e.x, e.z, '#d9a066', 3);
       else if (e.kind === 'npc') dot(e.x, e.z, e.mark === 'ready' || e.mark === 'offer' ? '#ffd84a' : '#f3e6c0', e.mark === 'ready' || e.mark === 'offer' ? 3.6 : 2.6);
       else if (e.kind === 'n' && e.up) dot(e.x, e.z, e.def.kind === 'chest' ? '#ffd84a' : '#8be07a', e.def.kind === 'chest' ? 3.2 : 1.8);
     }

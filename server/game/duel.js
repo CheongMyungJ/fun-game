@@ -2,6 +2,7 @@
 import { DUEL } from '../../shared/constants.js';
 import { ST_DUEL, ST_STUN } from '../../shared/protocol.js';
 import { countDeed } from './deeds.js';
+import { dismount } from './horse.js';
 import { isInt } from './util.js';
 
 export function handleDuelReq(world, p, msg) {
@@ -39,6 +40,7 @@ export function handleDuelAns(world, p, msg) {
   a.duel = duel; p.duel = duel;
   a.duelHurt = 0; p.duelHurt = 0;
   world.duels.add(duel);
+  dismount(world, a); dismount(world, p);
   world.setSt(a, a.st | ST_DUEL);
   world.setSt(p, p.st | ST_DUEL);
   const m = { t: 'duel', s: 'start', a: a.id, b: p.id, at };

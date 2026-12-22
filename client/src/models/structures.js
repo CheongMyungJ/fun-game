@@ -625,6 +625,42 @@ const BUILD = {
     addRoof(K, { a: 4.25, b: 3.25, y0: y0 + h + 0.02, rise: 1.65, lift: 0.42, sx: 8, sz: 6, color: '#3c3f48', color2: '#646974', edge: '#5a5e68', under: C.wood, ridge: '#a4a49c' });
   },
 
+  // 마구간 9 x 5: 앞이 트인 헛간. 칸막이, 여물통, 짚더미, 벽에 건 안장과 고삐
+  stable(K) {
+    const P = new Part(K), Lm = K.Lm;
+    P.tbox('#a89a80', BAND.stone, 3.6, 8.8, 0.14, 4.8, 0, 0.07, 0, null, { vt: [0, 0.5] });
+    const y0 = 0.14, h = 2.75, zb = -2.05, zf = 1.95;
+    P.wall(C.clay, 3.2, 8.2, h, 0.22, 0, y0, zb);
+    P.wall(C.clayD, 2.4, 8.3, 0.7, 0.28, 0, y0, zb);
+    for (const s of [1, -1]) { P.wall(C.clay, 3.2, 0.22, h, 2.4, s * 4.1, y0, -0.95); P.wall(C.clayD, 2.4, 0.28, 0.7, 2.44, s * 4.1, y0, -0.95); }
+    for (const x of [-4.1, -1.37, 1.37, 4.1]) {
+      P.box(C.woodD, 0.24, h, 0.24, x, y0 + h / 2, zf);
+      P.box(C.stoneD, 0.4, 0.16, 0.4, x, y0 + 0.08, zf);
+      P.box(C.woodD, 0.16, h, 0.12, x, y0 + h / 2, zb + 0.14);
+      P.box(C.woodD, 0.18, 0.2, 4.2, x, y0 + h - 0.1, -0.05);
+    }
+    P.box(C.woodD, 8.6, 0.24, 0.24, 0, y0 + h - 0.12, zf);
+    // 칸막이와 앞을 막은 가로대
+    for (const x of [-1.37, 1.37]) for (const y of [0.45, 0.85, 1.25]) P.box(C.woodL, 0.09, 0.16, 3.6, x, y0 + y, -0.05);
+    for (const x of [-2.73, 2.73]) for (const y of [0.62, 1.08]) P.box(C.woodL, 2.5, 0.14, 0.09, x, y0 + y, zf);
+    // 여물통과 짚
+    for (const x of [-2.73, 0, 2.73]) { P.tbox(C.wood, BAND.wood, 1.6, 1.9, 0.42, 0.6, x, y0 + 0.62, zb + 0.55); P.orb(C.thatch, 0.5, x, y0 + 0.82, zb + 0.55, [1.7, 0.36, 0.5], 9, 5); }
+    for (const x of [-2.73, 2.73]) P.box(C.thatch, 2.2, 0.06, 3.0, x, y0 + 0.04, -0.1);
+    // 가운데 칸: 짚단, 물통, 벽의 안장과 고삐
+    for (const [x, y, z, r] of [[-0.55, 0.32, -0.55, 0], [0.45, 0.3, -0.7, 0.3], [-0.05, 0.86, -0.62, 0.1]]) { P.cyl(C.thatch, 0.29, 0.29, 0.9, 10, x, y0 + y, z, [0, r, PI / 2]); P.cyl(C.rope, 0.3, 0.3, 0.06, 10, x, y0 + y, z, [0, r, PI / 2]); }
+    P.cyl(C.wood, 0.3, 0.25, 0.44, 10, 0.95, y0 + 0.22, 0.9); P.cyl(C.water, 0.26, 0.26, 0.03, 10, 0.95, y0 + 0.42, 0.9);
+    P.box(C.woodD, 1.6, 0.08, 0.3, 0, y0 + 1.75, zb + 0.24);
+    P.orb('#8a4a2c', 0.26, -0.35, y0 + 1.92, zb + 0.34, [1.1, 0.55, 0.8], 9, 6); P.box('#c0463a', 0.62, 0.03, 0.42, -0.35, y0 + 1.8, zb + 0.34);
+    for (const [x, c] of [[0.35, '#6a3f28'], [0.62, '#3a2a22']]) P.det(c, 0.05, 0.8, 0.04, x, y0 + 1.5, zb + 0.2, [0, 0, 0.12]);
+    // 기둥에 건 말굽쇠와 등, 갈퀴
+    P.box('#8a8f9a', 0.2, 0.05, 0.05, 1.37, y0 + 1.95, zf + 0.14); for (const s of [1, -1]) P.box('#8a8f9a', 0.05, 0.2, 0.05, 1.37 + s * 0.08, y0 + 2.05, zf + 0.14);
+    paperLamp(P, -1.37, y0 + h - 0.62, zf + 0.42, '#ffd27a', '#ffb45a', 0.13);
+    P.cyl(C.wood, 0.03, 0.03, 1.9, 6, 3.7, y0 + 0.95, zf + 0.3, [0.16, 0, 0.05]);
+    for (const x of [-0.12, 0, 0.12]) P.box(C.wood, 0.03, 0.3, 0.03, 3.62 + x, y0 + 1.98, zf + 0.46, [0.3, 0, 0]);
+    void Lm;
+    addRoof(K, { tex: 'thatch', a: 4.75, b: 3.0, y0: y0 + h + 0.02, rise: 1.35, round: 3.2, sx: 10, sz: 7, color: C.thatchD, color2: C.thatch, edge: shade(C.thatchD, -0.04), under: C.woodL });
+  },
+
   // 좌판 5 x 3: 줄무늬 차양과 물건 놓인 판매대
   stall(K) {
     const P = new Part(K), Lm = K.Lm;

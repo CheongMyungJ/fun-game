@@ -110,6 +110,7 @@ function applyWelcome(msg) {
   state.inv = c.inv || [];
   state.eq = c.eq || {};
   state.dress = c.dress || newDress(); state.face = c.face || '';
+  state.horses = c.hs || { list: [], on: 0 };
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
@@ -207,6 +208,7 @@ function dispatch(msg) {
     case 'guild': applyGuild(msg); events.emit('guild', msg); break;
     case 'mail': state.mail = { list: msg.list, more: msg.more || 0 }; events.emit('mail', msg); break;
     case 'dress': state.dress = msg.dress; events.emit('dress', msg); break;
+    case 'horses': state.horses = msg.hs; events.emit('horses', msg); break;
     case 'face': state.face = msg.face; events.emit('dress', msg); break;
     case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;
     case 'cnt': state.deeds.cnt[msg.k] = msg.v; events.emit('cnt', msg); break;

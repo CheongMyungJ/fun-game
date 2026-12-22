@@ -148,6 +148,21 @@ async function build() {
       });
     }
   }
+  if (want('horses')) {
+    // tack=0..3 마구 단계,  only=털빛,  rider=직업 이면 사람을 태운다
+    const R = await imp(() => import('../src/models/horse.js'));
+    const D = await imp(() => import('@shared/horses.js'));
+    const C = Q.has('rider') ? await imp(() => import('../src/models/character.js')) : null;
+    if (R && D) row('horses', D.COAT_IDS, () => num('sp', 2.6), (id) => {
+      const m = R.createHorse(id, num('tack', 0));
+      if (!C) return { obj: m.group, model: m, h: m.height };
+      const r = C.createCharacter({ classId: Q.get('rider'), look: Q.get('dress') || null, seed: 3 }), g = new THREE.Group();
+      g.add(m.group, r.group);
+      const u0 = m.update.bind(m);
+      m.update = (dt) => { u0(dt); R.seat(m, r, dt, g); };
+      return { obj: g, model: m, h: m.height + 0.6 };
+    });
+  }
   if (want('props')) {
     const P = await imp(() => import('../src/models/props.js'));
     if (P) row('props', P.PROP_IDS, (id) => (id === 'gate' ? 12 : id === 'bell' || id === 'furnace' || id === 'post' || id === 'bubble' ? 5.5 : 3.6), (id) => { const m = P.createProp(id); m.setState?.(num('form', 0), true); m.setMove = m.play = m.setDead = m.setStealth = m.flash = () => {}; return { obj: m.group, model: m, h: m.height }; });
@@ -277,7 +292,7 @@ async function buildStrip() {
   const C = await import('../src/models/character.js');
   const M = await import('../src/models/monster.js');
   const D = await import('@shared/monsters.js');
-  const isMon = !!D.MONSTERS[id];
+  const isMon = !!D.MONSTERS[id], HM = id.startsWith('horse:') ? await import('../src/models/horse.js') : null;     // horse:털빛:마구
   const sp = num('sp', isMon ? 2 + (D.MONSTERS[id].look.scale || 1) * 2.4 : 2.3);
   const step = 1 / 240;
   for (const spec of anims) {
@@ -285,7 +300,7 @@ async function buildStrip() {
     const [an, atk] = spec.split(':');
     row(spec, us.map((u) => spec + '@' + u), () => sp, (key) => {
       const u = Number(key.split('@')[1]);
-      const m = isMon ? M.createMonster(id) : C.NPC_LOOKS.includes(id) ? C.createCharacter({ npcLook: id }) : C.createCharacter(Q.get('dress') ? { classId: id, look: Q.get('dress') } : { classId: id, weaponTier: TIER });
+      const m = HM ? HM.createHorse(id.split(':')[1], +id.split(':')[2] || 0) : isMon ? M.createMonster(id) : C.NPC_LOOKS.includes(id) ? C.createCharacter({ npcLook: id }) : C.createCharacter(Q.get('dress') ? { classId: id, look: Q.get('dress') } : { classId: id, weaponTier: TIER });
       m.setMove(MOVE);
       if (Q.get('alert') === '1') m.alertT = 99;
       for (let t = 0; t < 0.4; t += step) m.update(step);

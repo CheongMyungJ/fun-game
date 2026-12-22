@@ -32,6 +32,7 @@ const GREET = {
   warrior: '용건만 말해라.',
   shaman: '산군께서 그대를 지켜보고 계십니다.',
   tailor: '옷이 날개라지요. 마음껏 걸쳐 보셔요.',
+  groom: '쉬잇, 말들이 놀라요. 살살 들어오세요!',
 };
 const TAG_NAMES = { fish: '아무 물고기', seafish: '아무 바닷물고기' };
 const MAX_ACTIVE = 8;
@@ -81,6 +82,7 @@ export function npcPanel(ctx, npcId) {
   const tabList = () => {
     const t = [];
     if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
+    if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
     if (has('sew')) { t.push(['sew', '옷 짓기']); t.push(['face', '얼굴·몸']); }
@@ -95,7 +97,7 @@ export function npcPanel(ctx, npcId) {
   let tab = (() => {
     const t = tabList().map((x) => x[0]);
     if (t.includes('quest') && questRows().some((r) => r.kind !== 'lock')) return 'quest';
-    return t.find((x) => x !== 'quest') || t[0] || 'quest';
+    return t.find((x) => x !== 'quest' && x !== 'stable') || t[0] || 'quest';
   })();
   const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
   let qty = 1;
@@ -123,7 +125,7 @@ export function npcPanel(ctx, npcId) {
     return h('div', { class: 'npc-face' }, ed.el, h('div', { class: 'npc-face-foot' }, h('small', { class: 'muted' }, '돈은 받지 않습니다. 몇 번이든 바꿀 수 있습니다.'), faceBtn));
   };
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
 
   // ---------------------------------------------------------- 임무

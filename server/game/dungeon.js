@@ -15,6 +15,7 @@ import { damagePlayer } from './combat.js';
 import { breakPose, onEvade } from './effects.js';
 import { createPawn, removePawn, setProp } from './pawns.js';
 import { gather } from './invite.js';
+import { dismount } from './horse.js';
 import { nextRunId, openGrid, closeRun, revive, backHome } from './trial.js';
 import { r2 } from './util.js';
 
@@ -425,6 +426,7 @@ const BOSS = {
 // ---------------------------------------------------------------- 들고 나르기(던전의 불씨, 임무의 짐)
 // p.carry = { k 종류, until, lost(p) 놓쳤을 때 }
 export function take(world, p, k, sec, o = {}) {
+  dismount(world, p, 'act');
   p.carry = { k, until: world.now + sec * 1000, ...o };
   world.sendNear(p, { t: 'carry', id: p.id, k, dur: sec });
 }

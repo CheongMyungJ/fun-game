@@ -10,7 +10,9 @@ import { dailyQuests } from '@shared/daily.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { state, events, countItem, serverNow } from './state.js';
 import { openPanel, closePanels } from './ui/panels.js';
+import { HERDS, WARY } from '@shared/horses.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
+import { myHorse } from './riding.js';
 
 let NODES = null;
 const nodes = () => NODES || (NODES = generateNodes());
@@ -55,6 +57,8 @@ function fishGoal(item) {
   const p = nearest(fishSpots.lake);
   return p && { type: 'fish', x: p.x, z: p.z, r: 1.6, label: `${LAKE.name} 낚시터`, area: '' };
 }
+
+const herdGoal = (o) => ({ type: 'point', x: o.x, z: o.z, r: o.r * 0.7, label: '들말이 사는 곳', area: o.area, herd: true });
 
 // 돌발 사건이 벌어진 곳
 export function eventGoal(id) {
@@ -103,6 +107,9 @@ function objectiveGoal(o, n = 0, id = '') {
     }
     case 'gather': return nodeGoal(o.kind);
     case 'fish': return fishGoal();
+    case 'tame': { const g = nearest(HERDS); return herdGoal(g); }
+    case 'feed': return countItem('carrot') && state.horses.list.length ? { type: 'panel', panel: 'horse', label: '말', area: '' } : roleGoal('stable');
+    case 'ride': return state.horses.list.length ? null : herdGoal(nearest(HERDS));
     case 'craft': { const st = o.item ? RECIPES.find((r) => r.out.id === o.item)?.station : 'cook'; return roleGoal(st || 'forge'); }
     case 'enhance': return roleGoal('forge');
     case 'tradeSell': {
@@ -164,6 +171,9 @@ export class Navigator {
   }
 
   toEvent(id) { return this.go(eventGoal(id)); }
+  toHerd(o) { return this.go(herdGoal(o)); }
+  // 들말에게 살금살금 다가가 길들이기를 시작한다
+  toHorse(ent) { return this.go({ type: 'horse', id: ent.id, x: ent.x, z: ent.z, r: 2.7, label: ent.name, area: '' }); }
 
   go(goal, doneFn = null) {
     if (!goal || !state.me || state.me.dead) return false;
@@ -175,6 +185,7 @@ export class Navigator {
     p.cancelChannel();
     this.loop = goal.type === 'gather' ? { done: doneFn || (() => true), seen: new Map() } : null;
     this.bad.clear(); this.tries = 0;
+    this.mountT = 0; this.onFoot = false;
     this._start(goal);
     return true;
   }
@@ -230,9 +241,12 @@ export class Navigator {
     if (!g || !this.path || this.waiting) return out;
     if (this.game.player.dodgeDanger()) return out;
     const gd = Math.hypot(g.x - me.x, g.z - me.z);
+    if (g.type === 'horse' && !this._stalk(g, me, gd)) return out;
+    const riding = !!me.horse;
+    if (!riding && !this.onFoot) this._ride(dt);
     if (gd <= g.r || (this.i >= this.path.length && gd <= g.r + 2.2)) { this._arrive(); return out; }
 
-    while (this.i < this.path.length && Math.hypot(this.path[this.i][0] - me.x, this.path[this.i][1] - me.z) < 1.4) this.i++;
+    while (this.i < this.path.length && Math.hypot(this.path[this.i][0] - me.x, this.path[this.i][1] - me.z) < (riding ? 2.4 : 1.4)) this.i++;
     // 앞쪽 꺾이는 점까지 곧장 갈 수 있으면 건너뛴다
     this.look -= dt;
     if (this.look <= 0) {
@@ -257,6 +271,7 @@ export class Navigator {
         if (!this.side) this.side = Math.random() < 0.5 ? 1 : -1;
         else {
           this.side = 0;
+          if (riding && this.tries > 1) { this.onFoot = true; this.game.riding.off(); }      // 말로는 못 지나가는 곳이면 걸어간다
           if (++this.tries > 7) { this.stop('길이 막혀 멈췄습니다.'); return out; }
           blockCell(this.bad, me.x + dx * 2.4, me.z + dz * 2.4);
           this._start(g);
@@ -266,7 +281,26 @@ export class Navigator {
     }
     if (this.side) out.move = [dx * 0.35 - dz * this.side, dz * 0.35 + dx * this.side];
     else out.move = [dx, dz];
+    // 살금살금: 들말 곁. 말 위에서는 다 와서 속도를 줄인다
+    const slow = g.type === 'horse' && gd < WARY.sight + 5 ? (WARY.calm - 0.3) / 6.5 : riding ? Math.max(0.3, Math.min(1, (this.left() - g.r + 1.5) / 5)) : 1;
+    if (slow < 1) { out.move[0] *= slow; out.move[1] *= slow; }
     return out;
+  }
+
+  // 갈 길이 멀면 말을 부른다
+  _ride(dt) {
+    if ((this.mountT -= dt) > 0) return;
+    this.mountT = 1;
+    if (!state.horses.on || this.goal.type === 'horse' || this.left() < 55 || (myHorse()?.full ?? 0) <= 0) return;
+    if (this.game.riding.call(true)) this.mountT = 9;
+  }
+  // 움직이는 들말을 따라간다. 달아났으면 그만둔다
+  _stalk(g, me, gd) {
+    const e = this.game.ents.get(g.id);
+    if (!e || e.fleeing || e.heldBy) { this.stop(e?.heldBy ? '다른 사람이 길들이는 중입니다.' : '말이 달아났습니다.'); return false; }
+    if (Math.hypot(e.x - g.x, e.z - g.z) > 0.4) { g.x = e.x; g.z = e.z; if (this.path?.length) this.path[this.path.length - 1] = [e.x, e.z]; }
+    if (me.horse && gd < WARY.sight + 6) { this.onFoot = true; this.game.riding.off(); }
+    return true;
   }
 
   // ---------------------------------------------------------- 닿은 뒤
@@ -274,7 +308,9 @@ export class Navigator {
     const g = this.goal, p = this.game.player;
     if (g.type === 'gather') { this._gather(); return; }
     this.stop();
-    if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); this.game.ents.greet(g.npc); }
+    if (g.type === 'horse') { const e = this.game.ents.get(g.id); if (e) this.game.riding.start(e); }
+    else if (g.herd) events.emit('sys', { text: '들말의 이름표를 누르면 살금살금 다가갑니다.', kind: 'info' });
+    else if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); this.game.ents.greet(g.npc); }
     else if (g.type === 'hunt') {
       if (g.boss) events.emit('sys', { text: `${josa(g.label, '이')} 나타나는 곳입니다. 준비하고 다가가세요.`, kind: 'info' });
       else p.setAuto(true);

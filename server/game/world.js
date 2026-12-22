@@ -19,6 +19,8 @@ import { updateDungeons } from './dungeon.js';
 import { updateEvents, eventMsg } from './events.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
+import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
+import { horseLook } from '../../shared/horses.js';
 import { updateEffects } from './effects.js';
 import { updateScenes, scanScenes } from './errand.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
@@ -89,6 +91,7 @@ export class World {
       this.nodes.set(node.id, node);
       this.grid.add(node);
     }
+    createHerds(this);
     this.booting = false;
   }
 
@@ -205,7 +208,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, lk: e.look, ti: e.title || undefined, gn: e.guild?.name };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
@@ -217,6 +220,7 @@ export class World {
       if (e.form) o.fm = e.form;
       return o;
     }
+    if (e.kind === 'h') return horseMsg(e);
     if (e.kind !== 'n') return pawnMsg(e);
     return { id: e.id, k: 'n', m: e.type, x: e.x, z: e.z, up: e.up };
   }
@@ -241,6 +245,8 @@ export class World {
   // grid: 다른 공간(시련)으로 옮길 때. null 이면 들판
   teleport(p, x, z, r, grid = p.grid) {
     stopLife(this, p, null);
+    if (p.tame) endTame(this, p, '');
+    if (grid !== p.grid) dismount(this, p);
     const leave = JSON.stringify({ t: 'leave', ids: [p.id] });
     gridOf(this, p).forNear(p.cell, (c) => {
       for (const q of c.players) if (q !== p && q.known.delete(p.id)) this.send(q, leave);
@@ -301,6 +307,7 @@ export class World {
     p.gone = true;
     if (p.duel) endDuel(this, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'leave');
     stopLife(this, p, null);
+    if (p.tame) endTame(this, p, '');
     clearArts(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
     trialLeaveWorld(this, p);
@@ -350,6 +357,7 @@ export class World {
     if (this.projectiles.length) { try { updateProjectiles(this, now, dt); } catch (e) { this.projectiles.length = 0; this.fail('탄 갱신', e); } }
     if (this.runs.size) { try { updateDungeons(this, now); } catch (e) { this.fail('던전 갱신', e); } }
     if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
+    try { updateHorses(this, now, dt); } catch (e) { this.fail('말 갱신', e); }
     if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 
@@ -422,6 +430,7 @@ export class World {
       }
     }
 
+    herdsSecond(this, now);
     updateMarket(this.market, now);
     if (this.parties.size) updateParties(this, now);
     try { scanScenes(this); } catch (e) { this.fail('임무 현장 찾기', e); }

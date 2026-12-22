@@ -34,6 +34,10 @@ export const DEEDS = [
   D('event1', '탐험', 'event', 3, '어디선가 누군가에', '돌발 사건 3번 해결', 600, [['essence', 10]]),
   D('event2', '탐험', 'event', 40, '마을의 수호자', '돌발 사건 40번 해결', 6000, [['essence', 70]], { name: '마을의 수호자', mods: { def: 0.03 } }),
 
+  D('tame1', '탐험', 'tame', 1, '고삐를 쥐다', '들말 한 마리 길들이기', 400, [['carrot', 10]]),
+  D('ride1', '탐험', 'ride', 20000, '바람을 가르며', '말을 타고 20,000m 달리기', 2500, [['carrot', 30]], { name: '바람을 타는', mods: { sta: 0.05 } }),
+  D('horse1', '탐험', 'horseLv', 20, '말과 한 몸', '말 한 마리를 20레벨까지 키우기', 8000, [['essence', 60]], { name: '말을 아는 이', mods: { mhp: 0.02, sta: 0.05 } }),
+  D('horse2', '탐험', 'fineHorse', 1, '명마를 얻다', '명마 길들이기', 6000, [['essence', 60]], { name: '명마의 주인', mods: { atk: 0.02 } }),
   D('errand1', '탐험', 'errand', 10, '마을의 심부름꾼', '되풀이 부탁 10번 들어주기', 1200, [['essence', 20]]),
   D('errand2', '탐험', 'errand', 120, '소문난 해결사', '되풀이 부탁 120번 들어주기', 8000, [['essence', 100]], { name: '소문난 해결사', mods: { gold: 0.05 } }),
 
@@ -50,5 +54,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['trial', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
+export const PEAK_KEYS = new Set(['trial', 'horseLv', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

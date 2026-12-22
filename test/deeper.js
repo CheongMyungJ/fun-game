@@ -1,4 +1,4 @@
-// 깊이 있는 놀이 통합 테스트: 필살기, 정예와 자세, 우두머리 단계, 단련, 옵션·재련·분해, 궤짝, 돌발 사건, 업적·칭호, 산군의 시련.  `node test/deeper.js`
+// 깊이 있는 놀이 통합 테스트: 필살기, 정예와 자세, 우두머리 단계, 단련, 옵션·재련·분해, 궤짝, 돌발 사건, 업적·칭호, 산군의 시련, 말.  `node test/deeper.js`
 // 서로 떨어진 곳에서 여러 봇이 동시에 진행한다.
 import { check, step, api, Bot, sleep, serverErrors, runSuite, join } from './harness.js';
 import { COMBAT } from '../shared/constants.js';
@@ -8,6 +8,7 @@ import { DEED_BY_ID } from '../shared/deeds.js';
 import { salvageYield, rerollCost } from '../shared/gear.js';
 import { resetCost, PASSIVES } from '../shared/growth.js';
 import { generateNodes, onAltar, NPC_BY_ID } from '../shared/world.js';
+import { HERDS, HORSE, tameAt, horseSpeed } from '../shared/horses.js';
 
 const find = (b, m, pred) => b.log.slice(Math.max(0, m - (b.base || 0))).find(pred);
 const yaw = (b, e) => Math.atan2(e.x - b.me.x, e.z - b.me.z);
@@ -313,6 +314,119 @@ async function trials(D, E) {
   });
 }
 
+// ---------------------------------------------------------------- 말
+async function riding(R, S) {
+  const last = (t, from, pred = () => true) => R.log.slice(Math.max(0, from - (R.base || 0))).filter((g) => g.t === t && pred(g)).pop();
+  // 막 달아난 말은 멈출 때까지 고르지 않는다
+  const ran = new Map(), hear = R.onMsg.bind(R);
+  R.onMsg = (g) => { if (g.t === 'hact' && g.a === 'bolt') ran.set(g.id, Date.now()); hear(g); };
+  const wild = () => R.nearest((e) => e.k === 'h' && !(Date.now() - ran.get(e.id) < 9000));
+  await step('들말 길들이기', async () => {
+    let m = R.mark();
+    R.send({ t: 'ride', on: 1 });
+    check('말: 없으면 탈 수 없다', (await R.waitFor((g) => g.t === 'ride', m, 1500, '거절')).no === 1);
+    R.cmd('/lv 12'); R.cmd('/heal'); await sleep(150);
+    await R.tp(HERDS[0].x, HERDS[0].z); await sleep(400);
+    // 뛰어들면 달아난다
+    let e = wild();
+    check('들말: 들판에 있다', !!e && R.log.some((g) => g.t === 'enter' && g.e.some((x) => x.k === 'h' && x.c)));
+    m = R.mark();
+    await R.tp(e.x + 12, e.z + 1);
+    for (let i = 0; i < 36 && !find(R, m, (g) => g.t === 'hact' && g.a === 'bolt'); i++) { const d = e.x - R.me.x; R.mv(R.me.x + Math.sign(d) * Math.min(0.5, Math.abs(d)), R.me.z + (i % 2 ? 0.1 : -0.1), 0); await sleep(83); if (Math.abs(d) < 0.6) await R.tp(e.x + 12, e.z + 1); }
+    check('들말: 가까이에서 뛰어다니면 놀라 달아난다', !!find(R, m, (g) => g.t === 'hact' && g.a === 'look') && !!find(R, m, (g) => g.t === 'hact' && g.a === 'bolt'));
+    // 고삐 당기기: 표시가 칸에 들 때를 셈해서 보낸다. 한 번은 일부러 놓친다
+    const tame = async (miss) => {
+      let T = null;
+      for (let i = 0; i < 40 && !T; i++) {
+        e = wild();
+        if (!e) { await sleep(300); continue; }
+        m = R.mark();
+        await R.tp(e.x + 1.5, e.z);
+        R.send({ t: 'tame', id: e.id });
+        T = await R.waitFor((g) => (g.t === 'tame' && g.s === 'start') || (g.t === 'sys' && g.kind === 'warn'), m, 2000, '길들이기 시작');
+        if (T.t !== 'sys') break;
+        if (!/달아나|멉니다/.test(T.text)) throw new Error(T.text);
+        ran.set(e.id, Date.now() - 6000); T = null;          // 아직 달아나는 중이던 말: 다른 말을 고르거나 기다린다
+      }
+      let win = 0, missed = 0;
+      const { g, zone } = T;
+      for (let i = 0; i < 8; i++) {
+        const want = missed < miss ? (o) => Math.abs(o) > zone + 0.12 : (o) => Math.abs(o) < zone * 0.5;
+        let t = 0.05; while (!want(tameAt(t, g, win) - T.o) && t < 5) t += 0.01;
+        await sleep(Math.max(0, T.at + t * 1000 - Date.now()));
+        const k = R.mark();
+        R.send({ t: 'tamePull', dt: Math.round(t * 1000) });
+        T = await R.waitFor((x) => x.t === 'tame', k, 2000, '당긴 결과');
+        if (T.s !== 'pull') return { end: T, missed };
+        win = T.win; missed = T.miss;
+      }
+      return { end: T, missed };
+    };
+    R.cmd('/give carrot 6'); await sleep(150);
+    const lost = await tame(3);
+    check('길들이기: 세 번 놓치면 달아난다', lost.end.s === 'fail' && !!lost.end.why, JSON.stringify(lost.end));
+    await sleep(300);
+    m = R.mark();
+    const got = await tame(1);
+    await R.waitFor((g) => g.t === 'horses', m, 1500, '내 말');
+    check('길들이기: 때맞춰 세 번 당기면 내 말이 된다', got.end.s === 'done' && got.missed === 1 && last('horses', m).hs.list.length === 1, JSON.stringify(got.end));
+    check('길들이기: 홍당무를 하나씩 쓴다', R.count('carrot') === 4, String(R.count('carrot')));
+    R.send({ t: 'tamePull', dt: 300 }); R.send({ t: 'tame', id: -1 }); R.send({ t: 'tame' });
+  });
+  const horse = () => last('horses', 0).hs.list[0];
+  // 한 방향으로 v m/s 로 sec 초 동안 달린다. 서버가 되돌린 횟수를 돌려준다
+  const run = async (v, sec, dir = 1) => { const m = R.mark(), n = Math.round(sec * 12); let x = R.me.x; const z = R.me.z; for (let i = 0; i < n; i++) { x += (v / 12) * dir; R.mv(x, z, dir * Math.PI / 2); await sleep(1000 / 12); } await sleep(150); return R.log.slice(m - (R.base || 0)).filter((g) => g.t === 'pos').length; };
+  await step('말 타기', async () => {
+    await R.tp(HERDS[0].x - 26, HERDS[0].z); await S.tp(HERDS[0].x - 20, HERDS[0].z + 6); await sleep(300);
+    const m = S.mark();
+    R.send({ t: 'ride', on: 1 });
+    const seen = await S.waitFor((g) => g.t === 'ride' && g.id === R.me.id, m, 2000, '남이 탄 모습');
+    check('말: 타면 남에게도 보인다', seen.h === `${horse().c}.1`, JSON.stringify(seen));
+    const v = horseSpeed(horse());
+    check('말: 말의 빠르기로 달릴 수 있다', await run(v, 2) === 0, `${v}m/s`);
+    let k = R.mark();
+    R.send({ t: 'dash' }); await R.waitFor((g) => g.t === 'dash' && g.at, k, 1500, '질주');
+    check('말: 질주하면 더 빨리 달린다', await run(v * HORSE.dash.mult * 0.98, 2, -1) === 0);
+    k = R.mark(); R.send({ t: 'dash' }); await sleep(200);
+    check('말: 질주는 쉬었다 쓴다', !find(R, k, (g) => g.t === 'dash'));
+    await sleep(Math.max(0, HORSE.dash.sec * 1000 - 2300));
+    check('말: 그보다 빠르면 되돌린다', await run(v * 1.9, 2.5) > 0);
+    k = R.mark();
+    R.send({ t: 'cast', k: 'b0', x: R.me.x, z: R.me.z, r: 0 });
+    check('말: 칼을 휘두르면 내린다', (await R.waitFor((g) => g.t === 'ride' && !g.h, k, 1500, '내림')).why === 'act');
+    await sleep(700);
+    k = R.mark(); R.send({ t: 'ride', on: 1 }); await R.waitFor((g) => g.t === 'ride' && g.h, k, 1500, '다시 타기');
+    // 크게 맞으면 떨어지고, 놀란 말은 바로 오지 않는다
+    R.cmd('/lv 5'); await sleep(200); k = R.mark(); R.cmd('/mob boar 20');
+    const fall = await R.waitFor((g) => g.t === 'ride' && g.id === R.me.id && g.why === 'fall', k, 15000, '낙마');
+    check('말: 크게 맞으면 떨어진다', !!fall);
+    k = R.mark(); R.send({ t: 'ride', on: 1 });
+    check('말: 떨어진 뒤에는 잠시 부를 수 없다', !!(await R.waitFor((g) => g.t === 'ride' && g.no, k, 1500, '거절')).no);
+    R.cmd('/lv 12'); await R.tp(HERDS[0].x - 26, HERDS[0].z); R.cmd('/heal'); await sleep(200);
+    if (R.me.dead) { R.send({ t: 'revive' }); await sleep(300); }
+  });
+  await step('말 돌보기', async () => {
+    let k = R.mark(); const was = horse();
+    R.send({ t: 'horseFeed', id: was.id }); await R.waitFor((g) => g.t === 'horses', k, 1500, '먹이');
+    check('말: 홍당무를 먹이면 배부르고 자란다', horse().full > was.full && (horse().xp > was.xp || horse().lv > was.lv) && R.count('carrot') === 3, JSON.stringify([was, horse()]));
+    k = R.mark(); R.send({ t: 'horseName', id: was.id, n: '  달려라 콩떡 ' }); await sleep(200);
+    check('말: 이름을 짓는다', horse().n === '달려라 콩떡', horse().n);
+    for (const n of ['', '아홉글자가넘는이름', '<b>x</b>', 7, null]) R.send({ t: 'horseName', id: was.id, n });
+    for (const t of ['horseFeed', 'horsePick', 'horseFree', 'horseName']) for (const id of [99, '1', null, {}]) R.send({ t, id, n: '이상한말' });
+    await sleep(250);
+    check('말: 엉뚱한 값은 무시한다', horse().n === '달려라 콩떡' && last('horses', 0).hs.list.length === 1);
+    R.cmd('/horse noeul 5'); await sleep(200);
+    const before = JSON.stringify(last('horses', 0).hs.list.map((h) => [h.c, h.n, h.lv]));
+    R.close(); await sleep(400);
+    const r = new Bot('다시R'), w = await r.connect(R.token, R.charId);
+    check('저장: 말이 남는다', JSON.stringify(w.char.hs.list.map((h) => [h.c, h.n, h.lv])) === before && w.char.hs.on === w.char.hs.list[1].id, JSON.stringify(w.char.hs));
+    k = r.mark(); r.send({ t: 'horseFree', id: w.char.hs.on });
+    const hs = (await r.waitFor((g) => g.t === 'horses', k, 1500, '돌려보내기')).hs;
+    check('말: 돌려보내면 남은 말이 부를 말이 된다', hs.list.length === 1 && hs.on === hs.list[0].id);
+    r.close();
+  });
+}
+
 // ---------------------------------------------------------------- 저장
 async function saved(A, C, B) {
   await step('업적과 칭호', async () => {
@@ -396,12 +510,13 @@ async function saved(A, C, B) {
 }
 
 await runSuite('깊이', async (srv) => {
-  const [A, B, C, D, E] = await Promise.all([
+  const [A, B, C, D, E, R, S] = await Promise.all([
     join('deep_a', '무사봇'), join('deep_b', '구경봇', 'mage'), join('deep_c', '살림봇', 'archer'), join('deep_d', '시련봇', 'assassin'), join('deep_e', '동료봇', 'mage'),
+    join('deep_r', '기마봇'), join('deep_s', '구경둘', 'archer'),
   ]);
-  await Promise.all([fighting(A, B), living(C), trials(D, E)]);
+  await Promise.all([fighting(A, B), living(C), trials(D, E), riding(R, S)]);
   await saved(A, C, B);
-  for (const b of [B, D, E]) b.close();
+  for (const b of [B, D, E, S]) b.close();
   check('서버 오류 로그 없음', serverErrors.length === 0, serverErrors.join('').slice(0, 300));
   check('서버가 살아 있음', !srv.child.exited);
 });

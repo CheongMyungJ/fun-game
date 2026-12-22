@@ -3,7 +3,7 @@
 //   events.on('inv', fn) / events.emit('inv', msg)
 // 주요 이벤트: me, inv, eq, q, life, buffs, cd, market, chat, sys, loot, craftOk, enh, duel, gather, fish,
 //             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings,
-//             daily, party, friends, guild, mail, mk(장터), pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll, dress(옷장)
+//             daily, party, friends, guild, mail, mk(장터), pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll, dress(옷장), horses, ride(타고 내림·질주)
 
 import { newDress } from '@shared/looks.js';
 
@@ -41,6 +41,7 @@ export const state = {
   face: '',           // 내 생김새 부호(shared/face.js). 빈 글이면 직업의 본디 생김새
   dress: newDress(),  // 옷장: { own: [모아 둔 겉모습의 물건 id], sel: { 부위: 물건 id | '-' | 'x' } } (shared/looks.js)
   quests: { active: {}, done: [], rep: {} },
+  horses: { list: [], on: 0 },  // 내 말들 { list: [{ id, c 털빛, n 이름, lv, xp, full }], on: 부를 말 } (shared/horses.js)
   scenes: new Map(),           // 임무 현장: 임무 id → 서버가 알려 준 모습(글, 게이지, 자리)
   carry: null,                 // 들고 있는 짐 { k, until }
   life: {},           // { gather:{lv,xp}, ... }

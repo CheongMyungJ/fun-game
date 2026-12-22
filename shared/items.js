@@ -73,6 +73,7 @@ add('food_ssuk', { name: '쑥떡', type: 'consum', icon: '🍡', use: { buff: { 
 add('food_insam', { name: '인삼죽', type: 'consum', icon: '🥣', use: { heal: 100, buff: { id: 'food', name: '인삼죽', dur: 600, mhp: 0.15 } }, value: 40, desc: '10분간 최대 체력 15% 증가.' });
 add('food_jeon', { name: '해물전', type: 'consum', icon: '🥞', use: { buff: { id: 'food', name: '해물전', dur: 600, def: 0.15 } }, value: 36, desc: '10분간 방어력 15% 증가.' });
 add('food_feast', { name: '산해진미 한 상', type: 'consum', icon: '🍱', use: { heal: 300, buff: { id: 'food', name: '산해진미', dur: 900, atk: 0.1, def: 0.1, mhp: 0.1, regen: 4 } }, value: 150, desc: '15분간 공격력·방어력·최대 체력 10% 증가, 초당 체력 4 회복.' });
+add('carrot', { name: '홍당무', type: 'consum', icon: '🥕', noUse: true, value: 3, buy: 12, desc: '말이 무척 좋아한다. 마구간에서 먹이면 배가 부르고 조금 자란다. 들말을 길들일 때 하나를 내밀면 훨씬 얌전해진다.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
 
 // ------------------------------------------------------------ 재료
@@ -191,9 +192,10 @@ export const TRADE = { stockMax: 15, restockSec: 40, demandDrop: 0.015, demandMi
 
 // ------------------------------------------------------------ 상점 (item.buy 가격으로 판매)
 export const SHOPS = {
-  general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait'],
+  general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait', 'carrot'],
   food: ['food_fish', 'food_ssuk', 'pot_hp1'],
   fish: ['bait'],
+  groom: ['carrot'],
   smith1: ['w_sword_1', 'w_bow_1', 'w_staff_1', 'w_dagger_1', 'a_head_1', 'a_body_1', 'a_feet_1', 'a_acc_1',
     'w_sword_2', 'w_bow_2', 'w_staff_2', 'w_dagger_2', 'a_head_2', 'a_body_2', 'a_feet_2', 'stone_w', 'stone_a'],
   smith2: ['w_sword_2', 'w_bow_2', 'w_staff_2', 'w_dagger_2', 'a_head_2', 'a_body_2', 'a_feet_2', 'a_acc_2',

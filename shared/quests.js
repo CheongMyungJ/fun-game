@@ -11,6 +11,7 @@
 //   { type:'trial', floor, n:1 }                       산군의 시련 floor 층 넘기
 //   { type:'dungeon', id?, hard?, n }                  던전 끝까지 깨기
 //   { type:'errand', n }                               되풀이 부탁(rep) 들어주기
+//   { type:'tame', n }  들말 길들이기    { type:'feed', n }  말에게 먹이 주기    { type:'ride', n }  말을 타고 달린 거리(m)
 // 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
 //   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
 //   { type:'slay', m, name, elite, at:[x,z], n:1 }     이름난 놈 하나. 그 자리에 가면 나타난다
@@ -22,6 +23,7 @@
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
 // giver 에게서 받고 turnIn(없으면 giver)에게 완료한다. reward.items 의 장비는 '고급' 등급으로 지급.
+// give 가 있으면 받을 때 그만큼 채워 준다([[아이템, 개수]…]).
 // rep 가 있으면 날마다 한 번씩 다시 받을 수 있는 부탁이다. 보상은 rep(다음 레벨까지의 경험치에 대한 비율)와 받는 사람의 레벨로 정한다.
 import { MONSTERS } from './monsters.js';
 import { ITEMS } from './items.js';
@@ -170,6 +172,13 @@ export const QUESTS = [
     { xp: 260, gold: 90, items: [['food_fish', 2]] },
     { offer: '달못의 강 영감이 새벽부터 굶고 있대요. 이 국밥 좀 갖다줄래요? 식으면 맛이 없으니 예순 셀 동안에요. 아, 한 손이 묶이니 무기는 못 써요!', progress: '가게 앞의 짐을 들고 달못까지 뛰어요. 도깨비가 덤비면 싸우지 말고 구르면서 피해요.', done: '허허, 아직 김이 나는구먼! 살 것 같네.' }, 'fisher_lake'),
 
+  Q('h1', '바람을 길들이는 법', 'groom_beomgol', 5, null, [{ type: 'tame', n: 1 }],
+    { xp: 450, gold: 120, items: [['carrot', 6]] },
+    { give: [['carrot', 3]], offer: '들판에 임자 없는 말들이 산다네. 뛰어가면 놀라 달아나니 살금살금 다가가야 해. 고삐를 쥐면 표시가 풀빛 칸에 들 때 당기게. 이 홍당무를 내밀면 한결 얌전할 걸세.', progress: '범골 남동쪽 강가 풀밭이나 남서쪽 바닷가에 가 보게. 조이스틱을 살짝만 밀면 살금살금 걷는다네.', done: '허, 눈빛이 좋은 놈일세! 이제 이 녀석은 자네 식구야.' }),
+  Q('h2', '말과 한 식구', 'groom_beomgol', 5, 'h1', [{ type: 'ride', n: 600 }, { type: 'feed', n: 1 }],
+    { xp: 500, gold: 150, items: [['carrot', 12]] },
+    { offer: '길만 들였다고 다가 아니야. 등에 올라 실컷 달리게 해 주고, 돌아와서는 손수 먹여 보게. 그래야 정이 들고 쑥쑥 자란다네.', progress: '말 버튼을 누르면 부를 수 있네. 먹이는 "마구간"에서 주게.', done: '벌써 자네만 졸졸 따라다니는구먼. 잘 키우면 안장도 좋은 걸로 바뀔 걸세.' }),
+
   // 날마다 다시 받을 수 있는 부탁(rep). 몬스터는 받는 사람의 레벨에 맞춘다
   Q('r1', '급한 전갈', 'tavern_sanchae', 9, null, [{ type: 'courier', to: 'tavern_beomgol', at: [-312, -160], sec: 150, frail: 4, foe: ['wolf', 2], label: '범골 주모에게 술독 나르기', n: 1 }],
     { items: [['pot_hp2', 3]] },
@@ -247,6 +256,9 @@ export function objectiveLabel(o) {
     case 'courier': return `${NPC_BY_ID[o.to].name}에게 짐 나르기`;
     case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
     case 'errand': return '되풀이 부탁 들어주기';
+    case 'tame': return '들말 길들이기';
+    case 'feed': return '말에게 먹이 주기';
+    case 'ride': return '말을 타고 달리기';
     case 'kill': return `${MONSTERS[o.target].name} 처치`;
     case 'gather': return o.kind === 'herb' ? '약초 캐기' : o.kind === 'ore' ? '광석 캐기' : o.kind === 'wood' ? '나무 베기' : '채집하기';
     case 'fish': return '물고기 낚기';

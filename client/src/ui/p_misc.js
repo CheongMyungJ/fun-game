@@ -9,6 +9,8 @@ import { QUEST_BY_ID } from '@shared/quests.js';
 import { CLASSES } from '@shared/classes.js';
 import { h, confirmDialog } from './dom.js';
 import { mark } from './marks.js';
+import { uiIcon } from './icons.js';
+import { HERDS } from '@shared/horses.js';
 import { questGoal } from '../nav.js';
 import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
@@ -76,6 +78,7 @@ export function mapPanel(ctx) {
       for (const t of TOWNS) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
+      for (const o of HERDS) marks.push(place(h('button', { class: 'map-herd', title: o.area, onclick: () => ctx.game?.nav?.toHerd(o), html: uiIcon('horse') }), o.x, o.z));
       // 하고 있는 임무의 다음 갈 곳
       for (const id of Object.keys(state.quests.active || {})) {
         const g = questGoal(id);

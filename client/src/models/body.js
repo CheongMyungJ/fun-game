@@ -532,6 +532,12 @@ const bodyFall = (dead) => ({
   ],
 });
 
+// 말에 탄 자세: 허벅지로 말 옆구리를 감싸고 두 손으로 고삐를 쥔다
+const RIDE = {
+  hips: [0.04, 0, 0], spine: [0.02, 0, 0], legL: [-1.12, 0.3, 0.42], legR: [-1.12, -0.3, -0.42], shinL: [1.1, 0, 0], shinR: [1.1, 0, 0], footL: [-0.16, 0, 0], footR: [-0.16, 0, 0],
+  armL: [-0.62, -0.12, 0.16], armR: [-0.62, 0.12, -0.16], foreL: [-0.86, -0.26, 0], foreR: [-0.86, 0.26, 0], handL: [0.1, 0, 0], handR: [0.1, 0, 0],
+};
+
 export class Figure extends RigModel {
   // body: buildBody 결과(공유 캐시)
   // cfg: { scale, stance(싸움 자세), calm(편히 선 자세), gait, runOver(달릴 때 덧씌우는 자세), deadOver }
@@ -577,7 +583,34 @@ export class Figure extends RigModel {
     this._blink = 1.5 + Math.random() * 3;
   }
 
+  // 말에 탄 자세. ride: { cyc 말의 걸음 위상, gal 질주하는 정도, go 달리는 정도, nod 고삐가 끌리는 정도 } | null
+  setRide(ride) {
+    if (ride) this.ridePose ||= makePose(this.rig, null, RIDE);
+    if (!!ride !== !!this.ride) for (const n of ['L', 'R']) {
+      // 벌린 허벅지가 옷자락 밖으로 비치지 않게 살짝 줄인다
+      const k = ride ? 0.74 : 1;
+      this.bones[this.I['leg' + n]].scale.set(k, 1, k); this.bones[this.I['shin' + n]].scale.set(1 / k, 1, 1 / k);
+    }
+    this.ride = ride;
+  }
+
+  _rideMotion(P, t) {
+    const I = this.I, r = this.ride, c = r.cyc * PI * 2, g = r.go, k = r.gal;
+    P.set(this.ridePose);
+    const beat = Math.cos(c - 0.6) * k + Math.cos(2 * c) * (1 - k) * 0.5, br = Math.sin(t * 1.7 + this.seed);
+    const lean = 0.05 + 0.26 * k * g + (r.dash || 0) * 0.3, sit = 0.06 * beat * g, turn = clamp(this.turn * 1.3, -0.3, 0.3);
+    P[I.hips * 3] += 0.05 * k * g + sit; P[I.hips * 3 + 2] += 0.03 * Math.cos(c) * (1 - k) * g;
+    P[I.spine * 3] += lean - sit * 1.5 + 0.012 * br * (1 - g); P[I.spine * 3 + 1] += turn * 0.5; P[I.spine * 3 + 2] -= 0.02 * Math.cos(c) * (1 - k) * g;
+    P[I.head * 3] -= lean * 0.75 - sit * 0.5; P[I.head * 3 + 1] += turn * 0.7;
+    for (const [n, sx] of [['L', 1], ['R', -1]]) {
+      P[I['arm' + n] * 3] += -lean * 0.7 + 0.1 * beat * g - r.nod * 0.3; P[I['fore' + n] * 3] += 0.16 * beat * g + lean * 0.3;
+      P[I['leg' + n] * 3] += -0.16 * k * g + sit; P[I['shin' + n] * 3] += 0.3 * k * g; P[I['leg' + n] * 3 + 2] += sx * 0.03 * k * g;
+    }
+    P[this.rig.PY] += (0.03 + 0.035 * beat) * k * g + (r.dash || 0) * 0.05;        // 질주할 때는 엉덩이를 살짝 든다
+  }
+
   locomotion(P, t, m, dt) {
+    if (this.ride) { this._rideMotion(P, t); return; }
     // 싸움이 끝나면 천천히 자세를 푼다
     if (this.alertT > 0) this.alertT -= dt;
     const cw = this.alertT > 0 ? 0 : 1;
@@ -591,7 +624,7 @@ export class Figure extends RigModel {
     bipedGait(this, P, t, m, dt);
   }
 
-  groundOffset(P) { return bipedGround(this, P); }
+  groundOffset(P) { return this.ride ? 0.055 - this.hipY : bipedGround(this, P); }     // 말 위에서는 엉덩이가 안장에 놓인다
 
   // 머리 가운데의 자리(얼굴을 화면에 맞춰 잡을 때 쓴다)
   headCenter(out = new THREE.Vector3()) {
@@ -617,7 +650,7 @@ export class Figure extends RigModel {
       f.x = lerp(0.45, footAngle(P, g, hx), dw); f.z = clamp(-(hz + P[g.li + 2]) * 0.9, -0.4, 0.4) * dw * groundW;
     }
     // 울퉁불퉁한 땅
-    if (this.ground && !this.dead && groundW > 0.5) {
+    if (this.ground && !this.dead && !this.ride && groundW > 0.5) {
       const root = b[0].position, h = _hp.set(root.x, root.y + this.hipY, root.z);
       const drop = plantFeet(this, P, b, h, this._dy, groundW * 2 - 1);
       root.y += drop;

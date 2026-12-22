@@ -12,6 +12,7 @@ import { heightAt, groundAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
 import { playAction, playDodge, playHeal, playSparkle } from './combatfx.js';
 import { buzz } from './impact.js';
+import { WARY } from '@shared/horses.js';
 import { openPanel } from './ui/panels.js';
 
 // 자동사냥이 새 기술을 쓰는 때. c: { me, tgt, dist, near(대상 둘레의 적 수), close(내 둘레의 적 수) }
@@ -49,6 +50,7 @@ export class PlayerController {
     this.attackHeld = false;
     this.target = null; this.spent = null;
     this.moveYaw = 0; this.inputMoving = false;
+    this.rv = 0;               // 말을 탔을 때의 빠르기(말이 향한 쪽으로)
     this.vx = 0; this.vz = 0;  // 지금 달리는 속도(순간에 붙었다 떨어지지 않게 부드럽게 바뀐다)
     this.gather = null;        // { id, t, dur }
     this.fishing = null;       // { state:'wait'|'bite', until }
@@ -78,10 +80,10 @@ export class PlayerController {
     if (!ent || !me) return;
     this.t += dt;
     if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
-    if (me.dead) { ent.model.setMove(0); this.vx = this.vz = 0; return; }
+    if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; return; }
 
     const mv = this.game.input.getMove(mv2);
-    if (this.stunned()) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.riding.tame) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -141,12 +143,14 @@ export class PlayerController {
       }
     }
 
-    if (!this.dodge && !this.action) {
+    if (ent.horse) speed = this.rideStep(dt, moving, mag, cmd);
+    else if (!this.dodge && !this.action) {
       const run = moving && !this.gather && !this.fishing;
       let tx = 0, tz = 0;
       if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
-        const sp = RUN_SPEED * mag * wade;
+        // 들말 가까이에서는 막대를 끝까지 밀지 않는 한 살금살금 걷는다
+        const sp = RUN_SPEED * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
         tx = Math.sin(this.moveYaw) * sp; tz = Math.cos(this.moveYaw) * sp;
         ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * 13));
       }
@@ -163,7 +167,7 @@ export class PlayerController {
     }
 
     if (this.dodge || this.action) this.vx = this.vz = 0;
-    ent.model.setMove(speed);
+    if (ent.horse) ent.horse.setMove(speed); else ent.model.setMove(speed);
     ent.tx = ent.x; ent.tz = ent.z; ent.tr = ent.r;
     me.x = ent.x; me.z = ent.z; me.r = ent.r;
     this.sendMove(dt, speed > 0 || !!this.dodge);
@@ -173,6 +177,31 @@ export class PlayerController {
     this.potAcc += dt;
     if (this.potAcc > 0.4) { this.potAcc = 0; this.autoPotion(); }
   }
+
+  // ---------------------------------------------------------- 말 위에서
+  // 말은 몸이 향한 쪽으로만 나아간다. 빠를수록 크게 돌고, 뒤로 돌 때는 속도를 늦춘다
+  rideStep(dt, moving, mag, cmd) {
+    const ent = this.ent, top = this.game.riding.speed();
+    let want = 0;
+    if (moving) {
+      const off = angleDiff(this.moveYaw, ent.r), k = Math.min(1, this.rv / top), rate = 7 - 3.4 * k;
+      ent.r += clamp(off * (1 - Math.exp(-dt * 9)), -rate * dt, rate * dt);
+      const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
+      want = top * mag * wade * Math.max(0.12, Math.cos(Math.min(Math.PI / 2, Math.abs(off) * 0.85)));
+    }
+    this.rv += clamp(want - this.rv, -(moving ? 13 : 17) * dt, 10 * dt);
+    if (this.rv < 0.05) this.rv = 0;
+    this.vx = Math.sin(ent.r) * this.rv; this.vz = Math.cos(ent.r) * this.rv;
+    if (this.rv > 0) {
+      const x = ent.x, z = ent.z, d = this.rv * dt;
+      this.moveBy(this.vx * dt, this.vz * dt);
+      if (Math.hypot(ent.x - x, ent.z - z) < d * 0.5) this.rv *= Math.exp(-dt * 14);      // 막히면 선다
+    }
+    if (this.attackHeld || (cmd && (cmd.attack || cmd.skill))) { if (cmd?.skill) this.trySkill(cmd.skill); else this.tryBasic(); }
+    return this.rv > 0.2 ? Math.max(0.05, this.rv / 10) : 0;
+  }
+  // 내려선 뒤 달리던 힘을 조금 남긴다
+  landed() { const k = Math.min(1, 4 / Math.max(4, this.rv)); this.vx *= k; this.vz *= k; this.rv = 0; }
 
   // ---------------------------------------------------------- 이동·충돌
   passable(x0, z0, x1, z1) {
@@ -186,8 +215,9 @@ export class PlayerController {
 
   // 나무·건물, 굳은 기물에서 밀려난 자리를 out2 에 담는다
   collide(x, z) {
-    resolveCollision(x, z, 0.42, out2);
-    if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], 0.42, out2);
+    const rad = this.ent.horse ? 0.6 : 0.42;
+    resolveCollision(x, z, rad, out2);
+    if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], rad, out2);
   }
   moveBy(dx, dz) {
     const ent = this.ent;
@@ -221,7 +251,7 @@ export class PlayerController {
     const ent = this.ent, far = Math.hypot(x - ent.x, z - ent.z) > 8;
     ent.x = ent.tx = x; ent.z = ent.tz = z;
     if (r !== undefined) ent.r = ent.tr = r;
-    this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0;
+    this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
     this.lastSent = { x, z, r: ent.r, m: 0 };
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
   }
@@ -272,8 +302,9 @@ export class PlayerController {
   startAction(k) {
     const ent = this.ent, me = state.me;
     const def = this.actionOf(k);
-    if (!def) return false;
+    if (!def || this.game.riding.tame) return false;
     this.cancelChannel();
+    this.game.riding.off();
     let r = this.inputMoving ? this.moveYaw : ent.r;
     let d, lunge = null, leap = null, seek = null;
     const blink = def.move && def.move.blink;
@@ -344,7 +375,8 @@ export class PlayerController {
 
   tryDodge() {
     const me = state.me, ent = this.ent;
-    if (me.dead || this.dodge || this.stunned()) return false;
+    if (me.dead || this.dodge || this.stunned() || this.game.riding.tame) return false;
+    if (ent.horse) return this.game.riding.dash();
     const cost = this.dodgeCost();
     if (me.sta < cost) { events.emit('nosta', {}); return false; }
     this.cancelChannel();
@@ -366,11 +398,13 @@ export class PlayerController {
   updateInteract() {
     const ent = this.ent;
     let it = null;
-    if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: 'hook', hot: this.fishing.state === 'bite' };
+    if (this.game.riding.tame) it = null;
+    else if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: 'hook', hot: this.fishing.state === 'bite' };
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
     else {
       const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
       if (near && near.kind === 'o') it = { type: 'prop', ent: near, label: near.look.verb || '살피기', icon: near.look.icon || 'hand' };
+      else if (near && near.kind === 'h') it = { type: 'tame', ent: near, label: '길들이기', icon: 'rein' };
       else if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
       else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: { herb: 'herb', ore: 'pick', chest: 'chest' }[near.def.kind] || 'axe' };
       else if (heightAt(ent.x, ent.z) > -0.3 || deckHeight(ent.x, ent.z) > -Infinity) {
@@ -397,8 +431,12 @@ export class PlayerController {
       ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
       openPanel('npc', it.ent.npc.id); this.game.ents.greet(it.ent.npc.id);
       this.game.sfx.play('ui');
+    } else if (it.type === 'tame') {
+      if (this.busy() || this.dodge) return;
+      this.game.riding.start(it.ent);
     } else if (it.type === 'prop') {
       if (this.busy() || this.dodge) return;
+      this.game.riding.off();
       ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
       net.send({ t: 'touch', id: it.ent.id });
       this.game.sfx.play('ui');
@@ -407,6 +445,7 @@ export class PlayerController {
       this.gatherNode(it.ent);
     } else if (it.type === 'fish') {
       if (this.busy() || this.dodge) return;
+      this.game.riding.off();
       // 물 쪽을 바라본다
       let best = ent.r, bestH = Infinity;
       for (let i = 0; i < 12; i++) {
@@ -421,6 +460,7 @@ export class PlayerController {
 
   gatherNode(node) {
     this.action = null; this.buffer = null;
+    this.game.riding.off();
     this.ent.r = Math.atan2(node.x - this.ent.x, node.z - this.ent.z);
     net.send({ t: 'gather', id: node.id });
   }
@@ -529,11 +569,12 @@ export class PlayerController {
     if (this.gather) this.endGather();
     if (this.fishing) this.endFishing();
     if (state.auto) this.setAuto(false);
-    this.ent?.model.setMove(0); this.vx = this.vz = 0;
+    this.ent?.model.setMove(0); this.ent?.horse?.setMove(0); this.vx = this.vz = this.rv = 0;
   }
 
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
+    if (on && this.game.riding.tame) on = false;
     if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
     if (on) this.game.nav.stop();
     state.auto = !!on;
@@ -545,7 +586,7 @@ export class PlayerController {
   // 몬스터 공격 예고 안에 있으면 구른다. 굴렀으면 true
   dodgeDanger() {
     const ent = this.ent;
-    if (this.dodge || state.me.sta < this.dodgeCost()) return false;
+    if (this.dodge || this.ent.horse || state.me.sta < this.dodgeCost()) return false;
     // 일찌감치 비켜난다. 맞기 직전에 흘리는 '간파'와 신명은 손으로 할 때의 몫이다
     const late = (COMBAT.evadeMs + 40 + Math.min(150, state.ping || 0)) / 1000;
     for (const dg of this.game.dangers) {

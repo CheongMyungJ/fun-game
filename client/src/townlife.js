@@ -4,6 +4,7 @@ import { TOWNS, NPCS } from '@shared/world.js';
 import { angleDiff } from '@shared/noise.js';
 import { createCharacter } from './models/character.js';
 import { createDog } from './models/monster.js';
+import { createHorse } from './models/horse.js';
 import { Builder, baseMaterial, addOutline } from './models/util.js';
 import { groundAt } from './engine/terrain.js';
 import { canWalkStraight } from './pathfind.js';
@@ -17,6 +18,7 @@ const SAY = {
   naru: ['오늘 고등어가 싱싱해!', '소금은 산채에 팔면 값이 좋다네.', '늪 쪽에서 큰 뱀을 봤대.', '배가 늦는구먼.'],
   sanchae: ['옥은 깊은 데서 나오지.', '여우고개는 해 지면 가지 말게.', '성터에서 갑옷 소리가 들린다니까.', '곡괭이가 또 부러졌어.'],
 };
+const STALL = { x: 21, z: 176, r: -Math.PI / 2, slots: [[2.73, -0.25, 'gureong', 1], [-2.73, -0.25, 'gonggol', 2]] };      // 마구간에 매인 말(world.js 의 마구간 자리)
 const NIGHT = ['어서 들어가야지.', '등불이 있어 다행이야.', '이 시간에 어딜 가나?'];
 
 let henParts = null;
@@ -71,6 +73,7 @@ export class TownLife {
     const hens = t.id === 'sanchae' ? 0 : n > 2 ? 5 : 3;
     this.coop = hens ? this._spot(t.x, t.z, t.r * 0.35, t.r * 0.7) : null;
     for (let i = 0; i < hens; i++) this.queue.push(['hen', '', i]);
+    if (t.id === 'beomgol') STALL.slots.forEach((_, i) => this.queue.push(['horse', '', i]));
   }
 
   _spot(x, z, r0, r1) {
@@ -85,6 +88,13 @@ export class TownLife {
   _out(x, z) { return !this.list.some((o) => o.kind !== 'hen' && Math.hypot(o.x - x, o.z - z) < 1.3); }
 
   _make([kind, look, i]) {
+    if (kind === 'horse') {
+      const [lx, lz, coat, tack] = STALL.slots[i], s = Math.sin(STALL.r), c = Math.cos(STALL.r), m = createHorse(coat, tack);
+      const a = { kind, model: m, group: m.group, x: STALL.x + lx * c + lz * s, z: STALL.z - lx * s + lz * c, r: STALL.r, height: 2, wait: 1 + i * 2 };
+      a.group.position.set(a.x, groundAt(a.x, a.z) + 0.14, a.z); a.group.rotation.y = a.r;
+      this.scene.add(a.group); this.list.push(a);
+      return;
+    }
     const base = kind === 'hen' ? this.coop && this._spot(this.coop.x, this.coop.z, 0, 4) : this._spot(this.town.x, this.town.z, 4, this.town.r * 0.75);
     if (!base) return;
     const a = { kind, x: base.x, z: base.z, r: rand(-3, 3), wait: rand(0.5, 5), to: null, t: rand(0, 9), v: 0 };
@@ -116,6 +126,14 @@ export class TownLife {
       a.t += dt;
       const dMe = Math.hypot(a.x - px, a.z - pz);
       a.group.visible = dMe < 62;
+      if (a.kind === 'horse') {        // 마구간의 말: 이따금 여물을 먹거나 고개를 턴다
+        if (!a.group.visible) continue;
+        if ((a.wait -= dt) <= 0) { const eat = Math.random() < 0.55; a.model.play(eat ? 'graze' : 'shake', eat ? 5 : 0.9); a.wait = rand(6, 13); }
+        a.model.update(dt);
+        const ol = Math.hypot(cam.x - a.x, cam.z - a.z) < 30;
+        if (ol !== a.ol) { a.ol = ol; a.model.setOutline?.(ol); }
+        continue;
+      }
       if (a.to) {
         const dx = a.to.x - a.x, dz = a.to.z - a.z, d = Math.hypot(dx, dz);
         const want = Math.atan2(dx, dz), off = angleDiff(want, a.r);
