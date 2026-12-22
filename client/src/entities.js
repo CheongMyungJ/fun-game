@@ -35,20 +35,30 @@ class ContactShadows {
     const tex = new THREE.DataTexture(data, S, S);
     tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2);
-    this.mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x241c3a, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    this.mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x1a1430, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mesh = new THREE.InstancedMesh(g, this.mat, SPOTS);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.count = 0; this.mesh.name = 'contact';
     scene.add(this.mesh);
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.up = new THREE.Vector3(0, 1, 0); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
   }
-  begin(soft) { this.n = 0; this.mat.opacity = soft ? 0.34 : 0.6; }
+  begin(soft) { this.n = 0; this.mat.opacity = soft ? 0.54 : 0.66; }
   add(x, y, z, r) {
     if (this.n >= SPOTS) return;
     // 비탈에서는 땅에 맞춰 눕히고, 다리·선착장 위에서는 평평하게
     if (y > heightAt(x, z) + 0.1) this.q.identity(); else this.q.setFromUnitVectors(this.up, normalAt(x, z));
     this.m.compose(this.p.set(x, y + 0.04, z), this.q, this.s.set(r, 1, r));
     this.mesh.setMatrixAt(this.n++, this.m);
+  }
+  // 발밑: 디딘 발은 또렷하게, 든 발은 작고 옅게(크기로 나타낸다)
+  feet(ent) {
+    const m = ent.model, L = m.legs;
+    if (!L || L.length !== 2) return;
+    for (const g of L) {
+      const e = m.bones[g.fi / 3].matrixWorld.elements, x = e[12], z = e[14], y = ent.y < heightAt(x, z) - 0.05 || ent.y > heightAt(x, z) + 0.5 ? ent.y : heightAt(x, z);
+      const k = 1 - (e[13] - y - g.ank * m.scale) / (0.3 * m.scale);
+      if (k > 0.15) this.add(x + e[8] * 0.05, y, z + e[10] * 0.05, Math.min(1, k) * 0.21 * m.scale * (ent.kind === 'm' ? 1.5 : 1));
+    }
   }
   end() { this.mesh.count = this.n; if (this.n) this.mesh.instanceMatrix.needsUpdate = true; }
 }
@@ -91,13 +101,14 @@ export class Entities {
       model: null, group: null, plate: null, height: 1.8, radius: 0.5, timeline: [], name: '', lv: 0,
       showHpUntil: 0, windupUntil: 0, removeAt: 0, lastX: 0, lastZ: 0,
       // 연출용: 타격 정지, 밀림 반동(용수철), 발걸음, 외곽선 LOD, 무기 궤적
-      hitstop: 0, rc: 0, rcv: 0, rcx: 0, rcz: 0, stepX: 0, stepZ: 0, stepAcc: 0, stepSide: 1, olOn: true, trails: null, trailUntil: 0, tipPrev: null,
+      hitstop: 0, rc: 0, rcv: 0, rcx: 0, rcz: 0, stepX: 0, stepZ: 0, stepAcc: 0, stepSide: 1, stepHalf: -1, skipT: 0, olOn: true, trails: null, trailUntil: 0, tipPrev: null,
     };
   }
 
   _attach(ent, model) {
     ent.model = model;
     ent.group = model.group;
+    model.inWorld = true;                 // 걸음을 실제로 움직인 거리에 맞춘다
     ent.height = model.height || ent.height;
     ent.y = Math.max(groundAt(ent.x, ent.z), -0.9);
     ent.group.position.set(ent.x, ent.y, ent.z);
@@ -262,7 +273,8 @@ export class Entities {
     const len = Math.hypot(dx, dz);
     if (len > 1e-4) { ent.rcx = dx / len; ent.rcz = dz / len; } else { ent.rcx = -Math.sin(ent.r); ent.rcz = -Math.cos(ent.r); }
     ent.rcv += 8.5 * k / Math.max(1, ent.radius * 1.3);
-    ent.model.impact?.(Math.min(1, 0.45 + k * 0.6));
+    const sr = Math.sin(ent.r), cr = Math.cos(ent.r);
+    ent.model.impact?.(Math.min(1, 0.45 + k * 0.6), ent.rcx * cr - ent.rcz * sr, ent.rcx * sr + ent.rcz * cr);
   }
 
   // 근접 무기 궤적을 dur 초 동안 켠다
@@ -301,6 +313,26 @@ export class Entities {
     ent.tipHas = true;
   }
 
+  // 말을 걸면 몸짓으로 맞는다
+  greet(id) { this.map.get('npc:' + id)?.model?.gesture?.(); }
+
+  // 눈길과 발밑: 가까이 있는 이들은 상대를 바라보고, 울퉁불퉁한 땅에 발을 맞춘다
+  _pose(ent, dist) {
+    const m = ent.model;
+    if (m.lookYaw === undefined) return;
+    m.ground = dist < 22 && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) ? groundAt : null;
+    let t = null;
+    if (!ent.dead) {
+      if (ent.isMe) { const g = this.game.player?.target; t = g && !g.dead && this.map.get(g.id) === g && Math.hypot(g.x - ent.x, g.z - ent.z) < 16 ? g : null; }
+      else if (dist < 7 && ent.kind === 'npc') t = this.me;
+    }
+    m.lookYaw = m.lookPitch = 0;
+    if (!t) return;
+    const d = Math.hypot(t.x - ent.x, t.z - ent.z), a = angleDiff(Math.atan2(t.x - ent.x, t.z - ent.z), ent.r);
+    if (d < 0.6 || Math.abs(a) > 1.9) return;          // 등 뒤는 돌아보지 않는다
+    m.lookYaw = a; m.lookPitch = clamp(Math.atan2(ent.y + ent.height * 0.88 - (t.y + t.height * 0.8), d) * 0.8, -0.4, 0.4);
+  }
+
   // ---------------------------------------------------------- 매 프레임
   update(dt, camera) {
     this.clock += dt;
@@ -326,7 +358,7 @@ export class Entities {
         const ref = ent.kind === 'm' ? ent.def.speed : RUN_SPEED;
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
         ent.lastX = ent.x; ent.lastZ = ent.z;
-        ent.model.setMove?.(ent.dead ? 0 : clamp(sp / ref, 0, 1) > 0.12 ? clamp(sp / ref, 0.35, 1) : 0);
+        ent.model.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
       }
       if (ent.kind !== 'npc' && ent.kind !== 'n' || ent.isMe) {
         const gy = Math.max(groundAt(ent.x, ent.z), -0.9) + (ent.yOff || 0);
@@ -354,10 +386,11 @@ export class Entities {
         if (sd > 0.001) {
           ent.stepX = ent.x; ent.stepZ = ent.z;
           if (sd < 3 && !ent.dead) {
+            // 다리가 있으면 발이 땅에 닿는 순간에, 없으면 움직인 거리마다
             ent.stepAcc += sd;
-            const stride = ent.kind === 'm' ? 0.9 + ent.radius * 0.9 : 1.25;
-            if (ent.stepAcc > stride) {
-              ent.stepAcc = 0; ent.stepSide = -ent.stepSide;
+            const half = ent.model.legs ? Math.floor(ent.model.cyc * 2) : -1;
+            if (half < 0 ? ent.stepAcc > 0.9 + ent.radius * 0.9 : half !== ent.stepHalf) {
+              ent.stepAcc = 0; ent.stepHalf = half; ent.stepSide = half < 0 ? -ent.stepSide : half ? 1 : -1;
               const dme = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99;
               if (dme < 30 && sd / Math.max(dt, 0.001) > 2.6 && !((ent.st & ST_STEALTH) && !ent.isMe)) {
                 const ux = sdx / sd, uz = sdz / sd, side = ent.stepSide * 0.14 * (ent.kind === 'm' ? ent.radius * 1.6 : 1);
@@ -379,13 +412,18 @@ export class Entities {
         }
       }
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
-      if (ent.kind !== 'n' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
+      if (ent.kind !== 'n' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) {
+        this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
+        if (dist < 20) this.contact.feet(ent);
+      }
       const far = dist > 70;
       ent.group.visible = !far;
       if (!far && ent.model.update) {
         // 타격 정지: 잠깐 동작이 거의 멎는다
+        this._pose(ent, dist);
         if (ent.hitstop > 0) { ent.hitstop -= dt; ent.model.update(dt * 0.05); }
-        else ent.model.update(dt);
+        else if (dist > 42 && ent.skipT === 0) ent.skipT = dt;      // 멀리 있으면 두 프레임에 한 번만 움직인다
+        else { ent.model.update(dt + ent.skipT); ent.skipT = 0; }
         if (ent.trails) this._sampleTrails(ent, dt);
         if (ent.glow && !ent.dead && dist < 40) eliteGlow(this.game, ent, dt);
         // 멀리 있으면 외곽선을 끈다

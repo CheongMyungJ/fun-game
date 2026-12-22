@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { MONSTERS } from '@shared/monsters.js';
 import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade as shadeRaw, mix, TAU } from './util.js';
+import { makeLeg, bipedLegs, restFeet, bipedGait, bipedGround, footAngle, quadRest, quadGait, quadGround } from './gait.js';
 
 const PI = Math.PI;
 const D2R = PI / 180;
@@ -354,7 +355,7 @@ const GOBLIN = {
       spine: [0.2, 0, 0], head: [-0.16, 0, 0], legL: [-0.42, 0, 0.12], shinL: [0.8, 0, 0], legR: [-0.42, 0, -0.12], shinR: [0.8, 0, 0],
       armL: [-0.15, 0, 0.3], foreL: [-0.55, 0, 0], armR: [-0.35, 0, -0.26], foreR: [-1.0, 0, 0], handR: [0.25, 0, 0],
     },
-    gait: { f0: 9, f1: 15, leg: 0.8, knee: 1.2, arm: 0.6, armR: 0.25, lean: 0.3 },
+    gait: { arm: 0.6, bounce: 1.3, armR: 0.25, lean: 0.3 },
     runOver: { armR: [-0.3, 0, -0.25], foreR: [-1.3, 0, 0], foreL: [-0.9, 0, 0] },
   },
   dokkaebi: {
@@ -367,7 +368,7 @@ const GOBLIN = {
       spine: [0.2, 0, 0], head: [-0.15, 0, 0], legL: [-0.3, 0, 0.14], shinL: [0.58, 0, 0], legR: [-0.3, 0, -0.14], shinR: [0.58, 0, 0],
       armL: [-0.1, 0, 0.36], foreL: [-0.45, 0, 0], armR: [-0.5, 0, -0.36], foreR: [-1.9, 0, 0],
     },
-    gait: { f0: 7, f1: 12, leg: 0.7, knee: 1.1, arm: 0.55, armR: 0.12, lean: 0.24 },
+    gait: { arm: 0.55, hip: 1.6, armR: 0.12, lean: 0.24 },
     runOver: { armR: [-0.5, 0, -0.36], foreR: [-1.9, 0, 0], foreL: [-0.8, 0, 0], armL: [0, 0, 0.3] },
   },
 };
@@ -898,7 +899,7 @@ function bipedDefs(opt = {}) {
 const BIPED_LEGS = ['legL', 'shinL', 'footL', 'legR', 'shinR', 'footR', 'hips'];
 const BIPED_DEAD = {
   hips: [-1.45, 0, 0.08], spine: [-0.08, 0.1, 0], head: [-0.25, 0.4, 0],
-  armL: [0.2, 0, 1.2], foreL: [-0.4, 0, 0], armR: [0.3, 0, -1.0], foreR: [-0.7, 0, 0],
+  armL: [0.2, 0, 1.2], foreL: [-0.4, 0, 0], armR: [0.3, 0, -1.0], foreR: [-0.7, 0, 0], handR: [1.9, 0, 0],
   legL: [-0.1, 0, 0.22], shinL: [0.25, 0, 0], legR: [0.05, 0, -0.14], shinR: [0.1, 0, 0],
 };
 
@@ -916,7 +917,7 @@ class BipedMonster extends RigModel {
     this.proto = proto;
     this.dims = body.dims;
     this.I = rig.index;
-    this.gait = { f0: 7, f1: 12, leg: 0.75, knee: 1.2, arm: 0.6, armL: 1, armR: 1, lean: 0.2, look: 1, bounce: 1, ...cfg.gait };
+    this.gait = { stride: 1, width: 1, kick: 1, arm: 0.6, armL: 1, armR: 1, lean: 0.2, hip: 1.2, twist: 1, bounce: 1, idle: 1, look: 1, ...cfg.gait };
     this.stance = makePose(rig, null, cfg.stance || {});
     this.runPose = makePose(rig, null, {
       spine: [this.gait.lean, 0, 0], head: [-this.gait.lean * 0.5, 0, 0],
@@ -926,67 +927,24 @@ class BipedMonster extends RigModel {
     this.legMask = makeMask(rig, BIPED_LEGS);
     this.rollBone = rig.index.hips;
     this.deadPose = makePose(rig, null, { ...BIPED_DEAD, root: [0, -(this.dims.hipY - (cfg.lie ?? 0.2)), -0.25], ...(cfg.deadOver || {}) });
-    this.L1 = this.dims.thigh;
-    this.L2 = this.dims.shin;
-    this.waddle = cfg.waddle || 0;
-    this.stiff = cfg.stiff || 0;                 // 1 이면 몸통이 휘지 않는다(나무·돌)
+    this.waddle = cfg.waddle || 0;               // 뒤뚱거림
+    this.soft = 1 - (cfg.stiff || 0);            // 0 이면 몸통이 휘지 않는다(나무·돌)
+    this.calmW = 0.6;
+    this.S = this.stance;
+    const fl = cfg.foot || 0.12;
+    bipedLegs(this, this.dims, fl, fl * 0.55);
+    this.rest = restFeet(this, this.stance);
     this.eyesI = rig.index.eyes;
     this._blink = 0.5 + Math.random() * 4;
-    this._sway = Math.random() * 6.28;
     for (const dg of body.dangles || []) this.addDangle(dg.name, dg);
   }
 
   locomotion(P, t, m, dt) {
-    const I = this.I, g = this.gait, S = this.stance;
-    P.set(S);
-    // 서 있을 때: 숨쉬기, 무게 중심 옮기기, 두리번거리기
-    const br = Math.sin(t * 1.8 + this._sway), iw = 1 - m, soft = 1 - this.stiff;
-    const sw = Math.sin(t * 0.6 + this._sway);
-    P[I.chest * 3] -= 0.03 * br * iw * soft;
-    P[I.spine * 3] += 0.02 * br * iw * soft;
-    P[I.head * 3] += 0.015 * br * iw;
-    P[I.head * 3 + 1] += 0.18 * Math.sin(t * 0.41 + this.phase) * iw * g.look;
-    P[I.head * 3 + 2] += 0.05 * Math.sin(t * 0.29 + this._sway) * iw * g.look;
-    P[I.hips * 3 + 2] += 0.025 * sw * iw * soft;
-    P[I.spine * 3 + 2] -= 0.035 * sw * iw * soft;
-    P[I.legL * 3 + 2] -= 0.025 * sw * iw * soft;
-    P[I.legR * 3 + 2] -= 0.025 * sw * iw * soft;
-    P[I.armL * 3 + 2] += 0.035 * br * iw;
-    P[I.armR * 3 + 2] -= 0.035 * br * iw;
-    P[I.foreL * 3] -= 0.04 * br * iw;
-    P[I.foreR * 3] -= 0.04 * br * iw;
-    if (m < 0.005) return;
-
-    this.phase += dt * (g.f0 + (g.f1 - g.f0) * m);
-    const ph = this.phase, s = Math.sin(ph), c = Math.cos(ph);
-    const R = this.runPose;
-    const n3 = this.rig.count * 3;
-    for (let i = 0; i < n3; i++) P[i] += (R[i] - P[i]) * m;
-    const A = g.leg * (0.55 + 0.45 * m) * Math.min(1, m * 2.2), K = g.knee * m, Bm = g.arm * m;
-    const kL = Math.max(0, c), kR = Math.max(0, -c);
-    P[I.legL * 3] += -A * s - 0.14 * m;
-    P[I.shinL * 3] += 0.2 * m + K * kL * kL * (0.6 + 0.4 * kL);
-    P[I.legR * 3] += A * s - 0.14 * m;
-    P[I.shinR * 3] += 0.2 * m + K * kR * kR * (0.6 + 0.4 * kR);
-    P[I.armL * 3] += Bm * s * g.armL;
-    P[I.armR * 3] += -Bm * s * g.armR;
-    P[I.foreL * 3] += 0.3 * Bm * s * g.armL;
-    P[I.spine * 3 + 1] += 0.16 * s * m * soft;
-    P[I.hips * 3 + 1] += -0.11 * s * m;
-    P[I.hips * 3 + 2] += (0.04 + this.waddle) * c * m;
-    P[I.spine * 3 + 2] += -(0.04 + this.waddle * 0.6) * c * m * (0.4 + 0.6 * soft);
-    P[I.head * 3 + 1] += -0.06 * s * m;
-    P[I.head * 3 + 2] += 0.03 * c * m;
-    P[this.rig.PY] += (0.045 * Math.cos(ph * 2 + 0.5) - 0.02) * m * g.bounce;
+    P.set(this.stance);
+    bipedGait(this, P, t, m, dt);
   }
 
-  groundOffset(P) {
-    const I = this.I, L1 = this.L1, L2 = this.L2;
-    const a1 = P[I.legL * 3], b1 = P[I.shinL * 3], a2 = P[I.legR * 3], b2 = P[I.shinR * 3];
-    const e1 = L1 * Math.cos(a1) * Math.cos(P[I.legL * 3 + 2]) + L2 * Math.cos(a1 + b1);
-    const e2 = L1 * Math.cos(a2) * Math.cos(P[I.legR * 3 + 2]) + L2 * Math.cos(a2 + b2);
-    return Math.max(e1, e2) - (L1 + L2);
-  }
+  groundOffset(P) { return bipedGround(this, P); }
 
   applyPose(P, groundW) {
     super.applyPose(P, groundW);
@@ -996,11 +954,8 @@ class BipedMonster extends RigModel {
     ch.set(ch.x + sp.x * 0.42, ch.y + sp.y * 0.45, ch.z + sp.z * 0.42);
     sp.set(sp.x * 0.58, sp.y * 0.55, sp.z * 0.58);
     // 발바닥은 되도록 땅과 나란하게
-    const k = 1 - this.deadW;
-    for (const Ln of ['L', 'R']) {
-      const a = P[I['leg' + Ln] * 3] + P[I['shin' + Ln] * 3];
-      b[I['foot' + Ln]].rotation.x += clamp(-a * 0.85, -0.5, 0.75) * k;
-    }
+    const k = 1 - this.deadW, hx = P[I.hips * 3];
+    for (const g of this.legs) b[g.fi / 3].rotation.x = footAngle(P, g, hx) * k;
   }
 
   afterUpdate(dt) { blinkEyes(this, dt); }
@@ -1016,7 +971,7 @@ function bipedProto(def, look) {
     cfg = {
       scale, toon: WOOD, waddle: 0.13, stiff: 1, lie: 0.29,
       stance: { armL: [0.05, 0, 0.3], foreL: [-0.35, 0, 0], armR: [0.05, 0, -0.3], foreR: [-0.35, 0, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
-      gait: { f0: 5.5, f1: 9, leg: 0.5, knee: 0.6, arm: 0.3, lean: 0.06, look: 0.4, bounce: 1.6 },
+      gait: { kick: 0.5, arm: 0.3, lean: 0.06, look: 0.4, bounce: 1.6 },
       runOver: { foreL: [-0.5, 0, 0], foreR: [-0.5, 0, 0] },
       deadOver: { legL: [0.2, 0, 0.2], legR: [0.2, 0, -0.2] },
     };
@@ -1026,7 +981,7 @@ function bipedProto(def, look) {
     cfg = {
       scale, toon: STONE, waddle: 0.04, stiff: 0.8, lie: 0.24,
       stance: { armR: [-0.35, 0, -0.12], foreR: [-1.0, 0, 0], handR: [-0.22, 0, 0], armL: [0.03, 0, 0.1], foreL: [-0.2, 0, 0], legL: [0, 0, 0.05], legR: [0, 0, -0.05] },
-      gait: { f0: 5.5, f1: 9.5, leg: 0.5, knee: 0.75, arm: 0.3, armR: 0, lean: 0.05, look: 0.2 },
+      gait: { kick: 0.6, arm: 0.3, armR: 0, lean: 0.05, look: 0.2 },
       runOver: { armR: [-0.35, 0, -0.12], foreR: [-1.0, 0, 0], handR: [-0.22, 0, 0], foreL: [-0.4, 0, 0] },
     };
     defs = bipedDefs();
@@ -1052,7 +1007,7 @@ const QUAD = {
     body: [[-0.62, 0.04, 0.13, 0.15], [-0.5, 0.01, 0.28, 0.3], [-0.24, 0, 0.33, 0.35], [0.04, 0.02, 0.35, 0.38], [0.28, 0.05, 0.355, 0.41], [0.48, 0.04, 0.31, 0.37], [0.6, 0.02, 0.24, 0.3]],
     neck: [[0.04, 0.44, 0.3, 0.35], [0.01, 0.56, 0.27, 0.31], [-0.01, 0.66, 0.24, 0.26]],
     neckAt: [0.0, 0.55], headAt: [-0.02, 0.1], jawAt: [-0.13, 0.1], eyesAt: [0.075, 0.14], headK: 1,
-    tailAt: [0.14, -0.6], f0: 7, f1: 13, swing: 0.5, knee: 0.9, tailSway: 0.35, tailF: 5,
+    tailAt: [0.14, -0.6], tailSway: 0.35, tailF: 5,
     stance: { neck: [0.1, 0, 0] },
   },
   wolf: {
@@ -1060,7 +1015,7 @@ const QUAD = {
     body: [[-0.54, 0.05, 0.1, 0.11], [-0.44, 0.04, 0.195, 0.2], [-0.25, 0.04, 0.205, 0.2], [-0.05, 0.03, 0.205, 0.205], [0.15, 0, 0.24, 0.265], [0.33, -0.01, 0.25, 0.29], [0.47, 0.02, 0.2, 0.25], [0.55, 0.04, 0.13, 0.17]],
     neck: [[0.03, 0.36, 0.2, 0.23], [0.13, 0.45, 0.18, 0.2], [0.24, 0.54, 0.16, 0.17], [0.32, 0.62, 0.14, 0.145]],
     neckAt: [0.13, 0.45], headAt: [0.21, 0.2], jawAt: [-0.085, 0.08], eyesAt: [0.05, 0.13], headK: 1.28,
-    tailAt: [0.1, -0.52], f0: 7.5, f1: 13, swing: 0.55, knee: 1.0, tailSway: 0.22, tailF: 1.6,
+    tailAt: [0.1, -0.52], tailSway: 0.22, tailF: 1.6,
     stance: { neck: [0.06, 0, 0], legF: [0.1, 0, 0], shinF: [-0.16, 0, 0], legB: [-0.28, 0, 0], shinB: [0.5, 0, 0] },
   },
   fox: {
@@ -1068,7 +1023,7 @@ const QUAD = {
     body: [[-0.46, 0.035, 0.08, 0.09], [-0.38, 0.03, 0.16, 0.165], [-0.2, 0.03, 0.165, 0.165], [-0.02, 0.025, 0.165, 0.17], [0.15, 0, 0.19, 0.21], [0.3, 0, 0.195, 0.225], [0.42, 0.02, 0.16, 0.195], [0.49, 0.035, 0.105, 0.135]],
     neck: [[0.02, 0.3, 0.155, 0.18], [0.1, 0.39, 0.135, 0.155], [0.2, 0.47, 0.115, 0.13], [0.27, 0.535, 0.105, 0.115]],
     neckAt: [0.1, 0.39], headAt: [0.19, 0.16], jawAt: [-0.085, 0.08], eyesAt: [0.05, 0.13], headK: 1.18,
-    tailAt: [0.08, -0.44], f0: 7.5, f1: 13, swing: 0.55, knee: 1.0, tailSway: 0.16, tailF: 1.3,
+    tailAt: [0.08, -0.44], tailSway: 0.16, tailF: 1.3,
     stance: { neck: [0.02, 0, 0], legF: [0.1, 0, 0], shinF: [-0.16, 0, 0], legB: [-0.28, 0, 0], shinB: [0.5, 0, 0] },
   },
   tiger: {
@@ -1076,7 +1031,7 @@ const QUAD = {
     body: [[-0.76, 0.04, 0.14, 0.16], [-0.62, 0.02, 0.265, 0.28], [-0.32, 0.02, 0.275, 0.275], [-0.04, 0.02, 0.27, 0.275], [0.24, 0.01, 0.31, 0.335], [0.5, 0.03, 0.32, 0.36], [0.68, 0.05, 0.26, 0.31], [0.78, 0.07, 0.17, 0.21]],
     neck: [[0.06, 0.52, 0.27, 0.31], [0.14, 0.64, 0.25, 0.27], [0.22, 0.74, 0.23, 0.24], [0.27, 0.82, 0.21, 0.215]],
     neckAt: [0.14, 0.64], headAt: [0.14, 0.22], jawAt: [-0.105, 0.09], eyesAt: [0.06, 0.15], headK: 1.22,
-    tailAt: [0.1, -0.73], f0: 6.5, f1: 11.5, swing: 0.55, knee: 0.95, tailSway: 0.3, tailF: 1.4,
+    tailAt: [0.1, -0.73], tailSway: 0.3, tailF: 1.4,
     stance: { neck: [0.08, 0, 0], legF: [0.08, 0, 0], shinF: [-0.12, 0, 0], legB: [-0.24, 0, 0], shinB: [0.42, 0, 0] },
   },
 };
@@ -1085,6 +1040,7 @@ function quadPalette(kind, look, boss) {
   const eyes = look.eyes;
   if (look.pal) return { eyes, ...look.pal };
   if (kind === 'boar') return { body: '#84552f', back: '#5e3a22', belly: '#6b4428', leg: '#4a2f20', paw: '#2a1c16', muzzle: '#a3704a', snout: '#e0a090', crest: '#3a2318', earIn: '#b07a62', nose: '#5a2e2a', eyes, lid: '#5e3a22' };
+  if (kind === 'wolf' && look.glow) return { body: '#7a2418', back: '#3c1412', belly: '#ff9a48', leg: '#5a1a14', sock: '#34110f', paw: '#2a0e0e', toe: '#ff8a3a', earIn: '#ff8a3a', nose: '#140a0a', eyes, lid: '#2c0f0e', tip: '#ffb04a', tailBase: '#3c1412', glow: look.glow };      // 불개
   if (kind === 'wolf') return { body: '#8b96b0', back: '#59637f', belly: '#f0f3f8', leg: '#8b96b0', sock: '#aab3c8', paw: '#c9d0de', toe: '#e9edf4', earIn: '#e3aab4', nose: '#1f1c26', eyes, lid: '#454d66', tip: '#f0f3f8', tailBase: '#59637f' };
   if (kind === 'fox') {
     if (boss) return { body: '#f7f4ee', back: '#e6e1ec', belly: '#ffffff', leg: '#f7f4ee', sock: null, paw: '#f7f4ee', earIn: '#f0a0b0', earTip: '#e0445e', nose: '#3a2630', eyes, lid: '#e0445e', mark: '#e0445e', tip: '#cfeaff', glow: look.glow };
@@ -1480,7 +1436,7 @@ function buildQuad(def, look) {
     const end = curve.getPoint(1), tan = curve.getTangent(1);
     const lastB = 'tail' + c + nSeg, jw = rig.world[rig.index[lastB]];
     const loc = (v, k = 0) => [v.x + tan.x * k - jw.x, v.y + tan.y * k - jw.y, v.z + tan.z * k - jw.z];
-    if (kind === 'fox' && P.glow) {
+    if ((kind === 'fox' || kind === 'wolf') && P.glow) {
       // 꼬리 끝 여우불
       tuft(G, loc(end, -0.02), loc(end, boss ? 0.2 : 0.15), boss ? 0.045 : 0.04, boss ? 0.04 : 0.036, P.glow, { bone: lastB, ref: [1, 0, 0], tip: '#ffffff', bend: [0, 0.02, 0], seg: 6 });
     } else if (kind === 'tiger' && P.glowStripes) {
@@ -1512,7 +1468,7 @@ function buildQuad(def, look) {
   return {
     kind, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
     bound: new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), rad),
-    q: { ...s, H, chains, tailBones: chains.map((c) => I['tail' + c + '1']) },
+    q: { kick: 1, ...s, H, chains, tailBones: chains.map((c) => I['tail' + c + '1']) },
     legMask: makeMask(rig, LEGS.flatMap(([n]) => ['leg' + n, 'shin' + n, 'paw' + n])),
     defs: quadDefs(kind, chains), compiled: new Map(), kinds: (def.attacks || []).map(attackKind), shake: [I.head, I.chest],
     create() { return new QuadModel(this); },
@@ -1599,80 +1555,28 @@ class QuadModel extends RigModel {
     this.deadPose = proto.deadPose;
     this.legMask = proto.legMask;
     const I = this.I;
-    this.legI = [I.legFL, I.legFR, I.legBL, I.legBR];
-    this.shinI = [I.shinFL, I.shinFR, I.shinBL, I.shinBR];
-    this.pawI = [I.pawFL, I.pawFR, I.pawBL, I.pawBR];
+    const q = this.q, L2 = q.legD - q.pawH;
+    this.legs = [['FL', 1, q.zF], ['FR', -1, q.zF], ['BL', 1, q.zB], ['BR', -1, q.zB]].map(([n, sx, z]) => makeLeg(I, ['leg' + n, 'shin' + n, 'paw' + n], sx, [sx * q.sw, -0.04, z], q.legU, L2, q.pawH, q.paw[2] * 0.5, q.paw[2] * 0.35));
+    this.legK = (q.legU + L2) / 0.6;
+    this.hipY = q.H;
+    this.rest = quadRest(this, this.stance);
     this.eyesI = I.eyes;
-    this.seed = Math.random() * 6.28;
     this._blink = 0.5 + Math.random() * 4;
     for (const d of proto.dangles) this.addDangle(d.name, d);
   }
 
   locomotion(P, t, m, dt) {
-    const I = this.I, q = this.q;
     P.set(this.stance);
-    const iw = 1 - m;
-    const br = Math.sin(t * 1.9 + this.seed);
-    P[I.chest * 3] += 0.02 * br * iw;
-    P[I.neck * 3] += 0.035 * br * iw;
-    P[I.head * 3] += -0.02 * br * iw;
-    P[I.head * 3 + 1] += 0.22 * Math.sin(t * 0.47 + this.seed * 2) * iw;
-    P[I.neck * 3 + 1] += 0.1 * Math.sin(t * 0.47 + this.seed * 2) * iw;
-    P[I.head * 3 + 2] += 0.07 * Math.sin(t * 0.31 + this.seed) * iw;
-    const tb = q.tailBones;
-    for (let c = 0; c < tb.length; c++) {
-      const a = t * q.tailF + c * 1.7 + this.seed;
-      P[tb[c] * 3 + 1] += q.tailSway * Math.sin(a) * (1 + 0.5 * m);
-      P[tb[c] * 3] += 0.07 * Math.sin(a - 0.9) - 0.2 * m;
-    }
-    if (m < 0.005) return;
-
-    const g = smooth((m - 0.55) / 0.4);            // 0 속보 → 1 질주
-    this.phase += dt * (q.f0 + (q.f1 - q.f0) * m);
-    const ph = this.phase;
-    const A = (q.swing + 0.28 * g) * m, K = q.knee * m;
-    const off = [0, PI + (0.7 - PI) * g, PI, (PI + 0.7) * g];
-    for (let k = 0; k < 4; k++) {
-      const a = ph + off[k];
-      P[this.legI[k] * 3] += -A * Math.sin(a) - 0.06 * m;
-      P[this.shinI[k] * 3] += 0.12 * m + K * Math.max(0, Math.cos(a));
-    }
-    const rock = Math.sin(ph + 0.9);
-    P[I.body * 3] += 0.09 * rock * g * m;
-    P[I.chest * 3] += -0.15 * rock * g * m;
-    P[I.neck * 3] += (0.1 + 0.08 * g) * m + 0.08 * rock * g * m;
-    P[I.head * 3] += -0.06 * m;
-    const sway = Math.sin(ph) * (1 - g) * m;
-    P[I.body * 3 + 1] += 0.05 * sway;
-    P[I.chest * 3 + 1] += -0.09 * sway;
-    P[I.body * 3 + 2] += 0.03 * Math.cos(ph) * (1 - g) * m;
-    P[this.rig.PY] += (0.02 + 0.07 * g) * Math.abs(Math.sin(ph + 0.4)) * m;
+    quadGait(this, P, t, m, dt);
   }
 
-  // 네 발 중 가장 낮은 발이 땅에 닿도록(몸통·가슴의 앞뒤 기울기와 다리 굽힘만 고려한 2D 계산)
-  groundOffset(P) {
-    const I = this.I, s = this.q;
-    const ab = P[I.body * 3], ac = ab + P[I.chest * 3];
-    let min = Infinity;
-    for (let k = 0; k < 4; k++) {
-      const a = k < 2 ? ac : ab, z = k < 2 ? s.zF : s.zB;
-      const li = this.legI[k], si = this.shinI[k];
-      const al = a + P[li * 3], ak = al + P[si * 3];
-      const y = s.H - 0.04 * Math.cos(a) - z * Math.sin(a) - s.legU * Math.cos(al) * Math.cos(P[li * 3 + 2]) - s.legD * Math.cos(ak);
-      if (y < min) min = y;
-    }
-    return -min;
-  }
+  groundOffset(P) { return quadGround(this, P); }
 
   applyPose(P, groundW) {
     super.applyPose(P, groundW);
     // 발바닥은 되도록 땅과 나란하게
-    const I = this.I, b = this.bones, k = 1 - this.deadW;
-    const ab = P[I.body * 3], ac = ab + P[I.chest * 3];
-    for (let n = 0; n < 4; n++) {
-      const a = (n < 2 ? ac : ab) + P[this.legI[n] * 3] + P[this.shinI[n] * 3];
-      b[this.pawI[n]].rotation.x += clamp(-a * 0.9, -0.7, 1.0) * k;
-    }
+    const I = this.I, b = this.bones, k = 1 - this.deadW, ab = P[I.body * 3], ac = ab + P[I.chest * 3];
+    this.legs.forEach((g, n) => { b[g.fi / 3].rotation.x = footAngle(P, g, n < 2 ? ac : ab) * k; });
   }
 
   afterUpdate(dt) { blinkEyes(this, dt); }
@@ -1684,7 +1588,8 @@ class QuadModel extends RigModel {
 // ================================================================== 이무기(뱀)
 function buildSerpent(def, look) {
   const glow = look.glow || look.eyes;
-  const body = '#2c9a84', dark = '#1c5c66', lite = '#66d2aa', belly = '#f0f5c0', belly2 = '#cfe09a', fin = '#8fe6c6', mouth = '#8a2f3a';
+  const [body, dark, lite, belly, belly2, fin] = look.horns === 2 ? ['#97301f', '#4c1616', '#e0692c', '#f6cd80', '#dc9c4c', '#ffa04c'] : ['#2c9a84', '#1c5c66', '#66d2aa', '#f0f5c0', '#cfe09a', '#8fe6c6'];
+  const mouth = '#8a2f3a';
   // 관절 위치(모델 좌표)
   const NJ = [[0, 0.2, 0.35], [0, 0.6, 0.6], [0, 1.0, 0.5], [0, 1.32, 0.62]];           // n1, n2, n3, head
   const TJ = [[0, 0.2, -0.2], [0.2, 0.2, -0.62], [-0.2, 0.18, -1.05], [0.17, 0.15, -1.5], [-0.1, 0.11, -1.92], [0.02, 0.06, -2.35]]; // t1..t5, 끝
@@ -1776,7 +1681,7 @@ function buildSerpent(def, look) {
     horn(G, [[0, 0, 0], [sx * 0.09, -0.01, -0.03], [sx * 0.14, -0.05, -0.1]], 0.017, glow, { bone: 'wh' + Ln + '1', seg: 4, n: 2, taper: 0.3 });
     horn(G, [[0, 0, 0], [sx * 0.08, -0.03, -0.1], [sx * 0.13, -0.09, -0.22]], 0.012, glow, { bone: 'wh' + Ln + '2', seg: 4, n: 3, taper: 0.85 });
   }
-  if (look.horns) horn(B, [kv([0, 0.15, -0.03]), kv([0, 0.36, -0.08]), kv([0, 0.42, -0.34])], 0.045 * K, IVORY, { bone: 'head', n: 5, seg: 6, colAt: (t) => (t > 0.62 ? '#d8b25a' : IVORY) });
+  for (const hx of look.horns === 2 ? [0.085, -0.085] : look.horns ? [0] : []) horn(B, [kv([hx, 0.15, -0.03]), kv([hx * 1.7, 0.36, -0.08]), kv([hx * 2.1, 0.42, -0.34])], 0.045 * K, IVORY, { bone: 'head', n: 5, seg: 6, colAt: (t) => (t > 0.62 ? '#d8b25a' : IVORY) });
   // 이마 구슬
   B.orb(0.052 * K, dark, { bone: 'head', pos: kv([0, 0.165, 0.13]), scale: [1, 0.6, 1] }, 8, 4);
   G.orb(0.04 * K, glow, { bone: 'head', pos: kv([0, 0.178, 0.13]) }, 8, 5);
@@ -1837,6 +1742,7 @@ class SerpentModel extends RigModel {
     this.stance = proto.stance;
     this.deadPose = proto.deadPose;
     const I = this.I;
+    this.phase = Math.random() * 6.28;
     this.tailI = [I.t1, I.t2, I.t3, I.t4, I.t5];
     this.eyesI = I.eyes;
     this._blink = 0.5 + Math.random() * 4;
@@ -1846,7 +1752,7 @@ class SerpentModel extends RigModel {
   locomotion(P, t, m, dt) {
     const I = this.I;
     P.set(this.stance);
-    this.phase += dt * (1.7 + 6.5 * m);
+    this.phase += dt * 1.7 * (1 - m) + this.dist * 2.6;      // 나아간 만큼 물결친다
     const ph = this.phase;
     const A = 0.2 + 0.22 * m;
     for (let i = 0; i < 5; i++) P[this.tailI[i] * 3 + 1] += A * (0.7 + 0.14 * i) * Math.sin(ph - i * 1.05);
@@ -1896,5 +1802,6 @@ export function createMonster(monsterId) {
   }
   const m = p.create();
   m.monsterId = def.id;
+  m.refSpeed = def.speed;
   return m;
 }

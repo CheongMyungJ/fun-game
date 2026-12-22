@@ -35,6 +35,7 @@ export class PlayerController {
     this.attackHeld = false;
     this.target = null; this.spent = null;
     this.moveYaw = 0; this.inputMoving = false;
+    this.vx = 0; this.vz = 0;  // 지금 달리는 속도(순간에 붙었다 떨어지지 않게 부드럽게 바뀐다)
     this.gather = null;        // { id, t, dur }
     this.fishing = null;       // { state:'wait'|'bite', until }
     this.interactTarget = null;
@@ -63,7 +64,7 @@ export class PlayerController {
     if (!ent || !me) return;
     this.t += dt;
     if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
-    if (me.dead) { ent.model.setMove(0); return; }
+    if (me.dead) { ent.model.setMove(0); this.vx = this.vz = 0; return; }
 
     const mv = this.game.input.getMove(mv2);
     if (this.stunned()) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
@@ -102,7 +103,11 @@ export class PlayerController {
       d.t += dt;
       const v = DODGE.dist / DODGE.dur;
       this.moveBy(Math.sin(d.r) * v * step, Math.cos(d.r) * v * step);
-      if (d.t >= DODGE.dur) { this.dodge = null; if (this.buffer) { const b = this.buffer; this.buffer = null; this.exec(b); } }
+      if (d.t >= DODGE.dur) {
+        this.dodge = null;
+        if (moving) { this.vx = Math.sin(this.moveYaw) * RUN_SPEED * 0.8; this.vz = Math.cos(this.moveYaw) * RUN_SPEED * 0.8; }     // 구른 힘으로 그대로 달려 나간다
+        if (this.buffer) { const b = this.buffer; this.buffer = null; this.exec(b); }
+      }
     } else if (this.action) {
       const a = this.action, t0 = a.t;
       a.t += dt;
@@ -123,13 +128,19 @@ export class PlayerController {
     }
 
     if (!this.dodge && !this.action) {
-      if (moving && !this.gather && !this.fishing) {
+      const run = moving && !this.gather && !this.fishing;
+      let tx = 0, tz = 0;
+      if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
         const sp = RUN_SPEED * mag * wade;
-        ent.r += angleDiff(this.moveYaw, ent.r) * Math.min(1, dt * 16);
-        this.moveBy(Math.sin(this.moveYaw) * sp * dt, Math.cos(this.moveYaw) * sp * dt);
-        speed = mag * wade;
+        tx = Math.sin(this.moveYaw) * sp; tz = Math.cos(this.moveYaw) * sp;
+        ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * 13));
       }
+      const k = 1 - Math.exp(-dt * (run ? 15 : 24));
+      this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
+      let v = Math.hypot(this.vx, this.vz);
+      if (!run && (v < 0.5 || this.gather || this.fishing || this.stunned())) v = this.vx = this.vz = 0;
+      if (v > 0) { this.moveBy(this.vx * dt, this.vz * dt); speed = Math.min(1, v / RUN_SPEED); }
       if (cmd && cmd.skill) this.trySkill(cmd.skill);
       else if (this.attackHeld || (cmd && cmd.attack)) this.tryBasic();
     } else if (this.action && !this.buffer) {
@@ -137,6 +148,7 @@ export class PlayerController {
       else if (this.attackHeld || (cmd && cmd.attack)) this.buffer = { type: 'basic' };
     }
 
+    if (this.dodge || this.action) this.vx = this.vz = 0;
     ent.model.setMove(speed);
     ent.tx = ent.x; ent.tz = ent.z; ent.tr = ent.r;
     me.x = ent.x; me.z = ent.z; me.r = ent.r;
@@ -190,7 +202,7 @@ export class PlayerController {
     const ent = this.ent, far = Math.hypot(x - ent.x, z - ent.z) > 8;
     ent.x = ent.tx = x; ent.z = ent.tz = z;
     if (r !== undefined) ent.r = ent.tr = r;
-    this.action = null; this.dodge = null; this.buffer = null;
+    this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0;
     this.lastSent = { x, z, r: ent.r, m: 0 };
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
   }
@@ -347,7 +359,7 @@ export class PlayerController {
       this.game.input.reset();
       this.attackHeld = false;
       ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
-      openPanel('npc', it.ent.npc.id);
+      openPanel('npc', it.ent.npc.id); this.game.ents.greet(it.ent.npc.id);
       this.game.sfx.play('ui');
     } else if (it.type === 'node') {
       if (this.busy() || this.dodge) return;
@@ -475,7 +487,7 @@ export class PlayerController {
     if (this.gather) this.endGather();
     if (this.fishing) this.endFishing();
     if (state.auto) this.setAuto(false);
-    this.ent?.model.setMove(0);
+    this.ent?.model.setMove(0); this.vx = this.vz = 0;
   }
 
   // ---------------------------------------------------------- 자동사냥

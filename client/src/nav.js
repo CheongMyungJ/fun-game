@@ -244,7 +244,7 @@ export class Navigator {
     const g = this.goal, p = this.game.player;
     if (g.type === 'gather') { this._gather(); return; }
     this.stop();
-    if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); }
+    if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); this.game.ents.greet(g.npc); }
     else if (g.type === 'hunt') {
       if (g.boss) events.emit('sys', { text: `${josa(g.label, '이')} 나타나는 곳입니다. 준비하고 다가가세요.`, kind: 'info' });
       else p.setAuto(true);

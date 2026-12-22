@@ -7,7 +7,7 @@
 //   dur=초            동작 길이(기본 0.7)      freeze=0..1  동작의 해당 지점에서 멈춤(스크린샷용)
 //   move=0..1         걷기/달리기 정도          t=초        freeze 없이 고정 시각까지 진행 후 멈춤
 //   tier=1..5         무기 단계                 dead=1  stealth=1  flash=1
-//   cam=거리,요(도),피치(도)   look=x,y,z      labels=0   shadows=0   night=1
+//   cam=거리,요(도),피치(도)   look=x,y,z      labels=0   shadows=0   night=1   turn=도(바라보는 쪽)   alert=1(싸움 자세)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -22,6 +22,7 @@ const FREEZE = Q.has('freeze') ? num('freeze', 0.4) : null;
 const FIXT = Q.has('t') ? num('t', 0) : null;
 const MOVE = num('move', 0);
 const TIER = num('tier', 1);
+const TURN = (num('turn', 0) * Math.PI) / 180;      // 모델이 바라보는 쪽(도). 90 이면 옆모습
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -69,6 +70,7 @@ function meshStats(root) {
 
 function addItem(section, id, obj, x, z, h, model) {
   obj.position.set(x, 0, z);
+  obj.rotation.set(0, TURN, 0);
   scene.add(obj);
   if (Q.get('axis') === '1') {
     const ar = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(x, 0.03, z), 1.6, 0xff2222, 0.3, 0.2);
@@ -276,9 +278,12 @@ async function buildStrip() {
       const u = Number(key.split('@')[1]);
       const m = isMon ? M.createMonster(id) : C.NPC_LOOKS.includes(id) ? C.createCharacter({ npcLook: id }) : C.createCharacter({ classId: id, weaponTier: TIER });
       m.setMove(MOVE);
+      if (Q.get('alert') === '1') m.alertT = 99;
       for (let t = 0; t < 0.4; t += step) m.update(step);
       const opts = { attack: atk != null ? Number(atk) : num('attack', 0), loop: Q.get('loop') === '1' };
-      if (an === 'run') { m.setMove(1); for (let t = 0; t < 0.5 + u * 0.42; t += step) m.update(step); }
+      // walk/jog/run@위상: 충분히 걸린 뒤 걸음 위상이 u 가 되는 순간에서 멈춘다 (walk:빠르기 로 속력을 줄 수 있다)
+      const pace = { walk: 1.4, jog: 3.2, run: m.refSpeed }[an];
+      if (pace) { m.setMove((atk != null ? Number(atk) : pace) / m.refSpeed); for (let t = 0; t < 1.2; t += step) m.update(step); const goal = u % 1; for (let i = 0, p = m.cyc; i < 2000 && !(p <= goal && m.cyc >= goal && m.cyc - p < 0.5); i++) { p = m.cyc; m.update(step); } }
       else if (an === 'dead') { m.setDead(true); for (let t = 0; t < u * 0.8; t += step) m.update(step); }
       else if (an === 'strike') {
         m.play('windup', 0.5, opts); for (let t = 0; t < 0.6; t += step) m.update(step);
@@ -296,6 +301,7 @@ placeCamera();
 for (const it of items) {
   if (!it.model) continue;
   it.model.setMove(MOVE);
+  if (Q.get('alert') === '1') it.model.alertT = 99;
   if (Q.get('dead') === '1') it.model.setDead(true);
   if (Q.get('stealth') === '1') it.model.setStealth(true);
 }

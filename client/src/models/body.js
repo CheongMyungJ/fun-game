@@ -8,7 +8,8 @@
 //   손에 든 무기의 긴 축은 손 본의 +Z (팔을 늘어뜨리면 앞, 팔을 앞으로 뻗으면 위).
 //   'spine' 에 준 회전은 허리(spine)와 가슴(chest)에 나뉘어 들어가 등이 부드럽게 휜다.
 import * as THREE from 'three';
-import { Builder, makeRig, RigModel, makeMask, makePose, shade, mix } from './util.js';
+import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade, mix } from './util.js';
+import { bipedLegs, restFeet, bipedGait, bipedGround, footAngle, plantFeet } from './gait.js';
 import { faceTextures, faceUV, hairUV, clothUV, SKIN_UV } from './face.js';
 
 const PI = Math.PI;
@@ -20,13 +21,13 @@ const sup = (n) => (a) => Math.pow(Math.pow(Math.abs(Math.cos(a)), n) + Math.pow
 
 export function bodyDims(p = {}) {
   const d = {
-    thigh: 0.445, shin: 0.475, ankle: 0.075, hipW: 0.078, legDrop: 0.04, spineY: 0.11, chestY: 0.165, shoulderY: 0.134, shoulderW: 0.156,
+    thigh: 0.445, shin: 0.475, ankle: 0.075, hipW: 0.078, legDrop: 0.04, spineY: 0.11, chestY: 0.165, shoulderY: 0.134, shoulderW: 0.164,
     neckY: 0.204, upperArm: 0.255, foreArm: 0.225, headR: 0.143, headY: 0.139, ...p,
   };
   d.hipY = d.thigh + d.shin + d.legDrop;
   return d;
 }
-const FEM_DIMS = { thigh: 0.43, shin: 0.455, hipW: 0.074, spineY: 0.1, chestY: 0.155, shoulderY: 0.126, shoulderW: 0.133, neckY: 0.194, upperArm: 0.24, foreArm: 0.213, headR: 0.142, headY: 0.138 };
+const FEM_DIMS = { thigh: 0.43, shin: 0.455, hipW: 0.074, spineY: 0.1, chestY: 0.155, shoulderY: 0.126, shoulderW: 0.138, neckY: 0.194, upperArm: 0.24, foreArm: 0.213, headR: 0.142, headY: 0.138 };
 
 export function bodyRigDef(d, extra = []) {
   return [
@@ -82,6 +83,32 @@ function headPt(R, az, el, k = 1) {
   const ce = Math.cos(el);
   headShape(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce, _h);
   return [_h[0] * R * k, _h[1] * R * k, _h[2] * R * k];
+}
+
+// ------------------------------------------------------------------ 손
+// 손등·손바닥 한 덩이에 손가락 넷과 엄지를 붙인다. 팔을 늘어뜨리면 엄지가 앞(+Z), 손바닥이 몸 쪽을 본다.
+//   grip: 손 본의 +Z 로 뻗은 자루(y = -0.045)를 감아쥔 손,  open: 힘을 빼고 살짝 오므린 손
+function addHand(B, bone, sx, col, kind, lk) {
+  const k = 0.55 + 0.5 * lk, grip = kind === 'grip', dark = shade(col, -0.035);
+  const P = (x, y, z) => [sx * x * k, y * k, z * k];
+  const o = grip ? 0.013 : 0;
+  B.sweep([
+    { p: P(0, 0.016, 0), rx: 0.021 * k, rz: 0.026 * k, col },
+    { p: P(o * 0.5, -0.012, 0.001), rx: 0.02 * k, rz: 0.03 * k },
+    { p: P(o, -0.036, 0.002), rx: 0.0185 * k, rz: 0.038 * k },
+    { p: P(o * 1.25, -0.062, 0.001), rx: 0.016 * k, rz: 0.0385 * k },
+    { p: P(o * 1.1, -0.074, 0), rx: 0.0125 * k, rz: 0.035 * k },
+  ], { seg: 10, bone, capEnd: 'round', capLen: 0.006 });
+  const LEN = [0.92, 1, 0.94, 0.76];
+  for (let i = 0; i < 4; i++) {
+    const z = 0.0285 - i * 0.0188, r = (i === 3 ? 0.0092 : 0.0104) * k, l = LEN[i];
+    const pts = grip
+      ? [[0.014, -0.066, z], [0.007, -0.083, z], [-0.013, -0.087, z], [-0.0275, -0.071, z], [-0.026, -0.051, z]]
+      : [[0, -0.066, z], [-0.001, -0.066 - 0.026 * l, z * 1.04], [-0.008, -0.066 - 0.048 * l, z * 1.03], [-0.021, -0.066 - 0.064 * l, z]];
+    B.sweep(pts.map((q, j) => ({ p: P(...q), rx: r * (1 - 0.07 * j), rz: r * (1 - 0.07 * j), col: i % 2 ? dark : col })), { seg: 6, bone, ref: [0, 0, 1], capEnd: 'round', capLen: r * 0.8 });
+  }
+  const th = grip ? [[0.006, -0.014, 0.022], [-0.006, -0.026, 0.04], [-0.024, -0.041, 0.04], [-0.034, -0.057, 0.028]] : [[0, -0.012, 0.02], [-0.005, -0.032, 0.041], [-0.01, -0.054, 0.05], [-0.015, -0.073, 0.05]];
+  B.sweep(th.map((q, j) => ({ p: P(...q), rx: (0.0135 - j * 0.0012) * k, rz: (0.0135 - j * 0.0012) * k, col })), { seg: 6, bone, ref: [1, 0, 0], capEnd: 'round', capLen: 0.009 * k });
 }
 
 function weldNormals(g) {
@@ -475,13 +502,13 @@ export function buildBody(spec) {
     [yH + 0.02, hipR, 0.092 + bz * 0.6, , 0, bz * 0.3],
     [yW - 0.035, lerp(hipR, waistR, 0.8), 0.08 + bz, , 0, bz * 0.6],
     [yW - 0.035, lerp(hipR, waistR, 0.8), 0.08 + bz, top2, 0, bz * 0.6],
-    [yW, waistR, 0.076 + bz * 1.2, , 0, bz * 0.7],
-    [yW + 0.08, lerp(waistR, chestR, 0.42), 0.082 + bz, , 0, bz * 0.5],
-    [yC, lerp(waistR, chestR, 0.82), 0.09 + bust, top, 0, bust * 0.6],
-    [yC + 0.085, chestR, 0.094 + bust * 1.4, , 0, bust],
-    [ySh - 0.006, chestR + 0.007, 0.08],
-    [ySh + 0.034, chestR * 0.72, 0.066],
-    [yN - 0.004, 0.056, 0.052],
+    [yW, waistR, 0.074 + bz * 1.2, , 0, bz * 0.7 + 0.004],
+    [yW + 0.08, lerp(waistR, chestR, 0.46), 0.081 + bz, , 0, bz * 0.5 + 0.004],
+    [yC, lerp(waistR, chestR, 0.88), 0.09 + bust, top, 0, bust * 0.6 + 0.002],
+    [yC + 0.085, chestR + 0.004, 0.096 + bust * 1.2, , 0, bust],
+    [ySh - 0.012, chestR + 0.002, 0.083, , 0, -0.004],
+    [ySh + 0.027, chestR * 0.78, 0.07, , 0, -0.008],
+    [yN - 0.004, 0.056, 0.053, , 0, -0.003],
     [yN - 0.004, 0.047, 0.046, skin],
     [yN + 0.045, 0.041, 0.043],
     [yN + 0.09, 0.038, 0.04, skinD],
@@ -518,7 +545,9 @@ export function buildBody(spec) {
   const lk = K.limb;
   const hidden = !!s.skirt && (s.skirtLen ?? 0.9) > 0.6;      // 긴 치마 속 다리는 단순하게
   for (const [Ln, sx] of SIDES) {
-    const lw = chainW(['shin' + Ln, 'leg' + Ln], [yKnee], [0.06]);
+    const lw0 = chainW(['shin' + Ln, 'leg' + Ln], [yKnee], [0.07]);
+    // 허벅지 맨 위는 골반을 조금 따라가 크게 굽혀도 옷 밖으로 삐져나오지 않는다
+    const lw = (y) => { const h = 0.6 * clamp((y - yH + 0.17) / 0.15, 0, 1); return h > 0 ? { ['leg' + Ln]: 1 - h, hips: h } : lw0(y); };
     const x = sx * d.hipW;
     const pc = s.pants, wrap = s.legWrap, boot = s.boots, hi = s.bootTop ? yA + s.bootTop : 0;
     let pts;
@@ -526,17 +555,17 @@ export function buildBody(spec) {
       // 통 넓은 바지를 정강이에서 행전/장화로 조였다
       const wc = hi ? boot : wrap, y1 = hi ? Math.max(hi, yA + 0.2) : yA + 0.3;
       pts = [
-        [yH - 0.02, 0.076 * lk, 0.08 * lk, pc], [yH - 0.16, 0.079 * lk, 0.083 * lk], [yKnee + 0.06, 0.072 * lk, 0.075 * lk], [yKnee, 0.068 * lk, 0.071 * lk],
-        [yKnee - 0.06, 0.068 * lk, 0.071 * lk], [y1 + 0.03, 0.066 * lk, 0.069 * lk], [y1, 0.054 * lk, 0.057 * lk], [y1, 0.048 * lk, 0.053 * lk, wc],
-        [y1 - 0.09, 0.047 * lk, 0.053 * lk], [yA + 0.07, 0.039 * lk, 0.043 * lk], [yA + 0.01, 0.036 * lk, 0.041 * lk, boot],
+        [yH - 0.02, 0.077 * lk, 0.082 * lk, pc], [yH - 0.14, 0.081 * lk, 0.087 * lk, , 0, 0.003], [yKnee + 0.12, 0.071 * lk, 0.076 * lk, , 0, 0.004], [yKnee + 0.045, 0.065 * lk, 0.07 * lk, , 0, 0.005], [yKnee, 0.063 * lk, 0.068 * lk, , 0, 0.005],
+        [yKnee - 0.045, 0.064 * lk, 0.069 * lk], [y1 + 0.03, 0.065 * lk, 0.07 * lk, , 0, -0.005], [y1, 0.053 * lk, 0.058 * lk, , 0, -0.007], [y1, 0.049 * lk, 0.055 * lk, wc, 0, -0.008],
+        [y1 - 0.07, 0.049 * lk, 0.056 * lk, , 0, -0.009], [y1 - 0.15, 0.043 * lk, 0.048 * lk, , 0, -0.006], [yA + 0.06, 0.036 * lk, 0.041 * lk, , 0, -0.003], [yA + 0.01, 0.035 * lk, 0.042 * lk, boot],
       ];
     } else if (hidden) {
       pts = [[yH - 0.02, 0.07, 0.072, s.under || '#f4f0e6'], [yKnee, 0.058, 0.06], [yA + 0.07, 0.04, 0.042], [yA + 0.01, 0.036, 0.04, boot]];
     } else {
       // 바지(대님으로 발목을 묶음)
       pts = [
-        [yH - 0.02, 0.076 * lk, 0.08 * lk, pc], [yH - 0.16, 0.08 * lk, 0.084 * lk], [yKnee + 0.06, 0.074 * lk, 0.077 * lk], [yKnee, 0.07 * lk, 0.073 * lk],
-        [yKnee - 0.06, 0.07 * lk, 0.073 * lk], [yA + 0.2, 0.067 * lk, 0.07 * lk], [yA + 0.1, 0.06 * lk, 0.062 * lk], [yA + 0.065, 0.044, 0.047],
+        [yH - 0.02, 0.077 * lk, 0.082 * lk, pc], [yH - 0.16, 0.081 * lk, 0.086 * lk], [yKnee + 0.06, 0.073 * lk, 0.077 * lk, , 0, 0.003], [yKnee, 0.068 * lk, 0.073 * lk, , 0, 0.004],
+        [yKnee - 0.05, 0.069 * lk, 0.074 * lk], [yA + 0.2, 0.067 * lk, 0.07 * lk], [yA + 0.1, 0.06 * lk, 0.062 * lk], [yA + 0.065, 0.044, 0.047],
         [yA + 0.065, 0.045, 0.048, s.ankleTie || shade(pc, -0.12)], [yA + 0.045, 0.043, 0.046], [yA + 0.04, 0.038, 0.042, boot], [yA + 0.01, 0.036, 0.042],
       ];
     }
@@ -556,7 +585,7 @@ export function buildBody(spec) {
   // ---- 자락(도포·쾌자) 또는 치마
   const skirtSkin = (topY, len, follow) => (p) => {
     const t = clamp((topY - p.y) / len, 0, 1);
-    const k = follow * smooth(t * 1.15);
+    const k = follow * smooth(t * 1.15) * (p.z < 0 && len < 0.5 ? 0.8 : 1);
     if (k < 0.01) return { hips: 1 };
     const sL = clamp(0.5 + p.x / 0.15, 0, 1);
     return { hips: 1 - k, legL: k * sL, legR: k * (1 - sL) };
@@ -597,7 +626,7 @@ export function buildBody(spec) {
     }
     rings.reverse();
     const m = rings.length;
-    const sk = skirtSkin(topY, len, len > 0.5 ? 0.66 : 0.5);
+    const sk = skirtSkin(topY, len, len > 0.5 ? 0.72 : 0.78);
     const coat = B.sweep(rings, { seg: 32, skin: sk, shape: (a, i) => 1 + (len > 0.5 ? 0.045 : 0.032) * Math.sin(a * 9 + 0.5 + 0.5 * Math.sin(a * 2)) * clamp((m - 1 - i) / 3, 0, 1), uv: clothUV, uvFlip: true });
     // 앞섶: 허리에서 아랫단까지 내려오는 여밈 선
     if (s.trim) B.band(coat, [[78 * D2R, m - 1], [74 * D2R, m * 0.5], [70 * D2R, 0]], 0.02, s.hem || s.trim, { lift: 0.006, sub: 6, skin: (v) => sk(v) });
@@ -630,27 +659,30 @@ export function buildBody(spec) {
   const yEl = ySh - d.upperArm, yWr = yEl - d.foreArm;
   const armW = s.armW ?? 1;
   for (const [Ln, sx] of SIDES) {
-    const aw0 = chainW(['fore' + Ln, 'arm' + Ln], [yEl], [0.05]);
-    const aw = (y) => (y > ySh - 0.012 ? { chest: 0.4, ['arm' + Ln]: 0.6 } : aw0(y));      // 어깨 끝은 몸통을 반쯤 따라가 매끈하게 이어진다
+    const aw0 = chainW(['fore' + Ln, 'arm' + Ln], [yEl], [0.055]);
+    // 어깨 끝은 몸통을 따라가다가 아래로 갈수록 팔만 따라가 매끈하게 이어진다
+    const aw = (y) => { const c = 0.62 * smooth((y - ySh + 0.06) / 0.07); return c > 0.01 ? { chest: c, ['arm' + Ln]: 1 - c } : aw0(y); };
     const x = sx * d.shoulderW;
     const kind = (typeof s.sleeve === 'object' ? s.sleeve[Ln] : s.sleeve) || 'narrow';
     const k = lk * armW;
+    // 둥근 어깨(세모근): 몸통 쪽에서 시작해 바깥으로 부풀었다가 팔로 흘러내린다
+    const cap = (r, c) => [[ySh + 0.012, r * 0.62, r * 0.78, c, -sx * 0.034], [ySh - 0.006, r * 0.9, r * 0.98, , -sx * 0.017], [ySh - 0.034, r * 1.04, r * 1.08, , -sx * 0.005], [ySh - 0.072, r * 1.04, r * 1.07]];
     let pts;
     if (kind === 'bare') {
-      pts = [[ySh - 0.002, 0.036 * k, 0.042 * k, top], [ySh - 0.034, 0.047 * k, 0.05 * k], [ySh - 0.06, 0.048 * k, 0.05 * k], [ySh - 0.06, 0.043 * k, 0.045 * k, skin],
-        [yEl + 0.05, 0.04 * k, 0.042 * k], [yEl, 0.036 * k, 0.038 * k], [yEl - 0.06, 0.038 * k, 0.039 * k], [yWr + 0.075, 0.031 * k, 0.031 * k], [yWr + 0.075, 0.033 * k, 0.033 * k, s.bracer || skin], [yWr + 0.01, 0.03 * k, 0.028 * k]];
+      pts = [...cap(0.047 * k, top), [ySh - 0.072, 0.045 * k, 0.047 * k, skin], [ySh - 0.13, 0.044 * k, 0.047 * k],
+        [yEl + 0.05, 0.039 * k, 0.041 * k], [yEl + 0.02, 0.036 * k, 0.038 * k, , 0, -0.002], [yEl - 0.015, 0.036 * k, 0.038 * k, , 0, -0.002], [yEl - 0.06, 0.039 * k, 0.041 * k], [yWr + 0.075, 0.032 * k, 0.033 * k], [yWr + 0.075, 0.034 * k, 0.035 * k, s.bracer || skin], [yWr + 0.01, 0.027 * k, 0.03 * k]];
     } else if (kind === 'wide') {
       // 넓은 소매(도포·저고리): 손목으로 갈수록 넓어진다
       const cf = s.cuff || s.trim || top;
-      pts = [[ySh - 0.002, 0.036, 0.044, top], [ySh - 0.04, 0.049, 0.054], [yEl + 0.05, 0.054, 0.06], [yEl, 0.054, 0.062], [yEl - 0.06, 0.06, 0.072],
-        [yWr + 0.06, 0.066, 0.088, top2], [yWr + 0.03, 0.066, 0.092], [yWr + 0.03, 0.067, 0.093, cf], [yWr + 0.004, 0.066, 0.092], [yWr + 0.003, 0.058, 0.084, shade(top, -0.22, 0.45)]];
+      pts = [...cap(0.051, top), [ySh - 0.14, 0.052, 0.057], [yEl + 0.045, 0.053, 0.06], [yEl, 0.052, 0.061], [yEl - 0.055, 0.058, 0.071],
+        [yWr + 0.06, 0.063, 0.088, top2], [yWr + 0.03, 0.063, 0.092], [yWr + 0.03, 0.064, 0.093, cf], [yWr + 0.004, 0.063, 0.092], [yWr + 0.003, 0.055, 0.084, shade(top, -0.22, 0.45)]];
     } else {
       // 좁은 소매 + 토시
       const br = s.bracer || top2;
-      pts = [[ySh - 0.002, 0.036 * k, 0.044 * k, top], [ySh - 0.038, 0.048 * k, 0.052 * k], [yEl + 0.05, 0.047 * k, 0.05 * k], [yEl, 0.044 * k, 0.047 * k], [yEl - 0.055, 0.044 * k, 0.046 * k],
-        [yEl - 0.075, 0.042 * k, 0.044 * k], [yEl - 0.075, 0.039 * k, 0.041 * k, br], [yWr + 0.06, 0.035 * k, 0.036 * k], [yWr + 0.012, 0.031 * k, 0.03 * k], [yWr + 0.012, 0.033 * k, 0.032 * k, s.bracerTrim || shade(br, 0.12)], [yWr - 0.004, 0.032 * k, 0.031 * k]];
+      pts = [...cap(0.05 * k, top), [ySh - 0.13, 0.049 * k, 0.053 * k], [yEl + 0.055, 0.044 * k, 0.047 * k], [yEl + 0.022, 0.0415 * k, 0.045 * k, , 0, -0.002], [yEl - 0.012, 0.042 * k, 0.045 * k, , 0, -0.002], [yEl - 0.05, 0.0435 * k, 0.046 * k],
+        [yEl - 0.075, 0.041 * k, 0.044 * k], [yEl - 0.075, 0.039 * k, 0.042 * k, br], [yEl - 0.12, 0.036 * k, 0.04 * k], [yWr + 0.045, 0.029 * k, 0.034 * k], [yWr + 0.012, 0.027 * k, 0.032 * k], [yWr + 0.012, 0.03 * k, 0.035 * k, s.bracerTrim || shade(br, 0.12)], [yWr - 0.004, 0.029 * k, 0.034 * k]];
     }
-    col(B, x, 0, pts, aw, { seg: 14, capStart: 'round', capLen: 0.026, capEnd: 'flat', uv: kind === 'wide' ? clothUV : null, uvFlip: false });
+    col(B, x, 0, pts, aw, { seg: 14, capStart: 'round', capLen: 0.012, capEnd: 'flat', uv: kind === 'wide' ? clothUV : null, uvFlip: false });
     if (kind === 'wide') {
       // 소매 배래: 팔 아래로 늘어지는 주머니(중력에 따라 흔들린다)
       const c = shade(top2, -0.03, 0.6);
@@ -662,15 +694,7 @@ export function buildBody(spec) {
         { p: [0, -0.11, -0.235], rx: 0.024, rz: 0.016, col: s.cuff || c },
       ], { seg: 10, bone: 'sleeve' + Ln, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
     }
-    // 손(주먹 쥔 모양)
-    const hd = 'hand' + Ln, gl = s.gloves || skin;
-    B.sweep([
-      { p: [0, 0.012, 0], rx: 0.024, rz: 0.03, col: gl },
-      { p: [0, -0.025, 0.002], rx: 0.03, rz: 0.04 },
-      { p: [0, -0.06, 0.004], rx: 0.031, rz: 0.042 },
-      { p: [0, -0.085, 0.004], rx: 0.024, rz: 0.032 },
-    ], { seg: 10, bone: hd, capEnd: 'round', capLen: 0.016 });
-    B.capsule(0.012, 0.03, gl, { bone: hd, rot: [0.5, 0, 0], pos: [-sx * 0.012, -0.045, 0.04] }, 6, 3);
+    addHand(B, 'hand' + Ln, sx, s.gloves || skin, (s.hands && s.hands[Ln]) || 'open', lk);
   }
 
   // ---- 망토
@@ -757,108 +781,116 @@ export function buildBody(spec) {
   return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, levels: L };
 }
 
+const _hp = new THREE.Vector3();
+
 // ------------------------------------------------------------------ 모델
 const LEG_BONES = ['legL', 'shinL', 'footL', 'legR', 'shinR', 'footR', 'hips'];
 
 export const BODY_DEAD = {
-  hips: [-1.45, 0, 0.08], spine: [-0.08, 0.1, 0], head: [-0.25, 0.4, 0],
-  armL: [0.2, 0, 1.2], foreL: [-0.4, 0, 0], armR: [0.3, 0, -1.0], foreR: [-0.7, 0, 0],
-  legL: [-0.1, 0, 0.22], shinL: [0.25, 0, 0], legR: [0.05, 0, -0.14], shinR: [0.1, 0, 0],
+  hips: [-1.45, 0, 0.08], spine: [-0.08, 0.1, 0], head: [-0.2, 0.5, 0],
+  armL: [0.15, 0, 1.15], foreL: [-0.35, 0, 0], handL: [1.35, 0, 0], armR: [0.2, 0, -0.85], foreR: [-0.55, 0, 0], handR: [1.75, 0, 0],
+  legL: [-0.12, 0, 0.24], shinL: [0.3, 0, 0], legR: [-0.3, -0.2, -0.16], shinR: [0.75, 0, 0],
 };
+// 쓰러지기: 비틀 → 무릎이 풀려 주저앉고 → 뒤로 넘어가 → 살짝 튄 뒤 늘어진다
+const bodyFall = (dead) => ({
+  dur: 0.95, hold: true,
+  keys: [
+    [0.16, { spine: [-0.22, 0.25, 0.08], head: [-0.4, 0.2, 0.15], armL: [-0.5, 0, 0.5], foreL: [-0.7, 0, 0], armR: [-0.35, 0, -0.5], foreR: [-0.8, 0, 0], handR: [0.8, 0, 0], legL: [-0.3, 0, 0.1], shinL: [0.6, 0, 0], legR: [0.2, 0, -0.1], shinR: [0.5, 0, 0] }, 'out'],
+    [0.46, { hips: [-0.35, 0.1, 0.06], spine: [0.42, 0.2, 0.1], head: [0.45, 0.1, 0.1], armL: [0.1, 0, 0.35], foreL: [-0.4, 0, 0], armR: [0.15, 0, -0.35], foreR: [-0.4, 0, 0], handR: [1.1, 0, 0], legL: [-1.3, 0, 0.16], shinL: [2.05, 0, 0], legR: [-0.95, 0, -0.14], shinR: [2.0, 0, 0], root: [0, 0, -0.06] }, 'in'],
+    [0.72, dead, 'in'],
+    [0.82, { ...dead, hips: [-1.33, 0, 0.08], spine: [0.08, 0.1, 0], head: [0.15, 0.4, 0], legL: [-0.3, 0, 0.24], root: [0, dead.root[1] + 0.02, dead.root[2]] }, 'out'],
+    [1, dead, 'in'],
+  ],
+});
 
 export class Figure extends RigModel {
-  // body: buildBody 결과(공유 캐시), cfg: { scale, stance(overrides), gait, runOver(overrides), deadOver }
+  // body: buildBody 결과(공유 캐시)
+  // cfg: { scale, stance(싸움 자세), calm(편히 선 자세), gait, runOver(달릴 때 덧씌우는 자세), deadOver }
+  // gait: stride 보폭, width 발 사이 너비, kick 발을 차올리는 정도, arm/armL/armR 팔 흔들기, lean 앞으로 기울기,
+  //       hip 골반 흔들림, twist 몸통 비틀기, bounce 위아래 출렁임, idle 서 있을 때 무게 옮기기, look 둘러보기
   constructor(body, cfg = {}) {
     super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, toon: { rim: 0.6 } });
-    const rig = this.rig;
-    this.dims = body.dims;
+    const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
     this.I = rig.index;
-    this.gait = { f0: 6.6, f1: 11.5, leg: 0.85, knee: 1.45, arm: 0.8, armL: 1, armR: 1, lean: 0.2, look: 1, bounce: 1, ...cfg.gait };
+    this.gait = { stride: 1, width: 1, kick: 1, arm: 0.8, armL: 1, armR: 1, lean: 0.2, hip: 1, twist: 1, bounce: 1, idle: 1, look: 1, ...cfg.gait };
     this.stance = makePose(rig, null, cfg.stance || {});
+    this.calm = makePose(rig, null, cfg.calm || cfg.stance || {});
+    this.S = new Float32Array(rig.size);
+    const g = this.gait;
     this.runPose = makePose(rig, null, {
-      spine: [this.gait.lean, 0, 0], head: [-this.gait.lean * 0.55, 0, 0],
-      foreL: [-1.25, 0, 0], foreR: [-1.25, 0, 0], armL: [0.05, 0, 0.12], armR: [0.05, 0, -0.12],
+      spine: [g.lean, 0, 0], head: [-g.lean - 0.04, 0, 0],
+      foreL: [-1.45, 0, 0], foreR: [-1.45, 0, 0], armL: [0.12, 0, 0.13], armR: [0.12, 0, -0.13],
       ...(cfg.runOver || {}),
     });
+    bipedLegs(this, d, 0.105, 0.06);
     this.legMask = makeMask(rig, LEG_BONES);
     this.rollBone = rig.index.hips;
-    const hipY = this.dims.hipY;
-    this.deadPose = makePose(rig, null, { ...BODY_DEAD, root: [0, -(hipY - 0.12), -0.25], ...(cfg.deadOver || {}) });
-    this.L1 = this.dims.thigh;
-    this.L2 = this.dims.shin;
+    this.squash = 0.4;
+    this.waddle = 0;
+    this.soft = 1;
+    const dead = { ...BODY_DEAD, root: [0, -(d.hipY - 0.12), -0.25], ...(cfg.deadOver || {}) }, fall = bodyFall(dead);
+    this.deadAct = { ...compileAction(rig, this.stance, fall), dur: fall.dur, fall: [0.42, 0.7] };
+    this.alertT = 0;                 // 남은 싸움 자세 시간
+    this.calmW = 1;                  // 1 = 편히 선 자세, 0 = 싸움 자세
+    this.lookYaw = 0; this.lookPitch = 0;            // 바라볼 곳(몸 기준 각도). 게임 쪽에서 정한다
+    this._ly = 0; this._lp = 0;
+    this._restA = restFeet(this, this.stance);
+    this._restB = restFeet(this, this.calm);
+    this.rest = { feet: this._restA.feet.map((f) => ({ ...f })), H: 0 };
+    this.ground = null;              // (x, z) → 땅 높이. 주면 울퉁불퉁한 땅에 발을 맞춘다
+    this._dy = (j, x, z) => {
+      const gp = this.group.position, r = this.group.rotation.y, c = Math.cos(r), sn = Math.sin(r), sc = this.scale;
+      return (this.ground(gp.x + (x * c + z * sn) * sc, gp.z + (z * c - x * sn) * sc) - gp.y) / sc;
+    };
     for (const dg of body.dangles) this.addDangle(dg.name, dg);
     this._blink = 1.5 + Math.random() * 3;
-    this._sway = Math.random() * 6.28;
   }
 
   locomotion(P, t, m, dt) {
-    const I = this.I, g = this.gait, S = this.stance;
+    // 싸움이 끝나면 천천히 자세를 푼다
+    if (this.alertT > 0) this.alertT -= dt;
+    const cw = this.alertT > 0 ? 0 : 1;
+    this.calmW += (cw - this.calmW) * (1 - Math.exp(-dt * (cw ? 3 : 14)));
+    const S = this.S, A = this.stance, B = this.calm, k = smooth(this.calmW);
+    for (let i = 0; i < S.length; i++) S[i] = A[i] + (B[i] - A[i]) * k;
+    const r = this.rest, ra = this._restA, rb = this._restB;
+    r.H = lerp(ra.H, rb.H, k);
+    for (let j = 0; j < 2; j++) for (const q of ['x', 'z', 'psi']) r.feet[j][q] = lerp(ra.feet[j][q], rb.feet[j][q], k);
     P.set(S);
-    // 서 있을 때: 숨쉬기, 무게 중심 옮기기, 두리번거리기
-    const br = Math.sin(t * 1.9), iw = 1 - m;
-    const sw = Math.sin(t * 0.55 + this._sway);
-    P[I.chest * 3] -= 0.025 * br * iw;
-    P[I.spine * 3] += 0.012 * br * iw;
-    P[I.head * 3] += 0.012 * br * iw;
-    P[I.head * 3 + 1] += 0.16 * Math.sin(t * 0.37 + this.phase) * iw * g.look;
-    P[I.hips * 3 + 2] += 0.022 * sw * iw;
-    P[I.spine * 3 + 2] -= 0.03 * sw * iw;
-    P[I.legL * 3 + 2] -= 0.022 * sw * iw;
-    P[I.legR * 3 + 2] -= 0.022 * sw * iw;
-    P[I.armL * 3 + 2] += 0.03 * br * iw;
-    P[I.armR * 3 + 2] -= 0.03 * br * iw;
-    P[I.foreL * 3] -= 0.04 * br * iw;
-    P[I.foreR * 3] -= 0.04 * br * iw;
-    if (m < 0.005) return;
-
-    this.phase += dt * (g.f0 + (g.f1 - g.f0) * m);
-    const ph = this.phase, s = Math.sin(ph), c = Math.cos(ph);
-    const R = this.runPose;
-    const n3 = this.rig.count * 3;
-    for (let i = 0; i < n3; i++) P[i] += (R[i] - P[i]) * m;
-    const A = g.leg * (0.55 + 0.45 * m) * Math.min(1, m * 2.2), K = g.knee * m, Bm = g.arm * m;
-    // 다리: 앞으로 뻗을 때 무릎을 펴고, 뒤로 찰 때 깊게 접는다
-    const kL = Math.max(0, c), kR = Math.max(0, -c);
-    P[I.legL * 3] += -A * s - 0.16 * m;
-    P[I.shinL * 3] += 0.16 * m + K * kL * kL * (0.6 + 0.4 * kL) + 0.3 * m * Math.max(0, -s) * Math.max(0, -c);
-    P[I.legR * 3] += A * s - 0.16 * m;
-    P[I.shinR * 3] += 0.16 * m + K * kR * kR * (0.6 + 0.4 * kR) + 0.3 * m * Math.max(0, s) * Math.max(0, c);
-    // 팔: 다리와 반대로, 뒤로 갈 때 팔꿈치가 펴진다
-    P[I.armL * 3] += Bm * s * g.armL;
-    P[I.armR * 3] += -Bm * s * g.armR;
-    P[I.foreL * 3] += 0.35 * Bm * s * g.armL;
-    P[I.foreR * 3] += -0.35 * Bm * s * g.armR;
-    // 몸통: 골반과 어깨가 엇갈려 돌고, 디딜 때마다 내려앉는다
-    P[I.spine * 3 + 1] += 0.2 * s * m;
-    P[I.hips * 3 + 1] += -0.14 * s * m;
-    P[I.hips * 3 + 2] += 0.045 * c * m;
-    P[I.spine * 3 + 2] += -0.05 * c * m;
-    P[I.head * 3 + 1] += -0.07 * s * m;
-    P[I.head * 3 + 2] += 0.02 * c * m;
-    P[this.rig.PY] += (0.05 * Math.cos(ph * 2 + 0.5) - 0.02) * m * g.bounce;
+    bipedGait(this, P, t, m, dt);
   }
 
-  groundOffset(P) {
-    const I = this.I, L1 = this.L1, L2 = this.L2;
-    const a1 = P[I.legL * 3], b1 = P[I.shinL * 3], a2 = P[I.legR * 3], b2 = P[I.shinR * 3];
-    const e1 = L1 * Math.cos(a1) * Math.cos(P[I.legL * 3 + 2]) + L2 * Math.cos(a1 + b1);
-    const e2 = L1 * Math.cos(a2) * Math.cos(P[I.legR * 3 + 2]) + L2 * Math.cos(a2 + b2);
-    return Math.max(e1, e2) - (L1 + L2);
-  }
+  groundOffset(P) { return bipedGround(this, P); }
 
   applyPose(P, groundW) {
+    // 바라보기: 눈길은 머리가 먼저, 몸통이 조금 따라간다
+    const I = this.I, b = this.bones, kl = this.dead ? 0 : 1;
+    this._ly += (clamp(this.lookYaw, -1.15, 1.15) * kl - this._ly) * this._lk;
+    this._lp += (clamp(this.lookPitch, -0.5, 0.5) * kl - this._lp) * this._lk;
+    P[I.head * 3 + 1] += this._ly * 0.72; P[I.head * 3] += this._lp; P[I.spine * 3 + 1] += this._ly * 0.24;
     super.applyPose(P, groundW);
-    const I = this.I, b = this.bones;
     // 허리 회전을 허리와 가슴에 나눈다
     const sp = b[I.spine].rotation, ch = b[I.chest].rotation;
     ch.set(ch.x + sp.x * 0.42, ch.y + sp.y * 0.45, ch.z + sp.z * 0.42);
     sp.set(sp.x * 0.58, sp.y * 0.55, sp.z * 0.58);
-    // 발바닥이 되도록 땅과 나란하도록(뒤로 찬 발은 발끝이 내려간다)
-    for (const Ln of ['L', 'R']) {
-      const a = P[I['leg' + Ln] * 3] + P[I['shin' + Ln] * 3];
-      b[I['foot' + Ln]].rotation.x += clamp(-a * 0.85, -0.5, 0.75);
+    // 발바닥을 땅과 나란하게
+    const hx = P[I.hips * 3], hz = P[I.hips * 3 + 2], dw = 1 - this.deadW;
+    for (const g of this.legs) {
+      const f = b[g.fi / 3].rotation;
+      f.x = lerp(0.45, footAngle(P, g, hx), dw); f.z = clamp(-(hz + P[g.li + 2]) * 0.9, -0.4, 0.4) * dw * groundW;
     }
+    // 울퉁불퉁한 땅
+    if (this.ground && !this.dead && groundW > 0.5) {
+      const root = b[0].position, h = _hp.set(root.x, root.y + this.hipY, root.z);
+      const drop = plantFeet(this, P, b, h, this._dy, groundW * 2 - 1);
+      root.y += drop;
+    }
+  }
+
+  update(dt) {
+    this._lk = 1 - Math.exp(-Math.min(0.1, dt || 0) * 7);
+    super.update(dt);
   }
 
   afterUpdate(dt) {

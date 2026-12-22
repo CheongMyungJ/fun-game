@@ -14,6 +14,7 @@ const CLASS_LOOK = {
   swordsman: {
     weapon: 'sword',
     spec: {
+      hands: { R: 'grip' },
       build: 'm', hair: '#2b2734', hair2: '#4a4660', eye: '#c9822e', hairStyle: 'spiky', bangs: 'm',
       coat: '#3158c4', coat2: '#27469e', coatLen: 0.3, coatFlare: 0.215, trim: '#f6f3ea', hem: '#e9c35a',
       sash: '#cf3d33', sashLen: 0.34, pants: '#efe9da', legWrap: '#333d57', boots: '#27222a',
@@ -32,17 +33,24 @@ const CLASS_LOOK = {
         void d; void L;
       },
     },
+    // stance: 싸움 자세(동작의 바탕), calm: 편히 선 자세
     stance: {
-      spine: [0.05, -0.12, 0], head: [0, 0.1, 0], armR: [0.12, -0.1, -0.14], foreR: [-0.55, 0, 0], handR: [0.55, 0, 0],
-      armL: [0.05, 0, 0.12], foreL: [-0.35, 0, 0], legL: [-0.07, 0, 0.06], legR: [0.07, 0, -0.06], shinR: [0.1, 0, 0],
+      spine: [0.12, -0.3, 0], head: [-0.06, 0.28, 0], armR: [-0.42, 0.1, -0.12], foreR: [-1.0, 0, 0], handR: [0.62, 0, 0],
+      armL: [-0.3, -0.25, 0.12], foreL: [-1.05, 0, 0], handL: [-0.1, 0, 0],
+      legL: [-0.42, 0.08, 0.07], shinL: [0.5, 0, 0], legR: [0.18, -0.4, -0.1], shinR: [0.42, 0, 0],
     },
-    gait: { armR: 0.3 },
-    runOver: { armR: [0.45, 0, -0.22], foreR: [-0.35, 0, 0], handR: [1.15, 0, 0] },
+    calm: {
+      spine: [0.02, -0.06, 0], head: [0, 0.05, 0], armR: [0.1, 0, -0.17], foreR: [-0.24, 0, 0], handR: [0.82, 0, 0],
+      armL: [0.04, 0, 0.13], foreL: [-0.26, 0, 0], legL: [-0.05, 0.05, 0.06], legR: [0.05, -0.18, -0.06], shinR: [0.06, 0, 0],
+    },
+    gait: { armR: 0.34 },
+    runOver: { armR: [0.5, 0, -0.3], foreR: [-0.3, 0, 0], handR: [0.82, -2.75, 0] },       // 칼을 뒤로 늘어뜨리고 달린다
   },
   // 궁사: 초록 쾌자에 전립을 쓴 날랜 사냥꾼
   archer: {
     weapon: 'bow',
     spec: {
+      hands: { L: 'grip' },
       build: 'f', hair: '#7a4a2e', hair2: '#b8783f', eye: '#3fa063', hairStyle: 'pony', tie: '#e0c060',
       coat: '#3f9a63', coat2: '#2f7d4e', coatLen: 0.32, coatFlare: 0.225, trim: '#f8f1dc', hem: '#e6c860',
       sash: '#8a5a30', sashTails: 0, pants: '#ece2c6', boots: '#5d3f28', bootTop: 0.3, sole: '#3d2a1c',
@@ -60,8 +68,12 @@ const CLASS_LOOK = {
       },
     },
     stance: {
-      spine: [0.03, 0.1, 0], armL: [-0.15, 0.1, 0.14], foreL: [-0.7, 0, 0], armR: [0.05, 0, -0.1], foreR: [-0.3, 0, 0],
-      legL: [-0.06, 0, 0.06], legR: [0.06, 0, -0.06], shinR: [0.1, 0, 0],
+      spine: [0.06, -0.35, 0], head: [-0.03, 0.32, 0], armL: [-0.45, 0.3, 0.12], foreL: [-0.75, 0, 0], armR: [-0.1, 0.1, -0.12], foreR: [-1.15, 0, 0],
+      legL: [-0.32, 0.1, 0.09], shinL: [0.36, 0, 0], legR: [0.16, -0.5, -0.1], shinR: [0.3, 0, 0],
+    },
+    calm: {
+      spine: [0.01, 0.06, 0], armL: [-0.04, 0.05, 0.14], foreL: [-0.42, 0, 0], armR: [0.05, 0, -0.1], foreR: [-0.26, 0, 0],
+      legL: [-0.05, 0.08, 0.05], legR: [0.05, -0.14, -0.05], shinR: [0.06, 0, 0],
     },
     gait: { armL: 0.35 },
     runOver: { armL: [-0.1, 0, 0.2], foreL: [-0.85, 0, 0] },
@@ -70,6 +82,7 @@ const CLASS_LOOK = {
   mage: {
     weapon: 'staff',
     spec: {
+      hands: { R: 'grip' },
       build: 'm', hair: '#2b3350', hair2: '#56648f', eye: '#3f9fe6', hairStyle: 'long', bangs: 'part', sideLock: -58,
       coat: '#f5f7fb', coat2: '#dde7f5', coatLen: 0.76, coatFlare: 0.3, trim: '#5ab4f0', hem: '#5ab4f0',
       sash: '#3a78d8', sashLen: 0.4, pants: '#e4eaf2', boots: '#2b2b38', sleeve: 'wide', cuff: '#5ab4f0', hat: 'gat',
@@ -84,16 +97,21 @@ const CLASS_LOOK = {
       },
     },
     stance: {
-      armR: [-0.1, 0, -0.18], foreR: [-1.35, 0, 0], handR: [-0.12, 0, 0], armL: [-0.1, 0, 0.12], foreL: [-0.9, -0.45, 0],
-      legL: [0, 0, 0.04], legR: [0, 0, -0.04],
+      spine: [0.05, 0.18, 0], head: [-0.02, -0.16, 0], armR: [-0.05, 0, -0.42], foreR: [-1.2, 0, 0], handR: [-0.25, -0.46, 0], armL: [-0.55, -0.2, 0.18], foreL: [-1.15, -0.2, 0], handL: [-0.3, 0, 0],
+      legL: [0.12, 0.35, 0.07], shinL: [0.24, 0, 0], legR: [-0.24, -0.1, -0.07], shinR: [0.28, 0, 0],
     },
-    gait: { armR: 0.12, leg: 0.62, knee: 1.1, lean: 0.14, f1: 11 },
-    runOver: { armR: [-0.2, 0, -0.2], foreR: [-1.25, 0, 0], handR: [-0.05, 0, 0] },
+    calm: {
+      spine: [0.01, 0.04, 0], armR: [0.1, 0, -0.42], foreR: [-1.15, 0, 0], handR: [-0.45, -0.46, 0], armL: [-0.02, 0, 0.12], foreL: [-0.62, -0.4, 0],
+      legL: [0.03, 0.12, 0.04], shinL: [0.04, 0, 0], legR: [-0.05, -0.1, -0.04],
+    },
+    gait: { armR: 0.12, stride: 0.94, kick: 0.6, lean: 0.14 },
+    runOver: { armR: [-0.1, 0, -0.24], foreR: [-1.3, 0, 0], handR: [-0.02, -0.3, 0] },
   },
   // 자객: 복면에 긴 목도리를 날리는 그림자
   assassin: {
     weapon: 'dagger',
     spec: {
+      hands: { L: 'grip', R: 'grip' },
       build: 'f', hair: '#33273f', hair2: '#6a4a8a', eye: '#b06cf0', hairStyle: 'pony', tie: '#9a5fe0', bangs: 'f', sideLock: -48,
       coat: '#443a63', coat2: '#372f52', coatLen: 0.2, coatFlare: 0.2, trim: '#9a5fe0', hem: '#9a5fe0',
       sash: '#8a4fd0', sashLen: 0.26, pants: '#383050', legWrap: '#54407a', boots: '#27212f', sleeve: 'narrow', bracer: '#5e3f8a', bracerTrim: '#b88af0',
@@ -109,7 +127,11 @@ const CLASS_LOOK = {
       spine: [0.2, 0, 0], head: [-0.15, 0, 0], legL: [-0.5, 0, 0.08], shinL: [0.8, 0, 0], legR: [-0.25, 0, -0.08], shinR: [0.7, 0, 0],
       armR: [-0.25, 0, -0.3], foreR: [-1.0, 0, 0], handR: [0.3, 0, 0], armL: [-0.25, 0, 0.3], foreL: [-1.0, 0, 0], handL: [0.3, 0, 0],
     },
-    gait: { arm: 0.1, lean: 0.5, f1: 12.5 },
+    calm: {
+      spine: [0.05, 0.05, 0], head: [-0.05, -0.04, 0], legL: [-0.12, 0.06, 0.06], shinL: [0.14, 0, 0], legR: [0.05, -0.22, -0.07], shinR: [0.12, 0, 0],
+      armR: [0.1, 0, -0.16], foreR: [-0.42, 0, 0], handR: [0.62, 0, 0], armL: [0.06, 0, 0.17], foreL: [-0.5, 0, 0], handL: [0.6, 0, 0],
+    },
+    gait: { arm: 0.1, lean: 0.5, hip: 1.2, bounce: 0.7 },
     runOver: {
       armL: [0.95, 0, 0.25], armR: [0.95, 0, -0.25], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0], handL: [0.6, 0, 0], handR: [0.6, 0, 0],
     },
@@ -121,6 +143,7 @@ const NPC_STANCE = { armL: [0.02, 0, 0.08], armR: [0.02, 0, -0.08], foreL: [-0.2
 const NPC_LOOK = {
   elder: {
     spec: {
+      hands: { R: 'grip' },
       build: 'm', hair: '#ecebf0', hair2: '#ffffff', eye: '#5a4a3a', hairStyle: 'topknot', bangs: 'none', sideLock: 0, hairline: 0.62,
       coat: '#f5f2ea', coat2: '#e6e1d4', coatLen: 0.78, coatFlare: 0.3, trim: '#b9b3a0', hem: '#b9b3a0', sash: '#5f7186', sashLen: 0.36,
       sleeve: 'wide', cuff: '#b9b3a0', hat: 'gat', beard: 'long', beardColor: '#f4f4f6', brow: '#a9a6b4', boots: '#2a2a2e', pants: '#e8e4d8',
@@ -132,7 +155,7 @@ const NPC_LOOK = {
       },
     },
     stance: { spine: [0.24, 0, 0], head: [-0.16, 0, 0], armL: [0.45, 0, -0.02], foreL: [-0.35, 0.9, 0], armR: [-0.45, 0, -0.12], foreR: [-0.75, 0, 0], handR: [0.2, 0, 0], legL: [-0.1, 0, 0.03], shinL: [0.2, 0, 0], legR: [-0.1, 0, -0.03], shinR: [0.2, 0, 0] },
-    gait: { leg: 0.4, knee: 0.7, f1: 8, lean: 0.25, arm: 0.1 },
+    gait: { stride: 0.78, kick: 0.4, lean: 0.25, arm: 0.1 },
   },
   tavern: {
     spec: {
@@ -141,10 +164,11 @@ const NPC_LOOK = {
       sleeve: 'narrow', bracer: '#f3d98c', bracerTrim: '#ffffff', apron: '#f8f5ec', boots: '#f6f3ea',
     },
     stance: { armL: [-0.1, 0, 0.5], foreL: [-1.5, -1.0, 0], armR: [-0.1, 0, -0.5], foreR: [-1.5, 1.0, 0], spine: [0.02, 0, 0] },
-    gait: { leg: 0.4, knee: 0.7, f1: 9 },
+    gait: { stride: 0.84, kick: 0.5 },
   },
   smith: {
     spec: {
+      hands: { R: 'grip' },
       build: 'm', skin: '#dea878', hair: '#2a2220', eye: '#4a3020', hairStyle: 'short', bangs: 'm', beard: '#2a2220',
       coat: '#7a5434', coat2: '#5a3e28', coatLen: 0.36, coatFlare: 0.25, trim: null, collar: false, sash: '#2a2420', sashTails: 0,
       pants: '#514639', boots: '#231f1c', bootTop: 0.2, sleeve: 'bare', bracer: '#2a2420', hat: 'headband', hatColor: '#ece6d6',
@@ -187,7 +211,7 @@ const NPC_LOOK = {
       },
     },
     stance: { armL: [-0.15, 0, 0.25], foreL: [-1.25, -0.9, 0], armR: [-0.15, 0, -0.25], foreR: [-1.25, 0.9, 0], spine: [-0.04, 0, 0] },
-    gait: { leg: 0.45, knee: 0.8, f1: 9 },
+    gait: { stride: 0.86, kick: 0.5 },
   },
   villager_f: {
     spec: {
@@ -202,11 +226,12 @@ const NPC_LOOK = {
       },
     },
     stance: { armL: [-0.1, 0, 0.15], foreL: [-1.3, 0, 0], armR: [0.02, 0, -0.1], foreR: [-0.25, 0, 0] },
-    gait: { leg: 0.4, knee: 0.7, f1: 9 },
+    gait: { stride: 0.84, kick: 0.5 },
   },
   // 무녀: 흰 장옷에 붉은 치마, 부채와 방울
   shaman: {
     spec: {
+      hands: { R: 'grip' },
       build: 'f', hair: '#1e1a22', hair2: '#4a3a52', eye: '#8a3a6a', hairStyle: 'long', bangs: 'f', sideLock: -56,
       skirt: '#c8283a', skirtFlare: 0.36, skirtLen: 1.0, coat: '#fbf8f2', coat2: '#f0eae0', coatLen: 0.5, coatFlare: 0.28, trim: '#e8c35a', ribbon: '#3a6ad0', hem: '#e8c35a', sash: '#3a6ad0', sashLen: 0.5,
       sleeve: 'wide', cuff: '#e8c35a', boots: '#f6f3ea', face: { style: 'f', blush: 0.3 },
@@ -220,7 +245,7 @@ const NPC_LOOK = {
       },
     },
     stance: { armR: [-0.4, 0, -0.25], foreR: [-1.35, 0.3, 0], handR: [-0.1, 0, 0], armL: [-0.1, 0, 0.22], foreL: [-1.15, -0.7, 0], spine: [-0.02, 0, 0] },
-    gait: { leg: 0.4, knee: 0.7, f1: 9 },
+    gait: { stride: 0.84, kick: 0.5 },
   },
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
@@ -244,10 +269,11 @@ const NPC_LOOK = {
       sleeve: 'narrow', bracer: '#dff0d2', bracerTrim: '#ffffff', boots: '#f6f3ea',
     },
     stance: { armL: [-0.15, 0, 0.2], foreL: [-1.15, -0.95, 0], armR: [-0.15, 0, -0.2], foreR: [-1.15, 0.95, 0] },
-    gait: { leg: 0.38, knee: 0.66, f1: 9 },
+    gait: { stride: 0.82, kick: 0.4 },
   },
   fisher: {
     spec: {
+      hands: { R: 'grip' },
       build: 'm', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairStyle: 'short', bangs: 'none', beard: '#dcdce0', brow: '#a29a98',
       coat: '#84998a', coat2: '#6e8474', coatLen: 0.28, coatFlare: 0.23, trim: '#ece6d6', sash: '#5a4630', sashTails: 0,
       pants: '#cfc8ae', legWrap: '#e6b48a', boots: '#c8a45a', sleeve: 'bare', bracer: '#ece6d6', hat: 'straw', face: { style: 'elder' },
@@ -445,12 +471,13 @@ const LOOSE_UP = { ...AIM_UP, armR: [-0.95, -2.5, 0], foreR: [-1.5, 1.57, 0] };
 const CROUCH = { spine: [0.75, 0, 0], head: [-0.15, 0, 0], legL: [-1.5, 0, 0.15], shinL: [2.3, 0, 0], legR: [-1.1, 0, -0.15], shinR: [2.25, 0, 0], armL: [-0.9, -0.2, 0.1], foreL: [-0.5, 0, 0], armR: [-0.9, 0.2, -0.1], foreR: [-0.5, 0, 0] };
 const FISH = { spine: [0.05, 0, 0], armR: [-0.45, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, -0.3, 0.1], foreL: [-1.0, -0.5, 0], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
 
-const TUCK = { spine: [0.9, 0, 0], head: [0.5, 0, 0], armL: [-1.0, -0.4, 0], foreL: [-1.7, 0, 0], armR: [-1.0, 0.4, 0], foreR: [-1.7, 0, 0], legL: [-1.5, 0, 0.05], shinL: [2.1, 0, 0], legR: [-1.5, 0, -0.05], shinR: [2.1, 0, 0] };
+// 공처럼 말아 구르는 자세
+const TUCK = { spine: [1.35, 0, 0], head: [0.75, 0, 0], armL: [-1.25, -0.45, 0], foreL: [-1.75, 0, 0], armR: [-1.25, 0.45, 0], foreR: [-1.75, 0, 0], handR: [1.2, 0, 0], handL: [1.2, 0, 0], legL: [-1.95, 0, 0.06], shinL: [2.25, 0, 0], legR: [-1.75, 0, -0.06], shinR: [2.3, 0, 0], footL: 1.2, footR: 1.2 };
 
 const STAB_R = [
-  [0.16, { spine: [0.25, -0.5, 0], head: [-0.15, 0.4, 0], armR: [0.4, 0, -0.3], foreR: [-1.6, 0, 0], handR: [1.0, 0, 0], armL: [-0.8, -0.3, 0.2], foreL: [-1.3, 0, 0] }, 'out'],
-  [0.36, { spine: [0.35, 0.55, 0], head: [-0.2, -0.45, 0], armR: [-1.45, 0.35, 0], foreR: [-0.05, 0, 0], handR: [1.5, 0, 0], armL: [0.5, 0, 0.3], foreL: [-0.9, 0, 0], legL: [-0.8, 0, 0.08], shinL: [0.95, 0, 0], legR: [0.3, 0, -0.08], shinR: [0.5, 0, 0] }, 'in'],
-  [0.62, { spine: [0.35, 0.6, 0], head: [-0.2, -0.45, 0], armR: [-1.35, 0.45, 0], foreR: [-0.2, 0, 0], handR: [1.5, 0, 0], armL: [0.5, 0, 0.3], foreL: [-0.9, 0, 0], legL: [-0.8, 0, 0.08], shinL: [0.95, 0, 0], legR: [0.3, 0, -0.08], shinR: [0.5, 0, 0] }],
+  [0.16, { hips: [0, -0.2, 0], spine: [0.25, -0.45, 0], head: [-0.15, 0.55, 0], armR: [0.45, 0, -0.32], foreR: [-1.65, 0, 0], handR: [1.0, 0, 0], armL: [-0.85, -0.3, 0.2], foreL: [-1.3, 0, 0], legL: [-0.55, 0, 0.08], shinL: [0.85, 0, 0], legR: [-0.1, 0, -0.08], shinR: [0.8, 0, 0] }, 'out'],
+  [0.36, { hips: [0.08, 0.3, 0], spine: [0.34, 0.45, 0], head: [-0.25, -0.65, 0], armR: [-1.45, 0.3, 0], foreR: [-0.05, 0, 0], handR: [1.5, 0, 0], armL: [0.6, 0, 0.35], foreL: [-1.0, 0, 0], legL: [-1.0, 0, 0.08], shinL: [1.05, 0, 0], legR: [0.55, 0, -0.08], shinR: [0.35, 0, 0] }, 'in'],
+  [0.6, { hips: [0.08, 0.34, 0], spine: [0.36, 0.52, 0], head: [-0.25, -0.7, 0], armR: [-1.32, 0.42, 0], foreR: [-0.28, 0, 0], handR: [1.45, 0, 0], armL: [0.62, 0, 0.35], foreL: [-0.95, 0, 0], legL: [-0.98, 0, 0.08], shinL: [1.1, 0, 0], legR: [0.5, 0, -0.08], shinR: [0.42, 0, 0] }],
 ];
 
 function flurryKeys() {
@@ -488,27 +515,29 @@ const NINJA_DASH = { spine: [0.85, 0, 0], head: [-0.7, 0, 0], armR: [1.0, 0, -0.
 
 const ACTIONS = {
   // ------------------------------------------------ 검객
+  // 뒷발에 실은 무게를 앞발로 옮기며: 골반 → 허리 → 팔 → 칼끝 순으로 돌아간다
   slashR: {
     upper: true,
     keys: [
-      [0.2, { spine: [0.02, -0.75, 0], head: [0, 0.5, 0], armR: [-1.35, -1.25, 0], foreR: [-0.75, 0, 0], handR: [1.2, 0, 0], armL: [-0.5, 0.2, 0.2], foreL: [-1.0, 0, 0], legL: [-0.3, 0, 0.08], shinL: [0.35, 0, 0], legR: [0.25, 0, -0.1], shinR: [0.3, 0, 0] }, 'out'],
-      [0.42, { spine: [0.18, 0.6, 0], head: [0, -0.35, 0], armR: [-1.4, 0.75, 0], foreR: [-0.12, 0, 0], handR: [1.35, 0, 0], armL: [0.3, 0, 0.35], foreL: [-0.7, 0, 0], legL: [-0.45, 0, 0.08], shinL: [0.55, 0, 0], legR: [0.35, 0, -0.1], shinR: [0.2, 0, 0] }, 'in'],
-      [0.64, { spine: [0.2, 0.85, 0], head: [0, -0.5, 0], armR: [-1.15, 1.15, 0], foreR: [-0.6, 0, 0], handR: [1.3, 0, 0], armL: [0.4, 0, 0.35], foreL: [-0.6, 0, 0], legL: [-0.4, 0, 0.08], shinL: [0.5, 0, 0], legR: [0.3, 0, -0.1], shinR: [0.2, 0, 0] }, 'out'],
+      [0.18, { hips: [-0.02, -0.3, 0], spine: [0.03, -0.62, -0.06], head: [0, 0.75, 0], armR: [-1.3, -1.25, 0], foreR: [-0.95, 0, 0], handR: [1.1, 0, 0], armL: [-0.6, 0.2, 0.22], foreL: [-1.15, 0, 0], legL: [-0.4, 0.1, 0.08], shinL: [0.42, 0, 0], legR: [-0.02, -0.35, -0.1], shinR: [0.62, 0, 0] }, 'out'],
+      [0.42, { hips: [0.07, 0.35, 0], spine: [0.17, 0.5, 0.06], head: [-0.05, -0.65, 0], armR: [-1.42, 0.7, 0], foreR: [-0.1, 0, 0], handR: [1.36, 0, 0], armL: [0.5, 0, 0.45], foreL: [-0.85, 0, 0], legL: [-0.85, 0, 0.08], shinL: [0.9, 0, 0], legR: [0.5, -0.2, -0.1], shinR: [0.22, 0, 0] }, 'in'],
+      [0.62, { hips: [0.08, 0.45, 0], spine: [0.22, 0.78, 0.08], head: [-0.05, -0.92, 0], armR: [-1.05, 1.25, 0], foreR: [-0.8, 0, 0], handR: [1.2, 0, 0], armL: [0.62, 0, 0.45], foreL: [-0.7, 0, 0], legL: [-0.82, 0, 0.08], shinL: [0.95, 0, 0], legR: [0.46, -0.2, -0.1], shinR: [0.3, 0, 0] }, 'out'],
     ],
   },
   slashL: {
     upper: true,
     keys: [
-      [0.2, { spine: [0.05, 0.7, 0], head: [0, -0.45, 0], armR: [-1.3, 1.1, 0], foreR: [-1.0, 0, 0], handR: [1.2, 0, 0], armL: [0.2, 0, 0.3], foreL: [-0.5, 0, 0], legR: [-0.3, 0, -0.08], shinR: [0.35, 0, 0], legL: [0.25, 0, 0.1], shinL: [0.3, 0, 0] }, 'out'],
-      [0.42, { spine: [0.15, -0.55, 0], head: [0, 0.35, 0], armR: [-1.4, -0.9, 0], foreR: [-0.1, 0, 0], handR: [1.35, 0, 0], armL: [-0.2, 0, 0.3], foreL: [-0.9, 0, 0], legR: [-0.45, 0, -0.08], shinR: [0.55, 0, 0], legL: [0.35, 0, 0.1], shinL: [0.2, 0, 0] }, 'in'],
-      [0.64, { spine: [0.15, -0.85, 0], head: [0, 0.5, 0], armR: [-1.2, -1.35, 0], foreR: [-0.5, 0, 0], handR: [1.3, 0, 0], armL: [-0.3, 0, 0.3], foreL: [-0.9, 0, 0], legR: [-0.4, 0, -0.08], shinR: [0.5, 0, 0], legL: [0.3, 0, 0.1], shinL: [0.2, 0, 0] }, 'out'],
+      [0.18, { hips: [-0.02, 0.32, 0], spine: [0.05, 0.62, 0.06], head: [0, -0.75, 0], armR: [-1.25, 1.15, 0], foreR: [-1.15, 0, 0], handR: [1.15, 0, 0], armL: [0.3, 0, 0.3], foreL: [-0.6, 0, 0], legR: [-0.4, -0.1, -0.08], shinR: [0.45, 0, 0], legL: [-0.02, 0.3, 0.1], shinL: [0.6, 0, 0] }, 'out'],
+      [0.42, { hips: [0.06, -0.32, 0], spine: [0.15, -0.46, -0.06], head: [-0.05, 0.6, 0], armR: [-1.42, -0.9, 0], foreR: [-0.1, 0, 0], handR: [1.36, 0, 0], armL: [-0.3, 0, 0.4], foreL: [-1.0, 0, 0], legR: [-0.85, 0, -0.08], shinR: [0.9, 0, 0], legL: [0.5, 0.2, 0.1], shinL: [0.22, 0, 0] }, 'in'],
+      [0.62, { hips: [0.07, -0.42, 0], spine: [0.16, -0.72, -0.08], head: [-0.05, 0.85, 0], armR: [-1.15, -1.4, 0], foreR: [-0.62, 0, 0], handR: [1.25, 0, 0], armL: [-0.45, 0, 0.35], foreL: [-1.05, 0, 0], legR: [-0.82, 0, -0.08], shinR: [0.95, 0, 0], legL: [0.46, 0.2, 0.1], shinL: [0.3, 0, 0] }, 'out'],
     ],
   },
+  // 앞발을 들어 올렸다가 내디디며 내려친다
   slashDown: {
     keys: [
-      [0.24, { spine: [-0.22, 0, 0], head: [0.1, 0, 0], armR: [-2.85, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.9, 0, 0], armL: [-2.7, 0, 0.15], foreL: [-1.0, 0, 0], legL: [-0.15, 0, 0.06], shinL: [0.3, 0, 0], legR: [0.2, 0, -0.06], shinR: [0.35, 0, 0], root: [0, 0.04, 0] }, 'out'],
-      [0.42, { spine: [0.5, 0, 0], head: [-0.3, 0, 0], armR: [-1.0, 0.1, 0], foreR: [-0.1, 0, 0], handR: [1.45, 0, 0], armL: [-0.9, -0.1, 0.1], foreL: [-0.5, 0, 0], legL: [-0.7, 0, 0.06], shinL: [0.8, 0, 0], legR: [0.45, 0, -0.06], shinR: [0.35, 0, 0] }, 'in'],
-      [0.66, { spine: [0.55, 0, 0], head: [-0.3, 0, 0], armR: [-0.75, 0.1, 0], foreR: [-0.15, 0, 0], handR: [1.45, 0, 0], armL: [-0.6, 0, 0.1], foreL: [-0.6, 0, 0], legL: [-0.7, 0, 0.06], shinL: [0.85, 0, 0], legR: [0.45, 0, -0.06], shinR: [0.4, 0, 0] }],
+      [0.24, { hips: [-0.08, -0.12, 0], spine: [-0.3, -0.08, 0], head: [0.2, 0.15, 0], armR: [-2.85, 0, -0.15], foreR: [-1.1, 0, 0], handR: [0.8, 0, 0], armL: [-2.7, 0, 0.15], foreL: [-1.15, 0, 0], legL: [-0.95, 0, 0.06], shinL: [1.15, 0, 0], legR: [0.1, -0.3, -0.06], shinR: [0.34, 0, 0], root: [0, 0.03, -0.06] }, 'out'],
+      [0.42, { hips: [0.16, 0.1, 0], spine: [0.52, 0.08, 0], head: [-0.45, -0.15, 0], armR: [-0.95, 0.12, 0], foreR: [-0.08, 0, 0], handR: [1.45, 0, 0], armL: [-0.85, -0.12, 0.1], foreL: [-0.45, 0, 0], legL: [-1.15, 0, 0.06], shinL: [1.15, 0, 0], legR: [0.6, -0.2, -0.06], shinR: [0.3, 0, 0] }, 'in'],
+      [0.64, { hips: [0.18, 0.1, 0], spine: [0.6, 0.1, 0], head: [-0.5, -0.15, 0], armR: [-0.62, 0.12, 0], foreR: [-0.16, 0, 0], handR: [1.42, 0, 0], armL: [-0.45, 0, 0.1], foreL: [-0.62, 0, 0], legL: [-1.15, 0, 0.06], shinL: [1.25, 0, 0], legR: [0.55, -0.2, -0.06], shinR: [0.42, 0, 0] }],
     ],
   },
   dashSlash: {
@@ -580,9 +609,9 @@ const ACTIONS = {
   castFwd: {
     upper: true,
     keys: [
-      [0.2, { spine: [-0.05, 0.35, 0], head: [0, -0.25, 0], armL: [-1.7, -0.9, 0.1], foreL: [-1.9, 0, 0], armR: [0.1, 0, -0.25], foreR: [-1.3, 0, 0] }, 'out'],
-      [0.45, { spine: [0.2, -0.35, 0], head: [0, 0.25, 0], armL: [-1.5, 0.15, 0], foreL: [-0.08, 0, 0], handL: [0.5, 0, 0], armR: [0.25, 0, -0.3], foreR: [-1.2, 0, 0], handR: [-0.3, 0, 0], legL: [-0.35, 0, 0.05], shinL: [0.4, 0, 0], legR: [0.3, 0, -0.05], shinR: [0.25, 0, 0] }, 'in'],
-      [0.72, { spine: [0.2, -0.3, 0], head: [0, 0.2, 0], armL: [-1.45, 0.1, 0], foreL: [-0.15, 0, 0], handL: [0.5, 0, 0], armR: [0.25, 0, -0.3], foreR: [-1.2, 0, 0], handR: [-0.3, 0, 0], legL: [-0.35, 0, 0.05], shinL: [0.4, 0, 0], legR: [0.3, 0, -0.05], shinR: [0.25, 0, 0] }],
+      [0.2, { hips: [-0.04, 0.2, 0], spine: [-0.08, 0.38, 0], head: [0.02, -0.5, 0], armL: [-1.55, -1.0, 0.1], foreL: [-2.0, 0, 0], handL: [-0.3, 0, 0], armR: [0.15, 0, -0.28], foreR: [-1.35, 0, 0], legL: [-0.3, 0, 0.05], shinL: [0.55, 0, 0], legR: [0.05, -0.2, -0.06], shinR: [0.5, 0, 0] }, 'out'],
+      [0.44, { hips: [0.06, -0.26, 0], spine: [0.2, -0.3, 0], head: [-0.05, 0.5, 0], armL: [-1.5, 0.2, 0], foreL: [-0.08, 0, 0], handL: [-1.05, 0, 0], armR: [0.35, 0, -0.34], foreR: [-1.15, 0, 0], handR: [-0.3, 0, 0], legL: [-0.75, 0, 0.05], shinL: [0.78, 0, 0], legR: [0.45, -0.2, -0.05], shinR: [0.22, 0, 0] }, 'in'],
+      [0.7, { hips: [0.05, -0.24, 0], spine: [0.18, -0.26, 0], head: [-0.03, 0.44, 0], armL: [-1.4, 0.14, 0.04], foreL: [-0.24, 0, 0], handL: [-0.8, 0, 0], armR: [0.3, 0, -0.32], foreR: [-1.2, 0, 0], handR: [-0.25, 0, 0], legL: [-0.7, 0, 0.05], shinL: [0.8, 0, 0], legR: [0.4, -0.2, -0.05], shinR: [0.28, 0, 0] }],
     ],
   },
   castFwd2: {
@@ -641,11 +670,15 @@ const ACTIONS = {
   },
 
   // ------------------------------------------------ 공용
+  // 몸을 던져 → 어깨로 땅을 짚고 → 등으로 구르고 → 그 힘으로 일어선다
   dodge: {
-    noGround: true,
+    noGround: 0.7,
     keys: [
-      [0.14, { ...TUCK, root: [0, -0.42, 0], roll: 0.9 }, 'out'],
-      [0.8, { ...TUCK, root: [0, -0.44, 0], roll: TAU - 0.5 }, 'lin'],
+      [0.12, { spine: [0.85, 0, 0], head: [0.1, 0, 0], armL: [-1.9, -0.2, 0.1], foreL: [-0.5, 0, 0], armR: [-1.9, 0.2, -0.1], foreR: [-0.5, 0, 0], handR: [1.2, 0, 0], legL: [-0.5, 0, 0.05], shinL: [0.8, 0, 0], legR: [0.35, 0, -0.05], shinR: [0.35, 0, 0], footR: 0.9, root: [0, -0.26, 0], roll: 0.55 }, 'out'],
+      [0.32, { ...TUCK, root: [0, -0.46, 0], roll: 2.1 }, 'lin'],
+      [0.5, { ...TUCK, root: [0, -0.72, 0], roll: 3.7 }, 'lin'],
+      [0.66, { ...TUCK, root: [0, -0.82, 0], roll: 5.0 }, 'lin'],
+      [0.84, { ...TUCK, spine: [0.75, 0, 0], head: [-0.1, 0, 0], armL: [-0.9, -0.2, 0.15], foreL: [-0.9, 0, 0], armR: [-0.7, 0.2, -0.15], foreR: [-1.0, 0, 0], handR: [0.6, 0, 0], legL: [-1.75, 0, 0.1], shinL: [2.0, 0, 0], legR: [-0.95, 0, -0.1], shinR: [2.0, 0, 0], footL: 0, footR: 0.5, roll: 6.1 }, 'lin'],
       [1, { roll: TAU }],
     ],
   },
@@ -654,7 +687,7 @@ const ACTIONS = {
     keys: [[0.3, { spine: [-0.3, 0.15, 0], head: [-0.35, 0, 0], armL: [-0.3, 0, 0.5], armR: [-0.3, 0, -0.5], root: [0, 0, -0.06] }, 'snap']],
   },
   gather: {
-    hideWeapon: true, holdU: 0.9,
+    calm: true, hideWeapon: true, holdU: 0.9,
     keys: [[0.1, CROUCH, 'out'], [0.92, CROUCH]],
     fn(Q, u, t, m) {
       const I = m.I, s = Math.sin(t * 8);
@@ -662,7 +695,7 @@ const ACTIONS = {
     },
   },
   fishCast: {
-    hideWeapon: true, showRod: true, hold: true,
+    calm: true, hideWeapon: true, showRod: true, hold: true,
     keys: [
       [0.32, { spine: [-0.25, -0.2, 0], head: [0, 0.2, 0], armR: [-2.6, 0, -0.2], foreR: [-0.7, 0, 0], handR: [0.6, 0, 0], armL: [-0.4, 0, 0.3], foreL: [-0.6, 0, 0] }, 'out'],
       [0.62, { spine: [0.28, 0.1, 0], armR: [-1.1, 0, -0.1], foreR: [-0.2, 0, 0], handR: [0.5, 0, 0], armL: [0.2, 0, 0.3], foreL: [-0.5, 0, 0] }, 'in'],
@@ -670,14 +703,64 @@ const ACTIONS = {
     ],
   },
   fishIdle: {
-    hideWeapon: true, showRod: true, loop: true,
+    calm: true, hideWeapon: true, showRod: true, loop: true,
     keys: [[0, FISH], [1, FISH]],
     fn(Q, u, t, m) {
       const I = m.I, s = Math.sin(t * 1.6);
       Q[I.foreR * 3] += 0.04 * s; Q[I.spine * 3] += 0.015 * s; Q[I.handR * 3] += 0.03 * Math.sin(t * 2.3);
     },
   },
+  // ---- 가만히 있을 때의 잔동작(윗몸만): 칼날 살피기, 시위 튕겨 보기, 갓 고쳐 쓰기, 목 풀기, 둘러보기
+  idleSword: {
+    calm: true, top: true,
+    keys: [
+      [0.24, { spine: [0.02, -0.14, 0], head: [0.1, -0.32, 0], armR: [-0.95, 0.25, -0.12], foreR: [-1.35, 0, 0], handR: [0.25, 0.1, 0], armL: [0.02, 0, 0.15], foreL: [-0.4, 0, 0] }],
+      [0.5, { spine: [0.02, -0.08, 0], head: [-0.02, -0.26, 0], armR: [-1.02, 0.3, -0.12], foreR: [-1.3, 0, 0], handR: [0.2, 0.75, 0], armL: [0.02, 0, 0.15], foreL: [-0.4, 0, 0] }],
+      [0.74, { spine: [0, 0.08, 0], head: [-0.06, 0.18, 0], armR: [0.3, 0, -0.36], foreR: [-0.12, 0, 0], handR: [0.75, 0, 0], armL: [0.06, 0, 0.16], foreL: [-0.24, 0, 0] }],
+    ],
+  },
+  idleBow: {
+    calm: true, top: true,
+    keys: [
+      [0.22, { spine: [0.05, -0.1, 0], head: [0.24, 0.1, 0], armL: [-0.95, -0.05, 0.12], foreL: [-0.85, 0, 0], armR: [-0.85, 0.2, -0.05], foreR: [-1.4, 0.4, 0] }],
+      [0.42, { spine: [0.03, -0.24, 0], head: [0.2, 0.2, 0], armL: [-1.0, -0.02, 0.12], foreL: [-0.8, 0, 0], armR: [-0.9, -0.35, -0.05], foreR: [-1.6, 0.4, 0] }],
+      [0.5, { spine: [0.02, -0.06, 0], head: [0.1, 0.05, 0], armL: [-0.95, -0.05, 0.12], foreL: [-0.85, 0, 0], armR: [-0.75, 0.1, -0.12], foreR: [-1.15, 0.2, 0] }, 'snap'],
+      [0.76, { spine: [-0.03, 0.12, 0], head: [-0.08, 0.3, 0], armL: [-0.15, 0.05, 0.14], foreL: [-0.5, 0, 0], armR: [0.05, 0, -0.12], foreR: [-0.35, 0, 0] }],
+    ],
+  },
+  idleStaff: {
+    calm: true, top: true,
+    keys: [
+      [0.24, { spine: [0.02, 0.1, 0], head: [0.14, -0.06, 0.05], armR: [0.1, 0, -0.42], foreR: [-1.15, 0, 0], handR: [-0.45, -0.46, 0], armL: [-1.85, 0.05, 0.42], foreL: [-1.75, -0.2, 0], handL: [-0.2, 0, 0] }],
+      [0.48, { spine: [-0.02, 0.06, 0], head: [-0.04, 0.12, 0], armR: [0.1, 0, -0.42], foreR: [-1.15, 0, 0], handR: [-0.45, -0.46, 0], armL: [-1.8, 0.05, 0.46], foreL: [-1.7, -0.2, 0], handL: [-0.1, 0, 0] }],
+      [0.76, { spine: [-0.03, 0.14, 0], head: [-0.12, 0.34, 0], armR: [0.1, 0, -0.42], foreR: [-1.15, 0, 0], handR: [-0.45, -0.46, 0], armL: [-0.2, 0, 0.2], foreL: [-0.8, -0.3, 0] }],
+    ],
+  },
+  idleDagger: {
+    calm: true, top: true,
+    keys: [
+      [0.2, { spine: [0.06, 0.1, 0.05], head: [0.12, 0.1, 0.3], armR: [-0.1, 0, -0.3], foreR: [-1.15, 0, 0], handR: [0.2, 0, 0], armL: [0.1, 0, 0.2], foreL: [-0.4, 0, 0], handL: [0.6, 0, 0] }],
+      [0.42, { spine: [0.02, -0.05, -0.05], head: [-0.08, -0.1, -0.3], armR: [-0.35, 0.2, -0.2], foreR: [-1.5, 0, 0], handR: [-0.35, 0, 0], armL: [0.12, 0, 0.24], foreL: [-0.4, 0, 0], handL: [0.6, 0, 0] }],
+      [0.7, { spine: [0.04, -0.2, 0], head: [-0.04, -0.4, 0], armR: [0.2, 0, -0.26], foreR: [-0.3, 0, 0], handR: [0.8, 0, 0], armL: [0.05, 0, 0.18], foreL: [-0.55, 0, 0], handL: [0.6, 0, 0] }],
+    ],
+  },
+  idleLook: {
+    calm: true, top: true, add: true,
+    keys: [[0.25, { spine: [-0.03, 0.22, 0.02], head: [-0.06, 0.42, 0.04] }], [0.45, { spine: [-0.03, 0.2, 0.02], head: [0, 0.36, 0.02] }], [0.72, { spine: [0.02, -0.16, -0.02], head: [0.04, -0.34, -0.04] }]],
+  },
+  // 말할 때의 몸짓: 한 손을 들어 보이며 고개를 끄덕인다
+  talk: {
+    calm: true, top: true, add: true,
+    keys: [
+      [0.18, { spine: [0.05, -0.06, 0], head: [0.12, 0.05, 0.04], armR: [-0.4, 0.1, -0.12], foreR: [-0.85, 0.25, 0], handR: [-0.2, 0, 0] }],
+      [0.36, { spine: [0.02, 0.05, 0], head: [-0.05, 0, -0.03], armR: [-0.28, 0, -0.26], foreR: [-0.65, 0, 0], handR: [0.1, 0, 0] }],
+      [0.54, { spine: [0.06, -0.04, 0], head: [0.14, 0.04, 0.02], armR: [-0.42, 0.1, -0.12], foreR: [-0.9, 0.25, 0], handR: [-0.2, 0, 0] }],
+      [0.76, { spine: [0.03, 0.02, 0], head: [0.02, 0, 0], armR: [-0.2, 0, -0.15], foreR: [-0.4, 0, 0] }],
+    ],
+  },
+  nod: { calm: true, top: true, add: true, keys: [[0.2, { spine: [0.05, 0, 0], head: [0.2, 0.05, 0] }], [0.38, { head: [-0.06, 0, 0] }], [0.56, { spine: [0.05, 0, 0], head: [0.18, -0.05, 0] }], [0.78, { head: [-0.02, 0, 0] }]] },
   cheer: {
+    calm: true,
     keys: [
       [0.16, { legL: [-0.55, 0, 0.1], shinL: [1.1, 0, 0], legR: [-0.55, 0, -0.1], shinR: [1.1, 0, 0], armL: [0.2, 0, 0.3], armR: [0.2, 0, -0.3], spine: [0.2, 0, 0] }, 'out'],
       [0.36, { root: [0, 0.45, 0], armL: [-0.2, 0, 2.6], armR: [-0.2, 0, -2.6], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0], head: [-0.3, 0, 0], spine: [-0.15, 0, 0], legL: [0.1, 0, 0.15], legR: [-0.2, 0, -0.1], shinR: [0.5, 0, 0] }, 'out'],
@@ -686,6 +769,7 @@ const ACTIONS = {
     ],
   },
 };
+const IDLES = { swordsman: 'idleSword', archer: 'idleBow', mage: 'idleStaff', assassin: 'idleDagger' };
 const FALLBACK = { swordsman: 'slashR', archer: 'shoot', mage: 'castFwd', assassin: 'stabR' };
 
 // 자세(직업/NPC)별 컴파일 캐시
@@ -701,7 +785,7 @@ const bodyCache = new Map();
 
 class Character extends Figure {
   constructor(body, def, key, classId) {
-    super(body, { stance: def.stance || NPC_STANCE, gait: def.gait, runOver: def.runOver });
+    super(body, { stance: def.stance || NPC_STANCE, calm: def.calm, gait: def.gait, runOver: def.runOver });
     this.classId = classId;
     this.weaponKind = classId ? def.weapon : null;
     this.weaponTier = 0;
@@ -710,6 +794,8 @@ class Character extends Figure {
     this._stanceOver = def.stance || NPC_STANCE;
     this._fallbackName = FALLBACK[classId] || 'hit';
     this.rod = null;
+    this._idleT = 5 + Math.random() * 9;
+    this._grips = !!def.spec.hands;
     this._weaponHidden = false;
     this.weaponTip = new THREE.Object3D();
     this.rodTip = new THREE.Object3D();
@@ -720,11 +806,26 @@ class Character extends Figure {
     this.weaponTip.position.set(0, GRIP_Y, 0);
   }
 
+  // 한참 가만히 서 있으면 직업에 맞는 잔동작을 한다
+  update(dt) {
+    const a = this.action;
+    if (a && a.def.top && (this.moveTarget > 0 || this.dead)) this.stop();
+    if (a || this.move > 0 || this.calmW < 0.98 || this.dead || this._stealth) this._idleT = Math.max(this._idleT, 4);
+    else if ((this._idleT -= dt) <= 0) {
+      this._idleT = 9 + Math.random() * 11;
+      this.play(IDLES[this.classId] && Math.random() < 0.7 ? IDLES[this.classId] : 'idleLook', 2.6 + Math.random() * 0.8);
+    }
+    super.update(dt);
+  }
+
+  // 말하는 몸짓. 손에 물건을 든 사람은 고개만 끄덕인다
+  gesture(dur = 1.7) { if (!this.action && !this.dead) this.play(this._grips ? 'nod' : 'talk', dur); }
+
   resolveAction(name) {
     let a = this._actionSet.get(name);
     if (a === undefined) {
       const def = ACTIONS[name] || ACTIONS[this._fallbackName];
-      a = def ? compileAction(this.rig, this.stance, def) : null;
+      a = def ? compileAction(this.rig, def.calm ? this.calm : this.stance, def) : null;
       this._actionSet.set(name, a);
     }
     return a;
@@ -781,6 +882,7 @@ class Character extends Figure {
   }
 
   onAction(def) {
+    if (this.classId) this.alertT = def.calm ? 0 : 4.5;       // 싸움 동작을 하면 한동안 싸움 자세를 지킨다
     this._weaponHidden = !!def.hideWeapon;
     this._applyWeaponVis();
     if (def.showRod) {

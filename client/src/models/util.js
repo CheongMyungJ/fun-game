@@ -730,12 +730,27 @@ const EASE = {
   snap: (t) => 1 - Math.pow(1 - t, 4),
 };
 
-// def: { keys: [[u, overrides, ease?], ...], upper, hold, loop, noGround, hideWeapon, showRod, fn(P, u, t, model) }
+const FALL = [0, 0.55];      // 쓰러질 때 발이 땅을 떠나는 구간(0~1)
+// noGround: true 면 내내, 0~1 이면 그때까지 발을 땅에 맞추지 않는다
+// def: { keys: [[u, overrides, ease?], ...], upper(달리며 할 수 있음), top(윗몸만), hold, loop, noGround, hideWeapon, showRod, fn(P, u, t, model) }
 // 첫 키(u=0)와 끝 키(u=1)가 없으면 자세(stance)로 채운다. hold/loop 동작은 끝 키를 채우지 않는다.
+// 이웃한 두 구간이 모두 'io' 인 키는 멈추지 않고 지나가도록 기울기를 준다(넘치지 않는 단조 3차 보간).
 export function compileAction(rig, stance, def) {
-  const keys = def.keys.map(([u, o, e]) => ({ u, pose: makePose(rig, stance, o), ease: EASE[e || 'io'] }));
-  if (!keys.length || keys[0].u > 0) keys.unshift({ u: 0, pose: makePose(rig, stance), ease: EASE.io });
-  if (keys[keys.length - 1].u < 1 && !def.hold && !def.loop) keys.push({ u: 1, pose: makePose(rig, stance), ease: EASE.io });
+  // add: 키의 값을 자세에 더한다(누구에게나 쓰는 몸짓)
+  const pose = (o) => { if (!def.add) return makePose(rig, stance, o); const p = makePose(rig, null, o); for (let i = 0; i < p.length; i++) p[i] += stance[i]; return p; };
+  const keys = def.keys.map(([u, o, e]) => ({ u, pose: pose(o), io: !e || e === 'io', ease: EASE[e || 'io'], tan: null }));
+  if (!keys.length || keys[0].u > 0) keys.unshift({ u: 0, pose: makePose(rig, stance), io: true, ease: EASE.io, tan: null });
+  if (keys[keys.length - 1].u < 1 && !def.hold && !def.loop) keys.push({ u: 1, pose: makePose(rig, stance), io: true, ease: EASE.io, tan: null });
+  for (let i = 1; i < keys.length - 1; i++) {
+    const a = keys[i - 1], k = keys[i], b = keys[i + 1];
+    if (!k.io || !b.io) continue;
+    const h0 = k.u - a.u, h1 = b.u - k.u;
+    k.tan = new Float32Array(rig.size);
+    for (let j = 0; j < rig.size; j++) {
+      const d0 = (k.pose[j] - a.pose[j]) / h0, d1 = (b.pose[j] - k.pose[j]) / h1;
+      if (d0 * d1 > 0) k.tan[j] = (3 * (h0 + h1)) / ((2 * h1 + h0) / d0 + (h1 + 2 * h0) / d1);
+    }
+  }
   return { ...def, keys };
 }
 
@@ -746,12 +761,61 @@ export function sampleAction(action, u, out) {
   if (u >= last.u) { out.set(last.pose); return out; }
   let i = 1;
   while (keys[i].u < u) i++;
-  const a = keys[i - 1], b = keys[i];
-  const t = b.ease((u - a.u) / (b.u - a.u));
+  const a = keys[i - 1], b = keys[i], h = b.u - a.u, r = (u - a.u) / h, t = b.ease(r);
   const pa = a.pose, pb = b.pose;
   for (let k = 0; k < out.length; k++) out[k] = pa[k] + (pb[k] - pa[k]) * t;
+  if (a.tan) { const c = h * r * (1 - r) * (1 - r); for (let k = 0; k < out.length; k++) out[k] += c * a.tan[k]; }
+  if (b.tan) { const c = h * r * r * (r - 1); for (let k = 0; k < out.length; k++) out[k] += c * b.tan[k]; }
   return out;
 }
+
+// ------------------------------------------------------------------ 용수철로 따라가기
+// 동작 포즈를 그대로 쓰지 않고 관절마다 용수철로 뒤쫓게 한다. 골반 → 몸통 → 팔 → 손 순으로 늦어져
+// 힘이 몸통에서 손끝으로 흘러가고, 동작이 바뀌어도 끊기지 않으며, 손끝은 살짝 지나쳤다가 돌아온다.
+const LAG = {     // [빠르기(rad/s), 감쇠비]
+  hips: [58, 1], torso: [52, 1], arm: [50, 0.92], fore: [44, 0.82], hand: [36, 0.72], head: [30, 0.9], leg: [54, 1], tail: [26, 0.7], root: [48, 1],
+};
+const LAG_KEYS = Object.keys(LAG), LAG_N = LAG_KEYS.length;
+const LEAD = 0.034;                 // 뒤쫓는 만큼 미리 읽어 두어 맞는 순간이 늦어지지 않게 한다
+const _lag = new Float64Array(LAG_N * 4);
+let _lagDt = -1;
+function lagCoefs(dt) {
+  if (dt === _lagDt) return _lag;
+  _lagDt = dt;
+  LAG_KEYS.forEach((k, i) => {
+    const [w, z] = LAG[k], e = Math.exp(-z * w * dt), o = i * 4;
+    if (z >= 1) { _lag[o] = e * (1 + w * dt); _lag[o + 1] = e * dt; _lag[o + 2] = -e * w * w * dt; _lag[o + 3] = e * (1 - w * dt); return; }
+    const wd = w * Math.sqrt(1 - z * z), c = Math.cos(wd * dt), s = Math.sin(wd * dt), q = (z * w) / wd;
+    _lag[o] = e * (c + q * s); _lag[o + 1] = (e * s) / wd; _lag[o + 2] = (-e * w * w * s) / wd; _lag[o + 3] = e * (c - q * s);
+  });
+  return _lag;
+}
+function lagGroup(name) {
+  if (/^(root|hips|body|base)$/.test(name)) return 'hips';
+  if (/^(spine|chest)$/.test(name)) return 'torso';
+  if (/^(head|neck|jaw|eyes|n\d)/.test(name)) return 'head';
+  if (/^hand/.test(name)) return 'hand';
+  if (/^fore/.test(name)) return 'fore';
+  if (/^arm/.test(name)) return 'arm';
+  if (/^(leg|shin|foot|paw)/.test(name)) return 'leg';
+  return 'tail';
+}
+const lagMaps = new WeakMap();      // 리그 → 채널별 [묶음 번호 × 4]
+function lagMap(rig) {
+  let m = lagMaps.get(rig);
+  if (!m) {
+    m = new Uint8Array(rig.count * 3 + 3).fill(LAG_KEYS.indexOf('root') * 4);
+    rig.names.forEach((n, i) => { m[i * 3] = m[i * 3 + 1] = m[i * 3 + 2] = LAG_KEYS.indexOf(lagGroup(n)) * 4; });
+    lagMaps.set(rig, m);
+  }
+  return m;
+}
+// 감쇠 용수철 하나(몸 기울기·맞은 반동). s: [값, 속도]
+function spring(s, target, w, z, dt) {
+  const n = Math.max(1, Math.ceil(dt * w * 2)), h = dt / n;
+  for (let i = 0; i < n; i++) { s[1] += (w * w * (target - s[0]) - 2 * z * w * s[1]) * h; s[0] += s[1] * h; }
+}
+const wrapPi = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a + Math.PI : a - Math.PI; };
 
 // ------------------------------------------------------------------ 모델 기반 클래스
 // 리그 하나 + 스킨 메시(본체) + 선택적 발광 메시. 하위 클래스가 locomotion()을 구현한다.
@@ -793,20 +857,38 @@ export class RigModel {
     }
 
     this.time = Math.random() * 10;
-    this.phase = Math.random() * 6.28;
-    this.move = 0;
+    this.seed = Math.random() * 6.28;
+    // 이동: 그룹이 실제로 움직인 거리에서 속력·방향·회전을 읽는다(inWorld). 뷰어처럼 제자리면 refSpeed 로 흉내 낸다
+    this.inWorld = false;
+    this.refSpeed = 6.5;                     // setMove(1) 이 뜻하는 빠르기(m/s)
     this.moveTarget = 0;
+    this.move = 0;                           // 걸음 비중 0(서 있음)..1
+    this.v = 0;                              // 부드럽게 한 속력(모델 단위/초)
+    this.dist = 0;                           // 이번 프레임에 간 거리(모델 단위)
+    this.dir = 1;                            // 뒷걸음이면 -1
+    this.cyc = Math.random();                // 걸음 위상 0..1
+    this.shuffle = 0;                        // 제자리에서 돌 때 발을 옮겨 딛는 정도
+    this.legK = 1;                           // 다리 길이 비율(보폭의 기준)
+    this._at = { x: 0, z: 0, r: 0, on: false, vf: 0, w: 0 };
+    this._lx = [0, 0]; this._lz = [0, 0]; this._tn = [0, 0];      // 가속·회전에 따른 몸 기울기
+    this._jx = [0, 0]; this._jz = [0, 0]; this._jy = [0, 0];      // 맞은 반동
+    this.leanX = this.leanZ = this.turn = 0;
     this.P = new Float32Array(rig.size);     // 계산 중인 포즈
     this.Q = new Float32Array(rig.size);     // 동작 포즈
-    this.cur = new Float32Array(rig.size);   // 마지막으로 적용한 포즈
-    this.snap = new Float32Array(rig.size);  // 동작 전환 시 이어 붙이기용
-    this.xfade = 0;
+    this.D = new Float32Array(rig.count * 3 + 3);    // 걸음 자세에서 동작 쪽으로 벗어난 정도(용수철)
+    this.Dv = new Float32Array(rig.count * 3 + 3);
+    this._dOn = false;
+    this._lagMap = lagMap(rig);
+    this._gw = 1;                            // 발을 땅에 맞추는 정도
+    this._spin = 0; this._roll = 0;          // 돌다가 끊긴 동작의 남은 각도
     this.action = null;                      // { def, t, dur, loop }
     this.actions = {};                       // 이름 → 컴파일된 동작
     this.fallback = null;
     this.dead = false;
     this.deadW = 0;
+    this.deadT = 0;
     this.deadPose = null;
+    this.deadAct = null;
     this._flashT = 0;
     this._stealth = false;
     this._extraDispose = [];
@@ -828,9 +910,7 @@ export class RigModel {
     if (this.dead) return;
     const def = this.resolveAction(name, opts) || this.fallback;
     if (!def) return;
-    this.snap.set(this.cur);
-    this.snap[this.rig.SPIN] = 0; this.snap[this.rig.ROLL] = 0;
-    this.xfade = 1;
+    this._keepTurn();
     this.action = { def, t: 0, dur: Math.max(0.05, dur), loop: !!(opts.loop || def.loop), hold: !!def.hold, opts, name };
     this.onAction(def, opts);
   }
@@ -838,11 +918,14 @@ export class RigModel {
 
   stop() {
     if (!this.action) return;
-    this.snap.set(this.cur);
-    this.snap[this.rig.SPIN] = 0; this.snap[this.rig.ROLL] = 0;
-    this.xfade = 1;
+    this._keepTurn();
     this.action = null;
     this.onActionEnd();
+  }
+  // 빙글 도는 동작이 중간에 끊기면 남은 각도를 가까운 쪽으로 마저 돈다
+  _keepTurn() {
+    if (!this.action) return;
+    this._spin = wrapPi(this.P[this.rig.SPIN]); this._roll = wrapPi(this.P[this.rig.ROLL]);
   }
 
   setDead(on) {
@@ -850,7 +933,8 @@ export class RigModel {
     if (on === this.dead) return;
     this.dead = on;
     if (on && this.action) { this.action = null; this.onActionEnd(); }
-    if (!on) this.deadW = 0;
+    this.deadT = 0;
+    if (!on) { this.deadW = 0; this.D.fill(0); this.Dv.fill(0); this._gw = 1; }
   }
 
   flash(hex = 0xffffff) {
@@ -858,10 +942,11 @@ export class RigModel {
     for (const m of this._mats) if (m.emissive) m.emissive.set(hex).multiplyScalar(0.7);
   }
 
-  // 맞았을 때 몸이 순간 찌그러졌다 돌아오는 반동. k: 0..1
-  impact(k = 0.6) {
-    this._punch = Math.max(this._punch, Math.min(1, k));
+  // 맞았을 때 움찔하는 반동. k: 0..1, (lx, lz): 힘이 향하는 쪽(모델 기준, +z 앞 / +x 왼쪽)
+  impact(k = 0.6, lx = 0, lz = -1) {
+    this._punch = Math.max(this._punch, Math.min(1, k) * this.squash);
     this._punchT = 0;
+    this._jx[1] += lz * k * 5.5; this._jz[1] -= lx * k * 5.5; this._jy[1] += (lx * 3 + (Math.random() - 0.5) * 4) * k;
   }
 
   setStealth(on) {
@@ -956,79 +1041,129 @@ export class RigModel {
     }
   }
 
+  // 그룹이 움직인 만큼에서 걸음에 쓸 속력·방향·회전 속도를 읽고, 가속과 회전에 따른 몸 기울기를 구한다
+  _track(dt) {
+    const at = this._at, p = this.group.position, ry = this.group.rotation.y, sc = this.scale;
+    if (!(dt > 0)) { this.dist = 0; return; }
+    const want = this.moveTarget > 0 && !this.dead;
+    let v = 0, w = 0, dist = 0;
+    if (this.inWorld) {
+      const dx = p.x - at.x, dz = p.z - at.z;
+      let d = Math.hypot(dx, dz);
+      if (!at.on || d > 2.5) d = 0; else w = wrapPi(ry - at.r) / dt;
+      at.on = true; at.x = p.x; at.z = p.z; at.r = ry;
+      if (want) {
+        v = Math.min(d / dt, this.refSpeed * 1.8);
+        if (d > 1e-4) this.dir = (dx * Math.sin(ry) + dz * Math.cos(ry)) < -0.35 * d ? -1 : 1;
+        // 벽에 막혔으면 제자리걸음을 작게
+        if (v < this.refSpeed * 0.12) v = this.refSpeed * 0.12;
+        dist = v * dt;
+      }
+    } else if (want) { v = this.moveTarget * this.refSpeed; dist = v * dt; this.dir = 1; }
+    v /= sc; this.dist = dist / sc;
+    const v0 = this.v;
+    this.v += (v - this.v) * (1 - Math.exp(-dt * (v > this.v ? 16 : 11)));
+    const full = 0.95 * Math.sqrt(this.legK), mt = want ? Math.min(1, v / full) : 0;
+    this.move += (mt - this.move) * (1 - Math.exp(-dt * (mt > this.move ? 14 : 9)));
+    if (this.move < 0.004 && !want) this.move = 0;
+    // 회전 속도(부드럽게)
+    at.w += (Math.max(-9, Math.min(9, w)) - at.w) * (1 - Math.exp(-dt * 12));
+    const turning = this.action ? 0 : Math.min(1, Math.max(0, Math.abs(at.w) - 0.5) / 2.2) * (1 - this.move);
+    this.shuffle += (turning - this.shuffle) * (1 - Math.exp(-dt * 9));
+    if (this.shuffle < 0.01) this.shuffle = 0;
+    // 몸 기울기: 박차고 나갈 때 앞으로, 멈출 때 뒤로, 돌 때 안쪽으로
+    const kv = 1 / Math.sqrt(this.legK), acc = ((this.v - v0) / dt) * this.dir;
+    const cl = (x, m) => (x < -m ? -m : x > m ? m : x);
+    spring(this._lx, cl(acc * 0.013 * kv, 0.26), 13, 0.62, dt);
+    spring(this._lz, cl(-this.v * at.w * 0.011 * kv, 0.2), 10, 0.75, dt);
+    spring(this._tn, cl(at.w * 0.075, 0.42), 12, 0.8, dt);
+    this.leanX = this._lx[0]; this.leanZ = this._lz[0]; this.turn = this._tn[0];
+  }
+
   update(dt) {
     if (!(dt > 0)) dt = 0;
     if (dt > 0.1) dt = 0.1;
-    const rig = this.rig, P = this.P, Q = this.Q;
+    const rig = this.rig, P = this.P, Q = this.Q, D = this.D, Dv = this.Dv, n3 = rig.count * 3;
     this.time += dt;
-    this.move += (this.moveTarget - this.move) * Math.min(1, dt * 10);
+    this._track(dt);
     if (this._flashT > 0) {
       this._flashT -= dt;
       if (this._flashT <= 0) for (const m of this._mats) if (m.emissive) m.emissive.setRGB(0, 0, 0);
     }
 
-    this.locomotion(P, this.time, this.dead ? 0 : this.move, dt);
-    let groundW = 1;
+    this.locomotion(P, this.time, this.move, dt);
 
+    // ---- 동작: 걸음 자세에서 벗어날 목표를 정한다
+    let w = 0, wl = 0, wr = 0, gw = 1;
     const a = this.action;
-    if (a) {
+    if (this.dead && (this.deadAct || this.deadPose)) {
+      if (!this.deadAct) this.deadAct = this._fallKeys();
+      this.deadT += dt;
+      this.deadW = Math.min(1, this.deadT / 0.6);
+      sampleAction(this.deadAct, Math.min(1, this.deadT / this.deadAct.dur), Q);
+      w = wl = wr = 1; { const f = this.deadAct.fall || FALL; gw = 1 - EASE.io(Math.min(1, Math.max(0, (this.deadT / this.deadAct.dur - f[0]) / (f[1] - f[0])))); }
+      P[rig.SPIN] = 0; P[rig.ROLL] = 0;
+    } else if (a) {
       a.t += dt;
-      let u = a.t / a.dur;
-      let w = 1;
-      const tin = Math.min(0.07, a.dur * 0.25);
-      if (a.t < tin) w = a.t / tin;
+      const ts = a.t + LEAD;
+      let u = ts / a.dur;
+      w = 1;
       if (a.loop) {
         const hu = a.def.holdU ?? 1;
         if (u > hu) u = hu;
       } else if (a.hold) {
         if (u > 1) u = 1;
-        if (a.t > a.dur + 4) { this.action = null; this.onActionEnd(); }
+        if (a.t > a.dur + 4) { this.action = null; this.onActionEnd(); w = 0; }
       } else {
-        const tout = Math.min(0.14, a.dur * 0.3);
-        if (a.t > a.dur - tout) w = Math.min(w, Math.max(0, (a.dur - a.t) / tout));
-        if (a.t >= a.dur) { this.action = null; this.onActionEnd(); w = 0; u = 1; }
+        const tout = Math.min(0.16, a.dur * 0.3);
+        if (ts > a.dur - tout) w = EASE.io(Math.max(0, (a.dur - ts) / tout));
+        if (u > 1) u = 1;
+        if (a.t >= a.dur) { this.action = null; this.onActionEnd(); w = 0; }
       }
       if (w > 0) {
         sampleAction(a.def, u, Q);
         if (a.def.fn) a.def.fn(Q, u, a.t, this);
-        const wl = a.def.upper ? w * (1 - this.move) : w;   // 다리는 이동 중이면 걷기 유지
-        const legs = this.legMask;
-        const n3 = rig.count * 3;
-        for (let i = 0; i < n3; i++) {
-          const ww = legs && legs[i] ? wl : w;
-          P[i] += (Q[i] - P[i]) * ww;
-        }
-        P[rig.PX] += (Q[rig.PX] - P[rig.PX]) * w;
-        P[rig.PY] += (Q[rig.PY] - P[rig.PY]) * w;
-        P[rig.PZ] += (Q[rig.PZ] - P[rig.PZ]) * w;
-        P[rig.SPIN] = Q[rig.SPIN];
-        P[rig.ROLL] = Q[rig.ROLL];
-        if (a.def.noGround) groundW = 1 - w;
+        P[rig.SPIN] = Q[rig.SPIN]; P[rig.ROLL] = Q[rig.ROLL];
+        wl = a.def.top ? 0 : a.def.upper ? w * (1 - this.move) : w;     // 다리: top 은 늘 그대로, upper 는 이동 중이면 걷기 유지
+        wr = a.def.top ? 0 : w;
+        if (a.def.noGround) gw = 1 - w * (a.def.noGround < 1 ? 1 - EASE.io(Math.min(1, Math.max(0, (u - a.def.noGround) / 0.12))) : 1);
+      } else { P[rig.SPIN] = 0; P[rig.ROLL] = 0; }
+    } else { P[rig.SPIN] = 0; P[rig.ROLL] = 0; }
+    if (this._spin !== 0 || this._roll !== 0) {
+      const e = Math.exp(-dt * 13);
+      this._spin *= e; this._roll *= e;
+      if (Math.abs(this._spin) + Math.abs(this._roll) < 0.004) this._spin = this._roll = 0;
+      P[rig.SPIN] += this._spin; P[rig.ROLL] += this._roll;
+    }
+
+    // ---- 용수철로 뒤쫓기
+    if (w > 0 || this._dOn) {
+      const C = lagCoefs(dt), map = this._lagMap, legs = this.legMask;
+      let most = 0;
+      for (let i = 0; i < n3 + 3; i++) {
+        const ww = i >= n3 ? wr : legs && legs[i] ? wl : w, g = ww > 0 ? (Q[i] - P[i]) * ww : 0, o = map[i];
+        const x = D[i] - g, v = Dv[i];
+        const nx = C[o] * x + C[o + 1] * v, nv = C[o + 2] * x + C[o + 3] * v;
+        D[i] = g + nx; Dv[i] = nv;
+        P[i] += D[i];
+        const m = Math.abs(D[i]) + Math.abs(nv) * 0.02;
+        if (m > most) most = m;
       }
+      this._dOn = w > 0 || most > 0.0015;
+      if (!this._dOn) { D.fill(0); Dv.fill(0); }
+    }
+    this._gw += (gw - this._gw) * (1 - Math.exp(-dt * 34));
+    if (gw === 1 && this._gw > 0.995) this._gw = 1;
+
+    // ---- 맞은 반동
+    const jx = this._jx, jz = this._jz, jy = this._jy;
+    if (jx[0] || jx[1] || jz[0] || jz[1] || jy[0] || jy[1]) {
+      spring(jx, 0, 17, 0.42, dt); spring(jz, 0, 17, 0.42, dt); spring(jy, 0, 15, 0.45, dt);
+      if (Math.abs(jx[0]) + Math.abs(jz[0]) + Math.abs(jy[0]) < 0.002 && Math.abs(jx[1]) + Math.abs(jz[1]) + Math.abs(jy[1]) < 0.03) jx[0] = jx[1] = jz[0] = jz[1] = jy[0] = jy[1] = 0;
+      else if (!this.dead) this.flinch(P, jx[0], jz[0], jy[0]);
     }
 
-    // 동작 사이를 부드럽게 잇기
-    if (this.xfade > 0) {
-      const s = this.xfade * this.xfade * (3 - 2 * this.xfade);
-      const n3 = rig.count * 3 + 3;
-      for (let i = 0; i < n3; i++) P[i] += (this.snap[i] - P[i]) * s;
-      this.xfade -= dt / 0.08;
-    }
-
-    // 사망 포즈
-    if (this.dead || this.deadW > 0) {
-      this.deadW = this.dead ? Math.min(1, this.deadW + dt / 0.55) : 0;
-      if (this.deadPose && this.deadW > 0) {
-        const s = EASE.in(this.deadW);
-        const n3 = rig.count * 3 + 3;
-        for (let i = 0; i < n3; i++) P[i] += (this.deadPose[i] - P[i]) * s;
-        P[rig.SPIN] = 0; P[rig.ROLL] = 0;
-        groundW *= 1 - s;
-      }
-    }
-
-    this.applyPose(P, groundW);
-    this.cur.set(P);
+    this.applyPose(P, this._gw);
     if (this._punch > 0) {
       // 감쇠하는 출렁임: 위아래로 눌렸다가 되돌아온다
       this._punchT += dt;
@@ -1039,6 +1174,29 @@ export class RigModel {
     }
     if (this.dangles.length) this._updateDangles(dt);
     this.afterUpdate?.(dt);
+  }
+
+  // 맞은 쪽으로 몸통이 젖혀지고 머리가 뒤따라 흔들린다
+  flinch(P, x, z, y) {
+    const I = this.I, up = I.chest ?? I.n2, hd = I.head, lo = I.spine ?? I.neck ?? I.n1;
+    if (lo !== undefined) { P[lo * 3] += x * 0.7; P[lo * 3 + 1] += y * 0.6; P[lo * 3 + 2] += z * 0.7; }
+    if (up !== undefined && I.spine !== undefined) P[up * 3] += x * 0.35;
+    if (hd !== undefined) { P[hd * 3] += x * 0.55; P[hd * 3 + 1] += y * 0.5; P[hd * 3 + 2] += z * 0.55; }
+    for (const n of ['armL', 'armR']) if (I[n] !== undefined) { P[I[n] * 3] -= x * 0.6; P[I[n] * 3 + 2] += (n === 'armL' ? 1 : -1) * Math.abs(x) * 0.5; }
+  }
+
+  // 쓰러지는 동작: 무릎이 꺾이고 → 넘어가고 → 바닥에 닿아 살짝 튄 뒤 늘어진다
+  _fallKeys() {
+    const rig = this.rig, base = this.stance || makePose(rig), end = this.deadPose, mix = (k) => {
+      const p = new Float32Array(rig.size);
+      for (let i = 0; i < p.length; i++) p[i] = base[i] + (end[i] - base[i]) * k;
+      return p;
+    };
+    const py = rig.PY, k = (u, pose, e) => ({ u, pose, io: !e, ease: EASE[e || 'io'], tan: null });
+    const b1 = mix(0.22), b2 = mix(1), b3 = mix(0.93);
+    b1[py] = base[py] + (end[py] - base[py]) * 0.34;
+    b3[py] = end[py] * 0.95;
+    return { dur: 0.85, keys: [k(0, mix(0)), k(0.3, b1, 'out'), k(0.66, b2, 'in'), k(0.8, b3, 'out'), k(1, b2, 'in')] };
   }
 
   applyPose(P, groundW) {
@@ -1067,6 +1225,7 @@ export class RigModel {
 }
 const _dp = new THREE.Vector3(), _ds = new THREE.Vector3(), _dr = new THREE.Vector3(), _dv = new THREE.Vector3(), _dt = new THREE.Vector3(), _dl = new THREE.Vector3();
 const _dq = new THREE.Quaternion(), _dqi = new THREE.Quaternion(), _dqq = new THREE.Quaternion(), _dident = new THREE.Quaternion();
+RigModel.prototype.squash = 1;            // 맞았을 때 찌그러지는 정도
 RigModel.prototype.rollBone = -1;
 RigModel.prototype.legMask = null;
 

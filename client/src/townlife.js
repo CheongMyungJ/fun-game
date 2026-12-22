@@ -91,6 +91,7 @@ export class TownLife {
     if (kind === 'hen') { const h = createHen(i); a.group = h.group; a.head = h.head; a.height = h.height; a.sp = 0.9; a.span = 3; }
     else {
       a.model = kind === 'dog' ? createDog(look) : createCharacter({ npcLook: look, seed: i * 7 + 3 });
+      a.model.inWorld = true;
       a.group = a.model.group; a.height = a.model.height || 1.8;
       a.sp = kind === 'dog' ? 2.6 : rand(1.25, 1.65); a.span = kind === 'dog' ? 12 : 22;
     }
@@ -145,7 +146,11 @@ export class TownLife {
       } else {
         a.group.position.set(a.x, y, a.z);
         a.group.rotation.y = a.r;
-        a.model.setMove(a.v > 0.15 ? (a.kind === 'dog' ? 0.55 : 0.32) : 0);
+        a.model.setMove(a.v > 0.15 ? 1 : 0);
+        if (a.kind === 'man') {
+          const off = me && dMe < 4.5 ? angleDiff(Math.atan2(px - a.x, pz - a.z), a.r) : 9;      // 지나가는 이를 눈으로 좇는다
+          a.model.lookYaw = Math.abs(off) < 1.7 ? off : 0;
+        }
         a.model.update(dt);
         const ol = Math.hypot(cam.x - a.x, cam.z - a.z) < (this.quality === 'high' ? 40 : 26);
         if (ol !== a.ol) { a.ol = ol; a.model.setOutline?.(ol); }
@@ -190,5 +195,6 @@ export class TownLife {
     el.className = 'say'; el.textContent = pool[Math.floor(Math.random() * pool.length)];
     document.getElementById('plates').appendChild(el);
     a.bubble = el; this.speaker = a; this.speakT = 4.2;
+    a.model.gesture?.(1.9);
   }
 }

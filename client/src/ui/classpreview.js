@@ -68,7 +68,7 @@ function frame(now) {
     const size = renderer.getSize(_size);
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
     for (const id in models) models[id].group.visible = id === t.classId;
-    m.group.rotation.y = 0.45 + Math.sin(spin) * 0.5;
+    m.group.rotation.y = (t.classId === 'mage' ? -0.4 : 0.45) + Math.sin(spin) * 0.5;   // 도사는 지팡이가 얼굴을 가리지 않는 쪽으로
     // 카드가 납작하면 상반신을, 길쭉하면 전신을 잡는다
     const aspect = w / h;
     camera.aspect = aspect;
