@@ -5,7 +5,7 @@ import { SPAWNS, generateNodes } from '../../shared/world.js';
 import { MONSTERS, ELITE_CHANCE } from '../../shared/monsters.js';
 import { ST_DEAD, ST_GATHER, ST_FISH } from '../../shared/protocol.js';
 import { Grid, gridOf } from './aoi.js';
-import { createPlayer, updatePlayer, saveData, charState, publicBuffs, weaponTier, BUDGET_CAP } from './player.js';
+import { createPlayer, updatePlayer, saveData, charState, publicBuffs, BUDGET_CAP } from './player.js';
 import { spawnMonster, updateMonster } from './monsters.js';
 import { updateProjectiles } from './combat.js';
 import { stopLife } from './life.js';
@@ -196,7 +196,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: weaponTier(e), ti: e.title || undefined };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, lk: e.look, ti: e.title || undefined };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };

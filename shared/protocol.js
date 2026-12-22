@@ -32,7 +32,8 @@
 //  gather    { id }                            채집지 엔티티 id 채집 시작(보물 궤짝도 같다)   gatherCancel {}
 //  fish      {}                                낚시 시작(물가에서)             fishReel {} 입질 때 당기기   fishCancel {}
 //  use       { slot }                          인벤토리 칸의 소모품 사용
-//  equip     { slot }                          인벤토리 칸의 장비 착용(기존 장비와 교체)
+//  equip     { slot }                          인벤토리 칸의 장비 착용(기존 장비와 교체). 꾸미기 장비면 옷장에 넣고 바로 걸친다
+//  dress     { slot, id }                      부위마다 보여 줄 모습 고르기(looks.js). slot: LOOK_SLOTS, id: '' 찬 장비 | '-' 기본 차림 | 'x' 벗기 | 옷장의 물건
 //  unequip   { eslot }                         장비 해제 ('weapon'|'head'|'body'|'feet'|'acc')
 //  drop      { slot, n? }                      아이템 버리기(삭제)
 //  move      { from, to }                      인벤토리 칸 이동/교환
@@ -40,7 +41,7 @@
 //  sell      { npc, slot, n }                  아무 상인에게 판매
 //  tradeInfo { npc }                           무역 시세 요청 → market
 //  tradeBuy  { npc, item, n }                  무역품 구매    tradeSell { npc, slot, n } 무역품 판매
-//  craft     { npc, recipe, n }                제작/요리 (cook → 주모, forge → 대장장이)
+//  craft     { npc, recipe, n }                제작/요리 (cook → 주모, forge → 대장장이, sew → 침선장)
 //  enhance   { npc, where:'inv'|'eq', slot }   강화 (대장장이). slot: 인벤토리 칸 번호 또는 장비 슬롯 이름
 //  salvage   { npc, slots:[칸 번호] }          장비 분해 → 기운 조각 (대장장이)
 //  reroll    { npc, where, slot, i }           재련: 옵션 i 번째 줄을 다시 뽑는다 (대장장이). where, slot 은 enhance 와 같다
@@ -94,7 +95,8 @@
 //                                              mods: 장비 옵션·수련·칭호·가호가 더해 준 능력 { [MOD_KEYS]: 비율 }
 //  inv       { inv: [Slot|null x INV_SIZE] }   인벤토리 전체
 //  eq        { eq: { weapon, head, body, feet, acc } }
-//  look      { id, w, ti? }                    다른 플레이어의 무기 외형(무기 단계 1~6)·칭호(업적 id) 변경
+//  dress     { dress }                         내 옷장(CharState.dress 와 같은 모양)
+//  look      { id, lk?, ti? }                  다른 플레이어의 겉모습(looks.js 의 lookString)·칭호(업적 id) 변경
 //  loot      { items: [{ id, n, r?, u? }], gold, xp, chest? }   획득 알림. u: 전설 고유 능력, chest: 궤짝에서 나옴
 //  q         { q: { active: { [questId]: [목표별 진행 수] }, done: [questId] } }
 //  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp} } }
@@ -136,7 +138,7 @@
 //  pong      { c, now }
 //
 // ---------------- 자료형 ----------------
-//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, w: 무기 단계(1~6), ti?: 칭호(업적 id) }
+//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id) }
 //  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계 }
 //  Entity(채집지):   { id, k:'n', m: 채집지 종류, x, z, up: 1|0 }
 //  Event: { id, k:'raid'|'gold'|'seal', x, z, lv, until, v: 진행 0~100 }
@@ -144,6 +146,7 @@
 //  CharState: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit,
 //               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool, rage, mods,
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
+//               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] },
 //               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },
 //               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }
 

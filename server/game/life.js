@@ -1,7 +1,7 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
 import { josa } from '../../shared/josa.js';
 import { NODE_TYPES, ZONES, areaAt, fishingSpotAt } from '../../shared/world.js';
-import { ITEMS, FISH_TABLE, FISHING } from '../../shared/items.js';
+import { ITEMS, FISH_TABLE, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
 import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
@@ -87,13 +87,15 @@ export function chestLevel(x, z) {
   return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : 8;
 }
 function openChest(world, p, node, type) {
-  if (freeSlots(p.inv) < 2) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 두 칸 이상 비워 두세요.' });
+  if (freeSlots(p.inv) < 3) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 세 칸 이상 비워 두세요.' });
   node.up = 0;
   node.respawnAt = world.now + type.respawn * 1000 * (0.7 + Math.random() * 0.6);
   world.sendNear(node, { t: 'node', id: node.id, up: 0 });
   world.send(p, { t: 'gather', s: 'done', id: node.id });
   const lv = Math.max(1, Math.min(chestLevel(node.x, node.z), p.lv + 4));
-  const items = [{ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, Math.min(6, Math.floor(lv / 5) + 1), 1)];
+  const items = [];
+  if (Math.random() < CHEST_COSTUMES.p) items.push({ id: CHEST_COSTUMES.ids[Math.floor(Math.random() * CHEST_COSTUMES.ids.length)], n: 1 });
+  items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, Math.min(6, Math.floor(lv / 5) + 1), 1));
   const extra = Math.random();
   if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 8) });
   else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : 'pot_hp3', n: 3 });

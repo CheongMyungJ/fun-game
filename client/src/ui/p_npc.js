@@ -12,9 +12,12 @@ import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qt
 import { itemIcon } from './icons.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
 import { rerollTab, salvageTab } from './p_forge.js';
+import { newDressView, tryLook } from './p_dress.js';
+import { LOOK_SLOT_NAMES, dressable } from '@shared/looks.js';
+import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
 
-const SEAL = { elder: '長', tavern: '酒', smith: '鍛', merchant: '商', trader: '客', villager_f: '藥', fisher: '漁', warrior: '將', shaman: '巫' };
+const SEAL = { elder: '長', tavern: '酒', smith: '鍛', merchant: '商', trader: '客', villager_f: '藥', fisher: '漁', warrior: '將', shaman: '巫', tailor: '針' };
 const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
@@ -25,9 +28,13 @@ const GREET = {
   fisher: '허허, 오늘은 물때가 좋구먼.',
   warrior: '용건만 말해라.',
   shaman: '산군께서 그대를 지켜보고 계십니다.',
+  tailor: '옷이 날개라지요. 마음껏 걸쳐 보셔요.',
 };
 const TAG_NAMES = { fish: '아무 물고기', seafish: '아무 바닷물고기' };
 const MAX_ACTIVE = 8;
+
+// 옷장이나 가방에 이미 있는 꾸미기 장비인가
+const hasCostume = (id) => state.dress.own.includes(id) || countItem(id) > 0;
 
 function haveOf(ing) {
   if (ing.id) return countItem(ing.id);
@@ -71,7 +78,8 @@ export function npcPanel(ctx, npcId) {
     const t = [];
     if (has('quest')) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
-    if (shopList) t.push(['buy', '구매']);
+    if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
+    if (has('sew')) t.push(['sew', '옷 짓기']);
     if (has('cook')) t.push(['cook', '요리']);
     if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
     if (has('trade')) t.push(['trade', '무역']);
@@ -87,6 +95,14 @@ export function npcPanel(ctx, npcId) {
   const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
   let qty = 1;
   let enhFlash = null, enhBusy = false, flashTimer = null;
+  // 침선장: 고른 옷을 내 몸에 걸쳐 보여 준다
+  let view = null;
+  const mirror = (def, detail) => {
+    if (def.type !== 'costume' || !dressable(def.id, state.me.classId)) return detail;
+    view ||= newDressView();
+    view.show(tryLook(def.slot, def.id), def.slot);
+    return h('div', { class: 'cos-row' }, h('div', { class: 'mirror' }, view.el), detail);
+  };
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
   const setTab = (k) => { tab = k; qty = 1; if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
@@ -136,12 +152,12 @@ export function npcPanel(ctx, npcId) {
     if (!sel.buy || !shopList.includes(sel.buy)) sel.buy = shopList[0];
     const left = h('div', { class: 'row-list scroll', 'data-scroll': 'nb' }, shopList.map((id) => {
       const def = ITEMS[id];
-      const blocked = def.type === 'equip' && def.cls && def.cls !== me.classId;
+      const blocked = def.cls && def.cls !== me.classId, have = def.type === 'costume' && hasCostume(id);
       return h('button', { class: 'row' + (id === sel.buy ? ' sel' : '') + (blocked ? ' low' : ''), onclick: () => { sel.buy = id; qty = 1; ctx.refresh(); } },
         itemTile({ id, r: 0 }, { cls: 'mini' }),
         h('span', { class: 'row-txt' }, h('b', null, def.name),
-          h('small', null, def.type === 'equip' ? `${EQUIP_SLOT_NAMES[def.slot]} · Lv.${def.lv}` : `가진 수 ${countItem(id)}`)),
-        coin(def.buy, me.gold < def.buy ? 'bad' : ''));
+          h('small', null, def.type === 'equip' ? `${EQUIP_SLOT_NAMES[def.slot]} · Lv.${def.lv}` : def.type === 'costume' ? `${LOOK_SLOT_NAMES[def.slot]}${def.cls ? ' · ' + CLASSES[def.cls].name : ''}` : `가진 수 ${countItem(id)}`)),
+        have ? h('span', { class: 'chip ok' }, '있음') : coin(def.buy, me.gold < def.buy ? 'bad' : ''));
     }));
     const def = ITEMS[sel.buy];
     const stackable = def.stack > 1;
@@ -150,12 +166,14 @@ export function npcPanel(ctx, npcId) {
     qty = Math.min(qty, max);
     const total = h('b', null);
     const btn = h('button', { class: 'btn gold', onclick: () => net.send({ t: 'buy', npc: npc.id, item: def.id, n: qty }) }, '구매');
-    const sync = () => { total.replaceChildren(coin(def.buy * qty, me.gold < def.buy * qty ? 'bad' : '')); btn.disabled = me.gold < def.buy * qty; };
+    const sync = () => { total.replaceChildren(coin(def.buy * qty, me.gold < def.buy * qty ? 'bad' : '')); btn.disabled = me.gold < def.buy * qty || !!why; };
+    const why = def.type !== 'costume' ? null : def.cls && def.cls !== me.classId ? `${CLASSES[def.cls].name}만 입을 수 있습니다.` : hasCostume(def.id) ? '이미 가지고 있는 옷입니다.' : null;
     sync();
     const inst = def.type === 'equip' ? { id: def.id, r: 0, e: 0 } : { id: def.id };
     const detail = sideBox('nbd',
-      itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true }),
+      mirror(def, itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true })),
       h('div', { class: 'buybar' },
+        why ? h('p', { class: 'muted small' }, why) : null,
         stackable ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
         h('div', { class: 'buybar-row' }, h('span', { class: 'muted' }, '값'), total, btn)));
     return h('div', { class: 'two' }, left, detail);
@@ -205,14 +223,15 @@ export function npcPanel(ctx, npcId) {
       const low = lifeLv(r) < r.lv;
       return h('button', { class: 'row' + (r.id === sel.recipe ? ' sel' : '') + (low ? ' low' : ''), onclick: () => { sel.recipe = r.id; ctx.refresh(); } },
         itemTile({ id: r.out.id, r: r.out.r || 0, n: r.out.n }, { cls: 'mini' }),
-        h('span', { class: 'row-txt' }, h('b', { style: def.type === 'equip' ? { color: RARITY[r.out.r || 0].color } : null }, def.name + (r.out.n > 1 ? ` ×${r.out.n}` : '')),
+        h('span', { class: 'row-txt' }, h('b', { style: def.type === 'equip' ? { color: RARITY[r.out.r || 0].color } : def.type === 'costume' ? { color: RARITY[def.r].color } : null }, def.name + (r.out.n > 1 ? ` ×${r.out.n}` : '')),
           h('small', { class: low ? 'bad' : '' }, `${LIFE_NAMES[r.life]} Lv.${r.lv}`)),
-        !low && can > 0 ? h('span', { class: 'chip ok' }, `${can}회`) : null);
+        !low && can > 0 ? h('span', { class: 'chip ok' }, def.type === 'costume' ? (hasCostume(def.id) ? '있음' : '가능') : `${can}회`) : null);
     }));
 
     const r = RECIPE_BY_ID[sel.recipe];
     const def = ITEMS[r.out.id];
-    const can = maxCraft(r);
+    const cos = def.type === 'costume', have = cos && hasCostume(def.id);
+    const can = have ? 0 : maxCraft(r);
     const low = lifeLv(r) < r.lv;
     const inst = def.type === 'equip' ? { id: def.id, r: r.out.r || 0, e: 0 } : { id: def.id, n: r.out.n };
     const make = (n) => net.send({ t: 'craft', npc: npc.id, recipe: r.id, n });
@@ -224,13 +243,13 @@ export function npcPanel(ctx, npcId) {
         h('span', { class: 'ing-ico', html: icon }), h('span', null, name), h('b', null, `${have} / ${ing.n}`));
     }));
     const detail = sideBox('ncd',
-      itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings, fresh: def.type === 'equip' && inst.r ? `만들면 무작위 옵션이 ${inst.r}개 붙습니다.` : null }),
+      mirror(def, itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings, fresh: def.type === 'equip' && inst.r ? `만들면 무작위 옵션이 ${inst.r}개 붙습니다.` : null })),
       h('div', { class: 'buybar' },
-        low ? h('p', { class: 'id-warn' }, `${LIFE_NAMES[r.life]} 레벨 ${r.lv}이 필요합니다. (지금 Lv.${lifeLv(r)})`) : null,
+        low ? h('p', { class: 'id-warn' }, `${LIFE_NAMES[r.life]} 레벨 ${r.lv}이 필요합니다. (지금 Lv.${lifeLv(r)})`) : have ? h('p', { class: 'muted small' }, '이미 가지고 있는 옷입니다.') : null,
         h('div', { class: 'buybar-row craft' },
-          h('button', { class: 'btn gold', disabled: low || can < 1, onclick: () => make(1) }, '만들기'),
-          h('button', { class: 'btn', disabled: low || can < 5, onclick: () => make(5) }, '×5'),
-          h('button', { class: 'btn', disabled: low || can < 2, onclick: () => make(can) }, `최대 ${can > 1 ? can : ''}`))));
+          h('button', { class: 'btn gold', disabled: low || can < 1, onclick: () => make(1) }, cos ? '옷 짓기' : '만들기'),
+          cos ? null : h('button', { class: 'btn', disabled: low || can < 5, onclick: () => make(5) }, '×5'),
+          cos ? null : h('button', { class: 'btn', disabled: low || can < 2, onclick: () => make(can) }, `최대 ${can > 1 ? can : ''}`))));
     return h('div', { class: 'two' }, left, detail);
   }
 
@@ -381,13 +400,13 @@ export function npcPanel(ctx, npcId) {
         flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
       } else if (name === 'reroll') reroll?.onEvent(msg);
     },
-    destroy() { clearTimeout(flashTimer); reroll?.destroy(); },
+    destroy() { clearTimeout(flashTimer); reroll?.destroy(); view?.destroy(); view = null; },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();
       else if (tab === 'buy') content = renderBuy();
       else if (tab === 'sell') content = renderSell();
-      else if (tab === 'cook' || tab === 'forge') content = renderCraft(tab);
+      else if (tab === 'cook' || tab === 'forge' || tab === 'sew') content = renderCraft(tab);
       else if (tab === 'enh') content = renderEnh();
       else if (tab === 'trade') content = renderTrade();
       else if (tab === 'reroll') content = reroll.render();

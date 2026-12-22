@@ -8,7 +8,9 @@ import { INV_SIZE, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/cons
 import { xpToNext, equipStats } from '@shared/formulas.js';
 import { OPTIONS } from '@shared/gear.js';
 import { titleOf } from '@shared/deeds.js';
-import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox } from './dom.js';
+import { dressable } from '@shared/looks.js';
+import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox, tabs } from './dom.js';
+import { dressTab } from './p_dress.js';
 
 export function inventoryPanel(ctx) {
   let sel = -1;
@@ -35,10 +37,11 @@ export function inventoryPanel(ctx) {
       if (it) {
         const def = ITEMS[it.id];
         const slot = sel;
-        if (def.type === 'equip') {
+        if (def.type === 'equip' || def.type === 'costume') {
           const why = equipBlock(it, me);
           if (why) extra = h('p', { class: 'id-warn' }, why);
-          acts.push(h('button', { class: 'btn gold', disabled: !!why, onclick: () => net.send({ t: 'equip', slot }) }, '착용'));
+          acts.push(h('button', { class: 'btn gold', disabled: !!why, onclick: () => net.send({ t: 'equip', slot }) }, def.type === 'costume' ? '입기' : '착용'));
+          if (def.type === 'costume' && dressable(it.id, me.classId)) acts.push(h('button', { class: 'btn', onclick: () => ctx.open('character', { tab: 'dress', slot: def.slot, id: it.id }) }, '입어 보기'));
         } else if (def.type === 'consum' && def.use && !def.noUse) {
           const low = (def.lv || 1) > me.lv;
           if (low) extra = h('p', { class: 'id-warn' }, `레벨 ${def.lv}부터 쓸 수 있습니다.`);
@@ -72,12 +75,18 @@ export function buffText(b) {
   return out.join(' · ');
 }
 
-export function characterPanel(ctx) {
+// arg: { tab: 'dress', slot, id } 옷장을 바로 열어 그 옷을 입어 본다
+export function characterPanel(ctx, arg) {
   let sel = null;   // 선택한 장비 슬롯
+  let tab = arg?.tab || 'stat', dress = null;
+  const leaveDress = () => { dress?.destroy(); dress = null; };
   return {
     title: '캐릭터', seal: '身', tickMs: 1000,
-    tick() { if ((state.buffs || []).length) ctx.refresh(); },
+    tick() { if (tab === 'stat' && (state.buffs || []).length) ctx.refresh(); },
+    head() { return tabs([['stat', '장비·능력치'], ['dress', '옷장']], tab, (k) => { if (k !== tab) { tab = k; if (k !== 'dress') leaveDress(); ctx.refresh(); } }); },
+    destroy: leaveDress,
     render() {
+      if (tab === 'dress') { dress ||= dressTab(ctx, arg); return dress.render(); }
       const me = state.me;
       const cls = CLASSES[me.classId];
       const eq = state.eq || {};

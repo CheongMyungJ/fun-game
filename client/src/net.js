@@ -4,6 +4,7 @@ import { state, events } from './state.js';
 import { WS_PATH } from '@shared/protocol.js';
 import { reportError } from './report.js';
 import { newBuild } from '@shared/growth.js';
+import { newDress } from '@shared/looks.js';
 
 const PING_MS = 4000;
 const DEAD_MS = 14000;          // 이만큼 아무 소식이 없으면 끊긴 것으로 본다(이동 통신망이 바뀌면 끊김 통지가 안 온다)
@@ -107,6 +108,7 @@ function applyWelcome(msg) {
   };
   state.inv = c.inv || [];
   state.eq = c.eq || {};
+  state.dress = c.dress || newDress();
   state.quests = c.q || { active: {}, done: [] };
   state.life = c.life || {};
   state.buffs = c.buffs || [];
@@ -169,6 +171,7 @@ function dispatch(msg) {
       else if (msg.s === 'none') state.party = null;
       events.emit('party', msg);
       break;
+    case 'dress': state.dress = msg.dress; events.emit('dress', msg); break;
     case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;
     case 'cnt': state.deeds.cnt[msg.k] = msg.v; events.emit('cnt', msg); break;
     case 'deed':

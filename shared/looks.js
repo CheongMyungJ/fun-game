@@ -1,0 +1,67 @@
+// 겉모습: 부위마다 무엇을 보여 줄지 고르고(옷장), 그 결과를 짧은 글자로 주고받는다. 능력치와는 상관이 없다.
+//   고름(sel[부위]): 없음 = 지금 찬 장비의 모습 | '-' = 직업의 기본 차림 | 'x' = 아무것도 걸치지 않음(머리·얼굴) | 옷장에 있는 물건 id
+//   옷장(own): 한 번이라도 찬 장비와 꾸미기 장비의 id
+//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'6' | 꾸미기 장비의 look | 'x' | ''(기본 차림)
+import { ITEMS } from './items.js';
+import { EQUIP_SLOTS } from './constants.js';
+
+export const LOOK_SLOTS = ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'];
+export const LOOK_SLOT_NAMES = { weapon: '무기', head: '머리', face: '얼굴', body: '옷', back: '등', feet: '신', acc: '노리개' };
+export const BASE = '-', BARE = 'x';
+const BARE_SLOTS = ['head', 'face'];
+const item = (id) => (typeof id === 'string' && Object.hasOwn(ITEMS, id) ? ITEMS[id] : null);
+
+export const isGearSlot = (slot) => EQUIP_SLOTS.includes(slot);
+// 그 직업이 겉모습으로 쓸 수 있는 물건인가
+export function dressable(id, classId) {
+  const d = item(id);
+  return !!d && (d.type === 'equip' || d.type === 'costume') && (!d.cls || d.cls === classId);
+}
+
+export const newDress = () => ({ sel: {}, own: [] });
+
+// 옷장에 넣는다. 새로 들어갔으면 true
+export function collect(dress, id, classId) {
+  if (!dressable(id, classId) || dress.own.includes(id)) return false;
+  dress.own.push(id);
+  return true;
+}
+
+// 그 부위에 고를 수 있는 값인가
+export function canSelect(dress, slot, v) {
+  if (!LOOK_SLOTS.includes(slot)) return false;
+  if (v === '') return true;
+  if (v === BASE) return slot !== 'weapon';
+  if (v === BARE) return BARE_SLOTS.includes(slot);
+  return item(v)?.slot === slot && dress.own.includes(v);
+}
+export const canBare = (slot) => BARE_SLOTS.includes(slot);
+
+// 저장된 옷장을 안전한 형태로. 지금 찬 장비는 옷장에 넣어 준다(옷장이 생기기 전의 캐릭터)
+export function sanitizeDress(raw, eq, classId) {
+  const out = newDress();
+  if (Array.isArray(raw?.own)) for (const id of raw.own) collect(out, id, classId);
+  for (const s of EQUIP_SLOTS) if (eq?.[s]) collect(out, eq[s].id, classId);
+  for (const s of LOOK_SLOTS) { const v = raw?.sel?.[s]; if (v && canSelect(out, s, v)) out.sel[s] = v; }
+  return out;
+}
+
+const codeOf = (d) => (d.type === 'equip' ? String(d.tier) : d.look);
+export function lookString(eq, dress) {
+  return LOOK_SLOTS.map((s) => {
+    const v = dress?.sel?.[s];
+    if (v === BASE) return '';
+    if (v === BARE) return BARE;
+    const d = item(v) || item(eq?.[s]?.id);
+    return d ? codeOf(d) : '';
+  }).join('.');
+}
+// 모르는 부호는 기본 차림으로 본다
+export function parseLook(str) {
+  const a = String(str || '').split('.'), out = {};
+  LOOK_SLOTS.forEach((s, i) => {
+    const v = a[i] || '';
+    out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && /^[1-6]$/.test(v)) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
+  });
+  return out;
+}

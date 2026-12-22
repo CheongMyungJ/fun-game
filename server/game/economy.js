@@ -1,5 +1,6 @@
 // 경제: 상점, 무역 시세, 제작/요리, 강화
 import { ITEMS, SHOPS, TRADE, TRADE_GOODS, RECIPE_BY_ID, hasTag } from '../../shared/items.js';
+import { dressable } from '../../shared/looks.js';
 import { TOWNS } from '../../shared/world.js';
 import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, enhanceInfo } from '../../shared/formulas.js';
 import { EQUIP_SLOTS, INV_SIZE, LIFE_NAMES } from '../../shared/constants.js';
@@ -15,13 +16,23 @@ const SELL_ROLES = ['shop', 'forge', 'cook', 'fish', 'trade'];
 const MONEY = '엽전';
 const itemOf = (id) => (typeof id === 'string' && Object.hasOwn(ITEMS, id) ? ITEMS[id] : null);
 
+// 꾸미기 장비는 하나만 있으면 된다: 이미 있거나 다른 직업의 것이면 헛돈을 쓰지 않게 막는다
+function costumeBlock(p, def) {
+  if (def.type !== 'costume') return null;
+  if (!dressable(def.id, p.classId)) return '다른 직업의 꾸미기 장비입니다.';
+  if (p.dress.own.includes(def.id)) return '이미 옷장에 있습니다.';
+  return countItem(p.inv, def.id) ? '이미 가방에 있습니다.' : null;
+}
+
 // ---------------------------------------------------------------- 상점
 export function handleBuy(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc) return;
   const def = itemOf(msg.item);
   if (!def || !def.buy || !npc.shop || !SHOPS[npc.shop]?.includes(def.id)) return;
-  if (!isInt(msg.n, 1, 99)) return;
+  if (!isInt(msg.n, 1, def.type === 'costume' ? 1 : 99)) return;
+  const block = costumeBlock(p, def);
+  if (block) return world.sys(p, block, 'warn');
   const cost = def.buy * msg.n;
   if (p.gold < cost) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
   if (!canAddAll(p.inv, [{ id: def.id, n: msg.n }])) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
@@ -169,6 +180,8 @@ export function handleCraft(world, p, msg) {
   const n = msg.n === undefined ? 1 : msg.n;
   if (!isInt(n, 1, 20)) return;
   if (p.life[rec.life].lv < rec.lv) return world.sys(p, `${LIFE_NAMES[rec.life]} Lv.${rec.lv} 필요`, 'warn');
+  const block = costumeBlock(p, ITEMS[rec.out.id]) || (ITEMS[rec.out.id].type === 'costume' && n > 1 ? '하나만 지을 수 있습니다.' : null);
+  if (block) return world.sys(p, block, 'warn');
   const inv = cloneInv(p.inv);
   for (const ing of rec.in) {
     const ok = ing.id ? removeItem(inv, ing.id, ing.n * n) : removeByTag(inv, ing.tag, ing.n * n);

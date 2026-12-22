@@ -328,7 +328,7 @@ const P = Math.PI;
 const TOWN_LAYOUT = {
   beomgol: [
     ['house_tile', 0, 30, P], ['tavern', -25, 6, P / 2], ['forge', 25, 10, -P / 2],
-    ['stall', 14, -14, -P / 4], ['stall', -16, -16, P / 4],
+    ['stall', 14, -14, -P / 4], ['stall', -16, -16, P / 4], ['stall', 15, 22, -P * 0.8],
     ['house_thatch', -33, -22, P / 3], ['house_thatch', 35, -20, -P / 3], ['house_thatch', -37, 27, P * 0.6],
     ['house_thatch', 37, 31, -P * 0.6], ['house_thatch', 17, 39, P],
     ['gate', 0, -45, 0], ['jangseung', -6, -49, 0], ['jangseung', 6, -49, 0],
@@ -338,7 +338,7 @@ const TOWN_LAYOUT = {
   ],
   naru: [
     ['house_tile', 0, -22, 0], ['tavern', -24, 4, P / 2], ['forge', -10, 28, P],
-    ['stall', 17, 9, -P / 2], ['stall', 8, -13, 0],
+    ['stall', 17, 9, -P / 2], ['stall', 8, -13, 0], ['stall', -18, -13, P * 0.28],
     ['house_thatch', -31, -24, P / 4], ['house_thatch', 24, -28, -P / 6], ['house_thatch', -33, 29, P * 0.7],
     ['gate', -44, 4, P / 2], ['lantern', 28, -4, 0], ['lantern', 28, 4, 0], ['lantern', -8, -12, 0],
     ['crate', 24, 12, 0.4], ['crate', 26, 14, 0.1], ['crate', 12, -15, 0.7], ['well', -10, 8, 0],
@@ -346,7 +346,7 @@ const TOWN_LAYOUT = {
   ],
   sanchae: [
     ['house_tile', 0, -20, 0], ['tavern', -24, 6, P / 2], ['forge', 22, 8, -P / 2],
-    ['stall', 10, -9, -P / 6], ['stall', -8, 20, P * 0.9],
+    ['stall', 10, -9, -P / 6], ['stall', -8, 20, P * 0.9], ['stall', -17, -11, P * 0.32],
     ['house_thatch', -28, -20, P / 4], ['house_thatch', 27, -20, -P / 4], ['house_thatch', 30, 26, -P * 0.7],
     ['gate', 14, 42, 0.33], ['jangseung', 8, 45, 0.33], ['jangseung', 21, 43, 0.33],
     ['lantern', -5, -11, 0], ['lantern', 5, -11, 0], ['cairn', -18, 28, 0], ['cairn', -30, 14, 0],
@@ -380,7 +380,7 @@ STRUCTURE_LIST.push(
 );
 
 // ---------------------------------------------------------------- NPC
-// roles: trial(산군의 시련), quest(퀘스트), shop(잡화), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
+// roles: trial(산군의 시련), quest(퀘스트), shop(잡화), sew(옷 짓기), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
 function npc(id, name, title, town, dx, dz, rot, roles, look, shop) {
   const t = town ? TOWN_BY_ID[town] : { x: 0, z: 0 };
   return { id, name, title, town, x: t.x + dx, z: t.z + dz, r: rot, roles, look, shop: shop || null };
@@ -393,6 +393,7 @@ export const NPCS = [
   npc('trader_beomgol', '만석', '객주', 'beomgol', -13, -13, P / 4, ['trade', 'quest'], 'trader'),
   npc('herbalist_beomgol', '순이', '약초꾼', 'beomgol', -9, -33, 0.4, ['quest'], 'villager_f'),
   npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 8, 26, P + 0.5, ['trial', 'quest'], 'shaman'),
+  npc('tailor_beomgol', '옥단', '침선장', 'beomgol', 12.3, 18.8, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew1'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_naru', '해랑', '나루 선주', 'naru', 0, -14, 0, ['quest'], 'elder'),
@@ -400,12 +401,14 @@ export const NPCS = [
   npc('smith_naru', '무쇠', '닻장이', 'naru', -10, 21, P, ['forge'], 'smith', 'smith2'),
   npc('merchant_naru', '판돌', '어물전 주인', 'naru', 12, 9, -P / 2, ['shop', 'fish'], 'merchant', 'general'),
   npc('trader_naru', '금동', '객주', 'naru', 8, -9, 0, ['trade'], 'trader'),
+  npc('tailor_naru', '다홍', '침선장', 'naru', -14.6, -10.7, P * 0.28, ['shop', 'sew'], 'tailor', 'sew2'),
   npc('fisher_naru', '파도 할아범', '늙은 어부', 'naru', 44, 1.5, P / 2, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_sanchae', '장백', '산채 두령', 'sanchae', 0, -12, 0, ['quest'], 'warrior'),
   npc('tavern_sanchae', '봉순', '산채 주모', 'sanchae', -17, 6, P / 2, ['cook'], 'tavern', 'food'),
   npc('smith_sanchae', '곰쇠', '도끼장이', 'sanchae', 15, 8, -P / 2, ['forge'], 'smith', 'smith3'),
   npc('merchant_sanchae', '덕팔', '심마니', 'sanchae', 7, -6, -P / 6, ['shop'], 'merchant', 'general'),
+  npc('tailor_sanchae', '도담', '침선장', 'sanchae', -13.3, -8.8, P * 0.32, ['shop', 'sew'], 'tailor', 'sew3'),
   npc('trader_sanchae', '흑돌', '숯장수', 'sanchae', -7, 16, P * 0.9, ['trade'], 'trader'),
 ];
 export const NPC_BY_ID = Object.fromEntries(NPCS.map((n) => [n.id, n]));

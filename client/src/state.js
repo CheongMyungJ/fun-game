@@ -3,7 +3,9 @@
 //   events.on('inv', fn) / events.emit('inv', msg)
 // 주요 이벤트: me, inv, eq, q, life, buffs, cd, market, chat, sys, loot, craftOk, enh, duel, gather, fish,
 //             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings,
-//             daily, party, pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll
+//             daily, party, pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll, dress(옷장)
+
+import { newDress } from '@shared/looks.js';
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -36,6 +38,7 @@ export const state = {
   me: null,
   inv: [],            // Slot|null 배열 (INV_SIZE)
   eq: {},             // { weapon, head, body, feet, acc }
+  dress: newDress(),  // 옷장: { own: [모아 둔 겉모습의 물건 id], sel: { 부위: 물건 id | '-' | 'x' } } (shared/looks.js)
   quests: { active: {}, done: [] },
   life: {},           // { gather:{lv,xp}, ... }
   buffs: [],          // [{ id, name, until, ... }]

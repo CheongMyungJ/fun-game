@@ -25,7 +25,7 @@ const RAIL = [
   ['inventory', '囊', '가방'], ['character', '身', '캐릭터'], ['skills', '武', '무공'], ['quests', '任', '임무'],
   ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['settings', '設', '설정'],
 ];
-const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'blocks', 'boss', 'sk', 'deed', 'trial'];
+const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dress'];
 const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll'];
 
 let root = null;

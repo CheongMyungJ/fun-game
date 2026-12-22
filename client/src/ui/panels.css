@@ -191,6 +191,33 @@ button.itile:active { filter: brightness(1.3); }
 .chr-mid { flex: 0.95; min-width: 0; }
 .chr-right { flex: 1.1; min-width: 0; display: flex; flex-direction: column; }
 .chr-right > * { flex: 1; min-height: 0; }
+/* 옷장 */
+.dress { display: flex; gap: 10px; }
+.dr-left { position: relative; flex: 0.95; min-width: 0; display: flex; border-radius: 12px; overflow: hidden; border: 1px solid rgba(226, 180, 88, 0.28); background: radial-gradient(ellipse at 50% 92%, rgba(226, 180, 88, 0.3), transparent 58%), linear-gradient(#2d3b4e, #241d2c 78%); }
+.dv { flex: 1; min-width: 0; min-height: 0; position: relative; touch-action: none; cursor: grab; }
+.dv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dv-hint { position: absolute; left: 0; right: 0; top: 6px; margin: 0; text-align: center; font-size: 10.5px; color: rgba(255, 246, 224, 0.55); pointer-events: none; }
+.dr-slots { flex: none; width: 58px; display: flex; flex-direction: column; gap: 4px; }
+.dr-slot { position: relative; flex: 1 0 40px; min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(0, 0, 0, 0.25); }
+.dr-slot .ico { width: 24px; height: 24px; } .dr-slot .ico svg { width: 100%; height: 100%; display: block; }
+.dr-slot .ph { height: 24px; display: grid; place-items: center; font-family: var(--font-title); font-size: 15px; color: rgba(226, 180, 88, 0.45); }
+.dr-slot small { font-size: 10px; line-height: 1.2; color: var(--paper-dim); }
+.dr-slot.sel { border-color: var(--gold); background: rgba(226, 180, 88, 0.16); } .dr-slot.sel small { color: var(--paper); }
+.dr-slot .dot { position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.dr-right { flex: 1.5; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.dr-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; } .dr-head b { font-family: var(--font-title); font-size: 15px; } .dr-head small { color: var(--paper-dim); font-size: 11.5px; }
+.dr-scroll { flex: 1; min-height: 0; padding: 4px; }
+.dr-grid { --tile: 50px; display: grid; grid-template-columns: repeat(auto-fill, var(--tile)); gap: 7px; }
+.dr-grid .itile.basic { border-style: dashed; border-color: rgba(226, 180, 88, 0.5); }
+.dr-info { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 11px; border-radius: 10px; background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(226, 180, 88, 0.2); }
+.dr-name { flex: 1; min-width: 0; display: flex; flex-direction: column; } .dr-name b { font-size: 14px; } .dr-name small { font-size: 11.5px; line-height: 1.35; color: var(--paper-dim); }
+.dr-info .btn { flex: none; }
+.cos-row { flex: 1 0 auto; display: flex; gap: 10px; } .cos-row > .idetail { flex: 1; min-width: 0; }
+.mirror { flex: none; width: 40%; min-height: clamp(170px, 50vh, 300px); position: sticky; top: 0; align-self: flex-start; display: flex; border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at 50% 92%, rgba(226, 180, 88, 0.28), transparent 60%), linear-gradient(#2d3b4e, #241d2c 80%); }
+.itile .lck { position: absolute; right: 2px; bottom: 2px; width: 13px; height: 13px; color: #fff; opacity: 0.9; } .itile .lck svg { width: 100%; height: 100%; display: block; }
+.itile.cos::before { content: ''; position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, #ff9ab8, #ffd76a, #8fe0ff); }
+.id-cos { display: flex; flex-direction: column; padding: 6px 9px; border-radius: 8px; background: linear-gradient(100deg, rgba(255, 154, 184, 0.16), rgba(143, 224, 255, 0.12)); border: 1px solid rgba(255, 190, 210, 0.28); } .id-cos b { font-size: 13px; color: #ffd0de; } .id-cos span { font-size: 11.5px; color: var(--paper-2); }
+
 .ch-id { display: flex; align-items: center; gap: 10px; }
 .ch-badge {
   flex: none; width: 48px; height: 48px; display: grid; place-items: center; font-family: var(--font-title); font-size: 24px; font-weight: 700; color: #fff6e4;

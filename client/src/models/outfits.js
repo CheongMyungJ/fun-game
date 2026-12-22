@@ -1,0 +1,821 @@
+// 차림새: 부위마다 고른 모습(looks.js 의 부호)을 직업의 기본 차림 위에 겹쳐 몸 설계(spec)를 만든다.
+//   dressSpec(def, look, classId) → buildBody 에 넘길 spec
+//   장비 1단계의 옷은 직업의 기본 차림 그대로고, 2단계부터 갑옷·투구·신이 저마다 다른 모양이 된다.
+import * as THREE from 'three';
+import { Builder, shade, mix, slider, TAU } from './util.js';
+import { headPt, hairCap, D2R } from './body.js';
+
+const PI = Math.PI;
+const SIDES = [['L', 1], ['R', -1]];
+const V = () => new THREE.Vector3();
+const GOLD = '#f0c655', IVORY = '#fff3d6', INK = '#2a1a12', TIGER = '#ee9a34';
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const seq = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+
+// ------------------------------------------------------------------ 표면 도구
+// 머리 위의 면. a: 방위각(0 = 앞, + = 왼쪽), f: 고도(도) + 90
+function headSurf(ctx, k = 1, off = [0, 0, 0]) {
+  const R = ctx.d.headR, o = [ctx.headW[0] + ctx.hc[0] + off[0], ctx.headW[1] + ctx.hc[1] + off[1], ctx.headW[2] + ctx.hc[2] + off[2]];
+  return faceOut({ n: 181, base: ctx.headW, point: (a, f, out = V()) => { const p = headPt(R, a, (f - 90) * D2R, k); return out.set(o[0] + p[0], o[1] + p[1], o[2] + p[2]); } });
+}
+// 회전체 위의 면(투구). prof: [[반지름, 높이], ...], y: 머리 중심에서의 높이, q: 배율
+function latheSurf(ctx, prof, y, q = 1, sz = 1) {
+  const cx = ctx.headW[0] + ctx.hc[0], cy = ctx.headW[1] + ctx.hc[1] + y, cz = ctx.headW[2] + ctx.hc[2] - 0.01, n = prof.length;
+  return faceOut({
+    n, base: ctx.headW,
+    point: (a, f, out = V()) => { const i = clamp(Math.floor(f), 0, n - 2), t = f - i, r = lerp(prof[i][0], prof[i + 1][0], t) * q; return out.set(cx + Math.sin(a) * r, cy + lerp(prof[i][1], prof[i + 1][1], t) * q, cz + Math.cos(a) * r * sz); },
+  });
+}
+function faceOut(S) {
+  S.off = null; S.skin = null;
+  S.weights = () => ({ head: 1 });
+  S.normal = (a, f, out = V()) => {
+    const f0 = Math.max(0, f - 0.3), f1 = Math.min(S.n - 1, f + 0.3), p0 = S.point(a - 0.02, f), p1 = S.point(a + 0.02, f), q0 = S.point(a, f0), q1 = S.point(a, f1);
+    return out.crossVectors(p1.sub(p0), q1.sub(q0)).normalize();
+  };
+  return S;
+}
+// 머리 면의 한 조각을 얇은 껍질로 만든다. at(u, v) → [a, f] (u, v: 0..1), colFn(u, v) → 색
+function patch(B, S, at, nu, nv, col, o = {}) {
+  const pos = [], cl = [], idx = [], P = V(), N = V(), c = new THREE.Color(), th = o.th ?? 0.008;
+  const inner = o.inner || shade(typeof col === 'string' ? col : col(0.5, 0.5), -0.16, 0.45);
+  for (const side of [0, 1]) for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const u = i / nu, v = j / nv, [a, f] = at(u, v);
+    S.point(a, f, P);
+    if (o.bump) { S.normal(a, f, N); P.addScaledVector(N, o.bump(u, v)); }
+    if (side) { S.normal(a, f, N); P.addScaledVector(N, -th); }
+    pos.push(P.x - S.base[0], P.y - S.base[1], P.z - S.base[2]);
+    c.set(side ? inner : typeof col === 'string' ? col : col(u, v));
+    cl.push(c.r, c.g, c.b);
+  }
+  const W = nu + 1, M = W * (nv + 1);
+  // 감는 방향: u 가 왼쪽(+a), v 가 위로 갈 때 바깥이 앞면
+  const [a0, f0] = at(0.5, 0.5), [a1] = at(0.6, 0.5), [, f1] = at(0.5, 0.6), flip = (a1 - a0) * (f1 - f0) < 0;
+  const quad = (p, q, r, s) => { if (flip) idx.push(p, r, q, q, r, s); else idx.push(p, q, r, q, s, r); };
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = j * W + i; quad(p, p + 1, p + W, p + W + 1); quad(M + p + 1, M + p, M + p + W + 1, M + p + W); }
+  // 가장자리
+  const edge = [];
+  for (let i = 0; i <= nu; i++) edge.push(i);
+  for (let j = 1; j <= nv; j++) edge.push(j * W + nu);
+  for (let i = nu - 1; i >= 0; i--) edge.push(nv * W + i);
+  for (let j = nv - 1; j > 0; j--) edge.push(j * W);
+  for (let i = 0; i < edge.length; i++) { const p = edge[i], q = edge[(i + 1) % edge.length]; quad(M + p, M + q, p, q); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  // soft: 얼굴처럼 법선을 앞으로 모아 한가운데에 그늘 경계가 생기지 않게 한다
+  if (o.soft) { const nr = g.attributes.normal; for (let i = 0; i < M; i++) { N.set(nr.getX(i) * (1 - o.soft), nr.getY(i) * (1 - o.soft) + 0.3 * o.soft, nr.getZ(i) * (1 - o.soft) + 0.95 * o.soft).normalize(); nr.setXYZ(i, N.x, N.y, N.z); } }
+  B.add(g, null, { bone: 'head' });
+}
+// 둥근 조각(가면): 중심 (a0, f0), 반폭 A, E(도)
+const oval = (a0, f0, A, E, p = 2.4) => (u, v) => {
+  const th = (u - 0.5) * 2, w = (v - 0.5) * 2, r = Math.pow(Math.pow(Math.abs(th), p) + Math.pow(Math.abs(w), p), 1 / p), m = Math.max(Math.abs(th), Math.abs(w)), k = r > 0 ? m / r : 1;
+  return [a0 + th * k * A * D2R, f0 + w * k * E];
+};
+
+// 면 위의 한 점 (a, f) 둘레에 작은 그림을 붙인다. parts: [{ x, y, w, h, col, shape, rot, ... }] (m, x + = a 방향, y + = f 방향)
+function decal(B, S, a, f, parts, o) {
+  const ka = S.point(a + 0.04, f).distanceTo(S.point(a, f)) / 0.04, up = slider(S, a, f);
+  B.plates(S, parts.map((q) => ({ ...q, a: a + (q.x || 0) / ka, f: up(q.y || 0) })), { tilt: 0, ...o });
+}
+const petals = (r, col, x = 0, y = 0, l = 0) => {
+  const out = [];
+  for (let i = 0; i < 5; i++) { const t = (i / 5) * TAU + PI / 2; out.push({ x: x + Math.cos(t) * r * 0.55, y: y + Math.sin(t) * r * 0.55, w: r, h: r, shape: 'round', col, edge: shade(col, -0.1), lift: 0.004 + l + (i % 2) * 0.0015 }); }
+  out.push({ x, y, w: r * 0.5, h: r * 0.5, shape: 'round', col: '#ffd76a', edge: '#e0a030', lift: 0.0085 + l });
+  return out;
+};
+
+// 면을 판으로 덮는다. ys: 줄마다의 높이 y (아래 → 위) 또는 o.f 로 고리 번호
+//   o: { w 판 너비, h 판 높이, col | (i, j, n) → 색, edge, shape, brick, skip:(a, i) → bool, tilt, lift, ref:[a0, a1], jit }
+function tile(B, S, ys, o) {
+  const list = [], R = seq(o.seed || 77), a0 = o.ref ? o.ref[0] : 0, span = o.ref ? o.ref[1] - o.ref[0] : TAU, P = V(), Q = V();
+  ys.forEach((y, i) => {
+    const f = o.f ? y : S.atY(y);
+    let per = 0;
+    S.point(a0, f, P);
+    for (let j = 1; j <= 24; j++) { S.point(a0 + (j / 24) * span, f, Q); per += P.distanceTo(Q); P.copy(Q); }
+    const n = Math.max(3, Math.round(per / o.w)), da = span / n;
+    for (let j = 0; j < n; j++) {
+      const a = a0 + (j + 0.5 + (o.brick && i % 2 ? 0.5 : 0)) * da + (o.jit ? (R() - 0.5) * da * o.jit : 0);
+      if (o.ref && (a < a0 || a > a0 + span)) continue;
+      if (o.skip && o.skip(((a % TAU) + TAU) % TAU, i)) continue;
+      const w = S.point(a - da / 2, f, P).distanceTo(S.point(a + da / 2, f, Q));
+      list.push({ a, f, w: o.fix ? o.h : w * (o.wk ?? 1.05), h: o.h * (o.jit ? 0.85 + R() * 0.3 : 1), rot: (o.rot || 0) + (o.jit ? (R() - 0.5) * 0.5 : 0), col: typeof o.col === 'function' ? o.col(i, j, n) : o.col, edge: typeof o.edge === 'function' ? o.edge(i, j, n) : o.edge, shape: o.shape });
+    }
+  });
+  B.plates(S, list, { tilt: o.tilt, lift: o.lift, bulge: o.bulge, inset: o.inset, line: o.line });
+}
+const steps = (y0, y1, n) => Array.from({ length: n }, (_, i) => y0 + ((i + 0.5) / n) * (y1 - y0));
+// 털 뭉치: 뾰족한 잎 모양을 겹겹이
+const fur = (B, S, ys, c0, c1, o = {}) => tile(B, S, ys, { w: 0.032, h: 0.062, wk: 1.5, line: true, shape: 'leaf', brick: true, tilt: 0.02, lift: 0.006, bulge: 0.008, inset: 0.6, jit: 0.5, col: (i, j) => ((i * 7 + j * 3) % 4 === 0 ? c1 : c0), edge: (i, j) => shade((i * 7 + j * 3) % 4 === 0 ? c1 : c0, -0.12, 0.6), ...o });
+// 호랑이 줄무늬: 바탕 위에 끝이 뾰족한 검은 띠
+const stripes = (B, S, list, col = INK, lift = 0.004) => { for (const [a0, f0, a1, f1, w] of list) B.band(S, [[a0, f0, w * 0.2], [lerp(a0, a1, 0.45), lerp(f0, f1, 0.4), w], [a1, f1, w * 0.08]], w, col, { lift, sub: 3 }); };
+
+// ------------------------------------------------------------------ 몸: 갑옷
+// 직업마다 갑옷의 무게가 다르다: 검객은 온몸, 궁사는 가슴과 허리, 도사는 도포 위의 운견, 자객은 가슴과 한쪽 어깨
+const WEIGHT = { swordsman: 'heavy', archer: 'mid', mage: 'robe', assassin: 'light' };
+// 단계별 옷감 [윗옷, 자락, 바지]
+const CLOTH = {
+  swordsman: { 2: ['#35508e', '#2b4174', '#d5cfc2'], 3: ['#2c55bb', '#234598', '#e8edf4'], 4: ['#8c2228', '#6e1a20', '#3a2c34'], 5: ['#6b3a22', '#4c2919', '#37281f'], 6: ['#1c4a86', '#163a6c', '#e2f1f4'] },
+  archer: { 2: ['#4a7a56', '#3a6345', '#d9cfb6'], 3: ['#2f8f77', '#25745f', '#e8efe6'], 4: ['#a5342c', '#832822', '#f0e4cc'], 5: ['#8a5528', '#6b401d', '#3a2a20'], 6: ['#1f7f86', '#18656c', '#eef6f0'] },
+  mage: { 2: ['#dbe0e8', '#c3cbd8', '#cfd6e0'], 3: ['#eef3fb', '#cfdcf0', '#dfe8f4'], 4: ['#fbf0e4', '#f0dcc8', '#8c2228'], 5: ['#f8e4bf', '#eccf9c', '#4c2919'], 6: ['#e6f8f6', '#c2ebe8', '#1c4a86'] },
+  assassin: { 2: ['#454056', '#383446', '#33303f'], 3: ['#3a3d68', '#2f3156', '#2e3050'], 4: ['#4a1c30', '#3a1526', '#2c1a26'], 5: ['#3a2820', '#2c1e18', '#2a1e1a'], 6: ['#1a2f58', '#142546', '#152442'] },
+};
+const PLATE_T = {
+  2: { p: '#77829a', p2: '#69738a', e: '#343a48', rim: '#a9b3c4', trim: '#c9cfda', sash: '#5a3d2a', br: '#4a5060' },
+  3: { p: '#cbd7e5', p2: '#b7c6d8', e: '#4f6480', rim: '#f2f7fc', trim: '#f4f7fb', sash: '#c8382e', br: '#9fb0c4' },
+  4: { p: '#d23a32', p2: '#be2e2a', e: '#f0c655', rim: '#f0c655', trim: '#f0c655', sash: '#2b2430', br: '#a82a28' },
+  5: { p: TIGER, p2: '#e28a28', e: '#8a4a18', rim: IVORY, trim: IVORY, sash: '#2a1a12', br: '#c87a28' },
+  6: { p: '#2fa8a6', p2: '#258f96', e: '#f3d068', rim: '#ffd76a', trim: '#ffd76a', sash: '#e8483a', br: '#2a8a94' },
+};
+const GAP = (a) => a > 62 * D2R && a < 92 * D2R;          // 앞자락 여밈
+function armour(t, w) {
+  const T = PLATE_T[t], heavy = w === 'heavy', robe = w === 'robe', light = w === 'light';
+  return (B, ctx) => {
+    const { torso, coat, L } = ctx, yB = L.yW + 0.045, yT = L.yC + (robe ? 0.045 : light ? 0.075 : 0.1), H = yT - yB;
+    if (t === 2) {
+      // 두정갑: 천 위에 둥근 쇠못
+      if (!robe) tile(B, torso, steps(yB, yT, 5), { w: 0.05, h: 0.021, fix: true, shape: 'round', brick: true, tilt: 0, bulge: 0.009, inset: 0.68, col: T.rim, edge: T.e });
+      B.band(torso, ringPath(torso, yT + 0.012), 0.016, T.p, { lift: 0.005 });
+      if (coat) tile(B, coat, coatRows(coat, L, heavy ? 4 : robe ? 5 : 3), { f: true, w: 0.064, h: 0.021, fix: true, shape: 'round', brick: true, tilt: 0, bulge: 0.009, inset: 0.68, col: T.rim, edge: T.e, skip: GAP });
+      if (!light) decal(B, torso, 90 * D2R, torso.atY(yB + H * 0.62), [{ w: 0.12, h: 0.12, shape: 'disc', col: T.p, inset: 0.86, edge: T.e, lift: 0.008 }, { w: 0.055, h: 0.055, shape: 'disc', col: T.rim, edge: T.p2, lift: 0.013 }], { bulge: 0.008 });
+    } else if (t === 3) {
+      // 찰갑: 네모난 쇠 미늘을 붉은 끈으로 엮었다
+      const n = robe ? 3 : 5;
+      tile(B, torso, steps(yB, yT, n), { w: 0.038, h: (H / n) * 1.3, col: (i, j) => (j % 2 ? T.p : T.p2), edge: T.e, tilt: 0.007 });
+      for (let i = 1; i < n; i += 2) B.band(torso, ringPath(torso, yB + (i / n) * H), 0.006, '#d8402f', { lift: 0.0165 });
+      B.band(torso, ringPath(torso, yT + 0.004), 0.018, T.sash, { lift: 0.012 });
+      if (coat && !robe) { const r = coatRows(coat, L, heavy ? 5 : 4).slice(heavy ? 1 : 2); tile(B, coat, r, { f: true, w: 0.044, h: 0.066, col: (i, j) => (j % 2 ? T.p : T.p2), edge: T.e, skip: GAP, tilt: 0.007 }); }
+    } else if (t === 4) {
+      // 붉은 비늘에 금테를 두른 갑옷
+      const n = robe ? 3 : 6;
+      tile(B, torso, steps(yB, yT, n), { w: 0.046, h: (H / n) * 1.75, shape: 'scale', brick: true, col: (i) => (i % 2 ? T.p : T.p2), edge: T.e, tilt: 0.008, inset: 0.7 });
+      B.band(torso, ringPath(torso, yT + 0.006), 0.02, T.rim, { lift: 0.013 });
+      decal(B, torso, 90 * D2R, torso.atY(yB + H * 0.66), [{ w: 0.1, h: 0.1, shape: 'disc', col: '#fff0b8', edge: '#c8902a', inset: 0.8, lift: 0.016 }, { w: 0.05, h: 0.05, shape: 'round', col: T.p, edge: '#8c1a1a', lift: 0.021 }], { bulge: 0.012 });
+      if (coat && !robe) tile(B, coat, coatRows(coat, L, heavy ? 6 : 5).slice(heavy ? 0 : 1), { f: true, w: 0.056, h: 0.075, shape: 'scale', brick: true, col: (i) => (i % 2 ? T.p : T.p2), edge: T.e, skip: GAP, tilt: 0.007, inset: 0.7 });
+    } else if (t === 5) {
+      // 호피 갑옷: 가죽 흉갑 위로 범털과 발톱 목걸이
+      B.band(torso, ringPath(torso, yB + 0.004), 0.05, '#7a4424', { lift: 0.006 });
+      const yF = robe ? L.ySh - 0.03 : light ? yT + 0.03 : yT - 0.02;
+      fur(B, torso, light ? [yF, yF + 0.025] : [yF, yF + 0.032, yF + 0.062], T.p, IVORY);
+      const y1 = torso.atY(yF - 0.03);
+      for (let i = 0; i < 7; i++) decal(B, torso, (90 + (i - 3) * 13) * D2R, y1 - Math.abs(i - 3) * -0.06, [{ y: -0.018, w: 0.02, h: 0.058, shape: 'leaf', col: IVORY, edge: '#c8a878', lift: 0.02 }], { tilt: 0.008, bulge: 0.006 });
+      if (coat) { fur(B, coat, robe ? [0.35, 1.0] : [0.3, 1.0, 1.7], T.p, IVORY, { f: true, w: 0.036, h: robe ? 0.09 : 0.075 }); }
+      if (!robe) for (const s of [1, -1]) for (let i = 0; i < 3; i++) B.band(torso, [[(90 + s * 74) * D2R, torso.atY(yB + 0.045 + i * 0.035), 0.004], [(90 + s * 50) * D2R, torso.atY(yB + 0.036 + i * 0.035), 0.016], [(90 + s * 26) * D2R, torso.atY(yB + 0.05 + i * 0.035), 0.002]], 0.01, INK, { lift: 0.006 });
+    } else {
+      // 용린갑: 청록 비늘에 금테, 가슴의 여의주
+      const n = robe ? 3 : 7;
+      tile(B, torso, steps(yB, yT, n), { w: 0.04, h: (H / n) * 1.95, shape: 'scale', brick: true, col: (i, j) => mix(T.p2, '#7ff0dc', ((i * 5 + j * 3) % 5) * 0.11), edge: T.e, tilt: 0.009, inset: 0.78 });
+      B.band(torso, ringPath(torso, yT + 0.008), 0.022, T.rim, { lift: 0.014 });
+      if (coat) tile(B, coat, robe ? coatRows(coat, L, 8).slice(0, 2) : coatRows(coat, L, heavy ? 7 : 6).slice(light ? 2 : 0), { f: true, w: 0.05, h: 0.076, shape: 'scale', brick: true, col: (i, j) => mix(T.p2, '#7ff0dc', ((i * 5 + j * 3) % 5) * 0.11), edge: T.e, skip: GAP, tilt: 0.008, inset: 0.78 });
+      decal(B, torso, 90 * D2R, torso.atY(yB + H * 0.7), [{ w: 0.088, h: 0.088, shape: 'disc', col: T.rim, edge: '#a87420', lift: 0.017 }], { bulge: 0.008 });
+    }
+    // 어깨
+    if (robe) cloudCollar(B, ctx, T, t);
+    else for (const [Ln, sx] of SIDES) if (!(light && Ln === 'R' && t < 5)) pauldron(B, ctx, Ln, sx, t, T, heavy ? 1 : w === 'mid' ? 0.86 : 0.8);
+    // 팔뚝: 토시 위에 덧댄 판
+    if (!robe && t >= 3) for (const [Ln, sx] of SIDES) {
+      const S = ctx.arms[Ln], yW = L.ySh - ctx.d.upperArm - ctx.d.foreArm, a0 = sx > 0 ? 0 : PI, ref = [a0 - 1.25, a0 + 1.25];
+      if (t === 5) fur(B, S, [yW + 0.13, yW + 0.1], T.p, IVORY, { w: 0.026, h: 0.05, rot: PI });
+      else tile(B, S, [yW + 0.12, yW + 0.09, yW + 0.06, yW + 0.03], { w: 0.03, h: 0.042, rot: PI, shape: t === 3 ? 'rect' : 'scale', col: (i) => (i % 2 ? T.p : T.p2), edge: T.e, tilt: 0.005, lift: 0.003, ref });
+    }
+  };
+}
+const ringPath = (S, y) => { const f = S.atY(y); return Array.from({ length: 13 }, (_, i) => [(i / 12) * TAU, f]); };
+// 자락의 줄(고리 번호): 아랫단 바로 위에서 허리까지
+const coatRows = (S, L, n) => Array.from({ length: n }, (_, i) => 0.6 + ((i + 0.5) / n) * (S.n - 1.9));
+function armourGlow(t, w) {
+  if (t !== 6) return null;
+  return (G, ctx) => {
+    const { torso, L } = ctx, y = L.yW + 0.045 + (L.yC + (w === 'robe' ? 0.045 : w === 'light' ? 0.075 : 0.1) - L.yW - 0.045) * 0.7, p = torso.point(PI / 2, torso.atY(y));
+    G.orb(0.024, '#7affea', { bone: 'chest', pos: [p.x, p.y - L.yC, p.z + 0.024], scale: [1, 1, 0.7] }, 10, 8);
+  };
+}
+// 견갑: 단계마다 다른 덮개
+function pauldron(B, ctx, Ln, sx, t, T, k) {
+  const bone = 'arm' + Ln, r = 0.079 * k, o = { bone, pos: [sx * 0.014, 0.01, 0] }, tilt = [0, 0, sx * 0.22];
+  if (t === 5) {
+    // 범의 앞발을 얹은 털 견갑
+    B.orb(r * 1.12, T.p, { ...o, scale: [1.02, 0.72, 1.08] }, 14, 9);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; B.cone(0.019, 0.055, 5, i % 3 ? T.p : IVORY, { bone, rot: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5 + PI], order: 'XYZ', pos: [sx * 0.014 + Math.cos(a) * r * 1.0, -0.03, Math.sin(a) * r * 1.06] }); }
+    for (const [x, z] of [[0.02, 0.05], [0.045, 0.0], [0.02, -0.05]]) B.box(0.05, 0.012, 0.014, INK, { bone, rot: [0, 0, -sx * 0.6], pos: [sx * (0.014 + x), 0.052 - x * 0.4, z] });
+    for (const z of [-0.035, 0, 0.035]) B.cone(0.012, 0.05, 6, IVORY, { bone, rot: [0, 0, -sx * 2.2], pos: [sx * (0.028 + r), -0.004, z] });
+    return;
+  }
+  const n = t === 2 ? 2 : 3;
+  B.orb(r, T.p, { ...o, scale: [1, 0.68, 1.1] }, 14, 9);
+  for (let i = 0; i < n; i++) {
+    const y = -0.004 - i * 0.026, q = r * (1.0 + i * 0.05);
+    B.lathe([[q * 1.02, -0.024], [q * 1.05, -0.017], [q * 0.98, 0.006], [q * 0.9, 0.02]], 16, i % 2 ? T.p : T.p2, { bone, rot: tilt, pos: [sx * 0.016, y, 0], scale: [1, 1, 1.08] });
+    B.lathe([[q * 1.03, -0.027], [q * 1.075, -0.022], [q * 1.05, -0.015]], 16, T.rim, { bone, rot: tilt, pos: [sx * 0.016, y, 0], scale: [1, 1, 1.08] });
+  }
+  if (t === 2) for (const a of [0, 0.9, -0.9]) B.orb(0.012, T.rim, { bone, pos: [sx * (0.014 + Math.cos(a) * r * 0.84), 0.036, Math.sin(a) * r * 0.9] }, 8, 6);
+  if (t === 3) B.lathe([[0, 0.012], [0.02, 0.006], [0.022, -0.004]], 10, '#d8402f', { bone, rot: [0, 0, -sx * 0.5], pos: [sx * 0.036, 0.062 * k, 0] });
+  if (t === 4) {
+    // 어깨 위의 금빛 용머리 장식
+    B.sweep([[0, 0.05, 0.02], [0.03, 0.088, 0.018], [0.075, 0.1, 0.013], [0.11, 0.128, 0.003]].map(([x, y, q]) => ({ p: [sx * (0.004 + x) * k, y * k, 0], rx: q * 0.8, rz: q, col: T.rim })), { seg: 7, bone, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+    for (const z of [0.045, -0.045]) B.orb(0.013, T.rim, { bone, pos: [sx * 0.05 * k, 0.046 * k, z * k] }, 8, 6);
+  }
+  if (t === 6) for (const [z, l] of [[0.045, 0.8], [0, 1.1], [-0.045, 0.8]]) {
+    // 뒤로 젖힌 용의 뿔
+    B.sweep([[0.01, 0.045, 0, 0.016], [0.05, 0.085, -0.01, 0.013], [0.085, 0.13, -0.035, 0.008], [0.095, 0.17, -0.07, 0.002]].map(([x, y, dz, q]) => ({ p: [sx * x * k * l, y * k * (0.4 + l * 0.6), z * k + dz], r: q * k, col: GOLD })), { seg: 7, bone, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+  }
+}
+// 운견: 도포 어깨를 두른 구름 모양 깃
+function cloudCollar(B, ctx, T, t) {
+  const S = ctx.torso, L = ctx.L;
+  if (t === 5) { B.band(S, ringPath(S, L.ySh + 0.034), 0.02, INK, { lift: 0.022 }); return; }
+  const c0 = t === 2 ? '#5f6b84' : t === 3 ? '#3f74c8' : T.p, c1 = t === 3 ? '#e8f0fa' : T.rim;
+  tile(B, S, [L.ySh - 0.045, L.ySh - 0.004, L.ySh + 0.024], { w: 0.075, h: 0.085, wk: 1.12, shape: t === 6 ? 'scale' : t === 3 ? 'rect' : 'round', brick: true, col: (i) => (i % 2 ? c0 : mix(c0, c1, t === 4 ? 0.0 : 0.25)), edge: c1, tilt: 0.014, lift: 0.006, bulge: 0.004, inset: 0.8 });
+  B.band(S, ringPath(S, L.yN - 0.012), 0.022, c1, { lift: 0.014 });
+  for (const [Ln, sx] of SIDES) for (const [q, c] of [[1, c0], [1.04, c1]]) B.lathe((q === 1 ? [[0.083, -0.052], [0.079, -0.03], [0.064, 0.012], [0.036, 0.038], [0, 0.046]] : [[0.079, -0.06], [0.0855, -0.057], [0.0845, -0.046]]).map(([r, y]) => [r * 0.92, y]), 18, c, { bone: 'arm' + Ln, rot: [0, 0, sx * 0.18], pos: [sx * 0.006, 0.006, 0], scale: [1, 1, 1.08] });
+  if (t >= 4) for (const sx of [1, -1]) { const p = S.point((90 - sx * 32) * D2R, S.atY(L.ySh - 0.06)); B.tube([p.x, p.y - L.yC, p.z + 0.012], [p.x, p.y - L.yC - 0.09, p.z + 0.022], 0.004, 0.009, 6, t === 6 ? '#e8483a' : '#2b2430', { bone: 'chest' }); B.orb(0.012, GOLD, { bone: 'chest', pos: [p.x, p.y - L.yC, p.z + 0.012] }, 8, 6); }
+}
+
+function bodyLook(s, code, cid, base) {
+  if (!code || code === '1') { s.extras.push(base.body); return; }
+  const wt = WEIGHT[cid], robe = wt === 'robe';
+  if (/^\d$/.test(code)) {
+    const T = PLATE_T[code], [c, c2, p] = CLOTH[cid][code];
+    Object.assign(s, { coat: c, coat2: c2, pants: p, trim: T.trim, hem: T.trim, sash: T.sash, bracer: T.br, bracerTrim: T.rim, cuff: robe ? (code === '2' ? '#7a869c' : code === '3' ? '#3f74c8' : T.p) : null, collar: robe ? true : 'short' });
+    if (wt === 'heavy') s.coatLen = 0.34;
+    s.extras.push(armour(+code, wt));
+    s.glow.push(armourGlow(+code, wt));
+    return;
+  }
+  COSTUME.body[code]?.(s, cid);
+}
+
+// ------------------------------------------------------------------ 머리: 투구
+const HELM = [[1.13, -0.02], [1.15, 0.2], [1.06, 0.56], [0.8, 0.88], [0.42, 1.06], [0, 1.12]];
+const hy = (R) => R * 0.08;
+function dome(B, ctx, prof, col, seg = 24, o = {}) {
+  const R = ctx.d.headR, hc = ctx.hc;
+  B.lathe(prof.map(([r, y]) => [r * R, y * R]), seg, col, { bone: 'head', pos: [hc[0], hc[1] + (o.y ?? hy(R)), hc[2] - 0.01], ...o.opt });
+  return latheSurf(ctx, prof.map(([r, y]) => [r * R, y * R]), o.y ?? hy(R));
+}
+const rim = (B, ctx, col, k = 1.17, y = -0.03, w = 0.09) => { const R = ctx.d.headR, hc = ctx.hc; B.lathe([[R * (k - 0.05), R * (y + w)], [R * k, R * (y + w * 0.7)], [R * (k + 0.015), R * y], [R * (k - 0.06), R * (y - 0.03)]].reverse(), 24, col, { bone: 'head', pos: [hc[0], hc[1] + hy(R), hc[2] - 0.01] }); };
+// 목가리개: 귀 뒤에서 뒷목을 두르는 드림
+function neckGuard(B, ctx, o) {
+  const R = ctx.d.headR, n = o.rows || 3, len = o.len ?? 0.72, prof = [[1.42, -len], [1.27, -len * 0.5], [1.15, 0.02]].map(([r, y]) => [r * R, y * R]);
+  const S = latheSurf(ctx, prof, hy(R)), a0 = 62 * D2R, a1 = 298 * D2R;
+  patch(B, S, (u, v) => [lerp(a0, a1, u), v * 2], 20, 3, o.back || shade(o.col, -0.14, 0.5), { th: 0.006 });
+  if (o.shape !== 'none') tile(B, S, steps(0.02, 1.98, n), { f: true, ref: [a0, a1], w: o.w || 0.045, h: ((len * R) / n) * (o.shape === 'scale' ? 1.7 : 1.25), shape: o.shape || 'rect', brick: o.shape === 'scale', col: o.colFn || ((i, j) => (j % 2 ? o.col : shade(o.col, -0.05))), edge: o.edge, tilt: 0.007 });
+  if (o.rim) B.band(S, Array.from({ length: 13 }, (_, i) => [lerp(a0, a1, i / 12), 0.04]), 0.014, o.rim, { lift: 0.012 });
+}
+const headAt = (ctx, x, y, z) => { const R = ctx.d.headR, hc = ctx.hc; return [hc[0] + x * R, hc[1] + y * R, hc[2] + z * R]; };
+const plumeRig = (y, z, len = 0.34) => (d, L) => ({ bones: [['plume', 'head', 0, L.hc[1] + d.headR * y, L.hc[2] + d.headR * z]], dangles: [{ name: 'plume', rest: [0, 0.5, -0.86], grav: 0.3, hold: 1.1, drag: 0.08, k: 80, damp: 6, max: 1.1, sway: 0.06 }] });
+const plume = (B, c0, c1, k = 1) => B.sweep([[0, 0, 0.012], [0.06, -0.05, 0.034], [0.07, -0.15, 0.036], [0.02, -0.26, 0.026], [-0.06, -0.34, 0.006]].map(([y, z, r], i) => ({ p: [0, y * k, z * k], rx: r * k * 0.8, rz: r * k, col: mix(c0, c1, i / 4) })), { seg: 9, bone: 'plume', ref: [1, 0, 0], capStart: 'round', capEnd: 'round', shape: (a, i) => 1 + 0.12 * Math.sin(a * 5 + i) });
+const horn = (B, ctx, pts, c0, c1, bone = 'head', seg = 8) => B.sweep(pts.map(([x, y, z, r], i) => ({ p: headAt(ctx, x, y, z), r: r * ctx.d.headR, col: mix(c0, c1, i / (pts.length - 1)) })), { seg, bone, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+const HEAD = {
+  // 낡은 투구: 가죽 조각을 기운 모자, 귀 덮개
+  1(B, ctx) {
+    const c = '#96683c', S = dome(B, ctx, [[1.13, -0.02], [1.15, 0.2], [1.09, 0.55], [0.84, 0.86], [0.44, 1.02], [0, 1.06]], c, 20);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.5; B.band(S, [[a, 0.2], [a, 2], [a, 3.4], [a, 4.7]], 0.011, '#5c3d22', { lift: 0.004 }); }
+    rim(B, ctx, '#6e4a28', 1.17, -0.06, 0.16);
+    const H = headSurf(ctx, 1.17);
+    for (const sx of [1, -1]) { patch(B, H, oval(sx * 92 * D2R, 82, 24, 32), 8, 8, '#8a5c34', { th: 0.012, inner: '#d9c49a' }); B.tube(headAt(ctx, sx * 1.05, -0.5, 0.05), headAt(ctx, sx * 1.02, -0.86, 0.12), 0.004, 0.004, 5, '#5c3d22', { bone: 'head' }); }
+    decal(B, S, 0.75, 1.7, [{ w: 0.066, h: 0.056, col: '#b98a55', edge: '#4e331c', rot: 0.25, lift: 0.005 }], { inset: 0.84 });
+    decal(B, S, -1.1, 2.1, [{ w: 0.05, h: 0.06, col: '#a5774a', edge: '#4e331c', rot: -0.3, lift: 0.005 }], { inset: 0.84 });
+    B.orb(0.014, '#5c3d22', { bone: 'head', pos: headAt(ctx, 0, 1.15, -0.07) }, 8, 6);
+  },
+  // 무쇠 투구: 넓은 챙이 달린 첨주
+  2(B, ctx) {
+    const T = PLATE_T[2], S = dome(B, ctx, [[1.12, -0.02], [1.13, 0.16], [1.0, 0.6], [0.66, 1.0], [0.24, 1.3], [0.1, 1.42], [0, 1.44]], T.p);
+    const R = ctx.d.headR;
+    B.lathe([[1.08, 0.12], [1.36, 0.02], [1.55, -0.1], [1.56, -0.14], [1.36, -0.05], [1.08, 0.04]].map(([r, y]) => [r * R, y * R]).reverse(), 28, T.p2, { bone: 'head', pos: [ctx.hc[0], ctx.hc[1] + R * 0.24, ctx.hc[2] - 0.01] });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; B.band(S, [[a, 0.6], [a, 2], [a, 3], [a, 4]], 0.014, T.e, { lift: 0.004 }); }
+    tile(B, S, [1.02], { f: true, w: 0.05, h: 0.02, fix: true, shape: 'round', tilt: 0, bulge: 0.008, col: T.rim, edge: T.e });
+    neckGuard(B, ctx, { col: '#5a4030', shape: 'none', len: 0.6, back: '#5a4030' });
+    B.orb(0.017, T.rim, { bone: 'head', pos: headAt(ctx, 0, 1.55, -0.07) }, 8, 6);
+  },
+  // 강철 투구: 골을 세운 투구에 붉은 상모
+  3(B, ctx) {
+    const T = PLATE_T[3], S = dome(B, ctx, [[1.13, -0.02], [1.16, 0.22], [1.08, 0.6], [0.82, 0.94], [0.4, 1.14], [0.12, 1.22], [0, 1.23]], T.p);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; B.band(S, [[a, 0.3, 0.016], [a, 2, 0.013], [a, 3, 0.01], [a, 4.4, 0.005]], 0.014, T.e, { lift: 0.003 }); }
+    rim(B, ctx, '#d9a83e', 1.18, -0.05, 0.17);
+    neckGuard(B, ctx, { col: T.p, edge: T.e, rows: 3, len: 0.74, rim: '#d8402f', back: '#8a2a24' });
+    // 이마받이
+    decal(B, S, 0, 0.9, [{ w: 0.1, h: 0.07, shape: 'scale', rot: PI, col: '#e8c35a', edge: '#9a6a1e', lift: 0.012 }, { y: 0.004, w: 0.032, h: 0.032, shape: 'round', col: '#58b8f0', edge: '#1f5fa8', lift: 0.02 }], { bulge: 0.008 });
+    B.cyl(0.012, 0.018, 0.03, 8, '#e8c35a', { bone: 'head', pos: headAt(ctx, 0, 1.36, -0.07) });
+    plume(B, '#e2402f', '#a82420');
+  },
+  // 명장의 투구: 붉은 옻칠, 금빛 세 갈래 창과 봉황 깃
+  4(B, ctx) {
+    const T = PLATE_T[4], S = dome(B, ctx, [[1.13, -0.02], [1.16, 0.22], [1.09, 0.6], [0.84, 0.96], [0.42, 1.18], [0.12, 1.28], [0, 1.29]], T.p);
+    for (const a of [0, PI / 2, PI, -PI / 2]) B.band(S, [[a, 0.4, 0.03], [a, 2, 0.024], [a, 3, 0.018], [a, 4.4, 0.01]], 0.02, GOLD, { lift: 0.004 });
+    rim(B, ctx, GOLD, 1.19, -0.06, 0.2);
+    neckGuard(B, ctx, { col: T.p, edge: GOLD, rows: 4, len: 0.8, shape: 'scale', rim: GOLD, back: '#6e1a20' });
+    // 이마의 세 갈래 창
+    for (const [dx, h, lean] of [[0, 0.95, 0], [0.24, 0.66, 0.34], [-0.24, 0.66, -0.34]]) horn(B, ctx, [[dx * 0.5, 0.42, 1.2, 0.05], [dx * 1.1 + lean * 0.2, 0.42 + h * 0.4, 1.3, 0.075], [dx * 1.4 + lean * 0.5, 0.42 + h * 0.8, 1.24, 0.055], [dx * 1.5 + lean * 0.7, 0.42 + h * 1.1, 1.16, 0.008]], GOLD, '#fff0b8');
+    B.orb(0.022, '#58d0c0', { bone: 'head', pos: headAt(ctx, 0, 0.44, 1.24), scale: [1, 1, 0.7] }, 10, 8);
+    // 귀 옆의 봉황 날개
+    for (const sx of [1, -1]) for (let i = 0; i < 4; i++) horn(B, ctx, [[sx * 1.14, 0.2, 0.2 - i * 0.12, 0.05], [sx * (1.32 + i * 0.03), 0.42 + i * 0.05, 0.02 - i * 0.2, 0.075], [sx * (1.4 + i * 0.05), 0.72 + i * 0.1, -0.24 - i * 0.24, 0.01]], GOLD, i % 2 ? '#ff9a3a' : '#fff0b8', 'head', 6);
+    plume(B, '#fff6ea', '#e84a3a', 1.12);
+  },
+  // 산군의 투구: 범 머리 가죽을 뒤집어쓴 모양
+  5(B, ctx) {
+    const R = ctx.d.headR, hc = ctx.hc;
+    const cut = (az) => { const a = Math.abs(az); return a < 1.1 ? 0.42 : a < 1.7 ? lerp(0.42, -0.62, (a - 1.1) / 0.6) : -0.7; };
+    hairCap(B, R, hc, TIGER, shade(TIGER, -0.05), cut, 1.27, [0, 0.012, -0.012]);
+    const S = headSurf(ctx, 1.275, [0, 0.012, -0.012]);
+    for (const s of [1, -1]) stripes(B, S, [[s * 0.95, 128, s * 0.28, 138, 0.03], [s * 1.25, 108, s * 0.62, 118, 0.03], [s * 1.75, 122, s * 1.15, 146, 0.03], [s * 2.2, 98, s * 1.7, 112, 0.028], [s * 2.6, 118, s * 2.15, 140, 0.03], [s * 3.0, 90, s * 2.5, 104, 0.028], [s * 2.0, 70, s * 1.72, 90, 0.022]]);
+    B.band(S, [[0, 136, 0.004], [0, 146, 0.02], [0, 156, 0.004]], 0.02, INK, { lift: 0.004 });
+    // 이마의 王
+    for (const [y, w] of [[126, 0.05], [121, 0.04], [116, 0.05]]) decal(B, S, 0, y, [{ w, h: 0.009, col: INK, edge: INK, lift: 0.004 }]);
+    decal(B, S, 0, 121, [{ w: 0.009, h: 0.055, col: INK, edge: INK, lift: 0.0035 }]);
+    // 귀
+    for (const sx of [1, -1]) { B.orb(0.05, TIGER, { bone: 'head', pos: headAt(ctx, sx * 0.86, 1.0, -0.1), scale: [1, 1.1, 0.55], rot: [0, sx * 0.3, -sx * 0.4] }, 12, 8); B.orb(0.03, IVORY, { bone: 'head', pos: headAt(ctx, sx * 0.88, 1.0, 0.08), scale: [1, 1.1, 0.5], rot: [0, sx * 0.3, -sx * 0.4] }, 10, 7); }
+    // 눈과 송곳니
+    for (const sx of [1, -1]) { decal(B, S, sx * 0.5, 119, [{ w: 0.036, h: 0.022, shape: 'disc', col: '#ffe26a', edge: INK, rot: sx * 0.35, lift: 0.006 }, { w: 0.01, h: 0.018, shape: 'round', col: INK, edge: INK, lift: 0.011 }]); B.cone(0.014, 0.05, 7, '#fffaf0', { bone: 'head', rot: [PI, 0, 0], pos: headAt(ctx, sx * 0.36, 0.34, 1.13) }); }
+    for (const x of [-0.18, 0, 0.18]) B.cone(0.009, 0.024, 6, '#fffaf0', { bone: 'head', rot: [PI, 0, 0], pos: headAt(ctx, x, 0.42, 1.2) });
+    fur(B, headSurf(ctx, 1.24, [0, 0, -0.012]), [47, 60], IVORY, TIGER, { f: true, ref: [100 * D2R, 260 * D2R], w: 0.034, h: 0.066 });
+  },
+  // 천룡의 투구: 비늘 투구에 금빛 용 뿔
+  6(B, ctx) {
+    const T = PLATE_T[6], S = dome(B, ctx, [[1.13, -0.02], [1.16, 0.22], [1.09, 0.6], [0.84, 0.94], [0.42, 1.14], [0.12, 1.2], [0, 1.21]], T.p2);
+    tile(B, S, [0.9, 1.5, 2.1, 2.7, 3.3, 3.9], { f: true, w: 0.05, h: 0.056, shape: 'scale', brick: true, col: (i, j) => mix(T.p2, '#7ff0dc', ((i * 5 + j * 3) % 5) * 0.12), edge: T.e, tilt: 0.006, inset: 0.78 });
+    rim(B, ctx, T.rim, 1.19, -0.06, 0.2);
+    neckGuard(B, ctx, { col: T.p, edge: T.e, rows: 4, len: 0.8, shape: 'scale', rim: T.rim, back: '#163a6c', colFn: (i, j) => mix(T.p2, '#7ff0dc', ((i * 5 + j * 3) % 5) * 0.12) });
+    for (const sx of [1, -1]) {
+      horn(B, ctx, [[sx * 0.55, 0.75, 0.55, 0.11], [sx * 0.85, 1.2, 0.35, 0.1], [sx * 0.98, 1.6, -0.1, 0.08], [sx * 0.9, 1.85, -0.65, 0.05], [sx * 1.0, 2.15, -1.05, 0.008]], GOLD, IVORY);
+      horn(B, ctx, [[sx * 0.95, 1.5, 0.0, 0.06], [sx * 1.25, 1.72, 0.05, 0.05], [sx * 1.4, 2.0, -0.05, 0.006]], GOLD, IVORY);
+      for (let i = 0; i < 3; i++) horn(B, ctx, [[sx * 1.14, 0.12 + i * 0.05, 0.1 - i * 0.14, 0.05], [sx * 1.42, 0.26 + i * 0.14, -0.14 - i * 0.18, 0.085], [sx * 1.62, 0.4 + i * 0.26, -0.5 - i * 0.2, 0.008]], T.p, '#bff8ec', 'head', 6);
+    }
+    horn(B, ctx, [[0, 0.32, 1.22, 0.07], [0, 0.6, 1.3, 0.12], [0, 0.95, 1.16, 0.08], [0, 1.3, 0.95, 0.008]], GOLD, '#fff0b8');
+  },
+};
+const HEAD_GLOW = { 6: (G, ctx) => { G.orb(0.022, '#7affea', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.36), scale: [1, 1.2, 0.7] }, 10, 8); } };
+const HEAD_RIG = { 3: plumeRig(1.44, -0.07), 4: plumeRig(1.36, -0.2) };
+
+function headLook(s, code, cid) {
+  if (!code) return;
+  s.hat = null;
+  if (code === 'x') return;
+  if (HEAD[code]) {
+    s.cover = 'helm'; s.brim = true;
+    s.extras.push(HEAD[code]);
+    if (HEAD_GLOW[code]) s.glow.push(HEAD_GLOW[code]);
+    if (HEAD_RIG[code]) s.rigs.push(HEAD_RIG[code]);
+    return;
+  }
+  COSTUME.head[code]?.(s, cid);
+}
+
+// ------------------------------------------------------------------ 발
+const shin = (ctx) => ctx.L.yH - ctx.d.legDrop - ctx.d.thigh;       // 무릎 높이
+const footOrb = (B, r, col, pos, scale, bone) => B.orb(r, col, { bone, pos, scale }, 10, 7);
+const eachFoot = (fn) => (B, ctx) => { for (const [Ln, sx] of SIDES) fn(B, ctx, ctx.legs[Ln], 'foot' + Ln, sx, -ctx.d.ankle); };
+const greave = (o) => (B, ctx, S, yk) => tile(B, S, steps(ctx.d.ankle + 0.07, yk - 0.06, o.rows || 4), { ref: [20 * D2R, 160 * D2R], w: o.w || 0.036, h: o.h || 0.075, rot: PI, shape: o.shape, brick: o.shape === 'scale', col: o.col, edge: o.edge, tilt: 0.005, lift: 0.004, inset: o.inset });
+const FEET = {
+  1: { set: { boots: '#a98a58', legWrap: '#cdbf9c', bootTop: 0 }, fn: eachFoot((B, ctx, S, ft, sx, a) => { for (let i = 0; i < 4; i++) B.box(0.08, 0.006, 0.012, '#7d6238', { bone: ft, pos: [0, a + 0.066 - i * 0.004, 0.02 + i * 0.03] }); const yk = shin(ctx); for (const y of [0.24, 0.18, 0.12]) B.band(S, ringPath(S, ctx.d.ankle + y * (yk / 0.5)), 0.007, '#8f7d55', { lift: 0.004 }); }) },
+  2: { set: { boots: '#4b4038', bootTop: 0.27, sole: '#77829a' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { const yk = shin(ctx); greave({ rows: 3, w: 0.052, h: 0.082, col: '#77829a', edge: '#343a48' })(B, ctx, S, yk); footOrb(B, 0.048, '#77829a', [0, a + 0.036, 0.1], [0.98, 0.72, 1.5], ft); }) },
+  3: { set: { boots: '#33466e', bootTop: 0.3, sole: '#cbd7e5' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { const yk = shin(ctx); greave({ rows: 6, w: 0.026, h: 0.052, col: (i, j) => (j % 2 ? '#cbd7e5' : '#b7c6d8'), edge: '#4f6480' })(B, ctx, S, yk); B.band(S, ringPath(S, yk - 0.045), 0.02, '#c8382e', { lift: 0.007 }); footOrb(B, 0.047, '#cbd7e5', [0, a + 0.037, 0.105], [0.98, 0.7, 1.5], ft); for (const z of [0.04, 0.075]) B.box(0.094, 0.05, 0.007, '#4f6480', { bone: ft, pos: [0, a + 0.05, z] }); }) },
+  4: { set: { boots: '#a82a28', bootTop: 0.3, sole: GOLD }, fn: eachFoot((B, ctx, S, ft, sx, a) => { const yk = shin(ctx); greave({ rows: 4, w: 0.046, h: 0.088, shape: 'scale', col: '#d23a32', edge: GOLD, inset: 0.72 })(B, ctx, S, yk); B.band(S, ringPath(S, yk - 0.045), 0.024, GOLD, { lift: 0.008 }); B.sweep([[0.03, 0.1, 0.03], [0.034, 0.16, 0.026], [0.06, 0.205, 0.017], [0.098, 0.206, 0.01], [0.108, 0.185, 0.003]].map(([y, z, r]) => ({ p: [0, a + y, z], rx: r * 1.1, rz: r, col: GOLD })), { seg: 8, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); }) },
+  5: { set: { boots: '#c87a28', bootTop: 0.28, sole: '#fff3d6' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { const yk = shin(ctx); fur(B, S, [yk - 0.05, yk - 0.075], '#fff3d6', TIGER, { rot: PI, w: 0.028, h: 0.058 }); for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const f = S.atY(ctx.d.ankle + 0.1 + i * 0.05); B.band(S, [[(90 + s * 95) * D2R, f - 0.12, 0.004], [(90 + s * 55) * D2R, f, 0.016], [(90 + s * 18) * D2R, f - 0.1, 0.002]], 0.01, INK, { lift: 0.005 }); } footOrb(B, 0.05, TIGER, [0, a + 0.04, 0.1], [1.05, 0.72, 1.3], ft); for (const x of [-0.03, 0, 0.03]) B.cone(0.009, 0.036, 6, '#fffaf0', { bone: ft, rot: [PI / 2 + 0.3, 0, 0], pos: [x, a + 0.028, 0.18 - Math.abs(x) * 0.4] }); }) },
+  6: {
+    set: { boots: '#1c6f8a', bootTop: 0.31, sole: '#ffd76a' },
+    fn: eachFoot((B, ctx, S, ft, sx, a) => {
+      const yk = shin(ctx);
+      greave({ rows: 6, w: 0.034, h: 0.066, shape: 'scale', col: (i, j) => mix('#258f96', '#7ff0dc', ((i * 5 + j * 3) % 5) * 0.12), edge: '#f3d068', inset: 0.78 })(B, ctx, S, yk);
+      B.band(S, ringPath(S, yk - 0.045), 0.024, '#ffd76a', { lift: 0.009 });
+      // 발목의 지느러미
+      for (let i = 0; i < 3; i++) B.sweep([[0.036, 0.09 + i * 0.03, -0.01, 0.012], [0.062, 0.115 + i * 0.045, -0.045, 0.016], [0.075, 0.13 + i * 0.065, -0.1, 0.002]].map(([x, y, z, r], j) => ({ p: [sx * x, a + y, z], rx: 0.004, rz: r, col: mix('#2fa8a6', '#d6fff6', j / 2) })), { seg: 6, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+      footOrb(B, 0.047, '#2fa8a6', [0, a + 0.037, 0.105], [0.98, 0.7, 1.5], ft);
+      for (const x of [-0.022, 0.022]) B.cone(0.009, 0.045, 6, GOLD, { bone: ft, rot: [0.6, 0, 0], pos: [x, a + 0.082, 0.1] });
+    }),
+    glow: eachFoot((G, ctx, S, ft, sx, a) => G.orb(0.013, '#7affea', { bone: ft, pos: [0, a + 0.077, 0.115], scale: [1, 0.7, 1] }, 8, 6)),
+  },
+};
+function feetLook(s, code) {
+  if (!code) return;
+  const F = FEET[code] || COSTUME.feet[code];
+  if (!F) return;
+  Object.assign(s, { legWrap: null, bootTop: 0, sole: null, ankleTie: null }, F.set);
+  if (F.fn) s.extras.push(F.fn);
+  if (F.glow) s.glow.push(F.glow);
+}
+
+// ------------------------------------------------------------------ 허리 장신구
+// 허리띠 오른쪽 앞에서 늘어지는 본 'charm' 에 매단다(좌표는 본 기준, 아래가 -Y 쪽)
+const charmRig = (d, L, s) => {
+  const len = s.coatLen || 0.3, r1 = lerp(0.125, s.coatFlare || 0.2, Math.pow(Math.min(1, 0.17 / len), 0.55)), a = 128 * D2R, dx = Math.cos(a), dz = Math.sin(a) * 0.86, out = Math.max(0.12, (r1 - 0.118) / 0.17);
+  return { bones: [['charm', 'hips', dx * 0.128, d.spineY - 0.045, dz * 0.128 + 0.004]], dangles: [{ name: 'charm', rest: [dx * out, -1, dz * out], grav: 0.6, hold: 0.9, drag: 0.07, k: 70, damp: 5, max: 0.9, limit: (v) => { if (v.z < dz * out * 0.55) v.z = dz * out * 0.55; if (v.x > dx * out * 0.4) v.x = dx * out * 0.4; } }] };
+};
+const cord = (B, y0, y1, col, r = 0.004) => B.tube([0, y0, 0.012], [0, y1, 0.012], r, r, 6, col, { bone: 'charm' });
+const tasselAt = (B, x, y, col, len = 0.075, z = 0.012) => { B.orb(0.011, GOLD, { bone: 'charm', pos: [x, y, z] }, 8, 6); B.tube([x, y - 0.006, z], [x, y - len, z + 0.002], 0.007, 0.014, 8, col, { bone: 'charm', color2: shade(col, 0.12) }); };
+const knot = (B, y, col, s = 1) => { for (const [x, dy] of [[0.012, 0], [-0.012, 0], [0, 0.012], [0, -0.012]]) B.orb(0.0095 * s, col, { bone: 'charm', pos: [x * s, y + dy * s, 0.013], scale: [1, 1, 0.7] }, 8, 6); };
+const orbC = (B, r, col, x, y, scale, z = 0.014) => B.orb(r, col, { bone: 'charm', pos: [x, y, z], scale }, 12, 8);
+const ACC = {
+  1(B) { cord(B, 0, -0.05, '#8a7450'); orbC(B, 0.024, '#a8825a', 0, -0.066, [1, 1.1, 0.5]); orbC(B, 0.009, '#5c3d22', 0, -0.066, [1, 1, 1.6]); tasselAt(B, 0, -0.095, '#b0a080', 0.055); },
+  2(B) { cord(B, 0, -0.04, '#3a4a78'); knot(B, -0.022, '#3a4a78'); B.add(new THREE.TorusGeometry(0.026, 0.008, 8, 18), '#8b96aa', { bone: 'charm', pos: [0, -0.072, 0.014] }); tasselAt(B, 0, -0.105, '#3a4a78', 0.075); },
+  3(B) { cord(B, 0, -0.03, '#d8402f'); knot(B, -0.018, '#d8402f', 1.2); B.lathe([[0.013, -0.006], [0.033, -0.006], [0.036, 0], [0.033, 0.006], [0.013, 0.006], [0.011, 0]], 20, '#7fd6a4', { bone: 'charm', rot: [PI / 2, 0, 0], pos: [0, -0.07, 0.015] }); tasselAt(B, 0, -0.112, '#d8402f', 0.085); },
+  4(B) { cord(B, 0, -0.03, '#c8302c'); knot(B, -0.016, '#c8302c', 1.3); for (const sx of [1, -1]) { orbC(B, 0.026, GOLD, sx * 0.024, -0.056, [1, 0.85, 0.35]); orbC(B, 0.018, '#ffe9a0', sx * 0.02, -0.086, [1, 0.9, 0.35]); } orbC(B, 0.012, '#d23a32', 0, -0.068, [0.8, 2.2, 0.9], 0.02); for (const [x, c] of [[-0.024, '#d8402f'], [0, GOLD], [0.024, '#2f6fd0']]) tasselAt(B, x, -0.108, c, 0.08); },
+  5(B) { cord(B, 0, -0.03, '#3a2418', 0.005); B.lathe([[0.014, 0], [0.024, -0.008], [0.022, -0.028], [0.012, -0.03]].reverse(), 10, GOLD, { bone: 'charm', pos: [0, -0.028, 0.014] }); B.sweep([[0, -0.05, 0.02], [0.006, -0.08, 0.018], [0.02, -0.11, 0.012], [0.042, -0.132, 0.002]].map(([x, y, r]) => ({ p: [x, y, 0.014], r, col: IVORY })), { seg: 8, bone: 'charm', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); for (const x of [-0.02, 0.018]) orbC(B, 0.011, '#e8503a', x, -0.044, [1, 1, 1], 0.03); tasselAt(B, -0.026, -0.05, TIGER, 0.1); },
+  6(B) { cord(B, 0, -0.024, '#e8483a'); knot(B, -0.014, '#e8483a', 1.3); B.add(new THREE.TorusGeometry(0.036, 0.0075, 8, 24, PI * 1.6), GOLD, { bone: 'charm', rot: [0, 0, PI * 0.72], pos: [0, -0.074, 0.014] }); for (const sx of [1, -1]) B.cone(0.007, 0.03, 6, GOLD, { bone: 'charm', rot: [0, 0, -sx * 0.6], pos: [sx * 0.034, -0.036, 0.014] }); for (const [x, c] of [[-0.018, '#2fa8a6'], [0.018, '#e8483a']]) tasselAt(B, x, -0.118, c, 0.1); },
+};
+const ACC_GLOW = { 6: (G) => G.orb(0.02, '#7affea', { bone: 'charm', pos: [0, -0.074, 0.016] }, 10, 8) };
+// 늘어뜨린 채(-Y)로 만든 장신구를 쉬는 방향으로 돌려 붙인다
+const hang = (fn) => (B, ctx) => {
+  const T = new Builder(), C = ctx.rests.charm;
+  fn(T);
+  const g = T.build();
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...C).normalize()));
+  B.add(g, null, { bone: 'charm' });
+};
+function accLook(s, code, base) {
+  if (!code) { s.extras.push(base.acc); return; }
+  const fn = ACC[code] || COSTUME.acc[code];
+  if (!fn) return;
+  s.rigs.push(charmRig); s.extras.push(hang(fn));
+  if (ACC_GLOW[code]) s.glow.push(hang(ACC_GLOW[code]));
+}
+
+// ------------------------------------------------------------------ 꾸미기 장비
+const strap = (B, ctx, col, w = 0.022) => { const S = ctx.torso, f = (y) => S.atY(y), L = ctx.L; for (const s of [1, -1]) B.band(S, [[(90 + s * 34) * D2R, f(L.yW + 0.05)], [(90 + s * 38) * D2R, f(L.yC + 0.04)], [(90 + s * 40) * D2R, f(L.ySh - 0.01)], [(90 + s * 60) * D2R, f(L.ySh + 0.02)], [(90 + s * 140) * D2R, f(L.ySh - 0.005)]], w, col, { lift: 0.012, sub: 5 }); };
+const flowerAt = (B, pos, r, col, bone = 'head', rot = [0, 0, 0]) => {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), p = V();
+  for (let i = 0; i < 5; i++) { const t = (i / 5) * TAU; p.set(Math.cos(t) * r * 0.6, Math.sin(t) * r * 0.6, 0).applyQuaternion(q); B.orb(r * 0.5, i % 2 ? col : shade(col, 0.04), { bone, rot, scale: [1, 1, 0.4], pos: [pos[0] + p.x, pos[1] + p.y, pos[2] + p.z] }, 8, 6); }
+  p.set(0, 0, r * 0.12).applyQuaternion(q); B.orb(r * 0.28, '#ffd76a', { bone, pos: [pos[0] + p.x, pos[1] + p.y, pos[2] + p.z] }, 6, 5);
+};
+const fullMask = (B, ctx, col, o = {}) => { const S = headSurf(ctx, o.k ?? 1.1); patch(B, S, oval(0, o.f0 ?? 80, o.A ?? 66, o.E ?? 50, o.p ?? 2.5), 18, 16, col, { th: 0.012, bump: o.bump, soft: 0.72 }); return S; };
+const strings = (B, ctx, col) => { const S = headSurf(ctx, 1.13); for (const s of [1, -1]) B.band(S, [[s * 62 * D2R, 88], [s * 100 * D2R, 88], [s * 140 * D2R, 86], [s * 180 * D2R, 84]], 0.012, col, { lift: 0.004 }); };
+const robe = (o) => (s, cid) => {
+  const f = s.build === 'f';
+  Object.assign(s, { sleeve: 'narrow', collar: true, sashTails: undefined, cuff: null, coatSkirt: null }, { coatFlare: f ? 0.27 : 0.29 }, o);
+  void cid;
+};
+const COSTUME = {
+  head: {
+    // 옥로갓: 꼭대기에 옥 장식을 얹고, 호박 구슬을 꿴 갓끈을 길게 늘어뜨린다(도사가 본디 쓰는 갓과 다르다)
+    gat: (s) => {
+      s.hat = 'gat'; s.hatColor = '#17161d'; s.hatAccent = '#c9a24a';
+      s.extras.push((B, ctx) => {
+        const R = ctx.d.headR, hc = ctx.hc, q = R / 0.128, top = hc[1] + R * 0.84 + 0.128 * q;
+        const jade = (r, y, z = 0, col = '#bfe6d4') => B.orb(r * q, col, { bone: 'head', pos: [hc[0], top + y * q, hc[2] - 0.01 + z * q] }, 8, 6);
+        jade(0.02, 0.006, 0, '#d9ad4e'); jade(0.017, 0.03); jade(0.011, 0.052); jade(0.006, 0.066, 0, '#e9fff5');
+        for (const sx of [1, -1]) for (let i = 0; i <= 11; i++) {
+          const t = i / 11, x = sx * R * (0.8 * Math.cos(t * 1.5) + 0.03), y = -R * (0.5 + 1.12 * Math.sin(t * 1.5));
+          B.orb((i % 4 === 3 ? 0.0105 : 0.0082) * q, i % 4 === 3 ? '#7fd0c0' : i % 2 ? '#e08a2c' : '#f0a63e', { bone: 'head', pos: [hc[0] + x, hc[1] + y, hc[2] + R * (0.64 + 0.3 * t)] }, 6, 5);
+        }
+      });
+    },
+    satgat: (s) => {
+      s.cover = 'cap'; s.brim = true;
+      s.extras.push((B, ctx) => {
+        const R = ctx.d.headR, hc = ctx.hc, prof = [[2.75, -0.42], [2.2, -0.12], [1.5, 0.3], [0.8, 0.78], [0.2, 1.12], [0, 1.16]].map(([r, y]) => [r * R, y * R]), y = R * 0.62;
+        const S = latheSurf(ctx, prof, y);
+        B.lathe(prof, 30, '#dcc07a', { bone: 'head', pos: [hc[0], hc[1] + y, hc[2] - 0.01] });
+        B.lathe(prof.map(([r, h]) => [r * 0.985, h - 0.007]).reverse(), 30, '#9c7f45', { bone: 'head', pos: [hc[0], hc[1] + y, hc[2] - 0.01] });
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; B.band(S, [[a, 0.02], [a, 1], [a, 2], [a, 3], [a, 4]], 0.006, '#b1925a', { lift: 0.002, sub: 2 }); }
+        for (const f of [0.05, 0.9, 1.9, 2.9]) B.band(S, Array.from({ length: 25 }, (_, i) => [(i / 24) * TAU, f]), f < 0.1 ? 0.014 : 0.007, f < 0.1 ? '#8a6a3a' : '#c2a468', { lift: 0.003, sub: 1 });
+        for (const sx of [1, -1]) B.tube(headAt(ctx, sx * 1.0, 0.5, 0.1), headAt(ctx, sx * 0.1, -1.24, 0.72), 0.0028, 0.0028, 5, '#6e4f2a', { bone: 'head' });
+      });
+    },
+    samo: (s) => {
+      s.cover = 'helm';
+      s.extras.push((B, ctx) => {
+        const c = '#25242e', c2 = '#34323f', R = ctx.d.headR;
+        dome(B, ctx, [[1.2, -0.04], [1.24, 0.2], [1.22, 0.62], [1.0, 0.92], [0, 1.02]], c);
+        B.capsule(R * 0.72, R * 0.72, c2, { bone: 'head', pos: headAt(ctx, 0, 0.92, -0.42), scale: [1.12, 1, 0.8] }, 16, 5);
+        rim(B, ctx, '#15141c', 1.25, -0.06, 0.14);
+        // 양옆의 날개
+        for (const sx of [1, -1]) {
+          B.tube(headAt(ctx, sx * 0.7, 0.55, -1.0), headAt(ctx, sx * 1.2, 0.62, -1.02), 0.006, 0.005, 6, '#15141c', { bone: 'head' });
+          B.orb(R * 0.72, c2, { bone: 'head', pos: headAt(ctx, sx * 1.82, 0.62, -1.02), scale: [1, 0.42, 0.07] }, 18, 10);
+          B.add(new THREE.TorusGeometry(R * 0.72, 0.005, 6, 30), '#15141c', { bone: 'head', pos: headAt(ctx, sx * 1.82, 0.62, -1.02), scale: [1, 0.42, 1] });
+        }
+      });
+    },
+    ayam: (s) => {
+      s.cover = 'cap';
+      s.rigs.push((d, L) => ({ bones: [['veil', 'head', 0, L.hc[1] + d.headR * 0.1, L.hc[2] - d.headR * 1.2]], dangles: [{ name: 'veil', rest: [0, -0.9, -0.42], grav: 1, hold: 0.5, drag: 0.13, k: 55, damp: 5, max: 1.3, sway: 0.06, limit: (v) => { if (v.z > -0.12) v.z = -0.12; } }] }));
+      s.extras.push((B, ctx) => {
+        const S = dome(B, ctx, [[1.14, 0.1], [1.17, 0.3], [1.1, 0.66], [0.78, 0.98], [0.3, 1.12], [0, 1.14]], '#4a2a6a');
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6; B.band(S, [[a, 0.5], [a, 2], [a, 3], [a, 4.6]], 0.009, GOLD, { lift: 0.003 }); }
+        // 이마를 두른 털
+        fur(B, latheSurf(ctx, [[1.16, 0.0], [1.2, 0.2], [1.16, 0.42]].map(([r, y]) => [r * ctx.d.headR, y * ctx.d.headR]), hy(ctx.d.headR)), [0.6, 1.2], '#fff8ee', '#efe2d0', { f: true, w: 0.034, h: 0.05, tilt: 0.014 });
+        B.orb(0.026, '#d8302f', { bone: 'head', pos: headAt(ctx, 0, 1.28, -0.07) }, 10, 8);
+        B.tube(headAt(ctx, 0, 1.25, -0.07), headAt(ctx, 0, 0.66, 1.12), 0.005, 0.005, 6, '#d8302f', { bone: 'head' });
+        B.orb(0.016, '#d8302f', { bone: 'head', pos: headAt(ctx, 0, 0.62, 1.16) }, 8, 6);
+        // 뒤로 늘어진 붉은 드림
+        B.sweep([[0, 0.034], [-0.12, 0.05], [-0.28, 0.052], [-0.4, 0.046]].map(([y, r], i) => ({ p: [0, y * 0.9, y * 0.42], rx: r, rz: 0.006, col: i % 2 ? '#c22a30' : '#d8302f' })), { seg: 8, bone: 'veil', ref: [0, 0.4, -1], capEnd: 'flat', capStart: 'round' });
+        for (const t of [0.12, 0.24, 0.35]) B.orb(0.014, GOLD, { bone: 'veil', pos: [0, -t * 0.9, -t * 0.42 - 0.01], scale: [1.4, 1, 0.5] }, 8, 6);
+      });
+    },
+    hwagwan: (s) => s.extras.push((B, ctx) => {
+      const R = ctx.d.headR, cols = ['#f27a9c', '#ffffff', '#ffd45a', '#f5a0c0', '#b58af0', '#ff8f5a'], hk = 1.17;
+      B.add(new THREE.TorusGeometry(R * hk, 0.011, 6, 34), '#5f9a4a', { bone: 'head', rot: [PI / 2 + 0.14, 0, 0], pos: headAt(ctx, 0, 0.62, -0.08), scale: [0.94, 1, 1] });
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * TAU, y = 0.62 - Math.cos(a) * 0.16, r = hk * 0.95 + 0.02;
+        if (i % 2 === 0) flowerAt(B, headAt(ctx, Math.sin(a) * r, y + 0.03, Math.cos(a) * r * 1.05 - 0.08), i % 4 === 0 ? 0.034 : 0.027, cols[(i / 2) % cols.length], 'head', [-0.25, a, 0]);
+        else B.orb(0.024, i % 4 === 1 ? '#7cc05c' : '#5f9a4a', { bone: 'head', pos: headAt(ctx, Math.sin(a) * r, y + (i % 4 === 1 ? 0.08 : -0.06), Math.cos(a) * r * 1.05 - 0.08), rot: [0, a, 0.6], scale: [0.5, 1.2, 0.3] }, 8, 6);
+      }
+    }),
+    hogeon: (s) => {
+      s.cover = 'helm';
+      s.extras.push((B, ctx) => {
+        // 색동 천으로 지은 아이들의 호랑이 모자
+        const S = dome(B, ctx, [[1.14, -0.1], [1.17, 0.2], [1.12, 0.6], [0.86, 0.96], [0.44, 1.14], [0, 1.18]], '#ffb94a'), R = ctx.d.headR;
+        rim(B, ctx, '#3a6ad0', 1.19, -0.14, 0.16);
+        neckGuard(B, ctx, { col: '#ffb94a', shape: 'none', len: 0.7, back: '#ffb94a' });
+        for (const s2 of [1, -1]) {
+          decal(B, S, s2 * 0.42, 1.5, [{ w: 0.05, h: 0.052, shape: 'disc', col: '#ffffff', edge: INK, lift: 0.005, inset: 0.84 }, { x: -s2 * 0.004, w: 0.024, h: 0.028, shape: 'round', col: INK, edge: INK, lift: 0.011 }, { y: 0.042, w: 0.05, h: 0.013, shape: 'rect', rot: -s2 * 0.3, col: INK, edge: INK, lift: 0.006 }]);
+          for (let i = 0; i < 3; i++) decal(B, S, s2 * (0.62 + i * 0.03), 0.9 + i * 0.26, [{ x: s2 * 0.03, w: 0.05, h: 0.006, col: INK, edge: INK, rot: s2 * (0.1 - i * 0.16), lift: 0.005 }]);
+          B.orb(0.044, '#ffb94a', { bone: 'head', pos: headAt(ctx, s2 * 0.76, 1.12, -0.05), scale: [1, 1, 0.55], rot: [0, s2 * 0.3, 0] }, 12, 8);
+          B.orb(0.027, '#f27a9c', { bone: 'head', pos: headAt(ctx, s2 * 0.78, 1.12, 0.1), scale: [1, 1, 0.5], rot: [0, s2 * 0.3, 0] }, 10, 7);
+          for (let i = 0; i < 3; i++) decal(B, S, s2 * (1.35 + i * 0.5), 1.9, [{ w: 0.018, h: 0.09, shape: 'leaf', rot: PI + s2 * 0.2, col: INK, edge: INK, lift: 0.004 }]);
+        }
+        decal(B, S, 0, 1.08, [{ w: 0.03, h: 0.022, shape: 'disc', col: '#f27a9c', edge: '#a83a5c', lift: 0.007 }, { y: -0.024, w: 0.05, h: 0.012, shape: 'rect', col: '#d8302f', edge: '#8c1a1a', lift: 0.006 }]);
+        for (const [y, w] of [[0.024, 0.05], [0.008, 0.036], [-0.008, 0.05]]) decal(B, S, 0, 2.2, [{ y, w, h: 0.008, col: INK, edge: INK, lift: 0.004 }]);
+        decal(B, S, 0, 2.2, [{ y: 0.008, w: 0.008, h: 0.04, col: INK, edge: INK, lift: 0.0035 }]);
+        void R;
+      });
+    },
+    fox: (s) => s.extras.push((B, ctx) => {
+      const R = ctx.d.headR;
+      for (const sx of [1, -1]) {
+        // 세모난 여우 귀
+        const ear = (k, z, c, tip) => B.sweep([[0.52, 0.86, 0.3], [0.62, 1.24, 0.26], [0.72, 1.6, 0.15], [0.76, 1.86, 0.02]].map(([x, y, r], i) => ({ p: headAt(ctx, sx * x, 0.86 + (y - 0.86) * k, z), rx: r * R * k, rz: r * R * 0.42 * k, col: i === 3 ? tip : c })), { seg: 10, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+        ear(1, -0.05, '#f7f3ee', '#d8703a'); ear(0.72, 0.07, '#f5b0b8', '#f7c8c8');
+        B.tube(headAt(ctx, sx * 0.98, 0.5, 0.5), headAt(ctx, sx * 1.06, 0.1, 0.52), 0.003, 0.003, 5, '#d8302f', { bone: 'head' });
+        B.orb(0.013, GOLD, { bone: 'head', pos: headAt(ctx, sx * 1.07, 0.04, 0.52) }, 8, 6);
+      }
+      B.add(new THREE.TorusGeometry(R * 1.17, 0.006, 6, 30, PI), '#d8302f', { bone: 'head', pos: headAt(ctx, 0, 0.1, 0.02), scale: [0.98, 1.0, 1] });
+    }),
+    horn: (s) => s.extras.push((B, ctx) => {
+      const R = ctx.d.headR;
+      B.add(new THREE.TorusGeometry(R * 1.17, 0.013, 7, 32), '#7a4a2a', { bone: 'head', rot: [PI / 2 + 0.16, 0, 0], pos: headAt(ctx, 0, 0.5, -0.08), scale: [0.95, 1, 1] });
+      for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.36; B.orb(0.012, i % 2 ? '#e8c35a' : '#58d0c0', { bone: 'head', pos: headAt(ctx, Math.sin(a) * 1.14, 0.42 + (1 - Math.cos(a)) * 0.1, Math.cos(a) * 1.2 - 0.08) }, 8, 6); }
+      for (const sx of [1, -1]) {
+        const pts = [[sx * 0.6, 0.72, 0.62, 0.17], [sx * 0.78, 1.05, 0.66, 0.15], [sx * 0.82, 1.42, 0.58, 0.11], [sx * 0.7, 1.78, 0.44, 0.012]];
+        horn(B, ctx, pts, '#e8503a', '#ffe08a', 'head', 10);
+        for (const [y, r] of [[0.95, 0.165], [1.16, 0.145], [1.36, 0.12]]) B.add(new THREE.TorusGeometry(R * r, 0.004, 5, 14), '#a8301f', { bone: 'head', rot: [PI / 2, 0, 0], pos: headAt(ctx, sx * (0.7 + (y - 0.95) * 0.32), y, 0.65 - (y - 0.95) * 0.1) });
+      }
+    }),
+    crown: (s) => s.extras.push((B, ctx) => {
+      const R = ctx.d.headR, prof = [[1.16, 0], [1.18, 0.14], [1.18, 0.3]].map(([r, y]) => [r * R, y * R]), y0 = R * 0.52, S = latheSurf(ctx, prof, y0);
+      patch(B, S, (u, v) => [-PI + u * TAU, v * 2], 32, 2, GOLD, { th: 0.007, inner: '#b8862a' });
+      for (const f of [0.12, 1.88]) B.band(S, Array.from({ length: 25 }, (_, i) => [(i / 24) * TAU, f]), 0.008, '#fff0b8', { lift: 0.004, sub: 1 });
+      const P = (a, y, k = 1.18) => headAt(ctx, Math.sin(a) * k, y, Math.cos(a) * k - 0.07);
+      // 나뭇가지 세움 장식(出 모양)
+      for (const a of [0, 0.72, -0.72]) {
+        const top = a ? 1.75 : 2.05, w = 0.2;
+        B.tube(P(a, 0.8), P(a, top, 1.2), 0.0075, 0.006, 6, GOLD, { bone: 'head' });
+        for (let i = 0; i < 3; i++) {
+          const y = 0.98 + i * (top - 1.0) * 0.3;
+          for (const s2 of [1, -1]) { const b = a + (s2 * w) / 1.18 * (1 - i * 0.12); B.tube(P(a, y), P(b, y), 0.006, 0.006, 6, GOLD, { bone: 'head' }); B.tube(P(b, y), P(b, y + 0.24, 1.2), 0.006, 0.005, 6, GOLD, { bone: 'head' }); B.orb(0.01, '#fff0b8', { bone: 'head', pos: P(b, y + 0.27, 1.2), scale: [1, 1.2, 0.5] }, 8, 6); B.orb(0.011, i % 2 ? '#58d0a0' : '#fff0b8', { bone: 'head', pos: P(b, y - 0.08, 1.24), scale: [0.8, 1.2, 0.6] }, 8, 6); }
+        }
+        B.orb(0.013, '#58d0a0', { bone: 'head', pos: P(a, top + 0.05, 1.2), scale: [0.9, 1.3, 0.6] }, 8, 6);
+      }
+      // 뒤쪽의 사슴뿔 장식과 양옆 드리개
+      for (const s2 of [1, -1]) {
+        horn(B, ctx, [[s2 * 0.5, 0.8, -1.12, 0.05], [s2 * 0.62, 1.3, -1.18, 0.045], [s2 * 0.5, 1.75, -1.1, 0.035], [s2 * 0.56, 2.1, -1.05, 0.01]], GOLD, '#fff0b8', 'head', 6);
+        horn(B, ctx, [[s2 * 0.6, 1.25, -1.18, 0.04], [s2 * 0.88, 1.5, -1.1, 0.03], [s2 * 0.92, 1.78, -1.06, 0.008]], GOLD, '#fff0b8', 'head', 6);
+        for (let i = 0; i < 4; i++) B.orb(0.0085, i === 3 ? '#58d0a0' : GOLD, { bone: 'head', pos: headAt(ctx, s2 * 1.14, 0.44 - i * 0.16, 0.34), scale: [1, i === 3 ? 1.7 : 1.1, 0.7] }, 8, 6);
+      }
+    }),
+  },
+  face: {
+    patch: (s) => s.extras.push((B, ctx) => {
+      const S = headSurf(ctx, 1.03);
+      B.band(S, [[-178 * D2R, 104], [-110 * D2R, 102], [-60 * D2R, 95], [-24 * D2R, 88], [20 * D2R, 104], [70 * D2R, 116], [120 * D2R, 112], [182 * D2R, 104]], 0.01, '#241c20', { lift: 0.004, sub: 6 });
+      patch(B, headSurf(ctx, 1.06), oval(-24 * D2R, 82, 19, 17, 2.2), 10, 9, '#352a30', { th: 0.01 });
+      decal(B, headSurf(ctx, 1.075), -24 * D2R, 82, [{ w: 0.026, h: 0.026, shape: 'round', col: '#8a6a3a', edge: '#5a4426' }]);
+    }),
+    // 뒤로 질끈 묶은 복면: 매듭 아래로 두 갈래 끈이 나부낀다
+    mask: (s) => {
+      s.mask = '#2f2c3a';
+      s.rigs.push((d, L) => ({ bones: [['mtail', 'head', 0, L.hc[1] - d.headR * 0.28, L.hc[2] - d.headR * 1.14]], dangles: [{ name: 'mtail', rest: [0, -0.8, -0.6], grav: 0.9, hold: 0.5, drag: 0.15, k: 50, damp: 4.5, max: 1.4, sway: 0.08, limit: (v) => { if (v.z > -0.2) v.z = -0.2; } }] }));
+      s.extras.push((B) => {
+        B.orb(0.024, '#3c384a', { bone: 'mtail', pos: [0, 0, 0], scale: [1.25, 0.9, 0.8] }, 8, 6);
+        for (const sx of [1, -1]) B.sweep([[0, 0.012], [0.08, 0.02], [0.18, 0.023], [0.27 + sx * 0.03, 0.02]].map(([t, r], i, l) => ({ p: [sx * (0.008 + t * 0.2), -t * 0.8, -t * 0.6], rx: r, rz: 0.004, col: i === l.length - 1 ? '#8a2f3a' : '#2f2c3a' })), { seg: 6, bone: 'mtail', ref: [0, 0.6, -0.8], capEnd: 'flat', capStart: 'round' });
+      });
+    },
+    hahoe: (s) => s.extras.push((B, ctx) => {
+      const c = '#c98a4e', dk = '#7a4a22', S = fullMask(B, ctx, (u, v) => mix(c, '#dba468', clamp((v - 0.3) * 1.2, 0, 1)), { bump: (u, v) => 0.012 * Math.exp(-(((u - 0.26) / 0.13) ** 2 + ((v - 0.42) / 0.14) ** 2)) + 0.012 * Math.exp(-(((u - 0.74) / 0.13) ** 2 + ((v - 0.42) / 0.14) ** 2)) + 0.02 * Math.exp(-(((u - 0.5) / 0.07) ** 2 + ((v - 0.5) / 0.13) ** 2)) + 0.007 * Math.exp(-(((v - 0.72) / 0.05) ** 2)) });
+      for (const s2 of [1, -1]) {
+        // 웃는 눈과 눈썹, 볼 주름
+        B.band(S, [[s2 * 9 * D2R, 82, 0.003], [s2 * 16 * D2R, 88, 0.011], [s2 * 26 * D2R, 89, 0.012], [s2 * 38 * D2R, 82, 0.003]], 0.01, '#23140c', { lift: 0.006, sub: 5 });
+        B.band(S, [[s2 * 8 * D2R, 98, 0.006], [s2 * 22 * D2R, 105, 0.015], [s2 * 40 * D2R, 98, 0.004]], 0.012, dk, { lift: 0.007, sub: 5 });
+        B.band(S, [[s2 * 14 * D2R, 72, 0.003], [s2 * 32 * D2R, 62, 0.007], [s2 * 30 * D2R, 48, 0.003]], 0.008, dk, { lift: 0.016, sub: 5 });
+      }
+      B.band(S, [[-24 * D2R, 60, 0.004], [-12 * D2R, 50, 0.018], [0, 47, 0.022], [12 * D2R, 50, 0.018], [24 * D2R, 60, 0.004]], 0.02, '#23140c', { lift: 0.008, sub: 5 });
+      B.band(S, [[-12 * D2R, 53, 0.003], [0, 51, 0.007], [12 * D2R, 53, 0.003]], 0.006, '#f5e6c8', { lift: 0.0105, sub: 4 });
+      for (const [a, f] of [[-50, 78], [50, 78], [0, 114]]) decal(B, S, a * D2R, f, [{ w: 0.018, h: 0.018, shape: 'round', col: '#d8402f', edge: '#8c2018', lift: 0.012 }]);
+      strings(B, ctx, '#3a2a20');
+    }),
+    fox: (s) => s.extras.push((B, ctx) => {
+      const brim = s.brim || s.hat === 'gat' || s.hat === 'jeonrip';
+      const S = fullMask(B, ctx, (u, v) => (v > 0.86 ? '#f3e6e0' : '#fbf8f4'), { f0: 88, A: 62, E: 42, bump: (u, v) => 0.034 * Math.exp(-(((u - 0.5) / 0.12) ** 2 + ((v - 0.32) / 0.16) ** 2)) });
+      for (const s2 of [1, -1]) {
+        // 귀(챙 넓은 모자를 쓰면 접어 둔다), 눈매, 볼의 붉은 무늬
+        if (!brim) B.sweep([[0.56, 0.62, 0.24], [0.68, 0.98, 0.17], [0.78, 1.3, 0.02]].map(([x, y, r], i) => ({ p: headAt(ctx, s2 * x, y, 0.92 - i * 0.05), rx: r * ctx.d.headR, rz: r * ctx.d.headR * 0.32, col: '#fbf8f4' })), { seg: 9, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+        if (!brim) B.sweep([[0.58, 0.68, 0.14], [0.68, 0.95, 0.1], [0.75, 1.16, 0.02]].map(([x, y, r], i) => ({ p: headAt(ctx, s2 * x, y, 1.0 - i * 0.05), rx: r * ctx.d.headR, rz: r * ctx.d.headR * 0.3, col: '#d8302f' })), { seg: 8, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+        B.band(S, [[s2 * 10 * D2R, 83, 0.003], [s2 * 22 * D2R, 88, 0.014], [s2 * 38 * D2R, 97, 0.003]], 0.012, '#1f1418', { lift: 0.005, sub: 5 });
+        B.band(S, [[s2 * 12 * D2R, 90, 0.002], [s2 * 26 * D2R, 97, 0.007], [s2 * 46 * D2R, 106, 0.002]], 0.006, '#d8302f', { lift: 0.005, sub: 5 });
+        for (const [f, l] of [[72, 46], [64, 42]]) B.band(S, [[s2 * 24 * D2R, f, 0.007], [s2 * l * D2R, f + 4, 0.002]], 0.006, '#d8302f', { lift: 0.005, sub: 4 });
+      }
+      decal(B, S, 0, 69, [{ w: 0.024, h: 0.016, shape: 'disc', col: '#1f1418', edge: '#1f1418', lift: 0.006 }]);
+      decal(B, S, 0, 112, [{ w: 0.022, h: 0.04, shape: 'leaf', col: '#d8302f', edge: '#a82420', lift: 0.004 }]);
+      B.band(S, [[-14 * D2R, 60, 0.002], [0, 56, 0.006], [14 * D2R, 60, 0.002]], 0.005, '#1f1418', { lift: 0.005, sub: 4 });
+      strings(B, ctx, '#d8302f');
+    }),
+    dokkaebi: (s) => s.extras.push((B, ctx) => {
+      const c = '#d23a2c', S = fullMask(B, ctx, (u, v) => mix('#a82420', c, clamp(v * 1.6, 0, 1)), { bump: (u, v) => 0.026 * Math.exp(-(((u - 0.5) / 0.1) ** 2 + ((v - 0.46) / 0.1) ** 2)) + 0.014 * Math.exp(-(((v - 0.72) / 0.06) ** 2)) + 0.01 * Math.exp(-(((u - 0.24) / 0.1) ** 2 + ((v - 0.4) / 0.1) ** 2)) + 0.01 * Math.exp(-(((u - 0.76) / 0.1) ** 2 + ((v - 0.4) / 0.1) ** 2)) });
+      for (const s2 of [1, -1]) {
+        decal(B, S, s2 * 24 * D2R, 88, [{ w: 0.05, h: 0.046, shape: 'disc', col: '#ffe26a', edge: '#23100c', lift: 0.008, inset: 0.8 }, { x: -s2 * 0.004, w: 0.018, h: 0.02, shape: 'round', col: '#23100c', edge: '#23100c', lift: 0.014 }]);
+        B.band(S, [[s2 * 6 * D2R, 97, 0.006], [s2 * 22 * D2R, 108, 0.022], [s2 * 46 * D2R, 114, 0.004]], 0.02, '#23100c', { lift: 0.01, sub: 5 });
+        for (const [a, up] of [[13, 1], [21, -1]]) { const p = S.point(s2 * a * D2R, up > 0 ? 53 : 57), n = S.normal(s2 * a * D2R, 55); B.cone(0.009, 0.042, 7, '#fffaf0', { bone: 'head', rot: up > 0 ? [0, 0, 0] : [PI, 0, 0], pos: [p.x - ctx.headW[0] + n.x * 0.012, p.y - ctx.headW[1] + up * 0.012, p.z - ctx.headW[2] + n.z * 0.012] }); }
+      }
+      B.band(S, [[-26 * D2R, 60, 0.006], [-10 * D2R, 53, 0.03], [10 * D2R, 53, 0.03], [26 * D2R, 60, 0.006]], 0.03, '#23100c', { lift: 0.006, sub: 5 });
+      horn(B, ctx, [[0, 0.72, 0.98, 0.15], [0, 1.02, 1.06, 0.11], [0, 1.4, 0.98, 0.012]], '#ffe08a', '#fff6da', 'head', 9);
+      B.band(headSurf(ctx, 1.12), [[-58 * D2R, 122], [0, 130], [58 * D2R, 122]], 0.05, '#23100c', { lift: 0.006, sub: 8 });
+      strings(B, ctx, '#23100c');
+    }),
+  },
+  body: {
+    dopo: robe({ coat: '#9fdccb', coat2: '#83c8b6', coatLen: 0.76, coatFlare: 0.31, trim: '#ffffff', hem: '#5aa894', sash: '#2f6f62', sashLen: 0.46, pants: '#f2f0e6', sleeve: 'wide', cuff: '#ffffff' }),
+    cheollik: (s) => {
+      robe({ coat: '#c2342e', coat2: '#b02c28', coatLen: 0.6, coatFlare: 0.31, pleats: true, collar: 'round', trim: '#fbf5e8', hem: '#2b3f74', sash: '#2b3f74', sashLen: 0.4, pants: '#ece6d8', bracer: '#23222c', bracerTrim: GOLD })(s);
+      s.extras.push((B, ctx) => { const S = ctx.torso; decal(B, S, 90 * D2R, S.atY(ctx.L.yC + 0.035), [{ w: 0.12, h: 0.12, col: '#2b3f74', edge: GOLD, inset: 0.86, lift: 0.011 }, ...tigerBadge()], { bulge: 0.002 }); });
+    },
+    night: (s) => {
+      robe({ coat: '#2b2a36', coat2: '#23222d', coatLen: 0.16, coatFlare: 0.185, trim: '#15141c', hem: '#15141c', dongjeong: null, sash: '#8c1f2a', sashLen: 0.42, pants: '#24232e', bracer: '#15141c', bracerTrim: '#8c1f2a' })(s);
+      s.extras.push((B, ctx) => {
+        const S = ctx.torso, f = (y) => S.atY(y), L = ctx.L;
+        B.band(S, [[130 * D2R, f(L.ySh + 0.01)], [100 * D2R, f(L.yC + 0.03)], [70 * D2R, f(L.yC - 0.06)], [45 * D2R, f(L.yW + 0.04)]], 0.026, '#4a4858', { lift: 0.014, sub: 6 });
+        for (let i = 0; i < 4; i++) decal(B, S, (118 - i * 15) * D2R, f(L.yC + 0.066 - i * 0.034), [{ w: 0.016, h: 0.05, shape: 'leaf', col: '#c3cad4', edge: '#5a6270', rot: -0.6, lift: 0.019 }]);
+        for (const [Ln] of SIDES) { const A = ctx.arms[Ln], y = L.ySh - 0.13; for (const dy of [0, 0.03]) B.band(A, ringPath(A, y + dy), 0.012, '#8c1f2a', { lift: 0.005 }); }
+      });
+    },
+    maehwa: (s) => {
+      robe({ coat: '#fbdce6', coat2: '#f6c9d8', coatLen: 0.72, trim: '#ffffff', hem: '#e07a9c', sash: '#c24a78', sashLen: 0.42, pants: '#fdf3f5', sleeve: 'wide', cuff: '#e07a9c' })(s);
+      s.extras.push((B, ctx) => {
+        const S = ctx.coat, T = ctx.torso, L = ctx.L;
+        // 아랫단에서 뻗어 오르는 매화 가지
+        for (const [a0, d] of [[118, 1], [22, -1], [205, 1], [300, -1]]) {
+          const a = a0 * D2R;
+          B.band(S, [[a, 0.7, 0.014], [a + d * 0.1, 1.8, 0.011], [a + d * 0.02, 3, 0.009], [a + d * 0.16, 4.4, 0.004]], 0.01, '#6a4434', { lift: 0.004, sub: 5 });
+          B.band(S, [[a + d * 0.09, 1.9, 0.008], [a + d * 0.32, 2.7, 0.003]], 0.006, '#6a4434', { lift: 0.004, sub: 4 });
+          for (const [da, f, r, c] of [[0.02, 1.1, 0.036, '#ffffff'], [0.16, 1.9, 0.044, '#f0688f'], [-0.06, 2.7, 0.032, '#f0688f'], [0.33, 2.75, 0.036, '#ffffff'], [0.14, 3.6, 0.036, '#f58fae'], [0.18, 4.5, 0.026, '#ffffff']]) decal(B, S, a + d * da, f, petals(r, c));
+        }
+        for (const [a, y, r, c] of [[128, 0.06, 0.036, '#f0688f'], [146, 0.03, 0.026, '#ffffff'], [40, -0.02, 0.03, '#f58fae']]) decal(B, T, a * D2R, T.atY(L.yC + y), petals(r, c));
+        for (const [Ln, sx] of SIDES) for (const [a, y, r, c] of [[sx > 0 ? 20 : 160, 0.32, 0.034, '#f0688f'], [sx > 0 ? 50 : 130, 0.4, 0.028, '#ffffff'], [sx > 0 ? -20 : 200, 0.42, 0.034, '#f58fae']]) decal(B, ctx.arms[Ln], a * D2R, ctx.arms[Ln].atY(L.ySh - y), petals(r, c));
+      });
+    },
+    snow: (s) => {
+      robe({ coat: '#5f7fb0', coat2: '#4d6b9a', coatLen: 0.46, coatFlare: 0.28, trim: '#ffffff', hem: '#ffffff', sash: '#8a5a34', sashTails: 0, pants: '#d8dde8', bracer: '#5f7fb0', bracerTrim: '#ffffff', armW: 1.16 })(s);
+      s.extras.push((B, ctx) => {
+        const S = ctx.torso, C = ctx.coat, L = ctx.L, W = '#ffffff', W2 = '#dfe8f2';
+        fur(B, S, [L.ySh + 0.004, L.ySh + 0.03, L.yN - 0.012], W, W2, { h: 0.056 });
+        fur(B, C, [0.3, 0.9], W, W2, { f: true, h: 0.075, w: 0.04 });
+        for (const [Ln] of SIDES) { const A = ctx.arms[Ln], y = L.ySh - ctx.d.upperArm - ctx.d.foreArm; fur(B, A, [y + 0.05, y + 0.026], W, W2, { rot: PI, w: 0.026, h: 0.046, tilt: 0.014 }); }
+        for (const [a, f] of [[130, 3], [20, 2.6], [180, 2.4], [240, 3], [300, 2.6]]) snowflake(B, C, a * D2R, f, 0.04);
+      });
+    },
+    saekdong: (s) => robe({ coat: '#f7cf4a', coat2: '#f2c238', coatSkirt: '#e8483f', coatLen: 0.3, coatFlare: 0.235, trim: '#d8302f', hem: '#2f6fd0', sash: '#2f6fd0', sashLen: 0.36, pants: '#f6f1e4', sleeve: 'striped', stripes: ['#e8483f', '#ffffff', '#3f7fdc', '#f7cf4a', '#4fae6a', '#f58fae', '#e8483f'] })(s),
+    yongpo: (s) => {
+      robe({ coat: '#c8262c', coat2: '#b81f26', coatLen: 0.74, coatFlare: 0.31, collar: 'round', trim: GOLD, hem: GOLD, sash: '#2a3f86', sashTails: 0, pants: '#f6efe0', sleeve: 'wide', cuff: GOLD })(s);
+      s.extras.push((B, ctx) => {
+        const T = ctx.torso, L = ctx.L, C = ctx.coat;
+        for (const [a, r] of [[90, 0.076], [270, 0.07]]) decal(B, T, a * D2R, T.atY(L.yC + 0.045), dragonDisc(r), { bulge: 0.002 });
+        for (const [Ln, sx] of SIDES) decal(B, ctx.arms[Ln], sx > 0 ? 0 : PI, ctx.arms[Ln].atY(L.ySh - 0.08), dragonDisc(0.05), { bulge: 0.002 });
+        // 옥대
+        const y = L.yW - 0.012;
+        for (let i = 0; i < 9; i++) decal(B, T, (90 + (i - 4) * 20) * D2R, T.atY(y), [{ w: i === 4 ? 0.05 : 0.032, h: 0.034, col: '#9fe0b8', edge: GOLD, inset: 0.72, lift: 0.02 }]);
+        // 아랫단의 물결과 구름
+        for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU + 0.12; for (const [f, da, c] of [[2.1, 0.5, '#8fd8e0'], [1.6, 0, i % 2 ? '#3f86e0' : '#4fb0c8']]) decal(B, C, a + (da / 22) * TAU, f, [{ w: 0.085, h: 0.085, shape: 'disc', col: c, edge: GOLD, inset: 0.82, lift: 0.004 + (2.1 - f) * 0.004 + (i % 2) * 0.002 }, { w: 0.045, h: 0.045, shape: 'disc', col: '#eafcff', edge: c, inset: 0.6, lift: 0.0085 + (2.1 - f) * 0.004 + (i % 2) * 0.002 }]); }
+        for (const a of [30, 130, 200, 260, 320]) decal(B, C, a * D2R, 3.4, [{ w: 0.05, h: 0.026, shape: 'disc', col: '#ffe9a0', edge: GOLD }, { x: 0.022, y: 0.01, w: 0.036, h: 0.03, shape: 'disc', col: '#ffe9a0', edge: GOLD, lift: 0.006 }, { x: -0.022, y: -0.006, w: 0.04, h: 0.02, shape: 'disc', col: '#ffe9a0', edge: GOLD, lift: 0.005 }]);
+      });
+    },
+  },
+  back: {
+    pack: (s) => s.extras.push((B, ctx) => {
+      B.orb(0.155, '#3f6fb4', { bone: 'chest', pos: [0, 0.0, -0.21], scale: [1.12, 0.94, 0.74] }, 16, 11);
+      for (const sx of [1, -1]) B.sweep([[0, 0.03, 0.02], [0.04, 0.075, 0.03], [0.085, 0.09, 0.02], [0.12, 0.075, 0.006]].map(([x, z, r]) => ({ p: [sx * x, 0.035 + x * 0.4, -0.27 - z], rx: r, rz: r * 0.6, col: '#5b8ad0' })), { seg: 7, bone: 'chest', ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+      B.orb(0.026, '#2f5690', { bone: 'chest', pos: [0, 0.03, -0.325] }, 8, 6);
+      // 둘둘 만 돗자리
+      B.cyl(0.05, 0.05, 0.44, 14, '#d9bd7c', { bone: 'chest', rot: [0, 0, PI / 2], pos: [0, 0.165, -0.185] });
+      for (const x of [-0.13, 0.13]) B.cyl(0.0535, 0.0535, 0.018, 14, '#a83a2c', { bone: 'chest', rot: [0, 0, PI / 2], pos: [x, 0.165, -0.185] });
+      for (const x of [-0.221, 0.221]) B.cyl(0.03, 0.03, 0.004, 12, '#a98a4e', { bone: 'chest', rot: [0, 0, PI / 2], pos: [x, 0.165, -0.185] });
+      strap(B, ctx, '#f3ecd8');
+    }),
+    cape: (s) => { s.cape = { color: '#d23a32', color2: '#9c2226', len: 0.86, hem: GOLD, w1: 0.23 }; s.extras.push((B, ctx) => { const S = ctx.torso, L = ctx.L; B.band(S, Array.from({ length: 10 }, (_, i) => [(160 + (i / 9) * 220) * D2R, S.atY(L.ySh + 0.022)]), 0.045, '#d23a32', { lift: 0.014 }); for (const a of [142, 38]) { const p = S.point(a * D2R, S.atY(L.ySh - 0.004)); B.orb(0.02, GOLD, { bone: 'chest', pos: [p.x, p.y - L.yC, p.z + 0.012], scale: [1, 1, 0.6] }, 10, 8); } const p = S.point(PI / 2, S.atY(L.ySh - 0.03)); B.tube([0.08, L.ySh - L.yC - 0.004, p.z - 0.008], [0, L.ySh - L.yC - 0.024, p.z + 0.014], 0.005, 0.005, 6, GOLD, { bone: 'chest' }); B.tube([-0.08, L.ySh - L.yC - 0.004, p.z - 0.008], [0, L.ySh - L.yC - 0.024, p.z + 0.014], 0.005, 0.005, 6, GOLD, { bone: 'chest' }); }); },
+    kite: (s) => {
+      s.rigs.push((d) => ({ bones: ['L', 'R'].map((n, i) => ['kite' + n, 'chest', i ? -0.12 : 0.12, -0.2, -0.17]), dangles: ['L', 'R'].map((n, i) => ({ name: 'kite' + n, rest: [i ? -0.12 : 0.12, -0.85, -0.5], grav: 1, hold: 0.35, drag: 0.2, k: 45, damp: 3.6, max: 1.7, sway: 0.12, limit: (v) => { if (v.z > -0.16) v.z = -0.16; } })) }));
+      s.extras.push((B, ctx) => {
+        const o = { bone: 'chest', rot: [0.1, 0, 0] }, z = -0.165, Z = (y) => z - y * 0.1;
+        B.box(0.42, 0.5, 0.008, '#fbf6ea', { ...o, pos: [0, 0.05, Z(0.05)] });
+        for (const [y, c] of [[0.255, '#d8302f'], [-0.165, '#2f5fc4']]) B.box(0.43, 0.08, 0.011, c, { ...o, pos: [0, y, Z(y)] });
+        for (const dz of [-0.008, 0.007]) { B.cyl(0.092, 0.092, 0.006, 26, '#d8302f', { bone: 'chest', rot: [PI / 2 + 0.1, 0, 0], pos: [0, 0.05, Z(0.05) + dz] }); }
+        for (const [x, c, r] of [[0.044, '#d8302f', 0.047], [-0.044, '#2f5fc4', 0.047]]) for (const dz of [-0.013, 0.012]) B.cyl(r, r, 0.004, 18, c, { bone: 'chest', rot: [PI / 2 + 0.1, 0, 0], pos: [x, 0.05, Z(0.05) + dz] });
+        // 태극의 푸른 아래 절반
+        for (const dz of [-0.0115, 0.0105]) B.add(new THREE.CylinderGeometry(0.0925, 0.0925, 0.004, 20, 1, false, PI / 2, PI), '#2f5fc4', { bone: 'chest', rot: [PI / 2 + 0.1, 0, 0], pos: [0, 0.05, Z(0.05) + dz], scale: [1, 1, 1] });
+        for (const x of [-0.206, 0, 0.206]) B.beam([x, -0.21, Z(-0.21) + 0.008], [x, 0.31, Z(0.31) + 0.008], 0.008, 0.008, '#b98a4e', { bone: 'chest' });
+        for (const [n, c, l] of [['L', '#d8302f', 0.62], ['R', '#2f5fc4', 0.54]]) { const q = [n === 'L' ? 0.12 : -0.12, -0.85, -0.5], m = Math.hypot(...q); B.sweep([0, 0.25, 0.5, 0.75, 1].map((t) => ({ p: [q[0] / m * l * t + Math.sin(t * 9) * 0.012, q[1] / m * l * t, q[2] / m * l * t], rx: 0.02 - t * 0.008, rz: 0.004, col: mix(c, '#fbf6ea', t * 0.5) })), { seg: 6, bone: 'kite' + n, ref: [0, 0.4, -1], capEnd: 'flat', capStart: 'round' }); }
+        strap(B, ctx, '#c9a06a', 0.012);
+        void ctx;
+      });
+    },
+    flag: (s) => {
+      const q = (sx) => [sx * 0.62, -0.3, -0.72];
+      s.rigs.push(() => ({ bones: SIDES.map(([n, sx]) => ['flag' + n, 'chest', sx * 0.262, 0.7, -0.2]), dangles: SIDES.map(([n, sx]) => ({ name: 'flag' + n, rest: q(sx), grav: 0.6, hold: 0.8, drag: 0.16, k: 42, damp: 3.4, max: 1.3, sway: 0.16, limit: (v) => { if (v.z > -0.08) v.z = -0.08; if (v.x * sx < -0.1) v.x = -0.1 * sx; } })) }));
+      s.extras.push((B, ctx) => {
+        for (const [n, sx] of SIDES) {
+          B.tube([sx * 0.02, -0.2, -0.125], [sx * 0.29, 0.79, -0.206], 0.01, 0.008, 8, '#5c2224', { bone: 'chest' });
+          B.cone(0.018, 0.075, 8, GOLD, { bone: 'chest', rot: [0, 0, -sx * 0.27], pos: [sx * 0.3, 0.825, -0.208] });
+          B.orb(0.02, '#d8302f', { bone: 'chest', pos: [sx * 0.287, 0.78, -0.206] }, 8, 6);
+          const d = q(sx), m = Math.hypot(...d), L = 0.44, P = (t, h) => ({ p: [d[0] / m * L * t, d[1] / m * L * t - h, d[2] / m * L * t], rx: 0.004 });
+          B.sweep([0, 0.2, 0.45, 0.7, 0.9, 1].map((t, i) => ({ ...P(t, 0.13 * (1 - t) * 0 + 0.0), rz: 0.15 * (1 - t) + 0.004, col: i % 2 ? '#e8483a' : '#d8302f' })), { seg: 8, bone: 'flag' + n, ref: [0, 1, 0], capStart: 'flat', capEnd: 'flat' });
+          B.sweep([0.06, 0.2, 0.45, 0.62].map((t) => ({ ...P(t, 0), rx: 0.0055, rz: 0.075 * (1 - t), col: GOLD })), { seg: 8, bone: 'flag' + n, ref: [0, 1, 0], capStart: 'flat', capEnd: 'flat' });
+        }
+        B.cyl(0.05, 0.036, 0.1, 10, '#7a4a28', { bone: 'chest', rot: [0.1, 0, 0], pos: [0, -0.16, -0.13] });
+        strap(B, ctx, '#7a4a28', 0.018);
+      });
+    },
+    tiger: (s) => {
+      s.cape = { color: TIGER, color2: '#ffb347', len: 0.84, w1: 0.24, hem: IVORY };
+      // 양옆에서 등줄기로 모이는 줄무늬
+      s.extras.push((B, ctx) => {
+        const S = ctx.cape, n = S.n - 1;
+        for (let i = 0; i < 9; i++) for (const sx of [1, -1]) {
+          const f = n * (0.16 + i * 0.079), w = 0.052 + i * 0.0045, k = i % 3 === 1 ? 0.72 : 1;
+          decal(B, S, PI / 2 + sx * (k < 1 ? 0.62 : 0.98), f + (sx > 0 ? 0.1 : 0), [{ w: 0.021, h: w * 1.75 * k, shape: 'leaf', rot: sx * (1.92 + (i % 2) * 0.14), col: INK, lift: 0.0035 }]);
+        }
+        for (let i = 0; i < 6; i++) decal(B, S, PI / 2, n * (0.2 + i * 0.12), [{ w: 0.02, h: 0.055, shape: 'leaf', rot: PI, col: '#c86f1c', lift: 0.003 }]);
+      });
+      s.extras.push((B, ctx) => { const S = ctx.torso, L = ctx.L; fur(B, S, [L.ySh - 0.02, L.ySh + 0.012, L.ySh + 0.034], TIGER, IVORY, { h: 0.075 }); const p = S.point(PI / 2, S.atY(L.ySh - 0.05)); for (const sx of [1, -1]) B.orb(0.034, TIGER, { bone: 'chest', pos: [sx * 0.03, L.ySh - L.yC - 0.056, p.z + 0.018], scale: [1, 0.8, 0.7] }, 10, 7); for (const sx of [1, -1]) for (const x of [0.016, 0.032, 0.046]) B.cone(0.006, 0.026, 5, '#fffaf0', { bone: 'chest', rot: [PI - 0.3, 0, 0], pos: [sx * x, L.ySh - L.yC - 0.086, p.z + 0.03] }); });
+    },
+    wings: (s) => {
+      const rest = (sx) => [sx * 0.86, 0.24, -0.46];
+      s.rigs.push(() => ({ bones: SIDES.map(([n, sx]) => ['wing' + n, 'chest', sx * 0.03, 0.06, -0.115]), dangles: SIDES.map(([n, sx]) => ({ name: 'wing' + n, rest: rest(sx), grav: 0.12, hold: 1.2, drag: 0.075, k: 46, damp: 4, max: 0.85, sway: 0.3, limit: (v) => { if (v.z > -0.3) v.z = -0.3; if (v.x * sx < 0.35) v.x = 0.35 * sx; } })) }));
+      s.extras.push((B) => { for (const [n, sx] of SIDES) for (const W of WING) wing(B, 'wing' + n, sx, W); });
+      s.glow.push((G) => { for (const [n, sx] of SIDES) for (const W of WING) { wing(G, 'wing' + n, sx, W, true); wingVeins(G, 'wing' + n, sx, W); } });
+    },
+  },
+  feet: {
+    jipsin: { set: { boots: '#fbf8ee', sole: '#d9bd7c' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { B.sweep([[-0.06, 0.036], [0.0, 0.05], [0.07, 0.054], [0.14, 0.046], [0.185, 0.02]].map(([z, r]) => ({ p: [0, a + 0.012, z], rx: r, rz: 0.012, col: '#cfae68' })), { seg: 10, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); for (let i = 0; i < 5; i++) for (const s2 of [1, -1]) B.tube([s2 * 0.047, a + 0.016, 0.01 + i * 0.026], [s2 * 0.018, a + 0.066 - i * 0.004, 0.05 + i * 0.02], 0.004, 0.004, 5, '#b08a44', { bone: ft }); B.tube([0.03, a + 0.064, 0.05], [-0.03, a + 0.064, 0.05], 0.005, 0.005, 6, '#d8402f', { bone: ft }); }) },
+    kkotsin: { set: { boots: '#fbf8ee', sole: '#e0527a' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { B.sweep([[-0.066, 0.036, 0.028], [-0.02, 0.046, 0.032], [0.05, 0.05, 0.03], [0.12, 0.047, 0.028], [0.17, 0.03, 0.022], [0.2, 0.012, 0.012]].map(([z, r, h], i) => ({ p: [0, a + 0.02 + (i > 3 ? (i - 3) * 0.012 : 0), z], rx: r, rz: h, col: i > 2 ? '#ff7a9c' : '#e8486e' })), { seg: 12, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); flowerAt(B, [0, a + 0.066, 0.145], 0.022, '#ffffff', ft, [-1.1, 0, 0]); for (const s2 of [1, -1]) flowerAt(B, [s2 * 0.05, a + 0.034, 0.05], 0.016, '#ffd45a', ft, [0, s2 * 1.4, 0]); }) },
+    mokhwa: { set: { boots: '#25242e', bootTop: 0.33, sole: '#25242e' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { const yk = shin(ctx); B.band(S, ringPath(S, yk - 0.03), 0.016, '#c8302c', { lift: 0.006 }); B.band(S, [[90 * D2R, S.atY(yk - 0.03)], [90 * D2R, S.atY(ctx.d.ankle + 0.07)]], 0.008, '#c8302c', { lift: 0.005, sub: 6 }); B.sweep([[-0.066, 0.04], [0.0, 0.05], [0.08, 0.055], [0.15, 0.044], [0.19, 0.018]].map(([z, r]) => ({ p: [0, a + 0.012, z], rx: r, rz: 0.013, col: '#fbf5e8' })), { seg: 10, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); }) },
+    cloud: { set: { boots: '#eaf4ff', bootTop: 0.2, sole: '#ffffff' }, fn: eachFoot((B, ctx, S, ft, sx, a) => { const c = ['#ffffff', '#dcecff', '#ffffff', '#cfe4ff']; [[0.05, 0.03, -0.05, 0.034], [-0.05, 0.03, -0.05, 0.034], [0, 0.034, -0.095, 0.042], [0.056, 0.026, 0.02, 0.028], [-0.056, 0.026, 0.02, 0.028], [0.034, 0.05, -0.085, 0.028], [-0.034, 0.05, -0.085, 0.028]].forEach(([x, y, z, r], i) => B.orb(r, c[i % 4], { bone: ft, pos: [x, a + y, z] }, 10, 8)); for (const s2 of [1, -1]) B.add(new THREE.TorusGeometry(0.02, 0.007, 7, 16, PI * 1.6), '#8fc4f5', { bone: ft, rot: [0, s2 * 1.35, 0], pos: [s2 * 0.05, a + 0.062, 0.06] }); B.sweep([[0.034, 0.12, 0.028], [0.044, 0.17, 0.02], [0.078, 0.196, 0.012], [0.09, 0.172, 0.004]].map(([y, z, r]) => ({ p: [0, a + y, z], r, col: '#8fc4f5' })), { seg: 8, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); B.band(S, ringPath(S, ctx.d.ankle + 0.2), 0.03, '#8fc4f5', { lift: 0.007 }); }) },
+  },
+  acc: {
+    pouch(B) { cord(B, 0, -0.04, '#f7cf4a'); orbC(B, 0.044, '#d8302f', 0, -0.092, [1.05, 1, 0.55]); B.lathe([[0.02, 0], [0.03, 0.018], [0.034, 0.03]], 12, '#e8483f', { bone: 'charm', pos: [0, -0.058, 0.014], scale: [1, 1, 0.6] }); for (const sx of [1, -1]) tasselAt(B, sx * 0.026, -0.056, '#f7cf4a', 0.085, 0.034); for (const [x, y, w, h] of [[0, -0.082, 0.03, 0.006], [0, -0.094, 0.006, 0.026], [0, -0.108, 0.026, 0.006]]) B.box(w, h, 0.006, '#f7cf4a', { bone: 'charm', pos: [x, y, 0.038] }); },
+    gourd(B) { cord(B, 0, -0.03, '#d8302f'); orbC(B, 0.024, '#c98a3e', 0, -0.054, [1, 1, 1], 0.02); orbC(B, 0.04, '#d89a4a', 0, -0.104, [1, 1, 0.95], 0.022); B.cyl(0.008, 0.01, 0.02, 8, '#7a4a28', { bone: 'charm', pos: [0, -0.026, 0.02] }); B.add(new THREE.TorusGeometry(0.02, 0.006, 6, 16), '#d8302f', { bone: 'charm', rot: [PI / 2, 0, 0], pos: [0, -0.073, 0.021] }); tasselAt(B, 0.02, -0.075, '#d8302f', 0.07, 0.044); },
+    bell(B) { cord(B, 0, -0.04, '#3f74c8'); knot(B, -0.024, '#3f74c8', 1.2); for (const [x, y, r] of [[-0.028, -0.066, 0.022], [0.028, -0.066, 0.022], [0, -0.096, 0.026]]) { B.tube([0, -0.036, 0.014], [x, y + r * 0.8, 0.016], 0.003, 0.003, 5, '#3f74c8', { bone: 'charm' }); orbC(B, r, '#dfe8f2', x, y, [1, 1, 1], 0.018); B.box(r * 1.5, 0.004, 0.006, '#4a5468', { bone: 'charm', pos: [x, y - r * 0.35, 0.018 + r * 0.86] }); } tasselAt(B, 0, -0.124, '#3f74c8', 0.07); },
+    coins(B) { cord(B, 0, -0.17, '#d8302f', 0.0045); knot(B, -0.02, '#d8302f', 1.2); [-0.05, -0.088, -0.126].forEach((y, i) => { B.lathe([[0.01, -0.004], [0.03, -0.004], [0.032, 0], [0.03, 0.004], [0.01, 0.004]], 18, i % 2 ? '#d9a84a' : '#e8bd5a', { bone: 'charm', rot: [PI / 2, 0, i % 2 ? 0.2 : -0.2], pos: [i % 2 ? 0.006 : -0.004, y, 0.016] }); }); tasselAt(B, 0, -0.166, '#d8302f', 0.06); },
+  },
+};
+const tigerBadge = () => [{ w: 0.066, h: 0.036, y: -0.008, shape: 'disc', col: TIGER, edge: INK, lift: 0.013 }, { x: 0.03, y: 0.016, w: 0.036, h: 0.034, shape: 'disc', col: TIGER, edge: INK, lift: 0.015 }, { x: -0.034, y: 0.012, w: 0.012, h: 0.04, shape: 'leaf', rot: 0.5, col: TIGER, edge: INK, lift: 0.013 }, ...[-0.018, -0.004, 0.01].map((x) => ({ x, y: 0, w: 0.006, h: 0.02, shape: 'leaf', col: INK, edge: INK, lift: 0.0165 })), ...[-0.02, 0.018].map((x) => ({ x, y: -0.032, w: 0.012, h: 0.022, col: TIGER, edge: INK, lift: 0.012 }))];
+const dragonDisc = (r) => {
+  const out = [{ w: r * 2, h: r * 2, shape: 'disc', col: '#a81a22', edge: GOLD, inset: 0.87, lift: 0.01 }], n = 11;
+  for (let i = 0; i < n; i++) { const t = i / (n - 1), a = 0.4 + t * 5.2, q = r * (0.62 - t * 0.3); out.push({ x: Math.cos(a) * q, y: Math.sin(a) * q, w: r * lerp(0.42, 0.14, t), h: r * lerp(0.42, 0.14, t), shape: 'round', col: '#ffe08a', edge: '#c8902a', lift: 0.0125 + (i % 2) * 0.001 }); }
+  out.push({ x: r * 0.02, y: r * 0.02, w: r * 0.3, h: r * 0.3, shape: 'round', col: '#7fe0d0', edge: GOLD, lift: 0.014 });
+  for (const s of [1, -1]) out.push({ x: r * 0.62 + s * r * 0.06, y: r * 0.5, w: r * 0.1, h: r * 0.34, shape: 'leaf', rot: -s * 0.5 + PI, col: '#ffe08a', edge: '#c8902a', lift: 0.0135 });
+  return out;
+};
+const snowflake = (B, S, a, f, r) => decal(B, S, a, f, [0, 1, 2].map((i) => ({ w: r * 0.16, h: r * 2, rot: (i / 3) * PI, col: '#ffffff', edge: '#ffffff', lift: 0.004 + i * 0.0005 })));
+
+// ---- 나비 날개
+const WING = [
+  { up: 1, pts: [[0, 0], [0.1, 0.17], [0.26, 0.36], [0.44, 0.46], [0.56, 0.44], [0.58, 0.34], [0.52, 0.2], [0.42, 0.08], [0.26, 0.0], [0.1, -0.02]], c: [0.3, 0.2] },
+  { up: 0, pts: [[0, 0], [0.12, 0.0], [0.28, -0.02], [0.4, -0.1], [0.44, -0.2], [0.38, -0.3], [0.32, -0.32], [0.3, -0.42], [0.24, -0.34], [0.14, -0.24], [0.05, -0.12]], c: [0.24, -0.15] },
+];
+// 날개 평면: 뿌리에서 옆으로 갈수록 뒤로 젖혀진다
+const wingP = (sx, x, y) => [sx * x * 0.88, y + x * 0.1, -x * 0.47 - 0.05 * Math.sin(x * 4)];
+// bright: 스스로 빛나는 속날개(테두리 안쪽만)
+function wing(B, bone, sx, W, bright = false) {
+  const rings = bright ? [[0, '#c8f6ff'], [0.4, '#6fd0f5'], [0.72, '#3a90e0'], [0.86, '#2a62bc'], [0.9, '#1f4a98']] : [[0, '#6fd2f5'], [0.4, '#4a90c8'], [0.72, '#2f62a8'], [0.86, '#24509a'], [0.9, '#1f3f86'], [1, '#152a5c']], dz = bright ? 0.0065 : 0.0045, n = W.pts.length * 3;
+  const curve = new THREE.CatmullRomCurve3(W.pts.map((p) => new THREE.Vector3(p[0], p[1], 0)), true, 'centripetal'), out = curve.getPoints(n).slice(0, n);
+  const pos = [], cl = [], idx = [], c = new THREE.Color();
+  for (const side of [0, 1]) for (const [t, k] of rings) for (const p of out) { const q = wingP(sx, lerp(W.c[0], p.x, t), lerp(W.c[1], p.y, t)); pos.push(q[0], q[1], q[2] + (side ? dz : -dz) - (W.up ? 0 : 0.012)); c.set(k); cl.push(c.r, c.g, c.b); }
+  const M = rings.length * n;
+  for (const side of [0, 1]) for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) { const a = side * M + r * n + i, b = side * M + r * n + ((i + 1) % n), f = (sx > 0) !== (side === 0); if (f) idx.push(a, b, a + n, b, b + n, a + n); else idx.push(a, a + n, b, b, a + n, b + n); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals();
+  B.add(g, null, { bone });
+  if (!bright) for (let i = 0; i < 7; i++) { const p = curve.getPointAt(W.up ? 0.24 + i * 0.075 : 0.3 + i * 0.07), q = wingP(sx, lerp(W.c[0], p.x, 0.9), lerp(W.c[1], p.y, 0.9)); B.orb(W.up ? 0.014 : 0.011, '#eafcff', { bone, pos: [q[0], q[1], q[2] - (W.up ? 0 : 0.012)], scale: [1, 1, 0.7] }, 8, 6); }
+}
+function wingVeins(G, bone, sx, W) {
+  for (const i of W.up ? [2, 3, 4, 5, 6, 7] : [3, 4, 5, 7, 8]) { const p = W.pts[i], a = wingP(sx, 0.02, 0), b = wingP(sx, p[0] * 0.8, p[1] * 0.8); for (const z of [-0.0085, 0.0085]) G.tube([a[0], a[1], a[2] + z], [b[0], b[1], b[2] + z - (W.up ? 0 : 0.012)], 0.0035, 0.0012, 4, '#c8fbff', { bone }); }
+}
+
+// ------------------------------------------------------------------ 겹쳐 입기
+// def: 직업 차림 { spec, parts: { all, body, back, acc } }.  look: { 부위: 부호 }
+export function dressSpec(def, look, cid) {
+  const s = { ...def.spec, extras: [], glow: [], rigs: [] }, base = def.parts || {};
+  s.extras.push(base.all);
+  bodyLook(s, look.body, cid, base);
+  feetLook(s, look.feet);
+  if (look.back) { s.scarf = null; s.cape = null; COSTUME.back[look.back]?.(s, cid); } else s.extras.push(base.back);
+  headLook(s, look.head, cid);
+  if (look.face) { s.mask = null; if (look.face !== 'x') COSTUME.face[look.face]?.(s, cid); }
+  accLook(s, look.acc, base);
+  s.extras = s.extras.filter(Boolean);
+  s.glow = s.glow.filter(Boolean);
+  if (!s.glow.length) s.glow = null;
+  return s;
+}

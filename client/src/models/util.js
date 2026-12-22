@@ -210,20 +210,22 @@ export function outlineMaterial() {
 }
 
 // 같은 자리의 정점 법선을 평균 낸 외곽선용 지오메트리(모서리에서 껍질이 벌어지지 않게). 속성은 원본과 공유한다.
+// 같은 자리인지 가리는 열쇠. 글자 대신 수 하나로 만들어 빠르다(±26m, 0.4mm 간격)
+export const spotKey = (x, y, z, k = 2500) => ((Math.round(x * k) + 65536) * 131072 + Math.round(y * k) + 65536) * 131072 + Math.round(z * k) + 65536;
 export function outlineGeometry(geo) {
   if (geo.userData.outline) return geo.userData.outline;
   const pos = geo.attributes.position, nor = geo.attributes.normal;
-  const n = pos.count;
+  const n = geo.userData.lineVerts || pos.count;      // 외곽선을 그리지 않는 정점은 셈하지 않는다
   const acc = new Map();
   const keys = new Array(n);
   for (let i = 0; i < n; i++) {
-    const k = Math.round(pos.getX(i) * 2500) + ',' + Math.round(pos.getY(i) * 2500) + ',' + Math.round(pos.getZ(i) * 2500);
+    const k = spotKey(pos.getX(i), pos.getY(i), pos.getZ(i));
     keys[i] = k;
     let a = acc.get(k);
     if (!a) { a = [0, 0, 0]; acc.set(k, a); }
     a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i);
   }
-  const out = new Float32Array(n * 3);
+  const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < n; i++) {
     const a = acc.get(keys[i]);
     let l = Math.hypot(a[0], a[1], a[2]);
@@ -234,6 +236,7 @@ export function outlineGeometry(geo) {
   for (const name in geo.attributes) if (name !== 'normal' && name !== 'uv') g.setAttribute(name, geo.attributes[name]);
   g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
   g.setIndex(geo.index);
+  if (geo.userData.lineCount) g.setDrawRange(0, geo.userData.lineCount);
   g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
   geo.userData.outline = g;
   return g;
@@ -260,6 +263,9 @@ export function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// 이름에서 뽑은 씨앗: 같은 사람은 어디서나 같은 살갗·머리 빛깔이다
+export function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
 // ------------------------------------------------------------------ 색칠
 // color 만 주면 단색, color2 를 주면 axis(0 x, 1 y, 2 z) 방향으로 color → color2 그라데이션
@@ -320,6 +326,41 @@ function colRGB(c) {
 }
 const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3(), _vd = new THREE.Vector3();
 
+// 판의 테두리(u, v 는 -1..1. v = -1 이 아래)
+const PLATE = {
+  rect: [[-1, -1], [0, -1], [1, -1], [1, 1], [0, 1], [-1, 1]],
+  scale: [[-1, 0.1], [-0.72, -0.6], [0, -1], [0.72, -0.6], [1, 0.1], [0.9, 1], [-0.9, 1]],
+  round: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [Math.cos((i / 8) * Math.PI * 2), Math.sin((i / 8) * Math.PI * 2)]),
+  disc: Array.from({ length: 18 }, (_, i) => [Math.cos((i / 18) * Math.PI * 2), Math.sin((i / 18) * Math.PI * 2)]),
+  leaf: [[0, -1], [0.7, -0.4], [0.85, 0.2], [0, 1], [-0.85, 0.2], [-0.7, -0.4]],
+};
+
+// 면을 따라 위아래로 움직이는 함수를 만든다: (거리 m) → 고리 번호.
+// 겹친 고리(색 경계)가 있어도 늘어나지 않게, 고리마다의 길이를 재어 센다
+export function slider(S, a, f) {
+  const P = new THREE.Vector3(), Q = new THREE.Vector3(), n = S.n;
+  if (n > 60) {
+    const f0 = Math.max(0, f - 0.3), f1 = Math.min(n - 1, f + 0.3), k = S.point(a, f1, P).distanceTo(S.point(a, f0, Q)) / (f1 - f0);
+    return (y) => Math.max(0, Math.min(n - 1, f + y / k));
+  }
+  // 같은 각도에서 잰 길이는 기억해 둔다(미늘은 같은 각도에 여러 줄로 붙는다)
+  const memo = (S.lens ||= new Map()), key = Math.round(a * 60);
+  let len = memo.get(key);
+  if (!len) {
+    len = [0];
+    S.point(a, 0, P);
+    for (let i = 1; i < n; i++) { len.push(len[i - 1] + S.point(a, i, Q).distanceTo(P)); P.copy(Q); }
+    memo.set(key, len);
+  }
+  const i0 = Math.min(n - 2, Math.floor(f)), L0 = len[i0] + (len[i0 + 1] - len[i0]) * (f - i0);
+  return (y) => {
+    const L = L0 + y;
+    if (L <= 0) return 0;
+    for (let i = 1; i < n; i++) if (len[i] >= L) { const d = len[i] - len[i - 1]; return d > 0 ? i - 1 + (L - len[i - 1]) / d : i; }
+    return n - 1;
+  };
+}
+
 export class Builder {
   // opts.uv: 얼굴 텍스처를 쓰는 모델(캐릭터)용. 모든 정점에 uv 를 넣는다(기본은 흰 칸).
   constructor(rig = null, opts = {}) {
@@ -370,6 +411,7 @@ export class Builder {
       geo.setIndex(idx);
     }
     if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (o.line === false) geo.userData.plain = true;
     this.geos.push(geo);
     return this;
   }
@@ -560,7 +602,12 @@ export class Builder {
     // 표면 조회(f: 고리 번호(소수 가능), a: 각도)
     const lerpN = (arr, f) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(f))), i1 = Math.min(n - 1, i0 + 1); return arr[i0] + (arr[i1] - arr[i0]) * (f - i0); };
     const surf = {
-      n, seg, off: boneOff,
+      n, seg, off: boneOff, skin: o.skin || null,
+      // 높이 y 에 있는 고리 번호
+      atY(y) {
+        for (let i = 1; i < n; i++) { const p = C[i - 1].y, q = C[i].y; if (p !== q && (y - p) * (y - q) <= 0) return i - 1 + (y - p) / (q - p); }
+        return Math.abs(y - C[0].y) < Math.abs(y - C[n - 1].y) ? 0 : n - 1;
+      },
       point(a, f, out = new THREE.Vector3()) {
         const i0 = Math.max(0, Math.min(n - 1, Math.floor(f))), i1 = Math.min(n - 1, i0 + 1), t = f - i0;
         const k = o.shape ? o.shape(a, i0) * (1 - t) + o.shape(a, i1) * t : 1;
@@ -639,14 +686,79 @@ export class Builder {
     return this.add(g, null, {});
   }
 
+  // 스윕 표면에 붙이는 작은 판들(갑옷 미늘, 비늘, 징, 꽃잎). 판마다 어두운 테두리와 살짝 솟은 속으로 되어 있다.
+  //   list: [{ a, f, w, h, col, edge?, shape?: 'rect'|'scale'|'round'|'disc'|'leaf', lift?, tilt?, inset?, rot? }]   w/h: 너비·높이(m)
+  //   o: { lift=0.004, tilt=0.005(아래 끝이 들리는 정도), bulge=0.003, inset=0.76 }
+  plates(surf, list, o = {}) {
+    const pos = [], nor = [], col = [], si = [], sw = [], idx = [];
+    const P = new THREE.Vector3(), N = new THREE.Vector3(), q = new THREE.Vector3(), nn = new THREE.Vector3(), up = new THREE.Vector3(), sd = new THREE.Vector3();
+    const bulge = o.bulge ?? 0.003;
+    for (const it of list) {
+      const tilt = it.tilt ?? o.tilt ?? 0.005, inset = it.inset ?? o.inset ?? 0.76;
+      const lift = it.lift ?? o.lift ?? 0.004, f = Math.max(0.02, Math.min(surf.n - 1.02, it.f));
+      surf.point(it.a, f, P); surf.normal(it.a, f, N);
+      const da = 0.05, ka = surf.point(it.a + da, f, q).distanceTo(P) / da, up1 = slider(surf, it.a, f);
+      const out = PLATE[it.shape || 'rect'], m = out.length, base = pos.length / 3;
+      const c = Math.cos(it.rot || 0), s = Math.sin(it.rot || 0);
+      const e0 = colRGB(it.edge || shade(it.col, -0.2, 0.45)), e1 = colRGB(it.col);
+      const put = (u, v, h, rgb) => {
+        const x = (u * c * it.w - v * s * it.h) / 2, y = (u * s * it.w + v * c * it.h) / 2;
+        const a = it.a + x / ka, ff = up1(y);
+        surf.point(a, ff, q); surf.normal(a, ff, nn);
+        q.addScaledVector(nn, lift + tilt * (0.5 - v * 0.5) + h);
+        surf.point(a, Math.min(surf.n - 1, ff + 0.1), up).sub(surf.point(a, Math.max(0, ff - 0.1), sd)).normalize();
+        sd.crossVectors(up, nn);
+        nn.addScaledVector(sd, -u * 0.35 * c).addScaledVector(up, v * 0.3).normalize();
+        if (surf.off) q.add(surf.off);
+        pos.push(q.x, q.y, q.z); nor.push(nn.x, nn.y, nn.z); col.push(rgb[0], rgb[1], rgb[2]);
+        if (this.rig) {
+          const w = (surf.skin && surf.skin(q, ff, a)) || surf.weights(ff);
+          const ent = Object.entries(w).filter((z) => z[1] > 0.001).sort((A, B) => B[1] - A[1]).slice(0, 4);
+          let sum = 0;
+          for (const z of ent) sum += z[1];
+          for (let k = 0; k < 4; k++) { si.push(ent[k] ? this.rig.index[ent[k][0]] : 0); sw.push(ent[k] ? ent[k][1] / sum : 0); }
+        }
+      };
+      for (const [u, v] of out) put(u, v, 0, e0);
+      for (const [u, v] of out) put(u * inset, v * inset, bulge * 0.6, e1);
+      put(0, 0, bulge, e1);
+      const at = (i) => q.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      // 바깥을 보게 감는 방향을 맞춘다
+      const A = at(base).clone(), B1 = at(base + 1).clone(), O = at(base + m * 2).clone();
+      const flip = B1.sub(A).cross(O.sub(A)).dot(N) < 0;
+      const tri = (x, y, z) => { if (flip) idx.push(x, z, y); else idx.push(x, y, z); };
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m, a0 = base + i, a1 = base + j, b0 = base + m + i, b1 = base + m + j;
+        tri(a0, a1, b0); tri(a1, b1, b0); tri(b0, b1, base + m * 2);
+      }
+    }
+    if (!pos.length) return this;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (this.rig) {
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    }
+    g.setIndex(idx);
+    return this.add(g, null, { line: !!o.line });
+  }
+
   get empty() { return this.geos.length === 0; }
 
+  // o.line === false 로 넣은 부품(갑옷 미늘, 무늬)은 뒤로 모아 외곽선을 그리지 않는다
   build() {
     if (!this.geos.length) return null;
+    const lined = this.geos.filter((g) => !g.userData.plain), plain = this.geos.filter((g) => g.userData.plain);
+    this.geos = [...lined, ...plain];
+    const lineCount = plain.length && lined.length ? lined.reduce((n, g) => n + g.index.count, 0) : 0;
+    const lineVerts = lineCount ? lined.reduce((n, g) => n + g.attributes.position.count, 0) : 0;
     const merged = mergeGeometries(this.geos, false);
     if (!merged) throw new Error('mergeGeometries failed');
     for (const g of this.geos) g.dispose();
     this.geos = [];
+    merged.userData = lineCount ? { lineCount, lineVerts } : {};
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
     return merged;
@@ -928,13 +1040,24 @@ export class RigModel {
     this._spin = wrapPi(this.P[this.rig.SPIN]); this._roll = wrapPi(this.P[this.rig.ROLL]);
   }
 
-  setDead(on) {
+  // now: 쓰러지는 과정 없이 이미 누운 모습으로
+  setDead(on, now = false) {
     on = !!on;
     if (on === this.dead) return;
     this.dead = on;
     if (on && this.action) { this.action = null; this.onActionEnd(); }
-    this.deadT = 0;
+    this.deadT = now ? 9 : 0;
     if (!on) { this.deadW = 0; this.D.fill(0); this.Dv.fill(0); this._gw = 1; }
+  }
+
+  // 옷을 갈아입어 몸이 바뀔 때: 걷던 걸음과 하던 동작을 그대로 이어받는다
+  takeOver(o) {
+    for (const k of CARRY) this[k] = o[k];
+    Object.assign(this._at, o._at);
+    const n = Math.min(this.rig.count, o.rig.count, 17) * 3;
+    for (let i = 0; i < n; i++) { this.P[i] = o.P[i]; this.D[i] = o.D[i]; this.Dv[i] = o.Dv[i]; }
+    if (o.action) { const a = o.action; this.play(a.name, a.dur, a.opts); if (this.action) this.action.t = a.t; }
+    if (o._outlineOn === false) this.setOutline(false);
   }
 
   // 맞은 순간의 번쩍임: 두어 프레임 환했다가 빠르게 사그라든다. k: 밝기
@@ -1230,6 +1353,7 @@ export class RigModel {
 }
 const _dp = new THREE.Vector3(), _ds = new THREE.Vector3(), _dr = new THREE.Vector3(), _dv = new THREE.Vector3(), _dt = new THREE.Vector3(), _dl = new THREE.Vector3();
 const _dq = new THREE.Quaternion(), _dqi = new THREE.Quaternion(), _dqq = new THREE.Quaternion(), _dident = new THREE.Quaternion();
+const CARRY = ['time', 'seed', 'moveTarget', 'move', 'v', 'dist', 'dir', 'cyc', 'shuffle', 'alertT', 'calmW', 'leanX', 'leanZ', 'turn'];
 const FLASH = 0.13;                       // 맞은 번쩍임이 남는 시간(초)
 RigModel.prototype.squash = 1;            // 맞았을 때 찌그러지는 정도
 RigModel.prototype.rollBone = -1;

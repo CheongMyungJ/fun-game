@@ -1,8 +1,12 @@
 // 플레이어 캐릭터(검객·궁사·도사·자객)와 마을 NPC 모델.
-// createCharacter({ classId, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
+// createCharacter({ classId, look, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
+//   look: 부위별 겉모습(shared/looks.js 의 lookString). 없으면 직업의 기본 차림에 weaponTier 단계의 무기
 import * as THREE from 'three';
-import { Builder, compileAction, glowMaterial, makeToon, shade, mix as mixHex, TAU, addOutline, outlineMaterial } from './util.js';
+import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial } from './util.js';
 import { buildBody, Figure } from './body.js';
+import { buildWeapon, getRodGeometry, GRIP_Y } from './weapons.js';
+import { dressSpec } from './outfits.js';
+import { parseLook } from '@shared/looks.js';
 
 const PI = Math.PI;
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -20,17 +24,22 @@ const CLASS_LOOK = {
       sash: '#cf3d33', sashLen: 0.34, pants: '#efe9da', legWrap: '#333d57', boots: '#27222a',
       sleeve: 'narrow', bracer: '#3d2f2c', bracerTrim: '#e2b84a', hat: 'headband', hatColor: '#d8402f',
       face: { style: 'm' },
-      extras(B, { d, L }) {
-        // 왼쪽 허리의 칼집, 왼쪽 어깨 견갑
-        const p0 = [0.17, 0.12, 0.12], p1 = [0.13, -0.14, -0.5];
+    },
+    parts: {
+      // 왼쪽 허리의 칼집
+      all(B, ctx) {
+        // 망토를 두르면 칼집을 다리 옆으로 세워 차서 망토를 뚫지 않게 한다
+        const p0 = [0.17, 0.12, 0.12], p1 = ctx.s.cape ? [0.215, -0.46, -0.13] : [0.13, -0.14, -0.5];
         const at = (t) => [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t];
         B.tube(at(0), at(1), 0.026, 0.02, 8, '#5c2224', { bone: 'hips' });
         B.tube(at(0), at(0.08), 0.03, 0.03, 8, '#e2b84a', { bone: 'hips' });
         B.tube(at(0.9), at(1.02), 0.024, 0.016, 8, '#e2b84a', { bone: 'hips' });
         B.tube(at(0.3), at(0.34), 0.029, 0.029, 8, '#e2b84a', { bone: 'hips' });
+      },
+      // 왼쪽 어깨 견갑
+      body(B) {
         B.orb(0.066, '#3a4563', { bone: 'armL', pos: [0.012, 0.004, 0], scale: [1.0, 0.7, 1.08] }, 12, 8);
         B.lathe([[0.068, -0.018], [0.073, -0.011], [0.068, -0.004]], 14, '#e2b84a', { bone: 'armL', pos: [0.012, -0.004, 0] });
-        void d; void L;
       },
     },
     // stance: 싸움 자세(동작의 바탕), calm: 편히 선 자세
@@ -55,8 +64,10 @@ const CLASS_LOOK = {
       coat: '#3f9a63', coat2: '#2f7d4e', coatLen: 0.32, coatFlare: 0.225, trim: '#f8f1dc', hem: '#e6c860',
       sash: '#8a5a30', sashTails: 0, pants: '#ece2c6', boots: '#5d3f28', bootTop: 0.3, sole: '#3d2a1c',
       sleeve: 'narrow', bracer: '#8a5a30', bracerTrim: '#e6c860', hat: 'jeonrip', hatColor: '#2c2a32', hatAccent: '#d8402f',
-      extras(B, { d }) {
-        // 등에 멘 화살통과 가슴 끈
+    },
+    parts: {
+      // 등에 멘 화살통
+      back(B) {
         const rot = [0.22, 0, -0.5];
         B.capsule(0.05, 0.36, '#7a4a28', { bone: 'chest', rot, pos: [-0.05, 0.02, -0.15] }, 10, 3);
         B.cyl(0.056, 0.056, 0.035, 10, '#e6c860', { bone: 'chest', rot, pos: [-0.137, 0.175, -0.19] });
@@ -64,7 +75,6 @@ const CLASS_LOOK = {
           B.cyl(0.005, 0.005, 0.16, 5, '#c9a66b', { bone: 'chest', rot, pos: [-0.16 + dx, 0.225, -0.2 + dz] });
           B.box(0.03, 0.07, 0.006, c, { bone: 'chest', rot, pos: [-0.185 + dx, 0.275, -0.212 + dz] });
         }
-        void d;
       },
     },
     stance: {
@@ -87,13 +97,14 @@ const CLASS_LOOK = {
       coat: '#f5f7fb', coat2: '#dde7f5', coatLen: 0.76, coatFlare: 0.3, trim: '#5ab4f0', hem: '#5ab4f0',
       sash: '#3a78d8', sashLen: 0.4, pants: '#e4eaf2', boots: '#2b2b38', sleeve: 'wide', cuff: '#5ab4f0', hat: 'gat',
       bodyK: { sh: 0.94, limb: 0.92 },
-      extras(B, { d }) {
-        // 허리춤의 부적 주머니와 노리개
+    },
+    parts: {
+      // 허리춤의 부적 주머니와 노리개
+      acc(B) {
         B.orb(0.04, '#e8c35a', { bone: 'hips', pos: [-0.13, 0.03, 0.085], scale: [0.9, 1.15, 0.6] }, 10, 8);
         B.box(0.03, 0.03, 0.008, '#d8402f', { bone: 'hips', pos: [-0.13, 0.035, 0.11] });
         B.cyl(0.004, 0.004, 0.09, 5, '#d8402f', { bone: 'hips', pos: [-0.13, -0.055, 0.1] });
         B.orb(0.014, '#5ab4f0', { bone: 'hips', pos: [-0.13, -0.1, 0.1] }, 8, 6);
-        void d;
       },
     },
     stance: {
@@ -117,8 +128,10 @@ const CLASS_LOOK = {
       sash: '#8a4fd0', sashLen: 0.26, pants: '#383050', legWrap: '#54407a', boots: '#27212f', sleeve: 'narrow', bracer: '#5e3f8a', bracerTrim: '#b88af0',
       mask: '#5a3f86', scarf: { color: '#8a4fd0', color2: '#a070e8', len: 0.62 },
       face: { style: 'f', eyeTilt: 0.12, eyeH: 0.03, blush: 0, browIn: 0.004, browOut: -0.003 },
-      extras(B) {
-        // 허벅지의 표창 주머니
+    },
+    parts: {
+      // 허벅지의 표창 주머니
+      all(B) {
         B.box(0.05, 0.09, 0.03, '#27212f', { bone: 'legR', pos: [-0.075, -0.17, 0.03], rot: [0, -0.4, 0] });
         B.lathe([[0.094, 0], [0.097, 0.012], [0.094, 0.024]], 12, '#5e3f8a', { bone: 'legR', pos: [0, -0.2, 0], scale: [0.95, 1, 1] });
       },
@@ -247,6 +260,24 @@ const NPC_LOOK = {
     stance: { armR: [-0.4, 0, -0.25], foreR: [-1.35, 0.3, 0], handR: [-0.1, 0, 0], armL: [-0.1, 0, 0.22], foreL: [-1.15, -0.7, 0], spine: [-0.02, 0, 0] },
     gait: { stride: 0.84, kick: 0.5 },
   },
+  // 침선장: 머리를 쪽 찌고 앞치마를 두른 옷 짓는 사람. 소매에 바늘겨레, 허리에 가위와 자
+  tailor: {
+    spec: {
+      build: 'f', hair: '#2e2430', hair2: '#54405a', eye: '#4a6a8a', hairStyle: 'bun', bangs: 'part', sideLock: -36, pin: '#8fd0c0',
+      skirt: '#5a4a9a', skirtFlare: 0.33, skirtLen: 1.0, coat: '#ffe6ea', coat2: '#ffe6ea', trim: '#e0527a', ribbon: '#e0527a', hem: '#e8c35a',
+      sleeve: 'narrow', bracer: '#8fd0c0', bracerTrim: '#ffffff', apron: '#fdf6e6', boots: '#f6f3ea', face: { style: 'f', blush: 0.5 },
+      extras(B) {
+        // 손목의 바늘겨레, 허리에 늘어뜨린 실패와 가위, 어깨에 걸친 줄자
+        B.orb(0.034, '#e0527a', { bone: 'foreL', pos: [0.03, -0.16, 0.01], scale: [0.8, 1, 1] }, 10, 7);
+        for (const [y, z, c] of [[0.012, 0.012, '#ffd76a'], [-0.006, -0.012, '#5ab4f0'], [0.0, 0.02, '#ffffff']]) { B.tube([0.05, -0.16 + y, 0.01 + z], [0.088, -0.15 + y * 2, 0.01 + z * 1.6], 0.002, 0.002, 4, '#c3cad4', { bone: 'foreL' }); B.orb(0.006, c, { bone: 'foreL', pos: [0.09, -0.15 + y * 2, 0.01 + z * 1.6] }, 6, 5); }
+        for (const [x, y, c] of [[-0.15, -0.02, '#d8402f'], [-0.11, -0.05, '#3f7fdc']]) { B.cyl(0.02, 0.02, 0.05, 10, c, { bone: 'hips', pos: [x, y, 0.13] }); for (const d of [-0.027, 0.027]) B.cyl(0.025, 0.025, 0.008, 10, '#b98a4e', { bone: 'hips', pos: [x, y + d, 0.13] }); }
+        for (const sx of [1, -1]) { B.beam([0.13 + sx * 0.012, -0.02, 0.15], [0.13 - sx * 0.012, -0.12, 0.17], 0.009, 0.004, '#aeb8c6', { bone: 'hips' }); B.add(new THREE.TorusGeometry(0.014, 0.005, 6, 12), '#4a4a58', { bone: 'hips', pos: [0.13 + sx * 0.016, 0.0, 0.148] }); }
+        B.add(new THREE.TorusGeometry(0.105, 0.009, 5, 22, Math.PI * 1.25), '#f7cf4a', { bone: 'chest', rot: [Math.PI / 2 - 0.25, 0, -Math.PI * 1.12], pos: [0, 0.158, -0.005], scale: [1.05, 1, 0.9] });
+      },
+    },
+    stance: { armL: [-0.15, 0, 0.18], foreL: [-1.35, -0.75, 0], armR: [-0.15, 0, -0.18], foreR: [-1.25, 0.85, 0], spine: [0.02, 0, 0] },
+    gait: { stride: 0.84, kick: 0.5 },
+  },
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
     spec: {
@@ -304,144 +335,6 @@ const NPC_LOOK = {
     stance: { armL: [0, 0, 0.55], foreL: [-1.5, -1.15, 0], armR: [0, 0, -0.55], foreR: [-1.5, 1.15, 0], spine: [-0.05, 0, 0], legL: [0, 0, 0.12], legR: [0, 0, -0.12] },
   },
 };
-
-// ------------------------------------------------------------------ 무기
-const W_TIER = [
-  null,
-  { size: 1.0, metal: '#c3cad4', metal2: '#eef2f7', guard: '#8a6a44', wrap: '#4a3222', wood: '#8a5c36', accent: '#b08a54', gem: '#8fd0c0', glow: null },
-  { size: 1.0, metal: '#b4c2d2', metal2: '#eef4fa', guard: '#4c5160', wrap: '#2c2c38', wood: '#6e4628', accent: '#d8483a', gem: '#e0564a', glow: null },
-  { size: 1.05, metal: '#cfd9e4', metal2: '#f1f6fb', guard: '#c9a23f', wrap: '#22304f', wood: '#4a2f1c', accent: '#3a7bd5', gem: '#58b8f0', glow: null },
-  { size: 1.1, metal: '#dcecff', metal2: '#ffffff', guard: '#e8c35a', wrap: '#5a1f1f', wood: '#3a2416', accent: '#e8c35a', gem: '#8ad8ff', glow: '#9fdcff' },
-  { size: 1.16, metal: '#ffe9b8', metal2: '#fffdf0', guard: '#ffd76a', wrap: '#3a1a10', wood: '#2a1a12', accent: '#ff8a2a', gem: '#ffb347', glow: '#ffa63a' },
-  { size: 1.22, metal: '#b8fff0', metal2: '#ffffff', guard: '#e8483a', wrap: '#2a1050', wood: '#1c1226', accent: '#ff5a4a', gem: '#7affea', glow: '#4affe0' },
-];
-const GRIP_Y = -0.045;
-const weaponCache = new Map();
-
-// 칼날: z 를 따라 마름모 단면을 잇는다(면마다 각진 음영 → 날이 또렷하게 빛난다).
-//   st: [[z, 날 쪽 y, 등 쪽 y, 두께], ...]  (y 는 손잡이 축 기준)
-function bladeGeometry(st, body, edge, spine, y0 = GRIP_Y) {
-  const cols = [new THREE.Color(spine), new THREE.Color(body), new THREE.Color(edge), new THREE.Color(body)];
-  const ring = ([z, ye, ys, t]) => { const ym = ye + (ys - ye) * 0.6; return [[0, y0 + ys, z], [t / 2, y0 + ym, z], [0, y0 + ye, z], [-t / 2, y0 + ym, z]]; };
-  const pos = [], col = [];
-  const put = (p, c) => { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); };
-  for (let i = 0; i < st.length - 1; i++) {
-    const A = ring(st[i]), Bq = ring(st[i + 1]);
-    for (let k = 0; k < 4; k++) {
-      const k2 = (k + 1) % 4;
-      put(A[k], cols[k]); put(Bq[k2], cols[k2]); put(A[k2], cols[k2]);
-      put(A[k], cols[k]); put(Bq[k], cols[k]); put(Bq[k2], cols[k2]);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-const scaleSt = (st, k, ky = 1, kt = 1) => st.map(([z, ye, ys, t]) => { const m = (ye + ys) / 2; return [z * k, (m + (ye - m) * ky) * k, (m + (ys - m) * ky) * k, t * k * kt]; });
-
-function buildWeapon(kind, tier) {
-  const key = kind + tier;
-  if (weaponCache.has(key)) return weaponCache.get(key);
-  const T = W_TIER[Math.min(6, Math.max(1, tier | 0))];
-  const B = new Builder(null, { uv: true });
-  const G = new Builder();
-  const k = T.size, g = GRIP_Y;
-  let tipZ = 1;
-  if (kind === 'sword') {
-    // 환도: 살짝 휜 외날 칼
-    B.rod(0.019, 0.021, -0.1, 0.1, 10, T.wrap, { pos: [0, g, 0] });
-    for (const z of [-0.066, -0.024, 0.018, 0.06]) B.rod(0.0228, 0.0228, z - 0.007, z + 0.007, 10, shade(T.wrap, 0.16), { pos: [0, g, 0] });
-    B.orb(0.028, T.guard, { pos: [0, g, -0.108], scale: [1, 1, 0.78] }, 10, 8);
-    B.add(new THREE.CylinderGeometry(0.06, 0.06, 0.013, 18), T.guard, { scale: [0.78, 1, 1], rot: [PI / 2, 0, 0], pos: [0, g, 0.106] });
-    B.add(new THREE.CylinderGeometry(0.047, 0.047, 0.017, 18), shade(T.guard, 0.14), { scale: [0.78, 1, 1], rot: [PI / 2, 0, 0], pos: [0, g, 0.106] });
-    B.box(0.021, 0.064, 0.03, shade(T.guard, 0.2), { pos: [0, g - 0.002, 0.128] });
-    const st = [[0.118, -0.031, 0.027, 0.017], [0.44, -0.034, 0.03, 0.016], [0.72, -0.03, 0.043, 0.014], [0.87, -0.012, 0.057, 0.011], [0.975, 0.064, 0.068, 0.002]];
-    B.add(bladeGeometry(scaleSt(st, k), T.metal, T.metal2, shade(T.metal, -0.12, 0.7)), null);
-    if (tier >= 2) {
-      // 칼자루 끝의 매듭 술
-      B.tube([0, g, -0.125], [0, g - 0.05, -0.15], 0.005, 0.005, 6, T.accent);
-      B.orb(0.012, T.accent, { pos: [0, g - 0.055, -0.152] }, 8, 6);
-      B.tube([0, g - 0.06, -0.154], [0, g - 0.14, -0.17], 0.007, 0.014, 7, T.accent, { color2: shade(T.accent, 0.18) });
-    }
-    if (T.glow) G.add(bladeGeometry(scaleSt(st.map((q, i) => (i === 0 ? [0.16, q[1], q[2], q[3]] : i === st.length - 1 ? [0.94, 0.05, 0.056, 0.004] : q)), k, 0.36, 1.35), T.glow, T.glow, T.glow), null);
-    tipZ = 0.975 * k;
-  } else if (kind === 'bow') {
-    // 각궁: 손 +Z 가 활 길이, 과녁 쪽(팔 방향)이 -Y. 끝이 다시 과녁 쪽으로 되휜다.
-    const ctl = [[0, 0], [0.006, 0.09], [0.014, 0.24], [-0.024, 0.4], [-0.1, 0.53], [-0.152, 0.6], [-0.136, 0.655], [-0.1, 0.69]];
-    const half = ctl.map(([a, z]) => new THREE.Vector3(0, g - a * k, z * k));
-    const pts = [...half.slice(1).reverse().map((v) => new THREE.Vector3(0, v.y, -v.z)), ...half];
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    const N = 28, rings = [];
-    for (let i = 0; i <= N; i++) {
-      const v = curve.getPoint(i / N), u = Math.abs(v.z) / (0.69 * k);
-      const grip = u < 0.1;
-      rings.push({
-        p: [0, v.y, v.z], rz: 0.018 - u * 0.009, rx: (grip ? 0.016 : 0.0125) - u * 0.005,
-        col: grip ? T.accent : u > 0.86 ? T.guard : u > 0.8 ? T.accent : (u > 0.3 && u < 0.36) ? T.guard : shade(T.wood, u * 0.14),
-      });
-    }
-    B.sweep(rings, { seg: 8, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
-    for (const z of [-0.066, 0.066]) B.rod(0.02, 0.02, z - 0.006, z + 0.006, 8, T.guard, { pos: [0, g - 0.005 * k, 0] });
-    const sy = g + 0.143 * k;
-    (T.glow ? G : B).tube([0, sy, -0.606 * k], [0, sy, 0.606 * k], 0.0035, 0.0035, 5, T.glow || '#f4efdf');
-    if (tier >= 3) for (const sz of [1, -1]) B.orb(0.013, T.gem, { pos: [0, g + 0.103 * k, 0.69 * k * sz] }, 8, 6);
-    tipZ = 0;
-  } else if (kind === 'staff') {
-    // 지팡이: 초승달 고리가 구슬을 품는다
-    const top = 0.84 * k;
-    const rings = [];
-    for (let i = 0; i <= 10; i++) {
-      const u = i / 10, z = -0.98 + (top + 0.98) * u;
-      rings.push({ p: [Math.sin(u * 7) * 0.006, g + Math.cos(u * 5) * 0.005, z], r: 0.0165 + Math.sin(u * PI) * 0.005 + (u > 0.85 ? (u - 0.85) * 0.04 : 0), col: mixHex(T.wood, shade(T.wood, 0.14), u) });
-    }
-    B.sweep(rings, { seg: 8, ref: [1, 0, 0], capStart: 'round', capEnd: 'flat' });
-    B.rod(0.014, 0.02, -1.0, -0.93, 8, T.guard, { pos: [0, g, 0] });
-    B.rod(0.027, 0.027, -0.08, 0.08, 10, T.wrap, { pos: [0, g, 0] });
-    for (const z of [-0.086, 0.086]) B.rod(0.03, 0.03, z - 0.007, z + 0.007, 10, T.accent, { pos: [0, g, 0] });
-    B.lathe([[0.024, 0], [0.036, 0.012], [0.03, 0.03], [0.02, 0.04]], 10, T.guard, { rot: [PI / 2, 0, 0], pos: [0, g, top - 0.012] });
-    const cz = top + 0.118 * k, R = 0.092 * k;
-    B.add(new THREE.TorusGeometry(R, 0.016, 8, 22, PI * 1.5), T.guard, { rot: [0, PI / 2, -PI * 0.75], pos: [0, g, cz], color2: shade(T.guard, 0.18), axis: 2 });
-    for (const sy of [1, -1]) B.cone(0.016, 0.05, 8, shade(T.guard, 0.18), { rot: [PI / 2, 0, 0], pos: [0, g + sy * R * 0.707, cz + R * 0.707 + 0.02] });
-    (T.glow ? G : B).orb(0.05 * k, T.gem, { pos: [0, g, cz] }, 14, 10);
-    if (!T.glow) B.orb(0.016 * k, shade(T.gem, 0.3), { pos: [0.026 * k, g + 0.022 * k, cz + 0.022 * k] }, 8, 6);
-    if (T.glow) G.orb(0.022, T.glow, { pos: [0, g, cz + R + 0.085] }, 10, 8);
-    // 부적 두 장 + 술
-    for (const [dy, dz, c] of [[0.034, -0.07, '#f7de7a'], [-0.034, -0.1, '#fbe9a0']]) {
-      B.box(0.062, 0.005, 0.17, c, { pos: [0, g + dy, top + dz - 0.06], rot: [dy > 0 ? -0.1 : 0.1, 0, 0] });
-      B.box(0.026, 0.007, 0.08, '#d0453a', { pos: [0, g + dy * 1.02, top + dz - 0.06], rot: [dy > 0 ? -0.1 : 0.1, 0, 0] });
-    }
-    if (tier >= 2) B.tube([0.03, g, top - 0.02], [0.05, g - 0.02, top - 0.2], 0.008, 0.014, 7, T.accent, { color2: shade(T.accent, 0.2) });
-    tipZ = cz + R;
-  } else if (kind === 'dagger') {
-    // 비수: 고리 달린 짧은 칼
-    B.rod(0.017, 0.018, -0.06, 0.05, 10, T.wrap, { pos: [0, g, 0] });
-    for (const z of [-0.03, 0.012]) B.rod(0.0195, 0.0195, z - 0.006, z + 0.006, 10, shade(T.wrap, 0.16), { pos: [0, g, 0] });
-    B.add(new THREE.TorusGeometry(0.019, 0.0065, 6, 14), T.guard, { rot: [0, PI / 2, 0], pos: [0, g, -0.082] });
-    B.add(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 14), T.guard, { scale: [0.62, 1, 1], rot: [PI / 2, 0, 0], pos: [0, g, 0.056] });
-    const st = [[0.064, -0.024, 0.02, 0.013], [0.23, -0.025, 0.024, 0.011], [0.335, -0.008, 0.034, 0.008], [0.41, 0.035, 0.038, 0.002]];
-    B.add(bladeGeometry(scaleSt(st, k), T.metal, T.metal2, shade(T.metal, -0.12, 0.7)), null);
-    if (tier >= 3) B.orb(0.009, T.gem, { pos: [0, g, -0.082] }, 8, 6);
-    if (T.glow) G.add(bladeGeometry(scaleSt(st.map((q, i) => (i === 0 ? [0.09, q[1], q[2], q[3]] : i === st.length - 1 ? [0.39, 0.026, 0.03, 0.004] : q)), k, 0.36, 1.4), T.glow, T.glow, T.glow), null);
-    tipZ = 0.41 * k;
-  }
-  const out = { geometry: B.build(), glow: G.build(), tipZ };
-  weaponCache.set(key, out);
-  return out;
-}
-
-let rodGeo = null;
-function getRodGeometry() {
-  if (!rodGeo) {
-    const B = new Builder(null, { uv: true });
-    B.rod(0.015, 0.005, -0.12, 2.3, 8, '#d2ae62', { pos: [0, GRIP_Y, 0], color2: '#8a6a3a', axis: 2 });
-    B.rod(0.02, 0.02, -0.12, 0.1, 8, '#3a2a22', { pos: [0, GRIP_Y, 0] });
-    for (const z of [0.6, 1.2, 1.75]) B.rod(0.012 - z * 0.003, 0.012 - z * 0.003, z - 0.012, z + 0.012, 8, '#6a4a2a', { pos: [0, GRIP_Y, 0] });
-    rodGeo = B.build();
-  }
-  return rodGeo;
-}
 
 // ------------------------------------------------------------------ 동작(키프레임)
 function mir(o) {
@@ -781,14 +674,27 @@ function getActionSet(key) {
 }
 
 // ------------------------------------------------------------------ 캐릭터 모델
+// 몸(지오메트리)은 차림새마다 하나씩 만들어 나눠 쓴다. 아무도 쓰지 않는 몸은 최근 것만 남기고 지운다
 const bodyCache = new Map();
+const KEEP_IDLE = 10;
+let useClock = 0;
+function trimBodies() {
+  const idle = [...bodyCache].filter(([, b]) => !b.refs && !b.keep).sort((a, b) => b[1].used - a[1].used);
+  for (const [key, b] of idle.slice(KEEP_IDLE)) {
+    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose();
+    bodyCache.delete(key);
+  }
+}
 
 class Character extends Figure {
   constructor(body, def, key, classId) {
     super(body, { stance: def.stance || NPC_STANCE, calm: def.calm, gait: def.gait, runOver: def.runOver });
     this.classId = classId;
     this.weaponKind = classId ? def.weapon : null;
-    this.weaponTier = 0;
+    this.weaponCode = '';
+    this.body = body;
+    body.refs = (body.refs || 0) + 1;
+    body.used = ++useClock;
     this.weaponMeshes = [];
     this._actionSet = getActionSet(key);
     this._stanceOver = def.stance || NPC_STANCE;
@@ -839,14 +745,15 @@ class Character extends Figure {
     return i === undefined ? this.group : this.bones[i];
   }
 
-  setWeaponTier(t) {
+  // 무기 겉모습: '1'~'6' 단계 또는 꾸미기 무기의 이름
+  setWeapon(code) {
     if (!this.weaponKind) return;
-    t = Math.min(5, Math.max(1, t | 0));
-    if (t === this.weaponTier) return;
-    this.weaponTier = t;
+    code = String(code || 1);
+    if (code === this.weaponCode) return;
+    this.weaponCode = code;
     for (const m of this.weaponMeshes) m.removeFromParent();
     this.weaponMeshes = [];
-    const w = buildWeapon(this.weaponKind, t);
+    const w = buildWeapon(this.weaponKind, code);
     const hands = this.weaponKind === 'bow' ? ['handL'] : this.weaponKind === 'dagger' ? ['handR', 'handL'] : ['handR'];
     for (const h of hands) {
       // 무기는 쇠 광택이 도는 재질을 따로 쓴다(번쩍임·은신은 몸과 함께 바뀐다)
@@ -900,27 +807,43 @@ class Character extends Figure {
     this._applyWeaponVis();
     if (this.rod) this.rod.visible = false;
   }
+
+  dispose() {
+    super.dispose();
+    if (this.body) { this.body.refs--; this.body = null; trimBodies(); }
+  }
 }
 
 export const CHARACTER_ANIMS = Object.keys(ACTIONS);
 export const NPC_LOOKS = Object.keys(NPC_LOOK);
 
-export function createCharacter({ classId = 'swordsman', weaponTier = 1, npcLook = null, seed = 0 } = {}) {
+const variantOf = (seed) => ((seed | 0) >>> 0) % SKINS.length;
+const lookOf = (look, weaponTier) => (typeof look === 'string' ? parseLook(look) : parseLook(String(weaponTier || 1)));
+// 무기를 뺀 겉모습이 같으면 같은 몸을 쓴다
+const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc].join(':');
+
+// 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
+export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look))); }
+// 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
+export function sameBody(model, look, seed = 0) { return model.body?.key === bodyKey(model.classId, variantOf(seed), lookOf(look)); }
+
+export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0 } = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
-  const variant = ((seed | 0) >>> 0) % SKINS.length;
-  const key = (npc ? 'npc:' + npc : 'cls:' + cid);
-  const bkey = key + ':' + variant;
-  let body = bodyCache.get(bkey);
+  const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
+  const key = npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L);
+  let body = bodyCache.get(key);
   if (!body) {
-    const spec = { ...def.spec };
+    const spec = npc ? { ...def.spec } : dressSpec(def, L, cid);
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     body = buildBody(spec);
-    bodyCache.set(bkey, body);
+    body.key = key; body.keep = !!npc;
+    bodyCache.set(key, body);
   }
-  const model = new Character(body, def, key, npc ? null : cid);
-  if (!npc) model.setWeaponTier(weaponTier);
+  // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
+  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count, npc ? null : cid);
+  if (!npc) model.setWeapon(L.weapon || '1');
   return model;
 }

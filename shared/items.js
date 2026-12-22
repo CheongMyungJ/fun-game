@@ -1,5 +1,6 @@
 // 아이템, 장비, 제작법, 상점, 낚시, 무역품 정의.
 // 인벤토리 칸 형식:  쌓이는 아이템 { id, n }  /  장비 { id, r(등급 0~4), e(강화 0~10), f(강화 실패 누적), o·u·q(옵션, gear.js) }
+// 꾸미기 장비(costume)는 능력치가 없다. 한 번 입으면 옷장에 남고, 부위마다 골라 입는다(looks.js)
 
 export const RARITY = [
   { id: 0, name: '일반', color: '#d9d4c7', mult: 1.0 },
@@ -107,6 +108,53 @@ add('essence', { name: '기운 조각', type: 'mat', icon: '✨', stack: 999, va
 add('stone_w', { name: '무기 영석', type: 'stone', icon: '🔷', value: 30, buy: 240, desc: '무기를 강화할 때 쓰는 영험한 돌.' });
 add('stone_a', { name: '방어구 영석', type: 'stone', icon: '🔶', value: 24, buy: 190, desc: '방어구와 노리개를 강화할 때 쓰는 돌.' });
 
+// ------------------------------------------------------------ 꾸미기 장비 (겉모습만 바뀐다)
+// look: 모델이 쓰는 모양 이름, r: 귀한 정도(테두리 빛깔), from: 얻는 곳
+const C = (slot, look, name, r, value, buy, from, desc, cls) =>
+  add(`c_${slot}_${look}`, { name, type: 'costume', slot, look, r, stack: 1, value, ...(buy ? { buy } : null), ...(cls ? { cls } : null), from, desc });
+C('head', 'gat', '옥로갓', 1, 300, 2400, '범골 침선장', '꼭대기에 옥 장식을 얹은 검은 갓. 호박 구슬 갓끈이 길게 늘어진다.');
+C('head', 'satgat', '삿갓', 0, 90, 700, '해오름 침선장', '갈대를 엮어 만든 큼직한 삿갓. 얼굴에 그늘이 진다.');
+C('head', 'samo', '날개 사모', 1, 400, 3200, '구름재 침선장', '벼슬아치가 쓰던 검은 사모. 양옆으로 날개가 뻗었다.');
+C('head', 'ayam', '솜털 아얌', 1, 380, 3000, '범골 침선장', '이마를 따뜻하게 덮는 겨울 쓰개. 뒤로 붉은 드림이 늘어진다.');
+C('head', 'hwagwan', '들꽃 화관', 1, 250, 0, '침선장에게 맡겨 짓기', '들꽃을 엮어 만든 화관. 향이 오래간다.');
+C('head', 'hogeon', '호랑이 모자', 2, 600, 0, '침선장에게 맡겨 짓기', '귀와 수염을 단 호랑이 모자. 액운을 쫓는다고 한다.');
+C('head', 'fox', '여우 귀', 2, 1200, 0, '구미호가 가끔 떨어뜨림', '쫑긋한 여우 귀. 정말 여우였던 것은 아니겠지?');
+C('head', 'horn', '도깨비 뿔 머리띠', 2, 900, 0, '두억시니가 가끔 떨어뜨림', '쓰면 장난이 치고 싶어진다는 뿔 달린 머리띠.');
+C('head', 'crown', '나뭇가지 금관', 4, 5000, 0, '업적 「소문난 멋쟁이」', '나뭇가지 모양 세움 장식에 곱은옥을 매단 금관.');
+C('face', 'patch', '안대', 0, 80, 600, '해오름 침선장', '한쪽 눈을 가린 가죽 안대. 사연 있어 보인다.');
+C('face', 'mask', '먹빛 복면', 0, 100, 800, '구름재 침선장', '코와 입을 가리는 검은 천. 뒤로 묶은 끈이 나부낀다.');
+C('face', 'hahoe', '하회탈', 1, 350, 2600, '범골 침선장', '껄껄 웃는 얼굴을 깎은 나무 탈.');
+C('face', 'fox', '여우 가면', 2, 700, 0, '보물 궤짝', '붉은 눈매를 그려 넣은 하얀 여우 가면.');
+C('face', 'dokkaebi', '도깨비 탈', 2, 650, 0, '침선장에게 맡겨 짓기', '부릅뜬 눈에 엄니가 솟은 붉은 탈.');
+C('body', 'dopo', '옥빛 도포', 1, 700, 5200, '범골 침선장', '소매가 넓고 자락이 긴 옥빛 도포.');
+C('body', 'cheollik', '무관 철릭', 1, 850, 6500, '해오름 침선장', '허리 아래로 주름을 잡은 붉은 무관 옷.');
+C('body', 'night', '야행복', 1, 800, 6000, '구름재 침선장', '달 없는 밤에 입는 몸에 붙는 검은 옷.');
+C('body', 'maehwa', '매화 두루마기', 2, 1000, 0, '침선장에게 맡겨 짓기', '연분홍 바탕에 매화를 수놓은 두루마기.');
+C('body', 'snow', '설산 갖옷', 2, 1300, 0, '침선장에게 맡겨 짓기', '흰 털을 두른 두툼한 겨울옷.');
+C('body', 'saekdong', '색동옷', 2, 900, 0, '업적 「옷이 날개」', '소매에 다섯 빛깔 색동을 이어 붙인 옷.');
+C('body', 'yongpo', '붉은 용포', 4, 6000, 0, '강철이가 가끔 떨어뜨림', '가슴과 어깨에 금실로 용을 수놓은 붉은 옷.');
+C('back', 'pack', '봇짐', 0, 120, 900, '구름재 침선장', '먼 길 떠나는 사람의 푸른 봇짐과 돗자리.');
+C('back', 'cape', '붉은 망토', 1, 500, 3800, '범골 침선장', '바람에 멋지게 날리는 붉은 망토.');
+C('back', 'kite', '방패연', 1, 450, 3400, '해오름 침선장', '태극을 그린 커다란 방패연. 꼬리가 나부낀다.');
+C('back', 'flag', '영기 한 쌍', 2, 700, 0, '보물 궤짝', '등에 꽂는 장수의 깃발 한 쌍.');
+C('back', 'tiger', '호피 망토', 3, 3000, 0, '흑호가 가끔 떨어뜨림', '줄무늬가 선명한 호랑이 가죽 망토.');
+C('back', 'wings', '청나비 날개', 4, 5000, 0, '업적 「나비를 따라」', '은은하게 빛나는 푸른 나비 날개. 날 수는 없다.');
+C('feet', 'jipsin', '짚신', 0, 30, 250, '해오름 침선장', '볏짚을 꼬아 만든 신. 흰 버선과 함께 신는다.');
+C('feet', 'kkotsin', '꽃신', 1, 260, 1900, '범골 침선장', '코끝에 꽃을 수놓은 비단신.');
+C('feet', 'mokhwa', '목화', 1, 300, 2300, '구름재 침선장', '관복에 갖춰 신는 목이 긴 검은 신.');
+C('feet', 'cloud', '구름신', 3, 1500, 0, '보물 궤짝', '발치에 작은 구름이 감도는 신.');
+C('acc', 'pouch', '복주머니', 0, 130, 950, '범골 침선장', '복을 담는다는 붉은 비단 주머니.');
+C('acc', 'gourd', '호리병', 0, 130, 950, '구름재 침선장', '허리춤에 찬 조롱박. 안에는 무엇이 들었을까.');
+C('acc', 'bell', '은방울', 1, 200, 1400, '해오름 침선장', '작은 은방울 세 개를 단 끈.');
+C('acc', 'coins', '엽전 꾸러미', 1, 250, 0, '침선장에게 맡겨 짓기', '붉은 끈에 줄줄이 꿴 커다란 엽전.');
+C('weapon', 'plum', '매화 검', 2, 1200, 9000, '범골 침선장', '칼날을 따라 매화가 핀 검. 검객의 무기 겉모습을 바꾼다.', 'swordsman');
+C('weapon', 'phoenix', '봉황 활', 2, 1200, 9000, '해오름 침선장', '봉황의 날개를 닮은 활. 궁사의 무기 겉모습을 바꾼다.', 'archer');
+C('weapon', 'lantern', '청사초롱 지팡이', 2, 1200, 9000, '범골 침선장', '끝에 등불을 매단 지팡이. 도사의 무기 겉모습을 바꾼다.', 'mage');
+C('weapon', 'fan', '쌍부채', 2, 1200, 9000, '구름재 침선장', '양손에 펼쳐 든 부채. 자객의 무기 겉모습을 바꾼다.', 'assassin');
+export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
+// 보물 궤짝에서 드물게 나오는 것
+export const CHEST_COSTUMES = { p: 0.07, ids: ['c_face_fox', 'c_back_flag', 'c_feet_cloud'] };
+
 // ------------------------------------------------------------ 물고기
 const fish = (id, name, value, tags, desc) => add(id, { name, type: 'fish', icon: tags.includes('seafish') ? '🐟' : '🐠', value, tags, desc });
 fish('crucian', '붕어', 8, ['fish'], '어디서나 잘 낚이는 민물고기.');
@@ -151,10 +199,13 @@ export const SHOPS = {
   smith2: ['w_sword_2', 'w_bow_2', 'w_staff_2', 'w_dagger_2', 'a_head_2', 'a_body_2', 'a_feet_2', 'a_acc_2',
     'w_sword_3', 'w_bow_3', 'w_staff_3', 'w_dagger_3', 'stone_w', 'stone_a'],
   smith3: ['a_head_2', 'a_body_2', 'a_feet_2', 'a_acc_2', 'a_head_3', 'a_body_3', 'a_feet_3', 'a_acc_3', 'stone_w', 'stone_a'],
+  sew1: ['c_head_gat', 'c_head_ayam', 'c_face_hahoe', 'c_body_dopo', 'c_back_cape', 'c_feet_kkotsin', 'c_acc_pouch', 'c_weapon_plum', 'c_weapon_lantern'],
+  sew2: ['c_head_satgat', 'c_face_patch', 'c_body_cheollik', 'c_back_kite', 'c_feet_jipsin', 'c_acc_bell', 'c_weapon_phoenix'],
+  sew3: ['c_head_samo', 'c_face_mask', 'c_body_night', 'c_back_pack', 'c_feet_mokhwa', 'c_acc_gourd', 'c_weapon_fan'],
 };
 
 // ------------------------------------------------------------ 제작법
-// station: 'cook'(주모) | 'forge'(대장장이).  life: 오르는 생활 기술.  lv: 필요한 생활 레벨.
+// station: 'cook'(주모) | 'forge'(대장장이) | 'sew'(침선장).  life: 오르는 생활 기술.  lv: 필요한 생활 레벨.
 // in: [{ id | tag, n }]   out: { id, n, r? }
 const R = (id, station, life, lv, xp, out, ins) => ({ id, station, life, lv, xp, out, in: ins });
 export const RECIPES = [
@@ -198,6 +249,13 @@ export const RECIPES = [
   R('r_a_head_6', 'forge', 'craft', 15, 480, { id: 'a_head_6', n: 1, r: 2 }, [{ id: 'jade', n: 8 }, { id: 'yacha_horn', n: 10 }]),
   R('r_a_feet_6', 'forge', 'craft', 15, 480, { id: 'a_feet_6', n: 1, r: 2 }, [{ id: 'jade', n: 6 }, { id: 'shade_cloth', n: 10 }]),
   R('r_a_acc_6', 'forge', 'craft', 16, 560, { id: 'a_acc_6', n: 1, r: 2 }, [{ id: 'jade', n: 12 }, { id: 'ember', n: 10 }, { id: 'shade_cloth', n: 6 }]),
+
+  R('r_c_acc_coins', 'sew', 'craft', 2, 24, { id: 'c_acc_coins', n: 1 }, [{ id: 'copper_ingot', n: 4 }]),
+  R('r_c_head_hwagwan', 'sew', 'craft', 3, 40, { id: 'c_head_hwagwan', n: 1 }, [{ id: 'ssuk', n: 20 }, { id: 'insam', n: 5 }, { id: 'bamboo', n: 4 }]),
+  R('r_c_head_hogeon', 'sew', 'craft', 5, 80, { id: 'c_head_hogeon', n: 1 }, [{ id: 'boar_hide', n: 12 }, { id: 'wolf_fang', n: 8 }]),
+  R('r_c_face_dokkaebi', 'sew', 'craft', 6, 90, { id: 'c_face_dokkaebi', n: 1 }, [{ id: 'dokkaebi_horn', n: 8 }, { id: 'cursed_wood', n: 6 }, { id: 'pine_log', n: 8 }]),
+  R('r_c_body_maehwa', 'sew', 'craft', 8, 140, { id: 'c_body_maehwa', n: 1 }, [{ id: 'tg_hanji', n: 6 }, { id: 'jade', n: 5 }, { id: 'fox_orb', n: 6 }]),
+  R('r_c_body_snow', 'sew', 'craft', 10, 200, { id: 'c_body_snow', n: 1 }, [{ id: 'boar_hide', n: 20 }, { id: 'wolf_fang', n: 15 }, { id: 'shadow_fur', n: 6 }]),
 ];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

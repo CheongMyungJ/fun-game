@@ -20,6 +20,7 @@ export const DEEDS = [
 
   D('trial1', '시련', 'trial', 5, '첫 관문', '산군의 시련 5층 통과', 500, [['essence', 15]]),
   D('trial2', '시련', 'trial', 15, '산군의 손님', '산군의 시련 15층 통과', 2500, [['essence', 40]], { name: '산군의 손님', mods: { mhp: 0.02 } }),
+  D('trial5', '시련', 'trial', 20, '나비를 따라', '산군의 시련 20층 통과', 3000, [['c_back_wings', 1]]),
   D('trial3', '시련', 'trial', 25, '산군의 벗', '산군의 시련 25층 통과', 6000, [['essence', 90]], { name: '산군의 벗', mods: { atk: 0.02, mhp: 0.02 } }),
   D('trial4', '시련', 'trial', 40, '산군이 인정한 자', '산군의 시련 40층 통과', 20000, [['essence', 250]], { name: '산군이 인정한 자', mods: { atk: 0.04, mhp: 0.04 } }),
 
@@ -34,10 +35,12 @@ export const DEEDS = [
   D('gather', '살림', 'gather', 200, '부지런한 손', '채집 200번', 1500, [['jade', 3]], { name: '부지런한', mods: { mpr: 0.1 } }),
   D('fish', '살림', 'fish', 100, '강태공', '물고기 100마리', 1500, [['bait', 30]], { name: '강태공', mods: { regen: 2 } }),
   D('craft', '살림', 'craft', 100, '손끝의 재주', '요리나 제작 100번', 1500, [['stone_a', 3]], { name: '손재주꾼', mods: { gold: 0.06 } }),
+  D('dress1', '살림', 'dress', 5, '옷이 날개', '꾸미기 장비 5가지 모으기', 500, [['c_body_saekdong', 1]]),
+  D('dress2', '살림', 'dress', 20, '소문난 멋쟁이', '꾸미기 장비 20가지 모으기', 3000, [['c_head_crown', 1]], { name: '소문난 멋쟁이', mods: { gold: 0.05 } }),
   D('trade', '살림', 'tradeSell', 150, '큰손', '다른 마을에 무역품 150개 팔기', 5000, [['food_feast', 2]], { name: '큰손', mods: { gold: 0.1 } }),
 ];
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['trial', 'enh', 'legend', 'k_heukho', 'k_gangcheori']);
+export const PEAK_KEYS = new Set(['trial', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

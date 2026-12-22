@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>아이콘 모아 보기</title>
+<style>body{margin:0;background:#2a2622;color:#eee;font:11px sans-serif;display:flex;flex-wrap:wrap}div{width:var(--s,84px);text-align:center;padding:4px 2px}svg{width:calc(var(--s,84px) - 12px);height:calc(var(--s,84px) - 12px);overflow:visible;background:#3a342e;border-radius:6px}</style>
+<script type="module">
+// 개발용: 물건 그림을 한눈에. ?f=정규식(아이디 거르기)&s=크기
+import { ITEMS } from '@shared/items.js';
+import { itemIcon } from '/src/ui/icons.js';
+const q = new URLSearchParams(location.search), re = new RegExp(q.get('f') || '.');
+document.body.style.setProperty('--s', (q.get('s') || 84) + 'px');
+for (const id in ITEMS) if (re.test(id)) document.body.insertAdjacentHTML('beforeend', `<div>${itemIcon(id)}<br>${ITEMS[id].name}</div>`);
+window.__ready = true;
+</script>

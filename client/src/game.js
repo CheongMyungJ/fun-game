@@ -8,7 +8,7 @@ import { TownLife } from './townlife.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
 import { Input } from './input.js';
-import { Entities, weaponTier } from './entities.js';
+import { Entities } from './entities.js';
 import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
@@ -315,7 +315,8 @@ export class Game {
     this.fx.findHit = (x, z, rad, hostile, skip) => this.ents.findHit(x, z, rad, hostile, skip);
     events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
     events.on('trial', (m) => this._onTrial(m));
-    events.on('eq', () => { const me = this.ents.me; if (me) me.model.setWeaponTier?.(weaponTier(state.eq.weapon)); });
+    events.on('eq', () => this.ents.refreshMyLook());
+    events.on('dress', () => this.ents.refreshMyLook());
     events.on('q', () => this.ents.refreshNpcMarkers());
     events.on('inv', () => this.ents.refreshNpcMarkers());
     events.on('levelup', () => this.ents.refreshNpcMarkers());
@@ -419,7 +420,7 @@ export class Game {
       const sp = ent.plate?.querySelector('.pl-name span');
       if (sp) sp.textContent = 'Lv.' + m.lv;
     });
-    net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') { ent.model.setWeaponTier?.(m.w); if (m.ti !== undefined) E.setTitle(ent, m.ti); } });
+    net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') { if (m.lk !== undefined && !ent.isMe) E.setLook(ent, m.lk); if (m.ti !== undefined) E.setTitle(ent, m.ti); } });
     net.on('pos', (m) => { if (this.player.ent) { this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
     net.on('castNo', (m) => this.player.castDenied(m.k, m.why));
     net.on('gather', (m) => this.player.onGather(m));

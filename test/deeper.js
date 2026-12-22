@@ -7,7 +7,7 @@ import { ITEMS } from '../shared/items.js';
 import { DEED_BY_ID } from '../shared/deeds.js';
 import { salvageYield, rerollCost } from '../shared/gear.js';
 import { resetCost, PASSIVES } from '../shared/growth.js';
-import { generateNodes, onAltar } from '../shared/world.js';
+import { generateNodes, onAltar, NPC_BY_ID } from '../shared/world.js';
 
 const find = (b, m, pred) => b.log.slice(Math.max(0, m - (b.base || 0))).find(pred);
 const yaw = (b, e) => Math.atan2(e.x - b.me.x, e.z - b.me.z);
@@ -266,7 +266,7 @@ async function trials(D, E) {
     const m2 = D.mark();
     await D.connect(D.token, D.charId);
     const back = await D.waitFor((g) => g.t === 'trial' && g.s === 'in', m2, 3000, '돌아옴');
-    check('시련: 끊겼다 돌아오면 이어서 한다', back.f === 2 && Object.keys(back.boons).length === 2 && onAltar(D.me.x, D.me.z), JSON.stringify(back));
+    check('시련: 끊겼다 돌아오면 이어서 한다', back.f === 2 && Object.values(back.boons).reduce((a, n) => a + n, 0) === 2 && onAltar(D.me.x, D.me.z), JSON.stringify(back));
     // 다른 무리는 서로 보이지 않는다
     await sleep(200);
     check('시련: 다른 사람의 시련은 보이지 않는다', ![...D.ents.values()].some((e) => e.k === 'p' && e.id !== D.me.id));
@@ -332,6 +332,46 @@ async function saved(A, C, B) {
     check('칭호: 얻지 못한 것은 달 수 없고, 뗄 수 있다', !look.ti);
     C.send({ t: 'title', id: 'legend' }); await sleep(120);
   });
+  await step('겉모습과 꾸미기 장비', async () => {
+    const lk = (b, id) => b.ents.get(id)?.lk;
+    const seen = async (act, m = B.mark()) => { act(); return (await B.waitFor((g) => g.t === 'look' && g.id === C.me.id, m, 2000, '겉모습 소식')).lk; };
+    const slotOf = (id) => C.inv.findIndex((it) => it?.id === id);
+    check('겉모습: 찬 장비가 남에게도 보인다', lk(B, C.me.id)?.split('.')[0] === String(ITEMS[C.eq.weapon.id].tier), lk(B, C.me.id));
+    const atk = C.me.atk;
+    C.cmd('/give c_head_gat'); C.cmd('/give c_weapon_plum'); await sleep(200);
+    let v = await seen(() => C.send({ t: 'equip', slot: slotOf('c_head_gat') }));
+    check('꾸미기: 입으면 바로 보이고 가방에서 사라진다', v.split('.')[1] === 'gat' && slotOf('c_head_gat') < 0, v);
+    check('꾸미기: 능력치는 그대로다', C.me.atk === atk && C.eq.head?.id !== 'c_head_gat');
+    let m = C.mark();
+    C.send({ t: 'equip', slot: slotOf('c_weapon_plum') });
+    check('꾸미기: 다른 직업의 무기 모습은 입을 수 없다', /다른 직업/.test((await C.waitFor((g) => g.t === 'sys', m, 1500, '거절')).text) && slotOf('c_weapon_plum') >= 0);
+    const tier = String(ITEMS[C.eq.weapon.id].tier), bow = C.eq.weapon.id;      // 찬 활을 그대로 둔 채 1단계 활의 모습으로
+    v = await seen(() => C.send({ t: 'dress', slot: 'weapon', id: 'w_bow_1' }));
+    check('옷장: 예전에 찬 무기의 모습을 고를 수 있다', v[0] === '1' && C.eq.weapon.id === bow, v);
+    v = await seen(() => C.send({ t: 'dress', slot: 'head', id: 'x' }));
+    check('옷장: 머리 장비를 감출 수 있다', v.split('.')[1] === 'x');
+    m = B.mark();
+    for (const [slot, id] of [['back', 'c_back_wings'], ['head', 'c_face_fox'], ['body', 'x'], ['weapon', '-'], ['evil', ''], ['head', 5], ['__proto__', '']]) C.send({ t: 'dress', slot, id });
+    await sleep(250);
+    check('옷장: 없는 옷과 엉뚱한 값은 무시한다', !find(B, m, (g) => g.t === 'look'));
+    v = await seen(() => C.send({ t: 'dress', slot: 'weapon', id: '' }));
+    check('옷장: 다시 찬 장비를 따른다', v[0] === tier, v);
+  });
+  await step('침선장: 사고 짓기', async () => {
+    const T = NPC_BY_ID.tailor_beomgol;
+    await C.tp(T.x + 1, T.z + 1);
+    C.cmd('/gold 99999'); C.cmd('/lv 20'); C.cmd('/life craft 5'); C.cmd('/give boar_hide 24'); C.cmd('/give wolf_fang 16'); await sleep(250);
+    const buy = async (item, n = 1) => { const g = C.me.gold; C.send({ t: 'buy', npc: T.id, item, n }); await sleep(150); return g - C.me.gold; };
+    check('침선장: 옷을 판다', await buy('c_body_dopo') === ITEMS.c_body_dopo.buy && C.inv.some((it) => it?.id === 'c_body_dopo'));
+    check('침선장: 이미 있는 옷, 다른 직업의 옷, 여러 벌은 팔지 않는다', await buy('c_body_dopo') === 0 && await buy('c_head_gat') === 0 && await buy('c_weapon_plum') === 0 && await buy('c_acc_pouch', 2) === 0);
+    const hides = () => C.inv.reduce((n, it) => n + (it?.id === 'boar_hide' ? it.n : 0), 0), had = hides();
+    C.send({ t: 'craft', npc: T.id, recipe: 'r_c_head_hogeon', n: 2 }); await sleep(150);
+    check('침선장: 한 번에 한 벌만 짓는다', !C.inv.some((it) => it?.id === 'c_head_hogeon'));
+    C.send({ t: 'craft', npc: T.id, recipe: 'r_c_head_hogeon', n: 1 }); await sleep(200);
+    C.send({ t: 'craft', npc: T.id, recipe: 'r_c_head_hogeon', n: 1 }); await sleep(200);
+    check('침선장: 재료로 옷을 짓고, 같은 옷은 다시 짓지 않는다', C.inv.filter((it) => it?.id === 'c_head_hogeon').length === 1 && had - hides() === 12, `${had} → ${hides()}`);
+    C.send({ t: 'equip', slot: C.inv.findIndex((it) => it?.id === 'c_head_hogeon') }); await sleep(200);
+  });
   await step('저장: 단련, 옵션, 업적, 칭호가 남는다', async () => {
     const eq = JSON.stringify(C.eq.weapon);
     A.close(); C.close(); await sleep(400);
@@ -340,6 +380,7 @@ async function saved(A, C, B) {
     check('저장: 단련', JSON.stringify(wa.char.sk) === JSON.stringify({ r: { sw_spin: 3 }, t: { sw_spin: 2 }, p: { body: 1 } }), JSON.stringify(wa.char.sk));
     check('저장: 옵션과 고유 능력', JSON.stringify(wc.char.eq.weapon) === eq, JSON.stringify(wc.char.eq.weapon));
     check('저장: 업적과 칭호', wc.char.deeds.got.includes('legend') && wc.char.deeds.title === 'legend' && wc.char.deeds.cnt.event === 2 && wc.char.deeds.cnt.chest === 1, JSON.stringify(wc.char.deeds));
+    check('저장: 옷장과 고른 모습', wc.char.dress.sel.head === 'c_head_hogeon' && ['c_head_gat', 'c_head_hogeon', 'w_bow_1', C.eq.weapon.id].every((id) => wc.char.dress.own.includes(id)), JSON.stringify(wc.char.dress));
     a.close(); c.close();
   });
 }

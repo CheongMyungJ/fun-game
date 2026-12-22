@@ -132,7 +132,7 @@ async function runTests(srv) {
     await B.connect(T.b, C.b.id);
     const en = await A.waitFor((g) => g.t === 'enter' && g.e.some((e) => e.id === B.me.id), m, 3000, 'B 의 enter');
     const e = en.e.find((x) => x.id === B.me.id);
-    check('enter: 다른 플레이어 정보', e.k === 'p' && e.n === '상대봇' && e.c === 'archer' && e.lv === 1 && e.w === 1 && e.hp === e.mhp);
+    check('enter: 다른 플레이어 정보', e.k === 'p' && e.n === '상대봇' && e.c === 'archer' && e.lv === 1 && e.lk?.split('.')[0] === '1' && e.hp === e.mhp);
     await B.waitFor((g) => g.t === 'enter' && g.e.some((x) => x.id === A.me.id), 0, 3000, 'A 의 enter');
     m = A.mark();
     B.mv(B.me.x + 0.5, B.me.z + 0.3, 1.2, 1);

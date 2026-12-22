@@ -1,6 +1,6 @@
 // 업적과 칭호: 세기, 보상 받기, 칭호 달기
 import { DEEDS, DEED_BY_ID, PEAK_KEYS, titleOf } from '../../shared/deeds.js';
-import { recalc, weaponTier } from './player.js';
+import { recalc } from './player.js';
 import { giveItems } from './rewards.js';
 import { canAddAll } from './inventory.js';
 
@@ -49,7 +49,7 @@ function setTitle(world, p, id) {
   recalc(p);
   world.sendStats(p);
   world.send(p, { t: 'deed', s: 'title', id });
-  world.sendNear(p, { t: 'look', id: p.id, w: weaponTier(p), ti: id }, p);
+  world.sendNear(p, { t: 'look', id: p.id, ti: id }, p);
 }
 export function handleTitle(world, p, msg) {
   const id = msg.id === '' ? '' : typeof msg.id === 'string' && titleOf(msg.id) && p.deeds.got.includes(msg.id) ? msg.id : null;

@@ -1,6 +1,7 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
+import { collect } from '../../shared/looks.js';
 import { walkable } from '../../shared/world.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
 import { recalc } from './player.js';
@@ -121,6 +122,10 @@ function cheat(world, p, cmd, a) {
       world.sendHp(p);
       break;
     }
+    case 'dress':          // 옷장을 모두 채운다
+      for (const id of Object.keys(ITEMS)) collect(p.dress, id, p.classId);
+      world.send(p, { t: 'dress', dress: p.dress });
+      break;
     case 'gold':
       p.gold = Math.max(0, p.gold + (Math.floor(Number(a[0])) || 0));
       world.sendGold(p);
@@ -187,6 +192,6 @@ function cheat(world, p, cmd, a) {
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /rage, /floor n, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

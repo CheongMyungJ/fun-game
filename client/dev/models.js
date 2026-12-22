@@ -6,7 +6,8 @@
 //   anim=이름          캐릭터/몬스터에 반복 재생할 동작 (몬스터: windup|strike|hit, 또는 attack=번호 와 함께)
 //   dur=초            동작 길이(기본 0.7)      freeze=0..1  동작의 해당 지점에서 멈춤(스크린샷용)
 //   move=0..1         걷기/달리기 정도          t=초        freeze 없이 고정 시각까지 진행 후 멈춤
-//   tier=1..5         무기 단계                 dead=1  stealth=1  flash=1
+//   tier=1..6         무기 단계                 dead=1  stealth=1  flash=1
+//   dress=모습|모습…  겉모습(shared/looks.js: 무기.머리.얼굴.몸.등.발.장신구) 여럿이면 직업마다 하나씩 늘어놓는다. cls=직업,직업
 //   cam=거리,요(도),피치(도)   look=x,y,z      labels=0   shadows=0   night=1   turn=도(바라보는 쪽)   alert=1(싸움 자세)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -111,7 +112,7 @@ function row(section, list, spacingFn, make) {
     bounds.expandByPoint(new THREE.Vector3(m.x - total / 2 - m.sp / 2, 0, rowZ - depth / 2));
     bounds.expandByPoint(new THREE.Vector3(m.x - total / 2 + m.sp / 2, m.r.h || 2, rowZ + depth / 2));
   }
-  if (made.length) rowZ -= depth + 2;
+  if (made.length) rowZ -= Q.has('rowd') ? num('rowd', 3) : depth + 2;
 }
 
 async function build() {
@@ -121,8 +122,10 @@ async function build() {
   if (want('characters') || want('npcs')) {
     const C = await imp(() => import('../src/models/character.js'));
     if (C && want('characters')) {
-      row('characters', ['swordsman', 'archer', 'mage', 'assassin'], () => 2.4, (id) => {
-        const m = C.createCharacter({ classId: id, weaponTier: TIER, seed: num('seed', 0) });
+      const cls = Q.get('cls')?.split(',') || ['swordsman', 'archer', 'mage', 'assassin'], dress = Q.get('dress')?.split('|');
+      for (const list of dress ? cls.map((c) => dress.map((d) => c + '@' + d)) : [cls]) row('characters', list, () => num('sp', 2.4), (key) => {
+        const [id, look = null] = key.split('@');
+        const m = C.createCharacter({ classId: id, look, weaponTier: TIER, seed: num('seed', 0) });
         return { obj: m.group, model: m, h: m.height };
       });
     }
@@ -260,7 +263,7 @@ function playAll() {
 }
 
 // strip 모드: 한 모델을 여러 개 복제해 동작의 여러 시점을 한 장에 늘어놓는다
-//   strip=swordsman&anims=slashR,slashL&us=0.1,0.25,0.42,0.6,0.8   (몬스터 id 도 가능, anims 에 strike 를 쓰면 windup 뒤 strike)
+//   strip=swordsman&anims=slashR,slashL&us=0.1,0.25,0.42,0.6,0.8   (몬스터 id 도 가능, dress=모습 글, anims 에 strike 를 쓰면 windup 뒤 strike)
 async function buildStrip() {
   const id = Q.get('strip');
   const anims = (Q.get('anims') || ANIM || 'slashR').split(',');
@@ -276,7 +279,7 @@ async function buildStrip() {
     const [an, atk] = spec.split(':');
     row(spec, us.map((u) => spec + '@' + u), () => sp, (key) => {
       const u = Number(key.split('@')[1]);
-      const m = isMon ? M.createMonster(id) : C.NPC_LOOKS.includes(id) ? C.createCharacter({ npcLook: id }) : C.createCharacter({ classId: id, weaponTier: TIER });
+      const m = isMon ? M.createMonster(id) : C.NPC_LOOKS.includes(id) ? C.createCharacter({ npcLook: id }) : C.createCharacter(Q.get('dress') ? { classId: id, look: Q.get('dress') } : { classId: id, weaponTier: TIER });
       m.setMove(MOVE);
       if (Q.get('alert') === '1') m.alertT = 99;
       for (let t = 0; t < 0.4; t += step) m.update(step);

@@ -1,10 +1,12 @@
 // 엔티티 관리: 플레이어, 몬스터, 채집지, NPC. 보간·애니메이션·이름표.
 import * as THREE from 'three';
-import { createCharacter } from './models/character.js';
+import { createCharacter, sameBody, bodyReady } from './models/character.js';
+import { strHash } from './models/util.js';
 import { createMonster } from './models/monster.js';
 import { createNode } from './models/nature.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
+import { lookString, parseLook } from '@shared/looks.js';
 import { eliteGlow } from './combatfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES } from '@shared/world.js';
@@ -20,10 +22,8 @@ import { uiIcon } from './ui/icons.js';
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _camR = new THREE.Vector3();
 const _dir2 = [0, 0], _out = [0, 0];
-const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), trial: uiIcon('trial') };
+const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial') };
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
-
-function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
 // 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번
 const SPOTS = 72;
@@ -138,8 +138,8 @@ export class Entities {
     ent.isMe = true; ent.name = me.name; ent.classId = me.classId; ent.lv = me.lv;
     ent.x = ent.tx = me.x; ent.z = ent.tz = me.z; ent.r = ent.tr = me.r || 0;
     ent.hp = me.hp; ent.mhp = me.mhp;
-    const wt = weaponTier(state.eq?.weapon);
-    this._attach(ent, createCharacter({ classId: me.classId, weaponTier: wt, seed: strHash(me.name) }));
+    ent.look = ent.wantLook = lookString(state.eq, state.dress);
+    this._attach(ent, createCharacter({ classId: me.classId, look: ent.look, seed: strHash(me.name) }));
     ent.plate = this._plate('p-me', `<div class="pl-name">${esc(me.name)}</div>`);
     this.map.set(ent.id, ent);
     this.me = ent;
@@ -155,7 +155,10 @@ export class Entities {
     try {
       if (e.k === 'p') {
         ent.name = e.n; ent.classId = e.c; ent.lv = e.lv;
-        this._attach(ent, createCharacter({ classId: e.c, weaponTier: e.w || 1, seed: strHash(e.n) }));
+        // 처음 보는 차림은 만드는 데 시간이 걸린다. 기본 차림으로 먼저 세우고 한 틀에 하나씩 갈아입힌다
+        const seed = strHash(e.n), lk = e.lk || '', ready = bodyReady({ classId: e.c, look: lk, seed });
+        ent.wantLook = lk; ent.look = ready ? lk : lk.split('.')[0];
+        this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed }));
         ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       } else if (e.k === 'm') {
@@ -186,6 +189,51 @@ export class Entities {
     if (ent.st & ST_DEAD) { ent.dead = true; ent.model.setDead?.(true); }
     if (ent.st & ST_STEALTH) ent.model.setStealth?.(true);
     return ent;
+  }
+
+  // 겉모습 바꾸기. 무기만 다르면 무기만 갈고, 아니면 몸을 새로 만들어 서 있는 자리와 상태를 이어받는다
+  setLook(ent, lk, now = false) {
+    if (!ent || ent.kind !== 'p') return;
+    if (lk !== ent.wantLook) ent.glint = true;        // 갈아입는 것을 본 사람에게만 반짝인다
+    ent.wantLook = lk;
+    if (now || ent.isMe) this._wear(ent);
+  }
+  refreshMyLook() { if (this.me) this.setLook(this.me, lookString(state.eq, state.dress)); }
+
+  _wear(ent) {
+    const lk = ent.wantLook, seed = strHash(ent.name), old = ent.model;
+    if (lk === ent.look) return;
+    ent.look = lk;
+    if (sameBody(old, lk, seed)) { old.setWeapon(parseLook(lk).weapon || '1'); return; }
+    let model;
+    try { model = createCharacter({ classId: ent.classId, look: lk, seed }); } catch (e) { console.error('겉모습 바꾸기 실패', lk, e); return; }
+    if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; ent.tipPrev = null; }
+    const g = model.group, o = old.group;
+    model.inWorld = true;
+    g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.copy(o.scale); g.visible = o.visible;
+    model.takeOver(old);
+    this.scene.remove(o);
+    try { old.dispose(); } catch { /* 무시 */ }
+    ent.model = model; ent.group = g; ent.height = model.height || ent.height;
+    if (ent.dead) model.setDead(true, true);
+    if (ent.st & ST_STEALTH) model.setStealth(true);
+    ent.olOn = true;
+    this.scene.add(g);
+    if (ent.glint && Math.hypot(ent.x - this.me.x, ent.z - this.me.z) < 30) this.game.fx.glints(ent.x, ent.y + 0.9, ent.z, { color: '#ffe9b0', n: 7, rad: 0.5, life: 0.6, size: 0.3, rise: 1.8 });
+    ent.glint = false;
+  }
+
+  // 갈아입을 차례인 사람을 한 틀에 하나씩: 가까운 사람부터
+  _dressQueue() {
+    const me = this.me;
+    if (!me) return;
+    let best = null, bd = 1e9;
+    for (const ent of this.map.values()) {
+      if (ent.kind !== 'p' || ent.wantLook === ent.look || !ent.model) continue;
+      const d = Math.hypot(ent.x - me.x, ent.z - me.z);
+      if (d < bd) { bd = d; best = ent; }
+    }
+    if (best) this._wear(best);
   }
 
   leave(id) {
@@ -385,6 +433,7 @@ export class Entities {
     }
     const fx = this.game.fx;
     fx.density = this.game.world.quality === 'low' ? 0.55 : 1;
+    this._dressQueue();
     this.contact.begin(this.game.world.sun.castShadow);
     for (const ent of this.map.values()) {
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
@@ -605,11 +654,6 @@ export class Entities {
   }
 }
 
-export function weaponTier(inst) {
-  if (!inst) return 1;
-  const m = /_(\d)$/.exec(inst.id);
-  return m ? +m[1] : 1;
-}
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 export { esc };
 void CLASSES;

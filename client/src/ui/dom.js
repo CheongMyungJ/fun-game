@@ -3,8 +3,10 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { equipStats, sellValue } from '@shared/formulas.js';
 import { EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { CLASSES } from '@shared/classes.js';
+import { state } from '../state.js';
 import { UNIQUES, gearName, optionText, optionQuality } from '@shared/gear.js';
-import { itemIcon } from './icons.js';
+import { LOOK_SLOT_NAMES } from '@shared/looks.js';
+import { itemIcon, uiIcon } from './icons.js';
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -41,10 +43,11 @@ export function fmtTime(sec) {
 }
 
 // ------------------------------------------------------------ 아이템 표시
-export const TYPE_NAMES = { equip: '장비', consum: '소모품', mat: '재료', fish: '물고기', trade: '무역품', stone: '강화석' };
+export const TYPE_NAMES = { equip: '장비', consum: '소모품', mat: '재료', fish: '물고기', trade: '무역품', stone: '강화석', costume: '꾸미기' };
 
 export function rarityOf(inst) {
-  return ITEMS[inst.id]?.type === 'equip' ? RARITY[inst.r || 0] : null;
+  const def = ITEMS[inst.id];
+  return def?.type === 'equip' ? RARITY[inst.r || 0] : def?.type === 'costume' ? RARITY[def.r] : null;
 }
 export function itemColor(inst) {
   const r = rarityOf(inst);
@@ -64,17 +67,22 @@ export function optionLine(o, tier) {
 // 아이템 타일. inst: { id, n?, r?, e? } 또는 null(빈 칸)
 export function itemTile(inst, opts = {}) {
   const def = inst && ITEMS[inst.id];
-  const r = def && def.type === 'equip' ? inst.r || 0 : -1;
+  const r = !def ? -1 : def.type === 'equip' ? inst.r || 0 : def.type === 'costume' ? def.r : -1;
   const el = h(opts.onClick ? 'button' : 'div', {
-    class: 'itile' + (def ? '' : ' empty') + (r >= 0 ? ` r${r}` : '') + (opts.selected ? ' sel' : '') + (opts.dim ? ' dim' : '') + (opts.cls ? ' ' + opts.cls : ''),
+    class: 'itile' + (def ? '' : ' empty') + (def?.type === 'costume' ? ' cos' : '') + (r >= 0 ? ` r${r}` : '') + (opts.selected ? ' sel' : '') + (opts.dim ? ' dim' : '') + (opts.cls ? ' ' + opts.cls : ''),
     style: r >= 0 ? { '--rc': RARITY[r].color } : null,
     onclick: opts.onClick || null,
   });
-  if (!def) { if (opts.placeholder) el.appendChild(h('span', { class: 'ph' }, opts.placeholder)); return el; }
+  if (!def) {
+    if (opts.placeholder) el.appendChild(h('span', { class: 'ph' }, opts.placeholder));
+    if (opts.badge) el.appendChild(h('span', { class: 'bdg' }, opts.badge));
+    return el;
+  }
   el.appendChild(h('span', { class: 'ico', html: itemIcon(inst.id) }));
   const n = opts.count != null ? opts.count : inst.n;
   if (n != null && (n > 1 || opts.count != null)) el.appendChild(h('span', { class: 'cnt' }, n));
   if (inst.e) el.appendChild(h('span', { class: 'enh' }, '+' + inst.e));
+  if (opts.lock) el.appendChild(h('span', { class: 'lck', html: uiIcon('lock') }));
   if (opts.badge) el.appendChild(h('span', { class: 'bdg' }, opts.badge));
   return el;
 }
@@ -140,6 +148,7 @@ export function itemDetail(inst, opts = {}) {
       h('b', { style: { color: itemColor(inst) } }, itemLabel(inst)),
       h('small', null, def.type === 'equip'
         ? `${rar.name} · ${EQUIP_SLOT_NAMES[def.slot]}`
+        : def.type === 'costume' ? `꾸미기 · ${LOOK_SLOT_NAMES[def.slot]}`
         : TYPE_NAMES[def.type] || '물건', inst.n > 1 ? ` · ${inst.n}개` : ''))));
 
   if (def.type === 'equip') {
@@ -163,6 +172,9 @@ export function itemDetail(inst, opts = {}) {
     if (def.lv > 1) req.push(['필요 레벨 ' + def.lv, opts.me && opts.me.lv < def.lv]);
     if (def.cls) req.push([CLASSES[def.cls].name + ' 전용', opts.me && opts.me.classId !== def.cls]);
     if (req.length) box.appendChild(h('div', { class: 'id-req' }, req.map(([t, bad]) => h('span', { class: bad ? 'bad' : '' }, t))));
+  } else if (def.type === 'costume') {
+    box.appendChild(h('div', { class: 'id-cos' }, h('b', null, '겉모습만 바뀝니다'), h('span', null, '한 번 입으면 옷장에 남아 언제든 다시 고를 수 있습니다.')));
+    if (def.cls) box.appendChild(h('div', { class: 'id-req' }, h('span', { class: opts.me && opts.me.classId !== def.cls ? 'bad' : '' }, CLASSES[def.cls].name + ' 전용')));
   } else if (def.lv > 1) {
     box.appendChild(h('div', { class: 'id-req' }, h('span', { class: opts.me && opts.me.lv < def.lv ? 'bad' : '' }, '필요 레벨 ' + def.lv)));
   }
@@ -183,8 +195,9 @@ export function detailBox(key, detailEl, actions) {
 // 착용 불가 사유(없으면 null)
 export function equipBlock(inst, me) {
   const def = ITEMS[inst.id];
-  if (!def || def.type !== 'equip') return '착용할 수 없는 물건입니다.';
+  if (!def || (def.type !== 'equip' && def.type !== 'costume')) return '착용할 수 없는 물건입니다.';
   if (def.cls && def.cls !== me.classId) return `${CLASSES[def.cls].name}만 쓸 수 있습니다.`;
+  if (def.type === 'costume' && state.dress.own.includes(inst.id)) return '이미 옷장에 있는 옷입니다.';
   if ((def.lv || 1) > me.lv) return `레벨 ${def.lv}부터 착용할 수 있습니다.`;
   return null;
 }

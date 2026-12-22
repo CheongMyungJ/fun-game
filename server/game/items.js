@@ -1,7 +1,10 @@
-// 가방/장비 조작: 사용, 착용, 해제, 버리기, 칸 이동
+// 가방/장비 조작: 사용, 착용, 해제, 버리기, 칸 이동, 옷장(겉모습 고르기)
 import { ITEMS } from '../../shared/items.js';
 import { INV_SIZE, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
-import { recalc, addBuff, weaponTier } from './player.js';
+import { LOOK_SLOTS, canSelect, collect, dressable } from '../../shared/looks.js';
+import { josa } from '../../shared/josa.js';
+import { recalc, addBuff, refreshLook } from './player.js';
+import { countDeed } from './deeds.js';
 import { removeFromSlot } from './inventory.js';
 import { isInt } from './util.js';
 
@@ -34,13 +37,41 @@ function afterEquipChange(world, p, slot) {
   world.sendEq(p);
   world.sendStats(p);
   world.sendHp(p);
-  if (slot === 'weapon') world.sendNear(p, { t: 'look', id: p.id, w: weaponTier(p) }, p);
+  // 새로 찬 장비의 모습은 옷장에 남아, 더 좋은 장비로 바꾼 뒤에도 고를 수 있다
+  if (p.eq[slot] && collect(p.dress, p.eq[slot].id, p.classId)) sendDress(world, p);
+  refreshLook(world, p);
+}
+
+const sendDress = (world, p) => world.send(p, { t: 'dress', dress: p.dress });
+export const costumeCount = (dress) => dress.own.filter((id) => ITEMS[id].type === 'costume').length;
+
+// 꾸미기 장비 입기: 가방에서 옷장으로 옮기고 바로 걸친다
+function wearCostume(world, p, slot, def) {
+  if (!dressable(def.id, p.classId)) return world.sys(p, '다른 직업의 꾸미기 장비입니다.', 'warn');
+  if (!collect(p.dress, def.id, p.classId)) return world.sys(p, `${josa(def.name, '은')} 이미 옷장에 있습니다.`, 'warn');
+  removeFromSlot(p.inv, slot, 1);
+  p.dress.sel[def.slot] = def.id;
+  world.sendInv(p);
+  sendDress(world, p);
+  refreshLook(world, p);
+  countDeed(world, p, 'dress', costumeCount(p.dress));
+  world.savePlayer(p);
+}
+
+// 부위마다 보여 줄 모습 고르기. id: '' 찬 장비 그대로 | '-' 기본 차림 | 'x' 벗기 | 옷장에 있는 물건
+export function handleDress(world, p, msg) {
+  if (!LOOK_SLOTS.includes(msg.slot) || typeof msg.id !== 'string' || !canSelect(p.dress, msg.slot, msg.id)) return;
+  if ((p.dress.sel[msg.slot] || '') === msg.id) return;
+  if (msg.id) p.dress.sel[msg.slot] = msg.id; else delete p.dress.sel[msg.slot];
+  sendDress(world, p);
+  refreshLook(world, p);
 }
 
 export function handleEquip(world, p, msg) {
   if (!isInt(msg.slot, 0, INV_SIZE - 1) || p.dead) return;
   const it = p.inv[msg.slot];
   const def = it && ITEMS[it.id];
+  if (def?.type === 'costume') return wearCostume(world, p, msg.slot, def);
   if (!def || def.type !== 'equip') return;
   if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 착용할 수 있습니다.`, 'warn');
   if (def.cls && def.cls !== p.classId) return world.sys(p, '다른 직업의 무기입니다.', 'warn');
