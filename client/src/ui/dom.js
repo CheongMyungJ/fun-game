@@ -131,7 +131,7 @@ export function confirmDialog(opts) {
         opts.qty && opts.qty.max > 1 ? h('div', { class: 'dlg-qty' }, h('span', null, opts.qty.label || '수량'), qtyStepper(n, 1, opts.qty.max, (v) => { n = v; })) : null,
         h('div', { class: 'dlg-btns' },
           h('button', { class: 'btn', onclick: () => done(false) }, opts.cancel || '취소'),
-          h('button', { class: 'btn ' + (opts.danger ? 'primary' : 'gold'), onclick: () => done(opts.qty ? n : true) }, opts.ok || '확인'))));
+          h('button', { class: 'btn ' + (opts.danger ? 'danger' : 'primary'), onclick: () => done(opts.qty ? n : true) }, opts.ok || '확인'))));
     const host = document.getElementById('panels');
     (host && !host.classList.contains('hidden') ? host : document.body).appendChild(wrap);
   });

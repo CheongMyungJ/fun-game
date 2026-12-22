@@ -5,7 +5,7 @@ import { CLASSES, SKILLS } from '../shared/classes.js';
 import { SPAWN_POINT, NPC_BY_ID, generateNodes, fishingSpotAt, walkable, TOWN_BY_ID, SPAWNS } from '../shared/world.js';
 import { ITEMS, RECIPE_BY_ID } from '../shared/items.js';
 import { MONSTERS } from '../shared/monsters.js';
-import { CHAR_SLOTS, DEATH, DODGE, INV_SIZE } from '../shared/constants.js';
+import { CHAR_SLOTS, DEATH, DODGE, INV_SIZE, SPIRIT } from '../shared/constants.js';
 
 const SOAK = process.argv.includes('soak');
 
@@ -95,6 +95,7 @@ async function runTests(srv) {
     check('캐릭터 삭제', r.data.ok === true);
     r = await api('GET', '/api/characters', undefined, T.a);
     check('목록 조회', r.data.ok === true && r.data.characters.length === CHAR_SLOTS - 1 && r.data.characters[0].name === '검객봇');
+    check('목록에는 겉모습만 담기고 저장 자료는 새지 않는다', r.data.characters.every((c) => typeof c.look === 'string' && c.look.includes('.') && !('data' in c)));
     C.a = made[0];
     r = await api('POST', '/api/characters', { name: '상대봇', classId: 'archer' }, T.b);
     C.b = r.data.character;
@@ -191,7 +192,9 @@ async function runTests(srv) {
     check('hit: 피해/치명/남은 체력/동작', hits.length >= 2 && hits.every((h) => h.d > 0 && (h.c === 0 || h.c === 1) && typeof h.hp === 'number' && /^b\d$/.test(h.k)), JSON.stringify(hits[0]));
     check('hit: 체력이 단조 감소', hits.every((h, i) => i === 0 || h.hp < hits[i - 1].hp));
     const loot = await A.waitFor((g) => g.t === 'loot' && g.xp > 0, m, 2000, 'loot');
-    check('loot: 경험치/돈', loot.xp === MONSTERS.imp.xp && loot.gold >= 1 && Array.isArray(loot.items));
+    // 싸우다 등 뒤를 때리거나 공격을 끊으면 신명이 쌓여 경험치가 그만큼 더 붙는다
+    const xps = Array.from({ length: SPIRIT.max + 1 }, (_, n) => Math.round(MONSTERS.imp.xp * (1 + SPIRIT.xp * n)));
+    check('loot: 경험치/돈', xps.includes(loot.xp) && loot.gold >= 1 && Array.isArray(loot.items), JSON.stringify([loot, xps]));
     await sleep(150);
     check('경험치 증가', A.me.lv > lv0 || A.me.xp > xp0);
     check('퀘스트 처치 진행', A.q.active.m1?.[0] >= 1, JSON.stringify(A.q.active));

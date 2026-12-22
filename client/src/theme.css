@@ -1,28 +1,39 @@
-/* 호랑이언덕 UI 공통 테마: 먹(검정) · 한지(미색) · 단청(붉은색/청록/금색) */
+/* 호랑이언덕 UI 공통 테마: 먹빛 바탕 · 흰 글씨 · 강조는 치자색 하나.
+   면은 테두리 대신 밝기 차이로 나누고, 붉은색·비취색·쪽빛은 뜻이 있을 때만 쓴다. */
+@font-face { font-family: "Tiger Hill Sans"; src: url("./fonts/tigerhill-sans-ext.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+AC00-D7A3; }
+@font-face { font-family: "Tiger Hill Sans"; src: url("./fonts/tigerhill-sans-core.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Gowun Batang"; src: url("./fonts/gowun-batang.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 :root {
-  --ink: #17130f;            /* 먹색 배경 */
-  --ink-2: #241d17;
-  --ink-3: #33291f;
-  --paper: #efe6d2;          /* 한지 */
-  --paper-2: #dccfb4;
-  --paper-dim: #a99b82;
-  --red: #c8402f;            /* 단청 붉은색 */
-  --red-2: #8f2a20;
-  --teal: #2f8f83;           /* 단청 청록 */
-  --gold: #e2b458;           /* 금색 강조 */
-  --gold-2: #a97f2e;
-  --hp: #d94a3d;
-  --mp: #3f8fd9;
-  --sta: #e0c24a;
-  --xp: #7bc46a;
-  --good: #7bd36f;
-  --warn: #ff8a5c;
-  --line: rgba(226, 180, 88, 0.35);
-  --panel-bg: rgba(23, 19, 15, 0.92);
-  --hud-bg: rgba(23, 19, 15, 0.6);
+  --ink: #0d1218;            /* 바탕 */
+  --ink-2: #161d27;          /* 떠 있는 면 */
+  --ink-3: #212b38;
+  --paper: #f4f6f9;          /* 글씨 */
+  --paper-2: #c6ced9;
+  --paper-dim: #8f9aaa;
+  --accent: #ffb74a;         /* 치자색: 고른 것, 으뜸 단추 */
+  --on-accent: #231704;
+  --gold: #ffc873;           /* 강조 글씨 */
+  --red: #f0594c;
+  --red-2: #b8392e;
+  --teal: #35b7a2;
+  --hp: #f2594d;
+  --mp: #45a2f7;
+  --sta: #ffd36b;
+  --xp: #74d08a;
+  --good: #74dd9c;
+  --warn: #ff8d74;
+  --fill: rgba(255, 255, 255, 0.045);   /* 목록 한 칸 */
+  --fill-2: rgba(255, 255, 255, 0.08);  /* 누를 수 있는 것 */
+  --fill-3: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --sel: rgba(255, 183, 74, 0.13);      /* 고른 칸 */
+  --sel-line: rgba(255, 183, 74, 0.75);
+  --panel-bg: #10161eF5;
+  --hud-bg: rgba(12, 17, 24, 0.5);
   --radius: 10px;
-  --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  --font-title: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+  --font: "Tiger Hill Sans", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-title: "Gowun Batang", "Tiger Hill Sans", "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -30,27 +41,28 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
-  margin: 0; height: 100%; overflow: hidden; background: #0b0907; color: var(--paper);
-  font-family: var(--font); font-size: 14px; line-height: 1.4;
+  margin: 0; height: 100%; overflow: hidden; background: #0a0e13; color: var(--paper);
+  font-family: var(--font); font-size: 14px; line-height: 1.4; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   touch-action: none; overscroll-behavior: none;
 }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
-input { font: inherit; }
+button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+input { font: inherit; letter-spacing: inherit; }
 .hidden { display: none !important; }
 
-/* 공통 버튼 */
+/* 공통 버튼: 보통은 옅은 면, 으뜸 단추만 치자색 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 40px; padding: 8px 16px; border-radius: 8px;
-  background: linear-gradient(#3a2f24, #2a2119); border: 1px solid var(--line); color: var(--paper);
-  font-weight: 600; letter-spacing: 0.02em;
+  min-height: 40px; padding: 8px 16px; border-radius: 9px;
+  background: var(--fill-3); border: 0; color: var(--paper); font-weight: 600;
 }
-.btn:active { transform: translateY(1px); filter: brightness(1.2); }
-.btn.primary { background: linear-gradient(#d24a38, #9b2c21); border-color: #f0a08f55; color: #fff; }
-.btn.gold { background: linear-gradient(#e6bd66, #b08431); border-color: #fff3; color: #2a1c08; }
-.btn.small { min-height: 32px; padding: 4px 10px; font-size: 13px; }
-.btn:disabled, .btn.disabled { opacity: 0.45; pointer-events: none; }
+.btn:active { transform: scale(0.97); filter: brightness(1.18); }
+.btn.primary, .btn.gold { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.btn.danger { background: var(--red); color: #fff; font-weight: 700; }
+.btn.small { min-height: 32px; padding: 4px 12px; border-radius: 8px; font-size: 13px; }
+.btn:disabled, .btn.disabled { opacity: 0.38; pointer-events: none; }
+.btn.primary:disabled, .btn.gold:disabled { background: var(--fill-3); color: var(--paper-2); opacity: 0.6; }
 
 /* 표식(marks.js): 글자 자리에 들어가는 그림. 글자 크기와 글자색을 따른다 */
 .sym { display: block; width: 1.3em; height: 1.3em; flex: none; overflow: visible; }

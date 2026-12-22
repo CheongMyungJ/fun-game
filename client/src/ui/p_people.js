@@ -9,6 +9,7 @@ import { REPORT_KINDS } from '@shared/protocol.js';
 import { dailyQuests, dailyBonus, dailyLabel, msToNextDay, ATTENDANCE } from '@shared/daily.js';
 import { h, bar, coin, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
+import { playerPic } from './portrait.js';
 import { mark } from './marks.js';
 import { trialBoard } from './p_trial.js';
 import { friendsView } from './p_friends.js';
@@ -71,7 +72,7 @@ export function peoplePanel(ctx, first) {
   }
 
   return {
-    title: '사람들', seal: 'party',
+    title: '사람들',
     head: () => tabs([['friend', '친구', state.friends.reqs.length || null], ['party', '파티', state.party ? state.party.m.length : null], ['guild', '문파', guildWaiting() || null], ['rank', '순위'], ['block', '차단', state.blocks.length || null]], tab, (k) => { tab = k; fresh(); ctx.refresh(); }),
     render: () => ({ friend: friend.render, party: renderParty, guild: guild.render, rank: renderRank, block: renderBlocks })[tab](),
     onEvent: (ev, m) => { if (ev === 'guild') guild.onEvent(m); },
@@ -88,13 +89,14 @@ export function playerPanel(ctx, target) {
   let reporting = false;
   const memo = h('input', { type: 'text', class: 'txt', maxlength: 100, placeholder: '무슨 일이 있었나요? (선택)' });   // 다시 그려도 쓰던 글이 남게 한 번만 만든다
   return {
-    title: '만난 사람', seal: 'person', small: true,
+    title: '만난 사람', small: true,
     render() {
       const blocked = state.blocks.includes(target.name);
       const inParty = state.party?.m.some((x) => x.n === target.name);
       const full = state.party && state.party.m.length >= PARTY.max;
       const isFriend = state.friends.list.some((x) => x.n === target.name);
-      const head = h('div', { class: 'ch-id' }, badge(target.classId),
+      const face = cls && target.look != null ? h('div', { class: 'ch-face', style: { '--cc': cls.color } }, playerPic(target.classId, target.look, target.name)) : badge(target.classId);
+      const head = h('div', { class: 'ch-id' }, face,
         h('div', { class: 'ch-idtext' }, h('b', null, target.name), cls ? h('small', null, `Lv.${target.lv} ${cls.name}`) : null));
       if (reporting) {
         return h('div', { class: 'ply' }, head,

@@ -313,7 +313,7 @@ export class Game {
         else this.nav.toNpc(ent.npc.id);
       } else if (ent.kind === 'p') {
         this.input.reset();
-        openPanel('player', { id: ent.id, name: ent.name, classId: ent.classId, lv: ent.lv });
+        openPanel('player', { id: ent.id, name: ent.name, classId: ent.classId, lv: ent.lv, look: ent.wantLook || ent.look });
       }
     };
     this.fx.findHit = (x, z, rad, hostile, skip) => (hostile && this.arts.zones.size && this.arts.blocks(x, z) ? { ward: true } : this.ents.findHit(x, z, rad, hostile, skip));

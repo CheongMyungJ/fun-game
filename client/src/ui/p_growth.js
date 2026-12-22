@@ -98,7 +98,7 @@ export function skillsPanel(ctx) {
   }
 
   return {
-    title: '무공', seal: 'swords',
+    title: '무공',
     head() {
       const left = pointsLeft(state.me.lv, state.sk), spent = pointsSpent(state.sk), cost = resetCost(state.me.lv);
       return [
@@ -166,7 +166,7 @@ export function deedsPanel(ctx) {
       }));
   }
   return {
-    title: '업적', seal: 'medal',
+    title: '업적',
     head: () => [
       tabs([...DEED_GROUPS.map((g) => [g, g, DEEDS.filter((d) => d.group === g && deedReady(d)).length || null]), ['title', '칭호']], tab, (k) => { tab = k; ctx.refresh(); }),
       h('span', { class: 'pn-count' }, `${state.deeds.got.length} / ${DEEDS.length}`),

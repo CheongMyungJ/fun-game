@@ -7,6 +7,7 @@ import { MONSTERS } from '../../shared/monsters.js';
 import { DEEDS } from '../../shared/deeds.js';
 import { NPCS } from '../../shared/world.js';
 import { CLASSES } from '../../shared/classes.js';
+import { savedLook } from '../../server/game/player.js';
 import { LOOK_SLOTS, newDress, collect, canSelect, sanitizeDress, lookString, parseLook } from '../../shared/looks.js';
 import { GEAR_ICON, COSTUME_ICON } from '../../client/src/ui/gearicons.js';
 
@@ -111,4 +112,10 @@ test('몸 모델: 어떤 장비와 꾸미기를 걸쳐도 온전하고, 부위�
       m.dispose();
     }
   }
+});
+
+test('캐릭터 고르기: 저장된 자료에서 겉모습을 읽고, 망가진 자료는 기본 차림으로 본다', () => {
+  const eq = { weapon: { id: 'w_sword_3', r: 0, e: 0 } }, dress = { sel: { head: 'c_head_gat' }, own: ['c_head_gat'] };
+  assert.equal(savedLook(JSON.stringify({ eq, dress }), 'swordsman'), '3.gat.....');
+  for (const bad of ['', '{', 'null', '[]', '{"eq":7,"dress":"x"}']) assert.match(savedLook(bad, 'mage'), /^\.*$/);
 });

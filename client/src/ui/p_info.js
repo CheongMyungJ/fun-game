@@ -61,7 +61,7 @@ export function riddlePanel(ctx, m) {
   let sent = false;
   const pick = (i) => { if (sent) return; sent = true; net.send({ t: 'riddle', i }); ctx.close(); };
   return {
-    title: '장승의 수수께끼', seal: 'totem', small: true, cls: 'pn-riddle',
+    title: '장승의 수수께끼', small: true, cls: 'pn-riddle',
     render: () => h('div', { class: 'rd' }, h('p', { class: 'rd-q' }, m.q), h('div', { class: 'rd-a' }, m.a.map((t, i) => h('button', { class: 'btn', onclick: () => pick(i) }, t))),
       h('p', { class: 'muted small' }, '틀리면 장승이 성을 냅니다.')),
   };
@@ -72,7 +72,7 @@ export function questsPanel(ctx) {
   let tab = dailyReady() && !Object.keys(state.quests.active || {}).some((id) => questComplete(QUEST_BY_ID[id])) ? 'daily' : 'active';
   let sel = null;
   return {
-    title: '임무', seal: 'scroll',
+    title: '임무',
     head() {
       const qs = state.quests;
       const nAct = Object.keys(qs.active || {}).length;
@@ -164,7 +164,7 @@ function lifeHint(key, lv) {
 
 export function lifePanel() {
   return {
-    title: '생활', seal: 'sprout',
+    title: '생활',
     render() {
       return h('div', { class: 'life scroll', 'data-scroll': 'life' }, LIFE_SKILLS.map((key) => {
         const st = state.life?.[key] || { lv: 1, xp: 0 };

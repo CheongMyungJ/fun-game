@@ -2,37 +2,32 @@
 // 작은 전용 렌더러 하나로 직업별 모델을 번갈아 그려 각 카드의 2D 캔버스에 복사한다.
 import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
-import { env } from '../models/util.js';
+import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
+import { Studio, makeRenderer } from './studio.js';
 
-let renderer = null, scene = null, camera = null;
-const models = {};            // classId → model
-let targets = [];             // { el, canvas, ctx, classId }
+let renderer = null, studio = null;
+const models = {};            // 직업|모습|이름 → model
+let targets = [];             // { el, canvas, ctx, key }
 let observer = null, raf = 0, last = 0, scanT = 0, spin = 0, failed = false;
 
 function ensure() {
   if (renderer || failed) return !failed;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  } catch { failed = true; return false; }
+  try { renderer = makeRenderer(); } catch { failed = true; return false; }
   renderer.setPixelRatio(1);
-  renderer.setClearColor(0x000000, 0);
-  scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xe4ecff, 0xa69a92, 1.55));
-  const key = new THREE.DirectionalLight(0xfff3e0, 1.9);
-  key.position.set(2.5, 4, 3.5);
-  scene.add(key);
-  camera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
+  studio = new Studio(26);
   return true;
 }
 
-function modelFor(classId) {
-  if (models[classId]) return models[classId];
+// 만들어 둔 캐릭터는 실제로 입은 차림 그대로, 새로 만들 때는 직업의 본보기 차림으로 보여 준다
+function modelFor(t) {
+  if (models[t.key]) return models[t.key];
+  const { classId, look, name } = t;
   let m = null;
-  try { m = createCharacter({ classId, weaponTier: 3, seed: 7 }); } catch (e) { console.error('미리보기 모델 실패', classId, e); return null; }
+  try { m = createCharacter(look != null ? { classId, look, seed: strHash(name) } : { classId, weaponTier: 3, seed: 7 }); } catch (e) { console.error('미리보기 모델 실패', t.key, e); return null; }
   m.group.visible = false;
-  scene.add(m.group);
-  models[classId] = m;
+  studio.scene.add(m.group);
+  models[t.key] = m;
   return m;
 }
 
@@ -46,7 +41,8 @@ function scan() {
     const canvas = document.createElement('canvas');
     el.appendChild(canvas);
     el.classList.add('has3d');
-    targets.push({ el, canvas, ctx: canvas.getContext('2d'), classId: el.dataset.class });
+    const { class: classId, look, name = '' } = el.dataset;
+    targets.push({ el, canvas, ctx: canvas.getContext('2d'), classId, look, name, key: [classId, look ?? '*', name].join('|') });
   }
   if (targets.length && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
 }
@@ -62,29 +58,17 @@ function frame(now) {
   for (const t of targets) {
     const w = Math.round(t.el.clientWidth * dpr), h = Math.round(t.el.clientHeight * dpr);
     if (w < 8 || h < 8) continue;
-    const m = modelFor(t.classId);
+    const m = modelFor(t);
     if (!m) continue;
     if (t.canvas.width !== w || t.canvas.height !== h) { t.canvas.width = w; t.canvas.height = h; }
     const size = renderer.getSize(_size);
     if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
-    for (const id in models) models[id].group.visible = id === t.classId;
+    for (const k in models) models[k].group.visible = k === t.key;
     m.group.rotation.y = (t.classId === 'mage' ? -0.4 : 0.45) + Math.sin(spin) * 0.5;   // 도사는 지팡이가 얼굴을 가리지 않는 쪽으로
-    // 카드가 납작하면 상반신을, 길쭉하면 전신을 잡는다
-    const aspect = w / h;
-    camera.aspect = aspect;
-    const full = aspect < 1.15;
-    const H = m.height || 1.8;
-    const lookY = full ? H * 0.52 : H * 0.74;
-    const span = full ? H * 1.22 : H * 0.72;
-    const dist = span / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    camera.position.set(0, lookY + 0.15, dist);
-    camera.lookAt(0, lookY, 0);
-    camera.updateProjectionMatrix();
-    // 등불 빛·구름 그림자는 게임 세계의 것이므로 여기서는 잠깐 끈다
-    const lampK = env.uLampK.value, cloudK = env.uCloud.value.z;
-    env.uLampK.value = 0; env.uCloud.value.z = 0;
-    renderer.render(scene, camera);
-    env.uLampK.value = lampK; env.uCloud.value.z = cloudK;
+    // 카드가 납작하면 상반신을, 길쭉하면 전신을 잡는다. 전신은 이름이 적히는 아래쪽을 비워 둔다
+    const aspect = w / h, full = aspect < 1.15, H = m.stature;
+    studio.aim(full ? H * 0.45 : H * 0.76, Math.max(H * (full ? 1.36 : 0.72), full ? (H * 0.62) / aspect : 0), aspect, 0.15);
+    studio.render(renderer);
     t.ctx.clearRect(0, 0, w, h);
     t.ctx.drawImage(renderer.domElement, 0, 0, w, h);
   }
@@ -105,6 +89,6 @@ export function stopClassPreviews() {
   clearTimeout(scanT); scanT = 0;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
   targets = [];
-  for (const id in models) { scene.remove(models[id].group); models[id].dispose?.(); delete models[id]; }
-  if (renderer) { renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; scene = null; camera = null; }
+  for (const k in models) { studio.scene.remove(models[k].group); models[k].dispose(); delete models[k]; }
+  if (renderer) { renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; studio = null; }
 }

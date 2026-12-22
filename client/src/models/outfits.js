@@ -3,7 +3,7 @@
 //   장비 1단계의 옷은 직업의 기본 차림 그대로고, 2단계부터 갑옷·투구·신이 저마다 다른 모양이 된다.
 import * as THREE from 'three';
 import { Builder, shade, mix, slider, TAU } from './util.js';
-import { headPt, hairCap, D2R } from './body.js';
+import { headPt, hairCap, D2R } from './head.js';
 
 const PI = Math.PI;
 const SIDES = [['L', 1], ['R', -1]];
@@ -130,7 +130,7 @@ const PLATE_T = {
   5: { p: TIGER, p2: '#e28a28', e: '#8a4a18', rim: IVORY, trim: IVORY, sash: '#2a1a12', br: '#c87a28' },
   6: { p: '#2fa8a6', p2: '#258f96', e: '#f3d068', rim: '#ffd76a', trim: '#ffd76a', sash: '#e8483a', br: '#2a8a94' },
 };
-const GAP = (a) => a > 62 * D2R && a < 92 * D2R;          // 앞자락 여밈
+const GAP = (a) => a > 63 * D2R && a < 98 * D2R;          // 앞자락 여밈
 function armour(t, w) {
   const T = PLATE_T[t], heavy = w === 'heavy', robe = w === 'robe', light = w === 'light';
   return (B, ctx) => {

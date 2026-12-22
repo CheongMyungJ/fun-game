@@ -59,7 +59,7 @@ export function mapPanel(ctx) {
   const goBtn = (x, z, label) => h('span', { class: 'btn small gold map-go', role: 'button', onclick: (e) => { e.stopPropagation(); ctx.game?.nav?.toPoint(x, z, label); } }, '이동');
 
   return {
-    title: '지도', seal: 'map', tickMs: 200,
+    title: '지도', tickMs: 200,
     tick: updateArrow,
     render() {
       if (!painted) { canvas.getContext('2d').drawImage(getMapCanvas(), 0, 0, 512, 512); painted = true; }
@@ -144,7 +144,7 @@ export function settingsPanel(ctx) {
     ctx.close(); ctx.game?.logout?.();
   };
   return {
-    title: '설정', seal: 'gear',
+    title: '설정',
     destroy() {
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('webkitfullscreenchange', onFs);

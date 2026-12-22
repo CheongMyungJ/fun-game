@@ -5,7 +5,7 @@ import { USER_RE, NAME_RE } from '../shared/protocol.js';
 import { CLASS_IDS } from '../shared/classes.js';
 import { CHAR_SLOTS } from '../shared/constants.js';
 import { nameProblem } from './filter.js';
-import { newCharacterData } from './game/player.js';
+import { newCharacterData, savedLook } from './game/player.js';
 import { trialRanking } from './game/trial.js';
 import { togetherForget } from './game/together.js';
 import { hashPassword, checkPassword, newRecoveryCode, checkRecovery, passwordProblem } from './accounts.js';
@@ -206,7 +206,7 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
     // ------------------------------------------------------ 캐릭터
     'GET /api/characters': async ({ req }) => {
       const acc = await needAccount(req);
-      return { characters: await db.listCharacters(acc.id) };
+      return { characters: (await db.listCharacters(acc.id)).map(({ data, ...c }) => ({ ...c, look: savedLook(data, c.classId) })) };
     },
     'POST /api/characters': async ({ req }) => {
       const acc = await needAccount(req);

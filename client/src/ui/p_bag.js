@@ -8,15 +8,14 @@ import { INV_SIZE, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/cons
 import { xpToNext, equipStats } from '@shared/formulas.js';
 import { OPTIONS } from '@shared/gear.js';
 import { titleOf } from '@shared/deeds.js';
-import { dressable } from '@shared/looks.js';
+import { dressable, lookString } from '@shared/looks.js';
 import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox, tabs } from './dom.js';
-import { mark } from './marks.js';
-import { dressTab } from './p_dress.js';
+import { dressTab, newDressView } from './p_dress.js';
 
 export function inventoryPanel(ctx) {
   let sel = -1;
   return {
-    title: '가방', seal: 'bag', tickMs: 500,
+    title: '가방', tickMs: 500,
     tick() { if ((state.cds?.potion || 0) > serverNow() - 600) ctx.refresh(); },
     head() {
       const used = state.inv.filter(Boolean).length;
@@ -79,13 +78,13 @@ export function buffText(b) {
 // arg: { tab: 'dress', slot, id } 옷장을 바로 열어 그 옷을 입어 본다
 export function characterPanel(ctx, arg) {
   let sel = null;   // 선택한 장비 슬롯
-  let tab = arg?.tab || 'stat', dress = null;
-  const leaveDress = () => { dress?.destroy(); dress = null; };
+  let tab = arg?.tab || 'stat', dress = null, view = null;
+  const leave = () => { dress?.destroy(); view?.destroy(); dress = view = null; };
   return {
-    title: '캐릭터', seal: 'person', tickMs: 1000,
+    title: '캐릭터', tickMs: 1000,
     tick() { if (tab === 'stat' && (state.buffs || []).length) ctx.refresh(); },
-    head() { return tabs([['stat', '장비·능력치'], ['dress', '옷장']], tab, (k) => { if (k !== tab) { tab = k; if (k !== 'dress') leaveDress(); ctx.refresh(); } }); },
-    destroy: leaveDress,
+    head() { return tabs([['stat', '장비·능력치'], ['dress', '옷장']], tab, (k) => { if (k !== tab) { tab = k; leave(); ctx.refresh(); } }); },
+    destroy: leave,
     render() {
       if (tab === 'dress') { dress ||= dressTab(ctx, arg); return dress.render(); }
       const me = state.me;
@@ -96,7 +95,6 @@ export function characterPanel(ctx, arg) {
       const need = xpToNext(me.lv);
       const maxed = me.lv >= MAX_LEVEL;
       const idCard = h('div', { class: 'ch-id' },
-        h('div', { class: 'ch-badge', style: { '--cc': cls.color }, html: mark('c_' + me.classId) }),
         h('div', { class: 'ch-idtext' },
           h('b', null, titleOf(state.deeds.title) ? h('small', { class: 'ttl' }, `「${titleOf(state.deeds.title).name}」 `) : null, me.name),
           h('small', null, `${cls.name} · ${cls.role}`),
@@ -107,7 +105,7 @@ export function characterPanel(ctx, arg) {
         const it = eq[s];
         const st = it ? equipStats(it) : null;
         const sum = st ? [st.atk && `공 +${st.atk}`, st.def && `방 +${st.def}`, st.hp && `체 +${st.hp}`, st.crit && `치 +${pct(st.crit)}`].filter(Boolean).join(' ') : '';
-        return h('button', { class: 'ch-slot' + (sel === s ? ' sel' : '') + (it ? '' : ' none'), onclick: it ? () => { sel = s; ctx.refresh(); } : null },
+        return h('button', { class: 'ch-slot' + (sel === s ? ' sel' : '') + (it ? '' : ' none'), onclick: it ? () => { sel = sel === s ? null : s; ctx.refresh(); } : null },
           itemTile(it, { mark: 's_' + s }),
           h('span', { class: 'ch-slot-txt' },
             h('small', null, EQUIP_SLOT_NAMES[s], sum ? h('i', null, sum) : null),
@@ -138,11 +136,13 @@ export function characterPanel(ctx, arg) {
       const eslot = sel;
       const right = it
         ? detailBox('chd', itemDetail(it, { me }), [h('button', { class: 'btn', onclick: () => net.send({ t: 'unequip', eslot }) }, '해제')])
-        : h('div', { class: 'scroll', 'data-scroll': 'chb' }, buffBox);
+        : h('div', { class: 'scroll', 'data-scroll': 'chb' }, h('h4', null, '능력치'), stats, extras, buffBox);
+      view ||= newDressView();
+      view.show(lookString(eq, state.dress));
 
       return h('div', { class: 'chr' },
         h('div', { class: 'chr-left scroll', 'data-scroll': 'chl' }, idCard, slots),
-        h('div', { class: 'chr-mid scroll', 'data-scroll': 'chm' }, h('h4', null, '능력치'), stats, extras, it ? buffBox : null),
+        h('div', { class: 'chr-mid' }, view.el),
         h('div', { class: 'chr-right' }, right));
     },
   };

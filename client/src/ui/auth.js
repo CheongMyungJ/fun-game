@@ -25,7 +25,7 @@ const SCENE = `
 <svg class="auth-scene" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs>
     <linearGradient id="au-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0d1524"/><stop offset="0.45" stop-color="#2a2f4a"/><stop offset="0.8" stop-color="#8a4f3e"/><stop offset="1" stop-color="#d98a4e"/>
+      <stop offset="0" stop-color="#0d1524"/><stop offset="0.45" stop-color="#23385a"/><stop offset="0.8" stop-color="#5d7391"/><stop offset="1" stop-color="#d9b48a"/>
     </linearGradient>
     <radialGradient id="au-moon" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0" stop-color="#fff6dc"/><stop offset="0.7" stop-color="#ffe9b0"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
@@ -34,16 +34,16 @@ const SCENE = `
   <rect width="1200" height="600" fill="url(#au-sky)"/>
   <circle cx="330" cy="170" r="150" fill="url(#au-moon)" opacity="0.35"/>
   <circle cx="330" cy="170" r="72" fill="#fff3cf"/>
-  <path d="M0 420 C120 360 200 330 300 350 C380 300 470 250 560 300 C640 250 720 270 800 330 C900 290 1010 300 1200 380 L1200 600 L0 600Z" fill="#4a3b52" opacity="0.85"/>
-  <path d="M0 470 C100 430 190 400 280 420 C340 330 420 250 470 232 C500 222 520 240 548 262 C620 330 700 400 800 410 C920 400 1040 430 1200 440 L1200 600 L0 600Z" fill="#2c2433"/>
-  <path d="M448 244 l10 -30 l6 22 l10 -16 l4 24 Z" fill="#2c2433"/>
-  <path d="M0 520 C160 470 300 490 420 500 C560 470 700 500 840 490 C980 470 1100 500 1200 490 L1200 600 L0 600Z" fill="#17131c"/>
-  <g fill="#0e0b12">
+  <path d="M0 420 C120 360 200 330 300 350 C380 300 470 250 560 300 C640 250 720 270 800 330 C900 290 1010 300 1200 380 L1200 600 L0 600Z" fill="#3b4c66" opacity="0.85"/>
+  <path d="M0 470 C100 430 190 400 280 420 C340 330 420 250 470 232 C500 222 520 240 548 262 C620 330 700 400 800 410 C920 400 1040 430 1200 440 L1200 600 L0 600Z" fill="#25324a"/>
+  <path d="M448 244 l10 -30 l6 22 l10 -16 l4 24 Z" fill="#25324a"/>
+  <path d="M0 520 C160 470 300 490 420 500 C560 470 700 500 840 490 C980 470 1100 500 1200 490 L1200 600 L0 600Z" fill="#151e2d"/>
+  <g fill="#0c121b">
     <path d="M930 520 l0 -90 l-34 20 l22 -34 l-26 8 l32 -40 l-18 4 l24 -36 l24 36 l-18 -4 l32 40 l-26 -8 l22 34 l-34 -20 l0 90Z"/>
     <path d="M1040 530 l0 -64 l-24 14 l16 -24 l-18 6 l22 -28 l-12 3 l16 -25 l16 25 l-12 -3 l22 28 l-18 -6 l16 24 l-24 -14 l0 64Z"/>
     <path d="M120 540 l0 -72 l-27 16 l18 -27 l-21 7 l26 -32 l-14 3 l18 -29 l18 29 l-14 -3 l26 32 l-21 -7 l18 27 l-27 -16 l0 72Z"/>
   </g>
-  <rect y="560" width="1200" height="40" fill="#0b0907"/>
+  <rect y="560" width="1200" height="40" fill="#0b1018"/>
 </svg>`;
 
 export function showAuthMessage(text) {
@@ -80,7 +80,6 @@ function setStage(...kids) { stage.replaceChildren(...kids); }
 
 function titleBlock(small) {
   return h('div', { class: 'auth-title' + (small ? ' small' : '') },
-    h('span', { class: 'auth-seal', html: mark('tiger') }),
     h('h1', null, GAME_NAME),
     small ? null : h('p', null, '검은 기운에 물든 산군의 언덕을 되찾아라'));
 }
@@ -180,9 +179,10 @@ function showRetry(text) {
       h('button', { class: 'btn primary', onclick: () => loadCharacters(true) }, '다시 시도'))));
 }
 
-function previewBox(classId, extraClass) {
+// char 를 주면 그 캐릭터가 실제로 입은 차림으로 보여 준다
+function previewBox(classId, char) {
   const c = CLASSES[classId];
-  return h('div', { class: 'class-preview' + (extraClass ? ' ' + extraClass : ''), 'data-class': classId, style: { '--cc': c ? c.color : '#666' } },
+  return h('div', { class: 'class-preview', 'data-class': classId, 'data-look': char ? char.look || '' : null, 'data-name': char?.name, style: { '--cc': c ? c.color : '#666' } },
     h('span', { class: 'cp-glyph', html: c ? mark('c_' + classId) : '?' }));
 }
 
@@ -200,7 +200,7 @@ function showCharacters(chars, selectId) {
       if (c) {
         const cls = CLASSES[c.classId];
         cards.push(h('button', { class: 'char-card' + (c.id === sel ? ' sel' : ''), onclick: () => { sel = c.id; draw(); } },
-          previewBox(c.classId),
+          previewBox(c.classId, c),
           h('b', null, c.name),
           h('small', null, `Lv.${c.level} ${cls ? cls.name : ''}`)));
       } else {
@@ -229,7 +229,7 @@ function confirmDelete(c, chars) {
   const err = h('p', { class: 'auth-err' });
   const close = () => wrap.remove();
   const del = h('button', {
-    class: 'btn primary', onclick: async () => {
+    class: 'btn danger', onclick: async () => {
       if (busy) return;
       busy = true; del.disabled = true;
       const res = await api.deleteCharacter(c.id);

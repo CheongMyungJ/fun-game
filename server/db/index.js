@@ -83,7 +83,7 @@ export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
 
     // ---------------------------------------------------------- 캐릭터
     async listCharacters(accountId) {
-      return (await d.all('SELECT id, name, class_id, level FROM characters WHERE account_id = ? ORDER BY id', [accountId])).map(charRow);
+      return (await d.all('SELECT id, name, class_id, level, data FROM characters WHERE account_id = ? ORDER BY id', [accountId])).map((c) => ({ ...charRow(c), data: c.data }));
     },
     getCharacter: (id) => d.get('SELECT * FROM characters WHERE id = ?', [id]),
     findCharacter: (name) => d.get('SELECT id, account_id, name, class_id, level FROM characters WHERE lower(name) = lower(?)', [name]),

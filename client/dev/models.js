@@ -131,7 +131,7 @@ async function build() {
       });
     }
     if (C && want('npcs')) {
-      row('npcs', C.NPC_LOOKS, () => 2.2, (id) => {
+      row('npcs', C.NPC_LOOKS, () => num('sp', 2.2), (id) => {
         const m = C.createCharacter({ npcLook: id, seed: id.length });
         return { obj: m.group, model: m, h: m.height };
       });

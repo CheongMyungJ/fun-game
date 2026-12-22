@@ -24,7 +24,7 @@ const REGISTRY = {
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
 };
-// 왼쪽 메뉴 레일: [패널, 도장 그림, 이름]
+// 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
   ['inventory', 'bag', '가방'], ['character', 'person', '캐릭터'], ['skills', 'swords', '무공'], ['quests', 'scroll', '임무'],
   ['dungeon', 'hongsal', '던전'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
@@ -118,17 +118,16 @@ export function openPanel(name, arg) {
   const headEl = h('div', { class: 'pn-head-extra' });
   const bodyEl = h('div', { class: 'pn-body' });
   const noticeEl = h('div', { class: 'pn-notice hidden' });
-  const sheet = h('div', { class: 'pn-sheet' + (panel.small ? ' small' : '') + (onRail ? ' with-rail' : '') + ` pn-${name}` },
+  const sheet = h('div', { class: 'pn-sheet' + (panel.small ? ' small' : '') + (onRail ? ' with-rail' : '') + (panel.face ? ' with-face' : '') + ` pn-${name}` },
     onRail ? h('nav', { class: 'pn-rail' }, RAIL.map(([key, seal, label]) =>
       h('button', { class: key === name ? 'on' : '', onclick: () => { if (key !== cur?.name) openPanel(key); } }, h('b', { html: mark(seal) }), h('span', null, label)))) : null,
     h('div', { class: 'pn-main' },
+      panel.face ? h('div', { class: 'pn-face' }, panel.face) : null,
       h('header', { class: 'pn-head' },
-        h('span', { class: 'pn-seal', html: mark(panel.seal || 'tiger') }),
         h('h2', null, panel.title || ''),
         headEl,
         h('button', { class: 'pn-close', 'aria-label': '닫기', html: uiIcon('close'), onclick: closePanels })),
-      bodyEl, noticeEl),
-    h('i', { class: 'pn-corner tl' }), h('i', { class: 'pn-corner tr' }), h('i', { class: 'pn-corner bl' }), h('i', { class: 'pn-corner br' }));
+      bodyEl, noticeEl));
   const backdrop = h('div', { class: 'pn-backdrop', onclick: closePanels });
   root.prepend(backdrop, sheet);
   root.classList.remove('hidden');

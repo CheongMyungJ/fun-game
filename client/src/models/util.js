@@ -62,7 +62,10 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 	float dotNL = dot( normal, lightDirection ) + gWob;
 	return texture2D( gradientMap, vec2( dotNL * 0.5 + 0.5, 0.0 ) ).rgb;
 }`;
+// 살결의 그늘은 잿빛으로 죽지 않게 붉은 기를 보탠다
+const TOON_SKIN = 'reflectedLight.indirectDiffuse *= vec3( 1.0 ) + vec3( 0.2, 0.0, -0.03 ) * ( smoothstep( 0.12, 0.3, diffuseColor.r - diffuseColor.b ) * smoothstep( 0.4, 0.75, diffuseColor.r ) );';
 const TOON_RIM = `
+	SKIN_K
 	#ifndef LITE
 	if ( uCloud.z > 0.0 ) {
 		vec3 clP = cameraPosition - vViewPosition * mat3( viewMatrix );
@@ -125,7 +128,7 @@ const SWAY = `#include <begin_vertex>
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
-  const { rim = 0.5, sway = null, emissiveByColor = false, detail = null, spec = null, trans = 0, ...rest } = opts;
+  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, detail = null, spec = null, trans = 0, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
   m.onBeforeCompile = (sh) => {
@@ -134,7 +137,7 @@ export function makeToon(opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
-      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : ''));
+      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('SKIN_K', skin ? TOON_SKIN : ''));
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
       sh.vertexShader = sh.vertexShader
@@ -150,7 +153,7 @@ export function makeToon(opts = {}) {
         .replace('#include <begin_vertex>', SWAY.replace('SWAY_K', (sway.k ?? 0.012).toFixed(4)).replace('SWAY_Y0', (sway.y0 ?? 1.2).toFixed(3)));
     }
   };
-  const key = 'toon:' + rim.toFixed(3) + (emissiveByColor ? ':ec' : '') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
+  const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
     + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
@@ -181,8 +184,9 @@ export function glowMaterial() {
 }
 
 // 외곽선(뒤집힌 껍질): 뒷면만 그리고 법선 쪽으로 살짝 부풀린다. 선 색 = 정점 색을 어둡게.
-export function makeOutline(thick = 0.011) {
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, color: 0x3d3038 });
+// map: 무늬 칸에 색이 들어 있는 모델(살결·머리카락)은 선도 그 색을 따라가게 한다
+export function makeOutline(thick = 0.008, map = null) {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, map });
   const u = { value: thick };
   m.userData.thick = u;
   m.onBeforeCompile = (sh) => {
@@ -197,8 +201,11 @@ export function makeOutline(thick = 0.011) {
 			vec3 olN = normalize( normal );
 		#endif
 		float olD = -( modelViewMatrix * vec4( transformed, 1.0 ) ).z;
-		transformed += olN * ( uThick * clamp( olD * 0.11, 0.55, 3.2 ) );
+		transformed += olN * ( uThick * clamp( olD * 0.11, 0.4, 3.2 ) );
 	}`);
+    // 선은 바탕색을 짙게 한 색: 밝은 곳은 또렷하게, 이미 어두운 곳(검은 머리)은 은은하게
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	diffuseColor.rgb *= mix( vec3( 0.5, 0.44, 0.5 ), vec3( 0.13, 0.07, 0.085 ), smoothstep( 0.0, 0.14, dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ) ) );`);
   };
   m.customProgramCacheKey = () => 'outline';
   return m;
@@ -233,7 +240,7 @@ export function outlineGeometry(geo) {
     out[i * 3] = a[0] / l; out[i * 3 + 1] = a[1] / l; out[i * 3 + 2] = a[2] / l;
   }
   const g = new THREE.BufferGeometry();
-  for (const name in geo.attributes) if (name !== 'normal' && name !== 'uv') g.setAttribute(name, geo.attributes[name]);
+  for (const name in geo.attributes) if (name !== 'normal') g.setAttribute(name, geo.attributes[name]);
   g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
   g.setIndex(geo.index);
   if (geo.userData.lineCount) g.setDrawRange(0, geo.userData.lineCount);
@@ -366,6 +373,7 @@ export class Builder {
   constructor(rig = null, opts = {}) {
     this.rig = rig;
     this.uv = !!opts.uv;
+    this.plain = opts.plain || WHITE_UV;       // 무늬 없는 정점이 가리킬 흰 칸
     this.geos = [];
   }
 
@@ -401,7 +409,7 @@ export class Builder {
     if (this.uv) {
       if (!(o.keepUV && geo.attributes.uv)) {
         const uv = new Float32Array(n * 2);
-        for (let i = 0; i < n; i++) { uv[i * 2] = WHITE_UV[0]; uv[i * 2 + 1] = WHITE_UV[1]; }
+        for (let i = 0; i < n; i++) { uv[i * 2] = this.plain[0]; uv[i * 2 + 1] = this.plain[1]; }
         geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       }
     } else if (geo.attributes.uv) geo.deleteAttribute('uv');
@@ -564,7 +572,7 @@ export class Builder {
     for (const r of VR) {
       const i = r.i;
       for (let j = 0; j < seg; j++) {
-        const a = (j / seg) * Math.PI * 2;
+        const a = ((j + (o.phase || 0)) / seg) * Math.PI * 2;
         const k = r.k * (o.shape ? o.shape(a, i) : 1);
         p.copy(r.c).addScaledVector(U[i], RX[i] * Math.cos(a) * k).addScaledVector(V[i], RZ[i] * Math.sin(a) * k);
         pushV(p, (o.colorFn && o.colorFn(a, i)) || COL[i], i, a);
@@ -597,6 +605,15 @@ export class Builder {
     if (uvAt) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
+    // 덩어리 전체가 하나로 음영지게 법선을 중심(o.soft.c)에서 뻗는 쪽으로 모은다(머리카락 다발)
+    if (o.soft) {
+      const nr = g.attributes.normal, c = o.soft.c, k = o.soft.k;
+      for (let i = 0; i < nr.count; i++) {
+        const x = pos[i * 3] - c[0], y = pos[i * 3 + 1] - c[1], z = pos[i * 3 + 2] - c[2], l = Math.hypot(x, y, z) || 1;
+        _va.set(nr.getX(i) * (1 - k) + (x / l) * k, nr.getY(i) * (1 - k) + (y / l) * k, nr.getZ(i) * (1 - k) + (z / l) * k).normalize();
+        nr.setXYZ(i, _va.x, _va.y, _va.z);
+      }
+    }
     this.add(g, null, { keepUV: !!uvAt });
 
     // 표면 조회(f: 고리 번호(소수 가능), a: 각도)
@@ -640,6 +657,8 @@ export class Builder {
   // o: { lift=0.004, sub=4, skin:(pos, f, a) => 가중치 }
   band(surf, path, width, color, o = {}) {
     const lift = o.lift ?? 0.004, sub = o.sub ?? 4;
+    // 가장자리 선: 살짝 넓은 짙은 띠를 밑에 깐다(껍질 외곽선은 얇은 띠에서 들쭉날쭉하다)
+    if (o.edge) this.band(surf, path.map((q) => (q[2] == null ? q : [q[0], q[1], q[2] + 0.005])), width + 0.005, o.edge, { ...o, edge: null, lift: lift - 0.0012 });
     const pts = [];
     for (let i = 0; i < path.length - 1; i++) {
       const A = path[i], B = path[i + 1];
@@ -651,7 +670,7 @@ export class Builder {
     const L = path[path.length - 1];
     pts.push([L[0], L[1], L[2] ?? width]);
     const m = pts.length;
-    const P = pts.map((q) => surf.point(q[0], q[1])), N = pts.map((q) => surf.normal(q[0], q[1]));
+    const P = pts.map((q) => surf.point(q[0], q[1])), N = pts.map((q) => { const v = surf.normal(q[0], q[1]); if (o.stand) { v.y *= o.stand; v.normalize(); } return v; });     // stand: 띠를 곧추세운다(목을 두른 깃)
     const pos = [], nor = [], col = [], si = [], sw = [], idx = [];
     const rgb = colRGB(color);
     const rig = this.rig;
@@ -683,7 +702,31 @@ export class Builder {
       g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     }
     g.setIndex(idx);
-    return this.add(g, null, {});
+    return this.add(g, null, { line: o.line });
+  }
+
+  // 스윕 표면에서 두 선 사이를 메우는 천(깃 사이의 속살, 덧댄 앞판). left, right: 짝이 맞는 [a, f] 목록, color: 색 | (t) => 색
+  gore(surf, left, right, color, o = {}) {
+    const nu = o.nu ?? 6, m = left.length, pos = [], nor = [], col = [], si = [], sw = [], idx = [], P = new THREE.Vector3(), N = new THREE.Vector3(), lift = o.lift ?? 0.003;
+    for (let j = 0; j < m; j++) {
+      const rgb = colRGB(typeof color === 'function' ? color(j / (m - 1)) : color);
+      for (let i = 0; i <= nu; i++) {
+        const t = i / nu, a = left[j][0] + (right[j][0] - left[j][0]) * t, f = left[j][1] + (right[j][1] - left[j][1]) * t;
+        surf.point(a, f, P); surf.normal(a, f, N); P.addScaledVector(N, lift); if (surf.off) P.add(surf.off);
+        pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); col.push(rgb[0], rgb[1], rgb[2]);
+        const e = this.rig ? Object.entries((surf.skin && surf.skin(P, f, a)) || surf.weights(f)).filter((x) => x[1] > 0.001).sort((A, B) => B[1] - A[1]).slice(0, 4) : null, sum = e ? e.reduce((q, x) => q + x[1], 0) : 1;
+        if (e) for (let k = 0; k < 4; k++) { si.push(e[k] ? this.rig.index[e[k][0]] : 0); sw.push(e[k] ? e[k][1] / sum : 0); }
+        if (j < m - 1 && i < nu) { const a0 = j * (nu + 1) + i, b0 = a0 + nu + 1; idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
+      }
+    }
+    // 감는 방향을 바깥으로 맞춘다
+    const v = (i) => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), A = v(0);
+    if (v(1).sub(A).cross(v(nu + 1).sub(A)).dot(N.set(nor[0], nor[1], nor[2])) < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (this.rig) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); }
+    g.setIndex(idx);
+    return this.add(g, null, { line: false });
   }
 
   // 스윕 표면에 붙이는 작은 판들(갑옷 미늘, 비늘, 징, 꽃잎). 판마다 어두운 테두리와 살짝 솟은 속으로 되어 있다.
@@ -933,7 +976,7 @@ const wrapPi = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a + Ma
 // 리그 하나 + 스킨 메시(본체) + 선택적 발광 메시. 하위 클래스가 locomotion()을 구현한다.
 export class RigModel {
   // opts: { rig, geometry, glowGeometry, scale, height, bound, map(얼굴 텍스처), outline(기본 true), outlineThick, toon(재질 옵션: makeToon) }
-  constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null, map = null, outline = true, outlineThick = 0.011, toon = null }) {
+  constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null, map = null, outline = true, outlineThick = 0.008, toon = null }) {
     this.group = new THREE.Group();
     this.rig = rig;
     this.scale = scale;
@@ -957,7 +1000,7 @@ export class RigModel {
     this.outlineMat = null;
     this.outline = null;
     if (outline) {
-      this.outlineMat = makeOutline(outlineThick / Math.sqrt(scale));
+      this.outlineMat = makeOutline(outlineThick / Math.sqrt(scale), map);
       this.outline = bindSkinned(outlineGeometry(geometry), this.outlineMat, this.skeleton, b);
       this.outline.userData.outline = true;
       this.inner.add(this.outline);

@@ -10,7 +10,8 @@ import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_E
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
-import { mark, hasMark } from './marks.js';
+import { mark } from './marks.js';
+import { npcPic } from './portrait.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
 import { rerollTab, salvageTab } from './p_forge.js';
 import { newDressView, tryLook } from './p_dress.js';
@@ -389,7 +390,7 @@ export function npcPanel(ctx, npcId) {
   }
 
   return {
-    title: npc.name, seal: hasMark('n_' + npc.look) ? 'n_' + npc.look : 'person',
+    title: npc.name, face: npcPic(npc.id, npc.look),
     head() { return [h('small', { class: 'npc-title' }, npc.title), tabs(tabList(), tab, setTab)]; },
     onEvent(name, msg) {
       if (name === 'craftOk') {
@@ -416,7 +417,7 @@ export function npcPanel(ctx, npcId) {
       else if (tab === 'trial') content = renderTrial(ctx);
       else content = h('p', { class: 'pn-empty' }, GREET[npc.look] || '…');
       return h('div', { class: 'npc' },
-        h('div', { class: 'npc-say' }, h('i', null, '“'), GREET[npc.look] || '무슨 일인가?', h('span', { class: 'npc-gold' }, coin(state.me?.gold || 0))),
+        h('div', { class: 'npc-say' }, GREET[npc.look] || '무슨 일인가?', h('span', { class: 'npc-gold' }, coin(state.me?.gold || 0))),
         content);
     },
   };

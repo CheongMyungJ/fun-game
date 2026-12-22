@@ -104,6 +104,14 @@ function sanitizeData(d, classId, lv) {
   return out;
 }
 
+// 저장된 자료만 보고 겉모습을 알아낸다(접속하기 전의 캐릭터 고르기 화면)
+export function savedLook(data, classId) {
+  try {
+    const d = JSON.parse(data), eq = sanitizeEq(d.eq);
+    return lookString(eq, sanitizeDress(d.dress, eq, classId));
+  } catch { return ''; }
+}
+
 export class BadSave extends Error { constructor(id) { super(`캐릭터 자료를 읽을 수 없습니다(id ${id})`); } }
 
 // row: characters 행(claimCharacter 결과), acc: accounts 행

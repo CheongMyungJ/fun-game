@@ -12,6 +12,7 @@ import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { BOONS } from '@shared/boons.js';
 import { DEEDS, DEED_BY_ID } from '@shared/deeds.js';
 import { pointsLeft } from '@shared/growth.js';
+import { lookString } from '@shared/looks.js';
 import { gearName } from '@shared/gear.js';
 import { dailyQuests } from '@shared/daily.js';
 import { state, events, serverNow, countItem, load, store } from '../state.js';
@@ -24,6 +25,7 @@ import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
 import { uiIcon, itemIcon } from './icons.js';
 import { mark } from './marks.js';
+import { playerPic } from './portrait.js';
 import { questGoal } from '../nav.js';
 import { guildWaiting } from './p_guild.js';
 
@@ -328,6 +330,7 @@ export class Hud {
     events.on('nav', (n) => this.onNav(n));
     events.on('q', () => this.refreshQuests());
     events.on('buffs', () => this.refreshBuffs());
+    for (const k of ['eq', 'dress']) events.on(k, () => this.refreshFace());
     events.on('sys', (m) => this.toast(m.text, m.kind));
     events.on('loot', (m) => this.onLoot(m));
     events.on('chat', (m) => this.onChat(m));
@@ -353,13 +356,14 @@ export class Hud {
   // 접속 직후 전체 갱신
   refreshAll(resumed = false) {
     const me = state.me, cls = CLASSES[me.classId];
-    this.q('.st-glyph').innerHTML = mark('c_' + me.classId);
+    this.refreshFace(true);
     this.q('.st-badge').style.setProperty('--cls', cls.color);
     this.q('.st-name').textContent = me.name;
     this.skillBtns.forEach((b, i) => {
       const def = SKILLS[cls.skills[i]];
       b.querySelector('span').innerHTML = mark(def.id);
       b.dataset.k = def.id;
+      b.style.setProperty('--sc', def.fx?.color || cls.color);
       b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞 캐릭터의 재사용 표시 지우기
     });
     this.ultBtn = this.q('.act.ult');
@@ -384,6 +388,14 @@ export class Hud {
     this.setInteract(null);
     if (me.dead) this.showDeath();
     this._maybeTutorial();
+  }
+
+  // 상태창의 얼굴 사진. 옷차림이 바뀌면 새로 그린다
+  refreshFace(clear) {
+    const me = state.me, box = this.q('.st-glyph'), pic = playerPic(me.classId, lookString(state.eq, state.dress), me.name);
+    if (clear) box.innerHTML = mark('c_' + me.classId);
+    box.append(pic);
+    for (const c of [...box.querySelectorAll('canvas')].slice(0, -2)) c.remove();     // 새 사진이 뜰 때까지 앞 사진을 남겨 둔다
   }
 
   // 처음 접속했을 때 한 번만 조작법을 보여 준다
@@ -1060,11 +1072,11 @@ export class Hud {
   // 던전에서는 지도 대신 방과 길을 그린다. 아직 열리지 않은 곳은 어둡다
   _mapRooms(ctx, R, k, me) {
     const { d, open } = state.run, X = (x) => R + (d.x + x - me.x) * k, Y = (z) => R + (d.z + z - me.z) * k;
-    ctx.fillStyle = '#17140f'; ctx.fillRect(0, 0, R * 2, R * 2); ctx.lineCap = 'butt';
+    ctx.fillStyle = '#141b25'; ctx.fillRect(0, 0, R * 2, R * 2); ctx.lineCap = 'butt';
     for (const pass of [0, 1]) for (let i = d.rooms.length - 1; i >= 0; i--) {
       const [x, z, r] = d.rooms[i], on = i <= open, pad = pass ? 0 : 3;
-      ctx.fillStyle = ctx.strokeStyle = pass ? (on ? '#8d7f62' : '#3a3428') : (on ? '#d8c08a' : '#5a503c');
-      if (i + 1 < d.rooms.length) { const q = d.rooms[i + 1]; ctx.strokeStyle = pass ? (i < open ? '#8d7f62' : '#3a3428') : (i < open ? '#d8c08a' : '#5a503c'); ctx.lineWidth = DUNGEON.hall * 2 * k + pad; ctx.beginPath(); ctx.moveTo(X(x), Y(z)); ctx.lineTo(X(q[0]), Y(q[1])); ctx.stroke(); }
+      ctx.fillStyle = ctx.strokeStyle = pass ? (on ? '#7f8fa3' : '#2b3542') : (on ? '#dfe8f2' : '#465364');
+      if (i + 1 < d.rooms.length) { const q = d.rooms[i + 1]; ctx.strokeStyle = pass ? (i < open ? '#7f8fa3' : '#2b3542') : (i < open ? '#dfe8f2' : '#465364'); ctx.lineWidth = DUNGEON.hall * 2 * k + pad; ctx.beginPath(); ctx.moveTo(X(x), Y(z)); ctx.lineTo(X(q[0]), Y(q[1])); ctx.stroke(); }
       ctx.beginPath(); ctx.arc(X(x), Y(z), r * k + pad / 2, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -1101,7 +1113,7 @@ export class Hud {
     }
     const edge = (x, z, color, r) => {
       const dx = (x - me.x) * k, dy = (z - me.z) * k, d = Math.hypot(dx, dy);
-      ctx.fillStyle = color; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 1.2;
+      ctx.fillStyle = color; ctx.strokeStyle = '#10161f'; ctx.lineWidth = 1.2;
       ctx.save();
       ctx.beginPath();
       if (d < R - 6) { ctx.translate(R + dx, R + dy); ctx.arc(0, 0, r, 0, Math.PI * 2); }
@@ -1125,7 +1137,7 @@ export class Hud {
     // 내 위치와 방향
     ctx.translate(R, R);
     ctx.rotate(Math.PI - me.r);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#10161f'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
