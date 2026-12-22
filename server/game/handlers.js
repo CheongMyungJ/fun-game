@@ -16,6 +16,7 @@ import { handleRiddle } from './errand.js';
 import { handleAnswer } from './invite.js';
 import { handleDunGo } from './dungeon.js';
 import { TOGETHER } from './together.js';
+import { handleMateGo, handleMateGift } from './mates.js';
 import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseName, handleHorseFree, handleTame, handleTamePull, handleTameQuit } from './horse.js';
 
 const H = new Map(Object.entries({
@@ -34,6 +35,7 @@ const H = new Map(Object.entries({
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,
   partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
   ride: handleRide, dash: handleDash, horseFeed: handleHorseFeed, horsePick: handleHorsePick, horseName: handleHorseName, horseFree: handleHorseFree,
+  mateGo: handleMateGo, mateGift: handleMateGift,
   tame: handleTame, tamePull: handleTamePull, tameQuit: handleTameQuit,
   dailyClaim: handleDailyClaim, attClaim: handleAttClaim,
   ...TOGETHER,   // 친구·문파·장터·우편

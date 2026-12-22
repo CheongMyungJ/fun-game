@@ -12,6 +12,7 @@ import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { BOONS } from '@shared/boons.js';
 import { DEEDS, DEED_BY_ID } from '@shared/deeds.js';
 import { HORSE } from '@shared/horses.js';
+import { MATES, MATE, BOND_NAMES, BOND_GIVES } from '@shared/mates.js';
 import { pointsLeft } from '@shared/growth.js';
 import { lookString } from '@shared/looks.js';
 import { gearName } from '@shared/gear.js';
@@ -27,6 +28,7 @@ import { esc } from '../entities.js';
 import { uiIcon, itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { playerPic } from './portrait.js';
+import { matePic } from './p_mates.js';
 import { questGoal } from '../nav.js';
 import { guildWaiting } from './p_guild.js';
 
@@ -44,6 +46,7 @@ const HTML = `
     <div class="st-buffs"></div>
   </div>
 </div>
+<div class="hud-mates"></div>
 <div class="hud-left">
   <div class="hl-tabs hidden"><button data-tab="quest">임무</button><button data-tab="party">파티</button></div>
   <div class="hud-run hidden"></div>
@@ -72,6 +75,7 @@ const HTML = `
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
   <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
+  <button data-panel="mates">${uiIcon('mate')}동료</button>
   <button data-panel="horse">${uiIcon('horse')}말<i class="dot d-horse hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
@@ -215,6 +219,7 @@ export class Hud {
     this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel('trialQuit'); });
     this._tap(this.q('.hud-pick'), '.pk', (it) => { if (it.classList.contains('out')) return; for (const o of this.q('.hud-pick').querySelectorAll('.pk')) o.classList.add('out'); it.classList.add('chosen'); net.send({ t: 'trialPick', id: it.dataset.b }); });
     this.q('.hud-pick').addEventListener('pointerdown', (e) => e.stopPropagation());
+    this._tap(this.q('.hud-mates'), '.mt-chip', (it) => { g.input.reset(); openPanel('mates', it.dataset.m); });
     this._tap(this.q('.hud-party'), '.pf', (it) => { const m = state.party?.m.find((x) => x.cid === +it.dataset.cid); g.input.reset(); if (m) openPanel('player', { cid: m.cid, name: m.n, classId: m.c, lv: m.lv }); else openPanel('people', 'party'); });
     this._bindChat(press);
     this.saveTap = 0;
@@ -342,6 +347,7 @@ export class Hud {
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
     events.on('zone', (a) => { this.onZone(a); this.refreshRide(); });
     for (const k of ['ride', 'horses']) events.on(k, () => this.refreshRide());
+    for (const k of ['mateNew', 'mateUp']) events.on(k, (m) => this.onMate(k, m));
     events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
     events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
@@ -1023,7 +1029,7 @@ export class Hud {
     if (this.comboN && (this.comboT -= dt) <= 0) { this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); }
 
     this.mapAcc += dt;
-    if (this.mapAcc > 0.2) { this.mapAcc = 0; this.drawMinimap(); }
+    if (this.mapAcc > 0.2) { this.mapAcc = 0; this.drawMinimap(); this._tickMates(); }
     this.slowAcc += dt;
     if (this.slowAcc > 0.5) {
       this.slowAcc = 0;
@@ -1085,6 +1091,33 @@ export class Hud {
     }
   }
 
+  // 곁에 있는 내 동료: 얼굴 둘레의 고리가 체력이다. 누르면 동료 창
+  _tickMates() {
+    const box = this.q('.hud-mates'), me = state.me, on = state.mates.on;
+    const list = [...this.game.ents.crew].filter((e) => e.own === me.id).sort((a, b) => on.indexOf(a.mate) - on.indexOf(b.mate));
+    const key = list.map((e) => e.mate + e.wantLook).join();
+    if (key !== this._mateKey) {
+      this._mateKey = key;
+      box.replaceChildren(...list.map((e) => { const b = document.createElement('button'); b.className = 'mt-chip'; b.dataset.m = e.mate; b.setAttribute('aria-label', e.name); b.append(matePic(e.mate), document.createElement('span')); return b; }));
+    }
+    list.forEach((e, i) => {
+      const b = box.children[i], v = e.dead ? 0 : Math.max(0, Math.min(1, e.hp / Math.max(1, e.mhp)));
+      const down = e.dead ? (e.downAt ||= this.game.ents.clock) : (e.downAt = 0), left = down ? Math.max(1, Math.ceil(MATE.riseSec - (this.game.ents.clock - down))) : '';
+      b.style.setProperty('--hp', Math.round(v * 100) + '%');
+      b.classList.toggle('low', !e.dead && v < 0.35); b.classList.toggle('down', !!e.dead);
+      if (b.lastChild.textContent !== String(left)) b.lastChild.textContent = left;
+    });
+  }
+  // 동료가 생기고 정이 들 때
+  onMate(k, m) {
+    const d = MATES[m.m];
+    if (!d) return;
+    if (k === 'mateNew') { this.game.sfx.play('boon'); setTimeout(() => { if (this.game.mode === 'play' && !state.me?.dead) openPanel('mateNew', m.m); }, 900); return; }
+    this._mateKey = '';
+    this.center(BOND_NAMES[m.r - 1], `${josa(d.name, '과')} 정이 깊어졌습니다. ${BOND_GIVES[m.r - 1]}`, 'gold');
+    this.game.sfx.play('boon');
+    this.sysLine(`${josa(d.name, '과')} 정이 깊어졌습니다: ${BOND_NAMES[m.r - 1]}`);
+  }
   _tickClock() {
     const d = state.day;
     const [icon, name] = d < 0.2 || d > 0.82 ? ['moon', '밤'] : d < 0.3 ? ['dawn', '새벽'] : d < 0.45 ? ['sun', '아침'] : d < 0.62 ? ['sun', '낮'] : d < 0.74 ? ['sun', '오후'] : ['sunset', '저녁'];
@@ -1147,7 +1180,7 @@ export class Hud {
       if (e.isMe) continue;
       if (e.kind === 'm') { if (!e.dead && !(e.st & ST_STEALTH)) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
-      else if (e.kind === 'e') { if (!e.dead && !e.ghost) dot(e.x, e.z, '#7ef0a0', 3.6); }
+      else if (e.kind === 'e') { if (!e.dead && !e.ghost && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }
       else if (e.kind === 'o') { if (e.usable) dot(e.x, e.z, '#ffd84a', 3); }
       else if (e.kind === 'h') dot(e.x, e.z, '#d9a066', 3);
       else if (e.kind === 'npc') dot(e.x, e.z, e.mark === 'ready' || e.mark === 'offer' ? '#ffd84a' : '#f3e6c0', e.mark === 'ready' || e.mark === 'offer' ? 3.6 : 2.6);

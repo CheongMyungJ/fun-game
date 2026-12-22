@@ -16,6 +16,7 @@ import { breakPose, onEvade } from './effects.js';
 import { createPawn, removePawn, setProp } from './pawns.js';
 import { gather } from './invite.js';
 import { dismount } from './horse.js';
+import { bondAll, mateCall } from './mates.js';
 import { nextRunId, openGrid, closeRun, revive, backHome } from './trial.js';
 import { r2 } from './util.js';
 
@@ -24,6 +25,7 @@ const say = (world, run, obj) => { const s = JSON.stringify({ t: 'dun', ...obj }
 const line = (world, run, txt) => say(world, run, { s: 'line', txt });
 const alive = (run) => run.mem.filter((x) => x.p && !x.down);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const mates = (run) => run.mem.reduce((n, x) => n + (x.p?.band.length || 0), 0);
 const heads = (run) => Math.max(1, run.mem.filter((x) => x.p).length);
 
 // ---------------------------------------------------------------- 들어가기
@@ -59,6 +61,7 @@ function enter(world, run, mem, p) {
   world.sendStats(p);
   world.send(p, { t: 'dun', s: 'in', d: run.dun.id, hard: run.hard ? 1 : 0, lv: run.lv, open: run.open, room: run.room, lives: run.lives, at: run.startAt, end: run.endAt, m: run.mem.map((x) => x.name) });
   if (run.goal) world.send(p, { t: 'dun', s: 'goal', ...run.goal });
+  world.schedule(world.now + 2600, () => { if (p.run === run) mateCall(world, p, 'dungeon', true); });
   world.savePlayer(p);
 }
 
@@ -77,7 +80,7 @@ const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return [x + M
 function call(world, run, i, id, n, elites = 0, o = {}) {
   const k = heads(run), hard = run.hard ? DUNGEON.hard : { hp: 1, atk: 1 };
   const boss = MONSTERS[id].boss;
-  const hp = Math.round((boss ? 1 : 0.8) * hard.hp * (1 + DUNGEON.hpPerPlayer * (k - 1)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * hard.atk * 1000) / 1000;
+  const hp = Math.round((boss ? 1 : 0.8) * hard.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * hard.atk * 1000) / 1000;
   const [cx, cz] = roomPos(run.dun, i), R = run.dun.rooms[i][2], out = [];
   let px = 0, pz = 0; const list = alive(run);
   for (const m of list) { px += (m.p.x - cx) / list.length; pz += (m.p.z - cz) / list.length; }
@@ -305,6 +308,7 @@ const STAGE = {
       run.boss = m;
       BOSS[st.def.m].start(world, run, m, st);
       say(world, run, { s: 'boss', id: m.id, m: st.def.m });
+      for (const x of run.mem) if (x.p) mateCall(world, x.p, 'boss', true);
     },
     kill(world, run) { if (run.boss?.dead) { scatter(world, run); win(world, run); } },
   },
@@ -498,6 +502,7 @@ function win(world, run) {
     questCredit(world, p, 'dungeon', d.id, 1);
     if (run.hard) questCredit(world, p, 'dungeon', 'hard', 1);
     countDeed(world, p, 'dungeon', 1);
+    bondAll(world, p, 'dungeon', run.lv);
     if (run.hard) countDeed(world, p, 'dunHard', 1);
     world.savePlayer(p);
   }

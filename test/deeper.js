@@ -434,6 +434,34 @@ async function riding(R, S) {
     check('말: 돌려보내면 남은 말이 부를 말이 된다', hs.list.length === 1 && hs.on === hs.list[0].id);
     r.close();
   });
+  await step('동료', async () => {
+    await S.tp(HERDS[0].x - 20, HERDS[0].z + 6); S.cmd('/heal');
+    const a = new Bot('벗R'); await a.connect(R.token, R.charId);
+    await a.tp(HERDS[0].x - 26, HERDS[0].z); await sleep(300);
+    let k = a.mark(), m = S.mark();
+    a.cmd('/mate yeoul 100');
+    check('동료: 맞으면 알린다', (await a.waitFor((g) => g.t === 'mateNew', k, 1500, '새 동료')).m === 'yeoul');
+    const seen = (await S.waitFor((g) => g.t === 'enter' && g.e.some((e) => e.mt === 'yeoul' && e.own === a.me.id), m, 2500, '남의 동료')).e.find((e) => e.mt === 'yeoul');
+    check('동료: 남에게도 옷차림과 이름이 보인다', seen.n === '여울' && seen.c === 'mage' && seen.lk.length > 0, JSON.stringify(seen));
+    // 다치면 고쳐 준다
+    k = a.mark(); a.send({ t: 'mateGo', id: 'yeoul', slot: 1 }); await sleep(150);
+    check('동료: 하나뿐이면 던전 동무로 골라도 길동무가 된다', JSON.stringify((await a.waitFor((g) => g.t === 'mates', k, 1500, '고르기')).ms.on) === '["yeoul"]');
+    k = a.mark();
+    for (const [id, slot] of [['sol', 0], ['yeoul', 9], ['__proto__', 0], [null, 0], [{}, -1]]) a.send({ t: 'mateGo', id, slot });
+    for (const [id, item] of [['yeoul', 'food_ssuk'], ['yeoul', '__proto__'], ['sol', 'food_ssuk'], [3, 4]]) a.send({ t: 'mateGift', id, item });
+    await sleep(300);
+    check('동료: 엉뚱한 값은 무시한다', !find(a, k, (g) => g.t === 'mates' || g.t === 'mateGift'));
+    a.cmd('/give food_insam 5'); await sleep(200); k = a.mark();
+    a.send({ t: 'mateGift', id: 'yeoul', item: 'food_insam' });
+    const gift = await a.waitFor((g) => g.t === 'mateGift', k, 1500, '선물'), ms = (await a.waitFor((g) => g.t === 'mates', k, 1500, '정')).ms;
+    check('동료: 좋아하는 음식을 나누면 정이 든다', gift.like === 1 && gift.txt && ms.own.yeoul.xp === 140 && ms.own.yeoul.n === 1, JSON.stringify([gift, ms]));
+    m = S.mark(); a.close();
+    check('동료: 주인이 떠나면 함께 사라진다', !!(await S.waitFor((g) => g.t === 'leave' && g.ids.includes(seen.id), m, 3000, '떠남')));
+    await sleep(300);
+    const c = new Bot('벗C'), w = await c.connect(R.token, R.charId);
+    check('저장: 동료와 정이 남는다', w.char.ms.own.yeoul.xp === 140 && w.char.ms.on[0] === 'yeoul', JSON.stringify(w.char.ms));
+    c.close();
+  });
 }
 
 // ---------------------------------------------------------------- 저장

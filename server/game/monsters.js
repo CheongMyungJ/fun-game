@@ -16,6 +16,7 @@ import { COMBAT } from '../../shared/constants.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { dunSteer } from './dunpath.js';
 import { bodyOf, hurtPawn } from './pawns.js';
+import { mateWarn } from './mates.js';
 import { tryParry, gainSpirit } from './arts.js';
 import { countDeed } from './deeds.js';
 import { r2 } from './util.js';
@@ -291,6 +292,7 @@ export function startAttack(world, m, t, idx, now) {
   if (a.atTarget) { msg.tx = r2(t.x); msg.tz = r2(t.z); }
   if (windup !== a.windup) msg.w = r2(windup);
   if (a.dive) m.diving = true;      // 물·땅속에 있는 동안은 때릴 수 없다
+  mateWarn(world, m, t, windup);
   world.sendNear(m, msg);
 }
 

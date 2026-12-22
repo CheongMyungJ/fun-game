@@ -693,6 +693,21 @@ export function playHeal(game, ent, kind = 'hp') {
   game.fx.glints(ent.x, ent.y + 1.0, ent.z, { color, n: 7, rad: 0.7, life: 0.8, size: 0.4, rise: 2.2 });
 }
 
+// 여울의 약손: 손에 모인 빛이 다친 사람에게 날아가 스민다
+export function playMend(game, ent, to) {
+  const { fx, ents, sfx } = game, c = '#8dffa0';
+  if (to && to !== ent) ent.r = ent.tr = Math.atan2(to.x - ent.x, to.z - ent.z);
+  ent.model.play?.('castFwd', 0.8);
+  fx.charge(ent.x + Math.sin(ent.r) * 0.5, ent.y + 1.3, ent.z + Math.cos(ent.r) * 0.5, 0.36, { color: c, rad: 1.3 });
+  ents.schedule(ent, 0.4, () => {
+    if (!to || !to.group) return;
+    const dx = to.x - ent.x, dz = to.z - ent.z, n = Math.min(12, 2 + Math.round(Math.hypot(dx, dz)));
+    for (let i = 1; i < n; i++) fx.glints(ent.x + (dx * i) / n, ent.y + 1.2 + Math.sin((i / n) * Math.PI) * 0.7, ent.z + (dz * i) / n, { color: c, n: 1, rad: 0.12, life: 0.35 + i * 0.04, size: 0.4, rise: 0.4 });
+    playHeal(game, to);
+    if (to.isMe || ent.own === ents.me?.id) sfx.play('heal');
+  });
+}
+
 // 채집·낚시 성공: 반짝이는 별
 export function playSparkle(game, x, y, z, color = '#fff3b0') {
   const P = game.fx;

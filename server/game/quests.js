@@ -6,6 +6,7 @@ import { ITEMS } from '../../shared/items.js';
 import { NPC_RANGE } from '../../shared/constants.js';
 import { countItem, removeItem, canAddAll } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
+import { joinMate } from './mates.js';
 import { dailyCredit } from './daily.js';
 import { countDeed } from './deeds.js';
 
@@ -109,6 +110,7 @@ export function handleQTurnIn(world, p, msg) {
   world.sendInv(p);
   world.sys(p, `의뢰 완료: ${def.name}`, 'good');
   addXp(world, p, pay.xp || 0);
+  if (pay.mate) joinMate(world, p, pay.mate);
   if (def.rep) { questCredit(world, p, 'errand', def.id, 1); countDeed(world, p, 'errand', 1); }
   world.savePlayer(p);
 }

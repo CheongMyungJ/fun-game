@@ -17,7 +17,7 @@ import { smoothstep } from './noise.js';
 export const DUNGEON = {
   max: 4, joinSec: 15, keepSec: 90, limitSec: 25 * 60,
   lives: 3,                    // 함께 쓰는 넋. 쓰러져도 이만큼은 다시 일어난다(한 사람 늘 때마다 하나 더)
-  hpPerPlayer: 0.6, hall: 3.7,  // hall: 길의 반폭
+  hpPerPlayer: 0.6, hpPerMate: 0.16, hall: 3.7,  // hpPer…: 한 명 늘 때마다 더해지는 몬스터 체력(사람, 동료)  hall: 길의 반폭
   hard: { lv: 30, minLv: 28, hp: 1.3, atk: 1.12 },
   roomXp: 0.05, clearXp: 0.17, dayXp: 0.38,       // 그 레벨의 다음 레벨까지 필요한 경험치에 대한 비율
 };

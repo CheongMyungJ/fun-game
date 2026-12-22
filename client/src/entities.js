@@ -74,6 +74,8 @@ export class Entities {
     this.game = game;
     this.scene = game.world.scene;
     this.map = new Map();
+    this.crew = new Set();         // 둘레의 동료들(내 것과 남의 것)
+    this.crew = new Set();       // 둘레의 동료들(내 것과 남의 것)
     this.props = new Set();      // 기물(부딪히는 것)
     this.npcs = [];
     this.me = null;
@@ -199,14 +201,16 @@ export class Entities {
         ent.plate = this._plate('p-node', `<div class="pl-name">${NODE_ICON[def.kind] || ''}${def.name}</div>`);
       } else if (e.k === 'e') {
         // 우리 편: 분신, 길동무, 지켜야 할 것
-        ent.name = e.n || ''; ent.ally = true; ent.own = e.own; ent.mid = e.m;
+        ent.name = e.n || ''; ent.ally = true; ent.own = e.own; ent.mid = e.m; ent.mate = e.mt; ent.classId = e.c;
+        if (e.mt) { ent.look = ent.wantLook = e.lk || ''; this.crew.add(ent); }
         const prop = PROPS[e.m];
         if (prop) { ent.look = prop; this._attach(ent, createProp(e.m)); ent.radius = prop.rad || 0.8; ent.model.setState?.(0, true, this.game, ent); this.props.add(ent); }
         else {
           this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
-        if (e.m !== 'decoy') ent.plate = this._plate('p-ally', `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
+        if (e.m !== 'decoy') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
+        if (e.rd) { ent.y = groundAt(ent.x, ent.z); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
         const look = PROPS[e.m];
         ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
@@ -224,7 +228,7 @@ export class Entities {
 
   // 겉모습 바꾸기. 무기만 다르면 무기만 갈고, 아니면 몸을 새로 만들어 서 있는 자리와 상태를 이어받는다
   setLook(ent, lk, now = false) {
-    if (!ent || ent.kind !== 'p') return;
+    if (!ent || (ent.kind !== 'p' && !ent.mate)) return;
     if (lk !== ent.wantLook) ent.glint = true;        // 갈아입는 것을 본 사람에게만 반짝인다
     ent.wantLook = lk;
     if (now || ent.isMe) this._wear(ent);
@@ -260,7 +264,7 @@ export class Entities {
     if (!me) return;
     let best = null, bd = 1e9;
     for (const ent of this.map.values()) {
-      if (ent.kind !== 'p' || ent.wantLook === ent.look || !ent.model) continue;
+      if ((ent.kind !== 'p' && !ent.mate) || ent.wantLook === ent.look || !ent.model) continue;
       const d = Math.hypot(ent.x - me.x, ent.z - me.z);
       if (d < bd) { bd = d; best = ent; }
     }
@@ -281,7 +285,7 @@ export class Entities {
   }
 
   _destroy(ent) {
-    this.props.delete(ent);
+    this.props.delete(ent); this.crew.delete(ent);
     this.game.riding.drop(ent);
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
     if (ent.group) this.scene.remove(ent.group);
@@ -436,6 +440,16 @@ export class Entities {
       tr[i].push(_tb, _tt, on ? clamp((sp - 2.5) / 7, 0, 1) : 0);
     }
     ent.tipHas = true;
+  }
+
+  // 머리 위 말풍선(이름표에 붙어 함께 움직인다)
+  say(ent, txt, sec = 3.8) {
+    if (!ent?.plate || !txt) return;
+    ent.bubble?.remove();
+    const el = ent.bubble = document.createElement('div');
+    el.className = 'pl-say'; el.textContent = txt;
+    ent.plate.appendChild(el);
+    this.later(sec, () => { el.remove(); if (ent.bubble === el) ent.bubble = null; });
   }
 
   // 말을 걸면 몸짓으로 맞는다
@@ -629,6 +643,7 @@ export class Entities {
     if (againstPlayers) {
       const me = this.me;
       if (me && !me.dead && !skip.has(me) && Math.hypot(me.x - x, me.z - z) < rad + 0.5) return me;
+      for (const ent of this.crew) if (!ent.dead && !skip.has(ent) && Math.hypot(ent.x - x, ent.z - z) < rad + 0.5) return ent;
       return null;
     }
     const duel = state.duel;

@@ -8,11 +8,19 @@ import { dayKey } from '@shared/daily.js';
 import { h, fmt, coin, itemTile, itemColor, itemLabel } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
+import { MATES, mateSeats } from '@shared/mates.js';
+import { matePic } from './p_mates.js';
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const doneToday = (id) => state.dun.day === dayKey(serverNow()) && !!state.dun.got[id];
 export const dungeonReady = () => DUNGEON_IDS.some((id) => state.me && state.me.lv >= DUNGEONS[id].minLv && !doneToday(id) && !state.dun.n[id]);
 
+// 나를 따라 들어올 동료들(빈자리를 채운다). 누르면 동료 창
+const crew = (ctx, n) => {
+  const { own, on } = state.mates, ids = on.slice(0, mateSeats(n)[0] || 0);
+  if (!Object.keys(own).length) return null;
+  return h('button', { class: 'dn-crew', onclick: () => ctx.open('mates', ids[0]) }, ids.map((id) => h('i', { class: 'mt-pic' }, matePic(id))), h('span', null, ids.length ? `${ids.map((id) => MATES[id].name).join(', ')} 함께 감` : '함께 갈 동료 없음'));
+};
 let pick = null, hard = false;
 export function dungeonPanel(ctx, arg) {
   const me = state.me;
@@ -45,7 +53,7 @@ export function dungeonPanel(ctx, arg) {
             : !canHard && me.lv >= DUNGEON.hard.minLv ? h('p', { class: 'muted small' }, '보통을 한 번 깨면 어려움이 열립니다.')
               : me.lv < DUNGEON.hard.minLv && state.dun.n[pick] ? h('p', { class: 'muted small' }, `어려움은 레벨 ${DUNGEON.hard.minLv}부터 들어갈 수 있습니다.`)
                 : party && !lead ? h('p', { class: 'muted small' }, '파티와 함께 가려면 파티장이 시작해야 합니다.') : null),
-          h('div', { class: 'tr-go' },
+          h('div', { class: 'tr-go' }, crew(ctx, party ? party.m.length : 1),
             party ? h('button', { class: 'btn', disabled: low, onclick: () => go(true) }, '혼자 들어가기') : null,
             h('button', { class: 'btn primary', disabled: low || (party && !lead), onclick: () => go(false) }, party ? '파티와 들어가기' : '들어가기'))));
     },

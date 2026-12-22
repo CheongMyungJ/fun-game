@@ -10,6 +10,8 @@ import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL } from '@shared/constants.js';
 import { lifeXpToNext } from '@shared/formulas.js';
 import { h, fmt, itemTile, coin, bar, tabs, confirmDialog } from './dom.js';
 import { mark } from './marks.js';
+import { uiIcon } from './icons.js';
+import { MATES } from '@shared/mates.js';
 import { renderDaily, dailyReady } from './p_people.js';
 
 // ------------------------------------------------------------ 임무 공용 함수
@@ -41,10 +43,11 @@ export function rewardRow(q) {
     h('span', { class: 'q-rlabel' }, '보상'),
     r.xp ? h('span', { class: 'chip xp' }, `경험치 ${fmt(r.xp)}`) : null,
     r.gold ? coin(r.gold) : null,
+    r.mate ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('mate') }), `새 동료 ${MATES[r.mate].name}`) : null,
     (r.items || []).map(([id, n]) => h('span', { class: 'q-ritem' },
       itemTile(ITEMS[id].type === 'equip' ? { id, r: 1 } : { id, n }, { cls: 'mini' }), `${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`)));
 }
-export const questKind = (q) => (q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련' }[q.id[0]] || '이야기');
+export const questKind = (q) => (q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련', f: '동료' }[q.id[0]] || '이야기');
 export function objectiveRows(q) {
   if (!q.obj.length) return h('div', { class: 'q-objs' }, h('div', { class: 'q-obj' }, h('span', null, `${NPC_BY_ID[q.turnIn].name}에게 찾아가기`)));
   const prog = questProgress(q);

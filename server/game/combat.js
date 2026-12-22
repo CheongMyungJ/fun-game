@@ -18,6 +18,7 @@ import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut } from './arts.js';
 import { hurtPawn } from './pawns.js';
+import { mateHit } from './mates.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
@@ -210,6 +211,7 @@ function breakStealth(world, p) {
 
 // 플레이어 p 의 판정 h 가 대상 t 에 적중
 export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
+  if (p.mate) return mateHit(world, p, t, h, k, fromX, fromZ, r);
   const now = world.now;
   if (t.kind === 'm') {
     if (t.dead) return;
@@ -367,7 +369,7 @@ export function updateProjectiles(world, now, dt) {
     const pr = list[i];
     let owner = null, done = false;
     if (pr.isPlayer) {
-      owner = world.players.get(pr.owner);
+      owner = world.players.get(pr.owner) || world.pawns.get(pr.owner);      // 쏜 이는 사람이거나 동료
       if (!owner || gridOf(world, owner) !== pr.grid) done = true;
     }
     let total = pr.speed * dt;

@@ -1,4 +1,6 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { MATES } from '../../shared/mates.js';
+import { joinMate, setBond } from './mates.js';
 import { giveHorse } from './horse.js';
 import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
@@ -211,10 +213,16 @@ function cheat(world, p, cmd, a) {
       if (a[0]) world.setFront({ id: a[0], v: clamp(Number(a[1]) || 1, 0.3, 1), at: now });
       break;
     }
+    case 'mate': {        // /mate 동료 [정]: 동료로 맞거나 정을 그만큼으로
+      if (!MATES[a[0]]) return world.sys(p, `동료: ${Object.keys(MATES).join(', ')}`, 'warn');
+      if (!p.mates.own[a[0]]) joinMate(world, p, a[0]);
+      if (a[1] !== undefined) setBond(world, p, a[0], Number(a[1]) || 0);
+      break;
+    }
     case 'pos':
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /mate 동료 [정], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

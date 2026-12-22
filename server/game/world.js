@@ -22,6 +22,7 @@ import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
 import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
 import { horseLook } from '../../shared/horses.js';
+import { updateMates, matesSecond, syncBand, clearBand } from './mates.js';
 import { updateEffects } from './effects.js';
 import { updateScenes, scanScenes } from './errand.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
@@ -267,6 +268,7 @@ export class World {
     const msg = { t: 'pos', x: r2(x), z: r2(z) };
     if (r !== undefined) msg.r = r2(r);
     this.send(p, msg);
+    syncBand(this, p);
   }
 
   // ------------------------------------------------------------ 접속/종료
@@ -316,6 +318,7 @@ export class World {
     stopLife(this, p, null);
     if (p.tame) endTame(this, p, '');
     clearArts(this, p);
+    clearBand(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
     trialLeaveWorld(this, p);
     partyLeaveWorld(this, p);
@@ -365,6 +368,7 @@ export class World {
     if (this.runs.size) { try { updateDungeons(this, now); } catch (e) { this.fail('던전 갱신', e); } }
     if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
     try { updateHorses(this, now, dt); } catch (e) { this.fail('말 갱신', e); }
+    try { updateMates(this, now, dt); } catch (e) { this.fail('동료 갱신', e); }
     if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 
@@ -451,6 +455,7 @@ export class World {
     }
 
     for (const p of this.players.values()) {
+      try { matesSecond(this, p, now); } catch (e) { this.fail('동료 살피기', e); }
       if (now >= p.nextSaveAt) { p.nextSaveAt = now + 30000; this.savePlayer(p); }
       const hp = Math.max(0, Math.ceil(p.hp));
       if (hp !== p.lastHpB) this.sendHp(p);

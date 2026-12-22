@@ -39,6 +39,8 @@
 //  horseName { id, n }   horseFree { id }      이름 바꾸기 / 들판으로 돌려보내기
 //  tame      { id }                            가까운 들말(엔티티 id)을 길들이기 시작. 홍당무가 있으면 하나 쓴다
 //  tamePull  { dt }                            고삐 당기기. dt: 표시가 움직이기 시작하고 지난 ms    tameQuit {} 놓아주기
+//  mateGo    { id, slot: 0|1|-1 }              동료 고르기(mates.js). 0 길동무 | 1 던전 동무 | -1 쉬게 하기
+//  mateGift  { id, item }                      동료와 음식 나누기(하루 세 번)
 //  face      { npc, face }                     생김새 바꾸기(침선장 앞에서). face: 생김새 부호(face.js)
 //  unequip   { eslot }                         장비 해제 ('weapon'|'head'|'body'|'feet'|'acc')
 //  drop      { slot, n? }                      아이템 버리기(삭제)
@@ -131,6 +133,9 @@
 //  eq        { eq: { weapon, head, body, feet, acc } }
 //  dress     { dress }                         내 옷장(CharState.dress 와 같은 모양)
 //  horses    { hs }                            내 말들(CharState.hs 와 같은 모양)
+//  mates     { ms }                            내 동료들(CharState.ms 와 같은 모양)
+//  mateNew   { m }   mateUp { m, r }           동료가 생겼다 / 정이 r 단계가 되었다    mateGift { m, v, like, txt } 음식을 나눠 먹었다
+//  mateSay   { id, m, txt }                    동료 m(엔티티 id)이 하는 말    mateHeal { id, to } 여울의 약손
 //  ride      { id, h, why?, no?, up? }         누가 말을 탔다. h: '털빛.마구'(''이면 내렸다). why: 'fall' 떨어짐 | 'act' 손을 쓰느라. no: 탈 수 없다(본인에게만), up: 탄 채로 모습만 바뀜
 //  dash      { id, until, at? }                질주가 끝나는 때. at: 다시 쓸 수 있는 때(본인에게만)      hup { id } 말이 자랐다
 //  hact      { id, a, by? }                    들말의 몸짓. a: 'look' 쳐다봄 | 'bolt' 달아남 | 'hold' 붙잡힘(by) | 'calm' 얌전해짐 | 'rear' 앞발을 듦
@@ -207,6 +212,7 @@
 //  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id), gn?: 문파 이름, rd?: 탄 말 '털빛.마구' }
 //  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계, fm?: 모습 번호, nm?: 임무의 이름표 }
 //  Entity(우리 편):  { id, k:'e', n, x, z, r, hp, mhp, st, lk·c 또는 nl: 사람 겉모습 | m: 기물 종류, own?: 분신의 주인, gh?: 맞지 않는 넋 }
+//    동료면 mt: 동료 id, own: 주인의 엔티티 id, rd?: 탄 말이 붙는다
 //  Entity(기물):     { id, k:'o', m: 종류, x, z, r, s: 모습 번호, u: 손댈 수 있나, n?: 이름, d?: 손대는 데 걸리는 초 }
 //  Entity(들말):     { id, k:'h', c: 털빛, x, z, r, mv, w: 달아나는 중, by?: 붙잡은 사람 }
 //  Entity(채집지):   { id, k:'n', m: 채집지 종류, x, z, up: 1|0 }
@@ -217,6 +223,7 @@
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
 //               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] }, face: 생김새 부호(face.js),
 //               hs: { list: [{ id, c: 털빛, n: 이름, lv, xp, full: 배부름 }], on: 부를 말의 id } (shared/horses.js),
+//               ms: { own: { [동료]: { xp: 정, day, n: 그날 음식을 나눈 횟수 } }, on: [길동무, 던전 동무] } (shared/mates.js),
 //               dun: { day, got: { [던전]: 1 }, n: { [던전|던전+]: 깬 횟수 }, best: { [던전|던전+]: 초 } },
 //               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },
 //               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }

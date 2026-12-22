@@ -53,6 +53,9 @@
 @keyframes cutme { to { background: #5ab6ff; transform: scale(1.12); } }
 .plate.p-mon.mad .pl-name { color: #ff7a63; } .plate.p-mon.mad .pl-name::before { content: '날뜀 '; color: #ffb3a4; font-size: 9.5px; }
 .plate.p-ally { color: #b9f7cd; } .plate.p-ally .pl-hp { width: 74px; height: 5px; } .plate.p-ally .pl-hp i { background: var(--good); }
+.plate.p-mate .pl-name { font-weight: 700; } .plate.p-mate:not(.mine) { opacity: 0.8; } .plate.p-mate .pl-hp { width: 60px; } .plate.p-mate:has(.pl-say) { z-index: 4; opacity: 1; }
+.pl-say { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); width: max-content; max-width: 200px; padding: 5px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1b2430; font-size: 12px; font-weight: 600; line-height: 1.4; text-shadow: none; word-break: keep-all; box-shadow: 0 2px 8px rgba(6, 10, 16, 0.3); animation: sayin 0.2s ease-out; }
+.pl-say::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: rgba(255, 255, 255, 0.95); border-bottom: 0; }
 .plate .pl-ti { font-size: 10px; font-weight: 600; color: var(--gold); line-height: 1.15; } .plate .pl-ti:empty { display: none; }
 .plate .pl-gn { font-size: 10px; font-weight: 500; color: #d5dbe4; line-height: 1.15; } .plate .pl-gn:empty { display: none; }
 .plate.p-player { color: #cfe8ff; pointer-events: auto; padding: 6px 10px 0; }
@@ -101,6 +104,15 @@
 .st-buffs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: calc(4 * var(--u)); }
 .buff { font-size: calc(9.5 * var(--u)); font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--hud-bg); color: #b9f3cd; }
 .buff em { font-style: normal; font-weight: 500; color: #e3e8ef; }
+
+/* ---------------- 동료 ---------------- */
+.hud-mates { position: absolute; left: calc(24px + var(--safe-l) + 228 * var(--u)); top: calc(12px + var(--safe-t)); display: flex; gap: calc(8 * var(--u)); }
+.mt-chip { position: relative; width: calc(38 * var(--u)); height: calc(38 * var(--u)); padding: 0; border-radius: 50%; pointer-events: auto; background: conic-gradient(var(--good) var(--hp, 100%), rgba(10, 14, 20, 0.6) 0); box-shadow: 0 2px 8px rgba(6, 10, 16, 0.4); transition: transform 0.1s; }
+.mt-chip.down { filter: none; } .mt-chip:active { transform: scale(0.94); }
+.mt-chip.low { background: conic-gradient(#fa5c4c var(--hp, 100%), rgba(10, 14, 20, 0.6) 0); animation: lowhp 0.7s infinite; }
+.mt-chip canvas { position: absolute; inset: calc(3 * var(--u)); width: calc(100% - 6 * var(--u)); height: calc(100% - 6 * var(--u)); border-radius: 50%; background: #3a4656; }
+.mt-chip.down canvas { filter: grayscale(1) brightness(0.55); }
+.mt-chip span { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(14 * var(--u)); font-weight: 800; color: #fff; text-shadow: var(--shade); }
 
 /* ---------------- 임무 추적, 파티 ---------------- */
 .hud-left { position: absolute; left: calc(12px + var(--safe-l)); top: calc(10px + var(--safe-t) + 74 * var(--u)); width: calc(196 * var(--u)); font-size: calc(11 * var(--u)); }

@@ -51,7 +51,7 @@ export class Riding {
 
   // ---------------------------------------------------------- 태우기·내리기 (누구나)
   mount(ent, look, anim = true) {
-    if (!ent || ent.kind !== 'p' || !ent.model) return;
+    if (!ent || (ent.kind !== 'p' && !ent.mate) || !ent.model) return;
     const [coat, tack] = look.split('.'), was = ent.horse;
     let horse;
     try { horse = createHorse(COATS[coat] ? coat : 'jeolda', Number(tack) || 1); } catch (e) { console.error('말 만들기 실패', look, e); return; }

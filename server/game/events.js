@@ -8,6 +8,7 @@ import { createMonster, removeMonster, spotNear, engage } from './monsters.js';
 import { giveItems, addXp, rollDrop } from './rewards.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
+import { bondAll } from './mates.js';
 import { clamp, randInt, r2 } from './util.js';
 
 const KINDS = Object.keys(FIELD_EVENTS);
@@ -120,6 +121,7 @@ function finish(world, ev, ok) {
     addXp(world, p, xp);
     questCredit(world, p, 'event', ev.kind, 1);
     countDeed(world, p, 'event', 1);
+    bondAll(world, p, 'event');
   }
 }
 

@@ -5,6 +5,7 @@ import { MONSTERS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ST_STEALTH } from '../../shared/protocol.js';
 import { josa } from '../../shared/josa.js';
+import { MATES, mateLook } from '../../shared/mates.js';
 import { createMonster, removeMonster, engage, spotNear } from './monsters.js';
 import { createPawn, removePawn, setProp } from './pawns.js';
 import { partyOf, partyPlayers } from './party.js';
@@ -62,7 +63,7 @@ function drop(world, sc, e) { if (e) { sc.props.delete(e); removePawn(world, e);
 function friend(world, sc, who, x, z, o = {}) {
   const foe = scaleDef(MONSTERS[sc.o.foes?.[0]?.find?.((v) => typeof v === 'string') || 'imp'], sc.lv);
   const e = createPawn(world, {
-    kind: 'e', type: who.prop || 'mate', name: who.name, npcLook: who.look, x, z, lv: sc.lv, guard: 0, ghost: who.ghost ? 1 : 0,
+    kind: 'e', type: who.prop || 'mate', name: who.name, npcLook: who.look, ...(who.mate ? { classId: MATES[who.mate].cls, look: mateLook(who.mate, 1) } : null), x, z, lv: sc.lv, guard: 0, ghost: who.ghost ? 1 : 0,
     hp: Math.round(foe.atk * (who.hp || 13)), ...o,
   });
   sc.props.add(e);

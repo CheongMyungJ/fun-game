@@ -1,6 +1,6 @@
 // 사람도 몬스터도 아닌 것들: 몬스터가 노리는 우리 편(분신, 길동무, 지켜야 할 것)과 손댈 수 있는 기물(석등, 종, 짐)
 //   kind 'e' 우리 편: hp 가 있고 몬스터가 노린다(bait). 움직이면 mv·r 을 함께 바꾼다
-//             safe 면 다치지 않는다
+//             safe 면 다치지 않는다. 동료(mates.js)는 mate 가 있고, 구르는 동안(iframeUntil) 피하며 soft 만큼만 아프다
 //   kind 'o' 기물   : s(모습 번호)만 바뀐다. use(p) 가 있으면 가까이서 손댈 수 있다. hold 는 손대는 데 걸리는 초
 //                  only(p) 가 있으면 그 사람에게만 보인다
 import { hurtDamage } from '../../shared/formulas.js';
@@ -33,7 +33,7 @@ export function removePawn(world, e) {
 export const bodyOf = (world, id) => world.players.get(id) || world.pawns.get(id);
 
 export function pawnMsg(e) {
-  if (e.kind === 'e') return { id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined, gh: e.ghost || undefined };
+  if (e.kind === 'e') return { id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined, gh: e.ghost || undefined, mt: e.mate, rd: e.ride || undefined };
   return { id: e.id, k: 'o', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), s: e.s, u: e.use ? 1 : 0, n: e.name || undefined, d: e.hold || undefined };
 }
 
@@ -47,7 +47,8 @@ export function setProp(world, e, s, usable) {
 // 몬스터에게 맞음. o: { atk, mult, lv }
 export function hurtPawn(world, e, srcId, atk, mult, lv) {
   if (e.dead || e.gone || e.safe) return 0;
-  const dmg = hurtDamage(atk, mult, e.guard, lv, Math.random());
+  if (e.iframeUntil > world.now) { world.sendNear(e, { t: 'miss', s: srcId, g: e.id }); return 0; }
+  const dmg = Math.max(1, Math.round(hurtDamage(atk, mult, e.guard, lv, Math.random()) * (e.soft || 1)));
   e.hp -= dmg;
   world.sendNear(e, { t: 'hit', s: srcId, g: e.id, d: dmg, c: 0, hp: Math.max(0, Math.ceil(e.hp)) });
   e.onHurt?.(dmg, srcId);

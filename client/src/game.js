@@ -13,7 +13,7 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
-import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, cancelMonsterAttack } from './combatfx.js';
+import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
 import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
@@ -355,7 +355,7 @@ export class Game {
     net.on('snap', (m) => E.snap(m.s));
     net.on('cast', (m) => {
       const ent = E.get(m.id);
-      if (!ent || ent.isMe || ent.kind !== 'p') return;
+      if (!ent || ent.isMe || (ent.kind !== 'p' && !ent.mate)) return;
       if (m.k === 'dodge') { ent.r = ent.tr = m.r; ent.model.play?.('dodge', DODGE.dur); playDodge(this, ent, m.r); return; }
       const cls = CLASSES[ent.classId], def = resolveAction(ent.classId, m.k, 1, m.v);
       if (!cls || !def) return;
@@ -363,6 +363,9 @@ export class Game {
       if (Math.hypot(ent.x - m.x, ent.z - m.z) > 3) { ent.x = m.x; ent.z = m.z; }
       playAction(this, ent, cls, def, m.r, m.d);
     });
+    // 동료의 말과 약손
+    net.on('mateSay', (m) => E.say(E.get(m.id), m.txt));
+    net.on('mateHeal', (m) => { const ent = E.get(m.id), to = E.get(m.to); if (ent) playMend(this, ent, to); });
     net.on('matk', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'm') playMonsterAttack(this, ent, m); });
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));

@@ -9,6 +9,7 @@ import { gridOf } from './aoi.js';
 import { countDeed } from './deeds.js';
 import { eventHit } from './events.js';
 import { artOnHit, artOnDodge, gainSpirit } from './arts.js';
+import { mateKill, mateUlt } from './mates.js';
 import { normAngle } from './util.js';
 
 const has = (p, id) => p.fx[id] || 0;
@@ -97,7 +98,7 @@ export function strike(world, p, m, mult, o = {}) {
   if (has(p, 'finisher') && m.hp < m.mhp * 0.3) k *= 1 + 0.3 * has(p, 'finisher');
   const crit = Math.random() < s.crit + (o.crit || 0);
   const dmg = calcDamage(s.atk, k, m.def.def, crit, Math.random(), CRIT_MULT + mods.critd);
-  p.lastCombatAt = now;
+  p.lastCombatAt = now; p.hitId = m.id;
   m.hp -= dmg;
   m.dmgBy.set(p.id, (m.dmgBy.get(p.id) || 0) + dmg);
   if (m.ev) eventHit(world, p, m, dmg);
@@ -156,6 +157,7 @@ export const dodgeCost = (p, cost) => (has(p, 'feather') ? cost * 0.7 : cost);
 export function onUlt(world, p) {
   if (has(p, 'fury')) addBuff(world, p, { id: 'fury', name: '투지', atk: 0.25 }, 8);
   countDeed(world, p, 'ult', 1);
+  mateUlt(world, p);
 }
 
 // 몬스터에게 맞은 뒤
@@ -180,6 +182,7 @@ export function surviveLethal(world, p) {
 }
 
 export function onKill(world, p, m) {
+  mateKill(world, p, m);
   const h = has(p, 'harvest');
   if (h && !p.dead) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * 0.04 * h); gainRage(world, p, 6 * h); }
   const b = has(p, 'burst');
