@@ -260,7 +260,7 @@ button.itile:active { filter: brightness(1.3); }
   background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--gc) 78%, #000 22%), color-mix(in srgb, var(--gc) 52%, #000 48%) 62%, color-mix(in srgb, var(--gc) 26%, #000 74%));
   box-shadow: 0 0 0 2px #0b0806, 0 0 0 3.5px rgba(226, 180, 88, 0.55), inset 0 -5px 9px rgba(0, 0, 0, 0.4);
 }
-.glyph .mk, .ch-badge .mk, .class-skills .mk { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.85)); }
+.glyph .sym, .ch-badge .sym, .class-skills .sym { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.85)); }
 .glyph.teal { --gc: var(--teal); }
 /* ---------------- 두 칸 배치(목록 + 상세) ---------------- */
 .two { display: flex; gap: 10px; }

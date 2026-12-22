@@ -135,7 +135,7 @@ const ALIAS = {
 };
 
 export const hasMark = (name) => Object.hasOwn(M, name) || (Object.hasOwn(ALIAS, name) ? hasMark(ALIAS[name]) : hasUiIcon(name));
-export function mark(name, cls = 'mk') {
+export function mark(name, cls = 'sym') {
   const key = Object.hasOwn(ALIAS, name) ? ALIAS[name] : name;
   if (!Object.hasOwn(M, key)) return uiIcon(key, cls);
   return `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${M[key]}</svg>`;

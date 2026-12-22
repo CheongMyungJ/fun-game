@@ -423,4 +423,4 @@
 
 @keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }
 /* 튜토리얼 글 속의 작은 표식 */
-.tut em .mk { display: inline-block; vertical-align: -0.25em; }
+.tut em .sym { display: inline-block; vertical-align: -0.25em; }

@@ -53,4 +53,4 @@ input { font: inherit; }
 .btn:disabled, .btn.disabled { opacity: 0.45; pointer-events: none; }
 
 /* 표식(marks.js): 글자 자리에 들어가는 그림. 글자 크기와 글자색을 따른다 */
-.mk { display: block; width: 1.3em; height: 1.3em; flex: none; overflow: visible; }
+.sym { display: block; width: 1.3em; height: 1.3em; flex: none; overflow: visible; }

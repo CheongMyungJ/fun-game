@@ -55,3 +55,13 @@ test('현판 글씨: 글자마다 획이 있고 칸을 벗어나지 않는다', 
   }
   assert.throws(() => hangul('뷁'));
 });
+
+test('표식의 이름(sym)을 다른 화면 요소가 함께 쓰지 않는다', () => {
+  // 예전에 이름이 겹쳐 장터 화면이 1.3em 으로 줄어든 적이 있다
+  assert.match(mark(MARKS[0]), /class="ic sym"/);
+  const ui = path.join(root, 'client/src/ui'), bad = [];
+  for (const f of fs.readdirSync(ui).filter((x) => x.endsWith('.js') && x !== 'marks.js')) {
+    for (const m of fs.readFileSync(path.join(ui, f), 'utf8').matchAll(/class(?:: |=)['"`]([^'"`]*)/g)) if (m[1].split(/\s+/).includes('sym')) bad.push(`${f}: ${m[1]}`);
+  }
+  assert.deepEqual(bad, []);
+});
