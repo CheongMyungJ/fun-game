@@ -3,6 +3,7 @@
 import { state, events, serverNow } from './state.js';
 import { WS_PATH } from '@shared/protocol.js';
 import { reportError } from './report.js';
+import { DUNGEONS } from '@shared/dungeons.js';
 import { newBuild } from '@shared/growth.js';
 import { newDress } from '@shared/looks.js';
 
@@ -125,6 +126,7 @@ function applyWelcome(msg) {
   state.sk = c.sk || newBuild();
   state.deeds = c.deeds || { cnt: {}, got: [], title: '' };
   state.trial = c.trial || { best: 0, wk: '', wf: 0, last: 0 };
+  state.dun = c.dun || { day: '', got: {}, n: {}, best: {} };
   state.run = null;
   state.events = new Map((msg.events || []).map((e) => [e.id, e]));
   state.duel = null;
@@ -155,6 +157,21 @@ function applyFriends(m) {
 function applyGuild(m) {
   if (m.s === 'set') { state.guild = m.g; state.joins = { inv: [], ask: [] }; } else if (m.s === 'none') { state.guild = null; state.joins = { inv: m.inv, ask: m.ask }; } else if (m.s === 'wk' && state.guild) Object.assign(state.guild, { lv: m.lv, xp: m.xp, wk: m.wk });
   else if (m.s === 'on') { const x = state.guild?.m.find((q) => q.cid === m.cid); if (x) Object.assign(x, { on: m.on, lv: m.lv, seen: m.seen || x.seen }); }
+}
+
+// 던전. 진행 상황은 시련과 같은 state.run 에 둔다(dun 이 있으면 던전). d: 던전 정의
+function applyDun(m) {
+  const r = state.run;
+  if (m.s === 'rec') state.dun = m.dun;
+  else if (m.s === 'in') state.run = { dun: m.d, d: DUNGEONS[m.d], hard: !!m.hard, lv: m.lv, open: m.open, room: m.room, lives: m.lives, at: m.at, end: m.end, m: m.m, goal: null, down: false };
+  else if (m.s === 'end') state.run = null;
+  else if (!r?.d) return;
+  else if (m.s === 'goal') r.goal = m;
+  else if (m.s === 'open') Object.assign(r, { open: m.open, room: m.room, down: false });
+  else if (m.s === 'down') Object.assign(r, { down: true, lives: m.lives });
+  else if (m.s === 'lives') r.lives = m.lives;
+  else if (m.s === 'boss') r.boss = m.m;
+  else if (m.s === 'won') Object.assign(r, { won: m.sec || 1, down: false });
 }
 
 // 상태를 갱신하는 메시지들. 그 밖의 메시지는 handlers 로.
@@ -197,6 +214,7 @@ function dispatch(msg) {
       events.emit('deed', msg);
       break;
     case 'trial': applyTrial(msg); events.emit('trial', msg); break;
+    case 'dun': applyDun(msg); events.emit('dun', msg); break;
     case 'event':
       if (msg.s === 'start') state.events.set(msg.e.id, msg.e);
       else if (msg.s === 'prog') { const e = state.events.get(msg.id); if (e) { e.v = msg.v; e.x = msg.x; e.z = msg.z; } }

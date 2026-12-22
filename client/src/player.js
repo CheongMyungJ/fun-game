@@ -178,12 +178,17 @@ export class PlayerController {
   passable(x0, z0, x1, z1) {
     if (Math.abs(x1) > WORLD.bound - 2 || Math.abs(z1) > WORLD.bound - 2) return false;
     const g1 = groundAt(x1, z1);
-    if (g1 < -(MAX_WADE_DEPTH - 0.15)) return false;
+    if (g1 < -(MAX_WADE_DEPTH - 0.15) || !this.game.dun.walk(x0, z0, x1, z1)) return false;
     const d = Math.hypot(x1 - x0, z1 - z0);
     if (d > 0.01 && (g1 - groundAt(x0, z0)) / d > 1.6) return false;   // 너무 가파른 오르막
     return true;
   }
 
+  // 나무·건물, 굳은 기물에서 밀려난 자리를 out2 에 담는다
+  collide(x, z) {
+    resolveCollision(x, z, 0.42, out2);
+    if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], 0.42, out2);
+  }
   moveBy(dx, dz) {
     const ent = this.ent;
     const len = Math.hypot(dx, dz);
@@ -191,11 +196,11 @@ export class PlayerController {
     const steps = Math.max(1, Math.ceil(len / 0.5));
     const sx = dx / steps, sz = dz / steps;
     for (let i = 0; i < steps; i++) {
-      resolveCollision(ent.x + sx, ent.z + sz, 0.42, out2);
+      this.collide(ent.x + sx, ent.z + sz);
       if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
-      resolveCollision(ent.x + sx, ent.z, 0.42, out2);
+      this.collide(ent.x + sx, ent.z);
       if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
-      resolveCollision(ent.x, ent.z + sz, 0.42, out2);
+      this.collide(ent.x, ent.z + sz);
       if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
       break;
     }
@@ -369,7 +374,7 @@ export class PlayerController {
       else if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
       else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: { herb: 'herb', ore: 'pick', chest: 'chest' }[near.def.kind] || 'axe' };
       else if (heightAt(ent.x, ent.z) > -0.3 || deckHeight(ent.x, ent.z) > -Infinity) {
-        const spot = fishingSpotAt(ent.x, ent.z);
+        const spot = !state.run && fishingSpotAt(ent.x, ent.z);
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }

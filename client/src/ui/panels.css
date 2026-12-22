@@ -33,11 +33,11 @@
 }
 .pn-rail::-webkit-scrollbar { display: none; }
 .pn-rail button {
-  flex: 1 1 0; min-height: 35px; max-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  flex: 1 1 0; min-height: 31px; max-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   border-radius: 8px 0 0 8px; color: var(--paper-dim); border: 1px solid transparent; border-right: 0;
 }
-.pn-rail button b { font-family: var(--font-title); font-size: 17px; line-height: 1; font-weight: 700; }
-.pn-rail button span { font-size: 10px; letter-spacing: -0.02em; }
+.pn-rail button b { font-family: var(--font-title); font-size: 16px; line-height: 1; font-weight: 700; }
+.pn-rail button span { font-size: 9.5px; line-height: 1.2; letter-spacing: -0.02em; }
 .pn-rail button.on { color: #fff3da; background: linear-gradient(90deg, var(--red-2), rgba(143, 42, 32, 0.25)); border-color: rgba(240, 160, 143, 0.35); }
 .pn-rail button.on b { color: var(--gold); }
 
@@ -573,6 +573,17 @@ body > .dlg-wrap { position: fixed; z-index: 80; }
 .duel-btns .btn { min-height: 40px; min-width: 60px; }
 .duel-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--gold); transform-origin: left; animation: duel-timer linear forwards; }
 @keyframes duel-timer { to { transform: scaleX(0); } }
+
+/* 던전 */
+.dn-list { display: flex; flex-direction: column; gap: 6px; } .two.dunp > :first-child { flex: 0 0 34%; }
+.dn-item { display: flex; align-items: center; gap: 9px; padding: 7px 9px; text-align: left; border-radius: 9px; border: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 22%, transparent), rgba(0, 0, 0, 0.18) 60%); }
+.dn-item > i, .dn-head > i { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 9px; font-style: normal; font-family: var(--font-title); font-size: 22px; font-weight: 900; color: #fff6e0; background: radial-gradient(circle at 35% 28%, var(--dc), #1a130c 82%); border: 1px solid color-mix(in srgb, var(--dc) 70%, #fff); }
+.dn-item div { flex: 1; min-width: 0; } .dn-item b { display: block; font-size: 14px; color: var(--paper); } .dn-item small { font-size: 11px; color: var(--paper-dim); } .dn-item em { font-style: normal; font-size: 10.5px; color: #a8e08a; white-space: nowrap; }
+.dn-item.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); } .dn-item.shut { opacity: 0.55; }
+.dn-head { display: flex; align-items: center; gap: 10px; } .dn-head > div:nth-child(2) { flex: 1; min-width: 0; } .dn-head b { font-family: var(--font-title); font-size: 18px; color: var(--paper); display: block; } .dn-head small { font-size: 11.5px; color: var(--paper-dim); } .dn-head .seg button { min-height: 34px; }
+.dn-tip { margin: 6px 0; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; color: var(--paper-2); border-left: 3px solid var(--dc); background: rgba(0, 0, 0, 0.2); border-radius: 0 7px 7px 0; } .dn-tip b { margin-right: 7px; color: var(--gold); font-size: 11.5px; }
+.dn-facts { display: flex; gap: 6px; } .dn-facts div { flex: 1; padding: 5px 8px; border-radius: 7px; background: rgba(0, 0, 0, 0.2); } .dn-facts small { display: block; font-size: 10.5px; color: var(--paper-dim); } .dn-facts b { font-size: 13.5px; color: var(--paper); }
+.dn-rw { margin-top: 7px; } .dn-rw > small { font-size: 11px; color: var(--paper-dim); }
 
 /* 좁은 화면 보정 */
 @media (max-width: 720px) {

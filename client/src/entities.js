@@ -71,6 +71,7 @@ export class Entities {
     this.game = game;
     this.scene = game.world.scene;
     this.map = new Map();
+    this.props = new Set();      // 기물(부딪히는 것)
     this.npcs = [];
     this.me = null;
     this.clock = 0;
@@ -169,6 +170,7 @@ export class Entities {
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null;
         this._attach(ent, createMonster(e.m));
+        if (e.fm) ent.model.setForm?.(e.fm, true);
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = lv - (state.me?.lv || 1);
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
@@ -187,7 +189,7 @@ export class Entities {
         // 우리 편: 분신, 길동무, 지켜야 할 것
         ent.name = e.n || ''; ent.ally = true; ent.own = e.own; ent.mid = e.m;
         const prop = PROPS[e.m];
-        if (prop) { ent.look = prop; const o = createProp(e.m); this._attach(ent, o); ent.radius = prop.rad || 0.8; }
+        if (prop) { ent.look = prop; this._attach(ent, createProp(e.m)); ent.radius = prop.rad || 0.8; ent.model.setState?.(0, true, this.game, ent); this.props.add(ent); }
         else {
           this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; }
@@ -197,7 +199,7 @@ export class Entities {
         const look = PROPS[e.m];
         ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
         this._attach(ent, createProp(e.m));
-        ent.model.setState?.(e.s, true);
+        ent.model.setState?.(e.s, true, this.game, ent); this.props.add(ent);
         if (ent.name) ent.plate = this._plate('p-node', `<div class="pl-name">${esc(ent.name)}</div>`);
       } else return null;
     } catch (err) { console.error('엔티티 생성 실패', e, err); return null; }
@@ -267,6 +269,7 @@ export class Entities {
   }
 
   _destroy(ent) {
+    this.props.delete(ent);
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
     if (ent.group) this.scene.remove(ent.group);
     try { ent.model?.dispose?.(); } catch { /* 무시 */ }

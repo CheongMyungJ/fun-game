@@ -5,12 +5,14 @@ import { state, events } from '../state.js';
 import { net } from '../net.js';
 import { CLASSES } from '@shared/classes.js';
 import { PARTY } from '@shared/constants.js';
+import { DUNGEONS } from '@shared/dungeons.js';
 import { h } from './dom.js';
 import { uiIcon } from './icons.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
 import { questsPanel, lifePanel } from './p_info.js';
 import { skillsPanel, deedsPanel } from './p_growth.js';
 import { trialQuitPanel, trialEndPanel } from './p_trial.js';
+import { dungeonPanel, dungeonEndPanel } from './p_dungeon.js';
 import { mapPanel, settingsPanel } from './p_misc.js';
 import { peoplePanel, playerPanel } from './p_people.js';
 import { npcPanel } from './p_npc.js';
@@ -19,14 +21,14 @@ import { marketPanel } from './p_market.js';
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
-  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel,
+  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 도장 글자, 이름]
 const RAIL = [
   ['inventory', '囊', '가방'], ['character', '身', '캐릭터'], ['skills', '武', '무공'], ['quests', '任', '임무'],
-  ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['bazaar', '市', '장터'], ['settings', '設', '설정'],
+  ['dungeon', '洞', '던전'], ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['bazaar', '市', '장터'], ['settings', '設', '설정'],
 ];
-const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dress'];
+const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress'];
 const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll', 'mk', 'guild'];
 
 let root = null;
@@ -49,6 +51,7 @@ export function initPanels({ game: g }) {
   events.on('event', (msg) => { if (cur?.name === 'map' && msg.s !== 'prog') softRefresh(); });
   events.on('duel', onDuel);
   events.on('trial', onTrial);
+  events.on('dun', onDun);
   events.on('party', onParty);
   events.on('friends', onFriends);
   events.on('guild', onGuild);
@@ -222,6 +225,16 @@ function onTrial(msg) {
   if (msg.s !== 'req') return;
   showAsk({
     kind: 'trial', seal: '虎', name: msg.n, text: ` 님이 산군의 시련 ${msg.f}층에 함께 오르자고 합니다.`, hint: '어디에 있든 바로 제단으로 갑니다. 시련이 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
+    answer: (ok) => net.send({ t: 'trialAns', ok }),
+  });
+}
+function onDun(msg) {
+  if (!root) return;
+  if (msg.s === 'in') { if (ask?.kind === 'trial') hideAsk(); if (cur) closePanels(); }
+  if (msg.s !== 'req') return;
+  const d = DUNGEONS[msg.d];
+  showAsk({
+    kind: 'trial', seal: d.glyph, name: msg.n, text: ` 님이 ‘${d.name}’${msg.hard ? '(어려움)' : ''}에 함께 들어가자고 합니다.`, hint: '어디에 있든 바로 들어갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
     answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
 }

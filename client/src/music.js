@@ -10,6 +10,7 @@ const MOODS = {
   field: { root: 196.0, scale: PYEONG, beat: 0.5, density: 0.5, drum: 0.3 },
   wild: { root: 174.6, scale: GYEMYEON, beat: 0.52, density: 0.5, drum: 0.6 },
   night: { root: 164.8, scale: GYEMYEON, beat: 0.66, density: 0.34, drum: 0.1 },
+  dun: { root: 155.6, scale: GYEMYEON, beat: 0.6, density: 0.42, drum: 0.45 },
   battle: { root: 164.8, scale: GYEMYEON, beat: 0.34, density: 0.78, drum: 1, drive: true },
 };
 // 반 마디(3박)를 채우는 리듬 꼴. 숫자는 박 길이

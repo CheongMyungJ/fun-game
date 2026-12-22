@@ -1,4 +1,5 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
 import { collect } from '../../shared/looks.js';
@@ -158,6 +159,8 @@ function cheat(world, p, cmd, a) {
       }
       break;
     }
+    // /hp n  둘레 몬스터의 체력을 n% 로
+    case 'hp': gridOf(world, p).forNear(p.cell, (c) => { for (const e of c.others) if (e.kind === 'm' && !e.dead) { e.hp = Math.max(1, Math.round(e.mhp * clamp(Number(a[0]) || 50, 1, 100) / 100)); e.dmgBy.set(p.id, 1); world.sendHp(e); } }); break;
     // /mob 종류 [레벨] [정예]  옆에 몬스터를 불러낸다
     case 'mob': {
       const base = Object.hasOwn(MONSTERS, a[0]) ? MONSTERS[a[0]] : null;
@@ -175,6 +178,7 @@ function cheat(world, p, cmd, a) {
       break;
     }
     case 'rage': p.rage = 100; world.send(p, { t: 'me', rage: 100 }); p.sent.rage = 100; break;
+    case 'room': if (p.run?.dun) skipTo(world, p, Math.floor(Number(a[0])) || 1); break;
     case 'floor': p.trial.best = clamp(Math.floor(Number(a[0])) || 0, 0, 50); world.send(p, { t: 'trial', s: 'rec', trial: p.trial }); break;
     case 'life': {
       if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');

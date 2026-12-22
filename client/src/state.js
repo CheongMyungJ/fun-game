@@ -61,6 +61,7 @@ export const state = {
   mail: { list: [], more: 0 },                    // 우편함
   sk: { r: {}, t: {}, p: {} },                    // 기술 단련·비결·수련 (shared/growth.js)
   deeds: { cnt: {}, got: [], title: '' },         // 업적: 쌓인 값, 보상을 받은 것, 단 칭호
+  dun: { day: '', got: {}, n: {}, best: {} },   // 던전 기록
   trial: { best: 0, wk: '', wf: 0, last: 0 },     // 산군의 시련 기록
   run: null,          // 진행 중인 시련 { f, start, m, boons, phase, lv, boss, at, until, left, w, ws, ch, picks, wait, down }
   events: new Map(),  // 돌발 사건 { id → { id, k, x, z, lv, until, v } }

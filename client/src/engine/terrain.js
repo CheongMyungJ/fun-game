@@ -65,7 +65,7 @@ function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1]
 
 // 숲 바닥(낙엽·솔잎이 깔린 짙은 땅)이 되는 정도
 const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5 };
-// out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 흙길, 바위, 숲 바닥]
+// out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 그을린 판돌(대장간), 바위, 숲 바닥]
 const _gc = new Float32Array(11);
 function colorAt(x, z, h, slope, out = _gc) {
   const bi = biomeAt(x, z);
@@ -92,7 +92,7 @@ function colorAt(x, z, h, slope, out = _gc) {
   const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
   if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
-  let pave = da < ALTAR.r + 2 ? 1 : 0, path = rd < 5 ? smoothstep(4.6, 1.2, rd) : 0;
+  let pave = da < ALTAR.r + 2 ? 1 : 0;
   if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = COL.dirt; } }
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);
@@ -104,10 +104,12 @@ function colorAt(x, z, h, slope, out = _gc) {
     }
   }
   // 던전 바닥: 방과 길에는 돌을 깐다
+  let burnt = 0;
   const dn = dungeonAt(x, z, 4), de = dn ? dunEdge(dn, x, z) : 9;
   if (dn && de < 6) {
     ow = Math.max(ow, smoothstep(0.6, -1.2, de)); if (de < 0.6) oc = COL['d' + dn.id];
-    pave = dn.id === 'forge' ? 0 : smoothstep(0.4, -1.6, de) * (dn.id === 'temple' ? 0.62 + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1 : 0.9);
+    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
+    burnt = dn.id === 'forge' ? 1 : 0;
     if (dn.id === 'forge') { const w = vnoise(x / 4, z / 4, 56); if (w > 0.6 && de < 0) oc = COL.scorch; }
     if (de >= 0.6) { oc = COL.rock; ow = Math.max(ow, dn.id === 'temple' ? 0.35 : 0.9); }
   }
@@ -119,7 +121,7 @@ function colorAt(x, z, h, slope, out = _gc) {
   }
   out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
   out[3] = oc[0]; out[4] = oc[1]; out[5] = oc[2]; out[6] = ow;
-  out[7] = h > 0.2 ? pave : 0; out[8] = path; out[9] = smoothstep(0.42, 0.85, slope); out[10] = (FLOOR[bi.biome] || 0) * smoothstep(0.1, 0.4, bi.w);
+  out[7] = h > 0.2 ? pave : 0; out[8] = burnt; out[9] = smoothstep(0.42, 0.85, slope); out[10] = (FLOOR[bi.biome] || 0) * smoothstep(0.1, 0.4, bi.w);
   return out;
 }
 
@@ -197,7 +199,9 @@ function terrainMaterial() {
 			#endif
 			vec3 stone = mix( vec3( 0.42, 0.37, 0.31 ), vec3( 0.68, 0.62, 0.52 ), sl.g ) * ( 0.94 + 0.12 * nC.r );
 			stone *= 1.0 + clamp( edge, -0.6, 0.6 ) * 0.5;
+			stone *= mix( vec3( 1.0 ), vec3( 0.42, 0.33, 0.36 ), vKind.g );
 			vec3 gap = mix( vec3( 0.3, 0.25, 0.18 ), vec3( 0.24, 0.31, 0.13 ), smoothstep( 0.5, 0.68, nB.a ) );
+			gap = mix( gap, vec3( 0.95, 0.24, 0.05 ) * smoothstep( 0.4, 0.62, nA.r ) + vec3( 0.07, 0.03, 0.03 ), vKind.g );
 			stone = mix( gap, stone, smoothstep( 0.02, 0.26, sl.r ) );
 			float pv = smoothstep( 0.42, 0.56, vKind.r + ( sl.g - 0.5 ) * 0.42 + ( nB.r - 0.5 ) * 0.3 );
 			bare = mix( bare, stone, pv );

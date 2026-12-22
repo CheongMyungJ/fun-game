@@ -84,7 +84,7 @@ export class DungeonScene {
     const d = DUNGEONS[id], R = rng(77 + d.lv), g = (this.group = new THREE.Group());
     this.world = world; this.d = d; this.t = 0; this.mats = [];
     g.name = 'dungeon';
-    const mat = fadeMaterial(baseMaterial()), line = propOutline({ thick: 0.02 }), glow = glowMaterial();
+    const mat = fadeMaterial(baseMaterial()), line = propOutline({ thick: 0.02 }), glow = fadeMaterial(glowMaterial());
     const mesh = (B, G, inst) => {
       const b = B.build(), l = G.build(), out = [];
       for (const [geo, m, sh] of [[b, mat, true], [l, glow, false]]) {

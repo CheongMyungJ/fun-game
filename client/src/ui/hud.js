@@ -16,6 +16,9 @@ import { gearName } from '@shared/gear.js';
 import { dailyQuests } from '@shared/daily.js';
 import { state, events, serverNow, countItem, load, store } from '../state.js';
 import { net } from '../net.js';
+import { dungeonReady } from './p_dungeon.js';
+import { ST_STEALTH } from '@shared/protocol.js';
+import { DUNGEON, DUNGEONS, roomPos } from '@shared/dungeons.js';
 import { openPanel, isPanelOpen, closePanels } from './panels.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
@@ -63,6 +66,7 @@ const HTML = `
 <div class="hud-more hidden">
   <button data-panel="character">${uiIcon('person')}캐릭터</button>
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
+  <button data-panel="dungeon">${uiIcon('torii')}던전<i class="dot d-dun hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
@@ -75,6 +79,7 @@ const HTML = `
 <div class="hud-feed"></div>
 <div class="hud-center"></div>
 <div class="hud-channel hidden"><span></span><div class="bar"><i></i></div></div>
+<div class="hud-carry hidden"><i></i><b></b><span></span></div>
 <div class="hud-nav hidden"><span class="nav-ic">${uiIcon('walk')}</span><b></b><em></em><button class="nav-stop">멈춤</button></div>
 <div class="hud-notice hidden"></div>
 <div class="hud-fish hidden"><div class="fish-icon">${uiIcon('hook')}</div><div class="fish-text"></div></div>
@@ -191,7 +196,7 @@ export class Hud {
     }
     press(this.q('.menu-more'), () => { this.q('.hud-more').classList.toggle('hidden'); g.sfx.play('ui'); });
     press(this.q('.hud-map'), () => { g.input.reset(); openPanel('map'); });
-    press(this.q('.death-btn'), () => { if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
+    press(this.q('.death-btn'), () => { if (state.run?.d) net.send({ t: 'respawn' }); else if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
     press(this.q('.duel-quit'), () => net.send({ t: 'duelQuit' }));
 
     press(this.q('.nav-stop'), () => g.nav.stop());
@@ -328,7 +333,7 @@ export class Hud {
     events.on('interact', (it) => this.setInteract(it));
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
     events.on('zone', (a) => this.onZone(a));
-    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); });
+    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
     events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
@@ -339,6 +344,7 @@ export class Hud {
     });
     events.on('fishing', (f) => this.onFishing(f));
     events.on('duel', (m) => this.onDuel(m));
+    events.on('dun', (m) => this.onDun(m));
     events.on('craftOk', (m) => { this.game.sfx.play('ok'); this.feed(`${itemIcon(m.item)}${ITEMS[m.item]?.name || ''} 제작 완료`, 'good'); });
   }
 
@@ -579,6 +585,7 @@ export class Hud {
     const cnt = state.deeds.cnt, got = new Set(state.deeds.got);
     const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && pointsLeft(state.me.lv, state.sk) > 0;
     this.q('.d-deed').classList.toggle('hidden', !deed);
+    this.q('.d-dun').classList.toggle('hidden', !dungeonReady());
     this.q('.d-sk').classList.toggle('hidden', !sk);
     const people = state.friends.reqs.length > 0 || guildWaiting() > 0, mail = state.mail.list.length > 0;
     this.q('.d-people').classList.toggle('hidden', !people);
@@ -648,6 +655,8 @@ export class Hud {
     this.el.classList.toggle('in-run', !!r);
     box.classList.toggle('hidden', !r);
     if (!r) return;
+    if (r.d) { this._drawDun(r, box); return; }
+    if (box.dataset.k === 'dun') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
     if (!box.firstChild) box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-boons"></div>';
     const boons = Object.entries(r.boons || {});
     const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
@@ -659,6 +668,7 @@ export class Hud {
   _tickRun() {
     const r = state.run;
     if (!r) return;
+    if (r.d) { this._tickDun(r); return; }
     const at = r.phase === 'fight' ? r.until : r.phase === 'ready' ? r.at : 0, el = this.q('.hud-run').querySelector('.run-time');
     const left = at ? Math.max(0, Math.ceil((at - serverNow()) / 1000)) : 0;
     if (el) { el.textContent = at ? mmss(left) : ''; el.classList.toggle('hurry', r.phase === 'fight' && left <= 15); }
@@ -677,6 +687,51 @@ export class Hud {
       return `<button class="pk${b.rare ? ' rare' : ''}" data-b="${id}" style="--i:${i}"><i>${b.glyph}</i><b>${b.name}</b><p>${b.desc}</p><small>${b.max > 1 ? '●'.repeat(n) + '<u>●</u>' + '○'.repeat(Math.max(0, b.max - n - 1)) : '한 번만'}</small></button>`;
     }).join('')}</div>`;
     this._tickRun();
+  }
+
+  // ---------------------------------------------------------- 던전
+  onDun(m) {
+    const r = state.run;
+    if (m.s === 'wait') this.toast(`파티원 ${m.n}명의 대답을 기다립니다. (최대 ${m.sec}초)`);
+    else if (m.s === 'in') { this.setInteract(null); this.setLeftTab(this.leftTab); this.hideDeath(); }
+    else if (m.s === 'end') { this.setCarry(null); this.setLeftTab(this.leftTab); this.hideDeath(); this.refreshEvents(); openPanel('dungeonEnd', m); }
+    else if (m.s === 'open') { this.hideDeath(); this.center('길이 열렸다', m.txt === '길이 열렸습니다' ? `${m.room}번째 방으로 나아가세요` : m.txt, 'gold'); }
+    else if (m.s === 'read') { this.bossLine(`“${m.txt}”`); this.game.sfx.play('ok'); }
+    else if (m.s === 'line') this.bossLine(m.txt);
+    else if (m.s === 'down') this.showDeath();
+    else if (m.s === 'won') { this.hideDeath(); this.center(r?.d.name || '', `${mmss(m.sec)} 만에 깼습니다!`, 'gold'); }
+    if (r || m.s === 'end') this.refreshRun();
+    this.refreshDots();
+  }
+  _drawDun(r, box) {
+    if (box.dataset.k !== 'dun') { box.dataset.k = 'dun'; box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-steps"></div><div class="run-what"></div><div class="run-sub"></div><div class="run-live"></div>'; }
+    const g = r.goal || {}, [top, steps, what, sub, live] = box.children, n = r.d.rooms.length - 1;
+    box.style.setProperty('--rc', r.d.color);
+    top.firstChild.textContent = r.d.name;
+    steps.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${r.won || i + 1 < r.room ? 'done' : i + 1 === r.room ? 'on' : ''}${i === n - 1 ? ' boss' : ''}"></i>`).join('');
+    what.innerHTML = esc(g.txt || '') + (g.of ? ` <em>${g.n}/${g.of}</em>` : '');
+    sub.textContent = g.sub || ''; sub.classList.toggle('hidden', !g.sub);
+    live.innerHTML = r.won ? '' : `남은 넋 ${'<i></i>'.repeat(Math.max(0, r.lives))}${r.lives ? '' : '<u>없음</u>'}`;
+    this._tickDun(r);
+  }
+  _tickDun(r) {
+    const el = this.q('.hud-run').querySelector('.run-time'), g = r.goal, at = g?.until || (r.won ? 0 : r.end);
+    if (!el) return;
+    const left = Math.max(0, Math.ceil((at - serverNow()) / 1000));
+    el.textContent = at ? mmss(left) : ''; el.classList.toggle('hurry', !!at && !g?.until && left <= 60);
+  }
+  // 우두머리가 나타날 때 이름을 크게 새긴다
+  bossCut(def) { this.center(def.name, '우두머리가 나타났습니다', 'red'); }
+  // 들고 있는 짐과 남은 시간
+  setCarry(c) {
+    const el = this.q('.hud-carry');
+    clearInterval(this._carryT);
+    el.classList.toggle('hidden', !c);
+    if (!c) return;
+    const name = { ember: '불씨', pack: '짐', letter: '밀서' }[c.k] || '짐', end = performance.now() + c.dur * 1000;
+    el.children[1].textContent = name; el.dataset.k = c.k;
+    const tick = () => { const s = Math.max(0, (end - performance.now()) / 1000); el.children[2].textContent = s.toFixed(1); el.classList.toggle('hurry', s < 4); el.firstChild.style.transform = `scaleX(${Math.min(1, s / c.dur)})`; };
+    tick(); this._carryT = setInterval(tick, 100);
   }
 
   // ---------------------------------------------------------- 전투 연출
@@ -739,7 +794,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? '층을 넘어 가호를 모으세요' : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? '층을 넘어 가호를 모으세요' : a.kind === 'dun' ? (state.run?.hard ? '어려움' : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -797,6 +852,13 @@ export class Hud {
   showDeath(left = 0) {
     this.deathAt = serverNow() + DEATH.respawnDelay * 1000;
     const run = !!state.run;
+    if (state.run?.d) {
+      const n = state.run.lives, others = state.run.m.length > 1;
+      this.q('.death-sub').textContent = n > 0 ? `넋이 ${n}개 남았습니다. 방 어귀에서 다시 일어납니다` : others ? '남은 넋이 없습니다. 동료가 이 방을 넘으면 다시 일어납니다' : '남은 넋이 없습니다';
+      this.q('.death-btn').classList.remove('hidden'); this.q('.hud-death').classList.add('run');
+      this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
+      return;
+    }
     this.q('.death-sub').textContent = !run ? '가까운 마을에서 다시 일어납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
     this.q('.death-btn').classList.toggle('hidden', run && !left);
     this.q('.hud-death').classList.toggle('run', run);
@@ -912,9 +974,9 @@ export class Hud {
       this.q('.hud-net').classList.toggle('hidden', net.silence() < 6000);
       if (this.game.saving) this._tickSave();
       if (!this.q('.hud-death').classList.contains('hidden')) {
-        const left = state.run ? 0 : Math.ceil((this.deathAt - serverNow()) / 1000);
+        const left = state.run && !state.run.d ? 0 : Math.ceil((this.deathAt - serverNow()) / 1000);
         const btn = this.q('.death-btn');
-        btn.textContent = state.run ? '시련 나가기' : left > 0 ? `부활 (${left})` : '부활';
+        btn.textContent = state.run?.d ? (left > 0 ? `다시 일어서기 (${left})` : state.run.lives > 0 ? '다시 일어서기' : '나가기') : state.run ? '시련 나가기' : left > 0 ? `부활 (${left})` : '부활';
         btn.classList.toggle('disabled', left > 0);
       }
       this.q('.hud-more').classList.toggle('hidden', this.q('.hud-more').classList.contains('hidden') || isPanelOpen());
@@ -932,6 +994,11 @@ export class Hud {
   // 첫 번째 임무가 있는 곳(미니맵 화살표)
   _trackGoal() {
     const id = this.q('.hud-quests').querySelector('.hq[data-q]')?.dataset.q;
+    const r = state.run, me = state.me;
+    if (r?.d) {      // 던전: 다음 방 쪽을 가리킨다
+      const [x, z] = roomPos(r.d, r.room); this.trackGoal = me && Math.hypot(x - me.x, z - me.z) > r.d.rooms[r.room][2] ? { x, z } : null;
+      return;
+    }
     this.trackGoal = id ? questGoal(id) : null;
   }
 
@@ -963,12 +1030,24 @@ export class Hud {
     if (this._clock !== name) { this._clock = name; this.q('.map-time').innerHTML = `${uiIcon(icon)}${name}`; }
   }
 
+  // 던전에서는 지도 대신 방과 길을 그린다. 아직 열리지 않은 곳은 어둡다
+  _mapRooms(ctx, R, k, me) {
+    const { d, open } = state.run, X = (x) => R + (d.x + x - me.x) * k, Y = (z) => R + (d.z + z - me.z) * k;
+    ctx.fillStyle = '#17140f'; ctx.fillRect(0, 0, R * 2, R * 2); ctx.lineCap = 'butt';
+    for (const pass of [0, 1]) for (let i = d.rooms.length - 1; i >= 0; i--) {
+      const [x, z, r] = d.rooms[i], on = i <= open, pad = pass ? 0 : 3;
+      ctx.fillStyle = ctx.strokeStyle = pass ? (on ? '#8d7f62' : '#3a3428') : (on ? '#d8c08a' : '#5a503c');
+      if (i + 1 < d.rooms.length) { const q = d.rooms[i + 1]; ctx.strokeStyle = pass ? (i < open ? '#8d7f62' : '#3a3428') : (i < open ? '#d8c08a' : '#5a503c'); ctx.lineWidth = DUNGEON.hall * 2 * k + pad; ctx.beginPath(); ctx.moveTo(X(x), Y(z)); ctx.lineTo(X(q[0]), Y(q[1])); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(X(x), Y(z), r * k + pad / 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
   drawMinimap() {
     const me = this.game.ents.me;
     if (!me) return;
     const ctx = this.mapCtx, S = this.mapCanvas.width, R = S / 2;
     const map = getMapCanvas();
-    const view = 85;                               // 미니맵 반경(m)
+    const view = state.run?.d ? 48 : 85;                               // 미니맵 반경(m)
     const ms = map.width;
     const [mx, my] = worldToMap(me.x, me.z, ms);
     const src = (view * 2 / 1152) * ms;
@@ -977,8 +1056,8 @@ export class Hud {
     ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
     ctx.fillStyle = '#27506a'; ctx.fillRect(0, 0, S, S);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
-    const k = R / view;
+    const k = R / view, dunR = state.run?.d;
+    if (dunR) this._mapRooms(ctx, R, k, me); else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
     const dot = (x, z, color, r) => {
       const px = R + (x - me.x) * k, py = R + (z - me.z) * k;
       if (Math.hypot(px - R, py - R) > R - 2) return;
@@ -1004,8 +1083,10 @@ export class Hud {
     };
     for (const e of this.game.ents.map.values()) {
       if (e.isMe) continue;
-      if (e.kind === 'm') { if (!e.dead) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
+      if (e.kind === 'm') { if (!e.dead && !(e.st & ST_STEALTH)) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
+      else if (e.kind === 'e') { if (!e.dead && !e.ghost) dot(e.x, e.z, '#7ef0a0', 3.6); }
+      else if (e.kind === 'o') { if (e.usable) dot(e.x, e.z, '#ffd84a', 3); }
       else if (e.kind === 'npc') dot(e.x, e.z, e.mark === 'ready' || e.mark === 'offer' ? '#ffd84a' : '#f3e6c0', e.mark === 'ready' || e.mark === 'offer' ? 3.6 : 2.6);
       else if (e.kind === 'n' && e.up) dot(e.x, e.z, e.def.kind === 'chest' ? '#ffd84a' : '#8be07a', e.def.kind === 'chest' ? 3.2 : 1.8);
     }

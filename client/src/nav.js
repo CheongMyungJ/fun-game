@@ -139,7 +139,7 @@ export class Navigator {
   go(goal, doneFn = null) {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     closePanels();
     p.setAuto(false);
     p.cancelChannel();

@@ -504,6 +504,20 @@ export function playPhase(game, ent, m) {
   if (m.text) game.hud.bossLine(m.text);
 }
 
+// 우두머리의 형태가 바뀜: 갑옷이 깨지고 다시 붙는다, 껍데기에 숨고 뒤집힌다, 쇠를 먹고 자란다
+export function playForm(game, ent, f) {
+  const { fx, cam, sfx } = game, was = ent.fm || 0, y = ent.y, x = ent.x, z = ent.z;
+  ent.fm = f;
+  if (ent.mid === 'mireuk') {
+    if (!f) { sfx.play('crash'); cam.addShake(0.5); for (let i = 0; i < 6; i++) fx.debris(x + Math.sin(i) * 0.8, y + 0.8 + i * 0.45, z + Math.cos(i) * 0.8, { p: 1, size: 1.5, mat: 'stone', tint: '#a8a498', tint2: '#d8d5c8' }); fx.ring(x, z, { rad: 7, color: '#ffd86a', life: 0.6 }); game.slow(0.3, 0.4); }
+    else { sfx.play('gate'); fx.dust(x, y, z, { n: 14, size: 1, speed: 5, ring: 2 }); fx.ring(x, z, { rad: 5, color: '#c8c4b0', life: 0.7 }); }
+  } else if (ent.mid === 'jara') {
+    if (f === 2) { sfx.play('crash'); cam.addShake(0.4); fx.dust(x, y, z, { n: 14, size: 1, speed: 5, ring: 2 }); fx.splash(x, z, { size: 2 }); game.slow(0.3, 0.4); }
+    else if (f === 1) { sfx.play('thud'); fx.ring(x, z, { rad: 5, color: '#5ae0c8', life: 0.6 }); }
+  } else if (ent.mid === 'bulgasari' && f > was) { sfx.play('roar'); cam.addShake(0.35); fx.pillar(x, z, { color: '#ff8a3a', rad: 2, height: 9, life: 0.9 }); fx.ring(x, z, { rad: 7, color: '#ff8a3a', life: 0.7 }); }
+  else if (ent.mid === 'bulgasari') { sfx.play('lava'); fx.flames(x, y + 1, z, { n: 20, rad: 1.4, size: 1.4, speed: 3 }); fx.smoke(x, y + 2, z, { n: 12, size: 1.2 }); cam.addShake(0.3); }
+}
+
 // 전설 장비·가호의 효과 (서버의 fx 메시지)
 export function playPerk(game, ent, m) {
   const { fx, ents, sfx } = game, me = ents.me;

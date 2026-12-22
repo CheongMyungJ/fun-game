@@ -13,9 +13,10 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
-import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, clearHazards, playEvade, playBroken, playPhase, playPerk, cancelMonsterAttack } from './combatfx.js';
+import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
 import { Arts } from './arts.js';
+import { Dungeon } from './dungeon.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -45,6 +46,7 @@ export class Game {
     this.input = new Input(this.touch);
     this.ents = new Entities(this);
     this.arts = new Arts(this);
+    this.dun = new Dungeon(this);
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
@@ -177,7 +179,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.ents.clear(); this.arts.clear();
+        this.ents.clear(); this.arts.clear(); this.dun.clear();
         this.player.reset();
         this.player.ent = null;
         state.me = null;
@@ -189,7 +191,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.ents.clear(); this.arts.clear();
+    this.ents.clear(); this.arts.clear(); this.dun.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -318,6 +320,7 @@ export class Game {
     events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
     events.on('guild', () => { if (this.ents.me) this.ents.setGuild(this.ents.me, state.guild?.n); });
     events.on('trial', (m) => this._onTrial(m));
+    events.on('dun', (m) => this._onDun(m));
     events.on('eq', () => this.ents.refreshMyLook());
     events.on('dress', () => this.ents.refreshMyLook());
     events.on('q', () => this.ents.refreshNpcMarkers());
@@ -364,6 +367,9 @@ export class Game {
     net.on('cut', (m) => { const ent = E.get(m.id); if (ent) { cancelMonsterAttack(this, ent); this.arts.onCut(ent, m); } });
     net.on('mood', (m) => { const ent = E.get(m.id); if (ent) E.setMood(ent, m.dur); });
     net.on('steal', (m) => { const ent = E.get(m.id), me = E.me; this.hud.toast(`${ent?.name || '도깨비'}가 엽전 ${m.n}을 빼앗았습니다! 잡으면 두 배로 돌려받습니다`, 'warn'); if (ent) this.fx.glints(me.x, me.y + 1, me.z, { color: '#ffd23a', n: 8, rad: 0.5, life: 0.6, rise: 2.4 }); this.sfx.play('coin'); });
+    net.on('form', (m) => { const ent = E.get(m.id); if (ent) { ent.model.setForm?.(m.f, false); playForm(this, ent, m.f); } });
+    net.on('eat', (m) => { const ent = E.get(m.id); if (ent) { ent.model.play?.('windup', m.dur * 0.3, { attack: 0 }); E.later(m.dur * 0.3, () => { ent.model.play?.('strike', m.dur * 0.5, { attack: 0 }); this.sfx.play('crash'); this.fx.sparks(ent.x + Math.sin(ent.r) * 1.6, ent.y + 1.2, ent.z + Math.cos(ent.r) * 1.6, { color: '#ffb84a', n: 18, speed: 6 }); }); } });
+    net.on('carry', (m) => this.dun.carry(m));
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {
@@ -440,6 +446,12 @@ export class Game {
   }
 
   onHit(m) { playHit(this, m); }
+
+  // 던전에 들고 날 때는 시련과 같다. 나머지 연출은 dungeon.js
+  _onDun(m) {
+    if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; if (m.s === 'in') closePanels(); }
+    this.dun.on(m);
+  }
 
   // 산군의 시련: 들고 나며 층을 넘을 때의 연출
   _onTrial(m) {
@@ -544,6 +556,7 @@ export class Game {
     this.ents.update(dt, this.world.camera);
     this.fx.update(dt);
     this.arts.update(dt);
+    this.dun.update(dt);
     dt = real;
 
     // 낮밤
@@ -566,8 +579,8 @@ export class Game {
       const a = areaAt(me.x, me.z);
       if (!state.area || state.area.id !== a.id) { state.area = a; events.emit('zone', a); }
       // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤
-      this.world.setMood(a.biome, a.kind === 'trial' || this._altar); this._altar = a.kind === 'trial';
-      this.music.setMood(a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      { const far = a.kind === 'trial' || a.kind === 'dun'; this.world.setMood(a.biome, far || this._altar); this._altar = far; }
+      this.music.setMood(a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);

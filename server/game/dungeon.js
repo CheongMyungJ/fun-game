@@ -546,6 +546,18 @@ function rise(world, run, mem, back) {
   p.graceUntil = world.now + 2500;
 }
 
+// 확인용(/room n): 방 n 의 어귀로 건너뛴다
+export function skipTo(world, p, n) {
+  const run = p.run;
+  n = Math.max(1, Math.min(run.dun.rooms.length - 1, n));
+  for (let i = 0; run.room < n && i < 9; i++) {
+    if (!run.st) { scatter(world, run); run.gates[run.room] && setProp(world, run.gates[run.room], 1); run.room++; run.open = run.room; }
+    else { run.st.wave = 99; const st = run.st; clear(world, run); void st; }
+  }
+  say(world, run, { s: 'open', open: run.open, room: run.room, txt: '건너뜀' });
+  const g = gatePos(run.dun, run.room - 1); world.teleport(p, g.x, g.z, g.r);
+}
+
 export function leaveDungeon(world, p) {
   const run = p.run, mem = p.mem, ok = run.state === 'won' ? 1 : 0;
   if (p.carry) carryEnd(world, p);

@@ -2,8 +2,9 @@
 //   PROPS[종류] = { name 이름표, rad 손이 닿는 반지름, verb 단추 글, doing 하는 동안의 글, icon, solid 막아서는 반지름 }
 // 도형은 종류마다 한 번만 만들어 나눠 쓴다
 import * as THREE from 'three';
-import { Builder, addOutline, baseMaterial, glowMaterial, shade } from './util.js';
-import { rockBlob } from './propkit.js';
+import { Builder, baseMaterial, glowMaterial, outlineGeometry } from './util.js';
+import { rockBlob, propOutline } from './propkit.js';
+import { fadeMaterial } from '../engine/scatter.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -12,7 +13,7 @@ const ease = (k) => k * k * (3 - 2 * k);
 export const PROPS = {
   gate: { rad: 1 },
   lamp: { name: '석등', rad: 0.9, verb: '불 켜기', doing: '불을 붙이는 중…', icon: 'hand', solid: 0.55 },
-  stele: { name: '비석', rad: 1.1, verb: '읽기', doing: '읽는 중…', icon: 'talk', solid: 0.8 },
+  stele: { name: '비석', rad: 1.1, verb: '읽기', doing: '읽는 중…', icon: 'scroll', solid: 0.8 },
   bell: { name: '범종', rad: 1.6, verb: '울리기', doing: '당목을 당기는 중…', icon: 'hand', solid: 1.3 },
   wbell: { name: '물종', rad: 0.9, verb: '울리기', doing: '종을 울리는 중…', icon: 'hand', solid: 0.6 },
   bubble: { rad: 1 },
@@ -33,7 +34,7 @@ function part(key, fn, line = true) {
   let e = cache.get(key);
   if (!e) { const B = new Builder(), G = new Builder(); fn(B, G); e = { b: B.build(), g: G.build() }; cache.set(key, e); }
   const o = new THREE.Group();
-  if (e.b) { const m = new THREE.Mesh(e.b, baseMaterial()); m.castShadow = m.receiveShadow = true; if (line) addOutline(m); o.add(m); }
+  if (e.b) { const m = new THREE.Mesh(e.b, fadeMaterial(baseMaterial())); m.castShadow = m.receiveShadow = true; o.add(m); if (line) { const l = new THREE.Mesh(outlineGeometry(e.b), propOutline({ thick: 0.022 })); l.userData.outline = true; o.add(l); } }
   if (e.g) o.add(new THREE.Mesh(e.g, glowMaterial()));
   return o;
 }
@@ -272,6 +273,5 @@ const BUILD = {
     return { group: g, height: 2.4, update(dt) { mat.uniforms.t.value += dt; }, dispose() { c.geometry.dispose(); mat.dispose(); h.geometry.dispose(); h.material.dispose(); } };
   },
 };
-void shade;
 export const PROP_IDS = Object.keys(BUILD);
 export function createProp(type) { return BUILD[type](); }
