@@ -38,6 +38,7 @@ export const state = {
   me: null,
   inv: [],            // Slot|null 배열 (INV_SIZE)
   eq: {},             // { weapon, head, body, feet, acc }
+  face: '',           // 내 생김새 부호(shared/face.js). 빈 글이면 직업의 본디 생김새
   dress: newDress(),  // 옷장: { own: [모아 둔 겉모습의 물건 id], sel: { 부위: 물건 id | '-' | 'x' } } (shared/looks.js)
   quests: { active: {}, done: [], rep: {} },
   scenes: new Map(),           // 임무 현장: 임무 id → 서버가 알려 준 모습(글, 게이지, 자리)

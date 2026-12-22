@@ -1,9 +1,10 @@
 // 겉모습: 부위마다 무엇을 보여 줄지 고르고(옷장), 그 결과를 짧은 글자로 주고받는다. 능력치와는 상관이 없다.
 //   고름(sel[부위]): 없음 = 지금 찬 장비의 모습 | '-' = 직업의 기본 차림 | 'x' = 아무것도 걸치지 않음(머리·얼굴) | 옷장에 있는 물건 id
 //   옷장(own): 한 번이라도 찬 장비와 꾸미기 장비의 id
-//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'6' | 꾸미기 장비의 look | 'x' | ''(기본 차림)
+//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'6' | 꾸미기 장비의 look | 'x' | ''(기본 차림). 끝에 생김새 부호가 붙는다
 import { ITEMS } from './items.js';
 import { EQUIP_SLOTS } from './constants.js';
+import { cleanFace } from './face.js';
 
 export const LOOK_SLOTS = ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'];
 export const LOOK_SLOT_NAMES = { weapon: '무기', head: '머리', face: '얼굴', body: '옷', back: '등', feet: '신', acc: '노리개' };
@@ -47,14 +48,15 @@ export function sanitizeDress(raw, eq, classId) {
 }
 
 const codeOf = (d) => (d.type === 'equip' ? String(d.tier) : d.look);
-export function lookString(eq, dress) {
+// face: 생김새 부호(face.js). 고른 적이 있으면 끝에 붙는다
+export function lookString(eq, dress, face = '') {
   return LOOK_SLOTS.map((s) => {
     const v = dress?.sel?.[s];
     if (v === BASE) return '';
     if (v === BARE) return BARE;
     const d = item(v) || item(eq?.[s]?.id);
     return d ? codeOf(d) : '';
-  }).join('.');
+  }).join('.') + (face ? '.' + face : '');
 }
 // 모르는 부호는 기본 차림으로 본다
 export function parseLook(str) {
@@ -63,5 +65,6 @@ export function parseLook(str) {
     const v = a[i] || '';
     out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && /^[1-6]$/.test(v)) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
   });
+  out.fc = cleanFace(a[LOOK_SLOTS.length]);
   return out;
 }

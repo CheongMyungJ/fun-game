@@ -7,6 +7,9 @@ import { buildBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
+import { parseFace } from '@shared/face.js';
+import { applyFace, scaleOf } from './custom.js';
+import { holdFace, dropFace } from './face.js';
 
 const PI = Math.PI;
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -708,14 +711,14 @@ let useClock = 0;
 function trimBodies() {
   const idle = [...bodyCache].filter(([, b]) => !b.refs && !b.keep).sort((a, b) => b[1].used - a[1].used);
   for (const [key, b] of idle.slice(KEEP_IDLE)) {
-    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose();
+    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); dropFace(b.face);
     bodyCache.delete(key);
   }
 }
 
 class Character extends Figure {
-  constructor(body, def, key, classId) {
-    super(body, { stance: def.stance || NPC_STANCE, calm: def.calm, gait: def.gait, runOver: def.runOver });
+  constructor(body, def, key, classId, scale = 1) {
+    super(body, { scale, stance: def.stance || NPC_STANCE, calm: def.calm, gait: def.gait, runOver: def.runOver });
     this.classId = classId;
     this.weaponKind = classId ? def.weapon : null;
     this.weaponCode = '';
@@ -846,13 +849,15 @@ export const NPC_LOOKS = Object.keys(NPC_LOOK);
 
 const variantOf = (seed) => ((seed | 0) >>> 0) % SKINS.length;
 const lookOf = (look, weaponTier) => (typeof look === 'string' ? parseLook(look) : parseLook(String(weaponTier || 1)));
-// 무기를 뺀 겉모습이 같으면 같은 몸을 쓴다
-const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc].join(':');
+// 키는 몸을 통째로 늘이고 줄일 뿐이라 몸을 새로 만들지 않는다
+const shapeCode = (fc) => (fc ? fc[0] + '_' + fc.slice(2) : '');
+// 무기와 키를 뺀 겉모습이 같으면 같은 몸을 쓴다
+const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc)].join(':');
 
 // 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
 export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look))); }
 // 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
-export function sameBody(model, look, seed = 0) { return model.body?.key === bodyKey(model.classId, variantOf(seed), lookOf(look)); }
+export function sameBody(model, look, seed = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) && model.scale === scaleOf(parseFace(L.fc)); }
 
 export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0 } = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
@@ -860,17 +865,19 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
   const key = npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L);
+  const fc = L && parseFace(L.fc);
   let body = bodyCache.get(key);
   if (!body) {
-    const spec = npc ? { ...def.spec } : dressSpec(def, L, cid);
+    const spec = npc ? { ...def.spec } : dressSpec(fc ? { ...def, spec: applyFace({ ...def.spec }, fc) } : def, L, cid);
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     body = buildBody(spec);
+    holdFace(body.face);
     body.key = key; body.keep = !!npc;
     bodyCache.set(key, body);
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
-  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count, npc ? null : cid);
+  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count, npc ? null : cid, scaleOf(fc));
   if (!npc) model.setWeapon(L.weapon || '1');
   return model;
 }

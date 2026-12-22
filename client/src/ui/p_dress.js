@@ -11,7 +11,7 @@ import { strHash } from '../models/util.js';
 
 const same = (a, b) => (a || '') === (b || '');
 // 한 부위만 바꿔 본 모습
-export const tryLook = (slot, v) => lookString(state.eq, { sel: { ...state.dress.sel, [slot]: v } });
+export const tryLook = (slot, v) => lookString(state.eq, { sel: { ...state.dress.sel, [slot]: v } }, state.face);
 export const newDressView = () => new DressView(state.me.classId, strHash(state.me.name));
 
 // 장비 그림의 재료: 무기는 직업마다 다르다

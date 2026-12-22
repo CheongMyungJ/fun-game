@@ -130,6 +130,7 @@ if (q.get('live')) {
   if (q.get('msg')) showAuthMessage('서버와의 연결이 끊어졌습니다.');
   runAuthFlow().then((r) => { console.log('[auth] resolved', JSON.stringify(r)); document.title = 'entered:' + r.charId; });
   if (auth === 'create') setTimeout(() => document.querySelector('.char-card.empty')?.click(), 150);
+  if (auth === 'face') { setTimeout(() => document.querySelector('.char-card.empty')?.click(), 150); setTimeout(() => document.querySelector('.auth-foot .btn.big')?.click(), 260); }
 } else {
   initPanels({ game });
   const p = q.get('p') || 'inventory';

@@ -63,18 +63,19 @@ export function weldNormals(g) {
 }
 
 // 얼굴 텍스처 좌표가 들어간 머리(앞 반구 = 얼굴, 뒤 반구 = 살색 칸). 코와 입 둘레는 촘촘하고 뒤통수는 성글다
-//   o: { nose 콧대 높이, brow 눈썹뼈, jaw 턱 너비 }
+//   o: { nose 콧대 높이, brow 눈썹뼈, jaw 턱 너비, cheek 볼 너비, chin 턱 길이 }
 const FRONT = Array.from({ length: 13 }, (_, i) => { const t = (i + 1) / 13; return 92 * (0.36 * t + 0.64 * t * t); });
 const AZ = [...FRONT.slice().reverse().map((a) => -a), 0, ...FRONT, 112, 135, 158, 180, 202, 225, 248].map((a) => a * D2R);
 const EL = [90, 72, 55, 40, 27, 17, 10, 5, 0, -4, -7.5, -11, -14.5, -18, -21, -23.5, -25.5, -27.5, -30, -33, -36, -39, -42, -45, -49, -53.5, -58, -63, -69, -78, -90].map((a) => a * D2R);
 export function headGeometry(R, o = {}) {
-  const q = { nose: 1, brow: 1, jaw: 0, ...o }, nA = AZ.length, nE = EL.length, n = nA * nE;
+  const q = { nose: 1, brow: 1, jaw: 0, cheek: 0, chin: 0, ...o }, nA = AZ.length, nE = EL.length, n = nA * nE;
   const P = new Float32Array(n * 3), S = new Float32Array(n), idx = [];
   for (let j = 0; j < nE; j++) for (let i = 0; i < nA; i++) {
     const ce = Math.cos(EL[j]), z = Math.cos(AZ[i]) * ce, k = j * nA + i;
     headShape(Math.sin(AZ[i]) * ce, Math.sin(EL[j]), z, _h);
     if (z > 0) _h[2] += relief(_h[0], _h[1], q) * smooth(z * 2.4);
-    _h[0] *= 1 + q.jaw * gs(_h[1] + 0.72, 0.26);
+    _h[0] *= 1 + q.jaw * gs(_h[1] + 0.72, 0.26) + q.cheek * gs(_h[1] + 0.32, 0.3);
+    if (q.chin && _h[1] < -0.6) _h[1] -= q.chin * smooth((-0.6 - _h[1]) / 0.5);
     P[k * 3] = _h[0] * R; P[k * 3 + 1] = _h[1] * R; P[k * 3 + 2] = _h[2] * R; S[k] = z;
     if (j < nE - 1) { const i1 = (i + 1) % nA, a = k, b = k + nA, c = (j + 1) * nA + i1, d = j * nA + i1; if (j > 0) idx.push(a, c, d); if (j < nE - 2) idx.push(a, b, c); }
   }
@@ -216,6 +217,11 @@ export function addHair(B, s, d, hc, ctx) {
     // 사이사이로 흘러내린 가는 가닥(머리띠 위로 넘쳐흐른다)
     const band = s.hat === 'headband' ? 0.13 : 0.03;
     for (const [r, m, t, el, w] of BANGS[kind + 'Thin']) C([[lerp(r, m, 0.5), Math.min(e0 - 4, 50), cap ? 1.02 : 1.16 + band * 0.6], [m, cap ? e0 - 16 : 20, cap ? 1.15 : lift + 0.03 + band], [t, el, 1.14]], w, 0.06, { n: 8, v0: 0.32 });
+  }
+  // 이마를 드러내고 뒤로 빗어 넘긴 머리
+  if (kind === 'back' && !cap) for (let i = 0; i < 15; i++) {
+    const az = (i - 7) * 9.2, e = 34 - Math.abs(az) * 0.2 + ((i * 7) % 5) - 2, k = ((i * 3) % 4) * 0.018;
+    C([[az, e, 0.985], [az * 0.97, e + 11, 1.13 + k], [az * 0.88, 64, 1.2 + k], [az * 0.62, 84, 1.12]], 0.15 + ((i * 5) % 3) * 0.02, 0.11, { v0: 0.95, v1: 0.05, n: 9, prof: (t) => (t < 0.3 ? 0.18 + 0.82 * smooth(t / 0.3) : 1 - 0.4 * (t - 0.3)) });
   }
   if (helm && s.bangs !== 'none') {
     [[-56, -10, 0.2], [-36, 3, 0.21], [-16, -3, 0.2], [4, 6, 0.21], [24, -1, 0.2], [44, 2, 0.21], [60, -12, 0.19]].forEach(([az, el, w], i) => C([[az * 0.94, 27, 0.96], [az * 0.97, 17, 1.015 + (i % 2) * 0.02], [az + 4, el, 1.075]], w, 0.075, { n: 7, v0: 0.35 }));

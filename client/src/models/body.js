@@ -255,7 +255,7 @@ export function buildBody(spec) {
 
   // ---- 다리
   const yKnee = yH - d.legDrop - d.thigh, yA = d.ankle;
-  const lk = K.limb;
+  const lk = K.limb, lt = lk > 1 ? 1 + (lk - 1) * 0.55 : lk;       // lt: 옷자락 속 허벅지 맨 위. 굵은 다리도 옷 밖으로 불거지지 않게
   const hidden = !!s.skirt && (s.skirtLen ?? 0.9) > 0.6;      // 긴 치마 속 다리는 단순하게
   for (const [Ln, sx] of SIDES) {
     const lw0 = chainW(['shin' + Ln, 'leg' + Ln], [yKnee], [0.07]);
@@ -269,7 +269,7 @@ export function buildBody(spec) {
       // 통 넓은 바지를 정강이에서 행전/장화로 조였다
       const wc = hi ? boot : wrap, y1 = hi ? Math.max(hi, yA + 0.2) : yA + 0.29, cuff = hi ? s.bootTrim || shade(boot, 0.09) : wrap;
       pts = [
-        [yH - 0.02, 0.083 * lk, 0.088 * lk, tc, 0, -0.003], [yH - 0.14, 0.082 * lk, 0.088 * lk, , 0, 0.004], [yKnee + 0.14, 0.071 * lk, 0.077 * lk, , 0, 0.007], [yKnee + 0.05, 0.063 * lk, 0.068 * lk, , 0, 0.007], [yKnee, 0.061 * lk, 0.065 * lk, , 0, 0.007],
+        [yH - 0.02, 0.083 * lt, 0.088 * lt, tc, 0, -0.003], [yH - 0.14, 0.082 * lk, 0.088 * lk, , 0, 0.004], [yKnee + 0.14, 0.071 * lk, 0.077 * lk, , 0, 0.007], [yKnee + 0.05, 0.063 * lk, 0.068 * lk, , 0, 0.007], [yKnee, 0.061 * lk, 0.065 * lk, , 0, 0.007],
         [yKnee - 0.045, 0.063 * lk, 0.067 * lk, , 0, 0.002], ...(tc !== pc ? [[yKnee - 0.045, 0.063 * lk, 0.067 * lk, pc, 0, 0.002]] : []), [y1 + 0.04, 0.066 * lk, 0.071 * lk, , 0, -0.005], [y1 + 0.012, 0.061 * lk, 0.066 * lk, , 0, -0.008], [y1 - 0.006, 0.05 * lk, 0.056 * lk, , 0, -0.009],
         [y1 - 0.006, 0.0545 * lk, 0.0605 * lk, cuff, 0, -0.009], [y1 - 0.026, 0.055 * lk, 0.061 * lk, , 0, -0.01], [y1 - 0.026, 0.052 * lk, 0.058 * lk, wc, 0, -0.01],
         [y1 - 0.07, 0.052 * lk, 0.059 * lk, , 0, -0.013], [y1 - 0.13, 0.046 * lk, 0.052 * lk, , 0, -0.012], [yA + 0.1, 0.0375 * lk, 0.0425 * lk, , 0, -0.006], [yA + 0.045, 0.0345 * lk, 0.041 * lk, , 0, -0.003], [yA + 0.005, 0.0355 * lk, 0.043 * lk, boot],
@@ -279,7 +279,7 @@ export function buildBody(spec) {
     } else {
       // 바지(대님으로 발목을 묶음)
       pts = [
-        [yH - 0.02, 0.083 * lk, 0.088 * lk, tc, 0, -0.003], [yH - 0.16, 0.083 * lk, 0.088 * lk, , 0, 0.003], [yKnee + 0.06, 0.071 * lk, 0.076 * lk, , 0, 0.006], [yKnee, 0.066 * lk, 0.071 * lk, , 0, 0.006],
+        [yH - 0.02, 0.083 * lt, 0.088 * lt, tc, 0, -0.003], [yH - 0.16, 0.083 * lk, 0.088 * lk, , 0, 0.003], [yKnee + 0.06, 0.071 * lk, 0.076 * lk, , 0, 0.006], [yKnee, 0.066 * lk, 0.071 * lk, , 0, 0.006],
         [yKnee - 0.05, 0.069 * lk, 0.074 * lk], ...(tc !== pc ? [[yKnee - 0.05, 0.069 * lk, 0.074 * lk, pc]] : []), [yA + 0.2, 0.067 * lk, 0.07 * lk], [yA + 0.1, 0.06 * lk, 0.062 * lk], [yA + 0.065, 0.044, 0.047],
         [yA + 0.065, 0.045, 0.048, s.ankleTie || shade(pc, -0.12)], [yA + 0.045, 0.043, 0.046], [yA + 0.04, 0.038, 0.042, boot], [yA + 0.01, 0.036, 0.042],
       ];
@@ -330,15 +330,15 @@ export function buildBody(spec) {
       B.add(g, s.apron, { bone: 'hips' });
     }
   } else if (s.coatLen > 0) {
-    const topY = yW - 0.03, len = s.coatLen, fl = s.coatFlare;
+    const topY = yW - 0.03, len = s.coatLen, fl = s.coatFlare, wide = Math.max(0, lk - 1) * 0.1;
     const c = s.coatSkirt || top2, c2 = shade(c, -0.06, 0.6);
     const n = s.coatPattern ? 14 : 6, rings = [];
     for (let i = 0; i <= n; i++) {
       const t = i / n, y = topY - len * t;
-      const r = lerp(lerp(hipR, waistR, 0.8) + 0.007, fl, Math.pow(t, 0.55));
+      const more = wide * Math.min(1, t * 5), r = lerp(lerp(hipR, waistR, 0.8) + 0.007, fl, Math.pow(t, 0.55)) + more, rz = lerp(0.087 + bz, fl * 0.86, Math.pow(t, 0.55)) + more;
       const hem = s.hem && i === n;
-      if (hem) rings.push({ p: [0, y + 0.035, 0], rx: lerp(r, fl, 0) - 0.002, rz: (lerp(0.087 + bz, fl * 0.86, Math.pow(t, 0.55))) - 0.002, col: mix(c, c2, t) }, { p: [0, y + 0.035, 0], rx: r - 0.001, rz: lerp(0.087 + bz, fl * 0.86, Math.pow(t, 0.55)) - 0.001, col: s.hem });
-      rings.push({ p: [0, y, bz * 0.5 * (1 - t)], rx: r, rz: lerp(0.087 + bz, fl * 0.86, Math.pow(t, 0.55)), col: hem ? s.hem : mix(c, c2, t) });
+      if (hem) rings.push({ p: [0, y + 0.035, 0], rx: r - 0.002, rz: rz - 0.002, col: mix(c, c2, t) }, { p: [0, y + 0.035, 0], rx: r - 0.001, rz: rz - 0.001, col: s.hem });
+      rings.push({ p: [0, y, bz * 0.5 * (1 - t)], rx: r, rz, col: hem ? s.hem : mix(c, c2, t) });
     }
     rings.reverse();
     const m = rings.length;

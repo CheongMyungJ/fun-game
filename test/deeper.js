@@ -362,6 +362,16 @@ async function saved(A, C, B) {
     await C.tp(T.x + 1, T.z + 1);
     C.cmd('/gold 99999'); C.cmd('/lv 20'); C.cmd('/life craft 5'); C.cmd('/give boar_hide 24'); C.cmd('/give wolf_fang 16'); await sleep(250);
     const buy = async (item, n = 1) => { const g = C.me.gold; C.send({ t: 'buy', npc: T.id, item, n }); await sleep(150); return g - C.me.gold; };
+    // 생김새 바꾸기
+    await B.tp(T.x + 2, T.z + 2); await sleep(150);
+    const { defaultFace, encodeFace } = await import('../shared/face.js'), face = encodeFace({ ...defaultFace(C.me.classId), sex: 1, hair: 4, hairC: 11, tall: 6 });
+    let m = B.mark();
+    for (const f of ['', 'zz', '9', 5, null, '../x']) C.send({ t: 'face', npc: T.id, face: f });
+    C.send({ t: 'face', npc: 'smith_beomgol', face }); await sleep(200);
+    check('생김새: 틀린 값과 침선장이 아닌 사람은 받지 않는다', !find(B, m, (g) => g.t === 'look' && g.id === C.me.id));
+    C.send({ t: 'face', npc: T.id, face });
+    const fl = (await B.waitFor((g) => g.t === 'look' && g.id === C.me.id, m, 2000, '겉모습 소식')).lk;
+    check('생김새: 침선장 앞에서 바꾸면 남에게도 보인다', fl.split('.')[7] === face, fl);
     check('침선장: 옷을 판다', await buy('c_body_dopo') === ITEMS.c_body_dopo.buy && C.inv.some((it) => it?.id === 'c_body_dopo'));
     check('침선장: 이미 있는 옷, 다른 직업의 옷, 여러 벌은 팔지 않는다', await buy('c_body_dopo') === 0 && await buy('c_head_gat') === 0 && await buy('c_weapon_plum') === 0 && await buy('c_acc_pouch', 2) === 0);
     const hides = () => C.inv.reduce((n, it) => n + (it?.id === 'boar_hide' ? it.n : 0), 0), had = hides();

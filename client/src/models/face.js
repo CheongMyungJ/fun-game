@@ -56,7 +56,7 @@ function drawEye(g, sx, o, closed) {
   g.save();
   g.translate(sx * o.eyeX, o.eyeY); g.scale(sx, 1); g.rotate(o.eyeTilt || 0);
   const I = [-0.5 * w, -0.13 * h], O = [0.5 * w, 0.1 * h];
-  const up = [I, [-0.36 * w, 0.44 * h], [0.1 * w, 0.68 * h], O], lo = [O, [0.42 * w, -0.4 * h], [-0.12 * w, -0.56 * h], I];
+  const up = [I, [-0.36 * w, 0.44 * h], [0.1 * w, 0.68 * h], O], u = o.cheekUp || 0, lo = [O, [0.42 * w, (-0.4 + u) * h], [-0.12 * w, (-0.56 + u) * h], I];     // cheekUp: 웃을 때 아래 눈꺼풀이 올라간 정도
   const T = o.lashW ?? 0.05, lash = o.lash;
   if (closed) {
     // 감은 눈: 아래로 휜 속눈썹(웃는 눈은 위로)
@@ -143,6 +143,13 @@ function drawMouth(g, o) {
 // 수염: 귀 앞에서 턱선을 따라 내려와 입가를 두른다. 윗선은 가는 털 획으로 풀어 준다. beard: 'full' 턱수염까지 | 'mus' 콧수염만
 function drawBeard(g, o) {
   const c = o.beardCol || o.brow, my = o.mouthY, R = seq(2203);
+  if (o.beard === 'stub') {
+    // 깎은 자국: 턱과 입가의 푸르스름한 점들
+    glow(g, 0, my - 0.2, 0.62, 0.3, c, 0.3);
+    g.fillStyle = rgba(c, 0.4);
+    for (let i = 0; i < 260; i++) { const x = (R() - 0.5) * 1.5, y = my + 0.16 - R() * 0.52; if (y > my - 0.05 && Math.abs(x) < 0.2 && y < my + 0.05) continue; if (y > -0.62 + (0.75 - Math.abs(x)) * -0.1 && Math.abs(x) > 0.36) continue; g.beginPath(); g.arc(x, y, 0.008, 0, 7); g.fill(); }
+    return;
+  }
   if (o.beard === 'full') {
     const edge = curve([[0.92, -0.1], [0.84, -0.5], [0.52, -0.62], [0.33, my + 0.02]], 14).concat(curve([[0.33, my + 0.02], [0.24, my - 0.12], [0.1, my - 0.135], [0, my - 0.13]], 8).slice(1));
     const all = [...edge, ...edge.slice(0, -1).reverse().map((p) => [-p[0], p[1]])];
@@ -238,8 +245,21 @@ function drawFace(g, o, closed) {
   drawMouth(g, o);
   // 수염 자국·흉터·주름 같은 덧그림(R 단위 좌표)
   if (o.extra) o.extra(g, { brush, curve, glow, rgba });
+  if (o.deco) DECO[o.deco]?.(g, o);
   g.restore();
 }
+
+// 고를 수 있는 덧그림(번호는 shared/face.js 의 mark 순서)
+const scar = (g, o, pts, w) => { const c = curve(pts, 16), q = (t) => Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.05)); g.fillStyle = rgba(o.line, 0.7); brush(g, c.map(([x, y]) => [x + 0.008, y - 0.008]), (t) => w * 1.25 * q(t)); g.fillStyle = rgba(mixHex(o.skin, '#ff9a90', 0.45), 0.95); brush(g, c, (t) => w * 0.7 * q(t)); };
+const DECO = {
+  1(g, o) { g.fillStyle = rgba('#4a2c30', 0.9); g.beginPath(); g.ellipse(o.eyeX + 0.13, o.eyeY - 0.25, 0.02, 0.021, 0, 0, 7); g.fill(); },
+  2(g, o) { scar(g, o, [[0.72, -0.3], [0.58, -0.42], [0.46, -0.5], [0.34, -0.63]], 0.05); scar(g, o, [[0.6, -0.36], [0.57, -0.42], [0.52, -0.48], [0.49, -0.54]], 0.032); },
+  3(g, o) { scar(g, o, [[-0.24, 0.22], [-0.34, 0.05], [-0.42, -0.24], [-0.5, -0.5]], 0.044); },
+  4(g, o) { const R = seq(4242); g.fillStyle = rgba(mixHex(tone(o.skin, -0.3), '#a0522d', 0.5), 0.5); for (let i = 0; i < 26; i++) { const x = (R() - 0.5) * 1.25, y = -0.42 - R() * 0.17 + Math.abs(x) * 0.07; if (Math.abs(x) < 0.07) continue; g.beginPath(); g.ellipse(x, y, 0.011 + R() * 0.008, 0.01 + R() * 0.007, 0, 0, 7); g.fill(); } },
+  5(g, o) { for (const s of [-1, 1]) { glow(g, s * (o.eyeX + 0.12), o.eyeY + 0.05, 0.2, 0.15, '#d8283a', 0.55); g.fillStyle = rgba('#c4203a', 0.9); brush(g, curve([[s * (o.eyeX + 0.1), o.eyeY + o.eyeH * 0.42], [s * (o.eyeX + 0.18), o.eyeY + o.eyeH * 0.36], [s * (o.eyeX + 0.25), o.eyeY + o.eyeH * 0.36], [s * (o.eyeX + 0.36), o.eyeY + o.eyeH * 0.72]], 12), (t) => 0.05 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.12))); } },
+  6(g) { for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + (i * Math.PI * 2) / 5; g.save(); g.translate(0, 0.24); g.rotate(a); g.fillStyle = '#d8283a'; g.beginPath(); g.ellipse(0.05, 0, 0.04, 0.027, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = '#ffd65a'; g.beginPath(); g.arc(0, 0.24, 0.018, 0, 7); g.fill(); },
+  7(g) { g.fillStyle = rgba('#c4283a', 0.82); for (const s of [-1, 1]) for (const [y, l] of [[-0.46, 0.25], [-0.56, 0.21]]) brush(g, curve([[s * 0.72, y + 0.05], [s * (0.72 - l * 0.4), y + 0.02], [s * (0.72 - l * 0.7), y], [s * (0.72 - l), y - 0.01]], 10), (t) => 0.045 * (1 - t * 0.8)); },
+};
 
 // 얼굴 생김새 기본값들(길이는 R 단위)
 const STYLES = {
@@ -293,8 +313,15 @@ export function faceTextures(o) {
     tex.anisotropy = 4;
     return tex;
   };
-  t = { open: make(false), closed: st.alwaysClosed || st.blank ? null : make(true) };
+  t = { open: make(false), closed: st.alwaysClosed || st.blank ? null : make(true), key, refs: 0 };
   if (!t.closed) t.closed = t.open;
   cache.set(key, t);
   return t;
+}
+// 몸이 생기고 사라질 때마다 세어, 아무도 쓰지 않는 얼굴 그림은 지운다(사람마다 얼굴이 다르므로 쌓이지 않게)
+export const holdFace = (t) => { t.refs++; };
+export function dropFace(t) {
+  if (--t.refs > 0 || cache.get(t.key) !== t) return;
+  cache.delete(t.key);
+  t.open.dispose(); if (t.closed !== t.open) t.closed.dispose();
 }

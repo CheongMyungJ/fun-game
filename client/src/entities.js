@@ -141,7 +141,7 @@ export class Entities {
     ent.isMe = true; ent.name = me.name; ent.classId = me.classId; ent.lv = me.lv;
     ent.x = ent.tx = me.x; ent.z = ent.tz = me.z; ent.r = ent.tr = me.r || 0;
     ent.hp = me.hp; ent.mhp = me.mhp;
-    ent.look = ent.wantLook = lookString(state.eq, state.dress);
+    ent.look = ent.wantLook = lookString(state.eq, state.dress, state.face);
     this._attach(ent, createCharacter({ classId: me.classId, look: ent.look, seed: strHash(me.name) }));
     ent.plate = this._plate('p-me', `<div class="pl-name">${esc(me.name)}</div><div class="pl-gn">${esc(state.guild?.n || '')}</div>`);
     this.map.set(ent.id, ent);
@@ -218,7 +218,7 @@ export class Entities {
     ent.wantLook = lk;
     if (now || ent.isMe) this._wear(ent);
   }
-  refreshMyLook() { if (this.me) this.setLook(this.me, lookString(state.eq, state.dress)); }
+  refreshMyLook() { if (this.me) this.setLook(this.me, lookString(state.eq, state.dress, state.face)); }
 
   _wear(ent) {
     const lk = ent.wantLook, seed = strHash(ent.name), old = ent.model;

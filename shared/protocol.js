@@ -34,6 +34,7 @@
 //  use       { slot }                          인벤토리 칸의 소모품 사용
 //  equip     { slot }                          인벤토리 칸의 장비 착용(기존 장비와 교체). 꾸미기 장비면 옷장에 넣고 바로 걸친다
 //  dress     { slot, id }                      부위마다 보여 줄 모습 고르기(looks.js). slot: LOOK_SLOTS, id: '' 찬 장비 | '-' 기본 차림 | 'x' 벗기 | 옷장의 물건
+//  face      { npc, face }                     생김새 바꾸기(침선장 앞에서). face: 생김새 부호(face.js)
 //  unequip   { eslot }                         장비 해제 ('weapon'|'head'|'body'|'feet'|'acc')
 //  drop      { slot, n? }                      아이템 버리기(삭제)
 //  move      { from, to }                      인벤토리 칸 이동/교환
@@ -124,6 +125,7 @@
 //  inv       { inv: [Slot|null x INV_SIZE] }   인벤토리 전체
 //  eq        { eq: { weapon, head, body, feet, acc } }
 //  dress     { dress }                         내 옷장(CharState.dress 와 같은 모양)
+//  face      { face }                          내 생김새 부호(face.js)가 바뀌었다
 //  look      { id, lk?, ti?, gn? }             다른 플레이어의 겉모습(looks.js 의 lookString)·칭호(업적 id)·문파 이름('' 없음) 변경
 //  loot      { items: [{ id, n, r?, u? }], gold, xp, chest? }   획득 알림. u: 전설 고유 능력, chest: 궤짝에서 나옴
 //  q         { q: { active: { [questId]: [목표별 진행 수] }, done: [questId] } }
@@ -200,7 +202,7 @@
 //  CharState: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit,
 //               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool, rage, mods,
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
-//               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] },
+//               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] }, face: 생김새 부호(face.js),
 //               dun: { day, got: { [던전]: 1 }, n: { [던전|던전+]: 깬 횟수 }, best: { [던전|던전+]: 초 } },
 //               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },
 //               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }

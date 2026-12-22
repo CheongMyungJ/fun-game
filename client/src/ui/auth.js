@@ -8,6 +8,9 @@ import { CHAR_SLOTS, GAME_NAME } from '@shared/constants.js';
 import { USER_RE, NAME_RE } from '@shared/protocol.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
+import { faceEditor, startCode } from './facedit.js';
+import { lookString, BARE } from '@shared/looks.js';
+import { strHash } from '../models/util.js';
 import { showRecovery } from './account.js';
 import { canInstall, install, isStandalone, isIos } from '../version.js';
 
@@ -258,15 +261,11 @@ function enter(charId) {
   done?.({ charId });
 }
 
-// ------------------------------------------------------------ 캐릭터 만들기
-function showCreate(chars) {
+// ------------------------------------------------------------ 캐릭터 만들기: 직업 고르기 → 생김새와 이름
+function showCreate(chars, cls = CLASS_IDS[0]) {
   busy = false;
-  let cls = CLASS_IDS[0];
-  const name = h('input', { type: 'text', placeholder: '이름 (한글·영문·숫자 2~10자)', maxlength: 10, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
-  const err = h('p', { class: 'auth-err' });
   const cardsEl = h('div', { class: 'class-row' });
   const infoEl = h('div', { class: 'class-info' });
-  const create = h('button', { class: 'btn primary big' }, '만들기');
 
   const draw = () => {
     cardsEl.replaceChildren(...CLASS_IDS.map((id) => {
@@ -281,24 +280,40 @@ function showCreate(chars) {
     root.dispatchEvent(new CustomEvent('auth-previews'));
   };
 
+  setStage(h('div', { class: 'auth-wide' },
+    h('div', { class: 'auth-head' }, titleBlock(true), h('h2', null, '직업 고르기'),
+      chars.length ? h('button', { type: 'button', class: 'btn small', onclick: () => showCharacters(chars) }, '뒤로')
+        : h('button', { type: 'button', class: 'btn small', onclick: signOut }, '로그아웃')),
+    cardsEl, infoEl,
+    h('div', { class: 'auth-foot' }, h('span', { class: 'auth-foot-info' }, '다음에서 얼굴과 머리, 몸을 고릅니다'),
+      h('button', { type: 'button', class: 'btn primary big', onclick: () => showFace(chars, cls) }, '다음'))));
+  draw();
+}
+
+const drafts = {};      // 직업 → 고르던 생김새. 뒤로 갔다 와도 남아 있게
+function showFace(chars, cls) {
+  const name = h('input', { type: 'text', placeholder: '이름 (한글·영문·숫자 2~10자)', maxlength: 10, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+  const err = h('p', { class: 'auth-err' });
+  const create = h('button', { class: 'btn primary big' }, '만들기');
+  const seed = strHash(cls), ed = faceEditor({ classId: cls, seed, code: drafts[cls] || startCode(cls, seed), look: (code, bare) => lookString({ weapon: { id: null } }, bare ? { sel: { head: BARE, face: BARE } } : null, code), onChange: (c) => { drafts[cls] = c; } });
+
   const submit = async (e) => {
     e?.preventDefault();
     if (busy) return;
     const n = name.value.trim();
     if (!NAME_RE.test(n)) { err.textContent = '이름은 한글·영문·숫자 2~10자로 지어 주세요. (띄어쓰기 없이)'; return; }
     busy = true; create.disabled = true; err.textContent = ''; create.textContent = '만드는 중…';
-    const res = await api.createCharacter(n, cls);
+    const res = await api.createCharacter(n, cls, ed.code());
     busy = false; create.disabled = false; create.textContent = '만들기';
     if (!res.ok) { err.textContent = res.error || '캐릭터를 만들지 못했습니다.'; return; }
+    delete drafts[cls]; ed.destroy();
     loadCharacters(false, res.character?.id);
   };
   create.addEventListener('click', submit);
 
   setStage(h('form', { class: 'auth-wide', onsubmit: submit },
-    h('div', { class: 'auth-head' }, titleBlock(true), h('h2', null, '캐릭터 만들기'),
-      chars.length ? h('button', { type: 'button', class: 'btn small', onclick: () => showCharacters(chars) }, '뒤로')
-        : h('button', { type: 'button', class: 'btn small', onclick: signOut }, '로그아웃')),
-    cardsEl, infoEl, err,
+    h('div', { class: 'auth-head' }, titleBlock(true), h('h2', null, `${CLASSES[cls].name} 꾸미기`),
+      h('button', { type: 'button', class: 'btn small', onclick: () => { ed.destroy(); showCreate(chars, cls); } }, '뒤로')),
+    ed.el, err,
     h('div', { class: 'auth-foot' }, name, create)));
-  draw();
 }

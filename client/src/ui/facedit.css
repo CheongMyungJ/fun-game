@@ -1,0 +1,29 @@
+/* 생김새 고르기 */
+.fe { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.fe-stage { position: relative; flex: 0.8; min-width: 0; display: flex; border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, rgba(255, 214, 150, 0.22), transparent 62%), linear-gradient(#3a4c62, #1c2632 82%); }
+.fe-stage .dv { flex: 1; min-width: 0; min-height: 0; position: relative; touch-action: none; cursor: grab; }
+.fe-stage .dv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fe-tag { position: absolute; left: 10px; top: 8px; font-size: 11.5px; color: rgba(255, 255, 255, 0.72); pointer-events: none; }
+.fe-quick { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; justify-content: center; }
+.fe-quick .btn { flex: 0 1 auto; padding: 0 11px; background: rgba(12, 17, 24, 0.62); white-space: nowrap; }
+.fe-quick i { width: 16px; height: 16px; margin-right: 5px; display: inline-grid; vertical-align: -3px; } .fe-quick i svg { width: 100%; height: 100%; }
+.fe-side { flex: 1.25; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.fe-tabs { flex: none; display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--fill, rgba(255, 255, 255, 0.06)); }
+.fe-tabs button { flex: 1; min-height: 36px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--paper-2); }
+.fe-tabs button.on { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.fe-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 2px 2px 8px; }
+.fe-row { flex: none; }
+.fe-lab { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; } .fe-lab b { font-size: 13px; font-weight: 600; } .fe-lab small { font-size: 12px; color: var(--paper-dim); }
+.fe-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fe-chip { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; color: var(--paper-2); background: var(--fill, rgba(255, 255, 255, 0.07)); border: 1.5px solid transparent; white-space: nowrap; }
+.fe-chip.on { border-color: var(--accent); color: #fff; background: rgba(255, 183, 74, 0.16); }
+.fe-sw { width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); position: relative; }
+.fe-sw.on { border-color: #fff; box-shadow: 0 0 0 2.5px var(--accent); }
+.fe-tall { flex: 1; max-width: 52px; height: 46px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; border-radius: 10px; background: var(--fill, rgba(255, 255, 255, 0.07)); border: 1.5px solid transparent; }
+.fe-tall i { width: 7px; height: calc(13px + var(--k) * 3px); border-radius: 4px; background: var(--paper-dim); }
+.fe-tall.on { border-color: var(--accent); background: rgba(255, 183, 74, 0.16); } .fe-tall.on i { background: #fff; }
+/* 침선장 */
+.npc-face { display: flex; flex-direction: column; gap: 7px; }
+.npc-face-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 12px; } .npc-face-foot small { font-size: 12px; }
+@media (max-aspect-ratio: 1/1) { .fe { flex-direction: column; } .fe-stage { min-height: 36vh; } }
+@media (max-height: 350px) { .fe-tabs button { min-height: 32px; } .fe-list { gap: 7px; } .fe-chip { min-height: 34px; } .fe-sw { width: 34px; height: 34px; } }

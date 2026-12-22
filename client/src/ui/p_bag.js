@@ -138,7 +138,7 @@ export function characterPanel(ctx, arg) {
         ? detailBox('chd', itemDetail(it, { me }), [h('button', { class: 'btn', onclick: () => net.send({ t: 'unequip', eslot }) }, '해제')])
         : h('div', { class: 'scroll', 'data-scroll': 'chb' }, h('h4', null, '능력치'), stats, extras, buffBox);
       view ||= newDressView();
-      view.show(lookString(eq, state.dress));
+      view.show(lookString(eq, state.dress, state.face));
 
       return h('div', { class: 'chr' },
         h('div', { class: 'chr-left scroll', 'data-scroll': 'chl' }, idCard, slots),

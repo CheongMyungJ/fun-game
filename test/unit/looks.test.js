@@ -46,8 +46,8 @@ test('모습 글: 장비를 따르고, 고른 것이 앞서며, 되읽을 수 �
   assert.equal(lookString(eq, d), '3.5..2...6');
   d.sel = { head: 'x', body: '-', back: 'c_back_wings', weapon: 'w_bow_6' };
   assert.equal(lookString(eq, d), '6.x...wings..6');
-  assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6' });
-  assert.deepEqual(parseLook('9.gat.<b>.7.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '' }, '모르는 부호는 기본 차림');
+  assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6', fc: '' });
+  assert.deepEqual(parseLook('9.gat.<b>.7.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '' }, '모르는 부호는 기본 차림');
   assert.deepEqual(parseLook(null), parseLook(''));
 });
 

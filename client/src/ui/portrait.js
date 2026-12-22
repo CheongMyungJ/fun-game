@@ -67,6 +67,6 @@ function picture(key, spec) {
 // 플레이어: 얼굴 사진에 보이는 부위(머리, 얼굴, 옷, 등)가 같으면 같은 그림
 export function playerPic(classId, look, name) {
   const L = parseLook(look);
-  return picture([classId, L.head, L.face, L.body, L.back, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
+  return picture([classId, L.head, L.face, L.body, L.back, L.fc, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
 }
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });

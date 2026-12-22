@@ -6,6 +6,7 @@ import { SPAWN_POINT, walkable } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { MOD_KEYS } from '../../shared/gear.js';
 import { sanitizeDress, lookString } from '../../shared/looks.js';
+import { cleanFace } from '../../shared/face.js';
 import { BOONS, boonMods } from '../../shared/boons.js';
 import { sanitizeBuild, passiveMods } from '../../shared/growth.js';
 import { titleOf } from '../../shared/deeds.js';
@@ -44,14 +45,14 @@ export function startPoint() {
   return { ...SPAWN_POINT };
 }
 
-export function newCharacterData(classId) {
+export function newCharacterData(classId, face = '') {
   const kit = starterKit(classId);
   const inv = new Array(INV_SIZE).fill(null);
   kit.inventory.forEach((it, i) => { inv[i] = { ...it }; });
   const st = playerStats(classId, 1, kit.equipment);
   return {
     xp: 0, gold: kit.gold, ...startPoint(), hp: st.mhp, mp: st.mmp,
-    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {} }, life: defaultLife(), food: null,
+    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {} }, life: defaultLife(), food: null, face: cleanFace(face),
   };
 }
 
@@ -100,6 +101,7 @@ function sanitizeData(d, classId, lv) {
     sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun),
   };
   out.dress = sanitizeDress(d.dress, out.eq, classId);
+  out.face = cleanFace(d.face);
   if (!walkable(out.x, out.z)) { out.x = base.x; out.z = base.z; out.r = base.r; }
   return out;
 }
@@ -108,7 +110,7 @@ function sanitizeData(d, classId, lv) {
 export function savedLook(data, classId) {
   try {
     const d = JSON.parse(data), eq = sanitizeEq(d.eq);
-    return lookString(eq, sanitizeDress(d.dress, eq, classId));
+    return lookString(eq, sanitizeDress(d.dress, eq, classId), cleanFace(d.face));
   } catch { return ''; }
 }
 
@@ -127,7 +129,7 @@ export function createPlayer(id, ws, row, acc, now) {
     lv: clamp(row.level | 0, 1, MAX_LEVEL), xp: d.xp, gold: d.gold,
     x: d.x, z: d.z, r: d.r, mv: 0, st: 0, cell: -1, moved: false,
     hp: d.hp, mp: d.mp, sta: STAMINA_MAX, stats: null,
-    inv: d.inv, eq: d.eq, dress: d.dress, look: lookString(d.eq, d.dress), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
+    inv: d.inv, eq: d.eq, dress: d.dress, face: d.face, look: lookString(d.eq, d.dress, d.face), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
     sk: d.sk, deeds: d.deeds, title: d.deeds.title, trial: d.trial, dun: d.dun, carry: null, graceUntil: 0, fx: {}, rage: 0, rageAt: 0, counterUntil: 0, lastEvadeAt: 0,
     parry: null, orbs: null, hawk: null, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
     thunderAt: 0, echoN: 0, thornAt: 0, undyingAt: 0, foxAt: 0,
@@ -167,7 +169,7 @@ export function recalc(p) {
 
 // 장비나 옷장이 바뀐 뒤: 겉모습이 달라졌으면 주위에 알린다
 export function refreshLook(world, p) {
-  const look = lookString(p.eq, p.dress);
+  const look = lookString(p.eq, p.dress, p.face);
   if (look === p.look) return;
   p.look = look;
   world.sendNear(p, { t: 'look', id: p.id, lk: look }, p);
@@ -185,7 +187,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -201,7 +203,7 @@ export function saveData(p, now) {
   const at = p.ret || p;       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, dress: p.dress, q: p.q, life: p.life, food: foodSave, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun,
+    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, dress: p.dress, face: p.face, q: p.q, life: p.life, food: foodSave, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun,
   };
 }
 

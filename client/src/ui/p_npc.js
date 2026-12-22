@@ -15,7 +15,9 @@ import { npcPic } from './portrait.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
 import { rerollTab, salvageTab } from './p_forge.js';
 import { newDressView, tryLook } from './p_dress.js';
-import { LOOK_SLOT_NAMES, dressable } from '@shared/looks.js';
+import { LOOK_SLOT_NAMES, BARE, dressable, lookString } from '@shared/looks.js';
+import { faceEditor, startCode } from './facedit.js';
+import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
 
@@ -81,7 +83,7 @@ export function npcPanel(ctx, npcId) {
     if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
-    if (has('sew')) t.push(['sew', '옷 짓기']);
+    if (has('sew')) { t.push(['sew', '옷 짓기']); t.push(['face', '얼굴·몸']); }
     if (has('cook')) t.push(['cook', '요리']);
     if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
     if (has('trade')) t.push(['trade', '무역']);
@@ -106,8 +108,22 @@ export function npcPanel(ctx, npcId) {
     view.show(tryLook(def.slot, def.id), def.slot);
     return h('div', { class: 'cos-row' }, h('div', { class: 'mirror' }, view.el), detail);
   };
+  // 침선장: 생김새 바꾸기
+  let ed = null;
+  const seedOf = () => strHash(state.me.name), myFace = () => startCode(state.me.classId, seedOf(), state.face);
+  const dropEd = () => { ed?.destroy(); ed = null; };
+  const faceBtn = h('button', { class: 'btn gold', onclick: () => net.send({ t: 'face', npc: npc.id, face: ed.code() }) }, '이 모습으로');
+  const renderFace = () => {
+    ed ||= faceEditor({
+      classId: state.me.classId, seed: seedOf(), code: myFace(),
+      look: (code, bare) => lookString(state.eq, bare ? { sel: { ...state.dress.sel, head: BARE, face: BARE } } : state.dress, code),
+      onChange: (c) => { faceBtn.disabled = c === state.face; },
+    });
+    faceBtn.disabled = ed.code() === state.face;
+    return h('div', { class: 'npc-face' }, ed.el, h('div', { class: 'npc-face-foot' }, h('small', { class: 'muted' }, '돈은 받지 않습니다. 몇 번이든 바꿀 수 있습니다.'), faceBtn));
+  };
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); tab = k; qty = 1; if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
 
   // ---------------------------------------------------------- 임무
@@ -403,13 +419,14 @@ export function npcPanel(ctx, npcId) {
         flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
       } else if (name === 'reroll') reroll?.onEvent(msg);
     },
-    destroy() { clearTimeout(flashTimer); reroll?.destroy(); view?.destroy(); view = null; },
+    destroy() { clearTimeout(flashTimer); reroll?.destroy(); view?.destroy(); view = null; dropEd(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();
       else if (tab === 'buy') content = renderBuy();
       else if (tab === 'sell') content = renderSell();
       else if (tab === 'cook' || tab === 'forge' || tab === 'sew') content = renderCraft(tab);
+      else if (tab === 'face') content = renderFace();
       else if (tab === 'enh') content = renderEnh();
       else if (tab === 'trade') content = renderTrade();
       else if (tab === 'reroll') content = reroll.render();

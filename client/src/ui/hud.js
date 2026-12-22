@@ -392,7 +392,7 @@ export class Hud {
 
   // 상태창의 얼굴 사진. 옷차림이 바뀌면 새로 그린다
   refreshFace(clear) {
-    const me = state.me, box = this.q('.st-glyph'), pic = playerPic(me.classId, lookString(state.eq, state.dress), me.name);
+    const me = state.me, box = this.q('.st-glyph'), pic = playerPic(me.classId, lookString(state.eq, state.dress, state.face), me.name);
     if (clear) box.innerHTML = mark('c_' + me.classId);
     box.append(pic);
     for (const c of [...box.querySelectorAll('canvas')].slice(0, -2)) c.remove();     // 새 사진이 뜰 때까지 앞 사진을 남겨 둔다
