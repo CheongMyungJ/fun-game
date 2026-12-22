@@ -48,7 +48,7 @@ test('화면 코드가 부르는 도장 그림이 모두 있다', () => {
 });
 
 test('현판 글씨: 글자마다 획이 있고 칸을 벗어나지 않는다', () => {
-  for (const text of ['호랑이언덕', '산신각', '솔바람', '언덕지기', '주막']) {
+  for (const text of ['호랑이언덕', '산신각', '솔바람', '언덕지기', '주막', '등불을켜면길이열린다']) {
     const l = hangul(text);
     assert.equal(l.length, text.length);
     for (const segs of l) { assert.ok(segs.length >= 3, text); for (const s of segs) for (const v of s) assert.ok(Math.abs(v) <= 1.05, `${text} ${v}`); }

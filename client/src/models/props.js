@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Builder, baseMaterial, glowMaterial, outlineGeometry } from './util.js';
 import { rockBlob, propOutline } from './propkit.js';
+import { hangul } from './hangul.js';
 import { fadeMaterial } from '../engine/scatter.js';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -150,7 +151,8 @@ const BUILD = {
       for (const s of [1, -1]) { B.orb(0.05, '#3a3a34', { pos: [s * 0.18, 0.52, 1.52] }, 6, 4); for (const z of [0.75, -0.7]) B.orb(0.28, ST.a, { pos: [s * 0.85, 0.16, z], scale: [1.2, 0.6, 1] }, 8, 5); }
       B.box(1.15, 1.9, 0.32, ST.a, { pos: [0, 1.55, 0] }); B.box(1.36, 0.34, 0.5, ST.l, { pos: [0, 2.62, 0] }); B.orb(0.5, ST.l, { pos: [0, 2.74, 0], scale: [1.2, 0.5, 0.42] }, 12, 6);
       B.box(0.98, 1.62, 0.02, '#4a4a44', { pos: [0, 1.52, 0.165] });
-      for (let c = 0; c < 4; c++) for (let r = 0; r < 7; r++) { const w = 0.1 + ((c * 7 + r * 3) % 4) * 0.018; G.box(w, 0.025, 0.01, '#ffdf9a', { pos: [-0.36 + c * 0.24, 2.14 - r * 0.21, 0.18] }); G.box(0.022, 0.11, 0.01, '#ffdf9a', { pos: [-0.36 + c * 0.24 + (r % 2 ? 0.03 : -0.02), 2.12 - r * 0.21, 0.18] }); if ((c + r) % 2) G.box(w * 0.7, 0.022, 0.01, '#ffdf9a', { pos: [-0.36 + c * 0.24, 2.08 - r * 0.21, 0.18] }); }
+      // 새긴 글: 한 줄씩 가로로 읽는다
+      ['등불을', '켜면', '길이', '열린다'].forEach((line, r) => hangul(line).forEach((segs, c, l) => { const x = (c - (l.length - 1) / 2) * 0.3, y = 2.1 - r * 0.385; for (const [a, b, e, f] of segs) G.box(Math.hypot((e - a) * 0.115, (f - b) * 0.135) + 0.022, 0.028, 0.012, '#ffdf9a', { pos: [x + (a + e) * 0.0575, y + (b + f) * 0.0675, 0.18], rot: [0, 0, Math.atan2((f - b) * 0.135, (e - a) * 0.115)] }); }));
     });
     const h = halo(2.4, '#ffdf9a', 0.3); g.add(h); let t = 0;
     return { group: g, height: 3, update(dt) { t += dt; h.material.opacity = 0.28 + 0.1 * Math.sin(t * 2); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
