@@ -7,7 +7,7 @@ const DAY = 24 * 3600 * 1000;
 const SESSION_TTL = 30 * DAY;
 // 개인정보 처리방침에 적은 보관 기간. 바꾸면 client/public/privacy.html 도 함께 고친다
 const REPORT_KEEP = 90 * DAY, AUDIT_KEEP = 365 * DAY;
-const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');   // DB 가 새어도 로그인할 수 없게
+export const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');   // DB 가 새어도 로그인할 수 없게
 
 export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
   let d;

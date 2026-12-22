@@ -10,9 +10,11 @@ function numbered(sql) {   // ? → $1, $2 …
   return s;
 }
 
-export function openPostgres(url, { max = 5, onError = () => {} } = {}) {
+export function openPostgres(url, { max = 5, queryTimeout = 20000, onError = () => {} } = {}) {
+  // query_timeout: 답 없이 죽은 연결이 자리를 차지하지 않게 이쪽에서 끊는다(시간이 넘은 연결은 버려진다).
+  // statement_timeout 은 접속할 때 보내는 값이라 PgBouncer(예: Neon 의 -pooler 주소)가 거절할 수 있어 쓰지 않는다
   const pool = new pg.Pool({
-    connectionString: url, max, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000, statement_timeout: 20000,
+    connectionString: url, max, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000, query_timeout: queryTimeout, keepAlive: true,
     allowExitOnIdle: false,
   });
   pool.on('error', onError);   // 쉬는 연결이 끊겨도 서버가 죽지 않게
@@ -29,15 +31,19 @@ export function openPostgres(url, { max = 5, onError = () => {} } = {}) {
     async tx(fn) {
       const c = await pool.connect();
       let broken = null;
+      // 빌려 쓰는 동안에는 pool 이 오류를 받아 주지 않는다. 듣는 곳이 없으면 연결 하나가 끊길 때 서버가 통째로 꺼진다
+      const onDrop = (e) => { broken = e; onError(e); };
+      c.on('error', onDrop);
       try {
         await c.query('BEGIN');
         const r = await fn(opsOn(c));
         await c.query('COMMIT');
         return r;
       } catch (e) {
-        try { await c.query('ROLLBACK'); } catch (e2) { broken = e2; }
+        if (/timeout/i.test(e?.message)) broken = e;   // 답이 없는 연결에는 더 묻지 않고 버린다
+        if (!broken) try { await c.query('ROLLBACK'); } catch (e2) { broken = e2; }
         throw e;
-      } finally { c.release(broken || undefined); }
+      } finally { c.off('error', onDrop); c.release(broken || undefined); }
     },
     isUniqueError: (e) => e?.code === '23505',
     async close() { await pool.end(); },

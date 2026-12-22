@@ -5,12 +5,13 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { loadConfig } from './config.js';
 import { log } from './log.js';
-import { openDb } from './db/index.js';
+import { openDb, tokenHash } from './db/index.js';
 import { SaveQueue } from './db/saves.js';
 import { RateLimiter } from './ratelimit.js';
 import { createMetrics } from './metrics.js';
 import { createHttpHandler, makeClientIp, banText } from './http.js';
 import { World } from './game/world.js';
+import { BadSave } from './game/player.js';
 import { handleMessage } from './game/handlers.js';
 import { WS_PATH } from '../shared/protocol.js';
 
@@ -30,14 +31,14 @@ async function main() {
       for (const p of world.players.values()) if (p.charId === charId && p.rev === rev) { world.kick(p, '다른 곳에서 접속하여 연결이 종료되었습니다.', 'dup'); return; }
     },
   });
-  world = new World({ db, saves, log, metrics, cheats: config.cheats });
+  const limiter = new RateLimiter();
+  world = new World({ db, saves, log, metrics, limiter, cheats: config.cheats });
   world.restore(await db.kvGet('world'));
   metrics.world = world;
   metrics.saves = saves;
 
-  const limiter = new RateLimiter();
   const clientIp = makeClientIp(config);
-  const server = http.createServer(createHttpHandler({ db, world, config, limiter, log, clientIp, metrics }));
+  const server = http.createServer(createHttpHandler({ db, saves, world, config, limiter, log, clientIp, metrics }));
   server.requestTimeout = 20000;
   server.headersTimeout = 15000;
   server.keepAliveTimeout = 65000;   // 앞단 프록시(보통 60초)보다 길게
@@ -57,7 +58,8 @@ async function main() {
     if (closing) return refuse('503 Service Unavailable');
     if (config.allowedOrigins.size && req.headers.origin && !config.allowedOrigins.has(req.headers.origin)) return refuse('403 Forbidden');
     const ip = clientIp(req);
-    if ((perIp.get(ip) || 0) >= config.maxConnPerIp) return refuse('429 Too Many Requests');
+    // 동시에 여는 수와, 끊었다 다시 여는 횟수를 함께 막는다
+    if ((perIp.get(ip) || 0) >= config.maxConnPerIp || limiter.hit('ws|' + ip, config.maxConnPerIp * 5, 60000)) return refuse('429 Too Many Requests');
     wss.handleUpgrade(req, socket, head, (ws) => {
       perIp.set(ip, (perIp.get(ip) || 0) + 1);
       ws.on('close', () => { const n = perIp.get(ip) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
@@ -81,6 +83,7 @@ async function main() {
     if (!acc) throw new Refuse('auth', '로그인 정보가 만료되었습니다. 다시 로그인해 주세요.');
     const ban = banText(acc);
     if (ban) throw new Refuse('kick', ban);
+    if (limiter.hit('enter|' + acc.id, 20, 60000)) throw new Refuse('busy', '너무 자주 접속했습니다. 잠시 후 다시 들어와 주세요.');
     if (config.adminUsers.has(acc.username)) acc.role = 'admin';
     return lockAccount(acc.id, async () => {
       const row = Number.isSafeInteger(msg.charId) ? await db.getCharacter(msg.charId) : null;
@@ -95,7 +98,15 @@ async function main() {
       if (!fresh) throw new Refuse('char', '캐릭터를 찾을 수 없습니다.');
       if (ws.readyState !== 1 || closing) return null;
       metrics.logins++;
-      return world.addPlayer(ws, fresh, acc, blocks);
+      try {
+        const p = world.addPlayer(ws, fresh, acc, blocks);
+        p.sess = tokenHash(msg.token);
+        return p;
+      } catch (e) {
+        if (!(e instanceof BadSave)) throw e;
+        world.fail('캐릭터 읽기', e);
+        throw new Refuse('char', '캐릭터 정보를 읽을 수 없습니다. 운영자에게 알려 주세요.');
+      }
     });
   }
 
@@ -126,7 +137,7 @@ async function main() {
         });
         return;
       }
-      if (player.gone) return;
+      if (player.gone || closing) return;   // 마지막 저장 뒤에 일어난 일은 남지 않으므로 받지 않는다
       // 메시지 폭주 방지(토큰 버킷)
       const now = Date.now();
       player.msgTokens = Math.min(MSG_BURST, player.msgTokens + ((now - player.msgAt) / 1000) * MSG_RATE);
@@ -169,7 +180,10 @@ async function main() {
     await fs.promises.mkdir(dir, { recursive: true });
     const old = (await fs.promises.readdir(dir)).filter((f) => /^tigerhill-[\dT-]+\.db$/.test(f)).sort();
     const last = old.length ? (await fs.promises.stat(path.join(dir, old[old.length - 1]))).mtimeMs : 0;
-    if (Date.now() - last < config.backupHours * 3600000) return;
+    // 오래된 백업은 새로 만들 때가 아니어도 지운다(개인정보 처리방침의 보관 기간). 가장 새것 하나는 남긴다
+    const expired = Date.now() - config.backupHours * config.backupKeep * 3600000;
+    for (const f of old.slice(0, -1)) if ((await fs.promises.stat(path.join(dir, f))).mtimeMs < expired) { await fs.promises.unlink(path.join(dir, f)); old.splice(old.indexOf(f), 1); }
+    if (Date.now() - last < config.backupHours * 3600000 - 600000) return;
     const file = path.join(dir, `tigerhill-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.db`);
     await db.backup(file);
     log.info('DB 백업', { file });

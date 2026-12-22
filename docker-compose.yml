@@ -4,11 +4,22 @@ services:
   game:
     build: .
     restart: unless-stopped
-    ports: ["${PORT:-8080}:8080"]
+    # 프록시를 건너뛰고 들어올 수 없게 이 컴퓨터에서만 연다. 프록시 없이 집 안에서만 써 보려면 BIND=0.0.0.0 TRUST_PROXY=0
+    ports: ["${BIND:-127.0.0.1}:${PORT:-8080}:8080"]
     volumes: ["tigerhill:/data"]
     stop_grace_period: 25s          # 꺼질 때 캐릭터를 모두 저장할 시간
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }   # 로그가 디스크를 채우지 않게
     environment:
-      TRUST_PROXY: ${TRUST_PROXY:-0}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      MAX_PLAYERS: ${MAX_PLAYERS:-}
+      MAX_CONN_PER_IP: ${MAX_CONN_PER_IP:-}
+      REGISTER_LIMIT: ${REGISTER_LIMIT:-}
+      AUTH_LIMIT: ${AUTH_LIMIT:-}
+      BACKUP_HOURS: ${BACKUP_HOURS:-}
+      BACKUP_KEEP: ${BACKUP_KEEP:-}
+      DB_POOL_MAX: ${DB_POOL_MAX:-}
       ADMIN_USERS: ${ADMIN_USERS:-}
       OPERATOR_NAME: ${OPERATOR_NAME:-}
       OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}

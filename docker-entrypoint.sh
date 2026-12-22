@@ -3,7 +3,7 @@
 set -e
 if [ "$(id -u)" = "0" ]; then
   mkdir -p "$DATA_DIR"
-  [ "$(stat -c %U "$DATA_DIR")" = "node" ] || chown -R node:node "$DATA_DIR"
+  find "$DATA_DIR" ! -user node -exec chown -h node:node {} +   # 되돌리려고 넣어 둔 백업 파일까지
   exec setpriv --reuid=node --regid=node --init-groups "$@"
 fi
 exec "$@"

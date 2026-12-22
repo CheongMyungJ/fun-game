@@ -18,5 +18,6 @@ export class RateLimiter {
     return !!b && Date.now() <= b.reset && b.n >= max;
   }
   clear(key) { this.m.delete(key); }
+  undo(key) { const b = this.m.get(key); if (b && b.n > 0) b.n--; }
   sweep() { const now = Date.now(); for (const [k, b] of this.m) if (now > b.reset) this.m.delete(k); }
 }

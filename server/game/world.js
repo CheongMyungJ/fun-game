@@ -23,11 +23,12 @@ const SEND_LIMIT = 1024 * 1024;   // 받는 쪽이 느려 이만큼 쌓이면 �
 
 export class World {
   // saves: SaveQueue, log: 로거, metrics: createMetrics()
-  constructor({ db, saves, log, metrics, cheats }) {
+  constructor({ db, saves, log, metrics, cheats, limiter }) {
     this.db = db;
     this.saves = saves;
     this.log = log;
     this.metrics = metrics;
+    this.limiter = limiter;
     this.cheats = !!cheats;
     this.failAt = new Map();
     this.grid = new Grid();
@@ -223,13 +224,14 @@ export class World {
     const now = Date.now();
     this.now = now;
     const p = createPlayer(this.nextId++, ws, row, acc, now);
+    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p, now), bosses: this.bossList() };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
     for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
     p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
     this.byAccount.set(p.accountId, p);
     this.byName.set(p.name.toLowerCase(), p);
     this.grid.add(p);
-    this.send(p, { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p, now), bosses: this.bossList() });
+    this.send(p, welcome);
     if (p.blocked.size) sendBlocks(this, p);
     partyJoinWorld(this, p);
     return p;

@@ -8,11 +8,12 @@ export class SaveQueue {
     this.map = new Map();       // charId → { next, running, tries }
     this.failures = 0;          // 연속 실패 수(상태 점검용)
     this.saved = 0;
+    this.hurryUntil = 0;        // 이때까지는 모두 서둘러 다시 시도한다(서버 종료)
   }
 
   put(charId, rev, level, xp, data) {
     let e = this.map.get(charId);
-    if (!e) { e = { next: null, running: null, tries: 0 }; this.map.set(charId, e); }
+    if (!e) { e = { next: null, running: null, tries: 0, wake: null, hurryUntil: 0 }; this.map.set(charId, e); }
     e.next = { rev, level, xp, data };
     if (!e.running) e.running = this._run(charId, e);
   }
@@ -30,7 +31,10 @@ export class SaveQueue {
         e.tries++;
         this.log.error('캐릭터 저장 실패(다시 시도)', { charId, tries: e.tries, err });
         if (!e.next) e.next = job;     // 그사이 새 저장이 들어왔으면 그것으로
-        await new Promise((r) => setTimeout(r, Math.min(15000, 300 * 2 ** Math.min(6, e.tries))));
+        const hurry = Date.now() < Math.max(this.hurryUntil, e.hurryUntil);
+        const wait = hurry ? 400 : Math.min(15000, 300 * 2 ** Math.min(6, e.tries));
+        await new Promise((r) => { const t = setTimeout(r, wait); e.wake = () => { clearTimeout(t); r(); }; });
+        e.wake = null;
       }
     }
     e.running = null;
@@ -43,10 +47,13 @@ export class SaveQueue {
   async flush(charId, timeoutMs = 8000) {
     const e = this.map.get(charId);
     if (!e || !e.running) return true;
+    e.hurryUntil = Date.now() + timeoutMs;
+    e.wake?.();   // 다음 시도를 기다리며 쉬고 있으면 바로 깨운다
     return Promise.race([e.running.then(() => true), new Promise((r) => { setTimeout(() => r(false), timeoutMs).unref?.(); })]);
   }
   async flushAll(timeoutMs = 8000) {
-    const end = Date.now() + timeoutMs;
+    const end = this.hurryUntil = Date.now() + timeoutMs;
+    for (const e of this.map.values()) e.wake?.();
     while (this.map.size && Date.now() < end) {
       await Promise.race([Promise.allSettled([...this.map.values()].map((e) => e.running)), new Promise((r) => { setTimeout(r, Math.max(50, end - Date.now())); })]);
     }

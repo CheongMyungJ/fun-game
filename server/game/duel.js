@@ -1,4 +1,4 @@
-// 결투: 신청 → 수락 → 카운트다운 → 대결 → 종료(체력 복구)
+// 결투: 신청 → 수락 → 카운트다운 → 대결 → 종료(결투에서 잃은 체력 복구)
 import { DUEL } from '../../shared/constants.js';
 import { ST_DUEL, ST_STUN } from '../../shared/protocol.js';
 import { isInt } from './util.js';
@@ -35,6 +35,7 @@ export function handleDuelAns(world, p, msg) {
   const at = now + DUEL.countdown * 1000;
   const duel = { a, b: p, at, endAt: at + DUEL.timeout * 1000, done: false };
   a.duel = duel; p.duel = duel;
+  a.duelHurt = 0; p.duelHurt = 0;
   world.duels.add(duel);
   world.setSt(a, a.st | ST_DUEL);
   world.setSt(p, p.st | ST_DUEL);
@@ -60,8 +61,8 @@ export function endDuel(world, duel, win, lose, why) {
     world.send(q, msg);
     let st = q.st & ~ST_DUEL;
     if (!q.dead) {
-      // 결투가 끝나면 둘 다 체력을 되돌린다
-      q.hp = q.stats.mhp;
+      // 결투에서 잃은 만큼만 되돌린다(몬스터에게 맞은 것까지 채워 주면 공짜 물약이 된다)
+      q.hp = Math.min(q.stats.mhp, q.hp + q.duelHurt);
       q.stunUntil = 0;
       st &= ~ST_STUN;
       world.sendVitals(q);

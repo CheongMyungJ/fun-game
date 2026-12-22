@@ -12,8 +12,11 @@ import { sanitizeDaily, sanitizeAtt, rollDaily, attState } from './daily.js';
 import { isNum, clamp } from './util.js';
 
 export const BUDGET_CAP = 8;          // 이동 거리 예산 상한(m)
+const BUDGET_MAX = 25;                 // 기술과 회피로 얹어 주는 것까지 합친 상한. 쌓아 두었다가 한 번에 순간이동하지 못하게 한다
 const BUDGET_RATE = RUN_SPEED * 1.15;  // 초당 쌓이는 예산(전송이 들쭉날쭉한 것을 감안해 조금 넉넉히)
 const BUFF_KEYS = ['atk', 'def', 'mhp', 'regen', 'crit'];
+
+export function addBudget(p, d) { p.budget = Math.min(BUDGET_MAX, p.budget + d); }
 
 export function defaultLife() {
   const l = {};
@@ -78,7 +81,6 @@ function sanitizeFood(f) {
 
 function sanitizeData(d, classId) {
   const base = newCharacterData(classId);
-  if (!d || typeof d !== 'object') return base;
   const out = {
     xp: Math.max(0, Math.floor(d.xp) || 0), gold: Math.max(0, Math.floor(d.gold) || 0),
     x: isNum(d.x) ? d.x : base.x, z: isNum(d.z) ? d.z : base.z, r: isNum(d.r) ? d.r : base.r,
@@ -90,10 +92,14 @@ function sanitizeData(d, classId) {
   return out;
 }
 
+export class BadSave extends Error { constructor(id) { super(`캐릭터 자료를 읽을 수 없습니다(id ${id})`); } }
+
 // row: characters 행(claimCharacter 결과), acc: accounts 행
 export function createPlayer(id, ws, row, acc, now) {
+  // 읽을 수 없는 자료를 새 캐릭터로 덮어쓰지 않도록 접속을 막는다
   let d = null;
-  try { d = JSON.parse(row.data); } catch { /* 깨진 데이터는 새로 시작 */ }
+  try { d = JSON.parse(row.data); } catch { /* 아래에서 거부 */ }
+  if (!d || typeof d !== 'object') throw new BadSave(row.id);
   d = sanitizeData(d, row.class_id);
   const p = {
     id, kind: 'p', isPlayer: true, ws,
@@ -102,13 +108,13 @@ export function createPlayer(id, ws, row, acc, now) {
     x: d.x, z: d.z, r: d.r, mv: 0, st: 0, cell: -1, moved: false,
     hp: d.hp, mp: d.mp, sta: STAMINA_MAX, stats: null,
     inv: d.inv, eq: d.eq, q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
-    actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, stealthUntil: 0,
-    budget: BUDGET_CAP, lastCombatAt: 0, lastDodgeAt: 0,
+    actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, stealthUntil: 0, duelHurt: 0,
+    budget: BUDGET_CAP, sess: '', lastCombatAt: 0, lastDodgeAt: 0,
     gather: null, fishing: null, duel: null, duelReqs: new Map(), lastDuelReqAt: 0,
     partyReqs: new Map(), lastPartyReqAt: 0, blocked: new Map(),
     known: new Set(), dead: false, deadAt: 0,
     sent: { hp: -1, mp: -1, sta: -1 }, nextMeAt: 0, lastHpB: -1, nextSaveAt: now + 30000,
-    chatTimes: [], lastChat: '', lastChatAt: 0, chatRepeat: 0, chatLog: [], reportTimes: [],
+    chatTimes: [], lastChat: '', lastChatAt: 0, chatRepeat: 0, chatLog: [],
     msgTokens: 120, msgAt: now, rejects: 0, gone: false,
   };
   if (d.food) p.buffs.push({ ...d.food.buff, until: now + d.food.remain });

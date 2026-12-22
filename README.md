@@ -37,7 +37,7 @@
 
 ## 실행
 
-Node.js 22.5 이상이 필요합니다(내장 SQLite 사용).
+Node.js 22.13 이상이 필요합니다(내장 SQLite 사용).
 
 ```bash
 npm install
@@ -69,7 +69,7 @@ npm start         # http://localhost:8080
 | `CLIENT_IP_HEADER` | 없음 | 프록시가 실제 IP 를 넣어 주는 헤더(예: `cf-connecting-ip`). 프록시를 거치지 않는 접속이 가능하면 쓰지 마세요 |
 | `ALLOWED_ORIGINS` | 모두 | WebSocket 접속을 허용할 주소(쉼표로 여럿, 예: `https://game.example.com`) |
 | `MAX_PLAYERS` | `300` | 동시 접속 한도 |
-| `MAX_CONN_PER_IP` | `12` | IP 하나의 동시 접속 한도 |
+| `MAX_CONN_PER_IP` | `40` | IP 하나의 동시 접속 한도(통신사는 여러 사람이 IP 하나를 함께 쓰기도 합니다). 1분에 이 수의 5배까지 새로 접속할 수 있습니다 |
 | `REGISTER_LIMIT` `AUTH_LIMIT` | `20` `30` | IP 하나의 시간당 가입 수 / 분당 로그인 시도 수 |
 | `BACKUP_HOURS` `BACKUP_KEEP` | `24` `7` | SQLite 자동 백업 간격(0 = 끔)과 남길 개수 |
 | `METRICS_TOKEN` | 없음 | 정하면 `/metrics` 에서 지표를 볼 수 있습니다(`Authorization: Bearer 값`) |
@@ -193,11 +193,12 @@ tools/admin.js 서버 밖에서 쓰는 관리 도구
 
 ```bash
 OPERATOR_NAME="운영자" OPERATOR_CONTACT="연락처" HOSTING_INFO="직접 운영하는 서버(대한민국)" \
-TRUST_PROXY=1 docker compose up -d --build
+docker compose up -d --build
 ```
 
-- 자료는 `tigerhill` 볼륨에 SQLite 로 저장되고 하루 한 번 백업됩니다. 백업은 다른 컴퓨터에도 복사해 두세요.
-- 앞에 HTTPS 프록시를 두세요. 예를 들어 Caddy 는 설정 두 줄이면 됩니다: `game.example.com { reverse_proxy localhost:8080 }`. HTTPS 가 아니면 폰에서 앱 설치와 화면 꺼짐 방지가 되지 않습니다.
+- 자료는 `tigerhill` 볼륨에 SQLite 로 저장되고 하루 한 번 백업됩니다. 백업은 다른 컴퓨터에도 복사해 두세요. 되돌릴 때는 서버를 끄고, `/data` 의 `game.db-wal`·`game.db-shm` 을 치운 뒤 백업 파일을 `game.db` 로 복사하고 다시 켭니다.
+- 앞에 HTTPS 프록시를 두세요. 게임 서버는 같은 컴퓨터에서만 열리므로(`127.0.0.1:8080`) 프록시를 거쳐야 들어올 수 있습니다. 예를 들어 Caddy 는 설정 두 줄이면 됩니다: `game.example.com { reverse_proxy localhost:8080 }`. HTTPS 가 아니면 폰에서 앱 설치와 화면 꺼짐 방지가 되지 않습니다.
+- 프록시 없이 집 안 와이파이에서만 써 보려면 `BIND=0.0.0.0 TRUST_PROXY=0 docker compose up -d --build`.
 - 새 판은 `git pull && docker compose up -d --build`. 접속 중인 사람은 저장된 뒤 자동으로 다시 접속합니다.
 
 ### 운영

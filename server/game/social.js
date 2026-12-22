@@ -6,6 +6,7 @@ import { command } from './admin.js';
 import { isInt } from './util.js';
 
 const BLOCK_MAX = 100;
+const CHANNELS = new Set(['all', 'near', 'party', 'w']);
 
 // { id } 또는 { n: 이름 } 으로 접속 중인 사람 찾기
 export function findOnline(world, msg) {
@@ -32,15 +33,16 @@ export function handleChat(world, p, msg) {
   // 같은 말을 되풀이하는 도배 막기
   if (text === p.lastChat && now - p.lastChatAt < 20000) { if (++p.chatRepeat >= 3) return world.sys(p, '같은 말을 되풀이할 수 없습니다.', 'warn'); }
   else p.chatRepeat = 0;
+  const ch = CHANNELS.has(msg.ch) ? msg.ch : 'all';
   p.chatTimes.push(now); p.lastChat = text; p.lastChatAt = now;
-  p.chatLog.push(`${new Date(now).toISOString()} [${msg.ch || 'all'}] ${text}`);   // 신고가 들어왔을 때만 함께 저장된다
+  p.chatLog.push(`${new Date(now).toISOString()} [${ch}] ${text}`);   // 신고가 들어왔을 때만 함께 저장된다
   if (p.chatLog.length > 12) p.chatLog.shift();
   world.metrics.chats++;
 
   const out = { t: 'chat', id: p.id, n: p.name, text: maskChat(text), ch: 'all' };
   if (p.role === 'admin') out.gm = 1;
   const deliver = (list, s) => { for (const q of list) if (!q.blocked.has(p.accountId)) world.send(q, s); };
-  switch (msg.ch) {
+  switch (ch) {
     case 'near': {
       out.ch = 'near';
       const s = JSON.stringify(out);
@@ -101,10 +103,8 @@ export function handleReport(world, p, msg) {
   if (!kind) return;
   if (!t) return world.sys(p, '접속해 있지 않은 사람입니다.', 'warn');
   if (t === p) return;
-  const now = world.now;
-  p.reportTimes = p.reportTimes.filter((x) => now - x < 3600000);
-  if (p.reportTimes.length >= 5) return world.sys(p, '신고는 한 시간에 다섯 번까지 할 수 있습니다.', 'warn');
-  p.reportTimes.push(now);
+  // 다시 접속해도 이어지게 계정으로 센다
+  if (world.limiter.hit('report|' + p.accountId, 5, 3600000)) return world.sys(p, '신고는 한 시간에 다섯 번까지 할 수 있습니다.', 'warn');
   const memo = typeof msg.memo === 'string' ? msg.memo.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200) : '';
   world.metrics.reports++;
   world.db.addReport({ reporterId: p.accountId, reporter: p.name, targetId: t.accountId, target: t.name, kind: kind.id, memo, chat: t.chatLog.join('\n') })

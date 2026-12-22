@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../server/config.js';
-import { makeClientIp, banText } from '../../server/http.js';
+import { makeClientIp, ipKey, banText } from '../../server/http.js';
 import { hashPassword, checkPassword, newRecoveryCode, checkRecovery, passwordProblem } from '../../server/accounts.js';
 import { RateLimiter } from '../../server/ratelimit.js';
 import { maskChat, nameProblem } from '../../server/filter.js';
 import { dailyQuests, dailyBonus, dayKey, msToNextDay, ATTENDANCE } from '../../shared/daily.js';
 import { insideSolid } from '../../shared/collision.js';
 import { STRUCTURE_LIST, STRUCTURES, NPCS, TOWNS, SPAWN_POINT, SPAWNS, walkable } from '../../shared/world.js';
+import { addBudget } from '../../server/game/player.js';
 import { ITEMS } from '../../shared/items.js';
 import { MONSTERS } from '../../shared/monsters.js';
 import { MAX_LEVEL } from '../../shared/constants.js';
@@ -27,6 +28,22 @@ test('접속 IP: 지어낸 헤더에 속지 않는다', () => {
   assert.equal(makeClientIp(loadConfig({ TRUST_PROXY: '1' }))(req(xff)), '3.3.3.3');
   assert.equal(makeClientIp(loadConfig({ TRUST_PROXY: '2' }))(req(xff)), '2.2.2.2');
   assert.equal(makeClientIp(loadConfig({ TRUST_PROXY: '1', CLIENT_IP_HEADER: 'CF-Connecting-IP' }))(req({ ...xff, 'cf-connecting-ip': '9.9.9.9' })), '9.9.9.9');
+});
+
+test('접속 IP: IPv6 는 /64 하나로 센다', () => {
+  assert.equal(ipKey('2001:db8:1:2:3:4:5:6'), ipKey('2001:db8:1:2:ffff::1'));
+  assert.equal(ipKey('2001:0DB8:0001:0002::1'), ipKey('2001:db8:1:2::9'));
+  assert.notEqual(ipKey('2001:db8:1:2::1'), ipKey('2001:db8:1:3::1'));
+  assert.equal(ipKey('::ffff:10.1.2.3'), '10.1.2.3');
+  assert.equal(ipKey('::1'), '0:0:0:0::/64');
+  assert.equal(ipKey('10.1.2.3'), '10.1.2.3');
+  assert.equal(ipKey(undefined), '?');
+});
+
+test('이동 예산: 얹어 주는 것을 쌓아 두어도 상한이 있다', () => {
+  const p = { budget: 8 };
+  for (let i = 0; i < 100; i++) addBudget(p, 10);
+  assert.ok(p.budget <= 25);
 });
 
 test('비밀번호와 복구 코드', async () => {

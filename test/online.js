@@ -1,5 +1,7 @@
 // 운영·사회 기능 통합 테스트: 계정 관리, 중복 접속, 파티, 채팅, 차단·신고, 관리자, 일일 의뢰, 서버 재시작, 보안.  `node test/online.js`
 import http from 'node:http';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 import { check, step, api, Bot, sleep, serverErrors, runSuite, join, startServer, stopServer } from './harness.js';
 import { STRUCTURE_LIST, STRUCTURES, SPAWNS, NPCS } from '../shared/world.js';
@@ -45,6 +47,19 @@ async function accounts() {
   for (let i = 0; i < 12; i++) codes.push((await api('POST', '/api/login', { username: 'owner_1', password: 'guess-' + i })).status);
   check('로그인: 여러 번 틀리면 잠시 막힘', codes.slice(0, 10).every((c) => c === 401) && codes[11] === 429, codes.join());
   check('로그인: 막힌 동안은 맞아도 거부', (await api('POST', '/api/login', { username: 'owner_1', password: 'recovered1' })).status === 429);
+
+  // 해시 계산이 느린 틈에 한꺼번에 보내도 한도를 넘지 못한다
+  codes = await Promise.all(Array.from({ length: 30 }, (_, i) => api('POST', '/api/login', { username: 'nobody_y', password: 'guess-' + i }).then((z) => z.status)));
+  check('로그인: 한꺼번에 보내도 10번까지만 맞춰 봄', codes.filter((c) => c === 401).length === 10, codes.join());
+  // 게임에 들어와 있는 남의 접속은 비밀번호를 바꾸면 끊긴다
+  const h1 = await join('hijack_1', '주인님아');
+  const other = (await api('POST', '/api/login', { username: 'hijack_1', password: 'secret12' })).data.token;
+  r = await api('POST', '/api/password', { current: 'secret12', next: 'changed99' }, h1.token);
+  await sleep(100);
+  check('비밀번호 변경: 이 기기의 접속은 그대로', r.data.ok && !h1.closed);
+  r = await api('POST', '/api/password', { current: 'changed99', next: 'changed88' }, (await api('POST', '/api/login', { username: 'hijack_1', password: 'changed99' })).data.token);
+  await sleep(100);
+  check('비밀번호 변경: 다른 기기의 접속은 끊김', r.data.ok && h1.closed && (await api('GET', '/api/characters', undefined, other)).status === 401);
 
   const x = await join('leaver_1', '떠날이');
   check('탈퇴: 비밀번호가 틀리면 거부', (await api('DELETE', '/api/account', { password: 'nope-nope' }, x.token)).status === 403);
@@ -115,7 +130,7 @@ async function social() {
   await sleep(1100);
   m = [a, b, c].map((x) => x.mark());
   const before = a.me.daily.p[1];
-  b.cmd('/kill 30');
+  b.cmd('/kill 45');
   const loot = await a.waitFor((g) => g.t === 'loot' && g.xp > 0, m[0], 2500, '파티 보상').catch(() => null);
   check('파티: 가까운 파티원도 경험치', !!loot && loot.items.length === 0);
   await sleep(100);
@@ -161,6 +176,25 @@ async function social() {
   check('신고: 최근 대화가 함께 남음', /도배/.test(rep.text));
   gm.cmd('/처리 ' + /^#(\d+)/.exec(rep.text)[1]);
   await gm.waitFor(sys(/처리했습니다/), g0, 1500, '신고 처리');
+  // 신고 횟수는 다시 접속해도 이어진다. 채널 이름에 넣은 이상한 글자는 기록에 남지 않는다
+  const odd = await join('odd_1', '이상이');
+  odd.send({ t: 'chat', text: '이상한 채널', ch: '\u0000' + 'x'.repeat(3000) });
+  await sleep(100);
+  const snitch = await join('rep_1', '신고쟁이');
+  for (let i = 0; i < 4; i++) snitch.send({ t: 'report', n: '이상이', kind: 'spam' });
+  await sleep(150);
+  snitch.close();
+  const snitch2 = new Bot('신고쟁이');
+  await sleep(100);
+  await snitch2.connect(snitch.token, snitch.charId);
+  for (let i = 0; i < 4; i++) snitch2.send({ t: 'report', n: '이상이', kind: 'spam' });
+  await sleep(200);
+  check('신고: 다시 접속해도 한 시간에 다섯 번', snitch.log.filter(sys(/접수했습니다/)).length === 4 && snitch2.log.filter(sys(/접수했습니다/)).length === 1 && snitch2.log.some(sys(/다섯 번까지/)));
+  g0 = gm.mark();
+  gm.cmd('/신고');
+  const oddRep = await gm.waitFor(sys(/^#\d+ 신고쟁이 → 이상이/), g0, 1500, '신고 목록');
+  check('신고: 채널 이름은 정해진 것만 남음', /\[all\] 이상한 채널/.test(oddRep.text) && !/xxx/.test(oddRep.text), oddRep.text.slice(0, 200));
+  snitch2.close(); odd.close();
   let ma = a.mark();
   gm.cmd('/공지 곧 점검합니다');
   check('관리자: 공지', await a.waitFor((g) => g.t === 'notice' && g.text === '곧 점검합니다', ma, 1500).then(() => true, () => false));
@@ -204,7 +238,9 @@ async function daily() {
   check('일일 의뢰: 다 하지 않으면 못 받음', p.me.daily.c[1] === 0);
   p.cmd('/lv 20');
   await sleep(100);
-  for (const z of SPAWNS.filter((x) => x.m !== 'wolf' && !/heukho/.test(x.m))) {
+  // 늑대와 여우는 다른 묶음이 쓰므로 그쪽까지 쓸어버리지 않을 곳만 돈다
+  const wolves = SPAWNS.filter((x) => x.m === 'wolf' || x.m === 'fox');
+  for (const z of SPAWNS.filter((x) => !/heukho/.test(x.m) && wolves.every((w) => Math.hypot(w.x - x.x, w.z - x.z) > w.r + 70))) {
     if (p.me.daily.p[1] >= qs[1].obj.n) break;
     await p.tp(z.x, z.z);
     p.cmd('/kill 60');
@@ -252,6 +288,41 @@ async function movement() {
   p.send({ t: 'mv', x: p.me.x + 60, z: p.me.z, r: 0, m: 1 });
   check('이동: 순간이동 거부', await p.waitFor((g) => g.t === 'pos', m, 1000).then(() => true, () => false));
   p.close();
+}
+
+// 기본 공격의 걸음과 회피를 제자리에서 되풀이해 이동 예산을 모은 뒤 한 번에 멀리 뛰는 조작
+async function hoard() {
+  const p = await join('hoard_1', '모으미');
+  await p.tp(-60, 150);
+  for (let i = 0; i < 40; i++) { p.send({ t: 'cast', k: 'b2', r: 0 }); p.send({ t: 'dodge', r: 0 }); await sleep(150); }
+  const m = p.mark();
+  p.send({ t: 'mv', x: -60, z: 150 - 30, r: 0, m: 1 });
+  check('이동: 예산을 모아 순간이동할 수 없음', await p.waitFor((g) => g.t === 'pos', m, 1000).then(() => true, () => false));
+  p.close();
+}
+
+// 결투로 체력을 공짜로 채울 수 없다
+async function duelHeal() {
+  const [a, b] = [await join('heal_1', '다친이'), await join('heal_2', '돕는이')];
+  const den = SPAWNS.find((s) => s.m === 'fox');
+  a.cmd('/lv 12'); b.cmd('/lv 12');
+  await a.tp(den.x, den.z);
+  await sleep(300);
+  const near = a.nearest((e) => e.k === 'm' && e.m === 'fox' && !e.dead);
+  if (near) await a.tp(near.x + 1.2, near.z);
+  await a.waitFor((g) => g.t === 'hit' && g.g === a.me.id && g.hp < a.me.mhp * 0.85, 0, 9000, '여우에게 맞기');
+  await a.tp(3, 205); await b.tp(4, 206);
+  const before = a.me.hp;
+  a.send({ t: 'duelReq', id: b.me.id });
+  await b.waitFor((g) => g.t === 'duel' && g.s === 'req', 0, 1500, '결투 신청');
+  b.send({ t: 'duelAns', id: a.me.id, ok: true });
+  await a.waitFor((g) => g.t === 'duel' && g.s === 'start', 0, 1500, '결투 시작');
+  const m = a.mark();
+  a.send({ t: 'duelQuit' });
+  await a.waitFor((g) => g.t === 'duel' && g.s === 'end', m, 1500, '결투 끝');
+  await sleep(100);
+  check('결투: 끝나도 원래 다친 체력은 그대로', a.me.hp < a.me.mhp * 0.95 && a.me.hp >= before, `${before} → ${a.me.hp}/${a.me.mhp}`);
+  a.close(); b.close();
 }
 
 async function security(srv) {
@@ -310,21 +381,37 @@ async function restart(srv) {
   p.send({ t: 'attClaim' });
   await sleep(200);
   const gold = p.me.gold;
+  const bad = await join('keep_2', '깨진이');
+  bad.cmd('/lv 7');
+  await sleep(100);
   await stopServer(srv, true);
   await sleep(100);
   check('종료: 정상 종료 코드', srv.child.code === 0, String(srv.child.code));
   check('종료: 클라이언트에 1012(재시작)로 알림', p.closeCode === 1012, String(p.closeCode));
+  const raw = new DatabaseSync(path.join(srv.dataDir, 'game.db'));
+  raw.prepare('UPDATE characters SET data = ? WHERE id = ?').run('{"xp":1,', bad.charId);
+  raw.close();
   const s2 = await startServer(ENV, srv.dataDir);
   Object.assign(srv, s2);
   const q = new Bot('지속이2');
   await q.connect(p.token, p.charId);
   check('재시작: 캐릭터가 그대로', q.me.lv === 9 && q.me.gold === gold && Math.hypot(q.me.x - 12, q.me.z - 190) < 1 && q.me.att.can === false, JSON.stringify([q.me.lv, q.me.gold, gold, q.me.x, q.me.z]));
+  // 읽을 수 없는 자료는 새 캐릭터로 덮어쓰지 않고 접속을 막는다
+  const errs = serverErrors.length;
+  const why = await new Bot('깨진이2').connect(bad.token, bad.charId).then(() => '접속됨', (e) => e.code);
+  await sleep(100);
+  const online = (await api('GET', '/api/status')).data.online;
   q.close();
+  const peek = new DatabaseSync(path.join(srv.dataDir, 'game.db'), { readOnly: true });
+  const left = peek.prepare('SELECT data FROM characters WHERE id = ?').get(bad.charId).data;
+  peek.close();
+  check('깨진 자료: 접속을 막고 원본을 남김', why === 'char' && left === '{"xp":1,' && online === 1, JSON.stringify([why, left, online]));
+  serverErrors.length = errs;   // 일부러 낸 오류는 빼고 센다
 }
 
 await runSuite('운영·사회', async (srv) => {
   // 서로 상관없는 묶음은 함께 돌린다
-  await Promise.all([step('계정', accounts), step('접속', sessions), step('사회', social), step('일일', daily), step('이동', movement), step('보안', () => security(srv))]);
+  await Promise.all([step('계정', accounts), step('접속', sessions), step('사회', social), step('일일', daily), step('이동', movement), step('예산', hoard), step('결투 회복', duelHeal), step('보안', () => security(srv))]);
   await step('연결 제한', () => connLimit(srv));
   await step('재시작', () => restart(srv));
   check('서버 오류 로그 없음', serverErrors.length === 0, serverErrors.join(' | ').slice(0, 500));

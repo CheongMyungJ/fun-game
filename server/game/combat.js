@@ -6,7 +6,7 @@ import { walkable, TOWNS } from '../../shared/world.js';
 import { angleDiff } from '../../shared/noise.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
-import { isInvulnerable, addBuff, startPoint } from './player.js';
+import { isInvulnerable, addBuff, addBudget, startPoint } from './player.js';
 import { engage, killMonster, stunMonster, knockback } from './monsters.js';
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
@@ -63,7 +63,7 @@ export function applyMove(world, p, x, z, r, mv) {
     if (dist > p.budget + 0.6 || !walkable(x, z) || crossesSolid(p.x, p.z, x, z, dist)) {
       world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z) });
       world.metrics.moveRejects++;
-      if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, name: p.name, x: r2(p.x), z: r2(p.z) });
+      if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, x: r2(p.x), z: r2(p.z) });
       return false;
     }
     p.budget -= dist;
@@ -96,7 +96,7 @@ export function handleDodge(world, p, msg) {
   p.lastDodgeAt = now;
   p.iframeFrom = now;
   p.iframeUntil = now + DODGE.iframe * 1000;
-  p.budget += DODGE.dist + 1.5;
+  addBudget(p, DODGE.dist + 1.5);
   // 회피는 진행 중인 동작의 '아직 안 나간' 판정을 끊는다
   if (p.curCast && now < p.curCast.cancelAt) p.cutCast = { seq: p.curCast.seq, before: p.curCast.cancelAt };
   stopLife(world, p, '');
@@ -134,7 +134,8 @@ export function handleCast(world, p, msg) {
 
   if (a.mp) { p.mp -= a.mp; p.sent.mp = Math.floor(p.mp); world.send(p, { t: 'me', mp: p.sent.mp }); }
   if (a.cd) { p.cds[k] = now + a.cd * 1000; world.send(p, { t: 'cd', k, until: p.cds[k] }); }
-  if (a.move) p.budget += Math.abs(a.move.dist) + 1.5;
+  // 기본 공격의 짧은 걸음은 평소 달리기 예산으로 넉넉하다. 여기서 또 얹어 주면 제자리에서 끝없이 모을 수 있다
+  if (a.move && !a.basic) addBudget(p, Math.abs(a.move.dist) + 1.5);
   if (a.iframe) { p.iframeFrom = now + a.iframe[0] * 1000; p.iframeUntil = now + a.iframe[1] * 1000; }
 
   // 지면 지정 기술: 장판 중심은 '시전 시점'에 고정된다
@@ -228,13 +229,15 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
   const dmg = Math.max(1, Math.round(calcDamage(p.stats.atk, h.mult, t.stats.def, crit, Math.random()) * DUEL.dmgMult));
   breakStealth(world, p);
   p.lastCombatAt = now; t.lastCombatAt = now;
+  const before = t.hp;
   t.hp = Math.max(1, t.hp - dmg);
+  t.duelHurt += before - t.hp;
   stopLife(world, t, '공격받아 취소되었습니다.');
   const hp = Math.ceil(t.hp);
   const msg = { t: 'hit', s: p.id, g: t.id, d: dmg, c: crit ? 1 : 0, hp, k };
   if (h.stun) {
     const dur = h.stun * 0.5;
-    t.stunUntil = Math.max(t.stunUntil, now + dur * 1000);
+    t.stunUntil = Math.max(t.stunUntil, now + dur * 1000);   // 플레이어를 기절시키는 것은 결투뿐이라 끝나면 풀어 준다
     msg.stun = r2(dur);
   }
   t.lastHpB = hp;

@@ -33,7 +33,7 @@ export function loadConfig(env = process.env) {
     clientIpHeader: (env.CLIENT_IP_HEADER || '').toLowerCase(),
     allowedOrigins: new Set(list(env, 'ALLOWED_ORIGINS')),
     maxPlayers: int(env, 'MAX_PLAYERS', 300, 1, 5000),
-    maxConnPerIp: int(env, 'MAX_CONN_PER_IP', 12, 1, 100000),
+    maxConnPerIp: int(env, 'MAX_CONN_PER_IP', 40, 1, 100000),
     registerLimit: int(env, 'REGISTER_LIMIT', 20, 1, 1000000),
     authLimit: int(env, 'AUTH_LIMIT', 30, 1, 1000000),
     // SQLite 를 쓸 때: 몇 시간마다 백업할지(0 = 안 함)와 남겨 둘 개수

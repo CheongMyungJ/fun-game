@@ -14,7 +14,7 @@
     "admin": "node --disable-warning=ExperimentalWarning tools/admin.js"
   },
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.13"
   },
   "dependencies": {
     "pg": "^8.23.1",

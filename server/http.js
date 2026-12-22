@@ -1,5 +1,6 @@
 // HTTP: 계정·캐릭터·순위 API, 상태 점검, 정적 파일
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { USER_RE, NAME_RE } from '../shared/protocol.js';
 import { CLASS_IDS } from '../shared/classes.js';
 import { CHAR_SLOTS } from '../shared/constants.js';
@@ -7,6 +8,7 @@ import { nameProblem } from './filter.js';
 import { newCharacterData } from './game/player.js';
 import { hashPassword, checkPassword, newRecoveryCode, checkRecovery, passwordProblem } from './accounts.js';
 import { createStatic } from './static.js';
+import { tokenHash } from './db/index.js';
 
 const MAX_BODY = 4096;
 const MIN = 60000, HOUR = 3600000;
@@ -23,9 +25,21 @@ export function banText(acc, now = Date.now()) {
   return `이용이 정지된 계정입니다. (${forever ? '영구 정지' : until + ' 까지'}${acc.ban_reason ? ', 사유: ' + acc.ban_reason : ''})`;
 }
 
+// 횟수를 셀 때 쓰는 주소. IPv6 는 한 집이 /64 를 통째로 쓰므로 앞 네 마디까지만 본다
+export function ipKey(raw) {
+  let ip = String(raw || '?').trim().toLowerCase().replace(/%.*$/, '').slice(0, 64);
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+  if (v4) ip = v4[1];
+  if (net.isIP(ip) !== 6) return ip;
+  const [head, tail] = ip.split('::');
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  if (tail !== undefined) while (h.length + t.length < 8) h.push('0');
+  return [...h, ...t].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 // 접속 IP. 클라이언트가 지어낼 수 있는 값은 쓰지 않는다
 export function makeClientIp(config) {
-  return (req) => {
+  const raw = (req) => {
     if (config.clientIpHeader) {
       const v = req.headers[config.clientIpHeader];
       if (typeof v === 'string' && v) return v.trim().slice(0, 64);
@@ -36,6 +50,7 @@ export function makeClientIp(config) {
     }
     return req.socket.remoteAddress || '?';
   };
+  return (req) => ipKey(raw(req));
 }
 
 const CSP = [
@@ -43,7 +58,7 @@ const CSP = [
   "connect-src 'self' ws: wss:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'",
 ].join('; ');
 
-export function createHttpHandler({ db, world, config, limiter, log, clientIp, metrics }) {
+export function createHttpHandler({ db, saves, world, config, limiter, log, clientIp, metrics }) {
   const files = createStatic({ distDir: config.distDir, log, config });
   files.warm();
 
@@ -82,13 +97,16 @@ export function createHttpHandler({ db, world, config, limiter, log, clientIp, m
     if (ban) throw new HttpError(403, ban);
     return acc;
   }
-  // 비밀번호를 틀린 횟수 제한: 같은 IP·아이디 조합은 15분에 10번, 아이디 하나는 한 시간에 60번
-  async function verifyPassword(ip, acc, username, password) {
-    const pair = `pw|${ip}|${username}`, user = `pwu|${username}`;
-    if (limiter.full(pair, 10) || limiter.full(user, 60)) throw new HttpError(429, '비밀번호를 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요.');
+  // 비밀번호를 틀린 횟수 제한: 같은 IP·아이디 조합은 15분에 10번.
+  // 여러 IP 로 나눠 맞춰 보는 것은 아이디마다 한 시간에 200번까지. 이미 로그인한 사람(session)은 따로 세어, 남이 일부러 틀려도 막히지 않는다.
+  // 해시 계산은 느리므로 '먼저 세고' 맞으면 되돌린다(한꺼번에 보내 한도를 넘기지 못하게)
+  async function verifyPassword(ip, acc, username, password, session = false) {
+    const pair = `pw|${ip}|${username}`, user = `${session ? 'pws' : 'pwu'}|${username}`, max = session ? 30 : 200;
+    if (limiter.full(pair, 10) || limiter.full(user, max)) throw new HttpError(429, '비밀번호를 여러 번 틀렸습니다. 15분 뒤에 다시 시도하거나 복구 코드를 써 주세요.');
+    limiter.hit(pair, 10, 15 * MIN);
+    limiter.hit(user, max, HOUR);
     const ok = typeof password === 'string' && password.length <= 64 && await checkPassword(acc, password);
-    if (!ok) { limiter.hit(pair, 10, 15 * MIN); limiter.hit(user, 60, HOUR); }
-    else limiter.clear(pair);
+    if (ok) { limiter.clear(pair); limiter.undo(user); }
     return ok;
   }
 
@@ -150,18 +168,23 @@ export function createHttpHandler({ db, world, config, limiter, log, clientIp, m
     'POST /api/password': async ({ req, ip }) => {
       const acc = await needAccount(req);
       const { current, next } = await readBody(req);
-      if (!await verifyPassword(ip, acc, acc.username, current)) throw new HttpError(403, '지금 비밀번호가 올바르지 않습니다.');
+      if (!await verifyPassword(ip, acc, acc.username, current, true)) throw new HttpError(403, '지금 비밀번호가 올바르지 않습니다.');
       const bad = passwordProblem(next, acc.username);
       if (bad) throw new HttpError(400, bad);
       const h = await hashPassword(next);
       await db.setPassword(acc.id, h.hash, h.salt);
       await db.deleteSessions(acc.id);   // 다른 기기는 모두 로그아웃
-      return { token: await db.createSession(acc.id) };
+      const token = await db.createSession(acc.id);
+      // 게임 안에 있는 접속이 이 기기의 것이면 두고, 남의 것이면 끊는다
+      const on = world.byAccount.get(acc.id);
+      if (on && on.sess === tokenHash(bearer(req))) on.sess = tokenHash(token);
+      else if (on) world.kick(on, '비밀번호가 바뀌어 연결이 종료되었습니다.');
+      return { token };
     },
     'POST /api/recovery': async ({ req, ip }) => {
       const acc = await needAccount(req);
       const { password } = await readBody(req);
-      if (!await verifyPassword(ip, acc, acc.username, password)) throw new HttpError(403, '비밀번호가 올바르지 않습니다.');
+      if (!await verifyPassword(ip, acc, acc.username, password, true)) throw new HttpError(403, '비밀번호가 올바르지 않습니다.');
       const rec = newRecoveryCode();
       await db.setRecovery(acc.id, rec.hash);
       return { recovery: rec.code };
@@ -169,7 +192,7 @@ export function createHttpHandler({ db, world, config, limiter, log, clientIp, m
     'DELETE /api/account': async ({ req, ip }) => {
       const acc = await needAccount(req);
       const { password } = await readBody(req);
-      if (!await verifyPassword(ip, acc, acc.username, password)) throw new HttpError(403, '비밀번호가 올바르지 않습니다.');
+      if (!await verifyPassword(ip, acc, acc.username, password, true)) throw new HttpError(403, '비밀번호가 올바르지 않습니다.');
       world.kickAccount(acc.id, '탈퇴가 완료되었습니다.');
       await db.deleteAccount(acc.id);
       log.info('계정 탈퇴', { accountId: acc.id });
@@ -232,11 +255,17 @@ export function createHttpHandler({ db, world, config, limiter, log, clientIp, m
     throw new HttpError(404, '없는 주소입니다.');
   }
 
-  // 호스팅이 살아 있는지 물어보는 주소. DB 가 끊겨도 게임은 메모리에서 돌고 저장은 다시 시도하므로 서버 자체는 정상으로 답한다
+  // 호스팅이 살아 있는지 물어보는 주소. DB 가 끊겨도 게임은 메모리에서 돌고 저장은 다시 시도하므로 서버 자체는 정상으로 답한다.
+  // DB 확인은 30초에 한 번만, 그것도 사람이 있을 때만 한다(누구나 부를 수 있는 주소이고, 서버리스 Postgres 는 쉬어야 요금이 줄어든다)
+  const ping = { at: Date.now(), ok: true, job: null };
   async function health(res) {
-    let dbOk = true;
-    try { await Promise.race([db.ping(), new Promise((_, r) => { setTimeout(() => r(new Error('timeout')), 3000).unref(); })]); } catch { dbOk = false; }
-    json(res, world.stalled() ? 503 : 200, { ok: !world.stalled(), db: dbOk, online: world.players.size, uptime: Math.round(process.uptime()) });
+    if (world.players.size && !ping.job && Date.now() - ping.at > 30000) {
+      let timer;
+      ping.job = Promise.race([db.ping(), new Promise((_, r) => { timer = setTimeout(() => r(new Error('timeout')), 3000); })])
+        .then(() => { ping.ok = true; }, () => { ping.ok = false; }).finally(() => { clearTimeout(timer); ping.at = Date.now(); ping.job = null; });
+    }
+    if (ping.job) await ping.job;
+    json(res, world.stalled() ? 503 : 200, { ok: !world.stalled(), db: ping.ok && !saves.failures, online: world.players.size, uptime: Math.round(process.uptime()) });
   }
 
   function metricsAllowed(req) {

@@ -72,6 +72,28 @@ async function suite(t, open) {
       assert.deepEqual(lost, [[c.id, c.rev - 1]]);
       assert.equal((await db.getCharacter(c.id)).level, 5);
     });
+    await t.test('저장 대기열: 오래 쉬며 기다리는 중이어도 flush 가 깨운다', async () => {
+      let up = false, saved = 0;
+      const q = new SaveQueue({ saveCharacter: async () => { if (!up) throw new Error('끊김'); saved++; return true; } }, { log: quiet });
+      q.put(1, 1, 1, 0, '{}'); q.put(2, 1, 1, 0, '{}');
+      for (const e of q.map.values()) e.tries = 9;      // 오래 끊겨 있었던 것처럼 다음 시도를 멀리 미룬다
+      await new Promise((r) => setTimeout(r, 30));
+      up = true;
+      const t0 = Date.now();
+      assert.equal(await q.flush(1, 2000), true);
+      assert.equal(await q.flushAll(2000), true);
+      assert.ok(Date.now() - t0 < 1000);
+      assert.equal(saved, 2);
+    });
+    await t.test('묶음 작업 중에 DB 연결이 끊겨도 서버는 살아 있다', { skip: db.kind !== 'postgres' && 'Postgres 만' }, async () => {
+      await assert.rejects(db.driver.tx(async (x) => {
+        const { pid } = await x.get('SELECT pg_backend_pid() AS pid');
+        await db.driver.get('SELECT pg_terminate_backend(?)', [pid]);
+        await new Promise((r) => setTimeout(r, 100));
+        await x.get('SELECT 1 AS ok');
+      }));
+      await db.ping();
+    });
     await t.test('묶음 작업이 실패하면 통째로 되돌린다', async () => {
       const before = (await db.counts()).accounts;
       await assert.rejects(db.driver.tx(async (x) => {
