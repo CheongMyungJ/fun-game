@@ -22,13 +22,13 @@ export function dailyQuests(day, lv) {
     : [{ type: 'gather', n: 12 }, { type: 'fish', n: 6 }, { type: 'craft', n: 4 }, { type: 'tradeSell', n: 5 }];
   const l = life[Math.floor(rnd() * life.length)];
   const xp = lv >= MAX_LEVEL ? 0 : xpToNext(lv);
-  const reward = (k, items) => ({ xp: Math.round(xp * k), gold: Math.round((30 + lv * 14) * (k * 12)), items });
+  const reward = (k, items) => ({ xp: Math.round(xp * k), gold: Math.round((30 + lv * 14) * (k * 7)), items });
   const LIFE = { gather: ['부지런한 손', '아무 채집이나'], fish: ['오늘의 찌맛', '낚시'], craft: ['손재주', '요리나 제작'], tradeSell: ['발품 장사', '무역'] };
   return [
-    { name: `${MONSTERS[pick].name} 소탕`, obj: { type: 'kill', target: pick, n: 20 }, reward: reward(0.09, [['pot_hp1', 3]]) },
-    lv >= 9 ? { name: '마을 사람 돕기', obj: { type: 'errand', n: 2 }, reward: reward(0.1, [['pot_mp1', 3], ['essence', 4]]) }
-      : { name: '몸풀기 사냥', obj: { type: 'killAny', n: 40 }, reward: reward(0.08, [['pot_mp1', 3]]) },
-    { name: LIFE[l.type][0], obj: l, reward: reward(0.07, [['bait', 5]]) },
+    { name: `${MONSTERS[pick].name} 소탕`, obj: { type: 'kill', target: pick, n: 20 }, reward: reward(0.16, [['pot_hp1', 3]]) },
+    lv >= 9 ? { name: '마을 사람 돕기', obj: { type: 'errand', n: 2 }, reward: reward(0.2, [['pot_mp1', 3], ['essence', 4]]) }
+      : { name: '몸풀기 사냥', obj: { type: 'killAny', n: 40 }, reward: reward(0.14, [['pot_mp1', 3]]) },
+    { name: LIFE[l.type][0], obj: l, reward: reward(0.14, [['bait', 5]]) },
   ];
 }
 // 셋을 모두 끝냈을 때 덤

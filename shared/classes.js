@@ -35,13 +35,13 @@ export const SKILLS = {
   sw_dash: {
     id: 'sw_dash', name: '돌진 베기', glyph: '突', lv: 1, mp: 8, cd: 5, dur: 0.5, cancel: 0.36, anim: 'dashSlash', range: 7, aim: 'dir',
     move: { dist: 7, t0: 0.04, t1: 0.26 },
-    hits: [{ t: 0.27, shape: 'rect', len: 2.6, back: 7, wid: 3.0, mult: 1.7, kb: 1 }],
+    hits: [{ t: 0.27, shape: 'rect', len: 2.6, back: 7, wid: 3.0, mult: 2.0, kb: 1 }],
     fx: { kind: 'slash', color: '#ffd9a0' },
     desc: '전방으로 빠르게 파고들며 경로의 적을 벤다.',
   },
   sw_spin: {
     id: 'sw_spin', name: '회전 베기', glyph: '旋', lv: 3, mp: 14, cd: 8, dur: 0.8, cancel: 0.62, anim: 'spin', range: 3.2, aim: 'dir',
-    hits: [{ t: 0.2, shape: 'circle', rad: 3.9, fwd: 0, mult: 1.1 }, { t: 0.5, shape: 'circle', rad: 3.9, fwd: 0, mult: 1.4, kb: 2 }],
+    hits: [{ t: 0.2, shape: 'circle', rad: 3.9, fwd: 0, mult: 1.25 }, { t: 0.5, shape: 'circle', rad: 3.9, fwd: 0, mult: 1.6, kb: 2 }],
     fx: { kind: 'spin', color: '#ffe6b0' },
     desc: '검을 크게 휘둘러 주변의 적을 두 번 벤다.',
   },
@@ -55,7 +55,7 @@ export const SKILLS = {
   sw_tiger: {
     id: 'sw_tiger', name: '범의 일격', glyph: '虎', lv: 10, mp: 30, cd: 22, dur: 1.0, cancel: 0.8, anim: 'leapSmash', range: 6.5, aim: 'dir',
     move: { dist: 5, t0: 0.1, t1: 0.45 }, iframe: [0.1, 0.5],
-    hits: [{ t: 0.55, shape: 'circle', rad: 5.2, fwd: 1.5, mult: 3.6, kb: 3, stun: 0.8 }],
+    hits: [{ t: 0.55, shape: 'circle', rad: 5.2, fwd: 1.5, mult: 4.1, kb: 3, stun: 0.8 }],
     fx: { kind: 'smash', color: '#ff9a3c' },
     desc: '뛰어올라 내려찍어 넓은 범위에 큰 피해를 준다.',
   },
@@ -234,9 +234,9 @@ export const CLASSES = {
     desc: '환도를 든 든든한 무사. 체력과 방어력이 높고 넓게 베는 기술에 능하다.',
     base: { hp: 180, hpL: 32, mp: 60, mpL: 6, atk: 6, atkL: 2.2, def: 4, defL: 1.4, crit: 0.08 },
     basic: [
-      B({ dur: 0.42, cancel: 0.3, anim: 'slashR', hits: [{ t: 0.16, shape: 'arc', range: 2.9, angle: 130, mult: 1.0 }] }),
-      B({ dur: 0.42, cancel: 0.3, anim: 'slashL', hits: [{ t: 0.16, shape: 'arc', range: 2.9, angle: 130, mult: 1.05 }] }),
-      B({ dur: 0.62, cancel: 0.48, anim: 'slashDown', move: { dist: 0.9, t0: 0.05, t1: 0.2 }, hits: [{ t: 0.26, shape: 'arc', range: 3.3, angle: 150, mult: 1.5, kb: 1.5 }] }),
+      B({ dur: 0.42, cancel: 0.3, anim: 'slashR', hits: [{ t: 0.16, shape: 'arc', range: 3.1, angle: 130, mult: 1.15 }] }),
+      B({ dur: 0.42, cancel: 0.3, anim: 'slashL', hits: [{ t: 0.16, shape: 'arc', range: 3.1, angle: 130, mult: 1.2 }] }),
+      B({ dur: 0.62, cancel: 0.48, anim: 'slashDown', move: { dist: 0.9, t0: 0.05, t1: 0.2 }, hits: [{ t: 0.26, shape: 'arc', range: 3.5, angle: 150, mult: 1.75, kb: 1.5 }] }),
     ],
     skills: ['sw_dash', 'sw_spin', 'sw_roar', 'sw_tiger', 'sw_parry', 'sw_swords'], ult: 'sw_ult',
   },

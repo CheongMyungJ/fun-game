@@ -169,8 +169,8 @@ const STAGE = {
       drop(world, run, st.bell);
       const foe = scaleDef(MONSTERS.jangseung, run.lv);
       st.guard = createPawn(world, {
-        kind: 'e', type: 'bell', name: '범종', x, z, grid: run.grid, run, lv: run.lv, guard: 0, hp: Math.round(foe.atk * 0.9 * (run.hard ? 17 : 15) * (1 + 0.4 * (heads(run) - 1))),
-        onDeath: () => { st.guard = null; const g = [...run.props].find((e) => e.kind === 'e'); if (g) world.schedule(world.now + 1200, () => drop(world, run, g)); scatter(world, run); st.on = false; line(world, run, '종소리가 끊겼습니다! 종을 다시 걸고 한 번 더 울려야 합니다.'); world.schedule(world.now + 3500, () => { if (run.st === st) this.hang(world, run, st, '종을 다시 울리세요'); }); },
+        kind: 'e', type: 'bell', name: '범종', x, z, grid: run.grid, run, lv: run.lv, guard: 0, hp: Math.round(foe.atk * 0.9 * (run.hard ? 38 : 28) * (1 + 0.25 * (heads(run) - 1)) * (1 + 0.35 * (st.fail || 0))),
+        onDeath: () => { st.guard = null; st.fail = (st.fail || 0) + 1; const g = [...run.props].find((e) => e.kind === 'e'); if (g) world.schedule(world.now + 1200, () => drop(world, run, g)); scatter(world, run); st.on = false; line(world, run, '종소리가 끊겼습니다! 종을 다시 걸고 한 번 더 울려야 합니다.'); world.schedule(world.now + 3500, () => { if (run.st === st) this.hang(world, run, st, '종을 다시 울리세요'); }); },
       });
       run.props.add(st.guard);
       st.on = true; st.until = world.now + st.def.sec * 1000; st.next = world.now + 800; st.i = 0;
@@ -181,7 +181,7 @@ const STAGE = {
       if (!st.on) return;
       if (now >= st.until) { say(world, run, { s: 'bell', x: r2(st.guard.x), z: r2(st.guard.z), big: 1 }); return clear(world, run, '종소리가 절을 깨끗이 했습니다'); }
       if (now < st.next || now > st.until - 5000) return;
-      st.next = now + st.def.every * 1000;
+      st.next = now + st.def.every * (heads(run) > 1 ? 1000 : 1200);
       const [id, n] = st.def.foes[st.i++ % st.def.foes.length];
       if (run.mons.size < 8) call(world, run, run.room, id, n + (heads(run) > 2 ? 1 : 0), 0, { all: 1 });
     },
@@ -202,7 +202,7 @@ const STAGE = {
     },
     show(world, run, st) { goal(world, run, { txt: '물종 셋이 함께 울리게 하세요', n: st.lit.filter(Boolean).length, of: 3, sub: '물이 차오르면 물방울 안으로!' }); },
     ring(world, run, st, i) {
-      st.lit[i] = world.now + (heads(run) > 1 ? 24000 : 36000);
+      st.lit[i] = world.now + (heads(run) > 1 ? 26000 : 55000);
       setProp(world, st.bells[i], 1, false);
       this.show(world, run, st);
       if (st.lit.every(Boolean)) clear(world, run, '물길이 열리며 바닷물이 빠집니다');
@@ -210,7 +210,7 @@ const STAGE = {
     tick(world, run, st, now) {
       st.lit.forEach((u, i) => { if (u && now >= u) { st.lit[i] = 0; setProp(world, st.bells[i], 0, true); this.show(world, run, st); } });
       if (now >= st.foeAt) {
-        st.foeAt = now + 9000;
+        st.foeAt = now + (heads(run) > 1 ? 9000 : 12000);
         const [id, n] = st.def.foe[st.i++ % st.def.foe.length];
         if (run.mons.size < st.def.most + (heads(run) - 1) * 2) call(world, run, run.room, id, n, 0, { all: 1 });
       }
@@ -281,7 +281,7 @@ const STAGE = {
     start(world, run, st) {
       const o = inDir(run.dun, run.room);
       st.n = 0; st.v = 0; st.next = world.now + 2500;
-      for (const a of [2.0, -2.0]) { const [x, z] = at(run, run.room, o + a, 11.5); const e = prop(world, run, 'lever', x, z, { r: o + a + Math.PI, hold: 1.6, use: () => { setProp(world, e, 1, false); st.n++; this.show(world, run, st); if (st.n === 2) clear(world, run, '쇳물이 멎고 쇠문이 올라갑니다'); } }); }
+      for (const a of [2.0, -2.0]) { const [x, z] = at(run, run.room, o + a, 11.5); const e = prop(world, run, 'lever', x, z, { r: o + a + Math.PI, hold: 1.6, use: () => { setProp(world, e, 1, false); st.n++; this.show(world, run, st); if (st.n === 1) { const [id, n] = st.def.foe; call(world, run, run.room, id, n, 0, { all: 1 }); line(world, run, '지렛대 소리에 불개들이 달려옵니다!'); } if (st.n === 2) clear(world, run, '쇳물이 멎고 쇠문이 올라갑니다'); } }); }
       const [x0, z0] = roomPos(run.dun, run.room), R = run.dun.rooms[run.room][2], W = 5;
       st.cells = [[], []];
       for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.hypot(i * W, j * W) < R - 0.5) st.cells[(i + j + 8) % 2].push([r2(x0 + i * W), r2(z0 + j * W)]);

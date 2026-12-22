@@ -100,7 +100,7 @@ test('대장간: 불씨는 기술을 쓰면 꺼지고, 달군 말뚝은 불가�
   const br = props(run, 'brazier')[0], fu = props(run, 'furnace')[0];
   touch(s, p, fu); assert.equal(st.n, 0);
   touch(s, p, br); assert.equal(p.carry.k, 'ember'); s.refill(p); s.cast(p, 'sw_dash'); s.run(0.2); assert.equal(p.carry, null, '기술을 쓰면 꺼진다');
-  for (let i = 0; i < 3; i++) { touch(s, p, br); touch(s, p, fu); assert.equal(p.carry, null); } s.run(1); assert.equal(run.open, 3);
+  for (let i = 0; i < st.def.n; i++) { touch(s, p, br); touch(s, p, fu); assert.equal(p.carry, null); } s.run(1); assert.equal(run.open, 3);
   // 쇳물: 밟으면 데인다
   s.run(9); toRoom(s, p, run); for (const m of [...run.mons]) removeMonster(s.w, m);
   p.graceUntil = 0; p.out.length = 0; s.run(8, () => !!last(p, 'haz')); const c = last(p, 'haz').ps[0]; s.put(p, c[0], c[1]); const hp = p.hp; s.run(1.8); assert.ok(p.hp < hp); god();

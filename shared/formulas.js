@@ -6,7 +6,7 @@ import { EQUIP_SLOTS } from './constants.js';
 import { MOD_KEYS, gearMods } from './gear.js';
 
 export function xpToNext(lv) {
-  return Math.round((40 * Math.pow(lv, 1.9) + 60 * lv) * (1 + 0.06 * Math.max(0, lv - 8)));
+  return Math.round((40 * Math.pow(lv, 1.9) + 60 * lv) * (1 + 0.13 * Math.max(0, lv - 9)));
 }
 export function lifeXpToNext(lv) {
   return 40 + lv * lv * 20;

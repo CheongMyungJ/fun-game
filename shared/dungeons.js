@@ -19,7 +19,7 @@ export const DUNGEON = {
   lives: 3,                    // 함께 쓰는 넋. 쓰러져도 이만큼은 다시 일어난다(한 사람 늘 때마다 하나 더)
   hpPerPlayer: 0.6, hall: 3.7,  // hall: 길의 반폭
   hard: { lv: 30, minLv: 28, hp: 1.3, atk: 1.12 },
-  roomXp: 0.03, clearXp: 0.09, dayXp: 0.22,       // 그 레벨의 다음 레벨까지 필요한 경험치에 대한 비율
+  roomXp: 0.05, clearXp: 0.17, dayXp: 0.38,       // 그 레벨의 다음 레벨까지 필요한 경험치에 대한 비율
 };
 
 export const DUNGEONS = {
@@ -42,8 +42,8 @@ export const DUNGEONS = {
     rooms: [[-78, 44, 8], [-50, 26, 14], [-12, 44, 15], [28, 22, 14], [20, -32, 19]],
     posts: [],
     stages: [null,
-      { kind: 'fight', waves: [['saeu', 4], ['ge', 3], ['saeu', 4, 1]] },
-      { kind: 'tide', every: 15, foe: [['saeu', 2], ['ge', 1]], most: 4 },
+      { kind: 'fight', waves: [['saeu', 4], ['ge', 3], ['saeu', 5], ['ge', 3, 1]] },
+      { kind: 'tide', every: 15, foe: [['saeu', 2], ['ge', 1]], most: 3 },
       { kind: 'clams', guard: ['ge', 3], foe: ['saeu', 3] },
       { kind: 'boss', m: 'jara' }],
   },
@@ -54,9 +54,9 @@ export const DUNGEONS = {
     rooms: [[66, 62, 8], [40, 40, 14], [-2, 52, 14], [-40, 22, 15], [-16, -32, 19]],
     posts: [],
     stages: [null,
-      { kind: 'fight', waves: [['yacha', 3], ['bulgae', 3], ['yacha', 3, 1]] },
-      { kind: 'carry', n: 3, every: 11, foe: [['bulgae', 1], ['geuseundae', 2]], most: 4 },
-      { kind: 'lava', every: 3.1, guard: ['geuseundae', 3] },
+      { kind: 'fight', waves: [['yacha', 3], ['bulgae', 4], ['yacha', 3], ['bulgae', 4, 1]] },
+      { kind: 'carry', n: 4, every: 11, foe: [['bulgae', 1], ['geuseundae', 2]], most: 4 },
+      { kind: 'lava', every: 3.1, guard: ['geuseundae', 4], foe: ['bulgae', 2] },
       { kind: 'boss', m: 'bulgasari' }],
   },
 };

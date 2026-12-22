@@ -263,7 +263,7 @@ export const MONSTERS = {
     look: { arch: 'biped', scale: 2.5, skin: '#9a9c94', cloth: '#7c8078', stone: true, buddha: true, eyes: '#7ac8ff', stiff: true },
   },
   jara: {
-    name: '자라 장군', title: '주인 없는 용궁의 대장군', boss: true, lv: 18, hp: 74000, atk: 158, def: 20, xp: 6800, gold: [320, 480], speed: 3.8, aggro: 30, leash: 99, radius: 1.6,
+    name: '자라 장군', title: '주인 없는 용궁의 대장군', boss: true, lv: 18, hp: 88000, atk: 158, def: 20, xp: 6800, gold: [320, 480], speed: 3.8, aggro: 30, leash: 99, radius: 1.6,
     attacks: [
       { shape: 'arc', range: 5.4, angle: 140, windup: 0.75, mult: 1, cd: 2.4, trigger: 4.6, recover: 0.5 },
       { shape: 'rect', len: 9, wid: 2.4, windup: 0.8, mult: 1.3, cd: 5, trigger: 8, recover: 0.5 },
