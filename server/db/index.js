@@ -2,11 +2,12 @@
 import crypto from 'node:crypto';
 import { openSqlite } from './sqlite.js';
 import { migrate } from './schema.js';
+import { togetherDb, forgetChar, runExtras } from './together.js';
 
 const DAY = 24 * 3600 * 1000;
 const SESSION_TTL = 30 * DAY;
 // 개인정보 처리방침에 적은 보관 기간. 바꾸면 client/public/privacy.html 도 함께 고친다
-const REPORT_KEEP = 90 * DAY, AUDIT_KEEP = 365 * DAY;
+const REPORT_KEEP = 90 * DAY, AUDIT_KEEP = 365 * DAY, TRADE_KEEP = 90 * DAY;
 export const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');   // DB 가 새어도 로그인할 수 없게
 
 export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
@@ -47,6 +48,7 @@ export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
     // 계정과 딸린 자료를 모두 지운다. 신고 기록은 남기되 누구였는지는 지운다
     deleteAccount: (id) => d.tx(async (t) => {
       await t.run('DELETE FROM sessions WHERE account_id = ?', [id]);
+      for (const c of await t.all('SELECT id FROM characters WHERE account_id = ?', [id])) await forgetChar(t, c.id);
       await t.run('DELETE FROM characters WHERE account_id = ?', [id]);
       await t.run('DELETE FROM blocks WHERE account_id = ? OR blocked_id = ?', [id, id]);
       await t.run("UPDATE reports SET reporter = '(탈퇴)', reporter_id = 0 WHERE reporter_id = ?", [id]);
@@ -76,6 +78,7 @@ export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
       await d.run('DELETE FROM sessions WHERE created < ?', [now - SESSION_TTL]);
       await d.run('DELETE FROM reports WHERE done > 0 AND done < ?', [now - REPORT_KEEP]);
       await d.run('DELETE FROM audit WHERE created < ?', [now - AUDIT_KEEP]);
+      await d.run('DELETE FROM trades WHERE created < ?', [now - TRADE_KEEP]);
     },
 
     // ---------------------------------------------------------- 캐릭터
@@ -98,13 +101,20 @@ export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
         });
       } catch (e) { if (d.isUniqueError(e)) return { error: 'name' }; throw e; }
     },
-    deleteCharacter: async (id, accountId) => (await d.run('DELETE FROM characters WHERE id = ? AND account_id = ?', [id, accountId])) > 0,
+    deleteCharacter: (id, accountId) => d.tx(async (t) => {
+      if (!await t.run('DELETE FROM characters WHERE id = ? AND account_id = ?', [id, accountId])) return false;
+      await forgetChar(t, id);
+      return true;
+    }),
     // 접속: rev 를 하나 올려 이 서버(이 접속)가 주인임을 표시하고 최신 데이터를 읽는다.
     // 이후 저장은 같은 rev 일 때만 되므로, 배포 교체 중 옛 서버가 새 데이터를 덮어쓸 수 없다.
     claimCharacter: (id, accountId) => d.get('UPDATE characters SET rev = rev + 1 WHERE id = ? AND account_id = ? RETURNING *', [id, accountId]),
     // 저장. 주인이 바뀌었거나 지워졌으면 false
-    async saveCharacter(id, rev, level, xp, data) {
-      return (await d.run('UPDATE characters SET level = ?, xp = ?, data = ?, updated = ? WHERE id = ? AND rev = ?', [level, xp, data, Date.now(), id, rev])) > 0;
+    // extras: 이 저장과 한 몸으로 끝나야 하는 일(장터, 우편, 문파 세우기). 모두 되거나 모두 안 된다. 있으면 그 결과들의 배열을 돌려준다
+    async saveCharacter(id, rev, level, xp, data, extras) {
+      const save = (t) => t.run('UPDATE characters SET level = ?, xp = ?, data = ?, updated = ? WHERE id = ? AND rev = ?', [level, xp, data, Date.now(), id, rev]);
+      if (!extras?.length) return (await save(d)) > 0;
+      return d.tx(async (t) => ((await save(t)) > 0 ? runExtras(t, id, extras) : false));
     },
     async ranking(limit = 50) {
       return (await d.all('SELECT id, name, class_id, level, xp FROM characters WHERE (level > 1 OR xp > 0) ORDER BY level DESC, xp DESC, updated ASC LIMIT ?', [limit])).map(charRow);
@@ -119,6 +129,9 @@ export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
     openReports: (limit = 20) => d.all('SELECT * FROM reports WHERE done = 0 ORDER BY id DESC LIMIT ?', [limit]),
     closeReport: (id) => d.run('UPDATE reports SET done = ? WHERE id = ? AND done = 0', [Date.now(), id]),
     audit: (actor, action, target = '', detail = '') => d.run('INSERT INTO audit (actor, action, target, detail, created) VALUES (?, ?, ?, ?, ?)', [actor, action, target, detail, Date.now()]),
+
+    // ---------------------------------------------------------- 친구·문파·장터·우편
+    ...togetherDb(d),
 
     // ---------------------------------------------------------- 서버 상태 보관
     async kvGet(k) { const r = await d.get('SELECT v FROM kv WHERE k = ?', [k]); try { return r ? JSON.parse(r.v) : null; } catch { return null; } },

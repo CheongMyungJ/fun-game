@@ -11,6 +11,7 @@ import { handleDailyClaim, handleAttClaim } from './daily.js';
 import { handleSkUp, handleSkTrait, handleSkReset } from './growth.js';
 import { handleDeedClaim, handleTitle } from './deeds.js';
 import { handleTrialGo, handleTrialAns, handleTrialPick, handleTrialLeave, handleTrialClaim } from './trial.js';
+import { TOGETHER } from './together.js';
 
 const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
@@ -28,6 +29,7 @@ const H = new Map(Object.entries({
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,
   partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
   dailyClaim: handleDailyClaim, attClaim: handleAttClaim,
+  ...TOGETHER,   // 친구·문파·장터·우편
   ping: (world, p, msg) => world.send(p, { t: 'pong', c: typeof msg.c === 'number' ? msg.c : 0, now: world.clock() }),
 }));
 

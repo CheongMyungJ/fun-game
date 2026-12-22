@@ -33,6 +33,7 @@ export const DAY_LENGTH = 1200;   // 게임 속 하루(초)
 
 export const DUEL = { reqRange: 12, countdown: 3, leash: 45, dmgMult: 0.35, timeout: 180 };
 
+export const FRIENDS = { max: 50, asks: 30 };   // asks: 답을 기다리는 신청의 최대 수
 export const PARTY = { max: 4, inviteSec: 20, keepSec: 180, shareRange: 60, xpBonus: 0.1 };   // xpBonus: 함께 있는 파티원 한 명당 경험치 가산
 
 export const DEATH = { respawnDelay: 3, xpLossPct: 0 };

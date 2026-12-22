@@ -9,6 +9,7 @@ import { sanitizeDress, lookString } from '../../shared/looks.js';
 import { BOONS, boonMods } from '../../shared/boons.js';
 import { sanitizeBuild, passiveMods } from '../../shared/growth.js';
 import { titleOf } from '../../shared/deeds.js';
+import { guildMods } from '../../shared/guild.js';
 import { ST_STUN, ST_STEALTH } from '../../shared/protocol.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
 import { sanitizeInv, sanitizeEq } from './inventory.js';
@@ -124,6 +125,7 @@ export function createPlayer(id, ws, row, acc, now) {
     budget: BUDGET_CAP, sess: '', lastCombatAt: 0, lastDodgeAt: 0,
     gather: null, fishing: null, duel: null, duelReqs: new Map(), lastDuelReqAt: 0,
     partyReqs: new Map(), lastPartyReqAt: 0, blocked: new Map(),
+    guild: null, joins: [], fr: null, mail: new Map(), mailGot: new Set(), mailMore: false, noSave: false,   // 문파·친구·우편(together.js 가 채운다)
     known: new Set(), dead: false, deadAt: 0,
     sent: { hp: -1, mp: -1, sta: -1, rage: 0 }, nextMeAt: 0, lastHpB: -1, nextSaveAt: now + 30000,
     chatTimes: [], lastChat: '', lastChatAt: 0, chatRepeat: 0, chatLog: [],
@@ -143,7 +145,7 @@ export function createPlayer(id, ws, row, acc, now) {
 // 능력치 재계산 (레벨/장비/버프가 바뀌었을 때)
 export function recalc(p) {
   const boons = p.mem ? p.mem.boons : null, title = titleOf(p.title);
-  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [passiveMods(p.sk), boonMods(boons), title ? title.mods : {}]);
+  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [passiveMods(p.sk), boonMods(boons), title ? title.mods : {}, p.guild ? guildMods(p.guild.level) : {}]);
   // 특별한 효과: 전설 장비의 고유 능력과 시련의 가호. 같은 이름이면 겹친다
   p.fx = {};
   for (const it of Object.values(p.eq)) if (it?.u) p.fx[it.u] = (p.fx[it.u] || 0) + 1;

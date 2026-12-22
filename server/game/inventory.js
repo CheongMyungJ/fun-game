@@ -52,7 +52,7 @@ export function freeSlots(inv) {
   return n;
 }
 
-// 아이템을 넣고, 못 넣은 개수를 돌려준다. 장비는 inst({ r, e, o?, u?, q? })를 복사해 칸마다 하나씩. 등급이 있는데 옵션이 없으면 붙인다
+// 아이템을 넣고, 못 넣은 개수를 돌려준다. 장비는 inst({ r, e, f?, o?, u?, q? })를 복사해 칸마다 하나씩. 등급이 있는데 옵션이 없으면 붙인다
 export function addItem(inv, id, n = 1, inst = null) {
   const def = ITEMS[id];
   if (!def || n <= 0) return n;
@@ -60,6 +60,7 @@ export function addItem(inv, id, n = 1, inst = null) {
     for (let i = 0; i < inv.length && n > 0; i++) {
       if (inv[i]) continue;
       const it = { id, r: inst?.r || 0, e: inst?.e || 0 };
+      if (inst?.f) it.f = inst.f;
       if (inst?.o) { it.o = inst.o.map((x) => [...x]); if (inst.u) it.u = inst.u; if (inst.q) it.q = inst.q; } else if (it.r) rollOptions(it);
       inv[i] = it; n--;
     }

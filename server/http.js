@@ -7,6 +7,7 @@ import { CHAR_SLOTS } from '../shared/constants.js';
 import { nameProblem } from './filter.js';
 import { newCharacterData } from './game/player.js';
 import { trialRanking } from './game/trial.js';
+import { togetherForget } from './game/together.js';
 import { hashPassword, checkPassword, newRecoveryCode, checkRecovery, passwordProblem } from './accounts.js';
 import { createStatic } from './static.js';
 import { tokenHash } from './db/index.js';
@@ -195,7 +196,9 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
       const { password } = await readBody(req);
       if (!await verifyPassword(ip, acc, acc.username, password, true)) throw new HttpError(403, '비밀번호가 올바르지 않습니다.');
       world.kickAccount(acc.id, '탈퇴가 완료되었습니다.');
+      const chars = await db.listCharacters(acc.id);
       await db.deleteAccount(acc.id);
+      for (const c of chars) togetherForget(world, c.id);
       log.info('계정 탈퇴', { accountId: acc.id });
       return {};
     },
@@ -251,6 +254,7 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
       const online = world.byAccount.get(acc.id);
       if (online && online.charId === id) world.kick(online, '캐릭터가 삭제되어 연결이 종료되었습니다.');
       await db.deleteCharacter(id, acc.id);
+      togetherForget(world, id);
       return json(res, 200, { ok: true });
     }
     if (mm || PATHS.has(pathname)) throw new HttpError(405, '잘못된 요청입니다.');

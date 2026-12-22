@@ -5,8 +5,8 @@ import { ITEMS, RARITY } from './items.js';
 // 능력 배율(mods)에 쓰는 이름. 값은 모두 '더해지는 비율'이다(regen 만 초당 체력)
 //   atk def mhp 공격력·방어력·최대 체력    crit 치명타 확률    critd 치명타 피해    cdr 재사용 대기 감소    leech 준 피해의 일부를 체력으로
 //   rage 기세 획득    boss 우두머리·정예에게 주는 피해    basic 기본 공격 피해    skill 기술 피해    ult 필살기 피해    stag 자세 피해
-//   sta 지구력 회복    mpr 내공 회복    luck 좋은 등급이 나올 확률    gold 엽전    regen 초당 체력
-export const MOD_KEYS = ['atk', 'def', 'mhp', 'crit', 'critd', 'cdr', 'leech', 'rage', 'boss', 'basic', 'skill', 'ult', 'stag', 'sta', 'mpr', 'luck', 'gold', 'regen'];
+//   sta 지구력 회복    mpr 내공 회복    luck 좋은 등급이 나올 확률    gold 엽전    xp 사냥 경험치    regen 초당 체력
+export const MOD_KEYS = ['atk', 'def', 'mhp', 'crit', 'critd', 'cdr', 'leech', 'rage', 'boss', 'basic', 'skill', 'ult', 'stag', 'sta', 'mpr', 'luck', 'gold', 'xp', 'regen'];
 
 // 옵션 종류. v: [최소, 최대](6단계 장비 기준 %, 낮은 단계는 작아진다)
 export const OPTIONS = {

@@ -13,6 +13,7 @@ import { createHttpHandler, makeClientIp, banText } from './http.js';
 import { World } from './game/world.js';
 import { BadSave } from './game/player.js';
 import { handleMessage } from './game/handlers.js';
+import { togetherFlush } from './game/together.js';
 import { WS_PATH } from '../shared/protocol.js';
 
 const MSG_RATE = 60;     // 연결당 초당 허용 메시지
@@ -202,7 +203,7 @@ async function main() {
     try {
       world.sendAll({ t: 'sys', text: '서버를 새로 고치고 있습니다. 곧 자동으로 다시 접속합니다.', kind: 'warn' });
       world.stop();
-      const [ok] = await Promise.all([saves.flushAll(12000), db.kvSet('world', world.worldState()).catch((e) => log.warn('세계 상태 저장 실패', { err: e }))]);
+      const [ok] = await Promise.all([saves.flushAll(12000), db.kvSet('world', world.worldState()).catch((e) => log.warn('세계 상태 저장 실패', { err: e })), togetherFlush(world)]);
       if (!ok) log.error('저장하지 못한 캐릭터가 있습니다.', { pending: saves.pending });
       // 저장이 끝난 뒤에 연결을 닫는다. 클라이언트는 새 서버로 다시 접속해 저장된 상태를 이어받는다
       for (const ws of wss.clients) { ws.removeAllListeners('close'); try { ws.close(1012, 'restart'); } catch { /* 무시 */ } }

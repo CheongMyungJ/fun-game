@@ -80,7 +80,7 @@ export function rollDrop(p, tier, minRarity = 0) {
 
 // xpMul: 파티 가산 등 경험치 배율
 function rewardOne(world, p, def, xpMul = 1) {
-  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul));
+  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul * (1 + p.stats.mods.xp)));
   const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold));
   const items = [];
   for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
@@ -103,7 +103,7 @@ function credit(world, p, def) {
 // 직접 때리지 못한 파티원: 전리품 없이 경험치 일부와 임무 진척만. 레벨이 한참 낮으면 거의 얻지 못한다(대리 사냥 방지)
 function rewardAssist(world, p, def, xpMul) {
   const k = def.lv - p.lv > 6 ? 0.1 : 0.5;
-  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * k * xpMul));
+  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * k * xpMul * (1 + p.stats.mods.xp)));
   world.send(p, { t: 'loot', items: [], gold: 0, xp });
   addXp(world, p, xp);
   credit(world, p, def);
