@@ -358,6 +358,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     });
     return lines;
   };
+  const lightsOf = (obj) => obj.traverse((o) => { if (o.isMesh && (o.userData.lamp || o.name === 'lamp')) world3d.lights.add(o, !!o.userData.window); });
   for (const s of STRUCTURE_LIST) {
     const def = STRUCTURES[s.kind];
     let obj;
@@ -367,6 +368,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     obj.rotation.y = s.rot;
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
+    lightsOf(obj);
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
     if (def?.solid) {
@@ -380,11 +382,14 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     obj.position.set(d.x, d.y, d.z);
     obj.rotation.y = d.rot;
     const lines = dress(obj);
+    obj.updateMatrixWorld(true);
+    lightsOf(obj);
     root.add(obj);
     structures.push({ obj, x: d.x, z: d.z, big: true, lines });
   }
 
   scene.add(root);
+  world3d.lights.build();
 
   return {
     root,

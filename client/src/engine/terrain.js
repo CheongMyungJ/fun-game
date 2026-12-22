@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, HILL, ALTAR, MARSH } from '@shared/world.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
-import { makeToon } from '../models/util.js';
-import { noiseTexture } from './noisetex.js';
+import { makeToon, shading } from '../models/util.js';
+import { noiseTexture, groundTexture } from './noisetex.js';
 
 export const CELL = 3;                       // 격자 한 칸(m)
 export const GRID = WORLD.size / CELL;       // 384 칸
@@ -17,6 +17,7 @@ const HALF = WORLD.half;
 let H = null;        // 높이 격자
 let C = null;        // 꼭짓점 색 격자(풀밭 바탕색)
 let OV = null;       // 맨땅(길·모래·바위) 색 + 섞임 정도 (rgba, 0..255)
+let KD = null;       // 땅의 성질 (판돌 깔린 곳, 흙길, 바위 비탈, 숲 바닥) 0..255
 
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -51,17 +52,19 @@ export function normalAt(x, z, out = _n) {
 // 색은 sRGB 로 적고 선형 값으로 바꿔 쓴다. 풀밭 바탕색과, 그 위에 또렷한 경계로 덮이는 맨땅 색을 따로 낸다.
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const COL = {
-  plains: lin('#8cc864'), pine: lin('#5fa461'), bamboo: lin('#9ed06c'), pass: lin('#aebc70'),
+  plains: lin('#7db458'), pine: lin('#55945a'), bamboo: lin('#8cbc5e'), pass: lin('#a5b069'),
   maple: lin('#d2b25e'), marsh: lin('#6c9a68'), ruins: lin('#9bb088'), hill: lin('#8d84a8'),
-  sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#dcb680'),
-  town: lin('#e4cc98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
+  sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#d3aa74'),
+  town: lin('#d6bb88'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
   nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
-// out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도]
-const _gc = new Float32Array(7);
+// 숲 바닥(낙엽·솔잎이 깔린 짙은 땅)이 되는 정도
+const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5 };
+// out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 흙길, 바위, 숲 바닥]
+const _gc = new Float32Array(11);
 function colorAt(x, z, h, slope, out = _gc) {
   const bi = biomeAt(x, z);
   let c = mix(COL.plains, COL[bi.biome] || COL.plains, smoothstep(0, 0.3, bi.w)).slice();
@@ -87,10 +90,16 @@ function colorAt(x, z, h, slope, out = _gc) {
   const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
   if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
+  let pave = da < ALTAR.r + 2 ? 1 : 0, path = rd < 5 ? smoothstep(4.6, 1.2, rd) : 0;
   if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = COL.dirt; } }
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);
-    if (d < t.r + 8) { const w = smoothstep(t.r + 8, t.r - 6, d) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
+    if (d < t.r + 8) {
+      const w = smoothstep(t.r + 8, t.r - 6, d) * 0.92; if (w > ow) { ow = w; oc = COL.town; }
+      // 마을 마당 한가운데와 큰길에는 판돌을 깐다
+      const inner = smoothstep(t.r * 0.62, t.r * 0.42, d + (vnoise(x / 7, z / 7, 95) - 0.5) * 9);
+      pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
+    }
   }
   // 물가 모래, 물밑
   if (h < 1.3 && !(dm < 90)) { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }
@@ -100,6 +109,7 @@ function colorAt(x, z, h, slope, out = _gc) {
   }
   out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
   out[3] = oc[0]; out[4] = oc[1]; out[5] = oc[2]; out[6] = ow;
+  out[7] = h > 0.2 ? pave : 0; out[8] = path; out[9] = smoothstep(0.42, 0.85, slope); out[10] = (FLOOR[bi.biome] || 0) * smoothstep(0.1, 0.4, bi.w);
   return out;
 }
 
@@ -126,31 +136,83 @@ function terrainMaterial() {
   ramp.minFilter = ramp.magFilter = THREE.LinearFilter; ramp.generateMipmaps = false; ramp.needsUpdate = true;
   const m = makeToon({ rim: 0, gradientMap: ramp });
   const base = m.onBeforeCompile;
-  const uNoise = { value: noiseTexture() };
+  const uGround = { value: groundTexture() };
   m.onBeforeCompile = (sh, r) => {
     base(sh, r);
-    sh.uniforms.uNoise = uNoise;
+    sh.uniforms.uGround = uGround;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aOver;\nvarying vec4 vOver;\nvarying vec3 vTPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvOver = aOver;\n\tvTPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aOver;\nattribute vec4 aKind;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvOver = aOver;\n\tvKind = aKind;\n\tvTPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uNoise;\nvarying vec4 vOver;\nvarying vec3 vTPos;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGround;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		vec4 nA = texture2D( uNoise, vTPos.xz * 0.021 );
 		vec4 nB = texture2D( uNoise, vTPos.xz * 0.083 );
+		#ifdef LITE
+		vec4 nC = nB.gbar;
+		#else
 		vec4 nC = texture2D( uNoise, vTPos.xz * 0.37 );
-		float ow = smoothstep( 0.45, 0.55, vOver.a + ( nB.r - 0.5 ) * 0.42 + ( nC.a - 0.5 ) * 0.2 );
+		#endif
+		// 풀 붓자국은 두 방향으로 겹쳐 타일 무늬가 드러나지 않게 한다
+		vec4 g1 = texture2D( uGround, vTPos.xz * 0.21 );
+		#ifdef LITE
+		vec4 g2 = g1;
+		#else
+		vec4 g2 = texture2D( uGround, vec2( vTPos.z - vTPos.x * 0.4, vTPos.x + vTPos.z * 0.4 ) * 0.127 );
+		#endif
+		float blade = ( g1.a + g2.a ) * 0.5 - 0.462;
+		// 풀밭과 맨땅의 경계: 풀잎이 삐죽삐죽 넘어온다
+		float om = vOver.a + ( nB.r - 0.5 ) * 0.42 + ( nC.a - 0.5 ) * 0.2 - blade * 0.5;
+		float ow = smoothstep( 0.46, 0.53, om );
 		float pt = nA.r * 0.5 + nB.a * 0.5;
-		float tone = smoothstep( 0.4, 0.43, pt ) * 0.5 + smoothstep( 0.58, 0.61, pt ) * 0.5;
-		vec3 grass = diffuseColor.rgb * mix( vec3( 0.78, 0.88, 0.96 ), vec3( 1.1, 1.06, 0.9 ), tone );
-		grass *= 1.0 - smoothstep( 0.62, 0.68, nC.b ) * 0.07;
-		vec3 bare = vOver.rgb * mix( 0.92, 1.05, smoothstep( 0.45, 0.5, nB.g ) );
-		bare *= 1.0 - smoothstep( 0.6, 0.66, nC.r ) * 0.07;
-		diffuseColor.rgb = mix( grass, bare, ow ) * ( 1.0 - ow * ( 1.0 - ow ) * 0.5 );
+		float tone = smoothstep( 0.38, 0.45, pt ) * 0.5 + smoothstep( 0.56, 0.63, pt ) * 0.5;
+		vec3 grass = diffuseColor.rgb * mix( vec3( 0.74, 0.86, 0.94 ), vec3( 1.12, 1.07, 0.88 ), tone );
+		grass *= 1.0 + blade * vec3( 1.0, 0.82, 0.5 );
+		// 숲 바닥: 떨어진 잎과 솔잎이 덮인 얼룩
+		float litter = vKind.a * smoothstep( 0.5, 0.6, nB.g * 0.6 + nC.r * 0.4 );
+		grass = mix( grass, grass * vec3( 1.02, 0.74, 0.62 ) * ( 0.86 + g1.b * 0.35 ), litter * 0.75 );
+		// 맨땅: 다져진 얼룩, 박힌 잔돌, 길 가운데의 바퀴·발자국 결
+		vec3 bare = vOver.rgb * mix( 0.88, 1.06, smoothstep( 0.42, 0.52, nB.g * 0.7 + nC.g * 0.3 ) );
+		bare *= 1.0 - smoothstep( 0.58, 0.66, nC.r ) * 0.1;
+		bare = mix( bare, bare * vec3( 0.8, 0.77, 0.75 ) + 0.03, g2.b * 0.55 );
+		bare = mix( bare, bare * 1.16, g1.b * 0.7 );
+		// 판돌(박석): 돌마다 다른 밝기, 빛 받는 모서리, 이끼 낀 틈
+		if ( vKind.r > 0.02 ) {
+			vec4 sl = g1;
+			#ifdef LITE
+			float edge = 0.0;
+			#else
+			float edge = sl.r - texture2D( uGround, vTPos.xz * 0.21 + vec2( 0.0035, 0.0045 ) ).r;
+			#endif
+			vec3 stone = mix( vec3( 0.42, 0.37, 0.31 ), vec3( 0.68, 0.62, 0.52 ), sl.g ) * ( 0.94 + 0.12 * nC.r );
+			stone *= 1.0 + clamp( edge, -0.6, 0.6 ) * 0.5;
+			vec3 gap = mix( vec3( 0.3, 0.25, 0.18 ), vec3( 0.24, 0.31, 0.13 ), smoothstep( 0.5, 0.68, nB.a ) );
+			stone = mix( gap, stone, smoothstep( 0.02, 0.26, sl.r ) );
+			float pv = smoothstep( 0.42, 0.56, vKind.r + ( sl.g - 0.5 ) * 0.42 + ( nB.r - 0.5 ) * 0.3 );
+			bare = mix( bare, stone, pv );
+		}
+		// 바위 비탈: 층층이 쌓인 결
+		float rk = vKind.b;
+		if ( rk > 0.02 ) {
+			vec4 st = texture2D( uNoise, vec2( ( vTPos.x + vTPos.z ) * 0.035, vTPos.y * 0.19 ) );
+			#ifdef LITE
+			vec4 sf = st.gbar;
+			#else
+			vec4 sf = texture2D( uNoise, vec2( ( vTPos.x - vTPos.z ) * 0.12, vTPos.y * 0.6 ) );
+			#endif
+			float ly = smoothstep( 0.44, 0.48, st.r ) * 0.5 + smoothstep( 0.55, 0.59, st.a * 0.6 + sf.g * 0.4 ) * 0.5;
+			bare = mix( bare, bare * mix( vec3( 0.68, 0.68, 0.76 ), vec3( 1.12, 1.08, 1.02 ), ly ), rk );
+			gWob = ( sf.r - 0.5 ) * 0.5 * rk;
+		}
+		vec3 gc = mix( grass, bare, ow );
+		// 풀 끝 그늘과 길섶의 밝은 테
+		gc *= 1.0 - smoothstep( 0.36, 0.47, om ) * ( 1.0 - ow ) * 0.2;
+		gc *= 1.0 + smoothstep( 0.52, 0.56, om ) * ( 1.0 - smoothstep( 0.58, 0.7, om ) ) * 0.08;
+		diffuseColor.rgb = gc;
 	}`);
   };
-  m.customProgramCacheKey = () => 'terrain';
+  m.customProgramCacheKey = () => (shading.lite ? 'terrain:lite' : 'terrain');
   return m;
 }
 
@@ -165,6 +227,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
   }
   C = new Float32Array(N * N * 3);
   OV = new Uint8Array(N * N * 4);
+  KD = new Uint8Array(N * N * 4);
   const NRM = new Float32Array(N * N * 3);
   for (let iz = 0; iz < N; iz++) {
     const z = -HALF + iz * CELL;
@@ -178,6 +241,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
       const c = colorAt(-HALF + ix * CELL, z, H[i], Math.hypot(dx, dz));
       C[i * 3] = c[0]; C[i * 3 + 1] = c[1]; C[i * 3 + 2] = c[2];
       OV[i * 4] = c[3] * 255; OV[i * 4 + 1] = c[4] * 255; OV[i * 4 + 2] = c[5] * 255; OV[i * 4 + 3] = c[6] * 255;
+      for (let k = 0; k < 4; k++) KD[i * 4 + k] = c[7 + k] * 255;
     }
     if (iz % 32 === 0) { onProgress(0.35 + 0.55 * (iz / N)); await nextFrame(); }
   }
@@ -196,7 +260,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
   group.name = 'terrain';
   const chunks = [];
   for (let cz = 0; cz < CHUNKS; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
-    const pos = new Float32Array(V * V * 3), nrm = new Float32Array(V * V * 3), col = new Float32Array(V * V * 3), ovr = new Uint8Array(V * V * 4);
+    const pos = new Float32Array(V * V * 3), nrm = new Float32Array(V * V * 3), col = new Float32Array(V * V * 3), ovr = new Uint8Array(V * V * 4), knd = new Uint8Array(V * V * 4);
     let minH = Infinity, maxH = -Infinity;
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const gi = (cz * CHUNK_CELLS + j) * N + cx * CHUNK_CELLS + i, o = (j * V + i) * 3;
@@ -206,6 +270,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
       col[o] = C[gi * 3]; col[o + 1] = C[gi * 3 + 1]; col[o + 2] = C[gi * 3 + 2];
       const o4 = (j * V + i) * 4;
       ovr[o4] = OV[gi * 4]; ovr[o4 + 1] = OV[gi * 4 + 1]; ovr[o4 + 2] = OV[gi * 4 + 2]; ovr[o4 + 3] = OV[gi * 4 + 3];
+      for (let k = 0; k < 4; k++) knd[o4 + k] = KD[gi * 4 + k];
       if (h < minH) minH = h; if (h > maxH) maxH = h;
     }
     if (maxH < -3) continue;   // 완전히 깊은 바다 청크는 생략
@@ -214,6 +279,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aOver', new THREE.BufferAttribute(ovr, 4, true));
+    g.setAttribute('aKind', new THREE.BufferAttribute(knd, 4, true));
     g.setIndex(index);
     const half = CHUNK_SIZE / 2;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(half, (minH + maxH) / 2, half), Math.hypot(half, half, (maxH - minH) / 2) + 1);
@@ -240,7 +306,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
 }
 
 // ------------------------------------------------------------ 물
-// 만화풍 물: 깊이에 따라 끊어지는 색 띠, 물가로 밀려오는 거품 줄, 반짝이는 물결 선.
+// 만화풍 물: 깊이에 따라 짙어지는 맑은 물빛, 하늘을 비추는 잔물결, 해·달의 반짝임, 바닥에 어른거리는 빛그물, 물가로 밀려오는 거품 줄.
 export function createWater(heightTex = null) {
   const geo = new THREE.PlaneGeometry(3200, 3200, 1, 1);
   geo.rotateX(-Math.PI / 2);
@@ -248,8 +314,8 @@ export function createWater(heightTex = null) {
     transparent: true, depthWrite: false, fog: true,
     defines: { HAS_HEIGHT: heightTex ? 1 : 0 },
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uShallow: { value: new THREE.Color('#7fe6d4') }, uDeep: { value: new THREE.Color('#2f83cc') },
-      uSky: { value: new THREE.Color('#cfe8ff') }, uLight: { value: 1 },
+      uTime: { value: 0 }, uShallow: { value: new THREE.Color('#6fdccb') }, uMid: { value: new THREE.Color('#2f9fc4') }, uDeep: { value: new THREE.Color('#1c5fa6') },
+      uSky: { value: new THREE.Color('#cfe8ff') }, uTop: { value: new THREE.Color('#2f86ea') }, uSunCol: { value: new THREE.Color('#fff4de') }, uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uLight: { value: 1 },
       uHeight: { value: null }, uNoise: { value: null },
       uMap: { value: new THREE.Vector3(HALF, CELL, N) },
     }]),
@@ -264,7 +330,7 @@ export function createWater(heightTex = null) {
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uSky; uniform float uLight;
+      uniform float uTime; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uTop; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLight;
       uniform sampler2D uHeight; uniform sampler2D uNoise; uniform vec3 uMap;
       varying vec3 vWorld;
       #include <fog_pars_fragment>
@@ -273,30 +339,65 @@ export function createWater(heightTex = null) {
         float depth = 6.0;
         #if HAS_HEIGHT == 1
           vec2 huv = ((p + uMap.x) / uMap.y + 0.5) / uMap.z;
-          if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) depth = 6.0 - texture2D(uHeight, huv).r * 12.0;
+          if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) {
+            // 네 곳을 섞어 높이 격자의 각진 모서리가 드러나지 않게 한다
+            #ifdef LITE
+            depth = 6.0 - texture2D(uHeight, huv).r * 12.0;
+            #else
+            vec2 e = vec2(0.6, 0.6) / uMap.z;
+            float hs = texture2D(uHeight, huv + e).r + texture2D(uHeight, huv - e).r + texture2D(uHeight, huv + vec2(e.x, -e.y)).r + texture2D(uHeight, huv + vec2(-e.x, e.y)).r;
+            depth = 6.0 - hs * 3.0;
+            #endif
+          }
         #endif
-        vec3 v = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
-        float n1 = texture2D(uNoise, p * 0.031 + vec2(uTime * 0.011, uTime * 0.006)).r;
-        float n2 = texture2D(uNoise, p * 0.083 - vec2(uTime * 0.015, -uTime * 0.01)).g;
-        float n3 = texture2D(uNoise, p * 0.012 + vec2(-uTime * 0.004, uTime * 0.003)).a;
-        // 깊이에 따른 색 띠
-        float dk = clamp((depth + (n1 - 0.5) * 0.9) / 3.4, 0.0, 1.0);
-        float band = smoothstep(0.1, 0.13, dk) * 0.3 + smoothstep(0.36, 0.4, dk) * 0.3 + smoothstep(0.72, 0.78, dk) * 0.4;
-        vec3 col = mix(uShallow, uDeep, band) * uLight;
-        col = mix(col, uSky, fres * 0.5);
-        // 물결 선(두 노이즈가 만나는 등고선)
-        float line = (1.0 - smoothstep(0.0, 0.028, abs(n1 - n2))) * smoothstep(0.42, 0.58, n3);
-        vec3 white = mix(vec3(1.0), uSky, 0.2) * (0.3 + 0.7 * uLight);
-        col = mix(col, white, line * 0.55);
+        vec3 toC = cameraPosition - vWorld;
+        float dist = length(toC);
+        vec3 v = toC / dist;
+        vec4 a1 = texture2D(uNoise, p * 0.031 + vec2(uTime * 0.011, uTime * 0.006));
+        vec4 a2 = texture2D(uNoise, p * 0.083 - vec2(uTime * 0.015, -uTime * 0.01));
+        #ifdef LITE
+        vec4 a3 = a2.barg; float big = a1.b;
+        #else
+        vec4 a3 = texture2D(uNoise, p.yx * 0.21 + vec2(uTime * 0.021, -uTime * 0.017));
+        float big = texture2D(uNoise, p * 0.012 + vec2(-uTime * 0.004, uTime * 0.003)).a;
+        #endif
+        // 잔물결의 기울기(멀수록 잔잔하게 보여 반짝임이 자글거리지 않는다)
+        float calm = 1.0 / (1.0 + dist * 0.018);
+        vec2 sl = (vec2(a1.r - a2.a, a2.r - a1.a) * 0.26 + vec2(a3.r - 0.5, a3.a - 0.5) * 0.2) * calm;
+        vec3 n = normalize(vec3(sl.x, 1.0, sl.y));
+        float fres = 0.04 + 0.96 * pow(1.0 - max(dot(v, n), 0.0), 4.0);
+        // 물빛: 얕은 옥빛 → 맑은 청록 → 깊은 남빛
+        float dk = max(0.0, depth + (a1.r - 0.5) * 0.7);
+        vec3 col = mix(uShallow, uMid, smoothstep(0.1, 1.7, dk));
+        col = mix(col, uDeep, smoothstep(1.3, 5.2, dk));
+        col *= 0.93 + 0.14 * smoothstep(0.42, 0.56, big);
+        // 바닥에 어른거리는 빛그물(얕은 곳)
+        float net = 1.0 - smoothstep(0.0, 0.05, abs(a2.g - a3.g));
+        col += uShallow * net * 0.32 * smoothstep(0.12, 0.5, dk) * (1.0 - smoothstep(1.0, 2.6, dk));
+        col *= uLight;
+        // 하늘 비침
+        vec3 r = reflect(-v, n);
+        float up = clamp(r.y, 0.0, 1.0);
+        vec3 sky = mix(uSky, uTop, smoothstep(0.02, 0.75, up));
+        col = mix(col, sky, clamp(fres * 0.92, 0.0, 0.86));
+        // 해·달의 반짝임: 넓은 윤슬 + 또렷한 점
+        float sp = max(dot(r, uSunDir), 0.0);
+        float glit = smoothstep(0.72, 0.9, pow(sp, 60.0) * (0.55 + a3.b * 0.9));
+        col += uSunCol * (pow(sp, 26.0) * 0.3 + glit * 0.9);
+        // 물결 선(두 노이즈가 만나는 등고선): 군데군데만
+        float line = (1.0 - smoothstep(0.0, 0.024, abs(a1.r - a2.g))) * smoothstep(0.5, 0.66, big) * calm;
+        vec3 white = mix(vec3(1.0), uSky, 0.25) * (0.22 + 0.78 * uLight);
+        col = mix(col, white, line * 0.42);
         // 물가 거품: 물가를 두른 띠 + 밀려오는 줄
-        float sh = depth + (n2 - 0.5) * 0.3;
-        float foam = 1.0 - smoothstep(0.1, 0.15, sh);
-        float ph = fract(sh * 1.25 + uTime * 0.22);
-        foam = max(foam, smoothstep(0.82, 0.86, ph) * (1.0 - smoothstep(0.93, 0.97, ph)) * (1.0 - smoothstep(0.5, 1.5, sh)) * step(0.4, n1));
-        col = mix(col, white, foam * 0.92);
-        float a = mix(0.5, 0.9, smoothstep(0.0, 1.7, depth)) + fres * 0.1;
-        gl_FragColor = vec4(col, max(a, foam * 0.95));
+        float sh = depth + (a2.g - 0.5) * 0.34;
+        float foam = 1.0 - smoothstep(0.06, 0.16, sh);
+        float ph = fract(sh * 1.25 + uTime * 0.2);
+        foam = max(foam, smoothstep(0.78, 0.88, ph) * (1.0 - smoothstep(0.91, 0.98, ph)) * (1.0 - smoothstep(0.4, 1.4, sh)) * smoothstep(0.36, 0.46, a1.r) * 0.85);
+        foam *= 0.7 + 0.3 * smoothstep(0.35, 0.5, a3.b);
+        col = mix(col, white, foam * 0.9);
+        float a = mix(0.34, 0.93, smoothstep(0.0, 2.0, depth));
+        gl_FragColor = vec4(col, clamp(max(a + fres * 0.4, foam * 0.95), 0.0, 1.0));
+        #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });

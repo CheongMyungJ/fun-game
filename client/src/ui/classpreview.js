@@ -2,6 +2,7 @@
 // 작은 전용 렌더러 하나로 직업별 모델을 번갈아 그려 각 카드의 2D 캔버스에 복사한다.
 import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
+import { env } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 
 let renderer = null, scene = null, camera = null;
@@ -79,7 +80,11 @@ function frame(now) {
     camera.position.set(0, lookY + 0.15, dist);
     camera.lookAt(0, lookY, 0);
     camera.updateProjectionMatrix();
+    // 등불 빛·구름 그림자는 게임 세계의 것이므로 여기서는 잠깐 끈다
+    const lampK = env.uLampK.value, cloudK = env.uCloud.value.z;
+    env.uLampK.value = 0; env.uCloud.value.z = 0;
     renderer.render(scene, camera);
+    env.uLampK.value = lampK; env.uCloud.value.z = cloudK;
     t.ctx.clearRect(0, 0, w, h);
     t.ctx.drawImage(renderer.domElement, 0, 0, w, h);
   }

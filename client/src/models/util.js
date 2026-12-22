@@ -1,6 +1,7 @@
 // 절차적 모델 공용 도구: 색칠, 지오메트리 병합 빌더, 본(뼈대) 리그, 포즈/키프레임 엔진, 모델 기반 클래스.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { noiseTexture } from '../engine/noisetex.js';
 
 const _c1 = new THREE.Color();
 const _c2 = new THREE.Color();
@@ -14,13 +15,14 @@ export const WHITE_UV = [0.5, 0.12];              // 얼굴 텍스처의 흰 칸
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let _ramp = null;
+// 밝은 면과 그늘의 경계를 붉은 채널부터 넘겨, 경계에 살빛 같은 따뜻한 띠가 살짝 비치게 한다
 export function toonRamp() {
   if (_ramp) return _ramp;
-  const W = 128, data = new Uint8Array(W * 4);
+  const W = 256, data = new Uint8Array(W * 4);
+  const f = (n, lo, hi) => Math.round((sstep(lo, hi, n) * 0.87 + sstep(0.6, 0.72, n) * 0.13) * 255);
   for (let i = 0; i < W; i++) {
     const n = ((i + 0.5) / W) * 2 - 1;                 // N·L
-    const v = sstep(-0.03, 0.035, n) * 0.87 + sstep(0.62, 0.7, n) * 0.13;
-    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = Math.round(v * 255);
+    data[i * 4] = f(n, -0.085, 0.03); data[i * 4 + 1] = f(n, -0.04, 0.035); data[i * 4 + 2] = f(n, -0.03, 0.045);
     data[i * 4 + 3] = 255;
   }
   _ramp = new THREE.DataTexture(data, W, 1, THREE.RGBAFormat);
@@ -30,10 +32,82 @@ export function toonRamp() {
   return _ramp;
 }
 
+// 모든 셀 재질이 함께 쓰는 주변 환경(엔진이 매 프레임 갱신): 밤의 등불 빛, 땅 위를 흘러가는 구름 그림자
+export const LAMP_MAX = 8;
+export const env = {
+  uLamps: { value: Array.from({ length: LAMP_MAX }, () => new THREE.Vector4(0, 0, 0, 1)) },     // 카메라 공간 위치 + 1 / 반지름²
+  uLampI: { value: new Float32Array(LAMP_MAX) },                                             // 등불마다 밝기
+  uLampCol: { value: new THREE.Color('#ffb45a') },
+  uLampK: { value: 0 },                                                                     // 0 이면 끔(낮, 낮은 품질)
+  uCloud: { value: new THREE.Vector4(0, 0, 0, 0) },                                          // 흐른 거리 xy, 세기, -
+  uNoise: { value: null },
+};
+
+// 낮은 품질: 결·등불·구름 그림자를 뺀 가벼운 셰이더로 만든다(바꾼 뒤에는 재질마다 needsUpdate 가 필요하다)
+export const shading = { lite: false };
+
 const TOON_OUT = 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;';
-const TOON_RIM = `float rimD = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
-	vec3 rimC = reflectedLight.indirectDiffuse * ( smoothstep( 0.6, 0.76, rimD ) * RIM_K );
+const TOON_PARS = `
+uniform vec4 uLamps[ ${LAMP_MAX} ];
+uniform float uLampI[ ${LAMP_MAX} ];
+uniform vec3 uLampCol;
+uniform float uLampK;
+uniform vec4 uCloud;
+uniform sampler2D uNoise;
+float gWob = 0.0;`;
+// 셀 경계를 붓으로 그은 듯 살짝 흔들고(gWob), 경계 색 띠를 살린다
+const TOON_GRAD = `
+uniform sampler2D gradientMap;
+vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+	float dotNL = dot( normal, lightDirection ) + gWob;
+	return texture2D( gradientMap, vec2( dotNL * 0.5 + 0.5, 0.0 ) ).rgb;
+}`;
+const TOON_RIM = `
+	#ifndef LITE
+	if ( uCloud.z > 0.0 ) {
+		vec3 clP = cameraPosition - vViewPosition * mat3( viewMatrix );
+		reflectedLight.directDiffuse *= 1.0 - uCloud.z * smoothstep( 0.5, 0.62, texture2D( uNoise, clP.xz * 0.0052 + uCloud.xy ).r );
+	}
+	#endif
+	float rimD = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
+	float rimE = smoothstep( 0.6, 0.76, rimD ) * RIM_K;
+	vec3 rimC = reflectedLight.indirectDiffuse * rimE;
+	#if NUM_DIR_LIGHTS > 0
+		float rimS = saturate( dot( normal, directionalLights[ 0 ].direction ) * 0.9 + 0.3 );
+		rimC = rimC * ( 0.5 + 1.2 * rimS ) + directionalLights[ 0 ].color * ( rimE * rimS * 0.03 );
+		SPEC_K
+		TRANS_K
+	#endif
+	#ifndef LITE
+	if ( uLampK > 0.0 ) {
+		vec3 lpS = vec3( 0.0 );
+		for ( int i = 0; i < ${LAMP_MAX}; i ++ ) {
+			vec3 lpV = uLamps[ i ].xyz + vViewPosition;
+			float lpD = dot( lpV, lpV );
+			float lpA = saturate( 1.0 - lpD * uLamps[ i ].w );
+			lpS += uLampI[ i ] * lpA * lpA * ( 0.35 + 0.65 * smoothstep( -0.25, 0.35, dot( normal, lpV * inversesqrt( lpD + 0.01 ) ) ) );
+		}
+		rimC += diffuseColor.rgb * uLampCol * ( lpS * uLampK );
+	}
+	#endif
 	vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + rimC + totalEmissiveRadiance;`;
+// 쇠붙이·윤기: 끊어지는 하이라이트
+const TOON_SPEC = (k, p) => `vec3 spH = normalize( directionalLights[ 0 ].direction + normalize( vViewPosition ) );
+		float spD = pow( saturate( dot( normal, spH ) ), ${p.toFixed(1)} );
+		rimC += ( directionalLights[ 0 ].color * 0.5 + diffuseColor.rgb ) * ( ( smoothstep( 0.35, 0.5, spD ) * 0.7 + spD * 0.3 ) * ${k.toFixed(3)} );`;
+// 잎: 해를 마주 보면 빛이 잎을 뚫고 들어와 밝게 비친다
+const TOON_TRANS = (k) => `float trD = saturate( dot( -normalize( vViewPosition ), directionalLights[ 0 ].direction ) * 0.75 + 0.25 );
+		rimC += diffuseColor.rgb * vec3( 1.1, 1.0, 0.5 ) * directionalLights[ 0 ].color * ( trD * trD * ${k.toFixed(3)} * 0.3 );`;
+// 붓자국 결: 모델 좌표에 붙은 잡음으로 색과 셀 경계를 조금씩 흔든다
+const TOON_DETAIL = (d) => `#include <color_fragment>
+	{
+		${d.fur ? `vec2 dtP = vec2( vObj.y * 1.15 + abs( vObj.x ) * 0.8, vObj.z * 0.26 - vObj.y * 0.2 );`
+    : 'vec2 dtP = vec2( vObj.x + vObj.z * 0.73, vObj.y * 0.9 - vObj.z * 0.41 );'}
+		vec4 dtN = texture2D( uNoise, dtP * ${d.s.toFixed(4)} * vec2( 1.0, ${(d.y ?? 1).toFixed(3)} ) );
+		float dtB = ( dtN.b * ${d.fur ? '0.75 + dtN.r * 0.25' : '0.45 + dtN.r * 0.55'} ) - 0.5;
+		diffuseColor.rgb *= 1.0 + dtB * ${d.a.toFixed(3)} + ( smoothstep( 0.02, 0.05, dtB ) - 0.5 ) * ${(d.a * 0.22).toFixed(4)};
+		gWob = dtB * ${(d.w ?? 0.3).toFixed(3)};
+	}`;
 const SWAY = `#include <begin_vertex>
 	{
 		#ifdef USE_INSTANCING
@@ -48,13 +122,25 @@ const SWAY = `#include <begin_vertex>
 		transformed.z += ( cos( swP * 0.8 + position.x * 0.9 ) * 0.7 ) * swA;
 	}`;
 
-// 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { rim, sway:{k, y0} }
+// 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
-  const { rim = 0.5, sway = null, emissiveByColor = false, ...rest } = opts;
+  const { rim = 0.5, sway = null, emissiveByColor = false, detail = null, spec = null, trans = 0, ...rest } = opts;
+  if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)));
+    const lite = shading.lite, dt = !lite && detail;
+    for (const k in env) sh.uniforms[k] = env[k];
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
+      .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
+      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : ''));
+    if (dt) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vObj;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvObj = position;');
+    }
     // 등불: 발광색이 정점 색을 따른다(emissiveIntensity 로 밝기 조절)
     if (emissiveByColor) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n\t#endif');
     if (sway) {
@@ -64,7 +150,9 @@ export function makeToon(opts = {}) {
         .replace('#include <begin_vertex>', SWAY.replace('SWAY_K', (sway.k ?? 0.012).toFixed(4)).replace('SWAY_Y0', (sway.y0 ?? 1.2).toFixed(3)));
     }
   };
-  m.customProgramCacheKey = () => 'toon:' + rim.toFixed(3) + (emissiveByColor ? ':ec' : '') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '');
+  const key = 'toon:' + rim.toFixed(3) + (emissiveByColor ? ':ec' : '') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
+    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '');
+  m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
 }
 
@@ -74,7 +162,7 @@ let _foliage = null;
 let _glow = null;
 // 공유 재질(정점 색, 매끈한 음영). 건물·바위·채집물·무기 등
 export function baseMaterial() {
-  if (!_toon) _toon = makeToon();
+  if (!_toon) _toon = makeToon({ detail: { s: 0.55, a: 0.16, w: 0.2 } });
   return _toon;
 }
 export function doubleMaterial() {
@@ -402,7 +490,9 @@ export class Builder {
     for (let i = 0; i < n; i++) VR.push({ i, c: C[i], k: 1 });
     if (ce) for (const r of ce.list) VR.push(r);
 
-    const pos = [], col = [], si = [], sw = [], idx = [];
+    const pos = [], col = [], si = [], sw = [], idx = [], uvs = [];
+    // 무늬 칸이 있으면: 가로는 앞뒤로 접어(0→1→0) 이음새가 없게, 세로는 고리 순서대로
+    const uvAt = o.uv ? (i, a) => { const t = n > 1 ? i / (n - 1) : 0, q = o.uv(Math.abs(a / Math.PI - 1), o.uvFlip ? 1 - t : t); uvs.push(q[0], q[1]); } : null;
     const p = new THREE.Vector3();
     const skinOf = (w) => {
       const e = Object.entries(w).filter((x) => x[1] > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -427,6 +517,7 @@ export class Builder {
       const rgb = colRGB(c);
       col.push(rgb[0], rgb[1], rgb[2]);
       if (sk) { si.push(sk[0], sk[1], sk[2], sk[3]); sw.push(sk[4], sk[5], sk[6], sk[7]); }
+      if (uvAt) uvAt(i, a);
     };
     for (const r of VR) {
       const i = r.i;
@@ -461,9 +552,10 @@ export class Builder {
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     }
+    if (uvAt) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    this.add(g, null, {});
+    this.add(g, null, { keepUV: !!uvAt });
 
     // 표면 조회(f: 고리 번호(소수 가능), a: 각도)
     const lerpN = (arr, f) => { const i0 = Math.max(0, Math.min(n - 1, Math.floor(f))), i1 = Math.min(n - 1, i0 + 1); return arr[i0] + (arr[i1] - arr[i0]) * (f - i0); };
@@ -664,8 +756,8 @@ export function sampleAction(action, u, out) {
 // ------------------------------------------------------------------ 모델 기반 클래스
 // 리그 하나 + 스킨 메시(본체) + 선택적 발광 메시. 하위 클래스가 locomotion()을 구현한다.
 export class RigModel {
-  // opts: { rig, geometry, glowGeometry, scale, height, bound, map(얼굴 텍스처), outline(기본 true), outlineThick }
-  constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null, map = null, outline = true, outlineThick = 0.011 }) {
+  // opts: { rig, geometry, glowGeometry, scale, height, bound, map(얼굴 텍스처), outline(기본 true), outlineThick, toon(재질 옵션: makeToon) }
+  constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null, map = null, outline = true, outlineThick = 0.011, toon = null }) {
     this.group = new THREE.Group();
     this.rig = rig;
     this.scale = scale;
@@ -680,7 +772,7 @@ export class RigModel {
     this.rootBone = sk.root;
     this.inner.add(this.rootBone);
 
-    this.material = makeToon(map ? { map } : {});
+    this.material = makeToon({ ...(map ? { map } : null), ...toon });
     this._mats = [this.material];
     const b = bound || new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), height * 1.25);
     this.mesh = bindSkinned(geometry, this.material, this.skeleton, b);

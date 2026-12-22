@@ -209,7 +209,7 @@ export function structAtlas() {
 
 let _bodyMat = null, _lampMat = null, _winMat = null;
 function structMaterial() {
-  if (!_bodyMat) { _bodyMat = makeToon({ rim: 0.3, map: structAtlas() }); _bodyMat.name = 'struct'; }
+  if (!_bodyMat) { _bodyMat = makeToon({ rim: 0.3, map: structAtlas(), detail: { s: 0.16, a: 0.2, w: 0.16, y: 0.7 } }); _bodyMat.name = 'struct'; }
   return _bodyMat;
 }
 // 불빛: 발광색이 정점 색을 따르는 셀 재질. emissiveIntensity 는 엔진(world3d.lamps)이 낮/밤에 맞춰 바꾼다.
@@ -1026,6 +1026,7 @@ function makeGroup(e, name) {
     const lamp = new THREE.Mesh(geo, mat());
     lamp.name = 'lamp';
     lamp.userData.lamp = true;
+    lamp.userData.window = geo === e.window;
     g.add(lamp);
   }
   return g;

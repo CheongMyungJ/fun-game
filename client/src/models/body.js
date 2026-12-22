@@ -9,7 +9,7 @@
 //   'spine' 에 준 회전은 허리(spine)와 가슴(chest)에 나뉘어 들어가 등이 부드럽게 휜다.
 import * as THREE from 'three';
 import { Builder, makeRig, RigModel, makeMask, makePose, shade, mix } from './util.js';
-import { faceTextures, faceUV, SKIN_UV } from './face.js';
+import { faceTextures, faceUV, hairUV, clothUV, SKIN_UV } from './face.js';
 
 const PI = Math.PI;
 const SIDES = [['L', 1], ['R', -1]];
@@ -20,13 +20,13 @@ const sup = (n) => (a) => Math.pow(Math.pow(Math.abs(Math.cos(a)), n) + Math.pow
 
 export function bodyDims(p = {}) {
   const d = {
-    thigh: 0.445, shin: 0.475, ankle: 0.075, hipW: 0.078, legDrop: 0.04, spineY: 0.11, chestY: 0.165, shoulderY: 0.15, shoulderW: 0.166,
-    neckY: 0.208, upperArm: 0.26, foreArm: 0.23, headR: 0.128, headY: 0.122, ...p,
+    thigh: 0.445, shin: 0.475, ankle: 0.075, hipW: 0.078, legDrop: 0.04, spineY: 0.11, chestY: 0.165, shoulderY: 0.134, shoulderW: 0.156,
+    neckY: 0.204, upperArm: 0.255, foreArm: 0.225, headR: 0.143, headY: 0.139, ...p,
   };
   d.hipY = d.thigh + d.shin + d.legDrop;
   return d;
 }
-const FEM_DIMS = { thigh: 0.43, shin: 0.455, hipW: 0.074, spineY: 0.1, chestY: 0.155, shoulderY: 0.142, shoulderW: 0.144, neckY: 0.198, upperArm: 0.245, foreArm: 0.218, headR: 0.126, headY: 0.12 };
+const FEM_DIMS = { thigh: 0.43, shin: 0.455, hipW: 0.074, spineY: 0.1, chestY: 0.155, shoulderY: 0.126, shoulderW: 0.133, neckY: 0.194, upperArm: 0.24, foreArm: 0.213, headR: 0.142, headY: 0.138 };
 
 export function bodyRigDef(d, extra = []) {
   return [
@@ -71,7 +71,7 @@ function col(B, x, z, pts, wAt, o = {}) {
 // 단위 구의 점을 얼굴형으로 바꾼다(넓은 이마, 갸름한 턱)
 function headShape(x, y, z, out) {
   const t = y < 0 ? -y : 0;
-  const sx = 0.965 * (1 - 0.4 * Math.pow(t, 1.7));
+  const sx = 0.965 * (1 - 0.47 * Math.pow(t, 1.55));
   const sz = z > 0 ? 0.94 * (1 - 0.15 * t * t) : 1 - 0.36 * Math.pow(t, 1.5);
   out[0] = x * sx; out[1] = y * (y < 0 ? 1.1 : 1.0); out[2] = z * sz + 0.13 * t * t;
   return out;
@@ -159,18 +159,16 @@ function hairCap(B, R, hc, color, color2, cut, k = 1.075, off = [0, 0.006, -0.00
   }
   g.computeVertexNormals();
   weldNormals(g);
+  // hi === true: 머리결 무늬(가닥과 윤기 띠)를 입힌다. 정수리 → 이마선이 뿌리 → 끝
   if (hi) {
-    // 정수리 아래에 밝은 띠(윤기)를 넣는다
-    const cA = new THREE.Color(color), cB = new THREE.Color(color2 || color), cH = new THREE.Color(hi), c = new THREE.Color();
-    const arr = new Float32Array(pos.count * 3);
+    const uv = g.attributes.uv, arr = new Float32Array(pos.count * 3).fill(1);
     for (let i = 0; i < pos.count; i++) {
-      const y = (pos.getY(i) - off[1]) / (R * k);
-      const ring = Math.exp(-Math.pow((y - 0.52) / 0.13, 2));
-      c.copy(cB).lerp(cA, clamp((y + 0.4) / 1.2, 0, 1)).lerp(cH, ring * 0.55);
-      arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
+      const y = (pos.getY(i) - off[1]) / (R * k), az = Math.atan2(pos.getX(i), pos.getZ(i));
+      const q = hairUV(Math.abs(az) / PI, clamp((1 - y) * 0.62 + 0.05 * Math.sin(az * 3), 0, 1));
+      uv.setXY(i, q[0], q[1]);
     }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    B.add(g, null, { bone: 'head', pos: hc });
+    B.add(g, null, { bone: 'head', pos: hc, keepUV: true });
   } else B.add(g, color2 || color, { bone: 'head', pos: hc, color2: color2 ? color : null });
 }
 
@@ -185,10 +183,10 @@ function lock(B, hc, p0, p1, p2, w, th, c0, c1, o = {}) {
     const k = prof[Math.min(prof.length - 1, Math.round(t * (prof.length - 1)))];
     rings.push({
       p: [hc[0] + p0[0] * a + p1[0] * b + p2[0] * c, hc[1] + p0[1] * a + p1[1] * b + p2[1] * c, hc[2] + p0[2] * a + p1[2] * b + p2[2] * c],
-      rx: w * k, rz: th * (0.5 + 0.5 * k), col: mix(c0, c1 || c0, t),
+      rx: w * k, rz: th * (0.5 + 0.5 * k), col: o.plain ? mix(c0, c1 || c0, t) : '#ffffff',
     });
   }
-  B.sweep(rings, { seg: o.seg ?? 6, bone: o.bone || 'head', ref, capStart: 'round', capEnd: 'round' });
+  B.sweep(rings, { seg: o.seg ?? 6, bone: o.bone || 'head', ref, capStart: 'round', capEnd: 'round', uv: o.plain ? null : hairUV });
 }
 
 // ------------------------------------------------------------------ 머리 모양새(머리카락)
@@ -206,45 +204,46 @@ function addHair(B, s, d, hc, ctx) {
     if (a < 1.5) return lerp(front, sideY, smooth((a - 0.75) / 0.6));
     return lerp(sideY, back, smooth((a - 1.5) / 0.75));
   };
-  hairCap(B, R, hc, c0, dk, cut, 1.08, [0, 0.008, -0.01], c1);
+  hairCap(B, R, hc, c0, dk, cut, 1.115, [0, 0.011, -0.012], true);
 
   const hp = (az, el, k) => headPt(R, az * D2R, el * D2R, k);
-  // 앞머리
-  const bangs = s.bangs ?? (fem ? 'f' : 'm');
+  // 앞머리: 큰 가닥이 이마 위로 겹쳐 내려온다. 머리띠를 두르면 띠 위로 넘쳐흐른다
+  const bangs = s.bangs ?? (fem ? 'f' : 'm'), over = s.hat === 'headband' ? 0.1 : 0;
   if (bangs !== 'none') {
     const list = bangs === 'f'
-      ? [[-62, -6, 0.04], [-42, 7, 0.044], [-20, 4, 0.046], [3, 9, 0.044], [25, 3, 0.046], [46, 8, 0.044], [64, -8, 0.04]]
+      ? [[-66, -16, 0.044], [-47, -1, 0.05], [-27, -5, 0.05], [-8, 1, 0.046], [12, -6, 0.05], [31, 0, 0.05], [50, -4, 0.048], [68, -18, 0.042]]
       : bangs === 'part'
-        ? [[-64, -2, 0.04], [-45, 10, 0.042], [-24, 20, 0.038], [14, 18, 0.04], [36, 6, 0.046], [58, -6, 0.042]]
-        : [[-60, 2, 0.04], [-38, 11, 0.044], [-14, 5, 0.046], [9, 12, 0.044], [32, 4, 0.046], [56, 0, 0.04]];
-    for (const [az, el, w] of list) {
-      const lean = bangs === 'part' ? (az < 0 ? -10 : 12) : az * 0.12 + 5;
-      lock(B, hc, hp(az * 0.5, 66, 1.08), hp(az * 0.9 + lean * 0.3, 36, 1.2), hp(az + lean, el, 1.12), w, 0.016, c0, c1, { prof: [0.5, 0.9, 1, 0.9, 0.6, 0.08] });
-    }
+        ? [[-68, -12, 0.046], [-50, 0, 0.05], [-31, 12, 0.046], [-14, 24, 0.036], [16, 20, 0.04], [35, 6, 0.05], [54, -4, 0.05], [70, -16, 0.042]]
+        : [[-66, -8, 0.044], [-46, 3, 0.05], [-26, -3, 0.05], [-7, 6, 0.046], [11, -4, 0.05], [30, 4, 0.05], [49, -2, 0.048], [67, -10, 0.042]];
+    list.forEach(([az, el, w], i) => {
+      const lean = bangs === 'part' ? (az < 0 ? -9 : 11) : az * 0.1 + 7;
+      lock(B, hc, hp(az * 0.45, 68, 1.1), hp(az * 0.86 + lean * 0.2, 36, 1.25 + over + (i % 2) * 0.03), hp(az + lean, el, 1.15 + over * 0.5 + (i % 2) * 0.02), w, 0.018, c0, c1, { n: 7, prof: [0.55, 0.9, 1, 0.95, 0.74, 0.42, 0.05] });
+    });
   }
   // 옆머리(귀 앞)
-  const sideLen = s.sideLock ?? (fem ? -62 : -30);
+  const sideLen = s.sideLock ?? (fem ? -62 : -36);
   if (sideLen) for (const sx of [1, -1]) {
-    lock(B, hc, hp(sx * 72, 36, 1.08), hp(sx * 84, -5, 1.17), hp(sx * 76, sideLen, fem ? 1.3 : 1.14), fem ? 0.032 : 0.027, 0.014, c0, c1);
+    lock(B, hc, hp(sx * 70, 40, 1.12), hp(sx * 84, -5, 1.24), hp(sx * 74, sideLen, fem ? 1.36 : 1.2), fem ? 0.036 : 0.032, 0.016, c0, c1, { n: 7, prof: [0.5, 0.9, 1, 0.95, 0.78, 0.45, 0.05] });
+    lock(B, hc, hp(sx * 92, 34, 1.1), hp(sx * 104, -8, 1.22), hp(sx * 100, sideLen + 14, 1.22), 0.034, 0.016, c0, c1, { n: 6 });
   }
 
   if (hs === 'short' || hs === 'spiky' || hs === 'topknot' || hs === 'pony' || hs === 'bun') {
     // 뒤통수의 삐죽한 가닥
     const spikes = hs === 'spiky'
-      ? [[180, 30, 1.34], [150, 12, 1.3], [-150, 14, 1.3], [118, -8, 1.24], [-120, -6, 1.24], [180, -22, 1.26], [150, -38, 1.2], [-150, -40, 1.2], [165, 52, 1.3], [-140, 44, 1.26], [120, 36, 1.22]]
-      : [[180, -40, 1.14], [150, -44, 1.12], [-150, -44, 1.12], [118, -34, 1.1], [-118, -34, 1.1]];
+      ? [[180, 30, 1.46], [150, 12, 1.42], [-150, 14, 1.42], [118, -8, 1.34], [-120, -6, 1.34], [180, -22, 1.4], [150, -38, 1.32], [-150, -40, 1.32], [165, 54, 1.44], [-140, 46, 1.4], [120, 38, 1.34], [-105, 40, 1.3], [95, 58, 1.3], [-60, 66, 1.28]]
+      : [[180, -40, 1.2], [150, -44, 1.18], [-150, -44, 1.18], [118, -34, 1.16], [-118, -34, 1.16], [180, 6, 1.18], [140, 10, 1.17], [-140, 10, 1.17]];
     for (const [az, el, k] of spikes) {
-      lock(B, hc, hp(az * 0.92, el + 34, 1.04), hp(az, el + 14, 1.16), hp(az, el - 4, k), 0.032, 0.014, c0, c1);
+      lock(B, hc, hp(az * 0.92, el + 34, 1.06), hp(az, el + 14, 1.2), hp(az, el - 4, k), 0.04, 0.018, c0, c1, { prof: [0.55, 0.95, 1, 0.8, 0.46, 0.05] });
     }
   }
   if (hs === 'topknot') {
     // 상투
-    B.orb(0.036, c0, { bone: 'head', pos: [hc[0], hc[1] + R * 1.2, hc[2] - 0.012], scale: [1, 1.25, 1] }, 10, 8);
+    B.orb(0.042, c0, { bone: 'head', pos: [hc[0], hc[1] + R * 1.24, hc[2] - 0.012], scale: [1, 1.25, 1] }, 10, 8);
     B.cyl(0.022, 0.026, 0.03, 10, s.pin || '#d7c9a8', { bone: 'head', pos: [hc[0], hc[1] + R * 1.02, hc[2] - 0.012] });
   }
   if (hs === 'bun') {
     // 쪽 찐 머리 + 비녀
-    B.orb(0.05, c0, { bone: 'head', pos: [hc[0], hc[1] - R * 0.35, hc[2] - R * 1.0], scale: [1.15, 0.9, 0.9] }, 12, 8);
+    B.orb(0.062, c0, { bone: 'head', pos: [hc[0], hc[1] - R * 0.35, hc[2] - R * 1.02], scale: [1.15, 0.9, 0.9] }, 14, 10);
     B.rod(0.006, 0.006, -0.085, 0.085, 6, s.pin || '#e2b84a', { bone: 'head', rot: [0, PI / 2, 0], pos: [hc[0], hc[1] - R * 0.33, hc[2] - R * 1.08] });
     B.orb(0.011, '#d6455a', { bone: 'head', pos: [hc[0] + 0.09, hc[1] - R * 0.33, hc[2] - R * 1.08] }, 8, 6);
   }
@@ -266,12 +265,13 @@ function addHair(B, s, d, hc, ctx) {
     };
     if (hs === 'pony') {
       B.orb(0.03, s.tie || '#c0392b', { bone: 'head', pos: [o[0], o[1], o[2]], scale: [1.1, 0.8, 1.1] }, 10, 8);
-      const prof = [[0, 0.034], [0.12, 0.05], [0.4, 0.052], [0.7, 0.04], [0.9, 0.022], [1, 0.006]];
-      B.sweep(prof.map(([t, r]) => ({ p: P(t * total), rx: r, rz: r * 0.72, col: mix(c0, c1, t), w: wAt(t * total) })), { seg: 8, ref: [0, 0.3, -1], capEnd: 'round' });
+      const prof = [[0, 0.036], [0.12, 0.058], [0.3, 0.064], [0.5, 0.06], [0.72, 0.046], [0.9, 0.025], [1, 0.005]];
+      B.sweep(prof.map(([t, r]) => ({ p: P(t * total), rx: r, rz: r * 0.72, col: '#ffffff', w: wAt(t * total) })), { seg: 10, ref: [0, 0.3, -1], capEnd: 'round', uv: hairUV, shape: (a, i) => 1 + (i > 0 ? 0.08 * Math.sin(a * 4 + i * 0.7) : 0) });
     } else if (hs === 'long') {
       const prof = [[0, 0.085, 0.03], [0.15, 0.1, 0.034], [0.5, 0.098, 0.03], [0.8, 0.08, 0.024], [0.95, 0.05, 0.016], [1, 0.012, 0.006]];
-      B.sweep(prof.map(([t, rx, rz]) => ({ p: P(t * total), rx, rz, col: mix(dk, c1, t), w: wAt(t * total) })), {
-        seg: 12, ref: [0, 0.2, -1], capStart: 'round', capEnd: 'round', shape: (a, i) => 1 + (i > 0 ? 0.07 * Math.sin(a * 5 + i) : 0),
+      B.sweep(prof.map(([t, rx, rz]) => ({ p: P(t * total), rx: rx * 1.12, rz: rz * 1.15, col: '#ffffff', w: wAt(t * total) })), {
+        uv: hairUV,
+        seg: 16, ref: [0, 0.2, -1], capStart: 'round', capEnd: 'round', shape: (a, i) => 1 + (i > 0 ? 0.09 * Math.sin(a * 6 + i) : 0),
       });
     } else if (hs === 'braid') {
       // 땋은 머리 + 댕기
@@ -312,11 +312,12 @@ function addHat(B, s, d, hc, ctx) {
   const R = d.headR, hat = s.hat, bone = 'head';
   if (!hat) return;
   const cx = hc[0], cy = hc[1], cz = hc[2] - 0.01;
-  const at = (y) => ({ bone, pos: [cx, cy + y, cz] });
+  const q = R / 0.128;            // 머리 크기에 맞춘 배율
+  const at = (y) => ({ bone, pos: [cx, cy + y, cz], scale: q });
   if (hat === 'gat' || hat === 'paeraengi') {
     const straw = hat === 'paeraengi';
     const c = s.hatColor || (straw ? '#d9c486' : '#1d1c24'), c2 = shade(c, straw ? -0.08 : 0.1, 0.5);
-    const br = straw ? 0.21 : 0.3, y0 = R * 0.62;
+    const br = straw ? 0.21 : 0.29, y0 = R * 0.7;
     // 양태(챙): 살짝 아래로 휜 얇은 원반
     B.lathe([[0.07, 0.012], [br * 0.6, 0.004], [br, -0.016], [br + 0.004, -0.02], [br, -0.024], [br * 0.6, -0.006], [0.07, 0.0]], 28, c2, at(y0));
     // 대우(모자 몸통)
@@ -324,31 +325,31 @@ function addHat(B, s, d, hc, ctx) {
     B.lathe([[cr + 0.01, 0], [cr + 0.006, 0.012], [cr * (straw ? 0.9 : 0.86), ch], [cr * 0.6, ch + (straw ? 0.02 : 0.006)], [0, ch + (straw ? 0.024 : 0.008)]], 18, c, at(y0 + 0.008));
     B.lathe([[cr + 0.012, 0], [cr + 0.012, 0.018], [cr + 0.008, 0.018]], 18, s.hatAccent || (straw ? '#8a6a3a' : '#33313c'), at(y0 + 0.008));
     if (straw) {
-      for (const sx of [1, -1]) B.orb(0.03, '#f8f5ec', { bone, pos: [cx + sx * 0.085, cy + y0 + 0.07, cz] }, 8, 6);
+      for (const sx of [1, -1]) B.orb(0.03, '#f8f5ec', { bone, pos: [cx + sx * 0.085 * q, cy + y0 + 0.07 * q, cz] }, 8, 6);
     } else {
       // 갓끈: 턱 아래로 늘어진 구슬 줄
       for (const sx of [1, -1]) {
-        B.tube([cx + sx * 0.082, cy + y0, cz + 0.02], [cx + sx * R * 0.8, cy - R * 0.55, cz + R * 0.62], 0.0018, 0.0018, 4, '#26242c', { bone });
+        B.tube([cx + sx * 0.082 * q, cy + y0, cz + 0.02], [cx + sx * R * 0.8, cy - R * 0.55, cz + R * 0.62], 0.0018, 0.0018, 4, '#26242c', { bone });
         B.tube([cx + sx * R * 0.8, cy - R * 0.55, cz + R * 0.62], [cx + sx * 0.012, cy - R * 1.36, cz + R * 0.78], 0.0018, 0.0018, 4, '#26242c', { bone });
       }
       for (const [dy, c3] of [[0, '#e8c35a'], [-0.022, '#58b8f0'], [-0.042, '#e8c35a']]) B.orb(0.008, c3, { bone, pos: [cx, cy - R * 1.38 + dy, cz + R * 0.78] }, 6, 5);
     }
   } else if (hat === 'jeonrip') {
     const c = s.hatColor || '#2a2228';
-    const y0 = R * 0.52;
+    const y0 = R * 0.6;
     B.lathe([[0.1, 0.01], [0.19, 0.0], [0.2, -0.008], [0.19, -0.014], [0.1, -0.004]], 24, shade(c, 0.07, 0.5), at(y0));
     B.lathe([[0.112, 0], [0.108, 0.04], [0.085, 0.085], [0.045, 0.108], [0, 0.114]], 18, c, at(y0 + 0.004));
     B.lathe([[0.116, 0], [0.116, 0.022], [0.11, 0.022]], 18, s.hatAccent || '#c0392b', at(y0 + 0.004));
-    B.orb(0.02, s.hatAccent || '#c0392b', at(y0 + 0.128), 8, 6);
+    B.orb(0.02, s.hatAccent || '#c0392b', at(y0 + 0.128 * q), 8, 6);
     // 턱끈
     for (const sx of [1, -1]) {
-      B.tube([cx + sx * 0.108, cy + y0, cz + 0.02], [cx + sx * R * 0.82, cy - R * 0.5, cz + R * 0.6], 0.0022, 0.0022, 4, '#d6455a', { bone });
+      B.tube([cx + sx * 0.108 * q, cy + y0, cz + 0.02], [cx + sx * R * 0.82, cy - R * 0.5, cz + R * 0.6], 0.0022, 0.0022, 4, '#d6455a', { bone });
       B.tube([cx + sx * R * 0.82, cy - R * 0.5, cz + R * 0.6], [cx, cy - R * 1.2, cz + R * 0.8], 0.0022, 0.0022, 4, '#d6455a', { bone });
     }
     B.orb(0.009, '#e8c35a', { bone, pos: [cx, cy - R * 1.22, cz + R * 0.8] }, 6, 5);
   } else if (hat === 'headband') {
     const c = s.hatColor || '#c0392b';
-    const g = new THREE.TorusGeometry(R * 1.07, 0.017, 6, 26);
+    const g = new THREE.TorusGeometry(R * 1.12, 0.017, 6, 30);
     g.rotateX(PI / 2);
     g.scale(0.97, 1.5, 1.03);
     B.add(g, c, { bone, rot: [0.16, 0, 0], pos: [cx, cy + R * 0.42, cz - 0.004] });
@@ -360,7 +361,7 @@ function addHat(B, s, d, hc, ctx) {
     const c = s.hatColor || '#5b606c', gold = s.hatAccent || '#d0a842';
     B.lathe([[R * 1.13, -0.01], [R * 1.14, 0.03], [R * 1.02, 0.09], [R * 0.6, 0.14], [0.02, 0.155], [0, 0.156]], 20, c, at(R * 0.05));
     B.lathe([[R * 1.2, -0.016], [R * 1.22, 0.0], [R * 1.16, 0.012], [R * 1.13, 0.0]], 20, gold, at(R * 0.08));
-    B.lathe([[0.012, 0], [0.016, 0.03], [0.006, 0.07], [0, 0.074]], 8, gold, at(R * 0.05 + 0.154));
+    B.lathe([[0.012, 0], [0.016, 0.03], [0.006, 0.07], [0, 0.074]], 8, gold, at(R * 0.05 + 0.154 * q));
     // 목가리개(드림)
     for (const [az, w] of [[180, 0.1], [125, 0.07], [-125, 0.07]]) {
       const a = az * D2R;
@@ -370,9 +371,9 @@ function addHat(B, s, d, hc, ctx) {
   } else if (hat === 'hood') {
     const c = s.hatColor || '#2c2838';
     const cut = (az) => { const a = Math.abs(az); return a < 1.25 ? lerp(0.36, -0.55, smooth((a - 0.5) / 0.75)) : -0.86; };
-    hairCap(B, R, hc, c, shade(c, -0.05, 0.6), cut, 1.14, [0, 0.008, -0.012]);
+    hairCap(B, R, hc, c, shade(c, -0.05, 0.6), cut, 1.2, [0, 0.008, -0.012]);
     // 두건 끝자락
-    lock(B, hc, headPt(R, PI, 0.5, 1.12), headPt(R, PI, 0.1, 1.3), headPt(R, PI, -0.45, 1.34), 0.05, 0.02, c, shade(c, -0.05, 0.6), { prof: [0.8, 1, 0.9, 0.6, 0.2] });
+    lock(B, hc, headPt(R, PI, 0.5, 1.12), headPt(R, PI, 0.1, 1.3), headPt(R, PI, -0.45, 1.34), 0.05, 0.02, c, shade(c, -0.05, 0.6), { prof: [0.8, 1, 0.9, 0.6, 0.2], plain: true });
   }
   void ctx;
 }
@@ -407,7 +408,7 @@ function planExtras(s, d, L) {
     dangles.push({ name: 'bandB', rest: [-0.3, -0.8, -0.5], grav: 1, hold: 0.5, drag: 0.2, k: 45, damp: 4, max: 1.7, sway: 0.1, limit: (v) => { if (v.z > -0.1) v.z = -0.1; } });
   }
   if (s.hat === 'jeonrip' || s.hat === 'helmet') {
-    const y = s.hat === 'helmet' ? R * 0.05 + 0.22 : R * 0.52 + 0.125;
+    const q = R / 0.128, y = s.hat === 'helmet' ? R * 0.05 + 0.22 * q : R * 0.6 + 0.125 * q;
     bones.push(['plume', 'head', hc[0], hc[1] + y, hc[2] - 0.012]);
     dangles.push({ name: 'plume', rest: [0, 0.5, -0.86], grav: 0.25, hold: 1.2, drag: 0.07, k: 90, damp: 6, max: 0.9, sway: 0.05 });
   }
@@ -440,7 +441,7 @@ function planExtras(s, d, L) {
 
 // ------------------------------------------------------------------ 몸 만들기
 const DEFAULTS = {
-  build: 'm', skin: '#f6d2b4', hair: '#22202a', eye: '#5a3b2a', coat: '#8a8a8a', trim: '#f4f1e8', sash: null, pants: '#ebe5d4', boots: '#2a2420',
+  build: 'm', skin: '#ffe4d0', hair: '#22202a', eye: '#5a3b2a', coat: '#8a8a8a', trim: '#f4f1e8', sash: null, pants: '#ebe5d4', boots: '#2a2420',
   sleeve: 'narrow', coatLen: 0, coatFlare: 0.24, hairStyle: 'short', collar: true,
 };
 
@@ -478,22 +479,27 @@ export function buildBody(spec) {
     [yW + 0.08, lerp(waistR, chestR, 0.42), 0.082 + bz, , 0, bz * 0.5],
     [yC, lerp(waistR, chestR, 0.82), 0.09 + bust, top, 0, bust * 0.6],
     [yC + 0.085, chestR, 0.094 + bust * 1.4, , 0, bust],
-    [ySh - 0.012, chestR + 0.003, 0.084],
-    [ySh + 0.03, chestR * 0.62, 0.062],
+    [ySh - 0.006, chestR + 0.007, 0.08],
+    [ySh + 0.034, chestR * 0.72, 0.066],
     [yN - 0.004, 0.056, 0.052],
     [yN - 0.004, 0.047, 0.046, skin],
     [yN + 0.045, 0.041, 0.043],
     [yN + 0.09, 0.038, 0.04, skinD],
   ];
   const iWaist = 5, iChest = 7, iBust = 8, iSh = 9, iSlope = 10, iNeck = 11;
-  const torso = col(B, 0, 0, torsoPts, tw, { seg: 18, shape: sup(2.35), capStart: 'round' });
+  const torso = col(B, 0, 0, torsoPts, tw, { seg: 20, shape: sup(2.3), capStart: 'round', uv: clothUV, uvFlip: true });
 
   // 깃(동정): 왼쪽이 위로 오게 여민다
   if (s.collar && s.trim) {
     const a = (deg) => deg * D2R;
-    const wd = 0.026;
+    const wd = 0.034, dj = s.dongjeong === undefined ? '#fbfaf5' : s.dongjeong;
     B.band(torso, [[a(250), iNeck], [a(170), iNeck], [a(140), iSlope + 0.3], [a(118), iSh - 0.2], [a(98), iBust - 0.5]], wd, shade(s.trim, -0.04), { lift: 0.004, sub: 5 });
     B.band(torso, [[a(290), iNeck], [a(370), iNeck], [a(400), iSlope + 0.3], [a(424), iSh - 0.2], [a(452), iBust - 0.15], [a(470), iChest - 0.3], [a(480), iWaist + 0.6]], wd, s.trim, { lift: 0.0075, sub: 5 });
+    // 동정: 목에 닿는 깃 위의 흰 띠
+    if (dj) {
+      B.band(torso, [[a(250), iNeck + 0.02], [a(170), iNeck + 0.02], [a(143), iSlope + 0.42], [a(122), iSh - 0.02]], 0.013, dj, { lift: 0.007, sub: 5 });
+      B.band(torso, [[a(290), iNeck + 0.02], [a(370), iNeck + 0.02], [a(397), iSlope + 0.42], [a(420), iSh - 0.02], [a(442), iBust + 0.05]], 0.013, dj, { lift: 0.0105, sub: 5 });
+    }
   }
   // 고름(여성 저고리의 긴 리본)
   if (s.ribbon) {
@@ -568,8 +574,9 @@ export function buildBody(spec) {
     }
     rings.reverse();
     const m = rings.length;
-    B.sweep(rings, { seg: 28, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62), shape: (a, i) => 1 + 0.035 * Math.sin(a * 14) * clamp((m - 1 - i) / 4, 0, 1) });
-    if (s.hem) B.sweep([{ p: [0, topY - len, 0.006], rx: fl + 0.003, rz: fl * 0.92 + 0.003, col: s.hem }, { p: [0, topY - len + 0.035, 0.006], rx: lerp(fl, waistR, 0.035 / len) + 0.004, rz: lerp(fl * 0.92, 0.1, 0.035 / len) + 0.004 }], { seg: 28, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62) });
+    const fold = (a, i) => 1 + 0.05 * Math.sin(a * 11 + 0.6 * Math.sin(a * 3)) * clamp((m - 1 - i) / 5, 0, 1);
+    B.sweep(rings, { seg: 40, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62), shape: fold, uv: clothUV, uvFlip: true });
+    if (s.hem) B.sweep([{ p: [0, topY - len, 0.006], rx: fl + 0.003, rz: fl * 0.92 + 0.003, col: s.hem }, { p: [0, topY - len + 0.035, 0.006], rx: lerp(fl, waistR, 0.035 / len) + 0.004, rz: lerp(fl * 0.92, 0.1, 0.035 / len) + 0.004 }], { seg: 40, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62), shape: (a) => fold(a, 0) });
     if (s.apron) {
       const ap = (a, t) => { const y = topY - 0.03 - (len * 0.62) * t; const r = lerp(waistR + 0.02, fl * 0.74, Math.pow(t, 0.7)); return [Math.cos(a) * r, y, Math.sin(a) * r * 0.95 + 0.012]; };
       const g = new THREE.PlaneGeometry(1, 1, 6, 5), pos = g.attributes.position;
@@ -590,7 +597,10 @@ export function buildBody(spec) {
     }
     rings.reverse();
     const m = rings.length;
-    B.sweep(rings, { seg: 22, skin: skirtSkin(topY, len, len > 0.5 ? 0.66 : 0.5), shape: (a, i) => 1 + 0.02 * Math.sin(a * 9 + 0.5) * clamp((m - 1 - i) / 3, 0, 1) });
+    const sk = skirtSkin(topY, len, len > 0.5 ? 0.66 : 0.5);
+    const coat = B.sweep(rings, { seg: 32, skin: sk, shape: (a, i) => 1 + (len > 0.5 ? 0.045 : 0.032) * Math.sin(a * 9 + 0.5 + 0.5 * Math.sin(a * 2)) * clamp((m - 1 - i) / 3, 0, 1), uv: clothUV, uvFlip: true });
+    // 앞섶: 허리에서 아랫단까지 내려오는 여밈 선
+    if (s.trim) B.band(coat, [[78 * D2R, m - 1], [74 * D2R, m * 0.5], [70 * D2R, 0]], 0.02, s.hem || s.trim, { lift: 0.006, sub: 6, skin: (v) => sk(v) });
   }
 
   // ---- 허리띠
@@ -620,26 +630,27 @@ export function buildBody(spec) {
   const yEl = ySh - d.upperArm, yWr = yEl - d.foreArm;
   const armW = s.armW ?? 1;
   for (const [Ln, sx] of SIDES) {
-    const aw = chainW(['fore' + Ln, 'arm' + Ln], [yEl], [0.05]);
+    const aw0 = chainW(['fore' + Ln, 'arm' + Ln], [yEl], [0.05]);
+    const aw = (y) => (y > ySh - 0.012 ? { chest: 0.4, ['arm' + Ln]: 0.6 } : aw0(y));      // 어깨 끝은 몸통을 반쯤 따라가 매끈하게 이어진다
     const x = sx * d.shoulderW;
     const kind = (typeof s.sleeve === 'object' ? s.sleeve[Ln] : s.sleeve) || 'narrow';
     const k = lk * armW;
     let pts;
     if (kind === 'bare') {
-      pts = [[ySh + 0.006, 0.04 * k, 0.042 * k, top], [ySh - 0.03, 0.048 * k, 0.05 * k], [ySh - 0.06, 0.048 * k, 0.05 * k], [ySh - 0.06, 0.043 * k, 0.045 * k, skin],
+      pts = [[ySh - 0.002, 0.036 * k, 0.042 * k, top], [ySh - 0.034, 0.047 * k, 0.05 * k], [ySh - 0.06, 0.048 * k, 0.05 * k], [ySh - 0.06, 0.043 * k, 0.045 * k, skin],
         [yEl + 0.05, 0.04 * k, 0.042 * k], [yEl, 0.036 * k, 0.038 * k], [yEl - 0.06, 0.038 * k, 0.039 * k], [yWr + 0.075, 0.031 * k, 0.031 * k], [yWr + 0.075, 0.033 * k, 0.033 * k, s.bracer || skin], [yWr + 0.01, 0.03 * k, 0.028 * k]];
     } else if (kind === 'wide') {
       // 넓은 소매(도포·저고리): 손목으로 갈수록 넓어진다
       const cf = s.cuff || s.trim || top;
-      pts = [[ySh + 0.006, 0.042, 0.046, top], [ySh - 0.035, 0.053, 0.057], [yEl + 0.05, 0.054, 0.06], [yEl, 0.054, 0.062], [yEl - 0.06, 0.06, 0.072],
+      pts = [[ySh - 0.002, 0.036, 0.044, top], [ySh - 0.04, 0.049, 0.054], [yEl + 0.05, 0.054, 0.06], [yEl, 0.054, 0.062], [yEl - 0.06, 0.06, 0.072],
         [yWr + 0.06, 0.066, 0.088, top2], [yWr + 0.03, 0.066, 0.092], [yWr + 0.03, 0.067, 0.093, cf], [yWr + 0.004, 0.066, 0.092], [yWr + 0.003, 0.058, 0.084, shade(top, -0.22, 0.45)]];
     } else {
       // 좁은 소매 + 토시
       const br = s.bracer || top2;
-      pts = [[ySh + 0.006, 0.04 * k, 0.044 * k, top], [ySh - 0.035, 0.05 * k, 0.053 * k], [yEl + 0.05, 0.047 * k, 0.05 * k], [yEl, 0.044 * k, 0.047 * k], [yEl - 0.055, 0.044 * k, 0.046 * k],
+      pts = [[ySh - 0.002, 0.036 * k, 0.044 * k, top], [ySh - 0.038, 0.048 * k, 0.052 * k], [yEl + 0.05, 0.047 * k, 0.05 * k], [yEl, 0.044 * k, 0.047 * k], [yEl - 0.055, 0.044 * k, 0.046 * k],
         [yEl - 0.075, 0.042 * k, 0.044 * k], [yEl - 0.075, 0.039 * k, 0.041 * k, br], [yWr + 0.06, 0.035 * k, 0.036 * k], [yWr + 0.012, 0.031 * k, 0.03 * k], [yWr + 0.012, 0.033 * k, 0.032 * k, s.bracerTrim || shade(br, 0.12)], [yWr - 0.004, 0.032 * k, 0.031 * k]];
     }
-    col(B, x, 0, pts, aw, { seg: 12, capStart: 'round', capEnd: 'flat' });
+    col(B, x, 0, pts, aw, { seg: 14, capStart: 'round', capLen: 0.026, capEnd: 'flat', uv: kind === 'wide' ? clothUV : null, uvFlip: false });
     if (kind === 'wide') {
       // 소매 배래: 팔 아래로 늘어지는 주머니(중력에 따라 흔들린다)
       const c = shade(top2, -0.03, 0.6);
@@ -722,7 +733,7 @@ export function buildBody(spec) {
   if (s.beard) {
     const bc = typeof s.beard === 'string' && s.beard[0] === '#' ? s.beard : (s.beardColor || s.hair);
     const long = s.beard === 'long';
-    for (const sx of [1, -1]) lock(B, hc, [sx * 0.008, -R * 0.56, R * 0.98], [sx * 0.03, -R * 0.6, R * 0.97], [sx * (long ? 0.05 : 0.04), -R * (long ? 0.95 : 0.74), R * 0.8], 0.012, 0.007, bc, bc, { ref: [0, 0, 1], seg: 5 });
+    for (const sx of [1, -1]) lock(B, hc, [sx * 0.008, -R * 0.56, R * 0.98], [sx * 0.03, -R * 0.6, R * 0.97], [sx * (long ? 0.05 : 0.04), -R * (long ? 0.95 : 0.74), R * 0.8], 0.012, 0.007, bc, bc, { ref: [0, 0, 1], seg: 5, plain: true });
     if (long) {
       B.sweep([{ p: [0, 0.03, -0.012], rx: 0.04, rz: 0.02, col: bc }, { p: [0, -0.05, 0.0], rx: 0.036, rz: 0.018 }, { p: [0, -0.13, 0.004], rx: 0.024, rz: 0.012 }, { p: [0, -0.2, 0.0], rx: 0.006, rz: 0.004, col: shade(bc, -0.05) }], { seg: 8, bone: 'beard', capStart: 'round', capEnd: 'round' });
     } else {
@@ -742,7 +753,7 @@ export function buildBody(spec) {
     glowGeometry = G.build();
   }
   const geometry = B.build();
-  const face = faceTextures({ style: fem ? 'f' : 'm', skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: shade(s.hair, -0.1, 0.4), ...(s.face || {}) });
+  const face = faceTextures({ style: fem ? 'f' : 'm', skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.face || {}) });
   return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, levels: L };
 }
 
@@ -758,7 +769,7 @@ export const BODY_DEAD = {
 export class Figure extends RigModel {
   // body: buildBody 결과(공유 캐시), cfg: { scale, stance(overrides), gait, runOver(overrides), deadOver }
   constructor(body, cfg = {}) {
-    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open });
+    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, toon: { rim: 0.6 } });
     const rig = this.rig;
     this.dims = body.dims;
     this.face = body.face;

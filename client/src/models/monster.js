@@ -902,10 +902,16 @@ const BIPED_DEAD = {
   legL: [-0.1, 0, 0.22], shinL: [0.25, 0, 0], legR: [0.05, 0, -0.14], shinR: [0.1, 0, 0],
 };
 
+// 살갗·나무·돌·털·비늘: 붓자국 결과 윤기를 달리한 재질
+const SKIN = { rim: 0.65, detail: { s: 0.9, a: 0.26, w: 0.32 }, spec: { k: 0.12, p: 14 } };
+const WOOD = { rim: 0.5, detail: { s: 0.8, a: 0.6, w: 0.45, y: 0.16 } };
+const STONE = { rim: 0.5, detail: { s: 0.62, a: 0.5, w: 0.5 } };
+const FUR = { rim: 0.75, detail: { s: 1.3, a: 0.62, w: 0.7, fur: true } };
+const SCALE = { rim: 0.7, detail: { s: 1.1, a: 0.3, w: 0.25 }, spec: { k: 0.3, p: 22 } };
 class BipedMonster extends RigModel {
   constructor(proto) {
     const body = proto.body, cfg = proto.cfg;
-    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height });
+    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, toon: cfg.toon || SKIN });
     const rig = this.rig;
     this.proto = proto;
     this.dims = body.dims;
@@ -1008,7 +1014,7 @@ function bipedProto(def, look) {
   if (look.totem) {
     body = buildTotem(look);
     cfg = {
-      scale, waddle: 0.13, stiff: 1, lie: 0.29,
+      scale, toon: WOOD, waddle: 0.13, stiff: 1, lie: 0.29,
       stance: { armL: [0.05, 0, 0.3], foreL: [-0.35, 0, 0], armR: [0.05, 0, -0.3], foreR: [-0.35, 0, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
       gait: { f0: 5.5, f1: 9, leg: 0.5, knee: 0.6, arm: 0.3, lean: 0.06, look: 0.4, bounce: 1.6 },
       runOver: { foreL: [-0.5, 0, 0], foreR: [-0.5, 0, 0] },
@@ -1018,7 +1024,7 @@ function bipedProto(def, look) {
   } else if (look.stone) {
     body = buildStatue(look);
     cfg = {
-      scale, waddle: 0.04, stiff: 0.8, lie: 0.24,
+      scale, toon: STONE, waddle: 0.04, stiff: 0.8, lie: 0.24,
       stance: { armR: [-0.35, 0, -0.12], foreR: [-1.0, 0, 0], handR: [-0.22, 0, 0], armL: [0.03, 0, 0.1], foreL: [-0.2, 0, 0], legL: [0, 0, 0.05], legR: [0, 0, -0.05] },
       gait: { f0: 5.5, f1: 9.5, leg: 0.5, knee: 0.75, arm: 0.3, armR: 0, lean: 0.05, look: 0.2 },
       runOver: { armR: [-0.35, 0, -0.12], foreR: [-1.0, 0, 0], handR: [-0.22, 0, 0], foreL: [-0.4, 0, 0] },
@@ -1585,7 +1591,7 @@ function quadDefs(kind, chains) {
 
 class QuadModel extends RigModel {
   constructor(proto) {
-    super({ rig: proto.rig, geometry: proto.geometry, glowGeometry: proto.glowGeometry, scale: proto.scale, height: proto.height, bound: proto.bound });
+    super({ rig: proto.rig, geometry: proto.geometry, glowGeometry: proto.glowGeometry, scale: proto.scale, height: proto.height, bound: proto.bound, toon: FUR });
     this.proto = proto;
     this.I = proto.rig.index;
     this.q = proto.q;
@@ -1825,7 +1831,7 @@ function buildSerpent(def, look) {
 
 class SerpentModel extends RigModel {
   constructor(proto) {
-    super({ rig: proto.rig, geometry: proto.geometry, glowGeometry: proto.glowGeometry, scale: proto.scale, height: proto.height, bound: proto.bound });
+    super({ rig: proto.rig, geometry: proto.geometry, glowGeometry: proto.glowGeometry, scale: proto.scale, height: proto.height, bound: proto.bound, toon: SCALE });
     this.proto = proto;
     this.I = proto.rig.index;
     this.stance = proto.stance;

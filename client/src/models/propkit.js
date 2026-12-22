@@ -314,6 +314,32 @@ function drawClump(ctx, ox, oy, R, o) {
     ctx.strokeStyle = `rgba(60,56,84,${o.ink ?? 0.2})`; ctx.lineWidth = 2; ctx.stroke();
   }
 }
+// 솔잎 무더기: 짧은 바늘잎이 부챗살로 뻗은 작은 다발 여러 개를 뒤에서 앞으로 겹쳐 쌓는다
+function drawPine(ctx, ox, oy, R, n) {
+  const cx = ox + 128, cy = oy + 134, tufts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + R() * 0.6, d = i % 3 === 0 ? 16 + 20 * R() : 46 + 22 * R();
+    tufts.push({ x: cx + Math.cos(a) * d * 1.05, y: cy + Math.sin(a) * d * 0.72, r: 44 + 12 * R(), t: (R() - 0.5) * 0.5 });
+  }
+  tufts.sort((a, b) => a.y - b.y);
+  const needles = (f, w, col) => {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let k = 0; k < 12; k++) {
+      const a = -Math.PI / 2 + f.t + (k / 11 - 0.5) * 3.5, l = f.r * (0.72 + 0.28 * Math.sin((k * 2.7 + f.x) * 1.3) * 0.5 + 0.14);
+      ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(a) * l, f.y + Math.sin(a) * l * 0.92);
+    }
+    ctx.stroke();
+  };
+  ctx.fillStyle = RIM; ctx.beginPath(); ctx.ellipse(cx, cy, 66, 46, 0, 0, 7); ctx.fill();
+  for (const f of tufts) needles(f, 11.5, RIM);
+  ctx.fillStyle = grey(0.76); ctx.beginPath(); ctx.ellipse(cx, cy, 64, 44, 0, 0, 7); ctx.fill();
+  tufts.forEach((f, i) => {
+    const v = 0.74 + 0.26 * (1 - i / tufts.length);
+    needles(f, 9, grey(v * 0.84));
+    needles({ ...f, y: f.y - 1 }, 4.5, grey(v));
+  });
+}
 // 꽃 무더기(벚꽃): 다섯 장 꽃잎의 작은 꽃 여러 송이
 function drawBlossom(ctx, ox, oy, R, n) {
   const cx = ox + 128, cy = oy + 128;
@@ -374,9 +400,9 @@ export function leafAtlas() {
   // 둥근 잎 무더기 2종
   drawClump(ctx, 0, 0, R, { n: 12, rIn: 56, len: 58, wid: 27, rim: 3.5, spread: 0.5, oval: 1, ink: 0.16 });
   drawClump(ctx, CELL, 0, R, { n: 10, rIn: 52, len: 62, wid: 30, rim: 3.5, spread: 0.6, oval: 1, ink: 0.16 });
-  // 솔잎 뭉치 2종(가늘고 긴 잎이 사방으로)
-  drawClump(ctx, CELL * 2, 0, R, { n: 30, rIn: 26, len: 92, wid: 6.5, rim: 3.5, spread: 0.3, at: 0.3 });
-  drawClump(ctx, CELL * 3, 0, R, { n: 26, rIn: 30, len: 86, wid: 7.5, rim: 3.5, spread: 0.4, at: 0.3 });
+  // 솔잎 무더기 2종
+  drawPine(ctx, CELL * 2, 0, R, 11);
+  drawPine(ctx, CELL * 3, 0, R, 9);
   // 꽃 2종, 단풍, 작은 잎
   drawBlossom(ctx, 0, CELL, R, 8);
   drawBlossom(ctx, CELL, CELL, R, 7);
@@ -399,7 +425,7 @@ export function leafMaterial(s = SWAY_TREE) {
   const key = s.k + ':' + s.y0;
   let m = _leafMats.get(key);
   if (m) return m;
-  m = makeToon({ rim: 0.25, sway: { k: s.k, y0: s.y0 }, map: leafAtlas(), alphaTest: 0.42 });
+  m = makeToon({ rim: 0.25, sway: { k: s.k, y0: s.y0 }, map: leafAtlas(), alphaTest: 0.42, detail: { s: 0.5, a: 0.34, w: 0.28, y: 0.3 }, trans: 0.55 });
   m.name = 'leaf';
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {

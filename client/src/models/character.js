@@ -1,11 +1,11 @@
 // 플레이어 캐릭터(검객·궁사·도사·자객)와 마을 NPC 모델.
 // createCharacter({ classId, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
 import * as THREE from 'three';
-import { Builder, compileAction, glowMaterial, shade, mix as mixHex, TAU, addOutline, outlineMaterial } from './util.js';
+import { Builder, compileAction, glowMaterial, makeToon, shade, mix as mixHex, TAU, addOutline, outlineMaterial } from './util.js';
 import { buildBody, Figure } from './body.js';
 
 const PI = Math.PI;
-const SKINS = ['#f7d6ba', '#f3cba8', '#fadcc4', '#edc09a'];
+const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
 const HAIRS = ['#27232e', '#3a2a22', '#1f2233', '#4a3226'];
 
 // ------------------------------------------------------------------ 직업별 차림새
@@ -123,12 +123,12 @@ const NPC_LOOK = {
     spec: {
       build: 'm', hair: '#ecebf0', hair2: '#ffffff', eye: '#5a4a3a', hairStyle: 'topknot', bangs: 'none', sideLock: 0, hairline: 0.62,
       coat: '#f5f2ea', coat2: '#e6e1d4', coatLen: 0.78, coatFlare: 0.3, trim: '#b9b3a0', hem: '#b9b3a0', sash: '#5f7186', sashLen: 0.36,
-      sleeve: 'wide', cuff: '#b9b3a0', hat: 'gat', beard: 'long', beardColor: '#f4f4f6', brow: '#f0f0f2', boots: '#2a2a2e', pants: '#e8e4d8',
+      sleeve: 'wide', cuff: '#b9b3a0', hat: 'gat', beard: 'long', beardColor: '#f4f4f6', brow: '#a9a6b4', boots: '#2a2a2e', pants: '#e8e4d8',
       face: { style: 'elder' }, bodyK: { sh: 0.92, limb: 0.9 },
       extras(B) {
         // 지팡이
-        B.cyl(0.013, 0.011, 1.25, 6, '#6b4a2e', { bone: 'handR', pos: [0, -0.5, 0.03] });
-        B.orb(0.03, '#7a5636', { bone: 'handR', pos: [0, 0.13, 0.03] }, 8, 6);
+        B.cyl(0.013, 0.011, 1.17, 6, '#6b4a2e', { bone: 'handR', pos: [0, -0.54, 0.03] });
+        B.orb(0.028, '#7a5636', { bone: 'handR', pos: [0, 0.045, 0.035] }, 8, 6);
       },
     },
     stance: { spine: [0.24, 0, 0], head: [-0.16, 0, 0], armL: [0.45, 0, -0.02], foreL: [-0.35, 0.9, 0], armR: [-0.45, 0, -0.12], foreR: [-0.75, 0, 0], handR: [0.2, 0, 0], legL: [-0.1, 0, 0.03], shinL: [0.2, 0, 0], legR: [-0.1, 0, -0.03], shinR: [0.2, 0, 0] },
@@ -216,7 +216,7 @@ const NPC_LOOK = {
         for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; B.orb(0.021, '#ffd76a', { bone: 'handR', pos: [Math.sin(a) * 0.045, 0.16 + (i % 2) * 0.03, 0.03 + Math.cos(a) * 0.045] }, 8, 6); }
         for (const [i, col] of [[-1, '#e8503a'], [0, '#3a6ad0'], [1, '#f6d040']]) B.box(0.022, 0.3, 0.006, col, { bone: 'handR', pos: [i * 0.024, -0.17, 0.05] });
         // 머리의 금빛 관 장식
-        for (const [x, h] of [[-0.05, 0.05], [0, 0.08], [0.05, 0.05]]) B.cone(0.016, h, 5, '#ffd76a', { bone: 'head', pos: [x, 0.3 + h / 2, 0.06] });
+        for (const [x, h] of [[-0.05, 0.05], [0, 0.08], [0.05, 0.05]]) B.cone(0.018, h, 5, '#ffd76a', { bone: 'head', pos: [x, (x ? 0.262 : 0.27) + h / 2, 0.082] });
       },
     },
     stance: { armR: [-0.4, 0, -0.25], foreR: [-1.35, 0.3, 0], handR: [-0.1, 0, 0], armL: [-0.1, 0, 0.22], foreL: [-1.15, -0.7, 0], spine: [-0.02, 0, 0] },
@@ -248,7 +248,7 @@ const NPC_LOOK = {
   },
   fisher: {
     spec: {
-      build: 'm', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairStyle: 'short', bangs: 'none', beard: '#dcdce0', brow: '#dcdce0',
+      build: 'm', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairStyle: 'short', bangs: 'none', beard: '#dcdce0', brow: '#a29a98',
       coat: '#84998a', coat2: '#6e8474', coatLen: 0.28, coatFlare: 0.23, trim: '#ece6d6', sash: '#5a4630', sashTails: 0,
       pants: '#cfc8ae', legWrap: '#e6b48a', boots: '#c8a45a', sleeve: 'bare', bracer: '#ece6d6', hat: 'straw', face: { style: 'elder' },
       extras(B) {
@@ -748,7 +748,13 @@ class Character extends Figure {
     const w = buildWeapon(this.weaponKind, t);
     const hands = this.weaponKind === 'bow' ? ['handL'] : this.weaponKind === 'dagger' ? ['handR', 'handL'] : ['handR'];
     for (const h of hands) {
-      const mesh = new THREE.Mesh(w.geometry, this.material);
+      // 무기는 쇠 광택이 도는 재질을 따로 쓴다(번쩍임·은신은 몸과 함께 바뀐다)
+      if (!this.weaponMat) {
+        this.weaponMat = makeToon({ rim: 0.55, spec: { k: 0.42, p: 18 } });
+        if (this._stealth) { this.weaponMat.transparent = true; this.weaponMat.opacity = this.material.opacity; this.weaponMat.depthWrite = false; }
+        this._mats.push(this.weaponMat);
+      }
+      const mesh = new THREE.Mesh(w.geometry, this.weaponMat);
       mesh.castShadow = true;
       addOutline(mesh, outlineMaterial()).visible = !this._stealth && this._outlineOn !== false;
       this.bones[this.I[h]].add(mesh);

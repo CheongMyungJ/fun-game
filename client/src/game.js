@@ -1,5 +1,5 @@
 // 게임 본체: 월드 생성, 프레임 루프, 서버 메시지 처리.
-import { World3D } from './engine/world3d.js';
+import { World3D, pickQuality } from './engine/world3d.js';
 import { buildTerrain, createWater, groundAt } from './engine/terrain.js';
 import { buildScatter } from './engine/scatter.js';
 import { Grass } from './engine/grass.js';
@@ -32,7 +32,7 @@ export class Game {
   constructor(canvas, uiRoot) {
     this.canvas = canvas;
     this.uiRoot = uiRoot;
-    this.world = new World3D(canvas);
+    this.world = new World3D(canvas, pickQuality(state.settings.quality));
     this.cam = new FollowCamera(this.world.camera);
     this.fx = new FX(this.world.scene);
     this.sfx = new Sfx();
@@ -91,6 +91,7 @@ export class Game {
       clearTimeout(timer);
       hideOverlay();
       this.last = 0;
+      this.world.post.forget();
       this.world.resize();
       this.world.applyShadows(state.settings.shadows);
     });
@@ -121,13 +122,9 @@ export class Game {
   }
 
   applyQuality(q, initial = false) {
-    let name = q;
-    if (q === 'auto' || !q) {
-      const small = Math.min(window.innerWidth, window.innerHeight) < 500;
-      const cores = navigator.hardwareConcurrency || 4;
-      name = cores <= 4 && small ? 'low' : 'mid';
-      this.autoQuality = true;
-    } else this.autoQuality = false;
+    const name = pickQuality(q);
+    this.autoQuality = name !== q;
+    this.world.setScale(1);
     this.world.setQuality(name);
     this.grass?.setQuality(this.world.quality);
     this.ambient?.setQuality(this.world.quality);
@@ -501,6 +498,7 @@ export class Game {
     this.world.update(dt, { x: t.x, y: t.h, z: t.z });
     this.grass.update(cx + (t.x - cx) * 0.4, t.h, cz + (t.z - cz) * 0.4);
     this.ambient.update(dt, cam, this.world.night, this.canvas.height);
+    this.world.lights.update(dt, cam, this.world.night, t.x, t.z, this.world.quality, this.canvas.height, this.world.viewDist);
     this.townlife.update(dt, cam);
     this._cull(cam.position.x, cam.position.z);
   }
@@ -532,6 +530,7 @@ export class Game {
     this.world.update(dt, { x: me.x, y, z: me.z });
     this.grass.update(me.x, y, me.z);
     this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height);
+    this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
     this.townlife.update(dt, this.world.camera);
     this._cull(me.x, me.z);
 
@@ -578,7 +577,10 @@ export class Game {
     const fps = this.fpsN / this.fpsAcc;
     this.fpsAcc = 0; this.fpsN = 0;
     if (fps < (state.settings.fps === 30 ? 21 : 26)) this.fpsLow++; else this.fpsLow = 0;
-    if (this.fpsLow >= 2 && this.world.quality !== 'low') {
+    // 먼저 해상도만 조금 낮춰 보고, 그래도 느리면 품질을 한 단계 내린다
+    if (this.fpsLow >= 2 && this.world.quality !== 'low' && this.world.scale > 0.75) { this.world.setScale(0.72); this.fpsLow = 0; }
+    else if (this.fpsLow >= 2 && this.world.quality !== 'low') {
+      this.world.setScale(1);
       this.world.setQuality(this.world.quality === 'high' ? 'mid' : 'low');
       this.grass.setQuality(this.world.quality);
       this.ambient.setQuality(this.world.quality);

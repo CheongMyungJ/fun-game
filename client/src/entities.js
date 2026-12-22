@@ -12,7 +12,7 @@ import { QUESTS } from '@shared/quests.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
-import { groundAt } from './engine/terrain.js';
+import { groundAt, heightAt, normalAt } from './engine/terrain.js';
 import { state, events, countItem } from './state.js';
 import { uiIcon } from './ui/icons.js';
 
@@ -22,6 +22,36 @@ const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('f
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
 
 function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+
+// 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번
+const SPOTS = 72;
+class ContactShadows {
+  constructor(scene) {
+    const S = 64, data = new Uint8Array(S * S * 4);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const d = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2), k = Math.max(0, 1 - d);
+      data.set([255, 255, 255, Math.round(255 * k * k * (3 - 2 * k))], (y * S + x) * 4);
+    }
+    const tex = new THREE.DataTexture(data, S, S);
+    tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2);
+    this.mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x241c3a, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    this.mesh = new THREE.InstancedMesh(g, this.mat, SPOTS);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.count = 0; this.mesh.name = 'contact';
+    scene.add(this.mesh);
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.up = new THREE.Vector3(0, 1, 0); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
+  }
+  begin(soft) { this.n = 0; this.mat.opacity = soft ? 0.34 : 0.6; }
+  add(x, y, z, r) {
+    if (this.n >= SPOTS) return;
+    // 비탈에서는 땅에 맞춰 눕히고, 다리·선착장 위에서는 평평하게
+    if (y > heightAt(x, z) + 0.1) this.q.identity(); else this.q.setFromUnitVectors(this.up, normalAt(x, z));
+    this.m.compose(this.p.set(x, y + 0.04, z), this.q, this.s.set(r, 1, r));
+    this.mesh.setMatrixAt(this.n++, this.m);
+  }
+  end() { this.mesh.count = this.n; if (this.n) this.mesh.instanceMatrix.needsUpdate = true; }
+}
 
 export class Entities {
   constructor(game) {
@@ -36,6 +66,7 @@ export class Entities {
     this.platesEl.id = 'plates';
     game.uiRoot.appendChild(this.platesEl);
     this.onPlateTap = null;   // (ent)
+    this.contact = new ContactShadows(this.scene);
     // 효과 쪽 연결: 섬광을 카메라 쪽으로 당겨 그리기, 투사체가 터질 때의 소리
     game.fx.camera = game.world.camera;
     game.fx.onImpact = (x, y, z, big, kind) => {
@@ -283,6 +314,7 @@ export class Entities {
     }
     const fx = this.game.fx;
     fx.density = this.game.world.quality === 'low' ? 0.55 : 1;
+    this.contact.begin(this.game.world.sun.castShadow);
     for (const ent of this.map.values()) {
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
       if (!ent.isMe && ent.kind !== 'npc' && ent.kind !== 'n') {
@@ -347,6 +379,7 @@ export class Entities {
         }
       }
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
+      if (ent.kind !== 'n' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
       const far = dist > 70;
       ent.group.visible = !far;
       if (!far && ent.model.update) {
@@ -394,6 +427,7 @@ export class Entities {
       const disp = show ? '' : 'none';
       if (pl._disp !== disp) { pl.style.display = disp; pl._disp = disp; }
     }
+    this.contact.end();
   }
 
   // ---------------------------------------------------------- 조회

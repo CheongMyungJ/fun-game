@@ -1,16 +1,16 @@
 // 풀·들꽃: 플레이어 둘레의 칸(8m)마다 풀포기를 심고, 걸어가면 뒤쪽 칸을 앞쪽으로 옮겨 다시 심는다.
 // 한 겹(풀/꽃)이 그리기 호출 하나. 흔들림·밟힘·거리별 솎아내기는 정점 셰이더가 한다.
 import * as THREE from 'three';
-import { makeToon, wind } from '../models/util.js';
+import { makeToon, wind, shading } from '../models/util.js';
 import { heightAt, groundInfo } from './terrain.js';
 import { biomeAt, deckHeight, WORLD } from '@shared/world.js';
 import { hash2 } from '@shared/noise.js';
 
 const CELL = 8;
 const TIERS = {
-  low: { r: 3, grass: 26, flower: 4, far: 22 },
-  mid: { r: 4, grass: 64, flower: 8, far: 33 },
-  high: { r: 5, grass: 96, flower: 11, far: 42 },
+  low: { r: 3, grass: 30, flower: 4, brush: 1, far: 22 },
+  mid: { r: 4, grass: 66, flower: 8, brush: 4, far: 33 },
+  high: { r: 5, grass: 104, flower: 11, brush: 6, far: 42 },
 };
 // 생태별: 풀 밀도, 키, 꽃 밀도, 꽃 색(선형 rgb 로 바꿔 둔다)
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -31,28 +31,41 @@ for (const b of Object.values(BIOME)) b.cols = b.cols.map(lin);
 // ---------------------------------------------------------------- 지오메트리
 function push(arr, ...v) { for (const x of v) arr.push(x); }
 
-// 풀포기: 바깥으로 휘는 잎 다섯 장
+// 풀포기: 바깥으로 휘는 가는 잎 여섯 장(밑동은 짙고 끝은 밝다)
 function tuftGeometry() {
   const pos = [], col = [], mixA = [], idx = [];
-  const blades = 4;
+  const blades = 6;
   for (let b = 0; b < blades; b++) {
-    const a = (b / blades) * Math.PI * 2 + (b % 2) * 0.5;
+    const a = (b / blades) * Math.PI * 2 + (b % 2) * 0.55;
     const dx = Math.sin(a), dz = Math.cos(a);          // 잎이 눕는 방향
-    const sx = dz, sz = -dx;                           // 잎 너비 방향
-    const r0 = 0.03 + (b % 3) * 0.03, h = 0.2 + ((b * 7) % 5) * 0.04, lean = 0.12 + ((b * 3) % 4) * 0.04;
-    const w0 = 0.062, w1 = 0.046;
-    const o = pos.length / 3;
-    const bx = dx * r0, bz = dz * r0;
-    // 잎 한 장 = 삼각형 둘(밑변 → 한쪽으로 휜 허리 → 끝): 낫처럼 휜 잎
+    const ta = a + (b % 3 - 1) * 0.7, sx = Math.cos(ta), sz = -Math.sin(ta);                 // 잎 너비 방향
+    const r0 = 0.02 + ((b * 5) % 6) * 0.026, h = 0.24 + ((b * 7) % 6) * 0.042, lean = 0.07 + ((b * 3) % 5) * 0.04;
+    const w0 = 0.021, w1 = 0.026;
+    const o = pos.length / 3, bx = dx * r0, bz = dz * r0;
     push(pos, bx - sx * w0, 0, bz - sz * w0, bx + sx * w0, 0, bz + sz * w0);
-    const side = b % 2 ? 1 : -1;
-    const mx = bx + dx * lean * 0.3 + sx * w1 * side, mz = bz + dz * lean * 0.3 + sz * w1 * side;
-    push(pos, mx, h * 0.58, mz);
+    const mx = bx + dx * lean * 0.32, mz = bz + dz * lean * 0.32;
+    push(pos, mx - sx * w1, h * 0.55, mz - sz * w1, mx + sx * w1, h * 0.55, mz + sz * w1);
     push(pos, bx + dx * lean, h, bz + dz * lean);
-    push(col, 0.97, 0.99, 0.97, 0.97, 0.99, 0.97, 1.1, 1.1, 0.98, 1.28, 1.24, 0.92);
-    push(mixA, 1, 1, 1, 1);
-    if (side > 0) push(idx, o, o + 1, o + 2, o, o + 2, o + 3);
-    else push(idx, o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    push(col, 0.74, 0.8, 0.86, 0.74, 0.8, 0.86, 1.04, 1.06, 0.94, 1.12, 1.12, 0.94, 1.5, 1.4, 0.86);
+    push(mixA, 1, 1, 1, 1, 1);
+    push(idx, o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
+  }
+  return finish(pos, col, mixA, idx);
+}
+
+// 덤불풀: 가운데서 사방으로 휘어 늘어지는 넓은 잎(고사리·비비추 같은 숲 바닥 풀)
+function brushGeometry() {
+  const pos = [], col = [], mixA = [], idx = [];
+  const F = 7, SEG = [[0, 0.02, 0.012], [0.16, 0.2, 0.05], [0.36, 0.31, 0.062], [0.56, 0.3, 0.044], [0.72, 0.2, 0.004]];     // [바깥으로, 높이, 반너비]
+  for (let f = 0; f < F; f++) {
+    const a = (f / F) * Math.PI * 2 + (f % 2) * 0.3, dx = Math.sin(a), dz = Math.cos(a), sx = dz, sz = -dx, k = 0.72 + ((f * 5) % 7) * 0.055, o = pos.length / 3;
+    SEG.forEach(([r, h, w], i) => {
+      const t = i / (SEG.length - 1), c = 0.62 + t * 0.62;
+      push(pos, (dx * r - sx * w) * k, h * (1.25 - k * 0.3) - w * 0.25, (dz * r - sz * w) * k, (dx * r + sx * w) * k, h * (1.25 - k * 0.3) + w * 0.12, (dz * r + sz * w) * k);
+      push(col, c * 0.9, c * 0.95, c, c * 1.12, c * 1.1, c * 0.92);
+      push(mixA, 1, 1);
+      if (i) { const q = o + i * 2; push(idx, q - 2, q - 1, q, q - 1, q + 1, q); }
+    });
   }
   return finish(pos, col, mixA, idx);
 }
@@ -99,7 +112,7 @@ function finish(pos, col, mixA, idx) {
 
 // ---------------------------------------------------------------- 재질
 function grassMaterial(shared) {
-  const m = makeToon({ rim: 0, side: THREE.DoubleSide });
+  const m = makeToon({ rim: 0, side: THREE.DoubleSide, trans: 0.3 });
   const base = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     base(sh, r);
@@ -131,7 +144,10 @@ uniform vec2 uRange;`)
 		// 바람: 잔 떨림 + 들판을 훑고 가는 큰 물결
 		float gp = uTime * 1.7 + aTuft.x * 0.37 + aTuft.z * 0.29;
 		float gust = sin( uTime * 0.8 + aTuft.x * 0.11 - aTuft.z * 0.07 ) * 0.5 + 0.5;
-		transformed.x += ( sin( gp ) * 0.1 + gust * 0.3 ) * gh;
+		// 바람결이 지나가는 자리는 잎 뒷면이 뒤집혀 밝게 빛난다
+		float wave = smoothstep( 0.72, 1.0, sin( uTime * 1.15 + aTuft.x * 0.16 + aTuft.z * 0.09 + sin( aTuft.z * 0.13 + aTuft.x * 0.05 ) * 1.6 ) );
+		vColor.rgb *= 1.0 + wave * smoothstep( 0.1, 0.45, gh ) * aMix * vec3( 0.3, 0.3, 0.22 );
+		transformed.x += ( sin( gp ) * 0.1 + gust * 0.3 + wave * 0.22 ) * gh;
 		transformed.z += ( cos( gp * 0.83 ) * 0.08 + gust * 0.12 ) * gh;
 		// 밟으면 바깥으로 눕는다
 		float gpush = ( 1.0 - smoothstep( 0.25, 1.0, gl ) ) * gh;
@@ -140,7 +156,7 @@ uniform vec2 uRange;`)
 		transformed += aTuft.xyz;
 	}`);
   };
-  m.customProgramCacheKey = () => 'grass';
+  m.customProgramCacheKey = () => (shading.lite ? 'grass:lite' : 'grass');
   return m;
 }
 
@@ -256,6 +272,26 @@ function fillFlowers(cx, cz, tuft, tint, start, K) {
   }
 }
 
+// 숲마다 다른 덤불풀 색과 양
+const BRUSH = {
+  plains: [0.16, '#4f9a3e'], pine: [0.85, '#3f8a56'], bamboo: [0.9, '#5aa24a'], pass: [0.3, '#8a9a4a'], maple: [0.8, '#a8843a'],
+  marsh: [0.7, '#4f8a58'], ruins: [0.4, '#6a9468'], hill: [0.3, '#6e6a94'], nether: [0.2, '#7a4a48'], altar: [0.05, '#8a9a62'],
+};
+for (const k in BRUSH) BRUSH[k] = { d: BRUSH[k][0], c: lin(BRUSH[k][1]) };
+function fillBrush(cx, cz, tuft, tint, start, K) {
+  const x0 = cx * CELL, z0 = cz * CELL;
+  const bi = biomeAt(x0 + CELL / 2, z0 + CELL / 2), B = (bi.w > 0.12 && BRUSH[bi.biome]) || BRUSH.plains;
+  const mx = x0 + hash2(cx, cz, 41) * CELL, mz = z0 + hash2(cx, cz, 42) * CELL;      // 무리의 한가운데
+  for (let i = 0; i < K; i++) {
+    const o = (start + i) * 4, u = hash2(cx * 61 + i, cz * 89 - i, 43), v = hash2(cx * 23 - i, cz * 47 + i, 44), w = hash2(cx + i * 19, cz - i * 11, 45);
+    const a = u * Math.PI * 2, rad = 0.3 + v * 2.6, x = mx + Math.sin(a) * rad, z = mz + Math.cos(a) * rad;
+    if (w > B.d || !grow(x, z, _gi)) { tuft[o + 3] = 0; continue; }
+    tuft[o] = x; tuft[o + 1] = _gi[3] - 0.03; tuft[o + 2] = z; tuft[o + 3] = 0.7 + v * 0.75;
+    const k = 0.85 + u * 0.35;
+    tint[o] = (B.c[0] * 0.7 + _gi[0] * 0.3) * k; tint[o + 1] = (B.c[1] * 0.7 + _gi[1] * 0.3) * k; tint[o + 2] = (B.c[2] * 0.7 + _gi[2] * 0.3) * k; tint[o + 3] = u;
+  }
+}
+
 // ---------------------------------------------------------------- 바깥에서 쓰는 것
 export class Grass {
   constructor(scene, quality = 'mid') {
@@ -274,6 +310,7 @@ export class Grass {
     this.layers = [
       new Layer(tuftGeometry(), this.mat, t.grass, fillGrass),
       new Layer(flowerGeometry(), this.mat, t.flower, fillFlowers),
+      new Layer(brushGeometry(), this.mat, t.brush, fillBrush),
     ];
     for (const l of this.layers) l.build(this.scene, t.r);
     this.shared.uRange.value.set(Math.min(11, t.far * 0.4), t.far);
