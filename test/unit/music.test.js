@@ -1,0 +1,63 @@
+// 배경 음악: 악보가 마디에 맞고 화음과 부딪치지 않는지, 악기 소리가 멀쩡하고 음이 맞는지
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PIECES, play, chord, voice, open, line, midi, needs } from '../../client/src/music/score.js';
+import { BANK, SR, hz, room, drift } from '../../client/src/music/instruments.js';
+
+test('음이름과 화음 읽기', () => {
+  assert.equal(midi('A4'), 69); assert.equal(midi('Bb3'), 58); assert.equal(midi('F#5'), 78);
+  assert.deepEqual(line('A4 1.5 r .5 | C5 1').map((n) => [n.t, n.d, n.m]), [[0, 1.5, 69], [2, 1, 72]]);
+  assert.equal(chord('Ebmaj7/D').bass, 2);
+  assert.throws(() => chord('Dm13'));
+  assert.deepEqual(open(chord('Dm9')).slice(0, 5), [38, 45, 50, 53, 57]);
+});
+
+test('가락의 길이가 마디와 맞고, 버티는 음이 화음과 반음으로 부딪치지 않는다', () => {
+  for (const [k, P] of Object.entries(PIECES)) for (const [n, s] of Object.entries(P.secs)) {
+    const bars = s.ch.split(' '), len = bars.length * P.beats;
+    const ch = bars.flatMap((x, b) => { const l = x.split(','); return l.map((y, i) => ({ c: chord(y), t: b * P.beats + (i * P.beats) / l.length, d: P.beats / l.length })); });
+    for (const w of ['mel', 'cnt']) if (s[w]) {
+      assert.ok(Math.abs(s[w].len - len) < 1e-6, `${k} ${n} ${w}: ${s[w].len}박 ≠ ${len}박`);
+      for (const e of s[w]) { const { c } = ch.find((c) => e.t >= c.t - 1e-6 && e.t < c.t + c.d - 1e-6), pc = e.m % 12; assert.ok(c.pcs.includes(pc) || !c.pcs.some((q) => (pc - q + 12) % 12 === 1), `${k} ${n} ${w} ${e.t}박: ${c.sym} 와 부딪친다`); }
+    }
+  }
+});
+
+test('모든 편곡이 제대로 펼쳐진다', () => {
+  const mix = fs.readFileSync(new URL('../../client/src/music.js', import.meta.url), 'utf8');
+  for (const [k, P] of Object.entries(PIECES)) {
+    for (const i of needs(k)) { assert.ok(BANK[i], `${k}: 악기 ${i} 가 없다`); assert.ok(i === 'breath' || new RegExp(`\\b${i}: \\[`).test(mix), `${i} 의 크기가 정해지지 않았다`); }
+    for (const f of P.forms) for (const [s, parts] of f) {
+      const { evs, beats } = play(k, s, parts), len = P.secs[s].ch.split(' ').length * P.beats;
+      assert.ok(evs.length && beats >= len && beats < len + P.beats * 0.2);
+      let last = 0;
+      for (const e of evs) {
+        assert.ok(e.t >= last - 1e-9 && e.t <= beats + 1e-6 && e.v > 0 && e.v < 1.4, `${k} ${s} ${e.part}`); last = e.t;
+        for (const n of e.notes || (e.m ? [e] : [])) assert.ok(n.m >= 28 && n.m <= 103 && n.d > 0, `${k} ${s} ${e.part} 음 ${n.m}`);
+      }
+    }
+  }
+});
+
+test('깔리는 화음은 네 성부가 서로 다르고 조금씩만 움직인다', () => {
+  let prev = null;
+  for (const s of 'Dm9 Bbmaj9 Gm9 F/A Csus4 C Dm9'.split(' ')) { const v = voice(chord(s), prev); assert.equal(new Set(v).size, v.length); assert.equal(v.length, 4); if (prev) v.forEach((m, i) => assert.ok(Math.abs(m - prev[i]) <= 7, `${s}: ${prev} → ${v}`)); prev = v; }
+});
+
+test('악기 소리: 찢어지지 않고, 고리가 이어지고, 음이 맞는다', () => {
+  // 목표 둘레 ±40센트에서 가장 센 곳
+  const off = (x, f) => { let b = 0, best = 0; for (let c = -40; c <= 40; c += 4) { const w = (2 * Math.PI * f * 2 ** (c / 1200)) / SR; let re = 0, im = 0; for (let i = 3000; i < 23000; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - 3000)) / 20000); re += x[i] * h * Math.cos(w * i); im += x[i] * h * Math.sin(w * i); } const v = Math.hypot(re, im); if (v > b) { b = v; best = c; } } return best; };
+  for (const [k, l] of Object.entries(BANK)) l.forEach((s, n) => {
+    if (n % 2) return;
+    const { data, f, loop } = s.make();
+    let pk = 0, step = 0;
+    for (let i = 0; i < data.length; i++) { assert.ok(Number.isFinite(data[i])); pk = Math.max(pk, Math.abs(data[i])); if (i) step = Math.max(step, Math.abs(data[i] - data[i - 1])); }
+    assert.ok(pk > 0.2 && pk <= 1.05, `${k} ${s.m} 봉우리 ${pk}`);
+    if (loop) assert.ok(Math.abs(data[0] - data[data.length - 1]) <= step * 1.01, `${k} ${s.m} 고리가 튄다`);
+    if (['piano', 'gaya', 'bass', 'flute'].includes(k)) assert.ok(Math.abs(off(data, hz(s.m))) <= 4, `${k} ${s.m} 음정`);
+    if (f) assert.ok(Math.abs(1200 * Math.log2(f / hz(s.m))) < 6);
+  });
+  for (const c of room(8000)) assert.ok(c.every(Number.isFinite));
+  const d = drift(); assert.ok(Math.abs(d[0] - d[d.length - 1]) < 0.01 && d.every((v) => Math.abs(v) <= 1));
+});
