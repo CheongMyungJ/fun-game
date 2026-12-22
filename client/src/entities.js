@@ -141,7 +141,7 @@ export class Entities {
     ent.hp = me.hp; ent.mhp = me.mhp;
     ent.look = ent.wantLook = lookString(state.eq, state.dress);
     this._attach(ent, createCharacter({ classId: me.classId, look: ent.look, seed: strHash(me.name) }));
-    ent.plate = this._plate('p-me', `<div class="pl-name">${esc(me.name)}</div>`);
+    ent.plate = this._plate('p-me', `<div class="pl-name">${esc(me.name)}</div><div class="pl-gn">${esc(state.guild?.n || '')}</div>`);
     this.map.set(ent.id, ent);
     this.me = ent;
     if (me.dead) { ent.dead = true; ent.model.setDead(true); }
@@ -160,7 +160,7 @@ export class Entities {
         const seed = strHash(e.n), lk = e.lk || '', ready = bodyReady({ classId: e.c, look: lk, seed });
         ent.wantLook = lk; ent.look = ready ? lk : lk.split('.')[0];
         this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed }));
-        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-hp"><b></b><i></i></div>`);
+        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
@@ -339,6 +339,7 @@ export class Entities {
   // 주인이 사라져도 이어지는 연출
   later(delay, fn) { this.pending.push({ at: this.clock + delay, fn }); }
 
+  setGuild(ent, gn) { const el = ent.plate?.querySelector('.pl-gn'); if (el) el.textContent = gn || ''; }
   setTitle(ent, ti) { const el = ent.plate?.querySelector('.pl-ti'); if (el) el.textContent = titleOf(ti)?.name || ''; }
 
   // ---------------------------------------------------------- 타격감 (보이는 것만 바꾼다. 실제 위치·판정은 그대로)

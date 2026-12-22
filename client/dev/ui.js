@@ -2,6 +2,7 @@
 //   /dev/ui.html?p=inventory | character | skills | quests | life | map | settings | player
 //   /dev/ui.html?p=npc&npc=smith_beomgol
 //   /dev/ui.html?p=character&arg={"tab":"dress","slot":"back"}    옷장
+//   /dev/ui.html?p=people&arg="guild" | p=bazaar&arg="sell"      친구·문파·장터 (&none=1 빈 화면, &noguild=1, &grade=0)
 //   /dev/ui.html?auth=login | chars | create | empty      &duel=1 (결투 신청 알림)
 import '../src/theme.css';
 import { state, events } from '../src/state.js';
@@ -12,6 +13,8 @@ import { runAuthFlow, showAuthMessage } from '../src/ui/auth.js';
 import { ITEMS, TRADE_GOODS } from '@shared/items.js';
 import { rollOptions } from '@shared/gear.js';
 import { NPC_BY_ID } from '@shared/world.js';
+import { bazaarCat } from '@shared/bazaar.js';
+import { weekKey } from '@shared/trial.js';
 import { tradeBuyPrice, tradeSellPrice, enhanceInfo } from '@shared/formulas.js';
 
 const q = new URLSearchParams(location.search);
@@ -36,6 +39,17 @@ state.quests = { active: { m5: [6], m7: [10], l3: [1], l7: [0], l5: [0] }, done:
 state.life = { gather: { lv: 4, xp: 120 }, fish: { lv: 2, xp: 30 }, cook: { lv: 3, xp: 60 }, craft: { lv: 3, xp: 10 }, trade: { lv: 1, xp: 20 } };
 state.buffs = [{ id: 'food', name: '쑥떡', until: now + 420000, atk: 0.08 }, { id: 'roar', name: '호령', until: now + 7000, def: 0.4 }];
 state.ping = 42;
+// 친구·문파·장터·우편 (&none=1 이면 비어 있는 화면)
+const who = (cid, n, c, lv) => ({ cid, n, c, lv });
+const some = !q.get('none'), names = ['달빛검', '솔바람', '먹그림자', '산들꽃', '구름나그네', '단풍잎', '바위쇠', '하늬', '호롱불', '은방울'], jobs = ['swordsman', 'archer', 'assassin', 'mage'];
+if (some) {
+  state.friends = { list: [{ ...who(2, '솔바람', 'archer', 14), on: 1, at: '안개 대숲' }, { ...who(3, '먹그림자', 'assassin', 22), on: 0, seen: now - 7200000 }, { ...who(4, '산들꽃', 'mage', 9), on: 1, at: '범골 마을' }, { ...who(5, '구름나그네', 'mage', 30), on: 0, seen: now - 3 * 86400000 }], reqs: [who(6, '단풍잎', 'mage', 11)], sent: [who(7, '바위쇠', 'swordsman', 18)] };
+  state.mail = { list: [{ id: 1, kind: 'sold', title: '철괴 5개 팔림', gold: 1425, items: [], at: now - 600000 }, { id: 2, kind: 'back', title: '팔리지 않고 돌아온 물건', gold: 0, items: [{ id: 'w_bow_2', r: 1, e: 0 }], at: now - 9000000 }, { id: 3, kind: 'buy', title: '장터에서 산 물건', gold: 0, items: [{ id: 'insam', n: 4 }], at: now - 86400000 }], more: 0 };
+  if (!q.get('noguild')) state.guild = { id: 1, n: '범골호걸', note: '매일 저녁 9시에 우두머리 잡으러 갑니다. 처음 오신 분도 환영해요!', lv: 3, xp: 340, wk: { k: weekKey(now), s: 10, p: [212, 38, 9], c: [0, 0, 1] }, me: Number(q.get('grade') ?? 2), m: names.map((n, i) => ({ ...who(i + 1, n, jobs[i % 4], 30 - i * 2), g: i ? (i < 3 ? 1 : 0) : 2, on: i % 3 ? 0 : 1, seen: now - i * 5400000, by: 40 - i * 4 })), asks: [who(20, '새벽별', 'archer', 12)] };
+  else state.joins = { inv: [{ id: 3, n: '달맞이', lv: 2 }], ask: [{ id: 2, n: '솔바람단', lv: 1 }] };
+}
+const sale = (id, it, price, h = 30) => ({ id, it, price, until: now + h * 3600000, by: names[id % 9 + 1], ...(id % 5 ? {} : { my: 1 }) });
+const sales = some ? [sale(1, { id: 'iron_ingot', n: 12 }, 95), sale(2, inv[6], 2400, 3), sale(3, inv[7], 18000), sale(4, { id: 'insam', n: 30 }, 60), sale(5, inv[9], 5200), sale(6, { id: 'c_back_kite' }, 30000), sale(7, { id: 'food_fish', n: 8 }, 45), sale(8, inv[11], 96000, 0.4), sale(9, inv[10], 3300)] : [];
 
 function marketFor(town) {
   return { t: 'market', town, goods: TRADE_GOODS.map((id) => {
@@ -62,6 +76,12 @@ net.send = (m) => {
     const it = state.inv[m.slot]; const slot = ITEMS[it.id].slot;
     state.inv[m.slot] = state.eq[slot]; state.eq[slot] = it; events.emit('inv', {}); events.emit('eq', {});
   }, 60);
+  const mk = (x) => setTimeout(() => events.emit('mk', x), 60);
+  if (m.t === 'mkList') mk({ s: 'list', cat: m.cat, q: m.q, sort: m.sort, page: m.page, more: m.page ? 0 : 1, list: sales.filter((r) => (!m.cat || bazaarCat(r.it.id) === m.cat) && (!m.q || ITEMS[r.it.id].name.includes(m.q))) });
+  if (m.t === 'mkMine') mk({ s: 'mine', list: sales.filter((r) => r.my || r.id === 4) });
+  if (m.t === 'mkLow') mk({ s: 'low', item: m.item, r: m.r, price: sales.find((r) => r.it.id === m.item && (r.it.r || 0) === m.r)?.price || 0 });
+  if (m.t === 'mkBuy') mk({ s: 'bought', id: m.id, n: m.n });
+  if (m.t === 'guildFind') setTimeout(() => events.emit('guild', { s: 'found', q: m.q, list: some ? [{ id: 1, name: '범골호걸', note: '매일 저녁 9시에 우두머리 잡으러 갑니다', level: 3, n: 10 }, { id: 2, name: '솔바람단', note: '', level: 1, n: 4 }, { id: 4, name: '백두대간', note: '레벨 20부터 받아요', level: 8, n: 30 }] : [] }), 60);
   if (m.t === 'dress') setTimeout(() => { if (m.id) state.dress.sel[m.slot] = m.id; else delete state.dress.sel[m.slot]; events.emit('dress', {}); }, 60);
   if (m.t === 'qAccept') setTimeout(() => { state.quests.active[m.id] = []; events.emit('q', {}); }, 60);
   if (m.t === 'buy') setTimeout(() => events.emit('sys', { text: '엽전이 모자랍니다. (시험용 응답)', kind: 'warn' }), 60);

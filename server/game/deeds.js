@@ -3,6 +3,7 @@ import { DEEDS, DEED_BY_ID, PEAK_KEYS, titleOf } from '../../shared/deeds.js';
 import { recalc } from './player.js';
 import { giveItems } from './rewards.js';
 import { canAddAll } from './inventory.js';
+import { guildCredit } from './guild.js';
 
 const KEYS = new Set(DEEDS.map((d) => d.key));
 const BY_KEY = new Map();
@@ -19,6 +20,7 @@ export function sanitizeDeeds(raw) {
 }
 
 export function countDeed(world, p, key, n = 1) {
+  guildCredit(world, p, key, n);
   if (!KEYS.has(key) || p.gone) return;
   const c = p.deeds.cnt, old = c[key] || 0;
   const v = PEAK_KEYS.has(key) ? Math.max(old, n) : old + n;

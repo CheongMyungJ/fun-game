@@ -1,13 +1,15 @@
-// 채팅(전체·주변·파티·귓속말), 차단, 신고
+// 채팅(전체·주변·파티·문파·귓속말), 차단, 신고
 import { CHAT_MAX, REPORT_KINDS } from '../../shared/protocol.js';
 import { maskChat } from '../filter.js';
 import { partyOf, partyPlayers } from './party.js';
+import { guildPlayers } from './guild.js';
+import { friendBlocked } from './friends.js';
 import { command } from './admin.js';
 import { gridOf } from './aoi.js';
 import { isInt } from './util.js';
 
 const BLOCK_MAX = 100;
-const CHANNELS = new Set(['all', 'near', 'party', 'w']);
+const CHANNELS = new Set(['all', 'near', 'party', 'guild', 'w']);
 
 // { id } 또는 { n: 이름 } 으로 접속 중인 사람 찾기
 export function findOnline(world, msg) {
@@ -57,6 +59,12 @@ export function handleChat(world, p, msg) {
       deliver(partyPlayers(party), JSON.stringify(out));
       break;
     }
+    case 'guild': {
+      if (!p.guild) return world.sys(p, '문파에 들어 있지 않습니다.', 'warn');
+      out.ch = 'guild';
+      deliver(guildPlayers(world, p.guild), JSON.stringify(out));
+      break;
+    }
     case 'w': {
       const t = findOnline(world, { n: typeof msg.to === 'string' ? msg.to : '' });
       if (!t) return world.sys(p, '접속해 있지 않은 사람입니다.', 'warn');
@@ -83,6 +91,7 @@ export function handleBlock(world, p, msg) {
   p.blocked.set(t.accountId, t.name);
   world.db.addBlock(p.accountId, t.accountId, t.name).catch((e) => world.fail('차단 저장', e));
   world.sys(p, `${t.name}님을 차단했습니다. 이제 이 사람의 말과 신청이 보이지 않습니다.`);
+  friendBlocked(world, p, t);
   sendBlocks(world, p);
 }
 export function handleUnblock(world, p, msg) {

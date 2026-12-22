@@ -11,6 +11,7 @@ const jobs = [
   ['놀이', ['test/play.js', ...(all ? [] : ['-q'])]],
   ['운영·사회', ['test/online.js', ...(all ? [] : ['-q'])]],
   ['깊이', ['test/deeper.js', ...(all ? [] : ['-q'])]],
+  ['함께', ['test/together.js', ...(all ? [] : ['-q'])]],
 ];
 const t0 = Date.now();
 const codes = await Promise.all(jobs.map(([name, args]) => new Promise((resolve) => {

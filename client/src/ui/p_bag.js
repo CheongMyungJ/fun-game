@@ -123,7 +123,7 @@ export function characterPanel(ctx, arg) {
         stat('엽전', fmt(me.gold || 0)));
       // 옵션·수련·칭호·가호가 더해 준 것(공격력처럼 위에 이미 셈에 든 것은 뺀다)
       const more = Object.entries(me.mods || {}).filter(([k, v]) => v > 0.0005 && !['atk', 'def', 'mhp', 'crit'].includes(k));
-      const extras = more.length ? h('div', { class: 'ch-more' }, h('h4', null, '더해진 힘'), more.map(([k, v]) => h('div', null, h('span', null, k === 'regen' ? '초당 체력' : OPTIONS[k]?.name || k), h('b', null, k === 'regen' ? `+${v}` : '+' + pct(v))))) : null;
+      const extras = more.length ? h('div', { class: 'ch-more' }, h('h4', null, '더해진 힘'), more.map(([k, v]) => h('div', null, h('span', null, k === 'regen' ? '초당 체력' : k === 'xp' ? '경험치 획득' : OPTIONS[k]?.name || k), h('b', null, k === 'regen' ? `+${v}` : '+' + pct(v))))) : null;
 
       const now = serverNow();
       const buffs = (state.buffs || []).filter((b) => b.until > now);

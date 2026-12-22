@@ -14,19 +14,20 @@ import { trialQuitPanel, trialEndPanel } from './p_trial.js';
 import { mapPanel, settingsPanel } from './p_misc.js';
 import { peoplePanel, playerPanel } from './p_people.js';
 import { npcPanel } from './p_npc.js';
+import { marketPanel } from './p_market.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
-  deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel,
+  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 도장 글자, 이름]
 const RAIL = [
   ['inventory', '囊', '가방'], ['character', '身', '캐릭터'], ['skills', '武', '무공'], ['quests', '任', '임무'],
-  ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['settings', '設', '설정'],
+  ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['bazaar', '市', '장터'], ['settings', '設', '설정'],
 ];
-const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dress'];
-const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll'];
+const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dress'];
+const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll', 'mk', 'guild'];
 
 let root = null;
 let game = null;
@@ -42,13 +43,15 @@ export function initPanels({ game: g }) {
   document.body.appendChild(root);
   for (const ev of REFRESH_EVENTS) events.on(ev, (msg) => { if (ev !== 'me' || cur?.name === 'character' || beyondVitals(msg)) softRefresh(); });
   trackTouch();
-  for (const ev of PASS_EVENTS) events.on(ev, (msg) => { if (cur?.panel.onEvent) { cur.panel.onEvent(ev, msg); scheduleRefresh(); } });
+  for (const ev of PASS_EVENTS) events.on(ev, (msg) => { if (cur?.panel.onEvent) { cur.panel.onEvent(ev, msg); if (ev === 'mk' || ev === 'guild') softRefresh(); else scheduleRefresh(); } });
   events.on('sys', (msg) => { if (cur && msg?.text) notice(msg.text, msg.kind); });
   events.on('cnt', () => { if (cur?.name === 'deeds') softRefresh(); });
   events.on('event', (msg) => { if (cur?.name === 'map' && msg.s !== 'prog') softRefresh(); });
   events.on('duel', onDuel);
   events.on('trial', onTrial);
   events.on('party', onParty);
+  events.on('friends', onFriends);
+  events.on('guild', onGuild);
   events.on('disconnect', resetPanels);
 }
 
@@ -126,6 +129,7 @@ export function openPanel(name, arg) {
   root.prepend(backdrop, sheet);
   root.classList.remove('hidden');
   root.classList.add('open');
+  sheet.querySelector('.pn-rail .on')?.scrollIntoView({ block: 'nearest' });
   cur = { name, arg, panel, bodyEl, headEl, noticeEl };
   draw();
   if (panel.tick) tickTimer = setInterval(() => { if (cur?.panel === panel) panel.tick(); }, panel.tickMs || 500);
@@ -187,9 +191,10 @@ function hideAsk() {
   ask.el.remove(); ask = null;
   if (root && !root.children.length) root.classList.add('hidden');
 }
+// answer(받았나, 저절로 지나갔나). 나중에 답해도 되는 신청(친구, 문파)은 저절로 지나갔을 때 거절하지 않는다
 function showAsk({ kind, seal, name, text, hint, sec, answer }) {
-  if (ask) { answer(false); return; }     // 이미 다른 신청을 보고 있음
-  const reply = (ok) => { hideAsk(); answer(ok); if (ok) closePanels(); };
+  if (ask) { answer(false, true); return; }     // 이미 다른 신청을 보고 있음
+  const reply = (ok, late) => { hideAsk(); answer(ok, late); if (ok) closePanels(); };
   const el = h('div', { class: 'duel-pop ' + kind },
     h('div', { class: 'duel-seal' }, seal),
     h('div', { class: 'duel-text' }, h('b', null, name || '누군가'), text, h('small', null, hint)),
@@ -199,7 +204,7 @@ function showAsk({ kind, seal, name, text, hint, sec, answer }) {
     h('i', { class: 'duel-timer', style: { 'animation-duration': sec + 's' } }));
   root.appendChild(el);
   root.classList.remove('hidden');
-  ask = { el, kind, timer: setTimeout(() => reply(false), sec * 1000) };
+  ask = { el, kind, timer: setTimeout(() => reply(false, true), sec * 1000) };
 }
 
 function onDuel(msg) {
@@ -227,6 +232,21 @@ function onParty(msg) {
   showAsk({
     kind: 'party', seal: '伴', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 파티에 초대했습니다.', hint: '가까이에서 함께 사냥하면 경험치와 임무 진행을 나눕니다.', sec: PARTY.inviteSec - 1,
     answer: (ok) => net.send({ t: 'partyAns', id: msg.id, ok }),
+  });
+}
+
+function onFriends(msg) {
+  if (!root || msg.s !== 'req') return;
+  showAsk({
+    kind: 'friend', seal: '友', name: `${msg.n} (Lv.${msg.lv} ${CLASSES[msg.c]?.name || ''})`, text: ' 님이 친구가 되고 싶어 합니다.', hint: '나중에 메뉴의 사람들 → 친구에서 답할 수도 있습니다.', sec: 15,
+    answer: (ok, late) => { if (!late) net.send({ t: 'friendAns', cid: msg.cid, ok }); },
+  });
+}
+function onGuild(msg) {
+  if (!root || msg.s !== 'inv') return;
+  showAsk({
+    kind: 'guild', seal: '門', name: msg.n, text: ` 님이 문파 「${msg.gn}」(Lv.${msg.lv})에 초대했습니다.`, hint: '나중에 메뉴의 사람들 → 문파에서 답할 수도 있습니다.', sec: 15,
+    answer: (ok, late) => { if (!late) net.send({ t: 'guildAns', id: msg.id, ok }); },
   });
 }
 

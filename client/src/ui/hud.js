@@ -21,6 +21,7 @@ import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
 import { uiIcon, itemIcon } from './icons.js';
 import { questGoal } from '../nav.js';
+import { guildWaiting } from './p_guild.js';
 
 const CLASS_GLYPH = { swordsman: '劍', archer: '弓', mage: '道', assassin: '影' };
 const _v = new THREE.Vector3();
@@ -65,7 +66,8 @@ const HTML = `
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
-  <button data-panel="people">${uiIcon('party')}사람들</button>
+  <button data-panel="people">${uiIcon('party')}사람들<i class="dot d-people hidden"></i></button>
+  <button data-panel="bazaar">${uiIcon('shop')}장터<i class="dot d-mail hidden"></i></button>
   <button class="menu-save">${uiIcon('moon')}절전</button>
   <button data-panel="settings">${uiIcon('gear')}설정</button>
 </div>
@@ -81,7 +83,7 @@ const HTML = `
 <div class="hud-chat"><div class="chat-log"></div></div>
 <button class="chat-btn">${uiIcon('chat')}<i class="dot hidden"></i></button>
 <form class="chat-box hidden">
-  <div class="cb-tabs"><button type="button" data-ch="all">전체</button><button type="button" data-ch="near">주변</button><button type="button" data-ch="party">파티</button><button type="button" data-ch="w">귓속말</button><span class="cb-gap"></span><button type="button" class="chat-close" aria-label="닫기">${uiIcon('close')}</button></div>
+  <div class="cb-tabs"><button type="button" data-ch="all">전체</button><button type="button" data-ch="near">주변</button><button type="button" data-ch="party">파티</button><button type="button" data-ch="guild">문파</button><button type="button" data-ch="w">귓속말</button><span class="cb-gap"></span><button type="button" class="chat-close" aria-label="닫기">${uiIcon('close')}</button></div>
   <div class="cb-log scroll"></div>
   <div class="cb-line"><button type="button" class="cb-to hidden"></button><input type="text" maxlength="80" enterkeyhint="send" autocomplete="off"><button type="submit" class="btn small primary">보내기</button></div>
 </form>
@@ -269,7 +271,7 @@ export class Hud {
     const mine = m.n === state.me?.name;
     if (m.sys) return `<div class="ct sys">${esc(m.text)}</div>`;
     const who = m.ch === 'w' ? (mine ? `<b data-n="${esc(m.to || '')}">${esc(m.to || '')}</b>에게` : `<b data-n="${esc(m.n)}">${esc(m.n)}</b>`) : `<b data-n="${esc(m.n)}">${esc(m.n)}</b>`;
-    const tag = m.ch === 'near' ? '<i>주변</i>' : m.ch === 'party' ? '<i>파티</i>' : m.ch === 'w' ? '<i>귓속말</i>' : '';
+    const tag = m.ch === 'near' ? '<i>주변</i>' : m.ch === 'party' ? '<i>파티</i>' : m.ch === 'guild' ? '<i>문파</i>' : m.ch === 'w' ? '<i>귓속말</i>' : '';
     return `<div class="ct ch-${m.ch || 'all'}${m.gm ? ' gm' : ''}${small ? ' small' : ''}">${tag}${m.gm ? '<i class="g">운영자</i>' : ''}${who} <span>${esc(m.text)}</span></div>`;
   }
 
@@ -280,12 +282,12 @@ export class Hud {
     for (const b of box.querySelectorAll('[data-ch]')) b.classList.toggle('on', b.dataset.ch === ch);
     const rows = ch === 'all' ? log : log.filter((m) => m.ch === ch);
     const el = this.q('.cb-log'), at = el.scrollTop, stick = toEnd || at + el.clientHeight > el.scrollHeight - 24;
-    el.innerHTML = rows.map((m) => this._chatRow(m)).join('') || `<div class="ct sys">${ch === 'w' ? '귓속말을 보내려면 전체 창에서 이름을 누르세요.' : ch === 'party' ? '파티원끼리 나누는 말이 여기에 보입니다.' : '아직 나눈 말이 없습니다.'}</div>`;
+    el.innerHTML = rows.map((m) => this._chatRow(m)).join('') || `<div class="ct sys">${ch === 'w' ? '귓속말을 보내려면 전체 창에서 이름을 누르세요.' : ch === 'party' ? '파티원끼리 나누는 말이 여기에 보입니다.' : ch === 'guild' ? (state.guild ? '문파 사람들끼리 나누는 말이 여기에 보입니다.' : '문파에 들면 문파 사람들끼리 이야기할 수 있습니다.') : '아직 나눈 말이 없습니다.'}</div>`;
     el.scrollTop = stick ? el.scrollHeight : at;
     const t = this.q('.cb-to');
     t.classList.toggle('hidden', ch !== 'w' || !to);
     t.textContent = to ? `${to} ✕` : '';
-    box.querySelector('input').placeholder = ch === 'w' ? (to ? '귓속말을 적으세요' : '받는 사람을 먼저 고르세요') : ch === 'party' ? '파티원에게 말하기' : ch === 'near' ? '주변 사람에게 말하기' : '모두에게 말하기';
+    box.querySelector('input').placeholder = ch === 'w' ? (to ? '귓속말을 적으세요' : '받는 사람을 먼저 고르세요') : ch === 'party' ? '파티원에게 말하기' : ch === 'guild' ? '문파 사람들에게 말하기' : ch === 'near' ? '주변 사람에게 말하기' : '모두에게 말하기';
   }
 
   // 화면을 끄고 자동사냥을 이어 가는 절전 모드
@@ -308,7 +310,8 @@ export class Hud {
   _bindEvents() {
     events.on('me', () => this.refreshMe());
     events.on('inv', () => { this.refreshPotions(); this.refreshQuests(); });
-    for (const k of ['daily', 'sk', 'deed', 'cnt']) events.on(k, () => this.refreshDots());
+    for (const k of ['daily', 'sk', 'deed', 'cnt', 'friends', 'guild', 'mail']) events.on(k, () => this.refreshDots());
+    events.on('friends', (m) => { if (m.s === 'on' && !m.quiet) { this.feed(`${uiIcon('party')}친구 ${esc(m.n)}님이 들어왔습니다`, 'good'); this.sysLine(`친구 ${m.n}님이 들어왔습니다.`); } });
     events.on('deed', (m) => this.onDeed(m));
     events.on('trial', (m) => this.onTrial(m));
     events.on('event', (m) => this.onEvent(m));
@@ -577,7 +580,10 @@ export class Hud {
     const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && pointsLeft(state.me.lv, state.sk) > 0;
     this.q('.d-deed').classList.toggle('hidden', !deed);
     this.q('.d-sk').classList.toggle('hidden', !sk);
-    this.q('.d-more').classList.toggle('hidden', !deed && !sk);
+    const people = state.friends.reqs.length > 0 || guildWaiting() > 0, mail = state.mail.list.length > 0;
+    this.q('.d-people').classList.toggle('hidden', !people);
+    this.q('.d-mail').classList.toggle('hidden', !mail);
+    this.q('.d-more').classList.toggle('hidden', !deed && !sk && !people && !mail);
   }
 
   // ---------------------------------------------------------- 업적, 돌발 사건

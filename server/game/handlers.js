@@ -14,6 +14,7 @@ import { handleTouch } from './pawns.js';
 import { handleTrialGo, handleTrialPick, handleTrialLeave, handleTrialClaim } from './trial.js';
 import { handleAnswer } from './invite.js';
 import { handleDunGo } from './dungeon.js';
+import { TOGETHER } from './together.js';
 
 const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
@@ -31,6 +32,7 @@ const H = new Map(Object.entries({
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,
   partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
   dailyClaim: handleDailyClaim, attClaim: handleAttClaim,
+  ...TOGETHER,   // 친구·문파·장터·우편
   ping: (world, p, msg) => world.send(p, { t: 'pong', c: typeof msg.c === 'number' ? msg.c : 0, now: world.clock() }),
 }));
 

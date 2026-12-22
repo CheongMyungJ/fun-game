@@ -316,6 +316,7 @@ export class Game {
     };
     this.fx.findHit = (x, z, rad, hostile, skip) => (hostile && this.arts.zones.size && this.arts.blocks(x, z) ? { ward: true } : this.ents.findHit(x, z, rad, hostile, skip));
     events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
+    events.on('guild', () => { if (this.ents.me) this.ents.setGuild(this.ents.me, state.guild?.n); });
     events.on('trial', (m) => this._onTrial(m));
     events.on('eq', () => this.ents.refreshMyLook());
     events.on('dress', () => this.ents.refreshMyLook());
@@ -429,7 +430,7 @@ export class Game {
       const sp = ent.plate?.querySelector('.pl-name span');
       if (sp) sp.textContent = 'Lv.' + m.lv;
     });
-    net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') { if (m.lk !== undefined && !ent.isMe) E.setLook(ent, m.lk); if (m.ti !== undefined) E.setTitle(ent, m.ti); } });
+    net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') { if (m.lk !== undefined && !ent.isMe) E.setLook(ent, m.lk); if (m.ti !== undefined) E.setTitle(ent, m.ti); if (m.gn !== undefined) E.setGuild(ent, m.gn); } });
     net.on('pos', (m) => { if (this.player.ent) { this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
     net.on('castNo', (m) => this.player.castDenied(m.k, m.why));
     net.on('gather', (m) => this.player.onGather(m));

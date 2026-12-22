@@ -20,6 +20,7 @@ import { updateEvents, eventMsg } from './events.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
 import { updateEffects } from './effects.js';
+import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
 import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
 import { r2 } from './util.js';
@@ -73,6 +74,7 @@ export class World {
     this.trialBoard = { wk: '', list: [] };
     this.fieldEvents = new Map();
     this.nextEventAt = this.now + 90000;
+    togetherInit(this);           // 친구·문파·장터·우편
 
     // 몬스터 스폰 자리
     this.slots = [];
@@ -201,7 +203,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, lk: e.look, ti: e.title || undefined };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, lk: e.look, ti: e.title || undefined, gn: e.guild?.name };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
@@ -268,6 +270,7 @@ export class World {
     if (p.blocked.size) sendBlocks(this, p);
     partyJoinWorld(this, p);
     trialJoinWorld(this, p);
+    togetherJoin(this, p);
     return p;
   }
 
@@ -299,6 +302,7 @@ export class World {
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
     trialLeaveWorld(this, p);
     partyLeaveWorld(this, p);
+    togetherLeave(this, p);
     this.players.delete(p.id);
     if (this.byName.get(p.name.toLowerCase()) === p) this.byName.delete(p.name.toLowerCase());
     if (this.byAccount.get(p.accountId) === p) this.byAccount.delete(p.accountId);
@@ -306,8 +310,10 @@ export class World {
     p.ws = null;
   }
 
-  savePlayer(p) {
-    try { this.saves.put(p.charId, p.rev, p.lv, p.xp, JSON.stringify(saveData(p, this.clock()))); } catch (e) { this.fail('저장 준비', e); }
+  // extra: 이 저장과 한 몸으로 끝나야 하는 일(db/saves.js)
+  savePlayer(p, extra = null) {
+    if (p.noSave) return;
+    try { this.saves.put(p.charId, p.rev, p.lv, p.xp, JSON.stringify(saveData(p, this.clock())), extra); } catch (e) { this.fail('저장 준비', e); }
   }
 
   // ------------------------------------------------------------ 틱
@@ -414,6 +420,7 @@ export class World {
     updateMarket(this.market, now);
     if (this.parties.size) updateParties(this, now);
     try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
+    try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;

@@ -3,7 +3,7 @@
 //   events.on('inv', fn) / events.emit('inv', msg)
 // 주요 이벤트: me, inv, eq, q, life, buffs, cd, market, chat, sys, loot, craftOk, enh, duel, gather, fish,
 //             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings,
-//             daily, party, pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll, dress(옷장)
+//             daily, party, friends, guild, mail, mk(장터), pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll, dress(옷장)
 
 import { newDress } from '@shared/looks.js';
 
@@ -55,6 +55,10 @@ export const state = {
   party: null,        // { lead: cid, m: [{ cid, id, n, c, lv, hp, mhp, x, z, on }] }
   bosses: {},         // { [우두머리 id]: { up, at } }
   blocks: [],         // 차단한 사람 이름
+  friends: { list: [], reqs: [], sent: [] },      // 친구, 받은 신청, 보낸 신청 (protocol.js 의 friends)
+  guild: null,        // 내 문파 { id, n, note, lv, xp, wk, me, m, asks }
+  joins: { inv: [], ask: [] },                    // 문파가 없을 때: 받은 초대, 내가 한 신청
+  mail: { list: [], more: 0 },                    // 우편함
   sk: { r: {}, t: {}, p: {} },                    // 기술 단련·비결·수련 (shared/growth.js)
   deeds: { cnt: {}, got: [], title: '' },         // 업적: 쌓인 값, 보상을 받은 것, 단 칭호
   trial: { best: 0, wk: '', wf: 0, last: 0 },     // 산군의 시련 기록

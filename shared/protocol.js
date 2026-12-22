@@ -52,12 +52,27 @@
 //  trialAns  { ok }   trialPick { id }         파티장의 물음에 답하기 / 가호 고르기
 //  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
 //  qAccept   { id }      qTurnIn { id }      qAbandon { id }
-//  chat      { text, ch?, to? }                채팅. ch: 'all'(기본)|'near'|'party'|'w'(귓속말, to: 받는 사람 이름). 최대 80자
+//  chat      { text, ch?, to? }                채팅. ch: 'all'(기본)|'near'|'party'|'guild'(문파)|'w'(귓속말, to: 받는 사람 이름). 최대 80자
 //  block     { id | n }   unblock { n }        차단/해제(계정 단위). 결과는 blocks
 //  report    { id | n, kind, memo? }           신고. kind: REPORT_KINDS 의 id
 //  partyReq  { id | n }                        파티 초대(파티가 없으면 새로 만든다)
 //  partyAns  { id, ok }                        id(초대한 사람)의 초대에 응답
 //  partyLeave {}   partyKick { cid }   partyLead { cid }      cid: 캐릭터 id
+//  friends   {}                                친구 목록 다시 받기(접속 여부와 있는 곳을 새로 보려고)
+//  friendReq { id | n }                        친구 신청. 접속해 있지 않은 사람에게도 이름으로 할 수 있고, 답할 때까지 남는다
+//  friendAns { cid, ok }   friendDel { cid }   받은 신청에 답하기 / 친구 지우기·보낸 신청 거두기
+//  guild     {}   guildFind { q? }             내 문파 다시 받기 / 문파 찾기(q: 이름의 일부)
+//  guildMake { n }                             문파 세우기(GUILD.minLv 부터, GUILD.cost 냥)
+//  guildInv  { id | n }   guildAns { id, ok }  초대하기(장로부터) / 문파 id 의 초대에 답하기. ok 가 0 이면 초대 거절이나 내 신청 거두기
+//  guildAsk  { id }   guildJudge { cid, ok }   문파 id 에 들어가고 싶다고 청하기 / 그 청에 답하기(장로부터)
+//  guildLeave {}   guildKick { cid }           떠나기 / 나보다 등급이 낮은 사람 내보내기(장로부터)
+//  guildGrade { cid, g }                       문주만. g: 0 문하 | 1 장로 | 2 문주 자리 넘기기(나는 장로가 된다)
+//  guildNote { text }   guildEnd {}            알림글 바꾸기(장로부터) / 해산(문주 혼자 남았을 때)
+//  mailTake  { id? }                           우편 받기. id 가 없으면 모두. 가방에 들어가지 않는 것은 남는다
+//  mkList    { cat?, q?, sort?, page? }        장터 보기. cat: BAZAAR_CATS, q: 물건 이름의 일부, sort: BAZAAR_SORTS   mkMine {}   내가 올린 것
+//  mkLow     { item, r? }                      같은 물건(장비는 같은 등급)의 가장 싼 값 묻기
+//  mkSell    { slot, item, n, price }          가방 칸의 물건 올리기. item: 그 칸의 물건 id(가방이 그사이 바뀌었으면 하지 않는다), price: 한 개 값
+//  mkBuy     { id, n, price }                  사기(마을 안에서만). price: 화면에서 본 한 개 값          mkCancel { id }   거두기
 //  dailyClaim { i: 0|1|2|'bonus' }             일일 의뢰 보상 받기    attClaim {}   출석 보상 받기
 //  duelReq   { id }                            대상 플레이어에게 결투 신청
 //  duelAns   { id, ok }                        id(신청자)의 결투 신청에 응답
@@ -96,7 +111,7 @@
 //  inv       { inv: [Slot|null x INV_SIZE] }   인벤토리 전체
 //  eq        { eq: { weapon, head, body, feet, acc } }
 //  dress     { dress }                         내 옷장(CharState.dress 와 같은 모양)
-//  look      { id, lk?, ti? }                  다른 플레이어의 겉모습(looks.js 의 lookString)·칭호(업적 id) 변경
+//  look      { id, lk?, ti?, gn? }             다른 플레이어의 겉모습(looks.js 의 lookString)·칭호(업적 id)·문파 이름('' 없음) 변경
 //  loot      { items: [{ id, n, r?, u? }], gold, xp, chest? }   획득 알림. u: 전설 고유 능력, chest: 궤짝에서 나옴
 //  q         { q: { active: { [questId]: [목표별 진행 수] }, done: [questId] } }
 //  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp} } }
@@ -130,6 +145,18 @@
 //  blocks    { list: [이름] }                  내 차단 목록
 //  party     { s:'req', id, n, lv, c } | { s:'none' } | { s:'set', lead(cid), m:[{ cid, id, n, c, lv, hp, mhp, x, z, on }] }
 //  pst       { m: [[cid, hp, mhp, lv, x, z, id], ...] }          접속 중인 파티원 상태(1초마다, 바뀌었을 때)
+//  friends   { s:'set', list:[Friend], reqs:[Who], sent:[Who] }         친구, 받은 신청, 보낸 신청
+//            { s:'on', ...Friend, quiet? } | { s:'off', cid }           친구가 들어옴(quiet: 잠깐 끊겼다 돌아옴) / 나감
+//            { s:'req', ...Who }                                        방금 온 친구 신청
+//              Who: { cid, n, c, lv }     Friend: { ...Who, on: 1, at: 있는 곳 } | { ...Who, on: 0, seen: 마지막 접속 }
+//  guild     { s:'set', g: { id, n, note, lv, xp, wk, me: 내 등급, m:[{ ...Who, g: 등급, on, seen, by: 이번 주에 보탠 몫(%) }], asks:[Who](장로부터) } }
+//            { s:'none', inv:[{ id, n, lv }], ask:[{ id, n, lv }] }     문파가 없음. 받은 초대와 내가 한 신청
+//            { s:'wk', lv, xp, wk }                                     주간 의뢰 진척. wk: { k: 주, s: 문파원 수, p:[진행 3], c:[끝냄 3] } (shared/guild.js 의 guildQuests(k, s))
+//            { s:'on', cid, on, lv, seen? } | { s:'inv', id, gn, n, lv } | { s:'found', q, list:[{ id, name, note, level, n }] }
+//  mail      { list:[{ id, kind:'sold'|'buy'|'back'|…, title, gold, items:[Slot], at }], more? }      우편함
+//  mk        장터(무역 시세 market 과 다르다). Sale: { id, it: Slot, price: 한 개 값, until, by?: 판 사람, my? }
+//            { s:'list', cat, q, sort, page, more, list:[Sale] } | { s:'mine', list:[Sale] } | { s:'low', item, r, price: 0 이면 없음 }
+//            { s:'bought', id, n } | { s:'miss', id, left }             샀음 / 못 샀음(left: 남은 수, 0 이면 없어짐). 까닭은 sys 로
 //  daily     { daily, att }                    일일 의뢰·출석 갱신(CharState 의 같은 이름 칸과 같은 모양)
 //  sys       { text, kind? }                   시스템 알림. kind: 'info'|'good'|'warn'
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
@@ -138,7 +165,7 @@
 //  pong      { c, now }
 //
 // ---------------- 자료형 ----------------
-//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id) }
+//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id), gn?: 문파 이름 }
 //  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계 }
 //  Entity(채집지):   { id, k:'n', m: 채집지 종류, x, z, up: 1|0 }
 //  Event: { id, k:'raid'|'gold'|'seal', x, z, lv, until, v: 진행 0~100 }

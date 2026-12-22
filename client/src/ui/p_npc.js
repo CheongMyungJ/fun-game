@@ -84,6 +84,7 @@ export function npcPanel(ctx, npcId) {
     if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
     if (has('trade')) t.push(['trade', '무역']);
     if (canSell) t.push(['sell', fishBonus ? '물고기 매입' : '판매']);
+    if (npc.shop === 'general') t.push(['bazaar', '장터', state.mail.list.length || null]);   // 보부상들은 장터도 연다
     return t;
   };
 
@@ -104,7 +105,7 @@ export function npcPanel(ctx, npcId) {
     return h('div', { class: 'cos-row' }, h('div', { class: 'mirror' }, view.el), detail);
   };
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { tab = k; qty = 1; if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); tab = k; qty = 1; if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
 
   // ---------------------------------------------------------- 임무
