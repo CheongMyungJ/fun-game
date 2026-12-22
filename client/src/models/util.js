@@ -654,7 +654,7 @@ export class Builder {
   }
 
   // 스윕 표면 위에 얹는 띠(깃, 고름, 허리띠 무늬 등). path: [[a, f, 폭?], ...]  (a 라디안, f 고리 번호)
-  // o: { lift=0.004, sub=4, skin:(pos, f, a) => 가중치 }
+  // o: { lift=0.004, sub=4, skin:(pos, f, a) => 가중치, span: 띠 너비 가운데 칠할 구간(-1~1). 같은 길에 겹쳐 놓을 때 쓴다 }
   band(surf, path, width, color, o = {}) {
     const lift = o.lift ?? 0.004, sub = o.sub ?? 4;
     // 가장자리 선: 살짝 넓은 짙은 띠를 밑에 깐다(껍질 외곽선은 얇은 띠에서 들쭉날쭉하다)
@@ -679,7 +679,7 @@ export class Builder {
       tan.subVectors(P[Math.min(m - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();
       side.crossVectors(N[i], tan).normalize();
       const hw = pts[i][2] / 2;
-      for (const sgn of [-1, 1]) {
+      for (const sgn of o.span || [-1, 1]) {
         v.copy(P[i]).addScaledVector(N[i], lift).addScaledVector(side, sgn * hw);
         if (surf.off) v.add(surf.off);
         pos.push(v.x, v.y, v.z); nor.push(N[i].x, N[i].y, N[i].z); col.push(rgb[0], rgb[1], rgb[2]);

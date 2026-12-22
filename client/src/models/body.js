@@ -227,7 +227,7 @@ export function buildBody(spec) {
     // 모난 곳을 둥글린다
     const ease = (q) => { for (let k = 0; k < 3; k++) q = q.map((p, i) => (i && i < q.length - 1 ? [(q[i - 1][0] + p[0] * 2 + q[i + 1][0]) / 4, (q[i - 1][1] + p[1] * 2 + q[i + 1][1]) / 4] : p)); return q; };
     // 목선: 살짝 안으로 휘며 여밈까지 내려온다
-    const side = (sx, x1, y1, n, dx = 0) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = Math.pow(t, 1.12); return on(sx * (lerp(x0, x1, k) + dx), lerp(yTop, y1, t)); });
+    const side = (sx, x1, y1, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = Math.pow(t, 1.12); return on(sx * lerp(x0, x1, k), lerp(yTop, y1, t)); });
     // 깃 사이로 보이는 목 아래 살결
     const nk = 7, neck = (sx) => [on(sx * 0.0485, yN + 0.004), ...side(sx, 0, yX, nk)], L0 = neck(1), R0 = neck(-1);
     B.gore(torso, L0, R0, short ? s.trim : (t) => mix(neckD, skin, clamp(0.35 + t * 1.2, 0, 1)), { lift: 0.0028, nu: 12 });
@@ -235,10 +235,10 @@ export function buildBody(spec) {
     if (!short) { const xe = fem ? 0.05 : 0.056; for (let i = 1; i <= 9; i++) { const t = i / 9; over.push(on(-xe * Math.pow(t, 0.8), lerp(yX, yW + 0.035, t))); } }
     B.band(torso, under, wd, shade(s.trim, -0.045), { lift: 0.0078, sub: 2, line: false, stand: 0.3, edge: dark(s.trim) });
     B.band(torso, over, wd, s.trim, { lift: 0.0115, sub: 2, line: false, stand: 0.3, edge: dark(s.trim) });
-    // 동정: 목에 닿는 깃 위의 흰 띠
+    // 동정: 깃의 안쪽 가장자리를 두른 흰 띠. 깃과 같은 길을 따라가므로 서로 엇갈리지 않는다
     if (dj && !short) {
-      B.band(torso, ease([...back(-1, 6), ...side(-1, -0.002, yX + 0.014, 7, -0.009)]), 0.0125, dj, { lift: 0.0115, sub: 2, line: false, stand: 0.3 });
-      B.band(torso, ease([...back(1, 6), ...side(1, -0.004, yX + 0.004, 7, -0.009)]), 0.0125, dj, { lift: 0.0155, sub: 2, line: false, stand: 0.3 });
+      B.band(torso, under, wd, dj, { lift: 0.0094, sub: 2, line: false, stand: 0.3, span: [0.36, 1] });
+      B.band(torso, over.slice(0, 15), wd, dj, { lift: 0.0133, sub: 2, line: false, stand: 0.3, span: [-1, -0.36] });
     }
   }
   // 고름(여성 저고리의 긴 리본)
