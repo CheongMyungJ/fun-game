@@ -17,10 +17,12 @@ export function takeResume() {
 
 async function latest() {
   if (VERSION === 'dev') return null;
+  // 답이 늦으면 기다리지 않고 지금 판으로 간다
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 3000);
   try {
-    const r = await fetch('version.json', { cache: 'no-store' });
+    const r = await fetch('version.json', { cache: 'no-store', signal: ac.signal });
     return r.ok ? (await r.json()).version || null : null;
-  } catch { return null; }
+  } catch { return null; } finally { clearTimeout(timer); }
 }
 // 새 판이 있으면 새로 읽는다(true). 같은 판을 두고 되풀이하지 않게 한 번만 시도한다
 export async function updateIfNew(charId = null) {

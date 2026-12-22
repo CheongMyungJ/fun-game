@@ -6,7 +6,7 @@ import { ITEMS, SHOPS, RECIPES, RECIPE_BY_ID, hasTag, RARITY } from '@shared/ite
 import { QUESTS } from '@shared/quests.js';
 import { NPC_BY_ID, TOWN_BY_ID } from '@shared/world.js';
 import { LIFE_NAMES } from '@shared/constants.js';
-import { equipStats, enhanceInfo, sellValue, MAX_ENHANCE } from '@shared/formulas.js';
+import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_ENHANCE } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
@@ -326,8 +326,11 @@ export function npcPanel(ctx, npcId) {
       qty = Math.max(1, Math.min(qty, max));
       const total = h('b', null), gain = h('small', null);
       const sync = () => {
-        total.replaceChildren(coin((g?.sell || 0) * qty));
-        const p = ((g?.sell || 0) - def.base) * qty;
+        // 서버와 같은 셈: 하나 팔 때마다 값이 내려간다
+        let sum = 0;
+        if (g) for (let i = 0; i < qty; i++) sum += tradeSellPrice(g.id, npc.town, demandFactor((g.sold || 0) + (def.origin === npc.town ? 0 : i)), state.life?.trade?.lv || 1);
+        total.replaceChildren(coin(sum));
+        const p = sum - def.base * qty;
         gain.textContent = `산 값 대비 ${p >= 0 ? '+' : ''}${fmt(p)}`; gain.className = p >= 0 ? 'good' : 'bad';
       };
       sync();

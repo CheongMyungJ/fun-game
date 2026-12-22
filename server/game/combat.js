@@ -108,6 +108,8 @@ export function handleDodge(world, p, msg) {
 }
 
 // ---------------------------------------------------------------- 시전
+const EARLY_CAST = 160;   // ms
+
 export function handleCast(world, p, msg) {
   const now = world.now;
   const k = msg.k;
@@ -117,7 +119,13 @@ export function handleCast(world, p, msg) {
   const a = getAction(p.classId, k);
   if (!a) return no('none');
   if (!a.basic && p.lv < a.lv) return no('lv');
-  if (now < p.actReadyAt) return no('busy');
+  if (now < p.actReadyAt) {
+    // 통신이 들쭉날쭉해 조금 이르게 온 것은 거절하지 않고, 준비되는 때에 그 자리에서 낸다(한 번에 하나)
+    if (p.actReadyAt - now > EARLY_CAST || p.castWait) return no('busy');
+    p.castWait = true;
+    world.schedule(p.actReadyAt, () => { p.castWait = false; if (!p.gone) handleCast(world, p, { ...msg, x: undefined, z: undefined }); });
+    return;
+  }
   if (a.cd && (p.cds[k] || 0) > now + 120) { world.send(p, { t: 'cd', k, until: p.cds[k] }); return no('cd'); }
   if (a.mp && p.mp < a.mp) return no('mp');
 

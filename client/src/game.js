@@ -14,7 +14,7 @@ import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
 import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge } from './combatfx.js';
-import { initPanels, openPanel, closePanels, isPanelOpen } from './ui/panels.js';
+import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
 import { Navigator } from './nav.js';
@@ -156,7 +156,9 @@ export class Game {
         this.mode = 'title';
         if (!this.ctxLost) hideOverlay();
         net.close();
-        closePanels();
+        resetPanels();
+        if (this.saving) this.hud.setSaving(false);
+        if (this.player.ent) this.player.halt();     // 낚시·채집 알림도 함께 거둔다
         this.nav.stop();
         this.hud.show(false);
         this.ents.platesEl.classList.add('hidden');
@@ -389,7 +391,7 @@ export class Game {
     });
     net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') ent.model.setWeaponTier?.(m.w); });
     net.on('pos', (m) => { if (this.player.ent) { this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
-    net.on('castNo', (m) => this.player.castDenied(m.k));
+    net.on('castNo', (m) => this.player.castDenied(m.k, m.why));
     net.on('gather', (m) => this.player.onGather(m));
     net.on('node', (m) => { const ent = E.get(m.id); if (ent && ent.node) { ent.up = !!m.up; ent.node.setUp(ent.up); } });
     net.on('fish', (m) => this.player.onFish(m));

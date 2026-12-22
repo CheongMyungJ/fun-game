@@ -37,12 +37,34 @@ export function initPanels({ game: g }) {
   if (root) return;
   root = h('div', { id: 'panels', class: 'hidden' });
   document.body.appendChild(root);
-  for (const ev of REFRESH_EVENTS) events.on(ev, () => scheduleRefresh());
+  for (const ev of REFRESH_EVENTS) events.on(ev, (msg) => { if (ev !== 'me' || cur?.name === 'character' || beyondVitals(msg)) softRefresh(); });
+  trackTouch();
   for (const ev of PASS_EVENTS) events.on(ev, (msg) => { if (cur?.panel.onEvent) { cur.panel.onEvent(ev, msg); scheduleRefresh(); } });
   events.on('sys', (msg) => { if (cur && msg?.text) notice(msg.text, msg.kind); });
   events.on('duel', onDuel);
   events.on('party', onParty);
-  events.on('disconnect', () => { closePanels(); hideAsk(); });
+  events.on('disconnect', resetPanels);
+}
+
+// 체력·내공·기력만 바뀐 알림인가. 초당 두 번씩 오므로 이것 때문에 창을 다시 그리지 않는다
+const VITALS = new Set(['t', 'hp', 'mp', 'sta']);
+const beyondVitals = (msg) => Object.keys(msg || {}).some((k) => !VITALS.has(k));
+
+// 창을 여는 것은 '누를 때'이고 브라우저의 클릭은 '뗄 때' 온다. 창이 열린 뒤 온 그 클릭이 손가락 밑의 단추를 누르지 않게,
+// 창 안에서 누르기 시작한 클릭만 받는다. 손이 닿아 있거나 목록이 미끄러지는 동안에는 다시 그리지 않는다(밀던 목록이 멈춘다)
+let downIn = false, heldAt = 0, scrolledAt = 0;
+function trackTouch() {
+  document.addEventListener('pointerdown', (e) => { downIn = root.contains(e.target); if (downIn && e.pointerType !== 'touch') heldAt = performance.now(); }, true);
+  root.addEventListener('click', (e) => { if (e.detail && !downIn) { e.stopPropagation(); e.preventDefault(); } }, true);
+  root.addEventListener('touchstart', () => { heldAt = performance.now(); }, { capture: true, passive: true });
+  root.addEventListener('scroll', () => { scrolledAt = performance.now(); }, { capture: true, passive: true });
+  const release = (e) => { if (e.touches?.length) return; setTimeout(() => { heldAt = 0; }, 60); };   // 클릭까지 끝난 뒤에
+  for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, release, { capture: true, passive: true });
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') release(e); }, true);
+}
+function touching() {
+  const now = performance.now(), el = document.activeElement;
+  return (heldAt && now - heldAt < 15000) || now - scrolledAt < 180 || (el?.matches('input, textarea') && cur?.bodyEl.contains(el));
 }
 
 export function isPanelOpen() { return !!cur; }
@@ -58,6 +80,13 @@ export function closePanels() {
     root.classList.remove('open');
   }
   events.emit('panel', { open: false });
+}
+
+// 게임에서 나가거나 연결이 끊겼을 때: 창, 신청 알림, 입력 창을 모두 치운다(한 번만 보여 주는 복구 코드는 남긴다)
+export function resetPanels() {
+  closePanels();
+  hideAsk();
+  for (const el of document.querySelectorAll('body > .dlg-wrap:not(.top)')) el.remove();
 }
 
 export function openPanel(name, arg) {
@@ -87,9 +116,7 @@ export function openPanel(name, arg) {
         h('button', { class: 'pn-close', 'aria-label': '닫기', html: uiIcon('close'), onclick: closePanels })),
       bodyEl, noticeEl),
     h('i', { class: 'pn-corner tl' }), h('i', { class: 'pn-corner tr' }), h('i', { class: 'pn-corner bl' }), h('i', { class: 'pn-corner br' }));
-  // 창을 연 그 손짓이 곧바로 바깥 누르기로 이어지지 않게 한다
-  const openedAt = performance.now();
-  const backdrop = h('div', { class: 'pn-backdrop', onclick: () => { if (performance.now() - openedAt > 350) closePanels(); } });
+  const backdrop = h('div', { class: 'pn-backdrop', onclick: closePanels });
   root.prepend(backdrop, sheet);
   root.classList.remove('hidden');
   root.classList.add('open');
@@ -103,6 +130,17 @@ function scheduleRefresh() {
   if (!cur || queued) return;
   queued = true;
   requestAnimationFrame(() => { queued = false; draw(); });
+}
+// 서버 소식 때문에 다시 그리기. 만지거나 글을 쓰는 중이면 끝날 때까지 미룬다
+let softTimer = null;
+function softRefresh() {
+  if (!cur || softTimer) return;
+  if (!touching()) return scheduleRefresh();
+  softTimer = setInterval(() => {
+    if (cur && touching()) return;
+    clearInterval(softTimer); softTimer = null;
+    scheduleRefresh();
+  }, 120);
 }
 
 function draw() {
@@ -162,7 +200,7 @@ function onDuel(msg) {
   if (!msg || !root) return;
   if (msg.s !== 'req') { if ((msg.s === 'start' || msg.s === 'end') && ask?.kind === 'duel') hideAsk(); return; }
   showAsk({
-    kind: 'duel', seal: '決', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 끝나면 체력이 회복됩니다.', sec: 15,
+    kind: 'duel', seal: '決', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 결투로 잃은 체력은 끝나면 돌아옵니다.', sec: 15,
     answer: (ok) => net.send({ t: 'duelAns', id: msg.id, ok }),
   });
 }

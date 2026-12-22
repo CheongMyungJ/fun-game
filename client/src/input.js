@@ -93,7 +93,7 @@ export class Input {
       const a = KEYMAP[e.code];
       if (a && this.onKey) this.onKey(a, false);
     });
-    window.addEventListener('blur', () => { this.keys.clear(); this.moveX = 0; this.moveY = 0; });
+    window.addEventListener('blur', () => { this.keys.clear(); this.moveX = 0; this.moveY = 0; this.onKey?.('attack', false); });
   }
 
   // 조이스틱 + 키보드 합친 이동 입력. out = [x, y] (y+ 전진)

@@ -87,7 +87,7 @@
 //  gather    { s:'start', id, dur } | { s:'done', id } | { s:'cancel', why? }
 //  node      { id, up }                        채집지 고갈(0)/재생(1)
 //  fish      { s:'cast', spot } | { s:'bite', win } | { s:'catch', item } | { s:'fail', why }
-//  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null) }] }
+//  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null), sold(최근 이 마을에 팔린 수: 하나 팔 때마다 값이 조금씩 내려간다) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
 //  enh       { ok, e, where, slot }            강화 결과 (ok: 성공 여부, e: 결과 강화 수치)
 //  chat      { id, n, text, ch, to?, gm? }     채팅. gm: 운영자

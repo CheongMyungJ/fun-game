@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 import { check, step, api, Bot, sleep, serverErrors, runSuite, join, startServer, stopServer } from './harness.js';
 import { STRUCTURE_LIST, STRUCTURES, SPAWNS, NPCS } from '../shared/world.js';
+import { getAction } from '../shared/classes.js';
 import { dailyQuests } from '../shared/daily.js';
 import { PARTY } from '../shared/constants.js';
 
@@ -294,7 +295,21 @@ async function movement() {
 async function hoard() {
   const p = await join('hoard_1', '모으미');
   await p.tp(-60, 150);
-  for (let i = 0; i < 40; i++) { p.send({ t: 'cast', k: 'b2', r: 0 }); p.send({ t: 'dodge', r: 0 }); await sleep(150); }
+  for (let i = 0; i < 30; i++) { p.send({ t: 'cast', k: 'b2', r: 0 }); p.send({ t: 'dodge', r: 0 }); await sleep(150); }
+  // 통신이 들쭉날쭉해 조금 이르게 온 기술은 거절하지 않고 이어서 낸다. 너무 이르면 거절한다
+  p.cmd('/lv 12'); p.cmd('/heal');
+  await sleep(1200);
+  const b0 = getAction('swordsman', 'b0'), ready = (b0.cancel ?? b0.dur * 0.75) * 850;
+  let c0 = p.mark();
+  p.send({ t: 'cast', k: 'b0', r: 0 });
+  await sleep(ready - 90);
+  p.send({ t: 'cast', k: 'sw_dash', r: 0 });
+  check('시전: 조금 이르면 이어서 나감', await p.waitFor((g) => (g.t === 'cd' || g.t === 'castNo') && g.k === 'sw_dash', c0, 1500).then((g) => g.t === 'cd', () => false));
+  await sleep(1200);
+  c0 = p.mark();
+  p.send({ t: 'cast', k: 'b0', r: 0 }); p.send({ t: 'cast', k: 'b1', r: 0 });
+  check('시전: 너무 이르면 거절', await p.waitFor((g) => g.t === 'castNo' && g.k === 'b1', c0, 1000).then((g) => g.why === 'busy', () => false));
+  for (let i = 0; i < 14; i++) { p.send({ t: 'cast', k: 'b2', r: 0 }); p.send({ t: 'dodge', r: 0 }); await sleep(150); }
   const m = p.mark();
   p.send({ t: 'mv', x: -60, z: 150 - 30, r: 0, m: 1 });
   check('이동: 예산을 모아 순간이동할 수 없음', await p.waitFor((g) => g.t === 'pos', m, 1000).then(() => true, () => false));

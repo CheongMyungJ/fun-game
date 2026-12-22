@@ -4,6 +4,7 @@ import { RUN_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA
 import { WORLD, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { angleDiff, clamp } from '@shared/noise.js';
+import { ST_STUN } from '@shared/protocol.js';
 import { state, events, serverNow } from './state.js';
 import { net } from './net.js';
 import { heightAt, groundAt } from './engine/terrain.js';
@@ -31,7 +32,7 @@ export class PlayerController {
     this.dodge = null;         // { t, r }
     this.comboStep = 0; this.comboExpire = 0;
     this.attackHeld = false;
-    this.target = null;
+    this.target = null; this.spent = null;
     this.moveYaw = 0; this.inputMoving = false;
     this.gather = null;        // { id, t, dur }
     this.fishing = null;       // { state:'wait'|'bite', until }
@@ -61,6 +62,7 @@ export class PlayerController {
     if (me.dead) { ent.model.setMove(0); return; }
 
     const mv = this.game.input.getMove(mv2);
+    if (this.stunned()) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -68,7 +70,8 @@ export class PlayerController {
 
     let cmd = null;
     const nav = this.game.nav;
-    if (nav.active) {
+    if (this.stunned()) cmd = null;
+    else if (nav.active) {
       if (manual || this.attackHeld) nav.stop();
       else cmd = nav.think(dt);
     } else if (state.auto) {
@@ -180,12 +183,12 @@ export class PlayerController {
 
   // 서버의 강제 위치 보정
   forcePos(x, z, r) {
-    const ent = this.ent;
+    const ent = this.ent, far = Math.hypot(x - ent.x, z - ent.z) > 8;
     ent.x = ent.tx = x; ent.z = ent.tz = z;
     if (r !== undefined) ent.r = ent.tr = r;
     this.action = null; this.dodge = null; this.buffer = null;
     this.lastSent = { x, z, r: ent.r, m: 0 };
-    this.game.cam.initialized = false;
+    if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
   }
 
   // ---------------------------------------------------------- 전투 입력
@@ -198,7 +201,7 @@ export class PlayerController {
   busy() { return this.action && this.action.t < this.cancelAt(this.action); }
 
   tryBasic() {
-    if (state.me.dead) return false;
+    if (state.me.dead || this.stunned()) return false;
     if (this.dodge || this.busy()) { this.buffer = { type: 'basic' }; return false; }
     if (this.t > this.comboExpire) this.comboStep = 0;
     const step = this.comboStep, n = this.cls.basic.length;
@@ -212,7 +215,7 @@ export class PlayerController {
 
   trySkill(k) {
     const me = state.me, def = SKILLS[k];
-    if (!def || me.dead) return false;
+    if (!def || me.dead || this.stunned()) return false;
     if (me.lv < def.lv) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
     if (this.cdLeft(k) > 0) return false;
     if (me.mp < def.mp) { events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }
@@ -261,6 +264,7 @@ export class PlayerController {
     this.action = { def, k, t: 0, r, lunge };
     ent.r = r;
     if (!def.basic) {
+      this.spent = { k, cd: state.cds[k] || 0, mp: def.mp };   // 서버가 거절하면 되돌린다
       state.cds[k] = serverNow() + def.cd * 1000;
       me.mp = Math.max(0, me.mp - def.mp);
       events.emit('cd', { k });
@@ -271,13 +275,22 @@ export class PlayerController {
   }
 
   // 서버가 시전을 거부했을 때
-  castDenied(k) {
+  castDenied(k, why) {
     if (this.action && this.action.k === k) { this.action = null; this.ent.model.stop(); }
+    const s = this.spent, me = state.me;
+    if (s?.k !== k) return;
+    this.spent = null;
+    if (why !== 'cd') state.cds[k] = s.cd;     // 'cd' 는 서버가 남은 시간을 따로 알려 준다
+    if (why !== 'mp') me.mp = Math.min(me.mmp, me.mp + s.mp);
+    events.emit('cd', { k });
+    events.emit('me', {});
   }
+
+  stunned() { return !!(this.ent.st & ST_STUN); }
 
   tryDodge() {
     const me = state.me, ent = this.ent;
-    if (me.dead || this.dodge) return false;
+    if (me.dead || this.dodge || this.stunned()) return false;
     if (me.sta < DODGE.cost) { events.emit('nosta', {}); return false; }
     this.cancelChannel();
     this.action = null; this.buffer = null;

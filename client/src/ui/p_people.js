@@ -74,8 +74,9 @@ export function playerPanel(ctx, target) {
   const who = target.id ? { id: target.id } : { n: target.name };
   const cls = CLASSES[target.classId];
   let reporting = false;
+  const memo = h('input', { type: 'text', class: 'txt', maxlength: 100, placeholder: '무슨 일이 있었나요? (선택)' });   // 다시 그려도 쓰던 글이 남게 한 번만 만든다
   return {
-    title: reporting ? '신고' : '만난 사람', seal: '客', small: true,
+    title: '만난 사람', seal: '客', small: true,
     render() {
       const blocked = state.blocks.includes(target.name);
       const inParty = state.party?.m.some((x) => x.n === target.name);
@@ -83,9 +84,8 @@ export function playerPanel(ctx, target) {
       const head = h('div', { class: 'ch-id' }, badge(target.classId),
         h('div', { class: 'ch-idtext' }, h('b', null, target.name), cls ? h('small', null, `Lv.${target.lv} ${cls.name}`) : null));
       if (reporting) {
-        const memo = h('input', { type: 'text', class: 'txt', maxlength: 100, placeholder: '무슨 일이 있었나요? (선택)' });
         return h('div', { class: 'ply' }, head,
-          h('p', { class: 'muted' }, '신고하면 이 사람이 최근에 한 말이 함께 전달됩니다. 까닭을 골라 주세요.'), memo,
+          h('p', { class: 'muted' }, h('b', null, '신고 '), '신고하면 이 사람이 최근에 한 말이 함께 전달됩니다. 까닭을 골라 주세요.'), memo,
           h('div', { class: 'ply-grid' }, REPORT_KINDS.map((k) => h('button', { class: 'btn small', onclick: () => { net.send({ t: 'report', ...who, kind: k.id, memo: memo.value.trim() }); ctx.close(); } }, k.name))),
           h('button', { class: 'btn small', onclick: () => { reporting = false; ctx.refresh(); } }, '뒤로'));
       }
@@ -96,7 +96,7 @@ export function playerPanel(ctx, target) {
           target.id ? h('button', { class: 'btn small', disabled: blocked || !!state.duel, onclick: () => { net.send({ t: 'duelReq', id: target.id }); ctx.close(); } }, '결투 신청') : null,
           h('button', { class: 'btn small', onclick: () => { net.send(blocked ? { t: 'unblock', n: target.name } : { t: 'block', ...who }); ctx.close(); } }, blocked ? '차단 풀기' : '차단'),
           h('button', { class: 'btn small', onclick: () => { reporting = true; ctx.refresh(); } }, '신고')),
-        target.id ? h('p', { class: 'muted small' }, `결투는 서로 동의해야 시작됩니다. 결투 중에는 죽지 않고, 체력이 1이 되면 승부가 납니다. ${DUEL.leash}m 넘게 멀어지면 끝납니다.`) : null);
+        target.id ? h('p', { class: 'muted small' }, `결투는 서로 동의해야 시작됩니다. 결투 중에는 죽지 않고, 체력이 1이 되면 승부가 나며, 결투로 잃은 체력은 돌아옵니다. ${DUEL.leash}m 넘게 멀어지면 끝납니다.`) : null);
     },
   };
 }

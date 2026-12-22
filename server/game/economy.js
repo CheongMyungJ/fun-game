@@ -86,7 +86,7 @@ function marketMsg(world, p, town) {
     t: 'market', town,
     goods: TRADE_GOODS.map((id) => {
       const here = ITEMS[id].origin === town;
-      return { id, buy: here ? tradeBuyPrice(id) : null, sell: tradeSellPrice(id, town, demandFactor(m.sold[town][id]), lv), stock: here ? m.stock[id] : null };
+      return { id, buy: here ? tradeBuyPrice(id) : null, sell: tradeSellPrice(id, town, demandFactor(m.sold[town][id]), lv), stock: here ? m.stock[id] : null, sold: here ? 0 : m.sold[town][id] };
     }),
   };
 }

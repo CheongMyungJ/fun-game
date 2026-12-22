@@ -99,6 +99,12 @@ const HTML = `
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
+// 결투가 끝난 까닭: [이겼을 때, 졌을 때, 비겼을 때]
+const DUEL_WHY = {
+  ko: ['상대를 쓰러뜨렸습니다', '상대에게 쓰러졌습니다'], quit: ['상대가 물러났습니다', '결투에서 물러났습니다'], leave: ['상대가 떠났습니다', ''],
+  death: ['상대가 쓰러졌습니다', '쓰러졌습니다'], timeout: ['시간이 다 되어 남은 체력으로 이겼습니다', '시간이 다 되어 남은 체력으로 졌습니다', '시간이 다 되었습니다'], far: ['', '', '서로 너무 멀어졌습니다'],
+};
+
 export class Hud {
   constructor(game) {
     this.game = game;
@@ -213,7 +219,7 @@ export class Hud {
     press(this.q('.chat-btn'), () => this.openChat());
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     box.querySelector('.chat-close').addEventListener('click', this.closeChat);
-    for (const b of box.querySelectorAll('[data-ch]')) b.addEventListener('click', () => { this.chat.ch = b.dataset.ch; this._drawChat(); });
+    for (const b of box.querySelectorAll('[data-ch]')) b.addEventListener('click', () => { this.chat.ch = b.dataset.ch; this._drawChat(true); });
     this.q('.cb-to').addEventListener('click', () => { this.chat.to = ''; this._drawChat(); });
     log.addEventListener('click', (e) => {
       const n = e.target.closest('[data-n]')?.dataset.n;
@@ -242,14 +248,15 @@ export class Hud {
     return `<div class="ct ch-${m.ch || 'all'}${m.gm ? ' gm' : ''}${small ? ' small' : ''}">${tag}${m.gm ? '<i class="g">운영자</i>' : ''}${who} <span>${esc(m.text)}</span></div>`;
   }
 
-  _drawChat() {
+  // toEnd: 맨 아래로. 아니면 위쪽을 읽고 있을 때는 그 자리를 지킨다
+  _drawChat(toEnd = false) {
     const { ch, to, log } = this.chat, box = this.q('.chat-box');
     if (box.classList.contains('hidden')) return;
     for (const b of box.querySelectorAll('[data-ch]')) b.classList.toggle('on', b.dataset.ch === ch);
     const rows = ch === 'all' ? log : log.filter((m) => m.ch === ch);
-    const el = this.q('.cb-log');
+    const el = this.q('.cb-log'), at = el.scrollTop, stick = toEnd || at + el.clientHeight > el.scrollHeight - 24;
     el.innerHTML = rows.map((m) => this._chatRow(m)).join('') || `<div class="ct sys">${ch === 'w' ? '귓속말을 보내려면 전체 창에서 이름을 누르세요.' : ch === 'party' ? '파티원끼리 나누는 말이 여기에 보입니다.' : '아직 나눈 말이 없습니다.'}</div>`;
-    el.scrollTop = el.scrollHeight;
+    el.scrollTop = stick ? el.scrollHeight : at;
     const t = this.q('.cb-to');
     t.classList.toggle('hidden', ch !== 'w' || !to);
     t.textContent = to ? `${to} ✕` : '';
@@ -313,6 +320,7 @@ export class Hud {
       const def = SKILLS[cls.skills[i]];
       b.querySelector('span').textContent = def.glyph;
       b.dataset.k = def.id;
+      b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞 캐릭터의 재사용 표시 지우기
     });
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
     this.closeChat();
@@ -594,14 +602,15 @@ export class Hud {
       bar.classList.remove('hidden');
       const other = this.game.ents.get(m.a === state.me.id ? m.b : m.a);
       bar.querySelector('span').textContent = `결투: ${other?.name || '상대'}`;
+      this.game.nav.stop();
       this.center('결투!', `${DUEL.countdown}초 뒤 시작합니다`, 'red');
       closePanels();
     } else if (m.s === 'end') {
       state.duel = null;
       bar.classList.add('hidden');
       const won = m.win === state.me.id;
-      if (m.win || m.lose) this.center(won ? '승리!' : '패배…', m.why || '', won ? 'gold' : '');
-      else this.center('결투 종료', m.why || '');
+      if (m.win || m.lose) this.center(won ? '승리!' : '패배…', DUEL_WHY[m.why]?.[won ? 0 : 1] || '', won ? 'gold' : '');
+      else this.center('비겼습니다', DUEL_WHY[m.why]?.[2] || '');
       this.game.sfx.play(won ? 'levelup' : 'fail');
     } else if (m.s === 'decline') this.toast('상대가 결투를 거절했습니다.');
   }
