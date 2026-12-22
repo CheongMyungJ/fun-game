@@ -4,7 +4,11 @@ import { ITEMS } from '../../shared/items.js';
 import { walkable } from '../../shared/world.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
 import { recalc } from './player.js';
-import { killMonster } from './monsters.js';
+import { killMonster, createMonster, spotNear } from './monsters.js';
+import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
+import { FIELD_EVENTS } from '../../shared/fieldevents.js';
+import { gridOf } from './aoi.js';
+import { startEvent } from './events.js';
 import { giveItems } from './rewards.js';
 import { isNum, clamp, r2 } from './util.js';
 
@@ -92,7 +96,7 @@ const ADMIN = {
   },
   가기: async (world, p, [name]) => {
     const t = await target(world, name);
-    if (!t?.p || p.dead || p.duel) return world.sys(p, '갈 수 없습니다.', 'warn');
+    if (!t?.p || p.dead || p.duel || p.run || t.p.run) return world.sys(p, '갈 수 없습니다.', 'warn');
     world.teleport(p, t.p.x, t.p.z);
     await world.db.audit(p.name, '이동', t.name);
   },
@@ -103,7 +107,7 @@ function cheat(world, p, cmd, a) {
   switch (cmd) {
     case 'tp': {
       const x = Number(a[0]), z = Number(a[1]);
-      if (p.dead || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
+      if (p.dead || p.run || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
       world.teleport(p, x, z);
       break;
     }
@@ -139,7 +143,7 @@ function cheat(world, p, cmd, a) {
     case 'kill': {
       const rad = Number(a[0]) > 0 ? Math.min(60, Number(a[0])) : 8;
       const list = [];
-      world.grid.forNear(p.cell, (c) => {
+      gridOf(world, p).forNear(p.cell, (c) => {
         for (const e of c.others) if (e.kind === 'm' && !e.dead && Math.hypot(e.x - p.x, e.z - p.z) <= rad) list.push(e);
       });
       for (const m of list) {
@@ -149,6 +153,24 @@ function cheat(world, p, cmd, a) {
       }
       break;
     }
+    // /mob 종류 [레벨] [정예]  옆에 몬스터를 불러낸다
+    case 'mob': {
+      const base = Object.hasOwn(MONSTERS, a[0]) ? MONSTERS[a[0]] : null;
+      if (!base) return world.sys(p, `종류: ${Object.keys(MONSTERS).join(', ')}`, 'warn');
+      let def = Number(a[1]) > 0 ? scaleDef(base, clamp(Math.floor(Number(a[1])), 1, 60)) : base;
+      const el = a[2] === '정예' ? ELITE_IDS[Math.floor(Math.random() * ELITE_IDS.length)] : a[2];
+      if (ELITE_IDS.includes(el)) def = eliteDef(def, el);
+      const [x, z] = spotNear(def, p.x, p.z, 7);
+      createMonster(world, def, x, z, { run: p.run }).awake = true;
+      break;
+    }
+    case 'event': {
+      if (!Object.hasOwn(FIELD_EVENTS, a[0])) return world.sys(p, `종류: ${Object.keys(FIELD_EVENTS).join(', ')}`, 'warn');
+      startEvent(world, a[0], p.x, p.z, p.lv);
+      break;
+    }
+    case 'rage': p.rage = 100; world.send(p, { t: 'me', rage: 100 }); p.sent.rage = 100; break;
+    case 'floor': p.trial.best = clamp(Math.floor(Number(a[0])) || 0, 0, 50); world.send(p, { t: 'trial', s: 'rec', trial: p.trial }); break;
     case 'life': {
       if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');
       p.life[a[0]] = { lv: clamp(Math.floor(Number(a[1])) || 1, 1, LIFE_MAX_LEVEL), xp: 0 };
@@ -165,6 +187,6 @@ function cheat(world, p, cmd, a) {
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /heal, /kill [반경], /life 기술 lv, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

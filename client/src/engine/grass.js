@@ -23,6 +23,8 @@ const BIOME = {
   marsh: { d: 0.9, h: 1.7, f: 0.25, cols: ['#f4f0c8'] },
   ruins: { d: 0.6, h: 1, f: 0.6, cols: ['#c59cff', '#ffffff'] },
   hill: { d: 0.3, h: 0.8, f: 0.15, cols: ['#b9a6ff'] },
+  nether: { d: 0.22, h: 0.75, f: 0.9, cols: ['#ff3a2a', '#ff5a48', '#e8283a'] },      // 마른 풀 사이로 핀 붉은 꽃무릇
+  altar: { d: 0.16, h: 0.6, f: 0.5, cols: ['#fff3c0', '#ffffff'] },
 };
 for (const b of Object.values(BIOME)) b.cols = b.cols.map(lin);
 

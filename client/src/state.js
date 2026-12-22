@@ -3,7 +3,7 @@
 //   events.on('inv', fn) / events.emit('inv', msg)
 // 주요 이벤트: me, inv, eq, q, life, buffs, cd, market, chat, sys, loot, craftOk, enh, duel, gather, fish,
 //             welcome, disconnect, zone(지역 이동), target(NPC/플레이어 선택), settings,
-//             daily, party, pst, boss, blocks, notice, nav(자동 이동 상태)
+//             daily, party, pst, boss, blocks, notice, nav(자동 이동 상태), sk, deed, cnt, trial, event, reroll
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -52,6 +52,11 @@ export const state = {
   party: null,        // { lead: cid, m: [{ cid, id, n, c, lv, hp, mhp, x, z, on }] }
   bosses: {},         // { [우두머리 id]: { up, at } }
   blocks: [],         // 차단한 사람 이름
+  sk: { r: {}, t: {}, p: {} },                    // 기술 단련·비결·수련 (shared/growth.js)
+  deeds: { cnt: {}, got: [], title: '' },         // 업적: 쌓인 값, 보상을 받은 것, 단 칭호
+  trial: { best: 0, wk: '', wf: 0, last: 0 },     // 산군의 시련 기록
+  run: null,          // 진행 중인 시련 { f, start, m, boons, phase, lv, boss, at, until, left, w, ws, ch, picks, wait, down }
+  events: new Map(),  // 돌발 사건 { id → { id, k, x, z, lv, until, v } }
   settings: loadSettings(),
 };
 

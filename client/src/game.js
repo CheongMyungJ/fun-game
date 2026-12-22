@@ -13,7 +13,7 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
-import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge } from './combatfx.js';
+import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, clearHazards, playEvade, playBroken, playPhase, playPerk } from './combatfx.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -21,8 +21,10 @@ import { Navigator } from './nav.js';
 import { showOverlay, hideOverlay } from './ui/overlay.js';
 import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
-import { CLASSES, getAction } from '@shared/classes.js';
+import { CLASSES } from '@shared/classes.js';
+import { resolveAction } from '@shared/growth.js';
 import { areaAt, TOWNS } from '@shared/world.js';
+import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
 import { ST_DEAD } from '@shared/protocol.js';
 
@@ -55,6 +57,8 @@ export class Game {
     this.areaAcc = 0;
     this.fpsAcc = 0; this.fpsN = 0; this.fpsLow = 0;
     this.titleT = 0;
+    this.slowT = 0; this.slowK = 1; this.debt = 0;      // 순간 느려짐(간파, 자세 무너짐, 필살기)
+    this.eventT = 0;
     this.onExit = null;
     this.panelsReady = false;
     this._wire();
@@ -131,6 +135,14 @@ export class Game {
   }
   setQuality(q) { this.applyQuality(q); }
 
+  // 순간 느려짐: sec 동안 k 배속. 밀린 시간은 곧 따라잡아 서버의 흐름과 다시 맞춘다
+  slow(sec, k) { if (this.debt < 0.12) { this.slowT = Math.max(this.slowT, sec); this.slowK = k; } }
+  _warp(dt) {
+    if (this.slowT > 0) { this.slowT -= dt; const d = dt * this.slowK; this.debt += dt - d; return d; }
+    if (this.debt > 0) { const x = Math.min(this.debt, dt * 0.7); this.debt -= x; return dt + x; }
+    return dt;
+  }
+
   // ---------------------------------------------------------- 화면 전환
   startTitle() {
     this.mode = 'title';
@@ -179,6 +191,8 @@ export class Game {
     this.ents.clear();
     this.nav.stop();
     this.dangers.length = 0;
+    this.slowT = this.debt = 0;
+    this.fx.clear?.();
     const ent = this.ents.addMe(me);
     this.player.bind(ent);
     if (!resumed) { this.cam.initialized = false; this.cam.yaw = (me.r || 0); }
@@ -279,6 +293,7 @@ export class Game {
       if (a === 'close') { closePanels(); return; }
       if (isPanelOpen()) return;
       if (a[0] === 's' && a.length === 2) p.trySkillIndex(+a[1]);
+      else if (a === 'ult') p.tryUlt();
       else if (a === 'dodge') p.tryDodge();
       else if (a === 'interact') p.interact();
       else if (a === 'auto') p.setAuto(!state.auto);
@@ -299,6 +314,8 @@ export class Game {
       }
     };
     this.fx.findHit = (x, z, rad, hostile, skip) => this.ents.findHit(x, z, rad, hostile, skip);
+    events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
+    events.on('trial', (m) => this._onTrial(m));
     events.on('eq', () => { const me = this.ents.me; if (me) me.model.setWeaponTier?.(weaponTier(state.eq.weapon)); });
     events.on('q', () => this.ents.refreshNpcMarkers());
     events.on('inv', () => this.ents.refreshNpcMarkers());
@@ -325,7 +342,7 @@ export class Game {
       const ent = E.get(m.id);
       if (!ent || ent.isMe || ent.kind !== 'p') return;
       if (m.k === 'dodge') { ent.r = ent.tr = m.r; ent.model.play?.('dodge', DODGE.dur); playDodge(this, ent, m.r); return; }
-      const cls = CLASSES[ent.classId], def = getAction(ent.classId, m.k);
+      const cls = CLASSES[ent.classId], def = resolveAction(ent.classId, m.k, 1, m.v);
       if (!cls || !def) return;
       ent.tx = m.x; ent.tz = m.z;
       if (Math.hypot(ent.x - m.x, ent.z - m.z) > 3) { ent.x = m.x; ent.z = m.z; }
@@ -333,6 +350,11 @@ export class Game {
     });
     net.on('matk', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'm') playMonsterAttack(this, ent, m); });
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
+    net.on('haz', (m) => playHazard(this, E.get(m.id), m));
+    net.on('evade', (m) => { const ent = E.get(m.id); if (ent) playEvade(this, ent); });
+    net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
+    net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });
+    net.on('fx', (m) => playPerk(this, E.get(m.id), m));
     net.on('hit', (m) => this.onHit(m));
     net.on('miss', (m) => { const g = E.get(m.g); if (g) this.hud.damage(g, 0, 'miss'); });
     net.on('hp', (m) => {
@@ -348,6 +370,7 @@ export class Game {
       ent.dead = true; ent.hp = 0; ent.timeline.length = 0;
       ent.model.setDead?.(true);
       this.dangers = this.dangers.filter((d) => d.id !== ent.id);
+      clearHazards(this, ent.id);
       if (ent.atkFx) { ent.atkFx.dead = true; ent.atkFx = null; }
       if (this.player.target === ent) this.player.target = null;
       playDeath(this, ent);
@@ -389,7 +412,7 @@ export class Game {
       const sp = ent.plate?.querySelector('.pl-name span');
       if (sp) sp.textContent = 'Lv.' + m.lv;
     });
-    net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') ent.model.setWeaponTier?.(m.w); });
+    net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') { ent.model.setWeaponTier?.(m.w); if (m.ti !== undefined) E.setTitle(ent, m.ti); } });
     net.on('pos', (m) => { if (this.player.ent) { this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
     net.on('castNo', (m) => this.player.castDenied(m.k, m.why));
     net.on('gather', (m) => this.player.onGather(m));
@@ -399,6 +422,32 @@ export class Game {
   }
 
   onHit(m) { playHit(this, m); }
+
+  // 산군의 시련: 들고 나며 층을 넘을 때의 연출
+  _onTrial(m) {
+    const me = this.ents.me;
+    if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; }
+    if (m.s === 'in') { closePanels(); this.cam.yaw = Math.PI; }      // 끝날 때는 결과 창이 떠 있다
+    if (!me) return;
+    if (m.s === 'boons') { this.sfx.play('boon'); this.fx.pillar(me.x, me.z, { color: '#ffd76a', rad: 1.6, height: 8, life: 0.9 }); this.fx.sigil(me.x, me.z, { rad: 2.6, color: '#ffd76a', life: 1 }); this.fx.glints(me.x, me.y + 1, me.z, { color: '#ffe9a0', n: 12, rad: 0.9, life: 0.9, rise: 1.8 }); }
+    if (m.s === 'clear') { this.sfx.play('clear'); this.slow(0.4, 0.35); for (let i = 0; i < 3; i++) this.ents.later(i * 0.18, () => this.fx.ring(me.x, me.z, { rad: 6 + i * 4, color: '#ffd76a', life: 0.7 })); }
+    if (m.s === 'floor' && m.boss) this.sfx.play('alarm');
+  }
+
+  // 가까운 봉인 자리를 바닥에 그려 준다
+  _drawEvents(dt) {
+    this.eventT -= dt;
+    if (this.eventT > 0 || state.run) return;
+    this.eventT = 1.1;
+    const me = this.ents.me;
+    for (const e of state.events.values()) {
+      if (e.k !== 'seal' || Math.hypot(e.x - me.x, e.z - me.z) > 60) continue;
+      const y = Math.max(groundAt(e.x, e.z), 0);
+      this.fx.sigil(e.x, e.z, { rad: 3.2, color: '#2f8fc8', core: '#8fe0ff', life: 1.5 });
+      this.fx.ring(e.x, e.z, { rad: EVENT.sealRad, color: '#4ab4e8', core: '#a8ecff', life: 1.3, width: 0.32, teeth: 48, from: 0.93 });
+      this.fx.glints(e.x, y + 1, e.z, { color: '#c8f6ff', n: 6, rad: 2.5, life: 1.2, rise: 1.5 });
+    }
+  }
 
   // ---------------------------------------------------------- 프레임
   _loop(t) {
@@ -446,7 +495,7 @@ export class Game {
     cam.position.set(cx, Math.max(groundAt(cx, cz), t.h) + 24, cz);
     cam.lookAt(t.x, t.h + 4, t.z);
     cam.updateMatrixWorld();
-    this.world.setDay(0.64);
+    this.world.setMood(null, true); this.world.setDay(0.64);
     this.ents.me = null;
     for (const ent of this.ents.npcs) ent.model.update?.(dt);
     this.world.update(dt, { x: t.x, y: t.h, z: t.z });
@@ -465,6 +514,9 @@ export class Game {
 
     this.nav.update(dt);
     this.player.update(dt);
+    this._drawEvents(dt);
+    const real = dt;
+    dt = this._warp(dt);
     const y = Math.max(groundAt(me.x, me.z), -0.9);
     this.cam.update(dt, me.x, y, me.z);
     this.scatter.setFade(this.cam.curDist);
@@ -472,6 +524,7 @@ export class Game {
     this._setHole(me.x, y + 1.0, me.z);
     this.ents.update(dt, this.world.camera);
     this.fx.update(dt);
+    dt = real;
 
     // 낮밤
     state.day = (state.day + dt / DAY_LENGTH) % 1;
@@ -492,7 +545,8 @@ export class Game {
       const a = areaAt(me.x, me.z);
       if (!state.area || state.area.id !== a.id) { state.area = a; events.emit('zone', a); }
       // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤
-      this.music.setMood(a.kind === 'town' ? 'town' : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this.world.setMood(a.biome, a.kind === 'trial' || this._altar); this._altar = a.kind === 'trial';
+      this.music.setMood(a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.hud.update(dt);
     this._autoQuality(dt);

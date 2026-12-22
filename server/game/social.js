@@ -3,6 +3,7 @@ import { CHAT_MAX, REPORT_KINDS } from '../../shared/protocol.js';
 import { maskChat } from '../filter.js';
 import { partyOf, partyPlayers } from './party.js';
 import { command } from './admin.js';
+import { gridOf } from './aoi.js';
 import { isInt } from './util.js';
 
 const BLOCK_MAX = 100;
@@ -46,7 +47,7 @@ export function handleChat(world, p, msg) {
     case 'near': {
       out.ch = 'near';
       const s = JSON.stringify(out);
-      world.grid.forNear(p.cell, (c) => deliver(c.players, s));
+      gridOf(world, p).forNear(p.cell, (c) => deliver(c.players, s));
       break;
     }
     case 'party': {

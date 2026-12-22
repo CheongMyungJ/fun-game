@@ -13,7 +13,10 @@
 //   shape 'circle' : rad, fwd(전방 오프셋)     - aim 'ground' 면 fwd 대신 d 사용
 //   shape 'rect'   : len(전방), back(후방), wid
 //   shape 'proj'   : speed, range, rad, pierce, explode(폭발 반경), n(발수), spread(도)
+//   그 밖에: crit(치명타 확률 가산), leech(준 피해의 이만큼 체력 회복), kb 가 음수면 끌어당긴다
 // 판정 원점은 "판정 시각의 시전자 위치", 방향은 "시전 시 방향 r" 이다.
+//
+// 필살기(ult: true)는 내공 대신 기세(rage)를 다 써서 낸다. 기술 단련과 비결은 growth.js 의 resolveAction 이 덧입힌다.
 
 export const SKILLS = {
   // ------------------------------------------------------------ 검객
@@ -128,6 +131,34 @@ export const SKILLS = {
     fx: { kind: 'spin', color: '#ff7a9a' },
     desc: '회오리처럼 돌진하며 주변의 적을 네 번 벤다. 이동 중 무적.',
   },
+
+  // ------------------------------------------------------------ 필살기 (기세 100)
+  sw_ult: {
+    id: 'sw_ult', name: '백호 강림', glyph: '白', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.6, cancel: 1.35, anim: 'leapSmash', range: 8, aim: 'dir',
+    move: { dist: 5, t0: 0.15, t1: 0.5 }, iframe: [0, 1.35],
+    hits: [{ t: 0.5, shape: 'circle', rad: 6, fwd: 1.5, mult: 3.6, stun: 1 }, { t: 0.85, shape: 'circle', rad: 7.2, fwd: 1.5, mult: 3.6 }, { t: 1.2, shape: 'circle', rad: 8.5, fwd: 1.5, mult: 6, kb: 4, stun: 1.2 }],
+    fx: { kind: 'smash', color: '#dff2ff' },
+    desc: '흰 범의 기운을 두르고 뛰어올라 땅을 세 번 뒤흔든다. 쓰는 동안 무적.',
+  },
+  ar_ult: {
+    id: 'ar_ult', name: '하늘을 덮는 화살', glyph: '天', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.0, cancel: 0.8, anim: 'skyShot', range: 16, aim: 'ground', aimMax: 17, aimDefault: 9, iframe: [0, 0.8],
+    hits: [0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9].map((t, i) => ({ t, shape: 'circle', rad: 6.5, mult: i === 7 ? 3.4 : 1.4, slow: { pct: 0.4, dur: 2 }, ...(i === 7 ? { stun: 1 } : null) })),
+    fx: { kind: 'rain', color: '#fff3a0' },
+    desc: '하늘을 뒤덮을 만큼 화살을 쏟아부어 넓은 곳을 쓸어 버린다.',
+  },
+  mg_ult: {
+    id: 'mg_ult', name: '오방신뢰', glyph: '五', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.3, cancel: 1.0, anim: 'castUp', range: 15, aim: 'ground', aimMax: 16, aimDefault: 9, iframe: [0, 0.9],
+    hits: [0.5, 0.75, 1.0, 1.25, 1.6].map((t, i) => ({ t, shape: 'circle', rad: i === 4 ? 7.5 : 6.2, mult: i === 4 ? 5.2 : 2, ...(i === 4 ? { stun: 1.6 } : null) })),
+    fx: { kind: 'thunder', color: '#c9b8ff' },
+    desc: '다섯 방위의 신장을 불러 벼락을 잇달아 내리꽂는다.',
+  },
+  as_ult: {
+    id: 'as_ult', name: '만월난영', glyph: '月', lv: 5, ult: true, mp: 0, rage: 100, cd: 6, dur: 1.4, cancel: 1.2, anim: 'spinDash', range: 7, aim: 'dir',
+    move: { dist: 7, t0: 0.05, t1: 1.0 }, iframe: [0, 1.25],
+    hits: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((t) => ({ t, shape: 'circle', rad: 4.6, fwd: 0, mult: 1.5 })).concat([{ t: 1.15, shape: 'circle', rad: 5.6, fwd: 0, mult: 4.6, crit: 0.5, kb: 2 }]),
+    fx: { kind: 'spin', color: '#e8dcff' },
+    desc: '달빛 아래 여러 그림자로 나뉘어 둘레의 적을 난도질한다. 쓰는 동안 무적.',
+  },
 };
 
 // 기본 공격 콤보 단계. 시전 id 는 'b0', 'b1', ... (직업별 basic 배열의 인덱스)
@@ -142,7 +173,7 @@ export const CLASSES = {
       B({ dur: 0.42, cancel: 0.3, anim: 'slashL', hits: [{ t: 0.16, shape: 'arc', range: 2.9, angle: 130, mult: 1.05 }] }),
       B({ dur: 0.62, cancel: 0.48, anim: 'slashDown', move: { dist: 0.9, t0: 0.05, t1: 0.2 }, hits: [{ t: 0.26, shape: 'arc', range: 3.3, angle: 150, mult: 1.5, kb: 1.5 }] }),
     ],
-    skills: ['sw_dash', 'sw_spin', 'sw_roar', 'sw_tiger'],
+    skills: ['sw_dash', 'sw_spin', 'sw_roar', 'sw_tiger'], ult: 'sw_ult',
   },
   archer: {
     id: 'archer', name: '궁사', role: '원거리 · 궁수', weapon: 'bow', range: 15, color: '#2e8b57',
@@ -153,7 +184,7 @@ export const CLASSES = {
       B({ dur: 0.45, cancel: 0.34, anim: 'shoot', hits: [{ t: 0.2, shape: 'proj', speed: 40, range: 20, rad: 0.5, mult: 0.95 }] }),
       B({ dur: 0.6, cancel: 0.46, anim: 'shoot2', hits: [{ t: 0.25, shape: 'proj', speed: 40, range: 20, rad: 0.5, mult: 0.85, n: 2, spread: 7 }] }),
     ],
-    skills: ['ar_rapid', 'ar_back', 'ar_rain', 'ar_snipe'],
+    skills: ['ar_rapid', 'ar_back', 'ar_rain', 'ar_snipe'], ult: 'ar_ult',
   },
   mage: {
     id: 'mage', name: '도사', role: '원거리 · 마법사', weapon: 'staff', range: 13, color: '#3a7bd5',
@@ -164,7 +195,7 @@ export const CLASSES = {
       B({ dur: 0.5, cancel: 0.36, anim: 'castFwd2', hits: [{ t: 0.22, shape: 'proj', speed: 26, range: 17, rad: 0.6, mult: 1.0 }] }),
       B({ dur: 0.65, cancel: 0.5, anim: 'castFwd', hits: [{ t: 0.28, shape: 'proj', speed: 26, range: 17, rad: 0.7, mult: 1.2, explode: 2.3 }] }),
     ],
-    skills: ['mg_fire', 'mg_frost', 'mg_blink', 'mg_thunder'],
+    skills: ['mg_fire', 'mg_frost', 'mg_blink', 'mg_thunder'], ult: 'mg_ult',
   },
   assassin: {
     id: 'assassin', name: '자객', role: '근접 · 암살자', weapon: 'dagger', range: 2.2, color: '#6c3fa0',
@@ -176,7 +207,7 @@ export const CLASSES = {
       B({ dur: 0.3, cancel: 0.22, anim: 'stabR', hits: [{ t: 0.1, shape: 'arc', range: 2.5, angle: 110, mult: 0.75 }] }),
       B({ dur: 0.5, cancel: 0.38, anim: 'crossSlash', move: { dist: 0.8, t0: 0.04, t1: 0.16 }, hits: [{ t: 0.2, shape: 'arc', range: 2.8, angle: 130, mult: 1.3, kb: 1 }] }),
     ],
-    skills: ['as_stab', 'as_flurry', 'as_stealth', 'as_storm'],
+    skills: ['as_stab', 'as_flurry', 'as_stealth', 'as_storm'], ult: 'as_ult',
   },
 };
 export const CLASS_IDS = Object.keys(CLASSES);
@@ -189,5 +220,5 @@ export function getAction(classId, k) {
     const i = k.charCodeAt(1) - 48;
     return c.basic[i] ? { id: k, basic: true, step: i, ...c.basic[i] } : null;
   }
-  return c.skills.includes(k) ? SKILLS[k] : null;
+  return c.skills.includes(k) || k === c.ult ? SKILLS[k] : null;
 }

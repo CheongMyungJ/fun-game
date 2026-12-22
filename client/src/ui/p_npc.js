@@ -11,8 +11,10 @@ import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
+import { rerollTab, salvageTab } from './p_forge.js';
+import { renderTrial, trialReady } from './p_trial.js';
 
-const SEAL = { elder: '長', tavern: '酒', smith: '鍛', merchant: '商', trader: '客', villager_f: '藥', fisher: '漁', warrior: '將' };
+const SEAL = { elder: '長', tavern: '酒', smith: '鍛', merchant: '商', trader: '客', villager_f: '藥', fisher: '漁', warrior: '將', shaman: '巫' };
 const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
@@ -22,6 +24,7 @@ const GREET = {
   villager_f: '안녕하세요! 오늘은 볕이 좋네요.',
   fisher: '허허, 오늘은 물때가 좋구먼.',
   warrior: '용건만 말해라.',
+  shaman: '산군께서 그대를 지켜보고 계십니다.',
 };
 const TAG_NAMES = { fish: '아무 물고기', seafish: '아무 바닷물고기' };
 const MAX_ACTIVE = 8;
@@ -67,9 +70,10 @@ export function npcPanel(ctx, npcId) {
   const tabList = () => {
     const t = [];
     if (has('quest')) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
+    if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (shopList) t.push(['buy', '구매']);
     if (has('cook')) t.push(['cook', '요리']);
-    if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); }
+    if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
     if (has('trade')) t.push(['trade', '무역']);
     if (canSell) t.push(['sell', fishBonus ? '물고기 매입' : '판매']);
     return t;
@@ -83,6 +87,7 @@ export function npcPanel(ctx, npcId) {
   const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
   let qty = 1;
   let enhFlash = null, enhBusy = false, flashTimer = null;
+  const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
   const setTab = (k) => { tab = k; qty = 1; if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
 
@@ -219,7 +224,7 @@ export function npcPanel(ctx, npcId) {
         h('span', { class: 'ing-ico', html: icon }), h('span', null, name), h('b', null, `${have} / ${ing.n}`));
     }));
     const detail = sideBox('ncd',
-      itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings }),
+      itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings, fresh: def.type === 'equip' && inst.r ? `만들면 무작위 옵션이 ${inst.r}개 붙습니다.` : null }),
       h('div', { class: 'buybar' },
         low ? h('p', { class: 'id-warn' }, `${LIFE_NAMES[r.life]} 레벨 ${r.lv}이 필요합니다. (지금 Lv.${lifeLv(r)})`) : null,
         h('div', { class: 'buybar-row craft' },
@@ -374,9 +379,9 @@ export function npcPanel(ctx, npcId) {
         enhFlash = { ok: !!msg.ok, e: msg.e };
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
-      }
+      } else if (name === 'reroll') reroll?.onEvent(msg);
     },
-    destroy() { clearTimeout(flashTimer); },
+    destroy() { clearTimeout(flashTimer); reroll?.destroy(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();
@@ -385,6 +390,9 @@ export function npcPanel(ctx, npcId) {
       else if (tab === 'cook' || tab === 'forge') content = renderCraft(tab);
       else if (tab === 'enh') content = renderEnh();
       else if (tab === 'trade') content = renderTrade();
+      else if (tab === 'reroll') content = reroll.render();
+      else if (tab === 'salvage') content = salvage.render();
+      else if (tab === 'trial') content = renderTrial(ctx);
       else content = h('p', { class: 'pn-empty' }, GREET[npc.look] || '…');
       return h('div', { class: 'npc' },
         h('div', { class: 'npc-say' }, h('i', null, '“'), GREET[npc.look] || '무슨 일인가?', h('span', { class: 'npc-gold' }, coin(state.me?.gold || 0))),

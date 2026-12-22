@@ -409,6 +409,30 @@ const NODE_DEFS = {
     },
     down({ T }) { oreRubble(T, 97); },
   },
+  // 보물 궤짝: 쇠띠를 두른 나무 궤 → 뚜껑이 열린 빈 궤
+  chest: {
+    glintY: 1.25, glint: '#ffe27a',
+    box(T, open) {
+      const w0 = '#7a4326', w1 = '#a8643a', iron = '#5a4a3a', gold = '#ffcf4a';
+      T.box(1.02, 0.5, 0.64, w0, { pos: [0, 0.29, 0], color2: w1 });
+      for (const x of [-0.36, 0.36]) T.box(0.1, 0.54, 0.69, iron, { pos: [x, 0.29, 0], color2: gold });
+      T.box(1.08, 0.07, 0.7, iron, { pos: [0, 0.05, 0] });
+      T.box(1.08, 0.06, 0.7, iron, { pos: [0, 0.54, 0], color2: gold });
+      for (const x of [-0.42, 0.42]) for (const z of [-0.24, 0.24]) T.box(0.14, 0.08, 0.14, '#4a2a18', { pos: [x, 0, z] });
+      const o = open ? { rot: [-1.25, 0, 0], pos: [0, 0.76, -0.46] } : { pos: [0, 0.68, 0] };
+      T.box(1.06, 0.22, 0.68, w0, { ...o, color2: w1 });
+      if (!open) {
+        for (const x of [-0.36, 0.36]) T.box(0.1, 0.26, 0.73, iron, { pos: [x, 0.68, 0], color2: gold });
+        T.box(0.22, 0.24, 0.06, gold, { pos: [0, 0.54, 0.35], color2: '#fff0b0' });
+        T.box(0.05, 0.09, 0.03, '#2a1a10', { pos: [0, 0.52, 0.385] });
+      } else {
+        T.box(0.86, 0.04, 0.48, '#2e1a10', { pos: [0, 0.55, 0] });
+        for (const [x, z] of [[-0.2, 0.1], [0.24, -0.06]]) T.cyl(0.05, 0.05, 0.02, 8, gold, { pos: [x, 0.58, z] });
+      }
+    },
+    up({ T }) { this.box(T, false); },
+    down({ T }) { this.box(T, true); },
+  },
   // 소나무(벌목용): 새끼줄을 두른 어린 소나무 → 그루터기
   wood_pine: {
     glintY: 3.7, glint: '#f4ffd0',

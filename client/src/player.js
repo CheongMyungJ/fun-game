@@ -1,6 +1,7 @@
 // 내 캐릭터 조작: 이동·충돌, 콤보/스킬/회피, 조준 보조, 상호작용, 자동사냥, 자동 물약.
-import { CLASSES, SKILLS, getAction } from '@shared/classes.js';
-import { RUN_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD } from '@shared/constants.js';
+import { CLASSES, SKILLS } from '@shared/classes.js';
+import { buildAction, traitOf } from '@shared/growth.js';
+import { RUN_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
 import { WORLD, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { angleDiff, clamp } from '@shared/noise.js';
@@ -51,6 +52,9 @@ export class PlayerController {
   }
 
   cdLeft(k) { return (state.cds[k] || 0) - serverNow(); }
+  // 단련과 비결을 입힌 실제 동작
+  actionOf(k) { return buildAction(this.cls.id, k, state.sk); }
+  dodgeCost() { return state.eq.feet?.u === 'feather' ? DODGE.cost * 0.7 : DODGE.cost; }
   cancelAt(a) { return a.def.cancel ?? a.def.dur * 0.75; }
 
   // ---------------------------------------------------------- 매 프레임
@@ -58,7 +62,7 @@ export class PlayerController {
     const ent = this.ent, me = state.me;
     if (!ent || !me) return;
     this.t += dt;
-    if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * dt);
+    if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); return; }
 
     const mv = this.game.input.getMove(mv2);
@@ -212,11 +216,13 @@ export class PlayerController {
   }
 
   trySkillIndex(i) { return this.trySkill(this.cls.skills[i]); }
+  tryUlt() { return this.trySkill(this.cls.ult); }
 
   trySkill(k) {
-    const me = state.me, def = SKILLS[k];
+    const me = state.me, base = SKILLS[k], def = base && this.actionOf(k);
     if (!def || me.dead || this.stunned()) return false;
     if (me.lv < def.lv) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
+    if (def.ult && me.rage < COMBAT.rageMax) { events.emit('sys', { text: '기세가 가득 차야 필살기를 쓸 수 있습니다.', kind: 'info' }); return false; }
     if (this.cdLeft(k) > 0) return false;
     if (me.mp < def.mp) { events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }
     if (this.dodge || this.busy()) { this.buffer = { type: 'skill', k }; return false; }
@@ -234,7 +240,7 @@ export class PlayerController {
 
   startAction(k) {
     const ent = this.ent, me = state.me;
-    const def = getAction(this.cls.id, k);
+    const def = this.actionOf(k);
     if (!def) return false;
     this.cancelChannel();
     let r = this.inputMoving ? this.moveYaw : ent.r;
@@ -264,8 +270,9 @@ export class PlayerController {
     this.action = { def, k, t: 0, r, lunge };
     ent.r = r;
     if (!def.basic) {
-      this.spent = { k, cd: state.cds[k] || 0, mp: def.mp };   // 서버가 거절하면 되돌린다
-      state.cds[k] = serverNow() + def.cd * 1000;
+      this.spent = { k, cd: state.cds[k] || 0, mp: def.mp, rage: def.ult ? me.rage : 0 };   // 서버가 거절하면 되돌린다
+      state.cds[k] = serverNow() + def.cd * (def.ult ? 1 : 1 - Math.min(0.45, me.mods?.cdr || 0)) * 1000;
+      if (def.ult) me.rage = 0;
       me.mp = Math.max(0, me.mp - def.mp);
       events.emit('cd', { k });
       events.emit('me', {});
@@ -282,6 +289,7 @@ export class PlayerController {
     this.spent = null;
     if (why !== 'cd') state.cds[k] = s.cd;     // 'cd' 는 서버가 남은 시간을 따로 알려 준다
     if (why !== 'mp') me.mp = Math.min(me.mmp, me.mp + s.mp);
+    if (why !== 'rage') me.rage = Math.max(me.rage, s.rage);
     events.emit('cd', { k });
     events.emit('me', {});
   }
@@ -291,13 +299,14 @@ export class PlayerController {
   tryDodge() {
     const me = state.me, ent = this.ent;
     if (me.dead || this.dodge || this.stunned()) return false;
-    if (me.sta < DODGE.cost) { events.emit('nosta', {}); return false; }
+    const cost = this.dodgeCost();
+    if (me.sta < cost) { events.emit('nosta', {}); return false; }
     this.cancelChannel();
     this.action = null; this.buffer = null;
     const r = this.inputMoving ? this.moveYaw : ent.r;
     this.dodge = { t: 0, r };
     ent.r = r;
-    me.sta -= DODGE.cost;
+    me.sta -= cost;
     net.send({ t: 'dodge', x: r2(ent.x), z: r2(ent.z), r: r3(r) });
     ent.model.play('dodge', DODGE.dur);
     playDodge(this.game, ent, r);
@@ -315,7 +324,7 @@ export class PlayerController {
     else {
       const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
       if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
-      else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: near.def.kind === 'herb' ? 'herb' : near.def.kind === 'ore' ? 'pick' : 'axe' };
+      else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: { herb: 'herb', ore: 'pick', chest: 'chest' }[near.def.kind] || 'axe' };
       else if (heightAt(ent.x, ent.z) > -0.3 || deckHeight(ent.x, ent.z) > -Infinity) {
         const spot = fishingSpotAt(ent.x, ent.z);
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
@@ -372,12 +381,14 @@ export class PlayerController {
     if (msg.s === 'start') {
       this.gather = { id: msg.id, t: 0, dur: msg.dur };
       this.ent.model.play('gather', msg.dur + 0.3, { loop: true });
-      events.emit('channel', { label: '채집 중…', dur: msg.dur });
+      events.emit('channel', { label: this.game.ents.get(msg.id)?.def.kind === 'chest' ? '궤짝을 여는 중…' : '채집 중…', dur: msg.dur });
     } else {
       if (msg.s === 'done') {
-        this.game.sfx.play('pickup');
         const node = this.gather && this.game.ents.get(this.gather.id);
-        if (node) playSparkle(this.game, node.x, node.y + 0.8, node.z);
+        const chest = node?.def.kind === 'chest';
+        this.game.sfx.play(chest ? 'chest' : 'pickup');
+        if (node) playSparkle(this.game, node.x, node.y + 0.8, node.z, chest ? '#ffd76a' : undefined);
+        if (chest) this.game.fx.pillar(node.x, node.z, { color: '#ffd76a', rad: 0.9, height: 6, life: 0.9 });
       }
       this.endGather();
       events.emit('gathered', { ok: msg.s === 'done', why: msg.why });
@@ -479,13 +490,15 @@ export class PlayerController {
   // 몬스터 공격 예고 안에 있으면 구른다. 굴렀으면 true
   dodgeDanger() {
     const ent = this.ent;
-    if (this.dodge || state.me.sta < DODGE.cost) return false;
+    if (this.dodge || state.me.sta < this.dodgeCost()) return false;
     for (const dg of this.game.dangers) {
       const left = dg.until - this.game.ents.clock;
       if (left > 0 && left < 0.42 && inShape(dg, ent.x, ent.z)) {
         let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
         if (dg.shape.shape === 'rect') r = dg.r + Math.PI / 2;
         else if (dg.shape.shape === 'arc') r = dg.r;      // 앞으로(몬스터 반대편) 빠져나간다
+        // 고리: 안쪽이 가까우면 안으로, 아니면 밖으로
+        else if (dg.shape.shape === 'ring') { const d = Math.hypot(ent.x - dg.x, ent.z - dg.z); if (d - dg.shape.inner < dg.shape.rad - d) r += Math.PI; }
         this.moveYaw = r; this.inputMoving = true;
         this.tryDodge();
         this.inputMoving = false;
@@ -522,10 +535,13 @@ export class PlayerController {
     const want = ranged ? this.cls.range * 0.8 : this.cls.range * 0.8;
     if (dist > want) { out.move = [dx / len, dz / len]; return out; }
     if (!this.busy()) ent.r += angleDiff(Math.atan2(dx, dz), ent.r) * 0.5;
+    // 필살기는 정예·우두머리나 여럿이 모였을 때 쓴다
+    const ult = SKILLS[this.cls.ult];
+    if (me.lv >= ult.lv && me.rage >= COMBAT.rageMax && this.cdLeft(ult.id) <= 0 && dist <= Math.min(12, ult.range) && (tgt.strong || ents.countNear(tgt.x, tgt.z, 6) >= 3)) { out.skill = ult.id; return out; }
     for (let i = this.cls.skills.length - 1; i >= 0; i--) {
-      const k = this.cls.skills[i], def = SKILLS[k];
-      if (me.lv < def.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;
-      if (k === 'mg_blink') continue;
+      const k = this.cls.skills[i], base = SKILLS[k], def = this.actionOf(k);
+      if (me.lv < base.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;
+      if (k === 'mg_blink' && !(traitOf(state.sk, k) === 1 && dist < 11 && dist > 6)) continue;
       if (k === 'ar_back' && dist > 6) continue;
       if (def.range > 0 && dist > def.range) continue;
       out.skill = k;
@@ -539,6 +555,7 @@ export class PlayerController {
 function inShape(dg, x, z) {
   const s = dg.shape, dx = x - dg.x, dz = z - dg.z, pad = 0.5;
   if (s.shape === 'circle') return Math.hypot(dx, dz) < s.rad + pad;
+  if (s.shape === 'ring') { const d = Math.hypot(dx, dz); return d < s.rad + pad && d > s.inner - pad; }
   if (s.shape === 'arc') return Math.hypot(dx, dz) < s.range + pad && Math.abs(angleDiff(Math.atan2(dx, dz), dg.r)) < ((s.angle || 90) * Math.PI) / 360 + 0.2;
   const along = dx * Math.sin(dg.r) + dz * Math.cos(dg.r), side = Math.abs(dx * Math.cos(dg.r) - dz * Math.sin(dg.r));
   return along > -pad - (s.back || 0) && along < s.len + pad && side < s.wid / 2 + pad;

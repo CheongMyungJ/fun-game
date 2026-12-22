@@ -219,6 +219,8 @@ function attackKind(a) {
   if (a.shape === 'circle') return a.leap ? 'leap' : 'circle';
   if (a.shape === 'rect') return a.charge ? 'charge' : 'thrust';
   if (a.shape === 'proj') return 'proj';
+  if (a.shape === 'ring') return 'circle';
+  if (a.shape === 'haz') return a.pat === 'line' ? 'thrust' : 'circle';
   return 'arc';
 }
 // 예고 자세: 0.5 지점까지 들어가서 유지(떨림 추가)

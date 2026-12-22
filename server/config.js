@@ -25,6 +25,7 @@ export function loadConfig(env = process.env) {
     databaseUrl,
     dbPoolMax: int(env, 'DB_POOL_MAX', 5, 1, 50),
     cheats: flag(env, 'DEV_CHEATS'),
+    quietWorld: flag(env, 'QUIET_WORLD'),      // 정예와 돌발 사건이 저절로 나오지 않게 한다(자동 시험용)
     // 이 아이디로 로그인하면 관리자 명령을 쓸 수 있다
     adminUsers: new Set(list(env, 'ADMIN_USERS').map((s) => s.toLowerCase())),
     // 신뢰하는 프록시 수. X-Forwarded-For 의 오른쪽에서 몇 번째를 접속 IP 로 볼지 정한다 (0 = 프록시 없음)

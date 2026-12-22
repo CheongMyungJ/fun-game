@@ -141,5 +141,5 @@ export function updateParties(world, now) {
 export function nearbyParty(world, p, x, z) {
   const party = partyOf(world, p);
   if (!party) return [];
-  return partyPlayers(party).filter((q) => q !== p && !q.dead && Math.hypot(q.x - x, q.z - z) <= PARTY.shareRange);
+  return partyPlayers(party).filter((q) => q !== p && !q.dead && q.grid === p.grid && Math.hypot(q.x - x, q.z - z) <= PARTY.shareRange);
 }

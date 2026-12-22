@@ -6,6 +6,7 @@ import { CLASS_IDS } from '../shared/classes.js';
 import { CHAR_SLOTS } from '../shared/constants.js';
 import { nameProblem } from './filter.js';
 import { newCharacterData } from './game/player.js';
+import { trialRanking } from './game/trial.js';
 import { hashPassword, checkPassword, newRecoveryCode, checkRecovery, passwordProblem } from './accounts.js';
 import { createStatic } from './static.js';
 import { tokenHash } from './db/index.js';
@@ -222,6 +223,7 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
       if (Date.now() - rankCache.at > MIN) rankCache = { at: Date.now(), list: (await db.ranking(50)).map(({ name, classId, level }) => ({ name, classId, level })) };
       return { ranking: rankCache.list, at: rankCache.at };
     },
+    'GET /api/trial': async () => trialRanking(world),
     'GET /api/status': async () => ({ online: world.players.size, max: config.maxPlayers }),
     // 클라이언트에서 난 오류 수집(내용은 로그로만 남긴다)
     'POST /api/client-error': async ({ req, ip }) => {

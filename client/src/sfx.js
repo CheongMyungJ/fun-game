@@ -100,6 +100,14 @@ export class Sfx {
       case 'thunder': N('highpass', 6000, 2600, 0.035, 0.5); N('lowpass', 5200, 130, 0.55, 0.72, 1, 0.02); T('sawtooth', 92, 30, 0.36, 0.3, 0.02); N('lowpass', 420, 70, 0.7, 0.3, 1, 0.2); break;
       case 'frost': N('highpass', 5200, 1900, 0.3, 0.22); T('sine', 1560, 2400, 0.22, 0.08); [1900, 2500, 3300].forEach((f, i) => T('triangle', f, f * 0.98, 0.2, 0.06, 0.04 + i * 0.05)); N('bandpass', 3000, 6000, 0.08, 0.18, 4, 0.02); break;
       case 'roar': T('sawtooth', 160, 66, 0.42, 0.3); T('sawtooth', 242, 96, 0.38, 0.14); N('bandpass', 520, 240, 0.42, 0.32, 0.8); T('sine', 90, 40, 0.3, 0.3, 0.02); break;
+      // ---- 간파, 필살기, 자세 무너짐, 가호
+      case 'evade': T('triangle', 1980, 2020, 0.34, 0.14); T('sine', 2960, 2980, 0.26, 0.08, 0.02); N('bandpass', 3600, 900, 0.2, 0.16, 1.4); T('sine', 240, 90, 0.2, 0.2, 0.03); break;
+      case 'ult': T('sawtooth', 70, 210, 0.42, 0.22); T('sine', 98, 392, 0.45, 0.24); N('bandpass', 300, 5200, 0.46, 0.34, 0.8); T('triangle', 784, 1568, 0.4, 0.09, 0.08); N('highpass', 5000, 8000, 0.4, 0.07, 0.7, 0.2); break;
+      case 'broke': T('square', 640, 90, 0.16, 0.16); T('sine', 160, 34, 0.42, 0.6); N('lowpass', 4200, 160, 0.3, 0.6); [2300, 3100, 1700].forEach((f, i) => T('triangle', f, f * 0.7, 0.24, 0.07, 0.03 + i * 0.05)); break;
+      case 'boon': [523, 698, 880, 1175].forEach((f, i) => T('sine', f, f, 0.4, 0.11, i * 0.06)); N('highpass', 5200, 8200, 0.5, 0.05, 0.7, 0.05); break;
+      case 'clear': [392, 523, 659, 784].forEach((f, i) => this._tone('triangle', f, f, 0.3, 0.17, i * 0.09)); this._tone('sine', 98, 98, 0.6, 0.24); N('lowpass', 900, 90, 0.4, 0.24); break;
+      case 'chest': T('square', 180, 120, 0.09, 0.1); N('lowpass', 1200, 300, 0.12, 0.4); [880, 1109, 1319, 1760].forEach((f, i) => T('sine', f, f, 0.26, 0.11, 0.14 + i * 0.07)); break;
+      case 'alarm': [440, 440, 587].forEach((f, i) => this._tone('triangle', f, f * 0.98, 0.2, 0.2, i * 0.16)); this._tone('sine', 110, 82, 0.6, 0.26); break;
       case 'dodge': N('bandpass', 600, 2000, 0.17, 0.22, 0.8); N('lowpass', 500, 160, 0.1, 0.12, 1, 0.1); break;
       case 'pop': T('sine', 520, 110, 0.2, 0.16); N('lowpass', 1500, 300, 0.2, 0.2); T('triangle', 1320, 1900, 0.18, 0.05, 0.06); break;
       case 'heal': [660, 880, 1320].forEach((f, i) => T('sine', f, f * 1.02, 0.22, 0.1, i * 0.06)); N('highpass', 5000, 7000, 0.2, 0.04); break;

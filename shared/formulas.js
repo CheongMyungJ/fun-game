@@ -3,9 +3,10 @@ import { CLASSES } from './classes.js';
 import { ITEMS, RARITY, TRADE } from './items.js';
 import { TOWN_BY_ID } from './world.js';
 import { EQUIP_SLOTS } from './constants.js';
+import { MOD_KEYS, gearMods } from './gear.js';
 
 export function xpToNext(lv) {
-  return Math.round(40 * Math.pow(lv, 1.9) + 60 * lv);
+  return Math.round((40 * Math.pow(lv, 1.9) + 60 * lv) * (1 + 0.06 * Math.max(0, lv - 8)));
 }
 export function lifeXpToNext(lv) {
   return 40 + lv * lv * 20;
@@ -32,30 +33,55 @@ export function equipStats(inst) {
   };
 }
 
-// 플레이어 최종 능력치. buffs: [{ atk?, def?, mhp?, crit? }] (배율 가산)
-export function playerStats(classId, lv, equipment, buffs = []) {
+// 플레이어 최종 능력치.
+//   buffs: 이로운 효과 [{ atk?, def?, ... }],  extra: 심신 수련·가호·칭호가 주는 능력 배율들. 이름과 뜻은 gear.js 의 MOD_KEYS
+//   돌려주는 mods: 치명타 피해, 재사용 감소처럼 따로 쓰는 배율 묶음
+export function playerStats(classId, lv, equipment, buffs = [], extra = []) {
   const b = CLASSES[classId].base;
   let mhp = b.hp + b.hpL * lv, mmp = b.mp + b.mpL * lv;
   let atk = b.atk + b.atkL * lv, def = b.def + b.defL * lv, crit = b.crit;
+  const m = {};
+  for (const k of MOD_KEYS) m[k] = 0;
+  const add = (o) => { for (const k of MOD_KEYS) if (o[k]) m[k] += o[k]; };
   for (const slot of EQUIP_SLOTS) {
-    const s = equipStats(equipment?.[slot]);
+    const it = equipment?.[slot];
+    if (!it) continue;
+    const s = equipStats(it);
     atk += s.atk; def += s.def; mhp += s.hp; crit += s.crit;
+    add(gearMods(it));
   }
-  let ma = 1, md = 1, mh = 1, regen = 0;
-  for (const bf of buffs) {
-    ma += bf.atk || 0; md += bf.def || 0; mh += bf.mhp || 0; crit += bf.crit || 0; regen += bf.regen || 0;
-  }
+  for (const o of buffs) add(o);
+  for (const o of extra) add(o);
+  m.cdr = Math.min(CDR_MAX, m.cdr);
+  m.leech = Math.min(LEECH_MAX, m.leech);
   return {
-    mhp: Math.round(mhp * mh), mmp: Math.round(mmp), atk: Math.round(atk * ma), def: Math.round(def * md),
-    crit: Math.min(0.75, crit), regen,
+    mhp: Math.round(mhp * (1 + m.mhp)), mmp: Math.round(mmp), atk: Math.round(atk * (1 + m.atk)), def: Math.round(def * (1 + m.def)),
+    crit: Math.min(0.75, crit + m.crit), regen: m.regen, mods: m,
   };
 }
+export const CDR_MAX = 0.45, LEECH_MAX = 0.12;
+export const CRIT_MULT = 1.6;
 
-// 피해량. rand: 0..1 난수
-export function calcDamage(atk, mult, def, crit, rand) {
+// 피해량. rand: 0..1 난수, critMul: 치명타 배율
+export function calcDamage(atk, mult, def, crit, rand, critMul = CRIT_MULT) {
   let d = atk * mult * (100 / (100 + def * 2)) * (0.9 + 0.2 * rand);
-  if (crit) d *= 1.6;
+  if (crit) d *= critMul;
   return Math.max(1, Math.round(d));
+}
+
+// 몬스터가 플레이어에게 주는 피해. 같은 방어력이라도 상대의 레벨이 높을수록 덜 막아 준다
+export const guardBase = (lv) => 45 + 9 * lv;
+export function hurtDamage(atk, mult, def, lv, rand) {
+  const c = guardBase(lv);
+  return Math.max(1, Math.round(atk * mult * (c / (c + def)) * (0.9 + 0.2 * rand)));
+}
+
+// 전투력: 장비와 성장을 한눈에 견주는 값(표시용)
+export function powerScore(s) {
+  const m = s.mods || {};
+  const dmg = s.atk * (1 + s.crit * (CRIT_MULT - 1 + (m.critd || 0))) * (1 + ((m.skill || 0) + (m.basic || 0) + (m.boss || 0)) * 0.4) / (1 - (m.cdr || 0) * 0.5);
+  const ehp = s.mhp * (1 + s.def / 50);
+  return Math.round(dmg * 6 + ehp * 0.55);
 }
 
 // 강화: 현재 강화 수치 e 에서 e+1 로 갈 때

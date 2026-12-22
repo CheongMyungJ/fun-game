@@ -3,6 +3,7 @@
 import { state, events } from './state.js';
 import { WS_PATH } from '@shared/protocol.js';
 import { reportError } from './report.js';
+import { newBuild } from '@shared/growth.js';
 
 const PING_MS = 4000;
 const DEAD_MS = 14000;          // 이만큼 아무 소식이 없으면 끊긴 것으로 본다(이동 통신망이 바뀌면 끊김 통지가 안 온다)
@@ -102,6 +103,7 @@ function applyWelcome(msg) {
   state.me = {
     id: msg.id, name: c.name, classId: c.classId, lv: c.lv, xp: c.xp, gold: c.gold, x: c.x, z: c.z, r: c.r || 0,
     hp: c.hp, mp: c.mp, sta: c.sta ?? 100, mhp: c.mhp, mmp: c.mmp, atk: c.atk, def: c.def, crit: c.crit, dead: !!c.dead, gm: !!c.gm,
+    rage: c.rage || 0, mods: c.mods || {},
   };
   state.inv = c.inv || [];
   state.eq = c.eq || {};
@@ -115,8 +117,29 @@ function applyWelcome(msg) {
   for (const b of msg.bosses || []) state.bosses[b.m] = { up: !!b.up, at: b.at || 0 };
   state.party = null;
   state.blocks = [];
+  state.sk = c.sk || newBuild();
+  state.deeds = c.deeds || { cnt: {}, got: [], title: '' };
+  state.trial = c.trial || { best: 0, wk: '', wf: 0, last: 0 };
+  state.run = null;
+  state.events = new Map((msg.events || []).map((e) => [e.id, e]));
   state.duel = null;
   state.auto = false;
+}
+
+// 산군의 시련. 진행 상황은 state.run 에 모아 둔다
+function applyTrial(m) {
+  const r = state.run;
+  if (m.s === 'rec') state.trial = m.trial;
+  else if (m.s === 'in') state.run = { f: m.f, start: m.start, m: m.m, boons: m.boons || {}, phase: 'pick', ch: null, picks: 0, wait: 0, down: false, left: 0 };
+  else if (m.s === 'end') state.run = null;
+  else if (!r) return;
+  else if (m.s === 'pick') Object.assign(r, { phase: 'pick', ch: m.ch, picks: m.left, until: m.until });
+  else if (m.s === 'picked') Object.assign(r, { ch: null, wait: m.wait });
+  else if (m.s === 'boons') r.boons = m.boons;
+  else if (m.s === 'floor') Object.assign(r, { phase: 'ready', f: m.f, lv: m.lv, boss: m.boss, at: m.at, ch: null, left: 0, until: 0, down: false });
+  else if (m.s === 'left') Object.assign(r, { phase: 'fight', left: m.n, w: m.w, ws: m.ws, until: m.until });
+  else if (m.s === 'clear') Object.assign(r, { phase: 'pick', until: 0, left: 0, cleared: m.f, down: false });
+  else if (m.s === 'down') r.down = true;
 }
 
 // 상태를 갱신하는 메시지들. 그 밖의 메시지는 handlers 로.
@@ -146,6 +169,20 @@ function dispatch(msg) {
       else if (msg.s === 'none') state.party = null;
       events.emit('party', msg);
       break;
+    case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;
+    case 'cnt': state.deeds.cnt[msg.k] = msg.v; events.emit('cnt', msg); break;
+    case 'deed':
+      if (msg.s === 'got' && !state.deeds.got.includes(msg.id)) state.deeds.got.push(msg.id);
+      if (msg.s === 'title') state.deeds.title = msg.id || '';
+      events.emit('deed', msg);
+      break;
+    case 'trial': applyTrial(msg); events.emit('trial', msg); break;
+    case 'event':
+      if (msg.s === 'start') state.events.set(msg.e.id, msg.e);
+      else if (msg.s === 'prog') { const e = state.events.get(msg.id); if (e) { e.v = msg.v; e.x = msg.x; e.z = msg.z; } }
+      else if (msg.s === 'end') { msg.e = state.events.get(msg.id); state.events.delete(msg.id); }
+      events.emit('event', msg);
+      break;
     case 'pst':
       if (state.party) {
         for (const [cid, hp, mhp, lv, x, z, id] of msg.m) {
@@ -155,7 +192,7 @@ function dispatch(msg) {
         events.emit('pst', msg);
       }
       break;
-    case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'notice':
+    case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'reroll': case 'notice':
       events.emit(msg.t, msg); break;
     case 'err': events.emit('sys', { text: msg.msg, kind: 'warn' }); break;
     default: break;

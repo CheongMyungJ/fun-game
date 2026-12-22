@@ -1,49 +1,14 @@
-// 무공(스킬)·임무(퀘스트)·생활 패널
+// 임무(퀘스트)·생활 패널
 import { josa } from '@shared/josa.js';
 import { state, countItem } from '../state.js';
 import { net } from '../net.js';
-import { CLASSES, SKILLS } from '@shared/classes.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { ITEMS, RECIPES } from '@shared/items.js';
 import { NPC_BY_ID, TOWN_BY_ID, NODE_TYPES, LAKE } from '@shared/world.js';
-import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL, DODGE } from '@shared/constants.js';
+import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL } from '@shared/constants.js';
 import { lifeXpToNext } from '@shared/formulas.js';
 import { h, fmt, itemTile, coin, bar, tabs, confirmDialog } from './dom.js';
-import { CLASS_GLYPH } from './p_bag.js';
 import { renderDaily, dailyReady } from './p_people.js';
-
-// ------------------------------------------------------------ 무공
-export function skillsPanel() {
-  return {
-    title: '무공', seal: '武',
-    render() {
-      const me = state.me;
-      const cls = CLASSES[me.classId];
-      const row = (glyph, name, chips, desc, locked, color) => h('div', { class: 'sk-row' + (locked ? ' locked' : '') },
-        h('div', { class: 'glyph', style: color ? { '--gc': color } : null }, glyph),
-        h('div', { class: 'sk-txt' },
-          h('div', { class: 'sk-name' }, h('b', null, name), chips.map(([t, c]) => h('span', { class: 'chip ' + (c || '') }, t))),
-          h('p', null, desc)));
-      const list = h('div', { class: 'sk-list' });
-      list.appendChild(row(CLASS_GLYPH[me.classId], '기본 공격', [[`${cls.basic.length}연타`], ['내공 0']],
-        '공격 버튼을 이어서 누르면 연속 공격이 나갑니다. 마지막 타격이 가장 강합니다.', false, cls.color));
-      list.appendChild(row('避', '회피', [[`기력 ${DODGE.cost}`]],
-        '누른 방향으로 빠르게 몸을 날립니다. 움직이는 동안에는 공격을 맞지 않습니다. 붉은 예고 표시가 보이면 피하세요.', false, '#8a8a8a'));
-      for (const id of cls.skills) {
-        const s = SKILLS[id];
-        const locked = me.lv < s.lv;
-        list.appendChild(row(s.glyph, s.name,
-          [[locked ? `Lv.${s.lv}에 습득` : `Lv.${s.lv}`, locked ? 'bad' : 'ok'], [`내공 ${s.mp}`, 'mp'], [`재사용 ${s.cd}초`]],
-          s.desc, locked, s.fx?.color));
-      }
-      return h('div', { class: 'sk scroll', 'data-scroll': 'sk' },
-        h('div', { class: 'sk-class' },
-          h('div', { class: 'ch-badge', style: { '--cc': cls.color } }, CLASS_GLYPH[me.classId]),
-          h('div', null, h('b', null, cls.name), h('small', null, cls.role), h('p', null, cls.desc))),
-        list);
-    },
-  };
-}
 
 // ------------------------------------------------------------ 임무 공용 함수
 export function npcWhere(npcId) {

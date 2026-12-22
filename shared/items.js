@@ -1,5 +1,5 @@
 // 아이템, 장비, 제작법, 상점, 낚시, 무역품 정의.
-// 인벤토리 칸 형식:  쌓이는 아이템 { id, n }  /  장비 { id, r(등급 0~4), e(강화 0~10), f(강화 실패 누적) }
+// 인벤토리 칸 형식:  쌓이는 아이템 { id, n }  /  장비 { id, r(등급 0~4), e(강화 0~10), f(강화 실패 누적), o·u·q(옵션, gear.js) }
 
 export const RARITY = [
   { id: 0, name: '일반', color: '#d9d4c7', mult: 1.0 },
@@ -14,13 +14,14 @@ export const ITEMS = {};
 const CLS_NAME = { swordsman: '검객', archer: '궁사', mage: '도사', assassin: '자객' };
 const add = (id, def) => { ITEMS[id] = { id, stack: 99, value: 1, ...def }; };
 
-// ------------------------------------------------------------ 장비 (5단계)
+// ------------------------------------------------------------ 장비 (6단계)
 export const TIERS = [
   { t: 1, lv: 1, pre: '낡은', value: 20 },
   { t: 2, lv: 5, pre: '무쇠', value: 120 },
   { t: 3, lv: 10, pre: '강철', value: 420 },
   { t: 4, lv: 15, pre: '명장의', value: 1200 },
   { t: 5, lv: 20, pre: '산군의', value: 3000 },
+  { t: 6, lv: 25, pre: '천룡의', value: 6500 },
 ];
 export const WEAPON_KINDS = {
   sword: { name: '환도', icon: '🗡️', cls: 'swordsman' },
@@ -28,11 +29,11 @@ export const WEAPON_KINDS = {
   staff: { name: '신목 지팡이', icon: '🪄', cls: 'mage' },
   dagger: { name: '쌍비수', icon: '🔪', cls: 'assassin' },
 };
-const W_ATK = [8, 20, 38, 62, 95];
-const A_DEF = { head: [2, 5, 10, 16, 24], body: [4, 10, 19, 31, 47], feet: [2, 5, 10, 16, 24] };
-const A_HP = { head: [8, 20, 40, 70, 110], body: [20, 50, 100, 170, 260], feet: [6, 16, 32, 56, 90] };
-const ACC_ATK = [2, 5, 9, 15, 23];
-const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06];
+const W_ATK = [8, 20, 38, 62, 95, 134];
+const A_DEF = { head: [2, 5, 10, 16, 24, 33], body: [4, 10, 19, 31, 47, 65], feet: [2, 5, 10, 16, 24, 33] };
+const A_HP = { head: [8, 20, 40, 70, 110, 160], body: [20, 50, 100, 170, 260, 370], feet: [6, 16, 32, 56, 90, 130] };
+const ACC_ATK = [2, 5, 9, 15, 23, 32];
+const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075];
 const A_NAME = { head: '투구', body: '갑옷', feet: '가죽신', acc: '노리개' };
 const A_ICON = { head: '🪖', body: '🥋', feet: '🥾', acc: '📿' };
 
@@ -93,7 +94,14 @@ add('fox_orb', { name: '여우 구슬', type: 'mat', icon: '🔮', value: 40, de
 add('imugi_scale', { name: '이무기 비늘', type: 'mat', icon: '🐉', value: 48, desc: '용이 되지 못한 이무기의 비늘.' });
 add('statue_core', { name: '석상의 핵', type: 'mat', icon: '🗿', value: 58, desc: '석상 병사를 움직이던 돌심장.' });
 add('shadow_fur', { name: '먹범의 털', type: 'mat', icon: '🖤', value: 70, desc: '먹물처럼 검은 범의 털.' });
+add('yacha_horn', { name: '야차의 뿔', type: 'mat', icon: '📯', value: 90, desc: '저승 어귀를 지키는 야차의 검붉은 뿔.' });
+add('shade_cloth', { name: '그슨대의 그림자', type: 'mat', icon: '🌑', value: 105, desc: '손에 쥐어도 잡히지 않는 어둠 한 자락.' });
+add('ember', { name: '불개의 불씨', type: 'mat', icon: '🔥', value: 120, desc: '해를 물려던 불개가 품은 꺼지지 않는 불씨.' });
+add('gang_scale', { name: '강철이의 비늘', type: 'mat', icon: '🐉', value: 1500, desc: '지나간 자리마다 풀이 마른다는 강철이의 비늘.' });
 add('tiger_claw', { name: '흑호의 발톱', type: 'mat', icon: '🐅', value: 800, desc: '호랑이언덕의 주인, 흑호의 발톱.' });
+
+// 장비를 분해하면 나오고, 재련에 쓴다
+add('essence', { name: '기운 조각', type: 'mat', icon: '✨', stack: 999, value: 2, desc: '장비를 분해하면 나오는 기운. 대장장이에게 가져가면 장비의 옵션을 다시 뽑을 수 있다.' });
 
 // 강화석
 add('stone_w', { name: '무기 영석', type: 'stone', icon: '🔷', value: 30, buy: 240, desc: '무기를 강화할 때 쓰는 영험한 돌.' });
@@ -170,6 +178,7 @@ export const RECIPES = [
     R(`r_w_${k}_3`, 'forge', 'craft', 5, 70, { id: `w_${k}_3`, n: 1, r: 1 }, [{ id: 'iron_ingot', n: 6 }, { id: 'copper_ingot', n: 3 }, { id: 'wolf_fang', n: 5 }]),
     R(`r_w_${k}_4`, 'forge', 'craft', 9, 160, { id: `w_${k}_4`, n: 1, r: 2 }, [{ id: 'copper_ingot', n: 8 }, { id: 'jade', n: 4 }, { id: 'fox_orb', n: 6 }]),
     R(`r_w_${k}_5`, 'forge', 'craft', 13, 400, { id: `w_${k}_5`, n: 1, r: 2 }, [{ id: 'copper_ingot', n: 12 }, { id: 'jade', n: 8 }, { id: 'shadow_fur', n: 10 }, { id: 'tiger_claw', n: 1 }]),
+    R(`r_w_${k}_6`, 'forge', 'craft', 16, 700, { id: `w_${k}_6`, n: 1, r: 3 }, [{ id: 'jade', n: 14 }, { id: 'yacha_horn', n: 10 }, { id: 'ember', n: 10 }, { id: 'gang_scale', n: 1 }]),
   ]),
   R('r_a_body_2', 'forge', 'craft', 2, 28, { id: 'a_body_2', n: 1, r: 1 }, [{ id: 'boar_hide', n: 6 }, { id: 'iron_ingot', n: 2 }]),
   R('r_a_head_2', 'forge', 'craft', 2, 22, { id: 'a_head_2', n: 1, r: 1 }, [{ id: 'boar_hide', n: 3 }, { id: 'iron_ingot', n: 2 }]),
@@ -182,6 +191,13 @@ export const RECIPES = [
   R('r_a_head_4', 'forge', 'craft', 9, 120, { id: 'a_head_4', n: 1, r: 2 }, [{ id: 'copper_ingot', n: 5 }, { id: 'statue_core', n: 4 }]),
   R('r_a_feet_4', 'forge', 'craft', 9, 120, { id: 'a_feet_4', n: 1, r: 2 }, [{ id: 'copper_ingot', n: 4 }, { id: 'imugi_scale', n: 5 }]),
   R('r_a_acc_4', 'forge', 'craft', 10, 170, { id: 'a_acc_4', n: 1, r: 2 }, [{ id: 'jade', n: 6 }, { id: 'fox_orb', n: 6 }, { id: 'statue_core', n: 3 }]),
+  R('r_a_body_5', 'forge', 'craft', 13, 340, { id: 'a_body_5', n: 1, r: 2 }, [{ id: 'copper_ingot', n: 12 }, { id: 'shadow_fur', n: 12 }, { id: 'tiger_claw', n: 1 }]),
+  R('r_a_head_5', 'forge', 'craft', 12, 280, { id: 'a_head_5', n: 1, r: 2 }, [{ id: 'copper_ingot', n: 8 }, { id: 'shadow_fur', n: 8 }, { id: 'statue_core', n: 6 }]),
+  R('r_a_feet_5', 'forge', 'craft', 12, 280, { id: 'a_feet_5', n: 1, r: 2 }, [{ id: 'copper_ingot', n: 6 }, { id: 'shadow_fur', n: 10 }]),
+  R('r_a_body_6', 'forge', 'craft', 16, 620, { id: 'a_body_6', n: 1, r: 3 }, [{ id: 'jade', n: 12 }, { id: 'yacha_horn', n: 12 }, { id: 'shade_cloth', n: 8 }, { id: 'gang_scale', n: 1 }]),
+  R('r_a_head_6', 'forge', 'craft', 15, 480, { id: 'a_head_6', n: 1, r: 2 }, [{ id: 'jade', n: 8 }, { id: 'yacha_horn', n: 10 }]),
+  R('r_a_feet_6', 'forge', 'craft', 15, 480, { id: 'a_feet_6', n: 1, r: 2 }, [{ id: 'jade', n: 6 }, { id: 'shade_cloth', n: 10 }]),
+  R('r_a_acc_6', 'forge', 'craft', 16, 560, { id: 'a_acc_6', n: 1, r: 2 }, [{ id: 'jade', n: 12 }, { id: 'ember', n: 10 }, { id: 'shade_cloth', n: 6 }]),
 ];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

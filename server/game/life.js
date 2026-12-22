@@ -1,12 +1,14 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
 import { josa } from '../../shared/josa.js';
-import { NODE_TYPES, fishingSpotAt } from '../../shared/world.js';
+import { NODE_TYPES, ZONES, areaAt, fishingSpotAt } from '../../shared/world.js';
 import { ITEMS, FISH_TABLE, FISHING } from '../../shared/items.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
 import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
-import { addItem, countItem, removeItem } from './inventory.js';
+import { addItem, countItem, removeItem, freeSlots } from './inventory.js';
 import { questCredit } from './quests.js';
+import { countDeed } from './deeds.js';
+import { giveItems, rollDrop } from './rewards.js';
 import { isInt, randInt, randRange, weightedPick } from './util.js';
 
 export function addLifeXp(world, p, skill, xp) {
@@ -36,13 +38,15 @@ export function stopLife(world, p, why) {
 }
 
 // ---------------------------------------------------------------- 채집
+const gone = (node) => (node?.type === 'chest' ? '이미 누군가 열어 갔습니다.' : '이미 누군가 캐 갔습니다.');
+
 export function handleGather(world, p, msg) {
   if (!isInt(msg.id, 1, 1e9) || p.dead || p.stunUntil > world.now) return;
   const node = world.nodes.get(msg.id);
   if (!node) return;
   if (Math.hypot(p.x - node.x, p.z - node.z) > INTERACT_RANGE + 1) return world.sys(p, '너무 멉니다.', 'warn');
   const type = NODE_TYPES[node.type];
-  if (!node.up) return world.send(p, { t: 'gather', s: 'cancel', why: '이미 누군가 캐 갔습니다.' });
+  if (!node.up) return world.send(p, { t: 'gather', s: 'cancel', why: gone(node) });
   if (p.life.gather.lv < type.lv) return world.sys(p, `채집 Lv.${type.lv} 필요`, 'warn');
   stopLife(world, p, '');
   p.gather = { id: node.id, endAt: world.now + type.dur * 1000, x: p.x, z: p.z };
@@ -56,8 +60,9 @@ function finishGather(world, p) {
   const node = world.nodes.get(g.id);
   p.gather = null;
   world.setSt(p, p.st & ~ST_GATHER);
-  if (!node || !node.up) return world.send(p, { t: 'gather', s: 'cancel', why: '이미 누군가 캐 갔습니다.' });
+  if (!node || !node.up) return world.send(p, { t: 'gather', s: 'cancel', why: gone(node) });
   const type = NODE_TYPES[node.type];
+  if (type.kind === 'chest') return openChest(world, p, node, type);
   let n = randInt(type.n[0], type.n[1]);
   if (Math.random() < gatherBonusChance(p.life.gather.lv)) n++;
   const left = addItem(p.inv, type.item, n);
@@ -73,11 +78,38 @@ function finishGather(world, p) {
   world.sendInv(p);
   addLifeXp(world, p, 'gather', type.xp);
   questCredit(world, p, 'gather', type.kind, 1);
+  countDeed(world, p, 'gather', 1);
+}
+
+// 보물 궤짝: 그 자리의 지역 레벨에 맞는 물건이 나온다
+export function chestLevel(x, z) {
+  const area = areaAt(x, z), zone = area.kind === 'zone' && ZONES.find((o) => o.id === area.id);
+  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : 8;
+}
+function openChest(world, p, node, type) {
+  if (freeSlots(p.inv) < 2) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 두 칸 이상 비워 두세요.' });
+  node.up = 0;
+  node.respawnAt = world.now + type.respawn * 1000 * (0.7 + Math.random() * 0.6);
+  world.sendNear(node, { t: 'node', id: node.id, up: 0 });
+  world.send(p, { t: 'gather', s: 'done', id: node.id });
+  const lv = Math.max(1, Math.min(chestLevel(node.x, node.z), p.lv + 4));
+  const items = [{ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, Math.min(6, Math.floor(lv / 5) + 1), 1)];
+  const extra = Math.random();
+  if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 8) });
+  else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : 'pot_hp3', n: 3 });
+  const gold = Math.round((12 + lv * 9) * (0.8 + Math.random() * 0.4) * (1 + p.stats.mods.gold));
+  const got = giveItems(world, p, items);
+  p.gold += gold;
+  world.send(p, { t: 'loot', items: got, gold, xp: 0, chest: 1 });
+  world.sendGold(p);
+  world.sendInv(p);
+  questCredit(world, p, 'chest', node.type, 1);
+  countDeed(world, p, 'chest', 1);
 }
 
 // ---------------------------------------------------------------- 낚시
 export function handleFish(world, p) {
-  if (p.dead || p.stunUntil > world.now || p.fishing) return;
+  if (p.dead || p.stunUntil > world.now || p.fishing || p.run) return;
   const spot = fishingSpotAt(p.x, p.z);
   if (!spot) return world.send(p, { t: 'fish', s: 'fail', why: '물가에서만 낚시할 수 있습니다.' });
   stopLife(world, p, '');
@@ -111,6 +143,7 @@ export function handleFishReel(world, p) {
   world.sendInv(p);
   addLifeXp(world, p, 'fish', entry[2] ? FISHING.rareXp : FISHING.xp);
   questCredit(world, p, 'fish', id, 1);
+  countDeed(world, p, 'fish', 1);
   if (entry[2]) world.sys(p, `귀한 ${josa(ITEMS[id].name, '을')} 낚았습니다!`, 'good');
 }
 

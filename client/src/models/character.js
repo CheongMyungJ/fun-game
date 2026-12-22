@@ -204,6 +204,24 @@ const NPC_LOOK = {
     stance: { armL: [-0.1, 0, 0.15], foreL: [-1.3, 0, 0], armR: [0.02, 0, -0.1], foreR: [-0.25, 0, 0] },
     gait: { leg: 0.4, knee: 0.7, f1: 9 },
   },
+  // 무녀: 흰 장옷에 붉은 치마, 부채와 방울
+  shaman: {
+    spec: {
+      build: 'f', hair: '#1e1a22', hair2: '#4a3a52', eye: '#8a3a6a', hairStyle: 'long', bangs: 'f', sideLock: -56,
+      skirt: '#c8283a', skirtFlare: 0.36, skirtLen: 1.0, coat: '#fbf8f2', coat2: '#f0eae0', coatLen: 0.5, coatFlare: 0.28, trim: '#e8c35a', ribbon: '#3a6ad0', hem: '#e8c35a', sash: '#3a6ad0', sashLen: 0.5,
+      sleeve: 'wide', cuff: '#e8c35a', boots: '#f6f3ea', face: { style: 'f', blush: 0.3 },
+      extras(B) {
+        // 오른손의 방울 다발
+        B.cyl(0.011, 0.011, 0.24, 6, '#8a2a20', { bone: 'handR', pos: [0, 0.03, 0.03] });
+        for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; B.orb(0.021, '#ffd76a', { bone: 'handR', pos: [Math.sin(a) * 0.045, 0.16 + (i % 2) * 0.03, 0.03 + Math.cos(a) * 0.045] }, 8, 6); }
+        for (const [i, col] of [[-1, '#e8503a'], [0, '#3a6ad0'], [1, '#f6d040']]) B.box(0.022, 0.3, 0.006, col, { bone: 'handR', pos: [i * 0.024, -0.17, 0.05] });
+        // 머리의 금빛 관 장식
+        for (const [x, h] of [[-0.05, 0.05], [0, 0.08], [0.05, 0.05]]) B.cone(0.016, h, 5, '#ffd76a', { bone: 'head', pos: [x, 0.3 + h / 2, 0.06] });
+      },
+    },
+    stance: { armR: [-0.4, 0, -0.25], foreR: [-1.35, 0.3, 0], handR: [-0.1, 0, 0], armL: [-0.1, 0, 0.22], foreL: [-1.15, -0.7, 0], spine: [-0.02, 0, 0] },
+    gait: { leg: 0.4, knee: 0.7, f1: 9 },
+  },
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
     spec: {
@@ -269,6 +287,7 @@ const W_TIER = [
   { size: 1.05, metal: '#cfd9e4', metal2: '#f1f6fb', guard: '#c9a23f', wrap: '#22304f', wood: '#4a2f1c', accent: '#3a7bd5', gem: '#58b8f0', glow: null },
   { size: 1.1, metal: '#dcecff', metal2: '#ffffff', guard: '#e8c35a', wrap: '#5a1f1f', wood: '#3a2416', accent: '#e8c35a', gem: '#8ad8ff', glow: '#9fdcff' },
   { size: 1.16, metal: '#ffe9b8', metal2: '#fffdf0', guard: '#ffd76a', wrap: '#3a1a10', wood: '#2a1a12', accent: '#ff8a2a', gem: '#ffb347', glow: '#ffa63a' },
+  { size: 1.22, metal: '#b8fff0', metal2: '#ffffff', guard: '#e8483a', wrap: '#2a1050', wood: '#1c1226', accent: '#ff5a4a', gem: '#7affea', glow: '#4affe0' },
 ];
 const GRIP_Y = -0.045;
 const weaponCache = new Map();
@@ -299,7 +318,7 @@ const scaleSt = (st, k, ky = 1, kt = 1) => st.map(([z, ye, ys, t]) => { const m 
 function buildWeapon(kind, tier) {
   const key = kind + tier;
   if (weaponCache.has(key)) return weaponCache.get(key);
-  const T = W_TIER[Math.min(5, Math.max(1, tier | 0))];
+  const T = W_TIER[Math.min(6, Math.max(1, tier | 0))];
   const B = new Builder(null, { uv: true });
   const G = new Builder();
   const k = T.size, g = GRIP_Y;

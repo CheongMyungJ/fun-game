@@ -1236,6 +1236,10 @@ export class FX {
     if (shape.shape === 'circle') {
       const r = shape.rad;
       geo = decalGeometry(28, 5, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * r * v, Math.cos(a) * r * v, v, v]; }, x, z, yaw);
+    } else if (shape.shape === 'ring') {
+      // 고리: 안쪽은 안전하다. 안쪽과 바깥쪽 테두리를 모두 밝게 그린다
+      const r0 = shape.inner, r1 = shape.rad;
+      geo = decalGeometry(36, 6, (u, v) => { const a = u * Math.PI * 2, r = r0 + (r1 - r0) * v; return [Math.sin(a) * r, Math.cos(a) * r, v, Math.abs(v * 2 - 1)]; }, x, z, yaw);
     } else if (shape.shape === 'arc') {
       const r = shape.range, half = ((shape.angle || 90) * Math.PI) / 360;
       geo = decalGeometry(16, 5, (u, v) => { const a = (u * 2 - 1) * half; return [Math.sin(a) * r * v, Math.cos(a) * r * v, v, Math.max(v, Math.abs(u * 2 - 1) * (v > 0.05 ? 1 : 0))]; }, x, z, yaw);
@@ -1249,11 +1253,13 @@ export class FX {
     m.renderOrder = 3;
     m.frustumCulled = false;
     const total = dur + 0.2;
+    // 터지는 번쩍임. 넓은 장판은 화면이 하얗게 덮이지 않도록 옅게
+    const wide = shape.rad || (shape.range ? shape.range * 0.6 : Math.sqrt((shape.len || 4) * (shape.wid || 2)) * 0.6), glare = strength * Math.max(0.22, Math.min(1, 2.6 / wide));
     return this._add(m, total, (k, dt, e) => {
       const t = e.t;
       mat.uniforms.uProgress.value = Math.min(1, t / Math.max(0.05, dur));
       mat.uniforms.uAlpha.value = (t < dur ? Math.min(1, t / 0.1) : Math.max(0, 1 - (t - dur) / 0.2)) * strength;
-      mat.uniforms.uFlash.value = t < dur ? 0 : Math.max(0, 1 - (t - dur) / 0.12) * strength;
+      mat.uniforms.uFlash.value = t < dur ? 0 : Math.max(0, 1 - (t - dur) / 0.12) * glare;
     });
   }
 }

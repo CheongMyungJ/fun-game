@@ -1,6 +1,6 @@
 // 월드 장식: 나무·바위·덤불(인스턴싱), 마을 구조물, 다리/선착장. 그리고 충돌체.
 import * as THREE from 'three';
-import { WORLD, TOWNS, HILL, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist } from '@shared/world.js';
+import { WORLD, TOWNS, HILL, ALTAR, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist } from '@shared/world.js';
 import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
 import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS } from './terrain.js';
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
@@ -21,6 +21,8 @@ const BIOME_TREES = {
   marsh: { d: 0.14, types: [['willow', 0.6], ['dead', 0.4]] },
   ruins: { d: 0.1, types: [['dead', 0.35], ['pine', 0.35], ['broadleaf', 0.3]] },
   hill: { d: 0.17, types: [['dead', 0.7], ['pine', 0.3]] },
+  nether: { d: 0.11, types: [['dead', 0.92], ['pine', 0.08]] },
+  altar: { d: 0, types: [['pine', 1]] },
 };
 
 // ------------------------------------------------------------ 카메라 가까이의 나무·건물 비쳐 보이기
@@ -222,7 +224,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       const bi = biomeAt(x, z);
       if (h < 0.9 && bi.biome !== 'marsh') continue;
       if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
-      if (Math.hypot(x - HILL.x, z - HILL.z) < 45) continue;
+      if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
       normalAt(x, z, _nrm);
       if (_nrm.y < 0.74) continue;
 

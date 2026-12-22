@@ -1,7 +1,7 @@
 // 전투: 이동 검증, 시전, 판정(부채꼴/원/사각/투사체), 피해, 사망과 부활
-import { getAction } from '../../shared/classes.js';
-import { DODGE, DUEL, DEATH } from '../../shared/constants.js';
-import { calcDamage } from '../../shared/formulas.js';
+import { buildAction } from '../../shared/growth.js';
+import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
+import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { walkable, TOWNS } from '../../shared/world.js';
 import { angleDiff } from '../../shared/noise.js';
 import { insideSolid } from '../../shared/collision.js';
@@ -10,6 +10,9 @@ import { isInvulnerable, addBuff, addBudget, startPoint } from './player.js';
 import { engage, killMonster, stunMonster, knockback } from './monsters.js';
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
+import { gridOf } from './aoi.js';
+import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal } from './effects.js';
+import { trialDeath, leaveTrial } from './trial.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
 const PLAYER_RADIUS = 0.45;
@@ -28,6 +31,10 @@ export function inShape(shape, ox, oz, r, tx, tz, tr) {
     case 'circle': {
       const f = shape.fwd || 0;
       return Math.hypot(tx - (ox + Math.sin(r) * f), tz - (oz + Math.cos(r) * f)) <= shape.rad + tr;
+    }
+    case 'ring': {
+      const d = Math.hypot(dx, dz);
+      return d <= shape.rad + tr && d >= shape.inner;
     }
     case 'rect': {
       const fx = Math.sin(r), fz = Math.cos(r);
@@ -68,7 +75,7 @@ export function applyMove(world, p, x, z, r, mv) {
     }
     p.budget -= dist;
     p.x = x; p.z = z;
-    world.grid.update(p);
+    gridOf(world, p).update(p);
     const act = p.gather || p.fishing;
     if (act && Math.hypot(x - act.x, z - act.z) > 0.6) stopLife(world, p, p.gather ? '움직여서 채집이 취소되었습니다.' : '움직여서 낚시가 취소되었습니다.');
   }
@@ -91,11 +98,13 @@ export function handleDodge(world, p, msg) {
   const now = world.now;
   if (!isNum(msg.r) || p.dead || p.stunUntil > now) return;
   if (now - p.lastDodgeAt < 300) return;
-  if (p.sta < DODGE.cost) { world.send(p, { t: 'castNo', k: 'dodge', why: 'sta' }); return; }
-  p.sta -= DODGE.cost;
+  const cost = dodgeCost(p, DODGE.cost);
+  if (p.sta < cost) { world.send(p, { t: 'castNo', k: 'dodge', why: 'sta' }); return; }
+  p.sta -= cost;
   p.lastDodgeAt = now;
   p.iframeFrom = now;
   p.iframeUntil = now + DODGE.iframe * 1000;
+  const fromX = p.x, fromZ = p.z;
   addBudget(p, DODGE.dist + 1.5);
   // 회피는 진행 중인 동작의 '아직 안 나간' 판정을 끊는다
   if (p.curCast && now < p.curCast.cancelAt) p.cutCast = { seq: p.curCast.seq, before: p.curCast.cancelAt };
@@ -105,6 +114,7 @@ export function handleDodge(world, p, msg) {
   p.sent.sta = Math.floor(p.sta);
   world.send(p, { t: 'me', sta: p.sent.sta });
   world.sendNear(p, { t: 'cast', id: p.id, k: 'dodge', x: r2(p.x), z: r2(p.z), r: r2(normAngle(msg.r)) }, p);
+  onDodge(world, p, fromX, fromZ);
 }
 
 // ---------------------------------------------------------------- 시전
@@ -116,7 +126,7 @@ export function handleCast(world, p, msg) {
   if (typeof k !== 'string' || k.length > 16 || !isNum(msg.r) || p.dead) return;
   const no = (why) => world.send(p, { t: 'castNo', k, why });
   if (p.stunUntil > now) return no('stun');
-  const a = getAction(p.classId, k);
+  const a = buildAction(p.classId, k, p.sk);
   if (!a) return no('none');
   if (!a.basic && p.lv < a.lv) return no('lv');
   if (now < p.actReadyAt) {
@@ -128,6 +138,7 @@ export function handleCast(world, p, msg) {
   }
   if (a.cd && (p.cds[k] || 0) > now + 120) { world.send(p, { t: 'cd', k, until: p.cds[k] }); return no('cd'); }
   if (a.mp && p.mp < a.mp) return no('mp');
+  if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
   stopLife(world, p, '');
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, p.mv);
@@ -141,7 +152,8 @@ export function handleCast(world, p, msg) {
   p.curCast = { seq, cancelAt: now + cancel * 1000 };
 
   if (a.mp) { p.mp -= a.mp; p.sent.mp = Math.floor(p.mp); world.send(p, { t: 'me', mp: p.sent.mp }); }
-  if (a.cd) { p.cds[k] = now + a.cd * 1000; world.send(p, { t: 'cd', k, until: p.cds[k] }); }
+  if (a.ult) { p.rage = 0; p.sent.rage = 0; world.send(p, { t: 'me', rage: 0 }); }
+  if (a.cd) { p.cds[k] = now + a.cd * (1 - (a.ult ? 0 : p.stats.mods.cdr)) * 1000; world.send(p, { t: 'cd', k, until: p.cds[k] }); }
   // 기본 공격의 짧은 걸음은 평소 달리기 예산으로 넉넉하다. 여기서 또 얹어 주면 제자리에서 끝없이 모을 수 있다
   if (a.move && !a.basic) addBudget(p, Math.abs(a.move.dist) + 1.5);
   if (a.iframe) { p.iframeFrom = now + a.iframe[0] * 1000; p.iframeUntil = now + a.iframe[1] * 1000; }
@@ -159,6 +171,7 @@ export function handleCast(world, p, msg) {
 
   const out = { t: 'cast', id: p.id, k, x: r2(p.x), z: r2(p.z), r: r2(r) };
   if (d !== undefined) out.d = r2(d);
+  if (a.trait) out.v = a.trait;
   world.sendNear(p, out, p);
 
   if (a.stealth) {
@@ -166,18 +179,23 @@ export function handleCast(world, p, msg) {
     world.setSt(p, p.st | ST_STEALTH);
   }
   if (a.buff) addBuff(world, p, a.buff, a.buff.dur);
+  if (a.heal) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * a.heal); world.sendVitals(p); world.sendHp(p); }
+  if (a.ult) onUlt(world, p);
 }
+
+const kindOf = (k) => (k[0] === 'b' && k.length === 2 ? 'basic' : k.endsWith('_ult') ? 'ult' : 'skill');
 
 function playerHit(world, p, a, h, r, gx, gz, seq, at) {
   if (p.gone || p.dead || p.stunUntil > world.now) return;
   if (p.cutCast && p.cutCast.seq === seq && at <= p.cutCast.before) return;
   if (h.shape === 'proj') {
-    spawnProjectiles(world, p.id, true, p.x, p.z, r, h, a.id, 0);   // 판정 시각의 시전자 위치에서 출발
+    spawnProjectiles(world, p.id, true, p.x, p.z, r, h, a.id, 0, gridOf(world, p));   // 판정 시각의 시전자 위치에서 출발
     return;
   }
   const ox = gx ?? p.x, oz = gz ?? p.z;
   const targets = [];
-  world.grid.forNear(world.grid.cellOf(ox, oz), (c) => {
+  const g = gridOf(world, p);
+  g.forNear(g.cellOf(ox, oz), (c) => {
     for (const e of c.others) {
       if (e.kind === 'm' && !e.dead && inShape(h, ox, oz, r, e.x, e.z, e.def.radius)) targets.push(e);
     }
@@ -206,13 +224,12 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
   if (t.kind === 'm') {
     if (t.dead) return;
     if (t.state === 'return') { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
-    const crit = Math.random() < p.stats.crit;
-    const dmg = calcDamage(p.stats.atk, h.mult, t.def.def, crit, Math.random());
+    const kind = kindOf(k);
+    const res = strike(world, p, t, h.mult, { kind, k, crit: h.crit, leech: h.leech, stun: h.stun });
+    if (!res) return;
     breakStealth(world, p);
-    p.lastCombatAt = now;
-    t.hp -= dmg;
-    t.dmgBy.set(p.id, (t.dmgBy.get(p.id) || 0) + dmg);
-    const msg = { t: 'hit', s: p.id, g: t.id, d: dmg, c: crit ? 1 : 0, hp: Math.max(0, t.hp), k };
+    const msg = { t: 'hit', s: p.id, g: t.id, d: res.dmg, c: res.crit ? 1 : 0, hp: Math.max(0, t.hp), k };
+    if (t.poiseMax) msg.po = Math.min(100, Math.round((t.poise / t.poiseMax) * 100));
     if (t.hp <= 0) {
       world.sendNear(t, msg);
       killMonster(world, t, p);
@@ -226,6 +243,7 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     engage(world, t, p);
     world.sendNear(t, msg);
     if (stunned) world.setSt(t, t.st | ST_STUN);
+    afterHit(world, p, t, res, kind);
     return;
   }
 
@@ -234,7 +252,7 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
   if (!duel || now < duel.at || t === p || t.dead || (duel.a !== t && duel.b !== t)) return;
   if (isInvulnerable(t, now)) { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
   const crit = Math.random() < p.stats.crit;
-  const dmg = Math.max(1, Math.round(calcDamage(p.stats.atk, h.mult, t.stats.def, crit, Math.random()) * DUEL.dmgMult));
+  const dmg = Math.max(1, Math.round(calcDamage(p.stats.atk, h.mult, t.stats.def * 0.45, crit, Math.random(), CRIT_MULT + p.stats.mods.critd * 0.5) * DUEL.dmgMult));
   breakStealth(world, p);
   p.lastCombatAt = now; t.lastCombatAt = now;
   const before = t.hp;
@@ -256,12 +274,13 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
 }
 
 // ---------------------------------------------------------------- 투사체
-export function spawnProjectiles(world, ownerId, isPlayer, ox, oz, r, h, k, atk) {
+// grid: 쏜 이가 있는 격자, lv: 몬스터 탄의 레벨(피해 계산용)
+export function spawnProjectiles(world, ownerId, isPlayer, ox, oz, r, h, k, atk, grid, lv = 1) {
   const n = h.n || 1;
   for (let i = 0; i < n; i++) {
     const a = projAngle(r, i, n, h.spread || 0);
     world.projectiles.push({
-      owner: ownerId, isPlayer, x: ox, z: oz, r: a, dx: Math.sin(a), dz: Math.cos(a),
+      owner: ownerId, isPlayer, grid, lv, x: ox, z: oz, r: a, dx: Math.sin(a), dz: Math.cos(a),
       speed: h.speed, left: h.range, rad: h.rad, pierce: !!h.pierce, explode: h.explode || 0,
       h, k, atk, seen: new Set(),
     });
@@ -270,7 +289,7 @@ export function spawnProjectiles(world, ownerId, isPlayer, ox, oz, r, h, k, atk)
 
 function explode(world, pr, owner) {
   const targets = [];
-  world.grid.forNear(world.grid.cellOf(pr.x, pr.z), (c) => {
+  pr.grid.forNear(pr.grid.cellOf(pr.x, pr.z), (c) => {
     for (const e of c.others) {
       if (e.kind === 'm' && !e.dead && Math.hypot(e.x - pr.x, e.z - pr.z) <= pr.explode + e.def.radius) targets.push(e);
     }
@@ -283,7 +302,7 @@ function explode(world, pr, owner) {
 // 한 걸음 나아간 뒤 충돌 검사. 탄이 소멸하면 true
 function collidePlayerProj(world, pr, owner) {
   const hits = [];
-  world.grid.forNear(world.grid.cellOf(pr.x, pr.z), (c) => {
+  pr.grid.forNear(pr.grid.cellOf(pr.x, pr.z), (c) => {
     for (const e of c.others) {
       if (e.kind !== 'm' || e.dead || pr.seen.has(e.id)) continue;
       const d = Math.hypot(e.x - pr.x, e.z - pr.z);
@@ -311,7 +330,7 @@ function collidePlayerProj(world, pr, owner) {
 
 function collideMonsterProj(world, pr) {
   let victim = null, best = Infinity;
-  world.grid.forNear(world.grid.cellOf(pr.x, pr.z), (c) => {
+  pr.grid.forNear(pr.grid.cellOf(pr.x, pr.z), (c) => {
     for (const p of c.players) {
       if (p.dead || pr.seen.has(p.id)) continue;
       const d = Math.hypot(p.x - pr.x, p.z - pr.z);
@@ -322,9 +341,10 @@ function collideMonsterProj(world, pr) {
   if (isInvulnerable(victim, world.now)) {
     pr.seen.add(victim.id);   // 무적으로 통과
     world.sendNear(victim, { t: 'miss', s: pr.owner, g: victim.id });
+    onEvade(world, victim);
     return false;
   }
-  damagePlayer(world, pr.owner, victim, calcDamage(pr.atk, pr.h.mult, victim.stats.def, false, Math.random()));
+  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult, victim.stats.def, pr.lv, Math.random()));
   return true;
 }
 
@@ -335,7 +355,7 @@ export function updateProjectiles(world, now, dt) {
     let owner = null, done = false;
     if (pr.isPlayer) {
       owner = world.players.get(pr.owner);
-      if (!owner) done = true;
+      if (!owner || gridOf(world, owner) !== pr.grid) done = true;
     }
     let total = pr.speed * dt;
     while (!done && total > 1e-6) {
@@ -358,10 +378,11 @@ export function damagePlayer(world, srcId, p, dmg) {
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');
+  if (p.hp <= 0) surviveLethal(world, p);
   const hp = Math.max(0, Math.ceil(p.hp));
   p.lastHpB = hp;
   world.sendNear(p, { t: 'hit', s: srcId, g: p.id, d: dmg, c: 0, hp });
-  if (p.hp <= 0) killPlayer(world, p, srcId);
+  if (p.hp <= 0) killPlayer(world, p, srcId); else onHurt(world, p);
 }
 
 export function killPlayer(world, p, byId) {
@@ -377,6 +398,7 @@ export function killPlayer(world, p, byId) {
   p.sent.hp = 0;
   world.send(p, { t: 'me', hp: 0 });
   if (p.duel) endDuel(world, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'death');
+  if (p.run) trialDeath(world, p);
 }
 
 function respawnPoint(p) {
@@ -392,6 +414,7 @@ function respawnPoint(p) {
 export function handleRespawn(world, p) {
   const now = world.now;
   if (!p.dead || now < p.deadAt + DEATH.respawnDelay * 1000 - 100) return;
+  if (p.run) return leaveTrial(world, p);      // 시련에서 쓰러졌으면 포기하고 나간다
   p.dead = false;
   p.hp = Math.ceil(p.stats.mhp * 0.5);
   p.mp = Math.max(p.mp, Math.ceil(p.stats.mmp * 0.5));

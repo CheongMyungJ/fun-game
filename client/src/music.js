@@ -10,6 +10,7 @@ const MOODS = {
   field: { root: 196.0, scale: PYEONG, beat: 0.5, density: 0.5, drum: 0.3 },
   wild: { root: 174.6, scale: GYEMYEON, beat: 0.52, density: 0.5, drum: 0.6 },
   night: { root: 164.8, scale: GYEMYEON, beat: 0.66, density: 0.34, drum: 0.1 },
+  battle: { root: 164.8, scale: GYEMYEON, beat: 0.34, density: 0.78, drum: 1, drive: true },
 };
 // 반 마디(3박)를 채우는 리듬 꼴. 숫자는 박 길이
 const CELLS = [[3], [2, 1], [1, 2], [1, 1, 1], [2, 1], [3]];
@@ -100,6 +101,8 @@ export class Music {
     // 장단
     if (this.half % 2 === 0 && Math.random() < m.drum) this._drum(t0, true);
     if (this.half % 2 === 1 && Math.random() < m.drum * 0.6) this._drum(t0 + m.beat * 2, false);
+    // 싸움: 쉬지 않고 몰아치는 북
+    if (m.drive) { this._drum(t0 + m.beat, false); this._drum(t0 + m.beat * 1.5, this.half % 2 === 1); this._drum(t0 + m.beat * 2.5, false); }
     // 가락
     if (phraseEnd) {
       // 악구 끝은 으뜸음(또는 5도)으로 길게 맺는다

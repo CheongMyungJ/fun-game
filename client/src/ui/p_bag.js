@@ -6,6 +6,8 @@ import { ITEMS } from '@shared/items.js';
 import { CLASSES } from '@shared/classes.js';
 import { INV_SIZE, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/constants.js';
 import { xpToNext, equipStats } from '@shared/formulas.js';
+import { OPTIONS } from '@shared/gear.js';
+import { titleOf } from '@shared/deeds.js';
 import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox } from './dom.js';
 
 export function inventoryPanel(ctx) {
@@ -86,7 +88,7 @@ export function characterPanel(ctx) {
       const idCard = h('div', { class: 'ch-id' },
         h('div', { class: 'ch-badge', style: { '--cc': cls.color } }, CLASS_GLYPH[me.classId] || '武'),
         h('div', { class: 'ch-idtext' },
-          h('b', null, me.name),
+          h('b', null, titleOf(state.deeds.title) ? h('small', { class: 'ttl' }, `「${titleOf(state.deeds.title).name}」 `) : null, me.name),
           h('small', null, `${cls.name} · ${cls.role}`),
           h('div', { class: 'ch-lv' }, h('em', null, 'Lv.' + me.lv),
             bar(maxed ? 1 : me.xp / need, 'xp', maxed ? '최고 레벨' : `${fmt(me.xp)} / ${fmt(need)}`))));
@@ -110,6 +112,9 @@ export function characterPanel(ctx) {
         stat('방어력', fmt(me.def)),
         stat('치명타', pct(me.crit || 0)),
         stat('엽전', fmt(me.gold || 0)));
+      // 옵션·수련·칭호·가호가 더해 준 것(공격력처럼 위에 이미 셈에 든 것은 뺀다)
+      const more = Object.entries(me.mods || {}).filter(([k, v]) => v > 0.0005 && !['atk', 'def', 'mhp', 'crit'].includes(k));
+      const extras = more.length ? h('div', { class: 'ch-more' }, h('h4', null, '더해진 힘'), more.map(([k, v]) => h('div', null, h('span', null, k === 'regen' ? '초당 체력' : OPTIONS[k]?.name || k), h('b', null, k === 'regen' ? `+${v}` : '+' + pct(v))))) : null;
 
       const now = serverNow();
       const buffs = (state.buffs || []).filter((b) => b.until > now);
@@ -127,7 +132,7 @@ export function characterPanel(ctx) {
 
       return h('div', { class: 'chr' },
         h('div', { class: 'chr-left scroll', 'data-scroll': 'chl' }, idCard, slots),
-        h('div', { class: 'chr-mid scroll', 'data-scroll': 'chm' }, h('h4', null, '능력치'), stats, it ? buffBox : null),
+        h('div', { class: 'chr-mid scroll', 'data-scroll': 'chm' }, h('h4', null, '능력치'), stats, extras, it ? buffBox : null),
         h('div', { class: 'chr-right' }, right));
     },
   };

@@ -15,6 +15,7 @@
 //  DELETE /api/characters/:id                      → { ok }
 //  로그인 없이
 //  GET  /api/ranking   → { ok, ranking:[{ name, classId, level }], at }      GET /api/status → { ok, online, max }
+//  GET  /api/trial     → { week, list:[{ name, classId, level, floor }] }     이번 주 시련 순위
 //  POST /api/client-error { message, stack?, where?, gpu?, ver? }  → { ok }     GET /healthz → 상태 점검    GET /metrics → 지표(토큰 필요)
 //  username: 영문/숫자/_ 4~16자, password: 8~64자, 캐릭터 이름: 한글/영문/숫자 2~10자(중복 불가), 계정당 CHAR_SLOTS 개.
 //
@@ -26,8 +27,9 @@
 //  auth      { token, charId }                 접속 후 첫 메시지. 성공하면 welcome
 //  mv        { x, z, r, m }                    내 위치(최대 12Hz). m: 1 이동 중 / 0 정지
 //  cast      { k, x, z, r, d? }                동작 시전. k: 'b0'..(기본 콤보 단계) 또는 스킬 id. d: aim 'ground' 의 전방 거리
-//  dodge     { x, z, r }                       회피(기력 소모, 무적). r: 구르는 방향
-//  gather    { id }                            채집지 엔티티 id 채집 시작      gatherCancel {}
+//                                              필살기는 '<직업>_ult' 이고 기세(rage)가 100 이어야 한다
+//  dodge     { x, z, r }                       회피(기력 소모, 무적). r: 구르는 방향. 맞기 직전이면 간파 → evade
+//  gather    { id }                            채집지 엔티티 id 채집 시작(보물 궤짝도 같다)   gatherCancel {}
 //  fish      {}                                낚시 시작(물가에서)             fishReel {} 입질 때 당기기   fishCancel {}
 //  use       { slot }                          인벤토리 칸의 소모품 사용
 //  equip     { slot }                          인벤토리 칸의 장비 착용(기존 장비와 교체)
@@ -40,6 +42,14 @@
 //  tradeBuy  { npc, item, n }                  무역품 구매    tradeSell { npc, slot, n } 무역품 판매
 //  craft     { npc, recipe, n }                제작/요리 (cook → 주모, forge → 대장장이)
 //  enhance   { npc, where:'inv'|'eq', slot }   강화 (대장장이). slot: 인벤토리 칸 번호 또는 장비 슬롯 이름
+//  salvage   { npc, slots:[칸 번호] }          장비 분해 → 기운 조각 (대장장이)
+//  reroll    { npc, where, slot, i }           재련: 옵션 i 번째 줄을 다시 뽑는다 (대장장이). where, slot 은 enhance 와 같다
+//  skUp      { id }                            기술 점수 하나를 쓴다. id: 스킬 id 또는 심신 수련(PASSIVES) id
+//  skTrait   { id, v:1|2 }                     3단 이상인 기술의 비결을 고른다        skReset {}   엽전을 내고 모두 되돌리기
+//  deed      { id }                            이룬 업적의 보상 받기                  title { id | '' }   칭호 달기/떼기
+//  trialGo   { f, solo? }                      산군의 시련을 f 층부터 시작. 파티장이면 파티원에게 묻는다(solo: 혼자)
+//  trialAns  { ok }   trialPick { id }         파티장의 물음에 답하기 / 가호 고르기
+//  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
 //  qAccept   { id }      qTurnIn { id }      qAbandon { id }
 //  chat      { text, ch?, to? }                채팅. ch: 'all'(기본)|'near'|'party'|'w'(귓속말, to: 받는 사람 이름). 최대 80자
 //  block     { id | n }   unblock { n }        차단/해제(계정 단위). 결과는 blocks
@@ -55,34 +65,42 @@
 //  ping      { c }                             → pong { c, now }
 //
 // ---------------- 서버 → 클라이언트 ----------------
-//  welcome   { id, now, day, char, bosses }    char: 내 전체 상태(아래 CharState). bosses: [{ m, up, at(다시 나타나는 때) }]
+//  welcome   { id, now, day, char, bosses, events }   char: 내 전체 상태(아래 CharState). bosses: [{ m, up, at(다시 나타나는 때) }]
+//                                              events: 진행 중인 돌발 사건 [Event]
 //  err       { msg, fatal?, code? }            오류. fatal 이면 곧 연결이 끊긴다. code: 'auth' 다시 로그인 | 'char' 캐릭터 없음 |
 //                                              'dup' 다른 곳에서 접속 | 'kick' 추방·정지 | 'busy' 잠시 후 다시 접속해 볼 것
 //                                              (err 없이 끊기거나 서버가 1012 로 닫으면 클라이언트가 알아서 다시 접속한다)
 //  enter     { e: [Entity, ...] }              시야에 들어온 엔티티들
 //  leave     { ids: [id, ...] }
 //  snap      { s: [[id, x, z, r, m], ...] }    움직인 엔티티 위치(10Hz). m: 1 이동 / 0 정지. 자기 자신은 포함하지 않음
-//  cast      { id, k, x, z, r, d? }            다른 플레이어의 동작 시전(연출용). k 가 'dodge' 면 회피(r: 구르는 방향)
+//  cast      { id, k, x, z, r, d?, v? }        다른 플레이어의 동작 시전(연출용). k 가 'dodge' 면 회피(r: 구르는 방향). v: 고른 비결
 //  matk      { id, a, x, z, r, tx?, tz? }      몬스터가 공격 a 번 예고 시작 (windup 뒤 판정). atTarget 이면 tx,tz 가 목표 지점
 //  proj      { id, x, z, r, speed, range, rad, n?, spread? }   몬스터가 탄 발사(연출용. 플레이어 탄은 cast 로 연출)
-//  hit       { s, g, d, c, hp, k?, kb?, stun? } s 가 g 에게 d 피해. c: 치명타 1/0, hp: g 의 남은 체력,
-//                                              kb: [x, z] 넉백 후 g 의 위치(몬스터), stun: 초
+//  haz       { id, x, z, rad, dur }            우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다
+//  phase     { id, p, text? }                  우두머리가 p 번째 단계로 넘어감. p 가 0 이면 처음으로 돌아감
+//  hit       { s, g, d, c, hp, k?, kb?, stun?, po? } s 가 g 에게 d 피해. c: 치명타 1/0, hp: g 의 남은 체력,
+//                                              kb: [x, z] 넉백 후 g 의 위치(몬스터), stun: 초, po: 자세가 무너진 정도 0~100(정예·우두머리)
+//                                              k 가 'fx_*' 면 고유 능력·가호가 준 피해
+//  broke     { id, dur }                       정예·우두머리의 자세가 무너져 dur 초 동안 꼼짝 못 하고 피해를 더 받음
+//  evade     { id }                            플레이어가 맞기 직전에 굴러 간파함
+//  fx        { id, f, x, z, rad, r?, to? }     고유 능력·가호 연출. f: 'thunder'|'echo'|'gale'|'thorn'|'phoenix'|'burst'|'foxfire'
 //  miss      { s, g }                          g 가 무적으로 피함
 //  hp        { id, hp, mhp }                   피해 이외의 체력 변화(회복·재생·레벨 업·귀환한 몬스터의 체력 초기화). 자기 자신 것은 me 로 온다
 //  die       { id, by }                        사망. 몬스터는 잠시 뒤 leave 됨
 //  revive    { id, x, z, hp }                  플레이어 부활
 //  st        { id, st }                        엔티티 상태 비트 변경 (아래 ST_*)
 //  lvup      { id, lv }                        누군가 레벨 업(연출)
-//  me        { hp?, mp?, sta?, mhp?, mmp?, atk?, def?, crit?, xp?, lv?, gold? }   내 수치 일부 갱신
+//  me        { hp?, mp?, sta?, rage?, mhp?, mmp?, atk?, def?, crit?, mods?, xp?, lv?, gold? }   내 수치 일부 갱신
+//                                              mods: 장비 옵션·수련·칭호·가호가 더해 준 능력 { [MOD_KEYS]: 비율 }
 //  inv       { inv: [Slot|null x INV_SIZE] }   인벤토리 전체
 //  eq        { eq: { weapon, head, body, feet, acc } }
-//  look      { id, w }                         다른 플레이어의 무기 외형(무기 단계 1~5) 변경
-//  loot      { items: [{ id, n, r? }], gold, xp }   획득 알림
+//  look      { id, w, ti? }                    다른 플레이어의 무기 외형(무기 단계 1~6)·칭호(업적 id) 변경
+//  loot      { items: [{ id, n, r?, u? }], gold, xp, chest? }   획득 알림. u: 전설 고유 능력, chest: 궤짝에서 나옴
 //  q         { q: { active: { [questId]: [목표별 진행 수] }, done: [questId] } }
 //  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp} } }
 //  buffs     { b: [{ id, name, until, atk?, def?, mhp?, regen?, crit? }] }   until: 서버 시각(ms)
 //  cd        { k, until }                      스킬/물약 재사용 가능 시각 통지(서버 기준 보정용). k: 스킬 id 또는 'potion'
-//  castNo    { k, why? }                       시전 거부(재사용 대기/내공 부족 등)
+//  castNo    { k, why? }                       시전 거부. why: 'cd'|'mp'|'rage'(기세)|'sta'(회피 기력)|'lv'|'stun'|'busy'|'none'
 //  pos       { x, z, r? }                      강제 위치 보정/순간이동
 //  gather    { s:'start', id, dur } | { s:'done', id } | { s:'cancel', why? }
 //  node      { id, up }                        채집지 고갈(0)/재생(1)
@@ -90,6 +108,20 @@
 //  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null), sold(최근 이 마을에 팔린 수: 하나 팔 때마다 값이 조금씩 내려간다) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
 //  enh       { ok, e, where, slot }            강화 결과 (ok: 성공 여부, e: 결과 강화 수치)
+//  reroll    { where, slot, i, text }          재련 결과(바뀐 줄의 글)
+//  sk        { sk }                            기술 단련 상태(CharState.sk 와 같은 모양)
+//  cnt       { k, v }                          업적 셈 하나가 바뀜
+//  deed      { s:'done', id } | { s:'got', id } | { s:'title', id }       업적을 이룸 / 보상을 받음 / 칭호를 바꿈
+//  event     { s:'start', e: Event } | { s:'prog', id, v, x, z } | { s:'end', id, ok }      돌발 사건. ok: 해결했으면 1
+//  trial     산군의 시련:
+//            { s:'rec', trial }                          내 기록 갱신
+//            { s:'req', n, f, sec }                      파티장 n 이 함께 가자고 물음        { s:'wait', sec, n } 파티장: n 명의 답을 기다림
+//            { s:'in', f, start, m:[이름], boons }       제단에 들어섬(끊겼다 돌아왔을 때도 온다)
+//            { s:'pick', ch:[가호 id], left, until }     가호를 고를 차례(left: 남은 횟수)    { s:'picked', wait } 다 골랐음(wait: 고르는 중인 사람 수)
+//            { s:'boons', boons:{ [id]: 겹친 수 } }
+//            { s:'floor', f, lv, boss?, at }             곧 시작할 층(at: 시작 시각)          { s:'left', n, w, ws, until } 남은 요괴, 물결 w/ws
+//            { s:'clear', f }   { s:'down', left }       층 돌파 / 내가 쓰러짐(left: 서 있는 동료 수)   { s:'time' } 시간 끝
+//            { s:'end', why:'quit'|'dead'|'time'|'top', f, rec, sum:{ xp, gold, items:{}, gear?:[] }, rank }
 //  chat      { id, n, text, ch, to?, gm? }     채팅. gm: 운영자
 //  notice    { text }                          운영자 공지
 //  boss      { s:'up', m } | { s:'down', m, by:[이름], at }      우두머리 등장/처치
@@ -104,12 +136,15 @@
 //  pong      { c, now }
 //
 // ---------------- 자료형 ----------------
-//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, w: 무기 단계(1~5) }
-//  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st }
+//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, w: 무기 단계(1~6), ti?: 칭호(업적 id) }
+//  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계 }
 //  Entity(채집지):   { id, k:'n', m: 채집지 종류, x, z, up: 1|0 }
-//  Slot: { id, n } (쌓이는 아이템) | { id, r, e, f? } (장비)
+//  Event: { id, k:'raid'|'gold'|'seal', x, z, lv, until, v: 진행 0~100 }
+//  Slot: { id, n } (쌓이는 아이템) | { id, r, e, f?, o?: [[옵션 id, 값(%)]], u?: 고유 능력 id, q?: 재련 횟수 } (장비)
 //  CharState: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit,
-//               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool,
+//               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool, rage, mods,
+//               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
+//               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },
 //               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }
 
 export const ST_DEAD = 1;      // 사망
@@ -119,6 +154,7 @@ export const ST_DUEL = 8;      // 결투 중
 export const ST_GATHER = 16;   // 채집 중
 export const ST_FISH = 32;     // 낚시 중
 export const ST_COMBAT = 64;   // 몬스터: 전투(추격) 중
+export const ST_BROKEN = 128;  // 자세가 무너져 쓰러짐(받는 피해가 는다)
 
 export const WS_PATH = '/ws';
 export const CHAT_MAX = 80;

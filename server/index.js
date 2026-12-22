@@ -32,7 +32,7 @@ async function main() {
     },
   });
   const limiter = new RateLimiter();
-  world = new World({ db, saves, log, metrics, limiter, cheats: config.cheats });
+  world = new World({ db, saves, log, metrics, limiter, cheats: config.cheats, quiet: config.quietWorld });
   world.restore(await db.kvGet('world'));
   metrics.world = world;
   metrics.saves = saves;

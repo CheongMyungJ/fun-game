@@ -21,6 +21,12 @@ const KEYS = [
   { t: 0.8, top: '#222c66', hor: '#5c4a84', sun: '#a2b0ff', sunI: 0.8, hemi: 1.0, hemiSky: '#a8a8e8', hemiGnd: '#423e60', cl: '#6a62a4', cs: '#2e2c62' },
   { t: 1.0, top: '#0d1433', hor: '#27356a', sun: '#9ab0ff', sunI: 0.8, hemi: 1.0, hemiSky: '#9fb2f0', hemiGnd: '#3d4468', cl: '#2e3c72', cs: '#182248' },
 ];
+// 땅의 기운에 따라 덧입히는 하늘빛. 저승 어귀는 재 낀 노을, 산군의 제단은 보랏빛 황혼
+const MOODS = {
+  nether: { top: '#54405e', hor: '#d08e78', sun: '#ffb692', cl: '#e0ab9a', cs: '#7e5c76', k: 0.78 },
+  altar: { top: '#40398a', hor: '#f2aaae', sun: '#ffdcc4', cl: '#ffd3c6', cs: '#a07eb4', k: 0.72 },
+};
+for (const m of Object.values(MOODS)) for (const f of ['top', 'hor', 'sun', 'cl', 'cs']) m[f] = new THREE.Color(m[f]);
 for (const k of KEYS) for (const f of ['top', 'hor', 'sun', 'hemiSky', 'hemiGnd', 'cl', 'cs']) k[f] = new THREE.Color(k[f]);
 
 export class World3D {
@@ -173,6 +179,16 @@ export class World3D {
     this.camera.updateProjectionMatrix();
   }
 
+  // 땅의 기운(지역 이름). snap: 순간이동처럼 곧바로 바꾼다
+  setMood(name, snap) { this.moodTo = MOODS[name] || null; if (snap) { this.mood = this.moodTo; this.moodK = this.mood ? 1 : 0; } }
+  _mood() {
+    if (this.mood !== this.moodTo && !(this.moodK > 0)) this.mood = this.moodTo;
+    const now = performance.now(), dt = Math.min(0.2, (now - (this._moodAt || now)) / 1000);
+    this._moodAt = now;
+    this.moodK = Math.max(0, Math.min(1, (this.moodK || 0) + dt * (this.mood && this.mood === this.moodTo ? 0.45 : -0.7)));
+    return this.mood ? this.moodK * this.mood.k * (1 - (this.night || 0) * 0.75) : 0;
+  }
+
   // 낮밤 갱신. day: 0..1
   setDay(day) {
     let a = KEYS[0], b = KEYS[KEYS.length - 1];
@@ -183,10 +199,13 @@ export class World3D {
     u.uHor.value.copy(a.hor).lerp(b.hor, k);
     u.uCloudLit.value.copy(a.cl).lerp(b.cl, k);
     u.uCloudShade.value.copy(a.cs).lerp(b.cs, k);
+    const mk = this._mood(), md = this.mood;
+    if (mk > 0) { u.uTop.value.lerp(md.top, mk); u.uHor.value.lerp(md.hor, mk); u.uCloudLit.value.lerp(md.cl, mk); u.uCloudShade.value.lerp(md.cs, mk); }
     // 밤에는 안개를 먼 산 빛으로 눌러, 멀리 있는 숲이 하늘보다 밝게 뜨지 않게 한다
     const dusk = 1 - Math.min(1, Math.max(0, Math.min(day - 0.22, 0.8 - day) / 0.05));
     this.scene.fog.color.copy(u.uHor.value).lerp(u.uTop.value, 0.42 * dusk);
     this.sun.color.copy(a.sun).lerp(b.sun, k);
+    if (mk > 0) this.sun.color.lerp(md.sun, mk);
     this.sun.intensity = a.sunI + (b.sunI - a.sunI) * k;
     this.hemi.intensity = a.hemi + (b.hemi - a.hemi) * k;
     this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, k);

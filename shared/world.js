@@ -22,6 +22,8 @@ export const LAKE = { x: 95, z: 55, r: 42, name: '달못' };
 export const RIVER = [[95, 55], [75, 120], [120, 175], [165, 250], [190, 330], [215, 420], [245, 600]];
 export const BAY = { ax: 448, az: 95, bx: 620, bz: 95 };
 export const MARSH = { x: 255, z: -225, r: 75 };
+export const NETHER = { x: -35, z: -428, r: 66 };                                   // 저승 어귀(언덕 너머 북쪽 끝)
+export const ALTAR = { name: '산군의 제단', x: -430, z: 330, r: 20, h: 4 };          // 시련이 열리는 외딴섬. 걸어서는 갈 수 없다
 
 // 걸을 수 있는 구조물 상판(다리, 선착장). rot 방향(sin,cos)이 길이 방향.
 export const DECKS = [
@@ -49,6 +51,8 @@ export const ROADS = [
   [[255, -215], [190, -290], [130, -340]],
   [[130, -340], [70, -320], [35, -292]],
   [[-8, 110], [30, 86], [48, 74]],
+  [[-195, -285], [-155, -345], [-100, -390], [-52, -412]],
+  [[130, -340], [82, -382], [22, -410]],
 ];
 
 export function roadDist(x, z) {
@@ -91,6 +95,13 @@ export function terrainHeight(x, z) {
   // 늪
   const dms = Math.hypot(x - MARSH.x, z - MARSH.z);
   if (dms < 92) h = lerp(h, 0.25 + (vnoise(x / 11, z / 11, S + 9) - 0.5) * 1.5, smoothstep(90, 55, dms));
+
+  // 저승 어귀: 바닷가까지 이어지는 메마른 벌판
+  const dn = Math.hypot(x - NETHER.x, z - NETHER.z);
+  if (dn < 96) h = lerp(h, 3.4 + (vnoise(x / 17, z / 17, S + 11) - 0.5) * 3.4 + (vnoise(x / 6, z / 6, S + 12) - 0.5) * 0.7, smoothstep(94, 60, dn));
+  // 산군의 제단
+  const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
+  if (da < ALTAR.r + 16) h = lerp(h, ALTAR.h, smoothstep(ALTAR.r + 15, ALTAR.r + 3, da));
 
   // 마을, 평탄화 지점
   for (let i = 0; i < TOWNS.length; i++) {
@@ -166,11 +177,13 @@ export const ZONES = [
   { id: 'marsh', name: '이무기 늪', x: 255, z: -225, r: 75, biome: 'marsh', lv: [14, 15] },
   { id: 'ruins', name: '옛 성터', x: 125, z: -345, r: 65, biome: 'ruins', lv: [16, 17] },
   { id: 'hill', name: '호랑이언덕', x: 0, z: -255, r: 125, biome: 'hill', lv: [18, 20] },
+  { id: 'nether', name: '저승 어귀', x: NETHER.x, z: NETHER.z, r: NETHER.r, biome: 'nether', lv: [22, 28] },
 ];
 
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
 export function areaAt(x, z) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
+  if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
   let best = null, bestK = 1;
   for (const zn of ZONES) {
     const k = Math.hypot(x - zn.x, z - zn.z) / zn.r;
@@ -181,6 +194,8 @@ export function areaAt(x, z) {
   return { kind: 'wild', id: 'wild', name: '범의 땅', biome: 'plains' };
 }
 
+export const onAltar = (x, z, pad = 14) => Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + pad;
+
 export function inTown(x, z) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return t;
   return null;
@@ -188,6 +203,7 @@ export function inTown(x, z) {
 
 // 지형 장식용 생태(나무 종류/밀도 결정). w 는 지역 중심에 가까울수록 1.
 export function biomeAt(x, z) {
+  if (Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 14) return { biome: 'altar', w: 1 };
   let best = 'plains', w = 0;
   for (const zn of ZONES) {
     const k = 1 - Math.hypot(x - zn.x, z - zn.z) / (zn.r * 1.15);
@@ -217,6 +233,10 @@ export const SPAWNS = [
   { m: 'shadowtiger', x: 0, z: -338, r: 30, n: 5, respawn: 24 },
   { m: 'shadowtiger', x: -18, z: -178, r: 24, n: 4, respawn: 24 },
   { m: 'heukho', x: 0, z: -258, r: 3, n: 1, respawn: 600 },
+  { m: 'yacha', x: -72, z: -414, r: 28, n: 8, respawn: 24 },
+  { m: 'geuseundae', x: 8, z: -416, r: 28, n: 8, respawn: 24 },
+  { m: 'bulgae', x: -34, z: -440, r: 26, n: 7, respawn: 24 },
+  { m: 'gangcheori', x: -34, z: -472, r: 3, n: 1, respawn: 900 },
 ];
 
 // ---------------------------------------------------------------- 채집지
@@ -229,8 +249,9 @@ export const NODE_TYPES = {
   ore_jade: { name: '옥 광맥', kind: 'ore', item: 'jade', n: [1, 1], lv: 7, dur: 3.4, respawn: 110, xp: 30 },
   wood_pine: { name: '소나무', kind: 'wood', item: 'pine_log', n: [1, 2], lv: 1, dur: 2.8, respawn: 55, xp: 7 },
   wood_bamboo: { name: '대나무', kind: 'wood', item: 'bamboo', n: [1, 2], lv: 3, dur: 2.8, respawn: 65, xp: 13 },
+  chest: { name: '보물 궤짝', kind: 'chest', item: null, n: [1, 1], lv: 1, dur: 1.6, respawn: 1500, xp: 0 },   // 내용물은 그 자리의 지역 레벨로 정한다
 };
-export const NODE_KIND_VERB = { herb: '캐기', ore: '채광', wood: '벌목' };
+export const NODE_KIND_VERB = { herb: '캐기', ore: '채광', wood: '벌목', chest: '열기' };
 
 const NODE_AREAS = [
   { type: 'herb_ssuk', x: -20, z: 135, r: 85, n: 16 },
@@ -255,6 +276,11 @@ const NODE_AREAS = [
   { type: 'wood_pine', x: -260, z: -100, r: 60, n: 6 },
   { type: 'wood_bamboo', x: 200, z: -80, r: 75, n: 12 },
   { type: 'wood_bamboo', x: 290, z: 20, r: 40, n: 5 },
+  { type: 'ore_jade', x: NETHER.x, z: NETHER.z, r: 60, n: 5 },
+  { type: 'herb_yeongji', x: NETHER.x, z: NETHER.z, r: 60, n: 5 },
+  ...ZONES.map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.95, n: 2 })),
+  { type: 'chest', x: -120, z: 340, r: 90, n: 2 }, { type: 'chest', x: 90, z: 360, r: 90, n: 2 },      // 남쪽 바닷가
+  { type: 'chest', x: 300, z: 230, r: 80, n: 2 }, { type: 'chest', x: -350, z: 90, r: 80, n: 2 }, { type: 'chest', x: 380, z: -80, r: 70, n: 1 },
 ];
 
 // 결정적으로 채집지 목록을 만든다. (서버가 엔티티로 관리, 클라는 서버가 보내주는 것만 그린다)
@@ -344,10 +370,17 @@ STRUCTURE_LIST.push(
   { kind: 'jangseung', x: -66, z: -44, rot: 0.4, town: null },
   { kind: 'pavilion', x: 42, z: 82, rot: -0.9, town: null },    // 달못 정자
   { kind: 'cairn', x: -196, z: -280, rot: 0, town: null },
+  { kind: 'gate', x: -58, z: -378, rot: 0.35, town: null },     // 저승 어귀 들머리
+  { kind: 'jangseung', x: -66, z: -381, rot: 0.35, town: null },
+  { kind: 'jangseung', x: -50, z: -375, rot: 0.35, town: null },
+  { kind: 'cairn', x: -10, z: -392, rot: 0, town: null },
+  // 산군의 제단
+  { kind: 'tigershrine', x: ALTAR.x, z: ALTAR.z - ALTAR.r - 1.5, rot: 0, town: null },
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = ((i + 0.5) / 8) * Math.PI * 2; return { kind: 'lantern', x: ALTAR.x + Math.sin(a) * (ALTAR.r + 0.5), z: ALTAR.z + Math.cos(a) * (ALTAR.r + 0.5), rot: 0, town: null }; }),
 );
 
 // ---------------------------------------------------------------- NPC
-// roles: quest(퀘스트), shop(잡화), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
+// roles: trial(산군의 시련), quest(퀘스트), shop(잡화), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
 function npc(id, name, title, town, dx, dz, rot, roles, look, shop) {
   const t = town ? TOWN_BY_ID[town] : { x: 0, z: 0 };
   return { id, name, title, town, x: t.x + dx, z: t.z + dz, r: rot, roles, look, shop: shop || null };
@@ -359,6 +392,7 @@ export const NPCS = [
   npc('merchant_beomgol', '칠성', '보부상', 'beomgol', 11, -11, -P / 4, ['shop'], 'merchant', 'general'),
   npc('trader_beomgol', '만석', '객주', 'beomgol', -13, -13, P / 4, ['trade', 'quest'], 'trader'),
   npc('herbalist_beomgol', '순이', '약초꾼', 'beomgol', -9, -33, 0.4, ['quest'], 'villager_f'),
+  npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 8, 26, P + 0.5, ['trial', 'quest'], 'shaman'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_naru', '해랑', '나루 선주', 'naru', 0, -14, 0, ['quest'], 'elder'),

@@ -6,6 +6,7 @@ import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
 import { INTERACT_RANGE } from '@shared/constants.js';
 import { dailyQuests } from '@shared/daily.js';
+import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { state, events, countItem } from './state.js';
 import { openPanel, closePanels } from './ui/panels.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
@@ -13,6 +14,9 @@ import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathf
 let NODES = null;
 const nodes = () => NODES || (NODES = generateNodes());
 const myDist = (o) => Math.hypot(o.x - state.me.x, o.z - state.me.z);
+// 요즘 열린 궤짝: 다시 생길 때까지는 길 안내에서 뺀다
+const opened = new Map();
+const openedChest = (n) => n.type === 'chest' && performance.now() - (opened.get(n.x + ',' + n.z) ?? -1e9) < NODE_TYPES.chest.respawn * 1000;
 const nearest = (list) => list.reduce((a, b) => (!a || myDist(b) < myDist(a) ? b : a), null);
 
 // ------------------------------------------------------------ 목표가 있는 곳
@@ -31,7 +35,7 @@ function huntGoal(mid) {
 }
 function nodeGoal(kind, item) {
   const lv = state.life?.gather?.lv || 1;
-  const ok = (n) => { const d = NODE_TYPES[n.type]; return d.lv <= lv && (!kind || d.kind === kind) && (!item || d.item === item); };
+  const ok = (n) => { const d = NODE_TYPES[n.type]; return d.lv <= lv && (kind ? d.kind === kind : d.kind !== 'chest') && (!item || d.item === item) && !openedChest(n); };
   const n = nearest(nodes().filter((o) => ok(o)));
   return n && { type: 'gather', kind, item, x: n.x, z: n.z, r: INTERACT_RANGE - 1.4, label: NODE_TYPES[n.type].name, area: '' };
 }
@@ -51,8 +55,17 @@ function fishGoal(item) {
   return p && { type: 'fish', x: p.x, z: p.z, r: 1.6, label: `${LAKE.name} 낚시터`, area: '' };
 }
 
+// 돌발 사건이 벌어진 곳
+export function eventGoal(id) {
+  const e = id === undefined ? nearest([...state.events.values()]) : state.events.get(id);
+  return e ? { type: 'event', id: e.id, x: e.x, z: e.z, r: 5, label: FIELD_EVENTS[e.k].name, area: '' } : null;
+}
+
 function objectiveGoal(o) {
   switch (o.type) {
+    case 'chest': return nodeGoal('chest');
+    case 'event': return eventGoal();
+    case 'trial': return roleGoal('trial');
     case 'kill': return huntGoal(o.target);
     case 'killAny': {
       const lv = state.me.lv;
@@ -121,10 +134,12 @@ export class Navigator {
     return this.go(dailyGoal(i), () => { const d = state.daily; return !d || d.day !== day || d.p[i] >= dailyQuests(d.day, d.lv)[i].obj.n; });
   }
 
+  toEvent(id) { return this.go(eventGoal(id)); }
+
   go(goal, doneFn = null) {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
-    if (state.duel) { events.emit('sys', { text: '결투 중에는 쓸 수 없습니다.', kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     closePanels();
     p.setAuto(false);
     p.cancelChannel();
@@ -244,6 +259,7 @@ export class Navigator {
     let node = null;
     for (const e of this.game.ents.map.values()) if (e.kind === 'n' && e.up && Math.hypot(e.x - g.x, e.z - g.z) < 1) { node = e; break; }
     this.loop.seen.set(g.x + ',' + g.z, performance.now());
+    if (g.kind === 'chest') opened.set(g.x + ',' + g.z, performance.now());
     if (!node) { this._nextNode(); return; }
     this.path = null; this.waiting = 1;
     this._emit();
@@ -254,7 +270,7 @@ export class Navigator {
   }
   _gathered({ ok, why }) {
     if (!this.goal || !this.waiting) return;
-    if (!ok && !/캐 갔/.test(why || '')) { this.stop(); return; }
+    if (!ok && !/캐 갔|열어 갔/.test(why || '')) { this.stop(); return; }
     // 임무 진행 수는 바로 뒤이어 온다
     const goal = this.goal;
     setTimeout(() => {
@@ -268,10 +284,10 @@ export class Navigator {
     for (const e of this.game.ents.map.values()) if (e.kind === 'n' && !e.up) down.add(e.x + ',' + e.z);
     const list = nodes().filter((n) => {
       const d = NODE_TYPES[n.type], key = n.x + ',' + n.z;
-      return d.lv <= lv && (!kind || d.kind === kind) && (!item || d.item === item) && !down.has(key) && !(now - seen.get(key) < 90000);
+      return d.lv <= lv && (kind ? d.kind === kind : d.kind !== 'chest') && (!item || d.item === item) && !openedChest(n) && !down.has(key) && !(now - seen.get(key) < 90000);
     });
     const n = nearest(list);
-    if (!n || myDist(n) > 260) { this.stop('가까이에 더 캘 것이 없습니다.'); return; }
+    if (!n || myDist(n) > (kind === 'chest' ? 1500 : 260)) { this.stop('가까이에 더 캘 것이 없습니다.'); return; }
     this.bad.clear(); this.tries = 0;
     this._start({ type: 'gather', kind, item, x: n.x, z: n.z, r: INTERACT_RANGE - 1.4, label: NODE_TYPES[n.type].name, area: '' });
   }

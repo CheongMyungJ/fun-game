@@ -3,6 +3,7 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { equipStats, sellValue } from '@shared/formulas.js';
 import { EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { CLASSES } from '@shared/classes.js';
+import { UNIQUES, gearName, optionText, optionQuality } from '@shared/gear.js';
 import { itemIcon } from './icons.js';
 
 export function h(tag, attrs, ...kids) {
@@ -52,7 +53,12 @@ export function itemColor(inst) {
 export function itemLabel(inst) {
   const def = ITEMS[inst.id];
   if (!def) return '알 수 없는 물건';
-  return def.name + (inst.e ? ` +${inst.e}` : '');
+  return gearName(inst) + (inst.e ? ` +${inst.e}` : '');
+}
+// 무작위 옵션 한 줄. 점의 색은 그 옵션이 나올 수 있는 범위에서 얼마나 좋은지를 나타낸다
+export function optionLine(o, tier) {
+  const q = optionQuality(o, tier);
+  return h('span', { class: 'opt ' + (q >= 0.85 ? 'q3' : q >= 0.55 ? 'q2' : q >= 0.25 ? 'q1' : 'q0') }, h('i'), optionText(o));
 }
 
 // 아이템 타일. inst: { id, n?, r?, e? } 또는 null(빈 칸)
@@ -150,6 +156,9 @@ export function itemDetail(inst, opts = {}) {
         d != null && Math.abs(d) > 1e-9 ? h('i', { class: d > 0 ? 'up' : 'down' }, (d > 0 ? '▲' : '▼') + (isPct ? pct(Math.abs(d)) : Math.abs(d))) : null));
     }
     box.appendChild(st);
+    if (inst.o?.length) box.appendChild(h('div', { class: 'opts' }, inst.o.map((o) => optionLine(o, def.tier))));
+    if (inst.u && UNIQUES[inst.u]) box.appendChild(h('div', { class: 'uniq' }, h('b', null, '고유 능력'), h('p', null, UNIQUES[inst.u].desc)));
+    if (opts.fresh) box.appendChild(h('p', { class: 'muted small' }, opts.fresh));
     const req = [];
     if (def.lv > 1) req.push(['필요 레벨 ' + def.lv, opts.me && opts.me.lv < def.lv]);
     if (def.cls) req.push([CLASSES[def.cls].name + ' 전용', opts.me && opts.me.classId !== def.cls]);

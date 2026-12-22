@@ -265,7 +265,9 @@ async function runTests(srv) {
     const r2 = await A.waitFor((g) => (g.t === 'hit' || g.t === 'miss') && g.s === next.id && g.g === A.me.id, m, 3000, '회피 결과');
     check('회피 무적 → miss', r2.t === 'miss', JSON.stringify(r2));
     await sleep(100);
-    check('회피: 기력 소모', A.me.sta <= sta0 - DODGE.cost + 12, `${sta0} → ${A.me.sta}`);
+    const used = A.log.slice(m).find((g) => g.t === 'me' && g.sta !== undefined && g.sta <= sta0 - DODGE.cost + 12);
+    check('회피: 기력 소모', !!used, `${sta0} → ${A.me.sta}`);
+    check('맞기 직전에 구르면 간파: 알림과 반격 효과', A.log.slice(m).some((g) => g.t === 'evade' && g.id === A.me.id) && A.log.slice(m).some((g) => g.t === 'buffs' && g.b.some((b) => b.id === 'counter')));
     A.cmd('/kill 12');
     A.cmd('/heal');
     await sleep(300);

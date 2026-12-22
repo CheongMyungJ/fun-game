@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import { createCharacter } from './models/character.js';
 import { createMonster } from './models/monster.js';
 import { createNode } from './models/nature.js';
-import { MONSTERS } from '@shared/monsters.js';
+import { MONSTERS, ELITES } from '@shared/monsters.js';
+import { titleOf } from '@shared/deeds.js';
+import { eliteGlow } from './combatfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
-import { ST_DEAD, ST_STEALTH, ST_STUN } from '@shared/protocol.js';
+import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { groundAt } from './engine/terrain.js';
@@ -16,8 +18,8 @@ import { uiIcon } from './ui/icons.js';
 
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _dir2 = [0, 0];
-const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook') };
-const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe') };
+const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), trial: uiIcon('trial') };
+const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
 
 function strHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
@@ -29,6 +31,7 @@ export class Entities {
     this.npcs = [];
     this.me = null;
     this.clock = 0;
+    this.pending = [];        // 대상 없이 예약한 연출
     this.platesEl = document.createElement('div');
     this.platesEl.id = 'plates';
     game.uiRoot.appendChild(this.platesEl);
@@ -109,15 +112,21 @@ export class Entities {
       if (e.k === 'p') {
         ent.name = e.n; ent.classId = e.c; ent.lv = e.lv;
         this._attach(ent, createCharacter({ classId: e.c, weaponTier: e.w || 1, seed: strHash(e.n) }));
-        ent.plate = this._plate('p-player', `<div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-hp"><i></i></div>`);
+        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-hp"><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
-        ent.def = def; ent.mid = e.m; ent.name = def.name; ent.lv = def.lv; ent.radius = def.radius; ent.boss = !!def.boss;
+        const el = ELITES[e.el], lv = e.lv || def.lv;
+        ent.def = def; ent.mid = e.m; ent.name = (el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
+        ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
+        ent.glow = el ? el.color : def.flee ? '#ffd84a' : null;
         this._attach(ent, createMonster(e.m));
-        const diff = def.lv - (state.me?.lv || 1);
+        if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
+        const diff = lv - (state.me?.lv || 1);
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
-        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${def.name} <span>Lv.${def.lv}</span></div><div class="pl-hp"><i></i></div>`);
+        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name} <span>Lv.${lv}</span></div><div class="pl-hp"><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
+        if (el) ent.plate.style.setProperty('--ec', el.color);
+        if (ent.strong) this.setPoise(ent, e.po || 0);
       } else if (e.k === 'n') {
         const def = NODE_TYPES[e.m];
         ent.def = def; ent.nid = e.m; ent.name = def.name; ent.up = e.up !== 0; ent.radius = 0.8;
@@ -162,6 +171,7 @@ export class Entities {
       this.map.delete(id);
     }
     this.me = null;
+    this.pending.length = 0;
   }
 
   get(id) { return this.map.get(id); }
@@ -179,13 +189,19 @@ export class Entities {
     const bar = ent.plate?.querySelector('.pl-hp i');
     if (bar) bar.style.width = clamp((ent.hp / Math.max(1, ent.mhp)) * 100, 0, 100) + '%';
   }
+  // 자세 게이지 0~100
+  setPoise(ent, v) {
+    ent.poise = v;
+    const bar = ent.plate?.querySelector('.pl-po i');
+    if (bar) bar.style.width = v + '%';
+  }
   setHp(ent, hp) { ent.hp = hp; this._setHpBar(ent); ent.showHpUntil = this.clock + 6; }
 
   setState(ent, st) {
     const was = ent.st;
     ent.st = st;
     if ((st & ST_STEALTH) !== (was & ST_STEALTH)) ent.model?.setStealth?.(!!(st & ST_STEALTH));
-    if (ent.plate) ent.plate.classList.toggle('stun', !!(st & ST_STUN));
+    if (ent.plate) { ent.plate.classList.toggle('stun', !!(st & ST_STUN) && !(st & ST_BROKEN)); ent.plate.classList.toggle('broken', !!(st & ST_BROKEN)); }
   }
 
   // ---------------------------------------------------------- 스냅샷
@@ -200,6 +216,10 @@ export class Entities {
 
   // 시간 지연 연출 예약 (delay 초 뒤 fn)
   schedule(ent, delay, fn) { ent.timeline.push({ at: this.clock + delay, fn }); }
+  // 주인이 사라져도 이어지는 연출
+  later(delay, fn) { this.pending.push({ at: this.clock + delay, fn }); }
+
+  setTitle(ent, ti) { const el = ent.plate?.querySelector('.pl-ti'); if (el) el.textContent = titleOf(ti)?.name || ''; }
 
   // ---------------------------------------------------------- 타격감 (보이는 것만 바꾼다. 실제 위치·판정은 그대로)
   // 타격 정지: 잠깐 동작이 멎는다
@@ -257,6 +277,10 @@ export class Entities {
     const w = window.innerWidth, h = window.innerHeight;
     const camPos = camera.position;
     const showNames = state.settings.showNames;
+    if (this.pending.length) {
+      const due = this.pending.filter((e) => e.at <= this.clock);
+      if (due.length) { this.pending = this.pending.filter((e) => e.at > this.clock); for (const e of due) { try { e.fn(); } catch (err) { console.error(err); } } }
+    }
     const fx = this.game.fx;
     fx.density = this.game.world.quality === 'low' ? 0.55 : 1;
     for (const ent of this.map.values()) {
@@ -330,6 +354,7 @@ export class Entities {
         if (ent.hitstop > 0) { ent.hitstop -= dt; ent.model.update(dt * 0.05); }
         else ent.model.update(dt);
         if (ent.trails) this._sampleTrails(ent, dt);
+        if (ent.glow && !ent.dead && dist < 40) eliteGlow(this.game, ent, dt);
         // 멀리 있으면 외곽선을 끈다
         if (ent.model.setOutline) {
           const dc2 = (camPos.x - ent.x) * (camPos.x - ent.x) + (camPos.z - ent.z) * (camPos.z - ent.z);
@@ -410,6 +435,13 @@ export class Entities {
       if (score < bestScore) { bestScore = score; best = ent; }
     }
     return best;
+  }
+
+  // 그 자리 둘레의 살아 있는 몬스터 수
+  countNear(x, z, r) {
+    let n = 0;
+    for (const e of this.map.values()) if (e.kind === 'm' && !e.dead && Math.hypot(e.x - x, e.z - z) < r) n++;
+    return n;
   }
 
   // 상호작용 후보: 가까운 NPC / 채집지

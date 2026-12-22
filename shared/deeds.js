@@ -1,0 +1,43 @@
+// 업적과 칭호. 세는 값(key)은 서버가 캐릭터마다 쌓는다(cnt). 다 채우면 보상을 받고, 칭호가 딸린 것은 이름 위에 달 수 있다.
+//   칭호의 mods 는 달고 있을 때만 붙는 작은 능력 배율
+const D = (id, group, key, n, name, desc, gold, items, title) => ({ id, group, key, n, name, desc, reward: { gold, items: items || [] }, title: title || null });
+export const DEEDS = [
+  D('kill1', '사냥', 'kill', 100, '첫 사냥 수첩', '요괴 100마리 처치', 200, [['pot_hp1', 10]]),
+  D('kill2', '사냥', 'kill', 1500, '요괴 사냥꾼', '요괴 1,500마리 처치', 1500, [['essence', 20]], { name: '요괴 사냥꾼', mods: { atk: 0.01 } }),
+  D('kill3', '사냥', 'kill', 10000, '요괴의 악몽', '요괴 10,000마리 처치', 8000, [['essence', 80]], { name: '요괴의 악몽', mods: { atk: 0.02 } }),
+  D('elite1', '사냥', 'elite', 10, '센 놈부터', '정예 10마리 처치', 500, [['essence', 12]]),
+  D('elite2', '사냥', 'elite', 150, '정예 사냥꾼', '정예 150마리 처치', 5000, [['essence', 60]], { name: '정예 사냥꾼', mods: { boss: 0.03 } }),
+  D('boss1', '사냥', 'boss', 5, '우두머리 사냥', '우두머리 5번 처치', 1000, [['stone_w', 2], ['stone_a', 2]]),
+  D('boss2', '사냥', 'boss', 60, '패왕', '우두머리 60번 처치', 9000, [['essence', 100]], { name: '패왕', mods: { boss: 0.05 } }),
+  D('heukho', '사냥', 'k_heukho', 1, '언덕을 되찾은 자', '흑호 처치', 3000, [['jade', 5]], { name: '언덕의 주인', mods: { mhp: 0.02 } }),
+  D('gang', '사냥', 'k_gangcheori', 1, '용을 떨어뜨린 자', '강철이 처치', 6000, [['jade', 10]], { name: '용을 떨군 자', mods: { atk: 0.02, critd: 0.04 } }),
+
+  D('evade1', '싸움', 'evade', 30, '눈썰미', '간파 30번', 400, [['pot_mp1', 10]]),
+  D('evade2', '싸움', 'evade', 500, '꿰뚫어 보는 눈', '간파 500번', 4000, [['essence', 50]], { name: '꿰뚫어 보는 눈', mods: { crit: 0.02 } }),
+  D('broke1', '싸움', 'broke', 25, '빈틈 만들기', '정예·우두머리의 자세를 25번 무너뜨리기', 1200, [['essence', 20]], { name: '빈틈을 여는', mods: { stag: 0.08 } }),
+  D('ult1', '싸움', 'ult', 100, '기세등등', '필살기 100번', 1500, [['essence', 20]], { name: '기세등등한', mods: { rage: 0.08 } }),
+  D('duel1', '싸움', 'duel', 10, '겨루기', '결투 10번 승리', 1000, [['food_feast', 1]], { name: '승부사', mods: { sta: 0.05 } }),
+
+  D('trial1', '시련', 'trial', 5, '첫 관문', '산군의 시련 5층 통과', 500, [['essence', 15]]),
+  D('trial2', '시련', 'trial', 15, '산군의 손님', '산군의 시련 15층 통과', 2500, [['essence', 40]], { name: '산군의 손님', mods: { mhp: 0.02 } }),
+  D('trial3', '시련', 'trial', 25, '산군의 벗', '산군의 시련 25층 통과', 6000, [['essence', 90]], { name: '산군의 벗', mods: { atk: 0.02, mhp: 0.02 } }),
+  D('trial4', '시련', 'trial', 40, '산군이 인정한 자', '산군의 시련 40층 통과', 20000, [['essence', 250]], { name: '산군이 인정한 자', mods: { atk: 0.04, mhp: 0.04 } }),
+
+  D('chest1', '탐험', 'chest', 5, '궤짝 냄새', '보물 궤짝 5개 열기', 400, [['bait', 10]]),
+  D('chest2', '탐험', 'chest', 60, '보물 사냥꾼', '보물 궤짝 60개 열기', 5000, [['essence', 60]], { name: '보물 사냥꾼', mods: { luck: 0.08 } }),
+  D('event1', '탐험', 'event', 3, '어디선가 누군가에', '돌발 사건 3번 해결', 600, [['essence', 10]]),
+  D('event2', '탐험', 'event', 40, '마을의 수호자', '돌발 사건 40번 해결', 6000, [['essence', 70]], { name: '마을의 수호자', mods: { def: 0.03 } }),
+
+  D('gear1', '살림', 'enh', 7, '불꽃 튀는 망치', '장비를 +7까지 강화', 2000, [['stone_w', 3], ['stone_a', 3]]),
+  D('gear2', '살림', 'enh', 10, '장인의 경지', '장비를 +10까지 강화', 10000, [['essence', 100]], { name: '명검의 주인', mods: { atk: 0.02 } }),
+  D('legend', '살림', 'legend', 1, '전설을 손에', '전설 장비 얻기', 3000, [['essence', 50]], { name: '전설을 쥔', mods: { luck: 0.05 } }),
+  D('gather', '살림', 'gather', 200, '부지런한 손', '채집 200번', 1500, [['jade', 3]], { name: '부지런한', mods: { mpr: 0.1 } }),
+  D('fish', '살림', 'fish', 100, '강태공', '물고기 100마리', 1500, [['bait', 30]], { name: '강태공', mods: { regen: 2 } }),
+  D('craft', '살림', 'craft', 100, '손끝의 재주', '요리나 제작 100번', 1500, [['stone_a', 3]], { name: '손재주꾼', mods: { gold: 0.06 } }),
+  D('trade', '살림', 'tradeSell', 150, '큰손', '다른 마을에 무역품 150개 팔기', 5000, [['food_feast', 2]], { name: '큰손', mods: { gold: 0.1 } }),
+];
+export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
+export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
+// 더하지 않고 '가장 높은 값'만 남기는 것
+export const PEAK_KEYS = new Set(['trial', 'enh', 'legend', 'k_heukho', 'k_gangcheori']);
+export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

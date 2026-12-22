@@ -1,6 +1,7 @@
 // 결투: 신청 → 수락 → 카운트다운 → 대결 → 종료(결투에서 잃은 체력 복구)
 import { DUEL } from '../../shared/constants.js';
 import { ST_DUEL, ST_STUN } from '../../shared/protocol.js';
+import { countDeed } from './deeds.js';
 import { isInt } from './util.js';
 
 export function handleDuelReq(world, p, msg) {
@@ -11,6 +12,7 @@ export function handleDuelReq(world, p, msg) {
   if (t.blocked.has(p.accountId) || p.blocked.has(t.accountId)) return world.sys(p, '결투를 신청할 수 없는 상대입니다.', 'warn');
   if (p.duel) return world.sys(p, '이미 결투 중입니다.', 'warn');
   if (t.duel) return world.sys(p, '상대가 이미 결투 중입니다.', 'warn');
+  if (p.run || t.run) return world.sys(p, '시련 중에는 결투할 수 없습니다.', 'warn');
   if (Math.hypot(p.x - t.x, p.z - t.z) > DUEL.reqRange) return world.sys(p, '상대가 너무 멀리 있습니다.', 'warn');
   if (now - p.lastDuelReqAt < 3000) return world.sys(p, '잠시 후 다시 신청하세요.', 'warn');
   p.lastDuelReqAt = now;
@@ -28,7 +30,7 @@ export function handleDuelAns(world, p, msg) {
   const a = world.players.get(msg.id);
   if (!a || a.gone) return;
   if (!msg.ok) { world.send(a, { t: 'duel', s: 'decline', id: p.id }); return; }
-  if (exp < now || a.dead || p.dead || a.duel || p.duel || Math.hypot(a.x - p.x, a.z - p.z) > DUEL.reqRange + 6) {
+  if (exp < now || a.dead || p.dead || a.duel || p.duel || a.run || p.run || Math.hypot(a.x - p.x, a.z - p.z) > DUEL.reqRange + 6) {
     world.sys(p, '결투를 시작할 수 없습니다.', 'warn');
     return;
   }
@@ -71,6 +73,7 @@ export function endDuel(world, duel, win, lose, why) {
     world.setSt(q, st);
   }
   if (why === 'ko' && win && lose && !win.gone) {
+    countDeed(world, win, 'duel', 1);
     world.sendNear(win, { t: 'sys', text: `${win.name}님이 ${lose.name}님과의 결투에서 이겼습니다!`, kind: 'info' });
   }
 }

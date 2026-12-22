@@ -7,6 +7,8 @@ import { nearNpc, questCredit } from './quests.js';
 import { addItem, removeItem, countItem, cloneInv, removeFromSlot, canAddAll } from './inventory.js';
 import { addLifeXp } from './life.js';
 import { recalc } from './player.js';
+import { salvageYield, rerollCost, rerollLine, optionText, ESSENCE } from '../../shared/gear.js';
+import { countDeed } from './deeds.js';
 import { isInt } from './util.js';
 
 const SELL_ROLES = ['shop', 'forge', 'cook', 'fish', 'trade'];
@@ -141,6 +143,7 @@ export function handleTradeSell(world, p, msg) {
     const profit = total - tradeBuyPrice(def.id) * n;
     addLifeXp(world, p, 'trade', Math.max(5, Math.round(profit / 10)));
     questCredit(world, p, 'tradeSell', def.id, n);
+    countDeed(world, p, 'tradeSell', n);
   }
   world.send(p, marketMsg(world, p, town));
 }
@@ -179,6 +182,7 @@ export function handleCraft(world, p, msg) {
   world.sendInv(p);
   addLifeXp(world, p, rec.life, rec.xp * n);
   questCredit(world, p, 'craft', rec.out.id, count);
+  countDeed(world, p, 'craft', n);
 }
 
 // ---------------------------------------------------------------- 강화
@@ -204,5 +208,40 @@ export function handleEnhance(world, p, msg) {
     world.sendEq(p);
     if (ok) { recalc(p); world.sendStats(p); world.sendHp(p); }
   }
-  if (ok) questCredit(world, p, 'enhance', inst.id, 1);
+  if (ok) { questCredit(world, p, 'enhance', inst.id, 1); countDeed(world, p, 'enh', inst.e); }
+}
+
+// ---------------------------------------------------------------- 분해: 장비 → 기운 조각
+export function handleSalvage(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.includes('forge')) return;
+  if (!Array.isArray(msg.slots) || !msg.slots.length || msg.slots.length > INV_SIZE) return;
+  const slots = [...new Set(msg.slots)];
+  if (!slots.every((s) => isInt(s, 0, INV_SIZE - 1) && ITEMS[p.inv[s]?.id]?.type === 'equip')) return;
+  const got = new Map(), inv = cloneInv(p.inv);
+  for (const s of slots) { for (const y of salvageYield(inv[s])) got.set(y.id, (got.get(y.id) || 0) + y.n); inv[s] = null; }
+  for (const [id, n] of got) if (addItem(inv, id, n) > 0) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
+  p.inv = inv;
+  world.send(p, { t: 'loot', items: [...got].map(([id, n]) => ({ id, n })), gold: 0, xp: 0 });
+  world.sendInv(p);
+}
+
+// ---------------------------------------------------------------- 재련: 옵션 한 줄 다시 뽑기
+export function handleReroll(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.includes('forge')) return;
+  let inst = null;
+  if (msg.where === 'inv' && isInt(msg.slot, 0, INV_SIZE - 1)) inst = p.inv[msg.slot];
+  else if (msg.where === 'eq' && EQUIP_SLOTS.includes(msg.slot)) inst = p.eq[msg.slot];
+  const cost = inst && rerollCost(inst);
+  if (!cost || !isInt(msg.i, 0, inst.o.length - 1)) return;
+  if (countItem(p.inv, ESSENCE) < cost.essence) return world.sys(p, `${ITEMS[ESSENCE].name}이 부족합니다.`, 'warn');
+  if (p.gold < cost.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
+  removeItem(p.inv, ESSENCE, cost.essence);
+  p.gold -= cost.gold;
+  const line = rerollLine(inst, msg.i);
+  world.send(p, { t: 'reroll', where: msg.where, slot: msg.slot, i: msg.i, text: optionText(line) });
+  world.sendGold(p);
+  world.sendInv(p);
+  if (msg.where === 'eq') { recalc(p); world.sendEq(p); world.sendStats(p); world.sendHp(p); }
 }

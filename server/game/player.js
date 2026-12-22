@@ -4,17 +4,23 @@ import { ITEMS, starterKit } from '../../shared/items.js';
 import { INV_SIZE, STAMINA_MAX, STAMINA_REGEN, LIFE_SKILLS, MAX_LEVEL, LIFE_MAX_LEVEL, RUN_SPEED } from '../../shared/constants.js';
 import { SPAWN_POINT, walkable } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
+import { MOD_KEYS } from '../../shared/gear.js';
+import { BOONS, boonMods } from '../../shared/boons.js';
+import { sanitizeBuild, passiveMods } from '../../shared/growth.js';
+import { titleOf } from '../../shared/deeds.js';
 import { ST_STUN, ST_STEALTH } from '../../shared/protocol.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
 import { sanitizeInv, sanitizeEq } from './inventory.js';
 import { updateLife } from './life.js';
 import { sanitizeDaily, sanitizeAtt, rollDaily, attState } from './daily.js';
+import { sanitizeDeeds } from './deeds.js';
+import { sanitizeTrial, rollTrialWeek } from './trial.js';
 import { isNum, clamp } from './util.js';
 
 export const BUDGET_CAP = 8;          // 이동 거리 예산 상한(m)
 const BUDGET_MAX = 25;                 // 기술과 회피로 얹어 주는 것까지 합친 상한. 쌓아 두었다가 한 번에 순간이동하지 못하게 한다
 const BUDGET_RATE = RUN_SPEED * 1.15;  // 초당 쌓이는 예산(전송이 들쭉날쭉한 것을 감안해 조금 넉넉히)
-const BUFF_KEYS = ['atk', 'def', 'mhp', 'regen', 'crit'];
+const BUFF_KEYS = MOD_KEYS;
 
 export function addBudget(p, d) { p.budget = Math.min(BUDGET_MAX, p.budget + d); }
 
@@ -79,7 +85,7 @@ function sanitizeFood(f) {
   return { buff, remain: Math.min(f.remain, 3600 * 1000) };
 }
 
-function sanitizeData(d, classId) {
+function sanitizeData(d, classId, lv) {
   const base = newCharacterData(classId);
   const out = {
     xp: Math.max(0, Math.floor(d.xp) || 0), gold: Math.max(0, Math.floor(d.gold) || 0),
@@ -87,6 +93,7 @@ function sanitizeData(d, classId) {
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial),
   };
   if (!walkable(out.x, out.z)) { out.x = base.x; out.z = base.z; out.r = base.r; }
   return out;
@@ -100,7 +107,7 @@ export function createPlayer(id, ws, row, acc, now) {
   let d = null;
   try { d = JSON.parse(row.data); } catch { /* 아래에서 거부 */ }
   if (!d || typeof d !== 'object') throw new BadSave(row.id);
-  d = sanitizeData(d, row.class_id);
+  d = sanitizeData(d, row.class_id, clamp(row.level | 0, 1, MAX_LEVEL));
   const p = {
     id, kind: 'p', isPlayer: true, ws,
     accountId: row.account_id, charId: row.id, rev: row.rev, role: acc.role, mutedUntil: acc.muted_until, name: row.name, classId: row.class_id,
@@ -108,17 +115,21 @@ export function createPlayer(id, ws, row, acc, now) {
     x: d.x, z: d.z, r: d.r, mv: 0, st: 0, cell: -1, moved: false,
     hp: d.hp, mp: d.mp, sta: STAMINA_MAX, stats: null,
     inv: d.inv, eq: d.eq, q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
+    sk: d.sk, deeds: d.deeds, title: d.deeds.title, trial: d.trial, fx: {}, rage: 0, rageAt: 0, counterUntil: 0, lastEvadeAt: 0,
+    thunderAt: 0, echoN: 0, thornAt: 0, undyingAt: 0, foxAt: 0,
+    grid: null, run: null, mem: null, ret: null, lastTrialAt: 0,
     actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, stealthUntil: 0, duelHurt: 0,
     budget: BUDGET_CAP, sess: '', lastCombatAt: 0, lastDodgeAt: 0,
     gather: null, fishing: null, duel: null, duelReqs: new Map(), lastDuelReqAt: 0,
     partyReqs: new Map(), lastPartyReqAt: 0, blocked: new Map(),
     known: new Set(), dead: false, deadAt: 0,
-    sent: { hp: -1, mp: -1, sta: -1 }, nextMeAt: 0, lastHpB: -1, nextSaveAt: now + 30000,
+    sent: { hp: -1, mp: -1, sta: -1, rage: 0 }, nextMeAt: 0, lastHpB: -1, nextSaveAt: now + 30000,
     chatTimes: [], lastChat: '', lastChatAt: 0, chatRepeat: 0, chatLog: [],
     msgTokens: 120, msgAt: now, rejects: 0, gone: false,
   };
   if (d.food) p.buffs.push({ ...d.food.buff, until: now + d.food.remain });
   rollDaily(p, now);
+  rollTrialWeek(p, now);
   recalc(p);
   if (!(p.hp > 0)) {   // 죽은 채로 나갔으면 마을에서 절반 체력으로
     Object.assign(p, startPoint());
@@ -129,7 +140,12 @@ export function createPlayer(id, ws, row, acc, now) {
 
 // 능력치 재계산 (레벨/장비/버프가 바뀌었을 때)
 export function recalc(p) {
-  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs);
+  const boons = p.mem ? p.mem.boons : null, title = titleOf(p.title);
+  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [passiveMods(p.sk), boonMods(boons), title ? title.mods : {}]);
+  // 특별한 효과: 전설 장비의 고유 능력과 시련의 가호. 같은 이름이면 겹친다
+  p.fx = {};
+  for (const it of Object.values(p.eq)) if (it?.u) p.fx[it.u] = (p.fx[it.u] || 0) + 1;
+  for (const [id, n] of Object.entries(boons || {})) if (BOONS[id]?.fx) p.fx[BOONS[id].fx] = (p.fx[BOONS[id].fx] || 0) + n;
   if (p.hp > p.stats.mhp) p.hp = p.stats.mhp;
   if (p.mp > p.stats.mmp) p.mp = p.stats.mmp;
 }
@@ -150,6 +166,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -162,9 +179,10 @@ export function saveData(p, now) {
     for (const k of BUFF_KEYS) if (food[k]) buff[k] = food[k];
     foodSave = { buff, remain: food.until - now };
   }
+  const at = p.ret || p;       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
-    xp: p.xp, gold: p.gold, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, r: Math.round(p.r * 100) / 100,
-    hp: p.dead ? 0 : Math.ceil(p.hp), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, q: p.q, life: p.life, food: foodSave, daily: p.daily, att: p.att,
+    xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
+    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, q: p.q, life: p.life, food: foodSave, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial,
   };
 }
 
@@ -207,8 +225,10 @@ export function updatePlayer(world, p, now, dt) {
   if (p.stealthUntil && now >= p.stealthUntil) { p.stealthUntil = 0; world.setSt(p, p.st & ~ST_STEALTH); }
 
   const s = p.stats;
-  if (p.sta < STAMINA_MAX) p.sta = Math.min(STAMINA_MAX, p.sta + STAMINA_REGEN * dt);
-  if (p.mp < s.mmp) p.mp = Math.min(s.mmp, p.mp + s.mmp * 0.02 * dt);
+  if (p.sta < STAMINA_MAX) p.sta = Math.min(STAMINA_MAX, p.sta + STAMINA_REGEN * (1 + s.mods.sta) * dt);
+  if (p.mp < s.mmp) p.mp = Math.min(s.mmp, p.mp + s.mmp * 0.02 * (1 + s.mods.mpr) * dt);
+  // 오래 싸우지 않으면 기세가 서서히 가라앉는다
+  if (p.rage > 0 && now - p.lastCombatAt > 20000) p.rage = Math.max(0, p.rage - 3 * dt);
   if (p.hp < s.mhp) {
     let gain = s.regen * dt;
     if (now - p.lastCombatAt > 6000) gain += s.mhp * 0.015 * dt;
@@ -224,6 +244,8 @@ export function updatePlayer(world, p, now, dt) {
     if (hp !== p.sent.hp) { (msg ||= { t: 'me' }).hp = hp; p.sent.hp = hp; }
     if (mp !== p.sent.mp) { (msg ||= { t: 'me' }).mp = mp; p.sent.mp = mp; }
     if (sta !== p.sent.sta) { (msg ||= { t: 'me' }).sta = sta; p.sent.sta = sta; }
+    const rage = Math.floor(p.rage);
+    if (rage !== p.sent.rage) { (msg ||= { t: 'me' }).rage = rage; p.sent.rage = rage; }
     if (msg) world.send(p, msg);
   }
 }

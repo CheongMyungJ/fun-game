@@ -10,6 +10,7 @@ import { dailyQuests, dailyBonus, dailyLabel, msToNextDay, ATTENDANCE } from '@s
 import { h, bar, coin, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { CLASS_GLYPH } from './p_bag.js';
+import { trialBoard } from './p_trial.js';
 
 const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' : ''), style: { '--cc': CLASSES[classId]?.color || '#666' } }, CLASS_GLYPH[classId] || '人');
 
@@ -17,7 +18,7 @@ const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' 
 let rankCache = null;
 export function peoplePanel(ctx, first) {
   let tab = first || (state.party ? 'party' : 'rank');
-  let loading = false;
+  let loading = false, kind = 'lv';
   const loadRank = async () => {
     if (loading || (rankCache && Date.now() - rankCache.got < 60000)) return;
     loading = true;
@@ -45,6 +46,10 @@ export function peoplePanel(ctx, first) {
   }
 
   function renderRank() {
+    const seg = h('div', { class: 'seg rk-seg' }, [['lv', '레벨'], ['trial', '이번 주 시련']].map(([k, label]) => h('button', { class: k === kind ? 'on' : '', onclick: () => { kind = k; ctx.refresh(); } }, label)));
+    return h('div', { class: 'rk-wrap' }, seg, kind === 'trial' ? trialBoard(ctx.refresh) : renderLevels());
+  }
+  function renderLevels() {
     loadRank();
     const list = rankCache?.list;
     if (!list) return h('p', { class: 'pn-empty' }, rankCache ? '순위를 불러오지 못했습니다.' : '순위를 불러오는 중…');

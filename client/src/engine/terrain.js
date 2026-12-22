@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, HILL, MARSH } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, HILL, ALTAR, MARSH } from '@shared/world.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { makeToon } from '../models/util.js';
@@ -55,6 +55,7 @@ const COL = {
   maple: lin('#d2b25e'), marsh: lin('#6c9a68'), ruins: lin('#9bb088'), hill: lin('#8d84a8'),
   sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#dcb680'),
   town: lin('#e4cc98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
+  nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
@@ -80,6 +81,11 @@ function colorAt(x, z, h, slope, out = _gc) {
 
   // 맨땅: 가장 센 것 하나
   let oc = COL.rock, ow = slope > 0.5 ? smoothstep(0.5, 0.9, slope) : 0;
+  // 저승 어귀: 군데군데 검게 그을린 땅
+  if (bi.biome === 'nether') { const w = smoothstep(0.56, 0.68, vnoise(x / 9, z / 9, 91)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = COL.scorch; } }
+  // 산군의 제단: 둥글게 깐 돌바닥
+  const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
+  if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
   if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = COL.dirt; } }
   for (const t of TOWNS) {

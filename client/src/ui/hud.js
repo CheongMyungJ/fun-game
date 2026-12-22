@@ -6,8 +6,13 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { NPC_BY_ID, TOWNS } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
-import { STAMINA_MAX, DEATH, DUEL, POTION_CD } from '@shared/constants.js';
+import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
+import { FIELD_EVENTS } from '@shared/fieldevents.js';
+import { BOONS } from '@shared/boons.js';
+import { DEEDS, DEED_BY_ID } from '@shared/deeds.js';
+import { pointsLeft } from '@shared/growth.js';
+import { gearName } from '@shared/gear.js';
 import { dailyQuests } from '@shared/daily.js';
 import { state, events, serverNow, countItem, load, store } from '../state.js';
 import { net } from '../net.js';
@@ -19,6 +24,7 @@ import { questGoal } from '../nav.js';
 
 const CLASS_GLYPH = { swordsman: '劍', archer: '弓', mage: '道', assassin: '影' };
 const _v = new THREE.Vector3();
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 const HTML = `
 <div class="hud-status">
@@ -33,11 +39,16 @@ const HTML = `
 </div>
 <div class="hud-left">
   <div class="hl-tabs hidden"><button data-tab="quest">임무</button><button data-tab="party">파티</button></div>
+  <div class="hud-run hidden"></div>
+  <div class="hud-events"></div>
   <div class="hud-quests"></div>
   <div class="hud-party hidden"></div>
 </div>
 <div class="hud-zone"></div>
-<div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><i></i></div></div>
+<div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
+<div class="hud-line hidden"></div>
+<div class="hud-cut"></div>
+<div class="hud-combo hidden"><b></b><span>연타</span></div>
 <div class="hud-map">
   <canvas width="132" height="132"></canvas>
   <div class="map-zone"></div>
@@ -45,12 +56,13 @@ const HTML = `
 </div>
 <div class="hud-menu">
   <button data-panel="inventory">${uiIcon('bag')}가방</button>
-  <button data-panel="quests">${uiIcon('scroll')}임무<i class="dot hidden"></i></button>
-  <button class="menu-more">${uiIcon('menu')}메뉴</button>
+  <button data-panel="quests">${uiIcon('scroll')}임무<i class="dot d-quest hidden"></i></button>
+  <button class="menu-more">${uiIcon('menu')}메뉴<i class="dot d-more hidden"></i></button>
 </div>
 <div class="hud-more hidden">
   <button data-panel="character">${uiIcon('person')}캐릭터</button>
-  <button data-panel="skills">${uiIcon('swords')}무공</button>
+  <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
+  <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
   <button data-panel="people">${uiIcon('party')}사람들</button>
@@ -78,6 +90,7 @@ const HTML = `
   <button class="act skill s1" data-i="1"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s2" data-i="2"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s3" data-i="3"><span></span><i class="cd"></i><b class="cdt"></b></button>
+  <button class="act ult"><span></span><i class="rg"></i><b class="cdt"></b></button>
   <button class="act dodge"><span>避</span></button>
   <button class="act pot pot-hp"><span>${itemIcon('pot_hp1')}</span><b></b><i class="cd"></i></button>
   <button class="act pot pot-mp"><span>${itemIcon('pot_mp1')}</span><b></b><i class="cd"></i></button>
@@ -85,15 +98,16 @@ const HTML = `
   <button class="act auto"><span>자동</span></button>
 </div>
 <div class="hud-xp"><i></i><span></span></div>
-<div class="hud-death hidden"><div class="death-title">쓰러졌습니다</div><div class="death-sub">가까운 마을에서 다시 일어납니다</div><button class="btn primary death-btn">부활</button></div>
+<div class="hud-death hidden"><div class="death-title">쓰러졌습니다</div><div class="death-sub"></div><button class="btn primary death-btn">부활</button></div>
 <div class="hud-duel hidden"><span></span><button class="btn small duel-quit">포기</button></div>
+<div class="hud-pick hidden"></div>
 <div class="hud-net hidden">서버와 연결이 불안정합니다…</div>
 <div class="hud-tut hidden">
   <div class="tut t-move"><b>이동</b>화면 왼쪽을 누른 채 끌기</div>
   <div class="tut t-cam"><b>시점</b>화면 오른쪽을 끌어 돌리기</div>
   <div class="tut t-quest"><b>임무 안내</b>누르면 그곳까지 알아서 걸어갑니다</div>
   <div class="tut t-auto"><b>자동</b>자동 사냥 켜기 · 끄기</div>
-  <div class="tut t-atk"><b>攻 공격</b>누르고 있으면 연속 공격<br>한자 버튼은 무공 · <em>避</em>는 회피</div>
+  <div class="tut t-atk"><b>攻 공격</b>누르고 있으면 연속 공격<br>한자 버튼은 무공 · <em>避</em>는 회피<br>맞기 직전에 <em>避</em>하면 <b class="in">간파</b>! 기력과 기세가 찹니다</div>
   <div class="tut-go">화면을 누르면 시작합니다</div>
 </div>
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
@@ -153,6 +167,7 @@ export class Hud {
     press(this.q('.act.attack'), () => { g.player.attackHeld = true; g.player.tryBasic(); }, () => { g.player.attackHeld = false; });
     for (const b of this.skillBtns) press(b, () => g.player.trySkillIndex(+b.dataset.i));
     press(this.q('.act.dodge'), () => g.player.tryDodge());
+    press(this.q('.act.ult'), () => g.player.tryUlt());
     press(this.q('.act.interact'), () => g.player.interact());
     press(this.q('.act.auto'), () => g.player.setAuto(!state.auto));
     press(this.q('.pot-hp'), () => g.player.usePotion('hp'));
@@ -168,7 +183,7 @@ export class Hud {
     }
     press(this.q('.menu-more'), () => { this.q('.hud-more').classList.toggle('hidden'); g.sfx.play('ui'); });
     press(this.q('.hud-map'), () => { g.input.reset(); openPanel('map'); });
-    press(this.q('.death-btn'), () => { if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
+    press(this.q('.death-btn'), () => { if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
     press(this.q('.duel-quit'), () => net.send({ t: 'duelQuit' }));
 
     press(this.q('.nav-stop'), () => g.nav.stop());
@@ -176,6 +191,10 @@ export class Hud {
     for (const b of this.q('.hl-tabs').children) press(b, () => this.setLeftTab(b.dataset.tab));
     // 임무를 누르면 그곳으로 간다
     this._tap(this.q('.hud-quests'), '.hq[data-q]', (it) => { g.sfx.play('ui'); if (!g.nav.toQuest(it.dataset.q)) this.toast('지금은 갈 곳이 없습니다.'); });
+    this._tap(this.q('.hud-events'), '.hq[data-e]', (it) => { g.sfx.play('ui'); g.nav.toEvent(+it.dataset.e); });
+    this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel('trialQuit'); });
+    this._tap(this.q('.hud-pick'), '.pk', (it) => { if (it.classList.contains('out')) return; for (const o of this.q('.hud-pick').querySelectorAll('.pk')) o.classList.add('out'); it.classList.add('chosen'); net.send({ t: 'trialPick', id: it.dataset.b }); });
+    this.q('.hud-pick').addEventListener('pointerdown', (e) => e.stopPropagation());
     this._tap(this.q('.hud-party'), '.pf', (it) => { const m = state.party?.m.find((x) => x.cid === +it.dataset.cid); g.input.reset(); if (m) openPanel('player', { cid: m.cid, name: m.n, classId: m.c, lv: m.lv }); else openPanel('people', 'party'); });
     this._bindChat(press);
     this.saveTap = 0;
@@ -283,7 +302,10 @@ export class Hud {
   _bindEvents() {
     events.on('me', () => this.refreshMe());
     events.on('inv', () => { this.refreshPotions(); this.refreshQuests(); });
-    events.on('daily', () => this.refreshDots());
+    for (const k of ['daily', 'sk', 'deed', 'cnt']) events.on(k, () => this.refreshDots());
+    events.on('deed', (m) => this.onDeed(m));
+    events.on('trial', (m) => this.onTrial(m));
+    events.on('event', (m) => this.onEvent(m));
     events.on('party', (m) => this.onParty(m));
     events.on('pst', () => this.refreshParty());
     events.on('boss', (m) => this.onBoss(m));
@@ -297,7 +319,7 @@ export class Hud {
     events.on('interact', (it) => this.setInteract(it));
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
     events.on('zone', (a) => this.onZone(a));
-    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, '레벨이 올랐습니다!', 'gold'); this.refreshQuests(); });
+    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); });
     events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
       this.channel = c ? { ...c, t: 0 } : null;
@@ -322,6 +344,10 @@ export class Hud {
       b.dataset.k = def.id;
       b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞 캐릭터의 재사용 표시 지우기
     });
+    this.ultBtn = this.q('.act.ult');
+    this.ultBtn.querySelector('span').textContent = SKILLS[cls.ult].glyph;
+    this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
+    this.refreshRun(); this.refreshEvents();
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
     this.closeChat();
     this.setSaving(this.game.saving && resumed);
@@ -367,11 +393,20 @@ export class Hud {
     const need = xpToNext(me.lv);
     this.q('.hud-xp i').style.width = pct(me.xp, need);
     this.q('.hud-xp span').textContent = `경험치 ${Math.floor((me.xp / need) * 1000) / 10}%`;
+    const rage = Math.floor(me.rage || 0), full = rage >= COMBAT.rageMax && me.lv >= COMBAT.rageLv;
+    if (rage !== this._rage) {
+      this._rage = rage;
+      this.ultBtn.style.setProperty('--p', rage / COMBAT.rageMax);
+      if (full && !this.ultBtn.classList.contains('full')) this.game.sfx.play('charge');
+    }
+    this.ultBtn.classList.toggle('full', full);
+    this.ultBtn.classList.toggle('locked', me.lv < COMBAT.rageLv);
+    this.ultBtn.querySelector('.cdt').textContent = me.lv < COMBAT.rageLv ? `Lv${COMBAT.rageLv}` : '';
     this.skillBtns.forEach((b) => {
       const def = SKILLS[b.dataset.k];
       if (!def) return;
       b.classList.toggle('locked', me.lv < def.lv);
-      b.classList.toggle('nomp', me.lv >= def.lv && me.mp < def.mp);
+      b.classList.toggle('nomp', me.lv >= def.lv && me.mp < this.game.player.actionOf(def.id).mp);
       if (me.lv < def.lv) { b._cdt.textContent = `Lv${def.lv}`; b._cd = null; }   // null: 레벨이 올라 풀리면 update 가 글자를 지운다
     });
   }
@@ -471,8 +506,10 @@ export class Hud {
     for (const it of m.items || []) {
       const def = ITEMS[it.id];
       if (!def) continue;
-      const color = def.type === 'equip' ? RARITY[it.r || 0].color : '';
-      this.feed(`${itemIcon(it.id)}<span style="${color ? 'color:' + color : ''}">${esc(def.name)}</span>${it.n > 1 ? ' ×' + it.n : ''}`);
+      const eq = def.type === 'equip', color = eq ? (it.u ? '#ffb33a' : RARITY[it.r || 0].color) : '';
+      this.feed(`${itemIcon(it.id)}<span style="${color ? 'color:' + color : ''}">${esc(eq ? gearName(it) : def.name)}</span>${it.n > 1 ? ' ×' + it.n : ''}`, eq && (it.u || it.r >= 3) ? 'rare' : '');
+      // 귀한 장비는 크게 알린다
+      if (eq && (it.u || it.r >= 3)) { this.center(it.u ? gearName(it) : `${RARITY[it.r].name} 장비!`, it.u ? '고유 능력이 깃든 장비를 얻었습니다!' : gearName(it), 'gold'); this.game.sfx.play('boon'); }
     }
     if (m.gold) this.feed(`${uiIcon('coin')}엽전 +${m.gold}`, 'gold');
     if (m.xp) this.feed(`경험치 +${m.xp}`, 'xp');
@@ -505,7 +542,8 @@ export class Hud {
   setLeftTab(tab) {
     if (tab === 'party' && !state.party) tab = 'quest';
     this.leftTab = tab;
-    this.q('.hl-tabs').classList.toggle('hidden', !state.party);
+    if (state.run) tab = 'party';          // 시련 중에는 임무 대신 시련 상황을 보인다
+    this.q('.hl-tabs').classList.toggle('hidden', !state.party || !!state.run);
     for (const b of this.q('.hl-tabs').children) b.classList.toggle('on', b.dataset.tab === tab);
     this.q('.hud-quests').classList.toggle('hidden', tab !== 'quest');
     this.q('.hud-party').classList.toggle('hidden', tab !== 'party');
@@ -526,7 +564,133 @@ export class Hud {
       const qs = dailyQuests(d.day, d.lv);
       if (qs.some((q, i) => d.p[i] >= q.obj.n && !d.c[i]) || (d.c.every(Boolean) && !d.b)) on = true;
     }
-    this.q('.hud-menu .dot').classList.toggle('hidden', !on);
+    this.q('.hud-menu .d-quest').classList.toggle('hidden', !on);
+    const cnt = state.deeds.cnt, got = new Set(state.deeds.got);
+    const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && pointsLeft(state.me.lv, state.sk) > 0;
+    this.q('.d-deed').classList.toggle('hidden', !deed);
+    this.q('.d-sk').classList.toggle('hidden', !sk);
+    this.q('.d-more').classList.toggle('hidden', !deed && !sk);
+  }
+
+  // ---------------------------------------------------------- 업적, 돌발 사건
+  onDeed(m) {
+    const d = DEED_BY_ID[m.id];
+    if (m.s !== 'done' || !d) return;
+    this.feed(`${uiIcon('medal')}업적 달성: ${esc(d.name)}`, 'gold');
+    this.sysLine(`업적 달성: ${d.name}. 업적 창에서 보상을 받으세요.`);
+    this.game.sfx.play('quest');
+  }
+  onEvent(m) {
+    const me = state.me;
+    if (m.s === 'start') {
+      const d = FIELD_EVENTS[m.e.k], far = Math.hypot(m.e.x - me.x, m.e.z - me.z);
+      if (far < 320 && !state.run) {
+        this.center(d.name, d.text, 'event');
+        this.game.sfx.play('alarm');
+        this.sysLine(`[돌발] ${d.text} (Lv.${m.e.lv}, ${Math.round(far)}m)`);
+      }
+    } else if (m.s === 'end' && m.e && Math.hypot(m.e.x - me.x, m.e.z - me.z) < 110 && !state.run) {
+      const n = FIELD_EVENTS[m.e.k].name;
+      if (m.ok) { this.center('해결!', n, 'gold'); this.game.sfx.play('clear'); } else this.toast(`${n}: 때를 놓쳤습니다.`);
+    }
+    this.refreshEvents();
+  }
+  refreshEvents() {
+    const box = this.q('.hud-events'), me = state.me;
+    if (state.run || !state.events.size) { if (box.firstChild) box.innerHTML = ''; this._evKey = ''; return; }
+    const now = serverNow();
+    const list = [...state.events.values()].map((e) => ({ e, d: Math.hypot(e.x - me.x, e.z - me.z) })).filter((x) => x.d < 700 && x.e.until > now).sort((a, b) => a.d - b.d).slice(0, 2);
+    // 누르는 중에 요소가 바뀌면 눌림이 사라지므로, 목록이 달라질 때만 새로 만든다
+    const key = list.map((x) => x.e.id).join();
+    if (key !== this._evKey) {
+      this._evKey = key;
+      box.innerHTML = list.map(({ e }) => { const def = FIELD_EVENTS[e.k]; return `<div class="hq ev" data-e="${e.id}"><b><i>${def.glyph}</i>${def.name} <small>Lv.${e.lv}</small></b><div></div><p class="bar"><i></i></p><em></em></div>`; }).join('');
+    }
+    list.forEach(({ e, d }, i) => {
+      const el = box.children[i];
+      el.children[1].textContent = d < 60 ? FIELD_EVENTS[e.k].goal : `${Math.round(d)}m 떨어진 곳`;
+      el.children[2].firstChild.style.width = e.v + '%';
+      el.children[3].textContent = mmss(Math.ceil((e.until - now) / 1000));
+    });
+  }
+
+  // ---------------------------------------------------------- 산군의 시련
+  onTrial(m) {
+    const r = state.run;
+    if (m.s === 'in') { this.setInteract(null); this.setLeftTab(this.leftTab); this.hideDeath(); }
+    else if (m.s === 'end') {
+      this.setLeftTab(this.leftTab); this.hideDeath(); this.refreshEvents();
+      this.q('.hud-pick').classList.add('hidden');
+      openPanel('trialEnd', m);
+    } else if (m.s === 'wait') this.toast(`파티원 ${m.n}명의 대답을 기다립니다. (최대 ${m.sec}초)`);
+    else if (m.s === 'floor' && r) this.center(`${m.f}층`, m.boss ? `${MONSTERS[m.boss].name}의 환영이 나타납니다!` : `요괴 레벨 ${m.lv}`, m.boss ? 'red' : '');
+    else if (m.s === 'clear') { this.hideDeath(); this.center('돌파!', `${m.f}층을 넘었습니다`, 'gold'); }
+    else if (m.s === 'time') this.center('시간 끝', '제한 시간이 지났습니다', 'red');
+    else if (m.s === 'down') this.showDeath(m.left);
+    if (r || m.s === 'end') { this.refreshRun(); this.refreshPick(m); }
+  }
+  refreshRun() {
+    const r = state.run, box = this.q('.hud-run');
+    this.el.classList.toggle('in-run', !!r);
+    box.classList.toggle('hidden', !r);
+    if (!r) return;
+    if (!box.firstChild) box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-boons"></div>';
+    const boons = Object.entries(r.boons || {});
+    const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
+    box.querySelector('b').textContent = r.f + '층';
+    box.children[1].textContent = what;
+    box.children[2].innerHTML = boons.map(([id, n]) => `<span class="${BOONS[id].rare ? 'rare' : ''}">${BOONS[id].glyph}${n > 1 ? `<i>${n}</i>` : ''}</span>`).join('');
+    this._tickRun();
+  }
+  _tickRun() {
+    const r = state.run;
+    if (!r) return;
+    const at = r.phase === 'fight' ? r.until : r.phase === 'ready' ? r.at : 0, el = this.q('.hud-run').querySelector('.run-time');
+    const left = at ? Math.max(0, Math.ceil((at - serverNow()) / 1000)) : 0;
+    if (el) { el.textContent = at ? mmss(left) : ''; el.classList.toggle('hurry', r.phase === 'fight' && left <= 15); }
+    const pk = this.q('.hud-pick');
+    if (r.ch && !pk.classList.contains('hidden')) pk.querySelector('.pk-time').textContent = Math.max(0, Math.ceil((r.until - serverNow()) / 1000));
+  }
+  refreshPick(m) {
+    const r = state.run, el = this.q('.hud-pick');
+    this.el.classList.toggle('picking', !!r?.ch);
+    if (!r?.ch) { el.classList.add('hidden'); return; }
+    if (m?.s !== 'pick') return;
+    this.game.input.reset(); this.game.player.attackHeld = false;
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="pk-head"><b>산군의 가호</b><span>${r.picks > 1 ? `${r.picks}개 더 고를 수 있습니다` : '하나를 고르세요'} · <em class="pk-time"></em>초</span></div><div class="pk-row">${r.ch.map((id, i) => {
+      const b = BOONS[id], n = r.boons[id] || 0;
+      return `<button class="pk${b.rare ? ' rare' : ''}" data-b="${id}" style="--i:${i}"><i>${b.glyph}</i><b>${b.name}</b><p>${b.desc}</p><small>${b.max > 1 ? '●'.repeat(n) + '<u>●</u>' + '○'.repeat(Math.max(0, b.max - n - 1)) : '한 번만'}</small></button>`;
+    }).join('')}</div>`;
+    this._tickRun();
+  }
+
+  // ---------------------------------------------------------- 전투 연출
+  // 필살기: 붓글씨가 화면을 가른다
+  ultCut(action, pal) {
+    const el = this.q('.hud-cut');
+    el.innerHTML = `<div class="cut" style="--c:${pal.main};--e:${pal.edge}"><i></i><b>${action.glyph}</b><span>${esc(action.name)}</span></div>`;
+    clearTimeout(this._cutT);
+    this._cutT = setTimeout(() => { el.innerHTML = ''; }, 1000);
+  }
+  // 우두머리의 외침
+  bossLine(text) {
+    const el = this.q('.hud-line');
+    el.textContent = text;
+    el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(this._lineT);
+    this._lineT = setTimeout(() => el.classList.add('hidden'), 3800);
+    this.sysLine(text);
+  }
+  combo() {
+    this.comboN++; this.comboT = 2.6;
+    if (this.comboN < 5) return;
+    const el = this.q('.hud-combo');
+    el.classList.remove('hidden');
+    el.classList.toggle('hot', this.comboN >= 30);
+    const b = el.firstChild;
+    b.textContent = this.comboN;
+    b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
   }
   onBoss(m) {
     const def = MONSTERS[m.m];
@@ -561,7 +725,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? '층을 넘어 가호를 모으세요' : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -615,11 +779,16 @@ export class Hud {
     } else if (m.s === 'decline') this.toast('상대가 결투를 거절했습니다.');
   }
 
-  showDeath() {
+  // left: 시련에서 아직 서 있는 동료 수
+  showDeath(left = 0) {
     this.deathAt = serverNow() + DEATH.respawnDelay * 1000;
-    this.q('.hud-death').classList.remove('hidden');
+    const run = !!state.run;
+    this.q('.death-sub').textContent = !run ? '가까운 마을에서 다시 일어납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
+    this.q('.death-btn').classList.toggle('hidden', run && !left);
+    this.q('.hud-death').classList.toggle('run', run);
+    this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
   }
-  hideDeath() { this.q('.hud-death').classList.add('hidden'); }
+  hideDeath() { this.q('.hud-death').classList.add('hidden'); this.el.classList.remove('dying'); }
 
   // ---------------------------------------------------------- 피해 숫자
   damage(ent, amount, kind) {
@@ -629,7 +798,7 @@ export class Hud {
     let el = this.dmgPool.pop();
     if (!el) { el = document.createElement('div'); this.q('#dmg').appendChild(el); }
     el.className = 'dn ' + kind;
-    el.textContent = kind === 'miss' ? '회피' : kind === 'heal' ? '+' + amount : String(amount);
+    el.textContent = kind === 'miss' ? '회피' : kind === 'evade' ? '간파!' : kind === 'broke' ? '무너짐!' : kind === 'heal' ? '+' + amount : String(amount);
     el.style.left = ((_v.x * 0.5 + 0.5) * window.innerWidth).toFixed(0) + 'px';
     el.style.top = ((-_v.y * 0.5 + 0.5) * window.innerHeight).toFixed(0) + 'px';
     el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
@@ -651,7 +820,7 @@ export class Hud {
       const left = ((state.cds[def.id] || 0) - now) / 1000;
       const cd = b._cdEl, txt = b._cdt;
       if (left > 0) {
-        cd.style.setProperty('--p', Math.min(1, left / def.cd));
+        cd.style.setProperty('--p', Math.min(1, left / this.game.player.actionOf(def.id).cd));
         txt.textContent = left >= 1 ? Math.ceil(left) : left.toFixed(1);
         if (!b._cd) { cd.style.display = 'block'; b.classList.add('cooling'); b._cd = true; }
       } else if (b._cd !== false) { cd.style.display = 'none'; txt.textContent = ''; b.classList.remove('cooling'); b._cd = false; }
@@ -668,6 +837,8 @@ export class Hud {
       this.q('.hud-channel .bar i').style.width = Math.min(100, (this.channel.t / this.channel.dur) * 100) + '%';
     }
 
+    if (this.comboN && (this.comboT -= dt) <= 0) { this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); }
+
     this.mapAcc += dt;
     if (this.mapAcc > 0.2) { this.mapAcc = 0; this.drawMinimap(); }
     this.slowAcc += dt;
@@ -677,19 +848,23 @@ export class Hud {
       this._trackGoal();
       this._tickBoss();
       this._tickClock();
+      this._tickRun(); this.refreshEvents();
       this.q('.hud-net').classList.toggle('hidden', net.silence() < 6000);
       if (this.game.saving) this._tickSave();
       if (!this.q('.hud-death').classList.contains('hidden')) {
-        const left = Math.ceil((this.deathAt - serverNow()) / 1000);
+        const left = state.run ? 0 : Math.ceil((this.deathAt - serverNow()) / 1000);
         const btn = this.q('.death-btn');
-        btn.textContent = left > 0 ? `부활 (${left})` : '부활';
+        btn.textContent = state.run ? '시련 나가기' : left > 0 ? `부활 (${left})` : '부활';
         btn.classList.toggle('disabled', left > 0);
       }
       this.q('.hud-more').classList.toggle('hidden', this.q('.hud-more').classList.contains('hidden') || isPanelOpen());
     }
     if (this.bossEnt) {
       const b = this.bossEnt;
-      this.q('.hud-boss .bar i').style.width = Math.max(0, (b.hp / b.mhp) * 100) + '%';
+      this.q('.bar.boss i').style.width = Math.max(0, (b.hp / b.mhp) * 100) + '%';
+      const broken = (b.brokenUntil || 0) > this.game.ents.clock, po = this.q('.bar.poise');
+      po.classList.toggle('broken', broken);
+      po.firstChild.style.width = (broken ? 100 : b.poise || 0) + '%';
     }
   }
 
@@ -703,12 +878,21 @@ export class Hud {
     const me = this.game.ents.me;
     let boss = null;
     if (me) for (const e of this.game.ents.map.values()) {
-      if (e.boss && !e.dead && Math.hypot(e.x - me.x, e.z - me.z) < 48 && (e.hp < e.mhp || Math.hypot(e.x - me.x, e.z - me.z) < 26)) { boss = e; break; }
+      if (!e.strong || e.dead) continue;
+      const d = Math.hypot(e.x - me.x, e.z - me.z);
+      if (e.boss && d < 48 && (e.hp < e.mhp || d < 26)) { boss = e; break; }
+      if (e.elite && d < 24 && e.hp < e.mhp && !boss) boss = e;      // 싸우는 정예도 큰 막대로
     }
     if (boss !== this.bossEnt) {
+      this.bossEnt?.plate?.classList.remove('inbar');
+      boss?.plate?.classList.add('inbar');      // 위에 큰 막대가 뜬 동안 머리 위 이름표는 겹치므로 숨긴다
       this.bossEnt = boss;
       this.q('.hud-boss').classList.toggle('hidden', !boss);
-      if (boss) this.q('.boss-name').textContent = `${boss.def.name} · ${boss.def.title || ''}`;
+      if (boss) {
+        this.q('.boss-name').innerHTML = boss.boss ? `${esc(boss.def.name)}${boss.def.title ? `<small>${esc(boss.def.title)}</small>` : ''}` : `${esc(boss.name)} <small>Lv.${boss.lv} 정예</small>`;
+        this.q('.hud-boss').classList.toggle('elite', !boss.boss);
+        this.q('.ph-marks').innerHTML = (boss.def.phases || []).map((p) => `<u style="left:${p.at * 100}%"></u>`).join('');
+      }
     }
   }
 
@@ -759,15 +943,16 @@ export class Hud {
     };
     for (const e of this.game.ents.map.values()) {
       if (e.isMe) continue;
-      if (e.kind === 'm') { if (!e.dead) dot(e.x, e.z, e.boss ? '#ff3b3b' : '#e2574a', e.boss ? 4.5 : 2.4); }
+      if (e.kind === 'm') { if (!e.dead) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
       else if (e.kind === 'npc') dot(e.x, e.z, e.mark === 'ready' || e.mark === 'offer' ? '#ffd84a' : '#f3e6c0', e.mark === 'ready' || e.mark === 'offer' ? 3.6 : 2.6);
-      else if (e.kind === 'n' && e.up) dot(e.x, e.z, '#8be07a', 1.8);
+      else if (e.kind === 'n' && e.up) dot(e.x, e.z, e.def.kind === 'chest' ? '#ffd84a' : '#8be07a', e.def.kind === 'chest' ? 3.2 : 1.8);
     }
     if (party) for (const x of party) if (x.on && x.id !== me.id && !this.game.ents.get(x.id)) edge(x.x, x.z, '#7ef0a0', 3);
     // 다음 할 일이 있는 곳(미니맵 밖이면 가장자리에 화살표)
     const goal = nav.goal || this.trackGoal;
     if (goal) edge(goal.x, goal.z, '#ffd23a', 4.5);
+    if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향
     ctx.translate(R, R);
     ctx.rotate(Math.PI - me.r);

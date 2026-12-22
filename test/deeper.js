@@ -1,0 +1,356 @@
+// 깊이 있는 놀이 통합 테스트: 필살기, 정예와 자세, 우두머리 단계, 단련, 옵션·재련·분해, 궤짝, 돌발 사건, 업적·칭호, 산군의 시련.  `node test/deeper.js`
+// 서로 떨어진 곳에서 여러 봇이 동시에 진행한다.
+import { check, step, api, Bot, sleep, serverErrors, runSuite, join } from './harness.js';
+import { COMBAT } from '../shared/constants.js';
+import { MONSTERS, ELITE_IDS } from '../shared/monsters.js';
+import { ITEMS } from '../shared/items.js';
+import { DEED_BY_ID } from '../shared/deeds.js';
+import { salvageYield, rerollCost } from '../shared/gear.js';
+import { resetCost, PASSIVES } from '../shared/growth.js';
+import { generateNodes, onAltar } from '../shared/world.js';
+
+const find = (b, m, pred) => b.log.slice(Math.max(0, m - (b.base || 0))).find(pred);
+const yaw = (b, e) => Math.atan2(e.x - b.me.x, e.z - b.me.z);
+async function gear(b, weapon, tier = 5, r = 2) {
+  for (const id of [weapon, 'a_head_', 'a_body_', 'a_feet_', 'a_acc_']) { b.cmd(`/give ${id}${tier} 1 ${r}`); await sleep(60); }
+  await sleep(150);
+  b.inv.forEach((it, i) => { if (it && ITEMS[it.id].type === 'equip') b.send({ t: 'equip', slot: i }); });
+  await sleep(250);
+}
+// 바로 곁에 몬스터를 불러낸다
+async function call(b, mid, lv, elite = '') {
+  const m = b.mark();
+  b.cmd(`/mob ${mid} ${lv} ${elite}`);
+  const got = await b.waitFor((g) => g.t === 'enter' && g.e.some((e) => e.k === 'm' && e.m === mid && e.lv === lv), m, 3000, `${mid} 등장`);
+  return b.ents.get(got.e.find((e) => e.m === mid && e.lv === lv).id);
+}
+// 대상 곁으로 붙어 동작 하나를 낸다
+async function use(b, e, k, wait) {
+  if (Math.hypot(e.x - b.me.x, e.z - b.me.z) > 2.2) await b.tp(e.x + 1.4, e.z);
+  b.send({ t: 'cast', k, x: b.me.x, z: b.me.z, r: yaw(b, e) });
+  await sleep(wait ?? 420);
+}
+
+// ---------------------------------------------------------------- 싸움과 단련
+async function fighting(A, B) {
+  await step('단련: 점수, 비결, 심신 수련, 되돌리기', async () => {
+    let m = A.mark();
+    A.send({ t: 'skUp', id: 'sw_dash' });
+    await sleep(150);
+    check('단련: 1레벨에는 쓸 점수가 없다', !find(A, m, (g) => g.t === 'sk'));
+    A.cmd('/lv 8'); await sleep(150);
+    A.send({ t: 'skTrait', id: 'sw_dash', v: 1 }); await sleep(120);
+    check('비결: 3단이 되기 전에는 고를 수 없다', !find(A, m, (g) => g.t === 'sk'));
+    A.send({ t: 'skUp', id: 'sw_dash' }); A.send({ t: 'skUp', id: 'sw_dash' });
+    A.send({ t: 'skUp', id: 'mg_fire' }); A.send({ t: 'skUp', id: 'sw_tiger' }); A.send({ t: 'skUp', id: '__proto__' });
+    await sleep(200);
+    A.send({ t: 'skTrait', id: 'sw_dash', v: 1 }); A.send({ t: 'skTrait', id: 'sw_dash', v: 3 });
+    const mhp = A.me.mhp;
+    for (let i = 0; i < 2; i++) A.send({ t: 'skUp', id: 'body' });
+    await sleep(250);
+    const sk = A.log.filter((g) => g.t === 'sk').at(-1).sk;
+    check('단련: 배운 기술만, 남의 기술은 안 된다', JSON.stringify(sk) === JSON.stringify({ r: { sw_dash: 3 }, t: { sw_dash: 1 }, p: { body: 2 } }), JSON.stringify(sk));
+    check('수련: 능력치에 바로 붙는다', Math.abs(A.me.mhp / mhp - (1 + PASSIVES.body.mods.mhp * 2)) < 0.02, `${mhp} → ${A.me.mhp}`);
+    for (let i = 0; i < 9; i++) A.send({ t: 'skUp', id: 'might' });
+    await sleep(250);
+    check('단련: 점수를 넘겨 쓸 수 없다', A.log.filter((g) => g.t === 'sk').at(-1).sk.p.might === 3);
+    m = B.mark();
+    await B.tp(A.me.x + 4, A.me.z);
+    A.send({ t: 'cast', k: 'sw_dash', x: A.me.x, z: A.me.z, r: 2 });
+    check('비결: 쓴 모습이 다른 사람에게도 보인다', (await B.waitFor((g) => g.t === 'cast' && g.id === A.me.id && g.k === 'sw_dash', m, 2000, 'cast')).v === 1);
+    A.send({ t: 'skReset' }); await sleep(150);
+    check('되돌리기: 엽전이 모자라면 안 된다', A.log.filter((g) => g.t === 'sk').at(-1).sk.r.sw_dash === 3);
+    A.cmd('/gold 50000'); await sleep(120);
+    const gold = A.me.gold;
+    A.send({ t: 'skReset' }); await sleep(200);
+    check('되돌리기: 값을 내고 모두 되돌린다', !Object.keys(A.log.filter((g) => g.t === 'sk').at(-1).sk.r).length && gold - A.me.gold === resetCost(8) && Math.abs(A.me.mhp - mhp) <= 1, `${gold} → ${A.me.gold}`);
+    A.cmd('/lv 24'); await gear(A, 'w_sword_');
+    for (let i = 0; i < 2; i++) A.send({ t: 'skUp', id: 'sw_spin' });
+    A.send({ t: 'skUp', id: 'body' }); await sleep(120);
+    A.send({ t: 'skTrait', id: 'sw_spin', v: 2 }); await sleep(120);
+  });
+
+  await step('필살기와 기세', async () => {
+    await A.tp(-140, 160);
+    let m = A.mark();
+    A.send({ t: 'cast', k: 'sw_ult', x: A.me.x, z: A.me.z, r: 0 });
+    check('필살기: 기세가 차기 전에는 거절', (await A.waitFor((g) => g.t === 'castNo', m, 2000, 'castNo')).why === 'rage');
+    const boar = await call(A, 'boar', 40);
+    m = A.mark();
+    A.cmd('/heal');
+    await use(A, boar, 'b0'); await use(A, boar, 'b1'); await use(A, boar, 'b2');
+    await sleep(500);
+    check('기세: 때리면 오른다', (A.me.rage || 0) >= COMBAT.rageBasic, 'rage ' + A.me.rage);
+    A.cmd('/heal'); A.cmd('/rage'); await sleep(150);
+    m = A.mark();
+    await use(A, boar, 'sw_ult', 1500);
+    const hits = A.log.slice(m - (A.base || 0)).filter((g) => g.t === 'hit' && g.s === A.me.id && g.k === 'sw_ult');
+    check('필살기: 여러 번 때리고 기세를 다 쓴다', hits.length >= 2 && A.me.rage < 60 && !!find(A, m, (g) => g.t === 'me' && g.rage === 0), `${hits.length}번, rage ${A.me.rage}`);
+    A.cmd('/kill 40'); A.cmd('/heal'); await sleep(200);
+  });
+
+  await step('정예: 이름과 자세 무너뜨리기', async () => {
+    const e = await call(A, 'boar', 45, 'sturdy');
+    check('정예: 종류와 자세가 함께 온다', e.el === 'sturdy' && ELITE_IDS.includes(e.el), JSON.stringify(e));
+    const m = A.mark();
+    let broke = null;
+    for (let i = 0; i < 26 && !broke; i++) {
+      if (i % 3 === 0) A.cmd('/heal');
+      if (i === 1) { A.cmd('/rage'); await sleep(60); await use(A, e, 'sw_ult', 1400); } else if (i === 3) await use(A, e, 'sw_tiger', 850); else await use(A, e, 'b' + (i % 3), 380);
+      broke = find(A, m, (g) => g.t === 'broke' && g.id === e.id);
+    }
+    const po = A.log.filter((g) => g.t === 'hit' && g.g === e.id && g.po !== undefined).map((g) => g.po);
+    check('자세: 때릴수록 쌓인다', po.length > 2 && Math.max(...po) > 40, po.join(','));
+    check('자세: 다 차면 무너져 한동안 꼼짝 못 한다', !!broke && broke.dur === COMBAT.brokenElite && (e.st & 128) > 0, `st ${e.st}`);
+    A.cmd('/kill 40'); A.cmd('/heal'); await sleep(200);
+  });
+
+  await step('우두머리: 단계와 위험 지대', async () => {
+    const b = await call(A, 'dokkaebi_boss', 8);
+    const m = A.mark();
+    let ph = null;
+    for (let i = 0; i < 50 && !ph; i++) {
+      if (i % 2 === 0) A.cmd('/heal');
+      if (i % 12 === 2) { A.cmd('/rage'); await sleep(50); await use(A, b, 'sw_ult', 1350); } else await use(A, b, 'b' + (i % 3), 330);
+      ph = find(A, m, (g) => g.t === 'phase' && g.id === b.id);
+    }
+    check('우두머리: 체력이 줄면 다음 단계로 넘어간다', ph?.p === 1 && ph.text === MONSTERS.dokkaebi_boss.phases[0].text, `hp ${b.hp}/${b.mhp}`);
+    await sleep(700);
+    check('우두머리: 졸개를 부른다', [...A.ents.values()].filter((e) => e.m === 'imp' && !e.dead && Math.hypot(e.x - b.x, e.z - b.z) < 25).length >= 2);
+    A.cmd('/kill 50'); A.cmd('/heal'); await sleep(250);
+    await call(A, 'gangcheori', 20);
+    const m2 = A.mark(), t0 = Date.now();
+    let haz = null;
+    while (!haz && Date.now() - t0 < 14000) { A.cmd('/heal'); await sleep(350); haz = find(A, m2, (x) => x.t === 'haz'); }
+    check('위험 지대: 터지기 전에 자리와 시간을 알린다', !!haz && haz.rad > 0 && haz.dur > 0.4 && Math.hypot(haz.x - A.me.x, haz.z - A.me.z) < 40, JSON.stringify(haz));
+    A.cmd('/kill 60'); await sleep(200);
+    check('우두머리: 처치 업적을 센다', A.log.some((x) => x.t === 'cnt' && x.k === 'boss' && x.v === 2), JSON.stringify(A.log.filter((x) => x.t === 'cnt' && x.k === 'boss')));
+  });
+}
+
+// ---------------------------------------------------------------- 장비, 궤짝, 돌발 사건, 업적
+async function living(C) {
+  await step('장비 옵션: 재련과 분해', async () => {
+    C.cmd('/lv 20'); C.cmd('/gold 30000');
+    for (const s of ['w_bow_4 1 4', 'a_head_3 1 1', 'a_body_2 1 0']) { C.cmd('/give ' + s); await sleep(80); }
+    await sleep(150);
+    const slot = C.slotOf('w_bow_4'), bow = C.inv[slot];
+    check('전설 장비: 옵션 넷과 고유 능력', bow.o.length === 4 && typeof bow.u === 'string', JSON.stringify(bow));
+    C.send({ t: 'equip', slot }); await sleep(200);
+    const m0 = C.me.mods, sum = bow.o[0];
+    check('옵션: 착용하면 능력에 붙는다', C.eq.weapon.id === 'w_bow_4' && Math.abs(m0[sum[0]] - sum[1] / 100) < 0.002, `${sum} ${JSON.stringify(m0)}`);
+    C.send({ t: 'reroll', npc: 'smith_beomgol', where: 'eq', slot: 'weapon', i: 0 }); await sleep(150);
+    check('재련: 대장장이에게서 멀면 안 된다', C.eq.weapon.q === undefined);
+    await C.tpNpc('smith_beomgol');
+    let m = C.mark();
+    C.send({ t: 'reroll', npc: 'smith_beomgol', where: 'eq', slot: 'weapon', i: 0 });
+    check('재련: 기운 조각이 모자라면 안 된다', !!(await C.waitFor((g) => g.t === 'sys' && g.kind === 'warn', m, 2000, '부족 안내')));
+    C.cmd('/give essence 200'); await sleep(120);
+    const cost = rerollCost(C.eq.weapon), ess = C.count('essence'), gold = C.me.gold, old = JSON.stringify(C.eq.weapon.o);
+    m = C.mark();
+    C.send({ t: 'reroll', npc: 'smith_beomgol', where: 'eq', slot: 'weapon', i: 2 });
+    const rr = await C.waitFor((g) => g.t === 'reroll', m, 2000, 'reroll');
+    await sleep(150);
+    const now = C.eq.weapon.o, was = JSON.parse(old);
+    check('재련: 고른 줄만 바뀌고 값을 치른다', rr.i === 2 && JSON.stringify(now[2]) !== JSON.stringify(was[2]) && [0, 1, 3].every((i) => JSON.stringify(now[i]) === JSON.stringify(was[i])) && ess - C.count('essence') === cost.essence && gold - C.me.gold === cost.gold, JSON.stringify([was, now]));
+    C.send({ t: 'reroll', npc: 'smith_beomgol', where: 'eq', slot: 'weapon', i: 9 }); C.send({ t: 'reroll', npc: 'smith_beomgol', where: 'eq', slot: '__proto__', i: 0 });
+    const a = C.slotOf('a_head_3'), b = C.slotOf('a_body_2'), junk = C.slotOf('essence');
+    C.send({ t: 'salvage', npc: 'smith_beomgol', slots: [a, junk] }); await sleep(150);
+    check('분해: 장비가 아닌 것이 섞이면 하지 않는다', C.inv[a]?.id === 'a_head_3');
+    const want = [a, b].flatMap((s) => salvageYield(C.inv[s])).reduce((s, y) => s + (y.id === 'essence' ? y.n : 0), 0), e0 = C.count('essence');
+    C.send({ t: 'salvage', npc: 'smith_beomgol', slots: [a, b, a] }); await sleep(200);
+    check('분해: 장비가 사라지고 기운 조각을 얻는다(같은 칸을 두 번 적어도 한 번)', !C.inv[a] && !C.inv[b] && C.count('essence') - e0 === want, `${C.count('essence') - e0} / ${want}`);
+  });
+
+  await step('보물 궤짝', async () => {
+    const box = generateNodes().filter((n) => n.type === 'chest').sort((p, q) => Math.hypot(p.x, p.z - 200) - Math.hypot(q.x, q.z - 200))[0];
+    await C.tp(box.x + 1.2, box.z); C.cmd('/kill 30'); await sleep(250);
+    const node = C.nearest((e) => e.k === 'n' && e.m === 'chest');
+    const m = C.mark();
+    C.send({ t: 'gather', id: node.id });
+    const loot = await C.waitFor((g) => g.t === 'loot' && g.chest, m, 6000, '궤짝 보상');
+    await sleep(150);
+    check('궤짝: 엽전과 물건이 나오고 빈 궤가 된다', loot.gold > 0 && loot.items.length > 0 && !node.up, JSON.stringify(loot));
+    check('궤짝: 업적을 센다', !!find(C, m, (g) => g.t === 'cnt' && g.k === 'chest' && g.v === 1));
+  });
+
+  await step('돌발 사건', async () => {
+    await C.tp(-160, 235);
+    const run = async (kind, act, ms) => {
+      const m = C.mark();
+      C.cmd('/event ' + kind);
+      const s = await C.waitFor((g) => g.t === 'event' && g.s === 'start', m, 2000, '사건 시작');
+      check(`${kind}: 자리와 남은 시간을 알린다`, s.e.k === kind && s.e.until > Date.now() + 20000 && Math.hypot(s.e.x - C.me.x, s.e.z - C.me.z) < 5);
+      return act(s.e, m, ms);
+    };
+    const finish = async (e, m) => {
+      for (let i = 0; i < 40 && !find(C, m, (g) => g.t === 'event' && g.s === 'end' && g.id === e.id); i++) { C.cmd('/heal'); C.cmd('/kill 60'); await sleep(250); }
+      const end = find(C, m, (g) => g.t === 'event' && g.s === 'end' && g.id === e.id);
+      await sleep(120);
+      return { ok: end?.ok === 1, loot: find(C, m, (g) => g.t === 'loot' && g.items.some((x) => x.id === 'essence') && g.xp > 0) };
+    };
+    let r = await run('gold', finish);
+    check('금도깨비: 잡으면 보상을 받는다', r.ok && !!r.loot, JSON.stringify(r));
+    r = await run('raid', finish);
+    check('요괴 습격: 물결을 모두 막으면 보상을 받는다', r.ok && !!r.loot, JSON.stringify(r));
+    await run('seal', async (e, m) => {
+      const v = await C.waitFor((g) => g.t === 'event' && g.s === 'prog' && g.id === e.id && g.v >= 3, m, 6000, '봉인 진행');
+      check('봉인: 원 안에 서 있으면 차오른다', v.v >= 3);
+      C.cmd('/heal'); await C.tp(-160, 262);
+      const m2 = C.mark();
+      const d = await C.waitFor((g) => g.t === 'event' && g.s === 'prog' && g.id === e.id && g.v < v.v + 2, m2, 6000, '봉인 풀림');
+      await sleep(1500);
+      const last = C.log.filter((g) => g.t === 'event' && g.s === 'prog' && g.id === e.id).at(-1);
+      check('봉인: 벗어나면 다시 풀린다', last.v <= d.v, `${v.v} → ${last.v}`);
+      C.cmd('/kill 60');
+    });
+    const late = new Bot('늦은이');
+    await late.connect(C.token, C.charId).catch(() => {});
+    check('사건: 늦게 들어온 사람도 진행 중인 사건을 안다', late.log[0]?.events?.some((e) => e.k === 'seal'));
+    Object.assign(C, { ws: late.ws, me: late.me, ents: late.ents, inv: late.inv, eq: late.eq });
+    late.onMsg = (m) => Bot.prototype.onMsg.call(C, m);
+  });
+}
+
+// ---------------------------------------------------------------- 산군의 시련
+const pickAll = async (b) => {       // 가호를 고를 수 있는 만큼 고른다
+  for (let i = 0; i < 24; i++) {
+    const last = b.log.filter((g) => g.t === 'trial' && ['pick', 'picked', 'floor', 'end'].includes(g.s)).at(-1);
+    if (last?.s !== 'pick') return;
+    const m = b.mark();
+    b.send({ t: 'trialPick', id: last.ch[0] });
+    await b.waitFor((g) => g.t === 'trial' && ['pick', 'picked', 'floor'].includes(g.s), m, 3000, '다음 가호');
+  }
+};
+async function clearFloor(b, f) {
+  const m = b.mark();
+  for (let i = 0; i < 60; i++) {
+    b.cmd('/heal'); b.cmd('/kill 60');
+    await sleep(200);
+    if (find(b, m, (g) => g.t === 'trial' && g.s === 'clear' && g.f === f)) return true;
+  }
+  return false;
+}
+async function trials(D, E) {
+  await step('시련: 혼자 오르기', async () => {
+    let m = D.mark();
+    D.send({ t: 'trialGo', f: 1, solo: true }); await sleep(200);
+    check('시련: 낮은 레벨은 들어갈 수 없다', !!find(D, m, (g) => g.t === 'sys' && g.kind === 'warn') && !find(D, m, (g) => g.t === 'trial'));
+    D.cmd('/lv 12'); E.cmd('/lv 12'); await gear(D, 'w_dagger_', 2); await gear(E, 'w_staff_', 2);
+    await D.tpNpc('shaman_beomgol');
+    const home = { x: D.me.x, z: D.me.z };
+    await sleep(1500);
+    m = D.mark();
+    D.send({ t: 'trialGo', f: 6, solo: true }); await sleep(200);
+    check('시련: 가 보지 못한 층에서 시작할 수 없다', !find(D, m, (g) => g.t === 'trial'));
+    await sleep(1500);
+    m = D.mark();
+    D.send({ t: 'trialGo', f: 1, solo: true });
+    const inn = await D.waitFor((g) => g.t === 'trial' && g.s === 'in', m, 3000, '입장');
+    const pick = await D.waitFor((g) => g.t === 'trial' && g.s === 'pick', m, 3000, '가호');
+    check('시련: 제단으로 옮겨 가 가호 셋 중 하나를 고른다', onAltar(D.me.x, D.me.z) && inn.f === 1 && pick.ch.length === 3 && pick.left === 1);
+    D.send({ t: 'trialPick', id: 'phoenix_x' }); D.send({ t: 'trialPick', id: '__proto__' });
+    await pickAll(D);
+    const boons = D.log.filter((g) => g.t === 'trial' && g.s === 'boons').at(-1)?.boons;
+    check('시련: 고른 가호만 얻는다', boons && Object.keys(boons).length === 1 && boons[pick.ch[0]] === 1, JSON.stringify(boons));
+    const left = await D.waitFor((g) => g.t === 'trial' && g.s === 'left', m, 6000, '요괴');
+    check('시련: 요괴가 물결로 몰려온다', left.n > 0 && left.ws >= 2 && left.until > Date.now() + 30000);
+    check('시련: 1층 돌파', await clearFloor(D, 1));
+    await sleep(150);
+    const rec = D.log.filter((g) => g.t === 'trial' && g.s === 'rec').at(-1)?.trial;
+    check('시련: 기록과 보상', rec?.best === 1 && rec.wf === 1 && !!find(D, m, (g) => g.t === 'loot' && g.items.some((x) => x.id === 'essence')), JSON.stringify(rec));
+    await pickAll(D);
+    await D.waitFor((g) => g.t === 'trial' && g.s === 'floor' && g.f === 2, m, 4000, '2층');
+    // 싸우다 접속이 끊겨도 자리로 돌아온다
+    D.close(); await sleep(300);
+    const m2 = D.mark();
+    await D.connect(D.token, D.charId);
+    const back = await D.waitFor((g) => g.t === 'trial' && g.s === 'in', m2, 3000, '돌아옴');
+    check('시련: 끊겼다 돌아오면 이어서 한다', back.f === 2 && Object.keys(back.boons).length === 2 && onAltar(D.me.x, D.me.z), JSON.stringify(back));
+    // 다른 무리는 서로 보이지 않는다
+    await sleep(200);
+    check('시련: 다른 사람의 시련은 보이지 않는다', ![...D.ents.values()].some((e) => e.k === 'p' && e.id !== D.me.id));
+    const m3 = D.mark();
+    D.send({ t: 'trialLeave' });
+    const end = await D.waitFor((g) => g.t === 'trial' && g.s === 'end', m3, 3000, '끝');
+    await sleep(150);
+    check('시련: 그만두면 있던 자리로 돌아오고 결과를 받는다', end.why === 'quit' && end.f === 1 && end.sum.gold > 0 && end.rec === 1 && Math.hypot(D.me.x - home.x, D.me.z - home.z) < 3, JSON.stringify(end));
+    const r = await api('GET', '/api/trial');
+    check('시련: 주간 순위', r.data.list?.some((x) => x.name === D.name && x.floor === 1 && x.classId === 'assassin'), JSON.stringify(r.data));
+    const g0 = D.me.gold;
+    D.send({ t: 'trialClaim' }); await sleep(150);
+    check('시련: 지난주 기록이 없으면 받을 것도 없다', D.me.gold === g0);
+  });
+
+  await step('시련: 파티와 함께, 쓰러지면 끝난다', async () => {
+    D.cmd('/floor 32'); E.cmd('/heal');
+    let m = E.mark();
+    D.send({ t: 'partyReq', id: E.me.id });
+    const q = await E.waitFor((g) => g.t === 'party' && g.s === 'req', m, 3000, '파티 신청');
+    E.send({ t: 'partyAns', id: q.id, ok: true });
+    await D.waitFor((g) => g.t === 'party' && g.s === 'set', undefined, 3000, '파티').catch(() => {});
+    await sleep(1600);
+    m = E.mark();
+    E.send({ t: 'trialGo', f: 1 }); await sleep(200);
+    check('시련: 파티장만 시작할 수 있다', !!find(E, m, (g) => g.t === 'sys' && g.kind === 'warn') && !find(E, m, (g) => g.t === 'trial'));
+    const md = D.mark(); m = E.mark();
+    D.send({ t: 'trialGo', f: 31 });
+    const req = await E.waitFor((g) => g.t === 'trial' && g.s === 'req', m, 3000, '시련 신청');
+    check('시련: 파티원에게 묻는다', req.n === D.name && req.f === 31 && !!(await D.waitFor((g) => g.t === 'trial' && g.s === 'wait', md, 2000, '기다림')));
+    E.send({ t: 'trialAns', ok: true });
+    const inn = await E.waitFor((g) => g.t === 'trial' && g.s === 'in', m, 3000, '함께 입장');
+    await sleep(300);
+    check('시련: 함께 들어가 서로 보인다', inn.m.length === 2 && E.ents.has(D.me.id) && D.ents.has(E.me.id));
+    await Promise.all([pickAll(D), pickAll(E)]);
+    const fl = await D.waitFor((g) => g.t === 'trial' && g.s === 'floor' && g.f === 31, md, 5000, '31층');
+    check('시련: 지름길로 시작하면 가호를 여러 개 고른다', D.log.filter((g) => g.t === 'trial' && g.s === 'boons').at(-1) && Object.values(D.log.filter((g) => g.t === 'trial' && g.s === 'boons').at(-1).boons).reduce((a, b) => a + b, 0) === 13 && fl.lv > 30);
+    const end = await D.waitFor((g) => g.t === 'trial' && g.s === 'end', md, 60000, '모두 쓰러짐');
+    await sleep(200);
+    check('시련: 모두 쓰러지면 끝나고, 살아서 돌아온다', end.why === 'dead' && end.f === 0 && !!find(D, md, (g) => g.t === 'trial' && g.s === 'down') && D.me.hp > 0 && D.me.dead === false && !onAltar(D.me.x, D.me.z), JSON.stringify(end));
+    const mm = D.mark();
+    D.mv(D.me.x + 0.6, D.me.z, 0); await sleep(300);
+    check('시련: 끝난 뒤 바로 움직일 수 있다', !find(D, mm, (g) => g.t === 'pos'));
+  });
+}
+
+// ---------------------------------------------------------------- 저장
+async function saved(A, C, B) {
+  await step('업적과 칭호', async () => {
+    const C0 = C.log.filter((g) => g.t === 'deed');
+    check('업적: 전설 장비를 얻으면 이룬다', C0.some((g) => g.s === 'done' && g.id === 'legend'));
+    const gold = C.me.gold;
+    C.send({ t: 'deed', id: 'legend' }); C.send({ t: 'deed', id: 'legend' }); C.send({ t: 'deed', id: 'kill3' });
+    await sleep(250);
+    check('업적: 보상은 한 번만', C.me.gold - gold === DEED_BY_ID.legend.reward.gold && C.log.filter((g) => g.t === 'deed' && g.s === 'got').length === 1);
+    check('칭호: 첫 칭호는 바로 달린다', C.log.some((g) => g.t === 'deed' && g.s === 'title' && g.id === 'legend') && C.me.mods.luck >= DEED_BY_ID.legend.title.mods.luck);
+    await B.tp(C.me.x + 5, C.me.z); await sleep(300);
+    check('칭호: 다른 사람에게 보인다', B.ents.get(C.me.id)?.ti === 'legend', JSON.stringify(B.ents.get(C.me.id)));
+    const m = B.mark();
+    C.send({ t: 'title', id: 'kill2' }); await sleep(120);
+    C.send({ t: 'title', id: '' });
+    const look = await B.waitFor((g) => g.t === 'look' && g.id === C.me.id, m, 2000, 'look');
+    check('칭호: 얻지 못한 것은 달 수 없고, 뗄 수 있다', !look.ti);
+    C.send({ t: 'title', id: 'legend' }); await sleep(120);
+  });
+  await step('저장: 단련, 옵션, 업적, 칭호가 남는다', async () => {
+    const eq = JSON.stringify(C.eq.weapon);
+    A.close(); C.close(); await sleep(400);
+    const a = new Bot('다시A'), c = new Bot('다시C');
+    const [wa, wc] = await Promise.all([a.connect(A.token, A.charId), c.connect(C.token, C.charId)]);
+    check('저장: 단련', JSON.stringify(wa.char.sk) === JSON.stringify({ r: { sw_spin: 3 }, t: { sw_spin: 2 }, p: { body: 1 } }), JSON.stringify(wa.char.sk));
+    check('저장: 옵션과 고유 능력', JSON.stringify(wc.char.eq.weapon) === eq, JSON.stringify(wc.char.eq.weapon));
+    check('저장: 업적과 칭호', wc.char.deeds.got.includes('legend') && wc.char.deeds.title === 'legend' && wc.char.deeds.cnt.event === 2 && wc.char.deeds.cnt.chest === 1, JSON.stringify(wc.char.deeds));
+    a.close(); c.close();
+  });
+}
+
+await runSuite('깊이', async (srv) => {
+  const [A, B, C, D, E] = await Promise.all([
+    join('deep_a', '무사봇'), join('deep_b', '구경봇', 'mage'), join('deep_c', '살림봇', 'archer'), join('deep_d', '시련봇', 'assassin'), join('deep_e', '동료봇', 'mage'),
+  ]);
+  await Promise.all([fighting(A, B), living(C), trials(D, E)]);
+  await saved(A, C, B);
+  for (const b of [B, D, E]) b.close();
+  check('서버 오류 로그 없음', serverErrors.length === 0, serverErrors.join('').slice(0, 300));
+  check('서버가 살아 있음', !srv.child.exited);
+});

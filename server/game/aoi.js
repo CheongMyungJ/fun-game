@@ -4,6 +4,9 @@ import { AOI_CELL } from '../../shared/constants.js';
 
 const N = Math.ceil(WORLD.size / AOI_CELL);
 
+// 엔티티가 있는 격자. 시련처럼 따로 떨어진 공간은 저마다 격자를 가진다(e.grid)
+export const gridOf = (world, e) => e.grid || world.grid;
+
 export class Grid {
   constructor() {
     this.n = N;

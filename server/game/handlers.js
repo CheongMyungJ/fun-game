@@ -2,12 +2,15 @@
 import { handleMv, handleCast, handleDodge, handleRespawn } from './combat.js';
 import { handleGather, handleGatherCancel, handleFish, handleFishReel, handleFishCancel } from './life.js';
 import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove } from './items.js';
-import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance } from './economy.js';
+import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance, handleSalvage, handleReroll } from './economy.js';
 import { handleQAccept, handleQTurnIn, handleQAbandon } from './quests.js';
 import { handleDuelReq, handleDuelAns, handleDuelQuit } from './duel.js';
 import { handleChat, handleBlock, handleUnblock, handleReport } from './social.js';
 import { handlePartyReq, handlePartyAns, handlePartyLeave, handlePartyKick, handlePartyLead } from './party.js';
 import { handleDailyClaim, handleAttClaim } from './daily.js';
+import { handleSkUp, handleSkTrait, handleSkReset } from './growth.js';
+import { handleDeedClaim, handleTitle } from './deeds.js';
+import { handleTrialGo, handleTrialAns, handleTrialPick, handleTrialLeave, handleTrialClaim } from './trial.js';
 
 const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
@@ -16,18 +19,21 @@ const H = new Map(Object.entries({
   use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove,
   buy: handleBuy, sell: handleSell,
   tradeInfo: handleTradeInfo, tradeBuy: handleTradeBuy, tradeSell: handleTradeSell,
-  craft: handleCraft, enhance: handleEnhance,
+  craft: handleCraft, enhance: handleEnhance, salvage: handleSalvage, reroll: handleReroll,
+  skUp: handleSkUp, skTrait: handleSkTrait, skReset: handleSkReset,
+  deed: handleDeedClaim, title: handleTitle,
+  trialGo: handleTrialGo, trialAns: handleTrialAns, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim,
   qAccept: handleQAccept, qTurnIn: handleQTurnIn, qAbandon: handleQAbandon,
   duelReq: handleDuelReq, duelAns: handleDuelAns, duelQuit: handleDuelQuit,
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,
   partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
   dailyClaim: handleDailyClaim, attClaim: handleAttClaim,
-  ping: (world, p, msg) => world.send(p, { t: 'pong', c: typeof msg.c === 'number' ? msg.c : 0, now: Date.now() }),
+  ping: (world, p, msg) => world.send(p, { t: 'pong', c: typeof msg.c === 'number' ? msg.c : 0, now: world.clock() }),
 }));
 
 export function handleMessage(world, p, msg) {
   const fn = H.get(msg.t);
   if (!fn) return;
-  world.now = Date.now();
+  world.now = world.clock();
   fn(world, p, msg);
 }

@@ -39,7 +39,7 @@ export const serverErrors = [];
 export async function startServer(env = {}, dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tigerhill-test-'))) {
   const port = await freePort();
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], {
-    cwd: ROOT, env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, DEV_CHEATS: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, DEV_CHEATS: '1', QUIET_WORLD: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let ready;
   const started = new Promise((resolve, reject) => { ready = resolve; setTimeout(() => reject(new Error('서버가 10초 안에 뜨지 않았습니다')), 10000); });

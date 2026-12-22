@@ -2,9 +2,9 @@
 import { performance } from 'node:perf_hooks';
 import { TICK_HZ, SNAP_HZ, DAY_LENGTH } from '../../shared/constants.js';
 import { SPAWNS, generateNodes } from '../../shared/world.js';
-import { MONSTERS } from '../../shared/monsters.js';
+import { MONSTERS, ELITE_CHANCE } from '../../shared/monsters.js';
 import { ST_DEAD, ST_GATHER, ST_FISH } from '../../shared/protocol.js';
-import { Grid } from './aoi.js';
+import { Grid, gridOf } from './aoi.js';
 import { createPlayer, updatePlayer, saveData, charState, publicBuffs, weaponTier, BUDGET_CAP } from './player.js';
 import { spawnMonster, updateMonster } from './monsters.js';
 import { updateProjectiles } from './combat.js';
@@ -14,6 +14,9 @@ import { createMarket, updateMarket, restoreMarket } from './economy.js';
 import { partyJoinWorld, partyLeaveWorld, updateParties } from './party.js';
 import { rollDaily, attState } from './daily.js';
 import { sendBlocks } from './social.js';
+import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrials } from './trial.js';
+import { updateEvents, eventMsg } from './events.js';
+import { updateEffects } from './effects.js';
 import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
 import { r2 } from './util.js';
@@ -22,18 +25,23 @@ const SNAP_EVERY = Math.max(1, Math.round(TICK_HZ / SNAP_HZ));
 const SEND_LIMIT = 1024 * 1024;   // 받는 쪽이 느려 이만큼 쌓이면 연결을 끊는다(다시 접속하면 된다)
 
 export class World {
-  // saves: SaveQueue, log: 로거, metrics: createMetrics()
-  constructor({ db, saves, log, metrics, cheats, limiter }) {
+  // saves: SaveQueue, log: 로거, metrics: createMetrics(),
+  // quiet: 정예와 돌발 사건이 저절로 나오지 않게 한다(시험용)
+  // clock: 시각(ms)을 돌려주는 함수. 모의 실험에서 시간을 빨리 돌릴 때만 바꾼다
+  constructor({ db, saves, log, metrics, cheats, limiter, quiet, clock }) {
+    this.clock = clock || Date.now;
     this.db = db;
     this.saves = saves;
     this.log = log;
     this.metrics = metrics;
     this.limiter = limiter;
     this.cheats = !!cheats;
+    this.quiet = !!quiet;
+    this.eliteChance = quiet ? 0 : ELITE_CHANCE;
     this.failAt = new Map();
     this.grid = new Grid();
     this.nextId = 1;
-    this.now = Date.now();
+    this.now = this.clock();
     this.players = new Map();     // 엔티티 id → 플레이어
     this.byAccount = new Map();   // 계정 id → 플레이어
     this.byName = new Map();      // 이름(소문자) → 플레이어
@@ -55,6 +63,11 @@ export class World {
     this.nextTimeMsg = 0;
     this.timer = null;
     this._vis = new Set();
+    this.runs = new Map();        // 산군의 시련: 도전 id → 도전
+    this.runByChar = new Map();   // 캐릭터 id → 도전
+    this.trialBoard = { wk: '', list: [] };
+    this.fieldEvents = new Map();
+    this.nextEventAt = this.now + 90000;
 
     // 몬스터 스폰 자리
     this.slots = [];
@@ -99,11 +112,12 @@ export class World {
   }
 
   // ------------------------------------------------------------ 서버를 다시 켜도 이어지는 것(시세, 시각)
-  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase }; }
+  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this) }; }
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
     restoreMarket(this.market, saved.market);
     if (Number.isFinite(saved.dayBase)) this.dayBase = saved.dayBase;
+    restoreTrials(this, saved.trial);
   }
 
   saveAll() {
@@ -130,12 +144,17 @@ export class World {
   sendNear(ent, obj, except = null) {
     if (ent.cell < 0) return;
     const s = JSON.stringify(obj);
-    this.grid.forNear(ent.cell, (c) => {
+    gridOf(this, ent).forNear(ent.cell, (c) => {
       for (const q of c.players) {
         if (q === except) continue;
         if (q === ent || q.known.has(ent.id)) this.send(q, s);
       }
     });
+  }
+  // 어떤 자리 둘레의 플레이어들에게
+  sendAt(grid, x, z, obj) {
+    const s = JSON.stringify(obj);
+    grid.forNear(grid.cellOf(x, z), (c) => { for (const q of c.players) this.send(q, s); });
   }
 
   sendAll(obj) {
@@ -149,7 +168,7 @@ export class World {
     const s = p.stats;
     const hp = Math.ceil(p.hp), mp = Math.floor(p.mp), sta = Math.floor(p.sta);
     p.sent.hp = hp; p.sent.mp = mp; p.sent.sta = sta;
-    this.send(p, { t: 'me', hp, mp, sta, mhp: s.mhp, mmp: s.mmp, atk: s.atk, def: s.def, crit: s.crit, xp: p.xp, lv: p.lv, gold: p.gold });
+    this.send(p, { t: 'me', mods: modsOut(s.mods), hp, mp, sta, mhp: s.mhp, mmp: s.mmp, atk: s.atk, def: s.def, crit: s.crit, xp: p.xp, lv: p.lv, gold: p.gold });
   }
   sendVitals(p) {
     const hp = Math.ceil(p.hp), mp = Math.floor(p.mp), sta = Math.floor(p.sta);
@@ -177,10 +196,15 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: weaponTier(e) };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: weaponTier(e), ti: e.title || undefined };
     }
     if (e.kind === 'm') {
-      return { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
+      const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
+      if (e.def.elite) o.el = e.def.elite;
+      if (e.def.scaled) o.lv = e.def.lv;
+      if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
+      if (e.phase) o.ph = e.phase;
+      return o;
     }
     return { id: e.id, k: 'n', m: e.type, x: e.x, z: e.z, up: e.up };
   }
@@ -191,7 +215,7 @@ export class World {
 
   moveEnt(e, x, z) {
     e.x = x; e.z = z;
-    this.grid.update(e);
+    gridOf(this, e).update(e);
     this.markMoved(e);
   }
 
@@ -202,17 +226,18 @@ export class World {
   }
 
   // 순간이동: 보던 사람들에게서 지우고(leave) 새 위치로 옮긴다. 본인에게는 pos
-  teleport(p, x, z, r) {
+  // grid: 다른 공간(시련)으로 옮길 때. null 이면 들판
+  teleport(p, x, z, r, grid = p.grid) {
     stopLife(this, p, null);
     const leave = JSON.stringify({ t: 'leave', ids: [p.id] });
-    this.grid.forNear(p.cell, (c) => {
+    gridOf(this, p).forNear(p.cell, (c) => {
       for (const q of c.players) if (q !== p && q.known.delete(p.id)) this.send(q, leave);
     });
     p.x = x; p.z = z;
     if (r !== undefined) p.r = r;
     p.mv = 0;
     p.budget = BUDGET_CAP;
-    this.grid.update(p);
+    if (grid !== p.grid) { gridOf(this, p).remove(p); p.grid = grid; gridOf(this, p).add(p); } else gridOf(this, p).update(p);
     const msg = { t: 'pos', x: r2(x), z: r2(z) };
     if (r !== undefined) msg.r = r2(r);
     this.send(p, msg);
@@ -221,10 +246,10 @@ export class World {
   // ------------------------------------------------------------ 접속/종료
   // row: claimCharacter 가 돌려준 최신 캐릭터 행. 같은 계정의 이전 접속은 부르는 쪽(index.js)이 먼저 정리한다
   addPlayer(ws, row, acc, blocks = []) {
-    const now = Date.now();
+    const now = this.clock();
     this.now = now;
     const p = createPlayer(this.nextId++, ws, row, acc, now);
-    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p, now), bosses: this.bossList() };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
+    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
     for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
     p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
@@ -234,6 +259,7 @@ export class World {
     this.send(p, welcome);
     if (p.blocked.size) sendBlocks(this, p);
     partyJoinWorld(this, p);
+    trialJoinWorld(this, p);
     return p;
   }
 
@@ -261,23 +287,24 @@ export class World {
     p.gone = true;
     if (p.duel) endDuel(this, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'leave');
     stopLife(this, p, null);
-    this.savePlayer(p);
+    this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
+    trialLeaveWorld(this, p);
     partyLeaveWorld(this, p);
     this.players.delete(p.id);
     if (this.byName.get(p.name.toLowerCase()) === p) this.byName.delete(p.name.toLowerCase());
     if (this.byAccount.get(p.accountId) === p) this.byAccount.delete(p.accountId);
-    this.grid.remove(p);
+    gridOf(this, p).remove(p);
     p.ws = null;
   }
 
   savePlayer(p) {
-    try { this.saves.put(p.charId, p.rev, p.lv, p.xp, JSON.stringify(saveData(p, Date.now()))); } catch (e) { this.fail('저장 준비', e); }
+    try { this.saves.put(p.charId, p.rev, p.lv, p.xp, JSON.stringify(saveData(p, this.clock()))); } catch (e) { this.fail('저장 준비', e); }
   }
 
   // ------------------------------------------------------------ 틱
   tick() {
-    const now = Date.now();
-    const t = performance.now();
+    const now = this.clock();
+    const t = this.clock === Date.now ? performance.now() : now;
     let dt = (t - this.lastT) / 1000;
     this.lastT = t;
     if (dt > 0.25) dt = 0.25;
@@ -299,9 +326,10 @@ export class World {
     }
 
     // 하나가 잘못돼도 나머지 세계는 계속 돌아가게 따로 감싼다
-    for (const p of this.players.values()) { try { updatePlayer(this, p, now, dt); } catch (e) { this.fail('플레이어 갱신', e); } }
+    for (const p of this.players.values()) { try { updatePlayer(this, p, now, dt); updateEffects(this, p, now); } catch (e) { this.fail('플레이어 갱신', e); } }
     for (const m of this.monsters.values()) if (m.awake) { try { updateMonster(this, m, now, dt); } catch (e) { this.fail('몬스터 갱신', e); } }
     if (this.projectiles.length) { try { updateProjectiles(this, now, dt); } catch (e) { this.projectiles.length = 0; this.fail('탄 갱신', e); } }
+    if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 
     if (++this.tickN % SNAP_EVERY === 0) this.aoiPass();
@@ -318,7 +346,7 @@ export class World {
       vis.clear();
       let enter = null, snap = null;
       const known = p.known;
-      this.grid.forNear(p.cell, (c) => {
+      gridOf(this, p).forNear(p.cell, (c) => {
         for (const e of c.players) {
           if (e === p) continue;
           vis.add(e.id);
@@ -354,13 +382,14 @@ export class World {
     // 플레이어 근처(5x5 셀)의 몬스터만 깨운다
     const awake = new Set();
     for (const p of this.players.values()) {
+      if (p.grid) continue;
       const n = this.grid.n, cx = p.cell % n, cz = (p.cell / n) | 0;
       for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
         const x = cx + dx, z = cz + dz;
         if (x >= 0 && x < n && z >= 0 && z < n) awake.add(z * n + x);
       }
     }
-    for (const m of this.monsters.values()) m.awake = !m.dead && (awake.has(m.cell) || m.state !== 'idle');
+    for (const m of this.monsters.values()) m.awake = !m.dead && (!!m.grid || awake.has(m.cell) || m.state !== 'idle');
 
     for (const slot of this.slots) if (!slot.mon && now >= slot.respawnAt) spawnMonster(this, slot);
 
@@ -373,6 +402,7 @@ export class World {
 
     updateMarket(this.market, now);
     if (this.parties.size) updateParties(this, now);
+    try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;
@@ -393,5 +423,8 @@ export class World {
     }
   }
 }
+
+// 0 이 아닌 능력 배율만
+export function modsOut(mods) { const o = {}; for (const [k, v] of Object.entries(mods)) if (v) o[k] = Math.round(v * 1000) / 1000; return o; }
 
 export { ST_DEAD, ST_GATHER, ST_FISH };

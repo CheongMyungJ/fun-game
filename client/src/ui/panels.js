@@ -8,7 +8,9 @@ import { PARTY } from '@shared/constants.js';
 import { h } from './dom.js';
 import { uiIcon } from './icons.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
-import { skillsPanel, questsPanel, lifePanel } from './p_info.js';
+import { questsPanel, lifePanel } from './p_info.js';
+import { skillsPanel, deedsPanel } from './p_growth.js';
+import { trialQuitPanel, trialEndPanel } from './p_trial.js';
 import { mapPanel, settingsPanel } from './p_misc.js';
 import { peoplePanel, playerPanel } from './p_people.js';
 import { npcPanel } from './p_npc.js';
@@ -16,14 +18,15 @@ import { npcPanel } from './p_npc.js';
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
+  deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 도장 글자, 이름]
 const RAIL = [
   ['inventory', '囊', '가방'], ['character', '身', '캐릭터'], ['skills', '武', '무공'], ['quests', '任', '임무'],
-  ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['settings', '設', '설정'],
+  ['deeds', '功', '업적'], ['life', '生', '생활'], ['map', '圖', '지도'], ['people', '伴', '사람들'], ['settings', '設', '설정'],
 ];
-const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'blocks', 'boss'];
-const PASS_EVENTS = ['craftOk', 'enh', 'market'];
+const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'blocks', 'boss', 'sk', 'deed', 'trial'];
+const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll'];
 
 let root = null;
 let game = null;
@@ -41,7 +44,10 @@ export function initPanels({ game: g }) {
   trackTouch();
   for (const ev of PASS_EVENTS) events.on(ev, (msg) => { if (cur?.panel.onEvent) { cur.panel.onEvent(ev, msg); scheduleRefresh(); } });
   events.on('sys', (msg) => { if (cur && msg?.text) notice(msg.text, msg.kind); });
+  events.on('cnt', () => { if (cur?.name === 'deeds') softRefresh(); });
+  events.on('event', (msg) => { if (cur?.name === 'map' && msg.s !== 'prog') softRefresh(); });
   events.on('duel', onDuel);
+  events.on('trial', onTrial);
   events.on('party', onParty);
   events.on('disconnect', resetPanels);
 }
@@ -202,6 +208,16 @@ function onDuel(msg) {
   showAsk({
     kind: 'duel', seal: '決', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 결투로 잃은 체력은 끝나면 돌아옵니다.', sec: 15,
     answer: (ok) => net.send({ t: 'duelAns', id: msg.id, ok }),
+  });
+}
+function onTrial(msg) {
+  if (!root) return;
+  if (msg.s === 'in' && ask?.kind === 'trial') hideAsk();
+  if (msg.s === 'in' && cur) closePanels();
+  if (msg.s !== 'req') return;
+  showAsk({
+    kind: 'trial', seal: '虎', name: msg.n, text: ` 님이 산군의 시련 ${msg.f}층에 함께 오르자고 합니다.`, hint: '어디에 있든 바로 제단으로 갑니다. 시련이 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
+    answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
 }
 function onParty(msg) {

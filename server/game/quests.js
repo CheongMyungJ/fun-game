@@ -24,7 +24,8 @@ function matches(o, type, key) {
     case 'kill': return o.target === key;
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;
-    default: return true;   // fish, tradeSell, enhance
+    case 'trial': return key >= o.floor;
+    default: return true;   // fish, tradeSell, enhance, elite, chest, event
   }
 }
 
@@ -67,7 +68,7 @@ export function handleQAccept(world, p, msg) {
   if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 받을 수 있는 의뢰입니다.`, 'warn');
   if (def.prereq && !p.q.done.includes(def.prereq)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
   if (Object.keys(p.q.active).length >= MAX_ACTIVE) return world.sys(p, `의뢰는 한 번에 ${MAX_ACTIVE}개까지 받을 수 있습니다.`, 'warn');
-  p.q.active[def.id] = def.obj.map((o) => (o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : 0));
+  p.q.active[def.id] = def.obj.map((o) => (o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : o.type === 'trial' && p.trial.best >= o.floor ? o.n : 0));
   world.sendQuests(p);
   world.sys(p, `의뢰 수락: ${def.name}`, 'good');
 }

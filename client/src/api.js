@@ -32,5 +32,6 @@ export const api = {
   createCharacter: (name, classId) => call('POST', '/api/characters', { name, classId }),
   deleteCharacter: (id) => call('DELETE', '/api/characters/' + id),
   ranking: () => call('GET', '/api/ranking'),
+  trialRanking: () => call('GET', '/api/trial'),
   status: () => call('GET', '/api/status'),
 };

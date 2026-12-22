@@ -21,6 +21,13 @@ export const STAMINA_MAX = 100;
 export const STAMINA_REGEN = 18;  // 초당
 export const DODGE = { cost: 30, dist: 4.6, dur: 0.36, iframe: 0.42 };
 
+// 기세·간파·자세
+export const COMBAT = {
+  rageMax: 100, rageLv: 5, rageBasic: 3, rageSkill: 2.4, rageEvade: 16, rageHurt: 3, rageBroke: 18,
+  evadeMs: 330, evadeSta: 18, counterSec: 2.5, counterAtk: 0.3,          // 맞기 직전 evadeMs 안에 구르면 '간파'
+  poiseBoss: 130, poiseElite: 26, brokenBoss: 4.5, brokenElite: 3.5, brokenDmg: 1.3,   // 자세가 무너진 동안 받는 피해 배율
+};
+
 export const POTION_CD = 4;       // 물약 공용 재사용 시간(초)
 export const DAY_LENGTH = 1200;   // 게임 속 하루(초)
 

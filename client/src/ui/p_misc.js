@@ -1,7 +1,8 @@
 // 지도·설정 패널
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
-import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, WORLD, areaAt } from '@shared/world.js';
+import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, WORLD, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
+import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
 import { CLASSES } from '@shared/classes.js';
@@ -67,6 +68,7 @@ export function mapPanel(ctx) {
           z.name, h('small', null, `Lv.${z.lv[0]}~${z.lv[1]}`)), z.x, z.z));
       }
       marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
+      marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
       for (const t of TOWNS) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
@@ -75,6 +77,9 @@ export function mapPanel(ctx) {
         const g = questGoal(id);
         if (g) marks.push(place(h('button', { class: 'map-quest', title: QUEST_BY_ID[id].name, onclick: () => ctx.game?.nav?.toQuest(id) }, '!'), g.x, g.z));
       }
+      // 돌발 사건
+      const now = serverNow(), evs = [...state.events.values()].filter((e) => e.until > now);
+      for (const e of evs) marks.push(place(h('button', { class: 'map-quest map-event', title: FIELD_EVENTS[e.k].name, onclick: () => ctx.game?.nav?.toEvent(e.id) }, FIELD_EVENTS[e.k].glyph), e.x, e.z));
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'map-route');
       route = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
@@ -92,6 +97,10 @@ export function mapPanel(ctx) {
       });
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
+        evs.length ? [h('h4', null, '돌발 사건'), evs.map((e) => h('div', { class: 'map-row' }, h('b', null, FIELD_EVENTS[e.k].name, h('small', null, ` Lv.${e.lv}`)), h('span', { class: 'chip' }, `${Math.max(1, Math.ceil((e.until - now) / 60000))}분 남음`),
+          h('span', { class: 'btn small gold map-go', role: 'button', onclick: () => ctx.game?.nav?.toEvent(e.id) }, '이동')))] : null,
+        h('h4', null, '산군의 시련'),
+        h('div', { class: 'map-row' }, h('b', null, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`), h('span', { class: 'chip' }, state.trial.best ? `최고 ${state.trial.best}층` : 'Lv.5부터'), goBtn(NPC_BY_ID.shaman_beomgol.x, NPC_BY_ID.shaman_beomgol.z, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`)),
         h('h4', null, '마을'),
         TOWNS.map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
           h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,

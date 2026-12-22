@@ -1,5 +1,6 @@
-// 인벤토리 조작 도우미. 칸 형식: null | { id, n } | { id, r, e, f? }
+// 인벤토리 조작 도우미. 칸 형식: null | { id, n } | { id, r, e, f?, o?, u?, q? }(옵션은 gear.js)
 import { ITEMS } from '../../shared/items.js';
+import { cleanOptions, rollOptions } from '../../shared/gear.js';
 import { INV_SIZE, EQUIP_SLOTS } from '../../shared/constants.js';
 
 export function emptyInv() {
@@ -17,7 +18,8 @@ function cleanSlot(it) {
   if (def.type === 'equip') {
     const out = { id: def.id, r: Math.min(4, Math.max(0, it.r | 0)), e: Math.min(10, Math.max(0, it.e | 0)) };
     if (it.f > 0) out.f = it.f | 0;
-    return out;
+    const opt = cleanOptions({ ...it, r: out.r }, def);
+    return opt ? Object.assign(out, opt) : rollOptions(out);      // 옵션이 생기기 전에 얻은 장비에는 새로 붙여 준다
   }
   const n = it.n | 0;
   return n > 0 ? { id: def.id, n: Math.min(n, def.stack) } : null;
@@ -50,13 +52,16 @@ export function freeSlots(inv) {
   return n;
 }
 
-// 아이템을 넣고, 못 넣은 개수를 돌려준다. 장비는 inst({ r, e })를 복사해 칸마다 하나씩.
+// 아이템을 넣고, 못 넣은 개수를 돌려준다. 장비는 inst({ r, e, o?, u?, q? })를 복사해 칸마다 하나씩. 등급이 있는데 옵션이 없으면 붙인다
 export function addItem(inv, id, n = 1, inst = null) {
   const def = ITEMS[id];
   if (!def || n <= 0) return n;
   if (def.type === 'equip') {
     for (let i = 0; i < inv.length && n > 0; i++) {
-      if (!inv[i]) { inv[i] = { id, r: inst?.r || 0, e: inst?.e || 0 }; n--; }
+      if (inv[i]) continue;
+      const it = { id, r: inst?.r || 0, e: inst?.e || 0 };
+      if (inst?.o) { it.o = inst.o.map((x) => [...x]); if (inst.u) it.u = inst.u; if (inst.q) it.q = inst.q; } else if (it.r) rollOptions(it);
+      inv[i] = it; n--;
     }
     return n;
   }
