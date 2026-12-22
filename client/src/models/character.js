@@ -300,6 +300,28 @@ const NPC_LOOK = {
     },
     stance: { armL: [-0.1, 0, 0.42], foreL: [-1.55, -0.55, 0], armR: [0.05, 0, -0.14], foreR: [-0.35, 0, 0], spine: [0.02, 0, 0] },
   },
+  // 목수 대들보 영감: 귀에 꽂은 먹붓, 허리에 두른 연장, 어깨의 톱
+  carpenter: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'm', skin: '#d89e70', hair: '#c9c4bc', hair2: '#efebe4', eye: '#4a3426', hairStyle: 'topknot', bangs: 'none', sideLock: 0, hairline: 0.62,
+      coat: '#8a9a72', coat2: '#6e7e58', coatLen: 0.34, coatFlare: 0.24, trim: '#efe6cc', sash: '#5a3f28', sashTails: 0,
+      pants: '#cfc3a4', legWrap: '#ebe3cc', boots: '#4a3626', sleeve: 'bare', bracer: '#efe6cc', hat: 'headband', hatColor: '#f4efe2',
+      beard: '#e4dfd6', beardColor: '#e4dfd6', brow: '#b9b2a6', bodyK: { sh: 1.08, limb: 1.1, waist: 1.08 }, face: { style: 'elder' },
+      extras(B) {
+        // 오른손의 나무망치, 허리의 끌과 먹통, 등에 멘 톱
+        B.rod(0.014, 0.014, -0.08, 0.3, 8, '#7a5230', { bone: 'handR', pos: [0, -0.045, 0] });
+        B.cyl(0.052, 0.052, 0.15, 12, '#b98a56', { bone: 'handR', pos: [0, -0.045, 0.31], rot: [0, 0, PI / 2] });
+        B.box(0.1, 0.12, 0.06, '#6a4628', { bone: 'hips', pos: [-0.18, -0.04, 0.05] }); B.cyl(0.036, 0.036, 0.03, 12, '#2a2622', { bone: 'hips', pos: [-0.2, 0.0, 0.085], rot: [PI / 2, 0, 0] });
+        for (const [x, c] of [[0.15, '#c9ced6'], [0.185, '#aeb5c0']]) { B.box(0.022, 0.09, 0.01, c, { bone: 'hips', pos: [x, -0.11, 0.09] }); B.cyl(0.013, 0.015, 0.08, 8, '#8a5c34', { bone: 'hips', pos: [x, -0.025, 0.09] }); }
+        B.box(0.1, 0.44, 0.008, '#b9c0ca', { bone: 'chest', pos: [0.03, 0.03, -0.185], rot: [0.05, 0, 0.62] });
+        B.rod(0.016, 0.016, -0.26, 0.26, 8, '#7a5230', { bone: 'chest', pos: [0.05, 0.05, -0.19], rot: [PI / 2, 0.62, 0] });
+        B.rod(0.007, 0.009, -0.06, 0.06, 6, '#c98a4a', { bone: 'head', pos: [0.088, 0.12, 0.01], rot: [0.35, 0, 0] });
+      },
+    },
+    stance: { armL: [0, 0, 0.5], foreL: [-1.4, -1.1, 0], armR: [-0.05, 0, -0.16], foreR: [-0.55, 0, 0], handR: [0.4, 0, 0], spine: [0.08, 0, 0], head: [-0.05, 0, 0] },
+    gait: { stride: 0.86, kick: 0.5 },
+  },
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
     spec: {

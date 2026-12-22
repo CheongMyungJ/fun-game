@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, HILL, ALTAR, MARSH } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
+import { plotDist } from '@shared/plot.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { makeToon, shading } from '../models/util.js';
@@ -103,6 +104,9 @@ function colorAt(x, z, h, slope, out = _gc) {
       pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
     }
   }
+  // 집터: 잘 쓸어 놓은 마당. 담 밑에는 풀이 조금 남아 있다
+  const pd = plotDist(x, z);
+  if (pd < 2) { const w = smoothstep(1.6, -1.6, pd) * 0.94; if (w > ow) { ow = w; oc = COL.town; } }
   // 던전 바닥: 방과 길에는 돌을 깐다
   let burnt = 0;
   const dn = dungeonAt(x, z, 4), de = dn ? dunEdge(dn, x, z) : 9;

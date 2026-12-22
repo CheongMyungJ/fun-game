@@ -105,6 +105,7 @@ export class PlayerController {
     this.inputMoving = moving;
     this.moveYaw = moving ? Math.atan2(wx, wz) : ent.r;
 
+    if (this.game.home.sit) { if (moving) this.game.home.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
     if (moving && this.gather) { net.send({ t: 'gatherCancel' }); this.endGather(); }
     if (moving && this.fishing) { net.send({ t: 'fishCancel' }); this.endFishing(); }
     if (this.gather) {
@@ -171,7 +172,9 @@ export class PlayerController {
     ent.tx = ent.x; ent.tz = ent.z; ent.tr = ent.r;
     me.x = ent.x; me.z = ent.z; me.r = ent.r;
     this.sendMove(dt, speed > 0 || !!this.dodge);
-
+    this._late(dt);
+  }
+  _late(dt) {
     this.checkAcc += dt;
     if (this.checkAcc > 0.15) { this.checkAcc = 0; this.updateInteract(); }
     this.potAcc += dt;
@@ -216,6 +219,7 @@ export class PlayerController {
   // 나무·건물, 굳은 기물에서 밀려난 자리를 out2 에 담는다
   collide(x, z) {
     const rad = this.ent.horse ? 0.6 : 0.42;
+    if (state.room) { this.game.home.collide(x, z, rad, out2); return; }
     resolveCollision(x, z, rad, out2);
     if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], rad, out2);
   }
@@ -266,7 +270,7 @@ export class PlayerController {
   busy() { return this.action && this.action.t < this.cancelAt(this.action); }
 
   tryBasic() {
-    if (state.me.dead || this.stunned()) return false;
+    if (state.me.dead || this.stunned() || state.room) return false;
     if (this.dodge || this.busy()) { this.buffer = { type: 'basic' }; return false; }
     if (this.t > this.comboExpire) this.comboStep = 0;
     const step = this.comboStep, n = this.cls.basic.length;
@@ -281,7 +285,7 @@ export class PlayerController {
 
   trySkill(k) {
     const me = state.me, base = SKILLS[k], def = base && this.actionOf(k);
-    if (!def || me.dead || this.stunned()) return false;
+    if (!def || me.dead || this.stunned() || state.room) return false;
     if (me.lv < def.lv) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
     if (def.ult && me.rage < COMBAT.rageMax) { events.emit('sys', { text: '기세가 가득 차야 필살기를 쓸 수 있습니다.', kind: 'info' }); return false; }
     if (this.cdLeft(k) > 0) return false;
@@ -399,8 +403,10 @@ export class PlayerController {
     const ent = this.ent;
     let it = null;
     if (this.game.riding.tame) it = null;
+    else if (state.room) it = this.game.home.interact(ent);
     else if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: 'hook', hot: this.fishing.state === 'bite' };
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
+    else if (!state.run && (it = this.game.home.gate(ent))) { /* 우리 집 대문 앞 */ }
     else {
       const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
       if (near && near.kind === 'o') it = { type: 'prop', ent: near, label: near.look.verb || '살피기', icon: near.look.icon || 'hand' };
@@ -412,7 +418,7 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
-    const key = it ? it.type + ':' + (it.ent ? it.ent.id : '') + ':' + it.label : '';
+    const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
   }
@@ -420,6 +426,7 @@ export class PlayerController {
   interact() {
     const it = this.interactTarget, ent = this.ent;
     if (!it || state.me.dead) return;
+    if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
     if (it.type === 'reel') {
       if (this.fishing && this.fishing.state === 'bite') net.send({ t: 'fishReel' });
       else { net.send({ t: 'fishCancel' }); this.endFishing(); }
@@ -574,7 +581,7 @@ export class PlayerController {
 
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
-    if (on && this.game.riding.tame) on = false;
+    if (on && (this.game.riding.tame || state.room)) on = false;
     if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
     if (on) this.game.nav.stop();
     state.auto = !!on;

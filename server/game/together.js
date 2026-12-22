@@ -5,6 +5,7 @@ import {
   handleGuild, handleGuildFind, handleGuildMake, handleGuildInv, handleGuildAsk, handleGuildAns, handleGuildJudge, handleGuildLeave, handleGuildKick, handleGuildGrade, handleGuildNote, handleGuildEnd,
 } from './guild.js';
 import { mailJoin, handleMailTake } from './mail.js';
+import { homeInit, homeJoin } from './home.js';
 import { updateBazaar, handleMkList, handleMkMine, handleMkLow, handleMkSell, handleMkBuy, handleMkCancel } from './bazaar.js';
 
 export const TOGETHER = {
@@ -21,12 +22,14 @@ export function togetherInit(world) {
   world.guildLoads = new Map();   // 읽는 중인 문파
   world.leftAt = new Map();       // 캐릭터 id → 마지막으로 나간 때(잠깐 끊긴 것은 친구에게 알리지 않는다)
   world.sweepAt = 0;
+  homeInit(world);
 }
 export function togetherJoin(world, p) {
   world.byChar.set(p.charId, p);
   friendsJoin(world, p);
   guildJoin(world, p);
   mailJoin(world, p);
+  homeJoin(world, p);
 }
 export function togetherLeave(world, p) {
   if (world.byChar.get(p.charId) === p) world.byChar.delete(p.charId);

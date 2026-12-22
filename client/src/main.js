@@ -3,6 +3,7 @@ import './theme.css';
 import './ui/hud.css';
 import './ui/panels.css';
 import { Game } from './game.js';
+import { openPanel } from './ui/panels.js';
 import { net } from './net.js';
 import { state, setToken } from './state.js';
 import { runAuthFlow, showAuthMessage } from './ui/auth.js';
@@ -71,7 +72,7 @@ async function main() {
   let game;
   try {
     game = new Game(document.getElementById('game-canvas'), document.getElementById('ui'));
-    window.__game = game; game.net = net; game.state = state;
+    window.__game = game; game.open = openPanel; game.net = net; game.state = state;
     await game.init((p) => { loadingBar.style.width = Math.round(p * 100) + '%'; });
   } catch (e) {
     console.error(e);

@@ -43,6 +43,7 @@ export function friendsView(ctx) {
         reqs.length || sent.length ? h('h4', null, '친구') : null,
         list.length ? null : h('p', { class: 'fr-none' }, '아직 친구가 없습니다. 이름을 적거나, 만난 사람의 이름표를 눌러 신청하세요. 접속해 있지 않은 사람에게도 보낼 수 있습니다.'),
         [...on, ...off].map((f) => h('div', { class: 'pp-row' + (f.on ? '' : ' off') }, who(f, f.on ? `${job(f)} · ${f.at}` : `${job(f)} · ${ago(f.seen)}`), h('div', { class: 'pp-acts' },
+          h('button', { class: 'btn small', onclick: () => { ctx.close(); ctx.game?.app?.home.go(f.cid); } }, '집 구경'),
           f.on ? h('button', { class: 'btn small', onclick: () => whisper(ctx, f.n) }, '귓속말') : null,
           f.on ? invite(ctx, f.n) : null,
           h('button', { class: 'btn small', onclick: async () => { if (await confirmDialog({ title: '친구 지우기', text: `${f.n}님을 친구 목록에서 지울까요? 상대의 목록에서도 사라집니다.`, ok: '지우기', danger: true })) net.send({ t: 'friendDel', cid: f.cid }); } }, '지우기')))),

@@ -25,6 +25,7 @@ import { horseLook } from '../../shared/horses.js';
 import { updateMates, matesSecond, syncBand, clearBand } from './mates.js';
 import { updateEffects } from './effects.js';
 import { updateScenes, scanScenes } from './errand.js';
+import { homeLeave } from './home.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
 import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
@@ -320,6 +321,7 @@ export class World {
     clearArts(this, p);
     clearBand(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
+    homeLeave(this, p);
     trialLeaveWorld(this, p);
     partyLeaveWorld(this, p);
     togetherLeave(this, p);

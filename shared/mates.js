@@ -12,7 +12,7 @@ export const BOND_GIVES = ['함께 싸웁니다', '곁에 있으면 힘이 됩�
 export const bondRank = (xp) => { let r = 1; while (r < BOND_MAX && xp >= BOND_AT[r]) r++; return r; };
 export const BOND = { kill: 1, elite: 5, boss: 30, dungeon: 60, event: 12 };
 export const GIFT = { perDay: 3, like: 40, other: 15 };
-export const GIFT_ITEMS = ['food_fish', 'food_ssuk', 'food_insam', 'food_jeon', 'food_feast'];
+export const GIFT_ITEMS = ['food_fish', 'food_ssuk', 'food_insam', 'food_jeon', 'food_kimchi', 'food_hobak', 'food_bibim', 'food_feast'];
 export const giftValue = (id, item) => (item === MATES[id].like || item === 'food_feast' ? GIFT.like : GIFT.other);
 export const MATE = { max: 2, riseSec: 14, crew: 4 };
 

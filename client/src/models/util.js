@@ -79,7 +79,9 @@ const TOON_WX = `
 			#endif
 			float wxF = 0.35 + 0.65 * pow( 1.0 - saturate( dot( normalize( vViewPosition ), normal ) ), 2.0 );
 			diffuseColor.rgb *= 1.0 - wxW * 0.6;
+			#ifdef USE_FOG
 			totalEmissiveRadiance += fogColor * wxW * ( wxF * 0.5 + wxR * uWx.z * 0.45 );
+			#endif
 		}
 		if ( uWx.y > 0.0 ) {
 			#ifdef LITE

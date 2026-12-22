@@ -224,6 +224,10 @@ export class Sfx {
       case 'ward': [196, 294, 392].forEach((f, i) => T('sine', f, f, 0.9, 0.15, i * 0.02)); T('triangle', 1175, 1175, 0.7, 0.06, 0.06); N('bandpass', 500, 2400, 0.4, 0.12, 1); break;
       case 'well': T('sine', 90, 260, 0.6, 0.26); N('bandpass', 300, 1500, 0.7, 0.2, 2); T('triangle', 440, 220, 0.5, 0.08, 0.1); break;
       case 'howl': T('sine', 300, 620, 0.35, 0.2); T('sine', 620, 480, 0.6, 0.2, 0.32); T('triangle', 610, 470, 0.6, 0.06, 0.34); break;
+      // ---- 우리 집: 나무 대문, 고양이의 가르랑, 그네
+      case 'door': for (let i = 0; i < 7; i++) T('sawtooth', 210 + i * 16 + Math.random() * 20, 190 + i * 18, 0.05, 0.045, i * 0.055 + Math.random() * 0.02); N('bandpass', 900, 500, 0.4, 0.1, 3); T('sine', 130, 60, 0.16, 0.36, 0.42); N('lowpass', 1500, 260, 0.1, 0.34, 1, 0.42); break;
+      case 'purr': for (let i = 0; i < 26; i++) { N('lowpass', 300, 120, 0.034, 0.3 * Math.sin(((i + 1) / 28) * Math.PI), 1, i * 0.045); } T('sine', 620, 780, 0.16, 0.07); T('sine', 780, 540, 0.2, 0.06, 0.15); break;
+      case 'swingAir': N('bandpass', 260, 620, 0.5, 0.13, 0.8); N('bandpass', 620, 240, 0.5, 0.1, 0.8, 0.42); T('triangle', 340, 300, 0.09, 0.03, 0.1); break;
       // ---- 던전 장치
       case 'gate': N('lowpass', 900, 160, 1.1, 0.5); T('sawtooth', 62, 44, 1.0, 0.18); for (let i = 0; i < 6; i++) N('bandpass', 1400, 700, 0.05, 0.16, 4, i * 0.17); T('sine', 90, 34, 0.4, 0.5, 1.05); break;
       case 'ignite': N('bandpass', 600, 2600, 0.3, 0.36, 0.8); N('lowpass', 1800, 300, 0.5, 0.2, 1, 0.08); T('sine', 220, 440, 0.25, 0.08, 0.04); break;

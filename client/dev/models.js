@@ -1,7 +1,7 @@
 // 모델 뷰어(개발용). 모든 절차적 모델을 바닥 위에 늘어놓고 애니메이션을 돌려 본다.
 //
 // URL 파라미터:
-//   show=all|characters|npcs|monsters|props|structures|decks|trees|nodes   (쉼표로 여러 개)
+//   show=all|characters|npcs|monsters|props|structures|house|furniture|beds|decks|trees|nodes   (쉼표로 여러 개)
 //   only=id,id        해당 id 만
 //   anim=이름          캐릭터/몬스터에 반복 재생할 동작 (몬스터: windup|strike|hit, 또는 attack=번호 와 함께)
 //   dur=초            동작 길이(기본 0.7)      freeze=0..1  동작의 해당 지점에서 멈춤(스크린샷용)
@@ -182,6 +182,29 @@ async function build() {
         });
       }
     }
+  }
+  if (want('house')) {
+    // only=1..3 집 단계,  open=1 지붕과 앞벽 없이
+    const H = await imp(() => import('../src/models/house.js'));
+    if (H) row('house', ['1', '2', '3'], () => num('sp', 40), (id) => {
+      const g = new THREE.Group(), e = H.buildHouse(+id), open = Q.get('open') === '1';
+      g.add(e.floor, ...(open ? [e.walls.b, e.walls.l, e.walls.r] : [e.roof, ...Object.values(e.walls)]), ...Object.values(H.buildYard(+id)));
+      return { obj: g, h: 6, depth: 36 };
+    });
+  }
+  if (want('furniture')) {
+    const F = await imp(() => import('../src/models/furniture.js')), D = await imp(() => import('@shared/home.js'));
+    if (F && D) for (const at of [['bedding', 'wardrobe'], ['fence', 'pond'], ['t_club', 'k_geumeum']]) {
+      const ids = D.FURN_IDS.slice(D.FURN_IDS.indexOf(at[0]), D.FURN_IDS.indexOf(at[1]) + 1).filter((id) => !ONLY || ONLY.includes(id));
+      for (let i = 0; i < ids.length; i += num('per', 9)) row('furniture', ids.slice(i, i + num('per', 9)), (id) => D.FURN[id].w + num('sp', 0.6), (id) => {
+        const o = F.createFurniture(id), bb = new THREE.Box3().setFromObject(o);
+        return { obj: o, h: bb.max.y, depth: 2.2 };
+      });
+    }
+  }
+  if (want('beds')) {
+    const F = await imp(() => import('../src/models/furniture.js')), D = await imp(() => import('@shared/home.js'));
+    if (F && D) for (const st of [0, 1, 2]) row('beds', [...D.CROP_IDS, '빈 이랑'].filter((id) => !ONLY || ONLY.includes(id)), () => 3.8, (id) => ({ obj: F.mergeParts([{ e: F.bedGeo(D.CROPS[id] ? id : null, st, st === 1), m: new THREE.Matrix4() }], id), h: 0.8, depth: 1.4 }));
   }
   if (want('decks')) {
     const S = await imp(() => import('../src/models/structures.js'));

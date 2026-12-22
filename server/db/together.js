@@ -92,6 +92,7 @@ export async function forgetChar(t, id) {
   await t.run('DELETE FROM market WHERE seller_id = ?', [id]);
   await t.run('DELETE FROM mail WHERE char_id = ?', [id]);
   await t.run('DELETE FROM trades WHERE char_id = ?', [id]);
+  await t.run('DELETE FROM home_visits WHERE owner_id = ? OR guest_id = ?', [id, id]);
   const m = await t.get('SELECT guild_id, grade FROM guild_members WHERE char_id = ?', [id]);
   if (!m) return;
   await t.run('DELETE FROM guild_members WHERE char_id = ?', [id]);
@@ -142,6 +143,19 @@ export function togetherDb(d) {
     // 친구, 보낸 신청, 받은 신청을 모두 없앤다
     friendRemove: (a, b) => d.run('DELETE FROM friends WHERE (char_id = ? AND other_id = ?) OR (char_id = ? AND other_id = ?)', [a, b, b, a]),
     isBlocked: async (accountId, blockedId) => !!await d.get('SELECT 1 AS ok FROM blocks WHERE account_id = ? AND blocked_id = ?', [accountId, blockedId]),
+
+    // ---------------------------------------------------------- 놀러 간 집
+    homeRow: (id) => d.get('SELECT name, level, data FROM characters WHERE id = ?', [id]),
+    // 하루에 글 한 번, 텃밭 돕기 한 번. 이미 했으면 Refused('done')
+    homeVisit: (owner, guest, name, day, { word = -1, help = 0 }) => d.tx(async (t) => {
+      const was = await t.get('SELECT word, help FROM home_visits WHERE owner_id = ? AND guest_id = ? AND day = ?' + lock(d), [owner, guest, day]);
+      if (was && ((word >= 0 && was.word >= 0) || (help && was.help))) throw new Refused('done');
+      if (was) await t.run('UPDATE home_visits SET name = ?, word = ?, help = ?, created = ? WHERE owner_id = ? AND guest_id = ? AND day = ?', [name, word >= 0 ? word : was.word, help || was.help, Date.now(), owner, guest, day]);
+      else await t.run('INSERT INTO home_visits (owner_id, guest_id, day, name, word, help, created) VALUES (?, ?, ?, ?, ?, ?, ?)', [owner, guest, day, name, word, help, Date.now()]);
+    }),
+    homeBook: async (owner, limit) => (await d.all('SELECT name, word, help, created FROM home_visits WHERE owner_id = ? ORDER BY created DESC LIMIT ?', [owner, limit])).map((r) => ({ n: r.name, w: r.word, help: r.help ? 1 : 0, at: Number(r.created) })),
+    // 주인이 모르는 사이 텃밭을 돌봐 준 사람들. 한 번만 돌려준다
+    homeHelps: async (owner) => (await d.all('UPDATE home_visits SET help = 2 WHERE owner_id = ? AND help = 1 RETURNING name', [owner])).map((r) => r.name),
 
     // ---------------------------------------------------------- 우편
     mails: async (id, limit) => (await d.all('SELECT * FROM mail WHERE char_id = ? ORDER BY id LIMIT ?', [id, limit])).map(mailRow),

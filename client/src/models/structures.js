@@ -16,7 +16,7 @@ import { propOutline, leafCanopy, Cards, joinLeaves, leafMaterial, LEAF, rockBlo
 const shade = (c, k) => shadeRaw(c, k, 0.5);
 
 const PI = Math.PI;
-const C = {
+export const C = {
   stone: '#b2b0a6', stoneD: '#8e8c84', stoneL: '#d2d0c4', plaster: '#f7f0de', clay: '#e4cb9c', clayD: '#c4a676',
   wood: '#8c5c3e', woodD: '#5e3c2a', woodL: '#bc8e60', plank: '#b48858',
   tile: '#46566f', tileL: '#7288a8', tileD: '#2f3b53', ridge: '#e2e3da',
@@ -30,7 +30,7 @@ const SWAY_BIG = { k: 0.006, y0: 3.5 };     // 당산나무 잎
 // 가로로 되풀이되는 띠들(wrapS = Repeat). 세로 위치로 띠를 고른다. 흰 띠(맨 아래)는 무늬 없는 정점용(WHITE_UV).
 //   회색 띠는 정점 색에 곱해지고, 단청 띠는 제 색을 가진다(정점 색은 흰색으로).
 const AT_W = 512, AT_H = 1024;
-const BAND = {
+export const BAND = {
   tile: { y0: 0, y1: 224 },        // 기와: 가로 8골 / 세로 7줄
   thatch: { y0: 224, y1: 384 },    // 초가: 세로 짚 가닥, 맨 아래가 처마 끝
   stone: { y0: 384, y1: 512 },     // 돌 쌓기 2단
@@ -209,25 +209,25 @@ export function structAtlas() {
 }
 
 let _bodyMat = null, _lampMat = null, _winMat = null;
-function structMaterial() {
+export function structMaterial() {
   if (!_bodyMat) { _bodyMat = makeToon({ rim: 0.3, map: structAtlas(), detail: { s: 0.16, a: 0.2, w: 0.16, y: 0.7 } }); _bodyMat.name = 'struct'; }
   return _bodyMat;
 }
 // 불빛: 발광색이 정점 색을 따르는 셀 재질. emissiveIntensity 는 엔진(world3d.lamps)이 낮/밤에 맞춰 바꾼다.
-function lampMaterial() {
+export function lampMaterial() {
   if (!_lampMat) { _lampMat = makeToon({ rim: 0, emissive: 0xffffff, emissiveIntensity: 1, emissiveByColor: true }); _lampMat.name = 'lamp'; }
   return _lampMat;
 }
 
 // 창호지: 낮에는 흰 종이, 밤에는 은은한 호박빛(발광색을 따로 두어 밤에 하얗게 타지 않는다)
-function windowMaterial() {
+export function windowMaterial() {
   if (!_winMat) { _winMat = makeToon({ rim: 0, emissive: 0xc2a160, emissiveIntensity: 1 }); _winMat.name = 'lamp'; }
   return _winMat;
 }
 
 // ------------------------------------------------------------------ 도우미
 // 짓는 동안의 묶음. B: 본체(외곽선을 두른다), D: 잔 장식(문살·글씨 등, 외곽선 없음), Lm: 불빛, Wn: 창호지, F: 잎({ S, K })
-function kit() { return { B: new Builder(null, { uv: true }), D: new Builder(null, { uv: true }), Lm: new Builder(), Wn: new Builder(), F: null }; }
+export function kit() { return { B: new Builder(null, { uv: true }), D: new Builder(null, { uv: true }), Lm: new Builder(), Wn: new Builder(), F: null }; }
 
 // 띠 무늬를 입힌 상자. per: 띠 한 바퀴(512px)가 덮는 길이(m). faces: 'side'(옆 네 면) | 'all' | 'top'. vt: 띠 안의 세로 범위
 function texBox(B, c, w, h, d, o, band, per, faces = 'side', vt = [0, 1]) {
@@ -246,7 +246,7 @@ function texBox(B, c, w, h, d, o, band, per, faces = 'side', vt = [0, 1]) {
 }
 
 // 로컬 원점(x, y, z)과 방향(yaw)을 가진 쌓기 도우미
-class Part {
+export class Part {
   constructor(K, x = 0, y = 0, z = 0, yaw = 0) { this.K = K; this.B = K.B; this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.c = Math.cos(yaw); this.s = Math.sin(yaw); }
   p(x, y, z) { return [this.x + x * this.c + z * this.s, this.y + y, this.z - x * this.s + z * this.c]; }
   o(x, y, z, rot, extra) { return { pos: this.p(x, y, z), rot: [rot ? rot[0] : 0, this.yaw + (rot ? rot[1] : 0), rot ? rot[2] : 0], order: 'YXZ', ...extra }; }
@@ -371,7 +371,7 @@ function roofFace(rings, st, cnt, n, colorOf, uvOf, flip) {
   g.computeVertexNormals();
   return g;
 }
-function addRoof(K, o) {
+export function addRoof(K, o) {
   const tile = (o.tex || 'tile') === 'tile';
   o = { sx: 8, sz: 6, prof: tile ? 1.35 : 0.62, lift: tile ? 0.5 : 0, round: 0, thick: tile ? 0.2 : 0.32, tileW: 0.34, rings: [0, 0.12, 0.3, 0.52, 0.76, 1], ...o };
   const B = K.B, cx = o.x || 0, cz = o.z || 0, ts = o.rings;
@@ -420,7 +420,7 @@ function addRoof(K, o) {
 }
 
 // 창호지 문/창: 틀(외곽선) + 종이(불빛 메시 → 밤에 은은히 빛난다) + 살(잔 장식)
-function door(P, x, y, z, w, h, nv = 3, nh = 3, frame = C.woodD) {
+export function door(P, x, y, z, w, h, nv = 3, nh = 3, frame = C.woodD) {
   P.box(frame, w + 0.16, h + 0.16, 0.07, x, y, z);
   P.K.Wn.box(w, h, 0.02, C.paper, P.o(x, y, z + 0.034));
   for (let i = 1; i <= nv; i++) P.det(frame, 0.035, h, 0.02, x - w / 2 + (w * i) / (nv + 1), y, z + 0.052);
@@ -435,7 +435,7 @@ function writeSyl(P, col, segs, x, y, z, w, h, th, tilt = 0, face = 1) {
   }
 }
 // 현판: 어두운 판 위의 금색 한글
-function plaque(P, text, x, y, z, w, h, board = C.ink, col = C.gold, tilt = 0.12) {
+export function plaque(P, text, x, y, z, w, h, board = C.ink, col = C.gold, tilt = 0.12) {
   P.box(col, w + 0.12, h + 0.12, 0.05, x, y, z, [tilt, 0, 0]);
   P.det(board, w, h, 0.05, x, y, z + 0.014, [tilt, 0, 0]);
   const syl = hangul(text), cw = (w * 0.94) / syl.length, s = Math.min(cw * 0.8, h * 0.76);
@@ -456,7 +456,7 @@ function hanokBody(P, o) {
   if (o.rail) P.box(o.post, W + 0.1, 0.1, D + 0.1, 0, y0 + o.rail, zc);
 }
 // 종이 등(청사초롱 꼴): 위아래 나무 테 + 빛나는 몸통
-function paperLamp(P, x, y, z, cTop, cBot, r = 0.15) {
+export function paperLamp(P, x, y, z, cTop, cBot, r = 0.15) {
   const p = P.p(x, y, z);
   P.det(C.ink, 0.02, 0.3, 0.02, x, y + r * 2.4, z);
   P.cyl(C.woodD, r * 0.7, r * 0.9, 0.05, 8, x, y + r * 1.35, z);
@@ -466,7 +466,7 @@ function paperLamp(P, x, y, z, cTop, cBot, r = 0.15) {
   P.det(C.red, 0.03, 0.22, 0.03, x, y - r * 1.35 - 0.13, z);
 }
 // 널마루: 길쭉한 널을 나란히 깐 바닥(널은 x 방향으로 길다)
-function planks(P, c, w, h, d, x, y, z, n = Math.max(2, Math.round(d / 0.42))) {
+export function planks(P, c, w, h, d, x, y, z, n = Math.max(2, Math.round(d / 0.42))) {
   const pd = d / n;
   for (let i = 0; i < n; i++) {
     const k = hash3(i, n, 3, 12);
@@ -474,13 +474,13 @@ function planks(P, c, w, h, d, x, y, z, n = Math.max(2, Math.round(d / 0.42))) {
   }
 }
 // 기단(돌 쌓기) + 윗돌
-function podium(P, w, h, d, x = 0, z = 0, c = C.stone, top = '#c9c7bb') {
+export function podium(P, w, h, d, x = 0, z = 0, c = C.stone, top = '#c9c7bb') {
   P.tbox(c, BAND.stone, 3.6, w, h, d, x, h / 2, z, null, { vt: h > 0.34 ? [0, 1] : [0, 0.5] });
   P.box(top, w + 0.12, 0.08, d + 0.12, x, h, z);
 }
 
 // ------------------------------------------------------------------ 구조물
-const BUILD = {
+export const BUILD = {
   // 기와집 10 x 7
   house_tile(K) {
     const P = new Part(K);
@@ -1003,7 +1003,7 @@ function buildDeck(deck, K) {
 const cache = new Map();
 
 // 묶음 → { main (본체 + 잔 장식), line (외곽선을 두를 본체), lamp, foliage }
-function finishKit(K) {
+export function finishKit(K) {
   const line = K.B.empty ? null : K.B.build();
   const det = K.D.empty ? null : K.D.build();
   let main = line;
@@ -1034,7 +1034,7 @@ function mergeTwo(a, b) {
   return g;
 }
 
-function makeGroup(e, name) {
+export function makeGroup(e, name) {
   const g = new THREE.Group();
   g.name = name;
   const main = new THREE.Mesh(e.main, structMaterial());

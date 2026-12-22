@@ -16,7 +16,7 @@ export class Sim {
     const log = { info: nop, warn: nop, error: (m, d) => this.errors.push(m + ': ' + (d?.err?.stack || d?.err || '')) };
     this.w = new World({
       db: o.db || null, saves: { put: (id, rev, lv, xp, data) => this.saved.set(id, { lv, xp, data }) }, log,
-      metrics: { tick: nop, errors: 0, moveRejects: 0, droppedSockets: 0 }, cheats: true, limiter: null, quiet: true, clock: () => this.t,
+      metrics: { tick: nop, errors: 0, moveRejects: 0, droppedSockets: 0 }, cheats: true, limiter: { hit: () => false }, quiet: true, clock: () => this.t,
     });
     this.w.lastT = this.t;
     this.n = 0;

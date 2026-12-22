@@ -109,6 +109,9 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'fish': return fishGoal();
     case 'tame': { const g = nearest(HERDS); return herdGoal(g); }
     case 'feed': return countItem('carrot') && state.horses.list.length ? { type: 'panel', panel: 'horse', label: '말', area: '' } : roleGoal('stable');
+    case 'place': case 'sow': case 'reap': case 'job': case 'homelv':
+      return state.home.lv ? { type: 'panel', panel: 'home', arg: { tab: { place: 'furn', sow: 'garden', reap: 'garden', job: 'jobs', homelv: 'house' }[o.type] }, label: '우리 집', area: '' } : roleGoal('home');
+    case 'visit': return { type: 'panel', panel: 'people', label: '사람들', area: '' };
     case 'ride': return state.horses.list.length ? null : herdGoal(nearest(HERDS));
     case 'craft': { const st = o.item ? RECIPES.find((r) => r.out.id === o.item)?.station : 'cook'; return roleGoal(st || 'forge'); }
     case 'enhance': return roleGoal('forge');
@@ -179,7 +182,8 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
-    if (goal.type === 'panel') { openPanel(goal.panel); return true; }
+    if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
+    if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다
     closePanels();
     p.setAuto(false);
     p.cancelChannel();

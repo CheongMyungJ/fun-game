@@ -1,6 +1,9 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
 import { MATES } from '../../shared/mates.js';
 import { joinMate, setBond } from './mates.js';
+import { giveHome, homeChanged } from './home.js';
+import { HOMES, FURN, FURN_IDS } from '../../shared/home.js';
+import { toWorld } from '../../shared/plot.js';
 import { giveHorse } from './horse.js';
 import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
@@ -102,7 +105,7 @@ const ADMIN = {
   },
   가기: async (world, p, [name]) => {
     const t = await target(world, name);
-    if (!t?.p || p.dead || p.duel || p.run || t.p.run) return world.sys(p, '갈 수 없습니다.', 'warn');
+    if (!t?.p || p.dead || p.duel || p.grid || t.p.grid) return world.sys(p, '갈 수 없습니다.', 'warn');
     world.teleport(p, t.p.x, t.p.z);
     await world.db.audit(p.name, '이동', t.name);
   },
@@ -112,8 +115,9 @@ function cheat(world, p, cmd, a) {
   const now = world.now;
   switch (cmd) {
     case 'tp': {
+      if (p.room && isNum(Number(a[0])) && isNum(Number(a[1]))) { world.teleport(p, ...toWorld(Number(a[0]), Number(a[1]))); break; }        // 집에서는 집터 안의 자리
       const x = Number(a[0]), z = Number(a[1]);
-      if (p.dead || p.run || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
+      if (p.dead || p.grid || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
       world.teleport(p, x, z);
       break;
     }
@@ -192,6 +196,15 @@ function cheat(world, p, cmd, a) {
     case 'horse':          // /horse 털빛 [lv]
       if (!giveHorse(world, p, a[0] || 'jeolda', Number(a[1]) || 1)) world.sys(p, '줄 수 없는 말입니다.', 'warn');
       break;
+    case 'house': {       // /house 급 [시간]: 집을 주고, 보관함에 가구를 하나씩 채운다. 시간을 적으면 텃밭과 일이 그만큼 앞당겨진다
+      if (Number(a[1]) > 0) { for (const b of p.home.beds) if (b) b.at -= Number(a[1]) * 3600e3; for (const j of Object.values(p.home.jobs)) j.at -= Number(a[1]) * 3600e3; homeChanged(world, p); break; }
+      const lv = clamp(Math.floor(Number(a[0])) || 1, 1, HOMES.length - 1);
+      giveHome(world, p); p.home.lv = lv;
+      while (p.home.beds.length < HOMES[lv].beds) p.home.beds.push(null);
+      for (const k of FURN_IDS) p.home.store[k] = Math.max(p.home.store[k] || 0, FURN[k].c < 4 ? 6 : 2);
+      homeChanged(world, p);
+      break;
+    }
     case 'rage': p.rage = 100; world.send(p, { t: 'me', rage: 100 }); p.sent.rage = 100; break;
     case 'room': if (p.run?.dun) skipTo(world, p, Math.floor(Number(a[0])) || 1); break;
     case 'floor': p.trial.best = clamp(Math.floor(Number(a[0])) || 0, 0, 50); world.send(p, { t: 'trial', s: 'rec', trial: p.trial }); break;

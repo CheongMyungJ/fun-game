@@ -31,6 +31,8 @@ import { playerPic } from './portrait.js';
 import { matePic } from './p_mates.js';
 import { questGoal } from '../nav.js';
 import { guildWaiting } from './p_guild.js';
+import { homeNews, mineRoom } from '../homeinfo.js';
+import { cozyOf } from '@shared/home.js';
 
 const _v = new THREE.Vector3();
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -54,6 +56,7 @@ const HTML = `
   <div class="hud-quests"></div>
   <div class="hud-party hidden"></div>
 </div>
+<div class="hud-home hidden"><b></b><span></span><div><button class="btn small primary hm-dec">꾸미기</button><button class="btn small hm-note">방명록</button><button class="btn small hm-help">텃밭 돌봐 주기</button><button class="btn small hm-out">나가기</button></div></div>
 <div class="hud-zone"></div>
 <div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><b></b><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
 <div class="hud-scene hidden"><i class="sc-eye"></i><div class="sc-top"><b></b><span></span></div><p class="sc-v"><i></i></p><p class="sc-hp"><i></i></p></div>
@@ -75,6 +78,7 @@ const HTML = `
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
   <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
+  <button data-panel="home">${uiIcon('home')}우리 집<i class="dot d-home hidden"></i></button>
   <button data-panel="mates">${uiIcon('mate')}동료</button>
   <button data-panel="horse">${uiIcon('horse')}말<i class="dot d-horse hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
@@ -205,6 +209,10 @@ export class Hud {
         openPanel(b.dataset.panel);
       });
     }
+    press(this.q('.hm-dec'), () => { g.sfx.play('ui'); g.home.decor.open(); });
+    press(this.q('.hm-out'), () => { g.sfx.play('ui'); g.home.out(); });
+    press(this.q('.hm-help'), () => net.send({ t: 'home', a: 'help' }));
+    press(this.q('.hm-note'), () => { g.input.reset(); openPanel('homeNote'); });
     press(this.q('.menu-more'), () => { this.q('.hud-more').classList.toggle('hidden'); g.sfx.play('ui'); });
     press(this.q('.hud-map'), () => { g.input.reset(); openPanel('map'); });
     press(this.q('.death-btn'), () => { if (state.run?.d) net.send({ t: 'respawn' }); else if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
@@ -347,6 +355,7 @@ export class Hud {
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
     events.on('zone', (a) => { this.onZone(a); this.refreshRide(); });
     for (const k of ['ride', 'horses']) events.on(k, () => this.refreshRide());
+    events.on('home', () => { this.refreshHome(); this.refreshHomeDot(); });
     for (const k of ['mateNew', 'mateUp']) events.on(k, (m) => this.onMate(k, m));
     events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
@@ -382,7 +391,7 @@ export class Hud {
     this.q('.act.attack span').innerHTML = mark('c_' + me.classId);
     this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
-    this.refreshRun(); this.refreshEvents(); this.refreshRide();
+    this.refreshRun(); this.refreshEvents(); this.refreshRide(); this.refreshHome();
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
     this.closeChat();
     this.setSaving(this.game.saving && resumed);
@@ -401,10 +410,24 @@ export class Hud {
     this._maybeTutorial();
   }
 
+  // 집 안에서는 싸움 단추를 치우고 집에서 할 일을 보인다
+  refreshHome() {
+    const R = state.room, mine = mineRoom(), box = this.q('.hud-home');
+    this.el.classList.toggle('at-home', !!R);
+    box.classList.toggle('hidden', !R);
+    this.refreshRide();
+    if (!R) return;
+    const others = R.who.filter((n) => n !== state.me?.name);
+    this.q('.map-zone').textContent = box.children[0].textContent = mine ? '우리 집' : `${R.n}의 집`;
+    box.children[1].textContent = `아늑함 ${cozyOf(R.h)}${others.length ? ` · 손님 ${others.length}명` : ''}`;
+    this.q('.hm-dec').classList.toggle('hidden', !mine); this.q('.hm-note').classList.toggle('hidden', mine); this.q('.hm-help').classList.toggle('hidden', mine || !R.h.beds.some(Boolean));
+  }
+  refreshHomeDot(n = homeNews()) { const on = n.jobs + n.ripe > 0; if (on !== this._homeDot) { this._homeDot = on; this.q('.d-home').classList.toggle('hidden', !on); this.refreshDots(); } }
+
   // 말 단추와, 말 위에서는 '질주'가 되는 회피 단추
   refreshRide() {
     const on = !!this.game.riding?.on, b = this.q('.act.ride'), d = this.q('.act.dodge'), hungry = state.horses.list.some((h) => h.full <= 0);
-    b.classList.toggle('hidden', !state.horses.list.length || !!state.run);
+    b.classList.toggle('hidden', !state.horses.list.length || !!state.run || !!state.room);
     b.classList.toggle('on', on);
     b.querySelector('em').textContent = on ? '내리기' : '말 타기';
     if (this._onHorse !== on) { this._onHorse = on; d.classList.toggle('gallop', on); d.setAttribute('aria-label', on ? '질주' : '회피'); d.querySelector('span').innerHTML = on ? uiIcon('gallop') : mark('dodge'); }
@@ -632,7 +655,7 @@ export class Hud {
     const people = state.friends.reqs.length > 0 || guildWaiting() > 0, mail = state.mail.list.length > 0;
     this.q('.d-people').classList.toggle('hidden', !people);
     this.q('.d-mail').classList.toggle('hidden', !mail);
-    this.q('.d-more').classList.toggle('hidden', !deed && !sk && !people && !mail);
+    this.q('.d-more').classList.toggle('hidden', !deed && !sk && !people && !mail && !this._homeDot);
   }
 
   // ---------------------------------------------------------- 업적, 돌발 사건
@@ -853,7 +876,8 @@ export class Hud {
 
   onZone(a) {
     if (!a) return;
-    this.q('.map-zone').textContent = a.name;
+    this.q('.map-zone').textContent = a.id === 'home' && state.room && !mineRoom() ? `${state.room.n}의 집` : a.name;
+    if (a.id === 'home') return;           // 들고 날 때 따로 알린다
     // 경계를 오갈 때 같은 지역 배너가 되풀이되지 않게 한다
     const now = performance.now();
     this._zoneSeen ||= {};

@@ -6,7 +6,7 @@ import { MONSTERS, eliteDef } from '../../shared/monsters.js';
 import { ST_STUN, ST_STEALTH } from '../../shared/protocol.js';
 
 // 마을에서 떨어진 평평한 들판
-const X = 40, Z = 130;
+const X = -160, Z = 130;
 const calm = (m) => { m.atkReady = m.atkReady.map(() => Infinity); return m; };      // 때리지 않는 몬스터
 const fin = (s) => assert.deepEqual(s.errors, []);
 const windup = (s, m, idx, t) => { m.state = 'chase'; m.target = t.id; m.gcd = 0; m.atkReady = m.atkReady.map((_, i) => (i === idx ? 0 : Infinity)); s.run(3, () => m.state === 'windup' && m.cur.idx === idx); assert.equal(m.state, 'windup', '예고를 시작한다'); };

@@ -21,6 +21,8 @@ import { sanitizeTrial, rollTrialWeek } from './trial.js';
 import { sanitizeDungeon } from '../../shared/dungeons.js';
 import { sanitizeHorses, horsesOut, saveHorses, rideSpeed } from './horse.js';
 import { sanitizeMates, matesOut, mateMods } from './mates.js';
+import { sanitizeHome } from './home.js';
+import { GATE, PLOT, inPlot, toWorld } from '../../shared/plot.js';
 import { isNum, clamp } from './util.js';
 
 export const BUDGET_CAP = 8;          // 이동 거리 예산 상한(m)
@@ -85,9 +87,9 @@ function sanitizeLife(l) {
   return out;
 }
 
-function sanitizeFood(f) {
+function sanitizeFood(f, id = 'food') {
   if (!f || typeof f !== 'object' || !f.buff || !(f.remain > 0)) return null;
-  const buff = { id: 'food', name: String(f.buff.name || '음식').slice(0, 20) };
+  const buff = { id, name: String(f.buff.name || '음식').slice(0, 20) };
   for (const k of BUFF_KEYS) if (isNum(f.buff[k])) buff[k] = f.buff[k];
   return { buff, remain: Math.min(f.remain, 3600 * 1000) };
 }
@@ -98,12 +100,13 @@ function sanitizeData(d, classId, lv) {
     xp: Math.max(0, Math.floor(d.xp) || 0), gold: Math.max(0, Math.floor(d.gold) || 0),
     x: isNum(d.x) ? d.x : base.x, z: isNum(d.z) ? d.z : base.z, r: isNum(d.r) ? d.r : base.r,
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
-    inv: sanitizeInv(d.inv), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food),
+    inv: sanitizeInv(d.inv), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
-    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), home: sanitizeHome(d.home),
   };
   out.dress = sanitizeDress(d.dress, out.eq, classId);
   out.face = cleanFace(d.face);
+  if (inPlot(out.x, out.z, 0.5)) { [out.x, out.z] = toWorld(0, GATE.out); out.r = PLOT.rot; }      // 집터가 생기기 전에 그 자리에서 나간 사람
   if (!walkable(out.x, out.z)) { out.x = base.x; out.z = base.z; out.r = base.r; }
   return out;
 }
@@ -139,6 +142,7 @@ export function createPlayer(id, ws, row, acc, now) {
     actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, stealthUntil: 0, duelHurt: 0,
     horses: d.horses, ride: null, rideM: 0, rideNo: 0, dashUntil: 0, dashAt: 0, tame: null,      // 말(horse.js)
     mates: d.mates, band: [], mateSayAt: 0,                                                      // 동료(mates.js)
+    home: d.home, room: null,                                                                    // 우리 집(home.js). room: 들어가 있는 집
     budget: BUDGET_CAP, sess: '', lastCombatAt: 0, lastDodgeAt: 0,
     gather: null, fishing: null, duel: null, duelReqs: new Map(), lastDuelReqAt: 0,
     partyReqs: new Map(), lastPartyReqAt: 0, blocked: new Map(),
@@ -148,7 +152,7 @@ export function createPlayer(id, ws, row, acc, now) {
     chatTimes: [], lastChat: '', lastChatAt: 0, chatRepeat: 0, chatLog: [],
     msgTokens: 120, msgAt: now, rejects: 0, gone: false,
   };
-  if (d.food) p.buffs.push({ ...d.food.buff, until: now + d.food.remain });
+  for (const b of [d.food, d.rest]) if (b) p.buffs.push({ ...b.buff, until: now + b.remain });
   rollDaily(p, now);
   rollTrialWeek(p, now);
   recalc(p);
@@ -191,23 +195,23 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, rage: 0, mods: p.stats.mods,
   };
 }
 
 // DB 에 저장할 데이터
 export function saveData(p, now) {
-  const food = p.buffs.find((b) => b.id === 'food');
-  let foodSave = null;
-  if (food && food.until > now) {
-    const buff = { id: 'food', name: food.name };
-    for (const k of BUFF_KEYS) if (food[k]) buff[k] = food[k];
-    foodSave = { buff, remain: food.until - now };
-  }
+  const keep = (id) => {        // 접속을 끊어도 남은 시간이 이어지는 효과
+    const b = p.buffs.find((o) => o.id === id);
+    if (!b || b.until <= now) return null;
+    const buff = { id, name: b.name };
+    for (const k of BUFF_KEYS) if (b[k]) buff[k] = b[k];
+    return { buff, remain: b.until - now };
+  };
   const at = p.ret || p;       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, dress: p.dress, face: p.face, q: p.q, life: p.life, food: foodSave, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
+    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, dress: p.dress, face: p.face, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }
 

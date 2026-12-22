@@ -6,6 +6,7 @@ import { reportError } from './report.js';
 import { DUNGEONS } from '@shared/dungeons.js';
 import { newBuild } from '@shared/growth.js';
 import { newDress } from '@shared/looks.js';
+import { newHome } from '@shared/home.js';
 
 const PING_MS = 4000;
 const DEAD_MS = 14000;          // 이만큼 아무 소식이 없으면 끊긴 것으로 본다(이동 통신망이 바뀌면 끊김 통지가 안 온다)
@@ -98,6 +99,16 @@ function startPing(lost) {
 }
 function stopPing() { if (pingTimer) clearInterval(pingTimer); pingTimer = null; }
 
+// 우리 집과, 지금 들어와 있는 집
+function applyHome(m) {
+  if (m.s === 'in' || (m.s === 'set' && state.room)) {
+    state.room = { id: m.id, n: m.n, lv: m.lv, h: m.h, ms: m.ms || [], hs: m.hs || [], who: state.room?.who || [] };
+    if (m.id === Number(state.charId)) state.home = m.h;
+  } else if (m.s === 'my') state.home = m.h;
+  else if (m.s === 'out') state.room = null;
+  else if (m.s === 'who' && state.room) state.room.who = m.who;
+}
+
 function applyWelcome(msg) {
   const c = msg.char;
   state.timeOffset = msg.now - Date.now();
@@ -111,6 +122,7 @@ function applyWelcome(msg) {
   state.eq = c.eq || {};
   state.dress = c.dress || newDress(); state.face = c.face || '';
   state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] };
+  state.home = c.home || newHome(); state.room = null;
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
@@ -212,6 +224,7 @@ function dispatch(msg) {
     case 'dress': state.dress = msg.dress; events.emit('dress', msg); break;
     case 'horses': state.horses = msg.hs; events.emit('horses', msg); break;
     case 'mates': state.mates = msg.ms; events.emit('mates', msg); break;
+    case 'home': applyHome(msg); events.emit('home', msg); break;
     case 'mateNew': case 'mateUp': case 'mateGift': events.emit(msg.t, msg); break;
     case 'face': state.face = msg.face; events.emit('dress', msg); break;
     case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;

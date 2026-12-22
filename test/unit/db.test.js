@@ -265,6 +265,20 @@ async function together(t, db) {
     assert.equal(await goldOf(cho), 70);
   });
 
+  await t.test('놀러 간 집: 하루에 글 한 번과 텃밭 돕기 한 번, 주인은 도움을 한 번만 받는다', async () => {
+    const row = await db.homeRow(ann.id);
+    assert.equal(row.name, '안나'); assert.equal(typeof row.data, 'string'); assert.ok(!await db.homeRow(987654321));
+    await db.homeVisit(ann.id, bea.id, '베아', '2026-01-01', { word: 2 });
+    await assert.rejects(db.homeVisit(ann.id, bea.id, '베아', '2026-01-01', { word: 1 }), refused('done'));
+    await db.homeVisit(ann.id, bea.id, '베아', '2026-01-01', { help: 1 });
+    await assert.rejects(db.homeVisit(ann.id, bea.id, '베아', '2026-01-01', { help: 1 }), refused('done'));
+    await db.homeVisit(ann.id, cho.id, '초롱', '2026-01-02', { help: 1 });
+    const book = await db.homeBook(ann.id, 10), b = book.find((x) => x.n === '베아');
+    assert.equal(book.length, 2); assert.deepEqual([b.w, b.help], [2, 1]); assert.ok(Date.now() - b.at < 60000);
+    assert.deepEqual((await db.homeHelps(ann.id)).sort(), ['베아', '초롱']); assert.deepEqual(await db.homeHelps(ann.id), []);
+    assert.equal((await db.homeBook(ann.id, 1)).length, 1); assert.equal((await db.homeBook(bea.id, 10)).length, 0);
+  });
+
   await t.test('문파: 세우기, 신청과 초대, 인원, 넘겨받기', async () => {
     const [{ id }] = await save(ann, 1, 'guild', (x) => makeGuild(x, ann.id, '청룡문'));
     await assert.rejects(save(ann, 0, 'guild', (x) => makeGuild(x, ann.id, '백호문')), refused('member'));
@@ -289,7 +303,7 @@ async function together(t, db) {
     // 문주가 캐릭터를 지우면 장로가 문주가 되고, 마지막 사람이 지우면 문파도 사라진다
     assert.equal(await db.deleteCharacter(ann.id, ann.acc), true);
     assert.deepEqual((await db.loadGuild(id)).members.map((m) => [m.name, m.grade]), [['초롱', 2], ['베아', 0]]);
-    for (const table of ['market WHERE seller_id', 'mail WHERE char_id', 'friends WHERE char_id', 'trades WHERE char_id']) assert.equal((await db.driver.all(`SELECT 1 AS x FROM ${table} = ?`, [ann.id])).length, 0, table);
+    for (const table of ['market WHERE seller_id', 'mail WHERE char_id', 'friends WHERE char_id', 'trades WHERE char_id', 'home_visits WHERE owner_id']) assert.equal((await db.driver.all(`SELECT 1 AS x FROM ${table} = ?`, [ann.id])).length, 0, table);
     await db.deleteAccount(cho.acc);
     await db.deleteAccount(bea.acc);
     assert.equal(await db.loadGuild(id), null);

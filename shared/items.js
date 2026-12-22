@@ -74,12 +74,18 @@ add('food_insam', { name: '인삼죽', type: 'consum', icon: '🥣', use: { heal
 add('food_jeon', { name: '해물전', type: 'consum', icon: '🥞', use: { buff: { id: 'food', name: '해물전', dur: 600, def: 0.15 } }, value: 36, desc: '10분간 방어력 15% 증가.' });
 add('food_feast', { name: '산해진미 한 상', type: 'consum', icon: '🍱', use: { heal: 300, buff: { id: 'food', name: '산해진미', dur: 900, atk: 0.1, def: 0.1, mhp: 0.1, regen: 4 } }, value: 150, desc: '15분간 공격력·방어력·최대 체력 10% 증가, 초당 체력 4 회복.' });
 add('carrot', { name: '홍당무', type: 'consum', icon: '🥕', noUse: true, value: 3, buy: 12, desc: '말이 무척 좋아한다. 마구간에서 먹이면 배가 부르고 조금 자란다. 들말을 길들일 때 하나를 내밀면 훨씬 얌전해진다.' });
+add('food_kimchi', { name: '김치', type: 'consum', icon: '🥬', use: { buff: { id: 'food', name: '김치', dur: 900, crit: 0.04, regen: 2 } }, value: 34, desc: '15분간 치명타 확률 4% 증가, 초당 체력 2 회복.' });
+add('food_hobak', { name: '호박죽', type: 'consum', icon: '🎃', use: { heal: 160, buff: { id: 'food', name: '호박죽', dur: 900, mhp: 0.1, regen: 6 } }, value: 48, desc: '15분간 최대 체력 10% 증가, 초당 체력 6 회복.' });
+add('food_bibim', { name: '비빔밥', type: 'consum', icon: '🍚', use: { heal: 120, buff: { id: 'food', name: '비빔밥', dur: 1200, atk: 0.09, crit: 0.03, def: 0.06 } }, value: 90, desc: '20분간 공격력 9%, 치명타 확률 3%, 방어력 6% 증가.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
 
 // ------------------------------------------------------------ 재료
 add('ssuk', { name: '쑥', type: 'mat', icon: '🌿', value: 3, desc: '들판에서 흔히 나는 약초.' });
 add('insam', { name: '인삼', type: 'mat', icon: '🫚', value: 14, desc: '숲 그늘에서 자라는 귀한 약초.' });
 add('yeongji', { name: '영지', type: 'mat', icon: '🍄', value: 32, desc: '깊은 산에서만 나는 영험한 버섯.' });
+add('cabbage', { name: '배추', type: 'mat', icon: '🥬', value: 6, desc: '텃밭에서 거둔 속이 꽉 찬 배추.' });
+add('pepper', { name: '고추', type: 'mat', icon: '🌶️', value: 8, desc: '햇볕에 붉게 익은 고추.' });
+add('pumpkin', { name: '호박', type: 'mat', icon: '🎃', value: 18, desc: '담장 밑에서 누렇게 익은 호박.' });
 add('iron_ore', { name: '철광석', type: 'mat', icon: '🪨', value: 5, desc: '쇠를 뽑아낼 수 있는 돌.' });
 add('copper_ore', { name: '구리 광석', type: 'mat', icon: '🟤', value: 12, desc: '붉은빛이 도는 광석.' });
 add('jade', { name: '옥 원석', type: 'mat', icon: '💚', value: 38, desc: '맑은 초록빛 보석 원석.' });
@@ -222,6 +228,9 @@ export const RECIPES = [
   R('r_pot_hp3', 'cook', 'cook', 8, 40, { id: 'pot_hp3', n: 2 }, [{ id: 'insam', n: 2 }, { id: 'yeongji', n: 1 }]),
   R('r_food_feast', 'cook', 'cook', 10, 80, { id: 'food_feast', n: 1 }, [{ tag: 'seafish', n: 2 }, { id: 'insam', n: 2 }, { id: 'yeongji', n: 1 }]),
 
+  R('r_food_kimchi', 'cook', 'cook', 4, 20, { id: 'food_kimchi', n: 2 }, [{ id: 'cabbage', n: 3 }, { id: 'pepper', n: 3 }]),
+  R('r_food_hobak', 'cook', 'cook', 6, 26, { id: 'food_hobak', n: 2 }, [{ id: 'pumpkin', n: 2 }]),
+  R('r_food_bibim', 'cook', 'cook', 9, 60, { id: 'food_bibim', n: 1 }, [{ id: 'cabbage', n: 2 }, { id: 'pepper', n: 2 }, { id: 'ssuk', n: 4 }, { id: 'yeongji', n: 1 }]),
   R('r_iron_ingot', 'forge', 'craft', 1, 8, { id: 'iron_ingot', n: 1 }, [{ id: 'iron_ore', n: 3 }]),
   R('r_copper_ingot', 'forge', 'craft', 3, 16, { id: 'copper_ingot', n: 1 }, [{ id: 'copper_ore', n: 3 }]),
   R('r_stone_a', 'forge', 'craft', 2, 20, { id: 'stone_a', n: 1 }, [{ id: 'iron_ingot', n: 2 }, { id: 'club_shard', n: 4 }]),

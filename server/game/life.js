@@ -117,7 +117,7 @@ function openChest(world, p, node, type) {
 
 // ---------------------------------------------------------------- 낚시
 export function handleFish(world, p) {
-  if (p.dead || p.stunUntil > world.now || p.fishing || p.run) return;
+  if (p.dead || p.stunUntil > world.now || p.fishing || p.grid) return;
   const spot = fishingSpotAt(p.x, p.z);
   if (!spot) return world.send(p, { t: 'fish', s: 'fail', why: '물가에서만 낚시할 수 있습니다.' });
   stopLife(world, p, '');

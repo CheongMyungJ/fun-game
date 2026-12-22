@@ -4,6 +4,7 @@ import { partyOf, partyPlayers } from './party.js';
 // 지금 들어갈 수 없는 까닭(없으면 빈 글)
 export function cannotEnter(world, p, minLv) {
   if (p.run) return '이미 다른 곳에 도전하고 있습니다.';
+  if (p.room) return '집에서 나온 뒤에 들어갈 수 있습니다.';
   if (p.lv < minLv) return `레벨 ${minLv}부터 도전할 수 있습니다.`;
   if (p.dead) return '쓰러진 상태입니다.';
   if (p.duel) return '결투 중에는 들어갈 수 없습니다.';
@@ -21,7 +22,7 @@ export function gather(world, p, o) {
   if (world.runs.size >= 200) return world.sys(p, '지금은 붐빕니다. 잠시 뒤에 다시 와 주세요.', 'warn');
   const party = o.solo ? null : partyOf(world, p);
   if (party && party.lead !== p.charId) return world.sys(p, '파티장이 시작할 수 있습니다. 혼자 도전하려면 "혼자"를 고르세요.', 'warn');
-  const mates = party ? partyPlayers(party).filter((q) => q !== p && !q.run && q.lv >= o.minLv) : [];
+  const mates = party ? partyPlayers(party).filter((q) => q !== p && !q.grid && q.lv >= o.minLv) : [];
   if (!mates.length) return o.begin([p]);
   const inv = { ...o, lead: p, wait: new Set(mates.map((q) => q.id)), yes: [p] };
   for (const q of mates) { q.trialAsk = inv; world.send(q, o.ask); }

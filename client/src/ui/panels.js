@@ -20,20 +20,21 @@ import { npcPanel } from './p_npc.js';
 import { marketPanel } from './p_market.js';
 import { horsePanel, horseNewPanel } from './p_horse.js';
 import { matesPanel, mateNewPanel } from './p_mates.js';
+import { homePanel, homeNotePanel } from './p_home.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
-  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel,
+  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
   ['inventory', 'bag', '가방'], ['character', 'person', '캐릭터'], ['skills', 'swords', '무공'], ['quests', 'scroll', '임무'],
-  ['dungeon', 'hongsal', '던전'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
+  ['dungeon', 'hongsal', '던전'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
-const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates'];
-const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift'];
+const REFRESH_EVENTS = ['me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home'];
+const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
 
 let root = null;
 let game = null;

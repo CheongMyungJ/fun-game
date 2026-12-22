@@ -39,6 +39,7 @@ const MOODS = {
   palace: { top: '#0a3f78', hor: '#2f9fb8', sun: '#c4f6ff', cl: '#5ac0d0', cs: '#1f6a90', k: 1, day: 0.45, fog: [20, 92], water: ['#4ad0c8', '#1f86a8', '#0e4a7c'], hemi: '#a8e8ff' },
   forge: { top: '#1c1220', hor: '#a03c1e', sun: '#ffb47a', cl: '#b05030', cs: '#3a1c24', k: 1, day: 0.38, fog: [30, 112], water: ['#fff0a0', '#ff8a24', '#e0400e'], hemi: '#ffc0a0', lava: 1 },
 };
+const HEARTH = new THREE.Color('#ffca8e');
 for (const m of Object.values(MOODS)) { for (const f of ['top', 'hor', 'sun', 'cl', 'cs', 'hemi']) if (m[f]) m[f] = new THREE.Color(m[f]); if (m.water) m.water = m.water.map((c) => new THREE.Color(c)); }
 for (const k of KEYS) for (const f of ['top', 'hor', 'sun', 'hemiSky', 'hemiGnd', 'cl', 'cs']) k[f] = new THREE.Color(k[f]);
 
@@ -58,6 +59,7 @@ export class World3D {
     this.q = QUALITY.mid;
     this.time = 0;
     this.night = 0;            // 0 낮 … 1 밤
+    this.cozy = 0;             // 0 바깥 … 1 방 안
     this.lamps = [];           // 밤에 밝아지는 재질들
     this.lights = new Lamps(this.scene);
     this.waterMat = null;
@@ -283,6 +285,7 @@ export class World3D {
     this.hemi.groundColor.copy(a.hemiGnd).lerp(b.hemiGnd, k);
 
     if (md?.hemi && mk > 0) this.hemi.color.lerp(md.hemi, mk * 0.8);
+    if (this.cozy * this.night > 0.003) { const n = this.cozy * this.night; this.hemi.color.lerp(HEARTH, n * 0.8); this.hemi.groundColor.lerp(HEARTH, n * 0.45); this.hemi.intensity += n * 0.3; }      // 밤의 방 안: 등잔불 빛
     { const f = md?.fog, F = this.q.fogFar; this.scene.fog.near = f ? F * 0.34 + (f[0] - F * 0.34) * mk : F * 0.34; this.scene.fog.far = f ? F + (Math.min(F, f[1]) - F) * mk : F; }
     if (over > 0.004) {
       const f = this.scene.fog, F = f.far, L = (v, to, n) => v + (to - v) * n;

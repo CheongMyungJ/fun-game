@@ -4,6 +4,7 @@ import { NAME_RE } from '../../shared/protocol.js';
 import { areaAt } from '../../shared/world.js';
 import { findOnline } from './social.js';
 import { later, tooFast } from './later.js';
+import { homeName } from './home.js';
 import { isInt } from './util.js';
 
 const BACK_QUIET = 90000;   // 잠깐 끊겼다 다시 들어온 것은 알리지 않는다
@@ -15,7 +16,7 @@ const WORDS = {
 };
 
 // 지금 있는 곳의 이름
-export const placeName = (p) => (p.run?.dun ? p.run.dun.name : p.run ? '산군의 시련' : areaAt(p.x, p.z).name);
+export const placeName = (p) => (p.room ? homeName(p) : p.run?.dun ? p.run.dun.name : p.run ? '산군의 시련' : areaAt(p.x, p.z).name);
 
 const brief = (f) => ({ cid: f.id, n: f.name, c: f.classId, lv: f.lv });
 function row(world, f) {

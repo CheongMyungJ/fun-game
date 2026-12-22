@@ -13,7 +13,7 @@ const MIX = {
   buk: [0.62, 0, 0.26, 0], tom: [0.6, 0.18, 0.28, 0], kung: [0.6, -0.1, 0.16, 0], deok: [0.75, 0.2, 0.2, 9000], rim: [1.2, -0.28, 0.35, 0], shake: [1.3, 0.34, 0.1, 0], swell: [0.4, 0, 0.4, 0],
 };
 // 곡마다 크기를 맞춘다
-const TRIM = { title: 1, town: 1, field: 1.18, night: 1.15, wild: 1.04, dun: 1.12, battle: 0.95 };
+const TRIM = { title: 1, town: 1, field: 1.18, night: 1.15, wild: 1.04, dun: 1.12, battle: 0.95, geomungo: 1.25 };
 
 // 한 곡이 쓰는 믹서. 곡이 바뀌면 통째로 줄이고 버린다
 class Deck {
@@ -64,9 +64,14 @@ export class Music {
     this.on = false; this.timer = 0;
     this.fight = [0, 0, 0];    // 싸움에 얹히는 층마다 지금 크기
     this.rnd = seeded(77);
+    this.play = '';            // 악기를 타는 동안에는 장소의 곡 대신 이 곡을 연주한다
   }
 
   setMood(name) { if (PIECES[name] && name !== this.mood) { this.mood = name; this.moodAt = performance.now() / 1000; } }
+
+  // 거문고를 타는 동안. 배경 음악을 꺼 두었어도 들린다
+  solo(on) { this.play = on ? 'geomungo' : ''; if (on) this.pos.geomungo = null; this._tick(); }
+  get want() { return this.play || this.mood; }
 
   // 싸움의 뜨거움 0..1. 북이 먼저 들어오고 커지면 현과 호른이 붙는다. 싸움이 끝나면 천천히 잦아든다
   setHeat(h) {
@@ -145,7 +150,7 @@ export class Music {
   _tick() {
     const sctx = this.sfx.ctx;
     if (!sctx || sctx.state !== 'running') return;
-    const want = state.settings.bgm !== false && !document.hidden;
+    const want = (state.settings.bgm !== false || (this.play && state.settings.sfx)) && !document.hidden;
     if (want) this._bake();
     if (!this.ctx) { if (!want) return; this._attach(sctx, this.sfx.bus || sctx.destination); }
     if (this.raw.length) this._load();
@@ -154,8 +159,8 @@ export class Music {
     if (!this.on) return;
     this.old = this.old.filter((d) => { if (d.endAt > now) return true; d.drop(); return false; });
     // 곡 바꾸기: 경계에서 오락가락할 때 곡이 널뛰지 않게 조금 기다린다. 싸움은 바로
-    const cur = this.deck?.name, urgent = this.mood === 'battle' || cur === 'title' || this.mood === 'title';
-    if (cur !== this.mood && (!cur || urgent || performance.now() / 1000 - this.moodAt > 4)) this._switch(now);
+    const cur = this.deck?.name, mood = this.want, urgent = mood === 'battle' || cur === 'title' || mood === 'title' || this.play || cur === 'geomungo';
+    if (cur !== mood && (!cur || urgent || performance.now() / 1000 - this.moodAt > 4)) this._switch(now);
     if (!this.deck) return;
     // 화면이 멎었다 풀리면 밀린 만큼 통째로 늦춘다
     const first = this.queue.length ? this.queue[0].at : this.nextT;
@@ -165,12 +170,13 @@ export class Music {
 
   _switch(now) {
     if (!this.conv.buffer) return;
-    for (const i of this._needs(this.mood)) if (!this.ready.has(i)) return;       // 아직 굽는 중
-    if (this.deck) { const sec = this.mood === 'battle' ? 0.9 : 3; this.deck.fade(sec, now); this.old.push(this.deck); this.queue = []; this.nextT = now + sec * (this.mood === 'battle' ? 0.5 : 0.75); }
+    const mood = this.want, quick = mood === 'battle' || mood === 'geomungo';
+    for (const i of this._needs(mood)) if (!this.ready.has(i)) return;       // 아직 굽는 중
+    if (this.deck) { const sec = quick ? 0.9 : 3; this.deck.fade(sec, now); this.old.push(this.deck); this.queue = []; this.nextT = now + sec * (quick ? 0.5 : 0.75); }
     else this.nextT = Math.max(this.nextT, now + 0.15);
-    this.deck = new Deck(this.ctx, this.sum, this.wet, this.mood);
+    this.deck = new Deck(this.ctx, this.sum, this.wet, mood);
     for (const n of [1, 2]) if (this.fight[n]) this.deck.heat(n, this.fight[n], 0.3);
-    if (this.mood === 'battle') this.pos.battle = null;                           // 싸움은 늘 처음부터
+    if (mood === 'battle') this.pos.battle = null;                           // 싸움은 늘 처음부터
   }
   _needs(name) { return (this._need ||= {})[name] ||= needs(name); }
 

@@ -1,17 +1,13 @@
 // 건물 충돌체. 서버의 이동 검증과 클라이언트의 길찾기가 함께 쓴다.
 import { STRUCTURE_LIST, STRUCTURES } from './world.js';
+import { PLOT } from './plot.js';
 
 const CELL = 16;
 const grid = new Map();
 const key = (cx, cz) => cx * 4096 + cz;
 
 export const SOLIDS = [];
-for (const s of STRUCTURE_LIST) {
-  const def = STRUCTURES[s.kind];
-  if (!def.solid) continue;
-  const o = def.round
-    ? { x: s.x, z: s.z, r: def.w / 2, reach: def.w / 2 }
-    : { x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), reach: Math.hypot(def.w, def.d) / 2 };
+function add(o) {
   SOLIDS.push(o);
   const x0 = Math.floor((o.x - o.reach) / CELL), x1 = Math.floor((o.x + o.reach) / CELL);
   const z0 = Math.floor((o.z - o.reach) / CELL), z1 = Math.floor((o.z + o.reach) / CELL);
@@ -21,6 +17,15 @@ for (const s of STRUCTURE_LIST) {
     grid.get(k).push(o);
   }
 }
+for (const s of STRUCTURE_LIST) {
+  const def = STRUCTURES[s.kind];
+  if (!def.solid) continue;
+  add(def.round
+    ? { x: s.x, z: s.z, r: def.w / 2, reach: def.w / 2 }
+    : { x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), reach: Math.hypot(def.w, def.d) / 2 });
+}
+// 집터는 담 안쪽이 통째로 막혀 있다(대문으로 들어가면 따로 떨어진 공간이다)
+add({ x: PLOT.x, z: PLOT.z, hw: PLOT.hw, hd: PLOT.hd, cos: Math.cos(PLOT.rot), sin: Math.sin(PLOT.rot), reach: PLOT.r, plot: true });
 
 // (x,z)가 건물 안쪽인가. pad 가 양수면 그만큼 넓게, 음수면 안쪽으로 줄여서 본다
 export function insideSolid(x, z, pad = 0) {

@@ -49,10 +49,16 @@ export const DEEDS = [
   D('craft', '살림', 'craft', 100, '손끝의 재주', '요리나 제작 100번', 1500, [['stone_a', 3]], { name: '손재주꾼', mods: { gold: 0.06 } }),
   D('dress1', '살림', 'dress', 5, '옷이 날개', '꾸미기 장비 5가지 모으기', 500, [['c_body_saekdong', 1]]),
   D('dress2', '살림', 'dress', 20, '소문난 멋쟁이', '꾸미기 장비 20가지 모으기', 3000, [['c_head_crown', 1]], { name: '소문난 멋쟁이', mods: { gold: 0.05 } }),
+  D('home1', '살림', 'furn', 10, '사람 사는 집', '가구를 10가지 놓기', 1200, [['jade', 2]]),
+  D('home2', '살림', 'furn', 30, '집 꾸미기의 달인', '가구를 30가지 놓기', 9000, [['essence', 80]], { name: '손끝 야무진', mods: { xp: 0.02 } }),
+  D('home3', '살림', 'homeLv', 3, '으리으리한 집', '큰 기와집 짓기', 6000, [['essence', 60]], { name: '기와집 주인', mods: { gold: 0.05 } }),
+  D('farm1', '살림', 'reap', 30, '흙 묻은 손', '텃밭에서 30번 거두기', 1200, [['carrot', 20]]),
+  D('farm2', '살림', 'reap', 300, '풍년', '텃밭에서 300번 거두기', 7000, [['food_bibim', 5]], { name: '농사꾼', mods: { regen: 3 } }),
+  D('job1', '살림', 'job', 20, '믿고 맡기는 사이', '동료가 맡긴 일을 20번 마치기', 3000, [['essence', 40]], { name: '살림꾼', mods: { luck: 0.04 } }),
   D('trade', '살림', 'tradeSell', 150, '큰손', '다른 마을에 무역품 150개 팔기', 5000, [['food_feast', 2]], { name: '큰손', mods: { gold: 0.1 } }),
 ];
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['trial', 'horseLv', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
+export const PEAK_KEYS = new Set(['trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

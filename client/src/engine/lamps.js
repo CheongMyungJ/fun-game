@@ -12,12 +12,17 @@ export class Lamps {
   constructor(scene) {
     this.scene = scene;
     this.list = [];           // { x, y, z, s: 크기 }
+    this.groups = new Map();  // 이름 → { list, points }: 바뀔 수 있는 등불(집 안의 등)
     this.slots = Array.from({ length: LAMP_MAX }, () => ({ lamp: null, k: 0 }));
     this.acc = 1;
+    this.boost = 1;           // 방 안에서는 낮춘다(좁은 곳에 등이 여럿이라 겹치면 하얗게 탄다)
   }
 
   // 불빛 메시의 꼭짓점을 가까운 것끼리 묶어 등불 하나하나의 자리를 찾는다. mesh.matrixWorld 가 맞춰져 있어야 한다
   add(mesh, isWindow) {
+    for (const l of this.find(mesh, isWindow)) if (!this.list.some((q) => Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < 0.7)) this.list.push(l);
+  }
+  find(mesh, isWindow) {
     const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
     const n = idx ? idx.count : pos.count, C = isWindow ? 3 : 0.9, groups = new Map();
     for (let i = 0; i < n; i += 3) {
@@ -33,22 +38,20 @@ export class Lamps {
       if (found.some((o) => Math.hypot(o.x - x, o.y - y, o.z - z) < C * 1.15)) continue;
       found.push({ x, y, z });
     }
-    for (const o of found) {
-      _v.set(o.x, o.y, o.z).applyMatrix4(mesh.matrixWorld);
-      // 창호지는 여러 장이 모여 있으니 빛무리만 아주 약하게
-      if (this.list.some((q) => Math.hypot(q.x - _v.x, q.y - _v.y, q.z - _v.z) < 0.7)) continue;
-      this.list.push({ x: _v.x, y: _v.y, z: _v.z, s: isWindow ? 0.45 : 1 });
-    }
+    // 창호지는 여러 장이 모여 있으니 빛무리만 아주 약하게
+    return found.map((o) => { _v.set(o.x, o.y, o.z).applyMatrix4(mesh.matrixWorld); return { x: _v.x, y: _v.y, z: _v.z, s: isWindow ? 0.45 : 1 }; });
+  }
+  // 한 무리의 등불을 통째로 바꾼다. list: [{ x, y, z, s, bare: 빛무리 없이 비추기만 }]
+  setGroup(name, list) {
+    const old = this.groups.get(name);
+    if (old) { old.points?.geometry.dispose(); old.points?.removeFromParent(); }
+    this.groups.set(name, { list, points: this._points(list.filter((l) => !l.bare)) });
+    this.acc = 1;
   }
 
   // 모두 모은 뒤 한 번: 빛무리(점 스프라이트)
   build() {
-    const n = this.list.length;
-    if (!n) return;
-    const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n * 2);
-    this.list.forEach((l, i) => { p[i * 3] = l.x; p[i * 3 + 1] = l.y; p[i * 3 + 2] = l.z; s[i * 2] = l.s; s[i * 2 + 1] = (i * 0.618) % 1; });
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    g.setAttribute('aS', new THREE.BufferAttribute(s, 2));
+    if (!this.list.length) return;
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { uK: { value: 0 }, uTime: { value: 0 }, uScale: { value: 400 }, uFar: { value: 150 }, uCol: { value: new THREE.Vector3(1.0, 0.66, 0.3) } },
@@ -71,10 +74,19 @@ export class Lamps {
           gl_FragColor = vec4(uCol, a * vK * uK);
         }`,
     });
-    this.points = new THREE.Points(g, this.mat);
-    this.points.frustumCulled = false;
-    this.points.renderOrder = 3;
-    this.scene.add(this.points);
+    this.points = this._points(this.list);
+  }
+  _points(list) {
+    if (!list.length || !this.mat) return null;
+    const n = list.length, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n * 2);
+    list.forEach((l, i) => { p[i * 3] = l.x; p[i * 3 + 1] = l.y; p[i * 3 + 2] = l.z; s[i * 2] = l.s; s[i * 2 + 1] = (i * 0.618) % 1; });
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('aS', new THREE.BufferAttribute(s, 2));
+    const points = new THREE.Points(g, this.mat);
+    points.frustumCulled = false;
+    points.renderOrder = 3;
+    this.scene.add(points);
+    return points;
   }
 
   // night 0..1, (x, z): 보는 곳
@@ -82,17 +94,18 @@ export class Lamps {
     const n = COUNT[quality] ?? COUNT.mid, on = Math.max(0, Math.min(1, (night - 0.12) * 1.6));
     if (this.mat) {
       this.points.visible = on > 0.01;
+      for (const g of this.groups.values()) if (g.points) g.points.visible = on > 0.01;
       const u = this.mat.uniforms;
       u.uK.value = on; u.uTime.value += dt; u.uFar.value = viewDist;
       u.uScale.value = viewH / (2 * Math.tan((camera.fov * Math.PI) / 360));
     }
-    env.uLampK.value = n && this.list.length ? on * 1.25 : 0;
+    env.uLampK.value = n && this.list.length ? on * 1.25 * this.boost : 0;
     if (!env.uLampK.value) { this.acc = 1; for (const s of this.slots) { s.lamp = null; s.k = 0; } return; }
     this.acc += dt;
     if (this.acc > 0.3) {
       this.acc = 0;
       const near = [];
-      for (const l of this.list) {
+      for (const list of [this.list, ...[...this.groups.values()].map((g) => g.list)]) for (const l of list) {
         if (l.s < 0.6) continue;
         const d = Math.hypot(l.x - x, l.z - z);
         if (d < REACH) near.push([d, l]);
@@ -114,7 +127,7 @@ export class Lamps {
       _v.set(s.lamp.x, s.lamp.y, s.lamp.z).applyMatrix4(camera.matrixWorldInverse);
       v.set(_v.x, _v.y, _v.z, 1 / (RADIUS * RADIUS));
       const d = Math.hypot(s.lamp.x - x, s.lamp.z - z);
-      env.uLampI.value[i] = s.k * (1 - Math.max(0, d - REACH * 0.7) / (REACH * 0.3)) * (0.94 + 0.06 * Math.sin(this.mat.uniforms.uTime.value * (5 + (i % 3)) + i * 2.1));
+      env.uLampI.value[i] = s.k * (s.lamp.i ?? 1) * (1 - Math.max(0, d - REACH * 0.7) / (REACH * 0.3)) * (0.94 + 0.06 * Math.sin(this.mat.uniforms.uTime.value * (5 + (i % 3)) + i * 2.1));
     });
   }
 }

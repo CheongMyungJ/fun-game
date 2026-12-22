@@ -26,7 +26,7 @@ import { uiIcon } from './ui/icons.js';
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _camR = new THREE.Vector3();
 const _dir2 = [0, 0], _out = [0, 0];
-const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse') };
+const ROLE_ICON = { home: uiIcon('home'), shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse') };
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
 
 // 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번

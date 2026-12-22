@@ -41,6 +41,13 @@
 //  tamePull  { dt }                            고삐 당기기. dt: 표시가 움직이기 시작하고 지난 ms    tameQuit {} 놓아주기
 //  mateGo    { id, slot: 0|1|-1 }              동료 고르기(mates.js). 0 길동무 | 1 던전 동무 | -1 쉬게 하기
 //  mateGift  { id, item }                      동료와 음식 나누기(하루 세 번)
+//  home      우리 집(home.js, plot.js). 자리는 집터 안의 좌표, r 은 0~7(45도씩)
+//            { a:'go', id? } 들어가기(id: 친구나 같은 문파 사람의 캐릭터)   { a:'out' } 나가기   { a:'up' } 고쳐 짓기   { a:'open', v } 놀러 올 수 있는 사람
+//            { a:'make', k, n } 가구 짓기   { a:'put', k, x, z, r, i? } 놓기(i 가 있으면 옮기기)   { a:'take', i:번호|'all', k } 보관함에 넣기
+//            { a:'sow', i, k } 씨 뿌리기   { a:'water'|'reap', i:번호|'all' } 물 주기 / 거두기
+//            { a:'job', m, k, h } 동료에게 일 맡기기   { a:'jobEnd', m } 돌아온 동료에게서 받기(아직이면 불러들이기)
+//            { a:'help' } 남의 텃밭 돌봐 주기   { a:'note', w } 방명록 쓰기   { a:'book' } 내 방명록
+//            집의 살림(부뚜막·베틀·모루)에서 만들 때는 craft 의 npc 를 'home' 으로 보낸다
 //  face      { npc, face }                     생김새 바꾸기(침선장 앞에서). face: 생김새 부호(face.js)
 //  unequip   { eslot }                         장비 해제 ('weapon'|'head'|'body'|'feet'|'acc')
 //  drop      { slot, n? }                      아이템 버리기(삭제)
@@ -135,6 +142,10 @@
 //  horses    { hs }                            내 말들(CharState.hs 와 같은 모양)
 //  mates     { ms }                            내 동료들(CharState.ms 와 같은 모양)
 //  mateNew   { m }   mateUp { m, r }           동료가 생겼다 / 정이 r 단계가 되었다    mateGift { m, v, like, txt } 음식을 나눠 먹었다
+//  home      Home: 살림 전체(home.js newHome). welcome 에도 char.home 으로 실린다
+//            { s:'in'|'set', id, n: 주인, lv, h: Home, ms:[[동료, 정의 단계]], hs:[[말 겉모습, 이름]], ev? } 들어온 집 / 바뀐 집(ev: 무슨 일로)
+//            { s:'who', who:[이름] } 안에 있는 사람   { s:'out' } 나왔다   { s:'my', h: Home } 밖에 있을 때 바뀐 내 집   { s:'new' } 집이 생겼다
+//            { s:'made', k, n } 가구를 지었다   { s:'job', m, k, h, items, gold, early, gift } 동료가 가져온 것   { s:'book', list:[{ n, w, help, at }] } 방명록
 //  mateSay   { id, m, txt }                    동료 m(엔티티 id)이 하는 말    mateHeal { id, to } 여울의 약손
 //  ride      { id, h, why?, no?, up? }         누가 말을 탔다. h: '털빛.마구'(''이면 내렸다). why: 'fall' 떨어짐 | 'act' 손을 쓰느라. no: 탈 수 없다(본인에게만), up: 탄 채로 모습만 바뀜
 //  dash      { id, until, at? }                질주가 끝나는 때. at: 다시 쓸 수 있는 때(본인에게만)      hup { id } 말이 자랐다
@@ -223,6 +234,7 @@
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
 //               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] }, face: 생김새 부호(face.js),
 //               hs: { list: [{ id, c: 털빛, n: 이름, lv, xp, full: 배부름 }], on: 부를 말의 id } (shared/horses.js),
+//               home: 우리 집(shared/home.js newHome),
 //               ms: { own: { [동료]: { xp: 정, day, n: 그날 음식을 나눈 횟수 } }, on: [길동무, 던전 동무] } (shared/mates.js),
 //               dun: { day, got: { [던전]: 1 }, n: { [던전|던전+]: 깬 횟수 }, best: { [던전|던전+]: 초 } },
 //               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },

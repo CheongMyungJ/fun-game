@@ -151,6 +151,23 @@ export const MIGRATIONS = [
       );
       CREATE INDEX idx_trades_created ON trades(created);`,
   },
+  {
+    // 집에 놀러 온 사람. word: 방명록에 남긴 글의 번호(-1 없음), help: 0 없음 / 1 텃밭을 돌봤지만 주인이 아직 모름 / 2 반영됨
+    id: 4, name: 'home',
+    sql: `
+      CREATE TABLE home_visits (
+        owner_id {BIG} NOT NULL,
+        guest_id {BIG} NOT NULL,
+        day TEXT NOT NULL,
+        name TEXT NOT NULL,
+        word INTEGER NOT NULL DEFAULT -1,
+        help INTEGER NOT NULL DEFAULT 0,
+        created {BIG} NOT NULL,
+        PRIMARY KEY (owner_id, guest_id, day)
+      );
+      CREATE INDEX idx_home_visits_guest ON home_visits(guest_id);
+      CREATE INDEX idx_home_visits_created ON home_visits(created);`,
+  },
 ];
 
 export async function migrate(driver, onApply = () => {}) {

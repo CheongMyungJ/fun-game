@@ -24,6 +24,7 @@ export class FollowCamera {
     this.curDist = 8.6;         // 이번 프레임의 실제 카메라 거리
     this.initialized = false;
     this.lift = 0; this.far = 0; this.wide = 0;      // 말을 탔을 때 더 높고 멀리, 넓게 본다
+    this.free = null;           // 캐릭터를 떠나 자유롭게 본다 { x, y, z, yaw, pitch, dist } (집 꾸미기)
     this.look = null;           // 잠깐 정해 둔 곳을 본다 { yaw, pitch, x, z, dist } (들말을 길들일 때)
   }
 
@@ -40,7 +41,20 @@ export class FollowCamera {
   // 시야각이 순간 좁아졌다(음수)/넓어졌다(양수) 돌아온다
   punch(deg) { this.fovKick = Math.max(-7, Math.min(8, this.fovKick + deg * (0.4 + 0.6 * this.k))); }
 
+  // 위에서 내려다보기. 보던 자리에서 부드럽게 옮겨 간다
+  _free(dt) {
+    const F = this.free, e = 1 - Math.exp(-dt * 9), a = F.yaw - this.yaw;
+    this.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * e; this.pitch += (F.pitch - this.pitch) * e; this.dist += (F.dist - this.dist) * e;
+    this.tx += (F.x - this.tx) * e; this.ty += (F.y - this.ty) * e; this.tz += (F.z - this.tz) * e;
+    const cp = Math.cos(this.pitch);
+    this.camera.position.set(this.tx - Math.sin(this.yaw) * cp * this.dist, this.ty + Math.sin(this.pitch) * this.dist, this.tz - Math.cos(this.yaw) * cp * this.dist);
+    this.camera.lookAt(this.tx, this.ty, this.tz);
+    this.curDist = 2; this.clip = 99;
+    if (this.camera.fov !== this.fovBase) { this.camera.fov = this.fovBase; this.camera.updateProjectionMatrix(); }
+  }
+
   update(dt, px, py, pz) {
+    if (this.free) return this._free(dt);
     if (!this.initialized) { this.tx = px; this.ty = py; this.tz = pz; this.initialized = true; }
     const k = Math.min(1, dt * 14);
     this.tx += (px - this.tx) * k; this.tz += (pz - this.tz) * k;

@@ -1,6 +1,7 @@
 // 월드 지도 이미지. 공용 지형 함수로 한 번만 그려 두고 지도 패널과 미니맵이 함께 쓴다.
 import { dungeonAt } from '@shared/dungeons.js';
 import { WORLD, terrainHeight, biomeAt, ROADS, TOWNS, DECKS } from '@shared/world.js';
+import { PLOT, HOUSE } from '@shared/plot.js';
 
 const SIZE = 512;      // 결과 캔버스 크기(px)
 const GRID = 256;      // 지형 표본 해상도
@@ -95,6 +96,15 @@ export function getMapCanvas() {
     ctx.beginPath(); ctx.arc(px, py, rr * 0.8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(232, 214, 170, 0.75)'; ctx.fill();
     ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.stroke();
+  }
+  // 우리 집터
+  {
+    const [px, py] = worldToMap(PLOT.x, PLOT.z, SIZE), k = SIZE / WORLD.size;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(-PLOT.rot);
+    ctx.fillStyle = 'rgba(232, 214, 170, 0.85)'; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.lineWidth = 1;
+    ctx.fillRect(-PLOT.hw * k, -PLOT.hd * k, PLOT.hw * 2 * k, PLOT.hd * 2 * k); ctx.strokeRect(-PLOT.hw * k, -PLOT.hd * k, PLOT.hw * 2 * k, PLOT.hd * 2 * k);
+    ctx.fillStyle = 'rgba(122, 74, 40, 0.9)'; ctx.fillRect(-HOUSE.x * k, HOUSE.z0 * k, HOUSE.x * 2 * k, (HOUSE.z1 - HOUSE.z0) * k);
+    ctx.restore();
   }
   cached = cv;
   return cv;

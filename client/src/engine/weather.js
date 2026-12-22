@@ -143,7 +143,7 @@ export class Weather {
     const u = this.u;
     u.uTime.value = this.time;
     this._steps(list, me);
-    this.rain.visible = this.rings.visible = W.rain > 0.02; this.snow.visible = W.snow > 0.02;
+    this.rain.visible = this.rings.visible = W.rain > 0.02 && !this.roof; this.snow.visible = W.snow > 0.02 && !this.roof;       // roof: 지붕 아래
     if (this.rain.visible || this.snow.visible) {
       u.uCam.value.copy(camera.position);
       camera.getWorldDirection(u.uAhead.value);

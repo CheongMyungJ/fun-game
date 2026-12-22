@@ -1,19 +1,37 @@
-// 얼굴 사진: 상태창, 캐릭터 창, 주민과의 대화 창에 넣는 가슴 위 모습.
+// 얼굴 사진: 상태창, 캐릭터 창, 주민과의 대화 창에 넣는 가슴 위 모습. 집에 놓는 가구의 사진도 여기서 찍는다.
 // 같은 모습은 한 번만 그려 기억해 두고, 다 그려지면 캔버스에 나타난다.
+import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
+import { createFurniture } from '../models/furniture.js';
 import { parseLook } from '@shared/looks.js';
 import { strHash } from '../models/util.js';
 import { Studio, makeRenderer } from './studio.js';
 import { h } from './dom.js';
 
-const SIZE = 208, KEEP = 40, IDLE_MS = 15000;
+const SIZE = 208, FURN = 144, KEEP = 90, IDLE_MS = 15000;
 const done = new Map();       // 모습 → 다 그린 캔버스
 const waiting = new Map();    // 모습 → { spec, els }
 let renderer = null, studio = null, timer = 0, rest = 0, failed = false;
 
+// 가구: 비스듬히 위에서 내려다본 모습
+function drawFurn(kind) {
+  renderer.setPixelRatio(1); renderer.setSize(FURN, FURN, false);
+  const o = createFurniture(kind), box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const hold = new THREE.Group(); o.position.set(-c.x, 0, -c.z); hold.add(o); hold.rotation.y = -0.5;
+  o.traverse((m) => { if (m.userData.lamp) m.material.emissiveIntensity = 1.2; });
+  studio.scene.add(hold);
+  const flat = Math.hypot(s.x, s.z), span = Math.max(s.y * 0.94 + flat * 0.42, flat * 1.02) * 1.08;
+  studio.aim(c.y, span, 1, span * 1.35);
+  studio.render(renderer);
+  studio.scene.remove(hold);
+  return snap(FURN);
+}
+const snap = (n) => { const out = document.createElement('canvas'); out.width = out.height = n; out.getContext('2d').drawImage(renderer.domElement, 0, 0); return out; };
+
 function draw(spec) {
   renderer ||= makeRenderer();
   studio ||= new Studio(20);
+  if (spec.furn) return drawFurn(spec.furn);
   renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false);
   const m = createCharacter(spec);
   for (const w of m.weaponMeshes) w.visible = false;
@@ -25,19 +43,20 @@ function draw(spec) {
   const c = m.headCenter();
   studio.aim(c.y - 0.045, 0.52, 1, 0.02, c.x);
   studio.render(renderer);
-  const out = document.createElement('canvas');
-  out.width = out.height = SIZE;
-  out.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  const out = snap(SIZE);
   studio.scene.remove(m.group);
   m.dispose();
   return out;
 }
 
-const paint = (el, pic) => { el.width = el.height = SIZE; el.getContext('2d').drawImage(pic, 0, 0); el.classList.add('on'); };
+const paint = (el, pic) => { el.width = el.height = pic.width; el.getContext('2d').drawImage(pic, 0, 0); el.classList.add('on'); };
 
 function work() {
   timer = 0;
-  const next = waiting.entries().next().value;
+  // 지금 화면에 있는 것부터 그린다
+  let next = null;
+  for (const w of waiting) if (w[1].els.some((e) => e.isConnected)) { next = w; break; }
+  next ||= waiting.entries().next().value;
   if (!next) return;
   const [key, { spec, els }] = next;
   waiting.delete(key);
@@ -70,3 +89,4 @@ export function playerPic(classId, look, name) {
   return picture([classId, L.head, L.face, L.body, L.back, L.fc, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
 }
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });
+export const furnPic = (kind) => picture('furn|' + kind, { furn: kind });

@@ -4,6 +4,7 @@
 import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry32, clamp } from './noise.js';
 import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
+import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
 
 export const WORLD = { size: 1152, half: 576, seaLevel: 0, seed: 20261, bound: 560 };
 const S = WORLD.seed;
@@ -46,6 +47,7 @@ export const ROADS = [
   [[45, 205], [95, 188], [126, 181], [175, 160], [250, 125], [335, 98]],
   [[-45, 205], [-110, 185], [-165, 120], [-200, 50], [-245, -50], [-285, -125]],
   [[-110, 185], [-160, 240]],
+  [[45, 205], [47, 188], [39.5, 172]],      // 집터로 가는 샛길
   [[-290, -210], [-240, -255], [-195, -285]],
   [[350, 60], [300, -20], [225, -60], [200, -80]],
   [[225, -60], [240, -150], [255, -215]],
@@ -115,6 +117,8 @@ export function terrainHeight(x, z) {
     const df = Math.hypot(x - f.x, z - f.z);
     if (df < f.r + 10) h = lerp(h, f.h, smoothstep(f.r + 9, f.r - 1, df));
   }
+  const dp = plotDist(x, z);        // 집터
+  if (dp < 11) h = lerp(h, PLOT.h, smoothstep(10.5, 1, dp));
   return dungeonHeight(x, z, h);
 }
 export const SUMMIT_H = 58.5;
@@ -129,7 +133,7 @@ export function deckHeight(x, z) {
     const side = dx * sz - dz * sx;
     if (Math.abs(along) <= d.len / 2 && Math.abs(side) <= d.wid / 2) return d.y;
   }
-  return -Infinity;
+  return plotFloor(x, z);          // 집터의 집 바닥
 }
 
 // 캐릭터가 서는 높이
@@ -182,7 +186,9 @@ export const ZONES = [
 ];
 
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
+const HOME_AREA = { kind: 'town', id: 'home', name: PLOT.name, safe: true };
 export function areaAt(x, z) {
+  if (inPlot(x, z)) return HOME_AREA;
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
   const dn = dungeonAt(x, z);
   if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
@@ -199,7 +205,9 @@ export function areaAt(x, z) {
 
 export const onAltar = (x, z, pad = 14) => Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + pad;
 
+const HOME_TOWN = { id: 'home', name: PLOT.name, x: PLOT.x, z: PLOT.z, r: PLOT.r };
 export function inTown(x, z) {
+  if (inPlot(x, z, 3)) return HOME_TOWN;
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return t;
   return null;
 }
@@ -223,7 +231,7 @@ export function biomeAt(x, z) {
 // m: 몬스터 id, (x,z,r): 스폰 원, n: 마릿수, respawn: 초
 export const SPAWNS = [
   { m: 'imp', x: -65, z: 135, r: 48, n: 14, respawn: 12 },
-  { m: 'imp', x: 28, z: 128, r: 34, n: 10, respawn: 12 },
+  { m: 'imp', x: 8, z: 122, r: 32, n: 10, respawn: 12 },
   { m: 'boar', x: -170, z: 250, r: 60, n: 15, respawn: 15 },
   { m: 'wolf', x: -210, z: 40, r: 72, n: 17, respawn: 16 },
   { m: 'dokkaebi', x: 200, z: -80, r: 62, n: 16, respawn: 18 },
@@ -418,6 +426,7 @@ export const NPCS = [
   npc('tailor_sanchae', '도담', '침선장', 'sanchae', -13.3, -8.8, P * 0.32, ['shop', 'sew'], 'tailor', 'sew3'),
   npc('trader_sanchae', '흑돌', '숯장수', 'sanchae', -7, 16, P * 0.9, ['trade'], 'trader'),
 ];
+{ const [x, z] = toWorld(4.6, 18.9); NPCS.push(npc('carpenter_beomgol', '대들보 영감', '목수', null, x, z, PLOT.rot + 0.35, ['quest', 'home'], 'carpenter')); }
 export const NPC_BY_ID = Object.fromEntries(NPCS.map((n) => [n.id, n]));
 
 // 결정적 난수(월드 장식용)

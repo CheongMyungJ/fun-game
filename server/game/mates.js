@@ -78,6 +78,7 @@ export function joinMate(world, p, id) {
 export function handleMateGo(world, p, msg) {
   const { id } = msg, on = p.mates.on;
   if (typeof id !== 'string' || !Object.hasOwn(p.mates.own, id) || ![0, 1, -1].includes(msg.slot)) return;
+  if (p.home.jobs[id] && msg.slot >= 0) return world.sys(p, `${josa(MATES[id].name, '은')} 일하러 나가 있습니다.`, 'warn');
   const was = on.indexOf(id);
   if (was >= 0) on.splice(was, 1);
   if (msg.slot === 0) on.unshift(id);
@@ -86,6 +87,17 @@ export function handleMateGo(world, p, msg) {
   send(world, p);
   syncBand(world, p);
 }
+
+// 일하러 나갈 동료를 길동무에서 뺀다
+export function leaveTeam(world, p, id) {
+  const was = p.mates.on.indexOf(id);
+  if (was < 0) return;
+  p.mates.on.splice(was, 1);
+  send(world, p);
+  syncBand(world, p);
+}
+// 집안일을 도와도 정이 든다
+export function bondHome(world, p, id, v) { bond(world, p, id, v); send(world, p); }
 
 export function handleMateGift(world, p, msg) {
   const { id, item } = msg, m = typeof id === 'string' && Object.hasOwn(p.mates.own, id) ? p.mates.own[id] : null;
@@ -134,6 +146,7 @@ export function mateKill(world, p, m) {
 // 지금 곁에 있어야 할 동료들
 function wanted(p) {
   if (p.gone || !p.mates.on.length) return [];
+  if (p.room) return [];                         // 집에서는 저마다 쉰다(home.js)
   if (!p.run) return p.mates.on.slice(0, 1);
   if (!p.run.dun) return [];                     // 산군의 시련은 순위를 겨루는 곳이라 들어오지 못한다
   const here = p.run.mem.filter((x) => x.p), i = here.findIndex((x) => x.p === p);

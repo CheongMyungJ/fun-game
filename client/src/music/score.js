@@ -256,6 +256,21 @@ export const PIECES = {
       [['I', 'dark low heart bell'], ['A', 'dark low cnt bell heart'], ['A', 'pad low deep drum pulse piano'], ['I', 'dark low heart']],
     ],
   },
+  // 우리 집의 거문고: 주제 가락을 낮은 줄로 느리게 뜯고, 빈 줄을 울려 받친다
+  geomungo: {
+    bpm: 63, beats: 4, rub: 0.06,
+    secs: {
+      I: { ch: 'Dm9 Bbmaj9', mel: line('D4 1.5 A4 .5 D5 2 | r 1 C5 .5 A4 .5 F4 2') },
+      A: { ch: CH.A, mel: line(TH4.A) },
+      A2: { ch: CH.A2, mel: line(TH4.A2) },
+      B: { ch: CH.B, mel: line(TH4.B) },
+    },
+    parts: {
+      mel: lead('gaya', 0.92, { up: -12 }), low: arp('gaya', [0, null, null, null, 1, null, null, null], 0.5, 0.62, { hold: 7 }), roll: arp('gaya', [0, null, 1, null, 2, null, 1, null], 0.5, 0.5, { hold: 5 }),
+      tap: beat({ rim: [[0, 0.05], [2.5, 0.07]] }, 0.9),
+    },
+    forms: [[['I', 'mel low'], ['A', 'mel low'], ['A2', 'mel low tap'], ['B', 'mel roll tap'], ['A2', 'mel low']]],
+  },
   // 우두머리: 주제 가락을 호른과 현이 크게 외치고, 북이 몰아친다
   battle: {
     bpm: 140, beats: 4,

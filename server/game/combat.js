@@ -19,6 +19,7 @@ import { dunWalk } from '../../shared/dungeons.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut } from './arts.js';
 import { hurtPawn } from './pawns.js';
 import { mateHit } from './mates.js';
+import { roomOk } from './home.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
@@ -46,7 +47,7 @@ function crossesSolid(x0, z0, x1, z1, dist) {
 export function applyMove(world, p, x, z, r, mv) {
   const dist = Math.hypot(x - p.x, z - p.z);
   if (dist > 0.001) {
-    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && !dunWalk(p.run.dun, p.run.open, x, z, -0.7)) || crossesSolid(p.x, p.z, x, z, dist)) {
+    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && !dunWalk(p.run.dun, p.run.open, x, z, -0.7)) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
       world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z) });
       world.metrics.moveRejects++;
       if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, x: r2(p.x), z: r2(p.z) });

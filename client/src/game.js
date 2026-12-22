@@ -5,6 +5,7 @@ import { buildScatter } from './engine/scatter.js';
 import { Grass } from './engine/grass.js';
 import { Ambient } from './engine/ambient.js';
 import { TownLife } from './townlife.js';
+import { Home } from './home.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
 import { Input } from './input.js';
@@ -54,6 +55,7 @@ export class Game {
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
     this.riding = new Riding(this);
+    this.home = new Home(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -122,6 +124,7 @@ export class Game {
     this.weather = new Weather(this.world, this.world.quality);
     this.weather.onThunder = (sec) => this.sfx.thunder(sec);
     this.townlife = new TownLife(this);
+    this.home.init();
     onProgress(0.95);
     await new Promise((r) => setTimeout(r, 0));
     this.ents.spawnNpcs();
@@ -186,7 +189,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
+        this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
         this.player.reset();
         this.player.ent = null;
         state.me = null;
@@ -198,7 +201,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
+    this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -544,7 +547,7 @@ export class Game {
     this.grass.update(cx + (t.x - cx) * 0.4, t.h, cz + (t.z - cz) * 0.4);
     this.ambient.update(dt, cam, this.world.night, this.canvas.height);
     this.world.lights.update(dt, cam, this.world.night, t.x, t.z, this.world.quality, this.canvas.height, this.world.viewDist);
-    this.townlife.update(dt, cam);
+    this.townlife.update(dt, cam); this.home.idle(dt, cam);
     this._cull(cam.position.x, cam.position.z);
   }
 
@@ -553,7 +556,7 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel;
+    this.input.enabled = !panel && !this.home.decor.on;
 
     this.nav.update(dt);
     this.player.update(dt);
@@ -565,13 +568,14 @@ export class Game {
     this.scatter.setFade(this.cam.curDist);
     this.world.camera.updateMatrixWorld();
     const L = this.cam.look;
-    if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
+    if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     this.ents.update(dt, this.world.camera);
     this.riding.update(dt);
     this.fx.update(dt);
     this.arts.update(dt);
     this.dun.update(dt);
     dt = real;
+    this.home.update(dt);
 
     // 날씨와 낮밤
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
@@ -611,7 +615,8 @@ export class Game {
     const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
     this._wxAt = { x: me.x, z: me.z };
     this.weather.set(w, state.sky ? Math.max(0, at + state.timeOffset - state.sky.at) / 1000 : 0, snap);
-    this.sfx.air(this.world.wx.rain, this.world.wx.snow * 0.9 + this.world.wx.fog * 0.35 + this.world.wx.rain * 0.4);
+    const out = this.home.indoor ? 0.4 : 1;            // 방 안에서는 빗소리가 멀다
+    this.sfx.air(this.world.wx.rain * out, (this.world.wx.snow * 0.9 + this.world.wx.fog * 0.35 + this.world.wx.rain * 0.4) * out);
     if (state.weather.k !== w.k) {
       // 바뀐 날씨와 하는 일을 한 줄로 알린다(경계를 오갈 때 되풀이하지 않게)
       const said = this._said ||= {};

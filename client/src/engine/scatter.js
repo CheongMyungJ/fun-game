@@ -7,6 +7,7 @@ import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS } from './terrain.js';
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
 import { outlineGeometry } from '../models/util.js';
+import { PLOT, inPlot } from '@shared/plot.js';
 import { fadeU, lodU, propOutline, FADE_PARS, fadeGLSL } from '../models/propkit.js';
 
 const HALF = WORLD.half;
@@ -177,6 +178,7 @@ function nearDeck(x, z) {
 }
 function nearStructure(x, z) {
   for (const s of STRUCTURE_LIST) if (!s.town && Math.hypot(x - s.x, z - s.z) < 7) return true;
+  if (inPlot(x, z, 5)) return true;          // 집터 둘레는 비워 둔다
   return false;
 }
 
@@ -344,6 +346,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   // 구조물
   const structures = [];
   // 반환: 그 구조물의 외곽선 메시들(품질이 낮거나 멀면 끈다)
+  addCollider({ x: PLOT.x, z: PLOT.z, hw: PLOT.hw + 0.3, hd: PLOT.hd + 0.3, cos: Math.cos(PLOT.rot), sin: Math.sin(PLOT.rot), camH: 0 }, PLOT.r + 1.5);        // 집터의 담(집 안에서는 home.js 가 막는다)
   const dress = (obj) => {
     const lines = [];
     obj.traverse((o) => {

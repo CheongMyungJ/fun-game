@@ -11,6 +11,8 @@
 //   { type:'trial', floor, n:1 }                       산군의 시련 floor 층 넘기
 //   { type:'dungeon', id?, hard?, n }                  던전 끝까지 깨기
 //   { type:'errand', n }                               되풀이 부탁(rep) 들어주기
+//   { type:'place'|'sow'|'reap'|'job'|'visit', n }    집에 가구 놓기, 텃밭에 심기·거두기, 동료에게 일 맡기기, 놀러 가기
+//   { type:'homelv', lv, n:1 }                          집을 lv 급으로 고쳐 짓기
 //   { type:'tame', n }  들말 길들이기    { type:'feed', n }  말에게 먹이 주기    { type:'ride', n }  말을 타고 달린 거리(m)
 // 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
 //   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
@@ -31,6 +33,7 @@ import { NPC_BY_ID } from './world.js';
 import { xpToNext } from './formulas.js';
 import { MAX_LEVEL } from './constants.js';
 import { DUNGEONS } from './dungeons.js';
+import { HOMES } from './home.js';
 
 const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
   ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
@@ -197,6 +200,23 @@ export const QUESTS = [
     { xp: 3600, gold: 520, items: [['pot_hp2', 3], ['food_jeon', 1]], mate: 'geumeum' },
     { offer: '밤마다 곳간에서 쌀이 사라지는데, 이튿날이면 가난한 집 문 앞에 쌀자루가 놓여 있다오. 그런데 요즘은 자루째 빼앗아 가는 놈이 따로 있는 모양이오. 어찌 된 일인지 조용히 뒤를 밟아 봐 주시오.', progress: '마을 서쪽 길에 그림자가 보일 거요. 돌아볼 때는 꼼짝도 마시오. 자루를 가로채는 놈이 따로 있거든 혼내 주고.', done: '역시 그 친구였구려. 사실은 진작 알고 있었소. 열쇠를 안 바꾼 걸 보면 모르겠소? 그믐이 자네한테 빚을 졌다며 밖에서 기다린다오.' }),
 
+  // 우리 집. reward.home 이면 집을 얻고, reward.furn 은 가구 보관함으로 들어간다
+  Q('o1', '비어 있는 집', 'carpenter_beomgol', 6, null, [{ type: 'gather', kind: 'wood', n: 5 }, { type: 'slay', m: 'imp', name: '빈집에 눌러앉은', elite: 'sturdy', at: [14, 146], n: 1 }],
+    { xp: 520, gold: 150, items: [['food_ssuk', 2]], home: 1 },
+    { offer: '이 집 주인은 배를 타고 떠나 돌아오지 않았다네. 비워 두면 집도 늙어. 자네가 들어와 살 텐가? 다만 새끼 도깨비 한 놈이 제집인 양 드나들어서 말이야.', progress: '기둥을 갈아 끼울 나무부터 다섯 번 베어 오게. 그러면 놈이 집터 서쪽 풀밭에 나타날 걸세.', done: '기둥도 새로 세웠고 지붕도 이었네. 오늘부터 자네 집일세. 대문을 열고 들어가 보게!' }),
+  Q('o2', '사람 사는 냄새', 'carpenter_beomgol', 6, 'o1', [{ type: 'place', n: 4 }, { type: 'sow', n: 2 }],
+    { xp: 600, gold: 200, items: [['pine_log', 12]], furn: [['bench', 1], ['fence', 2]] },
+    { offer: '집은 있는데 살림이 없구먼. 보관함에 가구 몇 점을 넣어 두었으니 마음대로 놓아 보게. 텃밭도 놀리지 말고.', progress: '집 안에서 "꾸미기"를 누르면 가구를 놓을 수 있네. 텃밭은 마당 오른편일세.', done: '이제야 굴뚝에서 연기가 나는구먼. 평상 하나 짜 두었으니 마당에 놓게.' }),
+  Q('o3', '일손을 빌리다', 'carpenter_beomgol', 8, 'o2', [{ type: 'job', n: 2 }, { type: 'reap', n: 3 }],
+    { xp: 1100, gold: 300, items: [['iron_ingot', 6]], furn: [['jars', 1]] },
+    { offer: '자네 집에서 쉬는 동료가 있더구먼. 놀리느니 일을 맡겨 보게. 자네가 딴 데 가 있어도 알아서 해 놓는다네.', progress: '우리 집 창의 "동료 일"에서 맡기면 되네. 몇 시간 뒤에 받으러 오게.', done: '식구가 늘면 살림도 느는 법이지. 장독 몇 개 가져왔네.' }),
+  Q('o4', '기와를 얹다', 'carpenter_beomgol', 12, 'o2', [{ type: 'homelv', lv: 2, n: 1 }],
+    { xp: 2600, gold: 700, items: [['jade', 2]], furn: [['stonelamp', 2]] },
+    { offer: '초가는 해마다 지붕을 이어야 해. 이참에 기와를 얹지 않겠나? 재료만 모아 오면 내가 고쳐 지어 줌세.', progress: '우리 집 창에서 고쳐 지을 수 있네. 가구도 텃밭도 더 놓을 수 있어.', done: '번듯하구먼! 대문 앞에 석등 한 쌍을 세워 두게.' }),
+  Q('o5', '대들보에 새긴 이름', 'carpenter_beomgol', 20, 'o4', [{ type: 'homelv', lv: 3, n: 1 }],
+    { xp: 22000, gold: 2500, items: [['essence', 60]], furn: [['maehwa', 1], ['pond', 1]] },
+    { offer: '내가 평생 마지막으로 지을 집은 자네 집이면 좋겠네. 단청을 올리고 처마에 풍경을 달 걸세. 대들보에는 자네 이름을 새기고.', progress: '재료가 만만찮을 걸세. 서두르지 말게. 좋은 집은 천천히 짓는 법이야.', done: '…다 되었네. 이 집은 나보다 오래 살 걸세. 연못은 내 선물이야.' }),
+
   // 날마다 다시 받을 수 있는 부탁(rep). 몬스터는 받는 사람의 레벨에 맞춘다
   Q('r1', '급한 전갈', 'tavern_sanchae', 9, null, [{ type: 'courier', to: 'tavern_beomgol', at: [-312, -160], sec: 150, frail: 4, foe: ['wolf', 2], label: '범골 주모에게 술독 나르기', n: 1 }],
     { items: [['pot_hp2', 3]] },
@@ -276,6 +296,12 @@ export function objectiveLabel(o) {
     case 'errand': return '되풀이 부탁 들어주기';
     case 'tame': return '들말 길들이기';
     case 'feed': return '말에게 먹이 주기';
+    case 'place': return '집에 가구 놓기';
+    case 'sow': return '텃밭에 심기';
+    case 'reap': return '텃밭에서 거두기';
+    case 'job': return '동료에게 일 맡기기';
+    case 'visit': return '친구 집에 놀러 가기';
+    case 'homelv': return `${HOMES[o.lv].name}으로 고쳐 짓기`;
     case 'ride': return '말을 타고 달리기';
     case 'kill': return `${MONSTERS[o.target].name} 처치`;
     case 'gather': return o.kind === 'herb' ? '약초 캐기' : o.kind === 'ore' ? '광석 캐기' : o.kind === 'wood' ? '나무 베기' : '채집하기';
