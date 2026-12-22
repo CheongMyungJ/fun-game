@@ -372,7 +372,7 @@ export class Hud {
       if (!def) return;
       b.classList.toggle('locked', me.lv < def.lv);
       b.classList.toggle('nomp', me.lv >= def.lv && me.mp < def.mp);
-      if (me.lv < def.lv) b.querySelector('.cdt').textContent = `Lv${def.lv}`;
+      if (me.lv < def.lv) { b._cdt.textContent = `Lv${def.lv}`; b._cd = null; }   // null: 레벨이 올라 풀리면 update 가 글자를 지운다
     });
   }
 

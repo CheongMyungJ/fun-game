@@ -100,7 +100,7 @@
 .pf b svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); vertical-align: -1px; margin-right: 2px; color: var(--gold); }
 .pf .bar { height: calc(6 * var(--u)); margin: 2px 0 0; }
 .pf.off { opacity: 0.5; }
-.hq { background: linear-gradient(90deg, #000a, #0000); border-left: 2px solid var(--gold); padding: 3px 8px; margin-bottom: 4px; text-shadow: 0 1px 2px #000; }
+.hq { background: linear-gradient(90deg, #14100ce0 55%, #14100c66); border-left: 2px solid var(--gold); padding: 3px 8px; margin-bottom: 4px; text-shadow: 0 1px 2px #000; }
 .hq b { display: block; color: var(--gold); font-size: calc(11 * var(--u)); }
 .hq[data-q] { pointer-events: auto; border-radius: 0 6px 6px 0; }
 .hq div { color: #e9e0cc; } .hq .ok { color: var(--good); }

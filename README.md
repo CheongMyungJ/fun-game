@@ -34,6 +34,7 @@
 | ![범골 마을](docs/screenshots/03-town.jpg) | ![전투](docs/screenshots/04-combat.jpg) |
 | ![도깨비 두목](docs/screenshots/05-boss.jpg) | ![낚시](docs/screenshots/06-fishing.jpg) |
 | ![지도](docs/screenshots/07-map.jpg) | ![대장간 강화](docs/screenshots/08-smith.jpg) |
+| ![오늘의 일과 출석](docs/screenshots/09-daily.jpg) | ![저녁의 범골 마을](docs/screenshots/10-dusk.jpg) |
 
 ## 실행
 
