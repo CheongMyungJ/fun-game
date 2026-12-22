@@ -51,6 +51,9 @@
 //  trialGo   { f, solo? }                      산군의 시련을 f 층부터 시작. 파티장이면 파티원에게 묻는다(solo: 혼자)
 //  trialAns  { ok }   trialPick { id }         파티장의 물음에 답하기 / 가호 고르기
 //  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
+//  dunGo     { d, hard?, solo? }               던전 d 에 들어간다. 파티장이면 파티원에게 묻고, 답은 trialAns 로 한다. 나갈 때는 trialLeave
+//  touch     { id }                            가까운 기물(종·석등·흔적…)에 손대기. 손대는 시간이 있으면 gather start/done 으로 알린다
+//  riddle    { i }                             임무 수수께끼의 i 번째 답 고르기
 //  qAccept   { id }      qTurnIn { id }      qAbandon { id }
 //  chat      { text, ch?, to? }                채팅. ch: 'all'(기본)|'near'|'party'|'guild'(문파)|'w'(귓속말, to: 받는 사람 이름). 최대 80자
 //  block     { id | n }   unblock { n }        차단/해제(계정 단위). 결과는 blocks
@@ -90,13 +93,23 @@
 //  leave     { ids: [id, ...] }
 //  snap      { s: [[id, x, z, r, m], ...] }    움직인 엔티티 위치(10Hz). m: 1 이동 / 0 정지. 자기 자신은 포함하지 않음
 //  cast      { id, k, x, z, r, d?, v? }        다른 플레이어의 동작 시전(연출용). k 가 'dodge' 면 회피(r: 구르는 방향). v: 고른 비결
-//  matk      { id, a, x, z, r, tx?, tz? }      몬스터가 공격 a 번 예고 시작 (windup 뒤 판정). atTarget 이면 tx,tz 가 목표 지점
+//  matk      { id, a, x, z, r, tx?, tz?, w? }  몬스터가 공격 a 번 예고 시작 (windup 뒤 판정). atTarget 이면 tx,tz 가 목표 지점. w: 정해진 것과 다른 예고 시간
 //  proj      { id, x, z, r, speed, range, rad, n?, spread? }   몬스터가 탄 발사(연출용. 플레이어 탄은 cast 로 연출)
 //  haz       { id, x, z, rad, dur }            우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다
 //  phase     { id, p, text? }                  우두머리가 p 번째 단계로 넘어감. p 가 0 이면 처음으로 돌아감
-//  hit       { s, g, d, c, hp, k?, kb?, stun?, po? } s 가 g 에게 d 피해. c: 치명타 1/0, hp: g 의 남은 체력,
+//  zone      { id, k:'trap'|'well'|'ward'|'decoy', o: 놓은 사람, x, z, rad, arm, until }     15·25레벨 기술이 땅에 남긴 것
+//  zoneEnd   { id, b }                         그것이 사라짐. b: 터지며 끝났으면 1
+//  art       { id, k:'orbs'|'hawk'|'', n, until }     몸에 두른 어검·따라다니는 매. k 가 '' 면 걷힘
+//  cut       { id, by, dur }                   몬스터의 예고 중인 공격을 기절로 끊음
+//  mood      { id, dur }                       몬스터가 무리의 울음에 날뜀
+//  steal     { id, n }                         몬스터가 내 엽전 n 냥을 훔쳐 달아남(쓰러뜨리면 돌려받는다)
+//  form      { id, f }                         우두머리의 모습이 바뀜(shared/monsters.js 의 look 이 번호마다 다르게 그린다)     eat { id, dur }  불가사리가 쇠를 먹는 중
+//  prop      { id, s, u }                      기물의 모습 번호 s, 손댈 수 있나 u
+//  carry     { id, k, dur? }                   누군가 짐(k: 'ember'|'pack')을 들었다. k 가 '' 면 내려놓음. 드는 동안 기술을 쓰면 놓친다
+//  spirit    { n, until }                      신명(0~5): 간파·되받아치기·맥 끊기·등 뒤 마무리로 쌓이며 경험치·엽전을 더해 준다
+//  hit       { s, g, d, c, hp, k?, kb?, stun?, po?, b? } s 가 g 에게 d 피해. c: 치명타 1/0, hp: g 의 남은 체력,
 //                                              kb: [x, z] 넉백 후 g 의 위치(몬스터), stun: 초, po: 자세가 무너진 정도 0~100(정예·우두머리)
-//                                              k 가 'fx_*' 면 고유 능력·가호가 준 피해
+//                                              k 가 'fx_*' 면 고유 능력·가호가 준 피해. b: 1 등 뒤를 때림 / 2 앞을 막아 덜 아픔
 //  broke     { id, dur }                       정예·우두머리의 자세가 무너져 dur 초 동안 꼼짝 못 하고 피해를 더 받음
 //  evade     { id }                            플레이어가 맞기 직전에 굴러 간파함
 //  fx        { id, f, x, z, rad, r?, to? }     고유 능력·가호 연출. f: 'thunder'|'echo'|'gale'|'thorn'|'phoenix'|'burst'|'foxfire'
@@ -139,6 +152,18 @@
 //            { s:'floor', f, lv, boss?, at }             곧 시작할 층(at: 시작 시각)          { s:'left', n, w, ws, until } 남은 요괴, 물결 w/ws
 //            { s:'clear', f }   { s:'down', left }       층 돌파 / 내가 쓰러짐(left: 서 있는 동료 수)   { s:'time' } 시간 끝
 //            { s:'end', why:'quit'|'dead'|'time'|'top', f, rec, sum:{ xp, gold, items:{}, gear?:[] }, rank }
+//  dun       던전(shared/dungeons.js):
+//            { s:'rec', dun }  { s:'req', n, d, hard, sec }  { s:'wait', sec, n }           기록 / 파티장의 물음 / 답을 기다림
+//            { s:'in', d, hard, lv, open, room, lives, at, end, m:[이름] }                  들어섬(끊겼다 돌아왔을 때도 온다). end: 닫히는 때
+//            { s:'goal', txt, n?, of?, until?, sub? }  { s:'line', txt }                    방에서 할 일 / 한 줄 알림
+//            { s:'open', open, room, txt }  { s:'down', lives }  { s:'lives', lives }       다음 길이 열림 / 쓰러짐 / 남은 넋
+//            { s:'read', txt }  { s:'bell', x, z, big? }  { s:'tide', x, z, rad, dur }      비석의 글 / 종소리 / 밀물(dur 초 뒤 잠긴다)
+//            { s:'haz', ps:[[x, z]], rad, dur, k }  { s:'mark', x, z, dur }                 바닥 장치 / 불가사리가 노리는 말뚝
+//            { s:'boss', id, m }  { s:'won', sec }                                          우두머리 등장 / 해냄
+//            { s:'end', ok, d, hard, sec, rec, first, room, sum }                           나옴. rec: 새 기록, first: 오늘 처음
+//  sc        임무의 현장(server/game/errand.js). id: 임무 id
+//            { s:'on', k: 목표 종류, x, z, txt, sub?, v?: 진행 0~100, hp?: 0~100, foe?, until?, eye?: 뒤밟는 이의 눈치 0|1|2, carry? }   HUD 카드. 바뀔 때마다 온다
+//            { s:'line', txt, bad? }  { s:'ask', q, a:[답] }  { s:'end', ok }                한 줄 / 수수께끼 / 끝
 //  chat      { id, n, text, ch, to?, gm? }     채팅. gm: 운영자
 //  notice    { text }                          운영자 공지
 //  boss      { s:'up', m } | { s:'down', m, by:[이름], at }      우두머리 등장/처치
@@ -166,7 +191,9 @@
 //
 // ---------------- 자료형 ----------------
 //  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id), gn?: 문파 이름 }
-//  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계 }
+//  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계, fm?: 모습 번호, nm?: 임무의 이름표 }
+//  Entity(우리 편):  { id, k:'e', n, x, z, r, hp, mhp, st, lk·c 또는 nl: 사람 겉모습 | m: 기물 종류, own?: 분신의 주인, gh?: 맞지 않는 넋 }
+//  Entity(기물):     { id, k:'o', m: 종류, x, z, r, s: 모습 번호, u: 손댈 수 있나, n?: 이름, d?: 손대는 데 걸리는 초 }
 //  Entity(채집지):   { id, k:'n', m: 채집지 종류, x, z, up: 1|0 }
 //  Event: { id, k:'raid'|'gold'|'seal', x, z, lv, until, v: 진행 0~100 }
 //  Slot: { id, n } (쌓이는 아이템) | { id, r, e, f?, o?: [[옵션 id, 값(%)]], u?: 고유 능력 id, q?: 재련 횟수 } (장비)
@@ -174,6 +201,7 @@
 //               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool, rage, mods,
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
 //               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] },
+//               dun: { day, got: { [던전]: 1 }, n: { [던전|던전+]: 깬 횟수 }, best: { [던전|던전+]: 초 } },
 //               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },
 //               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }
 

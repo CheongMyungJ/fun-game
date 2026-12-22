@@ -209,7 +209,6 @@ export class World {
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
-      if (e.form) o.fm = e.form;
       if (e.def.elite) o.el = e.def.elite;
       if (e.def.scaled) o.lv = e.def.lv;
       if (e.def.tag) o.nm = e.def.tag;

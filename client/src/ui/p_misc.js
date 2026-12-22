@@ -71,7 +71,7 @@ export function mapPanel(ctx) {
       }
       marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
       marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
-      for (const d of Object.values(DUNGEONS)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), d.x * 0.93, d.z));
+      for (const d of Object.values(DUNGEONS)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), d.x * 0.84, d.z));
       for (const t of TOWNS) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
