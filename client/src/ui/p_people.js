@@ -1,4 +1,4 @@
-// 사람들(파티·순위·차단), 다른 플레이어, 오늘의 일(일일 의뢰·출석)
+// 사람들(친구·파티·문파·순위·차단), 다른 플레이어, 오늘의 일(일일 의뢰·출석)
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { api } from '../api.js';
@@ -11,13 +11,18 @@ import { h, bar, coin, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { CLASS_GLYPH } from './p_bag.js';
 import { trialBoard } from './p_trial.js';
+import { friendsView } from './p_friends.js';
+import { guildView, guildWaiting } from './p_guild.js';
 
-const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' : ''), style: { '--cc': CLASSES[classId]?.color || '#666' } }, CLASS_GLYPH[classId] || '人');
+export const badge = (classId, small) => h('div', { class: 'ch-badge' + (small ? ' sm' : ''), style: { '--cc': CLASSES[classId]?.color || '#666' } }, CLASS_GLYPH[classId] || '人');
 
 // ------------------------------------------------------------ 사람들
 let rankCache = null;
 export function peoplePanel(ctx, first) {
-  let tab = first || (state.party ? 'party' : 'rank');
+  let tab = first || (state.friends.reqs.length ? 'friend' : guildWaiting() ? 'guild' : state.party ? 'party' : 'friend');
+  const friend = friendsView(ctx), guild = guildView(ctx);
+  const fresh = () => { if (tab === 'friend') net.send({ t: 'friends' }); else if (tab === 'guild' && state.guild) net.send({ t: 'guild' }); };   // 있는 곳, 접속, 보탠 몫을 새로
+  fresh();
   let loading = false, kind = 'lv';
   const loadRank = async () => {
     if (loading || (rankCache && Date.now() - rankCache.got < 60000)) return;
@@ -67,8 +72,10 @@ export function peoplePanel(ctx, first) {
 
   return {
     title: '사람들', seal: '伴',
-    head: () => tabs([['party', '파티', state.party ? state.party.m.length : null], ['rank', '순위'], ['block', '차단', state.blocks.length || null]], tab, (k) => { tab = k; ctx.refresh(); }),
-    render: () => (tab === 'party' ? renderParty() : tab === 'rank' ? renderRank() : renderBlocks()),
+    head: () => tabs([['friend', '친구', state.friends.reqs.length || null], ['party', '파티', state.party ? state.party.m.length : null], ['guild', '문파', guildWaiting() || null], ['rank', '순위'], ['block', '차단', state.blocks.length || null]], tab, (k) => { tab = k; fresh(); ctx.refresh(); }),
+    render: () => ({ friend: friend.render, party: renderParty, guild: guild.render, rank: renderRank, block: renderBlocks })[tab](),
+    onEvent: (ev, m) => { if (ev === 'guild') guild.onEvent(m); },
+    tick: fresh, tickMs: 6000,
   };
 }
 
@@ -86,6 +93,7 @@ export function playerPanel(ctx, target) {
       const blocked = state.blocks.includes(target.name);
       const inParty = state.party?.m.some((x) => x.n === target.name);
       const full = state.party && state.party.m.length >= PARTY.max;
+      const isFriend = state.friends.list.some((x) => x.n === target.name);
       const head = h('div', { class: 'ch-id' }, badge(target.classId),
         h('div', { class: 'ch-idtext' }, h('b', null, target.name), cls ? h('small', null, `Lv.${target.lv} ${cls.name}`) : null));
       if (reporting) {
@@ -98,6 +106,8 @@ export function playerPanel(ctx, target) {
         h('div', { class: 'ply-grid' },
           h('button', { class: 'btn small', disabled: blocked, onclick: () => { ctx.close(); ctx.game?.app?.hud.openChat('w', target.name); } }, '귓속말'),
           h('button', { class: 'btn small', disabled: blocked || inParty || full, onclick: () => { net.send({ t: 'partyReq', ...who }); ctx.close(); } }, inParty ? '같은 파티' : '파티 초대'),
+          isFriend ? null : h('button', { class: 'btn small', disabled: blocked, onclick: () => { net.send({ t: 'friendReq', ...who }); ctx.close(); } }, '친구 신청'),
+          state.guild?.me >= 1 && !state.guild.m.some((x) => x.n === target.name) ? h('button', { class: 'btn small', disabled: blocked, onclick: () => { net.send({ t: 'guildInv', ...who }); ctx.close(); } }, '문파 초대') : null,
           target.id ? h('button', { class: 'btn small', disabled: blocked || !!state.duel, onclick: () => { net.send({ t: 'duelReq', id: target.id }); ctx.close(); } }, '결투 신청') : null,
           h('button', { class: 'btn small', onclick: () => { net.send(blocked ? { t: 'unblock', n: target.name } : { t: 'block', ...who }); ctx.close(); } }, blocked ? '차단 풀기' : '차단'),
           h('button', { class: 'btn small', onclick: () => { reporting = true; ctx.refresh(); } }, '신고')),

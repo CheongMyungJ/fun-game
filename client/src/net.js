@@ -1,6 +1,6 @@
 // WebSocket 연결. 서버 메시지를 받아 state 를 갱신하고 이벤트로 알린다.
 // 엔티티/전투 같은 실시간 메시지는 handlers 로 game 쪽에 직접 넘긴다.
-import { state, events } from './state.js';
+import { state, events, serverNow } from './state.js';
 import { WS_PATH } from '@shared/protocol.js';
 import { reportError } from './report.js';
 import { newBuild } from '@shared/growth.js';
@@ -119,6 +119,9 @@ function applyWelcome(msg) {
   for (const b of msg.bosses || []) state.bosses[b.m] = { up: !!b.up, at: b.at || 0 };
   state.party = null;
   state.blocks = [];
+  state.friends = { list: [], reqs: [], sent: [] };
+  state.guild = null; state.joins = { inv: [], ask: [] };
+  state.mail = { list: [], more: 0 };
   state.sk = c.sk || newBuild();
   state.deeds = c.deeds || { cnt: {}, got: [], title: '' };
   state.trial = c.trial || { best: 0, wk: '', wf: 0, last: 0 };
@@ -142,6 +145,16 @@ function applyTrial(m) {
   else if (m.s === 'left') Object.assign(r, { phase: 'fight', left: m.n, w: m.w, ws: m.ws, until: m.until });
   else if (m.s === 'clear') Object.assign(r, { phase: 'pick', until: 0, left: 0, cleared: m.f, down: false });
   else if (m.s === 'down') r.down = true;
+}
+
+function applyFriends(m) {
+  const f = state.friends;
+  if (m.s === 'set') state.friends = { list: m.list, reqs: m.reqs, sent: m.sent };
+  else if (m.s === 'on') { const x = f.list.find((q) => q.cid === m.cid); if (x) Object.assign(x, { on: 1, lv: m.lv, at: m.at }); } else if (m.s === 'off') { const x = f.list.find((q) => q.cid === m.cid); if (x) Object.assign(x, { on: 0, seen: serverNow() }); }
+}
+function applyGuild(m) {
+  if (m.s === 'set') { state.guild = m.g; state.joins = { inv: [], ask: [] }; } else if (m.s === 'none') { state.guild = null; state.joins = { inv: m.inv, ask: m.ask }; } else if (m.s === 'wk' && state.guild) Object.assign(state.guild, { lv: m.lv, xp: m.xp, wk: m.wk });
+  else if (m.s === 'on') { const x = state.guild?.m.find((q) => q.cid === m.cid); if (x) Object.assign(x, { on: m.on, lv: m.lv, seen: m.seen || x.seen }); }
 }
 
 // 상태를 갱신하는 메시지들. 그 밖의 메시지는 handlers 로.
@@ -171,6 +184,9 @@ function dispatch(msg) {
       else if (msg.s === 'none') state.party = null;
       events.emit('party', msg);
       break;
+    case 'friends': applyFriends(msg); events.emit('friends', msg); break;
+    case 'guild': applyGuild(msg); events.emit('guild', msg); break;
+    case 'mail': state.mail = { list: msg.list, more: msg.more || 0 }; events.emit('mail', msg); break;
     case 'dress': state.dress = msg.dress; events.emit('dress', msg); break;
     case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;
     case 'cnt': state.deeds.cnt[msg.k] = msg.v; events.emit('cnt', msg); break;
@@ -195,7 +211,7 @@ function dispatch(msg) {
         events.emit('pst', msg);
       }
       break;
-    case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'reroll': case 'notice':
+    case 'mk': case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'reroll': case 'notice':
       events.emit(msg.t, msg); break;
     case 'err': events.emit('sys', { text: msg.msg, kind: 'warn' }); break;
     default: break;

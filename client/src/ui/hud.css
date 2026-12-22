@@ -55,6 +55,7 @@
 .plate .pl-po i { display: block; height: 100%; width: 0; background: linear-gradient(#fff3a0, #f0b020); transition: width 0.15s; }
 .plate.p-mon.broken .pl-name::after { content: '무너짐'; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: #ffd23a; color: #4a2a00; font-size: 10px; text-shadow: none; }
 .plate .pl-ti { font-size: 10px; font-weight: 700; color: #ffd76a; line-height: 1.1; } .plate .pl-ti:empty { display: none; }
+.plate .pl-gn { font-size: 10px; font-weight: 600; color: #ffc890; line-height: 1.15; } .plate .pl-gn:empty { display: none; }
 .plate.p-player { color: #bfe3ff; pointer-events: auto; padding: 6px 10px 0; }
 .plate.p-player .pl-hp i { background: linear-gradient(#7ee08a, #3a9c4a); }
 .plate.p-npc { color: #ffe9a8; pointer-events: auto; padding: 4px 10px 0; }
@@ -256,7 +257,7 @@
 .chat-log { font-size: calc(11 * var(--u)); text-shadow: 0 1px 2px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.6s; word-break: break-all; }
 .chat-log.show { opacity: 1; }
 .ct b { color: #9fd0ff; } .ct i { font-style: normal; font-size: 0.85em; padding: 0 5px; margin-right: 4px; border-radius: 5px; background: #ffffff26; }
-.ct.ch-party { color: #a8f0b4; } .ct.ch-party b { color: #7ef0a0; } .ct.ch-w { color: #f0b8ff; } .ct.ch-w b { color: #ffa8ff; } .ct.ch-near b { color: #ffe9a8; }
+.ct.ch-party { color: #a8f0b4; } .ct.ch-party b { color: #7ef0a0; } .ct.ch-guild { color: #ffd9a8; } .ct.ch-guild b { color: #ffc070; } .ct.ch-w { color: #f0b8ff; } .ct.ch-w b { color: #ffa8ff; } .ct.ch-near b { color: #ffe9a8; }
 .ct.gm b { color: #ffd23a; } .ct i.g { background: #b0372b; color: #fff; }
 .ct.sys { color: #ffd9a0; }
 .chat-btn { position: absolute; left: calc(27% - 20px); bottom: calc(16px + var(--safe-b)); width: calc(38 * var(--u)); height: calc(38 * var(--u)); border-radius: 50%; background: var(--hud-bg); border: 1px solid var(--line); display: grid; place-items: center; }
