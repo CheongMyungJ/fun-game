@@ -3,6 +3,7 @@ import { MONSTERS } from '@shared/monsters.js';
 import { CLASSES } from '@shared/classes.js';
 import { state } from './state.js';
 import { groundAt } from './engine/terrain.js';
+import { strike, feel, critPop, launch, predictArea, predictShot, takePredicted, noteServed, learnDamage, powerFromKey, stopOf, matOf, buzz, aimHeight, cutsNow } from './impact.js';
 
 // 직업별 기본 색(심·몸·가장자리)과 기술별 색
 const PAL = {
@@ -29,7 +30,6 @@ const SKILL_PAL = {
 };
 const FINISH = { main: '#ffb49a', core: '#fff6ee', edge: '#ff3b2a' };      // 검객 연속기의 마지막 내려베기
 const MON = { main: '#ff9a7a', core: '#fff0e0', edge: '#e0301a' };
-const HEAVY = new Set(['sw_ult', 'ar_ult', 'mg_ult', 'as_ult', 'sw_tiger', 'sw_dash', 'ar_snipe', 'ar_back', 'mg_fire', 'mg_thunder', 'as_stab', 'b2', 'b3']);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const _d2 = [0, 0];
 
@@ -57,6 +57,8 @@ export function playAction(game, ent, cls, action, r, d) {
   const fX = Math.sin(r), fZ = Math.cos(r);
   const melee = weapon === 'sword' || weapon === 'dagger';
   const play = (n) => { if (near) sfx.play(n); };
+  const tok = mine ? game.player.action : null;       // 구르기로 끊긴 동작은 미리 맞춰 보지 않는다
+  if (tok) tok.at = ents.clock;
   if (action.ult) playUltStart(game, ent, action, pal, near);
 
   // 무기 궤적
@@ -124,6 +126,8 @@ export function playAction(game, ent, cls, action, r, d) {
 
   // ---- 판정 시각의 연출
   action.hits.forEach((hit, i) => {
+    // 내 공격은 서버 답을 기다리지 않고 닿는 순간 바로 반응한다
+    if (mine && hit.shape !== 'proj') ents.schedule(ent, hit.t, () => predictArea(game, ent, action, hit, i, r, gx, gz, pal, tok));
     // 베기 궤적은 칼이 지나가는 순간에 맞춰 판정보다 조금 먼저 그린다
     ents.schedule(ent, hit.shape === 'arc' ? Math.max(0, hit.t - (weapon === 'dagger' ? 0.04 : 0.075)) : hit.t, () => {
       const x = ent.x, y = ent.y, z = ent.z;
@@ -164,7 +168,8 @@ export function playAction(game, ent, cls, action, r, d) {
             fx.ring(cx, cz, { rad: 1.7, color: pal.main, life: 0.28, teeth: 12 });
           });
         } else {
-          fx.slash(x, y, z, r, { range: R, angle: hit.angle + 10, flip, tilt: flip ? 0.3 : -0.3, pitch: -0.22, life: 0.2, width: 0.52, color: pal.main, core: pal.core, edge: pal.edge, height: 1.0 });
+          const a = near && aimHeight(ents, ent, r, hit.range);
+          fx.slash(x, y, z, r, { range: R, angle: hit.angle + 10, flip, tilt: flip ? 0.3 : -0.3, pitch: a ? -Math.atan2(a.y - 1, a.d) : -0.22, life: 0.2, width: 0.52, color: pal.main, core: pal.core, edge: pal.edge, height: 1.0 });
         }
       } else if (hit.shape === 'rect') {
         // 돌진: 지나온 길을 가르는 긴 창날 + 끝의 큰 초승달
@@ -228,7 +233,8 @@ export function playAction(game, ent, cls, action, r, d) {
         const pk = kind === 'fireball' ? 'fireball' : weapon === 'bow' ? 'arrow' : 'bolt';
         const big = !!action.fx?.big;
         for (const yaw of fanYaws(r, hit.n || 1, hit.spread || 0)) {
-          fx.projectile({ x: x + Math.sin(yaw) * 0.7, y: y + 1.25, z: z + Math.cos(yaw) * 0.7, yaw, speed: hit.speed, range: hit.range, rad: hit.rad, kind: pk, color: pal.main, core: pal.core, edge: pal.edge, pierce: !!hit.pierce, explode: hit.explode || 0, big });
+          fx.projectile({ x: x + Math.sin(yaw) * 0.7, y: y + 1.25, z: z + Math.cos(yaw) * 0.7, yaw, speed: hit.speed, range: hit.range, rad: hit.rad, kind: pk, color: pal.main, core: pal.core, edge: pal.edge, pierce: !!hit.pierce, explode: hit.explode || 0, big,
+            onStrike: mine ? (g, px, pz, dx, dz) => predictShot(game, ent, action, hit, g, px, pz, dx, dz, pal) : null });
         }
         if (big) {
           // 큰 한 발: 시위를 놓는 순간의 충격
@@ -394,7 +400,7 @@ export function playEvade(game, ent) {
   cam.punch(3.5);
   sfx.play('evade');
   game.hud.damage(ent, 0, 'evade');
-  try { navigator.vibrate?.(25); } catch { /* 무시 */ }
+  buzz(25, true);
 }
 // 자세가 무너졌다: 한동안 꼼짝 못 하고 더 아프게 맞는다
 export function playBroken(game, ent, dur) {
@@ -409,7 +415,8 @@ export function playBroken(game, ent, dur) {
   ent.model.play?.('hit', 0.5);
   const me = ents.me, d = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99;
   if (d > 34) return;
-  sfx.play('broke'); cam.addShake(0.32); cam.punch(-3);
+  sfx.play('broke'); sfx.hit('kill', { gain: 0.8, rate: 0.9 }); sfx.duck(0.3, 0.3); buzz(45, true); game.hud.focusLines(0.6);
+  cam.addShake(0.32); cam.punch(-3);
   game.slow(0.22, 0.3);
   game.hud.damage(ent, 0, 'broke');
 }
@@ -475,73 +482,100 @@ export function playMonsterProjectiles(game, ent, msg) {
 
 // ---------------------------------------------------------- 타격 (서버의 hit 메시지)
 export function playHit(game, m) {
-  const E = game.ents, me = E.me, fx = game.fx, cam = game.cam, sfx = game.sfx;
+  const E = game.ents, me = E.me, cam = game.cam, sfx = game.sfx;
   const g = E.get(m.g);
   if (!g) return;
   const s = E.get(m.s);                       // 때린 쪽(시야 밖이면 없다)
   const mine = !!me && m.s === me.id, onMe = g === me;
+  const pre = mine ? takePredicted(g, m.k) : null;      // 닿는 순간 이미 반응했다면 그 기록
   E.setHp(g, m.hp);
   if (m.po !== undefined) E.setPoise(g, m.po);
   if (m.stun && g.kind === 'm' && !g.boss) cancelMonsterAttack(game, g);
-  g.model.flash?.(onMe ? 0xff5544 : 0xffffff);
-  if (!g.dead && !(g.windupUntil > E.clock) && !onMe) g.model.play?.('hit', 0.22);
-  if (m.kb && !onMe) { g.tx = m.kb[0]; g.tz = m.kb[1]; }
 
   // 때린 방향
   let dx = s ? g.x - s.x : -Math.sin(g.r), dz = s ? g.z - s.z : -Math.cos(g.r);
   const dl = Math.hypot(dx, dz);
   if (dl > 0.01) { dx /= dl; dz /= dl; } else { dx = -Math.sin(g.r); dz = -Math.cos(g.r); }
-  const crit = !!m.c;
-  const heavy = !!(m.kb || m.stun) || HEAVY.has(m.k);
-  const power = crit ? 1 : heavy ? 0.8 : 0.5;
-  E.hitReact(g, dx, dz, power);
-
-  const near = me && Math.hypot(g.x - me.x, g.z - me.z) < 34;
-  const sCls = s && s.kind === 'p' ? s.classId : null;
-  if (near) {
-    const pal = (m.k && SKILL_PAL[m.k]) || PAL[sCls];
-    const color = crit ? '#ffd23a' : onMe || !pal ? '#ff8a6a' : pal.main;
-    _d2[0] = dx; _d2[1] = dz;
-    fx.hit(g.x - dx * g.radius * 0.5, g.y + Math.min(g.height * 0.6, g.height - 0.3), g.z - dz * g.radius * 0.5, { color, dir: _d2, crit, heavy, size: Math.min(1.8, 0.8 + g.radius * 0.5) });
+  if (pre && g.last) { dx = g.last.dx; dz = g.last.dz; }
+  const crit = !!m.c, perk = !!m.k?.startsWith('fx_');
+  let p = pre && g.last ? g.last.p : powerFromKey(s?.kind === 'p' ? s.classId : null, m.k);
+  if (m.kb && !onMe) {
+    g.tx = m.kb[0]; g.tz = m.kb[1];
+    if (Math.hypot(g.tx - g.x, g.tz - g.z) > 0.4) E.hop(g, 2 + 2.6 * p);       // 밀쳐지며 발이 땅에서 뜬다
   }
+
+  const dist = me ? Math.hypot(g.x - me.x, g.z - me.z) : 99, near = dist < 34;
+  const sCls = s && s.kind === 'p' ? s.classId : null;
   if (onMe) {
     const frac = m.d / Math.max(1, state.me.mhp);
+    p = Math.min(1, 0.25 + frac * 3);
+    strike(game, g, { dx, dz, p: Math.min(0.44, p), color: '#ff8a6a', core: '#ffffff', k: 0.62 });      // 내 몸을 가리지 않게 작게
+    E.hitReact(g, dx, dz, p * 0.4);
+    if (s && s !== g && frac > 0.05) E.freeze(s, stopOf(p) * 0.8);           // 때린 놈도 함께 멎어야 묵직하다
     state.me.hp = m.hp;
     game.hud.refreshMe();
     game.hud.damage(g, m.d, 'taken');
     cam.addShake(Math.min(0.42, 0.1 + frac * 1.8));
     cam.kick(dx, dz, Math.min(0.4, 0.1 + frac * 1.5));
+    cam.tilt((dx * -Math.cos(cam.yaw) + dz * Math.sin(cam.yaw)) * (0.5 + p));
     hurtFlash(game, Math.min(0.5, frac * 2.5));
-    sfx.play('hurt');
+    sfx.hit('hurt', { gain: 0.6 + 0.4 * p, rate: 1.12 - 0.25 * p });
+    if (frac > 0.1) sfx.duck(0.45, 0.15);
+    buzz(Math.round(30 + 50 * p), true);
     if (game.player.gather) game.player.endGather();
   } else if (mine) {
-    game.hud.damage(g, m.d, g.brokenUntil > E.clock ? (crit ? 'crit brk' : 'dealt brk') : crit ? 'crit' : 'dealt');
-    const melee = CLASSES[me.classId]?.range < 5 && !(m.k && m.k.startsWith('fx_'));
+    if (!pre && !perk) noteServed(g, m.k);
+    if (pre && !crit) learnDamage(game, g, pre.mult, m.d);
+    const pal = SKILL_PAL[m.k] || PAL[me.classId], melee = CLASSES[me.classId]?.range < 5 && !perk && dist < 6;
+    if (!pre) {
+      const cuts = cutsNow(game, m.k);
+      strike(game, g, { dx, dz, p, color: pal.main, core: pal.core, cuts, mine: true, melee });
+      feel(game, { p: perk ? 0.3 : p, dx, dz, cuts, weapon: perk ? 'staff' : CLASSES[me.classId]?.weapon, mat: matOf(g), n: 1 });
+    }
+    if (crit) { critPop(game, g, dx, dz, p); if (g.last) g.last.crit = true; }
+    game.hud.damage(g, m.d, (g.brokenUntil > E.clock ? 'brk ' : '') + (crit ? 'crit' : p > 0.45 ? 'dealt big' : 'dealt'), dx, dz);
     game.hud.combo();
-    sfx.play(crit ? 'crit' : melee ? 'cut' : 'hit');
-    cam.addShake(crit ? 0.14 : heavy ? 0.09 : 0.04);
-    cam.kick(dx, dz, crit ? 0.16 : heavy ? 0.1 : 0.045);
-    if (crit) cam.punch(-2.4); else if (heavy) cam.punch(-1.2);
-    // 타격 정지: 맞은 쪽은 조금 더 길게, 근접이면 때린 나도 멈칫
-    const stop = crit ? 0.1 : heavy ? 0.075 : 0.045;
-    E.freeze(g, stop * 1.4);
-    if (melee && Math.hypot(g.x - me.x, g.z - me.z) < 6) E.freeze(me, stop);
     if (g.kind === 'm' && !game.player.target) game.player.target = g;
-  } else if (near) game.hud.damage(g, m.d, 'other');
+  } else if (near) {
+    const pal = SKILL_PAL[m.k] || PAL[sCls];
+    strike(game, g, { dx, dz, p: Math.min(1, p + (crit ? 0.2 : 0)), color: crit ? '#ffd23a' : pal ? pal.main : '#ff8a6a', core: '#ffffff', k: 0.8 });
+    if (g.last) g.last.crit = crit;
+    if (sCls && dist < 24) sfx.hit(CLASSES[sCls].weapon === 'dagger' ? 'stab' : CLASSES[sCls].weapon === 'sword' ? 'cut' : 'arrow', { gain: 0.26 * (1 - dist / 24), gap: 70 });
+    game.hud.damage(g, m.d, 'other');
+  }
 }
 
-// 쓰러짐
+// 쓰러짐. 때린 방향으로 몸이 날아가고, 내가 끝냈으면 더 크게 울린다
 export function playDeath(game, ent) {
-  const { fx, ents } = game;
-  const me = ents.me;
-  if (me && Math.hypot(ent.x - me.x, ent.z - me.z) > 45) return;
+  const { fx, ents, sfx, cam } = game;
+  const me = ents.me, d = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
+  if (d > 45) return;
   if (ent.kind === 'm') {
-    const sz = Math.min(2.4, 0.8 + ent.radius * 0.7);
-    fx.flash(ent.x, ent.y + ent.height * 0.5, ent.z, { color: '#fff3c8', size: 2.4 * sz, life: 0.22 });
-    fx.glints(ent.x, ent.y + ent.height * 0.5, ent.z, { color: '#ffe9a8', n: 6, rad: 0.6 * sz, life: 0.8, rise: 2 });
-    ents.schedule(ent, 0.45, () => fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.5 * sz, speed: 2.2, ring: ent.radius * 0.6 }));
-    if (ent.boss) { fx.ring(ent.x, ent.z, { rad: 7, color: '#fff3c8', life: 0.7 }); game.cam.addShake(0.3); }
-    if (me && Math.hypot(ent.x - me.x, ent.z - me.z) < 30) game.sfx.play('pop');
+    const sz = Math.min(2.4, 0.8 + ent.radius * 0.7), y = ent.y + ent.height * 0.5, l = ent.last;
+    const fresh = l && ents.clock - l.at < 1.2, mine = fresh && l.mine, q = launch(game, ent);
+    fx.flash(ent.x, y, ent.z, { color: '#fff3c8', size: 2.4 * sz, life: 0.2 });
+    if (!l?.crit) fx.ringBB(ent.x, y, ent.z, { color: '#fff3c8', size: 2.6 * sz, life: 0.24 });
+    if (fresh) fx.debris(ent.x, y, ent.z, { p: 1, dir: [l.dx * 1.4, l.dz * 1.4], size: 1.1 * sz, mat: matOf(ent), tint: ent.def.look?.body || ent.def.look?.skin, tint2: ent.def.look?.glow || ent.def.look?.belly || '#ffffff' });
+    if (!q && !ent.boss) ents.schedule(ent, 0.45, () => fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.5 * sz, speed: 2.2, ring: ent.radius * 0.6 }));
+    if (d < 30) sfx.hit('kill', { gain: mine ? 0.7 + 0.3 * Math.min(1, q) : 0.28 * (1 - d / 30), rate: ent.boss ? 0.72 : 1.12 - Math.min(0.3, ent.radius * 0.2) });
+    if (mine && !ent.boss) {
+      const big = l.crit || l.p > 0.45 || ent.strong;
+      ents.freeze(ent, big ? 0.09 : 0.055, 0.06);
+      sfx.duck(big ? 0.35 : 0.6, 0.16);
+      cam.addShake(big ? 0.12 : 0.05); cam.kick(l.dx, l.dz, big ? 0.16 : 0.08);
+      buzz(big ? 42 : 26, true);
+      // 순간 느려짐은 드문드문. 무리를 쓸어 담을 때 걸리적거리지 않게 한다
+      if (big && (ent.strong || ents.clock - (game.killAt ?? -9) > 1.6)) { game.killAt = ents.clock; cam.punch(-2.6); game.slow(0.13, 0.28); game.hud.focusLines(0.5); }
+    }
+    if (ent.boss) {
+      // 우두머리: 한참 느려지며 기운이 터져 나온다
+      const c = ent.def.look?.glow || '#fff3c8';
+      for (let i = 0; i < 4; i++) ents.later(i * 0.16, () => { fx.ring(ent.x, ent.z, { rad: 6 + i * 3.5, color: i % 2 ? c : '#fff3c8', life: 0.7 }); fx.critBurst(ent.x + rnd(-1, 1) * ent.radius, ent.y + ent.height * rnd(0.3, 0.8), ent.z + rnd(-1, 1) * ent.radius, { size: 1.5 }); });
+      fx.pillar(ent.x, ent.z, { color: c, rad: 1.4 + ent.radius, height: 14, life: 1.3 });
+      fx.crack(ent.x, ent.z, { rad: 7, color: c, life: 2.6 });
+      cam.addShake(0.45);
+      if (d < 34) { cam.punch(-5); game.slow(0.75, 0.24, true); game.hud.focusLines(0.8); sfx.play('boom'); sfx.duck(0.15, 0.7); buzz([60, 40, 110], true); }
+    }
   } else {
     fx.puffs(ent.x, ent.y + 0.8, ent.z, { color: '#6a6078', color2: '#b8aec8', n: 8, speed: 2, size: 0.8, life: 0.7, up: 1.2 });
   }

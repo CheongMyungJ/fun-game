@@ -62,6 +62,15 @@
 
 ![달리기, 돌아서기, 베기](docs/screenshots/17-motion.jpg)
 
+### 타격감
+
+- 내 공격은 서버의 답을 기다리지 않고 칼·화살·술법이 닿는 순간 반응합니다. 서버와 같은 판정 모양(`shared/geom.js`)으로 미리 맞춰 보고, 피해량·치명타·쓰러짐은 서버가 정합니다
+- 공격의 세기에 따라 멈춤, 떨림, 밀려남, 띄움, 쓰러지며 날아가는 거리가 달라집니다
+- 벤 방향대로 남는 칼자국, 털·돌·나무·비늘마다 다른 파편, 강한 일격의 집중선과 짧은 느려짐
+- 무기와 맞은 재질에 따라 달라지는 타격음(코드로 합성), 안드로이드 폰의 진동
+- 치명타는 크게 튀는 피해 숫자, 깎인 만큼 늦게 따라 줄어드는 체력 막대
+- 설정에서 **화면 흔들림**(끔·약하게·보통)과 **진동**을 바꿀 수 있습니다. 진동은 이를 지원하는 브라우저에서만 울립니다(아이폰 제외)
+
 ## 실행
 
 Node.js 22.13 이상이 필요합니다(내장 SQLite 사용).
@@ -169,6 +178,7 @@ shared/     서버와 클라이언트가 함께 쓰는 게임 데이터·공식�
   growth.js     기술 단련·비결·수련               gear.js   장비 옵션·고유 능력·재련·분해
   trial.js      산군의 시련(층 구성·보상)         boons.js  가호        fieldevents.js  돌발 사건
   formulas.js   능력치·피해·강화·무역 가격 공식
+  geom.js       공격 판정 모양(서버 판정과 클라이언트의 미리 맞춰 보기가 함께 쓴다)
   protocol.js   HTTP / WebSocket 메시지 규약
 server/     Node.js 게임 서버 (판정은 모두 서버가 함)
   index.js      HTTP + WebSocket 진입점
@@ -182,13 +192,13 @@ client/     Three.js 클라이언트 (Vite)
                 후처리(post), 밤 등불(lamps)
   src/models/   코드로 만든 모델: 사람 몸·얼굴(body, face), 직업 옷·무기(character), 몬스터(monster),
                 나무·바위(nature), 건물(structures), 셀 셰이딩 재질·외곽선(util, propkit)
-  src/combatfx.js 스킬·타격 연출
+  src/combatfx.js 스킬·타격 연출                src/impact.js  닿는 순간의 반응(미리 맞춰 보기, 세기별 멈춤·밀림·날아감)
   src/ui/       HUD, 가방·장비·임무·지도·상점·제작·무역 패널, 로그인 화면
   src/player.js 내 캐릭터 조작·자동 사냥       src/nav.js, pathfind.js  길 안내와 길찾기
   src/net.js    접속·끊김 감지                   src/version.js  새 판 확인, 서비스 워커
   src/townlife.js 마을을 오가는 주민과 짐승
   src/entities.js 다른 플레이어·몬스터·NPC 표시와 보간
-  src/sfx.js, music.js 합성 효과음과 배경 음악
+  src/sfx.js, hitsound.js, music.js 합성 효과음, 타격음, 배경 음악
   dev/          모델·UI 를 따로 띄워 보는 개발용 화면
 test/         단위 검사(unit), 통합 검사(play, online, deeper), 부하 시험(load)
 tools/admin.js 서버 밖에서 쓰는 관리 도구

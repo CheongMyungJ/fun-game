@@ -14,6 +14,7 @@ import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
 import { playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, clearHazards, playEvade, playBroken, playPhase, playPerk } from './combatfx.js';
+import { untilContact } from './impact.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -133,9 +134,10 @@ export class Game {
   setQuality(q) { this.applyQuality(q); }
 
   // 순간 느려짐: sec 동안 k 배속. 밀린 시간은 곧 따라잡아 서버의 흐름과 다시 맞춘다
-  slow(sec, k) { if (this.debt < 0.12) { this.slowT = Math.max(this.slowT, sec); this.slowK = k; } }
+  // free: 밀린 시간을 따라잡지 않는다(우두머리를 쓰러뜨려 더 맞출 것이 없을 때)
+  slow(sec, k, free = false) { if (this.debt < 0.12 || free) { this.slowT = Math.max(this.slowT, sec); this.slowK = k; this.slowFree = free; } }
   _warp(dt) {
-    if (this.slowT > 0) { this.slowT -= dt; const d = dt * this.slowK; this.debt += dt - d; return d; }
+    if (this.slowT > 0) { this.slowT -= dt; const d = dt * this.slowK; if (!this.slowFree) this.debt += dt - d; return d; }
     if (this.debt > 0) { const x = Math.min(this.debt, dt * 0.7); this.debt -= x; return dt + x; }
     return dt;
   }
@@ -352,7 +354,13 @@ export class Game {
     net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
     net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });
     net.on('fx', (m) => playPerk(this, E.get(m.id), m));
-    net.on('hit', (m) => this.onHit(m));
+    // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
+    net.on('hit', (m) => {
+      const g = E.get(m.g), w = g && m.s === E.me?.id ? untilContact(this, g, m.k) : 0;
+      if (!w) { this.onHit(m); return; }
+      g.holdUntil = E.clock + w;
+      E.later(w, () => this.onHit(m));
+    });
     net.on('miss', (m) => { const g = E.get(m.g); if (g) this.hud.damage(g, 0, 'miss'); });
     net.on('hp', (m) => {
       const ent = E.get(m.id);
@@ -361,9 +369,10 @@ export class Game {
       ent.hp = m.hp;
       E._setHpBar(ent);
     });
-    net.on('die', (m) => {
+    const onDie = (m) => {
       const ent = E.get(m.id);
       if (!ent) return;
+      if (ent.holdUntil > E.clock) { E.later(ent.holdUntil - E.clock + 0.001, () => onDie(m)); return; }
       ent.dead = true; ent.hp = 0; ent.timeline.length = 0;
       ent.model.setDead?.(true);
       this.dangers = this.dangers.filter((d) => d.id !== ent.id);
@@ -379,12 +388,13 @@ export class Game {
         this.hud.refreshMe(); this.hud.showDeath();
         this.sfx.play('die');
       }
-    });
+    };
+    net.on('die', onDie);
     net.on('revive', (m) => {
       const ent = E.get(m.id);
       if (!ent) return;
       ent.dead = false; ent.hp = m.hp;
-      ent.model.setDead?.(false);
+      ent.model.setDead?.(false); ent.fly = null; ent.fvx = ent.fvz = ent.hy = ent.hvy = 0;
       E._setHpBar(ent);
       if (ent.isMe) {
         state.me.dead = false; state.me.hp = m.hp;
@@ -547,6 +557,7 @@ export class Game {
       this.world.setMood(a.biome, a.kind === 'trial' || this._altar); this._altar = a.kind === 'trial';
       this.music.setMood(a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
+    this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);
     this._autoQuality(dt);
   }

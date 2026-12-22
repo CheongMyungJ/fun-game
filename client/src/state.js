@@ -24,7 +24,7 @@ export function load(key) { try { return localStorage.getItem(key); } catch { re
 export function store(key, v) { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, String(v)); } catch { /* 무시 */ } }
 
 const SETTINGS_KEY = 'tigerhill.settings';
-const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true, fps: 60 };
+const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true, fps: 60, vibrate: true, shake: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1 };
 function loadSettings() {
   try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { ...defaultSettings }; }
 }

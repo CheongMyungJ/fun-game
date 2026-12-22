@@ -13,11 +13,13 @@ import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { groundAt, heightAt, normalAt } from './engine/terrain.js';
+import { resolveCollision } from './engine/scatter.js';
 import { state, events, countItem } from './state.js';
 import { uiIcon } from './ui/icons.js';
 
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
-const _dir2 = [0, 0];
+const _camR = new THREE.Vector3();
+const _dir2 = [0, 0], _out = [0, 0];
 const ROLE_ICON = { shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), trial: uiIcon('trial') };
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
 
@@ -85,7 +87,7 @@ export class Entities {
       const d = Math.hypot(x - me.x, z - me.z);
       if (d > 36) return;
       if (big) { game.sfx.play(kind === 'fireball' ? 'fire' : 'boom'); game.cam.addShake(Math.max(0.04, 0.3 - d * 0.012)); }
-      else if (kind === 'arrow') game.sfx.play('thok');
+      else if (kind === 'arrow' && d < 24) game.sfx.hit('arrow', { gain: 0.3 * (1 - d / 24) });
     };
     // 전리품을 얻으면 몸 둘레에서 금빛 별이 오른다
     events.on('loot', (m) => {
@@ -101,7 +103,7 @@ export class Entities {
       model: null, group: null, plate: null, height: 1.8, radius: 0.5, timeline: [], name: '', lv: 0,
       showHpUntil: 0, windupUntil: 0, removeAt: 0, lastX: 0, lastZ: 0,
       // 연출용: 타격 정지, 밀림 반동(용수철), 발걸음, 외곽선 LOD, 무기 궤적
-      hitstop: 0, rc: 0, rcv: 0, rcx: 0, rcz: 0, stepX: 0, stepZ: 0, stepAcc: 0, stepSide: 1, stepHalf: -1, skipT: 0, olOn: true, trails: null, trailUntil: 0, tipPrev: null,
+      hitstop: 0, jit: 0, jitS: 1, hy: 0, hvy: 0, fvx: 0, fvz: 0, fly: null, last: null, rc: 0, rcv: 0, rcx: 0, rcz: 0, stepX: 0, stepZ: 0, stepAcc: 0, stepSide: 1, stepHalf: -1, skipT: 0, olOn: true, trails: null, trailUntil: 0, tipPrev: null,
     };
   }
 
@@ -154,7 +156,7 @@ export class Entities {
       if (e.k === 'p') {
         ent.name = e.n; ent.classId = e.c; ent.lv = e.lv;
         this._attach(ent, createCharacter({ classId: e.c, weaponTier: e.w || 1, seed: strHash(e.n) }));
-        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-hp"><i></i></div>`);
+        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
@@ -166,7 +168,7 @@ export class Entities {
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = lv - (state.me?.lv || 1);
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
-        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name} <span>Lv.${lv}</span></div><div class="pl-hp"><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
+        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name} <span>Lv.${lv}</span></div><div class="pl-hp"><b></b><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
         if (el) ent.plate.style.setProperty('--ec', el.color);
         if (ent.strong) this.setPoise(ent, e.po || 0);
       } else if (e.k === 'n') {
@@ -193,6 +195,7 @@ export class Entities {
     const me = this.me;
     if (ent.kind === 'm' && ent.dead && me && Math.hypot(ent.x - me.x, ent.z - me.z) < 45) {
       this.game.fx.poof(ent.x, ent.y, ent.z, { size: Math.min(2.2, 0.7 + ent.radius * 0.7) });
+      if (Math.hypot(ent.x - me.x, ent.z - me.z) < 18) this.game.sfx.play('pop');
     }
     this._destroy(ent);
     this.map.delete(id);
@@ -229,7 +232,9 @@ export class Entities {
 
   _setHpBar(ent) {
     const bar = ent.plate?.querySelector('.pl-hp i');
-    if (bar) bar.style.width = clamp((ent.hp / Math.max(1, ent.mhp)) * 100, 0, 100) + '%';
+    if (!bar) return;
+    const w = clamp((ent.hp / Math.max(1, ent.mhp)) * 100, 0, 100) + '%';
+    bar.style.width = w; bar.previousElementSibling.style.width = w;      // 흰 잔상은 CSS 가 한 박자 늦게 따라오게 한다
   }
   // 자세 게이지 0~100
   setPoise(ent, v) {
@@ -237,7 +242,11 @@ export class Entities {
     const bar = ent.plate?.querySelector('.pl-po i');
     if (bar) bar.style.width = v + '%';
   }
-  setHp(ent, hp) { ent.hp = hp; this._setHpBar(ent); ent.showHpUntil = this.clock + 6; }
+  setHp(ent, hp) {
+    ent.hp = hp; this._setHpBar(ent); ent.showHpUntil = this.clock + 6;
+    const el = ent.kind === 'm' && ent.plate?.querySelector('.pl-hp');
+    if (el) { const a = el.classList.contains('ha'); el.classList.toggle('ha', !a); el.classList.toggle('hb', a); }      // 같은 떨림 둘을 번갈아 켜 다시 시작시킨다
+  }
 
   setState(ent, st) {
     const was = ent.st;
@@ -264,17 +273,47 @@ export class Entities {
   setTitle(ent, ti) { const el = ent.plate?.querySelector('.pl-ti'); if (el) el.textContent = titleOf(ti)?.name || ''; }
 
   // ---------------------------------------------------------- 타격감 (보이는 것만 바꾼다. 실제 위치·판정은 그대로)
-  // 타격 정지: 잠깐 동작이 멎는다
-  freeze(ent, sec) { if (ent && sec > ent.hitstop) ent.hitstop = sec; }
+  // 타격 정지. jit: 멎어 있는 동안 부르르 떠는 폭(미터)
+  freeze(ent, sec, jit = 0) { if (!ent) return; if (sec > ent.hitstop) ent.hitstop = sec; if (jit > ent.jit) ent.jit = jit * Math.min(1.5, Math.max(1, ent.radius)); }
 
   // 맞은 쪽이 (dx, dz) 방향으로 밀리며 기울었다 돌아온다. k: 0..1
   hitReact(ent, dx, dz, k = 0.6) {
     if (!ent || ent.dead && ent.kind !== 'm') return;
     const len = Math.hypot(dx, dz);
     if (len > 1e-4) { ent.rcx = dx / len; ent.rcz = dz / len; } else { ent.rcx = -Math.sin(ent.r); ent.rcz = -Math.cos(ent.r); }
-    ent.rcv += 8.5 * k / Math.max(1, ent.radius * 1.3);
+    ent.rcv += (ent.isMe ? 8.5 : 12) * k / Math.max(1, ent.radius * 1.3);
+    if (ent.rcv > 14) ent.rcv = 14;
     const sr = Math.sin(ent.r), cr = Math.cos(ent.r);
     ent.model.impact?.(Math.min(1, 0.45 + k * 0.6), ent.rcx * cr - ent.rcz * sr, ent.rcx * sr + ent.rcz * cr);
+  }
+
+  // 붕 떠올랐다 떨어진다. v: 솟는 빠르기(m/s)
+  hop(ent, v) { if (ent && !ent.boss && ent.radius < 1.15 && !ent.isMe && !(ent.hy > 0.05)) { ent.hvy = v; ent.hy = 0.01; } }
+
+  // 뜬 몸과 날아가는 몸(보이는 것만). 멎어 있는 동안에는 기다린다
+  _air(ent, dt) {
+    if (ent.hitstop > 0) return;
+    if (ent.hy > 0 || ent.hvy > 0) {
+      ent.hvy -= 27 * dt; ent.hy += ent.hvy * dt;
+      if (ent.hy <= 0) {
+        const v = -ent.hvy, me = this.me, d = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99;
+        ent.hy = 0; ent.hvy = 0;
+        if (d < 30 && v > 1.6 && ent.y > -0.2) {
+          this.game.fx.dust(ent.x, ent.y, ent.z, { n: ent.dead ? 6 : 3, size: 0.34 + ent.radius * 0.3, speed: 1.4 + v * 0.25, ring: ent.radius * 0.5, life: 0.45 });
+          if (ent.dead) { this.game.sfx.hit('bodyfall', { gain: Math.min(0.75, 0.16 * v) * Math.max(0.2, 1 - d / 30), rate: 1.15 - Math.min(0.35, ent.radius * 0.2) }); if (d < 9) this.game.cam.addShake(Math.min(0.06, 0.01 * v)); }
+        }
+        if (ent.dead && v > 3) { ent.hvy = v * 0.3; ent.hy = 0.005; }        // 한 번 튄다
+      }
+    }
+    if (ent.fvx || ent.fvz) {
+      const nx = ent.x + ent.fvx * dt, nz = ent.z + ent.fvz * dt;
+      resolveCollision(nx, nz, Math.min(0.6, ent.radius), _out);
+      if (Math.hypot(_out[0] - nx, _out[1] - nz) > 0.01) { ent.fvx *= 0.4; ent.fvz *= 0.4; }
+      ent.x = ent.tx = _out[0]; ent.z = ent.tz = _out[1];
+      const e = Math.exp(-dt * (ent.hy > 0 ? 0.7 : 7.5));
+      ent.fvx *= e; ent.fvz *= e;
+      if (Math.abs(ent.fvx) + Math.abs(ent.fvz) < 0.06) ent.fvx = ent.fvz = 0;
+    }
   }
 
   // 근접 무기 궤적을 dur 초 동안 켠다
@@ -320,7 +359,7 @@ export class Entities {
   _pose(ent, dist) {
     const m = ent.model;
     if (m.lookYaw === undefined) return;
-    m.ground = dist < 22 && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) ? groundAt : null;
+    m.ground = dist < 22 && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) && !(ent.hy > 0) ? groundAt : null;
     let t = null;
     if (!ent.dead) {
       if (ent.isMe) { const g = this.game.player?.target; t = g && !g.dead && this.map.get(g.id) === g && Math.hypot(g.x - ent.x, g.z - ent.z) < 16 ? g : null; }
@@ -338,7 +377,7 @@ export class Entities {
     this.clock += dt;
     const me = this.me;
     const w = window.innerWidth, h = window.innerHeight;
-    const camPos = camera.position;
+    const camPos = camera.position, camR = _camR.setFromMatrixColumn(camera.matrixWorld, 0);
     const showNames = state.settings.showNames;
     if (this.pending.length) {
       const due = this.pending.filter((e) => e.at <= this.clock);
@@ -353,7 +392,8 @@ export class Entities {
         const dx = ent.tx - ent.x, dz = ent.tz - ent.z;
         const d = Math.hypot(dx, dz);
         if (d > 14) { ent.x = ent.tx; ent.z = ent.tz; }
-        else if (d > 0.001) { const k = 1 - Math.exp(-dt * 13); ent.x += dx * k; ent.z += dz * k; }
+        // 멎어 있는 동안에는 자리도 멎었다가 한꺼번에 밀려난다
+        else if (d > 0.001 && !(ent.hitstop > 0)) { const k = 1 - Math.exp(-dt * 13); ent.x += dx * k; ent.z += dz * k; }
         ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 14));
         const ref = ent.kind === 'm' ? ent.def.speed : RUN_SPEED;
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
@@ -361,12 +401,13 @@ export class Entities {
         ent.model.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
       }
       if (ent.kind !== 'npc' && ent.kind !== 'n' || ent.isMe) {
+        if (ent.hy > 0 || ent.hvy > 0 || ent.fvx || ent.fvz) this._air(ent, dt);
         const gy = Math.max(groundAt(ent.x, ent.z), -0.9) + (ent.yOff || 0);
         ent.y = gy;
         // 밀림 반동(용수철): 맞은 방향으로 살짝 밀리고 기울었다가 돌아온다
         let ox = 0, oz = 0, tiltX = 0, tiltZ = 0;
         if (ent.rc !== 0 || ent.rcv !== 0) {
-          for (let h = dt; h > 1e-5; h -= 1 / 120) {      // 프레임이 느려도 터지지 않게 잘게 나눈다
+          for (let h = ent.hitstop > 0 ? dt * 0.12 : dt; h > 1e-5; h -= 1 / 120) {      // 프레임이 느려도 터지지 않게 잘게 나눈다
             const st = Math.min(h, 1 / 120);
             ent.rcv += (-240 * ent.rc - 22 * ent.rcv) * st;
             ent.rc += ent.rcv * st;
@@ -379,7 +420,16 @@ export class Entities {
             tiltZ = -(ent.rcx * cr - ent.rcz * sr) * tk;
           }
         }
-        ent.group.position.set(ent.x + ox, gy, ent.z + oz);
+        if (ent.fly) {
+          const y = ent.fly, k = Math.sin(Math.PI * Math.min(1, y.t / y.dur)) * y.k, sr = Math.sin(ent.r), cr = Math.cos(ent.r);
+          if (!(ent.hitstop > 0) && (y.t += dt) >= y.dur) ent.fly = null;
+          tiltX += (y.dx * sr + y.dz * cr) * k; tiltZ -= (y.dx * cr - y.dz * sr) * k;
+        }
+        // 멎어 있는 동안 부르르 떤다
+        if (ent.jit > 0) {
+          if (ent.hitstop > 0) { ent.jitS = -ent.jitS; const j = ent.jit * ent.jitS * Math.min(1, ent.hitstop * 14); ox -= camR.x * j; oz -= camR.z * j; } else ent.jit = 0;
+        }
+        ent.group.position.set(ent.x + ox, gy + ent.hy, ent.z + oz);
         ent.group.rotation.set(tiltX, ent.r, tiltZ);
         // 발걸음 먼지 / 물 튀김
         const sdx = ent.x - ent.stepX, sdz = ent.z - ent.stepZ, sd = Math.hypot(sdx, sdz);
@@ -421,6 +471,7 @@ export class Entities {
       if (!far && ent.model.update) {
         // 타격 정지: 잠깐 동작이 거의 멎는다
         this._pose(ent, dist);
+        ent.model.tickFlash?.(dt);
         if (ent.hitstop > 0) { ent.hitstop -= dt; ent.model.update(dt * 0.05); }
         else if (dist > 42 && ent.skipT === 0) ent.skipT = dt;      // 멀리 있으면 두 프레임에 한 번만 움직인다
         else { ent.model.update(dt + ent.skipT); ent.skipT = 0; }

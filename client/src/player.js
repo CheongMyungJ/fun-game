@@ -11,6 +11,7 @@ import { net } from './net.js';
 import { heightAt, groundAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
 import { playAction, playDodge, playHeal, playSparkle } from './combatfx.js';
+import { buzz } from './impact.js';
 import { openPanel } from './ui/panels.js';
 
 const out2 = [0, 0];
@@ -256,7 +257,7 @@ export class PlayerController {
     if (!def) return false;
     this.cancelChannel();
     let r = this.inputMoving ? this.moveYaw : ent.r;
-    let d, lunge = null;
+    let d, lunge = null, leap = null;
     const blink = def.move && def.move.blink;
     const h0 = def.hits[0];
     const reach = def.basic ? (h0.range || this.cls.range) : def.range;
@@ -267,10 +268,12 @@ export class PlayerController {
         r = Math.atan2(dx, dz);
         this.target = tgt;
         if (def.aim === 'ground') d = clamp(dist, 1.5, def.aimMax || 15);
-        if (def.basic && h0.shape === 'arc') {
+        if ((def.basic || !def.move) && h0?.shape === 'arc') {      // 한 걸음 모자라면 다가붙으며 벤다
           const gap = dist - tgt.radius - (h0.range - 0.7);
           if (gap > 0.15 && gap < 3.4) lunge = { dist: Math.min(gap, 2.6), t0: 0, t1: 0.1 };
         }
+        // 뛰어올라 내려찍기: 상대를 뛰어넘지 않고 칼이 닿는 자리에 내려선다
+        if (def.anim === 'leapSmash' && def.move) leap = { ...def.move, dist: clamp(dist - tgt.radius - 1.2, 0, def.move.dist) };
       }
     }
     if (def.aim === 'ground' && d === undefined) d = def.aimDefault || 8;
@@ -279,7 +282,7 @@ export class PlayerController {
     const msg = { t: 'cast', k, x: r2(ent.x), z: r2(ent.z), r: r3(r) };
     if (d !== undefined) msg.d = r2(d);
     net.send(msg);
-    this.action = { def, k, t: 0, r, lunge };
+    this.action = { def, k, t: 0, r, lunge: leap || lunge };
     ent.r = r;
     if (!def.basic) {
       this.spent = { k, cd: state.cds[k] || 0, mp: def.mp, rage: def.ult ? me.rage : 0 };   // 서버가 거절하면 되돌린다
@@ -295,7 +298,7 @@ export class PlayerController {
 
   // 서버가 시전을 거부했을 때
   castDenied(k, why) {
-    if (this.action && this.action.k === k) { this.action = null; this.ent.model.stop(); }
+    if (this.action && this.action.k === k) { this.action.cut = true; this.action = null; this.ent.model.stop(); }
     const s = this.spent, me = state.me;
     if (s?.k !== k) return;
     this.spent = null;
@@ -314,6 +317,7 @@ export class PlayerController {
     const cost = this.dodgeCost();
     if (me.sta < cost) { events.emit('nosta', {}); return false; }
     this.cancelChannel();
+    if (this.action && this.busy()) this.action.cut = true;      // 서버도 아직 안 나간 판정을 끊는다
     this.action = null; this.buffer = null;
     const r = this.inputMoving ? this.moveYaw : ent.r;
     this.dodge = { t: 0, r };
@@ -425,7 +429,7 @@ export class PlayerController {
       if (!this.fishing) return;
       this.fishing.state = 'bite';
       this.game.sfx.play('bite');
-      if (navigator.vibrate) { try { navigator.vibrate(80); } catch { /* 무시 */ } }
+      buzz(80, true);
       events.emit('fishing', { state: 'bite', win: msg.win });
     } else {
       if (msg.s === 'catch') {

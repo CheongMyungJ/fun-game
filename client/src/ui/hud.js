@@ -45,7 +45,7 @@ const HTML = `
   <div class="hud-party hidden"></div>
 </div>
 <div class="hud-zone"></div>
-<div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
+<div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><b></b><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
 <div class="hud-line hidden"></div>
 <div class="hud-cut"></div>
 <div class="hud-combo hidden"><b></b><span>연타</span></div>
@@ -76,6 +76,7 @@ const HTML = `
 <div class="hud-nav hidden"><span class="nav-ic">${uiIcon('walk')}</span><b></b><em></em><button class="nav-stop">멈춤</button></div>
 <div class="hud-notice hidden"></div>
 <div class="hud-fish hidden"><div class="fish-icon">${uiIcon('hook')}</div><div class="fish-text"></div></div>
+<div class="hud-focus"></div>
 <div id="dmg"></div>
 <div class="hud-chat"><div class="chat-log"></div></div>
 <button class="chat-btn">${uiIcon('chat')}<i class="dot hidden"></i></button>
@@ -791,18 +792,35 @@ export class Hud {
   hideDeath() { this.q('.hud-death').classList.add('hidden'); this.el.classList.remove('dying'); }
 
   // ---------------------------------------------------------- 피해 숫자
-  damage(ent, amount, kind) {
-    const cam = this.game.world.camera;
-    _v.set(ent.x + (Math.random() - 0.5) * 0.8, ent.y + ent.height * 0.8 + Math.random() * 0.4, ent.z + (Math.random() - 0.5) * 0.8).project(cam);
+  // (dx, dz): 때린 방향. 숫자가 그쪽으로 튀어 오른다
+  damage(ent, amount, kind, dx = 0, dz = 0) {
+    const cam = this.game.world.camera, now = performance.now();
+    // 잇달아 뜨는 숫자가 겹치지 않게 자리를 번갈아 쓴다
+    if (now - (ent.dnAt || 0) > 700) ent.dnI = 0;
+    const i = ent.dnI = (ent.dnI || 0) + 1, slot = (i - 1) % 5;
+    ent.dnAt = now;
+    _v.set(ent.x, ent.y + (ent.hy || 0) + ent.height * 0.82, ent.z).project(cam);
     if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) return;
     let el = this.dmgPool.pop();
     if (!el) { el = document.createElement('div'); this.q('#dmg').appendChild(el); }
     el.className = 'dn ' + kind;
     el.textContent = kind === 'miss' ? '회피' : kind === 'evade' ? '간파!' : kind === 'broke' ? '무너짐!' : kind === 'heal' ? '+' + amount : String(amount);
-    el.style.left = ((_v.x * 0.5 + 0.5) * window.innerWidth).toFixed(0) + 'px';
-    el.style.top = ((-_v.y * 0.5 + 0.5) * window.innerHeight).toFixed(0) + 'px';
-    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    const side = dx * -Math.cos(this.game.cam.yaw) + dz * Math.sin(this.game.cam.yaw);      // 화면에서 튀는 쪽
+    const H = window.innerHeight, x = (_v.x * 0.5 + 0.5) * window.innerWidth + ((slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 0.075 + (Math.random() - 0.5) * 0.02) * H;
+    const y = (-_v.y * 0.5 + 0.5) * H - slot * 0.028 * H;
+    el.style.left = Math.max(30, Math.min(window.innerWidth - 30, x)).toFixed(0) + 'px';
+    el.style.top = Math.max(34, y).toFixed(0) + 'px';
+    el.style.setProperty('--dx', (side * 0.07 * H + (slot % 2 ? 1 : -1) * 0.012 * H).toFixed(0) + 'px');
     setTimeout(() => { el.className = 'dn off'; this.dmgPool.push(el); }, 850);
+  }
+  // 집중선: 끝장내는 한 방에 화면 가장자리로 쏠리는 빗살이 스친다
+  focusLines(k = 0.6) {
+    const now = performance.now();
+    if (now - (this._focusAt || 0) < 500 || state.settings.shake === 0) return;
+    this._focusAt = now;
+    const el = this.q('.hud-focus');
+    el.style.setProperty('--k', k);
+    el.classList.toggle('fa', !(this._fa = !this._fa)); el.classList.toggle('fb', this._fa);
   }
 
   // ---------------------------------------------------------- 매 프레임
@@ -861,7 +879,8 @@ export class Hud {
     }
     if (this.bossEnt) {
       const b = this.bossEnt;
-      this.q('.bar.boss i').style.width = Math.max(0, (b.hp / b.mhp) * 100) + '%';
+      const w = Math.max(0, (b.hp / b.mhp) * 100) + '%';
+      this.q('.bar.boss i').style.width = w; this.q('.bar.boss b').style.width = w;
       const broken = (b.brokenUntil || 0) > this.game.ents.clock, po = this.q('.bar.poise');
       po.classList.toggle('broken', broken);
       po.firstChild.style.width = (broken ? 100 : b.poise || 0) + '%';

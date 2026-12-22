@@ -1,5 +1,7 @@
-// 효과음: 외부 파일 없이 WebAudio 로 합성한다.
+// 효과음: 외부 파일 없이 WebAudio 로 합성한다. 타격음은 hitsound.js 에서 미리 구워 두고 겹쳐 튼다.
 import { state } from './state.js';
+import { bake, SOUNDS, VARIANTS } from './hitsound.js';
+import { clamp } from '@shared/noise.js';
 
 export class Sfx {
   constructor() {
@@ -18,18 +20,78 @@ export class Sfx {
     if (!AC) return;
     try {
       this.ctx = new AC();
+      // 모든 소리가 마지막에 지나는 길: 한꺼번에 겹쳐도 찢어지지 않게 0.7 위만 둥글게 누른다(입력을 반으로 줄여 ±2 까지 받는다)
+      const out = this.ctx.createGain(), soft = this.ctx.createWaveShaper();
+      out.gain.value = 0.5;
+      soft.curve = Float32Array.from({ length: 1025 }, (_, i) => { const v = (i / 512 - 1) * 2, a = Math.abs(v); return a <= 0.7 ? v : Math.sign(v) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); });
+      out.connect(soft); soft.connect(this.ctx.destination);
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.42;
       // 여러 소리가 겹쳐도 찢어지지 않게 눌러 준다
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.12;
       this.master.connect(comp);
-      comp.connect(this.ctx.destination);
+      comp.connect(out);
+      // 타격음은 따로 낸다: 앞머리의 '딱' 하는 순간이 눌려 뭉개지지 않게 한계만 막는다
+      this.hits = this.ctx.createGain();
+      this.hits.gain.value = 0.34;
+      const lim = this.ctx.createDynamicsCompressor();
+      lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.07;
+      this.hits.connect(lim); lim.connect(out);
+      // 배경 음악이 지나는 길: 센 타격 때 잠깐 눌러 타격음이 도드라지게 한다
+      this.bus = this.ctx.createGain();
+      this.bus.connect(out);
+      this._bakeAll();
       const len = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, len, len);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     } catch { this.ctx = null; }
+  }
+
+  // 타격음을 한 벌씩, 화면이 끊기지 않게 틈틈이 굽는다. 자주 쓰는 것부터
+  _bakeAll() {
+    this.baked = {};
+    const jobs = [];
+    for (let v = 0; v < VARIANTS; v++) for (const k of Object.keys(SOUNDS)) jobs.push([k, v]);
+    const next = () => {
+      const j = jobs.shift();
+      if (!j || !this.ctx) return;
+      try {
+        const [k, v] = j, a = bake(SOUNDS[k], this.ctx.sampleRate, Math.random, 1 + (v - 1) * 0.05), b = this.ctx.createBuffer(1, a.length, this.ctx.sampleRate);
+        b.copyToChannel(a, 0);
+        (this.baked[k] ||= []).push(b);
+      } catch { return; }
+      setTimeout(next, 24);
+    };
+    setTimeout(next, 60);
+  }
+
+  // 구워 둔 소리. gain: 크기, rate: 높낮이, pan: 왼쪽 -1 … 1 오른쪽, delay: 초
+  hit(name, { gain = 1, rate = 1, pan = 0, delay = 0, gap = 32 } = {}) {
+    if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return false;
+    const set = this.baked?.[name];
+    if (!set) return false;
+    const now = performance.now();
+    if (now - (this.last.get(name) || 0) < gap) return true;
+    this.last.set(name, now);
+    const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
+    // 같은 벌이 거듭 나오지 않게 돌아가며 쓴다
+    const i = this.last.get('#' + name) || 0;
+    this.last.set('#' + name, (i + 1) % set.length);
+    src.buffer = set[i % set.length];
+    src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+    g.gain.value = gain;
+    src.connect(g);
+    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); g.connect(p); p.connect(this.hits); } else g.connect(this.hits);
+    src.start(c.currentTime + delay);
+    return true;
+  }
+  // 배경 음악을 잠깐 눌렀다 놓는다
+  duck(k = 0.4, sec = 0.12) {
+    if (!this.bus) return;
+    const t = this.ctx.currentTime, g = this.bus.gain;
+    g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.012); g.setTargetAtTime(1, t + sec, 0.16);
   }
 
   // 화면이 꺼지거나 다른 앱으로 가면 소리를 멈춘다
@@ -88,14 +150,9 @@ export class Sfx {
       case 'blink': T('sine', 300, 1900, 0.11, 0.14); N('bandpass', 4200, 900, 0.16, 0.14, 1.2, 0.03); T('sine', 1900, 500, 0.12, 0.08, 0.1); break;
       case 'stealth': N('lowpass', 2600, 260, 0.36, 0.26); T('sine', 520, 180, 0.3, 0.07); break;
       // ---- 맞음
-      case 'hit': N('lowpass', 2000, 260, 0.085, 0.52); T('sine', 170, 58, 0.11, 0.3); T('square', 820, 260, 0.03, 0.07); break;
-      case 'cut': N('lowpass', 2400, 320, 0.07, 0.42); N('bandpass', 4600, 7200, 0.09, 0.16, 5); T('sine', 190, 64, 0.09, 0.22); T('triangle', 2500, 1700, 0.07, 0.05); break;
       case 'thok': N('lowpass', 2800, 520, 0.05, 0.42); T('triangle', 400, 150, 0.07, 0.2); break;
-      case 'crit': N('lowpass', 3000, 240, 0.16, 0.62); T('sine', 210, 38, 0.24, 0.5); T('square', 1000, 220, 0.04, 0.1);
-        T('triangle', 1760, 1740, 0.3, 0.09, 0.02); T('triangle', 2640, 2600, 0.24, 0.06, 0.03); N('bandpass', 5200, 7600, 0.14, 0.14, 6, 0.01); break;
-      case 'hurt': T('sawtooth', 200, 78, 0.16, 0.2); N('lowpass', 1100, 180, 0.13, 0.4); T('sine', 120, 50, 0.14, 0.25); break;
-      case 'thud': T('sine', 125, 42, 0.2, 0.52); N('lowpass', 600, 110, 0.15, 0.42); break;
-      case 'boom': T('sine', 118, 28, 0.46, 0.75); N('lowpass', 1300, 80, 0.44, 0.62); N('bandpass', 2600, 500, 0.12, 0.2, 0.8); N('highpass', 3200, 5200, 0.05, 0.1, 0.7, 0.05); break;
+      case 'thud': this.hit('bodyfall', { gain: 0.7 }); T('sine', 125, 42, 0.2, 0.52); N('lowpass', 600, 110, 0.15, 0.42); break;
+      case 'boom': this.hit('heavy', { gain: 0.9, rate: 0.78 }); T('sine', 118, 28, 0.46, 0.75); N('lowpass', 1300, 80, 0.44, 0.62); N('bandpass', 2600, 500, 0.12, 0.2, 0.8); N('highpass', 3200, 5200, 0.05, 0.1, 0.7, 0.05); break;
       case 'fire': T('sine', 140, 34, 0.38, 0.6); N('lowpass', 1800, 120, 0.4, 0.55); N('bandpass', 900, 2600, 0.3, 0.16, 0.7, 0.05); N('highpass', 4200, 2600, 0.2, 0.07, 0.7, 0.1); break;
       case 'thunder': N('highpass', 6000, 2600, 0.035, 0.5); N('lowpass', 5200, 130, 0.55, 0.72, 1, 0.02); T('sawtooth', 92, 30, 0.36, 0.3, 0.02); N('lowpass', 420, 70, 0.7, 0.3, 1, 0.2); break;
       case 'frost': N('highpass', 5200, 1900, 0.3, 0.22); T('sine', 1560, 2400, 0.22, 0.08); [1900, 2500, 3300].forEach((f, i) => T('triangle', f, f * 0.98, 0.2, 0.06, 0.04 + i * 0.05)); N('bandpass', 3000, 6000, 0.08, 0.18, 4, 0.02); break;

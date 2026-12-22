@@ -71,7 +71,7 @@ export class Music {
   _tick() {
     const sctx = this.sfx.ctx;
     if (!sctx || sctx.state !== 'running') return;
-    if (!this.ctx) this._attach(sctx, sctx.destination);
+    if (!this.ctx) this._attach(sctx, this.sfx.bus || sctx.destination);
     const want = state.settings.bgm !== false && !document.hidden;
     if (want !== this.on) {
       this.on = want;

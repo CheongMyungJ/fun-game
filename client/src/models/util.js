@@ -937,9 +937,17 @@ export class RigModel {
     if (!on) { this.deadW = 0; this.D.fill(0); this.Dv.fill(0); this._gw = 1; }
   }
 
-  flash(hex = 0xffffff) {
-    this._flashT = 0.12;
-    for (const m of this._mats) if (m.emissive) m.emissive.set(hex).multiplyScalar(0.7);
+  // 맞은 순간의 번쩍임: 두어 프레임 환했다가 빠르게 사그라든다. k: 밝기
+  flash(hex = 0xffffff, k = 0.7) {
+    if (this._flashT > FLASH - 0.03) return;      // 잇달아 맞아도 하얗게 머물러 있지 않게
+    this._flashT = FLASH; this._flashHex = hex; this._flashK = k;
+    for (const m of this._mats) if (m.emissive) m.emissive.set(hex).multiplyScalar(k);
+  }
+  tickFlash(dt) {
+    if (!(this._flashT > 0)) return;
+    this._flashT -= dt;
+    const e = this._flashT <= 0 ? 0 : Math.min(1, this._flashT / (FLASH - 0.035));
+    for (const m of this._mats) if (m.emissive) m.emissive.set(this._flashHex).multiplyScalar(this._flashK * e * e);
   }
 
   // 맞았을 때 움찔하는 반동. k: 0..1, (lx, lz): 힘이 향하는 쪽(모델 기준, +z 앞 / +x 왼쪽)
@@ -1086,10 +1094,7 @@ export class RigModel {
     const rig = this.rig, P = this.P, Q = this.Q, D = this.D, Dv = this.Dv, n3 = rig.count * 3;
     this.time += dt;
     this._track(dt);
-    if (this._flashT > 0) {
-      this._flashT -= dt;
-      if (this._flashT <= 0) for (const m of this._mats) if (m.emissive) m.emissive.setRGB(0, 0, 0);
-    }
+    if (!this.inWorld) this.tickFlash(dt);
 
     this.locomotion(P, this.time, this.move, dt);
 
@@ -1098,7 +1103,7 @@ export class RigModel {
     const a = this.action;
     if (this.dead && (this.deadAct || this.deadPose)) {
       if (!this.deadAct) this.deadAct = this._fallKeys();
-      this.deadT += dt;
+      this.deadT += dt * (this.deadRate || 1);
       this.deadW = Math.min(1, this.deadT / 0.6);
       sampleAction(this.deadAct, Math.min(1, this.deadT / this.deadAct.dur), Q);
       w = wl = wr = 1; { const f = this.deadAct.fall || FALL; gw = 1 - EASE.io(Math.min(1, Math.max(0, (this.deadT / this.deadAct.dur - f[0]) / (f[1] - f[0])))); }
@@ -1225,6 +1230,7 @@ export class RigModel {
 }
 const _dp = new THREE.Vector3(), _ds = new THREE.Vector3(), _dr = new THREE.Vector3(), _dv = new THREE.Vector3(), _dt = new THREE.Vector3(), _dl = new THREE.Vector3();
 const _dq = new THREE.Quaternion(), _dqi = new THREE.Quaternion(), _dqq = new THREE.Quaternion(), _dident = new THREE.Quaternion();
+const FLASH = 0.13;                       // 맞은 번쩍임이 남는 시간(초)
 RigModel.prototype.squash = 1;            // 맞았을 때 찌그러지는 정도
 RigModel.prototype.rollBone = -1;
 RigModel.prototype.legMask = null;

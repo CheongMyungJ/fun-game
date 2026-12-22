@@ -3,7 +3,8 @@ import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.j
 import { terrainHeight, inTown, inBounds } from '../../shared/world.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN } from '../../shared/protocol.js';
 import { hurtDamage } from '../../shared/formulas.js';
-import { inShape, spawnProjectiles, damagePlayer } from './combat.js';
+import { inShape } from '../../shared/geom.js';
+import { spawnProjectiles, damagePlayer } from './combat.js';
 import { isInvulnerable } from './player.js';
 import { rewardKill } from './rewards.js';
 import { gridOf } from './aoi.js';

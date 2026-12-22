@@ -32,7 +32,7 @@ const PM = {
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
 };
 
-const _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _hp = new THREE.Vector3();
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const waterY = (x, z) => Math.max(groundAt(x, z), 0);
 
@@ -93,6 +93,13 @@ vec4 fxShape(float shape, vec2 uv, float k, float seed, vec3 cA, vec3 cB) {
     float ad = fwidth(d) + 0.002;
     cover = 1.0 - smoothstep(-ad, ad, d);
     core = cover * step(0.0, uv.x * 0.8 + uv.y * 0.35);
+  } else if (shape > 7.5) {          // 8 칼자국: 한쪽 끝에서 다른 끝으로 순식간에 그어지고, 양 끝이 뾰족한 채 가늘어진다
+    float y1 = -1.0 + 2.0 * min(1.0, k / 0.16 + 0.35);
+    float w = (1.0 - uv.y * uv.y) * (1.0 - smoothstep(0.28, 1.0, k)) * smoothstep(0.0, 0.12, y1 - uv.y);
+    float d = abs(uv.x) - w * 0.95;
+    float ad = fwidth(uv.x) + 0.002;
+    cover = 1.0 - smoothstep(-ad, ad, d);
+    core = 1.0 - smoothstep(-ad, ad, abs(uv.x) - w * 0.55);
   } else {                           // 7 불꽃: 위로 뾰족한 물방울
     float t = uv.y * 0.5 + 0.5;
     float sway = sin(t * 5.0 + seed * 20.0 + k * 9.0) * 0.14 * t;
@@ -108,7 +115,7 @@ vec4 fxShape(float shape, vec2 uv, float k, float seed, vec3 cA, vec3 cB) {
 
 // ------------------------------------------------------------------ GPU 입자
 const PCAP = 768, PS = 24;
-const SH = { disc: 0, glint: 1, star: 2, ring: 3, puff: 4, streak: 5, shard: 6, flame: 7 };
+const SH = { disc: 0, glint: 1, star: 2, ring: 3, puff: 4, streak: 5, shard: 6, flame: 7, cut: 8 };
 
 class Particles {
   constructor(scene, uTime) {
@@ -730,7 +737,10 @@ export class FX {
     this.pools = new Map();
     this.parts = new Particles(scene, this.uTime);
     this.trailPool = [];
+    this.holdT = 0;           // 타격 정지 동안 베기 궤적도 함께 멎는다
   }
+
+  hold(sec) { this.holdT = Math.max(this.holdT, sec); }
 
   // ---------------------------------------------------------- 내부
   _take(key, make) {
@@ -755,8 +765,11 @@ export class FX {
 
   update(dt) {
     this.uTime.value += dt;
+    const real = dt, still = this.holdT > 0;
+    if (still) this.holdT -= dt;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
+      dt = still && e.arc ? real * 0.1 : real;
       e.t += dt;
       const k = e.life > 0 ? Math.min(1, e.t / e.life) : 0;
       if (e.update && e.update(k, dt, e) === false) e.dead = true;
@@ -837,6 +850,69 @@ export class FX {
       this.line(x, y, z, { color, len: 3.4 * s, width: 0.13 * s, ang: a, life: 0.18 });
       if (crit) this.line(x, y, z, { color, len: 2.6 * s, width: 0.1 * s, ang: a + 1.75, life: 0.2, delay: 0.03 });
     }
+  }
+
+  // 몸에 묻히지 않게 카메라 쪽으로 조금 당긴 자리
+  _front(x, y, z, k = 0.45) {
+    const cam = this.camera;
+    if (!cam) return _hp.set(x, y, z);
+    _hp.set(cam.position.x - x, cam.position.y - y, cam.position.z - z).normalize().multiplyScalar(k);
+    _hp.x += x; _hp.y += y; _hp.z += z;
+    return _hp;
+  }
+
+  // 세계 방향 v 로 그어진 칼자국: 몸을 가로지르는 가늘고 긴 빛줄
+  cutLine(x, y, z, v, { color = '#ffffff', core = '#ffffff', len = 2.6, width = 0.16, life = 0.15, delay = 0 } = {}) {
+    this.parts.spawn(SH.cut, x, y, z, v[0] * 0.8, v[1] * 0.8, v[2] * 0.8, life, width, width, C(color), C(core), 0, 0, -len / width, 0.85, 0, 0, delay);
+  }
+
+  // 무기가 몸에 닿은 자리. p: 세기 0..1, cuts: 칼이 지나간 방향들(세계), mat: 맞은 몸의 재질, tint: 그 몸의 색
+  strike(x, y, z, { color = '#ffe9a8', core = '#ffffff', p = 0.4, dir = null, cuts = null, size = 1, mat = 'flesh', tint = '#c0a080', tint2 = '#ffffff' } = {}) {
+    const f = this._front(x, y, z), P = this.parts, cA = C(color), s = size * (0.78 + 0.62 * p);
+    x = f.x; y = f.y; z = f.z;
+    // 닿는 순간의 섬광: 아주 짧고 밝게
+    P.spawn(SH.disc, x, y, z, 0, 0, 0, 0.06, (cuts ? 0.7 : 0.95) * s, 0.45 * s, lite(color), WHITE, 0, 0, 0, 0.75);
+    if (cuts) for (let i = 0; i < cuts.length; i++) {
+      // 칼: 몸을 가로지르는 긴 칼자국. 무기가 지나간 방향 그대로라 '베었다'가 한눈에 읽힌다
+      const v = cuts[i];
+      this.cutLine(x, y, z, v, { color, core, len: (2.7 + 1.9 * p) * size, width: (0.3 + 0.26 * p) * size, life: 0.17 + 0.1 * p, delay: i * 0.03 });
+      // 칼이 빠져나간 쪽으로 불꽃이 쏠린다
+      for (let k = this._n(6 + 9 * p); k > 0; k--) {
+        const u = rnd(5, 14) * (0.7 + 0.6 * p);
+        P.spawn(SH.streak, x + v[0] * 0.35, y + v[1] * 0.35, z + v[2] * 0.35, v[0] * u + rnd(-1.8, 1.8), v[1] * u * 0.7 + rnd(-0.4, 3.2), v[2] * u + rnd(-1.8, 1.8), rnd(0.16, 0.34), 0.15 * s, 0.05 * s, cA, WHITE, 12, 3, 0.34, 0.45);
+      }
+    } else {
+      P.spawn(SH.star, x, y, z, 0, 0, 0, 0.12 + 0.08 * p, 1.1 * s, (1.7 + 0.7 * p) * s, cA, WHITE, 0, 0, 0, 0.7, rnd(0, 6.28));
+      this.sparks(x, y, z, { color, n: 5 + 6 * p, speed: (6 + 4 * p) * Math.sqrt(size), dir, size: 0.14 * s, life: 0.28 });
+    }
+    if (p > 0.45) this.ringBB(x, y, z, { color, size: 2.3 * s, life: 0.16 + 0.06 * p });
+    this.debris(x, y, z, { p, dir, size, mat, tint, tint2 });
+  }
+
+  // 맞은 몸에서 튀는 것: 털·나뭇조각·돌조각·비늘
+  debris(x, y, z, { p = 0.4, dir = null, size = 1, mat = 'flesh', tint = '#c0a080', tint2 = '#ffffff' } = {}) {
+    const P = this.parts, a = C(tint), b = C(tint2), dx = dir ? dir[0] : 0, dz = dir ? dir[1] : 0;
+    const n = this._n((mat === 'stone' || mat === 'wood' ? 5 : 4) + 7 * p), out = (mat === 'fur' ? 3 : 4.6) * (0.7 + 0.7 * p);
+    for (let i = 0; i < n; i++) {
+      const vx = dx * out * rnd(0.3, 1.3) + rnd(-2, 2), vz = dz * out * rnd(0.3, 1.3) + rnd(-2, 2), vy = rnd(0.6, 3.6) * (0.7 + 0.5 * p), c = i % 3 ? a : b;
+      if (mat === 'fur') P.spawn(SH.streak, x + vx * 0.07, y + vy * 0.09, z + vz * 0.07, vx * 1.5, vy * 1.4, vz * 1.5, rnd(0.3, 0.6), 0.075 * size, 0.05 * size, a, lite(tint), 9, 2.4, -rnd(2, 3.6), 1);      // 털 뭉치
+      else if (mat === 'stone' || mat === 'wood') P.spawn(SH.shard, x, y, z, vx, vy * 1.3, vz, rnd(0.4, 0.75), rnd(0.12, 0.3) * size, rnd(0.08, 0.2) * size, c, lite(tint), 17, 0.5, 0, 1, rnd(0, 6.28), rnd(-14, 14));
+      else P.spawn(SH.shard, x, y, z, vx, vy, vz, rnd(0.25, 0.5), rnd(0.09, 0.2) * size, 0.05 * size, c, mat === 'scale' ? WHITE : lite(tint), 13, 1.2, 0, 1, rnd(0, 6.28), rnd(-12, 12));
+    }
+    if (mat === 'stone') this.puffs(x, y, z, { color: '#b8b4aa', color2: '#e8e4da', n: 3, speed: 1.4, size: 0.4 * size, life: 0.4, up: 0.6, rad: 0.2, alpha: 0.7 });
+  }
+
+  // 치명타: 금빛 큰 별 + 엇갈린 빛줄 + 퍼지는 고리
+  critBurst(x, y, z, { dir = null, size = 1 } = {}) {
+    const f = this._front(x, y, z, 0.55), P = this.parts, gold = C('#ffc21e');
+    x = f.x; y = f.y; z = f.z;
+    P.spawn(SH.star, x, y, z, 0, 0, 0, 0.22, 1.8 * size, 3.2 * size, gold, WHITE, 0, 0, 0, 0.8, rnd(0, 6.28));
+    P.spawn(SH.disc, x, y, z, 0, 0, 0, 0.09, 1.5 * size, 0.8 * size, C('#fff0b0'), WHITE, 0, 0, 0, 0.8);
+    this.ringBB(x, y, z, { color: '#ffd23a', size: 3 * size, life: 0.22 });
+    const a = rnd(0.35, 1.1);
+    this.line(x, y, z, { color: '#ffd23a', len: 5.2 * size, width: 0.17 * size, ang: a, life: 0.18 });
+    this.line(x, y, z, { color: '#ffd23a', len: 4 * size, width: 0.13 * size, ang: a + 1.7, life: 0.2, delay: 0.025 });
+    this.sparks(x, y, z, { color: '#ffd23a', n: 13, speed: 11 * Math.sqrt(size), dir, size: 0.17 * size, life: 0.36 });
   }
 
   // 뭉게 덩이들 (연기·폭발 연기)
@@ -943,7 +1019,9 @@ export class FX {
     m.position.set(x, y + height, z);
     m.rotation.set(pitch, yaw, tilt, 'YXZ');
     m.scale.setScalar(range);
-    return this._add(m, life, (k) => { u.uP.value = k; m.scale.setScalar(range * (1 - grow * 0.5 + grow * k)); });
+    const e = this._add(m, life, (k) => { u.uP.value = k; m.scale.setScalar(range * (1 - grow * 0.5 + grow * k)); });
+    e.arc = true;
+    return e;
   }
 
   // 전방위 회전 베기 (한 바퀴 닦아내는 초승달)
@@ -1132,7 +1210,8 @@ export class FX {
 
   // ---------------------------------------------------------- 투사체
   // kind: 'arrow' | 'fireball' | 'bolt' | 'orb'.  hostile: 몬스터가 쏜 것(플레이어에게 맞는다)
-  projectile({ x, y, z, yaw, speed, range, rad = 0.6, kind = 'bolt', color = '#ffffff', core = '#ffffff', edge = null, pierce = false, explode = 0, hostile = false, big = false }) {
+  // onStrike(엔티티|null, x, z, dirX, dirZ): 내가 쏜 것이 닿았을 때. 맞은 자리의 연출은 그쪽에서 맡는다
+  projectile({ x, y, z, yaw, speed, range, rad = 0.6, kind = 'bolt', color = '#ffffff', core = '#ffffff', edge = null, pierce = false, explode = 0, hostile = false, big = false, onStrike = null }) {
     const self = this, P = this.parts;
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
     const cA = C(color), cL = lite(color), cD = deep(color);
@@ -1177,17 +1256,18 @@ export class FX {
     g.rotation.set(0, yaw, 0);
     let traveled = 0, emit = 0, ringAt = 2;
     const hitSet = new Set();
-    const impact = (px, py, pz) => {
+    const impact = (px, py, pz, ent = null) => {
+      if (onStrike) onStrike(ent, px, pz, dirX, dirZ);
       if (explode > 0) {
         self.burst(px, py, pz, { rad: explode * 0.75, color, life: 0.34 });
         self.ring(px, pz, { rad: explode, color, life: 0.4 });
         if (kind === 'fireball') { self.flames(px, py, pz, { n: 9, rad: explode * 0.45, size: explode * 0.4 }); self.crack(px, pz, { rad: explode * 0.8, color: '#ff9a3c', life: 1.3 }); }
         self.sparks(px, py, pz, { color, n: 14, speed: 9, life: 0.42 });
       } else {
-        self.hit(px, py, pz, { color: kind === 'arrow' ? cL : color, dir: [dirX, dirZ], heavy: big, size: big ? 1.2 : 0.85 });
+        if (!onStrike) self.hit(px, py, pz, { color: kind === 'arrow' ? cL : color, dir: [dirX, dirZ], heavy: big, size: big ? 1.2 : 0.85 });
         if (kind === 'arrow' && !pierce) self.shards(px, py, pz, { color: '#fff6dc', n: 2, speed: 3.5, size: 0.16, life: 0.4, opq: 0.8 });
       }
-      if (self.onImpact) self.onImpact(px, py, pz, explode > 0, kind);
+      if (self.onImpact && !(onStrike && explode <= 0)) self.onImpact(px, py, pz, explode > 0, kind);
     };
     // 쏘는 순간의 번쩍임
     P.spawn(SH.glint, x, y, z, 0, 0, 0, 0.16, big ? 1.5 : 1, big ? 2.4 : 1.6, cA, WHITE, 0, 0, 0, 0.6, rnd(0, 1.5));
@@ -1220,7 +1300,7 @@ export class FX {
         const ent = self.findHit(px, pz, rad, hostile, hitSet);
         if (ent) {
           hitSet.add(ent);
-          impact(px, py, pz);
+          impact(px, py, pz, ent);
           if (!pierce) return false;
         }
       }

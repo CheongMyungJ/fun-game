@@ -15,6 +15,8 @@ export class FollowCamera {
     this.shakeT = Math.random() * 100;
     this.kx = 0; this.ky = 0; this.kz = 0;       // 타격 방향으로 밀린 정도(용수철로 돌아온다)
     this.kvx = 0; this.kvy = 0; this.kvz = 0;
+    this.rl = 0; this.rv = 0;   // 타격으로 화면이 기운 정도(라디안, 용수철)
+    this.k = 1;                 // 흔들림 설정 배율
     this.fovBase = camera.fov;
     this.fovKick = 0;           // 시야각 펀치(도). 음수: 확 당겨짐, 양수: 밀려남
     this._fovOn = false;
@@ -28,11 +30,13 @@ export class FollowCamera {
     this.pitch = clamp(this.pitch + dy * 0.004 * sens, 0.08, 1.2);
   }
   zoom(delta) { this.targetDist = clamp(this.targetDist + delta, 5, 16); }
-  addShake(v) { this.shake = Math.min(0.9, this.shake + v); }
+  addShake(v) { this.shake = Math.min(0.9, this.shake + v * this.k); }
   // 한 방향으로 툭 밀렸다 돌아오는 반동. (dx, dz): 밀리는 방향, amt: 세기(미터 가량)
-  kick(dx, dz, amt = 0.15, up = 0) { this.kvx += dx * amt * 26; this.kvz += dz * amt * 26; this.kvy += up * 26; }
+  kick(dx, dz, amt = 0.15, up = 0) { const k = 26 * this.k; this.kvx += dx * amt * k; this.kvz += dz * amt * k; this.kvy += up * k; }
+  // 화면이 한쪽으로 살짝 기울었다 돌아온다(도). 양수: 왼쪽으로
+  tilt(deg) { this.rv = Math.max(-0.7, Math.min(0.7, this.rv + deg * 0.42 * this.k)); }
   // 시야각이 순간 좁아졌다(음수)/넓어졌다(양수) 돌아온다
-  punch(deg) { this.fovKick = Math.max(-7, Math.min(8, this.fovKick + deg)); }
+  punch(deg) { this.fovKick = Math.max(-7, Math.min(8, this.fovKick + deg * (0.4 + 0.6 * this.k))); }
 
   update(dt, px, py, pz) {
     if (!this.initialized) { this.tx = px; this.ty = py; this.tz = pz; this.initialized = true; }
@@ -90,6 +94,11 @@ export class FollowCamera {
       cx += rx * n1 * s * 0.55; cz += rz * n1 * s * 0.55; cy += n2 * s * 0.5;
       roll = Math.sin(t * 71 + 0.7) * s * 0.035;
       this.shake *= Math.pow(0.002, dt);
+    }
+    if (this.rl || this.rv) {
+      for (let h = dt; h > 1e-5; h -= 1 / 120) { const st = Math.min(h, 1 / 120); this.rv += (-260 * this.rl - 21 * this.rv) * st; this.rl += this.rv * st; }
+      if (Math.abs(this.rl) < 0.0002 && Math.abs(this.rv) < 0.004) this.rl = this.rv = 0;
+      roll += this.rl;
     }
     this.curDist = d;
     this.camera.position.set(cx, cy, cz);
