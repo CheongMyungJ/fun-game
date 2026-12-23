@@ -1,35 +1,35 @@
 // 길찾기: 3m 격자 위의 A*. 한 프레임에 조금씩 나눠 찾으므로 화면이 멈추지 않는다.
 // 길을 좋아하고(길 밖은 더 비싸다), 깊은 물·가파른 오르막·건물은 피한다.
-import { WORLD, roadDist, inTown, deckHeight, ZONES } from '@shared/world.js';
+import { WORLD, inBounds, roadDist, inTown, deckHeight, ZONES } from '@shared/world.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { heightAt, groundAt } from './engine/terrain.js';
 import { resolveCollision, nearWall } from './engine/scatter.js';
 
 const C = 3;
-const N = Math.round(WORLD.size / C);
-const HALF = WORLD.half;
+const N = Math.round(WORLD.w / C), M = Math.round(WORLD.d / C), ALL = N * M;
+const X0 = WORLD.x0, Z0 = WORLD.z0;
 const BODY = 0.42;                 // player.js 의 충돌 반지름과 같다
 const SLOPE = 1.5;
 const out = [0, 0];
 
-const cost = new Float32Array(N * N);        // 0 모름, -1 막힘, 그 밖에는 1m 당 비용
-const wall = new Uint8Array(N * N);          // 1 이면 둘레에 건물 벽이 있어 꼼꼼히 확인해야 한다
-const gs = new Float32Array(N * N);
-const from = new Int32Array(N * N);
-const mark = new Uint32Array(N * N);         // 이번 탐색에서 손댄 칸(번호가 같으면)
-const shut = new Uint32Array(N * N);
+const cost = new Float32Array(ALL);        // 0 모름, -1 막힘, 그 밖에는 1m 당 비용
+const wall = new Uint8Array(ALL);          // 1 이면 둘레에 건물 벽이 있어 꼼꼼히 확인해야 한다
+const gs = new Float32Array(ALL);
+const from = new Int32Array(ALL);
+const mark = new Uint32Array(ALL);         // 이번 탐색에서 손댄 칸(번호가 같으면)
+const shut = new Uint32Array(ALL);
 let run = 0;
 
-const cellOf = (x, z) => Math.max(0, Math.min(N - 1, Math.floor((x + HALF) / C))) + Math.max(0, Math.min(N - 1, Math.floor((z + HALF) / C))) * N;
-const cx = (i) => -HALF + ((i % N) + 0.5) * C;
-const cz = (i) => -HALF + (Math.floor(i / N) + 0.5) * C;
+const cellOf = (x, z) => Math.max(0, Math.min(N - 1, Math.floor((x - X0) / C))) + Math.max(0, Math.min(M - 1, Math.floor((z - Z0) / C))) * N;
+const cx = (i) => X0 + ((i % N) + 0.5) * C;
+const cz = (i) => Z0 + (Math.floor(i / N) + 0.5) * C;
 
 function cellCost(i) {
   let c = cost[i];
   if (c !== 0) return c;
   const x = cx(i), z = cz(i);
   c = -1;
-  if (Math.abs(x) < WORLD.bound - 4 && Math.abs(z) < WORLD.bound - 4 && groundAt(x, z) > -(MAX_WADE_DEPTH - 0.25)) {
+  if (inBounds(x, z) && groundAt(x, z) > -(MAX_WADE_DEPTH - 0.25)) {
     resolveCollision(x, z, BODY + 0.1, out);
     const push = Math.hypot(out[0] - x, out[1] - z);
     if (push < 1.1) {
@@ -82,7 +82,7 @@ export class PathSearch {
       let best = -1, bd = 1e9;
       for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
         const i = s + dx + dz * N;
-        if (i < 0 || i >= N * N || cellCost(i) < 0) continue;
+        if (i < 0 || i >= ALL || cellCost(i) < 0) continue;
         const d = Math.hypot(cx(i) - fx, cz(i) - fz);
         if (d < bd) { bd = d; best = i; }
       }
@@ -141,7 +141,7 @@ export class PathSearch {
       for (const [dx, dz, w] of DIRS) {
         if (ix + dx < 0 || ix + dx >= N) continue;
         const j = i + dx + dz * N;
-        if (j < 0 || j >= N * N || shut[j] === id) continue;
+        if (j < 0 || j >= ALL || shut[j] === id) continue;
         let c = cellCost(j);
         if (c < 0 || (this.bad && this.bad.has(j))) continue;
         const nx = cx(j), nz = cz(j);

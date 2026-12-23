@@ -1,9 +1,9 @@
-// 무기 모델. 종류(환도·각궁·지팡이·비수)마다 여섯 단계와 꾸미기 하나씩, 저마다 다른 생김새를 가진다.
-//   buildWeapon(kind, code) → { geometry, glow, tipZ }    code: '1'~'6' 또는 꾸미기 장비의 모양 이름
+// 무기 모델. 종류(환도·각궁·지팡이·비수)마다 여덟 단계와 꾸미기 하나씩, 저마다 다른 생김새를 가진다.
+//   buildWeapon(kind, code) → { geometry, glow, tipZ }    code: '1'~'8' 또는 꾸미기 장비의 모양 이름
 //   손잡이는 손 본의 (0, GRIP_Y, 0), 긴 축은 +Z
 import * as THREE from 'three';
 import { Builder, shade, mix } from './util.js';
-import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead } from './weaponkit.js';
+import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead, shard, sprig, snowStar } from './weaponkit.js';
 import { SECOND } from './weapons2.js';
 
 const PI = Math.PI;
@@ -97,6 +97,40 @@ const SWORD = {
     tassel(B, -0.14, T.accent, 0.11);
     return 1.03 * k;
   },
+  // 흰뫼의 환도: 얼음을 깎은 넓은 날, 칼등마다 돋은 결정, 눈꽃 막이
+  7(B, G, T, k) {
+    hilt(B, T, -0.1, 0.09);
+    shard(B, [0, g, -0.1], [0, 0, -1], 0.075, 0.02, T.wood);
+    both((s) => { snowStar(B, [s * 0.017, g, 0.108], 0.072, T.guard, 0.0075); });
+    B.orb(0.026, T.gem, { pos: [0, g, 0.108], scale: [1, 1, 0.9] }, 8, 6);
+    both((s) => shard(B, [0, g + s * 0.03, 0.11], [0, s, 0.28], 0.09, 0.017, T.wood));
+    const st = [[0.125, -0.036, 0.034, 0.024], [0.34, -0.05, 0.04, 0.022], [0.62, -0.055, 0.044, 0.019], [0.86, -0.05, 0.05, 0.015], [1.06, 0.034, 0.046, 0.002]];
+    blade(B, T, st, k);
+    [[0.18, 0.07], [0.29, 0.105], [0.42, 0.085], [0.55, 0.115], [0.69, 0.08], [0.8, 0.06]].forEach(([z, L], i) => shard(B, [0, g + 0.026 * k, z * k], [0, 1, 0.75], L * k, (i % 2 ? 0.016 : 0.012) * k, T.wood, '#e8f6ff', { flat: 0.62 }));
+    glowBlade(G, T, st, k, 0.18, 1.01);
+    for (const [y, z] of [[-0.05, -0.02], [-0.075, -0.06], [-0.11, -0.085]]) B.orb(0.017 + y * 0.03, i7(y), { pos: [0, g + y * 0.6, -0.1 + z * 0.5] }, 8, 6);
+    return 1.06 * k;
+  },
+  // 봄맞이 환도: 버들잎처럼 휜 날을 덩굴이 감고, 제비 꼬리가 막이가 된다
+  8(B, G, T, k) {
+    hilt(B, T, -0.1, 0.095);
+    both((s) => B.sweep([[0, -0.1, 0.012], [0.02, -0.135, 0.012], [0.03, -0.18, 0.003]].map(([y, z, r]) => ({ p: [0, g + s * y, z], rx: r * 0.6, rz: r, col: T.guard })), { seg: 6, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }));
+    // 제비 날개 막이
+    both((s) => {
+      B.sweep([[0, 0.1, 0.02], [0.05, 0.125, 0.021], [0.105, 0.12, 0.014], [0.155, 0.075, 0.002]].map(([y, z, r]) => ({ p: [0, g + s * y, z], rx: r * 0.6, rz: r, col: '#2a3560' })), { seg: 7, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+      B.sweep([[0.01, 0.112, 0.008], [0.055, 0.14, 0.009], [0.1, 0.136, 0.003]].map(([y, z, r]) => ({ p: [0, g + s * y, z], rx: r * 1.4, rz: r, col: T.guard })), { seg: 6, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+    });
+    both((s) => flower(B, [s * 0.02, g, 0.11], 0.038, T.accent, 'x', s));
+    const st = [[0.12, -0.022, 0.022, 0.018], [0.3, -0.052, 0.034, 0.019], [0.56, -0.056, 0.05, 0.017], [0.82, -0.022, 0.07, 0.013], [1.0, 0.05, 0.1, 0.008], [1.1, 0.128, 0.134, 0.002]];
+    blade(B, T, st, k);
+    const vine = []; for (let i = 0; i <= 22; i++) { const u = i / 22, a = u * PI * 5.4; vine.push({ p: [Math.cos(a) * 0.02 * k, g + (0.014 + Math.sin(a) * 0.03 + u * u * 0.05) * k, (0.13 + u * 0.66) * k], r: 0.0075 * (1.1 - u * 0.75), col: i % 2 ? '#5c9c48' : '#6fb052' }); }
+    B.sweep(vine, { seg: 6, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    [[0.22, 0.05, 1], [0.36, -0.03, -1], [0.5, 0.066, 1], [0.66, 0.0, -1], [0.76, 0.09, 1]].forEach(([z, y, s], i) => { both((q) => sprig(B, [q * 0.012, g + y * k, z * k], [0, s, 0.5], 0.07 * k, 0.017 * k, i % 2 ? '#a6e070' : '#7cc850', [q, 0, 0])); });
+    for (const [z, y, r, c] of [[0.3, 0.044, 0.026, T.accent], [0.45, 0.06, 0.022, '#ffd84a'], [0.6, 0.066, 0.026, '#ffb4cc']]) both((s) => flower(B, [s * 0.016, g + y * k, z * k], r, c, 'x', s));
+    glowBlade(G, T, st, k, 0.16, 1.05);
+    tassel(B, -0.13, T.accent, 0.12);
+    return 1.1 * k;
+  },
   // 매화 검: 나뭇가지 같은 칼등을 따라 매화가 폈다
   plum(B, G, T, k) {
     const W = { ...TIER[3], metal: '#f6dfe6', metal2: '#ffffff', wrap: '#5a3340' };
@@ -110,7 +144,7 @@ const SWORD = {
     return 1.02;
   },
 };
-// 다섯 잎 꽃. ax: 꽃이 보는 축
+const i7 = (y) => (y < -0.07 ? '#ffffff' : '#dfe9f6');
 // ------------------------------------------------------------------ 각궁
 // 손 +Z 가 활 길이, 과녁 쪽(팔 방향)이 -Y. ctl: [과녁 쪽으로 나온 정도, 길이 방향]
 function limbs(B, ctl, k, ringOf, seg = 8, N = 28) {
@@ -173,6 +207,29 @@ const BOW = {
     });
     B.orb(0.026, T.guard, { pos: [0, g - 0.03, 0], scale: [0.9, 1, 1.6] }, 10, 8);
     G.orb(0.017, T.glow, { pos: [0, g - 0.056, 0] }, 8, 6);
+    bowstring(G, T.glow, k);
+  },
+  // 흰뫼의 각궁: 순록의 뿔 같은 얼음 가지, 가운데의 흰 털
+  7(B, G, T, k) {
+    limbs(B, [[0, 0], [0.026, 0.09], [0.05, 0.2], [0.02, 0.36], [-0.07, 0.5], [-0.152, 0.61], [-0.19, 0.7], [-0.17, 0.8]], k, (u, i) => ({ rz: 0.026 - u * 0.017, rx: 0.021 - u * 0.012, col: u < 0.09 ? T.wrap : mix(T.wood, '#ffffff', Math.min(1, u * 1.15)) }), 6, 34);
+    both((s) => {
+      for (const [a, z, L, dz] of [[0.05, 0.16, 0.12, 0.2], [0.045, 0.27, 0.17, 0.55], [0.0, 0.4, 0.13, 0.7], [-0.08, 0.52, 0.1, 0.9]]) shard(B, [0, g - (a - 0.004) * k, s * z * k], [0, -1, s * dz], L * k, 0.017 * k, T.wood, '#d8f0ff', { flat: 0.6 });
+      shard(B, [0, g - 0.13 * k, s * 0.335 * k], [0, -0.35, s], 0.085 * k, 0.011 * k, T.wood, '#e8f6ff', { flat: 0.6 });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; B.cone(0.011, 0.05, 5, i % 2 ? '#ffffff' : '#dfe8f4', { rot: [s > 0 ? PI / 2 - Math.sin(a) * 0.4 : -PI / 2 + Math.sin(a) * 0.4, 0, 0], pos: [Math.cos(a) * 0.022, g - 0.01 + Math.sin(a) * 0.022, s * 0.085] }); }
+    });
+    both((s) => snowStar(B, [s * 0.02, g - 0.02, 0], 0.036, '#ffffff', 0.005));
+    G.orb(0.018, T.glow, { pos: [0, g - 0.04, 0] }, 8, 6);
+    bowstring(G, T.glow, k);
+  },
+  // 봄맞이 각궁: 물오른 매화 가지를 휜 활. 새잎과 꽃이 돋고 끝에 제비가 앉았다
+  8(B, G, T, k) {
+    limbs(B, [[-0.01, 0], [0.01, 0.1], [0.05, 0.22], [0.035, 0.36], [-0.05, 0.5], [-0.146, 0.61], [-0.15, 0.7], [-0.08, 0.77], [-0.02, 0.76]], k, (u, i) => ({ rz: 0.023 - u * 0.014 + (i % 7 === 0 ? 0.004 : 0), rx: 0.021 - u * 0.013 + (i % 7 === 0 ? 0.003 : 0), col: u < 0.09 ? T.wrap : u > 0.88 ? T.guard : i % 7 === 0 ? shade(T.wood, 0.12) : T.wood }), 8, 44);
+    both((s) => {
+      for (const [a, z, d, L, c] of [[0.05, 0.17, -1, 0.1, '#7cc850'], [0.055, 0.26, -1, 0.12, '#a6e070'], [0.03, 0.34, 1, 0.075, '#7cc850'], [0.0, 0.42, -1, 0.11, '#8fd45a'], [-0.06, 0.51, -1, 0.09, '#a6e070'], [-0.12, 0.58, 1, 0.06, '#7cc850']]) both((q) => sprig(B, [q * 0.008, g - a * k, s * z * k], [0, d, s * 0.7], L * k, 0.019 * k, c, [q, 0, 0]));
+      for (const [a, z, r, c] of [[0.066, 0.21, 0.03, T.accent], [0.05, 0.31, 0.024, '#ffd84a'], [0.012, 0.39, 0.03, '#ffb4cc'], [-0.09, 0.545, 0.024, T.accent]]) both((q) => flower(B, [q * 0.018, g - a * k, s * z * k], r, c, 'x', q));
+      B.orb(0.014, T.guard, { pos: [0, g + 0.02 * k, s * 0.755 * k] }, 8, 6);
+    });
+    G.orb(0.015, T.glow, { pos: [0, g - 0.03, 0], scale: [1, 1, 1.6] }, 8, 6);
     bowstring(G, T.glow, k);
   },
   // 봉황 활: 붉은 날개깃을 겹겹이 펼친 활
@@ -276,6 +333,34 @@ const STAFF = {
     G.add(new THREE.TorusGeometry(0.07 * k, 0.003, 5, 26), T.glow, { rot: [0.5, 0.4, 0], pos: [0, g, cz] });
     return cz + 0.09 * k;
   },
+  // 흰뫼의 지팡이: 모난 얼음 결정이 눈 구슬을 둘러섰다
+  7(B, G, T, k) {
+    const top = 0.84 * k, cz = top + 0.15 * k;
+    shaft(B, { ...T, wood: '#3f5f92' }, top, { wob: 0.002 }); staffGrip(B, T); collar(B, T, top, 1.3);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * PI * 2, dx = Math.cos(a), dy = Math.sin(a), big = i % 2 === 0;
+      shard(B, [dx * 0.03 * k, g + dy * 0.03 * k, top + 0.015], [dx * (big ? 0.62 : 0.95), dy * (big ? 0.62 : 0.95), 1], (big ? 0.24 : 0.13) * k, (big ? 0.021 : 0.016) * k, T.wood, '#d8f0ff');
+    }
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; B.cone(0.014, 0.075, 5, i % 2 ? '#ffffff' : '#dfe8f4', { rot: [-PI / 2 + Math.sin(a) * 0.5, 0, 0], pos: [Math.cos(a) * 0.027, g + Math.sin(a) * 0.027, top - 0.035] }); }
+    orbHead(B, G, T, 0.05 * k, cz);
+    both((s) => { B.tube([0, g + s * 0.03, top - 0.03], [0, g + s * 0.06, top - 0.13], 0.004, 0.004, 5, T.guard); shard(B, [0, g + s * 0.06, top - 0.13], [0, s * 0.1, -1], 0.07, 0.012, T.metal); });
+    return cz + 0.13 * k;
+  },
+  // 봄맞이 지팡이: 새순이 말려 오른 가지에 꽃등이 달리고 나비가 돈다
+  8(B, G, T, k) {
+    const top = 0.82 * k, cz = top + 0.135 * k;
+    shaft(B, T, top, { wob: 0.01, knots: true }); staffGrip(B, T);
+    B.sweep([[0, 0, 0.024], [0.06, 0.05, 0.022], [0.105, 0.13, 0.019], [0.085, 0.225, 0.016], [0.0, 0.27, 0.013], [-0.075, 0.225, 0.01], [-0.075, 0.165, 0.007], [-0.045, 0.15, 0.003]].map(([y, z, r], i) => ({ p: [0, g + y * k, top + z * k], r: r * k, col: mix(T.wood, '#6fb052', i / 7) })), { seg: 8, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    for (const [y, z, dy, dz, L, c] of [[0.07, 0.06, 1, 0.3, 0.12, '#7cc850'], [0.112, 0.15, 1, 0.8, 0.13, '#a6e070'], [0.06, 0.25, 0.5, 1, 0.12, '#8fd45a'], [-0.03, 0.262, -0.5, 1, 0.1, '#a6e070'], [0.01, 0.0, -1, -0.1, 0.1, '#7cc850']]) both((q) => sprig(B, [q * 0.01, g + y * k, top + z * k], [0, dy, dz], L * k, 0.024 * k, c, [q, 0, 0]));
+    for (const [y, z, r, c] of [[0.1, 0.105, 0.036, T.accent], [0.05, 0.245, 0.03, '#ffd84a'], [-0.07, 0.215, 0.026, '#ffb4cc'], [0.014, 0.02, 0.032, '#ffb4cc']]) both((q) => flower(B, [q * 0.02, g + y * k, top + z * k], r, c, 'x', q));
+    // 꽃봉오리 등
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2, dx = Math.cos(a), dy = Math.sin(a); B.sweep([[0, 0.02, 0.5], [0.4, 0.052, 1], [0.8, 0.056, 0.85], [1, 0.048, 0.08]].map(([t, r, w]) => ({ p: [dx * r * k, g + dy * r * k, cz - 0.05 * k + t * 0.095 * k], rx: 0.024 * w * k, rz: 0.005, col: mix(T.accent, '#fff0f5', t) })), { seg: 6, ref: [dx, dy, 0.001], capStart: 'round', capEnd: 'round' }); }
+    orbHead(B, G, T, 0.037 * k, cz);
+    // 나비 둘
+    for (const [x, y, z, r, c] of [[0.075, -0.05, 0.06, 0.4, '#ffe36a'], [-0.07, 0.03, 0.2, -0.5, '#ffffff']]) both((s) => B.orb(0.02 * k, c, { pos: [x * k + s * 0.011 * k, g + y * k, cz - 0.1 * k + z * k], rot: [r, s * 0.7, 0], scale: [0.9, 0.18, 1.15] }, 8, 5));
+    B.tube([0, g - 0.02, top - 0.05], [0, g - 0.055, top - 0.2], 0.006, 0.014, 7, T.accent, { color2: '#ffd0dd' });
+    return top + 0.29 * k;
+  },
   // 청사초롱 지팡이: 굽은 대 끝에 붉고 푸른 등을 달았다
   lantern(B, G, T0, k) {
     const T = { ...TIER[3], wood: '#7a4a2a', wrap: '#2a4a8a', accent: '#d8402f' }, top = 0.9;
@@ -357,6 +442,29 @@ const DAGGER = {
     B.sweep([[0.03, 0.15, 0.014], [0.062, 0.21, 0.013], [0.075, 0.28, 0.009], [0.068, 0.35, 0.002]].map(([y, z, r]) => ({ p: [0, g + y * k, z * k], rx: 0.006, rz: r, col: T.metal2 })), { seg: 6, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
     glowBlade(G, T, st, k, 0.09, 0.43);
     return 0.46 * k;
+  },
+  // 흰뫼의 비수: 고드름 한 자루. 막이에 짧은 고드름이 돋았다
+  7(B, G, T, k) {
+    hilt(B, T, -0.06, 0.05, 0.017, 2);
+    shard(B, [0, g, -0.06], [0, 0, -1], 0.055, 0.016, T.wood);
+    B.orb(0.026, T.guard, { pos: [0, g, 0.06], scale: [0.9, 1.3, 0.7] }, 8, 6);
+    both((s) => { shard(B, [0, g + s * 0.018, 0.058], [0, s, 0.5], 0.075, 0.013, T.wood); shard(B, [0, g + s * 0.012, 0.06], [0, s * 0.5, 1], 0.07, 0.01, T.wood); });
+    const st = [[0.064, -0.034, 0.034, 0.024], [0.15, -0.03, 0.038, 0.022], [0.2, -0.036, 0.028, 0.02], [0.33, -0.022, 0.024, 0.014], [0.37, -0.024, 0.014, 0.012], [0.5, -0.001, 0.001, 0.002]];
+    blade(B, T, st, k);
+    glowBlade(G, T, st, k, 0.09, 0.47);
+    return 0.5 * k;
+  },
+  // 봄맞이 비수: 제비의 두 갈래 꼬리를 닮은 날
+  8(B, G, T, k) {
+    hilt(B, T, -0.06, 0.05, 0.017, 2);
+    B.orb(0.017, T.guard, { pos: [0, g, -0.072] }, 8, 6);
+    both((s) => { sprig(B, [s * 0.006, g + 0.012, 0.058], [0, 1, 0.45], 0.085, 0.02, '#8fd45a', [s, 0, 0]); sprig(B, [s * 0.006, g - 0.012, 0.058], [0, -1, 0.45], 0.085, 0.02, '#a6e070', [s, 0, 0]); flower(B, [s * 0.017, g, 0.062], 0.03, T.accent, 'x', s); });
+    const st = [[0.064, -0.016, 0.02, 0.015], [0.16, -0.042, 0.012, 0.014], [0.28, -0.056, -0.008, 0.011], [0.4, -0.046, -0.022, 0.007], [0.5, -0.014, -0.012, 0.002]];
+    blade(B, T, st, k);
+    B.add(bladeGeometry(scaleSt([[0.1, -0.006, 0.028, 0.013], [0.2, 0.018, 0.052, 0.011], [0.3, 0.036, 0.066, 0.008], [0.4, 0.064, 0.068, 0.002]], k), T.metal2, T.metal2, T.guard), null);
+    glowBlade(G, T, st, k, 0.09, 0.47);
+    B.tube([0, g, -0.08], [0, g - 0.03, -0.17], 0.005, 0.011, 6, T.accent);
+    return 0.5 * k;
   },
   // 쌍부채: 활짝 펼친 접부채
   fan(B) {

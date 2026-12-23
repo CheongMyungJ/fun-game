@@ -4,6 +4,7 @@ import { TRIAL, floorPower, floorPlan, floorReward, isBossFloor, startFloors, st
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { BOONS, rollBoons } from '../../shared/boons.js';
 import { ALTAR } from '../../shared/world.js';
+import { TIER_MAX } from '../../shared/constants.js';
 import { ITEMS } from '../../shared/items.js';
 import { ST_DEAD } from '../../shared/protocol.js';
 import { Grid } from './aoi.js';
@@ -187,7 +188,7 @@ function clearFloor(world, run) {
     if (mem.down) revive(world, p, mem);
     else { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * 0.2); p.mp = Math.min(p.stats.mmp, p.mp + p.stats.mmp * 0.3); world.sendVitals(p); world.sendHp(p); }
     const r = floorReward(f, p.lv), items = [{ id: 'essence', n: r.essence }];
-    if (isBossFloor(f)) items.push(rollDrop(p, Math.min(6, Math.floor(run.plan.lv / 5) + 1), chestRarity(f)));
+    if (isBossFloor(f)) items.push(rollDrop(p, Math.min(TIER_MAX, Math.floor(run.plan.lv / 5) + 1), chestRarity(f)));
     const gold = Math.round(r.gold * (1 + p.stats.mods.gold));
     const got = giveItems(world, p, items);
     p.gold += gold;
@@ -276,7 +277,7 @@ export function closeRun(world, run) {
   for (const m of world.monsters.values()) if (m.run === run) { m.dead = true; run.grid.remove(m); world.monsters.delete(m.id); }
   run.mons.clear();
   world.projectiles = world.projectiles.filter((pr) => pr.grid !== run.grid);
-  for (const c of run.grid.cells) { c.players.clear(); c.others.clear(); }
+  for (const c of run.grid.cells) if (c) { c.players.clear(); c.others.clear(); }
   if (spare.length < 20) spare.push(run.grid);
 }
 

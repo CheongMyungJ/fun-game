@@ -14,6 +14,8 @@ export const TIER = [
   { size: 1.1, metal: '#e2ecf8', metal2: '#ffffff', guard: '#e8c35a', wrap: '#7a1f24', wood: '#6a1f1c', accent: '#d8402f', gem: '#8ad8ff', glow: '#9fdcff' },
   { size: 1.16, metal: '#ffe0a0', metal2: '#fffdf0', guard: '#ffcf5a', wrap: '#3a1a10', wood: '#e08a2a', accent: '#ff8a2a', gem: '#ffb347', glow: '#ffa63a' },
   { size: 1.2, metal: '#a4f2e6', metal2: '#ffffff', guard: '#e8483a', wrap: '#2a1050', wood: '#1f6f74', accent: '#ff5a4a', gem: '#7affea', glow: '#4affe0' },
+  { size: 1.22, metal: '#bfe2fb', metal2: '#ffffff', guard: '#e6edf6', wrap: '#1f3a68', wood: '#5a9cec', accent: '#f4f8ff', gem: '#bfeaff', glow: '#8fd4ff' },
+  { size: 1.24, metal: '#e4f8c8', metal2: '#ffffff', guard: '#ffd25e', wrap: '#2c6a40', wood: '#7a5236', accent: '#ff86ac', gem: '#d8ff9a', glow: '#b6ff72' },
 ];
 
 // 칼날: z 를 따라 마름모 단면을 잇는다(면마다 각진 음영 → 날이 또렷하게 빛난다).
@@ -64,6 +66,25 @@ export function flower(B, p, r, col, ax = 'x', dir = 1) {
     B.orb(r * 0.52, i % 2 ? col : shade(col, 0.04), { pos: ax === 'x' ? [p[0], p[1] + v, p[2] + u] : [p[0] + u, p[1] + v, p[2]], scale: s }, 8, 6);
   }
   B.orb(r * 0.26, '#ffd76a', { pos: ax === 'x' ? [p[0] + dir * r * 0.16, p[1], p[2]] : [p[0], p[1], p[2] + r * 0.14] }, 6, 5);
+}
+
+// 얼음 결정: p 에서 d 쪽으로 L 만큼 솟은 모난 수정(7단계의 무기와 갑옷이 함께 쓴다)
+export function shard(B, p, d, L, r, c0 = '#4f98ee', c1 = '#d8f0ff', o = {}) {
+  const m = Math.hypot(...d), u = d.map((v) => v / m);
+  B.sweep([[0, 0.72], [0.52, 1], [1, 0.05]].map(([t, q]) => ({ p: p.map((v, i) => v + u[i] * L * t), rx: r * q * (o.flat ?? 1), rz: r * q, col: mix(c0, c1, t) })), { seg: 5, ref: o.ref || (Math.abs(u[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0]), capStart: 'flat', capEnd: 'flat', bone: o.bone });
+}
+// 새잎 하나: p 에서 d 쪽으로 L 만큼 뻗는다. n = 잎이 보는 쪽
+export function sprig(B, p, d, L, w, col = '#8fd45a', n = [1, 0, 0], bone) {
+  const m = Math.hypot(...d), u = d.map((v) => v / m), side = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+  B.sweep([[0, 0.12], [0.3, 0.85], [0.6, 1], [1, 0.04]].map(([t, q]) => ({ p: p.map((v, i) => v + u[i] * L * t + n[i] * L * 0.12 * Math.sin(t * 2.6)), rx: w * 0.16, rz: w * q, col: mix(shade(col, -0.08), col, t) })), { seg: 6, ref: side, capStart: 'round', capEnd: 'round', bone });
+}
+// 여섯 가닥 눈꽃. x 축을 보는 면에 그린다
+export function snowStar(B, p, r, col = '#ffffff', w = 0.006) {
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2 + PI / 6, y = Math.sin(a), z = Math.cos(a), at = (q, da = 0) => [p[0], p[1] + Math.sin(a + da) * r * q, p[2] + Math.cos(a + da) * r * q];
+    B.tube(p, [p[0], p[1] + y * r, p[2] + z * r], w, w * 0.5, 5, col);
+    for (const s of [1, -1]) B.tube(at(0.56), at(0.86, s * 0.36), w * 0.7, w * 0.35, 4, col);
+  }
 }
 
 // ------------------------------------------------------------------ 긴 자루

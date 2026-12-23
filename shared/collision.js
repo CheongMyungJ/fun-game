@@ -21,7 +21,7 @@ for (const s of STRUCTURE_LIST) {
   const def = STRUCTURES[s.kind];
   if (!def.solid) continue;
   add(def.round
-    ? { x: s.x, z: s.z, r: def.w / 2, reach: def.w / 2 }
+    ? { x: s.x, z: s.z, r: (def.w / 2) * (s.s || 1), reach: (def.w / 2) * (s.s || 1) }
     : { x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), reach: Math.hypot(def.w, def.d) / 2 });
 }
 // 집터는 담 안쪽이 통째로 막혀 있다(대문으로 들어가면 따로 떨어진 공간이다)

@@ -1,4 +1,4 @@
-// 던전 세 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
+// 던전 네 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
 //
 // rooms[i]: [x, z, 반지름] (던전 한가운데 기준). 0 은 들머리, 마지막은 우두머리 방. 이웃한 방은 곧은 길로 이어진다.
 //   길 i 는 방 i 와 i+1 사이. 방 i 의 일을 마치면 열린다(open = 열린 길의 수)
@@ -11,6 +11,8 @@
 //   clams  : 조개를 열어 진주 셋을 찾는다. 거품을 뿜는 조개에 진주가 있다
 //   carry  : 화로의 불씨를 용광로로 n 번 나른다. 기술을 쓰면 불씨가 꺼진다
 //   lava   : 바닥에서 쇳물이 번갈아 솟는다. 지렛대 둘을 당긴다
+//   gust   : 돌풍이 불 때마다 바위 뒤로 숨으며 봉화 넷에 불을 붙인다
+//   hwacha : 몰려드는 요괴를 신기전 화차로 쓸어 버리며 얼음벽을 다섯 번 쏘아 무너뜨린다
 //   boss   : 우두머리
 import { smoothstep } from './noise.js';
 
@@ -18,7 +20,7 @@ export const DUNGEON = {
   max: 4, joinSec: 15, keepSec: 90, limitSec: 25 * 60,
   lives: 3,                    // 함께 쓰는 넋. 쓰러져도 이만큼은 다시 일어난다(한 사람 늘 때마다 하나 더)
   hpPerPlayer: 0.6, hpPerMate: 0.16, hall: 3.7,  // hpPer…: 한 명 늘 때마다 더해지는 몬스터 체력(사람, 동료)  hall: 길의 반폭
-  hard: { lv: 30, minLv: 28, hp: 1.3, atk: 1.12 },
+  hard: { lv: 30, over: 5, minus: 2, hp: 1.3, atk: 1.12 },     // 어려움의 레벨: lv 와 (보통 + over) 가운데 높은 쪽. 그보다 minus 낮은 레벨부터 들어간다
   roomXp: 0.05, clearXp: 0.17, dayXp: 0.38,       // 그 레벨의 다음 레벨까지 필요한 경험치에 대한 비율
 };
 
@@ -59,7 +61,21 @@ export const DUNGEONS = {
       { kind: 'lava', every: 3.1, guard: ['geuseundae', 4], foe: ['bulgae', 2] },
       { kind: 'boss', m: 'bulgasari' }],
   },
+  fortress: {
+    name: '얼어붙은 산성', color: '#7ac8f0', lv: 35, minLv: 33, x: 436, z: -1212, h: 6, mood: 'fortress',
+    desc: '하룻밤 사이에 군사와 함께 통째로 얼어붙은 북쪽 끝의 산성. 성벽 위에서 아직도 북소리가 들립니다.',
+    tip: '몸을 날리는 돌풍, 신기전 화차, 얼음 갑옷을 두른 우두머리',
+    rooms: [[-62, 72, 8], [-46, 44, 14], [-8, 58, 16], [34, 40, 16], [18, -20, 20]],
+    posts: [[-14, 63, 1.5], [-2, 63, 1.5], [-14, 52.5, 1.5], [-2, 52.5, 1.5], [-8, 68.5, 1.3]],
+    stages: [null,
+      { kind: 'fight', waves: [['nundo', 4], ['spearman', 3], ['bowman', 3], ['spearman', 3, 1]] },
+      { kind: 'gust', every: 9.5, foe: [['snowman', 2], ['nundo', 2]], most: 3 },
+      { kind: 'hwacha', n: 5, reload: 9, foe: [['spearman', 3], ['nundo', 4], ['bowman', 2]], most: 9 },
+      { kind: 'boss', m: 'frostgiant' }],
+  },
 };
+export const hardLv = (d) => Math.max(DUNGEON.hard.lv, d.lv + DUNGEON.hard.over);
+export const hardMin = (d) => hardLv(d) - DUNGEON.hard.minus;
 export const DUNGEON_IDS = Object.keys(DUNGEONS);
 for (const id of DUNGEON_IDS) { const d = DUNGEONS[id]; d.id = id; d.R = Math.max(...d.rooms.map((r) => Math.hypot(r[0], r[1]) + r[2])) + 8; }
 const LIST = Object.values(DUNGEONS);

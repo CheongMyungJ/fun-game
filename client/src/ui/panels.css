@@ -651,3 +651,10 @@ body > .dlg-wrap { position: fixed; z-index: 80; }
 .hm-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .hm-notes .btn { white-space: normal; min-height: 44px; } .hm-notes p { grid-column: 1 / -1; margin: 0; }
 .hm-cozy .bar i, .bar.hm-jb i { background: linear-gradient(90deg, #f09a3e, #ffc163); } .row-txt small em { margin: 0; font-style: normal; }
 @media (max-width: 640px) { .hm-ftop { gap: 8px; } .hm-ftop > i { width: 54px; height: 54px; } .hm-tags .pill, .hm-tags > * { white-space: normal; } .two.hm-make > :first-child { flex-basis: 48%; } }
+
+/* 바다 건너 땅의 지도와 뱃사공 */
+.map-lands { align-self: stretch; margin-bottom: 4px; } .map-lands button { flex: 1; min-height: 34px; } .map-lands small { font-size: 10px; font-weight: 500; opacity: 0.75; }
+.map-water.ice { color: #4a7fa8; text-shadow: 0 0 3px #fff; }
+.npc-ferry { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.npc-ferry i { width: 64px; height: 64px; color: #9fd0f0; } .npc-ferry i svg { width: 100%; height: 100%; }
+.npc-ferry b { font-family: var(--font-title); font-size: 21px; font-weight: 400; color: var(--paper); } .npc-ferry p { max-width: 420px; font-size: 13.5px; color: var(--paper-2); line-height: 1.55; } .npc-ferry .btn { min-width: 168px; min-height: 44px; margin-top: 4px; }

@@ -15,7 +15,7 @@ export const ITEMS = {};
 const CLS_NAME = { swordsman: '검객', archer: '궁사', mage: '도사', assassin: '자객' };
 const add = (id, def) => { ITEMS[id] = { id, stack: 99, value: 1, ...def }; };
 
-// ------------------------------------------------------------ 장비 (6단계)
+// ------------------------------------------------------------ 장비 (8단계)
 export const TIERS = [
   { t: 1, lv: 1, pre: '낡은', value: 20 },
   { t: 2, lv: 5, pre: '무쇠', value: 120 },
@@ -23,6 +23,8 @@ export const TIERS = [
   { t: 4, lv: 15, pre: '명장의', value: 1200 },
   { t: 5, lv: 20, pre: '산군의', value: 3000 },
   { t: 6, lv: 25, pre: '천룡의', value: 6500 },
+  { t: 7, lv: 30, pre: '흰뫼의', value: 12000 },
+  { t: 8, lv: 35, pre: '봄맞이', value: 21000 },
 ];
 export const WEAPON_KINDS = {
   sword: { name: '환도', icon: '🗡️', cls: 'swordsman' },
@@ -30,11 +32,11 @@ export const WEAPON_KINDS = {
   staff: { name: '신목 지팡이', icon: '🪄', cls: 'mage' },
   dagger: { name: '쌍비수', icon: '🔪', cls: 'assassin' },
 };
-const W_ATK = [8, 20, 38, 62, 95, 134];
-const A_DEF = { head: [2, 5, 10, 16, 24, 33], body: [4, 10, 19, 31, 47, 65], feet: [2, 5, 10, 16, 24, 33] };
-const A_HP = { head: [8, 20, 40, 70, 110, 160], body: [20, 50, 100, 170, 260, 370], feet: [6, 16, 32, 56, 90, 130] };
-const ACC_ATK = [2, 5, 9, 15, 23, 32];
-const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075];
+const W_ATK = [8, 20, 38, 62, 95, 134, 181, 234];
+const A_DEF = { head: [2, 5, 10, 16, 24, 33, 43, 54], body: [4, 10, 19, 31, 47, 65, 85, 107], feet: [2, 5, 10, 16, 24, 33, 43, 54] };
+const A_HP = { head: [8, 20, 40, 70, 110, 160, 220, 290], body: [20, 50, 100, 170, 260, 370, 500, 650], feet: [6, 16, 32, 56, 90, 130, 178, 234] };
+const ACC_ATK = [2, 5, 9, 15, 23, 32, 43, 55];
+const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075, 0.09, 0.105];
 const A_NAME = { head: '투구', body: '갑옷', feet: '가죽신', acc: '노리개' };
 const A_ICON = { head: '🪖', body: '🥋', feet: '🥾', acc: '📿' };
 
@@ -66,8 +68,10 @@ for (const tier of TIERS) {
 add('pot_hp1', { name: '약초탕 (소)', type: 'consum', icon: '🍵', use: { heal: 90 }, value: 6, buy: 25, desc: '체력을 90 회복한다.' });
 add('pot_hp2', { name: '약초탕 (중)', type: 'consum', icon: '🍵', use: { heal: 260 }, lv: 8, value: 20, buy: 90, desc: '체력을 260 회복한다.' });
 add('pot_hp3', { name: '약초탕 (대)', type: 'consum', icon: '🍵', use: { heal: 600 }, lv: 15, value: 55, buy: 260, desc: '체력을 600 회복한다.' });
+add('pot_hp4', { name: '약초탕 (특)', type: 'consum', icon: '🍵', use: { heal: 1300 }, lv: 28, value: 130, buy: 640, desc: '체력을 1300 회복한다.' });
 add('pot_mp1', { name: '내공단 (소)', type: 'consum', icon: '💊', use: { mp: 60 }, value: 6, buy: 25, desc: '내공을 60 회복한다.' });
 add('pot_mp2', { name: '내공단 (중)', type: 'consum', icon: '💊', use: { mp: 160 }, lv: 8, value: 20, buy: 90, desc: '내공을 160 회복한다.' });
+add('pot_mp3', { name: '내공단 (대)', type: 'consum', icon: '💊', use: { mp: 340 }, lv: 20, value: 60, buy: 280, desc: '내공을 340 회복한다.' });
 add('food_fish', { name: '생선구이', type: 'consum', icon: '🍢', use: { heal: 40, buff: { id: 'food', name: '생선구이', dur: 600, regen: 3 } }, value: 14, buy: 60, desc: '10분간 초당 체력 3 회복.' });
 add('food_ssuk', { name: '쑥떡', type: 'consum', icon: '🍡', use: { buff: { id: 'food', name: '쑥떡', dur: 600, atk: 0.08 } }, value: 16, buy: 80, desc: '10분간 공격력 8% 증가.' });
 add('food_insam', { name: '인삼죽', type: 'consum', icon: '🥣', use: { heal: 100, buff: { id: 'food', name: '인삼죽', dur: 600, mhp: 0.15 } }, value: 40, desc: '10분간 최대 체력 15% 증가.' });
@@ -77,6 +81,8 @@ add('carrot', { name: '홍당무', type: 'consum', icon: '🥕', noUse: true, va
 add('food_kimchi', { name: '김치', type: 'consum', icon: '🥬', use: { buff: { id: 'food', name: '김치', dur: 900, crit: 0.04, regen: 2 } }, value: 34, desc: '15분간 치명타 확률 4% 증가, 초당 체력 2 회복.' });
 add('food_hobak', { name: '호박죽', type: 'consum', icon: '🎃', use: { heal: 160, buff: { id: 'food', name: '호박죽', dur: 900, mhp: 0.1, regen: 6 } }, value: 48, desc: '15분간 최대 체력 10% 증가, 초당 체력 6 회복.' });
 add('food_bibim', { name: '비빔밥', type: 'consum', icon: '🍚', use: { heal: 120, buff: { id: 'food', name: '비빔밥', dur: 1200, atk: 0.09, crit: 0.03, def: 0.06 } }, value: 90, desc: '20분간 공격력 9%, 치명타 확률 3%, 방어력 6% 증가.' });
+add('food_gomtang', { name: '곰탕', type: 'consum', icon: '🍲', use: { heal: 400, buff: { id: 'food', name: '곰탕', dur: 900, mhp: 0.12, regen: 10, warm: 1 } }, value: 110, buy: 420, desc: '15분간 최대 체력 12% 증가, 초당 체력 10 회복. 속이 든든해 몸이 어는 시간이 절반으로 준다.' });
+add('food_tteokguk', { name: '떡국', type: 'consum', icon: '🥣', use: { heal: 300, buff: { id: 'food', name: '떡국', dur: 1200, atk: 0.12, crit: 0.03, warm: 1 } }, value: 180, desc: '20분간 공격력 12%, 치명타 확률 3% 증가. 몸이 어는 시간이 절반으로 준다.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
 
 // ------------------------------------------------------------ 재료
@@ -107,6 +113,19 @@ add('shade_cloth', { name: '그슨대의 그림자', type: 'mat', icon: '🌑', 
 add('ember', { name: '불개의 불씨', type: 'mat', icon: '🔥', value: 120, desc: '해를 물려던 불개가 품은 꺼지지 않는 불씨.' });
 add('gang_scale', { name: '강철이의 비늘', type: 'mat', icon: '🐉', value: 1500, desc: '지나간 자리마다 풀이 마른다는 강철이의 비늘.' });
 add('tiger_claw', { name: '흑호의 발톱', type: 'mat', icon: '🐅', value: 800, desc: '호랑이언덕의 주인, 흑호의 발톱.' });
+
+// 흰뫼에서 나는 것
+add('seolsam', { name: '설삼', type: 'mat', icon: '🫚', value: 60, desc: '눈 속에서 백 년을 묵은 삼. 뿌리가 얼음처럼 맑다.' });
+add('ice_crystal', { name: '얼음 수정', type: 'mat', icon: '💎', value: 72, desc: '한여름에도 녹지 않는 푸른 수정.' });
+add('birch_log', { name: '자작나무 목재', type: 'mat', icon: '🪵', value: 22, desc: '껍질이 종이처럼 희고 결이 고운 목재.' });
+add('snow_orb', { name: '녹지 않는 눈덩이', type: 'mat', icon: '⚪', value: 135, desc: '손에 쥐어도 녹지 않는 단단한 눈덩이.' });
+add('frost_fang', { name: '서리 송곳니', type: 'mat', icon: '🦷', value: 150, desc: '닿는 것마다 서리가 앉는 늑대의 송곳니.' });
+add('ghost_tear', { name: '창귀의 눈물', type: 'mat', icon: '💧', value: 165, desc: '범에게 홀린 넋이 흘린 차디찬 눈물.' });
+add('toad_oil', { name: '두꺼비 기름', type: 'mat', icon: '🏺', value: 175, desc: '언제나 따끈한 기름. 언 손발에 바르면 금세 녹는다.' });
+add('ice_antler', { name: '얼음 뿔', type: 'mat', icon: '🦌', value: 190, desc: '속이 비치는 사슴의 얼음 뿔.' });
+add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 205, desc: '겨울 병졸의 갑옷에서 떨어진 차가운 쇳조각.' });
+add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
+add('winter_seal', { name: '동장군의 투구 조각', type: 'mat', icon: '❄️', value: 3200, desc: '봄볕을 받아도 녹지 않던 투구의 조각.' });
 
 // 장비를 분해하면 나오고, 재련에 쓴다
 add('essence', { name: '기운 조각', type: 'mat', icon: '✨', stack: 999, value: 2, desc: '장비를 분해하면 나오는 기운. 대장장이에게 가져가면 장비의 옵션을 다시 뽑을 수 있다.' });
@@ -158,6 +177,12 @@ C('weapon', 'plum', '매화 검', 2, 1200, 9000, '범골 침선장', '칼날을 
 C('weapon', 'phoenix', '봉황 활', 2, 1200, 9000, '해오름 침선장', '봉황의 날개를 닮은 활. 궁사의 무기 겉모습을 바꾼다.', 'archer');
 C('weapon', 'lantern', '청사초롱 지팡이', 2, 1200, 9000, '범골 침선장', '끝에 등불을 매단 지팡이. 도사의 무기 겉모습을 바꾼다.', 'mage');
 C('weapon', 'fan', '쌍부채', 2, 1200, 9000, '구름재 침선장', '양손에 펼쳐 든 부채. 자객의 무기 겉모습을 바꾼다.', 'assassin');
+C('head', 'nambawi', '남바위', 1, 900, 6400, '흰여울 침선장', '귀까지 덮는 털 달린 겨울 모자.');
+C('body', 'baeja', '털배자', 2, 1400, 10500, '흰여울 침선장', '흰 털을 두른 겨울 배자.');
+C('feet', 'seolpi', '설피', 1, 700, 5200, '흰여울 침선장', '눈밭에 발이 빠지지 않게 덧신는 둥근 신.');
+C('head', 'bomnal', '봄날 화관', 3, 3000, 0, '흰뫼 이야기를 끝까지 마치기', '봄을 되찾은 마을에서 엮어 준 매화와 진달래 화관.');
+C('back', 'jangsan', '장산범 털가죽', 3, 5000, 0, '장산범이 가끔 떨어뜨림', '희고 긴 털이 바람에 나부끼는 가죽 망토.');
+C('head', 'dongjang', '동장군의 투구', 4, 9000, 0, '동장군이 가끔 떨어뜨림', '고드름이 왕관처럼 돋은 투구.');
 export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
 // 보물 궤짝에서 드물게 나오는 것
 export const CHEST_COSTUMES = { p: 0.07, ids: ['c_face_fox', 'c_back_flag', 'c_feet_cloud'] };
@@ -173,6 +198,10 @@ fish('gold_carp', '황금 잉어', 600, ['fish'], '달못에 산다는 전설의
 fish('mackerel', '고등어', 12, ['fish', 'seafish'], '등 푸른 바닷물고기.');
 fish('seabream', '도미', 30, ['fish', 'seafish'], '잔칫상에 오르는 귀한 바닷물고기.');
 fish('yellowtail', '방어', 70, ['fish', 'seafish'], '겨울 바다의 큰 물고기.');
+fish('bingeo', '빙어', 34, ['fish'], '얼음 구멍에서만 낚이는 속이 비치는 작은 물고기.');
+fish('sancheoneo', '산천어', 90, ['fish'], '얼음 밑 맑은 물에 사는 귀한 물고기.');
+fish('daegu', '대구', 46, ['fish', 'seafish'], '찬 바다에서만 나는 입 큰 물고기.');
+fish('snow_fish', '눈꽃 산천어', 1200, ['fish'], '비늘마다 눈꽃 무늬가 박힌 전설의 물고기.');
 fish('dragon_fish', '용왕의 잉어', 900, ['fish', 'seafish'], '용궁에서 왔다는 오색빛 물고기.');
 ITEMS.gold_carp.icon = '🐡'; ITEMS.dragon_fish.icon = '🐡';
 
@@ -181,6 +210,8 @@ export const FISH_TABLE = {
   lake: [['crucian', 50], ['carp', 30], ['catfish', 14], ['mandarin', 5, 1], ['gold_carp', 0.6, 1]],
   river: [['crucian', 46], ['carp', 26], ['catfish', 20], ['mandarin', 8, 1]],
   marsh: [['mudfish', 50], ['catfish', 40], ['mandarin', 8, 1]],
+  ice: [['bingeo', 62], ['sancheoneo', 24], ['mandarin', 10, 1], ['snow_fish', 0.7, 1]],
+  cold: [['daegu', 56], ['mackerel', 24], ['yellowtail', 18, 1], ['dragon_fish', 0.6, 1]],
   sea: [['mackerel', 52], ['seabream', 30], ['yellowtail', 16, 1], ['dragon_fish', 0.6, 1]],
 };
 export const FISHING = { waitMin: 2.5, waitMax: 7, biteWindow: 1.6, xp: 10, rareXp: 40 };
@@ -193,6 +224,8 @@ add('tg_salt', { name: '해오름 소금', type: 'trade', icon: '🧂', stack: 2
 add('tg_dried', { name: '말린 조기', type: 'trade', icon: '🐟', stack: 20, origin: 'naru', base: 240, desc: '바닷바람에 말린 조기. 내륙에서 귀하다.' });
 add('tg_charcoal', { name: '구름재 숯', type: 'trade', icon: '⚫', stack: 20, origin: 'sanchae', base: 130, desc: '산채에서 구운 참숯. 대장간마다 찾는다.' });
 add('tg_antler', { name: '산채 녹용', type: 'trade', icon: '🦌', stack: 20, origin: 'sanchae', base: 270, desc: '깊은 산의 귀한 약재.' });
+add('tg_icehoney', { name: '흰여울 얼음꿀', type: 'trade', icon: '🍯', stack: 20, origin: 'hin', base: 260, desc: '겨울잠 자는 벌이 모은 맑은 꿀. 남쪽에서 귀하다.' });
+add('tg_sable', { name: '담비 털', type: 'trade', icon: '🧣', stack: 20, origin: 'hin', base: 380, desc: '눈밭의 담비 털. 남쪽 부자들이 줄을 선다.' });
 export const TRADE_GOODS = Object.values(ITEMS).filter((i) => i.type === 'trade').map((i) => i.id);
 export const TRADE = { stockMax: 15, restockSec: 40, demandDrop: 0.015, demandMin: 0.6, demandRecoverSec: 30 };
 
@@ -200,6 +233,8 @@ export const TRADE = { stockMax: 15, restockSec: 40, demandDrop: 0.015, demandMi
 export const SHOPS = {
   general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait', 'carrot'],
   food: ['food_fish', 'food_ssuk', 'pot_hp1'],
+  general2: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'bait', 'carrot'],
+  food2: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
   fish: ['bait'],
   groom: ['carrot'],
   smith1: ['w_sword_1', 'w_bow_1', 'w_staff_1', 'w_dagger_1', 'a_head_1', 'a_body_1', 'a_feet_1', 'a_acc_1',
@@ -207,9 +242,11 @@ export const SHOPS = {
   smith2: ['w_sword_2', 'w_bow_2', 'w_staff_2', 'w_dagger_2', 'a_head_2', 'a_body_2', 'a_feet_2', 'a_acc_2',
     'w_sword_3', 'w_bow_3', 'w_staff_3', 'w_dagger_3', 'stone_w', 'stone_a'],
   smith3: ['a_head_2', 'a_body_2', 'a_feet_2', 'a_acc_2', 'a_head_3', 'a_body_3', 'a_feet_3', 'a_acc_3', 'stone_w', 'stone_a'],
+  smith4: ['w_sword_6', 'w_bow_6', 'w_staff_6', 'w_dagger_6', 'a_head_6', 'a_body_6', 'a_feet_6', 'a_acc_6', 'stone_w', 'stone_a'],
   sew1: ['c_head_gat', 'c_head_ayam', 'c_face_hahoe', 'c_body_dopo', 'c_back_cape', 'c_feet_kkotsin', 'c_acc_pouch', 'c_weapon_plum', 'c_weapon_lantern'],
   sew2: ['c_head_satgat', 'c_face_patch', 'c_body_cheollik', 'c_back_kite', 'c_feet_jipsin', 'c_acc_bell', 'c_weapon_phoenix'],
   sew3: ['c_head_samo', 'c_face_mask', 'c_body_night', 'c_back_pack', 'c_feet_mokhwa', 'c_acc_gourd', 'c_weapon_fan'],
+  sew4: ['c_head_nambawi', 'c_body_baeja', 'c_feet_seolpi', 'c_acc_bell', 'c_back_cape'],
 };
 
 // ------------------------------------------------------------ 제작법
@@ -231,6 +268,10 @@ export const RECIPES = [
   R('r_food_kimchi', 'cook', 'cook', 4, 20, { id: 'food_kimchi', n: 2 }, [{ id: 'cabbage', n: 3 }, { id: 'pepper', n: 3 }]),
   R('r_food_hobak', 'cook', 'cook', 6, 26, { id: 'food_hobak', n: 2 }, [{ id: 'pumpkin', n: 2 }]),
   R('r_food_bibim', 'cook', 'cook', 9, 60, { id: 'food_bibim', n: 1 }, [{ id: 'cabbage', n: 2 }, { id: 'pepper', n: 2 }, { id: 'ssuk', n: 4 }, { id: 'yeongji', n: 1 }]),
+  R('r_food_gomtang', 'cook', 'cook', 11, 70, { id: 'food_gomtang', n: 2 }, [{ id: 'toad_oil', n: 1 }, { id: 'seolsam', n: 1 }, { id: 'cabbage', n: 2 }]),
+  R('r_food_tteokguk', 'cook', 'cook', 13, 110, { id: 'food_tteokguk', n: 1 }, [{ id: 'seolsam', n: 2 }, { tag: 'fish', n: 2 }, { id: 'snow_orb', n: 1 }]),
+  R('r_pot_hp4', 'cook', 'cook', 12, 80, { id: 'pot_hp4', n: 2 }, [{ id: 'seolsam', n: 1 }, { id: 'yeongji', n: 1 }]),
+  R('r_pot_mp3', 'cook', 'cook', 11, 60, { id: 'pot_mp3', n: 2 }, [{ id: 'seolsam', n: 1 }, { id: 'bamboo', n: 2 }]),
   R('r_iron_ingot', 'forge', 'craft', 1, 8, { id: 'iron_ingot', n: 1 }, [{ id: 'iron_ore', n: 3 }]),
   R('r_copper_ingot', 'forge', 'craft', 3, 16, { id: 'copper_ingot', n: 1 }, [{ id: 'copper_ore', n: 3 }]),
   R('r_stone_a', 'forge', 'craft', 2, 20, { id: 'stone_a', n: 1 }, [{ id: 'iron_ingot', n: 2 }, { id: 'club_shard', n: 4 }]),
@@ -241,6 +282,8 @@ export const RECIPES = [
     R(`r_w_${k}_4`, 'forge', 'craft', 9, 160, { id: `w_${k}_4`, n: 1, r: 2 }, [{ id: 'copper_ingot', n: 8 }, { id: 'jade', n: 4 }, { id: 'fox_orb', n: 6 }]),
     R(`r_w_${k}_5`, 'forge', 'craft', 13, 400, { id: `w_${k}_5`, n: 1, r: 2 }, [{ id: 'copper_ingot', n: 12 }, { id: 'jade', n: 8 }, { id: 'shadow_fur', n: 10 }, { id: 'tiger_claw', n: 1 }]),
     R(`r_w_${k}_6`, 'forge', 'craft', 16, 700, { id: `w_${k}_6`, n: 1, r: 3 }, [{ id: 'jade', n: 14 }, { id: 'yacha_horn', n: 10 }, { id: 'ember', n: 10 }, { id: 'gang_scale', n: 1 }]),
+    R(`r_w_${k}_7`, 'forge', 'craft', 17, 900, { id: `w_${k}_7`, n: 1, r: 3 }, [{ id: 'ice_crystal', n: 12 }, { id: 'frost_fang', n: 10 }, { id: 'ghost_tear', n: 8 }, { id: 'jangsan_fur', n: 1 }]),
+    R(`r_w_${k}_8`, 'forge', 'craft', 19, 1300, { id: `w_${k}_8`, n: 1, r: 3 }, [{ id: 'ice_crystal', n: 18 }, { id: 'winter_iron', n: 14 }, { id: 'ice_antler', n: 10 }, { id: 'winter_seal', n: 1 }]),
   ]),
   R('r_a_body_2', 'forge', 'craft', 2, 28, { id: 'a_body_2', n: 1, r: 1 }, [{ id: 'boar_hide', n: 6 }, { id: 'iron_ingot', n: 2 }]),
   R('r_a_head_2', 'forge', 'craft', 2, 22, { id: 'a_head_2', n: 1, r: 1 }, [{ id: 'boar_hide', n: 3 }, { id: 'iron_ingot', n: 2 }]),
@@ -260,6 +303,15 @@ export const RECIPES = [
   R('r_a_head_6', 'forge', 'craft', 15, 480, { id: 'a_head_6', n: 1, r: 2 }, [{ id: 'jade', n: 8 }, { id: 'yacha_horn', n: 10 }]),
   R('r_a_feet_6', 'forge', 'craft', 15, 480, { id: 'a_feet_6', n: 1, r: 2 }, [{ id: 'jade', n: 6 }, { id: 'shade_cloth', n: 10 }]),
   R('r_a_acc_6', 'forge', 'craft', 16, 560, { id: 'a_acc_6', n: 1, r: 2 }, [{ id: 'jade', n: 12 }, { id: 'ember', n: 10 }, { id: 'shade_cloth', n: 6 }]),
+
+  R('r_a_body_7', 'forge', 'craft', 17, 800, { id: 'a_body_7', n: 1, r: 3 }, [{ id: 'ice_crystal', n: 10 }, { id: 'snow_orb', n: 12 }, { id: 'frost_fang', n: 8 }, { id: 'jangsan_fur', n: 1 }]),
+  R('r_a_head_7', 'forge', 'craft', 17, 620, { id: 'a_head_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 7 }, { id: 'snow_orb', n: 10 }]),
+  R('r_a_feet_7', 'forge', 'craft', 17, 620, { id: 'a_feet_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 6 }, { id: 'frost_fang', n: 10 }]),
+  R('r_a_acc_7', 'forge', 'craft', 18, 720, { id: 'a_acc_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 10 }, { id: 'ghost_tear', n: 10 }, { id: 'toad_oil', n: 5 }]),
+  R('r_a_body_8', 'forge', 'craft', 19, 1150, { id: 'a_body_8', n: 1, r: 3 }, [{ id: 'ice_crystal', n: 16 }, { id: 'winter_iron', n: 16 }, { id: 'toad_oil', n: 8 }, { id: 'winter_seal', n: 1 }]),
+  R('r_a_head_8', 'forge', 'craft', 19, 900, { id: 'a_head_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 11 }, { id: 'winter_iron', n: 12 }]),
+  R('r_a_feet_8', 'forge', 'craft', 19, 900, { id: 'a_feet_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 9 }, { id: 'ice_antler', n: 10 }]),
+  R('r_a_acc_8', 'forge', 'craft', 20, 1050, { id: 'a_acc_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 14 }, { id: 'ice_antler', n: 8 }, { id: 'winter_iron', n: 8 }]),
 
   R('r_c_acc_coins', 'sew', 'craft', 2, 24, { id: 'c_acc_coins', n: 1 }, [{ id: 'copper_ingot', n: 4 }]),
   R('r_c_head_hwagwan', 'sew', 'craft', 3, 40, { id: 'c_head_hwagwan', n: 1 }, [{ id: 'ssuk', n: 20 }, { id: 'insam', n: 5 }, { id: 'bamboo', n: 4 }]),

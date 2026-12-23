@@ -4,7 +4,7 @@ import { terrainHeight, inTown, inBounds } from '../../shared/world.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN } from '../../shared/protocol.js';
 import { hurtDamage } from '../../shared/formulas.js';
 import { inShape } from '../../shared/geom.js';
-import { spawnProjectiles, damagePlayer } from './combat.js';
+import { spawnProjectiles, damagePlayer, chill } from './combat.js';
 import { isInvulnerable } from './player.js';
 import { rewardKill } from './rewards.js';
 import { gridOf } from './aoi.js';
@@ -305,6 +305,7 @@ function monsterHit(world, m, p, a) {
   if (tryParry(world, p)) return;
   const dmg = hurtDamage(atkOf(world, m), a.mult, p.stats.def, m.def.lv, Math.random());
   damagePlayer(world, m.id, p, dmg);
+  if (a.cold) chill(world, p, a.cold);
   // 도깨비는 때리면서 엽전을 슬쩍한다. 잡으면 두 배로 돌려받는다
   if (m.def.thief && !m.dead && !p.dead) {
     const n = Math.min(p.gold, m.def.lv * 2);
@@ -459,8 +460,17 @@ function resolveAttack(world, m, now) {
   if (a.next !== undefined && Math.random() < (a.nextP ?? 1)) { m.forced = a.next; m.until = now + 160; }
 }
 
-// 훌쩍 물러나기: 대상에게서 멀어지는 쪽으로
+// 훌쩍 물러나기: 대상에게서 멀어지는 쪽으로. behind 는 반대로 대상의 등 뒤에 나타난다
 function hop(world, m, a, cur) {
+  const t = a.behind && bodyOf(world, m.target);
+  if (t && !t.dead) {
+    for (let i = 0; i < 6; i++) {
+      const r = t.r + Math.PI + (i ? (Math.random() - 0.5) * i * 0.8 : 0), d = a.dist + m.def.radius;
+      const x = t.x + Math.sin(r) * d, z = t.z + Math.cos(r) * d;
+      if (monsterOk(m.def, x, z, m.run)) { world.moveEnt(m, x, z); m.r = Math.atan2(t.x - x, t.z - z); return; }
+    }
+    return;
+  }
   for (let i = 0; i < 8; i++) {
     const r = cur.r + Math.PI + (Math.random() - 0.5) * (0.8 + i * 0.5);
     const x = m.x + Math.sin(r) * a.dist, z = m.z + Math.cos(r) * a.dist;
@@ -495,6 +505,7 @@ export function updateMonster(world, m, now, dt) {
     m.stunUntil = 0;
     world.setSt(m, m.st & ~(ST_STUN | ST_BROKEN));
   }
+  if (m.temp && now > m.temp && (m.state === 'idle' || m.state === 'return')) return removeMonster(world, m);
   if (m.brain && m.state !== 'idle' && m.brain(m, now, dt)) return;      // 던전 우두머리의 별난 짓
   if (m.def.flee) return flee(world, m, now, dt);
   switch (m.state) {
@@ -569,12 +580,25 @@ export function knockback(world, m, fromX, fromZ, dist, fallbackR) {
 }
 
 // back: 등 뒤에서 마무리했다
+// 쓰러지며 작은 것 둘로 갈라진다. 작은 것은 다시 갈라지지 않는다
+function splitUp(world, m, killer) {
+  const d = m.def, def = { ...d, split: 0, elite: null, scaled: true, tag: '작은 ' + (MONSTERS[d.id]?.name || d.name), hp: Math.max(1, Math.round(d.hp * 0.26)), atk: Math.round(d.atk * 0.72), xp: Math.round(d.xp * 0.18), gold: [Math.round(d.gold[0] * 0.2), Math.round(d.gold[1] * 0.2)], eq: { ...d.eq, p: 0 }, drops: [], radius: d.radius * 0.7, small: 1 };
+  for (const s of [-1, 1]) {
+    const a = m.r + s * Math.PI / 2, x = m.x + Math.sin(a) * 1.4, z = m.z + Math.cos(a) * 1.4, ok = monsterOk(def, x, z, m.run);
+    const c = createMonster(world, def, ok ? x : m.x, ok ? z : m.z, { run: m.run, ev: m.ev });
+    c.awake = true; c.r = m.r; c.hx = m.hx; c.hz = m.hz;
+    if (m.run) m.run.mons.add(c); else c.temp = world.now + 60000;
+    if (killer) engage(world, c, killer, true);
+  }
+}
+
 export function killMonster(world, m, killer, back = false) {
   const now = world.now;
   if (back && killer) gainSpirit(world, killer);
   // 동무가 쓰러지면 날뛰는 몬스터
   if (m.def.avenge) for (const o of kinNear(world, m, 13)) if (o.state !== 'return' && o.state !== 'idle') enrage(world, o, 7);
   if (m.def.deathHaz) { const h = m.def.deathHaz; hazard(world, m, { mult: h.mult, after: true }, m.x, m.z, h.rad, h.delay, new Map()); }
+  if (m.def.split) splitUp(world, m, killer);
   m.dead = true; m.hp = 0; m.state = 'dead'; m.cur = null; m.awake = false; m.mv = 0;
   m.st = ST_DEAD;
   world.sendNear(m, { t: 'die', id: m.id, by: killer ? killer.id : 0 });

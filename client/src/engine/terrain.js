@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, HILL, ALTAR, MARSH } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
@@ -9,12 +9,15 @@ import { makeToon, shading } from '../models/util.js';
 import { noiseTexture, groundTexture } from './noisetex.js';
 
 export const CELL = 3;                       // 격자 한 칸(m)
-export const GRID = WORLD.size / CELL;       // 384 칸
+export const GRID = WORLD.w / CELL;          // 동서 384 칸
+export const GRID_Z = WORLD.d / CELL;        // 남북 640 칸
 export const CHUNK_CELLS = 32;               // 청크 한 변 32칸 = 96m
 export const CHUNK_SIZE = CHUNK_CELLS * CELL;
-export const CHUNKS = GRID / CHUNK_CELLS;    // 12 x 12
-const N = GRID + 1;
-const HALF = WORLD.half;
+export const CHUNKS = GRID / CHUNK_CELLS;    // 12 x 20
+export const CHUNKS_Z = GRID_Z / CHUNK_CELLS;
+const N = GRID + 1, NZ = GRID_Z + 1;
+const X0 = WORLD.x0, Z0 = WORLD.z0;
+const DEEP = -5.5;                           // 이보다 깊은 바닥은 색을 따지지 않는다(물빛에 가려 보이지 않는다)
 
 let H = null;        // 높이 격자
 let C = null;        // 꼭짓점 색 격자(풀밭 바탕색)
@@ -25,8 +28,8 @@ const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
 // ------------------------------------------------------------ 높이 조회
 export function heightAt(x, z) {
-  const fx = (x + HALF) / CELL, fz = (z + HALF) / CELL;
-  if (!H || fx < 0 || fz < 0 || fx >= GRID || fz >= GRID) return terrainHeight(x, z);
+  const fx = (x - X0) / CELL, fz = (z - Z0) / CELL;
+  if (!H || fx < 0 || fz < 0 || fx >= GRID || fz >= GRID_Z) return terrainHeight(x, z);
   const ix = Math.floor(fx), iz = Math.floor(fz);
   const tx = fx - ix, tz = fz - iz;
   const i = iz * N + ix;
@@ -39,7 +42,7 @@ export function groundAt(x, z) {
   return Math.max(heightAt(x, z), deckHeight(x, z));
 }
 export function canWalk(x, z) {
-  return Math.abs(x) < WORLD.bound && Math.abs(z) < WORLD.bound && groundAt(x, z) > -MAX_WADE_DEPTH;
+  return inBounds(x, z) && groundAt(x, z) > -MAX_WADE_DEPTH;
 }
 // 지면 법선(장판·그림자 정렬용)
 const _n = new THREE.Vector3();
@@ -59,18 +62,20 @@ const COL = {
   sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#d3aa74'),
   town: lin('#d6bb88'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
   temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'),
+  thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
   nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
 // 숲 바닥(낙엽·솔잎이 깔린 짙은 땅)이 되는 정도
-const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5 };
+const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4 };
 // out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 그을린 판돌(대장간), 바위, 숲 바닥]
 const _gc = new Float32Array(11);
 function colorAt(x, z, h, slope, out = _gc) {
   const bi = biomeAt(x, z);
-  let c = mix(COL.plains, COL[bi.biome] || COL.plains, smoothstep(0, 0.3, bi.w)).slice();
+  const north = isNorth(z), base = north ? COL.north : COL.plains;
+  let c = mix(base, COL[bi.biome] || base, smoothstep(0, 0.3, bi.w)).slice();
   // 큰 얼룩: 노르스름하게 밝은 곳 ↔ 푸르게 짙은 곳
   const n = vnoise(x / 34, z / 34, 77) * 0.65 + vnoise(x / 11, z / 11, 78) * 0.35;
   const k = (n - 0.5) * 2;
@@ -89,16 +94,25 @@ function colorAt(x, z, h, slope, out = _gc) {
   let oc = COL.rock, ow = slope > 0.5 ? smoothstep(0.5, 0.9, slope) : 0;
   // 저승 어귀: 군데군데 검게 그을린 땅
   if (bi.biome === 'nether') { const w = smoothstep(0.56, 0.68, vnoise(x / 9, z / 9, 91)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = COL.scorch; } }
+  if (north) {
+    // 하늘못 둘레의 얼음 깔린 바위, 얼음못, 더운샘 가의 누런 물때
+    for (const p of ICE) { const w = smoothstep(p.r + 3, p.r - 1, Math.hypot(x - p.x, z - p.z)); if (w > ow) { ow = w; oc = COL.ice; } }
+    if (bi.biome === 'spring') for (const p of SPRINGS) {
+      const q = Math.hypot(x - p[0], z - p[1]) - p[2] + (vnoise(x / 5, z / 5, 93) - 0.5) * 4, w = smoothstep(7, 2, q) * 0.95;
+      if (w > ow) { ow = w; oc = mix(COL.sinter, COL.iron, smoothstep(2.6, 0.2, q) * 0.8).slice(); }
+    }
+    if (h > 47 && Math.hypot(x - PEAK.x, z - PEAK.z) < 70) { const w = 0.55 * smoothstep(0.42, 0.6, vnoise(x / 8, z / 8, 94)); if (w > ow) { ow = w; oc = COL.rock; } }
+  }
   // 산군의 제단: 둥글게 깐 돌바닥
   const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
   if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
   let pave = da < ALTAR.r + 2 ? 1 : 0;
-  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = COL.dirt; } }
+  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = isNorth(z) ? COL.thaw : COL.dirt; } }
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);
     if (d < t.r + 8) {
-      const w = smoothstep(t.r + 8, t.r - 6, d) * 0.92; if (w > ow) { ow = w; oc = COL.town; }
+      const w = smoothstep(t.r + 8, t.r - 6, d) * 0.92; if (w > ow) { ow = w; oc = t.id === 'hin' ? COL.yard : COL.town; }
       // 마을 마당 한가운데와 큰길에는 판돌을 깐다
       const inner = smoothstep(t.r * 0.62, t.r * 0.42, d + (vnoise(x / 7, z / 7, 95) - 0.5) * 9);
       pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
@@ -112,15 +126,15 @@ function colorAt(x, z, h, slope, out = _gc) {
   const dn = dungeonAt(x, z, 4), de = dn ? dunEdge(dn, x, z) : 9;
   if (dn && de < 6) {
     ow = Math.max(ow, smoothstep(0.6, -1.2, de)); if (de < 0.6) oc = COL['d' + dn.id];
-    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
+    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' || dn.id === 'fortress' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
     burnt = dn.id === 'forge' ? 1 : 0;
     if (dn.id === 'forge') { const w = vnoise(x / 4, z / 4, 56); if (w > 0.6 && de < 0) oc = COL.scorch; }
     if (de >= 0.6) { oc = COL.rock; ow = Math.max(ow, dn.id === 'temple' ? 0.35 : 0.9); }
   }
   // 물가 모래, 물밑
-  if (!(dn && de < 6) && h < 1.3 && !(dm < 90)) { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }
+  if (!(dn && de < 6) && h < 1.3 && !(dm < 90) && bi.biome !== 'spring') { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }
   if (h < -0.4) {
-    const src = dm < 90 ? COL.mud : COL.sand;
+    const src = dm < 90 ? COL.mud : bi.biome === 'spring' ? COL.sinter : COL.sand;
     oc = mix(src, COL.bed, smoothstep(-0.4, -2.5, h)).slice(); ow = 1;
   }
   out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
@@ -131,7 +145,7 @@ function colorAt(x, z, h, slope, out = _gc) {
 
 // 풀·꽃 심을 자리 판단용: 바탕색과 맨땅 정도(0 풀밭 … 1 맨땅)를 격자에서 읽는다.
 export function groundInfo(x, z, out) {
-  const fx = clamp((x + HALF) / CELL, 0, GRID - 0.001), fz = clamp((z + HALF) / CELL, 0, GRID - 0.001);
+  const fx = clamp((x - X0) / CELL, 0, GRID - 0.001), fz = clamp((z - Z0) / CELL, 0, GRID_Z - 0.001);
   const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
   const i = iz * N + ix;
   const w00 = (1 - tx) * (1 - tz), w10 = tx * (1 - tz), w01 = (1 - tx) * tz, w11 = tx * tz;
@@ -229,7 +243,7 @@ function terrainMaterial() {
 		gc *= 1.0 + smoothstep( 0.52, 0.56, om ) * ( 1.0 - smoothstep( 0.58, 0.7, om ) ) * 0.08;
 		diffuseColor.rgb = gc;
 		// 날씨: 길은 밟혀서 눈이 얇고, 맨땅의 낮은 얼룩에 물이 고인다
-		gSnow = 1.0 - 0.34 * ow;
+		gSnow = 1.0 - 0.5 * ow;
 		gPud = ow * ( 1.0 - rk ) * smoothstep( 0.555, 0.6, nB.r * 0.5 + nA.g * 0.3 + nC.g * 0.2 - blade * vKind.r * 0.2 );
 	}`);
   };
@@ -240,31 +254,33 @@ function terrainMaterial() {
 // ------------------------------------------------------------ 생성
 // onProgress(0..1) 를 부르며 여러 프레임에 걸쳐 만든다.
 export async function buildTerrain(scene, onProgress = () => {}) {
-  H = new Float32Array(N * N);
-  for (let iz = 0; iz < N; iz++) {
-    const z = -HALF + iz * CELL;
-    for (let ix = 0; ix < N; ix++) H[iz * N + ix] = terrainHeight(-HALF + ix * CELL, z);
-    if (iz % 48 === 0) { onProgress(0.35 * (iz / N)); await nextFrame(); }
+  H = new Float32Array(N * NZ);
+  for (let iz = 0; iz < NZ; iz++) {
+    const z = Z0 + iz * CELL;
+    for (let ix = 0; ix < N; ix++) H[iz * N + ix] = terrainHeight(X0 + ix * CELL, z);
+    if (iz % 64 === 0) { onProgress(0.35 * (iz / NZ)); await nextFrame(); }
   }
-  C = new Float32Array(N * N * 3);
-  OV = new Uint8Array(N * N * 4);
-  KD = new Uint8Array(N * N * 4);
-  const NRM = new Float32Array(N * N * 3);
-  for (let iz = 0; iz < N; iz++) {
-    const z = -HALF + iz * CELL;
+  C = new Float32Array(N * NZ * 3);
+  OV = new Uint8Array(N * NZ * 4);
+  KD = new Uint8Array(N * NZ * 4);
+  const NRM = new Float32Array(N * NZ * 3);
+  const bed = COL.bed.map((v) => v * 255);
+  for (let iz = 0; iz < NZ; iz++) {
+    const z = Z0 + iz * CELL;
     for (let ix = 0; ix < N; ix++) {
       const i = iz * N + ix;
+      if (H[i] < DEEP) { NRM[i * 3 + 1] = 1; C[i * 3] = COL.plains[0]; C[i * 3 + 1] = COL.plains[1]; C[i * 3 + 2] = COL.plains[2]; OV[i * 4] = bed[0]; OV[i * 4 + 1] = bed[1]; OV[i * 4 + 2] = bed[2]; OV[i * 4 + 3] = 255; continue; }
       const hl = H[iz * N + Math.max(0, ix - 1)], hr = H[iz * N + Math.min(GRID, ix + 1)];
-      const hu = H[Math.max(0, iz - 1) * N + ix], hd = H[Math.min(GRID, iz + 1) * N + ix];
+      const hu = H[Math.max(0, iz - 1) * N + ix], hd = H[Math.min(GRID_Z, iz + 1) * N + ix];
       const dx = (hr - hl) / (2 * CELL), dz = (hd - hu) / (2 * CELL);
       const inv = 1 / Math.hypot(dx, 1, dz);
       NRM[i * 3] = -dx * inv; NRM[i * 3 + 1] = inv; NRM[i * 3 + 2] = -dz * inv;
-      const c = colorAt(-HALF + ix * CELL, z, H[i], Math.hypot(dx, dz));
+      const c = colorAt(X0 + ix * CELL, z, H[i], Math.hypot(dx, dz));
       C[i * 3] = c[0]; C[i * 3 + 1] = c[1]; C[i * 3 + 2] = c[2];
       OV[i * 4] = c[3] * 255; OV[i * 4 + 1] = c[4] * 255; OV[i * 4 + 2] = c[5] * 255; OV[i * 4 + 3] = c[6] * 255;
       for (let k = 0; k < 4; k++) KD[i * 4 + k] = c[7 + k] * 255;
     }
-    if (iz % 32 === 0) { onProgress(0.35 + 0.55 * (iz / N)); await nextFrame(); }
+    if (iz % 40 === 0) { onProgress(0.35 + 0.55 * (iz / NZ)); await nextFrame(); }
   }
 
   // 모든 청크가 같은 인덱스 버퍼를 쓴다
@@ -280,7 +296,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
   const group = new THREE.Group();
   group.name = 'terrain';
   const chunks = [];
-  for (let cz = 0; cz < CHUNKS; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
+  for (let cz = 0; cz < CHUNKS_Z; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
     const pos = new Float32Array(V * V * 3), nrm = new Float32Array(V * V * 3), col = new Float32Array(V * V * 3), ovr = new Uint8Array(V * V * 4), knd = new Uint8Array(V * V * 4);
     let minH = Infinity, maxH = -Infinity;
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
@@ -306,7 +322,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(half, (minH + maxH) / 2, half), Math.hypot(half, half, (maxH - minH) / 2) + 1);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(0, minH, 0), new THREE.Vector3(CHUNK_SIZE, maxH, CHUNK_SIZE));
     const mesh = new THREE.Mesh(g, material);
-    mesh.position.set(-HALF + cx * CHUNK_SIZE, 0, -HALF + cz * CHUNK_SIZE);
+    mesh.position.set(X0 + cx * CHUNK_SIZE, 0, Z0 + cz * CHUNK_SIZE);
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
@@ -317,9 +333,9 @@ export async function buildTerrain(scene, onProgress = () => {}) {
   onProgress(0.95);
   await nextFrame();
   // 물 셰이더가 물 깊이를 알 수 있게 높이를 텍스처로 (-6..6m → 0..255)
-  const hd = new Uint8Array(N * N);
-  for (let i = 0; i < N * N; i++) hd[i] = clamp(Math.round(((H[i] + 6) / 12) * 255), 0, 255);
-  const heightTex = new THREE.DataTexture(hd, N, N, THREE.RedFormat);
+  const hd = new Uint8Array(N * NZ);
+  for (let i = 0; i < N * NZ; i++) hd[i] = clamp(Math.round(((H[i] + 6) / 12) * 255), 0, 255);
+  const heightTex = new THREE.DataTexture(hd, N, NZ, THREE.RedFormat);
   heightTex.minFilter = heightTex.magFilter = THREE.LinearFilter;
   heightTex.generateMipmaps = false;
   heightTex.needsUpdate = true;
@@ -338,7 +354,7 @@ export function createWater(heightTex = null) {
       uTime: { value: 0 }, uShallow: { value: new THREE.Color('#6fdccb') }, uMid: { value: new THREE.Color('#2f9fc4') }, uDeep: { value: new THREE.Color('#1c5fa6') },
       uSky: { value: new THREE.Color('#cfe8ff') }, uTop: { value: new THREE.Color('#2f86ea') }, uSunCol: { value: new THREE.Color('#fff4de') }, uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uLight: { value: 1 },
       uHeight: { value: null }, uNoise: { value: null },
-      uMap: { value: new THREE.Vector3(HALF, CELL, N) },
+      uMap: { value: new THREE.Vector4(X0, Z0, N * CELL, NZ * CELL) },
     }]),
     vertexShader: `
       varying vec3 vWorld;
@@ -352,20 +368,20 @@ export function createWater(heightTex = null) {
       }`,
     fragmentShader: `
       uniform float uTime; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uTop; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLight;
-      uniform sampler2D uHeight; uniform sampler2D uNoise; uniform vec3 uMap;
+      uniform sampler2D uHeight; uniform sampler2D uNoise; uniform vec4 uMap;
       varying vec3 vWorld;
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vWorld.xz;
         float depth = 6.0;
         #if HAS_HEIGHT == 1
-          vec2 huv = ((p + uMap.x) / uMap.y + 0.5) / uMap.z;
+          vec2 huv = (p - uMap.xy + 1.5) / uMap.zw;
           if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) {
             // 네 곳을 섞어 높이 격자의 각진 모서리가 드러나지 않게 한다
             #ifdef LITE
             depth = 6.0 - texture2D(uHeight, huv).r * 12.0;
             #else
-            vec2 e = vec2(0.6, 0.6) / uMap.z;
+            vec2 e = vec2(1.8, 1.8) / uMap.zw;
             float hs = texture2D(uHeight, huv + e).r + texture2D(uHeight, huv - e).r + texture2D(uHeight, huv + vec2(e.x, -e.y)).r + texture2D(uHeight, huv + vec2(-e.x, e.y)).r;
             depth = 6.0 - hs * 3.0;
             #endif

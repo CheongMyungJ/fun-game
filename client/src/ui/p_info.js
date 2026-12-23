@@ -64,9 +64,9 @@ export function riddlePanel(ctx, m) {
   let sent = false;
   const pick = (i) => { if (sent) return; sent = true; net.send({ t: 'riddle', i }); ctx.close(); };
   return {
-    title: '장승의 수수께끼', small: true, cls: 'pn-riddle',
+    title: `${m.w || '장승'}의 수수께끼`, small: true, cls: 'pn-riddle',
     render: () => h('div', { class: 'rd' }, h('p', { class: 'rd-q' }, m.q), h('div', { class: 'rd-a' }, m.a.map((t, i) => h('button', { class: 'btn', onclick: () => pick(i) }, t))),
-      h('p', { class: 'muted small' }, '틀리면 장승이 성을 냅니다.')),
+      h('p', { class: 'muted small' }, `틀리면 ${josa(m.w || '장승', '이')} 성을 냅니다.`)),
   };
 }
 

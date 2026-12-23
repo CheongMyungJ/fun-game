@@ -5,7 +5,7 @@ import { CLASSES, SKILLS, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
-import { NPC_BY_ID, TOWNS } from '@shared/world.js';
+import { NPC_BY_ID, TOWNS, landAt, FERRY } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
 import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -553,7 +553,8 @@ export class Hud {
   _nextQuestHint() {
     const me = state.me, done = new Set(state.quests?.done || []);
     if (!me) return '';
-    const q = QUESTS.find((o) => o.id[0] === 'm' && !done.has(o.id) && (!o.prereq || done.has(o.prereq)));
+    const list = QUESTS.filter((o) => o.id[0] === 'm' && !done.has(o.id) && (!o.prereq || done.has(o.prereq)));
+    const q = list.filter((o) => o.lv <= me.lv).at(-1) || list[0];      // 갈래가 나뉘면 뒤의 이야기를 먼저 알려 준다
     if (!q) return '';
     const npc = NPC_BY_ID[q.giver];
     if (!npc) return '';
@@ -562,8 +563,19 @@ export class Hud {
     return `<div class="hq hint" data-q="${q.id}"><b>새 임무</b><div>${town ? esc(town.name) + '의 ' : ''}${esc(npc.name)}에게 말을 거세요</div></div>`;
   }
 
+  cold(dur) { state.coldUntil = serverNow() + dur * 1000; this.refreshBuffs(); if (!state.coldTold) { state.coldTold = true; this.toast('몸이 얼어 발이 느려졌습니다. 뜨끈한 곰탕을 먹으면 덜 업니다.', 'warn'); } }
+  // 배를 타고 건너는 동안 화면을 덮는다
+  sail(name) {
+    const el = document.createElement('div');
+    el.className = 'hud-sail';
+    el.innerHTML = `<i>${mark('boat')}</i><b>${esc(name)}</b><span>바다를 건너는 중입니다</span>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 1700);
+    setTimeout(() => el.remove(), 2500);
+  }
   refreshBuffs() {
-    this.q('.st-buffs').innerHTML = (state.buffs || []).map((b) => `<span class="buff" data-until="${b.until}">${esc(b.name)} <em></em></span>`).join('');
+    const cold = state.coldUntil > serverNow() ? [{ name: '추위', until: state.coldUntil, bad: 1 }] : [];
+    this.q('.st-buffs').innerHTML = [...cold, ...(state.buffs || [])].map((b) => `<span class="buff${b.bad ? ' bad' : ''}" data-until="${b.until}">${esc(b.name)} <em></em></span>`).join('');
     this._tickBuffs();
   }
   _tickBuffs() {
@@ -1216,11 +1228,11 @@ export class Hud {
     const me = this.game.ents.me;
     if (!me) return;
     const ctx = this.mapCtx, S = this.mapCanvas.width, R = S / 2;
-    const map = getMapCanvas();
+    const land = landAt(me.z), map = getMapCanvas(land);
     const view = state.run?.d ? 48 : 85;                               // 미니맵 반경(m)
     const ms = map.width;
-    const [mx, my] = worldToMap(me.x, me.z, ms);
-    const src = (view * 2 / 1152) * ms;
+    const [mx, my] = worldToMap(me.x, me.z, ms, land);
+    const src = (view * 2 / land.size) * ms;
     ctx.save();
     ctx.clearRect(0, 0, S, S);
     ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
@@ -1263,7 +1275,8 @@ export class Hud {
     }
     if (party) for (const x of party) if (x.on && x.id !== me.id && !this.game.ents.get(x.id)) edge(x.x, x.z, '#7ef0a0', 3);
     // 다음 할 일이 있는 곳(미니맵 밖이면 가장자리에 화살표)
-    const goal = nav.goal || this.trackGoal;
+    let goal = nav.goal || this.trackGoal;
+    if (goal && goal.x !== undefined && landAt(goal.z) !== land && !state.run) goal = NPC_BY_ID[Object.keys(FERRY).find((id) => landAt(NPC_BY_ID[id].z) === land)];      // 바다 건너면 뱃사공 쪽을 가리킨다
     if (goal) edge(goal.x, goal.z, '#ffd23a', 4.5);
     if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향

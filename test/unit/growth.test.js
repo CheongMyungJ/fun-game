@@ -34,7 +34,7 @@ test('단련: 점수 계산과 저장된 값 정리', () => {
   assert.equal(pointsTotal(14), 13);
   assert.equal(pointsTotal(15), 16, '새 기술을 배울 때 2점을 더 얻는다');
   assert.equal(pointsTotal(20), 25, '둘째 무기를 얻을 때 4점을 더 얻는다');
-  assert.equal(pointsTotal(MAX_LEVEL), 37);
+  assert.equal(pointsTotal(MAX_LEVEL), 54);
   const sk = { r: { sw_dash: 4 }, t: { sw_dash: 2 }, p: { might: 3 } };
   assert.equal(pointsSpent(sk), 6);
   assert.equal(pointsLeft(10, sk), 3);

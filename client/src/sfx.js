@@ -242,6 +242,13 @@ export class Sfx {
       case 'snuff': N('highpass', 5200, 1800, 0.35, 0.18); T('sine', 420, 140, 0.25, 0.08); break;
       case 'chime': [1175, 1760, 2349, 3520].forEach((f, i) => T('sine', f, f * 0.998, 1.1 - i * 0.2, 0.15 / (1 + i * 0.6), i * 0.012)); break;
       case 'bubble': [420, 620, 880].forEach((f, i) => T('sine', f, f * 1.7, 0.13, 0.13, i * 0.07)); N('bandpass', 700, 1900, 0.3, 0.08, 2); break;
+      case 'galeWarn': N('bandpass', 300, 1100, 2.4, 0.34, 1.4); N('bandpass', 700, 2200, 2.2, 0.12, 5, 0.3); T('sine', 74, 52, 2.2, 0.2); [392, 392].forEach((f, i) => T('triangle', f, f * 0.97, 0.22, 0.13, i * 0.3)); break;
+      case 'gale': N('bandpass', 500, 2600, 0.5, 0.6, 0.7); N('lowpass', 1400, 180, 1.3, 0.6, 1, 0.12); N('highpass', 2600, 6200, 0.7, 0.14, 0.7, 0.05); T('sine', 92, 40, 0.9, 0.4); break;
+      case 'freeze': N('highpass', 5200, 2600, 0.12, 0.2); [2637, 3136, 3951].forEach((f, i) => T('triangle', f, f * 0.94, 0.12, 0.05, i * 0.03)); T('sine', 180, 60, 0.18, 0.24); break;
+      case 'cold': [1568, 1319, 1047].forEach((f, i) => T('triangle', f, f * 0.98, 0.3, 0.09, i * 0.07)); N('highpass', 4200, 8200, 0.4, 0.1, 0.8); T('sine', 240, 130, 0.35, 0.14); break;
+      case 'fuse': N('highpass', 3800, 6200, 0.5, 0.2); N('bandpass', 1600, 3000, 0.45, 0.1, 2); break;
+      case 'volley': for (let i = 0; i < 12; i++) { const d = i * 0.045 + Math.random() * 0.03; N('bandpass', 900 + i * 60, 3400, 0.2, 0.26, 1.1, d); N('highpass', 4200, 2400, 0.16, 0.06, 0.8, d); } T('sine', 130, 46, 0.5, 0.42); N('lowpass', 1600, 200, 0.7, 0.4, 1, 0.05); break;
+      case 'sail': N('lowpass', 420, 1300, 1.6, 0.34); N('lowpass', 1300, 260, 1.6, 0.34, 1, 1.3); for (let i = 0; i < 5; i++) T('sawtooth', 150 + i * 12, 132 + i * 14, 0.09, 0.05, 0.5 + i * 0.16); T('triangle', 587, 587, 0.5, 0.06, 1.7); T('triangle', 880, 880, 0.8, 0.06, 1.95); break;
       case 'tide': N('lowpass', 300, 1500, 1.5, 0.45); N('lowpass', 1600, 240, 1.4, 0.55, 1, 1.4); T('sine', 60, 38, 1.8, 0.3, 0.6); break;
       case 'lava': N('lowpass', 700, 120, 0.5, 0.55); T('sine', 95, 38, 0.4, 0.45); N('bandpass', 1800, 500, 0.3, 0.14, 1, 0.05); break;
       case 'crash': this.hit('heavy', { gain: 0.8, rate: 0.7 }); T('sine', 110, 28, 0.6, 0.75); N('lowpass', 2200, 90, 0.7, 0.75); for (let i = 0; i < 5; i++) N('bandpass', 900 + i * 260, 400, 0.08, 0.26, 2, 0.12 + i * 0.09); break;

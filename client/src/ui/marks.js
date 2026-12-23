@@ -147,6 +147,8 @@ const M = {
   // 던전·돌발 사건
   d_temple: t('M7 17.5V10a5 5 0 0 1 10 0v7.5z') + o('M5.5 17.5h13M12 5V2.5M7 13h10M10.5 9.5h3') + s('M10.5 19h3v2h-3z') + o('M19.5 6.5c1.5 2 1.5 4.5 0 6.5M4.5 6.5c-1.5 2-1.5 4.5 0 6.5', 1.4),
   d_palace: hanok + o('M2 18.7c1.7-1.5 3.3-1.5 5 0s3.3 1.5 5 0 3.3-1.5 5 0 3.3 1.5 5 0M4.5 21.7c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0', 1.6),
+  d_fortress: t('M3 20.5v-10h3V8h3v2.5h6V8h3v2.5h3v10z', 0.4) + o('M9.5 20.5V17a2.5 2.5 0 0 1 5 0v3.5M12 1.2v6M9.4 2.7l5.2 3M14.6 2.7l-5.2 3', 1.5),
+  boat: t('M2.5 15.5h19c-.8 3.2-2.6 5-5 5h-9c-2.4 0-4.2-1.8-5-5z', 0.45) + o('M10.5 15.5V2.5M5 5c3.5-.8 7.5-.8 11 0-.9 2.6-.9 5.2 0 7.8-3.5-.7-7.5-.7-11 0 .9-2.6.9-5.2 0-7.8zM4.6 8.9h11.3'),
   d_forge: g('translate(0 2.5)', anvil) + o('M9 6.5C8 5 10 4 9 2M13 6.5c-1-1.5 1-2.5 0-4.5', 1.5),
 
   // 가호
@@ -177,7 +179,7 @@ const ALIAS = {
   p_might: 'fist', p_keen: 'eye', p_spirit: 'flame', p_breath: 'b_wind',
   e_raid: 'boss', e_gold: 'coin', e_seal: 'geumjul',
   s_weapon: 'c_swordsman', s_head: 'gat', s_face: 'mask', s_body: 'jeogori', s_back: 'cape', s_feet: 'kkotsin', s_acc: 'norigae',
-  n_elder: 'gat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse',
+  n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse',
 };
 
 export const hasMark = (name) => Object.hasOwn(M, name) || (Object.hasOwn(ALIAS, name) ? hasMark(ALIAS[name]) : hasUiIcon(name));

@@ -11,7 +11,7 @@ import { COATS, HORSE_GRADES } from '@shared/horses.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
 import { lookString, parseLook } from '@shared/looks.js';
-import { eliteGlow } from './combatfx.js';
+import { eliteGlow, coldMist } from './combatfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
@@ -189,6 +189,7 @@ export class Entities {
         this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : createMonster(e.m));
         if (shade) { ent.glow = '#5a3ad0'; ent.glowCore = '#a08aff'; ent.two = 1; if (e.ph) this.setStance(ent, 0); }
         if (e.fm) ent.model.setForm?.(e.fm, true);
+        if (e.sm) { ent.small = true; ent.radius *= 0.62; ent.height *= 0.62; ent.group.scale.multiplyScalar(0.62); }
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = lv - (state.me?.lv || 1);
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
@@ -604,6 +605,7 @@ export class Entities {
         else { this._step(ent, dt + ent.skipT); ent.skipT = 0; }
         if (ent.trails) this._sampleTrails(ent, dt);
         if (ent.glow && !ent.dead && dist < 40) eliteGlow(this.game, ent, dt);
+        if (ent.coldUntil > this.clock && !ent.dead && dist < 30) coldMist(this.game, ent, dt);
         // 멀리 있으면 외곽선을 끈다
         if (ent.model.setOutline) {
           const dc2 = (camPos.x - ent.x) * (camPos.x - ent.x) + (camPos.z - ent.z) * (camPos.z - ent.z);
@@ -613,6 +615,7 @@ export class Entities {
         }
       }
 
+      if (ent.kind === 'o' && ent.tr !== undefined && Math.abs(ent.tr - ent.r) > 0.002) { ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 6)); ent.group.rotation.y = ent.r; }      // 겨누는 화차
       // NPC 는 가까이 온 플레이어를 바라본다
       if (ent.kind === 'npc' && me) {
         const want = dist < 7 ? Math.atan2(me.x - ent.x, me.z - ent.z) : ent.npc.r;

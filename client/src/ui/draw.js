@@ -30,6 +30,15 @@ export const flower = (x, y, r, col, core = '#ffd76a') => {
 };
 // 술(매듭 아래 늘어진 실)
 export const tassel = (x, y, h, col, w = 3) => p(`M${x - w * 0.3} ${y}h${w * 0.6}l${w * 0.35} ${h}h${-w * 1.3}z`, col, 1.1) + l(`M${x - w * 0.3} ${y + 1.3}h${w * 0.6}`, '#ffe9a0', 1);
+// 얼음 결정: (x, y)에서 r 도 쪽으로 h 만큼 솟는다
+export const ice = (x, y, r, h, w = 1.6, col = '#8fc6fa') => g(`translate(${x} ${y}) rotate(${r})`, p(`M${-w * 0.8} 0L${-w} ${(-h * 0.62).toFixed(2)}L0 ${-h}L${w} ${(-h * 0.62).toFixed(2)}L${w * 0.8} 0z`, col, 1.1) + f(`M${-w * 0.7} -.4L${-w * 0.8} ${(-h * 0.6).toFixed(2)}L0 ${(-h * 0.9).toFixed(2)}V-.4z`, '#e8f6ff', 0.9));
+// 눈꽃
+export const snowy = (x, y, r, col = '#ffffff', w = 1.5) => {
+  const arm = (cc, ww) => [0, 60, 120].map((a) => g(`rotate(${a} ${x} ${y})`, l(`M${x} ${(y - r).toFixed(2)}V${(y + r).toFixed(2)}M${(x - r * 0.32).toFixed(2)} ${(y - r * 0.86).toFixed(2)}L${x} ${(y - r * 0.52).toFixed(2)}L${(x + r * 0.32).toFixed(2)} ${(y - r * 0.86).toFixed(2)}M${(x - r * 0.32).toFixed(2)} ${(y + r * 0.86).toFixed(2)}L${x} ${(y + r * 0.52).toFixed(2)}L${(x + r * 0.32).toFixed(2)} ${(y + r * 0.86).toFixed(2)}`, cc, ww))).join('');
+  return arm(INK, w + 1.7) + arm(col, w);
+};
+// 나뭇잎 하나
+export const leaf = (x, y, r, s, a) => g(`translate(${x} ${y}) rotate(${r}) scale(${s})`, p('M0 0c-3.5-3.5-4-8.5 0-13 4 4.5 3.5 9.5 0 13z', a, 2) + l('M0-1v-9', dk(a, 0.4), 1.4));
 // 물고기 비늘처럼 이어지는 물결 한 줄
 export const wave = (x, y, n, w, h, col, sw = 1) => l(`M${x} ${y}` + `q${w / 2} ${h * 2} ${w} 0`.repeat(n), col, sw);
 // 톱니처럼 삐죽삐죽한 털 끝: (x, y)에서 오른쪽으로 n 가닥, 폭 w, 길이 h

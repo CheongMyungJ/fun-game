@@ -1,6 +1,7 @@
 // 돌발 사건: 사람이 있는 사냥터 가까이에서 가끔 벌어진다
 import { FIELD_EVENTS, EVENT } from '../../shared/fieldevents.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
+import { TIER_MAX } from '../../shared/constants.js';
 import { SPAWNS, ZONES, areaAt, walkable, inTown } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { floorReward } from '../../shared/trial.js';
@@ -111,7 +112,7 @@ function finish(world, ev, ok) {
     if (!ev.helpers.has(p.charId) || p.grid || Math.hypot(p.x - ev.x, p.z - ev.z) > 110) continue;
     const r = floorReward(Math.max(1, Math.round((ev.lv - 2) / 1.15)), p.lv);
     const items = [{ id: 'essence', n: 3 + Math.floor(ev.lv / 4) }];
-    if (Math.random() < 0.4) items.push(rollDrop(p, Math.min(6, Math.floor(ev.lv / 5) + 1), 1));
+    if (Math.random() < 0.4) items.push(rollDrop(p, Math.min(TIER_MAX, Math.floor(ev.lv / 5) + 1), 1));
     const got = giveItems(world, p, items);
     const gold = Math.round(r.gold * 2.5), xp = Math.round(r.xp * 2.2);
     p.gold += gold;

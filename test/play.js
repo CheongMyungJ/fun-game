@@ -505,7 +505,7 @@ async function runTests(srv) {
     A.send({ t: 'tradeInfo', npc: 'trader_beomgol' });
     const mk = await A.waitFor((g) => g.t === 'market', m, 2000, 'market');
     const hanji = mk.goods.find((g) => g.id === 'tg_hanji'), salt = mk.goods.find((g) => g.id === 'tg_salt');
-    check('시세: 원산지만 구매가/재고', mk.town === 'beomgol' && mk.goods.length === 6 && hanji.buy === 120 && hanji.stock === 15 && salt.buy === null && salt.stock === null && salt.sell > 140);
+    check('시세: 원산지만 구매가/재고', mk.town === 'beomgol' && mk.goods.length === 8 && hanji.buy === 120 && hanji.stock === 15 && salt.buy === null && salt.stock === null && salt.sell > 140);
     const g0 = A.me.gold;
     m = A.mark();
     A.send({ t: 'tradeBuy', npc: 'trader_beomgol', item: 'tg_hanji', n: 3 });

@@ -62,7 +62,9 @@ export class Dungeon {
     } else if (m.s === 'tide') this._tide(m);
     else if (m.s === 'haz') {
       for (const [x, z] of m.ps) this._lava(x, z, m.rad, m.dur);
-    } else if (m.s === 'mark') {
+    } else if (m.s === 'gust') this._gust(m);
+    else if (m.s === 'volley') this._volley(m);
+    else if (m.s === 'mark') {
       const y = groundAt(m.x, m.z);
       for (let i = 0; i < 4; i++) ents.later(i * 1.2, () => fx.ring(m.x, m.z, { rad: 2.6, color: '#ff9a3a', core: '#ffe0a0', life: 0.9, from: 0.6 }));
       fx.glints(m.x, y + 1.4, m.z, { color: '#ffb84a', n: 14, rad: 0.9, life: 1.2, rise: 1.6 });
@@ -83,6 +85,39 @@ export class Dungeon {
     this.game.fx.ring(m.x, m.z, { rad: m.rad, color: '#5ae0ff', life: 0.9 });
   }
   _tideEnd() { if (!this.tide) return; const w = this.tide.w; this.game.world.scene.remove(w); w.geometry.dispose(); w.material.dispose(); this.tide = null; }
+
+  // 돌풍: 방 전체가 위험하고 바위 뒤만 안전하다. 부는 쪽으로 눈발이 먼저 흐른다
+  _gust(m) {
+    const { fx, ents, sfx, cam } = this.game, X = Math.sin(m.a), Z = Math.cos(m.a), y = groundAt(m.x, m.z), me = ents.me;
+    fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur, '#ff5a4a', 0.5);
+    for (const [x, z, r] of m.ps) fx.telegraph({ shape: 'rect', len: 8, back: -r * 0.8, wid: 2 * (r + 0.5) }, x, z, m.a, m.dur, '#5affa0', 1);
+    this.game.dangers.push({ shape: { shape: 'gale' }, x: m.x, z: m.z, r: m.a, rad: m.rad, ps: m.ps, id: 'gale', until: ents.clock + m.dur });
+    if (!me || Math.hypot(me.x - m.x, me.z - m.z) > m.rad + 14) return;
+    sfx.play('galeWarn');
+    const blow = (n, speed, w) => { for (let i = 0; i < n; i++) { const u = (Math.random() - 0.5) * 2 * m.rad, v = -m.rad * (0.3 + Math.random() * 0.7) + Math.random() * m.rad, px = m.x + X * v + Z * u, pz = m.z + Z * v - X * u; fx.speedLines(px, y, pz, -X, -Z, { n: 3, color: '#f2f9ff', speed, rad: 1.6, life: 0.4, height: 2.6 }); if (w) fx.puffs(px, y + 0.7, pz, { color: '#e4f1ff', color2: '#ffffff', n: 2, speed: 2, size: 1.2, life: 0.55, up: 0.5, rad: 0.8, alpha: 0.5 }); } };
+    for (let t = 0; t < m.dur - 0.2; t += 0.24) ents.later(t, () => blow(2 + Math.round(t * 2), 9 + t * 5, false));
+    ents.later(m.dur, () => { sfx.play('gale'); cam.addShake(0.42); for (let k = 0; k < 5; k++) ents.later(k * 0.09, () => blow(8, 30, true)); for (const [x, z, r] of m.ps) fx.dust(x - X * r, y + 0.6, z - Z * r, { n: 8, size: 0.7, speed: 4, color: '#eaf4ff', color2: '#ffffff' }); });
+  }
+  // 돌풍을 피할 자리: 가장 가까운 바위의 바람 등진 쪽
+  lee(g, x, z) {
+    if (Math.hypot(x - g.x, z - g.z) > g.rad + 1) return null;
+    let best = null, bd = 1e9;
+    for (const [rx, rz, r] of g.ps) { const q = [rx + Math.sin(g.r) * (r + 1.7), rz + Math.cos(g.r) * (r + 1.7)], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+
+  // 신기전: 불화살이 부채꼴로 쏟아진다
+  _volley(m) {
+    const { fx, ents, sfx, cam } = this.game, y = groundAt(m.x, m.z), T = 0.55, n = 14;
+    sfx.play('volley'); cam.addShake(0.24);
+    fx.smoke(m.x, y + 1.6, m.z, { color: '#b9b4ac', n: 12, size: 1.2 }); fx.flames(m.x + Math.sin(m.a), y + 1.6, m.z + Math.cos(m.a), { n: 10, rad: 0.8, size: 0.9, speed: 3 });
+    for (let i = 0; i < n; i++) {
+      const a = m.a + ((i + 0.5) / n - 0.5) * 1.12, R = m.range * (0.5 + Math.random() * 0.5), t = (i % 5) * 0.035, X = Math.sin(a), Z = Math.cos(a);
+      ents.later(t, () => fx.projectile({ x: m.x + X, y: y + 1.9, z: m.z + Z, yaw: a, speed: R / (T - t), range: R, rad: 0.1, kind: 'arrow', color: '#ff9a3a', core: '#fff0b0', pierce: true, onStrike: () => {} }));
+      ents.later(T, () => { const x = m.x + X * R, z = m.z + Z * R, gy = Math.max(groundAt(x, z), 0); if (i % 2) fx.burst(x, gy + 0.5, z, { rad: 1.5, color: '#ff9a3a', life: 0.34 }); else fx.sparks(x, gy + 0.5, z, { color: '#ffb84a', n: 10, speed: 7, life: 0.5 }); });
+    }
+    ents.later(T, () => { sfx.play('fire'); cam.addShake(0.3); });
+  }
 
   // 쇳물: 바닥이 달아올랐다가 솟구친다
   _lava(x, z, rad, dur) {

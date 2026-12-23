@@ -1,24 +1,25 @@
 // 던전: 방마다 할 일이 다르고, 마치면 다음 길이 열린다. 도전마다 격자를 따로 가진다(시련과 같다).
 //   run.dun 던전 정의, run.open 열린 길의 수(0 이면 들머리만), run.room 지금 할 일이 있는 방, run.st 그 방의 진행
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 방 어귀에서 다시 일어난다
-import { DUNGEON, DUNGEONS, RIDDLES, roomPos, gatePos, inDir, dungeonChest } from '../../shared/dungeons.js';
+import { DUNGEON, DUNGEONS, RIDDLES, hardLv, hardMin, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
+import { TIER_MAX } from '../../shared/constants.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { ITEMS } from '../../shared/items.js';
 import { xpToNext, xpScale } from '../../shared/formulas.js';
 import { dayKey } from '../../shared/daily.js';
 import { recalc, isInvulnerable } from './player.js';
-import { createMonster, removeMonster, spotNear, startAttack, stepToward, setMv } from './monsters.js';
+import { createMonster, removeMonster, spotNear, startAttack, stepToward, setMv, killMonster, stunMonster } from './monsters.js';
 import { giveItems, addXp, rollDrop, rewardKill } from './rewards.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
-import { damagePlayer } from './combat.js';
+import { damagePlayer, chill } from './combat.js';
 import { breakPose, onEvade } from './effects.js';
 import { createPawn, removePawn, setProp } from './pawns.js';
 import { gather } from './invite.js';
 import { dismount } from './horse.js';
 import { bondAll, mateCall } from './mates.js';
 import { nextRunId, openGrid, closeRun, revive, backHome } from './trial.js';
-import { r2 } from './util.js';
+import { r2, normAngle } from './util.js';
 
 const PI2 = Math.PI * 2;
 const say = (world, run, obj) => { const s = JSON.stringify({ t: 'dun', ...obj }); for (const x of run.mem) if (x.p) world.send(x.p, s); };
@@ -34,14 +35,14 @@ export function handleDunGo(world, p, msg) {
   if (!d) return;
   const hard = !!msg.hard;
   gather(world, p, {
-    what: '던전에 들어가는 일이', solo: !!msg.solo, minLv: hard ? DUNGEON.hard.minLv : d.minLv, sec: DUNGEON.joinSec, begin: (list) => begin(world, list, d, hard),
+    what: '던전에 들어가는 일이', solo: !!msg.solo, minLv: hard ? hardMin(d) : d.minLv, sec: DUNGEON.joinSec, begin: (list) => begin(world, list, d, hard),
     ask: { t: 'dun', s: 'req', n: p.name, d: d.id, hard: hard ? 1 : 0, sec: DUNGEON.joinSec }, wait: (n) => ({ t: 'dun', s: 'wait', sec: DUNGEON.joinSec, n }),
   });
 }
 
 export function begin(world, list, d, hard) {
   const run = {
-    id: nextRunId(), grid: openGrid(), dun: d, hard, lv: hard ? DUNGEON.hard.lv : d.lv, open: 1, room: 1, st: null, goal: null, state: 'play', until: 0, pausedAt: 0,
+    id: nextRunId(), grid: openGrid(), dun: d, hard, lv: hard ? hardLv(d) : d.lv, open: 1, room: 1, st: null, goal: null, state: 'play', until: 0, pausedAt: 0,
     startAt: world.now, endAt: world.now + DUNGEON.limitSec * 1000, lives: DUNGEON.lives + list.length - 1, mons: new Set(), props: new Set(), gates: [], boss: null,
     mem: list.map((p) => ({ cid: p.charId, name: p.name, p: null, boons: {}, sum: { xp: 0, gold: 0, items: {} }, down: false, left: 0, chest: false })),
   };
@@ -302,6 +303,66 @@ const STAGE = {
     },
   },
 
+  // 돌풍: 한쪽에서 몰아친다. 바위 뒤(바람을 등진 쪽)에 숨어야 한다
+  gust: {
+    start(world, run, st) {
+      const o = inDir(run.dun, run.room), R = run.dun.rooms[run.room][2];
+      st.n = 0; st.i = 0; st.next = world.now + 6000; st.foeAt = world.now + 600;
+      st.posts = run.dun.posts.map((q) => prop(world, run, 'boulder', run.dun.x + q[0], run.dun.z + q[1], { rad: q[2] }));
+      for (let i = 0; i < 4; i++) {
+        const [x, z] = at(run, run.room, o + (i + 0.5) * (PI2 / 4), R - 3.4);
+        const e = prop(world, run, 'beacon', x, z, { hold: 1.5, use: () => { setProp(world, e, 1, false); st.n++; this.show(world, run, st); if (st.n === 4) clear(world, run, '봉화 넷이 타오르자 눈보라가 잦아듭니다'); } });
+      }
+      this.show(world, run, st);
+    },
+    show(world, run, st) { goal(world, run, { txt: '봉화 넷에 불을 붙이세요', n: st.n, of: 4, sub: '돌풍이 불면 바위 뒤로 숨으세요' }); },
+    tick(world, run, st, now) {
+      if (now >= st.foeAt) {
+        st.foeAt = now + (heads(run) > 1 ? 9000 : 13000);
+        const [id, n] = st.def.foe[st.i++ % st.def.foe.length];
+        if (run.mons.size < st.def.most + (heads(run) - 1) * 2) call(world, run, run.room, id, n, 0, { all: 1 });
+      }
+      if (now < st.next) return;
+      st.next = now + st.def.every * 1000;
+      const a = Math.random() * PI2, dx = Math.sin(a), dz = Math.cos(a), dur = 2.6, [cx, cz] = roomPos(run.dun, run.room), R = run.dun.rooms[run.room][2];
+      say(world, run, { s: 'gust', x: r2(cx), z: r2(cz), rad: R, a: r2(a), dur, ps: st.posts.map((e) => [r2(e.x), r2(e.z), e.rad]) });
+      world.schedule(now + dur * 1000, () => {
+        if (run.st !== st) return;
+        for (const { p } of alive(run)) {
+          if (Math.hypot(p.x - cx, p.z - cz) > R + 1 || st.posts.some((e) => sheltered(e, dx, dz, p.x, p.z))) continue;
+          const hp = p.hp; trap(world, p, 0.24);
+          if (p.hp < hp) chill(world, p, 3);
+        }
+      });
+    },
+  },
+
+  // 신기전 화차: 겨눈 쪽(다음 방으로 난 얼음벽)을 부채꼴로 쓸어 버린다. 쏠 때마다 얼음벽에 금이 간다
+  hwacha: {
+    start(world, run, st) {
+      const o = outDir(run.dun, run.room), [x, z] = at(run, run.room, o + Math.PI, 7), g = gatePos(run.dun, run.room);
+      st.n = 0; st.i = 0; st.foeAt = world.now + 500; st.dir = o;
+      st.wall = prop(world, run, 'icewall', g.x - Math.sin(o) * 1.6, g.z - Math.cos(o) * 1.6, { r: o });
+      st.car = prop(world, run, 'hwacha', x, z, { r: o, rad: 1.5, hold: 0.9, use: (p) => this.fire(world, run, st, p) });
+      this.show(world, run, st);
+    },
+    show(world, run, st) { goal(world, run, { txt: '신기전 화차로 얼음벽을 무너뜨리세요', n: st.n, of: st.def.n, sub: '요괴를 화차 앞으로 꾀어 함께 쓸어 버리세요' }); },
+    fire(world, run, st, p) {
+      volley(world, run, st.car, st.dir, 26, p, 0.55);
+      setProp(world, st.car, 1, false);
+      st.n++; setProp(world, st.wall, st.n);
+      this.show(world, run, st);
+      if (st.n >= st.def.n) return world.schedule(world.now + 900, () => { if (run.st === st) clear(world, run, '얼음벽이 와르르 무너졌습니다'); });
+      world.schedule(world.now + st.def.reload * 1000, () => { if (run.st === st && !st.car.gone) setProp(world, st.car, 0, true); });
+    },
+    tick(world, run, st, now) {
+      if (now < st.foeAt || st.n >= st.def.n) return;
+      st.foeAt = now + (heads(run) > 1 ? 7000 : 10500);
+      const [id, n] = st.def.foe[st.i++ % st.def.foe.length];
+      if (run.mons.size < st.def.most) call(world, run, run.room, id, n + heads(run) - 1);
+    },
+  },
+
   boss: {
     start(world, run, st) {
       const [m] = call(world, run, run.room, st.def.m, 1);
@@ -313,6 +374,30 @@ const STAGE = {
     kill(world, run) { if (run.boss?.dead) { scatter(world, run); win(world, run); } },
   },
 };
+
+// 바위 e 가 (dx,dz) 로 부는 바람을 막아 주는 자리인가
+export function sheltered(e, dx, dz, x, z) {
+  const px = x - e.x, pz = z - e.z, along = px * dx + pz * dz;
+  return along > 0 && along < 8.5 && Math.abs(px * dz - pz * dx) < e.rad + 0.7;
+}
+// 화차 일제 사격: e 앞쪽 부채꼴(좌우 32도) 안의 요괴가 최대 체력의 pct 만큼 다친다. 맞은 우두머리들을 돌려준다
+function volley(world, run, e, dir, range, p, pct) {
+  say(world, run, { s: 'volley', x: r2(e.x), z: r2(e.z), a: r2(dir), range });
+  const hits = [];
+  world.schedule(world.now + 550, () => {
+    for (const m of [...run.mons]) {
+      const d = Math.hypot(m.x - e.x, m.z - e.z);
+      if (m.dead || d > range || Math.abs(normAngle(Math.atan2(m.x - e.x, m.z - e.z) - dir)) > 0.56) continue;
+      hits.push(m);
+      const dmg = Math.round(m.mhp * (m.def.boss ? 0.02 : pct));
+      m.hp -= dmg;
+      if (p && !p.gone) m.dmgBy.set(p.id, (m.dmgBy.get(p.id) || 0) + dmg);
+      world.sendNear(m, { t: 'hit', s: p?.id || 0, g: m.id, d: dmg, c: 1, hp: Math.max(0, Math.ceil(m.hp)) });
+      if (m.hp <= 0) killMonster(world, m, p && !p.gone ? p : null); else if (!m.def.boss) stunMonster(world, m, 1.4);
+    }
+    run.onVolley?.(hits);
+  });
+}
 
 // ---------------------------------------------------------------- 우두머리의 별난 규칙
 const form = (world, m, f) => { m.form = f; world.sendNear(m, { t: 'form', id: m.id, f }); };
@@ -370,6 +455,44 @@ const BOSS = {
         const list = alive(run).map((x) => x.p).filter((p) => !p.dead);
         if (now >= at2 && list.length) { at2 = now + 2300; startAttack(world, m, list[Math.floor(Math.random() * list.length)], 6, now); } else setMv(world, m, 0);
         return true;
+      };
+    },
+  },
+
+  // 얼음 갑옷을 둘렀다. 양옆의 화차로 쏘아 맞혀야 깨진다. 화차는 거인이 선 쪽을 겨누고, 쏘기까지 잠깐 걸린다
+  frostgiant: {
+    start(world, run, m) {
+      const [cx, cz] = roomPos(run.dun, run.room), base = inDir(run.dun, run.room);
+      m.armor = 0.72; m.form = 1;
+      goal(world, run, { txt: '서리 거인을 쓰러뜨리세요', sub: '화차를 쏘아 맞히면 얼음 갑옷이 깨집니다' });
+      const cars = [1, -1].map((s) => {
+        const a = base + s * Math.PI / 2, x = cx + Math.sin(a) * 15.5, z = cz + Math.cos(a) * 15.5;
+        const e = prop(world, run, 'hwacha', x, z, { r: a + Math.PI, rad: 1.5, hold: 0.8, use: (p) => {
+          if (m.dead) return;
+          volley(world, run, e, e.r, 30, p, 0.5);
+          setProp(world, e, 1, false);
+          world.schedule(world.now + 20000, () => { if (!e.gone && !m.dead) setProp(world, e, 0, true); });
+        } });
+        return e;
+      });
+      run.onVolley = (hits) => {
+        if (m.dead || !hits.includes(m) || !m.armor) return;
+        m.armor = 0; form(world, m, 0);
+        line(world, run, '얼음 갑옷이 산산조각 났습니다! 지금입니다!');
+        breakPose(world, m, 5);
+        world.schedule(world.now + 18000, () => { if (m.dead) return; m.armor = 0.72; form(world, m, 1); line(world, run, '서리 거인의 몸에 다시 얼음이 덮입니다.'); });
+      };
+      let at2 = 0;
+      m.brain = (_, now) => {
+        // 화차가 천천히 거인을 따라 돈다
+        if (now > at2) {
+          at2 = now + 700;
+          for (const e of cars) {
+            const want = Math.atan2(m.x - e.x, m.z - e.z), d = normAngle(want - e.r);
+            if (Math.abs(d) > 0.06) { e.r = normAngle(e.r + Math.max(-0.5, Math.min(0.5, d))); world.sendNear(e, { t: 'turn', id: e.id, r: r2(e.r) }); }
+          }
+        }
+        return false;
       };
     },
   },
@@ -519,7 +642,7 @@ function win(world, run) {
 function chest(world, run, mem) {
   if (mem.chest || !mem.p) return;
   mem.chest = true;
-  const p = mem.p, c = dungeonChest(run.lv, run.hard, mem.first), tier = Math.min(6, Math.floor(run.lv / 5) + 1);
+  const p = mem.p, c = dungeonChest(run.lv, run.hard, mem.first), tier = Math.min(TIER_MAX, Math.floor(run.lv / 5) + 1);
   const items = [{ id: 'essence', n: c.essence }, { id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: c.stones }];
   for (let i = 0; i < c.gear; i++) items.push(rollDrop(p, tier, i ? 1 : Math.min(3, c.minRarity)));
   pay(world, mem, { xp: 0, gold: Math.round(c.gold * (1 + p.stats.mods.gold)), items });

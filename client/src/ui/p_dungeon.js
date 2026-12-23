@@ -1,7 +1,7 @@
 // 던전: 고르는 창(메뉴), 나가기 확인, 끝난 뒤의 결과 창
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
-import { DUNGEON, DUNGEONS, DUNGEON_IDS, dungeonChest } from '@shared/dungeons.js';
+import { DUNGEON, DUNGEONS, DUNGEON_IDS, dungeonChest, hardLv, hardMin } from '@shared/dungeons.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS } from '@shared/items.js';
 import { dayKey } from '@shared/daily.js';
@@ -29,9 +29,9 @@ export function dungeonPanel(ctx, arg) {
   return {
     title: '던전',
     render: () => {
-      const d = DUNGEONS[pick], canHard = me.lv >= DUNGEON.hard.minLv && !!state.dun.n[pick], H = hard && canHard, key = pick + (H ? '+' : '');
+      const d = DUNGEONS[pick], hMin = hardMin(d), canHard = me.lv >= hMin && !!state.dun.n[pick], H = hard && canHard, key = pick + (H ? '+' : '');
       const party = state.party, lead = !party || party.m.find((x) => x.id === me.id)?.cid === party.lead;
-      const low = me.lv < (H ? DUNGEON.hard.minLv : d.minLv), lv = H ? DUNGEON.hard.lv : d.lv, c = dungeonChest(lv, H, !doneToday(pick));
+      const low = me.lv < (H ? hMin : d.minLv), lv = H ? hardLv(d) : d.lv, c = dungeonChest(lv, H, !doneToday(pick));
       const go = (solo) => { net.send({ t: 'dunGo', d: pick, hard: H, solo }); if (solo || !party) ctx.close(); };
       const boss = MONSTERS[d.stages.at(-1).m], best = state.dun.best[key], n = state.dun.n[key] || 0;
       return h('div', { class: 'two dunp' },
@@ -49,9 +49,9 @@ export function dungeonPanel(ctx, arg) {
             h('div', null, h('small', null, '우두머리'), h('b', null, boss.name)), h('div', null, h('small', null, '깬 횟수'), h('b', null, n ? `${n}번` : '—')), h('div', null, h('small', null, '가장 빠른 기록'), h('b', null, best ? mmss(best) : '—'))),
           h('div', { class: 'dn-rw' }, h('small', null, doneToday(pick) ? '보물 궤 (오늘의 첫 보상은 받았습니다)' : '보물 궤 · 오늘 처음 깨면 경험치가 많고 장비가 한 등급 좋습니다'),
             h('div', { class: 'dl-rw' }, coin(c.gold), h('span', { class: 'dl-it' }, h('i', { html: itemIcon('essence') }), `${ITEMS.essence.name} ×${c.essence}`), h('span', { class: 'dl-it' }, h('i', { html: itemIcon('stone_w') }), `강화석 ×${c.stones}`), h('span', { class: 'chip' }, `장비 ${c.gear}개`))),
-          low ? h('p', { class: 'id-warn' }, `레벨 ${H ? DUNGEON.hard.minLv : d.minLv}부터 들어갈 수 있습니다.`)
-            : !canHard && me.lv >= DUNGEON.hard.minLv ? h('p', { class: 'muted small' }, '보통을 한 번 깨면 어려움이 열립니다.')
-              : me.lv < DUNGEON.hard.minLv && state.dun.n[pick] ? h('p', { class: 'muted small' }, `어려움은 레벨 ${DUNGEON.hard.minLv}부터 들어갈 수 있습니다.`)
+          low ? h('p', { class: 'id-warn' }, `레벨 ${H ? hMin : d.minLv}부터 들어갈 수 있습니다.`)
+            : !canHard && me.lv >= hMin ? h('p', { class: 'muted small' }, '보통을 한 번 깨면 어려움이 열립니다.')
+              : me.lv < hMin && state.dun.n[pick] ? h('p', { class: 'muted small' }, `어려움은 레벨 ${hMin}부터 들어갈 수 있습니다.`)
                 : party && !lead ? h('p', { class: 'muted small' }, '파티와 함께 가려면 파티장이 시작해야 합니다.') : null),
           h('div', { class: 'tr-go' }, crew(ctx, party ? party.m.length : 1),
             party ? h('button', { class: 'btn', disabled: low, onclick: () => go(true) }, '혼자 들어가기') : null,

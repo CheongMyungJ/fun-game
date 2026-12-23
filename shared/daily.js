@@ -9,7 +9,7 @@ export function dayKey(now) { return new Date(now + 9 * 3600000).toISOString().s
 export function msToNextDay(now) { return 86400000 - ((now + 9 * 3600000) % 86400000); }
 
 // 레벨에 맞는 사냥감
-const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangseung'], [12, 'fox'], [14, 'imugi'], [16, 'statue'], [18, 'shadowtiger'], [22, 'yacha'], [24, 'geuseundae'], [26, 'bulgae']];
+const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangseung'], [12, 'fox'], [14, 'imugi'], [16, 'statue'], [18, 'shadowtiger'], [22, 'yacha'], [24, 'geuseundae'], [26, 'bulgae'], [30, 'nundo'], [31, 'snowman'], [32, 'frostwolf'], [33, 'changgwi'], [34, 'toad'], [35, 'icedeer'], [37, 'spearman'], [38, 'bowman']];
 
 function seedOf(day) { let h = 7; for (const c of day) h = (h * 31 + c.charCodeAt(0)) | 0; return h >>> 0; }
 

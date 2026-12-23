@@ -316,7 +316,7 @@ export function dunBiped(look) {
 
 // ------------------------------------------------------------------ 형태 바꾸기. m.setForm(번호, 바로)
 // 돌미륵: 1 이면 돌갑옷을 둘렀다
-function mireukForm(m, body) {
+export function mireukForm(m, body) {
   const b = m.mesh.geometry.boundingSphere || new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3);
   const a = bindSkinned(body.armor, m.material, m.skeleton, b), o = bindSkinned(outlineGeometry(body.armor), m.outlineMat, m.skeleton, b);
   a.castShadow = true; o.userData.outline = true;

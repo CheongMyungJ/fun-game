@@ -91,9 +91,9 @@ const TOON_WX = `
 			#endif
 			float wxS = smoothstep( 0.4, 0.56, wxU * 1.1 + ( wxN - 0.5 ) * 0.9 - ( 1.0 - uWx.y * gSnow ) * 1.3 );
 			// 눈밭: 두둑한 곳은 희고 골은 푸른 그늘이 진다. 가까이서는 알갱이가 반짝인다
-			float wxD = 0.6;
+			float wxD = texture2D( uNoise, vec2( wxP.x * 0.018 + wxP.z * 0.006, wxP.z * 0.05 ) ).r;
 			#ifndef LITE
-			wxD = texture2D( uNoise, vec2( wxP.x * 0.018 + wxP.z * 0.006, wxP.z * 0.05 ) ).r * 0.7 + wxN * 0.3;
+			wxD = wxD * 0.7 + wxN * 0.3;
 			#endif
 			vec3 wxC = mix( vec3( 0.5, 0.63, 0.86 ), vec3( 0.86, 0.89, 0.94 ), smoothstep( 0.42, 0.6, wxD ) * 0.8 + 0.2 );
 			#ifndef LITE

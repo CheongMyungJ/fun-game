@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeToon, wind, shading } from '../models/util.js';
 import { heightAt, groundInfo } from './terrain.js';
-import { biomeAt, deckHeight, WORLD } from '@shared/world.js';
+import { biomeAt, deckHeight, inBounds } from '@shared/world.js';
 import { hash2 } from '@shared/noise.js';
 
 const CELL = 8;
@@ -25,6 +25,9 @@ const BIOME = {
   hill: { d: 0.3, h: 0.8, f: 0.15, cols: ['#b9a6ff'] },
   nether: { d: 0.22, h: 0.75, f: 0.9, cols: ['#ff3a2a', '#ff5a48', '#e8283a'] },      // 마른 풀 사이로 핀 붉은 꽃무릇
   temple: { d: 0.7, h: 0.9, f: 0.7, cols: ['#ffffff', '#ffd0e4', '#ffe36a'] }, palace: { d: 0, h: 1, f: 0, cols: ['#ffffff'] }, forge: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
+  north: { d: 0.4, h: 0.9, f: 0.5, cols: ['#ffffff', '#ffd9ea', '#cfe4ff'] }, snowfield: { d: 0.45, h: 0.95, f: 1, cols: ['#ffffff', '#ffc4dc', '#ffe27a', '#e6d2ff'] },
+  birch: { d: 0.5, h: 0.95, f: 0.7, cols: ['#ffffff', '#ffe98a'] }, spring: { d: 0.7, h: 1.15, f: 0.9, cols: ['#ff9a5a', '#ffd06a', '#ffffff'] },
+  cliff: { d: 0.18, h: 0.7, f: 0.3, cols: ['#cfe4ff', '#ffffff'] }, peak: { d: 0.18, h: 0.7, f: 0.4, cols: ['#ffffff', '#bcd6ff'] }, fortress: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
   altar: { d: 0.16, h: 0.6, f: 0.5, cols: ['#fff3c0', '#ffffff'] },
 };
 for (const b of Object.values(BIOME)) b.cols = b.cols.map(lin);
@@ -225,7 +228,7 @@ class Layer {
 
 // 한 자리에 풀이 자랄 수 있나: 0(안 됨) … 1
 function grow(x, z, out) {
-  if (Math.abs(x) > WORLD.bound + 10 || Math.abs(z) > WORLD.bound + 10) return 0;
+  if (!inBounds(x, z)) return 0;
   groundInfo(x, z, out);
   if (out[3] > 0.3) return 0;
   const h = heightAt(x, z);
@@ -277,6 +280,7 @@ function fillFlowers(cx, cz, tuft, tint, start, K) {
 const BRUSH = {
   plains: [0.16, '#4f9a3e'], pine: [0.85, '#3f8a56'], bamboo: [0.9, '#5aa24a'], pass: [0.3, '#8a9a4a'], maple: [0.8, '#a8843a'],
   marsh: [0.7, '#4f8a58'], ruins: [0.4, '#6a9468'], hill: [0.3, '#6e6a94'], nether: [0.2, '#7a4a48'], altar: [0.05, '#8a9a62'],
+  north: [0.12, '#6f9468'], snowfield: [0.12, '#7fa66a'], birch: [0.55, '#a89a4e'], spring: [0.7, '#8a8a4a'], cliff: [0.12, '#7a8a94'], peak: [0.14, '#6f8a84'], fortress: [0, '#7a8a9a'],
   temple: [0.5, '#6f9a56'], palace: [0, '#7ac0b0'], forge: [0, '#6a4a4a'],
 };
 for (const k in BRUSH) BRUSH[k] = { d: BRUSH[k][0], c: lin(BRUSH[k][1]) };

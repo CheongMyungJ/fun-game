@@ -174,5 +174,5 @@ test('되풀이 부탁: 하루에 한 번, 보상은 레벨을 따른다', () =>
   s.send(p, { t: 'qTurnIn', id: 'r2' }); assert.equal(p.q.rep.r2, dayKey(s.t)); assert.ok(!p.q.done.includes('r2')); assert.equal(p.xp - xp, questReward(q, 16).xp);
   s.send(p, { t: 'qAccept', id: 'r2' }); assert.ok(!p.q.active.r2);
   s.t += 86400000; s.run(1.1); s.put(p, n.x + 2, n.z); s.send(p, { t: 'qAccept', id: 'r2' }); assert.ok(p.q.active.r2);
-  assert.ok(questReward(q, 25).xp > questReward(q, 16).xp); assert.equal(questReward(q, 30).xp, 0); assert.equal(currentObj(q, [1]), -1);
+  assert.ok(questReward(q, 25).xp > questReward(q, 16).xp); assert.equal(questReward(q, 40).xp, 0); assert.equal(currentObj(q, [1]), -1);
 });

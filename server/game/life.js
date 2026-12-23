@@ -1,10 +1,10 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
 import { EXTRA_CHANCE } from '../../shared/weather.js';
 import { josa } from '../../shared/josa.js';
-import { NODE_TYPES, ZONES, areaAt, fishingSpotAt } from '../../shared/world.js';
+import { NODE_TYPES, ZONES, areaAt, fishingSpotAt, isNorth } from '../../shared/world.js';
 import { ITEMS, FISH_TABLE, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
-import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES } from '../../shared/constants.js';
+import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES, TIER_MAX } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
 import { addItem, countItem, removeItem, freeSlots } from './inventory.js';
 import { questCredit } from './quests.js';
@@ -90,7 +90,7 @@ function finishGather(world, p) {
 // 보물 궤짝: 그 자리의 지역 레벨에 맞는 물건이 나온다
 export function chestLevel(x, z) {
   const area = areaAt(x, z), zone = area.kind === 'zone' && ZONES.find((o) => o.id === area.id);
-  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : 8;
+  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : isNorth(z) ? 32 : 8;
 }
 function openChest(world, p, node, type) {
   if (freeSlots(p.inv) < 3) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 세 칸 이상 비워 두세요.' });
@@ -101,10 +101,10 @@ function openChest(world, p, node, type) {
   const lv = Math.max(1, Math.min(chestLevel(node.x, node.z), p.lv + 4));
   const items = [];
   if (Math.random() < CHEST_COSTUMES.p) items.push({ id: CHEST_COSTUMES.ids[Math.floor(Math.random() * CHEST_COSTUMES.ids.length)], n: 1 });
-  items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, Math.min(6, Math.floor(lv / 5) + 1), 1));
+  items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, Math.min(TIER_MAX, Math.floor(lv / 5) + 1), 1));
   const extra = Math.random();
   if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 8) });
-  else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : 'pot_hp3', n: 3 });
+  else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : 'pot_hp4', n: 3 });
   const gold = Math.round((12 + lv * 9) * (0.8 + Math.random() * 0.4) * (1 + p.stats.mods.gold));
   const got = giveItems(world, p, items);
   p.gold += gold;

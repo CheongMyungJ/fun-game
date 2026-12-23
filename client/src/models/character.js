@@ -325,6 +325,23 @@ const NPC_LOOK = {
     stance: { armL: [0, 0, 0.5], foreL: [-1.4, -1.1, 0], armR: [-0.05, 0, -0.16], foreR: [-0.55, 0, 0], handR: [0.4, 0, 0], spine: [0.08, 0, 0], head: [-0.05, 0, 0] },
     gait: { stride: 0.86, kick: 0.5 },
   },
+  // 뱃사공: 털깃을 댄 두툼한 쪽빛 저고리에 삿갓, 손에는 긴 노
+  ferry: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'm', skin: '#cf935f', hair: '#2c2622', eye: '#33465a', hairStyle: 'short', bangs: 'm',
+      coat: '#35557e', coat2: '#284264', coatLen: 0.4, coatFlare: 0.27, trim: '#f0ebe0', hem: '#f0ebe0', sash: '#c4602f', sashLen: 0.3,
+      pants: '#c9bfa4', legWrap: '#e6dec8', boots: '#4a3626', sleeve: 'narrow', bracer: '#e6dec8', hat: 'straw', bodyK: { sh: 1.1, limb: 1.12, waist: 1.08 }, face: { style: 'man', smile: 0.015 },
+      extras(B) {
+        // 목에 두른 털깃, 허리의 밧줄 타래, 오른손의 노
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; B.orb(0.044, i % 2 ? '#f6f1e6' : '#e2d8c6', { bone: 'chest', pos: [Math.sin(a) * 0.105, 0.17 + Math.cos(a) * -0.012, Math.cos(a) * 0.09], scale: [1, 0.85, 1] }, 7, 5); }
+        for (const k of [0, 1, 2]) B.add(new THREE.TorusGeometry(0.075 - k * 0.006, 0.013, 5, 16), '#dcc58a', { bone: 'hips', pos: [0.195 + k * 0.012, -0.07, 0.03], rot: [0.1, PI / 2, k * 0.4] });
+        B.rod(0.018, 0.021, -0.75, 1.05, 8, '#8a5f38', { bone: 'handR', pos: [0, -0.045, 0] });
+        B.box(0.13, 0.03, 0.62, '#a8784a', { bone: 'handR', pos: [0, -0.045, 1.3] }); B.box(0.13, 0.034, 0.06, '#e8e0cc', { bone: 'handR', pos: [0, -0.045, 1.56] });
+      },
+    },
+    stance: { armR: [-0.35, 0, -0.3], foreR: [-1.0, 0, 0], handR: [-0.35, 0, 0], armL: [0, 0, 0.5], foreL: [-1.4, -1.1, 0], spine: [-0.02, 0, 0], legL: [0, 0, 0.09], legR: [0, 0, -0.09] },
+  },
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
     spec: {

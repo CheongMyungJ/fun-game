@@ -1,16 +1,16 @@
 // 월드 장식: 나무·바위·덤불(인스턴싱), 마을 구조물, 다리/선착장. 그리고 충돌체.
 import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
-import { WORLD, TOWNS, HILL, ALTAR, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist } from '@shared/world.js';
+import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth } from '@shared/world.js';
 import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
-import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS } from './terrain.js';
+import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS, CHUNKS_Z } from './terrain.js';
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
 import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
 import { fadeU, lodU, propOutline, FADE_PARS, fadeGLSL } from '../models/propkit.js';
 
-const HALF = WORLD.half;
+const X0 = WORLD.x0, Z0 = WORLD.z0;
 const CELL = 6;                       // 나무 배치 격자(m)
 const CELLS_PER_CHUNK = CHUNK_SIZE / CELL;
 
@@ -24,6 +24,13 @@ const BIOME_TREES = {
   ruins: { d: 0.1, types: [['dead', 0.35], ['pine', 0.35], ['broadleaf', 0.3]] },
   hill: { d: 0.17, types: [['dead', 0.7], ['pine', 0.3]] },
   nether: { d: 0.11, types: [['dead', 0.92], ['pine', 0.08]] },
+  north: { d: 0.13, types: [['pine', 0.8], ['dead', 0.2]] },
+  snowfield: { d: 0.05, types: [['pine', 0.8], ['dead', 0.2]] },
+  birch: { d: 0.38, types: [['birch', 0.9], ['pine', 0.1]] },
+  spring: { d: 0.15, types: [['maple', 0.45], ['pine', 0.4], ['willow', 0.15]] },
+  cliff: { d: 0.08, types: [['pine', 0.6], ['dead', 0.4]] },
+  peak: { d: 0.15, types: [['pine', 0.82], ['dead', 0.18]] },
+  fortress: { d: 0, types: [['pine', 1]] },
   altar: { d: 0, types: [['pine', 1]] },
   temple: { d: 0, types: [['pine', 1]] }, palace: { d: 0, types: [['pine', 1]] }, forge: { d: 0, types: [['pine', 1]] },      // 던전은 engine/dungeon.js 가 꾸민다
 };
@@ -207,9 +214,9 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     return i;
   };
   const nearGrid = new Map();     // 칸 → [{ k, x, z, m }]
-  const ncell = (x, z) => Math.floor((x + HALF) / NEAR_CELL) * 1024 + Math.floor((z + HALF) / NEAR_CELL);
+  const ncell = (x, z) => Math.floor((x - X0) / NEAR_CELL) * 1024 + Math.floor((z - Z0) / NEAR_CELL);
 
-  for (let cz = 0; cz < CHUNKS; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
+  for (let cz = 0; cz < CHUNKS_Z; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
     const buckets = new Map();     // 종류 → 행렬 배열
     const push = (key, m, x, z) => {
       if (!buckets.has(key)) buckets.set(key, []);
@@ -220,9 +227,10 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       nearGrid.get(c).push({ k: typeOf(key), x, z, m: mm.elements });
     };
     for (let j = 0; j < CELLS_PER_CHUNK; j++) for (let i = 0; i < CELLS_PER_CHUNK; i++) {
-      const ix = cx * CELLS_PER_CHUNK + i, iz = cz * CELLS_PER_CHUNK + j;
-      const x = -HALF + (ix + 0.15 + 0.7 * hash2(ix, iz, 11)) * CELL;
-      const z = -HALF + (iz + 0.15 + 0.7 * hash2(ix, iz, 12)) * CELL;
+      const ix = cx * CELLS_PER_CHUNK + i, iz = cz * CELLS_PER_CHUNK + j + (Z0 + WORLD.half) / CELL;
+      // 남쪽 땅의 나무가 예전 자리에 그대로 서 있도록 칸 번호는 남쪽 땅의 모서리에서부터 센다
+      const x = -WORLD.half + (ix + 0.15 + 0.7 * hash2(ix, iz, 11)) * CELL;
+      const z = -WORLD.half + (iz + 0.15 + 0.7 * hash2(ix, iz, 12)) * CELL;
       const h = heightAt(x, z);
       if (h < 0.45) continue;
       const bi = biomeAt(x, z);
@@ -230,14 +238,16 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       if (h < 0.9 && bi.biome !== 'marsh') continue;
       if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
+      const north = isNorth(z);
+      if (north && (Math.hypot(x - PEAK.x, z - PEAK.z) < 60 || ICE.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 6))) continue;
       normalAt(x, z, _nrm);
       if (_nrm.y < 0.74) continue;
 
-      const zone = BIOME_TREES[bi.biome] || BIOME_TREES.plains;
-      const wild = BIOME_TREES.plains.d + 0.24 * smoothstep(0.52, 0.7, fbm(x / 70, z / 70, 41, 3));
-      const k = bi.biome === 'plains' ? 0 : smoothstep(0, 0.3, bi.w);
+      const base = north ? BIOME_TREES.north : BIOME_TREES.plains, zone = BIOME_TREES[bi.biome] || base;
+      const wild = base.d + 0.24 * smoothstep(0.52, 0.7, fbm(x / 70, z / 70, 41, 3));
+      const k = bi.biome === 'plains' || bi.biome === 'north' ? 0 : smoothstep(0, 0.3, bi.w);
       const density = lerp(wild, zone.d, k);
-      const zt = k > 0.4 ? zone.types : BIOME_TREES.plains.types;
+      const zt = k > 0.4 ? zone.types : base.types;
       const roll = hash2(ix, iz, 13), pick = hash2(ix, iz, 14), rot = hash2(ix, iz, 15) * Math.PI * 2;
 
       if (roll < density) {
@@ -275,7 +285,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     }
     g.matrixAutoUpdate = false;
     root.add(g);
-    chunkList.push({ g, x: -HALF + (cx + 0.5) * CHUNK_SIZE, z: -HALF + (cz + 0.5) * CHUNK_SIZE });
+    chunkList.push({ g, x: X0 + (cx + 0.5) * CHUNK_SIZE, z: Z0 + (cz + 0.5) * CHUNK_SIZE });
   }
 
   // ---- 가까운 구역: 종류마다 고해상도 인스턴스 + 외곽선(인스턴스 행렬 공유)
@@ -311,8 +321,8 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     lodU.uLodR.value = r;
     lodU.uLineR.value = Math.max(1, rLine);
     const r2 = r * r, rl2 = rLine * rLine;
-    const x0 = Math.floor((cx - r + HALF) / NEAR_CELL), x1 = Math.floor((cx + r + HALF) / NEAR_CELL);
-    const z0 = Math.floor((cz - r + HALF) / NEAR_CELL), z1 = Math.floor((cz + r + HALF) / NEAR_CELL);
+    const x0 = Math.floor((cx - r - X0) / NEAR_CELL), x1 = Math.floor((cx + r - X0) / NEAR_CELL);
+    const z0 = Math.floor((cz - r - Z0) / NEAR_CELL), z1 = Math.floor((cz + r - Z0) / NEAR_CELL);
     for (let i = 0; i < types.length; i++) counts[i] = 0;
     const inner = [], outer = [];
     for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
@@ -343,7 +353,8 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     }
   }
 
-  // 구조물
+  // 구조물(배는 물 위에 뜬다)
+  const FLOAT = { boat: -0.22, sailboat: -0.6 };
   const structures = [];
   // 반환: 그 구조물의 외곽선 메시들(품질이 낮거나 멀면 끈다)
   addCollider({ x: PLOT.x, z: PLOT.z, hw: PLOT.hw + 0.3, hd: PLOT.hd + 0.3, cos: Math.cos(PLOT.rot), sin: Math.sin(PLOT.rot), camH: 0 }, PLOT.r + 1.5);        // 집터의 담(집 안에서는 home.js 가 막는다)
@@ -370,15 +381,16 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     let obj;
     try { obj = createStructure(s.kind); } catch (e) { console.error('구조물 생성 실패', s.kind, e); continue; }
     if (!obj) continue;
-    obj.position.set(s.x, groundAt(s.x, s.z) - 0.05, s.z);
+    obj.position.set(s.x, Math.max(groundAt(s.x, s.z) - 0.05, FLOAT[s.kind] ?? -99), s.z);
     obj.rotation.y = s.rot;
+    if (s.s) obj.scale.setScalar(s.s);
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
     lightsOf(obj);
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
     if (def?.solid) {
-      if (def.round) addCollider({ x: s.x, z: s.z, r: def.w / 2, camH: s.kind === 'bigtree' ? 9 : 0 }, def.w / 2 + 1.5);
+      if (def.round) addCollider({ x: s.x, z: s.z, r: (def.w / 2) * (s.s || 1), camH: s.kind === 'bigtree' ? 9 : 0 }, (def.w / 2) * (s.s || 1) + 1.5);
       else addCollider({ x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), camH: def.w >= 5 && def.d >= 4 ? 4.6 : 0 }, Math.hypot(def.w, def.d) / 2 + 1.5);
     }
   }

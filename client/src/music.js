@@ -13,7 +13,7 @@ const MIX = {
   buk: [0.62, 0, 0.26, 0], tom: [0.6, 0.18, 0.28, 0], kung: [0.6, -0.1, 0.16, 0], deok: [0.75, 0.2, 0.2, 9000], rim: [1.2, -0.28, 0.35, 0], shake: [1.3, 0.34, 0.1, 0], swell: [0.4, 0, 0.4, 0],
 };
 // 곡마다 크기를 맞춘다
-const TRIM = { title: 1, town: 1, field: 1.18, night: 1.15, wild: 1.04, dun: 1.12, battle: 0.95, geomungo: 1.25 };
+const TRIM = { title: 1, town: 1, field: 1.18, night: 1.15, wild: 1.04, snow: 1.15, dun: 1.12, battle: 0.95, geomungo: 1.25 };
 
 // 한 곡이 쓰는 믹서. 곡이 바뀌면 통째로 줄이고 버린다
 class Deck {

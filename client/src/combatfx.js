@@ -361,7 +361,7 @@ export function playMonsterAttack(game, ent, msg) {
     if (atk.shape === 'howl') {
       for (let i = 0; i < 3; i++) fx.ring(ent.x, ent.z, { rad: 4 + i * 4, color: '#ff8a5a', life: 0.6 + i * 0.12, width: 0.5 });
     } else if (atk.shape === 'hop') {
-      fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.5, speed: 2.6 }); fx.puffs(ent.x, ent.y + 0.5, ent.z, { color: def.look?.glow || '#ff9a4a', n: 5, speed: 1.4, size: 0.6, life: 0.5 });
+      fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.5, speed: 2.6 }); fx.puffs(ent.x, ent.y + 0.5, ent.z, { color: def.look?.glow || '#ff9a4a', n: atk.behind ? 14 : 5, speed: 1.4, size: atk.behind ? 1 : 0.6, life: 0.5 });
       if (near) sfx.play('dodge');
     } else if (atk.shape === 'haz') {
       // 바닥에 위험 지대를 까는 몸짓: 땅을 치며 기운을 퍼뜨린다
@@ -383,6 +383,7 @@ export function playMonsterAttack(game, ent, msg) {
         fx.crack(tg.x, tg.z, { rad: atk.rad * 0.9, color: MON.main, life: 1.6 });
         fx.shards(tg.x, gy + 0.2, tg.z, { color: '#6b5a48', color2: '#a89880', n: big ? 12 : 6, speed: 7, size: 0.24, gravity: 18, life: 0.8 });
       }
+      if (atk.cold && dist < 40) { const n = big ? 6 : 3, y0 = gy; frostBurst(fx, tg.x, y0, tg.z, atk.rad * 0.55); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + 0.4; frostBurst(fx, tg.x + Math.sin(a) * atk.rad * 0.66, y0, tg.z + Math.cos(a) * atk.rad * 0.66, atk.rad * 0.34); } if (near) sfx.play('freeze'); }
       if (near) { sfx.play(big ? 'boom' : 'thud'); cam.addShake(big ? Math.max(0.1, 0.42 - dist * 0.01) : Math.max(0, 0.12 - dist * 0.008)); }
     } else if (atk.shape === 'arc') {
       const hy = ent.y + (ent.height - 1.8) * 0.4;
@@ -425,10 +426,35 @@ export function cancelMonsterAttack(game, ent) {
   game.dangers = game.dangers.filter((d) => d.id !== ent.id);
 }
 
+// 흰뫼의 요괴: 터지는 자리마다 얼음이 솟는다
+const icy = (ent) => { const l = ent?.def?.look; return !!l && !!(l.snow || l.deer); };
+function frostBurst(fx, x, gy, z, rad, near = true) {
+  if (near) fx.spikes(x, z, { rad: rad * 0.72, height: Math.min(2.6, 0.9 + rad * 0.45), life: 0.75 });
+  fx.shards(x, gy + 0.4, z, { color: '#bfeaff', color2: '#ffffff', n: 8, speed: 6, size: 0.24, gravity: 13, life: 0.7 });
+  fx.puffs(x, gy + 0.3, z, { color: '#e6f4ff', color2: '#ffffff', n: 5, speed: 2, size: rad * 0.32, life: 0.6, up: 0.9, rad: rad * 0.4, alpha: 0.7 });
+}
+// 몸이 언다: 서리가 몸을 감싸고 그동안 발이 무겁다
+export function playCold(game, ent, dur) {
+  const { fx, sfx, ents } = game, y = ent.y;
+  ent.coldUntil = ents.clock + dur; ent.coldT = 0;
+  ent.model.flash?.(0x7ad0ff, 0.6);
+  fx.ring(ent.x, ent.z, { rad: 1.8, color: '#a8e6ff', life: 0.4, teeth: 16 });
+  fx.shards(ent.x, y + 0.7, ent.z, { color: '#bfeaff', color2: '#ffffff', n: 10, speed: 4.5, size: 0.2, gravity: 11, life: 0.6 });
+  if (!ent.isMe) return;
+  sfx.play('cold'); game.hud.cold(dur);
+}
+export function coldMist(game, ent, dt) {
+  if ((ent.coldT -= dt) > 0) return;
+  ent.coldT = 0.14;
+  const { fx } = game, a = Math.random() * 6.28, r = 0.25 + Math.random() * 0.35;
+  fx.puffs(ent.x + Math.sin(a) * r, ent.y + 0.25, ent.z + Math.cos(a) * r, { color: '#d6efff', color2: '#ffffff', n: 1, speed: 0.4, size: 0.42, life: 0.7, up: 0.5, rad: 0.1, alpha: 0.6 });
+  fx.glints(ent.x, ent.y + 0.8, ent.z, { color: '#d8f4ff', n: 1, rad: 0.5, life: 0.5, size: 0.2, rise: -0.4 });
+}
+
 // 바닥의 위험 지대(서버의 haz 메시지): 예고가 다 차면 터진다
 export function playHazard(game, ent, m) {
   const { fx, ents, sfx, cam } = game;
-  const color = ent?.def?.look?.glow || MON.main;
+  const color = ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad;
   const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur);
   game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj });
   ents.later(m.dur, () => {
@@ -436,10 +462,11 @@ export function playHazard(game, ent, m) {
     const me = ents.me, d = me ? Math.hypot(m.x - me.x, m.z - me.z) : 99, gy = Math.max(groundAt(m.x, m.z), 0);
     if (d > 45) return;
     fx.ring(m.x, m.z, { rad: m.rad, color, life: 0.36 });
-    fx.burst(m.x, gy + 0.4, m.z, { rad: m.rad * 0.4, color, smoke: false });
-    fx.flames(m.x, gy, m.z, { n: 7, rad: m.rad * 0.5, size: 1, speed: 2.2, color });
+    if (frost) frostBurst(fx, m.x, gy, m.z, m.rad, d < 30);
+    else if (steam) { fx.splash(m.x, m.z, { size: 1.6 }); fx.puffs(m.x, gy + 0.5, m.z, { color: '#f4efe8', color2: '#ffffff', n: 12, speed: 2.6, size: 1.3, life: 0.9, up: 3.4, rad: m.rad * 0.4, alpha: 0.75 }); }
+    else { fx.burst(m.x, gy + 0.4, m.z, { rad: m.rad * 0.4, color, smoke: false }); fx.flames(m.x, gy, m.z, { n: 7, rad: m.rad * 0.5, size: 1, speed: 2.2, color }); }
     fx.dust(m.x, gy, m.z, { n: 4, size: 0.6, speed: 2.6, ring: m.rad * 0.4 });
-    if (d < 26 && ents.clock - (game.hazSndAt || -1) > 0.09) { game.hazSndAt = ents.clock; sfx.play('thud'); cam.addShake(Math.max(0.03, 0.16 - d * 0.008)); }
+    if (d < 26 && ents.clock - (game.hazSndAt || -1) > 0.09) { game.hazSndAt = ents.clock; sfx.play(frost ? 'freeze' : 'thud'); cam.addShake(Math.max(0.03, 0.16 - d * 0.008)); }
   });
 }
 // 주인이 쓰러지면 남은 위험 지대도 거둔다
@@ -524,6 +551,9 @@ export function playForm(game, ent, f) {
   if (ent.mid === 'mireuk') {
     if (!f) { sfx.play('crash'); cam.addShake(0.5); for (let i = 0; i < 6; i++) fx.debris(x + Math.sin(i) * 0.8, y + 0.8 + i * 0.45, z + Math.cos(i) * 0.8, { p: 1, size: 1.5, mat: 'stone', tint: '#a8a498', tint2: '#d8d5c8' }); fx.ring(x, z, { rad: 7, color: '#ffd86a', life: 0.6 }); game.slow(0.3, 0.4); }
     else { sfx.play('gate'); fx.dust(x, y, z, { n: 14, size: 1, speed: 5, ring: 2 }); fx.ring(x, z, { rad: 5, color: '#c8c4b0', life: 0.7 }); }
+  } else if (ent.mid === 'frostgiant') {
+    if (!f) { sfx.play('crash'); sfx.play('freeze'); cam.addShake(0.5); for (let i = 0; i < 6; i++) { const a = i * 1.05; fx.shards(x + Math.sin(a) * 1.2, y + 1 + i * 0.5, z + Math.cos(a) * 1.2, { color: '#9fe0ff', color2: '#ffffff', n: 9, speed: 8, size: 0.4, gravity: 14, life: 1 }); } fx.ring(x, z, { rad: 8, color: '#a8ecff', life: 0.6 }); game.slow(0.3, 0.4); }
+    else { sfx.play('freeze'); fx.pillar(x, z, { color: '#8ae4ff', rad: 2.4, height: 8, life: 0.8 }); fx.ring(x, z, { rad: 6, color: '#8ae4ff', life: 0.7 }); }
   } else if (ent.mid === 'jara') {
     if (f === 2) { sfx.play('crash'); cam.addShake(0.4); fx.dust(x, y, z, { n: 14, size: 1, speed: 5, ring: 2 }); fx.splash(x, z, { size: 2 }); game.slow(0.3, 0.4); }
     else if (f === 1) { sfx.play('thud'); fx.ring(x, z, { rad: 5, color: '#5ae0c8', life: 0.6 }); }
@@ -573,12 +603,12 @@ export function eliteGlow(game, ent, dt) {
 // 몬스터 탄 (서버의 proj 메시지)
 export function playMonsterProjectiles(game, ent, msg) {
   const def = ent ? MONSTERS[ent.mid] : null;
-  const color = def?.look?.glow || '#ff7a4a';
+  const color = def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow';
   const y = (ent ? ent.y : 0) + Math.min(1.6, (ent?.height || 1.6) * 0.6);
   for (const yaw of fanYaws(msg.r, msg.n || 1, msg.spread || 0)) {
-    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: 'orb', color, hostile: true });
+    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: bow ? 'arrow' : 'orb', color, hostile: true });
   }
-  game.sfx.play('cast');
+  game.sfx.play(bow ? 'bow' : 'cast');
 }
 
 // ---------------------------------------------------------- 타격 (서버의 hit 메시지)

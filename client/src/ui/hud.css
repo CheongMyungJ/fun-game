@@ -499,3 +499,11 @@
 .dc-tray button:active { background: var(--sel); } .dc-tray button i { flex: none; width: 50px; height: 50px; display: flex; justify-content: center; } .dc-tray button canvas { width: 50px; height: 50px; } .dc-tray button span { white-space: nowrap; line-height: 1.3; }
 .dc-tray em { position: absolute; right: 4px; top: 3px; min-width: 17px; padding: 0 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.9); color: #161d27; font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
 .dc-make { background: rgba(255, 183, 74, 0.2) !important; } .dc-make i { align-items: center; } .dc-make svg { width: 28px; height: 28px; color: var(--accent); }
+
+/* 뱃길: 바다를 건너는 동안 */
+.st-buffs .buff.bad { background: rgba(58, 142, 205, 0.85); color: #fff; }
+.hud-sail { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #eaf4fb; background: linear-gradient(#16283c, #0c1622); transition: opacity 0.7s; }
+.hud-sail.out { opacity: 0; pointer-events: none; }
+.hud-sail i { width: 74px; height: 74px; color: #cfe6f7; animation: sail-bob 1.6s ease-in-out infinite; } .hud-sail i svg { width: 100%; height: 100%; }
+.hud-sail b { font-family: var(--font-title); font-size: 26px; font-weight: 400; } .hud-sail span { font-size: 13px; opacity: 0.75; }
+@keyframes sail-bob { 0%, 100% { transform: translateY(3px) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }

@@ -11,11 +11,13 @@ import { canWalkStraight } from './pathfind.js';
 import { state } from './state.js';
 
 const COUNT = { low: 2, mid: 4, high: 6 };       // 마을마다 오가는 주민 수
-const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'farmer', 'lady', 'villager_f'], naru: ['lady', 'farmer', 'villager_f', 'lady', 'farmer', 'villager_f'], sanchae: ['farmer', 'farmer', 'villager_f', 'lady', 'farmer', 'lady'] };
+const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'farmer', 'lady', 'villager_f'], naru: ['lady', 'farmer', 'villager_f', 'lady', 'farmer', 'villager_f'], sanchae: ['farmer', 'farmer', 'villager_f', 'lady', 'farmer', 'lady'], hin: ['villager_f', 'farmer', 'lady', 'farmer', 'villager_f', 'lady'] };
 const SAY = {
-  all: ['오늘은 바람이 좋구먼.', '요즘 밤길이 무서워.', '장날이 언제더라?', '젊은이, 밥은 먹고 다니나?', '비가 좀 와야 할 텐데.'],
-  beomgol: ['들판에 도깨비가 부쩍 늘었어.', '멧돼지가 또 밭을 헤집어 놨지 뭐야.', '언덕 위 산군님이 예전 같지 않으시대.', '당산나무에 빌고 가게나.'],
+  all: ['오늘은 바람이 좋구먼.', '요즘 밤길이 무서워.', '장날이 언제더라?', '젊은이, 밥은 먹고 다니나?'],
+  beomgol: ['들판에 도깨비가 부쩍 늘었어.', '멧돼지가 또 밭을 헤집어 놨지 뭐야.', '언덕 위 산군님이 예전 같지 않으시대.', '비가 좀 와야 할 텐데.', '당산나무에 빌고 가게나.'],
   naru: ['오늘 고등어가 싱싱해!', '소금은 산채에 팔면 값이 좋다네.', '늪 쪽에서 큰 뱀을 봤대.', '배가 늦는구먼.'],
+  hin: ['올해도 봄이 안 오려나.', '한솔 어르신 주름이 더 느셨어.', '산 위에서 북소리가 들렸어.', '더운샘 골 물이 요새 펄펄 끓는대.', '범꼬리 잡았다는 놈치고 멀쩡한 놈 없어.'],
+  bloom: ['눈이 녹으니 마당이 이렇게 넓었구먼.', '냇물 소리를 얼마 만에 듣나!', '저기 꽃 핀 것 좀 보게.', '올해는 씨를 뿌릴 수 있겠어.', '자네 덕에 봄이 왔네.'],      // 봄을 되찾은 뒤의 흰여울
   sanchae: ['옥은 깊은 데서 나오지.', '여우고개는 해 지면 가지 말게.', '성터에서 갑옷 소리가 들린다니까.', '곡괭이가 또 부러졌어.'],
 };
 const STALL = { x: 21, z: 176, r: -Math.PI / 2, slots: [[2.73, -0.25, 'gureong', 1], [-2.73, -0.25, 'gonggol', 2]] };      // 마구간에 매인 말(world.js 의 마구간 자리)
@@ -69,8 +71,8 @@ export class TownLife {
     const n = COUNT[this.quality = this.game.world.quality] ?? 4;
     // 한 번에 다 만들면 화면이 멈칫하므로 한 프레임에 하나씩
     for (let i = 0; i < n; i++) this.queue.push(['man', LOOKS[t.id][i], i]);
-    this.queue.push(['dog', t.id === 'sanchae' ? 'white' : 'yellow', 0]);
-    const hens = t.id === 'sanchae' ? 0 : n > 2 ? 5 : 3;
+    this.queue.push(['dog', t.id === 'sanchae' || t.id === 'hin' ? 'white' : 'yellow', 0]);
+    const hens = t.id === 'sanchae' || t.id === 'hin' ? 0 : n > 2 ? 5 : 3;
     this.coop = hens ? this._spot(t.x, t.z, t.r * 0.35, t.r * 0.7) : null;
     for (let i = 0; i < hens; i++) this.queue.push(['hen', '', i]);
     if (t.id === 'beomgol') STALL.slots.forEach((_, i) => this.queue.push(['horse', '', i]));
@@ -208,7 +210,7 @@ export class TownLife {
     const who = this.list.filter((a) => a.kind === 'man' && a.group.visible && Math.hypot(a.x - me.x, a.z - me.z) < 9);
     if (!who.length) return;
     const a = who[Math.floor(Math.random() * who.length)];
-    const pool = this.game.world.night > 0.6 ? NIGHT : Math.random() < 0.6 ? SAY[this.town.id] : SAY.all;
+    const pool = this.game.world.night > 0.6 ? NIGHT : Math.random() < 0.6 ? SAY[this.town.id === 'hin' && this.game.spring ? 'bloom' : this.town.id] : SAY.all;
     const el = document.createElement('div');
     el.className = 'say'; el.textContent = pool[Math.floor(Math.random() * pool.length)];
     document.getElementById('plates').appendChild(el);

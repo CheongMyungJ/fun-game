@@ -1,7 +1,7 @@
 // 클라이언트(표시)와 서버(판정)가 함께 쓰는 계산식
 import { CLASSES } from './classes.js';
 import { ITEMS, RARITY, TRADE } from './items.js';
-import { TOWN_BY_ID } from './world.js';
+import { TOWN_BY_ID, isNorth } from './world.js';
 import { EQUIP_SLOTS } from './constants.js';
 import { MOD_KEYS, gearMods } from './gear.js';
 
@@ -118,7 +118,9 @@ export function tradeSellPrice(goodId, townId, demand = 1, tradeLv = 1) {
   const g = ITEMS[goodId];
   if (g.origin === townId) return Math.round(g.base * 0.85);
   const a = TOWN_BY_ID[g.origin], b = TOWN_BY_ID[townId];
-  const dist = Math.hypot(a.x - b.x, a.z - b.z);
+  // 바다는 배가 금세 건네준다: 나루까지의 거리에 뱃길 몫만 조금 더한다
+  const far = isNorth(a.z) !== isNorth(b.z), south = isNorth(a.z) ? b : a;
+  const dist = far ? Math.hypot(south.x - TOWN_BY_ID.naru.x, south.z - TOWN_BY_ID.naru.z) + 150 : Math.hypot(a.x - b.x, a.z - b.z);
   return Math.round(g.base * (1.2 + (dist / 1000) * 0.9) * demand * (1 + tradeLv * 0.01));
 }
 export function demandFactor(sold) {

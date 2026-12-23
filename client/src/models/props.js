@@ -39,6 +39,12 @@ export const PROPS = {
   scarecrow: { name: '허수아비', rad: 0.8, solid: 0.35 },
   lantern: { name: '혼불 등롱', rad: 0.9, solid: 0.5 },
   kiln: { name: '숯가마', rad: 2, solid: 1.7 },
+  talkman: { name: '말하는 눈사람', rad: 0.95, verb: '말 걸기', icon: 'scroll', solid: 0.65 },
+  bud: { name: '첫 새싹', rad: 0.9, verb: '눈 걷기', doing: '눈을 걷어 내는 중…', icon: 'hand' },
+  // 얼어붙은 산성
+  boulder: { rad: 1.5, solid: 1.35 },
+  icewall: { rad: 1 },
+  hwacha: { name: '신기전 화차', rad: 1.5, verb: '쏘기', doing: '심지에 불을 붙이는 중…', icon: 'hand', solid: 1.1 },
 };
 
 // ---------------------------------------------------------------- 도형 창고
@@ -384,6 +390,80 @@ const BUILD = {
     show();
     return { group: g, height: 3.1, update(dt) { t += dt; jolt = Math.max(0, jolt - dt * 1.6); b.rotation.z = Math.sin(t * 1.3) * 0.02 + Math.sin(t * 40) * 0.07 * jolt; b.position.y = s0 === 1 ? Math.abs(Math.sin(t * 7)) * 0.16 * Math.min(1, jolt * 2) : 0; h.material.opacity = 0.35 + 0.15 * Math.sin(t * 2.4); },
       setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { jolt = 1; if (s === 1) { game.sfx.play('boon'); burst(game, ent, 2, '#ffe08a', 22); } else if (s === 2) { game.sfx.play('roar'); burst(game, ent, 2, '#ff5a3a', 18); game.cam.addShake(0.25); } } s0 = s; show(); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 말하는 눈사람: 갓을 쓴 눈덩이 셋. 0 기다림, 1 제정신, 2 성남
+  talkman() {
+    const g = new THREE.Group(), b = part('talkman', (B) => {
+      B.orb(0.74, '#f2f7ff', { pos: [0, 0.58, 0], scale: [1, 0.86, 1], color2: '#ffffff' }, 16, 12); B.orb(0.54, '#f6faff', { pos: [0, 1.42, 0], color2: '#ffffff' }, 16, 12); B.orb(0.4, '#f8fbff', { pos: [0, 2.12, 0], color2: '#ffffff' }, 16, 12);
+      for (const s of [1, -1]) { B.tube([s * 0.44, 1.5, 0.1], [s * 1.05, 1.86, 0.2], 0.045, 0.025, 6, '#5a3f2c'); B.tube([s * 0.86, 1.75, 0.17], [s * 1.02, 2.1, 0.22], 0.025, 0.012, 5, '#5a3f2c'); B.tube([s * 0.92, 1.78, 0.18], [s * 1.18, 1.74, 0.3], 0.022, 0.01, 5, '#5a3f2c'); B.tube([s * 0.08, 2.32, 0.33], [s * 0.26, 2.38, 0.28], 0.03, 0.016, 5, '#2a2426'); }
+      B.cone(0.075, 0.42, 8, '#f08a34', { pos: [0, 2.1, 0.56], rot: [PI / 2, 0, 0] }); for (let i = -2; i <= 2; i++) B.orb(0.032, '#2a2426', { pos: [i * 0.075, 1.94 + i * i * 0.012, 0.365] }, 6, 5);
+      for (let i = 0; i < 3; i++) B.orb(0.055, '#2a2426', { pos: [0, 1.65 - i * 0.2, 0.5 + (i === 1 ? 0.035 : 0)] }, 7, 5);
+      B.cyl(0.66, 0.66, 0.045, 18, '#26242c', { pos: [0, 2.42, 0], rot: [0.05, 0, 0.09] }); B.cyl(0.27, 0.31, 0.4, 12, '#26242c', { pos: [-0.02, 2.62, 0], rot: [0.05, 0, 0.09] }); B.orb(0.3, '#ffffff', { pos: [-0.03, 2.84, 0], scale: [1, 0.35, 1] }, 9, 6);
+      B.add(new THREE.TorusGeometry(0.4, 0.09, 7, 20), '#c4402f', { pos: [0, 1.8, 0], rot: [PI / 2, 0, 0] }); B.box(0.17, 0.6, 0.08, '#b2362a', { pos: [0.22, 1.5, 0.46], rot: [-0.16, 0, 0.1] });
+    });
+    const eye = (c) => part('talkman:eye' + c, (B, G) => { for (const s of [1, -1]) G.orb(0.062, c, { pos: [s * 0.15, 2.2, 0.35] }, 9, 7); }), es = [eye('#3a4668'), eye('#ffb42a'), eye('#ff3a2a')], h = halo(2.2, '#bfe4ff', 0.4);
+    g.add(b, ...es, h); let t = 0, s0 = 0, jolt = 0;
+    const show = () => { es.forEach((e, i) => { e.visible = i === s0; }); h.material.color.set(['#bfe4ff', '#ffe08a', '#ff5a3a'][s0]); };
+    show();
+    return { group: g, height: 3, update(dt) { t += dt; jolt = Math.max(0, jolt - dt * 1.4); const w = Math.sin(t * 1.6) * 0.03 + Math.sin(t * 34) * 0.08 * jolt; b.rotation.z = w; for (const e of es) e.rotation.z = w; const y = s0 === 1 ? Math.abs(Math.sin(t * 7)) * 0.18 * Math.min(1, jolt * 2) : 0; b.position.y = y; for (const e of es) e.position.y = y; h.material.opacity = 0.32 + 0.12 * Math.sin(t * 2.2); },
+      setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { jolt = 1; if (s === 1) { game.sfx.play('boon'); burst(game, ent, 2, '#ffe08a', 22); } else if (s === 2) { game.sfx.play('roar'); burst(game, ent, 2, '#ff5a3a', 18); } } s0 = s; show(); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 첫 새싹: 눈이 동그랗게 녹은 자리에 돋은 풀빛 싹. 살피면 꽃이 핀다
+  bud() {
+    const g = part('bud', (B) => {
+      B.cyl(0.5, 0.56, 0.05, 12, '#7a5a3c', { pos: [0, 0.03, 0] }); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; B.orb(0.17, '#f4f9ff', { pos: [Math.sin(a) * 0.6, 0.05, Math.cos(a) * 0.6], scale: [1.2, 0.55, 1] }, 8, 5); }
+      B.tube([0, 0.02, 0], [0.03, 0.42, 0.02], 0.035, 0.025, 6, '#7cc04a'); for (const s of [1, -1]) B.orb(0.2, s > 0 ? '#9ade5a' : '#7cc84a', { pos: [s * 0.17, 0.5, 0.02], scale: [1.15, 0.24, 0.62], rot: [0, 0, s * 0.5] }, 10, 6);
+      for (let i = 0; i < 6; i++) { const a = i * 1.1; B.tube([Math.sin(a) * 0.3, 0.04, Math.cos(a) * 0.3], [Math.sin(a) * 0.36, 0.22, Math.cos(a) * 0.36], 0.02, 0.005, 4, '#8fd05a'); }
+    });
+    const f = part('bud:flower', (B, G) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; B.orb(0.12, '#ffb0d0', { pos: [Math.sin(a) * 0.14, 0.72, Math.cos(a) * 0.14], scale: [1, 0.4, 1], color2: '#ffe4f0' }, 8, 5); } G.orb(0.07, '#ffe27a', { pos: [0, 0.75, 0] }, 7, 5); });
+    f.scale.setScalar(0.001); g.add(f); const c = clue(g, '#c8ff9a', 'pop'); let k = 0, want = 0;
+    return { ...c, update(dt) { c.update(dt); k += (want - k) * Math.min(1, dt * 4); f.scale.setScalar(Math.max(0.001, k)); }, setState(s, now, game, ent) { c.setState(s, now, game, ent); want = s ? 1 : 0; if (now) k = want; } };
+  },
+  // ================================================================ 얼어붙은 산성
+  // ---- 바람막이 바위: 바람 맞은 쪽에 고드름이 옆으로 자랐다
+  boulder() {
+    const g = part('boulder', (B) => {
+      rockBlob(B, { p: [0, 1.05, 0], r: 1.35, s: [1.05, 1.15, 0.95], seed: 5, detail: 2, cuts: 7, c0: '#5a677c', c1: '#a4b2c4' }); rockBlob(B, { p: [0.8, 0.4, 0.5], r: 0.62, s: [1.1, 0.85, 1], seed: 8, detail: 1, cuts: 5, c0: '#5a677c', c1: '#94a4b8' }); rockBlob(B, { p: [-0.8, 0.35, -0.5], r: 0.56, s: [1.1, 0.8, 1], seed: 9, detail: 1, cuts: 5, c0: '#5a677c', c1: '#94a4b8' });
+      B.orb(0.95, '#f4f9ff', { pos: [0, 2.32, 0], scale: [1.1, 0.34, 1] }, 12, 7); B.orb(0.5, '#f4f9ff', { pos: [0.82, 0.9, 0.5], scale: [1.1, 0.32, 1] }, 9, 6);
+      for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.2; B.cone(0.09 + (i % 3) * 0.03, 0.5 + (i % 4) * 0.16, 5, '#a8dcf4', { pos: [Math.sin(a) * 1.12, 1.95 - (i % 3) * 0.12, Math.cos(a) * 1.02], rot: [PI, 0, 0], color2: '#e8f8ff' }); }
+    });
+    return { group: g, height: 2.8 };
+  },
+  // ---- 길을 막은 얼음벽: 맞을 때마다 금이 가고, 다섯 번째에 무너진다
+  icewall() {
+    const col = (B, lo, seed) => {
+      for (let i = 0; i < 9; i++) {
+        const q = Math.abs(Math.sin(i * 12.9898 + seed) * 43758.5453) % 1, x = -3.9 + i * 0.98, h = (3.1 + q * 1.7 - Math.abs(i - 4) * 0.12) * lo, r = 0.66 + q * 0.16;
+        const a = new THREE.CylinderGeometry(r * 0.74, r, h, 6); a.translate(0, h / 2, 0); B.add(a, '#4f98cc', { pos: [x, -0.1, (q - 0.5) * 0.6], rot: [(q - 0.5) * 0.16, q * 3, (q - 0.5) * 0.18], color2: '#bfe8fc', flat: true });
+        const c = new THREE.ConeGeometry(r * 0.74, r * 1.1, 6); c.translate(0, h + r * 0.55, 0); B.add(c, '#bfe8fc', { pos: [x, -0.1, (q - 0.5) * 0.6], rot: [(q - 0.5) * 0.16, q * 3, (q - 0.5) * 0.18], color2: '#ffffff', flat: true });
+        B.orb(0.52, '#f4f9ff', { pos: [x, 0.12, 0.72], scale: [1.2, 0.45, 0.8] }, 8, 5);
+      }
+    };
+    const g = new THREE.Group(), sets = [part('iw:0', (B) => col(B, 1, 1)), part('iw:1', (B) => { col(B, 0.86, 4); for (let i = 0; i < 9; i++) rockBlob(B, { p: [-3.6 + i * 0.9, 0.18, 1.1 + (i % 3) * 0.4], r: 0.3, seed: i, c0: '#7ab8dc', c1: '#dff4ff', detail: 0 }); }), part('iw:2', (B) => { col(B, 0.58, 9); for (let i = 0; i < 16; i++) rockBlob(B, { p: [-3.8 + (i % 9) * 0.95, 0.22, 1.0 + (i % 4) * 0.5], r: 0.4, seed: i, c0: '#7ab8dc', c1: '#dff4ff', detail: 0 }); })];
+    const cr = part('iw:crack', (B, G) => { for (let i = 0; i < 13; i++) { const x = -3.4 + i * 0.56, y = 1 + ((i * 7) % 5) * 0.45; G.box(0.06, 1.0, 0.03, '#eafaff', { pos: [x, y, 0.8], rot: [0, 0, ((i % 5) - 2) * 0.5] }); } });
+    g.add(...sets, cr); let s0 = 0, jolt = 0, fall = 0;
+    const show = () => { sets.forEach((m, i) => { m.visible = i === (s0 < 2 ? 0 : s0 < 4 ? 1 : 2); }); cr.visible = s0 > 0 && s0 < 5; };
+    show();
+    return { group: g, height: 4.6, update(dt) { jolt = Math.max(0, jolt - dt * 3); g.children.forEach((c) => { c.position.x = Math.sin(jolt * 60) * 0.06 * jolt; }); if (s0 >= 5 && fall < 1) { fall = Math.min(1, fall + dt / 0.9); for (const m of sets) m.position.y = -5.5 * fall * fall; } },
+      setState(s, now, game, ent) { if (!now && s > s0 && near(game, ent, 50)) { jolt = 1; game.sfx.play('crash'); game.cam.addShake(s >= 5 ? 0.6 : 0.3); for (let i = -3; i <= 3; i++) { const x = ent.x + Math.cos(ent.r) * i * 1.1, z = ent.z - Math.sin(ent.r) * i * 1.1; game.fx.shards(x, ent.y + 1.2 + (i & 1), z, { color: '#bfe8ff', color2: '#ffffff', n: s >= 5 ? 12 : 5, size: 0.4, speed: 7, up: 1.4 }); if (s >= 5) game.fx.dust(x, ent.y, z, { n: 6, size: 1, color: '#dcecf8', color2: '#ffffff' }); } } s0 = s; if (now) fall = s >= 5 ? 1 : 0; if (now && s >= 5) for (const m of sets) m.position.y = -5.5; show(); } };
+  },
+  // ---- 신기전 화차: 수레 위 벌집 같은 틀에 불화살이 그득하다. 0 채워짐, 1 빈 틀
+  hwacha() {
+    const T = (x, y, z) => { const a = -0.38, c = Math.cos(a), s = Math.sin(a); return [x, 1.55 + y * c - z * s, 0.1 + y * s + z * c]; }, rot = [-0.38, 0, 0], nx = 8, ny = 5;
+    const g = part('hwacha', (B, G) => {
+      for (const s of [1, -1]) {
+        B.add(new THREE.TorusGeometry(0.72, 0.075, 7, 24), ST.woodD, { pos: [s * 1.02, 0.76, -0.1], rot: [0, PI / 2, 0] }); B.cyl(0.14, 0.14, 0.26, 10, ST.iron, { pos: [s * 1.02, 0.76, -0.1], rot: [0, 0, PI / 2] });
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.tube([s * 1.02, 0.76 + Math.sin(a) * 0.12, -0.1 + Math.cos(a) * 0.12], [s * 1.02, 0.76 + Math.sin(a) * 0.68, -0.1 + Math.cos(a) * 0.68], 0.04, 0.035, 5, ST.wood); }
+        B.box(0.12, 0.14, 3.1, ST.wood, { pos: [s * 0.62, 0.84, -0.62], rot: [0.1, 0, 0] }); B.box(0.12, 1.0, 0.12, ST.woodD, { pos: [s * 0.86, 1.32, 0.1] }); B.orb(0.09, ST.gold, { pos: [s * 0.86, 1.86, 0.1] }, 7, 5);
+      }
+      B.cyl(0.07, 0.07, 2.1, 8, ST.iron, { pos: [0, 0.76, -0.1], rot: [0, 0, PI / 2] }); B.box(1.24, 0.08, 1.5, ST.wood, { pos: [0, 0.94, -0.2] });
+      B.box(1.66, 1.06, 0.9, '#8f2d25', { pos: T(0, 0, 0), rot, color2: '#b8402f' }); for (const y of [0.55, -0.55]) B.box(1.76, 0.1, 1.0, ST.woodD, { pos: T(0, y, 0), rot }); for (const x of [0.86, -0.86]) B.box(0.1, 1.16, 1.0, ST.gold, { pos: T(x, 0, 0), rot });
+      B.box(1.5, 0.94, 0.03, '#1c1412', { pos: T(0, 0, 0.455), rot });
+      for (const p of [[-0.6, 0.12], [0.6, 0.12]]) B.orb(0.2, '#f4f9ff', { pos: T(p[0], 0.62, p[1]), scale: [1.6, 0.4, 1.2] }, 8, 5);
+    });
+    const load = part('hwacha:load', (B, G) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = (i - (nx - 1) / 2) * 0.185, y = (j - (ny - 1) / 2) * 0.185; B.cyl(0.028, 0.028, 0.34, 5, '#e8d8b0', { pos: T(x, y, 0.55), rot: [PI / 2 - 0.38, 0, 0] }); B.cone(0.05, 0.13, 5, '#aeb8c8', { pos: T(x, y, 0.78), rot: [PI / 2 - 0.38, 0, 0] }); G.orb(0.03, '#ffb84a', { pos: T(x, y, 0.62) }, 5, 4); } });
+    const h = halo(3, '#ffb84a', 0.4); g.add(load, h); let k = 1, want = 1, t = 0;
+    return { group: g, height: 2.4, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 5); load.visible = k > 0.05; load.scale.setScalar(Math.max(0.05, k)); h.material.opacity = (0.36 + 0.14 * Math.sin(t * 3)) * k; }, setState(s, now, game, ent) { want = s ? 0 : 1; if (now) k = want; else if (!s && near(game, ent, 40)) { game.sfx.play('ui'); burst(game, ent, 1.8, '#ffb84a', 10); } else if (s) k = 0; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
   },
   // ---- 징
   gong() {

@@ -68,6 +68,7 @@
 //  trialAns  { ok }   trialPick { id }         파티장의 물음에 답하기 / 가호 고르기
 //  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
 //  dunGo     { d, hard?, solo? }               던전 d 에 들어간다. 파티장이면 파티원에게 묻고, 답은 trialAns 로 한다. 나갈 때는 trialLeave
+//  ferry     { id }                            뱃사공 id 의 배로 바다 건너기(world.js 의 FERRY, NORTH.lv 부터)
 //  touch     { id }                            가까운 기물(종·석등·흔적…)에 손대기. 손대는 시간이 있으면 gather start/done 으로 알린다
 //  riddle    { i }                             임무 수수께끼의 i 번째 답 고르기
 //  qAccept   { id }      qTurnIn { id }      qAbandon { id }
@@ -118,6 +119,9 @@
 //  art       { id, k:'orbs'|'hawk'|'store'|'link'|'', n, until, g? }   몸에 두른 어검·따라다니는 매·벼르기·사슬로 엮은 적들(g). k 가 '' 면 걷힘
 //  cut       { id, by, dur }                   몬스터의 예고 중인 공격을 기절로 끊음
 //  mood      { id, dur }                       몬스터가 무리의 울음에 날뜀
+//  cold      { id, dur }                       몸이 얼어 dur 초 동안 발이 느려짐(COLD_SPEED). 뜨끈한 국을 먹었으면 절반만 언다
+//  turn      { id, r }                         서 있는 몬스터·화차가 방향만 돌림
+//  ferry     { to: 마을 id }                   배에 올랐음. 곧 그 마을 나루로 옮겨진다
 //  steal     { id, n }                         몬스터가 내 엽전 n 냥을 훔쳐 달아남(쓰러뜨리면 돌려받는다)
 //  form      { id, f }                         우두머리의 모습이 바뀜(shared/monsters.js 의 look 이 번호마다 다르게 그린다)     eat { id, dur }  불가사리가 쇠를 먹는 중
 //  prop      { id, s, u }                      기물의 모습 번호 s, 손댈 수 있나 u
@@ -189,11 +193,12 @@
 //            { s:'open', open, room, txt }  { s:'down', lives }  { s:'lives', lives }       다음 길이 열림 / 쓰러짐 / 남은 넋
 //            { s:'read', txt }  { s:'bell', x, z, big? }  { s:'tide', x, z, rad, dur }      비석의 글 / 종소리 / 밀물(dur 초 뒤 잠긴다)
 //            { s:'haz', ps:[[x, z]], rad, dur, k }  { s:'mark', x, z, dur }                 바닥 장치 / 불가사리가 노리는 말뚝
+//            { s:'gust', x, z, rad, a, dur, ps:[[x, z, rad]] }  { s:'volley', x, z, a, range }   방향 a 로 부는 돌풍(dur 초 뒤, ps 뒤에 숨는다) / 화차가 쏜 신기전
 //            { s:'boss', id, m }  { s:'won', sec }                                          우두머리 등장 / 해냄
 //            { s:'end', ok, d, hard, sec, rec, first, room, sum }                           나옴. rec: 새 기록, first: 오늘 처음
 //  sc        임무의 현장(server/game/errand.js). id: 임무 id
 //            { s:'on', k: 목표 종류, x, z, txt, sub?, v?: 진행 0~100, hp?: 0~100, foe?, until?, eye?: 뒤밟는 이의 눈치 0|1|2, carry? }   HUD 카드. 바뀔 때마다 온다
-//            { s:'line', txt, bad? }  { s:'ask', q, a:[답] }  { s:'end', ok }                한 줄 / 수수께끼 / 끝
+//            { s:'line', txt, bad? }  { s:'ask', q, a:[답], w? 묻는 이 }  { s:'end', ok }                한 줄 / 수수께끼 / 끝
 //  chat      { id, n, text, ch, to?, gm? }     채팅. gm: 운영자
 //  notice    { text }                          운영자 공지
 //  boss      { s:'up', m } | { s:'down', m, by:[이름], at }      우두머리 등장/처치
@@ -224,7 +229,7 @@
 //
 // ---------------- 자료형 ----------------
 //  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id), gn?: 문파 이름, rd?: 탄 말 '털빛.마구', w?: 1 둘째 무기를 쥠 }
-//  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계, fm?: 모습 번호, nm?: 임무의 이름표 }
+//  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계, fm?: 모습 번호, nm?: 임무의 이름표, sm?: 1 작은 놈(동장군이 부른 졸개처럼) }
 //  Entity(우리 편):  { id, k:'e', n, x, z, r, hp, mhp, st, lk·c 또는 nl: 사람 겉모습 | m: 기물 종류, own?: 분신의 주인, gh?: 맞지 않는 넋 }
 //    동료면 mt: 동료 id, own: 주인의 엔티티 id, rd?: 탄 말이 붙는다
 //  Entity(기물):     { id, k:'o', m: 종류, x, z, r, s: 모습 번호, u: 손댈 수 있나, n?: 이름, d?: 손대는 데 걸리는 초 }

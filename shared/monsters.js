@@ -15,13 +15,16 @@
 //   버릇: whiff(빗나가면 이만큼 비틀거린다), feint(이 확률로 한 박자 늦게 친다), brk(도중에 끊을 수 있는 큰 기술: '맥 끊기'),
 //         dive(예고하는 동안 물·땅속에 숨어 때릴 수 없다), trail(돌진한 자리에 불길이 남는다 { rad, delay, mult })
 //
-// 몬스터의 버릇: guard(앞에서 때리면 이만큼 막는다. 틈이나 등 뒤를 노려야 한다), pack(이 안의 동무와 함께 덤빈다), stalk(숨어서 다가온다),
+//         cold(맞으면 이 초 동안 몸이 얼어 발이 느려진다), behind(hop: 물러나지 않고 대상의 등 뒤에 나타난다)
+//
+// 몬스터의 버릇: split(쓰러지면 작은 것 둘로 갈라진다), guard(앞에서 때리면 이만큼 막는다. 틈이나 등 뒤를 노려야 한다), pack(이 안의 동무와 함께 덤빈다), stalk(숨어서 다가온다),
 //   avenge(동무가 쓰러지면 날뛴다), deathHaz(쓰러진 자리가 터진다), thief(때리면서 엽전을 빼앗는다).  habit: 처음 만났을 때 알려 주는 한 줄
 //
 // phases[]: 우두머리의 단계. 체력이 at 비율 아래로 내려가면 넘어간다. haste(움직임·재사용), atk(공격력), call({ m, n } 졸개를 부른다), text(알림)
 //
 // look: 3D 모델 힌트. arch: 'biped'(두 발) | 'quad'(네 발) | 'serpent'(뱀)
 // drops: [{ id, p(확률), n:[최소,최대] }],  eq: { p, tier } 장비 드랍(등급은 가중치 추첨)
+import { TIER_MAX } from './constants.js';
 
 const shade = (cls, attacks) => ({
   name: '그림자', boss: true, lv: 20, hp: 30000, atk: 100, def: 0, xp: 0, gold: [0, 0], speed: 5.4, aggro: 99, leash: 999, radius: 0.6, attacks,
@@ -223,6 +226,159 @@ export const MONSTERS = {
     look: { arch: 'serpent', scale: 2.3, body: '#7a1f18', belly: '#e8b060', horns: 2, eyes: '#ffe04a', glow: '#ff6a1a' },
   },
 
+  // ---------------------------------------------------------------- 흰뫼 (30~40)
+  nundo: {
+    name: '눈토깨비', habit: '던지는 눈덩이에 맞으면 몸이 얼어 발이 느려집니다. 눈덩이를 피하고 바짝 붙으세요.', lv: 30, hp: 7700, atk: 267, def: 24, xp: 1180, gold: [32, 70], speed: 4.0, aggro: 12, leash: 32, radius: 0.75,
+    attacks: [
+      { shape: 'proj', speed: 14, range: 17, rad: 0.75, n: 3, spread: 30, cold: 3, windup: 0.75, mult: 0.85, cd: 4.2, trigger: 13, recover: 0.4 },
+      { shape: 'arc', range: 2.7, angle: 130, windup: 0.5, feint: 0.3, mult: 1, cd: 1.9, trigger: 2.3, recover: 0.4 },
+      { shape: 'circle', rad: 3, atTarget: true, leap: true, windup: 0.95, mult: 1.35, cd: 8, trigger: 9, recover: 0.8 },
+    ],
+    drops: [{ id: 'snow_orb', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.06, n: [1, 1] }, { id: 'pot_hp3', p: 0.07, n: [1, 2] }], eq: { p: 0.085, tier: 6 },
+    look: { arch: 'biped', snow: 'imp', scale: 1.0, skin: '#a9c8ea', cloth: '#f2f7ff', horns: 1, eyes: '#ffd23a' },
+  },
+  snowman: {
+    name: '눈사람 귀신', split: 1, habit: '쓰러지면 작은 눈사람 둘로 갈라집니다. 구르는 것을 피하면 제풀에 어지러워합니다.', lv: 31, hp: 7900, atk: 279, def: 20, xp: 1050, gold: [32, 72], speed: 3.2, aggro: 10, leash: 30, radius: 0.95,
+    attacks: [
+      { shape: 'rect', len: 10, wid: 2.8, charge: true, whiff: 1.8, cold: 2, windup: 0.9, mult: 1.45, cd: 6, trigger: 9, recover: 0.6 },
+      { shape: 'arc', range: 2.9, angle: 130, windup: 0.6, mult: 1, cd: 2.1, trigger: 2.5, recover: 0.45 },
+      { shape: 'circle', rad: 3.8, fwd: 0, windup: 1.0, mult: 1.35, cd: 6.5, trigger: 3, recover: 0.6 },
+    ],
+    drops: [{ id: 'snow_orb', p: 0.45, n: [1, 1] }, { id: 'carrot', p: 0.35, n: [1, 1] }, { id: 'stone_w', p: 0.05, n: [1, 1] }], eq: { p: 0.085, tier: 6 },
+    look: { arch: 'biped', snow: 'man', scale: 1.15, skin: '#f4f9ff', cloth: '#c23a3a', eyes: '#20242c' },
+  },
+  frostwolf: {
+    name: '서리늑대', pack: 11, habit: '무리로 덤비며 서리 이빨로 발을 얼립니다. 울부짖기 시작하면 기절시켜 끊으세요.', lv: 32, hp: 8300, atk: 290, def: 22, xp: 1330, gold: [35, 78], speed: 5.2, aggro: 12, leash: 34, radius: 0.85,
+    attacks: [
+      { shape: 'arc', range: 2.7, angle: 110, windup: 0.42, mult: 1, cd: 1.6, trigger: 2.3, recover: 0.35 },
+      { shape: 'rect', len: 7.5, wid: 2, charge: true, cold: 2.5, windup: 0.62, mult: 1.35, cd: 5, trigger: 7, recover: 0.5 },
+      { shape: 'howl', rad: 14, dur: 8, windup: 1.3, mult: 0, cd: 15, trigger: 11, recover: 0.4, brk: 1 },
+      { shape: 'haz', pat: 'line', n: 4, gap: 0.12, rad: 1.8, delay: 0.8, cold: 2, windup: 0.5, mult: 1.1, cd: 9, trigger: 9, recover: 0.4 },
+    ],
+    drops: [{ id: 'frost_fang', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.06, n: [1, 1] }, { id: 'pot_hp3', p: 0.07, n: [1, 2] }], eq: { p: 0.085, tier: 7 },
+    look: { arch: 'quad', snow: 'wolf', scale: 1.15, body: '#dfe9f6', belly: '#ffffff', snout: 'long', ears: 'point', tail: 'bushy', eyes: '#6ad8ff', glow: '#8ae4ff' },
+  },
+  changgwi: {
+    name: '창귀', habit: '흐느끼다가 사라지면 등 뒤를 보세요. 뒤에서 할퀸 다음에는 한동안 비틀거립니다.', lv: 33, hp: 8700, atk: 305, def: 18, xp: 1420, gold: [36, 82], speed: 3.6, aggro: 12, leash: 32, radius: 0.75,
+    attacks: [
+      { shape: 'proj', speed: 12, range: 18, rad: 0.8, n: 2, spread: 24, windup: 0.75, mult: 0.9, cd: 3.4, trigger: 13, recover: 0.4 },
+      { shape: 'arc', range: 2.8, angle: 120, windup: 0.5, mult: 1, cd: 2, trigger: 2.4, recover: 0.4 },
+      { shape: 'hop', dist: 2.3, behind: true, windup: 0.9, mult: 0, cd: 9, trigger: 12, recover: 0.05, next: 3 },
+      { shape: 'arc', range: 3.4, angle: 150, windup: 0.6, mult: 1.5, cd: 1, trigger: 99, recover: 1.5, ph: 9 },
+      { shape: 'haz', pat: 'chase', n: 3, gap: 0.55, rad: 2.5, delay: 0.9, windup: 0.6, mult: 1.1, cd: 10, trigger: 13, recover: 0.4 },
+    ],
+    drops: [{ id: 'ghost_tear', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.06, n: [1, 1] }, { id: 'pot_mp2', p: 0.08, n: [1, 2] }], eq: { p: 0.085, tier: 7 },
+    look: { arch: 'biped', snow: 'ghost', scale: 1.1, skin: '#cfd8e8', cloth: '#eef2f8', eyes: '#7ad0ff', glow: '#9ad8ff' },
+  },
+  jangsan: {
+    name: '장산범', title: '사람 목소리를 훔치는 흰 범', boss: true, lv: 34, hp: 340000, atk: 362, def: 28, xp: 34500, gold: [1500, 2300], speed: 5.3, aggro: 20, leash: 46, radius: 1.9,
+    attacks: [
+      { shape: 'arc', range: 6.6, angle: 150, windup: 0.7, mult: 1, cd: 2.1, trigger: 5.6, recover: 0.4, next: 9, nextP: 0.5 },
+      { shape: 'rect', len: 16, wid: 4.2, charge: true, windup: 0.95, mult: 1.5, cd: 7, trigger: 16, recover: 0.7 },
+      { shape: 'circle', rad: 5.4, atTarget: true, leap: true, dive: true, windup: 1.5, mult: 1.6, cd: 11, trigger: 22, recover: 1.1 },
+      { shape: 'circle', rad: 9.5, fwd: 0, windup: 1.55, mult: 1.65, cd: 12, trigger: 8, recover: 0.7, brk: 1 },
+      { shape: 'hop', dist: 3.4, behind: true, windup: 0.55, mult: 0, cd: 10, trigger: 16, recover: 0.05, next: 9 },
+      { shape: 'haz', pat: 'chase', n: 5, gap: 0.48, rad: 3.2, delay: 0.92, cold: 2, windup: 0.7, mult: 1.15, cd: 12, trigger: 24, recover: 0.4 },
+      { shape: 'proj', speed: 13, range: 26, rad: 0.9, n: 12, spread: 360, windup: 1.1, mult: 0.9, cd: 10, trigger: 20, recover: 0.4, ph: 1 },
+      { shape: 'ring', rad: 15, inner: 5, windup: 1.35, mult: 1.65, cd: 14, trigger: 14, recover: 0.6, ph: 1 },
+      { shape: 'haz', pat: 'rain', n: 14, rad: 3.1, spread: 15, delay: 1.2, cold: 2, windup: 0.8, mult: 1.15, cd: 12, trigger: 24, recover: 0.4, ph: 2 },
+      { shape: 'arc', range: 7, angle: 165, windup: 0.5, mult: 1.15, cd: 1, trigger: 99, recover: 0.5, ph: 9 },
+    ],
+    phases: [
+      { at: 0.7, haste: 1.1, call: { m: 'changgwi', n: 2 }, text: '"살려 주세요…." 아이 목소리가 들립니다. 창귀가 장산범 곁으로 모여듭니다!' },
+      { at: 0.35, haste: 1.25, atk: 1.1, call: { m: 'changgwi', n: 2 }, text: '"이리 와, 여기야." 내 목소리입니다! 장산범이 눈보라 속을 뛰어다닙니다!' },
+    ],
+    drops: [{ id: 'jangsan_fur', p: 1, n: [1, 1] }, { id: 'c_back_jangsan', p: 0.12, n: [1, 1] }, { id: 'ghost_tear', p: 1, n: [5, 8] }, { id: 'stone_w', p: 1, n: [5, 7] }, { id: 'stone_a', p: 1, n: [5, 7] }, { id: 'ice_crystal', p: 1, n: [4, 7] }, { id: 'essence', p: 1, n: [50, 80] }],
+    eq: { p: 1, tier: 7, minRarity: 2 },
+    look: { arch: 'quad', snow: 'jangsan', scale: 2.3, body: '#f3f6fb', belly: '#ffffff', stripes: '#b9c4d6', snout: 'short', ears: 'round', tail: 'long', eyes: '#ff4a5a', glow: '#bfe6ff', tiger: true },
+  },
+  toad: {
+    name: '끓는 두꺼비', habit: '숨을 끊으면 뜨거운 김이 터집니다. 높이 뛰면 떨어질 자리에서 비키세요.', deathHaz: { rad: 3.8, delay: 1.0, mult: 1.5 }, lv: 34, hp: 10300, atk: 313, def: 26, xp: 1500, gold: [38, 86], speed: 3.0, aggro: 11, leash: 30, radius: 1.0, amphibious: true,
+    attacks: [
+      { shape: 'rect', len: 7.5, wid: 1.6, windup: 0.6, mult: 1.1, cd: 2.4, trigger: 6.4, recover: 0.4 },
+      { shape: 'circle', rad: 3.8, atTarget: true, leap: true, windup: 1.05, mult: 1.5, cd: 6.5, trigger: 12, recover: 0.8 },
+      { shape: 'haz', pat: 'rain', n: 5, rad: 2.3, spread: 6, delay: 1.0, windup: 0.7, mult: 1.1, cd: 8, trigger: 14, recover: 0.4 },
+      { shape: 'circle', rad: 3.4, fwd: 0, windup: 0.8, mult: 1.2, cd: 4, trigger: 2.6, recover: 0.5 },
+    ],
+    drops: [{ id: 'toad_oil', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.06, n: [1, 1] }, { id: 'pot_hp4', p: 0.06, n: [1, 1] }], eq: { p: 0.085, tier: 7 },
+    look: { arch: 'quad', toad: true, scale: 1.2, body: '#b0743f', belly: '#f8dca8', eyes: '#ffd23a', glow: '#ff8a3a' },
+  },
+  icedeer: {
+    name: '얼음뿔 사슴', avenge: true, habit: '들이받기를 피하면 뿔이 눈에 박혀 꼼짝 못 합니다. 동무를 잃은 사슴은 사나워집니다.', lv: 35, hp: 10400, atk: 330, def: 24, xp: 1590, gold: [40, 90], speed: 5.4, aggro: 11, leash: 36, radius: 0.95,
+    attacks: [
+      { shape: 'rect', len: 12, wid: 2.4, charge: true, whiff: 2.2, windup: 0.85, mult: 1.6, cd: 5.5, trigger: 11, recover: 0.5 },
+      { shape: 'arc', range: 3.2, angle: 130, windup: 0.5, mult: 1, cd: 1.9, trigger: 2.7, recover: 0.4 },
+      { shape: 'haz', pat: 'line', n: 6, gap: 0.1, rad: 1.9, delay: 0.85, cold: 2.5, windup: 0.6, mult: 1.15, cd: 8, trigger: 12, recover: 0.4 },
+    ],
+    drops: [{ id: 'ice_antler', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.06, n: [1, 1] }, { id: 'ice_crystal', p: 0.15, n: [1, 1] }], eq: { p: 0.085, tier: 8 },
+    look: { arch: 'quad', deer: true, scale: 1.2, body: '#e6ecf4', belly: '#ffffff', eyes: '#4ab8ff', glow: '#9ae8ff' },
+  },
+  spearman: {
+    name: '겨울 창병', guard: 0.65, pack: 8, habit: '앞은 얼음 방패가 막습니다. 창을 내지른 틈이나 등 뒤를 노리세요.', lv: 37, hp: 12200, atk: 356, def: 38, xp: 1800, gold: [44, 98], speed: 3.5, aggro: 11, leash: 32, radius: 0.8,
+    attacks: [
+      { shape: 'rect', len: 5.6, wid: 1.8, windup: 0.6, mult: 1.1, cd: 2.1, trigger: 4.6, recover: 0.7 },
+      { shape: 'rect', len: 9, wid: 2.4, charge: true, windup: 0.8, mult: 1.4, cd: 6.5, trigger: 9, recover: 0.9 },
+      { shape: 'circle', rad: 3.6, fwd: 1.2, cold: 2, windup: 0.9, mult: 1.3, cd: 6, trigger: 3, recover: 0.7 },
+    ],
+    drops: [{ id: 'winter_iron', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.07, n: [1, 1] }, { id: 'pot_hp4', p: 0.07, n: [1, 1] }], eq: { p: 0.09, tier: 8 },
+    look: { arch: 'biped', snow: 'soldier', scale: 1.25, skin: '#8fb4d8', cloth: '#3a4a72', weapon: 'spear', eyes: '#8af0ff', helmet: true, glow: '#8ae4ff' },
+  },
+  bowman: {
+    name: '겨울 궁병', habit: '멀리서 화살을 퍼붓고, 다가가면 물러납니다. 화살 사이로 파고들어 구석으로 모세요.', lv: 38, hp: 10900, atk: 368, def: 24, xp: 1880, gold: [46, 102], speed: 4.2, aggro: 14, leash: 34, radius: 0.7,
+    attacks: [
+      { shape: 'proj', speed: 19, range: 22, rad: 0.6, n: 1, spread: 0, windup: 0.6, mult: 1, cd: 2.2, trigger: 17, recover: 0.3, next: 4, nextP: 0.35 },
+      { shape: 'proj', speed: 16, range: 20, rad: 0.6, n: 5, spread: 44, cold: 2, windup: 0.9, mult: 0.85, cd: 7, trigger: 15, recover: 0.5 },
+      { shape: 'haz', pat: 'rain', n: 7, rad: 2.2, spread: 7, delay: 1.15, windup: 0.8, mult: 1.1, cd: 10, trigger: 18, recover: 0.4 },
+      { shape: 'hop', dist: 8, windup: 0.35, mult: 0, cd: 7, trigger: 3.4, recover: 0.1, next: 0 },
+      { shape: 'proj', speed: 19, range: 22, rad: 0.6, n: 1, spread: 0, windup: 0.4, mult: 1, cd: 1, trigger: 99, recover: 0.4, ph: 9 },
+    ],
+    drops: [{ id: 'winter_iron', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.07, n: [1, 1] }, { id: 'pot_mp3', p: 0.07, n: [1, 1] }], eq: { p: 0.09, tier: 8 },
+    look: { arch: 'biped', snow: 'soldier', scale: 1.15, skin: '#8fb4d8', cloth: '#5a3a5e', weapon: 'bow', eyes: '#8af0ff', helmet: true, glow: '#8ae4ff' },
+  },
+  dongjang: {
+    name: '동장군', title: '봄을 가둔 겨울의 임금', boss: true, lv: 40, hp: 500000, atk: 455, def: 34, xp: 52000, gold: [2200, 3200], speed: 4.6, aggro: 22, leash: 40, radius: 1.8,
+    attacks: [
+      { shape: 'arc', range: 7, angle: 150, windup: 0.78, mult: 1, cd: 2.2, trigger: 6, recover: 0.4, next: 10, nextP: 0.55 },
+      { shape: 'rect', len: 18, wid: 4.2, windup: 1.05, mult: 1.6, cd: 7, trigger: 16, recover: 0.7 },
+      { shape: 'rect', len: 17, wid: 4.4, charge: true, cold: 2.5, windup: 1.0, mult: 1.45, cd: 9, trigger: 17, recover: 0.8 },
+      { shape: 'circle', rad: 10, fwd: 0, cold: 3.5, windup: 1.6, mult: 1.6, cd: 12, trigger: 9, recover: 0.8, brk: 1 },
+      { shape: 'haz', pat: 'line', n: 9, gap: 0.1, rad: 2.8, delay: 0.95, cold: 2, windup: 0.6, mult: 1.25, cd: 8, trigger: 22, recover: 0.4 },
+      { shape: 'circle', rad: 6, atTarget: true, leap: true, windup: 1.2, mult: 1.5, cd: 9, trigger: 20, recover: 0.7 },
+      { shape: 'haz', pat: 'rain', n: 16, rad: 3.1, spread: 17, delay: 1.25, cold: 2, windup: 0.8, mult: 1.2, cd: 12, trigger: 26, recover: 0.4, ph: 1 },
+      { shape: 'ring', rad: 17, inner: 5.4, cold: 3, windup: 1.4, mult: 1.7, cd: 14, trigger: 16, recover: 0.6, ph: 1 },
+      { shape: 'haz', pat: 'chase', n: 7, gap: 0.42, rad: 3.2, delay: 0.9, windup: 0.6, mult: 1.2, cd: 13, trigger: 26, recover: 0.4, ph: 2 },
+      { shape: 'proj', speed: 13, range: 28, rad: 0.9, n: 18, spread: 360, cold: 2, windup: 1.2, mult: 0.9, cd: 10, trigger: 24, recover: 0.4, ph: 2, next: 1, brk: 1 },
+      { shape: 'arc', range: 7.4, angle: 175, windup: 0.5, mult: 1.15, cd: 1, trigger: 99, recover: 0.45, ph: 9 },
+    ],
+    phases: [
+      { at: 0.72, haste: 1.08, call: { m: 'spearman', n: 2 }, text: '동장군이 칼을 들자 하늘못 위로 칼바람이 붑니다!' },
+      { at: 0.42, haste: 1.18, atk: 1.08, text: '하늘못의 얼음이 갈라지며 겨울이 온통 쏟아져 나옵니다!' },
+      { at: 0.16, haste: 1.3, atk: 1.12, text: '동장군의 투구가 깨졌습니다! 마지막 추위를 버텨 내세요!' },
+    ],
+    drops: [{ id: 'winter_seal', p: 1, n: [1, 1] }, { id: 'c_head_dongjang', p: 0.12, n: [1, 1] }, { id: 'winter_iron', p: 1, n: [6, 9] }, { id: 'stone_w', p: 1, n: [6, 9] }, { id: 'stone_a', p: 1, n: [6, 9] }, { id: 'ice_crystal', p: 1, n: [6, 9] }, { id: 'essence', p: 1, n: [70, 110] }],
+    eq: { p: 1, tier: 8, minRarity: 2 },
+    look: { arch: 'biped', snow: 'general', scale: 1.95, skin: '#9ac0e2', cloth: '#26365e', weapon: 'glaive', eyes: '#aef4ff', helmet: true, glow: '#8ae4ff' },
+  },
+  // 산성에서만 만난다
+  frostgiant: {
+    name: '서리 거인', title: '산성을 통째로 얼린 주먹', boss: true, lv: 35, hp: 300000, atk: 352, def: 32, xp: 29000, gold: [1050, 1550], speed: 3.7, aggro: 30, leash: 99, radius: 2.0,
+    attacks: [
+      { shape: 'arc', range: 6.6, angle: 140, windup: 0.85, mult: 1, cd: 2.4, trigger: 5.6, recover: 0.5 },
+      { shape: 'circle', rad: 6, atTarget: true, windup: 1.15, mult: 1.4, cd: 7, trigger: 18, recover: 0.6 },
+      { shape: 'circle', rad: 9, fwd: 0, cold: 3, windup: 1.55, mult: 1.65, cd: 11, trigger: 8, recover: 0.8, brk: 1 },
+      { shape: 'haz', pat: 'line', n: 8, gap: 0.11, rad: 2.8, delay: 0.95, cold: 2, windup: 0.6, mult: 1.2, cd: 8, trigger: 20, recover: 0.4 },
+      { shape: 'rect', len: 15, wid: 4.6, charge: true, windup: 1.1, mult: 1.45, cd: 10, trigger: 15, recover: 0.8 },
+      { shape: 'haz', pat: 'rain', n: 12, rad: 3, spread: 14, delay: 1.25, windup: 0.8, mult: 1.15, cd: 12, trigger: 24, recover: 0.4, ph: 1 },
+      { shape: 'ring', rad: 15, inner: 5, windup: 1.4, mult: 1.6, cd: 14, trigger: 14, recover: 0.6, ph: 2 },
+    ],
+    phases: [
+      { at: 0.66, haste: 1.08, text: '서리 거인의 몸에서 고드름이 자라납니다!' },
+      { at: 0.33, haste: 1.18, atk: 1.08, text: '서리 거인이 성벽을 뜯어 던집니다!' },
+    ],
+    drops: [{ id: 'ice_crystal', p: 1, n: [3, 6] }, { id: 'essence', p: 1, n: [22, 36] }], eq: { p: 0.6, tier: 8, minRarity: 1 },
+    look: { arch: 'biped', snow: 'giant', scale: 2.3, skin: '#a8cbe8', cloth: '#e8f4ff', eyes: '#ffdf6a', bulky: true, glow: '#8ae4ff' },
+  },
+
   // 돌발 사건: 달아나는 금도깨비. 때릴 때마다 엽전을 흘린다
   goldimp: {
     name: '금도깨비', lv: 1, hp: 60, atk: 1, def: 0, xp: 60, gold: [30, 50], speed: 5.4, aggro: 0, leash: 999, radius: 0.6, flee: true,
@@ -396,6 +552,6 @@ export function scaleDef(def, lv, o = {}) {
   return {
     ...def, lv, hp, atk, def: Math.round(def.def * (0.4 + (0.6 * lv) / def.lv)), xp: Math.round(def.xp * gk),
     gold: def.gold.map((g) => Math.round(g * Math.sqrt(gk))), scaled: `${lv}:${o.hp || 1}:${o.atk || 1}`,
-    eq: { ...def.eq, tier: Math.min(6, Math.floor(lv / 5) + 1) },
+    eq: { ...def.eq, tier: Math.min(TIER_MAX, Math.floor(lv / 5) + 1) },
   };
 }

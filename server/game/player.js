@@ -29,7 +29,7 @@ import { isNum, clamp } from './util.js';
 export const BUDGET_CAP = 8;          // 이동 거리 예산 상한(m)
 const BUDGET_MAX = 25;                 // 기술과 회피로 얹어 주는 것까지 합친 상한. 쌓아 두었다가 한 번에 순간이동하지 못하게 한다
 const BUDGET_RATE = RUN_SPEED * 1.15;  // 초당 쌓이는 예산(전송이 들쭉날쭉한 것을 감안해 조금 넉넉히)
-const BUFF_KEYS = MOD_KEYS;
+const BUFF_KEYS = [...MOD_KEYS, 'warm'];
 
 export function addBudget(p, d) { p.budget = Math.min(BUDGET_MAX, p.budget + d); }
 

@@ -12,6 +12,10 @@ export const DEEDS = [
   D('heukho', '사냥', 'k_heukho', 1, '언덕을 되찾은 자', '흑호 처치', 3000, [['jade', 5]], { name: '언덕의 주인', mods: { mhp: 0.02 } }),
   D('gang', '사냥', 'k_gangcheori', 1, '용을 떨어뜨린 자', '강철이 처치', 6000, [['jade', 10]], { name: '용을 떨군 자', mods: { atk: 0.02, critd: 0.04 } }),
 
+  D('jangsan', '사냥', 'k_jangsan', 1, '돌아보지 않은 자', '장산범 처치', 8000, [['ice_crystal', 5]], { name: '돌아보지 않는', mods: { crit: 0.02 } }),
+  D('dongjang', '사냥', 'k_dongjang', 1, '봄을 데려온 자', '동장군 처치', 12000, [['ice_crystal', 10]], { name: '봄을 데려온', mods: { atk: 0.03, mhp: 0.02 } }),
+  D('winter', '사냥', 'k_dongjang', 15, '겨울의 끝', '동장군 15번 처치', 30000, [['winter_seal', 2]], { name: '겨울을 끝낸', mods: { boss: 0.06 } }),
+
   D('evade1', '싸움', 'evade', 30, '눈썰미', '간파 30번', 400, [['pot_mp1', 10]]),
   D('evade2', '싸움', 'evade', 500, '꿰뚫어 보는 눈', '간파 500번', 4000, [['essence', 50]], { name: '꿰뚫어 보는 눈', mods: { crit: 0.02 } }),
   D('broke1', '싸움', 'broke', 25, '빈틈 만들기', '정예·우두머리의 자세를 25번 무너뜨리기', 1200, [['essence', 20]], { name: '빈틈을 여는', mods: { stag: 0.08 } }),
@@ -63,5 +67,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
+export const PEAK_KEYS = new Set(['awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

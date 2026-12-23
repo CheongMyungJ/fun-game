@@ -307,12 +307,12 @@ const KIND = {
     start(world, sc) {
       const j = progress(sc), [x, z] = sc.o.pts[j];
       sc.x = x; sc.z = z; sc.used ||= new Set();
-      const e = prop(world, sc, 'totem', x, z, { r: Math.atan2(sc.p.x - x, sc.p.z - z), use: (p) => {
+      const e = prop(world, sc, sc.o.prop || 'totem', x, z, { r: Math.atan2(sc.p.x - x, sc.p.z - z), use: (p) => {
         let k; do k = Math.floor(Math.random() * RIDDLES.length); while (sc.used.has(k) && sc.used.size < RIDDLES.length);
         sc.used.add(k);
         const a = RIDDLES[k].slice(1).map((t, i) => [Math.random(), t, i === 0]).sort((u, v) => u[0] - v[0]);
         p.riddle = { sc, e, ok: a.findIndex((v) => v[2]) };
-        world.send(p, { t: 'sc', s: 'ask', id: sc.q.id, q: RIDDLES[k][0], a: a.map((v) => v[1]) });
+        world.send(p, { t: 'sc', s: 'ask', id: sc.q.id, w: sc.o.who, q: RIDDLES[k][0], a: a.map((v) => v[1]) });
       } });
       sc.e = e; sc.hud = { txt: sc.o.label, sub: `${j}/${sc.o.n}` };
     },

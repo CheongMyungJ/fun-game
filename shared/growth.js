@@ -128,8 +128,8 @@ export const skillsOf = (classId) => [CLASSES[classId], AWAKEN[classId]].flatMap
 export const rankOf = (sk, id) => sk?.r?.[id] || 1;
 export const traitOf = (sk, id) => (rankOf(sk, id) >= TRAIT_RANK ? sk?.t?.[id] || 0 : 0);
 
-// 레벨마다 1점, 새 기술을 배우는 15·25레벨에는 2점, 둘째 무기를 얻는 20레벨에는 4점을 더 얻는다
-export const POINT_BONUS = { 15: 2, 20: 4, 25: 2 };
+// 레벨마다 1점, 새 기술을 배우는 15·25레벨과 30·35레벨에는 2점, 둘째 무기를 얻는 20레벨에는 4점, 40레벨에는 3점을 더 얻는다
+export const POINT_BONUS = { 15: 2, 20: 4, 25: 2, 30: 2, 35: 2, 40: 3 };
 export const pointsTotal = (lv) => Math.max(0, lv - 1) + Object.entries(POINT_BONUS).reduce((n, [at, v]) => n + (lv >= +at ? v : 0), 0);
 export function pointsSpent(sk) {
   let n = 0;

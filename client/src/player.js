@@ -2,8 +2,8 @@
 import { SKILLS, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
-import { RUN_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
-import { WORLD, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
+import { RUN_SPEED, COLD_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
+import { inBounds, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { ST_STUN } from '@shared/protocol.js';
@@ -171,7 +171,8 @@ export class PlayerController {
       if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
         // 들말 가까이에서는 막대를 끝까지 밀지 않는 한 살금살금 걷는다
-        const sp = RUN_SPEED * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
+        const icy = ent.coldUntil > this.game.ents.clock ? COLD_SPEED : 1;
+        const sp = icy * RUN_SPEED * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
         tx = Math.sin(this.moveYaw) * sp; tz = Math.cos(this.moveYaw) * sp;
         ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * 13));
       }
@@ -228,7 +229,7 @@ export class PlayerController {
 
   // ---------------------------------------------------------- 이동·충돌
   passable(x0, z0, x1, z1) {
-    if (Math.abs(x1) > WORLD.bound - 2 || Math.abs(z1) > WORLD.bound - 2) return false;
+    if (!inBounds(x1, z1)) return false;
     const g1 = groundAt(x1, z1);
     if (g1 < -(MAX_WADE_DEPTH - 0.15) || !this.game.dun.walk(x0, z0, x1, z1)) return false;
     const d = Math.hypot(x1 - x0, z1 - z0);
@@ -655,6 +656,9 @@ export class PlayerController {
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
 
+    // 돌풍이 불기 전에 가까운 바위 뒤로 피한다
+    const gale = this.game.dangers.find((d) => d.shape.shape === 'gale');
+    if (gale) { const q = this.game.dun.lee(gale, ent.x, ent.z); if (q) { const gx = q[0] - ent.x, gz = q[1] - ent.z, l = Math.hypot(gx, gz); if (l > 0.35) { out.move = [gx / l, gz / l]; return out; } if (gale.until - this.game.ents.clock < 1.2) return out; } }
     if (this.dodgeDanger()) return out;
 
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
@@ -700,6 +704,7 @@ export class PlayerController {
 }
 
 function inShape(dg, x, z) {
+  if (dg.shape.shape === 'gale') return false;
   const s = dg.shape, dx = x - dg.x, dz = z - dg.z, pad = 0.5;
   if (s.shape === 'circle') return Math.hypot(dx, dz) < s.rad + pad;
   if (s.shape === 'ring') { const d = Math.hypot(dx, dz); return d < s.rad + pad && d > s.inner - pad; }

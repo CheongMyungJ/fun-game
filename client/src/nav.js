@@ -1,6 +1,6 @@
 // 길 안내: 임무나 지도를 누르면 그곳까지 스스로 걸어가고, 닿으면 할 일을 이어서 한다(대화, 사냥, 채집, 낚시).
 import { josa } from '@shared/josa.js';
-import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, TOWN_BY_ID, LAKE, DECKS, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
+import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, FERRY, isNorth, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, slayName } from '@shared/quests.js';
@@ -14,6 +14,7 @@ import { openPanel, closePanels } from './ui/panels.js';
 import { HERDS, WARY } from '@shared/horses.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
 import { myHorse } from './riding.js';
+import { net } from './net.js';
 
 let NODES = null;
 const nodes = () => NODES || (NODES = generateNodes());
@@ -26,7 +27,7 @@ const nearest = (list) => list.reduce((a, b) => (!a || myDist(b) < myDist(a) ? b
 // ------------------------------------------------------------ 목표가 있는 곳
 function npcGoal(id) {
   const n = NPC_BY_ID[id];
-  return n && { type: 'npc', npc: id, x: n.x, z: n.z, r: 2.6, label: n.name, area: n.town ? TOWN_BY_ID[n.town].name : LAKE.name };
+  return n && { type: 'npc', npc: id, x: n.x, z: n.z, r: 2.6, label: n.name, area: n.town ? TOWN_BY_ID[n.town].name : isNorth(n.z) ? ICE[0].name : LAKE.name };
 }
 const roleGoal = (role, skip) => { const n = nearest(NPCS.filter((o) => o.roles.includes(role) && !(skip && skip.has(o.town)))); return n && npcGoal(n.id); };
 function huntGoal(mid) {
@@ -45,7 +46,9 @@ function nodeGoal(kind, item) {
 }
 const fishSpots = {};
 function fishGoal(item) {
-  const spot = item ? Object.keys(FISH_TABLE).find((k) => FISH_TABLE[k].some((f) => f[0] === item && !f[2])) || 'lake' : state.me.x > 230 && state.me.z > -120 ? 'sea' : 'lake';
+  const spot = item ? Object.keys(FISH_TABLE).find((k) => FISH_TABLE[k].some((f) => f[0] === item && !f[2])) || 'lake' : isNorth(state.me.z) ? 'ice' : state.me.x > 230 && state.me.z > -120 ? 'sea' : 'lake';
+  if (spot === 'ice') return { type: 'fish', x: ICE[0].x, z: ICE[0].z, r: ICE[0].r * 0.6, label: `${ICE[0].name} 낚시터`, area: '' };
+  if (spot === 'cold') { const d = DECKS.find((o) => o.id === 'pier_hin'); return { type: 'fish', x: d.x, z: d.z + d.len * 0.36, r: 2, label: '북쪽 바다 낚시터', area: TOWN_BY_ID.hin.name }; }
   if (spot === 'sea') { const d = DECKS.find((o) => o.id === 'pier_naru'); return { type: 'fish', x: d.x + d.len * 0.36, z: d.z, r: 2, label: '바다 낚시터', area: TOWN_BY_ID.naru.name }; }
   if (!fishSpots.lake) {
     fishSpots.lake = [];
@@ -76,7 +79,7 @@ function sceneGoal(o, n, id) {
     case 'slay': return at(o.at, 11, { type: 'hunt', boss: true, label: slayName(o) });
     case 'escort': return at(live ? [live.x, live.z] : o.path[0], 3.4, { label: o.who.name });
     case 'tail': return at(live ? [live.x, live.z] : o.path[0], 15, { label: o.who.name });
-    case 'riddle': return at(o.pts[Math.min(n, o.pts.length - 1)], 2.2, { label: '말하는 장승' });
+    case 'riddle': return at(o.pts[Math.min(n, o.pts.length - 1)], 2.2, { label: o.who || '말하는 장승' });
     case 'steal': {
       const seen = game && [...game.ents.map.values()].filter((e) => e.kind === 'o' && e.usable && e.mid === o.prop);
       const p = seen?.length ? nearest(seen) : nearest(o.pts.slice(n).map(([x, z]) => ({ x, z })));
@@ -88,6 +91,9 @@ function sceneGoal(o, n, id) {
   }
 }
 let game = null;
+// 들판에 사는 것 가운데 내 레벨에 알맞은 사냥감. 배를 탈 수 없는 레벨이면 북쪽 것은 뺀다
+const WILD = SPAWNS.filter((s) => !MONSTERS[s.m].boss).map((s) => ({ id: s.m, lv: MONSTERS[s.m].lv, north: isNorth(s.z) })).sort((a, b) => b.lv - a.lv);
+const prey = () => { const lv = state.me.lv, up = isNorth(state.me.z); return (WILD.find((d) => d.lv <= lv + 1 && (d.north === up)) || WILD.find((d) => d.lv <= lv + 1 && (!d.north || lv >= NORTH.lv)) || { id: 'imp' }).id; };
 
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
@@ -101,13 +107,9 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'event': return eventGoal();
     case 'trial': return roleGoal('trial');
     case 'shadow': return npcGoal(SHADOW.npc);
-    case 'swap': { const m = Object.values(MONSTERS).filter((d) => !d.boss && d.lv <= state.me.lv + 1).sort((a, b) => b.lv - a.lv)[0]; return huntGoal(m.id); }
+    case 'swap': return huntGoal(prey());
     case 'kill': return huntGoal(o.target);
-    case 'killAny': {
-      const lv = state.me.lv;
-      const ms = Object.values(MONSTERS).filter((m) => !m.boss && m.lv <= lv + 1).sort((a, b) => b.lv - a.lv);
-      return huntGoal((ms[0] || MONSTERS.imp).id);
-    }
+    case 'killAny': return huntGoal(prey());
     case 'gather': return nodeGoal(o.kind);
     case 'fish': return fishGoal();
     case 'tame': { const g = nearest(HERDS); return herdGoal(g); }
@@ -155,7 +157,9 @@ export class Navigator {
     this.bad = new Set();
     this.loop = null;            // 연달아 채집: { done(): 끝났나, seen: Map }
     this._out = { move: null, attack: false, skill: null };
+    this.over = null;            // 바다 건너의 목표: 배에서 내리면 이어서 간다 { goal, doneFn, until }
     events.on('gathered', (m) => this._gathered(m));
+    events.on('ferry', () => this._landed());
   }
 
   get active() { return !!this.goal; }
@@ -187,6 +191,13 @@ export class Navigator {
     if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다
+    // 바다 건너라면 먼저 뱃사공에게 간다
+    if (goal.x !== undefined && isNorth(goal.z) !== isNorth(state.me.z)) {
+      if (state.me.lv < NORTH.lv) { events.emit('sys', { text: `바다 건너 흰뫼입니다. 레벨 ${NORTH.lv}부터 해오름 나루에서 배를 탈 수 있습니다.`, kind: 'warn' }); return false; }
+      const id = Object.keys(FERRY).find((k) => isNorth(NPC_BY_ID[k].z) === isNorth(state.me.z));
+      this.over = { goal, doneFn };
+      goal = { ...npcGoal(id), type: 'ferry', label: `뱃사공 ${NPC_BY_ID[id].name}` };
+    } else if (goal.type !== 'ferry') this.over = null;
     closePanels();
     p.setAuto(false);
     p.cancelChannel();
@@ -208,7 +219,7 @@ export class Navigator {
 
   stop(why = '') {
     if (!this.goal) return;
-    this.goal = null; this.path = null; this.search = null; this.loop = null; this.waiting = 0;
+    this.goal = null; this.path = null; this.search = null; this.loop = null; this.waiting = 0; this.over = null;
     if (why) events.emit('sys', { text: why, kind: 'info' });
     events.emit('nav', null);
   }
@@ -310,12 +321,22 @@ export class Navigator {
     return true;
   }
 
+  // 배에서 내렸다: 가려던 곳으로 마저 간다
+  _landed() {
+    const o = this.over;
+    this.over = null;
+    if (o) setTimeout(() => { if (!this.goal && state.me && !state.me.dead) this.go(o.goal, o.doneFn); }, 2300);
+  }
+
   // ---------------------------------------------------------- 닿은 뒤
   _arrive() {
     const g = this.goal, p = this.game.player;
     if (g.type === 'gather') { this._gather(); return; }
+    const over = this.over;
     this.stop();
-    if (g.type === 'horse') { const e = this.game.ents.get(g.id); if (e) this.game.riding.start(e); }
+    if (g.type === 'ferry') this.over = over;
+    if (g.type === 'ferry') { net.send({ t: 'ferry', id: g.npc }); }
+    else if (g.type === 'horse') { const e = this.game.ents.get(g.id); if (e) this.game.riding.start(e); }
     else if (g.herd) events.emit('sys', { text: '들말의 이름표를 누르면 살금살금 다가갑니다.', kind: 'info' });
     else if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); this.game.ents.greet(g.npc); }
     else if (g.type === 'hunt') {

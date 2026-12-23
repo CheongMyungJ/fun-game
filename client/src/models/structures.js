@@ -285,6 +285,8 @@ function orientTris(geo, mode, cx = 0, cz = 0, cy = null) {
     let s;
     if (mode === 'up') s = _n.y;
     else if (mode === 'down') s = -_n.y;
+    else if (mode === 'z') s = _n.z;
+    else if (mode === '-z') s = -_n.z;
     else {
       s = _n.x * (_v1.x - cx) + _n.z * (_v1.z - cz) + (cy == null ? 0 : _n.y * (_v1.y - cy));
       if (mode === 'in') s = -s;
@@ -892,6 +894,59 @@ export const BUILD = {
     B.tube([-0.7, 0.42, -1.6], [-0.5, 0.72, 2.9], 0.03, 0.02, 5, '#a08e58');
     P.cyl(C.rope, 0.2, 0.2, 0.09, 9, -0.35, 0.1, 2.2);
     P.cyl(C.wood, 0.06, 0.07, 0.5, 6, 0, 0.75, 2.75);
+  },
+
+  // 화톳불: 돌을 두른 자리에 통나무를 세우고 불을 피웠다(불꽃은 엔진이 피워 올린다)
+  bonfire(K) {
+    const P = new Part(K), B = K.B, Lm = K.Lm;
+    for (let i = 0; i < 11; i++) { const a = (i / 11) * PI * 2; P.rock(0.3, Math.cos(a) * 1.02, 0.12, Math.sin(a) * 1.02, [1, 0.75, 1], 61 + i, C.stoneD, C.stone); }
+    B.cyl(0.95, 1.0, 0.08, 12, '#3a302c', { pos: [0, 0.05, 0] });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2 + 0.2; B.tube([Math.cos(a) * 0.74, 0.04, Math.sin(a) * 0.74], [Math.cos(a) * 0.06, 1.42 + (i % 3) * 0.1, Math.sin(a) * 0.06], 0.095, 0.06, 6, i % 2 ? C.woodD : C.wood); }
+    for (let i = 0; i < 10; i++) { const a = i * 2.4, r = 0.12 + (i % 4) * 0.17; Lm.orb(0.13, i % 2 ? '#ff7a2a' : '#ffc04a', { pos: [Math.cos(a) * r, 0.14, Math.sin(a) * r], scale: [1, 0.6, 1] }, 6, 4); }
+    for (const [r, h, y, c, c2] of [[0.42, 1.1, 0.5, '#ff7a24', '#ffb84a'], [0.27, 1.0, 0.72, '#ffc04a', '#fff0b0']]) Lm.cone(r, h, 7, c, { pos: [0, y, 0], color2: c2 });
+    // 둘러앉는 통나무
+    for (const a of [0.5, 2.6, 4.7]) { B.cyl(0.17, 0.17, 1.15, 8, C.wood, { pos: [Math.cos(a) * 1.72, 0.17, Math.sin(a) * 1.72], rot: [PI / 2, 0, a], color2: C.woodL }); }
+  },
+
+  // 황포돛배 4 x 11: 황토 물을 들인 돛 둘. 물에 뜬 채로 뱃전이 1.1m 솟는다
+  sailboat(K) {
+    const P = new Part(K), B = K.B, hull = '#8a5c3c', keel = '#5c3e2c', S = 1.86;
+    const secs = [[-3.0, 0.62, 0.3, 0.86], [-2.3, 0.92, 0.02, 0.6], [-1.0, 1.06, -0.18, 0.5], [0.8, 1.05, -0.18, 0.5], [2.1, 0.76, 0.0, 0.62], [3.0, 0.24, 0.42, 0.96]].map((r) => r.map((v) => v * S));
+    const outer = secs.map(([z, w, yb, yt]) => [[-w, yt, z], [-w * 0.8, yb, z], [0, yb - 0.08, z], [w * 0.8, yb, z], [w, yt, z]]);
+    const inner = secs.map(([z, w, yb, yt]) => [[-w + 0.13, yt, z], [-w * 0.8 + 0.13, yb + 0.2, z], [0, yb + 0.16, z], [w * 0.8 - 0.13, yb + 0.2, z], [w - 0.13, yt, z]]);
+    addLoft(B, outer, (i, j) => (j === 2 ? keel : hull), 'out', false, 0, 0, 1.6);
+    addLoft(B, inner, () => '#a87c50', 'in', false, 0, 0, 1.6);
+    for (const side of [0, 4]) addLoft(B, [outer.map((r) => r[side]), inner.map((r) => r[side])], () => keel, 'up', false);
+    for (const e of [0, secs.length - 1]) addLoft(B, [outer[e], inner[e]], () => keel, 'out', false);
+    P.box(keel, 0.5, 1.0, 0.24, 0, 1.75, 5.6, [-0.4, 0, 0]); P.box(keel, 1.9, 0.2, 0.3, 0, 1.6, -5.4);
+    P.tbox('#a47a50', BAND.wood, 2.0, 3.0, 0.08, 7.4, 0, 0.42, -0.5, null, { faces: 'top' });
+    // 고물의 뜸집과 짐
+    P.tbox(C.thatchD, BAND.thatch, 2.4, 2.5, 0.9, 2.2, 0, 0.95, -3.4, null, { faces: 'all' }); P.box(C.thatch, 2.7, 0.14, 2.4, 0, 1.46, -3.4);
+    for (const [x, z, s] of [[-0.6, 0.6, 0.7], [0.5, 0.9, 0.55], [0.1, -0.6, 0.5]]) P.tbox(C.woodL, BAND.wood, 1.2, s, s * 0.8, s, x, 0.46 + s * 0.4, z, [0, x, 0], { faces: 'all' });
+    // 돛대와 돛: 활대 아홉 줄에 부푼 황토빛 천
+    const sail = (z, h, w, y0) => {
+      B.cyl(0.08, 0.13, h, 8, C.wood, { pos: [0, h / 2 + 0.2, z], color2: C.woodL });
+      const n = 8, top = h - 0.3, ring = (t) => { const y = y0 + (top - y0) * t, ww = w * (1 - 0.16 * t), b = 0.55 * Math.sin(PI * (0.15 + 0.75 * t)); return [[-ww * 0.36, y, z + 0.14], [-ww * 0.1, y, z + 0.14 + b * 0.8], [ww * 0.2, y, z + 0.14 + b], [ww * 0.46, y, z + 0.14 + b * 0.75], [ww * 0.64, y + 0.05, z + 0.14 + b * 0.2]]; };
+      const front = [...Array(n + 1)].map((_, i) => ring(i / n)), back = front.map((r) => r.map(([x, y, zz]) => [x, y, zz - 0.05]));
+      addLoft(B, front, (i) => (i % 2 ? '#d89a4a' : '#e2aa5c'), 'z', false); addLoft(B, back, (i) => (i % 2 ? '#b87c38' : '#c48a46'), '-z', false);
+      for (let i = 0; i <= n; i++) { const r = front[i]; for (let k = 0; k + 1 < r.length; k++) B.tube([r[k][0], r[k][1], r[k][2] + 0.03], [r[k + 1][0], r[k + 1][1], r[k + 1][2] + 0.03], 0.035, 0.035, 5, '#7a5230'); }
+      for (const s of [1, -1]) B.tube([0, h, z], [s * 1.6, 1.0, z - 1.3], 0.018, 0.018, 4, '#c8b07a');
+    };
+    sail(1.7, 7.0, 3.6, 1.5); sail(-1.4, 8.2, 4.4, 1.7);
+    P.det('#c4402f', 0.9, 0.34, 0.03, 0.45, 8.3, -1.4);
+  },
+
+  // 얼음 바위 5 x 5: 바위 틈에서 솟은 푸른 얼음 기둥들
+  icecrag(K) {
+    const P = new Part(K), B = K.B;
+    P.rock(1.75, 0.1, 0.5, 0, [1.25, 0.75, 1.15], 71, '#5c6a80', '#94a4b8').rock(1.1, -1.4, 0.35, 0.8, [1.1, 0.7, 1], 72, '#5c6a80', '#94a4b8').rock(0.95, 1.5, 0.3, -0.8, [1.1, 0.7, 1], 73, '#5c6a80', '#8a9ab0');
+    const spike = (x, z, r, h, rx, rz, c0 = '#5fa4d4', c1 = '#dff4ff') => {
+      const g = new THREE.CylinderGeometry(r * 0.68, r, h, 6); g.translate(0, h / 2, 0); B.add(g, c0, { pos: [x, 0.1, z], rot: [rx, x * 2, rz], color2: c1, flat: true });
+      const t = new THREE.ConeGeometry(r * 0.68, r * 1.5, 6); t.translate(0, h + r * 0.75, 0); B.add(t, c1, { pos: [x, 0.1, z], rot: [rx, x * 2, rz], color2: '#ffffff', flat: true });
+    };
+    spike(0.1, 0, 0.78, 3.4, 0.06, -0.08); spike(-0.85, 0.35, 0.55, 2.3, 0.12, 0.3); spike(0.95, -0.2, 0.52, 2.6, -0.1, -0.3); spike(0.35, 0.95, 0.42, 1.7, 0.42, -0.1); spike(-0.35, -0.9, 0.46, 2.0, -0.38, 0.12);
+    spike(-1.6, -0.35, 0.32, 1.2, -0.1, 0.62); spike(1.75, 0.55, 0.3, 1.1, 0.2, -0.66); spike(-1.0, 1.35, 0.26, 0.9, 0.6, 0.35);
+    P.orb('#f4f9ff', 0.8, 0.5, 1.12, -0.5, [1.3, 0.35, 1.1], 9, 6).orb('#f4f9ff', 0.55, -1.35, 0.98, 0.9, [1.3, 0.35, 1.1], 8, 6);
   },
 
   // 산신각 5 x 4: 붉은 기둥과 단청, 안쪽의 호랑이 그림과 촛불

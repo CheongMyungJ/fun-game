@@ -19,13 +19,13 @@ export function startFloors(best) { const out = [1]; for (let f = TRIAL.step + 1
 // 들어가면서 고르는 가호 수: 하나에, 지름길로 건너뛴 다섯 층마다 둘씩 더
 export const startPicks = (f) => 1 + Math.floor((f - 1) / TRIAL.step) * 2;
 
-const BOSSES = ['dokkaebi_boss', 'gumiho', 'heukho', 'gangcheori'];
+const BOSSES = ['dokkaebi_boss', 'gumiho', 'heukho', 'gangcheori', 'jangsan', 'dongjang'];
 const POOL = MONSTER_IDS.filter((id) => !MONSTERS[id].boss && !MONSTERS[id].flee);
 
 // 층 구성. waves: [[{ m, elite? }, ...], ...]
 export function floorPlan(f, players = 1, rnd = Math.random) {
   const lv = floorLevel(f);
-  if (isBossFloor(f)) return { lv, boss: true, waves: [[{ m: BOSSES[(f / 5 - 1) % BOSSES.length] }]] };
+  if (isBossFloor(f)) return { lv, boss: true, waves: [[{ m: BOSSES[f <= 20 ? f / 5 - 1 : (f / 5 - 1) % BOSSES.length] }]] };
   // 그 층 레벨에 어울리는 종류 셋(높은 층은 아무나)
   const near = POOL.filter((id) => MONSTERS[id].lv <= lv + 3).slice(-6);
   const kinds = [];

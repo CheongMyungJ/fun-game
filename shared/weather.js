@@ -1,6 +1,6 @@
 // 날씨: 서버 시각에서 바로 셈하는 하늘의 흐름과, 땅마다 그 흐름이 무엇으로 내리는지. 누구에게나 같은 날씨다.
 // 낮은 땅에 비가 올 때 북쪽 높은 땅에는 눈이 내린다.
-import { ALTAR, NETHER } from './world.js';
+import { ALTAR, NETHER, isNorth } from './world.js';
 import { dungeonAt } from './dungeons.js';
 import { clamp, smoothstep } from './noise.js';
 
@@ -21,7 +21,7 @@ export function frontAt(now) {
 }
 
 // 눈이 내리는 땅인가(0 비 … 1 눈): 장승 고개 북쪽의 높은 땅. 동쪽 늪은 비가 온다
-export const snowy = (x, z) => smoothstep(-15, -55, z + Math.sin(x * 0.021) * 12) * (1 - smoothstep(165, 205, x));
+export const snowy = (x, z) => (isNorth(z) ? 1 : smoothstep(-15, -55, z + Math.sin(x * 0.021) * 12) * (1 - smoothstep(165, 205, x)));
 // 안개가 끼는 정도: 늪과 숲은 짙고 들판은 옅다
 const misty = (x, z) => clamp(0.55 + 0.45 * (1 - smoothstep(60, 130, Math.hypot(x - 255, z + 225))) + 0.3 * (1 - smoothstep(70, 120, Math.hypot(x + 210, z - 40))) + 0.25 * snowy(x, z), 0, 1);
 

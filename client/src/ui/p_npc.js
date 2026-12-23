@@ -4,7 +4,7 @@ import { state, countItem } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
-import { NPC_BY_ID, TOWN_BY_ID } from '@shared/world.js';
+import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH } from '@shared/world.js';
 import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_ENHANCE } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
@@ -34,6 +34,7 @@ const GREET = {
   shaman: '산군께서 그대를 지켜보고 계십니다.',
   tailor: '옷이 날개라지요. 마음껏 걸쳐 보셔요.',
   carpenter: '집이란 사람이 살아야 숨을 쉬는 법이지.',
+  ferry: '바람이 좋습니다. 건너가시렵니까?',
   groom: '쉬잇, 말들이 놀라요. 살살 들어오세요!',
 };
 const MAX_ACTIVE = 8;
@@ -64,6 +65,7 @@ export function npcPanel(ctx, npcId) {
   const tabList = () => {
     const t = [];
     if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
+    if (has('ferry')) t.push(['ferry', '배 타기']);
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
@@ -145,6 +147,14 @@ export function npcPanel(ctx, npcId) {
       rewardRow(q),
       action ? h('div', { class: 'q-acts' }, action) : null);
     return h('div', { class: 'two' }, left, detail);
+  }
+
+  // ---------------------------------------------------------- 배 타기
+  function renderFerry() {
+    const to = TOWN_BY_ID[FERRY[npc.id].town], low = state.me.lv < NORTH.lv;
+    return h('div', { class: 'npc-ferry' }, h('i', { html: mark('boat') }), h('b', null, to.name), h('p', null, to.desc),
+      low ? h('small', { class: 'id-warn' }, `바다가 거칠어 레벨 ${NORTH.lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, '뱃삯은 받지 않습니다. 동료도 함께 탑니다.'),
+      h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, '배에 오르기'));
   }
 
   // ---------------------------------------------------------- 구매
@@ -372,6 +382,7 @@ export function npcPanel(ctx, npcId) {
       else if (tab === 'salvage') content = salvage.render();
       else if (tab === 'trial') content = renderTrial(ctx);
       else if (tab === 'awaken') content = wake.render();
+      else if (tab === 'ferry') content = renderFerry();
       else content = h('p', { class: 'pn-empty' }, GREET[npc.look] || '…');
       return h('div', { class: 'npc' },
         h('div', { class: 'npc-say' }, GREET[npc.look] || '무슨 일인가?', h('span', { class: 'npc-gold' }, coin(state.me?.gold || 0))),

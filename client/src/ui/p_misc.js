@@ -1,7 +1,7 @@
 // 지도·설정 패널
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
-import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, WORLD, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
+import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, ICE, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
 import { DUNGEONS } from '@shared/dungeons.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -15,7 +15,7 @@ import { questGoal } from '../nav.js';
 import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
 import { VERSION, canInstall, install, isStandalone, isIos } from '../version.js';
-import { getMapCanvas, worldToMap } from './mapimage.js';
+import { getMapCanvas, worldToMap, mapToWorld } from './mapimage.js';
 
 // ------------------------------------------------------------ 지도
 export function mapPanel(ctx) {
@@ -25,9 +25,10 @@ export function mapPanel(ctx) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   canvas.className = 'map-canvas';
-  let painted = false;
+  let painted = null, land = landAt(ctx.game?.getPlayerPos?.()?.z ?? state.me?.z ?? 0);
+  const here = (o) => landAt(o.z) === land;
 
-  const place = (el, x, z) => { const [px, py] = worldToMap(x, z, 100); el.style.left = px + '%'; el.style.top = py + '%'; return el; };
+  const place = (el, x, z) => { const [px, py] = worldToMap(x, z, 100, land); el.style.left = px + '%'; el.style.top = py + '%'; return el; };
   const levelClass = (lv) => {
     const my = state.me?.lv || 1;
     if (lv[0] > my + 2) return 'hard';
@@ -38,13 +39,14 @@ export function mapPanel(ctx) {
     const p = ctx.game?.getPlayerPos?.() || state.me;
     if (!p || !arrow) return;
     place(arrow, p.x, p.z);
+    arrow.style.display = landAt(p.z) === land ? '' : 'none';
     arrow.style.transform = `translate(-50%, -50%) rotate(${Math.PI - (p.r || 0)}rad)`;
-    if (hereEl) hereEl.textContent = areaAt(p.x, p.z).name;
+    if (hereEl) hereEl.textContent = areaAt(p.x, p.z, ctx.game?.spring).name;
     // 가는 길, 파티원
     const nav = ctx.game?.nav;
-    const pts = nav?.goal && nav.path ? [[p.x, p.z], ...nav.path.slice(nav.i)] : [];
-    route.setAttribute('points', pts.map(([x, z]) => worldToMap(x, z, 100).map((v) => v.toFixed(2)).join(',')).join(' '));
-    mates.replaceChildren(...(state.party?.m || []).filter((m) => m.on && m.id !== state.me?.id).map((m) => place(h('span', { class: 'map-mate' }, m.n), m.x, m.z)));
+    const pts = nav?.goal && nav.path && landAt(p.z) === land ? [[p.x, p.z], ...nav.path.slice(nav.i)] : [];
+    route.setAttribute('points', pts.map(([x, z]) => worldToMap(x, z, 100, land).map((v) => v.toFixed(2)).join(',')).join(' '));
+    mates.replaceChildren(...(state.party?.m || []).filter((m) => m.on && m.id !== state.me?.id && here(m)).map((m) => place(h('span', { class: 'map-mate' }, m.n), m.x, m.z)));
     // 우두머리가 다시 나타나는 때
     for (const [id, el] of bossRows) {
       const b = state.bosses[id], left = b && !b.up ? Math.max(0, Math.ceil((b.at - serverNow()) / 1000)) : 0;
@@ -55,7 +57,7 @@ export function mapPanel(ctx) {
   // 지도의 빈 곳을 누르면 그리로 걸어간다
   function tapMap(e) {
     const r = canvas.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * WORLD.size - WORLD.half, z = ((e.clientY - r.top) / r.height) * WORLD.size - WORLD.half;
+    const [x, z] = mapToWorld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, land);
     ctx.game?.nav?.toPoint(x, z, areaAt(x, z).name);
   }
   const goBtn = (x, z, label) => h('span', { class: 'btn small gold map-go', role: 'button', onclick: (e) => { e.stopPropagation(); ctx.game?.nav?.toPoint(x, z, label); } }, '이동');
@@ -64,29 +66,31 @@ export function mapPanel(ctx) {
     title: '지도', tickMs: 200,
     tick: updateArrow,
     render() {
-      if (!painted) { canvas.getContext('2d').drawImage(getMapCanvas(), 0, 0, 512, 512); painted = true; }
+      if (painted !== land) { canvas.getContext('2d').drawImage(getMapCanvas(land), 0, 0, 512, 512); painted = land; }
       const pick = (id) => () => { focus = focus === id ? null : id; ctx.refresh(); };
       const marks = [];
-      for (const n of NPCS) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
-      for (const z of ZONES) {
+      for (const n of NPCS.filter(here)) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
+      for (const z of ZONES.filter(here)) {
         marks.push(place(h('button', { class: `map-zone ${levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
           z.name, h('small', null, `Lv.${z.lv[0]}~${z.lv[1]}`)), z.x, z.z));
       }
-      marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
-      marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
-      for (const d of Object.values(DUNGEONS)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), d.x * 0.84, d.z));
-      for (const t of TOWNS) {
+      if (land === LANDS[0]) {
+        marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
+        marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
+      } else marks.push(place(h('span', { class: 'map-water ice' }, ICE[0].name), ICE[0].x, ICE[0].z));
+      for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z));
+      for (const t of TOWNS.filter(here)) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
-      for (const o of HERDS) marks.push(place(h('button', { class: 'map-herd', title: o.area, onclick: () => ctx.game?.nav?.toHerd(o), html: uiIcon('horse') }), o.x, o.z));
+      for (const o of HERDS.filter(here)) marks.push(place(h('button', { class: 'map-herd', title: o.area, onclick: () => ctx.game?.nav?.toHerd(o), html: uiIcon('horse') }), o.x, o.z));
       // 하고 있는 임무의 다음 갈 곳
       for (const id of Object.keys(state.quests.active || {})) {
         const g = questGoal(id);
-        if (g && g.x !== undefined) marks.push(place(h('button', { class: 'map-quest', title: QUEST_BY_ID[id].name, onclick: () => ctx.game?.nav?.toQuest(id) }, '!'), g.x, g.z));
+        if (g && g.x !== undefined && here(g)) marks.push(place(h('button', { class: 'map-quest', title: QUEST_BY_ID[id].name, onclick: () => ctx.game?.nav?.toQuest(id) }, '!'), g.x, g.z));
       }
       // 돌발 사건
       const now = serverNow(), evs = [...state.events.values()].filter((e) => e.until > now);
-      for (const e of evs) marks.push(place(h('button', { class: 'map-quest map-event', title: FIELD_EVENTS[e.k].name, onclick: () => ctx.game?.nav?.toEvent(e.id), html: mark('e_' + e.k) }), e.x, e.z));
+      for (const e of evs.filter(here)) marks.push(place(h('button', { class: 'map-quest map-event', title: FIELD_EVENTS[e.k].name, onclick: () => ctx.game?.nav?.toEvent(e.id), html: mark('e_' + e.k) }), e.x, e.z));
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'map-route');
       route = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
@@ -98,22 +102,23 @@ export function mapPanel(ctx) {
       const map = h('div', { class: 'map-box' }, h('div', { class: 'map-inner' }, canvas, svg, marks, mates, arrow));
 
       bossRows.length = 0;
-      const bosses = SPAWNS.filter((s) => MONSTERS[s.m].boss).map((s) => {
+      const bosses = SPAWNS.filter((s) => MONSTERS[s.m].boss && here(s)).map((s) => {
         const el = h('span'); bossRows.push([s.m, el]);
         return h('div', { class: 'map-row' }, h('b', null, MONSTERS[s.m].name, h('small', null, ` Lv.${MONSTERS[s.m].lv}`)), el, goBtn(s.x, s.z + 16, MONSTERS[s.m].name));
       });
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
+        h('div', { class: 'seg map-lands' }, LANDS.map((l) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l === LANDS[1] && state.me.lv < NORTH.lv ? h('small', null, ` Lv.${NORTH.lv}`) : null))),
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
         evs.length ? [h('h4', null, '돌발 사건'), evs.map((e) => h('div', { class: 'map-row' }, h('b', null, FIELD_EVENTS[e.k].name, h('small', null, ` Lv.${e.lv}`)), h('span', { class: 'chip' }, `${Math.max(1, Math.ceil((e.until - now) / 60000))}분 남음`),
           h('span', { class: 'btn small gold map-go', role: 'button', onclick: () => ctx.game?.nav?.toEvent(e.id) }, '이동')))] : null,
-        h('h4', null, '산군의 시련'),
-        h('div', { class: 'map-row' }, h('b', null, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`), h('span', { class: 'chip' }, state.trial.best ? `최고 ${state.trial.best}층` : 'Lv.5부터'), goBtn(NPC_BY_ID.shaman_beomgol.x, NPC_BY_ID.shaman_beomgol.z, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`)),
+        land === LANDS[0] ? h('h4', null, '산군의 시련') : h('h4', null, '뱃길'),
+        land !== LANDS[0] ? h('div', { class: 'map-row' }, h('b', null, `뱃사공 ${NPC_BY_ID.ferry_hin.name}`), h('span', { class: 'chip' }, '해오름 나루로'), goBtn(NPC_BY_ID.ferry_hin.x, NPC_BY_ID.ferry_hin.z - 2, NPC_BY_ID.ferry_hin.name)) : h('div', { class: 'map-row' }, h('b', null, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`), h('span', { class: 'chip' }, state.trial.best ? `최고 ${state.trial.best}층` : 'Lv.5부터'), goBtn(NPC_BY_ID.shaman_beomgol.x, NPC_BY_ID.shaman_beomgol.z, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`)),
         h('h4', null, '마을'),
-        TOWNS.map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
+        TOWNS.filter(here).map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
           h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,
           focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
         h('h4', null, '사냥터'),
-        ZONES.map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
+        ZONES.filter(here).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
           h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, `Lv.${z.lv[0]}~${z.lv[1]}`), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
         h('h4', null, '우두머리'), bosses,
         h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));

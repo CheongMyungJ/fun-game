@@ -8,6 +8,8 @@ const BIOME = {
   plains: ['#ffd9ea', '#ffffff'], pine: ['#eaf6d8', '#cfe8a8'], bamboo: ['#b9e58a', '#e4f7c0'], pass: ['#f2e2a6', '#fff4d0'],
   maple: ['#ff8a45', '#ffc24d'], marsh: ['#d7ecd8', '#b6d6c4'], ruins: ['#e6dcff', '#ffffff'], hill: ['#b6a2e8', '#8f86b8'],
   nether: ['#ff8a4a', '#a89a9c'], altar: ['#ffe9a0', '#ffffff'],
+  north: ['#ffffff', '#dcecff'], snowfield: ['#ffffff', '#dcecff'], birch: ['#ffe08a', '#ffffff'], spring: ['#ffb070', '#ffffff'], cliff: ['#e4f2ff', '#bfe0ff'], peak: ['#ffffff', '#cfe4ff'], fortress: ['#ffffff', '#cfe0f4'],
+  bloom: ['#ffc4dc', '#fff0f6'],        // 봄이 돌아온 흰뫼
   temple: ['#ffd9ea', '#fff4d8'], palace: ['#c8f6ff', '#8ae0ff'], forge: ['#ff9a3a', '#ffd06a'],
 };
 
@@ -106,7 +108,7 @@ export class Ambient {
     this.acc += dt;
     if (this.acc > 0.6) {
       this.acc = 0;
-      const b = BIOME[biomeAt(camera.position.x, camera.position.z).biome] || BIOME.plains;
+      const at = biomeAt(camera.position.x, camera.position.z).biome, b = this.bloom && at !== 'fortress' ? BIOME.bloom : BIOME[at] || BIOME.plains;
       this.tA.set(b[0]); this.tB.set(b[1]);
     }
     const k = Math.min(1, dt * 0.8);

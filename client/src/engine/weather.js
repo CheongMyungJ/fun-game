@@ -126,17 +126,17 @@ export class Weather {
     this.snow = add(new THREE.Points(g, this.snowMat));
   }
 
-  // k·v: 지금 내리는 것과 세기, age: 내린 지 몇 초(이미 쌓였을 눈과 고인 물), snap: 순간이동·접속처럼 곧바로 바꾼다
-  set(w, age, snap) {
-    this.to = w;
-    this.goal.cover = w.k === 'snow' ? Math.min(1, 0.25 + age / 80) * (0.7 + 0.3 * w.v) : 0;
+  // k·v: 지금 내리는 것과 세기, age: 내린 지 몇 초(이미 쌓였을 눈과 고인 물), snap: 순간이동·접속처럼 곧바로 바꾼다, land: 늘 쌓여 있는 눈과 흩날리는 눈가루(북쪽 땅)
+  set(w, age, snap, land = null) {
+    this.to = w; this.dust = w.k === 'clear' ? land?.dust || 0 : 0;
+    this.goal.cover = Math.max(land?.cover || 0, w.k === 'snow' ? Math.min(1, 0.25 + age / 80) * (0.7 + 0.3 * w.v) : 0);
     this.goal.wet = w.k === 'rain' ? Math.min(1, 0.3 + age / 40) : w.k === 'fog' ? 0.25 * w.v : 0;
-    if (snap) { const W = this.world.wx; for (const k of ['rain', 'snow', 'fog']) W[k] = w.k === k ? w.v : 0; W.wet = this.goal.wet; W.cover = this.goal.cover; }
+    if (snap) { const W = this.world.wx; for (const k of ['rain', 'snow', 'fog']) W[k] = w.k === k ? w.v : k === 'snow' ? this.dust : 0; W.wet = this.goal.wet; W.cover = this.goal.cover; }
   }
 
   update(dt, camera, me, night, viewH, list) {
     const W = this.world.wx, w = this.to, near = (v, to, r) => (v < to ? Math.min(to, v + dt * r) : Math.max(to, v - dt * r));
-    for (const k of ['rain', 'snow', 'fog']) W[k] = near(W[k], w.k === k ? w.v : 0, 1 / 9);
+    for (const k of ['rain', 'snow', 'fog']) W[k] = near(W[k], w.k === k ? w.v : k === 'snow' ? this.dust || 0 : 0, 1 / 9);
     W.wet = near(W.wet, this.goal.wet, this.goal.wet > W.wet ? 1 / 16 : 1 / 45);
     W.cover = near(W.cover, this.goal.cover, this.goal.cover > W.cover ? 1 / 30 : 1 / 24);
     this.time += dt;

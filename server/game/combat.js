@@ -3,7 +3,7 @@ import { buildAction } from '../../shared/growth.js';
 import { SWAP } from '../../shared/awaken.js';
 import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
-import { walkable, TOWNS } from '../../shared/world.js';
+import { walkable, TOWNS, isNorth } from '../../shared/world.js';
 import { inShape } from '../../shared/geom.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
@@ -372,6 +372,7 @@ function collideMonsterProj(world, pr) {
   }
   if (tryParry(world, victim)) return true;
   damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult, victim.stats.def, pr.lv, Math.random()));
+  if (pr.h.cold) chill(world, victim, pr.h.cold);
   return true;
 }
 
@@ -416,13 +417,23 @@ export function damagePlayer(world, srcId, p, dmg) {
   if (p.hp <= 0) killPlayer(world, p, srcId); else onHurt(world, p);
 }
 
+// 몸이 언다: 그동안 발이 느려진다. 뜨끈한 국을 먹었으면 절반만
+export function chill(world, p, sec) {
+  if (p.dead || world.now < p.graceUntil) return;
+  if (p.buffs.some((b) => b.warm)) sec *= 0.5;
+  const until = world.now + sec * 1000;
+  if (until <= (p.coldUntil || 0) + 200) return;
+  p.coldUntil = until;
+  world.sendNear(p, { t: 'cold', id: p.id, dur: r2(sec) });
+}
+
 export function killPlayer(world, p, byId) {
   if (p.dead) return;
   p.dead = true;
   p.hp = 0;
   p.deadAt = world.now;
   p.mv = 0;
-  p.stunUntil = 0; p.stealthUntil = 0;
+  p.stunUntil = 0; p.stealthUntil = 0; p.coldUntil = 0;
   p.spiritUntil = 0;
   clearArts(world, p);
   stopLife(world, p, '');
@@ -438,6 +449,7 @@ export function killPlayer(world, p, byId) {
 function respawnPoint(p) {
   let best = TOWNS[0], bestD = Infinity;
   for (const t of TOWNS) {
+    if (isNorth(t.z) !== isNorth(p.z)) continue;      // 바다 건너 마을에서 깨어나지는 않는다
     const d = Math.hypot(p.x - t.x, p.z - t.z);
     if (d < bestD) { bestD = d; best = t; }
   }

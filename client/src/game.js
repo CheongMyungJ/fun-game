@@ -14,7 +14,7 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
-import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, cancelMonsterAttack } from './combatfx.js';
+import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, playCold, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
 import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
@@ -28,7 +28,8 @@ import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
 import { CLASSES, kitOf } from '@shared/classes.js';
 import { resolveAction } from '@shared/growth.js';
-import { areaAt, TOWNS } from '@shared/world.js';
+import { areaAt, TOWNS, TOWN_BY_ID, isNorth, SPRINGS } from '@shared/world.js';
+import { NorthScene } from './engine/north.js';
 import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
 import { WEATHER, weatherAt } from '@shared/weather.js';
@@ -115,6 +116,7 @@ export class Game {
     const water = createWater(this.terrain.heightTex);
     scene.add(water);
     this.world.waterMat = water.material;
+    this.north = new NorthScene(this.world, water.material, this.fx);
     onProgress(0.85);
     await new Promise((r) => setTimeout(r, 0));
     this.applyQuality(state.settings.quality, true);
@@ -389,6 +391,9 @@ export class Game {
     net.on('form', (m) => { const ent = E.get(m.id); if (ent) { ent.model.setForm?.(m.f, false); playForm(this, ent, m.f); } });
     net.on('eat', (m) => { const ent = E.get(m.id); if (ent) { ent.model.play?.('windup', m.dur * 0.3, { attack: 0 }); E.later(m.dur * 0.3, () => { ent.model.play?.('strike', m.dur * 0.5, { attack: 0 }); this.sfx.play('crash'); this.fx.sparks(ent.x + Math.sin(ent.r) * 1.6, ent.y + 1.2, ent.z + Math.cos(ent.r) * 1.6, { color: '#ffb84a', n: 18, speed: 6 }); }); } });
     net.on('carry', (m) => this.dun.carry(m));
+    net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m.dur); });
+    net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
+    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to].name); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {
@@ -602,9 +607,11 @@ export class Game {
     // 날씨와 낮밤
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
     state.day = (state.day + dt / DAY_LENGTH) % 1;
+    this.world.aurora += Math.sign((this.auroraTo || 0) - this.world.aurora) * Math.min(Math.abs((this.auroraTo || 0) - this.world.aurora), dt * 0.3);
     this.world.setDay(state.day);
     this.world.update(dt, { x: me.x, y, z: me.z });
     this.grass.update(me.x, y, me.z);
+    this.north.update(dt, me, this.world.viewDist);
     this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height, Math.min(1, (this.world.wx.rain + this.world.wx.snow + this.world.wx.fog * 0.6) * 1.4));
     this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
     this.townlife.update(dt, this.world.camera);
@@ -617,26 +624,39 @@ export class Game {
     this.areaAcc += dt;
     if (this.areaAcc > 0.5) {
       this.areaAcc = 0;
-      const a = areaAt(me.x, me.z);
+      const a = areaAt(me.x, me.z, this.spring);
       if (!state.area || state.area.id !== a.id) { state.area = a; events.emit('zone', a); }
-      // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤
+      // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤 / 봄을 잃은 흰뫼
       { const far = a.kind === 'trial' || a.kind === 'dun'; this.world.setMood(a.biome, far || this._altar); this._altar = far; }
       this._sky(a, me);
       const h = this._heat(a, me);
       this.music.setHeat(h.k);
-      this.music.setMood(h.boss ? 'battle' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this.music.setMood(h.boss ? 'battle' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);
     this._autoQuality(dt);
   }
 
+  // 흰뫼에서 아직 봄을 되찾지 못했나(벼랑과 하늘못은 험한 곳의 음악 그대로)
+  _frozen(a, me) { return isNorth(me.z) && a.kind !== 'trial' && a.kind !== 'dun' && !(a.lv && a.lv[0] >= 34) && !this.spring; }
+  // 흰뫼에 봄을 되찾아 주었나
+  get spring() { return (state.quests.done || []).includes('m29'); }
   // 내가 선 곳의 날씨
   _sky(a, me) {
     const w = weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
     const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
     this._wxAt = { x: me.x, z: me.z };
-    this.weather.set(w, state.sky ? Math.max(0, at + state.timeOffset - state.sky.at) / 1000 : 0, snap);
+    // 흰뫼에는 늘 눈이 쌓여 있다. 더운샘 골은 덜하고, 봄을 되찾은 이에게는 들판의 눈이 녹아 꽃이 핀다
+    const north = isNorth(me.z), thaw = north && here && this.spring;
+    let land = null;
+    if (north) {
+      const warm = SPRINGS.reduce((b, p) => Math.min(b, Math.hypot(me.x - p[0], me.z - p[1]) - p[2]), 99), up = Math.min(1, Math.max(0, (groundAt(me.x, me.z) - 18) / 22));
+      land = { cover: (thaw ? 0.2 + 0.62 * up : 0.92) * (0.42 + 0.58 * Math.min(1, Math.max(0, (warm - 4) / 46))), dust: a.kind === 'dun' ? 0.55 : thaw ? 0 : 0.16 + 0.2 * up };
+    }
+    this.ambient.bloom = thaw; this.auroraTo = north ? 1 : 0;
+    if (snap) this.world.aurora = this.auroraTo;
+    this.weather.set(w, state.sky ? Math.max(0, at + state.timeOffset - state.sky.at) / 1000 : 0, snap, land);
     const out = this.home.indoor ? 0.4 : 1;            // 방 안에서는 빗소리가 멀다
     this.sfx.air(this.world.wx.rain * out, (this.world.wx.snow * 0.9 + this.world.wx.fog * 0.35 + this.world.wx.rain * 0.4) * out);
     if (state.weather.k !== w.k) {

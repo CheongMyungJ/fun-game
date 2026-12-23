@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { hangul } from './hangul.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade as shadeRaw, mix, TAU } from './util.js';
-import { dunBiped, IRON, ironDress, ironForm } from './dunmon.js';
+import { dunBiped, IRON, ironDress, ironForm, mireukForm } from './dunmon.js';
+import { northBiped, NORTH_QUAD, NORTH_PAL, wolfFrost, jangsanFur, deerHead, deerDress, toadHead, toadWarts } from './northmon.js';
 import { makeLeg, bipedLegs, restFeet, bipedGait, bipedGround, footAngle, quadRest, quadGait, quadGround } from './gait.js';
 
 const PI = Math.PI;
@@ -411,11 +412,12 @@ function buildGoblin(look, v, kind) {
   const yH = d.hipY, yW = yH + d.spineY, yC = yW + d.chestY, ySh = yC + d.shoulderY, yN = yC + d.neckY;
   const L = { yH, yW, yC, ySh, yN };
   const hc = [0, R * v.head.hy, 0.02];                     // 머리 중심(head 본 기준)
-  const skin = boss ? '#a8323a' : imp ? '#a4d84e' : '#d9574a';
-  const skinD = shade(skin, -0.08), skinL = boss ? '#c95a52' : imp ? '#e2f4a0' : '#f08a6c';
-  const hairC = look.mane ? '#1d1a26' : v.hair || (imp ? '#3a2c22' : null);
-  const cloth = imp ? '#9a6a34' : boss ? '#34344a' : '#3f6690';
-  const hornC = '#f3e6c4', hornTip = boss ? '#8a2a2a' : '#c2a064';
+  const snow = look.snow === 'imp';
+  const skin = snow ? look.skin : boss ? '#a8323a' : imp ? '#a4d84e' : '#d9574a';
+  const skinD = shade(skin, -0.08), skinL = snow ? '#e8f4ff' : boss ? '#c95a52' : imp ? '#e2f4a0' : '#f08a6c';
+  const hairC = snow ? '#f8fcff' : look.mane ? '#1d1a26' : v.hair || (imp ? '#3a2c22' : null);
+  const cloth = snow ? '#e6eef8' : imp ? '#9a6a34' : boss ? '#34344a' : '#3f6690';
+  const hornC = snow ? '#bfe8fb' : '#f3e6c4', hornTip = snow ? '#6ab4dc' : boss ? '#8a2a2a' : '#c2a064';
   const eyeY = hc[1] + R * 0.1, eyeZ = hc[2] + R * 0.8;
   // ---- 뼈대(귀·앞자락·갈기는 관성으로 흔들린다)
   const earAt = (sx) => [sx * R * v.head.w * 0.96, hc[1] + R * 0.12, hc[2] - R * 0.05];
@@ -486,7 +488,7 @@ function buildGoblin(look, v, kind) {
       tuft(B, p0, [ca * rx1 * 1.04, p0[1] - h, sa * rz1 * 1.04], rx1 * 0.3, 0.012, i % 2 ? cloth : c2, { w, ref: [ca, 0, sa], cap: false, mid: 0.9, seg: 4 });
     }
     // 범 가죽 자락
-    const fur = imp ? '#c59a4a' : '#f2b233', ink = '#2a1c1c', fl = d.thigh * (imp ? 0.62 : 0.8);
+    const fur = snow ? '#c3d4e8' : imp ? '#c59a4a' : '#f2b233', ink = '#2a1c1c', fl = d.thigh * (imp ? 0.62 : 0.8);
     for (const [bn, sz] of [['flap', 1], ['flapB', -1]]) {
       const fw = (bn === 'flap' ? bx : hx) * 0.52;
       const fs = B.sweep([0, 0.3, 0.62, 0.86, 1].map((t) => ({ p: [0, -fl * t, sz * (0.004 + 0.02 * Math.sin(t * PI))], rx: fw * (t < 0.7 ? lerp(0.86, 1, t / 0.7) : lerp(1, 0.2, (t - 0.7) / 0.3)), rz: 0.014, col: fur })), { seg: 6, bone: bn, ref: [0, 0, sz], capEnd: 'round', capLen: 0.01, capSeg: 1 });
@@ -602,6 +604,12 @@ function buildGoblin(look, v, kind) {
     }
   }
 
+  if (snow) {
+    // 털목도리와 토시, 두 손에 쥔 눈덩이
+    const co = rig.world[rig.index.chest], y = ySh + 0.035 - co.y;
+    B.sweep([[y - 0.05, 0.13, 0.12], [y - 0.02, 0.175, 0.16], [y + 0.03, 0.16, 0.15], [y + 0.06, 0.1, 0.1]].map(([yy, a, b]) => ({ p: [0, yy, 0.01], rx: a, rz: b, col: '#ffffff' })), { seg: 16, bone: 'chest', shape: (a) => 1 + 0.05 * Math.sin(a * 9) });
+    for (const [Ln] of SIDES) { B.orb(v.arm[4] * 1.5, '#ffffff', { bone: 'fore' + Ln, pos: [0, -d.foreArm + 0.045, 0], scale: [1, 0.72, 1] }, 9, 6); B.orb(0.1, '#ffffff', { bone: 'hand' + Ln, pos: [0, -v.fist * 1.6, v.fist * 0.6] }, 10, 8); }
+  }
   if (look.weapon) addClub(B, v.club, imp ? '#9a6a3c' : '#8a5a34', 'handR', -v.fist * 0.95);
 
   const geometry = B.build();
@@ -963,7 +971,10 @@ class BipedMonster extends RigModel {
 function bipedProto(def, look) {
   let body, cfg, defs, init = null;
   const scale = look.scale || 1;
-  if (look.sea || look.buddha) {
+  if (look.snow && look.snow !== 'imp') {
+    const q = northBiped(look, bipedDefs);
+    body = q.body; cfg = { scale, ...q.cfg }; init = q.form ? mireukForm : q.init; defs = q.defs;
+  } else if (look.sea || look.buddha) {
     const q = dunBiped(look);
     body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = bipedDefs({ spinCircle: look.sea === 'crab' });
   } else if (look.totem) {
@@ -1040,6 +1051,7 @@ function quadPalette(kind, look, boss) {
   const eyes = look.eyes;
   if (look.iron) return { eyes, ...IRON.pal };
   if (look.pal) return { eyes, ...look.pal };
+  { const p = NORTH_PAL[look.snow || (look.toad ? 'toad' : look.deer ? 'deer' : '')]; if (p) return p(look); }
   if (kind === 'boar') return { body: '#84552f', back: '#5e3a22', belly: '#6b4428', leg: '#4a2f20', paw: '#2a1c16', muzzle: '#a3704a', snout: '#e0a090', crest: '#3a2318', earIn: '#b07a62', nose: '#5a2e2a', eyes, lid: '#5e3a22' };
   if (kind === 'wolf' && look.glow) return { body: '#7a2418', back: '#3c1412', belly: '#ff9a48', leg: '#5a1a14', sock: '#34110f', paw: '#2a0e0e', toe: '#ff8a3a', earIn: '#ff8a3a', nose: '#140a0a', eyes, lid: '#2c0f0e', tip: '#ffb04a', tailBase: '#3c1412', glow: look.glow };      // 불개
   if (kind === 'wolf') return { body: '#8b96b0', back: '#59637f', belly: '#f0f3f8', leg: '#8b96b0', sock: '#aab3c8', paw: '#c9d0de', toe: '#e9edf4', earIn: '#e3aab4', nose: '#1f1c26', eyes, lid: '#454d66', tip: '#f0f3f8', tailBase: '#59637f' };
@@ -1261,8 +1273,8 @@ function profAt(pr, t) {
 }
 
 function buildQuad(def, look) {
-  const kind = look.tusks ? 'boar' : (look.stripes || look.tiger) ? 'tiger' : look.tails ? 'fox' : 'wolf';
-  const s = QUAD[kind];
+  const kind = look.toad ? 'toad' : look.deer ? 'deer' : look.tusks ? 'boar' : (look.stripes || look.tiger) ? 'tiger' : look.tails ? 'fox' : 'wolf';
+  const s = QUAD[kind] || NORTH_QUAD[kind];
   const boss = !!def.boss;
   const P = quadPalette(kind, look, boss);
   const H = s.legU + s.legD + 0.04;
@@ -1322,7 +1334,7 @@ function buildQuad(def, look) {
     return { y: lerp(R[i][1], R[i + 1][1], t), ry: lerp(R[i][3], R[i + 1][3], t) };
   };
   const surf = B.sweep(s.body.map(([z, y, rx, ry]) => ({ p: [0, H + y, z], rx, rz: ry, col: P.body, w: wBody(z) })), { seg: 16, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
-  const bellyAt = kind === 'boar' ? -0.62 : -0.4, backAt = kind === 'fox' && boss ? 2 : 0.7;
+  const bellyAt = kind === 'toad' ? -0.3 : kind === 'boar' ? -0.62 : -0.4, backAt = kind === 'fox' && boss ? 2 : 0.7;
   facePaint(B, null, (x, y, z) => { const pr = prof(z); const v = (y - H - pr.y) / pr.ry; return v < bellyAt ? P.belly : v > backAt ? P.back : null; });
 
   // ---- 목
@@ -1339,7 +1351,9 @@ function buildQuad(def, look) {
   }
 
   // ---- 머리
-  if (kind === 'boar') boarHead(B, G, rig, P, s);
+  if (kind === 'deer') deerHead(B, G, rig, P, s, look.glow);
+  else if (kind === 'toad') toadHead(B, G, rig, P, s, look.glow);
+  else if (kind === 'boar') boarHead(B, G, rig, P, s);
   else if (kind === 'tiger') catHead(B, G, rig, P, s, { king: !!look.tiger, fang: look.tiger ? 0.17 : 0.11 });
   else if (kind === 'fox') canineHead(B, G, rig, P, s, { fox: true, boss, earH: boss ? 0.27 : 0.25, earR: 1.12, cheek: boss ? 1.35 : 1.1, eyeK: 1.08 });
   else canineHead(B, G, rig, P, s, { earH: 0.17, cheek: 1.2, cheekTop: P.body });
@@ -1347,6 +1361,8 @@ function buildQuad(def, look) {
   // ---- 털 장식
   const ch = (p) => [p[0], p[1] - H, p[2]];       // 바인드 → body/chest 본 좌표
   if (look.iron) ironDress(B, G, rig, prof, H, look.glow);
+  else if (kind === 'toad') toadWarts(B, G, prof, look.glow);
+  else if (kind === 'deer') deerDress(B, nk, prof);
   else if (kind === 'boar') {
     // 등줄기의 억센 갈기
     for (const [z, h, bone] of [[0.52, 0.13, 'chest'], [0.38, 0.16, 'chest'], [0.22, 0.17, 'chest'], [0.06, 0.15, 'chest'], [-0.1, 0.12, 'body'], [-0.26, 0.1, 'body'], [-0.42, 0.07, 'body']]) {
@@ -1367,6 +1383,8 @@ function buildQuad(def, look) {
       }
     }
   }
+  if (look.snow === 'wolf') wolfFrost(B, G, prof, look.glow);
+  if (look.snow === 'jangsan') jangsanFur(B, rig, prof, H, s);
   if (kind === 'tiger') {
     // 몸 줄무늬: 등줄기에서 양옆으로 내려오며 가늘어진다
     const fs = [0.95, 1.45, 1.95, 2.45, 2.95, 3.5, 4.05, 4.6, 5.15, 5.7];
@@ -1392,7 +1410,7 @@ function buildQuad(def, look) {
 
   // ---- 다리
   for (const [n] of LEGS) {
-    const ls = quadLeg(B, rig, n, s, P, { toes: kind !== 'boar', toeCol: P.toe });
+    const ls = quadLeg(B, rig, n, s, P, { toes: kind !== 'boar' && kind !== 'deer', toeCol: P.toe });
     if (kind === 'tiger') {
       const ac = n[1] === 'L' ? PI : 0;                   // 다리 바깥쪽 각도
       for (const f of [2.3, 3.4, 4.5, 5.4]) SB.band(ls, [[ac - 80 * D, f, 0], [ac, f + 0.08, 0.034], [ac + 80 * D, f, 0]], 0.03, P.stripe, { lift: lift * 0.8, sub: 3 });
@@ -1469,7 +1487,7 @@ function buildQuad(def, look) {
   }, chains));
 
   return {
-    kind, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
+    kind, toon: kind === 'toad' ? SCALE : null, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
     bound: new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), rad),
     q: { kick: 1, ...s, H, chains, tailBones: chains.map((c) => I['tail' + c + '1']) },
     legMask: makeMask(rig, LEGS.flatMap(([n]) => ['leg' + n, 'shin' + n, 'paw' + n])),

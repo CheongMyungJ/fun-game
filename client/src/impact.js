@@ -29,7 +29,7 @@ export function buzz(ms, force = false) {
 export function matOf(ent) {
   const l = ent.def?.look;
   if (!l) return 'flesh';
-  return l.totem ? 'wood' : l.stone ? 'stone' : l.arch === 'serpent' ? 'scale' : l.arch === 'quad' ? 'fur' : 'flesh';
+  return l.snow === 'man' || l.snow === 'giant' ? 'snow' : l.toad ? 'flesh' : l.totem ? 'wood' : l.stone ? 'stone' : l.arch === 'serpent' ? 'scale' : l.arch === 'quad' ? 'fur' : 'flesh';
 }
 const tintOf = (ent) => { const l = ent.def?.look; return l ? [l.body || l.skin || '#c0a080', l.glow || l.belly || l.cloth || '#ffffff'] : ['#e8d8c0', '#ffffff']; };
 
@@ -129,6 +129,7 @@ export function feel(game, o) {
   const base = HIT_SOUND[o.weapon] || 'cut';
   const rate = (o.weapon === 'glaive' ? 0.94 : o.weapon === 'fan' ? 1.18 : 1.08) - 0.2 * p + (o.step || 0) * 0.05;
   sfx.hit(base, { gain: 0.72 + 0.3 * p, rate });
+  if (o.mat === 'snow') sfx.hit('stone', { gain: 0.22 + 0.15 * p, rate: 1.5 });
   if (o.mat === 'wood' || o.mat === 'stone' || o.mat === 'scale') sfx.hit(o.mat, { gain: 0.4 + 0.25 * p });
   if (p > 0.45) { sfx.hit('heavy', { gain: 0.35 + 0.75 * p, rate: 1.14 - 0.24 * p }); sfx.duck(1 - 0.55 * p, 0.06 + 0.1 * p); }
   // 카메라: 때린 쪽으로 툭 + 칼이 지나간 쪽으로 기운다

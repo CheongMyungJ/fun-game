@@ -14,7 +14,9 @@ export const INTERACT_RANGE = 3.6;
 export const NPC_RANGE = 9;       // 상점/제작 등 NPC 거래 허용 거리(서버 검증)
 
 export const INV_SIZE = 40;
-export const MAX_LEVEL = 30;
+export const COLD_SPEED = 0.6;       // 몸이 얼었을 때의 걸음
+export const MAX_LEVEL = 40;
+export const TIER_MAX = 8;          // 장비 단계
 export const CHAR_SLOTS = 4;
 
 export const STAMINA_MAX = 100;

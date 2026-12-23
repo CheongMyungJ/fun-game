@@ -899,6 +899,7 @@ export class FX {
       else if (mat === 'stone' || mat === 'wood') P.spawn(SH.shard, x, y, z, vx, vy * 1.3, vz, rnd(0.4, 0.75), rnd(0.12, 0.3) * size, rnd(0.08, 0.2) * size, c, lite(tint), 17, 0.5, 0, 1, rnd(0, 6.28), rnd(-14, 14));
       else P.spawn(SH.shard, x, y, z, vx, vy, vz, rnd(0.25, 0.5), rnd(0.09, 0.2) * size, 0.05 * size, c, mat === 'scale' ? WHITE : lite(tint), 13, 1.2, 0, 1, rnd(0, 6.28), rnd(-12, 12));
     }
+    if (mat === 'snow') this.puffs(x, y, z, { color: '#f0f7ff', color2: '#ffffff', n: 5, speed: 2.4, size: 0.42 * size, life: 0.45, up: 0.9, rad: 0.25, alpha: 0.85 });
     if (mat === 'stone') this.puffs(x, y, z, { color: '#b8b4aa', color2: '#e8e4da', n: 3, speed: 1.4, size: 0.4 * size, life: 0.4, up: 0.6, rad: 0.2, alpha: 0.7 });
   }
 

@@ -224,6 +224,7 @@ export class World {
       if (e.def.elite) o.el = e.def.elite;
       if (e.def.scaled) o.lv = e.def.lv;
       if (e.def.tag) o.nm = e.def.tag;
+      if (e.def.small) o.sm = 1;
       if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
       if (e.phase) o.ph = e.phase;
       if (e.form) o.fm = e.form;
@@ -426,10 +427,10 @@ export class World {
     const awake = new Set();
     for (const p of this.players.values()) {
       if (p.grid) continue;
-      const n = this.grid.n, cx = p.cell % n, cz = (p.cell / n) | 0;
+      const n = this.grid.n, rows = this.grid.rows, cx = p.cell % n, cz = (p.cell / n) | 0;
       for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
         const x = cx + dx, z = cz + dz;
-        if (x >= 0 && x < n && z >= 0 && z < n) awake.add(z * n + x);
+        if (x >= 0 && x < n && z >= 0 && z < rows) awake.add(z * n + x);
       }
     }
     for (const m of this.monsters.values()) m.awake = !m.dead && (!!m.grid || awake.has(m.cell) || m.state !== 'idle');
