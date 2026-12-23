@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 
 // 부위마다 어디를 얼마나 가까이서, 어느 쪽에서 볼지: [바라보는 높이, 담는 높이, 몸을 돌리는 각도]. 높이는 키(모자 빼고)를 1로 본다
 const VIEW = {
+  two: [0.42, 1.34, 0.3], twoLong: [0.64, 1.86, 0.75],   // 각성 창: 둘째 무기까지 담는다(긴 무기는 더 물러서서)
   all: [0.53, 1.2, 0.35], weapon: [0.5, 1.25, 0.7], head: [0.92, 0.4, 0.35], face: [0.91, 0.32, 0.15],
   body: [0.56, 0.95, 0.3], back: [0.6, 1.2, Math.PI - 0.35], feet: [0.14, 0.5, 0.55], acc: [0.5, 0.5, -0.35],
   fe_face: [0.905, 0.29, 0.05], fe_eye: [0.91, 0.215, 0], fe_hair: [0.86, 0.46, 0.75], fe_body: [0.5, 1.24, 0.3],       // 생김새 고르기(facedit.js)
@@ -19,7 +20,7 @@ export class DressView {
   constructor(classId, seed) {
     this.classId = classId; this.seed = seed;
     this.el = h('div', { class: 'dv' });
-    this.model = null; this.raf = 0; this.last = 0; this.dead = false;
+    this.model = null; this.two = 0; this.raf = 0; this.last = 0; this.dead = false;
     this.spin = 0; this.pan = 0; this.view = [...VIEW.all]; this.goal = VIEW.all;
     try { this.r = makeRenderer(); } catch { this.r = null; this.el.appendChild(h('p', { class: 'muted small' }, '이 기기에서는 미리보기를 띄울 수 없습니다.')); return; }
     this.el.appendChild(this.r.domElement);
@@ -41,7 +42,7 @@ export class DressView {
     this.look = look;
     if (this.model && sameBody(this.model, look, this.seed)) { this.model.setWeapon(parseLook(look).weapon || '1'); return; }
     let m;
-    try { m = createCharacter({ classId: this.classId, look, seed: this.seed }); } catch (e) { console.error('옷장 미리보기 실패', look, e); return; }
+    try { m = createCharacter({ classId: this.classId, look, seed: this.seed, two: this.two || 0 }); } catch (e) { console.error('옷장 미리보기 실패', look, e); return; }
     if (this.model) { m.takeOver(this.model); this.model.dispose(); }
     this.model = m;
     this.studio.scene.add(m.group);

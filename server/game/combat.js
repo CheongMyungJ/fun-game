@@ -1,5 +1,6 @@
 // 전투: 이동 검증, 시전, 판정(부채꼴/원/사각/투사체), 피해, 사망과 부활
 import { buildAction } from '../../shared/growth.js';
+import { SWAP } from '../../shared/awaken.js';
 import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { walkable, TOWNS } from '../../shared/world.js';
@@ -16,8 +17,11 @@ import { trialDeath, leaveTrial } from './trial.js';
 import { dunRise, carryEnd } from './dungeon.js';
 import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
-import { castArt, tryParry, wardBlocks, clearArts, guardCut } from './arts.js';
+import { castArt, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { hurtPawn } from './pawns.js';
+import { questCredit } from './quests.js';
+import { countDeed } from './deeds.js';
+import { canTwo } from './awaken.js';
 import { mateHit } from './mates.js';
 import { roomOk } from './home.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
@@ -113,14 +117,19 @@ export function handleCast(world, p, msg) {
   const a = buildAction(p.classId, k, p.sk);
   if (!a) return no('none');
   if (!a.basic && p.lv < a.lv) return no('lv');
-  if (now < p.actReadyAt) {
+  // 둘째 무기의 기술은 각성한 뒤, 그 무기를 들고 있을 때만 쓴다
+  if (a.swap !== undefined ? !canTwo(p) || p.two === a.swap : (a.two || 0) !== p.two) return no('two');
+  // 무기 바꾸기는 하던 동작을 끊고 들어간다(이미 나간 판정은 그대로 이어진다)
+  const cutIn = a.swap !== undefined && p.curCast && now >= p.curCast.from + SWAP.early * 1000;
+  if (now < p.actReadyAt && !cutIn) {
     // 통신이 들쭉날쭉해 조금 이르게 온 것은 거절하지 않고, 준비되는 때에 그 자리에서 낸다(한 번에 하나)
     if (p.actReadyAt - now > EARLY_CAST || p.castWait) return no('busy');
     p.castWait = true;
     world.schedule(p.actReadyAt, () => { p.castWait = false; if (!p.gone) handleCast(world, p, { ...msg, x: undefined, z: undefined }); });
     return;
   }
-  if (a.cd && (p.cds[k] || 0) > now + 120) { world.send(p, { t: 'cd', k, until: p.cds[k] }); return no('cd'); }
+  const ck = a.cdk || k;
+  if (a.cd && (p.cds[ck] || 0) > now + 120) { world.send(p, { t: 'cd', k: ck, until: p.cds[ck] }); return no('cd'); }
   if (a.mp && p.mp < a.mp) return no('mp');
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
@@ -136,11 +145,12 @@ export function handleCast(world, p, msg) {
   const cancel = a.cancel ?? a.dur * 0.75;
   p.actReadyAt = now + cancel * 1000 * 0.85;
   const seq = (p.castSeq = (p.castSeq || 0) + 1);
-  p.curCast = { seq, cancelAt: now + cancel * 1000 };
+  p.curCast = { seq, from: now, cancelAt: now + cancel * 1000 };
+  if (a.swap !== undefined) { p.two = a.swap; p.flowUntil = now + SWAP.flow * 1000; questCredit(world, p, 'swap', '', 1); countDeed(world, p, 'swap', 1); }
 
   if (a.mp) { p.mp -= a.mp; p.sent.mp = Math.floor(p.mp); world.send(p, { t: 'me', mp: p.sent.mp }); }
   if (a.ult) { p.rage = 0; p.sent.rage = 0; world.send(p, { t: 'me', rage: 0 }); }
-  if (a.cd) { p.cds[k] = now + a.cd * (1 - (a.ult ? 0 : p.stats.mods.cdr)) * 1000; world.send(p, { t: 'cd', k, until: p.cds[k] }); }
+  if (a.cd) { p.cds[ck] = now + a.cd * (1 - (a.ult ? 0 : p.stats.mods.cdr)) * 1000; world.send(p, { t: 'cd', k: ck, until: p.cds[ck] }); }
   // 기본 공격의 짧은 걸음은 평소 달리기 예산으로 넉넉하다. 여기서 또 얹어 주면 제자리에서 끝없이 모을 수 있다
   if (a.move && !a.basic) addBudget(p, Math.abs(a.move.dist) + 1.5);
   if (a.iframe) { p.iframeFrom = now + a.iframe[0] * 1000; p.iframeUntil = now + a.iframe[1] * 1000; }
@@ -169,7 +179,8 @@ export function handleCast(world, p, msg) {
     p.stealthUntil = now + a.stealth * 1000;
     world.setSt(p, p.st | ST_STEALTH);
   }
-  if (a.buff) addBuff(world, p, a.buff, a.buff.dur);
+  if (a.buff) for (const q of a.buff.party ? friendsNear(world, p, p.x, p.z, a.buff.party) : [p]) addBuff(world, q, a.buff, a.buff.dur);
+  if (a.healParty) for (const q of friendsNear(world, p, p.x, p.z, a.healParty)) { if (q === p) continue; q.hp = Math.min(q.stats.mhp, q.hp + q.stats.mhp * a.heal); world.sendVitals(q); world.sendHp(q); }
   if (a.heal) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * a.heal); world.sendVitals(p); world.sendHp(p); }
   if (a.ult) onUlt(world, p);
   if (a.art) castArt(world, p, a, r, gx, gz, seq);

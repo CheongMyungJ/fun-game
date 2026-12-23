@@ -10,6 +10,7 @@ import { rewardKill } from './rewards.js';
 import { gridOf } from './aoi.js';
 import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
 import { trialKill } from './trial.js';
+import { awkPhase } from './awaken.js';
 import { eventKill } from './events.js';
 import { sceneKill } from './errand.js';
 import { COMBAT } from '../../shared/constants.js';
@@ -365,6 +366,7 @@ export function checkPhase(world, m) {
   if (now >= m.brokenUntil) { m.cur = null; m.forced = -1; m.state = 'recover'; m.until = now + 1100; m.gcd = m.until; }
   world.sendNear(m, { t: 'phase', id: m.id, p: m.phase, text: ph.text });
   if (ph.call) callHelp(world, m, ph.call);
+  if (m.run?.awk) awkPhase(world, m);
 }
 function callHelp(world, m, call) {
   const base = scaleDef(MONSTERS[call.m], Math.max(1, m.def.lv - 2), { hp: 0.6, atk: 0.8 });

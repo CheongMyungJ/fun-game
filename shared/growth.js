@@ -1,14 +1,12 @@
 // 기술 성장: 기술 점수로 올리는 단련(1~5단)과 3단에서 고르는 비결(둘 중 하나), 심신 수련.
 // 캐릭터의 배분 상태 sk = { r: { [기술 id]: 단 }, t: { [기술 id]: 1|2 }, p: { [수련 id]: 단 } }.  적히지 않은 기술은 1단.
 import { CLASSES, SKILLS, getAction } from './classes.js';
+import { AWAKEN, AWAKEN_TRAITS, art, each } from './awaken.js';
 import { MAX_LEVEL } from './constants.js';
 
 export const RANK_MAX = 5;
 export const TRAIT_RANK = 3;                 // 이 단부터 비결을 고를 수 있다
 const RANK_MULT = 0.08, RANK_CD = 0.04, RANK_BUFF = 0.1;
-
-const art = (o) => (a) => ({ art: { ...a.art, ...(typeof o === 'function' ? o(a.art) : o) } });      // 이어지는 기술의 값을 바꾼다
-const each = (a, fn) => a.hits.map((h, i) => ({ ...h, ...fn(h, i) }));
 
 // 비결: 기술의 모양을 바꾼다. mod(동작) → 바꿀 칸만 담은 객체
 export const TRAITS = {
@@ -112,6 +110,7 @@ export const TRAITS = {
     { name: '저승길', desc: '체력이 절반 아래인 적에게부터 피해가 크게 는다.', mod: (a) => ({ hits: each(a, () => ({ exec: 0.5 })) }) },
     { name: '사냥꾼의 맥', desc: '쓰러뜨리면 6초 동안 공격력이 30% 오르고 체력을 8% 되찾는다.', mod: (a) => ({ hits: each(a, () => ({ onKill: { heal: 0.08, buff: { id: 'hunt', name: '사냥꾼의 맥', atk: 0.3 }, dur: 6 } })) }) },
   ],
+  ...AWAKEN_TRAITS,
 };
 
 // 심신 수련: 한 단마다 mods 만큼 오른다(배율 가산)
@@ -125,12 +124,12 @@ export const PASSIVES = {
 export const PASSIVE_MAX = 5;
 
 export const newBuild = () => ({ r: {}, t: {}, p: {} });
-export const skillsOf = (classId) => [...CLASSES[classId].skills, CLASSES[classId].ult];
+export const skillsOf = (classId) => [CLASSES[classId], AWAKEN[classId]].flatMap((c) => [...c.skills, c.ult]);
 export const rankOf = (sk, id) => sk?.r?.[id] || 1;
 export const traitOf = (sk, id) => (rankOf(sk, id) >= TRAIT_RANK ? sk?.t?.[id] || 0 : 0);
 
-// 레벨마다 1점, 새 기술을 배우는 15·25레벨에는 2점을 더 얻는다
-export const POINT_BONUS = { 15: 2, 25: 2 };
+// 레벨마다 1점, 새 기술을 배우는 15·25레벨에는 2점, 둘째 무기를 얻는 20레벨에는 4점을 더 얻는다
+export const POINT_BONUS = { 15: 2, 20: 4, 25: 2 };
 export const pointsTotal = (lv) => Math.max(0, lv - 1) + Object.entries(POINT_BONUS).reduce((n, [at, v]) => n + (lv >= +at ? v : 0), 0);
 export function pointsSpent(sk) {
   let n = 0;

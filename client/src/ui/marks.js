@@ -12,6 +12,12 @@ const g = (tr, body, op) => `<g transform="${tr}"${op ? ` opacity="${op}"` : ''}
 // 세워 그린 밑그림. 돌리고 줄여서 여러 표식에 쓴다 (가운데 0,0)
 const sword = s('M-1.5 3.8C-1.9-2-1-7.5 2-11.5 2.3-6 2-1 1.5 3.8z') + '<ellipse cy="4.6" rx="3.2" ry="1" fill="currentColor" stroke-width="1"/>' + o('M0 5.8v4.2', 2.3);            // 환도
 const dagger = s('M0-9.5C1.9-6.5 2.2-2.5 1.8 1.5h-3.6C-2.2-2.5-1.9-6.5 0-9.5z') + o('M-3 2.2h6M0 2.6v4') + ring(0, 8.4, 1.4, 1.4);
+const glaive = o('M0 1.5V11.5', 2) + s('M-1.4 1.6C-1.7-3.4-.2-9.2 4.6-11.6 5.4-6.6 4.3-1.5 1.5 1.6z') + o('M-2.3 2.2h4.6', 1.6);      // 월도
+const spear = o('M0-3V11.5', 2) + s('M0-12l2.7 5.3L0-2.6l-2.7-4.1z') + o('M-1.9-.8l-1.2 3.4M1.9-.8l1.2 3.4', 1.4);                                      // 창
+const fanA = t('M0 8L-9.8-2.6A14.3 14.3 0 0 1 9.8-2.6z', 0.42) + o('M0 8L-9.8-2.6A14.3 14.3 0 0 1 9.8-2.6zM0 8L-5.2-5.4M0 8V-6.4M0 8L5.2-5.4', 1.3) + dot(0, 8, 1.5);      // 부채
+const sickle = o('M0-5V9.5', 2.2) + s('M-1-6.6C4.5-9.6 9-7 9.8-1 7.2-4.4 3.7-5 -1-3.7z');                                                                           // 낫
+const links = (d) => `<path d="${d}" stroke-width="2.6" stroke-dasharray="2.6 1.5" stroke-linecap="butt"/>`;                                                          // 사슬
+const petal = (r, x, y, k = 1) => g(`translate(${x} ${y}) rotate(${r}) scale(${k})`, s('M0-4.4C2.7-2.7 3 .8 0 3.6-3 .8-2.7-2.7 0-4.4z'));
 const arrow = o('M0 10V-6') + s('M0-11l2.9 5.6L0-6.6l-2.9 1.2z') + o('M-2.2 10.4L0 8.2l2.2 2.2M-2.2 7.6L0 5.4l2.2 2.2', 1.3);
 const bolt = 'M13.8 1.8L5.2 13.4h5.4l-1.4 8.8 9.6-12.6h-5.8z';
 const flame = 'M12.4 2c.9 3.9 6.4 6.5 6.4 12.2 0 4.4-2.9 7.6-6.8 7.6s-6.8-3.2-6.8-7.4c0-2.7 1.6-4 2.4-6.4 1.2.8 1.7 2 1.7 3.2C11 9 12.7 6 12.4 2z';
@@ -85,6 +91,45 @@ const M = {
   as_decoy: person('translate(-4.2 0)', 0.38) + person('translate(3.8 0)'),
   as_exec: g('translate(12 9.5) rotate(180) scale(.95)', dagger) + o('M3 20.5l5-1.5M21 20.5l-5-1.5M7 15.5l-3.5-2M17 15.5l3.5-2', 1.7),
   as_ult: t('M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z', 0.34) + s('M1.5 17.5C6 15.5 14 11 20.5 3.5 17.5 11.5 10 17.5 1.5 17.5zM6 21.5c6-1 12.5-5 16.5-11.5-1 7-8 12.5-16.5 11.5z'),
+
+  // 둘째 무기
+  w_glaive: g('translate(11 12) rotate(40)', glaive),
+  w_spear: g('translate(12 12) rotate(45)', spear),
+  w_fan: g('translate(9.5 13.5) rotate(-24) scale(.8)', fanA, 0.45) + g('translate(14.3 13) rotate(20) scale(.92)', fanA),
+  w_chain: g('translate(8.5 11.5) rotate(-14) scale(.92)', sickle) + links('M10.5 20.5c4 1.8 8-.8 8.5-5.5') + dot(19, 13, 2.2),
+  // 월도
+  sg_moon: s('M7 2.5C16 2 22 8 21.5 17 18.5 10.5 13.5 7 5.5 7.5z') + g('translate(8.5 15.5) rotate(30) scale(.62)', glaive),
+  sg_whirl: g('translate(12 12) rotate(20) scale(.66)', glaive) + o('M21 12.5a9 9 0 0 1-15 6M3 11.5a9 9 0 0 1 15-6', 2) + s('M20 9.6L16 3.2l5.6.4zM4 14.4l4 6.4-5.6-.4z'),
+  sg_split: g('translate(12 8) rotate(186) scale(.68)', glaive) + o('M2 17l4.5-1.5L9 18M22 17l-4.5-1.5L15 18M12 17.5l-2 2 3.5 1-1.5 2.5', 1.8),
+  sg_store: ring(12, 12, 9.2, 1.5) + g('translate(12 12) scale(.7)', glaive) + o('M5 20.5l1.5-2.5M19 20.5L17.5 18M2.8 8.5L5.5 9.5M21.2 8.5l-2.7 1', 1.8),
+  sg_ult: s('M2 13C5 5 14 1.5 22 4.5 14.5 5 8.5 8.5 6 15z') + g('translate(13.5 14) rotate(40) scale(.8)', glaive) + o('M3 20.5c4 1.5 9 1.5 13-.5', 1.5),
+  sg_on: g('translate(9 13) rotate(36) scale(.82)', glaive) + o('M16 3.5c4 2 5.7 6 4.8 10.5', 2) + s('M19 18.5l-1.3-5.4 5 1.2z'),
+  sg_off: g('translate(15 13) rotate(-36) scale(.82)', sword) + o('M8 3.5C4 5.5 2.3 9.5 3.2 14', 2) + s('M5 18.5l1.3-5.4-5 1.2z'),
+  // 창
+  ap_rush: g('translate(14.5 9.5) rotate(45) scale(.86)', spear) + o('M2 11.5h6M3.5 16H8M8 20.5h5.5', 1.8),
+  ap_vault: g('translate(16.5 14.5) rotate(180) scale(.68)', spear) + o('M2.5 19C2.5 9.5 6 4.5 12 4.5', 2) + s('M15.5 4.8l-5-3v6z'),
+  ap_flurry: [[-26, 6.5, 12.5], [0, 12, 11], [26, 17.5, 12.5]].map(([r, x, y]) => g(`translate(${x} ${y}) rotate(${r}) scale(.74)`, spear)).join(''),
+  ap_throw: g('translate(13 9.5) rotate(200) scale(.74)', spear) + `<ellipse cx="11" cy="19" rx="9" ry="3.2" stroke-width="1.7"/>`,
+  ap_ult: g('translate(12 11.5) scale(.86)', spear) + o('M7.5 21.5C2 19 3 14 7 13M16.5 21.5C22 19 21 14 17 13M7 9.5C3.5 8.5 3.5 4.5 7 3.5M17 9.5c3.5-1 3.5-5 0-6', 1.9),
+  ap_on: g('translate(9.5 13) rotate(40) scale(.82)', spear) + o('M16 3.5c4 2 5.7 6 4.8 10.5', 2) + s('M19 18.5l-1.3-5.4 5 1.2z'),
+  ap_off: g('translate(14.5 13.5) rotate(-40) scale(.8)', arrow) + o('M8 3.5C4 5.5 2.3 9.5 3.2 14', 2) + s('M5 18.5l1.3-5.4-5 1.2z'),
+  // 쌍부채
+  mf_gust: g('translate(7.5 13) rotate(60) scale(.66)', fanA) + o('M13.5 6.5h5c2.8 0 2.8 3.5.2 3.5M15 13.5h6M14 18h4.5', 1.9),
+  mf_twister: g('translate(3.5 -.5) scale(.86)', tornado) + g('translate(6 17.5) rotate(-30) scale(.5)', fanA),
+  mf_crane: s('M12 10.5C9 4.5 5 3 1.5 3.5 3 9 6.5 12.5 10.5 13.5L9 21l3-2.5 3 2.5-1.5-7.5c4-1 7.5-4.5 9-10C19 3 15 4.5 12 10.5z') + o('M12 10.5V5.5l2.5-2.5', 1.8),
+  mf_petal: [0, 72, 144, 216, 288].map((r) => g(`rotate(${r} 12 12)`, petal(0, 12, 6.3, 1.05))).join('') + dot(12, 12, 1.5),
+  mf_ult: s('M12 9C10.5 4 6 1.5 1.5 2 2 8 5.5 12 10 13l-1 3.5C7.5 19 6 20 4 21c3.5.7 6-.3 8-2.5 2 2.2 4.5 3.2 8 2.5-2-1-3.5-2-5-4.5l-1-3.5c4.5-1 8-5 8.5-11C18 1.5 13.5 4 12 9z'),
+  mf_on: g('translate(8.5 13.5) rotate(-10) scale(.78)', fanA) + o('M16.5 3.5c4 2 5.2 6 4.3 10.5', 2) + s('M19 18.5l-1.3-5.4 5 1.2z'),
+  mf_off: g('translate(15.5 12.5)', taegeuk(5.5)) + o('M8 3.5C4 5.5 2.3 9.5 3.2 14', 2) + s('M5 18.5l1.3-5.4-5 1.2z'),
+  // 사슬낫
+  ac_hook: links('M2.5 20.5L14 9') + g('translate(15.5 9.5) rotate(30) scale(.74)', sickle),
+  ac_whirl: links('M12 2.8a9.2 9.2 0 1 1-8.7 6.2') + dot(4, 6.8, 2.4) + g('translate(12 13) scale(.5)', sickle),
+  ac_leap: links('M2.5 19C3 10 8 5 14.5 5') + g('translate(15.5 13.5) rotate(150) scale(.76)', sickle),
+  ac_bind: links('M4 7.5l16 9M20 7.5l-16 9') + ring(12, 12, 3.6, 2) + dot(4, 7, 1.9) + dot(20, 7, 1.9) + dot(4, 17, 1.9) + dot(20, 17, 1.9),
+  ac_ult: t('M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z', 0.24) + links('M4.5 5.5C10 2 18.5 4 20 11.5 21 17.5 15 21 10.5 19') + g('translate(10.5 12.5) rotate(-20) scale(.72)', sickle),
+  ac_on: g('translate(8.5 13) rotate(-14) scale(.8)', sickle) + links('M13 4c5 .8 7.5 4.5 7 9') + s('M18.5 18l-1-5.2 5 1.3z'),
+  ac_off: g('translate(15.5 13) rotate(24) scale(.84)', dagger) + o('M8 3.5C4 5.5 2.3 9.5 3.2 14', 2) + s('M5 18.5l1.3-5.4-5 1.2z'),
+  shade: person('translate(-3.5 .5)', 0.3) + person('translate(3 .5)') + o('M2 21.5h20', 1.4),
 
   // 싸움의 기본
   dodge: t('M7.5 13.3c1.3.6 2.3.4 3.3-.8h2.7c1 1.7 2.8 2.6 5 2.6 1-1.2 2-1.6 2.8-1.2-.1 2.7-1.5 4.1-4.2 4.1H9.7c-1.9-.8-2.5-2.5-2.2-4.7z', 0.5) + o('M2 13h3M2.5 16.5h2.7M11 8.5C13.5 4 18 3.5 21 7') + s('M22.3 10l-4.6-1.2 3.6-3.2z'),

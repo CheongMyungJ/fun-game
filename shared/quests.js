@@ -13,6 +13,7 @@
 //   { type:'errand', n }                               되풀이 부탁(rep) 들어주기
 //   { type:'place'|'sow'|'reap'|'job'|'visit', n }    집에 가구 놓기, 텃밭에 심기·거두기, 동료에게 일 맡기기, 놀러 가기
 //   { type:'homelv', lv, n:1 }                          집을 lv 급으로 고쳐 짓기
+//   { type:'shadow', n:1 }  제 그림자와 겨뤄 이기기(각성)    { type:'swap', n }  싸우며 무기 바꾸기
 //   { type:'tame', n }  들말 길들이기    { type:'feed', n }  말에게 먹이 주기    { type:'ride', n }  말을 타고 달린 거리(m)
 // 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
 //   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
@@ -123,6 +124,23 @@ export const QUESTS = [
   Q('t3', '구름 위의 층', 'shaman_beomgol', 18, 't2', [{ type: 'trial', floor: 20, n: 1 }],
     { xp: 20340, gold: 2500, items: [['essence', 60], ['jade', 5]] },
     { offer: '스무 층 위는 구름보다 높아요. 가호를 잘 골라 하나의 길로 엮어야 오를 수 있답니다.', progress: '비슷한 결의 가호를 겹치면 훨씬 세져요.', done: '이제 당신의 이름이 제단 기둥에 새겨졌어요.' }),
+
+  // 각성: 둘째 무기를 얻는 길. 셋째 임무에서 제 그림자와 겨룬다(shared/awaken.js)
+  Q('k1', '따로 걷는 그림자', 'shaman_beomgol', 20, null, [{ type: 'track', prop: 'trace', pts: [[-34, -150], [-58, -186], [-40, -224], [2, -238]], label: '내 그림자의 발자국 쫓기',
+      say: ['발자국이 내 것과 똑같다. 그런데 나는 여기를 지난 적이 없다.', '풀이 한 줄로 베여 있다. 내가 쓰는 무기로는 이렇게 베이지 않는다.', '발자국이 갑자기 끊겼다가 저만치서 다시 이어진다.', '산신각 앞에서 자취가 사라졌다. 먹물 같은 것이 묻어 있다.'], n: 4 },
+    { type: 'kill', target: 'shadowtiger', n: 6 }],
+    { xp: 9000, gold: 1200, items: [['essence', 15]] },
+    { offer: '요즘 언덕에서 당신을 봤다는 사람이 많아요. 그런데 그때 당신은 여기 있었지요. 그림자가 따로 걷기 시작한 거예요. 산신각으로 가는 길에 남은 발자국을 살펴봐 주세요.', progress: '언덕 남쪽 길에서 발자국이 시작돼요. 먹범들이 그 냄새를 맡고 모여들었으니 조심하세요.', done: '먹물이 묻었군요. 틀림없어요. 당신 안에 아직 꺼내지 않은 힘이 밖으로 나와 걷고 있는 거예요.' }),
+  Q('k2', '넋불에 달군 쇠', 'shaman_beomgol', 20, 'k1', [{ type: 'defend', at: [20, -236], who: { name: '넋불 화로', prop: 'lantern' }, sec: 70, foes: [['shadowtiger', 1], ['shadowtiger', 2]], label: '넋불 화로 지키기', n: 1 },
+    { type: 'collect', item: 'iron_ingot', n: 6 }],
+    { xp: 9500, gold: 1500, items: [['stone_w', 3]] },
+    { offer: '그림자를 불러 세우려면 그것이 쥘 무기가 있어야 해요. 산신각 옆에 넋불 화로를 피워 두었으니 다 타오를 때까지 지켜 주세요. 무쇠 덩이 여섯 개도 필요해요.', progress: '무쇠 덩이는 대장간에서 만들 수 있어요. 화로가 꺼지면 처음부터 다시 피워야 해요.', done: '쇠가 스스로 모양을 바꾸고 있어요. 어떤 무기가 될지는 당신의 그림자만 알아요.' }),
+  Q('k3', '그림자 겨루기', 'shaman_beomgol', 20, 'k2', [{ type: 'shadow', n: 1 }],
+    { xp: 12000, gold: 2500, items: [['essence', 30], ['jade', 3]], awk: 1 },
+    { offer: '준비가 됐어요. 제단에 오르면 당신의 그림자가 새 무기를 들고 기다릴 거예요. 저것은 딱 당신만큼 강해요. 혼자서 넘어야 해요.', progress: '저에게 말을 걸면 제단으로 보내 드려요. 그림자가 기울면 손에서 무기를 빼앗으세요.', done: '그림자가 발밑으로 돌아왔네요. 이제 그 무기는 당신 것이에요. 싸우면서 마음껏 바꿔 쥐어 보세요.' }),
+  Q('k4', '두 무기의 길', 'shaman_beomgol', 21, 'k3', [{ type: 'swap', n: 25 }, { type: 'elite', n: 3 }],
+    { xp: 14000, gold: 3000, items: [['essence', 40], ['stone_w', 4], ['stone_a', 4]] },
+    { offer: '무기를 바꿔 쥐는 순간이 가장 날카로운 순간이에요. 바꾼 뒤 3초 동안은 기술이 훨씬 세지거든요. 몸에 익을 때까지 겨뤄 보세요.', progress: '한쪽 무기의 기술을 다 쓰면 바꿔 쥐고, 다른 쪽 기술을 이어 쓰세요.', done: '이제 물 흐르듯 이어지네요. 당신의 그림자도 흐뭇해하고 있어요.' }),
 
   // 생활 퀘스트
   Q('l1', '약초 캐기', 'herbalist_beomgol', 1, null, [{ type: 'gather', kind: 'herb', n: 5 }],
@@ -294,6 +312,8 @@ export function objectiveLabel(o) {
     case 'courier': return `${NPC_BY_ID[o.to].name}에게 짐 나르기`;
     case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
     case 'errand': return '되풀이 부탁 들어주기';
+    case 'shadow': return '제단에서 그림자와 겨루기';
+    case 'swap': return '둘째 무기로 바꿔 쥐기';
     case 'tame': return '들말 길들이기';
     case 'feed': return '말에게 먹이 주기';
     case 'place': return '집에 가구 놓기';

@@ -1,7 +1,8 @@
 // 전투 HUD: 상태 바, 스킬 버튼, 미니맵, 임무 추적, 알림, 채팅, 피해 숫자.
 import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
-import { CLASSES, SKILLS } from '@shared/classes.js';
+import { CLASSES, SKILLS, kitOf } from '@shared/classes.js';
+import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { NPC_BY_ID, TOWNS } from '@shared/world.js';
@@ -114,6 +115,7 @@ const HTML = `
   <button class="act skill s4" data-i="4"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act skill s5" data-i="5"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act ult"><span></span><i class="rg"></i><b class="cdt"></b></button>
+  <button class="act swap hidden" aria-label="무기 바꾸기"><span></span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act dodge" aria-label="회피"><span>${mark('dodge')}</span><i class="cd"></i><b class="cdt"></b></button>
   <button class="act pot pot-hp"><span>${itemIcon('pot_hp1')}</span><b></b><i class="cd"></i></button>
   <button class="act pot pot-mp"><span>${itemIcon('pot_mp1')}</span><b></b><i class="cd"></i></button>
@@ -195,6 +197,7 @@ export class Hud {
     for (const b of this.skillBtns) press(b, () => g.player.trySkillIndex(+b.dataset.i));
     press(this.q('.act.dodge'), () => g.player.tryDodge());
     press(this.q('.act.ult'), () => g.player.tryUlt());
+    press(this.q('.act.swap'), () => g.player.trySwap());
     press(this.q('.act.interact'), () => g.player.interact());
     press(this.q('.act.auto'), () => g.player.setAuto(!state.auto));
     press(this.q('.act.ride'), () => g.riding.toggle());
@@ -369,6 +372,8 @@ export class Hud {
     events.on('fishing', (f) => this.onFishing(f));
     events.on('duel', (m) => this.onDuel(m));
     events.on('dun', (m) => this.onDun(m));
+    events.on('awk', (m) => this.onAwk(m));
+    events.on('stance', () => { if (this.ultBtn) this.refreshKit(true); });
     events.on('scene', (m) => this.onScene(m));
     events.on('craftOk', (m) => { this.game.sfx.play('ok'); this.feed(`${itemIcon(m.item)}${ITEMS[m.item]?.name || ''} 제작 완료`, 'good'); });
   }
@@ -379,16 +384,8 @@ export class Hud {
     this.refreshFace(true);
     this.q('.st-badge').style.setProperty('--cls', cls.color);
     this.q('.st-name').textContent = me.name;
-    this.skillBtns.forEach((b, i) => {
-      const def = SKILLS[cls.skills[i]];
-      b.querySelector('span').innerHTML = mark(def.id);
-      b.dataset.k = def.id;
-      b.style.setProperty('--sc', def.fx?.color || cls.color);
-      b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞 캐릭터의 재사용 표시 지우기
-    });
     this.ultBtn = this.q('.act.ult');
-    this.ultBtn.querySelector('span').innerHTML = mark(cls.ult);
-    this.q('.act.attack span').innerHTML = mark('c_' + me.classId);
+    this.refreshKit();
     this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
     this.refreshRun(); this.refreshEvents(); this.refreshRide(); this.refreshHome();
@@ -408,6 +405,26 @@ export class Hud {
     this.setInteract(null);
     if (me.dead) this.showDeath();
     this._maybeTutorial();
+  }
+
+  // 지금 쥔 무기에 맞춰 싸움 단추를 바꾼다
+  refreshKit(turn) {
+    const me = state.me, cls = kitOf(me.classId, me.two), other = kitOf(me.classId, !me.two), can = this.game.player.canTwo(), box = this.q('.hud-actions'), sw = this.q('.act.swap');
+    this.skillBtns.forEach((b, i) => {
+      const def = SKILLS[cls.skills[i]];
+      b.classList.toggle('hidden', !def);
+      b.dataset.k = def?.id || '';
+      b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞의 재사용 표시 지우기
+      if (!def) return;
+      b.querySelector('span').innerHTML = mark(def.id);
+      b.style.setProperty('--sc', def.fx?.color || cls.color);
+    });
+    this.ultBtn.querySelector('span').innerHTML = mark(cls.ult);
+    this.q('.act.attack span').innerHTML = mark(cls.two ? 'w_' + cls.weapon : 'c_' + me.classId);
+    sw.classList.toggle('hidden', !can); box.classList.toggle('has-two', can);
+    sw.querySelector('span').innerHTML = mark(other.two ? 'w_' + other.weapon : 'c_' + me.classId);
+    sw.classList.toggle('hot', !!state.run?.seize && !me.two && !me.awk?.on);
+    if (turn) { box.classList.toggle('ta', !(this._ta = !this._ta)); box.classList.toggle('tb', this._ta); this.refreshMe(); }
   }
 
   // 집 안에서는 싸움 단추를 치우고 집에서 할 일을 보인다
@@ -432,6 +449,12 @@ export class Hud {
     b.querySelector('em').textContent = on ? '내리기' : '말 타기';
     if (this._onHorse !== on) { this._onHorse = on; d.classList.toggle('gallop', on); d.setAttribute('aria-label', on ? '질주' : '회피'); d.querySelector('span').innerHTML = on ? uiIcon('gallop') : mark('dodge'); }
     this.q('.d-horse').classList.toggle('hidden', !hungry);
+  }
+  _tickSwap(now) {
+    const b = this._swap ||= this.q('.act.swap'), cd = b.querySelector('.cd'), left = ((state.cds.swap || 0) - now) / 1000;
+    if (left <= 0) { if (this._swapOn) { this._swapOn = false; cd.style.display = 'none'; b.querySelector('.cdt').textContent = ''; b.classList.remove('cooling'); } return; }
+    if (!this._swapOn) { this._swapOn = true; cd.style.display = 'block'; b.classList.add('cooling'); }
+    cd.style.setProperty('--p', Math.min(1, left / SWAP.cd)); b.querySelector('.cdt').textContent = left >= 1 ? Math.ceil(left) : left.toFixed(1);
   }
   _tickDash(now) {
     const b = this._dash ||= this.q('.act.dodge'), cd = b.querySelector('.cd'), R = this.game.riding, left = R.on ? (R.dashAt - now) / 1000 : 0;
@@ -721,7 +744,15 @@ export class Hud {
     box.classList.toggle('hidden', !r);
     if (!r) return;
     if (r.d) { this._drawDun(r, box); return; }
-    if (box.dataset.k === 'dun') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
+    if (r.awk) {
+      if (box.dataset.k !== 'awk') { box.dataset.k = 'awk'; box.style.removeProperty('--rc'); box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-sub"></div>'; }
+      box.querySelector('b').textContent = '그림자 겨루기';
+      box.children[1].textContent = r.phase === 'ready' ? '제단 위에 그림자가 일어섭니다' : r.phase === 'won' ? '그림자를 넘어섰습니다' : r.phase === 'time' ? '그림자가 흩어집니다' : '나의 그림자를 쓰러뜨리세요';
+      box.children[2].textContent = r.phase === 'fight' ? (r.seize || state.me.awk?.on ? '바꾸기 단추로 무기를 바꿔 쥐며 싸우세요' : '그림자가 기울면 둘째 무기를 빼앗을 수 있습니다') : '';
+      this._tickRun();
+      return;
+    }
+    if (box.dataset.k === 'dun' || box.dataset.k === 'awk') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
     if (!box.firstChild) box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-boons"></div>';
     const boons = Object.entries(r.boons || {});
     const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
@@ -776,6 +807,25 @@ export class Hud {
     hp.classList.toggle('hidden', m.hp === undefined); hp.firstChild.style.width = (m.hp || 0) + '%'; hp.classList.toggle('hot', m.hp < 35);
     eye.classList.toggle('hidden', m.eye === undefined); eye.dataset.s = m.eye || 0;
     if (m.eye !== undefined && m.eye !== this._eye) { if (m.eye) this.game.sfx.play(m.eye === 2 ? 'alarm' : 'ui'); this._eye = m.eye; }
+  }
+
+  // ---------------------------------------------------------- 그림자 겨루기와 각성
+  onAwk(m) {
+    const me = state.me, w = AWAKEN[me.classId], run = state.run;
+    if (m.s === 'in') { this.setInteract(null); this.setLeftTab(this.leftTab); this.hideDeath(); }
+    else if (m.s === 'go') this.center('나의 그림자', '나와 똑같이 움직이는 상대입니다', 'red');
+    else if (m.s === 'seize') { if (!me.awk?.on) { this.center(`${josa(w.wname, '을')} 빼앗았습니다`, '바꾸기 단추를 눌러 쥐어 보세요', 'gold'); this.tip('무기 바꾸기', '싸우다가 바꾸기 단추를 누르면 무기를 바꿔 쥐며 벱니다. 바꾼 뒤 3초 동안 기술이 더 아픕니다.', 9000); } }
+    else if (m.s === 'won') { this.hideDeath(); this.center('그림자를 넘어섰다', `${m.sec}초 만에 이겼습니다`, 'gold'); }
+    else if (m.s === 'time') this.center('시간 끝', '그림자가 흩어졌습니다', 'red');
+    else if (m.s === 'down') this.showDeath();
+    else if (m.s === 'on') { this.center(`각성 · ${w.wname}`, '이제 언제든 무기를 바꿔 쥘 수 있습니다', 'gold'); this.tip(w.wname, w.say, 9000); }
+    else if (m.s === 'end') {
+      this.setLeftTab(this.leftTab); this.hideDeath(); this.refreshEvents();
+      if (m.why === 'win') this.toast(m.rec ? `새 기록! ${m.sec}초` : `그림자 겨루기 ${m.sec}초`, 'good', true);
+      else if (m.why !== 'quit') this.toast('무당 연화에게 말을 걸면 언제든 다시 겨룰 수 있습니다.');
+    }
+    this.refreshKit();
+    if (run || m.s === 'end') { this.refreshRun(); this.refreshRide(); }
   }
 
   // ---------------------------------------------------------- 던전
@@ -884,7 +934,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? '층을 넘어 가호를 모으세요' : a.kind === 'dun' ? (state.run?.hard ? '어려움' : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? '어려움' : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -949,7 +999,7 @@ export class Hud {
       this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
       return;
     }
-    this.q('.death-sub').textContent = !run ? '가까운 마을에서 다시 일어납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
+    this.q('.death-sub').textContent = !run ? '가까운 마을에서 다시 일어납니다' : state.run.awk ? '그림자가 물러납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
     this.q('.death-btn').classList.toggle('hidden', run && !left);
     this.q('.hud-death').classList.toggle('run', run);
     this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
@@ -978,7 +1028,7 @@ export class Hud {
     el.style.setProperty('--dx', (side * 0.07 * H + (slot % 2 ? 1 : -1) * 0.012 * H).toFixed(0) + 'px');
     setTimeout(() => { el.className = 'dn off'; this.dmgPool.push(el); }, 850);
   }
-  _newSkill(lv) { const s = CLASSES[state.me.classId].skills.map((k) => SKILLS[k]).find((o) => o.lv === lv); return s ? `새 기술 ‘${s.name}’을 익혔습니다` : ''; }
+  _newSkill(lv) { if (lv === AWAKEN_LV && !state.me.awk?.on) return `무당 연화가 부릅니다. ${AWAKEN[state.me.classId].wname}의 길이 열리려 합니다`; const s = CLASSES[state.me.classId].skills.map((k) => SKILLS[k]).find((o) => o.lv === lv); return s ? `새 기술 ‘${s.name}’을 익혔습니다` : ''; }
   // 신명: 솜씨를 부릴 때마다 한 겹씩 쌓인다
   onSpirit(m) {
     const el = this.q('.hud-spirit'), was = this._spN || 0;
@@ -1044,6 +1094,7 @@ export class Hud {
     }
     this._potCd = pl > 0;
     this._tickDash(now);
+    this._tickSwap(now);
 
     if (this.channel) {
       this.channel.t += dt;

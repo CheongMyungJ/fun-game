@@ -2,7 +2,7 @@
 // createCharacter({ classId, look, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
 //   look: 부위별 겉모습(shared/looks.js 의 lookString). 없으면 직업의 기본 차림에 weaponTier 단계의 무기
 import * as THREE from 'three';
-import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial } from './util.js';
+import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD } from './util.js';
 import { buildBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
@@ -10,6 +10,9 @@ import { parseLook } from '@shared/looks.js';
 import { parseFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
 import { holdFace, dropFace } from './face.js';
+import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from './second.js';
+import { armsOf, armTrack, ArmSpring, poseArms, gripAt, gripLeft } from './arms.js';
+import { Chain } from './chain.js';
 
 const PI = Math.PI;
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -21,7 +24,7 @@ const CLASS_LOOK = {
   swordsman: {
     weapon: 'sword',
     spec: {
-      hands: { R: 'grip' },
+      hands: { R: 'grip', L: 'both' },
       build: 'm', hair: '#2b2734', hair2: '#4a4660', eye: '#c9822e', hairStyle: 'spiky', bangs: 'm',
       coat: '#2f55b4', coat2: '#274894', coatLen: 0.4, coatFlare: 0.225, trim: '#f4f0e6', hem: '#dcb65c',
       sash: '#bf372f', sashLen: 0.34, pants: '#efe9da', legWrap: '#333d57', boots: '#27222a',
@@ -62,7 +65,7 @@ const CLASS_LOOK = {
   archer: {
     weapon: 'bow',
     spec: {
-      hands: { L: 'grip' },
+      hands: { L: 'grip', R: 'both' },
       build: 'f', hair: '#7a4a2e', hair2: '#b8783f', eye: '#3fa063', hairStyle: 'pony', tie: '#e0c060',
       coat: '#3a8a62', coat2: '#2d7050', coatLen: 0.38, coatFlare: 0.23, trim: '#f6efdc', hem: '#dcbc62',
       sash: '#8a5a30', sashTails: 0, pants: '#ece2c6', boots: '#5d3f28', bootTop: 0.3, sole: '#3d2a1c',
@@ -96,7 +99,7 @@ const CLASS_LOOK = {
   mage: {
     weapon: 'staff',
     spec: {
-      hands: { R: 'grip' },
+      hands: { R: 'grip', L: 'both' },
       build: 'm', hair: '#2b3350', hair2: '#56648f', eye: '#3f9fe6', hairStyle: 'long', bangs: 'part', sideLock: -58,
       coat: '#f5f7fb', coat2: '#dde7f5', coatLen: 0.78, coatFlare: 0.29, trim: '#5aa9e0', hem: '#5aa9e0', sashCord: '#e8c35a',
       sash: '#3a78d8', sashLen: 0.4, pants: '#e4eaf2', boots: '#2b2b38', sleeve: 'wide', cuff: '#5ab4f0', hat: 'gat',
@@ -771,18 +774,25 @@ const STOW = {
   staff: { bone: 'chest', p: [0.02, 0.0, -0.17], r: [-0.82, 1.62, 0] },
   bow: { bone: 'chest', p: [0.0, 0.08, -0.17], r: [-0.9, 1.6, 0] },
   dagger: { bone: 'hips', p: [-0.12, 0.09, -0.13], r: [0.3, 1.5, 0] },
+  ...SECOND_STOW,
 };
+// 무기를 쥐는 손
+const HANDS = { bow: ['handL'], dagger: ['handR', 'handL'], fan: ['handR', 'handL'] };
+const handsOf = (kind) => HANDS[kind] || ['handR'];
 
 class Character extends Figure {
   constructor(body, def, key, classId, scale = 1) {
     super(body, { scale, stance: def.stance || NPC_STANCE, calm: def.calm, gait: def.gait, runOver: def.runOver });
     this.classId = classId;
+    this.def = def;
+    this.two = 0;                    // 1 = 둘째 무기를 쥔 자세
     this.weaponKind = classId ? def.weapon : null;
     this.weaponCode = '';
     this.body = body;
     body.refs = (body.refs || 0) + 1;
     body.used = ++useClock;
     this.weaponMeshes = [];
+    this._setKey = key;
     this._actionSet = getActionSet(key);
     this._stanceOver = def.stance || NPC_STANCE;
     this._fallbackName = FALLBACK[classId] || 'hit';
@@ -794,19 +804,91 @@ class Character extends Figure {
     this.rodTip = new THREE.Object3D();
     this.rodTip.position.set(0, GRIP_Y, 2.3);
     this.bones[this.I.handR].add(this.rodTip);
-    const tipHand = this.weaponKind === 'bow' ? 'handL' : 'handR';
-    this.bones[this.I[tipHand]].add(this.weaponTip);
+    this.bones[this.I[handsOf(this.weaponKind)[0]]].add(this.weaponTip);
     this.weaponTip.position.set(0, GRIP_Y, 0);
+    this._handsFor(this.weaponKind);
+  }
+
+  // 무기에 맞춰 손을 쥐거나 편다
+  _handsFor(kind) {
+    const both = kind === 'glaive' || kind === 'spear' || kind === 'fan' || kind === 'chain' || kind === 'dagger';
+    for (const Ln of ['L', 'R']) {
+      const g = this.bones[this.I['handG' + Ln]], o = this.bones[this.I['handO' + Ln]];
+      if (!g) continue;
+      const on = both || handsOf(kind).includes('hand' + Ln);
+      g.scale.setScalar(on ? 1 : 0.001); o.scale.setScalar(on ? 0.001 : 1);
+    }
+  }
+
+  // 둘째 무기로 바꿔 쥔다(또는 되돌린다)
+  setStance(two) {
+    two = two ? 1 : 0;
+    if (!this.classId || two === this.two) return;
+    this.two = two;
+    const L = two ? SECOND_LOOK[this.classId] : null, base = this.def;
+    if (!this._kits) this._kits = [{ stance: base.stance, calm: base.calm, gait: base.gait, runOver: base.runOver }, null];
+    if (two && !this._kits[1]) {
+      const S = SECOND_LOOK[this.classId], solve = (o, hold) => poseArms(o, this.dims, hold);
+      const st = solve(S.stance, S.hold ?? null);
+      this._kits[1] = { stance: st, calm: solve(S.calm, null), gait: S.gait, runOver: solve(S.runOver, null) };
+      const d = this.dims;
+      this._actionSet2 = getActionSet(this._setKey + ':2:' + [d.shoulderW, d.shoulderY, d.upperArm, d.foreArm].map((v) => Math.round(v * 1000)).join());
+    }
+    // 팔은 사원수로 움직이던 것이니, 되돌릴 때는 지금 모습의 각도로 옮겨 적는다
+    if (!two && this._armQ) for (const i of this._armQ.i) { const r = this.bones[i].rotation; this.P[i * 3] = r.x; this.P[i * 3 + 1] = r.y; this.P[i * 3 + 2] = r.z; }
+    this._armQ = two ? new ArmSpring(this) : null;
+    this.setKit(this._kits[two]);
+    this.hold = L?.hold ?? null; this.holdRange = L?.range;
+    this._gripW = 0; this._gripZ = this.hold || 0;
+    this.weaponKind = L ? L.weapon : base.weapon;
+    this._handsFor(this.weaponKind);
+    this.bones[this.I[handsOf(this.weaponKind)[0]]].add(this.weaponTip);
+    if (this.weaponKind === 'chain') this.chain ||= new Chain(this); else { this.chain?.dispose(); this.chain = null; }
+    const code = this.weaponCode; this.weaponCode = ''; this.setWeapon(code || 1);
+    // 하던 동작은 앞 자세의 것이니 거둔다(곧 바꿔 쥐는 동작이 이어진다)
+    this.alertT = 4.5;
+  }
+
+  applyPose(P, groundW) {
+    super.applyPose(P, groundW);
+    if (!this._armQ) return;
+    if (this.dead || this.ride || this.sit) { for (const [n, i] of this._armQ.i.entries()) { this._armQ.q[n].copy(this.bones[i].quaternion); this._armQ.v[n].set(0, 0, 0); } return; }
+    const a = this.action;
+    this._armQ.step(P, this.D, a?.def, a ? Math.min(1, (a.t + LEAD) / a.dur) : 0, this._aw, lagCoefs(this._dt), this._lagMap);
+  }
+
+  // 긴 무기는 왼손을 자루에 붙인다
+  _gripShaft(dt) {
+    const a = this.action, u = a ? Math.min(1, a.t / a.dur) : 0;
+    let w = 0, at = this.hold;
+    if (this.dead || this.ride || this.sit || this._weaponHidden) w = 0;
+    else if (a && !a.def.top) { if (a.def.grip) { const g = gripAt(a.def.grip, u); w = g == null ? 0 : 1; at = g ?? at; } }
+    else w = (1 - this.calmW) * Math.max(0, 1 - this.move * 1.8);
+    this._gripW += (w - this._gripW) * (1 - Math.exp(-dt * 18));
+    if (this._gripW < 0.01) { this._gripZ = at; return; }
+    const I = this.I, b = this.bones, B = this._gripB ||= Object.fromEntries(['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR'].map((n) => [n, b[I[n]]]));
+    this._gripZ = gripLeft(B, this._gripW, this._gripZ, at, this.holdRange[0], this.holdRange[1], dt);
+  }
+
+  afterUpdate(dt) {
+    super.afterUpdate(dt);
+    if (!this.two) return;
+    if (this.hold != null) this._gripShaft(dt);
+    const a = this.action, d = a?.def.drop;           // 던진 무기는 잠깐 손에서 사라진다
+    if (!!d !== !!this._dropping || d) { const off = !!d && a.t / a.dur >= d[0] && a.t / a.dur < d[1]; if (off !== this._dropped) { this._dropped = off; this._applyWeaponVis(); } this._dropping = d; }
+    this.chain?.update(dt, a);
   }
 
   // 한참 가만히 서 있으면 직업에 맞는 잔동작을 한다
   update(dt) {
     const a = this.action;
+    this._dt = Math.min(0.1, dt > 0 ? dt : 0);
     if (a && a.def.top && (this.moveTarget > 0 || this.dead)) this.stop();
     if (a || this.ride || this.move > 0 || this.calmW < 0.98 || this.dead || this._stealth) this._idleT = Math.max(this._idleT, 4);
     else if ((this._idleT -= dt) <= 0) {
       this._idleT = 9 + Math.random() * 11;
-      this.play(IDLES[this.classId] && Math.random() < 0.7 ? IDLES[this.classId] : 'idleLook', 2.6 + Math.random() * 0.8);
+      const idle = (this.two ? SECOND_IDLE : IDLES)[this.classId];
+      this.play(idle && Math.random() < 0.7 ? idle : 'idleLook', 2.6 + Math.random() * 0.8);
     }
     super.update(dt);
   }
@@ -815,11 +897,14 @@ class Character extends Figure {
   gesture(dur = 1.7) { if (!this.action && !this.dead) this.play(this._grips ? 'nod' : 'talk', dur); }
 
   resolveAction(name) {
-    let a = this._actionSet.get(name);
+    const set = this.two ? this._actionSet2 : this._actionSet;
+    let a = set.get(name);
     if (a === undefined) {
-      const def = ACTIONS[name] || ACTIONS[this._fallbackName];
+      let def = this.two ? ACTIONS2[name] || ACTIONS[name] || ACTIONS2[SECOND_FALLBACK[this.classId]] : ACTIONS[name] || ACTIONS[this._fallbackName];
+      if (def && this.two) def = armsOf(def, this.dims, this.hold);
       a = def ? compileAction(this.rig, def.calm ? this.calm : this.stance, def) : null;
-      this._actionSet.set(name, a);
+      if (this.two) armTrack(a, this.I);
+      set.set(name, a);
     }
     return a;
   }
@@ -841,8 +926,7 @@ class Character extends Figure {
     for (const m of this.weaponMeshes) m.removeFromParent();
     this.weaponMeshes = [];
     const w = buildWeapon(this.weaponKind, code);
-    const hands = this.weaponKind === 'bow' ? ['handL'] : this.weaponKind === 'dagger' ? ['handR', 'handL'] : ['handR'];
-    for (const h of hands) {
+    for (const h of handsOf(this.weaponKind)) {
       // 무기는 쇠 광택이 도는 재질을 따로 쓴다(번쩍임·은신은 몸과 함께 바뀐다)
       if (!this.weaponMat) {
         this.weaponMat = makeToon({ wx: false, rim: 0.55, spec: { k: 0.42, p: 18 } });
@@ -862,6 +946,7 @@ class Character extends Figure {
       }
     }
     this.weaponTip.position.set(0, GRIP_Y, w.tipZ);
+    this.chain?.setWeapon(code);
     if (this.ride) this._stow(true);
     this._applyWeaponVis();
   }
@@ -870,10 +955,10 @@ class Character extends Figure {
   setRide(ride) {
     const was = !!this.ride;
     super.setRide(ride);
-    if (!!ride !== was) this._stow(!!ride);
+    if (!!ride !== was) { this._stow(!!ride); this._applyWeaponVis(); }
   }
   _stow(on) {
-    const hands = this.weaponKind === 'bow' ? ['handL'] : this.weaponKind === 'dagger' ? ['handR', 'handL'] : ['handR'];
+    const hands = handsOf(this.weaponKind);
     const per = this.weaponMeshes.length / hands.length;
     this.weaponMeshes.forEach((m, i) => {
       const h = Math.floor(i / per), q = STOW[this.weaponKind];
@@ -886,13 +971,15 @@ class Character extends Figure {
   }
 
   _applyWeaponVis() {
-    for (const m of this.weaponMeshes) m.visible = !this._weaponHidden && !(this._stealth && m.userData.glow);
+    for (const m of this.weaponMeshes) m.visible = !this._weaponHidden && !this._dropped && !(this._stealth && m.userData.glow);
+    this.chain?.show(!this._weaponHidden && !this.ride);
   }
 
   onStealth() { this._applyWeaponVis(); this.onOutline(!this._stealth && this._outlineOn !== false); }
 
   onOutline(on) {
     for (const m of this.weaponMeshes) for (const c of m.children) if (c.userData.outline) c.visible = on;
+    this.chain?.setOutline(on);
   }
 
   onAction(def) {
@@ -916,12 +1003,14 @@ class Character extends Figure {
   }
 
   dispose() {
+    this.chain?.dispose();
     super.dispose();
     if (this.body) { this.body.refs--; this.body = null; trimBodies(); }
   }
 }
 
 export const CHARACTER_ANIMS = Object.keys(ACTIONS);
+export const SECOND_ANIMS = Object.keys(ACTIONS2);
 export const NPC_LOOKS = Object.keys(NPC_LOOK);
 
 const variantOf = (seed) => ((seed | 0) >>> 0) % SKINS.length;
@@ -936,7 +1025,7 @@ export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bo
 // 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
 export function sameBody(model, look, seed = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) && model.scale === scaleOf(parseFace(L.fc)); }
 
-export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0 } = {}) {
+export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0 } = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
@@ -956,5 +1045,6 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
   const model = new Character(body, def, (npc || cid) + ':' + body.rig.count, npc ? null : cid, scaleOf(fc));
   if (!npc) model.setWeapon(L.weapon || '1');
+  if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;
 }

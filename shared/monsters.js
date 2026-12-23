@@ -23,6 +23,12 @@
 // look: 3D 모델 힌트. arch: 'biped'(두 발) | 'quad'(네 발) | 'serpent'(뱀)
 // drops: [{ id, p(확률), n:[최소,최대] }],  eq: { p, tier } 장비 드랍(등급은 가중치 추첨)
 
+const shade = (cls, attacks) => ({
+  name: '그림자', boss: true, lv: 20, hp: 30000, atk: 100, def: 0, xp: 0, gold: [0, 0], speed: 5.4, aggro: 99, leash: 999, radius: 0.6, attacks,
+  phases: [{ at: 0.52, haste: 1.12, seize: 1 }, { at: 0.22, haste: 1.25, atk: 1.08, text: '그림자가 마지막 힘을 짜냅니다!' }],
+  drops: [], eq: { p: 0, tier: 1 }, look: { arch: 'shade', cls, scale: 1, glow: '#9a7aff' },
+});
+
 export const MONSTERS = {
   imp: {
     name: '새끼 도깨비', habit: '방망이를 들면 옆으로 구르거나 뒤로 돌아가세요. 등 뒤를 때리면 더 아파합니다.', lv: 1, hp: 45, atk: 8, def: 0, xp: 14, gold: [1, 4], speed: 2.8, aggro: 7, leash: 24, radius: 0.5,
@@ -298,6 +304,50 @@ export const MONSTERS = {
     drops: [{ id: 'ember', p: 1, n: [3, 6] }, { id: 'essence', p: 1, n: [16, 28] }], eq: { p: 0.6, tier: 6, minRarity: 1 },
     look: { arch: 'quad', scale: 1.75, tusks: true, iron: true, eyes: '#ff9a3a', glow: '#ff7a2a' },
   },
+
+  // ---------------------------------------------------------------- 나의 그림자(각성 임무)
+  // 둘째 무기를 든 내 모습. 체력·공격력·레벨은 싸우는 사람에 맞춰 정한다(server/game/awaken.js 의 shadeDef).
+  // an: 이 공격에 쓰는 사람 몸동작. seize: 이 단계에 이르면 무기를 빼앗는다
+  shade_swordsman: shade('swordsman', [
+    { shape: 'arc', range: 4.6, angle: 150, windup: 0.62, mult: 1, cd: 1.9, trigger: 3.8, recover: 0.35, next: 7, nextP: 0.55, an: 'gSweepR' },
+    { shape: 'circle', rad: 5.2, fwd: 0, windup: 1.15, mult: 1.5, cd: 8, trigger: 5, recover: 0.7, brk: 1, an: 'gWhirl' },
+    { shape: 'rect', len: 12, wid: 3.4, windup: 1.1, mult: 1.7, cd: 7, trigger: 11, recover: 0.7, an: 'gSplit' },
+    { shape: 'proj', speed: 15, range: 20, rad: 1, n: 1, spread: 0, windup: 0.7, mult: 1.1, cd: 6, trigger: 16, recover: 0.4, an: 'gMoon' },
+    { shape: 'circle', rad: 4.4, atTarget: true, windup: 1.05, mult: 1.4, cd: 8, trigger: 14, recover: 0.6, leap: true, an: 'gChop' },
+    { shape: 'haz', pat: 'line', n: 5, gap: 0.16, rad: 2.6, delay: 0.7, windup: 0.8, mult: 1.3, cd: 10, trigger: 14, recover: 0.5, ph: 1, an: 'gSplit' },
+    { shape: 'ring', rad: 11, inner: 4, windup: 1.25, mult: 1.6, cd: 12, trigger: 11, recover: 0.6, ph: 1, an: 'gUlt' },
+    { shape: 'arc', range: 4.8, angle: 160, windup: 0.45, mult: 1.1, cd: 1, trigger: 99, recover: 0.5, ph: 9, an: 'gSweepL' },
+  ]),
+  shade_archer: shade('archer', [
+    { shape: 'rect', len: 5, wid: 1.9, windup: 0.5, mult: 0.85, cd: 1.6, trigger: 4, recover: 0.2, next: 7, nextP: 0.7, an: 'pThrustR' },
+    { shape: 'rect', len: 11, wid: 2.4, charge: true, whiff: 1.1, windup: 0.8, mult: 1.35, cd: 5.5, trigger: 11, recover: 0.6, an: 'pRush' },
+    { shape: 'circle', rad: 4.4, atTarget: true, windup: 1.0, mult: 1.4, cd: 7, trigger: 13, recover: 0.6, leap: true, an: 'pVault' },
+    { shape: 'hop', dist: 6, windup: 0.3, mult: 0, cd: 9, trigger: 4, recover: 0.2, an: 'backShot' },
+    { shape: 'haz', pat: 'chase', n: 4, gap: 0.45, rad: 2.8, delay: 0.85, windup: 0.6, mult: 1.1, cd: 10, trigger: 20, recover: 0.4, an: 'pThrow' },
+    { shape: 'circle', rad: 5.4, fwd: 0, windup: 1.1, mult: 1.5, cd: 9, trigger: 5, recover: 0.6, brk: 1, an: 'pSweep' },
+    { shape: 'ring', rad: 11, inner: 4, windup: 1.25, mult: 1.6, cd: 12, trigger: 11, recover: 0.6, ph: 1, an: 'pUlt' },
+    { shape: 'rect', len: 5.4, wid: 2.1, windup: 0.34, mult: 0.85, cd: 1, trigger: 99, recover: 0.4, ph: 9, an: 'pThrustL' },
+  ]),
+  shade_mage: shade('mage', [
+    { shape: 'proj', speed: 14, range: 16, rad: 0.9, n: 1, spread: 0, windup: 0.55, mult: 0.8, cd: 1.7, trigger: 11, recover: 0.25, next: 7, nextP: 0.6, an: 'fSweepR' },
+    { shape: 'arc', range: 7.5, angle: 100, windup: 0.95, mult: 1.4, cd: 7, trigger: 6, recover: 0.6, brk: 1, an: 'fPush' },
+    { shape: 'proj', speed: 11, range: 18, rad: 0.9, n: 7, spread: 120, windup: 0.95, mult: 0.9, cd: 8, trigger: 13, recover: 0.4, an: 'fSpin' },
+    { shape: 'circle', rad: 5, fwd: 0, windup: 0.9, mult: 1.3, cd: 7, trigger: 4.5, recover: 0.5, an: 'fCrane' },
+    { shape: 'hop', dist: 7, windup: 0.3, mult: 0, cd: 8, trigger: 4, recover: 0.2, an: 'fOn' },
+    { shape: 'haz', pat: 'chase', n: 4, gap: 0.5, rad: 3, delay: 0.9, windup: 0.6, mult: 1.1, cd: 10, trigger: 20, recover: 0.4, an: 'fUp' },
+    { shape: 'haz', pat: 'rain', n: 9, rad: 2.6, spread: 10, delay: 1.1, windup: 0.8, mult: 1.2, cd: 12, trigger: 20, recover: 0.4, ph: 1, an: 'fUlt' },
+    { shape: 'proj', speed: 14, range: 16, rad: 0.9, n: 1, spread: 0, windup: 0.4, mult: 0.8, cd: 1, trigger: 99, recover: 0.4, ph: 9, an: 'fSweepL' },
+  ]),
+  shade_assassin: shade('assassin', [
+    { shape: 'arc', range: 5.4, angle: 100, windup: 0.52, mult: 0.9, cd: 1.6, trigger: 4.8, recover: 0.25, next: 7, nextP: 0.6, an: 'cLashR' },
+    { shape: 'rect', len: 12, wid: 2.2, charge: true, whiff: 1.0, windup: 0.8, mult: 1.3, cd: 6, trigger: 12, recover: 0.5, an: 'cThrow' },
+    { shape: 'circle', rad: 6, fwd: 0, windup: 1.1, mult: 1.5, cd: 8, trigger: 5.5, recover: 0.6, brk: 1, an: 'cWhirl' },
+    { shape: 'hop', dist: 6, windup: 0.3, mult: 0, cd: 8, trigger: 4, recover: 0.2, an: 'cOn' },
+    { shape: 'circle', rad: 4, atTarget: true, windup: 0.95, mult: 1.35, cd: 7, trigger: 14, recover: 0.5, leap: true, an: 'cLeap' },
+    { shape: 'haz', pat: 'chase', n: 5, gap: 0.42, rad: 2.6, delay: 0.85, windup: 0.6, mult: 1.1, cd: 11, trigger: 20, recover: 0.4, ph: 1, an: 'cBind' },
+    { shape: 'ring', rad: 11, inner: 4, windup: 1.2, mult: 1.6, cd: 12, trigger: 11, recover: 0.6, ph: 1, an: 'cUlt' },
+    { shape: 'arc', range: 5.8, angle: 120, windup: 0.4, mult: 1, cd: 1, trigger: 99, recover: 0.45, ph: 9, an: 'cLashL' },
+  ]),
 };
 for (const [id, m] of Object.entries(MONSTERS)) m.id = id;
 export const MONSTER_IDS = Object.keys(MONSTERS);

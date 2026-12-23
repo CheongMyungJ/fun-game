@@ -8,6 +8,7 @@ import { dayKey } from '@shared/daily.js';
 import { INTERACT_RANGE } from '@shared/constants.js';
 import { dailyQuests } from '@shared/daily.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
+import { SHADOW } from '@shared/awaken.js';
 import { state, events, countItem, serverNow } from './state.js';
 import { openPanel, closePanels } from './ui/panels.js';
 import { HERDS, WARY } from '@shared/horses.js';
@@ -99,6 +100,8 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'chest': return nodeGoal('chest');
     case 'event': return eventGoal();
     case 'trial': return roleGoal('trial');
+    case 'shadow': return npcGoal(SHADOW.npc);
+    case 'swap': { const m = Object.values(MONSTERS).filter((d) => !d.boss && d.lv <= state.me.lv + 1).sort((a, b) => b.lv - a.lv)[0]; return huntGoal(m.id); }
     case 'kill': return huntGoal(o.target);
     case 'killAny': {
       const lv = state.me.lv;
@@ -181,7 +184,7 @@ export class Navigator {
   go(goal, doneFn = null) {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다
     closePanels();

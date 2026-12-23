@@ -3,62 +3,11 @@
 //   손잡이는 손 본의 (0, GRIP_Y, 0), 긴 축은 +Z
 import * as THREE from 'three';
 import { Builder, shade, mix } from './util.js';
+import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead } from './weaponkit.js';
+import { SECOND } from './weapons2.js';
 
 const PI = Math.PI;
-export const GRIP_Y = -0.045;
 const g = GRIP_Y;
-
-const TIER = [
-  null,
-  { size: 0.97, metal: '#a9a39a', metal2: '#d6cfc2', guard: '#7d5f40', wrap: '#5a3f2a', wood: '#8a5c36', accent: '#b08a54', gem: '#8fd0c0', glow: null },
-  { size: 1.0, metal: '#8f9cac', metal2: '#d8e2ec', guard: '#474c5a', wrap: '#2c2c38', wood: '#6e4628', accent: '#d8483a', gem: '#e0564a', glow: null },
-  { size: 1.05, metal: '#cfd9e4', metal2: '#f1f6fb', guard: '#c9a23f', wrap: '#22304f', wood: '#4a2f1c', accent: '#3a7bd5', gem: '#58b8f0', glow: null },
-  { size: 1.1, metal: '#e2ecf8', metal2: '#ffffff', guard: '#e8c35a', wrap: '#7a1f24', wood: '#6a1f1c', accent: '#d8402f', gem: '#8ad8ff', glow: '#9fdcff' },
-  { size: 1.16, metal: '#ffe0a0', metal2: '#fffdf0', guard: '#ffcf5a', wrap: '#3a1a10', wood: '#e08a2a', accent: '#ff8a2a', gem: '#ffb347', glow: '#ffa63a' },
-  { size: 1.2, metal: '#a4f2e6', metal2: '#ffffff', guard: '#e8483a', wrap: '#2a1050', wood: '#1f6f74', accent: '#ff5a4a', gem: '#7affea', glow: '#4affe0' },
-];
-
-// 칼날: z 를 따라 마름모 단면을 잇는다(면마다 각진 음영 → 날이 또렷하게 빛난다).
-//   st: [[z, 날 쪽 y, 등 쪽 y, 두께], ...]  (y 는 손잡이 축 기준)
-function bladeGeometry(st, body, edge, spine, y0 = GRIP_Y, x0 = 0) {
-  const cols = [new THREE.Color(spine), new THREE.Color(body), new THREE.Color(edge), new THREE.Color(body)];
-  const ring = ([z, ye, ys, t]) => { const ym = ye + (ys - ye) * 0.6; return [[x0, y0 + ys, z], [x0 + t / 2, y0 + ym, z], [x0, y0 + ye, z], [x0 - t / 2, y0 + ym, z]]; };
-  const pos = [], col = [];
-  const put = (p, c) => { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); };
-  for (let i = 0; i < st.length - 1; i++) {
-    const A = ring(st[i]), Bq = ring(st[i + 1]);
-    for (let k = 0; k < 4; k++) {
-      const k2 = (k + 1) % 4;
-      put(A[k], cols[k]); put(Bq[k2], cols[k2]); put(A[k2], cols[k2]);
-      put(A[k], cols[k]); put(Bq[k], cols[k]); put(Bq[k2], cols[k2]);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-const scaleSt = (st, k, ky = 1, kt = 1) => st.map(([z, ye, ys, t]) => { const m = (ye + ys) / 2; return [z * k, (m + (ye - m) * ky) * k, (m + (ys - m) * ky) * k, t * k * kt]; });
-
-const blade = (B, T, st, k) => B.add(bladeGeometry(scaleSt(st, k), T.metal, T.metal2, shade(T.metal, -0.14, 0.62)), null);
-// 칼날 안쪽에서 새어 나오는 빛
-const glowBlade = (G, T, st, k, z0, z1) => {
-  const last = st[st.length - 1], my = (last[1] + last[2]) / 2;
-  G.add(bladeGeometry(scaleSt(st.map((q, i) => (i === 0 ? [z0, q[1], q[2], q[3]] : i === st.length - 1 ? [z1, my - 0.004, my + 0.004, 0.004] : q)), k, 0.34, 1.35), T.glow, T.glow, T.glow), null);
-};
-// 칼자루: 감은 끈과 마디
-function hilt(B, T, z0, z1, r = 0.019, bands = 4) {
-  B.rod(r, r * 1.08, z0, z1, 10, T.wrap, { pos: [0, g, 0] });
-  for (let i = 0; i < bands; i++) { const z = z0 + ((i + 0.5) / bands) * (z1 - z0); B.rod(r * 1.19, r * 1.19, z - 0.007, z + 0.007, 10, shade(T.wrap, 0.16), { pos: [0, g, 0] }); }
-}
-const disc = (B, r, h, z, col, sx = 0.78, seg = 18) => B.add(new THREE.CylinderGeometry(r, r, h, seg), col, { scale: [sx, 1, 1], rot: [PI / 2, 0, 0], pos: [0, g, z] });
-function tassel(B, z, col, len = 0.08) {
-  B.tube([0, g, z], [0, g - 0.05, z - 0.025], 0.005, 0.005, 6, col);
-  B.orb(0.012, col, { pos: [0, g - 0.055, z - 0.027] }, 8, 6);
-  B.tube([0, g - 0.06, z - 0.029], [0, g - 0.06 - len, z - 0.045], 0.007, 0.014, 7, col, { color2: shade(col, 0.18) });
-}
-
 
 // ------------------------------------------------------------------ 환도
 const SWORD = {
@@ -162,15 +111,6 @@ const SWORD = {
   },
 };
 // 다섯 잎 꽃. ax: 꽃이 보는 축
-function flower(B, p, r, col, ax = 'x', dir = 1) {
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * PI * 2 + 0.3, u = Math.cos(a) * r * 0.62, v = Math.sin(a) * r * 0.62;
-    const s = ax === 'x' ? [0.32, 1, 1] : [1, 1, 0.32];
-    B.orb(r * 0.52, i % 2 ? col : shade(col, 0.04), { pos: ax === 'x' ? [p[0], p[1] + v, p[2] + u] : [p[0] + u, p[1] + v, p[2]], scale: s }, 8, 6);
-  }
-  B.orb(r * 0.26, '#ffd76a', { pos: ax === 'x' ? [p[0] + dir * r * 0.16, p[1], p[2]] : [p[0], p[1], p[2] + r * 0.14] }, 6, 5);
-}
-
 // ------------------------------------------------------------------ 각궁
 // 손 +Z 가 활 길이, 과녁 쪽(팔 방향)이 -Y. ctl: [과녁 쪽으로 나온 정도, 길이 방향]
 function limbs(B, ctl, k, ringOf, seg = 8, N = 28) {
@@ -184,7 +124,6 @@ function limbs(B, ctl, k, ringOf, seg = 8, N = 28) {
 const STRING_Y = 0.143, STRING_Z = 0.606;        // 시위 자리: 쏘는 동작이 이 자리를 잡는다
 const bowstring = (B, col, k) => B.tube([0, g + STRING_Y * k, -STRING_Z * k], [0, g + STRING_Y * k, STRING_Z * k], 0.0035, 0.0035, 5, col);
 const RECURVE = [[0, 0], [0.006, 0.09], [0.014, 0.24], [-0.024, 0.4], [-0.1, 0.53], [-0.152, 0.6], [-0.136, 0.655], [-0.1, 0.69]];
-const both = (fn) => { fn(1); fn(-1); };
 const BOW = {
   // 낡은 각궁: 나뭇가지를 휘어 노끈을 감은 활
   1(B, G, T, k) {
@@ -255,30 +194,6 @@ const BOW = {
 };
 
 // ------------------------------------------------------------------ 지팡이
-function shaft(B, T, top, { r = 0.0165, wob = 0.006, col = T.wood, foot = T.guard, knots = false } = {}) {
-  const rings = [];
-  for (let i = 0; i <= 12; i++) {
-    const u = i / 12, z = -0.98 + (top + 0.98) * u;
-    rings.push({ p: [Math.sin(u * 7) * wob, g + Math.cos(u * 5) * wob * 0.8, z], r: r + Math.sin(u * PI) * 0.005 + (knots && i % 3 === 1 ? 0.007 : 0) + (u > 0.85 ? (u - 0.85) * 0.04 : 0), col: mix(col, shade(col, 0.14), u) });
-  }
-  B.sweep(rings, { seg: 8, ref: [1, 0, 0], capStart: 'round', capEnd: 'flat' });
-  if (foot) B.rod(0.014, 0.02, -1.0, -0.93, 8, foot, { pos: [0, g, 0] });
-}
-function staffGrip(B, T) {
-  B.rod(0.027, 0.027, -0.08, 0.08, 10, T.wrap, { pos: [0, g, 0] });
-  for (const z of [-0.086, 0.086]) B.rod(0.03, 0.03, z - 0.007, z + 0.007, 10, T.accent, { pos: [0, g, 0] });
-}
-const collar = (B, T, top, s = 1) => B.lathe([[0.024 * s, 0], [0.036 * s, 0.012], [0.03 * s, 0.03], [0.02 * s, 0.04]], 10, T.guard, { rot: [PI / 2, 0, 0], pos: [0, g, top - 0.012] });
-function talismans(B, top) {
-  for (const [dy, dz, c] of [[0.034, -0.07, '#f7de7a'], [-0.034, -0.1, '#fbe9a0']]) {
-    B.box(0.062, 0.005, 0.17, c, { pos: [0, g + dy, top + dz - 0.06], rot: [dy > 0 ? -0.1 : 0.1, 0, 0] });
-    B.box(0.026, 0.007, 0.08, '#d0453a', { pos: [0, g + dy * 1.02, top + dz - 0.06], rot: [dy > 0 ? -0.1 : 0.1, 0, 0] });
-  }
-}
-const orbHead = (B, G, T, r, z) => {
-  (T.glow ? G : B).orb(r, T.gem, { pos: [0, g, z] }, 14, 10);
-  if (!T.glow) B.orb(r * 0.32, shade(T.gem, 0.3), { pos: [r * 0.52, g + r * 0.44, z + r * 0.44] }, 8, 6);
-};
 const STAFF = {
   // 낡은 지팡이: 옹이 진 나무 뿌리. 끝이 말려 돌멩이를 감쌌다
   1(B, G, T, k) {
@@ -470,10 +385,12 @@ const DAGGER = {
   },
 };
 
-const KIND = { sword: SWORD, bow: BOW, staff: STAFF, dagger: DAGGER };
+export { GRIP_Y };
+const KIND = { sword: SWORD, bow: BOW, staff: STAFF, dagger: DAGGER, ...SECOND };
 const cache = new Map();
 export function buildWeapon(kind, code) {
-  const set = KIND[kind], id = Object.hasOwn(set, code) ? String(code) : '1', key = kind + ':' + id;
+  // 둘째 무기는 꾸미기 무기를 들면 모두 'fine' 한 가지로 보인다
+  const set = KIND[kind], id = Object.hasOwn(set, code) ? String(code) : set.fine && !(+code) ? 'fine' : '1', key = kind + ':' + id;
   if (cache.has(key)) return cache.get(key);
   const B = new Builder(null, { uv: true }), G = new Builder(), T = TIER[+id] || TIER[3];
   const tipZ = set[id](B, G, T, T.size) || 0;

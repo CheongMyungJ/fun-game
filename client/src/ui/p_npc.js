@@ -19,6 +19,8 @@ import { faceEditor, startCode } from './facedit.js';
 import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
+import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
+import { SHADOW } from '@shared/awaken.js';
 
 const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
@@ -65,6 +67,7 @@ export function npcPanel(ctx, npcId) {
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
+    if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
     if (has('sew')) { t.push(['sew', '옷 짓기']); t.push(['face', '얼굴·몸']); }
     if (has('cook')) t.push(['cook', '요리']);
@@ -77,6 +80,7 @@ export function npcPanel(ctx, npcId) {
 
   let tab = (() => {
     const t = tabList().map((x) => x[0]);
+    if (t.includes('awaken') && !state.me.awk?.on && canDuelShade()) return 'awaken';
     if (t.includes('quest') && questRows().some((r) => r.kind !== 'lock')) return 'quest';
     return t.find((x) => x !== 'quest' && x !== 'stable' && x !== 'home') || t[0] || 'quest';
   })();
@@ -99,8 +103,9 @@ export function npcPanel(ctx, npcId) {
     faceBtn.disabled = ed.code() === state.face;
     return h('div', { class: 'npc-face' }, ed.el, h('div', { class: 'npc-face-foot' }, h('small', { class: 'muted' }, '돈은 받지 않습니다. 몇 번이든 바꿀 수 있습니다.'), faceBtn));
   };
+  const wake = awakenTab(ctx);
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home') return ctx.open('home'); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home') return ctx.open('home'); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
 
   // ---------------------------------------------------------- 임무
@@ -353,7 +358,7 @@ export function npcPanel(ctx, npcId) {
         flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
       } else if (name === 'reroll') reroll?.onEvent(msg);
     },
-    destroy() { clearTimeout(flashTimer); reroll?.destroy(); dropMirror(); dropEd(); },
+    destroy() { clearTimeout(flashTimer); reroll?.destroy(); dropMirror(); dropEd(); wake.drop(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();
@@ -366,6 +371,7 @@ export function npcPanel(ctx, npcId) {
       else if (tab === 'reroll') content = reroll.render();
       else if (tab === 'salvage') content = salvage.render();
       else if (tab === 'trial') content = renderTrial(ctx);
+      else if (tab === 'awaken') content = wake.render();
       else content = h('p', { class: 'pn-empty' }, GREET[npc.look] || '…');
       return h('div', { class: 'npc' },
         h('div', { class: 'npc-say' }, GREET[npc.look] || '무슨 일인가?', h('span', { class: 'npc-gold' }, coin(state.me?.gold || 0))),

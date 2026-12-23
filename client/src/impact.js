@@ -38,7 +38,13 @@ const N = (l, u, f) => { const d = Math.hypot(l, u, f); return [l / d, u / d, f 
 const CUT = {
   slashR: [N(1, -0.28, 0)], slashL: [N(-1, -0.28, 0)], slashDown: [N(0.12, -1, 0.1)],
   stabR: [N(0.35, 0.12, 1)], stabL: [N(-0.35, 0.12, 1)], crossSlash: [N(1, -0.85, 0), N(-1, -0.85, 0)],
+  gSweepR: [N(1, -0.1, 0)], gSweepL: [N(-1, -0.1, 0)], gChop: [N(0.08, -1, 0.1)], gMoon: [N(1, 0.4, 0)], gSplit: [N(0.05, -1, 0.1)], gUlt: [N(1, 0.1, 0)],
+  pThrustR: [N(0.12, 0, 1)], pThrustL: [N(-0.12, 0.1, 1)], pDouble: [N(0.1, 0.05, 1)], pFlurry: [N(0.1, 0.1, 1)], pSweep: [N(1, -0.1, 0)], pRush: [N(0.05, 0, 1)], pVault: [N(0, -1, 0.2)], pUlt: [N(0, -1, 0)],
+  cLashR: [N(-1, 0, 0)], cLashL: [N(1, 0, 0)], cTurn: [N(1, 0, 0)], cReap: [N(1, -0.2, -0.5)], cLeap: [N(1, -0.4, 0)],
 };
+// 붙어서 때리는 무기인가(때릴 때 내 몸도 함께 멎는다)
+export const isMelee = (cls) => !!cls && cls.weapon !== 'bow' && cls.weapon !== 'staff' && cls.weapon !== 'fan';
+export const HIT_SOUND = { sword: 'cut', dagger: 'stab', bow: 'arrow', staff: 'magic', glaive: 'cut', spear: 'stab', fan: 'magic', chain: 'cut' };
 // 칼빛이 헛돌지 않고 앞에 있는 적의 몸 한가운데를 지나가게 할 높이. 없으면 null
 export function aimHeight(ents, ent, r, range) {
   let best = null, bd = range + 1;
@@ -62,7 +68,7 @@ const toWorld = (c, r) => { const s = Math.sin(r), k = Math.cos(r); return [c[0]
 // 지금 쓰고 있는 근접 동작의 칼 방향(서버 답이 먼저 왔을 때)
 export function cutsNow(game, k) {
   const a = game.player.action;
-  return a && a.k === k && game.player.cls.range < 5 && a.def.hits.length ? cutsOf(a.def)?.map((c) => toWorld(c, a.r)) : null;
+  return a && a.k === k && isMelee(game.player.cls) && a.def.hits.length ? cutsOf(a.def)?.map((c) => toWorld(c, a.r)) : null;
 }
 
 // ------------------------------------------------------------------ 미리 맞춘 기록
@@ -120,8 +126,8 @@ export function strike(game, g, o) {
 // o: { p, dx, dz, cuts, weapon, mat, n(맞은 수), step }
 export function feel(game, o) {
   const { cam, sfx } = game, p = o.p, n = Math.min(3, 1 + (o.n - 1) * 0.5);
-  const base = o.weapon === 'dagger' ? 'stab' : o.weapon === 'bow' ? 'arrow' : o.weapon === 'staff' ? 'magic' : 'cut';
-  const rate = 1.08 - 0.2 * p + (o.step || 0) * 0.05;
+  const base = HIT_SOUND[o.weapon] || 'cut';
+  const rate = (o.weapon === 'glaive' ? 0.94 : o.weapon === 'fan' ? 1.18 : 1.08) - 0.2 * p + (o.step || 0) * 0.05;
   sfx.hit(base, { gain: 0.72 + 0.3 * p, rate });
   if (o.mat === 'wood' || o.mat === 'stone' || o.mat === 'scale') sfx.hit(o.mat, { gain: 0.4 + 0.25 * p });
   if (p > 0.45) { sfx.hit('heavy', { gain: 0.35 + 0.75 * p, rate: 1.14 - 0.24 * p }); sfx.duck(1 - 0.55 * p, 0.06 + 0.1 * p); }
@@ -174,7 +180,7 @@ export function predictShot(game, me, action, hit, g, x, z, dirX, dirZ, pal) {
 
 function land(game, me, action, hit, i, r, list, ox, oz, pal) {
   const many = action.hits.length > 2, last = i === action.hits.length - 1;
-  const melee = action.hits[0].shape !== 'proj' && !action.aim?.startsWith('ground') && game.player.cls.range < 5;
+  const melee = action.hits[0].shape !== 'proj' && !action.aim?.startsWith('ground') && isMelee(game.player.cls);
   let p = powerOf(hit);
   if (many && !last) p *= 0.75;
   const cuts = melee ? cutsOf(action, i)?.map((c) => toWorld(c, r)) : null;

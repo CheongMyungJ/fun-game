@@ -47,7 +47,7 @@ export function rewardRow(q) {
     (r.items || []).map(([id, n]) => h('span', { class: 'q-ritem' },
       itemTile(ITEMS[id].type === 'equip' ? { id, r: 1 } : { id, n }, { cls: 'mini' }), `${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`)));
 }
-export const questKind = (q) => (q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련', f: '동료' }[q.id[0]] || '이야기');
+export const questKind = (q) => (q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련', f: '동료', k: '각성' }[q.id[0]] || '이야기');
 export function objectiveRows(q) {
   if (!q.obj.length) return h('div', { class: 'q-objs' }, h('div', { class: 'q-obj' }, h('span', null, `${NPC_BY_ID[q.turnIn].name}에게 찾아가기`)));
   const prog = questProgress(q);

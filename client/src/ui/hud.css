@@ -192,6 +192,7 @@
 .run-boons i { position: absolute; right: -3px; bottom: -4px; min-width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 6px; background: #fff; color: #141a23; font: 800 calc(8.5 * var(--u))/calc(11 * var(--u)) var(--font); text-align: center; text-shadow: none; }
 #hud.in-run .hud-quests, #hud.in-run .map-time { display: none; }
 /* 던전 */
+.hud-run[data-k='awk'] { max-width: calc(214 * var(--u)); } .hud-run[data-k='awk'] .run-top b { font-size: calc(14 * var(--u)); } .run-top b, .run-time { white-space: nowrap; }
 .hud-run[data-k='dun'] { max-width: calc(236 * var(--u)); } .hud-run[data-k='dun'] .run-top b { font-size: calc(14 * var(--u)); white-space: nowrap; } .hud-run[data-k='dun'] .run-time { flex: 1 0 auto; } .run-quit { flex: none; white-space: nowrap; } .hud-run[data-k='dun'] .run-quit { padding: 0 8px; }
 .run-steps { display: flex; gap: 3px; margin: 6px 0; } .run-steps i { flex: 1; height: calc(4 * var(--u)); border-radius: 2px; background: rgba(255, 255, 255, 0.18); } .run-steps i.done { background: var(--rc); } .run-steps i.on { background: #fff; animation: glowtext 1.2s infinite; } .run-steps i.boss { flex: 1.5; box-shadow: 0 0 0 1px #ff7a63; }
 .hud-run[data-k='dun'] .run-what { font-weight: 700; color: #fff; margin: 0; line-height: 1.35; word-break: keep-all; } .run-what em { font-style: normal; color: var(--gold); }
@@ -370,6 +371,13 @@
 .act:is(.ride, .dodge) svg.ic { width: 1.05em; height: 1.05em; }
 .act.ride em { position: absolute; left: 50%; top: 100%; transform: translate(-50%, calc(-5 * var(--u))); z-index: 3; padding: 0 calc(5 * var(--u)); border-radius: calc(5 * var(--u)); background: rgba(10, 14, 20, 0.82); font-style: normal; font-size: calc(9.5 * var(--u)); font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .act.ride.on { background: #b9793a; --ring: rgba(255, 236, 205, 0.8); }
+/* 무기 바꾸기(각성한 뒤): 다른 손의 무기가 보인다 */
+.act.swap { width: calc(52 * var(--u)); height: calc(52 * var(--u)); right: calc(24 * var(--u)); bottom: calc(205 * var(--u)); font-size: calc(27 * var(--u)); --ring: rgba(255, 196, 110, 0.85); background: radial-gradient(circle at 50% 116%, rgba(255, 170, 66, 0.6), transparent 72%), rgba(13, 18, 26, 0.62); }
+.act.swap.down { background: rgba(255, 183, 74, 0.55); } .act.swap.cooling { --ring: rgba(255, 255, 255, 0.18); } .act.swap.cooling > span { opacity: 0.35; }
+.act.swap.hot:not(.cooling) { animation: hot 0.5s infinite; background: linear-gradient(145deg, #ffb74a, #f0802a); }
+.has-two .act.auto { right: calc(116 * var(--u)); bottom: calc(254 * var(--u)); }
+.ta .act:is(.skill, .attack, .ult, .swap) > span { animation: turna 0.26s; } .tb .act:is(.skill, .attack, .ult, .swap) > span { animation: turnb 0.26s; }
+@keyframes turna { from { transform: rotate(-80deg) scale(0.4); } } @keyframes turnb { from { transform: rotate(-81deg) scale(0.4); } }
 .act.dodge.gallop { --ring: rgba(255, 214, 150, 0.85); background: rgba(150, 92, 36, 0.62); font-size: calc(29 * var(--u)); }
 .act.dodge.cooling > span { opacity: 0.35; }
 
@@ -471,7 +479,7 @@
 .hud-home { position: absolute; left: calc(12px + var(--safe-l)); top: calc(12px + var(--safe-t) + 74 * var(--u)); padding: calc(9 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)); border-radius: 12px; background: rgba(12, 17, 24, 0.66); }
 .hud-home > b { font-size: calc(14 * var(--u)); color: #fff; } .hud-home > span { margin-left: calc(8 * var(--u)); font-size: calc(11 * var(--u)); color: var(--paper-2); }
 .hud-home > div { display: flex; gap: 6px; margin-top: calc(7 * var(--u)); } .hud-home .btn { pointer-events: auto; min-height: calc(32 * var(--u)); font-size: calc(12 * var(--u)); }
-#hud.at-home :is(.hud-left, .hud-mates, .act.attack, .act.skill, .act.ult, .act.dodge, .act.pot, .act.auto, .act.ride, .hud-spirit, .hud-habit) { display: none; }
+#hud.at-home :is(.hud-left, .hud-mates, .act.attack, .act.skill, .act.ult, .act.dodge, .act.pot, .act.auto, .act.ride, .act.swap, .hud-spirit, .hud-habit) { display: none; }
 #hud.at-home .act.interact { width: calc(76 * var(--u)); height: calc(76 * var(--u)); right: calc(28 * var(--u)); bottom: calc(32 * var(--u)); }
 #hud.at-home .act.interact .itc svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); } #hud.at-home .act.interact em { font-size: calc(11.5 * var(--u)); }
 #hud.decor > * { visibility: hidden; } #hud.decor > :is(.hud-toasts, .hud-feed) { visibility: visible; }

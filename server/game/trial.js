@@ -14,6 +14,7 @@ import { canAddAll } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { gather } from './invite.js';
+import { awkKill, awkDeath, leaveAwk, awkLeaveWorld, updateAwk } from './awaken.js';
 import { dunKill, dunDeath, leaveDungeon, dunLeaveWorld, dunJoinWorld } from './dungeon.js';
 import { isInt } from './util.js';
 
@@ -166,6 +167,7 @@ export function trialKill(world, m, killer) {
   const run = m.run;
   run.mons.delete(m);
   if (run.dun) return dunKill(world, m, killer);
+  if (run.awk) return awkKill(world, m);
   if (killer) countDeed(world, killer, 'kill', 1);
   if (killer && m.def.elite) countDeed(world, killer, 'elite', 1);
   if (run.state !== 'fight') return;
@@ -226,6 +228,7 @@ export function revive(world, p, mem, pct = 0.5) {
 export function trialDeath(world, p) {
   const run = p.run;
   if (run.dun) return dunDeath(world, p);
+  if (run.awk) return awkDeath(world, p);
   p.mem.down = true;
   const left = alive(run).length;
   world.send(p, { t: 'trial', s: 'down', left });
@@ -233,7 +236,7 @@ export function trialDeath(world, p) {
 }
 
 // ---------------------------------------------------------------- 나가기
-export function leaveTrial(world, p) { if (p.run?.dun) leaveDungeon(world, p); else if (p.run) exit(world, p, 'quit'); }
+export function leaveTrial(world, p) { if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run) exit(world, p, 'quit'); }
 export function handleTrialLeave(world, p) { leaveTrial(world, p); }
 
 function exit(world, p, why) {
@@ -282,6 +285,7 @@ export function trialLeaveWorld(world, p) {
   const run = p.run, mem = p.mem;
   if (!run) return;
   if (run.dun) return dunLeaveWorld(world, p);
+  if (run.awk) return awkLeaveWorld(world, p);
   if (mem.down) return detach(world, run, mem);
   mem.phoenix = p.phoenixUsed;
   mem.p = null; mem.left = world.now;
@@ -304,6 +308,7 @@ export function trialJoinWorld(world, p) {
 export function updateTrials(world, now) {
   for (const run of [...world.runs.values()]) {
     if (run.dun) continue;
+    if (run.awk) { updateAwk(world, run, now); continue; }
     for (const mem of [...run.mem]) if (!mem.p && now - mem.left > TRIAL.keepSec * 1000) detach(world, run, mem);
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'pick' && now >= run.until) finishPick(world, run);

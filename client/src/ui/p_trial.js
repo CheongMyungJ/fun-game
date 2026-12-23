@@ -64,9 +64,9 @@ export function renderTrial(ctx) {
 export function trialQuitPanel(ctx) {
   if (!state.run) return null;
   return {
-    title: state.run.d ? '던전에서 나갈까요?' : '시련을 그만둘까요?', small: true,
+    title: state.run.d ? '던전에서 나갈까요?' : state.run.awk ? '겨루기를 그만둘까요?' : '시련을 그만둘까요?', small: true,
     render: () => h('div', { class: 'ply' },
-      h('p', null, state.run?.d ? (state.run.won ? '아직 열지 않은 보물은 나갈 때 함께 챙깁니다.' : '지금까지 얻은 것은 남지만, 다시 들어오면 첫 방부터 시작합니다.') : `지금까지 넘은 층의 기록과 얻은 물건은 그대로 남습니다. 고른 가호는 사라집니다.`),
+      h('p', null, state.run?.awk ? '언제든 연화에게 말을 걸어 다시 겨룰 수 있습니다.' : state.run?.d ? (state.run.won ? '아직 열지 않은 보물은 나갈 때 함께 챙깁니다.' : '지금까지 얻은 것은 남지만, 다시 들어오면 첫 방부터 시작합니다.') : `지금까지 넘은 층의 기록과 얻은 물건은 그대로 남습니다. 고른 가호는 사라집니다.`),
       h('div', { class: 'ply-grid' },
         h('button', { class: 'btn', onclick: ctx.close }, '계속 싸우기'),
         h('button', { class: 'btn primary', onclick: () => { net.send({ t: 'trialLeave' }); ctx.close(); } }, state.run?.d ? '나가기' : '그만두기'))),

@@ -8,6 +8,7 @@ import { countItem, removeItem, canAddAll } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
 import { joinMate } from './mates.js';
 import { giveHome, homeChanged } from './home.js';
+import { awaken } from './awaken.js';
 import { dailyCredit } from './daily.js';
 import { countDeed } from './deeds.js';
 
@@ -114,6 +115,7 @@ export function handleQTurnIn(world, p, msg) {
   addXp(world, p, pay.xp || 0);
   if (pay.mate) joinMate(world, p, pay.mate);
   if (pay.home) giveHome(world, p);
+  if (pay.awk) awaken(world, p);
   if (pay.furn) for (const [k, n] of pay.furn) p.home.store[k] = (p.home.store[k] || 0) + n;
   if (pay.furn) homeChanged(world, p);
   if (def.rep) { questCredit(world, p, 'errand', def.id, 1); countDeed(world, p, 'errand', 1); }

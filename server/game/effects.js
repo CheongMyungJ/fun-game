@@ -1,5 +1,6 @@
 // 전투의 덤 규칙: 간파와 기세, 자세 무너뜨리기, 전설 장비와 산군의 가호가 주는 특별한 효과
 import { calcDamage, CRIT_MULT } from '../../shared/formulas.js';
+import { SWAP } from '../../shared/awaken.js';
 import { COMBAT, STAMINA_MAX } from '../../shared/constants.js';
 import { UNIQUE_CD } from '../../shared/gear.js';
 import { ST_STUN, ST_BROKEN, ST_STEALTH } from '../../shared/protocol.js';
@@ -83,6 +84,7 @@ export function strike(world, p, m, mult, o = {}) {
   const strong = m.def.boss || m.def.elite;
   let k = mult * (1 + (kind === 'basic' ? mods.basic : kind === 'ult' ? mods.ult : kind === 'skill' ? mods.skill : 0));
   if (strong) k *= 1 + mods.boss;
+  if (kind === 'skill' && now < p.flowUntil) k *= 1 + SWAP.bonus;       // 무기를 바꾼 기세
   if (now < m.brokenUntil) k *= COMBAT.brokenDmg;
   if (now < m.weakUntil) k *= 1 + m.weakPct;
   if (o.exec && m.hp < m.mhp * o.exec) k *= o.execMul;
@@ -110,7 +112,7 @@ export function strike(world, p, m, mult, o = {}) {
     checkPhase(world, m);
   }
   if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }
-  return { dmg, crit, k: o.k, back, block };
+  return { dmg, crit, k: o.k, back, block, mult };
 }
 
 // 특별한 효과가 주는 둘레 피해. 이 피해로는 다시 효과가 터지지 않는다
@@ -129,7 +131,7 @@ export const show = (world, p, name, x, z, rad, to) => world.sendNear(p, { t: 'f
 // 판정이 끝난 뒤(기절·넉백까지 적용한 뒤) 부른다. fx 로 준 피해에서는 부르지 않는다
 export function afterHit(world, p, m, r, kind) {
   const now = world.now;
-  if (p.orbs || p.hawk) artOnHit(world, p, m);
+  if (p.orbs || p.hawk || p.store || m.link) artOnHit(world, p, m, r);
   if (r.crit && has(p, 'thunder') && now - p.thunderAt >= 1000) {
     p.thunderAt = now;
     const x = m.x, z = m.z, n = has(p, 'thunder');

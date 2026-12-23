@@ -1,9 +1,12 @@
-// 15·25레벨 기술의 보이는 것: 바닥에 남는 덫·태극 소용돌이·결계, 몸을 도는 칼, 하늘의 매, 되받아치기, 몬스터의 기분(날뜀)
+// 시전한 뒤에도 남는 것: 바닥의 덫·태극 소용돌이·결계·꽂힌 창·돌개바람, 몸을 도는 칼·매·꽃보라·벼르기, 적을 엮은 사슬, 되받아치기
 // 판정은 모두 서버가 한다. 여기서는 zone·zoneEnd·art·fx 메시지를 그린다
 import * as THREE from 'three';
 import { groundAt } from './engine/terrain.js';
 import { serverNow } from './state.js';
 import { buzz } from './impact.js';
+import { column } from './secondfx.js';
+import { buildWeapon } from './models/weapons.js';
+import { makeToon } from './models/util.js';
 
 const TAU = Math.PI * 2;
 const C = (c) => new THREE.Color(c);
@@ -137,6 +140,29 @@ function makeHawk() {
   return g;
 }
 
+// 꽃보라의 꽃잎 하나(둥근 하트꼴)
+let petalGeo = null;
+function makePetals(n, colors) {
+  if (!petalGeo) {
+    const sh = new THREE.Shape(); sh.moveTo(0, -0.13); sh.bezierCurveTo(0.13, -0.04, 0.12, 0.11, 0.035, 0.13); sh.lineTo(0, 0.09); sh.lineTo(-0.035, 0.13); sh.bezierCurveTo(-0.12, 0.11, -0.13, -0.04, 0, -0.13);
+    petalGeo = new THREE.ShapeGeometry(sh, 5);
+  }
+  const m = new THREE.InstancedMesh(petalGeo.clone(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0 }), n), c = new THREE.Color();
+  for (let i = 0; i < n; i++) m.setColorAt(i, c.set(colors[i % colors.length]));
+  m.frustumCulled = false; m.userData.s = Array.from({ length: n }, () => ({ a: Math.random() * TAU, r: 0.25 + Math.random() * 0.75, h: Math.random(), v: 0.7 + Math.random() * 0.9, w: Math.random() * TAU }));
+  return m;
+}
+const _white = new THREE.Color('#ffffff'), _half = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), left0 = (z, t) => t < z.until;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
+let ropeGeo = null;
+// 적과 적을 잇는 사슬 한 마디
+function makeRope(n) {
+  if (!ropeGeo) { ropeGeo = new THREE.TorusGeometry(0.1, 0.035, 4, 8); ropeGeo.scale(0.75, 1, 1.7); ropeGeo.rotateY(Math.PI / 2); }
+  const m = new THREE.InstancedMesh(ropeGeo.clone(), new THREE.MeshBasicMaterial({ color: '#c8a8ff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), n);
+  m.frustumCulled = false; m.renderOrder = 4;
+  return m;
+}
+
 export class Arts {
   constructor(game) {
     this.game = game;
@@ -144,6 +170,8 @@ export class Arts {
     this.zones = new Map();     // 자리 번호 → { k, x, z, rad, until, from, obj… }
     this.orbs = new Map();      // 사람 번호 → { list, until }
     this.hawks = new Map();
+    this.stores = new Map();    // 벼르는 사람 → { until, born }
+    this.links = [];            // 사슬로 엮인 적들 { ids, until, mesh, hot }
     this.t = 0;
   }
 
@@ -165,6 +193,15 @@ export class Arts {
       z.dome = makeDome('#ffd76a'); z.dome.position.set(m.x, y - 0.1, m.z); z.dome.scale.setScalar(0.1);
       z.obj.push(z.disc, z.dome);
       fx.ring(m.x, m.z, { rad: m.rad, color: '#ffe6a0', life: 0.5 });
+    } else if (m.k === 'pin') {
+      const who = ents.get(m.o), w = buildWeapon('spear', who?.model?.weaponCode || '4'), g = new THREE.Mesh(w.geometry, makeToon({ wx: false, rim: 0.55, spec: { k: 0.42, p: 18 } }));
+      g.position.set(m.x, y + 1.25, m.z); g.rotation.set(1.36, Math.random() * TAU, 0, 'YXZ'); g.castShadow = true; g.userData.keep = true;
+      z.obj.push(g);
+    } else if (m.k === 'twister') {
+      const life = z.until - this.t;
+      column(fx, m.x, m.z, { rad: m.rad * 0.95, height: 5.2, color: '#d8fff4', edge: '#3ac8a8', life, arms: 3, follow: z }); column(fx, m.x, m.z, { rad: m.rad * 0.5, height: 6, color: '#ffffff', edge: '#8affe0', life, arms: 2, follow: z });
+    } else if (m.k === 'bloom') {
+      z.petals = makePetals(46, ['#ffb0cc', '#ffd0e0', '#ffffff', '#ff8ab0']); z.obj.push(z.petals);
     }
     for (const o of z.obj) this.scene.add(o);
     this.zones.set(m.id, z);
@@ -191,7 +228,7 @@ export class Arts {
   _dropZone(id) {
     const z = this.zones.get(id);
     if (!z) return;
-    for (const o of z.obj) { this.scene.remove(o); o.traverse?.((c) => { c.geometry?.dispose(); if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } }); }
+    for (const o of z.obj) { this.scene.remove(o); o.traverse?.((c) => { if (!o.userData.keep) c.geometry?.dispose(); c.dispose?.(); if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } }); }
     this.zones.delete(id);
   }
   // 결계 안으로 들어온 적의 탄은 거기서 스러진다
@@ -202,8 +239,12 @@ export class Arts {
 
   // ---------------------------------------------------------- 몸에 두르는 것
   onArt(m) {
-    this._dropOrbs(m.id); this._dropHawk(m.id);
+    if (!m.k || m.k === 'orbs') this._dropOrbs(m.id);
+    if (!m.k || m.k === 'hawk') this._dropHawk(m.id);
+    if (!m.k || m.k === 'store') this.stores.delete(m.id);
     const sec = (m.until - serverNow()) / 1000;
+    if (m.k === 'store' && sec > 0) this.stores.set(m.id, { until: this.t + sec, born: this.t, tick: 0 });
+    if (m.k === 'link' && sec > 0) this._link(m.g, sec);
     if (m.k === 'orbs' && sec > 0) {
       const list = Array.from({ length: m.n }, () => { const b = makeBlade('#bfe8ff'); this.scene.add(b); return b; });
       this.orbs.set(m.id, { list, until: this.t + sec, born: this.t });
@@ -231,6 +272,21 @@ export class Arts {
     });
     if (ents.me && Math.hypot(ent.x - ents.me.x, ent.z - ents.me.z) < 30) sfx.play(many ? 'swingBig' : 'stab');
   }
+  // 저승 사슬: 엮인 적들을 가까운 차례로 잇는다
+  _link(ids, sec) {
+    const { ents, fx } = this.game;
+    const mesh = makeRope(140); this.scene.add(mesh);
+    this.links.push({ ids, until: this.t + sec, mesh, hot: 0 });
+    for (const id of ids) { const e = ents.get(id); if (e) { fx.ring(e.x, e.z, { rad: 1.4 + e.radius, color: '#b89aff', life: 0.5, teeth: 16 }); fx.flash(e.x, e.y + e.height * 0.5, e.z, { color: '#c8a8ff', size: 1.6, life: 0.2 }); } }
+  }
+  // 하나가 맞아 나머지도 함께 울린다
+  onLink(m) {
+    const { ents, fx, sfx } = this.game, l = this.links.find((o) => o.ids.includes(m.g[0]));
+    if (l) l.hot = 1;
+    for (const id of m.g.slice(1)) { const e = ents.get(id); if (e) fx.flash(e.x, e.y + e.height * 0.55, e.z, { color: '#c8a8ff', size: 1.3, life: 0.14 }); }
+    sfx.play('chainHit');
+  }
+  _dropLink(l) { this.scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mesh.material.dispose(); l.mesh.dispose(); this.links.splice(this.links.indexOf(l), 1); }
   onPeck(m) {
     const h = this.hawks.get(m.id);
     if (h) h.dive = { at: this.t, to: m.to };
@@ -288,6 +344,7 @@ export class Arts {
     const t = this.t;
     for (const z of [...this.zones.values()]) {
       if (t > z.until + 0.6 || (me && Math.hypot(z.x - me.x, z.z - me.z) > 90)) { this._dropZone(z.id); continue; }
+      if (z.vx !== undefined && t > z.from && left0(z, t)) { z.x += z.vx * dt; z.z += z.vz * dt; }
       const age = t - z.born, left = z.until - t, a = Math.min(1, age / 0.3) * Math.min(1, Math.max(0, left / 0.35));
       if (z.k === 'trap') {
         z.obj[0].scale.setScalar(Math.min(1, age / 0.18));
@@ -304,7 +361,46 @@ export class Arts {
         z.dome.scale.setScalar(z.rad * (1 - Math.pow(1 - Math.min(1, age / 0.35), 3)));
         z.dome.material.uniforms.uA.value = a; z.dome.material.uniforms.uT.value = t;
         if ((z.tick -= dt) <= 0) { z.tick = 0.4; fx.glints(z.x, Math.max(groundAt(z.x, z.z), 0) + 0.6, z.z, { color: '#ffe9a0', n: 2, rad: z.rad * 0.7, life: 1, rise: 1.4 }); }
+      } else if (z.k === 'pin') {
+        const g = z.obj[0]; g.rotation.x = 1.36 + Math.sin(age * 60) * 0.05 * Math.exp(-age * 5); g.visible = left > 0;
+        if (left > 0 && (z.tick -= dt) <= 0) { z.tick = 0.5; fx.ring(z.x, z.z, { rad: z.rad, color: '#c8ff9a', life: 0.55, width: 0.5 }); g.rotation.x += 0.03; }
+      } else if (z.k === 'twister') {
+        if (left > 0 && (z.tick -= dt) <= 0) {
+          z.tick = 0.06; const an = Math.random() * TAU, r = z.rad * (0.5 + Math.random() * 0.5), y = Math.max(groundAt(z.x, z.z), 0);
+          fx.speedLines(z.x + Math.sin(an) * r, y + Math.random() * 1.6, z.z + Math.cos(an) * r, Math.cos(an), -Math.sin(an), { n: 1, color: '#e8fff8', speed: 12, rad: 0.2, life: 0.3 });
+          if (Math.random() < 0.3) fx.dust(z.x, y, z.z, { n: 1, size: 0.7, speed: 3, ring: z.rad * 0.5, life: 0.6 });
+        }
+      } else if (z.k === 'bloom') {
+        const who = ents.get(z.o); if (who) { z.x = who.x; z.z = who.z; }
+        const y0 = who ? who.y : Math.max(groundAt(z.x, z.z), 0), g = z.petals;
+        g.material.opacity = a * 0.95;
+        g.userData.s.forEach((q, i) => {
+          const an = q.a + t * q.v * (2.6 - q.r), r = z.rad * q.r * Math.min(1, age / 0.5), h = 0.25 + q.h * 2.1 + Math.sin(t * 1.7 + q.w) * 0.3;
+          _m.compose(_p.set(z.x + Math.sin(an) * r, y0 + h, z.z + Math.cos(an) * r), _q.setFromEuler(_e.set(t * 2.2 * q.v + q.w, an, t * 1.6 + q.w)), _s.setScalar(1.25)); g.setMatrixAt(i, _m);
+        });
+        g.instanceMatrix.needsUpdate = true;
+        if (left > 0 && (z.tick -= dt) <= 0) { z.tick = 1; fx.ring(z.x, z.z, { rad: z.rad, color: '#ffb0cc', life: 0.8, width: 0.4 }); }
       }
+    }
+    for (const [id, o] of [...this.stores]) {
+      const ent = ents.get(id);
+      if (!ent || ent.dead || t > o.until + 0.3) { this.stores.delete(id); continue; }
+      if ((o.tick -= dt) > 0) continue;
+      const k = Math.min(1, (t - o.born) / Math.max(1, o.until - o.born)); o.tick = 0.34 - 0.2 * k;
+      fx.aura(ent.x, ent.y, ent.z, { color: '#ffd27a', dur: 0.2, rate: 16 + 30 * k, rad: 0.7 + 0.3 * k });
+      if (k > 0.5) fx.ring(ent.x, ent.z, { rad: 1.4 + k, color: '#ffb03a', life: 0.3, width: 0.5, teeth: 14 });
+    }
+    for (const l of [...this.links]) {
+      const list = l.ids.map((id) => ents.get(id)).filter((e) => e && !e.dead);
+      if (list.length < 2 || t > l.until) { this._dropLink(l); continue; }
+      l.hot = Math.max(0, l.hot - dt * 4); l.mesh.material.opacity = 0.7 + 0.3 * l.hot; l.mesh.material.color.set('#b088ff').lerp(_white, l.hot * 0.7);
+      let j = 0;
+      for (let i = 0; i < list.length - 1 && j < 140; i++) {
+        const p = list[i], q = list[i + 1], len = Math.hypot(q.x - p.x, q.z - p.z), n = Math.min(140 - j, Math.max(2, Math.ceil(len / 0.32)));
+        const pt = (u, o) => o.set(p.x + (q.x - p.x) * u, (p.y + p.height * 0.5) * (1 - u) + (q.y + q.height * 0.5) * u - Math.sin(u * Math.PI) * Math.min(0.7, len * 0.09) + Math.sin(u * 14 - t * 18) * 0.08 * l.hot, p.z + (q.z - p.z) * u);
+        for (let k = 0; k < n; k++) { pt(k / n, _a); pt((k + 1) / n, _b); _p.copy(_a).lerp(_b, 0.5); _b.sub(_a); const d = _b.length() || 0.01; _q.setFromUnitVectors(_z, _b.multiplyScalar(1 / d)); if (k & 1) _q.multiply(_half); _m.compose(_p, _q, _s.set(1, 1, Math.max(1, d / 0.32))); l.mesh.setMatrixAt(j++, _m); }
+      }
+      l.mesh.count = j; l.mesh.instanceMatrix.needsUpdate = true;
     }
     for (const [id, o] of [...this.orbs]) {
       const ent = ents.get(id);
@@ -348,5 +444,7 @@ export class Arts {
     for (const id of [...this.zones.keys()]) this._dropZone(id);
     for (const id of [...this.orbs.keys()]) this._dropOrbs(id);
     for (const id of [...this.hawks.keys()]) this._dropHawk(id);
+    for (const l of [...this.links]) this._dropLink(l);
+    this.stores.clear();
   }
 }

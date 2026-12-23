@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { SKILLS, CLASSES } from '../../shared/classes.js';
+import { SKILLS, CLASSES, kitOf } from '../../shared/classes.js';
 import { BOONS } from '../../shared/boons.js';
 import { PASSIVES } from '../../shared/growth.js';
 import { DUNGEONS } from '../../shared/dungeons.js';
@@ -34,7 +34,10 @@ test('기술·가호·직업·던전마다 표식이 있다', () => {
   assert.deepEqual(need.filter((k) => !hasMark(k)), []);
   for (const k of MARKS) { const s = mark(k); assert.match(s, /<(path|circle|ellipse)/, k); assert.doesNotMatch(s, /undefined|NaN/, k); }
   // 한 직업 안에서 같은 그림이 겹치면 단추를 헷갈린다
-  for (const c of Object.values(CLASSES)) { const l = [...c.skills, c.ult, 'dodge', 'c_' + c.id].map((k) => mark(k)); assert.equal(new Set(l).size, l.length, c.id); }
+  for (const c of Object.values(CLASSES)) {
+    const two = kitOf(c.id, 1), sets = [[...c.skills, c.ult, 'dodge', 'c_' + c.id, 'w_' + two.weapon], [...two.skills, two.ult, 'dodge', 'w_' + two.weapon, 'c_' + c.id]];
+    for (const k of sets) { const l = k.map((x) => mark(x)); assert.ok(k.every(hasMark), c.id); assert.equal(new Set(l).size, l.length, c.id); }
+  }
 });
 
 test('화면 코드가 부르는 도장 그림이 모두 있다', () => {

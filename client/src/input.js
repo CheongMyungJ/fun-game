@@ -78,7 +78,7 @@ export class Input {
 
     const KEYMAP = {
       KeyJ: 'attack', Space: 'attack', Digit1: 's0', Digit2: 's1', Digit3: 's2', Digit4: 's3', Digit5: 's4', Digit6: 's5', Digit7: 'ult', KeyG: 'ult',
-      ShiftLeft: 'dodge', KeyK: 'dodge', KeyF: 'interact', KeyH: 'ride', KeyE: 'interact', KeyR: 'auto', KeyQ: 'potHp', KeyZ: 'potMp',
+      ShiftLeft: 'dodge', KeyK: 'dodge', KeyF: 'interact', KeyX: 'swap', Tab: 'swap', KeyH: 'ride', KeyE: 'interact', KeyR: 'auto', KeyQ: 'potHp', KeyZ: 'potMp',
       KeyI: 'inventory', KeyC: 'character', KeyM: 'map', KeyL: 'quests', Escape: 'close', Enter: 'chat',
     };
     window.addEventListener('keydown', (e) => {

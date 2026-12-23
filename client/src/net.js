@@ -116,7 +116,7 @@ function applyWelcome(msg) {
   state.me = {
     id: msg.id, name: c.name, classId: c.classId, lv: c.lv, xp: c.xp, gold: c.gold, x: c.x, z: c.z, r: c.r || 0,
     hp: c.hp, mp: c.mp, sta: c.sta ?? 100, mhp: c.mhp, mmp: c.mmp, atk: c.atk, def: c.def, crit: c.crit, dead: !!c.dead, gm: !!c.gm,
-    rage: c.rage || 0, mods: c.mods || {},
+    rage: c.rage || 0, mods: c.mods || {}, awk: c.awk || { on: 0, best: 0 }, two: 0,
   };
   state.inv = c.inv || [];
   state.eq = c.eq || {};
@@ -161,6 +161,20 @@ function applyTrial(m) {
   else if (m.s === 'floor') Object.assign(r, { phase: 'ready', f: m.f, lv: m.lv, boss: m.boss, at: m.at, ch: null, left: 0, until: 0, down: false });
   else if (m.s === 'left') Object.assign(r, { phase: 'fight', left: m.n, w: m.w, ws: m.ws, until: m.until });
   else if (m.s === 'clear') Object.assign(r, { phase: 'pick', until: 0, left: 0, cleared: m.f, down: false });
+  else if (m.s === 'down') r.down = true;
+}
+
+// 그림자 겨루기(직업 각성). 이것도 state.run 에 둔다(awk). seize: 그림자의 무기를 빼앗아 바꿔 쥘 수 있다
+function applyAwk(m) {
+  if (m.awk) state.me.awk = m.awk;
+  const r = state.run;
+  if (m.s === 'in') state.run = { awk: true, phase: 'ready', at: m.at, until: 0, seize: false, down: false };
+  else if (m.s === 'end') state.run = null;
+  else if (!r?.awk) return;
+  else if (m.s === 'go') Object.assign(r, { phase: 'fight', until: m.until, mon: m.m });
+  else if (m.s === 'seize') { r.seize = true; state.cds.swap = 0; }
+  else if (m.s === 'won') Object.assign(r, { phase: 'won', won: m.sec, until: 0 });
+  else if (m.s === 'time') Object.assign(r, { phase: 'time', until: 0 });
   else if (m.s === 'down') r.down = true;
 }
 
@@ -235,6 +249,7 @@ function dispatch(msg) {
       events.emit('deed', msg);
       break;
     case 'trial': applyTrial(msg); events.emit('trial', msg); break;
+    case 'awk': applyAwk(msg); events.emit('awk', msg); break;
     case 'sc': if (msg.s === 'on') state.scenes.set(msg.id, msg); else if (msg.s === 'end') state.scenes.delete(msg.id); events.emit('scene', msg); break;
     case 'dun': applyDun(msg); events.emit('dun', msg); break;
     case 'event':

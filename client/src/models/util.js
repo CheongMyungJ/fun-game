@@ -980,10 +980,10 @@ const LAG = {     // [빠르기(rad/s), 감쇠비]
   hips: [58, 1], torso: [52, 1], arm: [50, 0.92], fore: [44, 0.82], hand: [36, 0.72], head: [30, 0.9], leg: [54, 1], tail: [26, 0.7], root: [48, 1],
 };
 const LAG_KEYS = Object.keys(LAG), LAG_N = LAG_KEYS.length;
-const LEAD = 0.034;                 // 뒤쫓는 만큼 미리 읽어 두어 맞는 순간이 늦어지지 않게 한다
+export const LEAD = 0.034;                 // 뒤쫓는 만큼 미리 읽어 두어 맞는 순간이 늦어지지 않게 한다
 const _lag = new Float64Array(LAG_N * 4);
 let _lagDt = -1;
-function lagCoefs(dt) {
+export function lagCoefs(dt) {
   if (dt === _lagDt) return _lag;
   _lagDt = dt;
   LAG_KEYS.forEach((k, i) => {
@@ -1311,7 +1311,9 @@ export class RigModel {
     this._track(dt);
     if (!this.inWorld) this.tickFlash(dt);
 
+    if (this._bridge === true) this._bridge = P.slice();      // 자세 한 벌이 통째로 바뀌었다: 방금 모습에서 이어 간다
     this.locomotion(P, this.time, this.move, dt);
+    if (this._bridge) { for (let i = 0; i < n3 + 3; i++) D[i] = this._bridge[i] - P[i]; this._dOn = true; this._bridge = null; }
 
     // ---- 동작: 걸음 자세에서 벗어날 목표를 정한다
     let w = 0, wl = 0, wr = 0, gw = 1;
@@ -1356,6 +1358,7 @@ export class RigModel {
       P[rig.SPIN] += this._spin; P[rig.ROLL] += this._roll;
     }
 
+    this._aw = w;
     // ---- 용수철로 뒤쫓기
     if (w > 0 || this._dOn) {
       const C = lagCoefs(dt), map = this._lagMap, legs = this.legMask;

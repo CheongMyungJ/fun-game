@@ -17,6 +17,7 @@ export function handleSkUp(world, p, msg) {
     return send(world, p);
   }
   if (!skillsOf(p.classId).includes(id)) return;
+  if (SKILLS[id].two && !p.awk.on) return world.sys(p, '각성한 뒤에 단련할 수 있습니다.', 'warn');
   if (p.lv < SKILLS[id].lv) return world.sys(p, '아직 배우지 못한 기술입니다.', 'warn');
   const r = rankOf(p.sk, id);
   if (r >= RANK_MAX) return;

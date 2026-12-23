@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createCharacter, sameBody, bodyReady } from './models/character.js';
 import { strHash } from './models/util.js';
 import { createMonster } from './models/monster.js';
+import { createShade } from './models/shade.js';
 import { createNode } from './models/nature.js';
 import { createProp, PROPS } from './models/props.js';
 import { createHorse } from './models/horse.js';
@@ -166,7 +167,8 @@ export class Entities {
         // 처음 보는 차림은 만드는 데 시간이 걸린다. 기본 차림으로 먼저 세우고 한 틀에 하나씩 갈아입힌다
         const seed = strHash(e.n), lk = e.lk || '', ready = bodyReady({ classId: e.c, look: lk, seed });
         ent.wantLook = lk; ent.look = ready ? lk : lk.split('.')[0];
-        this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed }));
+        ent.two = e.w ? 1 : 0;
+        this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed, two: ent.two }));
         ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
@@ -183,7 +185,9 @@ export class Entities {
         ent.def = def; ent.mid = e.m; ent.name = (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null;
-        this._attach(ent, createMonster(e.m));
+        const shade = def.look?.arch === 'shade';
+        this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : createMonster(e.m));
+        if (shade) { ent.glow = '#5a3ad0'; ent.glowCore = '#a08aff'; ent.two = 1; if (e.ph) this.setStance(ent, 0); }
         if (e.fm) ent.model.setForm?.(e.fm, true);
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = lv - (state.me?.lv || 1);
@@ -241,7 +245,7 @@ export class Entities {
     ent.look = lk;
     if (sameBody(old, lk, seed)) { old.setWeapon(parseLook(lk).weapon || '1'); return; }
     let model;
-    try { model = createCharacter({ classId: ent.classId, look: lk, seed }); } catch (e) { console.error('겉모습 바꾸기 실패', lk, e); return; }
+    try { model = createCharacter({ classId: ent.classId, look: lk, seed, two: ent.two }); } catch (e) { console.error('겉모습 바꾸기 실패', lk, e); return; }
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; ent.tipPrev = null; }
     const g = model.group, o = old.group;
     model.inWorld = true;
@@ -256,6 +260,13 @@ export class Entities {
     this.scene.add(g);
     if (ent.glint && Math.hypot(ent.x - this.me.x, ent.z - this.me.z) < 30) this.game.fx.glints(ent.x, ent.y + 0.9, ent.z, { color: '#ffe9b0', n: 7, rad: 0.5, life: 0.6, size: 0.3, rise: 1.8 });
     ent.glint = false;
+  }
+
+  // 둘째 무기로 바꿔 쥔다(또는 되돌린다)
+  setStance(ent, two) {
+    if (!ent || (ent.two || 0) === two) return;
+    if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
+    ent.two = two; ent.model.setStance?.(two);
   }
 
   // 갈아입을 차례인 사람을 한 틀에 하나씩: 가까운 사람부터
@@ -410,10 +421,11 @@ export class Entities {
   armTrail(ent, dur, color, core, edge) {
     const model = ent.model, fx = this.game.fx;
     const kind = model.weaponKind;
-    if ((kind !== 'sword' && kind !== 'dagger') || !model.weaponTip || !model.getAnchor) return;
+    if (kind === 'bow' || kind === 'staff' || !kind || !model.weaponTip || !model.getAnchor) return;
+    const pair = kind === 'dagger' || kind === 'fan';
     if (!ent.trails) {
       ent.trails = [fx.takeTrail(color, core, edge, 0.13, 0.9)];
-      if (kind === 'dagger') ent.trails.push(fx.takeTrail(color, core, edge, 0.13, 0.9));
+      if (pair) ent.trails.push(fx.takeTrail(color, core, edge, 0.13, 0.9));
       ent.tipPrev = [new THREE.Vector3(), new THREE.Vector3()];
       ent.tipHas = false;
     } else for (const t of ent.trails) t.tint(color, core, edge);
@@ -432,7 +444,7 @@ export class Entities {
     for (let i = 0; i < tr.length; i++) {
       const bone = model.getAnchor(i === 0 ? 'handR' : 'handL');
       bone.updateWorldMatrix(true, false);
-      _tb.set(tp.x, tp.y, tp.z * 0.12).applyMatrix4(bone.matrixWorld);
+      _tb.set(tp.x, tp.y, tp.z * (tp.z > 1.2 ? 0.55 : 0.12)).applyMatrix4(bone.matrixWorld);
       _tt.set(tp.x, tp.y, tp.z * 1.05).applyMatrix4(bone.matrixWorld);
       const prev = ent.tipPrev[i];
       const sp = ent.tipHas && dt > 0 ? prev.distanceTo(_tt) / dt : 0;

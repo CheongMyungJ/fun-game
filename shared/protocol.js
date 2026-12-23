@@ -64,6 +64,7 @@
 //  skTrait   { id, v:1|2 }                     3단 이상인 기술의 비결을 고른다        skReset {}   엽전을 내고 모두 되돌리기
 //  deed      { id }                            이룬 업적의 보상 받기                  title { id | '' }   칭호 달기/떼기
 //  trialGo   { f, solo? }                      산군의 시련을 f 층부터 시작. 파티장이면 파티원에게 묻는다(solo: 혼자)
+//  awkGo     {}                                그림자와 겨루기(직업 각성). 연화 앞에서. 나갈 때는 trialLeave
 //  trialAns  { ok }   trialPick { id }         파티장의 물음에 답하기 / 가호 고르기
 //  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
 //  dunGo     { d, hard?, solo? }               던전 d 에 들어간다. 파티장이면 파티원에게 묻고, 답은 trialAns 로 한다. 나갈 때는 trialLeave
@@ -112,9 +113,9 @@
 //  proj      { id, x, z, r, speed, range, rad, n?, spread? }   몬스터가 탄 발사(연출용. 플레이어 탄은 cast 로 연출)
 //  haz       { id, x, z, rad, dur }            우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다
 //  phase     { id, p, text? }                  우두머리가 p 번째 단계로 넘어감. p 가 0 이면 처음으로 돌아감
-//  zone      { id, k:'trap'|'well'|'ward'|'decoy', o: 놓은 사람, x, z, rad, arm, until }     15·25레벨 기술이 땅에 남긴 것
+//  zone      { id, k:'trap'|'well'|'ward'|'decoy'|'pin'|'twister'|'bloom', o: 놓은 사람, x, z, rad, arm, until, vx?, vz? }   기술이 땅에 남긴 것. vx, vz: 흘러가는 빠르기
 //  zoneEnd   { id, b }                         그것이 사라짐. b: 터지며 끝났으면 1
-//  art       { id, k:'orbs'|'hawk'|'', n, until }     몸에 두른 어검·따라다니는 매. k 가 '' 면 걷힘
+//  art       { id, k:'orbs'|'hawk'|'store'|'link'|'', n, until, g? }   몸에 두른 어검·따라다니는 매·벼르기·사슬로 엮은 적들(g). k 가 '' 면 걷힘
 //  cut       { id, by, dur }                   몬스터의 예고 중인 공격을 기절로 끊음
 //  mood      { id, dur }                       몬스터가 무리의 울음에 날뜀
 //  steal     { id, n }                         몬스터가 내 엽전 n 냥을 훔쳐 달아남(쓰러뜨리면 돌려받는다)
@@ -127,7 +128,7 @@
 //                                              k 가 'fx_*' 면 고유 능력·가호가 준 피해. b: 1 등 뒤를 때림 / 2 앞을 막아 덜 아픔
 //  broke     { id, dur }                       정예·우두머리의 자세가 무너져 dur 초 동안 꼼짝 못 하고 피해를 더 받음
 //  evade     { id }                            플레이어가 맞기 직전에 굴러 간파함
-//  fx        { id, f, x, z, rad, r?, to? }     고유 능력·가호 연출. f: 'thunder'|'echo'|'gale'|'thorn'|'phoenix'|'burst'|'foxfire'
+//  fx        { id, f, x, z, rad, r?, to?, g? }  고유 능력·가호·기술 연출. f: 'thunder'|'echo'|'gale'|'thorn'|'phoenix'|'burst'|'foxfire'|'store'|'link'
 //  miss      { s, g }                          g 가 무적으로 피함
 //  hp        { id, hp, mhp }                   피해 이외의 체력 변화(회복·재생·레벨 업·귀환한 몬스터의 체력 초기화). 자기 자신 것은 me 로 온다
 //  die       { id, by }                        사망. 몬스터는 잠시 뒤 leave 됨
@@ -159,7 +160,7 @@
 //  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp} } }
 //  buffs     { b: [{ id, name, until, atk?, def?, mhp?, regen?, crit? }] }   until: 서버 시각(ms)
 //  cd        { k, until }                      스킬/물약 재사용 가능 시각 통지(서버 기준 보정용). k: 스킬 id 또는 'potion'
-//  castNo    { k, why? }                       시전 거부. why: 'cd'|'mp'|'rage'(기세)|'sta'(회피 기력)|'lv'|'stun'|'busy'|'none'
+//  castNo    { k, why? }                       시전 거부. why: 'cd'|'mp'|'rage'(기세)|'sta'(회피 기력)|'lv'|'stun'|'busy'|'none'|'two'(쥔 무기가 다르다)
 //  pos       { x, z, r? }                      강제 위치 보정/순간이동
 //  gather    { s:'start', id, dur } | { s:'done', id } | { s:'cancel', why? }
 //  node      { id, up }                        채집지 고갈(0)/재생(1)
@@ -211,6 +212,8 @@
 //  mk        장터(무역 시세 market 과 다르다). Sale: { id, it: Slot, price: 한 개 값, until, by?: 판 사람, my? }
 //            { s:'list', cat, q, sort, page, more, list:[Sale] } | { s:'mine', list:[Sale] } | { s:'low', item, r, price: 0 이면 없음 }
 //            { s:'bought', id, n } | { s:'miss', id, left }             샀음 / 못 샀음(left: 남은 수, 0 이면 없어짐). 까닭은 sys 로
+//  awk       { s:'in', at } | { s:'go', until, m: 그림자의 엔티티 id } | { s:'seize' } 무기를 빼앗음 | { s:'won', sec } | { s:'time' } | { s:'down' }
+//            { s:'end', why:'win'|'dead'|'time'|'quit', sec, rec?, awk } | { s:'on', awk }     그림자 겨루기와 각성. awk: { on: 각성했나, best: 가장 빠른 초 }
 //  daily     { daily, att }                    일일 의뢰·출석 갱신(CharState 의 같은 이름 칸과 같은 모양)
 //  sys       { text, kind? }                   시스템 알림. kind: 'info'|'good'|'warn'
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
@@ -220,7 +223,7 @@
 //  pong      { c, now }
 //
 // ---------------- 자료형 ----------------
-//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id), gn?: 문파 이름, rd?: 탄 말 '털빛.마구' }
+//  Entity(플레이어): { id, k:'p', n: 이름, c: 직업 id, lv, x, z, r, hp, mhp, st, lk: 겉모습(looks.js), ti?: 칭호(업적 id), gn?: 문파 이름, rd?: 탄 말 '털빛.마구', w?: 1 둘째 무기를 쥠 }
 //  Entity(몬스터):   { id, k:'m', m: 몬스터 id, x, z, r, hp, mhp, st, lv?: 종류와 다른 레벨, el?: 정예 종류, po?: 자세 0~100, ph?: 단계, fm?: 모습 번호, nm?: 임무의 이름표 }
 //  Entity(우리 편):  { id, k:'e', n, x, z, r, hp, mhp, st, lk·c 또는 nl: 사람 겉모습 | m: 기물 종류, own?: 분신의 주인, gh?: 맞지 않는 넋 }
 //    동료면 mt: 동료 id, own: 주인의 엔티티 id, rd?: 탄 말이 붙는다

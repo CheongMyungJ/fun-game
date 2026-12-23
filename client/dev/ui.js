@@ -23,7 +23,7 @@ window.__sent = [];
 
 const some0 = (p) => !p.get('none');
 const cls = q.get('class') || 'swordsman';
-state.me = { id: 1, name: '달빛검', classId: cls, lv: Number(q.get('lv')) || 9, xp: 2100, gold: 3480, x: 14, z: 150, r: 0.6, hp: 380, mp: 90, sta: 100, mhp: 520, mmp: 114, atk: 74, def: 41, crit: 0.11, dead: false };
+state.me = { id: 1, name: '달빛검', classId: cls, lv: Number(q.get('lv')) || 9, xp: 2100, gold: 3480, x: 14, z: 150, r: 0.6, hp: 380, mp: 90, sta: 100, mhp: 520, mmp: 114, atk: 74, def: 41, crit: 0.11, dead: false, awk: { on: Number(q.get('awk')) || 0, best: 0 } };
 const inv = [
   { id: 'pot_hp1', n: 14 }, { id: 'pot_hp2', n: 6 }, { id: 'pot_mp1', n: 9 }, { id: 'food_ssuk', n: 3 }, { id: 'food_fish', n: 2 }, { id: 'bait', n: 24 },
   { id: 'w_sword_2', r: 1, e: 2 }, { id: 'w_sword_3', r: 3, e: 0, f: 2 }, { id: 'w_bow_2', r: 0, e: 0 }, { id: 'a_feet_2', r: 2, e: 1 }, { id: 'a_body_3', r: 1, e: 0 }, { id: 'a_acc_4', r: 4, e: 3 },

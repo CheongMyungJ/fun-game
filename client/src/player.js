@@ -1,5 +1,6 @@
 // 내 캐릭터 조작: 이동·충돌, 콤보/스킬/회피, 조준 보조, 상호작용, 자동사냥, 자동 물약.
-import { CLASSES, SKILLS } from '@shared/classes.js';
+import { SKILLS, kitOf } from '@shared/classes.js';
+import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
 import { RUN_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
 import { WORLD, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
@@ -26,6 +27,13 @@ const AUTO_WHEN = {
   mg_ward: (c) => c.me.hp < c.me.mhp * 0.65 || c.tgt.boss,
   as_decoy: (c) => c.me.hp < c.me.mhp * 0.55 || c.close >= 3,
   as_exec: (c) => c.tgt.hp < c.tgt.mhp * 0.4 || c.tgt.strong,
+  sg_store: (c) => c.tgt.strong || c.near >= 2,
+  ap_throw: (c) => c.tgt.strong || c.near >= 2,
+  mf_twister: (c) => c.tgt.strong || c.near >= 2,
+  mf_petal: (c) => c.tgt.strong || c.close >= 2 || c.me.hp < c.me.mhp * 0.6,
+  mf_crane: (c) => c.tgt.strong || c.close >= 2,
+  ac_bind: (c) => c.near >= 2,
+  ac_hook: (c) => c.dist > 3,
 };
 
 const out2 = [0, 0];
@@ -64,11 +72,22 @@ export class PlayerController {
   bind(ent) {
     this.reset();
     this.ent = ent;
-    this.cls = CLASSES[state.me.classId];
+    this.stance(ent.two || 0);
     this.lastSent = { x: ent.x, z: ent.z, r: ent.r, m: 0 };
   }
 
-  cdLeft(k) { return (state.cds[k] || 0) - serverNow(); }
+  // 지금 쥔 무기. two: 둘째 무기인가(직업 각성)
+  stance(two) {
+    state.me.two = two;
+    this.cls = kitOf(state.me.classId, two);
+    this.comboStep = 0;
+    this.game.ents.setStance(this.ent, two);
+    events.emit('stance', two);
+  }
+  canTwo() { return !!(state.me.awk?.on || state.run?.seize); }
+
+  // 재사용 대기를 재는 이름(무기 바꾸기 둘은 하나를 함께 쓴다)
+  cdLeft(k) { return (state.cds[SKILLS[k]?.cdk || k] || 0) - serverNow(); }
   // 단련과 비결을 입힌 실제 동작
   actionOf(k) { return buildAction(this.cls.id, k, state.sk); }
   dodgeCost() { return state.eq.feet?.u === 'feather' ? DODGE.cost * 0.7 : DODGE.cost; }
@@ -137,7 +156,8 @@ export class PlayerController {
           if (s > 0) { const v = m.dist / (m.t1 - m.t0); this.moveBy(Math.sin(a.r) * v * s, Math.cos(a.r) * v * s); }
         }
       }
-      if (a.t >= this.cancelAt(a)) {
+      if (this.buffer?.type === 'swap' && a.t >= SWAP.early + 0.03) { this.buffer = null; this.trySwap(); }
+      else if (a.t >= this.cancelAt(a)) {
         if (this.buffer) { const b = this.buffer; this.buffer = null; this.action = null; this.exec(b); }
         else if (moving) { this.action = null; ent.model.stop(); }
         else if (a.t >= a.def.dur) this.action = null;
@@ -264,6 +284,7 @@ export class PlayerController {
   exec(b) {
     if (b.type === 'basic') this.tryBasic();
     else if (b.type === 'skill') this.trySkill(b.k);
+    else if (b.type === 'swap') this.trySwap();
     else if (b.type === 'dodge') this.tryDodge();
   }
 
@@ -274,18 +295,29 @@ export class PlayerController {
     if (this.dodge || this.busy()) { this.buffer = { type: 'basic' }; return false; }
     if (this.t > this.comboExpire) this.comboStep = 0;
     const step = this.comboStep, n = this.cls.basic.length;
-    if (!this.startAction('b' + step)) return false;
+    if (!this.startAction('b' + (step + (this.cls.two ? SECOND_BASIC : 0)))) return false;
     this.comboStep = (step + 1) % n;
     this.comboExpire = this.t + this.cls.basic[step].dur + 0.55;
     return true;
   }
 
-  trySkillIndex(i) { return this.trySkill(this.cls.skills[i]); }
+  trySkillIndex(i) { return !!this.cls.skills[i] && this.trySkill(this.cls.skills[i]); }
   tryUlt() { return this.trySkill(this.cls.ult); }
+
+  // 무기를 바꿔 쥔다. 휘두르던 동작을 끊고 바로 들어갈 수 있다
+  trySwap() {
+    const me = state.me;
+    if (me.dead || this.stunned() || state.room) return false;
+    if (!this.canTwo()) { events.emit('sys', { text: `${AWAKEN[me.classId].wname}의 길은 레벨 ${AWAKEN_LV}에 각성 임무를 마치면 열립니다.`, kind: 'info' }); return false; }
+    if (this.cdLeft('swap') > 0) return false;
+    if (this.dodge || (this.action && this.busy() && this.action.t < SWAP.early + 0.03)) { this.buffer = { type: 'swap' }; return false; }
+    return this.startAction(AWAKEN[me.classId].swap[this.cls.two ? 0 : 1]);
+  }
 
   trySkill(k) {
     const me = state.me, base = SKILLS[k], def = base && this.actionOf(k);
     if (!def || me.dead || this.stunned() || state.room) return false;
+    if (def.swap !== undefined) return this.trySwap();
     if (me.lv < def.lv) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
     if (def.ult && me.rage < COMBAT.rageMax) { events.emit('sys', { text: '기세가 가득 차야 필살기를 쓸 수 있습니다.', kind: 'info' }); return false; }
     if (this.cdLeft(k) > 0) return false;
@@ -309,6 +341,8 @@ export class PlayerController {
     if (!def || this.game.riding.tame) return false;
     this.cancelChannel();
     this.game.riding.off();
+    const was = me.two || 0;
+    if (def.swap !== undefined) this.stance(def.swap);
     let r = this.inputMoving ? this.moveYaw : ent.r;
     let d, lunge = null, leap = null, seek = null;
     const blink = def.move && def.move.blink;
@@ -322,12 +356,12 @@ export class PlayerController {
         this.target = tgt;
         if (def.aim === 'seek') seek = tgt;
         if (def.aim === 'ground') d = clamp(dist, 1.5, def.aimMax || 15);
-        if ((def.basic || !def.move) && !seek && h0?.shape === 'arc') {      // 한 걸음 모자라면 다가붙으며 벤다
-          const gap = dist - tgt.radius - (h0.range - 0.7);
+        if ((def.basic || !def.move) && !seek && (h0?.shape === 'arc' || (def.basic && h0.shape === 'rect'))) {      // 한 걸음 모자라면 다가붙으며 벤다
+          const gap = dist - tgt.radius - ((h0.range || h0.len) - 0.7);
           if (gap > 0.15 && gap < 3.4) lunge = { dist: Math.min(gap, 2.6), t0: 0, t1: 0.1 };
         }
         // 뛰어올라 내려찍기: 상대를 뛰어넘지 않고 칼이 닿는 자리에 내려선다
-        if (def.anim === 'leapSmash' && def.move) leap = { ...def.move, dist: clamp(dist - tgt.radius - 1.2, 0, def.move.dist) };
+        if ((def.anim === 'leapSmash' || def.anim === 'pVault') && def.move) leap = { ...def.move, dist: clamp(dist - tgt.radius - 1.2, 0, def.move.dist) };
       }
     }
     if (def.aim === 'ground' && d === undefined) d = def.aimDefault || 8;
@@ -335,10 +369,10 @@ export class PlayerController {
 
     const msg = { t: 'cast', k, x: r2(ent.x), z: r2(ent.z), r: r3(r) };
     if (seek) {
-      // 적의 등 뒤로 옮겨 가 마주 선다. 막힌 곳이면 갈 수 있는 데까지만
-      const x0 = ent.x, z0 = ent.z, gap = seek.radius + 1.15;
+      // 적의 등 뒤로(front: 코앞으로) 옮겨 가 마주 선다. 막힌 곳이면 갈 수 있는 데까지만
+      const x0 = ent.x, z0 = ent.z, gap = seek.radius + (def.front ? 1.5 : 1.15);
       let bx = seek.x - Math.sin(seek.r) * gap, bz = seek.z - Math.cos(seek.r) * gap;
-      if (Math.hypot(bx - x0, bz - z0) > def.aimMax) { bx = seek.x - Math.sin(r) * gap; bz = seek.z - Math.cos(r) * gap; }
+      if (def.front || Math.hypot(bx - x0, bz - z0) > def.aimMax) { bx = seek.x - Math.sin(r) * gap; bz = seek.z - Math.cos(r) * gap; }
       this.moveBy(bx - x0, bz - z0);
       if (Math.hypot(ent.x - bx, ent.z - bz) > 1.2) { ent.x = x0; ent.z = z0; this.moveBy(seek.x - Math.sin(r) * gap - x0, seek.z - Math.cos(r) * gap - z0); }
       d = Math.hypot(ent.x - x0, ent.z - z0);
@@ -351,11 +385,12 @@ export class PlayerController {
     this.action = { def, k, t: 0, r, lunge: leap || lunge };
     ent.r = r;
     if (!def.basic) {
-      this.spent = { k, cd: state.cds[k] || 0, mp: def.mp, rage: def.ult ? me.rage : 0 };   // 서버가 거절하면 되돌린다
-      state.cds[k] = serverNow() + def.cd * (def.ult ? 1 : 1 - Math.min(0.45, me.mods?.cdr || 0)) * 1000;
+      const ck = def.cdk || k;
+      this.spent = { k, ck, was, cd: state.cds[ck] || 0, mp: def.mp, rage: def.ult ? me.rage : 0 };   // 서버가 거절하면 되돌린다
+      state.cds[ck] = serverNow() + def.cd * (def.ult ? 1 : 1 - Math.min(0.45, me.mods?.cdr || 0)) * 1000;
       if (def.ult) me.rage = 0;
       me.mp = Math.max(0, me.mp - def.mp);
-      events.emit('cd', { k });
+      events.emit('cd', { k: ck });
       events.emit('me', {});
     }
     playAction(this.game, ent, this.cls, def, r, d);
@@ -365,13 +400,15 @@ export class PlayerController {
   // 서버가 시전을 거부했을 때
   castDenied(k, why) {
     if (this.action && this.action.k === k) { this.action.cut = true; this.action = null; this.ent.model.stop(); }
-    const s = this.spent, me = state.me;
+    const s = this.spent, me = state.me, def = this.actionOf(k);
+    // 쥔 무기가 서버와 어긋났으면 맞춘다
+    if (def && why !== 'none' && (def.swap !== undefined || why === 'two')) { const to = !this.canTwo() ? 0 : def.swap === undefined ? (def.two ? 0 : 1) : why === 'two' ? def.swap : s?.k === k ? s.was : 1 - def.swap; if (to !== (me.two || 0)) this.stance(to); }
     if (s?.k !== k) return;
     this.spent = null;
-    if (why !== 'cd') state.cds[k] = s.cd;     // 'cd' 는 서버가 남은 시간을 따로 알려 준다
+    if (why !== 'cd') state.cds[s.ck] = s.cd;     // 'cd' 는 서버가 남은 시간을 따로 알려 준다
     if (why !== 'mp') me.mp = Math.min(me.mmp, me.mp + s.mp);
     if (why !== 'rage') me.rage = Math.max(me.rage, s.rage);
-    events.emit('cd', { k });
+    events.emit('cd', { k: s.ck });
     events.emit('me', {});
   }
 
@@ -651,6 +688,11 @@ export class PlayerController {
       if (def.range > 0 && dist > def.range) continue;
       out.skill = k;
       return out;
+    }
+    // 쓸 기술이 떨어지면 무기를 바꿔 다른 기술들을 잇는다
+    if (this.canTwo() && this.cdLeft('swap') <= 0 && (tgt.strong || c.near >= 2 || tgt.hp > tgt.mhp * 0.5)) {
+      const two = this.cls.two ? 0 : 1, ready = kitOf(me.classId, two).skills.filter((k) => !SKILLS[k].manual && me.lv >= SKILLS[k].lv && this.cdLeft(k) <= 0 && me.mp >= SKILLS[k].mp && (!AUTO_WHEN[k] || AUTO_WHEN[k](c)));
+      if (ready.length >= 2) { out.skill = AWAKEN[me.classId].swap[two]; return out; }
     }
     out.attack = true;
     return out;

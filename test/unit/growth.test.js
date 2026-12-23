@@ -33,7 +33,8 @@ test('단련: 점수 계산과 저장된 값 정리', () => {
   assert.equal(pointsTotal(1), 0);
   assert.equal(pointsTotal(14), 13);
   assert.equal(pointsTotal(15), 16, '새 기술을 배울 때 2점을 더 얻는다');
-  assert.equal(pointsTotal(MAX_LEVEL), 33);
+  assert.equal(pointsTotal(20), 25, '둘째 무기를 얻을 때 4점을 더 얻는다');
+  assert.equal(pointsTotal(MAX_LEVEL), 37);
   const sk = { r: { sw_dash: 4 }, t: { sw_dash: 2 }, p: { might: 3 } };
   assert.equal(pointsSpent(sk), 6);
   assert.equal(pointsLeft(10, sk), 3);
@@ -137,7 +138,7 @@ test('몬스터: 정예와 우두머리 단계', () => {
   for (const id of ELITE_IDS) { const base = scaleDef(MONSTERS.wolf, 10), e = eliteDef(base, id); assert.ok(e.elite === id && e.hp > base.hp && e.xp > base.xp, id); }
   for (const m of Object.values(MONSTERS)) {
     let last = 1;
-    for (const ph of m.phases || []) { assert.ok(ph.at > 0 && ph.at < last, m.id); last = ph.at; assert.ok(ph.text && (ph.haste || 1) >= 1 && (ph.atk || 1) >= 1, m.id); if (ph.call) assert.ok(MONSTERS[ph.call.m] && ph.call.n > 0, `${m.id} 부르는 졸개`); }
+    for (const ph of m.phases || []) { assert.ok(ph.at > 0 && ph.at < last, m.id); last = ph.at; assert.ok((ph.text || ph.seize) && (ph.haste || 1) >= 1 && (ph.atk || 1) >= 1, m.id); if (ph.call) assert.ok(MONSTERS[ph.call.m] && ph.call.n > 0, `${m.id} 부르는 졸개`); }
     for (const a of m.attacks) assert.ok(['arc', 'circle', 'rect', 'proj', 'ring', 'haz', 'hop', 'howl'].includes(a.shape), `${m.id} ${a.shape}`);
   }
 });

@@ -29,6 +29,8 @@
 //   seek  : 겨눈 적의 등 뒤로 옮겨 간다(cast 의 d 만큼). 체력이 exec 아래면 피해가 execMul 배, 쓰러뜨리면 곧바로 다시 쓸 수 있다
 //
 // 필살기(ult: true)는 내공 대신 기세(rage)를 다 써서 낸다. 기술 단련과 비결은 growth.js 의 resolveAction 이 덧입힌다.
+// 레벨 20에 얻는 둘째 무기와 그 기술은 awaken.js 에 있다.
+import { AWAKEN, AWAKEN_SKILLS, SECOND_BASIC } from './awaken.js';
 
 export const SKILLS = {
   // ------------------------------------------------------------ 검객
@@ -224,6 +226,8 @@ export const SKILLS = {
     fx: { kind: 'spin', color: '#e8dcff' },
     desc: '달빛 아래 여러 그림자로 나뉘어 둘레의 적을 난도질한다. 쓰는 동안 무적.',
   },
+
+  ...AWAKEN_SKILLS,
 };
 
 // 기본 공격 콤보 단계. 시전 id 는 'b0', 'b1', ... (직업별 basic 배열의 인덱스)
@@ -277,13 +281,17 @@ export const CLASSES = {
 };
 export const CLASS_IDS = Object.keys(CLASSES);
 
-// 시전 id('b0'.. 또는 스킬 id)로 동작 정의를 찾는다.
-export function getAction(classId, k) {
-  const c = CLASSES[classId];
-  if (!c || typeof k !== 'string') return null;
-  if (k[0] === 'b' && k.length === 2) {
-    const i = k.charCodeAt(1) - 48;
-    return c.basic[i] ? { id: k, basic: true, step: i, ...c.basic[i] } : null;
-  }
-  return c.skills.includes(k) || k === c.ult ? SKILLS[k] : null;
+// 지금 든 무기에 맞는 직업 정의. two: 둘째 무기를 들었나
+const KITS = Object.fromEntries(CLASS_IDS.map((id) => [id, [CLASSES[id], { ...CLASSES[id], ...AWAKEN[id], two: 1 }]]));
+export const kitOf = (classId, two) => KITS[classId]?.[two ? 1 : 0];
+
+// 시전 id('b0'.. 또는 스킬 id)로 동작 정의를 찾는다. two 가 달린 동작은 둘째 무기의 것이다
+const actions = new Map();
+for (const id of CLASS_IDS) for (const two of [0, 1]) {
+  const kit = KITS[id][two];
+  kit.basic.forEach((b, i) => { const k = 'b' + (two ? i + SECOND_BASIC : i); actions.set(id + k, { id: k, basic: true, step: i, two, ...b }); });
+  for (const k of [...kit.skills, kit.ult]) actions.set(id + k, Object.assign(SKILLS[k], two ? { two } : null));
 }
+// 무기를 바꾸는 동작은 어느 쪽을 들고 있든 찾을 수 있다
+for (const id of CLASS_IDS) for (const k of AWAKEN[id].swap) actions.set(id + k, SKILLS[k]);
+export const getAction = (classId, k) => (typeof k === 'string' && actions.get(classId + k)) || null;

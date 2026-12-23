@@ -194,6 +194,14 @@ export class Sfx {
       case 'swing': N('bandpass', 700, 3200, 0.15, 0.34, 1.1); N('highpass', 2500, 6000, 0.1, 0.07, 0.7, 0.03); break;
       case 'swingBig': N('bandpass', 380, 2400, 0.24, 0.42, 0.9); N('bandpass', 900, 4200, 0.16, 0.16, 1.4, 0.06); T('sine', 150, 70, 0.16, 0.12, 0.05); break;
       case 'stab': N('bandpass', 2200, 5600, 0.08, 0.3, 1.6); N('highpass', 5000, 8000, 0.05, 0.08, 0.7, 0.02); break;
+      case 'thrust': N('bandpass', 1200, 4600, 0.09, 0.34, 1.3); N('highpass', 3600, 7600, 0.07, 0.1, 0.7, 0.02); T('sine', 240, 110, 0.07, 0.07); break;
+      case 'gust': N('bandpass', 420, 1500, 0.26, 0.34, 0.7); N('highpass', 1800, 4200, 0.18, 0.07, 0.6, 0.04); break;
+      case 'chain': for (let i = 0; i < 6; i++) { T('triangle', 3100 + ((i * 733) % 900), 2500, 0.035, 0.06, i * 0.045); N('highpass', 5200, 7600, 0.03, 0.09, 0.8, i * 0.045); } N('bandpass', 700, 2600, 0.24, 0.18, 1); break;
+      case 'chainSwing': N('bandpass', 620, 2900, 0.16, 0.3, 1.1); for (let i = 0; i < 3; i++) { T('triangle', 3300 + i * 260, 2600, 0.03, 0.045, 0.02 + i * 0.05); N('highpass', 5600, 7800, 0.025, 0.06, 0.8, 0.02 + i * 0.05); } break;
+      case 'chainHit': T('triangle', 1900, 900, 0.1, 0.13); T('square', 2700, 1800, 0.04, 0.05); for (let i = 0; i < 5; i++) N('highpass', 4800, 7400, 0.03, 0.09, 0.8, 0.04 + i * 0.035); break;
+      case 'swapOn': T('triangle', 880, 1760, 0.12, 0.1); T('sine', 1320, 2640, 0.2, 0.09, 0.05); N('bandpass', 900, 4200, 0.18, 0.26, 1.1); break;
+      case 'swapOff': T('triangle', 1760, 990, 0.12, 0.09); N('highpass', 3000, 7000, 0.14, 0.16, 0.8); break;
+      case 'bloom': for (const [f, d] of [[784, 0], [988, 0.07], [1175, 0.14], [1568, 0.21]]) T('sine', f, f, 0.36, 0.09, d); N('bandpass', 700, 2400, 0.4, 0.14, 0.8); break;
       case 'dash': N('bandpass', 500, 2600, 0.12, 0.3, 0.8); N('bandpass', 2600, 700, 0.18, 0.22, 0.8, 0.1); break;
       case 'bow': N('bandpass', 2400, 700, 0.1, 0.3, 2); T('triangle', 560, 170, 0.1, 0.16); N('highpass', 4000, 7000, 0.07, 0.06, 0.7, 0.02); break;
       case 'bowBig': N('bandpass', 2000, 500, 0.16, 0.4, 1.6); T('triangle', 420, 110, 0.16, 0.22); T('sine', 130, 45, 0.22, 0.3); N('highpass', 3500, 8000, 0.14, 0.1, 0.7, 0.03); break;

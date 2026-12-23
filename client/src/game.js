@@ -26,7 +26,7 @@ import { Riding } from './riding.js';
 import { showOverlay, hideOverlay } from './ui/overlay.js';
 import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
-import { CLASSES } from '@shared/classes.js';
+import { CLASSES, kitOf } from '@shared/classes.js';
 import { resolveAction } from '@shared/growth.js';
 import { areaAt, TOWNS } from '@shared/world.js';
 import { EVENT } from '@shared/fieldevents.js';
@@ -308,6 +308,7 @@ export class Game {
       if (a[0] === 's' && a.length === 2) p.trySkillIndex(+a[1]);
       else if (a === 'ult') p.tryUlt();
       else if (a === 'dodge') p.tryDodge();
+      else if (a === 'swap') p.trySwap();
       else if (a === 'interact') { if (this.riding.tame) this.riding.pull(); else p.interact(); }
       else if (a === 'ride') this.riding.toggle();
       else if (a === 'auto') p.setAuto(!state.auto);
@@ -333,6 +334,7 @@ export class Game {
     events.on('guild', () => { if (this.ents.me) this.ents.setGuild(this.ents.me, state.guild?.n); });
     events.on('trial', (m) => this._onTrial(m));
     events.on('dun', (m) => this._onDun(m));
+    events.on('awk', (m) => this._onAwk(m));
     events.on('eq', () => this.ents.refreshMyLook());
     events.on('dress', () => this.ents.refreshMyLook());
     events.on('q', () => this.ents.refreshNpcMarkers());
@@ -360,8 +362,10 @@ export class Game {
       const ent = E.get(m.id);
       if (!ent || ent.isMe || (ent.kind !== 'p' && !ent.mate)) return;
       if (m.k === 'dodge') { ent.r = ent.tr = m.r; ent.model.play?.('dodge', DODGE.dur); playDodge(this, ent, m.r); return; }
-      const cls = CLASSES[ent.classId], def = resolveAction(ent.classId, m.k, 1, m.v);
-      if (!cls || !def) return;
+      const def = CLASSES[ent.classId] && resolveAction(ent.classId, m.k, 1, m.v);
+      if (!def) return;
+      if (ent.kind === 'p') E.setStance(ent, def.swap ?? (def.two ? 1 : 0));
+      const cls = kitOf(ent.classId, ent.two);
       ent.tx = m.x; ent.tz = m.z;
       if (Math.hypot(ent.x - m.x, ent.z - m.z) > 3) { ent.x = m.x; ent.z = m.z; }
       playAction(this, ent, cls, def, m.r, m.d);
@@ -414,7 +418,7 @@ export class Game {
       playDeath(this, ent);
       if (ent.isMe) {
         state.me.dead = true; state.me.hp = 0;
-        this.player.reset(); this.player.ent = ent; this.player.cls = CLASSES[state.me.classId];
+        this.player.reset(); this.player.ent = ent; this.player.stance(state.me.two || 0);
         if (state.auto) this.player.setAuto(false);
         closePanels();
         this.hud.refreshMe(); this.hud.showDeath();
@@ -477,6 +481,24 @@ export class Game {
     if (m.s === 'boons') { this.sfx.play('boon'); this.fx.pillar(me.x, me.z, { color: '#ffd76a', rad: 1.6, height: 8, life: 0.9 }); this.fx.sigil(me.x, me.z, { rad: 2.6, color: '#ffd76a', life: 1 }); this.fx.glints(me.x, me.y + 1, me.z, { color: '#ffe9a0', n: 12, rad: 0.9, life: 0.9, rise: 1.8 }); }
     if (m.s === 'clear') { this.sfx.play('clear'); this.slow(0.4, 0.35); for (let i = 0; i < 3; i++) this.ents.later(i * 0.18, () => this.fx.ring(me.x, me.z, { rad: 6 + i * 4, color: '#ffd76a', life: 0.7 })); }
     if (m.s === 'floor' && m.boss) this.sfx.play('alarm');
+  }
+
+  // 그림자 겨루기와 각성
+  _onAwk(m) {
+    const me = this.ents.me, { fx, sfx, cam } = this;
+    if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; if (m.s === 'in') { closePanels(); cam.yaw = Math.PI; } }
+    if (!me) return;
+    // 겨루는 동안에만 빌려 쥔 무기는 끝나면 놓는다
+    if ((m.s === 'in' || (m.s === 'end' && !state.me.awk?.on)) && state.me.two) this.player.stance(0);
+    const col = CLASSES[state.me.classId].color, wave = (n, c) => { for (let i = 0; i < n; i++) this.ents.later(i * 0.16, () => fx.ring(me.x, me.z, { rad: 5 + i * 4, color: c, life: 0.7 })); };
+    if (m.s === 'go') { const s = this.ents.get(m.m); sfx.play('alarm'); if (s) { fx.pillar(s.x, s.z, { color: '#9a7aff', rad: 1.8, height: 10, life: 1 }); fx.smoke(s.x, s.y, s.z, { color: '#2a1a48', n: 14, life: 0.9, size: 1.1 }); } }
+    else if (m.s === 'seize') {      // 그림자의 손을 떠난 무기가 내게 온다
+      const s = [...this.ents.map.values()].find((e) => e.kind === 'm' && !e.dead);
+      this.slow(0.35, 0.5); sfx.play('charge'); cam.punch(3); fx.pillar(me.x, me.z, { color: '#ffd76a', rad: 1.3, height: 8, life: 1 }); fx.glints(me.x, me.y + 1.2, me.z, { color: '#ffe9a0', n: 16, rad: 1, life: 0.9, rise: 2 });
+      if (s) this.ents.setStance(s, 0);
+      if (s) for (let i = 0; i < 6; i++) this.ents.later(i * 0.04, () => { const k = i / 6; fx.flash(s.x + (me.x - s.x) * k, me.y + 1.2 + Math.sin(k * Math.PI) * 1.6, s.z + (me.z - s.z) * k, { color: '#ffe9a0', size: 1.6, life: 0.3 }); });
+    } else if (m.s === 'won') { sfx.play('clear'); this.slow(0.3, 0.5); wave(4, '#b89aff'); }
+    else if (m.s === 'on') { sfx.play('levelup'); this.slow(0.4, 0.5); wave(3, col); fx.pillar(me.x, me.z, { color: col, rad: 2, height: 12, life: 1.5 }); fx.sigil(me.x, me.z, { rad: 4, color: col, life: 1.8 }); fx.glints(me.x, me.y + 1.2, me.z, { color: '#ffffff', n: 26, rad: 1.6, life: 1.4, rise: 2.4 }); }
   }
 
   // 가까운 봉인 자리를 바닥에 그려 준다

@@ -1,9 +1,10 @@
 // 전투 동작의 시각·청각 연출을 예약한다. (판정은 서버가 한다)
 import { MONSTERS } from '@shared/monsters.js';
-import { CLASSES } from '@shared/classes.js';
+import { CLASSES, kitOf } from '@shared/classes.js';
 import { state } from './state.js';
 import { groundAt } from './engine/terrain.js';
-import { strike, feel, critPop, launch, predictArea, predictShot, takePredicted, noteServed, learnDamage, powerFromKey, stopOf, matOf, buzz, aimHeight, cutsNow } from './impact.js';
+import { start2, hit2, lead2, storeBurst, SECOND_WEAPONS, PAL2, SKILL_PAL2 } from './secondfx.js';
+import { strike, feel, critPop, launch, predictArea, predictShot, takePredicted, noteServed, learnDamage, powerFromKey, stopOf, matOf, buzz, aimHeight, cutsNow, isMelee, HIT_SOUND } from './impact.js';
 
 // 직업별 기본 색(심·몸·가장자리)과 기술별 색
 const PAL = {
@@ -33,6 +34,7 @@ const SKILL_PAL = {
   fx_thunder: { main: '#ffe94a' }, fx_echo: { main: '#a8f0ff' }, fx_gale: { main: '#b8ffd8' }, fx_thorn: { main: '#c8ff8a' }, fx_burst: { main: '#ff9a5a' }, fx_foxfire: { main: '#7ad8ff' },
   fx_parry: { main: '#ffe08a', core: '#ffffff' }, fx_orb: { main: '#bfe8ff', core: '#ffffff' }, fx_trap: { main: '#ffe07a' }, fx_peck: { main: '#ffd890' }, fx_well: { main: '#8fb8ff' }, fx_decoy: { main: '#b89aff' },
 };
+Object.assign(SKILL_PAL, SKILL_PAL2);
 const FINISH = { main: '#ffb49a', core: '#fff6ee', edge: '#ff3b2a' };      // 검객 연속기의 마지막 내려베기
 const CUTTABLE = '#2fa8ff';      // 도중에 끊을 수 있는 큰 기술의 예고 색
 const MON = { main: '#ff9a7a', core: '#fff0e0', edge: '#e0301a' };
@@ -55,13 +57,13 @@ export function playAction(game, ent, cls, action, r, d) {
   ent.r = ent.tr = r;
   ent.model.play(action.anim, action.dur);
   const id = action.id, basic = !!action.basic, step = action.step || 0;
-  const weapon = cls.weapon;
-  const pal = SKILL_PAL[id] || (weapon === 'sword' && basic && action.anim === 'slashDown' ? FINISH : PAL[cls.id]) || PAL.swordsman;
+  const weapon = cls.weapon, two = SECOND_WEAPONS.has(weapon);
+  const pal = SKILL_PAL[id] || (weapon === 'sword' && basic && action.anim === 'slashDown' ? FINISH : (two ? PAL2 : PAL)[cls.id]) || PAL.swordsman;
   const kind = action.fx?.kind || (weapon === 'bow' ? 'arrow' : weapon === 'staff' ? 'bolt' : 'melee');
   const mine = !!ent.isMe;
   const near = mine || (ents.me && Math.hypot(ent.x - ents.me.x, ent.z - ents.me.z) < 34);
   const fX = Math.sin(r), fZ = Math.cos(r);
-  const melee = weapon === 'sword' || weapon === 'dagger';
+  const melee = weapon === 'sword' || weapon === 'dagger' || two;
   const play = (n) => { if (near) sfx.play(n); };
   const tok = mine ? game.player.action : null;       // 구르기로 끊긴 동작은 미리 맞춰 보지 않는다
   if (tok) tok.at = ents.clock;
@@ -87,7 +89,8 @@ export function playAction(game, ent, cls, action, r, d) {
   }
 
   // ---- 시작할 때의 연출
-  if (action.art) playArtStart(game, ent, action, kind, r, gx, gz, pal, play);
+  if (action.swap !== undefined) playSwap(game, ent, action, pal, near);
+  if (two && start2(game, ent, action, kind, r, gx, gz, pal, play)) { /* 둘째 무기는 secondfx.js 가 맡는다 */ } else if (action.art) playArtStart(game, ent, action, kind, r, gx, gz, pal, play);
   else if (kind === 'blink') {
     const sx = ent.x, sy = ent.y, sz = ent.z;
     fx.smoke(sx, sy, sz, { color: pal.main, n: 6, life: 0.45, size: 0.7 });
@@ -136,7 +139,8 @@ export function playAction(game, ent, cls, action, r, d) {
     // 내 공격은 서버 답을 기다리지 않고 닿는 순간 바로 반응한다
     if (mine && hit.shape !== 'proj') ents.schedule(ent, hit.t, () => predictArea(game, ent, action, hit, i, r, gx, gz, pal, tok));
     // 베기 궤적은 칼이 지나가는 순간에 맞춰 판정보다 조금 먼저 그린다
-    ents.schedule(ent, hit.shape === 'arc' ? Math.max(0, hit.t - (weapon === 'dagger' ? 0.04 : 0.075)) : hit.t, () => {
+    ents.schedule(ent, two ? Math.max(0, hit.t - lead2(weapon, hit)) : hit.shape === 'arc' ? Math.max(0, hit.t - (weapon === 'dagger' ? 0.04 : 0.075)) : hit.t, () => {
+      if (two && hit2(game, ent, action, kind, hit, i, r, gx, gz, pal, step)) return;
       const x = ent.x, y = ent.y, z = ent.z;
       if (hit.shape === 'arc') {
         const flip = (step + i) % 2 === 1;
@@ -237,7 +241,7 @@ export function playAction(game, ent, cls, action, r, d) {
           fx.sparks(cx, cy + 0.8, cz, { color: pal.main, n: 8, speed: 6, gravity: 2 });
         } else fx.ring(cx, cz, { rad: hit.rad, color: pal.main });
       } else if (hit.shape === 'proj') {
-        const pk = kind === 'fireball' ? 'fireball' : weapon === 'bow' ? 'arrow' : 'bolt';
+        const pk = kind === 'fireball' ? 'fireball' : weapon === 'bow' ? 'arrow' : two ? 'crescent' : 'bolt';
         const big = !!action.fx?.big;
         for (const yaw of fanYaws(r, hit.n || 1, hit.spread || 0)) {
           fx.projectile({ x: x + Math.sin(yaw) * 0.7, y: y + 1.25, z: z + Math.cos(yaw) * 0.7, yaw, speed: hit.speed, range: hit.range, rad: hit.rad, kind: pk, color: pal.main, core: pal.core, edge: pal.edge, pierce: !!hit.pierce, explode: hit.explode || 0, big,
@@ -253,10 +257,19 @@ export function playAction(game, ent, cls, action, r, d) {
         } else if (pk === 'fireball') {
           fx.flames(x + fX * 0.7, y + 1.2, z + fZ * 0.7, { n: 5, rad: 0.25, size: 0.6 });
           if (near) sfx.play('cast');
-        } else if (near && i > 0) sfx.play(pk === 'arrow' ? 'bow' : 'cast');
+        } else if (near && i > 0) sfx.play(pk === 'arrow' ? 'bow' : pk === 'crescent' ? 'gust' : 'cast');
       }
     });
   });
+}
+
+// 무기를 바꿔 쥔다: 앞 무기가 빛으로 흩어지고 새 무기가 번쩍이며 잡힌다
+function playSwap(game, ent, action, pal, near) {
+  const { fx, sfx } = game, y = ent.y + 1.1;
+  fx.ringBB(ent.x, y, ent.z, { color: pal.main, size: 2.6, life: 0.26 });
+  fx.glints(ent.x, y, ent.z, { color: pal.main, n: 9, rad: 0.8, life: 0.5, rise: 1.8 });
+  fx.flash(ent.x + Math.sin(ent.r) * 0.6, y + 0.2, ent.z + Math.cos(ent.r) * 0.6, { color: pal.main, size: 1.7, life: 0.16 });
+  if (near) sfx.play(action.swap ? 'swapOn' : 'swapOff');
 }
 
 // 15·25레벨 기술을 펼치는 순간. 뒤이어 남는 것은 arts.js 가 그린다
@@ -528,6 +541,8 @@ export function playPerk(game, ent, m) {
   else if (m.f === 'orb') game.arts.onOrb(m);
   else if (m.f === 'peck') game.arts.onPeck(m);
   else if (m.f === 'decoy') game.arts.onDecoyEnd(m);
+  else if (m.f === 'store') { game.arts.onArt({ id: m.id, k: '', until: 0 }); storeBurst(game, m); }
+  else if (m.f === 'link') game.arts.onLink(m);
   else if (m.f === 'thunder') { fx.lightning(m.x, m.z, { color: '#ffe94a', rad: m.rad }); sfx.play('thunder'); }
   else if (m.f === 'echo') { fx.thrust(m.x, y + 1.1, m.z, m.r, { len: m.rad, width: 1.5, color: '#a8f0ff', edge: '#3a9ad8', life: 0.3 }); sfx.play('dash'); }
   else if (m.f === 'gale') { for (let i = 0; i < 2; i++) fx.spin(m.x, y, m.z, { rad: m.rad * (1 - i * 0.3), color: '#b8ffd8', edge: '#3ab87a', life: 0.42, height: 0.7 + i * 0.7, yaw: i * 2, flip: i === 1 }); fx.dust(m.x, y, m.z, { n: 6, speed: 3.4, ring: 1.4 }); }
@@ -552,7 +567,7 @@ export function eliteGlow(game, ent, dt) {
   if (ent.glowT > 0) return;
   ent.glowT = 0.16;
   const a = Math.random() * Math.PI * 2, r = ent.radius * 1.1;
-  game.fx.flames(ent.x + Math.sin(a) * r, ent.y + 0.1, ent.z + Math.cos(a) * r, { n: 1, rad: 0.15, size: 0.7 + ent.radius * 0.3, speed: 1.5, life: 0.6, color: ent.glow, core: '#ffffff' });
+  game.fx.flames(ent.x + Math.sin(a) * r, ent.y + 0.1, ent.z + Math.cos(a) * r, { n: 1, rad: 0.15, size: ent.glowCore ? 0.5 : 0.7 + ent.radius * 0.3, speed: 1.5, life: 0.6, color: ent.glow, core: ent.glowCore || '#ffffff' });
 }
 
 // 몬스터 탄 (서버의 proj 메시지)
@@ -612,11 +627,11 @@ export function playHit(game, m) {
   } else if (mine) {
     if (!pre && !perk) noteServed(g, m.k);
     if (pre && !crit) learnDamage(game, g, pre.mult, m.d);
-    const pal = SKILL_PAL[m.k] || PAL[me.classId], melee = CLASSES[me.classId]?.range < 5 && !perk && dist < 6;
+    const cls = game.player.cls || CLASSES[me.classId], pal = SKILL_PAL[m.k] || (me.two ? PAL2 : PAL)[me.classId], melee = isMelee(cls) && !perk && dist < 7;
     if (!pre) {
       const cuts = cutsNow(game, m.k);
       strike(game, g, { dx, dz, p, color: pal.main, core: pal.core, cuts, mine: true, melee });
-      feel(game, { p: perk ? 0.3 : p, dx, dz, cuts, weapon: perk ? 'staff' : CLASSES[me.classId]?.weapon, mat: matOf(g), n: 1 });
+      feel(game, { p: perk ? 0.3 : p, dx, dz, cuts, weapon: perk ? 'staff' : cls.weapon, mat: matOf(g), n: 1 });
     }
     if (crit) { critPop(game, g, dx, dz, p); if (g.last) g.last.crit = true; }
     if (m.b === 2) { fx2block(game, g, dx, dz); }
@@ -624,10 +639,10 @@ export function playHit(game, m) {
     game.hud.combo();
     if (g.kind === 'm' && !game.player.target) game.player.target = g;
   } else if (near) {
-    const pal = SKILL_PAL[m.k] || PAL[sCls];
+    const pal = SKILL_PAL[m.k] || (s?.two ? PAL2 : PAL)[sCls];
     strike(game, g, { dx, dz, p: Math.min(1, p + (crit ? 0.2 : 0)), color: crit ? '#ffd23a' : pal ? pal.main : '#ff8a6a', core: '#ffffff', k: 0.8 });
     if (g.last) g.last.crit = crit;
-    if (sCls && dist < 24) sfx.hit(CLASSES[sCls].weapon === 'dagger' ? 'stab' : CLASSES[sCls].weapon === 'sword' ? 'cut' : 'arrow', { gain: 0.26 * (1 - dist / 24), gap: 70 });
+    if (sCls && dist < 24) sfx.hit(HIT_SOUND[kitOf(sCls, s.two).weapon] || 'cut', { gain: 0.26 * (1 - dist / 24), gap: 70 });
     game.hud.damage(g, m.d, 'other');
   }
 }

@@ -20,6 +20,9 @@ export const DEEDS = [
   D('cut1', '싸움', 'cut', 40, '맥을 끊다', '큰 기술을 40번 끊기', 2000, [['essence', 30]], { name: '맥을 끊는', mods: { stag: 0.06, boss: 0.02 } }),
   D('duel1', '싸움', 'duel', 10, '겨루기', '결투 10번 승리', 1000, [['food_feast', 1]], { name: '승부사', mods: { sta: 0.05 } }),
 
+  D('awaken', '싸움', 'awaken', 1, '그림자를 넘어', '각성하여 둘째 무기 얻기', 3000, [['essence', 40]], { name: '그림자를 넘은', mods: { atk: 0.02 } }),
+  D('swap1', '싸움', 'swap', 600, '물 흐르듯', '무기를 600번 바꿔 쥐기', 5000, [['essence', 60]], { name: '두 무기를 쥔', mods: { cdr: 0.02 } }),
+
   D('trial1', '시련', 'trial', 5, '첫 관문', '산군의 시련 5층 통과', 500, [['essence', 15]]),
   D('trial2', '시련', 'trial', 15, '산군의 손님', '산군의 시련 15층 통과', 2500, [['essence', 40]], { name: '산군의 손님', mods: { mhp: 0.02 } }),
   D('trial5', '시련', 'trial', 20, '나비를 따라', '산군의 시련 20층 통과', 3000, [['c_back_wings', 1]]),
@@ -60,5 +63,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
+export const PEAK_KEYS = new Set(['awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

@@ -1209,7 +1209,7 @@ export class FX {
   }
 
   // ---------------------------------------------------------- 투사체
-  // kind: 'arrow' | 'fireball' | 'bolt' | 'orb'.  hostile: 몬스터가 쏜 것(플레이어에게 맞는다)
+  // kind: 'arrow' | 'fireball' | 'bolt' | 'orb' | 'crescent'.  hostile: 몬스터가 쏜 것(플레이어에게 맞는다)
   // onStrike(엔티티|null, x, z, dirX, dirZ): 내가 쏜 것이 닿았을 때. 맞은 자리의 연출은 그쪽에서 맡는다
   projectile({ x, y, z, yaw, speed, range, rad = 0.6, kind = 'bolt', color = '#ffffff', core = '#ffffff', edge = null, pierce = false, explode = 0, hostile = false, big = false, onStrike = null }) {
     const self = this, P = this.parts;
@@ -1222,6 +1222,9 @@ export class FX {
         const lance = makeLanceMesh();
         grp.add(shaft, lance);
         grp.userData.shaft = shaft; grp.userData.lance = lance;
+      } else if (kind === 'crescent') {
+        const arc = makeArcMesh(), lance = makeLanceMesh();
+        grp.add(arc, lance); grp.userData.arc = arc; grp.userData.lance = lance;
       } else {
         const head = makeSpriteMesh();
         grp.add(head);
@@ -1240,6 +1243,14 @@ export class FX {
       const len = big ? 7.5 : 4.4, w = big ? 0.95 : 0.46;
       ud.lance.scale.set(w, w, len);
       ud.lance.position.set(0, 0, -len + 0.9);
+    } else if (kind === 'crescent') {      // 바람과 칼기운: 초승달이 그대로 날아간다
+      const u = ud.arc.material.uniforms, R = Math.max(1.1, rad * 1.7);
+      u.uP.value = 0.36; u.uSpan.value = 2.5; u.uFlip.value = Math.random() < 0.5 ? 1 : 0; u.uSeed.value = Math.random(); u.uWidth.value = 0.62;
+      u.uCore.value.copy(C(core)); u.uMain.value.copy(cA); u.uEdge.value.copy(edge ? C(edge) : cD);
+      ud.arc.scale.setScalar(R); ud.arc.position.set(0, 0, -R * 0.8); ud.arc.rotation.set(-0.12, 0, rnd(-0.3, 0.3));
+      const lu = ud.lance.material.uniforms;
+      lu.uP.value = 0.38; lu.uCore.value.copy(cL); lu.uMain.value.copy(cA); lu.uEdge.value.copy(cD);
+      ud.lance.scale.set(0.5, 0.5, 2.6); ud.lance.position.set(0, 0, -2.6);
     } else {
       s = kind === 'fireball' ? 1.25 : kind === 'orb' ? Math.max(0.8, rad * 1.5) : 0.95;
       const hu = ud.head.material.uniforms;
@@ -1287,6 +1298,8 @@ export class FX {
           P.spawn(SH.flame, px + rnd(-0.25, 0.25), py + rnd(-0.3, 0.1), pz + rnd(-0.25, 0.25), dirX * speed * 0.3, rnd(0.8, 2.6), dirZ * speed * 0.3, rnd(0.22, 0.38), s * 1.1, s * 0.6, cA, C(core), 0, 2, 0, 0.7, rnd(-0.5, 0.5));
           if (Math.random() < 0.4) P.spawn(SH.puff, px, py + 0.1, pz, rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4), 0.5, 0.3, 0.7, C('#4a4048'), C('#7a6c72'), 0, 1, 0, 1, rnd(0, 6.28), 0, 0.05, 0.6);
         }
+      } else if (kind === 'crescent') {
+        while (emit > 0.05) { emit -= 0.05; P.spawn(SH.glint, px + rnd(-rad, rad), py + rnd(-0.4, 0.4), pz + rnd(-rad, rad), 0, 0.4, 0, 0.3, 0.34, 0.12, cA, WHITE, 0, 0, 0, 0.3, rnd(0, 1.5)); }
       } else if (kind === 'bolt') {
         ud.head.material.uniforms.uRot.value += dt * 9;
         while (emit > 0.03) { emit -= 0.03; P.spawn(SH.glint, px + rnd(-0.2, 0.2), py + rnd(-0.2, 0.2), pz + rnd(-0.2, 0.2), 0, 0, 0, 0.26, 0.42, 0.2, cA, WHITE, 0, 0, 0, 0.3, rnd(0, 1.5), 3); }

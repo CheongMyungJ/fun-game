@@ -1,7 +1,9 @@
 // 무공(단련·비결·심신 수련) 패널과 업적·칭호 패널
 import { state } from '../state.js';
+import { josa } from '@shared/josa.js';
 import { net } from '../net.js';
-import { CLASSES, SKILLS, getAction } from '@shared/classes.js';
+import { SKILLS, getAction, kitOf } from '@shared/classes.js';
+import { AWAKEN, SWAP } from '@shared/awaken.js';
 import { DODGE, COMBAT, SPIRIT, MAX_LEVEL } from '@shared/constants.js';
 import { TRAITS, TRAIT_RANK, RANK_MAX, PASSIVES, PASSIVE_MAX, skillsOf, rankOf, traitOf, pointsLeft, pointsSpent, resetCost, resolveAction, rankGain } from '@shared/growth.js';
 import { DEEDS, DEED_BY_ID, DEED_GROUPS } from '@shared/deeds.js';
@@ -25,8 +27,11 @@ function skillNumbers(a) {
   if (power) out['피해 합계'] = [Math.round(power * 100), '%'];
   if (a.ult) out['쓰는 기세'] = [a.rage, '']; else { out['재사용 대기'] = [round(a.cd), '초', true]; out['쓰는 내공'] = [a.mp, '', true]; }
   const t = a.art;
-  if (t?.mult) out[{ parry: '되받아치는 피해', orbs: '칼 한 자루 피해', trap: '덫 피해', hawk: '쪼는 피해', well: '한 번 피해', decoy: '터지는 피해' }[t.k] || '피해'] = [Math.round(t.mult * 100), '%'];
-  if (t?.n) out['칼 수'] = [t.n, '자루'];
+  if (t?.mult) out[{ parry: '되받아치는 피해', orbs: '칼 한 자루 피해', trap: '덫 피해', hawk: '쪼는 피해', well: '한 번 피해', decoy: '터지는 피해', pin: '한 번 피해', twister: '한 번 피해', bloom: '한 번 피해' }[t.k] || '피해'] = [Math.round(t.mult * 100), '%'];
+  if (t?.n) out[{ twister: '회오리', link: '묶는 적' }[t.k] || '칼 수'] = [t.n, { twister: '개', link: '마리' }[t.k] || '자루'];
+  if (t?.keep) out['모으는 피해'] = [Math.round(t.keep * 100), '%'];
+  if (t?.share) out['나누는 피해'] = [Math.round(t.share * 100), '%'];
+  if (t?.slow) out['느려짐'] = [Math.round(t.slow * 100), '%'];
   if (t?.dur) out['이어지는 시간'] = [round(t.dur), '초'];
   if (t?.cut) out['받는 피해 감소'] = [Math.round(t.cut * 100), '%'];
   const stun = Math.max(0, t?.stun || 0, ...a.hits.map((x) => x.stun || 0));
@@ -44,13 +49,13 @@ function numberRows(now, next) {
 }
 
 export function skillsPanel(ctx) {
-  let sel = null;
+  let sel = null, two = null;      // two: 보고 있는 무기(0 첫 무기, 1 둘째 무기)
   const up = (id) => net.send({ t: 'skUp', id });
 
   function detailSkill(id) {
     const me = state.me, s = SKILLS[id], sk = state.sk;
     const rank = rankOf(sk, id), trait = traitOf(sk, id), left = pointsLeft(me.lv, sk);
-    const locked = me.lv < s.lv, full = rank >= RANK_MAX;
+    const shut = s.two && !me.awk?.on, locked = me.lv < s.lv || shut, full = rank >= RANK_MAX;
     const now = skillNumbers(resolveAction(me.classId, id, rank, trait));
     const next = full ? null : skillNumbers(resolveAction(me.classId, id, rank + 1, trait));
     return h('div', { class: 'side' },
@@ -68,7 +73,7 @@ export function skillsPanel(ctx) {
               h('b', null, t.name, on ? h('em', null, '쓰는 중') : null), h('span', null, t.desc));
           })) : null),
       h('div', { class: 'buybar-row' },
-        h('span', { class: 'muted small' }, locked ? `레벨 ${s.lv}에 익힙니다.` : full ? '끝까지 단련했습니다.' : `한 단마다 ${rankGain(id)}`),
+        h('span', { class: 'muted small' }, shut ? '각성하면 익힙니다.' : locked ? `레벨 ${s.lv}에 익힙니다.` : full ? '끝까지 단련했습니다.' : `한 단마다 ${rankGain(id)}`),
         locked || full ? null : h('button', { class: 'btn gold', disabled: left < 1, onclick: () => up(id) }, left < 1 ? '점수 부족' : '단련 (1점)')));
   }
   function detailPassive(id) {
@@ -85,7 +90,7 @@ export function skillsPanel(ctx) {
         full ? null : h('button', { class: 'btn gold', disabled: left < 1, onclick: () => up(id) }, left < 1 ? '점수 부족' : '수련 (1점)')));
   }
   function detailBasics() {
-    const cls = CLASSES[state.me.classId], para = (seal, name, text) => h('div', { class: 'basic' }, h('b', null, h('i', { html: mark(seal) }), name), h('p', null, text));
+    const cls = kitOf(state.me.classId, state.me.two), w = AWAKEN[state.me.classId], para = (seal, name, text) => h('div', { class: 'basic' }, h('b', null, h('i', { html: mark(seal) }), name), h('p', null, text));
     return h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'skd' },
       para('c_' + state.me.classId, '기본 공격', `이어서 누르면 ${cls.basic.length}번까지 이어지고 마지막 타격이 가장 강합니다. 맞힐 때마다 기세가 오릅니다.`),
       para('dodge', '회피', `지구력 ${DODGE.cost}을 써서 누른 방향으로 몸을 날립니다. 움직이는 동안에는 맞지 않습니다.`),
@@ -93,6 +98,7 @@ export function skillsPanel(ctx) {
       para('cut', '맥 끊기', '푸른 빛으로 힘을 모으는 큰 기술은 도중에 끊을 수 있습니다. 기절시키거나 세게 밀쳐 내는 기술을 맞히거나, 등 뒤를 기술로 찌르세요.'),
       para('back', '배후', `등 뒤에서 때리면 피해가 ${Math.round((COMBAT.backDmg - 1) * 100)}% 늘고, 앞을 막는 몬스터도 막지 못합니다.`),
       para('janggu', '신명', `간파, 되받아치기, 맥 끊기, 등 뒤 마무리를 할 때마다 신명이 오릅니다. 한 겹마다 경험치와 엽전이 ${SPIRIT.xp * 100}% 늘고 좋은 장비가 잘 나옵니다. 자동사냥으로는 오르지 않습니다.`),
+      para('w_' + w.weapon, '무기 바꾸기', `각성하면 싸우는 도중에 ${josa(w.first, '과')} ${josa(w.wname, '을')} 바꿔 쥘 수 있습니다. 휘두르던 동작을 끊고 바로 들어가며, 바꾼 뒤 ${SWAP.flow}초 동안 기술 피해가 ${SWAP.bonus * 100}% 오릅니다.`),
       para('flame', '기세와 필살기', `레벨 ${COMBAT.rageLv}부터 싸울수록 기세가 찹니다. 가득 차면 필살기를 쓸 수 있습니다.`),
       para('crack', '자세 무너뜨리기', '정예와 우두머리는 체력 아래에 자세 막대가 있습니다. 계속 몰아쳐 막대를 비우면 쓰러져서 한동안 움직이지 못하고, 그동안 피해를 30% 더 입습니다.')));
   }
@@ -111,18 +117,21 @@ export function skillsPanel(ctx) {
       ];
     },
     render() {
-      const me = state.me, sk = state.sk, left = pointsLeft(me.lv, sk), ids = skillsOf(me.classId);
-      if (!sel) sel = ids.find((id) => me.lv >= SKILLS[id].lv && rankOf(sk, id) >= TRAIT_RANK && TRAITS[id] && !traitOf(sk, id)) || ids[0];
+      const me = state.me, sk = state.sk, left = pointsLeft(me.lv, sk), all = skillsOf(me.classId), awk = !!me.awk?.on, w = AWAKEN[me.classId];
+      if (two === null) two = me.two || 0;
+      const ids = all.filter((id) => !!SKILLS[id].two === !!two);
+      if (!sel || (SKILLS[sel] && !ids.includes(sel))) sel = ids.find((id) => me.lv >= SKILLS[id].lv && rankOf(sk, id) >= TRAIT_RANK && TRAITS[id] && !traitOf(sk, id)) || ids[0];
       const row = (id, sign, color, name, sub, extra, cls) => h('button', { class: 'row sk-item' + (sel === id ? ' sel' : '') + (cls || ''), onclick: () => { sel = id; ctx.refresh(); } },
         h('span', { class: 'glyph mini', style: { '--gc': color }, html: mark(sign) }), h('span', { class: 'row-txt' }, h('b', null, name), sub), extra || null);
       const plus = (id, ok) => (ok && left > 0 ? h('span', { class: 'plus', role: 'button', 'aria-label': '올리기', onclick: (e) => { e.stopPropagation(); sel = id; up(id); ctx.refresh(); } }, '+') : null);
       return h('div', { class: 'two sk2' },
         h('div', { class: 'row-list scroll', 'data-scroll': 'skl' },
+          tabs([[0, w.first], [1, w.wname]], two, (k) => { two = k; sel = null; ctx.refresh(); }, 'wide'),
           h('h4', null, '기술', left ? null : h('small', null, me.lv < MAX_LEVEL ? '레벨이 오르면 1점씩 얻습니다' : '')),
           ids.map((id) => {
-            const s = SKILLS[id], locked = me.lv < s.lv, r = rankOf(sk, id), t = traitOf(sk, id);
+            const s = SKILLS[id], shut = s.two && !awk, locked = me.lv < s.lv || shut, r = rankOf(sk, id), t = traitOf(sk, id);
             return row(id, id, s.fx?.color || '#8a8a8a', s.name,
-              locked ? h('small', null, `Lv.${s.lv}에 익힘`) : h('small', null, pips(r, RANK_MAX), t ? TRAITS[id][t - 1].name : r >= TRAIT_RANK && TRAITS[id] ? h('u', null, '비결을 고르세요') : null),
+              locked ? h('small', null, shut ? '각성하면 익힘' : `Lv.${s.lv}에 익힘`) : h('small', null, pips(r, RANK_MAX), t ? TRAITS[id][t - 1].name : r >= TRAIT_RANK && TRAITS[id] ? h('u', null, '비결을 고르세요') : null),
               plus(id, !locked && r < RANK_MAX), locked ? ' low' : '');
           }),
           h('h4', null, '심신 수련'),

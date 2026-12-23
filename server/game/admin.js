@@ -14,6 +14,7 @@ import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from 
 import { recalc } from './player.js';
 import { killMonster, createMonster, spotNear } from './monsters.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
+import { awaken } from './awaken.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { FIELD_EVENTS } from '../../shared/fieldevents.js';
 import { gridOf } from './aoi.js';
@@ -226,6 +227,9 @@ function cheat(world, p, cmd, a) {
       if (a[0]) world.setFront({ id: a[0], v: clamp(Number(a[1]) || 1, 0.3, 1), at: now });
       break;
     }
+    case 'awk':           // 각성을 켜고 끈다
+      if (p.awk.on) { p.awk.on = 0; p.two = 0; world.send(p, { t: 'awk', s: 'end', why: 'quit', sec: 0, awk: p.awk }); } else awaken(world, p);
+      break;
     case 'mate': {        // /mate 동료 [정]: 동료로 맞거나 정을 그만큼으로
       if (!MATES[a[0]]) return world.sys(p, `동료: ${Object.keys(MATES).join(', ')}`, 'warn');
       if (!p.mates.own[a[0]]) joinMate(world, p, a[0]);

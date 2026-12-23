@@ -153,6 +153,8 @@ function planExtras(s, d, L) {
     bones.push(['beard', 'head', hc[0], hc[1] - R * 0.98, hc[2] + R * 0.6]);
     dangles.push({ name: 'beard', rest: [0, -1, 0.12], grav: 1, hold: 0.8, drag: 0.05, k: 80, damp: 8, max: 0.6 });
   }
+  // 두 가지 손 모양(펴기·쥐기)을 함께 지니고 하나만 보인다(character.js 의 _handsFor)
+  for (const [Ln] of SIDES) if (s.hands?.[Ln] === 'both') bones.push(['handO' + Ln, 'hand' + Ln, 0, 0, 0], ['handG' + Ln, 'hand' + Ln, 0, 0, 0]);
   // 옷과 장식이 쓰는 본: (d, L, s) → { bones, dangles }
   for (const fn of s.rigs || []) { const x = fn(d, L, s); bones.push(...x.bones); dangles.push(...x.dangles); }
   return { bones, dangles, chains };
@@ -424,7 +426,9 @@ export function buildBody(spec) {
         { p: [0, -0.11, -0.235], rx: 0.024, rz: 0.016, col: s.cuff || c },
       ], { seg: 10, bone: 'sleeve' + Ln, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
     }
-    addHand(B, 'hand' + Ln, sx, s.gloves || skin, (s.hands && s.hands[Ln]) || 'open', lk);
+    const hk = (s.hands && s.hands[Ln]) || 'open';
+    if (hk === 'both') { addHand(B, 'handO' + Ln, sx, s.gloves || skin, 'open', lk); addHand(B, 'handG' + Ln, sx, s.gloves || skin, 'grip', lk); }
+    else addHand(B, 'hand' + Ln, sx, s.gloves || skin, hk, lk);
   }
 
   // ---- 망토
@@ -559,30 +563,19 @@ export class Figure extends RigModel {
     this.face = body.face;
     this.I = rig.index;
     this.stature = (d.hipY + d.spineY + d.chestY + d.neckY + d.headY + d.headR * 1.15) * this.scale;   // 모자를 뺀 키
-    this.gait = { stride: 1, width: 1, kick: 1, arm: 0.8, armL: 1, armR: 1, lean: 0.2, hip: 1, twist: 1, bounce: 1, idle: 1, look: 1, ...cfg.gait };
-    this.stance = makePose(rig, null, cfg.stance || {});
-    this.calm = makePose(rig, null, cfg.calm || cfg.stance || {});
     this.S = new Float32Array(rig.size);
-    const g = this.gait;
-    this.runPose = makePose(rig, null, {
-      spine: [g.lean, 0, 0], head: [-g.lean - 0.04, 0, 0],
-      foreL: [-1.45, 0, 0], foreR: [-1.45, 0, 0], armL: [0.12, 0, 0.13], armR: [0.12, 0, -0.13],
-      ...(cfg.runOver || {}),
-    });
+    this._kitOf(cfg);
     bipedLegs(this, d, 0.105, 0.06);
     this.legMask = makeMask(rig, LEG_BONES);
     this.rollBone = rig.index.hips;
     this.squash = 0.4;
     this.waddle = 0;
     this.soft = 1;
-    const dead = { ...BODY_DEAD, root: [0, -(d.hipY - 0.12), -0.25], ...(cfg.deadOver || {}) }, fall = bodyFall(dead);
-    this.deadAct = { ...compileAction(rig, this.stance, fall), dur: fall.dur, fall: [0.42, 0.7] };
     this.alertT = 0;                 // 남은 싸움 자세 시간
     this.calmW = 1;                  // 1 = 편히 선 자세, 0 = 싸움 자세
     this.lookYaw = 0; this.lookPitch = 0;            // 바라볼 곳(몸 기준 각도). 게임 쪽에서 정한다
     this._ly = 0; this._lp = 0;
-    this._restA = restFeet(this, this.stance);
-    this._restB = restFeet(this, this.calm);
+    this._feetOf(cfg);
     this.rest = { feet: this._restA.feet.map((f) => ({ ...f })), H: 0 };
     this.ground = null;              // (x, z) → 땅 높이. 주면 울퉁불퉁한 땅에 발을 맞춘다
     this._dy = (j, x, z) => {
@@ -591,6 +584,31 @@ export class Figure extends RigModel {
     };
     for (const dg of body.dangles) this.addDangle(dg.name, dg);
     this._blink = 1.5 + Math.random() * 3;
+  }
+
+  // 서고 달리는 자세 한 벌(둘째 무기를 쥐면 통째로 갈아 끼운다)
+  _kitOf(cfg) {
+    const rig = this.rig;
+    const g = this.gait = { stride: 1, width: 1, kick: 1, arm: 0.8, armL: 1, armR: 1, lean: 0.2, hip: 1, twist: 1, bounce: 1, idle: 1, look: 1, ...cfg.gait };
+    this.stance = makePose(rig, null, cfg.stance || {});
+    this.calm = makePose(rig, null, cfg.calm || cfg.stance || {});
+    this.runPose = makePose(rig, null, {
+      spine: [g.lean, 0, 0], head: [-g.lean - 0.04, 0, 0],
+      foreL: [-1.45, 0, 0], foreR: [-1.45, 0, 0], armL: [0.12, 0, 0.13], armR: [0.12, 0, -0.13],
+      ...(cfg.runOver || {}),
+    });
+  }
+  _feetOf(cfg) {
+    const d = this.dims, dead = { ...BODY_DEAD, root: [0, -(d.hipY - 0.12), -0.25], ...(cfg.deadOver || {}) }, fall = bodyFall(dead);
+    this.deadAct = { ...compileAction(this.rig, this.stance, fall), dur: fall.dur, fall: [0.42, 0.7] };
+    this._restA = restFeet(this, this.stance);
+    this._restB = restFeet(this, this.calm);
+  }
+  // 자세를 바꾼다. 관절마다 달린 용수철이 새 자세까지 부드럽게 이어 준다
+  setKit(cfg) {
+    const keep = ['gait', 'stance', 'calm', 'runPose', 'deadAct', '_restA', '_restB'];
+    if (!cfg._made) { this._kitOf(cfg); this._feetOf(cfg); cfg._made = Object.fromEntries(keep.map((k) => [k, this[k]])); } else Object.assign(this, cfg._made);
+    this._bridge = true;
   }
 
   // 말에 탄 자세. ride: { cyc 말의 걸음 위상, gal 질주하는 정도, go 달리는 정도, nod 고삐가 끌리는 정도 } | null
