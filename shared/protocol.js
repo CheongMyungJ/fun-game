@@ -53,6 +53,7 @@
 //            { a:'help' } 남의 텃밭 돌봐 주기   { a:'note', w } 방명록 쓰기   { a:'book' } 내 방명록
 //            집의 살림(부뚜막·베틀·모루)에서 만들 때는 craft 의 npc 를 'home' 으로 보낸다
 //  face      { npc, face }                     생김새 바꾸기(침선장 앞에서). face: 생김새 부호(face.js)
+//  dye       { npc, dye }                      옷 물들이기(침선장 앞에서). dye: 부위마다 바탕·장식 빛깔(dye.js)
 //  unequip   { eslot }                         장비 해제 ('weapon'|'head'|'body'|'feet'|'acc')
 //  drop      { slot, n? }                      아이템 버리기(삭제)
 //  move      { from, to }                      인벤토리 칸 이동/교환
@@ -248,7 +249,7 @@
 //  CharState: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit,
 //               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool, rage, mods,
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
-//               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id] }, face: 생김새 부호(face.js),
+//               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id], dye: 물들인 빛깔 }, face: 생김새 부호(face.js),
 //               hs: { list: [{ id, c: 털빛, n: 이름, lv, xp, full: 배부름 }], on: 부를 말의 id } (shared/horses.js),
 //               home: 우리 집(shared/home.js newHome),
 //               ms: { own: { [동료]: { xp: 정, day, n: 그날 음식을 나눈 횟수 } }, on: [길동무, 던전 동무] } (shared/mates.js),

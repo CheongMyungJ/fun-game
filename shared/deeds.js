@@ -61,6 +61,7 @@ export const DEEDS = [
   D('craft', '살림', 'craft', 100, '손끝의 재주', '요리나 제작 100번', 1500, [['stone_a', 3]], { name: '손재주꾼', mods: { gold: 0.06 } }),
   D('dress1', '살림', 'dress', 5, '옷이 날개', '꾸미기 장비 5가지 모으기', 500, [['c_body_saekdong', 1]]),
   D('dress2', '살림', 'dress', 20, '소문난 멋쟁이', '꾸미기 장비 20가지 모으기', 3000, [['c_head_crown', 1]], { name: '소문난 멋쟁이', mods: { gold: 0.05 } }),
+  D('dye1', '살림', 'dye', 8, '빛깔을 다스리는 사람', '머리·옷·등·신의 바탕과 장식을 모두 물들이기', 2500, [['c_face_fox', 1]], { name: '빛깔 고운', mods: { gold: 0.03 } }),
   D('emote1', '살림', 'emote', 60, '흥이 많은 사람', '감정 표현 60번', 800, [['food_bibim', 1]], { name: '흥 많은', mods: { regen: 1 } }),
   D('home1', '살림', 'furn', 10, '사람 사는 집', '가구를 10가지 놓기', 1200, [['jade', 2]]),
   D('home2', '살림', 'furn', 30, '집 꾸미기의 달인', '가구를 30가지 놓기', 9000, [['essence', 80]], { name: '손끝 야무진', mods: { xp: 0.02 } }),
@@ -73,5 +74,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

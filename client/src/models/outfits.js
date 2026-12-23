@@ -1066,18 +1066,21 @@ function wingVeins(G, bone, sx, W) {
 // ------------------------------------------------------------------ 겹쳐 입기
 // def: 직업 차림 { spec, parts: { all, body, back, acc } }.  look: { 부위: 부호 }
 export function dressSpec(def, look, cid) {
-  const s = { ...def.spec, extras: [], glow: [], rigs: [] }, base = def.parts || {};
+  const s = { ...def.spec, extras: [], glow: [], rigs: [], dye: look.dye || '', partOf: new Map() }, base = def.parts || {};
+  // 덧붙이는 조각이 어느 부위의 것인지 적어 둔다(물들이기)
+  let n = 0; const own = (p) => { for (; n < s.extras.length; n++) if (s.extras[n]) s.partOf.set(s.extras[n], p); };
   s.extras.push(base.all);
-  bodyLook(s, look.body, cid, base);
-  feetLook(s, look.feet);
+  bodyLook(s, look.body, cid, base); own('body');
+  feetLook(s, look.feet); own('feet');
   if (look.back) { s.scarf = null; s.cape = null; COSTUME.back[look.back]?.(s, cid); } else s.extras.push(base.back);
-  headLook(s, look.head, cid);
+  own('back');
+  headLook(s, look.head, cid); own('head');
   if (look.face) {
     s.mask = null;
     if (['hahoe', 'fox', 'dokkaebi'].includes(look.face)) s.hairdo = { ...s.hairdo, bang: 'up' };       // 얼굴을 다 덮는 탈은 앞머리를 넘기고 쓴다
     if (look.face !== 'x') COSTUME.face[look.face]?.(s, cid);
   }
-  accLook(s, look.acc, base);
+  own(null); accLook(s, look.acc, base); own(null);
   s.extras = s.extras.filter(Boolean);
   s.glow = s.glow.filter(Boolean);
   if (!s.glow.length) s.glow = null;

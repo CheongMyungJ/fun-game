@@ -57,6 +57,10 @@ const FINAL = `
   uniform float uBloom; uniform vec3 uShaftCol; uniform vec2 uSun; uniform float uAspect;
   uniform vec3 uLo; uniform vec3 uHi; uniform float uSat; uniform float uCon; uniform float uVig; uniform vec3 uVigCol; uniform float uSeed;
   varying vec2 vUv;
+  #ifdef PHOTO
+    uniform vec2 uPx; uniform vec4 uTone; uniform vec3 uTint;      // uTone: 옛 사진, 먹그림, 부드러운 빛, 밝기
+    float lum( vec2 o ) { return dot( texture2D( tSrc, vUv + o * uPx ).rgb, vec3( 0.3, 0.59, 0.11 ) ); }
+  #endif
   void main() {
     vec3 c = texture2D( tSrc, vUv ).rgb;
     #ifdef BLOOM
@@ -71,10 +75,50 @@ const FINAL = `
     c *= mix( uLo, uHi, smoothstep( 0.08, 0.72, l ) );
     c = clamp( c, 0.0, 1.0 );
     c = mix( c, c * c * ( 3.0 - 2.0 * c ), uCon );
+    #ifdef PHOTO
+      c = pow( c, vec3( 1.0 / uTone.w ) ) * uTint;
+      #ifdef BLOOM
+        c = 1.0 - ( 1.0 - c ) * ( 1.0 - texture2D( tBloom, vUv ).rgb * uTone.z );
+      #endif
+      float g = dot( c, vec3( 0.3, 0.59, 0.11 ) );
+      c = mix( c, mix( vec3( 0.2, 0.13, 0.1 ), vec3( 1.0, 0.93, 0.79 ), smoothstep( 0.02, 0.96, g ) ), uTone.x );
+      if ( uTone.y > 0.0 ) {
+        // 먹그림: 농담을 몇 겹으로 나누고, 밝기가 갈리는 곳에 붓 자국 같은 선을 긋는다
+        vec2 n = vec2( sin( vUv.y * 61.0 + sin( vUv.x * 23.0 ) * 2.0 ), cos( vUv.x * 57.0 + sin( vUv.y * 31.0 ) * 2.0 ) ) * 0.6;
+        float e = abs( lum( vec2( -1.6, 0.0 ) + n ) - lum( vec2( 1.6, 0.0 ) + n ) ) + abs( lum( vec2( 0.0, -1.6 ) + n ) - lum( vec2( 0.0, 1.6 ) + n ) );
+        float gr = fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 41.3, 289.1 ) ) ) * 23758.5 );
+        float t = g + ( gr - 0.5 ) * 0.028, w0 = floor( t * 5.0 + 0.5 ) / 5.0;
+        float ink = mix( t, w0, 0.4 ); ink = mix( 0.13, 1.0, smoothstep( 0.0, 0.78, ink ) );
+        ink *= 1.0 - 0.75 * smoothstep( 0.1, 0.42, e );
+        vec3 keep = mix( vec3( 1.0 ), c / max( 0.12, g ), 0.24 * smoothstep( 0.16, 0.5, max( c.r, max( c.g, c.b ) ) - min( c.r, min( c.g, c.b ) ) ) );      // 짙은 색만 옅은 물감처럼 남긴다
+        c = mix( c, clamp( ink * vec3( 0.965, 0.95, 0.91 ) * keep, 0.0, 1.0 ), uTone.y );
+      }
+    #endif
     vec2 v = ( vUv - 0.5 ) * vec2( 1.12, 1.0 );
     c = mix( c, c * uVigCol, uVig * smoothstep( 0.16, 0.62, dot( v, v ) * 1.35 ) );
     c += ( fract( sin( dot( gl_FragCoord.xy + uSeed, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 255.0;
     gl_FragColor = vec4( c, 1.0 );
+  }`;
+
+// 배경 흐림(사진 찍기): 초점에서 먼 곳일수록 넓게 번진다. 또렷한 곳의 색은 흐린 곳으로 새지 않게 한다
+const DOF = `
+  uniform sampler2D tSrc; uniform highp sampler2D tDepth; uniform vec2 uPx; uniform vec2 uNF; uniform vec4 uF; varying vec2 vUv;
+  float coc( vec2 p ) {
+    float z = uNF.x * uNF.y / ( uNF.y - texture2D( tDepth, p ).x * ( uNF.y - uNF.x ) );
+    float d = z - uF.x;
+    return clamp( ( abs( d ) - uF.y ) / ( d > 0.0 ? uF.z : uF.x ), 0.0, 1.0 );
+  }
+  void main() {
+    vec4 c0 = texture2D( tSrc, vUv );
+    float k = coc( vUv ), w = 0.35 + ( 1.0 - k ) * 4.0, a = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) * 1.2;
+    vec3 c = c0.rgb * w;
+    if ( k > 0.01 ) for ( int i = 1; i <= 40; i ++ ) {
+      float f = float( i ), r = sqrt( f / 40.0 ), t = f * 2.39996 + a;
+      vec2 q = vUv + vec2( cos( t ), sin( t ) ) * r * k * uF.w * uPx;
+      vec3 s = texture2D( tSrc, q ).rgb; float g = smoothstep( 0.0, 0.45, coc( q ) ) * ( 1.0 + 2.2 * smoothstep( 0.72, 1.0, max( s.r, max( s.g, s.b ) ) ) );
+      c += s * g; w += g;
+    }
+    gl_FragColor = vec4( c / w, c0.a );
   }`;
 
 const mat = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({
@@ -103,6 +147,9 @@ export class Post {
       uLo: { value: new THREE.Vector3(1, 1, 1) }, uHi: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1.08 }, uCon: { value: 0.18 },
       uVig: { value: 0.4 }, uVigCol: { value: new THREE.Vector3(0.62, 0.58, 0.72) }, uSeed: { value: 0 },
     };
+    Object.assign(this.u, { uPx: V2(), uTone: { value: new THREE.Vector4(0, 0, 0, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } });
+    this.dof = mat(DOF, { tSrc: { value: null }, tDepth: { value: null }, uPx: V2(), uNF: V2(), uF: { value: new THREE.Vector4(4, 0.7, 9, 12) } });
+    this.photo = false; this.blur = 0; this.focus = 4;      // 사진 찍기: 배경 흐림의 세기와 초점까지의 거리
     this.final = mat(FINAL, this.u);
     this.levels = 0;
     this.samples = 4;
@@ -110,10 +157,10 @@ export class Post {
   }
 
   // levels: 번짐 단계 수(0 이면 색 보정만), samples: 다중표본 수
-  configure({ levels, samples }) {
-    if (levels === this.levels && samples === this.samples && this.rt) return;
-    this.levels = levels; this.samples = samples;
-    this.final.defines = levels ? { BLOOM: 1 } : {};
+  configure({ levels, samples, photo }) {
+    if (levels === this.levels && samples === this.samples && !!photo === this.photo && this.rt) return;
+    this.levels = levels; this.samples = samples; this.photo = !!photo;
+    this.final.defines = { ...(levels ? { BLOOM: 1 } : {}), ...(photo ? { PHOTO: 1 } : {}) };
     this.final.needsUpdate = true;
     this.dispose();
   }
@@ -131,6 +178,7 @@ export class Post {
     this.dispose();
     this.w = w; this.h = h;
     this.rt = this._target(w, h, true, this.samples);
+    if (this.photo) { this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.soft = this._target(w, h, false, 0); }
     this.dn = []; this.upT = [];
     let k = 4;
     for (let i = 0; i < this.levels; i++, k *= 2) {
@@ -141,14 +189,14 @@ export class Post {
     if (this.levels) { const s = this.dn[1] || this.dn[0]; this.sh = this._target(s.width, s.height, false, 0); }
   }
   dispose() {
-    this.rt?.dispose(); this.sh?.dispose();
+    this.rt?.depthTexture?.dispose(); this.rt?.dispose(); this.sh?.dispose(); this.soft?.dispose();
     for (const t of [...(this.dn || []), ...(this.upT || [])]) t.dispose();
-    this.rt = this.sh = null; this.dn = []; this.upT = [];
+    this.rt = this.sh = this.soft = null; this.dn = []; this.upT = [];
     this.w = this.h = 0;
   }
 
   // 그래픽을 잃었다 되찾으면 옛 버퍼는 이미 없다. 지우려 들지 말고 잊어버린다(다음 그리기에서 새로 만든다)
-  forget() { this.rt = this.sh = null; this.dn = []; this.upT = []; this.w = this.h = 0; }
+  forget() { this.rt = this.sh = this.soft = null; this.dn = []; this.upT = []; this.w = this.h = 0; }
 
   _pass(material, target) {
     this.quad.material = material;
@@ -166,12 +214,22 @@ export class Post {
     const auto = r.autoClear, sh = r.shadowMap.autoUpdate;
     r.autoClear = false; r.shadowMap.autoUpdate = false;
     const u = this.u;
-    u.tSrc.value = this.rt.texture;
+    let src = this.rt.texture;
+    if (this.photo) {
+      u.uPx.value.set(1 / size.x, 1 / size.y);
+      if (this.blur > 0) {
+        const d = this.dof.uniforms;
+        d.tSrc.value = src; d.tDepth.value = this.rt.depthTexture; d.uPx.value.copy(u.uPx.value); d.uNF.value.set(camera.near, camera.far);
+        d.uF.value.set(this.focus, 0.75 + this.focus * 0.06, 3 + this.focus * 1.4, this.blur * size.y);
+        this._pass(this.dof, this.soft); src = this.soft.texture;
+      }
+    }
+    u.tSrc.value = src;
     u.uAspect.value = size.x / Math.max(1, size.y);
     u.uSeed.value = (u.uSeed.value + 7.13) % 97;
     if (this.levels) {
       const b = this.bright.uniforms;
-      b.tSrc.value = this.rt.texture; b.uPx.value.set(1 / size.x, 1 / size.y);
+      b.tSrc.value = src; b.uPx.value.set(1 / size.x, 1 / size.y);
       this._pass(this.bright, this.dn[0]);
       for (let i = 1; i < this.levels; i++) {
         const s = this.dn[i - 1], d = this.down.uniforms;

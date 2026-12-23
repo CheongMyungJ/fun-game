@@ -588,3 +588,29 @@
 .emo-mark.fall { width: 13px; height: 13px; margin: -6px 0 0 -6px; animation: emofall 0.75s ease-in forwards; }
 @keyframes emoup { 0% { opacity: 0; transform: translate(0, 4px) scale(0.4); } 18% { opacity: 1; transform: translate(calc(var(--dx) * 0.25), -8px) scale(1.12); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -58px) scale(0.95); } }
 @keyframes emofall { 0% { opacity: 0; transform: translateX(calc(var(--dx) * 0.3)); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * 0.7), 40px); } }
+
+/* ---------------- 사진 찍기 ---------------- */
+.shooting :is(#hud, #plates, #touch, .joy-hint) { visibility: hidden !important; } .shooting #hud .hud-toasts { visibility: visible !important; }
+#photo { position: fixed; inset: 0; z-index: 32; user-select: none; -webkit-user-select: none; }
+.ph-pad { position: absolute; inset: 0; touch-action: none; }
+.ph-over { position: absolute; top: 0; height: 100%; pointer-events: none; } .ph-mask { position: absolute; top: 0; bottom: 0; background: rgba(8, 11, 17, 0.62); pointer-events: none; }
+.ph-ui { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.18s; } .ph-ui > * { pointer-events: auto; }
+#photo.bare .ph-ui { opacity: 0; } #photo.bare .ph-ui > * { pointer-events: none; }
+.ph-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(12, 17, 24, 0.62); color: #fff; } .ph-btn svg { width: 22px; height: 22px; } .ph-btn:active { background: rgba(255, 255, 255, 0.3); } .ph-btn.on { background: var(--accent); color: #1a130a; }
+.ph-x { position: absolute; left: calc(12px + var(--safe-l)); top: calc(10px + var(--safe-t)); }
+.ph-ui .ph-hint { position: absolute; left: calc(66px + var(--safe-l)); top: calc(20px + var(--safe-t)); margin: 0; font-size: 12px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(6, 10, 16, 0.9); pointer-events: none; animation: phhint 7s forwards; }
+@keyframes phhint { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.ph-ui .ph-side { position: absolute; right: calc(14px + var(--safe-r)); top: calc(50% - 50px); transform: translateY(-50%); display: grid; grid-template-columns: 44px 44px; gap: 10px 8px; justify-items: center; align-items: center; pointer-events: none; } .ph-side > * { pointer-events: auto; }
+.ph-shot { grid-column: 1 / 3; grid-row: 1; width: 68px; height: 68px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 7px #232a36, 0 3px 12px rgba(6, 10, 16, 0.5); } .ph-shot:active { transform: scale(0.93); background: var(--accent); }
+.ph-stop { grid-column: 1 / 3; }
+.ph-ui .ph-dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l)); background: linear-gradient(rgba(10, 14, 21, 0), rgba(10, 14, 21, 0.78) 34%); }
+.ph-tabs { display: flex; gap: 4px; } .ph-tabs button { height: 36px; padding: 0 15px; font-size: 13.5px; font-weight: 700; color: rgba(255, 255, 255, 0.78); text-shadow: 0 1px 3px rgba(6, 10, 16, 0.8); } .ph-tabs button.on { color: #fff; box-shadow: inset 0 -3px var(--accent); }
+.ph-tray { display: flex; align-items: center; gap: 7px; height: 76px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; } .ph-tray::-webkit-scrollbar { display: none; }
+.ph-tray > * { flex: none; } .ph-tray em { font-style: normal; font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, 0.72); padding: 0 2px 0 10px; border-left: 1px solid rgba(255, 255, 255, 0.24); line-height: 30px; margin-left: 5px; } .ph-tray p { margin: 0 8px; font-size: 13px; color: var(--paper); }
+.ph-chip { height: 42px; padding: 0 15px; border-radius: 21px; background: rgba(38, 48, 62, 0.88); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; } .ph-chip.on, .ph-pic.on { background: var(--accent); color: #1a130a; } .ph-chip:disabled { opacity: 0.45; }
+.ph-pic { width: 60px; border-radius: 11px; overflow: hidden; background: rgba(38, 48, 62, 0.88); color: #fff; font-size: 10.5px; font-weight: 600; padding: 0 0 4px; } .ph-pic .pic { display: block; width: 100%; height: 50px; object-fit: cover; background: linear-gradient(#4a6078, #2c3a4a); } .ph-pic span { display: block; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.ph-art { display: grid !important; place-items: center; } .ph-art img { width: 42px; height: 42px; border-radius: 50%; }
+.ph-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: phflash 0.4s ease-out forwards; } @keyframes phflash { from { opacity: 0.9; } to { opacity: 0; } }
+.ph-sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; gap: 20px; padding: calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l)); background: rgba(9, 13, 20, 0.88); }
+.ph-sheet img { min-width: 0; max-width: calc(100% - 170px); max-height: 100%; border-radius: 6px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55); animation: phin 0.26s ease-out; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; pointer-events: auto; object-fit: contain; } @keyframes phin { from { transform: scale(1.06) rotate(0.6deg); opacity: 0; } }
+.ph-acts { flex: none; width: 150px; display: flex; flex-direction: column; gap: 8px; } .ph-acts b { font-size: 17px; margin-bottom: 4px; } .ph-acts .btn { text-align: center; text-decoration: none; } .ph-msg { margin: 4px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--paper-2); }

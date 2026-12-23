@@ -1388,7 +1388,7 @@ export class RigModel {
       w = wl = wr = 1; { const f = this.deadAct.fall || FALL; gw = 1 - EASE.io(Math.min(1, Math.max(0, (this.deadT / this.deadAct.dur - f[0]) / (f[1] - f[0])))); }
       P[rig.SPIN] = 0; P[rig.ROLL] = 0;
     } else if (a) {
-      a.t += dt;
+      a.t += dt; if (this.holdAt !== undefined && a.t > this.holdAt) a.t = this.holdAt;      // 사진을 찍는 동안 한 순간에 멈춰 선다
       const ts = a.t + LEAD;
       let u = ts / a.dur;
       w = 1;

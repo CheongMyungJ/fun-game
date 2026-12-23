@@ -264,12 +264,14 @@ export class World3D {
 
   // 후처리를 켤지: 낮은 품질은 곧바로 그린다. 다만 화면 쪽 계단 줄이기가 없으면 다중표본 버퍼를 거친다
   _post() {
-    this.usePost = this.q.post > 0 || !this.canvasAA;
-    if (this.usePost) this.post.configure({ levels: this.q.post, samples: 4 }); else this.post.dispose();
+    this.usePost = this.q.post > 0 || !this.canvasAA || this.photo;
+    if (this.usePost) this.post.configure({ levels: this.photo ? Math.max(3, this.q.post) : this.q.post, samples: 4, photo: this.photo }); else this.post.dispose();
     env.uCloud.value.z = this.q.cloud;
     const lite = shading.lite = this.quality === 'low';      // 셀 재질은 이어지는 applyShadows 가 모두 다시 준비한다
     for (const m of [this.skyMat, this.waterMat]) if (m && !!m.defines.LITE !== lite) { if (lite) m.defines.LITE = 1; else delete m.defines.LITE; m.needsUpdate = true; }
   }
+  // 사진 찍기: 낮은 품질에서도 후처리를 거쳐 색감과 배경 흐림을 쓴다
+  setPhoto(on) { if (!!this.photo === on) return; this.photo = on; this._post(); if (!on) { const u = this.post.u; u.uTone.value.set(0, 0, 0, 1); u.uTint.value.set(1, 1, 1); this.post.blur = 0; } }
   // 해상도 배율(자동 품질)
   setScale(k) { if (k !== this.scale) { this.scale = k; this.resize(); } }
 
@@ -447,7 +449,7 @@ export class World3D {
   }
 
   render() {
-    if (this.usePost) this.post.render(this.scene, this.camera, this.q.post ? this._sun() : null);
+    if (this.usePost) this.post.render(this.scene, this.camera, this.q.post || this.photo ? this._sun() : null);
     else this.renderer.render(this.scene, this.camera);
   }
 }

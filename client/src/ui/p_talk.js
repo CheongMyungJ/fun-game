@@ -34,7 +34,7 @@ const CHAT = {
 const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.'];
-const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
 const SPEED = 34;       // 한 초에 나오는 글자 수
 
 export function talkPanel(ctx, npcId) {

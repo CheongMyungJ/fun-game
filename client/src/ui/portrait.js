@@ -35,6 +35,7 @@ const EMO = 116;
 const SHOT = {        // [찍는 때(초), 가운데 높이(키에 대한 비율), 담는 높이(비율), 보는 쪽]
   wave: [1.2, 0.8, 0.62], bow: [0.95, 0.62, 0.85, 0.7], deepbow: [3, 0.3, 0.85, 0.9], point: [1.2, 0.76, 0.66], clap: [1.1, 0.78, 0.58], cheer: [1.1, 0.72, 1], laugh: [1.5, 0.78, 0.6], heart: [1.4, 0.84, 0.54],
   thumb: [1.2, 0.78, 0.58], flex: [1.4, 0.78, 0.68], wow: [0.9, 0.8, 0.56], shrug: [1.1, 0.78, 0.66], cry: [1.6, 0.8, 0.54], angry: [1.1, 0.74, 0.68], stretch: [1.7, 0.72, 1],
+  stand: [0, 0.54, 1.14], p_back: [0.8, 0.72, 0.8], p_hip: [0.8, 0.72, 0.8], p_chin: [0.8, 0.8, 0.6], p_jump: [0.8, 0.72, 1.35],
   sit: [1, 0.36, 0.86, 0.6], doze: [1, 0.8, 0.56], fold: [1, 0.78, 0.6], dance: [0.8, 0.56, 1.2], mask: [1.2, 0.54, 1.25], spin: [0.5, 0.52, 1.2],
 };
 let posed = null;
@@ -46,7 +47,13 @@ function drawEmo(spec) {
   const m = posed.m, [t, y, span, r = -0.35] = SHOT[spec.emo] || [1, 0.6, 1.1], H = m.height || 1.75;
   m.stop(); m.setSit(null); m.group.rotation.y = r;
   for (let i = 0; i < 16; i++) m.update(1 / 20);
-  m.emote(spec.emo, 0);
+  const k = spec.emo;
+  if (k[0] === ':') {          // 표정만: 얼굴 가까이
+    m.group.rotation.y = -0.2; m.setExpr(k === ':none' ? '' : k.slice(1)); m.update(1 / 24);
+    const c = m.headCenter(); studio.aim(c.y - 0.02, 0.4, 1, 0.02, c.x); studio.render(renderer); m.setExpr('');
+    return snap(EMO);
+  }
+  if (k[0] === 'p') { if (k[1] === '_') m.play(k, 2); else m.emote(k, 0); } else if (k !== 'stand') m.emote(k, 0);
   for (let s = 0; s < t; s += 1 / 24) m.update(1 / 24);
   studio.aim(H * y, H * span, 1, 0.1, 0);
   studio.render(renderer);
@@ -114,7 +121,7 @@ function picture(key, spec) {
 // 플레이어: 얼굴 사진에 보이는 부위(머리, 얼굴, 옷, 등)가 같으면 같은 그림
 export function playerPic(classId, look, name) {
   const L = parseLook(look);
-  return picture([classId, L.head, L.face, L.body, L.back, L.fc, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
+  return picture([classId, L.head, L.face, L.body, L.back, L.fc, L.dye, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
 }
 // 생김새 고르기의 작은 사진
 export const facePic = (classId, look, seed) => picture(`${classId}|${look}|${seed}`, { classId, look, seed, brief: 1 });

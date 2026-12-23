@@ -1209,7 +1209,7 @@ const lookOf = (look, weaponTier) => (typeof look === 'string' ? parseLook(look)
 // 키는 몸을 통째로 늘이고 줄일 뿐이라 몸을 새로 만들지 않는다
 const shapeCode = (fc) => (fc ? fc[0] + '_' + fc.slice(2) : '');
 // 무기와 키를 뺀 겉모습이 같으면 같은 몸을 쓴다
-const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc)].join(':');
+const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc), L.dye].join(':');
 
 // 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
 export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look))); }

@@ -270,6 +270,7 @@ export class Sfx {
       case 'chest': T('square', 180, 120, 0.09, 0.1); N('lowpass', 1200, 300, 0.12, 0.4); [880, 1109, 1319, 1760].forEach((f, i) => T('sine', f, f, 0.26, 0.11, 0.14 + i * 0.07)); break;
       case 'alarm': [440, 440, 587].forEach((f, i) => this._tone('triangle', f, f * 0.98, 0.2, 0.2, i * 0.16)); this._tone('sine', 110, 82, 0.6, 0.26); break;
       case 'dodge': N('bandpass', 600, 2000, 0.17, 0.22, 0.8); N('lowpass', 500, 160, 0.1, 0.12, 1, 0.1); break;
+      case 'shutter': this._tone('square', 2600, 900, 0.03, 0.06); this._tone('square', 1500, 500, 0.04, 0.07, 0.07); N('highpass', 5200, 2400, 0.05, 0.16); N('bandpass', 2600, 1200, 0.07, 0.14, 2, 0.07); break;
       case 'pop': T('sine', 520, 110, 0.2, 0.16); N('lowpass', 1500, 300, 0.2, 0.2); T('triangle', 1320, 1900, 0.18, 0.05, 0.06); break;
       case 'heal': [660, 880, 1320].forEach((f, i) => T('sine', f, f * 1.02, 0.22, 0.1, i * 0.06)); N('highpass', 5000, 7000, 0.2, 0.04); break;
       // ---- 말

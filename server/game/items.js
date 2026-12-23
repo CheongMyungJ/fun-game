@@ -2,12 +2,13 @@
 import { ITEMS } from '../../shared/items.js';
 import { INV_SIZE, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
 import { cleanFace } from '../../shared/face.js';
+import { cleanDye, dyeCost } from '../../shared/dye.js';
 import { LOOK_SLOTS, canSelect, collect, dressable } from '../../shared/looks.js';
 import { josa } from '../../shared/josa.js';
 import { recalc, addBuff, refreshLook } from './player.js';
 import { countDeed } from './deeds.js';
 import { nearNpc } from './quests.js';
-import { removeFromSlot } from './inventory.js';
+import { removeFromSlot, countItem, removeItem } from './inventory.js';
 import { isInt } from './util.js';
 
 export function handleUse(world, p, msg) {
@@ -84,6 +85,23 @@ export function handleFace(world, p, msg) {
   world.send(p, { t: 'face', face });
   world.sys(p, '모습을 바꾸었습니다.', 'good');
   refreshLook(world, p);
+  world.savePlayer(p);
+}
+
+// 옷 물들이기: 부위마다 바탕·장식의 빛깔. 바꾼 자리만큼 돈과 재료를 받는다
+export function handleDye(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc), dye = cleanDye(msg.dye), now = p.dress.dye || '';
+  if (!npc || !npc.roles.includes('sew') || typeof msg.dye !== 'string' || p.dead || dye === now) return;
+  const cost = dyeCost(now, dye), mats = Object.entries(cost.mats);
+  if (p.gold < cost.gold) return world.sys(p, '엽전이 부족합니다.', 'warn');
+  const lack = mats.find(([id, n]) => countItem(p.inv, id) < n);
+  if (lack) return world.sys(p, `${josa(ITEMS[lack[0]].name, '이')} 부족합니다.`, 'warn');
+  for (const [id, n] of mats) removeItem(p.inv, id, n);
+  p.gold -= cost.gold; p.dress.dye = dye;
+  world.sendGold(p); if (mats.length) world.sendInv(p);
+  sendDress(world, p); refreshLook(world, p);
+  world.sys(p, cost.gold ? '고운 물이 들었습니다.' : '물을 뺐습니다.', 'good');
+  countDeed(world, p, 'dye', [...dye].filter((c) => c !== '0').length);
   world.savePlayer(p);
 }
 

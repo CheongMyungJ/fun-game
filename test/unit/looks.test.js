@@ -38,7 +38,7 @@ test('옷장: 가진 것만, 맞는 부위와 직업만 고를 수 있다', () =
 test('옷장: 망가진 저장 자료를 걸러 낸다', () => {
   const eq = { weapon: { id: 'w_staff_4' }, head: null };
   const d = sanitizeDress({ sel: { head: 'c_head_gat', face: 'c_face_fox', back: 5, weapon: 'c_weapon_plum', body: 'x', evil: '1' }, own: ['c_head_gat', 'c_head_gat', 'c_weapon_plum', null, {}, 'toString'] }, eq, 'mage');
-  assert.deepEqual(d, { sel: { head: 'c_head_gat' }, own: ['c_head_gat', 'w_staff_4'] });
+  assert.deepEqual(d, { sel: { head: 'c_head_gat' }, own: ['c_head_gat', 'w_staff_4'], dye: '' });
   for (const bad of [null, undefined, 3, 'a', [], { own: 'x', sel: 7 }]) assert.deepEqual(sanitizeDress(bad, {}, 'mage'), newDress());
 });
 
@@ -47,8 +47,8 @@ test('모습 글: 장비를 따르고, 고른 것이 앞서며, 되읽을 수 �
   assert.equal(lookString(eq, d), '3.5..2...6');
   d.sel = { head: 'x', body: '-', back: 'c_back_wings', weapon: 'w_bow_6' };
   assert.equal(lookString(eq, d), '6.x...wings..6');
-  assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6', fc: '' });
-  assert.deepEqual(parseLook('9.gat.<b>.0.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '' }, '모르는 부호는 기본 차림');
+  assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6', fc: '', dye: '' });
+  assert.deepEqual(parseLook('9.gat.<b>.0.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '', dye: '' }, '모르는 부호는 기본 차림');
   assert.deepEqual(parseLook(null), parseLook(''));
 });
 

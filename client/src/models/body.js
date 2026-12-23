@@ -7,6 +7,7 @@
 //   ry > 0 왼쪽으로 돌기.   왼팔 rz > 0 / 오른팔 rz < 0 이 바깥으로 벌리기.
 //   손에 든 무기의 긴 축은 손 본의 +Z (팔을 늘어뜨리면 앞, 팔을 앞으로 뻗으면 위).
 //   'spine' 에 준 회전은 허리(spine)와 가슴(chest)에 나뉘어 들어가 등이 부드럽게 휜다.
+import { dyeParts } from './dye.js';
 import * as THREE from 'three';
 import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade, mix } from './util.js';
 import { bipedLegs, restFeet, bipedGait, bipedGround, footAngle, plantFeet } from './gait.js';
@@ -195,6 +196,9 @@ export function buildBody(spec) {
   const headW = [0, yN, 0];
   const ctx = { s, rig, d, L, K, sk, hc, chains: X.chains, headW, fem, legs: {}, arms: {}, rests: Object.fromEntries(X.dangles.map((q) => [q.name, q.rest])) };
   const skin = s.skin, skinD = shade(skin, -0.07);
+  // 물들일 때 쓸 표시: 여기서부터 지은 조각은 어느 부위의 것인가
+  let cut = 0, now = 'body';
+  const part = (p) => { if (s.dye) for (; cut < B.geos.length; cut++) B.geos[cut].userData.part = now; now = p; };
   const top = s.coat, top2 = s.coat2 || shade(top, -0.05, 0.6);
   const bone = (n) => rig.world[rig.index[n]];
 
@@ -259,6 +263,7 @@ export function buildBody(spec) {
   }
 
   // ---- 다리
+  part('leg');
   const yKnee = yH - d.legDrop - d.thigh, yA = d.ankle;
   const lk = K.limb, lt = lk > 1 ? 1 + (lk - 1) * 0.55 : lk;       // lt: 옷자락 속 허벅지 맨 위. 굵은 다리도 옷 밖으로 불거지지 않게
   const hidden = !!s.skirt && (s.skirtLen ?? 0.9) > 0.6;      // 긴 치마 속 다리는 단순하게
@@ -302,6 +307,7 @@ export function buildBody(spec) {
   }
 
   // ---- 자락(도포·쾌자) 또는 치마
+  part('body');
   const skirtSkin = (topY, len, follow) => (p) => {
     const t = clamp((topY - p.y) / len, 0, 1);
     // 앞자락은 들어 올린 허벅지를 바로 따라가야 다리가 옷을 뚫지 않는다
@@ -388,6 +394,7 @@ export function buildBody(spec) {
   const yEl = ySh - d.upperArm, yWr = yEl - d.foreArm;
   const armW = s.armW ?? 1;
   for (const [Ln, sx] of SIDES) {
+    part('body');
     const aw0 = chainW(['fore' + Ln, 'arm' + Ln], [yEl], [0.055]);
     // 어깨 끝은 몸통을 따라가다가 아래로 갈수록 팔만 따라가 매끈하게 이어진다
     const aw = (y) => { const c = 0.62 * smooth((y - ySh + 0.06) / 0.07); return c > 0.01 ? { chest: c, ['arm' + Ln]: 1 - c } : aw0(y); };
@@ -429,12 +436,13 @@ export function buildBody(spec) {
         { p: [0, -0.11, -0.235], rx: 0.024, rz: 0.016, col: s.cuff || c },
       ], { seg: 10, bone: 'sleeve' + Ln, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
     }
-    const hk = (s.hands && s.hands[Ln]) || 'open';
+    const hk = (s.hands && s.hands[Ln]) || 'open'; part(s.gloves ? 'body' : null);
     if (hk === 'both') { addHand(B, 'handO' + Ln, sx, s.gloves || skin, 'open', lk); addHand(B, 'handG' + Ln, sx, s.gloves || skin, 'grip', lk); }
     else addHand(B, 'hand' + Ln, sx, s.gloves || skin, hk, lk);
   }
 
   // ---- 망토
+  part('back');
   if (s.cape) {
     const cp = s.cape, c = cp.color, c2 = cp.color2 || shade(c, -0.08, 0.6), ch = X.chains.cape;
     const o = bone('capeA');
@@ -470,14 +478,15 @@ export function buildBody(spec) {
   }
 
   // ---- 머리
+  part(null);
   B.add(headGeometry(R, sk), null, { bone: 'head', pos: hc, keepUV: true });
   addEars(B, R, hc, skin, sk);
   addHair(B, s, d, hc, ctx, sk);
   if (s.kin) addKin(B, s, d, hc, ctx);
-  const n0 = B.geos.length;
+  const n0 = B.geos.length; part('head');
   addHat(B, s, d, hc, ctx);
   if (['jeonrip', 'helmet'].includes(s.hat)) fitHat(B, n0, ctx);
-  if (s.mask) addMask(B, s, d, hc, sk);
+  part(null); if (s.mask) addMask(B, s, d, hc, sk); part('head');
   if (s.hat === 'headband') {
     // 머리띠 끈(뒤로 날린다)
     const c = s.hatColor || '#c0392b';
@@ -494,6 +503,7 @@ export function buildBody(spec) {
     B.sweep([{ p: [0, 0, 0], rx: 0.012, rz: 0.012, col: s.plume || '#c0392b' }, { p: [0, 0.05, -0.08], rx: 0.03, rz: 0.026 }, { p: [0, 0.04, -0.2], rx: 0.026, rz: 0.02 }, { p: [0, -0.02, -0.3], rx: 0.008, rz: 0.008 }], { seg: 8, bone: 'plume', ref: [0, 1, 0], capEnd: 'round' });
   }
   // 수염
+  part(null);
   if (s.beard) {
     const bc = typeof s.beard === 'string' && s.beard[0] === '#' ? s.beard : (s.beardColor || s.hair);
     const long = s.beard === 'long';
@@ -508,7 +518,8 @@ export function buildBody(spec) {
     }
   }
 
-  for (const fn of [].concat(s.extras || [])) fn(B, ctx, s);
+  for (const fn of [].concat(s.extras || [])) { part(s.partOf?.get(fn) || null); fn(B, ctx, s); }
+  part(null); if (s.dye) dyeParts(B.geos, s.dye, s, [skin, skinD, neckD, ...[0.2, 0.4, 0.6, 0.8].map((t) => '#' + new THREE.Color(mix(neckD, skin, t)).getHexString())]);
   let glowGeometry = null;
   if (s.glow) {
     const G = new Builder(rig);
