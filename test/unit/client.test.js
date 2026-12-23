@@ -20,3 +20,23 @@ test('기기에 적은 묶음은 그대로 돌아오고, 상한 글이면 빈 �
     assert.deepEqual(m, { fox: 1 }, bad);
   }
 });
+
+const { digest, choose, blame } = await import('../../client/src/bench.js');
+test('성능 재기: 프레임 간격에서 평균과 느린 순간을 뽑는다', () => {
+  const d = digest([...Array(95).fill(16), ...Array(5).fill(50)]);
+  assert.ok(d.fps > 55 && d.fps < 58, `평균 ${d.fps}`);
+  assert.equal(d.low, 20);
+  assert.ok(d.hitch > 0);
+  assert.equal(digest([]).fps, 0);
+});
+test('성능 재기: 매끈한 것 가운데 가장 높은 품질을 고르고, 발목 잡는 것을 가린다', () => {
+  const S = (...v) => v.map(([fps, low], i) => ({ q: ['low', 'mid', 'high', 'mid', 'mid'][i], fps, low }));
+  assert.equal(choose(S([60, 58], [59, 50], [57, 45])), 'high');
+  assert.equal(choose(S([60, 58], [59, 50], [40, 27])), 'mid');
+  assert.equal(choose(S([48, 30], [36, 25], [20, 12])), 'mid', '60 을 못 내면 30 은 지키는 것으로');
+  assert.equal(choose(S([20, 10], [12, 8], [8, 5])), 'low');
+  assert.match(blame(S([60, 58], [30, 20], [20, 12], [45, 30], [31, 20])), /그래픽 칩/);
+  assert.match(blame(S([60, 58], [30, 20], [20, 12], [32, 21], [42, 30])), /그림자/);
+  assert.match(blame(S([32, 20], [30, 20], [28, 12], [31, 21], [31, 20])), /계산/);
+  assert.equal(blame(S([60, 58], [60, 55], [60, 50], [60, 58], [60, 58])), '');
+});

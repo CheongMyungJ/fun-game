@@ -228,6 +228,15 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
     },
     'GET /api/trial': async () => trialRanking(world),
     'GET /api/status': async () => ({ online: world.players.size, max: config.maxPlayers }),
+    // 성능 재기 결과(사람이 '결과 보내기'를 눌렀을 때만 온다). 기기와 잰 값만 기록에 남긴다
+    'POST /api/perf': async ({ req, ip }) => {
+      if (limiter.hit('perf|' + ip, 12, HOUR) || limiter.hit('perf', 300, HOUR)) throw new HttpError(429, TOO_MANY);
+      const b = await readBody(req), num = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+      const list = (Array.isArray(b.list) ? b.list.slice(0, 6) : []).map((s) => [str(s?.q, 4), ...['k', 'sh', 'fps', 'low', 'hitch', 'cpu', 'gpu', 'calls', 'tris', 'w', 'h'].map((k) => (k === 'k' ? Number(s?.k) || 0 : num(s?.[k])))].join(' '));
+      if (!list.length) throw new HttpError(400, '잘못된 요청입니다.');
+      log.info('성능', { gpu: str(b.gpu, 100), screen: `${num(b.sw)}x${num(b.sh)}x${num(b.dpr)}`, cores: num(b.cores), mem: num(b.mem), area: str(b.area, 20), sky: str(b.sky, 10), ver: str(b.ver, 20), ua: str(req.headers['user-agent'], 200), list });
+      return {};
+    },
     // 클라이언트에서 난 오류 수집(내용은 로그로만 남긴다)
     'POST /api/client-error': async ({ req, ip }) => {
       if (limiter.hit('cerr|' + ip, 20, HOUR) || limiter.hit('cerr', 600, HOUR)) return {};

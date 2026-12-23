@@ -3,13 +3,14 @@ import { h } from './dom.js';
 import { mark } from './marks.js';
 
 let el = null;
-export function showOverlay({ title, text = '', spin = false, buttons = [], dim = true }) {
+export function showOverlay({ title, text = '', spin = false, bar = false, buttons = [], dim = true }) {
   if (!el) { el = h('div', { id: 'overlay' }); document.body.appendChild(el); }
   el.className = dim ? 'dim' : '';
   el.replaceChildren(h('div', { class: 'ov-box' },
     spin ? h('i', { class: 'ov-spin', html: mark('tiger') }) : null,
     h('b', null, title),
     text ? h('p', null, text) : null,
+    bar ? h('div', { class: 'ov-bar' }, h('i')) : null,
     buttons.length ? h('div', { class: 'ov-btns' }, buttons.map(([label, fn, cls]) => h('button', { class: 'btn small ' + (cls || ''), onclick: fn }, label))) : null));
 }
 export function hideOverlay() { if (el) { el.remove(); el = null; } }

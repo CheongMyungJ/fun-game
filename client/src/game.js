@@ -7,6 +7,7 @@ import { Ambient } from './engine/ambient.js';
 import { TownLife } from './townlife.js';
 import { Home } from './home.js';
 import { Inn } from './inn.js';
+import { Bench } from './bench.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
 import { Input } from './input.js';
@@ -166,6 +167,13 @@ export class Game {
     if (!initial) this.world.applyShadows(state.settings.shadows);
   }
   setQuality(q) { this.applyQuality(q); }
+  // 성능 재기: 저장하지 않고 품질·해상도·그림자를 잠시 바꾼다
+  force(name, scale, shadows) {
+    this.autoQuality = false;
+    this.world.scale = scale; this.world.setQuality(name);
+    for (const x of [this.grass, this.ambient, this.weather]) x?.setQuality(name);
+    this.world.applyShadows(shadows);
+  }
 
   // 순간 느려짐: sec 동안 k 배속. 밀린 시간은 곧 따라잡아 서버의 흐름과 다시 맞춘다
   // free: 밀린 시간을 따라잡지 않는다(우두머리를 쓰러뜨려 더 맞출 것이 없을 때)
@@ -192,7 +200,7 @@ export class Game {
   play() {
     return new Promise((resolve) => {
       if (!this.panelsReady) {
-        initPanels({ game: { app: this, nav: this.nav, logout: (why) => this.logout(why), setQuality: (q) => this.setQuality(q), getPlayerPos: () => ({ x: state.me.x, z: state.me.z, r: state.me.r }) } });
+        initPanels({ game: { app: this, nav: this.nav, logout: (why) => this.logout(why), setQuality: (q) => this.setQuality(q), measure: () => (this.bench ||= new Bench(this)).start(), getPlayerPos: () => ({ x: state.me.x, z: state.me.z, r: state.me.r }) } });
         this.panelsReady = true;
       }
       this._enter(false);
@@ -272,7 +280,7 @@ export class Game {
     const leave = ['처음 화면으로', () => { if (this.retry === job && this.onExit) this.onExit(''); }];
     const spin = (n) => showOverlay({
       title: restart ? '서버를 새로 고치는 중입니다' : '연결이 끊어져 다시 접속하는 중…',
-      text: restart ? '잠시만 기다리면 하던 곳에서 이어집니다.' : n > 3 ? '통신 상태를 확인해 주세요. 연결되면 하던 곳에서 이어집니다.' : '', spin: true, buttons: n > 1 ? [leave] : [],
+      text: restart ? '잠시만 기다리면 하던 곳에서 이어집니다.' : n > 3 ? '통신이 약하거나 서버가 깨어나는 중입니다. 연결되면 하던 곳에서 이어집니다.' : '', spin: true, buttons: n > 1 ? [leave] : [],
     });
     // 기다리는 동안 통신이 돌아오거나 화면을 다시 켜면 바로 시도한다
     const sleep = (ms) => new Promise((r) => {
@@ -559,7 +567,8 @@ export class Game {
     requestAnimationFrame(this._loop);
     if (!this.ready) return;
     // 프레임 제한: 설정 값, 또는 메뉴를 보거나 시작 화면일 때는 30
-    const cap = state.settings.fps === 30 || this.mode === 'title' || isPanelOpen() ? 30 : 60;
+    const bench = this.bench?.on ? this.bench : null;
+    const cap = !bench && (state.settings.fps === 30 || this.mode === 'title' || isPanelOpen()) ? 30 : 60;
     if (t - this.lastT < 1000 / cap - 6) return;
     this.lastT = t;
     const now = t / 1000;
@@ -567,6 +576,7 @@ export class Game {
     this.last = now;
     if (dt > 0.1) dt = 0.1;
     if (dt <= 0) return;
+    const cpu0 = bench ? performance.now() : 0;
     try {
       if (this.mode === 'play') this._play(dt);
       else if (this.mode === 'title') this._title(dt);
@@ -576,7 +586,10 @@ export class Game {
       // 한 프레임의 오류로 게임 전체가 멈추지 않게 한다
       if (this.frameErrors < 5) { this.frameErrors++; console.error('[frame]', e); reportError(e.message, e.stack, 'frame ' + this.mode); }
     }
-    if (!this.ctxLost && !this.saving) this.world.render();
+    if (this.ctxLost || this.saving) return;
+    bench?.before();
+    this.world.render();
+    bench?.after(t, performance.now() - cpu0);
   }
 
   // 다시 접속하는 동안: 세계는 그대로 두고 내 조작만 멈춘다
@@ -644,7 +657,7 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.home.decor.on && !this.pro.hold;
+    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.pro.hold;
     this.pro.update(dt);
 
     this.nav.update(dt);

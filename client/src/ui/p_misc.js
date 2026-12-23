@@ -170,6 +170,7 @@ export function settingsPanel(ctx) {
       return h('div', { class: 'set scroll', 'data-scroll': 'set' },
         h('h4', null, '화면'),
         row('그래픽 품질', '기기가 뜨거워지거나 끊기면 낮춰 보세요.', seg(QUALITY, s.quality, (q) => { saveSettings({ quality: q }); ctx.game?.setQuality?.(q); })),
+        row('성능 재기', '약 40초 동안 품질을 바꿔 보며 이 기기에 맞는 것을 찾습니다. 마을처럼 안전한 곳에서 재세요.', h('button', { class: 'btn small', onclick: () => { ctx.close(); if (!ctx.game?.measure?.()) ctx.notice('지금은 잴 수 없습니다.'); } }, '재기')),
         row('부드러움', '60은 더 부드럽고, 30은 배터리를 아낍니다.', seg([[30, '30'], [60, '60']], s.fps === 30 ? 30 : 60, (v) => saveSettings({ fps: v }))),
         row('그림자', null, toggle(s.shadows, (v) => { saveSettings({ shadows: v }); ctx.game?.setQuality?.(state.settings.quality); })),   // 품질을 다시 적용하면 그림자 설정도 함께 반영된다
         row('이름표 표시', '다른 사람과 몬스터의 이름을 머리 위에 보여 줍니다.', toggle(s.showNames, (v) => saveSettings({ showNames: v }))),

@@ -30,13 +30,20 @@ export async function updateIfNew(charId = null) {
   if (!v || v === VERSION || get(TRIED) === v) return false;
   set(TRIED, v);
   if (charId != null) markResume(charId);
+  try { for (const k of await caches.keys()) await (await caches.open(k)).delete('./'); } catch { /* 저장소를 못 쓰는 환경 */ }      // 저장해 둔 지난 화면으로 되돌아가지 않게
   location.reload();
   return true;
 }
 
 export function registerWorker() {
   if (VERSION === 'dev' || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  // 처음 들어온 날에도 다음에 바로 열리도록, 받은 파일의 이름을 일꾼에게 알려 적어 두게 한다
+  const keep = (to) => {
+    const urls = [...new Set([...performance.getEntriesByType('resource').map((r) => r.name), ...[...document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=modulepreload]')].map((e) => e.src || e.href)])].filter((u) => u.includes('/assets/'));
+    to?.postMessage({ t: 'keep', urls });
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => keep(navigator.serviceWorker.controller));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then((reg) => keep(reg.active)).catch(() => {}));
 }
 
 // ------------------------------------------------------------ 앱으로 설치

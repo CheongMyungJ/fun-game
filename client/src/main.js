@@ -11,6 +11,7 @@ import { startClassPreviews, stopClassPreviews } from './ui/classpreview.js';
 import { showOverlay } from './ui/overlay.js';
 import { uiIcon } from './ui/icons.js';
 import { watchErrors, reportError } from './report.js';
+import { wakeServer, alive } from './wake.js';
 import { registerWorker, updateIfNew, takeResume, markResume } from './version.js';
 
 const loading = document.getElementById('loading');
@@ -63,6 +64,7 @@ async function main() {
   document.querySelector('#rotate .ph').innerHTML = uiIcon('phone');
   watchErrors();
   registerWorker();
+  const knock = alive(30000);          // 세계를 그리는 동안 먼저 두드려 둔다
   if (!webglWorks()) {
     hideLoading();
     showOverlay({ title: '이 기기에서는 게임을 그릴 수 없습니다', text: '브라우저를 최신판으로 올리거나 다른 브라우저(크롬, 사파리, 삼성 인터넷)로 열어 주세요. 설정에서 하드웨어 가속이 꺼져 있다면 켜 주세요.' });
@@ -87,12 +89,13 @@ async function main() {
   let notice = '';
   let resumeId = takeResume();
   if (resumeId === null) hideLoading();
+  await wakeServer(knock);
   for (;;) {
     let charId = resumeId;
     const resumed = charId !== null;
     resumeId = null;
+    if (await updateIfNew(charId)) return;          // 저장해 둔 화면으로 열렸을 수 있으니, 이어서 들어갈 때도 판을 견준다
     if (!resumed) {
-      if (await updateIfNew()) return;
       const auth = runAuthFlow();
       startClassPreviews();
       if (notice) showAuthMessage(notice);
@@ -108,6 +111,7 @@ async function main() {
       if (e.code === 'auth') setToken(null);
       notice = resumed ? '' : e.message || '접속에 실패했습니다.';
       hideLoading();
+      if (e.code !== 'auth' && await wakeServer()) notice = '';
       continue;
     }
     hideLoading();
