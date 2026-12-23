@@ -1,5 +1,5 @@
-// 생김새 후보를 나란히 놓고 보는 개발용 화면. 게임에는 들어가지 않는다.
-//   window.__sheet = { title, sub, w, h, fov, rows: [{ name, desc, now, cells: [{ t:'이름', cls, look, view, art, zoom, turn, abs }…] }…] }
+// 캐릭터를 나란히 놓고 보는 개발용 화면. 게임에는 들어가지 않는다.
+//   window.__sheet = { title, sub, w, h, fov, rows: [{ name, desc, now, cells: [{ t:'이름', cls, look, npc, view, zoom, turn, abs, act:[동작, 시각] }…] }…] }
 import * as THREE from 'three';
 import { createCharacter } from '../src/models/character.js';
 import { Studio, makeRenderer } from '../src/ui/studio.js';
@@ -13,11 +13,12 @@ for (const row of D.rows) {
   const W = row.w || D.w || 300, H = row.h || D.h || 300, line = el('div', 'r'); r.setSize(W, H, false); g.append(line);
   if (row.name) { const n = el('div', 'n' + (row.now ? ' now' : '')); n.append(el('b', '', row.name), el('span', '', row.desc)); line.append(n); }
   for (const c of row.cells) {
-    const m = createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, art: c.art || null });
+    const m = createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0 });
     if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 };
     st.scene.add(m.group); for (let i = 0; i < 40; i++) m.update(0.033);
     const [y, span, turn, near] = V[c.view || 'face']; m.group.rotation.y = c.turn ?? turn; for (let i = 0; i < 12; i++) m.update(0.016);
-    if (m.face) m.material.map = m.face.open;
+    if (c.act) { m.play(c.act[0], c.act[2] || 0.6); for (let t = 0; t < c.act[1]; t += 0.016) m.update(0.016); }
+    if (m.face && !c.shut) m.material.map = m.face.open;
     m.group.updateMatrixWorld(true);
     const hc = m.headCenter(v), S = c.abs || m.stature, k = c.zoom || 1;
     if (near) st.aim(hc.y + y * S - 0.012, span * k * (S / 1.8), W / H, 0.02, hc.x); else st.aim(S * y, S * span * k, W / H, 0.1, 0);

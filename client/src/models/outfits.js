@@ -3,7 +3,8 @@
 //   장비 1단계의 옷은 직업의 기본 차림 그대로고, 2단계부터 갑옷·투구·신이 저마다 다른 모양이 된다.
 import * as THREE from 'three';
 import { Builder, shade, mix, slider, TAU } from './util.js';
-import { headPt, hairCap, D2R } from './head.js';
+import { headPt, headCap, fitHat } from './hats.js';
+import { D2R } from './skull.js';
 import { shard, sprig } from './weaponkit.js';
 
 const PI = Math.PI;
@@ -17,8 +18,8 @@ const seq = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; 
 // ------------------------------------------------------------------ 표면 도구
 // 머리 위의 면. a: 방위각(0 = 앞, + = 왼쪽), f: 고도(도) + 90
 function headSurf(ctx, k = 1, off = [0, 0, 0]) {
-  const R = ctx.d.headR, o = [ctx.headW[0] + ctx.hc[0] + off[0], ctx.headW[1] + ctx.hc[1] + off[1], ctx.headW[2] + ctx.hc[2] + off[2]];
-  return faceOut({ n: 181, base: ctx.headW, point: (a, f, out = V()) => { const p = headPt(R, a, (f - 90) * D2R, k); return out.set(o[0] + p[0], o[1] + p[1], o[2] + p[2]); } });
+  const o = [ctx.headW[0] + ctx.hc[0] + off[0], ctx.headW[1] + ctx.hc[1] + off[1], ctx.headW[2] + ctx.hc[2] + off[2]];
+  return faceOut({ n: 181, base: ctx.headW, point: (a, f, out = V()) => { const p = headPt(ctx, a, (f - 90) * D2R, k); return out.set(o[0] + p[0], o[1] + p[1], o[2] + p[2]); } });
 }
 // 회전체 위의 면(투구). prof: [[반지름, 높이], ...], y: 머리 중심에서의 높이, q: 배율
 function latheSurf(ctx, prof, y, q = 1, sz = 1) {
@@ -376,9 +377,8 @@ const HEAD = {
   },
   // 산군의 투구: 범 머리 가죽을 뒤집어쓴 모양
   5(B, ctx) {
-    const R = ctx.d.headR, hc = ctx.hc;
     const cut = (az) => { const a = Math.abs(az); return a < 1.1 ? 0.42 : a < 1.7 ? lerp(0.42, -0.62, (a - 1.1) / 0.6) : -0.7; };
-    hairCap(B, R, hc, TIGER, shade(TIGER, -0.05), cut, 1.27, [0, 0.012, -0.012]);
+    headCap(B, ctx, TIGER, shade(TIGER, -0.05), cut, 1.27, [0, 0.012, -0.012]);
     const S = headSurf(ctx, 1.275, [0, 0.012, -0.012]);
     for (const s of [1, -1]) stripes(B, S, [[s * 0.95, 128, s * 0.28, 138, 0.03], [s * 1.25, 108, s * 0.62, 118, 0.03], [s * 1.75, 122, s * 1.15, 146, 0.03], [s * 2.2, 98, s * 1.7, 112, 0.028], [s * 2.6, 118, s * 2.15, 140, 0.03], [s * 3.0, 90, s * 2.5, 104, 0.028], [s * 2.0, 70, s * 1.72, 90, 0.022]]);
     B.band(S, [[0, 136, 0.004], [0, 146, 0.02], [0, 156, 0.004]], 0.02, INK, { lift: 0.004 });
@@ -444,18 +444,23 @@ const HEAD = {
 const HEAD_GLOW = { 7: (G, ctx) => { for (const sx of [1, -1]) shard(G, headAt(ctx, sx * 0.76, 0.94, 0.34), [sx * 0.62, 1, -0.1], 0.72 * ctx.d.headR, 0.055 * ctx.d.headR, '#a8dcff', '#e4f5ff', { bone: 'head' }); }, 8: (G, ctx) => { G.orb(0.012, '#d8ff9a', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.4) }, 8, 6); }, 6: (G, ctx) => { G.orb(0.022, '#7affea', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.36), scale: [1, 1.2, 0.7] }, 10, 8); } };
 const HEAD_RIG = { 3: plumeRig(1.44, -0.07), 4: plumeRig(1.36, -0.2), 8: plumeRig(1.4, -0.12) };
 
+// 머리에 쓰는 것은 두상의 너비에 맞춰 좁힌다
+const snug = (fn) => (B, ctx, s) => { const n = B.geos.length; fn(B, ctx, s); fitHat(B, n, ctx, s.cover ? 1 : 1.05); };
 function headLook(s, code, cid) {
   if (!code) return;
   s.hat = null;
   if (code === 'x') return;
   if (HEAD[code]) {
     s.cover = 'helm'; s.brim = true;
-    s.extras.push(HEAD[code]);
-    if (HEAD_GLOW[code]) s.glow.push(HEAD_GLOW[code]);
+    s.extras.push(code === '5' ? HEAD[code] : snug(HEAD[code]));
+    if (HEAD_GLOW[code]) s.glow.push(snug(HEAD_GLOW[code]));
     if (HEAD_RIG[code]) s.rigs.push(HEAD_RIG[code]);
     return;
   }
+  const n = s.extras.length, g = s.glow.length;
   COSTUME.head[code]?.(s, cid);
+  for (let i = n; i < s.extras.length; i++) s.extras[i] = snug(s.extras[i]);
+  for (let i = g; i < s.glow.length; i++) s.glow[i] = snug(s.glow[i]);
 }
 
 // ------------------------------------------------------------------ 발
@@ -550,10 +555,10 @@ function accLook(s, code, base) {
 const strap = (B, ctx, col, w = 0.022) => { const S = ctx.torso, f = (y) => S.atY(y), L = ctx.L; for (const s of [1, -1]) B.band(S, [[(90 + s * 34) * D2R, f(L.yW + 0.05)], [(90 + s * 38) * D2R, f(L.yC + 0.04)], [(90 + s * 40) * D2R, f(L.ySh - 0.01)], [(90 + s * 60) * D2R, f(L.ySh + 0.02)], [(90 + s * 140) * D2R, f(L.ySh - 0.005)]], w, col, { lift: 0.012, sub: 5 }); };
 const flowerAt = (B, pos, r, col, bone = 'head', rot = [0, 0, 0]) => {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), p = V();
-  for (let i = 0; i < 5; i++) { const t = (i / 5) * TAU; p.set(Math.cos(t) * r * 0.6, Math.sin(t) * r * 0.6, 0).applyQuaternion(q); B.orb(r * 0.5, i % 2 ? col : shade(col, 0.04), { bone, rot, scale: [1, 1, 0.4], pos: [pos[0] + p.x, pos[1] + p.y, pos[2] + p.z] }, 8, 6); }
+  for (let i = 0; i < 5; i++) { const t = (i / 5) * TAU; p.set(Math.cos(t) * r * 0.6, Math.sin(t) * r * 0.6, 0).applyQuaternion(q); B.orb(r * 0.5, i % 2 ? col : shade(col, 0.04), { bone, rot, scale: [1, 1, 0.4], pos: [pos[0] + p.x, pos[1] + p.y, pos[2] + p.z] }, 6, 5); }
   p.set(0, 0, r * 0.12).applyQuaternion(q); B.orb(r * 0.28, '#ffd76a', { bone, pos: [pos[0] + p.x, pos[1] + p.y, pos[2] + p.z] }, 6, 5);
 };
-const fullMask = (B, ctx, col, o = {}) => { const S = headSurf(ctx, o.k ?? 1.1); patch(B, S, oval(0, o.f0 ?? 80, o.A ?? 66, o.E ?? 50, o.p ?? 2.5), 18, 16, col, { th: 0.012, bump: o.bump, soft: 0.72 }); return S; };
+const fullMask = (B, ctx, col, o = {}) => { const S = headSurf(ctx, o.k ?? 1.1); patch(B, S, oval(0, o.f0 ?? 82, o.A ?? 74, o.E ?? 54, o.p ?? 2.5), 18, 16, col, { th: 0.012, bump: o.bump, soft: 0.72 }); return S; };
 const strings = (B, ctx, col) => { const S = headSurf(ctx, 1.13); for (const s of [1, -1]) B.band(S, [[s * 62 * D2R, 88], [s * 100 * D2R, 88], [s * 140 * D2R, 86], [s * 180 * D2R, 84]], 0.012, col, { lift: 0.004 }); };
 const robe = (o) => (s, cid) => {
   const f = s.build === 'f';
@@ -699,7 +704,7 @@ const COSTUME = {
       s.extras.push((B, ctx) => {
         const R = ctx.d.headR, S = dome(B, ctx, [[1.14, 0.0], [1.17, 0.24], [1.1, 0.64], [0.82, 0.96], [0.36, 1.12], [0, 1.14]], '#7a2438'), F = SNOW, F2 = '#e8dccb';
         // 귀에서 뒷목으로 이어지는 드림
-        const N = latheSurf(ctx, [[1.38, -1.0], [1.28, -0.5], [1.18, 0.12]].map(([r, y]) => [r * R, y * R]), hy(R)), a0 = 58 * D2R, a1 = 302 * D2R, low = (u) => 0.95 - 0.95 * Math.sin(u * PI);
+        const N = latheSurf(ctx, [[1.38, -1.0], [1.28, -0.5], [1.18, 0.12]].map(([r, y]) => [r * R, y * R]), hy(R)), a0 = 58 * D2R, a1 = 302 * D2R, low = (u) => 0.7 - 0.7 * Math.sin(u * PI);
         patch(B, N, (u, v) => [lerp(a0, a1, u), lerp(low(u), 2, v)], 24, 5, '#7a2438', { th: 0.01, inner: '#e8dccb' });
         for (let i = 0; i <= 22; i++) { const u = i / 22; decal(B, N, lerp(a0, a1, u), low(u) + 0.06, [{ w: 0.05, h: 0.062, shape: 'leaf', rot: PI, col: i % 3 ? F : F2, edge: '#d8c8b2', lift: 0.012 }], { tilt: 0.014, bulge: 0.008 }); }
         fur(B, latheSurf(ctx, [[1.16, -0.02], [1.2, 0.18], [1.17, 0.4]].map(([r, y]) => [r * R, y * R]), hy(R)), [0.5, 1.1], F, F2, { f: true, ref: [-64 * D2R, 64 * D2R], w: 0.034, h: 0.052, tilt: 0.014 });
@@ -814,7 +819,7 @@ const COSTUME = {
     }),
     fox: (s) => s.extras.push((B, ctx) => {
       const brim = s.brim || s.hat === 'gat' || s.hat === 'jeonrip';
-      const S = fullMask(B, ctx, (u, v) => (v > 0.86 ? '#f3e6e0' : '#fbf8f4'), { f0: 88, A: 62, E: 42, bump: (u, v) => 0.034 * Math.exp(-(((u - 0.5) / 0.12) ** 2 + ((v - 0.32) / 0.16) ** 2)) });
+      const S = fullMask(B, ctx, (u, v) => (v > 0.86 ? '#f3e6e0' : '#fbf8f4'), { f0: 84, A: 72, E: 52, bump: (u, v) => 0.034 * Math.exp(-(((u - 0.5) / 0.12) ** 2 + ((v - 0.32) / 0.16) ** 2)) });
       for (const s2 of [1, -1]) {
         // 귀(챙 넓은 모자를 쓰면 접어 둔다), 눈매, 볼의 붉은 무늬
         if (!brim) B.sweep([[0.56, 0.62, 0.24], [0.68, 0.98, 0.17], [0.78, 1.3, 0.02]].map(([x, y, r], i) => ({ p: headAt(ctx, s2 * x, y, 0.92 - i * 0.05), rx: r * ctx.d.headR, rz: r * ctx.d.headR * 0.32, col: '#fbf8f4' })), { seg: 9, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
@@ -1020,7 +1025,11 @@ export function dressSpec(def, look, cid) {
   feetLook(s, look.feet);
   if (look.back) { s.scarf = null; s.cape = null; COSTUME.back[look.back]?.(s, cid); } else s.extras.push(base.back);
   headLook(s, look.head, cid);
-  if (look.face) { s.mask = null; if (look.face !== 'x') COSTUME.face[look.face]?.(s, cid); }
+  if (look.face) {
+    s.mask = null;
+    if (['hahoe', 'fox', 'dokkaebi'].includes(look.face)) s.hairdo = { ...s.hairdo, bang: 'up' };       // 얼굴을 다 덮는 탈은 앞머리를 넘기고 쓴다
+    if (look.face !== 'x') COSTUME.face[look.face]?.(s, cid);
+  }
   accLook(s, look.acc, base);
   s.extras = s.extras.filter(Boolean);
   s.glow = s.glow.filter(Boolean);

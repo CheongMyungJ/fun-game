@@ -4,6 +4,7 @@
 .fe-stage .dv { flex: 1; min-width: 0; min-height: 0; position: relative; touch-action: none; cursor: grab; }
 .fe-stage .dv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .fe-tag { position: absolute; left: 10px; top: 8px; font-size: 11.5px; color: rgba(255, 255, 255, 0.72); pointer-events: none; }
+.btn.fe-whole { position: absolute; right: 8px; top: 8px; padding: 0 11px; background: rgba(12, 17, 24, 0.62); } .btn.fe-whole[hidden] { display: none; }
 .fe-quick { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; justify-content: center; }
 .fe-quick .btn { flex: 0 1 auto; padding: 0 11px; background: rgba(12, 17, 24, 0.62); white-space: nowrap; }
 .fe-quick i { width: 16px; height: 16px; margin-right: 5px; display: inline-grid; vertical-align: -3px; } .fe-quick i svg { width: 100%; height: 100%; }
@@ -19,9 +20,28 @@
 .fe-chip.on { border-color: var(--accent); color: #fff; background: rgba(255, 183, 74, 0.16); }
 .fe-sw { width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); position: relative; }
 .fe-sw.on { border-color: #fff; box-shadow: 0 0 0 2.5px var(--accent); }
+.fe-sw.none { background: linear-gradient(135deg, transparent 46%, rgba(255, 255, 255, 0.6) 47% 53%, transparent 54%); }
+.fe-opts.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); } .fe-opts.pics.five { grid-template-columns: repeat(5, 1fr); } .fe-opts.pics.six { grid-template-columns: repeat(6, 1fr); }
+.fe-pic { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, rgba(126, 152, 196, 0.34), rgba(126, 152, 196, 0.12)); border: 2px solid transparent; }
+.fe-pic span { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 2px 4px; font-size: 11.5px; font-weight: 600; line-height: 1.15; color: #fff; text-align: center; background: linear-gradient(transparent, rgba(8, 12, 20, 0.78)); }
+.fe-pic .pic { display: block; width: 100%; height: auto; aspect-ratio: 1; opacity: 0; transition: opacity 0.25s; } .fe-pic .pic.on { opacity: 1; }
+.fe-pic.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fe-slides { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.fe-slide { min-width: 0; } .fe-slide .fe-lab { width: 100%; margin: 0; padding: 2px 0 0; justify-content: space-between; text-align: left; color: inherit; }
+.fe-slide input[type='range'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; background: none; touch-action: pan-y; cursor: pointer; }
+.fe-slide input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.75) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, 0.16); }
+.fe-slide input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.75) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, 0.16); }
+.fe-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+.fe-slide input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+.fe-slide input[type='range']:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
+.fe-note { font-size: 12px; color: var(--paper-dim); margin: 0; }
 .fe-tall { flex: 1; max-width: 52px; height: 46px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; border-radius: 10px; background: var(--fill, rgba(255, 255, 255, 0.07)); border: 1.5px solid transparent; }
 .fe-tall i { width: 7px; height: calc(13px + var(--k) * 3px); border-radius: 4px; background: var(--paper-dim); }
 .fe-tall.on { border-color: var(--accent); background: rgba(255, 183, 74, 0.16); } .fe-tall.on i { background: #fff; }
+/* 고를 것이 둘뿐인 줄은 이름과 나란히 */
+.fe-row.line { display: flex; align-items: center; gap: 12px; } .fe-row.line .fe-lab { margin: 0; } .fe-row.line .fe-lab small { display: none; } .fe-row.line .fe-chip { min-width: 62px; }
+/* 만들기 화면에서는 뒤에 풍경이 비치므로 어두운 바탕을 깐다 */
+.auth .fe-side { padding: 6px 8px 0; border-radius: 14px; background: rgba(11, 16, 26, 0.62); }
 /* 침선장 */
 .npc-face { display: flex; flex-direction: column; gap: 7px; }
 .npc-face-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 12px; } .npc-face-foot small { font-size: 12px; }

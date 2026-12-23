@@ -7,7 +7,7 @@ import { buildBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
-import { parseFace } from '@shared/face.js';
+import { parseFace, defaultFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
 import { holdFace, dropFace } from './face.js';
 import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from './second.js';
@@ -17,6 +17,8 @@ import { Chain } from './chain.js';
 const PI = Math.PI;
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
 const HAIRS = ['#27232e', '#3a2a22', '#1f2233', '#4a3226'];
+// 편히 선 자세의 바탕: 한쪽 다리에 무게를 싣고 어깨와 골반이 엇갈린다
+const EASE = { hips: [0, 0.1, -0.045], spine: [0, -0.14, 0.07], head: [0.02, 0.1, -0.03], armR: [0.08, 0, -0.13], foreR: [-0.2, 0, 0], armL: [0.02, 0, 0.11], foreL: [-0.3, 0, 0], legL: [-0.07, 0.12, 0.06], shinL: [0.08, 0, 0], legR: [0.02, -0.16, 0.03], shinR: [0.02, 0, 0] };
 
 // ------------------------------------------------------------------ 직업별 차림새
 const CLASS_LOOK = {
@@ -25,11 +27,9 @@ const CLASS_LOOK = {
     weapon: 'sword',
     spec: {
       hands: { R: 'grip', L: 'both' },
-      build: 'm', hair: '#2b2734', hair2: '#4a4660', eye: '#c9822e', hairStyle: 'spiky', bangs: 'm',
       coat: '#2f55b4', coat2: '#274894', coatLen: 0.4, coatFlare: 0.225, trim: '#f4f0e6', hem: '#dcb65c',
       sash: '#bf372f', sashLen: 0.34, pants: '#efe9da', legWrap: '#333d57', boots: '#27222a',
       sleeve: 'narrow', bracer: '#3d2f2c', bracerTrim: '#e2b84a', hat: 'headband', hatColor: '#d8402f',
-      face: { style: 'm' },
     },
     parts: {
       // 왼쪽 허리의 칼집
@@ -54,10 +54,7 @@ const CLASS_LOOK = {
       armL: [-0.3, -0.25, 0.12], foreL: [-1.05, 0, 0], handL: [-0.1, 0, 0],
       legL: [-0.42, 0.08, 0.07], shinL: [0.5, 0, 0], legR: [0.18, -0.4, -0.1], shinR: [0.42, 0, 0],
     },
-    calm: {
-      spine: [0.02, -0.06, 0], head: [0, 0.05, 0], armR: [0.1, 0, -0.17], foreR: [-0.24, 0, 0], handR: [0.82, 0, 0],
-      armL: [0.04, 0, 0.13], foreL: [-0.26, 0, 0], legL: [-0.05, 0.05, 0.06], legR: [0.05, -0.18, -0.06], shinR: [0.06, 0, 0],
-    },
+    calm: { ...EASE, handR: [0.82, 0, 0] },
     gait: { armR: 0.34 },
     runOver: { armR: [0.5, 0, -0.3], foreR: [-0.3, 0, 0], handR: [0.82, -2.75, 0] },       // 칼을 뒤로 늘어뜨리고 달린다
   },
@@ -66,7 +63,7 @@ const CLASS_LOOK = {
     weapon: 'bow',
     spec: {
       hands: { L: 'grip', R: 'both' },
-      build: 'f', hair: '#7a4a2e', hair2: '#b8783f', eye: '#3fa063', hairStyle: 'pony', tie: '#e0c060',
+      tie: '#e0c060',
       coat: '#3a8a62', coat2: '#2d7050', coatLen: 0.38, coatFlare: 0.23, trim: '#f6efdc', hem: '#dcbc62',
       sash: '#8a5a30', sashTails: 0, pants: '#ece2c6', boots: '#5d3f28', bootTop: 0.3, sole: '#3d2a1c',
       sleeve: 'narrow', bracer: '#8a5a30', bracerTrim: '#e6c860', hat: 'jeonrip', hatColor: '#2c2a32', hatAccent: '#d8402f',
@@ -88,10 +85,7 @@ const CLASS_LOOK = {
       spine: [0.06, -0.35, 0], head: [-0.03, 0.32, 0], armL: [-0.45, 0.3, 0.12], foreL: [-0.75, 0, 0], armR: [-0.1, 0.1, -0.12], foreR: [-1.15, 0, 0],
       legL: [-0.32, 0.1, 0.09], shinL: [0.36, 0, 0], legR: [0.16, -0.5, -0.1], shinR: [0.3, 0, 0],
     },
-    calm: {
-      spine: [0.01, 0.06, 0], armL: [-0.04, 0.05, 0.14], foreL: [-0.42, 0, 0], armR: [0.05, 0, -0.1], foreR: [-0.26, 0, 0],
-      legL: [-0.05, 0.08, 0.05], legR: [0.05, -0.14, -0.05], shinR: [0.06, 0, 0],
-    },
+    calm: { ...EASE, armL: [-0.04, 0.05, 0.14], foreL: [-0.42, 0, 0], armR: [0.05, 0, -0.1], foreR: [-0.26, 0, 0] },
     gait: { armL: 0.35 },
     runOver: { armL: [-0.1, 0, 0.2], foreL: [-0.85, 0, 0] },
   },
@@ -100,10 +94,8 @@ const CLASS_LOOK = {
     weapon: 'staff',
     spec: {
       hands: { R: 'grip', L: 'both' },
-      build: 'm', hair: '#2b3350', hair2: '#56648f', eye: '#3f9fe6', hairStyle: 'long', bangs: 'part', sideLock: -58,
       coat: '#f5f7fb', coat2: '#dde7f5', coatLen: 0.78, coatFlare: 0.29, trim: '#5aa9e0', hem: '#5aa9e0', sashCord: '#e8c35a',
       sash: '#3a78d8', sashLen: 0.4, pants: '#e4eaf2', boots: '#2b2b38', sleeve: 'wide', cuff: '#5ab4f0', hat: 'gat',
-      bodyK: { sh: 0.94, limb: 0.92 },
     },
     parts: {
       // 허리춤의 부적 주머니와 노리개
@@ -118,10 +110,7 @@ const CLASS_LOOK = {
       spine: [0.05, 0.18, 0], head: [-0.02, -0.16, 0], armR: [-0.05, 0, -0.42], foreR: [-1.2, 0, 0], handR: [-0.25, -0.46, 0], armL: [-0.55, -0.2, 0.18], foreL: [-1.15, -0.2, 0], handL: [-0.3, 0, 0],
       legL: [0.12, 0.35, 0.07], shinL: [0.24, 0, 0], legR: [-0.24, -0.1, -0.07], shinR: [0.28, 0, 0],
     },
-    calm: {
-      spine: [0.01, 0.04, 0], armR: [0.1, 0, -0.42], foreR: [-1.15, 0, 0], handR: [-0.45, -0.46, 0], armL: [-0.02, 0, 0.12], foreL: [-0.62, -0.4, 0],
-      legL: [0.03, 0.12, 0.04], shinL: [0.04, 0, 0], legR: [-0.05, -0.1, -0.04],
-    },
+    calm: { ...EASE, spine: [0.01, -0.04, 0.04], armR: [0.1, 0, -0.42], foreR: [-1.15, 0, 0], handR: [-0.45, -0.46, 0], armL: [-0.02, 0, 0.12], foreL: [-0.62, -0.4, 0] },
     gait: { armR: 0.12, stride: 0.94, kick: 0.6, lean: 0.14 },
     runOver: { armR: [-0.1, 0, -0.24], foreR: [-1.3, 0, 0], handR: [-0.02, -0.3, 0] },
   },
@@ -130,11 +119,10 @@ const CLASS_LOOK = {
     weapon: 'dagger',
     spec: {
       hands: { L: 'grip', R: 'grip' },
-      build: 'f', hair: '#33273f', hair2: '#6a4a8a', eye: '#b06cf0', hairStyle: 'pony', tie: '#9a5fe0', bangs: 'f', sideLock: -48,
+      tie: '#9a5fe0',
       coat: '#443a63', coat2: '#372f52', coatLen: 0.27, coatFlare: 0.2, trim: '#9266d0', hem: '#9266d0', dongjeong: null,
       sash: '#8a4fd0', sashLen: 0.26, pants: '#383050', legWrap: '#54407a', boots: '#27212f', sleeve: 'narrow', bracer: '#5e3f8a', bracerTrim: '#b88af0',
       mask: '#5a3f86', scarf: { color: '#8a4fd0', color2: '#a070e8', len: 0.62 },
-      face: { style: 'sharp', eyeH: 0.3, eyeTilt: 0.1, blush: 0.04 },
     },
     parts: {
       // 허벅지의 표창 주머니
@@ -164,10 +152,10 @@ const NPC_LOOK = {
   elder: {
     spec: {
       hands: { R: 'grip' },
-      build: 'm', hair: '#ecebf0', hair2: '#ffffff', eye: '#5a4a3a', hairStyle: 'topknot', bangs: 'none', sideLock: 0, hairline: 0.62,
+      build: 'm', imp: 'E', hair: '#ecebf0', hair2: '#ffffff', eye: '#5a4a3a', hairdo: { back: 'topknot', bang: 'none', line: 0.62 },
       coat: '#f5f2ea', coat2: '#e6e1d4', coatLen: 0.78, coatFlare: 0.3, trim: '#b9b3a0', hem: '#b9b3a0', sash: '#5f7186', sashLen: 0.36,
       sleeve: 'wide', cuff: '#b9b3a0', hat: 'gat', beard: 'long', beardColor: '#f4f4f6', brow: '#a9a6b4', boots: '#2a2a2e', pants: '#e8e4d8',
-      face: { style: 'elder' }, bodyK: { sh: 0.92, limb: 0.9 },
+      bodyK: { sh: 0.94, limb: 0.92 },
       extras(B) {
         // 지팡이
         B.cyl(0.013, 0.011, 1.17, 6, '#6b4a2e', { bone: 'handR', pos: [0, -0.54, 0.03] });
@@ -179,7 +167,7 @@ const NPC_LOOK = {
   },
   tavern: {
     spec: {
-      build: 'f', hair: '#2a2226', eye: '#7a4a2a', hairStyle: 'bun', bangs: 'part', sideLock: -34,
+      build: 'f', hair: '#2a2226', eye: '#7a4a2a', hairdo: { back: 'bun', bang: 'curtain' }, face: { smile: 0.03, blush: 0.26 },
       skirt: '#c23a52', skirtFlare: 0.34, skirtLen: 1.0, coat: '#f3d98c', coat2: '#f3d98c', trim: '#ffffff', ribbon: '#c23a52', hem: '#a82c44',
       sleeve: 'narrow', bracer: '#f3d98c', bracerTrim: '#ffffff', apron: '#f8f5ec', boots: '#f6f3ea',
     },
@@ -189,10 +177,10 @@ const NPC_LOOK = {
   smith: {
     spec: {
       hands: { R: 'grip' },
-      build: 'm', skin: '#dea878', hair: '#2a2220', eye: '#4a3020', hairStyle: 'short', bangs: 'm', beard: '#2a2220',
+      build: 'm', frame: 'hero', imp: 'M', skin: '#dea878', hair: '#2a2220', eye: '#4a3020', hairdo: { back: 'short', bang: 'up' }, beard: '#2a2220',
       coat: '#7a5434', coat2: '#5a3e28', coatLen: 0.36, coatFlare: 0.25, trim: null, collar: false, sash: '#2a2420', sashTails: 0,
       pants: '#514639', boots: '#231f1c', bootTop: 0.2, sleeve: 'bare', bracer: '#2a2420', hat: 'headband', hatColor: '#ece6d6',
-      bodyK: { sh: 1.14, limb: 1.24, waist: 1.18, hip: 1.08 }, face: { style: 'man' },
+      bodyK: { sh: 1.04, limb: 1.18, waist: 1.18, hip: 1.08, belly: 0.2 }, dimK: { shoulderW: 1.08, hipW: 1.05 },
       extras(B, ctx) {
         // 가죽 앞치마와 오른손의 망치
         const D = Math.PI / 180, ap = (surf, a, f0, f1, n, c, lift) => { const L = [], Rr = []; for (let i = 0; i < n; i++) { const f = f0 + (f1 - f0) * i / (n - 1); L.push([(90 - a(i / (n - 1))) * D, f]); Rr.push([(90 + a(i / (n - 1))) * D, f]); } B.gore(surf, L, Rr, c, { lift, nu: 8 }); return [L, Rr]; };
@@ -208,7 +196,7 @@ const NPC_LOOK = {
   },
   merchant: {
     spec: {
-      build: 'm', hair: '#33261e', eye: '#5a3a22', hairStyle: 'short',
+      build: 'm', imp: 'M', hair: '#33261e', eye: '#5a3a22', hairdo: { back: 'short', bang: 'down' }, face: { smile: 0.03, wrinkle: 0 },
       coat: '#cfa868', coat2: '#b8905a', coatLen: 0.34, coatFlare: 0.24, trim: '#f6f3ea', sash: '#7a5a3a', sashTails: 0,
       pants: '#ece6d6', legWrap: '#dcd4bc', boots: '#c8a45a', sleeve: 'narrow', bracer: '#b8905a', hat: 'paeraengi',
       extras(B) {
@@ -223,10 +211,10 @@ const NPC_LOOK = {
   },
   trader: {
     spec: {
-      build: 'm', hair: '#2a2424', eye: '#4a3020', hairStyle: 'topknot', bangs: 'none', sideLock: 0, hairline: 0.6,
+      build: 'm', imp: 'M', hair: '#2a2424', eye: '#4a3020', hairdo: { back: 'topknot', bang: 'none', line: 0.6 }, skull: { cheek: 0.06, jaw: 0.08, chin: -0.05 },
       coat: '#7a3a92', coat2: '#642c7c', coatLen: 0.76, coatFlare: 0.34, trim: '#e8c35a', hem: '#e8c35a', sash: '#e8c35a', sashLen: 0.3,
       sleeve: 'wide', cuff: '#e8c35a', hat: 'gat', hatAccent: '#e8c35a', boots: '#1e1e26', pants: '#e8e2d2',
-      bodyK: { belly: 1, sh: 1.04, waist: 1.1, hip: 1.12, limb: 1.05 }, face: { style: 'man', smile: 0.018, blush: 0.2, beard: 'mus', beardCol: '#2a2424' },
+      bodyK: { belly: 0.9, sh: 1.04, waist: 1.42, hip: 1.26, limb: 1.22 }, dimK: { shoulderW: 1.05, hipW: 1.08 }, face: { smile: 0.026, blush: 0.2, beard: 'mus', beardCol: '#2a2424' },
       extras(B) {
         B.orb(0.05, '#d8402f', { bone: 'hips', pos: [0.17, 0.0, 0.12], scale: [0.9, 1.15, 0.7] }, 10, 8);   // 돈주머니
         B.cyl(0.02, 0.03, 0.02, 8, '#e8c35a', { bone: 'hips', pos: [0.17, 0.06, 0.12] });
@@ -237,7 +225,7 @@ const NPC_LOOK = {
   },
   villager_f: {
     spec: {
-      build: 'f', hair: '#3a2a22', hair2: '#5a4032', eye: '#6a4a2a', hairStyle: 'braid',
+      build: 'f', hair: '#3a2a22', hair2: '#5a4032', eye: '#6a4a2a', imp: 'A', hairdo: { back: 'braid', bang: 'see' },
       skirt: '#3f74b0', skirtFlare: 0.32, skirtLen: 0.98, coat: '#fbe6ee', coat2: '#fbe6ee', trim: '#ffffff', ribbon: '#e0527a', hem: '#345f94',
       sleeve: 'narrow', bracer: '#fbe6ee', bracerTrim: '#ffffff', boots: '#f6f3ea',
       extras(B) {
@@ -254,16 +242,16 @@ const NPC_LOOK = {
   shaman: {
     spec: {
       hands: { R: 'grip' },
-      build: 'f', hair: '#1e1a22', hair2: '#4a3a52', eye: '#8a3a6a', hairStyle: 'long', bangs: 'f', sideLock: -56,
+      build: 'f', hair: '#1e1a22', hair2: '#4a3a52', eye: '#8a3a6a', imp: 'C', hairdo: { back: 'long', bang: 'blunt' },
       skirt: '#c8283a', skirtFlare: 0.36, skirtLen: 1.0, coat: '#fbf8f2', coat2: '#f0eae0', coatLen: 0.5, coatFlare: 0.28, trim: '#e8c35a', ribbon: '#3a6ad0', hem: '#e8c35a', sash: '#3a6ad0', sashLen: 0.5,
-      sleeve: 'wide', cuff: '#e8c35a', boots: '#f6f3ea', face: { style: 'f', blush: 0.3 },
+      sleeve: 'wide', cuff: '#e8c35a', boots: '#f6f3ea', face: { deco: 5 },
       extras(B) {
         // 오른손의 방울 다발
         B.cyl(0.011, 0.011, 0.24, 6, '#8a2a20', { bone: 'handR', pos: [0, 0.03, 0.03] });
         for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; B.orb(0.021, '#ffd76a', { bone: 'handR', pos: [Math.sin(a) * 0.045, 0.16 + (i % 2) * 0.03, 0.03 + Math.cos(a) * 0.045] }, 8, 6); }
         for (const [i, col] of [[-1, '#e8503a'], [0, '#3a6ad0'], [1, '#f6d040']]) B.box(0.022, 0.3, 0.006, col, { bone: 'handR', pos: [i * 0.024, -0.17, 0.05] });
         // 머리의 금빛 관 장식
-        for (const [x, h] of [[-0.05, 0.05], [0, 0.08], [0.05, 0.05]]) B.cone(0.018, h, 5, '#ffd76a', { bone: 'head', pos: [x, (x ? 0.272 : 0.284) + h / 2, 0.088] });
+        for (const [x, h] of [[-0.05, 0.05], [0, 0.08], [0.05, 0.05]]) B.cone(0.018, h, 5, '#ffd76a', { bone: 'head', pos: [x, (x ? 0.262 : 0.274) + h / 2, 0.076] });
       },
     },
     stance: { armR: [-0.4, 0, -0.25], foreR: [-1.35, 0.3, 0], handR: [-0.1, 0, 0], armL: [-0.1, 0, 0.22], foreL: [-1.15, -0.7, 0], spine: [-0.02, 0, 0] },
@@ -272,16 +260,16 @@ const NPC_LOOK = {
   // 침선장: 머리를 쪽 찌고 앞치마를 두른 옷 짓는 사람. 소매에 바늘겨레, 허리에 가위와 자
   tailor: {
     spec: {
-      build: 'f', hair: '#2e2430', hair2: '#54405a', eye: '#4a6a8a', hairStyle: 'bun', bangs: 'part', sideLock: -36, pin: '#8fd0c0',
+      build: 'f', hair: '#2e2430', hair2: '#54405a', eye: '#4a6a8a', hairdo: { back: 'bun', bang: 'comma' }, pin: '#8fd0c0',
       skirt: '#5a4a9a', skirtFlare: 0.33, skirtLen: 1.0, coat: '#ffe6ea', coat2: '#ffe6ea', trim: '#e0527a', ribbon: '#e0527a', hem: '#e8c35a',
-      sleeve: 'narrow', bracer: '#8fd0c0', bracerTrim: '#ffffff', apron: '#fdf6e6', boots: '#f6f3ea', face: { style: 'f', blush: 0.5 },
+      sleeve: 'narrow', bracer: '#8fd0c0', bracerTrim: '#ffffff', apron: '#fdf6e6', boots: '#f6f3ea', face: { blush: 0.3 },
       extras(B) {
         // 손목의 바늘겨레, 허리에 늘어뜨린 실패와 가위, 어깨에 걸친 줄자
         B.orb(0.034, '#e0527a', { bone: 'foreL', pos: [0.03, -0.16, 0.01], scale: [0.8, 1, 1] }, 10, 7);
         for (const [y, z, c] of [[0.012, 0.012, '#ffd76a'], [-0.006, -0.012, '#5ab4f0'], [0.0, 0.02, '#ffffff']]) { B.tube([0.05, -0.16 + y, 0.01 + z], [0.088, -0.15 + y * 2, 0.01 + z * 1.6], 0.002, 0.002, 4, '#c3cad4', { bone: 'foreL' }); B.orb(0.006, c, { bone: 'foreL', pos: [0.09, -0.15 + y * 2, 0.01 + z * 1.6] }, 6, 5); }
         for (const [x, y, c] of [[-0.15, -0.02, '#d8402f'], [-0.11, -0.05, '#3f7fdc']]) { B.cyl(0.02, 0.02, 0.05, 10, c, { bone: 'hips', pos: [x, y, 0.185] }); for (const d of [-0.027, 0.027]) B.cyl(0.025, 0.025, 0.008, 10, '#b98a4e', { bone: 'hips', pos: [x, y + d, 0.185] }); }
         for (const sx of [1, -1]) { B.beam([0.13 + sx * 0.012, -0.02, 0.19], [0.13 - sx * 0.012, -0.12, 0.22], 0.009, 0.004, '#aeb8c6', { bone: 'hips' }); B.add(new THREE.TorusGeometry(0.014, 0.005, 6, 12), '#4a4a58', { bone: 'hips', pos: [0.13 + sx * 0.016, 0.0, 0.186] }); }
-        B.add(new THREE.TorusGeometry(0.105, 0.009, 5, 22, Math.PI * 1.25), '#f7cf4a', { bone: 'chest', rot: [Math.PI / 2 - 0.25, 0, -Math.PI * 1.12], pos: [0, 0.158, -0.005], scale: [1.05, 1, 0.9] });
+        B.add(new THREE.TorusGeometry(0.1, 0.008, 5, 22, Math.PI * 1.25), '#f7cf4a', { bone: 'chest', rot: [Math.PI / 2 - 0.25, 0, -Math.PI * 1.12], pos: [0, 0.142, -0.005], scale: [1.05, 1, 0.9] });
       },
     },
     stance: { armL: [-0.3, 0, 0.3], foreL: [-1.35, -0.85, 0], armR: [-0.3, 0, -0.3], foreR: [-1.3, 0.9, 0], spine: [0.02, 0, 0] },
@@ -290,7 +278,7 @@ const NPC_LOOK = {
   // 마방지기: 짚모자에 걷어붙인 소매, 허리에 솔과 고삐 줄, 앞치마에 홍당무
   groom: {
     spec: {
-      build: 'm', skin: '#dda274', hair: '#4a3222', eye: '#4a3020', hairStyle: 'short', bangs: 'm',
+      build: 'm', imp: 'A', skin: '#dda274', hair: '#4a3222', eye: '#4a3020', hairdo: { back: 'short', bang: 'down' }, face: { deco: 4 },
       coat: '#c98a4a', coat2: '#a86c34', coatLen: 0.26, coatFlare: 0.22, trim: '#f0e2c0', sash: '#5a3a26', sashTails: 0,
       pants: '#7a6a54', legWrap: '#d8c8a4', boots: '#4a3424', sleeve: 'bare', bracer: '#f0e2c0', hat: 'straw',
       extras(B) {
@@ -307,10 +295,10 @@ const NPC_LOOK = {
   carpenter: {
     spec: {
       hands: { R: 'grip' },
-      build: 'm', skin: '#d89e70', hair: '#c9c4bc', hair2: '#efebe4', eye: '#4a3426', hairStyle: 'topknot', bangs: 'none', sideLock: 0, hairline: 0.62,
+      build: 'm', frame: 'hero', imp: 'E', skin: '#d89e70', hair: '#c9c4bc', hair2: '#efebe4', eye: '#4a3426', hairdo: { back: 'topknot', bang: 'none', line: 0.62 },
       coat: '#8a9a72', coat2: '#6e7e58', coatLen: 0.34, coatFlare: 0.24, trim: '#efe6cc', sash: '#5a3f28', sashTails: 0,
       pants: '#cfc3a4', legWrap: '#ebe3cc', boots: '#4a3626', sleeve: 'bare', bracer: '#efe6cc', hat: 'headband', hatColor: '#f4efe2',
-      beard: '#e4dfd6', beardColor: '#e4dfd6', brow: '#b9b2a6', bodyK: { sh: 1.08, limb: 1.1, waist: 1.08 }, face: { style: 'elder' },
+      beard: '#e4dfd6', beardColor: '#e4dfd6', brow: '#b9b2a6', bodyK: { waist: 1.06 },
       extras(B) {
         // 오른손의 나무망치, 허리의 끌과 먹통, 등에 멘 톱
         B.rod(0.014, 0.014, -0.08, 0.3, 8, '#7a5230', { bone: 'handR', pos: [0, -0.045, 0] });
@@ -329,9 +317,9 @@ const NPC_LOOK = {
   ferry: {
     spec: {
       hands: { R: 'grip' },
-      build: 'm', skin: '#cf935f', hair: '#2c2622', eye: '#33465a', hairStyle: 'short', bangs: 'm',
+      build: 'm', frame: 'hero', imp: 'M', skin: '#cf935f', hair: '#2c2622', eye: '#33465a', hairdo: { back: 'short', bang: 'down' },
       coat: '#35557e', coat2: '#284264', coatLen: 0.4, coatFlare: 0.27, trim: '#f0ebe0', hem: '#f0ebe0', sash: '#c4602f', sashLen: 0.3,
-      pants: '#c9bfa4', legWrap: '#e6dec8', boots: '#4a3626', sleeve: 'narrow', bracer: '#e6dec8', hat: 'straw', bodyK: { sh: 1.1, limb: 1.12, waist: 1.08 }, face: { style: 'man', smile: 0.015 },
+      pants: '#c9bfa4', legWrap: '#e6dec8', boots: '#4a3626', sleeve: 'narrow', bracer: '#e6dec8', hat: 'straw', face: { smile: 0.015, beard: 'stub' },
       extras(B) {
         // 목에 두른 털깃, 허리의 밧줄 타래, 오른손의 노
         for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; B.orb(0.044, i % 2 ? '#f6f1e6' : '#e2d8c6', { bone: 'chest', pos: [Math.sin(a) * 0.105, 0.17 + Math.cos(a) * -0.012, Math.cos(a) * 0.09], scale: [1, 0.85, 1] }, 7, 5); }
@@ -345,7 +333,7 @@ const NPC_LOOK = {
   // 아래 둘은 이름 없이 마을을 오가는 주민
   farmer: {
     spec: {
-      build: 'm', skin: '#e2ab7e', hair: '#2e2420', eye: '#4a3020', hairStyle: 'short', bangs: 'm',
+      build: 'm', imp: 'M', skin: '#e2ab7e', hair: '#2e2420', eye: '#4a3020', hairdo: { back: 'short', bang: 'down' },
       coat: '#f0e8d4', coat2: '#dcd2b8', coatLen: 0.3, coatFlare: 0.24, trim: '#c8bc9c', sash: '#6a7a4a', sashTails: 0,
       pants: '#d8ceb2', legWrap: '#ece6d6', boots: '#c8a45a', sleeve: 'narrow', bracer: '#dcd2b8', hat: 'headband', hatColor: '#f4efe2',
       extras(B) {
@@ -359,7 +347,7 @@ const NPC_LOOK = {
   },
   lady: {
     spec: {
-      build: 'f', hair: '#241c20', eye: '#4a3a5a', hairStyle: 'bun', bangs: 'part', sideLock: -30,
+      build: 'f', hair: '#241c20', eye: '#4a3a5a', hairdo: { back: 'bun', bang: 'curtain' },
       skirt: '#e8906a', skirtFlare: 0.34, skirtLen: 1.0, coat: '#dff0d2', coat2: '#dff0d2', trim: '#ffffff', ribbon: '#8a4a9a', hem: '#d0744e',
       sleeve: 'narrow', bracer: '#dff0d2', bracerTrim: '#ffffff', boots: '#f6f3ea',
     },
@@ -369,9 +357,9 @@ const NPC_LOOK = {
   fisher: {
     spec: {
       hands: { R: 'grip' },
-      build: 'm', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairStyle: 'short', bangs: 'none', beard: '#dcdce0', brow: '#a29a98',
+      build: 'm', imp: 'E', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairdo: { back: 'short', bang: 'none' }, beard: '#dcdce0', brow: '#a29a98',
       coat: '#84998a', coat2: '#6e8474', coatLen: 0.28, coatFlare: 0.23, trim: '#ece6d6', sash: '#5a4630', sashTails: 0,
-      pants: '#cfc8ae', legWrap: '#e6b48a', boots: '#c8a45a', sleeve: 'bare', bracer: '#ece6d6', hat: 'straw', face: { style: 'elder' },
+      pants: '#cfc8ae', legWrap: '#e6b48a', boots: '#c8a45a', sleeve: 'bare', bracer: '#ece6d6', hat: 'straw',
       extras(B) {
         // 어깨에 걸친 낚싯대와 허리 어망
         B.rod(0.012, 0.005, -0.35, 2.0, 6, '#c8a45a', { bone: 'handR', pos: [0, -0.045, 0] });
@@ -382,18 +370,18 @@ const NPC_LOOK = {
   },
   warrior: {
     spec: {
-      build: 'm', hair: '#221e22', eye: '#5a3020', hairStyle: 'short', bangs: 'none', beard: '#221e22',
+      build: 'm', frame: 'hero', imp: 'C', hair: '#221e22', eye: '#5a3020', hairdo: { back: 'short', bang: 'none' }, beard: '#221e22',
       coat: '#8a2424', coat2: '#6e1a1a', coatLen: 0.42, coatFlare: 0.27, trim: '#d0a842', hem: '#d0a842', sash: '#2a2420', sashTails: 0,
       pants: '#2e2e36', boots: '#1c1c1e', bootTop: 0.3, sleeve: 'narrow', bracer: '#3a3a44', bracerTrim: '#d0a842', hat: 'helmet',
       cape: { color: '#6a1818', color2: '#4e1010', len: 0.78, hem: '#d0a842', clasp: '#d0a842' },
-      bodyK: { sh: 1.1, limb: 1.14, waist: 1.1, hip: 1.05 }, face: { style: 'sharp', eyeTilt: 0.08 },
+      bodyK: { limb: 1.04, waist: 1.05 },
       extras(B) {
         // 견갑과 두정(징)
         for (const [bn, sx] of [['armL', 1], ['armR', -1]]) {
           B.orb(0.092, '#3f3f4a', { bone: bn, pos: [sx * 0.014, 0.014, 0], scale: [1.05, 0.72, 1.1] }, 12, 8);
           B.lathe([[0.094, -0.02], [0.1, -0.012], [0.094, -0.004]], 14, '#d0a842', { bone: bn, pos: [sx * 0.014, 0.004, 0] });
         }
-        for (const [x, y] of [[-0.07, 0.12], [0.07, 0.12], [-0.07, 0.03], [0.07, 0.03], [0, 0.075]]) B.orb(0.012, '#d0a842', { bone: 'chest', pos: [x, y, 0.1 - Math.abs(x) * 0.12] }, 6, 4);
+        for (const [x, y] of [[-0.07, 0.12], [0.07, 0.12], [-0.07, 0.03], [0.07, 0.03], [0, 0.075]]) B.orb(0.012, '#d0a842', { bone: 'chest', pos: [x, y, 0.112 - Math.abs(x) * 0.16] }, 6, 4);
       },
     },
     stance: { armL: [0, 0, 0.55], foreL: [-1.5, -1.15, 0], armR: [0, 0, -0.55], foreR: [-1.5, 1.15, 0], spine: [-0.05, 0, 0], legL: [0, 0, 0.12], legR: [0, 0, -0.12] },
@@ -1042,26 +1030,25 @@ export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bo
 // 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
 export function sameBody(model, look, seed = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) && model.scale === scaleOf(parseFace(L.fc)); }
 
-export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0, art = null } = {}) {
+export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0} = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
-  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (art ? JSON.stringify(art) : '');     // art: 생김새 후보(개발용)
-  const fc = L && parseFace(L.fc);
+  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L));
+  const fc = L && (parseFace(L.fc) || defaultFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
   let body = bodyCache.get(key);
   if (!body) {
-    const spec = npc ? { ...def.spec } : dressSpec(fc ? { ...def, spec: applyFace({ ...def.spec }, fc) } : def, L, cid);
-    if (art) { spec.art = art; Object.assign(spec, art.spec); }
+    const spec = npc ? { ...def.spec } : dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, cid);
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     body = buildBody(spec);
     holdFace(body.face);
-    body.key = key; body.keep = !!npc;
+    body.key = key; body.keep = !!npc; body.stance = (spec.frame || 'slim') + (spec.build || 'm');
     bodyCache.set(key, body);
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
-  const model = new Character(body, art?.calm ? { ...def, calm: art.calm } : def, (npc || cid) + ':' + body.rig.count + (art ? ':' + (art.body || '') + (art.calm ? 'c' : '') : ''), npc ? null : cid, scaleOf(fc));
+  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count + ':' + body.stance, npc ? null : cid, scaleOf(fc));
   if (!npc) model.setWeapon(L.weapon || '1');
   if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;

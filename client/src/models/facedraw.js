@@ -1,4 +1,6 @@
-// 생김새 후보의 얼굴 그림(아직 게임에 쓰지 않는다). 길이 단위는 머리 반지름(R), 위쪽이 +y, 캐릭터의 왼쪽이 +x
+// 얼굴 그림: 인상마다 다른 눈·코·입·눈썹의 치수(STYLE)와 그것을 캔버스에 그리는 붓질.
+//   길이 단위는 머리 반지름(R), 위쪽이 +y, 캐릭터의 왼쪽이 +x. face.js 의 아틀라스가 부른다.
+//   인상: A 맑은, B 갸름한, C 강한(플레이어가 고른다).  M 아저씨, E 어르신(마을 사람)
 const PI = Math.PI, cl = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (t) => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
 const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 // 점들을 지나는 매끄러운 선
@@ -9,9 +11,10 @@ const path = (g, pts) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[
 const LID = {
   round: { up: [[-0.5, -0.12], [-0.36, 0.24], [-0.1, 0.49], [0.2, 0.47], [0.41, 0.2], [0.5, -0.1]], lo: [[0.5, -0.1], [0.36, -0.38], [0.08, -0.5], [-0.24, -0.44], [-0.43, -0.28], [-0.5, -0.12]] },
   almond: { up: [[-0.52, -0.2], [-0.36, 0.2], [-0.1, 0.46], [0.18, 0.48], [0.4, 0.28], [0.52, 0.04]], lo: [[0.52, 0.04], [0.38, -0.28], [0.1, -0.47], [-0.2, -0.45], [-0.42, -0.32], [-0.52, -0.2]] },
+  smile: { up: [[-0.5, -0.16], [-0.34, 0.2], [-0.08, 0.45], [0.2, 0.46], [0.41, 0.22], [0.51, -0.06]], lo: [[0.51, -0.06], [0.34, -0.2], [0.06, -0.26], [-0.22, -0.26], [-0.42, -0.24], [-0.5, -0.16]] },
   sharp: { up: [[-0.53, -0.3], [-0.34, 0.12], [-0.08, 0.38], [0.2, 0.46], [0.42, 0.36], [0.54, 0.18]], lo: [[0.54, 0.18], [0.4, -0.2], [0.12, -0.44], [-0.18, -0.46], [-0.42, -0.4], [-0.53, -0.3]] },
 };
-export const STYLE2 = {
+export const STYLE = {
   A: {
     f: { lid: 'round', eyeW: 0.425, eyeH: 0.385, eyeX: 0.37, eyeY: -0.25, tilt: 0.03, irx: 0.17, iry: 0.2, iy: -0.004, T: 0.056, wing: [0.07, 0.03], lashes: 1, crease: 0.42, creaseY: 0.05, browW: 0.032, browL: 0.42, browGap: 0.115, browAng: 0.0, browArch: 0.045, mouthY: -0.7, mouthW: 0.16, smile: 0.02, lip: '#ee8f86', lipA: 0.5, blush: 0.3, nose: 0.55, bag: 0.2 },
     m: { lid: 'round', eyeW: 0.415, eyeH: 0.3, eyeX: 0.368, eyeY: -0.235, tilt: 0.045, irx: 0.142, iry: 0.17, iy: 0, T: 0.056, wing: [0.04, -0.01], crease: 0.42, creaseY: 0.048, browW: 0.05, browL: 0.46, browGap: 0.085, browAng: 0.01, browArch: 0.03, mouthY: -0.705, mouthW: 0.21, smile: 0.018, lip: '#d98a7c', lipA: 0.2, blush: 0.12, nose: 0.75, bag: 0.1 },
@@ -24,9 +27,13 @@ export const STYLE2 = {
     f: { lid: 'sharp', eyeW: 0.44, eyeH: 0.265, eyeX: 0.365, eyeY: -0.215, tilt: 0.09, irx: 0.12, iry: 0.144, iy: 0.004, T: 0.062, wing: [0.14, 0.13], lashes: 1, crease: 0.45, creaseY: 0.042, browW: 0.044, browL: 0.49, browGap: 0.075, browAng: 0.04, browArch: 0.028, mouthY: -0.735, mouthW: 0.22, smile: 0.004, lip: '#b8404c', lipA: 1.15, blush: 0.08, nose: 1, bridge: 0.7, shadow: '#7a2c40', shadowA: 0.42 },
     m: { lid: 'sharp', eyeW: 0.42, eyeH: 0.2, eyeX: 0.362, eyeY: -0.205, tilt: 0.08, irx: 0.1, iry: 0.12, iy: 0.01, T: 0.054, wing: [0.05, 0.02], crease: 0.4, creaseY: 0.034, browW: 0.078, browL: 0.52, browGap: 0.04, browAng: 0.042, browArch: 0.016, mouthY: -0.74, mouthW: 0.29, smile: -0.004, lip: '#a8685c', lipA: 0.45, blush: 0.03, nose: 1.4, bridge: 1.35, contour: 1 },
   },
+  // 아저씨: 작고 순한 눈, 굵은 눈썹, 입가의 주름
+  M: { m: { lid: 'almond', eyeW: 0.37, eyeH: 0.19, eyeX: 0.352, eyeY: -0.205, tilt: 0.01, irx: 0.1, iry: 0.118, iy: 0.008, T: 0.046, wing: [0.03, -0.01], crease: 0.35, creaseY: 0.034, browW: 0.082, browL: 0.48, browGap: 0.07, browAng: 0.0, browArch: 0.024, mouthY: -0.735, mouthW: 0.28, smile: 0.01, lip: '#b8766a', lipA: 0.35, blush: 0.07, nose: 1.4, bridge: 0.9, bag: 0.24, folds: 1 } },
+  // 어르신: 웃는 눈과 주름
+  E: { m: { lid: 'almond', eyeW: 0.36, eyeH: 0.2, eyeX: 0.35, eyeY: -0.2, tilt: -0.05, irx: 0.1, iry: 0.12, T: 0.044, alwaysClosed: true, happy: true, browW: 0.092, browL: 0.5, browGap: 0.11, browAng: -0.035, browArch: 0.045, mouthY: -0.725, mouthW: 0.24, smile: 0.02, lip: '#b8766a', lipA: 0.25, blush: 0.12, nose: 1.3, bridge: 0.6, folds: 1, wrinkle: 1 } },
 };
 
-export function drawFace2(g, o, closed, H) {
+export function drawFeatures(g, o, closed, H) {
   const { brush, glow, rgba, tone, mixHex, curve } = H;
   const lash = o.lash, line = o.line;
   // 얼굴 가장자리와 앞머리의 그늘
@@ -46,7 +53,7 @@ export function drawFace2(g, o, closed, H) {
     glow(g, 0.04 * w, 0.42 * h, 0.6 * w, 0.34 * h + 0.05, line, 0.2);
     if (o.shadow) { glow(g, 0.26 * w, 0.4 * h, 0.44 * w, 0.24 * h + 0.06, o.shadow, o.shadowA); glow(g, 0.4 * w, -0.2 * h, 0.24 * w, 0.24 * h, o.shadow, o.shadowA * 0.6); }
     if (closed) {
-      const c = thru(S([[-0.5, -0.16], [-0.26, -0.32], [0.04, -0.38], [0.32, -0.28], [0.52, -0.06]]));
+      const c = thru(S(o.happy ? [[-0.5, -0.24], [-0.26, 0.06], [0.04, 0.16], [0.32, 0.04], [0.52, -0.24]] : [[-0.5, -0.16], [-0.26, -0.32], [0.04, -0.38], [0.32, -0.28], [0.52, -0.06]]));
       g.fillStyle = lash; brush(g, c, (t) => T * (0.3 + 0.7 * sm(t * 1.5)) * (t > 0.93 ? (1 - t) / 0.07 : 1));
       if (o.lashes) for (const [t, l] of [[0.72, 0.06], [0.88, 0.075]]) { const p = c[Math.round(t * (c.length - 1))]; brush(g, [p, [p[0] + l * 0.75, p[1] - l * 0.5]], (q) => 0.024 * (1 - q)); }
       g.restore(); continue;
@@ -104,6 +111,13 @@ export function drawFace2(g, o, closed, H) {
   if (nk > 1.05) for (const s of [-1, 1]) { g.fillStyle = rgba(line, 0.4); brush(g, curve([[s * 0.085, ny + 0.045], [s * 0.115, ny + 0.02], [s * 0.11, ny - 0.01], [s * 0.08, ny - 0.02]], 8), (t) => 0.013 * Math.sin(PI * t)); }
   glow(g, 0.006, ny + 0.035, 0.024, 0.034, '#ffffff', 0.6); if (o.bridge) glow(g, 0.004, -0.27, 0.02, 0.12, '#ffffff', 0.3 * o.bridge);
 
+  // 나이: 입가의 팔자 주름, 눈가와 이마의 주름
+  if (o.folds) { g.fillStyle = rgba(line, 0.5); for (const s of [-1, 1]) brush(g, curve([[s * 0.15, -0.51], [s * 0.225, -0.56], [s * 0.245, -0.64], [s * 0.225, -0.73]], 10), (t) => 0.017 * Math.sin(PI * t)); }
+  if (o.wrinkle) {
+    g.fillStyle = rgba(line, 0.55); const w = (t) => 0.018 * Math.sin(PI * Math.min(1, t * 0.92 + 0.05));
+    for (const s of [-1, 1]) { for (const [a, b] of [[-0.15, -0.08], [-0.2, -0.2], [-0.25, -0.31]]) brush(g, curve([[s * 0.56, a], [s * 0.61, a], [s * 0.65, b], [s * 0.69, b]], 6), w); brush(g, curve([[s * 0.19, -0.37], [s * 0.3, -0.41], [s * 0.4, -0.41], [s * 0.49, -0.35]], 10), (t) => w(t) * 0.7); }
+    for (const [y, l] of [[0.24, 0.27], [0.34, 0.22]]) brush(g, curve([[-l, y], [-l * 0.3, y + 0.025], [l * 0.3, y - 0.01], [l, y + 0.015]], 12), (t) => w(t) * 0.8);
+  }
   if (o.beard) H.drawBeard(g, o);
   // 입
   const y = o.mouthY, mw = o.mouthW, sl = o.smile, A = o.lipA, k = o.lipK ?? 1;

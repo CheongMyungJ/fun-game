@@ -1,4 +1,0 @@
-(()=>{const M='1.x.x.....03100000000000',F='1.x.x.....13100000011111',L=[['지금',null],['가 늘씬한 7등신','slim','B'],['나 탄탄한 영웅형','hero','B'],['다 아담한 5등신','cute','A']],row=(cls,look,view)=>L.map(([t,b,f])=>({cls,look,view,t,art:b&&{face:f,body:b,calm:cm,hair:cls==='archer'?{bang:'see',back:'pony'}:{bang:'down',back:'short'}}}));
-return {title:'체형 후보',sub:'지금은 옷자락이 치마처럼 퍼지고 팔다리가 통짜입니다. 후보는 어깨선·가슴·허리·무릎·종아리에 굴곡을 넣고 서 있는 자세도 고쳤습니다.',w:330,h:640,rows:[
-{name:'남자',desc:'가: 긴 다리와 작은 머리. 나: 넓은 어깨와 굵은 팔다리. 다: 큰 머리와 짧은 다리',cells:row('swordsman',M,'full')},
-{name:'여자',desc:'가: 가는 허리와 긴 다리. 나: 탄탄한 운동선수형. 다: 인형 같은 비율',cells:row('archer',F,'full')}]}})()

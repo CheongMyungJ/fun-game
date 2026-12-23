@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
 import { createFurniture } from '../models/furniture.js';
 import { parseLook } from '@shared/looks.js';
+import { parseFace } from '@shared/face.js';
 import { strHash } from '../models/util.js';
 import { Studio, makeRenderer } from './studio.js';
 import { h } from './dom.js';
 
 const SIZE = 208, FURN = 144, KEEP = 90, IDLE_MS = 15000;
+const HORN = [0, 0.03, 0.1, 0.1, 0.17];      // 핏줄마다 머리 위로 더 솟은 만큼
 const done = new Map();       // 모습 → 다 그린 캔버스
 const waiting = new Map();    // 모습 → { spec, els }
 let renderer = null, studio = null, timer = 0, rest = 0, failed = false;
@@ -40,8 +42,9 @@ function draw(spec) {
   m.lookYaw = 0.2;
   for (let i = 0; i < 24; i++) m.update(1 / 30);          // 머리카락과 옷자락이 자리를 잡게
   m.material.map = m.face.open;
-  const c = m.headCenter();
-  studio.aim(c.y - 0.045, 0.52, 1, 0.02, c.x);
+  const c = m.headCenter(), up = HORN[parseFace(parseLook(spec.look || '').fc)?.kin | 0];       // 귀와 뿔이 잘리지 않게
+  if (spec.brief) studio.aim(c.y - 0.012 + up * 0.4, 0.4 + up, 1, 0.02, c.x);
+  else studio.aim(c.y - 0.045 + up * 0.4, 0.52 + up, 1, 0.02, c.x);
   studio.render(renderer);
   const out = snap(SIZE);
   studio.scene.remove(m.group);
@@ -56,6 +59,7 @@ function work() {
   // 지금 화면에 있는 것부터 그린다
   let next = null;
   for (const w of waiting) if (w[1].els.some((e) => e.isConnected)) { next = w; break; }
+  if (!next) for (const [k, w] of waiting) if (w.spec.brief) waiting.delete(k);        // 고르다 지나간 사진은 그리지 않는다
   next ||= waiting.entries().next().value;
   if (!next) return;
   const [key, { spec, els }] = next;
@@ -88,5 +92,7 @@ export function playerPic(classId, look, name) {
   const L = parseLook(look);
   return picture([classId, L.head, L.face, L.body, L.back, L.fc, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
 }
+// 생김새 고르기의 작은 사진
+export const facePic = (classId, look, seed) => picture(`${classId}|${look}|${seed}`, { classId, look, seed, brief: 1 });
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });
 export const furnPic = (kind) => picture('furn|' + kind, { furn: kind });

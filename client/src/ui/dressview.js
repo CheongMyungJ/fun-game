@@ -11,7 +11,7 @@ const VIEW = {
   two: [0.42, 1.34, 0.3], twoLong: [0.64, 1.86, 0.75],   // 각성 창: 둘째 무기까지 담는다(긴 무기는 더 물러서서)
   all: [0.53, 1.2, 0.35], weapon: [0.5, 1.25, 0.7], head: [0.92, 0.4, 0.35], face: [0.91, 0.32, 0.15],
   body: [0.56, 0.95, 0.3], back: [0.6, 1.2, Math.PI - 0.35], feet: [0.14, 0.5, 0.55], acc: [0.5, 0.5, -0.35],
-  fe_face: [0.905, 0.29, 0.05], fe_eye: [0.91, 0.215, 0], fe_hair: [0.86, 0.46, 0.75], fe_body: [0.5, 1.24, 0.3],       // 생김새 고르기(facedit.js)
+  fe_pick: [0.915, 0.44, 0.2], fe_kin: [0.945, 0.5, 0.35], fe_face: [0.905, 0.29, 0.05], fe_eye: [0.91, 0.215, 0], fe_hair: [0.86, 0.46, 0.75], fe_body: [0.5, 1.24, 0.3],       // 생김새 고르기(facedit.js)
 };
 const _c = new Vector3();
 const FRAME_MS = 32;          // 초당 서른 번이면 충분하다
@@ -67,7 +67,7 @@ export class DressView {
     // 키를 고를 때는 화면을 고정해 크고 작음이 보이게 한다
     if (this.goal === VIEW.fe_body) H = 1.78;
     // 얼굴을 고를 때는 고개가 움직여도 얼굴이 가운데에 오고, 이쪽을 바라본다
-    const near = this.goal === VIEW.fe_face || this.goal === VIEW.fe_eye;
+    const near = this.goal === VIEW.fe_face || this.goal === VIEW.fe_eye || this.goal === VIEW.fe_pick || this.goal === VIEW.fe_kin;
     this.pan += ((near ? 1 : 0) - this.pan) * k;
     const away = Math.atan2(Math.sin(turn + this.spin), Math.cos(turn + this.spin));
     m.lookYaw = near && Math.abs(away) < 1.2 ? -away : 0;

@@ -1,0 +1,150 @@
+// 모자와 쓰개: 갓·패랭이·전립·머리띠·삿갓·투구·두건, 그리고 머리에 두르는 천과 띠를 만드는 도구.
+//   좌표는 머리 중심(hc) 기준, 길이는 머리 반지름 R 의 배수로 다룬다.
+import * as THREE from 'three';
+import { shade, mix } from './util.js';
+import { shapeAt, weldNormals, D2R } from './skull.js';
+
+const PI = Math.PI;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const _h = [0, 0, 0];
+
+// 방위각 az(0 = 앞, + = 왼쪽), 고도 el 방향의 머리 표면 점 × k (머리 중심 기준)
+export function headPt(ctx, az, el, k = 1) {
+  const R = ctx.d.headR, ce = Math.cos(el);
+  shapeAt(ctx.sk, Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce, _h);
+  return [_h[0] * R * k, _h[1] * R * k, _h[2] * R * k];
+}
+
+// 덮개: 머리보다 살짝 큰 껍질을 이마선(cut)에서 잘라 낸다
+//   cut(az) → 그 방위에서 머리카락이 끝나는 높이(단위 구의 y)
+export function headCap(B, ctx, color, color2, cut, k = 1.075, off = [0, 0.006, -0.008]) {
+  const R = ctx.d.headR;
+  const g = new THREE.SphereGeometry(1, 26, 18);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const az = Math.atan2(x, z);
+    const yc = cut(az);
+    let kk = k;
+    if (y < yc) {
+      // 이마선 아래: 이마선 위로 모은다(바로 아래 한 줄은 두께 가장자리, 그 밑은 머리 속으로)
+      const deep = yc - y > 0.2;
+      const r = Math.sqrt(Math.max(0, 1 - yc * yc)), r0 = Math.hypot(x, z) || 1;
+      x = (x / r0) * r; z = (z / r0) * r; y = yc;
+      kk = deep ? 0.9 : k;
+    }
+    shapeAt(ctx.sk, x, y, z, _h);
+    pos.setXYZ(i, _h[0] * R * kk + off[0], _h[1] * R * kk + off[1], _h[2] * R * kk + off[2]);
+  }
+  g.computeVertexNormals();
+  weldNormals(g);
+  B.add(g, color2 || color, { bone: 'head', pos: ctx.hc, color2: color2 ? color : null });
+}
+
+// 단색 가닥(수염·두건 자락): 세 점을 지나는 굽은 띠. 좌표는 머리 중심 기준
+export function lock(B, hc, p0, p1, p2, w, th, c0, c1, o = {}) {
+  const N = o.n ?? 6, prof = o.prof || [0.6, 0.95, 1, 0.82, 0.5, 0.1], rings = [];
+  const ref = o.ref || [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 + 0.02, (p0[2] + p2[2]) / 2];
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1), a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t, k = prof[Math.min(prof.length - 1, Math.round(t * (prof.length - 1)))];
+    rings.push({ p: [hc[0] + p0[0] * a + p1[0] * b + p2[0] * c, hc[1] + p0[1] * a + p1[1] * b + p2[1] * c, hc[2] + p0[2] * a + p1[2] * b + p2[2] * c], rx: w * k, rz: th * (0.5 + 0.5 * k), col: mix(c0, c1 || c0, t) });
+  }
+  B.sweep(rings, { seg: o.seg ?? 6, bone: o.bone || 'head', ref, capStart: 'round', capEnd: 'round' });
+}
+
+const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+// 점들을 지나는 매끄러운 곡선 위의 점(t: 0..1)
+export function through(pts, t) {
+  const f = clamp(t, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), u = f - i, a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
+  return [0, 1, 2].map((k) => cr(a[k], b[k], c[k], d[k], u));
+}
+// 챙이 있거나 정수리를 덮는 모자를 썼는가
+export const underHat = (s) => ['jeonrip', 'gat', 'paeraengi', 'straw', 'helmet'].includes(s.hat);
+
+// 머리를 빙 두르는 띠. 두상의 굴곡을 따라간다. e: 옆에서의 고도(도), de: 앞은 낮고 뒤는 높게 기우는 정도, h: 폭의 절반(도), q: 두상에서의 배율
+export function headRing(B, ctx, e, de, h, q, color) {
+  const n = 40, prof = [[-1, 0.965], [-0.82, 1], [0.82, 1], [1, 0.965]], pos = [], idx = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2, c = e - de * Math.cos(a); for (const [v, k] of prof) pos.push(...headPt(ctx, a, (c + v * h) * D2R, q * k)); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j, b = ((i + 1) % n) * 4 + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  B.add(g, color, { bone: 'head', pos: ctx.hc });
+}
+
+// 옛 두상에 맞춰 지은 모자를 지금 두상의 너비에 맞게 좁힌다. from: 모자를 만들기 전의 B.geos 길이
+export function fitHat(B, from, ctx, wide = 1) {
+  const kx = ctx.sk.W[0] * 1.075 * wide, kz = 0.985, z0 = ctx.headW[2] + ctx.hc[2], ix = B.rig.index;
+  for (const g of B.geos.slice(from)) {
+    const b = g.attributes.skinIndex.getX(0);
+    if (b !== ix.head && b !== ix.veil) continue;
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) * kx); p.setZ(i, z0 + (p.getZ(i) - z0) * kz); }
+  }
+}
+
+// ------------------------------------------------------------------ 모자·쓰개
+export function addHat(B, s, d, hc, ctx) {
+  const R = d.headR, hat = s.hat, bone = 'head';
+  if (!hat) return;
+  const cx = hc[0], cy = hc[1], cz = hc[2] - 0.01;
+  const q = R / 0.128;            // 머리 크기에 맞춘 배율
+  const at = (y, wide = 1) => ({ bone, pos: [cx, cy + y, cz], scale: [q * wide, q, q * wide] });
+  // 끈: 귀 옆에서 볼을 따라 턱 밑으로
+  const strap = (y0, x0, c, drop) => {
+    for (const sx of [1, -1]) {
+      const pts = [[sx * x0, y0, 0.12], [sx * 1.0, -0.12, 0.2], [sx * 0.8, -0.66, 0.42], [sx * 0.42, -1.04, 0.66], [0, -1.2, 0.74], ...(drop ? [[0, -1.2 - drop, 0.8]] : [])];
+      B.sweep(Array.from({ length: 13 }, (_, i) => { const p = through(pts, i / 12); return { p: [cx + p[0] * R, cy + p[1] * R, cz + p[2] * R], r: 0.0021, col: c }; }), { seg: 5, bone, ref: [0, 0, 1] });
+    }
+  };
+  if (hat === 'gat' || hat === 'paeraengi') {
+    const straw = hat === 'paeraengi';
+    const c = s.hatColor || (straw ? '#d9c486' : '#1d1c24'), c2 = shade(c, straw ? -0.08 : 0.1, 0.5);
+    const br = straw ? 0.215 : 0.265, y0 = R * (straw ? 0.62 : 0.7), cr = straw ? 0.1 : 0.094, ch = straw ? 0.085 : 0.125;
+    // 양태(챙): 살짝 아래로 휜 얇은 원반
+    B.lathe([[0.07, 0.014], [br * 0.6, 0.006], [br * 0.86, -0.006], [br, -0.017], [br + 0.003, -0.02], [br, -0.023], [br * 0.6, -0.002], [0.07, 0.004]], 40, c2, at(y0));
+    // 대우(모자 몸통)
+    B.lathe([[cr + 0.004, 0], [cr, 0.012], [cr * (straw ? 0.88 : 0.86), ch], [cr * 0.82, ch + 0.005], [cr * 0.6, ch + (straw ? 0.02 : 0.009)], [0, ch + (straw ? 0.024 : 0.011)]], 28, c, at(y0 + 0.006));
+    B.lathe([[cr + 0.006, 0], [cr + 0.006, 0.016], [cr + 0.002, 0.018]], 28, s.hatAccent || (straw ? '#8a6a3a' : '#3a3846'), at(y0 + 0.006));
+    if (straw) {
+      for (const sx of [1, -1]) B.orb(0.03, '#f8f5ec', { bone, pos: [cx + sx * 0.1 * q, cy + y0 + 0.06 * q, cz] }, 8, 6);
+      strap(0.6, 0.86, '#8a6a3a', 0);
+    } else {
+      // 갓끈: 턱 아래로 늘어진 구슬 줄
+      strap(0.68, 0.8, '#26242c', 0.5);
+      for (const [dy, c3, r] of [[-1.3, '#e8c35a', 0.0065], [-1.4, '#58b8f0', 0.0075], [-1.51, '#e8c35a', 0.0065], [-1.61, '#58b8f0', 0.0075], [-1.72, '#e8c35a', 0.006]]) B.orb(r, c3, { bone, pos: [cx, cy + R * dy, cz + R * 0.8] }, 7, 6);
+    }
+  } else if (hat === 'jeonrip') {
+    const c = s.hatColor || '#2a2228', y0 = R * 0.56;
+    B.lathe([[0.1, 0.012], [0.17, 0.004], [0.205, -0.004], [0.21, -0.009], [0.204, -0.013], [0.1, -0.002]], 36, shade(c, 0.07, 0.5), at(y0, 1.06));
+    B.lathe([[0.112, 0], [0.111, 0.03], [0.1, 0.066], [0.076, 0.094], [0.04, 0.11], [0, 0.114]], 28, c, at(y0 + 0.004, 1.06));
+    B.lathe([[0.1145, 0], [0.1145, 0.02], [0.111, 0.022]], 28, s.hatAccent || '#c0392b', at(y0 + 0.004, 1.06));
+    B.orb(0.017, s.hatAccent || '#c0392b', at(y0 + 0.126 * q), 10, 8);
+    strap(0.54, 0.95, '#d6455a', 0);
+    B.orb(0.008, '#e8c35a', { bone, pos: [cx, cy - R * 1.22, cz + R * 0.76] }, 7, 6);
+  } else if (hat === 'headband') {
+    const c = s.hatColor || '#c0392b';
+    headRing(B, ctx, 24, 9, 5.6, 1.2, c);
+    B.orb(0.02, shade(c, -0.06), { bone, pos: [cx, cy + R * 0.62, cz - R * 1.0], scale: [1.25, 0.9, 0.7] }, 9, 7);
+  } else if (hat === 'straw') {
+    const c = s.hatColor || '#d8bd72';
+    B.lathe([[0, 0.15], [0.07, 0.11], [0.2, 0.035], [0.31, -0.02], [0.315, -0.028], [0.3, -0.03], [0.19, 0.02], [0.06, 0.09]].reverse(), 34, c, { ...at(R * 0.52), color2: shade(c, 0.08) });
+  } else if (hat === 'helmet') {
+    const c = s.hatColor || '#5b606c', gold = s.hatAccent || '#d0a842';
+    B.lathe([[R * 1.13, -0.01], [R * 1.14, 0.03], [R * 1.02, 0.09], [R * 0.6, 0.14], [0.02, 0.155], [0, 0.156]], 28, c, at(R * 0.05));
+    B.lathe([[R * 1.2, -0.016], [R * 1.22, 0.0], [R * 1.16, 0.012], [R * 1.13, 0.0]].reverse(), 28, gold, at(R * 0.08));
+    B.lathe([[0.012, 0], [0.016, 0.03], [0.006, 0.07], [0, 0.074]], 10, gold, at(R * 0.05 + 0.154 * q));
+    // 목가리개(드림)
+    const flap = (pts, col, a0 = 98, a1 = 262) => B.add(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * R, y * R)), 22, a0 * D2R, (a1 - a0) * D2R), col, at(0));
+    flap([[1.2, -0.98], [1.24, -0.96], [1.27, -0.5], [1.19, 0.14], [1.16, 0.14], [1.23, -0.5], [1.2, -0.98]], shade(c, -0.05, 0.5));
+    for (const y of [-0.92, -0.5]) flap([[1.24, y - 0.05], [1.285, y - 0.04], [1.285, y + 0.04], [1.24, y + 0.05]], gold, 97, 263);
+    for (let i = 0; i < 7; i++) { const a = (110 + i * 23.3) * D2R; B.orb(0.0075, gold, { bone, pos: [cx + Math.sin(a) * R * 1.265 * q, cy - R * 0.17, cz + Math.cos(a) * R * 1.265 * q] }, 6, 5); }
+  } else if (hat === 'hood') {
+    const c = s.hatColor || '#2c2838';
+    const cut = (az) => { const a = Math.abs(az); return a < 1.25 ? lerp(0.36, -0.55, smooth((a - 0.5) / 0.75)) : -0.86; };
+    headCap(B, ctx, c, shade(c, -0.05, 0.6), cut, 1.2, [0, 0.008, -0.012]);
+    // 두건 끝자락
+    lock(B, hc, headPt(ctx, PI, 0.5, 1.12), headPt(ctx, PI, 0.1, 1.3), headPt(ctx, PI, -0.45, 1.34), 0.05, 0.02, c, shade(c, -0.05, 0.6), { prof: [0.8, 1, 0.9, 0.6, 0.2] });
+  }
+}

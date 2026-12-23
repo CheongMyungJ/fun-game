@@ -1,0 +1,209 @@
+// 머리카락과 핏줄의 겉모습(귀·뿔·꼬리). 가닥마다 두상을 따라 흐르는 다발을 겹쳐 머리 모양을 만든다.
+import * as THREE from 'three';
+import { mix, shade } from './util.js';
+import { hairUV } from './face.js';
+import { underHat, headRing } from './hats.js';
+import { shapeAt, weldNormals, D2R } from './skull.js';
+
+const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, _h = [0, 0, 0];
+
+// ------------------------------------------------------------------ 머리카락
+const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+const through = (pts, t) => { const f = clamp(t, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), u = f - i, a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; return [0, 1, 2].map((q) => cr(a[q], b[q], c[q], d[q], u)); };
+// 가닥의 너비: 뿌리에서 금세 넓어졌다가 끝에서 붓끝처럼 모인다
+const leaf = (t) => (t < 0.26 ? lerp(0.45, 1, smooth(t / 0.26)) : Math.pow(1 - Math.pow((t - 0.26) / 0.74, 1.75), 0.86) * 0.985 + 0.015);
+const lens = (a) => (Math.sin(a) < -0.1 ? 0.45 : 1);
+
+// s.hairdo: { back 뒷모양, bang 앞머리, lock 옆머리 길이(R, 0 이면 귀 위), vol 부풀기, wave 굽이, tip·streak 물들인 색, knot 반묶음, line 이마선 }
+//   back: 'short' | 'spiky' | 'wolf' | 'bob' | 'twin' | 'pony' | 'long' | 'braid' | 'bun' | 'topknot'
+//   bang: 'down' | 'see' | 'curtain' | 'up' | 'comma' | 'blunt' | 'none'
+const LOCK = { short: 0.9, spiky: 0.95, wolf: 1.1, bob: 0.95, twin: 0.9, braid: 1.15, bun: 1.05, topknot: 0 };
+export function addHair(B, s, d, hc, ctx, k) {
+  const R = d.headR, h = s.hairdo, fem = s.build === 'f', kind = h.back || (fem ? 'long' : 'short'), c = [ctx.headW[0] + hc[0], ctx.headW[1] + hc[1], ctx.headW[2] + hc[2]], W = '#ffffff';
+  // 모자를 쓰면 챙보다 위의 머리는 눌려 두상에 붙는다(lid: 눌리기 시작하는 높이, 도)
+  const helm = s.cover === 'helm' || s.hat === 'helmet', cap = !!s.cover || underHat(s), lid = helm ? 5 : s.cover ? 20 : s.hat === 'gat' ? 34 : s.hat === 'paeraengi' ? 18 : 28;
+  const pt = (az, el, q) => { const e = el * D2R, a = az * D2R, ce = Math.cos(e); shapeAt(k, Math.sin(a) * ce, Math.sin(e), Math.cos(a) * ce, _h); return [_h[0] * R * q, _h[1] * R * q, _h[2] * R * q]; };
+  // 모자가 누르거나 머리띠가 조이는 곳에서는 두상 쪽으로 당긴다(띠는 앞이 낮고 뒤가 높다)
+  // 망건: 상투를 틀고 이마를 드러낸 머리에만 두른다
+  const net = kind === 'topknot' && !cap && s.hat !== 'headband' && (h.bang === 'none' || h.bang === 'up');
+  const band = s.hat === 'headband' || net, tight = helm || s.hat === 'paeraengi' ? 0.95 : 0.84;
+  const press = (p) => {
+    const xz = Math.hypot(p[0], p[2]), l = Math.hypot(xz, p[1]), el = Math.atan2(p[1], xz) / D2R;
+    if (el < -8 || l < 1e-6) return p;
+    shapeAt(k, p[0] / l, p[1] / l, p[2] / l, _h);
+    const q0 = l / R / Math.hypot(_h[0], _h[1], _h[2]); let q = q0;
+    if (cap && q > 1) q = 1 + (q - 1) * (1 - tight * smooth((el - lid + 12) / 12));
+    if (band) q = Math.min(q, 1.085 + 0.16 * smooth((Math.abs(el - 24 + 9 * p[2] / (xz || 1)) - 4) / 15));
+    return q === q0 ? p : p.map((v) => (v * q) / q0);
+  };
+  let no = 0;
+  // 한 다발: path = [[방위각, 고도, 머리 표면에서의 배율]…]
+  const T = (path, w, o = {}) => {
+    if (o.streak && h.streak) o = { ...o, col: h.streak, col2: mix(h.streak, '#ffffff', 0.12) };
+    const pts = path.map((q) => (q.p ? q.p.map((v) => v * R) : pt(...q))), N = Math.max(7, Math.round((o.n ?? 10) * 0.82)), off = ((no++ * 0.377) % 1) * 0.84, prof = o.prof || leaf, th = o.th ?? 0.085;
+    B.sweep(Array.from({ length: N }, (_, i) => { const t = i / (N - 1), p = cap || band ? press(through(pts, t)) : through(pts, t), q = prof(t); return { p: [hc[0] + p[0], hc[1] + p[1], hc[2] + p[2]], rx: w * R * q, rz: th * R * (0.1 + 0.9 * q), col: o.col ? mix(o.col, o.col2 || o.col, t) : W }; }),
+      { seg: o.seg ?? 6, phase: 0.5, bone: 'head', ref: pts[0], capEnd: 'flat', capStart: o.cap ? 'round' : null, shape: lens, uv: o.col ? null : (u, v) => hairUV(off + u * 0.15, lerp(o.v0 ?? 0, o.v1 ?? 1, v)), soft: { c, k: o.soft ?? 0.62 } });
+  };
+  // 바탕 껍질
+  const open = h.bang === 'curtain' || h.bang === 'up' || h.bang === 'none', front = h.line ?? (open ? 0.55 : 0.6), sideY = -0.1, back = -0.6;
+  const cut = (az) => { const a = Math.abs(az); return a < 1.5 ? lerp(front, sideY, open ? Math.pow(clamp(a / 1.02, 0, 1), 2.6) : smooth((a - 0.5) / 0.46)) : lerp(sideY, back, smooth((a - 1.5) / 0.7)); };
+  const g = new THREE.SphereGeometry(1, 28, 18), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const az = Math.atan2(x, z), yc = cut(az); let q = 1.045;
+    if (y < yc) { const deep = yc - y > 0.2, r = Math.sqrt(Math.max(0, 1 - yc * yc)), r0 = Math.hypot(x, z) || 1; x = (x / r0) * r; z = (z / r0) * r; y = yc; q = deep ? 0.9 : 1.03; }
+    shapeAt(k, x, y, z, _h); q += (s.hat === 'paeraengi' ? -0.06 : cap ? -0.012 : 0.045) * smooth((y - 0.35) / 0.45); pos.setXYZ(i, _h[0] * R * q, _h[1] * R * q + 0.004, _h[2] * R * q - 0.004);
+  }
+  g.computeVertexNormals(); weldNormals(g);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / (R * 1.045), az = Math.atan2(pos.getX(i), pos.getZ(i)), q = hairUV(Math.abs(az) / PI, 0.56 + 0.12 * clamp(1 - y, 0, 1)); uv.setXY(i, q[0], q[1]); }
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
+  B.add(g, null, { bone: 'head', pos: hc, keepUV: true });
+
+  // ---- 앞머리: [뿌리 az, 가운데 az, 끝 az, 끝 el, 너비, 끝의 말림, 부풀기]
+  const V = h.vol ?? (kind === 'topknot' ? 0.3 : fem ? 0.72 : 0.7), up = (x) => 1 + (x - 1) * V;
+  const bang = (list, e0 = 82) => list.forEach(([r, m, t, el, w, curl = 0, lift = 0], i) => T([[r * 1.6, e0, 1.085], [lerp(r, m, 0.4), e0 - 22, up(1.2 + lift + (i % 2) * 0.02)], [m, lerp(e0 - 22, el, 0.42), up(1.22 + lift + (i % 2) * 0.025)], [lerp(m, t, 0.72), lerp(e0 - 22, el, 0.8), up(1.18 + lift * 0.7 + (i % 2) * 0.02)], [t + curl, el, 1.075 + (i % 2) * 0.015]], w, { n: 13, seg: 8, streak: w < 0.08 || (h.streakN && i === h.streakN) }));
+  const BANG = {
+    // 자연스럽게 내린 앞머리: 눈썹 위에서 가볍게 갈라진다
+    down: () => { bang([[24, 6, -6, 0, 0.2, -7], [24, -10, -25, -5, 0.21, -8, 0.02], [22, -27, -43, -13, 0.2, -7, 0.01], [18, -43, -60, -26, 0.18, -4], [25, 21, 21, 7, 0.17, 6, 0.01], [26, 37, 47, -2, 0.2, 7, 0.02], [26, 51, 65, -20, 0.18, 5]]); bang([[24, -2, -14, -12, 0.06, -8, 0.05], [23, -18, -35, -18, 0.055, -8, 0.05], [25, 28, 34, -8, 0.055, 8, 0.05], [22, -36, -52, -24, 0.05, -6, 0.04]]); },
+    // 옆 가르마(쉼표 머리): 한쪽 이마가 시원하게 드러나고 끝이 안으로 말린다
+    comma: () => { bang([[22, 0, -14, 3, 0.17, 9, 0.05], [22, -14, -30, -3, 0.19, 9, 0.05], [21, -30, -47, -14, 0.19, 8, 0.03], [19, -46, -62, -28, 0.18, 6], [24, 38, 52, 6, 0.17, -4, 0.04], [25, 52, 66, -14, 0.18, -4, 0.02]]); bang([[22, 8, 1, 11, 0.075, 9, 0.07], [22, -22, -40, -16, 0.06, 9, 0.06], [24, 44, 60, -6, 0.055, -5, 0.05]]); },
+    // 가운데 가르마에서 볼까지 흐르는 커튼 앞머리
+    curtain: () => { for (const x of [1, -1]) { bang([[x * 1, x * 15, x * 33, 13, 0.16, x * 7, 0.04], [x * 1, x * 29, x * 49, -6, 0.18, x * 7, 0.05], [x * 2, x * 44, x * 62, -25, 0.18, x * 6, 0.04], [x * 0.5, x * 6, x * 20, 24, 0.13, x * 5, 0.02]]); bang([[x * 1, x * 22, x * 41, 1, 0.05, x * 10, 0.08], [x * 2, x * 38, x * 57, -17, 0.05, x * 9, 0.07]]); } },
+    // 성긴 앞머리(시스루): 이마가 비치게 가는 가닥만 내린다
+    see: () => { bang([[-3, -6, -10, -1, 0.12, -4], [3, 6, 8, 1, 0.11, 3], [-6, -17, -23, 0, 0.12, -5, 0.01], [7, 18, 23, -3, 0.12, 5, 0.01], [-7, -27, -34, -8, 0.11, -5], [8, 28, 35, -9, 0.11, 5], [0, -1, -1, 5, 0.09, 2]]); bang([[0, 0, -2, -7, 0.036, -3, 0.04], [-4, -12, -16, -9, 0.036, -4, 0.04], [5, 13, 15, -10, 0.036, 4, 0.04]]); for (const x of [1, -1]) bang([[x * 7, x * 38, x * 47, -17, 0.13, x * 5, 0.01], [x * 8, x * 51, x * 60, -32, 0.15, x * 4, 0.01]]); },
+    // 가지런히 자른 앞머리
+    blunt: () => bang([-46, -34, -22, -11, 0, 11, 22, 34, 46].map((a, i) => [a * 0.3, a * 0.82, a, -5 - Math.abs(a) * 0.12 - (i % 2) * 1.2, 0.145]).concat([[-22, -50, -57, -20, 0.14], [22, 50, 57, -20, 0.14]])),
+    // 이마를 드러내고 위로 넘긴 머리
+    up: () => { for (let i = 0; i < 15; i++) { const az = (i - 7) * 8.6, a = Math.abs(az), e = 34.5 - a * a * 0.0056 + ((i * 7) % 5) * 0.5, q = ((i * 3) % 4) * 0.018; T([[az, e, 1.0], [az * 0.98 - 3, e + 9, 1.1 + q], [az * 0.88 - 6, 62 - a * 0.1, 1.19 + q], [az * 0.6 - 8, 82, 1.17 + q], [180 - az * 0.8, 70, 1.12]], 0.15, { n: 13, seg: 8, v0: 0.02, v1: 0.85, prof: (t) => (t < 0.16 ? 0.25 + 0.75 * smooth(t / 0.16) : 1 - 0.6 * Math.pow((t - 0.16) / 0.84, 2)) }); } bang([[16, 8, -4, 8, 0.05, -8, 0.1], [18, 20, 18, 14, 0.045, 6, 0.1]]); },
+    none: () => {},
+  };
+  if (!(helm && h.bang === 'up')) BANG[h.bang || (fem ? 'see' : 'down')]?.();
+
+  // ---- 옆머리: 관자놀이를 덮고 귀 앞으로 내려온다. len: 끝 높이(R)
+  const len = h.lock ?? (fem ? LOCK[kind] ?? 1.55 : kind === 'long' ? 1.3 : 0);
+  for (const x of [1, -1]) {
+    if (len) {
+      T([[x * 34, 80, 1.085], [x * 54, 46, up(1.21)], [x * 68, 10, up(1.2)], { p: [x * 0.86, -0.42, 0.42] }, { p: [x * 0.82, -0.42 - (len - 0.42) * 0.55, 0.42] }, { p: [x * 0.74, -len, 0.36] }], 0.17, { n: 14, seg: 8 });
+      T([[x * 48, 80, 1.085], [x * 72, 42, up(1.2)], [x * 84, 6, up(1.19)], { p: [x * 0.93, -0.45, 0.2] }, { p: [x * 0.9, -0.45 - (len - 0.45) * 0.5, 0.2] }, { p: [x * 0.86, -len * 0.92, 0.2] }], 0.17, { n: 13 });
+      T([[x * 56, 30, up(1.24)], [x * 66, 0, up(1.24)], { p: [x * 0.83, -0.55, 0.5] }, { p: [x * 0.7, -len * 0.86, 0.5] }], 0.05, { n: 9, v0: 0.3 });
+    } else {
+      T([[x * 34, 80, 1.085], [x * 52, 48, up(1.2)], [x * 65, 18, up(1.18)], [x * 70, -6, 1.09], [x * 66, -25, 1.04]], 0.17, { n: 12, seg: 8 });
+      T([[x * 48, 80, 1.085], [x * 70, 46, up(1.19)], [x * 81, 14, up(1.17)], [x * 85, -10, 1.08], [x * 80, -31, 1.04]], 0.16, { n: 11 });
+      T([[x * 60, 40, up(1.2)], [x * 60, 12, up(1.22)], [x * 61, -8, 1.12], [x * 57, -20, 1.07]], 0.055, { n: 8, v0: 0.3 });
+    }
+    // 귀를 살짝 덮는 다발
+    T([[x * 66, 82, 1.085], [x * 92, 44, up(1.19)], [x * 101, 8, up(1.18)], [x * 103, -26, 1.08]], 0.2, { n: 10 });
+  }
+
+  // ---- 뒤통수
+  const rows = (list, o) => list.forEach(([az, e0, e1, w, out = 1.12, dz = 0]) => T([[az * 0.98, e0, e0 > 70 ? 1.085 : 1.06], [az, lerp(e0, e1, 0.3), up(1.16)], [az + dz * 0.4, lerp(e0, e1, 0.68), up(1.18)], [az + dz, e1, out]], w, { n: 9, ...o }));
+  if (kind === 'short' || kind === 'wolf' || kind === 'spiky' || kind === 'twin') {
+    const wolf = kind === 'wolf';
+    rows([[180, 2, -54, 0.22, 1.08], [156, 2, -53, 0.22, 1.08, 4], [-156, 2, -53, 0.22, 1.08, -4], [132, 4, -46, 0.21, 1.08, 4], [-132, 4, -46, 0.21, 1.08, -4], [112, 6, -38, 0.19, 1.08, 4], [-112, 6, -38, 0.19, 1.08, -4]]);
+    rows([[168, 52, -22, 0.23, 1.16, 5], [-168, 52, -26, 0.23, 1.16, -5], [143, 52, -20, 0.22, 1.16, 6], [-143, 52, -18, 0.22, 1.16, -6], [120, 52, -16, 0.21, 1.15, 6], [-120, 52, -18, 0.21, 1.15, -6]]);
+    rows([[180, 88, 6, 0.22, 1.2, 6], [152, 86, 10, 0.22, 1.2, 8], [-154, 86, 8, 0.22, 1.2, -8], [126, 84, 12, 0.21, 1.19, 8], [-128, 84, 12, 0.21, 1.19, -8], [104, 82, 16, 0.19, 1.17, 6], [-104, 82, 16, 0.19, 1.17, -6]]);
+    if (wolf) for (let i = 0; i < 9; i++) { const a = 112 + i * 17, x = Math.sin(a * D2R), z = Math.cos(a * D2R), l = 1.62 - Math.abs(i - 4) * 0.06 - (i % 2) * 0.14; T([[a, 8, 1.13], { p: [x * 0.86, -0.5, z * 0.86 - 0.04] }, { p: [x * 0.66, -0.98, z * 0.6 - 0.14] }, { p: [x * 0.72, -l * 0.86, z * 0.66 - 0.2] }, { p: [x * 0.98, -l, z * 0.8 - 0.26] }], 0.17, { n: 11, v0: 0.3 }); }
+    // 뻗친 머리: 뒤통수와 정수리에서 끝이 제멋대로 일어선다
+    if (kind === 'spiky') for (const [az, el, q, w] of [[-176, 34, 1.36, 0.2], [104, 32, 1.28, 0.17], [-126, 30, 1.31, 0.19], [148, 30, 1.33, 0.2], [168, 0, 1.36, 0.2], [-150, -6, 1.36, 0.2], [124, -4, 1.3, 0.18], [-104, 14, 1.28, 0.16], [178, 26, 1.4, 0.2]]) if (!cap || el < 10) T([[az * 0.97, Math.min(84, el + 46), 1.07], [az, el + 24, 1.2], [az + 5, el + 7, 1.24], [az + 9, el, q]], w, { n: 9, v0: 0.08, th: 0.12 });
+  } else if (kind === 'pony' || kind === 'braid' || kind === 'bun' || kind === 'topknot') {
+    // 묶은 머리: 위에서도 목덜미에서도 묶은 자리(te 높이)로 빗어 모은다
+    const te = kind === 'topknot' ? 80 : kind === 'pony' ? (helm ? -22 : cap ? 6 : 30) : kind === 'bun' ? -18 : -30, full = (t) => 1 - 0.45 * t, sp = (a, t) => lerp(a, 180, t);
+    for (const x of [1, -1]) {
+      if (te < 70) for (const a of [66, 90, 114, 138, 162]) T([[x * a * 0.5, 84, 1.085], [x * a * 0.92, lerp(84, te, 0.42), 1.14], [x * sp(a, 0.42), lerp(84, te, 0.78), 1.13], [x * sp(a, 0.86), te + 3, 1.1]], 0.21, { n: 9, prof: full });
+      if (te > -25) for (const a of te > 70 ? [104, 126, 150, 172] : [84, 108, 132, 158]) { const e = a > 112 ? -48 : te > 70 ? -34 : a > 100 ? -48 : -24; T([[x * a, e, 1.03], [x * sp(a, te > 70 ? 0 : 0.3), lerp(e, te, 0.5), 1.1], [x * sp(a, te > 70 ? 0.1 : 0.84), te - 4, 1.1]], 0.19, { n: 8, v0: 0.92, v1: 0.25, prof: (t) => full(t) * (0.25 + 0.75 * smooth(t * 3.2)) }); }
+    }
+    if (kind === 'topknot') {
+      for (let i = 0; i < 12; i++) { const az = i * 30 + 15; T([[az, 26, 1.05], [az, 56, 1.1], [az, 86, 1.13]], 0.25, { n: 8, v0: 0.9, v1: 0.2, prof: (t) => 1 - 0.7 * t }); }
+      // 망건과 상투, 동곳
+      if (net) headRing(B, ctx, 24, 9, 5, 1.17, '#26232c');
+      if (!cap) { B.orb(R, s.hair, { bone: 'head', pos: [hc[0], hc[1] + R * 1.3, hc[2] - R * 0.08], scale: [0.25, 0.31, 0.25] }, 12, 9); B.cyl(R * 0.16, R * 0.2, R * 0.2, 12, s.pin || '#d7c9a8', { bone: 'head', pos: [hc[0], hc[1] + R * 1.1, hc[2] - R * 0.08] }); }
+    }
+    if (kind === 'bun') {
+      // 쪽: 돌려 감은 타래와 비녀
+      const y = hc[1] - R * 0.36, z = hc[2] - R * 1.1;
+      B.orb(R, s.hair, { bone: 'head', pos: [hc[0], y, z], scale: [0.38, 0.33, 0.3] }, 14, 10);
+      B.sweep(Array.from({ length: 12 }, (_, i) => { const a = (i / 11) * PI * 1.9 + 0.5; return { p: [hc[0] + Math.cos(a) * R * 0.31, y + Math.sin(a) * R * 0.26, z - R * 0.06], r: R * (0.13 - 0.05 * (i / 11)), col: W }; }), { seg: 7, bone: 'head', ref: [0, 0, -1], capStart: 'round', capEnd: 'round', uv: (u, v) => hairUV(0.3 + u * 0.14, 0.15 + v * 0.7) });
+      B.rod(0.0045, 0.0045, -R * 0.64, R * 0.64, 6, s.pin || '#e2b84a', { bone: 'head', rot: [0, PI / 2, 0], pos: [hc[0], y + R * 0.06, z + R * 0.02] });
+      B.orb(0.011, '#d6455a', { bone: 'head', pos: [hc[0] + R * 0.66, y + R * 0.06, z + R * 0.02] }, 8, 6);
+    }
+  } else if (kind === 'long') {
+    // 긴 머리: 정수리에서 어깨 위까지 층지게 덮어, 아래로 늘어지는 타래와 자연스럽게 이어진다
+    for (let i = 0; i < 13; i++) { const a = 96 + i * 14, x = Math.sin(a * D2R), z = Math.cos(a * D2R), l = 1.5 - (i % 2) * 0.32 - Math.abs(i - 6) * 0.03; T([[a * 0.98 + 3.6, 87, 1.085], [a, 50, up(1.2)], [a, 8, up(1.22)], { p: [x * 0.98, -0.5, z * 1.08 - 0.03] }, { p: [x * 0.98, -l, z * 1.04 - 0.16] }], 0.235, { n: 12, v1: 0.75 }); }
+  } else {
+    rows([[180, 88, -34, 0.26, 1.1], [156, 86, -34, 0.25, 1.1], [-156, 86, -34, 0.25, 1.1], [132, 84, -34, 0.24, 1.12], [-132, 84, -34, 0.24, 1.12], [110, 82, -34, 0.22, 1.12], [-110, 82, -34, 0.22, 1.12]], { prof: (t) => (t < 0.2 ? 0.5 + 0.5 * smooth(t / 0.2) : 1 - 0.25 * t), n: 9, v1: kind === 'long' || kind === 'bob' ? 0.5 : 1 });
+  }
+  // 단발: 턱선에서 안으로 말리는 끝
+  if (kind === 'bob') for (let i = 0; i < 11; i++) { const a = 90 + i * 18, x = Math.sin(a * D2R), z = Math.cos(a * D2R); T([[a, 20, up(1.2)], { p: [x * 1.02, -0.35, z * 0.98 - 0.06] }, { p: [x * 1.0, -0.78, z * 0.94 - 0.08] }, { p: [x * 0.86, -1.08 + (i % 2) * 0.05, z * 0.78 - 0.08] }], 0.23, { n: 10, v0: 0.25 }); }
+  // 양 갈래: 귀 뒤 높이 묶어 굽이치며 내려온다(좌우 본 사슬에 매달려 흔들린다)
+  if (kind === 'twin') for (const [Ln, x] of [['L', 1], ['R', -1]]) {
+    const c1 = ctx.chains['twin' + Ln], P = (t) => c1.o.map((v, i) => ctx.headW[i] + v + c1.dir[i] * t), total = c1.seg * 2, nA = 'twin' + Ln + 'A', nB = 'twin' + Ln + 'B';
+    const wAt = (y) => { const f = y / c1.seg; return f < 0.2 ? { head: 1 - f * 4.5, [nA]: f * 4.5 + 0.0001 } : f < 0.75 ? { [nA]: 1 } : f < 1.25 ? { [nA]: 1 - (f - 0.75) * 2, [nB]: (f - 0.75) * 2 } : { [nB]: 1 }; };
+    B.orb(R * 0.16, s.tie || '#d6304a', { bone: 'head', pos: c1.o, scale: [0.75, 1, 1] }, 10, 8);
+    for (const [dx, dz, w, l, wv, st] of [[0, 0, 0.27, 1, 0.1], [0.18, 0.08, 0.2, 0.88, 0.13, 1], [0.04, -0.24, 0.2, 0.92, -0.1], [-0.08, 0.17, 0.17, 0.8, -0.11], [0.24, -0.12, 0.12, 0.74, 0.14]]) {
+      const off = ((no++ * 0.377) % 1) * 0.84, N = 11, col = st && h.streak ? h.streak : null;
+      B.sweep(Array.from({ length: N }, (_, i) => { const t = i / (N - 1), y = total * l * t, p = P(y), q = leaf(0.08 + t * 0.92), b = Math.sin(PI * Math.min(1, t * 1.6)) * 0.22; return { p: [p[0] + x * R * (smooth(t * 2) * dx + b + wv * Math.sin(t * PI * 2.6)), p[1], p[2] + R * dz * smooth(t * 2)], rx: w * R * q, rz: 0.17 * R * (0.1 + 0.9 * q), col: col || W, w: wAt(y) }; }), { seg: 7, phase: 0.5, ref: [x, 0, 0.2], capStart: 'round', capEnd: 'flat', capSeg: 2, uv: col ? null : (u, v) => hairUV(off + u * 0.15, lerp(0.05, 1, v)) });
+    }
+  }
+  // 반묶음: 정수리 뒤에 얹은 고와 뒤꽂이
+  if (h.knot && !cap) { for (const x of [1, -1]) B.orb(R, s.hair, { bone: 'head', pos: [hc[0] + x * R * 0.24, hc[1] + R * 1.0, hc[2] - R * 0.52], scale: [0.27, 0.2, 0.2], rot: [0.4, 0, x * 0.5] }, 12, 9); B.orb(R * 0.1, '#e2b84a', { bone: 'head', pos: [hc[0], hc[1] + R * 1.04, hc[2] - R * 0.42] }, 9, 7); for (const [x, c1] of [[0.5, '#d6455a'], [-0.5, '#d6455a']]) { B.rod(0.0035, 0.0035, 0, R * 0.55, 6, '#e2b84a', { bone: 'head', pos: [hc[0], hc[1] + R * 1.04, hc[2] - R * 0.42], rot: [0, x > 0 ? 1.4 : -1.4, 0] }); B.orb(R * 0.085, c1, { bone: 'head', pos: [hc[0] + x * R * 1.12, hc[1] + R * 1.04, hc[2] - R * 0.34] }, 8, 7); } }
+  // ---- 흔들리는 뒷머리
+  const ch = ctx.chains.hair;
+  if (!ch) return;
+  const { o, dir, seg, n } = ch, hw = ctx.headW, total = seg * n, wave = h.wave || 0;
+  const P = (t) => [hw[0] + o[0] + dir[0] * t, hw[1] + o[1] + dir[1] * t, hw[2] + o[2] + dir[2] * t];
+  const wAt = (t) => { const f = clamp(t / seg, 0, n), i = Math.min(n - 1, Math.floor(f)), r = f - i, cur = 'hair' + 'ABC'[i]; if (i === 0 && r < 0.2) return { head: 1 - r / 0.2 * 0.8, [cur]: r / 0.2 * 0.8 + 0.0001 }; if (r > 0.75 && i < n - 1) { const q = (r - 0.75) / 0.5; return { [cur]: 1 - q, ['hair' + 'ABC'[i + 1]]: q }; } if (r < 0.25 && i > 0) { const q = 0.5 + r / 0.5; return { ['hair' + 'ABC'[i - 1]]: 1 - q, [cur]: q }; } return { [cur]: 1 }; };
+  const tress = (x0, x1, z0, z1, w, th, len, wv = 0, v0 = 0.25) => { const off = ((no++ * 0.377) % 1) * 0.84, N = 11; B.sweep(Array.from({ length: N }, (_, i) => { const t = i / (N - 1), y = len * t, p = P(y), q = t < 0.2 ? lerp(kind === 'long' ? 0.35 : 0.6, 1, smooth(t / 0.2)) : Math.pow(1 - Math.pow((t - 0.2) / 0.8, 2.6), 0.9) * 0.97 + 0.03; return { p: [p[0] + lerp(x0, x1, smooth(t)) + (wv + wave * Math.sign(x0 || 1)) * Math.sin(t * PI * (wave ? 3.2 : 1.7)) * (0.3 + t), p[1], p[2] + lerp(z0, z1, t) + (kind === 'long' ? 0.034 * (1 - smooth(t * 4.5)) : 0) + wave * 0.6 * Math.cos(t * PI * 3 + x0 * 40)], rx: w * q, rz: th * (0.12 + 0.88 * q), col: W, w: wAt(y) }; }), { seg: 7, phase: 0.5, ref: [0, 0.2, -1], capStart: 'round', capEnd: 'flat', capSeg: 2, shape: lens, uv: (u, v) => hairUV(off + u * 0.15, lerp(v0, 1, v)) }); };
+  if (kind === 'braid') {
+    // 땋은 머리와 댕기: 양쪽 타래가 번갈아 겹친다
+    const m = 10, c1 = s.hair2 || shade(s.hair, 0.1), last = 'hair' + 'ABC'[n - 1], at = (t) => { const w = wAt(t), bn = Object.keys(w).sort((a, b) => w[b] - w[a])[0]; return [bn, ctx.rig.world[ctx.rig.index[bn]], P(t)]; };
+    for (let i = 0; i < m; i++) { const t = (i + 0.5) / m, r = lerp(0.029, 0.016, t), [bn, bw, q] = at(t * total * 0.9), x = i % 2 ? 1 : -1, tint = h.tip && t > 0.6 ? h.tip : i % 2 ? s.hair : mix(s.hair, c1, 0.5); B.orb(r, tint, { bone: bn, pos: [q[0] - bw.x + x * r * 0.36, q[1] - bw.y, q[2] - bw.z], scale: [1.05, 1.4, 0.95], rot: [0, 0, x * 0.6] }, 9, 7); }
+    const e = P(total * 0.93), bw = ctx.rig.world[ctx.rig.index[last]], tie = s.tie || '#d6304a';
+    for (const [dx, a, l] of [[0.012, 0.16, 0.12], [-0.012, -0.14, 0.1]]) B.sweep([[0, 0.008], [0.4, 0.016], [0.9, 0.022], [1, 0.02]].map(([t, w]) => ({ p: [e[0] - bw.x + dx * t + a * l * t, e[1] - bw.y - l * t, e[2] - bw.z - 0.004], rx: w, rz: 0.004, col: tie })), { seg: 6, bone: last, ref: [0, 0, -1], capEnd: 'flat', capStart: 'round' });
+    B.orb(0.014, shade(tie, -0.05), { bone: last, pos: [e[0] - bw.x, e[1] - bw.y, e[2] - bw.z], scale: [1.5, 0.9, 1] }, 9, 6);
+  } else if (kind === 'long') {
+    for (const [x0, x1, z, w, l, wv] of [[0, 0, 0.0, 0.05, 1, 0.005], [0.045, 0.05, 0.006, 0.046, 0.95, 0.006], [-0.045, -0.05, 0.006, 0.046, 0.97, -0.006], [0.082, 0.088, 0.026, 0.04, 0.86, 0.007], [-0.082, -0.088, 0.026, 0.04, 0.89, -0.007], [0.11, 0.108, 0.058, 0.03, 0.7, 0.006], [-0.11, -0.108, 0.058, 0.03, 0.74, -0.006], [0.024, 0.03, -0.014, 0.03, 0.82, -0.006], [-0.026, -0.03, -0.014, 0.03, 0.88, 0.006], [0.062, 0.07, -0.002, 0.024, 0.78, 0.006], [-0.064, -0.07, -0.002, 0.024, 0.75, -0.006]]) tress(x0, x1, z, z * 0.4, w, 0.028, total * l, wv);
+  } else if (kind === 'pony') {
+    B.cyl(R * 0.17, R * 0.2, R * 0.15, 12, s.tie || '#c0392b', { bone: 'head', pos: [o[0], o[1], o[2] + R * 0.02], rot: [-0.8, 0, 0] });
+    for (const [x0, x1, z0, z1, w, l, wv] of [[0, 0, 0, 0, 0.046, 1, 0.008], [0.014, 0.05, 0.004, 0.016, 0.036, 0.9, 0.012], [-0.014, -0.05, 0.004, 0.014, 0.036, 0.95, -0.012], [0.006, 0.026, -0.02, -0.045, 0.032, 0.84, -0.008], [-0.006, -0.028, -0.02, -0.04, 0.03, 0.78, 0.01], [0.02, 0.075, 0, 0.02, 0.022, 0.7, 0.012], [-0.02, -0.078, 0, 0.02, 0.022, 0.72, -0.012]]) tress(x0, x1, z0, z1, w, 0.03, total * l, wv, 0.05);
+  }
+}
+
+// ------------------------------------------------------------------ 핏줄: 범·여우·도깨비·용의 귀와 뿔, 꼬리
+// 모자를 쓰면 귀와 뿔이 모자를 뚫고 나온 듯 옮겨 앉는다: [옆으로 x 배, 최소 x, 위로 +y]
+const HAT_LIFT = { gat: [1, 0.98, 0], paeraengi: [1, 1.02, -0.06], jeonrip: [1, 1.12, -0.12], straw: [1, 0.66, 0.42], helmet: [1, 0.6, 0.3], helm: [1, 0.62, 0.34], cap: [1, 0.6, 0.26], brim: [1, 0.62, 0.5] };
+export function addKin(B, s, d, hc, ctx) {
+  const R = d.headR, t = s.kin, hat = HAT_LIFT[s.cover === 'helm' ? 'helm' : s.cover ? (s.brim ? 'brim' : 'cap') : s.hat];
+  const base = { tiger: 0.5, fox: 0.5, dokkaebi: 0.36, dragon: 0.42 }[t], P = (x, y, z) => [hc[0] + (x + (hat && base < hat[1] ? Math.sign(x) * (hat[1] - base) * (t === 'dokkaebi' ? 0 : 1) : 0)) * R, hc[1] + (y + (hat ? hat[2] : 0)) * R, hc[2] + (z + (hat && t === 'dokkaebi' ? 0.1 : 0)) * R];
+  const horn = (pts, r0, r1, c0, c1, o = {}) => B.sweep(Array.from({ length: 9 }, (_, i) => { const u = i / 8, p = through(pts, u); return { p: P(...p), r: R * lerp(r0, r1, Math.pow(u, 0.85)) * (o.ring && i % 2 ? 1.12 : 1), col: mix(c0, c1, u) }; }), { seg: 9, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+  // 짐승 귀: 앞이 오목한 잎 모양. 안쪽 털은 밝은 색
+  const ear = (x, w, h, c, tip, inner, lean) => {
+    const pts = [[x * 0.5, 0.72, 0.02], [x * (0.62 + lean * 0.3), 0.72 + h * 0.5, 0.0], [x * (0.62 + lean), 0.72 + h, -0.06]];
+    B.sweep(Array.from({ length: 9 }, (_, i) => { const u = i / 8, q = tip.round ? Math.sqrt(Math.max(0, 1 - Math.pow(u, 2.6))) : Math.pow(1 - u, 0.72); return { p: P(...through(pts, u)), rx: R * w * (0.05 + 0.95 * q) * (u < 0.2 ? 0.9 + u * 0.5 : 1), rz: R * 0.1 * (0.2 + 0.8 * q), col: u > tip.at ? tip.c : c }; }), { seg: 12, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round', capLen: R * 0.02 });
+    B.sweep(Array.from({ length: 7 }, (_, i) => { const u = i / 6, q = tip.round ? Math.sqrt(Math.max(0, 1 - Math.pow(u, 2.6))) : Math.pow(1 - u, 0.75), p = through(pts, u * 0.8 + 0.06); return { p: P(p[0], p[1], p[2] + 0.075), rx: R * w * 0.64 * (0.04 + 0.96 * q), rz: R * 0.045 * (0.2 + 0.8 * q), col: mix(inner, '#ffffff', u * 0.2) }; }), { seg: 10, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round', capLen: R * 0.01 });
+  };
+  for (const x of [1, -1]) {
+    if (t === 'tiger') { ear(x, 0.3, 0.62, '#e08a34', { c: '#2a2024', at: 0.72, round: 1 }, '#fbe9dc', 0.12); }
+    if (t === 'fox') ear(x, 0.3, 0.98, s.hair, { c: '#5a3a44', at: 0.8 }, '#f3b8c2', 0.16);
+    if (t === 'dokkaebi') horn([[x * 0.36, 0.62, 0.72], [x * 0.44, 0.98, 0.9], [x * 0.36, 1.42, 0.82]], 0.13, 0.02, '#7a2e3a', '#ffb46a', { ring: 1 });
+    if (t === 'dragon') {
+      horn([[x * 0.42, 0.8, 0.2], [x * 0.62, 1.2, 0.02], [x * 0.66, 1.62, -0.34], [x * 0.86, 1.98, -0.52]], 0.1, 0.026, '#35a598', '#fff0b4');
+      horn([[x * 0.6, 1.16, 0.04], [x * 0.88, 1.34, 0.16], [x * 1.0, 1.62, 0.12]], 0.066, 0.02, '#66c4aa', '#fff0b4');
+      horn([[x * 0.66, 1.52, -0.24], [x * 0.5, 1.8, -0.2], [x * 0.5, 2.06, -0.3]], 0.054, 0.018, '#a2dcb0', '#fff0b4');
+    }
+  }
+  // 꼬리(본 사슬 tail)
+  const o = ctx.rig.index.tailA != null && ctx.rig.world[ctx.rig.index.tailA];
+  if (!o) return;
+  const fox = t === 'fox', dirs = TAIL[t].dirs, seg = TAIL[t].seg, pts = [[o.x, o.y, o.z]];
+  for (const v of dirs) { const l = Math.hypot(...v), q = pts[pts.length - 1]; pts.push([q[0] + v[0] / l * seg, q[1] + v[1] / l * seg, q[2] + v[2] / l * seg]); }
+  const N = fox ? 15 : 19;
+  B.sweep(Array.from({ length: N }, (_, i) => { const u = i / (N - 1), f = u * dirs.length, a = Math.min(dirs.length - 1, Math.floor(f)), b = f - a, n0 = 'tail' + 'ABC'[a], w = b > 0.7 && a < 2 ? { [n0]: 1 - (b - 0.7) / 0.6, ['tail' + 'ABC'[a + 1]]: (b - 0.7) / 0.6 } : b < 0.3 && a > 0 ? { ['tail' + 'ABC'[a - 1]]: 0.5 - b / 0.6, [n0]: 0.5 + b / 0.6 } : { [n0]: 1 };
+    const r = fox ? 0.022 + 0.088 * Math.pow(Math.sin(PI * Math.pow(u, 0.72)), 0.9) * (1 - 0.1 * u) : 0.026 - 0.004 * u, c = fox ? (u > 0.72 ? (s.hairdo.tip || '#ffffff') : mix(s.hair, '#ffffff', 0.05)) : u > 0.86 || i % 4 > 1 ? '#2a2024' : '#e08a34';
+    return { p: through(pts, u), r: r * (i === N - 1 ? 0.3 : 1), col: c, w }; }), { seg: 12, ref: [1, 0, 0], capStart: 'round', capEnd: 'round', shape: fox ? (a, i) => 1 + 0.07 * Math.sin(a * 6 + i * 1.7) : null });
+}
+const TAIL = { tiger: { seg: 0.24, dirs: [[0.12, -0.75, -0.65], [0.3, -0.1, -0.95], [0.5, 0.85, -0.3]] }, fox: { seg: 0.24, dirs: [[0.2, -0.35, -0.9], [0.45, 0.35, -0.8], [0.35, 1, -0.05]] } };
+export function tailRig(kind) {
+  const T = TAIL[kind];
+  if (!T) return null;
+  return () => { const u = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, [a, b, c] = T.dirs.map(u), g = T.seg; return { bones: [['tailA', 'hips', 0, 0.045, -0.1], ['tailB', 'tailA', a[0] * g, a[1] * g, a[2] * g], ['tailC', 'tailB', b[0] * g, b[1] * g, b[2] * g]], dangles: [a, b, c].map((v, i) => ({ name: 'tail' + 'ABC'[i], rest: v, grav: 0.1, hold: 1.5, drag: 0.08, k: 60, damp: 6, max: 0.8, sway: 0.1 })) }; };
+}

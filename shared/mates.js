@@ -21,10 +21,10 @@ const face = (o) => encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, o
 const look = (o, f) => ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'].map((k) => o[k] || '').join('.') + '.' + f;
 
 const F = {
-  sol: face({ sex: 1, tall: 2, shape: 1, skin: 1, head: 4, mouth: 1, mark: 4, eye: 1, eyeC: 1, hair: 5, bang: 1, hairC: 6 }),
-  bawu: face({ sex: 0, tall: 6, shape: 3, skin: 3, head: 2, brow: 2, mouth: 1, mark: 2, beard: 3, eye: 3, eyeC: 4, hair: 0, bang: 3, hairC: 1 }),
-  yeoul: face({ sex: 1, tall: 3, shape: 0, skin: 2, head: 0, brow: 3, mouth: 0, mark: 6, eye: 3, eyeC: 8, hair: 2, bang: 2, hairC: 9 }),
-  geumeum: face({ sex: 0, tall: 4, shape: 1, skin: 5, head: 3, brow: 1, mouth: 2, mark: 1, eye: 4, eyeC: 10, hair: 3, bang: 0, hairC: 3 }),
+  sol: face({ sex: 1, tall: 2, shape: 1, skin: 1, imp: 1, head: 4, mouth: 1, mark: 4, eye: 1, eyeC: 1, hair: 8, bang: 1, hairC: 6, tip: 4 }),
+  bawu: face({ sex: 0, tall: 6, shape: 3, skin: 3, imp: 2, kin: 1, ink: 1, brow: 2, mouth: 1, mark: 8, beard: 3, eyeC: 10, hair: 10, bang: 3, hairC: 1, streak: 4, mus: 2 }),
+  yeoul: face({ sex: 1, tall: 3, shape: 0, skin: 2, kin: 4, ink: 4, brow: 3, eye: 3, eyeC: 8, hair: 11, bang: 2, hairC: 9, tip: 7 }),
+  geumeum: face({ sex: 0, tall: 4, shape: 1, skin: 5, head: 3, brow: 1, mouth: 2, mark: 1, eyeC: 10, eye2: 4, hair: 3, bang: 4, hairC: 3, streak: 9 }),
 };
 
 export const MATES = {
