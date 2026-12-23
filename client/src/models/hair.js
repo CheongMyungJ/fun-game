@@ -46,8 +46,8 @@ export function addHair(B, s, d, hc, ctx, k) {
   };
   // 바탕 껍질
   const open = h.bang === 'curtain' || h.bang === 'up' || h.bang === 'none', front = h.line ?? (open ? 0.55 : 0.6), sideY = -0.1, back = -0.6;
-  const cut = (az) => { const a = Math.abs(az); return a < 1.5 ? lerp(front, sideY, open ? Math.pow(clamp(a / 1.02, 0, 1), 2.6) : smooth((a - 0.5) / 0.46)) : lerp(sideY, back, smooth((a - 1.5) / 0.7)); };
-  const g = new THREE.SphereGeometry(1, 28, 18), pos = g.attributes.position;
+  const cut = (az) => { const a = Math.abs(az); return a < 1.5 ? lerp(front, sideY, open ? Math.pow(clamp(a / (h.bang === 'up' ? 1.24 : 1.02), 0, 1), h.bang === 'up' ? 1.9 : 2.6) : smooth((a - 0.5) / 0.46)) : lerp(sideY, back, smooth((a - 1.5) / 0.7)); };
+  const g = new THREE.SphereGeometry(1, open ? 36 : 28, 18), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const az = Math.atan2(x, z), yc = cut(az); let q = 1.045;
     if (y < yc) { const deep = yc - y > 0.2, r = Math.sqrt(Math.max(0, 1 - yc * yc)), r0 = Math.hypot(x, z) || 1; x = (x / r0) * r; z = (z / r0) * r; y = yc; q = deep ? 0.9 : 1.03; }
@@ -74,7 +74,7 @@ export function addHair(B, s, d, hc, ctx, k) {
     // 가지런히 자른 앞머리
     blunt: () => bang([-46, -34, -22, -11, 0, 11, 22, 34, 46].map((a, i) => [a * 0.3, a * 0.82, a, -5 - Math.abs(a) * 0.12 - (i % 2) * 1.2, 0.145]).concat([[-22, -50, -57, -20, 0.14], [22, 50, 57, -20, 0.14]])),
     // 이마를 드러내고 위로 넘긴 머리
-    up: () => { for (let i = 0; i < 15; i++) { const az = (i - 7) * 8.6, a = Math.abs(az), e = 34.5 - a * a * 0.0056 + ((i * 7) % 5) * 0.5, q = ((i * 3) % 4) * 0.018; T([[az, e, 1.0], [az * 0.98 - 3, e + 9, 1.1 + q], [az * 0.88 - 6, 62 - a * 0.1, 1.19 + q], [az * 0.6 - 8, 82, 1.17 + q], [180 - az * 0.8, 70, 1.12]], 0.15, { n: 13, seg: 8, v0: 0.02, v1: 0.85, prof: (t) => (t < 0.16 ? 0.25 + 0.75 * smooth(t / 0.16) : 1 - 0.6 * Math.pow((t - 0.16) / 0.84, 2)) }); } bang([[16, 8, -4, 8, 0.05, -8, 0.1], [18, 20, 18, 14, 0.045, 6, 0.1]]); },
+    up: () => { for (let i = 0; i < 19; i++) { const az = (i - 9) * 8.4, a = Math.abs(az), e = 34.5 - a * a * 0.0056 + ((i * 7) % 5) * 0.5, q = ((i * 3) % 4) * 0.018; T([[az, e, 1.0], [az * 0.98 - 3, e + 9, 1.1 + q], [az * 0.88 - 6, 62 - a * 0.1, 1.19 + q], [az * 0.6 - 8, 82, 1.17 + q], [180 - az * 0.8, 70, 1.12]], 0.15, { n: 13, seg: 8, v0: 0.02, v1: 0.85, prof: (t) => (t < 0.16 ? 0.25 + 0.75 * smooth(t / 0.16) : 1 - 0.6 * Math.pow((t - 0.16) / 0.84, 2)) }); } bang([[16, 8, -4, 8, 0.05, -8, 0.1], [18, 20, 18, 14, 0.045, 6, 0.1]]); },
     none: () => {},
   };
   if (!(helm && h.bang === 'up')) BANG[h.bang || (fem ? 'see' : 'down')]?.();
