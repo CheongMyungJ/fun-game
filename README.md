@@ -81,6 +81,7 @@
 | ![흰여울 마을의 밤](docs/screenshots/45-hin.jpg) | ![북녘빛이 드리운 눈꽃벌](docs/screenshots/46-aurora.jpg) |
 | ![자작숲의 창귀와 서리늑대](docs/screenshots/47-birch.jpg) | ![동장군과의 싸움](docs/screenshots/48-dongjang.jpg) |
 | ![얼어붙은 산성: 신기전 화차](docs/screenshots/49-fortress.jpg) | ![봄이 돌아온 흰뫼](docs/screenshots/50-spring.jpg) |
+| ![촌장과의 대화](docs/screenshots/51-talk.jpg) | ![붓으로 그은 회전 베기](docs/screenshots/52-spin.jpg) |
 
 위: 장비 1~8단계를 갖춰 입은 검객. 아래: 꾸미기 장비를 섞어 입은 모습.
 
