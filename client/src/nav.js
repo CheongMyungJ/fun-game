@@ -139,9 +139,9 @@ export function questGoal(id) {
   const q = QUEST_BY_ID[id];
   if (!q || !state.me) return null;
   const prog = state.quests.active?.[id];
-  if (!prog) return npcGoal(q.giver);
+  if (!prog) return q.tale ? null : npcGoal(q.giver);
   const i = q.obj.findIndex((x, k) => (x.type === 'collect' ? countItem(x.item) : prog[k] || 0) < x.n);
-  return i >= 0 ? objectiveGoal(q.obj[i], prog[i] || 0, id) : npcGoal(q.turnIn);
+  return i >= 0 ? objectiveGoal(q.obj[i], prog[i] || 0, id) : q.tale ? { type: 'tale', mate: q.mate } : npcGoal(q.turnIn);
 }
 export function dailyGoal(i) {
   const d = state.daily;
@@ -191,6 +191,7 @@ export class Navigator {
     const p = this.game.player;
     if (state.run?.pro) return;
     if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (goal.type === 'tale') { this.game.tale.talk(goal.mate); return true; }                 // 동료 이야기의 마무리는 곁의 동료와
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다
     // 바다 건너라면 먼저 뱃사공에게 간다

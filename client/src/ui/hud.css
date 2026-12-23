@@ -574,6 +574,7 @@
 .emo-btn { position: absolute; left: calc(27% - 20px); bottom: calc(16px + 46 * var(--u) + var(--safe-b)); width: calc(38 * var(--u)); height: calc(38 * var(--u)); border-radius: 50%; background: var(--hud-bg); display: grid; place-items: center; }
 .emo-btn svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); color: #fff; }
 #hud:is(.beating, .taming, .decor, .at-inn) .emo-btn { display: none; }
+@media (max-width: 740px) { .emo-btn.under { display: none; } }
 .hud-emo { position: absolute; z-index: 6; left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); width: clamp(238px, 37%, 340px); display: flex; flex-direction: column; border-radius: 16px; background: rgba(16, 22, 30, 0.92); box-shadow: 0 8px 26px rgba(4, 8, 14, 0.45); animation: ehin 0.18s ease-out; }
 @keyframes ehin { from { opacity: 0; transform: translateX(-14px); } }
 .eh-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 6px 14px; } .eh-top b { flex: 1; font-size: 14px; }
@@ -590,7 +591,7 @@
 @keyframes emofall { 0% { opacity: 0; transform: translateX(calc(var(--dx) * 0.3)); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * 0.7), 40px); } }
 
 /* ---------------- 사진 찍기 ---------------- */
-.shooting :is(#hud, #plates, #touch, .joy-hint) { visibility: hidden !important; } .shooting #hud .hud-toasts { visibility: visible !important; }
+:is(.shooting, .telling) :is(#hud, #plates, #touch, .joy-hint) { visibility: hidden !important; } .telling #hud .hud-toasts { visibility: hidden !important; } .shooting #hud .hud-toasts { visibility: visible !important; }
 #photo { position: fixed; inset: 0; z-index: 32; user-select: none; -webkit-user-select: none; }
 .ph-pad { position: absolute; inset: 0; touch-action: none; }
 .ph-over { position: absolute; top: 0; height: 100%; pointer-events: none; } .ph-mask { position: absolute; top: 0; bottom: 0; background: rgba(8, 11, 17, 0.62); pointer-events: none; }

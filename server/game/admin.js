@@ -1,6 +1,7 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
 import { MATES } from '../../shared/mates.js';
 import { joinMate, setBond } from './mates.js';
+import { setTale } from './tale.js';
 import { giveHome, homeChanged } from './home.js';
 import { HOMES, FURN, FURN_IDS } from '../../shared/home.js';
 import { toWorld } from '../../shared/plot.js';
@@ -248,6 +249,9 @@ function cheat(world, p, cmd, a) {
       if (a[1] !== undefined) setBond(world, p, a[0], Number(a[1]) || 0);
       break;
     }
+    case 'tale':          // /tale 동료 [고른 말들]: 이야기를 거기까지 넘긴다(예: /tale sol a-b-)
+      if (MATES[a[0]]) setTale(world, p, a[0], a[1] || '');
+      break;
     case 'pos':
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;

@@ -69,10 +69,13 @@ export const DEEDS = [
   D('farm1', '살림', 'reap', 30, '흙 묻은 손', '텃밭에서 30번 거두기', 1200, [['carrot', 20]]),
   D('farm2', '살림', 'reap', 300, '풍년', '텃밭에서 300번 거두기', 7000, [['food_bibim', 5]], { name: '농사꾼', mods: { regen: 3 } }),
   D('job1', '살림', 'job', 20, '믿고 맡기는 사이', '동료가 맡긴 일을 20번 마치기', 3000, [['essence', 40]], { name: '살림꾼', mods: { luck: 0.04 } }),
+  D('tale1', '살림', 'tale', 1, '속마음을 듣다', '동료의 이야기를 한 마당 함께하기', 600, [['food_bibim', 2]]),
+  D('tale2', '살림', 'tale', 6, '이야기를 나눈 사이', '동료의 이야기를 여섯 마당 함께하기', 4000, [['essence', 40]], { name: '귀 기울이는', mods: { regen: 2 } }),
+  D('tale3', '살림', 'tale', 12, '네 사람의 벗', '네 동료의 이야기를 모두 함께하기', 15000, [['essence', 120]], { name: '네 사람의 벗', mods: { atk: 0.02, mhp: 0.03 } }),
   D('trade', '살림', 'tradeSell', 150, '큰손', '다른 마을에 무역품 150개 팔기', 5000, [['food_feast', 2]], { name: '큰손', mods: { gold: 0.1 } }),
 ];
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

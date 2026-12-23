@@ -7,6 +7,7 @@ import { rockBlob, propOutline } from './propkit.js';
 import { hangul } from './hangul.js';
 import { fadeMaterial } from '../engine/scatter.js';
 import { BUILD as TOWN } from './structures.js';
+import { createMonster } from './monster.js';
 import { makeCrow, flyCrow, straws } from '../reedfx.js';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -46,6 +47,10 @@ export const PROPS = {
   nest: { name: '회오리매 둥지', rad: 1.3, verb: '뒤지기', doing: '둥지를 뒤지는 중…', icon: 'hand', solid: 1.1 },
   claw: { name: '큰 웅덩이', rad: 1.6, verb: '살피기', doing: '웅덩이를 살피는 중…', icon: 'hand' },
   duck: { name: '말하는 솟대', rad: 0.9, verb: '말 걸기', icon: 'scroll', solid: 0.4 },
+  trap: { name: '쇠덫', rad: 1, verb: '걷어 내기', doing: '덫을 푸는 중…', icon: 'hand' },
+  cairn: { name: '돌무더기', rad: 1.1, solid: 0.8 },
+  wlamp: { name: '물가의 등불', rad: 0.9, verb: '들여다보기', doing: '등불을 들여다보는 중…', icon: 'hand', solid: 0.3 },
+  talkman2: { name: '꺼벙이 도깨비', rad: 0.95, verb: '말 걸기', icon: 'scroll', solid: 0.55 },
   bud: { name: '첫 새싹', rad: 0.9, verb: '눈 걷기', doing: '눈을 걷어 내는 중…', icon: 'hand' },
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
@@ -562,6 +567,65 @@ const BUILD = {
     });
     const h = halo(4, '#9ad8ff', 0.5); h.position.z = 0.4; g.add(h); let t = 0, k = 0, want = 0;
     return { group: g, height: 2.9, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 0.4); h.scale.setScalar(1 + k * 0.9); h.material.opacity = 0.4 + 0.25 * k + 0.08 * Math.sin(t * 3); }, setState(s) { want = s ? 1 : 0; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ================================================================ 동료의 이야기(matestory.js)
+  // ---- 쇠덫: 이빨을 벌린 두 턱과 사슬, 자리를 표시한 붉은 천. 걷어 내면 덜컥 닫힌다
+  trap() {
+    const g = new THREE.Group(), base = part('trap:base', (B) => {
+      B.cyl(0.34, 0.36, 0.035, 18, '#5b606b', { pos: [0, 0.03, 0] }); B.cyl(0.13, 0.15, 0.03, 14, '#8b94a4', { pos: [0, 0.062, 0] }); B.box(0.98, 0.04, 0.1, '#4a4f5c', { pos: [0, 0.035, 0] });
+      for (const s of [1, -1]) { B.cyl(0.045, 0.045, 0.16, 8, '#363a45', { pos: [s * 0.46, 0.06, 0], rot: [PI / 2, 0, 0] }); B.box(0.1, 0.06, 0.2, '#363a45', { pos: [s * 0.46, 0.04, 0] }); }
+      for (let i = 0; i < 7; i++) B.add(new THREE.TorusGeometry(0.045, 0.014, 5, 10), '#7c8493', { pos: [0.56 + i * 0.07, 0.03 + (i % 2) * 0.012, 0.05 + Math.sin(i * 0.9) * 0.07], rot: [i % 2 ? PI / 2 : 0.5, 0, 0.4] });
+      B.cyl(0.032, 0.02, 0.62, 7, '#7a5234', { pos: [1.08, 0.24, 0.1], rot: [0, 0, 0.16] }); B.box(0.2, 0.13, 0.012, '#d23b32', { pos: [1.13, 0.46, 0.11], rot: [0.1, 0.25, 0.12] }); B.box(0.06, 0.18, 0.012, '#b22d27', { pos: [1.05, 0.38, 0.12], rot: [0, 0.2, -0.12] });
+    }), jaw = () => part('trap:jaw', (B) => {
+      const n = 15, P = (a, r = 0.46) => [Math.cos(a) * r, 0, Math.sin(a) * r];
+      for (let i = 0; i < n; i++) { const a = PI * i / n, b = PI * (i + 1) / n; B.tube(P(a), P(b), 0.026, 0.026, 6, '#6a7180'); }
+      for (let i = 1; i < 12; i++) { const a = PI * i / 12, [x, , z] = P(a); B.cone(0.026, 0.12, 5, '#c3cad6', { pos: [x * 0.98, 0.07, z * 0.98] }); }
+    }), a = jaw(), b = jaw();
+    b.rotation.y = PI; const L = new THREE.Group(), R = new THREE.Group(); L.add(a); R.add(b); L.position.y = R.position.y = 0.06; g.add(base, L, R);
+    const c = clue(g, '#ff9a7a', 'snap'); let k = 0, want = 0;
+    const set = () => { L.rotation.x = -1.42 * k; R.rotation.x = 1.42 * k; };
+    return { ...c, height: 0.8, update(dt) { c.update(dt); if (k !== want) { k = Math.min(1, k + dt * 9); set(); } }, setState(s, now, game, ent) { c.setState(s, now, game, ent); want = s ? 1 : 0; if (now) { k = want; set(); } } };
+  },
+  // ---- 돌무더기: 하나씩 얹은 돌과 빛바랜 천, 그 앞의 밥그릇 둘
+  cairn() {
+    const g = part('cairn', (B) => {
+      const C = [['#8f9290', '#c4c7c0'], ['#7e827f', '#b2b6ae'], ['#9a9688', '#cfcab8']];
+      const lay = [[7, 0.62, 0.17, 0.3], [6, 0.44, 0.47, 0.27], [4, 0.27, 0.74, 0.24], [2, 0.1, 0.98, 0.2]]; let s = 3;
+      for (const [n, r, y, d] of lay) for (let i = 0; i < n; i++) { const a = i / n * TAU + y * 5, [c0, c1] = C[(i + s) % 3]; rockBlob(B, { p: [Math.sin(a) * r, y, Math.cos(a) * r], r: d * (0.92 + ((i * 7 + s) % 5) * 0.05), c0, c1, seed: ++s }); }
+      rockBlob(B, { p: [0, 1.26, 0], r: 0.17, c0: '#a7a596', c1: '#dcd8c6', seed: 40 });
+      B.tube([0.5, 0, -0.5], [0.42, 1.55, -0.42], 0.03, 0.022, 6, '#6b4a30'); for (let i = 0; i < 3; i++) B.box(0.09, 0.42 - i * 0.07, 0.012, ['#c94a40', '#e8dcc0', '#4a78b8'][i], { pos: [0.36 + i * 0.09, 1.28, -0.4 + i * 0.02], rot: [0.08, 0.2, (i - 1) * 0.16] });
+      B.box(0.62, 0.06, 0.32, '#8d8c84', { pos: [0, 0.06, 0.98] });
+      for (const x of [-0.15, 0.15]) { B.cyl(0.105, 0.06, 0.09, 14, '#d9b45a', { pos: [x, 0.135, 0.98] }); B.orb(0.088, '#fffdf4', { pos: [x, 0.175, 0.98], scale: [1, 0.72, 1] }, 12, 8); }
+    });
+    const h = halo(2.2, '#ffe2a8', 0.22); h.position.y = 0.5; g.add(h);
+    return { group: g, height: 1.7, update() {}, setState() {}, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 물가의 등불: 연꽃잎을 두른 종이등. 받침대 위에서 일렁인다
+  wlamp() {
+    const g = new THREE.Group(); g.add(part('wlamp:stand', (B) => {
+      for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5; B.tube([Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3], [Math.sin(a) * 0.09, 0.62, Math.cos(a) * 0.09], 0.028, 0.022, 6, '#6b4a30'); }
+      B.cyl(0.2, 0.16, 0.05, 12, '#7d5638', { pos: [0, 0.64, 0] });
+    }));
+    const top = part('wlamp:top', (B, G) => {
+      for (const [n, r, y, t, c, w] of [[8, 0.3, 0.02, 0.62, '#f7a9c4', 0.11], [8, 0.22, 0.05, 0.34, '#ffd3e0', 0.1]]) for (let i = 0; i < n; i++) { const a = (i + (y > 0.03 ? 0.5 : 0)) / n * TAU; B.orb(w, c, { pos: [Math.sin(a) * r, y + 0.05, Math.cos(a) * r], scale: [0.8, 0.28, 1.6], rot: [-t, a, 0] }, 9, 6); }
+      B.cyl(0.17, 0.17, 0.03, 8, '#c8504a', { pos: [0, 0.07, 0] }); G.cyl(0.13, 0.155, 0.3, 8, '#ffe2a0', { pos: [0, 0.24, 0] }); B.cyl(0.03, 0.15, 0.06, 8, '#c8504a', { pos: [0, 0.42, 0] });
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; B.tube([Math.sin(a) * 0.157, 0.09, Math.cos(a) * 0.157], [Math.sin(a) * 0.132, 0.39, Math.cos(a) * 0.132], 0.008, 0.008, 4, '#a8403a'); }
+    }); top.position.y = 0.67; g.add(top);
+    const h = halo(2.6, '#ffc97a', 0.5); h.position.y = 0.95; g.add(h);
+    let t = Math.random() * 9, k = 1, want = 1;
+    return { group: g, height: 1.4, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 2); top.position.y = 0.67 + Math.sin(t * 1.3) * 0.018; top.rotation.y = Math.sin(t * 0.4) * 0.3; h.material.opacity = (0.4 + 0.1 * Math.sin(t * 2.6) + 0.05 * Math.sin(t * 7.1)) * (0.35 + k * 0.65); h.material.color.set(want > 0.5 ? '#ffc97a' : '#9ad8ff'); },
+      setState(s, now, game, ent) { if (!now && s && near(game, ent)) { game.sfx.play('chime'); burst(game, ent, 1, '#ffd9a0', 14); } }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ---- 물에 뜬 등불. 물결을 따라 흔들린다
+  flamp() {
+    const m = BUILD.wlamp(), [stand, top] = m.group.children; stand.visible = false; top.scale.setScalar(1.25); const h = m.group.children[2]; let t = Math.random() * 9;
+    return { ...m, height: 0.8, setState() {}, update(dt) { m.update(dt); t += dt; top.position.y = 0.02 + Math.sin(t * 1.1) * 0.04; top.rotation.x = Math.sin(t * 0.9) * 0.06; top.rotation.z = Math.cos(t * 0.75) * 0.06; h.position.y = 0.34; } };
+  },
+  // ---- 꺼벙이 도깨비: 수수께끼를 좋아하는 진짜 도깨비
+  talkman2() {
+    const m = createMonster('dokkaebi'), g = new THREE.Group(); m.group.scale.multiplyScalar(0.92); g.add(m.group); let s0 = 0;
+    return { group: g, height: (m.height || 1.7) * 0.92, update(dt) { m.update(dt); }, setOutline(on) { m.setOutline?.(on); },
+      setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { if (s === 1) { m.impact?.(0.7, 0, -1); game.sfx.play('boon'); burst(game, ent, 1.6, '#ffe08a', 20); } else if (s === 2) { m.play?.('attack', 1, { attack: 0 }); game.sfx.play('roar'); burst(game, ent, 1.6, '#ff5a3a', 20); } } s0 = s; }, dispose() { m.dispose?.(); } };
   },
   // ---- 숯가마
   kiln() {

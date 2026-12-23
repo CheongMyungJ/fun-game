@@ -341,7 +341,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     }
     t.near = { main, line, cap, n: 0, nLine: 0 };
   }
-  const near = { x: 1e9, z: 1e9, r: 0, line: -1 };
+  const near = { x: 1e9, z: 1e9, r: 0, line: -1, clear: null };
   const counts = [];
   function refillNear(cx, cz, r, rLine) {
     near.x = cx; near.z = cz; near.r = r; near.line = rLine;
@@ -359,6 +359,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       for (const it of list) {
         const dx = it.m[12] - cx, dz = it.m[14] - cz, d2 = dx * dx + dz * dz;
         if (d2 >= r2) continue;
+        if (near.clear && Math.hypot(it.m[12] - near.clear.x, it.m[14] - near.clear.z) < near.clear.r) continue;
         (d2 < rl2 ? inner : outer).push(it);
         counts[it.k]++;
       }
@@ -481,6 +482,8 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     setHole(px, py, r, depth) {
       fadeU.uFadeHole.value.set(px, py, Math.max(1, r), r > 0 ? depth : 0);
     },
+    // 이야기 장면의 무대 둘레(r m)에서는 나무와 바위를 치운다. null 이면 되돌린다
+    setClear(o) { near.clear = o; near.x = 1e9; },
     // 멀리 있는 청크/구조물은 그리지 않는다. (x, z) 둘레는 고해상도 모델 + 외곽선으로 바꾼다
     update(camX, camZ, viewDist) {
       const far = viewDist + 75;

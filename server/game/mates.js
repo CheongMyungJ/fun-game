@@ -1,7 +1,8 @@
 // 동료: 주인을 따라다니며 함께 싸우는 사람. 자료와 말은 shared/mates.js
 //   p.mates 저장되는 것, p.band 지금 곁에 나와 있는 동료들(pawns.js 의 'e' 이면서 mate 가 있다)
 //   동료가 준 피해와 잡은 몬스터는 모두 주인의 것으로 친다. 가만히 있는 몬스터는 건드리지 않는다
-import { MATES, MATE_IDS, MATE, BOND, BOND_AT, BOND_MAX, GIFT, GIFT_ITEMS, bondRank, giftValue, mateKit, mateLook, mateSeats } from '../../shared/mates.js';
+import { MATES, MATE_IDS, MATE, BOND, BOND_AT, BOND_MAX, GIFT, GIFT_ITEMS, bondRank, giftValue, mateKit, mateSeats } from '../../shared/mates.js';
+import { AFTER, cleanTale, taleEnd, wornLook, lookHas } from '../../shared/matestory.js';
 import { CLASSES } from '../../shared/classes.js';
 import { ITEMS } from '../../shared/items.js';
 import { buildAction } from '../../shared/growth.js';
@@ -40,7 +41,7 @@ export function sanitizeMates(raw) {
   if (!raw || typeof raw !== 'object') return out;
   for (const id of MATE_IDS) {
     const m = raw.own?.[id];
-    if (m && typeof m === 'object') out.own[id] = { xp: clamp(Number(m.xp) || 0, 0, BOND_AT[BOND_MAX - 1]), day: typeof m.day === 'string' ? m.day.slice(0, 10) : '', n: clamp(m.n | 0, 0, GIFT.perDay) };
+    if (m && typeof m === 'object') out.own[id] = { xp: clamp(Number(m.xp) || 0, 0, BOND_AT[BOND_MAX - 1]), day: typeof m.day === 'string' ? m.day.slice(0, 10) : '', n: clamp(m.n | 0, 0, GIFT.perDay), ...(cleanTale(m.tale) ? { tale: cleanTale(m.tale) } : null), ...([1, 2, 3].includes(m.w) ? { w: m.w } : null) };
   }
   if (Array.isArray(raw.on)) for (const id of raw.on) if (typeof id === 'string' && Object.hasOwn(out.own, id) && !out.on.includes(id) && out.on.length < MATE.max) out.on.push(id);
   return out;
@@ -53,7 +54,9 @@ export const mateMods = (p) => (p.band || []).filter((e) => e.rank >= 2).map((e)
 
 // ---------------------------------------------------------------- 말
 export function speak(world, e, key, force = false) {
-  const lines = MATES[e.mate].say[key], p = e.p;
+  const p = e.p, end = key === 'idle' || key === 'town' ? taleEnd(p.mates.own[e.mate]) : '';
+  // 이야기를 마친 동료는 그 뒤의 이야기를 더 자주 한다
+  const lines = end && Math.random() < 0.6 ? AFTER[e.mate][end] : MATES[e.mate].say[key];
   if (!lines || p.gone || (!force && world.now < p.mateSayAt)) return;
   p.mateSayAt = world.now + 7000;
   const s = { t: 'mateSay', id: e.id, m: e.mate, txt: pick(lines) };
@@ -116,7 +119,18 @@ export function handleMateGift(world, p, msg) {
   send(world, p);
 }
 
-function bond(world, p, id, v) {
+// 지금 입어야 할 옷으로 갈아입힌다(정이 들었거나, 이야기를 마쳤거나, 옷을 골랐을 때)
+export function dressMate(world, p, id) {
+  const e = p.band.find((x) => x.mate === id), lk = wornLook(id, p.mates.own[id]);
+  if (e && e.look !== lk) { e.look = lk; world.sendNear(e, { t: 'look', id: e.id, lk }); }
+}
+export function handleMateWear(world, p, msg) {
+  const m = typeof msg.id === 'string' && Object.hasOwn(p.mates.own, msg.id) ? p.mates.own[msg.id] : null;
+  if (!m || ![1, 2, 3].includes(msg.w) || !lookHas(msg.id, m, msg.w)) return;
+  m.w = msg.w; send(world, p); dressMate(world, p, msg.id);
+}
+
+export function bond(world, p, id, v) {
   const m = p.mates.own[id], was = bondRank(m.xp);
   m.xp = Math.min(BOND_AT[BOND_MAX - 1], m.xp + v);
   const now = bondRank(m.xp);
@@ -126,10 +140,11 @@ function bond(world, p, id, v) {
   const e = p.band.find((x) => x.mate === id);
   if (!e) return;
   tune(world, e);
-  if (e.look !== mateLook(id, now)) { e.look = mateLook(id, now); world.sendNear(e, { t: 'look', id: e.id, lk: e.look }); }
+  dressMate(world, p, id);
   recalc(p); world.sendStats(p);
   speak(world, e, 'up', true);
 }
+export const sendMates = send;
 export function setBond(world, p, id, xp) { const m = p.mates.own[id]; m.xp = 0; bond(world, p, id, clamp(xp, 0, BOND_AT[BOND_MAX - 1])); syncBand(world, p); for (const e of p.band) tune(world, e); send(world, p); }
 // 함께 겪은 만큼 정이 든다. 너무 약한 상대로는 거의 들지 않는다
 export function bondAll(world, p, kind, lv = p.lv) {
@@ -179,7 +194,7 @@ function dismiss(world, e) {
 function summon(world, p, id, i) {
   const d = MATES[id], rank = bondRank(p.mates.own[id].xp);
   const e = createPawn(world, {
-    kind: 'e', type: 'mate', mate: id, p, name: d.name, classId: d.cls, look: mateLook(id, rank), x: p.x, z: p.z, r: p.r, hp: 1, owner: p.id, grid: p.grid || null, run: p.run || null,
+    kind: 'e', type: 'mate', mate: id, p, name: d.name, classId: d.cls, look: wornLook(id, p.mates.own[id]), x: p.x, z: p.z, r: p.r, hp: 1, owner: p.id, grid: p.grid || null, run: p.run || null,
     slot: i, cds: {}, busyUntil: 0, nextBasic: 0, combo: 0, seq: 0, side: i ? 1 : -1, crumbs: [], lookAt: 0, clear: true, stuck: 0, iframeUntil: 0, dodgeAt: 0, tauntUntil: 0, ultUntil: 0, soft: 0.6,
     onHurt: () => { e.hurtAt = world.now; }, onDeath: () => fall(world, e),
   });

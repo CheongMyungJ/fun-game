@@ -487,6 +487,7 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
+    it ||= this.game.tale.interact();
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
@@ -496,6 +497,7 @@ export class PlayerController {
     const it = this.interactTarget, ent = this.ent;
     if (!it || state.me.dead) return;
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
+    if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
     if (it.type === 'reel') {
       net.send({ t: 'fishCancel' }); this.endFishing();

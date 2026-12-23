@@ -1,9 +1,9 @@
 // 우리 집에서 벌어지는 일: 들고 나기, 벽과 가구에 막히기, 가구·텃밭·동료·말과 어울리기, 앉기. 장면은 engine/home.js, 꾸미기는 ui/decor.js
-//   state.home 내 집(shared/home.js), state.room 지금 들어와 있는 집 { id, n 주인, lv, h 집, ms:[[동료, 정의 단계]], hs:[[말의 겉모습, 이름]], who:[안에 있는 사람] } | null
+//   state.home 내 집(shared/home.js), state.room 지금 들어와 있는 집 { id, n 주인, lv, h 집, ms:[[동료, 정의 단계, 겉모습]], hs:[[말의 겉모습, 이름]], who:[안에 있는 사람] } | null
 import * as THREE from 'three';
 import { FURN, CROPS, boxOf, grown, ripeAt, canWater, cozyOf } from '@shared/home.js';
 import { PLOT, HOUSE, GATE, KEEP, BEDS, WALLS, toLocal, toWorld, plotDist, inHouse, pushOut } from '@shared/plot.js';
-import { MATES, mateLook } from '@shared/mates.js';
+import { MATES } from '@shared/mates.js';
 import { angleDiff } from '@shared/noise.js';
 import { josa } from '@shared/josa.js';
 import { placeBubble } from './ui/bubble.js';
@@ -226,7 +226,7 @@ export class Home {
   // ---------------------------------------------------------- 집에 있는 동료와 말
   _people() {
     const R = state.room, want = new Map();
-    if (R) { for (const [id, rank] of R.ms) if (MATES[id]) want.set('m:' + id, [id, rank]); R.hs.slice(0, 4).forEach(([look, name], i) => want.set('h:' + i + look, [look, name, i])); }
+    if (R) { for (const [id, , lk] of R.ms) if (MATES[id]) want.set('m:' + id + lk, [id, lk]); R.hs.slice(0, 4).forEach(([look, name], i) => want.set('h:' + i + look, [look, name, i])); }
     this.actors = this.actors.filter((a) => want.has(a.key) || (this._drop(a), false));
     for (const [key, d] of want) if (!this.actors.some((a) => a.key === key) && !this.queue.some((q) => q[0] === key)) this.queue.push([key, d]);
     this.queue = this.queue.filter((q) => want.has(q[0]));
@@ -235,7 +235,7 @@ export class Home {
   _spawn([key, d]) {
     let a;
     if (key[0] === 'm') {
-      const [id, rank] = d, m = createCharacter({ classId: MATES[id].cls, look: mateLook(id, rank), seed: strHash(MATES[id].name) });
+      const [id, lk] = d, m = createCharacter({ classId: MATES[id].cls, look: lk, seed: strHash(MATES[id].name) });
       m._weaponHidden = true; for (const w of m.weaponMeshes) w.visible = false;
       const p = this._spot() || { x: rand(-5, 5), z: rand(2, 8) };
       a = { key, kind: 'mate', id, model: m, x: p.x, z: p.z, r: rand(-3, 3), v: 0, wait: rand(0.5, 3), to: null, path: [], sp: { sol: 1.7, bawu: 1.3, yeoul: 1.35, geumeum: 1.55 }[id] || 1.5, height: m.height || 1.8 };

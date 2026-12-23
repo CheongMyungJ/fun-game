@@ -5,6 +5,7 @@ import { state } from '../state.js';
 import { net } from '../net.js';
 import { NPC_BY_ID, npcPlace } from '@shared/world.js';
 import { h } from './dom.js';
+import { typing } from './typing.js';
 import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
 import { npcMenu, GREET, MAX_ACTIVE } from './p_npc.js';
@@ -35,7 +36,6 @@ const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.'];
 const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
-const SPEED = 34;       // 한 초에 나오는 글자 수
 
 export function talkPanel(ctx, npcId) {
   const npc = NPC_BY_ID[npcId];
@@ -46,20 +46,7 @@ export function talkPanel(ctx, npcId) {
   // 펼친 임무. 마칠 임무가 있으면 그 말부터 꺼낸다. 아직 아무 임무도 해 보지 않았으면 맡길 임무부터
   let view = M.rows().find((r) => r.kind === 'done' || (r.kind === 'new' && !(state.quests.done || []).length && !Object.keys(state.quests.active || {}).length))?.q.id || null;
 
-  // ---------------------------------------------------------- 한 글자씩 나오는 말
-  const said = h('span'), rest = h('span', { class: 'tk-rest' }), more = h('i', { class: 'tk-next' });
-  const textEl = h('p', { class: 'tk-text' }, said, rest);
-  let full = '', at = 0, raf = 0, last = 0;
-  const paint = () => { said.textContent = full.slice(0, at); rest.textContent = full.slice(at); more.classList.toggle('on', at >= full.length); };
-  const step = (t) => {
-    raf = 0;
-    if (at >= full.length) return;
-    at = Math.min(full.length, at + Math.max(0, Math.min(0.1, (t - last) / 1000)) * SPEED); last = t;
-    said.textContent = full.slice(0, at | 0); rest.textContent = full.slice(at | 0);
-    if (at >= full.length) { at = full.length; paint(); } else raf = requestAnimationFrame(step);
-  };
-  const say = (t) => { if (t === full) return; full = t; at = 0; last = performance.now(); paint(); if (!raf) raf = requestAnimationFrame(step); };
-  const finish = () => { if (at < full.length) { at = full.length; paint(); } };
+  const T = typing(), say = T.say, finish = T.finish;
 
   // ---------------------------------------------------------- 고를 말
   const SIGN = { done: '?', new: '!', prog: '…' };
@@ -110,8 +97,8 @@ export function talkPanel(ctx, npcId) {
         h('div', { class: 'tk-side' + (mirror ? ' wide' : '') }, cur ? quest(cur, picks) : menu()),
         h('div', { class: 'tk-box', onclick: finish },
           h('div', { class: 'tk-name' }, h('b', null, npc.name), h('small', null, `${npc.title} · ${npcPlace(npc)}`)),
-          textEl, more));
+          T.el, T.more));
     },
-    destroy() { mirror?.destroy(); mirror = null; cancelAnimationFrame(raf); raf = 0; at = full.length; },
+    destroy() { mirror?.destroy(); mirror = null; T.stop(); },
   };
 }

@@ -541,7 +541,7 @@ export class Hud {
         return `<div class="${cur >= o.n ? 'ok' : ''}">${objectiveLabel(o)} ${cur}/${o.n}</div>`;
       }).join('');
       const to = NPC_BY_ID[q.turnIn];
-      return `<div class="hq ${done ? 'done' : ''}" data-q="${id}"><b>${esc(q.name)}</b>${done ? `<div class="ok">완료! ${to ? esc(to.name) + '에게 ' : ''}보고하세요</div>` : lines}</div>`;
+      return `<div class="hq ${done ? 'done' : ''}" data-q="${id}"><b>${esc(q.name)}</b>${done ? `<div class="ok">${q.tale ? `완료! ${MATES[q.mate].name}에게 말을 거세요` : `완료! ${to ? esc(to.name) + '에게 ' : ''}보고하세요`}</div>` : lines}</div>`;
     }).join('');
     if (!ids.length) box.innerHTML = this._nextQuestHint();
   }
@@ -927,7 +927,7 @@ export class Hud {
   }
   onNav(n) {
     const el = this.q('.hud-nav');
-    el.classList.toggle('hidden', !n);
+    el.classList.toggle('hidden', !n); this.q('.emo-btn')?.classList.toggle('under', !!n);
     if (!n) return;
     el.querySelector('b').textContent = n.waiting ? `${n.label} 캐는 중` : `${josa(n.label, '으로')} 이동 중`;
     el.querySelector('em').textContent = n.waiting ? '' : n.dist >= 1 ? Math.round(n.dist) + 'm' : '';

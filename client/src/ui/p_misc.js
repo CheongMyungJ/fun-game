@@ -41,7 +41,7 @@ export function mapPanel(ctx) {
     place(arrow, p.x, p.z);
     arrow.style.display = landAt(p.z) === land ? '' : 'none';
     arrow.style.transform = `translate(-50%, -50%) rotate(${Math.PI - (p.r || 0)}rad)`;
-    if (hereEl) hereEl.textContent = areaAt(p.x, p.z, ctx.game?.spring).name;
+    if (hereEl) hereEl.textContent = areaAt(p.x, p.z, ctx.game?.app?.spring).name;
     // 가는 길, 파티원
     const nav = ctx.game?.nav;
     const pts = nav?.goal && nav.path && landAt(p.z) === land ? [[p.x, p.z], ...nav.path.slice(nav.i)] : [];

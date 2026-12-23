@@ -63,7 +63,7 @@ function drop(world, sc, e) { if (e) { sc.props.delete(e); removePawn(world, e);
 function friend(world, sc, who, x, z, o = {}) {
   const foe = scaleDef(MONSTERS[sc.o.foes?.[0]?.find?.((v) => typeof v === 'string') || 'imp'], sc.lv);
   const e = createPawn(world, {
-    kind: 'e', type: who.prop || 'mate', name: who.name, npcLook: who.look, ...(who.mate ? { classId: MATES[who.mate].cls, look: mateLook(who.mate, 1) } : null), x, z, lv: sc.lv, guard: 0, ghost: who.ghost ? 1 : 0,
+    kind: 'e', type: who.prop || (who.mon ? 'm:' + who.mon : 'mate'), name: who.name, npcLook: who.look, ...(who.mate ? { classId: MATES[who.mate].cls, look: mateLook(who.mate, 1) } : who.lk ? { classId: who.cls, look: who.lk } : null), x, z, lv: sc.lv, guard: 0, ghost: who.ghost ? 1 : 0,
     hp: Math.round(foe.atk * (who.hp || 13)), ...o,
   });
   sc.props.add(e);
@@ -236,14 +236,14 @@ const KIND = {
       sc.x = x; sc.z = z;
       sc.e = friend(world, sc, o.who, x, z, { r: r + Math.PI, onDeath: () => {
         sc.at = Math.max(0, (sc.wave > 0 ? o.foes[sc.wave - 1][0] * sc.len : 0) - 8);
-        fail(world, sc, `${o.who.name}: 으악! …조금만 쉬었다 가요.`);
+        fail(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 지쳐 주저앉았습니다. 잠시 뒤 다시 걷습니다.` : `${o.who.name}: 으악! …조금만 쉬었다 가요.`);
       } });
       sc.hud = { txt: `${o.who.name}에게 다가가세요`, v: Math.round((sc.d / sc.len) * 100) };
     },
     tick(world, sc, now, dt) {
       const e = sc.e, o = sc.o, [p, d] = closest(world, sc, e.x, e.z);
       if (!sc.go) {
-        if (d < 7.5) { sc.go = true; line(world, sc, `${o.who.name}: 이제 살았다! 같이 갑시다.`); }
+        if (d < 7.5) { sc.go = true; line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 꼬리를 흔들며 앞장섭니다.` : `${o.who.name}: 이제 살았다! 같이 갑시다.`); }
         else if (p && d < 20) halt(world, e, Math.atan2(p.x - e.x, p.z - e.z));
         return;
       }
@@ -263,9 +263,9 @@ const KIND = {
         sc.wave++;
         const [ax, az] = along(o.path, sc.seg, Math.min(sc.len, sc.d + 6));
         call(world, sc, w[1], w[2], ax, az, 11, e);
-        line(world, sc, `${o.who.name}: 저, 저기! ${MONSTERS[w[1]].name}!`);
+        line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 으르렁거립니다. ${MONSTERS[w[1]].name}!` : `${o.who.name}: 저, 저기! ${MONSTERS[w[1]].name}!`);
       }
-      if (sc.d >= sc.len) { halt(world, e); line(world, sc, `${o.who.name}: 여기까지면 됐소. 고맙소!`); credit(world, sc); }
+      if (sc.d >= sc.len) { halt(world, e); line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 새 굴에 닿았습니다.` : `${o.who.name}: 여기까지면 됐소. 고맙소!`); credit(world, sc); }
     },
   },
 
@@ -412,6 +412,11 @@ const KIND = {
   },
 };
 
+// 수수께끼의 답을 들었을 때 하는 말(장승 말고 다른 이)
+const WISE = {
+  '꺼벙이 도깨비': ['꺼벙이: 어라? 맞았네! 너 책 읽었지!', '꺼벙이: 땡! 얘들아, 틀렸다! 놀아 줘라!'],
+  누리: ['누리: 맞았다! 또 하자, 또!', '누리: 틀렸어… 물이 흔들려. 뭐가 와!'],
+};
 // 수수께끼의 답
 export function handleRiddle(world, p, msg) {
   const r = p.riddle;
@@ -421,12 +426,12 @@ export function handleRiddle(world, p, msg) {
   if (world.scenes.get(sc.key) !== sc || e.gone || sc.e !== e || e.usable === false || p.dead || dist(p, e.x, e.z) > 9) return;
   if (msg.i === r.ok) {
     setProp(world, e, 1, false);
-    line(world, sc, '장승: 옳거니! 이제야 정신이 드는구나.');
+    line(world, sc, WISE[sc.o.who]?.[0] || '장승: 옳거니! 이제야 정신이 드는구나.');
     if (!credit(world, sc)) sc.k.start(world, sc);
     return;
   }
   setProp(world, e, 2, false);
-  line(world, sc, '장승: 틀렸다! 고얀 놈!', 1);
+  line(world, sc, WISE[sc.o.who]?.[1] || '장승: 틀렸다! 고얀 놈!', 1);
   sc.calm = world.now + 6000;
   call(world, sc, sc.o.foe[0], sc.o.foe[1], e.x, e.z, 7);
 }

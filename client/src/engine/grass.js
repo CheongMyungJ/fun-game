@@ -151,6 +151,7 @@ function grassMaterial(shared) {
     sh.uniforms.uTime = wind.uTime;
     sh.uniforms.uFocus = shared.uFocus;
     sh.uniforms.uRange = shared.uRange;
+    sh.uniforms.uTrim = shared.uTrim;
     // 양면 재질은 뒷면 법선을 뒤집어 어둡게 만든다 → 앞뒤 모두 위쪽 법선 그대로 쓴다
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal );');
     sh.vertexShader = sh.vertexShader
@@ -160,7 +161,8 @@ attribute vec4 aTint;
 attribute float aMix;
 uniform float uTime;
 uniform vec3 uFocus;
-uniform vec2 uRange;`)
+uniform vec2 uRange;
+uniform float uTrim;`)
       .replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= mix( vec3( 1.0 ), aTint.rgb, aMix );')
       .replace('#include <begin_vertex>', `
 	float gA = aTint.a * 6.2831853;
@@ -172,6 +174,8 @@ uniform vec2 uRange;`)
 		// 멀수록 솎아낸다(포기마다 사라지는 거리가 다르다)
 		float gmax = mix( uRange.x, uRange.y, fract( aTint.a * 7.31 ) );
 		transformed *= 1.0 - smoothstep( gmax * 0.78, gmax, gl );
+		// 이야기 장면의 무대에서는 키를 낮춘다(배우를 가리지 않게)
+		transformed.y /= 1.0 + transformed.y * uTrim * 2.2 * ( 1.0 - smoothstep( 6.0, 10.0, gl ) );
 		float gh = transformed.y;
 		// 바람: 잔 떨림 + 들판을 훑고 가는 큰 물결
 		float gp = uTime * 1.7 + aTuft.x * 0.37 + aTuft.z * 0.29;
@@ -349,7 +353,7 @@ function fillReed(cx, cz, tuft, tint, start, K) {
 export class Grass {
   constructor(scene, quality = 'mid') {
     this.scene = scene;
-    this.shared = { uFocus: { value: new THREE.Vector3() }, uRange: { value: new THREE.Vector2(10, 30) } };
+    this.shared = { uFocus: { value: new THREE.Vector3() }, uRange: { value: new THREE.Vector2(10, 30) }, uTrim: { value: 0 } };
     this.mat = grassMaterial(this.shared);
     this.layers = [];
     this.cx = null; this.cz = null;
@@ -371,6 +375,7 @@ export class Grass {
     this.shared.uRange.value.set(Math.min(11, t.far * 0.4), t.far);
     this.cx = null;
   }
+  setTrim(on) { this.shared.uTrim.value = on ? 1 : 0; }
   // (x, y, z): 플레이어 발 위치
   update(x, y, z) {
     this.shared.uFocus.value.set(x, y, z);

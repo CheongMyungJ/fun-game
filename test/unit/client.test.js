@@ -1,6 +1,7 @@
 // 화면 쪽의 작은 규칙들: 기기에 적어 두는 자료
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
 
 const shared = new URL('../../shared/', import.meta.url).href;
@@ -39,4 +40,10 @@ test('성능 재기: 매끈한 것 가운데 가장 높은 품질을 고르고, 
   assert.match(blame(S([60, 58], [30, 20], [20, 12], [32, 21], [42, 30])), /그림자/);
   assert.match(blame(S([32, 20], [30, 20], [28, 12], [31, 21], [31, 20])), /계산/);
   assert.equal(blame(S([60, 58], [60, 55], [60, 50], [60, 58], [60, 58])), '');
+});
+
+test('창에서 부르는 게임 기능은 모두 게임이 창에 넘겨준 것이다', () => {
+  const dir = new URL('../../client/src/', import.meta.url), read = (f) => readFileSync(new URL(f, dir), 'utf8'), src = read('game.js');
+  const i = src.indexOf('initPanels({ game: {'), given = src.slice(i + 19, src.indexOf('\n', i)); assert.ok(i > 0);
+  for (const f of readdirSync(new URL('ui/', dir)).filter((f) => f.startsWith('p_'))) for (const [, k] of read('ui/' + f).matchAll(/ctx\.game\??\.(\w+)/g)) assert.match(given, new RegExp(`[{,] ${k}:`), `${f}: ctx.game.${k}`);
 });

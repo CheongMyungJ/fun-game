@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createCharacter, sameBody, bodyReady } from './models/character.js';
 import { strHash } from './models/util.js';
 import { createMonster } from './models/monster.js';
+import { tameBeast } from './models/friendbeast.js';
 import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
 import { createShade } from './models/shade.js';
 import { createNode } from './models/nature.js';
@@ -231,7 +232,10 @@ export class Entities {
         if (e.mt) { ent.look = ent.wantLook = e.lk || ''; this.crew.add(ent); }
         const prop = PROPS[e.m];
         if (prop) { ent.look = prop; this._attach(ent, createProp(e.m)); ent.radius = prop.rad || 0.8; ent.model.setState?.(0, true, this.game, ent); this.props.add(ent); }
-        else {
+        else if (e.m.startsWith('m:')) {                    // 몬스터의 모습을 한 길동무(붉은 끈)
+          ent.mid = e.m.slice(2); this._attach(ent, monsterReady(ent.mid) ? tameBeast(ent.mid) : new StandIn(MONSTERS[ent.mid]));
+          if (ent.model.standIn) whenMonster(ent.mid).then(() => this._arrive(ent));
+        } else {
           this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
@@ -287,12 +291,12 @@ export class Entities {
   // 뒤에서 빚던 모양이 다 되었다: 빈자리에 진짜 몸을 세운다
   _arrive(ent) {
     if (this.map.get(ent.id) !== ent || !ent.model.standIn) return;
-    const o = ent.group, m = createMonster(ent.mid), g = m.group, k = o.scale.x;
+    const o = ent.group, m = ent.ally ? tameBeast(ent.mid) : createMonster(ent.mid), g = m.group, k = o.scale.x;
     m.inWorld = true; g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.multiplyScalar(k); g.visible = o.visible;
     this.scene.remove(o); this.scene.add(g);
     ent.model = m; ent.group = g; ent.height = (m.height || ent.height) * k; ent.olOn = true;
     if (ent.form) m.setForm?.(ent.form, true);
-    this._bear(ent, true);
+    if (ent.def) this._bear(ent, true);
     if (ent.st & ST_STEALTH) m.setStealth(true);
     if (ent.dead) m.setDead(true, true);
     this.game.dun.titan?.bind(ent);

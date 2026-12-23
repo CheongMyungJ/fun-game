@@ -9,6 +9,7 @@ import { Home } from './home.js';
 import { Inn } from './inn.js';
 import { Emotes } from './emotes.js';
 import { Photo } from './photo.js';
+import { Tale } from './tale.js';
 import { Bench } from './bench.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
@@ -78,7 +79,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this);
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -203,7 +204,7 @@ export class Game {
   play() {
     return new Promise((resolve) => {
       if (!this.panelsReady) {
-        initPanels({ game: { app: this, nav: this.nav, logout: (why) => this.logout(why), setQuality: (q) => this.setQuality(q), measure: () => (this.bench ||= new Bench(this)).start(), getPlayerPos: () => ({ x: state.me.x, z: state.me.z, r: state.me.r }) } });
+        initPanels({ game: { app: this, nav: this.nav, riding: this.riding, tale: this.tale, logout: (why) => this.logout(why), setQuality: (q) => this.setQuality(q), measure: () => (this.bench ||= new Bench(this)).start(), getPlayerPos: () => ({ x: state.me.x, z: state.me.z, r: state.me.r }) } });
         this.panelsReady = true;
       }
       this._enter(false);
@@ -221,7 +222,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
+        this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -234,7 +235,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
+    this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -660,11 +661,12 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.pro.hold && !this.photo.on;
+    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.pro.hold && !this.photo.on && !this.tale.on;
     this.pro.update(dt);
 
     if (this.photo.on) this.photo.step(dt);
-    const pose = this.photo.on; if (!pose) { this.nav.update(dt); this.player.update(dt); }
+    if (this.tale.on) this.tale.step(dt); else this.tale.update(dt);
+    const pose = this.photo.on, tale = this.tale.on ? this.tale : null; if (!pose && !tale) { this.nav.update(dt); this.player.update(dt); }
     this._drawEvents(dt);
     const real = dt;
     dt = this._warp(dt);
@@ -673,9 +675,9 @@ export class Game {
     this.scatter.setFade(this.cam.curDist);
     this.world.camera.updateMatrixWorld();
     const L = this.cam.look;
-    if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
+    if (tale) { const f = tale.focus; this._setHole(f.x, f.y, f.z, f.r); } else if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     if (pose && this.photo.frozen) dt = 0; else this.ents.update(dt, this.world.camera);
-    if (pose) this.photo.after(dt);
+    if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt);
     this.riding.update(dt); this.angler.update(dt);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
     this.fx.update(dt);
@@ -688,7 +690,7 @@ export class Game {
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
     state.day = (state.day + dt / DAY_LENGTH) % 1;
     this.world.aurora += Math.sign((this.auroraTo || 0) - this.world.aurora) * Math.min(Math.abs((this.auroraTo || 0) - this.world.aurora), dt * 0.3);
-    this.world.setDay(this.photo.day ?? this.pro.day(state.day, dt));
+    this.world.setDay(this.photo.day ?? this.tale.day ?? this.pro.day(state.day, dt));
     this.world.update(dt, { x: me.x, y, z: me.z });
     if (pose) this.photo.grade();
     this.grass.update(me.x, y, me.z);
@@ -713,7 +715,7 @@ export class Game {
       this._sky(a, me);
       const h = this._heat(a, me);
       this.music.setHeat(h.k); this.bossNear = !!h.boss;
-      this.music.setMood(h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this.music.setMood(this.tale.mood ? this.tale.mood : h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);
@@ -729,7 +731,7 @@ export class Game {
   get spring() { return (state.quests.done || []).includes('m29'); }
   // 내가 선 곳의 날씨
   _sky(a, me) {
-    const w = this.pro.on ? { k: 'clear', v: 0 } : this.photo.sky || weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
+    const w = this.pro.on ? { k: 'clear', v: 0 } : this.photo.sky || this.tale.sky || weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
     const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
     this._wxAt = { x: me.x, z: me.z };
     // 흰뫼에는 늘 눈이 쌓여 있다. 더운샘 골은 덜하고, 봄을 되찾은 이에게는 들판의 눈이 녹아 꽃이 핀다
@@ -748,7 +750,7 @@ export class Game {
     if (state.weather.k !== w.k) {
       // 바뀐 날씨와 하는 일을 한 줄로 알린다(경계를 오갈 때 되풀이하지 않게)
       const said = this._said ||= {};
-      if (here && !this.photo.on && at - (said[w.k] || 0) > 90000 && (w.k !== 'clear' || at - (said.any || 0) < 1200000)) { said[w.k] = at; if (w.k !== 'clear') said.any = at; events.emit('sys', { text: WEATHER[w.k].text, kind: 'info' }); }
+      if (here && !this.photo.on && !this.tale.on && at - (said[w.k] || 0) > 90000 && (w.k !== 'clear' || at - (said.any || 0) < 1200000)) { said[w.k] = at; if (w.k !== 'clear') said.any = at; events.emit('sys', { text: WEATHER[w.k].text, kind: 'info' }); }
     }
     state.weather = w;
   }

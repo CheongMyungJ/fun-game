@@ -11,6 +11,7 @@ import { insideSolid } from '../../shared/collision.js';
 import { HERDS } from '../../shared/horses.js';
 import { ITEMS } from '../../shared/items.js';
 import { MATE_IDS } from '../../shared/mates.js';
+import { wornLook } from '../../shared/matestory.js';
 import { QUESTS, QUEST_BY_ID } from '../../shared/quests.js';
 import { sanitizeHome, homeChanged } from '../../server/game/home.js';
 import { joinMate } from '../../server/game/mates.js';
@@ -113,7 +114,7 @@ test('드나들기: 따로 떨어진 공간으로 갔다가 있던 곳으로 돌
   joinMate(s.w, p, 'sol'); s.run(0.2); assert.equal(p.band.length, 1);
   p.lastCombatAt = s.t; act(s, p, 'go'); assert.equal(p.room, null, '싸우는 중에는 갈 수 없다');
   go(s, p); assert.ok(p.room); assert.ok(inPlot(p.x, p.z)); assert.equal(p.band.length, 0); s.run(0.3);
-  const m = s.got(p, 'home', (x) => x.s === 'in')[0]; assert.equal(m.id, p.charId); assert.deepEqual(m.ms, [['sol', 1]]); assert.ok(p.buffs.some((b) => b.id === 'rest' && b.xp > 0));
+  const m = s.got(p, 'home', (x) => x.s === 'in')[0]; assert.equal(m.id, p.charId); assert.deepEqual(m.ms, [['sol', 1, wornLook('sol', p.mates.own.sol)]]); assert.ok(p.buffs.some((b) => b.id === 'rest' && b.xp > 0));
   assert.ok(!s.got(q, 'enter').some((x) => x.e.some((e) => e.id === p.id && inPlot(e.x, e.z))), '밖에서는 보이지 않는다');
   const at = [p.x, p.z], step = (lx, lz) => { p.budget = 8; const [x, z] = toWorld(lx, lz); s.send(p, { t: 'mv', x, z, r: 0, m: 1 }); };
   step(0, 10); assert.notDeepEqual([p.x, p.z], at); const now = [p.x, p.z]; step(0, 17.4); assert.deepEqual([p.x, p.z], now, '담을 넘지 못한다');
@@ -208,7 +209,7 @@ test('놀러 가기: 주인이 없어도 저장된 집을 볼 수 있고, 주인
   const data = home({ items: [['soban', 0, -12, 0]], beds: [{ k: 'insam', at: 1.8e12, cut: 0, w: 0 }, null, null, null] });
   const db = fakeDb({ 77: { name: '먼친구', level: 15, data: JSON.stringify({ ...data, mates: { own: { sol: { xp: 100 } }, on: ['sol'] } }) } }), s = new Sim({ db }), b = s.join('mage', 12, [-170, 240]);
   await wait(); b.fr = { list: [{ id: 77, name: '먼친구' }], reqs: [], sent: [] };
-  go(s, b, { id: 77 }); await wait(); assert.ok(b.room && !b.room.own); const m = s.got(b, 'home', (x) => x.s === 'in')[0]; assert.equal(m.h.items.length, 1); assert.deepEqual(m.ms, [['sol', 2]]); assert.equal(m.n, '먼친구');
+  go(s, b, { id: 77 }); await wait(); assert.ok(b.room && !b.room.own); const m = s.got(b, 'home', (x) => x.s === 'in')[0]; assert.equal(m.h.items.length, 1); assert.deepEqual(m.ms, [['sol', 2, wornLook('sol', { xp: 100 })]]); assert.equal(m.n, '먼친구');
   act(s, b, 'help'); await wait(); assert.equal([...db.seen.values()][0].help, 1, '주인이 없으면 적어 둔다');
   s.n = 76; const a = s.join('swordsman', 15, [-170, 245], data); assert.equal(a.charId, 77); assert.equal(b.room.own, a); go(s, a); assert.equal(a.room, b.room);
   s.w.removePlayer(a); assert.ok(b.room && !b.room.own && b.room.snap.home.items.length === 1); act(s, b, 'out'); assert.equal(s.w.homes.size, 0);

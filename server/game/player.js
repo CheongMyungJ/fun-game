@@ -24,6 +24,7 @@ import { sanitizeTrial, rollTrialWeek } from './trial.js';
 import { sanitizeDungeon } from '../../shared/dungeons.js';
 import { sanitizeHorses, horsesOut, saveHorses, rideSpeed } from './horse.js';
 import { sanitizeMates, matesOut, mateMods } from './mates.js';
+import { pruneTales } from './tale.js';
 import { sanitizeHome } from './home.js';
 import { GATE, PLOT, inPlot, toWorld } from '../../shared/plot.js';
 import { isNum, clamp } from './util.js';
@@ -110,6 +111,7 @@ function sanitizeData(d, classId, lv) {
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
     sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro),
   };
+  pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
   out.face = cleanFace(d.face);
   if (inPlot(out.x, out.z, 0.5)) { [out.x, out.z] = toWorld(0, GATE.out); out.r = PLOT.rot; }      // 집터가 생기기 전에 그 자리에서 나간 사람

@@ -1,20 +1,24 @@
 // 동료 창: 함께 다닐 사람 고르기, 정과 그에 따라 열리는 것, 음식 나누기, 이야기. 새 동료를 맞는 창
 import { MATES, MATE_IDS, BOND_NAMES, BOND_GIVES, GIFT, GIFT_ITEMS, bondRank, bondNext, giftValue, mateLook } from '@shared/mates.js';
+import { TALES, taleAt, taleDone, wornLook, lookHas, looksOf } from '@shared/matestory.js';
 import { SKILLS, CLASSES } from '@shared/classes.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
 import { NPC_BY_ID } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { dayKey } from '@shared/daily.js';
 import { state, serverNow, countItem } from '../state.js';
+import { josa } from '@shared/josa.js';
 import { net } from '../net.js';
 import { strHash } from '../models/util.js';
 import { h, bar, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { DressView } from './dressview.js';
 import { playerPic } from './portrait.js';
+import { objectiveRows } from './p_info.js';
 
 export const mateRank = (id) => bondRank(state.mates.own[id]?.xp || 0);
-export const matePic = (id) => playerPic(MATES[id].cls, mateLook(id, mateRank(id)), MATES[id].name);
+export const matePic = (id) => playerPic(MATES[id].cls, state.mates.own[id] ? wornLook(id, state.mates.own[id]) : mateLook(id, 1), MATES[id].name);
+const LOOKS = ['첫 옷', '정든 옷', '이야기 옷'];
 const giftsLeft = (id) => { const m = state.mates.own[id]; return GIFT.perDay - (m?.day === dayKey(serverNow()) ? m.n : 0); };
 const skillName = (k) => (k === 'heal' ? '약손' : SKILLS[k].name);
 const DOES = { ar_rapid: '화살 다섯 대를 잇달아 쏩니다', ar_rain: '몰려 있는 적에게 화살비를 내립니다', sw_roar: '둘레의 적이 잠시 바우만 보게 합니다', sw_spin: '빙글 돌며 둘레를 벱니다', sw_tiger: '뛰어들어 크게 내리칩니다',
@@ -26,7 +30,7 @@ export function matesPanel(ctx, arg) {
   const bubble = h('div', { class: 'mt-say hidden' });
   const hear = (m) => { if (m.m !== sel || !m.txt) return; bubble.textContent = m.txt; bubble.classList.remove('hidden'); clearTimeout(saidT); saidT = setTimeout(() => bubble.classList.add('hidden'), 3600); };
 
-  function pic(id, met) { const el = h('i', { class: 'mt-pic' + (met ? '' : ' dim') }, playerPic(MATES[id].cls, mateLook(id, met ? mateRank(id) : 1), MATES[id].name)); return el; }
+  function pic(id, met) { const el = h('i', { class: 'mt-pic' + (met ? '' : ' dim') }, matePic(id)); return el; }
   function list() {
     const { own, on } = state.mates;
     return h('div', { class: 'hz-list scroll', 'data-scroll': 'mt' }, MATE_IDS.map((id) => {
@@ -36,11 +40,14 @@ export function matesPanel(ctx, arg) {
           h('small', null, !met ? '아직 만나지 못함' : i === 0 ? h('em', { class: 'good' }, '함께 다님') : i === 1 ? h('em', { class: 'mt-dun' }, '던전에서 함께') : BOND_NAMES[mateRank(id) - 1])));
     }));
   }
-  function stage(id, rank) {
-    const key = id + mateLook(id, rank);
+  function stage(id) {
+    const m = state.mates.own[id], lk = m ? wornLook(id, m) : mateLook(id, 1), key = id + lk;
     if (!view || view.id !== id) { view?.destroy(); view = new DressView(MATES[id].cls, strHash(MATES[id].name)); view.id = id; shown = ''; }
-    if (shown !== key) { shown = key; view.show(mateLook(id, rank), 'all'); }
-    return h('div', { class: 'hz-view' }, view.el, bubble, h('p', { class: 'dv-hint' }, '옆으로 밀면 돌려 볼 수 있습니다'));
+    if (shown !== key) { shown = key; view.show(lk, 'all'); }
+    const now = m && ([3, 2, 1].find((w) => lookHas(id, m, w) && wornLook(id, { ...m, w }) === lk) || 1);
+    return h('div', { class: 'hz-view' }, view.el, bubble, m && looksOf(id, m) > 1
+      ? h('div', { class: 'mt-looks', role: 'group', 'aria-label': '입힐 옷' }, [1, 2, 3].filter((w) => lookHas(id, m, w)).map((w) => h('button', { class: w === now ? 'on' : '', 'aria-pressed': String(w === now), onclick: () => net.send({ t: 'mateWear', id, w }) }, LOOKS[w - 1])))
+      : h('p', { class: 'dv-hint' }, '옆으로 밀면 돌려 볼 수 있습니다'));
   }
 
   // 아직 만나지 못한 사람: 어디로 가면 만나는지
@@ -53,6 +60,20 @@ export function matesPanel(ctx, arg) {
     h('div', { class: 'hz-acts' }, h('button', { class: 'btn primary', onclick: () => { ctx.close(); if (active) ctx.game?.nav?.toQuest(q.id); else ctx.game?.nav?.toNpc(q.giver); } }, active ? '임무 하러 가기' : `${n.name}에게 가기`)));
   }
 
+  // 이야기 세 마당: 들은 것은 다시 볼 수 있고, 다음 마당은 지금 할 일이나 아직 들을 수 없는 까닭을 알려 준다
+  function chapters(id) {
+    const m = state.mates.own[id], T = ctx.game?.tale, s = T?.status(id) || {}, at = taleAt(m);
+    const go = (fn) => () => { ctx.close(); fn(); };
+    return h('ol', { class: 'mt-tale' }, TALES[id].ch.map((c, i) => {
+      if (i < at) return h('li', { class: 'done' }, h('b', null, c.name), h('p', null, c.sum[m.tale[i * 2 + (c.end ? 1 : 0)]]), h('button', { class: 'btn small', onclick: go(() => T.replay(id, i)) }, '다시 보기'));
+      if (i > at) return h('li', { class: 'lock' }, h('b', null, c.name), h('p', null, '앞 마당을 마치면 이어집니다.'));
+      const q = s.q && QUEST_BY_ID[s.q];
+      return h('li', { class: s.mode === 'lock' ? 'lock' : 'now' }, h('b', null, c.name),
+        h('p', null, s.mode === 'lock' ? (s.why === 'rank' ? `정이 ‘${BOND_NAMES[c.rank - 1]}’만큼 깊어지면 들려줍니다.` : `Lv.${c.lv}이 되면 들려줍니다.`) : s.mode === 'go' ? q.progress : s.mode === 'end' ? '할 일을 마쳤습니다. 이야기를 마무리하세요.' : `${josa(MATES[id].name, '이')} 할 이야기가 있습니다.`),
+        s.mode === 'go' ? objectiveRows(q) : null,
+        s.mode === 'lock' ? null : h('button', { class: 'btn small primary', onclick: go(() => (s.mode === 'go' ? ctx.game.nav.toQuest(s.q) : T.talk(id))) }, { start: '이야기 듣기', go: '길 안내', end: '마무리하기' }[s.mode]));
+    }));
+  }
   function detail(id) {
     const d = MATES[id], m = state.mates.own[id], rank = bondRank(m.xp), next = bondNext(m.xp), i = state.mates.on.indexOf(id), left = giftsLeft(id);
     const go = (slot) => net.send({ t: 'mateGo', id, slot });
@@ -60,9 +81,9 @@ export function matesPanel(ctx, arg) {
     return h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'mtd' },
       h('h3', { class: 'mt-name' }, d.name, h('small', null, d.role)),
       h('div', { class: 'mt-bond' }, h('b', null, h('i', { html: uiIcon('heart') }), BOND_NAMES[rank - 1]), bar(next ? next[0] / next[1] : 1, 'bond', next ? `${fmt(Math.floor(next[0]))} / ${fmt(next[1])}` : '더 깊을 수 없습니다')),
-      tabs([['mate', '정'], ['story', '이야기', null]], tab, (k) => { tab = k; ctx.refresh(); }),
+      tabs([['mate', '정'], ['story', '이야기', ctx.game?.tale?.ready(id) ? '!' : null]], tab, (k) => { tab = k; ctx.refresh(); }),
       tab === 'story'
-        ? h('div', { class: 'mt-story' }, d.story.map((t, k) => (k < rank ? h('p', null, h('b', null, BOND_NAMES[k]), t) : h('p', { class: 'lock' }, h('b', null, BOND_NAMES[k]), '정이 더 들면 들려줍니다.'))))
+        ? h('div', { class: 'mt-story' }, h('h4', null, `「${TALES[id].name}」`, h('small', null, taleDone(m) ? '모두 들었습니다' : `${taleAt(m)} / 3`)), chapters(id), h('h4', null, '정이 들며 들은 말'), d.story.map((t, k) => (k < rank ? h('p', null, h('b', null, BOND_NAMES[k]), t) : h('p', { class: 'lock' }, h('b', null, BOND_NAMES[k]), '정이 더 들면 들려줍니다.'))))
         : [h('ul', { class: 'mt-steps' }, BOND_GIVES.map((t, k) => h('li', { class: k < rank ? 'on' : '' }, h('i', null, k + 1), h('span', null, t, k === 1 ? h('small', null, d.auraText) : k === 2 ? h('small', null, skillName(d.kit.at(-1).k)) : k === 4 ? h('small', null, SKILLS[CLASSES[d.cls].ult].name) : null)))),
           h('dl', { class: 'mt-kit' }, d.kit.map((s) => [h('dt', { class: rank >= s.need ? '' : 'lock' }, skillName(s.k)), h('dd', { class: rank >= s.need ? '' : 'lock' }, DOES[s.k])])),
           h('p', { class: 'muted small' }, `좋아하는 음식은 ${ITEMS[d.like].name}. 함께 싸우고, 하루 ${GIFT.perDay}번까지 음식을 나누면 정이 듭니다. 산군의 시련은 순위를 겨루는 곳이라 함께 들어가지 못합니다.`)]),
@@ -78,7 +99,7 @@ export function matesPanel(ctx, arg) {
     title: '동료',
     render() {
       const met = !!state.mates.own[sel];
-      return h('div', { class: 'hz mt' }, list(), stage(sel, met ? mateRank(sel) : 1), met ? detail(sel) : stranger(sel));
+      return h('div', { class: 'hz mt' }, list(), stage(sel), met ? detail(sel) : stranger(sel));
     },
     onEvent(ev, m) { if (ev === 'mateGift') { hear(m); view?.model?.gesture?.(1.6); } },
     destroy() { view?.destroy(); clearTimeout(saidT); },

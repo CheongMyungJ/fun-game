@@ -14,7 +14,7 @@ import { awaken } from './awaken.js';
 import { dailyCredit } from './daily.js';
 import { countDeed } from './deeds.js';
 
-const MAX_ACTIVE = 8;
+export const MAX_ACTIVE = 8;
 const questOf = (id) => (typeof id === 'string' && Object.hasOwn(QUEST_BY_ID, id) ? QUEST_BY_ID[id] : null);
 
 export function nearNpc(world, p, npcId) {

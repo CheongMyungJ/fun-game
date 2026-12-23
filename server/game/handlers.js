@@ -16,7 +16,8 @@ import { handleRiddle } from './errand.js';
 import { handleAnswer } from './invite.js';
 import { handleDunGo } from './dungeon.js';
 import { TOGETHER } from './together.js';
-import { handleMateGo, handleMateGift } from './mates.js';
+import { handleMateGo, handleMateGift, handleMateWear } from './mates.js';
+import { handleTale } from './tale.js';
 import { handleAwkGo } from './awaken.js';
 import { handleProGo, handleProSkip } from './prologue.js';
 import { handleHome } from './home.js';
@@ -42,7 +43,7 @@ const H = new Map(Object.entries({
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,
   partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
   ride: handleRide, dash: handleDash, horseFeed: handleHorseFeed, horsePick: handleHorsePick, horseName: handleHorseName, horseFree: handleHorseFree,
-  mateGo: handleMateGo, mateGift: handleMateGift,
+  mateGo: handleMateGo, mateGift: handleMateGift, mateWear: handleMateWear, tale: handleTale,
   home: handleHome, inn: handleInn, emo: handleEmo, ferry: handleFerry,
   tame: handleTame, tamePull: handleTamePull, tameQuit: handleTameQuit,
   dailyClaim: handleDailyClaim, attClaim: handleAttClaim,

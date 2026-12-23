@@ -27,6 +27,7 @@ test('가락의 길이가 마디와 맞고, 버티는 음이 화음과 반음으
 test('모든 편곡이 제대로 펼쳐진다', () => {
   const mix = fs.readFileSync(new URL('../../client/src/music.js', import.meta.url), 'utf8');
   for (const [k, P] of Object.entries(PIECES)) {
+    assert.ok(new RegExp(`TRIM = .*\\b${k}: [\\d.]+`).test(mix), `${k} 의 크기가 정해지지 않았다`);
     for (const i of needs(k)) { assert.ok(BANK[i], `${k}: 악기 ${i} 가 없다`); assert.ok(i === 'breath' || new RegExp(`\\b${i}: \\[`).test(mix), `${i} 의 크기가 정해지지 않았다`); }
     for (const f of P.forms) for (const [s, parts] of f) {
       const { evs, beats } = play(k, s, parts), len = P.secs[s].ch.split(' ').length * P.beats;

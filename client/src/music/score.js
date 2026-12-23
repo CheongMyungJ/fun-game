@@ -214,6 +214,25 @@ export const PIECES = {
       [['I', 'warm bell'], ['A', 'thin pad gaya'], ['I', 'thin warm bell'], ['B', 'thin warm low flute'], ['A2', 'thin warm piano bell'], ['I', 'warm bell']],
     ],
   },
+  // 동료의 이야기: 말소리 뒤에 깔리는 잔잔한 피아노. 주제의 라-도-레가 밝은 화음 위에서 한 번 스쳐 간다
+  tale: {
+    bpm: 66, beats: 4, rub: 0.08,
+    secs: {
+      I: { ch: 'Fmaj9 Cadd9/E Dm9 Bbmaj9' },
+      A: { ch: 'Fmaj9 Cadd9/E Dm9 Am7 Bbmaj9 F/A Gm9 Csus4,C', mel: line('A4 1.5 C5 .5 F5 2 | E5 1 D5 .5 C5 .5 G4 2 | A4 1.5 C5 .5 D5 2 | C5 3 r 1 | D5 1.5 C5 .5 A4 1 F4 1 | A4 1 C5 3 | D5 1.5 C5 .5 Bb4 1 A4 1 | G4 4') },
+      A2: { ch: 'Fmaj9 Cadd9/E Dm9 Am7 Bbmaj9 F/A Gm9,C Fadd9', mel: line('A4 1.5 C5 .5 F5 2 | E5 1 D5 .5 C5 .5 G4 2 | A4 1.5 C5 .5 D5 2 | C5 3 r 1 | D5 1.5 C5 .5 A4 1 F4 1 | A4 1 C5 3 | Bb4 1 A4 1 G4 1 E4 1 | F4 4') },
+      B: { ch: 'Dm9 Bbmaj9 Fmaj9 Cadd9 Gm9 Dm9/F Bbmaj9 Csus4,C', mel: line('F5 1.5 E5 .5 D5 1 A4 1 | D5 3 C5 1 | A4 1.5 C5 .5 F5 1 G5 1 | E5 3 r 1 | D5 1.5 F5 .5 A5 2 | G5 1 F5 1 D5 2 | D5 1.5 C5 .5 A4 1 C5 1 | G4 2 C5 2') },
+    },
+    parts: {
+      arp: arp('piano', [0, 1, 3, 4, 3, 1, 2, 3], 0.5, 0.26, { hold: 4 }), thin: arp('piano', [0, null, 1, null, 3, null, 4, null], 0.5, 0.3, { hold: 5 }),
+      pad: pad('str', 0.22, { a: 1.8, r: 2.4 }), warm: pad('choir', 0.24, { a: 1.8, r: 2.4 }), low: root('str', 0.28, { a: 0.9 }),
+      piano: lead('piano', 0.54), flute: lead('flute', 0.44), gaya: lead('gaya', 0.46), bell: bells([[1, 2, 'G6', 0.4], [3, 1.5, 'C7', 0.35], [6, 2, 'D6', 0.4]], 0.34),
+    },
+    forms: [
+      [['I', 'thin warm'], ['A', 'thin warm piano'], ['A2', 'arp pad piano'], ['B', 'arp pad low flute'], ['A2', 'thin warm gaya bell'], ['I', 'thin warm bell']],
+      [['I', 'thin pad bell'], ['A', 'arp warm flute'], ['B', 'thin pad low piano'], ['A2', 'thin warm piano bell'], ['I', 'warm bell']],
+    ],
+  },
   // 험한 곳: 낮게 떨리는 현과 북, 어두운 호른
   wild: {
     bpm: 92, beats: 4,

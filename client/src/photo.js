@@ -2,7 +2,8 @@
 // 배경을 바꾸면 화면에서만 그곳으로 옮겨 간다(서버에는 알리지 않으며, 끝나면 서 있던 자리로 돌아온다).
 import * as THREE from 'three';
 import { EMOTES, EMOTE } from '@shared/emotes.js';
-import { MATES, MATE_IDS, mateLook } from '@shared/mates.js';
+import { MATES, MATE_IDS } from '@shared/mates.js';
+import { wornLook } from '@shared/matestory.js';
 import { kitOf, getAction } from '@shared/classes.js';
 import { lookString } from '@shared/looks.js';
 import { areaAt } from '@shared/world.js';
@@ -16,7 +17,7 @@ import { h } from './ui/dom.js';
 import { uiIcon } from './ui/icons.js';
 import { emotePic, playerPic } from './ui/portrait.js';
 import { skillArt } from './ui/skillart.js';
-import { mateRank } from './ui/p_mates.js';
+import { matePic } from './ui/p_mates.js';
 import { drawFrame, FRAMES } from './photoframe.js';
 import { PHOTO_SPOTS } from './photospots.js';
 
@@ -114,7 +115,7 @@ export class Photo {
     const want = this.o.mates.slice(0, SEAT.length);
     for (const [id, a] of this.guests) if (!want.includes(id)) { this._drop(a); this.guests.delete(id); }
     for (const id of want) if (!this.guests.has(id)) {
-      const d = MATES[id], m = createCharacter({ classId: d.cls, look: mateLook(id, mateRank(id)), seed: strHash(d.name) });
+      const d = MATES[id], m = createCharacter({ classId: d.cls, look: wornLook(id, state.mates.own[id]), seed: strHash(d.name) });
       m.inWorld = true; m.group.rotation.order = 'YXZ'; m.setOutline?.(true);
       this.game.world.scene.add(m.group); this.guests.set(id, { id, model: m, group: m.group });
     }
@@ -302,7 +303,7 @@ export class Photo {
     const box = {
       pose: () => { const kit = kitOf(me.classId, me.two); return [flip('arm', '무기 보이기'), pose('', '그냥 서기'), ...POSES.map(([k, n]) => pose(k, n)), ...EMOTES.map((e) => pose(e.id, e.name)), lab('싸움 자세'), ...[...kit.skills, kit.ult].map((s, i) => { const a = getAction(me.classId, s); return pick('pose', 'a:' + (i < kit.skills.length ? i : -1), a.name, art(s)); })]; },
       face: () => [flip('eye', '눈 맞추기'), ...FACES.map(([k, n]) => (k ? pick('face', k, n, emotePic(':' + k, me.classId, look, me.name)) : pick('face', k, n)))],
-      mate: () => { const met = MATE_IDS.filter((id) => state.mates.own[id]); return met.length ? met.map((id) => pick('mates', id, MATES[id].name, playerPic(MATES[id].cls, mateLook(id, mateRank(id)), MATES[id].name))) : [h('p', {}, '아직 함께 찍을 동료가 없습니다. 동료를 만나면 여기에서 옆에 세울 수 있습니다.')]; },
+      mate: () => { const met = MATE_IDS.filter((id) => state.mates.own[id]); return met.length ? met.map((id) => pick('mates', id, MATES[id].name, matePic(id))) : [h('p', {}, '아직 함께 찍을 동료가 없습니다. 동료를 만나면 여기에서 옆에 세울 수 있습니다.')]; },
       spot: () => [flip('folk', '다른 사람 보이기'), pick('spot', '', '지금 이 자리'), ...(this.canGo ? PHOTO_SPOTS.map((s) => pick('spot', s.id, s.name, null, me.lv < s.lv ? `${s.name} (${s.lv}레벨)` : '')) : [h('p', {}, '이곳에서는 다른 배경을 고를 수 없습니다.')])],
       light: () => [...TIMES.map(([v, n]) => pick('time', v, n)), lab('날씨'), ...SKIES.map(([v, n]) => pick('sky', v, n)), lab('밤 조명'), flip('lamp', '등불 비추기')],
       tone: () => [...TONES.map(([v, n]) => pick('tone', v, n)), lab('배경 흐림'), ...BLURS.map(([v, n]) => pick('blur', v, n))],

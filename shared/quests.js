@@ -23,6 +23,7 @@
 //   { type:'riddle', pts, n:pts 수, foe:[몬스터, 수], who?, prop? } 말하는 장승(who)의 수수께끼. 틀리면 요괴가 나온다
 //   { type:'steal', prop, pts, n:pts 수, foe, label }  놈들 틈에서 물건을 되찾는다. 집어 들면 둘레의 놈들이 알아챈다
 //   { type:'courier', to: NPC id, at:[x,z], sec, frail, foe:[몬스터, 수], n:1, label }  시간 안에 짐을 나른다. 맞으면 금이 가고 무기를 쓰면 떨어뜨린다
+//      who.mon 이면 몬스터의 모습을 한 길동무, who.lk·cls 면 겉모습 글로 지은 사람
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
 // giver 에게서 받고 turnIn(없으면 giver)에게 완료한다. reward.items 의 장비는 '고급' 등급으로 지급.
@@ -35,6 +36,7 @@ import { xpToNext } from './formulas.js';
 import { MAX_LEVEL } from './constants.js';
 import { DUNGEONS } from './dungeons.js';
 import { HOMES } from './home.js';
+import { TALE_QUESTS } from './matestory.js';
 
 const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
   ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
@@ -389,7 +391,8 @@ export const QUESTS = [
     { items: [['stone_w', 2], ['stone_a', 2]] },
     { offer: '깃발 든 놈하고 북 치는 놈이 있어. 그 둘이 살아 있으면 겨울 군사들이 아침마다 다시 줄을 서. 둘 다 눕혀 버려.', progress: '깃발은 산 서쪽 비탈, 북은 동쪽 비탈이야. 창병은 등을 노리고.', done: '오늘은 북소리가 안 들리네. 고마워!' }, null, 0.2),
 ];
-export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+// 동료의 이야기(matestory.js)에서 맡는 들판의 일도 같은 자리에서 찾는다
+export const QUEST_BY_ID = Object.fromEntries([...QUESTS, ...TALE_QUESTS].map((q) => [q.id, q]));
 
 // 되풀이 부탁의 보상은 레벨에 따라 자란다. 더 오를 레벨이 없으면 엽전으로 갈음한다
 export function questReward(q, lv) {

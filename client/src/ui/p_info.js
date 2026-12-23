@@ -49,7 +49,7 @@ export function rewardRow(q) {
     (r.items || []).map(([id, n]) => h('span', { class: 'q-ritem' },
       itemTile(ITEMS[id].type === 'equip' ? { id, r: 1 } : { id, n }, { cls: 'mini' }), `${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`)));
 }
-export const questKind = (q) => (q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련', f: '동료', k: '각성' }[q.id[0]] || '이야기');
+export const questKind = (q) => (q.tale ? `${MATES[q.mate].name}의 이야기` : q.rep ? '날마다 부탁' : { l: '생활', d: '던전', t: '시련', f: '동료', k: '각성' }[q.id[0]] || '이야기');
 export function objectiveRows(q) {
   if (!q.obj.length) return h('div', { class: 'q-objs' }, h('div', { class: 'q-obj' }, h('span', null, `${NPC_BY_ID[q.turnIn].name}에게 찾아가기`)));
   const prog = questProgress(q);
@@ -91,7 +91,7 @@ export function questsPanel(ctx) {
       if (tab === 'daily') return renderDaily(ctx);
       const me = state.me;
       const list = tab === 'active'
-        ? QUESTS.filter((q) => q.id in (state.quests.active || {}))
+        ? Object.keys(state.quests.active || {}).map((id) => QUEST_BY_ID[id]).filter(Boolean)
         : QUESTS.filter((q) => questAvailable(q, true)).sort((a, b) => a.lv - b.lv);
       if (!list.length) {
         return h('p', { class: 'pn-empty' }, tab === 'active'
@@ -114,17 +114,17 @@ export function questsPanel(ctx) {
         const complete = questComplete(q);
         detail = h('div', { class: 'q-detail scroll', 'data-scroll': 'qd' },
           h('h3', null, q.name),
-          h('p', { class: 'q-text' }, complete ? `목표를 모두 이뤘습니다. ${NPC_BY_ID[q.turnIn].name}에게 돌아가 완료하세요.` : q.progress),
+          h('p', { class: 'q-text' }, complete ? (q.tale ? `할 일을 모두 마쳤습니다. ${josa(MATES[q.mate].name, '과')} 이야기를 마무리하세요.` : `목표를 모두 이뤘습니다. ${NPC_BY_ID[q.turnIn].name}에게 돌아가 완료하세요.`) : q.progress),
           objectiveRows(q),
           rewardRow(q),
-          h('div', { class: 'q-where' }, h('span', null, '완료할 곳'), h('b', null, npcWhere(q.turnIn))),
+          h('div', { class: 'q-where' }, h('span', null, '완료할 곳'), h('b', null, q.tale ? `곁의 동료 ${MATES[q.mate].name}` : npcWhere(q.turnIn))),
           h('div', { class: 'q-acts' }, h('button', {
             class: 'btn small', onclick: async () => {
               if (await confirmDialog({ title: '임무 포기', text: `「${josa(q.name + '」', '을')} 포기합니다. 진행한 내용은 사라집니다.`, ok: '포기', danger: true })) {
                 net.send({ t: 'qAbandon', id: q.id });
               }
             },
-          }, '임무 포기'), h('button', { class: 'btn small gold', onclick: () => ctx.game?.nav?.toQuest(q.id) }, complete ? '완료하러 가기' : '하러 가기')));
+          }, '임무 포기'), h('button', { class: 'btn small gold', onclick: () => ctx.game?.nav?.toQuest(q.id) }, complete ? (q.tale ? '이야기하기' : '완료하러 가기') : '하러 가기')));
       } else {
         const low = me.lv < q.lv;
         detail = h('div', { class: 'q-detail scroll', 'data-scroll': 'qd' },
