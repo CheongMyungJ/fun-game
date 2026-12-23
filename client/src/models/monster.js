@@ -11,6 +11,8 @@ import { simplify, coarse } from './simplify.js';
 import { Builder, outlineGeometry, makeRig, RigModel, makeMask, makePose, compileAction, shade as shadeRaw, mix, TAU } from './util.js';
 import { dunBiped, IRON, ironForm, mireukForm } from './dunmon.js';
 import { northBiped, NORTH_QUAD, NORTH_PAL } from './northmon.js';
+import { reedBiped } from './reedmon.js';
+import { buildHawk, buildCrab } from './reedbeast.js';
 import { sculpt } from './beasts.js';
 import { serpentSkin } from './serpent.js';
 import { carveTotem, carveStatue, buildShade } from './spirits.js';
@@ -505,6 +507,9 @@ function bipedProto(def, look) {
   if (look.snow && look.snow !== 'imp') {
     const q = northBiped(look, bipedDefs);
     body = q.body; cfg = { scale, ...q.cfg }; init = q.form ? mireukForm : q.init; defs = q.defs;
+  } else if (look.reed) {
+    const q = reedBiped(look, bipedDefs);
+    body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = q.defs;
   } else if (look.sea || look.buddha) {
     const q = dunBiped(look);
     body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = bipedDefs({ spinCircle: look.sea === 'crab' });
@@ -956,7 +961,7 @@ function design(key) {
   if (key === 'sangun') return buildQuad({ id: key }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: TIGER });
   if (MONSTERS[key].look.taint === 'sangun') return buildQuad({ id: 'sangun' }, { ...MONSTERS[key].look, pal: TIGER });      // 같은 몸에 검은 기운이 번진다
   const def = MONSTERS[key], look = def.look || {};
-  return look.arch === 'quad' ? buildQuad(def, look) : look.arch === 'serpent' ? buildSerpent(def, look) : bipedProto(def, look);
+  return look.arch === 'quad' ? buildQuad(def, look) : look.arch === 'serpent' ? buildSerpent(def, look) : look.arch === 'bird' ? buildHawk(def, look) : look.arch === 'crab' ? buildCrab(def, look) : bipedProto(def, look);
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
@@ -1016,4 +1021,4 @@ export function createMonster(monsterId) {
 }
 
 // 던전 몬스터(dunmon.js)가 함께 쓰는 도우미
-export { QuadModel, facePaint, shade, bipedDims, bipedRigDef, chainW, column, sup, addEye, onSurf, surfPatch, patch, tuft, horn, domeGeo, add3, norm3, D2R, lerp, clamp, smooth, SIDES };
+export { QuadModel, attackKind, windupDef, strikeDef, spinStrikeDef, resolveMonsterAction, blinkEyes, facePaint, shade, bipedDims, bipedRigDef, chainW, column, sup, addEye, onSurf, surfPatch, patch, tuft, horn, domeGeo, add3, norm3, D2R, lerp, clamp, smooth, SIDES };

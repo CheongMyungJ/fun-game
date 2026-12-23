@@ -6,6 +6,8 @@ import { Builder, baseMaterial, glowMaterial, outlineGeometry } from './util.js'
 import { rockBlob, propOutline } from './propkit.js';
 import { hangul } from './hangul.js';
 import { fadeMaterial } from '../engine/scatter.js';
+import { BUILD as TOWN } from './structures.js';
+import { makeCrow, flyCrow, straws } from '../reedfx.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -40,6 +42,10 @@ export const PROPS = {
   lantern: { name: '혼불 등롱', rad: 0.9, solid: 0.5 },
   kiln: { name: '숯가마', rad: 2, solid: 1.7 },
   talkman: { name: '말하는 눈사람', rad: 0.95, verb: '말 걸기', icon: 'scroll', solid: 0.65 },
+  strawman: { name: '허수아비', rad: 0.95, verb: '살피기', doing: '허수아비를 살피는 중…', icon: 'hand', solid: 0.4 },
+  nest: { name: '회오리매 둥지', rad: 1.3, verb: '뒤지기', doing: '둥지를 뒤지는 중…', icon: 'hand', solid: 1.1 },
+  claw: { name: '큰 웅덩이', rad: 1.6, verb: '살피기', doing: '웅덩이를 살피는 중…', icon: 'hand' },
+  duck: { name: '말하는 솟대', rad: 0.9, verb: '말 걸기', icon: 'scroll', solid: 0.4 },
   bud: { name: '첫 새싹', rad: 0.9, verb: '눈 걷기', doing: '눈을 걷어 내는 중…', icon: 'hand' },
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
@@ -407,6 +413,57 @@ const BUILD = {
     show();
     return { group: g, height: 3, update(dt) { t += dt; jolt = Math.max(0, jolt - dt * 1.4); const w = Math.sin(t * 1.6) * 0.03 + Math.sin(t * 34) * 0.08 * jolt; b.rotation.z = w; for (const e of es) e.rotation.z = w; const y = s0 === 1 ? Math.abs(Math.sin(t * 7)) * 0.18 * Math.min(1, jolt * 2) : 0; b.position.y = y; for (const e of es) e.position.y = y; h.material.opacity = 0.32 + 0.12 * Math.sin(t * 2.2); },
       setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { jolt = 1; if (s === 1) { game.sfx.play('boon'); burst(game, ent, 2, '#ffe08a', 22); } else if (s === 2) { game.sfx.play('roar'); burst(game, ent, 2, '#ff5a3a', 18); } } s0 = s; show(); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
+  // ================================================================ 바람벌
+  // ---- 허수아비: 까마귀가 앉아 있다가, 살피면 푸드덕 날아간다
+  strawman() {
+    const g = new THREE.Group(), b = part('strawman', (B, G) => TOWN.strawman({ B, D: B, Lm: G })), crow = makeCrow(); crow.position.set(0.62, 1.68, 0); crow.rotation.y = 0.9; crow.scale.setScalar(0.95); g.add(b, crow);
+    const c = clue(g, '#ffe6a0', 'rustle'); let t = Math.random() * 9, jolt = 0, gone = false;
+    return { ...c, height: 2.6, update(dt) { c.update(dt); t += dt; jolt = Math.max(0, jolt - dt * 1.3); b.rotation.z = Math.sin(t * 1.1) * 0.02 + Math.sin(t * 28) * 0.08 * jolt; if (!gone) { crow.userData.flap(Math.sin(t * 0.8) > 0.93 ? t : 0.06); crow.position.y = 1.68 + Math.sin(t * 1.1) * 0.02; } },
+      setState(s, now, game, ent) { c.setState(s, now, game, ent); if (s && !gone) { gone = true; crow.visible = false; if (!now && near(game, ent)) { jolt = 1; straws(game.fx, ent.x, ent.y + 1.4, ent.z, 12); flyCrow(game.fx, ent.x, ent.y + 1.9, ent.z, Math.random() * TAU); game.sfx.play('caw'); } } else if (!s) { gone = false; crow.visible = true; } } };
+  },
+  // ---- 회오리매 둥지: 바위 위에 엮은 삭정이 둥지. 알과 반짝이는 것들이 들었다
+  nest() {
+    const g = part('nest', (B, G) => {
+      for (const [x, z, r, sy, k] of [[0, 0, 0.95, 0.62, 1], [0.6, 0.45, 0.5, 0.6, 2], [-0.65, 0.25, 0.45, 0.7, 3], [0.1, -0.7, 0.45, 0.6, 4]]) rockBlob(B, { p: [x, r * 0.28, z], r, s: [1, sy, 1], detail: 1, seed: 40 + k, cuts: 6, c0: '#77736c', c1: '#b8b2a2', moss: '#8a9a4e', mossAmt: 0.3 });
+      const y0 = 0.86, tw = ['#6a4c34', '#8a6a48', '#a5845c', '#54402f'];
+      for (let i = 0; i < 64; i++) { const a = i * 2.399, l = i / 64, r = 0.5 + l * 0.3 + ((i * 7) % 5) * 0.02, y = y0 + l * 0.32, d = 0.38 + ((i * 3) % 4) * 0.05, c = Math.cos(a), s = Math.sin(a); B.tube([c * r - s * d, y + ((i * 5) % 3) * 0.05 - 0.05, s * r + c * d], [c * r + s * d, y + ((i * 2) % 3) * 0.06, s * r - c * d], 0.03, 0.012, 5, tw[i % 4]); }
+      B.cyl(0.55, 0.4, 0.16, 14, '#4a3a2c', { pos: [0, y0 + 0.02, 0] });
+      for (const [x, z, r] of [[-0.14, 0.08, 0.3], [0.13, 0.13, -0.4], [0.02, -0.15, 1.2]]) { B.orb(0.13, '#efe4cc', { pos: [x, y0 + 0.17, z], scale: [0.85, 0.95, 1.2], rot: [0, r, 0], color2: '#fffaf0' }, 12, 9); for (let i = 0; i < 5; i++) { const a = i * 1.9 + r; B.orb(0.018, '#9a6a4a', { pos: [x + Math.sin(a) * 0.085, y0 + 0.265 - (i % 2) * 0.02, z + Math.cos(a) * 0.1], scale: [1, 0.5, 1] }, 5, 4); } }
+      G.orb(0.05, '#ffd76a', { pos: [0.33, y0 + 0.16, -0.08] }, 8, 6); G.orb(0.04, '#8af0e0', { pos: [-0.32, y0 + 0.15, -0.14] }, 8, 6); B.tube([0.26, y0 + 0.14, -0.26], [0.46, y0 + 0.42, -0.4], 0.025, 0.025, 6, '#c8a45a');
+      for (let i = 0; i < 6; i++) { const a = i * 1.3 + 0.4; B.box(0.07, 0.008, 0.34, i % 2 ? '#7a5a3e' : '#f3e6cc', { pos: [Math.sin(a) * 0.8, y0 + 0.2 + (i % 3) * 0.06, Math.cos(a) * 0.8], rot: [-0.5 + (i % 3) * 0.3, a + 0.6, 0.2] }); }
+    });
+    return { ...clue(g, '#ffe27a', 'chime'), height: 1.7 };
+  },
+  // ---- 큰 웅덩이: 배 한 척은 들어갈 발자국. 깊은 발톱 홈 셋과 검은 쇠못
+  claw() {
+    const g = part('claw', (B, G) => {
+      const D = (r, y, c, sx = 1, sz = 1, ox = 0, oz = 0) => B.cyl(r, r, 0.02, 26, c, { pos: [ox, y, oz], scale: [sx, 1, sz] });
+      for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU, r = 1.62 + (i % 3) * 0.05; rockBlob(B, { p: [Math.sin(a) * r * 1.05, 0.0, Math.cos(a) * r - 0.1], r: 0.3 + (i % 4) * 0.05, s: [1.35, 0.42, 1], detail: 0.5, seed: 70 + i, cuts: 2, c0: '#b79a68', c1: '#e8d2a0', moss: null }); }
+      D(1.6, 0.03, '#7d6744', 1.05); D(1.4, 0.045, '#5d6f6a', 1.04, 0.98); D(1.15, 0.055, '#6fa6ac', 1.02, 0.95, 0, -0.05); D(0.55, 0.062, '#a4d6d6', 1.3, 0.5, -0.25, -0.35);
+      for (const x of [-0.95, 0, 0.95]) { const z = 1.55 + (x ? -0.12 : 0.12); B.sweep([[-0.3, 0.27], [0.25, 0.24], [0.8, 0.13], [1.25, 0.01]].map(([d, r]) => ({ p: [x * (1 + d * 0.22), 0.035, z + d], rx: r, rz: 0.03, col: d > 0.5 ? '#8a7048' : '#5f4e34' })), { seg: 8, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); for (const s of [1, -1]) B.sweep([[-0.2, 0.05], [0.3, 0.09], [0.8, 0.07], [1.25, 0.02]].map(([d, r]) => ({ p: [x * (1 + d * 0.22) + s * (0.33 - Math.max(0, d) * 0.18), 0.04, z + d], r, col: '#dcc490' })), { seg: 6, capStart: 'round', capEnd: 'round' }); }
+      // 서리가 앉은 검은 쇠못
+      B.sweep([{ p: [0.55, 0.06, 0.5], r: 0.015, col: '#5a6680' }, { p: [0.42, 0.12, 0.2], r: 0.075, col: '#2a2f3c' }, { p: [0.24, 0.2, -0.22], r: 0.095, col: '#1f232e' }], { seg: 6, capStart: 'round', capEnd: 'flat' }); B.cyl(0.18, 0.15, 0.1, 8, '#2f3442', { pos: [0.21, 0.215, -0.28], rot: [PI / 2 - 0.2, -0.4, 0] }); for (let i = 0; i < 5; i++) G.cone(0.018, 0.09 + (i % 2) * 0.04, 4, '#bfe4ff', { pos: [0.24 + Math.sin(i * 1.3) * 0.1, 0.3, -0.24 + Math.cos(i * 1.3) * 0.1], rot: [Math.cos(i) * 0.5, 0, Math.sin(i) * 0.5] });
+    }, false);
+    return { ...clue(g, '#bfe4ff', 'chime'), height: 1 };
+  },
+  // ---- 말하는 솟대: 장대 끝의 커다란 나무 오리가 고개를 숙이고 묻는다. 0 기다림, 1 제정신, 2 성남
+  duck() {
+    const g = new THREE.Group(), pole = part('duck:pole', (B) => {
+      B.tube([0, 0, 0], [0.03, 1.72, 0], 0.09, 0.065, 8, '#8f8478', { color2: '#c8bba6' }); for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; rockBlob(B, { p: [Math.cos(a) * 0.34, 0.06, Math.sin(a) * 0.34], r: 0.19 + (i % 3) * 0.04, s: [1.1, 0.8, 1], detail: 0.5, seed: 240 + i, cuts: 4, c0: '#87857b', c1: '#c6c3b4', moss: null }); }
+      const cols = ['#d8483a', '#f4efe2', '#3f6cc0', '#f0be3c', '#3a9a6c']; for (const y of [1.2, 1.3]) B.cyl(0.11, 0.11, 0.06, 8, '#cfae6a', { pos: [0.02, y, 0] }); for (let i = 0; i < 5; i++) { const a = i * 1.25, c = Math.cos(a), s = Math.sin(a); for (let k = 0; k < 3; k++) B.box(0.08, 0.2, 0.012, cols[i], { pos: [0.02 + c * (0.11 + k * 0.05), 1.14 - k * 0.18, s * (0.11 + k * 0.05)], rot: [0, -a, 0.2 + 0.12 * k] }); }
+    }), bird = part('duck', (B) => {
+      const w = '#b8926a', w2 = '#e4c79c', dk = '#7a5c42';
+      B.sweep([[-0.62, 0.12, 0.03, 0.02], [-0.45, 0.05, 0.15, 0.1], [-0.15, 0, 0.25, 0.2], [0.15, 0.02, 0.24, 0.2], [0.35, 0.12, 0.14, 0.13]].map(([z, y, rx, rz]) => ({ p: [0, y, z], rx, rz, col: z < -0.4 ? dk : w })), { seg: 12, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+      B.sweep([[0.24, 0.08, 0.12], [0.36, 0.28, 0.095], [0.36, 0.46, 0.09]].map(([z, y, r]) => ({ p: [0, y, z], r, col: w })), { seg: 10, capStart: 'round', capEnd: 'round' }); B.orb(0.165, w, { pos: [0, 0.55, 0.4], scale: [0.95, 0.92, 1.12], color2: w2 }, 14, 10);
+      B.sweep([[0.52, 0.53, 0.1, 0.05], [0.66, 0.5, 0.095, 0.03], [0.76, 0.5, 0.06, 0.018]].map(([z, y, rx, rz]) => ({ p: [0, y, z], rx, rz, col: '#d88a3a' })), { seg: 8, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+      for (const s of [1, -1]) { for (let i = 0; i < 3; i++) B.box(0.025, 0.055, 0.4 - i * 0.08, i % 2 ? w2 : dk, { pos: [s * (0.235 - i * 0.006), 0.1 - i * 0.065, -0.08 - i * 0.03], rot: [0.1, 0, s * 0.18] }); B.tube([s * 0.06, 0.67, 0.5], [s * 0.15, 0.68, 0.42], 0.018, 0.012, 5, dk); }
+      B.cyl(0.115, 0.115, 0.03, 12, '#c4402f', { pos: [0, 0.4, 0.365], rot: [0.1, 0, 0] });
+    });
+    const eye = (c) => part('duck:eye' + c, (B, G) => { for (const s of [1, -1]) G.orb(0.04, c, { pos: [s * 0.125, 0.585, 0.475], scale: [0.6, 1, 1] }, 9, 7); }), es = [eye('#3a4668'), eye('#ffd24a'), eye('#ff3a2a')], h = halo(2, '#bfe4ff', 0.4); bird.position.set(0.03, 1.78, 0); bird.scale.setScalar(1.15); bird.add(...es); g.add(pole, bird, h);
+    let t = 0, s0 = 0, jolt = 0; const show = () => { es.forEach((e, i) => { e.visible = i === s0; }); h.material.color.set(['#bfe4ff', '#ffe08a', '#ff5a3a'][s0]); }; show();
+    return { group: g, height: 2.8, update(dt) { t += dt; jolt = Math.max(0, jolt - dt * 1.3); bird.rotation.x = 0.2 + Math.sin(t * 1.5) * 0.06; bird.rotation.y = Math.sin(t * 0.7) * 0.25 + Math.sin(t * 30) * 0.2 * jolt; bird.rotation.z = Math.sin(t * 1.1) * 0.05; bird.position.y = 1.78 + (s0 === 1 ? Math.abs(Math.sin(t * 8)) * 0.2 * Math.min(1, jolt * 2) : 0); pole.rotation.z = Math.sin(t * 1.1) * 0.012; h.material.opacity = 0.32 + 0.12 * Math.sin(t * 2.2); },
+      setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { jolt = 1; if (s === 1) { game.sfx.play('boon'); burst(game, ent, 2.2, '#ffe08a', 22); } else if (s === 2) { game.sfx.play('caw'); burst(game, ent, 2.2, '#ff5a3a', 18); } } s0 = s; show(); }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
   },
   // ---- 첫 새싹: 눈이 동그랗게 녹은 자리에 돋은 풀빛 싹. 살피면 꽃이 핀다
   bud() {

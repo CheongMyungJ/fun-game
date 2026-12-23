@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
@@ -63,7 +63,7 @@ const COL = {
   town: lin('#cfbd98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
   temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'),
   thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
-  nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
+  reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
@@ -120,6 +120,9 @@ function colorAt(x, z, h, slope, out = _gc) {
       pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
     }
   }
+  // 벼랑 주막의 마당
+  const dc = Math.hypot(x - REED_CAMP.x, z - REED_CAMP.z) + (vnoise(x / 4, z / 4, 96) - 0.5) * 5;
+  if (dc < REED_CAMP.r) { const w = smoothstep(REED_CAMP.r, REED_CAMP.r - 5, dc) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
   // 집터: 잘 쓸어 놓은 마당. 담 밑에는 풀이 조금 남아 있다
   const pd = plotDist(x, z);
   if (pd < 2) { const w = smoothstep(1.6, -1.6, pd) * 0.94; if (w > ow) { ow = w; oc = COL.town; } }

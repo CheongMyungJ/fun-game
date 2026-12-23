@@ -74,6 +74,8 @@ F('pond', '연못', 'out', 4.4, 3.4, 14, 8, 1200, { iron_ore: 50, jade: 3 }, { d
 F('t_club', '두억시니의 방망이', 'any', 1.4, 0.8, 10, 4, 400, { dokkaebi_horn: 10, club_shard: 20 }, { desc: '두억시니를 물리친 사람만 걸어 둘 수 있다고들 한다.' });
 F('t_fox', '구미호의 구슬등', 'any', 0.8, 0.8, 12, 7, 900, { fox_orb: 12, copper_ingot: 3 }, { lamp: 1.1, use: 'lamp', cold: 1, desc: '아홉 빛깔로 일렁인다.' });
 F('t_tiger', '흑호의 발톱', 'any', 1.4, 0.8, 16, 10, 2400, { tiger_claw: 1, cursed_wood: 8 }, { desc: '언덕의 주인과 겨룬 증표.' });
+F('seatower', '이끼 돌탑', 'out', 1.2, 1.2, 9, 8, 640, { tower_stone: 10 }, { desc: '탑게가 지고 다니던 탑. 밤이면 가끔 자리가 바뀐다.' });
+F('sealamp', '바다 등', 'any', 0.7, 0.7, 9, 8, 640, { sea_lantern: 8, copper_ingot: 2 }, { lamp: 1, use: 'lamp', cold: 1, desc: '물속에서도 꺼지지 않던 푸른 불.' });
 F('t_dragon', '강철이 비늘 병풍', 'in', 2.8, 0.6, 20, 14, 6000, { gang_scale: 1, jade: 6 }, { desc: '손을 대면 아직도 뜨뜻하다.' });
 
 F('k_sol', '솔이의 솔방울 바구니', 'any', 0.8, 0.8, 8, 0, 0, null, { from: 'sol', desc: '백 보 밖에서 맞힌 솔방울만 모았단다.' });

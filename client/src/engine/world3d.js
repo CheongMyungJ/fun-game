@@ -35,6 +35,8 @@ const KEYS = [
 const MOODS = {
   nether: { top: '#54405e', hor: '#d08e78', sun: '#ffb692', cl: '#e0ab9a', cs: '#7e5c76', k: 0.78 },
   altar: { top: '#40398a', hor: '#f2aaae', sun: '#ffdcc4', cl: '#ffd3c6', cs: '#a07eb4', k: 0.72 },
+  // 바람벌: 높고 맑은 하늘에 금빛이 번진다
+  reed: { top: '#4f8bd2', hor: '#f4dcb2', sun: '#ffe4b0', cl: '#fff6e4', cs: '#d6bdb8', k: 0.6 },
   // 흰뫼: 차고 맑은 하늘. 벼랑과 꼭대기는 더 짙고, 더운샘 골은 조금 따스하다
   north: { top: '#5f96d2', hor: '#dbe8f4', sun: '#fff1dc', cl: '#ffffff', cs: '#b9c8de', k: 0.62 },
   spring: { top: '#7d9ec8', hor: '#f0e2d6', sun: '#ffe6c0', cl: '#fff6ec', cs: '#c4b8c8', k: 0.6 },

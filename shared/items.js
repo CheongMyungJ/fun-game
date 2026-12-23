@@ -118,6 +118,10 @@ add('shadow_fur', { name: '먹범의 털', type: 'mat', icon: '🖤', value: 70,
 add('yacha_horn', { name: '야차의 뿔', type: 'mat', icon: '📯', value: 90, desc: '저승 어귀를 지키는 야차의 검붉은 뿔.' });
 add('shade_cloth', { name: '그슨대의 그림자', type: 'mat', icon: '🌑', value: 105, desc: '손에 쥐어도 잡히지 않는 어둠 한 자락.' });
 add('ember', { name: '불개의 불씨', type: 'mat', icon: '🔥', value: 120, desc: '해를 물려던 불개가 품은 꺼지지 않는 불씨.' });
+add('straw_doll', { name: '짚 인형', type: 'mat', icon: '🪆', value: 112, desc: '허재비의 가슴에 들어 있던 작은 짚 인형. 가끔 고개를 돌린다.' });
+add('gale_feather', { name: '회오리 깃', type: 'mat', icon: '🪶', value: 118, desc: '손바닥에 올리면 작은 바람이 맴도는 깃털.' });
+add('sea_lantern', { name: '물에 잠긴 등', type: 'mat', icon: '🏮', value: 124, desc: '가라앉은 배에서 나온 등. 물속에서도 푸른 불이 꺼지지 않는다.' });
+add('tower_stone', { name: '이끼 낀 탑돌', type: 'mat', icon: '🪨', value: 130, desc: '탑게가 지고 다니던 돌탑의 한 조각.' });
 add('gang_scale', { name: '강철이의 비늘', type: 'mat', icon: '🐉', value: 1500, desc: '지나간 자리마다 풀이 마른다는 강철이의 비늘.' });
 add('tiger_claw', { name: '흑호의 발톱', type: 'mat', icon: '🐅', value: 800, desc: '호랑이언덕의 주인, 흑호의 발톱.' });
 
@@ -188,6 +192,8 @@ C('head', 'nambawi', '남바위', 1, 900, 6400, '흰여울 침선장', '귀까�
 C('body', 'baeja', '털배자', 2, 1400, 10500, '흰여울 침선장', '흰 털을 두른 겨울 배자.');
 C('feet', 'seolpi', '설피', 1, 700, 5200, '흰여울 침선장', '눈밭에 발이 빠지지 않게 덧신는 둥근 신.');
 C('head', 'bomnal', '봄날 화관', 3, 3000, 0, '흰뫼 이야기를 끝까지 마치기', '봄을 되찾은 마을에서 엮어 준 매화와 진달래 화관.');
+C('back', 'reed', '바람 도롱이', 1, 900, 0, '바람벌 이야기 · 침선장에게 맡겨 짓기', '억새를 엮어 만든 도롱이. 걸을 때마다 이삭이 사르르 흔들린다.');
+C('head', 'crow', '까치 삿갓', 2, 1100, 0, '침선장에게 맡겨 짓기', '까치 한 마리가 눌러앉은 삿갓. 쫓아도 돌아온다.');
 C('back', 'jangsan', '장산범 털가죽', 3, 5000, 0, '장산범이 가끔 떨어뜨림', '희고 긴 털이 바람에 나부끼는 가죽 망토.');
 C('head', 'dongjang', '동장군의 투구', 4, 9000, 0, '동장군이 가끔 떨어뜨림', '고드름이 왕관처럼 돋은 투구.');
 export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
@@ -255,6 +261,8 @@ export const SHOPS = {
   general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait', 'carrot'],
   food: ['food_fish', 'food_ssuk', 'pot_hp1'],
   general2: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'bait', 'carrot'],
+  general3: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'stone_w', 'stone_a', 'bait', 'carrot'],
+  food3: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
   food2: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
   fish: ['bait'],
   groom: ['carrot'],
@@ -329,6 +337,8 @@ export const RECIPES = [
   R('r_a_feet_6', 'forge', 'craft', 15, 480, { id: 'a_feet_6', n: 1, r: 2 }, [{ id: 'jade', n: 6 }, { id: 'shade_cloth', n: 10 }]),
   R('r_a_acc_6', 'forge', 'craft', 16, 560, { id: 'a_acc_6', n: 1, r: 2 }, [{ id: 'jade', n: 12 }, { id: 'ember', n: 10 }, { id: 'shade_cloth', n: 6 }]),
 
+  R('r_a_body_6b', 'forge', 'craft', 16, 620, { id: 'a_body_6', n: 1, r: 3 }, [{ id: 'jade', n: 12 }, { id: 'tower_stone', n: 14 }, { id: 'sea_lantern', n: 10 }]),
+  R('r_a_feet_6b', 'forge', 'craft', 15, 480, { id: 'a_feet_6', n: 1, r: 2 }, [{ id: 'jade', n: 6 }, { id: 'gale_feather', n: 12 }]),
   R('r_a_body_7', 'forge', 'craft', 17, 800, { id: 'a_body_7', n: 1, r: 3 }, [{ id: 'ice_crystal', n: 10 }, { id: 'snow_orb', n: 12 }, { id: 'frost_fang', n: 8 }, { id: 'jangsan_fur', n: 1 }]),
   R('r_a_head_7', 'forge', 'craft', 17, 620, { id: 'a_head_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 7 }, { id: 'snow_orb', n: 10 }]),
   R('r_a_feet_7', 'forge', 'craft', 17, 620, { id: 'a_feet_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 6 }, { id: 'frost_fang', n: 10 }]),
@@ -343,6 +353,8 @@ export const RECIPES = [
   R('r_c_head_hogeon', 'sew', 'craft', 5, 80, { id: 'c_head_hogeon', n: 1 }, [{ id: 'boar_hide', n: 12 }, { id: 'wolf_fang', n: 8 }]),
   R('r_c_face_dokkaebi', 'sew', 'craft', 6, 90, { id: 'c_face_dokkaebi', n: 1 }, [{ id: 'dokkaebi_horn', n: 8 }, { id: 'cursed_wood', n: 6 }, { id: 'pine_log', n: 8 }]),
   R('r_c_body_maehwa', 'sew', 'craft', 8, 140, { id: 'c_body_maehwa', n: 1 }, [{ id: 'tg_hanji', n: 6 }, { id: 'jade', n: 5 }, { id: 'fox_orb', n: 6 }]),
+  R('r_c_back_reed', 'sew', 'craft', 10, 180, { id: 'c_back_reed', n: 1 }, [{ id: 'straw_doll', n: 12 }, { id: 'gale_feather', n: 4 }]),
+  R('r_c_head_crow', 'sew', 'craft', 11, 210, { id: 'c_head_crow', n: 1 }, [{ id: 'straw_doll', n: 10 }, { id: 'gale_feather', n: 10 }, { id: 'bamboo', n: 12 }]),
   R('r_c_body_snow', 'sew', 'craft', 10, 200, { id: 'c_body_snow', n: 1 }, [{ id: 'boar_hide', n: 20 }, { id: 'wolf_fang', n: 15 }, { id: 'shadow_fur', n: 6 }]),
 ];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

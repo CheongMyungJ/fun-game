@@ -1,6 +1,6 @@
 // 길 안내: 임무나 지도를 누르면 그곳까지 스스로 걸어가고, 닿으면 할 일을 이어서 한다(대화, 사냥, 채집, 낚시).
 import { josa } from '@shared/josa.js';
-import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, FERRY, isNorth, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
+import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, FERRY, isNorth, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, slayName } from '@shared/quests.js';
@@ -27,7 +27,7 @@ const nearest = (list) => list.reduce((a, b) => (!a || myDist(b) < myDist(a) ? b
 // ------------------------------------------------------------ 목표가 있는 곳
 function npcGoal(id) {
   const n = NPC_BY_ID[id];
-  return n && { type: 'npc', npc: id, x: n.x, z: n.z, r: 2.6, label: n.name, area: n.town ? TOWN_BY_ID[n.town].name : isNorth(n.z) ? ICE[0].name : LAKE.name };
+  return n && { type: 'npc', npc: id, x: n.x, z: n.z, r: 2.6, label: n.name, area: npcPlace(n) };
 }
 const roleGoal = (role, skip) => { const n = nearest(NPCS.filter((o) => o.roles.includes(role) && !(skip && skip.has(o.town)))); return n && npcGoal(n.id); };
 function huntGoal(mid) {

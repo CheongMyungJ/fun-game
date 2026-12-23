@@ -16,7 +16,7 @@ function show(m, c, line, W, H) {
 const box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
 function mob(m, c, line, W, H) {
   box.makeEmpty(); m.group.traverse((o) => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); const b = o.boundingBox.clone().applyMatrix4(o.matrixWorld); box.union(b); } }); box.getSize(size); box.getCenter(mid);
-  if (c.head) { const b = m.bones[m.rig.index.head]; b.getWorldPosition(v); st.aim(v.y + (c.dy || 0) * size.y, size.y * c.head, W / H, 0.12, v.x); show(m, c, line, W, H); return; }
+  if (c.head) { const b = m.bones[m.rig.index.head ?? m.rig.index.eyes]; b.getWorldPosition(v); st.aim(v.y + (c.dy || 0) * size.y, size.y * c.head, W / H, 0.12, v.x); show(m, c, line, W, H); return; }
   const k = c.zoom || 1, fit = Math.max(size.y, Math.max(size.x, size.z) * H / W * 0.92); st.aim(c.y !== undefined ? c.y : mid.y, (c.span || fit * 1.12) * k, W / H, 0.12, c.x ?? mid.x); show(m, c, line, W, H);
 }
 const r = makeRenderer(), st = new Studio(D.fov || 20), v = new THREE.Vector3(); r.setPixelRatio(window.devicePixelRatio);
@@ -30,7 +30,7 @@ for (const row of D.rows) {
     if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 };
     st.scene.add(m.group); for (let i = 0; i < 40; i++) m.update(0.033);
     const [y, span, turn, near] = c.mob ? (c.near ? V[c.view || 'q'] : [0.5, 1.2, c.turn ?? 0.7, 0]) : V[c.view || 'face']; if (c.speed) m.setSpeed?.(c.speed); m.group.rotation.y = c.turn ?? turn; for (let i = 0; i < 12; i++) m.update(0.016);
-    if (c.dead) { m.setDead(true); for (let i = 0; i < 120; i++) m.update(0.016); } if (c.walk) for (let i = 0; i < c.walk; i++) m.update(0.016);
+    if (c.dead) { m.setDead(true); for (let i = 0; i < 120; i++) m.update(0.016); } if (c.down) m.setDown?.(true); if (c.run) m.setMove(1); if (c.walk) for (let i = 0; i < c.walk; i++) m.update(0.016);
     if (c.act) { m.play(c.act[0], c.act[2] || 0.6); for (let t = 0; t < c.act[1]; t += 0.016) m.update(0.016); }
     if (m.face && !c.shut) m.material.map = m.face.open;
     m.group.updateMatrixWorld(true);

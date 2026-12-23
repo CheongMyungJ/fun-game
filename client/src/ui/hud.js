@@ -5,7 +5,7 @@ import { CLASSES, SKILLS, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
-import { NPC_BY_ID, TOWNS, landAt, FERRY } from '@shared/world.js';
+import { NPC_BY_ID, npcPlace, landAt, FERRY } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
 import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -21,7 +21,7 @@ import { dailyQuests } from '@shared/daily.js';
 import { state, events, serverNow, countItem, load, store } from '../state.js';
 import { net } from '../net.js';
 import { dungeonReady } from './p_dungeon.js';
-import { ST_STEALTH } from '@shared/protocol.js';
+import { ST_STEALTH, ST_SHAM } from '@shared/protocol.js';
 import { DUNGEON, DUNGEONS, roomPos } from '@shared/dungeons.js';
 import { openPanel, isPanelOpen, closePanels } from './panels.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
@@ -134,7 +134,7 @@ const HTML = `
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
-const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!' };
+const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!' };
 // 결투가 끝난 까닭: [이겼을 때, 졌을 때, 비겼을 때]
 const DUEL_WHY = {
   ko: ['상대를 쓰러뜨렸습니다', '상대에게 쓰러졌습니다'], quit: ['상대가 물러났습니다', '결투에서 물러났습니다'], leave: ['상대가 떠났습니다', ''],
@@ -536,9 +536,8 @@ export class Hud {
     if (!q) return '';
     const npc = NPC_BY_ID[q.giver];
     if (!npc) return '';
-    const town = TOWNS.find((t) => t.id === npc.town);
     if (me.lv < q.lv) return `<div class="hq hint"><b>다음 임무</b><div>Lv.${q.lv}이 되면 ${esc(npc.name)}에게</div></div>`;
-    return `<div class="hq hint" data-q="${q.id}"><b>새 임무</b><div>${town ? esc(town.name) + '의 ' : ''}${esc(npc.name)}에게 말을 거세요</div></div>`;
+    return `<div class="hq hint" data-q="${q.id}"><b>새 임무</b><div>${esc(npcPlace(npc))}의 ${esc(npc.name)}에게 말을 거세요</div></div>`;
   }
 
   cold(dur) { state.coldUntil = serverNow() + dur * 1000; this.refreshBuffs(); if (!state.coldTold) { state.coldTold = true; this.toast('몸이 얼어 발이 느려졌습니다. 뜨끈한 곰탕을 먹으면 덜 업니다.', 'warn'); } }
@@ -1244,7 +1243,7 @@ export class Hud {
     };
     for (const e of this.game.ents.map.values()) {
       if (e.isMe) continue;
-      if (e.kind === 'm') { if (!e.dead && !(e.st & ST_STEALTH)) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
+      if (e.kind === 'm') { if (!e.dead && !(e.st & (ST_STEALTH | ST_SHAM))) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
       else if (e.kind === 'e') { if (!e.dead && !e.ghost && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }
       else if (e.kind === 'o') { if (e.usable) dot(e.x, e.z, '#ffd84a', 3); }

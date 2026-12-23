@@ -35,6 +35,9 @@ export const RIVER = [[95, 55], [75, 120], [120, 175], [165, 250], [190, 330], [
 export const BAY = { ax: 448, az: 95, bx: 620, bz: 95 };
 export const MARSH = { x: 255, z: -225, r: 75 };
 export const NETHER = { x: -35, z: -428, r: 66 };                                   // 저승 어귀(언덕 너머 북쪽 끝)
+// 바람벌: 나루 북쪽, 억새가 물결치는 바닷가 벼랑. 남동쪽은 난파선이 떠밀려 온 모래톱이다
+export const REED = { x: 402, z: -88, r: 116, edge: 474 };
+export const REED_CAMP = { x: 351, z: -62, r: 13, h: 7.6 };                          // 벼랑 주막이 선 자리
 export const ALTAR = { name: '산군의 제단', x: -430, z: 330, r: 20, h: 4 };          // 시련이 열리는 외딴섬. 걸어서는 갈 수 없다
 
 // 흰뫼: 꼭대기에 얼어붙은 못을 이고 있는 산. 못으로 드는 길은 남쪽 어귀 하나뿐이다
@@ -78,6 +81,8 @@ export const ROADS = [
   [[-8, 110], [30, 86], [48, 74]],
   [[-195, -285], [-155, -345], [-100, -390], [-52, -412]],
   [[130, -340], [82, -382], [22, -410]],
+  [[300, -20], [326, -44], [351, -70], [384, -96], [420, -120], [452, -146]],                // 바람벌
+  [[384, -96], [414, -76], [440, -46], [449, -14]],
 ];
 // 흰뫼의 길
 const ROADS_N = [
@@ -132,6 +137,16 @@ export function terrainHeight(x, z) {
   const dms = Math.hypot(x - MARSH.x, z - MARSH.z);
   if (dms < 92) h = lerp(h, 0.25 + (vnoise(x / 11, z / 11, S + 9) - 0.5) * 1.5, smoothstep(90, 55, dms));
 
+  // 바람벌: 바람에 깎인 둔덕이 겹겹이 이어지다 벼랑으로 끊긴다
+  const dw = Math.hypot(x - REED.x, z - REED.z);
+  if (dw < 138) {
+    const beach = smoothstep(-84, -52, z + (vnoise(x / 18, z / 18, S + 14) - 0.5) * 16), edge = REED.edge + (fbm(z / 34 + 2.7, x / 90, S + 15, 3) - 0.5) * 34;
+    const roll = Math.sin((x * 0.42 + z * 0.9) / 11 + (vnoise(x / 40, z / 40, S + 16) - 0.5) * 5), land = 7.4 + roll * 1.7 + (vnoise(x / 26, z / 26, S + 17) - 0.5) * 3 + 8 * smoothstep(400, 456, x) * (1 - beach) - 4.6 * smoothstep(404, 446, x) * beach;
+    const sea = smoothstep(edge + 6 + beach * 16, edge - 5 - beach * 26, x), f = -8 + (land + 8) * sea;
+    h = lerp(h, f, smoothstep(136, 98, dw));
+    const dc = Math.hypot(x - REED_CAMP.x, z - REED_CAMP.z);
+    if (dc < REED_CAMP.r + 14) h = lerp(h, REED_CAMP.h, smoothstep(REED_CAMP.r + 13, REED_CAMP.r - 2, dc));
+  }
   // 저승 어귀: 바닷가까지 이어지는 메마른 벌판
   const dn = Math.hypot(x - NETHER.x, z - NETHER.z);
   if (dn < 96) h = lerp(h, 3.4 + (vnoise(x / 17, z / 17, S + 11) - 0.5) * 3.4 + (vnoise(x / 6, z / 6, S + 12) - 0.5) * 0.7, smoothstep(94, 60, dn));
@@ -257,6 +272,7 @@ export const ZONES = [
   { id: 'ruins', name: '옛 성터', x: 125, z: -345, r: 65, biome: 'ruins', lv: [16, 17] },
   { id: 'hill', name: '호랑이언덕', x: 0, z: -255, r: 125, biome: 'hill', lv: [18, 20] },
   { id: 'nether', name: '저승 어귀', x: NETHER.x, z: NETHER.z, r: NETHER.r, biome: 'nether', lv: [22, 28] },
+  { id: 'reed', name: '바람벌', x: REED.x, z: REED.z, r: REED.r, biome: 'reed', lv: [25, 29] },
   // 흰뫼
   { id: 'snowfield', name: '눈꽃벌', x: -178, z: -790, r: 86, biome: 'snowfield', lv: [30, 31] },
   { id: 'birch', name: '자작숲', x: 178, z: -792, r: 88, biome: 'birch', lv: [32, 34] },
@@ -264,6 +280,9 @@ export const ZONES = [
   { id: 'cliff', name: '얼음 벼랑', x: -262, z: -972, r: 88, biome: 'cliff', lv: [35, 36] },
   { id: 'peak', name: '흰뫼', x: PEAK.x, z: PEAK.z + 5, r: 122, biome: 'peak', lv: [37, 40] },
 ];
+
+// 사람이 있는 곳의 이름: 마을에 살지 않으면 둘레의 땅 이름으로 부른다
+export const npcPlace = (n) => (n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : areaAt(n.x, n.z).name + ' 물가');
 
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
 const HOME_AREA = { kind: 'town', id: 'home', name: PLOT.name, safe: true };
@@ -334,6 +353,11 @@ export const SPAWNS = [
   { m: 'geuseundae', x: 8, z: -416, r: 28, n: 8, respawn: 24 },
   { m: 'bulgae', x: -34, z: -440, r: 26, n: 7, respawn: 24 },
   { m: 'gangcheori', x: -34, z: -472, r: 3, n: 1, respawn: 900 },
+  // 바람벌
+  { m: 'heojaebi', x: 340, z: -130, r: 34, n: 10, respawn: 24 },
+  { m: 'gale', x: 424, z: -152, r: 34, n: 8, respawn: 24 },
+  { m: 'susal', x: 453, z: -36, r: 19, n: 8, respawn: 24 },
+  { m: 'topge', x: 437, z: -4, r: 24, n: 8, respawn: 24 },
   // 흰뫼
   { m: 'nundo', x: -150, z: -770, r: 46, n: 10, respawn: 22 },
   { m: 'snowman', x: -212, z: -806, r: 44, n: 9, respawn: 24 },
@@ -392,6 +416,10 @@ const NODE_AREAS = [
   { type: 'wood_bamboo', x: 290, z: 20, r: 40, n: 5 },
   { type: 'ore_jade', x: NETHER.x, z: NETHER.z, r: 60, n: 5 },
   { type: 'herb_yeongji', x: NETHER.x, z: NETHER.z, r: 60, n: 5 },
+  { type: 'herb_yeongji', x: 372, z: -120, r: 70, n: 7 },
+  { type: 'ore_jade', x: 440, z: -140, r: 44, n: 7 },
+  { type: 'ore_copper', x: 400, z: -40, r: 50, n: 4 },
+  { type: 'wood_pine', x: 330, z: -150, r: 40, n: 5 },
   ...ZONES.filter((o) => !isNorth(o.z)).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.95, n: 2 })),
   { type: 'chest', x: -120, z: 340, r: 90, n: 2 }, { type: 'chest', x: 90, z: 360, r: 90, n: 2 },      // 남쪽 바닷가
   { type: 'chest', x: 300, z: 230, r: 80, n: 2 }, { type: 'chest', x: -350, z: 90, r: 80, n: 2 }, { type: 'chest', x: 380, z: -80, r: 70, n: 1 },
@@ -452,6 +480,11 @@ export const STRUCTURES = {
   bonfire: { w: 2.6, d: 2.6, solid: true, round: true, name: '화톳불' },
   sailboat: { w: 4, d: 11, solid: false, name: '황포돛배' },
   icecrag: { w: 5, d: 5, solid: true, round: true, name: '얼음 바위' },
+  // 바람벌
+  sotdae: { w: 0.5, d: 0.5, solid: true, round: true, name: '솟대' },
+  strawman: { w: 0.5, d: 0.5, solid: true, round: true, name: '허수아비' },
+  wreck: { w: 4.6, d: 12, solid: true, name: '난파선' },
+  vane: { w: 1.2, d: 1.2, solid: true, round: true, name: '바람개비' },
   // 마을의 작은 살림(decor): 클라이언트가 마을마다 한 덩어리로 그린다
   lanternline: { w: 9, d: 0.6, solid: false, decor: true, name: '등 줄' },
   clothline: { w: 5, d: 1.2, solid: true, decor: true, name: '천 널이' },
@@ -551,6 +584,13 @@ STRUCTURE_LIST.push(
   { kind: 'jangseung', x: -66, z: -381, rot: 0.35, town: null },
   { kind: 'jangseung', x: -50, z: -375, rot: 0.35, town: null },
   { kind: 'cairn', x: -10, z: -392, rot: 0, town: null },
+  // 바람벌: 벼랑 주막과 솟대 길, 떠밀려 온 배들
+  { kind: 'tavern', x: 359.5, z: -54.5, rot: -P * 0.72, town: null }, { kind: 'bench', x: 349.6, z: -57.6, rot: 0.5, town: null, decor: true }, { kind: 'bench', x: 354.6, z: -65.4, rot: -0.7, town: null, decor: true },
+  { kind: 'jars', x: 365.6, z: -61.6, rot: 0.2, town: null, decor: true }, { kind: 'haystack', x: 343.2, z: -51.4, rot: 0, town: null, decor: true }, { kind: 'haystack', x: 345.8, z: -49.4, rot: 0, town: null, decor: true }, { kind: 'cart', x: 340.6, z: -55.4, rot: 0.9, town: null, decor: true }, { kind: 'banner', x: 344.6, z: -66.6, rot: 0.7, town: null, decor: true },
+  { kind: 'vane', x: 364.4, z: -70.6, rot: 0.6, town: null }, { kind: 'vane', x: 338.4, z: -62.2, rot: 2.3, town: null }, { kind: 'pavilion', x: 457, z: -153, rot: -0.8, town: null },
+  ...[[330.6, -52.4], [340.6, -65.4], [362.6, -83.6], [376.4, -94.8], [394.2, -108.6], [407.4, -117.4], [423.6, -127.8], [437, -139.2], [400.6, -80.2], [424.2, -65.6]].map(([x, z], i) => ({ kind: 'sotdae', x, z, rot: i * 1.7, town: null })),
+  ...[[322, -118, 0.4], [351, -146, 2.6], [334, -154, 1.2], [362, -122, 3.6], [316, -140, 5.1], [346, -112, 4.2], [372, -140, 0.9]].map(([x, z, rot]) => ({ kind: 'strawman', x, z, rot, town: null })),
+  { kind: 'wreck', x: 453.6, z: -49, rot: 0.75, town: null }, { kind: 'wreck', x: 451.6, z: 10, rot: -0.35, town: null }, { kind: 'cairn', x: 452, z: -148, rot: 0, town: null }, { kind: 'cairn', x: 431, z: -38, rot: 0, town: null },
   // 흰뫼
   { kind: 'pavilion', x: 70, z: -846, rot: 0.8, town: null },      // 얼음못 정자
   { kind: 'cairn', x: -13, z: -968, rot: 0, town: null }, { kind: 'cairn', x: 13, z: -968, rot: 0, town: null },      // 하늘못 어귀
@@ -594,6 +634,10 @@ export const NPCS = [
   npc('merchant_sanchae', '덕팔', '심마니', 'sanchae', 7, -6, -P / 6, ['shop'], 'merchant', 'general'),
   npc('tailor_sanchae', '도담', '침선장', 'sanchae', -13.3, -8.8, P * 0.32, ['shop', 'sew'], 'tailor', 'sew3'),
   npc('trader_sanchae', '흑돌', '숯장수', 'sanchae', -7, 16, P * 0.9, ['trade'], 'trader'),
+
+  npc('piper_reed', '소슬', '피리장이', null, 347.4, -61.4, -2.1, ['quest'], 'piper'),
+  npc('tavern_reed', '끝순', '벼랑 주모', null, 354.4, -60.2, -P * 0.72, ['cook', 'quest'], 'tavern', 'food3'),
+  npc('merchant_reed', '도래', '떠돌이 장수', null, 341.8, -58.2, 2.2, ['shop', 'quest'], 'merchant', 'general3'),
 ];
 // 배를 타고 바다를 건넌다: 뱃사공 → 닿는 곳
 export const FERRY = {

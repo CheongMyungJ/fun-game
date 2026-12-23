@@ -8,7 +8,7 @@ import { fadeMaterial } from './scatter.js';
 
 const EIGHTH = Math.PI / 4;
 // 등불이 달린 높이
-const LAMP_Y = { candle: 0.96, lamp: 0.35, brazier: 0.5, stove: 0.35, pole: 1.95, stonelamp: 1.75, anvil: 0.85, t_fox: 0.8, k_yeoul: 0.45 };
+const LAMP_Y = { candle: 0.96, lamp: 0.35, brazier: 0.5, stove: 0.35, pole: 1.95, stonelamp: 1.75, anvil: 0.85, t_fox: 0.8, sealamp: 0.32, k_yeoul: 0.45 };
 export const itemHeight = (k) => (furnGeo(k).top ||= Math.max(0.3, new THREE.Box3().setFromBufferAttribute(furnGeo(k).main.attributes.position).max.y));
 
 export class HomeScene {

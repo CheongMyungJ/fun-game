@@ -923,10 +923,11 @@ export class FX {
   // 맞은 몸에서 튀는 것: 털·나뭇조각·돌조각·비늘
   debris(x, y, z, { p = 0.4, dir = null, size = 1, mat = 'flesh', tint = '#c0a080', tint2 = '#ffffff' } = {}) {
     const P = this.parts, a = C(tint), b = C(tint2), dx = dir ? dir[0] : 0, dz = dir ? dir[1] : 0;
-    const n = this._n((mat === 'stone' || mat === 'wood' ? 5 : 4) + 7 * p), out = (mat === 'fur' ? 3 : 4.6) * (0.7 + 0.7 * p);
+    const n = this._n((mat === 'stone' || mat === 'wood' ? 5 : mat === 'straw' ? 8 : 4) + 7 * p), out = (mat === 'fur' ? 3 : 4.6) * (0.7 + 0.7 * p);
     for (let i = 0; i < n; i++) {
       const vx = dx * out * rnd(0.3, 1.3) + rnd(-2, 2), vz = dz * out * rnd(0.3, 1.3) + rnd(-2, 2), vy = rnd(0.6, 3.6) * (0.7 + 0.5 * p), c = i % 3 ? a : b;
       if (mat === 'fur') P.spawn(SH.streak, x + vx * 0.07, y + vy * 0.09, z + vz * 0.07, vx * 1.5, vy * 1.4, vz * 1.5, rnd(0.3, 0.6), 0.075 * size, 0.05 * size, a, lite(tint), 9, 2.4, -rnd(2, 3.6), 1);      // 털 뭉치
+      else if (mat === 'straw') P.spawn(SH.streak, x + vx * 0.05, y + vy * 0.06, z + vz * 0.05, vx * 0.9, vy * 1.1, vz * 0.9, rnd(0.5, 1.0), 0.09 * size, 0.07 * size, c, lite(tint2), 5, 2.2, 0.32, 1);      // 지푸라기
       else if (mat === 'stone' || mat === 'wood') P.spawn(SH.shard, x, y, z, vx, vy * 1.3, vz, rnd(0.4, 0.75), rnd(0.12, 0.3) * size, rnd(0.08, 0.2) * size, c, lite(tint), 17, 0.5, 0, 1, rnd(0, 6.28), rnd(-14, 14));
       else P.spawn(SH.shard, x, y, z, vx, vy, vz, rnd(0.25, 0.5), rnd(0.09, 0.2) * size, 0.05 * size, c, mat === 'scale' ? WHITE : lite(tint), 13, 1.2, 0, 1, rnd(0, 6.28), rnd(-12, 12));
     }
@@ -1258,7 +1259,8 @@ export class FX {
     const cA = C(color), cL = lite(color), cD = deep(color);
     const g = this._take('proj:' + kind, () => {
       const grp = new THREE.Group();
-      if (kind === 'arrow') {
+      if (kind === 'crow') { const c = this.makeCrow(); grp.add(c); grp.userData.crow = c; }
+      else if (kind === 'arrow') {
         const shaft = new THREE.Mesh(arrowGeo(), new THREE.MeshBasicMaterial({ color: '#fff6dc', fog: false }));
         const lance = makeLanceMesh();
         grp.add(shaft, lance);
@@ -1276,7 +1278,8 @@ export class FX {
     });
     const ud = g.userData;
     let s = 0.3;
-    if (kind === 'arrow') {
+    if (kind === 'crow') { ud.crow.rotation.set(0.12, 0, 0); ud.crow.scale.setScalar(1.25); }
+    else if (kind === 'arrow') {
       const k = big ? 1.7 : 1;
       ud.shaft.scale.set(k, k, big ? 1.35 : 1);
       const lu = ud.lance.material.uniforms;
@@ -1339,6 +1342,9 @@ export class FX {
           P.spawn(SH.flame, px + rnd(-0.25, 0.25), py + rnd(-0.3, 0.1), pz + rnd(-0.25, 0.25), dirX * speed * 0.3, rnd(0.8, 2.6), dirZ * speed * 0.3, rnd(0.22, 0.38), s * 1.1, s * 0.6, cA, C(core), 0, 2, 0, 0.7, rnd(-0.5, 0.5));
           if (Math.random() < 0.4) P.spawn(SH.puff, px, py + 0.1, pz, rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4), 0.5, 0.3, 0.7, C('#4a4048'), C('#7a6c72'), 0, 1, 0, 1, rnd(0, 6.28), 0, 0.05, 0.6);
         }
+      } else if (kind === 'crow') {
+        ud.crow.userData.flap(traveled / speed); ud.crow.rotation.z = Math.sin(traveled * 0.9) * 0.3;
+        while (emit > 0.09) { emit -= 0.09; P.spawn(SH.shard, px, py, pz, rnd(-0.8, 0.8), rnd(-0.6, 0.4), rnd(-0.8, 0.8), rnd(0.4, 0.8), 0.12, 0.05, C('#2a3044'), C('#4a5474'), 2, 1.4, 0, 1, rnd(0, 6), rnd(-6, 6)); }
       } else if (kind === 'crescent') {
         while (emit > 0.05) { emit -= 0.05; P.spawn(SH.glint, px + rnd(-rad, rad), py + rnd(-0.4, 0.4), pz + rnd(-rad, rad), 0, 0.4, 0, 0.3, 0.34, 0.12, cA, WHITE, 0, 0, 0, 0.3, rnd(0, 1.5)); }
       } else if (kind === 'bolt') {

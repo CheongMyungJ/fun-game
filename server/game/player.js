@@ -145,7 +145,7 @@ export function createPlayer(id, ws, row, acc, now) {
     parry: null, orbs: null, hawk: null, store: null, awk: d.awk, pro: d.pro, two: 0, flowUntil: 0, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
     thunderAt: 0, echoN: 0, thornAt: 0, undyingAt: 0, foxAt: 0,
     grid: null, run: null, mem: null, ret: null, lastTrialAt: 0,
-    actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, stealthUntil: 0, duelHurt: 0,
+    actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, pullUntil: 0, stealthUntil: 0, duelHurt: 0,
     horses: d.horses, ride: null, rideM: 0, rideNo: 0, dashUntil: 0, dashAt: 0, tame: null,      // 말(horse.js)
     mates: d.mates, band: [], mateSayAt: 0,                                                      // 동료(mates.js)
     home: d.home, room: null,                                                                    // 우리 집(home.js). room: 들어가 있는 집

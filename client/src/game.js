@@ -16,6 +16,7 @@ import { Sfx } from './sfx.js';
 import { Music } from './music.js';
 import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, playCold, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
+import { playPull, makeCrow } from './reedfx.js';
 import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
@@ -353,6 +354,7 @@ export class Game {
         openPanel('player', { id: ent.id, name: ent.name, classId: ent.classId, lv: ent.lv, look: ent.wantLook || ent.look });
       }
     };
+    this.fx.makeCrow = makeCrow;
     this.fx.findHit = (x, z, rad, hostile, skip) => (hostile && this.arts.zones.size && this.arts.blocks(x, z) ? { ward: true } : this.ents.findHit(x, z, rad, hostile, skip));
     events.on('panel', (m) => { const id = m.open && m.name === 'talk' ? m.arg : null; if (id || this.talking) this.talkWith(id); });
     events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
@@ -404,6 +406,7 @@ export class Game {
     net.on('matk', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'm') playMonsterAttack(this, ent, m); });
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));
+    net.on('pull', (m) => playPull(this, m));
     net.on('evade', (m) => { const ent = E.get(m.id); if (ent) playEvade(this, ent); });
     net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
     net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });

@@ -270,9 +270,10 @@
 .dn.taken { color: #ff7a6b; } .dn.miss { color: #d5dfea; font-size: calc(14 * var(--u)); } .dn.heal { color: var(--good); }
 .dn.other { color: #d8dde4; font-size: calc(13 * var(--u)); opacity: 0.85; }
 .dn.off { display: none; }
-.dn.parry, .dn.cut { font-size: calc(25 * var(--u)); animation: dncrit 0.95s cubic-bezier(.2,.9,.3,1) forwards; }
+.dn.parry, .dn.cut, .dn.caught { font-size: calc(25 * var(--u)); animation: dncrit 0.95s cubic-bezier(.2,.9,.3,1) forwards; }
 .dn.parry { color: #fff; -webkit-text-stroke: calc(3.2 * var(--u)) #d0660a; }
 .dn.cut { color: #fff; -webkit-text-stroke: calc(3.2 * var(--u)) #2060c8; }
+.dn.caught { color: #fff; -webkit-text-stroke: calc(3.2 * var(--u)) #a8481a; }
 .dn.back::after, .dn.block::after { content: '배후'; margin-left: 0.25em; font-size: calc(11 * var(--u)); color: #ffd0f0; vertical-align: 0.4em; }
 .dn.block { color: #b8c0cc; font-size: calc(16 * var(--u)); } .dn.block::after { content: '막힘'; color: #d5dbe4; }
 /* 터지듯 커졌다가 때린 쪽으로 포물선을 그리며 떨어진다 */

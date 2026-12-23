@@ -15,9 +15,10 @@
 //   버릇: whiff(빗나가면 이만큼 비틀거린다), feint(이 확률로 한 박자 늦게 친다), brk(도중에 끊을 수 있는 큰 기술: '맥 끊기'),
 //         dive(예고하는 동안 물·땅속에 숨어 때릴 수 없다), trail(돌진한 자리에 불길이 남는다 { rad, delay, mult })
 //
-//         cold(맞으면 이 초 동안 몸이 얼어 발이 느려진다), behind(hop: 물러나지 않고 대상의 등 뒤에 나타난다)
+//         cold(맞으면 이 초 동안 몸이 얼어 발이 느려진다), pull(맞으면 몬스터 앞으로 끌려간다), behind(hop: 물러나지 않고 대상의 등 뒤에 나타난다)
 //
 // 몬스터의 버릇: split(쓰러지면 작은 것 둘로 갈라진다), guard(앞에서 때리면 이만큼 막는다. 틈이나 등 뒤를 노려야 한다), pack(이 안의 동무와 함께 덤빈다), stalk(숨어서 다가온다),
+//   sham(허수아비인 척 서 있다가 다가오면 덤빈다. 먼저 알아보고 때리면 크게 다친다), fly(날아다닌다. 제풀에 비틀거리는 동안은 땅에 내려앉는다),
 //   avenge(동무가 쓰러지면 날뛴다), deathHaz(쓰러진 자리가 터진다), thief(때리면서 엽전을 빼앗는다).  habit: 처음 만났을 때 알려 주는 한 줄
 //
 // phases[]: 우두머리의 단계. 체력이 at 비율 아래로 내려가면 넘어간다. haste(움직임·재사용), atk(공격력), call({ m, n } 졸개를 부른다), text(알림)
@@ -224,6 +225,52 @@ export const MONSTERS = {
     drops: [{ id: 'gang_scale', p: 1, n: [1, 1] }, { id: 'c_body_yongpo', p: 0.12, n: [1, 1] }, { id: 'ember', p: 1, n: [5, 8] }, { id: 'stone_w', p: 1, n: [4, 6] }, { id: 'stone_a', p: 1, n: [4, 6] }, { id: 'jade', p: 1, n: [4, 7] }, { id: 'essence', p: 1, n: [40, 70] }],
     eq: { p: 1, tier: 6, minRarity: 2 },
     look: { arch: 'serpent', scale: 2.3, body: '#7a1f18', belly: '#e8b060', horns: 2, eyes: '#ffe04a', glow: '#ff6a1a' },
+  },
+
+  // ---------------------------------------------------------------- 바람벌 (25~29)
+  heojaebi: {
+    name: '허재비', sham: true, habit: '진짜 허수아비 틈에 섞여 꼼짝 않습니다. 고개를 돌리는 놈을 찾아 먼저 때리면 크게 휘청입니다.', lv: 25, hp: 5150, atk: 207, def: 19, xp: 850, gold: [25, 56], speed: 4.3, aggro: 6, leash: 32, radius: 0.7,
+    attacks: [
+      { shape: 'arc', range: 3.1, angle: 150, windup: 0.5, feint: 0.25, mult: 1, cd: 1.8, trigger: 2.6, recover: 0.35 },
+      { shape: 'circle', rad: 3.5, fwd: 0, windup: 0.8, mult: 1.3, cd: 6, trigger: 2.8, recover: 0.5, next: 1, nextP: 0.35 },
+      { shape: 'circle', rad: 3, atTarget: true, leap: true, windup: 0.9, mult: 1.35, cd: 7.5, trigger: 10, recover: 0.7 },
+      { shape: 'proj', speed: 12, range: 18, rad: 0.7, n: 3, spread: 40, windup: 0.7, mult: 0.8, cd: 8, trigger: 13, recover: 0.4 },
+    ],
+    drops: [{ id: 'straw_doll', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.06, n: [1, 1] }, { id: 'pot_hp3', p: 0.07, n: [1, 1] }], eq: { p: 0.083, tier: 6 },
+    look: { arch: 'biped', reed: 'straw', scale: 1.12, skin: '#d9b45e', cloth: '#5a6a92', eyes: '#ff8a3a', glow: '#ff9a3a' },
+  },
+  gale: {
+    name: '회오리매', fly: true, habit: '하늘에서 내리꽂힙니다. 옆으로 피하면 땅에 처박혀 한동안 날지 못하니 그때 몰아치세요.', lv: 26, hp: 5300, atk: 218, def: 16, xp: 900, gold: [26, 58], speed: 5.4, aggro: 14, leash: 38, radius: 0.85,
+    attacks: [
+      { shape: 'arc', range: 3, angle: 120, windup: 0.45, mult: 1, cd: 1.9, trigger: 2.6, recover: 0.4 },
+      { shape: 'rect', len: 12, wid: 2.6, charge: true, whiff: 2.4, windup: 0.9, mult: 1.55, cd: 5.5, trigger: 12, recover: 0.6 },
+      { shape: 'haz', pat: 'line', n: 5, gap: 0.12, rad: 1.9, delay: 0.8, windup: 0.6, mult: 1.1, cd: 8, trigger: 12, recover: 0.4 },
+      { shape: 'hop', dist: 7, windup: 0.35, mult: 0, cd: 9, trigger: 3, recover: 0.2 },
+    ],
+    drops: [{ id: 'gale_feather', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.06, n: [1, 1] }, { id: 'pot_mp2', p: 0.08, n: [1, 1] }], eq: { p: 0.084, tier: 6 },
+    look: { arch: 'bird', scale: 1.25, body: '#7a5a3e', belly: '#f3e6cc', eyes: '#ffd23a', glow: '#9ae8ff' },
+  },
+  susal: {
+    name: '수살귀', habit: '사슬 닻을 던져 끌어당깁니다. 닻이 날아오면 옆으로 구르세요. 끌려가면 곧바로 내려칩니다.', lv: 27, hp: 6350, atk: 232, def: 21, xp: 965, gold: [28, 62], speed: 3.7, aggro: 12, leash: 32, radius: 0.85, amphibious: true,
+    attacks: [
+      { shape: 'arc', range: 3.1, angle: 130, windup: 0.55, mult: 1, cd: 2, trigger: 2.6, recover: 0.4 },
+      { shape: 'rect', len: 12, wid: 1.9, pull: 1, windup: 0.95, mult: 0.7, cd: 7, trigger: 11.5, recover: 0.15, next: 2 },
+      { shape: 'circle', rad: 3.4, fwd: 1.4, windup: 0.75, mult: 1.45, cd: 5, trigger: 2.8, recover: 0.7 },
+      { shape: 'circle', rad: 3.2, atTarget: true, leap: true, dive: true, windup: 1.25, mult: 1.3, cd: 11, trigger: 13, recover: 0.6 },
+    ],
+    drops: [{ id: 'sea_lantern', p: 0.42, n: [1, 1] }, { id: 'stone_w', p: 0.06, n: [1, 1] }, { id: 'pot_hp3', p: 0.07, n: [1, 2] }], eq: { p: 0.085, tier: 6 },
+    look: { arch: 'biped', reed: 'drowned', scale: 1.2, skin: '#7fa8a4', cloth: '#2f4a5e', eyes: '#8affe4', glow: '#6affdc' },
+  },
+  topge: {
+    name: '탑게', guard: 0.7, habit: '집게와 돌탑이 앞을 막습니다. 옆으로 들이받다 빗나가면 탑 무게에 뒤집히니 그때 배를 치세요.', lv: 28, hp: 7100, atk: 245, def: 30, xp: 1070, gold: [30, 66], speed: 3.5, aggro: 11, leash: 30, radius: 1.15, amphibious: true,
+    attacks: [
+      { shape: 'arc', range: 3.4, angle: 120, windup: 0.6, mult: 1, cd: 2.1, trigger: 2.8, recover: 0.45, next: 0, nextP: 0.3 },
+      { shape: 'rect', len: 10, wid: 3.2, charge: true, whiff: 3, windup: 0.9, mult: 1.5, cd: 6.5, trigger: 10, recover: 0.6 },
+      { shape: 'circle', rad: 4.2, fwd: 0, windup: 0.95, mult: 1.35, cd: 7, trigger: 3.2, recover: 0.6 },
+      { shape: 'haz', pat: 'rain', n: 5, rad: 1.8, spread: 6, delay: 1, windup: 0.6, mult: 1.1, cd: 10, trigger: 13, recover: 0.4 },
+    ],
+    drops: [{ id: 'tower_stone', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.07, n: [1, 1] }, { id: 'pot_hp3', p: 0.07, n: [1, 2] }], eq: { p: 0.087, tier: 6 },
+    look: { arch: 'crab', scale: 1.15, skin: '#c8553a', belly: '#ffe2bc', stone: '#a8aca0', eyes: '#20182a', glow: '#ffc06a' },
   },
 
   // ---------------------------------------------------------------- 흰뫼 (30~40)

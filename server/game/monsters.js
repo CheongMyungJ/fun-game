@@ -1,7 +1,8 @@
 // 몬스터: 스폰, AI(배회 → 추격 → 예고 공격 → 경직 → 귀환), 우두머리 단계, 위험 지대, 사망 처리
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
-import { terrainHeight, inTown, inBounds } from '../../shared/world.js';
-import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN } from '../../shared/protocol.js';
+import { terrainHeight, inTown, inBounds, walkable } from '../../shared/world.js';
+import { insideSolid } from '../../shared/collision.js';
+import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN, ST_SHAM } from '../../shared/protocol.js';
 import { hurtDamage } from '../../shared/formulas.js';
 import { inShape } from '../../shared/geom.js';
 import { spawnProjectiles, damagePlayer, chill } from './combat.js';
@@ -69,6 +70,7 @@ export function createMonster(world, def, x, z, o = {}) {
     stunUntil: 0, slowUntil: 0, slowPct: 0, weakUntil: 0, weakPct: 0, moodUntil: 0, diving: false, stalkAt: 0, spin: 0, spinAt: 0, purse: null,
     dmgBy: new Map(), nextScan: now + Math.random() * 400, nextWander: now + 2000 + Math.random() * 6000, wander: null,
   };
+  if (def.sham) m.st = ST_SHAM;
   world.monsters.set(m.id, m);
   gridOf(world, m).add(m);
   return m;
@@ -147,7 +149,7 @@ export function engage(world, m, p, alone = false) {
     m.awake = true;
     // 큰 기술이 처음부터 줄줄이 나오지 않게 조금씩 미뤄 둔다
     m.def.attacks.forEach((a, i) => { if (a.cd > 5) m.atkReady[i] = Math.max(m.atkReady[i], world.now + a.cd * 1000 * (0.15 + 0.45 * Math.random())); });
-    world.setSt(m, m.st | ST_COMBAT);
+    world.setSt(m, (m.st & ~ST_SHAM) | ST_COMBAT);
   } else if (!m.target) {
     m.target = p.id;
   }
@@ -185,6 +187,7 @@ function idle(world, m, now, dt) {
     const t = findTarget(world, m, m.run ? m.def.aggro : m.def.aggro * world.weather(m.x, m.z).sight);
     if (t) { engage(world, m, t); return; }
   }
+  if (m.def.sham) { if (!(m.st & ST_SHAM)) world.setSt(m, m.st | ST_SHAM); return; }       // 밭 가운데 꼼짝 않고 서 있는다
   if (m.wander) {
     if (stepToward(world, m, m.wander.x, m.wander.z, m.def.speed * 0.4, dt)) { m.wander = null; setMv(world, m, 0); }
   } else if (now >= m.nextWander) {
@@ -306,12 +309,33 @@ function monsterHit(world, m, p, a) {
   const dmg = hurtDamage(atkOf(world, m), a.mult, p.stats.def, m.def.lv, Math.random());
   damagePlayer(world, m.id, p, dmg);
   if (a.cold) chill(world, p, a.cold);
+  if (a.pull && !p.dead) haul(world, m, p);
   // 도깨비는 때리면서 엽전을 슬쩍한다. 잡으면 두 배로 돌려받는다
   if (m.def.thief && !m.dead && !p.dead) {
     const n = Math.min(p.gold, m.def.lv * 2);
     if (n > 0) { p.gold -= n; (m.purse ||= new Map()).set(p.id, (m.purse.get(p.id) || 0) + n); world.sendGold(p); world.send(p, { t: 'steal', id: m.id, n }); }
   }
   if (m.def.elite === 'leech' && !m.dead) { m.hp = Math.min(m.mhp, m.hp + dmg * 4); world.sendHp(m); }
+}
+
+// 사슬에 걸려 몬스터 앞으로 끌려간다. 끌려가는 동안은 보내오는 자리를 듣지 않는다
+function haul(world, m, p) {
+  const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), gap = m.def.radius + 1.3;
+  if (d < gap + 0.6 || p.run?.dun || p.pullUntil > world.now) return;
+  let x = p.x, z = p.z;
+  for (let s = d - 0.5; ; s -= 0.5) {
+    const k = Math.max(gap, s) / d, nx = m.x + dx * k, nz = m.z + dz * k;
+    if (!walkable(nx, nz) || insideSolid(nx, nz, 0.35)) break;
+    x = nx; z = nz;
+    if (s <= gap) break;
+  }
+  const far = Math.hypot(x - p.x, z - p.z);
+  if (far < 0.6) return;
+  const dur = 0.16 + far * 0.018;
+  p.pullUntil = world.now + dur * 1000 + 120;
+  p.x = x; p.z = z; p.r = Math.atan2(m.x - x, m.z - z); p.mv = 0;
+  gridOf(world, p).update(p);
+  world.sendNear(p, { t: 'pull', id: p.id, s: m.id, x: r2(x), z: r2(z), dur: r2(dur) });
 }
 
 // ---------------------------------------------------------------- 위험 지대: 바닥에 예고가 뜨고 delay 뒤에 터진다

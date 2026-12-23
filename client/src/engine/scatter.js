@@ -24,6 +24,7 @@ const BIOME_TREES = {
   marsh: { d: 0.14, types: [['willow', 0.6], ['dead', 0.4]] },
   ruins: { d: 0.1, types: [['dead', 0.3], ['pine', 0.3], ['ginkgo', 0.18], ['broadleaf', 0.22]] },
   hill: { d: 0.17, types: [['dead', 0.7], ['pine', 0.3]] },
+  reed: { d: 0.028, types: [['pine', 0.84], ['dead', 0.16]] },
   nether: { d: 0.11, types: [['dead', 0.92], ['pine', 0.08]] },
   north: { d: 0.13, types: [['fir', 0.46], ['pine', 0.36], ['dead', 0.18]] },
   snowfield: { d: 0.05, types: [['fir', 0.44], ['pine', 0.38], ['dead', 0.18]] },

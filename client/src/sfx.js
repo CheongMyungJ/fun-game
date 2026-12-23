@@ -232,6 +232,8 @@ export class Sfx {
       case 'ward': [196, 294, 392].forEach((f, i) => T('sine', f, f, 0.9, 0.15, i * 0.02)); T('triangle', 1175, 1175, 0.7, 0.06, 0.06); N('bandpass', 500, 2400, 0.4, 0.12, 1); break;
       case 'well': T('sine', 90, 260, 0.6, 0.26); N('bandpass', 300, 1500, 0.7, 0.2, 2); T('triangle', 440, 220, 0.5, 0.08, 0.1); break;
       case 'howl': T('sine', 300, 620, 0.35, 0.2); T('sine', 620, 480, 0.6, 0.2, 0.32); T('triangle', 610, 470, 0.6, 0.06, 0.34); break;
+      case 'caw': for (let i = 0; i < 3; i++) { const d = i * 0.17 + Math.random() * 0.03; T('sawtooth', 760, 470, 0.13, 0.07, d); T('square', 1130, 720, 0.12, 0.025, d + 0.005); N('bandpass', 1500, 950, 0.13, 0.26, 2.4, d); } break;
+      case 'rustle': N('highpass', 3400, 6800, 0.11, 0.2, 0.7); N('bandpass', 2200, 1300, 0.09, 0.16, 1.2, 0.015); break;
       // ---- 우리 집: 나무 대문, 고양이의 가르랑, 그네
       case 'door': for (let i = 0; i < 7; i++) T('sawtooth', 210 + i * 16 + Math.random() * 20, 190 + i * 18, 0.05, 0.045, i * 0.055 + Math.random() * 0.02); N('bandpass', 900, 500, 0.4, 0.1, 3); T('sine', 130, 60, 0.16, 0.36, 0.42); N('lowpass', 1500, 260, 0.1, 0.34, 1, 0.42); break;
       case 'purr': for (let i = 0; i < 26; i++) { N('lowpass', 300, 120, 0.034, 0.3 * Math.sin(((i + 1) / 28) * Math.PI), 1, i * 0.045); } T('sine', 620, 780, 0.16, 0.07); T('sine', 780, 540, 0.2, 0.06, 0.15); break;
@@ -287,7 +289,7 @@ export class Sfx {
       case 'fail': this._tone('square', 220, 140, 0.2, 0.12); break;
       case 'ok': this._tone('triangle', 660, 990, 0.16, 0.18); break;
       case 'bite': this._tone('sine', 1300, 1300, 0.07, 0.25); this._tone('sine', 1300, 1300, 0.07, 0.25, 0.12); break;
-      case 'cast': N('bandpass', 700, 2600, 0.24, 0.2, 1.4); T('sine', 300, 620, 0.2, 0.05); break;
+      case 'castLine': N('bandpass', 700, 2600, 0.24, 0.2, 1.4); T('sine', 300, 620, 0.2, 0.05); break;
       case 'hooked': T('triangle', 260, 520, 0.12, 0.24); N('bandpass', 1500, 600, 0.2, 0.3, 1); T('sine', 90, 60, 0.18, 0.3); break;
       case 'reel': N('bandpass', 3200, 2600, 0.022, 0.13, 5); T('square', 1500, 1300, 0.012, 0.03); break;
       case 'tug': T('sine', 240, 170, 0.16, 0.16); break;
@@ -299,7 +301,6 @@ export class Sfx {
       case 'chop': case 'chop2': N('lowpass', 1500, 260, 0.1, 0.45); T('sine', 190, 95, 0.12, 0.34); T('triangle', 620, 300, 0.07, 0.16); if (name === 'chop2') T('triangle', 1240, 1180, 0.25, 0.07, 0.03); break;
       case 'miss': N('bandpass', 600, 300, 0.1, 0.12, 1); break;
       case 'splash': N('bandpass', 1200, 500, 0.25, 0.3, 0.7); break;
-      case 'chop': N('lowpass', 1800, 400, 0.07, 0.4); T('square', 300, 150, 0.05, 0.08); break;
       case 'die': this._tone('sawtooth', 300, 50, 0.6, 0.25); this._noise('lowpass', 800, 100, 0.5, 0.2); break;
       default: break;
     }

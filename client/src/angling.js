@@ -65,7 +65,7 @@ export class Angler {
       p.fishing = this.S;
       K.root.visible = false; K.hole.visible = this.S.ice; K.hole.position.set(at.x, this.S.y, at.z); K.shade.material.opacity = 0;
       ent.model.play('fishCast', 0.6);
-      g.sfx.play('cast');
+      g.sfx.play('castLine');
       g.ents.schedule(ent, 0.6, () => { if (this.S) ent.model.play('fishIdle', 600, { loop: true }); });
       events.emit('fishing', { state: 'wait' });
       return;

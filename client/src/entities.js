@@ -13,11 +13,12 @@ import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
 import { lookString, parseLook } from '@shared/looks.js';
 import { eliteGlow, coldMist, darkMist } from './combatfx.js';
+import { unmask, crashDown } from './reedfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES, SPAWNS } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
-import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN } from '@shared/protocol.js';
+import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { groundAt, heightAt, normalAt } from './engine/terrain.js';
@@ -199,6 +200,7 @@ export class Entities {
         if (ent.model.standIn) whenMonster(e.m).then(() => this._arrive(ent));
         if (shade) { ent.glow = '#5a3ad0'; ent.glowCore = '#a08aff'; ent.two = 1; if (e.ph) this.setStance(ent, 0); }
         if (e.fm) { ent.form = e.fm; ent.model.setForm?.(e.fm, true); }
+        this._bear(ent, true);
         if (e.sm) { ent.small = true; ent.radius *= 0.62; ent.height *= 0.62; ent.group.scale.multiplyScalar(0.62); }
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = lv - (state.me?.lv || 1);
@@ -281,6 +283,7 @@ export class Entities {
     this.scene.remove(o); this.scene.add(g);
     ent.model = m; ent.group = g; ent.height = (m.height || ent.height) * k; ent.olOn = true;
     if (ent.form) m.setForm?.(ent.form, true);
+    this._bear(ent, true);
     if (ent.st & ST_STEALTH) m.setStealth(true);
     if (ent.dead) m.setDead(true, true);
   }
@@ -386,7 +389,17 @@ export class Entities {
     const was = ent.st;
     ent.st = st;
     if ((st & ST_STEALTH) !== (was & ST_STEALTH)) ent.model?.setStealth?.(!!(st & ST_STEALTH));
+    if ((st ^ was) & (ST_SHAM | ST_STUN)) this._bear(ent);
+    if ((was & ST_SHAM) && !(st & ST_SHAM) && !ent.dead) unmask(this.game, ent);
     if (ent.plate) { ent.plate.classList.toggle('stun', !!(st & ST_STUN) && !(st & ST_BROKEN)); ent.plate.classList.toggle('broken', !!(st & ST_BROKEN)); }
+  }
+
+  // 허수아비 흉내, 나자빠짐처럼 몸가짐으로 드러나는 상태
+  _bear(ent, now = false) {
+    const m = ent.model, down = !!(ent.st & ST_STUN);
+    m?.setSham?.(!!(ent.st & ST_SHAM), now);
+    if (!m?.setDown || m.down === down) return;
+    m.setDown(down, now); if (down && !now && !ent.dead) crashDown(this.game, ent);
   }
 
   // ---------------------------------------------------------- 스냅샷
@@ -504,6 +517,7 @@ export class Entities {
   // 눈길과 발밑: 가까이 있는 이들은 상대를 바라보고, 울퉁불퉁한 땅에 발을 맞춘다
   _pose(ent, dist) {
     const m = ent.model;
+    if (m.setSham) m.look = dist < 14 && this.me ? clamp(angleDiff(Math.atan2(this.me.x - ent.x, this.me.z - ent.z), ent.r), -1.3, 1.3) : 0;      // 허수아비가 슬며시 이쪽을 본다
     if (m.lookYaw === undefined) return;
     m.ground = dist < 22 && !ent.horse && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) && !(ent.hy > 0) ? groundAt : null;
     let t = null;
@@ -664,7 +678,7 @@ export class Entities {
       const pl = ent.plate;
       if (!pl) continue;
       let show = !far && showNames;
-      if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & ST_STEALTH) && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
+      if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & (ST_STEALTH | ST_SHAM)) && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
       else if (ent.kind === 'n') show = ent.up && dist < 16;
       else if (ent.kind === 'o') show = ent.usable && dist < 18;
       else if (ent.kind === 'e') show = !ent.dead && dist < 40;

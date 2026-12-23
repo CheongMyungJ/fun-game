@@ -1,7 +1,7 @@
 // 지도·설정 패널
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
-import { TOWNS, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, ICE, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
+import { TOWNS, REED_CAMP, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, ICE, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
 import { DUNGEONS } from '@shared/dungeons.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -117,6 +117,7 @@ export function mapPanel(ctx) {
         TOWNS.filter(here).map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
           h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,
           focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
+        here(REED_CAMP) ? h('div', { class: 'map-row' }, h('b', null, '벼랑 주막', h('small', null, ' 바람벌의 쉼터')), goBtn(REED_CAMP.x, REED_CAMP.z, '벼랑 주막')) : null,
         h('h4', null, '사냥터'),
         ZONES.filter(here).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
           h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, `Lv.${z.lv[0]}~${z.lv[1]}`), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),

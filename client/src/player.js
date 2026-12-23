@@ -100,7 +100,8 @@ export class PlayerController {
     if (!ent || !me) return;
     this.t += dt;
     if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
-    if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; return; }
+    if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
+    if (this.drag) { this._drag(dt); return; }
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
@@ -280,8 +281,21 @@ export class PlayerController {
     ent.x = ent.tx = x; ent.z = ent.tz = z;
     if (r !== undefined) ent.r = ent.tr = r;
     this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
-    this.lastSent = { x, z, r: ent.r, m: 0 };
+    this.lastSent = { x, z, r: ent.r, m: 0 }; this.drag = null;
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
+  }
+
+  // 닻에 걸려 끌려간다. 그동안은 손을 쓸 수 없고, 끝난 자리는 서버가 정한 곳이다
+  pull(x, z, dur) {
+    const ent = this.ent;
+    this.cancelChannel(); this.action = this.dodge = this.buffer = null; this.vx = this.vz = 0; ent.model.stop?.();
+    this.drag = { t: 0, dur: Math.max(0.05, dur), x0: ent.x, z0: ent.z, x1: x, z1: z };
+  }
+  _drag(dt) {
+    const d = this.drag, ent = this.ent, me = state.me, u = Math.min(1, (d.t += dt) / d.dur), k = u * u * (3 - 2 * u);
+    ent.x = ent.tx = me.x = d.x0 + (d.x1 - d.x0) * k; ent.z = ent.tz = me.z = d.z0 + (d.z1 - d.z0) * k; ent.model.setMove(0);
+    if (u >= 1) { this.drag = null; this.lastSent = { x: d.x1, z: d.z1, r: ent.r, m: 0 }; }
+    this._late(dt);
   }
 
   // ---------------------------------------------------------- 전투 입력

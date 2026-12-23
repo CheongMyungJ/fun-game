@@ -2,6 +2,7 @@
 import { MONSTERS } from '@shared/monsters.js';
 import { CLASSES, kitOf } from '@shared/classes.js';
 import { state } from './state.js';
+import { throwAnchor, whirl, dropRock, rockHit } from './reedfx.js';
 import { groundAt } from './engine/terrain.js';
 import { start2, hit2, lead2, storeBurst, SECOND_WEAPONS, PAL2, SKILL_PAL2 } from './secondfx.js';
 import { strike, feel, critPop, launch, predictArea, predictShot, takePredicted, noteServed, learnDamage, powerFromKey, stopOf, matOf, buzz, aimHeight, cutsNow, isMelee, HIT_SOUND } from './impact.js';
@@ -387,13 +388,14 @@ export function playMonsterAttack(game, ent, msg) {
       if (near) { sfx.play(big ? 'boom' : 'thud'); cam.addShake(big ? Math.max(0.1, 0.42 - dist * 0.01) : Math.max(0, 0.12 - dist * 0.008)); }
     } else if (atk.shape === 'arc') {
       const hy = ent.y + (ent.height - 1.8) * 0.4;
-      const claw = def.look?.arch && def.look.arch !== 'biped';
+      const claw = ['quad', 'serpent', 'bird'].includes(def.look?.arch);
       if (claw) {
         // 짐승: 세 줄 발톱 자국
         for (let c = -1; c <= 1; c++) fx.slash(ent.x, hy + c * 0.24 * sc, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: -0.5, life: 0.2, width: 0.26, color: MON.main, core: MON.core, edge: MON.edge, height: 0.9 });
       } else fx.slash(ent.x, hy, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: rnd(-0.3, 0.3), flip: Math.random() < 0.5, life: 0.22, width: 0.52, color: MON.main, core: MON.core, edge: MON.edge });
       if (near) sfx.play(big ? 'swingBig' : 'swing');
     } else if (atk.shape === 'rect') {
+      if (atk.pull) { throwAnchor(game, ent, msg.r, atk.len); return; }
       if (near) sfx.play('dash');
       fx.thrust(ent.x, ent.y + Math.min(1.2, ent.height * 0.5), ent.z, msg.r, { len: atk.len, width: Math.max(0.8, atk.wid * 0.7), color: MON.main, core: MON.core, life: 0.3 });
       if (atk.charge) {
@@ -454,15 +456,18 @@ export function coldMist(game, ent, dt) {
 // 바닥의 위험 지대(서버의 haz 메시지): 예고가 다 차면 터진다
 export function playHazard(game, ent, m) {
   const { fx, ents, sfx, cam } = game;
-  const color = ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad;
+  const color = ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
   const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur);
   game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj });
+  if (arch === 'crab') dropRock(game, m.x, m.z, m.rad, m.dur);
   ents.later(m.dur, () => {
     if (obj.dead) return;
     const me = ents.me, d = me ? Math.hypot(m.x - me.x, m.z - me.z) : 99, gy = Math.max(groundAt(m.x, m.z), 0);
     if (d > 45) return;
     fx.ring(m.x, m.z, { rad: m.rad, color, life: 0.36 });
-    if (frost) frostBurst(fx, m.x, gy, m.z, m.rad, d < 30);
+    if (arch === 'bird') whirl(game, m.x, m.z, m.rad, d < 26);
+    else if (arch === 'crab') rockHit(game, m.x, m.z, m.rad, d < 26);
+    else if (frost) frostBurst(fx, m.x, gy, m.z, m.rad, d < 30);
     else if (steam) { fx.splash(m.x, m.z, { size: 1.6 }); fx.puffs(m.x, gy + 0.5, m.z, { color: '#f4efe8', color2: '#ffffff', n: 12, speed: 2.6, size: 1.3, life: 0.9, up: 3.4, rad: m.rad * 0.4, alpha: 0.75 }); }
     else { fx.burst(m.x, gy + 0.4, m.z, { rad: m.rad * 0.4, color, smoke: false }); fx.flames(m.x, gy, m.z, { n: 7, rad: m.rad * 0.5, size: 1, speed: 2.2, color }); }
     fx.dust(m.x, gy, m.z, { n: 4, size: 0.6, speed: 2.6, ring: m.rad * 0.4 });
@@ -612,12 +617,12 @@ export function darkMist(game, ent, dt) {
 // 몬스터 탄 (서버의 proj 메시지)
 export function playMonsterProjectiles(game, ent, msg) {
   const def = ent ? MONSTERS[ent.mid] : null;
-  const color = def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow';
+  const color = def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow', crow = def?.look?.reed === 'straw';
   const y = (ent ? ent.y : 0) + Math.min(1.6, (ent?.height || 1.6) * 0.6);
   for (const yaw of fanYaws(msg.r, msg.n || 1, msg.spread || 0)) {
-    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: bow ? 'arrow' : 'orb', color, hostile: true });
+    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: crow ? 'crow' : bow ? 'arrow' : 'orb', color, hostile: true });
   }
-  game.sfx.play(bow ? 'bow' : 'cast');
+  game.sfx.play(crow ? 'caw' : bow ? 'bow' : 'cast');
 }
 
 // ---------------------------------------------------------- 타격 (서버의 hit 메시지)
@@ -674,6 +679,7 @@ export function playHit(game, m) {
     }
     if (crit) { critPop(game, g, dx, dz, p); if (g.last) g.last.crit = true; }
     if (m.b === 2) { fx2block(game, g, dx, dz); }
+    if (m.b === 3) { game.hud.damage(g, 0, 'caught'); game.slow(0.3, 0.25); }      // 허수아비인 척하던 것을 먼저 때렸다
     game.hud.damage(g, m.d, (m.b === 2 ? 'block ' : m.b === 1 ? 'back ' : '') + (g.brokenUntil > E.clock ? 'brk ' : '') + (crit ? 'crit' : p > 0.45 ? 'dealt big' : 'dealt'), dx, dz);
     game.hud.combo();
     if (g.kind === 'm' && !game.player.target) game.player.target = g;

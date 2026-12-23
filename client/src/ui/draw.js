@@ -43,3 +43,6 @@ export const leaf = (x, y, r, s, a) => g(`translate(${x} ${y}) rotate(${r}) scal
 export const wave = (x, y, n, w, h, col, sw = 1) => l(`M${x} ${y}` + `q${w / 2} ${h * 2} ${w} 0`.repeat(n), col, sw);
 // 톱니처럼 삐죽삐죽한 털 끝: (x, y)에서 오른쪽으로 n 가닥, 폭 w, 길이 h
 export const shag = (x, y, n, w, h) => `M${x} ${y}` + `l${(w * 0.5).toFixed(2)} ${h}l${(w * 0.5).toFixed(2)} ${-h}`.repeat(n);
+
+// 왼쪽 그림을 오른쪽에 거울처럼 한 번 더
+export const both = (s) => s + g('translate(32 0) scale(-1 1)', s);

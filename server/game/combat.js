@@ -50,6 +50,7 @@ function crossesSolid(x0, z0, x1, z1, dist) {
 
 // 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다
 export function applyMove(world, p, x, z, r, mv) {
+  if (p.pullUntil > world.now) return false;
   const dist = Math.hypot(x - p.x, z - p.z);
   if (dist > 0.001) {
     if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && !dunWalk(p.run.dun, p.run.open, x, z, -0.7)) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
@@ -235,7 +236,7 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     if (!res) return;
     breakStealth(world, p);
     const msg = { t: 'hit', s: p.id, g: t.id, d: res.dmg, c: res.crit ? 1 : 0, hp: Math.max(0, t.hp), k };
-    if (res.back) msg.b = 1; else if (res.block) msg.b = 2;
+    if (res.caught) msg.b = 3; else if (res.back) msg.b = 1; else if (res.block) msg.b = 2;
     if (t.poiseMax) msg.po = Math.min(100, Math.round((t.poise / t.poiseMax) * 100));
     if (t.hp <= 0) {
       world.sendNear(t, msg);

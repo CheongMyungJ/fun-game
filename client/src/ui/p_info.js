@@ -5,7 +5,7 @@ import { net } from '../net.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel, questReward } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ITEMS, RECIPES } from '@shared/items.js';
-import { NPC_BY_ID, TOWN_BY_ID, NODE_TYPES, LAKE } from '@shared/world.js';
+import { NPC_BY_ID, npcPlace, NODE_TYPES } from '@shared/world.js';
 import { LIFE_SKILLS, LIFE_NAMES, LIFE_MAX_LEVEL } from '@shared/constants.js';
 import { lifeXpToNext } from '@shared/formulas.js';
 import { h, fmt, itemTile, coin, bar, tabs, confirmDialog } from './dom.js';
@@ -20,8 +20,7 @@ import { renderDaily, dailyReady } from './p_people.js';
 export function npcWhere(npcId) {
   const n = NPC_BY_ID[npcId];
   if (!n) return '';
-  const town = n.town ? TOWN_BY_ID[n.town].name : `${LAKE.name} 물가`;
-  return `${n.title} ${n.name} · ${town}`;
+  return `${n.title} ${n.name} · ${npcPlace(n)}`;
 }
 // 목표별 [현재, 필요]
 export function questProgress(q) {

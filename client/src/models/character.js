@@ -257,6 +257,36 @@ const NPC_LOOK = {
     stance: { armR: [-0.4, 0, -0.25], foreR: [-1.35, 0.3, 0], handR: [-0.1, 0, 0], armL: [-0.1, 0, 0.22], foreL: [-1.15, -0.7, 0], spine: [-0.02, 0, 0] },
     gait: { stride: 0.84, kick: 0.5 },
   },
+  // 피리장이: 바람에 날리는 긴 머리와 물빛 장옷. 대나무 피리를 비껴 문다
+  piper: {
+    spec: {
+      hands: { R: 'grip', L: 'grip' },
+      build: 'f', imp: 'C', hair: '#4a5570', hair2: '#8ea2c0', eye: '#3f8a9a', hairdo: { back: 'long', bang: 'see' }, face: { smile: 0.012, blush: 0.16 },
+      skirt: '#e9eef0', skirtFlare: 0.34, skirtLen: 1.0, coat: '#7fb6bc', coat2: '#a9d0d0', coatLen: 0.62, coatFlare: 0.32, trim: '#fbfaf2', ribbon: '#d8b45a', hem: '#c9d8da', sash: '#3f6f86', sashLen: 0.56,
+      sleeve: 'wide', cuff: '#fbfaf2', boots: '#f6f3ea',
+      extras(B, ctx) {
+        // 귀 뒤에 꽂은 억새 이삭과 매 깃
+        const R = ctx.d.headR, hc = ctx.hc; for (let i = 0; i < 5; i++) B.tube([hc[0] + R * 0.94, hc[1] + R * 0.35, hc[2] - R * 0.1], [hc[0] + R * (1.25 + i * 0.05), hc[1] + R * (1.35 - i * 0.12), hc[2] - R * (0.35 + i * 0.12)], 0.0035, 0.009, 5, i % 2 ? '#fff6e0' : '#f0dcb0', { bone: 'head' });
+        B.box(0.02, 0.1, 0.004, '#8a5f3c', { bone: 'head', pos: [hc[0] + R * 1.06, hc[1] + R * 0.75, hc[2] - R * 0.42], rot: [-0.35, 0.5, -0.35] });
+        // 비껴 문 대나무 피리: 마디 셋, 붉은 술
+        const y = hc[1] - R * 0.52, z = hc[2] + R * 1.12, X = (t) => [hc[0] - 0.05 - t * 0.5, y - t * 0.03, z - t * 0.04]; B.tube([hc[0] + 0.05, y, z], X(1), 0.0125, 0.0115, 9, '#c8b46a', { bone: 'head', color2: '#e2d28e' });
+        for (const t of [-0.12, 0.28, 0.62, 0.97]) B.tube(X(t), X(t + 0.022), 0.0145, 0.0145, 9, '#8a7a3c', { bone: 'head' }); for (let i = 0; i < 6; i++) { const q = X(0.34 + i * 0.085); B.orb(0.005, '#3a3020', { bone: 'head', pos: [q[0], q[1] + 0.0115, q[2]] }, 6, 4); }
+        const e = X(0.99); B.tube(e, [e[0], e[1] - 0.07, e[2]], 0.003, 0.003, 5, '#d8483a', { bone: 'head' }); B.cone(0.014, 0.075, 7, '#d8483a', { bone: 'head', pos: [e[0], e[1] - 0.1, e[2]] });
+      },
+    },
+    stance: { spine: [0.02, 0.1, 0], head: [0.04, -0.12, 0.04], armR: [-0.75, 0.35, -0.42], foreR: [-1.95, 0.35, 0], handR: [0, 0, 0.2], armL: [-1.0, -0.6, 0.2], foreL: [-1.75, -0.9, 0], handL: [0, 0, -0.2] },
+    gait: { stride: 0.84, kick: 0.5 },
+  },
+  // 꼬마: 색동저고리에 댕기
+  child: {
+    scale: 0.7,
+    spec: {
+      build: 'f', imp: 'A', hair: '#2e2428', hair2: '#5a4448', eye: '#5a3a2a', hairdo: { back: 'twin', bang: 'blunt' }, face: { smile: 0.035, blush: 0.4 }, dimK: { headR: 1.26, legLen: 0.9 },
+      skirt: '#d8483a', skirtFlare: 0.4, skirtLen: 0.82, coat: '#ffe08a', coat2: '#ffe9ac', trim: '#ffffff', ribbon: '#d8483a', hem: '#a82c34', sleeve: 'striped', stripes: ['#e2432e', '#ffffff', '#3f7fdc', '#ffd23e', '#4fae5c', '#ff8fae'], cuff: '#ffffff', boots: '#f6f3ea',
+    },
+    stance: { armL: [-0.1, 0, 0.18], foreL: [-0.35, 0, 0], armR: [-0.1, 0, -0.18], foreR: [-0.35, 0, 0] },
+    gait: { stride: 0.8, kick: 0.7 },
+  },
   // 침선장: 머리를 쪽 찌고 앞치마를 두른 옷 짓는 사람. 소매에 바늘겨레, 허리에 가위와 자
   tailor: {
     spec: {
@@ -1121,7 +1151,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
     bodyCache.set(key, body);
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
-  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count + ':' + body.stance, npc ? null : cid, scaleOf(fc));
+  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count + ':' + body.stance, npc ? null : cid, npc ? def.scale || 1 : scaleOf(fc));
   if (!npc) model.setWeapon(L.weapon || '1');
   if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;

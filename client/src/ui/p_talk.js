@@ -3,7 +3,7 @@
 import './talk.css';
 import { state } from '../state.js';
 import { net } from '../net.js';
-import { NPC_BY_ID, TOWN_BY_ID } from '@shared/world.js';
+import { NPC_BY_ID, npcPlace } from '@shared/world.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
@@ -109,7 +109,7 @@ export function talkPanel(ctx, npcId) {
         mirror ? h('div', { class: 'tk-try' }, mirror.el) : null,
         h('div', { class: 'tk-side' + (mirror ? ' wide' : '') }, cur ? quest(cur, picks) : menu()),
         h('div', { class: 'tk-box', onclick: finish },
-          h('div', { class: 'tk-name' }, h('b', null, npc.name), h('small', null, npc.title + (npc.town ? ` · ${TOWN_BY_ID[npc.town].name}` : ''))),
+          h('div', { class: 'tk-name' }, h('b', null, npc.name), h('small', null, `${npc.title} · ${npcPlace(npc)}`)),
           textEl, more));
     },
     destroy() { mirror?.destroy(); mirror = null; cancelAnimationFrame(raf); raf = 0; at = full.length; },

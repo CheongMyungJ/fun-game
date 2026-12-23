@@ -3,9 +3,9 @@ import { calcDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { SWAP } from '../../shared/awaken.js';
 import { COMBAT, STAMINA_MAX } from '../../shared/constants.js';
 import { UNIQUE_CD } from '../../shared/gear.js';
-import { ST_STUN, ST_BROKEN, ST_STEALTH } from '../../shared/protocol.js';
+import { ST_STUN, ST_BROKEN, ST_STEALTH, ST_SHAM } from '../../shared/protocol.js';
 import { addBuff } from './player.js';
-import { killMonster, checkPhase, engage } from './monsters.js';
+import { killMonster, checkPhase, engage, stunMonster } from './monsters.js';
 import { gridOf } from './aoi.js';
 import { countDeed } from './deeds.js';
 import { eventHit } from './events.js';
@@ -89,6 +89,8 @@ export function strike(world, p, m, mult, o = {}) {
   if (now < m.weakUntil) k *= 1 + m.weakPct;
   if (o.exec && m.hp < m.mhp * o.exec) k *= o.execMul;
   let back = false, block = false;
+  const caught = m.st & ST_SHAM;        // 허수아비인 척하던 놈을 먼저 알아보았다
+  if (caught) k *= 1.8;
   if (kind !== 'fx' && m.state !== 'idle' && !m.def.flee) {
     back = Math.abs(normAngle(Math.atan2(p.x - m.x, p.z - m.z) - m.r)) > (COMBAT.backDeg * Math.PI) / 180;
     if (back) k *= COMBAT.backDmg;
@@ -111,8 +113,9 @@ export function strike(world, p, m, mult, o = {}) {
     addPoise(world, p, m, (mult * (kind === 'fx' ? 0.4 : 1) + (o.stun || 0) * 3) * (1 + mods.stag) * (now < p.counterUntil ? 2 : 1));
     checkPhase(world, m);
   }
+  if (caught && m.hp > 0) { const s = stunMonster(world, m, 1.8); world.setSt(m, (m.st & ~ST_SHAM) | (s ? ST_STUN : 0)); gainSpirit(world, p); }
   if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }
-  return { dmg, crit, k: o.k, back, block, mult };
+  return { dmg, crit, k: o.k, back, block, caught, mult };
 }
 
 // 특별한 효과가 주는 둘레 피해. 이 피해로는 다시 효과가 터지지 않는다
