@@ -8,6 +8,7 @@ import { state, events, serverNow, countItem } from './state.js';
 import { net } from './net.js';
 import { createHorse, seat } from './models/horse.js';
 import { groundAt } from './engine/terrain.js';
+import { setVeil } from './models/util.js';
 import { buzz } from './impact.js';
 import { openPanel, closePanels } from './ui/panels.js';
 import { TameHud } from './ui/tamehud.js';
@@ -269,7 +270,7 @@ export class Riding {
       l.x += Math.sin(l.r) * l.sp * dt; l.z += Math.cos(l.r) * l.sp * dt;
       h.group.position.set(l.x, Math.max(groundAt(l.x, l.z), -0.9), l.z); h.group.rotation.set(0, l.r, 0);
       h.setMove(1);
-      if (l.t > 0.7) { h.setStealth(true); for (const m of h._mats) m.opacity = Math.max(0, 0.9 - (l.t - 0.7) / 0.6); }
+      if (l.t > 0.7) { h.setStealth(true); for (const m of h._mats) setVeil(m, Math.max(0, 0.9 - (l.t - 0.7) / 0.6)); }
       h.update(dt);
       if (l.t > 1.25) { h.dispose(); this.loose.splice(i, 1); }
     }

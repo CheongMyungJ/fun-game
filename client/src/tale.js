@@ -28,7 +28,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ORD = ['첫째', '둘째', '셋째'];
 export const FOV = 34;
 const BIG = new Set(['cheer', 'flex', 'dance', 'wave', 'bow', 'deepbow', 'heart']);      // 팔을 크게 쓰는 몸짓은 물러서서 비춘다
-const LAMP = { wlamp: [1.1, 0.4], brazier: [0.9, 0.5], cairn: [0.4, 0.15] };      // 빛을 내는 기물 [높이, 세기]
+const LAMP = { wlamp: [1.1, 0.4], brazier: [0.9, 0.1], cairn: [0.4, 0.15] };      // 빛을 내는 기물 [높이, 세기]
 const TAN = Math.tan((FOV * Math.PI) / 360);
 
 // 할 이야기가 있을 때 동료가 먼저 꺼내는 말 [새 이야기, 들판의 일을 마쳤을 때]
@@ -214,7 +214,7 @@ export class Tale {
       if (k === 'me') { this._put({ ...p, r }); this.cast.set('me', { id: 'me', model: me.model, x: p.x, z: p.z, r, me: true, name: state.me.name, home: r }); this._rest(me.model); if (how) me.model.emote?.(how); this._tall(this.cast.get('me')); continue; }
       const d = this._actor(k), m = d.make(), a = { id: k, model: m, group: m.group, x: p.x, z: p.z, r, home: r, name: d.name, beast: d.beast, fat: d.fat, ghost: d.ghost, gone: how === 'off' };
       m.inWorld = true; m.group.rotation.order = 'YXZ'; m.setOutline?.(true); this._rest(m);
-      if (d.ghost) for (const t of m._mats || []) { t.transparent = true; t.opacity = 0.8; t.emissive?.set('#2a6fa8').multiplyScalar(0.5); }
+      if (d.ghost) for (const t of m._mats || []) t.emissive?.set('#2a6fa8').multiplyScalar(0.5);
       g.world.scene.add(m.group); this.cast.set(k, a); this._tall(a);
       if (how === 'armed') a.armed = true; else if (how && how !== 'off') m.emote?.(how);
     }
@@ -318,6 +318,7 @@ export class Tale {
   _light(s, y, yaw) {
     const W = this.game.world, on = W.night > 0.25, L = this.key1 ||= { s: 1, bare: true, i: 0.3 }, k = Math.min(2.2, s.d * 0.7 + 0.3), a = yaw + Math.PI + 0.5;
     L.x = s.x + Math.sin(a) * k; L.z = s.z + Math.cos(a) * k; L.y = y + (s.wide ? 2.4 : 1.95);
+    L.i = this.props.some((p) => LAMP[p.type]) ? 0.18 : 0.3;                       // 등이나 화로가 있으면 얼굴 빛은 거들기만 한다
     if (this.lit !== on) { this.lit = on; W.lights.setGroup('tale', on ? [L, ...this.props.filter((p) => LAMP[p.type]).slice(0, 3).map((p) => ({ x: p.o.group.position.x, y: p.o.group.position.y + LAMP[p.type][0], z: p.o.group.position.z, s: 1, i: LAMP[p.type][1], bare: true }))] : []); }
   }
   // 나무가 가리면 비치게 할 자리

@@ -2,7 +2,7 @@
 // createCharacter({ classId, look, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
 //   look: 부위별 겉모습(shared/looks.js 의 lookString). 없으면 직업의 기본 차림에 weaponTier 단계의 무기
 import * as THREE from 'three';
-import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD } from './util.js';
+import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD, setVeil } from './util.js';
 import { buildBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
@@ -1087,7 +1087,7 @@ class Character extends Figure {
       // 무기는 쇠 광택이 도는 재질을 따로 쓴다(번쩍임·은신은 몸과 함께 바뀐다)
       if (!this.weaponMat) {
         this.weaponMat = makeToon({ wx: false, rim: 0.55, spec: { k: 0.42, p: 18 } });
-        if (this._stealth) { this.weaponMat.transparent = true; this.weaponMat.opacity = this.material.opacity; this.weaponMat.depthWrite = false; }
+        if (this._stealth) setVeil(this.weaponMat, this.material.opacity);
         this._mats.push(this.weaponMat);
       }
       const mesh = new THREE.Mesh(w.geometry, this.weaponMat);

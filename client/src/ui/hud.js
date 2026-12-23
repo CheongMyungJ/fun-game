@@ -1196,7 +1196,7 @@ export class Hud {
   onMate(k, m) {
     const d = MATES[m.m];
     if (!d) return;
-    if (k === 'mateNew') { this.game.sfx.play('boon'); setTimeout(() => { if (this.game.mode === 'play' && !state.me?.dead) openPanel('mateNew', m.m); }, 900); return; }
+    if (k === 'mateNew') { this.game.sfx.play('boon'); const show = () => { const g = this.game; if (g.mode !== 'play') return; if (state.me?.dead || g.tale.on || g.photo.on) setTimeout(show, 1500); else openPanel('mateNew', m.m); }; setTimeout(show, 900); return; }
     this._mateKey = '';
     this.center(BOND_NAMES[m.r - 1], `${josa(d.name, '과')} 정이 깊어졌습니다. ${BOND_GIVES[m.r - 1]}`, 'gold');
     this.game.sfx.play('boon');

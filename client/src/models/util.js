@@ -84,7 +84,7 @@ uniform sampler2D uNoise;
 uniform vec4 uWx;
 uniform vec4 uRoofA;
 uniform vec3 uRoofB;${AIR_PARS}
-float gWob = 0.0;
+float gWob = 0.0, gCool = 0.0;
 float gSnow = 1.0;
 float gPud = 0.0;`;
 // 비에 젖어 짙어지고, 눈은 위를 보는 곳에만 쌓인다. gSnow: 눈이 덜 쌓이는 길, gPud: 물이 고이는 자리(땅 재질이 정한다)
@@ -139,7 +139,9 @@ const TOON_GRAD = `
 uniform sampler2D gradientMap;
 vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 	float dotNL = dot( normal, lightDirection ) + gWob;
-	return texture2D( gradientMap, vec2( dotNL * 0.5 + 0.5, 0.0 ) ).rgb;
+	vec3 grd = texture2D( gradientMap, vec2( dotNL * 0.5 + 0.5, 0.0 ) ).rgb;
+	grd.r = mix( grd.r, grd.g, gCool );                       // 흰 천에서는 그늘 경계의 붉은 기가 얼룩처럼 보인다
+	return grd;
 }`;
 // 살결의 그늘은 잿빛으로 죽지 않게 붉은 기를 보탠다
 const TOON_SKIN = 'reflectedLight.indirectDiffuse *= vec3( 1.0 ) + vec3( 0.2, 0.0, -0.03 ) * ( smoothstep( 0.12, 0.3, diffuseColor.r - diffuseColor.b ) * smoothstep( 0.4, 0.75, diffuseColor.r ) );';
@@ -194,7 +196,8 @@ const TOON_DETAIL = (d) => `#include <color_fragment>
     : 'vec2 dtP = vec2( vObj.x + vObj.z * 0.73, vObj.y * 0.9 - vObj.z * 0.41 );'}
 		vec4 dtN = texture2D( uNoise, dtP * ${d.s.toFixed(4)} * vec2( 1.0, ${(d.y ?? 1).toFixed(3)} ) );
 		float dtB = ( dtN.b * ${d.fur ? '0.75 + dtN.r * 0.25' : '0.45 + dtN.r * 0.55'} ) - 0.5;${d.cloth ? `
-		dtB *= 1.0 - smoothstep( 0.12, 0.3, diffuseColor.r - diffuseColor.b ) * smoothstep( 0.4, 0.75, diffuseColor.r );` : ''}
+		float dtS = smoothstep( 0.12, 0.3, diffuseColor.r - diffuseColor.b ) * smoothstep( 0.4, 0.75, diffuseColor.r );
+		dtB *= 1.0 - dtS; gCool = ( 1.0 - dtS ) * ( 0.35 + 0.55 * smoothstep( 0.25, 0.7, min( diffuseColor.r, diffuseColor.b ) ) );` : ''}
 		diffuseColor.rgb *= 1.0 + dtB * ${d.a.toFixed(3)} + ( smoothstep( 0.02, 0.05, dtB ) - 0.5 ) * ${(d.a * 0.22).toFixed(4)};
 		gWob = dtB * ${(d.w ?? 0.3).toFixed(3)};
 	}`;
@@ -212,6 +215,14 @@ const SWAY = `#include <begin_vertex>
 		transformed.z += ( cos( swP * 0.8 + position.x * 0.9 ) * 0.7 ) * swA;
 	}`;
 
+// 비치게 그리기: 겹쳐 섞지 않고 화면의 점을 솎아 낸다. 어느 겹이든 같은 점이 비므로 옷 속이 들여다보이지 않는다. k: 보이는 정도(1 이면 본디대로)
+const VEIL = '#include <clipping_planes_fragment>\n#ifdef VEIL\n\tif ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= opacity ) discard;\n#endif';
+export function setVeil(m, k) {
+  const on = k < 1; m.opacity = k; if (on === !!m.defines.VEIL) return;
+  if (on) m.defines.VEIL = 1; else delete m.defines.VEIL;
+  m.needsUpdate = true;
+}
+
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
@@ -223,6 +234,7 @@ export function makeToon(opts = {}) {
     for (const k in env) sh.uniforms[k] = env[k];
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
+      .replace('#include <clipping_planes_fragment>', VEIL)
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
       .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y * arD'));
@@ -1230,12 +1242,7 @@ export class RigModel {
     on = !!on;
     if (on === this._stealth) return;
     this._stealth = on;
-    for (const m of this._mats) {
-      m.transparent = on;
-      m.opacity = on ? 0.32 : 1;
-      m.depthWrite = !on;
-      m.needsUpdate = true;
-    }
+    for (const m of this._mats) setVeil(m, on ? 0.38 : 1);
     if (this.glowMesh) this.glowMesh.visible = !on;
     if (this.outline) this.outline.visible = !on && this._outlineOn !== false;
     this.mesh.castShadow = !on;
