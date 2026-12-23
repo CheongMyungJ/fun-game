@@ -50,6 +50,9 @@ export const PROPS = {
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
   icewall: { rad: 1 },
+  // 섬거북의 등: 몸은 거북과 쇠사슬(titanfight.js)이 그리고 여기서는 손댈 자리만 빛낸다
+  chain: { name: '쇠사슬', rad: 1.2, verb: '오르기', doing: '쇠사슬을 잡는 중…', icon: 'hand' },
+  nail: { name: '헐거워진 쇠못', rad: 1, verb: '뽑기', doing: '온 힘을 다해 뽑는 중…', icon: 'hand' },
   hwacha: { name: '신기전 화차', rad: 1.5, verb: '쏘기', doing: '심지에 불을 붙이는 중…', icon: 'hand', solid: 1.1 },
 };
 
@@ -92,6 +95,14 @@ function halo(r, color, a = 0.8) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   m.rotation.x = -PI / 2; m.position.y = 0.06; m.renderOrder = 3;
   return m;
+}
+// 손댈 자리: 바닥의 빛, 위로 옅어지는 빛기둥, 까딱이는 화살표
+function beam(color, r, top) {
+  const g = new THREE.Group(), h = halo(r, color, 0.7), mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, vertexColors: true });
+  const geo = new THREE.CylinderGeometry(r * 0.56, r * 0.42, 1.7, 24, 1, true).translate(0, 0.85, 0), n = geo.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.fill(geo.attributes.position.getY(i) < 1 ? 1 : 0, i * 3, i * 3 + 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const c = new THREE.Mesh(geo, mat), a = part('beam:arrow', (B, G) => { G.cone(0.5, 0.74, 4, '#ffe48a', { pos: [0, 0, 0], rot: [PI, 0, 0] }); G.box(0.24, 0.46, 0.24, '#ffe48a', { pos: [0, 0.5, 0] }); }, false); g.add(h, c, a);
+  let t = 0, on = 1, k = 1;
+  return { group: g, height: top + 0.5, update(dt) { t += dt; k += (on - k) * Math.min(1, dt * 5); h.material.opacity = (0.55 + 0.2 * Math.sin(t * 4)) * k; mat.opacity = (0.34 + 0.1 * Math.sin(t * 4)) * k; a.position.y = top + Math.abs(Math.sin(t * 3.4)) * 0.5; a.rotation.y = t * 1.6; a.scale.setScalar(Math.max(0.001, k)); }, setState(s) { on = s ? 0 : 1; }, dispose() { geo.dispose(); mat.dispose(); h.geometry.dispose(); h.material.dispose(); g.removeFromParent(); } };
 }
 const burst = (game, ent, y, color, n = 16) => { if (!game || !ent) return; game.fx.sparks(ent.x, ent.y + y, ent.z, { color, n, speed: 3.6, life: 0.5, gravity: 5 }); game.fx.glints(ent.x, ent.y + y, ent.z, { color, n: 8, rad: 0.6, life: 0.7, rise: 1.8 }); };
 // 살피거나 줍는 작은 물건: 멀리서도 눈에 띄게 반짝이고, 손대고 나면 빛을 잃는다
@@ -296,6 +307,9 @@ const BUILD = {
     const h = halo(3.4, '#ffd86a', 0.45); g.add(lid, h); let a = 0, want = 0, t = 0;
     return { group: g, height: 1.5, update(dt) { t += dt; a += (want - a) * Math.min(1, dt * 5); lid.rotation.x = -a; h.material.opacity = 0.4 + 0.15 * Math.sin(t * 3) + (want ? 0.25 : 0); }, setState(s, now, game, ent) { want = s ? 1.7 : 0; if (now) a = want; else if (s) { game?.sfx.play('fanfare'); burst(game, ent, 1.2, '#ffd86a', 26); } }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
   },
+
+  // ---- 손댈 자리를 알리는 빛기둥과 아래를 가리키는 화살표(쇠사슬, 쇠못)
+  chain: () => beam('#ffd86a', 2.6, 3.1), nail: () => beam('#ffd86a', 2.8, 4.6),
 
   // ---- 돌아가는 길
   portal() {

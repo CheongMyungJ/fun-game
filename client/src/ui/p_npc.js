@@ -22,6 +22,9 @@ import { renderTrial, trialReady } from './p_trial.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
 import { SHADOW } from '@shared/awaken.js';
 
+// 섬거북은 풀어 준 이만 태운다
+const ferryOpen = (id) => { const need = FERRY[id]?.need; return !need || !!state.quests?.done?.includes(need); };
+
 export const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
@@ -64,7 +67,7 @@ export function npcMenu(npc) {
   const tabList = () => {
     const t = [];
     if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
-    if (has('ferry')) t.push(['ferry', '배 타기']);
+    if (has('ferry') && ferryOpen(npc.id)) t.push(['ferry', FERRY[npc.id].by === 'turtle' ? '거북 타기' : '배 타기']);
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
@@ -159,10 +162,10 @@ export function npcPanel(ctx, arg) {
 
   // ---------------------------------------------------------- 배 타기
   function renderFerry() {
-    const to = TOWN_BY_ID[FERRY[npc.id].town], low = state.me.lv < NORTH.lv;
-    return h('div', { class: 'npc-ferry' }, h('i', { html: mark('boat') }), h('b', null, to.name), h('p', null, to.desc),
-      low ? h('small', { class: 'id-warn' }, `바다가 거칠어 레벨 ${NORTH.lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, '뱃삯은 받지 않습니다. 동료도 함께 탑니다.'),
-      h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, '배에 오르기'));
+    const to = TOWN_BY_ID[FERRY[npc.id].town], low = state.me.lv < NORTH.lv, turtle = FERRY[npc.id].by === 'turtle';
+    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(turtle ? 'd_turtle' : 'boat') }), h('b', null, to.name), h('p', null, to.desc),
+      low ? h('small', { class: 'id-warn' }, `바다가 거칠어 레벨 ${NORTH.lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, turtle ? '소슬이 피리를 불면 섬거북이 물가로 옵니다. 등은 넓고 조금도 흔들리지 않습니다.' : '뱃삯은 받지 않습니다. 동료도 함께 탑니다.'),
+      h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, turtle ? '거북의 등에 오르기' : '배에 오르기'));
   }
 
   // ---------------------------------------------------------- 구매

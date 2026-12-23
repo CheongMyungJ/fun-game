@@ -5,12 +5,12 @@
 //                  only(p) 가 있으면 그 사람에게만 보인다
 import { hurtDamage } from '../../shared/formulas.js';
 import { ST_GATHER } from '../../shared/protocol.js';
-import { gridOf } from './aoi.js';
+import { gridOf, onTop } from './aoi.js';
 import { stopLife } from './life.js';
 import { dismount } from './horse.js';
 import { r2, isInt } from './util.js';
 
-const TOUCH_RANGE = 3.4;
+const TOUCH_RANGE = 3.9;      // 화면의 단추는 3.6 + 기물의 크기에서 뜬다. 오가는 사이의 어긋남만큼 넉넉히 본다
 
 // o: { kind, x, z, r?, grid?, run?, ... }
 export function createPawn(world, o) {
@@ -33,8 +33,9 @@ export function removePawn(world, e) {
 export const bodyOf = (world, id) => world.players.get(id) || world.pawns.get(id);
 
 export function pawnMsg(e) {
-  if (e.kind === 'e') return { id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined, gh: e.ghost || undefined, mt: e.mate, rd: e.ride || undefined };
-  return { id: e.id, k: 'o', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), s: e.s, u: e.use ? 1 : 0, n: e.name || undefined, d: e.hold || undefined };
+  const up = onTop(e) ? 1 : undefined;
+  if (e.kind === 'e') return { up, id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined, gh: e.ghost || undefined, mt: e.mate, rd: e.ride || undefined };
+  return { up, id: e.id, k: 'o', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), s: e.s, u: e.use ? 1 : 0, n: e.name || undefined, d: e.hold || undefined };
 }
 
 // 기물의 모습이 바뀜
@@ -65,7 +66,7 @@ export function handleTouch(world, p, msg) {
   if (!isInt(msg.id, 1, 1e12) || p.dead || p.gather || p.fishing || p.stunUntil > world.now) return;
   const e = world.pawns.get(msg.id);
   if (!e || e.kind !== 'o' || (e.only && !e.only(p)) || !e.use || e.usable === false || e.gone || (e.grid || null) !== (p.grid || null)) return;
-  if (Math.hypot(e.x - p.x, e.z - p.z) > TOUCH_RANGE + (e.rad || 0)) return world.sys(p, '너무 멉니다.', 'warn');
+  if (Math.hypot(e.x - p.x, e.z - p.z) > TOUCH_RANGE + (e.rad || 1)) return world.sys(p, '너무 멉니다.', 'warn');
   const why = e.can?.(p);
   if (why) return world.sys(p, why, 'warn');
   dismount(world, p, 'act');

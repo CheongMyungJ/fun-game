@@ -69,6 +69,7 @@
 //  awkGo     {}                                그림자와 겨루기(직업 각성). 연화 앞에서. 나갈 때는 trialLeave
 //  trialAns  { ok }   trialPick { id }         파티장의 물음에 답하기 / 가호 고르기
 //  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
+//  grip      { on }                            섬거북의 등 위에서 꽉 붙잡기 / 놓기
 //  dunGo     { d, hard?, solo? }               던전 d 에 들어간다. 파티장이면 파티원에게 묻고, 답은 trialAns 로 한다. 나갈 때는 trialLeave
 //  ferry     { id }                            뱃사공 id 의 배로 바다 건너기(world.js 의 FERRY, NORTH.lv 부터)
 //  touch     { id }                            가까운 기물(종·석등·흔적…)에 손대기. 손대는 시간이 있으면 gather start/done 으로 알린다

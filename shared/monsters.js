@@ -19,6 +19,7 @@
 //
 // 몬스터의 버릇: split(쓰러지면 작은 것 둘로 갈라진다), guard(앞에서 때리면 이만큼 막는다. 틈이나 등 뒤를 노려야 한다), pack(이 안의 동무와 함께 덤빈다), stalk(숨어서 다가온다),
 //   sham(허수아비인 척 서 있다가 다가오면 덤빈다. 먼저 알아보고 때리면 크게 다친다), fly(날아다닌다. 제풀에 비틀거리는 동안은 땅에 내려앉는다),
+//   still(한자리에 박혀 밀리지도 기절하지도 않는다), ghost(때릴 수 없고 겨냥도 되지 않는다),
 //   avenge(동무가 쓰러지면 날뛴다), deathHaz(쓰러진 자리가 터진다), thief(때리면서 엽전을 빼앗는다).  habit: 처음 만났을 때 알려 주는 한 줄
 //
 // phases[]: 우두머리의 단계. 체력이 at 비율 아래로 내려가면 넘어간다. haste(움직임·재사용), atk(공격력), call({ m, n } 졸개를 부른다), text(알림)
@@ -407,6 +408,30 @@ export const MONSTERS = {
     look: { arch: 'biped', snow: 'general', scale: 1.95, skin: '#9ac0e2', cloth: '#26365e', weapon: 'glaive', eyes: '#aef4ff', helmet: true, glow: '#8ae4ff' },
   },
   // 산성에서만 만난다
+  // 섬거북(걸어 다니는 섬). 몸은 때릴 수 없고(ghost) 다리와 쇠못이 따로 있다. 싸움은 server/game/titan.js 가 이끈다
+  geobuk: {
+    name: '섬거북', title: '산을 등에 진 거북', boss: true, ghost: true, marks: [{ at: 1 / 3 }, { at: 2 / 3 }], lv: 30, hp: 300000, atk: 262, def: 30, xp: 21000, gold: [900, 1350], speed: 0, aggro: 0, leash: 999, radius: 2,
+    attacks: [
+      { shape: 'circle', rad: 5.4, atTarget: true, windup: 1.35, mult: 1.15, cd: 3.4, trigger: 21, recover: 0.7 },                    // 0 발 구르기
+      { shape: 'rect', len: 29, back: -10, wid: 7, windup: 1.25, mult: 1.35, cd: 6, trigger: 28, recover: 0.9 },                     // 1 머리로 내리찍기
+      { shape: 'arc', range: 27, angle: 120, windup: 1.4, mult: 1.25, cd: 7, trigger: 27, recover: 0.9 },                            // 2 꼬리 휩쓸기
+      { shape: 'arc', range: 42, angle: 44, windup: 1.8, mult: 1.4, cd: 12, trigger: 42, recover: 1 },                               // 3 물줄기 뿜기
+      { shape: 'circle', rad: 15.5, fwd: 0, windup: 2.1, mult: 1.7, cd: 15, trigger: 15, recover: 1.3 },                              // 4 배로 깔아뭉개기
+      { shape: 'haz', pat: 'rain', n: 9, rad: 2.7, spread: 12, delay: 1.35, windup: 0.9, mult: 1.05, cd: 11, trigger: 44, recover: 0.6 },   // 5 등의 산에서 바위가 쏟아진다
+      { shape: 'ring', rad: 43, inner: 16, windup: 2.3, mult: 1.4, cd: 20, trigger: 44, recover: 0.7, ph: 1 },                        // 6 너울: 몸 밑만 안전하다
+    ],
+    drops: [{ id: 'isle_moss', p: 1, n: [4, 7] }, { id: 'stone_w', p: 1, n: [4, 6] }, { id: 'stone_a', p: 1, n: [4, 6] }, { id: 'essence', p: 1, n: [38, 58] }],
+    eq: { p: 1, tier: 7, minRarity: 2 },
+    look: { arch: 'titan', scale: 10, skin: '#6f8f6a', belly: '#d8cfa0', shell: '#6a5f48', moss: '#7fae52', eyes: '#ffb23a', glow: '#8ae4ff' },
+  },
+  geobuk_leg: {
+    name: '섬거북의 다리', still: true, lv: 30, hp: 26000, atk: 0, def: 30, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 2.1, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'part', part: 'leg', h: 5 },
+  },
+  geobuk_nail: {
+    name: '검은 쇠못', still: true, lv: 30, hp: 42000, atk: 250, def: 30, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 0.9,
+    attacks: [{ shape: 'circle', rad: 5.6, fwd: 0, cold: 2, windup: 1.3, mult: 0.9, cd: 7.5, trigger: 9, recover: 0.4 }],      // 못에서 서리가 번진다
+    drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'part', part: 'nail', h: 3.2 },
+  },
   frostgiant: {
     name: '서리 거인', title: '산성을 통째로 얼린 주먹', boss: true, lv: 35, hp: 300000, atk: 352, def: 32, xp: 29000, gold: [1050, 1550], speed: 3.7, aggro: 30, leash: 99, radius: 2.0,
     attacks: [

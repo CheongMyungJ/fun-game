@@ -635,7 +635,7 @@ export const NPCS = [
   npc('tailor_sanchae', '도담', '침선장', 'sanchae', -13.3, -8.8, P * 0.32, ['shop', 'sew'], 'tailor', 'sew3'),
   npc('trader_sanchae', '흑돌', '숯장수', 'sanchae', -7, 16, P * 0.9, ['trade'], 'trader'),
 
-  npc('piper_reed', '소슬', '피리장이', null, 347.4, -61.4, -2.1, ['quest'], 'piper'),
+  npc('piper_reed', '소슬', '피리장이', null, 347.4, -61.4, -2.1, ['quest', 'ferry'], 'piper'),
   npc('tavern_reed', '끝순', '벼랑 주모', null, 354.4, -60.2, -P * 0.72, ['cook', 'quest'], 'tavern', 'food3'),
   npc('merchant_reed', '도래', '떠돌이 장수', null, 341.8, -58.2, 2.2, ['shop', 'quest'], 'merchant', 'general3'),
 ];
@@ -643,6 +643,7 @@ export const NPCS = [
 export const FERRY = {
   ferry_naru: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P },
   ferry_hin: { to: 'ferry_naru', town: 'naru', x: 441, z: 95, r: -P / 2 },
+  piper_reed: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P, need: 'mb6', by: 'turtle' },      // 풀려난 섬거북의 등을 타고
 };
 NPCS.push(
   npc('ferry_naru', '노을', '뱃사공', 'naru', 77, -1.7, -P / 2, ['ferry', 'quest'], 'ferry'),

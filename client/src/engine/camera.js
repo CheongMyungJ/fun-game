@@ -25,6 +25,8 @@ export class FollowCamera {
     this.initialized = false;
     this.lift = 0; this.far = 0; this.wide = 0;      // 말을 탔을 때 더 높고 멀리, 넓게 본다
     this.free = null;           // 캐릭터를 떠나 자유롭게 본다 { x, y, z, yaw, pitch, dist } (집 꾸미기)
+    this.arena = null;          // 산만 한 상대와 싸울 때 { far, lift, wide, solid(x, y, z) 몸속인가 }
+    this.af = this.al = this.aw = 0;
     this.look = null;           // 잠깐 정해 둔 곳을 본다 { yaw, pitch, x, z, dist } (들말을 길들일 때)
   }
 
@@ -75,8 +77,10 @@ export class FollowCamera {
 
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    const lookY = this.ty + 1.55 + this.lift;
-    let d = this.dist + this.far;
+    const A = this.arena, ak = Math.min(1, dt * 1.6);
+    this.af += ((A?.far || 0) - this.af) * ak; this.al += ((A?.lift || 0) - this.al) * ak; this.aw += ((A?.wide || 0) - this.aw) * ak;
+    const lookY = this.ty + 1.55 + this.lift + this.al;
+    let d = this.dist + this.far + this.af;
     // 지형에 파묻히지 않게 거리를 줄인다
     let cx, cy, cz;
     for (let i = 0; i < 6; i++) {
@@ -92,6 +96,7 @@ export class FollowCamera {
       const h = buildingHeightAt(this.tx - fx * cp * t, this.tz - fz * cp * t);
       if (h && lookY + sp * t < baseY + h) { hit = Math.max(1.6, t - 0.5); break; }
     }
+    if (A) for (let t = 1.6; t < hit; t += 0.5) if (A.solid(this.tx - fx * cp * t, lookY + sp * t, this.tz - fz * cp * t)) { hit = Math.max(2.6, t - 0.6); break; }
     this.clip = hit < this.clip ? hit : Math.min(hit, this.clip + dt * 10);
     if (this.clip < d) {
       d = this.clip;
@@ -133,9 +138,9 @@ export class FollowCamera {
     this.camera.lookAt(this.tx + this.kx * 0.5, lookY + this.ky * 0.5, this.tz + this.kz * 0.5);
     if (roll) this.camera.rotateZ(roll);
     // 시야각 펀치
-    if (Math.abs(this.fovKick) > 0.03 || this.wide > 0.05) {
+    if (Math.abs(this.fovKick) > 0.03 || this.wide + this.aw > 0.05) {
       this.fovKick *= Math.pow(0.0006, dt);
-      this.camera.fov = this.fovBase + this.fovKick + this.wide;
+      this.camera.fov = this.fovBase + this.fovKick + this.wide + this.aw;
       this.camera.updateProjectionMatrix();
       this._fovOn = true;
     } else if (this._fovOn) {

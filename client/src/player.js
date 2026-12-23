@@ -101,11 +101,12 @@ export class PlayerController {
     this.t += dt;
     if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
+    if (ent.leap) { this.aloft(dt); return; }
     if (this.drag) { this._drag(dt); return; }
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
-    if (this.stunned() || this.game.riding.tame) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.riding.tame || this.game.dun.titan?.cine) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -125,6 +126,7 @@ export class PlayerController {
     const mag = Math.min(1, Math.hypot(wx, wz));
     const moving = mag > 0.01;
     this.inputMoving = moving;
+    if (moving && this.gripping) this.game.dun.titan.grip(false);
     this.moveYaw = moving ? Math.atan2(wx, wz) : ent.r;
 
     if (this.game.home.sit) { if (moving) this.game.home.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
@@ -247,6 +249,7 @@ export class PlayerController {
     if (state.room) { this.game.home.collide(x, z, rad, out2); return; }
     resolveCollision(x, z, rad, out2);
     if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], rad, out2);
+    this.game.dun.titan?.push(out2);
   }
   moveBy(dx, dz) {
     const ent = this.ent;
@@ -283,6 +286,14 @@ export class PlayerController {
     this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
     this.lastSent = { x, z, r: ent.r, m: 0 }; this.drag = null;
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
+  }
+
+  // 섬거북의 등을 오르내리는 동안: 몸은 titanfight.js 가 옮기고 손은 쓸 수 없다
+  aloft(dt) {
+    const ent = this.ent, me = state.me;
+    this.vx = this.vz = 0; this.action = this.dodge = this.buffer = this.drag = null; ent.model.setMove(0);
+    me.x = ent.x; me.z = ent.z; me.r = ent.r; this.lastSent = { x: ent.x, z: ent.z, r: ent.r, m: 0 };
+    this._late(dt);
   }
 
   // 닻에 걸려 끌려간다. 그동안은 손을 쓸 수 없고, 끝난 자리는 서버가 정한 곳이다
@@ -529,6 +540,7 @@ export class PlayerController {
   cancelChannel() {
     if (this.gather) { net.send({ t: 'gatherCancel' }); this.endGather(); }
     if (this.fishing) { net.send({ t: 'fishCancel' }); this.endFishing(); }
+    if (this.gripping) this.game.dun.titan?.grip(false);
   }
 
   onGather(msg) {
@@ -623,11 +635,11 @@ export class PlayerController {
   }
 
   // 연결이 끊겼을 때: 하던 동작을 모두 멈춘다
-  halt() {
+  halt(auto = false) {
     this.attackHeld = false; this.action = null; this.buffer = null; this.dodge = null;
     if (this.gather) this.endGather();
     if (this.fishing) this.endFishing();
-    if (state.auto) this.setAuto(false);
+    if (state.auto && !auto) this.setAuto(false);
     this.ent?.model.setMove(0); this.ent?.horse?.setMove(0); this.vx = this.vz = this.rv = 0;
   }
 
@@ -669,6 +681,7 @@ export class PlayerController {
     const ent = this.ent, me = state.me, ents = this.game.ents, out = this._auto;
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
+    if (this.game.dun.titan?.auto(this, out)) return out;
 
     // 돌풍이 불기 전에 가까운 바위 뒤로 피한다
     const gale = this.game.dangers.find((d) => d.shape.shape === 'gale');

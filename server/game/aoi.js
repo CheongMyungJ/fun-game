@@ -6,6 +6,9 @@ const N = Math.ceil(WORLD.w / AOI_CELL), M = Math.ceil(WORLD.d / AOI_CELL);     
 
 // 엔티티가 있는 격자. 시련처럼 따로 떨어진 공간은 저마다 격자를 가진다(e.grid)
 export const gridOf = (world, e) => e.grid || world.grid;
+// 섬거북 싸움터는 땅(run.grid)과 등 위(run.top), 두 층이 같은 자리에 겹쳐 있다. 서로 보이지만 닿지는 않는다
+export const onTop = (e) => !!e.run?.top && e.grid === e.run.top;
+export const otherLayer = (e) => (e.run?.top ? (e.grid === e.run.top ? e.run.grid : e.run.top) : null);
 
 export class Grid {
   constructor() {

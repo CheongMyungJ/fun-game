@@ -333,6 +333,7 @@ export function playMonsterAttack(game, ent, msg) {
   ents.setCut(ent, brk ? wind : 0);
   if (atk.shape !== 'hop') game.hud.habit(ent);
   ent.model.play('windup', wind, { attack: msg.a });
+  if (!ent.deck !== !ents.me?.deck) return;      // 섬거북의 다른 층에서 벌어지는 일
   if (atk.dive) dive(game, ent, wind, msg);
   const big = !!def.boss;
   let tg = null;
@@ -456,17 +457,18 @@ export function coldMist(game, ent, dt) {
 // 바닥의 위험 지대(서버의 haz 메시지): 예고가 다 차면 터진다
 export function playHazard(game, ent, m) {
   const { fx, ents, sfx, cam } = game;
+  if (ent && !ent.deck !== !ents.me?.deck) return;
   const color = ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
   const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur);
   game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj });
-  if (arch === 'crab') dropRock(game, m.x, m.z, m.rad, m.dur);
+  if (arch === 'crab' || arch === 'titan') dropRock(game, m.x, m.z, m.rad, m.dur);
   ents.later(m.dur, () => {
     if (obj.dead) return;
     const me = ents.me, d = me ? Math.hypot(m.x - me.x, m.z - me.z) : 99, gy = Math.max(groundAt(m.x, m.z), 0);
     if (d > 45) return;
     fx.ring(m.x, m.z, { rad: m.rad, color, life: 0.36 });
     if (arch === 'bird') whirl(game, m.x, m.z, m.rad, d < 26);
-    else if (arch === 'crab') rockHit(game, m.x, m.z, m.rad, d < 26);
+    else if (arch === 'crab' || arch === 'titan') rockHit(game, m.x, m.z, m.rad, d < 26);
     else if (frost) frostBurst(fx, m.x, gy, m.z, m.rad, d < 30);
     else if (steam) { fx.splash(m.x, m.z, { size: 1.6 }); fx.puffs(m.x, gy + 0.5, m.z, { color: '#f4efe8', color2: '#ffffff', n: 12, speed: 2.6, size: 1.3, life: 0.9, up: 3.4, rad: m.rad * 0.4, alpha: 0.75 }); }
     else { fx.burst(m.x, gy + 0.4, m.z, { rad: m.rad * 0.4, color, smoke: false }); fx.flames(m.x, gy, m.z, { n: 7, rad: m.rad * 0.5, size: 1, speed: 2.2, color }); }

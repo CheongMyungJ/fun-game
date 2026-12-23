@@ -21,7 +21,7 @@ import { dayKey } from '@shared/daily.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { angleDiff, clamp } from '@shared/noise.js';
-import { groundAt, heightAt, normalAt } from './engine/terrain.js';
+import { baseAt, topAt, floorAt, heightAt, normalAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
 import { state, events, countItem, serverNow } from './state.js';
 import { uiIcon } from './ui/icons.js';
@@ -131,13 +131,18 @@ export class Entities {
     ent.group = model.group;
     model.inWorld = true;                 // 걸음을 실제로 움직인 거리에 맞춘다
     ent.height = model.height || ent.height;
-    ent.y = Math.max(groundAt(ent.x, ent.z), -0.9);
+    ent.y = this.floorOf(ent);
     ent.group.position.set(ent.x, ent.y, ent.z);
     ent.group.rotation.order = 'YXZ';     // 맞았을 때 몸을 기울이기 쉽게(기울기는 바라보는 방향 기준)
     ent.group.rotation.y = ent.r;
     ent.stepX = ent.x; ent.stepZ = ent.z;
     this.scene.add(ent.group);
   }
+
+  // 그 몸이 딛고 선 높이. 섬거북 싸움에서는 땅과 등, 두 층이 겹쳐 있다
+  floorOf(ent) { return ent.leapY ?? Math.max(floorAt(ent.x, ent.z, ent.deck), -0.9); }
+  // 내가 칠 수 있는 몬스터인가: 같은 층에 있고, 몸이 과녁인 것
+  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.deck === !this.me?.deck; }
 
   spawnNpcs() {
     for (const n of NPCS) {
@@ -170,7 +175,7 @@ export class Entities {
     if (this.map.has(e.id)) this.leave(e.id);
     const ent = this._base(e.id, e.k);
     ent.x = ent.tx = e.x; ent.z = ent.tz = e.z; ent.r = ent.tr = e.r || 0;
-    ent.hp = e.hp ?? 1; ent.mhp = e.mhp ?? 1; ent.st = e.st || 0;
+    ent.hp = e.hp ?? 1; ent.mhp = e.mhp ?? 1; ent.st = e.st || 0; ent.deck = !!e.up && e.k !== 'n';
     try {
       if (e.k === 'p') {
         ent.name = e.n; ent.classId = e.c; ent.lv = e.lv;
@@ -192,7 +197,7 @@ export class Entities {
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
         const el = ELITES[e.el], lv = e.lv || def.lv;
-        ent.def = def; ent.mid = e.m; ent.name = (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
+        ent.def = def; ent.mid = e.m; ent.name = e.nm && def.arch === 'part' ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null; ent.taint = !!def.look.taint;
         const shade = def.look?.arch === 'shade';
@@ -207,7 +212,9 @@ export class Entities {
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
         ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name} <span>Lv.${lv}</span></div><div class="pl-hp"><b></b><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
         if (el) ent.plate.style.setProperty('--ec', el.color);
+        if (def.ghost) { ent.plate.remove(); ent.plate = null; }
         if (ent.strong) this.setPoise(ent, e.po || 0);
+        this.game.dun.titan?.bind(ent);
       } else if (e.k === 'n') {
         const def = NODE_TYPES[e.m];
         ent.def = def; ent.nid = e.m; ent.name = def.name; ent.up = e.up !== 0; ent.radius = 0.8;
@@ -227,7 +234,7 @@ export class Entities {
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
         if (e.m !== 'decoy') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
-        if (e.rd) { ent.y = groundAt(ent.x, ent.z); this.game.riding.mount(ent, e.rd, false); }
+        if (e.rd) { ent.y = this.floorOf(ent); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
         const look = PROPS[e.m];
         ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
@@ -286,6 +293,7 @@ export class Entities {
     this._bear(ent, true);
     if (ent.st & ST_STEALTH) m.setStealth(true);
     if (ent.dead) m.setDead(true, true);
+    this.game.dun.titan?.bind(ent);
   }
   // 같은 자리에서 몸을 바꿔 입힌다(첫 장면의 산군이 제 털빛을 되찾는다)
   remodel(ent, m) {
@@ -519,7 +527,7 @@ export class Entities {
     const m = ent.model;
     if (m.setSham) m.look = dist < 14 && this.me ? clamp(angleDiff(Math.atan2(this.me.x - ent.x, this.me.z - ent.z), ent.r), -1.3, 1.3) : 0;      // 허수아비가 슬며시 이쪽을 본다
     if (m.lookYaw === undefined) return;
-    m.ground = dist < 22 && !ent.horse && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) && !(ent.hy > 0) ? groundAt : null;
+    m.ground = dist < 22 && !ent.horse && this.game.world.quality !== 'low' && ent.y > -0.5 && !(ent.yOff > 0) && !(ent.hy > 0) && ent.leapY === undefined ? (ent.deck ? topAt : baseAt) : null;
     let t = null;
     if (!ent.dead) {
       if (ent.isMe) { const g = this.game.player?.target; t = g && !g.dead && this.map.get(g.id) === g && Math.hypot(g.x - ent.x, g.z - ent.z) < 16 ? g : null; }
@@ -554,7 +562,7 @@ export class Entities {
     const tags = this._tags ||= []; tags.length = 0;
     for (const ent of this.map.values()) {
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
-      if (!ent.isMe && ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o') {
+      if (!ent.isMe && !ent.leap && ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o') {
         const dx = ent.tx - ent.x, dz = ent.tz - ent.z;
         const d = Math.hypot(dx, dz);
         if (d > 14) { ent.x = ent.tx; ent.z = ent.tz; }
@@ -569,7 +577,7 @@ export class Entities {
       }
       if (ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o' || ent.isMe) {
         if (ent.hy > 0 || ent.hvy > 0 || ent.fvx || ent.fvz) this._air(ent, dt);
-        const gy = Math.max(groundAt(ent.x, ent.z), -0.9) + (ent.yOff || 0);
+        const gy = this.floorOf(ent) + (ent.yOff || 0);
         ent.y = gy;
         // 밀림 반동(용수철): 맞은 방향으로 살짝 밀리고 기울었다가 돌아온다
         let ox = 0, oz = 0, tiltX = 0, tiltZ = 0;
@@ -602,7 +610,7 @@ export class Entities {
         body.rotation.set(tiltX + (ent.horse || ent.kind === 'h' ? this.game.riding.slope(ent, dt) : 0), ent.r, tiltZ);
         // 발걸음 먼지 / 물 튀김
         const sdx = ent.x - ent.stepX, sdz = ent.z - ent.stepZ, sd = Math.hypot(sdx, sdz);
-        if (sd > 0.001) {
+        if (sd > 0.001 && !ent.leap) {
           ent.stepX = ent.x; ent.stepZ = ent.z;
           if (sd < 3 && !ent.dead) {
             // 다리가 있으면 발이 땅에 닿는 순간에, 없으면 움직인 거리마다
@@ -634,14 +642,14 @@ export class Entities {
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
-      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2) {
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2 && !ent.def?.ghost) {
         if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
         else {
           this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
           if (dist < 20) this.contact.feet(ent);
         }
       }
-      const far = dist > 70;
+      const vast = !!ent.def?.ghost, far = dist > 70 && !vast;
       ent.group.visible = !far;
       if (ent.horse) ent.horse.group.visible = !far;
       if (ent.kind === 'h') this.game.riding.wild(ent, dt, dist);
@@ -659,10 +667,10 @@ export class Entities {
         // 멀리 있으면 외곽선을 끈다
         if (ent.model.setOutline) {
           const dc2 = (camPos.x - ent.x) * (camPos.x - ent.x) + (camPos.z - ent.z) * (camPos.z - ent.z);
-          const q = this.game.world.quality, on = q === 'low' ? 20 : q === 'mid' ? 38 : 47;
+          const q = this.game.world.quality, on = (q === 'low' ? 20 : q === 'mid' ? 38 : 47) + (vast ? 42 : 0);
           const want = dc2 < (ent.olOn ? (on + 7) * (on + 7) : on * on);
           if (want !== ent.olOn) { ent.olOn = want; ent.model.setOutline(want); ent.horse?.setOutline(want); }
-          if (ent.kind === 'm') { const n = (q === 'low' ? 15 : q === 'mid' ? 22 : 30) + (ent.boss ? 8 : 0) + (ent.model._far ? -2 : 2); ent.model.setFar(dc2 > n * n); }
+          if (ent.kind === 'm') { const n = (q === 'low' ? 15 : q === 'mid' ? 22 : 30) + (vast ? 45 : ent.boss ? 8 : 0) + (ent.model._far ? -2 : 2); ent.model.setFar(dc2 > n * n); }
         }
       }
 
@@ -678,9 +686,9 @@ export class Entities {
       const pl = ent.plate;
       if (!pl) continue;
       let show = !far && showNames;
-      if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & (ST_STEALTH | ST_SHAM)) && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
+      if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & (ST_STEALTH | ST_SHAM)) && !ent.deck === !me?.deck && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
       else if (ent.kind === 'n') show = ent.up && dist < 16;
-      else if (ent.kind === 'o') show = ent.usable && dist < 18;
+      else if (ent.kind === 'o') show = ent.usable && dist < 18 && !ent.deck === !me?.deck;
       else if (ent.kind === 'e') show = !ent.dead && dist < 40;
       else if (ent.kind === 'h') show = dist < 32;
       else if (ent.kind === 'npc') show = dist < 34;
@@ -741,7 +749,7 @@ export class Entities {
     const duel = state.duel;
     for (const ent of this.map.values()) {
       if (ent.dead || skip.has(ent)) continue;
-      if (ent.kind === 'm' || (ent.kind === 'p' && duel && !ent.isMe && (duel.a === ent.id || duel.b === ent.id))) {
+      if (this.canHit(ent) || (ent.kind === 'p' && duel && !ent.isMe && (duel.a === ent.id || duel.b === ent.id))) {
         if (Math.hypot(ent.x - x, ent.z - z) < rad + ent.radius) return ent;
       }
     }
@@ -754,7 +762,7 @@ export class Entities {
     const duel = state.duel;
     for (const ent of this.map.values()) {
       if (ent.dead || ent.isMe) continue;
-      const hostile = ent.kind === 'm' || (ent.kind === 'p' && duel && (duel.a === ent.id || duel.b === ent.id) && !(ent.st & ST_STEALTH));
+      const hostile = this.canHit(ent) || (ent.kind === 'p' && duel && (duel.a === ent.id || duel.b === ent.id) && !(ent.st & ST_STEALTH));
       if (!hostile) continue;
       const dx = ent.x - x, dz = ent.z - z;
       const d = Math.hypot(dx, dz) - ent.radius;
@@ -774,7 +782,7 @@ export class Entities {
   // 그 자리 둘레의 살아 있는 몬스터 수
   countNear(x, z, r) {
     let n = 0;
-    for (const e of this.map.values()) if (e.kind === 'm' && !e.dead && Math.hypot(e.x - x, e.z - z) < r) n++;
+    for (const e of this.map.values()) if (this.canHit(e) && Math.hypot(e.x - x, e.z - z) < r) n++;
     return n;
   }
 
@@ -782,7 +790,7 @@ export class Entities {
   nearestInteract(x, z, range) {
     let best = null, bestD = range;
     for (const ent of this.map.values()) {
-      if (ent.kind === 'npc' || (ent.kind === 'n' && ent.up) || (ent.kind === 'o' && ent.usable) || (ent.kind === 'h' && !ent.fleeing && !ent.heldBy)) {
+      if (ent.kind === 'npc' || (ent.kind === 'n' && ent.up) || (ent.kind === 'o' && ent.usable && !ent.deck === !this.me?.deck) || (ent.kind === 'h' && !ent.fleeing && !ent.heldBy)) {
         const d = Math.hypot(ent.x - x, ent.z - z) - (ent.kind === 'npc' || ent.kind === 'h' ? 0.6 : ent.kind === 'o' ? ent.radius : 0);
         if (d < bestD) { bestD = d; best = ent; }
       }

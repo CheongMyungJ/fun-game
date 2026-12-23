@@ -2,7 +2,7 @@
 //   기술의 값은 classes.js 와 awaken.js 의 art. 자리에 남는 것은 world.zones 에 있고 zone/zoneEnd 로 알린다
 import { COMBAT, SPIRIT, STAMINA_MAX } from '../../shared/constants.js';
 import { ST_STUN } from '../../shared/protocol.js';
-import { gridOf } from './aoi.js';
+import { gridOf, onTop } from './aoi.js';
 import { addBuff } from './player.js';
 import { strike, monstersNear, gainRage, show } from './effects.js';
 import { engage, killMonster, stunMonster, cutAttack, monsterOk } from './monsters.js';
@@ -139,7 +139,7 @@ function updateZone(world, zn, now, dt) {
 function drag(world, m, x, z, pull) {
   if (m.state === 'windup') return;
   const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz), s = Math.min(d - 0.6, pull * (m.def.boss ? 0.12 : m.def.elite ? 0.5 : 1));
-  if (s > 0.1) { const nx = m.x + (dx / d) * s, nz = m.z + (dz / d) * s; if (monsterOk(m.def, nx, nz, m.run)) world.moveEnt(m, nx, nz); }
+  if (s > 0.1) { const nx = m.x + (dx / d) * s, nz = m.z + (dz / d) * s; if (!m.def.still && monsterOk(m.def, nx, nz, m.run, onTop(m))) world.moveEnt(m, nx, nz); }
 }
 // 나와 같은 파티(시련·던전에서는 함께 들어온 사람)
 export function friendsNear(world, p, x, z, rad) {

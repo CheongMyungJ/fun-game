@@ -46,6 +46,8 @@ const MOODS = {
   temple: { top: '#5f86b4', hor: '#e6e2cc', sun: '#ffe2b0', cl: '#ffffff', cs: '#c4ccd8', k: 0.9, day: 0.31, fog: [34, 118], water: ['#f4f2e6', '#e2e6e2', '#cdd6da'] },
   palace: { top: '#0a3f78', hor: '#2f9fb8', sun: '#c4f6ff', cl: '#5ac0d0', cs: '#1f6a90', k: 1, day: 0.45, fog: [20, 92], water: ['#4ad0c8', '#1f86a8', '#0e4a7c'], hemi: '#a8e8ff' },
   fortress: { top: '#3c5478', hor: '#b4c8dc', sun: '#dfeaff', cl: '#c4d2e4', cs: '#66788f', k: 0.94, day: 0.34, fog: [26, 104], water: ['#dcecf6', '#a9c4da', '#7f9dba'], hemi: '#cfe0f4' },
+  // 모래톱: 먼바다의 흐린 아침. 산만 한 거북이 끝까지 보이도록 안개는 멀리서 시작한다
+  shoal: { top: '#4f86ae', hor: '#dfe6dc', sun: '#ffe9c8', cl: '#f6f8f4', cs: '#a9bcc8', k: 0.88, day: 0.33, fog: [62, 210], water: ['#8fd6cc', '#3f9fb0', '#1f6486'], hemi: '#d8ecf0' },
   forge: { top: '#1c1220', hor: '#a03c1e', sun: '#ffb47a', cl: '#b05030', cs: '#3a1c24', k: 1, day: 0.38, fog: [30, 112], water: ['#fff0a0', '#ff8a24', '#e0400e'], hemi: '#ffc0a0', lava: 1 },
 };
 const HEARTH = new THREE.Color('#ffca8e');

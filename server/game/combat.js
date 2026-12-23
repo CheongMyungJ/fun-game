@@ -11,12 +11,13 @@ import { isInvulnerable, addBuff, addBudget, startPoint } from './player.js';
 import { engage, killMonster, stunMonster, knockback, cutAttack } from './monsters.js';
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
-import { gridOf } from './aoi.js';
+import { gridOf, onTop } from './aoi.js';
 import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal } from './effects.js';
 import { trialDeath, leaveTrial } from './trial.js';
 import { dunRise, carryEnd } from './dungeon.js';
 import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
+import { titanWalk } from '../../shared/titan.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { hurtPawn } from './pawns.js';
 import { questCredit } from './quests.js';
@@ -53,13 +54,14 @@ export function applyMove(world, p, x, z, r, mv) {
   if (p.pullUntil > world.now) return false;
   const dist = Math.hypot(x - p.x, z - p.z);
   if (dist > 0.001) {
-    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && !dunWalk(p.run.dun, p.run.open, x, z, -0.7)) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
-      world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z) });
+    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
+      world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z), up: onTop(p) ? 1 : undefined });
       world.metrics.moveRejects++;
       if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, x: r2(p.x), z: r2(p.z) });
       return false;
     }
     p.budget -= dist;
+    if (p.grip && dist > 0.15) p.grip = false;      // 움직이면 붙잡은 손이 풀린다
     p.x = x; p.z = z;
     gridOf(world, p).update(p);
     if (p.ride) rideMoved(world, p, dist);
@@ -75,7 +77,7 @@ export function applyMove(world, p, x, z, r, mv) {
 export function handleMv(world, p, msg) {
   if (!isNum(msg.x) || !isNum(msg.z) || !isNum(msg.r) || p.dead) return;
   if (p.stunUntil > world.now) {
-    if (Math.hypot(msg.x - p.x, msg.z - p.z) > 0.3) world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z) });
+    if (Math.hypot(msg.x - p.x, msg.z - p.z) > 0.3) world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z), up: onTop(p) ? 1 : undefined });
     return;
   }
   applyMove(world, p, msg.x, msg.z, msg.r, msg.m);
@@ -98,7 +100,7 @@ export function handleDodge(world, p, msg) {
   // 회피는 진행 중인 동작의 '아직 안 나간' 판정을 끊는다
   if (p.curCast && now < p.curCast.cancelAt) p.cutCast = { seq: p.curCast.seq, before: p.curCast.cancelAt };
   stopLife(world, p, '');
-  p.parry = null;
+  p.parry = null; p.grip = false;
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, 1);
   p.actReadyAt = now + DODGE.dur * 1000 * 0.8;
   p.sent.sta = Math.floor(p.sta);
@@ -135,6 +137,7 @@ export function handleCast(world, p, msg) {
   if (a.mp && p.mp < a.mp) return no('mp');
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
+  p.grip = false;
   stopLife(world, p, '');
   if (p.tame) endTame(world, p, '');
   dismount(world, p, 'act');

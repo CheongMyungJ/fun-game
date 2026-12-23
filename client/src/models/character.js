@@ -462,6 +462,10 @@ function toolSwing(up, down) {
   };
 }
 const REIN = { hips: [-0.04, 0, 0], spine: [-0.06, 0.12, 0], head: [0.06, -0.06, 0], armR: [-1.12, 0.24, -0.1], foreR: [-0.62, 0, 0], handR: [0.2, 0, 0], armL: [-1.24, -0.34, 0.1], foreL: [-0.42, 0, 0], handL: [0.2, 0, 0], legL: [-0.42, 0, 0.1], shinL: [0.34, 0, 0], legR: [0.3, 0, -0.12], shinR: [0.2, 0, 0] };
+const CLIMB = { hips: [0.08, 0, 0], spine: [0.1, 0, 0], head: [-0.5, 0, 0], armR: [-2.35, 0.05, -0.12], foreR: [-0.3, 0, 0], armL: [-2.35, -0.05, 0.12], foreL: [-0.3, 0, 0], legL: [-0.35, 0, 0.16], shinL: [0.6, 0, 0], legR: [-0.35, 0, -0.16], shinR: [0.6, 0, 0] };
+const GRIP = { spine: [0.98, 0, 0], head: [-0.62, 0, 0], legL: [-1.72, 0, 0.3], shinL: [2.2, 0, 0], legR: [-0.72, 0, -0.26], shinR: [2.05, 0, 0], armL: [-1.12, -0.1, 0.34], foreL: [-0.24, 0, 0], armR: [-1.12, 0.1, -0.34], foreR: [-0.24, 0, 0] };
+const FLAIL = { spine: [-0.32, 0.1, 0], head: [-0.2, 0, 0], armR: [-1.4, 0, -1.25], foreR: [-0.5, 0, 0], armL: [-1.1, 0, 1.3], foreL: [-0.6, 0, 0], legL: [-0.9, 0, 0.32], shinL: [1.0, 0, 0], legR: [-0.2, 0, -0.34], shinR: [1.2, 0, 0] };
+const SLIDE = { root: [0, -0.5, 0], hips: [-0.35, 0, 0], spine: [-0.12, 0, 0], head: [0.32, 0, 0], armR: [0.35, 0, -1.0], foreR: [-0.25, 0, 0], armL: [0.35, 0, 1.0], foreL: [-0.25, 0, 0], legL: [-1.25, 0, 0.12], shinL: [0.35, 0, 0], legR: [-0.95, 0, -0.12], shinR: [0.55, 0, 0] };
 const FISH = { spine: [0.05, 0, 0], armR: [-0.45, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, -0.3, 0.1], foreL: [-1.0, -0.5, 0], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
 
 // 공처럼 말아 구르는 자세
@@ -764,6 +768,31 @@ const ACTIONS = {
   reinPull: {
     calm: true, hideWeapon: true,
     keys: [[0.28, { ...REIN, hips: [-0.12, 0, 0], spine: [-0.26, 0.1, 0], head: [0.16, 0, 0], armR: [-0.5, 0.2, -0.2], foreR: [-1.7, 0, 0], armL: [-0.62, -0.25, 0.2], foreL: [-1.55, 0, 0], legR: [0.36, 0, -0.12], legL: [-0.62, 0, 0.12], shinL: [0.5, 0, 0], root: [0, -0.07, -0.12] }, 'snap'], [0.7, { ...REIN, spine: [-0.12, 0.1, 0] }]],
+  },
+  // ---- 섬거북: 쇠사슬을 타고 오르기, 등에 매달려 버티기, 내던져지기, 미끄러져 내리기
+  climb: {
+    calm: true, hideWeapon: true, loop: true, noGround: 1,
+    keys: [[0, CLIMB], [1, CLIMB]],
+    fn(Q, u, t, m) {
+      const I = m.I, s = Math.sin(t * 12), a = Math.max(0, s), b = Math.max(0, -s);
+      Q[I.armR * 3] -= 0.55 * a - 0.35 * b; Q[I.foreR * 3] -= 0.95 * b; Q[I.armL * 3] -= 0.55 * b - 0.35 * a; Q[I.foreL * 3] -= 0.95 * a;
+      Q[I.legR * 3] -= 0.8 * b; Q[I.shinR * 3] += 0.9 * b; Q[I.legL * 3] -= 0.8 * a; Q[I.shinL * 3] += 0.9 * a; Q[I.spine * 3 + 1] += 0.16 * s; Q[I.hips * 3 + 2] += 0.07 * s;
+    },
+  },
+  grip: {
+    calm: true, hideWeapon: true, loop: true,
+    keys: [[0, GRIP], [1, GRIP]],
+    fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 23) * 0.6 + Math.sin(t * 37) * 0.4, k = 0.03; Q[I.spine * 3] += k * s; Q[I.spine * 3 + 2] += 0.05 * Math.sin(t * 8.5); Q[I.head * 3 + 1] += 0.1 * Math.sin(t * 3.1); Q[I.armR * 3] += k * s; Q[I.armL * 3] -= k * s; },
+  },
+  tumble: {
+    calm: true, noGround: 0.92,
+    keys: [[0.1, { ...FLAIL, roll: -0.5 }, 'snap'], [0.8, { ...FLAIL, roll: -TAU * 0.92 }, 'lin'], [1, { ...CROUCH, roll: -TAU }, 'out']],
+    fn(Q, u, t, m) { const I = m.I, k = u < 0.8 ? 1 : 0, s = Math.sin(t * 17) * k; Q[I.armR * 3] += 0.5 * s; Q[I.armL * 3] -= 0.5 * s; Q[I.legR * 3] -= 0.4 * s; Q[I.legL * 3] += 0.4 * s; },
+  },
+  slide: {
+    calm: true, noGround: 0.9,
+    keys: [[0.12, SLIDE, 'out'], [0.84, SLIDE], [1, { ...CROUCH }, 'out']],
+    fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 9) * (u < 0.84 ? 1 : 0); Q[I.armR * 3 + 2] -= 0.18 * s; Q[I.armL * 3 + 2] -= 0.18 * s; Q[I.spine * 3 + 2] += 0.08 * s; },
   },
   // ---- 가만히 있을 때의 잔동작(윗몸만): 칼날 살피기, 시위 튕겨 보기, 갓 고쳐 쓰기, 목 풀기, 둘러보기
   idleSword: {

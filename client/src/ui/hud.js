@@ -542,10 +542,10 @@ export class Hud {
 
   cold(dur) { state.coldUntil = serverNow() + dur * 1000; this.refreshBuffs(); if (!state.coldTold) { state.coldTold = true; this.toast('몸이 얼어 발이 느려졌습니다. 뜨끈한 곰탕을 먹으면 덜 업니다.', 'warn'); } }
   // 배를 타고 건너는 동안 화면을 덮는다
-  sail(name) {
+  sail(name, by) {
     const el = document.createElement('div');
     el.className = 'hud-sail';
-    el.innerHTML = `<i>${mark('boat')}</i><b>${esc(name)}</b><span>바다를 건너는 중입니다</span>`;
+    el.innerHTML = `<i>${mark(by === 'turtle' ? 'd_turtle' : 'boat')}</i><b>${esc(name)}</b><span>${by === 'turtle' ? '섬거북의 등을 타고 바다를 건너는 중입니다' : '바다를 건너는 중입니다'}</span>`;
     document.body.appendChild(el);
     setTimeout(() => el.classList.add('out'), 1700);
     setTimeout(() => el.remove(), 2500);
@@ -1151,7 +1151,7 @@ export class Hud {
       if (boss) {
         this.q('.boss-name').innerHTML = boss.boss ? `${esc(boss.def.name)}${boss.def.title ? `<small>${esc(boss.def.title)}</small>` : ''}` : `${esc(boss.name)} <small>Lv.${boss.lv} 정예</small>`;
         this.q('.hud-boss').classList.toggle('elite', !boss.boss);
-        this.q('.ph-marks').innerHTML = (boss.def.phases || []).map((p) => `<u style="left:${p.at * 100}%"></u>`).join('');
+        this.q('.ph-marks').innerHTML = (boss.def.phases || boss.def.marks || []).map((p) => `<u style="left:${p.at * 100}%"></u>`).join('');
       }
     }
   }
@@ -1217,7 +1217,7 @@ export class Hud {
     ctx.fillStyle = '#27506a'; ctx.fillRect(0, 0, S, S);
     ctx.imageSmoothingEnabled = true;
     const k = R / view, dunR = state.run?.d;
-    if (dunR) this._mapRooms(ctx, R, k, me); else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
+    if (dunR) { this._mapRooms(ctx, R, k, me); this.game.dun.titan?.map(ctx, R, k, me); } else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
     const dot = (x, z, color, r) => {
       const px = R + (x - me.x) * k, py = R + (z - me.z) * k;
       if (Math.hypot(px - R, py - R) > R - 2) return;
@@ -1243,6 +1243,7 @@ export class Hud {
     };
     for (const e of this.game.ents.map.values()) {
       if (e.isMe) continue;
+      if (e.def?.ghost || !e.deck !== !me.deck && (e.kind === 'm' || e.kind === 'o')) continue;
       if (e.kind === 'm') { if (!e.dead && !(e.st & (ST_STEALTH | ST_SHAM))) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
       else if (e.kind === 'e') { if (!e.dead && !e.ghost && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }

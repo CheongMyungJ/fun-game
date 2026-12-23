@@ -121,6 +121,7 @@ add('ember', { name: '불개의 불씨', type: 'mat', icon: '🔥', value: 120, 
 add('straw_doll', { name: '짚 인형', type: 'mat', icon: '🪆', value: 112, desc: '허재비의 가슴에 들어 있던 작은 짚 인형. 가끔 고개를 돌린다.' });
 add('gale_feather', { name: '회오리 깃', type: 'mat', icon: '🪶', value: 118, desc: '손바닥에 올리면 작은 바람이 맴도는 깃털.' });
 add('sea_lantern', { name: '물에 잠긴 등', type: 'mat', icon: '🏮', value: 124, desc: '가라앉은 배에서 나온 등. 물속에서도 푸른 불이 꺼지지 않는다.' });
+add('isle_moss', { name: '섬거북의 이끼', type: 'mat', icon: '🌿', value: 900, desc: '산을 진 거북의 등에서 떼어 낸 이끼. 손바닥에 올려 두면 작은 꽃이 핀다.' });
 add('tower_stone', { name: '이끼 낀 탑돌', type: 'mat', icon: '🪨', value: 130, desc: '탑게가 지고 다니던 돌탑의 한 조각.' });
 add('gang_scale', { name: '강철이의 비늘', type: 'mat', icon: '🐉', value: 1500, desc: '지나간 자리마다 풀이 마른다는 강철이의 비늘.' });
 add('tiger_claw', { name: '흑호의 발톱', type: 'mat', icon: '🐅', value: 800, desc: '호랑이언덕의 주인, 흑호의 발톱.' });
@@ -192,6 +193,7 @@ C('head', 'nambawi', '남바위', 1, 900, 6400, '흰여울 침선장', '귀까�
 C('body', 'baeja', '털배자', 2, 1400, 10500, '흰여울 침선장', '흰 털을 두른 겨울 배자.');
 C('feet', 'seolpi', '설피', 1, 700, 5200, '흰여울 침선장', '눈밭에 발이 빠지지 않게 덧신는 둥근 신.');
 C('head', 'bomnal', '봄날 화관', 3, 3000, 0, '흰뫼 이야기를 끝까지 마치기', '봄을 되찾은 마을에서 엮어 준 매화와 진달래 화관.');
+C('back', 'isle', '작은 섬', 3, 6000, 0, '바람벌 이야기의 마지막', '섬거북이 고마움의 뜻으로 등에서 떼어 준 작은 섬. 소나무 한 그루가 자라고, 가끔 새가 앉는다.');
 C('back', 'reed', '바람 도롱이', 1, 900, 0, '바람벌 이야기 · 침선장에게 맡겨 짓기', '억새를 엮어 만든 도롱이. 걸을 때마다 이삭이 사르르 흔들린다.');
 C('head', 'crow', '까치 삿갓', 2, 1100, 0, '침선장에게 맡겨 짓기', '까치 한 마리가 눌러앉은 삿갓. 쫓아도 돌아온다.');
 C('back', 'jangsan', '장산범 털가죽', 3, 5000, 0, '장산범이 가끔 떨어뜨림', '희고 긴 털이 바람에 나부끼는 가죽 망토.');
@@ -342,6 +344,7 @@ export const RECIPES = [
   R('r_a_body_7', 'forge', 'craft', 17, 800, { id: 'a_body_7', n: 1, r: 3 }, [{ id: 'ice_crystal', n: 10 }, { id: 'snow_orb', n: 12 }, { id: 'frost_fang', n: 8 }, { id: 'jangsan_fur', n: 1 }]),
   R('r_a_head_7', 'forge', 'craft', 17, 620, { id: 'a_head_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 7 }, { id: 'snow_orb', n: 10 }]),
   R('r_a_feet_7', 'forge', 'craft', 17, 620, { id: 'a_feet_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 6 }, { id: 'frost_fang', n: 10 }]),
+  R('r_a_acc_7b', 'forge', 'craft', 17, 760, { id: 'a_acc_7', n: 1, r: 3 }, [{ id: 'isle_moss', n: 8 }, { id: 'tower_stone', n: 10 }, { id: 'jade', n: 10 }]),
   R('r_a_acc_7', 'forge', 'craft', 18, 720, { id: 'a_acc_7', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 10 }, { id: 'ghost_tear', n: 10 }, { id: 'toad_oil', n: 5 }]),
   R('r_a_body_8', 'forge', 'craft', 19, 1150, { id: 'a_body_8', n: 1, r: 3 }, [{ id: 'ice_crystal', n: 16 }, { id: 'winter_iron', n: 16 }, { id: 'toad_oil', n: 8 }, { id: 'winter_seal', n: 1 }]),
   R('r_a_head_8', 'forge', 'craft', 19, 900, { id: 'a_head_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 11 }, { id: 'winter_iron', n: 12 }]),

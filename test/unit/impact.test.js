@@ -55,7 +55,7 @@ function fakeGame() {
   const mon = (id, x, z, more = {}) => ({ id, kind: 'm', x, z, y: 0, r: 0, height: 1.4, radius: 0.6, hp: 100, mid: 'boar', lv: 1, def: { radius: 0.6, look: { arch: 'quad' } }, model, windupUntil: 0, ...more });
   const me = { id: 'me', kind: 'p', x: 0, z: 0, y: 0, r: 0, radius: 0.5, height: 1.8, model, dead: false, windupUntil: 0 };
   const map = new Map();
-  const ents = { me, map, clock: 10, hitReact: nop, freeze: () => n.freeze++ };
+  const ents = { me, map, clock: 10, hitReact: nop, freeze: () => n.freeze++, canHit: (e) => e.kind === 'm' && !e.dead && !e.def.ghost && !e.deck === !me.deck };
   const game = {
     ents, n, mon, me,
     player: { cls: CLASSES.swordsman, stunned: () => false, action: null },
@@ -87,6 +87,14 @@ test('미리 맞추기: 구르기로 끊었거나 쓰러졌거나 기절했으�
   g.player.stunned = () => false; g.me.dead = true;
   I.predictArea(g, g.me, basic, basic.hits[0], 0, 0, null, null, pal, {});
   assert.equal(g.n.strike, 0);
+});
+
+test('층이 다른 상대는 맞지 않는다: 거북의 등과 땅', () => {
+  const g = fakeGame(), e = g.mon(1, 0, 1.6); g.ents.map.set(1, e); e.deck = true;
+  I.predictArea(g, g.me, basic, basic.hits[0], 0, 0, null, null, pal, {});
+  assert.equal(g.n.strike, 0);
+  g.me.deck = true; I.predictArea(g, g.me, basic, basic.hits[0], 0, 0, null, null, pal, {});
+  assert.equal(g.n.strike, 1);
 });
 
 test('서버 답이 먼저 와서 울렸으면 거듭 울리지 않는다', () => {

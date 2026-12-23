@@ -11,6 +11,7 @@ import { walkable, inTown } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { inShape } from '../../shared/geom.js';
 import { dunWalk } from '../../shared/dungeons.js';
+import { titanWalk, titanSteer } from '../../shared/titan.js';
 import { weatherAt } from '../../shared/weather.js';
 import { josa } from '../../shared/josa.js';
 import { dayKey } from '../../shared/daily.js';
@@ -23,7 +24,7 @@ import { eventHit } from './events.js';
 import { recalc } from './player.js';
 import { countItem, removeItem } from './inventory.js';
 import { rideSpeed } from './horse.js';
-import { gridOf } from './aoi.js';
+import { gridOf, onTop } from './aoi.js';
 import { r2, clamp, normAngle } from './util.js';
 
 const FAR = 32;                 // 이보다 멀어지면 곁으로 옮겨 온다
@@ -212,7 +213,7 @@ function rise(world, e) {
 }
 
 // ---------------------------------------------------------------- 걷기
-const canStand = (e, x, z) => (e.run?.dun ? dunWalk(e.run.dun, e.run.open, x, z, 0.3) : walkable(x, z) && !insideSolid(x, z, 0.35));
+const canStand = (e, x, z) => (e.run?.dun ? dunWalk(e.run.dun, e.run.open, x, z, 0.3) && titanWalk(e.run.tt, onTop(e), x, z, 0.35) : walkable(x, z) && !insideSolid(x, z, 0.35));
 function halt(world, e, r = e.r) {
   if (!e.mv && Math.abs(normAngle(r - e.r)) < 0.06) return;
   e.mv = 0; e.r = r;
@@ -220,6 +221,7 @@ function halt(world, e, r = e.r) {
 }
 // (tx,tz) 로 한 걸음. 막히면 비켜 간다. 조금도 못 가면 false
 function step(world, e, tx, tz, speed, dt) {
+  if (e.run?.tt) [tx, tz] = titanSteer(e.run.tt, onTop(e), e.x, e.z, tx, tz);
   const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
   if (d < 0.05) { halt(world, e); return true; }
   const s = Math.min(d, speed * dt), a = Math.atan2(dx, dz);
@@ -498,7 +500,7 @@ function tickMate(world, e, now, dt) {
     }
     if (e.foe) e.calmAt = now + 2500; else if (e.st & ST_COMBAT && now > e.calmAt) world.setSt(e, e.st & ~ST_COMBAT);
   }
-  if (tryDodge(world, e, now, e.list || [])) return;
+  if (tryDodge(world, e, now, e.run?.tt && !onTop(e) ? [...(e.list || []), e.run.tt.m] : e.list || [])) return;
   if (now < e.busyUntil) return;
   const heal = e.kit.find((s) => s.k === 'heal');
   if (heal && now >= (e.cds.heal || 0) && !riding && tryHeal(world, e, now, heal)) return;

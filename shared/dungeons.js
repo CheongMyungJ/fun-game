@@ -1,4 +1,4 @@
-// 던전 네 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
+// 던전 다섯 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
 //
 // rooms[i]: [x, z, 반지름] (던전 한가운데 기준). 0 은 들머리, 마지막은 우두머리 방. 이웃한 방은 곧은 길로 이어진다.
 //   길 i 는 방 i 와 i+1 사이. 방 i 의 일을 마치면 열린다(open = 열린 길의 수)
@@ -14,6 +14,7 @@
 //   gust   : 돌풍이 불 때마다 바위 뒤로 숨으며 봉화 넷에 불을 붙인다
 //   hwacha : 몰려드는 요괴를 신기전 화차로 쓸어 버리며 얼음벽을 다섯 번 쏘아 무너뜨린다
 //   boss   : 우두머리
+//   titan  : 산만 한 우두머리. 다리를 꺾어 주저앉히고 등에 올라가 쇠못을 뽑는다(shared/titan.js). 방은 하나뿐이다
 import { smoothstep } from './noise.js';
 
 export const DUNGEON = {
@@ -60,6 +61,14 @@ export const DUNGEONS = {
       { kind: 'carry', n: 4, every: 11, foe: [['bulgae', 1], ['geuseundae', 2]], most: 4 },
       { kind: 'lava', every: 3.1, guard: ['geuseundae', 4], foe: ['bulgae', 2] },
       { kind: 'boss', m: 'bulgasari' }],
+  },
+  turtle: {
+    name: '걸어 다니는 섬', color: '#5ac8a0', lv: 30, minLv: 28, x: -450, z: 468, h: 0.9, mood: 'shoal',
+    desc: '바람벌 앞바다의 섬은 등에 산을 진 거북이었습니다. 등에 박힌 검은 쇠못 때문에 석 달째 몸부림치며 너울을 일으킵니다.',
+    tip: '다리를 꺾어 무너뜨리기, 쇠사슬을 타고 등에 오르기, 털어내려 할 때 꽉 붙잡기',
+    rooms: [[0, 48, 9], [0, 0, 44]],
+    posts: [],
+    stages: [null, { kind: 'titan', m: 'geobuk' }],
   },
   fortress: {
     name: '얼어붙은 산성', color: '#7ac8f0', lv: 35, minLv: 33, x: 436, z: -1212, h: 6, mood: 'fortress',

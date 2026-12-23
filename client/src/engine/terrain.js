@@ -38,9 +38,19 @@ export function heightAt(x, z) {
   if (tx + tz <= 1) return ha + (hc - ha) * tx + (hb - ha) * tz;
   return hd + (hb - hd) * (1 - tx) + (hc - hd) * (1 - tz);
 }
+// 섬거북의 등(titanfight.js): 땅 위에 한 층이 더 겹친다. DECK(x,z) 는 등의 높이, 등 밖이면 null.
+// aloft: 내가 등에 올라 있으면 groundAt 이 등을 딛는다(발밑의 효과와 장판도 따라온다)
+let DECK = null, aloft = false;
+export const setDeck = (fn) => { DECK = fn; if (!fn) aloft = false; };
+export const setAloft = (on) => { aloft = !!on; };
+export const baseAt = (x, z) => Math.max(heightAt(x, z), deckHeight(x, z));
 export function groundAt(x, z) {
-  return Math.max(heightAt(x, z), deckHeight(x, z));
+  if (aloft && DECK) { const y = DECK(x, z); if (y !== null) return y; }
+  return baseAt(x, z);
 }
+// up: 그 몸이 등 위에 있는가
+export const floorAt = (x, z, up) => (up && DECK ? DECK(x, z) ?? baseAt(x, z) : baseAt(x, z));
+export const topAt = (x, z) => floorAt(x, z, true);
 export function canWalk(x, z) {
   return inBounds(x, z) && groundAt(x, z) > -MAX_WADE_DEPTH;
 }
@@ -61,7 +71,7 @@ const COL = {
   maple: lin('#d2b25e'), marsh: lin('#6c9a68'), ruins: lin('#9bb088'), hill: lin('#8d84a8'),
   sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#cdb189'),
   town: lin('#cfbd98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
-  temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'),
+  temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'), dturtle: lin('#e2d2a8'), shoal: lin('#d8c79c'), wrack: lin('#a3a271'), wet: lin('#c3b086'),
   thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
@@ -133,8 +143,10 @@ function colorAt(x, z, h, slope, out = _gc) {
     ow = Math.max(ow, smoothstep(0.6, -1.2, de)); if (de < 0.6) oc = COL['d' + dn.id];
     pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' || dn.id === 'fortress' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
     burnt = dn.id === 'forge' ? 1 : 0;
+    // 모래톱: 젖은 모래와 밀려온 물풀이 물결 자국을 이룬다
+    if (dn.id === 'turtle') { pave = 0; const w = Math.sin(de * 1.5 + vnoise(x / 9, z / 9, 57) * 9) * 0.5 + 0.5, v = vnoise(x / 3, z / 3, 58); if (de < 0.6) oc = v > 0.63 && w > 0.45 ? COL.wrack : mix(COL.dturtle, COL.wet, 0.8 * smoothstep(0.55, 0.95, w * 0.6 + v * 0.45)).slice(); }
     if (dn.id === 'forge') { const w = vnoise(x / 4, z / 4, 56); if (w > 0.6 && de < 0) oc = COL.scorch; }
-    if (de >= 0.6) { oc = COL.rock; ow = Math.max(ow, dn.id === 'temple' ? 0.35 : 0.9); }
+    if (de >= 0.6) { oc = dn.id === 'turtle' ? COL.wet : COL.rock; ow = Math.max(ow, dn.id === 'temple' ? 0.35 : 0.9); }
   }
   // 물가 모래, 물밑
   if (!(dn && de < 6) && h < 1.3 && !(dm < 90) && bi.biome !== 'spring') { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }

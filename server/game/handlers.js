@@ -21,6 +21,7 @@ import { handleAwkGo } from './awaken.js';
 import { handleProGo, handleProSkip } from './prologue.js';
 import { handleHome } from './home.js';
 import { handleFerry } from './ferry.js';
+import { handleGrip } from './titan.js';
 import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseName, handleHorseFree, handleTame, handleTamePull, handleTameQuit } from './horse.js';
 
 const H = new Map(Object.entries({
@@ -33,7 +34,7 @@ const H = new Map(Object.entries({
   craft: handleCraft, enhance: handleEnhance, salvage: handleSalvage, reroll: handleReroll,
   skUp: handleSkUp, skTrait: handleSkTrait, skReset: handleSkReset,
   deed: handleDeedClaim, title: handleTitle,
-  trialGo: handleTrialGo, trialAns: handleAnswer, riddle: handleRiddle, dunGo: handleDunGo, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim, awkGo: handleAwkGo, proGo: handleProGo, proSkip: handleProSkip,
+  trialGo: handleTrialGo, trialAns: handleAnswer, riddle: handleRiddle, dunGo: handleDunGo, grip: handleGrip, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim, awkGo: handleAwkGo, proGo: handleProGo, proSkip: handleProSkip,
   qAccept: handleQAccept, qTurnIn: handleQTurnIn, qAbandon: handleQAbandon,
   duelReq: handleDuelReq, duelAns: handleDuelAns, duelQuit: handleDuelQuit,
   chat: handleChat, block: handleBlock, unblock: handleUnblock, report: handleReport,

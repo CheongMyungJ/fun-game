@@ -29,6 +29,7 @@ export function buzz(ms, force = false) {
 export function matOf(ent) {
   const l = ent.def?.look;
   if (!l) return 'flesh';
+  if (l.arch === 'part') return l.part === 'nail' ? 'stone' : 'scale';
   return l.snow === 'man' || l.snow === 'giant' ? 'snow' : l.toad ? 'flesh' : l.totem ? 'wood' : l.stone ? 'stone' : l.reed === 'straw' ? 'straw' : l.arch === 'crab' ? (ent.model?.down ? 'flesh' : 'stone') : l.arch === 'serpent' ? 'scale' : l.arch === 'quad' || l.arch === 'bird' ? 'fur' : 'flesh';
 }
 const tintOf = (ent) => { const l = ent.def?.look; return l ? [l.body || l.skin || '#c0a080', l.glow || l.belly || l.cloth || '#ffffff'] : ['#e8d8c0', '#ffffff']; };
@@ -50,7 +51,7 @@ export function aimHeight(ents, ent, r, range) {
   let best = null, bd = range + 1;
   const fx = Math.sin(r), fz = Math.cos(r);
   for (const e of ents.map.values()) {
-    if (e.kind !== 'm' || e.dead) continue;
+    if (!ents.canHit(e)) continue;
     const dx = e.x - ent.x, dz = e.z - ent.z, d = Math.hypot(dx, dz) || 0.01;
     if (d - e.radius < bd && (dx * fx + dz * fz) / d > 0.3) { bd = d - e.radius; best = e; }
   }
@@ -163,7 +164,7 @@ export function predictArea(game, me, action, hit, i, r, gx, gz, pal, tok) {
   if (!tok || tok.cut || me.dead || game.player.stunned()) return;
   const ox = gx ?? me.x, oz = gz ?? me.z, found = [];
   for (const e of game.ents.map.values()) {
-    if (e.kind !== 'm' || e.dead) continue;
+    if (!game.ents.canHit(e)) continue;
     if (inShape(hit, ox, oz, r, e.x, e.z, e.def.radius * 0.95)) found.push([Math.hypot(e.x - ox, e.z - oz), e]);
   }
   if (!found.length) return;
@@ -175,7 +176,7 @@ export function predictArea(game, me, action, hit, i, r, gx, gz, pal, tok) {
 export function predictShot(game, me, action, hit, g, x, z, dirX, dirZ, pal) {
   if (me.dead) return;
   const list = [];
-  if (hit.explode) { for (const e of game.ents.map.values()) if (e.kind === 'm' && !e.dead && Math.hypot(e.x - x, e.z - z) <= hit.explode + e.def.radius * 0.95) list.push(e); }
+  if (hit.explode) { for (const e of game.ents.map.values()) if (game.ents.canHit(e) && Math.hypot(e.x - x, e.z - z) <= hit.explode + e.def.radius * 0.95) list.push(e); }
   else if (g && g.kind === 'm') list.push(g);
   if (list.length) land(game, me, action, hit, 0, Math.atan2(dirX, dirZ), list, hit.explode ? x : x - dirX * 2, hit.explode ? z : z - dirZ * 2, pal);
 }

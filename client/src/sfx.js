@@ -253,6 +253,15 @@ export class Sfx {
       case 'sail': N('lowpass', 420, 1300, 1.6, 0.34); N('lowpass', 1300, 260, 1.6, 0.34, 1, 1.3); for (let i = 0; i < 5; i++) T('sawtooth', 150 + i * 12, 132 + i * 14, 0.09, 0.05, 0.5 + i * 0.16); T('triangle', 587, 587, 0.5, 0.06, 1.7); T('triangle', 880, 880, 0.8, 0.06, 1.95); break;
       case 'tide': N('lowpass', 300, 1500, 1.5, 0.45); N('lowpass', 1600, 240, 1.4, 0.55, 1, 1.4); T('sine', 60, 38, 1.8, 0.3, 0.6); break;
       case 'lava': N('lowpass', 700, 120, 0.5, 0.55); T('sine', 95, 38, 0.4, 0.45); N('bandpass', 1800, 500, 0.3, 0.14, 1, 0.05); break;
+      // ---- 섬거북
+      case 'titanStep': T('sine', 74, 24, 0.7, 0.9); N('lowpass', 520, 60, 0.6, 0.7); N('bandpass', 1400, 400, 0.16, 0.12, 0.8, 0.03); T('triangle', 48, 30, 0.9, 0.3, 0.05); break;
+      case 'titanCry': T('sawtooth', 96, 58, 1.5, 0.2); T('sawtooth', 97.6, 57, 1.5, 0.16, 0.02); T('sine', 194, 104, 1.3, 0.26, 0.04); T('triangle', 292, 150, 0.9, 0.1, 0.1); N('bandpass', 420, 180, 1.4, 0.34, 1.4); T('sine', 52, 34, 1.7, 0.4); break;
+      case 'titanSong': [98, 147, 196, 247, 294].forEach((f, i) => { T('sine', f * 0.94, f, 2.6 - i * 0.2, 0.2 / (1 + i * 0.35), i * 0.34); T('triangle', f * 2.005, f * 2, 1.9, 0.035, i * 0.34 + 0.05); }); N('lowpass', 300, 900, 3, 0.16); break;
+      case 'quake': N('lowpass', 130, 420, 1.7, 0.6); N('lowpass', 420, 100, 1.6, 0.6, 1, 1.5); T('sine', 42, 54, 1.7, 0.36); T('sine', 54, 36, 1.5, 0.36, 1.6); for (let i = 0; i < 9; i++) N('bandpass', 500 + Math.random() * 900, 260, 0.07, 0.12, 2, 0.25 + i * 0.29 + Math.random() * 0.1); break;
+      case 'nailOut': N('bandpass', 1800, 4200, 0.55, 0.3, 6); T('sawtooth', 520, 1240, 0.5, 0.1); this.hit('heavy', { gain: 1, rate: 0.6 }); T('sine', 130, 26, 0.9, 0.8, 0.42); N('lowpass', 2400, 90, 0.9, 0.6, 1, 0.42); [880, 1318, 1760].forEach((f, i) => T('sine', f, f * 0.995, 1.4, 0.07, 0.5 + i * 0.05)); break;
+      case 'chainUp': for (let i = 0; i < 5; i++) { N('bandpass', 2600 + Math.random() * 1400, 1800, 0.05, 0.2, 5, i * 0.06); T('triangle', 900 + Math.random() * 500, 700, 0.07, 0.06, i * 0.06); } T('sine', 120, 60, 0.2, 0.3); break;
+      case 'chain1': N('bandpass', 2400 + Math.random() * 1400, 1700, 0.06, 0.22, 5); T('triangle', 820 + Math.random() * 420, 640, 0.09, 0.07); break;
+      case 'clench': N('bandpass', 900, 320, 0.12, 0.3, 1.2); T('sine', 170, 90, 0.12, 0.3); break;
       case 'crash': this.hit('heavy', { gain: 0.8, rate: 0.7 }); T('sine', 110, 28, 0.6, 0.75); N('lowpass', 2200, 90, 0.7, 0.75); for (let i = 0; i < 5; i++) N('bandpass', 900 + i * 260, 400, 0.08, 0.26, 2, 0.12 + i * 0.09); break;
       case 'fanfare': [523, 659, 784, 1047, 1319].forEach((f, i) => this._tone('triangle', f, f, 0.42, 0.17, i * 0.085)); [262, 392].forEach((f) => this._tone('sine', f, f, 0.9, 0.13, 0.34)); N('highpass', 5200, 8200, 0.8, 0.05, 0.7, 0.3); break;
       case 'bell': [146, 293, 441, 587].forEach((f, i) => T('sine', f, f * 0.995, 1.8 - i * 0.3, 0.22 / (i + 1))); N('bandpass', 900, 400, 0.08, 0.2, 2); break;

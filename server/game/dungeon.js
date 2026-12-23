@@ -19,15 +19,16 @@ import { gather } from './invite.js';
 import { dismount } from './horse.js';
 import { bondAll, mateCall } from './mates.js';
 import { nextRunId, openGrid, closeRun, revive, backHome } from './trial.js';
+import * as titan from './titan.js';
 import { r2, normAngle } from './util.js';
 
 const PI2 = Math.PI * 2;
-const say = (world, run, obj) => { const s = JSON.stringify({ t: 'dun', ...obj }); for (const x of run.mem) if (x.p) world.send(x.p, s); };
-const line = (world, run, txt) => say(world, run, { s: 'line', txt });
-const alive = (run) => run.mem.filter((x) => x.p && !x.down);
+export const say = (world, run, obj) => { const s = JSON.stringify({ t: 'dun', ...obj }); for (const x of run.mem) if (x.p) world.send(x.p, s); };
+export const line = (world, run, txt) => say(world, run, { s: 'line', txt });
+export const alive = (run) => run.mem.filter((x) => x.p && !x.down);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const mates = (run) => run.mem.reduce((n, x) => n + (x.p?.band.length || 0), 0);
-const heads = (run) => Math.max(1, run.mem.filter((x) => x.p).length);
+export const heads = (run) => Math.max(1, run.mem.filter((x) => x.p).length);
 
 // ---------------------------------------------------------------- 들어가기
 export function handleDunGo(world, p, msg) {
@@ -48,6 +49,7 @@ export function begin(world, list, d, hard) {
   };
   world.runs.set(run.id, run);
   for (let i = 1; i < d.rooms.length - 1; i++) { const g = gatePos(d, i); run.gates[i] = prop(world, run, 'gate', g.x, g.z, { r: g.r }); }
+  for (const s of d.stages) if (s) STAGE[s.kind].setup?.(world, run);
   list.forEach((p, i) => { world.runByChar.set(p.charId, run); enter(world, run, run.mem[i], p); });
   goal(world, run, { txt: '안쪽으로 나아가세요' });
 }
@@ -62,32 +64,37 @@ function enter(world, run, mem, p) {
   world.sendStats(p);
   world.send(p, { t: 'dun', s: 'in', d: run.dun.id, hard: run.hard ? 1 : 0, lv: run.lv, open: run.open, room: run.room, lives: run.lives, at: run.startAt, end: run.endAt, m: run.mem.map((x) => x.name) });
   if (run.goal) world.send(p, { t: 'dun', s: 'goal', ...run.goal });
+  if (run.tt) titan.sync(world, run, p);
   world.schedule(world.now + 2600, () => { if (p.run === run) mateCall(world, p, 'dungeon', true); });
   world.savePlayer(p);
 }
 
 // ---------------------------------------------------------------- 도우미
-function prop(world, run, type, x, z, o = {}) {
+export function prop(world, run, type, x, z, o = {}) {
   const e = createPawn(world, { kind: 'o', type, x, z, grid: run.grid, run, ...o });
   run.props.add(e);
   return e;
 }
-function drop(world, run, e) { if (!e) return; run.props.delete(e); world.sendNear(e, { t: 'leave', ids: [e.id] }); removePawn(world, e); }
+export function drop(world, run, e) { if (!e) return; run.props.delete(e); world.sendNear(e, { t: 'leave', ids: [e.id] }); removePawn(world, e); }
 // 할 일을 알린다: { txt, n, of, until, sub }
-function goal(world, run, g) { run.goal = g; say(world, run, { s: 'goal', ...g }); }
+export function goal(world, run, g) { run.goal = g; say(world, run, { s: 'goal', ...g }); }
 const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return [x + Math.sin(a) * d, z + Math.cos(a) * d]; };
 
+// 도전하는 이들의 수와 어려움에 맞춘 몬스터 정의. mul: 체력에 더 곱할 것
+export function tuned(world, run, id, mul = 1) {
+  const k = heads(run), hard = run.hard ? DUNGEON.hard : { hp: 1, atk: 1 }, boss = MONSTERS[id].boss || MONSTERS[id].still;
+  const hp = Math.round((boss ? 1 : 0.8) * mul * hard.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * hard.atk * 1000) / 1000;
+  return scaleDef(MONSTERS[id], run.lv, { hp, atk });
+}
 // 방 i 의 가장자리에서 몬스터를 부른다. 사람이 선 쪽은 피한다
 function call(world, run, i, id, n, elites = 0, o = {}) {
-  const k = heads(run), hard = run.hard ? DUNGEON.hard : { hp: 1, atk: 1 };
-  const boss = MONSTERS[id].boss;
-  const hp = Math.round((boss ? 1 : 0.8) * hard.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * hard.atk * 1000) / 1000;
+  const k = heads(run), boss = MONSTERS[id].boss, base = tuned(world, run, id);
   const [cx, cz] = roomPos(run.dun, i), R = run.dun.rooms[i][2], out = [];
   let px = 0, pz = 0; const list = alive(run);
   for (const m of list) { px += (m.p.x - cx) / list.length; pz += (m.p.z - cz) / list.length; }
   const away = Math.hypot(px, pz) > 2 ? Math.atan2(-px, -pz) : Math.random() * PI2;
   for (let j = 0; j < n; j++) {
-    let def = scaleDef(MONSTERS[id], run.lv, { hp, atk });
+    let def = base;
     if (j < elites) { def = eliteDef(def, ELITE_IDS[Math.floor(Math.random() * ELITE_IDS.length)]); if (k === 1) def = { ...def, hp: Math.round(def.hp * 0.7) }; }
     def = { ...def, aggro: 99, leash: 999 };
     const a = boss ? away : away + (Math.random() - 0.5) * (o.all ? PI2 : 3), dist = boss ? R * 0.45 : R * (0.62 + Math.random() * 0.2);
@@ -102,7 +109,7 @@ function call(world, run, i, id, n, elites = 0, o = {}) {
 const scatter = (world, run) => { for (const m of [...run.mons]) removeMonster(world, m); run.mons.clear(); };
 
 // 장치가 주는 피해: 최대 체력의 pct. 구르면 피한다
-function trap(world, p, pct) {
+export function trap(world, p, pct) {
   if (p.dead) return;
   if (isInvulnerable(p, world.now)) { world.sendNear(p, { t: 'miss', s: 0, g: p.id }); onEvade(world, p); return; }
   damagePlayer(world, 0, p, Math.max(1, Math.round(p.stats.mhp * pct)));
@@ -111,6 +118,8 @@ function trap(world, p, pct) {
 // ---------------------------------------------------------------- 방마다의 일
 // start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, end 끝날 때 치우기
 const STAGE = {
+  titan: { setup: (...a) => titan.setup(...a), start: (...a) => titan.start(...a), tick: (...a) => titan.tick(...a), kill: (...a) => titan.kill(...a), sync: (...a) => titan.sync(...a) },
+
   fight: {
     start(world, run, st) { st.wave = 0; this.next(world, run, st); },
     next(world, run, st) {
@@ -608,7 +617,7 @@ export function rollDunDay(p, now) {
 }
 const sendRecord = (world, p) => world.send(p, { t: 'dun', s: 'rec', dun: p.dun });
 
-function win(world, run) {
+export function win(world, run) {
   const now = world.now, d = run.dun, sec = Math.round((now - run.startAt) / 1000), key = d.id + (run.hard ? '+' : '');
   run.state = 'won'; run.st = null; run.sec = sec; run.until = now + 90000;
   for (const x of run.mem) {
@@ -629,12 +638,12 @@ function win(world, run) {
     if (run.hard) countDeed(world, p, 'dunHard', 1);
     world.savePlayer(p);
   }
-  const [cx, cz] = roomPos(d, run.room), r = inDir(d, run.room);
+  const [cx, cz] = run.prize?.[0] || roomPos(d, run.room), r = run.prize ? run.tt.r : inDir(d, run.room), [ox, oz] = run.prize?.[1] || [cx + Math.sin(r + Math.PI) * 7, cz + Math.cos(r + Math.PI) * 7];
   world.schedule(now + 1600, () => {
     if (!world.runs.has(run.id)) return;
     for (const e of [...run.props]) if (e.type !== 'gate' && e.type !== 'post') drop(world, run, e);
     const box = prop(world, run, 'treasure', cx, cz, { r, hold: 0.9, rad: 1, can: (p) => (p.mem?.chest ? '이미 보물을 챙겼습니다.' : ''), use: (p) => { chest(world, run, p.mem); setProp(world, box, 1, run.mem.some((x) => x.p && !x.chest)); } });
-    prop(world, run, 'portal', cx + Math.sin(r + Math.PI) * 7, cz + Math.cos(r + Math.PI) * 7, { r, rad: 1, use: (p) => leaveDungeon(world, p) });
+    prop(world, run, 'portal', ox, oz, { r, rad: 1, use: (p) => leaveDungeon(world, p) });
     say(world, run, { s: 'won', sec });
     goal(world, run, { txt: '보물을 챙기고 돌아가세요', until: run.until });
   });
@@ -652,7 +661,7 @@ function chest(world, run, mem) {
 export function dunKill(world, m, killer) {
   const run = m.run;
   rewardKill(world, m, killer);
-  if (run.st && !run.st.done) STAGE[run.st.def.kind].kill?.(world, run, run.st);
+  if (run.st && !run.st.done) STAGE[run.st.def.kind].kill?.(world, run, run.st, m);
 }
 
 export function dunDeath(world, p) {
@@ -672,7 +681,7 @@ export function dunRise(world, p) {
 }
 function rise(world, run, mem, back) {
   const p = mem.p;
-  if (back) { const g = gatePos(run.dun, Math.max(0, run.room - 1)); world.teleport(p, g.x, g.z, g.r); }      // 방 어귀에서
+  if (back) { const g = gatePos(run.dun, Math.max(0, run.room - 1)); world.teleport(p, g.x, g.z, g.r, run.grid); }      // 방 어귀에서
   revive(world, p, mem, back ? 0.8 : 0.5);
   p.graceUntil = world.now + 2500;
 }
@@ -680,6 +689,7 @@ function rise(world, run, mem, back) {
 // 확인용(/room n): 방 n 의 어귀로 건너뛴다
 export function skipTo(world, p, n) {
   const run = p.run;
+  if (run.tt) return titan.skip(world, run, p);
   n = Math.max(1, Math.min(run.dun.rooms.length - 1, n));
   for (let i = 0; run.room < n && i < 9; i++) {
     if (!run.st) { scatter(world, run); run.gates[run.room] && setProp(world, run.gates[run.room], 1); run.room++; run.open = run.room; }

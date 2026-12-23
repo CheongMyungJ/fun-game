@@ -1,5 +1,5 @@
 // 던전의 배경: 들어갈 때 짓고 나올 때 허문다. 방 둘레의 담(인스턴스)과 큰 볼거리(한 덩이), 떠다니는 것들
-//   temple 기와 담장과 석탑, 구름바다 | palace 산호 울타리와 물고기 떼 | forge 검은 바위와 쇳물 바다 | fortress 눈 덮인 성벽과 장대, 얼음 벼랑
+//   turtle 젖은 바위와 부러진 배, 난바다 | temple 기와 담장과 석탑, 구름바다 | palace 산호 울타리와 물고기 떼 | forge 검은 바위와 쇳물 바다 | fortress 눈 덮인 성벽과 장대, 얼음 벼랑
 import * as THREE from 'three';
 import { DUNGEONS, DUNGEON, dunEdge, roomPos, inDir, outDir } from '@shared/dungeons.js';
 import { Builder, baseMaterial, glowMaterial, rng } from '../models/util.js';
@@ -13,6 +13,12 @@ const ST = { a: '#b2b0a4', d: '#85837a', l: '#d6d3c6' };
 
 // ---------------------------------------------------------------- 담의 한 칸(길이 2, 가운데가 원점, +Z 가 바깥)
 const WALLS = {
+  // 모래톱의 가장자리: 젖은 갯바위 | 물풀 덮인 낮은 바위 | 부러진 말뚝과 밧줄
+  turtle: [
+    (B) => { for (const [x, z, r, i] of [[-0.6, 0.1, 0.62, 1], [0.15, 0.3, 0.8, 2], [0.75, -0.1, 0.5, 3]]) rockBlob(B, { p: [x, r * 0.35, z], r, s: [1.1, 0.86, 0.95], seed: i, detail: 1, cuts: 8, c0: '#59646a', c1: '#a9b0a6', moss: '#6f8a58', mossAmt: 0.42 }); },
+    (B) => { for (const [x, z, r, i] of [[-0.7, 0.2, 0.44, 5], [0, 0, 0.5, 6], [0.66, 0.25, 0.42, 7], [0.2, -0.55, 0.26, 8]]) rockBlob(B, { p: [x, r * 0.2, z], r, s: [1.25, 0.6, 1], seed: i, detail: 1, cuts: 6, c0: '#646c68', c1: '#b4b6a6', moss: '#86935a', mossAmt: 0.62 }); for (let i = 0; i < 9; i++) { const a = i * 0.7, x = -0.9 + i * 0.22; B.tube([x, 0.05, -0.62], [x + Math.sin(a) * 0.24, 0.1, -1.0 - (i % 3) * 0.12], 0.05, 0.02, 4, i % 2 ? '#7c8a4c' : '#5f7446'); } },
+    (B) => { for (const [x, h, t] of [[-0.75, 1.5, 0.16], [-0.1, 1.05, -0.1], [0.62, 1.8, -0.2]]) { B.cyl(0.11, 0.14, h, 7, '#7a6652', { pos: [x, h / 2 - 0.2, 0], rot: [t * 0.6, 0, t], color2: '#a8937a' }); B.cyl(0.15, 0.17, 0.34, 7, '#55604a', { pos: [x, 0.1, 0] }); } B.tube([-0.7, 1.05, 0], [-0.1, 0.62, 0.05], 0.035, 0.035, 5, '#cbb48a'); B.tube([-0.1, 0.62, 0.05], [0.6, 1.2, 0], 0.035, 0.035, 5, '#cbb48a'); rockBlob(B, { p: [0.2, 0.1, 0.4], r: 0.42, s: [1.3, 0.6, 1], seed: 11, detail: 1, c0: '#59646a', c1: '#a9b0a6', moss: '#6f8a58' }); },
+  ],
   temple: [
     (B) => { B.box(2.08, 0.55, 0.56, ST.d, { pos: [0, 0.2, 0] }); for (const x of [-0.7, 0, 0.7]) B.box(0.62, 0.3, 0.06, ST.a, { pos: [x, 0.3, -0.29] }); B.box(2.06, 0.75, 0.4, '#efe3c6', { pos: [0, 0.82, 0] }); B.box(2.08, 0.1, 0.46, '#8c5c3e', { pos: [0, 1.22, 0] }); for (const s of [1, -1]) B.box(2.12, 0.08, 0.5, '#46566f', { pos: [0, 1.38, s * 0.2], rot: [s * 0.55, 0, 0] }); for (let i = 0; i < 5; i++) for (const s of [1, -1]) B.cyl(0.05, 0.05, 0.5, 5, '#5d6f8c', { pos: [-0.84 + i * 0.42, 1.43, s * 0.2], rot: [PI / 2 + s * 0.55, 0, 0] }); B.box(2.1, 0.14, 0.16, '#dcdcd0', { pos: [0, 1.55, 0] }); },
     // 허물어진 칸
@@ -57,6 +63,32 @@ function templeScene(B, G, d, at) {
   return { pagoda, col };
 }
 const SETS = {
+  turtle(B, G, d, at, o, R) {
+    // 부서진 배: 기운 뱃몸, 갈비뼈, 부러진 돛대와 찢긴 돛
+    const wreck = (wx, wz, yaw, k) => {
+      const y = -0.7, q = (a, b, c) => [wx + Math.cos(yaw) * a * k + Math.sin(yaw) * c * k, y + b * k, wz - Math.sin(yaw) * a * k + Math.cos(yaw) * c * k], N = 11, hull = (t) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 2.6)), 0.8);
+      for (let i = 0; i < N; i++) { const t = (i / (N - 1)) * 2 - 1, w = 2.6 * hull(t) + 0.12, z = t * 8.5, up = 2.2 + t * t * 1.6, brk = i > 6 && i < 9; for (const s of [1, -1]) { const h = brk && s > 0 ? up * 0.4 : up; let a = q(0, 0, z); for (let j = 1; j <= 5; j++) { const u = j / 5, p = q(s * w * Math.sin(u * PI * 0.5) + 0.22 * u * h * 0.4, h * (1 - Math.cos(u * PI * 0.5)), z); B.tube(a, p, 0.12 * k, 0.1 * k, 5, '#5f4c3c'); a = p; } } }
+      for (let r = 1; r < 6; r++) for (let i = 0; i < N - 1; i++) for (const s of [1, -1]) { if ((s > 0 && i > 5 && i < 9 && r > 2) || (r * 7 + i * 3 + (s > 0 ? 1 : 0)) % 11 === 0) continue; const P = (ii) => { const t = (ii / (N - 1)) * 2 - 1, w = 2.7 * hull(t) + 0.14, h = 2.2 + t * t * 1.6, u = (r - 0.3) / 5; return q(s * w * Math.sin(u * PI * 0.5) + 0.22 * u * h * 0.4, h * (1 - Math.cos(u * PI * 0.5)), t * 8.5); }; const a = P(i), b = P(i + 1); B.box(0.1 * k, 0.5 * k, Math.hypot(b[0] - a[0], b[2] - a[2]) + 0.1, r > 3 ? '#8a6f56' : '#6f7158', { pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], rot: [Math.atan2(a[1] - b[1], Math.hypot(b[0] - a[0], b[2] - a[2])), Math.atan2(b[0] - a[0], b[2] - a[2]), -s * (1 - r / 6) * 0.9], order: 'YXZ' }); }
+      const m0 = q(0.4, 0.2, 1), m1 = q(2.6, 6.8, 0.4); B.tube(m0, m1, 0.24 * k, 0.17 * k, 8, '#7a6250'); B.tube(q(-1.6, 4.5, 0.6), q(5.2, 5.6, 0.2), 0.11 * k, 0.09 * k, 6, '#7a6250');
+      for (let i = 0; i < 6; i++) { const a = q(-1.2 + i * 1.05, 4.5 + i * 0.17, 0.55), b = q(-0.9 + i * 0.95, 2.4 + (i % 2) * 0.7, 1.1 + (i % 3) * 0.3); B.box(0.86 * k, Math.hypot(a[1] - b[1], 0.5) * 1.02, 0.05, i % 3 === 1 ? '#c9b48c' : '#e2d3ae', { pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], rot: [0.16, yaw, 0.06 * (i - 2)] }); }
+    };
+    wreck(d.x - 47, d.z + 26, 0.9, 1.15); wreck(d.x + 55, d.z - 20, -0.5, 0.95);
+    // 난바다에 선 바위섬: 어깨에 소나무를 인 것도 있다
+    const stack = (x, z, h, w, i, pine) => {
+      for (let k = 0; k < 4; k++) { const a = i * 1.9 + k * 1.7, r = w * (1 - k * 0.16), hh = h * (1 - k * 0.2); rockBlob(B, { p: [x + Math.sin(a) * w * 0.42 * (k ? 1 : 0), hh * 0.36 - 1.5, z + Math.cos(a) * w * 0.42 * (k ? 1 : 0)], r, s: [1, hh / w * 0.72, 0.9], seed: i * 5 + k, detail: 2, cuts: 11, c0: '#56636c', c1: '#b9bcae', moss: '#7d9a5a', mossAmt: 0.5 }); }
+      B.orb(w * 1.5, '#eef8f6', { pos: [x, 0.02, z], scale: [1, 0.05, 1] }, 18, 4);
+      if (pine) for (let k = 0; k < 3; k++) { const a = i + k * 2.2, px = x + Math.sin(a) * w * 0.34, pz = z + Math.cos(a) * w * 0.34, py = h * 0.92 - k * 0.7; B.tube([px, py - 1, pz], [px + 0.4, py + 2.2, pz + 0.2], 0.2, 0.11, 6, '#6a4a3a'); for (const [ox, oy, oz, r] of [[0.5, 2.3, 0.2, 1.3], [-0.5, 1.6, 0.4, 0.95], [1.2, 1.7, -0.3, 0.9]]) B.orb(r, '#4f8456', { pos: [px + ox, py + oy, pz + oz], scale: [1.15, 0.52, 1.1], color2: '#8fbf74' }, 12, 7); }
+    };
+    let n = 0;
+    for (const [a, r, h, w, p] of [[0.55, 74, 15, 6.2, 1], [1.15, 96, 24, 8.5, 1], [1.9, 82, 10, 5, 0], [2.5, 104, 30, 10, 1], [3.35, 78, 13, 5.6, 1], [3.9, 98, 20, 8, 0], [4.6, 72, 9, 4.6, 0], [5.2, 92, 26, 9, 1], [5.85, 80, 12, 5.4, 1]]) stack(d.x + Math.sin(a) * r, d.z + Math.cos(a) * r, h, w, ++n, p);
+    // 싸움터 안의 자잘한 것: 떠밀려 온 널판, 조개, 불가사리, 닻
+    for (let i = 0; i < 46; i++) { const q = R() * TAU, r = 19 + R() * 24, x = d.x + Math.sin(q) * r, z = d.z + Math.cos(q) * r, y = at(x, z), k = i % 6;
+      if (k === 0) B.box(0.34, 0.08, 2.2 + R(), '#8f7a62', { pos: [x, y + 0.04, z], rot: [0.04, q * 3, 0.05] });
+      else if (k === 1) { for (let j = 0; j < 5; j++) { const a = (j / 5) * TAU + q; B.tube([x, y + 0.07, z], [x + Math.sin(a) * 0.3, y + 0.04, z + Math.cos(a) * 0.3], 0.085, 0.03, 5, '#e88a5a'); } }
+      else if (k === 2) B.orb(0.2, '#f4e6d8', { pos: [x, y + 0.05, z], scale: [1, 0.42, 0.85], color2: '#ffffff' }, 9, 5);
+      else rockBlob(B, { p: [x, y + 0.04, z], r: 0.2 + R() * 0.26, s: [1.2, 0.6, 1], seed: i, detail: 0, c0: '#6f7674', c1: '#b9b8a8' }); }
+    { const x = d.x + 31, z = d.z + 27, y = at(x, z); B.cyl(0.16, 0.2, 3.4, 8, '#4a4f58', { pos: [x, y + 1.2, z], rot: [0.5, 0, 0.5] }); B.add(new THREE.TorusGeometry(1.15, 0.15, 7, 14, PI), '#4a4f58', { pos: [x + 0.75, y + 0.55, z - 0.7], rot: [0.5, 0.6, 2.7] }); B.add(new THREE.TorusGeometry(0.34, 0.08, 6, 12), '#6a4c3a', { pos: [x - 0.8, y + 2.75, z + 0.85], rot: [0.2, 0.5, 0] }); }
+  },
   temple(B, G, d, at, o, R) {
     const { pagoda, col } = templeScene(B, G, d, at);
     for (const [i, a, s] of [[1, 0.9, 1.2], [2, -1.2, 1.0], [3, 2.4, 1.1]]) { const [x, z, r] = [d.x + d.rooms[i][0], d.z + d.rooms[i][1], d.rooms[i][2]]; const q = free(d, i, a); pagoda(x + Math.sin(q) * (r + 4.6), z + Math.cos(q) * (r + 4.6), s); }
@@ -147,7 +179,7 @@ export class DungeonScene {
     const put = (x, z, yaw, len) => {
       if (dunEdge(d, x, z) < 0.55) return;
       n++;
-      const flat = id === 'temple' || id === 'fortress', k = flat ? (R() < (id === 'temple' ? 0.12 : 0.17) ? 1 : 0) : id === 'palace' ? (n % 4 === 0 ? 1 : 0) : R() < 0.3 ? 1 : 0;
+      const flat = id === 'temple' || id === 'fortress', k = id === 'turtle' ? (R() < 0.44 ? 0 : R() < 0.8 ? 1 : 2) : flat ? (R() < (id === 'temple' ? 0.12 : 0.17) ? 1 : 0) : id === 'palace' ? (n % 4 === 0 ? 1 : 0) : R() < 0.3 ? 1 : 0;
       p.set(x, d.h - 0.12, z); q.setFromAxisAngle(up, yaw); s.set(len / 2, flat ? 1 : 0.85 + R() * 0.35, id === 'forge' && !k ? 0.9 + R() * 0.5 : 1);
       slots[k].push(m.compose(p, q, s).clone());
     };

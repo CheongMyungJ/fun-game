@@ -403,7 +403,7 @@ export class Game {
     // 동료의 말과 약손
     net.on('mateSay', (m) => E.say(E.get(m.id), m.txt));
     net.on('mateHeal', (m) => { const ent = E.get(m.id), to = E.get(m.to); if (ent) playMend(this, ent, to); });
-    net.on('matk', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'm') playMonsterAttack(this, ent, m); });
+    net.on('matk', (m) => { const ent = E.get(m.id); if (!ent || ent.kind !== 'm') return; if (ent.def.ghost) this.dun.titan?.attack(ent, m); else playMonsterAttack(this, ent, m); });
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));
     net.on('pull', (m) => playPull(this, m));
@@ -418,11 +418,12 @@ export class Game {
     net.on('mood', (m) => { const ent = E.get(m.id); if (ent) E.setMood(ent, m.dur); });
     net.on('steal', (m) => { const ent = E.get(m.id), me = E.me; this.hud.toast(`${ent?.name || '도깨비'}가 엽전 ${m.n}을 빼앗았습니다! 잡으면 두 배로 돌려받습니다`, 'warn'); if (ent) this.fx.glints(me.x, me.y + 1, me.z, { color: '#ffd23a', n: 8, rad: 0.5, life: 0.6, rise: 2.4 }); this.sfx.play('coin'); });
     net.on('form', (m) => { const ent = E.get(m.id); if (ent) { ent.form = m.f; ent.model.setForm?.(m.f, false); playForm(this, ent, m.f); } });
+    net.on('grip', (m) => { const ent = E.get(m.id); if (ent && !ent.isMe) this.dun.titan?.hold(ent, !!m.on); });
     net.on('eat', (m) => { const ent = E.get(m.id); if (ent) { ent.model.play?.('windup', m.dur * 0.3, { attack: 0 }); E.later(m.dur * 0.3, () => { ent.model.play?.('strike', m.dur * 0.5, { attack: 0 }); this.sfx.play('crash'); this.fx.sparks(ent.x + Math.sin(ent.r) * 1.6, ent.y + 1.2, ent.z + Math.cos(ent.r) * 1.6, { color: '#ffb84a', n: 18, speed: 6 }); }); } });
     net.on('carry', (m) => this.dun.carry(m));
     net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m.dur); });
     net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
-    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to].name); events.emit('ferry', m); });
+    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to].name, m.by); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {
@@ -490,7 +491,7 @@ export class Game {
       if (sp) sp.textContent = 'Lv.' + m.lv;
     });
     net.on('look', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'p') { if (m.lk !== undefined && !ent.isMe) E.setLook(ent, m.lk); if (m.ti !== undefined) E.setTitle(ent, m.ti); if (m.gn !== undefined) E.setGuild(ent, m.gn); } });
-    net.on('pos', (m) => { if (this.player.ent) { this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
+    net.on('pos', (m) => { if (this.player.ent) { this.dun.titan?.placed(this.player.ent, !!m.up); this.player.forcePos(m.x, m.z, m.r); this.nav.repath(); } });
     net.on('castNo', (m) => this.player.castDenied(m.k, m.why));
     net.on('gather', (m) => this.player.onGather(m));
     net.on('node', (m) => { const ent = E.get(m.id); if (ent && ent.node) { ent.up = !!m.up; ent.node.setUp(ent.up); } });
@@ -580,7 +581,7 @@ export class Game {
   _hold(dt) {
     const me = this.ents.me;
     if (!me) return;
-    const y = Math.max(groundAt(me.x, me.z), -0.9);
+    const y = this.ents.floorOf(me);
     this.cam.update(dt, me.x, y, me.z);
     this.world.camera.updateMatrixWorld();
     this.ents.update(dt, this.world.camera);
@@ -649,7 +650,7 @@ export class Game {
     this._drawEvents(dt);
     const real = dt;
     dt = this._warp(dt);
-    const y = Math.max(groundAt(me.x, me.z), -0.9);
+    const y = this.ents.floorOf(me);
     this.cam.update(dt, me.x, y, me.z);
     this.scatter.setFade(this.cam.curDist);
     this.world.camera.updateMatrixWorld();

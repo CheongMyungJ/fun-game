@@ -8,7 +8,7 @@ import { inShape } from '../../shared/geom.js';
 import { spawnProjectiles, damagePlayer, chill } from './combat.js';
 import { isInvulnerable } from './player.js';
 import { rewardKill } from './rewards.js';
-import { gridOf } from './aoi.js';
+import { gridOf, onTop } from './aoi.js';
 import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
 import { trialKill } from './trial.js';
 import { awkPhase } from './awaken.js';
@@ -16,6 +16,7 @@ import { eventKill } from './events.js';
 import { sceneKill } from './errand.js';
 import { COMBAT } from '../../shared/constants.js';
 import { dunWalk } from '../../shared/dungeons.js';
+import { titanWalk } from '../../shared/titan.js';
 import { dunSteer } from './dunpath.js';
 import { bodyOf, hurtPawn } from './pawns.js';
 import { mateWarn } from './mates.js';
@@ -27,18 +28,19 @@ const PLAYER_RADIUS = 0.4;
 const CORPSE_MS = 1500;
 
 // 몬스터가 설 수 있는 곳인가
-export function monsterOk(def, x, z, run = null) {
-  if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3);
+export function monsterOk(def, x, z, run = null, up = false) {
+  if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && titanWalk(run.tt, up, x, z, 0.4);
   if (!inBounds(x, z) || inTown(x, z)) return false;
   return terrainHeight(x, z) > (def.amphibious ? -0.8 : 0.3);
 }
 
 // (x,z) 둘레 r 안에서 설 수 있는 자리
-export function spotNear(def, x, z, r, run = null) {
+const canBe = (m, x, z) => monsterOk(m.def, x, z, m.run, onTop(m));
+export function spotNear(def, x, z, r, run = null, up = false) {
   for (let i = 0; i < 40; i++) {
     const a = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * r;
     const cx = x + Math.sin(a) * rad, cz = z + Math.cos(a) * rad;
-    if (monsterOk(def, cx, cz, run)) return [cx, cz];
+    if (monsterOk(def, cx, cz, run, up)) return [cx, cz];
   }
   return [x, z];
 }
@@ -55,12 +57,12 @@ export function spawnMonster(world, slot) {
   return m;
 }
 
-// o: { slot 야생 자리, run 시련, ev 돌발 사건, by 부른 우두머리 id }. slot 이 없으면 죽은 뒤 다시 나오지 않는다
+// o: { slot 야생 자리, run 시련, up 섬거북의 등 위, ev 돌발 사건, by 부른 우두머리 id }. slot 이 없으면 죽은 뒤 다시 나오지 않는다
 export function createMonster(world, def, x, z, o = {}) {
   const now = world.now;
   const m = {
     id: world.nextId++, kind: 'm', isPlayer: false, def, type: def.id, slot: o.slot || null, run: o.run || null, ev: o.ev || null, sc: null, by: o.by || 0,
-    grid: o.run ? o.run.grid : null,
+    grid: o.run ? (o.up ? o.run.top : o.run.grid) : null,
     hx: x, hz: z, x, z, r: Math.random() * Math.PI * 2 - Math.PI, mv: 0, st: 0, cell: -1, moved: false,
     hp: def.hp, mhp: def.hp, dead: false, awake: false,
     state: 'idle', target: 0, cur: null, until: 0, gcd: 0, returnUntil: 0,
@@ -89,12 +91,12 @@ export function stepToward(world, m, tx, tz, speed, dt) {
   const ux = dx / d, uz = dz / d;
   m.r = Math.atan2(dx, dz);
   let nx = m.x + ux * step, nz = m.z + uz * step;
-  if (!monsterOk(m.def, nx, nz, m.run)) {
+  if (!canBe(m, nx, nz)) {
     // 옆으로 미끄러져 본다
     nx = m.x + uz * step; nz = m.z - ux * step;
-    if (!monsterOk(m.def, nx, nz, m.run)) {
+    if (!canBe(m, nx, nz)) {
       nx = m.x - uz * step; nz = m.z + ux * step;
-      if (!monsterOk(m.def, nx, nz, m.run)) { setMv(world, m, 0); return true; }
+      if (!canBe(m, nx, nz)) { setMv(world, m, 0); return true; }
     }
   }
   m.mv = 1;
@@ -194,7 +196,7 @@ function idle(world, m, now, dt) {
     m.nextWander = now + 4000 + Math.random() * 7000;
     const a = Math.random() * Math.PI * 2, rad = 1.5 + Math.random() * 4;
     const x = m.hx + Math.sin(a) * rad, z = m.hz + Math.cos(a) * rad;
-    if (monsterOk(m.def, x, z, m.run)) m.wander = { x, z };
+    if (canBe(m, x, z)) m.wander = { x, z };
   }
 }
 
@@ -211,7 +213,7 @@ function separate(world, m, dt) {
     if (d < 1e-3) { const a = (m.id * 2.399) % (Math.PI * 2); dx = Math.sin(a); dz = Math.cos(a); d = 1; }
     const push = Math.min(min - d + 0.01, m.def.speed * dt * 0.7);
     const nx = m.x + (dx / d) * push, nz = m.z + (dz / d) * push;
-    if (monsterOk(m.def, nx, nz, m.run)) world.moveEnt(m, nx, nz);
+    if (canBe(m, nx, nz)) world.moveEnt(m, nx, nz);
     return;
   }
 }
@@ -300,7 +302,7 @@ export function startAttack(world, m, t, idx, now) {
   world.sendNear(m, msg);
 }
 
-const atkOf = (world, m) => m.def.atk * m.atkMul * (world.now < m.moodUntil ? 1.2 : 1);
+export const atkOf = (world, m) => m.def.atk * m.atkMul * (world.now < m.moodUntil ? 1.2 : 1);
 function monsterHit(world, m, p, a) {
   if (p.dead) return;
   if (!p.isPlayer) { hurtPawn(world, p, m.id, atkOf(world, m), a.mult, m.def.lv); return; }
@@ -445,7 +447,7 @@ function resolveAttack(world, m, now) {
     if (a.shape === 'circle' && a.atTarget) {
       ox = cur.tx; oz = cur.tz;
       shape = { shape: 'circle', rad: a.rad, fwd: 0 };
-      if (a.leap && monsterOk(m.def, ox, oz, m.run)) world.moveEnt(m, ox, oz);
+      if (a.leap && canBe(m, ox, oz)) world.moveEnt(m, ox, oz);
       m.diving = false;
     }
     const victims = [];
@@ -461,7 +463,7 @@ function resolveAttack(world, m, now) {
       let x = m.x, z = m.z;
       for (let s = 0.5; s <= a.len; s += 0.5) {
         const nx = m.x + fx * s, nz = m.z + fz * s;
-        if (!monsterOk(m.def, nx, nz, m.run)) break;
+        if (!canBe(m, nx, nz)) break;
         x = nx; z = nz;
       }
       const x0 = m.x, z0 = m.z;
@@ -491,14 +493,14 @@ function hop(world, m, a, cur) {
     for (let i = 0; i < 6; i++) {
       const r = t.r + Math.PI + (i ? (Math.random() - 0.5) * i * 0.8 : 0), d = a.dist + m.def.radius;
       const x = t.x + Math.sin(r) * d, z = t.z + Math.cos(r) * d;
-      if (monsterOk(m.def, x, z, m.run)) { world.moveEnt(m, x, z); m.r = Math.atan2(t.x - x, t.z - z); return; }
+      if (canBe(m, x, z)) { world.moveEnt(m, x, z); m.r = Math.atan2(t.x - x, t.z - z); return; }
     }
     return;
   }
   for (let i = 0; i < 8; i++) {
     const r = cur.r + Math.PI + (Math.random() - 0.5) * (0.8 + i * 0.5);
     const x = m.x + Math.sin(r) * a.dist, z = m.z + Math.cos(r) * a.dist;
-    if (monsterOk(m.def, x, z, m.run) && (m.run || Math.hypot(x - m.hx, z - m.hz) < m.def.leash)) { world.moveEnt(m, x, z); m.r = cur.r; return; }
+    if (canBe(m, x, z) && (m.run || Math.hypot(x - m.hx, z - m.hz) < m.def.leash)) { world.moveEnt(m, x, z); m.r = cur.r; return; }
   }
 }
 
@@ -513,7 +515,7 @@ function flee(world, m, now, dt) {
     for (let i = 0; i < 9; i++) {
       const a = away + (Math.random() - 0.5) * (i < 5 ? 1.8 : 5.6), d = 7 + Math.random() * 5;
       const x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
-      if (!monsterOk(m.def, x, z, m.run) || Math.hypot(x - m.hx, z - m.hz) > 48) continue;
+      if (!canBe(m, x, z) || Math.hypot(x - m.hx, z - m.hz) > 48) continue;
       const far = Math.hypot(x - t.x, z - t.z);
       if (far > bestD) { bestD = far; best = { x, z }; }
     }
@@ -560,6 +562,7 @@ export function updateMonster(world, m, now, dt) {
 
 // 기절 적용(보스는 짧게, 예고 중인 보스는 무시). 실제 적용된 시간(초)을 돌려준다
 export function stunMonster(world, m, sec) {
+  if (m.def.still) return 0;
   const boss = !!m.def.boss;
   if (boss && m.state === 'windup') return 0;
   const dur = sec * (boss ? 0.3 : m.def.elite ? 0.5 : 1);
@@ -586,7 +589,7 @@ export function cutAttack(world, p, m) {
 
 // 넉백. 예고 중에는 밀리지 않는다. 밀렸으면 true
 export function knockback(world, m, fromX, fromZ, dist, fallbackR) {
-  if (m.state === 'windup' || m.diving) return false;
+  if (m.state === 'windup' || m.diving || m.def.still) return false;
   dist *= m.def.boss ? 0.2 : m.def.elite ? 0.5 : 1;
   let dx = m.x - fromX, dz = m.z - fromZ;
   let d = Math.hypot(dx, dz);
@@ -598,7 +601,7 @@ export function knockback(world, m, fromX, fromZ, dist, fallbackR) {
   if (d < 0.05) { dx = Math.sin(fallbackR); dz = Math.cos(fallbackR); d = 1; }
   for (let s = dist; s > 0.2; s -= 0.5) {
     const nx = m.x + (dx / d) * s, nz = m.z + (dz / d) * s;
-    if (monsterOk(m.def, nx, nz, m.run)) { world.moveEnt(m, nx, nz); return true; }
+    if (canBe(m, nx, nz)) { world.moveEnt(m, nx, nz); return true; }
   }
   return false;
 }

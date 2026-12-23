@@ -5,7 +5,7 @@ import { WEATHER, frontAt, weatherAt } from '../../shared/weather.js';
 import { SPAWNS, generateNodes } from '../../shared/world.js';
 import { MONSTERS, ELITE_CHANCE } from '../../shared/monsters.js';
 import { ST_DEAD, ST_GATHER, ST_FISH } from '../../shared/protocol.js';
-import { Grid, gridOf } from './aoi.js';
+import { Grid, gridOf, onTop, otherLayer } from './aoi.js';
 import { createPlayer, updatePlayer, saveData, charState, publicBuffs, BUDGET_CAP } from './player.js';
 import { spawnMonster, updateMonster } from './monsters.js';
 import { updateProjectiles } from './combat.js';
@@ -166,12 +166,14 @@ export class World {
   sendNear(ent, obj, except = null) {
     if (ent.cell < 0) return;
     const s = JSON.stringify(obj);
-    gridOf(this, ent).forNear(ent.cell, (c) => {
+    const tell = (c) => {
       for (const q of c.players) {
         if (q === except) continue;
         if (q === ent || q.known.has(ent.id)) this.send(q, s);
       }
-    });
+    };
+    gridOf(this, ent).forNear(ent.cell, tell);
+    otherLayer(ent)?.forNear(ent.cell, tell);
   }
   // 어떤 자리 둘레의 플레이어들에게
   sendAt(grid, x, z, obj) {
@@ -218,10 +220,11 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
+      if (onTop(e)) o.up = 1;
       if (e.def.elite) o.el = e.def.elite;
       if (e.def.scaled) o.lv = e.def.lv;
       if (e.def.tag) o.nm = e.def.tag;
@@ -259,16 +262,16 @@ export class World {
     if (p.tame) endTame(this, p, '');
     if (grid !== p.grid) dismount(this, p);
     const leave = JSON.stringify({ t: 'leave', ids: [p.id] });
-    gridOf(this, p).forNear(p.cell, (c) => {
-      for (const q of c.players) if (q !== p && q.known.delete(p.id)) this.send(q, leave);
-    });
+    const forget = (c) => { for (const q of c.players) if (q !== p && q.known.delete(p.id)) this.send(q, leave); };
+    gridOf(this, p).forNear(p.cell, forget);
+    otherLayer(p)?.forNear(p.cell, forget);
     if (grid !== p.grid || Math.hypot(x - p.x, z - p.z) > 40) clearArts(this, p);
     p.x = x; p.z = z;
     if (r !== undefined) p.r = r;
     p.mv = 0;
     p.budget = BUDGET_CAP;
     if (grid !== p.grid) { gridOf(this, p).remove(p); p.grid = grid; gridOf(this, p).add(p); } else gridOf(this, p).update(p);
-    const msg = { t: 'pos', x: r2(x), z: r2(z) };
+    const msg = { t: 'pos', x: r2(x), z: r2(z), up: onTop(p) ? 1 : undefined };
     if (r !== undefined) msg.r = r2(r);
     this.send(p, msg);
     syncBand(this, p);
@@ -391,7 +394,7 @@ export class World {
       vis.clear();
       let enter = null, snap = null;
       const known = p.known;
-      gridOf(this, p).forNear(p.cell, (c) => {
+      const look = (c) => {
         for (const e of c.players) {
           if (e === p) continue;
           vis.add(e.id);
@@ -410,7 +413,9 @@ export class World {
             if (e.moved) (snap ||= []).push([e.id, r2(e.x), r2(e.z), r2(e.r), e.mv]);
           }
         }
-      });
+      };
+      gridOf(this, p).forNear(p.cell, look);
+      if (p.run) { otherLayer(p)?.forNear(p.cell, look); if (p.run.show) look(p.run.show); }      // show: 어디에 있든 늘 보이는 것(섬거북)
       let leave = null;
       for (const id of known) if (!vis.has(id)) (leave ||= []).push(id);
       if (leave) {

@@ -13,6 +13,7 @@ import { dunBiped, IRON, ironForm, mireukForm } from './dunmon.js';
 import { northBiped, NORTH_QUAD, NORTH_PAL } from './northmon.js';
 import { reedBiped } from './reedmon.js';
 import { buildHawk, buildCrab } from './reedbeast.js';
+import { buildTitan, PartModel } from './titan.js';
 import { sculpt } from './beasts.js';
 import { serpentSkin } from './serpent.js';
 import { carveTotem, carveStatue, buildShade } from './spirits.js';
@@ -961,11 +962,11 @@ function design(key) {
   if (key === 'sangun') return buildQuad({ id: key }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: TIGER });
   if (MONSTERS[key].look.taint === 'sangun') return buildQuad({ id: 'sangun' }, { ...MONSTERS[key].look, pal: TIGER });      // 같은 몸에 검은 기운이 번진다
   const def = MONSTERS[key], look = def.look || {};
-  return look.arch === 'quad' ? buildQuad(def, look) : look.arch === 'serpent' ? buildSerpent(def, look) : look.arch === 'bird' ? buildHawk(def, look) : look.arch === 'crab' ? buildCrab(def, look) : bipedProto(def, look);
+  return look.arch === 'quad' ? buildQuad(def, look) : look.arch === 'serpent' ? buildSerpent(def, look) : look.arch === 'bird' ? buildHawk(def, look) : look.arch === 'crab' ? buildCrab(def, look) : look.arch === 'titan' ? buildTitan(def, look) : bipedProto(def, look);
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
-const DENSE = { sangun: 16000, sangun_dark: 16000 };
+const DENSE = { sangun: 16000, sangun_dark: 16000, geobuk: 46000 };
 // 검은 기운: 꼬리와 엉덩이에서 앞으로 번지며 털빛을 삼킨다. 번지는 가장자리는 보랏빛으로 탄다
 const TAINT = ['#1b1828', '#3a2a62', '#7a3df0'].map((c) => new THREE.Color(c));
 function taint(g, dim = 1) {
@@ -984,7 +985,7 @@ function taint(g, dim = 1) {
 function trim(g, key) {
   if (!g || !g.index || g.index.count < 900) return g;
   if (MONSTERS[key]?.look.taint) taint(g, key === 'sangun_dark' ? 1 : 1.55);      // 줄무늬가 없는 몸은 조금 밝혀 덩어리가 보이게
-  const big = MONSTERS[key]?.boss, n = simplify(g, { err: DENSE[key] ? 0.003 : 0.008, target: DENSE[key] || (key.startsWith('dog:') ? 4500 : big ? 12500 : 9000), passes: 24 });
+  const big = MONSTERS[key]?.boss, n = simplify(g, { err: key === 'geobuk' ? 0.0022 : DENSE[key] ? 0.003 : 0.008, target: DENSE[key] || (key.startsWith('dog:') ? 4500 : big ? 12500 : 9000), passes: 24 });
   g.dispose();
   if (n.index.count > 9000) n.userData.far = coarse(n, n.boundingBox.max.y * (big ? 0.056 : 0.066));
   return n;
@@ -1001,7 +1002,7 @@ function proto(key) {
   return p;
 }
 // 바로 세울 수 있는가(모양이 다 빚어졌는가)
-export const hasMonster = (key) => protos.has(key) || baked.has(key);
+export const hasMonster = (key) => protos.has(key) || baked.has(key) || MONSTERS[key]?.look.arch === 'part';
 export const putMonster = (key, geos) => { if (!protos.has(key)) baked.set(key, geos); };
 // 일꾼 쪽: 모양만 빚어 build() 가 불린 차례대로 돌려준다
 export function forgeMonster(key) {
@@ -1014,7 +1015,9 @@ export function forgeMonster(key) {
 export const createDog = (color = 'yellow') => proto('dog:' + color).create();
 export const createMountainTiger = () => proto('sangun').create();
 export function createMonster(monsterId) {
-  const def = MONSTERS[monsterId] || MONSTERS.imp, m = proto(def.id).create();
+  const def = MONSTERS[monsterId] || MONSTERS.imp;
+  if (def.look.arch === 'part') { const m = new PartModel(def); m.monsterId = def.id; return m; }
+  const m = proto(def.id).create();
   m.monsterId = def.id;
   m.refSpeed = def.speed;
   return m;

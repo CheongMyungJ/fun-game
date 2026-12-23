@@ -7,7 +7,7 @@ import { ALTAR } from '../../shared/world.js';
 import { TIER_MAX } from '../../shared/constants.js';
 import { ITEMS } from '../../shared/items.js';
 import { ST_DEAD } from '../../shared/protocol.js';
-import { Grid } from './aoi.js';
+import { Grid, gridOf } from './aoi.js';
 import { recalc } from './player.js';
 import { createMonster, spotNear } from './monsters.js';
 import { giveItems, addXp, rollDrop } from './rewards.js';
@@ -276,11 +276,10 @@ function detach(world, run, mem) {
 export function closeRun(world, run) {
   if (!world.runs.delete(run.id)) return;
   run.state = 'closed';
-  for (const m of world.monsters.values()) if (m.run === run) { m.dead = true; run.grid.remove(m); world.monsters.delete(m.id); }
+  for (const m of world.monsters.values()) if (m.run === run) { m.dead = true; gridOf(world, m).remove(m); world.monsters.delete(m.id); }
   run.mons.clear();
-  world.projectiles = world.projectiles.filter((pr) => pr.grid !== run.grid);
-  for (const c of run.grid.cells) if (c) { c.players.clear(); c.others.clear(); }
-  if (spare.length < 20) spare.push(run.grid);
+  world.projectiles = world.projectiles.filter((pr) => pr.grid !== run.grid && pr.grid !== run.top);
+  for (const g of [run.grid, run.top]) if (g) { for (const c of g.cells) if (c) { c.players.clear(); c.others.clear(); } if (spare.length < 20) spare.push(g); }
 }
 
 // 접속이 끊기면 잠시 자리를 남겨 둔다. 모두 끊기면 층의 시간도 멈춘다
