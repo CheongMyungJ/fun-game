@@ -17,7 +17,7 @@
 //   { type:'tame', n }  들말 길들이기    { type:'feed', n }  말에게 먹이 주기    { type:'ride', n }  말을 타고 달린 거리(m)
 // 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
 //   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
-//   { type:'slay', m, name, elite, at:[x,z], n:1 }     이름난 놈 하나. 그 자리에 가면 나타난다
+//   { type:'slay', m, name, elite, at:[x,z], n:1 }     이름난 놈 하나. 그 자리에 가면 나타난다. 우두머리 몬스터면 name·elite 없이 쓴다
 //   { type:'escort', who:{name,look}, path:[[x,z]…], foes:[[길의 어디쯤 0~1, 몬스터, 수]…], n:1 }  길동무를 데려다준다
 //   { type:'tail', who, path, n:1 }                    들키지 않고 뒤를 밟는다. 돌아볼 때는 멈춰 서야 한다
 //   { type:'riddle', pts, n:pts 수, foe:[몬스터, 수], who?, prop? } 말하는 장승(who)의 수수께끼. 틀리면 요괴가 나온다
@@ -26,7 +26,7 @@
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
 // giver 에게서 받고 turnIn(없으면 giver)에게 완료한다. reward.items 의 장비는 '고급' 등급으로 지급.
-// give 가 있으면 받을 때 그만큼 채워 준다([[아이템, 개수]…]).
+// reward.pick 은 꾸미기 옷 가운데 하나를 골라 바로 입는다. give 가 있으면 받을 때 그만큼 채워 준다([[아이템, 개수]…]).
 // rep 가 있으면 날마다 한 번씩 다시 받을 수 있는 부탁이다. 보상은 rep(다음 레벨까지의 경험치에 대한 비율)와 받는 사람의 레벨로 정한다.
 import { MONSTERS } from './monsters.js';
 import { ITEMS } from './items.js';
@@ -40,13 +40,14 @@ const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
   ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
 
 export const QUESTS = [
-  Q('m1', '범골의 새내기', 'chief_beomgol', 1, null, [{ type: 'kill', target: 'imp', n: 5 }],
-    { xp: 70, gold: 30, items: [['pot_hp1', 5]] },
-    { offer: '어서 오게. 요즘 들판에 새끼 도깨비들이 장난이 심하네. 솜씨도 볼 겸 다섯 마리만 혼내 주겠나?', progress: '마을 북쪽 들판에 가면 새끼 도깨비가 보일 걸세.', done: '허허, 제법이구먼! 이건 수고비일세.' }),
-  Q('m2', '멧돼지 소동', 'chief_beomgol', 2, 'm1', [{ type: 'kill', target: 'boar', n: 3 },
-    { type: 'defend', at: [-150, 228], who: { name: '허수아비', prop: 'scarecrow' }, sec: 40, foes: [['boar', 2]], label: '허수아비 밭 지키기', n: 1 }],
-    { xp: 200, gold: 60, items: [['a_head_1', 1]] },
-    { offer: '서쪽 밭을 멧돼지 떼가 다 파헤쳐 놓았네. 몇 마리 쫓아낸 다음, 밭 가운데 허수아비를 잠깐만 지켜 주게. 그것마저 쓰러지면 올해 농사는 끝일세.', progress: '돌진할 때 붉은 표시가 보이면 옆으로 구르게. 허수아비 옆의 징을 치면 놈들이 몰려올 걸세.', done: '덕분에 올해 농사는 살렸네. 이 투구를 쓰게.' }),
+  Q('m1', '범골의 새내기', 'chief_beomgol', 1, null, [{ type: 'kill', target: 'imp', n: 3 }],
+    { xp: 90, gold: 30, items: [['pot_hp1', 5]] },
+    { offer: '정신이 드는가? 산군에게 쫓기고도 살아 내려오다니, 천운일세. 활 쏘는 솔이가 자네를 업어 왔다네. 그런데 들판까지 새끼 도깨비들이 내려왔구먼. 몸이 성하거든 셋만 쫓아 주겠나?', progress: '마을 북쪽 들판에 가면 새끼 도깨비가 보일 걸세.', done: '허허, 제법이구먼! 이건 수고비일세.' }),
+  Q('m2', '멧돼지 소동', 'chief_beomgol', 2, 'f1', [{ type: 'kill', target: 'boar', n: 2 },
+    { type: 'defend', at: [-150, 228], who: { name: '허수아비', prop: 'scarecrow' }, sec: 28, foes: [['boar', 2]], label: '허수아비 밭 지키기', n: 1 },
+    { type: 'slay', m: 'boarking', at: [-150, 214], n: 1 }],
+    { xp: 260, gold: 60, items: [['a_head_1', 1]], pick: ['c_body_dopo', 'c_body_cheollik', 'c_body_night'] },
+    { offer: '서쪽 밭을 멧돼지 떼가 다 파헤쳐 놓았네. 그런데 우두머리 놈의 눈이 산군처럼 보랏빛이었다더군. 솔이와 함께 몇 마리 쫓아낸 다음, 허수아비 밭에서 놈을 불러내 주게.', progress: '허수아비 옆의 징을 치면 놈들이 몰려올 걸세. 우두머리가 땅을 긁으면 곧 돌진하니 옆으로 구르게.', done: '그 큰 놈을 잡다니! 마을 사람들이 고마워서 옷을 지어 왔네. 마음에 드는 걸로 한 벌 고르게.' }),
   Q('m3', '늑대 숲의 울음', 'chief_beomgol', 4, 'm2', [{ type: 'track', prop: 'trace', pts: [[-165, 120], [-185, 88], [-222, 66], [-240, 30]], label: '늑대의 자취 쫓기',
       say: ['발자국이 유난히 크다. 북서쪽 숲으로 이어진다.', '소나무 껍질에 깊은 발톱 자국. 놈은 서쪽으로 갔다.', '핏자국과 부러진 화살. 한쪽 눈을 맞은 모양이다. 북쪽이다.', '털이 아직 따뜻하다. 바로 이 앞이다!'], n: 4 },
     { type: 'slay', m: 'wolf', name: '애꾸눈', elite: 'swift', at: [-232, -2], n: 1 }],
@@ -240,11 +241,11 @@ export const QUESTS = [
     { offer: '길만 들였다고 다가 아니야. 등에 올라 실컷 달리게 해 주고, 돌아와서는 손수 먹여 보게. 그래야 정이 들고 쑥쑥 자란다네.', progress: '말 버튼을 누르면 부를 수 있네. 먹이는 "마구간"에서 주게.', done: '벌써 자네만 졸졸 따라다니는구먼. 잘 키우면 안장도 좋은 걸로 바뀔 걸세.' }),
 
   // 동료를 만나는 이야기. reward.mate 가 있으면 마칠 때 그 사람이 따라나선다(mates.js). who.mate 는 그 사람의 모습
-  Q('f1', '돌아오지 않는 사냥꾼', 'chief_beomgol', 3, 'm1', [{ type: 'track', prop: 'trace', pts: [[-64, 160], [-92, 138], [-112, 112]], label: '솔이의 발자취 쫓기',
+  Q('f1', '돌아오지 않는 사냥꾼', 'chief_beomgol', 2, 'm1', [{ type: 'track', prop: 'trace', pts: [[-64, 160], [-92, 138], [-112, 112]], label: '솔이의 발자취 쫓기',
       say: ['새털 깃이 달린 화살 하나. 솔이의 것이다.', '발자국이 한쪽만 깊다. 다리를 다친 모양이다.', '풀숲에서 목소리가 들린다. “거기 누구야? 나 안 울었어!”'], n: 3 },
-    { type: 'defend', at: [-128, 92], who: { name: '솔이', mate: 'sol' }, sec: 32, foes: [['wolf', 1], ['wolf', 2]], label: '덫에 걸린 솔이 지키기', n: 1 }],
+    { type: 'defend', at: [-128, 92], who: { name: '솔이', mate: 'sol' }, sec: 26, foes: [['wolf', 1], ['wolf', 2]], label: '덫에 걸린 솔이 지키기', n: 1 }],
     { xp: 260, gold: 70, items: [['pot_hp1', 3], ['food_ssuk', 1]], mate: 'sol' },
-    { offer: '늑대 숲으로 사냥 간 솔이가 이틀째 돌아오지 않네. 활 솜씨는 좋은데 어린 짐승만 보면 정신을 못 차리는 녀석이라… 발자취를 따라가 데려와 주겠나?', progress: '마을 북서쪽 풀밭에서 발자취가 시작되네. 솔이를 찾거든 덫을 풀 동안 늑대를 막아 주게.', done: '무사했구먼! 저 녀석, 자네한테 은혜를 갚겠다고 벌써 짐을 싸 들고 왔네. 데리고 다녀 주게나.' }),
+    { offer: '자네를 업어 온 솔이가 새벽에 산군의 발자국을 쫓아 나가더니 여태 돌아오지 않네. 활 솜씨는 좋은데 어린 짐승만 보면 정신을 못 차리는 녀석이라… 발자취를 따라가 데려와 주겠나?', progress: '마을 북서쪽 풀밭에서 발자취가 시작되네. 솔이를 찾거든 덫을 풀 동안 늑대를 막아 주게.', done: '무사했구먼! 한 번씩 구해 준 셈이니 둘이 단짝일세. 저 녀석, 벌써 짐을 싸 들고 왔네. 데리고 다녀 주게나.' }),
   Q('f2', '밥값은 해야지', 'chief_sanchae', 9, null, [{ type: 'defend', at: [-262, -214], who: { name: '바우', mate: 'bawu', hp: 22 }, sec: 45, foes: [['wolf', 2], ['jangseung', 1]], label: '고개를 막아선 바우 거들기', n: 1 },
     { type: 'collect', item: 'food_fish', n: 3 }],
     { xp: 1300, gold: 260, items: [['pot_hp2', 3]], mate: 'bawu' },
@@ -358,7 +359,7 @@ export const SCENE_TYPES = new Set(['track', 'slay', 'escort', 'tail', 'riddle',
 export const sceneLevel = (q, lv) => (q.rep ? Math.max(q.lv, Math.min(lv, MAX_LEVEL)) : q.lv);
 // 지금 할 목표(처음으로 못 끝낸 것)의 차례. 다 했으면 -1
 export function currentObj(q, prog) { return q.obj.findIndex((o, i) => o.type !== 'collect' && (prog[i] || 0) < o.n); }
-export const slayName = (o) => `${o.name} ${MONSTERS[o.m].name}`;
+export const slayName = (o) => (o.name ? o.name + ' ' : '') + MONSTERS[o.m].name;
 
 // 장승이 내는 수수께끼: [글, 답, 틀린 답 둘]
 export const RIDDLES = [

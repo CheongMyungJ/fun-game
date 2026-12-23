@@ -319,7 +319,7 @@ export class PlayerController {
     const me = state.me, base = SKILLS[k], def = base && this.actionOf(k);
     if (!def || me.dead || this.stunned() || state.room) return false;
     if (def.swap !== undefined) return this.trySwap();
-    if (me.lv < def.lv) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
+    if (me.lv < def.lv && !(def.ult && state.run?.pro)) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
     if (def.ult && me.rage < COMBAT.rageMax) { events.emit('sys', { text: '기세가 가득 차야 필살기를 쓸 수 있습니다.', kind: 'info' }); return false; }
     if (this.cdLeft(k) > 0) return false;
     if (me.mp < def.mp) { events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }

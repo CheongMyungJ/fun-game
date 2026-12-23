@@ -23,6 +23,8 @@ import { net } from './net.js';
 import { state, events, setToken } from './state.js';
 import { Navigator } from './nav.js';
 import { Riding } from './riding.js';
+import { Prologue } from './prologue.js';
+import { Coach } from './ui/coach.js';
 import { showOverlay, hideOverlay } from './ui/overlay.js';
 import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
@@ -62,6 +64,8 @@ export class Game {
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
+    this.coach = new Coach(this);
+    this.pro = new Prologue(this);
     this.riding = new Riding(this);
     this.home = new Home(this);
     this.hud.show(false);
@@ -200,6 +204,7 @@ export class Game {
         this.touch.style.display = 'none';
         this.input.reset();
         this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
+        this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
         state.me = null;
@@ -227,6 +232,7 @@ export class Game {
     state.area = null;
     this.areaAcc = 1;
     this.mode = 'play'; this.stage?.hide();
+    this.coach.reset(); this.pro.enter();
   }
 
   logout(why = '') {
@@ -314,6 +320,7 @@ export class Game {
       if (a === 'attack') { p.attackHeld = down && !isPanelOpen(); if (down && !isPanelOpen()) p.tryBasic(); return; }
       if (!down) return;
       if (a === 'close') { closePanels(); return; }
+      if (this.pro.hold) return;
       if (isPanelOpen()) return;
       if (a[0] === 's' && a.length === 2) p.trySkillIndex(+a[1]);
       else if (a === 'ult') p.tryUlt();
@@ -346,6 +353,9 @@ export class Game {
     events.on('trial', (m) => this._onTrial(m));
     events.on('dun', (m) => this._onDun(m));
     events.on('awk', (m) => this._onAwk(m));
+    events.on('newDress', (m) => { closePanels(); this.pro.wear(m.id); });
+    events.on('scene', (m) => { if (m.s === 'boss') { closePanels(); this.pro.boss(m.m); } });
+    events.on('pro', (m) => { if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.input.reset(); state.area = null; this.areaAcc = 1; closePanels(); } this.pro.msg(m); this.hud.refreshMe(); });
     events.on('eq', () => this.ents.refreshMyLook());
     events.on('dress', () => this.ents.refreshMyLook());
     events.on('q', () => this.ents.refreshNpcMarkers());
@@ -621,7 +631,8 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.home.decor.on;
+    this.input.enabled = !panel && !this.home.decor.on && !this.pro.hold;
+    this.pro.update(dt);
 
     this.nav.update(dt);
     this.player.update(dt);
@@ -636,7 +647,7 @@ export class Game {
     if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     this.ents.update(dt, this.world.camera);
     this.riding.update(dt);
-    if (this.talking) this._talkHide();
+    if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
     this.fx.update(dt);
     this.arts.update(dt);
     this.dun.update(dt);
@@ -647,7 +658,7 @@ export class Game {
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
     state.day = (state.day + dt / DAY_LENGTH) % 1;
     this.world.aurora += Math.sign((this.auroraTo || 0) - this.world.aurora) * Math.min(Math.abs((this.auroraTo || 0) - this.world.aurora), dt * 0.3);
-    this.world.setDay(state.day);
+    this.world.setDay(this.pro.day(state.day, dt));
     this.world.update(dt, { x: me.x, y, z: me.z });
     this.grass.update(me.x, y, me.z);
     this.north.update(dt, me, this.world.viewDist);
@@ -670,11 +681,12 @@ export class Game {
       { const far = a.kind === 'trial' || a.kind === 'dun'; this.world.setMood(a.biome, far || this._altar); this._altar = far; }
       this._sky(a, me);
       const h = this._heat(a, me);
-      this.music.setHeat(h.k);
-      this.music.setMood(h.boss ? 'battle' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this.music.setHeat(h.k); this.bossNear = !!h.boss;
+      this.music.setMood(h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);
+    this.coach.update(dt);
     this._autoQuality(dt);
   }
 
@@ -684,7 +696,7 @@ export class Game {
   get spring() { return (state.quests.done || []).includes('m29'); }
   // 내가 선 곳의 날씨
   _sky(a, me) {
-    const w = weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
+    const w = this.pro.on ? { k: 'clear', v: 0 } : weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
     const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
     this._wxAt = { x: me.x, z: me.z };
     // 흰뫼에는 늘 눈이 쌓여 있다. 더운샘 골은 덜하고, 봄을 되찾은 이에게는 들판의 눈이 녹아 꽃이 핀다

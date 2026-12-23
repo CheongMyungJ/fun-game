@@ -22,6 +22,7 @@ import { hurtPawn } from './pawns.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { canTwo } from './awaken.js';
+import { proHurt, proHit } from './prologue.js';
 import { mateHit } from './mates.js';
 import { roomOk } from './home.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
@@ -116,7 +117,7 @@ export function handleCast(world, p, msg) {
   if (p.stunUntil > now) return no('stun');
   const a = buildAction(p.classId, k, p.sk);
   if (!a) return no('none');
-  if (!a.basic && p.lv < a.lv) return no('lv');
+  if (!a.basic && p.lv < a.lv && !(a.ult && p.run?.pro)) return no('lv');      // 첫 장면에서는 필살기를 미리 써 본다
   // 둘째 무기의 기술은 각성한 뒤, 그 무기를 들고 있을 때만 쓴다
   if (a.swap !== undefined ? !canTwo(p) || p.two === a.swap : (a.two || 0) !== p.two) return no('two');
   // 무기 바꾸기는 하던 동작을 끊고 들어간다(이미 나간 판정은 그대로 이어진다)
@@ -229,6 +230,7 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     if (t.dead) return;
     if (t.state === 'return') { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
     const kind = kindOf(k);
+    if (t.run?.pro) proHit(world, t, kind);
     const res = strike(world, p, t, h.mult, { kind, k, crit: h.crit, leech: h.leech, stun: h.stun, exec: h.exec, execMul: h.execMul });
     if (!res) return;
     breakStealth(world, p);
@@ -405,6 +407,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   if (p.dead || world.now < p.graceUntil) return;
   const cut = guardCut(world, p);
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
+  if (p.run?.pro) dmg = proHurt(world, p, srcId);
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');

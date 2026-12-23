@@ -5,6 +5,7 @@ import { giveHome, homeChanged } from './home.js';
 import { HOMES, FURN, FURN_IDS } from '../../shared/home.js';
 import { toWorld } from '../../shared/plot.js';
 import { giveHorse } from './horse.js';
+import { proJoinWorld } from './prologue.js';
 import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
@@ -170,6 +171,8 @@ function cheat(world, p, cmd, a) {
     }
     // /hp n  둘레 몬스터의 체력을 n% 로
     case 'hp': gridOf(world, p).forNear(p.cell, (c) => { for (const e of c.others) if (e.kind === 'm' && !e.dead) { e.hp = Math.max(1, Math.round(e.mhp * clamp(Number(a[0]) || 50, 1, 100) / 100)); e.dmgBy.set(p.id, 1); world.sendHp(e); } }); break;
+    // /pro 1~4  첫 장면을 그 단계부터 다시 한다
+    case 'pro': if (!p.run) { p.pro = clamp(Number(a[0]) | 0, 1, 4); proJoinWorld(world, p); } break;
     // /quest id [목표 차례]  임무를 바로 받고 그 목표까지 마친 것으로 한다
     case 'quest': {
       const q = Object.hasOwn(QUEST_BY_ID, a[0]) ? QUEST_BY_ID[a[0]] : null;

@@ -210,12 +210,12 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
     },
     'POST /api/characters': async ({ req }) => {
       const acc = await needAccount(req);
-      const { name, classId, face } = await readBody(req);
+      const { name, classId, face, intro } = await readBody(req);
       if (typeof name !== 'string' || !NAME_RE.test(name)) throw new HttpError(400, '이름은 한글, 영문, 숫자 2~10자로 입력해 주세요.');
       const bad = nameProblem(name);
       if (bad) throw new HttpError(400, bad);
       if (typeof classId !== 'string' || !CLASS_IDS.includes(classId)) throw new HttpError(400, '직업을 선택해 주세요.');
-      const r = await db.createCharacter(acc.id, name, classId, newCharacterData(classId, face), CHAR_SLOTS);
+      const r = await db.createCharacter(acc.id, name, classId, newCharacterData(classId, face, intro === true), CHAR_SLOTS);
       if (r.error === 'full') throw new HttpError(400, `캐릭터는 ${CHAR_SLOTS}개까지 만들 수 있습니다.`);
       if (r.error) throw new HttpError(409, '이미 사용 중인 이름입니다.');
       return { character: { id: r.id, name, classId, level: 1 } };

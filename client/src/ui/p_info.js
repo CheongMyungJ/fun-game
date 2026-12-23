@@ -43,6 +43,7 @@ export function rewardRow(q) {
     h('span', { class: 'q-rlabel' }, '보상'),
     r.xp ? h('span', { class: 'chip xp' }, `경험치 ${fmt(r.xp)}`) : null,
     r.gold ? coin(r.gold) : null,
+    r.pick ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('hanger') }), '새 옷 한 벌(고르기)') : null,
     r.mate ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('mate') }), `새 동료 ${MATES[r.mate].name}`) : null,
     (r.items || []).map(([id, n]) => h('span', { class: 'q-ritem' },
       itemTile(ITEMS[id].type === 'equip' ? { id, r: 1 } : { id, n }, { cls: 'mini' }), `${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`)));

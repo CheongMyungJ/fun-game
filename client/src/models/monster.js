@@ -954,15 +954,32 @@ const TIGER = {
 function design(key) {
   if (key.startsWith('dog:')) return buildQuad({ id: key }, { arch: 'quad', eyes: '#3a2418', scale: 0.5, pal: DOGS[key.slice(4)] });
   if (key === 'sangun') return buildQuad({ id: key }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: TIGER });
+  if (MONSTERS[key].look.taint === 'sangun') return buildQuad({ id: 'sangun' }, { ...MONSTERS[key].look, pal: TIGER });      // 같은 몸에 검은 기운이 번진다
   const def = MONSTERS[key], look = def.look || {};
   return look.arch === 'quad' ? buildQuad(def, look) : look.arch === 'serpent' ? buildSerpent(def, look) : bipedProto(def, look);
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
-const DENSE = { sangun: 16000 };
+const DENSE = { sangun: 16000, sangun_dark: 16000 };
+// 검은 기운: 꼬리와 엉덩이에서 앞으로 번지며 털빛을 삼킨다. 번지는 가장자리는 보랏빛으로 탄다
+const TAINT = ['#1b1828', '#3a2a62', '#7a3df0'].map((c) => new THREE.Color(c));
+function taint(g, dim = 1) {
+  const P = g.attributes.position, C = g.attributes.color, b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), L = b.max.z - b.min.z, H = b.max.y, k = 6.5 / H;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), f = (z - b.min.z) / L;
+    const n = Math.sin(x * k * 1.9 + z * k * 1.1 + 1) * 0.5 + Math.sin(y * k * 2.3 - z * k * 0.9 + x * k) * 0.35 + Math.sin((x + y) * k * 4.1 + z * k * 3.3) * 0.18;
+    const v = 0.67 - f + n * 0.11 + (x > 0 ? 0.13 : -0.05) * smooth((f - 0.45) * 3) + (y < H * 0.3 ? 0.14 : 0);      // 왼쪽 어깨와 얼굴 반쪽, 다리 쪽으로 더 번졌다
+    if (v < -0.03) continue;
+    _c0.setRGB(C.getX(i), C.getY(i), C.getZ(i));
+    const lum = _c0.r * 0.3 + _c0.g * 0.55 + _c0.b * 0.15;
+    if (v < 0.012) _c0.lerp(TAINT[2], 0.75); else _c0.copy(lum < 0.03 ? TAINT[1] : TAINT[0]).multiplyScalar(lum < 0.03 ? 1 : (0.75 + lum * 0.7) * dim);      // 줄무늬는 보랏빛으로 남는다
+    C.setXYZ(i, _c0.r, _c0.g, _c0.b);
+  }
+}
 function trim(g, key) {
   if (!g || !g.index || g.index.count < 900) return g;
-  const big = MONSTERS[key]?.boss, n = simplify(g, { err: key === 'sangun' ? 0.003 : 0.008, target: DENSE[key] || (key.startsWith('dog:') ? 4500 : big ? 12500 : 9000), passes: 24 });
+  if (MONSTERS[key]?.look.taint) taint(g, key === 'sangun_dark' ? 1 : 1.55);      // 줄무늬가 없는 몸은 조금 밝혀 덩어리가 보이게
+  const big = MONSTERS[key]?.boss, n = simplify(g, { err: DENSE[key] ? 0.003 : 0.008, target: DENSE[key] || (key.startsWith('dog:') ? 4500 : big ? 12500 : 9000), passes: 24 });
   g.dispose();
   if (n.index.count > 9000) n.userData.far = coarse(n, n.boundingBox.max.y * (big ? 0.056 : 0.066));
   return n;

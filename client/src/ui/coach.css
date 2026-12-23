@@ -1,0 +1,56 @@
+/* 단추를 짚어 주는 안내(coach.js)와 첫 장면(prologue.js) */
+.coach { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.coach.hidden { display: none; }
+.co-ring { position: absolute; border-radius: 50%; box-shadow: 0 0 0 2.5px #fff, 0 0 18px 4px rgba(255, 214, 110, 0.75), inset 0 0 14px rgba(255, 214, 110, 0.45); animation: coring 1.1s ease-in-out infinite; }
+.co-ring.box { border-radius: 10px; }
+.co-ring i { position: absolute; inset: 0; border-radius: inherit; border: 3px solid #ffd35e; opacity: 0; }
+.co-ring.timed i { opacity: 1; }
+@keyframes coring { 50% { box-shadow: 0 0 0 4.5px #fff, 0 0 30px 9px rgba(255, 214, 110, 0.9), inset 0 0 20px rgba(255, 214, 110, 0.6); } }
+@keyframes cotime { from { transform: scale(2.6); border-color: #ffd35e; opacity: 0.35; } 75% { border-color: #ffd35e; opacity: 1; } to { transform: scale(1); border-color: #ff5a44; opacity: 1; } }
+.co-say { position: absolute; width: max-content; max-width: calc(230 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); border-radius: 12px; background: rgba(255, 255, 255, 0.97); color: #1b2430; box-shadow: 0 6px 22px rgba(6, 10, 16, 0.4); font-size: calc(12.5 * var(--u)); line-height: 1.45; }
+.co-say b { display: block; font-size: calc(15 * var(--u)); font-weight: 800; }
+.co-say span { white-space: pre-line; }
+.co-say::after { content: ''; position: absolute; top: 50%; margin-top: -7px; border: 7px solid transparent; }
+.co-say.left::after { left: 100%; border-left-color: rgba(255, 255, 255, 0.97); }
+.co-say:not(.left)::after { right: 100%; border-right-color: rgba(255, 255, 255, 0.97); }
+.coach.pop .co-say { animation: copop 0.28s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes copop { from { opacity: 0; transform: scale(0.82); } }
+.co-hand { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; }
+.co-hand.on { display: block; }
+.co-hand::before { content: ''; position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.25), 0 3px 12px rgba(6, 10, 16, 0.5); animation: cohand 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes cohand { 0% { transform: none; opacity: 0; } 18% { transform: none; opacity: 1; } 62%, 82% { transform: translateY(-46px); opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
+
+/* ---------------- 첫 장면 ---------------- */
+.pro-ui { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.pro-ui.hidden { display: none; }
+.pro-bar { position: absolute; left: 0; right: 0; height: 13%; background: #05070b; transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.pro-bar.t { top: 0; transform: translateY(-101%); } .pro-bar.b { bottom: 0; transform: translateY(101%); }
+.pro-ui.cine .pro-bar { transform: none; } .pro-ui.aside .pro-skip { display: none; }
+.pro-name { position: absolute; left: calc(7% + var(--safe-l)); bottom: calc(13% + 16 * var(--u)); color: #fff; opacity: 0; transform: translateX(-24px); transition: opacity 0.4s, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1); text-shadow: 0 1px 3px rgba(6, 9, 16, 0.9), 0 2px 16px rgba(6, 9, 16, 0.9); }
+.pro-name.on { opacity: 1; transform: none; }
+.pro-name b { display: block; font-family: var(--font-title); font-size: calc(38 * var(--u)); line-height: 1.15; } .pro-name span { font-size: calc(14 * var(--u)); font-weight: 600; color: #ffe2ac; }
+.pro-cover { position: absolute; inset: 0; background: #05070b; opacity: 0; transition: opacity 0.7s; }
+.pro-ui.dark .pro-cover { opacity: 1; } .pro-ui.snap .pro-cover { transition: none; }
+.pro-tap { position: absolute; inset: 0; display: none; } .pro-ui.cine .pro-tap { display: block; pointer-events: auto; }
+.pro-say { position: absolute; left: 12%; right: 12%; bottom: calc(13% + 14 * var(--u)); text-align: center; font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1.55; color: #fff; text-shadow: 0 1px 2px rgba(4, 6, 10, 0.95), 0 0 12px rgba(4, 6, 10, 0.8); white-space: pre-line; opacity: 0; }
+.pro-say.on { animation: prosay 0.6s ease-out forwards; }
+.pro-say b { display: block; font-size: calc(13 * var(--u)); font-weight: 700; color: #ffd98a; margin-bottom: 2px; }
+.pro-say.mid { bottom: auto; top: 50%; transform: translateY(-50%); font-family: var(--font-title); font-size: calc(22 * var(--u)); font-weight: 700; }
+@keyframes prosay { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
+.pro-task { position: absolute; left: 50%; top: calc(14px + var(--safe-t)); transform: translateX(-50%); min-width: calc(210 * var(--u)); padding: calc(7 * var(--u)) calc(18 * var(--u)); border-radius: 12px; background: rgba(10, 13, 22, 0.62); text-align: center; color: #fff; transition: opacity 0.3s; }
+.pro-task.off, .pro-ui.cine .pro-task { opacity: 0; }
+.pro-task b { display: block; font-size: calc(15 * var(--u)); font-weight: 700; } .pro-task span { font-size: calc(11.5 * var(--u)); color: #cdd6e6; } .pro-task span:empty { display: none; }
+.pro-task em { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; } .pro-task em i { display: block; height: 100%; width: 0; background: #ffd35e; border-radius: 2px; transition: width 0.25s; }
+.pro-skip { position: absolute; right: calc(16px + var(--safe-r)); top: calc(14px + var(--safe-t)); z-index: 2; pointer-events: auto; padding: calc(8 * var(--u)) calc(15 * var(--u)); border: 0; border-radius: 999px; background: rgba(10, 13, 22, 0.55); color: #e3e8f0; font: inherit; font-size: calc(12 * var(--u)); font-weight: 600; }
+.pro-skip.sure { background: #fff; color: #1b2430; }
+.pro-vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(60, 14, 110, 0.55) 100%); opacity: 0; transition: opacity 0.4s; }
+
+/* 첫 장면에서는 배운 단추만 하나씩 나타난다 */
+#hud.pro > *:not(.hud-status):not(.hud-actions):not(.hud-center):not(.hud-focus):not(#dmg):not(.hud-net):not(.hud-cut) { display: none !important; }
+#hud.pro .st-buffs, #hud.pro .bar.mp { display: none; }
+#hud.pro .act:not(.attack):not(.dodge):not(.ult), #hud.pro:not(.p2) .act.attack, #hud.pro:not(.p3) .act.dodge, #hud.pro:not(.p4) .act.ult { display: none !important; }
+#hud.pro .act.fresh { animation: actin 0.5s cubic-bezier(0.2, 1.7, 0.4, 1); }
+@keyframes actin { from { transform: scale(0); opacity: 0; } }
+body.pro .plate.p-mon.boss, body.pro .plate.p-player { display: none; }
+#hud.pro .hud-center { top: 25%; }
+body.pro-cine #hud, body.pro-cine .coach, body.pro-cine #plates, body.pro-cine .joy, body.pro-cine .joy-hint { opacity: 0 !important; pointer-events: none; } body.pro-cine #hud button { pointer-events: none; }

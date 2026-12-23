@@ -447,17 +447,6 @@
 @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
 
 /* ---------------- 첫 접속 조작 안내 ---------------- */
-.hud-tut { position: absolute; inset: 0; z-index: 30; background: rgba(8, 12, 18, 0.66); pointer-events: auto; animation: sayin 0.25s; }
-.tut { position: absolute; font-size: calc(11.5 * var(--u)); line-height: 1.5; color: #dbe1ea; padding: calc(8 * var(--u)) calc(12 * var(--u)); border-radius: 10px; background: #1b2430; max-width: calc(190 * var(--u)); }
-.tut b { display: block; font-size: calc(13 * var(--u)); color: #fff; margin-bottom: 1px; }
-.tut b.in { display: inline; font-size: inherit; margin: 0; color: var(--accent); }
-.tut em { font-style: normal; color: #9fd0ff; font-weight: 700; }
-.tut.t-move { left: calc(22px + var(--safe-l)); bottom: calc(118 * var(--u)); }
-.tut.t-cam { left: 50%; top: 38%; transform: translateX(-50%); text-align: center; }
-.tut.t-quest { left: calc(10px + var(--safe-l) + 170 * var(--u)); top: calc(8px + var(--safe-t) + 78 * var(--u)); }
-.tut.t-auto { right: calc(92 * var(--u) + var(--safe-r)); bottom: calc(204 * var(--u)); text-align: right; }
-.tut.t-atk { right: calc(270 * var(--u) + var(--safe-r)); bottom: calc(18 * var(--u)); text-align: right; }
-.tut-go { position: absolute; left: 0; right: 0; top: calc(14px + var(--safe-t)); text-align: center; font-weight: 600; font-size: calc(14 * var(--u)); color: #fff; animation: glowtext 1.6s infinite; }
 @keyframes glowtext { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* ---------------- 절전 화면 ---------------- */
@@ -482,7 +471,6 @@
 
 @keyframes blink { from { opacity: 1; } to { opacity: 0.55; } }
 /* 튜토리얼 글 속의 작은 표식 */
-.tut em .sym { display: inline-block; vertical-align: -0.25em; }
 
 /* ---------------- 우리 집 ---------------- */
 .hud-home { position: absolute; left: calc(12px + var(--safe-l)); top: calc(12px + var(--safe-t) + 74 * var(--u)); padding: calc(9 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)); border-radius: 12px; background: rgba(12, 17, 24, 0.66); }

@@ -239,7 +239,7 @@ function dispatch(msg) {
     case 'horses': state.horses = msg.hs; events.emit('horses', msg); break;
     case 'mates': state.mates = msg.ms; events.emit('mates', msg); break;
     case 'home': applyHome(msg); events.emit('home', msg); break;
-    case 'mateNew': case 'mateUp': case 'mateGift': events.emit(msg.t, msg); break;
+    case 'mateNew': case 'mateUp': case 'mateGift': case 'newDress': events.emit(msg.t, msg); break;
     case 'face': state.face = msg.face; events.emit('dress', msg); break;
     case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;
     case 'cnt': state.deeds.cnt[msg.k] = msg.v; events.emit('cnt', msg); break;
@@ -250,6 +250,9 @@ function dispatch(msg) {
       break;
     case 'trial': applyTrial(msg); events.emit('trial', msg); break;
     case 'awk': applyAwk(msg); events.emit('awk', msg); break;
+    case 'pro':      // 첫 장면(prologue.js)
+      if (msg.s === 'in') state.run = { pro: true }; else if (msg.s === 'end') state.run = null;
+      events.emit('pro', msg); break;
     case 'sc': if (msg.s === 'on') state.scenes.set(msg.id, msg); else if (msg.s === 'end') state.scenes.delete(msg.id); events.emit('scene', msg); break;
     case 'dun': applyDun(msg); events.emit('dun', msg); break;
     case 'event':

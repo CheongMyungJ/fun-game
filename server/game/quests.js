@@ -4,7 +4,9 @@ import { dayKey } from '../../shared/daily.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ITEMS } from '../../shared/items.js';
 import { NPC_RANGE } from '../../shared/constants.js';
+import { dressable } from '../../shared/looks.js';
 import { countItem, removeItem, canAddAll } from './inventory.js';
+import { wearNew } from './items.js';
 import { addXp, giveItems } from './rewards.js';
 import { joinMate } from './mates.js';
 import { giveHome, homeChanged } from './home.js';
@@ -96,6 +98,9 @@ export function handleQTurnIn(world, p, msg) {
     if (have < o.n) return world.sys(p, '아직 의뢰를 끝내지 못했습니다.', 'warn');
   }
   const pay = questReward(def, p.lv);
+  // 고르는 옷: 이미 가진 옷은 고를 수 없다. 모두 가졌으면 그냥 지나간다
+  const left = (pay.pick || []).filter((id) => dressable(id, p.classId) && !p.dress.own.includes(id));
+  if (left.length && !left.includes(msg.pick)) return world.sys(p, '받을 옷을 골라 주세요.', 'warn');
   const rewards = (pay.items || []).map(([id, n]) => (ITEMS[id].type === 'equip' ? { id, n, r: 1 } : { id, n }));
   // 수집품을 낸 뒤의 가방에 보상이 들어가는지 확인
   const test = p.inv.map((it) => (it ? { ...it } : null));
@@ -114,6 +119,7 @@ export function handleQTurnIn(world, p, msg) {
   world.sys(p, `의뢰 완료: ${def.name}`, 'good');
   addXp(world, p, pay.xp || 0);
   if (pay.mate) joinMate(world, p, pay.mate);
+  if (left.length) { wearNew(world, p, msg.pick); world.send(p, { t: 'newDress', id: msg.pick }); }
   if (pay.home) giveHome(world, p);
   if (pay.awk) awaken(world, p);
   if (pay.furn) for (const [k, n] of pay.furn) p.home.store[k] = (p.home.store[k] || 0) + n;

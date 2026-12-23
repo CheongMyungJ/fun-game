@@ -131,14 +131,6 @@ const HTML = `
 <div class="hud-duel hidden"><span></span><button class="btn small duel-quit">포기</button></div>
 <div class="hud-pick hidden"></div>
 <div class="hud-net hidden">서버와 연결이 불안정합니다…</div>
-<div class="hud-tut hidden">
-  <div class="tut t-move"><b>이동</b>화면 왼쪽을 누른 채 끌기</div>
-  <div class="tut t-cam"><b>시점</b>화면 오른쪽을 끌어 돌리기</div>
-  <div class="tut t-quest"><b>임무 안내</b>누르면 그곳까지 알아서 걸어갑니다</div>
-  <div class="tut t-auto"><b>자동</b>자동 사냥 켜기 · 끄기</div>
-  <div class="tut t-atk"><b>공격</b>누르고 있으면 연속 공격<br>둘레의 단추는 기술 · <em>${mark('dodge')}</em>는 회피<br>맞기 직전에 회피하면 <b class="in">간파</b>! 기력과 기세가 찹니다</div>
-  <div class="tut-go">화면을 누르면 시작합니다</div>
-</div>
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
@@ -405,7 +397,6 @@ export class Hud {
     this.refreshMe(); this.refreshPotions(); this.refreshQuests(); this.refreshBuffs();
     this.setInteract(null);
     if (me.dead) this.showDeath();
-    this._maybeTutorial();
   }
 
   // 지금 쥔 무기에 맞춰 싸움 단추를 바꾼다
@@ -472,20 +463,6 @@ export class Hud {
     for (const c of [...box.querySelectorAll('canvas')].slice(0, -2)) c.remove();     // 새 사진이 뜰 때까지 앞 사진을 남겨 둔다
   }
 
-  // 처음 접속했을 때 한 번만 조작법을 보여 준다
-  _maybeTutorial() {
-    const el = this.q('.hud-tut');
-    const seen = !!load('th_tut');
-    el.classList.toggle('hidden', seen);
-    if (seen || el._bound) return;
-    el._bound = true;
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      el.classList.add('hidden');
-      store('th_tut', 1);
-    });
-  }
-
   refreshMe() {
     const me = state.me;
     if (!me) return;
@@ -499,15 +476,15 @@ export class Hud {
     const need = xpToNext(me.lv);
     this.q('.hud-xp i').style.width = pct(me.xp, need);
     this.q('.hud-xp span').textContent = `경험치 ${Math.floor((me.xp / need) * 1000) / 10}%`;
-    const rage = Math.floor(me.rage || 0), full = rage >= COMBAT.rageMax && me.lv >= COMBAT.rageLv;
+    const rage = Math.floor(me.rage || 0), can = me.lv >= COMBAT.rageLv || !!state.run?.pro, full = rage >= COMBAT.rageMax && can;
     if (rage !== this._rage) {
       this._rage = rage;
       this.ultBtn.style.setProperty('--p', rage / COMBAT.rageMax);
       if (full && !this.ultBtn.classList.contains('full')) this.game.sfx.play('charge');
     }
     this.ultBtn.classList.toggle('full', full);
-    this.ultBtn.classList.toggle('locked', me.lv < COMBAT.rageLv);
-    this.ultBtn.querySelector('.cdt').textContent = me.lv < COMBAT.rageLv ? `Lv${COMBAT.rageLv}` : '';
+    this.ultBtn.classList.toggle('locked', !can);
+    this.ultBtn.querySelector('.cdt').textContent = !can ? `Lv${COMBAT.rageLv}` : '';
     this.skillBtns.forEach((b) => {
       const def = SKILLS[b.dataset.k];
       if (!def) return;
@@ -554,7 +531,7 @@ export class Hud {
   _nextQuestHint() {
     const me = state.me, done = new Set(state.quests?.done || []);
     if (!me) return '';
-    const list = QUESTS.filter((o) => o.id[0] === 'm' && !done.has(o.id) && (!o.prereq || done.has(o.prereq)));
+    const list = QUESTS.filter((o) => (o.id[0] === 'm' || o.id === 'f1') && !done.has(o.id) && (!o.prereq || done.has(o.prereq)));
     const q = list.filter((o) => o.lv <= me.lv).at(-1) || list[0];      // 갈래가 나뉘면 뒤의 이야기를 먼저 알려 준다
     if (!q) return '';
     const npc = NPC_BY_ID[q.giver];
@@ -752,7 +729,7 @@ export class Hud {
     if (r || m.s === 'end') { this.refreshRun(); this.refreshPick(m); this.refreshRide(); }
   }
   refreshRun() {
-    const r = state.run, box = this.q('.hud-run');
+    const r = state.run?.pro ? null : state.run, box = this.q('.hud-run');
     this.el.classList.toggle('in-run', !!r);
     box.classList.toggle('hidden', !r);
     if (!r) return;
@@ -801,6 +778,7 @@ export class Hud {
   // ---------------------------------------------------------- 임무 현장(길동무, 뒤밟기, 지키기, 봉화 …)
   onScene(m) {
     const { sfx, player } = this.game;
+    if (m.s === 'boss') return;
     if (m.s === 'line') { if (m.txt) this.bossLine(m.txt); sfx.play(m.bad ? 'alarm' : 'ok'); return; }
     if (m.s === 'ask') { this.game.input.reset(); player.attackHeld = false; openPanel('riddle', m); return; }
     if (m.s === 'end') { this._eye = 0; if (m.ok) { sfx.play('clear'); const q = QUEST_BY_ID[m.id], o = q?.obj.findLast((x, i) => (state.quests.active?.[m.id]?.[i] || 0) >= x.n); if (o) this.toast(`${objectiveLabel(o)} 완료`, 'good', true); } }
@@ -938,7 +916,7 @@ export class Hud {
   }
 
   onZone(a) {
-    if (!a) return;
+    if (!a || state.run?.pro) return;
     this.q('.map-zone').textContent = a.id === 'home' && state.room && !mineRoom() ? `${state.room.n}의 집` : a.name;
     if (a.id === 'home') return;           // 들고 날 때 따로 알린다
     // 경계를 오갈 때 같은 지역 배너가 되풀이되지 않게 한다

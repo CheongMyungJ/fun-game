@@ -16,7 +16,7 @@ const WORDS = {
 };
 
 // 지금 있는 곳의 이름
-export const placeName = (p) => (p.room ? homeName(p) : p.run?.dun ? p.run.dun.name : p.run ? '산군의 시련' : areaAt(p.x, p.z).name);
+export const placeName = (p) => (p.room ? homeName(p) : p.run?.dun ? p.run.dun.name : p.run?.pro ? '장승 고개' : p.run ? '산군의 시련' : areaAt(p.x, p.z).name);
 
 const brief = (f) => ({ cid: f.id, n: f.name, c: f.classId, lv: f.lv });
 function row(world, f) {

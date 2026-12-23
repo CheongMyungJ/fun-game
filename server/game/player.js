@@ -10,6 +10,7 @@ import { cleanFace } from '../../shared/face.js';
 import { BOONS, boonMods } from '../../shared/boons.js';
 import { sanitizeBuild, passiveMods } from '../../shared/growth.js';
 import { cleanAwk } from '../../shared/awaken.js';
+import { cleanPro } from '../../shared/prologue.js';
 import { titleOf } from '../../shared/deeds.js';
 import { guildMods } from '../../shared/guild.js';
 import { ST_STUN, ST_STEALTH } from '../../shared/protocol.js';
@@ -50,14 +51,15 @@ export function startPoint() {
   return { ...SPAWN_POINT };
 }
 
-export function newCharacterData(classId, face = '') {
+// intro: 첫 장면(prologue.js)부터 시작한다
+export function newCharacterData(classId, face = '', intro = false) {
   const kit = starterKit(classId);
   const inv = new Array(INV_SIZE).fill(null);
   kit.inventory.forEach((it, i) => { inv[i] = { ...it }; });
   const st = playerStats(classId, 1, kit.equipment);
   return {
     xp: 0, gold: kit.gold, ...startPoint(), hp: st.mhp, mp: st.mmp,
-    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {} }, life: defaultLife(), food: null, face: cleanFace(face),
+    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {} }, life: defaultLife(), food: null, face: cleanFace(face), ...(intro ? { pro: 1 } : null),
   };
 }
 
@@ -103,7 +105,7 @@ function sanitizeData(d, classId, lv) {
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
-    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), awk: cleanAwk(d.awk), home: sanitizeHome(d.home),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro),
   };
   out.dress = sanitizeDress(d.dress, out.eq, classId);
   out.face = cleanFace(d.face);
@@ -137,7 +139,7 @@ export function createPlayer(id, ws, row, acc, now) {
     hp: d.hp, mp: d.mp, sta: STAMINA_MAX, stats: null,
     inv: d.inv, eq: d.eq, dress: d.dress, face: d.face, look: lookString(d.eq, d.dress, d.face), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
     sk: d.sk, deeds: d.deeds, title: d.deeds.title, trial: d.trial, dun: d.dun, carry: null, graceUntil: 0, fx: {}, rage: 0, rageAt: 0, counterUntil: 0, lastEvadeAt: 0,
-    parry: null, orbs: null, hawk: null, store: null, awk: d.awk, two: 0, flowUntil: 0, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
+    parry: null, orbs: null, hawk: null, store: null, awk: d.awk, pro: d.pro, two: 0, flowUntil: 0, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
     thunderAt: 0, echoN: 0, thornAt: 0, undyingAt: 0, foxAt: 0,
     grid: null, run: null, mem: null, ret: null, lastTrialAt: 0,
     actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, stealthUntil: 0, duelHurt: 0,
@@ -196,7 +198,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -212,7 +214,7 @@ export function saveData(p, now) {
   const at = p.ret || p;       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
+    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }
 

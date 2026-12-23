@@ -17,6 +17,7 @@ import { rollDaily, attState } from './daily.js';
 import { sendBlocks } from './social.js';
 import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrials } from './trial.js';
 import { updateDungeons } from './dungeon.js';
+import { proJoinWorld } from './prologue.js';
 import { updateEvents, eventMsg } from './events.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
@@ -291,6 +292,7 @@ export class World {
     partyJoinWorld(this, p);
     trialJoinWorld(this, p);
     togetherJoin(this, p);
+    proJoinWorld(this, p);
     return p;
   }
 

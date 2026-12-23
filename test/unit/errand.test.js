@@ -40,7 +40,7 @@ test('임무 자료: 자리마다 걸어갈 수 있고 이름이 모두 있다',
         for (let k = 0; k <= n; k++) at(q, ax + (bx - ax) * k / n, az + (bz - az) * k / n, 'path');
       }
       for (const f of o.foes || []) assert.ok(MONSTERS[f.find((v) => typeof v === 'string')], q.id);
-      if (o.type === 'slay') assert.ok(MONSTERS[o.m] && ELITES[o.elite], q.id);
+      if (o.type === 'slay') assert.ok(MONSTERS[o.m] && (MONSTERS[o.m].boss || ELITES[o.elite]), q.id);
       if (o.type === 'steal') assert.ok(MONSTERS[o.foe], q.id);
       if (o.type === 'courier') assert.ok(NPC_BY_ID[o.to] && MONSTERS[o.foe[0]], q.id);
     }
@@ -175,4 +175,24 @@ test('되풀이 부탁: 하루에 한 번, 보상은 레벨을 따른다', () =>
   s.send(p, { t: 'qAccept', id: 'r2' }); assert.ok(!p.q.active.r2);
   s.t += 86400000; s.run(1.1); s.put(p, n.x + 2, n.z); s.send(p, { t: 'qAccept', id: 'r2' }); assert.ok(p.q.active.r2);
   assert.ok(questReward(q, 25).xp > questReward(q, 16).xp); assert.equal(questReward(q, 40).xp, 0); assert.equal(currentObj(q, [1]), -1);
+});
+
+test('첫 우두머리: 허수아비 밭을 지켜 내면 나타나고, 상으로 고른 옷을 바로 입는다', () => {
+  const s = new Sim(), p = s.join('swordsman', 3, [-150, 226]), other = s.join('mage', 3, [-146, 226]);
+  tireless(s, p); give(s, p, 'm2'); p.q.active.m2 = [2, 1, 0]; s.run(1.2);
+  let c = sc(s, p, 'm2'); assert.ok(c && !c.foe, '한숨 돌릴 틈을 준다');
+  s.run(2.2); c = sc(s, p, 'm2'); const m = c.foe;
+  assert.equal(m.def.id, 'boarking'); assert.ok(m.def.boss); assert.ok(m.def.poise !== 0);
+  assert.ok(s.got(p, 'sc', (x) => x.s === 'boss' && x.m === m.id).length); assert.ok(!s.got(other, 'sc', (x) => x.s === 'boss').length);
+  killMonster(s.w, m, p); s.run(0.3);
+  assert.deepEqual(p.q.active.m2, [2, 1, 1]);
+  const chief = NPC_BY_ID.chief_beomgol; s.put(p, chief.x + 2, chief.z); s.run(0.2);
+  s.send(p, { t: 'qTurnIn', id: 'm2' }); assert.ok(p.q.active.m2, '옷을 고르지 않으면 마칠 수 없다');
+  s.send(p, { t: 'qTurnIn', id: 'm2', pick: 'c_body_yongpo' }); assert.ok(p.q.active.m2, '목록에 없는 옷은 안 된다');
+  s.send(p, { t: 'qTurnIn', id: 'm2', pick: 'c_body_cheollik' });
+  assert.ok(p.q.done.includes('m2')); assert.ok(p.dress.own.includes('c_body_cheollik')); assert.equal(p.dress.sel.body, 'c_body_cheollik');
+  assert.equal(s.got(p, 'newDress')[0].id, 'c_body_cheollik');
+  // 세 벌을 모두 가진 사람은 고르지 않고도 마친다
+  give(s, other, 'm2'); other.q.active.m2 = [2, 1, 1]; other.dress.own.push('c_body_dopo', 'c_body_cheollik', 'c_body_night'); s.put(other, chief.x + 2, chief.z); s.run(0.2);
+  s.send(other, { t: 'qTurnIn', id: 'm2' }); assert.ok(other.q.done.includes('m2'));
 });

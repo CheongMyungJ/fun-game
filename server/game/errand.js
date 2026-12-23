@@ -1,6 +1,6 @@
 // 임무 현장: 들판에 차려지는 목표(자취 쫓기, 이름난 놈, 길동무, 뒤밟기, 수수께끼, 되찾기, 나르기, 지키기)
 // 현장은 임무를 맡은 사람이 가까이 오면 차려지고 멀어지면 걷힌다. 같은 임무를 하는 파티원은 한 현장을 함께 쓴다.
-import { QUEST_BY_ID, SCENE_TYPES, RIDDLES, sceneLevel, currentObj } from '../../shared/quests.js';
+import { QUEST_BY_ID, SCENE_TYPES, RIDDLES, sceneLevel, currentObj, slayName } from '../../shared/quests.js';
 import { MONSTERS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ST_STEALTH } from '../../shared/protocol.js';
@@ -211,17 +211,17 @@ const KIND = {
 
   slay: {
     spot: (o) => o.at,
-    start(world, sc) { sc.foe = null; sc.hud = { txt: '이 근처에 있습니다', sub: sc.o.name }; },
+    start(world, sc) { sc.foe = null; sc.again = MONSTERS[sc.o.m].boss ? world.now + 1600 : 0; sc.hud = { txt: '이 근처에 있습니다', sub: slayName(sc.o) }; },
     tick(world, sc, now) {
       const o = sc.o;
       if (sc.foe && !sc.foe.dead) { sc.hud = { txt: `${sc.foe.def.name}`, v: Math.round((sc.foe.hp / sc.foe.mhp) * 100), foe: 1 }; return; }
       if (now < (sc.again || 0) || closest(world, sc, o.at[0], o.at[1])[1] > 24) return;
-      const base = scaleDef(MONSTERS[o.m], sc.lv, { hp: 0.9 + 0.5 * (able(world, sc).length - 1) });
-      const def = { ...eliteDef(base, o.elite), name: `${o.name} ${MONSTERS[o.m].name}`, tag: o.name, aggro: 20, leash: 60 };
+      const boss = !!MONSTERS[o.m].boss, base = scaleDef(MONSTERS[o.m], boss ? Math.max(MONSTERS[o.m].lv, sc.lv) : sc.lv, { hp: (boss ? 1 : 0.9) + 0.5 * (able(world, sc).length - 1) });
+      const def = boss ? base : { ...eliteDef(base, o.elite), name: `${o.name} ${MONSTERS[o.m].name}`, tag: o.name, aggro: 20, leash: 60 };
       const [x, z] = spotNear(def, o.at[0], o.at[1], 3);
       const m = createMonster(world, def, x, z);
       m.sc = sc; m.awake = true; sc.mons.add(m); sc.foe = m; sc.again = now + 8000;
-      line(world, sc, `${def.name}!`);
+      if (boss) { m.gcd = now + 3000; tell(world, sc, { s: 'boss', m: m.id }); } else line(world, sc, `${def.name}!`);
     },
     kill(world, sc, m) { if (m === sc.foe) credit(world, sc); },
   },

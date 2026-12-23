@@ -9,6 +9,10 @@ import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
 import { npcMenu, GREET, MAX_ACTIVE } from './p_npc.js';
 import { rewardRow, objectiveRows } from './p_info.js';
+import { tryLook, newDressView } from './p_dress.js';
+import { ITEMS } from '@shared/items.js';
+import { dressable } from '@shared/looks.js';
+import { itemTile } from './dom.js';
 
 // 첫인사에 섞는 말들
 const CHAT = {
@@ -39,7 +43,8 @@ export function talkPanel(ctx, npcId) {
   const M = npcMenu(npc), tone = TONE[npc.look] ?? 1;
   const lines = [GREET[npc.look], ...(CHAT[npc.look] || [])].filter(Boolean);
   let line = lines[Math.floor(Math.random() * lines.length)] || '무슨 일인가?';
-  let view = M.rows().find((r) => r.kind === 'done')?.q.id || null;      // 펼친 임무. 마칠 임무가 있으면 그 말부터 꺼낸다
+  // 펼친 임무. 마칠 임무가 있으면 그 말부터 꺼낸다. 아직 아무 임무도 해 보지 않았으면 맡길 임무부터
+  let view = M.rows().find((r) => r.kind === 'done' || (r.kind === 'new' && !(state.quests.done || []).length && !Object.keys(state.quests.active || {}).length))?.q.id || null;
 
   // ---------------------------------------------------------- 한 글자씩 나오는 말
   const said = h('span'), rest = h('span', { class: 'tk-rest' }), more = h('i', { class: 'tk-next' });
@@ -69,34 +74,44 @@ export function talkPanel(ctx, npcId) {
       jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
       choice({ cls: 'bye', icon: uiIcon('close'), text: '이만 가 볼게요' }, ctx.close));
   }
-  function quest({ q, kind }) {
+  // 상으로 받을 옷 고르기: 왼쪽 거울에 입어 본 모습이 비친다
+  const picksOf = (r) => (r?.kind === 'done' && r.q.reward.pick ? r.q.reward.pick.filter((id) => dressable(id, state.me.classId) && !state.dress.own.includes(id)) : []);
+  let pick = null, mirror = null;
+  const outfits = (list) => h('div', { class: 'tk-outfits' }, list.map((id) => h('button', { class: 'tk-outfit' + (id === pick ? ' on' : ''), onclick: () => { pick = id; ctx.refresh(); } },
+    itemTile({ id, n: 1 }, { cls: 'mini' }), h('span', null, h('b', null, ITEMS[id].name), h('small', null, ITEMS[id].desc)))));
+  function quest({ q, kind }, picks) {
     const full = Object.keys(state.quests.active || {}).length >= MAX_ACTIVE;
-    const act = kind === 'done' ? h('button', { class: 'btn gold', onclick: () => { net.send({ t: 'qTurnIn', id: q.id }); line = DONE[tone]; view = null; wait = q.id; } }, '임무 완료')
+    const act = kind === 'done' ? h('button', { class: 'btn gold', onclick: () => { net.send({ t: 'qTurnIn', id: q.id, pick: pick || undefined }); line = DONE[tone]; view = null; wait = q.id; after = q.id; } }, picks.length ? '이 옷으로 받기' : '임무 완료')
       : kind === 'new' ? h('button', { class: 'btn primary', disabled: full, onclick: () => { net.send({ t: 'qAccept', id: q.id }); line = TAKEN[tone]; view = null; wait = q.id; } }, '맡겠습니다') : null;
     return h('div', { class: 'tk-quest' },
-      h('div', { class: 'tk-card scroll', 'data-scroll': 'tkq' }, h('h3', null, q.name), objectiveRows(q), rewardRow(q),
+      h('div', { class: 'tk-card scroll', 'data-scroll': 'tkq' }, h('h3', null, picks.length ? '마음에 드는 옷을 고르세요' : q.name), picks.length ? outfits(picks) : objectiveRows(q), rewardRow(q),
         kind === 'new' && full ? h('small', { class: 'id-warn' }, `임무는 한 번에 ${MAX_ACTIVE}개까지 맡을 수 있습니다.`) : null,
         kind === 'prog' && q.turnIn !== npc.id ? h('small', { class: 'muted' }, `${NPC_BY_ID[q.turnIn].title} ${NPC_BY_ID[q.turnIn].name}에게 가서 마치세요.`) : null),
       h('div', { class: 'tk-acts' }, h('button', { class: 'btn', onclick: () => { view = null; ctx.refresh(); } }, '다른 이야기'), act));
   }
-  let wait = null;      // 서버의 답을 기다리는 임무
+  let wait = null, after = null;      // 서버의 답을 기다리는 임무, 막 마친 임무
 
   return {
     bare: true, title: npc.name,
     render() {
       const rows = M.rows();
       if (wait && !rows.some((r) => r.q.id === wait && (r.kind === 'done' || r.kind === 'new'))) wait = null;
+      // 마치자마자 바로 이어지는 이야기가 있으면 그 말부터 꺼낸다
+      if (after && !wait) { const n = rows.find((r) => r.kind === 'new' && r.q.prereq === after); after = null; if (n) view = n.q.id; }
       // 막 마친 임무 뒤에 또 마칠 임무가 있으면 이어서 꺼낸다
       const cur = view && rows.find((r) => r.q.id === view && r.kind !== 'lock');
       if (!cur) view = null;
       say(cur ? (cur.kind === 'done' ? cur.q.done : cur.kind === 'new' ? cur.q.offer : cur.q.progress) : line);
+      const picks = picksOf(cur);
+      if (picks.length) { if (!picks.includes(pick)) pick = picks[0]; mirror ||= newDressView(); mirror.show(tryLook('body', pick), 'all'); } else if (mirror) { mirror.destroy(); mirror = null; pick = null; }
       return h('div', { class: 'tk' },
         h('div', { class: 'tk-tap', onclick: finish }),
-        h('div', { class: 'tk-side' }, cur ? quest(cur) : menu()),
+        mirror ? h('div', { class: 'tk-try' }, mirror.el) : null,
+        h('div', { class: 'tk-side' + (mirror ? ' wide' : '') }, cur ? quest(cur, picks) : menu()),
         h('div', { class: 'tk-box', onclick: finish },
           h('div', { class: 'tk-name' }, h('b', null, npc.name), h('small', null, npc.title + (npc.town ? ` · ${TOWN_BY_ID[npc.town].name}` : ''))),
           textEl, more));
     },
-    destroy() { cancelAnimationFrame(raf); raf = 0; at = full.length; },
+    destroy() { mirror?.destroy(); mirror = null; cancelAnimationFrame(raf); raf = 0; at = full.length; },
   };
 }

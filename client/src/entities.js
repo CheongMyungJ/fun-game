@@ -12,7 +12,7 @@ import { COATS, HORSE_GRADES } from '@shared/horses.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
 import { lookString, parseLook } from '@shared/looks.js';
-import { eliteGlow, coldMist } from './combatfx.js';
+import { eliteGlow, coldMist, darkMist } from './combatfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES, SPAWNS } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
@@ -191,7 +191,7 @@ export class Entities {
         const el = ELITES[e.el], lv = e.lv || def.lv;
         ent.def = def; ent.mid = e.m; ent.name = (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
-        ent.glow = el ? el.color : def.flee ? '#ffd84a' : null;
+        ent.glow = el ? el.color : def.flee ? '#ffd84a' : null; ent.taint = !!def.look.taint;
         const shade = def.look?.arch === 'shade';
         this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : monsterReady(e.m) ? createMonster(e.m) : new StandIn(def));
         if (ent.model.standIn) whenMonster(e.m).then(() => this._arrive(ent));
@@ -281,6 +281,12 @@ export class Entities {
     if (ent.form) m.setForm?.(ent.form, true);
     if (ent.st & ST_STEALTH) m.setStealth(true);
     if (ent.dead) m.setDead(true, true);
+  }
+  // 같은 자리에서 몸을 바꿔 입힌다(첫 장면의 산군이 제 털빛을 되찾는다)
+  remodel(ent, m) {
+    const o = ent.group, g = m.group;
+    m.inWorld = true; g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.visible = o.visible;
+    this.scene.remove(o); this.scene.add(g); ent.model.dispose?.(); ent.model = m; ent.group = g; ent.olOn = true;
   }
   // 둘레에서 곧 만날 몬스터를 가까운 것부터 미리 빚는다
   warmNear(x, z) {
@@ -632,6 +638,7 @@ export class Entities {
         else { this._step(ent, dt + ent.skipT); ent.skipT = 0; }
         if (ent.trails) this._sampleTrails(ent, dt);
         if (ent.glow && !ent.dead && dist < 40) eliteGlow(this.game, ent, dt);
+        if (ent.taint && !ent.dead && !ent.model.standIn && dist < 40) darkMist(this.game, ent, dt);
         if (ent.coldUntil > this.clock && !ent.dead && dist < 30) coldMist(this.game, ent, dt);
         // 멀리 있으면 외곽선을 끈다
         if (ent.model.setOutline) {

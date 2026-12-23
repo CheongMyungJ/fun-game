@@ -600,6 +600,15 @@ export function eliteGlow(game, ent, dt) {
   game.fx.flames(ent.x + Math.sin(a) * r, ent.y + 0.1, ent.z + Math.cos(a) * r, { n: 1, rad: 0.15, size: ent.glowCore ? 0.5 : 0.7 + ent.radius * 0.3, speed: 1.5, life: 0.6, color: ent.glow, core: ent.glowCore || '#ffffff' });
 }
 
+// 몸에서 피어오르는 검은 기운
+export const DARK = { color: '#1e1236', color2: '#4a2c92' };
+export function darkMist(game, ent, dt) {
+  if ((ent.mistT = (ent.mistT || 0) - dt) > 0) return;
+  ent.mistT = 0.075;
+  const R = (k) => (Math.random() - 0.5) * 2 * k, s = Math.sin(ent.r), c = Math.cos(ent.r), n = ent.radius / 1.3, l = (R(1.5) - 0.6) * n, w = R(0.6) * n;
+  game.fx.puffs(ent.x + s * l + c * w, ent.y + (1.35 + R(0.75)) * n, ent.z + c * l - s * w, { ...DARK, n: 1, speed: 0.7, size: (0.7 + R(0.22)) * n, life: 0.9, up: 1.5, rad: 0.3, alpha: 0.75 });
+}
+
 // 몬스터 탄 (서버의 proj 메시지)
 export function playMonsterProjectiles(game, ent, msg) {
   const def = ent ? MONSTERS[ent.mid] : null;

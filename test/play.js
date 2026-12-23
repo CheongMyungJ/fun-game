@@ -278,13 +278,13 @@ async function runTests(srv) {
 
   // ---------------------------------------------------- 퀘스트 완료
   await step('퀘스트: 진행 → 완료 → 보상', async () => {
-    for (let i = 0; i < 6 && (A.q.active.m1?.[0] ?? 5) < 5; i++) {
+    for (let i = 0; i < 6 && (A.q.active.m1?.[0] ?? 3) < 3; i++) {
       const sp = SPAWNS[i % 2];
       await A.tp(sp.x, sp.z);
       A.cmd('/kill 50');
       await sleep(400);
     }
-    check('처치 목표 달성(상한에서 멈춤)', A.q.active.m1?.[0] === 5, JSON.stringify(A.q.active));
+    check('처치 목표 달성(상한에서 멈춤)', A.q.active.m1?.[0] === 3, JSON.stringify(A.q.active));
     await A.tpNpc('chief_beomgol');
     const gold0 = A.me.gold, pot0 = A.count('pot_hp1');
     const m = A.mark();
@@ -292,7 +292,7 @@ async function runTests(srv) {
     await A.waitFor((g) => g.t === 'q' && g.q.done.includes('m1'), m, 3000, 'q(done m1)');
     await sleep(200);
     check('퀘스트 완료', A.q.done.includes('m1') && !A.q.active.m1);
-    check('퀘스트 보상: 돈/아이템/경험치', A.me.gold === gold0 + 30 && A.count('pot_hp1') === pot0 + 5 && A.log.slice(m).some((g) => g.t === 'loot' && g.xp === 70));
+    check('퀘스트 보상: 돈/아이템/경험치', A.me.gold === gold0 + 30 && A.count('pot_hp1') === pot0 + 5 && A.log.slice(m).some((g) => g.t === 'loot' && g.xp === 90));
     check('레벨 업 발생', A.me.lv >= 2 && A.log.some((g) => g.t === 'lvup' && g.id === A.me.id), 'lv ' + A.me.lv);
   });
 

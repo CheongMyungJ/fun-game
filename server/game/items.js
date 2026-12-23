@@ -50,14 +50,19 @@ export const costumeCount = (dress) => dress.own.filter((id) => ITEMS[id].type =
 // 꾸미기 장비 입기: 가방에서 옷장으로 옮기고 바로 걸친다
 function wearCostume(world, p, slot, def) {
   if (!dressable(def.id, p.classId)) return world.sys(p, '다른 직업의 꾸미기 장비입니다.', 'warn');
-  if (!collect(p.dress, def.id, p.classId)) return world.sys(p, `${josa(def.name, '은')} 이미 옷장에 있습니다.`, 'warn');
+  if (p.dress.own.includes(def.id)) return world.sys(p, `${josa(def.name, '은')} 이미 옷장에 있습니다.`, 'warn');
   removeFromSlot(p.inv, slot, 1);
-  p.dress.sel[def.slot] = def.id;
   world.sendInv(p);
+  wearNew(world, p, def.id);
+  world.savePlayer(p);
+}
+// 새 꾸미기 옷이 옷장에 들어오고 바로 걸친다
+export function wearNew(world, p, id) {
+  if (!collect(p.dress, id, p.classId)) return;
+  p.dress.sel[ITEMS[id].slot] = id;
   sendDress(world, p);
   refreshLook(world, p);
   countDeed(world, p, 'dress', costumeCount(p.dress));
-  world.savePlayer(p);
 }
 
 // 부위마다 보여 줄 모습 고르기. id: '' 찬 장비 그대로 | '-' 기본 차림 | 'x' 벗기 | 옷장에 있는 물건

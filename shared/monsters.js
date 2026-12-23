@@ -504,6 +504,29 @@ export const MONSTERS = {
     { shape: 'ring', rad: 11, inner: 4, windup: 1.2, mult: 1.6, cd: 12, trigger: 11, recover: 0.6, ph: 1, an: 'cUlt' },
     { shape: 'arc', range: 5.8, angle: 120, windup: 0.4, mult: 1, cd: 1, trigger: 99, recover: 0.45, ph: 9, an: 'cLashL' },
   ]),
+
+  // 처음 만나는 우두머리(임무 m2). 검은 기운이 산 아래까지 번졌다는 첫 징조
+  boarking: {
+    name: '검은엄니', title: '검은 기운에 물든 멧돼지 우두머리', habit: '땅을 긁으면 곧 돌진합니다. 옆으로 구르면 제풀에 비틀거립니다.', boss: true, lv: 3, hp: 3900, atk: 17, def: 2, xp: 170, gold: [40, 60], speed: 3.6, aggro: 24, leash: 60, radius: 1.35,
+    attacks: [
+      { shape: 'arc', range: 3.6, angle: 130, windup: 0.75, mult: 1, cd: 2.3, trigger: 3, recover: 0.5 },
+      { shape: 'rect', len: 13, wid: 3, charge: true, whiff: 2.4, windup: 1.2, mult: 1.4, cd: 7.5, trigger: 13, recover: 0.8, brk: 1 },
+      { shape: 'circle', rad: 5.2, fwd: 0, windup: 1.35, mult: 1.25, cd: 11, trigger: 4.6, recover: 0.8 },
+    ],
+    phases: [{ at: 0.5, haste: 1.15, call: { m: 'boar', n: 2 }, text: '검은엄니가 땅을 구르며 무리를 부릅니다!' }],
+    drops: [{ id: 'boar_hide', p: 1, n: [3, 4] }, { id: 'stone_w', p: 1, n: [1, 1] }, { id: 'pot_hp1', p: 1, n: [2, 3] }], eq: { p: 1, tier: 1 },
+    look: { arch: 'quad', scale: 1.75, body: '#6b4a32', belly: '#4a3324', tusks: true, snout: 'long', tail: 'short', eyes: '#e28aff', glow: '#b06aff', taint: true },
+  },
+  // 첫 장면의 산군: 검은 기운에 물들어 가는 중이라 아직 금빛 털이 남아 있다. server/game/prologue.js 가 시키는 대로만 움직인다
+  sangun_dark: {
+    name: '산군', title: '검은 기운에 물든 언덕의 주인', boss: true, lv: 20, hp: 120000, atk: 40, def: 0, xp: 0, gold: [0, 0], speed: 7, aggro: 99, leash: 999, radius: 1.6,
+    attacks: [
+      { shape: 'arc', range: 4.6, angle: 130, windup: 0.75, mult: 1, cd: 2.4, trigger: 4, recover: 0.5 },
+      ...[1.8, 1.45, 1.05].map((windup) => ({ shape: 'circle', rad: 3.7, atTarget: true, leap: true, windup, mult: 1, cd: 1, trigger: 99, recover: 0.7 })),
+    ],
+    drops: [], eq: { p: 0, tier: 1 },
+    look: { arch: 'quad', scale: 1.9, stripes: '#2c1b1a', eyes: '#e28aff', glow: '#b06aff', taint: 'sangun' },
+  },
 };
 for (const [id, m] of Object.entries(MONSTERS)) m.id = id;
 export const MONSTER_IDS = Object.keys(MONSTERS);

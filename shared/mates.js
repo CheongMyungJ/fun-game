@@ -29,7 +29,7 @@ const F = {
 
 export const MATES = {
   sol: {
-    id: 'sol', name: '솔이', cls: 'archer', role: '멀리서 쏘는 사냥꾼', quest: 'f1', where: '범골 촌장의 부탁(Lv.3)', like: 'food_ssuk', horse: 'gonggol.1',
+    id: 'sol', name: '솔이', cls: 'archer', role: '멀리서 쏘는 사냥꾼', quest: 'f1', where: '범골 촌장의 부탁(Lv.2)', like: 'food_ssuk', horse: 'gonggol.1',
     desc: '늑대 숲에서 자란 사냥꾼. 겁은 많지만 화살은 빗나가는 법이 없다고 우긴다.',
     f: { atk: 0.42, hp: 0.85, def: 0.9 }, dodge: 0.7, keep: [6.5, 11.5],
     kit: [{ k: 'ar_rapid', cd: 9, need: 1, far: 14 }, { k: 'ar_rain', cd: 17, need: 3, far: 13, crowd: 2 }],
