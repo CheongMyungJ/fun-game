@@ -26,6 +26,10 @@ export const events = new Emitter();
 export function load(key) { try { return localStorage.getItem(key); } catch { return null; } }
 export function store(key, v) { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, String(v)); } catch { /* 무시 */ } }
 
+// 묶음(객체)으로 적어 두고 읽는다. 글이 상했으면 빈 묶음부터 다시 시작한다
+export function loadMap(key) { try { const v = JSON.parse(load(key) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } }
+export const storeMap = (key, v) => store(key, JSON.stringify(v));
+
 const SETTINGS_KEY = 'tigerhill.settings';
 const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true, fps: 60, vibrate: true, shake: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1 };
 function loadSettings() {

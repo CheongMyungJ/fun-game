@@ -18,7 +18,7 @@ import { pointsLeft } from '@shared/growth.js';
 import { lookString } from '@shared/looks.js';
 import { gearName } from '@shared/gear.js';
 import { dailyQuests } from '@shared/daily.js';
-import { state, events, serverNow, countItem, load, store } from '../state.js';
+import { state, events, serverNow, countItem, load, loadMap, store, storeMap } from '../state.js';
 import { net } from '../net.js';
 import { dungeonReady } from './p_dungeon.js';
 import { ST_STEALTH, ST_SHAM } from '@shared/protocol.js';
@@ -1048,10 +1048,10 @@ export class Hud {
   habit(ent) {
     const def = ent.def, me = this.game.ents.me;
     if (!def?.habit || !me || Math.hypot(ent.x - me.x, ent.z - me.z) > 16) return;
-    const now = performance.now(), seen = this._habits ||= load('th_habit') || {}, n = seen[ent.mid] || 0;
+    const now = performance.now(), seen = this._habits ||= loadMap('th_habit'), n = seen[ent.mid] || 0;
     if (n >= 2 || now < (this._habitAt || 0) || this._habitMid === ent.mid) return;
     this._habitMid = ent.mid; this._habitAt = now + 9000;
-    seen[ent.mid] = n + 1; store('th_habit', seen);
+    seen[ent.mid] = n + 1; storeMap('th_habit', seen);
     this.tip(def.name, def.habit, 7500);
   }
   tip(title, text, ms = 7000) {
