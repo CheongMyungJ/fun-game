@@ -558,7 +558,7 @@ export class Figure extends RigModel {
   // gait: stride 보폭, width 발 사이 너비, kick 발을 차올리는 정도, arm/armL/armR 팔 흔들기, lean 앞으로 기울기,
   //       hip 골반 흔들림, twist 몸통 비틀기, bounce 위아래 출렁임, idle 서 있을 때 무게 옮기기, look 둘러보기
   constructor(body, cfg = {}) {
-    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: 0.0062, toon: { rim: 0.6, skin: true } });
+    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: 0.0062, toon: { rim: 0.6, skin: true, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
     this.I = rig.index;

@@ -141,7 +141,7 @@ export function confirmDialog(opts) {
 // inst: 아이템, opts: { compare: 비교할 착용 장비, me: 내 캐릭터(착용 가능 여부), actions: [버튼...], extra: 노드 }
 export function itemDetail(inst, opts = {}) {
   const def = inst && ITEMS[inst.id];
-  if (!def) return h('div', { class: 'idetail none' }, h('p', null, opts.emptyText || '물건을 누르면 자세한 내용이 보입니다.'));
+  if (!def) return h('div', { class: 'idetail none' }, h('i', { html: uiIcon('bag') }), h('p', null, opts.emptyText || '물건을 누르면 자세한 내용이 보입니다.'));
   const rar = rarityOf(inst);
   const box = h('div', { class: 'idetail' });
   box.appendChild(h('div', { class: 'id-top' },

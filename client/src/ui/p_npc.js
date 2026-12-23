@@ -22,7 +22,7 @@ import { renderTrial, trialReady } from './p_trial.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
 import { SHADOW } from '@shared/awaken.js';
 
-const GREET = {
+export const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
   smith: '쇠는 달궈 놨네. 뭘 해 줄까?',
@@ -37,11 +37,10 @@ const GREET = {
   ferry: '바람이 좋습니다. 건너가시렵니까?',
   groom: '쉬잇, 말들이 놀라요. 살살 들어오세요!',
 };
-const MAX_ACTIVE = 8;
+export const MAX_ACTIVE = 8;
 
-export function npcPanel(ctx, npcId) {
-  const npc = NPC_BY_ID[npcId];
-  if (!npc) return null;
+// 이 NPC 가 해 줄 수 있는 일: { rows() 관련 임무들, tabs() 맡은 일들 }. 대화 장면(p_talk.js)도 함께 쓴다
+export function npcMenu(npc) {
   const has = (r) => npc.roles.includes(r);
   const shopList = npc.shop && SHOPS[npc.shop] ? SHOPS[npc.shop] : null;
   const hasQuest = QUESTS.some((q) => q.giver === npc.id || q.turnIn === npc.id);
@@ -79,9 +78,18 @@ export function npcPanel(ctx, npcId) {
     if (npc.shop === 'general') t.push(['bazaar', '장터', state.mail.list.length || null]);   // 보부상들은 장터도 연다
     return t;
   };
+  return { rows: questRows, tabs: tabList, has, shopList, fishBonus };
+}
+
+// arg: NPC 아이디 또는 [아이디, 처음 펼칠 탭]
+export function npcPanel(ctx, arg) {
+  const [npcId, first] = [].concat(arg), npc = NPC_BY_ID[npcId];
+  if (!npc) return null;
+  const { rows: questRows, tabs: tabList, has, shopList, fishBonus } = npcMenu(npc);
 
   let tab = (() => {
     const t = tabList().map((x) => x[0]);
+    if (first && t.includes(first)) return first;
     if (t.includes('awaken') && !state.me.awk?.on && canDuelShade()) return 'awaken';
     if (t.includes('quest') && questRows().some((r) => r.kind !== 'lock')) return 'quest';
     return t.find((x) => x !== 'quest' && x !== 'stable' && x !== 'home') || t[0] || 'quest';

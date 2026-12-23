@@ -25,7 +25,7 @@
 /* ---------------- 이름표 ---------------- */
 .plate {
   position: absolute; left: 0; top: 0; white-space: nowrap; text-align: center; will-change: transform;
-  font-size: 11.5px; font-weight: 600; color: #fff; text-shadow: var(--shade);
+  font-size: 11.5px; font-weight: 700; color: #fff; text-shadow: 0 0 2px rgba(8, 12, 22, 0.95), 0 0 2px rgba(8, 12, 22, 0.95), 0 1px 3px rgba(8, 12, 22, 0.85);
 }
 .plate .pl-name span { font-weight: 500; opacity: 0.75; font-size: 10px; }
 .plate .pl-hp { position: relative; width: 54px; height: 4px; margin: 3px auto 0; background: rgba(10, 14, 20, 0.65); border-radius: 2px; overflow: hidden; }
@@ -61,7 +61,7 @@
 .plate.p-player { color: #cfe8ff; pointer-events: auto; padding: 6px 10px 0; }
 .plate.p-player .pl-hp i { background: var(--good); }
 .plate.p-npc { color: #fff; pointer-events: auto; padding: 4px 10px 0; }
-.plate.p-npc .pl-title { font-size: 10px; font-weight: 500; color: #d9dfe8; }
+.plate.p-npc .pl-title { font-size: 10px; font-weight: 600; color: #ffe3ae; }
 .plate.p-npc .pl-mark { font-size: 20px; line-height: 1; height: 22px; font-weight: 800; }
 .plate.p-npc .pl-mark.offer { color: var(--accent); animation: bob 1s ease-in-out infinite; }
 .plate.p-npc .pl-mark.rep { color: #7fd0ff; animation: bob 1.4s ease-in-out infinite; }
@@ -327,29 +327,34 @@
 .act.down { transform: scale(0.92); background: rgba(70, 84, 104, 0.72); }
 .act > span { position: relative; z-index: 2; filter: drop-shadow(0 1px 2px rgba(6, 10, 16, 0.6)); }
 .act > span svg { display: block; }
-.act.attack { width: calc(88 * var(--u)); height: calc(88 * var(--u)); right: calc(20 * var(--u)); bottom: calc(24 * var(--u)); font-size: calc(41 * var(--u)); --ring: rgba(255, 255, 255, 0.82); background: radial-gradient(circle, rgba(13, 18, 26, 0.36) 46%, rgba(13, 18, 26, 0.7) 100%); }
-.act.attack.down { background: rgba(255, 183, 74, 0.55); }
-.act.skill { width: calc(55 * var(--u)); height: calc(55 * var(--u)); font-size: calc(26 * var(--u)); background: radial-gradient(circle at 50% 112%, color-mix(in srgb, var(--sc, #888) 62%, transparent), transparent 72%), rgba(13, 18, 26, 0.6); }
+.act.attack { width: calc(88 * var(--u)); height: calc(88 * var(--u)); right: calc(20 * var(--u)); bottom: calc(24 * var(--u)); font-size: calc(41 * var(--u)); --ring: rgba(255, 255, 255, 0.82); }
+.act.skill { width: calc(55 * var(--u)); height: calc(55 * var(--u)); font-size: calc(26 * var(--u)); }
 .act.s0 { right: calc(139 * var(--u)); bottom: calc(28 * var(--u)); }
 .act.s1 { right: calc(128 * var(--u)); bottom: calc(86 * var(--u)); }
 .act.s2 { right: calc(88 * var(--u)); bottom: calc(129 * var(--u)); }
 .act.s3 { right: calc(31 * var(--u)); bottom: calc(144 * var(--u)); }
 .act.s4 { right: calc(152 * var(--u)); bottom: calc(156 * var(--u)); }
 .act.s5 { right: calc(188 * var(--u)); bottom: calc(101 * var(--u)); }
-.act.skill.down { background: color-mix(in srgb, var(--sc, #888) 60%, rgba(70, 84, 104, 0.72)); }
+/* 기술 그림(skillart.js)이 단추를 가득 채우고, 그 위에 얇은 테와 아래쪽 그늘을 얹는다 */
+.act:is(.skill, .attack, .ult, .swap) > span { position: absolute; inset: 0; z-index: 0; filter: none; }
+.act .sa { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.act:is(.skill, .attack, .swap) { box-shadow: 0 calc(2 * var(--u)) calc(7 * var(--u)) rgba(8, 10, 18, 0.45); }
+.act:is(.skill, .attack, .swap)::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 0 calc(1.8 * var(--u)) var(--ring), inset 0 0 0 calc(3 * var(--u)) rgba(10, 12, 22, 0.35); }
+.act:is(.skill, .swap) { --ring: rgba(255, 255, 255, 0.72); } .act:is(.skill, .attack, .swap).down .sa { filter: brightness(1.3); }
 .act.skill.locked { background: rgba(13, 18, 26, 0.42); --ring: rgba(255, 255, 255, 0.14); }
-.act.skill.locked > span { opacity: 0.25; }
-.act.skill.nomp > span { color: #7fa9d6; opacity: 0.7; }
-.act.skill.cooling > span { opacity: 0.35; }
-.act.skill.cooling { --ring: rgba(255, 255, 255, 0.16); }
+.act.skill.locked .sa, .act.ult.locked .sa { filter: grayscale(1) brightness(0.55); opacity: 0.5; }
+.act.skill.nomp:not(.locked) .sa { filter: saturate(0.35) brightness(0.62) hue-rotate(-10deg); }
+.act.skill.cooling .sa { filter: saturate(0.5) brightness(0.6); }
+.act.skill.cooling { --ring: rgba(255, 255, 255, 0.28); }
 .act .cd { position: absolute; inset: 0; border-radius: 50%; z-index: 1; background: conic-gradient(rgba(6, 9, 14, 0.66) calc(var(--p, 0) * 360deg), transparent 0); display: none; }
 .act .cdt { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; font-size: calc(16 * var(--u)); font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 3px rgba(6, 10, 16, 0.9); }
 .act.skill.locked .cdt { font-size: calc(10.5 * var(--u)); font-weight: 600; color: #d5dbe4; }
 /* 필살기: 기세가 차오르는 고리 */
 .act.ult { width: calc(58 * var(--u)); height: calc(58 * var(--u)); right: calc(92 * var(--u)); bottom: calc(190 * var(--u)); font-size: calc(28 * var(--u)); box-shadow: none; overflow: visible; color: #dfe4ec; }
 .act.ult .rg { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--accent), #ff7a3c calc(var(--p, 0) * 360deg), rgba(255, 255, 255, 0.2) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4 * var(--u)), #000 calc(100% - 3.5 * var(--u))); mask: radial-gradient(farthest-side, transparent calc(100% - 4 * var(--u)), #000 calc(100% - 3.5 * var(--u))); }
-.act.ult.full { color: #fff; background: linear-gradient(145deg, #ffb74a, #f0502a); animation: ultready 0.9s infinite; }
-.act.ult.locked > span { opacity: 0.25; } .act.ult.locked .rg { opacity: 0.6; } .act.ult .cdt { font-size: calc(10.5 * var(--u)); font-weight: 600; color: #d5dbe4; }
+.act.ult > span { inset: calc(5 * var(--u)); } .act.ult:not(.full):not(.locked) .sa { filter: saturate(0.55) brightness(0.72); }
+.act.ult.full { color: #fff; animation: ultready 0.9s infinite; }
+.act.ult.locked .rg { opacity: 0.6; } .act.ult .cdt { font-size: calc(10.5 * var(--u)); font-weight: 600; color: #d5dbe4; }
 @keyframes ultready { 50% { box-shadow: 0 0 18px 4px rgba(255, 140, 50, 0.7); transform: scale(1.06); } }
 .act.dodge { width: calc(55 * var(--u)); height: calc(55 * var(--u)); right: calc(205 * var(--u)); bottom: calc(22 * var(--u)); font-size: calc(25 * var(--u)); --ring: rgba(150, 208, 255, 0.75); }
 .act.pot { width: calc(42 * var(--u)); height: calc(42 * var(--u)); bottom: calc(88 * var(--u)); font-size: calc(20 * var(--u)); --ring: rgba(255, 255, 255, 0.22); }
@@ -372,8 +377,8 @@
 .act.ride em { position: absolute; left: 50%; top: 100%; transform: translate(-50%, calc(-5 * var(--u))); z-index: 3; padding: 0 calc(5 * var(--u)); border-radius: calc(5 * var(--u)); background: rgba(10, 14, 20, 0.82); font-style: normal; font-size: calc(9.5 * var(--u)); font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .act.ride.on { background: #b9793a; --ring: rgba(255, 236, 205, 0.8); }
 /* 무기 바꾸기(각성한 뒤): 다른 손의 무기가 보인다 */
-.act.swap { width: calc(52 * var(--u)); height: calc(52 * var(--u)); right: calc(24 * var(--u)); bottom: calc(205 * var(--u)); font-size: calc(27 * var(--u)); --ring: rgba(255, 196, 110, 0.85); background: radial-gradient(circle at 50% 116%, rgba(255, 170, 66, 0.6), transparent 72%), rgba(13, 18, 26, 0.62); }
-.act.swap.down { background: rgba(255, 183, 74, 0.55); } .act.swap.cooling { --ring: rgba(255, 255, 255, 0.18); } .act.swap.cooling > span { opacity: 0.35; }
+.act.swap { width: calc(52 * var(--u)); height: calc(52 * var(--u)); right: calc(24 * var(--u)); bottom: calc(205 * var(--u)); font-size: calc(27 * var(--u)); --ring: rgba(255, 196, 110, 0.85); }
+.act.swap.cooling { --ring: rgba(255, 255, 255, 0.24); } .act.swap.cooling .sa { filter: saturate(0.4) brightness(0.6); }
 .act.swap.hot:not(.cooling) { animation: hot 0.5s infinite; background: linear-gradient(145deg, #ffb74a, #f0802a); }
 .has-two .act.auto { right: calc(116 * var(--u)); bottom: calc(254 * var(--u)); }
 .ta .act:is(.skill, .attack, .ult, .swap) > span { animation: turna 0.26s; } .tb .act:is(.skill, .attack, .ult, .swap) > span { animation: turnb 0.26s; }
@@ -424,12 +429,16 @@
 .hud-net { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 7px 16px; border-radius: 8px; background: rgba(176, 44, 32, 0.92); font-weight: 600; }
 
 /* ---------------- 로딩, 가로 화면 안내 ---------------- */
-#loading { position: fixed; inset: 0; z-index: 40; background: linear-gradient(#16202c, #0a0e13); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+/* 처음 불러오는 화면: 노을 그림(index.html)과 제목. 제목 자리는 시작 화면(auth.css)과 같아 그대로 이어진다 */
+#loading { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #3a2c50; display: flex; justify-content: center; }
+#loading .dusk { position: absolute; inset: 0; width: 100%; height: 100%; }
+#loading > h1, #loading > .lfoot { position: relative; }
 #loading.hidden { display: none; }
-#loading h1 { font-family: var(--font-title); font-weight: 700; font-size: 44px; letter-spacing: 0.08em; margin: 0; color: #fff; text-indent: 0.08em; }
-#loading p { margin: 0; color: var(--paper-dim); font-size: 13px; }
-#loading .lbar { width: min(46%, 260px); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; }
-#loading .lbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+#loading > h1 { width: 100%; max-width: 1080px; box-sizing: border-box; padding: calc(12px + clamp(10px, 5vh, 40px) + var(--safe-t)) clamp(20px, 5vw, 64px) 0; }
+#loading .lfoot { position: absolute; left: 50%; bottom: calc(26px + var(--safe-b)); transform: translateX(-50%); width: min(60%, 340px); display: flex; flex-direction: column; align-items: center; gap: 9px; }
+#loading p { margin: 0; color: #ffeede; font-size: 13px; font-weight: 500; }
+#loading .lbar { width: 100%; height: 4px; background: rgba(255, 240, 226, 0.22); border-radius: 2px; overflow: hidden; }
+#loading .lbar i { display: block; height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, #ff9f5a, #ffe0a0); transition: width 0.2s; }
 #rotate { position: fixed; inset: 0; z-index: 60; background: #0d1218; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; color: var(--paper-2); }
 #rotate .ph svg { width: 68px; height: 68px; color: var(--accent); display: block; }
 #rotate .ph { animation: rot 1.8s ease-in-out infinite; }

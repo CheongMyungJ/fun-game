@@ -56,7 +56,7 @@ const TREES = {
   pine: {
     trunkRadius: 0.3,
     build(c) {
-      const b0 = '#6e3d2c', b1 = '#c4744c', streak = '#4a2a22';
+      const b0 = '#664238', b1 = '#b27a5c', streak = '#46302a';
       const col = { c0: '#1f6248', c1: '#4fa862', hi: '#a2dc88', dark: '#12403a' };
       trunk(c, [[0, -0.25, 0, 0.42], [0.05, 0.45, 0.01, 0.29], [0.34, 1.9, 0.08, 0.23], [0.3, 3.3, 0.05, 0.19], [-0.04, 4.5, -0.06, 0.14], [-0.14, 5.6, -0.1, 0.08]], { c0: b0, c1: b1, streak, seed: 3 });
       branch(c, [[0.33, 2.6, 0.08, 0.1], [1.1, 3.3, 0.4, 0.07], [1.7, 3.65, 0.6, 0.04]], { c0: b1, c1: b1 });
@@ -74,7 +74,7 @@ const TREES = {
   broadleaf: {
     trunkRadius: 0.34,
     build(c) {
-      const b0 = '#5a3f30', b1 = '#8a6648';
+      const b0 = '#574538', b1 = '#8c7058';
       trunk(c, [[0, -0.25, 0, 0.5], [0.02, 0.45, 0, 0.34], [0.06, 1.5, 0.02, 0.28], [0.0, 2.6, 0, 0.24], [0.05, 3.9, -0.05, 0.14]], { c0: b0, c1: b1, streak: '#40291f', seed: 5 });
       branch(c, [[0.02, 2.2, 0, 0.17], [0.8, 3.2, 0.25, 0.11], [1.4, 3.9, 0.45, 0.06]], { c0: b1, c1: b1 });
       branch(c, [[0.02, 2.3, 0, 0.16], [-0.75, 3.3, -0.3, 0.1], [-1.3, 4.0, -0.55, 0.06]], { c0: b1, c1: b1 });
@@ -84,6 +84,33 @@ const TREES = {
         [0.3, 4.1, -1.45, 1.15, 0.8], [-0.5, 4.05, 1.45, 1.2, 0.8], [0.2, 6.15, -0.1, 1.18, 0.8],
         [2.3, 4.95, -0.3, 0.72, 0.85], [-2.2, 5.05, 0.5, 0.7, 0.85], [0.95, 5.95, 0.95, 0.78, 0.85], [-0.85, 5.95, -0.95, 0.72, 0.85],
       ], { c0: '#2c8044', c1: '#6cc64e', hi: '#c0ee72', dark: '#1a5a40', bend: 0.5, flat: 0.16, seed: 21, detail: 4, cards: 3, inner: 2, size: 1.3, cells: LEAF.round });
+    },
+  },
+  // 전나무: 곧게 솟은 줄기에 층층이 좁아지는 푸른 잎. 숲의 키를 들쭉날쭉하게 만든다
+  fir: {
+    trunkRadius: 0.28, shade: 2.6,
+    build(c) {
+      const b0 = '#4e3d34', b1 = '#7c6250';
+      trunk(c, [[0, -0.25, 0, 0.36], [0.01, 0.5, 0, 0.25], [0.04, 2.6, 0.01, 0.19], [0.02, 5.4, 0, 0.12], [0, 8.6, 0, 0.03]], { c0: b0, c1: b1, streak: '#352820', seed: 23 });
+      const col = { c0: '#1b5648', c1: '#3f9468', hi: '#8fd08e', dark: '#0f3838' }, n = c.lod ? 4 : 7;
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), y = 1.75 + t * 6.2, r = 1.9 * (1 - t * 0.9) + 0.12, blobs = [[0, y + r * 0.2, 0, r * 0.72, 0.7]], m = c.lod ? 3 : 5;
+        for (let k = 0; k < m; k++) { const a = (k / m) * TAU + i * 1.13, d = r * 0.62; blobs.push([Math.cos(a) * d, y - r * 0.12, Math.sin(a) * d, r * (0.4 + 0.07 * ((k + i) % 3)), 0.55]); }
+        foliage(c, blobs, { ...col, center: [0, y - r * 0.5, 0], bend: 0.55, flat: 0.3, lump: 0.12, seed: 130 + i, lodCards: 1, lodInner: 0.5, lodSize: 1.5, cards: 1.4, inner: 0.6, shrink: 0.76, size: 0.5 + r * 0.42, cells: LEAF.pine, skipBelow: -0.55, out: 0.05, jitter: 0.2, roll: 2.5 });
+      }
+    },
+  },
+  // 은행나무: 위로 뻗은 갸름한 수관, 연둣빛에서 금빛으로 물드는 잎
+  ginkgo: {
+    trunkRadius: 0.28, shade: 2.5,
+    build(c) {
+      const b0 = '#5c5048', b1 = '#93836f';
+      trunk(c, [[0, -0.25, 0, 0.4], [0, 0.5, 0, 0.27], [0.05, 2.0, 0.02, 0.22], [-0.03, 3.8, 0, 0.16], [0.03, 6.2, 0, 0.07]], { c0: b0, c1: b1, streak: '#40362e', seed: 27 });
+      for (const [y, a, l, s] of [[1.9, 0.4, 0.95, 0], [2.3, 2.6, 0.95, 0], [2.8, 4.5, 0.9, 1], [3.4, 1.5, 0.8, 1]]) branch(c, [[0.03, y, 0, 0.1], [Math.cos(a) * l * 0.6, y + 0.7, Math.sin(a) * l * 0.6, 0.06], [Math.cos(a) * l, y + 1.5, Math.sin(a) * l, 0.03]], { c0: b1, c1: b1, lodSkip: !!s });
+      foliage(c, [
+        [0, 4.5, 0, 1.38, 1.05], [0.72, 3.5, 0.42, 0.98, 0.95], [-0.74, 3.65, -0.36, 0.96, 0.95], [0.1, 3.5, -0.85, 0.86, 0.9], [-0.18, 3.6, 0.88, 0.86, 0.9],
+        [0.42, 5.4, -0.2, 0.98, 1.0], [-0.4, 5.5, 0.25, 0.94, 1.0], [0.02, 6.3, 0, 0.82, 1.0],
+      ], { c0: '#7f9a2c', c1: '#d6cf48', hi: '#fff39a', dark: '#4f7030', core: '#6f8a2c', bend: 0.5, flat: 0.14, lump: 0.11, seed: 141, detail: 3, cards: 3.4, inner: 1.6, size: 1.02, cells: LEAF.round });
     },
   },
   // 단풍나무: 낮게 갈라진 줄기, 붉고 노란 수관
@@ -245,7 +272,7 @@ export function getTreeTypes() {
     T[name] = {
       geometry: f.geometry, line: f.line, material: leafMaterial(sway),
       lod: fl.geometry, lodMaterial: leafMaterial(sway),
-      sway, trunkRadius: def.trunkRadius, height: f.height + 0.4, outline: { thick: 0.026, fadeT: 1.2 },
+      sway, trunkRadius: def.trunkRadius, shade: def.shade, height: f.height + 0.4, outline: { thick: 0.026, fadeT: 1.2 },
     };
   }
   _trees = T;

@@ -17,6 +17,7 @@ import { dungeonPanel, dungeonEndPanel } from './p_dungeon.js';
 import { mapPanel, settingsPanel } from './p_misc.js';
 import { peoplePanel, playerPanel } from './p_people.js';
 import { npcPanel } from './p_npc.js';
+import { talkPanel } from './p_talk.js';
 import { marketPanel } from './p_market.js';
 import { horsePanel, horseNewPanel } from './p_horse.js';
 import { matesPanel, mateNewPanel } from './p_mates.js';
@@ -24,7 +25,7 @@ import { homePanel, homeNotePanel } from './p_home.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
-  life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, player: playerPanel, people: peoplePanel,
+  life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
   horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel,
 };
@@ -122,7 +123,8 @@ export function openPanel(name, arg) {
   const headEl = h('div', { class: 'pn-head-extra' });
   const bodyEl = h('div', { class: 'pn-body' });
   const noticeEl = h('div', { class: 'pn-notice hidden' });
-  const sheet = h('div', { class: 'pn-sheet' + (panel.small ? ' small' : '') + (onRail ? ' with-rail' : '') + (panel.face ? ' with-face' : '') + ` pn-${name}` },
+  // 틀 없이 화면 위에 바로 얹는 창(대화 장면)
+  const sheet = panel.bare ? h('div', { class: 'pn-bare pn-' + name }, bodyEl, noticeEl) : h('div', { class: 'pn-sheet' + (panel.small ? ' small' : '') + (onRail ? ' with-rail' : '') + (panel.face ? ' with-face' : '') + ` pn-${name}` },
     onRail ? h('nav', { class: 'pn-rail' }, RAIL.map(([key, seal, label]) =>
       h('button', { class: key === name ? 'on' : '', onclick: () => { if (key !== cur?.name) openPanel(key); } }, h('b', { html: mark(seal) }), h('span', null, label)))) : null,
     h('div', { class: 'pn-main' },
@@ -133,14 +135,14 @@ export function openPanel(name, arg) {
         h('button', { class: 'pn-close', 'aria-label': '닫기', html: uiIcon('close'), onclick: closePanels })),
       bodyEl, noticeEl));
   const backdrop = h('div', { class: 'pn-backdrop', onclick: closePanels });
-  root.prepend(backdrop, sheet);
+  root.prepend(...(panel.bare ? [sheet] : [backdrop, sheet]));
   root.classList.remove('hidden');
   root.classList.add('open');
   sheet.querySelector('.pn-rail .on')?.scrollIntoView({ block: 'nearest' });
   cur = { name, arg, panel, bodyEl, headEl, noticeEl };
   draw();
   if (panel.tick) tickTimer = setInterval(() => { if (cur?.panel === panel) panel.tick(); }, panel.tickMs || 500);
-  events.emit('panel', { open: true, name });
+  events.emit('panel', { open: true, name, arg });
 }
 
 function scheduleRefresh() {

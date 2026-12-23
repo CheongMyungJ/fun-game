@@ -421,6 +421,16 @@ export function leafAtlas() {
 
 // 잎 카드 재질: 셀 셰이딩 + 잎 그림(알파 테스트) + 카드가 늘 카메라를 보도록 펼치기 + 잎 떨림
 const _leafMats = new Map();
+// 같은 나무라도 서 있는 자리에 따라 빛깔이 다르다: 볕바른 노란 기 ↔ 그늘진 푸른 기
+export const TREE_TINT = `
+	#ifdef USE_INSTANCING
+	{
+		vec2 tnP = instanceMatrix[3].xz;
+		float tnA = fract( sin( dot( floor( tnP * 4.0 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), tnB = 0.5 + 0.5 * sin( tnP.x * 0.043 + sin( tnP.y * 0.031 ) * 2.0 );
+		float tnK = tnA * 0.6 + tnB * 0.4;
+		vColor.rgb *= mix( vec3( 0.8, 0.93, 1.1 ), vec3( 1.2, 1.05, 0.8 ), tnK ) * ( 0.9 + 0.2 * fract( tnA * 7.3 ) );
+	}
+	#endif`;
 export function leafMaterial(s = SWAY_TREE) {
   const key = s.k + ':' + s.y0;
   let m = _leafMats.get(key);
@@ -432,6 +442,7 @@ export function leafMaterial(s = SWAY_TREE) {
     prev.call(m, sh, r);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aCard;')
+      .replace('#include <color_vertex>', '#include <color_vertex>' + TREE_TINT)
       .replace('#include <project_vertex>', `#include <project_vertex>
 	{
 		float cdS = 1.0;

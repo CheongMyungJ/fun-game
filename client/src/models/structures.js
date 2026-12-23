@@ -664,13 +664,15 @@ export const BUILD = {
   },
 
   // 좌판 5 x 3: 줄무늬 차양과 물건 놓인 판매대
-  stall(K) {
+  stall(K, v = 0) {
     const P = new Part(K), Lm = K.Lm;
     for (const [x, z, h] of [[-2.25, -1.25, 2.8], [2.25, -1.25, 2.8], [-2.25, 1.25, 2.25], [2.25, 1.25, 2.25]]) P.cyl(C.wood, 0.065, 0.075, h, 7, x, h / 2, z);
     P.box(C.wood, 4.7, 0.1, 0.1, 0, 2.72, -1.25);
     P.box(C.wood, 4.7, 0.1, 0.1, 0, 2.2, 1.25);
     const slope = Math.atan2(0.62, 3.1);
-    const cols = ['#d2473a', '#fbf4e2', '#d2473a', '#fbf4e2', '#d2473a'];
+    // 가게마다 천막 빛깔이 다르다: 붉은 줄, 쪽빛, 치자빛, 쑥빛
+    const [c0, c1, front] = [['#c8483c', '#f6ecd8', '#33539e'], ['#3a5a9c', '#e6ecf2', '#a8463a'], ['#e2ac46', '#f8f0dc', '#6a4a86'], ['#4a8a6c', '#f1ecd6', '#c07a34']][v];
+    const cols = [c0, c1, c0, c1, c0];
     cols.forEach((c, i) => {
       const x = (i - 2) * 0.98;
       P.box(c, 0.98, 0.05, 3.25, x, 2.52, 0.08, [slope, 0, 0]);
@@ -678,7 +680,7 @@ export const BUILD = {
     });
     // 판매대
     planks(P, C.woodL, 4.3, 0.1, 1.5, 0, 0.9, 0.25, 4);
-    P.box(C.blue, 4.3, 0.72, 0.05, 0, 0.5, 1.0);
+    P.box(front, 4.3, 0.72, 0.05, 0, 0.5, 1.0);
     P.det('#f4ecd6', 4.3, 0.1, 0.055, 0, 0.8, 1.0);
     for (const [x, z] of [[-2.05, -0.4], [2.05, -0.4], [-2.05, 0.9], [2.05, 0.9]]) P.box(C.wood, 0.1, 0.85, 0.1, x, 0.425, z);
     P.tbox(C.wood, BAND.wood, 2.4, 4.3, 1.5, 0.08, 0, 1.0, -1.2);
@@ -1126,7 +1128,8 @@ export function createStructure(kind) {
   let e = cache.get('s:' + kind);
   if (!e) {
     const K = kit();
-    (BUILD[kind] || BUILD.crate)(K);
+    const [k, v] = kind.split(':');
+    (BUILD[k] || BUILD.crate)(K, +v || 0);
     e = finishKit(K);
     cache.set('s:' + kind, e);
   }

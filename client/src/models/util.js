@@ -42,7 +42,32 @@ export const env = {
   uCloud: { value: new THREE.Vector4(0, 0, 0, 0) },                                          // 흐른 거리 xy, 세기, -
   uNoise: { value: null },
   uWx: { value: new THREE.Vector4(0, 0, 0, 0) },                                             // 날씨: 젖음, 쌓인 눈, 지금 내리는 비, 시각
+  uAirSun: { value: new THREE.Color(0, 0, 0) },                                              // 해가 있는 쪽 먼 공기에 더하는 빛(화면 색)
+  uAirDir: { value: new THREE.Vector3(0, 0, 1) },                                            // 해가 있는 쪽(수평)
+  uAirMist: { value: new THREE.Vector4(0, 0, 14, 0) },                                       // 물안개: 짙기, 바닥 높이, 두께, -
 };
+// 먼 공기: 가까운 쪽은 푸르스름하게, 멀수록 지평선 빛으로 잠기고 해가 있는 쪽은 따스하다. 낮은 땅에는 물안개가 깔린다.
+// 물·물결처럼 셀 재질이 아닌 것도 같은 식을 쓴다(airGLSL)
+export const AIR_PARS = '\nuniform vec3 uAirSun;\nuniform vec3 uAirDir;\nuniform vec4 uAirMist;';
+export const airGLSL = (toEye, worldY) => `
+	#ifdef USE_FOG
+	#ifdef LITE
+	{
+		float arF = smoothstep( fogNear, fogFar, vFogDepth );
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( vec3( 0.8, 0.93, 1.1 ), vec3( 1.0 ), arF ), arF );
+	}
+	#else
+	// 가까운 곳은 공기가 끼지 않으니 통째로 건너뛴다(화면의 절반쯤이 여기에 든다)
+	if ( vFogDepth > min( fogNear, 15.0 ) ) {
+		vec3 arV = ${toEye};
+		float arD = length( arV ), arF = smoothstep( fogNear, fogFar, vFogDepth );
+		float arS = max( - dot( arV, uAirDir ) / arD, 0.0 ), arS2 = arS * arS;
+		float arM = uAirMist.x * clamp( ( arD - 22.0 ) * 0.0155, 0.0, 1.0 ) * clamp( ( uAirMist.y + uAirMist.z - ( ${worldY} ) ) / uAirMist.z, 0.0, 1.0 );
+		vec3 arC = mix( fogColor * vec3( 0.8, 0.93, 1.1 ), fogColor, min( arF * 1.3 + arM, 1.0 ) ) + uAirSun * ( arS2 * arS2 * arS );
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, arC, 1.0 - ( 1.0 - arF ) * ( 1.0 - arM ) );
+	}
+	#endif
+	#endif`;
 
 // 낮은 품질: 결·등불·구름 그림자를 뺀 가벼운 셰이더로 만든다(바꾼 뒤에는 재질마다 needsUpdate 가 필요하다)
 export const shading = { lite: false };
@@ -55,7 +80,7 @@ uniform vec3 uLampCol;
 uniform float uLampK;
 uniform vec4 uCloud;
 uniform sampler2D uNoise;
-uniform vec4 uWx;
+uniform vec4 uWx;${AIR_PARS}
 float gWob = 0.0;
 float gSnow = 1.0;
 float gPud = 0.0;`;
@@ -128,6 +153,7 @@ const TOON_RIM = `
 		rimC = rimC * ( 0.5 + 1.2 * rimS ) + directionalLights[ 0 ].color * ( rimE * rimS * 0.03 );
 		SPEC_K
 		TRANS_K
+		BODY_K
 	#endif
 	#ifndef LITE
 	if ( uLampK > 0.0 ) {
@@ -146,6 +172,12 @@ const TOON_RIM = `
 const TOON_SPEC = (k, p) => `vec3 spH = normalize( directionalLights[ 0 ].direction + normalize( vViewPosition ) );
 		float spD = pow( saturate( dot( normal, spH ) ), ${p.toFixed(1)} );
 		rimC += ( directionalLights[ 0 ].color * 0.5 + diffuseColor.rgb ) * ( ( smoothstep( 0.35, 0.5, spD ) * 0.7 + spD * 0.3 ) * ${k.toFixed(3)} );`;
+// 살아 움직이는 몸의 테두리 빛: 해가 비치는 쪽 가장자리가 밝게 도드라진다. 어두운 옷일수록 하늘빛을 더 받아 배경에 묻히지 않고, 노을 때는 해를 등진 쪽이 금빛으로 물든다
+const TOON_BODY = `float bdK = 1.0 - smoothstep( 0.015, 0.22, dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ) );
+		if ( rimE > 0.0 ) {
+		rimC += directionalLights[ 0 ].color * ( rimE * rimS * ( 0.035 + 0.075 * bdK ) ) + vec3( 0.13, 0.17, 0.26 ) * ( rimE * bdK * ( 0.35 + 0.65 * saturate( dot( normal, viewMatrix[ 1 ].xyz ) * 0.6 + 0.5 ) ) );
+		rimC += uAirSun * ( rimE * 1.5 * saturate( dot( normal, ( viewMatrix * vec4( uAirDir, 0.0 ) ).xyz ) * 0.8 + 0.45 ) );
+		}`;
 // 잎: 해를 마주 보면 빛이 잎을 뚫고 들어와 밝게 비친다
 const TOON_TRANS = (k) => `float trD = saturate( dot( -normalize( vViewPosition ), directionalLights[ 0 ].direction ) * 0.75 + 0.25 );
 		rimC += diffuseColor.rgb * vec3( 1.1, 1.0, 0.5 ) * directionalLights[ 0 ].color * ( trD * trD * ${k.toFixed(3)} * 0.3 );`;
@@ -155,7 +187,8 @@ const TOON_DETAIL = (d) => `#include <color_fragment>
 		${d.fur ? `vec2 dtP = vec2( vObj.y * 1.15 + abs( vObj.x ) * 0.8, vObj.z * 0.26 - vObj.y * 0.2 );`
     : 'vec2 dtP = vec2( vObj.x + vObj.z * 0.73, vObj.y * 0.9 - vObj.z * 0.41 );'}
 		vec4 dtN = texture2D( uNoise, dtP * ${d.s.toFixed(4)} * vec2( 1.0, ${(d.y ?? 1).toFixed(3)} ) );
-		float dtB = ( dtN.b * ${d.fur ? '0.75 + dtN.r * 0.25' : '0.45 + dtN.r * 0.55'} ) - 0.5;
+		float dtB = ( dtN.b * ${d.fur ? '0.75 + dtN.r * 0.25' : '0.45 + dtN.r * 0.55'} ) - 0.5;${d.cloth ? `
+		dtB *= 1.0 - smoothstep( 0.12, 0.3, diffuseColor.r - diffuseColor.b ) * smoothstep( 0.4, 0.75, diffuseColor.r );` : ''}
 		diffuseColor.rgb *= 1.0 + dtB * ${d.a.toFixed(3)} + ( smoothstep( 0.02, 0.05, dtB ) - 0.5 ) * ${(d.a * 0.22).toFixed(4)};
 		gWob = dtB * ${(d.w ?? 0.3).toFixed(3)};
 	}`;
@@ -185,7 +218,8 @@ export function makeToon(opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
-      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('SKIN_K', skin ? TOON_SKIN : ''));
+      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y * arD'));
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
@@ -203,7 +237,7 @@ export function makeToon(opts = {}) {
     }
   };
   const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (wx ? '' : ':nw') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
-    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '');
+    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
 }

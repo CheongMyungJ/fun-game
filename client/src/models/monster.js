@@ -1813,6 +1813,14 @@ export function createDog(color = 'yellow') {
   return protos.get(id).create();
 }
 
+// 시작 화면의 큰 범(검은 기운에 물들기 전의 산군)
+export function createMountainTiger() {
+  if (!protos.has('sangun')) protos.set('sangun', buildQuad({ id: 'sangun' }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: {
+    body: '#f0963a', back: '#d8702a', belly: '#fff4e2', leg: '#ee9038', paw: '#fff0dc', muzzle: '#fff6ea', earIn: '#f4b9a8', nose: '#c4584e', lid: '#a4521e', stripe: '#2c1b1a', ruff: '#fdeed6',
+  } }));
+  return protos.get('sangun').create();
+}
+
 export function createMonster(monsterId) {
   const def = MONSTERS[monsterId] || MONSTERS.imp;
   let p = protos.get(def.id);

@@ -338,7 +338,7 @@ export class Navigator {
     if (g.type === 'ferry') { net.send({ t: 'ferry', id: g.npc }); }
     else if (g.type === 'horse') { const e = this.game.ents.get(g.id); if (e) this.game.riding.start(e); }
     else if (g.herd) events.emit('sys', { text: '들말의 이름표를 누르면 살금살금 다가갑니다.', kind: 'info' });
-    else if (g.type === 'npc') { this.game.input.reset(); openPanel('npc', g.npc); this.game.ents.greet(g.npc); }
+    else if (g.type === 'npc') { this.game.input.reset(); openPanel('talk', g.npc); this.game.ents.greet(g.npc); }
     else if (g.type === 'hunt') {
       if (g.boss) events.emit('sys', { text: `${josa(g.label, '이')} 나타나는 곳입니다. 준비하고 다가가세요.`, kind: 'info' });
       else p.setAuto(true);

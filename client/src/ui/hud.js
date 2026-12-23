@@ -28,6 +28,7 @@ import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
 import { uiIcon, itemIcon } from './icons.js';
 import { mark } from './marks.js';
+import { skillArt } from './skillart.js';
 import { playerPic } from './portrait.js';
 import { matePic } from './p_mates.js';
 import { questGoal } from '../nav.js';
@@ -416,13 +417,13 @@ export class Hud {
       b.dataset.k = def?.id || '';
       b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞의 재사용 표시 지우기
       if (!def) return;
-      b.querySelector('span').innerHTML = mark(def.id);
+      b.querySelector('span').innerHTML = skillArt(def.id);
       b.style.setProperty('--sc', def.fx?.color || cls.color);
     });
-    this.ultBtn.querySelector('span').innerHTML = mark(cls.ult);
-    this.q('.act.attack span').innerHTML = mark(cls.two ? 'w_' + cls.weapon : 'c_' + me.classId);
+    this.ultBtn.querySelector('span').innerHTML = skillArt(cls.ult);
+    this.q('.act.attack span').innerHTML = skillArt(cls.two ? 'w_' + cls.weapon : 'c_' + me.classId);
     sw.classList.toggle('hidden', !can); box.classList.toggle('has-two', can);
-    sw.querySelector('span').innerHTML = mark(other.two ? 'w_' + other.weapon : 'c_' + me.classId);
+    sw.querySelector('span').innerHTML = skillArt(other.two ? 'w_' + other.weapon : 'c_' + me.classId);
     sw.classList.toggle('hot', !!state.run?.seize && !me.two && !me.awk?.on);
     if (turn) { box.classList.toggle('ta', !(this._ta = !this._ta)); box.classList.toggle('tb', this._ta); this.refreshMe(); }
   }

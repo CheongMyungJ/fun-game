@@ -1,7 +1,7 @@
 // 게임 본체: 월드 생성, 프레임 루프, 서버 메시지 처리.
 import { World3D, pickQuality } from './engine/world3d.js';
 import { buildTerrain, createWater, groundAt } from './engine/terrain.js';
-import { buildScatter } from './engine/scatter.js';
+import { buildScatter, buildingHeightAt } from './engine/scatter.js';
 import { Grass } from './engine/grass.js';
 import { Ambient } from './engine/ambient.js';
 import { TownLife } from './townlife.js';
@@ -34,6 +34,7 @@ import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
 import { WEATHER, weatherAt } from '@shared/weather.js';
 import { Weather } from './engine/weather.js';
+import { TitleScene, TITLE_DAY } from './engine/titlescene.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
 export class Game {
@@ -218,7 +219,7 @@ export class Game {
     this.ents.refreshNpcMarkers();
     state.area = null;
     this.areaAcc = 1;
-    this.mode = 'play';
+    this.mode = 'play'; this.stage?.hide();
   }
 
   logout(why = '') {
@@ -323,7 +324,7 @@ export class Game {
       const me = this.ents.me;
       if (!me || this.mode !== 'play') return;
       if (ent.kind === 'npc') {
-        if (Math.hypot(ent.x - me.x, ent.z - me.z) < INTERACT_RANGE + 1.5) { this.input.reset(); openPanel('npc', ent.npc.id); }
+        if (Math.hypot(ent.x - me.x, ent.z - me.z) < INTERACT_RANGE + 1.5) { this.input.reset(); openPanel('talk', ent.npc.id); }
         else this.nav.toNpc(ent.npc.id);
       } else if (ent.kind === 'h') this.nav.toHorse(ent);
       else if (ent.kind === 'p') {
@@ -332,6 +333,7 @@ export class Game {
       }
     };
     this.fx.findHit = (x, z, rad, hostile, skip) => (hostile && this.arts.zones.size && this.arts.blocks(x, z) ? { ward: true } : this.ents.findHit(x, z, rad, hostile, skip));
+    events.on('panel', (m) => { const id = m.open && m.name === 'talk' ? m.arg : null; if (id || this.talking) this.talkWith(id); });
     events.on('deed', (m) => { if (m.s === 'title' && this.ents.me) this.ents.setTitle(this.ents.me, m.id); });
     events.on('guild', () => { if (this.ents.me) this.ents.setGuild(this.ents.me, state.guild?.n); });
     events.on('trial', (m) => this._onTrial(m));
@@ -559,23 +561,51 @@ export class Game {
   }
 
   _title(dt) {
-    // 마을을 천천히 도는 배경 화면
+    // 벼랑 위의 범과 해 질 녘 마을(engine/titlescene.js)
     this.titleT += dt;
-    const t = TOWNS[0], a = this.titleT * 0.05 + 2.2;
-    const cam = this.world.camera;
-    const cx = t.x + Math.sin(a) * 68, cz = t.z + Math.cos(a) * 68;
-    cam.position.set(cx, Math.max(groundAt(cx, cz), t.h) + 24, cz);
-    cam.lookAt(t.x, t.h + 4, t.z);
-    cam.updateMatrixWorld();
-    this.world.setMood(null, true); this.world.setDay(0.64);
+    const t = TOWNS[0], cam = this.world.camera;
+    this.world.setMood(null, true); this.world.setDay(TITLE_DAY);
+    this.world.sunDir.set(-0.2, 0.4, 0.9).normalize();      // 해는 산 너머에 있지만 앞쪽의 범에는 옆에서 노을빛이 닿는다
+    (this.stage ||= new TitleScene(this.world)).update(dt);
     this.ents.me = null;
     for (const ent of this.ents.npcs) ent.model.update?.(dt);
     this.world.update(dt, { x: t.x, y: t.h, z: t.z });
-    this.grass.update(cx + (t.x - cx) * 0.4, t.h, cz + (t.z - cz) * 0.4);
+    const c = cam.position;
+    this.grass.update(c.x + (t.x - c.x) * 0.5, t.h, c.z + (t.z - c.z) * 0.5);
     this.ambient.update(dt, cam, this.world.night, this.canvas.height);
     this.world.lights.update(dt, cam, this.world.night, t.x, t.z, this.world.quality, this.canvas.height, this.world.viewDist);
     this.townlife.update(dt, cam); this.home.idle(dt, cam);
-    this._cull(cam.position.x, cam.position.z);
+    this._cull(c.x, c.z);
+  }
+
+  // 대화 장면: 카메라가 상대 앞으로 다가가 화면 왼쪽에 크게 세운다. 그동안 내 캐릭터와 앞을 가리는 이들은 비켜선다
+  talkWith(npcId) {
+    const ent = npcId && this.ents.get('npc:' + npcId), me = this.ents.me;
+    document.body.classList.toggle('talking', !!ent);
+    if (!ent || !me) { this.talking = null; this.ents.talkTo = null; this.cam.talk(null); return; }
+    const base = Math.atan2(me.x - ent.x, me.z - ent.z), H = ent.height || 1.75, D = 2.45;
+    // 내가 서 있던 쪽에서 본다. 처마나 벽에 가리면 옆으로 비켜 본다
+    let a = base;
+    for (const off of [0.32, -0.32, 0, 0.75, -0.75]) {
+      a = base + off;
+      let open = true;
+      for (let t = 0.6; t < D + 0.4 && open; t += 0.4) { const x = ent.x + Math.sin(a) * t, z = ent.z + Math.cos(a) * t, h = buildingHeightAt(x, z); if (h && h > 1.2) open = false; }
+      if (open) break;
+    }
+    // 바라보는 쪽 = -(sin a, cos a), 화면 오른쪽 = (cos a, -sin a). 겨누는 곳을 오른쪽으로 밀어 상대가 왼쪽에 서게 한다
+    const y = ent.y + H * 0.7, k = Math.min(0.62, 0.3 * this.world.camera.aspect);
+    this.cam.talk({ x: ent.x + Math.cos(a) * k, y, z: ent.z - Math.sin(a) * k, yaw: a + Math.PI, pitch: 0.05, dist: D, fov: 34 });
+    const cx = ent.x + Math.sin(a) * D, cz = ent.z + Math.cos(a) * D;
+    this.ents.talkTo = { ent, x: cx, z: cz, y: ent.y, height: H, r: a + 0.22 };
+    this.talking = { ent, cx, cz };
+  }
+  _talkHide() {
+    const T = this.talking, dx = T.cx - T.ent.x, dz = T.cz - T.ent.z, L2 = dx * dx + dz * dz;
+    for (const e of this.ents.map.values()) {
+      if (e === T.ent || !e.group) continue;
+      const px = e.x - T.ent.x, pz = e.z - T.ent.z, t = Math.max(0.12, Math.min(1.15, (px * dx + pz * dz) / L2));
+      if (e.isMe || e.mate || Math.hypot(px - dx * t, pz - dz * t) < 1.1) { e.group.visible = false; if (e.horse) e.horse.group.visible = false; }
+    }
   }
 
   _play(dt) {
@@ -598,6 +628,7 @@ export class Game {
     if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     this.ents.update(dt, this.world.camera);
     this.riding.update(dt);
+    if (this.talking) this._talkHide();
     this.fx.update(dt);
     this.arts.update(dt);
     this.dun.update(dt);

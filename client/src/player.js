@@ -474,7 +474,7 @@ export class PlayerController {
       this.game.input.reset();
       this.attackHeld = false;
       ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
-      openPanel('npc', it.ent.npc.id); this.game.ents.greet(it.ent.npc.id);
+      openPanel('talk', it.ent.npc.id); this.game.ents.greet(it.ent.npc.id);
       this.game.sfx.play('ui');
     } else if (it.type === 'tame') {
       if (this.busy() || this.dodge) return;

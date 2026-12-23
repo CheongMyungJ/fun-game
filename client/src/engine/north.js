@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ICE, SPRINGS, STRUCTURE_LIST } from '@shared/world.js';
 import { noiseTexture } from './noisetex.js';
 import { groundAt } from './terrain.js';
-import { rng } from '../models/util.js';
+import { rng, env, AIR_PARS, airGLSL } from '../models/util.js';
 
 // 금 간 자리(R)와 갇힌 물방울(G)
 function crackTexture(seed) {
@@ -49,7 +49,7 @@ export class NorthScene {
             #include <fog_vertex>
           }`,
         fragmentShader: `uniform vec3 uSky; uniform vec3 uTop; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLight; uniform sampler2D uCrack; uniform sampler2D uNoise; uniform float uCover; uniform float uHoly; varying vec3 vW; varying vec2 vQ;
-          #include <fog_pars_fragment>
+          #include <fog_pars_fragment>${AIR_PARS}
           void main() {
             float r = length(vQ);
             vec2 uv = vQ * 0.5 + 0.5;
@@ -74,9 +74,10 @@ export class NorthScene {
             col = mix(col, mix(vec3(0.62, 0.74, 0.92), vec3(0.93, 0.96, 1.0), smoothstep(0.5, 0.72, drift)) * (0.32 + 0.68 * uLight), s * 0.92);
             gl_FragColor = vec4(col, smoothstep(1.0, 0.93, r + (drift - 0.5) * 0.12));
             #include <colorspace_fragment>
-            #include <fog_fragment>
+            ${airGLSL('cameraPosition - vW', 'vW.y')}
           }`,
       });
+      for (const k of ['uAirSun', 'uAirDir', 'uAirMist']) mat.uniforms[k] = env[k];
       const geo = new THREE.CircleGeometry(p.r, 48).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, mat), g = new THREE.Group();
       const sh = new THREE.Mesh(geo, new THREE.ShadowMaterial({ opacity: 0.26, color: 0x10284a, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
       sh.receiveShadow = true; sh.position.y = 0.01; m.renderOrder = 1; sh.renderOrder = 2;

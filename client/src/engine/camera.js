@@ -50,7 +50,14 @@ export class FollowCamera {
     this.camera.position.set(this.tx - Math.sin(this.yaw) * cp * this.dist, this.ty + Math.sin(this.pitch) * this.dist, this.tz - Math.cos(this.yaw) * cp * this.dist);
     this.camera.lookAt(this.tx, this.ty, this.tz);
     this.curDist = 2; this.clip = 99;
-    if (this.camera.fov !== this.fovBase) { this.camera.fov = this.fovBase; this.camera.updateProjectionMatrix(); }
+    const fov = F.fov ? this.camera.fov + (F.fov - this.camera.fov) * e : this.fovBase;
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); this._fovOn = true; }
+  }
+  // 대화 장면: 보던 눈길을 기억해 두었다가 끝나면 그 자리로 돌아온다
+  talk(F) {
+    if (F) { this.kept ||= { yaw: this.yaw, pitch: this.pitch, dist: this.targetDist }; this.free = F; return; }
+    if (!this.kept) return;
+    this.free = null; this.yaw = this.kept.yaw; this.pitch = this.kept.pitch; this.dist = Math.max(3.5, this.kept.dist * 0.6); this.kept = null; this.initialized = false;
   }
 
   update(dt, px, py, pz) {

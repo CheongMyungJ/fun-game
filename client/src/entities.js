@@ -476,6 +476,7 @@ export class Entities {
     let t = null;
     if (!ent.dead) {
       if (ent.isMe) { const g = this.game.player?.target; t = g && !g.dead && this.map.get(g.id) === g && Math.hypot(g.x - ent.x, g.z - ent.z) < 16 ? g : null; }
+      else if (this.talkTo?.ent === ent) t = this.talkTo;
       else if (dist < 7 && ent.kind === 'npc') t = this.me;
     }
     m.lookYaw = m.lookPitch = 0;
@@ -503,6 +504,7 @@ export class Entities {
     this._dressQueue();
     this.game.riding.begin();
     this.contact.begin(this.game.world.sun.castShadow);
+    const tags = this._tags ||= []; tags.length = 0;
     for (const ent of this.map.values()) {
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
       if (!ent.isMe && ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o') {
@@ -618,7 +620,7 @@ export class Entities {
       if (ent.kind === 'o' && ent.tr !== undefined && Math.abs(ent.tr - ent.r) > 0.002) { ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 6)); ent.group.rotation.y = ent.r; }      // 겨누는 화차
       // NPC 는 가까이 온 플레이어를 바라본다
       if (ent.kind === 'npc' && me) {
-        const want = dist < 7 ? Math.atan2(me.x - ent.x, me.z - ent.z) : ent.npc.r;
+        const want = this.talkTo?.ent === ent ? this.talkTo.r : dist < 7 ? Math.atan2(me.x - ent.x, me.z - ent.z) : ent.npc.r;
         ent.r += angleDiff(want, ent.r) * (1 - Math.exp(-dt * 5));
         ent.group.rotation.y = ent.r;
       }
@@ -640,16 +642,42 @@ export class Entities {
         if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.15) show = false;
         else {
           const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
-          pl.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+          pl.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px) translate(-50%, -100%)`;
           if (ent.kind === 'm') pl.classList.toggle('hurt', ent.hp < ent.mhp || ent.showHpUntil > this.clock);
           const dc = Math.hypot(camPos.x - ent.x, camPos.z - ent.z);
-          pl.style.opacity = dc > 30 ? String(clamp(1 - (dc - 30) / 16, 0.25, 1)) : '1';
+          tags.push({ ent, pl, sx, sy, dc, a: dc > 30 ? clamp(1 - (dc - 30) / 16, 0.25, 1) : 1 });
         }
       }
       const disp = show ? '' : 'none';
       if (pl._disp !== disp) { pl.style.display = disp; pl._disp = disp; }
     }
     this.contact.end();
+    if (tags.length) this._spreadTags(tags, me, camera, camPos, w, h);
+  }
+
+  // 이름표가 글자끼리, 화면 귀퉁이의 상태·임무·지도와, 내 캐릭터 얼굴과 겹치지 않게 뒤쪽 것부터 흐리게 한다
+  _spreadTags(tags, me, camera, camPos, w, h) {
+    if (!(this._boxT > this.clock)) {
+      this._boxT = this.clock + 0.8;
+      this._boxes = [...document.querySelectorAll('.hud-status, .hud-left, .hud-map, .hud-menu, .hud-boss:not(.hidden)')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    }
+    let mx = -999, my = 0, mh = 0, md = 0;
+    if (me) {
+      _v.set(me.x, me.y + me.height + (me.lift || 0), me.z).project(camera); mx = (_v.x * 0.5 + 0.5) * w; my = (-_v.y * 0.5 + 0.5) * h; md = Math.hypot(camPos.x - me.x, camPos.z - me.z);
+      _v.set(me.x, me.y + (me.lift || 0), me.z).project(camera); mh = Math.max(20, (-_v.y * 0.5 + 0.5) * h - my);
+    }
+    tags.sort((p, q) => p.dc - q.dc);
+    for (let i = 0; i < tags.length; i++) {
+      const t = tags[i], hw = (t.pl._w ||= t.pl.offsetWidth || 0) / 2 || 34, x0 = t.sx - hw, x1 = t.sx + hw, y0 = t.sy - 17, y1 = t.sy;
+      t.x0 = x0; t.x1 = x1; t.y0 = y0; t.y1 = y1;
+      if (!t.ent.boss) {
+        for (const r of this._boxes) if (x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom) t.a = 0;
+        if (t.dc > md && x1 > mx - mh * 0.2 && x0 < mx + mh * 0.2 && y1 > my - 4 && y0 < my + mh * 0.8) t.a *= 0.22;
+        for (let j = 0; j < i && t.a > 0; j++) { const o = tags[j]; if (o.a > 0.2 && x1 > o.x0 + 3 && x0 < o.x1 - 3 && y1 > o.y0 + 2 && y0 < o.y1 - 2) t.a = 0; }
+      }
+      const a = t.a.toFixed(2);
+      if (t.pl._a !== a) { t.pl._a = a; t.pl.style.opacity = a; }
+    }
   }
 
   // ---------------------------------------------------------- 조회

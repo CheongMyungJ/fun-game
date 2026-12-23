@@ -8,6 +8,7 @@ import { CHAR_SLOTS, GAME_NAME } from '@shared/constants.js';
 import { USER_RE, NAME_RE } from '@shared/protocol.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
+import { skillArt } from './skillart.js';
 import { faceEditor, startCode } from './facedit.js';
 import { lookString, BARE } from '@shared/looks.js';
 import { strHash } from '../models/util.js';
@@ -23,31 +24,11 @@ let pendingMsg = null; // showAuthMessage 로 받은 안내
 let resolveFlow = null;
 let busy = false;
 
-// 풍경 배경 (겹겹의 산 능선과 달)
-const SCENE = `
-<svg class="auth-scene" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <defs>
-    <linearGradient id="au-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0d1524"/><stop offset="0.45" stop-color="#23385a"/><stop offset="0.8" stop-color="#5d7391"/><stop offset="1" stop-color="#d9b48a"/>
-    </linearGradient>
-    <radialGradient id="au-moon" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#fff6dc"/><stop offset="0.7" stop-color="#ffe9b0"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="1200" height="600" fill="url(#au-sky)"/>
-  <circle cx="330" cy="170" r="150" fill="url(#au-moon)" opacity="0.35"/>
-  <circle cx="330" cy="170" r="72" fill="#fff3cf"/>
-  <path d="M0 420 C120 360 200 330 300 350 C380 300 470 250 560 300 C640 250 720 270 800 330 C900 290 1010 300 1200 380 L1200 600 L0 600Z" fill="#3b4c66" opacity="0.85"/>
-  <path d="M0 470 C100 430 190 400 280 420 C340 330 420 250 470 232 C500 222 520 240 548 262 C620 330 700 400 800 410 C920 400 1040 430 1200 440 L1200 600 L0 600Z" fill="#25324a"/>
-  <path d="M448 244 l10 -30 l6 22 l10 -16 l4 24 Z" fill="#25324a"/>
-  <path d="M0 520 C160 470 300 490 420 500 C560 470 700 500 840 490 C980 470 1100 500 1200 490 L1200 600 L0 600Z" fill="#151e2d"/>
-  <g fill="#0c121b">
-    <path d="M930 520 l0 -90 l-34 20 l22 -34 l-26 8 l32 -40 l-18 4 l24 -36 l24 36 l-18 -4 l32 40 l-26 -8 l22 34 l-34 -20 l0 90Z"/>
-    <path d="M1040 530 l0 -64 l-24 14 l16 -24 l-18 6 l22 -28 l-12 3 l16 -25 l16 25 l-12 -3 l22 28 l-18 -6 l16 24 l-24 -14 l0 64Z"/>
-    <path d="M120 540 l0 -72 l-27 16 l18 -27 l-21 7 l26 -32 l-14 3 l18 -29 l18 29 l-14 -3 l26 32 l-21 -7 l18 27 l-27 -16 l0 72Z"/>
-  </g>
-  <rect y="560" width="1200" height="40" fill="#0b1018"/>
-</svg>`;
+// 3D 세계를 그릴 수 없을 때의 배경. 처음 불러오는 화면(index.html)의 노을 그림을 함께 쓴다
+const SCENE = document.querySelector('#loading .dusk')?.outerHTML.replace('class="dusk"', 'class="auth-scene"').replace(/(id="|url\(#)d/g, '$1au') || '';
+
+// 제목 옆의 붉은 도장: 범 발자국
+const SEAL = document.querySelector('#loading .auth-seal')?.innerHTML || '';
 
 export function showAuthMessage(text) {
   pendingMsg = text || null;
@@ -83,7 +64,7 @@ function setStage(...kids) { stage.replaceChildren(...kids); }
 
 function titleBlock(small) {
   return h('div', { class: 'auth-title' + (small ? ' small' : '') },
-    h('h1', null, GAME_NAME),
+    small ? h('h1', null, GAME_NAME) : h('h1', null, h('span', null, GAME_NAME), h('i', { class: 'auth-seal', html: SEAL, 'aria-hidden': 'true' })),
     small ? null : h('p', null, '검은 기운에 물든 산군의 언덕을 되찾아라'));
 }
 
@@ -276,7 +257,7 @@ function showCreate(chars, cls = CLASS_IDS[0]) {
     const c = CLASSES[cls];
     infoEl.replaceChildren(
       h('p', null, c.desc),
-      h('div', { class: 'class-skills' }, c.skills.map((sid) => h('span', null, h('i', { style: { '--gc': SKILLS[sid].fx?.color || c.color }, html: mark(sid) }), SKILLS[sid].name))));
+      h('div', { class: 'class-skills' }, c.skills.map((sid) => h('span', null, h('i', { class: 'art', html: skillArt(sid) }), SKILLS[sid].name))));
     root.dispatchEvent(new CustomEvent('auth-previews'));
   };
 

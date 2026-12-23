@@ -12,6 +12,7 @@ import { ITEMS } from '@shared/items.js';
 import { h, fmt, bar, coin, tabs, confirmDialog } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
+import { skillArt, hasArt } from './skillart.js';
 
 const round = (v, k = 10) => Math.round(v * k) / k;
 const pips = (n, max) => h('span', { class: 'pips' }, Array.from({ length: max }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
@@ -61,7 +62,7 @@ export function skillsPanel(ctx) {
     return h('div', { class: 'side' },
       h('div', { class: 'side-main scroll', 'data-scroll': 'skd' },
         h('div', { class: 'sk-head' },
-          h('div', { class: 'glyph', style: { '--gc': s.fx?.color || '#8a8a8a' }, html: mark(s.id) }),
+          h('div', { class: 'glyph art', html: skillArt(s.id) }),
           h('div', null, h('b', null, s.name), s.ult ? h('span', { class: 'chip bad' }, '필살기') : null, h('small', null, `${rank}단`), pips(rank, RANK_MAX))),
         h('p', { class: 'id-desc' }, s.desc),
         numberRows(now, locked ? null : next),
@@ -81,7 +82,7 @@ export function skillsPanel(ctx) {
     const times = (k) => modText(Object.fromEntries(Object.entries(p.mods).map(([key, v]) => [key, v * k])));
     return h('div', { class: 'side' },
       h('div', { class: 'side-main scroll', 'data-scroll': 'skd' },
-        h('div', { class: 'sk-head' }, h('div', { class: 'glyph teal', html: mark('p_' + id) }), h('div', null, h('b', null, p.name), h('small', null, `${n}단`), pips(n, PASSIVE_MAX))),
+        h('div', { class: 'sk-head' }, h('div', { class: 'glyph art', html: skillArt('p_' + id) }), h('div', null, h('b', null, p.name), h('small', null, `${n}단`), pips(n, PASSIVE_MAX))),
         h('p', { class: 'id-desc' }, `한 단마다 ${p.desc}. 언제나 저절로 듣습니다.`),
         h('div', { class: 'id-stats' },
           h('div', null, h('span', null, '지금'), h('b', null, n ? times(n) : '없음')),
@@ -122,7 +123,7 @@ export function skillsPanel(ctx) {
       const ids = all.filter((id) => !!SKILLS[id].two === !!two);
       if (!sel || (SKILLS[sel] && !ids.includes(sel))) sel = ids.find((id) => me.lv >= SKILLS[id].lv && rankOf(sk, id) >= TRAIT_RANK && TRAITS[id] && !traitOf(sk, id)) || ids[0];
       const row = (id, sign, color, name, sub, extra, cls) => h('button', { class: 'row sk-item' + (sel === id ? ' sel' : '') + (cls || ''), onclick: () => { sel = id; ctx.refresh(); } },
-        h('span', { class: 'glyph mini', style: { '--gc': color }, html: mark(sign) }), h('span', { class: 'row-txt' }, h('b', null, name), sub), extra || null);
+        h('span', { class: 'glyph mini' + (hasArt(sign) ? ' art' : ''), style: { '--gc': color }, html: hasArt(sign) ? skillArt(sign) : mark(sign) }), h('span', { class: 'row-txt' }, h('b', null, name), sub), extra || null);
       const plus = (id, ok) => (ok && left > 0 ? h('span', { class: 'plus', role: 'button', 'aria-label': '올리기', onclick: (e) => { e.stopPropagation(); sel = id; up(id); ctx.refresh(); } }, '+') : null);
       return h('div', { class: 'two sk2' },
         h('div', { class: 'row-list scroll', 'data-scroll': 'skl' },

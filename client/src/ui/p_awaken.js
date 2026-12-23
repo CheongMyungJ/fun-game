@@ -9,6 +9,7 @@ import { josa } from '@shared/josa.js';
 import { newDressView } from './p_dress.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
+import { skillArt } from './skillart.js';
 
 const PATH = QUESTS.filter((q) => q.id[0] === 'k');
 // 지금 그림자와 겨룰 수 있나(각성 임무가 거기까지 왔거나, 이미 각성했거나)
@@ -22,7 +23,7 @@ export function awakenTab(ctx) {
     if (!view) { view = newDressView(); view.two = 1; }
     view.show(lookString(state.eq, state.dress, state.face), w.weapon === 'glaive' || w.weapon === 'spear' ? 'twoLong' : 'two');
     const next = PATH.find((q) => !(state.quests.done || []).includes(q.id));
-    const skill = (k) => h('div', { class: 'ak-sk' }, h('span', { class: 'glyph mini', style: { '--gc': SKILLS[k].fx?.color || '#8a8a8a' }, html: mark(k) }), h('div', null, h('b', null, SKILLS[k].name, SKILLS[k].lv > AWAKEN_LV ? h('small', null, `Lv.${SKILLS[k].lv}`) : SKILLS[k].ult ? h('small', null, '필살기') : null), h('p', null, SKILLS[k].desc)));
+    const skill = (k) => h('div', { class: 'ak-sk' }, h('span', { class: 'glyph mini art', html: skillArt(k) }), h('div', null, h('b', null, SKILLS[k].name, SKILLS[k].lv > AWAKEN_LV ? h('small', null, `Lv.${SKILLS[k].lv}`) : SKILLS[k].ult ? h('small', null, '필살기') : null), h('p', null, SKILLS[k].desc)));
     return h('div', { class: 'two ak' },
       h('div', { class: 'ak-view' }, view.el, h('div', { class: 'ak-name' }, h('b', null, w.wname), h('small', null, w.say))),
       h('div', { class: 'side' },

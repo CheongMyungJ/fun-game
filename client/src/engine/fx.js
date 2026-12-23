@@ -60,9 +60,9 @@ vec4 fxShape(float shape, vec2 uv, float k, float seed, vec3 cA, vec3 cB) {
     float ph = a * n * 0.5 + seed * 6.2832;
     float idx = floor(ph / 3.14159 + 0.5);
     float len = 0.45 + 0.55 * hash1(idx + seed * 37.0);
-    float sp = pow(abs(cos(ph)), mix(1.5, 16.0, k * k));
+    float sp = pow(abs(cos(ph)), mix(7.0, 22.0, k));
     float grow = 0.6 + 0.4 * min(1.0, k / 0.16);
-    float R = max(0.42 * (1.0 - k), sp * len * grow * (1.0 - 0.35 * k));
+    float R = max(0.3 * (1.0 - k), sp * len * grow * (1.0 - 0.35 * k));
     float d = r - R;
     float ad = fwidth(d) + 0.002;
     cover = 1.0 - smoothstep(-ad, ad, d);
@@ -74,12 +74,20 @@ vec4 fxShape(float shape, vec2 uv, float k, float seed, vec3 cA, vec3 cB) {
     cover = 1.0 - smoothstep(-ad, ad, d);
     core = cover * step(0.97 - w, r);
   } else if (shape < 4.5) {          // 4 뭉게: 울퉁불퉁한 덩이(먼지·연기), 위쪽이 밝다
-    float a = atan(uv.y, uv.x);
-    float R = (0.76 + 0.1 * sin(a * 3.0 + seed * 6.28) + 0.07 * sin(a * 5.0 + seed * 23.0)) * (1.0 - smoothstep(0.3, 1.0, k));
-    float ad = fwidth(r) + 0.002;
-    cover = 1.0 - smoothstep(R - ad, R + ad, r);
-    float r2 = length(uv - vec2(-0.2, 0.24) * R);
-    core = 1.0 - smoothstep(R * 0.58 - ad, R * 0.58 + ad, r2);
+    // 크고 작은 덩이 다섯이 겹친 구름. 덩이마다 위쪽이 밝고, 스러질 때는 가운데부터 구멍이 난다
+    float d = 9.0, top = -9.0, ad = fwidth(r) + 0.002;
+    for (int i = 0; i < 5; i++) {
+      float fi = float(i), a = fi * 1.2566 + seed * 6.2832, rr = i == 0 ? 0.52 : 0.3 + 0.14 * hash1(fi + seed * 17.0);
+      vec2 c = i == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * (0.42 + 0.1 * hash1(fi + seed * 31.0));
+      float e = length(uv - c) - rr * (1.0 - 0.55 * k * k);
+      d = min(d, e);
+      if (e < 0.0) top = max(top, dot(uv - c, vec2(-0.45, 0.89)) / rr + 0.12 * c.y);
+    }
+    cover = 1.0 - smoothstep(-ad, ad, d);
+    float ha = seed * 6.2832;
+    float hole = length(uv - vec2(cos(ha), sin(ha)) * 0.62) - 1.75 * smoothstep(0.42, 1.0, k);
+    cover *= smoothstep(-ad, ad, hole);
+    core = 0.62 * smoothstep(-0.02, 0.02, top) + 0.38 * smoothstep(0.42, 0.46, top);
   } else if (shape < 5.5) {          // 5 줄 불꽃: 진행 방향(+y)으로 뾰족한 창날, 꼬리부터 줄어든다
     float y0 = -1.0 + 1.5 * k;
     float w = clamp((uv.y - y0) / (1.8 - 1.5 * k), 0.0, 1.0) * clamp((1.0 - uv.y) / 0.2, 0.0, 1.0) * (1.0 - 0.35 * k);
@@ -203,6 +211,9 @@ class Particles {
 }
 
 // ------------------------------------------------------------------ 큰 모양 재질들
+// 붓결: 큰 모양들이 함께 쓰는 부드러운 잡음
+const BRUSH = /* glsl */`float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float bnoise(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(bh(i), bh(i + vec2(1.0, 0.0)), f.x), mix(bh(i + vec2(0.0, 1.0)), bh(i + 1.0), f.x), f.y); }`;
 // 초승달 베기: 한 바퀴 띠 위에서 "머리"가 먼저 달리고 "꼬리"가 뒤따라오며 닦아낸다
 const ARC_V1 = (1 - 0.3) / (1.06 - 0.3);
 function makeArcMesh() {
@@ -231,6 +242,7 @@ function makeArcMesh() {
       uniform float uP; uniform float uSpan; uniform float uFlip; uniform float uSeed; uniform float uWidth;
       uniform vec3 uCore; uniform vec3 uMain; uniform vec3 uEdge;
       varying vec2 vUv;
+      ${BRUSH}
       void main(){
         float th = (vUv.x - 0.5) * 6.2831853;
         float s = th / uSpan + 0.5;
@@ -240,18 +252,21 @@ function makeArcMesh() {
         float q = (s - tl) / max(0.001, head - tl);
         if (s < 0.0 || s > 1.0 || q <= 0.0 || q >= 1.0) discard;
         float prof = pow(sin(3.14159 * pow(q, 0.75)), 0.65);
-        prof *= 1.0 - 0.3 * step(0.5, fract(q * 5.0 + uSeed)) * (1.0 - q) * step(q, 0.7);
+        prof *= 1.0 - 0.28 * (0.5 + 0.5 * sin(q * 17.0 + uSeed * 6.2832)) * (1.0 - q);
         float w = ${ARC_V1.toFixed(4)} * uWidth * prof * (1.0 - smoothstep(0.5, 1.0, uP));
         float lo = ${ARC_V1.toFixed(4)} - w;
         float ad = fwidth(vUv.y) + 0.0015;
         float cover = smoothstep(lo - ad, lo + ad, vUv.y) * (1.0 - smoothstep(${ARC_V1.toFixed(4)} - ad, ${ARC_V1.toFixed(4)} + ad, vUv.y));
         if (cover < 0.01) discard;
         float e = (vUv.y - lo) / max(w, 0.0005);
-        float ae = ad / max(w, 0.0005);
-        float m1 = smoothstep(0.2 - ae, 0.2 + ae, e), m2 = smoothstep(0.52 - ae, 0.52 + ae, e);
-        vec3 col = mix(mix(uEdge, uMain, m1), uCore, m2);
-        float opq = mix(mix(0.8, 0.55, m1), 0.95, m2);
-        gl_FragColor = vec4(col * cover, cover * opq);
+        // 마른 붓: 획의 뒤쪽일수록 결을 따라 갈라지고, 날 끝은 하얗게 빛난다. 안쪽은 빛이 번지며 옅어진다
+        float g1 = bnoise(vec2(vUv.y * 46.0 + uSeed * 9.0, s * 5.0 + uSeed * 31.0)), g2 = bnoise(vec2(vUv.y * 120.0 - uSeed * 5.0, s * 9.0));
+        float dry = smoothstep(0.0, 0.16, g1 * 0.65 + g2 * 0.35 - 0.62 * (1.0 - smoothstep(0.0, 0.72, q)) - 0.3 * smoothstep(0.35, 1.0, uP) + 0.22 * e);
+        float m1 = smoothstep(0.02, 0.38, e), m2 = smoothstep(0.66, 0.86, e + (g1 - 0.5) * 0.34), m3 = smoothstep(0.86, 0.95, e);
+        vec3 col = mix(mix(uEdge, uMain, m1), uCore, m2 * 0.82 + m3 * 0.18);
+        cover *= dry;
+        float body = smoothstep(0.0, 0.5, e);
+        gl_FragColor = vec4(col * cover * mix(0.42, 1.0 + m3 * 0.25, body), cover * mix(0.12, 0.9, body * (0.55 + 0.45 * m2)));
       }`,
   });
   const m = new THREE.Mesh(g, mat);
@@ -275,6 +290,7 @@ function makeLanceMesh() {
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
       uniform float uP; uniform vec3 uCore; uniform vec3 uMain; uniform vec3 uEdge; varying vec2 vUv;
+      ${BRUSH}
       void main(){
         float head = 1.0 - pow(1.0 - min(1.0, uP / 0.32), 2.2);
         float tl = smoothstep(0.18, 1.0, uP);
@@ -285,10 +301,14 @@ function makeLanceMesh() {
         float ad = fwidth(vUv.x) + 0.002;
         float cover = 1.0 - smoothstep(w - ad, w + ad, abs(vUv.x));
         if (cover < 0.01) discard;
-        float core = 1.0 - smoothstep(w * 0.4 - ad, w * 0.4 + ad, abs(vUv.x));
-        float mid = 1.0 - smoothstep(w * 0.74 - ad, w * 0.74 + ad, abs(vUv.x));
+        // 바람을 가른 결: 꼬리로 갈수록 가닥가닥 갈라지고, 심은 머리 쪽에만 하얗게 남는다
+        float e = abs(vUv.x) / max(w, 0.001);
+        float g = bnoise(vec2(vUv.x * 13.0 + 7.0, vUv.y * 2.2 - uP * 3.0)) * 0.7 + bnoise(vec2(vUv.x * 34.0, vUv.y * 4.0)) * 0.3;
+        cover *= smoothstep(0.0, 0.2, g - 0.66 * (1.0 - smoothstep(0.0, 0.62, q)) - 0.3 * smoothstep(0.4, 1.0, uP) + 0.12);
+        float core = (1.0 - smoothstep(0.1, 0.42, e)) * smoothstep(0.25, 0.8, q);
+        float mid = 1.0 - smoothstep(0.35, 1.0, e);
         vec3 col = mix(mix(uEdge, uMain, mid), uCore, core);
-        gl_FragColor = vec4(col * cover, cover * mix(mix(0.85, 0.6, mid), 0.95, core));
+        gl_FragColor = vec4(col * cover * mix(0.4, 1.0, max(mid, core)), cover * mix(mix(0.1, 0.55, mid), 0.95, core));
       }`,
   });
   const m = new THREE.Mesh(g, mat);
@@ -321,10 +341,13 @@ function makeRingMesh() {
     fragmentShader: /* glsl */`
       uniform float uP; uniform float uSeed; uniform float uTeeth; uniform float uWidth; uniform vec3 uCore; uniform vec3 uMain; varying vec2 vUv;
       float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+      ${BRUSH}
       void main(){
-        float t = vUv.x * uTeeth;
-        float cell = floor(t), f = fract(t);
-        float tooth = (0.25 + 0.75 * hash1(cell + uSeed * 91.0)) * (1.0 - abs(f - 0.5) * 2.0);
+        // 먼지를 밀어내는 바람결: 가는 가닥이 안쪽으로 길게 끌린다(잡음이 이음매에서 끊기지 않게 원 위의 점으로 읽는다)
+        float th = vUv.x * 6.2831853;
+        vec2 rp = vec2(cos(th), sin(th)) * uTeeth * 0.42;
+        float cell = floor(vUv.x * uTeeth);
+        float tooth = pow(bnoise(rp + uSeed * 37.0), 1.6) * 0.8 + pow(bnoise(rp * 3.1 + uSeed * 11.0), 2.0) * 0.55;
         float fade = (1.0 - uP) * sqrt(1.0 - uP);
         // 끝나갈 때는 테가 토막토막 끊기며 사라진다(가는 원이 남지 않게)
         float gone = step(hash1(cell * 1.31 + uSeed * 7.0), (uP - 0.45) * 2.2);
@@ -335,7 +358,8 @@ function makeRingMesh() {
         float cover = smoothstep(lo - ad, lo + ad, vUv.y) * (1.0 - smoothstep(${RING_V1.toFixed(4)} - ad, ${RING_V1.toFixed(4)} + ad, vUv.y));
         if (cover < 0.01) discard;
         float core = smoothstep(${RING_V1.toFixed(4)} - rim - ad, ${RING_V1.toFixed(4)} - rim + ad, vUv.y);
-        gl_FragColor = vec4(mix(uMain, uCore, core) * cover, cover * mix(0.78, 0.92, core));
+        float in1 = (vUv.y - lo) / max(w, 0.001);
+        gl_FragColor = vec4(mix(uMain, uCore, core * 0.8) * cover * mix(0.15 + 0.7 * in1 * in1, 1.0, core), cover * mix(0.5 * in1 * in1, 0.9, core));
       }`,
   });
   const m = new THREE.Mesh(g, mat);
@@ -406,6 +430,7 @@ function makeSigilMesh() {
       uniform float uP; uniform float uT; uniform float uSeed; uniform vec3 uCore; uniform vec3 uMain; varying vec2 vUv;
       float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
       float band(float x, float c, float w, float ad){ return 1.0 - smoothstep(w - ad, w + ad, abs(x - c)); }
+      ${BRUSH}
       float sq(vec2 p, float rot){ float c = cos(rot), s = sin(rot); vec2 q = abs(vec2(p.x * c - p.y * s, p.x * s + p.y * c)); return max(q.x, q.y); }
       void main(){
         float r = length(vUv);
@@ -413,23 +438,25 @@ function makeSigilMesh() {
         if (r > grow) discard;
         float ad = fwidth(r) + 0.003;
         float a = atan(vUv.y, vUv.x);
-        float lines = band(r, 0.95, 0.022, ad) + band(r, 0.84, 0.009, ad);
+        float ink = bnoise(vUv * 9.0 + uSeed * 13.0);      // 먹이 고르지 않게 묻은 선
+        float lines = band(r, 0.95, 0.007 + 0.013 * ink, ad) + band(r, 0.84, 0.007, ad);
         // 팔괘: 여덟 칸마다 세 줄, 일부는 가운데가 끊긴다
         float seg = (a + uT * 0.5) / 6.2831853 * 8.0;
         float ci = floor(seg), cf = fract(seg);
         float row = (r - 0.56) / 0.24 * 3.0;
         float ri = floor(row), rf = fract(row);
-        float inRow = step(0.0, row) * step(row, 3.0) * step(0.22, rf) * step(rf, 0.72);
+        float inRow = step(0.0, row) * step(row, 3.0) * step(0.34, rf) * step(rf, 0.68);
         float broken = step(0.5, hash1(ci * 3.0 + ri + 1.0 + floor(uSeed * 8.0))) * step(0.42, cf) * step(cf, 0.58);
         lines += inRow * step(0.16, cf) * step(cf, 0.84) * (1.0 - broken);
         // 안쪽: 서로 반대로 도는 네모 둘
         lines += band(sq(vUv, uT * 0.8), 0.36, 0.011, ad) + band(sq(vUv, 0.7854 - uT * 0.8), 0.36, 0.011, ad);
         lines += band(r, 0.2, 0.012, ad);
-        float fill = 0.1 * step(r, 0.95);
-        float cover = min(1.0, lines + fill) * (1.0 - smoothstep(0.72, 1.0, uP));
+        lines = min(1.0, lines);
+        float glow = step(r, 0.95) * (0.1 + 0.34 * pow(r / 0.95, 6.0) + 0.16 * exp(-r * r * 26.0));      // 테 안쪽으로 번지는 빛
+        float cover = max(lines * (0.62 + 0.38 * ink), glow) * smoothstep(0.0, 0.22, bnoise(vUv * 5.0 + uSeed * 29.0) + 0.24 - 1.24 * smoothstep(0.6, 1.0, uP));
         if (cover < 0.01) discard;
-        vec3 col = mix(uMain, uCore, min(1.0, lines) * (0.55 + 0.45 * step(0.9, r)));
-        gl_FragColor = vec4(col * cover, cover * 0.35);
+        vec3 col = mix(uMain, uCore, lines * 0.42);
+        gl_FragColor = vec4(col * cover, cover * mix(0.25, 0.7, lines));
       }`,
   });
   const m = new THREE.Mesh(groundQuad(), mat);
@@ -455,12 +482,13 @@ function makePillarMesh() {
         float y = fract(vUv.y * (0.5 + h * 0.6) - uT * (1.2 + h * 1.8) + h);
         float dash = step(y, 0.5);
         float wide = (0.08 + 0.2 * h) * (0.3 + 0.7 * y / 0.5);       // 위쪽(머리)이 굵고 꼬리가 가늘다
-        float bar = step(abs(f - 0.5), wide) * dash;
+        float bx = abs(f - 0.5) / wide;
+        float bar = (1.0 - smoothstep(0.25, 1.0, bx)) * dash * smoothstep(0.0, 0.1, y) * (1.0 - smoothstep(0.42, 0.5, y));
         float top = 1.0 - smoothstep(0.4, 1.0, vUv.y);
-        float base = step(vUv.y, 0.015 + 0.05 * h) * 0.8;
+        float base = pow(1.0 - min(1.0, vUv.y / (0.1 + 0.12 * h)), 2.0) * 0.55;
         float cover = max(bar * top, base) * (1.0 - smoothstep(0.6, 1.0, uP));
         if (cover < 0.02) discard;
-        float core = step(abs(f - 0.5), wide * 0.4) * bar;
+        float core = (1.0 - smoothstep(0.1, 0.45, bx)) * bar;
         gl_FragColor = vec4(mix(uMain, uCore, core) * cover, cover * mix(0.6, 0.25, core));
       }`,
   });
@@ -471,7 +499,7 @@ function makePillarMesh() {
 }
 
 // 번개: 꺾은선을 따라가는 십자 띠 (지오메트리는 메시마다 따로, 위치만 고쳐 쓴다)
-const BOLT_N = 10;
+const BOLT_N = 22;
 function makeBoltMesh() {
   const g = new THREE.BufferGeometry();
   const n = (BOLT_N + 1) * 4;
@@ -488,13 +516,13 @@ function makeBoltMesh() {
     fragmentShader: /* glsl */`
       uniform float uA; uniform vec3 uCore; uniform vec3 uMain; varying vec2 vUv;
       void main(){
-        float x = abs(vUv.x);
-        float ad = fwidth(vUv.x) + 0.002;
-        float w = uA;
-        float cover = 1.0 - smoothstep(w - ad, w + ad, x);
-        if (cover < 0.01) discard;
-        float core = 1.0 - smoothstep(w * 0.4 - ad, w * 0.4 + ad, x);
-        gl_FragColor = vec4(mix(uMain, uCore, core) * cover, cover * mix(0.4, 1.0, core));
+        // 가는 흰 심, 색 띠, 그 둘레로 번지는 빛
+        float x = abs(vUv.x), ad = fwidth(vUv.x) + 0.002;
+        float w = 0.34 * uA;
+        float core = 1.0 - smoothstep(w * 0.5 - ad, w * 0.5 + ad, x);
+        float band = 1.0 - smoothstep(w - ad, w + ad, x);
+        float halo = pow(1.0 - x, 2.6) * 0.42 * uA;
+        gl_FragColor = vec4(mix(uMain, uCore, core) * band + uMain * halo * (1.0 - band), band * mix(0.55, 1.0, core));
       }`,
   });
   const m = new THREE.Mesh(g, mat);
@@ -504,10 +532,13 @@ function makeBoltMesh() {
 }
 function setBolt(mesh, x0, y0, z0, x1, y1, z1, jitter, width) {
   const p = mesh.geometry.attributes.position.array;
+  let ax = 0, az = 0, bx = 0, bz = 0;
   for (let i = 0; i <= BOLT_N; i++) {
-    const t = i / BOLT_N, j = i === 0 || i === BOLT_N ? 0 : jitter * (0.4 + 0.6 * (1 - t));
-    const x = x0 + (x1 - x0) * t + (Math.random() - 0.5) * 2 * j, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t + (Math.random() - 0.5) * 2 * j;
-    const w = width * (1 - 0.45 * t) * (i % 2 ? 1 : 0.7);
+    // 크게 꺾이는 마디(네 칸마다) 위에 잔 떨림을 얹는다
+    if (i % 4 === 0) { ax = bx; az = bz; const e = i + 4 >= BOLT_N ? 0 : jitter * 1.1; bx = (Math.random() - 0.5) * 2 * e; bz = (Math.random() - 0.5) * 2 * e; }
+    const t = i / BOLT_N, f = (i % 4) / 4, j = i === 0 || i === BOLT_N ? 0 : jitter * 0.22;
+    const x = x0 + (x1 - x0) * t + (i ? ax + (bx - ax) * f : 0) + (Math.random() - 0.5) * 2 * j, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t + (i ? az + (bz - az) * f : 0) + (Math.random() - 0.5) * 2 * j;
+    const w = width * 1.35 * (1 - 0.4 * t);
     const o = i * 12;
     p[o] = x - w; p[o + 1] = y; p[o + 2] = z; p[o + 3] = x + w; p[o + 4] = y; p[o + 5] = z;
     p[o + 6] = x; p[o + 7] = y; p[o + 8] = z - w; p[o + 9] = x; p[o + 10] = y; p[o + 11] = z + w;
@@ -531,8 +562,8 @@ function makeSpikesMesh() {
         const a0 = rot + (k / 4) * Math.PI * 2, a1 = rot + ((k + 1) / 4) * Math.PI * 2;
         pos.push(bx + Math.cos(a0) * w, 0, bz + Math.sin(a0) * w, bx + Math.cos(a1) * w, 0, bz + Math.sin(a1) * w, tx, h, tz);
         const c = k === 0 ? light : k === 1 || k === 3 ? mid : dark;
-        const cb = k === 0 ? mid : dark;
-        col.push(cb.r, cb.g, cb.b, cb.r, cb.g, cb.b, c.r, c.g, c.b);
+        const cb = k === 0 ? mid : dark, ct = c.clone().lerp(light, 0.6);      // 끝으로 갈수록 투명하게 비치는 얼음
+        col.push(cb.r, cb.g, cb.b, cb.r, cb.g, cb.b, ct.r, ct.g, ct.b);
       }
     }
     const gg = new THREE.BufferGeometry();

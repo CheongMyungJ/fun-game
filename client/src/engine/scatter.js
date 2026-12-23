@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
 import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth } from '@shared/world.js';
 import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
-import { heightAt, groundAt, normalAt, CHUNK_SIZE, CHUNKS, CHUNKS_Z } from './terrain.js';
+import { heightAt, groundAt, normalAt, groundShade, CHUNK_SIZE, CHUNKS, CHUNKS_Z } from './terrain.js';
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
+import { createTownDecor } from '../models/decorkit.js';
 import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
 import { fadeU, lodU, propOutline, FADE_PARS, fadeGLSL } from '../models/propkit.js';
@@ -15,21 +16,21 @@ const CELL = 6;                       // 나무 배치 격자(m)
 const CELLS_PER_CHUNK = CHUNK_SIZE / CELL;
 
 const BIOME_TREES = {
-  plains: { d: 0.07, types: [['broadleaf', 0.6], ['cherry', 0.2], ['pine', 0.2]] },
-  pine: { d: 0.33, types: [['pine', 0.85], ['broadleaf', 0.15]] },
+  plains: { d: 0.07, types: [['broadleaf', 0.46], ['cherry', 0.18], ['pine', 0.14], ['ginkgo', 0.12], ['fir', 0.1]] },
+  pine: { d: 0.33, types: [['pine', 0.6], ['fir', 0.27], ['broadleaf', 0.13]] },
   bamboo: { d: 0.4, types: [['bamboo', 0.85], ['broadleaf', 0.15]] },
-  pass: { d: 0.13, types: [['pine', 0.6], ['dead', 0.25], ['broadleaf', 0.15]] },
-  maple: { d: 0.31, types: [['maple', 0.85], ['pine', 0.15]] },
+  pass: { d: 0.13, types: [['pine', 0.42], ['fir', 0.2], ['dead', 0.23], ['broadleaf', 0.15]] },
+  maple: { d: 0.31, types: [['maple', 0.72], ['ginkgo', 0.16], ['pine', 0.12]] },
   marsh: { d: 0.14, types: [['willow', 0.6], ['dead', 0.4]] },
-  ruins: { d: 0.1, types: [['dead', 0.35], ['pine', 0.35], ['broadleaf', 0.3]] },
+  ruins: { d: 0.1, types: [['dead', 0.3], ['pine', 0.3], ['ginkgo', 0.18], ['broadleaf', 0.22]] },
   hill: { d: 0.17, types: [['dead', 0.7], ['pine', 0.3]] },
   nether: { d: 0.11, types: [['dead', 0.92], ['pine', 0.08]] },
-  north: { d: 0.13, types: [['pine', 0.8], ['dead', 0.2]] },
-  snowfield: { d: 0.05, types: [['pine', 0.8], ['dead', 0.2]] },
-  birch: { d: 0.38, types: [['birch', 0.9], ['pine', 0.1]] },
+  north: { d: 0.13, types: [['fir', 0.46], ['pine', 0.36], ['dead', 0.18]] },
+  snowfield: { d: 0.05, types: [['fir', 0.44], ['pine', 0.38], ['dead', 0.18]] },
+  birch: { d: 0.38, types: [['birch', 0.86], ['fir', 0.09], ['pine', 0.05]] },
   spring: { d: 0.15, types: [['maple', 0.45], ['pine', 0.4], ['willow', 0.15]] },
   cliff: { d: 0.08, types: [['pine', 0.6], ['dead', 0.4]] },
-  peak: { d: 0.15, types: [['pine', 0.82], ['dead', 0.18]] },
+  peak: { d: 0.15, types: [['fir', 0.5], ['pine', 0.32], ['dead', 0.18]] },
   fortress: { d: 0, types: [['pine', 1]] },
   altar: { d: 0, types: [['pine', 1]] },
   temple: { d: 0, types: [['pine', 1]] }, palace: { d: 0, types: [['pine', 1]] }, forge: { d: 0, types: [['pine', 1]] },      // 던전은 engine/dungeon.js 가 꾸민다
@@ -254,16 +255,18 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
         let name = pickType(zt, pick);
         if (!trees[name]) name = 'broadleaf';
         const t = trees[name];
-        const sc = 0.8 + hash2(ix, iz, 16) * 0.55;
+        const big = hash2(ix, iz, 18), sc = (0.78 + hash2(ix, iz, 16) * 0.55) * (big > 0.93 && name !== 'bamboo' ? 1.45 : 1);          // 드문드문 오래 묵은 큰 나무
         _p.set(x, h - 0.15, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc * (0.9 + hash2(ix, iz, 17) * 0.25), sc);
         push('t:' + name, _m.compose(_p, _q, _s), x, z);
         addCollider({ x, z, r: Math.max(0.3, (t.trunkRadius || 0.35) * sc) }, 1.5);
+        groundShade.stamp(x, z, (t.shade ?? 3.1) * sc, 0.62);
       } else if (roll > 0.972) {
         const ri = Math.floor(pick * rocks.length) % rocks.length;
         const sc = 0.7 + hash2(ix, iz, 16) * 1.3;
         _p.set(x, h - 0.2 * sc, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc * (0.7 + hash2(ix, iz, 17) * 0.5), sc);
         push('r:' + ri, _m.compose(_p, _q, _s), x, z);
         addCollider({ x, z, r: (rocks[ri].radius || 0.8) * sc * 0.85 }, 3);
+        groundShade.stamp(x, z, (rocks[ri].radius || 0.8) * sc * 1.7, 0.6);
       } else if (!low && roll > 0.86) {
         const sc = 0.7 + hash2(ix, iz, 16) * 0.8;
         _p.set(x, h - 0.05, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc, sc);
@@ -376,10 +379,32 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     return lines;
   };
   const lightsOf = (obj) => obj.traverse((o) => { if (o.isMesh && (o.userData.lamp || o.name === 'lamp')) world3d.lights.add(o, !!o.userData.window); });
+  // 충돌체와 땅에 닿는 그늘
+  const ground = (s, def) => {
+    const k = s.s || 1;
+    if (def.solid && def.round) addCollider({ x: s.x, z: s.z, r: (def.w / 2) * k, camH: s.kind === 'bigtree' ? 9 : 0 }, (def.w / 2) * k + 1.5);
+    else if (def.solid) addCollider({ x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), camH: def.w >= 5 && def.d >= 4 ? 4.6 : 0 }, Math.hypot(def.w, def.d) / 2 + 1.5);
+    if (FLOAT[s.kind]) return;
+    if (def.round) groundShade.stamp(s.x, s.z, s.kind === 'bigtree' ? 8 : (def.w / 2) * k + 1.3, 0.6);
+    else if (def.solid) groundShade.box(s.x, s.z, def.w * k / 2, def.d * k / 2, s.rot, def.decor ? 1.1 : 1.9, def.decor ? 0.5 : 0.66);
+  };
+  for (const t of TOWNS) {
+    const items = STRUCTURE_LIST.filter((s) => s.decor && s.town === t.id), y0 = groundAt(t.x, t.z);
+    for (const s of items) ground(s, STRUCTURES[s.kind]);
+    try {
+      const obj = createTownDecor(items.map((s) => ({ kind: s.kind, x: s.x - t.x, y: groundAt(s.x, s.z) - y0 - 0.03, z: s.z - t.z, rot: s.rot })), 'decor-' + t.id);
+      obj.position.set(t.x, y0, t.z);
+      const lines = dress(obj);
+      obj.updateMatrixWorld(true); lightsOf(obj); root.add(obj);
+      structures.push({ obj, x: t.x, z: t.z, lines, big: true });
+    } catch (e) { console.error('마을 살림 만들기 실패', t.id, e); }
+  }
+  let stalls = 0;
   for (const s of STRUCTURE_LIST) {
+    if (s.decor) continue;
     const def = STRUCTURES[s.kind];
     let obj;
-    try { obj = createStructure(s.kind); } catch (e) { console.error('구조물 생성 실패', s.kind, e); continue; }
+    try { obj = createStructure(s.kind === 'stall' ? 'stall:' + (stalls++ % 4) : s.kind); } catch (e) { console.error('구조물 생성 실패', s.kind, e); continue; }
     if (!obj) continue;
     obj.position.set(s.x, Math.max(groundAt(s.x, s.z) - 0.05, FLOAT[s.kind] ?? -99), s.z);
     obj.rotation.y = s.rot;
@@ -389,10 +414,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     lightsOf(obj);
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
-    if (def?.solid) {
-      if (def.round) addCollider({ x: s.x, z: s.z, r: (def.w / 2) * (s.s || 1), camH: s.kind === 'bigtree' ? 9 : 0 }, (def.w / 2) * (s.s || 1) + 1.5);
-      else addCollider({ x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), camH: def.w >= 5 && def.d >= 4 ? 4.6 : 0 }, Math.hypot(def.w, def.d) / 2 + 1.5);
-    }
+    if (def) ground(s, def);
   }
   for (const d of DECKS) {
     let obj;
@@ -407,6 +429,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   }
 
   scene.add(root);
+  groundShade.upload();
   world3d.lights.build();
 
   return {

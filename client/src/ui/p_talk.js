@@ -1,0 +1,102 @@
+// 대화 장면: 카메라가 인물 앞으로 다가가고(game.js _talk), 아래쪽 말상자에 말이 한 글자씩 나온다.
+// 임무는 여기서 바로 맡고 마치며, 상점·제작 같은 일은 고르면 그 창(p_npc.js)이 열린다.
+import './talk.css';
+import { state } from '../state.js';
+import { net } from '../net.js';
+import { NPC_BY_ID, TOWN_BY_ID } from '@shared/world.js';
+import { h } from './dom.js';
+import { mark } from './marks.js';
+import { uiIcon } from './icons.js';
+import { npcMenu, GREET, MAX_ACTIVE } from './p_npc.js';
+import { rewardRow, objectiveRows } from './p_info.js';
+
+// 첫인사에 섞는 말들
+const CHAT = {
+  elder: ['이 늙은이가 젊었을 적엔 저 언덕에 범이 살았지. 사람을 해치지 않는 범이었네.', '마을에 등불이 켜지면 마음이 놓이네. 자네 덕이야.'],
+  tavern: ['막 솥을 열었어요. 냄새 좋지요?', '먼 길 다녀왔지요? 여기 앉아 숨 좀 돌려요.'],
+  smith: ['쇠는 거짓말을 안 해. 두드린 만큼 단단해지지.', '날이 상했으면 이리 내보게.'],
+  merchant: ['오늘 아침에 들어온 물건입니다. 손때도 안 묻었어요!', '흥정은 조금만, 웃음은 많이! 어서 오세요.'],
+  trader: ['바람이 바뀌면 값도 바뀌는 법이지요.', '나루에서 짐이 들어왔습니다. 시세부터 보시지요.'],
+  villager_f: ['빨래가 잘 마르는 날이에요. 이런 날은 기분도 좋아요.', '아이들이 당신 이야기를 자주 해요.'],
+  fisher: ['물속은 급한 사람한테 아무것도 안 내주지.', '찌를 보게. 물이 먼저 말을 거네.'],
+  warrior: ['칼을 뽑았으면 망설이지 마라.', '언덕 쪽 바람이 심상치 않다. 조심해라.'],
+  shaman: ['방울 소리가 맑습니다. 좋은 일이 있으시겠어요.', '어젯밤 꿈에 흰 범이 물을 마시고 갔습니다.'],
+  tailor: ['그 옷, 어깨만 조금 손보면 더 고우시겠어요.', '새 물을 들인 천이 막 말랐답니다.'],
+  carpenter: ['나무는 천 년을 살고, 집이 되어 또 천 년을 살지.', '문틀이 반듯하면 바람도 예의를 차리는 법이야.'],
+  ferry: ['물결이 잔잔합니다. 건너기 좋은 때지요.', '건너편은 춥습니다. 옷깃을 여미시지요.'],
+  groom: ['이 녀석이 오늘 당근을 두 개나 먹었어요!', '말은 사람 마음을 다 알아요. 정말이라니까요.'],
+};
+// 임무를 맡겼을 때와 마쳤을 때의 말. 말투가 셋으로 나뉜다
+const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, warrior: 2 };
+const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.'];
+const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.'];
+const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const SPEED = 34;       // 한 초에 나오는 글자 수
+
+export function talkPanel(ctx, npcId) {
+  const npc = NPC_BY_ID[npcId];
+  if (!npc) return null;
+  const M = npcMenu(npc), tone = TONE[npc.look] ?? 1;
+  const lines = [GREET[npc.look], ...(CHAT[npc.look] || [])].filter(Boolean);
+  let line = lines[Math.floor(Math.random() * lines.length)] || '무슨 일인가?';
+  let view = M.rows().find((r) => r.kind === 'done')?.q.id || null;      // 펼친 임무. 마칠 임무가 있으면 그 말부터 꺼낸다
+
+  // ---------------------------------------------------------- 한 글자씩 나오는 말
+  const said = h('span'), rest = h('span', { class: 'tk-rest' }), more = h('i', { class: 'tk-next' });
+  const textEl = h('p', { class: 'tk-text' }, said, rest);
+  let full = '', at = 0, raf = 0, last = 0;
+  const paint = () => { said.textContent = full.slice(0, at); rest.textContent = full.slice(at); more.classList.toggle('on', at >= full.length); };
+  const step = (t) => {
+    raf = 0;
+    if (at >= full.length) return;
+    at = Math.min(full.length, at + Math.max(0, Math.min(0.1, (t - last) / 1000)) * SPEED); last = t;
+    said.textContent = full.slice(0, at | 0); rest.textContent = full.slice(at | 0);
+    if (at >= full.length) { at = full.length; paint(); } else raf = requestAnimationFrame(step);
+  };
+  const say = (t) => { if (t === full) return; full = t; at = 0; last = performance.now(); paint(); if (!raf) raf = requestAnimationFrame(step); };
+  const finish = () => { if (at < full.length) { at = full.length; paint(); } };
+
+  // ---------------------------------------------------------- 고를 말
+  const SIGN = { done: '?', new: '!', prog: '…' };
+  const choice = (o, onclick) => h('button', { class: 'tk-pick' + (o.cls ? ' ' + o.cls : ''), disabled: o.off, onclick }, o.sign ? h('b', { class: 'tk-sign ' + o.cls }, o.sign) : h('i', { html: o.icon }), h('span', null, o.text, o.sub ? h('small', null, o.sub) : null), o.dot ? h('em') : null);
+  const open = (tab) => ctx.open(tab === 'bazaar' ? 'bazaar' : tab === 'stable' ? 'horse' : tab === 'home' ? 'home' : 'npc', ['bazaar', 'stable', 'home'].includes(tab) ? undefined : [npc.id, tab]);
+  function menu() {
+    const rows = M.rows(), live = rows.filter((r) => r.kind !== 'lock'), lock = rows.length - live.length;
+    const jobs = M.tabs().filter(([k]) => k !== 'quest');
+    return h('div', { class: 'tk-menu scroll', 'data-scroll': 'tk' },
+      live.map(({ q, kind }) => choice({ cls: kind, sign: SIGN[kind], text: q.name, sub: kind === 'done' ? '마칠 수 있습니다' : kind === 'new' ? `Lv.${q.lv}` : '하는 중' }, () => { view = q.id; ctx.refresh(); })),
+      lock && !live.length ? h('small', { class: 'tk-lock' }, `Lv.${Math.min(...rows.map((r) => r.q.lv))}에 새 임무가 있습니다`) : null,
+      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
+      choice({ cls: 'bye', icon: uiIcon('close'), text: '이만 가 볼게요' }, ctx.close));
+  }
+  function quest({ q, kind }) {
+    const full = Object.keys(state.quests.active || {}).length >= MAX_ACTIVE;
+    const act = kind === 'done' ? h('button', { class: 'btn gold', onclick: () => { net.send({ t: 'qTurnIn', id: q.id }); line = DONE[tone]; view = null; wait = q.id; } }, '임무 완료')
+      : kind === 'new' ? h('button', { class: 'btn primary', disabled: full, onclick: () => { net.send({ t: 'qAccept', id: q.id }); line = TAKEN[tone]; view = null; wait = q.id; } }, '맡겠습니다') : null;
+    return h('div', { class: 'tk-quest' },
+      h('div', { class: 'tk-card scroll', 'data-scroll': 'tkq' }, h('h3', null, q.name), objectiveRows(q), rewardRow(q),
+        kind === 'new' && full ? h('small', { class: 'id-warn' }, `임무는 한 번에 ${MAX_ACTIVE}개까지 맡을 수 있습니다.`) : null,
+        kind === 'prog' && q.turnIn !== npc.id ? h('small', { class: 'muted' }, `${NPC_BY_ID[q.turnIn].title} ${NPC_BY_ID[q.turnIn].name}에게 가서 마치세요.`) : null),
+      h('div', { class: 'tk-acts' }, h('button', { class: 'btn', onclick: () => { view = null; ctx.refresh(); } }, '다른 이야기'), act));
+  }
+  let wait = null;      // 서버의 답을 기다리는 임무
+
+  return {
+    bare: true, title: npc.name,
+    render() {
+      const rows = M.rows();
+      if (wait && !rows.some((r) => r.q.id === wait && (r.kind === 'done' || r.kind === 'new'))) wait = null;
+      // 막 마친 임무 뒤에 또 마칠 임무가 있으면 이어서 꺼낸다
+      const cur = view && rows.find((r) => r.q.id === view && r.kind !== 'lock');
+      if (!cur) view = null;
+      say(cur ? (cur.kind === 'done' ? cur.q.done : cur.kind === 'new' ? cur.q.offer : cur.q.progress) : line);
+      return h('div', { class: 'tk' },
+        h('div', { class: 'tk-tap', onclick: finish }),
+        h('div', { class: 'tk-side' }, cur ? quest(cur) : menu()),
+        h('div', { class: 'tk-box', onclick: finish },
+          h('div', { class: 'tk-name' }, h('b', null, npc.name), h('small', null, npc.title + (npc.town ? ` · ${TOWN_BY_ID[npc.town].name}` : ''))),
+          textEl, more));
+    },
+    destroy() { cancelAnimationFrame(raf); raf = 0; at = full.length; },
+  };
+}

@@ -452,6 +452,15 @@ export const STRUCTURES = {
   bonfire: { w: 2.6, d: 2.6, solid: true, round: true, name: '화톳불' },
   sailboat: { w: 4, d: 11, solid: false, name: '황포돛배' },
   icecrag: { w: 5, d: 5, solid: true, round: true, name: '얼음 바위' },
+  // 마을의 작은 살림(decor): 클라이언트가 마을마다 한 덩어리로 그린다
+  lanternline: { w: 9, d: 0.6, solid: false, decor: true, name: '등 줄' },
+  clothline: { w: 5, d: 1.2, solid: true, decor: true, name: '천 널이' },
+  flowerbed: { w: 3.2, d: 1.5, solid: true, decor: true, name: '꽃밭' },
+  jars: { w: 3, d: 2.1, solid: true, decor: true, name: '장독대' },
+  bench: { w: 2.7, d: 1.9, solid: true, decor: true, name: '평상' },
+  banner: { w: 0.7, d: 0.7, solid: true, round: true, decor: true, name: '깃발' },
+  haystack: { w: 2, d: 2, solid: true, round: true, decor: true, name: '낟가리' },
+  cart: { w: 2, d: 3, solid: true, decor: true, name: '짐수레' },
 };
 
 // 마을 중심 기준 로컬 좌표(dx 동, dz 남). rot: 정면(+Z)이 향하는 yaw.
@@ -496,6 +505,30 @@ const TOWN_LAYOUT = {
   ],
 };
 TOWN_LAYOUT.naru.push(['sailboat', 93, 0, 0]);
+// 마당을 채우는 살림살이
+const TOWN_DECOR = {
+  beomgol: [
+    ['lanternline', 0, -21, 0], ['lanternline', 0, -33, 0], ['clothline', -30, -7, 0.9], ['clothline', 31, -3, -0.9], ['clothline', -24, 36, 0.3],
+    ['flowerbed', -4.4, 25.2, 0], ['flowerbed', 4.2, 25.3, 0.05], ['flowerbed', 8.4, 6.6, -0.5], ['flowerbed', -4.6, 6.4, 0.7],
+    ['jars', -27, 14.6, P / 2], ['jars', 29.5, -12.5, -0.5], ['bench', -17.4, 13.4, 0.3], ['bench', 8.6, -1.8, 0.25],
+    ['banner', -6, -40, 0], ['banner', 5.2, -40, 0], ['banner', 18.6, -11.4, -P / 4], ['banner', -20.8, -13, P / 4],
+    ['haystack', 28.6, -27.4, 0], ['haystack', 30.8, -25.6, 0], ['cart', 27.6, -33.2, 0.4],
+  ],
+  naru: [
+    ['lanternline', 25, 0, P / 2], ['lanternline', -31, 3.6, P / 2], ['clothline', -28.6, 15, 1.3], ['clothline', 17, -21, -0.3], ['clothline', 20, 22, 0.4],
+    ['flowerbed', -4.6, -17.2, 0], ['flowerbed', 4.4, -17.2, 0], ['jars', -31, -7.6, 1.2], ['bench', 3.6, 6.4, 0.2], ['bench', -15.4, 13.8, -0.4],
+    ['banner', 22, -7.4, P / 2], ['banner', 22, 6, P / 2], ['banner', 13.6, -17.4, 0], ['cart', -1.6, 17.4, 1.2],
+  ],
+  sanchae: [
+    ['lanternline', 8.6, 27, 0.33], ['clothline', -30, -6, 0.8], ['clothline', 26, 18.6, -0.9], ['jars', 27.4, -8.6, 0.2], ['bench', -7.4, 3.4, 0.3],
+    ['flowerbed', -4.4, -15.1, 0], ['flowerbed', 4.4, -15.1, 0], ['banner', 4.6, 33, 0.33], ['banner', 15, 30, 0.33], ['banner', 14.6, -11, -P / 6],
+    ['haystack', -26.4, 21, 0], ['haystack', -24.2, 23, 0], ['cart', 14.4, 20.6, 0.8],
+  ],
+  hin: [
+    ['lanternline', 0, -30, 0], ['lanternline', 0, 31, 0], ['clothline', 30, 13, P / 2], ['jars', -33, 12.6, P / 2], ['bench', 5.8, 9.4, 0.3], ['bench', -6.6, -6.4, 0.7],
+    ['banner', -5.6, -38.4, 0], ['banner', 4.8, -38.4, 0], ['banner', 17.8, -13.6, -P / 5], ['haystack', -38, -9, 0], ['cart', 25.6, -12.4, 0.5],
+  ],
+};
 
 // 월드 좌표로 풀어낸 구조물 목록
 export const STRUCTURE_LIST = [];
@@ -503,6 +536,7 @@ for (const t of TOWNS) {
   for (const [kind, dx, dz, rot] of TOWN_LAYOUT[t.id]) {
     STRUCTURE_LIST.push({ kind, x: t.x + dx, z: t.z + dz, rot, town: t.id });
   }
+  for (const [kind, dx, dz, rot] of TOWN_DECOR[t.id]) STRUCTURE_LIST.push({ kind, x: t.x + dx, z: t.z + dz, rot, town: t.id, decor: true });
 }
 // 야외 구조물
 STRUCTURE_LIST.push(

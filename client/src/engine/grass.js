@@ -2,7 +2,7 @@
 // 한 겹(풀/꽃)이 그리기 호출 하나. 흔들림·밟힘·거리별 솎아내기는 정점 셰이더가 한다.
 import * as THREE from 'three';
 import { makeToon, wind, shading } from '../models/util.js';
-import { heightAt, groundInfo } from './terrain.js';
+import { heightAt, groundInfo, groundShade } from './terrain.js';
 import { biomeAt, deckHeight, inBounds } from '@shared/world.js';
 import { hash2 } from '@shared/noise.js';
 
@@ -250,7 +250,7 @@ function fillGrass(cx, cz, tuft, tint, start, K) {
     if (w > dens || patch < 0.16 || !grow(x, z, _gi)) { tuft[o + 3] = 0; continue; }
     const sc = (0.85 + w * 0.75) * tall * (patch > 0.8 ? 1.35 : 1);
     tuft[o] = x; tuft[o + 1] = _gi[3] - 0.02; tuft[o + 2] = z; tuft[o + 3] = sc;
-    const k = 0.94 + v * 0.14;
+    const k = (0.94 + v * 0.14) * (1 - 0.42 * groundShade.at(x, z));
     tint[o] = _gi[0] * k; tint[o + 1] = _gi[1] * k; tint[o + 2] = _gi[2] * k; tint[o + 3] = u;
   }
 }

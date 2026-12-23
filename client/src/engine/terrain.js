@@ -5,7 +5,7 @@ import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
-import { makeToon, shading } from '../models/util.js';
+import { makeToon, shading, wind, env, AIR_PARS, airGLSL } from '../models/util.js';
 import { noiseTexture, groundTexture } from './noisetex.js';
 
 export const CELL = 3;                       // 격자 한 칸(m)
@@ -59,8 +59,8 @@ const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
 const COL = {
   plains: lin('#7db458'), pine: lin('#55945a'), bamboo: lin('#8cbc5e'), pass: lin('#a5b069'),
   maple: lin('#d2b25e'), marsh: lin('#6c9a68'), ruins: lin('#9bb088'), hill: lin('#8d84a8'),
-  sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#d3aa74'),
-  town: lin('#d6bb88'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
+  sand: lin('#f0deaa'), bed: lin('#79b3a2'), rock: lin('#a39a94'), dirt: lin('#cdb189'),
+  town: lin('#cfbd98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
   temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'),
   thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
   nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
@@ -108,11 +108,13 @@ function colorAt(x, z, h, slope, out = _gc) {
   if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
   let pave = da < ALTAR.r + 2 ? 1 : 0;
-  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = isNorth(z) ? COL.thaw : COL.dirt; } }
+  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = mix(isNorth(z) ? COL.thaw : COL.dirt, c, bi.biome === 'hill' || bi.biome === 'nether' || bi.biome === 'altar' ? 0.5 * smoothstep(0, 0.3, bi.w) : 0.12).slice(); } }
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);
     if (d < t.r + 8) {
-      const w = smoothstep(t.r + 8, t.r - 6, d) * 0.92; if (w > ow) { ow = w; oc = t.id === 'hin' ? COL.yard : COL.town; }
+      // 마당 둘레의 집들 사이에는 풀이 군데군데 돋아 있다(길 위는 다져져 맨땅이다)
+      const green = smoothstep(0.46, 0.62, vnoise(x / 10, z / 10, 97) * 0.7 + vnoise(x / 4, z / 4, 98) * 0.3) * smoothstep(t.r * 0.5, t.r * 0.68, d) * smoothstep(3, 6, rd);
+      const w = smoothstep(t.r + 8, t.r - 6, d) * (0.92 - 0.8 * green); if (w > ow) { ow = w; oc = t.id === 'hin' ? COL.yard : COL.town; }
       // 마을 마당 한가운데와 큰길에는 판돌을 깐다
       const inner = smoothstep(t.r * 0.62, t.r * 0.42, d + (vnoise(x / 7, z / 7, 95) - 0.5) * 9);
       pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
@@ -166,15 +168,15 @@ function terrainMaterial() {
   ramp.minFilter = ramp.magFilter = THREE.LinearFilter; ramp.generateMipmaps = false; ramp.needsUpdate = true;
   const m = makeToon({ rim: 0, gradientMap: ramp });
   const base = m.onBeforeCompile;
-  const uGround = { value: groundTexture() };
+  const uGround = { value: groundTexture() }, uTown = nearTown;
   m.onBeforeCompile = (sh, r) => {
     base(sh, r);
-    sh.uniforms.uGround = uGround;
+    sh.uniforms.uGround = uGround; sh.uniforms.uShadeMap = shadeMap; sh.uniforms.uTime = wind.uTime; sh.uniforms.uTown = uTown;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aOver;\nattribute vec4 aKind;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvOver = aOver;\n\tvKind = aKind;\n\tvTPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uGround;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGround;\nuniform sampler2D uShadeMap;\nuniform float uTime;\nuniform vec2 uTown;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		vec4 nA = texture2D( uNoise, vTPos.xz * 0.021 );
@@ -218,6 +220,18 @@ function terrainMaterial() {
 			vec3 stone = mix( vec3( 0.42, 0.37, 0.31 ), vec3( 0.68, 0.62, 0.52 ), sl.g ) * ( 0.94 + 0.12 * nC.r );
 			stone *= 1.0 + clamp( edge, -0.6, 0.6 ) * 0.5;
 			stone *= mix( vec3( 1.0 ), vec3( 0.42, 0.33, 0.36 ), vKind.g );
+			// 마을 마당: 한가운데를 둘러 짙은 돌과 밝은 돌로 둥근 띠를 놓았다
+			float td = distance( vTPos.xz, uTown );
+			if ( td < 24.0 ) {
+				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y );
+				float b0 = smoothstep( 0.62, 0.52, abs( td - 10.5 ) ) + smoothstep( 0.42, 0.32, abs( td - 19.5 ) ), b1 = smoothstep( 0.3, 0.2, abs( td - 11.6 ) ) + smoothstep( 0.24, 0.16, abs( td - 20.4 ) );
+				// 띠를 가르는 이음매, 안쪽 바탕의 꽃잎 무늬
+				float jt = smoothstep( 0.0, 0.05, abs( fract( ta * ( td < 15.0 ? 5.73 : 9.55 ) ) - 0.5 ) - 0.02 );
+				float pt = smoothstep( 0.5, 0.0, abs( td - 6.0 - 1.7 * abs( sin( ta * 4.0 ) ) ) );
+				stone = mix( stone, stone * vec3( 0.56, 0.58, 0.66 ) * ( 0.7 + 0.3 * jt ), min( b0, 1.0 ) );
+				stone = mix( stone, stone * vec3( 1.2, 1.14, 1.02 ), min( b1, 1.0 ) );
+				stone *= 1.0 - pt * 0.2;
+			}
 			vec3 gap = mix( vec3( 0.3, 0.25, 0.18 ), vec3( 0.24, 0.31, 0.13 ), smoothstep( 0.5, 0.68, nB.a ) );
 			gap = mix( gap, vec3( 0.95, 0.24, 0.05 ) * smoothstep( 0.4, 0.62, nA.r ) + vec3( 0.07, 0.03, 0.03 ), vKind.g );
 			stone = mix( gap, stone, smoothstep( 0.02, 0.26, sl.r ) );
@@ -241,6 +255,14 @@ function terrainMaterial() {
 		// 풀 끝 그늘과 길섶의 밝은 테
 		gc *= 1.0 - smoothstep( 0.36, 0.47, om ) * ( 1.0 - ow ) * 0.2;
 		gc *= 1.0 + smoothstep( 0.52, 0.56, om ) * ( 1.0 - smoothstep( 0.58, 0.7, om ) ) * 0.08;
+		#ifndef LITE
+		// 바람결: 풀밭을 훑고 가는 밝은 물결(가까운 풀포기의 물결과 같은 쪽으로 흐른다)
+		float gw = texture2D( uNoise, vTPos.xz * vec2( 0.011, 0.019 ) - uTime * vec2( 0.016, 0.009 ) ).g;
+		gc *= 1.0 + smoothstep( 0.6, 0.86, gw ) * ( 1.0 - ow ) * vec3( 0.2, 0.17, 0.08 );
+		#endif
+		// 나무와 건물이 땅에 닿는 곳의 그늘(미리 그려 둔 그림에서 읽는다)
+		float sm = texture2D( uShadeMap, ( vTPos.xz - vec2( ${X0.toFixed(1)}, ${Z0.toFixed(1)} ) ) / vec2( ${WORLD.w.toFixed(1)}, ${WORLD.d.toFixed(1)} ) ).r;
+		gc *= mix( vec3( 1.0 ), vec3( 0.5, 0.56, 0.72 ), sm );
 		diffuseColor.rgb = gc;
 		// 날씨: 길은 밟혀서 눈이 얇고, 맨땅의 낮은 얼룩에 물이 고인다
 		gSnow = 1.0 - 0.5 * ow;
@@ -250,6 +272,41 @@ function terrainMaterial() {
   m.customProgramCacheKey = () => (shading.lite ? 'terrain:lite' : 'terrain');
   return m;
 }
+
+// 마당 무늬를 놓을 마을: 보는 곳에서 가장 가까운 마을 하나(world3d 가 옮겨 갈 때마다 알려 준다)
+const nearTown = { value: new THREE.Vector2(TOWNS[0].x, TOWNS[0].z) };
+export function aimTown(x, z) {
+  let b = Infinity;
+  for (const t of TOWNS) { const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < b) { b = d; nearTown.value.set(t.x, t.z); } }
+}
+// ------------------------------------------------------------ 땅에 닿는 그늘
+// 나무·바위·건물 밑의 부드러운 그늘을 1m 눈금 그림 한 장에 미리 그려 둔다. 그림자를 끈 기기와 그림자가 닿지 않는 먼 곳에서도
+// 물체가 땅에 붙어 보인다. scatter.js 가 stamp 로 찍고 upload 로 올린다.
+const SW = WORLD.w, SD = WORLD.d;
+const shadeData = new Uint8Array(SW * SD);
+const shadeMap = { value: null };
+export const groundShade = {
+  // (x, z) 둘레 반지름 r 의 둥근 그늘. k: 짙기 0..1
+  stamp(x, z, r, k) {
+    const cx = x - X0, cz = z - Z0;
+    for (let j = Math.max(0, Math.floor(cz - r)); j <= Math.min(SD - 1, cz + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(SW - 1, cx + r); i++) {
+      const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) / r;
+      if (d < 1) this._add(j * SW + i, k * (1 - d * d) * (1 - d * d));
+    }
+  },
+  // 돌려 놓인 네모(건물) 둘레의 그늘. soft: 벽에서 번지는 거리
+  box(x, z, hw, hd, rot, soft, k) {
+    const c = Math.cos(rot), s = Math.sin(rot), R = Math.hypot(hw, hd) + soft, cx = x - X0, cz = z - Z0;
+    for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(SD - 1, cz + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(SW - 1, cx + R); i++) {
+      const dx = i + 0.5 - cx, dz = j + 0.5 - cz, ex = Math.max(0, Math.abs(dx * c - dz * s) - hw), ez = Math.max(0, Math.abs(dx * s + dz * c) - hd), d = Math.hypot(ex, ez) / soft;
+      if (d < 1) this._add(j * SW + i, k * (1 - d) * (1 - d));
+    }
+  },
+  // 겹친 그늘은 곱으로 짙어져 숲 속도 새까매지지 않는다
+  _add(i, v) { shadeData[i] = Math.round(255 - (255 - shadeData[i]) * (1 - v)); },
+  at(x, z) { const i = Math.floor(x - X0), j = Math.floor(z - Z0); return i < 0 || j < 0 || i >= SW || j >= SD ? 0 : shadeData[j * SW + i] / 255; },
+  upload() { shadeMap.value.needsUpdate = true; },
+};
 
 // ------------------------------------------------------------ 생성
 // onProgress(0..1) 를 부르며 여러 프레임에 걸쳐 만든다.
@@ -292,6 +349,7 @@ export async function buildTerrain(scene, onProgress = () => {}) {
     idx[p++] = a; idx[p++] = b; idx[p++] = c; idx[p++] = c; idx[p++] = b; idx[p++] = d;
   }
   const index = new THREE.BufferAttribute(idx, 1);
+  { const t = shadeMap.value = new THREE.DataTexture(shadeData, SW, SD, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; }
   const material = terrainMaterial();
   const group = new THREE.Group();
   group.name = 'terrain';
@@ -369,7 +427,7 @@ export function createWater(heightTex = null) {
     fragmentShader: `
       uniform float uTime; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uTop; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLight;
       uniform sampler2D uHeight; uniform sampler2D uNoise; uniform vec4 uMap;
-      varying vec3 vWorld;
+      varying vec3 vWorld;${AIR_PARS}
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vWorld.xz;
@@ -438,11 +496,12 @@ export function createWater(heightTex = null) {
         float a = mix(0.34, 0.93, smoothstep(0.0, 2.0, depth));
         gl_FragColor = vec4(col, clamp(max(a + fres * 0.4, foam * 0.95), 0.0, 1.0));
         #include <colorspace_fragment>
-        #include <fog_fragment>
+        ${airGLSL('toC', '0.0')}
       }`,
   });
   mat.uniforms.uHeight.value = heightTex;
   mat.uniforms.uNoise.value = noiseTexture();
+  for (const k of ['uAirSun', 'uAirDir', 'uAirMist']) mat.uniforms[k] = env[k];
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = WORLD.seaLevel;
   mesh.renderOrder = 2;
