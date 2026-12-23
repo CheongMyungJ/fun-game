@@ -7,7 +7,7 @@ import { QUESTS } from '@shared/quests.js';
 import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH } from '@shared/world.js';
 import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_ENHANCE } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
-import { h, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
+import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { npcPic } from './portrait.js';
@@ -281,7 +281,7 @@ export function npcPanel(ctx, arg) {
           h('small', null, `${RARITY[c.it.r || 0].name} · ${EQUIP_SLOT_NAMES[ITEMS[c.it.id].slot]}`)),
         info ? h('div', { class: 'enh-steps' }, h('em', null, '+' + e), h('i', null, '➜'), h('em', { class: 'next' }, '+' + (e + 1))) : null),
       body], footer,
-      enhFlash ? h('div', { class: 'enh-flash ' + (enhFlash.ok ? 'ok' : 'fail') }, h('b', null, enhFlash.ok ? '성공!' : '실패…'),
+      enhFlash ? h('div', { class: 'enh-flash ' + (enhFlash.ok ? 'ok' : 'fail'), style: since(enhFlash.at) }, h('b', null, enhFlash.ok ? '성공!' : '실패…'),
         h('span', null, enhFlash.ok ? `+${josa(enhFlash.e, '이')} 되었습니다` : '다음에는 확률이 조금 오릅니다')) : null);
     return h('div', { class: 'two' }, left, detail);
   }
@@ -376,7 +376,7 @@ export function npcPanel(ctx, arg) {
         ctx.notice(`${def ? def.name : '물건'} ${msg.n > 1 ? '×' + msg.n + ' ' : ''}완성!`, 'good');
       } else if (name === 'enh') {
         enhBusy = false;
-        enhFlash = { ok: !!msg.ok, e: msg.e };
+        enhFlash = { ok: !!msg.ok, e: msg.e, at: performance.now() };
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
       } else if (name === 'reroll') reroll?.onEvent(msg);

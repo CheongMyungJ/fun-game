@@ -77,6 +77,7 @@ export function talkPanel(ctx, npcId) {
       h('div', { class: 'tk-acts' }, h('button', { class: 'btn', onclick: () => { view = null; ctx.refresh(); } }, '다른 이야기'), act));
   }
   let wait = null, after = null;      // 서버의 답을 기다리는 임무, 막 마친 임무
+  let shown = null;                   // 지금 보이는 이야기. 서버 소식으로 다시 그릴 때마다 나타나는 효과가 되풀이되면 화면이 깜빡인다
 
   return {
     bare: true, title: npc.name,
@@ -91,7 +92,8 @@ export function talkPanel(ctx, npcId) {
       say(cur ? (cur.kind === 'done' ? cur.q.done : cur.kind === 'new' ? cur.q.offer : cur.q.progress) : line);
       const picks = picksOf(cur);
       if (picks.length) { if (!picks.includes(pick)) pick = picks[0]; mirror ||= newDressView(); mirror.show(tryLook('body', pick), 'all'); } else if (mirror) { mirror.destroy(); mirror = null; pick = null; }
-      return h('div', { class: 'tk' },
+      const key = cur ? cur.q.id + ':' + cur.kind : 'menu', fresh = key !== shown; shown = key;
+      return h('div', { class: 'tk' + (fresh ? ' fresh' : '') },
         h('div', { class: 'tk-tap', onclick: finish }),
         mirror ? h('div', { class: 'tk-try' }, mirror.el) : null,
         h('div', { class: 'tk-side' + (mirror ? ' wide' : '') }, cur ? quest(cur, picks) : menu()),

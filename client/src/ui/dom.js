@@ -9,6 +9,9 @@ import { LOOK_SLOT_NAMES } from '@shared/looks.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { mark } from './marks.js';
 
+// 다시 그려도 처음부터 되풀이되지 않는 효과: 시작한 지 지난 만큼 건너뛴 자리에서 이어진다
+export const since = (at) => ({ 'animation-delay': `${Math.round(at - performance.now())}ms` });
+
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) {

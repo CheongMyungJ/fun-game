@@ -64,8 +64,8 @@ export function initPanels({ game: g }) {
   events.on('disconnect', resetPanels);
 }
 
-// 체력·내공·기력만 바뀐 알림인가. 초당 두 번씩 오므로 이것 때문에 창을 다시 그리지 않는다
-const VITALS = new Set(['t', 'hp', 'mp', 'sta']);
+// 체력·내공·기력·기세만 바뀐 알림인가. 초당 두 번씩 오므로 이것 때문에 창을 다시 그리지 않는다
+const VITALS = new Set(['t', 'hp', 'mp', 'sta', 'rage']);
 const beyondVitals = (msg) => Object.keys(msg || {}).some((k) => !VITALS.has(k));
 
 // 창을 여는 것은 '누를 때'이고 브라우저의 클릭은 '뗄 때' 온다. 창이 열린 뒤 온 그 클릭이 손가락 밑의 단추를 누르지 않게,

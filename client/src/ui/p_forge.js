@@ -4,7 +4,7 @@ import { net } from '../net.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { OPTIONS, ESSENCE, optionText, optionRange, optionsFor, salvageYield, rerollCost } from '@shared/gear.js';
-import { h, fmt, itemTile, itemColor, itemLabel, itemDetail, optionLine, coin, confirmDialog } from './dom.js';
+import { h, since, fmt, itemTile, itemColor, itemLabel, itemDetail, optionLine, coin, confirmDialog } from './dom.js';
 import { itemIcon } from './icons.js';
 
 const need = (icon, name, have, want) => h('div', { class: 'ing' + (have >= want ? '' : ' lack') }, h('span', { class: 'ing-ico' }, icon), h('span', null, name), h('b', null, `${fmt(have)} / ${fmt(want)}`));
@@ -12,9 +12,9 @@ const ico = (id) => h('i', { class: 'ico', html: itemIcon(id) });
 
 // ------------------------------------------------------------ 재련
 export function rerollTab(ctx, npc) {
-  let sel = null, line = 0, flash = null, busy = false, timer = null;
+  let sel = null, line = 0, flash = null, flashAt = 0, busy = false, timer = null;
   return {
-    onEvent(msg) { busy = false; flash = msg.text; line = msg.i; clearTimeout(timer); timer = setTimeout(() => { flash = null; ctx.refresh(); }, 1600); },
+    onEvent(msg) { busy = false; flash = msg.text; flashAt = performance.now(); line = msg.i; clearTimeout(timer); timer = setTimeout(() => { flash = null; ctx.refresh(); }, 1600); },
     destroy() { clearTimeout(timer); },
     render() {
       const list = [];
@@ -36,7 +36,7 @@ export function rerollTab(ctx, npc) {
           h('div', { class: 'side-main scroll', 'data-scroll': 'nrd' },
             h('b', { class: 'rr-name', style: { color: itemColor(c.it) } }, itemLabel(c.it), h('small', null, ` ${RARITY[c.it.r].name} · ${EQUIP_SLOT_NAMES[def.slot]}`)),
             h('h4', null, '바꿀 옵션', h('small', null, '한 줄만 새로 뽑고 나머지는 그대로입니다')),
-            h('div', { class: 'opts pick' }, c.it.o.map((o, i) => h('button', { class: (i === line ? 'on' : '') + (flash && i === line ? ' flash' : ''), onclick: () => { line = i; flash = null; ctx.refresh(); } }, optionLine(o, def.tier)))),
+            h('div', { class: 'opts pick' }, c.it.o.map((o, i) => h('button', { class: (i === line ? 'on' : '') + (flash && i === line ? ' flash' : ''), style: flash && i === line ? since(flashAt) : null, onclick: () => { line = i; flash = null; ctx.refresh(); } }, optionLine(o, def.tier)))),
             h('p', { class: 'muted small' }, '나올 수 있는 옵션: ' + pool.map((k) => { const [a, b] = optionRange(k, def.tier); return `${OPTIONS[k].name} ${a}~${b}%`; }).join(', '))),
           h('div', { class: 'buybar' },
             h('div', { class: 'ings row2' }, need(ico(ESSENCE), ITEMS[ESSENCE].name, have, cost.essence), need(coin(''), '엽전', gold, cost.gold)),

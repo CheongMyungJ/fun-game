@@ -47,3 +47,13 @@ test('창에서 부르는 게임 기능은 모두 게임이 창에 넘겨준 것
   const i = src.indexOf('initPanels({ game: {'), given = src.slice(i + 19, src.indexOf('\n', i)); assert.ok(i > 0);
   for (const f of readdirSync(new URL('ui/', dir)).filter((f) => f.startsWith('p_'))) for (const [, k] of read('ui/' + f).matchAll(/ctx\.game\??\.(\w+)/g)) assert.match(given, new RegExp(`[{,] ${k}:`), `${f}: ctx.game.${k}`);
 });
+
+// 창을 다시 그릴 때마다 나타나는 효과가 되풀이되면 화면이 깜빡여 보인다
+test('쉴 새 없이 오는 소식에는 창을 다시 그리지 않고, 대화창의 나타나는 효과는 이야기가 바뀔 때만 돈다', () => {
+  const read = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const often = [...read('server/game/player.js').matchAll(/\(msg \|\|= \{ t: 'me' \}\)\.(\w+)/g)].map((m) => m[1]);
+  const vitals = read('client/src/ui/panels.js').match(/const VITALS = new Set\(\[(.*?)\]\)/)[1];
+  assert.ok(often.length >= 4);
+  for (const k of often) assert.ok(vitals.includes(`'${k}'`), `초마다 오는 ${k}`);
+  for (const [, sel] of read('client/src/ui/talk.css').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*animation:\s*tk-(?:in|rise)/g)) assert.match(sel, /\.fresh|\.pn-talk/, sel.trim());
+});
