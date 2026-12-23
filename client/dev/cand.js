@@ -30,6 +30,7 @@ for (const row of D.rows) {
     if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 };
     st.scene.add(m.group); for (let i = 0; i < 40; i++) m.update(0.033);
     const [y, span, turn, near] = c.mob ? (c.near ? V[c.view || 'q'] : [0.5, 1.2, c.turn ?? 0.7, 0]) : V[c.view || 'face']; if (c.speed) m.setSpeed?.(c.speed); m.group.rotation.y = c.turn ?? turn; for (let i = 0; i < 12; i++) m.update(0.016);
+    if (c.dead) { m.setDead(true); for (let i = 0; i < 120; i++) m.update(0.016); } if (c.walk) for (let i = 0; i < c.walk; i++) m.update(0.016);
     if (c.act) { m.play(c.act[0], c.act[2] || 0.6); for (let t = 0; t < c.act[1]; t += 0.016) m.update(0.016); }
     if (m.face && !c.shut) m.material.map = m.face.open;
     m.group.updateMatrixWorld(true);

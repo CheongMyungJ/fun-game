@@ -36,6 +36,8 @@ class StandIn {
   constructor(def) { this.standIn = true; this.group = new THREE.Group(); this.height = 1.6 * (def.look?.scale || 1); }
   dispose() { this.group.removeFromParent(); }
 }
+// 몸이 없어도 싸움은 흘러간다: 움직임을 시키는 말은 조용히 흘려듣는다(예고 표시와 피해량은 그대로 나온다)
+for (const k of ['play', 'update', 'setDead', 'setFar', 'setOutline', 'setStealth', 'setSpeed', 'setForm']) StandIn.prototype[k] ||= () => {};
 
 // 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번
 const SPOTS = 72;

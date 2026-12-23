@@ -3,6 +3,7 @@
 한국풍 동양 판타지 세계를 무대로 한 **모바일 웹 3D MMORPG**입니다.
 폰 브라우저에서 가로 화면으로 접속해, 다른 사람들과 같은 월드에서 실시간으로 사냥하고, 채집·낚시·요리·제작·무역을 하며 성장합니다.
 
+- **첫 10분**: 검은 기운에 물든 산군에게 쫓기며 시작합니다. 달리기, 베기, 구르기, 필살기를 싸우면서 하나씩 익히고, 마을에 닿으면 첫 동료 솔이를 만나고, 첫 우두머리 검은엄니를 잡고, 새 옷 한 벌을 골라 입습니다. 첫 장면은 새 캐릭터만 겪고 건너뛸 수 있습니다
 - 논타겟 액션 전투: 기본 콤보, 직업별 스킬 6개와 **필살기**, 회피(무적 시간), 몬스터의 예고 공격 피하기
   - 맞기 직전에 구르면 **간파**: 기력을 돌려받고 잠시 공격력이 오르며, 싸울수록 차는 **기세**가 가득하면 필살기를 씁니다
   - 정예와 우두머리는 계속 몰아붙이면 **자세가 무너져** 한동안 꼼짝 못 하고 큰 피해를 받습니다
@@ -46,7 +47,7 @@
 - 캐릭터·몬스터·건물·나무에 두 단계 명암과 외곽선, 해가 드는 쪽 가장자리 빛(림 라이트), 붓자국 결
 - 긴 다리와 갸름한 얼굴의 7등신 캐릭터, 홍채와 속눈썹까지 그린 애니메이션풍 눈, 한 가닥씩 심은 머리카락, 주름 잡힌 한복, 털·비늘·돌·나무 결이 다른 몬스터
 - 투구·갑옷·신·노리개·무기가 여덟 단계마다 다른 모양이고, 부위별로 어떤 조합이든 섞어 입을 수 있습니다
-- 뼈대에 붙여 부드럽게 휘는 캐릭터·몬스터 37종, 눈 깜빡임, 흔들리는 머리카락·옷자락·꼬리
+- 관절에서 끊기지 않고 이어진 살갗의 몬스터 39종(털 결·비늘·갈기·엄니, 검은 기운에 물든 무늬), 뼈대에 붙여 부드럽게 휘는 몸, 눈 깜빡임, 흔들리는 머리카락·옷자락·꼬리
 - 판돌이 깔린 마을, 풀잎이 넘어오는 흙길, 결이 층층이 쌓인 바위, 바람결이 훑고 가는 풀밭
 - 얕은 옥빛에서 깊은 남빛으로 짙어지며 하늘을 비추는 물, 흘러가는 구름과 구름 그림자, 겹겹의 먼 산, 별과 은하수
 - 밤이면 등불이 둘레의 땅과 사람을 노랗게 밝힙니다
@@ -66,7 +67,7 @@
 | ![기술 단련](docs/screenshots/13-skills.jpg) | ![산군의 시련: 가호 고르기](docs/screenshots/14-trial.jpg) |
 | ![저승 어귀의 보물 궤짝](docs/screenshots/15-chest.jpg) | ![재련](docs/screenshots/16-reroll.jpg) |
 | ![옷장](docs/screenshots/18-wardrobe.jpg) | ![침선장](docs/screenshots/19-tailor.jpg) |
-| ![잊힌 절터: 종 지키기](docs/screenshots/21-temple.jpg) | ![가라앉은 용궁: 자라 장군](docs/screenshots/22-palace.jpg) |
+| ![잊힌 절터: 돌미륵](docs/screenshots/21-temple.jpg) | ![가라앉은 용궁: 자라 장군](docs/screenshots/22-palace.jpg) |
 | ![저승 대장간: 불가사리](docs/screenshots/23-forge.jpg) | ![짐꾼 호위](docs/screenshots/24-escort.jpg) |
 | ![문파](docs/screenshots/25-guild.jpg) | ![장터](docs/screenshots/26-market.jpg) |
 | ![들말 길들이기](docs/screenshots/27-tame.jpg) | ![말 타고 달리기](docs/screenshots/28-ride.jpg) |
@@ -80,8 +81,14 @@
 | ![도사의 쌍부채](docs/screenshots/43-fan.jpg) | ![자객의 사슬낫](docs/screenshots/44-chain.jpg) |
 | ![흰여울 마을의 밤](docs/screenshots/45-hin.jpg) | ![북녘빛이 드리운 눈꽃벌](docs/screenshots/46-aurora.jpg) |
 | ![자작숲의 창귀와 서리늑대](docs/screenshots/47-birch.jpg) | ![동장군과의 싸움](docs/screenshots/48-dongjang.jpg) |
-| ![얼어붙은 산성: 신기전 화차](docs/screenshots/49-fortress.jpg) | ![봄이 돌아온 흰뫼](docs/screenshots/50-spring.jpg) |
+| ![얼어붙은 산성: 서리 거인](docs/screenshots/49-fortress.jpg) | ![봄이 돌아온 흰뫼](docs/screenshots/50-spring.jpg) |
 | ![촌장과의 대화](docs/screenshots/51-talk.jpg) | ![붓으로 그은 회전 베기](docs/screenshots/52-spin.jpg) |
+| ![첫 장면: 산군에게 쫓기는 고갯길](docs/screenshots/54-chase.jpg) | ![제정신을 찾은 산군](docs/screenshots/55-sangun.jpg) |
+| ![첫 우두머리 검은엄니](docs/screenshots/56-boarking.jpg) | ![첫 새 옷 고르기](docs/screenshots/57-outfit.jpg) |
+
+새로 그린 몬스터와 우두머리.
+
+![몬스터와 우두머리 스무 가지](docs/screenshots/58-monsters.jpg)
 
 추천 모습 열 가지. 고른 뒤 칸마다 마음대로 고칠 수 있습니다.
 
@@ -210,6 +217,7 @@ npm run test:load -- 200 20       # 봇 200명이 20초 동안 사냥하는 부�
 | `/mob 종류 [레벨] [정예]` | 옆에 몬스터 부르기 |
 | `/event raid\|gold\|seal` | 돌발 사건 일으키기 |
 | `/rage` | 기세 가득 채우기 |
+| `/pro 1~4` | 첫 장면을 그 단계부터 다시 겪기(1 달리기, 2 베기, 3 구르기, 4 필살기) |
 | `/floor n` | 시련 최고 기록 바꾸기 |
 | `/room n` | 던전 안에서 n 번째 방으로 건너뛰기 |
 | `/quest 임무id [목표 차례]` | 임무를 바로 받고 그 목표 앞까지 마친 것으로 하기 |
@@ -226,7 +234,7 @@ shared/     서버와 클라이언트가 함께 쓰는 게임 데이터·공식�
   items.js      아이템·상점·제작법·낚시·무역품    looks.js  부위별 겉모습·옷장 규칙
   face.js       고를 수 있는 생김새와 그 부호
   monsters.js   몬스터와 공격 패턴
-  quests.js     임무            daily.js  일일 의뢰     deeds.js  업적·칭호
+  quests.js     임무            daily.js  일일 의뢰     deeds.js  업적·칭호     prologue.js  첫 장면의 길과 단계
   horses.js     말(털빛·빠르기·들말 떼·길들이기)   mates.js  동료 네 사람(성격·기술·정·이야기·말)
   home.js       우리 집(가구·텃밭·동료 일·아늑함)   plot.js  집터의 자리와 부딪힘
   growth.js     기술 단련·비결·수련               gear.js   장비 옵션·고유 능력·재련·분해
@@ -241,7 +249,7 @@ server/     Node.js 게임 서버 (판정은 모두 서버가 함)
   http.js       가입·로그인·캐릭터 API          static.js  정적 파일(압축·캐시)
   accounts.js   비밀번호·복구 코드               filter.js  금칙어    ratelimit.js  요청 제한
   db/           저장소(SQLite·Postgres), 스키마 갱신, 저장 대기열
-  game/         월드 틱, 전투, 몬스터 AI, 가방, 임무와 현장(errand), 동료(mates), 우리 집(home), 던전(dungeon), 생활, 무역, 결투, 파티, 친구, 문파, 장터, 우편, 뱃길, 시련, 돌발 사건, 업적, 일일 의뢰, 채팅, 관리자 명령
+  game/         월드 틱, 전투, 몬스터 AI, 가방, 임무와 현장(errand), 첫 장면(prologue), 동료(mates), 우리 집(home), 던전(dungeon), 생활, 무역, 결투, 파티, 친구, 문파, 장터, 우편, 뱃길, 시련, 돌발 사건, 업적, 일일 의뢰, 채팅, 관리자 명령
 client/     Three.js 클라이언트 (Vite)
   src/engine/   지형·물·하늘·낮밤(world3d, terrain), 풀·꽃(grass), 꽃잎·반딧불이(ambient),
                 나무·바위·건물 배치(scatter), 카메라, 이펙트(fx),
@@ -257,6 +265,7 @@ client/     Three.js 클라이언트 (Vite)
   src/player.js 내 캐릭터 조작·자동 사냥       src/nav.js, pathfind.js  길 안내와 길찾기
   src/net.js    접속·끊김 감지                   src/version.js  새 판 확인, 서비스 워커
   src/riding.js 말 타기·들말·길들이기
+  src/prologue.js  첫 장면과 우두머리 등장·새 옷 연출   src/ui/coach.js  손가락 자리를 짚어 주는 조작 안내
   src/home.js   우리 집에서 하는 일(앉기·동료와 말의 하루)   src/engine/home.js  집 장면   src/ui/decor.js  꾸미기 화면
   src/engine/weather.js  빗줄기·눈송이·물방울·발자국(날씨의 규칙은 shared/weather.js)
   src/townlife.js 마을을 오가는 주민과 짐승

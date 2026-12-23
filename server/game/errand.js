@@ -221,7 +221,7 @@ const KIND = {
       const [x, z] = spotNear(def, o.at[0], o.at[1], 3);
       const m = createMonster(world, def, x, z);
       m.sc = sc; m.awake = true; sc.mons.add(m); sc.foe = m; sc.again = now + 8000;
-      if (boss) { m.gcd = now + 3000; tell(world, sc, { s: 'boss', m: m.id }); } else line(world, sc, `${def.name}!`);
+      if (boss) { m.gcd = now + 3600; tell(world, sc, { s: 'boss', m: m.id }); } else line(world, sc, `${def.name}!`);
     },
     kill(world, sc, m) { if (m === sc.foe) credit(world, sc); },
   },

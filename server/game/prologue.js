@@ -59,6 +59,7 @@ function begin(world, run, n) {
   m.cur = null; m.state = 'chase';
   if (n === 5) { m.stunUntil = 0; world.setSt(m, 0); }
   say(world, run, { s: 'step', n });
+  if (n === 1) run.next = now + 5000;      // 조작을 찾는 동안은 으르렁거리기만 한다
   if (n === 3) { run.act = 'tear'; run.next = now + 700; }
   if (n === 5) run.until = now + 26000;
   world.savePlayer(p);
@@ -147,7 +148,7 @@ function lead(world, run, m, now, dt) {
     if (now - run.ranAt < 600) {
       const yaw = roadPos(run.far)[2], side = Math.floor((now - run.at) / 5000) % 2 ? -3.3 : 3.3, x = p.x - Math.sin(yaw) * 4 + Math.cos(yaw) * side, z = p.z - Math.cos(yaw) * 4 - Math.sin(yaw) * side, g = Math.hypot(m.x - x, m.z - z);
       go(x, z, g > 9 ? 11 : g > 2.5 ? RUN_SPEED * 1.12 : RUN_SPEED * 0.98);
-    } else if (d < 3.8 && now >= run.next) { run.next = now + 2400; startAttack(world, m, p, SWIPE, now); return false; } else if (d > 3) go(p.x, p.z, d > 14 ? 11 : 4.6); else face(world, m, p);
+    } else if (d < 3.8 && now >= run.next) { run.next = now + 2400; startAttack(world, m, p, SWIPE, now); return false; } else if (d > (now < run.at + 5000 ? 6.5 : 3)) go(p.x, p.z, d > 14 ? 11 : 4.6); else face(world, m, p);
     return true;
   }
   if (run.step === 2) {
