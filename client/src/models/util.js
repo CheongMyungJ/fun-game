@@ -754,6 +754,8 @@ export class Builder {
     pts.push([L[0], L[1], L[2] ?? width]);
     const m = pts.length;
     const P = pts.map((q) => surf.point(q[0], q[1])), N = pts.map((q) => { const v = surf.normal(q[0], q[1]); if (o.stand) { v.y *= o.stand; v.normalize(); } return v; });     // stand: 띠를 곧추세운다(목을 두른 깃)
+    // smooth: 굽이가 급한 곳(목과 어깨 사이)에서 띠가 찢어져 보이지 않게 길과 방향을 고른다
+    for (let k = 0; k < (o.smooth || 0); k++) for (const A of k < 3 ? [P, N] : [N]) { const c = A.map((q) => q.clone()); for (let i = 1; i < m - 1; i++) { A[i].copy(c[i]).multiplyScalar(2).add(c[i - 1]).add(c[i + 1]).multiplyScalar(0.25); if (A === N) A[i].normalize(); } }
     const pos = [], nor = [], col = [], si = [], sw = [], idx = [];
     const rgb = colRGB(color);
     const rig = this.rig;

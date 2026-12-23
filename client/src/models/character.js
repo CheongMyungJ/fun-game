@@ -1042,16 +1042,17 @@ export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bo
 // 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
 export function sameBody(model, look, seed = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) && model.scale === scaleOf(parseFace(L.fc)); }
 
-export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0 } = {}) {
+export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0, art = null } = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
-  const key = npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L);
+  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (art ? JSON.stringify(art) : '');     // art: 생김새 후보(개발용)
   const fc = L && parseFace(L.fc);
   let body = bodyCache.get(key);
   if (!body) {
     const spec = npc ? { ...def.spec } : dressSpec(fc ? { ...def, spec: applyFace({ ...def.spec }, fc) } : def, L, cid);
+    if (art) { spec.art = art; Object.assign(spec, art.spec); }
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     body = buildBody(spec);
@@ -1060,7 +1061,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
     bodyCache.set(key, body);
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
-  const model = new Character(body, def, (npc || cid) + ':' + body.rig.count, npc ? null : cid, scaleOf(fc));
+  const model = new Character(body, art?.calm ? { ...def, calm: art.calm } : def, (npc || cid) + ':' + body.rig.count + (art ? ':' + (art.body || '') + (art.calm ? 'c' : '') : ''), npc ? null : cid, scaleOf(fc));
   if (!npc) model.setWeapon(L.weapon || '1');
   if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;

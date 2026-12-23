@@ -1,0 +1,6 @@
+(()=>{const now=[['swordsman','03100000000000'],['swordsman','06342123250711'],['mage','0025412115323a'],['archer','13100000011111'],['assassin','15022216096529'],['mage','1041303301462e']].map(([cls,c],i)=>({cls,look:'1.x.x.....'+c,view:'port',zoom:1.14}));
+return {title:'꾸미기 후보',sub:'위 줄은 지금 고를 수 있는 것 중 되도록 서로 다르게 고른 여섯 명입니다. 그 아래가 새 후보입니다.',w:264,h:320,rows:[
+{name:'지금',now:1,desc:'색은 달라도 얼굴 틀과 머리 윤곽이 서로 비슷합니다',cells:now},
+{name:'특별한 핏줄',desc:'귀·뿔·꼬리와 눈동자, 얼굴 무늬가 한 벌입니다. 움직일 때 꼬리도 흔들립니다',cells:[cell('tiger','horn','범의 핏줄'),cell('fox','horn','여우의 핏줄',{zoom:1.12}),cell('dok','horn','도깨비의 핏줄',{turn:0.12}),cell('dragon','horn','용의 핏줄',{zoom:1.12}),cell('tiger','back','범 꼬리',{turn:2.5}),cell('fox','back','여우 꼬리',{turn:2.4})]},
+{name:'더 큰 변화',desc:'새 머리 모양, 끝이나 가닥만 다른 머리 색, 짝눈, 문신, 흉터, 수염 자국',cells:[cell('ronin','port','묶은 머리·눈 흉터'),cell('blossom','port','단발·꽃 문신',{turn:-0.3}),cell('silver','port','넘긴 은발·콧수염'),cell('twin','port','양 갈래',{zoom:1.25}),cell('half','port','반묶음·뒤꽂이'),cell('streak','port','짝눈·색 가닥')]},
+{name:'멀리서 보면',h:240,desc:'작게 보여도 귀·뿔·머리 모양으로 누구인지 알아봅니다',cells:[{...cell('tiger','full','',{turn:0.7}),zoom:1.04},{...cell('fox','full','',{turn:0.8}),zoom:1.04},{...cell('dok','full',''),zoom:1.04},{...cell('dragon','full',''),zoom:1.04},{...cell('twin','full','',{turn:-0.4}),zoom:1.04},{...cell('ronin','full','',{turn:-0.5}),zoom:1.04}]}]}})()

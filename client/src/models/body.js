@@ -12,6 +12,7 @@ import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade, m
 import { bipedLegs, restFeet, bipedGait, bipedGround, footAngle, plantFeet } from './gait.js';
 import { faceTextures, clothUV, PLAIN_UV } from './face.js';
 import { D2R, underHat, headGeometry, addEars, addHair, addHat, addMask, lock } from './head.js';
+import { headGeometry2, addEars2, addHair2, addTrait, tailRig, skullOf } from './head2.js';
 
 const PI = Math.PI;
 const SIDES = [['L', 1], ['R', -1]];
@@ -166,12 +167,31 @@ const DEFAULTS = {
   sleeve: 'narrow', coatLen: 0, coatFlare: 0.24, hairStyle: 'short', collar: true,
 };
 
+// 체형 후보(개발용). d: 뼈대, k: 굵기, nk 목, tr 어깨선(승모근), arm·leg 팔다리의 굴곡, coat 옷자락의 길이·퍼짐
+const BODY2 = {
+  slim: {
+    m: { d: { thigh: 0.5, shin: 0.525, ankle: 0.074, hipW: 0.078, legDrop: 0.04, spineY: 0.112, chestY: 0.165, shoulderY: 0.136, shoulderW: 0.178, neckY: 0.196, upperArm: 0.272, foreArm: 0.242, headR: 0.118, headY: 0.164 }, k: { sh: 1.04, waist: 0.9, hip: 0.93, limb: 0.94, belly: 0, bust: 0.35 }, nk: 1.02, tr: 0.8, fl: 0.184, len: 0.37, thigh: 0.95, foot: 0.94 },
+    f: { d: { thigh: 0.5, shin: 0.522, ankle: 0.072, hipW: 0.077, legDrop: 0.04, spineY: 0.106, chestY: 0.154, shoulderY: 0.126, shoulderW: 0.146, neckY: 0.186, upperArm: 0.256, foreArm: 0.228, headR: 0.117, headY: 0.161 }, k: { sh: 1.02, waist: 0.74, hip: 0.95, limb: 0.8, belly: 0, bust: 1.1 }, nk: 0.84, tr: 0.7, fl: 0.184, len: 0.33, thigh: 1.06, foot: 0.86 },
+  },
+  hero: {
+    m: { d: { thigh: 0.485, shin: 0.505, ankle: 0.078, hipW: 0.086, legDrop: 0.04, spineY: 0.116, chestY: 0.178, shoulderY: 0.146, shoulderW: 0.212, neckY: 0.204, upperArm: 0.278, foreArm: 0.246, headR: 0.119, headY: 0.166 }, k: { sh: 1.05, waist: 1.03, hip: 1.0, limb: 1.16, belly: 0, bust: 1.1 }, nk: 1.24, tr: 0.9, fl: 0.204, len: 0.36, thigh: 0.96, foot: 1 },
+    f: { d: { thigh: 0.49, shin: 0.51, ankle: 0.074, hipW: 0.083, legDrop: 0.04, spineY: 0.108, chestY: 0.16, shoulderY: 0.132, shoulderW: 0.164, neckY: 0.19, upperArm: 0.26, foreArm: 0.232, headR: 0.118, headY: 0.163 }, k: { sh: 1.04, waist: 0.84, hip: 1.04, limb: 0.96, belly: 0, bust: 1.2 }, nk: 0.94, tr: 0.82, fl: 0.204, len: 0.32, thigh: 1.04, foot: 0.9 },
+  },
+  cute: {
+    m: { d: { thigh: 0.335, shin: 0.36, ankle: 0.07, hipW: 0.074, legDrop: 0.036, spineY: 0.098, chestY: 0.14, shoulderY: 0.112, shoulderW: 0.142, neckY: 0.174, upperArm: 0.212, foreArm: 0.188, headR: 0.15, headY: 0.174 }, k: { sh: 1, waist: 0.92, hip: 0.95, limb: 0.92, belly: 0, bust: 0.2 }, nk: 0.86, tr: 0.7, fl: 0.186, len: 0.27, thigh: 0.95, foot: 0.92 },
+    f: { d: { thigh: 0.325, shin: 0.35, ankle: 0.068, hipW: 0.07, legDrop: 0.036, spineY: 0.094, chestY: 0.13, shoulderY: 0.104, shoulderW: 0.124, neckY: 0.166, upperArm: 0.202, foreArm: 0.18, headR: 0.15, headY: 0.172 }, k: { sh: 1, waist: 0.8, hip: 0.93, limb: 0.8, belly: 0, bust: 0.5 }, nk: 0.74, tr: 0.65, fl: 0.18, len: 0.25, thigh: 1.02, foot: 0.86 },
+  },
+};
+
 export function buildBody(spec) {
   const s = { ...DEFAULTS, ...spec };
+  const b2 = s.art?.body ? BODY2[s.art.body][s.build === 'f' ? 'f' : 'm'] : null;
+  if (b2 && s.coatLen > 0 && s.coatLen < 0.5) { s.coatLen = b2.len; s.coatFlare = b2.fl * Math.max(1, 0.4 + 0.6 * (s.art.k?.limb || 1)); }
   if (s.sleeve === 'bracer') s.sleeve = 'narrow';
+  if (s.art?.trait && tailRig(s.art.trait)) s.rigs = [...(s.rigs || []), tailRig(s.art.trait)];
   const fem = s.build === 'f';
-  const d = bodyDims({ ...(fem ? FEM_DIMS : null), ...s.dims });
-  const K = { sh: 1, waist: 1, hip: 1, limb: 1, belly: 0, bust: 0, ...(fem ? { waist: 0.87, hip: 0.97, limb: 0.86, bust: 1 } : null), ...s.bodyK };
+  const d = bodyDims({ ...(fem ? FEM_DIMS : null), ...b2?.d, ...s.art?.d, ...s.dims });
+  const K = { sh: 1, waist: 1, hip: 1, limb: 1, belly: 0, bust: 0, ...(fem ? { waist: 0.87, hip: 0.97, limb: 0.86, bust: 1 } : null), ...s.bodyK, ...b2?.k, ...s.art?.k };
   const yH = d.hipY, yW = yH + d.spineY, yC = yW + d.chestY, ySh = yC + d.shoulderY, yN = yC + d.neckY;
   const R = d.headR;
   const hc = [0, d.headY, 0.012];
@@ -209,8 +229,18 @@ export function buildBody(spec) {
     [yN + 0.066, 0.0445, 0.048, neckD, 0, -0.003],
     [yN + 0.115, 0.046, 0.05, neckD],
   ];
+  if (b2) {
+    // 어깨는 목에서 비스듬히 흘러내리고, 가슴은 앞으로 나오고, 허리는 잘록하다
+    const n = b2.nk, cz = 0.094 * (fem ? 0.9 : 1) * (0.7 + 0.3 * K.sh);
+    torsoPts.splice(1, 14,
+      [yH - 0.05, hipR * 0.96, 0.09, , 0, -0.01], [yH + 0.012, hipR * 1.01, 0.093 + bz * 0.6, , 0, bz * 0.3 - 0.011], [yW - 0.04, lerp(hipR, waistR, 0.66), 0.08 + bz, , 0, bz * 0.6 - 0.005], [yW - 0.04, lerp(hipR, waistR, 0.66), 0.08 + bz, top2, 0, bz * 0.6 - 0.005],
+      [yW + 0.004, waistR, 0.069 + bz * 1.2, , 0, bz * 0.7 + 0.004], [yW + 0.07, lerp(waistR, chestR, 0.4), 0.077 + bz, , 0, bz * 0.5 + 0.007], [yC, lerp(waistR, chestR, 0.78), cz + bust * 0.7, top, 0, bust * 0.6 + 0.007], [yC + 0.07, chestR * 0.985, cz + 0.007 + bust * 1.1, , 0, bust + 0.006],
+      [ySh - 0.022, chestR * 1.01, cz * 0.93, , 0, -0.002], [ySh + 0.012, lerp(0.052, chestR, b2.tr * 1.02), 0.071, , 0, -0.011], [ySh + 0.036, lerp(0.05, chestR, b2.tr * 0.56), 0.06, , 0, -0.014], [yN - 0.012, 0.052 * n + 0.002, 0.0515 * n, , 0, -0.013],
+      [yN - 0.005, 0.0495 * n, 0.0495 * n, skin, 0, -0.013], [yN + 0.03, 0.0455 * n, 0.0475 * n, skin, 0, -0.009], [yN + 0.066, 0.045 * n, 0.048 * n, neckD, 0, -0.004]);
+    torsoPts[torsoPts.length - 1] = [yN + 0.11, 0.046 * n, 0.05 * n, neckD];
+  }
   ctx.hc = hc;
-  const iWaist = 5, iChest = 7, iBust = 8, iSh = 9, iNeck = 11;
+  const iWaist = 5, iChest = 7, iBust = 8, iSh = 9, iNeck = b2 ? 12 : 11;
   const torso = col(B, 0, 0, torsoPts, tw, { seg: 24, shape: sup(2.25), capStart: 'round', uv: (u, v) => clothUV(u, v * 0.42), uvFlip: true });
   ctx.torso = torso;
 
@@ -235,12 +265,12 @@ export function buildBody(spec) {
     B.gore(torso, L0, R0, short ? s.trim : (t) => mix(neckD, skin, clamp(0.35 + t * 1.2, 0, 1)), { lift: 0.0028, nu: 12 });
     const under = ease([...back(-1, 6), ...side(-1, 0.004, yX + 0.002, 8)]), over = ease([...back(1, 6), ...side(1, 0, yX, 8)]);
     if (!short) { const xe = fem ? 0.05 : 0.056; for (let i = 1; i <= 9; i++) { const t = i / 9; over.push(on(-xe * Math.pow(t, 0.8), lerp(yX, yW + 0.035, t))); } }
-    B.band(torso, under, wd, shade(s.trim, -0.045), { lift: 0.0078, sub: 2, line: false, stand: 0.3, edge: dark(s.trim) });
-    B.band(torso, over, wd, s.trim, { lift: 0.0115, sub: 2, line: false, stand: 0.3, edge: dark(s.trim) });
+    B.band(torso, under, wd, shade(s.trim, -0.045), { lift: 0.0078, sub: 2, line: false, stand: 0.3, smooth: b2 ? 10 : 0, edge: dark(s.trim) });
+    B.band(torso, over, wd, s.trim, { lift: 0.0115, sub: 2, line: false, stand: 0.3, smooth: b2 ? 10 : 0, edge: dark(s.trim) });
     // 동정: 깃의 안쪽 가장자리를 두른 흰 띠. 깃과 같은 길을 따라가므로 서로 엇갈리지 않는다
     if (dj && !short) {
-      B.band(torso, under, wd, dj, { lift: 0.0094, sub: 2, line: false, stand: 0.3, span: [0.36, 1] });
-      B.band(torso, over.slice(0, 15), wd, dj, { lift: 0.0133, sub: 2, line: false, stand: 0.3, span: [-1, -0.36] });
+      B.band(torso, under, wd, dj, { lift: 0.0094, sub: 2, line: false, stand: 0.3, smooth: b2 ? 10 : 0, span: [0.36, 1] });
+      B.band(torso, over.slice(0, 15), wd, dj, { lift: 0.0133, sub: 2, line: false, stand: 0.3, smooth: b2 ? 10 : 0, span: [-1, -0.36] });
     }
   }
   // 고름(여성 저고리의 긴 리본)
@@ -286,16 +316,26 @@ export function buildBody(spec) {
         [yA + 0.065, 0.045, 0.048, s.ankleTie || shade(pc, -0.12)], [yA + 0.045, 0.043, 0.046], [yA + 0.04, 0.038, 0.042, boot], [yA + 0.01, 0.036, 0.042],
       ];
     }
+    if (b2 && (wrap || hi)) {
+      // 허벅지에서 무릎으로 가늘어졌다가 종아리가 뒤로 부풀고 발목에서 모이는 다리
+      const wc = hi ? boot : wrap, y1 = hi ? clamp(hi, yA + d.shin * 0.4, yKnee - 0.07) : yA + d.shin * 0.62, cuff = hi ? s.bootTrim || shade(boot, 0.09) : wrap, q = (t) => lerp(yA, yKnee, t), kn = yKnee, th = (t) => lerp(kn, yH, t);
+      pts = [
+        [yH - 0.02, 0.074 * lt * b2.thigh, 0.084 * lt, tc, 0, -0.004], [th(0.66), 0.076 * lk * b2.thigh, 0.087 * lk * b2.thigh, , -sx * 0.002, 0.004], [th(0.36), 0.066 * lk * b2.thigh, 0.076 * lk * b2.thigh, , 0, 0.009], [th(0.12), 0.0555 * lk, 0.062 * lk, , 0, 0.009], [kn, 0.05 * lk, 0.055 * lk, , 0, 0.009],
+        [kn - 0.035, 0.0495 * lk, 0.054 * lk, , 0, 0.004], ...(tc !== pc ? [[kn - 0.035, 0.0495 * lk, 0.054 * lk, pc, 0, 0.004]] : []), [y1 + 0.028, 0.056 * lk, 0.062 * lk, , 0, -0.004], [y1 + 0.004, 0.0525 * lk, 0.058 * lk, , 0, -0.007],
+        [y1 + 0.004, 0.0565 * lk, 0.0625 * lk, cuff, 0, -0.008], [y1 - 0.018, 0.0565 * lk, 0.063 * lk, , 0, -0.01], [y1 - 0.018, 0.054 * lk, 0.0605 * lk, wc, 0, -0.01],
+        [lerp(yA, y1, 0.72), 0.054 * lk, 0.0625 * lk, , 0, -0.016], [lerp(yA, y1, 0.48), 0.0455 * lk, 0.053 * lk, , 0, -0.013], [lerp(yA, y1, 0.26), 0.036 * lk, 0.042 * lk, , 0, -0.007], [lerp(yA, y1, 0.12), 0.032 * lk, 0.038 * lk, , 0, -0.004], [yA + 0.004, 0.034 * lk, 0.042 * lk, boot],
+      ];
+    }
     tied = pts.findIndex((q) => q[3] && q[3] !== tc && q[3] !== pc);
     if (tied < 0) tied = pts.length;
     ctx.legs[Ln] = col(B, x, 0, pts, lw, { seg: 16, capStart: 'round', uv: (u, t) => { const i = Math.round(t * (pts.length - 1)); return clothUV(u * 0.5 + (sx > 0 ? 0 : 0.5), i < tied ? 0.2 + 0.55 * (i / (tied - 1)) : 0); },
       shape: (a, i) => (i > 1 && i < tied && !hidden ? 1 + 0.028 * Math.sin(a * 5 + 1) * (i / tied) : 1) });
     // 발: 발등이 높고 코가 살짝 들린 신, 밝은 밑창
-    const ft = 'foot' + Ln, a = -d.ankle, sole = s.sole || mix(boot, '#cbb894', 0.45);
+    const ft = 'foot' + Ln, a = -d.ankle, fk = b2?.foot || 1, sole = s.sole || mix(boot, '#cbb894', 0.45);
     B.sweep([[-0.064, 0.036, 0.021, 0.026], [-0.048, 0.04, 0.031, 0.034], [-0.012, 0.047, 0.036, 0.041], [0.032, 0.04, 0.04, 0.033], [0.072, 0.031, 0.0425, 0.024], [0.108, 0.027, 0.038, 0.019], [0.137, 0.03, 0.026, 0.0155], [0.156, 0.04, 0.011, 0.01]]
-      .map(([z, y, rx, rz]) => ({ p: [0, a + y, z], rx, rz, col: boot })), { seg: 12, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round', capSeg: 2 });
+      .map(([z, y, rx, rz]) => ({ p: [0, a + y, z * fk], rx: rx * fk, rz, col: boot })), { seg: 12, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round', capSeg: 2 });
     B.sweep([[-0.066, 0.012, 0.022], [-0.045, 0.008, 0.034], [0, 0.007, 0.036], [0.05, 0.007, 0.0435], [0.095, 0.007, 0.043], [0.132, 0.011, 0.031], [0.153, 0.024, 0.013]]
-      .map(([z, y, rx]) => ({ p: [0, a + y, z], rx, rz: 0.0075, col: sole })), { seg: 8, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round', capSeg: 2, capLen: 0.008 });
+      .map(([z, y, rx]) => ({ p: [0, a + y, z * fk], rx: rx * fk, rz: 0.0075, col: sole })), { seg: 8, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round', capSeg: 2, capLen: 0.008 });
   }
 
   // ---- 자락(도포·쾌자) 또는 치마
@@ -332,12 +372,12 @@ export function buildBody(spec) {
       B.add(g, s.apron, { bone: 'hips' });
     }
   } else if (s.coatLen > 0) {
-    const topY = yW - 0.03, len = s.coatLen, fl = s.coatFlare, wide = Math.max(0, lk - 1) * 0.1;
+    const topY = yW - 0.03, len = s.coatLen, fl = s.coatFlare, wide = b2 ? 0 : Math.max(0, lk - 1) * 0.1, fp = (t) => (b2 ? 1 - Math.pow(1 - t, 2.8) : Math.pow(t, 0.55));
     const c = s.coatSkirt || top2, c2 = shade(c, -0.06, 0.6);
     const n = s.coatPattern ? 14 : 6, rings = [];
     for (let i = 0; i <= n; i++) {
       const t = i / n, y = topY - len * t;
-      const more = wide * Math.min(1, t * 5), r = lerp(lerp(hipR, waistR, 0.8) + 0.007, fl, Math.pow(t, 0.55)) + more, rz = lerp(0.087 + bz, fl * 0.86, Math.pow(t, 0.55)) + more;
+      const more = wide * Math.min(1, t * 5), r = lerp(lerp(hipR, waistR, 0.8) + 0.007, fl, fp(t)) + more, rz = lerp(0.087 + bz, fl * 0.86, fp(t)) + more;
       const hem = s.hem && i === n;
       if (hem) rings.push({ p: [0, y + 0.035, 0], rx: r - 0.002, rz: rz - 0.002, col: mix(c, c2, t) }, { p: [0, y + 0.035, 0], rx: r - 0.001, rz: rz - 0.001, col: s.hem });
       rings.push({ p: [0, y, bz * 0.5 * (1 - t)], rx: r, rz, col: hem ? s.hem : mix(c, c2, t) });
@@ -414,6 +454,12 @@ export function buildBody(spec) {
       pts = [...cap(0.05 * k, top), [ySh - 0.13, 0.049 * k, 0.053 * k], [yEl + 0.055, 0.044 * k, 0.047 * k], [yEl + 0.022, 0.0415 * k, 0.045 * k, , 0, -0.002], [yEl - 0.012, 0.042 * k, 0.045 * k, , 0, -0.002], [yEl - 0.05, 0.0435 * k, 0.046 * k],
         [yEl - 0.075, 0.041 * k, 0.044 * k], [yEl - 0.075, 0.039 * k, 0.042 * k, br], [yEl - 0.12, 0.036 * k, 0.04 * k], [yWr + 0.045, 0.029 * k, 0.034 * k], [yWr + 0.012, 0.027 * k, 0.032 * k], [yWr + 0.012, 0.03 * k, 0.035 * k, s.bracerTrim || shade(br, 0.12)], [yWr - 0.004, 0.029 * k, 0.034 * k]];
     }
+    if (b2 && kind !== 'wide' && kind !== 'striped' && kind !== 'bare') {
+      // 세모근이 몸통에서 이어져 나오고, 팔꿈치에서 가늘어졌다가 아래팔이 살짝 부푼다
+      const br = s.bracer || top2, u = (t) => lerp(ySh, yEl, t), f = (t) => lerp(yEl, yWr, t);
+      pts = [[ySh + 0.004, 0.026 * k, 0.04 * k, top, -sx * 0.05], [ySh - 0.008, 0.042 * k, 0.05 * k, , -sx * 0.032], [ySh - 0.032, 0.0525 * k, 0.056 * k, , -sx * 0.016], [ySh - 0.07, 0.0535 * k, 0.058 * k, , -sx * 0.006], [u(0.46), 0.0485 * k, 0.054 * k, , 0, 0.002], [u(0.74), 0.0415 * k, 0.046 * k, , 0, 0.001], [yEl + 0.008, 0.038 * k, 0.0425 * k, , 0, -0.003],
+        [f(0.12), 0.0405 * k, 0.045 * k, , sx * 0.002, 0], [f(0.27), 0.041 * k, 0.0455 * k, , sx * 0.002], [f(0.27), 0.0385 * k, 0.043 * k, br, sx * 0.002], [f(0.5), 0.035 * k, 0.041 * k, , sx * 0.001], [f(0.8), 0.0275 * k, 0.034 * k], [yWr + 0.012, 0.0265 * k, 0.0325 * k], [yWr + 0.012, 0.0295 * k, 0.0355 * k, s.bracerTrim || shade(br, 0.12)], [yWr - 0.004, 0.0285 * k, 0.0345 * k]];
+    }
     ctx.arms[Ln] = col(B, x, 0, pts, aw, { seg: 16, capStart: 'round', capLen: 0.008, capEnd: 'flat', uv: kind === 'wide' ? clothUV : null, uvFlip: false });
     if (kind === 'wide') {
       // 소매 배래: 팔 아래로 늘어지는 주머니(중력에 따라 흔들린다)
@@ -467,9 +513,11 @@ export function buildBody(spec) {
   }
 
   // ---- 머리
-  B.add(headGeometry(R, { nose: fem ? 0.82 : 1, brow: fem ? 0.4 : 1, jaw: fem ? -0.03 : 0.035, ...s.skull }), null, { bone: 'head', pos: hc, keepUV: true });
-  addEars(B, R, hc, skin);
-  addHair(B, s, d, hc, ctx);
+  const art = s.art, sk = art?.face && art.face !== '0' && skullOf(art.face, fem, art.skull);
+  if (sk) { B.add(headGeometry2(R, sk), null, { bone: 'head', pos: hc, keepUV: true }); addEars2(B, R, hc, skin, sk); }
+  else { B.add(headGeometry(R, { nose: fem ? 0.82 : 1, brow: fem ? 0.4 : 1, jaw: fem ? -0.03 : 0.035, ...s.skull }), null, { bone: 'head', pos: hc, keepUV: true }); addEars(B, R, hc, skin); }
+  if (art?.hair) addHair2(B, s, d, hc, ctx, sk || skullOf('A', fem)); else addHair(B, s, d, hc, ctx);
+  if (art?.trait) addTrait(B, s, d, hc, ctx, sk);
   addHat(B, s, d, hc, ctx);
   if (s.mask) addMask(B, s, d, hc);
   if (s.hat === 'headband') {
@@ -510,7 +558,7 @@ export function buildBody(spec) {
     glowGeometry = G.build();
   }
   const geometry = B.build();
-  const face = faceTextures({ style: fem ? 'f' : 'm', skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), ...(s.face || {}) });
+  const face = faceTextures({ style: fem ? 'f' : 'm', skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), ...(art?.hair ? { hairArt: 1, hairTip: art.hair.tip } : null), ...(sk ? { art: art.face, ...art.paint } : s.face || {}) });
   return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, levels: L };
 }
 
