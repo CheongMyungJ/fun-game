@@ -153,6 +153,22 @@ const INK = {
   // 붉은 눈화장과 이마 점
   2(g, o) { for (const s of [-1, 1]) { glow(g, s * (o.eyeX + 0.14), o.eyeY + 0.06, 0.2, 0.13, '#e0304a', 0.6); g.fillStyle = rgba('#d42a48', 0.92); brush(g, curve([[s * (o.eyeX + 0.12), o.eyeY + o.eyeH * 0.5 + 0.03], [s * (o.eyeX + 0.22), o.eyeY + o.eyeH * 0.44 + 0.02], [s * (o.eyeX + 0.3), o.eyeY + o.eyeH * 0.6 + 0.02], [s * (o.eyeX + 0.37), o.eyeY + o.eyeH + 0.02]], 12), (t) => 0.045 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2))); } g.fillStyle = '#d42a48'; g.beginPath(); g.moveTo(0, 0.3); g.quadraticCurveTo(0.06, 0.18, 0, 0.1); g.quadraticCurveTo(-0.06, 0.18, 0, 0.3); g.fill(); },
 };
+// 표정: 본디 치수에서 바꿀 것만 돌려준다. shut: 감은 눈(true) 또는 한쪽만(1 왼쪽, -1 오른쪽)
+const up = (v, d, m = 1) => Math.min(m, (v || 0) + d);
+const EXPR = {
+  smile: (o) => ({ smile: o.smile + 0.03, mouthW: o.mouthW * 1.12, blush: up(o.blush, 0.16), lid: o.lid === 'sharp' ? 'sharp' : 'smile', eyeH: o.eyeH * 0.94 }),
+  joy: (o) => ({ shut: true, happy: true, mouth: 'D', mouthK: 1.24, mouthD: 0.14, smile: 0.035, blush: up(o.blush, 0.34), browGap: o.browGap + 0.02, browAng: o.browAng * 0.4 - 0.01 }),
+  laugh: (o) => ({ shut: true, happy: true, mouth: 'D', mouthK: 1.46, mouthD: 0.21, smile: 0.05, blush: up(o.blush, 0.4), browGap: o.browGap + 0.045, browAng: -0.02, browArch: (o.browArch || 0) + 0.02 }),
+  bright: (o) => ({ mouth: 'D', mouthK: 1.2, mouthD: 0.13, smile: 0.034, blush: up(o.blush, 0.28), browGap: o.browGap + 0.02 }),
+  wink: (o) => ({ shut: -1, happy: true, mouth: 'D', mouthK: 1.1, mouthD: 0.11, smile: 0.034, blush: up(o.blush, 0.3), browGap: o.browGap + 0.015 }),
+  proud: (o) => ({ shut: true, happy: false, smile: o.smile + 0.035, mouthW: o.mouthW * 1.1, blush: up(o.blush, 0.1), browGap: o.browGap + 0.03 }),
+  sad: (o) => ({ mouth: 'wave', mouthK: 0.92, eyeH: o.eyeH * 0.9, iy: o.iy - 0.02, browAng: -0.075, browArch: 0.004, browGap: o.browGap + 0.015, tears: 1, blush: up(o.blush, 0.12) }),
+  cry: (o) => ({ shut: true, happy: false, mouth: 'wave', mouthK: 1.15, browAng: -0.095, browArch: 0, browGap: o.browGap + 0.01, tears: 2, blush: up(o.blush, 0.3) }),
+  wow: (o) => ({ eyeH: o.eyeH * 1.17, irx: o.irx * 0.84, iry: o.iry * 0.84, mouth: 'o', mouthK: 1.1, browGap: o.browGap + 0.075, browAng: o.browAng * 0.3 }),
+  angry: (o) => ({ eyeH: o.eyeH * 0.9, browAng: Math.max(0.085, o.browAng + 0.06), browArch: 0.004, browGap: Math.max(0.012, o.browGap - 0.05), mouth: 'tight', mouthK: 1.02 }),
+  doze: (o) => ({ shut: true, happy: false, mouth: 'sip', browGap: o.browGap + 0.02, browAng: -0.02 }),
+};
+export const EXPRESSIONS = Object.keys(EXPR);
 const cache = new Map();
 // o: { imp 인상, fem, skin, eye, brow, lash, hair…, ...덮어쓸 치수 } → { open, closed }  (THREE.CanvasTexture)
 export function faceTextures(o) {
@@ -161,18 +177,26 @@ export function faceTextures(o) {
   const key = JSON.stringify(o);
   let t = cache.get(key);
   if (t) return t;
-  const make = (closed) => {
+  const make = (closed, st1 = st) => {
     const cv = document.createElement('canvas');
     cv.width = ATLAS_W * RES; cv.height = ATLAS_H * RES;
     const g = cv.getContext('2d');
     g.scale(RES, RES); g.lineCap = 'round'; g.lineJoin = 'round';
-    drawFace(g, st, closed || st.alwaysClosed);
+    drawFace(g, st1, closed === true || st1.alwaysClosed ? true : closed);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     return tex;
   };
-  t = { open: make(false), closed: st.alwaysClosed || st.blank ? null : make(true), key, refs: 0 };
+  t = { open: make(false), closed: st.alwaysClosed || st.blank ? null : make(true), key, refs: 0, ex: new Map() };
+  // 표정: 처음 지을 때 그려 두고 나눠 쓴다. shut: 눈을 깜빡인 모습
+  t.expr = (name, shut) => {
+    const E = EXPR[name];
+    if (!E || st.blank) return shut ? t.closed : t.open;
+    const o = { ...st, ...E(st) }, sh = shut || o.shut || false, id = name + '|' + sh;
+    if (!t.ex.has(id)) t.ex.set(id, make(sh, o));
+    return t.ex.get(id);
+  };
   if (!t.closed) t.closed = t.open;
   cache.set(key, t);
   return t;
@@ -182,5 +206,6 @@ export const holdFace = (t) => { t.refs++; };
 export function dropFace(t) {
   if (--t.refs > 0 || cache.get(t.key) !== t) return;
   cache.delete(t.key);
+  for (const x of t.ex.values()) x.dispose();
   t.open.dispose(); if (t.closed !== t.open) t.closed.dispose();
 }

@@ -139,7 +139,7 @@ export function handleCast(world, p, msg) {
   if (a.mp && p.mp < a.mp) return no('mp');
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
-  p.grip = false;
+  p.grip = false; p.emo = null;
   stopLife(world, p, ''); standUp(world, p);
   if (p.tame) endTame(world, p, '');
   dismount(world, p, 'act');

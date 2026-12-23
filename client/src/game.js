@@ -7,6 +7,7 @@ import { Ambient } from './engine/ambient.js';
 import { TownLife } from './townlife.js';
 import { Home } from './home.js';
 import { Inn } from './inn.js';
+import { Emotes } from './emotes.js';
 import { Bench } from './bench.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
@@ -76,6 +77,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
+    this.emotes = new Emotes(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -218,7 +220,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
+        this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -231,7 +233,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
+    this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -678,7 +680,7 @@ export class Game {
     this.arts.update(dt);
     this.dun.update(dt);
     dt = real;
-    this.inn.update(dt); this.home.update(dt);
+    this.inn.update(dt); this.home.update(dt); this.emotes.update(dt);
 
     // 날씨와 낮밤
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());

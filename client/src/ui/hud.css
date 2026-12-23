@@ -569,3 +569,22 @@
 .bn-row strong { font-size: 17px; margin-right: 5px; font-variant-numeric: tabular-nums; } .bn-row small { color: var(--paper-dim); font-size: 11px; }
 .bn-row i { font-style: normal; font-size: 13px; font-weight: 700; } .bn-row i.good { color: #7fe0a0; } .bn-row i.fair { color: #ffd45e; } .bn-row i.bad { color: #ff8f86; }
 .bn-res p { margin: 4px 0; } .bn-foot { font-size: 11.5px !important; color: var(--paper-dim) !important; }
+
+/* ---------------- 감정 표현 ---------------- */
+.emo-btn { position: absolute; left: calc(27% - 20px); bottom: calc(16px + 46 * var(--u) + var(--safe-b)); width: calc(38 * var(--u)); height: calc(38 * var(--u)); border-radius: 50%; background: var(--hud-bg); display: grid; place-items: center; }
+.emo-btn svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); color: #fff; }
+#hud:is(.beating, .taming, .decor, .at-inn) .emo-btn { display: none; }
+.hud-emo { position: absolute; z-index: 6; left: calc(8px + var(--safe-l)); top: calc(8px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); width: clamp(238px, 37%, 340px); display: flex; flex-direction: column; border-radius: 16px; background: rgba(16, 22, 30, 0.92); box-shadow: 0 8px 26px rgba(4, 8, 14, 0.45); animation: ehin 0.18s ease-out; }
+@keyframes ehin { from { opacity: 0; transform: translateX(-14px); } }
+.eh-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 6px 14px; } .eh-top b { flex: 1; font-size: 14px; }
+.eh-photo svg { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px; }
+.eh-x { width: 34px; height: 34px; display: grid; place-items: center; color: var(--paper-2); } .eh-x svg { width: 18px; height: 18px; }
+.eh-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 10px 10px; touch-action: pan-y; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
+.eh { position: relative; padding: 0 0 5px; border-radius: 11px; background: var(--fill-2); font-size: 10.5px; font-weight: 600; color: var(--paper); overflow: hidden; }
+.eh .pic { display: block; width: 100%; aspect-ratio: 1; background: linear-gradient(#4a6078, #2c3a4a); } .eh span { display: block; margin-top: 4px; white-space: nowrap; }
+.eh.on { background: var(--accent); color: #1a130a; } .eh:active { filter: brightness(1.2); }
+.emo-mark { position: absolute; z-index: 5; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; animation: emoup 1.4s ease-out forwards; }
+.emo-mark svg { width: 100%; height: 100%; display: block; } .emo-mark b { font-style: normal; font-size: 19px; font-weight: 800; color: #fff; -webkit-text-stroke: 3.5px #2a1c30; paint-order: stroke fill; }
+.emo-mark.fall { width: 13px; height: 13px; margin: -6px 0 0 -6px; animation: emofall 0.75s ease-in forwards; }
+@keyframes emoup { 0% { opacity: 0; transform: translate(0, 4px) scale(0.4); } 18% { opacity: 1; transform: translate(calc(var(--dx) * 0.25), -8px) scale(1.12); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -58px) scale(0.95); } }
+@keyframes emofall { 0% { opacity: 0; transform: translateX(calc(var(--dx) * 0.3)); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * 0.7), 40px); } }

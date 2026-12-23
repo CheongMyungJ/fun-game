@@ -43,6 +43,7 @@
 //  tamePull  { dt }                            고삐 당기기. dt: 표시가 움직이기 시작하고 지난 ms    tameQuit {} 놓아주기
 //  mateGo    { id, slot: 0|1|-1 }              동료 고르기(mates.js). 0 길동무 | 1 던전 동무 | -1 쉬게 하기
 //  mateGift  { id, item }                      동료와 음식 나누기(하루 세 번)
+//  emo       { k }                          감정 표현(emotes.js 의 이름). 빈 글이면 이어지던 몸짓을 그만둔다   ← { t:'emo', id, k } 둘레 사람에게
 //  inn       주막(inn.js, tavern.js). { a:'sit', i: 주막, s: 자리 } 앉기   { a:'up' } 일어나기   { a:'order' } 한 상 시키기   { a:'talk' } 소문 듣기
 //  home      우리 집(home.js, plot.js). 자리는 집터 안의 좌표, r 은 0~7(45도씩)
 //            { a:'go', id? } 들어가기(id: 친구나 같은 문파 사람의 캐릭터)   { a:'out' } 나가기   { a:'up' } 고쳐 짓기   { a:'open', v } 놀러 올 수 있는 사람

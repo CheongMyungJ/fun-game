@@ -517,7 +517,7 @@ export function buildBody(spec) {
   }
   const geometry = B.build();
   const face = faceTextures({ imp: s.imp, fem, skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), hairTip: s.hairdo.tip, ...s.face });
-  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, levels: L };
+  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, levels: L, long: s.coatLen > 0.5 || !!s.skirt };
 }
 
 const _hp = new THREE.Vector3();
@@ -553,6 +553,16 @@ const SIT_LOW = {
   hips: [-0.06, 0, 0], spine: [0.1, 0, 0], head: [-0.04, 0, 0], legL: [-1.42, 0.62, 0.3], legR: [-1.42, -0.62, -0.3], shinL: [2.15, 0.5, 0.35], shinR: [2.15, -0.5, -0.35], footL: [0.5, 0, 0], footR: [0.5, 0, 0],
   armL: [-0.42, 0, 0.2], armR: [-0.42, 0, -0.2], foreL: [-0.8, -0.5, 0], foreR: [-0.8, 0.5, 0], handL: [0.2, 0, 0], handR: [0.2, 0, 0],
 };
+// 맨땅에 편히 앉기: 한쪽 무릎을 세워 팔을 얹고, 다른 다리는 접어 바닥에 붙인다
+const SIT_EASY = {
+  hips: [-0.16, 0, 0], spine: [0.2, 0.06, 0], head: [-0.02, 0, 0], legR: [-2.21, 0.04, -0.1], shinR: [2.11, 0, 0], legL: [-2.88, 0.77, 1.55], shinL: [2.06, 0, 0], footL: [0.5, 0, 0],
+  armR: [-1.28, 0.06, -0.12], foreR: [-0.5, 0.35, 0], handR: [0.5, 0, 0], armL: [0.12, 0, 0.3], foreL: [-0.12, 0, 0], handL: [-0.3, 0, 0],
+};
+// 긴 옷을 입었으면 무릎을 꿇고 단정히 앉는다
+const SIT_FORMAL = {
+  spine: [0.03, 0, 0], head: [0, 0, 0], legL: [-1.42, 0.12, 0.1], shinL: [2.96, 0, 0], legR: [-1.42, -0.12, -0.1], shinR: [2.96, 0, 0],
+  armL: [-0.46, -0.1, 0.08], armR: [-0.46, 0.1, -0.08], foreL: [-0.72, -0.42, 0], foreR: [-0.72, 0.42, 0], handL: [0.1, 0, 0], handR: [0.1, 0, 0],
+};
 const SIT_HIGH = {
   hips: [0.02, 0, 0], spine: [0.04, 0, 0], legL: [-1.5, 0.12, 0.1], legR: [-1.5, -0.12, -0.1], shinL: [1.42, 0, 0], shinR: [1.42, 0, 0],
   armL: [-0.5, 0, 0.14], armR: [-0.5, 0, -0.14], foreL: [-0.72, -0.3, 0], foreR: [-0.72, 0.3, 0], handL: [0.2, 0, 0], handR: [0.2, 0, 0],
@@ -567,6 +577,7 @@ export class Figure extends RigModel {
     super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: 0.0062, toon: { rim: 0.6, skin: true, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
+    this.long = !!body.long;          // 긴 옷자락
     this.I = rig.index;
     this.stature = (d.hipY + d.spineY + d.chestY + d.neckY + d.headY + d.headR * 1.15) * this.scale;   // 모자를 뺀 키
     this.S = new Float32Array(rig.size);
@@ -630,13 +641,14 @@ export class Figure extends RigModel {
 
   // 앉기. sit: { h 앉는 높이(m), low 책상다리, play 줄을 뜯는 중, sway 그네에서 발을 구르는 정도 -1~1 } | null
   setSit(sit) {
+    if (sit?.easy) this.sitEasy ||= makePose(this.rig, null, this.long ? SIT_FORMAL : SIT_EASY);
     if (sit) { this.sitLow ||= makePose(this.rig, null, SIT_LOW); this.sitHigh ||= makePose(this.rig, null, SIT_HIGH); }
     if (!!sit !== !!this.sit) for (const n of ['L', 'R']) { const k = sit ? 0.8 : 1; this.bones[this.I['leg' + n]].scale.set(k, 1, k); this.bones[this.I['shin' + n]].scale.set(1 / k, 1, 1 / k); }
     this.sit = sit;
   }
   _sitMotion(P, t) {
     const I = this.I, s = this.sit, br = Math.sin(t * 1.5 + this.seed), w = s.sway || 0;
-    P.set(s.low ? this.sitLow : this.sitHigh);
+    P.set(s.easy ? this.sitEasy : s.low ? this.sitLow : this.sitHigh);
     P[I.spine * 3] += 0.018 * br - w * 0.22; P[I.head * 3] -= 0.012 * br - w * 0.12; P[I.spine * 3 + 1] += 0.03 * Math.sin(t * 0.37 + this.seed);
     if (w) for (const n of ['L', 'R']) { P[I['shin' + n] * 3] -= w * 0.75; P[I['arm' + n] * 3] -= 0.55; P[I['fore' + n] * 3] -= 0.55; }
     if (s.eat) {         // 상 앞에서: 이따금 오른손으로 잔을 들어 마시고, 말할 때는 손짓을 한다
@@ -724,13 +736,17 @@ export class Figure extends RigModel {
     super.update(dt);
   }
 
+  // 표정(models/face.js 의 EXPR 이름). 빈 값이면 본디 얼굴
+  setExpr(name) { name ||= ''; if (name === (this.expr || '')) return; this.expr = name; this._look(false); }
+  _look(shut) { this._shut = shut; this.material.map = this.expr ? this.face.expr(this.expr, shut) : shut ? this.face.closed : this.face.open; }
+
   afterUpdate(dt) {
     // 눈 깜빡임
-    if (this.face.closed === this.face.open) return;
+    if (this.face.closed === this.face.open && !this.expr) return;
     this._blink -= dt;
     if (this._blink < 0) {
-      if (this.material.map === this.face.open && !this.dead) { this.material.map = this.face.closed; this._blink = 0.11; }
-      else if (!this.dead) { this.material.map = this.face.open; this._blink = 1.8 + Math.random() * 3.6; }
+      if (!this._shut && !this.dead) { this._look(true); this._blink = 0.11; }
+      else if (!this.dead) { this._look(false); this._blink = 1.8 + Math.random() * 3.6; }
     }
     if (this.dead && this.material.map !== this.face.closed) this.material.map = this.face.closed;
   }

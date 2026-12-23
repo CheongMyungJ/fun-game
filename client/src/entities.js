@@ -188,6 +188,7 @@ export class Entities {
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
         if (e.inn) this.game.inn.seat(ent, ...e.inn);
+        if (e.emo) this.later(0.3, () => { if (this.map.get(ent.id) === ent) this.game.emotes.show(ent, e.emo); });
       } else if (e.k === 'h') {
         // 들말
         const c = COATS[e.c];

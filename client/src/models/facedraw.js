@@ -52,7 +52,7 @@ export function drawFeatures(g, o, closed, H) {
     // 눈두덩: 옅은 그늘과 눈화장
     glow(g, 0.04 * w, 0.42 * h, 0.6 * w, 0.34 * h + 0.05, line, 0.2);
     if (o.shadow) { glow(g, 0.26 * w, 0.4 * h, 0.44 * w, 0.24 * h + 0.06, o.shadow, o.shadowA); glow(g, 0.4 * w, -0.2 * h, 0.24 * w, 0.24 * h, o.shadow, o.shadowA * 0.6); }
-    if (closed) {
+    if (closed === true || closed === s) {
       const c = thru(S(o.happy ? [[-0.5, -0.24], [-0.26, 0.06], [0.04, 0.16], [0.32, 0.04], [0.52, -0.24]] : [[-0.5, -0.16], [-0.26, -0.32], [0.04, -0.38], [0.32, -0.28], [0.52, -0.06]]));
       g.fillStyle = lash; brush(g, c, (t) => T * (0.3 + 0.7 * sm(t * 1.5)) * (t > 0.93 ? (1 - t) / 0.07 : 1));
       if (o.lashes) for (const [t, l] of [[0.72, 0.06], [0.88, 0.075]]) { const p = c[Math.round(t * (c.length - 1))]; brush(g, [p, [p[0] + l * 0.75, p[1] - l * 0.5]], (q) => 0.024 * (1 - q)); }
@@ -119,8 +119,16 @@ export function drawFeatures(g, o, closed, H) {
     for (const [y, l] of [[0.24, 0.27], [0.34, 0.22]]) brush(g, curve([[-l, y], [-l * 0.3, y + 0.025], [l * 0.3, y - 0.01], [l, y + 0.015]], 12), (t) => w(t) * 0.8);
   }
   if (o.beard) H.drawBeard(g, o);
+  // 눈물: 고인 방울(1) 또는 볼을 타고 흐르는 줄기(2)
+  if (o.tears) for (const s of [-1, 1]) {
+    const x = s * (o.eyeX + 0.07), y0 = o.eyeY - o.eyeH * 0.42, len = o.tears > 1 ? 0.42 : 0.15;
+    const q = g.createLinearGradient(0, y0, 0, y0 - len); q.addColorStop(0, 'rgba(150,214,255,0.5)'); q.addColorStop(1, 'rgba(120,196,255,0.95)');
+    g.fillStyle = q; g.beginPath(); g.moveTo(x - 0.018, y0); g.quadraticCurveTo(x - 0.05, y0 - len * 0.7, x - 0.044, y0 - len); g.arc(x, y0 - len, 0.044, PI, 0, false); g.quadraticCurveTo(x + 0.05, y0 - len * 0.7, x + 0.018, y0); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x - 0.014, y0 - len + 0.012, 0.011, 0.016, 0, 0, 7); g.fill();
+  }
   // 입
   const y = o.mouthY, mw = o.mouthW, sl = o.smile, A = o.lipA, k = o.lipK ?? 1;
+  if (o.mouth) { drawMouth(g, o, y, mw, sl, { glow, rgba, brush, line }); return; }
   if (A > 0.3) {
     g.fillStyle = rgba(o.lip, 0.78 * Math.min(1, A)); g.beginPath(); g.moveTo(-mw * 0.47, y + sl * 0.9); g.quadraticCurveTo(-mw * 0.2, y + 0.036 * k, -mw * 0.07, y + 0.034 * k); g.quadraticCurveTo(0, y + 0.02 * k, mw * 0.07, y + 0.034 * k); g.quadraticCurveTo(mw * 0.2, y + 0.036 * k, mw * 0.47, y + sl * 0.9); g.quadraticCurveTo(0, y - 0.02, -mw * 0.47, y + sl * 0.9); g.fill();
     const q = g.createLinearGradient(0, y, 0, y - 0.07 * k); q.addColorStop(0, rgba(o.lip, 0.85 * Math.min(1, A))); q.addColorStop(1, rgba(tone(o.lip, 0.1), 0.5 * Math.min(1, A))); g.fillStyle = q;
@@ -131,4 +139,32 @@ export function drawFeatures(g, o, closed, H) {
   g.fillStyle = o.mouthCol || '#7e3436'; brush(g, ml, (t) => 0.0175 * (0.34 + 0.66 * Math.pow(Math.sin(PI * t), 0.5)));
   for (const s of [-1, 1]) glow(g, s * mw * 0.53, y + sl, 0.022, 0.018, line, 0.45);
   glow(g, 0, y - 0.105 * k, mw * 0.34, 0.02, line, 0.4);
+}
+
+// 표정의 입: D 활짝 웃는 입, o 놀란 입, wave 울먹이는 입, tight 꾹 다문 입, sip 조는 입
+function drawMouth(g, o, y, mw, sl, { glow, rgba, brush, line }) {
+  const ink = o.mouthCol || '#7e3436', W = mw * (o.mouthK || 1);
+  if (o.mouth === 'D') {
+    const d = o.mouthD || 0.15, top = () => { g.moveTo(-W / 2, y + sl); g.quadraticCurveTo(0, y - 0.012, W / 2, y + sl); };
+    g.fillStyle = '#7a2430'; g.beginPath(); top(); g.bezierCurveTo(W * 0.42, y - d * 0.9, W * 0.2, y - d, 0, y - d); g.bezierCurveTo(-W * 0.2, y - d, -W * 0.42, y - d * 0.9, -W / 2, y + sl); g.fill();
+    g.save(); g.clip();
+    g.fillStyle = '#ee7f7c'; g.beginPath(); g.ellipse(0, y - d * 1.02, W * 0.27, d * 0.5, 0, 0, 7); g.fill();
+    g.fillStyle = '#fffaf6'; g.beginPath(); top(); g.quadraticCurveTo(0, y - d * 0.36, -W / 2, y + sl); g.fill();
+    g.restore();
+    const e = []; for (let i = 0; i <= 14; i++) { const t = i / 14, x = -W / 2 + W * t; e.push([x, (1 - t) * (1 - t) * (y + sl) + 2 * t * (1 - t) * (y - 0.012) + t * t * (y + sl)]); }
+    g.fillStyle = ink; brush(g, e, (t) => 0.018 * (0.4 + 0.6 * Math.sin(PI * t)));
+    for (const s of [-1, 1]) glow(g, s * W * 0.54, y + sl, 0.03, 0.022, line, 0.5);
+  } else if (o.mouth === 'o') {
+    g.fillStyle = '#7a2430'; g.beginPath(); g.ellipse(0, y - 0.03, W * 0.2, W * 0.26, 0, 0, 7); g.fill();
+    g.fillStyle = '#d9666a'; g.beginPath(); g.ellipse(0, y - 0.03 - W * 0.13, W * 0.13, W * 0.09, 0, 0, 7); g.fill();
+    g.strokeStyle = ink; g.lineWidth = 0.014; g.beginPath(); g.ellipse(0, y - 0.03, W * 0.2, W * 0.26, 0, 0, 7); g.stroke();
+  } else if (o.mouth === 'wave') {
+    g.fillStyle = ink; const p = []; for (let i = 0; i <= 20; i++) { const t = i / 20; p.push([(t - 0.5) * W, y - 0.012 * Math.cos(t * PI * 4) - Math.pow(Math.abs(t - 0.5) * 2, 2) * 0.045]); }
+    brush(g, p, (t) => 0.02 * (0.35 + 0.65 * Math.sin(PI * t))); glow(g, 0, y - 0.075, W * 0.36, 0.022, line, 0.5);
+  } else if (o.mouth === 'tight') {
+    const p = [[-W / 2, y - 0.03], [-W * 0.2, y + 0.012], [W * 0.2, y + 0.012], [W / 2, y - 0.03]];
+    g.fillStyle = ink; brush(g, thru(p, 8), (t) => 0.023 * (0.4 + 0.6 * Math.sin(PI * t))); for (const s of [-1, 1]) glow(g, s * W * 0.55, y - 0.035, 0.03, 0.02, line, 0.5);
+  } else {
+    g.fillStyle = '#7a2430'; g.beginPath(); g.ellipse(0, y - 0.018, W * 0.11, W * 0.085, 0, 0, 7); g.fill();
+  }
 }

@@ -24,6 +24,7 @@ import { pawnMsg } from './pawns.js';
 import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
 import { horseLook } from '../../shared/horses.js';
 import { innMsg, innSecond, standUp } from './inn.js';
+import { emoteOf } from './emote.js';
 import { updateMates, matesSecond, syncBand, clearBand } from './mates.js';
 import { updateEffects } from './effects.js';
 import { updateScenes, scanScenes } from './errand.js';
@@ -222,7 +223,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, inn: innMsg(this, e) };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };

@@ -13,6 +13,8 @@ import { holdFace, dropFace } from './face.js';
 import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from './second.js';
 import { armsOf, armTrack, ArmSpring, poseArms, gripAt, gripLeft } from './arms.js';
 import { Chain } from './chain.js';
+import { EMOTE_ACTIONS } from './emotes.js';
+import { EMOTE, BEAT } from '@shared/emotes.js';
 
 const PI = Math.PI, _rod = new THREE.Vector3();
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -26,7 +28,7 @@ const CLASS_LOOK = {
   swordsman: {
     weapon: 'sword',
     spec: {
-      hands: { R: 'grip', L: 'both' },
+      hands: { R: 'both', L: 'both' },
       coat: '#2f55b4', coat2: '#274894', coatLen: 0.4, coatFlare: 0.225, trim: '#f4f0e6', hem: '#dcb65c',
       sash: '#bf372f', sashLen: 0.34, pants: '#efe9da', legWrap: '#333d57', boots: '#27222a',
       sleeve: 'narrow', bracer: '#3d2f2c', bracerTrim: '#e2b84a', hat: 'headband', hatColor: '#d8402f',
@@ -62,7 +64,7 @@ const CLASS_LOOK = {
   archer: {
     weapon: 'bow',
     spec: {
-      hands: { L: 'grip', R: 'both' },
+      hands: { L: 'both', R: 'both' },
       tie: '#e0c060',
       coat: '#3a8a62', coat2: '#2d7050', coatLen: 0.38, coatFlare: 0.23, trim: '#f6efdc', hem: '#dcbc62',
       sash: '#8a5a30', sashTails: 0, pants: '#ece2c6', boots: '#5d3f28', bootTop: 0.3, sole: '#3d2a1c',
@@ -93,7 +95,7 @@ const CLASS_LOOK = {
   mage: {
     weapon: 'staff',
     spec: {
-      hands: { R: 'grip', L: 'both' },
+      hands: { R: 'both', L: 'both' },
       coat: '#f5f7fb', coat2: '#dde7f5', coatLen: 0.78, coatFlare: 0.29, trim: '#5aa9e0', hem: '#5aa9e0', sashCord: '#e8c35a',
       sash: '#3a78d8', sashLen: 0.4, pants: '#e4eaf2', boots: '#2b2b38', sleeve: 'wide', cuff: '#5ab4f0', hat: 'gat',
     },
@@ -118,7 +120,7 @@ const CLASS_LOOK = {
   assassin: {
     weapon: 'dagger',
     spec: {
-      hands: { L: 'grip', R: 'grip' },
+      hands: { L: 'both', R: 'both' },
       tie: '#9a5fe0',
       coat: '#443a63', coat2: '#372f52', coatLen: 0.27, coatFlare: 0.2, trim: '#9266d0', hem: '#9266d0', dongjeong: null,
       sash: '#8a4fd0', sashLen: 0.26, pants: '#383050', legWrap: '#54407a', boots: '#27212f', sleeve: 'narrow', bracer: '#5e3f8a', bracerTrim: '#b88af0',
@@ -876,6 +878,7 @@ const ACTIONS = {
     ],
   },
 };
+Object.assign(ACTIONS, EMOTE_ACTIONS, { e_cheer: { ...ACTIONS.cheer, emote: true, open: true, hideWeapon: true } });
 const IDLES = { swordsman: 'idleSword', archer: 'idleBow', mage: 'idleStaff', assassin: 'idleDagger' };
 const FALLBACK = { swordsman: 'slashR', archer: 'shoot', mage: 'castFwd', assassin: 'stabR' };
 
@@ -952,6 +955,16 @@ class Character extends Figure {
     }
   }
 
+  // 감정 표현을 하는 동안 손을 편다. on: true 두 손, 'L' 왼손만(오른손은 주먹), false 두 주먹, undefined 본디대로
+  _openHands(on) {
+    this._opened = on !== undefined;
+    if (!this._opened) { this._handsFor(this.weaponKind); return; }
+    for (const Ln of ['L', 'R']) {
+      const g = this.bones[this.I['handG' + Ln]], o = this.bones[this.I['handO' + Ln]], op = on === true || on === Ln;
+      if (g) { g.scale.setScalar(op ? 0.001 : 1); o.scale.setScalar(op ? 1 : 0.001); }
+    }
+  }
+
   // 둘째 무기로 바꿔 쥔다(또는 되돌린다)
   setStance(two) {
     two = two ? 1 : 0;
@@ -984,7 +997,7 @@ class Character extends Figure {
   applyPose(P, groundW) {
     super.applyPose(P, groundW);
     if (!this._armQ) return;
-    if (this.dead || this.ride || this.sit) { for (const [n, i] of this._armQ.i.entries()) { this._armQ.q[n].copy(this.bones[i].quaternion); this._armQ.v[n].set(0, 0, 0); } return; }
+    if (this.dead || this.ride || this.sit || this.action?.def.emote) { for (const [n, i] of this._armQ.i.entries()) { this._armQ.q[n].copy(this.bones[i].quaternion); this._armQ.v[n].set(0, 0, 0); } return; }
     const a = this.action;
     this._armQ.step(P, this.D, a?.def, a ? Math.min(1, (a.t + LEAD) / a.dur) : 0, this._aw, lagCoefs(this._dt), this._lagMap);
   }
@@ -1015,7 +1028,7 @@ class Character extends Figure {
   update(dt) {
     const a = this.action;
     this._dt = Math.min(0.1, dt > 0 ? dt : 0);
-    if (a && a.def.top && (this.moveTarget > 0 || this.dead)) this.stop();
+    if (a && (a.def.top || a.def.emote) && (this.moveTarget > 0 || this.dead)) this.stop();
     if (a || this.ride || this.move > 0 || this.calmW < 0.98 || this.dead || this._stealth) this._idleT = Math.max(this._idleT, 4);
     else if ((this._idleT -= dt) <= 0) {
       this._idleT = 9 + Math.random() * 11;
@@ -1025,6 +1038,18 @@ class Character extends Figure {
     super.update(dt);
   }
 
+  // 감정 표현(shared/emotes.js). at: 춤의 박자를 맞출 시각(초). 손에 물건을 든 마을 사람은 팔 대신 고개로 답한다
+  emote(id, at = 0) {
+    const e = EMOTE[id];
+    if (!e || this.dead || this.ride) return false;
+    this.play('e_' + id, e.dur);
+    if (!this.action) return false;
+    if (this.action.def.dance) this.action.t = at % (BEAT * 64);
+    this.setExpr(e.face);
+    return true;
+  }
+  get emoting() { return this.action?.def.emote ? this.action.name.slice(2) : ''; }
+
   // 말하는 몸짓. 손에 물건을 든 사람은 고개만 끄덕인다
   gesture(dur = 1.7) { if (!this.action && !this.dead) this.play(this._grips ? 'nod' : 'talk', dur); }
 
@@ -1032,8 +1057,8 @@ class Character extends Figure {
     const set = this.two ? this._actionSet2 : this._actionSet;
     let a = set.get(name);
     if (a === undefined) {
-      let def = this.two ? ACTIONS2[name] || ACTIONS[name] || ACTIONS2[SECOND_FALLBACK[this.classId]] : ACTIONS[name] || ACTIONS[this._fallbackName];
-      if (def && this.two) def = armsOf(def, this.dims, this.hold);
+      let def = ACTIONS[name]?.emote ? ACTIONS[name] : this.two ? ACTIONS2[name] || ACTIONS[name] || ACTIONS2[SECOND_FALLBACK[this.classId]] : ACTIONS[name] || ACTIONS[this._fallbackName];
+      if (def && this.two && !def.emote) def = armsOf(def, this.dims, this.hold);
       a = def ? compileAction(this.rig, def.calm ? this.calm : this.stance, def) : null;
       if (this.two) armTrack(a, this.I);
       set.set(name, a);
@@ -1117,6 +1142,9 @@ class Character extends Figure {
   onAction(def) {
     if (this.classId) this.alertT = def.calm ? 0 : 4.5;       // 싸움 동작을 하면 한동안 싸움 자세를 지킨다
     this._weaponHidden = !!def.hideWeapon;
+    if (def.open !== undefined || this._opened) this._openHands(def.open);
+    if (!def.emote && this.expr) this.setExpr('');
+    if (!!def.sit !== !!this._satDown) { this._satDown = !!def.sit; this.setSit(def.sit ? { h: this.long ? 0.1 : 0.02, low: true, easy: true } : null); }
     this._applyWeaponVis();
     if (def.showRod) {
       if (!this.rod) {
@@ -1157,6 +1185,9 @@ class Character extends Figure {
 
   onActionEnd() {
     this._weaponHidden = false;
+    if (this._opened) this._openHands(undefined);
+    if (this.expr) this.setExpr('');
+    if (this._satDown) { this._satDown = false; this.setSit(null); }
     this._applyWeaponVis();
     if (this.rod) this.rod.visible = false;
     if (this.tool) this.tool.visible = false;

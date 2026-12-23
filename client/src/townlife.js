@@ -255,10 +255,17 @@ export class TownLife {
     if (!who.length) return;
     const a = who[Math.floor(Math.random() * who.length)];
     const pool = a.job && Math.random() < 0.7 ? BUSY[a.job] : this.game.world.night > 0.6 ? NIGHT : Math.random() < 0.6 ? SAY[this.town.id === 'hin' && this.game.spring ? 'bloom' : this.town.id] : SAY.all;
-    const el = document.createElement('div');
-    el.className = 'say'; el.textContent = pool[Math.floor(Math.random() * pool.length)];
-    document.getElementById('plates').appendChild(el);
-    a.bubble = el; this.speaker = a; this.speakT = 4.2;
+    this.tell(a, pool[Math.floor(Math.random() * pool.length)]);
     if (a.kind === 'man') a.model.gesture?.(1.9);
   }
+  tell(a, text) {
+    if (this.speaker) { this.speaker.bubble?.remove(); this.speaker.bubble = null; }
+    const el = document.createElement('div');
+    el.className = 'say'; el.textContent = text;
+    document.getElementById('plates').appendChild(el);
+    a.bubble = el; this.speaker = a; this.speakT = 4.2;
+    if (!a.job) a.wait = Math.max(a.wait, 4);
+  }
+  // 말을 알아듣는 사람들(emotes.js)
+  people() { return this.list.filter((a) => (a.kind === 'man' || a.kind === 'work') && a.group.visible); }
 }

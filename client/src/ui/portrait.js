@@ -30,10 +30,34 @@ function drawFurn(kind) {
 }
 const snap = (n) => { const out = document.createElement('canvas'); out.width = out.height = n; out.getContext('2d').drawImage(renderer.domElement, 0, 0); return out; };
 
+// 감정 표현의 작은 그림: 캐릭터를 한 번만 만들어 자세만 바꿔 가며 찍는다
+const EMO = 116;
+const SHOT = {        // [찍는 때(초), 가운데 높이(키에 대한 비율), 담는 높이(비율), 보는 쪽]
+  wave: [1.2, 0.8, 0.62], bow: [0.95, 0.62, 0.85, 0.7], deepbow: [3, 0.3, 0.85, 0.9], point: [1.2, 0.76, 0.66], clap: [1.1, 0.78, 0.58], cheer: [1.1, 0.72, 1], laugh: [1.5, 0.78, 0.6], heart: [1.4, 0.84, 0.54],
+  thumb: [1.2, 0.78, 0.58], flex: [1.4, 0.78, 0.68], wow: [0.9, 0.8, 0.56], shrug: [1.1, 0.78, 0.66], cry: [1.6, 0.8, 0.54], angry: [1.1, 0.74, 0.68], stretch: [1.7, 0.72, 1],
+  sit: [1, 0.36, 0.86, 0.6], doze: [1, 0.8, 0.56], fold: [1, 0.78, 0.6], dance: [0.8, 0.56, 1.2], mask: [1.2, 0.54, 1.25], spin: [0.5, 0.52, 1.2],
+};
+let posed = null;
+function dropPosed() { if (posed) { studio.scene.remove(posed.m.group); posed.m.dispose(); posed = null; } }
+function drawEmo(spec) {
+  renderer.setPixelRatio(1); renderer.setSize(EMO, EMO, false);
+  const id = [spec.classId, spec.look, spec.seed].join('|');
+  if (posed?.id !== id) { dropPosed(); posed = { id, m: createCharacter(spec) }; studio.scene.add(posed.m.group); }
+  const m = posed.m, [t, y, span, r = -0.35] = SHOT[spec.emo] || [1, 0.6, 1.1], H = m.height || 1.75;
+  m.stop(); m.setSit(null); m.group.rotation.y = r;
+  for (let i = 0; i < 16; i++) m.update(1 / 20);
+  m.emote(spec.emo, 0);
+  for (let s = 0; s < t; s += 1 / 24) m.update(1 / 24);
+  studio.aim(H * y, H * span, 1, 0.1, 0);
+  studio.render(renderer);
+  return snap(EMO);
+}
+
 function draw(spec) {
   renderer ||= makeRenderer();
   studio ||= new Studio(20);
   if (spec.furn) return drawFurn(spec.furn);
+  if (spec.emo) return drawEmo(spec);
   renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false);
   const m = createCharacter(spec);
   for (const w of m.weaponMeshes) w.visible = false;
@@ -72,7 +96,7 @@ function work() {
   } catch (e) { failed = true; waiting.clear(); console.error('얼굴 그림 실패', e); }
   if (waiting.size) timer = setTimeout(work, 60);
   clearTimeout(rest);
-  rest = setTimeout(() => { if (renderer) { renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; studio = null; } }, IDLE_MS);
+  rest = setTimeout(() => { if (renderer) { dropPosed(); renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; studio = null; } }, IDLE_MS);
 }
 
 function picture(key, spec) {
@@ -94,5 +118,6 @@ export function playerPic(classId, look, name) {
 }
 // 생김새 고르기의 작은 사진
 export const facePic = (classId, look, seed) => picture(`${classId}|${look}|${seed}`, { classId, look, seed, brief: 1 });
+export const emotePic = (emo, classId, look, name) => picture(`emo|${emo}|${classId}|${look}|${strHash(name) % 60}`, { emo, classId, look, seed: strHash(name), brief: 1 });
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });
 export const furnPic = (kind) => picture('furn|' + kind, { furn: kind });

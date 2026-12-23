@@ -21,6 +21,7 @@ import { handleAwkGo } from './awaken.js';
 import { handleProGo, handleProSkip } from './prologue.js';
 import { handleHome } from './home.js';
 import { handleInn } from './inn.js';
+import { handleEmo } from './emote.js';
 import { handleFerry } from './ferry.js';
 import { handleGrip } from './titan.js';
 import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseName, handleHorseFree, handleTame, handleTamePull, handleTameQuit } from './horse.js';
@@ -42,7 +43,7 @@ const H = new Map(Object.entries({
   partyReq: handlePartyReq, partyAns: handlePartyAns, partyLeave: handlePartyLeave, partyKick: handlePartyKick, partyLead: handlePartyLead,
   ride: handleRide, dash: handleDash, horseFeed: handleHorseFeed, horsePick: handleHorsePick, horseName: handleHorseName, horseFree: handleHorseFree,
   mateGo: handleMateGo, mateGift: handleMateGift,
-  home: handleHome, inn: handleInn, ferry: handleFerry,
+  home: handleHome, inn: handleInn, emo: handleEmo, ferry: handleFerry,
   tame: handleTame, tamePull: handleTamePull, tameQuit: handleTameQuit,
   dailyClaim: handleDailyClaim, attClaim: handleAttClaim,
   ...TOGETHER,   // 친구·문파·장터·우편

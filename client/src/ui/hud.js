@@ -23,6 +23,7 @@ import { net } from '../net.js';
 import { dungeonReady } from './p_dungeon.js';
 import { ST_STEALTH, ST_SHAM } from '@shared/protocol.js';
 import { DUNGEON, DUNGEONS, roomPos } from '@shared/dungeons.js';
+import { EmoteHud } from './emotehud.js';
 import { openPanel, isPanelOpen, closePanels } from './panels.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
@@ -103,6 +104,7 @@ const HTML = `
 <div id="dmg"></div>
 <div class="hud-chat"><div class="chat-log"></div></div>
 <button class="chat-btn">${uiIcon('chat')}<i class="dot hidden"></i></button>
+<button class="emo-btn" aria-label="감정 표현">${uiIcon('emote')}</button>
 <form class="chat-box hidden">
   <div class="cb-tabs"><button type="button" data-ch="all">전체</button><button type="button" data-ch="near">주변</button><button type="button" data-ch="party">파티</button><button type="button" data-ch="guild">문파</button><button type="button" data-ch="w">귓속말</button><span class="cb-gap"></span><button type="button" class="chat-close" aria-label="닫기">${uiIcon('close')}</button></div>
   <div class="cb-log scroll"></div>
@@ -149,6 +151,7 @@ export class Hud {
     el.id = 'hud';
     el.innerHTML = HTML;
     game.uiRoot.appendChild(el);
+    this.emo = new EmoteHud(this, game);
     this.el = el;
     // HUD 뼈대는 처음 한 번만 만들어지므로 찾은 요소를 기억해 둔다
     const found = new Map();
@@ -268,7 +271,8 @@ export class Hud {
       // 자판이 바로 올라오면 지난 말을 못 읽으므로, 손으로 열 때는 글칸을 누른 뒤에 올린다
       if (to || !matchMedia('(pointer: coarse)').matches) setTimeout(() => input.focus(), 30);
     };
-    press(this.q('.chat-btn'), () => this.openChat());
+    press(this.q('.chat-btn'), () => { this.emo.close(); this.openChat(); });
+    press(this.q('.emo-btn'), () => { this.game.sfx.play('ui'); this.game.input.reset(); this.closeChat(); this.emo.toggle(); });
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     box.querySelector('.chat-close').addEventListener('click', this.closeChat);
     for (const b of box.querySelectorAll('[data-ch]')) b.addEventListener('click', () => { this.chat.ch = b.dataset.ch; this._drawChat(true); });
@@ -277,7 +281,7 @@ export class Hud {
       const n = e.target.closest('[data-n]')?.dataset.n;
       if (!n || n === state.me?.name) return;
       if (this.chat.ch === 'w') { this.chat.to = n; this._drawChat(); return; }
-      this.closeChat();
+      this.closeChat(); this.emo.close();
       openPanel('player', { name: n });
     });
     box.addEventListener('submit', (e) => {
