@@ -81,6 +81,7 @@ add('carrot', { name: '홍당무', type: 'consum', icon: '🥕', noUse: true, va
 add('food_kimchi', { name: '김치', type: 'consum', icon: '🥬', use: { buff: { id: 'food', name: '김치', dur: 900, crit: 0.04, regen: 2 } }, value: 34, desc: '15분간 치명타 확률 4% 증가, 초당 체력 2 회복.' });
 add('food_hobak', { name: '호박죽', type: 'consum', icon: '🎃', use: { heal: 160, buff: { id: 'food', name: '호박죽', dur: 900, mhp: 0.1, regen: 6 } }, value: 48, desc: '15분간 최대 체력 10% 증가, 초당 체력 6 회복.' });
 add('food_bibim', { name: '비빔밥', type: 'consum', icon: '🍚', use: { heal: 120, buff: { id: 'food', name: '비빔밥', dur: 1200, atk: 0.09, crit: 0.03, def: 0.06 } }, value: 90, desc: '20분간 공격력 9%, 치명타 확률 3%, 방어력 6% 증가.' });
+add('food_sansam', { name: '산삼 백숙', type: 'consum', icon: '🍲', use: { heal: 600, buff: { id: 'food', name: '산삼 백숙', dur: 1800, atk: 0.12, mhp: 0.15, regen: 8 } }, value: 260, desc: '30분간 공격력 12%, 최대 체력 15% 증가, 초당 체력 8 회복.' });
 add('food_gomtang', { name: '곰탕', type: 'consum', icon: '🍲', use: { heal: 400, buff: { id: 'food', name: '곰탕', dur: 900, mhp: 0.12, regen: 10, warm: 1 } }, value: 110, buy: 420, desc: '15분간 최대 체력 12% 증가, 초당 체력 10 회복. 속이 든든해 몸이 어는 시간이 절반으로 준다.' });
 add('food_tteokguk', { name: '떡국', type: 'consum', icon: '🥣', use: { heal: 300, buff: { id: 'food', name: '떡국', dur: 1200, atk: 0.12, crit: 0.03, warm: 1 } }, value: 180, desc: '20분간 공격력 12%, 치명타 확률 3% 증가. 몸이 어는 시간이 절반으로 준다.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
@@ -97,6 +98,12 @@ add('copper_ore', { name: '구리 광석', type: 'mat', icon: '🟤', value: 12,
 add('jade', { name: '옥 원석', type: 'mat', icon: '💚', value: 38, desc: '맑은 초록빛 보석 원석.' });
 add('pine_log', { name: '소나무 목재', type: 'mat', icon: '🪵', value: 4, desc: '단단한 소나무 목재.' });
 add('bamboo', { name: '대나무', type: 'mat', icon: '🎋', value: 9, desc: '곧고 질긴 대나무.' });
+add('sansam', { name: '산삼', type: 'mat', icon: '🫚', value: 150, desc: '심마니도 평생 몇 번 못 본다는 깊은 산의 삼. 약초를 잘 캐면 드물게 나온다.' });
+add('clear_quartz', { name: '맑은 수정', type: 'mat', icon: '💎', value: 140, desc: '속까지 비치는 수정. 광맥을 잘 두드리면 드물게 나온다.' });
+add('thunder_wood', { name: '벼락 맞은 나무', type: 'mat', icon: '🪵', value: 140, desc: '벼락을 맞고도 살아남은 나무의 속살. 귀한 연장을 만드는 데 쓴다. 나무를 잘 베면 드물게 나온다.' });
+add('rod_ash', { name: '물푸레 낚싯대', type: 'mat', icon: '🎣', stack: 1, value: 160, desc: '가방에 넣어 두면 낚시할 때 저절로 쓴다. 줄이 덜 끊어지고 빨리 감긴다.' });
+add('rod_thunder', { name: '벼락나무 낚싯대', type: 'mat', icon: '🎣', stack: 1, value: 700, desc: '가방에 넣어 두면 낚시할 때 저절로 쓴다. 큰 물고기의 몸부림도 버틴다.' });
+add('rod_jade', { name: '옥마디 낚싯대', type: 'mat', icon: '🎣', stack: 1, value: 1800, desc: '가방에 넣어 두면 낚시할 때 저절로 쓴다. 전설의 물고기를 노리는 사람의 낚싯대.' });
 add('iron_ingot', { name: '철괴', type: 'mat', icon: '⬛', value: 20, desc: '철광석을 녹여 만든 쇳덩이.' });
 add('copper_ingot', { name: '구리괴', type: 'mat', icon: '🟧', value: 44, desc: '구리 광석을 녹여 만든 덩이.' });
 add('club_shard', { name: '방망이 조각', type: 'mat', icon: '🦴', value: 3, desc: '새끼 도깨비가 들고 다니던 방망이 조각.' });
@@ -203,18 +210,32 @@ fish('sancheoneo', '산천어', 90, ['fish'], '얼음 밑 맑은 물에 사는 �
 fish('daegu', '대구', 46, ['fish', 'seafish'], '찬 바다에서만 나는 입 큰 물고기.');
 fish('snow_fish', '눈꽃 산천어', 1200, ['fish'], '비늘마다 눈꽃 무늬가 박힌 전설의 물고기.');
 fish('dragon_fish', '용왕의 잉어', 900, ['fish', 'seafish'], '용궁에서 왔다는 오색빛 물고기.');
+fish('sweetfish', '은어', 20, ['fish'], '맑은 여울에 사는, 수박 냄새가 나는 물고기.');
+fish('eel', '뱀장어', 75, ['fish'], '비 오는 날 강을 거슬러 오르는 미끈한 물고기.');
+fish('snakehead', '가물치', 82, ['fish'], '늪과 못 바닥에 숨어 사는 사나운 물고기.');
+fish('squid', '오징어', 24, ['fish', 'seafish'], '밤바다의 불빛을 보고 모여든다.');
+fish('jeoneo', '전어', 14, ['fish', 'seafish'], '굽는 냄새가 좋기로 이름난 바닷물고기.');
+fish('seabass', '농어', 58, ['fish', 'seafish'], '물살을 가르는 힘이 좋은 바닷물고기.');
+fish('herring', '청어', 18, ['fish', 'seafish'], '찬 바다에 떼 지어 다니는 물고기.');
+fish('flounder', '넙치', 52, ['fish', 'seafish'], '바닥에 납작 엎드려 사는 물고기.');
+fish('salmon', '연어', 95, ['fish', 'seafish'], '태어난 강을 찾아 돌아오는 물고기.');
+fish('old_catfish', '못지기 메기', 1100, ['fish'], '달못 바닥에서 백 년을 살았다는 전설의 메기.');
+fish('mist_mandarin', '안개 쏘가리', 1000, ['fish'], '물안개 속에서만 모습을 드러내는 전설의 쏘가리.');
+fish('marsh_king', '늪할미 가물치', 1100, ['fish'], '비가 오면 늪 위로 올라온다는 전설의 가물치.');
+fish('sailfish', '돛새치', 1500, ['fish', 'seafish'], '등에 돛을 단 것처럼 바다를 가르는 전설의 물고기.');
+fish('aurora_salmon', '북녘빛 연어', 1500, ['fish', 'seafish'], '밤하늘의 북녘빛을 비늘에 담은 전설의 연어.');
 ITEMS.gold_carp.icon = '🐡'; ITEMS.dragon_fish.icon = '🐡';
 
-// [물고기 id, 가중치, 희귀 여부]
+// [물고기 id, 가중치, 등급(1 귀함, 2 전설), 무는 때]. night·day: 그때만, w: 그 날씨에만, love: 그 날씨에 네 배
 export const FISH_TABLE = {
-  lake: [['crucian', 50], ['carp', 30], ['catfish', 14], ['mandarin', 5, 1], ['gold_carp', 0.6, 1]],
-  river: [['crucian', 46], ['carp', 26], ['catfish', 20], ['mandarin', 8, 1]],
-  marsh: [['mudfish', 50], ['catfish', 40], ['mandarin', 8, 1]],
-  ice: [['bingeo', 62], ['sancheoneo', 24], ['mandarin', 10, 1], ['snow_fish', 0.7, 1]],
-  cold: [['daegu', 56], ['mackerel', 24], ['yellowtail', 18, 1], ['dragon_fish', 0.6, 1]],
-  sea: [['mackerel', 52], ['seabream', 30], ['yellowtail', 16, 1], ['dragon_fish', 0.6, 1]],
+  lake: [['crucian', 48], ['carp', 30], ['catfish', 14], ['mandarin', 5, 1], ['snakehead', 3, 1], ['gold_carp', 0.45, 2, { love: 'clear' }], ['old_catfish', 1, 2, { night: 1 }]],
+  river: [['crucian', 34], ['sweetfish', 26, 0, { day: 1 }], ['carp', 22], ['catfish', 16], ['mandarin', 7, 1], ['eel', 14, 1, { w: 'rain' }], ['mist_mandarin', 2, 2, { w: 'fog' }]],
+  marsh: [['mudfish', 50], ['catfish', 36], ['snakehead', 9, 1], ['eel', 12, 1, { w: 'rain' }], ['marsh_king', 1.6, 2, { w: 'rain' }]],
+  ice: [['bingeo', 62], ['sancheoneo', 24], ['mandarin', 10, 1], ['snow_fish', 0.6, 2, { love: 'snow' }]],
+  cold: [['daegu', 34], ['herring', 30], ['flounder', 20], ['yellowtail', 9, 1], ['salmon', 9, 1], ['aurora_salmon', 1, 2, { night: 1 }]],
+  sea: [['mackerel', 34], ['jeoneo', 24, 0, { day: 1 }], ['squid', 30, 0, { night: 1 }], ['seabream', 24], ['seabass', 9, 1], ['yellowtail', 8, 1], ['sailfish', 0.8, 2, { day: 1, w: 'clear' }], ['dragon_fish', 0.4, 2, { love: 'rain' }]],
 };
-export const FISHING = { waitMin: 2.5, waitMax: 7, biteWindow: 1.6, xp: 10, rareXp: 40 };
+export const FISHING = { waitMin: 2.5, waitMax: 7, biteWindow: 1.6, xp: [12, 42, 240] };
 
 // ------------------------------------------------------------ 무역품
 // 원산지 마을에서 사서 다른 마을에 팔면 이익. 가격 공식은 formulas.js
@@ -272,6 +293,10 @@ export const RECIPES = [
   R('r_food_tteokguk', 'cook', 'cook', 13, 110, { id: 'food_tteokguk', n: 1 }, [{ id: 'seolsam', n: 2 }, { tag: 'fish', n: 2 }, { id: 'snow_orb', n: 1 }]),
   R('r_pot_hp4', 'cook', 'cook', 12, 80, { id: 'pot_hp4', n: 2 }, [{ id: 'seolsam', n: 1 }, { id: 'yeongji', n: 1 }]),
   R('r_pot_mp3', 'cook', 'cook', 11, 60, { id: 'pot_mp3', n: 2 }, [{ id: 'seolsam', n: 1 }, { id: 'bamboo', n: 2 }]),
+  R('r_food_sansam', 'cook', 'cook', 8, 60, { id: 'food_sansam', n: 1 }, [{ id: 'sansam', n: 1 }, { id: 'insam', n: 2 }, { id: 'ssuk', n: 3 }]),
+  R('r_rod_ash', 'forge', 'craft', 3, 40, { id: 'rod_ash', n: 1 }, [{ id: 'pine_log', n: 8 }, { id: 'bamboo', n: 5 }, { id: 'iron_ingot', n: 1 }]),
+  R('r_rod_thunder', 'forge', 'craft', 8, 180, { id: 'rod_thunder', n: 1 }, [{ id: 'thunder_wood', n: 2 }, { id: 'bamboo', n: 10 }, { id: 'copper_ingot', n: 3 }]),
+  R('r_rod_jade', 'forge', 'craft', 14, 420, { id: 'rod_jade', n: 1 }, [{ id: 'thunder_wood', n: 4 }, { id: 'clear_quartz', n: 3 }, { id: 'jade', n: 8 }]),
   R('r_iron_ingot', 'forge', 'craft', 1, 8, { id: 'iron_ingot', n: 1 }, [{ id: 'iron_ore', n: 3 }]),
   R('r_copper_ingot', 'forge', 'craft', 3, 16, { id: 'copper_ingot', n: 1 }, [{ id: 'copper_ore', n: 3 }]),
   R('r_stone_a', 'forge', 'craft', 2, 20, { id: 'stone_a', n: 1 }, [{ id: 'iron_ingot', n: 2 }, { id: 'club_shard', n: 4 }]),

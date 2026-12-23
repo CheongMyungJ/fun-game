@@ -11,6 +11,7 @@ import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
 import { collect } from '../../shared/looks.js';
 import { walkable } from '../../shared/world.js';
+import { FISH, FISH_IDS, FISH_RANK } from '../../shared/fishing.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
 import { recalc } from './player.js';
 import { killMonster, createMonster, spotNear } from './monsters.js';
@@ -216,6 +217,14 @@ function cheat(world, p, cmd, a) {
       if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');
       p.life[a[0]] = { lv: clamp(Math.floor(Number(a[1])) || 1, 1, LIFE_MAX_LEVEL), xp: 0 };
       world.sendLife(p);
+      break;
+    }
+    case 'fish': {        // /fish 물고기 [cm] [힘]: 다음 입질은 이 물고기. 기다리는 중이면 바로 문다
+      const F = FISH[a[0]];
+      if (!F) return world.sys(p, `물고기: ${FISH_IDS.join(', ')}`, 'warn');
+      const cm = clamp(Number(a[1]) || (F.cm[0] + F.cm[1]) / 2, ...F.cm);
+      p.rigFish = { id: a[0], rank: FISH_RANK[a[0]], cm, q: (cm - F.cm[0]) / (F.cm[1] - F.cm[0]), pow: clamp(Number(a[2]) || F.pow, 0.02, 1) };
+      if (p.fishing?.state === 'wait') p.fishing.at = now;
       break;
     }
     case 'time': {

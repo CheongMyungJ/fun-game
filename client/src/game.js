@@ -23,6 +23,8 @@ import { net } from './net.js';
 import { state, events, setToken } from './state.js';
 import { Navigator } from './nav.js';
 import { Riding } from './riding.js';
+import { Angler } from './angling.js';
+import { BeatHud } from './ui/anglehud.js';
 import { Prologue } from './prologue.js';
 import { Coach } from './ui/coach.js';
 import { showOverlay, hideOverlay } from './ui/overlay.js';
@@ -67,6 +69,8 @@ export class Game {
     this.coach = new Coach(this);
     this.pro = new Prologue(this);
     this.riding = new Riding(this);
+    this.angler = new Angler(this);
+    this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
@@ -203,7 +207,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
+        this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -216,7 +220,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear();
+    this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -317,6 +321,9 @@ export class Game {
     this.input.onKey = (a, down) => {
       if (this.mode !== 'play') return;
       const p = this.player;
+      if ((a === 'attack' || a === 'interact') && this.angler.fighting) { this.angler.press(down); return; }
+      if ((a === 'attack' || a === 'interact') && down && this.angler.S?.state === 'bite') { this.angler.press(true); return; }
+      if ((a === 'attack' || a === 'interact') && down && this.player.gather?.beats) { this.player.hitBeat(); return; }
       if (a === 'attack') { p.attackHeld = down && !isPanelOpen(); if (down && !isPanelOpen()) p.tryBasic(); return; }
       if (!down) return;
       if (a === 'close') { closePanels(); return; }
@@ -646,7 +653,7 @@ export class Game {
     const L = this.cam.look;
     if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     this.ents.update(dt, this.world.camera);
-    this.riding.update(dt);
+    this.riding.update(dt); this.angler.update(dt);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
     this.fx.update(dt);
     this.arts.update(dt);

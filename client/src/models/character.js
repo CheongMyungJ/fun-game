@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD } from './util.js';
 import { buildBody, Figure } from './body.js';
-import { buildWeapon, getRodGeometry, GRIP_Y } from './weapons.js';
+import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
 import { parseFace, defaultFace } from '@shared/face.js';
@@ -14,7 +14,7 @@ import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from
 import { armsOf, armTrack, ArmSpring, poseArms, gripAt, gripLeft } from './arms.js';
 import { Chain } from './chain.js';
 
-const PI = Math.PI;
+const PI = Math.PI, _rod = new THREE.Vector3();
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
 const HAIRS = ['#27232e', '#3a2a22', '#1f2233', '#4a3226'];
 // 편히 선 자세의 바탕: 한쪽 다리에 무게를 싣고 어깨와 골반이 엇갈린다
@@ -414,6 +414,23 @@ const DRAW_UP = { ...AIM_UP, armR: [-1.0, -2.15, 0], foreR: [-2.25, 1.57, 0] };
 const LOOSE_UP = { ...AIM_UP, armR: [-0.95, -2.5, 0], foreR: [-1.5, 1.57, 0] };
 
 const CROUCH = { spine: [0.75, 0, 0], head: [-0.15, 0, 0], legL: [-1.5, 0, 0.15], shinL: [2.3, 0, 0], legR: [-1.1, 0, -0.15], shinR: [2.25, 0, 0], armL: [-0.9, -0.2, 0.1], foreL: [-0.5, 0, 0], armR: [-0.9, 0.2, -0.1], foreR: [-0.5, 0, 0] };
+// 물고기와 힘겨루기: 두 손으로 대를 세우고 버틴다
+const FIGHT = { hips: [-0.03, 0, 0], spine: [-0.1, 0.1, 0], head: [0.12, -0.08, 0], armR: [-0.78, 0.12, -0.12], foreR: [-0.95, 0, 0], handR: [0.8, 0, 0], armL: [-1.02, -0.42, 0.1], foreL: [-1.05, -0.35, 0], handL: [0.2, 0, 0], legL: [-0.4, 0, 0.12], shinL: [0.36, 0, 0], legR: [0.28, 0, -0.14], shinR: [0.2, 0, 0] };
+const HOLDFISH = { spine: [-0.06, 0, 0], head: [0.08, 0, 0], armR: [-0.62, -0.16, -0.16], foreR: [-1.12, 0.34, 0], handR: [0, 0, -0.3], armL: [-0.62, 0.16, 0.16], foreL: [-1.12, -0.34, 0], handL: [0, 0, 0.3], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
+// 연장질: a 0 치켜듦 … 1 내리침. 박자를 치면(strikeAt) 그때 내리치고, 아니면 저 혼자 되풀이한다
+const ez = (x) => x * x * (3 - 2 * x), RISE = (x) => 1 - ez(Math.max(0, Math.min(1, x)));
+function strokeOf(m, t) {
+  m._actT = t;
+  if (m.beating) { const d = t - (m.strikeAt ?? -9); return d < 0.06 ? Math.max(0.35, d / 0.06) : d < 0.17 ? 1 : RISE((d - 0.17) / 0.4); }
+  const p = t % 0.9;
+  return p < 0.13 ? 1 : p < 0.55 ? RISE((p - 0.13) / 0.42) : p < 0.79 ? 0 : Math.pow((p - 0.79) / 0.11, 2);
+}
+function toolSwing(up, down) {
+  return (Q, u, t, m) => {
+    const I = m.I, a = strokeOf(m, t), k = Math.min(1, u * 14, (1 - u) * 12);
+    for (const n in down) { const i = I[n] * 3; for (let c = 0; c < 3; c++) Q[i + c] += ((up[n]?.[c] ?? 0) * (1 - a) + down[n][c] * a) * k; }
+  };
+}
 const REIN = { hips: [-0.04, 0, 0], spine: [-0.06, 0.12, 0], head: [0.06, -0.06, 0], armR: [-1.12, 0.24, -0.1], foreR: [-0.62, 0, 0], handR: [0.2, 0, 0], armL: [-1.24, -0.34, 0.1], foreL: [-0.42, 0, 0], handL: [0.2, 0, 0], legL: [-0.42, 0, 0.1], shinL: [0.34, 0, 0], legR: [0.3, 0, -0.12], shinR: [0.2, 0, 0] };
 const FISH = { spine: [0.05, 0, 0], armR: [-0.45, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, -0.3, 0.1], foreL: [-1.0, -0.5, 0], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
 
@@ -679,6 +696,34 @@ const ACTIONS = {
       const I = m.I, s = Math.sin(t * 1.6);
       Q[I.foreR * 3] += 0.04 * s; Q[I.spine * 3] += 0.015 * s; Q[I.handR * 3] += 0.03 * Math.sin(t * 2.3);
     },
+  },
+  mine: {
+    calm: true, hideWeapon: true, tool: 'pick', keys: [[0.06, {}, 'out'], [1, {}]],
+    fn: toolSwing(
+      { spine: [-0.22, 0.1, 0], head: [0.1, 0, 0], armR: [-2.35, 0.1, -0.05], foreR: [-0.95, 0, 0], handR: [0.25, 0, 0], armL: [-2.25, -0.2, 0.02], foreL: [-1.05, -0.35, 0], legL: [-0.3, 0, 0.1], shinL: [0.3, 0, 0], legR: [0.25, 0, -0.12] },
+      { spine: [0.52, 0, 0], head: [-0.2, 0, 0], armR: [-1.0, 0.12, -0.08], foreR: [-0.38, 0, 0], handR: [0.62, 0, 0], armL: [-1.12, -0.36, 0.06], foreL: [-0.4, -0.2, 0], legL: [-0.62, 0, 0.1], shinL: [0.72, 0, 0], legR: [0.18, 0, -0.12] }),
+  },
+  chop: {
+    calm: true, hideWeapon: true, tool: 'axe', keys: [[0.06, {}, 'out'], [1, {}]],
+    fn: toolSwing(
+      { spine: [-0.02, -0.75, 0.05], head: [0, 0.6, 0], armR: [-1.35, -0.5, -0.75], foreR: [-0.85, 0, 0], handR: [0.5, 0, 0], armL: [-1.55, -0.75, 0.05], foreL: [-0.55, -0.3, 0], legL: [-0.25, 0, 0.14], shinL: [0.25, 0, 0], legR: [0.2, 0, -0.16] },
+      { spine: [0.24, 0.55, 0], head: [-0.05, -0.45, 0], armR: [-1.2, 0.5, 0.05], foreR: [-0.3, 0, 0], handR: [0.72, 0, 0], armL: [-1.0, 0.1, 0.25], foreL: [-0.85, -0.2, 0], legL: [-0.42, 0, 0.14], shinL: [0.42, 0, 0], legR: [0.26, 0, -0.16] }),
+  },
+  fishFight: {
+    calm: true, hideWeapon: true, showRod: true, loop: true,
+    keys: [[0, FIGHT], [1, FIGHT]],
+    fn(Q, u, t, m) {
+      const I = m.I, k = m.rodPull || 0, l = m.rodLean || 0, s = (Math.sin(t * 23) * 0.6 + Math.sin(t * 37) * 0.4) * (m.rodShake || 0);
+      Q[I.spine * 3] -= 0.2 * k - 0.02 * s; Q[I.spine * 3 + 1] -= 0.42 * l; Q[I.spine * 3 + 2] -= 0.16 * l;
+      Q[I.head * 3 + 1] += 0.36 * l; Q[I.hips * 3] -= 0.05 * k;
+      Q[I.armR * 3] -= 0.14 * k - 0.05 * s; Q[I.armR * 3 + 2] -= 0.2 * l; Q[I.armL * 3] -= 0.12 * k - 0.05 * s; Q[I.foreL * 3] += 0.14 * Math.sin(t * 9) * k;
+      Q[I.legL * 3] -= 0.12 * k; Q[I.shinR * 3] += 0.12 * k;
+    },
+  },
+  fishHold: {
+    calm: true, hideWeapon: true, hold: true,
+    keys: [[0.12, { spine: [-0.2, 0, 0], armR: [-1.5, 0, -0.1], foreR: [-0.7, 0, 0], handR: [0.5, 0, 0], armL: [-1.1, 0, 0.1], foreL: [-0.9, 0, 0] }, 'out'], [0.24, HOLDFISH, 'io'], [1, HOLDFISH]],
+    fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 2.4) * Math.min(1, u * 4), w = (0.75 - (m.holdLen ?? 0.75)) * Math.min(1, u * 5); Q[I.armR * 3 + 1] += 0.42 * w; Q[I.armL * 3 + 1] -= 0.42 * w; Q[I.foreR * 3] -= 0.05 * s; Q[I.foreL * 3] -= 0.05 * s; Q[I.spine * 3 + 2] += 0.02 * s; },
   },
   // 고삐 잡기: 두 손으로 줄을 쥐고 버틴다. 당기면 몸을 뒤로 젖힌다
   rein: {
@@ -993,18 +1038,46 @@ class Character extends Figure {
     this._applyWeaponVis();
     if (def.showRod) {
       if (!this.rod) {
-        this.rod = new THREE.Mesh(getRodGeometry(), this.material);
+        this.rod = new THREE.Mesh(getRodGeometry().clone(), this.material);
         this.rod.castShadow = true;
         this.bones[this.I.handR].add(this.rod);
       }
       this.rod.visible = true;
     } else if (this.rod) this.rod.visible = false;
+    if (this.tool) this.tool.visible = false;
+    if (def.tool) {
+      if (this.tool?.userData.kind !== def.tool) {
+        this.tool?.removeFromParent();
+        this.tool = new THREE.Mesh(getToolGeometry(def.tool), this.material);
+        this.tool.castShadow = true; this.tool.userData.kind = def.tool;
+        addOutline(this.tool, outlineMaterial());
+        this.bones[this.I.handR].add(this.tool);
+      }
+      this.tool.visible = true;
+    }
+  }
+  // 박자에 맞춘 내리침. on: 이제부터 저 혼자 되풀이하지 않고 칠 때만 내리친다
+  beatMode(on) { this.beating = on; this.strikeAt = null; }
+  strike() { this.strikeAt = this._actT || 0; }
+
+  // 낚싯대가 to(세계 좌표) 쪽으로 휜다. k 0 곧음 … 1 크게
+  bendRod(k, to = null) {
+    const rod = this.rod;
+    if (!rod?.visible) { this.rodTip.position.set(0, GRIP_Y, 2.3); return; }
+    const pos = rod.geometry.attributes.position, base = (rod.userData.base ||= pos.array.slice());
+    let dx = 0, dy = -1;
+    if (to) { _rod.copy(to); rod.worldToLocal(_rod); _rod.y -= GRIP_Y; const l = Math.hypot(_rod.x, _rod.y) || 1; dx = _rod.x / l; dy = _rod.y / l; }
+    const bend = (z) => { const t = Math.max(0, z / 2.3); return k * 0.95 * t * t * (0.55 + 0.45 * t); };
+    for (let i = 0; i < pos.count; i++) { const z = base[i * 3 + 2], b = bend(z); pos.setXYZ(i, base[i * 3] + dx * b, base[i * 3 + 1] + dy * b, z - b * b * 0.42); }
+    pos.needsUpdate = true;
+    const b = bend(2.3); this.rodTip.position.set(dx * b, GRIP_Y + dy * b, 2.3 - b * b * 0.42);
   }
 
   onActionEnd() {
     this._weaponHidden = false;
     this._applyWeaponVis();
     if (this.rod) this.rod.visible = false;
+    if (this.tool) this.tool.visible = false;
   }
 
   dispose() {

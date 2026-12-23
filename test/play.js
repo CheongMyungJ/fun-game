@@ -6,6 +6,7 @@ import { SPAWN_POINT, NPC_BY_ID, generateNodes, fishingSpotAt, walkable, TOWN_BY
 import { ITEMS, RECIPE_BY_ID } from '../shared/items.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { CHAR_SLOTS, DEATH, DODGE, INV_SIZE, SPIRIT } from '../shared/constants.js';
+import { PULL, newPull, pulling, stepPull } from '../shared/fishing.js';
 
 const SOAK = process.argv.includes('soak');
 
@@ -313,7 +314,7 @@ async function runTests(srv) {
     let m = A.mark();
     A.send({ t: 'gather', id: node.id });
     const st = await A.waitFor((g) => g.t === 'gather', m, 2000, 'gather start');
-    check('채집 시작', st.s === 'start' && st.id === node.id && st.dur === 2.0, JSON.stringify(st));
+    check('채집 시작', st.s === 'start' && st.id === node.id && st.dur === 2.0 && st.beats.length === 2, JSON.stringify(st));
     const done = await A.waitFor((g) => g.t === 'gather' && g.s !== 'start', m, 5000, 'gather done');
     await sleep(150);
     check('채집 완료 + 아이템', done.s === 'done' && A.count('ssuk') > before, JSON.stringify(done));
@@ -361,9 +362,21 @@ async function runTests(srv) {
     check('입질', bite.s === 'bite' && bite.win > 0, JSON.stringify(bite));
     const m2 = A.mark();
     A.send({ t: 'fishReel' });
-    const res = await A.waitFor((g) => g.t === 'fish', m2, 2000, 'fish catch');
+    const hook = await A.waitFor((g) => g.t === 'fish', m2, 2000, 'fish hook');
+    check('챔질하면 줄다리기', hook.s === 'hook' && hook.pow > 0, JSON.stringify(hook));
+    const me = newPull(hook), t0 = Date.now();                    // 서버와 같은 셈을 하며 버틴다
+    let res = null;
+    while (!(res = A.log.slice(m2).find((g) => g.t === 'fish' && g.s !== 'hook')) && Date.now() - t0 < 60000) {
+      while (!me.end && me.k < (Date.now() - t0) / PULL.step) {
+        const h = me.ten < 0.62 ? 1 : 0, d = pulling(me) ? -me.dir : 0;
+        if (h !== me.hold || d !== me.tilt) { A.send({ t: 'fishPull', k: me.k, h, d }); me.hold = h; me.tilt = d; }
+        stepPull(me);
+      }
+      await sleep(25);
+    }
     await sleep(150);
-    check('낚시 성공 + 물고기', res.s === 'catch' && ITEMS[res.item]?.type === 'fish' && A.count(res.item) >= 1, JSON.stringify(res));
+    check('낚시 성공 + 물고기', res?.s === 'catch' && me.end === 'land' && ITEMS[res.item]?.type === 'fish' && A.count(res.item) >= 1, JSON.stringify(res));
+    check('도감에 크기 기록', A.life.book[res.item]?.[0] === 1 && A.life.book[res.item][1] === res.cm && res.first === 1, JSON.stringify(A.life.book));
     check('떡밥 소모 + 낚시 경험치', A.count('bait') === 2 && (A.life.fish.xp > 0 || A.life.fish.lv > 1));
     m = A.mark();
     A.send({ t: 'fish' });

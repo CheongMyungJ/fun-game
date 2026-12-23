@@ -1,8 +1,10 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
-import { EXTRA_CHANCE } from '../../shared/weather.js';
+import { EXTRA_CHANCE, weatherAt } from '../../shared/weather.js';
 import { josa } from '../../shared/josa.js';
 import { NODE_TYPES, ZONES, areaAt, fishingSpotAt, isNorth } from '../../shared/world.js';
-import { ITEMS, FISH_TABLE, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
+import { ITEMS, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
+import { BIG, FISH_IDS, FISH_RANK, PULL, PULL_WHY, newPull, stepPull, rollFish, rodOf } from '../../shared/fishing.js';
+import { BEAT, RARE_FIND, beatsFor, judge } from '../../shared/gathering.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
 import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES, TIER_MAX } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
@@ -12,7 +14,7 @@ import { countDeed } from './deeds.js';
 import { giveItems, rollDrop } from './rewards.js';
 import { finishTouch } from './pawns.js';
 import { dismount } from './horse.js';
-import { isInt, randInt, randRange, weightedPick } from './util.js';
+import { isInt, randInt, randRange } from './util.js';
 
 export function addLifeXp(world, p, skill, xp) {
   const l = p.life[skill];
@@ -53,10 +55,24 @@ export function handleGather(world, p, msg) {
   if (p.life.gather.lv < type.lv) return world.sys(p, `채집 Lv.${type.lv} 필요`, 'warn');
   stopLife(world, p, '');
   dismount(world, p, 'act');
-  p.gather = { id: node.id, endAt: world.now + type.dur * 1000, x: p.x, z: p.z };
+  const beats = beatsFor(type.kind, type.dur);
+  p.gather = { id: node.id, at: world.now, endAt: world.now + type.dur * 1000, x: p.x, z: p.z, beats, i: 0, hit: 0, fine: 0 };
   p.mv = 0;
   world.setSt(p, p.st | ST_GATHER);
-  world.send(p, { t: 'gather', s: 'start', id: node.id, dur: type.dur });
+  world.send(p, { t: 'gather', s: 'start', id: node.id, dur: type.dur, beats });
+}
+
+// 때를 맞춘 한 번. k: 캐기 시작한 뒤 흐른 ms(누른 사람의 시계). 서버가 겪은 시간보다 앞설 수는 없다
+export function handleGatherHit(world, p, msg) {
+  const g = p.gather;
+  if (!g?.beats?.length || g.i >= g.beats.length || !isInt(msg.i, g.i, g.beats.length - 1) || !isInt(msg.k, 0, 60000)) return;
+  const past = world.now - g.at;
+  if (msg.k > past + 60 || msg.k < past - BEAT.lag) return;
+  g.i = msg.i + 1;                       // 건너뛴 박자는 놓친 것이다
+  const v = judge(msg.k - g.beats[msg.i]);
+  if (v) g.hit++;
+  if (v === 2) g.fine++;
+  if (g.hit === g.beats.length) g.endAt = Math.min(g.endAt, world.now + 150);      // 모두 맞추면 바로 거둔다
 }
 
 function finishGather(world, p) {
@@ -69,7 +85,8 @@ function finishGather(world, p) {
   const type = NODE_TYPES[node.type];
   if (type.kind === 'chest') return openChest(world, p, node, type);
   let n = randInt(type.n[0], type.n[1]);
-  if (Math.random() < gatherBonusChance(p.life.gather.lv)) n++;
+  const all = !!g.beats?.length && g.hit === g.beats.length;
+  if (all || Math.random() < gatherBonusChance(p.life.gather.lv)) n++;
   if (world.weather(node.x, node.z).extra === type.kind && Math.random() < EXTRA_CHANCE) n++;
   const left = addItem(p.inv, type.item, n);
   if (left >= n) {
@@ -80,9 +97,15 @@ function finishGather(world, p) {
   node.respawnAt = world.now + type.respawn * 1000;
   world.sendNear(node, { t: 'node', id: node.id, up: 0 });
   world.send(p, { t: 'gather', s: 'done', id: node.id });
-  world.send(p, { t: 'loot', items: [{ id: type.item, n: n - left }], gold: 0, xp: 0 });
+  const items = [{ id: type.item, n: n - left }], find = RARE_FIND.of[type.kind];
+  if (find && Math.random() < RARE_FIND.base + g.fine * RARE_FIND.fine && !addItem(p.inv, find, 1)) {
+    items.push({ id: find, n: 1 });
+    world.sys(p, `${josa(ITEMS[find].name, '을')} 찾았습니다!`, 'good');
+  }
+  world.send(p, { t: 'loot', items, gold: 0, xp: 0 });
   world.sendInv(p);
-  addLifeXp(world, p, 'gather', type.xp);
+  addLifeXp(world, p, 'gather', type.xp * (all ? 1.25 : 1));
+  if (g.fine && g.fine === g.beats.length) countDeed(world, p, 'fineGather', 1);
   questCredit(world, p, 'gather', type.kind, 1);
   countDeed(world, p, 'gather', 1);
 }
@@ -134,26 +157,55 @@ function endFishing(world, p, msg) {
   world.send(p, msg);
 }
 
+// 입질에 맞춰 챈다: 무엇이 물었는지 이때 정해지고 줄다리기가 시작된다
 export function handleFishReel(world, p) {
   const f = p.fishing;
-  if (!f) return;
+  if (!f || f.state === 'pull') return;
   if (f.state !== 'bite') return endFishing(world, p, { t: 'fish', s: 'fail', why: '너무 빨리 당겼습니다.' });
-  const lv = p.life.fish.lv;
-  const bait = countItem(p.inv, 'bait') > 0;
-  if (bait) removeItem(p.inv, 'bait', 1);
-  const entry = weightedPick(FISH_TABLE[f.spot], (e) => e[1] * (e[2] ? (1 + 0.15 * (lv - 1)) * (bait ? 2 : 1) : 1));
-  const id = entry[0];
-  if (addItem(p.inv, id, 1) > 0) {
-    if (bait) world.sendInv(p);
-    return endFishing(world, p, { t: 'fish', s: 'fail', why: '가방이 가득 찼습니다.' });
-  }
-  endFishing(world, p, { t: 'fish', s: 'catch', item: id });
-  world.send(p, { t: 'loot', items: [{ id, n: 1 }], gold: 0, xp: 0 });
+  const lv = p.life.fish.lv, rod = rodOf(p.inv), bait = countItem(p.inv, 'bait') > 0;
+  if (bait) { removeItem(p.inv, 'bait', 1); world.sendInv(p); }
+  f.got = p.rigFish || rollFish(f.spot, lv, bait, { day: world.dayTime(), w: weatherAt(world.front, p.x, p.z).k });
+  p.rigFish = null;
+  const seed = (Math.random() * 4294967296) >>> 0;
+  f.state = 'pull'; f.t0 = world.now;
+  f.pull = newPull({ seed, pow: f.got.pow, lv, rod });
+  world.send(p, { t: 'fish', s: 'hook', seed, pow: f.got.pow, lv, rod, sz: f.got.cm > 100 ? 2 : f.got.cm > 40 ? 1 : 0 });
+}
+
+const stepOf = (world, f) => Math.floor((world.now - f.t0) / PULL.step);
+function runPull(world, p, f, k) {
+  while (f.pull.k < k && !f.pull.end) stepPull(f.pull);
+  if (!f.pull.end) return false;
+  if (f.pull.end === 'land') landFish(world, p, f.got);
+  else endFishing(world, p, { t: 'fish', s: 'fail', k: f.pull.end, why: PULL_WHY[f.pull.end] });
+  return true;
+}
+// 손을 바꾼 때(k 걸음)와 바꾼 손. 그 걸음까지 셈한 뒤에 바꾼다. 서버가 지난 걸음보다 앞설 수 없다
+export function handleFishPull(world, p, msg) {
+  const f = p.fishing;
+  if (f?.state !== 'pull' || !isInt(msg.k, 0, 1e5) || !isInt(msg.d, -1, 1)) return;
+  if (runPull(world, p, f, Math.min(msg.k, stepOf(world, f) + 2))) return;
+  f.pull.hold = msg.h ? 1 : 0; f.pull.tilt = msg.d;
+}
+
+function landFish(world, p, got) {
+  const { id, rank, cm, q } = got, big = q >= BIG, n = big && rank < 2 ? 2 : 1, left = addItem(p.inv, id, n);
+  if (left >= n) return endFishing(world, p, { t: 'fish', s: 'fail', why: '가방이 가득 찼습니다.' });
+  const book = p.life.book, old = book[id];
+  book[id] = [(old?.[0] || 0) + 1, Math.max(old?.[1] || 0, cm)];
+  endFishing(world, p, { t: 'fish', s: 'catch', item: id, n: n - left, cm, rank, big: big ? 1 : 0, first: old ? 0 : 1, rec: old && cm > old[1] ? 1 : 0 });
+  world.send(p, { t: 'loot', items: [{ id, n: n - left }], gold: 0, xp: 0 });
   world.sendInv(p);
-  addLifeXp(world, p, 'fish', entry[2] ? FISHING.rareXp : FISHING.xp);
+  addLifeXp(world, p, 'fish', FISHING.xp[rank] * (big ? 1.5 : 1) * (old ? 1 : 2));
+  if (p.life.fish.lv >= LIFE_MAX_LEVEL) world.sendLife(p);      // 더 오를 것이 없어도 도감은 새로 알린다
   questCredit(world, p, 'fish', id, 1);
   countDeed(world, p, 'fish', 1);
-  if (entry[2]) world.sys(p, `귀한 ${josa(ITEMS[id].name, '을')} 낚았습니다!`, 'good');
+  if (big) countDeed(world, p, 'bigFish', 1);
+  if (!old) countDeed(world, p, 'fishKinds', FISH_IDS.filter((k) => book[k]).length);
+  if (rank === 2) {
+    if (!old) countDeed(world, p, 'legendFish', FISH_IDS.filter((k) => FISH_RANK[k] === 2 && book[k]).length);
+    world.sendAll({ t: 'sys', text: `${p.name}님이 전설의 물고기 ${josa(ITEMS[id].name, '을')} 낚았습니다! (${cm}cm)`, kind: 'good' });
+  }
 }
 
 export function handleFishCancel(world, p) {
@@ -180,5 +232,5 @@ export function updateLife(world, p, now) {
     world.send(p, { t: 'fish', s: 'bite', win: FISHING.biteWindow });
   } else if (f.state === 'bite' && now > f.at) {
     endFishing(world, p, { t: 'fish', s: 'fail', why: '물고기가 달아났습니다.' });
-  }
+  } else if (f.state === 'pull') runPull(world, p, f, stepOf(world, f) - PULL.late);      // 손을 바꾼 소식이 늦게 오는 만큼 기다려 준다
 }

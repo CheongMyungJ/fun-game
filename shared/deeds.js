@@ -53,6 +53,11 @@ export const DEEDS = [
   D('legend', '살림', 'legend', 1, '전설을 손에', '전설 장비 얻기', 3000, [['essence', 50]], { name: '전설을 쥔', mods: { luck: 0.05 } }),
   D('gather', '살림', 'gather', 200, '부지런한 손', '채집 200번', 1500, [['jade', 3]], { name: '부지런한', mods: { mpr: 0.1 } }),
   D('fish', '살림', 'fish', 100, '강태공', '물고기 100마리', 1500, [['bait', 30]], { name: '강태공', mods: { regen: 2 } }),
+  D('fishKind1', '살림', 'fishKinds', 10, '물속을 읽는 눈', '물고기 10종을 도감에 올리기', 1500, [['bait', 30]]),
+  D('fishKind2', '살림', 'fishKinds', 28, '물속의 모든 것', '물고기 28종을 모두 도감에 올리기', 15000, [['essence', 120]], { name: '물길을 아는', mods: { luck: 0.06 } }),
+  D('fishBig', '살림', 'bigFish', 15, '월척이오!', '월척 15마리 낚기', 2500, [['bait', 40]], { name: '월척꾼', mods: { gold: 0.05 } }),
+  D('fishLegend', '살림', 'legendFish', 3, '전설을 낚은 손', '전설의 물고기 3종 낚기', 6000, [['essence', 80]], { name: '전설의 낚시꾼', mods: { regen: 3 } }),
+  D('fineGather', '살림', 'fineGather', 50, '손끝이 맵다', '박자를 모두 딱 맞춰 50번 캐기', 2000, [['clear_quartz', 1]], { name: '손끝 매운', mods: { mpr: 0.12 } }),
   D('craft', '살림', 'craft', 100, '손끝의 재주', '요리나 제작 100번', 1500, [['stone_a', 3]], { name: '손재주꾼', mods: { gold: 0.06 } }),
   D('dress1', '살림', 'dress', 5, '옷이 날개', '꾸미기 장비 5가지 모으기', 500, [['c_body_saekdong', 1]]),
   D('dress2', '살림', 'dress', 20, '소문난 멋쟁이', '꾸미기 장비 20가지 모으기', 3000, [['c_head_crown', 1]], { name: '소문난 멋쟁이', mods: { gold: 0.05 } }),
@@ -67,5 +72,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

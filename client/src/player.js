@@ -11,8 +11,9 @@ import { state, events, serverNow } from './state.js';
 import { net } from './net.js';
 import { heightAt, groundAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
-import { playAction, playDodge, playHeal, playSparkle } from './combatfx.js';
+import { playAction, playDodge, playHeal, playSparkle, nodeHit } from './combatfx.js';
 import { buzz } from './impact.js';
+import { BEAT, judge } from '@shared/gathering.js';
 import { WARY } from '@shared/horses.js';
 import { openPanel } from './ui/panels.js';
 
@@ -102,6 +103,7 @@ export class PlayerController {
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; return; }
 
     const mv = this.game.input.getMove(mv2);
+    if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
     if (this.stunned() || this.game.riding.tame) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
@@ -127,6 +129,7 @@ export class PlayerController {
     if (this.game.home.sit) { if (moving) this.game.home.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
     if (moving && this.gather) { net.send({ t: 'gatherCancel' }); this.endGather(); }
     if (moving && this.fishing) { net.send({ t: 'fishCancel' }); this.endFishing(); }
+    if (this.gather?.beats) this._beat();
     if (this.gather) {
       this.gather.t += dt;
       if (this.gather.t > this.gather.dur + 2) this.endGather();
@@ -442,7 +445,7 @@ export class PlayerController {
     let it = null;
     if (this.game.riding.tame) it = null;
     else if (state.room) it = this.game.home.interact(ent);
-    else if (this.fishing) it = { type: 'reel', label: this.fishing.state === 'bite' ? '당기기!' : '거두기', icon: 'hook', hot: this.fishing.state === 'bite' };
+    else if (this.fishing) it = this.fishing.state === 'wait' ? { type: 'reel', label: '거두기', icon: 'hook' } : null;
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
     else if (!state.run && (it = this.game.home.gate(ent))) { /* 우리 집 대문 앞 */ }
     else {
@@ -466,8 +469,7 @@ export class PlayerController {
     if (!it || state.me.dead) return;
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
     if (it.type === 'reel') {
-      if (this.fishing && this.fishing.state === 'bite') net.send({ t: 'fishReel' });
-      else { net.send({ t: 'fishCancel' }); this.endFishing(); }
+      net.send({ t: 'fishCancel' }); this.endFishing();
     } else if (it.type === 'stop') {
       net.send({ t: 'gatherCancel' }); this.endGather();
     } else if (it.type === 'npc') {
@@ -517,9 +519,11 @@ export class PlayerController {
 
   onGather(msg) {
     if (msg.s === 'start') {
-      this.gather = { id: msg.id, t: 0, dur: msg.dur };
-      this.ent.model.play('gather', msg.dur + 0.3, { loop: true });
-      const o = this.game.ents.get(msg.id);
+      const o = this.game.ents.get(msg.id), kind = o?.def?.kind, beats = msg.beats?.length && !state.auto ? msg.beats : null;
+      this.gather = { id: msg.id, t: 0, dur: msg.dur, kind, beats, i: 0, at: performance.now() };
+      this.ent.model.play({ ore: 'mine', wood: 'chop' }[kind] || 'gather', msg.dur + 0.3, { loop: true });
+      this.ent.model.beatMode(!!beats && kind !== 'herb');
+      if (beats) this.game.beat.open(kind, beats);
       events.emit('channel', { label: o?.kind === 'o' ? o.look.doing || '손대는 중…' : o?.def?.kind === 'chest' ? '궤짝을 여는 중…' : '채집 중…', dur: msg.dur });
     } else {
       if (msg.s === 'done') {
@@ -533,43 +537,39 @@ export class PlayerController {
       events.emit('gathered', { ok: msg.s === 'done', why: msg.why });
     }
   }
+  // 채집 박자: 고리가 테에 닿을 때 두드린다. 지나친 박자는 놓친 것으로 넘긴다
+  _beat() {
+    const G = this.gather, ms = performance.now() - G.at;
+    while (G.i < G.beats.length && ms > G.beats[G.i] + BEAT.good) { this.game.beat.mark(G.i, 0, true); this.ent.model.strike(); G.i++; }      // 안 눌러도 손은 저 혼자 놀린다
+    this.game.beat.update(ms, G.i);
+  }
+  hitBeat() {
+    const G = this.gather;
+    if (!G?.beats || G.i >= G.beats.length) return;
+    const ms = Math.round(performance.now() - G.at), off = ms - G.beats[G.i];
+    if (off < -BEAT.good * 2) return;                  // 한참 이르면 못 들은 척한다
+    const v = judge(off), node = this.game.ents.get(G.id);
+    net.send({ t: 'gatherHit', i: G.i, k: ms });
+    this.game.beat.mark(G.i, v); G.i++;
+    this.game.sfx.play(v ? { herb: 'pluck', ore: 'mine', wood: 'chop' }[G.kind] + (v === 2 ? '2' : '') : 'miss');
+    this.ent.model.strike();
+    if (!v) return;
+    buzz(v === 2 ? [18, 20, 30] : 16, true);
+    if (node) nodeHit(this.game, node, this.ent, v);
+  }
   endGather() {
     if (!this.gather) return;
     this.gather = null;
+    this.game.beat.close();
     this.ent.model.stop();
     events.emit('channel', null);
     this._itKey = null;
   }
 
-  onFish(msg) {
-    if (msg.s === 'cast') {
-      this.fishing = { state: 'wait' };
-      this.ent.model.play('fishCast', 0.6);
-      this.game.ents.schedule(this.ent, 0.6, () => { if (this.fishing) this.ent.model.play('fishIdle', 600, { loop: true }); });
-      this.game.sfx.play('splash');
-      events.emit('fishing', { state: 'wait' });
-    } else if (msg.s === 'bite') {
-      if (!this.fishing) return;
-      this.fishing.state = 'bite';
-      this.game.sfx.play('bite');
-      buzz(80, true);
-      events.emit('fishing', { state: 'bite', win: msg.win });
-    } else {
-      if (msg.s === 'catch') {
-        this.game.sfx.play('ok');
-        this.ent.model.play('cheer', 0.8);
-        playSparkle(this.game, this.ent.x + Math.sin(this.ent.r) * 0.6, this.ent.y + 1.5, this.ent.z + Math.cos(this.ent.r) * 0.6, '#bfe8ff');
-        events.emit('fishing', { state: 'catch', item: msg.item });
-      } else events.emit('fishing', { state: 'fail', why: msg.why });
-      this.fishing = null;
-      this._itKey = null;
-      if (msg.s !== 'catch') this.ent.model.stop();
-    }
-  }
+  onFish(msg) { this.game.angler.onFish(msg); }
   endFishing() {
     if (!this.fishing) return;
-    this.fishing = null;
-    this.ent.model.stop();
+    this.game.angler.clear(true);
     events.emit('fishing', null);
     this._itKey = null;
   }

@@ -361,7 +361,7 @@ async function security(srv) {
   // 이상한 메시지를 쏟아도 서버는 멀쩡하다
   const f = await join('fuzz_1', '두들김');
   const junk = [null, 1, 'x', [], {}, { a: 1 }, 1e308, -1, '__proto__', 'constructor', NaN];
-  const types = ['mv', 'cast', 'dodge', 'gather', 'fish', 'fishReel', 'use', 'equip', 'unequip', 'drop', 'move', 'buy', 'sell', 'tradeInfo', 'tradeBuy', 'tradeSell', 'craft', 'enhance', 'qAccept', 'qTurnIn', 'qAbandon', 'chat', 'block', 'unblock', 'report', 'partyReq', 'partyAns', 'partyKick', 'partyLead', 'dailyClaim', 'duelReq', 'duelAns', 'ping', 'constructor', '__proto__', 'toString'];
+  const types = ['mv', 'cast', 'dodge', 'gather', 'gatherHit', 'fish', 'fishReel', 'fishPull', 'use', 'equip', 'unequip', 'drop', 'move', 'buy', 'sell', 'tradeInfo', 'tradeBuy', 'tradeSell', 'craft', 'enhance', 'qAccept', 'qTurnIn', 'qAbandon', 'chat', 'block', 'unblock', 'report', 'partyReq', 'partyAns', 'partyKick', 'partyLead', 'dailyClaim', 'duelReq', 'duelAns', 'ping', 'constructor', '__proto__', 'toString'];
   const keys = ['id', 'n', 'x', 'z', 'r', 'k', 'd', 'slot', 'from', 'to', 'npc', 'item', 'recipe', 'where', 'text', 'ch', 'kind', 'cid', 'i', 'ok', 'eslot', 'm'];
   for (let i = 0; i < 1200; i++) {
     const o = { t: types[i % types.length] };

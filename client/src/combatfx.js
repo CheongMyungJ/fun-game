@@ -770,6 +770,23 @@ export function playSparkle(game, x, y, z, color = '#fff3b0') {
   P.ringBB(x, y, z, { color, size: 1.7, life: 0.24 });
 }
 
+// 채집지를 두드렸을 때: 돌은 불꽃과 부스러기, 나무는 나뭇조각과 잎, 풀은 흙과 잎
+export function nodeHit(game, node, ent, v) {
+  const P = game.fx, kind = node.def?.kind, d = Math.hypot(node.x - ent.x, node.z - ent.z) || 1, k = 0.55, x = node.x + (ent.x - node.x) / d * k, z = node.z + (ent.z - node.z) / d * k, y = node.y + (kind === 'herb' ? 0.2 : kind === 'ore' ? 0.65 : 0.95);
+  if (kind === 'ore') {
+    P.shards(x, y, z, { color: '#b9bcc6', color2: '#7d808c', n: 5 + v * 4, speed: 4 + v, size: 0.13 });
+    P.sparks?.(x, y, z, { color: '#ffd98a', n: 4 + v * 5, speed: 5 });
+  } else if (kind === 'wood') {
+    P.shards(x, y, z, { color: '#e0b77a', color2: '#a87842', n: 5 + v * 4, speed: 4, size: 0.12 });
+    P.shards(node.x, node.y + 2.6, node.z, { color: '#7fae4e', color2: '#a8cc6a', n: 3 + v * 3, speed: 1.6, size: 0.14, gravity: 3, life: 1.3 });
+  } else {
+    P.shards(x, y, z, { color: '#8fcf5e', color2: '#c4e88a', n: 4 + v * 3, speed: 2.6, size: 0.12, gravity: 7 });
+    P.dust(x, node.y, z, { n: 5, size: 0.4, speed: 1.4, ring: 0.2 });
+  }
+  if (v === 2) { P.ringBB(x, y, z, { color: '#fff0b8', size: 1.5, life: 0.2 }); P.glints(x, y, z, { color: '#ffe9a0', n: 5, rad: 0.35, life: 0.5, size: 0.3, rise: 1.2 }); game.cam.punch(-1.2); }
+  node.jolt = 0.12 * v; game.cam.addShake(0.03 * v);
+}
+
 // 맞았을 때 화면 가장자리가 붉게 번쩍인다
 let vig = null;
 function hurtFlash(game, k) {

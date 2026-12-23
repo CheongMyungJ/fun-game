@@ -1,6 +1,6 @@
 // 클라이언트 → 서버 메시지 분배
 import { handleMv, handleCast, handleDodge, handleRespawn } from './combat.js';
-import { handleGather, handleGatherCancel, handleFish, handleFishReel, handleFishCancel } from './life.js';
+import { handleGather, handleGatherCancel, handleFish, handleFishReel, handleFishPull, handleFishCancel, handleGatherHit } from './life.js';
 import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove, handleDress, handleFace } from './items.js';
 import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance, handleSalvage, handleReroll } from './economy.js';
 import { handleQAccept, handleQTurnIn, handleQAbandon } from './quests.js';
@@ -26,7 +26,7 @@ import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseNa
 const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
   touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
-  fish: handleFish, fishReel: handleFishReel, fishCancel: handleFishCancel,
+  fish: handleFish, fishReel: handleFishReel, fishPull: handleFishPull, fishCancel: handleFishCancel, gatherHit: handleGatherHit,
   use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, dress: handleDress, face: handleFace,
   buy: handleBuy, sell: handleSell,
   tradeInfo: handleTradeInfo, tradeBuy: handleTradeBuy, tradeSell: handleTradeSell,

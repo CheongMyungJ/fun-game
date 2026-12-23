@@ -30,7 +30,9 @@
 //                                              필살기는 '<직업>_ult' 이고 기세(rage)가 100 이어야 한다
 //  dodge     { x, z, r }                       회피(기력 소모, 무적). r: 구르는 방향. 맞기 직전이면 간파 → evade
 //  gather    { id }                            채집지 엔티티 id 채집 시작(보물 궤짝도 같다)   gatherCancel {}
-//  fish      {}                                낚시 시작(물가에서)             fishReel {} 입질 때 당기기   fishCancel {}
+//  gatherHit { i, k }                          i 번째 박자를 시작한 뒤 k ms 에 두드림(gathering.js). 안 보내도 캐진다
+//  fish      {}                                낚시 시작(물가에서)             fishReel {} 입질 때 채기   fishCancel {}
+//  fishPull  { k, h: 1|0, d: -1|0|1 }          줄다리기: k 걸음째에 손을 바꿨다. h 당김, d 낚싯대 기울임(fishing.js 를 양쪽이 똑같이 셈한다)
 //  use       { slot }                          인벤토리 칸의 소모품 사용
 //  equip     { slot }                          인벤토리 칸의 장비 착용(기존 장비와 교체). 꾸미기 장비면 옷장에 넣고 바로 걸친다
 //  dress     { slot, id }                      부위마다 보여 줄 모습 고르기(looks.js). slot: LOOK_SLOTS, id: '' 찬 장비 | '-' 기본 차림 | 'x' 벗기 | 옷장의 물건
@@ -161,14 +163,15 @@
 //  look      { id, lk?, ti?, gn? }             다른 플레이어의 겉모습(looks.js 의 lookString)·칭호(업적 id)·문파 이름('' 없음) 변경
 //  loot      { items: [{ id, n, r?, u? }], gold, xp, chest? }   획득 알림. u: 전설 고유 능력, chest: 궤짝에서 나옴
 //  q         { q: { active: { [questId]: [목표별 진행 수] }, done: [questId] } }
-//  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp} } }
+//  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp}, book: { 물고기: [마릿수, 가장 큰 크기 cm] } } }
 //  buffs     { b: [{ id, name, until, atk?, def?, mhp?, regen?, crit? }] }   until: 서버 시각(ms)
 //  cd        { k, until }                      스킬/물약 재사용 가능 시각 통지(서버 기준 보정용). k: 스킬 id 또는 'potion'
 //  castNo    { k, why? }                       시전 거부. why: 'cd'|'mp'|'rage'(기세)|'sta'(회피 기력)|'lv'|'stun'|'busy'|'none'|'two'(쥔 무기가 다르다)
 //  pos       { x, z, r? }                      강제 위치 보정/순간이동
-//  gather    { s:'start', id, dur } | { s:'done', id } | { s:'cancel', why? }
+//  gather    { s:'start', id, dur, beats: [박자를 두드릴 때 ms] } | { s:'done', id } | { s:'cancel', why? }
 //  node      { id, up }                        채집지 고갈(0)/재생(1)
-//  fish      { s:'cast', spot } | { s:'bite', win } | { s:'catch', item } | { s:'fail', why }
+//  fish      { s:'cast', spot } | { s:'bite', win } | { s:'hook', seed, pow, lv, rod, sz }(줄다리기 시작)
+//            | { s:'catch', item, n, cm, rank, big, first, rec } | { s:'fail', why, k? }
 //  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null), sold(최근 이 마을에 팔린 수: 하나 팔 때마다 값이 조금씩 내려간다) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
 //  enh       { ok, e, where, slot }            강화 결과 (ok: 성공 여부, e: 결과 강화 수치)

@@ -979,6 +979,15 @@ export class FX {
     for (let i = 0; i < this._n(3); i++) { const a = rnd(0, 6.28); P.spawn(SH.disc, x, 0.1, z, Math.cos(a) * 1.2, rnd(2, 3.4), Math.sin(a) * 1.2, 0.4, 0.09 * size, 0.06 * size, cA, WHITE, 11, 0, 0, 0.6); }
   }
 
+  // 물보라: 물 위에 누운 물결 고리와 솟는 물기둥
+  plash(x, z, { size = 1, y = 0 } = {}) {
+    const P = this.parts, c = C('#f2fbff'), c2 = C('#bfe6f8');
+    this.ring(x, z, { rad: 0.5 * size, from: 0.25, color: '#a9dcf2', core: '#e6f8ff', life: 0.6, width: 0.06, y: y - 0.1 });
+    const n = this._n(6 + Math.round(size * 5));
+    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), r = rnd(0, 0.16) * size, v = rnd(0.4, 1.15) * Math.sqrt(size); P.spawn(SH.disc, x + Math.cos(a) * r, y + 0.08, z + Math.sin(a) * r, Math.cos(a) * v, rnd(1.8, 4) * Math.sqrt(size), Math.sin(a) * v, rnd(0.4, 0.75), 0.062 * size ** 0.5, 0.02, c, c2, 11, 0, 0, 0.8); }
+    for (let i = 0; i < this._n(3); i++) { const a = rnd(0, 6.28); P.spawn(SH.puff, x, y + 0.1, z, Math.cos(a) * 0.6, rnd(0.6, 1.4), Math.sin(a) * 0.6, 0.4, 0.14 * size, 0.42 * size, c, c, 1, 2, 0, 0.26, rnd(0, 6.28), 0); }
+  }
+
   // 튀는 조각 (돌·얼음·꽃잎)
   shards(x, y, z, { color = '#9fe8ff', color2 = null, n = 10, speed = 6, size = 0.22, gravity = 14, life = 0.7, up = 1, opq = 1, drag = 0.6 } = {}) {
     const cA = C(color), cB = color2 ? C(color2) : lite(color), P = this.parts;

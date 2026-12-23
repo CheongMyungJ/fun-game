@@ -287,6 +287,17 @@ export class Sfx {
       case 'fail': this._tone('square', 220, 140, 0.2, 0.12); break;
       case 'ok': this._tone('triangle', 660, 990, 0.16, 0.18); break;
       case 'bite': this._tone('sine', 1300, 1300, 0.07, 0.25); this._tone('sine', 1300, 1300, 0.07, 0.25, 0.12); break;
+      case 'cast': N('bandpass', 700, 2600, 0.24, 0.2, 1.4); T('sine', 300, 620, 0.2, 0.05); break;
+      case 'hooked': T('triangle', 260, 520, 0.12, 0.24); N('bandpass', 1500, 600, 0.2, 0.3, 1); T('sine', 90, 60, 0.18, 0.3); break;
+      case 'reel': N('bandpass', 3200, 2600, 0.022, 0.13, 5); T('square', 1500, 1300, 0.012, 0.03); break;
+      case 'tug': T('sine', 240, 170, 0.16, 0.16); break;
+      case 'thrash': N('bandpass', 900, 340, 0.34, 0.34, 0.7); N('highpass', 3000, 5200, 0.22, 0.07, 0.7, 0.05); T('sine', 120, 70, 0.18, 0.2); break;
+      case 'creak': T('sawtooth', 700, 940, 0.09, 0.045); N('bandpass', 2300, 3100, 0.07, 0.07, 8); break;
+      case 'snap': N('highpass', 2600, 6000, 0.07, 0.4, 0.8); T('triangle', 900, 120, 0.22, 0.26); break;
+      case 'pluck': case 'pluck2': N('lowpass', 900, 300, 0.12, 0.26); T('sine', 420, 760, 0.1, 0.14); if (name === 'pluck2') T('triangle', 1180, 1570, 0.2, 0.1, 0.05); break;
+      case 'mine': case 'mine2': N('highpass', 3800, 2400, 0.05, 0.28, 0.8); T('triangle', 1900, 1750, 0.22, 0.12); T('sine', 150, 80, 0.12, 0.3); if (name === 'mine2') { T('triangle', 2850, 2800, 0.35, 0.08, 0.02); T('sine', 3800, 3780, 0.4, 0.035, 0.03); } break;
+      case 'chop': case 'chop2': N('lowpass', 1500, 260, 0.1, 0.45); T('sine', 190, 95, 0.12, 0.34); T('triangle', 620, 300, 0.07, 0.16); if (name === 'chop2') T('triangle', 1240, 1180, 0.25, 0.07, 0.03); break;
+      case 'miss': N('bandpass', 600, 300, 0.1, 0.12, 1); break;
       case 'splash': N('bandpass', 1200, 500, 0.25, 0.3, 0.7); break;
       case 'chop': N('lowpass', 1800, 400, 0.07, 0.4); T('square', 300, 150, 0.05, 0.08); break;
       case 'die': this._tone('sawtooth', 300, 50, 0.6, 0.25); this._noise('lowpass', 800, 100, 0.5, 0.2); break;

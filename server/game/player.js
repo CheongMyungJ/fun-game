@@ -17,6 +17,7 @@ import { ST_STUN, ST_STEALTH } from '../../shared/protocol.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
 import { sanitizeInv, sanitizeEq } from './inventory.js';
 import { updateLife } from './life.js';
+import { cleanBook } from '../../shared/fishing.js';
 import { sanitizeDaily, sanitizeAtt, rollDaily, attState } from './daily.js';
 import { sanitizeDeeds } from './deeds.js';
 import { sanitizeTrial, rollTrialWeek } from './trial.js';
@@ -37,6 +38,7 @@ export function addBudget(p, d) { p.budget = Math.min(BUDGET_MAX, p.budget + d);
 export function defaultLife() {
   const l = {};
   for (const s of LIFE_SKILLS) l[s] = { lv: 1, xp: 0 };
+  l.book = {};                               // 물고기 도감 { id: [마릿수, 가장 큰 크기] }
   return l;
 }
 
@@ -86,6 +88,7 @@ function sanitizeLife(l) {
       out[s].lv = clamp(l[s].lv | 0, 1, LIFE_MAX_LEVEL);
       out[s].xp = Math.max(0, l[s].xp | 0);
     }
+    out.book = cleanBook(l.book);
   }
   return out;
 }

@@ -508,10 +508,26 @@ export function buildWeapon(kind, code) {
 }
 
 let rodGeo = null;
+// 연장: 곡괭이와 도끼(자루가 +Z 로 뻗고 날은 끝에)
+const toolGeo = {};
+export function getToolGeometry(kind) {
+  if (toolGeo[kind]) return toolGeo[kind];
+  const B = new Builder(null, { uv: true }), y = GRIP_Y;
+  B.sweep([-0.22, 0, 0.3, 0.6, 0.66].map((z, i) => ({ p: [0, y, z], rx: 0.017 + (i === 0 ? 0.006 : 0), rz: 0.022, col: '#9a6a3c' })), { seg: 8, ref: [0, 1, 0], capStart: 'round', capEnd: 'flat' });
+  if (kind === 'pick') {
+    B.box(0.05, 0.08, 0.075, '#4a4f5a', { pos: [0, y, 0.62] });
+    for (const s of [-1, 1]) B.sweep([[0.03, 0], [0.14, 0.004], [0.25, -0.03], [0.33, -0.085]].map(([a, b], i) => ({ p: [0, y + s * a, 0.625 + b], rx: 0.02 - i * 0.0045, rz: 0.03 - i * 0.008, col: i > 2 ? '#e4ebf2' : '#77808e' })), { seg: 8, ref: [0, 0, 1], capEnd: 'round' });
+  } else {
+    B.box(0.055, 0.075, 0.1, '#4a4f5a', { pos: [0, y, 0.6] });
+    B.prism([[-0.05, -0.03], [-0.05, 0.045], [-0.15, 0.1], [-0.19, 0.03], [-0.19, -0.06], [-0.15, -0.115]].map(([a, b]) => [b, a]), 0.026, '#8b95a4', { rot: [0, Math.PI / 2, 0], pos: [0, y, 0.6] });
+    B.prism([[-0.15, 0.1], [-0.2, 0.035], [-0.2, -0.065], [-0.15, -0.115], [-0.17, -0.02]].map(([a, b]) => [b, a]), 0.014, '#eef4fa', { rot: [0, Math.PI / 2, 0], pos: [0, y, 0.6] });
+  }
+  return (toolGeo[kind] = B.build());
+}
 export function getRodGeometry() {
   if (!rodGeo) {
     const B = new Builder(null, { uv: true });
-    B.rod(0.015, 0.005, -0.12, 2.3, 8, '#d2ae62', { pos: [0, GRIP_Y, 0], color2: '#8a6a3a', axis: 2 });
+    B.sweep(Array.from({ length: 14 }, (_, i) => { const t = i / 13; return { p: [0, GRIP_Y, -0.12 + 2.42 * t], r: 0.016 - 0.0125 * t, col: i % 4 === 2 ? '#8a6636' : t > 0.8 ? '#e8d8a8' : '#caa254' }; }), { seg: 7, ref: [0, 1, 0], capEnd: 'flat' });
     B.rod(0.02, 0.02, -0.12, 0.1, 8, '#3a2a22', { pos: [0, GRIP_Y, 0] });
     for (const z of [0.6, 1.2, 1.75]) B.rod(0.012 - z * 0.003, 0.012 - z * 0.003, z - 0.012, z + 0.012, 8, '#6a4a2a', { pos: [0, GRIP_Y, 0] });
     rodGeo = B.build();
