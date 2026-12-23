@@ -6,6 +6,7 @@ import { Builder, rng } from '../models/util.js';
 import { kit, Part, finishKit, makeGroup } from '../models/structures.js';
 import { rockBlob, limb, blade, leafCanopy, Cards, LEAF } from '../models/propkit.js';
 import { createMountainTiger } from '../models/monster.js';
+import { whenMonster } from '../models/bank.js';
 
 export const TITLE_DAY = 0.7535;
 const T = TOWNS[0];
@@ -73,9 +74,12 @@ export class TitleScene {
     rock.rotation.y = Math.atan2(-dir.x, -dir.z);
     g.add(rock);
     this.floor = rock.userData.floor;
+    this.tiger = null;
+    whenMonster('sangun').then(() => {
     const m = this.tiger = createMountainTiger();
     m.group.position.set(-0.3, this.floor + 0.02, 0.45); m.group.rotation.y = -Math.PI / 2 + 0.78;
-    rock.add(m.group);
+    rock.add(m.group); m.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    });
     this.lamps = skyLamps(); g.add(this.lamps);
     const R = rng(77);
     this.fly = Array.from({ length: LAMPS }, (_, i) => ({ x: T.x + (R() - 0.5) * 70, z: T.z + (R() - 0.5) * 64, p: R(), v: 0.012 + R() * 0.008, w: R() * 7, s: 0.8 + R() * 0.7, i }));
@@ -92,8 +96,7 @@ export class TitleScene {
     cam.position.copy(EYE).addScaledVector(this.right, Math.sin(t * 0.11) * 1.1 - 2.6 * (1 - wide)); cam.position.y += Math.sin(t * 0.083 + 1) * 0.35;
     cam.lookAt(_v.copy(AIM).addScaledVector(this.right, Math.sin(t * 0.11) * 0.6 - 2.6 * (1 - wide)));
     cam.updateMatrixWorld();
-    this.tiger.update(dt);
-    { const b = this.tiger.bones, I = this.tiger.I, k = 0.28 + 0.16 * Math.sin(t * 0.19); b[I.neck].rotation.y += k; b[I.head].rotation.y += k; b[I.head].rotation.x -= 0.1; }
+    if (this.tiger) { this.tiger.update(dt); const b = this.tiger.bones, I = this.tiger.I, k = 0.28 + 0.16 * Math.sin(t * 0.19); b[I.neck].rotation.y += k; b[I.head].rotation.y += k; b[I.head].rotation.x -= 0.1; }
     for (const f of this.fly) {
       const k = (f.p + t * f.v) % 1, y = T.h + 2 + k * 62, fade = Math.min(1, k * 12, (1 - k) * 6);
       _v.set(f.x + Math.sin(t * 0.2 + f.w) * 2 - k * 16, y, f.z + Math.cos(t * 0.17 + f.w) * 2 + k * 6);

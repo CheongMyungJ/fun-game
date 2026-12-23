@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createCharacter, sameBody, bodyReady } from './models/character.js';
 import { strHash } from './models/util.js';
 import { createMonster } from './models/monster.js';
+import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
 import { createShade } from './models/shade.js';
 import { createNode } from './models/nature.js';
 import { createProp, PROPS } from './models/props.js';
@@ -13,7 +14,7 @@ import { titleOf } from '@shared/deeds.js';
 import { lookString, parseLook } from '@shared/looks.js';
 import { eliteGlow, coldMist } from './combatfx.js';
 import { CLASSES } from '@shared/classes.js';
-import { NPCS, NODE_TYPES } from '@shared/world.js';
+import { NPCS, NODE_TYPES, SPAWNS } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN } from '@shared/protocol.js';
@@ -29,6 +30,12 @@ const _camR = new THREE.Vector3();
 const _dir2 = [0, 0], _out = [0, 0];
 const ROLE_ICON = { home: uiIcon('home'), shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse') };
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
+
+// 모양이 아직 빚어지는 중인 몬스터의 빈자리(이름표와 그늘만 보인다)
+class StandIn {
+  constructor(def) { this.standIn = true; this.group = new THREE.Group(); this.height = 1.6 * (def.look?.scale || 1); }
+  dispose() { this.group.removeFromParent(); }
+}
 
 // 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번
 const SPOTS = 72;
@@ -186,9 +193,10 @@ export class Entities {
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null;
         const shade = def.look?.arch === 'shade';
-        this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : createMonster(e.m));
+        this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : monsterReady(e.m) ? createMonster(e.m) : new StandIn(def));
+        if (ent.model.standIn) whenMonster(e.m).then(() => this._arrive(ent));
         if (shade) { ent.glow = '#5a3ad0'; ent.glowCore = '#a08aff'; ent.two = 1; if (e.ph) this.setStance(ent, 0); }
-        if (e.fm) ent.model.setForm?.(e.fm, true);
+        if (e.fm) { ent.form = e.fm; ent.model.setForm?.(e.fm, true); }
         if (e.sm) { ent.small = true; ent.radius *= 0.62; ent.height *= 0.62; ent.group.scale.multiplyScalar(0.62); }
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = lv - (state.me?.lv || 1);
@@ -261,6 +269,23 @@ export class Entities {
     this.scene.add(g);
     if (ent.glint && Math.hypot(ent.x - this.me.x, ent.z - this.me.z) < 30) this.game.fx.glints(ent.x, ent.y + 0.9, ent.z, { color: '#ffe9b0', n: 7, rad: 0.5, life: 0.6, size: 0.3, rise: 1.8 });
     ent.glint = false;
+  }
+
+  // 뒤에서 빚던 모양이 다 되었다: 빈자리에 진짜 몸을 세운다
+  _arrive(ent) {
+    if (this.map.get(ent.id) !== ent || !ent.model.standIn) return;
+    const o = ent.group, m = createMonster(ent.mid), g = m.group, k = o.scale.x;
+    m.inWorld = true; g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.multiplyScalar(k); g.visible = o.visible;
+    this.scene.remove(o); this.scene.add(g);
+    ent.model = m; ent.group = g; ent.height = (m.height || ent.height) * k; ent.olOn = true;
+    if (ent.form) m.setForm?.(ent.form, true);
+    if (ent.st & ST_STEALTH) m.setStealth(true);
+    if (ent.dead) m.setDead(true, true);
+  }
+  // 둘레에서 곧 만날 몬스터를 가까운 것부터 미리 빚는다
+  warmNear(x, z) {
+    const near = SPAWNS.map((s) => [Math.hypot(s.x - x, s.z - z) - s.r, s.m]).filter((s) => s[0] < 190).sort((a, b) => a[0] - b[0]);
+    warmMonsters([...new Set(near.map((s) => s[1]))]);
   }
 
   // 둘째 무기로 바꿔 쥔다(또는 되돌린다)
@@ -614,6 +639,7 @@ export class Entities {
           const q = this.game.world.quality, on = q === 'low' ? 20 : q === 'mid' ? 38 : 47;
           const want = dc2 < (ent.olOn ? (on + 7) * (on + 7) : on * on);
           if (want !== ent.olOn) { ent.olOn = want; ent.model.setOutline(want); ent.horse?.setOutline(want); }
+          if (ent.kind === 'm') { const n = (q === 'low' ? 15 : q === 'mid' ? 22 : 30) + (ent.boss ? 8 : 0) + (ent.model._far ? -2 : 2); ent.model.setFar(dc2 > n * n); }
         }
       }
 

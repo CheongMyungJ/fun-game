@@ -458,7 +458,12 @@ export class Builder {
     this.uv = !!opts.uv;
     this.plain = opts.plain || WHITE_UV;       // 무늬 없는 정점이 가리킬 흰 칸
     this.geos = [];
+    if (Builder.replay) for (const k of MUTED) this[k] = mute;
   }
+  // 모양은 이미 다른 일꾼이 다 빚어 놓았을 때: 빚는 일은 모두 건너뛰고 build() 가 그 모양을 차례로 내준다(뼈대와 자세만 새로 셈한다)
+  static replay = null;
+  // build() 가 끝난 모양을 한 번 더 손질하는 일(몬스터: 삼각형 줄이기)
+  static finish = null;
 
   // o: { pos:[x,y,z], rot:[x,y,z], scale: n | [x,y,z], bone, color2, axis, flat, keepUV }  (적용 순서: scale → rot → pos)
   add(geo, color, o = {}) {
@@ -877,6 +882,11 @@ export class Builder {
 
   // o.line === false 로 넣은 부품(갑옷 미늘, 무늬)은 뒤로 모아 외곽선을 그리지 않는다
   build() {
+    if (Builder.replay) return Builder.replay.shift() || null;
+    const g = this._merge();
+    return Builder.finish ? Builder.finish(g) : g;
+  }
+  _merge() {
     if (!this.geos.length) return null;
     const lined = this.geos.filter((g) => !g.userData.plain), plain = this.geos.filter((g) => g.userData.plain);
     this.geos = [...lined, ...plain];
@@ -892,6 +902,8 @@ export class Builder {
     return merged;
   }
 }
+
+const mute = () => null, MUTED = Object.getOwnPropertyNames(Builder.prototype).filter((k) => k !== 'constructor' && k !== 'build' && k !== 'empty');
 
 export function triCount(geo) {
   if (!geo) return 0;
@@ -1229,6 +1241,14 @@ export class RigModel {
     this._outlineOn = !!on;
     if (this.outline) this.outline.visible = this._outlineOn && !this._stealth;
     this.onOutline?.(this._outlineOn && !this._stealth);
+  }
+  // 멀리 있을 때 성긴 모양으로 바꾼다(성긴 모양을 가진 몸만)
+  setFar(on) {
+    const near = (this._near ||= this.mesh.geometry), far = near.userData.far;
+    if (!far || !!this._far === on) return;
+    this._far = on;
+    this.mesh.geometry = on ? far : near;
+    if (this.outline) this.outline.geometry = outlineGeometry(on ? far : near);
   }
 
   // 흔들리는 본을 등록한다. 리그에 같은 이름의 본이 있어야 한다(부모 → 자식 순으로 등록).

@@ -32,10 +32,16 @@ import { areaAt, TOWNS, TOWN_BY_ID, isNorth, SPRINGS } from '@shared/world.js';
 import { NorthScene } from './engine/north.js';
 import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
+import { MONSTERS } from '@shared/monsters.js';
+import { DUNGEONS } from '@shared/dungeons.js';
+import { warmMonsters } from './models/bank.js';
 import { WEATHER, weatherAt } from '@shared/weather.js';
 import { Weather } from './engine/weather.js';
 import { TitleScene, TITLE_DAY } from './engine/titlescene.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
+
+// 던전 자료 어디든 적힌 몬스터 이름을 모은다
+const mobsIn = (d) => [...new Set((JSON.stringify(d || {}).match(/"[a-z_]+"/g) || []).map((k) => k.slice(1, -1)).filter((k) => MONSTERS[k] && MONSTERS[k].look?.arch !== 'shade'))];
 
 export class Game {
   constructor(canvas, uiRoot) {
@@ -162,6 +168,7 @@ export class Game {
   // ---------------------------------------------------------- 화면 전환
   startTitle() {
     this.mode = 'title';
+    warmMonsters(['sangun', 'imp', 'boar']);
     this.scatter?.setFade(2);
     this.scatter?.setHole(0, 0, 0, 0);
     this.music.setMood('title'); this.music.start();
@@ -390,7 +397,7 @@ export class Game {
     net.on('cut', (m) => { const ent = E.get(m.id); if (ent) { cancelMonsterAttack(this, ent); this.arts.onCut(ent, m); } });
     net.on('mood', (m) => { const ent = E.get(m.id); if (ent) E.setMood(ent, m.dur); });
     net.on('steal', (m) => { const ent = E.get(m.id), me = E.me; this.hud.toast(`${ent?.name || '도깨비'}가 엽전 ${m.n}을 빼앗았습니다! 잡으면 두 배로 돌려받습니다`, 'warn'); if (ent) this.fx.glints(me.x, me.y + 1, me.z, { color: '#ffd23a', n: 8, rad: 0.5, life: 0.6, rise: 2.4 }); this.sfx.play('coin'); });
-    net.on('form', (m) => { const ent = E.get(m.id); if (ent) { ent.model.setForm?.(m.f, false); playForm(this, ent, m.f); } });
+    net.on('form', (m) => { const ent = E.get(m.id); if (ent) { ent.form = m.f; ent.model.setForm?.(m.f, false); playForm(this, ent, m.f); } });
     net.on('eat', (m) => { const ent = E.get(m.id); if (ent) { ent.model.play?.('windup', m.dur * 0.3, { attack: 0 }); E.later(m.dur * 0.3, () => { ent.model.play?.('strike', m.dur * 0.5, { attack: 0 }); this.sfx.play('crash'); this.fx.sparks(ent.x + Math.sin(ent.r) * 1.6, ent.y + 1.2, ent.z + Math.cos(ent.r) * 1.6, { color: '#ffb84a', n: 18, speed: 6 }); }); } });
     net.on('carry', (m) => this.dun.carry(m));
     net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m.dur); });
@@ -475,6 +482,7 @@ export class Game {
 
   // 던전에 들고 날 때는 시련과 같다. 나머지 연출은 dungeon.js
   _onDun(m) {
+    if (m.s === 'in') warmMonsters(mobsIn(DUNGEONS[m.d]), true);
     if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; if (m.s === 'in') closePanels(); }
     this.dun.on(m);
   }
@@ -655,6 +663,7 @@ export class Game {
     this.areaAcc += dt;
     if (this.areaAcc > 0.5) {
       this.areaAcc = 0;
+      if ((this.warmT = (this.warmT || 0) - 1) < 0) { this.warmT = 6; this.ents.warmNear(this.ents.me?.x ?? 0, this.ents.me?.z ?? 0); }
       const a = areaAt(me.x, me.z, this.spring);
       if (!state.area || state.area.id !== a.id) { state.area = a; events.emit('zone', a); }
       // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤 / 봄을 잃은 흰뫼

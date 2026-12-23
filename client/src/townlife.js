@@ -4,6 +4,7 @@ import { TOWNS, NPCS } from '@shared/world.js';
 import { angleDiff } from '@shared/noise.js';
 import { createCharacter } from './models/character.js';
 import { createDog } from './models/monster.js';
+import { monsterReady, warmMonsters } from './models/bank.js';
 import { createHorse } from './models/horse.js';
 import { Builder, baseMaterial, addOutline } from './models/util.js';
 import { groundAt } from './engine/terrain.js';
@@ -63,7 +64,7 @@ export class TownLife {
 
   _leave() {
     for (const a of this.list) { this.scene.remove(a.group); a.model?.dispose?.(); a.bubble?.remove(); }
-    this.list = []; this.queue = []; this.town = null;
+    this.list = []; this.queue = []; this.late = null; this.town = null;
   }
 
   _enter(t) {
@@ -90,6 +91,8 @@ export class TownLife {
   _out(x, z) { return !this.list.some((o) => o.kind !== 'hen' && Math.hypot(o.x - x, o.z - z) < 1.3); }
 
   _make([kind, look, i]) {
+    // 개의 모양은 뒤에서 빚는다. 덜 되었으면 차례를 미룬다
+    if (kind === 'dog' && !monsterReady('dog:' + look)) { warmMonsters(['dog:' + look]); this.late = [kind, look, i]; return; }
     if (kind === 'horse') {
       const [lx, lz, coat, tack] = STALL.slots[i], s = Math.sin(STALL.r), c = Math.cos(STALL.r), m = createHorse(coat, tack);
       const a = { kind, model: m, group: m.group, x: STALL.x + lx * c + lz * s, z: STALL.z - lx * s + lz * c, r: STALL.r, height: 2, wait: 1 + i * 2 };
@@ -121,6 +124,7 @@ export class TownLife {
     for (const t of TOWNS) if (Math.hypot(px - t.x, pz - t.z) < t.r + (this.town === t ? 60 : 40)) near = t;
     if (near !== this.town || (near && this.quality !== this.game.world.quality)) { this._leave(); if (near) this._enter(near); }
     if (!this.town) return;
+    if (this.late && monsterReady('dog:' + this.late[1])) { this.queue.push(this.late); this.late = null; }
     if (this.queue.length) { try { this._make(this.queue.shift()); } catch (e) { console.error('주민 만들기 실패', e); } }
     if (this.game.saving) return;
 
