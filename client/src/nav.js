@@ -1,4 +1,5 @@
 // 길 안내: 임무나 지도를 누르면 그곳까지 스스로 걸어가고, 닿으면 할 일을 이어서 한다(대화, 사냥, 채집, 낚시).
+import { innAt } from '@shared/tavern.js';
 import { josa } from '@shared/josa.js';
 import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, FERRY, isNorth, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -263,7 +264,8 @@ export class Navigator {
     if (g.type === 'horse' && !this._stalk(g, me, gd)) return out;
     const riding = !!me.horse;
     if (!riding && !this.onFoot) this._ride(dt);
-    if (gd <= g.r || (this.i >= this.path.length && gd <= g.r + 2.2)) { this._arrive(); return out; }
+    const here = g.type !== 'npc' || innAt(g.x, g.z) === innAt(me.x, me.z);        // 주막 벽 너머로는 닿은 것이 아니다
+    if (here && (gd <= g.r || (this.i >= this.path.length && gd <= g.r + 2.2))) { this._arrive(); return out; }
 
     while (this.i < this.path.length && Math.hypot(this.path[this.i][0] - me.x, this.path[this.i][1] - me.z) < (riding ? 2.4 : 1.4)) this.i++;
     // 앞쪽 꺾이는 점까지 곧장 갈 수 있으면 건너뛴다
@@ -286,7 +288,7 @@ export class Navigator {
       const moved = Math.hypot(me.x - this.cx, me.z - this.cz);
       this.checkT = 0; this.cx = me.x; this.cz = me.z;
       if (moved < 1.2) {
-        if (gd < g.r + 2.5) { this._arrive(); return out; }
+        if (here && gd < g.r + 2.5) { this._arrive(); return out; }
         if (!this.side) this.side = Math.random() < 0.5 ? 1 : -1;
         else {
           this.side = 0;

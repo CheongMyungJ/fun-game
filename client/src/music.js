@@ -70,7 +70,8 @@ export class Music {
   setMood(name) { if (PIECES[name] && name !== this.mood) { this.mood = name; this.moodAt = performance.now() / 1000; } }
 
   // 거문고를 타는 동안. 배경 음악을 꺼 두었어도 들린다
-  solo(on) { this.play = on ? 'geomungo' : ''; if (on) this.pos.geomungo = null; this._tick(); }
+  // place: 직접 타는 것이 아니라 그 자리에서 들려오는 곡(배경 음악을 끄면 함께 꺼진다)
+  solo(on, place = false) { this.play = on ? 'geomungo' : ''; this.place = place; if (on) this.pos.geomungo = null; this._tick(); }
   get want() { return this.play || this.mood; }
 
   // 싸움의 뜨거움 0..1. 북이 먼저 들어오고 커지면 현과 호른이 붙는다. 싸움이 끝나면 천천히 잦아든다
@@ -150,7 +151,7 @@ export class Music {
   _tick() {
     const sctx = this.sfx.ctx;
     if (!sctx || sctx.state !== 'running') return;
-    const want = (state.settings.bgm !== false || (this.play && state.settings.sfx)) && !document.hidden;
+    const want = (state.settings.bgm !== false || (this.play && !this.place && state.settings.sfx)) && !document.hidden;
     if (want) this._bake();
     if (!this.ctx) { if (!want) return; this._attach(sctx, this.sfx.bus || sctx.destination); }
     if (this.raw.length) this._load();

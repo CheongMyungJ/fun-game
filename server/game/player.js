@@ -147,6 +147,7 @@ export function createPlayer(id, ws, row, acc, now) {
     grid: null, run: null, mem: null, ret: null, lastTrialAt: 0,
     actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, pullUntil: 0, stealthUntil: 0, duelHurt: 0,
     horses: d.horses, ride: null, rideM: 0, rideNo: 0, dashUntil: 0, dashAt: 0, tame: null,      // 말(horse.js)
+    inn: null,                                                                                   // 앉아 있는 주막 자리(inn.js)
     mates: d.mates, band: [], mateSayAt: 0,                                                      // 동료(mates.js)
     home: d.home, room: null,                                                                    // 우리 집(home.js). room: 들어가 있는 집
     budget: BUDGET_CAP, sess: '', lastCombatAt: 0, lastDodgeAt: 0,

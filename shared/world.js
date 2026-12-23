@@ -5,6 +5,9 @@ import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry3
 import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
+import { STRUCTURES, LAYOUT, DECOR } from './town.js';
+import { TAVERNS, KEEPER, addTavern, innFloor, innWorld } from './tavern.js';
+export { STRUCTURES };
 
 // 땅은 둘이다: 가운데의 범의 땅과, 바다 건너 북쪽의 흰뫼. 격자는 x0..x0+w, z0..z0+d 를 덮는다
 export const WORLD = { size: 1152, half: 576, x0: -576, z0: -1344, w: 1152, d: 1920, seaLevel: 0, seed: 20261, bound: 560, north: -1328 };
@@ -220,7 +223,7 @@ export function deckHeight(x, z) {
     const side = dx * sz - dz * sx;
     if (Math.abs(along) <= d.len / 2 && Math.abs(side) <= d.wid / 2) return d.y;
   }
-  return plotFloor(x, z);          // 집터의 집 바닥
+  return Math.max(plotFloor(x, z), innFloor(x, z));          // 집터의 집 바닥, 주막의 마루
 }
 
 // 캐릭터가 서는 높이
@@ -458,118 +461,12 @@ export function generateNodes() {
   return out;
 }
 
-// ---------------------------------------------------------------- 마을 구조물
-// kind 별 바닥 크기(w: 로컬 x, d: 로컬 z). solid 가 true 면 충돌체.
-export const STRUCTURES = {
-  house_tile: { w: 10, d: 7, solid: true, name: '기와집' },
-  house_thatch: { w: 7, d: 6, solid: true, name: '초가집' },
-  tavern: { w: 10, d: 7, solid: true, name: '주막' },
-  forge: { w: 8, d: 6, solid: true, name: '대장간' },
-  stall: { w: 5, d: 3, solid: true, name: '좌판' },
-  pavilion: { w: 6, d: 6, solid: false, name: '정자' },
-  gate: { w: 9, d: 2, solid: false, name: '일주문' },
-  well: { w: 2.4, d: 2.4, solid: true, round: true, name: '우물' },
-  bigtree: { w: 2.2, d: 2.2, solid: true, round: true, name: '당산나무' },
-  lantern: { w: 0.8, d: 0.8, solid: true, round: true, name: '석등' },
-  jangseung: { w: 0.8, d: 0.8, solid: true, round: true, name: '장승' },
-  cairn: { w: 1.6, d: 1.6, solid: true, round: true, name: '돌탑' },
-  crate: { w: 1.4, d: 1.4, solid: true, name: '짐 상자' },
-  stable: { w: 9, d: 5, solid: true, name: '마구간' },
-  boat: { w: 2.2, d: 6, solid: false, name: '나룻배' },
-  tigershrine: { w: 5, d: 4, solid: true, name: '산신각' },
-  bonfire: { w: 2.6, d: 2.6, solid: true, round: true, name: '화톳불' },
-  sailboat: { w: 4, d: 11, solid: false, name: '황포돛배' },
-  icecrag: { w: 5, d: 5, solid: true, round: true, name: '얼음 바위' },
-  // 바람벌
-  sotdae: { w: 0.5, d: 0.5, solid: true, round: true, name: '솟대' },
-  strawman: { w: 0.5, d: 0.5, solid: true, round: true, name: '허수아비' },
-  wreck: { w: 4.6, d: 12, solid: true, name: '난파선' },
-  vane: { w: 1.2, d: 1.2, solid: true, round: true, name: '바람개비' },
-  // 마을의 작은 살림(decor): 클라이언트가 마을마다 한 덩어리로 그린다
-  lanternline: { w: 9, d: 0.6, solid: false, decor: true, name: '등 줄' },
-  clothline: { w: 5, d: 1.2, solid: true, decor: true, name: '천 널이' },
-  flowerbed: { w: 3.2, d: 1.5, solid: true, decor: true, name: '꽃밭' },
-  jars: { w: 3, d: 2.1, solid: true, decor: true, name: '장독대' },
-  bench: { w: 2.7, d: 1.9, solid: true, decor: true, name: '평상' },
-  banner: { w: 0.7, d: 0.7, solid: true, round: true, decor: true, name: '깃발' },
-  haystack: { w: 2, d: 2, solid: true, round: true, decor: true, name: '낟가리' },
-  cart: { w: 2, d: 3, solid: true, decor: true, name: '짐수레' },
-};
-
-// 마을 중심 기준 로컬 좌표(dx 동, dz 남). rot: 정면(+Z)이 향하는 yaw.
+// ---------------------------------------------------------------- 마을 구조물(크기와 배치는 town.js)
 const P = Math.PI;
-const TOWN_LAYOUT = {
-  beomgol: [
-    ['house_tile', 0, 30, P], ['tavern', -25, 6, P / 2], ['forge', 25, 10, -P / 2],
-    ['stall', 14, -14, -P / 4], ['stall', -16, -16, P / 4], ['stall', 15, 22, -P * 0.8],
-    ['house_thatch', -33, -22, P / 3], ['house_thatch', 35, -20, -P / 3], ['house_thatch', -37, 27, P * 0.6],
-    ['house_thatch', 37, 31, -P * 0.6], ['house_thatch', 17, 39, P],
-    ['gate', 0, -45, 0], ['jangseung', -6, -49, 0], ['jangseung', 6, -49, 0],
-    ['bigtree', 3, 2, 0], ['well', -8, -3, 0], ['pavilion', -15, 24, 0],
-    ['lantern', -5, 20, 0], ['lantern', 5, 20, 0], ['lantern', -12, -8, 0], ['lantern', 12, -6, 0],
-    ['stable', 21, -34, -P / 2], ['cairn', -24, -34, 0], ['crate', -19, -12, 0.3], ['crate', 20, 4, 0.2],
-  ],
-  naru: [
-    ['house_tile', 0, -22, 0], ['tavern', -24, 4, P / 2], ['forge', -10, 28, P],
-    ['stall', 17, 9, -P / 2], ['stall', 8, -13, 0], ['stall', -18, -13, P * 0.28],
-    ['house_thatch', -31, -24, P / 4], ['house_thatch', 24, -28, -P / 6], ['house_thatch', -33, 29, P * 0.7],
-    ['gate', -44, 4, P / 2], ['lantern', 28, -4, 0], ['lantern', 28, 4, 0], ['lantern', -8, -12, 0],
-    ['crate', 24, 12, 0.4], ['crate', 26, 14, 0.1], ['crate', 12, -15, 0.7], ['well', -10, 8, 0],
-    ['boat', 62, 6, 0.2], ['boat', 70, -7, -0.3], ['pavilion', 8, 28, 0],
-  ],
-  sanchae: [
-    ['house_tile', 0, -20, 0], ['tavern', -24, 6, P / 2], ['forge', 22, 8, -P / 2],
-    ['stall', 10, -9, -P / 6], ['stall', -8, 20, P * 0.9], ['stall', -17, -11, P * 0.32],
-    ['house_thatch', -28, -20, P / 4], ['house_thatch', 27, -20, -P / 4], ['house_thatch', 30, 26, -P * 0.7],
-    ['gate', 14, 42, 0.33], ['jangseung', 8, 45, 0.33], ['jangseung', 21, 43, 0.33],
-    ['lantern', -5, -11, 0], ['lantern', 5, -11, 0], ['cairn', -18, 28, 0], ['cairn', -30, 14, 0],
-    ['well', 4, 6, 0], ['crate', 17, 14, 0.5],
-  ],
-  hin: [
-    ['house_tile', -17, -24, 0.35], ['tavern', -27, 3, P / 2], ['forge', 26, 3, -P / 2],
-    ['stall', 13, -15, -P / 5], ['stall', -13, 18, P * 0.8], ['stall', 14, 19, -P * 0.8],
-    ['house_thatch', -35, -20, P / 3], ['house_thatch', 34, -21, -P / 3], ['house_thatch', -32, 24, P * 0.62],
-    ['house_thatch', 33, 24, -P * 0.62], ['house_thatch', 21, -33, -0.35],
-    ['gate', 0, -44, 0], ['jangseung', -6, -48, 0], ['jangseung', 6, -48, 0],
-    ['bonfire', 0, 1, 0], ['well', -9, 8, 0], ['bigtree', 10, 3, 0],
-    ['lantern', -5, -22, 0], ['lantern', 5, -22, 0], ['lantern', -5, 26, 0], ['lantern', 5, 26, 0],
-    ['cairn', -26, -34, 0], ['crate', 7, 33, 0.3], ['crate', 9, 35, 0.8], ['crate', -8, 34, 0.1], ['crate', 20, 9, 0.4],
-    ['boat', 11, 66, 0.4], ['boat', -12, 74, -0.2], ['sailboat', 0, 93, P / 2],
-  ],
-};
-TOWN_LAYOUT.naru.push(['sailboat', 93, 0, 0]);
-// 마당을 채우는 살림살이
-const TOWN_DECOR = {
-  beomgol: [
-    ['lanternline', 0, -21, 0], ['lanternline', 0, -33, 0], ['clothline', -30, -7, 0.9], ['clothline', 31, -3, -0.9], ['clothline', -24, 36, 0.3],
-    ['flowerbed', -4.4, 25.2, 0], ['flowerbed', 4.2, 25.3, 0.05], ['flowerbed', 8.4, 6.6, -0.5], ['flowerbed', -4.6, 6.4, 0.7],
-    ['jars', -27, 14.6, P / 2], ['jars', 29.5, -12.5, -0.5], ['bench', -17.4, 13.4, 0.3], ['bench', 8.6, -1.8, 0.25],
-    ['banner', -6, -40, 0], ['banner', 5.2, -40, 0], ['banner', 18.6, -11.4, -P / 4], ['banner', -20.8, -13, P / 4],
-    ['haystack', 28.6, -27.4, 0], ['haystack', 30.8, -25.6, 0], ['cart', 27.6, -33.2, 0.4],
-  ],
-  naru: [
-    ['lanternline', 25, 0, P / 2], ['lanternline', -31, 3.6, P / 2], ['clothline', -28.6, 15, 1.3], ['clothline', 17, -21, -0.3], ['clothline', 20, 22, 0.4],
-    ['flowerbed', -4.6, -17.2, 0], ['flowerbed', 4.4, -17.2, 0], ['jars', -31, -7.6, 1.2], ['bench', 3.6, 6.4, 0.2], ['bench', -15.4, 13.8, -0.4],
-    ['banner', 22, -7.4, P / 2], ['banner', 22, 6, P / 2], ['banner', 13.6, -17.4, 0], ['cart', -1.6, 17.4, 1.2],
-  ],
-  sanchae: [
-    ['lanternline', 8.6, 27, 0.33], ['clothline', -30, -6, 0.8], ['clothline', 26, 18.6, -0.9], ['jars', 27.4, -8.6, 0.2], ['bench', -7.4, 3.4, 0.3],
-    ['flowerbed', -4.4, -15.1, 0], ['flowerbed', 4.4, -15.1, 0], ['banner', 4.6, 33, 0.33], ['banner', 15, 30, 0.33], ['banner', 14.6, -11, -P / 6],
-    ['haystack', -26.4, 21, 0], ['haystack', -24.2, 23, 0], ['cart', 14.4, 20.6, 0.8],
-  ],
-  hin: [
-    ['lanternline', 0, -30, 0], ['lanternline', 0, 31, 0], ['clothline', 30, 13, P / 2], ['jars', -33, 12.6, P / 2], ['bench', 5.8, 9.4, 0.3], ['bench', -6.6, -6.4, 0.7],
-    ['banner', -5.6, -38.4, 0], ['banner', 4.8, -38.4, 0], ['banner', 17.8, -13.6, -P / 5], ['haystack', -38, -9, 0], ['cart', 25.6, -12.4, 0.5],
-  ],
-};
-
 // 월드 좌표로 풀어낸 구조물 목록
 export const STRUCTURE_LIST = [];
-for (const t of TOWNS) {
-  for (const [kind, dx, dz, rot] of TOWN_LAYOUT[t.id]) {
-    STRUCTURE_LIST.push({ kind, x: t.x + dx, z: t.z + dz, rot, town: t.id });
-  }
-  for (const [kind, dx, dz, rot] of TOWN_DECOR[t.id]) STRUCTURE_LIST.push({ kind, x: t.x + dx, z: t.z + dz, rot, town: t.id, decor: true });
+for (const t of TOWNS) for (const [list, decor] of [[LAYOUT[t.id], false], [DECOR[t.id], true]]) {
+  for (const [kind, dx, dz, rot, o] of list) { const s = { kind, x: t.x + dx, z: t.z + dz, rot, town: t.id }; if (decor) s.decor = true; if (o) Object.assign(s, o); STRUCTURE_LIST.push(s); }
 }
 // 야외 구조물
 STRUCTURE_LIST.push(
@@ -585,7 +482,7 @@ STRUCTURE_LIST.push(
   { kind: 'jangseung', x: -50, z: -375, rot: 0.35, town: null },
   { kind: 'cairn', x: -10, z: -392, rot: 0, town: null },
   // 바람벌: 벼랑 주막과 솟대 길, 떠밀려 온 배들
-  { kind: 'tavern', x: 359.5, z: -54.5, rot: -P * 0.72, town: null }, { kind: 'bench', x: 349.6, z: -57.6, rot: 0.5, town: null, decor: true }, { kind: 'bench', x: 354.6, z: -65.4, rot: -0.7, town: null, decor: true },
+  { kind: 'tavern', x: 359.5, z: -54.5, rot: -P * 0.72, town: null, v: 'reed' }, { kind: 'bench', x: 349.6, z: -57.6, rot: 0.5, town: null, decor: true }, { kind: 'bench', x: 354.6, z: -65.4, rot: -0.7, town: null, decor: true },
   { kind: 'jars', x: 365.6, z: -61.6, rot: 0.2, town: null, decor: true }, { kind: 'haystack', x: 343.2, z: -51.4, rot: 0, town: null, decor: true }, { kind: 'haystack', x: 345.8, z: -49.4, rot: 0, town: null, decor: true }, { kind: 'cart', x: 340.6, z: -55.4, rot: 0.9, town: null, decor: true }, { kind: 'banner', x: 344.6, z: -66.6, rot: 0.7, town: null, decor: true },
   { kind: 'vane', x: 364.4, z: -70.6, rot: 0.6, town: null }, { kind: 'vane', x: 338.4, z: -62.2, rot: 2.3, town: null }, { kind: 'pavilion', x: 457, z: -153, rot: -0.8, town: null },
   ...[[330.6, -52.4], [340.6, -65.4], [362.6, -83.6], [376.4, -94.8], [394.2, -108.6], [407.4, -117.4], [423.6, -127.8], [437, -139.2], [400.6, -80.2], [424.2, -65.6]].map(([x, z], i) => ({ kind: 'sotdae', x, z, rot: i * 1.7, town: null })),
@@ -602,41 +499,50 @@ STRUCTURE_LIST.push(
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = ((i + 0.5) / 8) * Math.PI * 2; return { kind: 'lantern', x: ALTAR.x + Math.sin(a) * (ALTAR.r + 0.5), z: ALTAR.z + Math.cos(a) * (ALTAR.r + 0.5), rot: 0, town: null }; }),
 );
 
+// 주막: 문으로 걸어 들어갈 수 있다(shared/tavern.js)
+const INNS = { beomgol: '범골 주막', naru: '갯마을 주막', sanchae: '산채 주막', hin: '화덕 주막', reed: '벼랑 주막' };
+for (const s of STRUCTURE_LIST) if (s.kind === 'tavern') { const id = s.town || 'reed'; addTavern({ id, name: INNS[id], x: s.x, z: s.z, rot: s.rot, look: s.v, y: terrainHeight(s.x, s.z) }); }
+
 // ---------------------------------------------------------------- NPC
 // roles: stable(마구간), trial(산군의 시련), quest(퀘스트), shop(잡화), sew(옷 짓기), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
 function npc(id, name, title, town, dx, dz, rot, roles, look, shop) {
   const t = town ? TOWN_BY_ID[town] : { x: 0, z: 0 };
   return { id, name, title, town, x: t.x + dx, z: t.z + dz, r: rot, roles, look, shop: shop || null };
 }
+// 주모는 저마다의 주막 술청 뒤에 선다
+function keeper(id, name, title, inn, roles, shop) {
+  const t = TAVERNS.find((o) => o.id === inn), [x, z] = innWorld(t, KEEPER[0], KEEPER[1]);
+  return { id, name, title, town: inn === 'reed' ? null : inn, x, z, r: t.rot, roles, look: 'tavern', shop, inn: t.i };
+}
 export const NPCS = [
-  npc('chief_beomgol', '황보 어르신', '범골 촌장', 'beomgol', 0, 22, P, ['quest'], 'elder'),
-  npc('tavern_beomgol', '달래', '주모', 'beomgol', -18, 6, P / 2, ['cook', 'quest'], 'tavern', 'food'),
+  npc('chief_beomgol', '황보 어르신', '범골 촌장', 'beomgol', 0, 23, P, ['quest'], 'elder'),
+  keeper('tavern_beomgol', '달래', '주모', 'beomgol', ['cook', 'quest'], 'food'),
   npc('smith_beomgol', '쇠돌이', '대장장이', 'beomgol', 18, 10, -P / 2, ['forge', 'quest'], 'smith', 'smith1'),
   npc('merchant_beomgol', '칠성', '보부상', 'beomgol', 11, -11, -P / 4, ['shop'], 'merchant', 'general'),
   npc('trader_beomgol', '만석', '객주', 'beomgol', -13, -13, P / 4, ['trade', 'quest'], 'trader'),
   npc('herbalist_beomgol', '순이', '약초꾼', 'beomgol', -9, -33, 0.4, ['quest'], 'villager_f'),
-  npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 8, 26, P + 0.5, ['trial', 'quest'], 'shaman'),
+  npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 10.6, 28, P + 0.5, ['trial', 'quest'], 'shaman'),
   npc('tailor_beomgol', '옥단', '침선장', 'beomgol', 12.3, 18.8, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew1'),
   npc('groom_beomgol', '막동', '마방지기', 'beomgol', 14.5, -33.5, -P / 2, ['stable', 'quest', 'shop'], 'groom', 'groom'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
-  npc('chief_naru', '해랑', '나루 선주', 'naru', 0, -14, 0, ['quest'], 'elder'),
-  npc('tavern_naru', '옥분', '갯마을 주모', 'naru', -17, 4, P / 2, ['cook'], 'tavern', 'food'),
-  npc('smith_naru', '무쇠', '닻장이', 'naru', -10, 21, P, ['forge'], 'smith', 'smith2'),
+  npc('chief_naru', '해랑', '나루 선주', 'naru', -2, -16, 0, ['quest'], 'elder'),
+  keeper('tavern_naru', '옥분', '갯마을 주모', 'naru', ['cook'], 'food'),
+  npc('smith_naru', '무쇠', '닻장이', 'naru', -14, 20, P, ['forge'], 'smith', 'smith2'),
   npc('merchant_naru', '판돌', '어물전 주인', 'naru', 12, 9, -P / 2, ['shop', 'fish'], 'merchant', 'general'),
-  npc('trader_naru', '금동', '객주', 'naru', 8, -9, 0, ['trade'], 'trader'),
+  npc('trader_naru', '금동', '객주', 'naru', 9, -8, 0, ['trade'], 'trader'),
   npc('tailor_naru', '다홍', '침선장', 'naru', -14.6, -10.7, P * 0.28, ['shop', 'sew'], 'tailor', 'sew2'),
   npc('fisher_naru', '파도 할아범', '늙은 어부', 'naru', 44, 1.5, P / 2, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_sanchae', '장백', '산채 두령', 'sanchae', 0, -12, 0, ['quest'], 'warrior'),
-  npc('tavern_sanchae', '봉순', '산채 주모', 'sanchae', -17, 6, P / 2, ['cook'], 'tavern', 'food'),
-  npc('smith_sanchae', '곰쇠', '도끼장이', 'sanchae', 15, 8, -P / 2, ['forge'], 'smith', 'smith3'),
+  keeper('tavern_sanchae', '봉순', '산채 주모', 'sanchae', ['cook'], 'food'),
+  npc('smith_sanchae', '곰쇠', '도끼장이', 'sanchae', 16, 11, -P / 2, ['forge'], 'smith', 'smith3'),
   npc('merchant_sanchae', '덕팔', '심마니', 'sanchae', 7, -6, -P / 6, ['shop'], 'merchant', 'general'),
   npc('tailor_sanchae', '도담', '침선장', 'sanchae', -13.3, -8.8, P * 0.32, ['shop', 'sew'], 'tailor', 'sew3'),
   npc('trader_sanchae', '흑돌', '숯장수', 'sanchae', -7, 16, P * 0.9, ['trade'], 'trader'),
 
   npc('piper_reed', '소슬', '피리장이', null, 347.4, -61.4, -2.1, ['quest', 'ferry'], 'piper'),
-  npc('tavern_reed', '끝순', '벼랑 주모', null, 354.4, -60.2, -P * 0.72, ['cook', 'quest'], 'tavern', 'food3'),
+  keeper('tavern_reed', '끝순', '벼랑 주모', 'reed', ['cook', 'quest'], 'food3'),
   npc('merchant_reed', '도래', '떠돌이 장수', null, 341.8, -58.2, 2.2, ['shop', 'quest'], 'merchant', 'general3'),
 ];
 // 배를 타고 바다를 건넌다: 뱃사공 → 닿는 곳
@@ -647,8 +553,8 @@ export const FERRY = {
 };
 NPCS.push(
   npc('ferry_naru', '노을', '뱃사공', 'naru', 77, -1.7, -P / 2, ['ferry', 'quest'], 'ferry'),
-  npc('chief_hin', '한솔 어르신', '흰여울 촌장', 'hin', -12.6, -13.4, 0.35, ['quest'], 'elder'),
-  npc('tavern_hin', '이레', '화덕지기', 'hin', -20, 3, P / 2, ['cook', 'quest'], 'tavern', 'food2'),
+  npc('chief_hin', '한솔 어르신', '흰여울 촌장', 'hin', -12.6, -13.8, 0.35, ['quest'], 'elder'),
+  keeper('tavern_hin', '이레', '화덕지기', 'hin', ['cook', 'quest'], 'food2'),
   npc('smith_hin', '모루', '얼음 대장장이', 'hin', 19, 3, -P / 2, ['forge', 'quest'], 'smith', 'smith4'),
   npc('merchant_hin', '보름', '방물장수', 'hin', 10.5, -11.6, -P / 5, ['shop'], 'merchant', 'general2'),
   npc('trader_hin', '달포', '객주', 'hin', -10.5, 14.6, P * 0.8, ['trade'], 'trader'),

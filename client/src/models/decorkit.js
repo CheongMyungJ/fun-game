@@ -2,7 +2,8 @@
 //   createTownDecor(목록) → THREE.Group : 한 마을의 살림을 한 덩어리로 묶어 그리기 호출을 아낀다(본체·외곽선·불빛 셋).
 // 자리는 shared/world.js 의 TOWN_DECOR 가 정하고, 부딪히는 크기는 STRUCTURES 에 있다.
 
-import { Part, kit, finishKit, makeGroup, planks, C } from './structures.js';
+import { Part, kit, finishKit, makeGroup, planks, cloth, C } from './structures.js';
+import { YARD } from './village.js';
 import { shade as shadeRaw } from './util.js';
 import { hash3 } from './propkit.js';
 
@@ -41,7 +42,7 @@ const DECOR = {
     for (let i = 1; i <= 6; i++) { const [x, y] = at(i / 7); silkLamp(P, x, y - 0.44, 0, 1.15); }
   },
   // 물들인 천을 널어 말리는 바지랑대
-  clothline(P) {
+  clothline(P, seed) {
     for (const s of [-1, 1]) {
       for (const d of [-1, 1]) P.cyl(C.woodL, 0.045, 0.055, 2.7, 6, s * 2.3, 1.3, d * 0.22, [d * -0.16, 0, 0]);
       P.det(C.rope, 0.16, 0.12, 0.16, s * 2.3, 2.46, 0);
@@ -49,9 +50,8 @@ const DECOR = {
     P.cyl(C.woodL, 0.04, 0.04, 5.1, 6, 0, 2.5, 0, [0, 0, PI / 2]);
     let x = -2.05;
     [[0.78, 1.7, 0], [0.62, 1.35, 1], [0.86, 1.85, 3], [0.7, 1.5, 2], [0.74, 1.72, 4]].forEach(([w, h, c], i) => {
-      const col = DYE[c], cx = x + w / 2, bow = i % 2 ? 0.1 : -0.08;
-      for (const [k, y0, hh, tilt] of [[0, 2.5, h * 0.5, bow], [1, 2.5 - h * 0.5, h * 0.5, -bow * 1.4]]) P.box(k ? shade(col, -0.05) : col, w, hh, 0.035, cx, y0 - hh / 2, k ? bow * 0.8 : bow * 0.25, [tilt, 0, 0]);
-      P.det(shade(col, 0.12), w * 0.98, 0.05, 0.05, cx, 2.53, 0);
+      const col = DYE[(c + (seed % 3) * 2) % 6];
+      cloth(P, [x, 2.55, 0], [x + w, 2.55, 0], h, col, 0.2, { ph: i, bow: i % 2 ? 0.06 : -0.05 }); P.det(shade(col, 0.12), w * 0.98, 0.05, 0.05, x + w / 2, 2.53, 0);
       x += w + 0.1;
     });
     for (const sx of [-1.4, 1.5]) { P.cyl('#c89c62', 0.36, 0.28, 0.26, 9, sx, 0.13, 0.62); P.orb(DYE[sx < 0 ? 1 : 5], 0.27, sx, 0.27, 0.62, [1, 0.6, 1], 8, 5); }
@@ -96,15 +96,8 @@ const DECOR = {
     P.cyl(C.woodD, 0.055, 0.075, 5.4, 7, 0, 2.85, 0);
     P.cone(C.gold, 0.08, 0.26, 6, 0, 5.68, 0).orb('#d8483a', 0.13, 0, 5.46, 0, [1, 0.8, 1], 8, 5);
     P.cyl(C.woodD, 0.035, 0.035, 1.0, 6, 0.42, 5.18, 0, [0, 0, PI / 2]);
-    const n = 6, H = 3.1;
-    for (let i = 0; i < n; i++) {
-      const y = 5.14 - (i + 0.5) * (H / n), z = Math.sin(i * 0.9 + seed) * 0.09 * (i / n + 0.3), w = 0.76 - i * 0.012;
-      P.box(i % 2 ? c[0] : shade(c[0], 0.035), w, H / n + 0.02, 0.035, 0.48, y, z, [Math.cos(i * 0.9 + seed) * 0.12, 0, 0]);
-      P.det(c[1], 0.055, H / n + 0.02, 0.042, 0.48 + w / 2, y, z).det(c[1], 0.055, H / n + 0.02, 0.042, 0.48 - w / 2, y, z);
-    }
-    // 범의 줄무늬를 본뜬 문양
-    for (const [y, w] of [[4.42, 0.4], [4.22, 0.5], [4.02, 0.4], [3.82, 0.26]]) for (const s of [-1, 1]) P.det(c[1], w * 0.5, 0.07, 0.06, 0.48 + s * w * 0.32, y, 0.02, [0, 0, s * 0.42]);
-    for (const x of [0.2, 0.48, 0.76]) P.det(c[1], 0.07, 0.3, 0.03, x, 1.9, 0);
+    // 깃폭: 가운데에 범의 줄무늬를 본뜬 띠
+    cloth(P, [0.08, 5.14, 0], [0.88, 5.14, 0], 3.2, c[0], 0.24, { cut: 0.34, nx: 4, ny: 10, cols: [c[1], c[0], c[0], c[1], c[0], c[1], c[0], c[0], c[0], c[1]] });
   },
   // 볏짚 낟가리
   haystack(P, seed) {
@@ -127,12 +120,13 @@ const DECOR = {
     P.jar('#6a4432', 0.22, -0.42, 0.78, 0.72).jar('#7e543a', 0.19, 0.4, 0.78, 0.74);
   },
 };
+for (const k in YARD) DECOR[k] = YARD[k];
 export const DECOR_KINDS = Object.keys(DECOR);
 
-// items: [{ kind, x, y, z, rot }] (마을 한가운데 기준). 보기용으로 하나만 넣어도 된다
+// items: [{ kind, x, y, z, rot, v, len }] (마을 한가운데 기준). 보기용으로 하나만 넣어도 된다
 export function createTownDecor(items, name = 'decor') {
   const K = kit();
-  items.forEach((s, i) => DECOR[s.kind](new Part(K, s.x, s.y || 0, s.z, s.rot || 0), i));
+  items.forEach((s, i) => { const [k, v] = s.kind.split(':'); DECOR[k](new Part(K, s.x, s.y || 0, s.z, s.rot || 0), i, s.v ?? (v && isNaN(v) ? v : +v || 0), s.len); });
   const g = makeGroup(finishKit(K), name);
   g.userData.kind = name;
   return g;

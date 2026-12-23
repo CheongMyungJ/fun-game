@@ -639,6 +639,15 @@ export class Figure extends RigModel {
     P.set(s.low ? this.sitLow : this.sitHigh);
     P[I.spine * 3] += 0.018 * br - w * 0.22; P[I.head * 3] -= 0.012 * br - w * 0.12; P[I.spine * 3 + 1] += 0.03 * Math.sin(t * 0.37 + this.seed);
     if (w) for (const n of ['L', 'R']) { P[I['shin' + n] * 3] -= w * 0.75; P[I['arm' + n] * 3] -= 0.55; P[I['fore' + n] * 3] -= 0.55; }
+    if (s.eat) {         // 상 앞에서: 이따금 오른손으로 잔을 들어 마시고, 말할 때는 손짓을 한다
+      const c = (t * 0.11 + s.eat * 0.37) % 1, up = smooth(clamp(c / 0.07, 0, 1)) * (1 - smooth(clamp((c - 0.17) / 0.08, 0, 1))), g = c > 0.45 && c < 0.75 ? Math.sin(((c - 0.45) / 0.3) * Math.PI) : 0, w = Math.sin(t * 5.2 + s.eat) * g;
+      P[I.armR * 3] -= 0.42 * up + 0.2 * g; P[I.foreR * 3] -= 1.15 * up + 0.42 * g + 0.16 * w; P[I.armR * 3 + 1] += 0.3 * up; P[I.head * 3] -= 0.2 * smooth(clamp((c - 0.06) / 0.05, 0, 1)) * up; P[I.head * 3 + 2] += 0.05 * w;
+    }
+    if (s.work) {        // 그물 손질: 두 손을 앞에 모아 꿰고 당긴다
+      const a = Math.sin(t * 4.1 + s.work), b = Math.sin(t * 2.05 + s.work), pull = Math.max(0, Math.sin(t * 1.02 + s.work)) ** 3;
+      P[I.armR * 3] += -0.5 - pull * 0.3; P[I.armR * 3 + 1] += 0.2 + b * 0.12; P[I.foreR * 3] += -0.5 + a * 0.16; P[I.handR * 3] += a * 0.3;
+      P[I.armL * 3] += -0.55; P[I.armL * 3 + 1] += -0.2; P[I.foreL * 3] += -0.45 - a * 0.08; P[I.head * 3] += 0.12 - pull * 0.1; P[I.spine * 3] += 0.1 - pull * 0.08;
+    }
     if (s.play) {        // 거문고: 오른손은 줄을 튕기고 왼손은 짚는다
       const a = Math.sin(t * 6.2), b = Math.sin(t * 3.1 + 1);
       P[I.armR * 3] += -0.22 + a * 0.1; P[I.armR * 3 + 1] += 0.25; P[I.foreR * 3] += -0.12 - a * 0.22; P[I.handR * 3] += a * 0.35;

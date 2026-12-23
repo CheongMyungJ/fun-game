@@ -2,11 +2,16 @@
 import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
 import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth } from '@shared/world.js';
+import { TOWN_TREES } from '@shared/town.js';
+import { TAVERNS, INN, innWorld } from '@shared/tavern.js';
+import { innBoxes } from '@shared/collision.js';
 import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
 import { heightAt, groundAt, normalAt, groundShade, CHUNK_SIZE, CHUNKS, CHUNKS_Z } from './terrain.js';
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
 import { createTownDecor } from '../models/decorkit.js';
+import { InnScene } from './inn.js';
+import { Smoke } from './smoke.js';
 import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
 import { fadeU, lodU, propOutline, FADE_PARS, fadeGLSL } from '../models/propkit.js';
@@ -107,20 +112,23 @@ export function nearWall(x, z, pad) {
   const list = colliders.get(ckey(Math.floor(x / CGRID), Math.floor(z / CGRID)));
   if (!list) return false;
   for (const c of list) {
-    if (c.r !== undefined) continue;
+    if (c.r !== undefined || c.inn !== undefined) continue;
     const dx = x - c.x, dz = z - c.z;
     if (Math.abs(dx * c.cos - dz * c.sin) < c.hw + pad && Math.abs(dx * c.sin + dz * c.cos) < c.hd + pad) return true;
   }
   return false;
 }
 
+// 안에 들어가 있는 주막은 카메라를 막지 않는다(지붕을 걷고 보여 준다)
+let innOpen = -1;
+export function openInn(i) { innOpen = i; }
 // (x,z) 가 건물 안이면 그 건물의 대략적인 높이, 아니면 0 (카메라 가림 판정용)
 export function buildingHeightAt(x, z) {
   const list = colliders.get(ckey(Math.floor(x / CGRID), Math.floor(z / CGRID)));
   if (!list) return 0;
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
-    if (!c.camH) continue;
+    if (!c.camH || c.inn === innOpen) continue;
     const dx = x - c.x, dz = z - c.z;
     if (c.r !== undefined) { if (dx * dx + dz * dz < (c.r + 0.3) * (c.r + 0.3)) return c.camH; continue; }
     const lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
@@ -136,6 +144,7 @@ export function resolveCollision(x, z, rad, out) {
     if (!list) break;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
+      if (c.inn !== undefined) continue;
       if (c.r !== undefined) {
         const dx = x - c.x, dz = z - c.z, min = c.r + rad;
         const d2 = dx * dx + dz * dz;
@@ -218,6 +227,14 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   const nearGrid = new Map();     // 칸 → [{ k, x, z, m }]
   const ncell = (x, z) => Math.floor((x - X0) / NEAR_CELL) * 1024 + Math.floor((z - Z0) / NEAR_CELL);
 
+  // 마을 안에 심은 나무(shared/town.js)
+  const planted = new Map();
+  for (const t of TOWNS) for (const [name, dx, dz, sc] of TOWN_TREES[t.id] || []) {
+    const x = t.x + dx, z = t.z + dz, k = Math.floor((z - Z0) / CHUNK_SIZE) * CHUNKS + Math.floor((x - X0) / CHUNK_SIZE);
+    if (!planted.has(k)) planted.set(k, []);
+    planted.get(k).push([name, x, z, sc]);
+  }
+
   for (let cz = 0; cz < CHUNKS_Z; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
     const buckets = new Map();     // 종류 → 행렬 배열
     const push = (key, m, x, z) => {
@@ -273,6 +290,13 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
         _p.set(x, h - 0.05, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc, sc);
         push('b', _m.compose(_p, _q, _s), x, z);
       }
+    }
+    for (const [name, x, z, sc] of planted.get(cz * CHUNKS + cx) || []) {
+      const t = trees[name];
+      _p.set(x, heightAt(x, z) - 0.12, z); _q.setFromAxisAngle(_up, x * 1.7 + z); _s.set(sc, sc * 1.04, sc);
+      push('t:' + name, _m.compose(_p, _q, _s), x, z);
+      addCollider({ x, z, r: Math.max(0.3, (t.trunkRadius || 0.35) * sc) }, 1.5);
+      groundShade.stamp(x, z, (t.shade ?? 3.1) * sc, 0.6);
     }
     if (!buckets.size) continue;
     const g = new THREE.Group();
@@ -359,10 +383,12 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
 
   // 구조물(배는 물 위에 뜬다)
   const FLOAT = { boat: -0.22, sailboat: -0.6 };
-  const structures = [];
+  const structures = [], frosts = [], chimneys = [];
+  const extras = (obj) => { obj.traverse((o) => { if (o.userData.frost) frosts.push(o); for (const p of o.userData.smoke || []) chimneys.push(new THREE.Vector3(...p).applyMatrix4(obj.matrixWorld).toArray()); }); };
   // 반환: 그 구조물의 외곽선 메시들(품질이 낮거나 멀면 끈다)
   addCollider({ x: PLOT.x, z: PLOT.z, hw: PLOT.hw + 0.3, hd: PLOT.hd + 0.3, cos: Math.cos(PLOT.rot), sin: Math.sin(PLOT.rot), camH: 0 }, PLOT.r + 1.5);        // 집터의 담(집 안에서는 home.js 가 막는다)
-  const dress = (obj) => {
+  // solid: 카메라가 가까워도 비쳐 보이지 않는다(주막 바닥과 살림)
+  const dress = (obj, solid = false) => {
     const lines = [];
     obj.traverse((o) => {
       if (o.userData.outline) { o.castShadow = false; o.receiveShadow = false; lines.push(o); return; }
@@ -375,48 +401,55 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = !o.userData.sway;
-      if (!Array.isArray(o.material)) o.material = fadeMaterial(o.material);
+      if (!solid && !Array.isArray(o.material)) o.material = fadeMaterial(o.material);
     });
     return lines;
   };
   const lightsOf = (obj) => obj.traverse((o) => { if (o.isMesh && (o.userData.lamp || o.name === 'lamp')) world3d.lights.add(o, !!o.userData.window); });
   // 충돌체와 땅에 닿는 그늘
   const ground = (s, def) => {
-    const k = s.s || 1;
+    const k = s.s || 1, w = s.len || def.w;
     if (def.solid && def.round) addCollider({ x: s.x, z: s.z, r: (def.w / 2) * k, camH: s.kind === 'bigtree' ? 9 : 0 }, (def.w / 2) * k + 1.5);
-    else if (def.solid) addCollider({ x: s.x, z: s.z, hw: def.w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), camH: def.w >= 5 && def.d >= 4 ? 4.6 : 0 }, Math.hypot(def.w, def.d) / 2 + 1.5);
+    else if (def.solid) addCollider({ x: s.x, z: s.z, hw: w / 2, hd: def.d / 2, cos: Math.cos(s.rot), sin: Math.sin(s.rot), camH: !def.decor && def.w >= 5 && def.d >= 4 ? 4.6 : 0 }, Math.hypot(w, def.d) / 2 + 1.5);
     if (FLOAT[s.kind]) return;
     if (def.round) groundShade.stamp(s.x, s.z, s.kind === 'bigtree' ? 8 : (def.w / 2) * k + 1.3, 0.6);
-    else if (def.solid) groundShade.box(s.x, s.z, def.w * k / 2, def.d * k / 2, s.rot, def.decor ? 1.1 : 1.9, def.decor ? 0.5 : 0.66);
+    else if (def.solid) groundShade.box(s.x, s.z, w * k / 2, def.d * k / 2, s.rot, def.decor ? 1.1 : 1.9, def.decor ? 0.5 : 0.66);
   };
   for (const t of TOWNS) {
     const items = STRUCTURE_LIST.filter((s) => s.decor && s.town === t.id), y0 = groundAt(t.x, t.z);
     for (const s of items) ground(s, STRUCTURES[s.kind]);
     try {
-      const obj = createTownDecor(items.map((s) => ({ kind: s.kind, x: s.x - t.x, y: groundAt(s.x, s.z) - y0 - 0.03, z: s.z - t.z, rot: s.rot })), 'decor-' + t.id);
+      const obj = createTownDecor(items.map((s) => ({ kind: s.kind, v: s.v, len: s.len, x: s.x - t.x, y: groundAt(s.x, s.z) - y0 - 0.03, z: s.z - t.z, rot: s.rot })), 'decor-' + t.id);
       obj.position.set(t.x, y0, t.z);
       const lines = dress(obj);
-      obj.updateMatrixWorld(true); lightsOf(obj); root.add(obj);
+      obj.updateMatrixWorld(true); lightsOf(obj); extras(obj); root.add(obj);
       structures.push({ obj, x: t.x, z: t.z, lines, big: true });
     } catch (e) { console.error('마을 살림 만들기 실패', t.id, e); }
   }
-  let stalls = 0;
   for (const s of STRUCTURE_LIST) {
-    if (s.decor) continue;
+    if (s.decor || s.kind === 'tavern') continue;
     const def = STRUCTURES[s.kind];
     let obj;
-    try { obj = createStructure(s.kind === 'stall' ? 'stall:' + (stalls++ % 4) : s.kind); } catch (e) { console.error('구조물 생성 실패', s.kind, e); continue; }
+    try { obj = createStructure(s.v !== undefined ? s.kind + ':' + s.v : s.kind); } catch (e) { console.error('구조물 생성 실패', s.kind, e); continue; }
     if (!obj) continue;
     obj.position.set(s.x, Math.max(groundAt(s.x, s.z) - 0.05, FLOAT[s.kind] ?? -99), s.z);
     obj.rotation.y = s.rot;
     if (s.s) obj.scale.setScalar(s.s);
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
-    lightsOf(obj);
+    lightsOf(obj); extras(obj);
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
     if (def) ground(s, def);
   }
+  // 주막: 벽과 상이 따로 막고, 바깥에 있을 때만 건물 한 채로 카메라를 막는다
+  for (const t of TAVERNS) {
+    for (const b of innBoxes(t)) addCollider({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, cos: b.cos, sin: b.sin, camH: 0 }, b.reach + 1.5);
+    const [cx, cz] = innWorld(t, 0, (INN.z0 + INN.porch) / 2);
+    addCollider({ x: cx, z: cz, hw: INN.x + 0.3, hd: (INN.porch - INN.z0) / 2 + 0.3, cos: t.c, sin: t.s, camH: 4.4, inn: t.i }, 10);
+    groundShade.box(cx, cz, INN.x + 0.3, (INN.porch - INN.z0) / 2 + 0.3, t.rot, 1.9, 0.66);
+  }
+  const inns = new InnScene(world3d, root, { dress, extras });
   for (const d of DECKS) {
     let obj;
     try { obj = createDeck(d); } catch (e) { console.error('상판 생성 실패', d.id, e); continue; }
@@ -429,12 +462,15 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     structures.push({ obj, x: d.x, z: d.z, big: true, lines });
   }
 
+  const smoke = chimneys.length ? new Smoke(root, chimneys) : null;
   scene.add(root);
   groundShade.upload();
-  world3d.lights.build();
+  world3d.lights.build(); inns.lights();
 
   return {
-    root,
+    root, inns, smoke,
+    // 봄을 되찾은 이에게는 지붕의 눈이 녹아 보인다
+    setSpring(on) { for (const o of frosts) o.visible = !on; },
     // camDist: 카메라와 캐릭터 사이 거리. 그보다 가까운 물체만 비쳐 보이게 한다
     setFade(camDist) {
       const far = Math.max(1.5, camDist * 0.8);

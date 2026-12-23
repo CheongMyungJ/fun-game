@@ -508,7 +508,7 @@ export function buildWeapon(kind, code) {
 }
 
 let rodGeo = null;
-// 연장: 곡괭이와 도끼(자루가 +Z 로 뻗고 날은 끝에)
+// 연장: 곡괭이, 도끼, 괭이, 싸리비(자루가 +Z 로 뻗고 날은 끝에)
 const toolGeo = {};
 export function getToolGeometry(kind) {
   if (toolGeo[kind]) return toolGeo[kind];
@@ -517,6 +517,12 @@ export function getToolGeometry(kind) {
   if (kind === 'pick') {
     B.box(0.05, 0.08, 0.075, '#4a4f5a', { pos: [0, y, 0.62] });
     for (const s of [-1, 1]) B.sweep([[0.03, 0], [0.14, 0.004], [0.25, -0.03], [0.33, -0.085]].map(([a, b], i) => ({ p: [0, y + s * a, 0.625 + b], rx: 0.02 - i * 0.0045, rz: 0.03 - i * 0.008, col: i > 2 ? '#e4ebf2' : '#77808e' })), { seg: 8, ref: [0, 0, 1], capEnd: 'round' });
+  } else if (kind === 'hoe') {
+    B.box(0.045, 0.06, 0.06, '#4a4f5a', { pos: [0, y, 0.63] });
+    B.sweep([[0.02, 0], [0.1, 0.03], [0.17, 0.01], [0.24, -0.05]].map(([a, b], i) => ({ p: [0, y - a, 0.63 + b], rx: [0.018, 0.05, 0.085, 0.07][i], rz: 0.012, col: i > 2 ? '#dfe6ee' : '#6d7684' })), { seg: 8, ref: [0, 0, 1], capEnd: 'flat' });
+  } else if (kind === 'broom') {
+    B.sweep([0.6, 0.7, 0.95, 1.2].map((z, i) => ({ p: [0, y, z], rx: [0.026, 0.045, 0.1, 0.17][i], rz: [0.026, 0.035, 0.05, 0.06][i], col: ['#a8854a', '#b8945a', '#c8a566', '#a58248'][i] })), { seg: 10, ref: [0, 1, 0], capEnd: 'flat' });
+    for (const z of [0.66, 0.74]) B.rod(0.047, 0.047, z - 0.012, z + 0.012, 10, '#7a4a30', { pos: [0, y, 0] });
   } else {
     B.box(0.055, 0.075, 0.1, '#4a4f5a', { pos: [0, y, 0.6] });
     B.prism([[-0.05, -0.03], [-0.05, 0.045], [-0.15, 0.1], [-0.19, 0.03], [-0.19, -0.06], [-0.15, -0.115]].map(([a, b]) => [b, a]), 0.026, '#8b95a4', { rot: [0, Math.PI / 2, 0], pos: [0, y, 0.6] });

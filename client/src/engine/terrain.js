@@ -73,8 +73,12 @@ const COL = {
   town: lin('#cfbd98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
   temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'), dturtle: lin('#e2d2a8'), shoal: lin('#d8c79c'), wrack: lin('#a3a271'), wet: lin('#c3b086'),
   thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
+  quay: lin('#ddd0b0'), loam: lin('#a3825f'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
+// 마을 땅: 바탕 흙빛, 판돌을 깐 마당의 크기(마을 반지름에 대한 비율, 0 이면 깔지 않는다), 큰길에도 깔까, 무늬 번호(셰이더)
+//   범골은 당산나무 둘레에만 판돌을 두른 흙마당, 나루는 물결무늬 돌바닥, 산채는 밟아 다진 흙, 흰여울은 화톳불에서 뻗어 나가는 넓적돌
+const GROUND = { beomgol: { col: COL.town, pave: 0.27, way: 0, look: 0 }, naru: { col: COL.quay, pave: 0.58, way: 1, look: 1 }, sanchae: { col: COL.loam, pave: 0, way: 0, look: 2 }, hin: { col: COL.yard, pave: 0.5, way: 1, look: 3 } };
 const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
@@ -120,14 +124,14 @@ function colorAt(x, z, h, slope, out = _gc) {
   let pave = da < ALTAR.r + 2 ? 1 : 0;
   if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = mix(isNorth(z) ? COL.thaw : COL.dirt, c, bi.biome === 'hill' || bi.biome === 'nether' || bi.biome === 'altar' ? 0.5 * smoothstep(0, 0.3, bi.w) : 0.12).slice(); } }
   for (const t of TOWNS) {
-    const d = Math.hypot(x - t.x, z - t.z);
+    const d = Math.hypot(x - t.x, z - t.z), G = GROUND[t.id];
     if (d < t.r + 8) {
       // 마당 둘레의 집들 사이에는 풀이 군데군데 돋아 있다(길 위는 다져져 맨땅이다)
       const green = smoothstep(0.46, 0.62, vnoise(x / 10, z / 10, 97) * 0.7 + vnoise(x / 4, z / 4, 98) * 0.3) * smoothstep(t.r * 0.5, t.r * 0.68, d) * smoothstep(3, 6, rd);
-      const w = smoothstep(t.r + 8, t.r - 6, d) * (0.92 - 0.8 * green); if (w > ow) { ow = w; oc = t.id === 'hin' ? COL.yard : COL.town; }
+      const w = smoothstep(t.r + 8, t.r - 6, d) * (0.92 - 0.8 * green); if (w > ow) { ow = w; oc = G.col; }
       // 마을 마당 한가운데와 큰길에는 판돌을 깐다
-      const inner = smoothstep(t.r * 0.62, t.r * 0.42, d + (vnoise(x / 7, z / 7, 95) - 0.5) * 9);
-      pave = Math.max(pave, inner * 0.9, smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
+      const R = t.r * G.pave, inner = R ? smoothstep(R + 5, R - 3, d + (vnoise(x / 7, z / 7, 95) - 0.5) * (G.look ? 9 : 3)) : 0;
+      pave = Math.max(pave, inner * 0.9, G.way * smoothstep(3.4, 1.6, rd) * smoothstep(t.r + 2, t.r - 6, d));
     }
   }
   // 벼랑 주막의 마당
@@ -191,7 +195,7 @@ function terrainMaterial() {
       .replace('#include <common>', '#include <common>\nattribute vec4 aOver;\nattribute vec4 aKind;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvOver = aOver;\n\tvKind = aKind;\n\tvTPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uGround;\nuniform sampler2D uShadeMap;\nuniform float uTime;\nuniform vec2 uTown;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGround;\nuniform sampler2D uShadeMap;\nuniform float uTime;\nuniform vec3 uTown;\nvarying vec4 vOver;\nvarying vec4 vKind;\nvarying vec3 vTPos;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		vec4 nA = texture2D( uNoise, vTPos.xz * 0.021 );
@@ -235,11 +239,25 @@ function terrainMaterial() {
 			vec3 stone = mix( vec3( 0.42, 0.37, 0.31 ), vec3( 0.68, 0.62, 0.52 ), sl.g ) * ( 0.94 + 0.12 * nC.r );
 			stone *= 1.0 + clamp( edge, -0.6, 0.6 ) * 0.5;
 			stone *= mix( vec3( 1.0 ), vec3( 0.42, 0.33, 0.36 ), vKind.g );
-			// 마을 마당: 한가운데를 둘러 짙은 돌과 밝은 돌로 둥근 띠를 놓았다
-			float td = distance( vTPos.xz, uTown );
-			if ( td < 24.0 ) {
+			// 마을 마당: 고을마다 다른 무늬로 놓은 돌
+			float td = distance( vTPos.xz, uTown.xy );
+			if ( td < 46.0 && uTown.z > 2.5 ) {
+				// 흰여울: 화톳불에서 여덟 갈래로 뻗는 넓적돌과 두 겹의 띠
+				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y ), sp = abs( fract( ta * 1.2732 ) - 0.5 ) * td * 0.7854;
+				float ray = smoothstep( 0.62, 0.5, abs( sp - 0.0 ) ) * smoothstep( 4.6, 5.0, td ) * smoothstep( 21.0, 19.0, td );
+				float rg = smoothstep( 0.7, 0.6, abs( td - 5.2 ) ) + smoothstep( 0.45, 0.35, abs( td - 14.0 ) );
+				stone = mix( stone, vec3( dot( stone, vec3( 0.34 ) ) ) * vec3( 0.96, 1.02, 1.14 ), 0.7 );
+				stone *= mix( 1.0, 0.62, min( rg + ray, 1.0 ) );
+			} else if ( td < 46.0 && uTown.z > 0.5 ) {
+				// 해오름 나루: 바닷물에 씻긴 옅은 돌에 겹겹의 물결
+				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y ), n = td < 8.0 ? 8.0 : td < 16.0 ? 16.0 : 24.0;
+				float wv = fract( ( td + 0.75 * abs( sin( ta * n * 0.5 + floor( td / 2.6 ) * 1.5708 ) ) ) / 2.6 );
+				stone = mix( stone, vec3( dot( stone, vec3( 0.34 ) ) ) * vec3( 1.1, 1.14, 1.16 ), 0.75 );
+				stone *= mix( 1.0, 0.66, smoothstep( 0.13, 0.08, abs( wv - 0.5 ) ) );
+				stone = mix( stone, stone * vec3( 0.72, 0.9, 1.02 ), smoothstep( 4.4, 4.2, td ) );
+			} else if ( td < 24.0 ) {
 				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y );
-				float b0 = smoothstep( 0.62, 0.52, abs( td - 10.5 ) ) + smoothstep( 0.42, 0.32, abs( td - 19.5 ) ), b1 = smoothstep( 0.3, 0.2, abs( td - 11.6 ) ) + smoothstep( 0.24, 0.16, abs( td - 20.4 ) );
+				float b0 = smoothstep( 0.62, 0.52, abs( td - 10.5 ) ), b1 = smoothstep( 0.3, 0.2, abs( td - 11.6 ) );
 				// 띠를 가르는 이음매, 안쪽 바탕의 꽃잎 무늬
 				float jt = smoothstep( 0.0, 0.05, abs( fract( ta * ( td < 15.0 ? 5.73 : 9.55 ) ) - 0.5 ) - 0.02 );
 				float pt = smoothstep( 0.5, 0.0, abs( td - 6.0 - 1.7 * abs( sin( ta * 4.0 ) ) ) );
@@ -289,10 +307,10 @@ function terrainMaterial() {
 }
 
 // 마당 무늬를 놓을 마을: 보는 곳에서 가장 가까운 마을 하나(world3d 가 옮겨 갈 때마다 알려 준다)
-const nearTown = { value: new THREE.Vector2(TOWNS[0].x, TOWNS[0].z) };
+const nearTown = { value: new THREE.Vector3(TOWNS[0].x, TOWNS[0].z, 0) };
 export function aimTown(x, z) {
   let b = Infinity;
-  for (const t of TOWNS) { const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < b) { b = d; nearTown.value.set(t.x, t.z); } }
+  for (const t of TOWNS) { const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < b) { b = d; nearTown.value.set(t.x, t.z, GROUND[t.id].look); } }
 }
 // ------------------------------------------------------------ 땅에 닿는 그늘
 // 나무·바위·건물 밑의 부드러운 그늘을 1m 눈금 그림 한 장에 미리 그려 둔다. 그림자를 끈 기기와 그림자가 닿지 않는 먼 곳에서도

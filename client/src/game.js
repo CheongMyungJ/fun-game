@@ -6,6 +6,7 @@ import { Grass } from './engine/grass.js';
 import { Ambient } from './engine/ambient.js';
 import { TownLife } from './townlife.js';
 import { Home } from './home.js';
+import { Inn } from './inn.js';
 import { FollowCamera } from './engine/camera.js';
 import { FX } from './engine/fx.js';
 import { Input } from './input.js';
@@ -73,6 +74,7 @@ export class Game {
     this.angler = new Angler(this);
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
+    this.inn = new Inn(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -603,7 +605,7 @@ export class Game {
     this.grass.update(c.x + (t.x - c.x) * 0.5, t.h, c.z + (t.z - c.z) * 0.5);
     this.ambient.update(dt, cam, this.world.night, this.canvas.height);
     this.world.lights.update(dt, cam, this.world.night, t.x, t.z, this.world.quality, this.canvas.height, this.world.viewDist);
-    this.townlife.update(dt, cam); this.home.idle(dt, cam);
+    this.townlife.update(dt, cam); this.home.idle(dt, cam); this.inn.idle(cam, c.x, c.z); this._smoke(dt, cam);
     this._cull(c.x, c.z);
   }
 
@@ -663,7 +665,7 @@ export class Game {
     this.arts.update(dt);
     this.dun.update(dt);
     dt = real;
-    this.home.update(dt);
+    this.inn.update(dt); this.home.update(dt);
 
     // 날씨와 낮밤
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
@@ -675,7 +677,7 @@ export class Game {
     this.north.update(dt, me, this.world.viewDist);
     this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height, Math.min(1, (this.world.wx.rain + this.world.wx.snow + this.world.wx.fog * 0.6) * 1.4));
     this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
-    this.townlife.update(dt, this.world.camera);
+    this.townlife.update(dt, this.world.camera); this._smoke(dt, this.world.camera);
     this._cull(me.x, me.z);
 
     // 만료된 예고 정리
@@ -701,6 +703,8 @@ export class Game {
     this._autoQuality(dt);
   }
 
+  _smoke(dt, cam) { this.scatter.smoke?.update(dt, cam, state.day, this.world.night, this.world.scene.fog.color, this.canvas.height, this.world.viewDist); }
+
   // 흰뫼에서 아직 봄을 되찾지 못했나(벼랑과 하늘못은 험한 곳의 음악 그대로)
   _frozen(a, me) { return isNorth(me.z) && a.kind !== 'trial' && a.kind !== 'dun' && !(a.lv && a.lv[0] >= 34) && !this.spring; }
   // 흰뫼에 봄을 되찾아 주었나
@@ -717,10 +721,11 @@ export class Game {
       const warm = SPRINGS.reduce((b, p) => Math.min(b, Math.hypot(me.x - p[0], me.z - p[1]) - p[2]), 99), up = Math.min(1, Math.max(0, (groundAt(me.x, me.z) - 18) / 22));
       land = { cover: (thaw ? 0.2 + 0.62 * up : 0.92) * (0.42 + 0.58 * Math.min(1, Math.max(0, (warm - 4) / 46))), dust: a.kind === 'dun' ? 0.55 : thaw ? 0 : 0.16 + 0.2 * up };
     }
+    if (this._sprung !== this.spring) { this._sprung = this.spring; this.scatter.setSpring(this._sprung); }
     this.ambient.bloom = thaw; this.auroraTo = north ? 1 : 0;
     if (snap) this.world.aurora = this.auroraTo;
     this.weather.set(w, state.sky ? Math.max(0, at + state.timeOffset - state.sky.at) / 1000 : 0, snap, land);
-    const out = this.home.indoor ? 0.4 : 1;            // 방 안에서는 빗소리가 멀다
+    const out = this.home.indoor || this.inn.indoor ? 0.4 : 1;            // 방 안에서는 빗소리가 멀다
     this.sfx.air(this.world.wx.rain * out, (this.world.wx.snow * 0.9 + this.world.wx.fog * 0.35 + this.world.wx.rain * 0.4) * out);
     if (state.weather.k !== w.k) {
       // 바뀐 날씨와 하는 일을 한 줄로 알린다(경계를 오갈 때 되풀이하지 않게)

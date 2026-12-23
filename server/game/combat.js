@@ -26,6 +26,7 @@ import { canTwo } from './awaken.js';
 import { proHurt, proHit } from './prologue.js';
 import { mateHit } from './mates.js';
 import { roomOk } from './home.js';
+import { standUp } from './inn.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
@@ -61,6 +62,7 @@ export function applyMove(world, p, x, z, r, mv) {
       return false;
     }
     p.budget -= dist;
+    if (p.inn && Math.hypot(x - p.inn.x, z - p.inn.z) > 0.5) standUp(world, p);
     if (p.grip && dist > 0.15) p.grip = false;      // 움직이면 붙잡은 손이 풀린다
     p.x = x; p.z = z;
     gridOf(world, p).update(p);
@@ -99,7 +101,7 @@ export function handleDodge(world, p, msg) {
   addBudget(p, DODGE.dist + 1.5);
   // 회피는 진행 중인 동작의 '아직 안 나간' 판정을 끊는다
   if (p.curCast && now < p.curCast.cancelAt) p.cutCast = { seq: p.curCast.seq, before: p.curCast.cancelAt };
-  stopLife(world, p, '');
+  stopLife(world, p, ''); standUp(world, p);
   p.parry = null; p.grip = false;
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, 1);
   p.actReadyAt = now + DODGE.dur * 1000 * 0.8;
@@ -138,7 +140,7 @@ export function handleCast(world, p, msg) {
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
   p.grip = false;
-  stopLife(world, p, '');
+  stopLife(world, p, ''); standUp(world, p);
   if (p.tame) endTame(world, p, '');
   dismount(world, p, 'act');
   if (p.carry) { if (p.carry.drop) p.carry.drop(); else carryEnd(world, p, p.carry.k === 'ember' ? '기술을 쓰는 바람에 불씨가 꺼졌습니다.' : '기술을 쓰느라 짐을 떨어뜨렸습니다.'); }
@@ -443,7 +445,7 @@ export function killPlayer(world, p, byId) {
   p.stunUntil = 0; p.stealthUntil = 0; p.coldUntil = 0;
   p.spiritUntil = 0;
   clearArts(world, p);
-  stopLife(world, p, '');
+  stopLife(world, p, ''); standUp(world, p);
   dismount(world, p, 'fall');
   world.setSt(p, ST_DEAD | (p.st & ST_DUEL));
   world.sendNear(p, { t: 'die', id: p.id, by: byId || 0 });

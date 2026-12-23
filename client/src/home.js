@@ -314,8 +314,9 @@ export class Home {
       this._actors(dt, lx, lz);
     }
     this.indoor = view === 'in';
-    g.weather.roof = this.indoor; g.world.lights.boost = this.indoor ? 0.42 : 1;
-    g.world.cozy += ((this.indoor ? 1 : 0) - g.world.cozy) * Math.min(1, dt * 5);
+    const roof = this.indoor || g.inn.indoor;
+    g.weather.roof = roof; g.world.lights.boost = this.indoor ? 0.42 : g.inn.indoor ? 0.5 : 1;
+    g.world.cozy += ((roof ? 1 : 0) - g.world.cozy) * Math.min(1, dt * 5);
     // 그네: 발을 구르며 흔들린다. 사람도 발판을 따라 움직인다
     const s = this.sit;
     if (s) {

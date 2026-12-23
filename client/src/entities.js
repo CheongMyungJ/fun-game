@@ -187,6 +187,7 @@ export class Entities {
         ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
+        if (e.inn) this.game.inn.seat(ent, ...e.inn);
       } else if (e.k === 'h') {
         // 들말
         const c = COATS[e.c];

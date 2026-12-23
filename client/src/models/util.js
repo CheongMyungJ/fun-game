@@ -41,6 +41,7 @@ export const env = {
   uLampK: { value: 0 },                                                                     // 0 이면 끔(낮, 낮은 품질)
   uCloud: { value: new THREE.Vector4(0, 0, 0, 0) },                                          // 흐른 거리 xy, 세기, -
   uNoise: { value: null },
+  uRoofA: { value: new THREE.Vector4(0, 0, 1, 0) }, uRoofB: { value: new THREE.Vector3(0, 0, 0) },      // 비와 눈을 가려 주는 가장 가까운 방: 가운데 x·z, cos, sin / 반너비, 반깊이, 처마 높이
   uWx: { value: new THREE.Vector4(0, 0, 0, 0) },                                             // 날씨: 젖음, 쌓인 눈, 지금 내리는 비, 시각
   uAirSun: { value: new THREE.Color(0, 0, 0) },                                              // 해가 있는 쪽 먼 공기에 더하는 빛(화면 색)
   uAirDir: { value: new THREE.Vector3(0, 0, 1) },                                            // 해가 있는 쪽(수평)
@@ -80,24 +81,29 @@ uniform vec3 uLampCol;
 uniform float uLampK;
 uniform vec4 uCloud;
 uniform sampler2D uNoise;
-uniform vec4 uWx;${AIR_PARS}
+uniform vec4 uWx;
+uniform vec4 uRoofA;
+uniform vec3 uRoofB;${AIR_PARS}
 float gWob = 0.0;
 float gSnow = 1.0;
 float gPud = 0.0;`;
 // 비에 젖어 짙어지고, 눈은 위를 보는 곳에만 쌓인다. gSnow: 눈이 덜 쌓이는 길, gPud: 물이 고이는 자리(땅 재질이 정한다)
 const TOON_WX = `
 	if ( uWx.x + uWx.y > 0.0 ) {
+		vec4 wx = uWx;
 		float wxU = dot( normal, viewMatrix[ 1 ].xyz );
 		vec3 wxP = cameraPosition - vViewPosition * mat3( viewMatrix );
-		diffuseColor.rgb *= 1.0 - uWx.x * 0.34 * smoothstep( -0.3, 0.6, wxU );
-		float wxW = gPud * smoothstep( 0.35, 0.9, uWx.x ) * smoothstep( 0.93, 0.985, wxU ) * ( 1.0 - uWx.y );
+		vec2 wxQ = wxP.xz - uRoofA.xy; wxQ = vec2( wxQ.x * uRoofA.z - wxQ.y * uRoofA.w, wxQ.x * uRoofA.w + wxQ.y * uRoofA.z );
+		if ( abs( wxQ.x ) < uRoofB.x && abs( wxQ.y ) < uRoofB.y && wxP.y < uRoofB.z ) wx = vec4( 0.0 );
+		diffuseColor.rgb *= 1.0 - wx.x * 0.34 * smoothstep( -0.3, 0.6, wxU );
+		float wxW = gPud * smoothstep( 0.35, 0.9, wx.x ) * smoothstep( 0.93, 0.985, wxU ) * ( 1.0 - wx.y );
 		if ( wxW > 0.01 ) {
 			// 고인 물: 하늘을 비추고 빗방울이 동그라미를 그린다
 			float wxR = 0.0;
 			#ifndef LITE
 			for ( int i = 0; i < 2; i ++ ) {
 				vec2 rp = wxP.xz * 1.7 + float( i ) * 3.37, rc = floor( rp );
-				float rh = fract( sin( dot( rc, vec2( 12.99, 78.23 ) ) ) * 4375.85 ), rt = fract( uWx.w * ( 0.7 + rh * 0.5 ) + rh * 7.0 );
+				float rh = fract( sin( dot( rc, vec2( 12.99, 78.23 ) ) ) * 4375.85 ), rt = fract( wx.w * ( 0.7 + rh * 0.5 ) + rh * 7.0 );
 				float rd = length( rp - rc - 0.5 - ( rh - 0.5 ) * 0.3 );
 				wxR += ( 1.0 - smoothstep( 0.0, 0.07, abs( rd - rt * 0.42 ) ) ) * ( 1.0 - rt );
 			}
@@ -105,16 +111,16 @@ const TOON_WX = `
 			float wxF = 0.35 + 0.65 * pow( 1.0 - saturate( dot( normalize( vViewPosition ), normal ) ), 2.0 );
 			diffuseColor.rgb *= 1.0 - wxW * 0.6;
 			#ifdef USE_FOG
-			totalEmissiveRadiance += fogColor * wxW * ( wxF * 0.5 + wxR * uWx.z * 0.45 );
+			totalEmissiveRadiance += fogColor * wxW * ( wxF * 0.5 + wxR * wx.z * 0.45 );
 			#endif
 		}
-		if ( uWx.y > 0.0 ) {
+		if ( wx.y > 0.0 ) {
 			#ifdef LITE
 			float wxN = 0.5;
 			#else
 			float wxN = texture2D( uNoise, wxP.xz * 0.11 + wxP.y * 0.07 ).r * 0.55 + texture2D( uNoise, wxP.xz * 0.47 - wxP.y * 0.1 ).g * 0.45;
 			#endif
-			float wxS = smoothstep( 0.4, 0.56, wxU * 1.1 + ( wxN - 0.5 ) * 0.9 - ( 1.0 - uWx.y * gSnow ) * 1.3 );
+			float wxS = smoothstep( 0.4, 0.56, wxU * 1.1 + ( wxN - 0.5 ) * 0.9 - ( 1.0 - wx.y * gSnow ) * 1.3 );
 			// 눈밭: 두둑한 곳은 희고 골은 푸른 그늘이 진다. 가까이서는 알갱이가 반짝인다
 			float wxD = texture2D( uNoise, vec2( wxP.x * 0.018 + wxP.z * 0.006, wxP.z * 0.05 ) ).r;
 			#ifndef LITE

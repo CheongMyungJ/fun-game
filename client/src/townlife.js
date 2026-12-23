@@ -1,6 +1,7 @@
-// 마을 사람들과 짐승: 오가는 주민, 개, 닭. 화면을 채우는 역할만 하며(서버는 모른다) 가까운 마을에서만 움직인다.
+// 마을 사람들과 짐승: 오가는 주민과 일하는 주민, 개, 닭. 화면을 채우는 역할만 하며(서버는 모른다) 가까운 마을에서만 움직인다.
 import * as THREE from 'three';
 import { TOWNS, NPCS } from '@shared/world.js';
+import { innAt } from '@shared/tavern.js';
 import { angleDiff } from '@shared/noise.js';
 import { createCharacter } from './models/character.js';
 import { createDog } from './models/monster.js';
@@ -12,7 +13,7 @@ import { canWalkStraight } from './pathfind.js';
 import { state } from './state.js';
 
 const COUNT = { low: 2, mid: 4, high: 6 };       // 마을마다 오가는 주민 수
-const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'farmer', 'lady', 'villager_f'], naru: ['lady', 'farmer', 'villager_f', 'lady', 'farmer', 'villager_f'], sanchae: ['farmer', 'farmer', 'villager_f', 'lady', 'farmer', 'lady'], hin: ['villager_f', 'farmer', 'lady', 'farmer', 'villager_f', 'lady'] };
+const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'peasant2', 'lady', 'villager_f'], naru: ['lady', 'peasant3', 'villager_f', 'lady', 'boatman', 'villager_f'], sanchae: ['farmer', 'peasant2', 'villager_f', 'lady', 'farmer', 'lady'], hin: ['villager_f', 'farmer', 'lady', 'peasant3', 'villager_f', 'lady'] };
 const SAY = {
   all: ['오늘은 바람이 좋구먼.', '요즘 밤길이 무서워.', '장날이 언제더라?', '젊은이, 밥은 먹고 다니나?'],
   beomgol: ['들판에 도깨비가 부쩍 늘었어.', '멧돼지가 또 밭을 헤집어 놨지 뭐야.', '언덕 위 산군님이 예전 같지 않으시대.', '비가 좀 와야 할 텐데.', '당산나무에 빌고 가게나.'],
@@ -20,6 +21,22 @@ const SAY = {
   hin: ['올해도 봄이 안 오려나.', '한솔 어르신 주름이 더 느셨어.', '산 위에서 북소리가 들렸어.', '더운샘 골 물이 요새 펄펄 끓는대.', '범꼬리 잡았다는 놈치고 멀쩡한 놈 없어.'],
   bloom: ['눈이 녹으니 마당이 이렇게 넓었구먼.', '냇물 소리를 얼마 만에 듣나!', '저기 꽃 핀 것 좀 보게.', '올해는 씨를 뿌릴 수 있겠어.', '자네 덕에 봄이 왔네.'],      // 봄을 되찾은 뒤의 흰여울
   sanchae: ['옥은 깊은 데서 나오지.', '여우고개는 해 지면 가지 말게.', '성터에서 갑옷 소리가 들린다니까.', '곡괭이가 또 부러졌어.'],
+};
+// 한자리에서 일하거나 쉬는 이들 [생김새, 동, 남, 보는 쪽, 하는 일, 높이]. 앞에서부터 품질에 따라 부른다. hoe 밭매기 split 장작 패기 mine 굴 앞 sweep 비질 warm 불 쬐기 net 그물 손질 rest 평상에서 쉬기
+//   day 가 붙은 일은 해가 지면 접는다
+const HANDS = { low: 2, mid: 4, high: 6 };
+const DAY = new Set(['hoe', 'split', 'mine', 'sweep', 'net']);
+const WORK = {
+  beomgol: [['peasant', 33.6, 11.6, 0.35, 'hoe'], ['peasant2', ...on(-3.6, 5.6, 0.7, -0.55, 0.2), 0.7 + 1.9, 'rest', 0.61], ['lady', ...on(-3.6, 5.6, 0.7, 0.85, 0.5), 0.7 - 2.2, 'rest', 0.61], ['peasant3', -36.8, 5.4, 2.7, 'hoe'], ['villager_f', -10.6, 19.4, 0.5, 'sweep'], ['villager_f', 32.4, -28.6, -2.1, 'hoe']],
+  naru: [['angler', ...on(20.6, 18.8, 0.9, -0.6, 0.95), 0.9 + Math.PI, 'net', 0.08], ['boatman', ...on(3.8, 7.2, 0.2, -0.55, 0.2), 0.2 + 1.9, 'rest', 0.61], ['peasant', ...on(3.8, 7.2, 0.2, 0.85, 0.5), 0.2 - 2.2, 'rest', 0.61], ['villager_f', ...on(-20.6, 13.4, 0.2, 0.5, 0.95), 0.2 + Math.PI, 'net', 0.08], ['peasant2', ...on(20.6, 18.8, 0.9, 1.1, 0.95), 0.9 + Math.PI, 'net', 0.08], ['villager_f', -8.4, -18.6, 0.4, 'sweep']],
+  sanchae: [['carpenter', ...on(-31.4, 18.4, 0.5, 1.5, 1.52), 0.5 + Math.PI, 'split'], ['peasant3', 1.5, 6.3, Math.PI, 'warm'], ['smith', 32.2, -7.2, 1.3, 'mine'], ['peasant', ...on(-4.6, 2, 0.9, -0.55, 0.2), 0.9 + 1.9, 'rest', 0.61], ['groom', 3.7, 3.4, -1.3, 'warm'], ['carpenter', ...on(15.6, 27.4, -0.6, 1.5, 1.52), -0.6 + Math.PI, 'split']],
+  hin: [['villager_f', 6.4, -14.4, -0.5, 'sweep'], ['groom', 0, 3.4, Math.PI, 'warm'], ['peasant2', -2.2, 0.3, 1.3, 'warm'], ['elder', ...on(-6.6, -6.4, 0.7, -0.55, 0.2), 0.7 + 1.9, 'rest', 0.61], ['peasant3', ...on(-6.6, -6.4, 0.7, 0.85, 0.5), 0.7 - 2.2, 'rest', 0.61], ['peasant', -19.4, -17.6, 0.8, 'sweep']],
+};
+function on(x, z, r, lx, lz) { const c = Math.cos(r), s = Math.sin(r); return [x + lx * c + lz * s, z - lx * s + lz * c]; }        // 살림(town.js 의 DECOR)에서 lx, lz 만큼 떨어진 자리
+const BUSY = {
+  hoe: ['어이구, 허리야.', '잡초는 뽑아도 뽑아도 끝이 없어.', '이 고랑만 매고 쉬어야지.'], split: ['겨울 나려면 아직 멀었어.', '나뭇결을 보고 쳐야 한 번에 쪼개진다네.', '어, 거기 서 있으면 위험하네!'],
+  mine: ['이 돌은 옥이 아니구먼.', '굴 안은 한여름에도 서늘하다네.', '조금만 더 파면 나올 것 같은데.'], sweep: ['쓸고 돌아서면 또 한가득이네.', '발에 흙 좀 털고 다니게.', '깨끗하니 좋지 않은가.'],
+  warm: ['불 좀 쬐고 가게.', '손끝이 다 얼었네.', '이럴 땐 고구마라도 구워야 하는데.'], net: ['그물코 하나 놓치면 고기 열 마리 놓치는 게야.', '큰 놈이 들었다가 다 찢어 놨지 뭔가.', '눈이 침침해서 원.'], rest: ['바람 한번 시원하다.', '여기 앉아서 좀 쉬다 가게.', '점심은 뭘 먹는다?'],
 };
 const STALL = { x: 21, z: 176, r: -Math.PI / 2, slots: [[2.73, -0.25, 'gureong', 1], [-2.73, -0.25, 'gonggol', 2]] };      // 마구간에 매인 말(world.js 의 마구간 자리)
 const NIGHT = ['어서 들어가야지.', '등불이 있어 다행이야.', '이 시간에 어딜 가나?'];
@@ -76,6 +93,7 @@ export class TownLife {
     const hens = t.id === 'sanchae' || t.id === 'hin' ? 0 : n > 2 ? 5 : 3;
     this.coop = hens ? this._spot(t.x, t.z, t.r * 0.35, t.r * 0.7) : null;
     for (let i = 0; i < hens; i++) this.queue.push(['hen', '', i]);
+    WORK[t.id].slice(0, HANDS[this.quality] ?? 4).forEach((w, i) => { if (this.game.world.night < 0.6 || !DAY.has(w[4])) this.queue.push(['work', w, i]); });
     if (t.id === 'beomgol') STALL.slots.forEach((_, i) => this.queue.push(['horse', '', i]));
   }
 
@@ -86,13 +104,22 @@ export class TownLife {
     }
     return null;
   }
-  _free(x, z) { return !NPCS.some((n) => Math.abs(n.x - x) < 2.6 && Math.abs(n.z - z) < 2.6) && this._out(x, z); }
+  _free(x, z) { return !innAt(x, z) && !NPCS.some((n) => Math.abs(n.x - x) < 2.6 && Math.abs(n.z - z) < 2.6) && this._out(x, z); }
   // 다른 이와 겹치지 않는가
   _out(x, z) { return !this.list.some((o) => o.kind !== 'hen' && Math.hypot(o.x - x, o.z - z) < 1.3); }
 
   _make([kind, look, i]) {
     // 개의 모양은 뒤에서 빚는다. 덜 되었으면 차례를 미룬다
     if (kind === 'dog' && !monsterReady('dog:' + look)) { warmMonsters(['dog:' + look]); this.late = [kind, look, i]; return; }
+    if (kind === 'work') {
+      const [npc, dx, dz, r, job, h] = look, m = createCharacter({ npcLook: npc, seed: i * 11 + 5 }), x = this.town.x + dx, z = this.town.z + dz;
+      const a = { kind, job, model: m, group: m.group, x, z, r, height: (m.height || 1.75) * (h ? 0.74 : 1), wait: i * 0.7, t: 0 };
+      m.inWorld = true; m._stow?.(true);
+      if (h) m.setSit({ h, low: true, ...(job === 'net' ? { work: i * 2 + 1 } : { eat: i * 1.7 + 0.4 }) });
+      a.group.position.set(x, groundAt(x, z), z); a.group.rotation.y = r;
+      this.scene.add(a.group); this.list.push(a);
+      return;
+    }
     if (kind === 'horse') {
       const [lx, lz, coat, tack] = STALL.slots[i], s = Math.sin(STALL.r), c = Math.cos(STALL.r), m = createHorse(coat, tack);
       const a = { kind, model: m, group: m.group, x: STALL.x + lx * c + lz * s, z: STALL.z - lx * s + lz * c, r: STALL.r, height: 2, wait: 1 + i * 2 };
@@ -131,7 +158,8 @@ export class TownLife {
     for (const a of this.list) {
       a.t += dt;
       const dMe = Math.hypot(a.x - px, a.z - pz);
-      a.group.visible = dMe < 62;
+      a.group.visible = dMe < 62 && !a.off;
+      if (a.kind === 'work') { this._labor(a, dt, me, px, pz, dMe, cam); continue; }
       if (a.kind === 'horse') {        // 마구간의 말: 이따금 여물을 먹거나 고개를 턴다
         if (!a.group.visible) continue;
         if ((a.wait -= dt) <= 0) { const eat = Math.random() < 0.55; a.model.play(eat ? 'graze' : 'shake', eat ? 5 : 0.9); a.wait = rand(6, 13); }
@@ -183,6 +211,19 @@ export class TownLife {
     this._talk(dt, me, camera);
   }
 
+  // 일하는 이: 한참 일하고 잠깐 허리를 편다. 밤이 되면 보이지 않을 때 일을 접는다
+  _labor(a, dt, me, px, pz, dMe, cam) {
+    if (dMe > 34 && DAY.has(a.job)) a.off = this.game.world.night > 0.6;
+    if (!a.group.visible) return;
+    const m = a.model, sat = !!m.sit;
+    if (!sat && (a.wait -= dt) <= 0) { const d = a.job === 'warm' ? rand(9, 14) : a.job === 'sweep' ? rand(7, 11) : 0.9 * Math.round(rand(6, 11)); m.play(a.job, d); a.wait = d + rand(1.6, 4); }
+    const off = me && dMe < 3.6 ? angleDiff(Math.atan2(px - a.x, pz - a.z), a.r) : 9;
+    m.lookYaw = Math.abs(off) < 1.7 && (sat || !m.action) ? off : 0;
+    m.update(dt);
+    const ol = Math.hypot(cam.x - a.x, cam.z - a.z) < (this.quality === 'high' ? 40 : 26);
+    if (ol !== a.ol) { a.ol = ol; m.setOutline?.(ol); }
+  }
+
   _goal(a, px, pz) {
     for (let k = 0; k < 5; k++) {
       const flee = a.flee && k < 4, ang = flee ? Math.atan2(a.x - px, a.z - pz) + rand(-0.7, 0.7) : rand(0, Math.PI * 2);
@@ -211,14 +252,14 @@ export class TownLife {
     }
     if (!me || (this.sayT -= dt) > 0) return;
     this.sayT = 1.5;
-    const who = this.list.filter((a) => a.kind === 'man' && a.group.visible && Math.hypot(a.x - me.x, a.z - me.z) < 9);
+    const who = this.list.filter((a) => (a.kind === 'man' || a.kind === 'work') && a.group.visible && Math.hypot(a.x - me.x, a.z - me.z) < 9);
     if (!who.length) return;
     const a = who[Math.floor(Math.random() * who.length)];
-    const pool = this.game.world.night > 0.6 ? NIGHT : Math.random() < 0.6 ? SAY[this.town.id === 'hin' && this.game.spring ? 'bloom' : this.town.id] : SAY.all;
+    const pool = a.job && Math.random() < 0.7 ? BUSY[a.job] : this.game.world.night > 0.6 ? NIGHT : Math.random() < 0.6 ? SAY[this.town.id === 'hin' && this.game.spring ? 'bloom' : this.town.id] : SAY.all;
     const el = document.createElement('div');
     el.className = 'say'; el.textContent = pool[Math.floor(Math.random() * pool.length)];
     document.getElementById('plates').appendChild(el);
     a.bubble = el; this.speaker = a; this.speakT = 4.2;
-    a.model.gesture?.(1.9);
+    if (a.kind === 'man') a.model.gesture?.(1.9);
   }
 }

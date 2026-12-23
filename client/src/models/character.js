@@ -417,6 +417,9 @@ const NPC_LOOK = {
     stance: { armL: [0, 0, 0.55], foreL: [-1.5, -1.15, 0], armR: [0, 0, -0.55], foreR: [-1.5, 1.15, 0], spine: [-0.05, 0, 0], legL: [0, 0, 0.12], legR: [0, 0, -0.12] },
   },
 };
+// 짐을 내려놓은 모습: 앉아 쉬거나 손일을 하는 사람(낚싯대·노·지게 없이), 옷빛도 조금씩 다르다
+for (const [id, from, o] of [['angler', 'fisher', { hands: null }], ['boatman', 'ferry', { hands: null }], ['peasant', 'farmer', {}], ['peasant2', 'farmer', { coat: '#6f8fa0', coat2: '#56768a', trim: '#e8e2d2', sash: '#c8a45a', hat: null, skin: '#cf9566', hair: '#3a2c24' }], ['peasant3', 'farmer', { coat: '#b98a5c', coat2: '#a07446', trim: '#f0e6d0', sash: '#4a5a6a', hat: 'straw', hair: '#5a4a40' }]])
+  NPC_LOOK[id] = { ...NPC_LOOK[from], spec: { ...NPC_LOOK[from].spec, extras: undefined, ...o } };
 
 // ------------------------------------------------------------------ 동작(키프레임)
 function mir(o) {
@@ -511,6 +514,12 @@ const GUARD_POSE = { hips: [0, 0.15, 0], spine: [0.16, 0.28, 0], head: [-0.05, -
 const DASH_POSE = { spine: [0.6, -0.55, 0], head: [-0.45, 0.4, 0], armR: [0.7, -0.4, -0.2], foreR: [-0.4, 0, 0], handR: [1.3, 0, 0], armL: [-0.9, 0.2, 0.2], foreL: [-1.2, 0, 0], legL: [-1.0, 0, 0], shinL: [1.1, 0, 0], legR: [0.75, 0, 0], shinR: [0.5, 0, 0] };
 const NINJA_DASH = { spine: [0.85, 0, 0], head: [-0.7, 0, 0], armR: [1.0, 0, -0.25], foreR: [-0.3, 0, 0], handR: [0.8, 0, 0], armL: [1.0, 0, 0.25], foreL: [-0.3, 0, 0], handL: [0.8, 0, 0], legL: [-1.1, 0, 0], shinL: [1.2, 0, 0], legR: [0.8, 0, 0], shinR: [0.6, 0, 0] };
 
+// 마을 사람의 일: 내리찍는 몸짓(곡괭이·호미질·장작 패기), 비질, 불 쬐기
+const PICK_UP = { spine: [-0.22, 0.1, 0], head: [0.1, 0, 0], armR: [-2.35, 0.1, -0.05], foreR: [-0.95, 0, 0], handR: [0.25, 0, 0], armL: [-2.25, -0.2, 0.02], foreL: [-1.05, -0.35, 0], legL: [-0.3, 0, 0.1], shinL: [0.3, 0, 0], legR: [0.25, 0, -0.12] };
+const PICK_DOWN = { spine: [0.52, 0, 0], head: [-0.2, 0, 0], armR: [-1.0, 0.12, -0.08], foreR: [-0.38, 0, 0], handR: [0.62, 0, 0], armL: [-1.12, -0.36, 0.06], foreL: [-0.4, -0.2, 0], legL: [-0.62, 0, 0.1], shinL: [0.72, 0, 0], legR: [0.18, 0, -0.12] };
+const HOE_UP = { ...PICK_UP, spine: [0.12, 0.08, 0], head: [0.08, 0, 0], armR: [-1.6, 0.1, -0.05], foreR: [-0.75, 0, 0], armL: [-1.62, -0.24, 0.02], foreL: [-0.8, -0.3, 0] };
+const SWEEP = { hips: [0.04, 0, 0], spine: [0.26, 0, 0], head: [0.1, 0, 0], armR: [-0.42, 0.1, -0.12], foreR: [-0.62, 0, 0], handR: [1.3, 0, 0], armL: [-0.78, -0.42, 0.08], foreL: [-0.7, -0.3, 0], legL: [-0.28, 0, 0.12], shinL: [0.28, 0, 0], legR: [0.18, 0, -0.12] };
+const WARM = { hips: [0.03, 0, 0], spine: [0.16, 0, 0], head: [0.06, 0, 0], armR: [-0.95, 0.12, -0.08], foreR: [-0.5, 0, 0], handR: [-0.7, 0, 0], armL: [-0.95, -0.12, 0.08], foreL: [-0.5, 0, 0], handL: [-0.7, 0, 0], legL: [-0.08, 0, 0.1], shinL: [0.1, 0, 0], legR: [0.05, 0, -0.1] };
 const ACTIONS = {
   // ------------------------------------------------ 검객
   // 뒷발에 실은 무게를 앞발로 옮기며: 골반 → 허리 → 팔 → 칼끝 순으로 돌아간다
@@ -736,6 +745,20 @@ const ACTIONS = {
     fn: toolSwing(
       { spine: [-0.22, 0.1, 0], head: [0.1, 0, 0], armR: [-2.35, 0.1, -0.05], foreR: [-0.95, 0, 0], handR: [0.25, 0, 0], armL: [-2.25, -0.2, 0.02], foreL: [-1.05, -0.35, 0], legL: [-0.3, 0, 0.1], shinL: [0.3, 0, 0], legR: [0.25, 0, -0.12] },
       { spine: [0.52, 0, 0], head: [-0.2, 0, 0], armR: [-1.0, 0.12, -0.08], foreR: [-0.38, 0, 0], handR: [0.62, 0, 0], armL: [-1.12, -0.36, 0.06], foreL: [-0.4, -0.2, 0], legL: [-0.62, 0, 0.1], shinL: [0.72, 0, 0], legR: [0.18, 0, -0.12] }),
+  },
+  split: { calm: true, hideWeapon: true, tool: 'axe', keys: [[0.06, {}, 'out'], [1, {}]], fn: toolSwing(PICK_UP, { ...PICK_DOWN, spine: [0.36, 0, 0], armR: [-1.12, 0.12, -0.08], armL: [-1.22, -0.36, 0.06] }) },
+  hoe: { calm: true, hideWeapon: true, tool: 'hoe', keys: [[0.06, {}, 'out'], [1, {}]], fn: toolSwing(HOE_UP, { ...PICK_DOWN, handR: [0.78, 0, 0] }) },
+  sweep: {
+    calm: true, hideWeapon: true, tool: 'broom', keys: [[0.08, SWEEP, 'io'], [0.93, SWEEP]],
+    fn(Q, u, t, m) {
+      const I = m.I, k = Math.min(1, u * 10, (1 - u) * 10), a = Math.sin(t * 3.4), s = (a * (1.5 - 0.5 * a * a)) * k;
+      Q[I.spine * 3 + 1] += 0.34 * s; Q[I.head * 3 + 1] -= 0.22 * s; Q[I.armR * 3 + 1] += 0.24 * s; Q[I.armL * 3 + 1] += 0.24 * s; Q[I.handR * 3 + 1] += 0.2 * s; Q[I.hips * 3 + 2] += 0.03 * s;
+    },
+  },
+  warm: {
+    calm: true, hideWeapon: true, keys: [[0.1, WARM, 'io'], [0.9, WARM]],
+    // 손을 비비다가 다시 불에 내민다
+    fn(Q, u, t, m) { const I = m.I, r = Math.max(0, Math.sin(t * 0.9)) ** 0.5 * Math.min(1, u * 8, (1 - u) * 8), s = Math.sin(t * 13) * r; Q[I.armR * 3 + 1] += 0.34 * r; Q[I.armL * 3 + 1] -= 0.34 * r; Q[I.handR * 3] += 0.7 * r; Q[I.handL * 3] += 0.7 * r; Q[I.foreR * 3] -= 0.35 * r + 0.07 * s; Q[I.foreL * 3] -= 0.35 * r - 0.07 * s; },
   },
   chop: {
     calm: true, hideWeapon: true, tool: 'axe', keys: [[0.06, {}, 'out'], [1, {}]],

@@ -58,6 +58,7 @@ const HTML = `
   <div class="hud-quests"></div>
   <div class="hud-party hidden"></div>
 </div>
+<div class="hud-home hud-inn hidden"><b></b><span></span><p class="in-say"></p><div><button class="btn small primary in-dish"></button><button class="btn small in-talk">소문 듣기</button><button class="btn small in-go hidden">그곳으로 가기</button><button class="btn small in-up">일어나기</button></div></div>
 <div class="hud-home hidden"><b></b><span></span><div><button class="btn small primary hm-dec">꾸미기</button><button class="btn small hm-note">방명록</button><button class="btn small hm-help">텃밭 돌봐 주기</button><button class="btn small hm-out">나가기</button></div></div>
 <div class="hud-zone"></div>
 <div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><b></b><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
@@ -207,6 +208,9 @@ export class Hud {
     }
     press(this.q('.hm-dec'), () => { g.sfx.play('ui'); g.home.decor.open(); });
     press(this.q('.hm-out'), () => { g.sfx.play('ui'); g.home.out(); });
+    press(this.q('.in-dish'), () => { g.sfx.play('ui'); g.inn.order(); }); press(this.q('.in-talk'), () => { g.sfx.play('ui'); g.inn.ask(); });
+    press(this.q('.in-go'), () => { g.sfx.play('ui'); g.inn.follow(); }); press(this.q('.in-up'), () => { g.sfx.play('ui'); g.inn.stand(); });
+    events.on('inn', (m) => this.refreshInn(m));
     press(this.q('.hm-help'), () => net.send({ t: 'home', a: 'help' }));
     press(this.q('.hm-note'), () => { g.input.reset(); openPanel('homeNote'); });
     press(this.q('.menu-more'), () => { this.q('.hud-more').classList.toggle('hidden'); g.sfx.play('ui'); });
@@ -421,7 +425,7 @@ export class Hud {
 
   // 집 안에서는 싸움 단추를 치우고 집에서 할 일을 보인다
   refreshHome() {
-    const R = state.room, mine = mineRoom(), box = this.q('.hud-home');
+    const R = state.room, mine = mineRoom(), box = this.q('.hud-home:not(.hud-inn)');
     this.el.classList.toggle('at-home', !!R);
     box.classList.toggle('hidden', !R);
     this.refreshRide();
@@ -430,6 +434,17 @@ export class Hud {
     this.q('.map-zone').textContent = box.children[0].textContent = mine ? '우리 집' : `${R.n}의 집`;
     box.children[1].textContent = `아늑함 ${cozyOf(R.h)}${others.length ? ` · 손님 ${others.length}명` : ''}`;
     this.q('.hm-dec').classList.toggle('hidden', !mine); this.q('.hm-note').classList.toggle('hidden', mine); this.q('.hm-help').classList.toggle('hidden', mine || !R.h.beds.some(Boolean));
+  }
+  // 주막의 자리에 앉아 있는 동안: 싸움 단추 대신 한 상·소문
+  refreshInn(m = {}) {
+    const g = this.game.inn, on = !!g.sit, t = g.info(), box = this.q('.hud-inn');
+    this.el.classList.toggle('at-inn', on); box.classList.toggle('hidden', !on || !t);
+    if (!on || !t) return;
+    box.children[0].textContent = t.name; box.children[1].textContent = '체력과 내공이 빨리 찹니다';
+    const say = this.q('.in-say'), text = m.text || '';
+    say.textContent = text || `${t.dish.name}: ${t.dish.what}. ${t.line}`; say.classList.toggle('talk', !!text);
+    this.q('.in-dish').innerHTML = `한 상 차리기 <i>${t.dish.price}닢</i>`;
+    this.q('.in-go').classList.toggle('hidden', !g.rumor);
   }
   refreshHomeDot(n = homeNews()) { const on = n.jobs + n.ripe > 0; if (on !== this._homeDot) { this._homeDot = on; this.q('.d-home').classList.toggle('hidden', !on); this.refreshDots(); } }
 

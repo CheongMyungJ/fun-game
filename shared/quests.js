@@ -254,7 +254,7 @@ export const QUESTS = [
     { offer: '세 곳을 다 돌아보았다지? 그곳들은 달이 차면 훨씬 사나워진다. 어려운 던전을 세 번 깨고 오면 네 솜씨를 인정하지.', progress: '메뉴의 던전에서 어려움을 고르면 된다. 같은 곳을 되풀이해도 된다.', done: '이제 너보다 던전을 잘 아는 자는 없겠군.' }),
 
   // 마을 사람들의 부탁
-  Q('l11', '식기 전에', 'tavern_beomgol', 3, null, [{ type: 'courier', to: 'fisher_lake', at: [-22, 202], sec: 60, frail: 3, foe: ['imp', 2], label: '강 영감에게 국밥 나르기', n: 1 }],
+  Q('l11', '식기 전에', 'tavern_beomgol', 3, null, [{ type: 'courier', to: 'fisher_lake', at: [-13.5, 213], sec: 60, frail: 3, foe: ['imp', 2], label: '강 영감에게 국밥 나르기', n: 1 }],
     { xp: 260, gold: 90, items: [['food_fish', 2]] },
     { offer: '달못의 강 영감이 새벽부터 굶고 있대요. 이 국밥 좀 갖다줄래요? 식으면 맛이 없으니 예순 셀 동안에요. 아, 한 손이 묶이니 무기는 못 써요!', progress: '가게 앞의 짐을 들고 달못까지 뛰어요. 도깨비가 덤비면 싸우지 말고 구르면서 피해요.', done: '허허, 아직 김이 나는구먼! 살 것 같네.' }, 'fisher_lake'),
 

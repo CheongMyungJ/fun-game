@@ -4,6 +4,7 @@ import { ICE, SPRINGS, STRUCTURE_LIST } from '@shared/world.js';
 import { noiseTexture } from './noisetex.js';
 import { groundAt } from './terrain.js';
 import { rng, env, AIR_PARS, airGLSL } from '../models/util.js';
+import { Blaze } from './blaze.js';
 
 // 금 간 자리(R)와 갇힌 물방울(G)
 function crackTexture(seed) {
@@ -35,6 +36,7 @@ export class NorthScene {
   constructor(world, water, fx) {
     this.world = world; this.fx = fx; this.time = 0; this.puff = 0;
     this.fires = STRUCTURE_LIST.filter((s) => s.kind === 'bonfire');
+    this.blaze = new Blaze(world.scene, this.fires.map((s) => ({ x: s.x, y: groundAt(s.x, s.z) + 0.12, z: s.z })));
     const W = water.uniforms, scene = world.scene;
     this.ice = ICE.map((p, i) => {
       const mat = new THREE.ShaderMaterial({
@@ -131,12 +133,12 @@ export class NorthScene {
     const near = (x, z, r) => Math.hypot(me.x - x, me.z - z) < viewDist + r;
     for (const i of this.ice) { i.g.visible = near(i.p.x, i.p.z, i.p.r); i.mat.uniforms.uCover.value = this.world.wx.cover; }
     // 화톳불
+    this.blaze.update(dt, me, Math.min(viewDist, 110));
     if ((this.puff -= dt) < 0) {
       this.puff = 0.11;
       for (const s of this.fires) if (Math.hypot(me.x - s.x, me.z - s.z) < 42) {
         const y = groundAt(s.x, s.z);
-        this.fx.flames(s.x, y + 0.55, s.z, { n: 2, rad: 0.42, size: 1.15, speed: 2.2, life: 0.6 });
-        if (Math.random() < 0.2) this.fx.sparks(s.x, y + 1.4, s.z, { color: '#ffb84a', n: 1, speed: 1.6, life: 1.2, size: 0.09, gravity: -1.2 });
+        if (Math.random() < 0.45) this.fx.sparks(s.x, y + 1.4, s.z, { color: '#ffb84a', n: 1, speed: 1.6, life: 1.2, size: 0.09, gravity: -1.2 });
       }
     }
     this.steam.visible = near(258, -962, 45);

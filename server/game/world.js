@@ -23,6 +23,7 @@ import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
 import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
 import { horseLook } from '../../shared/horses.js';
+import { innMsg, innSecond, standUp } from './inn.js';
 import { updateMates, matesSecond, syncBand, clearBand } from './mates.js';
 import { updateEffects } from './effects.js';
 import { updateScenes, scanScenes } from './errand.js';
@@ -83,6 +84,7 @@ export class World {
     this.runByChar = new Map();   // 캐릭터 id → 도전
     this.trialBoard = { wk: '', list: [] };
     this.fieldEvents = new Map();
+    this.inns = new Map();        // 주막의 상에 차려 놓은 음식(inn.js)
     this.nextEventAt = this.now + 90000;
     togetherInit(this);           // 친구·문파·장터·우편
 
@@ -220,7 +222,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, inn: innMsg(this, e) };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
@@ -258,7 +260,7 @@ export class World {
   // 순간이동: 보던 사람들에게서 지우고(leave) 새 위치로 옮긴다. 본인에게는 pos
   // grid: 다른 공간(시련)으로 옮길 때. null 이면 들판
   teleport(p, x, z, r, grid = p.grid) {
-    stopLife(this, p, null);
+    stopLife(this, p, null); standUp(this, p);
     if (p.tame) endTame(this, p, '');
     if (grid !== p.grid) dismount(this, p);
     const leave = JSON.stringify({ t: 'leave', ids: [p.id] });
@@ -466,6 +468,7 @@ export class World {
 
     for (const p of this.players.values()) {
       try { matesSecond(this, p, now); } catch (e) { this.fail('동료 살피기', e); }
+      innSecond(this, p, now);
       if (now >= p.nextSaveAt) { p.nextSaveAt = now + 30000; this.savePlayer(p); }
       const hp = Math.max(0, Math.ceil(p.hp));
       if (hp !== p.lastHpB) this.sendHp(p);

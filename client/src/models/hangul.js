@@ -18,13 +18,16 @@ const V = {
 };
 const H = { ㅡ: [[0, 0.5, 1, 0.5]], ㅗ: [[0, 0.85, 1, 0.85], [0.5, 0.05, 0.5, 0.85]], ㅜ: [[0, 0.2, 1, 0.2], [0.5, 0.2, 0.5, 1]], ㅛ: [[0, 0.85, 1, 0.85], [0.33, 0.05, 0.33, 0.85], [0.67, 0.05, 0.67, 0.85]], ㅠ: [[0, 0.2, 1, 0.2], [0.33, 0.2, 0.33, 1], [0.67, 0.2, 0.67, 1]] };
 
+// 둘이 어울린 홀소리: 아래에 눕는 것과 오른쪽에 서는 것
+const X = { ㅘ: 'ㅗㅏ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ' };
+
 const put = (list, x, y, w, h) => list.map(([a, b, c, d]) => [x + a * w, -(y + b * h), x + c * w, -(y + d * h)]);
 function syllable(ch) {
   const n = ch.charCodeAt(0) - 0xac00;
   if (!(n >= 0 && n < 11172)) return [];
   const c = C[CHO[Math.floor(n / 588)]], jung = JUNG[Math.floor((n % 588) / 28)], end = C[JONG[n % 28]];
-  if (!c || !(V[jung] || H[jung]) || (n % 28 && !end)) throw new Error(`획을 모르는 글자: ${ch}`);
-  const out = V[jung]
+  if (!c || !(V[jung] || H[jung] || X[jung]) || (n % 28 && !end)) throw new Error(`획을 모르는 글자: ${ch}`);
+  const out = X[jung] ? [...put(c, -0.86, end ? -0.9 : -0.86, 0.86, end ? 0.5 : 0.76), ...put(H[X[jung][0]], -0.98, end ? -0.34 : 0.0, 1.16, end ? 0.44 : 0.76), ...put(V[X[jung][1]], 0.2, -0.95, 0.76, end ? 1.1 : 1.9)] : V[jung]
     ? [...put(c, -0.88, end ? -0.86 : -0.72, 0.95, end ? 0.82 : 1.4), ...put(V[jung], 0.15, end ? -0.95 : -0.95, 0.8, end ? 1.02 : 1.9)]
     : [...put(c, -0.55, end ? -0.92 : -0.82, 1.1, end ? 0.52 : 0.8), ...put(H[jung], -0.92, end ? -0.32 : 0.1, 1.84, end ? 0.4 : 0.75)];
   if (end) out.push(...put(end, -0.5, 0.32, 1.15, 0.58));

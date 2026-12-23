@@ -129,6 +129,7 @@ export class PlayerController {
     if (moving && this.gripping) this.game.dun.titan.grip(false);
     this.moveYaw = moving ? Math.atan2(wx, wz) : ent.r;
 
+    if (this.game.inn.sit) { if (moving) this.game.inn.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
     if (this.game.home.sit) { if (moving) this.game.home.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
     if (moving && this.gather) { net.send({ t: 'gatherCancel' }); this.endGather(); }
     if (moving && this.fishing) { net.send({ t: 'fishCancel' }); this.endFishing(); }
@@ -473,8 +474,10 @@ export class PlayerController {
     else if (this.fishing) it = this.fishing.state === 'wait' ? { type: 'reel', label: '거두기', icon: 'hook' } : null;
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
     else if (!state.run && (it = this.game.home.gate(ent))) { /* 우리 집 대문 앞 */ }
+    else if (it = this.game.inn.interact(ent)) { /* 주막의 자리 */ }
     else {
-      const near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
+      let near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
+      if (near?.npc?.inn !== undefined && this.game.inn.at?.i !== near.npc.inn) near = null;       // 주막 벽 너머
       if (near && near.kind === 'o') it = { type: 'prop', ent: near, label: near.look.verb || '살피기', icon: near.look.icon || 'hand' };
       else if (near && near.kind === 'h') it = { type: 'tame', ent: near, label: '길들이기', icon: 'rein' };
       else if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
@@ -493,6 +496,7 @@ export class PlayerController {
     const it = this.interactTarget, ent = this.ent;
     if (!it || state.me.dead) return;
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
+    if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
     if (it.type === 'reel') {
       net.send({ t: 'fishCancel' }); this.endFishing();
     } else if (it.type === 'stop') {

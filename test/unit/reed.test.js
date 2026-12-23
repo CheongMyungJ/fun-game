@@ -17,6 +17,7 @@ const IDS = ['heojaebi', 'gale', 'susal', 'topge'];
 test('바람벌: 사람과 몬스터, 채집지는 디딜 수 있는 곳에 있고 이웃 땅과 겹치지 않는다', () => {
   const people = NPCS.filter((n) => n.id.endsWith('_reed')); assert.equal(people.length, 3);
   for (const n of people) {
+    if (n.inn !== undefined) { assert.ok(walkable(n.x, n.z) && !insideSolid(n.x, n.z, 0.1), n.id); continue; }      // 주모는 술청 뒤에 선다(닿을 수 있는지는 inn.test.js)
     assert.ok(walkable(n.x, n.z) && !insideSolid(n.x, n.z, 0.2), n.id); assert.ok(Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < 13, n.id);
     let free = 0; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, x = n.x + Math.sin(a) * 2, z = n.z + Math.cos(a) * 2; if (walkable(x, z) && !insideSolid(x, z, 0.4)) free++; } assert.ok(free >= 6, '다가갈 수 있다 ' + n.id + free);
   }
