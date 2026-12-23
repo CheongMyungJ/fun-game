@@ -11,6 +11,7 @@ import { Builder, baseMaterial, addOutline } from './models/util.js';
 import { groundAt } from './engine/terrain.js';
 import { canWalkStraight } from './pathfind.js';
 import { state } from './state.js';
+import { placeBubble } from './ui/bubble.js';
 
 const COUNT = { low: 2, mid: 4, high: 6 };       // 마을마다 오가는 주민 수
 const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'peasant2', 'lady', 'villager_f'], naru: ['lady', 'peasant3', 'villager_f', 'lady', 'boatman', 'villager_f'], sanchae: ['farmer', 'peasant2', 'villager_f', 'lady', 'farmer', 'lady'], hin: ['villager_f', 'farmer', 'lady', 'peasant3', 'villager_f', 'lady'] };
@@ -245,9 +246,7 @@ export class TownLife {
       const a = this.speaker, el = a.bubble;
       if ((this.speakT -= dt) <= 0 || !this.list.includes(a) || !a.group.visible || !me) { el.remove(); a.bubble = null; this.speaker = null; this.sayT = rand(7, 16); return; }
       _v.set(a.x, a.group.position.y + a.height + 0.25, a.z).project(camera);
-      const on = _v.z < 1 && Math.abs(_v.x) < 0.98 && Math.abs(_v.y) < 0.95;
-      el.style.display = on ? '' : 'none';
-      if (on) el.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+      placeBubble(el, _v);
       return;
     }
     if (!me || (this.sayT -= dt) > 0) return;

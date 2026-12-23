@@ -151,6 +151,8 @@
 @keyframes brokenbar { 50% { box-shadow: 0 0 8px 2px #ffd95e; } }
 .hud-boss.elite .boss-name { color: #ffdc6b; } .hud-boss.elite .bar.boss { height: calc(8 * var(--u)); }
 .hud-scene { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); width: min(34%, 290px); padding: 7px 14px 9px; border-radius: 10px; background: rgba(12, 17, 24, 0.72); text-align: left; font-size: calc(12 * var(--u)); color: #e3e8ef; }
+/* 우두머리 체력 막대가 떠 있으면 그 아래로 내려가고, 같은 체력을 두 번 보이지 않는다 */
+.hud-boss:not(.hidden) + .hud-scene { top: calc(52 * var(--u) + var(--safe-t)); } .hud-boss:not(.hidden) + .hud-scene[data-k=slay] { display: none; }
 .hud-scene .sc-top { display: flex; justify-content: space-between; gap: 10px; } .hud-scene b { color: #fff; } .hud-scene span { font-variant-numeric: tabular-nums; font-weight: 700; } .hud-scene span.hurry { color: #ff7a63; animation: blink 0.5s infinite alternate; }
 .hud-scene p { height: calc(4 * var(--u)); margin: 6px 0 0; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; } .hud-scene p i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.25s linear; }
 .hud-scene .sc-hp i { background: var(--good); } .hud-scene .sc-hp.hot i, .hud-scene .sc-v.hot i { background: #ff6a50; }
@@ -251,7 +253,7 @@
 .hud-channel { position: absolute; left: 50%; bottom: 27%; transform: translateX(-50%); width: min(30%, 210px); text-align: center; }
 .hud-channel span { font-size: calc(12 * var(--u)); font-weight: 700; text-shadow: var(--shade); }
 .hud-channel .bar { height: calc(5 * var(--u)); margin-top: 5px; } .hud-channel .bar i { background: var(--accent); transition: none; }
-.hud-fish { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 9px 18px; border-radius: 10px; background: rgba(12, 17, 24, 0.76); font-weight: 700; }
+.hud-fish { position: absolute; left: 50%; top: calc(14 * var(--u) + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 9px 18px; border-radius: 10px; background: rgba(12, 17, 24, 0.76); font-weight: 700; }
 .fish-icon svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); display: block; }
 .fish-text { display: flex; align-items: center; gap: 6px; } .fish-text svg { width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: -4px 0; }
 .hud-fish.bite { background: var(--accent); animation: shake 0.25s infinite; color: var(--on-accent); }
@@ -456,7 +458,8 @@
 .hud-spirit.full { animation: glowsp 1.2s infinite; } .hud-spirit.pa b { animation: spa 0.35s; } .hud-spirit.pb b { animation: spb 0.35s; }
 @keyframes glowsp { 50% { box-shadow: 0 0 0 calc(2 * var(--u)) rgba(255, 160, 70, 0.55); } }
 @keyframes spa { 40% { transform: scale(1.5); } } @keyframes spb { 40% { transform: scale(1.51); } }
-.hud-habit { position: absolute; left: 46%; bottom: calc(76 * var(--u) + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(10 * var(--u)); width: max-content; max-width: calc(300 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); border-radius: 10px; background: rgba(12, 17, 24, 0.82); font-size: calc(12 * var(--u)); line-height: 1.45; color: #dbe1ea; }
+/* 이동 막대와 물약 단추 사이에 들어간다 */
+.hud-habit { position: absolute; left: calc(174 * var(--u) + var(--safe-l)); right: calc(312 * var(--u) + var(--safe-r)); margin: 0 auto; bottom: calc(76 * var(--u) + var(--safe-b)); display: flex; align-items: center; gap: calc(10 * var(--u)); width: fit-content; max-width: calc(330 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); border-radius: 10px; background: rgba(12, 17, 24, 0.82); font-size: calc(12 * var(--u)); line-height: 1.45; word-break: keep-all; color: #dbe1ea; }
 .hud-nav:not(.hidden) ~ .hud-habit { bottom: calc(100 * var(--u) + var(--safe-b)); }
 .hud-habit b { flex: none; color: #8cd2ff; font-size: calc(13 * var(--u)); } .hud-habit.in { animation: pop 0.25s; }
 .hud-xp { position: absolute; left: 0; right: 0; bottom: 0; height: calc(3.5 * var(--u) + var(--safe-b) * 0.3); background: rgba(10, 14, 20, 0.5); }
@@ -522,7 +525,9 @@
 .hud-home > div { display: flex; gap: 6px; margin-top: calc(7 * var(--u)); } .hud-home .btn { pointer-events: auto; min-height: calc(32 * var(--u)); font-size: calc(12 * var(--u)); }
 #hud.at-home :is(.hud-left, .hud-mates, .act.attack, .act.skill, .act.ult, .act.dodge, .act.pot, .act.auto, .act.ride, .act.swap, .hud-spirit, .hud-habit) { display: none; }
 #hud.at-inn :is(.hud-left, .hud-mates, .act.attack, .act.skill, .act.ult, .act.dodge, .act.pot, .act.auto, .act.ride, .act.swap, .hud-spirit, .hud-habit) { display: none; }
-.hud-inn { max-width: min(46vw, 380px); } .hud-inn .in-say { margin: calc(6 * var(--u)) 0 0; font-size: calc(12 * var(--u)); line-height: 1.5; color: var(--paper-2); word-break: keep-all; } .hud-inn .in-say.talk { color: #fff; font-weight: 600; }
+/* 앉아 있는 동안: 싸움 단추가 사라진 아래 가운데에 둔다(왼쪽은 이동 막대와 대화, 오른쪽은 일어나기) */
+.hud-home.hud-inn { top: auto; left: calc(210 * var(--u) + var(--safe-l)); right: calc(122 * var(--u) + var(--safe-r)); bottom: calc(20 * var(--u) + var(--safe-b)); width: fit-content; max-width: calc(440 * var(--u)); margin: 0 auto; }
+.hud-inn .in-say { margin: calc(6 * var(--u)) 0 0; font-size: calc(12 * var(--u)); line-height: 1.5; color: var(--paper-2); word-break: keep-all; } .hud-inn .in-say.talk { color: #fff; font-weight: 600; }
 .hud-inn > div { flex-wrap: wrap; } .hud-inn .btn i { margin-left: 4px; font-style: normal; opacity: 0.8; }
 #hud:is(.at-home, .at-inn) .act.interact { width: calc(76 * var(--u)); height: calc(76 * var(--u)); right: calc(28 * var(--u)); bottom: calc(32 * var(--u)); }
 #hud:is(.at-home, .at-inn) .act.interact .itc svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); } #hud:is(.at-home, .at-inn) .act.interact em { font-size: calc(11.5 * var(--u)); }

@@ -2,12 +2,12 @@
 import { TAVERNS, SEATS, REGULARS, STAGE, INN, DISHES, INN_REST, innAt, innLocal, innWorld, seatOpen } from '@shared/tavern.js';
 import { NPC_BY_ID } from '@shared/world.js';
 import { angleDiff } from '@shared/noise.js';
-import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
 import { createCharacter } from './models/character.js';
 import { openInn } from './engine/scatter.js';
 import { net } from './net.js';
 import { state, events } from './state.js';
+import { placeBubble } from './ui/bubble.js';
 
 const CUSHION = 0.08, SIT_R = 1.35, KEEP = 44, CALL = 30;
 const rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -46,7 +46,7 @@ export class Inn {
       this.rumor = m.go ? { ...m.go } : null;
       // 가장 가까운 단골이 말해 준다
       const me = g.ents.me, a = this.folk.filter((o) => !o.play).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0];
-      if (a) { this._say(a, pick(HUSH), 4); a.look = 7; }
+      if (a) { for (const o of this.folk) { o.bubble?.remove(); o.bubble = null; } this._say(a, pick(HUSH), 4); a.look = 7; }
       events.emit('inn', { text: m.text });
     }
   }
@@ -164,8 +164,7 @@ export class Inn {
       if (a.bubble) {
         if ((a.sayT -= dt) <= 0) { a.bubble.remove(); a.bubble = null; continue; }
         _v.set(a.x, a.model.group.position.y + a.height * 0.74 + 0.24, a.z).project(cam);
-        const on = _v.z < 1 && Math.abs(_v.x) < 0.98; a.bubble.style.display = on ? '' : 'none';
-        if (on) a.bubble.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+        placeBubble(a.bubble, _v);
       }
     }
     if (this.at && (this.sayT -= dt) <= 0) {
@@ -181,6 +180,6 @@ export class Inn {
   // 앉아 있을 때의 안내(hud.js)
   info() {
     const t = this.at, d = t && DISHES[t.id];
-    return t && { name: t.name, dish: d, buff: d.what, rest: `${INN_REST.sec}초 앉아 있으면 몸이 풀려 ${INN_REST.min}분 동안 경험치 +${Math.round(INN_REST.xp * 100)}%`, line: `${josa(d.name, '은')} 같은 상에 앉은 사람 모두가 먹습니다.` };
+    return t && { name: t.name, dish: d, buff: d.what, rest: `${INN_REST.sec}초 앉아 있으면 몸이 풀려 ${INN_REST.min}분 동안 경험치 +${Math.round(INN_REST.xp * 100)}%`, line: '같은 상에 앉은 사람이 모두 먹습니다.' };
   }
 }

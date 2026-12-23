@@ -6,6 +6,7 @@ import { PLOT, HOUSE, GATE, KEEP, BEDS, WALLS, toLocal, toWorld, plotDist, inHou
 import { MATES, mateLook } from '@shared/mates.js';
 import { angleDiff } from '@shared/noise.js';
 import { josa } from '@shared/josa.js';
+import { placeBubble } from './ui/bubble.js';
 import { state, events, serverNow } from './state.js';
 import { net } from './net.js';
 import { mineRoom, span, homeNews } from './homeinfo.js';
@@ -365,9 +366,7 @@ export class Home {
         if ((a.sayT -= dt) <= 0) { a.bubble.remove(); a.bubble = null; continue; }
         const [x, y, z] = this._at(a.x, a.z);
         _v.set(x, y + (a.seat !== undefined ? a.height * 0.72 : a.height) + 0.28, z).project(cam);
-        const on = _v.z < 1 && Math.abs(_v.x) < 0.98 && !this.decor.on;
-        a.bubble.style.display = on ? '' : 'none';
-        if (on) a.bubble.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+        if (this.decor.on) a.bubble.style.display = 'none'; else placeBubble(a.bubble, _v);
       }
     }
     if ((this.sayT -= dt) <= 0) {

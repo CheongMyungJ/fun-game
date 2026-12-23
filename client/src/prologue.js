@@ -275,7 +275,7 @@ export class Prologue {
       g.fx.pillar(me.x, me.z, { color: '#ffe7a0', rad: 1.1, height: 7, life: 1.2 }); g.fx.glints(me.x, y + 1, me.z, { color: '#ffe9a0', n: 22, rad: 1, life: 1.6, rise: 1.2 });
       this._at(0.5, () => { if (it.name) this.name(it.name, '새 옷을 입었습니다'); });
       this._at(1.6, () => g.fx.glints(me.x, y + 1.1, me.z, { color: '#ffffff', n: 12, rad: 0.8, life: 1.4, rise: 0.8 }));
-    }, cam: (k) => ({ x: me.x, y: y + H * (0.42 + ease(k) * 0.16), z: me.z, yaw: a + Math.PI - 0.75 + ease(k) * 1.2, pitch: 0.06, dist: 3.9 - ease(k) * 0.9, fov: 36 }) }], () => { this.name(''); g.hud.toast('마을의 침선장에게 가면 옷을 갈아입거나 새로 살 수 있습니다', 'good', true); });
+    }, cam: (k) => ({ x: me.x, y: y + H * (0.5 + ease(k) * 0.13), z: me.z, yaw: a + Math.PI - 0.75 + ease(k) * 1.2, pitch: 0.06, dist: 4.8 - ease(k) * 1.1, fov: 36 }) }], () => { this.name(''); g.hud.toast('마을의 침선장에게 가면 옷을 갈아입거나 새로 살 수 있습니다', 'good', true); });
   }
   // 우두머리를 비추는 동안 카메라 앞을 막고 선 사람은 잠시 감춘다
   veil() {

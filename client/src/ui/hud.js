@@ -58,7 +58,7 @@ const HTML = `
   <div class="hud-quests"></div>
   <div class="hud-party hidden"></div>
 </div>
-<div class="hud-home hud-inn hidden"><b></b><span></span><p class="in-say"></p><div><button class="btn small primary in-dish"></button><button class="btn small in-talk">소문 듣기</button><button class="btn small in-go hidden">그곳으로 가기</button><button class="btn small in-up">일어나기</button></div></div>
+<div class="hud-home hud-inn hidden"><b></b><span></span><p class="in-say"></p><div><button class="btn small primary in-dish"></button><button class="btn small in-talk">소문 듣기</button><button class="btn small in-go hidden">그곳으로 가기</button></div></div>
 <div class="hud-home hidden"><b></b><span></span><div><button class="btn small primary hm-dec">꾸미기</button><button class="btn small hm-note">방명록</button><button class="btn small hm-help">텃밭 돌봐 주기</button><button class="btn small hm-out">나가기</button></div></div>
 <div class="hud-zone"></div>
 <div class="hud-boss hidden"><div class="boss-name"></div><div class="bar boss"><b></b><i></i><span class="ph-marks"></span></div><div class="bar poise"><i></i></div></div>
@@ -209,7 +209,7 @@ export class Hud {
     press(this.q('.hm-dec'), () => { g.sfx.play('ui'); g.home.decor.open(); });
     press(this.q('.hm-out'), () => { g.sfx.play('ui'); g.home.out(); });
     press(this.q('.in-dish'), () => { g.sfx.play('ui'); g.inn.order(); }); press(this.q('.in-talk'), () => { g.sfx.play('ui'); g.inn.ask(); });
-    press(this.q('.in-go'), () => { g.sfx.play('ui'); g.inn.follow(); }); press(this.q('.in-up'), () => { g.sfx.play('ui'); g.inn.stand(); });
+    press(this.q('.in-go'), () => { g.sfx.play('ui'); g.inn.follow(); });
     events.on('inn', (m) => this.refreshInn(m));
     press(this.q('.hm-help'), () => net.send({ t: 'home', a: 'help' }));
     press(this.q('.hm-note'), () => { g.input.reset(); openPanel('homeNote'); });
