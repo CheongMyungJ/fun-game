@@ -46,7 +46,7 @@
   box-shadow: 0 8px 26px rgba(3, 6, 10, 0.5); animation: pn-notice 0.15s ease-out; pointer-events: none;
 }
 @keyframes pn-notice { from { opacity: 0; transform: translate(-50%, 6px); } }
-.pn-notice.good { color: #0d7a48; } .pn-sheet > .pn-notice.good { color: #0d7a48 !important; }
+.pn-notice.good { color: #0d7a48; } .pn-main > .pn-notice.good { color: #0d7a48 !important; }
 .pn-notice.warn { color: #c23a22; }
 
 .scroll { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
