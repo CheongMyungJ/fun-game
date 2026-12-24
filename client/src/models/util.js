@@ -226,9 +226,10 @@ export function setVeil(m, k) {
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
-  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, ...rest } = opts;
+  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
+  if (hue) m.userData.hue = { value: 0 };                 // 0 본디 빛 → 1 붉은빛과 푸른빛을 맞바꾼 빛(첫 범)
   m.onBeforeCompile = (sh) => {
     const lite = shading.lite, dt = !lite && detail;
     for (const k in env) sh.uniforms[k] = env[k];
@@ -238,6 +239,7 @@ export function makeToon(opts = {}) {
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
       .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y * arD'));
+    if (hue) { sh.uniforms.uHue = m.userData.hue; sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.bgr * vec3( 1.05, 1.02, 1.0 ) + vec3( 0.015, 0.03, 0.05 ) * diffuseColor.r, uHue );').replace('#include <common>', '#include <common>\nuniform float uHue;'); }
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
@@ -255,7 +257,7 @@ export function makeToon(opts = {}) {
     }
   };
   const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (wx ? '' : ':nw') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
-    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '');
+    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '') + (hue ? ':hu' : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
 }

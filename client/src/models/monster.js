@@ -16,6 +16,7 @@ import { buildHawk, buildCrab } from './reedbeast.js';
 import { buildTitan, PartModel } from './titan.js';
 import { sculpt } from './beasts.js';
 import { serpentSkin } from './serpent.js';
+import { duskBiped, ropeSkin, firstTiger, firstForm, FIRST_PAL } from './duskmon.js';
 import { carveTotem, carveStatue, buildShade } from './spirits.js';
 import { buildFolk, FOLK } from './folk.js';
 import { makeLeg, bipedLegs, restFeet, bipedGait, bipedGround, footAngle, quadRest, quadGait, quadGround } from './gait.js';
@@ -511,6 +512,9 @@ function bipedProto(def, look) {
   } else if (look.reed) {
     const q = reedBiped(look, bipedDefs);
     body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = q.defs;
+  } else if (look.dusk) {
+    const q = duskBiped(look, bipedDefs);
+    body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = q.defs;
   } else if (look.sea || look.buddha) {
     const q = dunBiped(look);
     body = q.body; cfg = { scale, ...q.cfg }; init = q.init; defs = bipedDefs({ spinCircle: look.sea === 'crab' });
@@ -595,6 +599,7 @@ function quadPalette(kind, look, boss) {
   const eyes = look.eyes;
   if (look.iron) return { eyes, ...IRON.pal };
   if (look.pal) return { eyes, ...look.pal };
+  if (look.first) return { eyes, ...FIRST_PAL };
   { const p = NORTH_PAL[look.snow || (look.toad ? 'toad' : look.deer ? 'deer' : '')]; if (p) return p(look); }
   if (kind === 'boar') return { body: '#84552f', back: '#5e3a22', belly: '#6b4428', leg: '#4a2f20', paw: '#2a1c16', muzzle: '#a3704a', snout: '#e0a090', crest: '#3a2318', earIn: '#b07a62', nose: '#5a2e2a', eyes, lid: '#5e3a22' };
   if (kind === 'wolf' && look.glow) return { body: '#7a2418', back: '#3c1412', belly: '#ff9a48', leg: '#5a1a14', sock: '#34110f', paw: '#2a0e0e', toe: '#ff8a3a', earIn: '#ff8a3a', nose: '#140a0a', eyes, lid: '#2c0f0e', tip: '#ffb04a', tailBase: '#3c1412', glow: look.glow };      // 불개
@@ -687,7 +692,7 @@ function buildQuad(def, look) {
   const SB = P.glowStripes ? G : B, lift = P.glowStripes ? 0.008 : 0.005;
   const D = D2R;
 
-  sculpt({ id: def.id, B, G, rig, H, s, P, K: hk, kind, look, boss, tails, nSeg });
+  { const c = { id: def.id, B, G, rig, H, s, P, K: hk, kind, look, boss, tails, nSeg }; sculpt(c); if (look.first) firstTiger(c); }
   const geometry = B.build();
   const glowGeometry = G.build();
   const height = geometry.boundingBox.max.y;
@@ -705,12 +710,12 @@ function buildQuad(def, look) {
   }, chains));
 
   return {
-    kind, toon: kind === 'toad' ? SLIME : null, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
+    kind, toon: kind === 'toad' ? SLIME : look.first ? { ...FUR, hue: true } : null, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
     bound: new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), rad),
     q: { kick: 1, ...s, H, chains, tailBones: chains.map((c) => I['tail' + c + '1']) },
     legMask: makeMask(rig, LEGS.flatMap(([n]) => ['leg' + n, 'shin' + n, 'paw' + n])),
     defs: quadDefs(kind, chains), compiled: new Map(), kinds: (def.attacks || []).map(attackKind), shake: [I.head, I.chest],
-    create() { const m = new QuadModel(this); if (look.iron) ironForm(m); return m; },
+    create() { const m = new QuadModel(this); if (look.iron) ironForm(m); if (look.first) firstForm(m); return m; },
   };
 }
 
@@ -861,7 +866,7 @@ function buildSerpent(def, look) {
     return { [BN[k]]: 1 };
   };
   const rAt = (u) => { const k = clamp(Math.floor(u), 0, 9); return lerp(RJ[k], RJ[k + 1], u - k); };
-  serpentSkin({ look, rig, B, G, curve, rAt, wAt, hp: NJ[3], K: 1.32 });
+  (look.rope ? ropeSkin : serpentSkin)({ look, rig, B, G, curve, rAt, wAt, hp: NJ[3], K: 1.32 });
 
   const geometry = B.build();
   const glowGeometry = G.build();
@@ -966,7 +971,7 @@ function design(key) {
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
-const DENSE = { sangun: 16000, sangun_dark: 16000, geobuk: 46000 };
+const DENSE = { sangun: 16000, sangun_dark: 16000, firsttiger: 20000, ropesnake: 13000, geobuk: 46000 };
 // 검은 기운: 꼬리와 엉덩이에서 앞으로 번지며 털빛을 삼킨다. 번지는 가장자리는 보랏빛으로 탄다
 const TAINT = ['#1b1828', '#3a2a62', '#7a3df0'].map((c) => new THREE.Color(c));
 function taint(g, dim = 1) {
