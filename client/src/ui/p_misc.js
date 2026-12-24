@@ -12,6 +12,7 @@ import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
 import { josa } from '@shared/josa.js';
 import { HERDS } from '@shared/horses.js';
+import { SPOTS, msToDusk } from '@shared/nightmarket.js';
 import { questGoal } from '../nav.js';
 import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
@@ -94,6 +95,9 @@ export function mapPanel(ctx) {
       // 돌발 사건
       const now = serverNow(), evs = [...state.events.values()].filter((e) => e.until > now);
       for (const e of evs.filter(here)) marks.push(place(h('button', { class: 'map-quest map-event', title: FIELD_EVENTS[e.k].name, onclick: () => ctx.game?.nav?.toEvent(e.id), html: mark('e_' + e.k) }), e.x, e.z));
+      // 도깨비 밤장
+      const nk = state.nmk && SPOTS[state.nmk.i], nmGo = () => ctx.game?.app.nm.walk();
+      if (nk && here(nk)) marks.push(place(h('button', { class: 'map-quest map-event map-nm', title: '도깨비 장', onclick: nmGo, html: mark('wisp') }), nk.x, nk.z));
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'map-route');
       route = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
@@ -112,6 +116,7 @@ export function mapPanel(ctx) {
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
         h('div', { class: 'seg map-lands' }, LANDS.map((l, i) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l !== LANDS[0] && state.me.lv < [0, NORTH.lv, DUSK.lv][i] ? h('small', null, ` Lv.${[0, NORTH.lv, DUSK.lv][i]}`) : null))),
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
+        state.me.lv >= 5 ? [h('h4', null, '도깨비 장'), h('div', { class: 'map-row' }, h('b', null, nk ? nk.name : '밤에만 섭니다'), h('span', { class: 'chip' }, nk ? `${Math.max(1, Math.ceil((state.nmk.until - now) / 60000))}분 남음` : `${Math.max(1, Math.ceil(msToDusk(state.day) / 60000))}분 뒤`), nk && here(nk) ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: nmGo }, '이동') : null)] : null,
         evs.length ? [h('h4', null, '돌발 사건'), evs.map((e) => h('div', { class: 'map-row' }, h('b', null, FIELD_EVENTS[e.k].name, h('small', null, ` Lv.${e.lv}`)), h('span', { class: 'chip' }, `${Math.max(1, Math.ceil((e.until - now) / 60000))}분 남음`),
           h('span', { class: 'btn small gold map-go', role: 'button', onclick: () => ctx.game?.nav?.toEvent(e.id) }, '이동')))] : null,
         land === LANDS[0] ? h('h4', null, '산군의 시련') : h('h4', null, '뱃길'),

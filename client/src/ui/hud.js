@@ -231,7 +231,7 @@ export class Hud {
     for (const b of this.q('.hl-tabs').children) press(b, () => this.setLeftTab(b.dataset.tab));
     // 임무를 누르면 그곳으로 간다
     this._tap(this.q('.hud-quests'), '.hq[data-q]', (it) => { g.sfx.play('ui'); if (!g.nav.toQuest(it.dataset.q)) this.toast('지금은 갈 곳이 없습니다.'); });
-    this._tap(this.q('.hud-events'), '.hq[data-e]', (it) => { g.sfx.play('ui'); g.nav.toEvent(+it.dataset.e); });
+    this._tap(this.q('.hud-events'), '.hq[data-e]', (it) => { g.sfx.play('ui'); if (it.dataset.e === 'nm') g.nm.walk(); else g.nav.toEvent(+it.dataset.e); });
     this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel('trialQuit'); });
     this._tap(this.q('.hud-pick'), '.pk', (it) => { if (it.classList.contains('out')) return; for (const o of this.q('.hud-pick').querySelectorAll('.pk')) o.classList.add('out'); it.classList.add('chosen'); net.send({ t: 'trialPick', id: it.dataset.b }); });
     this.q('.hud-pick').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -734,15 +734,17 @@ export class Hud {
   }
   refreshEvents() {
     const box = this.q('.hud-events'), me = state.me;
-    if (state.run || !state.events.size) { if (box.firstChild) box.innerHTML = ''; this._evKey = ''; return; }
+    const nm = state.me.lv >= 5 ? this.game.nm.far() : Infinity, mk = nm < 1400 && nm > 16;
+    if (state.run || (!state.events.size && !mk)) { if (box.firstChild) box.innerHTML = ''; this._evKey = ''; return; }
     const now = serverNow();
     const list = [...state.events.values()].map((e) => ({ e, d: Math.hypot(e.x - me.x, e.z - me.z) })).filter((x) => x.d < 700 && x.e.until > now).sort((a, b) => a.d - b.d).slice(0, 2);
     // 누르는 중에 요소가 바뀌면 눌림이 사라지므로, 목록이 달라질 때만 새로 만든다
-    const key = list.map((x) => x.e.id).join();
+    const key = list.map((x) => x.e.id).join() + (mk ? '|nm' + state.nmk.i : '');
     if (key !== this._evKey) {
       this._evKey = key;
-      box.innerHTML = list.map(({ e }) => { const def = FIELD_EVENTS[e.k]; return `<div class="hq ev" data-e="${e.id}"><b><i>${mark('e_' + e.k)}</i>${def.name} <small>Lv.${e.lv}</small></b><div></div><p class="bar"><i></i></p><em></em></div>`; }).join('');
+      box.innerHTML = list.map(({ e }) => { const def = FIELD_EVENTS[e.k]; return `<div class="hq ev" data-e="${e.id}"><b><i>${mark('e_' + e.k)}</i>${def.name} <small>Lv.${e.lv}</small></b><div></div><p class="bar"><i></i></p><em></em></div>`; }).join('') + (mk ? `<div class="hq ev nm" data-e="nm"><b><i>${mark('wisp')}</i>도깨비 장</b><div></div><p class="bar"><i></i></p><em></em></div>` : '');
     }
+    if (mk) { const el = box.lastChild, left = Math.max(0, state.nmk.until - now); el.children[1].textContent = nm < 1000 ? `${this.game.nm.spot.name}, ${Math.round(nm)}m` : this.game.nm.spot.name; el.children[2].firstChild.style.width = Math.min(100, left / 4800) + '%'; el.children[3].textContent = mmss(Math.ceil(left / 1000)); }
     list.forEach(({ e, d }, i) => {
       const el = box.children[i];
       el.children[1].textContent = d < 60 ? FIELD_EVENTS[e.k].goal : `${Math.round(d)}m 떨어진 곳`;
@@ -1296,6 +1298,7 @@ export class Hud {
     let goal = nav.goal || this.trackGoal;
     if (goal && goal.x !== undefined && landAt(goal.z) !== land && !state.run) goal = NPC_BY_ID[ferryman(landNo(me.z), landNo(goal.z), state.quests.done || [])];      // 바다 건너면 뱃사공 쪽을 가리킨다
     if (goal) edge(goal.x, goal.z, '#ffd23a', 4.5);
+    if (this.game.nm.far() < 520) { const s = this.game.nm.spot; edge(s.x, s.z, '#5fe8f0', 5); }
     if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향
     ctx.translate(R, R);

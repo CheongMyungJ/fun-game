@@ -24,12 +24,13 @@ import { matesPanel, mateNewPanel } from './p_mates.js';
 import { homePanel, homeNotePanel } from './p_home.js';
 import { dosulPanel } from './p_dosul.js';
 import { foldPanel } from './p_fold.js';
+import { nightPanel } from './p_night.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
-  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel,
+  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
@@ -37,7 +38,7 @@ const RAIL = [
   ['dungeon', 'hongsal', '던전'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
 const REFRESH_EVENTS = ['dos', 'fold', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk'];
-const PASS_EVENTS = ['craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
+const PASS_EVENTS = ['nm', 'craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
 
 let root = null;
 let game = null;

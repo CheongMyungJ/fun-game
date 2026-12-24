@@ -117,6 +117,7 @@ function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
     case 'tal': return huntGoal(prey());
     case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
+    case 'nm': return o.k === 'fish' && !state.nm.f ? fishGoal() : game.nm.goal(o.k);
     case 'fold': return foldGoal(PANELS.findIndex((p) => p.id === o.k));
     case 'scare': { const t = nearest(Object.values(TOWN_BY_ID).filter((x) => lands(x.z))); return { type: 'point', x: t.x, z: t.z, r: 9, label: t.name, area: '' }; }
     case 'shell': return shoreGoal(nearest(SHELLS.filter((s) => lands(s.z))), '조개가 있는 물가');
@@ -196,7 +197,7 @@ export class Navigator {
   toQuest(id) {
     const g = questGoal(id);
     const active = () => !!state.quests.active?.[id];
-    if (!g) { const q = QUEST_BY_ID[id], prog = state.quests.active?.[id] || [], o = q?.obj.find((x, k) => (prog[k] || 0) < x.n), tip = { dig: '여우로 둔갑해 들판에서 냄새를 맡아 보세요.', fly: '두루미로 둔갑해 날갯짓을 하세요.' }[o?.type]; if (tip) events.emit('sys', { text: tip, kind: 'info' }); }
+    if (!g) { const q = QUEST_BY_ID[id], prog = state.quests.active?.[id] || [], o = q?.obj.find((x, k) => (prog[k] || 0) < x.n), tip = { dig: '여우로 둔갑해 들판에서 냄새를 맡아 보세요.', fly: '두루미로 둔갑해 날갯짓을 하세요.', nm: game.nm.tip() }[o?.type]; if (tip) events.emit('sys', { text: tip, kind: 'info' }); }
     return this.go(g, () => !active() || questGoal(id)?.type !== 'gather');
   }
   toDaily(i) {
@@ -205,6 +206,7 @@ export class Navigator {
   }
 
   toEvent(id) { return this.go(eventGoal(id)); }
+  fishing() { return fishGoal(); }
   toHerd(o) { return this.go(herdGoal(o)); }
   // 들말에게 살금살금 다가가 길들이기를 시작한다
   toHorse(ent) { return this.go({ type: 'horse', id: ent.id, x: ent.x, z: ent.z, r: 2.7, label: ent.name, area: '' }); }

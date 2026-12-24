@@ -9,6 +9,7 @@ import { newDress } from '@shared/looks.js';
 import { newHome } from '@shared/home.js';
 import { cleanDos } from '@shared/forms.js';
 import { cleanFold } from '@shared/folding.js';
+import { cleanNm } from '@shared/nightmarket.js';
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -50,6 +51,8 @@ export const state = {
   quests: { active: {}, done: [], rep: {} },
   horses: { list: [], on: 0 },  // 내 말들 { list: [{ id, c 털빛, n 이름, lv, xp, full }], on: 부를 말 } (shared/horses.js)
   mates: { own: {}, on: [] },   // 내 동료들 { own: { 동료 id: { xp 정, day, n } }, on: [길동무, 던전 동무] } (shared/mates.js)
+  nm: cleanNm(null),            // 도깨비 밤장에서 치른 값과 받은 것(shared/nightmarket.js)
+  nmk: null,                    // 지금 선 밤장 { i 자리, n 몇 번째 밤, until 동틀 때(서버 ms) }
   fold: cleanFold(null),        // 병풍 { s: 폭마다 모은 도장, f: 찾은 낙관, b: 가장 빠른 기록, day, t, g } (shared/folding.js)
   dos: cleanDos(null),          // 도술 { f: 얻은 둔갑, s: 찾은 숨은 자리, tal: 부적을 배웠나, day, dig } (shared/forms.js)
   ink: { n: 0, max: 3, at: 0, sec: 15 },      // 부적에 쓰는 먹 { n 남은 장, max, at: 다음 한 장이 차는 때(서버 ms, 0 가득), sec }

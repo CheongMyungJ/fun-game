@@ -1,6 +1,7 @@
 // 도깨비 밤장: 밤마다 다른 자리에 서고, 엽전은 받지 않는다. 씨름 한 판, 장단 한 가락, 오늘 낚은 물고기 자랑, 그림자 하루치로 값을 치른다.
 // 자리와 그날 밤의 물건은 '몇 번째 밤인가'에서 정해지므로 서버를 다시 켜도 그대로다
 import { DAY_LENGTH } from './constants.js';
+import { SPOTS } from './nm/spots.js';
 import { mulberry32 } from './noise.js';
 import { dayKey } from './daily.js';
 import { ITEMS, FISH_TABLE } from './items.js';
@@ -8,10 +9,7 @@ import { FURN } from './home.js';
 import { FISH } from './fishing.js';
 
 export const NM = { open: 0.8, shut: 0.2, r: 15, reach: 5.2, lv: 5, shadeMs: DAY_LENGTH * 1000, kimSay: 3 };
-export const SPOTS = [
-  { id: 'field', name: '범골 들판', x: -32, z: 28, r: 0.3 }, { id: 'grass', name: '남쪽 풀밭', x: -32, z: 316, r: 2.9 }, { id: 'bank', name: '강 둔덕', x: 120, z: 244, r: -1.2 },
-  { id: 'wolf', name: '늑대 숲 어귀', x: -160, z: 148, r: 1.3 }, { id: 'ruin', name: '도깨비 터 앞', x: 152, z: 4, r: -1.1 }, { id: 'cloud', name: '구름재 뒤편', x: -320, z: -236, r: 0.9 }, { id: 'ferry', name: '나루 뒷동산', x: 320, z: 164, r: -1.7 },
-];
+export { SPOTS };
 export const isOpen = (day) => day >= NM.open || day < NM.shut;
 // 몇 번째 밤인가. 한낮에 하나씩 늘어서, 한 밤 안에서는 바뀌지 않는다
 export const nightNo = (now, base) => Math.floor((now - base) / 1000 / DAY_LENGTH + 0.5);

@@ -1,7 +1,7 @@
 // 엔티티 관리: 플레이어, 몬스터, 채집지, NPC. 보간·애니메이션·이름표.
 import * as THREE from 'three';
 import { createCharacter, sameBody, bodyReady } from './models/character.js';
-import { strHash } from './models/util.js';
+import { strHash, Builder, baseMaterial, addOutline } from './models/util.js';
 import { createMonster } from './models/monster.js';
 import { tameBeast } from './models/friendbeast.js';
 import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
@@ -19,7 +19,7 @@ import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES, SPAWNS, npcHere } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
-import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM } from '@shared/protocol.js';
+import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM, ST_SHADE, ST_LUMP } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { formSpeed } from '@shared/forms.js';
 import { angleDiff, clamp } from '@shared/noise.js';
@@ -81,6 +81,10 @@ class ContactShadows {
   }
   end() { this.mesh.count = this.n; if (this.n) this.mesh.instanceMatrix.needsUpdate = true; }
 }
+
+// 뺨에 붙는 혹(머리 반지름을 1 로 본 크기)
+let lump = null;
+const lumpGeo = () => (lump ||= new Builder().orb(0.36, '#f0a088', { scale: [1, 1.06, 0.96], color2: '#ffd2b8' }, 16, 12).orb(0.1, '#ffe6d6', { pos: [0.12, 0.16, 0.24], scale: [1, 0.7, 0.5] }, 8, 6).build());
 
 export class Entities {
   constructor(game) {
@@ -254,6 +258,7 @@ export class Entities {
     this.map.set(ent.id, ent);
     if (ent.st & ST_DEAD) { ent.dead = true; ent.model.setDead?.(true); }
     if (ent.st & ST_STEALTH) ent.model.setStealth?.(true);
+    if (ent.st & (ST_SHADE | ST_LUMP)) this._charm(ent);
     return ent;
   }
 
@@ -284,6 +289,7 @@ export class Entities {
     ent.model = model; ent.group = g; ent.height = model.height || ent.height;
     if (ent.dead) model.setDead(true, true);
     if (ent.st & ST_STEALTH) model.setStealth(true);
+    if (ent.st & (ST_SHADE | ST_LUMP)) this._charm(ent);
     ent.olOn = true;
     this.scene.add(g);
     if (ent.glint && Math.hypot(ent.x - this.me.x, ent.z - this.me.z) < 30) this.game.fx.glints(ent.x, ent.y + 0.9, ent.z, { color: '#ffe9b0', n: 7, rad: 0.5, life: 0.6, size: 0.3, rise: 1.8 });
@@ -406,8 +412,15 @@ export class Entities {
     ent.st = st;
     if ((st & ST_STEALTH) !== (was & ST_STEALTH)) ent.model?.setStealth?.(!!(st & ST_STEALTH));
     if ((st ^ was) & (ST_SHAM | ST_STUN)) this._bear(ent);
+    if ((st ^ was) & (ST_SHADE | ST_LUMP)) this._charm(ent);
     if ((was & ST_SHAM) && !(st & ST_SHAM) && !ent.dead) unmask(this.game, ent);
     if (ent.plate) { ent.plate.classList.toggle('stun', !!(st & ST_STUN) && !(st & ST_BROKEN)); ent.plate.classList.toggle('broken', !!(st & ST_BROKEN)); }
+  }
+
+  // 도깨비 장에서 얻어 온 것: 그림자를 맡기면 발밑이 비고, 혹이 붙으면 뺨이 볼록하다
+  _charm(ent) {
+    const m = ent.model; if (!m?.mesh || !m.dims) return; m.group.traverse((o) => { if (o.isMesh && !o.userData.outline) { if (ent.st & ST_SHADE) { o.userData.cast ??= o.castShadow; o.castShadow = false; } else if (o.userData.cast !== undefined) { o.castShadow = o.userData.cast; delete o.userData.cast; } } });
+    if (!(ent.st & ST_LUMP)) { m.lump?.removeFromParent(); m.lump = null; return; } if (m.lump) return; const R = m.dims.headR, l = m.lump = new THREE.Mesh(lumpGeo(), baseMaterial()); addOutline(l); l.scale.setScalar(R * 0.9); l.position.set(R * 0.66, m.dims.headY - R * 0.62, R * 0.52); m.bones[m.I.head].add(l);
   }
 
   // 허수아비 흉내, 나자빠짐처럼 몸가짐으로 드러나는 상태
@@ -653,7 +666,7 @@ export class Entities {
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
-      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost) {
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost) {
         if (ent.altY !== undefined) { const g = floorAt(ent.x, ent.z, ent.deck), k = 1 - Math.min(0.75, (ent.y - g) / 26); if (ent.beast !== 'su' && g > -0.2) this.contact.add(ent.x, g, ent.z, 0.62 * k); }
         else if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
         else {
@@ -727,7 +740,7 @@ export class Entities {
       const disp = show ? '' : 'none';
       if (pl._disp !== disp) { pl.style.display = disp; pl._disp = disp; }
     }
-    this.contact.end();
+    this.game.nm.shadows(this.contact); this.contact.end();
     if (tags.length) this._spreadTags(tags, me, camera, camPos, w, h);
   }
 

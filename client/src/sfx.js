@@ -255,6 +255,17 @@ export class Sfx {
       case 'seal4': T('sine', 180, 60, 0.26, 0.6); N('lowpass', 2200, 260, 0.1, 0.45); [784, 1175, 1568, 2349, 3136].forEach((f, i) => T('triangle', f, f, 0.8 - i * 0.09, 0.12 / (1 + i * 0.25), 0.04 + i * 0.055)); N('highpass', 5200, 8600, 0.6, 0.07, 0.7, 0.1); break;
       case 'secret': [440, 587, 740, 880, 1175].forEach((f, i) => { T('sine', f, f, 1.6 - i * 0.16, 0.13 / (1 + i * 0.25), i * 0.13); T('triangle', f * 2, f * 2, 0.7, 0.02, i * 0.13); }); T('sine', 110, 110, 1.6, 0.16, 0.05); break;
       case 'scared': T('triangle', 700, 980, 0.12, 0.06); T('triangle', 980, 620, 0.22, 0.06, 0.12); break;
+      // ---- 도깨비 밤장
+      case 'nmOpen': [392, 466, 587, 698, 932].forEach((f, i) => { T('sine', f * 0.99, f * 1.01, 1.1 - i * 0.1, 0.1 / (1 + i * 0.2), i * 0.11); T('triangle', f * 2.02, f * 2, 0.4, 0.018, i * 0.11); }); N('bandpass', 500, 1700, 0.8, 0.1, 0.8); break;
+      case 'nmPop': T('sine', 210, 640, 0.09, 0.2); T('sine', 640, 420, 0.08, 0.1, 0.08); N('bandpass', 900, 2600, 0.07, 0.16, 1.2, 0.02); break;
+      case 'nmGrunt': T('sawtooth', 128, 92, 0.2, 0.1); T('square', 190, 138, 0.16, 0.035); N('bandpass', 520, 330, 0.18, 0.13, 2.4); break;
+      case 'nmRoar': T('sawtooth', 150, 212, 0.24, 0.14); T('sawtooth', 212, 98, 0.62, 0.17, 0.22); T('sawtooth', 157, 104, 0.7, 0.1, 0.14); N('bandpass', 620, 380, 0.85, 0.24, 1.2, 0.06); break;
+      case 'nmPerfect': T('triangle', 1175, 1180, 0.2, 0.14); T('triangle', 1760, 1770, 0.3, 0.1, 0.03); T('sine', 220, 78, 0.14, 0.36); N('lowpass', 1900, 260, 0.08, 0.34); break;
+      case 'nmOpenLeg': [587, 784, 988].forEach((f, i) => T('triangle', f, f * 1.01, 0.18, 0.11, i * 0.055)); N('highpass', 3000, 7000, 0.24, 0.07, 0.7); break;
+      case 'nmCheer': for (let i = 0; i < 7; i++) { const f = 240 + ((i * 97) % 260); T('sawtooth', f, f * 1.5, 0.28, 0.026, i * 0.03); T('sawtooth', f * 1.5, f * 1.1, 0.5, 0.022, 0.26 + i * 0.03); } N('bandpass', 1100, 1700, 0.9, 0.16, 0.9); for (let i = 0; i < 16; i++) N('bandpass', 1500, 2300, 0.024, 0.13, 1, 0.2 + i * 0.062 + (i % 3) * 0.013); break;
+      case 'nmShade': [523, 415, 330, 247, 196].forEach((f, i) => T('sine', f, f * 0.94, 0.7, 0.1, i * 0.12)); N('bandpass', 1500, 260, 1.1, 0.16, 0.7); break;
+      case 'nmClub': T('square', 520, 130, 0.07, 0.16); T('sine', 180, 62, 0.16, 0.5); N('lowpass', 2600, 300, 0.08, 0.5); T('square', 560, 150, 0.07, 0.14, 0.2); T('sine', 190, 66, 0.16, 0.44, 0.2); [784, 988, 1319, 1568].forEach((f, i) => T('triangle', f, f, 0.4, 0.09, 0.42 + i * 0.06)); N('highpass', 5000, 8200, 0.6, 0.06, 0.7, 0.44); break;
+      case 'rooster': for (const [d, a, b, l] of [[0, 520, 700, 0.13], [0.17, 700, 760, 0.12], [0.32, 760, 1080, 0.3], [0.62, 1080, 610, 0.62]]) { T('sawtooth', a, b, l, 0.075, d); T('triangle', a * 2, b * 2, l, 0.045, d); N('bandpass', a * 2, b * 2, l, 0.05, 4, d); } break;
       // ---- 병풍 속
       case 'unveil': N('bandpass', 340, 1500, 0.9, 0.3, 0.6); N('highpass', 2600, 5200, 0.7, 0.05, 0.6, 0.1); [294, 440, 587, 880].forEach((f, i) => T('sine', f, f * 1.002, 1.3 - i * 0.2, 0.09 / (1 + i * 0.4), 0.16 + i * 0.1)); break;
       case 'stamp': N('lowpass', 1500, 180, 0.09, 0.5); T('sine', 170, 62, 0.14, 0.42); T('triangle', 880, 860, 0.3, 0.05, 0.03); break;

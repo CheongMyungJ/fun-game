@@ -559,7 +559,7 @@ body > .dlg-wrap { position: fixed; z-index: 80; }
 .te-top em { position: absolute; right: 12%; top: 26px; font-style: normal; font-weight: 700; padding: 2px 9px; color: var(--on-accent); background: var(--accent); border-radius: 6px; }
 .te-got { display: flex; flex-direction: column; gap: 6px; padding: 11px; border-radius: 10px; background: var(--fill); } .te-got .dl-rw { justify-content: center; } .te-gear { display: flex; align-items: center; gap: 9px; text-align: left; }
 .rk-wrap { display: flex; flex-direction: column; gap: 8px; } .rk-wrap > :last-child { flex: 1; min-height: 0; } .rk-seg { align-self: flex-start; } .rk-seg button { min-height: 30px; }
-.map-inner > .map-event { background: #ff6a45; color: #fff; animation: map-pulse 1.2s ease-in-out infinite; }
+.map-inner > .map-nm { background: #1f9fb8 !important; } .map-inner > .map-event { background: #ff6a45; color: #fff; animation: map-pulse 1.2s ease-in-out infinite; }
 .map-zone.altar { color: #ffe2b0; pointer-events: none; }
 .map-zone.dun { border-radius: 6px; padding: 2px 7px; background: rgba(12, 17, 24, 0.7); text-shadow: none; }
 

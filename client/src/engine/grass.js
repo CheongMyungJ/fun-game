@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeToon, wind, shading } from '../models/util.js';
 import { heightAt, groundInfo, groundShade } from './terrain.js';
 import { wildAt } from '@shared/forms.js';
+import { SPOTS } from '@shared/nm/spots.js';
 import { biomeAt, deckHeight, inBounds, REED, REED_CAMP, SORGHUM, FALL } from '@shared/world.js';
 import { hash2, vnoise, smoothstep } from '@shared/noise.js';
 
@@ -280,6 +281,7 @@ class Layer {
 // 한 자리에 풀이 자랄 수 있나: 0(안 됨) … 1
 function grow(x, z, out) {
   if (!inBounds(x, z)) return 0;
+  for (const p of SPOTS) { const a = x - p.x, b = z - p.z, d = a * a + b * b; if (d < 130 || (d < 220 && hash2(Math.floor(x / 1.7), Math.floor(z / 1.7), 33) < 0.5)) return 0; }      // 도깨비 장이 서는 빈터
   groundInfo(x, z, out);
   if (out[3] > 0.3) return 0;
   const h = heightAt(x, z);

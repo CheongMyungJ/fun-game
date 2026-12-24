@@ -64,6 +64,7 @@ export class Music {
     this.on = false; this.timer = 0;
     this.fight = [0, 0, 0];    // 싸움에 얹히는 층마다 지금 크기
     this.rnd = seeded(77);
+    this.hush = false;         // 장단을 치는 동안에는 배경 음악을 끈다
     this.play = '';            // 악기를 타는 동안에는 장소의 곡 대신 이 곡을 연주한다
   }
 
@@ -148,10 +149,21 @@ export class Music {
     this.conv.buffer = b;
   }
 
+  // 장터에서 바로 울리는 소리: 구운 악기 하나를 at(소리 시계의 초)에 낸다. 배경 음악을 꺼 두었어도 들린다. 아직 굽는 중이면 false
+  tap(i, v = 1, { at = 0, m = 0, dur = 0, pan = 0, buf = null } = {}) {
+    const c = this.sfx.ctx; if (!state.settings.sfx || !c || c.state !== 'running') return false;
+    this._bake(); if (!this.ctx) this._attach(c, this.sfx.bus || c.destination); if (this.raw.length) this._load();
+    if (!buf && !this.ready.has(i)) return false;
+    const s = buf ? { b: buf } : this._pick(i, m), n = c.createBufferSource(), g = c.createGain(), t = Math.max(c.currentTime, at), gain = v * (MIX[i]?.[0] ?? 1); n.buffer = s.b; n.loop = !!s.loop; if (s.f) n.playbackRate.value = hz(m) / s.f; else n.playbackRate.value = 0.985 + Math.random() * 0.03;
+    if (s.loop) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.045); } else g.gain.setValueAtTime(gain, t);
+    if (dur) { g.gain.setTargetAtTime(0, t + dur, s.loop ? 0.06 : 0.12); }
+    n.connect(g); let end = g; if (pan && c.createStereoPanner) { end = c.createStereoPanner(); end.pan.value = pan; g.connect(end); } end.connect(this.sfx.hits || this.sfx.master || c.destination); n.start(t, s.loop ? Math.random() * s.b.duration : 0); if (dur) n.stop(t + dur + 0.6);
+    n.onended = () => { n.disconnect(); g.disconnect(); if (end !== g) end.disconnect(); }; return n;
+  }
   _tick() {
     const sctx = this.sfx.ctx;
     if (!sctx || sctx.state !== 'running') return;
-    const want = (state.settings.bgm !== false || (this.play && !this.place && state.settings.sfx)) && !document.hidden;
+    const want = !this.hush && (state.settings.bgm !== false || (this.play && !this.place && state.settings.sfx)) && !document.hidden;
     if (want) this._bake();
     if (!this.ctx) { if (!want) return; this._attach(sctx, this.sfx.bus || sctx.destination); }
     if (this.raw.length) this._load();

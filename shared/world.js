@@ -5,6 +5,7 @@ import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry3
 import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
 import { stoneTop } from './stones.js';
+import { onSpot } from './nm/spots.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
 import { STRUCTURES, LAYOUT, DECOR } from './town.js';
 import { TAVERNS, KEEPER, addTavern, innFloor, innWorld } from './tavern.js';
@@ -543,7 +544,7 @@ export function generateNodes() {
       placed++;
     }
   }
-  return out;
+  return out.filter((n) => !onSpot(n.x, n.z));      // 도깨비 장이 서는 빈터는 비워 둔다
 }
 
 // ---------------------------------------------------------------- 마을 구조물(크기와 배치는 town.js)

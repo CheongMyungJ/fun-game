@@ -52,6 +52,7 @@ import { WEATHER, weatherAt } from '@shared/weather.js';
 import { Weather } from './engine/weather.js';
 import { TitleScene, TITLE_DAY, DUSK_DAY } from './engine/titlescene.js';
 import { Fold } from './fold/index.js';
+import { NightMarket } from './nm/index.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
 // 던전 자료 어디든 적힌 몬스터 이름을 모은다
@@ -84,7 +85,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this);
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -228,7 +229,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.fold.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+        this.fold.clear(); this.nm.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -241,7 +242,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.fold.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+    this.fold.clear(); this.nm.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -337,10 +338,11 @@ export class Game {
 
   // ---------------------------------------------------------- 입력 연결
   _wire() {
-    this.input.onCamRotate = (dx, dy) => (this.fold.on ? this.fold.turn(dx, dy) : this.cam.rotate(dx, dy, state.settings.camSens || 1));
-    this.input.onCamZoom = (d) => (this.fold.on ? this.fold.zoom(d) : this.cam.zoom(d));
+    this.input.onCamRotate = (dx, dy) => (this.nm.on ? 0 : this.fold.on ? this.fold.turn(dx, dy) : this.cam.rotate(dx, dy, state.settings.camSens || 1));
+    this.input.onCamZoom = (d) => (this.nm.on ? 0 : this.fold.on ? this.fold.zoom(d) : this.cam.zoom(d));
     this.input.onKey = (a, down) => {
       if (this.mode !== 'play') return;
+      if (this.nm.on) { if (down && a === 'close') this.nm.quit('판을 물렀습니다.'); return; }
       if (this.fold.on) { this.fold.key(a, down); return; }
       const p = this.player;
       if (this.brush.on) { if (down && (a === 'close' || a === 'brush')) this.brush.close(); return; }
@@ -677,12 +679,12 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on;
+    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.nm.on;
     this.pro.update(dt); this.fold.near(me);
 
     if (this.photo.on) this.photo.step(dt);
     if (this.tale.on) this.tale.step(dt); else this.tale.update(dt);
-    const pose = this.photo.on, tale = this.tale.on ? this.tale : null; if (!pose && !tale) { this.nav.update(dt); this.player.update(dt); }
+    const pose = this.photo.on, tale = this.tale.on ? this.tale : null; if (this.nm.on) this.nm.step(dt); else if (!pose && !tale) { this.nav.update(dt); this.player.update(dt); }
     this._drawEvents(dt);
     const real = dt;
     dt = this._warp(dt); this.brush.update(dt); this.brush.before(dt);
@@ -693,14 +695,14 @@ export class Game {
     const L = this.cam.look;
     if (tale) { const f = tale.focus; this._setHole(f.x, f.y, f.z, f.r); } else if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     if (pose && this.photo.frozen) dt = 0; else this.ents.update(dt, this.world.camera);
-    if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt);
+    if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt); if (this.nm.on || this.nm.talkK >= 0) this.nm.after(dt);
     this.riding.update(dt); this.angler.update(dt); this.forms.update(dt); this.wilds.update(dt, me);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
     this.fx.update(dt);
     this.arts.update(dt);
     this.dun.update(dt);
     dt = real;
-    this.inn.update(dt); this.home.update(dt); this.emotes.update(dt);
+    this.inn.update(dt); this.home.update(dt); this.emotes.update(dt); this.nm.update(dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
