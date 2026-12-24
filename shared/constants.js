@@ -13,7 +13,9 @@ export const AOI_CELL = 48;       // 관심 영역 셀 크기(m). 주변 3x3 셀
 export const INTERACT_RANGE = 3.6;
 export const NPC_RANGE = 9;       // 상점/제작 등 NPC 거래 허용 거리(서버 검증)
 
-export const INV_SIZE = 40;
+export const INV_SIZE = 64;             // 처음부터 있는 가방 칸(한 줄에 8칸)
+export const BAG = { step: 16, low: 4, costs: [1000, 4000, 12000, 30000, 60000, 120000] };      // 엽전을 내고 step 칸씩 늘린다. low: 빈칸이 이만큼 남으면 알린다
+export const bagSize = (up) => INV_SIZE + BAG.step * up;
 export const COLD_SPEED = 0.6;       // 몸이 얼었을 때의 걸음
 export const MAX_LEVEL = 40;
 export const TIER_MAX = 8;          // 장비 단계

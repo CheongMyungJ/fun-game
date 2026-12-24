@@ -7,7 +7,7 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
-import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT } from '@shared/constants.js';
+import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT, BAG } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { BOONS } from '@shared/boons.js';
@@ -73,7 +73,7 @@ const HTML = `
   <div class="map-time"></div>
 </div>
 <div class="hud-menu">
-  <button data-panel="inventory">${uiIcon('bag')}가방</button>
+  <button data-panel="inventory">${uiIcon('bag')}가방<i class="dot d-bag hidden"></i></button>
   <button data-panel="quests">${uiIcon('scroll')}임무<i class="dot d-quest hidden"></i></button>
   <button class="menu-more">${uiIcon('menu')}메뉴<i class="dot d-more hidden"></i></button>
 </div>
@@ -340,7 +340,7 @@ export class Hud {
   // ---------------------------------------------------------- 이벤트
   _bindEvents() {
     events.on('me', () => this.refreshMe());
-    events.on('inv', () => { this.refreshPotions(); this.refreshQuests(); });
+    events.on('inv', () => { this.refreshPotions(); this.refreshQuests(); this.refreshBag(); });
     for (const k of ['daily', 'sk', 'deed', 'cnt', 'friends', 'guild', 'mail']) events.on(k, () => this.refreshDots());
     events.on('friends', (m) => { if (m.s === 'on' && !m.quiet) { this.feed(`${uiIcon('party')}친구 ${esc(m.n)}님이 들어왔습니다`, 'good'); this.sysLine(`친구 ${m.n}님이 들어왔습니다.`); } });
     events.on('deed', (m) => this.onDeed(m));
@@ -404,7 +404,7 @@ export class Hud {
     this.q('.hud-death').classList.add('hidden');
     this.q('.hud-duel').classList.add('hidden');
     this.q('.act.auto').classList.remove('on');
-    this.refreshMe(); this.refreshPotions(); this.refreshQuests(); this.refreshBuffs();
+    this.refreshMe(); this.refreshPotions(); this.refreshQuests(); this.refreshBuffs(); this.refreshBag();
     this.setInteract(null);
     if (me.dead) this.showDeath();
   }
@@ -515,6 +515,7 @@ export class Hud {
     });
   }
 
+  refreshBag() { this.q('.hud-menu .d-bag').classList.toggle('hidden', state.inv.filter((it) => !it).length > BAG.low); }
   refreshPotions() {
     let hp = 0, mp = 0;
     for (const s of state.inv) {

@@ -48,7 +48,7 @@ export function giveItems(world, p, items) {
     if (n > 0) got.push(it.r !== undefined ? { id: it.id, n, r: it.r, u: it.u } : { id: it.id, n });
     if (n > 0 && it.r >= 4) legend(world, p, it);
   }
-  if (overflow) world.sys(p, '가방이 가득 차서 일부 아이템을 얻지 못했습니다.', 'warn');
+  if (overflow && !(world.now - p.bagFullAt < 8000)) { p.bagFullAt = world.now; world.sys(p, '가방이 가득 차서 일부 아이템을 얻지 못했습니다. 가방 창에서 정리하거나 칸을 늘리세요.', 'warn'); }
   return got;
 }
 

@@ -13,7 +13,8 @@ export const RARITY_WEIGHTS = [600, 270, 100, 27, 3]; // 드랍 시 등급 가�
 
 export const ITEMS = {};
 const CLS_NAME = { swordsman: '검객', archer: '궁사', mage: '도사', assassin: '자객' };
-const add = (id, def) => { ITEMS[id] = { id, stack: 99, value: 1, ...def }; };
+// 재료와 물고기는 한 칸에 많이 쌓인다
+const add = (id, def) => { ITEMS[id] = { id, stack: def.type === 'mat' || def.type === 'fish' || def.type === 'stone' ? 999 : 99, value: 1, ...def }; };
 
 // ------------------------------------------------------------ 장비 (8단계)
 export const TIERS = [

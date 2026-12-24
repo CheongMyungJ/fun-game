@@ -60,6 +60,8 @@
 //  unequip   { eslot }                         장비 해제 ('weapon'|'head'|'body'|'feet'|'acc')
 //  drop      { slot, n? }                      아이템 버리기(삭제)
 //  move      { from, to }                      인벤토리 칸 이동/교환
+//  bagSort   { }                               가방 정리(같은 물건 합치기)
+//  bagUp     { n }                             엽전을 내고 가방 늘리기. n: 지금까지 늘린 횟수
 //  buy       { npc, item, n }                  상점 구매 (NPC 근처)
 //  sell      { npc, slot, n }                  아무 상인에게 판매
 //  tradeInfo { npc }                           무역 시세 요청 → market
@@ -151,7 +153,7 @@
 //  lvup      { id, lv }                        누군가 레벨 업(연출)
 //  me        { hp?, mp?, sta?, rage?, mhp?, mmp?, atk?, def?, crit?, mods?, xp?, lv?, gold? }   내 수치 일부 갱신
 //                                              mods: 장비 옵션·수련·칭호·가호가 더해 준 능력 { [MOD_KEYS]: 비율 }
-//  inv       { inv: [Slot|null x INV_SIZE] }   인벤토리 전체
+//  inv       { inv: [Slot|null] }              인벤토리 전체. 길이가 곧 가방의 칸 수(constants.js 의 bagSize)
 //  eq        { eq: { weapon, head, body, feet, acc } }
 //  dress     { dress }                         내 옷장(CharState.dress 와 같은 모양)
 //  inn       주막 일. i 주막 번호, n 자리 번호

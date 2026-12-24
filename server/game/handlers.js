@@ -1,7 +1,7 @@
 // 클라이언트 → 서버 메시지 분배
 import { handleMv, handleCast, handleDodge, handleRespawn } from './combat.js';
 import { handleGather, handleGatherCancel, handleFish, handleFishReel, handleFishPull, handleFishCancel, handleGatherHit } from './life.js';
-import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove, handleDress, handleFace, handleDye } from './items.js';
+import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove, handleBagUp, handleBagSort, handleDress, handleFace, handleDye } from './items.js';
 import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance, handleSalvage, handleReroll } from './economy.js';
 import { handleQAccept, handleQTurnIn, handleQAbandon } from './quests.js';
 import { handleDuelReq, handleDuelAns, handleDuelQuit } from './duel.js';
@@ -32,7 +32,7 @@ const H = new Map(Object.entries({
   mv: handleMv, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
   touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
   fish: handleFish, fishReel: handleFishReel, fishPull: handleFishPull, fishCancel: handleFishCancel, gatherHit: handleGatherHit,
-  use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, dress: handleDress, face: handleFace, dye: handleDye,
+  use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, bagUp: handleBagUp, bagSort: handleBagSort, dress: handleDress, face: handleFace, dye: handleDye,
   buy: handleBuy, sell: handleSell,
   tradeInfo: handleTradeInfo, tradeBuy: handleTradeBuy, tradeSell: handleTradeSell,
   craft: handleCraft, enhance: handleEnhance, salvage: handleSalvage, reroll: handleReroll,

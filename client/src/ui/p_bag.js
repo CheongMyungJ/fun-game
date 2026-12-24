@@ -4,7 +4,7 @@ import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS } from '@shared/items.js';
 import { CLASSES } from '@shared/classes.js';
-import { INV_SIZE, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/constants.js';
+import { BAG, bagSize, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/constants.js';
 import { xpToNext, equipStats } from '@shared/formulas.js';
 import { OPTIONS } from '@shared/gear.js';
 import { titleOf } from '@shared/deeds.js';
@@ -12,24 +12,36 @@ import { dressable, lookString } from '@shared/looks.js';
 import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox, tabs } from './dom.js';
 import { dressTab, newDressView } from './p_dress.js';
 
+const bagUps = () => Math.round((state.inv.length - bagSize(0)) / BAG.step);      // 지금까지 늘린 횟수
+
 export function inventoryPanel(ctx) {
   let sel = -1;
+  const grow = async () => {
+    const up = bagUps(), cost = BAG.costs[up];
+    if (state.me.gold < cost) return ctx.notice(`${BAG.step}칸을 늘리는 데 ${fmt(cost)}냥이 듭니다. ${fmt(cost - state.me.gold)}냥 모자랍니다.`, 'warn');
+    const ok = await confirmDialog({ title: '가방 늘리기', text: `${fmt(cost)}냥을 내고 가방을 ${state.inv.length}칸에서 ${bagSize(up + 1)}칸으로 늘립니다. 한 번 늘린 칸은 계속 남습니다.`, ok: '늘리기' });
+    if (ok) net.send({ t: 'bagUp', n: up });
+  };
   return {
     title: '가방', tickMs: 500,
     tick() { if ((state.cds?.potion || 0) > serverNow() - 600) ctx.refresh(); },
     head() {
-      const used = state.inv.filter(Boolean).length;
-      return [h('span', { class: 'pn-count' }, `${used} / ${INV_SIZE}`), coin(state.me?.gold || 0, 'big')];
+      const used = state.inv.filter(Boolean).length, left = state.inv.length - used;
+      return [h('span', { class: 'pn-count' + (left <= BAG.low ? ' bad' : '') }, `${used} / ${state.inv.length}칸`),
+        h('button', { class: 'btn small', onclick: () => { sel = -1; net.send({ t: 'bagSort' }); } }, '정리'),
+        ...(BAG.costs[bagUps()] === undefined ? [] : [h('button', { class: 'btn small', onclick: grow }, '늘리기')]), coin(state.me?.gold || 0, 'big')];
     },
     render() {
       const inv = state.inv || [];
       const me = state.me;
       if (sel >= 0 && !inv[sel]) sel = -1;
       const grid = h('div', { class: 'bag-grid' });
-      for (let i = 0; i < INV_SIZE; i++) {
-        const it = inv[i] || null;
+      for (let i = 0; i < inv.length; i++) {
+        const it = inv[i];
         grid.appendChild(itemTile(it, { selected: i === sel, onClick: it ? () => { sel = i; ctx.refresh(); } : null }));
       }
+      const cost = BAG.costs[bagUps()];
+      if (cost !== undefined) grid.appendChild(h('button', { class: 'bag-more', onclick: grow }, h('b', null, `가방 ${BAG.step}칸 늘리기`), coin(cost, me.gold < cost ? 'bad' : '')));
 
       const it = sel >= 0 ? inv[sel] : null;
       const acts = [];
@@ -62,7 +74,7 @@ export function inventoryPanel(ctx) {
       return h('div', { class: 'bag' },
         h('div', { class: 'bag-left scroll', 'data-scroll': 'bag' }, grid),
         h('div', { class: 'bag-right' },
-          detailBox('bagd', itemDetail(it, { compare, me, extra, emptyText: '물건을 누르면 자세한 내용과 사용·착용·버리기 버튼이 나옵니다.' }), acts)));
+          detailBox('bagd', itemDetail(it, { compare, me, extra, emptyText: '물건을 누르면 자세한 내용이 나오고, 쓰거나 입거나 버릴 수 있습니다.' }), acts)));
     },
   };
 }

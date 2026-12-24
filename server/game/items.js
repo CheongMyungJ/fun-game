@@ -1,6 +1,6 @@
 // 가방/장비 조작: 사용, 착용, 해제, 버리기, 칸 이동, 옷장(겉모습 고르기)
 import { ITEMS } from '../../shared/items.js';
-import { INV_SIZE, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
+import { BAG, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
 import { cleanFace } from '../../shared/face.js';
 import { cleanDye, dyeCost } from '../../shared/dye.js';
 import { LOOK_SLOTS, canSelect, collect, dressable } from '../../shared/looks.js';
@@ -8,11 +8,11 @@ import { josa } from '../../shared/josa.js';
 import { recalc, addBuff, refreshLook } from './player.js';
 import { countDeed } from './deeds.js';
 import { nearNpc } from './quests.js';
-import { removeFromSlot, countItem, removeItem } from './inventory.js';
+import { removeFromSlot, countItem, removeItem, sortInv, emptyInv } from './inventory.js';
 import { isInt } from './util.js';
 
 export function handleUse(world, p, msg) {
-  if (!isInt(msg.slot, 0, INV_SIZE - 1) || p.dead) return;
+  if (!isInt(msg.slot, 0, p.inv.length - 1) || p.dead) return;
   const it = p.inv[msg.slot];
   const def = it && ITEMS[it.id];
   if (!def || def.type !== 'consum' || def.noUse || !def.use) return;
@@ -106,7 +106,7 @@ export function handleDye(world, p, msg) {
 }
 
 export function handleEquip(world, p, msg) {
-  if (!isInt(msg.slot, 0, INV_SIZE - 1) || p.dead) return;
+  if (!isInt(msg.slot, 0, p.inv.length - 1) || p.dead) return;
   const it = p.inv[msg.slot];
   const def = it && ITEMS[it.id];
   if (def?.type === 'costume') return wearCostume(world, p, msg.slot, def);
@@ -131,7 +131,7 @@ export function handleUnequip(world, p, msg) {
 }
 
 export function handleDrop(world, p, msg) {
-  if (!isInt(msg.slot, 0, INV_SIZE - 1)) return;
+  if (!isInt(msg.slot, 0, p.inv.length - 1)) return;
   const it = p.inv[msg.slot];
   if (!it) return;
   const have = it.n ?? 1;
@@ -141,8 +141,21 @@ export function handleDrop(world, p, msg) {
   world.sendInv(p);
 }
 
+// 엽전을 내고 가방을 늘린다. n: 지금까지 늘린 횟수(두 번 눌려도 한 번만 산다)
+export function handleBagUp(world, p, msg) {
+  const cost = BAG.costs[p.bag];
+  if (msg.n !== p.bag || cost === undefined) return;
+  if (p.gold < cost) return world.sys(p, '엽전이 부족합니다.', 'warn');
+  p.gold -= cost; p.bag++;
+  p.inv.push(...emptyInv(BAG.step));
+  world.sendGold(p); world.sendInv(p);
+  world.sys(p, `가방이 ${p.inv.length}칸으로 늘었습니다.`, 'good');
+  world.savePlayer(p);
+}
+export function handleBagSort(world, p) { p.inv = sortInv(p.inv); world.sendInv(p); }
+
 export function handleMove(world, p, msg) {
-  if (!isInt(msg.from, 0, INV_SIZE - 1) || !isInt(msg.to, 0, INV_SIZE - 1) || msg.from === msg.to) return;
+  if (!isInt(msg.from, 0, p.inv.length - 1) || !isInt(msg.to, 0, p.inv.length - 1) || msg.from === msg.to) return;
   const a = p.inv[msg.from], b = p.inv[msg.to];
   if (!a) return;
   if (b && a.id === b.id && a.n !== undefined && b.n !== undefined) {

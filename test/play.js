@@ -5,7 +5,7 @@ import { CLASSES, SKILLS } from '../shared/classes.js';
 import { SPAWN_POINT, NPC_BY_ID, generateNodes, fishingSpotAt, walkable, TOWN_BY_ID, SPAWNS } from '../shared/world.js';
 import { ITEMS, RECIPE_BY_ID } from '../shared/items.js';
 import { MONSTERS } from '../shared/monsters.js';
-import { CHAR_SLOTS, DEATH, DODGE, INV_SIZE, SPIRIT } from '../shared/constants.js';
+import { BAG, CHAR_SLOTS, DEATH, DODGE, INV_SIZE, SPIRIT } from '../shared/constants.js';
 import { PULL, newPull, pulling, stepPull } from '../shared/fishing.js';
 
 const SOAK = process.argv.includes('soak');
@@ -609,7 +609,7 @@ async function runTests(srv) {
     const junk = ['not json', '[]', '{"t":5}', '{"t":"cast"}', '{"t":"mv","x":"a","z":null,"r":{}}', '{"t":"equip","slot":99999}', '{"t":"equip","slot":-1}',
       '{"t":"use","slot":1.5}', '{"t":"constructor"}', '{"t":"__proto__"}', '{"t":"buy","npc":"__proto__","item":"toString","n":1}', '{"t":"sell","npc":"merchant_naru","slot":"0"}',
       '{"t":"craft","npc":"x","recipe":"constructor"}', '{"t":"enhance","npc":"smith_naru","where":"eq","slot":"__proto__"}', '{"t":"gather","id":-5}', '{"t":"duelReq","id":"x"}',
-      '{"t":"qTurnIn","id":"toString"}', '{"t":"qAccept","id":null}', '{"t":"move","from":0,"to":40}', '{"t":"drop","slot":0,"n":-3}', '{"t":"tradeSell","npc":"trader_naru","slot":0,"n":1e9}',
+      '{"t":"qTurnIn","id":"toString"}', '{"t":"qAccept","id":null}', '{"t":"move","from":0,"to":64}', '{"t":"bagUp"}', '{"t":"bagUp","n":-1}', '{"t":"bagUp","n":"0"}', '{"t":"drop","slot":0,"n":-3}', '{"t":"tradeSell","npc":"trader_naru","slot":0,"n":1e9}',
       '{"t":"cast","k":"b9","r":0}', '{"t":"cast","k":"b0","r":1e400}', '{"t":"dodge","r":"x"}', '{"t":"chat","text":123}', '{"t":"mv","x":1e308,"z":1e308,"r":0}'];
     for (const j of junk) A.send(j);
     A.ws.send(Buffer.from([1, 2, 3, 4]));
@@ -650,6 +650,12 @@ async function runTests(srv) {
   // ---------------------------------------------------- 저장/재접속
   await step('저장: 재접속 후 상태 유지', async () => {
     await A.tpNpc('chief_sanchae');
+    const cnt = () => A.inv.reduce((n, it) => n + (it ? it.n || 1 : 0), 0), all = cnt();
+    A.cmd('/gold 5000'); await sleep(100);
+    const g0 = A.me.gold;
+    for (const t of ['bagUp', 'bagUp', 'bagSort']) A.send({ t, n: 0 });
+    await sleep(150);
+    check('가방: 엽전을 내고 늘리기(두 번 눌러도 한 번), 정리해도 물건은 그대로', A.inv.length === INV_SIZE + BAG.step && A.me.gold === g0 - BAG.costs[0] && cnt() === all, `${A.inv.length} ${A.me.gold} ${cnt()}/${all}`);
     const snap = { lv: A.me.lv, gold: A.me.gold, x: A.me.x, z: A.me.z, pots: A.count('pot_hp1'), ingots: A.count('iron_ingot'), cookXp: A.life.cook.xp, tradeXp: A.life.trade.xp };
     A.close();
     await sleep(400);
@@ -657,6 +663,7 @@ async function runTests(srv) {
     const w = await A.connect(T.a, C.a.id);
     const c = w.char;
     check('재접속: 레벨/돈/위치', c.lv === snap.lv && c.gold === snap.gold && Math.hypot(c.x - snap.x, c.z - snap.z) < 0.1, `${c.lv}/${snap.lv} ${c.gold}/${snap.gold}`);
+    check('재접속: 늘린 가방', c.inv.length === INV_SIZE + BAG.step);
     check('재접속: 가방/장비 강화', A.count('pot_hp1') === snap.pots && A.count('iron_ingot') === snap.ingots && c.eq.weapon.e === 1);
     check('재접속: 퀘스트/생활 기술', c.q.done.includes('m1') && c.q.active.l6?.[0] === 3 && c.life.cook.xp === snap.cookXp && c.life.trade.xp === snap.tradeXp);
     const r = await api('GET', '/api/characters', undefined, T.a);

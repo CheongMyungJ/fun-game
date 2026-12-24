@@ -41,7 +41,7 @@ export const state = {
   charId: null,
   // 내 캐릭터 수치: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit, dead }
   me: null,
-  inv: [],            // Slot|null 배열 (INV_SIZE)
+  inv: [],            // Slot|null 배열. 길이가 가방의 칸 수
   eq: {},             // { weapon, head, body, feet, acc }
   face: '',           // 내 생김새 부호(shared/face.js). 빈 글이면 직업의 본디 생김새
   dress: newDress(),  // 옷장: { own: [모아 둔 겉모습의 물건 id], sel: { 부위: 물건 id | '-' | 'x' } } (shared/looks.js)

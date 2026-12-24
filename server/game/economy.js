@@ -3,7 +3,7 @@ import { ITEMS, SHOPS, TRADE, TRADE_GOODS, RECIPE_BY_ID, hasTag } from '../../sh
 import { dressable } from '../../shared/looks.js';
 import { TOWNS } from '../../shared/world.js';
 import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, enhanceInfo } from '../../shared/formulas.js';
-import { EQUIP_SLOTS, INV_SIZE, LIFE_NAMES } from '../../shared/constants.js';
+import { EQUIP_SLOTS, LIFE_NAMES } from '../../shared/constants.js';
 import { nearNpc, questCredit } from './quests.js';
 import { addItem, removeItem, countItem, cloneInv, removeFromSlot, canAddAll } from './inventory.js';
 import { addLifeXp } from './life.js';
@@ -46,7 +46,7 @@ export function handleBuy(world, p, msg) {
 export function handleSell(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.some((r) => SELL_ROLES.includes(r))) return;
-  if (!isInt(msg.slot, 0, INV_SIZE - 1)) return;
+  if (!isInt(msg.slot, 0, p.inv.length - 1)) return;
   const it = p.inv[msg.slot];
   if (!it) return;
   const have = it.n ?? 1;
@@ -136,7 +136,7 @@ export function handleTradeBuy(world, p, msg) {
 
 export function handleTradeSell(world, p, msg) {
   const npc = traderNpc(world, p, msg.npc);
-  if (!npc || !isInt(msg.slot, 0, INV_SIZE - 1)) return;
+  if (!npc || !isInt(msg.slot, 0, p.inv.length - 1)) return;
   const it = p.inv[msg.slot];
   const def = it && ITEMS[it.id];
   if (!def || def.type !== 'trade') return;
@@ -206,7 +206,7 @@ export function handleEnhance(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.includes('forge')) return;
   let inst = null;
-  if (msg.where === 'inv' && isInt(msg.slot, 0, INV_SIZE - 1)) inst = p.inv[msg.slot];
+  if (msg.where === 'inv' && isInt(msg.slot, 0, p.inv.length - 1)) inst = p.inv[msg.slot];
   else if (msg.where === 'eq' && EQUIP_SLOTS.includes(msg.slot)) inst = p.eq[msg.slot];
   if (!inst || ITEMS[inst.id]?.type !== 'equip') return;
   const info = enhanceInfo(inst);
@@ -231,9 +231,9 @@ export function handleEnhance(world, p, msg) {
 export function handleSalvage(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.includes('forge')) return;
-  if (!Array.isArray(msg.slots) || !msg.slots.length || msg.slots.length > INV_SIZE) return;
+  if (!Array.isArray(msg.slots) || !msg.slots.length || msg.slots.length > p.inv.length) return;
   const slots = [...new Set(msg.slots)];
-  if (!slots.every((s) => isInt(s, 0, INV_SIZE - 1) && ITEMS[p.inv[s]?.id]?.type === 'equip')) return;
+  if (!slots.every((s) => isInt(s, 0, p.inv.length - 1) && ITEMS[p.inv[s]?.id]?.type === 'equip')) return;
   const got = new Map(), inv = cloneInv(p.inv);
   for (const s of slots) { for (const y of salvageYield(inv[s])) got.set(y.id, (got.get(y.id) || 0) + y.n); inv[s] = null; }
   for (const [id, n] of got) if (addItem(inv, id, n) > 0) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
@@ -247,7 +247,7 @@ export function handleReroll(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.includes('forge')) return;
   let inst = null;
-  if (msg.where === 'inv' && isInt(msg.slot, 0, INV_SIZE - 1)) inst = p.inv[msg.slot];
+  if (msg.where === 'inv' && isInt(msg.slot, 0, p.inv.length - 1)) inst = p.inv[msg.slot];
   else if (msg.where === 'eq' && EQUIP_SLOTS.includes(msg.slot)) inst = p.eq[msg.slot];
   const cost = inst && rerollCost(inst);
   if (!cost || !isInt(msg.i, 0, inst.o.length - 1)) return;

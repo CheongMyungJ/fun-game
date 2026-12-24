@@ -3,8 +3,8 @@ import { ITEMS } from '../../shared/items.js';
 import { cleanOptions, rollOptions } from '../../shared/gear.js';
 import { INV_SIZE, EQUIP_SLOTS } from '../../shared/constants.js';
 
-export function emptyInv() {
-  return new Array(INV_SIZE).fill(null);
+export function emptyInv(size = INV_SIZE) {
+  return new Array(size).fill(null);
 }
 
 export function isEquipInst(it) {
@@ -26,10 +26,21 @@ function cleanSlot(it) {
 }
 
 // 저장된 데이터를 안전한 형태로 정리
-export function sanitizeInv(raw) {
-  const inv = emptyInv();
-  if (Array.isArray(raw)) for (let i = 0; i < INV_SIZE && i < raw.length; i++) inv[i] = cleanSlot(raw[i]);
+export function sanitizeInv(raw, size = INV_SIZE) {
+  const inv = emptyInv(size);
+  if (Array.isArray(raw)) for (let i = 0; i < size && i < raw.length; i++) inv[i] = cleanSlot(raw[i]);
   return inv;
+}
+
+// 정리: 흩어진 같은 물건을 합치고, 쓰는 것 · 장비 · 옷 · 재료 · 물고기 · 무역품 차례로 앞에서부터 채운다
+const KINDS = ['consum', 'equip', 'costume', 'stone', 'mat', 'fish', 'trade'], ORDER = new Map(Object.keys(ITEMS).map((id, i) => [id, i]));
+const rank = (it) => { const d = ITEMS[it.id]; return [KINDS.indexOf(d.type), ...(d.type === 'equip' ? [EQUIP_SLOTS.indexOf(d.slot), -d.tier, -it.r, -it.e] : []), ORDER.get(it.id)]; };
+export function sortInv(inv) {
+  const sum = new Map(), one = [];
+  for (const it of inv) if (it) { if (it.n === undefined) one.push(it); else sum.set(it.id, (sum.get(it.id) || 0) + it.n); }
+  for (const [id, n] of sum) for (let k = n; k > 0; k -= ITEMS[id].stack) one.push({ id, n: Math.min(k, ITEMS[id].stack) });
+  const list = one.map((it) => [rank(it), it]).sort(([a], [b]) => { for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return (a[i] ?? 0) - (b[i] ?? 0); return 0; });
+  return list.map(([, it]) => it).concat(emptyInv(inv.length - list.length));
 }
 export function sanitizeEq(raw) {
   const eq = {};
