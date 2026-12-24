@@ -80,10 +80,10 @@ export class NightMarket {
     const g = this.game, w = k >= 0 ? this.queue.findIndex((q) => q[6] === k) : -1; if (w >= 0) this._folk(this.queue.splice(w, 1)[0]);      // 아직 나오지 않은 주인이면 지금 부른다
     const f = k >= 0 && this.folk.find((q) => q.k === k); document.body.classList.toggle('talking', !!f); this.talkK = f ? k : -1;
     if (!f) { g.cam.talk(null); g.world.lights.setGroup('nmface', []); return; }
-    const sat = f.job === 'drum', H = f.m.height || 1.75, D = 1.02 + H * 0.98, a = f.r + (k === 3 ? 0.1 : 0.34), y = f.y + (sat ? H * 0.42 : H * 0.745), s = Math.min(0.74, 0.34 * g.world.camera.aspect) * (D / 2.6);
+    const sat = f.job === 'drum', H = f.m.height || 1.75, big = H > 2.2, D = 1.02 + H * (big ? 1.06 : 0.98), a = f.r + (k === 3 ? 0.1 : 0.34), y = f.y + (sat ? H * 0.42 : H * (big ? 0.79 : 0.745)), s = Math.min(0.74, 0.34 * g.world.camera.aspect) * (D / 2.6);
     g.cam.talk({ x: f.x + Math.cos(a) * s, y, z: f.z - Math.sin(a) * s, yaw: a + PI, pitch: sat ? 0.14 : 0.05, dist: D, fov: 34 });
     this.eye = { x: f.x + Math.sin(a) * D, z: f.z + Math.cos(a) * D }; f.busy = 0;
-    if (!sat) f.m.gesture?.(); g.world.lights.setGroup('nmface', [{ x: f.x + Math.sin(a + 0.6) * 1.9, y: f.y + H * 0.95, z: f.z + Math.cos(a + 0.6) * 1.9, s: 1, bare: true, i: 0.5 }]);
+    if (!sat) f.m.gesture?.(); g.world.lights.setGroup('nmface', [{ x: f.x + Math.sin(a + 0.6) * (big ? 3.2 : 1.9), y: f.y + H * 0.95, z: f.z + Math.cos(a + 0.6) * (big ? 3.2 : 1.9), s: 1, bare: true, i: big ? 0.26 : 0.5 }]);
   }
   // 밤장의 단단한 것들에서 밀려난다
   push(out, rad) {
@@ -185,7 +185,7 @@ export class NightMarket {
         if (f.job !== 'drum' && !m.sit && !m.action && (f.wait -= dt) <= 0 && !talk) { m.play(...(f.job === 'ready' ? one([['n_ready', 1.1], ['e_flex', 2.8], ['e_laugh', 2.6]]) : f.job === 'cheer' ? one([['e_cheer', 2.4], ['e_clap', 2.8], ['e_wow', 2]]) : f.job === 'watch' ? one([['talk', 1.7], ['nod', 1.4], ['e_shrug', 2.2]]) : one([['talk', 1.7], ['e_wave', 2.6], ['e_laugh', 2.8]]))); f.wait = rand(4, 9); }
         m.group.position.set(f.x, f.y, f.z); m.group.rotation.y = f.r;
       }
-      m.update(dt); const ol = Math.hypot(cam.position.x - f.x, cam.position.z - f.z) < (q === 'high' ? 40 : 26); if (ol !== f.ol) { f.ol = ol; m.setOutline?.(ol); }
+      m.update(dt); const ol = Math.hypot(cam.position.x - f.x, cam.position.z - f.z) < (q === 'high' ? 40 : q === 'mid' ? 22 : 13); if (ol !== f.ol) { f.ol = ol; m.setOutline?.(ol); }
     }
     this._say(dt, me, cam);
   }

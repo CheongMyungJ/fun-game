@@ -135,14 +135,14 @@ const MAKE = {
   },
   // 묵 파는 자리: 상과 멍석, 김 나는 가마솥
   muk(P) {
-    mat(P, 2.5, 1.7, 0, 0, 0.2, 0.06); P.box('#8a5c34', 1.1, 0.06, 0.62, 0, 0.34, 0.1); for (const x of [1, -1]) for (const z of [1, -1]) P.box('#6a4632', 0.06, 0.32, 0.06, x * 0.48, 0.16, 0.1 + z * 0.24);
+    mat(P, 2.5, 1.7, 0, 0.03, 0.2, 0.06); P.box('#8a5c34', 1.1, 0.06, 0.62, 0, 0.34, 0.1); for (const x of [1, -1]) for (const z of [1, -1]) P.box('#6a4632', 0.06, 0.32, 0.06, x * 0.48, 0.16, 0.1 + z * 0.24);
     for (const [x, z] of [[-0.3, 0.05], [0.28, 0.16]]) { P.cyl('#f4f0e6', 0.17, 0.13, 0.05, 14, x, 0.395, z); for (let i = 0; i < 4; i++) P.box('#a08a74', 0.07, 0.055, 0.14, x - 0.09 + i * 0.06, 0.44, z, [0, 0.2, 0]).det('#d8402f', 0.02, 0.06, 0.05, x - 0.09 + i * 0.06, 0.445, z); } P.jar('#e8e2d4', 0.09, 0.02, 0.37, -0.08); for (const x of [-0.05, 0.1]) P.cyl('#f4f0e6', 0.045, 0.032, 0.045, 9, x, 0.39, 0.26);
     // 솥과 아궁이
     for (let i = 0; i < 8; i++) { const a = i * PI / 4; P.rock(0.2, 1.95 + Math.sin(a) * 0.42, 0.16, -0.5 + Math.cos(a) * 0.42, [1, 1, 1], 90 + i, C.stoneD, C.stone); } lat(P, C.iron, [[0.001, 0.2], [0.3, 0.24], [0.44, 0.44], [0.47, 0.5], [0.38, 0.5], [0.001, 0.44]], 1.95, 0, -0.5, 16, { color2: '#6a7080' }); P.K.D.cyl(0.37, 0.37, 0.015, 16, '#c8b49a', { pos: P.p(1.95, 0.485, -0.5) }); P.K.Lm.orb(0.2, '#ff8a3a', { pos: P.p(1.95, 0.12, -0.08), scale: [1.1, 0.7, 0.6], color2: '#ffd070' }, 10, 7);
     P.jar('#7a5238', 0.3, -1.7, 0, -0.5); P.jar('#8a5a3a', 0.22, -2.1, 0, 0.02); pole(P, -1.1, -0.95, 2.5, 0.055); P.box('#6a4632', 1.1, 0.06, 0.07, -0.92, 2.4, -0.95); for (const s of [1, -1]) P.det(C.rope, 0.02, 0.2, 0.02, -0.72 + s * 0.2, 2.28, -0.95); plaque(P, '묵', -0.72, 1.92, -0.95, 0.56, 0.56, '#f4e6c4', '#3a2a22', 0); impLamp(P, -1.3, 2.02, -0.86, 0.95, WARM, WARM2);
   },
   // 모닥불과 통나무
-  fire(P) { mat(P, 1.5, 1.0, 1.55, 0, -0.5, -0.9, '#c8a85c'); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; P.rock(0.17, Math.sin(a) * 0.62, 0.08, Math.cos(a) * 0.62, [1, 0.8, 1], 51 + i, C.stoneD, C.stone); } P.K.D.cyl(0.55, 0.58, 0.05, 12, '#3a302c', { pos: P.p(0, 0.03, 0) }); for (let i = 0; i < 6; i++) { const a = i * 1.05; P.B.tube(P.p(Math.sin(a) * 0.44, 0.04, Math.cos(a) * 0.44), P.p(Math.sin(a) * 0.04, 0.72 + (i % 3) * 0.06, Math.cos(a) * 0.04), 0.055, 0.036, 6, i % 2 ? C.woodD : C.wood); } for (let i = 0; i < 6; i++) P.K.Lm.orb(0.085, i % 2 ? '#3ac8f0' : '#a0fff0', { pos: P.p(Math.sin(i * 2.4) * 0.2, 0.1, Math.cos(i * 2.4) * 0.2), scale: [1, 0.6, 1] }, 6, 4); },
+  fire(P) { mat(P, 1.5, 1.0, 1.5, 0.035, -0.5, -0.9, '#c8a85c'); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; P.rock(0.17, Math.sin(a) * 0.62, 0.08, Math.cos(a) * 0.62, [1, 0.8, 1], 51 + i, C.stoneD, C.stone); } P.K.D.cyl(0.55, 0.58, 0.05, 12, '#3a302c', { pos: P.p(0, 0.03, 0) }); for (let i = 0; i < 6; i++) { const a = i * 1.05; P.B.tube(P.p(Math.sin(a) * 0.44, 0.04, Math.cos(a) * 0.44), P.p(Math.sin(a) * 0.04, 0.72 + (i % 3) * 0.06, Math.cos(a) * 0.04), 0.055, 0.036, 6, i % 2 ? C.woodD : C.wood); } for (let i = 0; i < 6; i++) P.K.Lm.orb(0.085, i % 2 ? '#3ac8f0' : '#a0fff0', { pos: P.p(Math.sin(i * 2.4) * 0.2, 0.1, Math.cos(i * 2.4) * 0.2), scale: [1, 0.6, 1] }, 6, 4); },
   // 둘레의 등 기둥 하나(줄은 lines 에서 잇는다)
   post(P) { pole(P, 0, 0, 3.5, 0.075, '#6a4632'); P.box('#6a4632', 0.7, 0.06, 0.07, 0, 3.28, 0); for (let i = 0; i < 4; i++) P.rock(0.17, Math.sin(i * 1.6) * 0.16, 0.06, Math.cos(i * 1.6) * 0.16, [1, 0.7, 1], 60 + i, C.stoneD, C.stone); impLamp(P, 0.28, 2.9, 0, 1.05); ['#c8302a', '#e8b83a', '#2f8a6c', '#3a6ad0'].forEach((c, i) => P.cyl(c, 0.088, 0.088, 0.07, 8, 0, 2.2 + i * 0.075, 0)); },
 };
@@ -170,18 +170,23 @@ function ring(spot, y0) {
   for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; id.push(a, b, a + 1, a + 1, b, b + 1); }
   const sand = new THREE.BufferGeometry(); sand.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sand.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); sand.setIndex(id); sand.computeVertexNormals();
   const N = 132, R = RING.r + 0.06, P = (u, k) => { const a = u * TAU, w = u * TAU * 34 + k * PI, r = R + Math.cos(w) * 0.062; return [Math.sin(a) * r, at(Math.sin(a) * R, Math.cos(a) * R) + 0.11 + Math.sin(w) * 0.062, Math.cos(a) * r]; };
-  for (const k of [0, 1]) S.sweep(Array.from({ length: N * 3 + 1 }, (_, i) => ({ p: P(i / (N * 3), k), r: 0.078, col: k ? '#d8b25c' : '#e8cc84' })), { seg: 6 });
+  for (const k of [0, 1]) S.sweep(Array.from({ length: N * 2 + 1 }, (_, i) => ({ p: P(i / (N * 2), k), r: 0.078, col: k ? '#d8b25c' : '#e8cc84' })), { seg: 6 });
   for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, x = Math.sin(a) * R, z = Math.cos(a) * R, y = at(x, z); S.orb(0.16, '#c8302a', { pos: [x, y + 0.13, z], scale: [1, 0.8, 1] }, 10, 7); }
   const g = new THREE.Group(), m = new THREE.Mesh(sand, baseMaterial()), rg = S.build(), rope = new THREE.Mesh(rg, baseMaterial()), ol = new THREE.Mesh(outlineGeometry(rg), propOutline({ thick: 0.018 }));
   m.receiveShadow = rope.receiveShadow = rope.castShadow = true; ol.userData.outline = true; g.add(m, rope, ol); g.userData.own = [sand, rg]; return g;
 }
 
+// 바닥에 깐 멍석이 비탈에 묻히지 않게 땅의 기울기를 따라 눕힌다
+const lean = (g, r = 1.8) => {
+  const { x, z } = g.position, n = new THREE.Vector3(groundAt(x - r, z) - groundAt(x + r, z), 2 * r, groundAt(x, z - r) - groundAt(x, z + r)).normalize();
+  g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n)); g.updateMatrixWorld(true);
+};
 // 장터 하나. parts: [{ g, x, z, kind }] 차례로 튀어나온다, lamps: 등불 자리, solids: 비켜 가야 하는 원(세계 좌표)
 export function buildMarket(i) {
   const s = SPOTS[i], root = new THREE.Group(), parts = [], lamps = [], solids = []; root.name = 'nightmarket';
   const add = (g, x, z, yaw, kind, y = null) => { const [wx, wz] = toWorld(s, x, z); g.position.set(wx, y ?? groundAt(wx, wz), wz); g.rotation.y = s.r + yaw; g.updateMatrixWorld(true); root.add(g); parts.push({ g, x: wx, z: wz, kind, y: g.position.y }); return g; };
   const [rx, rz] = toWorld(s, RING.x, RING.z); add(ring(s, groundAt(rx, rz)), RING.x, RING.z, 0, 'ring');
-  for (const [kind, x, z, yaw, hard] of LAY) { const g = add(piece(kind), x, z, yaw, kind), c = Math.cos(yaw), k = Math.sin(yaw); for (const [lx, lz, r] of hard) { const [wx, wz] = toWorld(s, x + lx * c + lz * k, z - lx * k + lz * c); solids.push([wx, wz, r]); } }
+  for (const [kind, x, z, yaw, hard] of LAY) { const g = add(piece(kind), x, z, yaw, kind), c = Math.cos(yaw), k = Math.sin(yaw); if (kind === 'fire' || kind === 'muk') lean(g); for (const [lx, lz, r] of hard) { const [wx, wz] = toWorld(s, x + lx * c + lz * k, z - lx * k + lz * c); solids.push([wx, wz, r]); } }
   // 기둥 사이의 등 줄은 자리마다 땅 높이가 달라 그때그때 짓는다
   { const K = kit(), P = new Part(K), y0 = groundAt(s.x, s.z), top = POSTS.map(([x, z], k) => { const [wx, wz] = toWorld(s, x, z); return [x, groundAt(wx, wz) - y0 + (k === 1 || k === 2 ? 3.35 : 3.4), z]; }); LINES.forEach(([a, b], k) => lampLine(P, top[a], top[b], 5, 0.7, k)); const e = finishKit(K), g = makeGroup(e, 'nm_lines'); g.userData.own = [e.main, e.hull, e.lamp]; add(g, 0, 0, 0, 'lines', y0); }
   const v = new THREE.Vector3();
