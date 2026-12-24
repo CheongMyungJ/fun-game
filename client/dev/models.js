@@ -138,6 +138,10 @@ async function build() {
       });
     }
   }
+  if (want('forms')) {      // 둔갑한 몸. air=1 wet=1 under=1 vy=값 flap=1
+    const M = await imp(() => import('../src/models/monster.js'));
+    if (M) row('forms', ['beom', 'yeo', 'su', 'du'], () => 4.2, (id) => { const m = M.createForm(id); m.air = num('air', 0); m.wet = !!num('wet', 0); m.under = !!num('under', 0); m.vy = num('vy', 0); m.tie(Q.get('tie') || '#d8322c'); if (num('flap', 0)) m.flap?.(); return { obj: m.group, model: m, h: m.height }; });
+  }
   if (want('monsters')) {
     const M = await imp(() => import('../src/models/monster.js'));
     const D = await imp(() => import('@shared/monsters.js'));

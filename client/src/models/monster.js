@@ -13,6 +13,7 @@ import { dunBiped, IRON, ironForm, mireukForm } from './dunmon.js';
 import { northBiped, NORTH_QUAD, NORTH_PAL } from './northmon.js';
 import { reedBiped } from './reedmon.js';
 import { buildHawk, buildCrab } from './reedbeast.js';
+import { designForm } from './formbeast.js';
 import { buildTitan, PartModel } from './titan.js';
 import { sculpt } from './beasts.js';
 import { serpentSkin } from './serpent.js';
@@ -562,6 +563,13 @@ function bipedProto(def, look) {
 // ================================================================== 네 발 짐승
 // 몸통은 꼬리 쪽(-Z) → 가슴(+Z)으로 이어지는 매끈한 관 하나. body 고리: [z, y(H 기준), 반폭, 반높이]
 const QUAD = {
+  otter: {
+    legU: 0.13, legD: 0.14, sw: 0.105, zF: 0.27, zB: -0.29, legR: [0.066, 0.05, 0.043], paw: [0.06, 0.03, 0.105], pawH: 0.036, haunch: 0.105, shoulder: 0.085,
+    body: [[-0.4, 0.02, 0.1, 0.1], [-0.3, 0.02, 0.14, 0.14], [0, 0.02, 0.145, 0.145]],
+    neckAt: [0.07, 0.34], headAt: [0.11, 0.17], jawAt: [-0.05, 0.05], eyesAt: [0.05, 0.1], headK: 1.16,
+    tailAt: [0.02, -0.42], tailSway: 0.2, tailF: 1.5,
+    stance: { body: [-0.05, 0, 0], neck: [-0.1, 0, 0], head: [0.13, 0, 0], legF: [0.1, 0, 0], shinF: [-0.16, 0, 0], legB: [-0.32, 0, 0], shinB: [0.55, 0, 0] },
+  },
   boar: {
     legU: 0.24, legD: 0.2, sw: 0.2, zF: 0.34, zB: -0.36, legR: [0.115, 0.085, 0.066], paw: [0.072, 0.048, 0.1], pawH: 0.058, haunch: 0.16, shoulder: 0.14,
     body: [[-0.62, 0.04, 0.13, 0.15], [-0.5, 0.01, 0.28, 0.3], [-0.24, 0, 0.33, 0.35], [0.04, 0.02, 0.35, 0.38], [0.28, 0.05, 0.355, 0.41], [0.48, 0.04, 0.31, 0.37], [0.6, 0.02, 0.24, 0.3]],
@@ -636,13 +644,14 @@ function planTails(kind, look, s, boss) {
       mk(chain, add3(b0, [sn * 0.05, (cs - 1) * 0.03, 0]), [[sn * up * 0.7, cs * up * 0.75, -bk], [sn * up * 1.1, cs * up * 1.25 + 0.2, -bk * 0.5], d3], [len * lk, len * 1.05 * lk, len * 1.0 * lk]);
     }
   } else if (kind === 'wolf') mk('A', b0, [[0, -0.3, -1], [0, -0.6, -1], [0, -0.5, -1]], [0.2, 0.22, 0.22]);
+  else if (kind === 'otter') mk('A', b0, [[0, -0.35, -1], [0, -0.3, -1], [0, 0.05, -1]], [0.24, 0.23, 0.2]);
   else if (kind === 'tiger') mk('A', b0, [[0, -0.55, -1], [0, -0.75, -0.8], [0, 0.1, -1], [0, 0.9, -0.6]], [0.34, 0.34, 0.32, 0.26]);
   else mk('A', b0, [[0, 0.5, -1], [0, -0.5, -1]], [0.09, 0.13]);
   return tails;
 }
 
 function buildQuad(def, look) {
-  const kind = look.toad ? 'toad' : look.deer ? 'deer' : look.tusks ? 'boar' : (look.stripes || look.tiger) ? 'tiger' : look.tails ? 'fox' : 'wolf';
+  const kind = look.otter ? 'otter' : look.toad ? 'toad' : look.deer ? 'deer' : look.tusks ? 'boar' : (look.stripes || look.tiger) ? 'tiger' : look.tails ? 'fox' : 'wolf';
   const s = QUAD[kind] || NORTH_QUAD[kind];
   const boss = !!def.boss;
   const P = quadPalette(kind, look, boss);
@@ -969,8 +978,9 @@ const DOGS = {
 const TIGER = {
   body: '#f0963a', back: '#d8702a', belly: '#fff4e2', leg: '#ee9038', paw: '#fff0dc', muzzle: '#fff6ea', earIn: '#f4b9a8', nose: '#c4584e', lid: '#a4521e', stripe: '#2c1b1a', ruff: '#fdeed6',
 };
-// 만들 수 있는 몸의 이름: 몬스터 id · 'dog:색' · 'sangun'(시작 화면의 큰 범. 검은 기운에 물들기 전의 산군)
+// 만들 수 있는 몸의 이름: 몬스터 id · 'dog:색' · 'form:짐승'(둔갑한 몸) · 'sangun'(시작 화면의 큰 범. 검은 기운에 물들기 전의 산군)
 function design(key) {
+  if (key.startsWith('form:')) return designForm(key, buildQuad, qx);
   if (key.startsWith('dog:')) return buildQuad({ id: key }, { arch: 'quad', eyes: '#3a2418', scale: 0.5, pal: DOGS[key.slice(4)] });
   if (key === 'sangun') return buildQuad({ id: key }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: TIGER });
   if (MONSTERS[key].look.taint === 'sangun') return buildQuad({ id: 'sangun' }, { ...MONSTERS[key].look, pal: TIGER });      // 같은 몸에 검은 기운이 번진다
@@ -979,7 +989,7 @@ function design(key) {
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
-const DENSE = { sangun: 16000, sangun_dark: 16000, firsttiger: 20000, ropesnake: 13000, geobuk: 46000 };
+const DENSE = { 'form:beom': 15000, 'form:yeo': 12000, 'form:su': 11000, 'form:du': 13000, sangun: 16000, sangun_dark: 16000, firsttiger: 20000, ropesnake: 13000, geobuk: 46000 };
 // 검은 기운: 꼬리와 엉덩이에서 앞으로 번지며 털빛을 삼킨다. 번지는 가장자리는 보랏빛으로 탄다
 const TAINT = ['#1b1828', '#3a2a62', '#7a3df0'].map((c) => new THREE.Color(c));
 function taint(g, dim = 1) {
@@ -1026,6 +1036,7 @@ export function forgeMonster(key) {
 }
 
 export const createDog = (color = 'yellow') => proto('dog:' + color).create();
+export const createForm = (id) => proto('form:' + id).create();
 export const createMountainTiger = () => proto('sangun').create();
 export function createMonster(monsterId) {
   const def = MONSTERS[monsterId] || MONSTERS.imp;

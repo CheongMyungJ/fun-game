@@ -123,7 +123,7 @@ function canine(c) {
   const bell = fox ? 0.02 : 0;
   F.mark((x, y, z) => {
     if (z > hd.z - 0.1 * K && y > hd.y - 0.24 * K) { const u = (y - hd.y) / K, w = (z - hd.z) / K, ax = Math.abs(x) / K; return Math.min(u - (0.018 - bell + 0.03 * sm(0.05, 0.12, ax) + (fox ? -0.02 : 0.012) * sm(0.12, 0.3, w) + 0.006 * Math.sin(w * 90)), 9) + (ax < 0.012 && w > 0.1 && !fox ? 0.03 : 0); }
-    if (z > fz - 0.02 && y > H - 0.3 * bw) { const t = (z - fz) / (hd.z - fz), cy = lerp(H - 0.02, hd.y - 0.07, cl(t, 0, 1)); return y - cy + 0.02 * Math.sin(x * 60) + Math.abs(x) * 0.25 - (z - fz) * 0.2; }
+    if (z > fz - 0.02 && y > H - 0.3 * bw) { const t = (z - fz) / (hd.z - fz), cy = lerp(H - 0.02, hd.y - 0.07, cl(t, 0, 1)); return y - cy + 0.02 * Math.sin(x * 60) + Math.abs(x) * 0.25 - (z - fz) * 0.2 + (Math.abs(x) > s.sw * 0.5 ? sm(H - 0.08, H - 0.2, y) * 0.3 : 0); }
     return y - (H - 0.135 * bw) + 0.012 * Math.sin(z * 55 + x * 20) + (Math.abs(x) > s.sw * 0.75 ? 0.2 : 0);
   }, belly);
   if (P.mark) F.mark((x, y, z) => { const u = (y - hd.y) / K, w = (z - hd.z) / K; return w < 0 || u < 0.03 ? 1 : Math.hypot(x / K / 0.016, (u - 0.112) / 0.036) - 1; }, P.mark);
@@ -137,13 +137,13 @@ function canine(c) {
   J.paint(() => belly); J.mark((x, y, z, nx, ny) => 0.45 - ny, '#8e3a44'); J.mesh(B, { cell: 0.019 * K * D });
   // 이빨
   for (const sx of [1, -1]) {
-    const bone = 'head', iv = '#f7f0e0', t = fox ? 0.8 : 1; horned(B, bone, [h(sx * 0.032, -0.022, ml - 0.03), h(sx * 0.034, -0.045 * t, ml - 0.022), h(sx * 0.032, -0.075 * t, ml - 0.03)], 0.0095 * K, iv, { n: 3 });
-    horned(B, 'jaw', [h(sx * 0.024, -0.035, ml - 0.05), h(sx * 0.027, -0.015, ml - 0.045), h(sx * 0.027, 0.008, ml - 0.05)], 0.007 * K, iv, { n: 2 });
+    const bone = 'head', iv = '#f7f0e0', t = fox ? 0.8 : 1; if (!look.form) horned(B, bone, [h(sx * 0.032, -0.022, ml - 0.03), h(sx * 0.034, -0.045 * t, ml - 0.022), h(sx * 0.032, -0.075 * t, ml - 0.03)], 0.0095 * K, iv, { n: 3 });
+    if (!look.form) horned(B, 'jaw', [h(sx * 0.024, -0.035, ml - 0.05), h(sx * 0.027, -0.015, ml - 0.045), h(sx * 0.027, 0.008, ml - 0.05)], 0.007 * K, iv, { n: 2 });
     // 눈
     const q = F.hit(h(sx * 0.02, 0.055, 0.05), [sx * 0.62, 0.02, 0.78]);
-    eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.007 * K), [q.n[0] * 0.75 + sx * 0.12, q.n[1] * 0.5 + 0.1, q.n[2] * 0.8 + 0.3], sx, { bulge: 1.9, w: (fox ? 0.045 : 0.041) * K, up: 0.028 * K, lo: 0.018 * K, lw: 0.0085 * K, tilt: fox ? 0.4 : 0.32, frown: boss || !fox ? 0.6 : 0.3, col: P.eyeW || '#fff3cf', iris: P.eyes, irisR: 0.0235 * K, pupil: 'slit', line: P.line || P.lid });
+    eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.007 * K), [q.n[0] * 0.75 + sx * 0.12, q.n[1] * 0.5 + 0.1, q.n[2] * 0.8 + 0.3], sx, { bulge: 1.9, w: (fox ? 0.045 : 0.041) * K, up: 0.028 * K, lo: 0.018 * K, lw: 0.0085 * K, tilt: look.form ? 0.3 : fox ? 0.4 : 0.32, frown: look.form ? 0 : boss || !fox ? 0.6 : 0.3, col: P.eyeW || '#fff3cf', iris: P.eyes, irisR: 0.0235 * K, pupil: 'slit', line: P.line || P.lid });
     // 귀
-    const eh = (s.earH ?? (fox ? 0.21 : 0.155)) * K, ew = (fox ? 0.062 : 0.054) * K, eb = h(sx * 0.066, 0.1, -0.02); if (s.flop) ear(B, eb, [sx * 0.8, 0.45, 0.3], [sx * 0.3, -0.6, 0.6], { h: eh * 0.8, w: ew, col: P.back, inn: P.earIn, lean: 0.5 }); else ear(B, eb, [sx * (fox ? 0.34 : 0.3), 1, -0.12], [sx * 0.42, 0, 1], { h: eh, w: ew, col: P.back, tip: P.earTip || P.back, inn: P.earIn, tipAt: 0.6 });
+    const eh = (s.earH ?? (look.form ? 0.175 : fox ? 0.21 : 0.155)) * K, ew = (fox ? 0.062 : 0.054) * K, eb = h(sx * 0.066, 0.1, -0.02); if (s.flop) ear(B, eb, [sx * 0.8, 0.45, 0.3], [sx * 0.3, -0.6, 0.6], { h: eh * 0.8, w: ew, col: P.back, inn: P.earIn, lean: 0.5 }); else ear(B, eb, [sx * (fox ? 0.34 : 0.3), 1, -0.12], [sx * 0.42, 0, 1], { h: eh, w: ew, col: P.back, tip: P.earTip || P.back, inn: P.earIn, tipAt: 0.6 });
   }
   // 불개의 불꽃 갈기, 서리늑대의 얼음 가시
   if (P.glow && !fox) for (let i = 0; i < 15; i++) {
@@ -177,7 +177,7 @@ function canine(c) {
 
 // ---------------------------------------------------------------- 고양이과: 먹범·흑호·산군·장산범
 function feline(c) {
-  const { B, G, rig, H, s, P, K, look } = c, D = c.det, king = !!look.tiger || c.id === 'sangun', silk = look.snow === 'jangsan';
+  const { B, G, rig, H, s, P, K, look } = c, D = c.det, king = !!look.tiger || c.id === 'sangun' || !!look.form, silk = look.snow === 'jangsan';
   const F = new Flesh(rig, { k: 0.09 }), hd = rig.world[rig.index.head], h = (x, y, z) => [hd.x + x * K, hd.y + y * K, hd.z + z * K], bz = s.zB, fz = s.zF, m = king ? 1.08 : 1;
   F.ball([0, H + 0.02, bz - 0.02], [0.2, 0.235, 0.27], { bone: 'body' });
   F.limb([0, H + 0.03, bz + 0.1], [0, H + 0.02, 0.0], 0.205, 0.205, { bone: 'body', k: 0.12, sq: [1.06, 0.98, 1] });
@@ -220,10 +220,10 @@ function feline(c) {
   const J = new Flesh(rig, { k: 0.03 }); J.limb(h(0, -0.066, 0.05), h(0, -0.066, 0.162), 0.05 * K, 0.034 * K, { bone: 'jaw', sq: [0.9, 1.5, 1] }); J.ball(h(0, -0.074, 0.175), [0.032 * K, 0.026 * K, 0.026 * K], { bone: 'jaw' });
   J.paint(() => belly); J.mark((x, y, z, nx, ny) => 0.5 - ny, '#8e3a44'); J.mesh(B, { cell: 0.02 * K * D });
   for (const sx of [1, -1]) {
-    const f = king ? 1.55 : 1.15; horned(B, 'head', [h(sx * 0.034, -0.035, 0.185), h(sx * 0.037, -0.035 - 0.035 * f, 0.195), h(sx * 0.034, -0.035 - 0.07 * f, 0.182)], 0.0125 * K, '#f7f0e0', { n: 4 });
+    const f = look.form ? 0.95 : king ? 1.55 : 1.15; horned(B, 'head', [h(sx * 0.034, -0.035, 0.185), h(sx * 0.037, -0.035 - 0.035 * f, 0.195), h(sx * 0.034, -0.035 - 0.07 * f, 0.182)], 0.0125 * K, '#f7f0e0', { n: 4 });
     horned(B, 'jaw', [h(sx * 0.024, -0.05, 0.165), h(sx * 0.027, -0.03, 0.17), h(sx * 0.027, -0.008, 0.164)], 0.0085 * K, '#f7f0e0', { n: 3 });
     const q = F.hit(h(sx * 0.02, 0.05, 0.02), [sx * 0.52, 0.0, 0.85]);
-    eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.007 * K), [q.n[0] * 0.7 + sx * 0.06, q.n[1] * 0.4 + 0.12, q.n[2] + 0.35], sx, { bulge: 1.9, w: 0.037 * K, up: 0.024 * K, lo: 0.017 * K, lw: 0.0085 * K, tilt: 0.36, frown: 0.7, col: P.eyeW || '#fff0c0', iris: P.eyes, irisR: 0.0215 * K, pupil: 'slit', line: P.lid });
+    eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.007 * K), [q.n[0] * 0.7 + sx * 0.06, q.n[1] * 0.4 + 0.12, q.n[2] + 0.35], sx, { bulge: 1.9, w: 0.037 * K, up: 0.024 * K, lo: 0.017 * K, lw: 0.0085 * K, tilt: 0.36, frown: look.form ? 0.35 : 0.7, col: P.eyeW || '#fff0c0', iris: P.eyes, irisR: 0.0215 * K, pupil: 'slit', line: P.lid });
     ear(B, h(sx * 0.088, 0.105, -0.02), [sx * 0.62, 1, -0.15], [sx * 0.3, 0, 1], { h: 0.08 * K, w: 0.046 * K, round: 1, col: P.back, tip: P.back, inn: P.earIn });
     if (!silk) for (let i = 0; i < 3; i++) lock(B, F, { p: h(sx * 0.052, -0.012 - i * 0.012, 0.19), n: [sx * 0.7, 0, 0.7] }, [sx, 0.12 - i * 0.16, 0.05], { len: 0.13 * K, w: 0.0022 * K, th: 0.0022 * K, up: 0.2, bend: [0, -0.3, -0.35], col: '#ffffff', bone: 'head', row: 3, sink: 0 });
   }
@@ -380,9 +380,51 @@ const W = []; let wi = 0; for (const [z, n] of [[-0.44, 4], [-0.3, 6], [-0.14, 7
   c.F = F; c.h = h;
 }
 
+// ---------------------------------------------------------------- 수달: 긴 허리, 짧은 다리, 넓적한 머리와 굵은 꼬리
+function otter(c) {
+  const { B, G, rig, H, s, P, K } = c, D = c.det, F = new Flesh(rig, { k: 0.08 }), hd = rig.world[rig.index.head], h = (x, y, z) => [hd.x + x * K, hd.y + y * K, hd.z + z * K], bz = s.zB, fz = s.zF, base = P.body, back = P.back, belly = P.belly;
+  F.ball([0, H + 0.01, bz], [0.145, 0.15, 0.19], { bone: 'body' });
+  F.limb([0, H + 0.03, bz + 0.1], [0, H + 0.025, 0.04], 0.142, 0.138, { bone: 'body', k: 0.1, sq: [1, 1.04, 1] });
+  F.ball([0, H + 0.005, fz * 0.62], [0.142, 0.152, 0.23], { bone: 'chest', k: 0.12 });
+  legs(c, F, { hock: 0.03 });
+  F.limb([0, H + 0.045, fz + 0.02], [0, hd.y - 0.02, hd.z - 0.05], 0.132, 0.112, { bone: 'neck', k: 0.12, sq: [0.98, 1, 1] });
+  // 머리: 납작한 정수리, 통통한 뺨, 짧고 뭉툭한 주둥이
+  F.ball(h(0, 0.035, 0.0), [0.112 * K, 0.08 * K, 0.122 * K], { bone: 'head', k: 0.05 });
+  F.ball(h(0.056, 0.0, 0.05), [0.06 * K, 0.056 * K, 0.066 * K], { bone: 'head', both: 1, k: 0.05 });
+  F.ball(h(0, 0.012, 0.115), [0.054 * K, 0.042 * K, 0.06 * K], { bone: 'head', k: 0.05 });
+  F.ball(h(0.03, -0.006, 0.142), [0.036 * K, 0.031 * K, 0.034 * K], { bone: 'head', both: 1, k: 0.02 });
+  F.ball(h(0, 0.026, 0.168), [0.03 * K, 0.02 * K, 0.016 * K], { bone: 'head', k: 0.012 });
+  F.ball(h(0.096, 0.07, -0.052), [0.023 * K, 0.027 * K, 0.014 * K], { bone: 'head', both: 1, k: 0.016 });
+  const inHead = (y, z) => z > hd.z - 0.09 * K && y > hd.y - 0.15 * K;
+  F.paint((x, y, z, nx, ny) => (inHead(y, z) ? mixc(base, back, sm(0.03, 0.1, (y - hd.y) / K) * 0.7) : mixc(base, back, sm(0.1, 0.85, ny) * sm(H - 0.03, H + 0.1, y) * 0.9)));
+  // 뺨과 목, 가슴은 크림빛. 배로 가며 옅어진다
+  F.mark((x, y, z) => {
+    if (inHead(y, z)) { const a = Math.abs(x) / K, u = (y - hd.y) / K, w = (z - hd.z) / K; return u - (0.006 + 0.022 * sm(0.03, 0.09, a) - 0.018 * sm(0.09, 0.13, w)) + 0.004 * Math.sin(w * 80); }
+    if (z > fz - 0.06) { const t = cl((z - fz) / (hd.z - fz), 0, 1); return y - lerp(H - 0.04, hd.y - 0.04, t) + 0.01 * Math.sin(x * 60 + z * 20) + Math.abs(x) * 0.35; }
+    return y - (H - 0.098) + 0.008 * Math.sin(z * 50) + (Math.abs(x) > s.sw * 0.8 ? 0.2 : 0);
+  }, belly);
+  F.mark((x, y, z) => { const w = (z - hd.z) / K; return Math.hypot(x / K / 0.033, ((y - hd.y) / K - 0.03) / 0.02, (w - 0.172) / 0.022) - 1; }, P.nose);
+  F.mark((x, y, z) => { const a = Math.abs(x) / K, w = (z - hd.z) / K, u = (y - hd.y) / K; return w < 0.11 || u > 0.014 || u < -0.034 ? 1 : Math.min(u > -0.022 ? a - 0.0026 : 1, Math.abs(u + 0.024 - a * 0.22) - 0.0026 + (a > 0.042 ? 1 : 0)); }, '#4a2c22');
+  F.mark((x, y, z) => { const a = Math.abs(x) / K; return Math.hypot((a - 0.1) / 0.013, ((y - hd.y) / K - 0.071) / 0.017, ((z - hd.z) / K + 0.034) / 0.013) - 1; }, P.earIn);
+  F.mesh(B, { cell: 0.031 * D, fine: [{ box: [[-0.16, -0.12, -0.08], [0.16, 0.13, 0.21]].map((v) => h(...v)), cell: 0.0145 * K * D }, { box: [[-0.07, -0.06, 0.1], [0.07, 0.055, 0.2]].map((v) => h(...v)), cell: 0.0075 * K * D }, { box: [[-0.5, -0.02, -0.8], [0.5, s.pawH * 2, 0.8]], cell: s.paw[0] * 0.26 * D }] });
+  const J = new Flesh(rig, { k: 0.03 }); J.limb(h(0, -0.036, 0.04), h(0, -0.032, 0.125), 0.044 * K, 0.026 * K, { bone: 'jaw', sq: [0.9, 1.5, 1] }); J.paint(() => belly); J.mark((x, y, z, nx, ny) => 0.55 - ny, '#a8505a'); J.mesh(B, { cell: 0.018 * K * D });
+  for (const sx of [1, -1]) {
+    const q = F.hit(h(sx * 0.02, 0.043, 0.03), [sx * 0.5, 0.05, 0.86]);
+    eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.005 * K), [q.n[0] * 0.7 + sx * 0.1, q.n[1] * 0.4 + 0.1, q.n[2] * 0.8 + 0.4], sx, { bulge: 1.6, w: 0.0262 * K, up: 0.0245 * K, lo: 0.021 * K, lw: 0.0075 * K, tilt: 0.1, frown: 0, col: '#fff3df', iris: P.eyes, irisR: 0.0225 * K, pupil: 'round', pc: '#160e0a', line: P.lid });
+    for (let i = 0; i < 4; i++) lock(B, F, { p: h(sx * 0.052, 0.002 - i * 0.009, 0.15), n: [sx * 0.7, 0, 0.7] }, [sx, 0.16 - i * 0.16, 0.1], { len: 0.115 * K, w: 0.0021 * K, th: 0.0021 * K, up: 0.2, bend: [0, -0.3, -0.35], col: '#ffffff', bone: 'head', row: 3, sink: 0 });
+  }
+  // 물에 젖어 뭉친 털: 목덜미와 등줄기, 엉덩이에만 조금
+  const L = (p, d, dir, o) => lock(B, F, F.hit(p, d), dir, o);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const t = r / 3 + 0.1, a = (i / 5) * 2.6 - 1.3, z = lerp(hd.z - 0.08, fz - 0.02, t), y = lerp(hd.y, H + 0.03, t); L([0, y, z], [Math.sin(a), Math.cos(a), -0.1], [Math.sin(a) * 0.25, -0.1, -1], { len: 0.085, w: 0.032, up: 0.12, bend: [0, -0.15, 0], col: Math.abs(a) < 0.8 ? back : base, tip: P.tuft }); }
+  for (let i = 0; i < 7; i++) L([0, H, lerp(fz * 0.6, bz - 0.06, i / 6)], [i % 2 ? 0.16 : -0.16, 1, 0], [i % 2 ? 0.1 : -0.1, 0, -1], { len: 0.09, w: 0.03, up: 0.12, col: back, tip: P.tuft });
+  for (const sx of [1, -1]) for (let i = 0; i < 3; i++) L(h(0, 0.01 - i * 0.022, 0.0), [sx, 0.1 - i * 0.4, 0.1], [sx * 0.6, -0.4, -0.7], { len: 0.07 * K, w: 0.024 * K, up: 0.22, col: belly, bone: 'head' });
+  tails(c, (t) => 0.082 * (1 - 0.68 * Math.pow(t, 0.9)) * (t > 0.92 ? 0.7 : 1), { r: 0.06, cell: 0.032 * D, n: 11, paint: (u, nx, ny) => mixc(mixc(base, back, sm(0, 0.8, ny)), belly, sm(-0.3, -0.8, ny) * (1 - u) * 0.6), lockCol: () => back, locks: [0, 1, 2].map((i) => [0.93, i * 2.09, 1.3, 0.34, 0]) });
+  c.F = F; c.h = h;
+}
+
 export function sculpt(c) {
   c.det = c.det || 1;
-  const fn = c.look.iron ? ironBeast : { wolf: canine, fox: canine, tiger: feline, boar, deer, toad }[c.kind]; if (!fn) return false;
+  const fn = c.look.iron ? ironBeast : { wolf: canine, fox: canine, tiger: feline, boar, deer, toad, otter }[c.kind]; if (!fn) return false;
   fn(c);
   return true;
 }
