@@ -36,6 +36,7 @@ function matches(o, type, key) {
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;
     case 'trial': return key >= o.floor;
+    case 'hunt': return key >= (o.d || 1);
     case 'homelv': return key >= o.lv;
     case 'dungeon': return o.hard ? key === 'hard' : o.id === key;
     default: return true;   // fish, tradeSell, enhance, elite, chest, event

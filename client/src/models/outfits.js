@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Builder, shade, mix, slider, TAU } from './util.js';
 import { headPt, headCap, fitHat } from './hats.js';
 import { D2R } from './skull.js';
-import { shard, sprig } from './weaponkit.js';
+import { shard, sprig, star, crescent, patchTail, PATCH } from './weaponkit.js';
 
 const PI = Math.PI;
 const SIDES = [['L', 1], ['R', -1]];
@@ -120,10 +120,10 @@ const stripes = (B, S, list, col = INK, lift = 0.004) => { for (const [a0, f0, a
 const WEIGHT = { swordsman: 'heavy', archer: 'mid', mage: 'robe', assassin: 'light' };
 // 단계별 옷감 [윗옷, 자락, 바지]
 const CLOTH = {
-  swordsman: { 2: ['#35508e', '#2b4174', '#d5cfc2'], 3: ['#2c55bb', '#234598', '#e8edf4'], 4: ['#8c2228', '#6e1a20', '#3a2c34'], 5: ['#6b3a22', '#4c2919', '#37281f'], 6: ['#1c4a86', '#163a6c', '#e2f1f4'], 7: ['#3f6aa8', '#2f5488', '#eef3fa'], 8: ['#3f8f5a', '#2f7446', '#fff6de'] },
-  archer: { 2: ['#4a7a56', '#3a6345', '#d9cfb6'], 3: ['#2f8f77', '#25745f', '#e8efe6'], 4: ['#a5342c', '#832822', '#f0e4cc'], 5: ['#8a5528', '#6b401d', '#3a2a20'], 6: ['#1f7f86', '#18656c', '#eef6f0'], 7: ['#6f93c4', '#557aac', '#f2f6fc'], 8: ['#7fb848', '#659a38', '#fff6de'] },
-  mage: { 2: ['#dbe0e8', '#c3cbd8', '#cfd6e0'], 3: ['#eef3fb', '#cfdcf0', '#dfe8f4'], 4: ['#fbf0e4', '#f0dcc8', '#8c2228'], 5: ['#f8e4bf', '#eccf9c', '#4c2919'], 6: ['#e6f8f6', '#c2ebe8', '#1c4a86'], 7: ['#eaf4ff', '#c6dcf4', '#3f6aa8'], 8: ['#fff9e4', '#dcefb8', '#5f9c48'] },
-  assassin: { 2: ['#454056', '#383446', '#33303f'], 3: ['#3a3d68', '#2f3156', '#2e3050'], 4: ['#4a1c30', '#3a1526', '#2c1a26'], 5: ['#3a2820', '#2c1e18', '#2a1e1a'], 6: ['#1a2f58', '#142546', '#152442'], 7: ['#33507f', '#263d64', '#1d2b46'], 8: ['#24573e', '#1b4331', '#1d3a2c'] },
+  swordsman: { 2: ['#35508e', '#2b4174', '#d5cfc2'], 3: ['#2c55bb', '#234598', '#e8edf4'], 4: ['#8c2228', '#6e1a20', '#3a2c34'], 5: ['#6b3a22', '#4c2919', '#37281f'], 6: ['#1c4a86', '#163a6c', '#e2f1f4'], 7: ['#3f6aa8', '#2f5488', '#eef3fa'], 8: ['#3f8f5a', '#2f7446', '#fff6de'], 9: ['#3a4080', '#2b3066', '#efe8f8'] },
+  archer: { 2: ['#4a7a56', '#3a6345', '#d9cfb6'], 3: ['#2f8f77', '#25745f', '#e8efe6'], 4: ['#a5342c', '#832822', '#f0e4cc'], 5: ['#8a5528', '#6b401d', '#3a2a20'], 6: ['#1f7f86', '#18656c', '#eef6f0'], 7: ['#6f93c4', '#557aac', '#f2f6fc'], 8: ['#7fb848', '#659a38', '#fff6de'], 9: ['#5a62ae', '#454c90', '#f1ebfa'] },
+  mage: { 2: ['#dbe0e8', '#c3cbd8', '#cfd6e0'], 3: ['#eef3fb', '#cfdcf0', '#dfe8f4'], 4: ['#fbf0e4', '#f0dcc8', '#8c2228'], 5: ['#f8e4bf', '#eccf9c', '#4c2919'], 6: ['#e6f8f6', '#c2ebe8', '#1c4a86'], 7: ['#eaf4ff', '#c6dcf4', '#3f6aa8'], 8: ['#fff9e4', '#dcefb8', '#5f9c48'], 9: ['#454b96', '#343a7a', '#f1ebfa'] },
+  assassin: { 2: ['#454056', '#383446', '#33303f'], 3: ['#3a3d68', '#2f3156', '#2e3050'], 4: ['#4a1c30', '#3a1526', '#2c1a26'], 5: ['#3a2820', '#2c1e18', '#2a1e1a'], 6: ['#1a2f58', '#142546', '#152442'], 7: ['#33507f', '#263d64', '#1d2b46'], 8: ['#24573e', '#1b4331', '#1d3a2c'], 9: ['#262a54', '#1c2044', '#23264a'] },
 };
 const PLATE_T = {
   2: { p: '#77829a', p2: '#69738a', e: '#343a48', rim: '#a9b3c4', trim: '#c9cfda', sash: '#5a3d2a', br: '#4a5060' },
@@ -133,11 +133,16 @@ const PLATE_T = {
   6: { p: '#2fa8a6', p2: '#258f96', e: '#f3d068', rim: '#ffd76a', trim: '#ffd76a', sash: '#e8483a', br: '#2a8a94' },
   7: { p: '#d3e7fa', p2: '#a9cbee', e: '#5f86b8', rim: '#ffffff', trim: '#ffffff', sash: '#24477e', br: '#86a9d6' },
   8: { p: '#a9d86a', p2: '#86c04c', e: '#5f9a44', rim: '#ffd25e', trim: '#ffd25e', sash: '#e8588a', br: '#4f9048' },
+  9: { p: '#5a63a0', p2: '#474f8a', e: '#c8bcf4', rim: '#f3cf6a', trim: '#f3cf6a', sash: '#ef7f9c', br: '#3a4080' },
 };
 const ICE = '#4f98ee', ICE2 = '#d8f0ff', SNOW = '#ffffff', SNOW2 = '#dfe9f6', PINK = '#ff86ac', PINK2 = '#ffc4d6';
 // 7단계: 얼음 판의 빛깔(결마다 조금씩 다르게)
 const iceCol = (i, j) => mix('#a9cbee', '#f4faff', ((i * 5 + j * 3) % 5) * 0.22);
 const leafCol = (i, j) => ['#a4d468', '#b2dd78', '#9acb5e'][(i * 2 + j) % 3];
+// 9단계: 밤빛 쇠 조각 사이에 조각보의 천 빛깔이 드문드문 섞인다
+const IRON9 = ['#5a63a0', '#4b5390', '#6a74b4', '#424a84'];
+const ironCol = (i, j) => IRON9[(i * 3 + j * 5) % 4];
+const quiltCol = (i, j) => ((i * 7 + j * 3) % 5 === 0 ? PATCH[(i * 2 + j) % PATCH.length] : ironCol(i, j));
 const GAP = (a) => a > 63 * D2R && a < 98 * D2R;          // 앞자락 여밈
 function armour(t, w) {
   const T = PLATE_T[t], heavy = w === 'heavy', robe = w === 'robe', light = w === 'light';
@@ -189,6 +194,15 @@ function armour(t, w) {
       const at = (q) => [(132 - q * 88) * D2R, torso.atY(lerp(yT - 0.004, yB + 0.012, q))];
       B.band(torso, [0, 0.33, 0.66, 1].map((q) => at(q)), 0.02, '#4f9048', { lift: 0.026, sub: 4 });
       [[0.04, 0.05, PINK], [0.2, 0.036, '#ffffff'], [0.36, 0.046, PINK2], [0.52, 0.036, '#ffd84a'], [0.68, 0.046, PINK], [0.84, 0.034, '#ffffff'], [0.98, 0.044, PINK2]].forEach(([q, r, c]) => { const [a, f] = at(q); decal(B, torso, a, f, petals(r, c, 0, 0, 0.026)); });
+    } else if (t === 9) {
+      // 꿈쇠 갑옷: 밤빛 쇠를 네모로 잘라 조각보처럼 이었다. 가슴에 초승달과 별
+      const n = robe ? 3 : 5;
+      tile(B, torso, steps(yB, yT, n), { w: 0.056, h: (H / n) * 1.12, wk: 1.0, shape: 'rect', brick: true, col: quiltCol, edge: T.e, tilt: 0.004, bulge: 0.01, inset: 0.84 });
+      B.band(torso, ringPath(torso, yT + 0.008), 0.02, T.rim, { lift: 0.014 });
+      if (coat) tile(B, coat, robe ? coatRows(coat, L, 7).slice(0, 2) : coatRows(coat, L, heavy ? 5 : 4).slice(light ? 1 : 0), { f: true, w: 0.07, h: 0.075, wk: 1.0, shape: 'rect', brick: true, col: quiltCol, edge: T.e, skip: robe ? null : GAP, tilt: 0.005, bulge: 0.01, inset: 0.84 });
+      const cy = torso.atY(yB + H * (robe ? 0.74 : 0.64)), k = light ? 0.8 : 1;
+      decal(B, torso, 90 * D2R, cy, [{ w: 0.118 * k, h: 0.118 * k, shape: 'disc', col: '#2b3066', inset: 0.88, edge: T.rim, lift: 0.017 }], { bulge: 0.006 });
+      const q = torso.point(PI / 2, cy); crescent(B, [q.x, q.y - L.yC, q.z + 0.03], 0.042 * k, 0.019 * k, PI * 0.2, T.rim, 'z', { bone: 'chest' });
     } else {
       // 용린갑: 청록 비늘에 금테, 가슴의 여의주
       const n = robe ? 3 : 7;
@@ -206,6 +220,7 @@ function armour(t, w) {
       if (t === 5) fur(B, S, [yW + 0.13, yW + 0.1], T.p, IVORY, { w: 0.026, h: 0.05, rot: PI });
       else if (t === 7) { fur(B, S, [yW + 0.135, yW + 0.112], SNOW, SNOW2, { w: 0.026, h: 0.05, rot: PI }); tile(B, S, [yW + 0.08, yW + 0.045], { w: 0.044, h: 0.05, rot: PI / 4, wk: 0.9, shape: 'rect', brick: true, col: iceCol, edge: T.e, tilt: 0.005, bulge: 0.007, lift: 0.003, ref }); }
       else if (t === 8) { tile(B, S, [yW + 0.12, yW + 0.09, yW + 0.06, yW + 0.03], { w: 0.026, h: 0.058, wk: 1.15, shape: 'leaf', brick: true, col: leafCol, edge: T.e, tilt: 0.006, lift: 0.003, inset: 0.74, ref }); decal(B, S, a0, S.atY(yW + 0.13), petals(0.03, PINK, 0, 0, 0.01)); }
+      else if (t === 9) { tile(B, S, [yW + 0.115, yW + 0.075, yW + 0.035], { w: 0.036, h: 0.036, wk: 1, shape: 'rect', brick: true, col: quiltCol, edge: T.e, tilt: 0.004, bulge: 0.006, lift: 0.003, inset: 0.84, ref }); B.band(S, ringPath(S, yW + 0.142), 0.012, T.rim, { lift: 0.006 }); }
       else tile(B, S, [yW + 0.12, yW + 0.09, yW + 0.06, yW + 0.03], { w: 0.03, h: 0.042, rot: PI, shape: t === 3 ? 'rect' : 'scale', col: (i) => (i % 2 ? T.p : T.p2), edge: T.e, tilt: 0.005, lift: 0.003, ref });
     }
   };
@@ -218,6 +233,7 @@ function armourGlow(t, w) {
   return (G, ctx) => {
     const { torso, L } = ctx, y = L.yW + 0.045 + (L.yC + (w === 'robe' ? 0.045 : w === 'light' ? 0.075 : 0.1) - L.yW - 0.045) * 0.7, p = torso.point(PI / 2, torso.atY(y));
     if (t === 8) { for (const s of [1, -1]) { const q = torso.point((90 + s * 58) * D2R, torso.atY(L.yW + 0.075)); G.orb(0.011, '#c8ff8a', { bone: 'chest', pos: [q.x * 1.12, q.y - L.yC, q.z + 0.02] }, 8, 6); } return; }
+    if (t === 9) { const q = torso.point(PI / 2, torso.atY(L.yW + 0.045 + (L.yC + (w === 'robe' ? 0.045 : w === 'light' ? 0.075 : 0.1) - L.yW - 0.045) * (w === 'robe' ? 0.74 : 0.64))); star(G, [q.x + 0.014, q.y - L.yC + 0.012, q.z + 0.034], w === 'light' ? 0.024 : 0.03, '#fff0b0', 'z', { bone: 'chest' }); return; }
     G.orb(t === 7 ? 0.015 : 0.024, t === 7 ? '#a8dcff' : '#7affea', { bone: 'chest', pos: [p.x, p.y - L.yC, p.z + 0.024], scale: [1, 1, 0.7] }, 10, 8);
   };
 }
@@ -230,6 +246,15 @@ function pauldron(B, ctx, Ln, sx, t, T, k) {
     for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; B.cone(0.019, 0.055, 5, i % 3 ? T.p : IVORY, { bone, rot: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5 + PI], order: 'XYZ', pos: [sx * 0.014 + Math.cos(a) * r * 1.0, -0.03, Math.sin(a) * r * 1.06] }); }
     for (const [x, z] of [[0.02, 0.05], [0.045, 0.0], [0.02, -0.05]]) B.box(0.05, 0.012, 0.014, INK, { bone, rot: [0, 0, -sx * 0.6], pos: [sx * (0.014 + x), 0.052 - x * 0.4, z] });
     for (const z of [-0.035, 0, 0.035]) B.cone(0.012, 0.05, 6, IVORY, { bone, rot: [0, 0, -sx * 2.2], pos: [sx * (0.028 + r), -0.004, z] });
+    return;
+  }
+  if (t === 9) {
+    // 쇠동이의 등을 본뜬 견갑: 둥근 쇠 등에 가시 갈기가 줄지어 섰다
+    B.orb(r * 1.1, T.p, { ...o, scale: [1.02, 0.74, 1.1] }, 14, 9);
+    for (let i = 0; i < 2; i++) B.lathe([[r * (1.12 + i * 0.07), -0.026], [r * (1.15 + i * 0.07), -0.019], [r * (1.06 + i * 0.05), 0.004], [r * 0.96, 0.018]], 16, i ? '#474f8a' : '#5a63a0', { bone, rot: tilt, pos: [sx * 0.016, -0.012 - i * 0.026, 0], scale: [1, 1, 1.08] });
+    B.lathe([[r * 1.2, -0.03], [r * 1.245, -0.024], [r * 1.215, -0.015]], 16, T.rim, { bone, rot: tilt, pos: [sx * 0.016, -0.036, 0], scale: [1, 1, 1.08] });
+    for (const [a, l] of [[-1.0, 0.6], [-0.5, 0.85], [0, 1], [0.5, 0.85], [1.0, 0.6]]) B.cone(0.0135 * k, 0.062 * k * l, 6, '#c8bcf4', { bone, rot: [a * 0.85, 0, -sx * 0.62], pos: [sx * (0.03 + Math.cos(a) * 0.012) * k, (0.058 + Math.cos(a) * 0.012) * k, Math.sin(a) * 0.072 * k] });
+    PATCH.slice(0, 5).forEach((c, i) => { const a = (sx > 0 ? 0 : PI) + (i - 2) * 0.42 * sx; B.box(0.004, 0.046, 0.03, c, { bone, rot: [0, -a, 0], pos: [sx * 0.016 + Math.cos(a) * r * 1.16, -0.078, Math.sin(a) * r * 1.24] }); });
     return;
   }
   if (t === 7) {
@@ -277,6 +302,13 @@ function cloudCollar(B, ctx, T, t) {
     fur(B, S, [L.ySh - 0.05, L.ySh - 0.018, L.ySh + 0.014, L.yN - 0.014], SNOW, SNOW2, { h: 0.07 });
     for (const [Ln, sx] of SIDES) { B.orb(0.088, SNOW2, { bone: 'arm' + Ln, pos: [sx * 0.006, 0.0, 0], scale: [1, 0.62, 1.1] }, 10, 7); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; B.cone(0.022, 0.066, 5, i % 3 ? SNOW : SNOW2, { bone: 'arm' + Ln, rot: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5 + PI], order: 'XYZ', pos: [sx * 0.006 + Math.cos(a) * 0.078, -0.032, Math.sin(a) * 0.088] }); } }
     for (const [a, l] of [[-36, 0.08], [-18, 0.1], [18, 0.1], [36, 0.08]]) { const p = S.point((90 + a) * D2R, S.atY(L.ySh - 0.07)); shard(B, [p.x, p.y - L.yC, p.z + 0.012], [0, -1, 0.08], l, 0.0105, ICE, ICE2, { bone: 'chest' }); }
+    return;
+  }
+  if (t === 9) {
+    // 조각보 어깨두르개: 천 조각을 이어 어깨를 덮고 금실로 마무리했다
+    tile(B, S, [L.ySh - 0.052, L.ySh - 0.012, L.ySh + 0.022], { w: 0.062, h: 0.052, wk: 1.0, shape: 'rect', brick: true, col: (i, j) => ((i * 5 + j * 2) % 3 === 0 ? PATCH[(i * 2 + j) % PATCH.length] : ironCol(i, j)), edge: '#c8bcf4', tilt: 0.008, lift: 0.008, bulge: 0.008, inset: 0.86 });
+    B.band(S, ringPath(S, L.yN - 0.012), 0.022, T.rim, { lift: 0.018 });
+    for (const [Ln, sx] of SIDES) { B.orb(0.09, '#4b5390', { bone: 'arm' + Ln, pos: [sx * 0.006, 0.0, 0], scale: [1, 0.6, 1.1] }, 14, 8); B.lathe([[0.083, -0.036], [0.092, -0.031], [0.089, -0.019]], 18, T.rim, { bone: 'arm' + Ln, rot: [0, 0, sx * 0.18], pos: [sx * 0.006, 0, 0], scale: [1, 1, 1.08] }); for (let i = 0; i < 5; i++) { const a = (sx > 0 ? 0 : PI) + (i - 2) * 0.46 * sx; B.box(0.004, 0.05, 0.034, PATCH[i], { bone: 'arm' + Ln, rot: [0, -a, 0], pos: [sx * 0.006 + Math.cos(a) * 0.088, -0.058, Math.sin(a) * 0.095] }); } }
     return;
   }
   if (t === 8) {
@@ -441,7 +473,24 @@ const HEAD = {
     plume(B, '#ffd0dd', '#ff7aa4', 1.18); void R;
   },
 };
-const HEAD_GLOW = { 7: (G, ctx) => { for (const sx of [1, -1]) shard(G, headAt(ctx, sx * 0.76, 0.94, 0.34), [sx * 0.62, 1, -0.1], 0.72 * ctx.d.headR, 0.055 * ctx.d.headR, '#a8dcff', '#e4f5ff', { bone: 'head' }); }, 8: (G, ctx) => { G.orb(0.012, '#d8ff9a', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.4) }, 8, 6); }, 6: (G, ctx) => { G.orb(0.022, '#7affea', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.36), scale: [1, 1.2, 0.7] }, 10, 8); } };
+// 꿈쇠 투구: 쇠동이를 본뜬 둥근 투구. 정수리에 가시 갈기, 양옆에 둥근 귀, 이마에 별
+HEAD[9] = (B, ctx) => {
+  const T = PLATE_T[9], S = dome(B, ctx, [[1.13, -0.02], [1.16, 0.22], [1.09, 0.6], [0.84, 0.95], [0.42, 1.15], [0.12, 1.21], [0, 1.22]], '#474f8a');
+  tile(B, S, [0.95, 1.7, 2.5, 3.3], { f: true, w: 0.062, h: 0.058, wk: 1.0, shape: 'rect', brick: true, col: ironCol, edge: T.e, tilt: 0.004, bulge: 0.01, inset: 0.84 });
+  rim(B, ctx, T.rim, 1.19, -0.06, 0.2);
+  neckGuard(B, ctx, { col: T.p, edge: T.e, rows: 3, len: 0.82, shape: 'rect', rim: T.rim, back: '#2b3066', colFn: (i, j) => ((i + j * 2) % 3 === 0 ? PATCH[(i * 2 + j) % PATCH.length] : ironCol(i, j)) });
+  // 이마에서 뒤통수로 넘어가는 쇠 가시
+  for (let i = 0; i < 7; i++) { const a = 0.5 + i * 0.36, l = [0.24, 0.32, 0.38, 0.4, 0.36, 0.3, 0.22][i], y = Math.sin(a), z = Math.cos(a), P = (q) => [0, 0.12 + y * q, z * q]; horn(B, ctx, [[...P(1.06), 0.085], [...P(1.06 + l * 0.6), 0.055], [0, 0.12 + y * (1.06 + l) + 0.02, z * (1.06 + l) - 0.12, 0.006]], '#5a63a0', '#efeaff', 'head', 6); }
+  for (const sx of [1, -1]) {
+    // 귀
+    B.orb(0.044, '#5a63a0', { bone: 'head', pos: headAt(ctx, sx * 1.02, 0.84, 0.18), rot: [0, sx * 0.5, sx * -0.5], scale: [1, 1.05, 0.45] }, 12, 8);
+    B.orb(0.029, '#ef7f9c', { bone: 'head', pos: headAt(ctx, sx * 1.03, 0.84, 0.32), rot: [0, sx * 0.5, sx * -0.5], scale: [1, 1.05, 0.4] }, 10, 7);
+    for (let i = 0; i < 3; i++) horn(B, ctx, [[sx * (0.5 + i * 0.03), 1.02 - i * 0.05, 0.42 - i * 0.42, 0.06], [sx * (0.62 + i * 0.03), 1.24 - i * 0.05, 0.36 - i * 0.44, 0.04], [sx * (0.7 + i * 0.03), 1.38 - i * 0.05, 0.24 - i * 0.46, 0.005]], '#5a63a0', '#c8bcf4', 'head', 5);
+  }
+  // 이마의 달: 별을 안고 있다
+  crescent(B, headAt(ctx, 0, 0.52, 1.24), 0.044, 0.02, PI / 2, T.rim, 'z', { bone: 'head' });
+};
+const HEAD_GLOW = { 9: (G, ctx) => star(G, headAt(ctx, 0, 0.56, 1.28), 0.036, '#fff0b0', 'z', { bone: 'head' }), 7: (G, ctx) => { for (const sx of [1, -1]) shard(G, headAt(ctx, sx * 0.76, 0.94, 0.34), [sx * 0.62, 1, -0.1], 0.72 * ctx.d.headR, 0.055 * ctx.d.headR, '#a8dcff', '#e4f5ff', { bone: 'head' }); }, 8: (G, ctx) => { G.orb(0.012, '#d8ff9a', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.4) }, 8, 6); }, 6: (G, ctx) => { G.orb(0.022, '#7affea', { bone: 'head', pos: headAt(ctx, 0, 0.5, 1.36), scale: [1, 1.2, 0.7] }, 10, 8); } };
 const HEAD_RIG = { 3: plumeRig(1.44, -0.07), 4: plumeRig(1.36, -0.2), 8: plumeRig(1.4, -0.12) };
 
 // 머리에 쓰는 것은 두상의 너비에 맞춰 좁힌다
@@ -504,6 +553,16 @@ const FEET = {
     for (const s of [1, -1]) sprig(B, [s * 0.036, a + 0.09, -0.02], [s * 0.45, 0.8, -1], 0.085, 0.019, s > 0 ? '#a6e070' : '#7cc850', [s, 0.3, 0], ft);
     flowerAt(B, [0, a + 0.083, 0.095], 0.024, PINK, ft, [-1.0, 0, 0]);
   }) },
+  // 꿈쇠 신: 쇠동이 발을 닮은 뭉툭한 코에 발톱 셋, 정강이에는 조각보
+  9: { set: { boots: '#343a72', bootTop: 0.32, sole: '#f3cf6a' }, fn: eachFoot((B, ctx, S, ft, sx, a) => {
+    const yk = shin(ctx);
+    greave({ rows: 4, w: 0.042, h: 0.054, shape: 'rect', col: quiltCol, edge: '#c8bcf4', inset: 0.84 })(B, ctx, S, yk);
+    B.band(S, ringPath(S, yk - 0.045), 0.022, '#f3cf6a', { lift: 0.008 });
+    decal(B, S, 90 * D2R, S.atY(yk - 0.04), [{ w: 0.052, h: 0.052, shape: 'disc', col: '#2b3066', edge: '#f3cf6a', inset: 0.84, lift: 0.014 }], { bulge: 0.006 });
+    footOrb(B, 0.053, '#5a63a0', [0, a + 0.04, 0.098], [1.02, 0.76, 1.4], ft);
+    for (const x of [-0.03, 0, 0.03]) B.cone(0.0125, 0.04, 6, '#efeaff', { bone: ft, rot: [PI / 2 + 0.35, 0, 0], pos: [x, a + 0.026, 0.176 - Math.abs(x) * 0.5] });
+    for (let i = 0; i < 3; i++) B.cone(0.011, 0.036, 5, '#c8bcf4', { bone: ft, rot: [-0.5, 0, 0], pos: [0, a + 0.09 - i * 0.004, 0.05 + i * 0.032] });
+  }), glow: eachFoot((G, ctx, S, ft, sx) => { const p = S.point(PI / 2, S.atY(shin(ctx) - 0.04)); star(G, [p.x - sx * ctx.d.hipW, -0.04, p.z + 0.022], 0.02, '#fff0b0', 'z', { bone: ft.replace('foot', 'shin') }); }) },
 };
 function feetLook(s, code) {
   if (!code) return;
@@ -534,7 +593,13 @@ const ACC = {
   7(B) { cord(B, 0, -0.026, '#24477e'); knot(B, -0.014, '#24477e', 1.2); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6, x = Math.cos(a), y = Math.sin(a); shard(B, [x * 0.006, -0.078 + y * 0.006, 0.016], [x, y, 0], 0.042, 0.0085, ICE, ICE2, { bone: 'charm', ref: [0, 0, 1] }); for (const s of [1, -1]) B.tube([x * 0.022, -0.078 + y * 0.022, 0.018], [Math.cos(a + s * 0.42) * 0.036, -0.078 + Math.sin(a + s * 0.42) * 0.036, 0.018], 0.003, 0.0016, 4, '#ffffff', { bone: 'charm' }); } for (const [x, l] of [[-0.02, 0.055], [0, 0.085], [0.02, 0.055]]) { B.tube([x, -0.11, 0.013], [x, -0.128, 0.013], 0.0025, 0.0025, 4, '#dfe9f6', { bone: 'charm' }); shard(B, [x, -0.126, 0.013], [0, -1, 0], l, 0.008, ICE, ICE2, { bone: 'charm' }); } },
   8(B) { cord(B, 0, -0.024, '#5c9c48'); knot(B, -0.012, '#5c9c48', 1.2); for (const s of [1, -1]) { B.sweep([[0.004, -0.056, 0.012], [0.03, -0.044, 0.014], [0.056, -0.05, 0.008], [0.074, -0.068, 0.002]].map(([x, y, r]) => ({ p: [s * x, y, 0.016], rx: 0.005, rz: r, col: '#2a3560' })), { seg: 6, bone: 'charm', ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); B.sweep([[0.004, -0.074, 0.008], [0.014, -0.1, 0.007], [0.026, -0.128, 0.002]].map(([x, y, r]) => ({ p: [s * x, y, 0.015], rx: 0.004, rz: r, col: '#2a3560' })), { seg: 5, bone: 'charm', ref: [1, 0, 0], capStart: 'round', capEnd: 'round' }); } orbC(B, 0.02, '#2a3560', 0, -0.062, [0.9, 1.3, 0.8], 0.018); orbC(B, 0.0135, '#fff6ea', 0, -0.072, [0.9, 1.3, 0.7], 0.028); orbC(B, 0.009, '#d8583a', 0, -0.05, [1.1, 0.8, 0.8], 0.032); for (const [x, y, r, c] of [[-0.03, -0.098, 0.016, PINK], [0.03, -0.1, 0.014, '#ffd84a']]) flowerAt(B, [x, y, 0.024], r, c, 'charm'); for (const [x, c] of [[-0.03, '#ff86ac'], [0.03, '#8fd45a']]) tasselAt(B, x, -0.112, c, 0.095); },
 };
-const ACC_GLOW = { 7: (G) => G.orb(0.011, '#a8dcff', { bone: 'charm', pos: [0, -0.078, 0.022] }, 8, 6), 6: (G) => G.orb(0.02, '#7affea', { bone: 'charm', pos: [0, -0.074, 0.016] }, 10, 8) };
+// 꿈쇠 노리개: 초승달에 걸터앉은 별, 아래로 조각보 드림
+ACC[9] = (B) => {
+  cord(B, 0, -0.026, '#ef7f9c'); knot(B, -0.014, '#ef7f9c', 1.2);
+  crescent(B, [0, -0.074, 0.016], 0.042, 0.02, PI * 0.35, '#f3cf6a', 'z', { bone: 'charm' });
+  for (const [x, l, s] of [[-0.02, 0.085, 0], [0, 0.11, 2], [0.02, 0.085, 4]]) patchTail(B, [x, -0.112, 0.014], [0, -1, 0.04], l, 0.0095, s, { bone: 'charm', ref: [0, 0.05, 1] });
+};
+const ACC_GLOW = { 9: (G) => star(G, [0.006, -0.068, 0.024], 0.03, '#fff0b0', 'z', { bone: 'charm' }), 7: (G) => G.orb(0.011, '#a8dcff', { bone: 'charm', pos: [0, -0.078, 0.022] }, 8, 6), 6: (G) => G.orb(0.02, '#7affea', { bone: 'charm', pos: [0, -0.074, 0.016] }, 10, 8) };
 // 늘어뜨린 채(-Y)로 만든 장신구를 쉬는 방향으로 돌려 붙인다
 const hang = (fn) => (B, ctx) => {
   const T = new Builder(), C = ctx.rests.charm;
@@ -958,6 +1023,38 @@ const COSTUME = {
         for (let i = 0; i < 6; i++) decal(B, S, PI / 2, n * (0.2 + i * 0.12), [{ w: 0.02, h: 0.055, shape: 'leaf', rot: PI, col: '#c86f1c', lift: 0.003 }]);
       });
       s.extras.push((B, ctx) => { const S = ctx.torso, L = ctx.L; fur(B, S, [L.ySh - 0.02, L.ySh + 0.012, L.ySh + 0.034], TIGER, IVORY, { h: 0.075 }); const p = S.point(PI / 2, S.atY(L.ySh - 0.05)); for (const sx of [1, -1]) B.orb(0.034, TIGER, { bone: 'chest', pos: [sx * 0.03, L.ySh - L.yC - 0.056, p.z + 0.018], scale: [1, 0.8, 0.7] }, 10, 7); for (const sx of [1, -1]) for (const x of [0.016, 0.032, 0.046]) B.cone(0.006, 0.026, 5, '#fffaf0', { bone: 'chest', rot: [PI - 0.3, 0, 0], pos: [sx * x, L.ySh - L.yC - 0.086, p.z + 0.03] }); });
+    },
+    // 혼불 한 쌍: 어깨 곁에 떠서 따라다니는 작은 불. 얼굴이 있다
+    wisp: (s) => {
+      const F = [[0.004, -0.062], [0.034, -0.05], [0.052, -0.02], [0.053, 0.012], [0.041, 0.048], [0.022, 0.086], [0.006, 0.126], [0.001, 0.14]], C2 = { R: ['#5fd0ff', '#dffbff', '#a8f0ff'], L: ['#8f7bff', '#efe6ff', '#cbbcff'] };
+      s.rigs.push(() => ({ bones: SIDES.map(([n, sx]) => ['wisp' + n, 'chest', sx * 0.37, sx > 0 ? 0.17 : 0.31, -0.13]), dangles: SIDES.map(([n, sx]) => ({ name: 'wisp' + n, rest: [sx * 0.06, 0.42, -0.08], grav: 0.02, hold: 0.7, drag: 0.16, k: 26, damp: 3, max: 0.9, sway: 0.5 })) }));
+      s.extras.push((B) => { for (const [n, sx] of SIDES) { const b = 'wisp' + n, k = sx > 0 ? 1 : 0.8, [c] = C2[n]; B.lathe(F.map(([r, y]) => [r * k, y * k]), 14, c, { bone: b }); for (const ex of [1, -1]) B.orb(0.0085 * k, '#1c2a4a', { bone: b, pos: [ex * 0.018 * k, 0.004, 0.049 * k], scale: [1, 1.35, 0.6] }, 7, 5); } });
+      s.glow.push((G) => { for (const [n, sx] of SIDES) { const b = 'wisp' + n, k = sx > 0 ? 1 : 0.8, [, hi, mid] = C2[n]; G.lathe(F.map(([r, y]) => [r * k * 0.66, y * k * 0.6 - 0.012]), 12, hi, { bone: b, pos: [0, 0, 0.026 * k] }); for (const [x, y, r] of [[0.062, 0.05, 0.011], [-0.058, 0.09, 0.008], [0.03, 0.17, 0.007]]) G.orb(r * k, mid, { bone: b, pos: [x * k, y * k, 0] }, 7, 5); } });
+    },
+    // 쇠동이 포대기: 조각보에 싸여 등에 업힌 아기 불가사리. 어깨 너머로 코를 내밀고 졸다 깨다 한다
+    soedong: (s) => {
+      s.rigs.push(() => ({ bones: [['calfH', 'chest', 0.02, 0.2, -0.235], ['calfN', 'calfH', 0.0, -0.022, 0.085]], dangles: [{ name: 'calfN', rest: [0.35, -0.75, 0.5], grav: 0.5, hold: 0.9, drag: 0.08, k: 30, damp: 3, max: 0.8, sway: 0.22 }] }));
+      s.extras.push((B, ctx) => {
+        // 업힌 몸을 감싼 천 조각들
+        const at = (a, v) => { const q = Math.pow(Math.sin(PI * (0.16 + v * 0.72)), 0.62), r = 0.16 * q; return [Math.sin(a) * r * 1.02, -0.215 + v * 0.36, -0.215 - Math.cos(a) * r * 0.86]; };
+        B.orb(0.142, '#6d78b0', { bone: 'chest', pos: [0, -0.04, -0.215], scale: [1, 1.15, 0.84] }, 14, 10);
+        for (let r = 0; r < 5; r++) for (let i = 0; i < 9; i++) { const a0 = -2.1 + i * 0.467, a1 = a0 + 0.45, v0 = r / 5 + 0.004, v1 = (r + 1) / 5 - 0.012; B.sweep([v0, (v0 + v1) / 2, v1].map((v) => { const p0 = at(a0, v), p1 = at(a1, v), m = [(p0[0] + p1[0]) / 2, p0[1], (p0[2] + p1[2]) / 2]; return { p: m, rx: Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) / 2 + 0.001, rz: 0.008, col: PATCH[(r * 2 + i * 5) % PATCH.length] }; }), { seg: 6, bone: 'chest', ref: [Math.sin((a0 + a1) / 2), 0, -Math.cos((a0 + a1) / 2)], capStart: 'flat', capEnd: 'flat' }); }
+        B.band(ctx.torso, ringPath(ctx.torso, ctx.L.yC - 0.03), 0.034, '#ef7f9c', { lift: 0.02 }); strap(B, ctx, '#ef7f9c', 0.03);
+        // 머리
+        const b = 'calfH', C1 = '#95a3d6', C2 = '#626da6';
+        B.orb(0.112, C1, { bone: b, pos: [0, 0, 0], scale: [1.06, 0.98, 0.96] }, 18, 13);
+        for (const x of [1, -1]) {
+          B.orb(0.062, C1, { bone: b, pos: [x * 0.052, -0.034, 0.05], scale: [1, 0.86, 0.9] }, 12, 8);
+          B.orb(0.054, C2, { bone: b, pos: [x * 0.126, 0.05, -0.012], rot: [0, x * 0.5, -x * 0.6], scale: [1, 1.1, 0.34] }, 14, 9); B.orb(0.04, '#f39ab0', { bone: b, pos: [x * 0.13, 0.05, 0.002], rot: [0, x * 0.5, -x * 0.6], scale: [1, 1.1, 0.32] }, 12, 8);
+          B.orb(0.0235, '#fffdf6', { bone: b, pos: [x * 0.05, 0.022, 0.09], rot: [0, x * 0.5, 0], scale: [1, 1.12, 0.5] }, 12, 8); B.orb(0.0185, '#4a4e9a', { bone: b, pos: [x * 0.051, 0.021, 0.0965], rot: [0, x * 0.5, 0], scale: [1, 1.12, 0.42] }, 12, 8); B.orb(0.0105, '#141630', { bone: b, pos: [x * 0.052, 0.021, 0.102], rot: [0, x * 0.5, 0], scale: [1, 1.12, 0.4] }, 10, 7); B.orb(0.005, '#ffffff', { bone: b, pos: [x * 0.052 + 0.007, 0.031, 0.1055] }, 6, 5);
+          B.orb(0.014, '#ef9fb8', { bone: b, pos: [x * 0.083, -0.02, 0.078], scale: [1, 0.7, 0.6] }, 8, 6);
+          B.cone(0.0085, 0.034, 6, IVORY, { bone: b, rot: [1.9, 0, 0], pos: [x * 0.038, -0.066, 0.1] });
+          B.orb(0.036, C1, { bone: 'chest', pos: [x * 0.092, 0.128, -0.155], scale: [1, 0.8, 1.1] }, 10, 7); for (const q of [-0.014, 0, 0.014]) B.orb(0.0075, IVORY, { bone: 'chest', pos: [x * 0.092 + q, 0.124, -0.118] }, 6, 5);
+        }
+        for (const [z, y, l] of [[0.05, 0.095, 0.045], [0.014, 0.106, 0.058], [-0.026, 0.104, 0.06], [-0.062, 0.088, 0.055]]) for (const x of [0, 0.045, -0.045]) B.cone(x ? 0.0095 : 0.0115, x ? l * 0.8 : l, 5, x ? '#5a659c' : '#46507e', { bone: b, rot: [-(0.05 - z) * 6, 0, -x * 8], pos: [x, y - Math.abs(x) * 0.28 + l * 0.35, z - l * 0.1] });
+        B.sweep([[0, 0, -0.01, 0.036], [0.028, -0.052, 0.03, 0.029], [0.052, -0.1, 0.055, 0.0235], [0.068, -0.13, 0.08, 0.0245]].map(([x, y, z, r], i) => ({ p: [x, y, z], r, col: C1 })), { seg: 10, bone: 'calfN', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+        B.orb(0.0225, '#f39ab0', { bone: 'calfN', pos: [0.071, -0.136, 0.086] }, 10, 7);
+      });
     },
     wings: (s) => {
       const rest = (sx) => [sx * 0.86, 0.24, -0.46];

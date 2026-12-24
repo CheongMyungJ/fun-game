@@ -1,0 +1,23 @@
+/* 할 거리 길잡이 */
+.hg { height: 100%; } .hg h4 { margin: 12px 2px 6px !important; }
+.hg-pic { display: block; } .hg-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hg-tops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.hg-big { position: relative; height: 164px; border-radius: 16px; overflow: hidden; text-align: left; background: #0c1120; box-shadow: 0 6px 18px rgba(4, 7, 16, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.08); isolation: isolate; }
+.hg-big > .hg-pic { position: absolute; inset: 0; z-index: -1; } 
+  .hg-pic + .hg-top::before { content: ''; position: absolute; left: -10px; right: -10px; top: 50px; height: 114px; z-index: -1; background: linear-gradient(180deg, rgba(10, 14, 26, 0), rgba(10, 14, 26, 0.86) 52%, rgba(10, 14, 26, 0.95)); }
+.hg-big:active { transform: scale(0.985); } .hg-big.now { box-shadow: 0 6px 18px rgba(4, 7, 16, 0.4), inset 0 0 0 2px var(--c); }
+.hg-top { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; justify-content: space-between; align-items: center; }
+.hg-clock { padding: 2px 8px; border-radius: 99px; background: rgba(10, 14, 26, 0.72); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hg-in { position: absolute; left: 13px; right: 62px; bottom: 11px; } .hg-in h3 { margin: 0; font-family: var(--font-title); font-size: 20px; line-height: 1.2; } .hg-in p { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--paper-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hg-go { position: absolute; right: 11px; bottom: 12px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 0; color: var(--on-accent); background: var(--accent); } .hg-go i { display: block; } .hg-go svg { width: 21px; height: 21px; display: block; }
+.hg-tag { display: inline-block; padding: 1px 7px; border-radius: 99px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1.55; background: rgba(20, 26, 44, 0.78); color: var(--paper-2); }
+.hg-tag.ready { background: var(--accent); color: var(--on-accent); } .hg-tag.now { background: #ff5f57; color: #fff; } .hg-tag.new { background: #6fe0a4; color: #06281a; } .hg-row .hg-tag { margin-left: 7px; vertical-align: 1px; } .hg-row .hg-tag.day, .hg-row .hg-tag.done { background: rgba(178, 198, 255, 0.14); }
+.hg-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.hg-row { display: flex; align-items: center; gap: 11px; min-height: 58px; padding: 7px 12px 7px 7px; border-radius: 13px; background: var(--fill); text-align: left; } .hg-row:active:not(.still) { background: var(--fill-3); }
+.hg-row .hg-pic { flex: none; width: 46px; height: 46px; border-radius: 11px; overflow: hidden; } .hg-row > div { flex: 1; min-width: 0; } .hg-row b { display: block; font-size: 14px; line-height: 1.3; } .hg-row div > span { display: block; font-size: 12px; line-height: 1.35; color: var(--paper-2); }
+.hg-row small { display: block; font-size: 11px; line-height: 1.35; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hg-row.done { opacity: 0.6; }
+.hg-dots { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 44px; } .hg-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(178, 198, 255, 0.2); } .hg-dots i.on { background: var(--c); } .hg-dots b { font-size: 12px; white-space: nowrap; }
+.hg-soon { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding-bottom: 4px; } .hg-soon > div { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 9px; padding: 8px 11px; border-radius: 13px; border: 1px dashed rgba(178, 198, 255, 0.22); }
+.hg-soon i { grid-row: span 2; color: var(--c); opacity: 0.85; } .hg-soon svg { width: 26px; height: 26px; display: block; } .hg-soon b { font-size: 13px; line-height: 1.3; } .hg-soon em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--gold); white-space: nowrap; } .hg-soon small { grid-column: 2 / -1; font-size: 11px; line-height: 1.35; color: var(--paper-dim); }
+@media (max-width: 760px) { .hg-soon { grid-template-columns: 1fr 1fr; } .hg-row small { display: none; } }
+@media (max-height: 340px) { .hg-big { height: 134px; } }

@@ -1,6 +1,10 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
 import { FOLD, cleanFold } from '../../shared/folding.js';
 import { handleFold } from './folding.js';
+import { HUNT, DREAMS, RULES } from '../../shared/dreamhunt.js';
+import { cleanInsight } from '../../shared/insight.js';
+import { handleHunt } from './dreamhunt.js';
+import { leaveTrial } from './trial.js';
 import { SPOTS, cleanNm, toWorld as marketAt } from '../../shared/nightmarket.js';
 import { ST_SHADE, ST_LUMP } from '../../shared/protocol.js';
 import { spotNow, updateNight } from './nightmarket.js';
@@ -19,10 +23,11 @@ import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
 import { collect } from '../../shared/looks.js';
-import { walkable, landNo } from '../../shared/world.js';
+import { walkable, landNo, NPC_BY_ID } from '../../shared/world.js';
 import { FISH, FISH_IDS, FISH_RANK } from '../../shared/fishing.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
 import { recalc } from './player.js';
+import { killPlayer } from './combat.js';
 import { killMonster, createMonster, spotNear } from './monsters.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
 import { awaken } from './awaken.js';
@@ -161,6 +166,7 @@ function cheat(world, p, cmd, a) {
       world.sendInv(p);
       break;
     }
+    case 'die': killPlayer(world, p, 0); break;
     case 'heal':
       if (p.dead) return;
       p.hp = p.stats.mhp; p.mp = p.stats.mmp; p.sta = STAMINA_MAX;
@@ -266,6 +272,15 @@ function cheat(world, p, cmd, a) {
       { const s = spotNow(world), [x, z] = marketAt(s, 0, 11.5); if (!p.run) world.teleport(p, x, z, s.r + Math.PI); }
       break;
     }
+    case 'dream': {       // /dream 깊이 [꿈 번호 규칙,규칙]: 쇠동이의 꿈 그 깊이로 들어간다. /dream ins n: 깨달음 n점. /dream off: 이번 주의 꿈으로 되돌린다
+      if (a[0] === 'off') { world.dreamOver = null; break; }
+      if (a[0] === 'ins') { p.ins = cleanInsight({ n: Number(a[1]) || 0 }); recalc(p); world.sendStats(p); world.send(p, { t: 'ins', ins: p.ins }); break; }
+      if (a[1] !== undefined) world.dreamOver = { n: clamp(Math.floor(Number(a[1])), -1, DREAMS.length - 1), rules: a[2] ? a[2].split(',').filter((k) => Object.hasOwn(RULES, k)) : null };
+      const d = clamp(Math.floor(Number(a[0])) || 1, 1, HUNT.max); p.hunt.best = Math.max(p.hunt.best, d - 1); p.lastTrialAt = 0; p.lastCombatAt = 0;
+      if (p.run) leaveTrial(world, p);
+      const n = NPC_BY_ID[HUNT.npc]; world.teleport(p, n.x - 2, n.z, Math.PI / 2); handleHunt(world, p, { a: 'go', d, solo: true });
+      break;
+    }
     case 'ink': p.ink = { n: 9, at: world.now }; world.send(p, { t: 'ink', ink: inkOut(world, p) }); break;
     case 'awk':           // 각성을 켜고 끈다
       if (p.awk.on) { p.awk.on = 0; p.two = 0; world.send(p, { t: 'awk', s: 'end', why: 'quit', sec: 0, awk: p.awk }); } else awaken(world, p);
@@ -283,6 +298,6 @@ function cheat(world, p, cmd, a) {
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /mate 동료 [정], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /die, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /mate 동료 [정], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

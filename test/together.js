@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { check, step, api, Bot, sleep, serverErrors, runSuite, join, startServer, stopServer } from './harness.js';
 import { BAZAAR, bazaarFee } from '../shared/bazaar.js';
 import { GUILD, guildQuests } from '../shared/guild.js';
+import { NPC_BY_ID } from '../shared/world.js';
 
 const ENV = { AUTH_LIMIT: '1000', REGISTER_LIMIT: '1000', MAX_CONN_PER_IP: '60' };
 const sys = (re) => (g) => g.t === 'sys' && re.test(g.text);
@@ -346,7 +347,53 @@ async function crash(srv) {
   bots.forEach((b) => b.close());
 }
 
+// ---------------------------------------------------------------- 남은 발자취
+async function trace(srv) {
+  let a = await join('tr_a', '초롱'), b = await join('tr_b', '여울', 'mage');
+  const tr = (s, f = () => true) => (g) => g.t === 'tr' && g.s === s && f(g);
+  check('넋: 들어오면 남은 넋과 내 기록이 온다', !!a.log.find(tr('init', (g) => Array.isArray(g.souls) && Array.isArray(g.tr.w))));
+  await a.tp(-30, 120); await b.tp(-29, 121.5);
+  let ma = a.mark(), mb = b.mark();
+  a.cmd('/die');
+  const { soul } = await b.waitFor(tr('add', (g) => g.soul.n === '초롱'), mb, 2000, '넋');
+  check('넋: 쓰러진 자리에 남고 계정 번호는 보내지 않는다', Math.hypot(soul.x + 30, soul.z - 120) < 1.5 && soul.acc === undefined && soul.char === undefined, JSON.stringify(soul));
+  a.send({ t: 'tr', a: 'words', w: 4 });
+  await b.waitFor(tr('words', (g) => g.id === soul.id && g.w === 4), mb, 2000, '남길 말');
+  // 남이 달랜다
+  const gold0 = b.me.gold; mb = b.mark();
+  b.send({ t: 'tr', a: 'soothe', id: soul.id });
+  await b.waitFor(tr('start'), mb, 1500, '달래기 시작');
+  await b.waitFor(tr('done', (g) => g.who === '초롱' && g.gold > 0 && g.xp > 0), mb, 5000, '달램');
+  await a.waitFor(tr('eased', (g) => g.by === '여울'), ma, 1500, '달래졌다는 소식');
+  const mail = await a.waitFor((g) => g.t === 'mail' && g.list.some((m) => m.kind === 'soul' && m.gold > 0 && m.items.length), ma, 2500, '보답 우편');
+  check('넋: 달랜 이도 쓰러졌던 이도 보답을 받는다', b.me.gold > gold0 && !!mail);
+  a.send({ t: 'respawn' }); await sleep(100);
+  // 스스로는 달랠 수 없고, 접속하지 않은 사람에게도 보답이 간다
+  mb = b.mark(); await sleep(3200); a.send({ t: 'respawn' }); await a.waitFor((g) => g.t === 'revive', ma, 6000, '깨어남');
+  await a.tp(-30, 120); a.cmd('/die'); const s2 = (await b.waitFor(tr('add', (g) => g.soul.n === '초롱'), mb, 2000, '두 번째 넋')).soul;
+  await sleep(3600); a.send({ t: 'respawn' }); await a.waitFor((g) => g.t === 'revive', a.mark() - 5, 3000, '깨어남').catch(() => 0); await a.tp(-30, 121);
+  ma = a.mark(); a.send({ t: 'tr', a: 'soothe', id: s2.id }); await a.waitFor(sys(/스스로 달랠 수 없/), ma, 1500, '제 넋');
+  a.close(); await sleep(80); mb = b.mark(); b.send({ t: 'tr', a: 'soothe', id: s2.id }); await b.waitFor(tr('done'), mb, 5000, '없는 사람의 넋');
+  const n = new Bot('초롱'); Object.assign(n, { token: a.token, charId: a.charId, name: a.name }); await n.connect(a.token, a.charId); a = n;
+  const late = await a.waitFor(msg('mail'), 0, 2500, '우편'); check('넋: 자리를 비운 사람에게도 보답이 남는다', late.list.filter((m) => m.kind === 'soul').length === 2, JSON.stringify(late.list.map((m) => m.kind)));
+  // 나그네의 넋: 사연은 한 사람에게 한 번
+  mb = b.mark(); await b.tp(-44, 150.6); b.send({ t: 'tr', a: 'soothe', id: 'w01' });
+  const w = await b.waitFor(tr('done', (g) => g.id === 'w01'), mb, 5000, '나그네'); check('나그네: 사연이 책에 적힌다', w.fresh === 1 && w.tr.w.includes('w01'));
+  mb = b.mark(); b.send({ t: 'tr', a: 'soothe', id: 'w01' }); b.send({ t: 'tr', a: 'soothe', id: 'constructor' }); b.send({ t: 'tr', a: 'soothe', id: 99999 }); b.send({ t: 'tr' }); await sleep(250);
+  check('나그네: 같은 날 두 번은 안 된다', !b.log.slice(mb).some(tr('start')));
+  // 이야기꾼: 실제로 있었던 일(넋을 달랜 여울)을 초롱에게 들려준다
+  const T = NPC_BY_ID.teller_beomgol; ma = a.mark(); mb = b.mark(); await a.tp(T.x + 0.4, T.z + 1.2);
+  let tale = null; for (let i = 0; i < 12 && !tale?.real; i++) { const m = a.mark(); a.send({ t: 'tr', a: 'tell' }); tale = (await a.waitFor(tr('tale'), m, 2500, '이야기')).tale; if (i % 4 === 3) await sleep(10100); }
+  check('이야기꾼: 있었던 일을 들려준다', tale.real === 1 && tale.who === '여울' && tale.lines.length >= 4, JSON.stringify(tale));
+  check('이야기꾼: 주인공은 이야기값을 받는다', !!await b.waitFor(sys(/이야기값/), mb, 1500, '이야기값'));
+  // 서버를 다시 켜도 남는다
+  await b.tp(20, 120); mb = b.mark(); b.cmd('/die'); await a.waitFor(tr('add', (g) => g.soul.n === '여울'), 0, 2000, '여울의 넋'); await sleep(100);
+  a.close(); b.close(); await stopServer(srv, true); Object.assign(srv, await startServer(ENV, srv.dataDir));
+  const c = new Bot('초롱'); await c.connect(a.token, a.charId); const init = await c.waitFor(tr('init'), 0, 2500, '다시'); check('넋: 서버를 다시 켜도 남는다', init.souls.some((s) => s.n === '여울')); c.close();
+}
+
 await runSuite('함께하기', async (srv) => {
+  await step('발자취', () => trace(srv));
   await step('친구', friends);
   await step('문파', () => guild(srv));
   await step('장터', () => market(srv));

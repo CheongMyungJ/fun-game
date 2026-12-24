@@ -3,7 +3,8 @@ import { buildAction } from '../../shared/growth.js';
 import { SWAP } from '../../shared/awaken.js';
 import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
-import { walkable, TOWNS, DUSK_CAMP, landNo, isDusk } from '../../shared/world.js';
+import { walkable, TOWNS, DUSK_CAMP, landNo, isDusk, ALTAR } from '../../shared/world.js';
+import { onQuilt } from '../../shared/dreamhunt.js';
 import { inShape } from '../../shared/geom.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
@@ -13,6 +14,7 @@ import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
 import { gridOf, onTop } from './aoi.js';
 import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal } from './effects.js';
+import { leaveSoul } from './trace.js';
 import { trialDeath, leaveTrial } from './trial.js';
 import { dunRise, carryEnd } from './dungeon.js';
 import { carryHurt } from './errand.js';
@@ -57,7 +59,7 @@ function crossesSolid(x0, z0, x1, z1, dist) {
 }
 
 // 사람의 걸음으로 갈 수 있나
-const footWalk = (world, p, x, z, dist) => walkable(x, z) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
+const footWalk = (world, p, x, z, dist) => walkable(x, z) && (!p.run?.hunt || onQuilt(x - ALTAR.x, z - ALTAR.z, 0.6)) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
 
 // 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다. y: 뜨거나 잠긴 짐승의 높이
 export function applyMove(world, p, x, z, r, mv, y) {
@@ -433,6 +435,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   const cut = guardCut(world, p) * (p.draw && world.now < p.draw.until ? 1 - DRAW.cut : 1);
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
   if (p.run?.pro) dmg = proHurt(world, p, srcId);
+  if (p.run?.take > 1) dmg = Math.round(dmg * p.run.take);
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');
@@ -471,8 +474,10 @@ export function killPlayer(world, p, byId) {
   world.sendNear(p, { t: 'die', id: p.id, by: byId || 0 });
   p.sent.hp = 0;
   world.send(p, { t: 'me', hp: 0 });
+  const hadDuel = !!p.duel;
   if (p.duel) endDuel(world, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'death');
   if (p.run) trialDeath(world, p);
+  else if (!hadDuel) leaveSoul(world, p, byId);
 }
 
 function respawnPoint(p) {
@@ -491,6 +496,7 @@ export function handleRespawn(world, p) {
   const now = world.now;
   if (!p.dead || now < p.deadAt + DEATH.respawnDelay * 1000 - 100) return;
   if (p.run?.dun) return dunRise(world, p);
+  if (p.run?.hunt && p.mem.rise) return;      // 곧 저절로 일어난다
   if (p.run) return leaveTrial(world, p);      // 시련에서 쓰러졌으면 포기하고 나간다
   p.dead = false;
   p.hp = Math.ceil(p.stats.mhp * 0.5);

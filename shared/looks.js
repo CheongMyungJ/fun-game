@@ -2,7 +2,7 @@
 //   고름(sel[부위]): 없음 = 지금 찬 장비의 모습 | '-' = 직업의 기본 차림 | 'x' = 아무것도 걸치지 않음(머리·얼굴) | 옷장에 있는 물건 id
 //   빛깔(dye): 부위에 들인 물(dye.js)
 //   옷장(own): 한 번이라도 찬 장비와 꾸미기 장비의 id
-//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'8' | 꾸미기 장비의 look | 'x' | ''(기본 차림). 그 뒤에 생김새 부호와 물들인 빛깔(dye.js)이 붙는다
+//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'9' | 꾸미기 장비의 look | 'x' | ''(기본 차림). 그 뒤에 생김새 부호와 물들인 빛깔(dye.js)이 붙는다
 import { ITEMS } from './items.js';
 import { EQUIP_SLOTS } from './constants.js';
 import { cleanFace } from './face.js';
@@ -66,7 +66,7 @@ export function parseLook(str) {
   const a = String(str || '').split('.'), out = {};
   LOOK_SLOTS.forEach((s, i) => {
     const v = a[i] || '';
-    out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && /^[1-8]$/.test(v)) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
+    out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && /^[1-9]$/.test(v)) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
   });
   out.fc = cleanFace(a[LOOK_SLOTS.length]); out.dye = cleanDye(a[LOOK_SLOTS.length + 1]);
   return out;

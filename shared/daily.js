@@ -1,4 +1,4 @@
-// 매일 바뀌는 의뢰 세 가지와 출석 보상. 날짜와 '받은 때의 레벨'만으로 정해지므로 서버와 클라이언트가 같은 목록을 만든다.
+// 매일 바뀌는 의뢰 세 가지와 나들이 하나, 출석 보상. 날짜와 '받은 때의 레벨', 나들이의 이름만으로 정해지므로 서버와 클라이언트가 같은 목록을 만든다.
 import { MONSTERS } from './monsters.js';
 import { mulberry32 } from './noise.js';
 import { xpToNext } from './formulas.js';
@@ -13,7 +13,24 @@ const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangs
 
 function seedOf(day) { let h = 7; for (const c of day) h = (h * 31 + c.charCodeAt(0)) | 0; return h >>> 0; }
 
-export function dailyQuests(day, lv) {
+// 오늘의 나들이: 여러 놀 거리 가운데 그 사람이 이미 할 수 있는 것 하나. 무엇이 될지는 서버가 날이 바뀔 때 고른다(can: 고를 수 있나. 캐릭터의 저장 자료를 본다)
+export const OUTINGS = {
+  chest: { name: '궤짝 두 개만', obj: { type: 'chest', n: 2 }, can: (p) => p.lv >= 4 },
+  soul: { name: '떠도는 넋 달래기', obj: { type: 'soul', n: 2 }, can: (p) => p.lv >= 3 },
+  trial: { name: '제단 오르기', obj: { type: 'trial', n: 3 }, can: (p) => p.lv >= 6 },
+  event: { name: '소란 잠재우기', obj: { type: 'event', n: 1 }, can: (p) => p.lv >= 7 },
+  nm: { name: '밤장 나들이', obj: { type: 'nm', k: 'buy', n: 1 }, can: (p) => p.lv >= 6 },
+  tal: { name: '붓 끝의 바람', obj: { type: 'tal', n: 6 }, can: (p) => !!p.dos?.tal },
+  fold: { name: '그림 속 산책', obj: { type: 'fold', n: 1 }, can: (p) => p.q.done.includes('w1') },
+  dungeon: { name: '깊은 곳 다녀오기', obj: { type: 'dungeon', n: 1 }, can: (p) => p.lv >= 12 },
+};
+export const OUTING_IDS = Object.keys(OUTINGS);
+// 어제 한 것은 되도록 피한다
+export function pickOuting(p, was = '', rnd = Math.random) { const can = OUTING_IDS.filter((k) => OUTINGS[k].can(p)), l = can.length > 1 ? can.filter((k) => k !== was) : can; return l[Math.floor(rnd() * l.length)] || ''; }
+// 저장된 오늘의 일 { day, lv, o 나들이, p, c, b } 의 목록
+export const dailyOf = (d) => dailyQuests(d.day, d.lv, d.o);
+
+export function dailyQuests(day, lv, out = '') {
   const rnd = mulberry32(seedOf(day));
   const near = HUNTS.filter(([l]) => l <= lv);
   const pick = near[Math.max(0, near.length - 1 - (lv >= 18 ? Math.floor(rnd() * 3) : near.length > 1 ? Math.floor(rnd() * 2) : 0))][1];
@@ -29,15 +46,24 @@ export function dailyQuests(day, lv) {
     lv >= 9 ? { name: '마을 사람 돕기', obj: { type: 'errand', n: 2 }, reward: reward(0.2, [['pot_mp1', 3], ['essence', 4]]) }
       : { name: '몸풀기 사냥', obj: { type: 'killAny', n: 40 }, reward: reward(0.14, [['pot_mp1', 3]]) },
     { name: LIFE[l.type][0], obj: l, reward: reward(0.14, [['bait', 5]]) },
+    ...(OUTINGS[out] ? [{ name: OUTINGS[out].name, obj: OUTINGS[out].obj, reward: reward(0.22, [['essence', 5 + Math.floor(lv / 5)]]), out }] : []),
   ];
 }
-// 셋을 모두 끝냈을 때 덤
+// 모두 끝냈을 때 덤
 export function dailyBonus(lv) { return { gold: 60 + lv * 20, items: lv < 5 ? [['pot_hp1', 5], ['stone_a', 1]] : [['stone_w', 1], ['stone_a', 1]] }; }
 export function dailyLabel(o) {
   switch (o.type) {
     case 'kill': return `${MONSTERS[o.target].name} 처치`;
     case 'killAny': return '몬스터 처치';
     case 'errand': return '되풀이 부탁 들어주기';
+    case 'chest': return '궤짝 열기';
+    case 'soul': return '넋 달래 주기';
+    case 'trial': return '산군의 시련에서 층 넘기';
+    case 'event': return '돌발 사건 거들기';
+    case 'nm': return '도깨비 장에서 값 치르기';
+    case 'tal': return '부적 그려 쓰기';
+    case 'fold': return '병풍 한 폭 끝까지 걷기';
+    case 'dungeon': return '던전 한 곳 깨기';
     case 'gather': return '채집하기';
     case 'fish': return '물고기 낚기';
     case 'craft': return '요리하거나 만들기';

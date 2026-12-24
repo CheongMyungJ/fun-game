@@ -1,0 +1,141 @@
+// 할 거리 길잡이: 이 게임에서 할 수 있는 일을 한자리에 모으고, 지금 무엇이 되는지·오늘 무엇이 남았는지·곧 무엇이 열리는지 알려 준다.
+//   살핌 look(S, now) 은 화면이 아는 내 자료(client/src/state.js 의 state 와 같은 모양)만 읽는다.
+//   돌려주는 것 { k, t: 한 줄 알림, n?, of?: 오늘 셈, go?: 데려갈 곳 }
+//     k: ready 받을 것이 있다 | now 지금만 된다 | new 아직 시작하지 않았다 | day 오늘 할 몫이 남았다 | free 언제든 | done 오늘은 다 했다 | off 보여 줄 것이 없다
+//   go: { quest } 임무로 | { obj } 목표가 있는 곳으로 | { panel, arg } 창 | { npc } | { nm: 1 } 밤장 | { event } | { photo: 1 }
+import { QUESTS, QUEST_BY_ID } from './quests.js';
+import { NPC_BY_ID, npcPlace, SPAWNS } from './world.js';
+import { MONSTERS } from './monsters.js';
+import { DUNGEONS, DUNGEON_IDS } from './dungeons.js';
+import { PANELS, SEAL_MAX, sealCount, panelOpen, doneToday } from './folding.js';
+import { NM, STALLS, SPOTS, taken, msToDusk } from './nightmarket.js';
+import { TRIAL, weekKey } from './trial.js';
+import { CROPS, HOMES, grown, jobDone } from './home.js';
+import { FORM_IDS, FORMS, SECRETS } from './forms.js';
+import { PATTERN_IDS, PATTERNS } from './talisman.js';
+import { MATES, MATE_IDS } from './mates.js';
+import { GUILD } from './guild.js';
+import { FISH_IDS } from './fishing.js';
+import { DEEDS } from './deeds.js';
+import { AWAKEN_LV } from './awaken.js';
+import { FIELD_EVENTS } from './fieldevents.js';
+import { dayKey, dailyOf } from './daily.js';
+import { SOUL, WANDERERS } from './trace.js';
+import { HUNT, weekDream, depthName, dayIronLeft } from './dreamhunt.js';
+import { INSIGHT, insightLeft, insightCost } from './insight.js';
+import { josa } from './josa.js';
+
+const has = (S, id) => (S.quests.done || []).includes(id), on = (S, id) => !!S.quests.active?.[id];
+const mins = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`; };
+// 임무 줄기에서 다음에 할 것. 레벨이 모자라면 { wait: 레벨 }
+export function nextOf(S, ids) {
+  for (const id of ids) { if (has(S, id)) continue; const q = QUEST_BY_ID[id]; if (on(S, id)) return { id, q, on: true }; if (q.prereq && !has(S, q.prereq)) return null; return S.me.lv < q.lv ? { id, q, wait: q.lv } : { id, q }; }
+  return null;
+}
+// 줄기의 첫 임무를 받으러 가라는 알림. 하는 중이면 그 임무로 데려간다
+const start = (S, ids, to = 'new') => { const n = nextOf(S, ids); if (!n || n.wait) return null; const g = NPC_BY_ID[n.q.giver]; return { k: to, t: n.on ? `임무 「${n.q.name}」 하는 중` : `${npcPlace(g)}의 ${g.name}에게 「${n.q.name}」 받기`, go: { quest: n.id } }; };
+const BOSSES = [...new Set(SPAWNS.filter((s) => MONSTERS[s.m].boss).map((s) => s.m))].sort((a, b) => MONSTERS[a].lv - MONSTERS[b].lv);
+const STORY = QUESTS.filter((q) => /^mb?\d/.test(q.id));
+const STORY_LAST = Math.max(...STORY.map((q) => q.lv));
+export const storyNext = (S) => { const can = STORY.filter((q) => !has(S, q.id) && (!q.prereq || has(S, q.prereq))); return can.find((q) => on(S, q.id)) || can.filter((q) => q.lv <= S.me.lv).at(-1) || can[0] || null; };
+
+// cat: play 놀이 | fight 싸움 | life 살림 | folk 사람.  ic: marks.js 의 그림
+export const ACTS = [
+  { id: 'story', lv: 1, cat: 'fight', ic: 'g_story', c: '#ff8a5c', name: '큰 이야기', line: '검은 기운에 물든 산군의 언덕을 되찾는다',
+    look(S) { const q = storyNext(S); if (!q) return { k: 'off' }; if (on(S, q.id)) return { k: 'day', t: `「${q.name}」 이어 하기`, go: { quest: q.id } }; return S.me.lv < q.lv ? { k: 'done', t: `다음 이야기는 레벨 ${q.lv}부터` } : { k: 'new', t: `${npcPlace(NPC_BY_ID[q.giver])}의 ${NPC_BY_ID[q.giver].name}에게 「${q.name}」 받기`, go: { quest: q.id } }; } },
+  { id: 'daily', lv: 1, cat: 'life', ic: 'g_daily', c: '#ffc04d', name: '오늘의 일', line: '날마다 새로 나오는 의뢰와 나들이, 출석 보상',
+    look(S) {
+      const d = S.daily, go = { panel: 'quests', arg: 'daily' }; if (!d) return { k: 'off' };
+      const qs = dailyOf(d), got = qs.filter((_, i) => d.c[i]).length, full = qs.filter((q, i) => d.p[i] >= q.obj.n && !d.c[i]).length, all = got === qs.length;
+      if (S.att?.can) return { k: 'ready', t: '출석 보상을 받을 수 있습니다', go };
+      if (full || (all && !d.b)) return { k: 'ready', t: full ? `끝낸 의뢰 ${full}개의 보상 받기` : '모두 끝낸 덤 받기', go };
+      return all ? { k: 'done', t: '오늘 몫을 다 했습니다', n: got, of: qs.length } : { k: 'day', t: `남은 의뢰 ${qs.length - got}개`, n: got, of: qs.length, go };
+    } },
+  { id: 'fish', lv: 1, cat: 'life', ic: 'g_fish', c: '#4fb8e8', name: '낚시', line: '줄을 당기고 늦추며 낚고, 도감에 크기를 남긴다',
+    look(S) { const b = S.life?.book || {}, n = FISH_IDS.filter((k) => b[k]).length; return { k: 'free', t: `도감 ${n} / ${FISH_IDS.length}`, go: { obj: { type: 'fish' } } }; } },
+  { id: 'photo', lv: 1, cat: 'play', ic: 'g_photo', c: '#ff9ac0', name: '사진 찍기', line: '자세와 표정, 빛과 틀을 골라 한 장 남긴다', look: () => ({ k: 'free', t: '풍경 좋은 곳에서 찍어 보세요', go: { photo: 1 } }) },
+  { id: 'mates', lv: 2, cat: 'folk', ic: 'g_mates', c: '#7fd08a', name: '동료', line: '함께 싸우고, 정이 들면 저마다의 이야기를 들려준다',
+    look(S) { const n = MATE_IDS.filter((k) => S.mates?.own?.[k]).length; return n ? { k: 'free', t: n < MATE_IDS.length ? `함께하는 동료 ${n}명 · 다음은 ${MATES[MATE_IDS.find((k) => !S.mates.own[k])].name}` : '네 사람 모두와 함께합니다', go: { panel: 'mates' } } : start(S, ['f1']) || { k: 'new', t: '범골 촌장의 이야기를 따라가면 만납니다', go: { panel: 'mates' } }; } },
+  { id: 'chest', lv: 4, cat: 'play', ic: 'g_chest', c: '#e0a860', name: '궤짝 찾기', line: '들판 구석에 숨은 보물 궤짝', look: () => ({ k: 'free', t: '가까운 궤짝으로 데려다줍니다', go: { obj: { type: 'chest' } } }) },
+  { id: 'tal', lv: 4, cat: 'fight', ic: 'g_tal', c: '#ff9a5c', name: '부적 그리기', line: '싸우다 말고 시간을 늦춰, 손가락으로 무늬를 긋는다',
+    look(S) { if (!S.dos?.tal) return start(S, ['z1', 'z2']) || { k: 'off' }; const nx = PATTERN_IDS.find((k) => PATTERNS[k].lv > S.me.lv); return { k: 'free', t: nx ? `레벨 ${PATTERNS[nx].lv}에 ${josa(`'${PATTERNS[nx].name}'`, '을')} 익힙니다` : '여섯 무늬를 모두 익혔습니다', go: { panel: 'dosul', arg: { tab: 'tal' } } }; } },
+  { id: 'horse', lv: 5, cat: 'life', ic: 'g_horse', c: '#c89a6a', name: '말', line: '들말에게 살금살금 다가가 길들이고, 함께 달린다',
+    look(S) { const l = S.horses?.list || []; if (!l.length) return start(S, ['h1']) || { k: 'new', t: '들말이 사는 곳으로 가기', go: { obj: { type: 'tame' } } }; const low = l.find((x) => x.full < 25); return low ? { k: 'ready', t: `${josa(low.n, '이')} 배가 고픕니다`, go: { panel: 'horse' } } : { k: 'free', t: `말 ${l.length}마리`, go: { panel: 'horse' } }; } },
+  { id: 'trial', lv: TRIAL.minLv, cat: 'fight', ic: 'g_trial', c: '#e86a6a', name: '산군의 시련', line: '외딴 제단에서 층마다 가호를 하나씩 고르며 오른다',
+    look(S, now) { const t = S.trial, go = { obj: { type: 'trial' } }, wk = weekKey(now), last = t.wk && t.wk !== wk ? t.wf : t.last; if (last >= 5) return { k: 'ready', t: `지난주 ${last}층의 보상 받기`, go }; const wf = t.wk === wk ? t.wf : 0; return { k: wf ? 'free' : t.best ? 'day' : 'new', t: wf ? `이번 주 ${wf}층, 가장 높이 ${t.best}층` : t.best ? `이번 주는 아직입니다. 가장 높이 ${t.best}층` : '연화에게 가면 제단에 오를 수 있습니다', go }; } },
+  { id: 'nm', lv: NM.lv, cat: 'play', ic: 'g_nm', c: '#5fd8e0', name: '도깨비 밤장', line: '씨름과 장단, 물고기와 그림자로 값을 치르는 장',
+    look(S, now) {
+      const n = STALLS.filter((_, k) => S.nm?.day === dayKey(now) && taken(S.nm, k)).length, of = STALLS.length;
+      if (S.nmk) return n >= of ? { k: 'done', t: '오늘 몫은 다 받았습니다. 겨루기는 언제든 됩니다', n, of, go: { nm: 1 } } : { k: 'now', t: `지금 ${SPOTS[S.nmk.i].name}에 섰습니다. 남은 가게 ${of - n}곳`, n, of, until: S.nmk.until, go: { nm: 1 } };
+      return { k: n >= of ? 'done' : 'day', t: `다음 장까지 ${mins(msToDusk(S.day))}`, n, of };
+    } },
+  { id: 'home', lv: 6, cat: 'life', ic: 'g_home', c: '#f0b070', name: '우리 집', line: '빈집을 고쳐 꾸미고, 텃밭을 가꾸고, 동료에게 일을 맡긴다',
+    look(S, now) {
+      const m = S.home, go = { panel: 'home' }; if (!m?.lv) return start(S, ['o1']) || { k: 'off' };
+      const ripe = (m.beds || []).filter((b) => b && grown(b, now) >= 1).length, back = Object.values(m.jobs || {}).filter((j) => jobDone(j, now)).length;
+      if (ripe || back) return { k: 'ready', t: [ripe ? `다 자란 작물 ${ripe}이랑` : '', back ? `일을 마친 동료 ${back}명` : ''].filter(Boolean).join(', '), go: { panel: 'home', arg: { tab: ripe ? 'garden' : 'jobs' } } };
+      const empty = HOMES[m.lv].beds - (m.beds || []).filter(Boolean).length, grow = (m.beds || []).filter(Boolean).map((b) => (1 - grown(b, now)) * CROPS[b.k].h * 3600000);
+      return empty > 0 ? { k: 'day', t: `빈 텃밭 ${empty}이랑`, go: { panel: 'home', arg: { tab: 'garden' } } } : { k: 'free', t: grow.length ? `가장 빠른 작물까지 ${mins(Math.min(...grow))}` : HOMES[m.lv].name, go };
+    } },
+  { id: 'form', lv: FORMS.beom.lv, cat: 'play', ic: 'g_form', c: '#ff9a4a', name: '둔갑', line: '범, 수달, 두루미, 여우가 되어 못 가던 곳을 드나든다',
+    look(S) { const own = S.dos?.f || [], n = start(S, ['z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'z9', 'z10'], own.length ? 'day' : 'new'); return n || (own.length ? { k: 'free', t: own.length < FORM_IDS.length ? `둔갑 ${own.length} / ${FORM_IDS.length}, 숨은 자리 ${S.dos.s.length} / ${SECRETS.length}` : `숨은 자리 ${S.dos.s.length} / ${SECRETS.length}`, go: { panel: 'dosul' } } : { k: 'off' }); } },
+  { id: 'event', lv: 7, cat: 'fight', ic: 'g_event', c: '#d88aff', name: '돌발 사건', line: '사냥터 곁에서 가끔 벌어지는 소란',
+    look(S, now) { const l = [...(S.events?.values?.() || [])].filter((e) => e.until > now); return l.length ? { k: 'now', t: `${FIELD_EVENTS[l[0].k].name}! ${mins(l[0].until - now)} 안에`, until: l[0].until, go: { event: l[0].id } } : { k: 'free', t: '사냥터에 있으면 몇 분에 한 번 벌어집니다' }; } },
+  { id: 'soul', lv: 3, cat: 'folk', ic: 'g_soul', c: '#8fd0ff', name: '넋 달래기', line: '쓰러진 이가 남긴 넋 곁에 앉아 사연을 듣고 보내 준다',
+    look(S, now) { const t = S.tr || {}, n = Math.min(SOUL.day, t.day === dayKey(now) ? (t.r | 0) + (t.d || []).length : 0), s = `들은 사연 ${(t.w || []).length} / ${WANDERERS.length}${S.souls?.size ? `, 남아 있는 사람의 넋 ${S.souls.size}` : ''}`; return { k: n >= SOUL.day ? 'done' : 'day', t: s, n, of: SOUL.day, go: { obj: { type: 'soul' } } }; } },
+  { id: 'teller', lv: 5, cat: 'folk', ic: 'g_teller', c: '#ff9a6a', name: '주막 이야기꾼', line: '사람들이 정말로 겪은 일을 그림자극으로 들려준다',
+    look(S, now) { return { k: S.tr?.td === dayKey(now) ? 'free' : 'day', t: S.tr?.td === dayKey(now) ? '들을 이야기가 아직 많습니다' : '오늘 처음 들으면 경험치 여운이 남습니다', go: { obj: { type: 'teller' } } }; } },
+  { id: 'errand', lv: 9, cat: 'folk', ic: 'g_errand', c: '#ff8fa8', name: '마을 사람 돕기', line: '하루 한 번씩 되풀이되는 부탁들',
+    look(S, now) { const day = dayKey(now), all = QUESTS.filter((q) => q.rep && q.lv <= S.me.lv && (!q.prereq || has(S, q.prereq))), n = all.filter((q) => S.quests.rep?.[q.id] === day).length; return !all.length ? { k: 'off' } : n >= all.length ? { k: 'done', t: '오늘 부탁은 다 들어주었습니다', n, of: all.length } : { k: 'day', t: `남은 부탁 ${all.length - n}개`, n, of: all.length, go: { obj: { type: 'errand' } } }; } },
+  { id: 'dungeon', lv: Math.min(...DUNGEON_IDS.map((d) => DUNGEONS[d].minLv)), cat: 'fight', ic: 'g_dungeon', c: '#e8a24a', name: '던전', line: '저마다 다른 장치와 우두머리. 날마다 첫 보상이 크다',
+    look(S, now) { const day = dayKey(now), all = DUNGEON_IDS.filter((d) => S.me.lv >= DUNGEONS[d].minLv), n = all.filter((d) => S.dun.day === day && S.dun.got[d]).length, nx = [...all].reverse().find((d) => !(S.dun.day === day && S.dun.got[d])); return n >= all.length ? { k: 'done', t: '오늘의 첫 보상을 다 받았습니다', n, of: all.length, go: { panel: 'dungeon' } } : { k: all.some((d) => S.dun.n[d]) ? 'day' : 'new', t: `${DUNGEONS[nx].name}의 첫 보상이 남았습니다`, n, of: all.length, go: { panel: 'dungeon', arg: nx } }; } },
+  { id: 'fold', lv: PANELS[0].lv, cat: 'play', ic: 'g_fold', c: '#e8d8b8', name: '병풍 속 세상', line: '그림 속으로 들어가 이상한 규칙을 헤쳐 나온다',
+    look(S, now) {
+      const f = S.fold, open = PANELS.filter((p) => panelOpen(p, S.me.lv, { done: S.quests.done || [], active: S.quests.active || {} })), st = start(S, ['w1', 'w2', 'w3', 'w4', 'w5'], f?.s?.some(Boolean) ? 'day' : 'new');
+      if (!open.length || (st && !f.s.some(Boolean))) return st || { k: 'off' };
+      const left = open.filter((p) => !doneToday(f, p.n, now)), n = open.length - left.length;
+      return left.length ? { k: 'day', t: `오늘 안 걸은 폭 ${left.length}개 · 도장 ${sealCount(f)} / ${SEAL_MAX}`, n, of: open.length, go: { obj: { type: 'fold', k: left.at(-1).id } } } : st || { k: 'done', t: `도장 ${sealCount(f)} / ${SEAL_MAX}`, n, of: open.length, go: { obj: { type: 'fold' } } };
+    } },
+  { id: 'boss', lv: MONSTERS[BOSSES[0]].lv, cat: 'fight', ic: 'g_boss', c: '#ff6a6a', name: '우두머리', line: '들판 깊은 곳에서 되살아나는 큰 요괴',
+    look(S) { const l = BOSSES.filter((m) => MONSTERS[m].lv <= S.me.lv + 1), up = [...l].reverse().find((m) => S.bosses?.[m]?.up); return up ? { k: 'free', up: 1, t: `${josa(MONSTERS[up].name, '이')} 나타나 있습니다`, go: { obj: { type: 'kill', target: up } } } : { k: 'free', t: `지금은 모두 쓰러져 있습니다` }; } },
+  { id: 'guild', lv: GUILD.minLv, cat: 'folk', ic: 'g_guild', c: '#9ab4ff', name: '문파', line: '뜻이 맞는 사람들과 주간 의뢰를 함께 채운다', look: (S) => ({ k: S.guild ? 'free' : 'new', t: S.guild ? `「${S.guild.n}」 레벨 ${S.guild.lv}` : '들어가거나 새로 세울 수 있습니다', go: { panel: 'people', arg: 'guild' } }) },
+  { id: 'awaken', lv: AWAKEN_LV, cat: 'fight', ic: 'g_awaken', c: '#b89aff', name: '직업 각성', line: '제 그림자와 겨루어 두 번째 무기를 얻는다', look: (S) => start(S, ['k1', 'k2', 'k3', 'k4']) || { k: 'off' } },
+  { id: 'hunt', lv: HUNT.lv, cat: 'fight', ic: 'g_hunt', c: '#a88aff', name: '꿈사냥', line: '쇠동이의 꿈에 들어가, 주마다 바뀌는 규칙 속에서 악몽을 쫓는다',
+    look(S, now) {
+      const h = S.hunt, go = { obj: { type: 'hunt' } }; if (!h) return { k: 'off' }; if (!h.best) return start(S, ['v1', 'v2']) || { k: 'new', t: '범골 대장간 옆의 쇠동이 찾아가기', go };
+      const d = weekDream(now), w = h.wk === d.wk ? h.w : 0, of = Math.min(HUNT.max, h.best + 1); let n = 0; for (let i = 0; i < of; i++) if (w & (1 << i)) n++;
+      return n < of ? { k: 'day', t: `이번 주 「${d.name}」 · ${depthName(of)}까지`, n, of, go } : dayIronLeft(h, now) ? { k: 'day', t: `오늘 더 얻을 꿈쇠 ${dayIronLeft(h, now)}개`, n, of, go } : { k: 'free', t: '이번 주 몫을 다 했습니다', go };
+    } },
+  { id: 'insight', lv: INSIGHT.lv, cat: 'life', ic: 'g_insight', c: '#7fe0c0', name: '깨달음', line: '레벨 40 뒤의 경험치가 쌓여, 여섯 갈래 길을 걷는다',
+    look(S) {
+      const i = S.ins, go = { panel: 'skills', arg: 'insight' }; if (!i) return { k: 'off' }; const left = insightLeft(i);
+      return left ? { k: 'ready', t: `놓지 않은 깨달음 ${left}점`, go } : i.n >= INSIGHT.max ? { k: 'free', t: '깨달음이 가득 찼습니다', go } : { k: 'free', t: `${i.n}점 · 다음까지 ${Math.floor((100 * i.x) / insightCost(i.n))}%`, go };
+    } },
+  { id: 'deeds', lv: 1, cat: 'life', ic: 'g_deeds', c: '#ffd76a', name: '업적', line: '해 온 일이 쌓여 보상과 칭호가 된다',
+    look(S) { const got = new Set(S.deeds?.got || []), can = DEEDS.filter((x) => (S.deeds?.cnt?.[x.key] || 0) >= x.n && !got.has(x.id)).length; return can ? { k: 'ready', t: `받지 않은 업적 보상 ${can}개`, go: { panel: 'deeds' } } : { k: 'free', t: `${got.size} / ${DEEDS.length}`, go: { panel: 'deeds' } }; } },
+];
+export const ACT_BY_ID = Object.fromEntries(ACTS.map((a) => [a.id, a]));
+
+const RANK = { ready: 100, now: 88, new: 70, day: 56, free: 18, done: 0, off: -1 };
+// 추천 순서를 더 밀거나 당긴다
+const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, insight: -4 };
+export function guideOf(S, now) {
+  const list = ACTS.filter((a) => a.lv <= S.me.lv).map((a) => ({ a, ...a.look(S, now) })).filter((x) => x.k !== 'off');
+  for (const x of list) { x.w = RANK[x.k] + (PUSH[x.a.id] || 0) + (x.k === 'new' ? Math.max(-14, (x.a.lv - S.me.lv) * 0.8) : 0); if (x.a.id === 'boss' && !x.up) x.w = 1; if (!x.go) x.w = Math.min(x.w, 5); }
+  const by = [...list].sort((p, q) => q.w - p.w), top = by.filter((x) => x.w >= 10).slice(0, 3);
+  return {
+    top, day: list.filter((x) => x.of && x.k !== 'ready').sort((p, q) => (p.k === 'done') - (q.k === 'done')),
+    all: by, soon: soonOf(S),
+  };
+}
+// 곧 열리는 것: 새 놀 거리와 새 던전, 이야기
+export function soonOf(S, max = 6) {
+  const lv = S.me.lv, out = ACTS.filter((a) => a.lv > lv).map((a) => ({ lv: a.lv, ic: a.ic, c: a.c, name: a.name, line: a.line }));
+  for (const id of DUNGEON_IDS) if (DUNGEONS[id].minLv > lv && DUNGEONS[id].minLv !== ACT_BY_ID.dungeon.lv) out.push({ lv: DUNGEONS[id].minLv, ic: 'd_' + id, c: DUNGEONS[id].color, name: DUNGEONS[id].name, line: '새 던전' });
+  for (const p of PANELS.slice(1)) if (p.lv > lv) out.push({ lv: p.lv, ic: 'g_fold', c: '#e0d6c0', name: p.name, line: `병풍의 새 폭. ${p.rule}` });
+  for (const f of FORM_IDS.slice(1)) if (FORMS[f].lv > lv) out.push({ lv: FORMS[f].lv, ic: 'f_' + f, c: FORMS[f].color, name: `${FORMS[f].name} 둔갑`, line: FORMS[f].line });
+  return out.sort((a, b) => a.lv - b.lv).slice(0, max);
+}
+// 레벨이 올라 새로 열린 것
+export const openedBy = (was, lv) => ACTS.filter((a) => a.lv > was && a.lv <= lv && a.lv > 1);
+export { STORY_LAST };

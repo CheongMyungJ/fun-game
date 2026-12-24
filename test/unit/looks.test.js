@@ -50,7 +50,7 @@ test('모습 글: 장비를 따르고, 고른 것이 앞서며, 되읽을 수 �
   d.sel = { head: 'x', body: '-', back: 'c_back_wings', weapon: 'w_bow_6' };
   assert.equal(lookString(eq, d), '6.x...wings..6');
   assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6', fc: '', dye: '' });
-  assert.deepEqual(parseLook('9.gat.<b>.0.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '', dye: '' }, '모르는 부호는 기본 차림');
+  assert.deepEqual(parseLook('10.gat.<b>.0.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '', dye: '' }, '모르는 부호는 기본 차림');
   assert.deepEqual(parseLook(null), parseLook(''));
 });
 
@@ -86,14 +86,14 @@ test('아이콘: 물건마다 그림이 있고, 빛깔을 빼고 보아도 모�
     assert.ok(!seen.has(s), `${id} 와 ${seen.get(s)} 의 모양이 같다`);
     seen.set(s, id);
   }
-  for (const [k, list] of Object.entries(GEAR_ICON)) assert.equal(Object.keys(list).length, 8, k);
+  for (const [k, list] of Object.entries(GEAR_ICON)) assert.equal(Object.keys(list).length, 9, k);
   for (const id of COSTUMES) assert.ok(COSTUME_ICON[ITEMS[id].slot]?.[ITEMS[id].look], id);
 });
 
 const sig = (g) => { const p = g.attributes.position; let a = 0, b = 0; for (let i = 0; i < p.count; i++) { a += Math.abs(p.getX(i)) * 3 + p.getY(i) + Math.abs(p.getZ(i)) * 7; b += p.getY(i) * p.getY(i); } return `${p.count}:${a.toFixed(3)}:${b.toFixed(3)}`; };
 test('무기 모델: 단계와 꾸미기마다 모양이 다르다', () => {
   for (const [cls, kind] of Object.entries(KIND)) {
-    const codes = ['1', '2', '3', '4', '5', '6', '7', '8', ...COSTUMES.filter((id) => ITEMS[id].slot === 'weapon' && ITEMS[id].cls === cls).map((id) => ITEMS[id].look)];
+    const codes = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ...COSTUMES.filter((id) => ITEMS[id].slot === 'weapon' && ITEMS[id].cls === cls).map((id) => ITEMS[id].look)];
     assert.equal(new Set(codes.map((c) => sig(buildWeapon(kind, c).geometry))).size, codes.length, kind);
   }
 });
@@ -102,7 +102,7 @@ test('몸 모델: 어떤 장비와 꾸미기를 걸쳐도 온전하고, 부위�
   for (const classId of Object.keys(CLASSES)) {
     const seen = new Map();
     const looks = [['기본', '1']];      // 낡은 갑옷은 직업의 기본 차림 그대로다
-    for (const s of ['head', 'body', 'feet', 'acc']) for (let t = s === 'body' ? 2 : 1; t <= 8; t++) looks.push([s + t, LOOK_SLOTS.map((q) => (q === s ? t : q === 'weapon' ? 1 : '')).join('.')]);
+    for (const s of ['head', 'body', 'feet', 'acc']) for (let t = s === 'body' ? 2 : 1; t <= 9; t++) looks.push([s + t, LOOK_SLOTS.map((q) => (q === s ? t : q === 'weapon' ? 1 : '')).join('.')]);
     for (const id of COSTUMES) if (ITEMS[id].slot !== 'weapon') looks.push([id, LOOK_SLOTS.map((q) => (q === ITEMS[id].slot ? ITEMS[id].look : q === 'weapon' ? 1 : '')).join('.')]);
     for (const [name, look] of looks) {
       const m = createCharacter({ classId, look, seed: 3 }), g = m.mesh.geometry, tag = classId + ' ' + name;

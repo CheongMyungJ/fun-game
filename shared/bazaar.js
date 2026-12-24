@@ -11,7 +11,7 @@ export const BAZAAR_SORTS = [{ id: 'low', name: '싼 것부터' }, { id: 'high',
 // 물건의 분류. 장터에 올릴 수 없으면 null (무역품은 객주에게 팔아야 한다)
 export function bazaarCat(id) {
   const def = Object.hasOwn(ITEMS, id) ? ITEMS[id] : null;
-  if (!def) return null;
+  if (!def || def.bound) return null;
   switch (def.type) {
     case 'equip': return def.slot === 'weapon' ? 'weapon' : def.slot === 'acc' ? 'acc' : 'armor';
     case 'mat': case 'fish': case 'stone': return 'mat';

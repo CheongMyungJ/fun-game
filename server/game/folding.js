@@ -8,6 +8,7 @@ import { canAddAll } from './inventory.js';
 import { giveItems, addXp } from './rewards.js';
 import { questCredit, refreshCollect } from './quests.js';
 import { countDeed } from './deeds.js';
+import { chron } from './trace.js';
 import { wearNew } from './items.js';
 import { homeChanged } from './home.js';
 import { releaseForm } from './form.js';
@@ -75,7 +76,7 @@ function finish(world, p, run, hurts, found) {
     if (g.furn) { p.home.store[g.furn] = (p.home.store[g.furn] || 0) + 1; homeChanged(world, p); }
   }
   questCredit(world, p, 'fold', d.id, 1); refreshCollect(world, p);
-  if (total !== old) countDeed(world, p, 'seal', total);
+  if (total !== old) { countDeed(world, p, 'seal', total); if (total >= 3) chron(world, p, 'seal', { a: total }); }
   countDeed(world, p, 'fold', 1);
   say(world, p, { s: 'end', why: 'done', n: run.n, sec, rec: rec ? 1 : 0, hurts, was, fold: f, gifts, first: first ? 1 : 0, pay: { gold: pay.gold, xp: pay.xp, items: got } });
   world.savePlayer(p);

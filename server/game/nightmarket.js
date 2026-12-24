@@ -10,6 +10,7 @@ import { canAddAll } from './inventory.js';
 import { giveItems, addXp } from './rewards.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
+import { chron } from './trace.js';
 import { wearNew } from './items.js';
 import { homeChanged } from './home.js';
 import { releaseForm } from './form.js';
@@ -82,7 +83,7 @@ function done(world, p, m) {
   if (ok) {
     nm.w[k] = Math.max(nm.w[k], r + 1); nm.b[k] |= 1 << r;
     questCredit(world, p, 'nm', STALLS[k].id, 1); countDeed(world, p, k ? 'nmbeat' : 'nmwin', 1);
-    if (k === 0 && r === 2) { nm.k++; countDeed(world, p, 'nmkim', 1); if (first || nm.k % 5 === 0) world.sendAll({ t: 'sys', text: `${p.name}님이 도깨비 장 씨름판에서 김서방을 메다꽂았습니다!`, kind: 'good' }); }
+    if (k === 0 && r === 2) { nm.k++; countDeed(world, p, 'nmkim', 1); chron(world, p, 'kim'); if (first || nm.k % 5 === 0) world.sendAll({ t: 'sys', text: `${p.name}님이 도깨비 장 씨름판에서 김서방을 메다꽂았습니다!`, kind: 'good' }); }
     if (k === 1 && r === 2) countDeed(world, p, 'nmhwi', 1);
   }
   say(world, p, { s: 'end', k, r, ok: ok ? 1 : 0, first: first ? 1 : 0, ...out, nm }); world.savePlayer(p);

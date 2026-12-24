@@ -11,6 +11,7 @@ import { recalc } from './player.js';
 import { createMonster } from './monsters.js';
 import { nearNpc, questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
+import { chron } from './trace.js';
 import { cannotEnter } from './invite.js';
 import { dismount } from './horse.js';
 import { nextRunId, openGrid, closeRun, backHome } from './trial.js';
@@ -116,6 +117,6 @@ export function updateAwk(world, run, now) {
 export function awaken(world, p) {
   if (p.awk.on) return;
   p.awk.on = 1;
-  countDeed(world, p, 'awaken', 1);
+  countDeed(world, p, 'awaken', 1); chron(world, p, 'awk');
   world.send(p, { t: 'awk', s: 'on', awk: p.awk });
 }

@@ -33,34 +33,36 @@ export const WEAPON_KINDS = {
   staff: { name: '신목 지팡이', icon: '🪄', cls: 'mage' },
   dagger: { name: '쌍비수', icon: '🔪', cls: 'assassin' },
 };
-const W_ATK = [8, 20, 38, 62, 95, 134, 181, 234];
-const A_DEF = { head: [2, 5, 10, 16, 24, 33, 43, 54], body: [4, 10, 19, 31, 47, 65, 85, 107], feet: [2, 5, 10, 16, 24, 33, 43, 54] };
-const A_HP = { head: [8, 20, 40, 70, 110, 160, 220, 290], body: [20, 50, 100, 170, 260, 370, 500, 650], feet: [6, 16, 32, 56, 90, 130, 178, 234] };
-const ACC_ATK = [2, 5, 9, 15, 23, 32, 43, 55];
-const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075, 0.09, 0.105];
+const W_ATK = [8, 20, 38, 62, 95, 134, 181, 234, 276];
+const A_DEF = { head: [2, 5, 10, 16, 24, 33, 43, 54, 64], body: [4, 10, 19, 31, 47, 65, 85, 107, 126], feet: [2, 5, 10, 16, 24, 33, 43, 54, 64] };
+const A_HP = { head: [8, 20, 40, 70, 110, 160, 220, 290, 342], body: [20, 50, 100, 170, 260, 370, 500, 650, 768], feet: [6, 16, 32, 56, 90, 130, 178, 234, 276] };
+const ACC_ATK = [2, 5, 9, 15, 23, 32, 43, 55, 65];
+const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075, 0.09, 0.105, 0.12];
 const A_NAME = { head: '투구', body: '갑옷', feet: '가죽신', acc: '노리개' };
 const A_ICON = { head: '🪖', body: '🥋', feet: '🥾', acc: '📿' };
 
-for (const tier of TIERS) {
-  const i = tier.t - 1;
+// 아홉째 단계는 가게에도 제작법에도 없다. 꿈사냥(dreamhunt.js)에서 쇠동이만 빚어 준다. bound: 팔거나 남에게 넘길 수 없다
+export const DREAM_GEAR = { t: 9, lv: 40, pre: '꿈쇠', value: 100, bound: true };
+for (const tier of [...TIERS, DREAM_GEAR]) {
+  const i = tier.t - 1, own = tier.bound ? { bound: true, buy: undefined } : null;
   for (const [kind, w] of Object.entries(WEAPON_KINDS)) {
     add(`w_${kind}_${tier.t}`, {
       name: `${tier.pre} ${w.name}`, type: 'equip', slot: 'weapon', kind, cls: w.cls, icon: w.icon,
       tier: tier.t, lv: tier.lv, atk: W_ATK[i], stack: 1, value: Math.round(tier.value * 1.4), buy: tier.value * 6,
-      desc: `${w.name}. ${CLS_NAME[w.cls]} 전용 무기.`,
+      desc: `${w.name}. ${CLS_NAME[w.cls]} 전용 무기.`, ...own,
     });
   }
   for (const slot of ['head', 'body', 'feet']) {
     add(`a_${slot}_${tier.t}`, {
       name: `${tier.pre} ${A_NAME[slot]}`, type: 'equip', slot, icon: A_ICON[slot],
       tier: tier.t, lv: tier.lv, def: A_DEF[slot][i], hp: A_HP[slot][i], stack: 1, value: tier.value, buy: tier.value * 5,
-      desc: '모든 직업이 착용할 수 있는 방어구.',
+      desc: '모든 직업이 착용할 수 있는 방어구.', ...own,
     });
   }
   add(`a_acc_${tier.t}`, {
     name: `${tier.pre} ${A_NAME.acc}`, type: 'equip', slot: 'acc', icon: A_ICON.acc,
     tier: tier.t, lv: tier.lv, atk: ACC_ATK[i], crit: ACC_CRIT[i], stack: 1, value: tier.value, buy: tier.value * 6,
-    desc: '허리에 차는 장신구. 공격력과 치명타 확률을 올려 준다.',
+    desc: '허리에 차는 장신구. 공격력과 치명타 확률을 올려 준다.', ...own,
   });
 }
 
@@ -145,6 +147,7 @@ add('toad_oil', { name: '두꺼비 기름', type: 'mat', icon: '🏺', value: 17
 add('ice_antler', { name: '얼음 뿔', type: 'mat', icon: '🦌', value: 190, desc: '속이 비치는 사슴의 얼음 뿔.' });
 add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 205, desc: '겨울 병졸의 갑옷에서 떨어진 차가운 쇳조각.' });
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
+add('dream_iron', { name: '꿈쇠', type: 'mat', icon: '🌙', value: 1, bound: true, desc: '악몽이 물러간 자리에 맺히는 말랑한 쇠. 아기 불가살이 쇠동이가 제일 좋아한다. 팔거나 남에게 넘길 수 없다.' });
 add('winter_seal', { name: '동장군의 투구 조각', type: 'mat', icon: '❄️', value: 3200, desc: '봄볕을 받아도 녹지 않던 투구의 조각.' });
 
 // 해거름에서 나는 것
@@ -193,6 +196,8 @@ C('back', 'kite', '방패연', 1, 450, 3400, '해오름 침선장', '태극을 �
 C('back', 'flag', '영기 한 쌍', 2, 700, 0, '보물 궤짝', '등에 꽂는 장수의 깃발 한 쌍.');
 C('back', 'tiger', '호피 망토', 3, 3000, 0, '흑호가 가끔 떨어뜨림', '줄무늬가 선명한 호랑이 가죽 망토.');
 C('back', 'wings', '청나비 날개', 4, 5000, 0, '업적 「나비를 따라」', '은은하게 빛나는 푸른 나비 날개. 날 수는 없다.');
+C('back', 'soedong', '쇠동이 포대기', 3, 5000, 0, '업적 「포대기를 두르고」', '쇠동이를 등에 업는 누비 포대기. 잠든 쇠동이가 가끔 코를 곤다.');
+C('back', 'wisp', '혼불 한 쌍', 3, 3000, 0, '업적 「열두 나그네」', '어깨 곁을 떠다니는 작은 불 둘. 길을 잃으면 앞장선다고 한다.');
 C('feet', 'jipsin', '짚신', 0, 30, 250, '해오름 침선장', '볏짚을 꼬아 만든 신. 흰 버선과 함께 신는다.');
 C('feet', 'kkotsin', '꽃신', 1, 260, 1900, '범골 침선장', '코끝에 꽃을 수놓은 비단신.');
 C('feet', 'mokhwa', '목화', 1, 300, 2300, '구름재 침선장', '관복에 갖춰 신는 목이 긴 검은 신.');

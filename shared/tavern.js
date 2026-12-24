@@ -2,7 +2,7 @@
 //   주막 안의 자리는 가운데가 원점이고 문 쪽이 +z 인 주막 좌표 [lx, lz] 로 다룬다. 어디에 서 있는지는 shared/town.js
 export const INN = { x: 6.1, z0: -4.9, z1: 2.5, porch: 4.1, step: 4.9, floor: 0.32, door: 1.6, wall: 0.16, h: 2.85, w: 12.6, d: 9.8 };
 // 주모가 서는 자리(술청 뒤)와 가야금 타는 자리
-export const KEEPER = [-3.6, -3.0], STAGE = [4.75, -3.95], HEARTH = [0.1, -0.85];
+export const KEEPER = [-3.6, -3.0], STAGE = [4.75, -3.95], HEARTH = [0.1, -0.85], TELLER = [1.35, -0.55];      // 이야기꾼은 화덕 곁에 선다
 // 상 [x, z]. 자리는 상마다 넷: 앞(남) 뒤(북) 왼 오른
 export const TABLES = [[-3.75, 0.62], [3.5, 0.95], [3.2, -1.8], [0.15, -3.4]];
 export const TABLE = { w: 1.4, d: 0.9, h: 0.36 };

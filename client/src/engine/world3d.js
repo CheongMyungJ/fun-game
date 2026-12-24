@@ -324,8 +324,8 @@ export class World3D {
     this.camera.updateProjectionMatrix();
   }
 
-  // 땅의 기운(지역 이름). snap: 순간이동처럼 곧바로 바꾼다
-  setMood(name, snap) { this.moodTo = MOODS[name] || null; if (snap) { this.mood = this.moodTo; this.moodK = this.mood ? 1 : 0; } }
+  // 땅의 기운(지역 이름 또는 꿈속 무대가 준 빛). snap: 순간이동처럼 곧바로 바꾼다
+  setMood(name, snap) { this.moodTo = (typeof name === 'object' ? name : MOODS[name]) || null; if (snap) { this.mood = this.moodTo; this.moodK = this.mood ? 1 : 0; } }
   _mood() {
     if (this.mood !== this.moodTo && !(this.moodK > 0)) this.mood = this.moodTo;
     const now = performance.now(), dt = Math.min(0.2, (now - (this._moodAt || now)) / 1000);

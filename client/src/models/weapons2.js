@@ -1,10 +1,10 @@
-// 각성하면 쥐는 둘째 무기: 월도(검객) · 창(궁사) · 쌍부채(도사) · 사슬낫(자객). 여덟 단계와 꾸미기 하나('fine')
+// 각성하면 쥐는 둘째 무기: 월도(검객) · 창(궁사) · 쌍부채(도사) · 사슬낫(자객). 아홉 단계와 꾸미기 하나('fine')
 //   좌표는 weapons.js 와 같다(손잡이 = (0, GRIP_Y, 0), 긴 축 = +Z, 날 = -Y)
 //   월도와 창은 오른손이 원점을 쥐고 왼손은 자루의 아무 데나 짚는다(character.js 가 팔을 맞춘다)
 //   사슬낫은 오른손의 낫만 여기서 짓고, 사슬과 추는 chain.js 가 그때그때 그린다
 import * as THREE from 'three';
 import { shade, mix } from './util.js';
-import { GRIP_Y, TIER, flower, collar, shard, sprig, snowStar } from './weaponkit.js';
+import { GRIP_Y, TIER, flower, collar, shard, sprig, snowStar, star, crescent, patchTail, DIPPER, PATCH } from './weaponkit.js';
 
 const PI = Math.PI, g = GRIP_Y;
 export const FINE = { size: 1.12, metal: '#ffe9f0', metal2: '#ffffff', guard: '#f0c860', wrap: '#7a2a4a', wood: '#5a2438', accent: '#ff8ab0', gem: '#ffb8d0', glow: '#ffb0cc' };
@@ -83,6 +83,7 @@ const MOON = {
   6: [[0, 1.0, 0.024, 0.028, 0.022], [-0.05, 1.13, 0.062, 0.036, 0.021], [-0.06, 1.36, 0.115, 0.036, 0.018], [0.03, 1.6, 0.1, 0.03, 0.012], [0.21, 1.76, 0.002, 0.002, 0.002]],
   7: [[0, 1.0, 0.03, 0.034, 0.028], [-0.03, 1.12, 0.09, 0.05, 0.027], [-0.03, 1.36, 0.13, 0.05, 0.022], [0.03, 1.6, 0.1, 0.036, 0.014], [0.13, 1.79, 0.002, 0.002, 0.002]],
   8: [[0, 1.0, 0.02, 0.022, 0.022], [-0.045, 1.14, 0.075, 0.03, 0.021], [-0.07, 1.36, 0.105, 0.05, 0.018], [0.0, 1.62, 0.1, 0.046, 0.013], [0.24, 1.8, 0.002, 0.002, 0.002]],
+  9: [[0, 1.0, 0.03, 0.03, 0.026], [-0.05, 1.14, 0.1, 0.03, 0.025], [-0.08, 1.38, 0.13, 0.02, 0.021], [0.0, 1.64, 0.085, 0.03, 0.013], [0.17, 1.76, 0.002, 0.002, 0.002]],
 };
 // 칼등의 돌기: 갈고리, 불꽃
 const spur = (B, T, y, z, len, up) => B.add(pathBlade(smoothSt([[y, z, 0.02, 0.022, 0.014], [y + up * 0.55, z + len * 0.45, 0.014, 0.014, 0.011], [y + up, z + len * 0.6, 0.001, 0.001, 0.002]], 6), T.metal, T.metal2, T.metal), null);
@@ -135,6 +136,13 @@ const GLAIVE = {
     [[0.64, 1], [0.74, -1], [0.84, 1], [0.94, -1]].forEach(([z, d], i) => { for (const q of [1, -1]) sprig(B, [q * 0.012, g + d * 0.02, z], [0, d, 0.6], 0.085, 0.02, i % 2 ? '#a6e070' : '#7cc850', [q, 0, 0]); });
     for (const s of [1, -1]) { B.sweep([[0.02, 0.0, 0.016], [0.075, 0.025, 0.018], [0.125, 0.01, 0.01], [0.165, -0.04, 0.002]].map(([y, z, r]) => ({ p: [0, g + s * y, 0.99 + z], rx: r * 0.6, rz: r, col: '#2a3560' })), { seg: 7, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); flower(B, [s * 0.026, g, 1.0], 0.044, T.accent, 'x', s); flower(B, [s * 0.014, g + 0.075 * k, 1 + 0.3 * k], 0.03, '#ffd84a', 'x', s); flower(B, [s * 0.014, g + 0.06 * k, 1 + 0.2 * k], 0.026, '#ffb4cc', 'x', s); }
     spur(B, T, 0.0, 1 + 0.36 * k, 0.12 * k, 0.12 * k); cord(B, 0.9, T.accent, 0.2);
+  }),
+  // 꿈쇠 월도: 큰 초승달 날에 북두칠성이 떴다
+  9: moon(9, (B, G, T, k) => {
+    crescent(B, [0, g + 0.01, 1.0], 0.078, 0.032, 0, T.guard);
+    for (const q of [1, -1]) DIPPER.forEach(([u, v], i) => star(G, [q * 0.0135, g + (-0.085 - v * 0.03 + Math.max(0, u - 0.55) * 0.24) * k, 1 + (0.14 + u * 0.5) * k], (i % 3 ? 0.017 : 0.025) * k, T.gem));
+    for (const [y, z] of [[-0.06, 0.2], [-0.055, 0.38]]) spur(B, T, y * k, 1 + z * k, 0.15 * k, 0.12 * k);
+    patchTail(B, [0.012, g - 0.03, 0.94], [0.1, -1, -0.45], 0.26, 0.019, 0); patchTail(B, [-0.012, g - 0.03, 0.95], [-0.12, -1, -0.1], 0.2, 0.017, 3);
   }),
   // 꾸미기: 연꽃 월도
   fine: moon('fine', (B, G, T, k) => {
@@ -192,6 +200,12 @@ const SPEAR = {
     for (const [z, y, r, c] of [[1.3, 0, 0.042, T.accent], [1.16, 0.02, 0.03, '#ffd84a'], [1.06, -0.016, 0.028, '#ffb4cc']]) for (const s of [1, -1]) flower(B, [s * 0.02, g + y, z], r, c, 'x', s);
     cord(B, 1.0, T.accent, 0.22);
   }),
+  // 꿈쇠 창: 별똥별이 꽂힌 창. 날 밑에 초승달이 걸렸다
+  9: lance(0.046, 1.86, 0.26, { rings: 2 }, (B, G, T, k) => {
+    crescent(B, [0, g, 1.36], 0.1 * k, 0.04 * k, 0, T.guard); crescent(B, [0, g, 1.36], 0.084 * k, 0.014 * k, 0, T.metal2);
+    for (const q of [1, -1]) { star(G, [q * 0.026, g, 1.34], 0.052 * k, T.gem); DIPPER.forEach(([u, v]) => star(G, [q * 0.017, g + v * 0.018 * k, 1.3 + (0.13 + u * 0.3) * k], 0.014 * k, T.gem)); }
+    patchTail(B, [0.012, g - 0.03, 1.24], [0.1, -1, -0.5], 0.24, 0.018, 0); patchTail(B, [-0.012, g - 0.03, 1.25], [-0.14, -1, -0.15], 0.19, 0.016, 3);
+  }),
   // 꾸미기: 매화 가지 창
   fine: lance(0.04, 1.66, 0.3, { rings: 1 }, (B, G, T) => {
     for (const [z, a, r, c] of [[1.24, 0.5, 0.034, '#ff9ab8'], [1.17, 2.6, 0.028, '#ffd0dd'], [1.1, 4.4, 0.026, '#ff9ab8'], [0.98, 1.2, 0.022, '#ffc2d4']]) flower(B, [Math.cos(a) > 0 ? 0.016 : -0.016, g + Math.sin(a) * 0.014, z], r, c, 'x', Math.cos(a) > 0 ? 1 : -1);
@@ -201,7 +215,7 @@ const SPEAR = {
 
 // ------------------------------------------------------------------ 부채
 // 활짝 펼친 접부채. inner/outer: 종이 색, rim: 테, rib: 살, blade: 살 끝의 칼날 길이
-function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0, spots = null, stars = null, glowRim = false, wavy = 0 }) {
+function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0, spots = null, stars = null, lights = null, glowRim = false, wavy = 0 }) {
   return (B, G, T, k) => {
     const R = r1 * k, P = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
     B.rod(0.012, 0.015, -0.05, 0.05, 8, rib, { pos: [0, g, 0] });
@@ -214,7 +228,8 @@ function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0,
     };
     for (let i = 0; i < N; i++) {
       const a0 = (i / N - 0.5) * span, a1 = ((i + 1) / N - 0.5) * span, am = (a0 + a1) / 2, r = R * (1 + (wavy && i % 2 ? wavy : 0));
-      strip(B, a0, a1, 0.13 * k, r * 0.7, i % 2 ? inner : shade(inner, 0.06), 0.002);
+      strip(B, a0, a1, 0.13 * k, r * 0.7, Array.isArray(inner) ? inner[(i * 5 + 1) % inner.length] : i % 2 ? inner : shade(inner, 0.06), 0.002);
+      if (Array.isArray(inner)) strip(B, a0, a1, r * 0.4, r * 0.55, inner[(i * 5 + 3) % inner.length], 0.0032);
       strip(B, a0, a1, r * 0.7, r * 0.93, i % 2 ? outer : shade(outer, 0.05), 0.002);
       strip(glowRim ? G : B, a0, a1, r * 0.93, r, rim, 0.0025);
       const [ry, rz] = P(am, r * 0.97);
@@ -222,6 +237,7 @@ function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0,
       if (blade) { const [y0, z0] = P(am, r * 0.95), [y1, z1] = P(am, r * 0.95 + blade * k); B.add(pathBlade([[y0, 0.03 + z0, 0.02, 0.02, 0.01], [(y0 + y1) / 2, 0.03 + (z0 + z1) / 2, 0.013, 0.013, 0.008], [y1, 0.03 + z1, 0.001, 0.001, 0.002]], T.metal, T.metal2, T.metal), null); }
     }
     for (const [a, r, s] of stars || []) for (const sx of [1, -1]) snowStar(B, [sx * 0.007, g + Math.sin(a) * r * k, 0.03 + Math.cos(a) * r * k], s * k, '#5f9bdc', 0.004);
+    for (const [a, r, s] of lights || []) for (const sx of [1, -1]) star(G, [sx * 0.007, g + Math.sin(a) * r * k, 0.03 + Math.cos(a) * r * k], s * k, T.gem);
     for (const [a, r, s, c] of spots || []) for (const sx of [1, -1]) flower(B, [sx * 0.008, g + Math.sin(a) * r * k, 0.03 + Math.cos(a) * r * k], s * k, c, 'x', sx);
     B.tube([0, g, -0.05], [0, g - 0.03, -0.16], 0.005, 0.012, 6, T.accent);
     return R + 0.03 + blade * k;
@@ -236,6 +252,8 @@ const FAN = {
   6: fan({ N: 11, r1: 0.42, span: 2.3, inner: '#1f6f74', outer: '#8af0e2', rim: '#4affe0', rib: '#2a1050', blade: 0.06, glowRim: true, wavy: 0.09 }),
   7: fan({ N: 9, r1: 0.43, span: 2.2, inner: '#3f6fb0', outer: '#eaf6ff', rim: '#8fd4ff', rib: '#1f3a68', blade: 0.085, glowRim: true, stars: [[-0.72, 0.27, 0.042], [0, 0.29, 0.052], [0.72, 0.27, 0.042]] }),
   8: fan({ N: 13, r1: 0.43, span: 2.4, inner: '#8fd45a', outer: '#fff8dc', rim: '#ffd25e', rib: '#2c6a40', blade: 0.03, wavy: 0.06, spots: [[-0.95, 0.3, 0.022, '#ffd84a'], [-0.5, 0.32, 0.03, '#ff86ac'], [0, 0.3, 0.024, '#ffb4cc'], [0.45, 0.33, 0.03, '#ff86ac'], [0.95, 0.3, 0.022, '#ffd84a'], [-0.2, 0.2, 0.017, '#ffffff'], [0.3, 0.19, 0.017, '#ffffff']] }),
+  // 꿈쇠 부채: 조각보로 이은 속지와 별이 뜬 밤하늘
+  9: fan({ N: 12, r1: 0.45, span: 2.35, inner: [PATCH[0], PATCH[1], PATCH[2], PATCH[3], PATCH[4], PATCH[5]], outer: '#2f3568', rim: '#c0a8ff', rib: '#f3cf6a', blade: 0.055, glowRim: true, lights: [[-0.98, 0.37, 0.03], [-0.62, 0.35, 0.02], [-0.3, 0.38, 0.032], [0.04, 0.355, 0.02], [0.36, 0.385, 0.028], [0.7, 0.35, 0.02], [1.0, 0.375, 0.03]] }),
   fine: fan({ N: 11, r1: 0.4, inner: '#ff9ab8', outer: '#fff4f6', rim: '#f0c860', rib: '#7a2a4a', spots: [[-0.8, 0.29, 0.022, '#ff7a9c'], [-0.3, 0.3, 0.026, '#ff7a9c'], [0.25, 0.29, 0.022, '#ffb0c4'], [0.75, 0.3, 0.025, '#ff7a9c']] }),
 };
 
@@ -277,6 +295,12 @@ const CHAIN = {
     B.orb(0.034, '#2a3560', { pos: [0, g, 0.262 * k], scale: [0.9, 1.1, 1.3] }, 10, 8); B.orb(0.021, '#d8583a', { pos: [0, g - 0.012, 0.3 * k], scale: [0.9, 1, 0.8] }, 8, 6);
     for (const s of [1, -1]) { sprig(B, [s * 0.014, g, 0.17 * k], [0, 1, 0.5], 0.085, 0.02, '#8fd45a', [s, 0, 0]); sprig(B, [s * 0.014, g, 0.15 * k], [0, -1, 0.35], 0.075, 0.018, '#a6e070', [s, 0, 0]); flower(B, [s * 0.026, g, 0.19 * k], 0.03, T.accent, 'x', s); }
   }),
+  // 꿈쇠 사슬낫: 초승달 그대로인 큰 날과 등에 걸린 별
+  9: sickle(0.5, 0.044, 0.24, (B, G, T, k) => {
+    spur(B, T, 0.02 * k, 0.25 * k, 0.15 * k, 0.12 * k); crescent(B, [0, g + 0.004, 0.2 * k], 0.046, 0.018, PI * 0.5, T.guard);
+    for (const q of [1, -1]) { star(G, [q * 0.03, g, 0.235 * k], 0.042, T.gem); for (const [y, z, r] of [[-0.1, 0.302, 0.02], [-0.19, 0.31, 0.016], [-0.28, 0.3, 0.02], [-0.37, 0.27, 0.013]]) star(G, [q * 0.011, g + y * k, z * k], r * k, T.gem); }
+    patchTail(B, [0, g + 0.03, 0.17 * k], [0, 0.6, -0.9], 0.12, 0.012, 1);
+  }),
   // 꾸미기: 나비 사슬낫
   fine: sickle(0.38, 0.032, 0.15, (B, G, T, k) => { for (const s of [1, -1]) { flower(B, [s * 0.024, g, 0.23 * k], 0.036, '#ff9ab8', 'x', s); flower(B, [s * 0.02, g + 0.03, 0.18 * k], 0.024, '#ffd0dd', 'x', s); } }),
 };
@@ -290,6 +314,7 @@ export function buildWeight(B, G, code) {
   else if (id === '6') { G.orb(0.036, T.gem, { pos: [0, -0.09, 0] }, 12, 9); for (let i = 0; i < 4; i++) { B.sweep([[0.006, -0.03, 0.007], [0.05, -0.075, 0.008], [0.03, -0.14, 0.006], [0, -0.17, 0.002]].map(([x, y, r]) => ({ p: [x, y, 0], r, col: T.guard })), { seg: 5, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); B.geos.at(-1).rotateY((i / 4) * PI * 2); } }
   else if (id === '7') { G.orb(0.026, T.gem, { pos: [0, -0.09, 0] }, 10, 8); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 1 - (i / 3), q = Math.sqrt(Math.max(0, 1 - y * y)); shard(B, [0, -0.09, 0], [Math.cos(a) * q, y - 0.12, Math.sin(a) * q], 0.075, 0.017, T.wood); } }
   else if (id === '8') { B.orb(0.036, T.accent, { pos: [0, -0.095, 0], scale: [1, 1.25, 1] }, 12, 9); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; sprig(B, [Math.cos(a) * 0.012, -0.038, Math.sin(a) * 0.012], [Math.cos(a) * 0.55, -1, Math.sin(a) * 0.55], 0.075, 0.02, '#8fd45a', [Math.cos(a), 0.4, Math.sin(a)]); } B.cone(0.012, 0.04, 6, T.guard, { rot: [PI, 0, 0], pos: [0, -0.155, 0] }); }
+  else if (id === '9') { G.orb(0.03, T.gem, { pos: [0, -0.092, 0] }, 12, 9); for (const q of [0.018, -0.018]) star(G, [0, -0.092, q], 0.075, T.gem, 'z'); B.add(new THREE.TorusGeometry(0.056, 0.007, 6, 22), T.metal, { pos: [0, -0.092, 0] }); crescent(B, [0, -0.092, 0], 0.056, 0.022, PI / 2, T.guard, 'z'); }
   else if (id === 'fine') { B.orb(0.04, '#ffd0dd', { pos: [0, -0.08, 0] }, 12, 9); for (let i = 0; i < 4; i++) { flower(B, [0, 0, 0.038], 0.026, '#ff8ab0', 'z', 1); for (const q of B.geos.slice(-6)) if (!q.userData.put) { q.userData.put = 1; q.rotateY((i / 4) * PI * 2).translate(0, -0.08, 0); } } }
   else { B.lathe([[0.001, -0.18], [0.03, -0.125], [0.036, -0.08], [0.02, -0.036], [0.012, -0.03]], id === '3' ? 6 : 8, T.metal, { flat: true }); B.rod(0.039, 0.039, -0.008, 0.008, 10, T.guard, { rot: [PI / 2, 0, 0], pos: [0, -0.085, 0] }); }
 }

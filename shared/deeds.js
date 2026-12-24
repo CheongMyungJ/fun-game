@@ -36,6 +36,14 @@ export const DEEDS = [
   D('trial2', '시련', 'trial', 15, '산군의 손님', '산군의 시련 15층 통과', 2500, [['essence', 40]], { name: '산군의 손님', mods: { mhp: 0.02 } }),
   D('trial5', '시련', 'trial', 20, '나비를 따라', '산군의 시련 20층 통과', 3000, [['c_back_wings', 1]]),
   D('trial3', '시련', 'trial', 25, '산군의 벗', '산군의 시련 25층 통과', 6000, [['essence', 90]], { name: '산군의 벗', mods: { atk: 0.02, mhp: 0.02 } }),
+  D('hunt1', '시련', 'hunt', 1, '자장가', '꿈사냥에서 한 길 깊이의 악몽 쫓기', 3000, [['dream_iron', 3]]),
+  D('hunt2', '시련', 'hunt', 5, '포대기를 두르고', '꿈사냥에서 다섯 길 깊이의 악몽 쫓기', 12000, [['c_back_soedong', 1]], { name: '꿈길을 걷는', mods: { boss: 0.03 } }),
+  D('hunt3', '시련', 'hunt', 10, '열 길 꿈속', '꿈사냥에서 열 길 깊이의 악몽 쫓기', 50000, [['dream_iron', 20]], { name: '열 길 꿈속을 아는', mods: { atk: 0.04, mhp: 0.04 } }),
+  D('hunt4', '시련', 'dreams', 8, '여덟 밤', '여덟 가지 꿈을 모두 깨우기', 30000, [['essence', 200]], { name: '악몽을 재우는', mods: { crit: 0.02, critd: 0.05 } }),
+  D('iron1', '시련', 'iron', 100, '잘 먹고 잘 크고', '쇠동이에게 꿈쇠 100개 먹이기', 10000, [['food_feast', 5]], { name: '쇠동이가 따르는', mods: { def: 0.04 } }),
+  D('ins1', '시련', 'insight', 10, '고개를 끄덕이다', '깨달음 10점 얻기', 5000, [['essence', 60]]),
+  D('ins2', '시련', 'insight', 50, '멀리 보는 사람', '깨달음 50점 얻기', 25000, [['essence', 200]], { name: '멀리 보는', mods: { xp: 0.05 } }),
+  D('ins3', '시련', 'insight', 90, '산이 되고 물이 되고', '깨달음 90점 얻기', 80000, [['dream_iron', 30]], { name: '산이 되고 물이 된', mods: { atk: 0.05, mhp: 0.05 } }),
   D('trial4', '시련', 'trial', 40, '산군이 인정한 자', '산군의 시련 40층 통과', 20000, [['essence', 250]], { name: '산군이 인정한 자', mods: { atk: 0.04, mhp: 0.04 } }),
 
   D('dun1', '시련', 'dungeon', 3, '옛 자취를 밟아', '던전 3번 돌파', 1500, [['essence', 25]]),
@@ -68,6 +76,11 @@ export const DEEDS = [
   D('secret3', '탐험', 'secret', 30, '산천의 벗', '숨은 자리 30곳 모두 찾기', 20000, [['pearl', 5]], { name: '산천의 벗', mods: { atk: 0.02, regen: 4 } }),
   D('fold1', '탐험', 'fold', 1, '그림 속으로', '병풍 속 그림 한 폭을 끝까지 걷기', 600, [['essence', 12]]),
   D('fold2', '탐험', 'seal', 9, '아홉 도장', '병풍의 도장 아홉을 모두 찍기', 12000, [['essence', 90]], { name: '그림 속을 걷는', mods: { crit: 0.02, sta: 0.05 } }),
+  D('soul1', '탐험', 'soul', 10, '곁에 앉아 주는 사람', '넋을 10번 달래기', 800, [['essence', 12]]),
+  D('soul2', '탐험', 'soul', 100, '배웅하는 이', '넋을 100번 달래기', 7000, [['essence', 80]], { name: '넋을 배웅하는', mods: { regen: 2, mhp: 0.02 } }),
+  D('wander1', '탐험', 'wander', 12, '열두 나그네', '이름 없는 나그네의 사연 12가지 듣기', 4000, [['c_back_wisp', 1]]),
+  D('wander2', '탐험', 'wander', 24, '모두의 이름', '이름 없는 나그네의 사연을 모두 듣기', 20000, [['essence', 150]], { name: '사연을 다 아는', mods: { luck: 0.05, xp: 0.02 } }),
+  D('tell1', '탐험', 'tell', 20, '이야기 도둑', '이야기꾼에게 이야기 20자리 듣기', 1500, [['food_feast', 1]], { name: '옛날 옛적에', mods: { xp: 0.02 } }),
   D('nm1', '탐험', 'nm', 10, '도깨비 장 단골', '도깨비 장에서 값을 10번 치르기', 1200, [['memilmuk', 5], ['dok_purse', 3]]),
   D('nm2', '탐험', 'nmkim', 3, '이보게, 김서방', '도깨비 장 씨름판에서 김서방을 3번 이기기', 6000, [['essence', 60]], { name: '김서방을 메친', mods: { boss: 0.03 } }),
   D('nm3', '탐험', 'nmhwi', 1, '신명 나는 밤', '휘모리장단을 끝까지 맞추기', 3000, [['essence', 30]], { name: '신명 난', mods: { sta: 0.05 } }),
@@ -94,5 +107,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'seal', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

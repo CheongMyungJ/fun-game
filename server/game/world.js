@@ -15,6 +15,8 @@ import { createMarket, updateMarket, restoreMarket } from './economy.js';
 import { partyJoinWorld, partyLeaveWorld, updateParties } from './party.js';
 import { rollDaily, attState } from './daily.js';
 import { sendBlocks } from './social.js';
+import { traceState, restoreTrace } from './trace.js';
+import { huntState, restoreHunt } from './dreamhunt.js';
 import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrials } from './trial.js';
 import { updateDungeons } from './dungeon.js';
 import { proJoinWorld } from './prologue.js';
@@ -139,12 +141,13 @@ export class World {
   }
 
   // ------------------------------------------------------------ 서버를 다시 켜도 이어지는 것(시세, 시각)
-  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this) }; }
+  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this), trace: traceState(this), hunt: huntState(this) }; }
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
     restoreMarket(this.market, saved.market);
     if (Number.isFinite(saved.dayBase)) this.dayBase = saved.dayBase;
     restoreTrials(this, saved.trial);
+    restoreTrace(this, saved.trace); restoreHunt(this, saved.hunt);
   }
 
   saveAll() {
@@ -238,6 +241,7 @@ export class World {
       if (e.def.scaled) o.lv = e.def.lv;
       if (e.def.tag) o.nm = e.def.tag;
       if (e.def.small) o.sm = 1;
+      if (e.def.fake) o.fk = 1;
       if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
       if (e.phase) o.ph = e.phase;
       if (e.form) o.fm = e.form;

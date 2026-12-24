@@ -1,6 +1,6 @@
 // NPC 대화 패널: 임무, 상점(구매/판매), 요리·제작, 강화, 무역
 import { josa } from '@shared/josa.js';
-import { state, countItem } from '../state.js';
+import { state, countItem, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
@@ -10,7 +10,7 @@ import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
-import { npcPic } from './portrait.js';
+import { calfPic, npcPic } from './portrait.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
 import { rerollTab, salvageTab } from './p_forge.js';
 import { dyeView } from './dyeview.js';
@@ -20,6 +20,8 @@ import { faceEditor, startCode } from './facedit.js';
 import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
+import { huntView, forgeView, boardView, askBoard } from './p_hunt.js';
+import { HUNT, firstLeft, growOf } from '@shared/dreamhunt.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
 import { SHADOW } from '@shared/awaken.js';
 
@@ -32,6 +34,8 @@ export const GREET = {
   painter: '백 년을 그림 속에서 살았더니 햇볕이 다 낯설구먼. 먹 좀 갈아 주겠나?',
   lump: '어이쿠, 놀랐지? 자네 눈에도 혹이 둘로 보이는구먼.',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
+  soedong: '크응… (배를 까고 누워 코를 훌쩍인다. 체한 꿈이 뱃속에서 달그락거린다.)',
+  teller: '자, 자, 앉으시오! 귀 두 개만 가져오면 되오. 이야기는 내가 다 가지고 있으니.',
   smith: '쇠는 달궈 놨네. 뭘 해 줄까?',
   merchant: '좋은 물건 많습니다. 구경하고 가세요!',
   trader: '이문이 남는 장사, 같이 해 봅시다.',
@@ -78,7 +82,9 @@ export function npcMenu(npc) {
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('dosul') && (state.dos.tal || state.dos.f.length)) t.push(['dosul', '도술']);
+    if (has('teller')) { t.push(['tell', '이야기 듣기']); t.push(['tales', '사연 책', state.tr.w.length || null]); }
     if (has('fold')) t.push(['fold', '병풍 보기']);
+    if (has('dream') && state.me.lv >= HUNT.lv) { t.push(['dream', '꿈사냥', firstLeft(state.hunt, Math.min(HUNT.max, state.hunt.best + 1), serverNow()) ? '!' : null]); t.push(['dforge', '꿈쇠 장비']); t.push(['drank', '순위']); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
@@ -128,8 +134,9 @@ export function npcPanel(ctx, arg) {
   const dyer = has('sew') ? dyeView(ctx, npc.id) : null;
   const wake = awakenTab(ctx);
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
+  if (tab === 'drank') askBoard();
 
   // ---------------------------------------------------------- 임무
   function renderQuest() {
@@ -381,7 +388,7 @@ export function npcPanel(ctx, arg) {
   }
 
   return {
-    title: npc.name, face: npcPic(npc.id, npc.look),
+    title: npc.name, face: npc.look === 'soedong' ? calfPic(growOf(state.hunt.fed)) : npcPic(npc.id, npc.look),
     head() { return [h('small', { class: 'npc-title' }, npc.title), tabs(tabList(), tab, setTab)]; },
     onEvent(name, msg) {
       if (name === 'craftOk') {
@@ -408,6 +415,9 @@ export function npcPanel(ctx, arg) {
       else if (tab === 'reroll') content = reroll.render();
       else if (tab === 'salvage') content = salvage.render();
       else if (tab === 'trial') content = renderTrial(ctx);
+      else if (tab === 'dream') content = huntView(ctx);
+      else if (tab === 'dforge') content = forgeView(ctx);
+      else if (tab === 'drank') content = boardView();
       else if (tab === 'awaken') content = wake.render();
       else if (tab === 'ferry') content = renderFerry();
       else content = h('p', { class: 'pn-empty' }, GREET[npc.look] || '…');

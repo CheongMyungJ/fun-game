@@ -125,7 +125,7 @@ export class PlayerController {
       else cmd = nav.think(dt);
     } else if (state.auto) {
       if (manual || this.attackHeld) this.autoPauseUntil = this.t + 1.0;
-      else if (this.t >= this.autoPauseUntil) cmd = this.autoThink();
+      else if (this.t >= this.autoPauseUntil && !this.game.dream.hush) cmd = this.autoThink();
     }
     if (cmd && cmd.move) { wx = cmd.move[0]; wz = cmd.move[1]; }
     const mag = Math.min(1, Math.hypot(wx, wz));
@@ -185,12 +185,12 @@ export class PlayerController {
       if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
         // 들말 가까이에서는 막대를 끝까지 밀지 않는 한 살금살금 걷는다
-        const icy = ent.coldUntil > this.game.ents.clock ? COLD_SPEED : 1;
-        const sp = icy * RUN * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
+        const chill = ent.coldUntil > this.game.ents.clock ? COLD_SPEED : 1;
+        const sp = chill * RUN * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
         tx = Math.sin(this.moveYaw) * sp; tz = Math.cos(this.moveYaw) * sp;
         ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * (ent.beast ? 9 : 13)));
       }
-      const k = 1 - Math.exp(-dt * (run ? ent.beast ? 8 : 15 : ent.beast ? 14 : 24));
+      const icy = this.game.dream.has?.ice, k = 1 - Math.exp(-dt * (icy ? (run ? 2.6 : 1.7) : run ? ent.beast ? 8 : 15 : ent.beast ? 14 : 24));       // 얼음판에서는 미끄러진다
       this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
       let v = Math.hypot(this.vx, this.vz);
       if (!run && (v < 0.5 || this.gather || this.fishing || this.stunned())) v = this.vx = this.vz = 0;
@@ -503,7 +503,7 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
-    if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || it;
+    if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
     if (!it && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
@@ -517,6 +517,7 @@ export class PlayerController {
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
     if (it.type === 'fold') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('fold'); return; }
     if (it.type === 'nm') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.nm.open(it.key); return; }
+    if (it.type === 'soul') { if (this.busy() || this.dodge) return; this.attackHeld = false; this.game.riding.off(); this.game.trace.soothe(it.key); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
     if (it.type === 'reel') {
@@ -577,12 +578,12 @@ export class PlayerController {
       this.ent.model.play({ ore: 'mine', wood: 'chop' }[kind] || 'gather', msg.dur + 0.3, { loop: true });
       this.ent.model.beatMode(!!beats && kind !== 'herb');
       if (beats) this.game.beat.open(kind, beats);
-      events.emit('channel', { label: o?.kind === 'o' ? o.look.doing || '손대는 중…' : o?.def?.kind === 'chest' ? '궤짝을 여는 중…' : '채집 중…', dur: msg.dur });
+      events.emit('channel', { label: msg.soul ? '곁에 앉아 넋을 달래는 중…' : o?.kind === 'o' ? o.look.doing || '손대는 중…' : o?.def?.kind === 'chest' ? '궤짝을 여는 중…' : '채집 중…', dur: msg.dur });
     } else {
       if (msg.s === 'done') {
         const node = this.gather && this.game.ents.get(this.gather.id);
         const chest = node?.def?.kind === 'chest';
-        this.game.sfx.play(chest ? 'chest' : 'pickup');
+        if (!msg.soul) this.game.sfx.play(chest ? 'chest' : 'pickup');
         if (node) playSparkle(this.game, node.x, node.y + 0.8, node.z, chest ? '#ffd76a' : undefined);
         if (chest) this.game.fx.pillar(node.x, node.z, { color: '#ffd76a', rad: 0.9, height: 6, life: 0.9 });
       }

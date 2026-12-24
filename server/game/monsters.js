@@ -1,6 +1,6 @@
 // 몬스터: 스폰, AI(배회 → 추격 → 예고 공격 → 경직 → 귀환), 우두머리 단계, 위험 지대, 사망 처리
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
-import { terrainHeight, inTown, inBounds, walkable } from '../../shared/world.js';
+import { terrainHeight, inTown, inBounds, walkable, ALTAR } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN, ST_SHAM } from '../../shared/protocol.js';
 import { hurtDamage } from '../../shared/formulas.js';
@@ -12,6 +12,8 @@ import { gridOf, onTop } from './aoi.js';
 import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
 import { trialKill } from './trial.js';
 import { awkPhase } from './awaken.js';
+import { huntAttack } from './dreamhunt.js';
+import { onQuilt } from '../../shared/dreamhunt.js';
 import { eventKill } from './events.js';
 import { sceneKill } from './errand.js';
 import { COMBAT } from '../../shared/constants.js';
@@ -33,6 +35,7 @@ const CORPSE_MS = 1500;
 // 몬스터가 설 수 있는 곳인가
 export function monsterOk(def, x, z, run = null, up = false) {
   if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && (!run.sky || inRoom(run.dun, 1, x, z, 3)) && titanWalk(run.tt, up, x, z, 0.4);
+  if (run?.hunt) return onQuilt(x - ALTAR.x, z - ALTAR.z, -1);
   if (!inBounds(x, z) || inTown(x, z)) return false;
   return terrainHeight(x, z) > (def.amphibious ? -0.8 : 0.3);
 }
@@ -489,6 +492,7 @@ function resolveAttack(world, m, now) {
     }
   }
   if (m.dead) return;
+  if (m.run?.hunt) huntAttack(world, m, cur, a);
   m.state = 'recover';
   m.until = now + (a.recover ?? 0.4) * 1000;
   m.gcd = m.until + 200;

@@ -129,10 +129,10 @@
 .pf.off { opacity: 0.5; }
 .hq { position: relative; background: linear-gradient(90deg, rgba(12, 17, 24, 0.55) 62%, rgba(12, 17, 24, 0)); border-radius: 8px; padding: calc(5 * var(--u)) calc(10 * var(--u)); margin-bottom: 3px; text-shadow: var(--shade); line-height: 1.4; word-break: keep-all; }
 .hq b { display: block; color: #fff; font-weight: 700; font-size: calc(11.5 * var(--u)); }
-.hq[data-q] { pointer-events: auto; }
+.hq[data-q], .hq[data-guide] { pointer-events: auto; }
 .hq div { color: #dbe1ea; font-variant-numeric: tabular-nums; } .hq .ok { color: var(--good); }
 .hq.done b::before { content: ''; display: inline-block; width: calc(6 * var(--u)); height: calc(6 * var(--u)); margin-right: calc(5 * var(--u)); border-radius: 50%; vertical-align: 0.1em; background: var(--good); }
-.hq.hint b { color: var(--gold); }
+.hq.hint b { color: var(--gold); } .hq .sub { opacity: 0.72; }
 
 /* ---------------- 지역 이름, 보스 ---------------- */
 .hud-zone { position: absolute; left: 50%; top: 19%; transform: translateX(-50%); text-align: center; opacity: 0; pointer-events: none; }
@@ -237,6 +237,7 @@
 /* ---------------- 알림 ---------------- */
 .hud-toasts { position: absolute; left: 50%; top: 31%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .toast { padding: 6px 16px; border-radius: 8px; background: rgba(12, 17, 24, 0.76); font-size: calc(12.5 * var(--u)); font-weight: 600; animation: pop 0.2s; transition: opacity 0.4s; max-width: 70vw; text-align: center; }
+.toast.tap { pointer-events: auto; cursor: pointer; background: #1d6b52; color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); } .toast.tap::after { content: " 보기"; font-weight: 800; color: #ffd98a; }
 .toast.good { color: var(--good); } .toast.warn { color: #ffb09f; }
 .toast.out, .feed.out { opacity: 0; }
 @keyframes pop { from { transform: scale(0.9); opacity: 0; } }

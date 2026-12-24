@@ -6,6 +6,8 @@ import { createMonster } from './models/monster.js';
 import { tameBeast } from './models/friendbeast.js';
 import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
 import { createShade } from './models/shade.js';
+import { createCalf } from './models/calf.js';
+import { growOf } from '@shared/dreamhunt.js';
 import { createNode } from './models/nature.js';
 import { createProp, PROPS } from './models/props.js';
 import { createHorse } from './models/horse.js';
@@ -27,11 +29,12 @@ import { baseAt, topAt, floorAt, heightAt, normalAt } from './engine/terrain.js'
 import { resolveCollision } from './engine/scatter.js';
 import { state, events, countItem, serverNow } from './state.js';
 import { uiIcon } from './ui/icons.js';
+import { mark } from './ui/marks.js';
 
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _camR = new THREE.Vector3();
 const _dir2 = [0, 0], _out = [0, 0];
-const ROLE_ICON = { home: uiIcon('home'), shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse'), dosul: uiIcon('brush') };
+const ROLE_ICON = { home: uiIcon('home'), shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), dream: mark('dream'), stable: uiIcon('horse'), dosul: uiIcon('brush') };
 const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest'), shell: uiIcon('clam') };
 
 // 모양이 아직 빚어지는 중인 몬스터의 빈자리(이름표와 그늘만 보인다)
@@ -153,12 +156,18 @@ export class Entities {
     for (const n of NPCS) {
       const ent = this._base('npc:' + n.id, 'npc');
       ent.npc = n; ent.name = n.name; ent.x = ent.tx = n.x; ent.z = ent.tz = n.z; ent.r = ent.tr = n.r;
-      try { this._attach(ent, createCharacter({ classId: 'swordsman', npcLook: n.look, seed: strHash(n.id) })); } catch (e) { console.error('NPC 모델 실패', n.id, e); continue; }
+      try { this._attach(ent, n.look === 'soedong' ? createCalf(growOf(state.hunt.fed)) : createCharacter({ classId: 'swordsman', npcLook: n.look, seed: strHash(n.id) })); if (n.look === 'soedong') this.calf = ent; } catch (e) { console.error('NPC 모델 실패', n.id, e); continue; }
       ent.plate = this._plate('p-npc', `<div class="pl-mark"></div><div class="pl-title">${n.title}</div><div class="pl-name">${n.name}</div>`);
       ent.plate.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       (this._folk ||= []).push(ent);
     }
     this.refreshNpcMarkers();
+  }
+
+  // 쇠동이는 내가 먹인 만큼 자라 보인다. 자란 만큼 다시 빚는다
+  growCalf(quiet) {
+    const ent = this.calf, n = growOf(state.hunt.fed); if (!ent || ent.model.stage === n) return;
+    this.remodel(ent, createCalf(n)); ent.height = ent.model.height; if (quiet) return; ent.model.gesture(); this.game.fx.ring(ent.x, ent.z, { rad: 3, color: '#ffe0a0', life: 0.8 }); this.game.fx.glints(ent.x, ent.y + 1, ent.z, { color: '#ffe9a0', n: 16, rad: 1.2, life: 1, rise: 1.8 });
   }
 
   addMe(me) {
@@ -425,7 +434,7 @@ export class Entities {
 
   // 허수아비 흉내, 나자빠짐처럼 몸가짐으로 드러나는 상태
   _bear(ent, now = false) {
-    const m = ent.model, down = !!(ent.st & ST_STUN);
+    const m = ent.model, down = !!(ent.st & ST_STUN) && !this.game.dream.stiff(ent);
     m?.setSham?.(!!(ent.st & ST_SHAM), now);
     if (!m?.setDown || m.down === down) return;
     m.setDown(down, now); if (down && !now && !ent.dead) crashDown(this.game, ent);
@@ -562,7 +571,7 @@ export class Entities {
     m.lookYaw = a; m.lookPitch = clamp(Math.atan2(ent.y + ent.height * 0.88 - (t.y + t.height * 0.8), d) * 0.8, -0.4, 0.4);
   }
 
-  _step(ent, dt) { if (ent.horse) this.game.riding.sit(ent, dt); else ent.model.update(dt * (ent.holdK ?? 1)); }
+  _step(ent, dt) { if (ent.horse) this.game.riding.sit(ent, dt); else ent.model.update(this.game.dream.stiff(ent) ? 0 : dt * (ent.holdK ?? 1)); }
 
   // ---------------------------------------------------------- 매 프레임
   update(dt, camera) {
@@ -666,7 +675,7 @@ export class Entities {
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
-      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost) {
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost && !ent.fake) {
         if (ent.altY !== undefined) { const g = floorAt(ent.x, ent.z, ent.deck), k = 1 - Math.min(0.75, (ent.y - g) / 26); if (ent.beast !== 'su' && g > -0.2) this.contact.add(ent.x, g, ent.z, 0.62 * k); }
         else if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
         else {
@@ -718,7 +727,9 @@ export class Entities {
       const pl = ent.plate;
       if (!pl) continue;
       let show = !far && showNames;
-      if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & (ST_STEALTH | ST_SHAM)) && !ent.deck === !me?.deck && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
+      // 꿈속 우두머리의 이름은 위쪽 막대에 있다. 허깨비가 이름표로 들통나지도 않는다
+      if (ent.kind === 'm' && state.run?.hunt && !state.run.has.twin) show = false;
+      else if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & (ST_STEALTH | ST_SHAM)) && !ent.deck === !me?.deck && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
       else if (ent.kind === 'n') show = ent.up && dist < 16;
       else if (ent.kind === 'o') show = ent.usable && dist < 18 && !ent.deck === !me?.deck;
       else if (ent.kind === 'e') show = !ent.dead && dist < 40;

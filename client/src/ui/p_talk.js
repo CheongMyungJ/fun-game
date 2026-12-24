@@ -32,13 +32,15 @@ const CHAT = {
   magpie_kid: ['까치들이 오늘은 기분이 좋대요.', '다리 위에선 뛰면 안 돼요. 까치들이 간지럽대요.'],
   ropeman: ['짚은 고르게, 손은 천천히. 줄은 거짓말을 못 하네.', '썩은 줄도 처음엔 다 성한 줄이었지.'],
   tteok: ['고개 하나 넘을 때마다 떡 하나씩 놓고 와요.', '배고픈 짐승은 있어도 나쁜 짐승은 없다던데요.'],
+  teller: ['그대가 한 일도 언젠가 내 입에서 나올지 모르오. 멋진 걸로 하나 부탁하오.', '이야기는 돈을 안 받소. 다만 주인공에게는 이야기값을 보내지요. 그게 도리니까.', '형님 네 분도 다 이야기꾼이오. 얼굴도 똑같고, 하는 이야기는 다 다르고.'],
+  soedong: ['킁킁. (손에 묻은 쇠 냄새를 맡고는 옷자락을 잘근잘근 씹는다.)', '하아암… (하품을 하자 뱃속에서 누군가의 비명 같은 소리가 조그맣게 들린다.)', '뿌우! (긴 코로 배를 가리킨다. 안에 뭐가 있다는 뜻 같다.)'],
   groom: ['이 녀석이 오늘 당근을 두 개나 먹었어요!', '말은 사람 마음을 다 알아요. 정말이라니까요.'],
 };
 // 임무를 맡겼을 때와 마쳤을 때의 말. 말투가 셋으로 나뉜다
-const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
-const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.'];
-const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.'];
-const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const TONE = { soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
+const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.', '킁! (꼬리를 붕붕 돌린다.)'];
+const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.', '끄억! (트림을 하고는 배를 통통 두드린다. 한결 편해진 얼굴이다.)'];
+const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
 
 export function talkPanel(ctx, npcId) {
   const npc = NPC_BY_ID[npcId];
@@ -54,7 +56,7 @@ export function talkPanel(ctx, npcId) {
   // ---------------------------------------------------------- 고를 말
   const SIGN = { done: '?', new: '!', prog: '…' };
   const choice = (o, onclick) => h('button', { class: 'tk-pick' + (o.cls ? ' ' + o.cls : ''), disabled: o.off, onclick }, o.sign ? h('b', { class: 'tk-sign ' + o.cls }, o.sign) : h('i', { html: o.icon }), h('span', null, o.text, o.sub ? h('small', null, o.sub) : null), o.dot ? h('em') : null);
-  const open = (tab) => ctx.open(tab === 'bazaar' ? 'bazaar' : tab === 'stable' ? 'horse' : tab === 'home' || tab === 'dosul' || tab === 'fold' ? tab : 'npc', ['bazaar', 'stable', 'home', 'dosul', 'fold'].includes(tab) ? undefined : [npc.id, tab]);
+  const open = (tab) => (tab === 'tell' ? (ctx.close(), net.send({ t: 'tr', a: 'tell' })) : tab === 'tales' ? ctx.open('tales') : go(tab)), go = (tab) => ctx.open(tab === 'bazaar' ? 'bazaar' : tab === 'stable' ? 'horse' : tab === 'home' || tab === 'dosul' || tab === 'fold' ? tab : 'npc', ['bazaar', 'stable', 'home', 'dosul', 'fold'].includes(tab) ? undefined : [npc.id, tab]);
   function menu() {
     const rows = M.rows(), live = rows.filter((r) => r.kind !== 'lock'), lock = rows.length - live.length;
     const jobs = M.tabs().filter(([k]) => k !== 'quest');

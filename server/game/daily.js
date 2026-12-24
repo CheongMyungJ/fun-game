@@ -1,17 +1,17 @@
 // 일일 의뢰와 출석 보상
-import { dayKey, dailyQuests, dailyBonus, ATTENDANCE } from '../../shared/daily.js';
+import { dayKey, dailyOf, dailyBonus, pickOuting, OUTINGS, ATTENDANCE } from '../../shared/daily.js';
 import { ITEMS } from '../../shared/items.js';
 import { MAX_LEVEL } from '../../shared/constants.js';
 import { canAddAll } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
 import { isInt, clamp } from './util.js';
 
-export const newDaily = (day, lv) => ({ day, lv, p: [0, 0, 0], c: [0, 0, 0], b: 0 });
+export const newDaily = (day, lv, o = '') => ({ day, lv, o, p: [0, 0, 0, 0], c: [0, 0, 0, 0], b: 0 });
 
 export function sanitizeDaily(d) {
   if (!d || typeof d !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(d.day)) return null;
-  const nums = (a, max) => [0, 1, 2].map((i) => clamp((Array.isArray(a) ? a[i] : 0) | 0, 0, max));
-  return { day: d.day, lv: clamp(d.lv | 0, 1, MAX_LEVEL), p: nums(d.p, 9999), c: nums(d.c, 1), b: d.b ? 1 : 0 };
+  const nums = (a, max) => [0, 1, 2, 3].map((i) => clamp((Array.isArray(a) ? a[i] : 0) | 0, 0, max));
+  return { day: d.day, lv: clamp(d.lv | 0, 1, MAX_LEVEL), o: typeof d.o === 'string' && Object.hasOwn(OUTINGS, d.o) ? d.o : '', p: nums(d.p, 9999), c: nums(d.c, 1), b: d.b ? 1 : 0 };
 }
 export function sanitizeAtt(a) {
   if (!a || typeof a !== 'object') return { day: '', n: 0 };
@@ -24,7 +24,7 @@ export function attState(p, now) { return { n: p.att.n, can: p.att.day !== dayKe
 export function rollDaily(p, now) {
   const day = dayKey(now);
   if (p.daily && p.daily.day === day) return false;
-  p.daily = newDaily(day, p.lv);
+  p.daily = newDaily(day, p.lv, pickOuting(p, p.daily?.o));
   return true;
 }
 
@@ -32,9 +32,9 @@ export function dailyCredit(world, p, type, key, n) {
   const d = p.daily;
   if (!d) return;
   let changed = false;
-  dailyQuests(d.day, d.lv).forEach((q, i) => {
+  dailyOf(d).forEach((q, i) => {
     const o = q.obj;
-    if (!(o.type === type ? (type !== 'kill' || o.target === key) : o.type === 'killAny' && type === 'kill')) return;
+    if (!(o.type === type ? (type !== 'kill' || o.target === key) && (!o.k || o.k === key) && !(type === 'dungeon' && key === 'hard') : o.type === 'killAny' && type === 'kill')) return;
     if (d.p[i] >= o.n) return;
     d.p[i] = Math.min(o.n, d.p[i] + n);
     changed = true;
@@ -57,13 +57,14 @@ function give(world, p, r) {
 export function handleDailyClaim(world, p, msg) {
   const d = p.daily;
   if (!d) return;
+  const qs = dailyOf(d);
   if (msg.i === 'bonus') {
-    if (d.b || d.c.some((c) => !c)) return;
+    if (d.b || qs.some((_, i) => !d.c[i])) return;
     if (!give(world, p, dailyBonus(d.lv))) return;
     d.b = 1;
   } else {
-    if (!isInt(msg.i, 0, 2) || d.c[msg.i]) return;
-    const q = dailyQuests(d.day, d.lv)[msg.i];
+    if (!isInt(msg.i, 0, qs.length - 1) || d.c[msg.i]) return;
+    const q = qs[msg.i];
     if (d.p[msg.i] < q.obj.n) return;
     if (!give(world, p, q.reward)) return;
     d.c[msg.i] = 1;

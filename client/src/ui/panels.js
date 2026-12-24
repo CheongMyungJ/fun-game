@@ -6,7 +6,8 @@ import { net } from '../net.js';
 import { CLASSES } from '@shared/classes.js';
 import { PARTY } from '@shared/constants.js';
 import { DUNGEONS } from '@shared/dungeons.js';
-import { h } from './dom.js';
+import { depthName } from '@shared/dreamhunt.js';
+import { h, itemLabel } from './dom.js';
 import { uiIcon } from './icons.js';
 import { mark } from './marks.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
@@ -25,19 +26,22 @@ import { homePanel, homeNotePanel } from './p_home.js';
 import { dosulPanel } from './p_dosul.js';
 import { foldPanel } from './p_fold.js';
 import { nightPanel } from './p_night.js';
+import { tracePanel } from './p_trace.js';
+import { guidePanel } from './p_guide.js';
+import { huntQuitPanel, huntEndPanel, huntMsg } from './p_hunt.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
-  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel,
+  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel, guide: guidePanel, tales: tracePanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
   ['inventory', 'bag', '가방'], ['character', 'person', '캐릭터'], ['skills', 'swords', '무공'], ['quests', 'scroll', '임무'],
-  ['dungeon', 'hongsal', '던전'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
+  ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
-const REFRESH_EVENTS = ['dos', 'fold', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk'];
+const REFRESH_EVENTS = ['dos', 'fold', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk', 'hunt', 'ins'];
 const PASS_EVENTS = ['nm', 'craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
 
 let root = null;
@@ -57,9 +61,12 @@ export function initPanels({ game: g }) {
   for (const ev of PASS_EVENTS) events.on(ev, (msg) => { if (cur?.panel.onEvent) { cur.panel.onEvent(ev, msg); if (ev === 'mk' || ev === 'guild') softRefresh(); else scheduleRefresh(); } });
   events.on('sys', (msg) => { if (cur && msg?.text) notice(msg.text, msg.kind); });
   events.on('cnt', () => { if (cur?.name === 'deeds') softRefresh(); });
-  events.on('event', (msg) => { if (cur?.name === 'map' && msg.s !== 'prog') softRefresh(); });
+  events.on('event', (msg) => { if ((cur?.name === 'map' || cur?.name === 'guide') && msg.s !== 'prog') softRefresh(); });
+  events.on('tr', () => { if (cur?.name === 'guide' || cur?.name === 'tales') softRefresh(); });
+  events.on('nm', () => { if (cur?.name === 'guide') softRefresh(); });
   events.on('duel', onDuel);
   events.on('trial', onTrial);
+  events.on('hunt', onHunt);
   events.on('dun', onDun);
   events.on('party', onParty);
   events.on('friends', onFriends);
@@ -180,7 +187,7 @@ function draw() {
     content = h('p', { class: 'pn-empty' }, '화면을 그리는 중 문제가 생겼습니다.');
   }
   bodyEl.replaceChildren(content);
-  headEl.replaceChildren(...(head ? [].concat(head) : []));
+  headEl.replaceChildren(...(head ? [].concat(head).filter(Boolean) : []));
   bodyEl.querySelectorAll('[data-scroll]').forEach((el) => { const v = scrolls[el.dataset.scroll]; if (v) el.scrollTop = v; });
   panel.afterRender?.(bodyEl);
 }
@@ -234,6 +241,16 @@ function onTrial(msg) {
   if (msg.s !== 'req') return;
   showAsk({
     kind: 'trial', seal: 'tiger', name: msg.n, text: ` 님이 산군의 시련 ${msg.f}층에 함께 오르자고 합니다.`, hint: '어디에 있든 바로 제단으로 갑니다. 시련이 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
+    answer: (ok) => net.send({ t: 'trialAns', ok }),
+  });
+}
+function onHunt(msg) {
+  huntMsg(msg); if (!root) return;
+  if (msg.s === 'in' && ask?.kind === 'trial') hideAsk();
+  if (msg.s === 'made' || msg.s === 'woke') notice(msg.s === 'made' ? `${itemLabel(msg.it)}! 쇠동이가 따끈한 것을 뱉어 냈습니다.` : `전설로 깨어났습니다: ${itemLabel(msg.it)}`, 'good');
+  if (msg.s !== 'req') return;
+  showAsk({
+    kind: 'trial', seal: 'dream', name: msg.n, text: ` 님이 쇠동이의 꿈속 ${depthName(msg.d)} 깊이로 함께 내려가자고 합니다.`, hint: '어디에 있든 바로 잠이 듭니다. 깨면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
     answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
 }

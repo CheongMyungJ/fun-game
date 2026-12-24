@@ -1,9 +1,9 @@
-// 무기 모델. 종류(환도·각궁·지팡이·비수)마다 여덟 단계와 꾸미기 하나씩, 저마다 다른 생김새를 가진다.
-//   buildWeapon(kind, code) → { geometry, glow, tipZ }    code: '1'~'8' 또는 꾸미기 장비의 모양 이름
+// 무기 모델. 종류(환도·각궁·지팡이·비수)마다 아홉 단계와 꾸미기 하나씩, 저마다 다른 생김새를 가진다.
+//   buildWeapon(kind, code) → { geometry, glow, tipZ }    code: '1'~'9' 또는 꾸미기 장비의 모양 이름
 //   손잡이는 손 본의 (0, GRIP_Y, 0), 긴 축은 +Z
 import * as THREE from 'three';
 import { Builder, shade, mix } from './util.js';
-import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead, shard, sprig, snowStar } from './weaponkit.js';
+import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead, shard, sprig, snowStar, star, crescent, patchTail, DIPPER } from './weaponkit.js';
 import { SECOND } from './weapons2.js';
 
 const PI = Math.PI;
@@ -131,6 +131,24 @@ const SWORD = {
     tassel(B, -0.13, T.accent, 0.12);
     return 1.1 * k;
   },
+  // 꿈쇠 환도: 밤하늘을 벼린 곧은 칼. 칼 몸에 북두칠성이 박히고 초승달이 막이가 된다
+  9(B, G, T, k) {
+    hilt(B, T, -0.1, 0.092, 0.0195, 5);
+    crescent(B, [0, g, 0.112], 0.088, 0.034, 0, T.guard);
+    crescent(B, [0, g, -0.132], 0.032, 0.015, PI / 2, T.guard);
+    G.orb(0.013, T.gem, { pos: [0, g, -0.13] }, 8, 6);
+    const st = [[0.1, -0.034, 0.03, 0.021], [0.34, -0.04, 0.034, 0.02], [0.66, -0.044, 0.04, 0.018], [0.9, -0.046, 0.046, 0.014], [1.0, -0.03, 0.05, 0.01], [1.12, 0.052, 0.058, 0.002]];
+    blade(B, T, st, k);
+    // 칼등을 따라 놓인 금실과 끊어진 달무리
+    B.sweep([[0.13, 0.032], [0.4, 0.037], [0.7, 0.043], [0.95, 0.052]].map(([z, y]) => ({ p: [0, g + y * k, z * k], rx: 0.0062, rz: 0.005, col: T.guard })), { seg: 5, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    const at = ([u, v]) => [g + (v * 0.026 - 0.002) * k, (0.24 + u * 0.66) * k];
+    both((q) => {
+      for (let i = 0; i < 6; i++) { const [y0, z0] = at(DIPPER[i]), [y1, z1] = at(DIPPER[i + 1]); G.tube([q * 0.0112, y0, z0], [q * 0.0112, y1, z1], 0.0016, 0.0016, 4, T.glow); }
+      DIPPER.forEach((d, i) => { const [y, z] = at(d); star(G, [q * 0.0125, y, z], (i === 3 ? 0.015 : 0.021) * k, T.gem); });
+    });
+    patchTail(B, [0, g - 0.03, -0.14], [0, -1, -0.42], 0.2, 0.017, 1); patchTail(B, [0, g - 0.03, -0.136], [0, -0.9, -0.05], 0.15, 0.014, 4);
+    return 1.12 * k;
+  },
   // 매화 검: 나뭇가지 같은 칼등을 따라 매화가 폈다
   plum(B, G, T, k) {
     const W = { ...TIER[3], metal: '#f6dfe6', metal2: '#ffffff', wrap: '#5a3340' };
@@ -230,6 +248,17 @@ const BOW = {
       B.orb(0.014, T.guard, { pos: [0, g + 0.02 * k, s * 0.755 * k] }, 8, 6);
     });
     G.orb(0.015, T.glow, { pos: [0, g - 0.03, 0], scale: [1, 1, 1.6] }, 8, 6);
+    bowstring(G, T.glow, k);
+  },
+  // 꿈쇠 각궁: 초승달 두 개를 맞붙인 활. 별이 매달리고 시위는 은하수 한 가닥
+  9(B, G, T, k) {
+    limbs(B, [[0, 0], [0.024, 0.1], [0.052, 0.24], [0.03, 0.39], [-0.05, 0.52], [-0.146, 0.61], [-0.19, 0.69], [-0.19, 0.78], [-0.13, 0.84]], k, (u, i) => { const q = 0.35 + Math.sin(Math.min(1, u * 1.15) * PI) * 0.75; return { rz: 0.012 + q * 0.03, rx: 0.0085 + q * 0.0085, col: u < 0.09 ? T.wrap : u > 0.84 ? T.guard : mix(T.wood, T.metal, Math.sin(u * PI)) }; }, 8, 40);
+    both((s) => {
+      B.sweep([[0.03, 0.1], [0.062, 0.24], [0.045, 0.38], [-0.03, 0.5]].map(([a, z], i) => ({ p: [0, g - (a + [0.018, 0.034, 0.03, 0.012][i]) * k, s * z * k], rx: 0.006, rz: [0.003, 0.007, 0.007, 0.002][i], col: T.guard })), { seg: 5, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+      for (const [a, z, r] of [[0.034, 0.16, 0.022], [0.05, 0.27, 0.028], [0.022, 0.4, 0.022], [-0.06, 0.525, 0.018]]) both((q) => star(G, [q * 0.0225, g - a * k, s * z * k], r * 1.25, T.gem));
+    });
+    both((q) => crescent(B, [q * 0.02, g - 0.012, 0], 0.034, 0.014, PI, T.guard));
+    G.orb(0.013, T.gem, { pos: [0, g - 0.03, 0], scale: [1.3, 1, 1.2] }, 8, 6);
     bowstring(G, T.glow, k);
   },
   // 봉황 활: 붉은 날개깃을 겹겹이 펼친 활
@@ -361,6 +390,22 @@ const STAFF = {
     B.tube([0, g - 0.02, top - 0.05], [0, g - 0.055, top - 0.2], 0.006, 0.014, 7, T.accent, { color2: '#ffd0dd' });
     return top + 0.29 * k;
   },
+  // 꿈쇠 지팡이: 큰 초승달 안에 잠든 별. 달 끝에 풍경과 조각보가 매달렸다
+  9(B, G, T, k) {
+    const top = 0.86 * k, cz = top + 0.165 * k, R = 0.17 * k;
+    shaft(B, T, top, {}); staffGrip(B, T);
+    collar(B, T, top - 0.012, 1.25);
+    crescent(B, [0, g, cz], R, 0.066 * k, PI * 0.28, T.guard);
+    crescent(B, [0, g, cz], R * 0.86, 0.026 * k, PI * 0.28, T.metal2);
+    // 별자리 고리
+    B.add(new THREE.TorusGeometry(0.215 * k, 0.0048, 5, 40), T.metal, { rot: [0, PI / 2, 0], pos: [0, g, cz] });
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2 + 0.4; both((q) => star(G, [q * 0.006, g + Math.sin(a) * 0.215 * k, cz + Math.cos(a) * 0.215 * k], (i % 2 ? 0.018 : 0.027) * k, T.gem)); }
+    // 잠든 별
+    both((q) => star(G, [q * 0.012, g + 0.018 * k, cz + 0.016 * k], 0.086 * k, T.gem));
+    G.orb(0.03 * k, T.gem, { pos: [0, g + 0.018 * k, cz + 0.016 * k], scale: [0.9, 1, 1] }, 12, 9);
+    for (const [x, d, s] of [[-0.012, -1, 1], [0.014, -0.8, 4]]) patchTail(B, [x, g - 0.06 * k, top - 0.02], [x * 6, d, -0.75], 0.24 * k, 0.018 * k, s);
+    return cz + 0.21 * k;
+  },
   // 청사초롱 지팡이: 굽은 대 끝에 붉고 푸른 등을 달았다
   lantern(B, G, T0, k) {
     const T = { ...TIER[3], wood: '#7a4a2a', wrap: '#2a4a8a', accent: '#d8402f' }, top = 0.9;
@@ -465,6 +510,18 @@ const DAGGER = {
     glowBlade(G, T, st, k, 0.09, 0.47);
     B.tube([0, g, -0.08], [0, g - 0.03, -0.17], 0.005, 0.011, 6, T.accent);
     return 0.5 * k;
+  },
+  // 꿈쇠 비수: 그믐달을 그대로 쥔 듯 휜 날과 별 하나
+  9(B, G, T, k) {
+    hilt(B, T, -0.06, 0.05, 0.017, 3);
+    crescent(B, [0, g, -0.07], 0.026, 0.012, PI / 2, T.guard);
+    both((s) => B.sweep([[0, 0.055, 0.013], [0.036, 0.062, 0.012], [0.062, 0.092, 0.003]].map(([y, z, r]) => ({ p: [0, g + s * y, z], rx: r * 0.7, rz: r, col: T.guard })), { seg: 6, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }));
+    const st = [[0.06, -0.02, 0.022, 0.016], [0.16, -0.05, 0.018, 0.0155], [0.28, -0.062, 0.006, 0.0135], [0.4, -0.046, 0.0, 0.01], [0.49, -0.006, 0.014, 0.006], [0.545, 0.05, 0.053, 0.002]];
+    blade(B, T, st, k);
+    glowBlade(G, T, st, k, 0.1, 0.5);
+    both((q) => { star(G, [q * 0.018, g, 0.066], 0.03, T.gem); star(G, [q * 0.011, g - 0.022 * k, 0.24 * k], 0.022 * k, T.gem); star(G, [q * 0.009, g - 0.02 * k, 0.36 * k], 0.015 * k, T.gem); });
+    patchTail(B, [0, g - 0.02, -0.088], [0, -0.7, -0.8], 0.13, 0.012, 2);
+    return 0.545 * k;
   },
   // 쌍부채: 활짝 펼친 접부채
   fan(B) {

@@ -8,14 +8,17 @@ import { MAX_LEVEL, PARTY, SPIRIT } from '../../shared/constants.js';
 import { recalc } from './player.js';
 import { addItem } from './inventory.js';
 import { questCredit } from './quests.js';
+import { chron } from './trace.js';
 import { countDeed } from './deeds.js';
 import { nearbyParty } from './party.js';
 import { spiritOf } from './arts.js';
+import { gainInsight } from './dreamhunt.js';
 import { randInt } from './util.js';
 
 // 경험치 지급. 레벨이 오르면 true
 export function addXp(world, p, xp) {
-  if (p.lv >= MAX_LEVEL || xp <= 0) return false;
+  if (xp <= 0) return false;
+  if (p.lv >= MAX_LEVEL) { gainInsight(world, p, xp); return false; }
   p.xp += xp;
   let up = false;
   while (p.lv < MAX_LEVEL && p.xp >= xpToNext(p.lv)) {
@@ -23,13 +26,14 @@ export function addXp(world, p, xp) {
     p.lv++;
     up = true;
   }
-  if (p.lv >= MAX_LEVEL) p.xp = 0;
+  if (p.lv >= MAX_LEVEL) { gainInsight(world, p, p.xp); p.xp = 0; }
   if (up) {
     recalc(p);
     if (!p.dead) { p.hp = p.stats.mhp; p.mp = p.stats.mmp; }
     world.sendNear(p, { t: 'lvup', id: p.id, lv: p.lv });
     world.sendStats(p);
     world.sendHp(p);
+    if (p.lv >= 20 && p.lv % 10 === 0) chron(world, p, 'lv', { a: p.lv });
     world.savePlayer(p);
   } else {
     world.send(p, { t: 'me', xp: p.xp });
@@ -54,7 +58,7 @@ export function giveItems(world, p, items) {
 
 // 전설 장비는 모두에게 소식을 알린다
 export function legend(world, p, it) {
-  countDeed(world, p, 'legend', 1);
+  countDeed(world, p, 'legend', 1); chron(world, p, 'gear', { a: gearName(it) });
   world.sendAll({ t: 'sys', text: `${p.name}님이 전설 장비 ${josa(gearName(it), '을')} 손에 넣었습니다!`, kind: 'good' });
 }
 
@@ -135,5 +139,5 @@ export function rewardKill(world, m, killer) {
     for (const q of near) if (!done.has(q)) assists.set(q, mul);
   }
   for (const [q, mul] of assists) rewardAssist(world, q, def, mul);
-  if (def.boss && m.slot) world.bossDown(m, [...done]);
+  if (def.boss && m.slot) { world.bossDown(m, [...done]); const all = [...done].sort((a, b) => (m.dmgBy.get(b.id) || 0) - (m.dmgBy.get(a.id) || 0)); if (all[0] && all[0].lv <= def.lv + 8) chron(world, all[0], 'boss', { a: def.id, w: all.slice(1).map((q) => q.name) }); }
 }

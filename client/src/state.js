@@ -10,6 +10,8 @@ import { newHome } from '@shared/home.js';
 import { cleanDos } from '@shared/forms.js';
 import { cleanFold } from '@shared/folding.js';
 import { cleanNm } from '@shared/nightmarket.js';
+import { cleanInsight } from '@shared/insight.js';
+import { cleanHunt } from '@shared/dreamhunt.js';
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -42,6 +44,7 @@ function loadSettings() {
 export const state = {
   token: load('tigerhill.token'),
   charId: null,
+  tr: { w: [], day: '', d: [], nw: [], r: 0, n: 0 }, souls: new Map(),      // 남은 발자취(shared/trace.js): 내 기록, 들판에 남은 넋들
   // 내 캐릭터 수치: { id, name, classId, lv, xp, gold, x, z, r, hp, mp, sta, mhp, mmp, atk, def, crit, dead }
   me: null,
   inv: [],            // Slot|null 배열. 길이가 가방의 칸 수
@@ -89,6 +92,8 @@ export const state = {
   trial: { best: 0, wk: '', wf: 0, last: 0 },     // 산군의 시련 기록
   run: null,          // 진행 중인 시련 { f, start, m, boons, phase, lv, boss, at, until, left, w, ws, ch, picks, wait, down }
   events: new Map(),  // 돌발 사건 { id → { id, k, x, z, lv, until, v } }
+  ins: cleanInsight(null),      // 깨달음(shared/insight.js)
+  hunt: cleanHunt(null),        // 꿈사냥 기록(shared/dreamhunt.js)
   settings: loadSettings(),
 };
 

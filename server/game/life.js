@@ -14,6 +14,7 @@ import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { giveItems, rollDrop } from './rewards.js';
 import { finishTouch } from './pawns.js';
+import { finishSoothe, chron } from './trace.js';
 import { dismount } from './horse.js';
 import { isInt, randInt, randRange } from './util.js';
 
@@ -81,6 +82,7 @@ function finishGather(world, p) {
   p.gather = null;
   world.setSt(p, p.st & ~ST_GATHER);
   if (g.prop) return finishTouch(world, p, g.prop);
+  if (g.soul) return finishSoothe(world, p, g.soul);
   const node = world.nodes.get(g.id);
   if (!node || !node.up) return world.send(p, { t: 'gather', s: 'cancel', why: gone(node) });
   const type = NODE_TYPES[node.type];
@@ -205,6 +207,7 @@ function landFish(world, p, got) {
   if (!old) countDeed(world, p, 'fishKinds', FISH_IDS.filter((k) => book[k]).length);
   if (rank === 2) {
     if (!old) countDeed(world, p, 'legendFish', FISH_IDS.filter((k) => FISH_RANK[k] === 2 && book[k]).length);
+    chron(world, p, 'fish', { a: id, b: cm });
     world.sendAll({ t: 'sys', text: `${p.name}님이 전설의 물고기 ${josa(ITEMS[id].name, '을')} 낚았습니다! (${cm}cm)`, kind: 'good' });
   }
 }

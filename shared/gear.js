@@ -73,6 +73,15 @@ export function rollOptions(inst, rnd = Math.random) {
   return inst;
 }
 
+// 영웅 장비를 전설로 깨운다: 있던 옵션은 그대로 두고 한 줄을 더 붙이며, 고유 능력은 고른 것으로(꿈쇠 장비, dreamhunt.js)
+export function wakeOptions(inst, u, rnd = Math.random) {
+  const def = ITEMS[inst.id];
+  inst.r = 4; inst.o ||= [];
+  while (inst.o.length < optionCount(4)) inst.o.push(rollLine(def, inst.o.map((x) => x[0]), rnd));
+  inst.u = u;
+  return inst;
+}
+
 // 저장된 옵션 정리. 규칙에 맞지 않으면 null(다시 붙인다)
 export function cleanOptions(it, def) {
   const r = it.r | 0, n = optionCount(r);

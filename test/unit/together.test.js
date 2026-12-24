@@ -40,7 +40,7 @@ test('문파 레벨: 끝까지 오르고, 힘은 능력 배율 이름으로만 �
 
 test('장터: 분류와 찾기', () => {
   const cats = new Set(BAZAAR_CATS.map((c) => c.id)), used = new Set();
-  for (const d of Object.values(ITEMS)) { const c = bazaarCat(d.id); if (d.type === 'trade') assert.equal(c, null); else { assert.ok(cats.has(c), d.id); used.add(c); } }
+  for (const d of Object.values(ITEMS)) { const c = bazaarCat(d.id); if (d.type === 'trade' || d.bound) assert.equal(c, null, d.id); else { assert.ok(cats.has(c), d.id); used.add(c); } }
   assert.deepEqual(used, cats);
   assert.equal(bazaarCat('constructor'), null);
   assert.deepEqual([bazaarFee(1), bazaarFee(100), bazaarFee(101)], [1, 5, 6]);

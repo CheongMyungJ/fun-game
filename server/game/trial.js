@@ -14,10 +14,12 @@ import { giveItems, addXp, rollDrop } from './rewards.js';
 import { canAddAll } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
+import { chron } from './trace.js';
 import { gather } from './invite.js';
 import { awkKill, awkDeath, leaveAwk, awkLeaveWorld, updateAwk } from './awaken.js';
 import { leaveFold, foldLeaveWorld, updateFold } from './folding.js';
 import { proKill, proLeaveWorld, updatePro } from './prologue.js';
+import { huntKill, huntDeath, leaveHunt, huntLeaveWorld, huntJoinWorld, updateHunt } from './dreamhunt.js';
 import { dunKill, dunDeath, leaveDungeon, dunLeaveWorld, dunJoinWorld } from './dungeon.js';
 import { isInt } from './util.js';
 
@@ -172,6 +174,7 @@ export function trialKill(world, m, killer) {
   if (run.dun) return dunKill(world, m, killer);
   if (run.pro) return proKill(world, m);
   if (run.awk) return awkKill(world, m);
+  if (run.hunt) return huntKill(world, m, killer);
   if (killer) countDeed(world, killer, 'kill', 1);
   if (killer && m.def.elite) countDeed(world, killer, 'elite', 1);
   if (run.state !== 'fight') return;
@@ -208,7 +211,7 @@ function clearFloor(world, run) {
     sendRecord(world, p);
     addXp(world, p, r.xp);
     questCredit(world, p, 'trial', f, 1);
-    countDeed(world, p, 'trial', f);
+    countDeed(world, p, 'trial', f); if (f >= 10 && f % 5 === 0 && f === t.best) chron(world, p, 'trial', { a: f });
   }
   say(world, run, { t: 'trial', s: 'clear', f });
   if (f >= TRIAL.maxFloor) { run.state = 'over'; run.why = 'top'; run.until = now + 3500; return; }
@@ -233,6 +236,7 @@ export function trialDeath(world, p) {
   const run = p.run;
   if (run.dun) return dunDeath(world, p);
   if (run.awk) return awkDeath(world, p);
+  if (run.hunt) return huntDeath(world, p);
   p.mem.down = true;
   const left = alive(run).length;
   world.send(p, { t: 'trial', s: 'down', left });
@@ -240,7 +244,7 @@ export function trialDeath(world, p) {
 }
 
 // ---------------------------------------------------------------- 나가기
-export function leaveTrial(world, p) { if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run?.fold) leaveFold(world, p, 'quit'); else if (p.run && !p.run.pro) exit(world, p, 'quit'); }
+export function leaveTrial(world, p) { if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run?.fold) leaveFold(world, p, 'quit'); else if (p.run?.hunt) leaveHunt(world, p); else if (p.run && !p.run.pro) exit(world, p, 'quit'); }
 export function handleTrialLeave(world, p) { leaveTrial(world, p); }
 
 function exit(world, p, why) {
@@ -290,6 +294,7 @@ export function trialLeaveWorld(world, p) {
   if (run.dun) return dunLeaveWorld(world, p);
   if (run.awk) return awkLeaveWorld(world, p);
   if (run.fold) return foldLeaveWorld(world, p);
+  if (run.hunt) return huntLeaveWorld(world, p);
   if (run.pro) return proLeaveWorld(world, p);
   if (mem.down) return detach(world, run, mem);
   mem.phoenix = p.phoenixUsed;
@@ -301,6 +306,7 @@ export function trialJoinWorld(world, p) {
   const run = world.runByChar.get(p.charId);
   if (!run || run.state === 'over') return;
   if (run.dun) return dunJoinWorld(world, p, run);
+  if (run.hunt) return huntJoinWorld(world, p, run);
   const mem = run.mem.find((x) => x.cid === p.charId);
   if (run.pausedAt) { const d = world.now - run.pausedAt; run.floorEnd += d; run.until += d; run.pausedAt = 0; }
   enter(world, run, mem, p);
@@ -316,6 +322,7 @@ export function updateTrials(world, now) {
     if (run.awk) { updateAwk(world, run, now); continue; }
     if (run.fold) { updateFold(world, run, now); continue; }
     if (run.pro) { updatePro(world, run, now); continue; }
+    if (run.hunt) { updateHunt(world, run, now); continue; }
     for (const mem of [...run.mem]) if (!mem.p && now - mem.left > TRIAL.keepSec * 1000) detach(world, run, mem);
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'pick' && now >= run.until) finishPick(world, run);

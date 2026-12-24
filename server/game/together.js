@@ -4,6 +4,7 @@ import {
   guildJoin, guildLeave, guildForget, updateGuilds, flushGuilds,
   handleGuild, handleGuildFind, handleGuildMake, handleGuildInv, handleGuildAsk, handleGuildAns, handleGuildJudge, handleGuildLeave, handleGuildKick, handleGuildGrade, handleGuildNote, handleGuildEnd,
 } from './guild.js';
+import { traceJoin, traceForget, updateTrace, handleTrace } from './trace.js';
 import { mailJoin, handleMailTake } from './mail.js';
 import { homeInit, homeJoin } from './home.js';
 import { updateBazaar, handleMkList, handleMkMine, handleMkLow, handleMkSell, handleMkBuy, handleMkCancel } from './bazaar.js';
@@ -12,7 +13,7 @@ export const TOGETHER = {
   friends: handleFriends, friendReq: handleFriendReq, friendAns: handleFriendAns, friendDel: handleFriendDel,
   guild: handleGuild, guildFind: handleGuildFind, guildMake: handleGuildMake, guildInv: handleGuildInv, guildAsk: handleGuildAsk, guildAns: handleGuildAns, guildJudge: handleGuildJudge,
   guildLeave: handleGuildLeave, guildKick: handleGuildKick, guildGrade: handleGuildGrade, guildNote: handleGuildNote, guildEnd: handleGuildEnd,
-  mailTake: handleMailTake,
+  mailTake: handleMailTake, tr: handleTrace,
   mkList: handleMkList, mkMine: handleMkMine, mkLow: handleMkLow, mkSell: handleMkSell, mkBuy: handleMkBuy, mkCancel: handleMkCancel,
 };
 
@@ -30,6 +31,7 @@ export function togetherJoin(world, p) {
   guildJoin(world, p);
   mailJoin(world, p);
   homeJoin(world, p);
+  traceJoin(world, p);
 }
 export function togetherLeave(world, p) {
   if (world.byChar.get(p.charId) === p) world.byChar.delete(p.charId);
@@ -39,9 +41,10 @@ export function togetherLeave(world, p) {
 export function updateTogether(world, now) {
   updateGuilds(world, now);
   updateBazaar(world, now);
+  if (now - (world.traceAt || 0) > 60000) { world.traceAt = now; updateTrace(world); }
   if (world.leftAt.size > 500) for (const [id, at] of world.leftAt) if (now - at > 600000) world.leftAt.delete(id);
 }
 // 서버를 끌 때: 모아 둔 것을 적는다
 export const togetherFlush = (world) => flushGuilds(world);
 // 캐릭터를 지운 뒤
-export function togetherForget(world, charId) { friendsForget(world, charId); guildForget(world, charId); }
+export function togetherForget(world, charId) { friendsForget(world, charId); guildForget(world, charId); traceForget(world, charId); }

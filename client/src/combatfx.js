@@ -647,6 +647,8 @@ export function playPerk(game, ent, m) {
   else if (m.f === 'gale') { for (let i = 0; i < 2; i++) fx.spin(m.x, y, m.z, { rad: m.rad * (1 - i * 0.3), color: '#b8ffd8', edge: '#3ab87a', life: 0.42, height: 0.7 + i * 0.7, yaw: i * 2, flip: i === 1 }); fx.dust(m.x, y, m.z, { n: 6, speed: 3.4, ring: 1.4 }); }
   else if (m.f === 'thorn') { fx.ring(m.x, m.z, { rad: m.rad, color: '#c8ff8a', life: 0.3, teeth: 24 }); fx.shards(m.x, y + 1, m.z, { color: '#8ad048', n: 9, speed: 7, size: 0.2, gravity: 5, life: 0.4 }); }
   else if (m.f === 'burst') { fx.burst(m.x, y + 0.7, m.z, { rad: m.rad * 0.45, color: '#ff9a5a' }); fx.ring(m.x, m.z, { rad: m.rad, color: '#ffb07a', life: 0.34 }); sfx.play('fire'); }
+  else if (m.f === 'calf') game.dream.rush(ent, m);
+  else if (m.f === 'insight') { fx.sigil(m.x, m.z, { rad: 3, color: '#7fe0c0', life: 1.5 }); fx.pillar(m.x, m.z, { color: '#a8f0d8', rad: 1.1, height: 10, life: 1.3 }); fx.glints(m.x, y + 1, m.z, { color: '#d8fff0', n: 18, rad: 1.2, life: 1.3, rise: 2.4 }); if (ent?.isMe) sfx.play('insight'); }
   else if (m.f === 'phoenix') { fx.pillar(m.x, m.z, { color: '#ff9a3a', rad: 2, height: 9, life: 1.3 }); fx.flames(m.x, y, m.z, { n: 16, rad: 1.6, size: 1.4, speed: 3 }); fx.ring(m.x, m.z, { rad: m.rad * 1.4, color: '#ffc46a', life: 0.6 }); sfx.play('levelup'); }
   else if (m.f === 'foxfire') {
     const to = ents.get(m.to);
@@ -684,7 +686,7 @@ export function playMonsterProjectiles(game, ent, msg) {
   const color = HUE[msg.h] ? HUE[msg.h].main : def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow', crow = def?.look?.reed === 'straw';
   const y = (ent ? ent.y : 0) + Math.min(1.6, (ent?.height || 1.6) * 0.6);
   for (const yaw of fanYaws(msg.r, msg.n || 1, msg.spread || 0)) {
-    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: crow ? 'crow' : bow ? 'arrow' : 'orb', color, hostile: true, by: ents.get(msg.id) });
+    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: crow ? 'crow' : bow ? 'arrow' : 'orb', color, hostile: true, by: game.ents.get(msg.id) });
   }
   game.sfx.play(crow ? 'caw' : bow ? 'bow' : 'cast');
 }

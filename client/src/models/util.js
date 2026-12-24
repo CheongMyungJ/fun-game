@@ -296,14 +296,16 @@ export function glowMaterial() {
 
 // 외곽선(뒤집힌 껍질): 뒷면만 그리고 법선 쪽으로 살짝 부풀린다. 선 색 = 정점 색을 어둡게.
 // map: 무늬 칸에 색이 들어 있는 모델(살결·머리카락)은 선도 그 색을 따라가게 한다
+// uPaper: 꿈사냥의 '종이 몸'. 오려 낸 종이 인형처럼 희고 굵은 테두리가 생긴다
+export const uPaper = { value: 0 };
 export function makeOutline(thick = 0.008, map = null) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, map });
   const u = { value: thick };
   m.userData.thick = u;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uThick = u;
+    sh.uniforms.uThick = u; sh.uniforms.uPaper = uPaper;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uThick;')
+      .replace('#include <common>', '#include <common>\nuniform float uThick, uPaper;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
 	{
 		#ifdef USE_SKINNING
@@ -312,11 +314,12 @@ export function makeOutline(thick = 0.008, map = null) {
 			vec3 olN = normalize( normal );
 		#endif
 		float olD = -( modelViewMatrix * vec4( transformed, 1.0 ) ).z;
-		transformed += olN * ( uThick * clamp( olD * 0.11, 0.4, 3.2 ) );
+		transformed += olN * ( uThick * clamp( olD * 0.11, 0.4, 3.2 ) * ( 1.0 + 2.4 * uPaper ) );
 	}`);
     // 선은 바탕색을 짙게 한 색: 밝은 곳은 또렷하게, 이미 어두운 곳(검은 머리)은 은은하게
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-	diffuseColor.rgb *= mix( vec3( 0.5, 0.44, 0.5 ), vec3( 0.13, 0.07, 0.085 ), smoothstep( 0.0, 0.14, dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ) ) );`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPaper;').replace('#include <color_fragment>', `#include <color_fragment>
+	diffuseColor.rgb *= mix( vec3( 0.5, 0.44, 0.5 ), vec3( 0.13, 0.07, 0.085 ), smoothstep( 0.0, 0.14, dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ) ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.88, 0.76 ), uPaper );`);
   };
   m.customProgramCacheKey = () => 'outline';
   return m;

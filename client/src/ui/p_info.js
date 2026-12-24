@@ -76,8 +76,8 @@ export function riddlePanel(ctx, m) {
 }
 
 // ------------------------------------------------------------ 임무
-export function questsPanel(ctx) {
-  let tab = dailyReady() && !Object.keys(state.quests.active || {}).some((id) => questComplete(QUEST_BY_ID[id])) ? 'daily' : 'active';
+export function questsPanel(ctx, arg) {
+  let tab = arg ? arg : dailyReady() && !Object.keys(state.quests.active || {}).some((id) => questComplete(QUEST_BY_ID[id])) ? 'daily' : 'active';
   let sel = null;
   return {
     title: '임무',

@@ -13,6 +13,8 @@ import { h, fmt, bar, coin, tabs, confirmDialog } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { skillArt, hasArt } from './skillart.js';
+import { insightView, insightHead } from './p_hunt.js';
+import { insightLeft } from '@shared/insight.js';
 
 const round = (v, k = 10) => Math.round(v * k) / k;
 const pips = (n, max) => h('span', { class: 'pips' }, Array.from({ length: max }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
@@ -49,7 +51,8 @@ function numberRows(now, next) {
   }));
 }
 
-export function skillsPanel(ctx) {
+export function skillsPanel(ctx, arg) {
+  let view = arg === 'insight' && state.me.lv >= MAX_LEVEL ? 'ins' : 'sk';
   let sel = null, two = null;      // two: 보고 있는 무기(0 첫 무기, 1 둘째 무기)
   const up = (id) => net.send({ t: 'skUp', id });
 
@@ -107,8 +110,11 @@ export function skillsPanel(ctx) {
   return {
     title: '무공',
     head() {
+      const seg = state.me.lv >= MAX_LEVEL ? tabs([['sk', '기술', pointsLeft(state.me.lv, state.sk) || null], ['ins', '깨달음', insightLeft(state.ins) || null]], view, (k) => { view = k; ctx.refresh(); }) : null;
+      if (view === 'ins') return [seg, ...insightHead()];
       const left = pointsLeft(state.me.lv, state.sk), spent = pointsSpent(state.sk), cost = resetCost(state.me.lv);
       return [
+        seg,
         h('span', { class: 'pn-count' }, '남은 점수 ', h('b', { class: left ? 'pt on' : 'pt' }, left)),
         h('button', {
           class: 'btn small', disabled: !spent, onclick: async () => {
@@ -118,6 +124,7 @@ export function skillsPanel(ctx) {
       ];
     },
     render() {
+      if (view === 'ins') return insightView(ctx);
       const me = state.me, sk = state.sk, left = pointsLeft(me.lv, sk), all = skillsOf(me.classId), awk = !!me.awk?.on, w = AWAKEN[me.classId];
       if (two === null) two = me.two || 0;
       const ids = all.filter((id) => !!SKILLS[id].two === !!two);

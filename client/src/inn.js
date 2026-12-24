@@ -87,8 +87,8 @@ export class Inn {
   _near(ent) {
     const t = this.at; if (!t) return null;
     const [lx, lz] = innLocal(t, ent.x, ent.z), k = NPC_BY_ID['tavern_' + t.id];
-    // 술청 앞에서 주모를 보고 있으면 말을 건다
-    if (k && Math.hypot(k.x - ent.x, k.z - ent.z) < 3.2 && Math.abs(angleDiff(Math.atan2(k.x - ent.x, k.z - ent.z), ent.r)) < 0.75) return null;
+    // 술청 앞에서 주모나 이야기꾼을 보고 있으면 말을 건다
+    for (const q of [k, NPC_BY_ID['teller_' + t.id]]) if (q && Math.hypot(q.x - ent.x, q.z - ent.z) < (q === k ? 3.2 : 2.4) && Math.abs(angleDiff(Math.atan2(q.x - ent.x, q.z - ent.z), ent.r)) < 0.8) return null;
     let best = null, bd = SIT_R;
     SEATS.forEach(([x, z], s) => { const d = Math.hypot(x - lx, z - lz); if (d < bd && seatOpen(s) && !this.taken(t.i, s)) { bd = d; best = s; } });
     return best;

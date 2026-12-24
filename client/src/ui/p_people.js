@@ -6,7 +6,7 @@ import { CLASSES } from '@shared/classes.js';
 import { ITEMS } from '@shared/items.js';
 import { DUEL, PARTY } from '@shared/constants.js';
 import { REPORT_KINDS } from '@shared/protocol.js';
-import { dailyQuests, dailyBonus, dailyLabel, msToNextDay, ATTENDANCE } from '@shared/daily.js';
+import { dailyOf, dailyBonus, dailyLabel, msToNextDay, ATTENDANCE } from '@shared/daily.js';
 import { h, bar, coin, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { playerPic } from './portrait.js';
@@ -126,13 +126,13 @@ function rewards(r) {
 export const dailyReady = () => {
   const d = state.daily;
   let n = state.att?.can ? 1 : 0;
-  if (d) { const qs = dailyQuests(d.day, d.lv); qs.forEach((q, i) => { if (d.p[i] >= q.obj.n && !d.c[i]) n++; }); if (d.c.every(Boolean) && !d.b) n++; }
+  if (d) { const qs = dailyOf(d); qs.forEach((q, i) => { if (d.p[i] >= q.obj.n && !d.c[i]) n++; }); if (qs.every((_, i) => d.c[i]) && !d.b) n++; }
   return n;
 };
 export function renderDaily(ctx) {
   const d = state.daily, att = state.att;
   if (!d) return h('p', { class: 'pn-empty' }, '불러오는 중…');
-  const qs = dailyQuests(d.day, d.lv), done = d.c.filter(Boolean).length;
+  const qs = dailyOf(d), done = d.c.filter(Boolean).length;
   const left = msToNextDay(serverNow()) / 60000;
   const claim = (i) => net.send({ t: 'dailyClaim', i });
   const today = att ? (att.can ? att.n : att.n - 1) : 0;
@@ -142,14 +142,14 @@ export function renderDaily(ctx) {
       h('h4', null, '오늘의 의뢰', h('small', null, `새 의뢰까지 ${Math.floor(left / 60)}시간 ${Math.floor(left % 60)}분`)),
       qs.map((q, i) => {
         const full = d.p[i] >= q.obj.n;
-        return h('div', { class: 'dl-row' + (d.c[i] ? ' got' : '') },
-          h('div', { class: 'dl-txt' }, h('b', null, q.name), h('small', null, dailyLabel(q.obj)), bar(d.p[i] / q.obj.n, 'obj', `${Math.min(d.p[i], q.obj.n)} / ${q.obj.n}`), rewards(q.reward)),
+        return h('div', { class: 'dl-row' + (d.c[i] ? ' got' : '') + (q.out ? ' out' : '') },
+          h('div', { class: 'dl-txt' }, h('b', null, q.name, q.out ? h('em', null, '나들이') : null), h('small', null, dailyLabel(q.obj)), bar(d.p[i] / q.obj.n, 'obj', `${Math.min(d.p[i], q.obj.n)} / ${q.obj.n}`), rewards(q.reward)),
           d.c[i] ? h('span', { class: 'dl-ok' }, '받음') : full ? h('button', { class: 'btn small gold', onclick: () => claim(i) }, '받기')
             : h('button', { class: 'btn small', onclick: () => ctx.game?.nav?.toDaily(i) }, '가기'));
       }),
       h('div', { class: 'dl-row bonus' + (d.b ? ' got' : '') },
-        h('div', { class: 'dl-txt' }, h('b', null, '셋 모두 끝내기'), bar(done / 3, 'obj', `${done} / 3`), rewards(dailyBonus(d.lv))),
-        d.b ? h('span', { class: 'dl-ok' }, '받음') : h('button', { class: 'btn small gold', disabled: done < 3, onclick: () => claim('bonus') }, '받기'))),
+        h('div', { class: 'dl-txt' }, h('b', null, '모두 끝내기'), bar(done / qs.length, 'obj', `${done} / ${qs.length}`), rewards(dailyBonus(d.lv))),
+        d.b ? h('span', { class: 'dl-ok' }, '받음') : h('button', { class: 'btn small gold', disabled: done < qs.length, onclick: () => claim('bonus') }, '받기'))),
     h('div', { class: 'dl-right' },
       h('h4', null, '출석', h('small', null, att ? `${att.n}일째` : '')),
       h('div', { class: 'at-grid' }, ATTENDANCE.map((r, i) => {

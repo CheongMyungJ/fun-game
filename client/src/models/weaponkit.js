@@ -16,7 +16,10 @@ export const TIER = [
   { size: 1.2, metal: '#a4f2e6', metal2: '#ffffff', guard: '#e8483a', wrap: '#2a1050', wood: '#1f6f74', accent: '#ff5a4a', gem: '#7affea', glow: '#4affe0' },
   { size: 1.22, metal: '#bfe2fb', metal2: '#ffffff', guard: '#e6edf6', wrap: '#1f3a68', wood: '#5a9cec', accent: '#f4f8ff', gem: '#bfeaff', glow: '#8fd4ff' },
   { size: 1.24, metal: '#e4f8c8', metal2: '#ffffff', guard: '#ffd25e', wrap: '#2c6a40', wood: '#7a5236', accent: '#ff86ac', gem: '#d8ff9a', glow: '#b6ff72' },
+  { size: 1.26, metal: '#5a63a0', metal2: '#efeaff', guard: '#f3cf6a', wrap: '#e98fb0', wood: '#2d3059', accent: '#ff9ab8', gem: '#fff0b0', glow: '#c0a8ff' },
 ];
+// 조각보의 천 빛깔: 꿈쇠 장비와 꿈속 싸움터가 함께 쓴다
+export const PATCH = ['#ef7f9c', '#f6c95a', '#63c3b2', '#6d8fe0', '#f3ead8', '#b98ae0'];
 
 // 칼날: z 를 따라 마름모 단면을 잇는다(면마다 각진 음영 → 날이 또렷하게 빛난다).
 //   st: [[z, 날 쪽 y, 등 쪽 y, 두께], ...]  (y 는 손잡이 축 기준)
@@ -86,6 +89,27 @@ export function snowStar(B, p, r, col = '#ffffff', w = 0.006) {
     for (const s of [1, -1]) B.tube(at(0.56), at(0.86, s * 0.36), w * 0.7, w * 0.35, 4, col);
   }
 }
+
+// 별 하나: 네 갈래로 뾰족하다. ax = 얼굴이 보는 축
+export function star(B, p, r, col = '#fff0b0', ax = 'x', o = {}) {
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * PI * 2, u = Math.cos(a), v = Math.sin(a), d = ax === 'x' ? [0, v, u] : ax === 'y' ? [v, 0, u] : [u, v, 0], L = r * (i % 2 ? 1 : 0.72);
+    B.sweep([[0, 0.3], [0.3, 0.2], [1, 0.02]].map(([t, q]) => ({ p: p.map((x, k) => x + d[k] * L * t), rx: r * q, rz: r * q * 0.42, col })), { seg: 4, ref: ax === 'x' ? [1, 0, 0] : ax === 'y' ? [0, 1, 0] : [0, 0, 1], ...o });
+  }
+}
+// 초승달: p 가 가운데, r 반지름, w 굵기, a0 벌어진 쪽(라디안). ax 에 수직인 면에 눕는다
+export function crescent(B, p, r, w, a0, col, ax = 'x', o = {}) {
+  const st = [];
+  for (let i = 0; i <= 14; i++) { const t = i / 14, a = a0 + 0.72 + t * (PI * 2 - 1.44), q = Math.sin(t * PI), R = r - w * q * 0.5, u = Math.cos(a) * R, v = Math.sin(a) * R; st.push({ p: ax === 'x' ? [p[0], p[1] + v, p[2] + u] : [p[0] + u, p[1] + v, p[2]], rx: Math.max(0.0015, w * 0.6 * q), rz: Math.max(0.0015, w * 0.34 * q), col }); }
+  B.sweep(st, { seg: 6, ref: ax === 'x' ? [1, 0, 0] : [0, 0, 1], capStart: 'round', capEnd: 'round', ...o });
+}
+// 조각보 드림: 천 조각을 이어 붙인 띠가 늘어진다
+export function patchTail(B, p, d, L, w, seed = 0, o = {}) {
+  const m = Math.hypot(...d), u = d.map((v) => v / m), n = 4;
+  for (let i = 0; i < n; i++) B.sweep([0, 0.5, 1].map((t) => { const q = (i + t) / n; return { p: p.map((v, k) => v + u[k] * L * q + (k === 0 ? Math.sin(q * 5 + seed) * w * 0.35 * q : 0)), rx: w * (0.62 + q * 0.38), rz: 0.0035, col: PATCH[(i + seed) % PATCH.length] }; }), { seg: 4, ref: [1, 0, 0.001], capStart: 'flat', capEnd: 'flat', ...o });
+}
+// 북두칠성의 자리 [앞뒤 0~1, 위아래 -1~1]
+export const DIPPER = [[0, 0.5], [0.13, 0.05], [0.27, 0.15], [0.42, -0.05], [0.6, -0.4], [0.86, -0.15], [0.8, 0.5]];
 
 // ------------------------------------------------------------------ 긴 자루
 export function shaft(B, T, top, { r = 0.0165, wob = 0.006, col = T.wood, foot = T.guard, knots = false } = {}) {

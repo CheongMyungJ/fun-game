@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
 import { createFurniture } from '../models/furniture.js';
+import { createMonster } from '../models/monster.js';
+import { createCalf } from '../models/calf.js';
+import { whenMonster } from '../models/bank.js';
 import { parseLook } from '@shared/looks.js';
 import { parseFace } from '@shared/face.js';
 import { strHash } from '../models/util.js';
@@ -29,6 +32,20 @@ function drawFurn(kind) {
   return snap(FURN);
 }
 const snap = (n) => { const out = document.createElement('canvas'); out.width = out.height = n; out.getContext('2d').drawImage(renderer.domElement, 0, 0); return out; };
+
+// 우두머리와 쇠동이: 온몸이 다 들어오게
+const BEAST = 400;
+function drawBeast({ mon, calf }) {
+  renderer.setPixelRatio(1); renderer.setSize(BEAST, BEAST, false);
+  const m = mon ? createMonster(mon) : createCalf(calf); m.group.rotation.y = mon ? 0.42 : -0.5; studio.scene.add(m.group);
+  if (mon) m.play?.('roar', 1.6); for (let i = 0; i < 16; i++) m.update(1 / 24);
+  const box = new THREE.Box3(), v = new THREE.Vector3(); m.group.updateMatrixWorld(true);
+  m.group.traverse((o) => { if (!o.isSkinnedMesh || !o.visible) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 5) box.expandByPoint(o.localToWorld(o.getVertexPosition(i, v))); });
+  if (box.isEmpty()) box.setFromObject(m.group); const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), span = Math.max(s.y, s.x) * 1.08 + s.z * 0.12;
+  studio.cam.far = span * 8; studio.aim(c.y, span, 1, span * 0.16, c.x); studio.render(renderer); studio.cam.far = 30;
+  studio.scene.remove(m.group); m.dispose?.();
+  return snap(BEAST);
+}
 
 // 감정 표현의 작은 그림: 캐릭터를 한 번만 만들어 자세만 바꿔 가며 찍는다
 const EMO = 116;
@@ -64,6 +81,7 @@ function draw(spec) {
   renderer ||= makeRenderer();
   studio ||= new Studio(20);
   if (spec.furn) return drawFurn(spec.furn);
+  if (spec.mon || spec.calf !== undefined) return drawBeast(spec);
   if (spec.emo) return drawEmo(spec);
   renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false);
   const m = createCharacter(spec);
@@ -106,8 +124,8 @@ function work() {
   rest = setTimeout(() => { if (renderer) { dropPosed(); renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; studio = null; } }, IDLE_MS);
 }
 
-function picture(key, spec) {
-  const el = h('canvas', { class: 'pic' });
+const picture = (key, spec) => fill(h('canvas', { class: 'pic' }), key, spec);
+function fill(el, key, spec) {
   const pic = done.get(key);
   if (pic) paint(el, pic);
   else if (!failed) {
@@ -127,4 +145,7 @@ export function playerPic(classId, look, name) {
 export const facePic = (classId, look, seed) => picture(`${classId}|${look}|${seed}`, { classId, look, seed, brief: 1 });
 export const emotePic = (emo, classId, look, name) => picture(`emo|${emo}|${classId}|${look}|${strHash(name) % 60}`, { emo, classId, look, seed: strHash(name), brief: 1 });
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });
+// 우두머리는 모양이 다 빚어진 뒤에 찍는다
+export function monPic(id) { const el = h('canvas', { class: 'pic' }); whenMonster(id).then(() => fill(el, 'mon|' + id, { mon: id })); return el; }
+export const calfPic = (stage) => picture('calf|' + stage, { calf: stage });
 export const furnPic = (kind) => picture('furn|' + kind, { furn: kind });

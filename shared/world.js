@@ -8,7 +8,7 @@ import { stoneTop } from './stones.js';
 import { onSpot } from './nm/spots.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
 import { STRUCTURES, LAYOUT, DECOR } from './town.js';
-import { TAVERNS, KEEPER, addTavern, innFloor, innWorld } from './tavern.js';
+import { TAVERNS, KEEPER, TELLER, addTavern, innFloor, innWorld } from './tavern.js';
 export { STRUCTURES };
 
 // 땅은 셋이다: 가운데의 범의 땅, 바다 건너 북쪽의 흰뫼, 그 너머 해가 지지 않는 해거름. 격자는 x0..x0+w, z0..z0+d 를 덮는다
@@ -608,10 +608,17 @@ function keeper(id, name, title, inn, roles, shop) {
   const t = TAVERNS.find((o) => o.id === inn), [x, z] = innWorld(t, KEEPER[0], KEEPER[1]);
   return { id, name, title, town: inn === 'reed' ? null : inn, x, z, r: t.rot, roles, look: 'tavern', shop, inn: t.i };
 }
+// 이야기꾼은 화덕 곁에 선다. 다섯 주막에 하나씩, 꼭 닮은 다섯 쌍둥이다(shared/trace.js)
+function teller(n, inn) {
+  const t = TAVERNS.find((o) => o.id === inn), [x, z] = innWorld(t, TELLER[0], TELLER[1]);
+  return { id: 'teller_' + inn, name: ['한마당', '두마당', '세마당', '네마당', '닷마당'][n], title: '이야기꾼', town: inn === 'reed' ? null : inn, x, z, r: t.rot + 0.5, roles: ['teller'], look: 'teller', shop: null, inn: t.i };
+}
 export const NPCS = [
   npc('chief_beomgol', '황보 어르신', '범골 촌장', 'beomgol', 0, 23, P, ['quest'], 'elder'),
   keeper('tavern_beomgol', '달래', '주모', 'beomgol', ['cook', 'quest'], 'food'),
+  teller(0, 'beomgol'), teller(1, 'naru'), teller(2, 'sanchae'), teller(3, 'reed'), teller(4, 'hin'),
   npc('smith_beomgol', '쇠돌이', '대장장이', 'beomgol', 18, 10, -P / 2, ['forge', 'quest'], 'smith', 'smith1'),
+  npc('soedong', '쇠동이', '쇠를 먹는 아기 불가살이', 'beomgol', 20.4, 14.8, -P / 2 - 0.35, ['dream', 'quest'], 'soedong'),
   npc('merchant_beomgol', '칠성', '보부상', 'beomgol', 11, -11, -P / 4, ['shop'], 'merchant', 'general'),
   npc('trader_beomgol', '만석', '객주', 'beomgol', -13, -13, P / 4, ['trade', 'quest'], 'trader'),
   npc('herbalist_beomgol', '순이', '약초꾼', 'beomgol', -9, -33, 0.4, ['quest'], 'villager_f'),

@@ -21,6 +21,7 @@ export function handleUse(world, p, msg) {
   const now = world.now;
   const potion = def.id.startsWith('pot_');
   if (potion && (p.cds.potion || 0) > now + 100) return world.send(p, { t: 'cd', k: 'potion', until: p.cds.potion });
+  if (def.use.heal && p.run?.hunt && p.run.has.dry) return world.sys(p, '꿈이 바싹 말라 약이 듣지 않습니다. 간파하면 체력이 차오릅니다.', 'warn');
   removeFromSlot(p.inv, msg.slot, 1);
   if (potion) {
     p.cds.potion = now + POTION_CD * 1000;

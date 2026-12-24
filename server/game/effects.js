@@ -12,6 +12,7 @@ import { eventHit } from './events.js';
 import { artOnHit, artOnDodge, gainSpirit } from './arts.js';
 import { mateKill, mateUlt } from './mates.js';
 import { tone } from './skyfight.js';
+import { huntEvade, huntBroke, calfRush } from './dreamhunt.js';
 import { SKY } from '../../shared/skyfight.js';
 import { normAngle } from './util.js';
 
@@ -53,6 +54,8 @@ export function onEvade(world, p) {
   }
   countDeed(world, p, 'evade', 1);
   gainSpirit(world, p);
+  if (p.run?.hunt) huntEvade(world, p);
+  if (has(p, 'calf')) calfRush(world, p);
 }
 
 // ---------------------------------------------------------------- 자세(정예와 우두머리)
@@ -74,6 +77,7 @@ export function breakPose(world, m, dur) {
   if (m.state === 'windup' || m.state === 'recover') m.state = 'chase';
   world.setSt(m, m.st | ST_STUN | ST_BROKEN);
   world.sendNear(m, { t: 'broke', id: m.id, dur });
+  if (m.run?.hunt) huntBroke(world, m);
   for (const pid of m.dmgBy.keys()) { const q = world.players.get(pid); if (q) { countDeed(world, q, 'broke', 1); gainRage(world, q, COMBAT.rageBroke); } }
 }
 
@@ -86,6 +90,7 @@ export function strike(world, p, m, mult, o = {}) {
   const strong = m.def.boss || m.def.elite;
   let k = mult * (1 + (kind === 'basic' ? mods.basic : kind === 'ult' ? mods.ult : kind === 'skill' ? mods.skill : 0));
   if (strong) k *= 1 + mods.boss;
+  if (m.run?.deal > 1) k *= m.run.deal;
   if (kind === 'skill' && now < p.flowUntil) k *= 1 + SWAP.bonus;       // 무기를 바꾼 기세
   if (now < m.brokenUntil) k *= COMBAT.brokenDmg;
   if (now < m.weakUntil) k *= 1 + m.weakPct;

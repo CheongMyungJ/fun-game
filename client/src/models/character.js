@@ -214,6 +214,24 @@ const NPC_LOOK = {
     },
     stance: { spine: [0.12, 0, 0], head: [-0.08, 0, 0], armL: [-0.2, 0, 0.15], foreL: [-1.3, -0.5, 0], armR: [0, 0, -0.1], foreR: [-0.3, 0, 0] },
   },
+  // 이야기꾼: 비뚜름히 쓴 갓, 쪽빛 도포에 귤빛 띠, 활짝 편 부채와 허리춤의 책. 다섯 주막에 꼭 닮은 다섯이 산다
+  teller: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'm', imp: 'C', hair: '#2c2430', hair2: '#5a4a60', eye: '#6a4020', hairdo: { back: 'topknot', bang: 'none', line: 0.6 }, face: { smile: 0.045, blush: 0.26, beard: 'mus', beardCol: '#2c2430' },
+      coat: '#2f7f8a', coat2: '#256873', coatLen: 0.86, coatFlare: 0.36, trim: '#f6ecd2', hem: '#f6ecd2', sash: '#f08a3c', sashLen: 0.52, sleeve: 'wide', cuff: '#f6ecd2', hat: 'gat', hatAccent: '#f08a3c', boots: '#2a2630', pants: '#e8e2d2',
+      extras(B) {
+        // 활짝 편 부채: 살 아홉과 두 빛깔 종이, 붉은 술
+        const at = (a, r) => [Math.sin(a) * r, -0.045 + Math.cos(a) * r, 0.012], N = 9;
+        for (let i = 0; i < N; i++) { const a = -0.98 + i * 0.245, b = a + 0.245, o = { bone: 'handR' }; B.tube([0, -0.05, 0.012], at(a, 0.255), 0.0045, 0.0035, 5, '#5a3a24', o); if (i === N - 1) break; const m = (a + b) / 2; for (const [r0, r1, c] of [[0.11, 0.19, i % 2 ? '#fbf3e0' : '#f3e6c8'], [0.19, 0.245, i % 2 ? '#f08a3c' : '#e2703a']]) { const r = (r0 + r1) / 2, q = at(m, r); B.box(2 * r * Math.sin(0.1225) * 1.04, r1 - r0, 0.005, c, { bone: 'handR', pos: [q[0], q[1], 0.012 + (i % 2) * 0.004], rot: [0, 0, -m] }); } }
+        B.cone(0.014, 0.08, 7, '#d8402f', { bone: 'handR', pos: [0, -0.115, 0.012] });
+        // 허리띠에 꽂은 이야기책 둘
+        for (const [x, c, r] of [[0.1, '#c8a060', 0.18], [0.145, '#8a4a5a', -0.05]]) { B.box(0.085, 0.13, 0.022, c, { bone: 'hips', pos: [x, 0.09, 0.145], rot: [-0.12, 0.35, r] }); B.box(0.079, 0.124, 0.026, '#fbf3e0', { bone: 'hips', pos: [x + 0.004, 0.09, 0.145], rot: [-0.12, 0.35, r] }); }
+      },
+    },
+    stance: { spine: [0.02, 0.06, 0], head: [-0.05, 0.1, 0.09], armR: [-0.72, 0.1, -0.34], foreR: [-1.55, 0.4, 0], handR: [0.1, 0, 0.1], armL: [-0.28, 0, 0.32], foreL: [-1.0, -0.6, 0] },
+    gait: { stride: 0.84, kick: 0.5 },
+  },
   trader: {
     spec: {
       build: 'm', imp: 'M', hair: '#2a2424', eye: '#4a3020', hairdo: { back: 'topknot', bang: 'none', line: 0.6 }, skull: { cheek: 0.06, jaw: 0.08, chin: -0.05 },

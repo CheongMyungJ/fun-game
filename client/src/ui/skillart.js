@@ -43,24 +43,27 @@ const ART = {
   c_beom: 'amber slash', fm_pounce: 'ember rush', fm_rend: 'fire slash', fm_roar: 'amber burst', fm_leap: 'jade rush', fm_flap: 'moon petal', fm_land: 'steel swirl', fm_dive: 'ice swirl', fm_rise: 'jade ring', fm_sniff: 'amber swirl', fm_charm: 'rose petal',
   t_fire: 'fire flame', t_bolt: 'bolt bolt', t_moon: 'amber ring', t_wave: 'ice swirl', t_whirl: 'jade swirl', t_star: 'violet stars',
   p_might: 'ember burst', p_keen: 'amber stars', p_body: 'jade ring', p_spirit: 'steel stars', p_breath: 'leaf swirl',
+  g_story: 'ember burst', g_daily: 'amber stars', g_fish: 'ice swirl', g_photo: 'rose petal', g_mates: 'leaf petal', g_chest: 'amber burst', g_tal: 'ember flame', g_horse: 'amber rush', g_trial: 'fire burst', g_nm: 'jade flame', g_home: 'ember smoke',
+  g_form: 'amber stars', g_event: 'violet burst', g_errand: 'rose stars', g_dungeon: 'amber smoke', g_fold: 'moon ring', g_boss: 'fire slash', g_guild: 'steel ring', g_awaken: 'night smoke', g_deeds: 'amber ring', g_soul: 'moon flame', g_teller: 'ember ring', g_hunt: 'violet slash', g_insight: 'jade stars',
   c_swordsman: 'ember slash', c_archer: 'leaf rush', c_mage: 'moon stars', c_assassin: 'violet slash', w_glaive: 'steel slash', w_spear: 'jade rush', w_fan: 'rose petal', w_chain: 'night swirl',
 };
 export const hasArt = (id) => Object.hasOwn(ART, id);
 export const artTone = (id) => TONE[(ART[id] || 'steel ring').split(' ')[0]];
 
 const made = new Map();
-export function artUrl(id) {
-  if (made.has(id)) return made.get(id);
+// wide: 가로로 긴 카드에 까는 그림. 표식은 작게 위쪽에 두고 아래는 글 자리로 비운다
+export function artUrl(id, wide = false) {
+  const key = wide ? id + '~' : id; if (made.has(key)) return made.get(key);
   const [tone, aura] = (ART[id] || 'steel ring').split(' '), [hi, mid, lo] = TONE[tone];
   const body = mark(id).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const at = (tr, color, w, extra = '') => `<g transform="${tr}" color="${color}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}>${body}</g>`;
-  const T = 'translate(8.400 8.400) scale(1.300)';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="144" height="144"><defs><radialGradient id="b" cx=".36" cy=".26" r=".92"><stop stop-color="${hi}"/><stop offset=".3" stop-color="${mid}"/><stop offset=".92" stop-color="${lo}"/></radialGradient><radialGradient id="v" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="${lo}" stop-opacity="0"/><stop offset="1" stop-color="${lo}" stop-opacity=".85"/></radialGradient><radialGradient id="k"><stop stop-color="${lo}" stop-opacity=".55"/><stop offset="1" stop-color="${lo}" stop-opacity="0"/></radialGradient><linearGradient id="f" x2=".35" y2="1"><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="${hi}"/></linearGradient><mask id="m">${at(T, '#fff', 1.95)}</mask></defs>`
-    + `<path fill="url(#b)" d="M0 0h48v48H0z"/><g fill="currentColor" color="${hi}">${AURA[aura]}</g><circle cx="24" cy="25" r="19" fill="url(#k)"/><path fill="url(#v)" d="M0 0h48v48H0z"/>`
-    + at('translate(8.400 9.700) scale(1.300)', lo, 3.4, ' opacity=".62"') + at(T, mid, 3.1, ' opacity=".5"')
-    + `<path fill="url(#f)" mask="url(#m)" d="M0 0h48v48H0z"/></svg>`;
+  const T = wide ? 'translate(24.500 5.500) scale(.96)' : 'translate(8.400 8.400) scale(1.300)', T2 = wide ? 'translate(24.500 6.600) scale(.96)' : 'translate(8.400 9.700) scale(1.300)', W = wide ? 72 : 48, H = wide ? 52 : 48;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 3}" height="${H * 3}"><defs><radialGradient id="b" cx=".36" cy=".26" r=".92"><stop stop-color="${hi}"/><stop offset=".3" stop-color="${mid}"/><stop offset=".92" stop-color="${lo}"/></radialGradient><radialGradient id="v" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="${lo}" stop-opacity="0"/><stop offset="1" stop-color="${lo}" stop-opacity=".85"/></radialGradient><radialGradient id="k"><stop stop-color="${lo}" stop-opacity=".55"/><stop offset="1" stop-color="${lo}" stop-opacity="0"/></radialGradient><linearGradient id="f" x2=".35" y2="1"><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="${hi}"/></linearGradient><mask id="m">${at(T, '#fff', 1.95)}</mask></defs>`
+    + `<path fill="url(#b)" d="M0 0h${W}v${H}H0z"/><g fill="currentColor" color="${hi}"${wide ? ' transform="translate(2 -10) scale(1.42)"' : ''}>${AURA[aura]}</g><circle cx="${wide ? 36 : 24}" cy="${wide ? 18 : 25}" r="${wide ? 16 : 19}" fill="url(#k)"/><path fill="url(#v)" d="M0 0h${W}v${H}H0z"/>`
+    + at(T2, lo, 3.4, ' opacity=".62"') + at(T, mid, 3.1, ' opacity=".5"')
+    + `<path fill="url(#f)" mask="url(#m)" d="M0 0h${W}v${H}H0z"/></svg>`;
   const url = 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/(\.\d)00/g, '$1'));
-  made.set(id, url);
+  made.set(key, url);
   return url;
 }
 export const skillArt = (id) => `<img class="sa" alt="" draggable="false" src="${artUrl(id)}">`;

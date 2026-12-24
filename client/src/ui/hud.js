@@ -1,4 +1,6 @@
 // 전투 HUD: 상태 바, 스킬 버튼, 미니맵, 임무 추적, 알림, 채팅, 피해 숫자.
+import { h } from './dom.js';
+import { WORDS } from '@shared/trace.js';
 import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
 import { CLASSES, SKILLS, skillDef, kitOf } from '@shared/classes.js';
@@ -7,7 +9,7 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
-import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT, BAG } from '@shared/constants.js';
+import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT, BAG, MAX_LEVEL } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { BOONS } from '@shared/boons.js';
@@ -17,7 +19,10 @@ import { MATES, MATE, BOND_NAMES, BOND_GIVES } from '@shared/mates.js';
 import { pointsLeft } from '@shared/growth.js';
 import { lookString } from '@shared/looks.js';
 import { gearName } from '@shared/gear.js';
-import { dailyQuests } from '@shared/daily.js';
+import { dailyOf } from '@shared/daily.js';
+import { guideOf, openedBy } from '@shared/guide.js';
+import { DREAMS, RULES, depthName } from '@shared/dreamhunt.js';
+import { INSIGHT, insightCost, insightLeft } from '@shared/insight.js';
 import { state, events, serverNow, countItem, load, loadMap, store, storeMap } from '../state.js';
 import { net } from '../net.js';
 import { dungeonReady } from './p_dungeon.js';
@@ -79,6 +84,7 @@ const HTML = `
   <button class="menu-more">${uiIcon('menu')}메뉴<i class="dot d-more hidden"></i></button>
 </div>
 <div class="hud-more hidden">
+  <button data-panel="guide">${uiIcon('compass')}할 거리<i class="dot d-guide hidden"></i></button>
   <button data-panel="character">${uiIcon('person')}캐릭터</button>
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
   <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
@@ -132,7 +138,7 @@ const HTML = `
 <div class="hud-spirit hidden"><b>신명</b>${'<i></i>'.repeat(SPIRIT.max)}<span></span></div>
 <div class="hud-habit hidden"></div>
 <div class="hud-xp"><i></i><span></span></div>
-<div class="hud-death hidden"><div class="death-title">쓰러졌습니다</div><div class="death-sub"></div><button class="btn primary death-btn">부활</button></div>
+<div class="hud-death hidden"><div class="death-title">쓰러졌습니다</div><div class="death-sub"></div><div class="death-soul hidden"></div><button class="btn primary death-btn">부활</button></div>
 <div class="hud-duel hidden"><span></span><button class="btn small duel-quit">포기</button></div>
 <div class="hud-pick hidden"></div>
 <div class="hud-net hidden">서버와 연결이 불안정합니다…</div>
@@ -223,16 +229,18 @@ export class Hud {
     // 펼친 메뉴는 다른 곳을 누르면 접힌다
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.hud-more, .menu-more')) this.q('.hud-more').classList.add('hidden'); }, true);
     press(this.q('.hud-map'), () => { g.input.reset(); openPanel('map'); });
-    press(this.q('.death-btn'), () => { if (state.run?.d) net.send({ t: 'respawn' }); else if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
+    press(this.q('.death-btn'), () => { if (state.run?.hunt) return; if (state.run?.d) net.send({ t: 'respawn' }); else if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
     press(this.q('.duel-quit'), () => net.send({ t: 'duelQuit' }));
 
     press(this.q('.nav-stop'), () => g.nav.stop());
     press(this.q('.menu-save'), () => { this.q('.hud-more').classList.add('hidden'); this.setSaving(true); });
     for (const b of this.q('.hl-tabs').children) press(b, () => this.setLeftTab(b.dataset.tab));
     // 임무를 누르면 그곳으로 간다
+    this._tap(this.q('.hud-quests'), '.hq[data-guide]', () => { g.sfx.play('ui'); openPanel('guide'); });
     this._tap(this.q('.hud-quests'), '.hq[data-q]', (it) => { g.sfx.play('ui'); if (!g.nav.toQuest(it.dataset.q)) this.toast('지금은 갈 곳이 없습니다.'); });
     this._tap(this.q('.hud-events'), '.hq[data-e]', (it) => { g.sfx.play('ui'); if (it.dataset.e === 'nm') g.nm.walk(); else g.nav.toEvent(+it.dataset.e); });
-    this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel('trialQuit'); });
+    this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel(state.run?.hunt ? 'huntQuit' : 'trialQuit'); });
+    this._tap(this.q('.hud-run'), '.run-rules', () => { g.sfx.play('ui'); g.input.reset(); openPanel('huntQuit'); });
     this._tap(this.q('.hud-pick'), '.pk', (it) => { if (it.classList.contains('out')) return; for (const o of this.q('.hud-pick').querySelectorAll('.pk')) o.classList.add('out'); it.classList.add('chosen'); net.send({ t: 'trialPick', id: it.dataset.b }); });
     this.q('.hud-pick').addEventListener('pointerdown', (e) => e.stopPropagation());
     this._tap(this.q('.hud-mates'), '.mt-chip', (it) => { g.input.reset(); openPanel('mates', it.dataset.m); });
@@ -361,12 +369,13 @@ export class Hud {
     events.on('loot', (m) => this.onLoot(m));
     events.on('chat', (m) => this.onChat(m));
     events.on('interact', (it) => this.setInteract(it));
+    events.on('mySoul', (s) => setTimeout(() => this._soulWords(s), 60));
     events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
     events.on('zone', (a) => { this.onZone(a); this.refreshRide(); });
     for (const k of ['ride', 'horses']) events.on(k, () => this.refreshRide());
     events.on('home', () => { this.refreshHome(); this.refreshHomeDot(); });
     for (const k of ['mateNew', 'mateUp']) events.on(k, (m) => this.onMate(k, m));
-    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
+    events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); this.onOpened(m.lv); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
     events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
@@ -379,6 +388,7 @@ export class Hud {
     events.on('duel', (m) => this.onDuel(m));
     events.on('dun', (m) => this.onDun(m));
     events.on('awk', (m) => this.onAwk(m));
+    events.on('hunt', (m) => this.onHunt(m)); events.on('ins', (m) => { this.refreshMe(); this.refreshDots(); if (m.got) this.onInsight(m); });
     events.on('stance', () => { if (this.ultBtn) this.refreshKit(true); });
     events.on('scene', (m) => this.onScene(m));
     events.on('craftOk', (m) => { this.game.sfx.play('ok'); this.feed(`${itemIcon(m.item)}${ITEMS[m.item]?.name || ''} 제작 완료`, 'good'); });
@@ -498,9 +508,10 @@ export class Hud {
     this.q('.bar.mp i').style.width = pct(me.mp, me.mmp);
     this.q('.bar.mp span').textContent = `${Math.floor(me.mp)} / ${me.mmp}`;
     this.q('.bar.hp').classList.toggle('low', me.hp / me.mhp < 0.3);
-    const need = xpToNext(me.lv);
-    this.q('.hud-xp i').style.width = pct(me.xp, need);
-    this.q('.hud-xp span').textContent = `경험치 ${Math.floor((me.xp / need) * 1000) / 10}%`;
+    // 레벨이 다 차면 경험치는 깨달음이 된다
+    const ins = me.lv >= MAX_LEVEL ? state.ins : null, need = ins ? insightCost(ins.n) : xpToNext(me.lv), had = ins ? (ins.n >= INSIGHT.max ? need : ins.x) : me.xp;
+    this.q('.hud-xp').classList.toggle('ins', !!ins); this.q('.hud-xp i').style.width = pct(had, need);
+    this.q('.hud-xp span').textContent = `${ins ? `깨달음 ${ins.n}` : '경험치'} · ${Math.floor((had / need) * 1000) / 10}%`.replace('경험치 · ', '경험치 ');
     const rage = Math.floor(me.rage || 0), can = me.lv >= COMBAT.rageLv || !!state.run?.pro, full = rage >= COMBAT.rageMax && can;
     if (rage !== this._rage) {
       this._rage = rage;
@@ -550,7 +561,7 @@ export class Hud {
       const to = NPC_BY_ID[q.turnIn];
       return `<div class="hq ${done ? 'done' : ''}" data-q="${id}"><b>${esc(q.name)}</b>${done ? `<div class="ok">${q.tale ? `완료! ${MATES[q.mate].name}에게 말을 거세요` : `완료! ${to ? esc(to.name) + '에게 ' : ''}보고하세요`}</div>` : lines}</div>`;
     }).join('');
-    if (!ids.length) box.innerHTML = this._nextQuestHint();
+    if (!ids.length) box.innerHTML = this._nextQuestHint() || this._guideHint();
   }
 
   // 진행 중인 임무가 없을 때: 다음 주 임무를 누구에게 받는지 알려 준다
@@ -562,9 +573,12 @@ export class Hud {
     if (!q) return '';
     const npc = NPC_BY_ID[q.giver];
     if (!npc) return '';
-    if (me.lv < q.lv) return `<div class="hq hint"><b>다음 임무</b><div>Lv.${q.lv}이 되면 ${esc(npc.name)}에게</div></div>`;
+    if (me.lv < q.lv) return this._guideHint(`큰 이야기는 레벨 ${q.lv}부터 이어집니다`);
     return `<div class="hq hint" data-q="${q.id}"><b>새 임무</b><div>${esc(npcPlace(npc))}의 ${esc(npc.name)}에게 말을 거세요</div></div>`;
   }
+
+  // 따라갈 이야기가 없을 때: 지금 하기 좋은 것을 하나 권한다
+  _guideHint(sub = '') { const x = guideOf(state, serverNow()).top[0]; return x ? `<div class="hq hint" data-guide="1"><b>할 거리: ${esc(x.a.name)}</b><div>${esc(x.t)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>` : ''; }
 
   cold(dur, k = '') {      // k: '' 추위 | rope 새끼줄에 감김 | shoe 신을 빼앗김
     state.coldUntil = dur ? serverNow() + dur * 1000 : 0; state.coldK = k; this.refreshBuffs();
@@ -597,7 +611,7 @@ export class Hud {
   }
 
   // ---------------------------------------------------------- 알림
-  toast(text, kind = 'info', quiet = false) {
+  toast(text, kind = 'info', quiet = false, tap = null) {      // tap: 알림을 눌렀을 때 할 일
     if (!text) return;
     const box = this.q('.hud-toasts');
     // 같은 말이 아직 떠 있으면 줄을 늘리지 않고 그 줄을 더 오래 둔다
@@ -607,11 +621,12 @@ export class Hud {
       el = document.createElement('div');
       el.className = 'toast ' + (kind || 'info');
       el.textContent = text;
+      if (tap) { el.classList.add('tap'); el.onclick = () => { el.remove(); this.game.sfx.play('ui'); tap(); }; }
       box.appendChild(el);
       while (box.children.length > 3) box.firstChild.remove();
     }
     clearTimeout(el.t1); clearTimeout(el.t2);
-    el.t1 = setTimeout(() => el.classList.add('out'), 2600);
+    el.t1 = setTimeout(() => el.classList.add('out'), tap ? 6000 : 2600);
     el.t2 = setTimeout(() => el.remove(), 3100);
     if (again) return;
     if (kind === 'warn' && !quiet) this.game.sfx.play('fail');
@@ -694,20 +709,30 @@ export class Hud {
     const d = state.daily;
     let on = !!state.att?.can;
     if (d) {
-      const qs = dailyQuests(d.day, d.lv);
-      if (qs.some((q, i) => d.p[i] >= q.obj.n && !d.c[i]) || (d.c.every(Boolean) && !d.b)) on = true;
+      const qs = dailyOf(d);
+      if (qs.some((q, i) => d.p[i] >= q.obj.n && !d.c[i]) || (qs.every((_, i) => d.c[i]) && !d.b)) on = true;
     }
     this.q('.hud-menu .d-quest').classList.toggle('hidden', !on);
     const cnt = state.deeds.cnt, got = new Set(state.deeds.got);
-    const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && pointsLeft(state.me.lv, state.sk) > 0;
+    const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && (pointsLeft(state.me.lv, state.sk) > 0 || (state.me.lv >= MAX_LEVEL && insightLeft(state.ins) > 0));
     this.q('.d-deed').classList.toggle('hidden', !deed);
     this.q('.d-dun').classList.toggle('hidden', !dungeonReady());
     this.q('.d-sk').classList.toggle('hidden', !sk);
     const people = state.friends.reqs.length > 0 || guildWaiting() > 0, mail = state.mail.list.length > 0;
     this.q('.d-people').classList.toggle('hidden', !people);
     this.q('.d-mail').classList.toggle('hidden', !mail);
-    this.q('.d-more').classList.toggle('hidden', !deed && !sk && !people && !mail && !this._homeDot);
+    // 할 거리: 길잡이 창에서 아직 보지 않은 새 놀 거리가 있으면 점을 켠다
+    const fresh = !!state.me && this.freshActs().length > 0;
+    this.q('.d-guide').classList.toggle('hidden', !fresh);
+    this.q('.d-more').classList.toggle('hidden', !deed && !sk && !people && !mail && !this._homeDot && !fresh);
   }
+
+  // 길잡이 창을 마지막으로 연 뒤에 열린 놀 거리
+  _seenKey() { return 'tigerhill.guide.' + (state.charId || ''); }
+  // 레벨이 올라 새 놀 거리가 열리면 알림 줄에 띄운다. 누르면 길잡이 창이 열린다
+  onOpened(lv) { const l = openedBy(lv - 1, lv); if (!l.length) return; this.sysLine(`새로 열린 할 거리: ${l.map((a) => a.name).join(', ')}. 메뉴의 ‘할 거리’에서 데려다줍니다.`); this.toast(`새 할 거리: ${l.map((a) => a.name).join(', ')}`, 'good', true, () => openPanel('guide')); }
+  freshActs() { let was = 1; try { was = +localStorage.getItem(this._seenKey()) || 1; } catch { /* 없으면 처음 */ } return openedBy(was, state.me.lv); }
+  sawGuide() { try { localStorage.setItem(this._seenKey(), state.me.lv); } catch { /* 저장하지 못해도 된다 */ } this.refreshDots(); }
 
   // ---------------------------------------------------------- 업적, 돌발 사건
   onDeed(m) {
@@ -774,6 +799,13 @@ export class Hud {
     box.classList.toggle('hidden', !r);
     if (!r) return;
     if (r.d) { this._drawDun(r, box); return; }
+    if (r.hunt) {
+      if (box.dataset.k !== 'hunt') { box.dataset.k = 'hunt'; box.style.removeProperty('--rc'); box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><button class="run-rules"></button><div class="run-live"></div>'; }
+      box.querySelector('b').textContent = `${depthName(r.depth)} 깊이`;
+      box.children[1].innerHTML = r.rules.map((k) => `<i style="color:${RULES[k].c}">${mark('r_' + k)}</i>`).join('') + `<span>${r.rules.length > 1 ? '꿈의 규칙' : RULES[r.rules[0]].name}</span>`;
+      box.children[2].innerHTML = r.phase === 'over' ? '' : `남은 넋 ${'<i></i>'.repeat(Math.max(0, r.lives))}${r.lives ? '' : '<u>없음</u>'}`;
+      this._tickRun(); return;
+    }
     if (r.awk) {
       if (box.dataset.k !== 'awk') { box.dataset.k = 'awk'; box.style.removeProperty('--rc'); box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-sub"></div>'; }
       box.querySelector('b').textContent = '그림자 겨루기';
@@ -782,7 +814,7 @@ export class Hud {
       this._tickRun();
       return;
     }
-    if (box.dataset.k === 'dun' || box.dataset.k === 'awk') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
+    if (box.dataset.k === 'dun' || box.dataset.k === 'awk' || box.dataset.k === 'hunt') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
     if (!box.firstChild) box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-boons"></div>';
     const boons = Object.entries(r.boons || {});
     const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
@@ -800,6 +832,15 @@ export class Hud {
     if (el) { el.textContent = at ? mmss(left) : ''; el.classList.toggle('hurry', r.phase === 'fight' && left <= 15); }
     const pk = this.q('.hud-pick');
     if (r.ch && !pk.classList.contains('hidden')) pk.querySelector('.pk-time').textContent = Math.max(0, Math.ceil((r.until - serverNow()) / 1000));
+  }
+  onHunt(m) {
+    if (m.s === 'wait') this.toast(`파티원 ${m.n}명의 대답을 기다립니다. (최대 ${m.sec}초)`);
+    if (state.run?.hunt && ['go', 'fall', 'won', 'lost'].includes(m.s)) this.refreshRun();
+    if (m.s === 'fall' && m.id !== state.me?.id && m.at) this.toast(`${this.game.ents.get(m.id)?.name || '동료'} 님이 쓰러졌습니다. 남은 넋 ${m.lives}개`, 'warn');
+    if (m.s !== 'ring' && m.s !== 'sing') this.refreshDots();
+  }
+  onInsight(m) {
+    this.center('깨달음', `${m.ins.n}점째 · 여섯 갈래 길에 놓아 보세요`, 'gold'); this.toast('깨달음을 하나 얻었습니다. 눌러서 길을 고르세요', 'good', false, () => openPanel('skills', 'insight'));
   }
   refreshPick(m) {
     const r = state.run, el = this.q('.hud-pick');
@@ -957,8 +998,9 @@ export class Hud {
 
   onZone(a) {
     if (!a || state.run?.pro) return;
+    if (state.run?.hunt) a = { ...a, name: DREAMS[state.run.n].name };
     this.q('.map-zone').textContent = a.id === 'home' && state.room && !mineRoom() ? `${state.room.n}의 집` : a.name;
-    if (a.id === 'home') return;           // 들고 날 때 따로 알린다
+    if (a.id === 'home' || state.run?.hunt) return;           // 들고 날 때 따로 알린다
     // 경계를 오갈 때 같은 지역 배너가 되풀이되지 않게 한다
     const now = performance.now();
     this._zoneSeen ||= {};
@@ -1023,6 +1065,12 @@ export class Hud {
   showDeath(left = 0) {
     this.deathAt = serverNow() + DEATH.respawnDelay * 1000;
     const run = !!state.run;
+    if (state.run?.hunt) {
+      const r = state.run, rise = r.rise > serverNow(); if (rise) this.deathAt = r.rise;
+      this.q('.death-sub').textContent = rise ? `넋이 ${r.lives}개 남았습니다. 곧 다시 일어납니다` : r.m.length > 1 ? '남은 넋이 없습니다. 동료가 꿈을 깨워 줄 때까지 기다립니다' : '남은 넋이 없습니다';
+      this.q('.death-btn').classList.toggle('hidden', !rise); this.q('.hud-death').classList.add('run'); this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
+      return;
+    }
     if (state.run?.d) {
       const n = state.run.lives, others = state.run.m.length > 1;
       this.q('.death-sub').textContent = n > 0 ? `넋이 ${n}개 남았습니다. 방 어귀에서 다시 일어납니다` : others ? '남은 넋이 없습니다. 동료가 이 방을 넘으면 다시 일어납니다' : '남은 넋이 없습니다';
@@ -1035,7 +1083,13 @@ export class Hud {
     this.q('.hud-death').classList.toggle('run', run);
     this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
   }
-  hideDeath() { this.q('.hud-death').classList.add('hidden'); this.el.classList.remove('dying'); }
+  // 쓰러진 자리에 남은 넋이 전할 말을 고른다
+  _soulWords(s) {
+    const box = this.q('.death-soul'); if (!state.me?.dead || state.run) return; let on = s.w; box.classList.remove('hidden');
+    const draw = () => box.replaceChildren(h('small', null, '이 자리에 넋이 남습니다. 지나는 이에게 전할 말을 골라 두세요'), h('div', null, this._words.map((i) => h('button', { class: i === on ? 'on' : '', onclick: () => { on = i; net.send({ t: 'tr', a: 'words', w: i }); draw(); } }, WORDS[i]))));
+    this._words = [0, ...WORDS.map((_, i) => i).slice(1).sort(() => Math.random() - 0.5).slice(0, 5)]; draw();
+  }
+  hideDeath() { this.q('.death-soul').classList.add('hidden'); this.q('.hud-death').classList.add('hidden'); this.el.classList.remove('dying'); }
 
   // ---------------------------------------------------------- 피해 숫자
   // (dx, dz): 때린 방향. 숫자가 그쪽으로 튀어 오른다
@@ -1147,9 +1201,9 @@ export class Hud {
       this.q('.hud-net').classList.toggle('hidden', net.silence() < 6000);
       if (this.game.saving) this._tickSave();
       if (!this.q('.hud-death').classList.contains('hidden')) {
-        const left = state.run && !state.run.d ? 0 : Math.ceil((this.deathAt - serverNow()) / 1000);
+        const left = state.run && !state.run.d && !state.run.hunt ? 0 : Math.ceil((this.deathAt - serverNow()) / 1000);
         const btn = this.q('.death-btn');
-        btn.textContent = state.run?.d ? (left > 0 ? `다시 일어서기 (${left})` : state.run.lives > 0 ? '다시 일어서기' : '나가기') : state.run ? '시련 나가기' : left > 0 ? `부활 (${left})` : '부활';
+        btn.textContent = state.run?.hunt ? (left > 0 ? `${left}초 뒤 일어납니다` : '일어나는 중') : state.run?.d ? (left > 0 ? `다시 일어서기 (${left})` : state.run.lives > 0 ? '다시 일어서기' : '나가기') : state.run ? '시련 나가기' : left > 0 ? `부활 (${left})` : '부활';
         btn.classList.toggle('disabled', left > 0);
       }
       this.q('.hud-more').classList.toggle('hidden', this.q('.hud-more').classList.contains('hidden') || isPanelOpen());
@@ -1243,12 +1297,19 @@ export class Hud {
     }
   }
 
+  // 꿈속: 조각보 이불. 말려 들어온 만큼 작아진다
+  _mapQuilt(ctx, R, k, me, S) {
+    const x = R + (S.group.position.x - me.x) * k, y = R + (S.group.position.z - me.z) * k, r = S.radius(serverNow()) * k, C = S.C, n = 5 * k;
+    ctx.fillStyle = S.D.sky[0]; ctx.fillRect(0, 0, R * 2, R * 2); ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+    for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) { ctx.fillStyle = C[(i * 3 + j * 2 + 40) % C.length]; ctx.fillRect(x + i * n, y + j * n, n + 0.6, n + 0.6); }
+    ctx.fillStyle = 'rgba(16, 10, 40, 0.5)'; ctx.fillRect(0, 0, R * 2, R * 2); ctx.restore(); ctx.strokeStyle = '#f8efdc'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  }
   drawMinimap() {
     const me = this.game.ents.me;
     if (!me) return;
     const ctx = this.mapCtx, S = this.mapCanvas.width, R = S / 2;
     const land = landAt(me.z), map = getMapCanvas(land);
-    const view = state.run?.d ? 48 : 85;                               // 미니맵 반경(m)
+    const dream = state.run?.hunt ? this.game.dream.scene : null, view = state.run?.d ? 48 : dream ? 27 : 85;                               // 미니맵 반경(m)
     const ms = map.width;
     const [mx, my] = worldToMap(me.x, me.z, ms, land);
     const src = (view * 2 / land.size) * ms;
@@ -1258,7 +1319,7 @@ export class Hud {
     ctx.fillStyle = '#27506a'; ctx.fillRect(0, 0, S, S);
     ctx.imageSmoothingEnabled = true;
     const k = R / view, dunR = state.run?.d;
-    if (dunR) { this._mapRooms(ctx, R, k, me); this.game.dun.titan?.map(ctx, R, k, me); } else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
+    if (dunR) { this._mapRooms(ctx, R, k, me); this.game.dun.titan?.map(ctx, R, k, me); } else if (dream) this._mapQuilt(ctx, R, k, me, dream); else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
     const dot = (x, z, color, r) => {
       const px = R + (x - me.x) * k, py = R + (z - me.z) * k;
       if (Math.hypot(px - R, py - R) > R - 2) return;
@@ -1297,8 +1358,8 @@ export class Hud {
     // 다음 할 일이 있는 곳(미니맵 밖이면 가장자리에 화살표)
     let goal = nav.goal || this.trackGoal;
     if (goal && goal.x !== undefined && landAt(goal.z) !== land && !state.run) goal = NPC_BY_ID[ferryman(landNo(me.z), landNo(goal.z), state.quests.done || [])];      // 바다 건너면 뱃사공 쪽을 가리킨다
-    if (goal) edge(goal.x, goal.z, '#ffd23a', 4.5);
-    if (this.game.nm.far() < 520) { const s = this.game.nm.spot; edge(s.x, s.z, '#5fe8f0', 5); }
+    if (goal && !dream) edge(goal.x, goal.z, '#ffd23a', 4.5);
+    if (!dream && this.game.nm.far() < 520) { const s = this.game.nm.spot; edge(s.x, s.z, '#5fe8f0', 5); }
     if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향
     ctx.translate(R, R);

@@ -11,6 +11,7 @@ import { releaseForm } from './form.js';
 import { stopLife } from './life.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
+import { chron } from './trace.js';
 import { isInt, isNum, r2, clamp, randRange, normAngle } from './util.js';
 
 const NAME_RE = /^[가-힣a-zA-Z0-9 ]{1,8}$/;
@@ -337,7 +338,7 @@ function tamed(world, p) {
   sendHorses(world, p);
   questCredit(world, p, 'tame', h.c, 1);
   countDeed(world, p, 'tame', 1);
-  if (COATS[h.c].g >= 4) { countDeed(world, p, 'fineHorse', 1); world.sendAll({ t: 'sys', text: `${josa(p.name, '이')} ${josa(COATS[h.c].name, '을')} 길들였습니다!`, kind: 'good' }); }
+  if (COATS[h.c].g >= 4) { countDeed(world, p, 'fineHorse', 1); chron(world, p, 'horse', { a: COATS[h.c].name }); world.sendAll({ t: 'sys', text: `${josa(p.name, '이')} ${josa(COATS[h.c].name, '을')} 길들였습니다!`, kind: 'good' }); }
   world.savePlayer(p);
 }
 export function giveHorse(world, p, c, lv = 1) {        // 운영자 명령

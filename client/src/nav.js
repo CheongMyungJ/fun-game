@@ -5,9 +5,8 @@ import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE,
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, slayName } from '@shared/quests.js';
-import { dayKey } from '@shared/daily.js';
+import { dayKey, dailyOf } from '@shared/daily.js';
 import { INTERACT_RANGE } from '@shared/constants.js';
-import { dailyQuests } from '@shared/daily.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { SHADOW } from '@shared/awaken.js';
 import { state, events, countItem, serverNow } from './state.js';
@@ -17,6 +16,7 @@ import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathf
 import { myHorse } from './riding.js';
 import { SECRETS, SHELLS, STONES, DRAFTS } from '@shared/forms.js';
 import { PANELS } from '@shared/folding.js';
+import { HUNT } from '@shared/dreamhunt.js';
 import { net } from './net.js';
 
 let NODES = null;
@@ -119,6 +119,8 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
     case 'nm': return o.k === 'fish' && !state.nm.f ? fishGoal() : game.nm.goal(o.k);
     case 'fold': return foldGoal(PANELS.findIndex((p) => p.id === o.k));
+    case 'soul': return game.trace.goal();
+    case 'teller': return roleGoal('teller');
     case 'scare': { const t = nearest(Object.values(TOWN_BY_ID).filter((x) => lands(x.z))); return { type: 'point', x: t.x, z: t.z, r: 9, label: t.name, area: '' }; }
     case 'shell': return shoreGoal(nearest(SHELLS.filter((s) => lands(s.z))), '조개가 있는 물가');
     case 'dungeon': return { type: 'panel', panel: 'dungeon', label: '던전', area: '' };
@@ -130,6 +132,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'chest': return nodeGoal('chest');
     case 'event': return eventGoal();
     case 'trial': return roleGoal('trial');
+    case 'hunt': return npcGoal(HUNT.npc);
     case 'shadow': return npcGoal(SHADOW.npc);
     case 'swap': return huntGoal(prey());
     case 'kill': return huntGoal(o.target);
@@ -168,7 +171,7 @@ export function questGoal(id) {
 }
 export function dailyGoal(i) {
   const d = state.daily;
-  return d ? objectiveGoal(dailyQuests(d.day, d.lv)[i].obj) : null;
+  return d ? objectiveGoal(dailyOf(d)[i].obj) : null;
 }
 
 // ------------------------------------------------------------ 걷기
@@ -202,10 +205,22 @@ export class Navigator {
   }
   toDaily(i) {
     const day = state.daily?.day;
-    return this.go(dailyGoal(i), () => { const d = state.daily; return !d || d.day !== day || d.p[i] >= dailyQuests(d.day, d.lv)[i].obj.n; });
+    return this.go(dailyGoal(i), () => { const d = state.daily; return !d || d.day !== day || d.p[i] >= dailyOf(d)[i].obj.n; });
   }
 
   toEvent(id) { return this.go(eventGoal(id)); }
+  // 할 거리 길잡이에서 고른 것으로(shared/guide.js 의 go)
+  toGuide(to) {
+    if (!to) return false;
+    if (to.quest) return this.toQuest(to.quest);
+    if (to.nm) { closePanels(); if (state.nmk) { this.game.nm.walk(); return true; } events.emit('sys', { text: this.game.nm.tip(), kind: 'info' }); return false; }
+    if (to.photo) { closePanels(); this.game.photo.open(); return true; }
+    if (to.event !== undefined) return this.toEvent(to.event);
+    if (to.npc) return this.toNpc(to.npc);
+    if (to.panel) { openPanel(to.panel, to.arg); return true; }
+    const g = objectiveGoal(to.obj); if (g) return this.go(g);
+    events.emit('sys', { text: '지금은 가까이에 갈 만한 곳이 없습니다.', kind: 'info' }); return false;
+  }
   fishing() { return fishGoal(); }
   toHerd(o) { return this.go(herdGoal(o)); }
   // 들말에게 살금살금 다가가 길들이기를 시작한다
@@ -215,7 +230,7 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.run?.pro) return;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'tale') { this.game.tale.talk(goal.mate); return true; }                 // 동료 이야기의 마무리는 곁의 동료와
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다

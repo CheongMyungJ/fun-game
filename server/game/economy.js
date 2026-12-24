@@ -10,6 +10,7 @@ import { addLifeXp } from './life.js';
 import { recalc } from './player.js';
 import { salvageYield, rerollCost, rerollLine, optionText, ESSENCE } from '../../shared/gear.js';
 import { countDeed } from './deeds.js';
+import { chron } from './trace.js';
 import { atStation } from './home.js';
 import { isInt } from './util.js';
 
@@ -224,7 +225,7 @@ export function handleEnhance(world, p, msg) {
     world.sendEq(p);
     if (ok) { recalc(p); world.sendStats(p); world.sendHp(p); }
   }
-  if (ok) { questCredit(world, p, 'enhance', inst.id, 1); countDeed(world, p, 'enh', inst.e); }
+  if (ok) { questCredit(world, p, 'enhance', inst.id, 1); countDeed(world, p, 'enh', inst.e); if (inst.e >= 9) chron(world, p, 'up', { a: ITEMS[inst.id].name, b: inst.e }); }
 }
 
 // ---------------------------------------------------------------- 분해: 장비 → 기운 조각
