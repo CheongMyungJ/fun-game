@@ -24,7 +24,7 @@ test('흰뫼: 바다로 끊겨 있고, 사람과 몬스터는 모두 디딜 수 
   }
   const nodes = generateNodes().filter((n) => isNorth(n.z));
   assert.ok(nodes.length > 60); for (const n of nodes) assert.ok(walkable(n.x, n.z), n.type);
-  assert.ok(inBounds(0, -1200) && !inBounds(0, -1400) && !inBounds(0, 570));
+  assert.ok(inBounds(0, -1200) && !inBounds(0, -1960) && !inBounds(0, 570));
   assert.equal(landAt(-900).id, 'north'); assert.equal(landAt(0).id, 'south'); assert.equal(snowy(0, -900), 1);
   assert.equal(fishingSpotAt(ICE[0].x, ICE[0].z), 'ice'); assert.equal(fishingSpotAt(0, -616), 'cold');
 });
@@ -115,7 +115,7 @@ test('산성: 돌풍은 바위 뒤에서 피하고, 화차로 얼음벽과 얼�
 
 test('이야기: 30레벨부터 40레벨까지 끊기지 않고 이어진다', () => {
   const main = []; for (let q = QUEST_BY_ID.m20; q; q = QUESTS.find((o) => o.prereq === q.id && /^m\d/.test(o.id))) main.push(q);
-  assert.deepEqual(main.map((q) => q.id), ['m20', 'm21', 'm22', 'm23', 'm24', 'm25', 'm26', 'm27', 'm28', 'm29']);
+  assert.deepEqual(main.map((q) => q.id), ['m20', 'm21', 'm22', 'm23', 'm24', 'm25', 'm26', 'm27', 'm28', 'm29', 'm30', 'm31', 'm32', 'm33', 'm34', 'm35', 'm36', 'm37']);
   let need = 0; for (let l = 30; l < MAX_LEVEL; l++) need += xpToNext(l);
   const got = main.reduce((n, q) => n + q.reward.xp, 0); assert.ok(got > need * 0.6 && got < need, `${got} / ${need}`);
   // 다음 임무의 레벨에 닿기까지 임무만으로 모자란 몫이 한꺼번에 몰리지 않는다

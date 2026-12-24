@@ -236,14 +236,14 @@ const KIND = {
       sc.x = x; sc.z = z;
       sc.e = friend(world, sc, o.who, x, z, { r: r + Math.PI, onDeath: () => {
         sc.at = Math.max(0, (sc.wave > 0 ? o.foes[sc.wave - 1][0] * sc.len : 0) - 8);
-        fail(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 지쳐 주저앉았습니다. 잠시 뒤 다시 걷습니다.` : `${o.who.name}: 으악! …조금만 쉬었다 가요.`);
+        fail(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 지쳐 주저앉았습니다. 잠시 뒤 다시 걷습니다.` : `${o.who.name}: ${o.who.say?.stay || '으악! …조금만 쉬었다 가요.'}`);
       } });
       sc.hud = { txt: `${o.who.name}에게 다가가세요`, v: Math.round((sc.d / sc.len) * 100) };
     },
     tick(world, sc, now, dt) {
       const e = sc.e, o = sc.o, [p, d] = closest(world, sc, e.x, e.z);
       if (!sc.go) {
-        if (d < 7.5) { sc.go = true; line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 꼬리를 흔들며 앞장섭니다.` : `${o.who.name}: 이제 살았다! 같이 갑시다.`); }
+        if (d < 7.5) { sc.go = true; line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 꼬리를 흔들며 앞장섭니다.` : `${o.who.name}: ${o.who.say?.go || '이제 살았다! 같이 갑시다.'}`); }
         else if (p && d < 20) halt(world, e, Math.atan2(p.x - e.x, p.z - e.z));
         return;
       }
@@ -263,9 +263,9 @@ const KIND = {
         sc.wave++;
         const [ax, az] = along(o.path, sc.seg, Math.min(sc.len, sc.d + 6));
         call(world, sc, w[1], w[2], ax, az, 11, e);
-        line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 으르렁거립니다. ${MONSTERS[w[1]].name}!` : `${o.who.name}: 저, 저기! ${MONSTERS[w[1]].name}!`);
+        line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 으르렁거립니다. ${MONSTERS[w[1]].name}!` : `${o.who.name}: ${(o.who.say?.foe || '저, 저기! {}!').replace('{}', MONSTERS[w[1]].name)}`);
       }
-      if (sc.d >= sc.len) { halt(world, e); line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 새 굴에 닿았습니다.` : `${o.who.name}: 여기까지면 됐소. 고맙소!`); credit(world, sc); }
+      if (sc.d >= sc.len) { halt(world, e); line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 새 굴에 닿았습니다.` : `${o.who.name}: ${o.who.say?.end || '여기까지면 됐소. 고맙소!'}`); credit(world, sc); }
     },
   },
 

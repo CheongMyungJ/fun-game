@@ -9,17 +9,21 @@ import { STRUCTURES, LAYOUT, DECOR } from './town.js';
 import { TAVERNS, KEEPER, addTavern, innFloor, innWorld } from './tavern.js';
 export { STRUCTURES };
 
-// 땅은 둘이다: 가운데의 범의 땅과, 바다 건너 북쪽의 흰뫼. 격자는 x0..x0+w, z0..z0+d 를 덮는다
-export const WORLD = { size: 1152, half: 576, x0: -576, z0: -1344, w: 1152, d: 1920, seaLevel: 0, seed: 20261, bound: 560, north: -1328 };
+// 땅은 셋이다: 가운데의 범의 땅, 바다 건너 북쪽의 흰뫼, 그 너머 해가 지지 않는 해거름. 격자는 x0..x0+w, z0..z0+d 를 덮는다
+export const WORLD = { size: 1152, half: 576, x0: -576, z0: -1920, w: 1152, d: 2496, seaLevel: 0, seed: 20261, bound: 560, north: -1904 };
 const S = WORLD.seed;
-export const NORTH = { z: -575, cz: -925, lv: 30 };           // 이 선보다 북쪽은 모두 흰뫼. 배는 lv 부터 태워 준다
-export const isNorth = (z) => z < NORTH.z;
+export const NORTH = { z: -575, cz: -925, lv: 30 };           // 이 선보다 북쪽은 흰뫼. 배는 lv 부터 태워 준다
+export const DUSK = { z: -1344, cz: -1645, lv: 38 };          // 이 선보다 북쪽은 해거름. 까치들이 놓은 다리로 건넌다
+export const isDusk = (z) => z < DUSK.z;
+export const isNorth = (z) => z < NORTH.z && z >= DUSK.z;
 // 지도 한 장에 담는 넓이(한가운데와 한 변)
 export const LANDS = [
   { id: 'south', name: '범의 땅', x: 0, z: 0, size: 1152 },
   { id: 'north', name: '흰뫼', x: 0, z: -925, size: 800 },
+  { id: 'dusk', name: '해거름', x: 0, z: -1645, size: 580 },
 ];
-export const landAt = (z) => LANDS[isNorth(z) ? 1 : 0];
+export const landNo = (z) => (z >= NORTH.z ? 0 : z >= DUSK.z ? 1 : 2);
+export const landAt = (z) => LANDS[landNo(z)];
 
 // ---------------------------------------------------------------- 마을
 export const TOWNS = [
@@ -53,6 +57,14 @@ export const ICE = [
 ];
 // 더운샘 골: 김이 오르는 웅덩이들
 export const SPRINGS = [[252, -958, 11], [276, -984, 8], [228, -986, 7.5], [288, -948, 6.5], [240, -932, 6]];
+
+// 해거름: 해가 저물다 말고 멈춘 땅. 남쪽 끝 쉼터에서 두 갈래 길이 붉은 수수밭으로 모인다
+export const DUSK_CAMP = { name: '수숫골', x: 0, z: -1482, r: 16, h: 5.2 };
+export const PASSES = { x: -112, z: -1580, r: 82 };                                    // 열두 고개
+export const MILL = { x: 118, z: -1586, r: 78, pond: 13 };                             // 달방아 골과 달그림자 못
+export const ROPEWOOD = { x: 122, z: -1738, r: 82 };                                   // 썩은 줄 숲
+export const SORGHUM = { x: -56, z: -1744, r: 102 };                                   // 붉은 수수밭
+export const FALL = { name: '범 떨어진 자리', x: -66, z: -1784, r: 21, h: 3.4 };       // 첫 범이 하늘에서 떨어져 파인 자리. 동아줄이 드리워 있다
 
 // 걸을 수 있는 구조물 상판(다리, 선착장). rot 방향(sin,cos)이 길이 방향.
 export const DECKS = [
@@ -95,12 +107,29 @@ const ROADS_N = [
   [[-9, -852], [-70, -872], [-150, -880], [-226, -900]],
   [[10, -902], [60, -880], [98, -845], [128, -800], [150, -782]],
 ];
+// 해거름의 길
+const ROADS_D = [
+  [[0, -1498], [-18, -1524], [-50, -1546], [-92, -1558], [-130, -1574], [-150, -1602], [-138, -1636], [-108, -1660], [-86, -1692], [-72, -1728], [-67, -1760]],
+  [[0, -1498], [24, -1526], [62, -1548], [98, -1562], [138, -1574], [148, -1606], [140, -1650], [128, -1692], [116, -1736]],
+  [[116, -1736], [66, -1752], [12, -1758], [-34, -1772]],
+];
 const ROADS_S = [...ROADS];
-ROADS.push(...ROADS_N);
+ROADS.push(...ROADS_N, ...ROADS_D);
+// 열두 고개의 돌무더기: 고갯길을 따라 고르게 열둘
+export const CAIRNS = (() => {
+  const road = ROADS_D[0].slice(1, 9), out = [], legs = road.slice(1).map((b, i) => Math.hypot(b[0] - road[i][0], b[1] - road[i][1])), all = legs.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 12; i++) {
+    let d = (all * (i + 0.5)) / 12, k = 0;
+    while (d > legs[k]) d -= legs[k++];
+    const [ax, az] = road[k], [bx, bz] = road[k + 1], ux = (bx - ax) / legs[k], uz = (bz - az) / legs[k], side = i % 2 ? 3.6 : -3.6;
+    out.push([Math.round((ax + ux * d + uz * side) * 10) / 10, Math.round((az + uz * d - ux * side) * 10) / 10]);
+  }
+  return out;
+})();
 
 export function roadDist(x, z) {
   let best = Infinity;
-  for (const r of isNorth(z) ? ROADS_N : ROADS_S) {
+  for (const r of [ROADS_S, ROADS_N, ROADS_D][landNo(z)]) {
     const d = distToPolyline(x, z, r);
     if (d < best) best = d;
   }
@@ -109,7 +138,7 @@ export function roadDist(x, z) {
 
 // ---------------------------------------------------------------- 지형 높이
 export function terrainHeight(x, z) {
-  if (isNorth(z)) return northHeight(x, z);
+  if (z < NORTH.z) return isDusk(z) ? duskHeight(x, z) : northHeight(x, z);
   const d = Math.hypot(x, z);
   const coast = 480 + (fbm(x / 95 + 7.3, z / 95 - 2.1, S + 1, 3) - 0.5) * 90;
   const m = smoothstep(coast + 35, coast - 70, d);
@@ -211,6 +240,33 @@ function northHeight(x, z) {
   if (dt < t.r + 30) h = lerp(h, t.h, smoothstep(t.r + 28, t.r - 4, dt));
   return dungeonHeight(x, z, h);
 }
+function duskHeight(x, z) {
+  const d = Math.hypot(x / 1.18, z - DUSK.cz);
+  const coast = 213 + (d > 140 ? (fbm(x / 80 - 4.4, z / 80 + 2.7, S + 31, 3) - 0.5) * 46 : 0);
+  const m = smoothstep(coast + 26, coast - 44, d);
+  let h = -9 + m * 15;
+  if (m > 0) {
+    h += (fbm(x / 72, z / 72, S + 32, 4) - 0.5) * 9 * m + (vnoise(x / 9, z / 9, S + 33) - 0.5) * 0.5 * m;
+    // 열두 고개: 물결처럼 거듭되는 등성이
+    const dp = Math.hypot(x - PASSES.x, z - PASSES.z);
+    if (dp < 98) h += (4.6 + 1.45 * Math.sin((x * 0.6 + z * 0.8) / 2.25 + (vnoise(x / 30, z / 30, S + 34) - 0.5) * 2)) * smoothstep(96, 58, dp) * m;
+    // 달방아 골: 오목한 분지와 한가운데의 못
+    const dm = Math.hypot(x - MILL.x, z - MILL.z);
+    if (dm < 88) h = lerp(h, 2.5 + (vnoise(x / 15, z / 15, S + 35) - 0.5) * 1.3, smoothstep(86, 50, dm) * m);
+    if (dm < MILL.pond + 7) h = lerp(h, -0.75, smoothstep(MILL.pond + 5, MILL.pond - 3, dm));
+    // 썩은 줄 숲: 울퉁불퉁한 숲 바닥
+    const dr = Math.hypot(x - ROPEWOOD.x, z - ROPEWOOD.z);
+    if (dr < 90) h = lerp(h, 4.6 + (vnoise(x / 13, z / 13, S + 36) - 0.5) * 3.4, smoothstep(88, 56, dr) * m);
+    // 붉은 수수밭: 너른 언덕배기와 범 떨어진 자리
+    const ds = Math.hypot(x - SORGHUM.x, z - SORGHUM.z);
+    if (ds < 110) h = lerp(h, 6.8 + (vnoise(x / 36, z / 36, S + 37) - 0.5) * 4 + (vnoise(x / 14, z / 14, S + 38) - 0.5) * 0.9, smoothstep(108, 70, ds) * m);
+    const df = Math.hypot(x - FALL.x, z - FALL.z);
+    if (df < FALL.r + 18) h = lerp(h, FALL.h + 4.4 * smoothstep(FALL.r - 7, FALL.r + 5, df), smoothstep(FALL.r + 17, FALL.r + 4, df));
+    const dc = Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z);
+    if (dc < DUSK_CAMP.r + 18) h = lerp(h, DUSK_CAMP.h, smoothstep(DUSK_CAMP.r + 17, DUSK_CAMP.r - 1, dc));
+  }
+  return dungeonHeight(x, z, h);
+}
 export const iceAt = (x, z) => (isNorth(z) ? ICE.find((p) => Math.hypot(x - p.x, z - p.z) < p.r) || null : null);
 
 // 구조물 상판 높이(없으면 -Infinity)
@@ -255,6 +311,7 @@ export function fishingSpotAt(x, z) {
     }
   }
   if (!found) return null;
+  if (isDusk(z)) return Math.hypot(x - MILL.x, z - MILL.z) < MILL.r ? null : 'cold';                    // 달그림자 못에는 달만 산다
   if (isNorth(z)) return Math.hypot(x - 256, z + 962) < 60 ? null : 'cold';      // 더운샘에는 물고기가 살지 않는다
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 25) return 'lake';
   if (Math.hypot(x - MARSH.x, z - MARSH.z) < MARSH.r + 15) return 'marsh';
@@ -282,10 +339,16 @@ export const ZONES = [
   { id: 'spring', name: '더운샘 골', x: 256, z: -962, r: 74, biome: 'spring', lv: [34, 35] },
   { id: 'cliff', name: '얼음 벼랑', x: -262, z: -972, r: 88, biome: 'cliff', lv: [35, 36] },
   { id: 'peak', name: '흰뫼', x: PEAK.x, z: PEAK.z + 5, r: 122, biome: 'peak', lv: [37, 40] },
+  // 해거름
+  { id: 'passes', name: '열두 고개', x: PASSES.x, z: PASSES.z, r: PASSES.r, biome: 'passes', lv: [38, 38] },
+  { id: 'mill', name: '달방아 골', x: MILL.x, z: MILL.z, r: MILL.r, biome: 'mill', lv: [39, 39] },
+  { id: 'ropewood', name: '썩은 줄 숲', x: ROPEWOOD.x, z: ROPEWOOD.z, r: ROPEWOOD.r, biome: 'ropewood', lv: [39, 39] },
+  { id: 'sorghum', name: '붉은 수수밭', x: SORGHUM.x, z: SORGHUM.z, r: SORGHUM.r, biome: 'sorghum', lv: [40, 40] },
 ];
 
+export const inCamp = (x, z, pad = 6) => Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z) < DUSK_CAMP.r + pad;
 // 사람이 있는 곳의 이름: 마을에 살지 않으면 둘레의 땅 이름으로 부른다
-export const npcPlace = (n) => (n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : areaAt(n.x, n.z).name + ' 물가');
+export const npcPlace = (n) => (n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : inCamp(n.x, n.z) ? DUSK_CAMP.name : areaAt(n.x, n.z).name + ' 물가');
 
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
 const HOME_AREA = { kind: 'town', id: 'home', name: PLOT.name, safe: true };
@@ -295,6 +358,7 @@ export function areaAt(x, z, spring = false) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
   const dn = dungeonAt(x, z);
   if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
+  if (inCamp(x, z)) return { kind: 'wild', id: 'camp', name: DUSK_CAMP.name, biome: 'dusk' };
   if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
   let best = null, bestK = 1;
   for (const zn of ZONES) {
@@ -302,6 +366,7 @@ export function areaAt(x, z, spring = false) {
     if (k < bestK) { bestK = k; best = zn; }
   }
   if (best) return { kind: 'zone', id: best.id, name: best.name, biome: best.biome, lv: best.lv, k: bestK };
+  if (isDusk(z)) return { kind: 'wild', id: 'dusk', name: '해거름', biome: 'dusk' };
   if (isNorth(z)) return Math.hypot(x - ICE[0].x, z - ICE[0].z) < ICE[0].r + 8 ? { kind: 'wild', id: 'pond', name: ICE[0].name, biome: 'north' } : { kind: 'wild', id: 'north', name: spring ? '봄이 온 땅' : '봄 잃은 땅', biome: 'north' };
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 20) return { kind: 'wild', id: 'lake', name: LAKE.name, biome: 'plains' };
   return { kind: 'wild', id: 'wild', name: '범의 땅', biome: 'plains' };
@@ -321,13 +386,13 @@ export function biomeAt(x, z) {
   if (Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 14) return { biome: 'altar', w: 1 };
   const dn = dungeonAt(x, z);
   if (dn) return { biome: dn.mood, w: 1 };
-  const north = isNorth(z);
-  let best = north ? 'north' : 'plains', w = 0;
+  const base = ['plains', 'north', 'dusk'][landNo(z)];
+  let best = base, w = 0;
   for (const zn of ZONES) {
     const k = 1 - Math.hypot(x - zn.x, z - zn.z) / (zn.r * 1.15);
     if (k > w) { w = k; best = zn.biome; }
   }
-  if (north) return { biome: best, w: best === 'north' ? 1 : w };
+  if (base !== 'plains') return { biome: best, w: best === base ? 1 : w };
   const dm = Math.hypot(x + 300, z + 170);
   if (best === 'plains' && dm < 190) return { biome: 'pine', w: clamp(1 - dm / 190, 0, 1) };
   return { biome: best, w };
@@ -375,6 +440,14 @@ export const SPAWNS = [
   { m: 'bowman', x: 84, z: -1042, r: 34, n: 7, respawn: 26 },
   { m: 'spearman', x: 0, z: -1102, r: 32, n: 6, respawn: 26 },
   { m: 'dongjang', x: PEAK.x, z: PEAK.z - 6, r: 2, n: 1, respawn: 1200 },
+  // 해거름
+  { m: 'yagwang', x: -84, z: -1566, r: 36, n: 8, respawn: 24 },
+  { m: 'yagwang', x: -138, z: -1606, r: 34, n: 7, respawn: 24 },
+  { m: 'moonrabbit', x: 118, z: -1586, r: 52, n: 13, respawn: 24 },
+  { m: 'ropesnake', x: 122, z: -1742, r: 54, n: 13, respawn: 24 },
+  { m: 'mimictiger', x: -112, z: -1746, r: 32, n: 6, respawn: 26 },
+  { m: 'mimictiger', x: -10, z: -1732, r: 32, n: 6, respawn: 26 },
+  { m: 'mimictiger', x: -40, z: -1822, r: 22, n: 3, respawn: 26 },
 ];
 
 // ---------------------------------------------------------------- 채집지
@@ -389,6 +462,7 @@ export const NODE_TYPES = {
   wood_bamboo: { name: '대나무', kind: 'wood', item: 'bamboo', n: [1, 2], lv: 3, dur: 2.8, respawn: 65, xp: 13 },
   herb_seolsam: { name: '설삼', kind: 'herb', item: 'seolsam', n: [1, 1], lv: 10, dur: 3.2, respawn: 110, xp: 44 },
   ore_ice: { name: '얼음 수정', kind: 'ore', item: 'ice_crystal', n: [1, 2], lv: 11, dur: 3.4, respawn: 110, xp: 48 },
+  herb_susu: { name: '붉은 수수', kind: 'herb', item: 'susu', n: [1, 2], lv: 12, dur: 3.0, respawn: 90, xp: 52 },
   wood_birch: { name: '자작나무', kind: 'wood', item: 'birch_log', n: [1, 2], lv: 9, dur: 3.0, respawn: 80, xp: 36 },
   chest: { name: '보물 궤짝', kind: 'chest', item: null, n: [1, 1], lv: 1, dur: 1.6, respawn: 1500, xp: 0 },   // 내용물은 그 자리의 지역 레벨로 정한다
 };
@@ -423,7 +497,7 @@ const NODE_AREAS = [
   { type: 'ore_jade', x: 440, z: -140, r: 44, n: 7 },
   { type: 'ore_copper', x: 400, z: -40, r: 50, n: 4 },
   { type: 'wood_pine', x: 330, z: -150, r: 40, n: 5 },
-  ...ZONES.filter((o) => !isNorth(o.z)).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.95, n: 2 })),
+  ...ZONES.filter((o) => landNo(o.z) === 0).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.95, n: 2 })),
   { type: 'chest', x: -120, z: 340, r: 90, n: 2 }, { type: 'chest', x: 90, z: 360, r: 90, n: 2 },      // 남쪽 바닷가
   { type: 'chest', x: 300, z: 230, r: 80, n: 2 }, { type: 'chest', x: -350, z: 90, r: 80, n: 2 }, { type: 'chest', x: 380, z: -80, r: 70, n: 1 },
   // 흰뫼
@@ -439,6 +513,15 @@ const NODE_AREAS = [
   { type: 'wood_pine', x: -80, z: -820, r: 60, n: 6 },
   ...ZONES.filter((o) => isNorth(o.z)).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.95, n: 2 })),
   { type: 'chest', x: 0, z: -1155, r: 60, n: 2 }, { type: 'chest', x: -300, z: -870, r: 50, n: 1 }, { type: 'chest', x: 320, z: -880, r: 45, n: 1 },
+  // 해거름
+  { type: 'herb_seolsam', x: PASSES.x, z: PASSES.z, r: 76, n: 6 },
+  { type: 'herb_yeongji', x: ROPEWOOD.x, z: ROPEWOOD.z, r: 76, n: 7 },
+  { type: 'ore_jade', x: MILL.x, z: MILL.z, r: 70, n: 7 },
+  { type: 'ore_ice', x: PASSES.x, z: PASSES.z, r: 76, n: 6 },
+  { type: 'herb_susu', x: SORGHUM.x, z: SORGHUM.z, r: 90, n: 12 },
+  { type: 'wood_birch', x: ROPEWOOD.x, z: ROPEWOOD.z, r: 78, n: 6 },
+  ...ZONES.filter((o) => isDusk(o.z)).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.9, n: 2 })),
+  { type: 'chest', x: 6, z: -1640, r: 40, n: 1 },
 ];
 
 // 결정적으로 채집지 목록을 만든다. (서버가 엔티티로 관리, 클라는 서버가 보내주는 것만 그린다)
@@ -494,6 +577,14 @@ STRUCTURE_LIST.push(
   { kind: 'gate', x: 0, z: -950, rot: 0, town: null },
   { kind: 'jangseung', x: -158, z: -772, rot: -0.6, town: null }, { kind: 'jangseung', x: 158, z: -776, rot: 0.6, town: null },
   ...[[-292, -930, 1.3], [-318, -968, 1.7], [-300, -1010, 1.4], [-252, -1022, 1.1], [-216, -1004, 1], [-228, -926, 0.8], [-46, -1062, 1.2], [44, -1066, 1.1], [-52, -978, 0.9], [118, -1000, 1]].map(([x, z, s], i) => ({ kind: 'icecrag', x, z, rot: i * 1.7, s, town: null })),
+  // 해거름: 수숫골 쉼터, 열두 고개의 돌무더기, 달토끼의 절구, 하늘에서 드리운 줄
+  { kind: 'house_thatch', x: 8.6, z: -1488.6, rot: -0.55, town: null, v: 'susu' }, { kind: 'hut', x: -10.4, z: -1487.4, rot: 0.6, town: null }, { kind: 'bonfire', x: 0.4, z: -1479.4, rot: 0, town: null }, { kind: 'bigtree', x: -9.6, z: -1473.6, rot: 0, town: null, v: 'magpie' },
+  { kind: 'jars', x: 13.6, z: -1482.4, rot: -1.2, town: null, decor: true }, { kind: 'bench', x: 5.4, z: -1475.6, rot: 0.5, town: null, decor: true }, { kind: 'haystack', x: -13.4, z: -1481.6, rot: 0, town: null, decor: true }, { kind: 'haystack', x: -12.2, z: -1478.8, rot: 0, town: null, decor: true },
+  { kind: 'ropewheel', x: -4.8, z: -1490.6, rot: 0.25, town: null }, { kind: 'cart', x: 11.8, z: -1475.4, rot: -0.7, town: null, decor: true }, { kind: 'jangseung', x: -4.4, z: -1499.4, rot: P, town: null }, { kind: 'jangseung', x: 4.4, z: -1499.4, rot: P, town: null },
+  ...CAIRNS.map(([x, z], i) => ({ kind: 'cairn', x, z, rot: i * 1.3, town: null })),
+  ...[[96, -1566, 0.4], [142, -1598, 2.2], [104, -1612, 1.1], [132, -1556, 3.4], [88, -1594, 5.2], [150, -1572, 4.1], [124, -1624, 0.8]].map(([x, z, rot]) => ({ kind: 'mortar', x, z, rot, town: null })),
+  ...[[92, -1716, 0.9], [138, -1708, 1.15], [152, -1744, 1], [104, -1768, 1.2], [84, -1744, 0.85], [134, -1776, 1.05], [128, -1734, 1.3]].map(([x, z, s], i) => ({ kind: 'oldrope', x, z, rot: i * 1.9, s, town: null })),
+  { kind: 'skyrope', x: FALL.x, z: FALL.z - 3, rot: 0, town: null }, ...[[-118, -1720, 0.6], [-92, -1772, 2.4], [-24, -1708, 1.2], [-6, -1758, 3.9], [-130, -1752, 4.8], [-58, -1716, 0.2]].map(([x, z, rot]) => ({ kind: 'strawman', x, z, rot, town: null, v: 'susu' })),
   // 산군의 제단
   { kind: 'tigershrine', x: ALTAR.x, z: ALTAR.z - ALTAR.r - 1.5, rot: 0, town: null },
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = ((i + 0.5) / 8) * Math.PI * 2; return { kind: 'lantern', x: ALTAR.x + Math.sin(a) * (ALTAR.r + 0.5), z: ALTAR.z + Math.cos(a) * (ALTAR.r + 0.5), rot: 0, town: null }; }),
@@ -550,7 +641,15 @@ export const FERRY = {
   ferry_naru: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P },
   ferry_hin: { to: 'ferry_naru', town: 'naru', x: 441, z: 95, r: -P / 2 },
   piper_reed: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P, need: 'mb6', by: 'turtle' },      // 풀려난 섬거북의 등을 타고
+  kkachi_hin: { to: 'kkachi_dusk', place: DUSK_CAMP.name, x: -1, z: -1484.4, r: P, need: 'm30', lv: DUSK.lv, by: 'magpie' },      // 까치들이 놓은 다리를 건넌다
+  kkachi_dusk: { to: 'kkachi_hin', town: 'hin', x: 20.5, z: -716.5, r: 0.4, by: 'magpie' },
 };
+export const ferryTo = (f) => f.place || TOWN_BY_ID[f.town].name;
+// 땅 from 에서 땅 to 로 가려면 지금 만나야 할 사람. done: 마친 임무(없으면 따지지 않는다)
+export function ferryman(from, to, done = null) {
+  const step = Math.sign(to - from), all = Object.keys(FERRY).filter((id) => landNo(NPC_BY_ID[id].z) === from && Math.sign(landNo(FERRY[id].z) - from) === step);
+  return all.find((id) => !FERRY[id].need || !done || done.includes(FERRY[id].need)) || all[0] || null;
+}
 NPCS.push(
   npc('ferry_naru', '노을', '뱃사공', 'naru', 77, -1.7, -P / 2, ['ferry', 'quest'], 'ferry'),
   npc('chief_hin', '한솔 어르신', '흰여울 촌장', 'hin', -12.6, -13.8, 0.35, ['quest'], 'elder'),
@@ -561,7 +660,15 @@ NPCS.push(
   npc('tailor_hin', '아람', '침선장', 'hin', 11.5, 15.6, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew4'),
   npc('healer_hin', '솔잎', '의원', 'hin', 15.4, -26.5, -0.35, ['quest'], 'villager_f'),
   npc('ferry_hin', '물결', '뱃사공', 'hin', 1.7, 77, P, ['ferry'], 'ferry'),
+  npc('kkachi_hin', '깍지', '까치 치는 아이', 'hin', 22.5, -13.5, -0.5, ['ferry', 'quest'], 'magpie_kid'),
   npc('fisher_hin', '빙어 영감', '얼음 낚시꾼', null, 76, -853, 2.2, ['fish', 'quest'], 'fisher', 'fish'),
+);
+// 해거름
+NPCS.push(
+  npc('tteok_dusk', '떡장수', '고개를 넘는 아주머니', null, 3.4, -1484.6, 0.3, ['quest', 'cook'], 'tteok'),
+  npc('rope_dusk', '늘품 할아범', '새끼 꼬는 노인', null, -4.2, -1487.6, 0.35, ['quest', 'forge'], 'ropeman', 'smith4'),
+  npc('merchant_dusk', '그믐', '방물장수', null, 9.4, -1477.6, -2.0, ['shop', 'quest'], 'merchant', 'general4'),
+  npc('kkachi_dusk', '꼬리', '깍지의 누이', null, -6.6, -1475.8, 1.6, ['ferry', 'quest'], 'magpie_kid'),
 );
 { const [x, z] = toWorld(4.6, 18.9); NPCS.push(npc('carpenter_beomgol', '대들보 영감', '목수', null, x, z, PLOT.rot + 0.35, ['quest', 'home'], 'carpenter')); }
 export const NPC_BY_ID = Object.fromEntries(NPCS.map((n) => [n.id, n]));

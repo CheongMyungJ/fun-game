@@ -3,7 +3,7 @@ import { buildAction } from '../../shared/growth.js';
 import { SWAP } from '../../shared/awaken.js';
 import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
-import { walkable, TOWNS, isNorth } from '../../shared/world.js';
+import { walkable, TOWNS, DUSK_CAMP, landNo, isDusk } from '../../shared/world.js';
 import { inShape } from '../../shared/geom.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
@@ -18,6 +18,8 @@ import { dunRise, carryEnd } from './dungeon.js';
 import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { titanWalk } from '../../shared/titan.js';
+import { SKY } from '../../shared/skyfight.js';
+import { soak } from './skyfight.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { hurtPawn } from './pawns.js';
 import { questCredit } from './quests.js';
@@ -103,6 +105,7 @@ export function handleDodge(world, p, msg) {
   if (p.curCast && now < p.curCast.cancelAt) p.cutCast = { seq: p.curCast.seq, before: p.curCast.cancelAt };
   stopLife(world, p, ''); standUp(world, p);
   p.parry = null; p.grip = false;
+  if (p.coldK === 'rope' && p.coldUntil > now) { p.coldUntil = 0; world.sendNear(p, { t: 'cold', id: p.id, dur: 0, k: 'rope' }); }      // 구르면 감긴 줄이 풀린다
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, 1);
   p.actReadyAt = now + DODGE.dur * 1000 * 0.8;
   p.sent.sta = Math.floor(p.sta);
@@ -242,6 +245,7 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     breakStealth(world, p);
     const msg = { t: 'hit', s: p.id, g: t.id, d: res.dmg, c: res.crit ? 1 : 0, hp: Math.max(0, t.hp), k };
     if (res.caught) msg.b = 3; else if (res.back) msg.b = 1; else if (res.block) msg.b = 2;
+    if (res.tone) msg.l = res.tone > 0 ? 1 : 2;      // 해와 달: 1 깊이 베었다, 2 스며들었다
     if (t.poiseMax) msg.po = Math.min(100, Math.round((t.poise / t.poiseMax) * 100));
     if (t.hp <= 0) {
       world.sendNear(t, msg);
@@ -372,6 +376,7 @@ function collideMonsterProj(world, pr) {
   });
   if (!victim) return false;
   if (!victim.isPlayer) { hurtPawn(world, victim, pr.owner, pr.atk, pr.h.mult, pr.lv); return true; }
+  if (pr.h.hue && soak(world, victim, pr.h.hue)) return true;
   if (isInvulnerable(victim, world.now)) {
     pr.seen.add(victim.id);   // 무적으로 통과
     world.sendNear(victim, { t: 'miss', s: pr.owner, g: victim.id });
@@ -379,7 +384,7 @@ function collideMonsterProj(world, pr) {
     return false;
   }
   if (tryParry(world, victim)) return true;
-  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult, victim.stats.def, pr.lv, Math.random()));
+  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult * (pr.h.hue ? SKY.foe : 1), victim.stats.def, pr.lv, Math.random()));
   if (pr.h.cold) chill(world, victim, pr.h.cold);
   return true;
 }
@@ -427,13 +432,14 @@ export function damagePlayer(world, srcId, p, dmg) {
 }
 
 // 몸이 언다: 그동안 발이 느려진다. 뜨끈한 국을 먹었으면 절반만
-export function chill(world, p, sec) {
+// k: 언 것이 아니라 다른 까닭(rope 줄에 감김: 구르면 풀린다, shoe 신을 빼앗겨 맨발), by: 신을 가져간 몬스터
+export function chill(world, p, sec, k, by) {
   if (p.dead || world.now < p.graceUntil) return;
-  if (p.buffs.some((b) => b.warm)) sec *= 0.5;
+  if (!k && p.buffs.some((b) => b.warm)) sec *= 0.5;
   const until = world.now + sec * 1000;
   if (until <= (p.coldUntil || 0) + 200) return;
-  p.coldUntil = until;
-  world.sendNear(p, { t: 'cold', id: p.id, dur: r2(sec) });
+  p.coldUntil = until; p.coldK = k;
+  world.sendNear(p, { t: 'cold', id: p.id, dur: r2(sec), k, by });
 }
 
 export function killPlayer(world, p, byId) {
@@ -456,9 +462,10 @@ export function killPlayer(world, p, byId) {
 }
 
 function respawnPoint(p) {
+  if (isDusk(p.z)) return { x: DUSK_CAMP.x + 1.6, z: DUSK_CAMP.z + 7, r: Math.PI };      // 해거름에는 마을이 없다. 쉼터에서 깨어난다
   let best = TOWNS[0], bestD = Infinity;
   for (const t of TOWNS) {
-    if (isNorth(t.z) !== isNorth(p.z)) continue;      // 바다 건너 마을에서 깨어나지는 않는다
+    if (landNo(t.z) !== landNo(p.z)) continue;      // 바다 건너 마을에서 깨어나지는 않는다
     const d = Math.hypot(p.x - t.x, p.z - t.z);
     if (d < bestD) { bestD = d; best = t; }
   }

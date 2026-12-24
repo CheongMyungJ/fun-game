@@ -11,6 +11,8 @@ import { countDeed } from './deeds.js';
 import { eventHit } from './events.js';
 import { artOnHit, artOnDodge, gainSpirit } from './arts.js';
 import { mateKill, mateUlt } from './mates.js';
+import { tone } from './skyfight.js';
+import { SKY } from '../../shared/skyfight.js';
 import { normAngle } from './util.js';
 
 const has = (p, id) => p.fx[id] || 0;
@@ -97,6 +99,8 @@ export function strike(world, p, m, mult, o = {}) {
     // 앞을 막는 몬스터: 공격을 준비하거나 마친 틈, 기절했을 때는 막지 못한다
     else if (m.def.guard && m.state === 'chase' && now >= m.stunUntil) { block = true; k *= 1 - m.def.guard; }
   }
+  const ton = m.hue ? tone(world, p, m) : 0;
+  if (ton) k *= ton > 0 ? SKY.opp : SKY.same;
   if (m.frail) k *= 1 + m.frail;
   if (m.armor) { k *= 1 - m.armor; block = true; }      // 던전 우두머리의 갑옷
   if (has(p, 'finisher') && m.hp < m.mhp * 0.3) k *= 1 + 0.3 * has(p, 'finisher');
@@ -115,7 +119,7 @@ export function strike(world, p, m, mult, o = {}) {
   }
   if (caught && m.hp > 0) { const s = stunMonster(world, m, 1.8); world.setSt(m, (m.st & ~ST_SHAM) | (s ? ST_STUN : 0)); gainSpirit(world, p); }
   if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }
-  return { dmg, crit, k: o.k, back, block, caught, mult };
+  return { dmg, crit, k: o.k, back, block, caught, mult, tone: ton };
 }
 
 // 특별한 효과가 주는 둘레 피해. 이 피해로는 다시 효과가 터지지 않는다

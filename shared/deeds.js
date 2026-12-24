@@ -16,6 +16,8 @@ export const DEEDS = [
   D('dongjang', '사냥', 'k_dongjang', 1, '봄을 데려온 자', '동장군 처치', 12000, [['ice_crystal', 10]], { name: '봄을 데려온', mods: { atk: 0.03, mhp: 0.02 } }),
   D('winter', '사냥', 'k_dongjang', 15, '겨울의 끝', '동장군 15번 처치', 30000, [['winter_seal', 2]], { name: '겨울을 끝낸', mods: { boss: 0.06 } }),
 
+  D('first', '사냥', 'k_firsttiger', 1, '옛이야기의 끝', '첫 범 처치', 15000, [['sky_rope', 1]], { name: '해와 달을 지킨', mods: { atk: 0.03, crit: 0.02 } }),
+
   D('evade1', '싸움', 'evade', 30, '눈썰미', '간파 30번', 400, [['pot_mp1', 10]]),
   D('evade2', '싸움', 'evade', 500, '꿰뚫어 보는 눈', '간파 500번', 4000, [['essence', 50]], { name: '꿰뚫어 보는 눈', mods: { crit: 0.02 } }),
   D('broke1', '싸움', 'broke', 25, '빈틈 만들기', '정예·우두머리의 자세를 25번 무너뜨리기', 1200, [['essence', 20]], { name: '빈틈을 여는', mods: { stag: 0.08 } }),

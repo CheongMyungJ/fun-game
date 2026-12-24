@@ -17,6 +17,8 @@ import { sceneKill } from './errand.js';
 import { COMBAT } from '../../shared/constants.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { titanWalk } from '../../shared/titan.js';
+import { SKY } from '../../shared/skyfight.js';
+import { soak } from './skyfight.js';
 import { dunSteer } from './dunpath.js';
 import { bodyOf, hurtPawn } from './pawns.js';
 import { mateWarn } from './mates.js';
@@ -69,7 +71,7 @@ export function createMonster(world, def, x, z, o = {}) {
     atkReady: def.attacks.map(() => 0),
     meleeStop: def.attacks.length ? Math.max(0.9, Math.min(...def.attacks.map((a) => a.trigger)) * 0.75) : 1,
     phase: 0, haste: 1, atkMul: 1, forced: -1, hazSeq: 0, poise: 0, poiseMax: poiseMax(def), brokenUntil: 0, lostAt: 0,
-    stunUntil: 0, slowUntil: 0, slowPct: 0, weakUntil: 0, weakPct: 0, moodUntil: 0, diving: false, stalkAt: 0, spin: 0, spinAt: 0, purse: null,
+    stunUntil: 0, slowUntil: 0, slowPct: 0, weakUntil: 0, weakPct: 0, moodUntil: 0, diving: false, stalkAt: 0, spin: 0, spinAt: 0, purse: null, runUntil: 0, hue: 0, split: false,
     dmgBy: new Map(), nextScan: now + Math.random() * 400, nextWander: now + 2000 + Math.random() * 6000, wander: null,
   };
   if (def.sham) m.st = ST_SHAM;
@@ -174,7 +176,7 @@ function startReturn(world, m, now) {
   m.target = 0;
   m.cur = null; m.forced = -1; m.hazSeq++;
   m.dmgBy.clear();
-  m.diving = false; m.moodUntil = 0; m.purse = null;
+  m.diving = false; m.moodUntil = 0; m.purse = null; m.runUntil = 0;
   m.poise = 0; m.poiseMax = poiseMax(m.def);
   if (m.phase) { m.phase = 0; m.haste = m.atkMul = 1; world.sendNear(m, { t: 'phase', id: m.id, p: 0 }); }
   dismissCalled(world, m);
@@ -297,6 +299,7 @@ export function startAttack(world, m, t, idx, now) {
   const msg = { t: 'matk', id: m.id, a: idx, x: r2(m.x), z: r2(m.z), r: r2(r) };
   if (a.atTarget) { msg.tx = r2(t.x); msg.tz = r2(t.z); }
   if (windup !== a.windup) msg.w = r2(windup);
+  if (m.hue) msg.h = m.cur.hue = m.tint();      // 해와 달의 빛이 실린다(하늘 마루)
   if (a.dive) m.diving = true;      // 물·땅속에 있는 동안은 때릴 수 없다
   mateWarn(world, m, t, windup);
   world.sendNear(m, msg);
@@ -306,11 +309,14 @@ export const atkOf = (world, m) => m.def.atk * m.atkMul * (world.now < m.moodUnt
 function monsterHit(world, m, p, a) {
   if (p.dead) return;
   if (!p.isPlayer) { hurtPawn(world, p, m.id, atkOf(world, m), a.mult, m.def.lv); return; }
+  if (a.hue && soak(world, p, a.hue)) return;
   if (isInvulnerable(p, world.now)) { world.sendNear(p, { t: 'miss', s: m.id, g: p.id }); onEvade(world, p); return; }
   if (tryParry(world, p)) return;
-  const dmg = hurtDamage(atkOf(world, m), a.mult, p.stats.def, m.def.lv, Math.random());
+  const dmg = hurtDamage(atkOf(world, m), a.mult * (a.hue ? SKY.foe : 1), p.stats.def, m.def.lv, Math.random());
   damagePlayer(world, m.id, p, dmg);
   if (a.cold) chill(world, p, a.cold);
+  if (a.bind) chill(world, p, a.bind, 'rope');
+  if (a.shoe && !m.dead && !p.dead && world.now >= m.runUntil) { chill(world, p, a.shoe, 'shoe', m.id); m.runUntil = world.now + 6500; m.fleeTo = null; }
   if (a.pull && !p.dead) haul(world, m, p);
   // 도깨비는 때리면서 엽전을 슬쩍한다. 잡으면 두 배로 돌려받는다
   if (m.def.thief && !m.dead && !p.dead) {
@@ -342,8 +348,8 @@ function haul(world, m, p) {
 
 // ---------------------------------------------------------------- 위험 지대: 바닥에 예고가 뜨고 delay 뒤에 터진다
 // hit: 여러 개를 한꺼번에 깔 때 같은 사람이 연달아 맞지 않게 함께 쓰는 Map
-function hazard(world, m, a, x, z, rad, delay, hit) {
-  world.sendAt(gridOf(world, m), x, z, { t: 'haz', id: m.id, x: r2(x), z: r2(z), rad, dur: r2(delay) });
+export function hazard(world, m, a, x, z, rad, delay, hit) {
+  world.sendAt(gridOf(world, m), x, z, { t: 'haz', id: m.id, x: r2(x), z: r2(z), rad, dur: r2(delay), h: a.hue || undefined });
   world.schedule(world.now + delay * 1000, () => {
     if (m.dead && !a.after) return;
     const g = gridOf(world, m), now = world.now;
@@ -427,7 +433,7 @@ function dropEntity(world, m) {
 }
 
 function resolveAttack(world, m, now) {
-  const cur = m.cur, a = m.def.attacks[cur.idx];
+  const cur = m.cur, a = cur.hue ? { ...m.def.attacks[cur.idx], hue: cur.hue } : m.def.attacks[cur.idx];
   m.cur = null;
   let hits = -1;
   if (a.shape === 'haz') {
@@ -441,7 +447,7 @@ function resolveAttack(world, m, now) {
   } else if (a.shape === 'proj') {
     spawnProjectiles(world, m.id, false, cur.x, cur.z, cur.r, a, null, atkOf(world, m), gridOf(world, m), m.def.lv);
     // 한 번의 발사(일제 사격)당 메시지 하나. 클라이언트가 같은 공식(projAngle)으로 n 발을 펼친다
-    world.sendNear(m, { t: 'proj', id: m.id, x: r2(cur.x), z: r2(cur.z), r: r2(cur.r), speed: a.speed, range: a.range, rad: a.rad, n: a.n || 1, spread: a.spread || 0 });
+    world.sendNear(m, { t: 'proj', id: m.id, x: r2(cur.x), z: r2(cur.z), r: r2(cur.r), speed: a.speed, range: a.range, rad: a.rad, n: a.n || 1, spread: a.spread || 0, h: a.hue || undefined });
   } else {
     let shape = a, ox = cur.x, oz = cur.z;
     if (a.shape === 'circle' && a.atTarget) {
@@ -504,8 +510,9 @@ function hop(world, m, a, cur) {
   }
 }
 
-// 달아나는 몬스터(금도깨비): 가까운 사람의 반대쪽으로 뛴다
+// 달아나는 몬스터(금도깨비, 신을 훔친 야광귀): 가까운 사람의 반대쪽으로 뛴다
 function flee(world, m, now, dt) {
+  const roam = m.def.flee ? 48 : m.def.leash - 4;
   const t = findTarget(world, m, 26);
   if (!t) return idle(world, m, now, dt);
   if (!m.fleeTo || now >= m.nextWander || Math.hypot(m.fleeTo.x - m.x, m.fleeTo.z - m.z) < 1) {
@@ -515,7 +522,7 @@ function flee(world, m, now, dt) {
     for (let i = 0; i < 9; i++) {
       const a = away + (Math.random() - 0.5) * (i < 5 ? 1.8 : 5.6), d = 7 + Math.random() * 5;
       const x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d;
-      if (!canBe(m, x, z) || Math.hypot(x - m.hx, z - m.hz) > 48) continue;
+      if (!canBe(m, x, z) || Math.hypot(x - m.hx, z - m.hz) > roam) continue;
       const far = Math.hypot(x - t.x, z - t.z);
       if (far > bestD) { bestD = far; best = { x, z }; }
     }
@@ -533,7 +540,7 @@ export function updateMonster(world, m, now, dt) {
   }
   if (m.temp && now > m.temp && (m.state === 'idle' || m.state === 'return')) return removeMonster(world, m);
   if (m.brain && m.state !== 'idle' && m.brain(m, now, dt)) return;      // 던전 우두머리의 별난 짓
-  if (m.def.flee) return flee(world, m, now, dt);
+  if (m.def.flee || (now < m.runUntil && m.state !== 'windup' && m.state !== 'return')) return flee(world, m, now, dt);
   switch (m.state) {
     case 'idle': idle(world, m, now, dt); break;
     case 'chase': chase(world, m, now, dt); break;

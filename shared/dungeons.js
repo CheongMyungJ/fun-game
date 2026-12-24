@@ -1,4 +1,4 @@
-// 던전 다섯 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
+// 던전 여섯 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
 //
 // rooms[i]: [x, z, 반지름] (던전 한가운데 기준). 0 은 들머리, 마지막은 우두머리 방. 이웃한 방은 곧은 길로 이어진다.
 //   길 i 는 방 i 와 i+1 사이. 방 i 의 일을 마치면 열린다(open = 열린 길의 수)
@@ -15,6 +15,7 @@
 //   hwacha : 몰려드는 요괴를 신기전 화차로 쓸어 버리며 얼음벽을 다섯 번 쏘아 무너뜨린다
 //   boss   : 우두머리
 //   titan  : 산만 한 우두머리. 다리를 꺾어 주저앉히고 등에 올라가 쇠못을 뽑는다(shared/titan.js). 방은 하나뿐이다
+//   sky    : 해와 달의 빛을 바꿔 들며 겨루는 마지막 우두머리(shared/skyfight.js). 방은 하나뿐이다
 import { smoothstep } from './noise.js';
 
 export const DUNGEON = {
@@ -82,8 +83,17 @@ export const DUNGEONS = {
       { kind: 'hwacha', n: 5, reload: 9, foe: [['spearman', 3], ['nundo', 4], ['bowman', 2]], most: 9 },
       { kind: 'boss', m: 'frostgiant' }],
   },
+  sky: {
+    name: '하늘 마루', color: '#f0a05a', lv: 40, minLv: 38, hard: 42, x: 430, z: -1800, h: 3, mood: 'sky',
+    desc: '해와 달이 스쳐 지나는 하늘의 문턱. 옛날 옛적 썩은 줄에서 떨어진 첫 범이, 다시 하늘에 오르려고 기다리고 있습니다.',
+    tip: '해와 달의 빛 바꿔 들기, 같은 빛은 스며들고 다른 빛은 벤다, 성한 동아줄 골라 오르기',
+    rooms: [[0, 46, 8], [0, 0, 31]],
+    posts: [],
+    stages: [null, { kind: 'sky', m: 'firsttiger' }],
+  },
 };
-export const hardLv = (d) => Math.max(DUNGEON.hard.lv, d.lv + DUNGEON.hard.over);
+// hard: 어려움의 레벨을 따로 정한 곳
+export const hardLv = (d) => d.hard || Math.max(DUNGEON.hard.lv, d.lv + DUNGEON.hard.over);
 export const hardMin = (d) => hardLv(d) - DUNGEON.hard.minus;
 export const DUNGEON_IDS = Object.keys(DUNGEONS);
 for (const id of DUNGEON_IDS) { const d = DUNGEONS[id]; d.id = id; d.R = Math.max(...d.rooms.map((r) => Math.hypot(r[0], r[1]) + r[2])) + 8; }

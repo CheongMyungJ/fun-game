@@ -79,13 +79,15 @@ export function rollDrop(p, tier, minRarity = 0, luck = 0) {
   return rollOptions({ id, n: 1, r: rollRarity(minRarity, p.stats.mods.luck + luck), e: 0 });
 }
 
+// 신을 안고 달아나는 야광귀를 잡으면 더 내놓는다
+const LOOT_RUN = [{ id: 'glow_shoe', n: 1 }, { id: 'essence', n: 3 }];
 // xpMul: 파티 가산 등 경험치 배율
 // purse: 몬스터가 빼앗아 간 엽전(도깨비)
-function rewardOne(world, p, def, xpMul = 1, purse = 0) {
+function rewardOne(world, p, def, xpMul = 1, purse = 0, more = null) {
   const sp = spiritOf(world, p), joy = 1 + SPIRIT.xp * sp;
   const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul * joy * (1 + p.stats.mods.xp)));
   const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold) * joy) + purse;
-  const items = [];
+  const items = more ? [...more] : [];
   for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
   if (def.eq && Math.random() < def.eq.p) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
   const got = giveItems(world, p, items);
@@ -129,7 +131,7 @@ export function rewardKill(world, m, killer) {
   for (const p of done) {
     const near = nearbyParty(world, p, m.x, m.z);
     const mul = 1 + PARTY.xpBonus * near.length;
-    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2);
+    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2, m.runUntil > world.now ? LOOT_RUN : null);
     for (const q of near) if (!done.has(q)) assists.set(q, mul);
   }
   for (const [q, mul] of assists) rewardAssist(world, q, def, mul);

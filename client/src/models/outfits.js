@@ -1039,6 +1039,74 @@ COSTUME.back.isle = (s) => {
   });
 };
 
+// ---- 해 질 녘 땅의 꾸미기
+// 떡함지: 똬리를 받치고 나무 함지를 이었다. 걸음마다 떡이 조금씩 비어 보인다
+COSTUME.head.tteok = (s) => {
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, H = (x, y, z) => headAt(ctx, x, y, z - 0.06), y0 = 1.1;
+    for (const [y, r, w] of [[y0, 0.5, 0.15], [y0 + 0.2, 0.44, 0.13]]) { B.add(new THREE.TorusGeometry(r * R, w * R, 8, 24), '#e8483f', { ...o, rot: [PI / 2, 0, 0], pos: H(0, y, 0) }); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.add(new THREE.TorusGeometry(w * R * 1.06, 0.03 * R, 5, 12), '#ffffff', { ...o, rot: [0.5, -a, 0], pos: H(Math.cos(a) * r, y, Math.sin(a) * r) }); } }
+    // 함지: 속이 파인 큰 나무 그릇
+    B.lathe([[0.55, 0.0], [0.86, 0.12], [1.1, 0.34], [1.2, 0.5], [1.12, 0.52], [1.02, 0.36], [0.6, 0.2], [0, 0.18]].map(([r, y]) => [r * R, y * R]), 26, '#a8683a', { ...o, pos: H(0, y0 + 0.3, 0), color2: '#d0935a' });
+    for (const sx of [1, -1]) B.box(0.34 * R, 0.09 * R, 0.24 * R, '#8a5230', { ...o, pos: H(sx * 1.24, y0 + 0.74, 0) });
+    // 수북한 떡: 흰 절편, 쑥떡, 수수팥떡, 분홍 송편
+    const C = ['#fffdf4', '#8fc46a', '#a83c34', '#ffb8c8'];
+    for (const [n, r, y, k] of [[9, 0.8, 0.74, 0], [6, 0.48, 0.96, 1], [3, 0.2, 1.16, 2]]) for (let i = 0; i < n; i++) { const a = (i / n) * TAU + k * 0.4, c = C[(i + k) % 4]; B.orb(0.24 * R, c, { ...o, pos: H(Math.cos(a) * r, y0 + y, Math.sin(a) * r), scale: [1.12, 0.66, 0.9], rot: [0, -a, (i % 3 - 1) * 0.12], color2: shade(c, 0.12) }, 11, 7); }
+    B.orb(0.24 * R, '#fffdf4', { ...o, pos: H(0, y0 + 1.36, 0), scale: [1.15, 0.7, 1], color2: '#ffffff' }, 11, 7); B.orb(0.07 * R, '#e8483f', { ...o, pos: H(0, y0 + 1.51, 0.03), scale: [1, 0.5, 1] }, 8, 5);
+  });
+};
+// 야광신: 도깨비불이 엮인 짚신
+const glowShoe = (B, ctx, ft, a, lit) => {
+  if (!lit) {
+    B.sweep([[-0.07, 0.04], [0.0, 0.053], [0.07, 0.057], [0.14, 0.048], [0.19, 0.02]].map(([z, r]) => ({ p: [0, a + 0.012, z], rx: r, rz: 0.014, col: '#3f6a3c' })), { seg: 10, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    for (let i = 0; i < 4; i++) for (const q of [1, -1]) B.tube([q * 0.05, a + 0.018, 0.0 + i * 0.03], [q * 0.012, a + 0.072 - i * 0.005, 0.045 + i * 0.024], 0.0058, 0.0058, 5, '#5a8a4a', { bone: ft });
+    return;
+  }
+  for (const [y, k, c] of [[0.004, 1.12, '#d8ff8a'], [0.026, 1.05, '#a8f07a']]) { const pt = []; for (let i = 0; i <= 18; i++) { const t = (i / 18) * TAU; pt.push({ p: [Math.cos(t) * 0.053 * k, a + y + 0.006, 0.055 + Math.sin(t) * 0.125 * k], r: 0.0058, col: c }); } B.sweep(pt, { seg: 5, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); }
+  for (let i = 0; i < 5; i++) for (const q of [1, -1]) B.tube([q * 0.053, a + 0.024, -0.012 + i * 0.03], [q * 0.006, a + 0.08 - i * 0.006, 0.036 + i * 0.024], 0.0036, 0.0036, 5, '#e0ff9a', { bone: ft });
+  // 뒤축의 불꽃
+  for (const [x, h, w, d] of [[0, 0.13, 0.022, 0], [0.026, 0.085, 0.015, 0.4], [-0.026, 0.085, 0.015, -0.4]]) B.sweep([[0, 1], [0.35, 1.25], [0.7, 0.7], [1, 0.08]].map(([t, k]) => ({ p: [x + Math.sin(t * 3) * 0.012 * Math.sign(d || 1), a + 0.04 + t * h, -0.078 - t * 0.05], r: w * k, col: t < 0.4 ? '#f2ffc8' : '#9af07a' })), { seg: 7, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+  B.orb(0.014, '#f6ffd8', { bone: ft, pos: [0, a + 0.086, 0.06] }, 8, 6);
+};
+COSTUME.feet.yagwang = { set: { boots: '#f3f0e0', sole: '#3f6a3c' }, fn: eachFoot((B, ctx, S, ft, sx, a) => glowShoe(B, ctx, ft, a, false)), glow: eachFoot((B, ctx, S, ft, sx, a) => glowShoe(B, ctx, ft, a, true)) };
+// 해달 두루마기: 노을빛 옷에 왼쪽은 해와 구름, 오른쪽은 밤하늘과 달과 별
+COSTUME.body.haedal = (s) => {
+  robe({ coat: '#f2a64a', coat2: '#e88a3c', coatLen: 0.76, coatFlare: 0.31, trim: '#fff3d0', hem: '#c8342c', sash: '#c8342c', sashLen: 0.5, pants: '#fdf3dc', sleeve: 'wide', cuff: '#fff3d0' })(s);
+  s.extras.push((B, ctx) => {
+    const T = ctx.torso, C = ctx.coat, L = ctx.L, N1 = '#2c3c78', N2 = '#3a4f98';
+    // 오른쪽 반을 덮는 밤하늘
+    const half = (S, f0, f1, na, nf, a0 = 90, a1 = 270) => { for (let j = 0; j < nf; j++) for (let i = 0; i < na; i++) { const a = lerp(a0, a1, (i + 0.5) / na) * D2R, f = lerp(f0, f1, (j + 0.5) / nf), w = Math.abs(S.point(a + 0.05, f).distanceTo(S.point(a - 0.05, f))) / 0.1 * ((a1 - a0) * D2R / na), h = S.point(a, lerp(f0, f1, j / nf)).distanceTo(S.point(a, lerp(f0, f1, (j + 1) / nf))); decal(B, S, a, f, [{ w: w * 1.12, h: h * 1.16, col: j % 2 ? N1 : N2, edge: j % 2 ? N1 : N2, lift: 0.0035 }]); } };
+    half(C, 0.35, C.n - 1.05, 10, 7);
+    half(T, T.atY(L.yW + 0.02), T.atY(L.ySh - 0.02), 8, 4, 97, 262);
+    for (const [Ln, sx] of SIDES) if (sx < 0) { const A = ctx.arms[Ln]; half(A, A.atY(L.ySh - 0.06), A.atY(L.ySh - 0.36), 8, 5, 0, 360); }
+    // 해와 달
+    const sun = (S, a, f, r, l = 0) => decal(B, S, a, f, [...Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * TAU; return { x: Math.cos(t) * r * 1.34, y: Math.sin(t) * r * 1.34, w: r * 0.3, h: r * 0.62, shape: 'leaf', rot: t - PI / 2, col: '#ffe08a', edge: '#f0a030', lift: 0.007 + l }; }), { w: r * 2, h: r * 2, shape: 'disc', col: '#ff5a38', edge: '#ffd45a', inset: 0.84, lift: 0.0085 + l }]);
+    const moon = (S, a, f, r, l = 0) => decal(B, S, a, f, [{ w: r * 2, h: r * 2, shape: 'disc', col: '#fff3c0', edge: '#ffffff', inset: 0.9, lift: 0.0085 + l }, { x: r * 0.42, y: r * 0.24, w: r * 1.56, h: r * 1.56, shape: 'disc', col: N1, edge: N1, lift: 0.0105 + l }]);
+    sun(T, 58 * D2R, T.atY(L.yC + 0.035), 0.036); moon(T, 124 * D2R, T.atY(L.yC + 0.035), 0.042);
+    sun(C, 40 * D2R, 2.2, 0.075); moon(C, 146 * D2R, 2.4, 0.085); sun(C, 318 * D2R, 2.7, 0.062); moon(C, 226 * D2R, 2.7, 0.07);
+    for (const [a, f, r] of [[112, 3.5, 0.013], [128, 1.2, 0.011], [168, 3.6, 0.014], [178, 1.5, 0.012], [196, 2.7, 0.01], [206, 4.1, 0.013], [248, 3.9, 0.012], [252, 1.6, 0.012]]) decal(B, C, a * D2R, f, [0, 1].map((i) => ({ w: r * 0.9, h: r * 3.2, shape: 'leaf', rot: i * PI / 2, col: '#ffffff', edge: '#ffffff', lift: 0.007 + i * 0.0006 })));
+    for (const [a, f] of [[20, 1.1], [66, 1.3], [350, 1.3], [296, 1.2], [8, 3.4]]) decal(B, C, a * D2R, f, [[0, 0, 0.075], [0.035, 0.012, 0.05], [-0.036, -0.006, 0.054]].map(([x, y, w], i) => ({ x, y, w, h: w * 0.46, shape: 'disc', col: '#fff6e0', edge: '#ffffff', lift: 0.005 + i * 0.001 })));
+  });
+};
+// 작은 해와 달: 등 뒤에 두 빛이 떠서 천천히 흔들린다
+COSTUME.back.haedal = (s) => {
+  s.rigs.push(() => ({ bones: SIDES.map(([n, sx]) => ['orb' + n, 'chest', sx * 0.09, 0.1, -0.13]), dangles: SIDES.map(([n, sx]) => ({ name: 'orb' + n, rest: [sx * 0.62, 0.62, -0.48], grav: -0.1, hold: 1.1, drag: 0.09, k: 30, damp: 3.4, max: 0.7, sway: 0.34, limit: (v) => { if (v.z > -0.2) v.z = -0.2; if (v.x * sx < 0.3) v.x = 0.3 * sx; } })) }));
+  const at = (sx) => (sx > 0 ? [0.2, 0.23, -0.16] : [-0.2, 0.25, -0.16]);
+  s.extras.push((B) => {
+    // 두 빛을 잇는 금빛 고리
+    for (const [n, sx] of SIDES) { const [x, y, z] = at(sx), o = { bone: 'orb' + n }, r = 0.082; B.add(new THREE.TorusGeometry(r * 1.62, 0.006, 6, 34), '#f0c655', { ...o, pos: [x, y, z], rot: [0.5, sx * 0.35, 0] }); for (let i = 0; i < 3; i++) { const a = 0.6 + i * 2.1; B.orb(0.012, i ? '#fff3d0' : '#ff7a4a', { ...o, pos: [x + Math.cos(a) * r * 1.62, y + Math.sin(a) * r * 1.42, z + Math.sin(a) * r * 0.7] }, 8, 6); } }
+  });
+  s.glow.push((G) => {
+    const [x, y, z] = at(1), o = { bone: 'orbL' }, r = 0.078;
+    G.orb(r, '#ff7a3e', { ...o, pos: [x, y, z], color2: '#ffc060' }, 18, 13);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; G.cone(0.014, i % 2 ? 0.04 : 0.058, 5, '#ffd45a', { ...o, pos: [x + Math.cos(a) * r * 1.34, y + Math.sin(a) * r * 1.34, z], rot: [0, 0, a - PI / 2] }); }
+    // 초승달: 두 공이 겹친 자리를 비워 낫처럼 휜 모양으로 훑는다
+    const [mx, my, mz] = at(-1), O = { bone: 'orbR' }, pt = [];
+    for (let i = 0; i <= 18; i++) { const t = i / 18, a = lerp(-2.05, 2.05, t) + PI + 0.35, k = Math.sin(t * PI); pt.push({ p: [mx + Math.cos(a) * r * 0.86, my + Math.sin(a) * r * 0.86, mz], rx: 0.004 + k * 0.034, rz: 0.003 + k * 0.024, col: k > 0.6 ? '#ffffff' : '#cfe2ff' }); }
+    G.sweep(pt, { seg: 9, bone: O.bone, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+    for (const [dx, dy, q] of [[0.03, 0.02, 0.011], [0.06, -0.03, 0.007], [0.0, -0.02, 0.006]]) G.orb(q, '#fff6d0', { ...O, pos: [mx + dx, my + dy, mz] }, 7, 5);
+  });
+};
+
 // ---- 나비 날개
 const WING = [
   { up: 1, pts: [[0, 0], [0.1, 0.17], [0.26, 0.36], [0.44, 0.46], [0.56, 0.44], [0.58, 0.34], [0.52, 0.2], [0.42, 0.08], [0.26, 0.0], [0.1, -0.02]], c: [0.3, 0.2] },

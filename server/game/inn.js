@@ -3,7 +3,7 @@
 //   → { t:'inn', a:'sit', i, s } | { a:'up' } | { a:'order' } | { a:'talk' }
 //   ← { t:'inn', s:'sit', id, i, n 자리 } | { s:'up', id } | { s:'dish', i, tb 상, by } | { s:'talk', text, go? }
 import { TAVERNS, SEATS, DISHES, INN_REST, seatOpen, innWorld } from '../../shared/tavern.js';
-import { TOWN_BY_ID, ZONES, FISH_SPOT_NAMES, areaAt, isNorth } from '../../shared/world.js';
+import { TOWN_BY_ID, ZONES, FISH_SPOT_NAMES, areaAt, landNo } from '../../shared/world.js';
 import { MONSTERS } from '../../shared/monsters.js';
 import { FIELD_EVENTS } from '../../shared/fieldevents.js';
 import { ITEMS, TRADE_GOODS } from '../../shared/items.js';
@@ -73,11 +73,11 @@ const mins = (ms) => Math.max(1, Math.round(ms / 60000));
 // 그때그때의 진짜 일로 짓는 말. [말, 가 볼 곳?]
 export function rumors(world, p, t) {
   const out = [], now = world.now;
-  for (const e of world.fieldEvents.values()) if (isNorth(e.z) === isNorth(t.z)) out.push([`${place(e.x, e.z)}에서 난리가 났다던데. ‘${FIELD_EVENTS[e.kind].name}’라나 뭐라나.`, { x: e.x, z: e.z, label: FIELD_EVENTS[e.kind].name }]);
+  for (const e of world.fieldEvents.values()) if (landNo(e.z) === landNo(t.z)) out.push([`${place(e.x, e.z)}에서 난리가 났다던데. ‘${FIELD_EVENTS[e.kind].name}’라나 뭐라나.`, { x: e.x, z: e.z, label: FIELD_EVENTS[e.kind].name }]);
   // 우두머리
   for (const s of world.slots) {
     const d = MONSTERS[s.spawn.m];
-    if (!d.boss || Math.abs(d.lv - p.lv) > 8 || isNorth(s.spawn.z) !== isNorth(t.z)) continue;
+    if (!d.boss || Math.abs(d.lv - p.lv) > 8 || landNo(s.spawn.z) !== landNo(t.z)) continue;
     if (s.mon && !s.mon.dead) out.push([`${place(s.spawn.x, s.spawn.z)}에 ${josa(d.name, '이')} 버티고 있다네. 혼자 갈 거면 단단히 챙기게.`, { x: s.spawn.x, z: s.spawn.z, label: d.name }]);
     else if (s.respawnAt > now) out.push([`${d.name} 말이야, 쓰러졌다고 끝이 아니야. ${mins(s.respawnAt - now)}분쯤 뒤면 또 어슬렁거릴걸.`]);
   }
@@ -95,13 +95,13 @@ export function rumors(world, p, t) {
     const good = TRADE_GOODS.filter((g) => ITEMS[g].origin === t.id && world.market.stock[g] > 0);
     const g = good[Math.floor(Math.random() * good.length)];
     if (g) {
-      const best = Object.keys(world.market.sold).filter((id) => id !== t.id && isNorth(TOWN_BY_ID[id].z) === isNorth(t.z)).map((id) => [id, tradeSellPrice(g, id, demandFactor(world.market.sold[id][g]), p.life.trade.lv)]).sort((a, b) => b[1] - a[1])[0];
+      const best = Object.keys(world.market.sold).filter((id) => id !== t.id && landNo(TOWN_BY_ID[id].z) === landNo(t.z)).map((id) => [id, tradeSellPrice(g, id, demandFactor(world.market.sold[id][g]), p.life.trade.lv)]).sort((a, b) => b[1] - a[1])[0];
       if (best) out.push([`${josa(ITEMS[g].name, '은')} 요즘 ${TOWN_BY_ID[best[0]].name}에서 하나에 ${best[1]}닢까지 쳐준다더군.`]);
     }
   }
   // 가까운 궤짝
   let c = null, cd = 260;
-  for (const n of world.nodes.values()) if (n.type === 'chest' && n.up) { const d = Math.hypot(n.x - t.x, n.z - t.z); if (d < cd && isNorth(n.z) === isNorth(t.z)) { cd = d; c = n; } }
+  for (const n of world.nodes.values()) if (n.type === 'chest' && n.up) { const d = Math.hypot(n.x - t.x, n.z - t.z); if (d < cd && landNo(n.z) === landNo(t.z)) { cd = d; c = n; } }
   if (c) out.push([`${dirOf(c.x - t.x, c.z - t.z)}으로 ${Math.round(cd / 10) * 10}걸음쯤, ${place(c.x, c.z)}에 임자 없는 궤짝이 있다던데… 자네한테만 하는 얘기야.`, { x: c.x, z: c.z, label: '소문의 궤짝' }]);
   // 전설의 물고기
   const legend = Object.keys(FISH_AT).filter((f) => FISH_RANK[f] === 2);

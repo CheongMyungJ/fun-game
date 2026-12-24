@@ -15,7 +15,7 @@
 //   버릇: whiff(빗나가면 이만큼 비틀거린다), feint(이 확률로 한 박자 늦게 친다), brk(도중에 끊을 수 있는 큰 기술: '맥 끊기'),
 //         dive(예고하는 동안 물·땅속에 숨어 때릴 수 없다), trail(돌진한 자리에 불길이 남는다 { rad, delay, mult })
 //
-//         cold(맞으면 이 초 동안 몸이 얼어 발이 느려진다), pull(맞으면 몬스터 앞으로 끌려간다), behind(hop: 물러나지 않고 대상의 등 뒤에 나타난다)
+//         cold(맞으면 이 초 동안 몸이 얼어 발이 느려진다), bind(맞으면 이 초 동안 줄에 감겨 발이 느려진다. 구르면 풀린다), shoe(맞으면 신을 빼앗겨 이 초 동안 맨발이 되고, 몬스터는 신을 안고 달아난다), pull(맞으면 몬스터 앞으로 끌려간다), behind(hop: 물러나지 않고 대상의 등 뒤에 나타난다)
 //
 // 몬스터의 버릇: split(쓰러지면 작은 것 둘로 갈라진다), guard(앞에서 때리면 이만큼 막는다. 틈이나 등 뒤를 노려야 한다), pack(이 안의 동무와 함께 덤빈다), stalk(숨어서 다가온다),
 //   sham(허수아비인 척 서 있다가 다가오면 덤빈다. 먼저 알아보고 때리면 크게 다친다), fly(날아다닌다. 제풀에 비틀거리는 동안은 땅에 내려앉는다),
@@ -407,7 +407,70 @@ export const MONSTERS = {
     eq: { p: 1, tier: 8, minRarity: 2 },
     look: { arch: 'biped', snow: 'general', scale: 1.95, skin: '#9ac0e2', cloth: '#26365e', weapon: 'glaive', eyes: '#aef4ff', helmet: true, glow: '#8ae4ff' },
   },
-  // 산성에서만 만난다
+  // ---------------------------------------------------------------- 해거름 (38~40)
+  yagwang: {
+    name: '야광귀', habit: '신을 벗겨 달아납니다. 맨발이면 발이 느려지니, 신을 안고 달아나는 뒤를 쫓아 잡으세요. 훔친 만큼 더 내놓습니다.', lv: 38, hp: 11600, atk: 372, def: 24, xp: 1920, gold: [47, 104], speed: 5.0, aggro: 12, leash: 40, radius: 0.7,
+    attacks: [
+      { shape: 'arc', range: 2.8, angle: 130, windup: 0.46, mult: 1, cd: 1.8, trigger: 2.3, recover: 0.35 },
+      { shape: 'rect', len: 7.5, wid: 2, charge: true, shoe: 4, windup: 0.72, mult: 0.9, cd: 9, trigger: 7, recover: 0.2 },
+      { shape: 'circle', rad: 3.2, atTarget: true, leap: true, windup: 0.95, mult: 1.35, cd: 7, trigger: 10, recover: 0.8 },
+      { shape: 'hop', dist: 6, windup: 0.3, mult: 0, cd: 10, trigger: 3, recover: 0.2 },
+    ],
+    drops: [{ id: 'glow_shoe', p: 0.42, n: [1, 1] }, { id: 'stone_a', p: 0.07, n: [1, 1] }, { id: 'pot_hp4', p: 0.07, n: [1, 1] }], eq: { p: 0.09, tier: 8 },
+    look: { arch: 'biped', dusk: 'glow', scale: 1.0, skin: '#38426a', cloth: '#d8b46a', eyes: '#d8ff5a', glow: '#c8ff6a' },
+  },
+  moonrabbit: {
+    name: '떡메 든 달토끼', habit: '떡메를 쿵, 쿵, 쿠웅 세 박자로 내려칩니다. 마지막 박자를 피하면 떡메를 뽑느라 한참 빈틈을 보입니다.', lv: 39, hp: 13200, atk: 384, def: 28, xp: 2020, gold: [48, 108], speed: 4.4, aggro: 11, leash: 34, radius: 0.8,
+    attacks: [
+      { shape: 'circle', rad: 2.9, fwd: 2, windup: 0.6, mult: 0.8, cd: 4.6, trigger: 3, recover: 0.05, next: 1 },
+      { shape: 'circle', rad: 2.9, fwd: 2.4, windup: 0.5, mult: 0.8, cd: 1, trigger: 99, recover: 0.05, ph: 9, next: 2 },
+      { shape: 'circle', rad: 4.4, fwd: 2.8, windup: 1.0, mult: 1.7, cd: 1, trigger: 99, recover: 1.7, ph: 9 },
+      { shape: 'circle', rad: 3.8, atTarget: true, leap: true, windup: 1.0, mult: 1.4, cd: 8, trigger: 13, recover: 0.7 },
+      { shape: 'arc', range: 3.2, angle: 140, windup: 0.5, mult: 1, cd: 2.2, trigger: 2.7, recover: 0.4 },
+    ],
+    drops: [{ id: 'moon_rice', p: 0.44, n: [1, 1] }, { id: 'stone_w', p: 0.07, n: [1, 1] }, { id: 'pot_mp3', p: 0.07, n: [1, 1] }], eq: { p: 0.09, tier: 8 },
+    look: { arch: 'biped', dusk: 'rabbit', scale: 1.12, skin: '#f4f1ff', cloth: '#5a6ab8', eyes: '#ff5a7a', glow: '#bcd0ff' },
+  },
+  ropesnake: {
+    name: '줄구렁이', habit: '썩은 동아줄인 척 늘어져 있다가 몸을 감습니다. 감기면 얼른 굴러서 푸세요. 늦으면 그대로 조여 옵니다.', lv: 39, hp: 12600, atk: 390, def: 22, xp: 2040, gold: [48, 108], speed: 4.0, aggro: 11, leash: 34, radius: 0.85,
+    attacks: [
+      { shape: 'arc', range: 3.6, angle: 100, windup: 0.5, mult: 1, cd: 1.9, trigger: 3, recover: 0.4 },
+      { shape: 'rect', len: 10.5, wid: 1.8, bind: 3, windup: 0.85, mult: 0.6, cd: 8, trigger: 10, recover: 0.1, next: 2 },
+      { shape: 'circle', rad: 3.6, atTarget: true, windup: 1.15, mult: 1.6, cd: 6.5, trigger: 9, recover: 0.8 },
+      { shape: 'haz', pat: 'line', n: 6, gap: 0.12, rad: 1.8, delay: 0.85, windup: 0.6, mult: 1.1, cd: 9, trigger: 12, recover: 0.4 },
+    ],
+    drops: [{ id: 'rotten_rope', p: 0.44, n: [1, 1] }, { id: 'stone_a', p: 0.07, n: [1, 1] }, { id: 'pot_hp4', p: 0.07, n: [1, 1] }], eq: { p: 0.09, tier: 8 },
+    look: { arch: 'serpent', rope: true, scale: 1.2, body: '#6a5334', belly: '#3a2c22', eyes: '#ff7a3a', glow: '#a86aff' },
+  },
+  mimictiger: {
+    name: '흉내범', sham: true, habit: '치마저고리에 머릿수건을 쓰고 아낙인 척 서 있습니다. 치마 밑으로 꼬리가 보이면 먼저 때리세요. 크게 휘청입니다.', lv: 40, hp: 14800, atk: 408, def: 30, xp: 2200, gold: [52, 114], speed: 5.0, aggro: 7, leash: 36, radius: 0.95,
+    attacks: [
+      { shape: 'arc', range: 3.6, angle: 140, windup: 0.5, feint: 0.25, mult: 1, cd: 1.9, trigger: 3, recover: 0.35, next: 0, nextP: 0.3 },
+      { shape: 'rect', len: 11, wid: 2.6, charge: true, whiff: 1.8, windup: 0.85, mult: 1.5, cd: 6.5, trigger: 11, recover: 0.5 },
+      { shape: 'circle', rad: 4, atTarget: true, leap: true, windup: 1.0, mult: 1.45, cd: 7.5, trigger: 13, recover: 0.7 },
+      { shape: 'howl', rad: 14, dur: 8, windup: 1.3, mult: 0, cd: 16, trigger: 11, recover: 0.4, brk: 1 },
+    ],
+    drops: [{ id: 'blood_susu', p: 0.44, n: [1, 1] }, { id: 'stone_w', p: 0.08, n: [1, 1] }, { id: 'pot_hp4', p: 0.08, n: [1, 1] }], eq: { p: 0.095, tier: 8 },
+    look: { arch: 'biped', dusk: 'mimic', scale: 1.3, skin: '#d8893e', belly: '#f4e2c4', stripes: '#2a1a16', cloth: '#b8433a', eyes: '#ffd84a' },
+  },
+  // 하늘 마루에서만 만난다. 싸움은 server/game/skyfight.js 가 이끈다
+  firsttiger: {
+    name: '첫 범', title: '하늘에서 떨어진 자', boss: true, marks: [{ at: 0.7 }, { at: 0.36 }], lv: 40, hp: 600000, atk: 432, def: 34, xp: 60000, gold: [2600, 3600], speed: 5.2, aggro: 40, leash: 99, radius: 2.0,
+    attacks: [
+      { shape: 'arc', range: 7, angle: 150, windup: 0.8, mult: 1, cd: 2.4, trigger: 6, recover: 0.45, next: 8, nextP: 0.45 },
+      { shape: 'rect', len: 20, wid: 4.6, charge: true, windup: 1.05, mult: 1.45, cd: 8, trigger: 18, recover: 0.8 },
+      { shape: 'circle', rad: 6.4, atTarget: true, leap: true, windup: 1.25, mult: 1.5, cd: 9.5, trigger: 22, recover: 0.8 },
+      { shape: 'circle', rad: 10.5, fwd: 0, windup: 1.6, mult: 1.6, cd: 13, trigger: 9, recover: 0.8, brk: 1 },
+      { shape: 'proj', speed: 12, range: 28, rad: 0.95, n: 12, spread: 360, windup: 1.05, mult: 0.9, cd: 11, trigger: 24, recover: 0.4 },
+      { shape: 'haz', pat: 'chase', n: 5, gap: 0.5, rad: 3.2, delay: 0.95, windup: 0.6, mult: 1.15, cd: 13, trigger: 26, recover: 0.4 },
+      { shape: 'haz', pat: 'rain', n: 14, rad: 3.1, spread: 15, delay: 1.25, windup: 0.8, mult: 1.2, cd: 13, trigger: 26, recover: 0.4, ph: 1 },
+      { shape: 'haz', pat: 'line', n: 9, gap: 0.1, rad: 2.8, delay: 0.95, windup: 0.6, mult: 1.2, cd: 9, trigger: 24, recover: 0.4, ph: 1 },
+      { shape: 'arc', range: 7.4, angle: 170, windup: 0.5, mult: 1.1, cd: 1, trigger: 99, recover: 0.5, ph: 9 },
+    ],
+    drops: [{ id: 'sky_rope', p: 1, n: [1, 1] }, { id: 'c_back_haedal', p: 0.12, n: [1, 1] }, { id: 'blood_susu', p: 1, n: [6, 9] }, { id: 'stone_w', p: 1, n: [6, 9] }, { id: 'stone_a', p: 1, n: [6, 9] }, { id: 'essence', p: 1, n: [80, 120] }],
+    eq: { p: 1, tier: 8, minRarity: 3 },
+    look: { arch: 'quad', first: true, scale: 2.5, body: '#c8742e', belly: '#ffe9c4', stripes: '#3a1c16', snout: 'short', ears: 'round', tail: 'long', eyes: '#fff2a0', glow: '#ffb03a', tiger: true },
+  },
   // 섬거북(걸어 다니는 섬). 몸은 때릴 수 없고(ghost) 다리와 쇠못이 따로 있다. 싸움은 server/game/titan.js 가 이끈다
   geobuk: {
     name: '섬거북', title: '산을 등에 진 거북', boss: true, ghost: true, marks: [{ at: 1 / 3 }, { at: 2 / 3 }], lv: 30, hp: 300000, atk: 262, def: 30, xp: 21000, gold: [900, 1350], speed: 0, aggro: 0, leash: 999, radius: 2,

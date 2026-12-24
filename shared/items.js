@@ -84,6 +84,8 @@ add('food_bibim', { name: '비빔밥', type: 'consum', icon: '🍚', use: { heal
 add('food_sansam', { name: '산삼 백숙', type: 'consum', icon: '🍲', use: { heal: 600, buff: { id: 'food', name: '산삼 백숙', dur: 1800, atk: 0.12, mhp: 0.15, regen: 8 } }, value: 260, desc: '30분간 공격력 12%, 최대 체력 15% 증가, 초당 체력 8 회복.' });
 add('food_gomtang', { name: '곰탕', type: 'consum', icon: '🍲', use: { heal: 400, buff: { id: 'food', name: '곰탕', dur: 900, mhp: 0.12, regen: 10, warm: 1 } }, value: 110, buy: 420, desc: '15분간 최대 체력 12% 증가, 초당 체력 10 회복. 속이 든든해 몸이 어는 시간이 절반으로 준다.' });
 add('food_tteokguk', { name: '떡국', type: 'consum', icon: '🥣', use: { heal: 300, buff: { id: 'food', name: '떡국', dur: 1200, atk: 0.12, crit: 0.03, warm: 1 } }, value: 180, desc: '20분간 공격력 12%, 치명타 확률 3% 증가. 몸이 어는 시간이 절반으로 준다.' });
+add('food_susu', { name: '수수팥떡', type: 'consum', icon: '🍡', use: { heal: 200, buff: { id: 'food', name: '수수팥떡', dur: 1200, atk: 0.13, def: 0.08 } }, value: 200, desc: '20분간 공격력 13%, 방어력 8% 증가. 붉은 수수와 팥은 액운을 막아 준다고 한다.' });
+add('food_daltteok', { name: '달떡', type: 'consum', icon: '🥮', use: { heal: 600, buff: { id: 'food', name: '달떡', dur: 1800, atk: 0.1, mhp: 0.15, crit: 0.03, regen: 10 } }, value: 300, desc: '30분간 공격력 10%, 최대 체력 15%, 치명타 확률 3% 증가, 초당 체력 10 회복. 보름달 모양으로 빚은 떡.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
 
 // ------------------------------------------------------------ 재료
@@ -138,6 +140,14 @@ add('ice_antler', { name: '얼음 뿔', type: 'mat', icon: '🦌', value: 190, d
 add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 205, desc: '겨울 병졸의 갑옷에서 떨어진 차가운 쇳조각.' });
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
 add('winter_seal', { name: '동장군의 투구 조각', type: 'mat', icon: '❄️', value: 3200, desc: '봄볕을 받아도 녹지 않던 투구의 조각.' });
+
+// 해거름에서 나는 것
+add('susu', { name: '붉은 수수', type: 'mat', icon: '🌾', value: 74, desc: '줄기까지 붉은 수수. 옛날 옛적 하늘에서 떨어진 것의 피가 스몄다고 한다.' });
+add('glow_shoe', { name: '야광 짚신', type: 'mat', icon: '🥿', value: 215, desc: '야광귀가 훔쳐 모은 신 한 짝. 어두운 데 두면 달빛처럼 빛난다.' });
+add('moon_rice', { name: '달방아 떡쌀', type: 'mat', icon: '🍚', value: 225, desc: '달토끼가 찧던 하얀 떡쌀. 한 줌만 쥐어도 손바닥이 환하다.' });
+add('rotten_rope', { name: '썩은 동아줄', type: 'mat', icon: '🪢', value: 225, desc: '겉만 멀쩡한 줄. 손에 힘을 주면 속부터 바스러진다.' });
+add('blood_susu', { name: '핏빛 수숫대', type: 'mat', icon: '🌾', value: 240, desc: '흉내범이 지팡이 삼아 짚고 다니던 검붉은 수숫대.' });
+add('sky_rope', { name: '성한 동아줄', type: 'mat', icon: '🪢', value: 3600, desc: '하늘에서 내려온 동아줄 한 가닥. 아무리 당겨도 끊어지지 않는다.' });
 
 // 장비를 분해하면 나오고, 재련에 쓴다
 add('essence', { name: '기운 조각', type: 'mat', icon: '✨', stack: 999, value: 2, desc: '장비를 분해하면 나오는 기운. 대장장이에게 가져가면 장비의 옵션을 다시 뽑을 수 있다.' });
@@ -198,6 +208,10 @@ C('back', 'reed', '바람 도롱이', 1, 900, 0, '바람벌 이야기 · 침선�
 C('head', 'crow', '까치 삿갓', 2, 1100, 0, '침선장에게 맡겨 짓기', '까치 한 마리가 눌러앉은 삿갓. 쫓아도 돌아온다.');
 C('back', 'jangsan', '장산범 털가죽', 3, 5000, 0, '장산범이 가끔 떨어뜨림', '희고 긴 털이 바람에 나부끼는 가죽 망토.');
 C('head', 'dongjang', '동장군의 투구', 4, 9000, 0, '동장군이 가끔 떨어뜨림', '고드름이 왕관처럼 돋은 투구.');
+C('head', 'tteok', '떡함지', 2, 1200, 0, '침선장에게 맡겨 짓기', '머리에 인 떡함지. 뛰어도 떡이 쏟아지지 않는다. 하나 달라는 이가 있으면 범인지 잘 볼 것.');
+C('feet', 'yagwang', '야광신', 3, 2600, 0, '침선장에게 맡겨 짓기', '달빛을 머금은 짚신. 어두울수록 발걸음이 환하다.');
+C('body', 'haedal', '해달 두루마기', 4, 9000, 0, '해거름 이야기의 마지막', '왼쪽에는 해를, 오른쪽에는 달을 수놓은 두루마기. 오누이가 하늘에서 지어 보냈다.');
+C('back', 'haedal', '작은 해와 달', 4, 9000, 0, '첫 범이 가끔 떨어뜨림', '등 뒤를 따라 천천히 도는 주먹만 한 해와 달.');
 export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
 // 보물 궤짝에서 드물게 나오는 것
 export const CHEST_COSTUMES = { p: 0.07, ids: ['c_face_fox', 'c_back_flag', 'c_feet_cloud'] };
@@ -264,6 +278,7 @@ export const SHOPS = {
   food: ['food_fish', 'food_ssuk', 'pot_hp1'],
   general2: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'bait', 'carrot'],
   general3: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'stone_w', 'stone_a', 'bait', 'carrot'],
+  general4: ['pot_hp4', 'pot_mp3', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot'],
   food3: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
   food2: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
   fish: ['bait'],
@@ -304,6 +319,8 @@ export const RECIPES = [
   R('r_pot_hp4', 'cook', 'cook', 12, 80, { id: 'pot_hp4', n: 2 }, [{ id: 'seolsam', n: 1 }, { id: 'yeongji', n: 1 }]),
   R('r_pot_mp3', 'cook', 'cook', 11, 60, { id: 'pot_mp3', n: 2 }, [{ id: 'seolsam', n: 1 }, { id: 'bamboo', n: 2 }]),
   R('r_food_sansam', 'cook', 'cook', 8, 60, { id: 'food_sansam', n: 1 }, [{ id: 'sansam', n: 1 }, { id: 'insam', n: 2 }, { id: 'ssuk', n: 3 }]),
+  R('r_food_susu', 'cook', 'cook', 13, 115, { id: 'food_susu', n: 2 }, [{ id: 'susu', n: 3 }, { id: 'moon_rice', n: 1 }]),
+  R('r_food_daltteok', 'cook', 'cook', 15, 160, { id: 'food_daltteok', n: 1 }, [{ id: 'moon_rice', n: 3 }, { id: 'seolsam', n: 1 }, { id: 'susu', n: 1 }]),
   R('r_rod_ash', 'forge', 'craft', 3, 40, { id: 'rod_ash', n: 1 }, [{ id: 'pine_log', n: 8 }, { id: 'bamboo', n: 5 }, { id: 'iron_ingot', n: 1 }]),
   R('r_rod_thunder', 'forge', 'craft', 8, 180, { id: 'rod_thunder', n: 1 }, [{ id: 'thunder_wood', n: 2 }, { id: 'bamboo', n: 10 }, { id: 'copper_ingot', n: 3 }]),
   R('r_rod_jade', 'forge', 'craft', 14, 420, { id: 'rod_jade', n: 1 }, [{ id: 'thunder_wood', n: 4 }, { id: 'clear_quartz', n: 3 }, { id: 'jade', n: 8 }]),
@@ -319,6 +336,7 @@ export const RECIPES = [
     R(`r_w_${k}_6`, 'forge', 'craft', 16, 700, { id: `w_${k}_6`, n: 1, r: 3 }, [{ id: 'jade', n: 14 }, { id: 'yacha_horn', n: 10 }, { id: 'ember', n: 10 }, { id: 'gang_scale', n: 1 }]),
     R(`r_w_${k}_7`, 'forge', 'craft', 17, 900, { id: `w_${k}_7`, n: 1, r: 3 }, [{ id: 'ice_crystal', n: 12 }, { id: 'frost_fang', n: 10 }, { id: 'ghost_tear', n: 8 }, { id: 'jangsan_fur', n: 1 }]),
     R(`r_w_${k}_8`, 'forge', 'craft', 19, 1300, { id: `w_${k}_8`, n: 1, r: 3 }, [{ id: 'ice_crystal', n: 18 }, { id: 'winter_iron', n: 14 }, { id: 'ice_antler', n: 10 }, { id: 'winter_seal', n: 1 }]),
+    R(`r_w_${k}_8b`, 'forge', 'craft', 19, 1300, { id: `w_${k}_8`, n: 1, r: 3 }, [{ id: 'blood_susu', n: 14 }, { id: 'rotten_rope', n: 10 }, { id: 'jade', n: 10 }, { id: 'sky_rope', n: 1 }]),
   ]),
   R('r_a_body_2', 'forge', 'craft', 2, 28, { id: 'a_body_2', n: 1, r: 1 }, [{ id: 'boar_hide', n: 6 }, { id: 'iron_ingot', n: 2 }]),
   R('r_a_head_2', 'forge', 'craft', 2, 22, { id: 'a_head_2', n: 1, r: 1 }, [{ id: 'boar_hide', n: 3 }, { id: 'iron_ingot', n: 2 }]),
@@ -350,6 +368,10 @@ export const RECIPES = [
   R('r_a_head_8', 'forge', 'craft', 19, 900, { id: 'a_head_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 11 }, { id: 'winter_iron', n: 12 }]),
   R('r_a_feet_8', 'forge', 'craft', 19, 900, { id: 'a_feet_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 9 }, { id: 'ice_antler', n: 10 }]),
   R('r_a_acc_8', 'forge', 'craft', 20, 1050, { id: 'a_acc_8', n: 1, r: 2 }, [{ id: 'ice_crystal', n: 14 }, { id: 'ice_antler', n: 8 }, { id: 'winter_iron', n: 8 }]),
+  R('r_a_body_8b', 'forge', 'craft', 19, 1150, { id: 'a_body_8', n: 1, r: 3 }, [{ id: 'rotten_rope', n: 14 }, { id: 'moon_rice', n: 10 }, { id: 'blood_susu', n: 8 }, { id: 'sky_rope', n: 1 }]),
+  R('r_a_head_8b', 'forge', 'craft', 19, 900, { id: 'a_head_8', n: 1, r: 2 }, [{ id: 'moon_rice', n: 12 }, { id: 'blood_susu', n: 8 }]),
+  R('r_a_feet_8b', 'forge', 'craft', 19, 900, { id: 'a_feet_8', n: 1, r: 2 }, [{ id: 'glow_shoe', n: 14 }, { id: 'rotten_rope', n: 6 }]),
+  R('r_a_acc_8b', 'forge', 'craft', 20, 1050, { id: 'a_acc_8', n: 1, r: 3 }, [{ id: 'jade', n: 14 }, { id: 'glow_shoe', n: 8 }, { id: 'moon_rice', n: 8 }, { id: 'sky_rope', n: 1 }]),
 
   R('r_c_acc_coins', 'sew', 'craft', 2, 24, { id: 'c_acc_coins', n: 1 }, [{ id: 'copper_ingot', n: 4 }]),
   R('r_c_head_hwagwan', 'sew', 'craft', 3, 40, { id: 'c_head_hwagwan', n: 1 }, [{ id: 'ssuk', n: 20 }, { id: 'insam', n: 5 }, { id: 'bamboo', n: 4 }]),
@@ -358,6 +380,8 @@ export const RECIPES = [
   R('r_c_body_maehwa', 'sew', 'craft', 8, 140, { id: 'c_body_maehwa', n: 1 }, [{ id: 'tg_hanji', n: 6 }, { id: 'jade', n: 5 }, { id: 'fox_orb', n: 6 }]),
   R('r_c_back_reed', 'sew', 'craft', 10, 180, { id: 'c_back_reed', n: 1 }, [{ id: 'straw_doll', n: 12 }, { id: 'gale_feather', n: 4 }]),
   R('r_c_head_crow', 'sew', 'craft', 11, 210, { id: 'c_head_crow', n: 1 }, [{ id: 'straw_doll', n: 10 }, { id: 'gale_feather', n: 10 }, { id: 'bamboo', n: 12 }]),
+  R('r_c_head_tteok', 'sew', 'craft', 13, 240, { id: 'c_head_tteok', n: 1 }, [{ id: 'birch_log', n: 10 }, { id: 'moon_rice', n: 8 }, { id: 'susu', n: 6 }]),
+  R('r_c_feet_yagwang', 'sew', 'craft', 14, 280, { id: 'c_feet_yagwang', n: 1 }, [{ id: 'glow_shoe', n: 16 }, { id: 'rotten_rope', n: 6 }]),
   R('r_c_body_snow', 'sew', 'craft', 10, 200, { id: 'c_body_snow', n: 1 }, [{ id: 'boar_hide', n: 20 }, { id: 'wolf_fang', n: 15 }, { id: 'shadow_fur', n: 6 }]),
 ];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

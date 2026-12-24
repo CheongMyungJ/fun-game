@@ -1,7 +1,7 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
 import { EXTRA_CHANCE, weatherAt } from '../../shared/weather.js';
 import { josa } from '../../shared/josa.js';
-import { NODE_TYPES, ZONES, areaAt, fishingSpotAt, isNorth } from '../../shared/world.js';
+import { NODE_TYPES, ZONES, areaAt, fishingSpotAt, landNo } from '../../shared/world.js';
 import { ITEMS, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
 import { BIG, FISH_IDS, FISH_RANK, PULL, PULL_WHY, newPull, stepPull, rollFish, rodOf } from '../../shared/fishing.js';
 import { BEAT, RARE_FIND, beatsFor, judge } from '../../shared/gathering.js';
@@ -113,7 +113,7 @@ function finishGather(world, p) {
 // 보물 궤짝: 그 자리의 지역 레벨에 맞는 물건이 나온다
 export function chestLevel(x, z) {
   const area = areaAt(x, z), zone = area.kind === 'zone' && ZONES.find((o) => o.id === area.id);
-  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : isNorth(z) ? 32 : 8;
+  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : [8, 32, 39][landNo(z)];
 }
 function openChest(world, p, node, type) {
   if (freeSlots(p.inv) < 3) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 세 칸 이상 비워 두세요.' });

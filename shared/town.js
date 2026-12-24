@@ -42,6 +42,11 @@ export const STRUCTURES = {
   strawman: { w: 0.5, d: 0.5, solid: true, round: true, name: '허수아비' },
   wreck: { w: 4.6, d: 12, solid: true, name: '난파선' },
   vane: { w: 1.2, d: 1.2, solid: true, round: true, name: '바람개비' },
+  // 해거름
+  mortar: { w: 1.5, d: 1.5, solid: true, round: true, name: '달토끼의 절구' },
+  oldrope: { w: 2.4, d: 2.4, solid: true, round: true, name: '썩은 동아줄' },
+  skyrope: { w: 1.5, d: 1.5, solid: true, round: true, name: '하늘에서 드리운 줄' },
+  ropewheel: { w: 2.2, d: 1.2, solid: true, name: '새끼 틀' },
   // 살림(decor)
   lanternline: { w: 9, d: 0.6, solid: false, decor: true, name: '등 줄' },
   clothline: { w: 5, d: 1.2, solid: true, decor: true, name: '천 널이' },

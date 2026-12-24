@@ -20,6 +20,7 @@ import { dismount } from './horse.js';
 import { bondAll, mateCall } from './mates.js';
 import { nextRunId, openGrid, closeRun, revive, backHome } from './trial.js';
 import * as titan from './titan.js';
+import * as sky from './skyfight.js';
 import { r2, normAngle } from './util.js';
 
 const PI2 = Math.PI * 2;
@@ -65,6 +66,7 @@ function enter(world, run, mem, p) {
   world.send(p, { t: 'dun', s: 'in', d: run.dun.id, hard: run.hard ? 1 : 0, lv: run.lv, open: run.open, room: run.room, lives: run.lives, at: run.startAt, end: run.endAt, m: run.mem.map((x) => x.name) });
   if (run.goal) world.send(p, { t: 'dun', s: 'goal', ...run.goal });
   if (run.tt) titan.sync(world, run, p);
+  if (run.sky) sky.sync(world, run, p);
   world.schedule(world.now + 2600, () => { if (p.run === run) mateCall(world, p, 'dungeon', true); });
   world.savePlayer(p);
 }
@@ -119,6 +121,7 @@ export function trap(world, p, pct) {
 // start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, end 끝날 때 치우기
 const STAGE = {
   titan: { setup: (...a) => titan.setup(...a), start: (...a) => titan.start(...a), tick: (...a) => titan.tick(...a), kill: (...a) => titan.kill(...a), sync: (...a) => titan.sync(...a) },
+  sky: { setup: (...a) => sky.setup(...a), start: (...a) => sky.start(...a), tick: (...a) => sky.tick(...a), kill: (...a) => sky.kill(...a) },
 
   fight: {
     start(world, run, st) { st.wave = 0; this.next(world, run, st); },
@@ -667,7 +670,7 @@ export function dunKill(world, m, killer) {
 export function dunDeath(world, p) {
   const run = p.run;
   if (p.carry) carryEnd(world, p);
-  p.mem.down = true;
+  p.mem.down = true; p.mem.up = null;
   world.send(p, { t: 'dun', s: 'down', lives: run.lives });
   if (run.lives <= 0 && !alive(run).length && run.state === 'play') { run.state = 'over'; run.until = world.now + 3000; }
 }
@@ -690,6 +693,7 @@ function rise(world, run, mem, back) {
 export function skipTo(world, p, n) {
   const run = p.run;
   if (run.tt) return titan.skip(world, run, p);
+  if (run.sky && run.st) return sky.skip(world, run, p);
   n = Math.max(1, Math.min(run.dun.rooms.length - 1, n));
   for (let i = 0; run.room < n && i < 9; i++) {
     if (!run.st) { scatter(world, run); run.gates[run.room] && setProp(world, run.gates[run.room], 1); run.room++; run.open = run.room; }
@@ -709,6 +713,7 @@ export function leaveDungeon(world, p) {
   world.savePlayer(p);
 }
 function detach(world, run, mem) {
+  if (run.sky) sky.leave(world, run, mem);
   run.mem = run.mem.filter((x) => x !== mem);
   world.runByChar.delete(mem.cid);
   mem.p = null;
