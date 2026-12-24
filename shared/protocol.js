@@ -276,6 +276,8 @@ export const ST_GATHER = 16;   // 채집 중
 export const ST_FISH = 32;     // 낚시 중
 export const ST_COMBAT = 64;   // 몬스터: 전투(추격) 중
 export const ST_SHAM = 256;    // 몬스터: 허수아비인 척 꼼짝 않는다
+export const ST_SHADE = 512;    // 그림자를 도깨비에게 맡겼다(nightmarket.js)
+export const ST_LUMP = 1024;    // 뺨에 혹이 붙었다
 export const ST_BROKEN = 128;  // 자세가 무너져 쓰러짐(받는 피해가 는다)
 
 export const WS_PATH = '/ws';

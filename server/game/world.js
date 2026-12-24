@@ -19,6 +19,7 @@ import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrial
 import { updateDungeons } from './dungeon.js';
 import { proJoinWorld } from './prologue.js';
 import { updateEvents, eventMsg } from './events.js';
+import { updateNight, marketMsg } from './nightmarket.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
 import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
@@ -88,6 +89,7 @@ export class World {
     this.runByChar = new Map();   // 캐릭터 id → 도전
     this.trialBoard = { wk: '', list: [] };
     this.fieldEvents = new Map();
+    this.nm = null;               // 오늘 밤의 도깨비 장(nightmarket.js)
     this.inns = new Map();        // 주막의 상에 차려 놓은 음식(inn.js)
     this.nextEventAt = this.now + 90000;
     togetherInit(this);           // 친구·문파·장터·우편
@@ -291,7 +293,7 @@ export class World {
     const now = this.clock();
     this.now = now;
     const p = createPlayer(this.nextId++, ws, row, acc, now);
-    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
+    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg), nm: marketMsg(this) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
     for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
     p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
@@ -465,6 +467,7 @@ export class World {
     if (this.parties.size) updateParties(this, now);
     try { scanScenes(this); } catch (e) { this.fail('임무 현장 찾기', e); }
     try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
+    try { updateNight(this, now); } catch (e) { this.fail('도깨비 장', e); }
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);
     if (day !== this.day) {

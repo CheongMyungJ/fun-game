@@ -490,7 +490,7 @@ async function saved(A, C, B) {
     check('겉모습: 찬 장비가 남에게도 보인다', lk(B, C.me.id)?.split('.')[0] === String(ITEMS[C.eq.weapon.id].tier), lk(B, C.me.id));
     const atk = C.me.atk;
     C.cmd('/give c_head_gat'); C.cmd('/give c_weapon_plum'); await sleep(200);
-    let v = await seen(() => C.send({ t: 'equip', slot: slotOf('c_head_gat') }));
+    let v = await seen(() => C.send({ t: 'equip', slot: slotOf('c_head_gat') })); await sleep(120);      // 겉모습 소식(남에게)과 가방 소식(나에게)은 오는 차례가 정해져 있지 않다
     check('꾸미기: 입으면 바로 보이고 가방에서 사라진다', v.split('.')[1] === 'gat' && slotOf('c_head_gat') < 0, v);
     check('꾸미기: 능력치는 그대로다', C.me.atk === atk && C.eq.head?.id !== 'c_head_gat');
     let m = C.mark();

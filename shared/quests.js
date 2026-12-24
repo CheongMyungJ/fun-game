@@ -25,6 +25,7 @@
 //   { type:'courier', to: NPC id, at:[x,z], sec, frail, foe:[몬스터, 수], n:1, label }  시간 안에 짐을 나른다. 맞으면 금이 가고 무기를 쓰면 떨어뜨린다
 //      who.say 는 길동무가 걷다가 하는 말({ go 출발, foe 놈들이 나타났을 때({} 는 몬스터 이름), stay 쓰러졌을 때, end 다 왔을 때 }), who.mon 이면 몬스터의 모습을 한 길동무, who.lk·cls 면 겉모습 글로 지은 사람
 //   { type:'tal', k?, n }  부적 그리기(k 무늬)    { type:'mark', k, n }  숨은 자리 찾기(이제까지 찾은 수를 그대로 센다, forms.js SECRETS)
+//   { type:'nm', k, n }  도깨비 밤장(k: see 찾아가기 | ssireum | dance | fish | shade | club | buy 값 치르기, shared/nightmarket.js)
 //   { type:'fold', k, n }  병풍 속 그림 끝내기(k 폭, shared/folding.js)    mark 의 k 가 'seal' 이면 그 도장 수
 //   { type:'scare'|'shell'|'dig'|'fly', n }  범으로 마을 사람 놀래기, 수달로 조개 줍기, 여우로 땅 파기, 두루미로 난 거리(m)
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
@@ -392,6 +393,23 @@ export const QUESTS = [
     { xp: 16000, gold: 2600, items: [['essence', 40], ['jade', 3]] },
     { offer: '늙은이가 신세를 졌네. 나가는 길을 그려 넣는 걸 깜박했지 뭔가. 그림마다 내 낙관을 세 개씩 숨겨 뒀는데, 그걸 알아보는 눈이 있으면 남은 다섯 폭도 보여 줄 만하지. 도장을 여섯 개만 받아 오게.', progress: '다치지 않고 걷는 것도 그림을 보는 눈일세. 범이나 두루미의 몸이라면 더 높은 데도 보일 걸세.', done: '좋은 눈일세. 남은 다섯 폭은… 솔직히 말하면, 아직 무엇을 그릴지 모르겠네. 자네가 다닌 데를 이야기해 주게. 그걸 그릴 테니.' }),
 
+  // 도깨비 밤장: 혹 떼러 갔다가 혹을 붙여 온 영감
+  Q('nm1', '혹 붙인 영감', 'lump_beomgol', 8, null, [{ type: 'nm', k: 'see', n: 1 }],
+    { xp: 760, gold: 180, items: [['memilmuk', 3]] },
+    { offer: '웃지 말게. 옛날얘기에 혹 떼러 갔다가 혹 하나 더 붙여 온 영감 있지? 그게 나야. 그 도깨비들이 요즘 밤마다 장을 연다는군. 어디에 서는지는 그날 밤이 되어 봐야 알아. 자네가 먼저 가서 분위기 좀 보고 오게.', progress: '해가 지면 푸른 불이 앞장을 설 걸세. 그 불만 따라가면 돼.', done: '정말 있던가! 엽전은 안 받는다고? 허, 그놈들 여전하구먼. 이건 내가 쑨 묵인데, 도깨비들이 사족을 못 쓰지.' }),
+  Q('nm2', '왼다리가 부실하다', 'lump_beomgol', 8, 'nm1', [{ type: 'nm', k: 'ssireum', n: 1 }],
+    { xp: 1300, gold: 260, items: [['essence', 10], ['pot_hp1', 5]] },
+    { offer: '도깨비한테 말을 붙이려면 먼저 씨름을 이겨야 해. 비결을 알려 주지. 힘으로 맞서지 말고, 그놈이 미는 쪽으로 같이 가 주게. 그러다 휘청하거든 왼다리를 걸어. 도깨비는 왼다리가 부실하거든. 오른다리를 걸면 밤새 웃음거리가 돼. 내가 그랬지.', progress: '꼬마 도깨비부터 해 보게. 그놈도 만만치는 않지만.', done: '왼다리가 맞지? 사십 년 전에 알았으면 내 얼굴이 이 모양은 아닐 텐데.' }),
+  Q('nm3', '노래가 나오는 혹', 'lump_beomgol', 9, 'nm2', [{ type: 'nm', k: 'dance', n: 1 }],
+    { xp: 1700, gold: 320, items: [['essence', 12], ['stone_a', 1]] },
+    { offer: '도깨비들은 이 혹에서 노래가 나온다고 믿었어. 사실 노래는 그냥 내가 잘했던 건데 말이야. 이번엔 자네가 장단을 맞춰 주게. 흥이 오르면 혹 하나쯤은 도로 받아 줄지도 모르지.', progress: '쿵은 왼손, 덕은 오른손, 덩은 두 손일세. 입으로 따라 하면 쉬워.', done: '여기까지 장구 소리가 들리더군! 나도 모르게 어깨가 들썩여서 혹이 다 덜렁거렸네.' }),
+  Q('nm4', '제일 큰 놈', 'lump_beomgol', 9, 'nm3', [{ type: 'fish', n: 3 }, { type: 'nm', k: 'fish', n: 1 }],
+    { xp: 2000, gold: 380, items: [['bait', 20], ['essence', 10]] },
+    { offer: '저울 보는 도깨비가 우두머리하고 친하다네. 그날 낚은 물고기 중에 제일 큰 놈을 보여 주면 입이 귀에 걸리지. 어제 것은 안 돼. 거짓말도 안 돼. 저울이 다 알아.', progress: '한 자는 넘는 놈이어야 저울이 움직일 걸세.', done: '그래, 뭐라던가? 내 혹 이야기를 꺼내니까 다들 배를 잡고 굴렀다고? …그랬겠지.' }),
+  Q('nm5', '혹의 값', 'lump_beomgol', 12, 'nm4', [{ type: 'nm', k: 'buy', n: 4 }],
+    { xp: 4200, gold: 700, items: [['stone_w', 1], ['stone_a', 1], ['dok_purse', 3]] },
+    { offer: '단골이 되면 부탁 하나는 들어준다네. 값을 네 번만 치러 주게. 씨름이든 장단이든 그림자든 좋아. 그러고 나서 이 혹을 도로 가져가 달라고 말해 주겠나?', progress: '서두를 것 없네. 사십 년을 달고 살았는데 며칠쯤이야.', done: '…안 가져간다고? 사십 년이나 같이 살았으면 이제 내 것이라고? 허허, 듣고 보니 맞는 말이야. 떼고 나면 허전할 것도 같고. 됐네, 됐어. 대신 자네가 단골이 됐으니 그걸로 됐지.' }),
+
   // 흰뫼의 부탁
   // 바람벌 사람들
   Q('b1', '꺼지지 않는 주막 불', 'tavern_reed', 26, 'mb1', [{ type: 'escort', who: { name: '꼬마 달이', look: 'child', ghost: 1 }, path: [[446, -34], [436, -52], [412, -76], [384, -96], [360, -76]], foes: [[0.3, 'susal', 1], [0.66, 'heojaebi', 2]], label: '달이를 주막까지 데려다주기', n: 1 }],
@@ -564,6 +582,7 @@ export function objectiveLabel(o) {
     case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
     case 'tal': return o.k ? `${PATTERNS[o.k].name} 부적 그리기` : '부적 그리기';
     case 'fold': return `병풍 속 ${josa(PANEL_BY_ID[o.k].name, '을')} 끝까지 가기`;
+    case 'nm': return { see: '밤에 서는 도깨비 장 찾아가기', ssireum: '도깨비와 씨름해서 이기기', dance: '도깨비 장단 끝까지 맞추기', fish: '오늘 낚은 물고기를 저울에 올리기', buy: '도깨비 장에서 값 치르기', shade: '그림자 맡기기', club: '방망이 두드려 달라고 하기' }[o.k];
     case 'mark': return o.k === 'seal' ? '병풍의 도장 모으기' : o.k === 'tal' ? '부적 자리 찾아 그리기' : `${SECRET_KINDS[o.k].name} 찾기`;
     case 'scare': return '범의 모습으로 마을 사람 놀래기';
     case 'shell': return '물 밑의 조개 줍기';

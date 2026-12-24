@@ -1,4 +1,5 @@
 // 가방/장비 조작: 사용, 착용, 해제, 버리기, 칸 이동, 옷장(겉모습 고르기)
+import { openPurse } from './nightmarket.js';
 import { ITEMS } from '../../shared/items.js';
 import { BAG, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
 import { cleanFace } from '../../shared/face.js';
@@ -27,6 +28,7 @@ export function handleUse(world, p, msg) {
   }
   const u = def.use;
   if (u.buff) addBuff(world, p, u.buff, u.buff.dur);
+  if (u.purse) openPurse(world, p);
   if (u.heal) p.hp = Math.min(p.stats.mhp, p.hp + u.heal);
   if (u.mp) p.mp = Math.min(p.stats.mmp, p.mp + u.mp);
   world.sendVitals(p);

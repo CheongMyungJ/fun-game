@@ -52,6 +52,9 @@ const person = (tr, op) => g(tr, s('M12 3.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-
 const feather = t('M20.5 2.5C12 3.5 6 8.5 5.5 16.5c7 1 13-4.5 15-14z', 0.4) + o('M3 21.5C6 14.5 10.5 9.5 16 6.5M9.2 12.7l.3-3.5M8.2 14.5l4.3.2', 1.5);
 
 const M = {
+  dokkaebi: t('M6 9.500c-1-2-1-4.500-.3-7 2 1 3.300 2.700 3.800 4.700 1.600-.5 3.400-.5 5 0 .5-2 1.800-3.700 3.800-4.700.7 2.500.7 5-.3 7 1.300 1.500 2 3.300 2 5.200 0 4.300-3.600 7.300-8 7.300s-8-3-8-7.300c0-1.900.7-3.700 2-5.200z', 0.3) + dot(9, 13.500, 1.250) + dot(15, 13.500, 1.250) + o('M8.200 17c2.300 1.700 5.300 1.700 7.600 0'),
+  lump: t('M12 4.500c4 0 6 2.700 6 6.500 0 5-2.500 8.500-6 8.500S6 16 6 11c0-3.800 2-6.500 6-6.500z', 0.25) + t('M4.300 12a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19.700 12a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', 0.7) + dot(9.800, 11, 1) + dot(14.200, 11, 1) + o('M10 15.500c1.300.8 2.700.8 4 0M12 4.500v-2'),
+  wisp: t('M12 21.500c-4 0-6.500-2.700-6.500-6.200 0-3 2-4.300 2-7.300 1.500.5 2.300 1.500 2.700 3C11.500 8.500 13 6 12.500 2.500c3.500 2 6 6.500 6 12.500 0 4-2.500 6.500-6.500 6.500z', 0.35) + dot(10, 15, 1.200) + dot(14, 15, 1.200),
   // 하늘 마루의 두 빛
   sun: dot(12, 12, 5) + o('M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M4.8 19.2l2.1-2.1M17.1 6.900l2.1-2.1', 2.2),
   moon: s('M14.800 2.500A9.900 9.900 0 1 0 21.500 15.200 8.300 8.300 0 0 1 14.800 2.500z') + s('M18.500 4.200l.7 1.900 1.900.7-1.900.7-.7 1.900-.7-1.900-1.900-.7 1.900-.7z'),
@@ -207,7 +210,7 @@ const ALIAS = {
   e_raid: 'boss', e_gold: 'coin', e_seal: 'geumjul',
   c_beom: 'fm_claw',
   s_weapon: 'c_swordsman', s_head: 'gat', s_face: 'mask', s_body: 'jeogori', s_back: 'cape', s_feet: 'kkotsin', s_acc: 'norigae',
-  n_child: 'person', n_painter: 'brush', n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse', n_magpie_kid: 'magpie', n_tteok: 'hamji', n_ropeman: 'dongajul', n_granny: 'f_yeo',
+  n_child: 'person', n_lump: 'lump', n_goblin: 'dokkaebi', n_painter: 'brush', n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse', n_magpie_kid: 'magpie', n_tteok: 'hamji', n_ropeman: 'dongajul', n_granny: 'f_yeo',
 };
 
 export const hasMark = (name) => Object.hasOwn(M, name) || (Object.hasOwn(ALIAS, name) ? hasMark(ALIAS[name]) : hasUiIcon(name));

@@ -83,6 +83,7 @@ F('k_bawu', '바우의 통나무 의자', 'any', 0.9, 0.9, 8, 0, 0, null, { from
 F('k_yeoul', '여울의 물그릇 등', 'any', 0.7, 0.7, 8, 0, 0, null, { from: 'yeoul', lamp: 0.9, use: 'lamp', cold: 1, desc: '물 위에 작은 등불이 떠 있다.' });
 F('k_geumeum', '그믐이 데려온 고양이', 'any', 0.8, 0.8, 8, 0, 0, null, { from: 'geumeum', use: 'pet', desc: '훔친 것이 아니라 따라온 것이라고 우긴다.' });
 F('byeong', '작은 그림 병풍', 'in', 2.8, 0.6, 16, 0, 0, null, { fromText: '병풍 도장 여섯', desc: '쥐와 먹 장수와 등불이 폭마다 산다. 밤에는 자리를 조금씩 바꾼다.' });
+F('dokbul', '도깨비불 등', 'any', 0.7, 0.7, 14, 0, 0, null, { fromText: '도깨비 장 여덟 번 거래', lamp: 1.1, use: 'lamp', cold: 1, desc: '등 안의 푸른 불이 가끔 하품을 한다. 메밀묵을 놓아 두면 밝아진다.' });
 export const FURN_IDS = Object.keys(FURN);
 export const MAKE_IDS = FURN_IDS.filter((k) => FURN[k].mats);
 export const STORE_MAX = 30;          // 한 가지를 보관할 수 있는 수

@@ -1,6 +1,9 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
 import { FOLD, cleanFold } from '../../shared/folding.js';
 import { handleFold } from './folding.js';
+import { SPOTS, cleanNm, toWorld as marketAt } from '../../shared/nightmarket.js';
+import { ST_SHADE, ST_LUMP } from '../../shared/protocol.js';
+import { spotNow, updateNight } from './nightmarket.js';
 import { cleanDos, FORM_IDS, SECRETS } from '../../shared/forms.js';
 import { sendDos } from './form.js';
 import { inkOut } from './talisman.js';
@@ -253,6 +256,14 @@ function cheat(world, p, cmd, a) {
       if (a[0] === 's') p.fold = cleanFold({ s: [7, 7, 3], f: [7, 7, 0], g: 2 });
       world.sendQuests(p); world.send(p, { t: 'fold', s: 'set', fold: p.fold });
       if (!p.run) { world.teleport(p, FOLD.x + Math.sin(FOLD.r) * 5, FOLD.z + Math.cos(FOLD.r) * 5, FOLD.r + Math.PI); if (Number(a[0])) { p.lastTrialAt = 0; handleFold(world, p, { a: 'in', n: Number(a[0]) - 1 }); } }
+      break;
+    }
+    case 'jang': {        // /jang [자리]: 밤으로 돌리고 도깨비 장 앞에 선다(field grass bank wolf ruin cloud ferry). /jang r: 오늘 치른 값을 비운다
+      if (a[0] === 'r') { p.nm = cleanNm({ ...p.nm, day: '', b: [7, 7], sh: 0, hy: 0 }); world.setSt(p, p.st & ~(ST_SHADE | ST_LUMP)); world.send(p, { t: 'nm', s: 'set', nm: p.nm }); break; }
+      world.dayBase = now - 0.84 * DAY_LENGTH * 1000; const want = SPOTS.findIndex((s) => s.id === a[0]);
+      for (let i = 0; want >= 0 && i < 20 && spotNow(world) !== SPOTS[want]; i++) world.dayBase -= DAY_LENGTH * 1000;
+      world.sendAll({ t: 'time', now, day: Math.round(world.dayTime(now) * 10000) / 10000 }); updateNight(world, now);
+      { const s = spotNow(world), [x, z] = marketAt(s, 0, 11.5); if (!p.run) world.teleport(p, x, z, s.r + Math.PI); }
       break;
     }
     case 'ink': p.ink = { n: 9, at: world.now }; world.send(p, { t: 'ink', ink: inkOut(world, p) }); break;

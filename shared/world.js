@@ -619,6 +619,7 @@ export const NPCS = [
   npc('groom_beomgol', '막동', '마방지기', 'beomgol', 14.5, -33.5, -P / 2, ['stable', 'quest', 'shop'], 'groom', 'groom'),
   npc('screen_beomgol', '담이', '화공의 손주', 'beomgol', -24.8, 31.2, 2.4, ['quest', 'fold'], 'child'),
   { ...npc('painter_beomgol', '먹구름 영감', '병풍을 그린 화공', 'beomgol', -17.4, 36.2, 2.9, ['quest', 'fold'], 'painter'), after: 'w5' },      // 셋째 폭에서 걸어 나온 뒤에야 보인다
+  npc('lump_beomgol', '허구', '혹 둘 달린 영감', 'beomgol', 26, -14, -P / 2, ['quest'], 'lump'),
   npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny', null, '범골 서쪽 언덕'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 

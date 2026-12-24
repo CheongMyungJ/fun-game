@@ -31,7 +31,7 @@ function matches(o, type, key) {
   if (o.type !== type) return false;
   switch (type) {
     case 'kill': return o.target === key;
-    case 'tal': case 'fold': return !o.k || o.k === key;
+    case 'tal': case 'fold': case 'nm': return !o.k || o.k === key;
     case 'mark': return false;      // 찾은 수를 그대로 센다(refreshCollect)
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;

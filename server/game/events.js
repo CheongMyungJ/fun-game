@@ -10,6 +10,7 @@ import { giveItems, addXp, rollDrop } from './rewards.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { bondAll } from './mates.js';
+import { keepAway } from './nightmarket.js';
 import { clamp, randInt, r2 } from './util.js';
 
 const KINDS = Object.keys(FIELD_EVENTS);
@@ -32,6 +33,7 @@ function findPlace(world) {
       const a = Math.random() * Math.PI * 2, d = EVENT.dist[0] + Math.random() * (EVENT.dist[1] - EVENT.dist[0]);
       const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (!walkable(x, z) || insideSolid(x, z, 2) || inTown(x, z) || inTown(x + 14, z) || inTown(x - 14, z) || inTown(x, z + 14) || inTown(x, z - 14)) continue;
+      if (keepAway(world, x, z)) continue;
       const area = areaAt(x, z), zone = area.kind === 'zone' ? ZONES.find((o) => o.id === area.id) : null;
       if (!zone || !localKinds(x, z).length) continue;
       if ([...world.fieldEvents.values()].some((e) => Math.hypot(e.x - x, e.z - z) < 120)) continue;

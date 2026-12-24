@@ -1,4 +1,5 @@
 // 겉모습과 꾸미기 장비: 고르는 규칙, 얻는 길, 그림과 모델이 빠짐없이 있는가
+import { CLUB, NM_GIFTS } from '../../shared/nightmarket.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -68,6 +69,7 @@ test('꾸미기 장비: 모두 적힌 곳에서 얻을 수 있고 능력치가 �
     else if (/떨어뜨림/.test(d.from)) assert.ok(dropBy[id]?.includes(d.from.split(/[이가] 가끔/)[0]), `${id}: ${d.from} / ${dropBy[id]}`);
     else if (/업적/.test(d.from)) assert.ok(deedBy[id] && d.from.includes(deedBy[id]), `${id}: ${d.from} / ${deedBy[id]}`);
     else if (/이야기를 끝까지|이야기의 마지막/.test(d.from)) assert.ok(QUESTS.some((q) => !q.rep && (q.reward?.items || []).some(([x]) => x === id)), id + ' 임무');
+    else if (/도깨비 장/.test(d.from)) assert.ok(id === CLUB || NM_GIFTS.some((g) => g.id === id), id + ' 밤장');
     else if (/병풍 도장/.test(d.from)) assert.ok(FOLD_GIFTS.some((g) => g.id === id), id + ' 병풍');
     else assert.ok(CHEST_COSTUMES.ids.includes(id), id + ' 궤짝');
   }

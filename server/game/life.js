@@ -1,4 +1,5 @@
 // 생활: 채집, 낚시, 생활 기술 경험치
+import { noteFish } from './nightmarket.js';
 import { EXTRA_CHANCE, weatherAt } from '../../shared/weather.js';
 import { josa } from '../../shared/josa.js';
 import { NODE_TYPES, ZONES, areaAt, fishingSpotAt, landNo } from '../../shared/world.js';
@@ -192,7 +193,7 @@ function landFish(world, p, got) {
   const { id, rank, cm, q } = got, big = q >= BIG, n = big && rank < 2 ? 2 : 1, left = addItem(p.inv, id, n);
   if (left >= n) return endFishing(world, p, { t: 'fish', s: 'fail', why: '가방이 가득 찼습니다.' });
   const book = p.life.book, old = book[id];
-  book[id] = [(old?.[0] || 0) + 1, Math.max(old?.[1] || 0, cm)];
+  book[id] = [(old?.[0] || 0) + 1, Math.max(old?.[1] || 0, cm)]; noteFish(world, p, id, cm);
   endFishing(world, p, { t: 'fish', s: 'catch', item: id, n: n - left, cm, rank, big: big ? 1 : 0, first: old ? 0 : 1, rec: old && cm > old[1] ? 1 : 0 });
   world.send(p, { t: 'loot', items: [{ id, n: n - left }], gold: 0, xp: 0 });
   world.sendInv(p);

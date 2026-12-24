@@ -95,6 +95,8 @@ add('ssuk', { name: '쑥', type: 'mat', icon: '🌿', value: 3, desc: '들판에
 add('insam', { name: '인삼', type: 'mat', icon: '🫚', value: 14, desc: '숲 그늘에서 자라는 귀한 약초.' });
 add('yeongji', { name: '영지', type: 'mat', icon: '🍄', value: 32, desc: '깊은 산에서만 나는 영험한 버섯.' });
 add('clam', { name: '조개', type: 'mat', icon: '🐚', value: 12, desc: '깊은 물 밑에서 주운 조개. 수달로 둔갑해야 닿는다. 조개탕을 끓인다.' });
+add('dok_purse', { name: '도깨비 돈주머니', type: 'consum', icon: '👝', use: { purse: 1 }, value: 60, desc: '짤랑짤랑 소리가 난다. 도깨비가 준 돈은 동이 트면 가랑잎이 된다던데, 열어 보기 전에는 모른다.' });
+add('memilmuk', { name: '메밀묵', type: 'consum', icon: '🍮', use: { heal: 120, buff: { id: 'food', name: '메밀묵', dur: 1200, sta: 0.12, regen: 5, atk: 0.05 } }, value: 26, desc: '20분간 지구력이 빨리 차고, 체력이 조금씩 차며, 공격이 오른다. 도깨비가 사족을 못 쓰는 묵.' });
 add('pearl', { name: '진주', type: 'mat', icon: '⚪', value: 260, desc: '조개가 품고 있던 달빛 같은 구슬. 비싸게 팔린다.' });
 add('cabbage', { name: '배추', type: 'mat', icon: '🥬', value: 6, desc: '텃밭에서 거둔 속이 꽉 찬 배추.' });
 add('pepper', { name: '고추', type: 'mat', icon: '🌶️', value: 8, desc: '햇볕에 붉게 익은 고추.' });
@@ -218,6 +220,9 @@ C('body', 'haedal', '해달 두루마기', 4, 9000, 0, '해거름 이야기의 �
 C('head', 'leaf', '호박잎 모자', 1, 1600, 0, '병풍 도장 셋', '그림 속 호박잎을 그대로 쓰고 나왔다. 가끔 무당벌레가 돌아다닌다.');
 C('back', 'brush', '큰 붓', 2, 2600, 0, '병풍 이야기의 마지막', '먹구름 영감이 젊어서 쓰던 사람 키만 한 붓. 붓끝에서 먹이 마르지 않는다.');
 C('body', 'ink', '먹물 도포', 4, 9000, 0, '병풍 도장 아홉', '흰 도포에 먹으로 산수를 그렸다. 걸으면 소매의 산봉우리 사이로 안개가 흐른다.');
+C('head', 'gamtu', '도깨비 감투', 2, 2200, 0, '도깨비 장 세 번 거래', '쓰면 모습이 사라진다는 감투. 이건 견본이라 조금만 사라진다.');
+C('back', 'club', '도깨비 방망이', 3, 5200, 0, '도깨비 장 셋째 단 물건', '금 나와라 뚝딱! 하고 두드리면 등이 아프다.');
+C('back', 'dokbul', '도깨비불 세 알', 4, 8000, 0, '도깨비 장 열다섯 번 거래', '푸른 불 세 알이 등 뒤에서 숨바꼭질을 한다. 만져도 뜨겁지 않다.');
 C('back', 'haedal', '작은 해와 달', 4, 9000, 0, '첫 범이 가끔 떨어뜨림', '등 뒤를 따라 천천히 도는 주먹만 한 해와 달.');
 export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
 // 보물 궤짝에서 드물게 나오는 것

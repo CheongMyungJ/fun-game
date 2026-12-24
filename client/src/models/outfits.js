@@ -1169,6 +1169,52 @@ COSTUME.body.ink = (s) => {
   });
 };
 
+// ---- 도깨비 밤장의 꾸미기
+// 도깨비 감투: 기운 자국투성이 밤빛 감투. 붉은 헝겊을 덧댄 자리 때문에 들킨다. 앞에 작은 뿔 둘
+COSTUME.head.gamtu = (s) => {
+  s.cover = 'cap';
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, S = dome(B, ctx, [[1.15, 0.02], [1.2, 0.26], [1.17, 0.62], [1.12, 1.0], [0.98, 1.24], [0.6, 1.32], [0, 1.3]], '#34416e');
+    rim(B, ctx, '#1f2846', 1.2, 0.06, 0.15);
+    // 기운 헝겊: 붉은 것 하나와 빛바랜 것 셋. 둘레를 굵은 실로 시쳤다
+    for (const [a, f, w, h, c, r] of [[1.12, 1.7, 0.062, 0.056, '#d8402f', 0.18], [2.3, 1.5, 0.05, 0.05, '#6a83c0', -0.2], [0.12, 1.9, 0.052, 0.046, '#8a6ab0', 0.3], [4.3, 1.6, 0.06, 0.05, '#5a9a8a', 0.1]]) {
+      decal(B, S, a, f, [{ w, h, shape: 'rect', rot: r, col: c, edge: c, lift: 0.004 }]);
+      const st = []; for (const e of [-1, 1]) for (const k of [-0.6, 0, 0.6]) st.push([k * w * 0.5, e * h * 0.5, 0], [e * w * 0.5, k * h * 0.5, PI / 2]); decal(B, S, a, f, st.map(([x, y, q]) => ({ x: x * Math.cos(r) - y * Math.sin(r), y: x * Math.sin(r) + y * Math.cos(r), w: 0.0045, h: 0.015, shape: 'leaf', rot: r + q, col: '#fff0d0', edge: '#fff0d0', lift: 0.0065 })));
+    }
+    for (const x of [1, -1]) B.sweep(Array.from({ length: 8 }, (_, i) => { const u = i / 7; return { p: headAt(ctx, x * (0.42 + u * 0.16), 0.86 + u * 0.72, 0.94 + Math.sin(u * 1.5) * 0.1 - u * 0.12), r: R * 0.15 * (1 - u * 0.86) * (i % 2 ? 1.1 : 1), col: u < 0.4 ? '#8a3a34' : u < 0.75 ? '#e8a060' : '#fff0c0' }; }), { seg: 9, bone: 'head', capStart: 'round', capEnd: 'round' });
+    // 정수리의 매듭과 옆에 늘어뜨린 끈
+    B.orb(0.022, '#d8402f', { ...o, pos: headAt(ctx, 0, 1.36, -0.07) }, 10, 8);
+    for (const [y, r] of [[0.2, 0.016], [-0.02, 0.013], [-0.2, 0.011]]) B.orb(r, y > 0.1 ? '#ffcf4a' : '#8ff0e0', { ...o, pos: headAt(ctx, 1.22, y, 0.1) }, 8, 6);
+    B.tube(headAt(ctx, 1.22, 0.3, 0.1), headAt(ctx, 1.22, -0.2, 0.1), 0.003, 0.003, 5, '#d8402f', o); B.cone(0.015, 0.05, 7, '#d8402f', { ...o, pos: headAt(ctx, 1.22, -0.48, 0.1) });
+  });
+};
+// 도깨비 방망이: 등에 비스듬히 멘 큰 방망이. 금테 두 줄과 혹, 자루 끝의 색실
+COSTUME.back.club = (s) => {
+  s.extras.push((B, ctx) => {
+    const o = { bone: 'chest' }, a = -0.66, dx = Math.sin(a), dy = Math.cos(a), P = (t, k = 0, z = 0) => [dx * t + dy * k, 0.03 + dy * t - dx * k, -0.19 - t * 0.03 + z], prof = [[-0.5, 0.02], [-0.3, 0.024], [-0.08, 0.036], [0.12, 0.062], [0.34, 0.088], [0.5, 0.092], [0.58, 0.074], [0.62, 0.03]];
+    const rAt = (t) => { for (let i = 1; i < prof.length; i++) if (t <= prof[i][0]) { const [t0, r0] = prof[i - 1], [t1, r1] = prof[i]; return lerp(r0, r1, (t - t0) / (t1 - t0)); } return 0.03; };
+    B.sweep(Array.from({ length: 24 }, (_, i) => { const t = lerp(-0.5, 0.62, i / 23); return { p: P(t), r: rAt(t), col: t < -0.16 ? '#4a2a1c' : mix('#8a5232', '#a86a40', 0.5 + 0.5 * Math.sin(i * 1.9)) }; }), { seg: 16, bone: 'chest', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+    const q = new THREE.Quaternion().setFromUnitVectors(V().set(0, 0, 1), V().set(dx, dy, -0.03).normalize()), e = new THREE.Euler().setFromQuaternion(q), rot = [e.x, e.y, e.z];
+    for (const t of [0.02, 0.3, 0.52]) B.add(new THREE.TorusGeometry(rAt(t) + 0.004, 0.0115, 7, 26), '#ffcf4a', { ...o, pos: P(t), rot });
+    for (let i = 0; i < 16; i++) { const g = i * 2.4, t = 0.08 + (i / 16) * 0.44, r = rAt(t); if (Math.abs(t - 0.3) < 0.03) continue; B.orb(0.019, i % 4 ? '#c98a56' : '#ffcf4a', { ...o, pos: P(t, Math.cos(g) * r, Math.sin(g) * r) }, 8, 6); }
+    // 자루에 감은 붉은 끈과 색실
+    for (let i = 0; i < 5; i++) B.add(new THREE.TorusGeometry(0.025, 0.006, 5, 14), i % 2 ? '#d8402f' : '#f4e6c8', { ...o, pos: P(-0.42 + i * 0.035), rot });
+    const e0 = P(-0.52); for (const [x, c, l] of [[-0.016, '#d8302f', 0.13], [0, '#ffcf4a', 0.16], [0.016, '#3f7fdc', 0.12]]) B.tube(e0, [e0[0] + x * 1.8, e0[1] - l, e0[2] - 0.005], 0.0055, 0.009, 5, c, o);
+    strap(B, ctx, '#5a2f24', 0.022);
+  });
+};
+// 도깨비불 세 알: 어깨 뒤에 푸른 불 셋이 꼬리를 끌며 떠다닌다
+const WISP = [['wispA', [0.23, 0.3, -0.2], 0.056, [0.7, 0.6, -0.42]], ['wispB', [-0.27, 0.16, -0.18], 0.048, [-0.8, 0.35, -0.42]], ['wispC', [0.03, 0.44, -0.25], 0.042, [0.08, 0.85, -0.5]]];
+COSTUME.back.dokbul = (s) => {
+  s.rigs.push(() => ({ bones: WISP.map(([n, p]) => [n, 'chest', p[0] * 0.4, p[1] * 0.4, -0.13]), dangles: WISP.map(([n, , , rest], i) => ({ name: n, rest, grav: -0.12, hold: 0.95, drag: 0.12, k: 24 + i * 5, damp: 2.9, max: 0.8, sway: 0.42 + i * 0.06, limit: (v) => { if (v.z > -0.2) v.z = -0.2; } })) }));
+  s.extras.push((B) => { for (const [n, p, r] of WISP) { const m = r > 0.05; B.orb(r * 0.2, '#0f2a44', { bone: n, pos: [p[0] + r * 0.3, p[1] + r * 0.1, p[2] - r * 1.02], scale: [1, 1.4, 0.5] }, 7, 5); B.orb(r * 0.2, '#0f2a44', { bone: n, pos: [p[0] - r * 0.34, p[1] + r * 0.1, p[2] - r * 1.02], scale: [1, m ? 0.35 : 1.4, 0.5] }, 7, 5); } });
+  s.glow.push((G) => { for (const [n, [x, y, z], r] of WISP) {
+    G.orb(r, '#5fe8ff', { bone: n, pos: [x, y, z], color2: '#c8fff6' }, 14, 11);
+    // 위로 타오르는 불꼬리
+    for (const [a, h, w] of [[0, 2.7, 0.8], [2.2, 1.9, 0.5], [4.3, 2.1, 0.5]]) G.sweep([0, 0.3, 0.6, 0.85, 1].map((u) => ({ p: [x + Math.cos(a) * r * 0.45 * (a ? 1 : 0) + Math.sin(u * 4 + a) * r * 0.28 * u, y + r * (0.35 + u * h), z + Math.sin(a) * r * 0.4 * (a ? 1 : 0)], r: r * w * (1 - Math.pow(u, 1.3) * 0.95), col: u < 0.4 ? '#8ff4ff' : u < 0.8 ? '#4fc0ff' : '#5a8aff' })), { seg: 8, bone: n, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+  } });
+};
+
 // ---- 나비 날개
 const WING = [
   { up: 1, pts: [[0, 0], [0.1, 0.17], [0.26, 0.36], [0.44, 0.46], [0.56, 0.44], [0.58, 0.34], [0.52, 0.2], [0.42, 0.08], [0.26, 0.0], [0.1, -0.02]], c: [0.3, 0.2] },
