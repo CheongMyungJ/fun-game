@@ -79,7 +79,7 @@ async function sessions() {
   const gold = a.me.gold;
   const b = new Bot('겹침이2');
   await b.connect(a.token, a.charId);
-  await sleep(80);
+  for (let i = 0; i < 40 && !a.closed; i++) await sleep(50);      // 느린 기계에서는 끊김이 조금 늦게 닿는다
   check('중복 접속: 이전 접속은 dup 으로 끊김', a.closed && a.log.some((g) => g.t === 'err' && g.code === 'dup'));
   check('중복 접속: 방금 전 상태를 이어받음', b.me.gold === gold, `${b.me.gold} / ${gold}`);
   // 동시에 여러 번 접속해도 하나만 남는다

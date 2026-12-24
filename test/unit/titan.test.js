@@ -86,7 +86,7 @@ test('섬거북: 등에서 몸을 흔들 때 붙잡지 않으면 떨어지고, �
     s.run(4, () => t.st === 'ride'); assert.equal(t.st, 'ride'); assert.ok(!t.low, '태운 채 일어섰다');
     if (i === 0) {
       // 붙잡지 않으면 떨어진다
-      s.run(12, () => tt(p, 'shake').length); assert.ok(tt(p, 'shake').length); god(false); p.hp = p.stats.mhp; s.run(3, () => !onTop(p)); assert.ok(!onTop(p), '떨어졌다'); s.run(1.3); assert.ok(p.hp < p.stats.mhp); assert.ok(titanWalk(t, false, p.x, p.z, 0.2)); god();
+      s.run(12, () => tt(p, 'shake').length); assert.ok(tt(p, 'shake').length); god(false); p.hp = p.stats.mhp; s.run(3, () => !onTop(p)); assert.ok(!onTop(p), '떨어졌다'); s.run(1.3, () => p.hp < p.stats.mhp); assert.ok(p.hp < p.stats.mhp && !p.dead); god(); s.run(1.3); assert.ok(titanWalk(t, false, p.x, p.z, 0.2)); god();
       climb(g); assert.ok(t.nail.hp > 0);
       // 붙잡으면 버틴다. 움직이면 손이 풀린다
       s.clear(p); s.run(20, () => tt(p, 'shake').length); s.send(p, { t: 'grip', on: 1 }); assert.ok(p.grip); assert.equal(s.got(p, 'grip').length, 1); s.run(TITAN.shake.warn + TITAN.shake.dur + 0.3); assert.ok(onTop(p), '버텼다');
