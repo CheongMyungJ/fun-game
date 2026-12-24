@@ -85,9 +85,10 @@ test('셋째 폭: 비춘 다리만 있고, 어둑시니는 볼수록 커진다',
   assert.ok(ISLES.length > 6 && SHADE.z < -130 && HIGH.y > GAIT[''].jump ** 2 / 2 / G + 0.5);
 });
 
-function run(s, p, n, { h = 0, f = 0 } = {}) {
+function run(s, p, n, { h = 0, f = 0, burst = false } = {}) {
   p.lastTrialAt = 0; s.send(p, { t: 'fold', a: 'in', n }); assert.ok(p.run?.fold, s.errors?.join()); s.send(p, { t: 'fold', a: 'go' });
-  PANELS[n].gap.forEach((g, i) => { s.run(g + 0.2); s.send(p, { t: 'fold', a: 'mark', n: i + 1 }); });
+  if (burst) s.run(PANELS[n].gap.reduce((a, b) => a + b, 0));      // 통신이 막혔다가 한꺼번에 왔다
+  PANELS[n].gap.forEach((g, i) => { if (!burst) s.run(g + 0.2); s.send(p, { t: 'fold', a: 'mark', n: i + 1 }); });
   s.send(p, { t: 'fold', a: 'end', h, f });
 }
 
@@ -101,6 +102,7 @@ test('드나들기: 병풍 앞에서만, 열린 폭만, 차례와 시간을 지�
   s.send(p, { t: 'form', f: 'beom' }); assert.equal(p.form, '');
   s.send(p, { t: 'fold', a: 'mark', n: 1 }); assert.equal(p.run.mark, 0, '시작 전'); s.send(p, { t: 'fold', a: 'go' });
   s.send(p, { t: 'fold', a: 'mark', n: 1 }); assert.equal(p.run.mark, 0, '너무 빠르다'); s.run(2); s.send(p, { t: 'fold', a: 'mark', n: 3 }); assert.equal(p.run.mark, 0); s.send(p, { t: 'fold', a: 'mark', n: 1 }); assert.equal(p.run.mark, 1);
+  s.send(p, { t: 'fold', a: 'mark', n: 2 }); assert.equal(p.run.mark, 1, '아직 이르다');
   s.send(p, { t: 'fold', a: 'end', h: 0, f: 7 }); assert.equal(sealCount(p.fold), 0, '끝까지 가지 않았다');
   s.send(p, { t: 'fold', a: 'out' }); assert.equal(p.run, null); assert.equal(p.grid, null); assert.ok(Math.hypot(p.x - front[0], p.z - front[1]) < 0.1); assert.equal(s.w.runs.size, 0);
   // 끊기면 그림도 닫힌다
@@ -112,7 +114,7 @@ test('보상: 처음과 날마다 한 번, 도장이 모이면 선물', () => {
   const g0 = p.gold; run(s, p, 0, { h: 9, f: 1 }); let e = s.got(p, 'fold').at(-1); assert.equal(e.s, 'end'); assert.equal(e.first, 1); assert.deepEqual(p.fold.s, [1, 0, 0]); assert.equal(p.gold - g0, PANELS[0].first.gold + dayReward(21).gold); assert.ok(p.fold.b[0] > 10);
   s.send(p, { t: 'fold', a: 'out' }); const g1 = p.gold; run(s, p, 0, { h: 2, f: 6 }); assert.equal(p.gold, g1, '같은 날에는 다시 주지 않는다'); assert.deepEqual(p.fold.s, [7, 0, 0], '낙관은 여러 번에 나누어 찾아도 된다');
   e = s.got(p, 'fold').at(-1); assert.deepEqual(e.gifts, [3]); assert.ok(p.dress.own.includes('c_head_leaf')); s.send(p, { t: 'fold', a: 'out' });
-  run(s, p, 1, { h: 3, f: 7 }); assert.ok(p.home.store.byeong === 1); s.send(p, { t: 'fold', a: 'out' });
+  run(s, p, 1, { h: 3, f: 7, burst: true }); assert.ok(p.home.store.byeong === 1); s.send(p, { t: 'fold', a: 'out' });
   run(s, p, 2, { h: 0, f: 7 }); assert.ok(p.dress.own.includes('c_body_ink')); assert.equal(p.fold.g, 3); assert.equal(p.q.active.w5[0], 1); assert.equal(p.deeds.cnt.seal, 9); s.send(p, { t: 'fold', a: 'out' });
   assert.equal(p.run, null); assert.deepEqual(s.errors, []);
 });

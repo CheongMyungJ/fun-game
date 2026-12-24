@@ -23,13 +23,13 @@ export function handleFold(world, p, msg) {
   const run = p.run?.fold ? p.run : null, now = world.now;
   if (msg.a === 'in') return enter(world, p, msg.n);
   if (!run) return;
-  if (msg.a === 'go') { if (run.state === 'wait') { run.state = 'on'; run.at = run.last = now; run.until = now + FOLD.sec * 1000; say(world, p, { s: 'go' }); } }
+  if (msg.a === 'go') { if (run.state === 'wait') { run.state = 'on'; run.at = now; run.until = now + FOLD.sec * 1000; say(world, p, { s: 'go' }); } }
   else if (msg.a === 'out') leaveFold(world, p, 'quit');
   else if (run.state !== 'on') return;
-  else if (msg.a === 'mark') {      // 한 자리씩 차례로, 걸릴 만큼 걸려서 와야 한다
+  else if (msg.a === 'mark') {      // 한 자리씩 차례로, 처음부터 걸릴 만큼 걸려서 와야 한다. 앞뒤 사이가 아니라 온 시간을 재므로 통신이 막혔다 한꺼번에 와도 된다
     const d = PANELS[run.n];
-    if (msg.n !== run.mark + 1 || msg.n > d.gap.length || now - run.last < d.gap[run.mark] * 1000) return;
-    run.mark = msg.n; run.last = now;
+    if (msg.n !== run.mark + 1 || msg.n > d.gap.length || now - run.at < d.gap.slice(0, msg.n).reduce((a, b) => a + b, 0) * 1000 - 400) return;
+    run.mark = msg.n;
   } else if (msg.a === 'end') { if (run.mark === PANELS[run.n].gap.length && isInt(msg.h, 0, 9999) && isInt(msg.f, 0, 7)) finish(world, p, run, msg.h, msg.f); }
 }
 
@@ -41,7 +41,7 @@ function enter(world, p, n) {
   stopLife(world, p, ''); standUp(world, p); dismount(world, p, 'act'); releaseForm(world, p, 'move');
   p.parry = null; p.emo = null;
   const mem = { cid: p.charId, name: p.name, p, boons: {}, down: false, left: 0 };
-  const run = { id: nextRunId(), grid: openGrid(), fold: true, n, mark: 0, state: 'wait', until: world.now + FOLD.load * 1000, at: world.now, last: world.now, pausedAt: 0, mons: new Set(), mem: [mem], boss: null };
+  const run = { id: nextRunId(), grid: openGrid(), fold: true, n, mark: 0, state: 'wait', until: world.now + FOLD.load * 1000, at: world.now, pausedAt: 0, mons: new Set(), mem: [mem], boss: null };
   world.runs.set(run.id, run); world.runByChar.set(p.charId, run);
   p.run = run; p.mem = mem; p.ret = { x: p.x, z: p.z, r: p.r };
   world.teleport(p, p.x, p.z, p.r, run.grid);

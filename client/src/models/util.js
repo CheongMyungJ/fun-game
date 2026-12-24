@@ -823,12 +823,13 @@ export class Builder {
     return this.add(g, null, { line: o.line });
   }
 
-  // 스윕 표면에서 두 선 사이를 메우는 천(깃 사이의 속살, 덧댄 앞판). left, right: 짝이 맞는 [a, f] 목록, color: 색 | (t) => 색
+  // 스윕 표면에서 두 선 사이를 메우는 천(깃 사이의 속살, 덧댄 앞판). left, right: 짝이 맞는 [a, f] 목록, color: 색 | (t) => 색 | (t, s) => 색(s: 왼쪽에서 오른쪽으로)
   gore(surf, left, right, color, o = {}) {
     const nu = o.nu ?? 6, m = left.length, pos = [], nor = [], col = [], si = [], sw = [], idx = [], P = new THREE.Vector3(), N = new THREE.Vector3(), lift = o.lift ?? 0.003;
     for (let j = 0; j < m; j++) {
-      const rgb = colRGB(typeof color === 'function' ? color(j / (m - 1)) : color);
+      const each = typeof color === 'function' && color.length > 1; let rgb = each ? null : colRGB(typeof color === 'function' ? color(j / (m - 1)) : color);
       for (let i = 0; i <= nu; i++) {
+        if (each) rgb = colRGB(color(j / (m - 1), i / nu));
         const t = i / nu, a = left[j][0] + (right[j][0] - left[j][0]) * t, f = left[j][1] + (right[j][1] - left[j][1]) * t;
         surf.point(a, f, P); surf.normal(a, f, N); P.addScaledVector(N, lift); if (surf.off) P.add(surf.off);
         pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); col.push(rgb[0], rgb[1], rgb[2]);

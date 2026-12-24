@@ -10,6 +10,7 @@ import { heightAt, groundAt, normalAt, groundShade, CHUNK_SIZE, CHUNKS, CHUNKS_Z
 import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
 import { createTownDecor } from '../models/decorkit.js';
+import { screenArt } from '../fold/screen.js';
 import { InnScene } from './inn.js';
 import { Smoke } from './smoke.js';
 import { outlineGeometry } from '../models/util.js';
@@ -447,6 +448,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
     lightsOf(obj); extras(obj);
+    if (s.kind === 'foldscreen') obj.add(screenArt());
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
     if (def) ground(s, def);

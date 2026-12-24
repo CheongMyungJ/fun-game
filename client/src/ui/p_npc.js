@@ -28,6 +28,8 @@ const ferryOpen = (id) => { const need = FERRY[id]?.need; return !need || !!stat
 
 export const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
+  child: '저 병풍요, 밤마다 그림이 조금씩 움직여요. 진짜예요!',
+  painter: '백 년을 그림 속에서 살았더니 햇볕이 다 낯설구먼. 먹 좀 갈아 주겠나?',
   tavern: '어서 와요! 뭘 좀 드릴까요?',
   smith: '쇠는 달궈 놨네. 뭘 해 줄까?',
   merchant: '좋은 물건 많습니다. 구경하고 가세요!',
@@ -75,6 +77,7 @@ export function npcMenu(npc) {
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('dosul') && (state.dos.tal || state.dos.f.length)) t.push(['dosul', '도술']);
+    if (has('fold')) t.push(['fold', '병풍 보기']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { hangul } from './hangul.js';
 import { Builder, makeToon, outlineGeometry, shade as shadeRaw, mix, rng, baseMaterial, wind, shading, WHITE_UV } from './util.js';
 import { propOutline, leafCanopy, Cards, joinLeaves, leafMaterial, LEAF, rockBlob, limb, hash3 } from './propkit.js';
+import { LEAF as FOLDS, leafAt } from '../fold/screen.js';
 
 // 어두운 기와·목재 색이 새까맣게 뭉개지지 않도록 바닥을 둔 shade
 const shade = (c, k) => shadeRaw(c, k, 0.5);
@@ -592,6 +593,26 @@ export const BUILD = {
     P.box('#b8483a', 0.5, 0.07, 0.5, 2.6, y0 + 0.42, zf + 0.6, [0, 0.2, 0]);
     addRoof(K, { a: 5.25, b: 3.75, y0: y0 + h + 0.02, rise: 2.3, lift: 0.62, sx: 10, sz: 6, color: Q.tile, color2: Q.tileL, edge: Q.tileL, under: C.woodL, ridge: Q.ridge });
     look.more?.(P, zf, y0 + h);
+  },
+
+  // 여덟 폭 병풍: 비를 가리는 좁은 기와지붕 아래 선다. 그림은 fold/screen.js 가 따로 붙인다
+  foldscreen(K) {
+    const P = new Part(K), L = FOLDS, navy = '#2f466e', dark = '#241f2a', W = L.n * L.w * Math.cos(L.a);
+    P.tbox('#b9b6aa', BAND.stone, 3.2, 9.7, 0.22, 1.9, 0, 0.11, 0, null, { vt: [0, 0.4] }); planks(P, C.woodL, 9.1, 0.14, 1.35, 0, 0.29, 0, 4);
+    for (let i = 0; i < L.n; i++) {
+      const o = leafAt(i), Q = new Part(K, o.x, L.y, 0, o.a), h = L.h, w = L.w - 0.02;
+      Q.box(i % 2 ? '#2b4066' : navy, w, h, 0.06, 0, h / 2, 0); Q.det('#f4ecd8', L.aw + 0.05, L.ah + 0.05, 0.012, 0, h / 2, 0.032);
+      Q.det('#c9584a', L.aw - 0.06, 0.15, 0.012, 0, 0.13, 0.032); Q.det('#e8c46a', L.aw - 0.3, 0.03, 0.01, 0, 0.13, 0.04); Q.det('#4f8a86', L.aw - 0.06, 0.13, 0.012, 0, h - 0.13, 0.032); Q.det('#d9cdb0', w - 0.1, h - 0.16, 0.01, 0, h / 2, -0.034);
+      for (const s of [1, -1]) { Q.det(dark, 0.05, h + 0.03, 0.075, s * (w / 2 - 0.02), h / 2, 0); for (const y of [0.05, h - 0.05]) Q.det('#d7ab55', 0.13, 0.1, 0.08, s * (w / 2 - 0.07), y, 0); }
+    }
+    for (const s of [1, -1]) {
+      const x = s * (W / 2 + 0.32); P.cyl('#a2463a', 0.13, 0.15, 2.95, 10, x, 0.34 + 1.47, 0); P.cyl(C.stoneD, 0.22, 0.27, 0.2, 10, x, 0.4, 0); P.box('#3f7d78', 0.24, 0.24, 1.3, x, 3.2, 0); P.det('#e3a24a', 0.26, 0.07, 1.32, x, 3.2, 0);
+      for (const z of [0.5, -0.5]) P.box('#a2463a', 0.1, 0.62, 0.1, x, 2.95, z * 0.62, [z > 0 ? 0.7 : -0.7, 0, 0]);
+      paperLamp(P, s * (W / 2 - 0.35), 2.86, 0.72, '#ffe0a0', '#ffc061', 0.14);
+    }
+    P.box('#a2463a', W + 0.7, 0.2, 0.18, 0, 3.12, 0); for (const z of [0.55, -0.55]) P.box('#3f7d78', W + 1.2, 0.12, 0.12, 0, 3.34, z);
+    for (let i = 0; i < 9; i++) P.det(i % 2 ? '#e3a24a' : '#d9695a', 0.34, 0.09, 0.2, (i - 4) * 0.98, 3.12, 0);
+    addRoof(K, { a: W / 2 + 0.95, b: 1.28, y0: 3.36, rise: 0.74, lift: 0.3, sx: 9, sz: 3, color: C.tile, color2: C.tileL, edge: C.tileL, under: C.woodL, ridge: C.ridge });
   },
 
   // 대장간 8 x 6: 앞이 트인 작업장, 화덕과 모루

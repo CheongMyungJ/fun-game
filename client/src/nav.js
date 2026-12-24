@@ -16,6 +16,7 @@ import { HERDS, WARY } from '@shared/horses.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
 import { myHorse } from './riding.js';
 import { SECRETS, SHELLS, STONES, DRAFTS } from '@shared/forms.js';
+import { PANELS } from '@shared/folding.js';
 import { net } from './net.js';
 
 let NODES = null;
@@ -109,10 +110,14 @@ function secretGoal(k) {
 }
 const shoreGoal = (s, label) => { const p = s && nearestWalkable(s.x, s.z, 120); return p && { type: 'point', x: p.x, z: p.z, r: 2, label, area: '' }; };
 
+// 병풍 앞. 닿으면 그 폭을 고른 채 창이 열린다
+function foldGoal(n = -1) { const p = game.fold.front(Math.max(0, n)); return { type: 'panelAt', panel: 'fold', arg: n < 0 ? undefined : n, x: p.x, z: p.z, r: 1.6, label: '낡은 병풍', area: '범골' }; }
+
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
     case 'tal': return huntGoal(prey());
-    case 'mark': return secretGoal(o.k);
+    case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
+    case 'fold': return foldGoal(PANELS.findIndex((p) => p.id === o.k));
     case 'scare': { const t = nearest(Object.values(TOWN_BY_ID).filter((x) => lands(x.z))); return { type: 'point', x: t.x, z: t.z, r: 9, label: t.name, area: '' }; }
     case 'shell': return shoreGoal(nearest(SHELLS.filter((s) => lands(s.z))), '조개가 있는 물가');
     case 'dungeon': return { type: 'panel', panel: 'dungeon', label: '던전', area: '' };
@@ -362,6 +367,7 @@ export class Navigator {
     if (g.type === 'ferry') { net.send({ t: 'ferry', id: g.npc }); }
     else if (g.type === 'horse') { const e = this.game.ents.get(g.id); if (e) this.game.riding.start(e); }
     else if (g.herd) events.emit('sys', { text: '들말의 이름표를 누르면 살금살금 다가갑니다.', kind: 'info' });
+    else if (g.type === 'panelAt') { this.game.input.reset(); openPanel(g.panel, g.arg); }
     else if (g.type === 'npc') { this.game.input.reset(); openPanel('talk', g.npc); this.game.ents.greet(g.npc); }
     else if (g.type === 'hunt') {
       if (g.boss) events.emit('sys', { text: `${josa(g.label, '이')} 나타나는 곳입니다. 준비하고 다가가세요.`, kind: 'info' });

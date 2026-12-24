@@ -2,8 +2,8 @@
 import { InkWar, COLS, GORGE, FAR, GATE } from '../../shared/fold/inkwar.js';
 import { dist } from '../../shared/fold/body.js';
 
-export function playInk(seed = 1, { max = 420, log = null } = {}) {
-  const g = new InkWar(seed), b = g.me, dt = 1 / 30; let t = 0; const ev = [];
+export function playInk(seed = 1, { max = 420, log = null, use = null, each = null } = {}) {
+  const g = use || new InkWar(seed), b = g.me, dt = 1 / 30; let t = 0; const ev = [];
   const inp = { ix: 0, iz: 0, jump: false, hold: false, act: false, tal: '' };
   const to = (x, z) => { const dx = x - b.x, dz = z - b.z, L = Math.hypot(dx, dz) || 1; inp.ix = dx / L; inp.iz = dz / L; };
   // 그쪽으로 0.6초 걸을 때 위험한 만큼
@@ -38,7 +38,7 @@ export function playInk(seed = 1, { max = 420, log = null } = {}) {
         else if (ok) { to(aim.x, aim.z); inp.jump = inp.hold = true; } else { inp.ix = Math.sin(t * 9) * 0.9; inp.iz = Math.cos(t * 9) * 0.9; }      // 제자리를 맴돌아 때를 보낸다
       }
     }
-    g.step(dt, inp); t += dt;
+    if (each) { if (each(dt, inp) === false) break; } else g.step(dt, inp); t += dt;
     for (const e of g.drain()) { ev.push(e.e); if (log && !['jump', 'land', 'aim', 'shot', 'swing', 'cut', 'clink', 'guard'].includes(e.e)) log(t.toFixed(1), e.e, e.why || e.n || '', b.x.toFixed(1), b.y.toFixed(1), b.z.toFixed(1)); }
   }
   return { g, t, ev };

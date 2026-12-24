@@ -405,6 +405,36 @@ const NPC_LOOK = {
     stance: { spine: [0.36, 0, 0], head: [-0.27, 0.06, 0.05], armL: [-0.25, 0, 0.34], foreL: [-1.5, -0.95, 0], armR: [-0.62, 0, -0.2], foreR: [-0.85, 0, 0], handR: [0.1, 0, 0] },
     gait: { stride: 0.66, kick: 0.34 },
   },
+  // 먹구름 영감: 병풍을 그린 화공. 상투에 꽂은 붓, 먹에 담갔던 수염 끝, 물감 종지를 단 허리띠, 등에 멘 두루마리, 먹물 튄 옷
+  painter: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'm', imp: 'E', skin: '#efc39e', hair: '#d9d6de', hair2: '#f4f2f8', eye: '#3a4a5a', hairdo: { back: 'topknot', bang: 'none', line: 0.58 }, beard: 'long', beardColor: '#f1eff6', brow: '#bdb8c8',
+      face: { smile: 0.05, blush: 0.24, browW: 0.06, browArch: 0.07, nose: 1.08 },
+      coat: '#e9dcc0', coat2: '#d3c29c', coatLen: 0.72, coatFlare: 0.3, trim: '#3f5a78', hem: '#8a7c62', sash: '#b8402e', sashLen: 0.4, sleeve: 'wide', cuff: '#3f5a78', boots: '#4a3a30', pants: '#8f8a7c',
+      bodyK: { sh: 0.95, limb: 0.92, waist: 1.08 },
+      extras(B) {
+        const H = (x, y, z, o = {}) => ({ bone: 'hips', pos: [x, y, z], ...o }), D = (x, y, z, o = {}) => ({ bone: 'head', pos: [x, y, z], ...o }), C = (x, y, z, o = {}) => ({ bone: 'chest', pos: [x, y, z], ...o }), F = (o = {}) => ({ bone: 'handR', ...o });
+        // 손에 든 붓
+        B.rod(0.009, 0.01, -0.1, 0.22, 9, '#c9a25a', F({ pos: [0, -0.045, 0] })); B.rod(0.018, 0.02, 0.21, 0.25, 10, '#7a4a2a', F({ pos: [0, -0.045, 0] })); B.rod(0.021, 0.024, 0.25, 0.3, 10, '#f4ecda', F({ pos: [0, -0.045, 0] })); B.rod(0.024, 0.002, 0.3, 0.4, 10, '#1f2430', F({ pos: [0, -0.045, 0] }));
+        // 상투에 비스듬히 꽂은 붓 두 자루
+        for (const [r, x, c] of [[0.95, 0.01, '#b8402e'], [-0.75, -0.015, '#c9a25a']]) { const s = Math.sin(r), k = Math.cos(r); B.tube([x - s * 0.15, 0.215 - k * 0.02, -0.05], [x + s * 0.15, 0.215 + k * 0.1, -0.05], 0.007, 0.007, 7, c, { bone: 'head' }); B.tube([x + s * 0.15, 0.215 + k * 0.1, -0.05], [x + s * 0.21, 0.215 + k * 0.14, -0.05], 0.015, 0.003, 8, '#1f2430', { bone: 'head' }); }
+        // 먹에 담갔던 수염 끝, 볼과 코의 먹 자국
+        B.orb(0.026, '#2a3040', D(0, -0.205, 0.105, { scale: [0.8, 1.35, 0.6] }), 10, 8);
+        // 옷에 튄 먹과 물감
+        for (const [x, y, z, r, c] of [[0.07, 0.05, 0.128, 0.018, '#2a3040'], [-0.05, 0.0, 0.132, 0.012, '#3f6a9a'], [0.02, -0.06, 0.13, 0.015, '#b8402e'], [-0.09, 0.08, 0.112, 0.013, '#2a3040']]) B.orb(r, c, C(x, y, z, { scale: [1, 1.2, 0.3] }), 8, 6);
+        for (const [a, y, r, c] of [[0.35, -0.26, 0.026, '#2a3040'], [-0.5, -0.33, 0.02, '#3f6a9a'], [0.9, -0.2, 0.018, '#2a3040'], [-0.15, -0.4, 0.022, '#c8923a'], [-1.1, -0.27, 0.02, '#2a3040']]) B.orb(r, c, H(Math.sin(a) * (0.17 + -y * 0.2), y, Math.cos(a) * (0.15 + -y * 0.2), { scale: [1, 1.3, 0.35], rot: [-0.2, a, 0] }), 8, 6);
+        // 허리띠의 물감 종지 셋과 먹통
+        for (const [a, c] of [[0.55, '#c8362c'], [0.95, '#3f7ab0'], [1.35, '#e0a83a']]) { const x = Math.sin(a) * 0.178, z = Math.cos(a) * 0.16; B.cyl(0.028, 0.02, 0.034, 11, '#f3ede0', H(x, -0.04, z)); B.cyl(0.023, 0.023, 0.006, 11, c, H(x, -0.021, z)); }
+        B.cyl(0.03, 0.036, 0.07, 12, '#23262e', H(-0.18, -0.05, 0.05)); B.orb(0.012, '#c9a25a', H(-0.18, -0.008, 0.05), 7, 5);
+        // 등에 멘 두루마리 셋
+        for (const [x, r, l, c] of [[-0.05, 0.034, 0.5, '#f6efdc'], [0.028, 0.04, 0.58, '#efe4c8'], [0.0, 0.03, 0.44, '#f9f3e4']]) { const z = -0.15 - (x === 0 ? 0.05 : 0); for (const [q, rr, k] of [[0, r, c], [l / 2 + 0.012, r * 0.5, '#6b4226'], [-l / 2 - 0.012, r * 0.5, '#6b4226']]) B.cyl(rr, rr, q ? 0.03 : l, 12, k, C(x + 0.32 * q, 0.02 + q * 0.94, z, { rot: [0, 0, -0.33] })); }
+        B.tube([-0.12, 0.16, -0.05], [0.12, -0.14, 0.09], 0.01, 0.01, 6, '#b8402e', { bone: 'chest' });
+      },
+    },
+    stance: { spine: [0.22, 0, 0], head: [-0.16, 0.05, 0.04], armL: [0.42, 0, 0.02], foreL: [-0.4, 0.85, 0], armR: [-0.7, 0.1, -0.14], foreR: [-1.0, 0, 0], handR: [0.2, 0, 0], legL: [-0.08, 0, 0.03], shinL: [0.16, 0, 0], legR: [-0.08, 0, -0.03], shinR: [0.16, 0, 0] },
+    gait: { stride: 0.78, kick: 0.4, lean: 0.2, arm: 0.2 },
+  },
   // 목수 대들보 영감: 귀에 꽂은 먹붓, 허리에 두른 연장, 어깨의 톱
   carpenter: {
     spec: {
@@ -962,6 +992,22 @@ const ACTIONS = {
 };
 // 붓을 들고 허공에 무늬를 긋는다 / 부적을 던진다. 맨손으로 한다
 const BRUSH = { spine: [0.06, 0.16, 0], head: [-0.08, -0.12, 0], armR: [-1.42, 0.06, -0.1], foreR: [-0.62, 0, 0], handR: [0.16, 0, 0], armL: [-0.42, -0.3, 0.2], foreL: [-1.5, -0.3, 0], legL: [-0.3, 0, 0.09], shinL: [0.34, 0, 0], legR: [0.24, -0.14, -0.08], shinR: [0.26, 0, 0] };
+// ---- 병풍 속(fold/): 뛰어오르기, 떨어지기, 홀씨에 매달리기, 방아깨비 타기, 등불 들기, 큰 붓 휘두르기
+{
+  const UP = { spine: [0.12, 0.1, 0], head: [-0.2, 0, 0], armR: [-1.5, 0, -0.55], foreR: [-0.7, 0, 0], armL: [0.35, 0, 0.7], foreL: [-0.8, 0, 0], legL: [-1.35, 0, 0.1], shinL: [1.5, 0, 0], legR: [0.42, 0, -0.1], shinR: [0.7, 0, 0] };
+  const DOWN = { spine: [0.05, 0, 0], head: [0.12, 0, 0], armR: [-0.5, 0, -1.3], foreR: [-0.35, 0, 0], armL: [-0.5, 0, 1.3], foreL: [-0.35, 0, 0], legL: [-0.7, 0, 0.14], shinL: [0.95, 0, 0], legR: [0.05, 0, -0.12], shinR: [0.6, 0, 0] };
+  const HANG = { spine: [-0.06, 0, 0], head: [-0.42, 0, 0], armR: [-2.85, 0.05, -0.02], foreR: [-0.12, 0, 0], armL: [-2.7, -0.05, 0.06], foreL: [-0.2, 0, 0], legL: [-0.32, 0, 0.1], shinL: [0.55, 0, 0], legR: [0.16, 0, -0.08], shinR: [0.4, 0, 0] };
+  const MOUNT = { root: [0, -0.32, 0], spine: [0.42, 0, 0], head: [-0.3, 0, 0], armR: [-1.05, 0, -0.16], foreR: [-0.35, 0, 0], armL: [-1.05, 0, 0.16], foreL: [-0.35, 0, 0], legL: [-1.25, 0, 0.62], shinL: [1.5, 0, 0], legR: [-1.25, 0, -0.62], shinR: [1.5, 0, 0] };
+  const LAMP = { armL: [-1.2, 0.12, 0.2], foreL: [-0.62, 0, 0], handL: [0.3, 0, 0], armR: [0.02, 0, -0.1], foreR: [-0.22, 0, 0] };
+  Object.assign(ACTIONS, {
+    f_jump: { calm: true, noGround: 1, loop: true, keys: [[0.1, UP, 'out'], [1, UP]] }, f_fall: { calm: true, noGround: 1, loop: true, keys: [[0.22, DOWN, 'io'], [1, DOWN]], fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 13) * 0.12; Q[I.armR * 3] += s; Q[I.armL * 3] -= s; } },
+    f_puff: { calm: true, hideWeapon: true, noGround: 1, loop: true, keys: [[0.12, HANG, 'out'], [1, HANG]], fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 2.3); Q[I.legL * 3] += 0.22 * s; Q[I.legR * 3] += 0.18 * s; Q[I.shinL * 3] -= 0.15 * s; Q[I.spine * 3 + 2] += 0.07 * Math.sin(t * 1.5); } },
+    f_ride: { calm: true, hideWeapon: true, noGround: 1, loop: true, keys: [[0.1, MOUNT, 'out'], [1, MOUNT]] },
+    f_lamp: { calm: true, upper: true, hideWeapon: true, loop: true, keys: [[0.12, LAMP, 'out'], [1, LAMP]], fn(Q, u, t, m) { Q[m.I.armL * 3] += 0.03 * Math.sin(t * 2.1); } },
+    f_carry: { calm: true, upper: true, hideWeapon: true, loop: true, keys: [[0.12, HOLDFISH, 'out'], [1, HOLDFISH]] },
+    f_cut1: { ...ACTIONS.slashR, hideWeapon: true }, f_cut2: { ...ACTIONS.slashL, hideWeapon: true },
+  });
+}
 ACTIONS.e_brush = { calm: true, emote: true, open: true, hideWeapon: true, keys: [[0.05, BRUSH, 'out'], [0.95, BRUSH]], fn(Q, u, t, m) { const I = m.I, k = Math.min(1, u * 14) * Math.min(1, (1 - u) * 14); Q[I.armR * 3] += 0.24 * k * Math.sin(t * 5.1); Q[I.armR * 3 + 1] += 0.34 * k * Math.sin(t * 3.7); Q[I.foreR * 3] += 0.2 * k * Math.sin(t * 5.9 + 1); Q[I.handR * 3 + 1] += 0.3 * k * Math.sin(t * 4.3); Q[I.spine * 3 + 1] += 0.06 * k * Math.sin(t * 3.7); } };
 ACTIONS.e_talis = { calm: true, emote: true, open: true, hideWeapon: true, keys: [
   [0.2, { spine: [-0.08, -0.42, 0], head: [0, 0.36, 0], armR: [-1.0, -0.9, -0.3], foreR: [-1.9, 0, 0], handR: [-0.4, 0, 0], armL: [-0.7, 0.2, 0.2], foreL: [-0.5, 0, 0], legL: [-0.3, 0, 0.05], shinL: [0.5, 0, 0] }, 'out'],

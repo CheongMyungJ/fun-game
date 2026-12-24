@@ -2,8 +2,8 @@
 import { Garden, SHROOMS, PUFFS, LEAVES, MELON, HOPPER, TWIGS, mid } from '../../shared/fold/garden.js';
 import { dist } from '../../shared/fold/body.js';
 
-export function playGarden(seed = 1, { max = 240, log = null } = {}) {
-  const g = new Garden(seed), b = g.me, dt = 1 / 30, ev = []; let t = 0, prevJ = false;
+export function playGarden(seed = 1, { max = 240, log = null, use = null, each = null } = {}) {
+  const g = use || new Garden(seed), b = g.me, dt = 1 / 30, ev = []; let t = 0, prevJ = false;
   const inp = { ix: 0, iz: 0, jump: false, hold: false, act: false, tal: '' };
   const to = (x, z, v = 1) => { const dx = x - b.x, dz = z - b.z, L = Math.hypot(dx, dz) || 1; inp.ix = dx / L * v; inp.iz = dz / L * v; return L; };
   const jump = () => { if (!prevJ) { inp.jump = inp.hold = true; } };
@@ -29,7 +29,7 @@ export function playGarden(seed = 1, { max = 240, log = null } = {}) {
       if (dist(b, HOPPER) < 12) to(HOPPER.x, HOPPER.z);
       inp.act = g.can() === 'hop';
     }
-    prevJ = inp.jump; g.step(dt, inp); t += dt;
+    prevJ = inp.jump; if (each) { if (each(dt, inp) === false) break; } else g.step(dt, inp); t += dt;
     for (const e of g.drain()) { ev.push(e.e); if (log && !['jump', 'land', 'aim', 'paw', 'slam'].includes(e.e)) log(t.toFixed(1), e.e, e.why || e.n || '', b.x.toFixed(1), b.y.toFixed(1), b.z.toFixed(1)); }
   }
   return { g, t, ev };

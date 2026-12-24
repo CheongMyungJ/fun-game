@@ -201,7 +201,7 @@ async function build() {
   }
   if (want('furniture')) {
     const F = await imp(() => import('../src/models/furniture.js')), D = await imp(() => import('@shared/home.js'));
-    if (F && D) for (const at of [['bedding', 'wardrobe'], ['fence', 'pond'], ['t_club', 'k_geumeum']]) {
+    if (F && D) for (const at of [['bedding', 'wardrobe'], ['fence', 'pond'], ['t_club', 'byeong']]) {
       const ids = D.FURN_IDS.slice(D.FURN_IDS.indexOf(at[0]), D.FURN_IDS.indexOf(at[1]) + 1).filter((id) => !ONLY || ONLY.includes(id));
       for (let i = 0; i < ids.length; i += num('per', 9)) row('furniture', ids.slice(i, i + num('per', 9)), (id) => D.FURN[id].w + num('sp', 0.6), (id) => {
         const o = F.createFurniture(id), bb = new THREE.Box3().setFromObject(o);

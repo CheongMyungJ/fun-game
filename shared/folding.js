@@ -2,7 +2,7 @@
 //   움직임은 그 사람의 화면에서 셈하고, 서버는 지나온 자리의 차례와 걸린 시간만 본다. 힘과 장비는 통하지 않아 레벨이 달라도 똑같다
 import { dayKey } from './daily.js';
 
-export const FOLD = { x: -22, z: 246, r: 2.62, reach: 7.5, w: 8.6, load: 60, sec: 1500 };
+export const FOLD = { x: -22, z: 246, r: 2.62, reach: 12, w: 8.6, load: 60, sec: 1500 };
 // need: 이 임무를 받은 뒤부터 열린다   gap: 자리마다 적어도 걸리는 시간(초)   seals: 도장 셋(끝내기, 다치지 않기, 숨은 낙관)
 export const PANELS = [
   { id: 'garden', n: 0, at: 0, name: '쥐만 한 나', art: '풀벌레 그림', lv: 10, need: 'w1', gap: [1.5, 3, 6, 2, 6], safe: 2, color: '#d9503f',

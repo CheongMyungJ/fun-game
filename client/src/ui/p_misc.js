@@ -1,7 +1,7 @@
 // 지도·설정 패널
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
-import { TOWNS, REED_CAMP, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, DUSK, DUSK_CAMP, MILL, FERRY, ferryTo, ICE, ALTAR, NPC_BY_ID, areaAt } from '@shared/world.js';
+import { TOWNS, REED_CAMP, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, DUSK, DUSK_CAMP, MILL, FERRY, ferryTo, ICE, ALTAR, NPC_BY_ID, areaAt, npcHere } from '@shared/world.js';
 import { DUNGEONS } from '@shared/dungeons.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -71,7 +71,7 @@ export function mapPanel(ctx) {
       if (painted !== land) { canvas.getContext('2d').drawImage(getMapCanvas(land), 0, 0, 512, 512); painted = land; }
       const pick = (id) => () => { focus = focus === id ? null : id; ctx.refresh(); };
       const marks = [];
-      for (const n of NPCS.filter(here)) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
+      for (const n of NPCS.filter((n) => here(n) && npcHere(n, state.quests.done || []))) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
       for (const z of ZONES.filter(here)) {
         marks.push(place(h('button', { class: `map-zone ${levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
           z.name, h('small', null, lvText(z.lv))), z.x, z.z));
@@ -119,7 +119,7 @@ export function mapPanel(ctx) {
         TOWNS.some(here) ? h('h4', null, '마을') : null,
         TOWNS.filter(here).map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
           h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,
-          focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
+          focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id && npcHere(n, state.quests.done || [])).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
         here(REED_CAMP) ? h('div', { class: 'map-row' }, h('b', null, '벼랑 주막', h('small', null, ' 바람벌의 쉼터')), goBtn(REED_CAMP.x, REED_CAMP.z, '벼랑 주막')) : null,
         here(DUSK_CAMP) ? h('div', { class: 'map-row' }, h('b', null, DUSK_CAMP.name, h('small', null, ' 해거름의 쉼터')), goBtn(DUSK_CAMP.x, DUSK_CAMP.z, DUSK_CAMP.name)) : null,
         h('h4', null, '사냥터'),

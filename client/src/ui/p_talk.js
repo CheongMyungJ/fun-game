@@ -38,7 +38,7 @@ const CHAT = {
 const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.'];
-const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
 
 export function talkPanel(ctx, npcId) {
   const npc = NPC_BY_ID[npcId];
@@ -54,7 +54,7 @@ export function talkPanel(ctx, npcId) {
   // ---------------------------------------------------------- 고를 말
   const SIGN = { done: '?', new: '!', prog: '…' };
   const choice = (o, onclick) => h('button', { class: 'tk-pick' + (o.cls ? ' ' + o.cls : ''), disabled: o.off, onclick }, o.sign ? h('b', { class: 'tk-sign ' + o.cls }, o.sign) : h('i', { html: o.icon }), h('span', null, o.text, o.sub ? h('small', null, o.sub) : null), o.dot ? h('em') : null);
-  const open = (tab) => ctx.open(tab === 'bazaar' ? 'bazaar' : tab === 'stable' ? 'horse' : tab === 'home' || tab === 'dosul' ? tab : 'npc', ['bazaar', 'stable', 'home', 'dosul'].includes(tab) ? undefined : [npc.id, tab]);
+  const open = (tab) => ctx.open(tab === 'bazaar' ? 'bazaar' : tab === 'stable' ? 'horse' : tab === 'home' || tab === 'dosul' || tab === 'fold' ? tab : 'npc', ['bazaar', 'stable', 'home', 'dosul', 'fold'].includes(tab) ? undefined : [npc.id, tab]);
   function menu() {
     const rows = M.rows(), live = rows.filter((r) => r.kind !== 'lock'), lock = rows.length - live.length;
     const jobs = M.tabs().filter(([k]) => k !== 'quest');

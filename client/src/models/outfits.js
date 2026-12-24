@@ -1156,13 +1156,15 @@ COSTUME.body.ink = (s) => {
   robe({ coat: '#f7f5ee', coat2: '#efece2', coatLen: 0.8, coatFlare: 0.33, trim: '#262a34', hem: '#262a34', sash: '#262a34', sashLen: 0.56, pants: '#e4e1d6', sleeve: 'wide', cuff: '#262a34' })(s);
   s.extras.push((B, ctx) => {
     const T = ctx.torso, C = ctx.coat, L = ctx.L, n = C.n - 1;
-    // 먼 산은 옅고 크게, 가까운 산은 짙고 낮게. 봉우리마다 여러 붓질을 겹친다
-    for (const [N, f, w, h, c0, c1, off, lift] of [[9, 0.42, 0.13, 0.36, '#c9ccd0', '#e8e8e4', 0.2, 0.0035], [8, 0.66, 0.15, 0.3, '#8d949e', '#c4c8cc', 1.3, 0.0055], [10, 0.84, 0.13, 0.2, '#3c434f', '#7a828d', 0.7, 0.0075]])
-      for (let i = 0; i < N; i++) { const a = off + (i / N) * TAU, k = 0.78 + ((i * 7) % 5) * 0.1; if (Math.abs(Math.atan2(Math.sin(a - PI / 2), Math.cos(a - PI / 2))) < 0.24 && f < 0.5) continue; decal(B, C, a, n * f, [{ w: w * k, h: h * k, shape: 'leaf', rot: 0.06 * ((i % 3) - 1), col: c1, edge: c0, lift }, { x: w * 0.13 * k, y: -h * 0.04, w: w * 0.32 * k, h: h * 0.72 * k, shape: 'leaf', col: c0, edge: c0, lift: lift + 0.0012 }]); }
-    // 소나무 한 그루와 날아가는 새
-    for (const [x, y, w] of [[0, 0, 0.09], [0.035, 0.035, 0.075], [-0.038, 0.028, 0.07], [0.01, 0.066, 0.06]]) decal(B, C, 0.62, n * 0.5, [{ x, y, w, h: w * 0.36, shape: 'disc', col: '#2c323c', edge: '#5a626e', lift: 0.0095 }]);
-    decal(B, C, 0.62, n * 0.66, [{ w: 0.012, h: 0.15, shape: 'leaf', rot: 0.16, col: '#2c323c', edge: '#2c323c', lift: 0.0092 }]);
-    for (const [Ln] of SIDES) { const A = ctx.arms[Ln]; for (let i = 0; i < 5; i++) decal(B, A, (i / 5) * TAU + 0.4, A.atY(L.ySh - 0.4), [{ w: 0.055, h: 0.11 + (i % 2) * 0.05, shape: 'leaf', col: '#b8bdc4', edge: '#6f7782', lift: 0.006 }]); }
+    // 자락을 도는 먹 산수: 봉우리의 등은 짙고 아래로 번지며 옅어진다. 먼 산은 옅고 높게, 가까운 산은 짙고 낮게
+    const PAPER = '#f7f5ee', hill = (k, u) => 0.5 + 0.5 * Math.sin(u * TAU * (3 + k) + k * 2.1) * 0.7 + 0.24 * Math.sin(u * TAU * (7 + 2 * k) + k) + 0.1 * Math.sin(u * TAU * 17 + k * 3);
+    const wash = (paint, f0, f1, nu, m, S, a0, a1) => { const l = [], r = []; for (let y = 0; y < m; y++) { const f = f0 + ((f1 - f0) * y) / (m - 1); l.push([a0, f]); r.push([a1, f]); } B.gore(S, l, r, paint, { nu, lift: 0.0035 }); };
+    wash((v, u) => { let c = PAPER; for (const [k, top, amp, dark, soft] of [[0, 0.3, 0.42, '#98a1ad', 0.34], [1, 0.52, 0.36, '#565f6d', 0.3], [2, 0.76, 0.26, '#1f242d', 0.34]]) { const d = v - (top - amp * (hill(k, u) - 0.5)); if (d > 0) c = mix(c, mix(dark, k === 2 ? '#69717d' : PAPER, Math.min(1, d / soft) ** 0.8), Math.min(1, d / 0.055)); } return c; }, n * 0.8, 0.14, 104, 24, C, 90 * D2R + 0.17, 90 * D2R + TAU - 0.17);
+    // 소나무 한 그루와 붉은 해
+    decal(B, C, 0.62, n * 0.38, [{ w: 0.013, h: 0.2, shape: 'leaf', rot: 0.14, col: '#23272f', edge: '#23272f', lift: 0.0085 }]);
+    for (const [x, y, w] of [[-0.012, 0.03, 0.12], [0.04, 0.062, 0.1], [-0.045, 0.074, 0.085], [0.008, 0.104, 0.075]]) decal(B, C, 0.62, n * 0.42, [{ x, y, w, h: w * 0.34, shape: 'disc', col: '#2c323c', edge: '#4a525e', lift: 0.0105 }]);
+    decal(B, C, 2.35, n * 0.74, [{ w: 0.062, h: 0.062, shape: 'disc', col: '#d8302f', edge: '#e2645c', lift: 0.007 }]);
+    for (const [Ln] of SIDES) { const A = ctx.arms[Ln], q = A.n - 1; wash((v, u) => { const d = v - (0.62 - 0.3 * (hill(1, u) - 0.5)); return d > 0 ? mix('#5c6470', PAPER, 1 - Math.min(1, d / 0.34) ** 0.7) : PAPER; }, q * 0.52, q * 0.93, 26, 8, A, 0, TAU); }
     decal(B, T, 60 * D2R, T.atY(L.yC + 0.03), [{ w: 0.04, h: 0.04, shape: 'rect', col: '#d8302f', edge: '#a82020', lift: 0.007 }, { w: 0.006, h: 0.024, shape: 'rect', col: '#ffe8d8', edge: '#ffe8d8', lift: 0.0085 }, { x: 0.01, w: 0.005, h: 0.02, shape: 'rect', col: '#ffe8d8', edge: '#ffe8d8', lift: 0.0085 }, { x: -0.01, w: 0.005, h: 0.02, shape: 'rect', col: '#ffe8d8', edge: '#ffe8d8', lift: 0.0085 }]);
   });
 };

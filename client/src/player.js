@@ -502,6 +502,7 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
+    if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || it;
     if (!it && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
@@ -513,6 +514,7 @@ export class PlayerController {
     if (!it || state.me.dead) return;
     if (it.type === 'form') { this.attackHeld = false; this.game.forms.act(it); return; }
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
+    if (it.type === 'fold') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('fold'); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
     if (it.type === 'reel') {

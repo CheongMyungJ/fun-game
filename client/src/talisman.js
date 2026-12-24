@@ -52,25 +52,31 @@ export class Brush {
     this.practice = true; this.at = null; this.ready = true; this.guide = id; this.pre = '';
     this._show();
   }
+  // 병풍 속에서: 서버를 거치지 않고, 알아본 무늬를 부른 쪽에 돌려준다. pat 이 있으면 그 무늬를 본보기로 보여 준다
+  ask(pat, cb) {
+    if (this.on) return;
+    this.practice = false; this.at = null; this.cb = cb; this.ready = true; this.sec = 14; this.pre = ''; this.guide = pat || ''; this.fix = pat || '';
+    this._show();
+  }
   nearSpot() {
     const me = this.game.ents.me; if (!me || state.run || state.room) return null;
     for (const s of Object.values(SECRET_BY_ID)) if (s.k === 'tal' && !state.dos.s.includes(s.id) && Math.hypot(s.x - me.x, s.z - me.z) < TAL_REACH - 0.6) return s;
     return null;
   }
-  close() { if (!this.on) return; if (!this.practice) net.send({ t: 'tal', a: 'close' }); this._close(); this.game.sfx.play('talClose'); }
+  close() { if (!this.on) return; if (!this.practice && !this.cb) net.send({ t: 'tal', a: 'close' }); this._close(); this.game.sfx.play('talClose'); }
 
   _show() {
     const g = this.game; this.on = true; this.t = 0; this.left = this.sec; this.pts = []; this.pid = null; this.sent = false; this.pend = null; this.res = null; this.sparks.length = 0;
     g.input.reset(); g.player.attackHeld = false; g.player.cancelChannel(); g.player.dodge = g.player.action = g.player.buffer = null; g.forms.release();
     g.player._itKey = null; g.hud.setInteract(null);
     this._build(); g.hud.el.classList.add('brushing');
-    if (!this.practice) { g.sfx.play('talOpen'); buzz(16, true); g.ents.me.model.stop?.(); g.ents.me.model.play?.('e_brush', this.sec + 0.6); }
+    if (this.cb) { g.sfx.play('talOpen'); buzz(16, true); } else if (!this.practice) { g.sfx.play('talOpen'); buzz(16, true); g.ents.me.model.stop?.(); g.ents.me.model.play?.('e_brush', this.sec + 0.6); }
     this._chips(); this._say();
   }
   _close() {
     if (this.el) { const el = this.el; this.el = null; el.classList.add('out'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), this.res ? 760 : 180); this._fade = this.res ? { el, cv: this.cv, g: this.g } : null; }
     if (!this.on) return;
-    this.on = false; const me = this.game.ents.me, was = this.practice; this.practice = false; this.at = null; this.pts = []; this.pid = null;
+    this.on = false; const me = this.game.ents.me, was = this.practice; this.practice = false; this.cb = null; this.fix = ''; this.at = null; this.pts = []; this.pid = null;
     this.game.hud?.el.classList.remove('brushing');
     if (me?.model.emoting === 'brush') me.model.stop();
     if (was) events.emit('practiced', {});
@@ -109,10 +115,10 @@ export class Brush {
     if (this.sparks.length < 60) this.sparks.push({ x, y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.7) * 60, t: 0, s: 1.5 + Math.random() * 2.5 });
   }
   _chips() {
-    const ids = knownPats(), known = this.at ? [this.at.pat] : ids;
+    const ids = knownPats(), known = this.at ? [this.at.pat] : this.fix ? [this.fix] : ids;
     this.row.replaceChildren(...known.map((id) => {
       const ch = this.pre && chainOf(this.pre, id);
-      return h('button', { class: 'bs-chip' + (this.guide === id ? ' on' : '') + (ch ? ' link' : ''), style: { '--c': PATTERNS[id].color }, onclick: () => { this.guide = this.guide === id && !this.at ? '' : id; this.game.sfx.play('ui'); this._chips(); this._say(); } },
+      return h('button', { class: 'bs-chip' + (this.guide === id ? ' on' : '') + (ch ? ' link' : ''), style: { '--c': PATTERNS[id].color }, onclick: () => { this.guide = this.guide === id && !this.at && !this.fix ? '' : id; this.game.sfx.play('ui'); this._chips(); this._say(); } },
         ch ? h('em', null, ch.name) : null, h('i', { html: skillArt('t_' + id) }), h('span', null, PATTERNS[id].name));
     }));
   }
@@ -129,10 +135,14 @@ export class Brush {
     const p = this.pts; let len = 0;
     for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
     if (len < 70) { this.pts = []; return; }
-    const flat = packStroke(p), read = flat && readStroke(flat, this.practice ? PATTERN_IDS : knownPats());
+    const flat = packStroke(p), read = flat && readStroke(flat, this.practice || this.cb ? PATTERN_IDS : knownPats());
     if (!read) return this._miss(this.guide ? '무늬가 흐트러졌습니다. 점선을 따라 한 번에 그어 보세요.' : '알아볼 수 없는 무늬입니다. 한 번에 이어 그어 보세요.');
     if (this.practice) { this._result(read); this.game.sfx.play(read.grade === 4 ? 'seal4' : 'seal'); return; }
     if (this.at && read.id !== this.at.pat) return this._miss(`${josa(PATTERNS[read.id].name, '이', '가')} 아니라 ${PATTERNS[this.at.pat].name} 무늬가 어울리는 자리입니다.`);
+    if (this.cb) {
+      if (this.fix && read.id !== this.fix) return this._miss(`${josa(PATTERNS[read.id].name, '이', '가')} 아니라 ${PATTERNS[this.fix].name} 무늬가 어울리는 자리입니다.`);
+      const cb = this.cb; this._result(read); this.game.sfx.play(read.grade === 4 ? 'seal4' : 'seal'); this._close(); cb(read.id); return;
+    }
     this.sent = true; this.read = read;
     if (this.ready) net.send({ t: 'tal', a: 'draw', p: flat }); else this.pend = flat;
   }
@@ -195,13 +205,13 @@ export class Brush {
   }
 
   update(dt) {
-    const want = this.on && !this.practice ? 1 : 0; this.k += (want - this.k) * (1 - Math.exp(-dt * (want ? 9 : 6))); if (this.k < 0.004 && !want) this.k = 0;
+    const want = this.on && !this.practice && !this.cb ? 1 : 0; this.k += (want - this.k) * (1 - Math.exp(-dt * (want ? 9 : 6))); if (this.k < 0.004 && !want) this.k = 0;
     for (const e of this.game.ents.map.values()) if (e.brushing && !e.dead) this.fx.tip(e, dt);
     if (this._fade) { if (this.res) { this.res.t += dt; this._draw(this._fade.g, dt); if (this.res.t > 0.75) { this.res = null; this._fade = null; } } else this._fade = null; }
     if (!this.on) return;
     this.t += dt;
     if (!this.practice) {
-      this.game.cam.yaw += dt * 0.035;
+      if (!this.cb) this.game.cam.yaw += dt * 0.035;
       if (this.ready) this.left -= dt;
       this.bar.firstChild.style.transform = `scaleX(${clamp(this.left / this.sec, 0, 1)})`; this.bar.classList.toggle('hot', this.left < 1.6);
       if (this.left < -1.2 || (!this.ready && this.t > 6) || state.me.dead) { this._close(); return; }

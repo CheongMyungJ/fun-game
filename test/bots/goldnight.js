@@ -2,8 +2,8 @@
 import { GoldNight, BRIDGE1, STONE, SHADE, DOOR } from '../../shared/fold/goldnight.js';
 import { dist } from '../../shared/fold/body.js';
 
-export function playGold(seed = 1, { max = 300, log = null } = {}) {
-  const g = new GoldNight(seed), b = g.me, dt = 1 / 30; let t = 0, i = 0; const ev = [];
+export function playGold(seed = 1, { max = 300, log = null, use = null, each = null } = {}) {
+  const g = use || new GoldNight(seed), b = g.me, dt = 1 / 30; let t = 0, i = 0; const ev = [];
   const inp = { ix: 0, iz: 0, jump: false, hold: false, act: false, tal: '', yaw: Math.PI };
   const to = (x, z, v = 1) => { const dx = x - b.x, dz = z - b.z, L = Math.hypot(dx, dz) || 1; if (L < 0.25) return L; inp.ix = dx / L * v; inp.iz = dz / L * v; return L; };
   while (!g.over && t < max) {
@@ -25,7 +25,7 @@ export function playGold(seed = 1, { max = 300, log = null } = {}) {
       else if (dist(b, end) < (f.i ? 5 : 4.2) && f.wait > 0) to(end.x, end.z); else to(f.x, f.z, Math.min(1, dist(f, b) / 1.2));
     } else if (!g.shade.gone) { inp.yaw = 0; if (b.z > -124) to(0, -125); else if (g.shade.s < 0.55) to(SHADE.x, SHADE.z); }
     else to(DOOR.x, DOOR.z);
-    g.step(dt, inp); t += dt;
+    if (each) { if (each(dt, inp) === false) break; } else g.step(dt, inp); t += dt;
     for (const e of g.drain()) { ev.push(e.e); if (log && !['jump', 'land'].includes(e.e)) log(t.toFixed(1), e.e, e.why || e.n || '', b.x.toFixed(1), b.y.toFixed(1), b.z.toFixed(1)); }
   }
   return { g, t, ev };

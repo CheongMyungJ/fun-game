@@ -16,7 +16,7 @@ import { lookString, parseLook } from '@shared/looks.js';
 import { eliteGlow, coldMist, darkMist } from './combatfx.js';
 import { unmask, crashDown } from './reedfx.js';
 import { CLASSES } from '@shared/classes.js';
-import { NPCS, NODE_TYPES, SPAWNS } from '@shared/world.js';
+import { NPCS, NODE_TYPES, SPAWNS, npcHere } from '@shared/world.js';
 import { QUESTS } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM } from '@shared/protocol.js';
@@ -152,8 +152,7 @@ export class Entities {
       try { this._attach(ent, createCharacter({ classId: 'swordsman', npcLook: n.look, seed: strHash(n.id) })); } catch (e) { console.error('NPC 모델 실패', n.id, e); continue; }
       ent.plate = this._plate('p-npc', `<div class="pl-mark"></div><div class="pl-title">${n.title}</div><div class="pl-name">${n.name}</div>`);
       ent.plate.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
-      this.map.set(ent.id, ent);
-      this.npcs.push(ent);
+      (this._folk ||= []).push(ent);
     }
     this.refreshNpcMarkers();
   }
@@ -819,7 +818,13 @@ export class Entities {
   }
 
   // ---------------------------------------------------------- NPC 머리 위 표시(퀘스트)
+  // 어떤 임무를 마친 뒤에야 나타나는 이는 그때까지 세상에 없는 것으로 친다
+  _folkHere() {
+    const done = state.quests?.done || []; this.npcs.length = 0;
+    for (const ent of this._folk || []) { if (npcHere(ent.npc, done)) { this.npcs.push(ent); this.map.set(ent.id, ent); } else { this.map.delete(ent.id); ent.group.visible = false; ent.plate.style.display = ent.plate._disp = 'none'; } }
+  }
   refreshNpcMarkers() {
+    this._folkHere();
     const me = state.me;
     const q = state.quests || { active: {}, done: [] }, day = dayKey(serverNow());
     for (const ent of this.npcs) {

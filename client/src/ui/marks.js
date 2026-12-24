@@ -207,7 +207,7 @@ const ALIAS = {
   e_raid: 'boss', e_gold: 'coin', e_seal: 'geumjul',
   c_beom: 'fm_claw',
   s_weapon: 'c_swordsman', s_head: 'gat', s_face: 'mask', s_body: 'jeogori', s_back: 'cape', s_feet: 'kkotsin', s_acc: 'norigae',
-  n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse', n_magpie_kid: 'magpie', n_tteok: 'hamji', n_ropeman: 'dongajul', n_granny: 'f_yeo',
+  n_child: 'person', n_painter: 'brush', n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse', n_magpie_kid: 'magpie', n_tteok: 'hamji', n_ropeman: 'dongajul', n_granny: 'f_yeo',
 };
 
 export const hasMark = (name) => Object.hasOwn(M, name) || (Object.hasOwn(ALIAS, name) ? hasMark(ALIAS[name]) : hasUiIcon(name));
