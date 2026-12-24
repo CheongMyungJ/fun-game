@@ -702,7 +702,7 @@ export class Hud {
     const me = state.me;
     box.innerHTML = p.m.filter((x) => x.id !== me.id).map((x) => {
       const d = x.on ? Math.hypot(x.x - me.x, x.z - me.z) : 0;
-      return `<div class="pf${x.on ? '' : ' off'}" data-cid="${x.cid}"><span class="pf-g" style="--cls:${CLASSES[x.c]?.color || '#666'}">${mark('c_' + x.c)}</span><div><b>${p.lead === x.cid ? uiIcon('crown') : ''}${esc(x.n)}</b><small>Lv.${x.lv}${x.on ? (d > 60 ? ` · ${Math.round(d)}m` : '') : ' · 끊김'}</small><div class="bar hp"><i style="width:${x.on ? Math.max(0, Math.min(100, (x.hp / Math.max(1, x.mhp)) * 100)) : 0}%"></i></div></div></div>`;
+      return `<div class="pf${x.on ? '' : ' off'}" data-cid="${x.cid}"><span class="pf-g" style="--cls:${CLASSES[x.c]?.color || '#666'}">${mark('c_' + x.c)}</span><div><b>${p.lead === x.cid ? uiIcon('crown') : ''}${esc(x.n)}</b><small>Lv.${x.lv}${x.on ? (d > 60 && !state.run ? ` · ${Math.round(d)}m` : '') : ' · 끊김'}</small><div class="bar hp"><i style="width:${x.on ? Math.max(0, Math.min(100, (x.hp / Math.max(1, x.mhp)) * 100)) : 0}%"></i></div></div></div>`;
     }).join('');
   }
   refreshDots() {

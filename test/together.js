@@ -360,7 +360,8 @@ async function trace(srv) {
   a.send({ t: 'tr', a: 'words', w: 4 });
   await b.waitFor(tr('words', (g) => g.id === soul.id && g.w === 4), mb, 2000, '남길 말');
   // 남이 달랜다
-  const gold0 = b.me.gold; mb = b.mark();
+  const clear = async () => { b.cmd('/kill 45'); await sleep(450); };      // 이미 쫓아오던 놈이 있으면 달래다가 끊긴다
+  await clear(); const gold0 = b.me.gold; mb = b.mark();
   b.send({ t: 'tr', a: 'soothe', id: soul.id });
   await b.waitFor(tr('start'), mb, 1500, '달래기 시작');
   await b.waitFor(tr('done', (g) => g.who === '초롱' && g.gold > 0 && g.xp > 0), mb, 5000, '달램');
@@ -373,11 +374,11 @@ async function trace(srv) {
   await a.tp(-30, 120); a.cmd('/die'); const s2 = (await b.waitFor(tr('add', (g) => g.soul.n === '초롱'), mb, 2000, '두 번째 넋')).soul;
   await sleep(3600); a.send({ t: 'respawn' }); await a.waitFor((g) => g.t === 'revive', a.mark() - 5, 3000, '깨어남').catch(() => 0); await a.tp(-30, 121);
   ma = a.mark(); a.send({ t: 'tr', a: 'soothe', id: s2.id }); await a.waitFor(sys(/스스로 달랠 수 없/), ma, 1500, '제 넋');
-  a.close(); await sleep(80); mb = b.mark(); b.send({ t: 'tr', a: 'soothe', id: s2.id }); await b.waitFor(tr('done'), mb, 5000, '없는 사람의 넋');
+  a.close(); await clear(); mb = b.mark(); b.send({ t: 'tr', a: 'soothe', id: s2.id }); await b.waitFor(tr('done'), mb, 5000, '없는 사람의 넋');
   const n = new Bot('초롱'); Object.assign(n, { token: a.token, charId: a.charId, name: a.name }); await n.connect(a.token, a.charId); a = n;
   const late = await a.waitFor(msg('mail'), 0, 2500, '우편'); check('넋: 자리를 비운 사람에게도 보답이 남는다', late.list.filter((m) => m.kind === 'soul').length === 2, JSON.stringify(late.list.map((m) => m.kind)));
   // 나그네의 넋: 사연은 한 사람에게 한 번
-  mb = b.mark(); await b.tp(-44, 150.6); b.send({ t: 'tr', a: 'soothe', id: 'w01' });
+  await b.tp(-44, 150.6); await clear(); mb = b.mark(); b.send({ t: 'tr', a: 'soothe', id: 'w01' });
   const w = await b.waitFor(tr('done', (g) => g.id === 'w01'), mb, 5000, '나그네'); check('나그네: 사연이 책에 적힌다', w.fresh === 1 && w.tr.w.includes('w01'));
   mb = b.mark(); b.send({ t: 'tr', a: 'soothe', id: 'w01' }); b.send({ t: 'tr', a: 'soothe', id: 'constructor' }); b.send({ t: 'tr', a: 'soothe', id: 99999 }); b.send({ t: 'tr' }); await sleep(250);
   check('나그네: 같은 날 두 번은 안 된다', !b.log.slice(mb).some(tr('start')));

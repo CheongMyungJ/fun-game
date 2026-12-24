@@ -6,6 +6,7 @@ import { walkable, inTown } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ITEMS } from '../../shared/items.js';
 import { chron, traceState, restoreTrace, traceForget, sanitizeTr, newTrace } from '../../server/game/trace.js';
+import { Sim } from '../sim.js';
 
 test('나그네 스물넷은 저마다의 사연과 설 자리가 있다', () => {
   assert.equal(WANDERERS.length, 24); assert.equal(new Set(WANDERERS.map((w) => w.id)).size, 24);
@@ -47,4 +48,15 @@ test('있었던 일은 정해진 수만 남고, 저장했다 되살아나며, �
   traceForget(next, 9); assert.equal(next.trace.souls.size, 0); assert.ok(!next.trace.chron.some((e) => e.id === 9) && !next.trace.owe.has(9));
   for (const bad of [null, 5, { souls: [null, { id: 1 }], chron: [{}, null], owe: [[1], 'x'] }]) { const w = { trace: newTrace(), clock: () => now, sendAll() {} }; restoreTrace(w, bad); assert.equal(w.trace.souls.size + w.trace.chron.length + w.trace.owe.size, 0); }
   assert.equal(new Set(WORDS).size, WORDS.length);
+});
+
+test('넋을 달래는 동안에는 몬스터가 먼저 덤비지 않는다. 이미 쫓던 놈은 덤빈다', () => {
+  const sit = (chased) => {
+    const s = new Sim(), w = WANDERERS[0], p = s.join('mage', 12, [w.x + 1, w.z]);
+    if (chased) { s.mob('wolf', w.x + 9, w.z); s.run(1.2); }
+    s.send(p, { t: 'tr', a: 'soothe', id: w.id }); assert.ok(p.gather?.soul, '앉는다');
+    if (!chased) s.mob('wolf', w.x + 6, w.z);
+    s.run(SOUL.ms / 1000 + 0.4); return p.out.some((m) => m.t === 'tr' && m.s === 'done');
+  };
+  assert.equal(sit(false), true); assert.equal(sit(true), false);
 });

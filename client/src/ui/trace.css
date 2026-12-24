@@ -7,7 +7,7 @@
 @keyframes cap-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 #trace-cap.off { opacity: 0; } #trace-cap small { font-size: 12px; color: #a9d8ff; } #trace-cap p { margin: 3px 0 0; font-family: var(--font-title); font-size: 17px; line-height: 1.45; word-break: keep-all; animation: soul-in 0.7s ease-out; } #trace-cap p.bye { color: #ffeec2; }
 #trace-cap span { display: flex; justify-content: center; gap: 5px; margin-top: 8px; } #trace-cap span i { width: 5px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); } #trace-cap span i.on { width: 14px; background: #9fdcff; }
-body.soul-scene #hud, body.soul-scene #plates { opacity: 0; pointer-events: none; transition: opacity 0.25s; } body.soul-scene #trace-cap { bottom: calc(26px + var(--safe-b)); }
+body.soul-scene #hud, body.soul-scene #plates, body.soul-scene .joy, body.soul-scene .joy-hint { opacity: 0; pointer-events: none; transition: opacity 0.25s; } body.soul-scene #trace-cap { bottom: calc(26px + var(--safe-b)); }
 /* 쓰러졌을 때 남길 말 */
 .death-soul { display: flex; flex-direction: column; align-items: center; gap: 7px; max-width: min(640px, 82vw); margin-top: 2px; animation: soul-in 0.8s ease-out 0.4s both; }
 .death-soul small { font-size: 12.5px; color: #bfe4ff; } .death-soul div { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }

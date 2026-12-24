@@ -125,6 +125,7 @@ function findTarget(world, m, range, any = false) {
       if (!validTarget(p)) continue;
       const d = Math.hypot(p.x - m.x, p.z - m.z);
       if (d > bestD) continue;
+      if (!any && !m.run && p.gather?.soul) continue;      // 넋을 달래는 사람에게는 먼저 덤비지 않는다(이미 쫓던 놈은 그대로 덤빈다)
       if (!any && p.form && fooled(m, p)) { if (p.form === 'beom' && d < FORM.calm && !m.run && !m.def.sham) m.runUntil = world.now + 1800; continue; }
       bestD = d; best = p;
     }

@@ -144,9 +144,10 @@ export class Trace {
     }
     if (this.tell) { this.tell.t += dt; if (this.tell.t >= LINE + (this.tell.i >= 0 ? this.tell.lines[this.tell.i].length * 0.028 : 0)) this._next(); }
     this.flies = this.flies.filter((f) => f.update(dt, g.fx) || (f.dispose(), false));
-    const cam = g.world.camera, W = this.near.size ? (this.wisps ||= new Wisps(g.world.scene)) : this.wisps; W?.begin();
-    for (const n of [...this.near.values()]) {
-      n.t += dt; const d = Math.hypot(n.s.x - me.x, n.s.z - me.z), day = 1 - Math.min(1, Math.max(0, (g.world.night ?? 0))), show = d < SEE - 6 ? 1 : 0;
+    const cam = g.world.camera, W = this.near.size ? (this.wisps ||= new Wisps(g.world.scene)) : this.wisps; W?.begin(); const said = [];
+    for (const n of this.near.values()) n.d = Math.hypot(n.s.x - me.x, n.s.z - me.z);
+    for (const n of [...this.near.values()].sort((p, q) => p.d - q.d)) {
+      n.t += dt; const d = n.d, day = 1 - Math.min(1, Math.max(0, (g.world.night ?? 0))), show = d < SEE - 6 ? 1 : 0;
       n.a += ((n.gone ? 1 : this.cine && this.cine.id !== n.s.id ? 0 : show) - n.a) * Math.min(1, dt * 1.6); if (n.gone) { n.gone += dt / 2.2; if (n.gone >= 1) { this._drop(n); continue; } }
       if (this.busy === n.s.id) n.calm = Math.min(1, n.calm + dt / 2.6); else if (!n.hold) n.calm = Math.max(0, n.calm - dt);
       if (n.m) {
@@ -155,7 +156,9 @@ export class Trace {
       }
       const k = n.a * (1 - n.gone); if (W && d < SEE) { const wan = !!n.s.story, y = n.y + (n.m ? 2.05 : 1.2); for (let i = 0; i < (n.m ? 3 : 1); i++) { const a = n.t * (0.7 + i * 0.13) + i * 2.1, r = n.m ? 0.62 + 0.1 * Math.sin(n.t + i) : 0.15; W.add(n.s.x + Math.cos(a) * r, y - i * 0.45 + Math.sin(n.t * 1.7 + i) * 0.12, n.s.z + Math.sin(a) * r, i ? 0.8 : 1.5, k * (0.55 + (1 - day) * 0.35) * (i ? 0.6 : 1), wan ? 1 : 0, (n.r + i * 0.31) % 1); } }
       // 이름과 남긴 말
-      if (d < 11 && !n.gone && !state.me.dead && !g.photo.on && !g.tale.on && !g.nm.on) { if (!n.el) { n.el = this._label(n); n.w = n.s.w; g.ents.platesEl.appendChild(n.el); } if (n.w !== n.s.w) { n.el.remove(); n.el = null; } else { _v.set(n.s.x, n.y + (n.m ? (n.s.story ? n.m.height : 1.15) + 0.42 : 1.7), n.s.z).project(cam); placeBubble(n.el, _v); } } else if (n.el) { n.el.remove(); n.el = null; }
+      const say = d < 11 && !n.gone && !said.some((q) => Math.hypot(q.x - n.s.x, q.z - n.s.z) < 4.5);      // 넋이 모여 있으면 가까운 하나만 말한다
+      if (say) said.push(n.s);
+      if (say && !state.me.dead && !g.photo.on && !g.tale.on && !g.nm.on) { if (!n.el) { n.el = this._label(n); n.w = n.s.w; g.ents.platesEl.appendChild(n.el); } if (n.w !== n.s.w) { n.el.remove(); n.el = null; } else { _v.set(n.s.x, n.y + (n.m ? (n.s.story ? n.m.height : 1.15) + 0.42 : 1.7), n.s.z).project(cam); placeBubble(n.el, _v); } } else if (n.el) { n.el.remove(); n.el = null; }
     }
     const r = g.world.renderer; W?.end(dt, r.domElement.height, cam.fov);
   }
