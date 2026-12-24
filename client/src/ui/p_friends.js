@@ -25,7 +25,7 @@ export function textInput(attrs, onEnter) {
 }
 
 export function friendsView(ctx) {
-  const add = () => { const n = name.value.trim(); if (n) net.send({ t: 'friendReq', n }); name.value = ''; };
+  const add = () => { const n = name.value.trim(); if (!n) { ctx.notice('신청할 사람의 이름을 적어 주세요.', 'warn'); name.focus(); return; } net.send({ t: 'friendReq', n }); name.value = ''; };
   const name = textInput({ maxlength: 10, placeholder: '이름을 적어 친구 신청', enterkeyhint: 'send' }, add);
   const who = (f, small) => [badge(f.c, true), h('div', { class: 'pp-txt' }, h('b', null, f.n), h('small', null, small))];
   const job = (f) => `Lv.${f.lv} ${CLASSES[f.c]?.name || ''}`;

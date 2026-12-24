@@ -90,13 +90,13 @@
 }
 .st-bars { width: calc(166 * var(--u)); }
 .st-name { font-weight: 700; font-size: calc(12.5 * var(--u)); line-height: 1.25; text-shadow: var(--shade); margin-bottom: calc(3 * var(--u)); }
-.bar { position: relative; height: calc(12 * var(--u)); background: rgba(10, 14, 20, 0.6); border-radius: calc(3 * var(--u)); overflow: hidden; margin-bottom: calc(3 * var(--u)); }
+.bar { position: relative; height: calc(13 * var(--u)); background: rgba(10, 14, 20, 0.6); border-radius: calc(3 * var(--u)); overflow: hidden; margin-bottom: calc(3 * var(--u)); }
 .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transition: width 0.18s; }
-.bar span { position: absolute; inset: 0; text-align: center; font-size: calc(9.5 * var(--u)); line-height: calc(12 * var(--u)); font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(6, 10, 16, 0.7); }
+.bar span { position: absolute; inset: 0; text-align: center; font-size: calc(10.5 * var(--u)); line-height: calc(13 * var(--u)); font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(6, 10, 16, 0.7); }
 .bar.hp i { background: linear-gradient(90deg, #dd4438, #fa7364); }
 .bar.hp.low { animation: lowhp 0.7s infinite; }
 .bar.mp i { background: linear-gradient(90deg, #2f82da, #5fb6ff); }
-.bar.mp { height: calc(9 * var(--u)); } .bar.mp span { line-height: calc(9 * var(--u)); font-size: calc(8 * var(--u)); }
+.bar.mp { height: calc(10.5 * var(--u)); } .bar.mp span { line-height: calc(10.5 * var(--u)); font-size: calc(9.2 * var(--u)); }
 .bar.sta { height: calc(3 * var(--u)); width: 100%; border-radius: 2px; } .bar.sta i { background: var(--sta); transition: none; }
 .bar.sta.flash { animation: flash 0.35s 2; }
 @keyframes lowhp { 50% { box-shadow: 0 0 0 2px #ff5a4c; } }
@@ -140,7 +140,9 @@
 .hud-zone span { display: inline-block; margin-top: calc(4 * var(--u)); padding-top: calc(5 * var(--u)); border-top: 1px solid rgba(255, 255, 255, 0.55); font-size: calc(12 * var(--u)); font-weight: 500; color: #fff; text-shadow: var(--shade); }
 .hud-zone.show { animation: zone 3.2s ease-out; }
 @keyframes zone { 0% { opacity: 0; letter-spacing: 0.25em; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
-.hud-boss { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); width: min(36%, 310px); text-align: center; }
+/* 동료 얼굴(둘까지)과 메뉴 단추 사이. 좁은 화면에서는 그 아랫줄 */
+.hud-boss { position: absolute; left: calc(34px + var(--safe-l) + 316 * var(--u)); right: calc(22px + var(--safe-r) + 246 * var(--u)); top: calc(8px + var(--safe-t)); max-width: 330px; margin: 0 auto; text-align: center; }
+@media (max-width: 739px) { .hud-boss { left: 30%; right: 30%; top: calc(8px + var(--safe-t) + 50 * var(--u)); } .hud-boss:not(.hidden) + .hud-scene { top: calc(94 * var(--u) + var(--safe-t)) !important; } }
 .plate.p-mon.inbar { visibility: hidden; }
 .boss-name { font-weight: 700; color: #fff; text-shadow: var(--shade); font-size: calc(13 * var(--u)); margin-bottom: 3px; }
 .boss-name small { margin-left: 7px; font-size: 0.78em; font-weight: 500; color: #e0d6d6; }
@@ -228,7 +230,7 @@
 .hud-menu button svg, .hud-more button svg { width: calc(23 * var(--u)); height: calc(23 * var(--u)); color: #fff; filter: drop-shadow(0 1px 2px rgba(6, 10, 16, 0.75)); }
 .dot { position: absolute; right: calc(8 * var(--u)); top: calc(4 * var(--u)); width: 7px; height: 7px; border-radius: 50%; background: #ff4f40; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95); }
 .hud-menu button.down, .hud-more button.down { background: var(--fill-3); }
-.hud-more { position: absolute; right: calc(12px + var(--safe-r) + 112 * var(--u)); top: calc(10px + var(--safe-t) + 50 * var(--u)); display: grid; grid-template-columns: repeat(5, auto); gap: calc(4 * var(--u)) calc(6 * var(--u)); padding: calc(8 * var(--u)); background: rgba(16, 22, 30, 0.93); border-radius: 14px; box-shadow: 0 10px 30px rgba(4, 7, 12, 0.45); pointer-events: auto; }
+.hud-more { position: absolute; z-index: 6; right: calc(12px + var(--safe-r) + 112 * var(--u)); top: calc(10px + var(--safe-t) + 50 * var(--u)); display: grid; grid-template-columns: repeat(5, auto); gap: calc(4 * var(--u)) calc(6 * var(--u)); padding: calc(8 * var(--u)); background: rgba(16, 22, 30, 0.93); border-radius: 14px; box-shadow: 0 10px 30px rgba(4, 7, 12, 0.45); pointer-events: auto; }
 .hud-more button { width: calc(52 * var(--u)); height: calc(50 * var(--u)); text-shadow: none; } .hud-more button svg { filter: none; }
 
 /* ---------------- 알림 ---------------- */
@@ -256,6 +258,7 @@
 .hud-fish { position: absolute; left: 50%; top: calc(14 * var(--u) + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 9px 18px; border-radius: 10px; background: rgba(12, 17, 24, 0.76); font-weight: 700; }
 .fish-icon svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); display: block; }
 .fish-text { display: flex; align-items: center; gap: 6px; } .fish-text svg { width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: -4px 0; }
+@media (max-width: 739px) { .hud-fish { top: calc(54 * var(--u) + var(--safe-t)); } }      /* 좁은 화면에서는 동료 얼굴과 메뉴 단추 사이가 좁아 한 줄 내린다 */
 .hud-fish.bite { background: var(--accent); animation: shake 0.25s infinite; color: var(--on-accent); }
 .hud-fish.good { color: var(--good); } .hud-fish.bad { color: var(--paper-dim); }
 @keyframes shake { 25% { transform: translateX(-50%) rotate(-2deg); } 75% { transform: translateX(-50%) rotate(2deg); } }
@@ -582,7 +585,7 @@
 .eh-x { width: 34px; height: 34px; display: grid; place-items: center; color: var(--paper-2); } .eh-x svg { width: 18px; height: 18px; }
 .eh-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 10px 10px; touch-action: pan-y; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
 .eh { position: relative; padding: 0 0 5px; border-radius: 11px; background: var(--fill-2); font-size: 10.5px; font-weight: 600; color: var(--paper); overflow: hidden; }
-.eh .pic { display: block; width: 100%; aspect-ratio: 1; background: linear-gradient(#4a6078, #2c3a4a); } .eh span { display: block; margin-top: 4px; white-space: nowrap; }
+.eh .pic { display: block; width: 100%; height: auto; aspect-ratio: 1; background: linear-gradient(#4a6078, #2c3a4a); } .eh span { display: block; margin-top: 4px; white-space: nowrap; }
 .eh.on { background: var(--accent); color: #1a130a; } .eh:active { filter: brightness(1.2); }
 .emo-mark { position: absolute; z-index: 5; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; animation: emoup 1.4s ease-out forwards; }
 .emo-mark svg { width: 100%; height: 100%; display: block; } .emo-mark b { font-style: normal; font-size: 19px; font-weight: 800; color: #fff; -webkit-text-stroke: 3.5px #2a1c30; paint-order: stroke fill; }

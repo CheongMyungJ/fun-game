@@ -30,7 +30,7 @@ export function guildView(ctx) {
   let found = null, asked = false, pick = 0, had = !!state.guild;
   const find = () => net.send({ t: 'guildFind', q: q.value.trim() });
   const q = textInput({ maxlength: 8, placeholder: '문파 이름으로 찾기', enterkeyhint: 'search' }, find);
-  const make = () => { const n = name.value.trim(); if (n) net.send({ t: 'guildMake', n }); };
+  const make = () => { const n = name.value.trim(); if (n) net.send({ t: 'guildMake', n }); else { ctx.notice('문파 이름을 적어 주세요.', 'warn'); name.focus(); } };
   const name = textInput({ maxlength: 8, placeholder: '문파 이름 (2~8자)' }, () => {});
 
   // ---------------------------------------------------------- 문파가 없을 때

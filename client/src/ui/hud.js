@@ -217,6 +217,8 @@ export class Hud {
     press(this.q('.hm-help'), () => net.send({ t: 'home', a: 'help' }));
     press(this.q('.hm-note'), () => { g.input.reset(); openPanel('homeNote'); });
     press(this.q('.menu-more'), () => { this.q('.hud-more').classList.toggle('hidden'); g.sfx.play('ui'); });
+    // 펼친 메뉴는 다른 곳을 누르면 접힌다
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.hud-more, .menu-more')) this.q('.hud-more').classList.add('hidden'); }, true);
     press(this.q('.hud-map'), () => { g.input.reset(); openPanel('map'); });
     press(this.q('.death-btn'), () => { if (state.run?.d) net.send({ t: 'respawn' }); else if (state.run) net.send({ t: 'trialLeave' }); else if (serverNow() >= this.deathAt) net.send({ t: 'respawn' }); });
     press(this.q('.duel-quit'), () => net.send({ t: 'duelQuit' }));
@@ -587,13 +589,20 @@ export class Hud {
   toast(text, kind = 'info', quiet = false) {
     if (!text) return;
     const box = this.q('.hud-toasts');
-    const el = document.createElement('div');
-    el.className = 'toast ' + (kind || 'info');
-    el.textContent = text;
-    box.appendChild(el);
-    while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => el.classList.add('out'), 2600);
-    setTimeout(() => el.remove(), 3100);
+    // 같은 말이 아직 떠 있으면 줄을 늘리지 않고 그 줄을 더 오래 둔다
+    let el = [...box.children].find((e) => e.textContent === text && !e.classList.contains('out'));
+    const again = !!el;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast ' + (kind || 'info');
+      el.textContent = text;
+      box.appendChild(el);
+      while (box.children.length > 3) box.firstChild.remove();
+    }
+    clearTimeout(el.t1); clearTimeout(el.t2);
+    el.t1 = setTimeout(() => el.classList.add('out'), 2600);
+    el.t2 = setTimeout(() => el.remove(), 3100);
+    if (again) return;
     if (kind === 'warn' && !quiet) this.game.sfx.play('fail');
   }
 

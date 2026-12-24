@@ -105,7 +105,7 @@ export function characterPanel(ctx, arg) {
         const it = eq[s];
         const st = it ? equipStats(it) : null;
         const sum = st ? [st.atk && `공 +${st.atk}`, st.def && `방 +${st.def}`, st.hp && `체 +${st.hp}`, st.crit && `치 +${pct(st.crit)}`].filter(Boolean).join(' ') : '';
-        return h('button', { class: 'ch-slot' + (sel === s ? ' sel' : '') + (it ? '' : ' none'), onclick: it ? () => { sel = sel === s ? null : s; ctx.refresh(); } : null },
+        return h('button', { class: 'ch-slot' + (sel === s ? ' sel' : '') + (it ? '' : ' none'), onclick: () => { sel = sel === s ? null : s; ctx.refresh(); } },
           itemTile(it, { mark: 's_' + s }),
           h('span', { class: 'ch-slot-txt' },
             h('small', null, EQUIP_SLOT_NAMES[s], sum ? h('i', null, sum) : null),
@@ -134,7 +134,12 @@ export function characterPanel(ctx, arg) {
 
       const it = sel ? eq[sel] : null;
       const eslot = sel;
-      const right = it
+      // 빈 칸을 누르면 가방에서 그 칸에 찰 수 있는 것을 보여 준다
+      const fits = () => (state.inv || []).map((x, i) => [x, i]).filter(([x]) => x && ITEMS[x.id].type === 'equip' && ITEMS[x.id].slot === sel && !equipBlock(x, me));
+      const empty = () => { const list = fits(); return h('div', { class: 'scroll', 'data-scroll': 'che' }, h('h4', null, `${EQUIP_SLOT_NAMES[sel]} 칸이 비어 있습니다`),
+        list.length ? h('div', { class: 'ch-fits' }, list.map(([x, i]) => h('button', { class: 'row', onclick: () => net.send({ t: 'equip', slot: i }) }, itemTile(x, { cls: 'mini' }), h('b', { style: { color: itemColor(x) } }, itemLabel(x)), h('em', null, '착용'))))
+          : h('p', { class: 'muted' }, '가방에 이 칸에 찰 물건이 없습니다. 몬스터를 잡거나 대장간에서 만들 수 있습니다.')); };
+      const right = sel && !it ? empty() : it
         ? detailBox('chd', itemDetail(it, { me }), [h('button', { class: 'btn', onclick: () => net.send({ t: 'unequip', eslot }) }, '해제')])
         : h('div', { class: 'scroll', 'data-scroll': 'chb' }, h('h4', null, '능력치'), stats, extras, buffBox);
       view ||= newDressView();

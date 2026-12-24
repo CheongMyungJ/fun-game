@@ -136,7 +136,8 @@ export class Riding {
   get dashing() { return serverNow() < this.dashUntil; }
   speed() { const h = myHorse(); return h ? horseSpeed(h) * (this.dashing ? HORSE.dash.mult : 1) : 6.5; }
 
-  toggle() { if (this.on) { this.game.nav.onFoot = true; this.off(); } else this.call(); }
+  // 공격이나 구르기 중에 눌렀으면 그 동작이 끝나는 대로 부른다
+  toggle() { this.wish = 0; if (this.on) { this.game.nav.onFoot = true; this.off(); } else if (!this.call() && state.horses.on && (this.game.player.busy() || this.game.player.dodge)) this.wish = performance.now() + 1500; }
   // quiet: 길 안내가 스스로 부를 때
   call(quiet = false) {
     const p = this.game.player, now = performance.now();
@@ -145,7 +146,8 @@ export class Riding {
       if (!quiet) { events.emit('sys', { text: state.me.lv < HORSE.need ? `말은 ${HORSE.need}레벨부터 길들일 수 있습니다.` : '아직 말이 없습니다. 들판에서 들말을 길들여 보세요.', kind: 'info' }); if (state.me.lv >= HORSE.need) openPanel('horse'); }
       return false;
     }
-    if (state.run || state.duel || state.carry || p.busy() || p.dodge) return false;
+    if (p.busy() || p.dodge) return false;
+    if (quiet && (state.run || state.duel || state.carry)) return false;      // 눌러서 부를 때는 서버가 까닭을 알려 준다
     this.wait = now;
     p.cancelChannel();
     net.send({ t: 'ride', on: 1 });
@@ -262,6 +264,7 @@ export class Riding {
   begin() { this._nd = 1e9; this._n = null; }
   update(dt) {
     const g = this.game, me = g.ents.me;
+    if (this.wish) { if (this.on || performance.now() > this.wish || this.call()) this.wish = 0; }
     this.near = this._n || null;
     if (this.near && !this.on && !this.tame && g.player.inputMoving) this._tip();
     for (let i = this.loose.length - 1; i >= 0; i--) {

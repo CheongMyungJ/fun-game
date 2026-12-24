@@ -380,6 +380,7 @@ export class Tale {
   // 곁에 있는 동료에게 할 이야기가 있으면 손쓰기 단추에 나온다(다른 할 일이 없을 때만)
   interact() {
     const id = state.mates?.on[0]; if (!id || this.on || state.run || state.room || !this.ready(id)) return null;
+    if (this.game.hud.bossEnt || (this.game.foughtAt && this.game.ents.clock - this.game.foughtAt < 5)) return null;      // 싸우는 동안에는 단추가 앞을 가리지 않게
     const e = this.beside(id), me = this.game.ents.me; if (!e || Math.hypot(e.x - me.x, e.z - me.z) > 5.5) return null;
     return { type: 'tale', key: id, label: '이야기', icon: 'chat' };
   }

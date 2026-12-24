@@ -57,3 +57,10 @@ test('쉴 새 없이 오는 소식에는 창을 다시 그리지 않고, 대화�
   for (const k of often) assert.ok(vitals.includes(`'${k}'`), `초마다 오는 ${k}`);
   for (const [, sel] of read('client/src/ui/talk.css').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*animation:\s*tk-(?:in|rise)/g)) assert.match(sel, /\.fresh|\.pn-talk/, sel.trim());
 });
+
+// 손쓰기 단추: 낚시·채집·길들이기를 하는 동안에는 동료의 ‘이야기’가 끼어들지 않는다(입질 때 당기려다 대화가 열렸다)
+test('낚시하거나 말을 길들이는 동안, 또 싸우는 동안에는 이야기 단추가 나오지 않는다', () => {
+  const read = (f) => readFileSync(new URL('../../client/src/' + f, import.meta.url), 'utf8');
+  assert.match(read('player.js'), /if \(!it && !this\.fishing && !this\.game\.riding\.tame\) it = this\.game\.tale\.interact\(\)/);
+  assert.match(read('tale.js').match(/\n  interact\(\) \{[^]*?\n  \}/)[0], /bossEnt \|\|.*foughtAt/);
+});
