@@ -1,4 +1,7 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { cleanDos, FORM_IDS, SECRETS } from '../../shared/forms.js';
+import { sendDos } from './form.js';
+import { inkOut } from './talisman.js';
 import { MATES } from '../../shared/mates.js';
 import { joinMate, setBond } from './mates.js';
 import { setTale } from './tale.js';
@@ -240,6 +243,9 @@ function cheat(world, p, cmd, a) {
       if (a[0]) world.setFront({ id: a[0], v: clamp(Number(a[1]) || 1, 0.3, 1), at: now });
       break;
     }
+    case 'form':          // /form: 둔갑 넷과 부적을 모두 익힌다. /form all: 숨은 자리까지
+      p.dos = cleanDos({ f: FORM_IDS, tal: 1, s: a[0] === 'all' ? SECRETS.map((s) => s.id) : a[0] === 'none' ? [] : p.dos.s }); p.ink = { n: 9, at: world.now }; recalc(p); sendDos(world, p); break;
+    case 'ink': p.ink = { n: 9, at: world.now }; world.send(p, { t: 'ink', ink: inkOut(world, p) }); break;
     case 'awk':           // 각성을 켜고 끈다
       if (p.awk.on) { p.awk.on = 0; p.two = 0; world.send(p, { t: 'awk', s: 'end', why: 'quit', sec: 0, awk: p.awk }); } else awaken(world, p);
       break;

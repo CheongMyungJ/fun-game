@@ -7,6 +7,7 @@ import { walkable, inTown } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { nameProblem } from '../filter.js';
 import { countItem, removeItem } from './inventory.js';
+import { releaseForm } from './form.js';
 import { stopLife } from './life.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
@@ -56,8 +57,9 @@ function rideProblem(world, p) {
 }
 
 export function handleRide(world, p, msg) {
-  if (!msg.on) return dismount(world, p);
+  if (!msg.on) return p.ride && dismount(world, p);
   if (p.ride) return;
+  if (p.form) releaseForm(world, p, 'act');
   const h = active(p), why = h ? rideProblem(world, p) : '아직 말이 없습니다. 들판에서 들말을 길들여 보세요.';
   if (why) { world.sys(p, why, 'warn'); return world.send(p, { t: 'ride', id: p.id, h: '', no: 1 }); }
   stopLife(world, p, '');
@@ -68,6 +70,7 @@ export function handleRide(world, p, msg) {
 
 // why: '' 스스로 내림 | 'fall' 떨어짐 | 'act' 싸우거나 손을 쓰느라 내림
 export function dismount(world, p, why = '') {
+  if (p.form) return releaseForm(world, p, why === 'fall' ? 'dead' : 'act');      // 손을 쓰는 일은 사람의 몸으로만 한다
   if (!p.ride) return;
   p.ride = null;
   p.dashUntil = 0;

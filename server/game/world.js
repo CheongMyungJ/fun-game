@@ -29,6 +29,9 @@ import { updateMates, matesSecond, syncBand, clearBand } from './mates.js';
 import { updateEffects } from './effects.js';
 import { updateScenes, scanScenes } from './errand.js';
 import { homeLeave } from './home.js';
+import { createShells, formSecond, releaseForm } from './form.js';
+import { closeDraw } from './talisman.js';
+import { landNo } from '../../shared/world.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
 import { dayKey } from '../../shared/daily.js';
 import { refreshCollect } from './quests.js';
@@ -101,6 +104,7 @@ export class World {
       this.grid.add(node);
     }
     createHerds(this);
+    createShells(this);
     this.booting = false;
   }
 
@@ -223,7 +227,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, fm: e.form || undefined, y: e.y, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
@@ -263,7 +267,8 @@ export class World {
   teleport(p, x, z, r, grid = p.grid) {
     stopLife(this, p, null); standUp(this, p);
     if (p.tame) endTame(this, p, '');
-    if (grid !== p.grid) dismount(this, p);
+    if (p.form) { if (grid !== p.grid || landNo(z) !== p.land) releaseForm(this, p, 'move'); else { p.y = undefined; p.away = false; } }
+    if (grid !== p.grid) { dismount(this, p); closeDraw(this, p); }
     const leave = JSON.stringify({ t: 'leave', ids: [p.id] });
     const forget = (c) => { for (const q of c.players) if (q !== p && q.known.delete(p.id)) this.send(q, leave); };
     gridOf(this, p).forNear(p.cell, forget);
@@ -402,7 +407,7 @@ export class World {
           if (e === p) continue;
           vis.add(e.id);
           if (!known.has(e.id)) { known.add(e.id); (enter ||= []).push(this.entityMsg(e)); }
-          else if (e.moved) (snap ||= []).push([e.id, r2(e.x), r2(e.z), r2(e.r), e.mv]);
+          else if (e.moved) (snap ||= []).push(e.y === undefined ? [e.id, r2(e.x), r2(e.z), r2(e.r), e.mv] : [e.id, r2(e.x), r2(e.z), r2(e.r), e.mv, e.y]);
         }
         for (const e of c.others) {
           if (e.only && !e.only(p)) continue;
@@ -470,6 +475,8 @@ export class World {
     for (const p of this.players.values()) {
       try { matesSecond(this, p, now); } catch (e) { this.fail('동료 살피기', e); }
       innSecond(this, p, now);
+      if (p.form) formSecond(this, p);
+      if (p.draw && now > p.draw.until + 600) closeDraw(this, p, 'late');
       if (now >= p.nextSaveAt) { p.nextSaveAt = now + 30000; this.savePlayer(p); }
       const hp = Math.max(0, Math.ceil(p.hp));
       if (hp !== p.lastHpB) this.sendHp(p);

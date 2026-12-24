@@ -80,6 +80,7 @@ add('food_jeon', { name: '해물전', type: 'consum', icon: '🥞', use: { buff:
 add('food_feast', { name: '산해진미 한 상', type: 'consum', icon: '🍱', use: { heal: 300, buff: { id: 'food', name: '산해진미', dur: 900, atk: 0.1, def: 0.1, mhp: 0.1, regen: 4 } }, value: 150, desc: '15분간 공격력·방어력·최대 체력 10% 증가, 초당 체력 4 회복.' });
 add('carrot', { name: '홍당무', type: 'consum', icon: '🥕', noUse: true, value: 3, buy: 12, desc: '말이 무척 좋아한다. 마구간에서 먹이면 배가 부르고 조금 자란다. 들말을 길들일 때 하나를 내밀면 훨씬 얌전해진다.' });
 add('food_kimchi', { name: '김치', type: 'consum', icon: '🥬', use: { buff: { id: 'food', name: '김치', dur: 900, crit: 0.04, regen: 2 } }, value: 34, desc: '15분간 치명타 확률 4% 증가, 초당 체력 2 회복.' });
+add('food_clam', { name: '조개탕', type: 'consum', icon: '🍲', use: { heal: 200, buff: { id: 'food', name: '조개탕', dur: 900, def: 0.1, regen: 7 } }, value: 60, desc: '15분간 방어력 10% 증가, 초당 체력 7 회복.' });
 add('food_hobak', { name: '호박죽', type: 'consum', icon: '🎃', use: { heal: 160, buff: { id: 'food', name: '호박죽', dur: 900, mhp: 0.1, regen: 6 } }, value: 48, desc: '15분간 최대 체력 10% 증가, 초당 체력 6 회복.' });
 add('food_bibim', { name: '비빔밥', type: 'consum', icon: '🍚', use: { heal: 120, buff: { id: 'food', name: '비빔밥', dur: 1200, atk: 0.09, crit: 0.03, def: 0.06 } }, value: 90, desc: '20분간 공격력 9%, 치명타 확률 3%, 방어력 6% 증가.' });
 add('food_sansam', { name: '산삼 백숙', type: 'consum', icon: '🍲', use: { heal: 600, buff: { id: 'food', name: '산삼 백숙', dur: 1800, atk: 0.12, mhp: 0.15, regen: 8 } }, value: 260, desc: '30분간 공격력 12%, 최대 체력 15% 증가, 초당 체력 8 회복.' });
@@ -93,6 +94,8 @@ add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 
 add('ssuk', { name: '쑥', type: 'mat', icon: '🌿', value: 3, desc: '들판에서 흔히 나는 약초.' });
 add('insam', { name: '인삼', type: 'mat', icon: '🫚', value: 14, desc: '숲 그늘에서 자라는 귀한 약초.' });
 add('yeongji', { name: '영지', type: 'mat', icon: '🍄', value: 32, desc: '깊은 산에서만 나는 영험한 버섯.' });
+add('clam', { name: '조개', type: 'mat', icon: '🐚', value: 12, desc: '깊은 물 밑에서 주운 조개. 수달로 둔갑해야 닿는다. 조개탕을 끓인다.' });
+add('pearl', { name: '진주', type: 'mat', icon: '⚪', value: 260, desc: '조개가 품고 있던 달빛 같은 구슬. 비싸게 팔린다.' });
 add('cabbage', { name: '배추', type: 'mat', icon: '🥬', value: 6, desc: '텃밭에서 거둔 속이 꽉 찬 배추.' });
 add('pepper', { name: '고추', type: 'mat', icon: '🌶️', value: 8, desc: '햇볕에 붉게 익은 고추.' });
 add('pumpkin', { name: '호박', type: 'mat', icon: '🎃', value: 18, desc: '담장 밑에서 누렇게 익은 호박.' });
@@ -313,6 +316,7 @@ export const RECIPES = [
   R('r_food_feast', 'cook', 'cook', 10, 80, { id: 'food_feast', n: 1 }, [{ tag: 'seafish', n: 2 }, { id: 'insam', n: 2 }, { id: 'yeongji', n: 1 }]),
 
   R('r_food_kimchi', 'cook', 'cook', 4, 20, { id: 'food_kimchi', n: 2 }, [{ id: 'cabbage', n: 3 }, { id: 'pepper', n: 3 }]),
+  R('r_food_clam', 'cook', 'cook', 4, 26, { id: 'food_clam', n: 1 }, [{ id: 'clam', n: 3 }]),
   R('r_food_hobak', 'cook', 'cook', 6, 26, { id: 'food_hobak', n: 2 }, [{ id: 'pumpkin', n: 2 }]),
   R('r_food_bibim', 'cook', 'cook', 9, 60, { id: 'food_bibim', n: 1 }, [{ id: 'cabbage', n: 2 }, { id: 'pepper', n: 2 }, { id: 'ssuk', n: 4 }, { id: 'yeongji', n: 1 }]),
   R('r_food_gomtang', 'cook', 'cook', 11, 70, { id: 'food_gomtang', n: 2 }, [{ id: 'toad_oil', n: 1 }, { id: 'seolsam', n: 1 }, { id: 'cabbage', n: 2 }]),

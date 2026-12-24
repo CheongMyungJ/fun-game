@@ -1,4 +1,7 @@
 // 플레이어 엔티티: 생성/저장/능력치/틱 갱신
+import { cleanDos } from '../../shared/forms.js';
+import { airborne, beastSpeed } from './form.js';
+import { inkOut } from './talisman.js';
 import { playerStats } from '../../shared/formulas.js';
 import { starterKit } from '../../shared/items.js';
 import { BAG, bagSize, STAMINA_MAX, STAMINA_REGEN, LIFE_SKILLS, MAX_LEVEL, LIFE_MAX_LEVEL, RUN_SPEED } from '../../shared/constants.js';
@@ -110,7 +113,7 @@ function sanitizeData(d, classId, lv) {
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv, bagSize(bag)), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
-    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos),
   };
   pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
@@ -157,6 +160,8 @@ export function createPlayer(id, ws, row, acc, now) {
     gather: null, fishing: null, duel: null, duelReqs: new Map(), lastDuelReqAt: 0,
     partyReqs: new Map(), lastPartyReqAt: 0, blocked: new Map(),
     guild: null, joins: [], fr: null, mail: new Map(), mailGot: new Set(), mailMore: false, noSave: false,   // 문파·친구·우편(together.js 가 채운다)
+    dos: d.dos, form: '', y: undefined, away: false, land: 0, safe: null, formAt: 0, formM: 0, leapUntil: 0, flapAt: 0, sniffAt: 0, scent: null, scared: null,      // 둔갑(form.js). y: 뜨거나 잠긴 높이, away: 손이 닿지 않는 곳
+    ink: { n: 9, at: now }, draw: null, drawAt: 0, lastTal: null,                                  // 부적(talisman.js)
     known: new Set(), dead: false, deadAt: 0,
     sent: { hp: -1, mp: -1, sta: -1, rage: 0 }, nextMeAt: 0, lastHpB: -1, nextSaveAt: now + 30000,
     chatTimes: [], lastChat: '', lastChatAt: 0, chatRepeat: 0, chatLog: [],
@@ -205,7 +210,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -218,10 +223,10 @@ export function saveData(p, now) {
     for (const k of BUFF_KEYS) if (b[k]) buff[k] = b[k];
     return { buff, remain: b.until - now };
   };
-  const at = p.ret || p;       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
+  const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
+    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }
 
@@ -246,7 +251,7 @@ export function isInvulnerable(p, now) {
 
 // 매 틱 갱신
 export function updatePlayer(world, p, now, dt) {
-  const ride = p.ride ? rideSpeed(p, now) * 1.15 : 0, cap = ride ? Math.max(BUDGET_CAP, ride * 1.1) : BUDGET_CAP;
+  const ride = p.ride ? rideSpeed(p, now) * 1.15 : p.form ? Math.max(BUDGET_RATE, beastSpeed(p) * 1.15) : 0, cap = ride ? Math.max(BUDGET_CAP, ride * 1.1) : BUDGET_CAP;
   if (p.budget < cap) p.budget = Math.min(cap, p.budget + (ride || BUDGET_RATE) * dt);
 
   if (p.buffs.length) {
@@ -265,7 +270,7 @@ export function updatePlayer(world, p, now, dt) {
   if (p.stealthUntil && now >= p.stealthUntil) { p.stealthUntil = 0; world.setSt(p, p.st & ~ST_STEALTH); }
 
   const s = p.stats;
-  if (p.sta < STAMINA_MAX) p.sta = Math.min(STAMINA_MAX, p.sta + STAMINA_REGEN * (1 + s.mods.sta) * dt);
+  if (p.sta < STAMINA_MAX && !(p.form && airborne(p))) p.sta = Math.min(STAMINA_MAX, p.sta + STAMINA_REGEN * (1 + s.mods.sta) * dt);
   if (p.mp < s.mmp) p.mp = Math.min(s.mmp, p.mp + s.mmp * 0.02 * (1 + s.mods.mpr) * dt);
   // 오래 싸우지 않으면 기세가 서서히 가라앉는다
   if (p.rage > 0 && now - p.lastCombatAt > 20000) p.rage = Math.max(0, p.rage - 3 * dt);

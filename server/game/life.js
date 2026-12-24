@@ -48,7 +48,7 @@ const gone = (node) => (node?.type === 'chest' ? '이미 누군가 열어 갔습
 export function handleGather(world, p, msg) {
   if (!isInt(msg.id, 1, 1e9) || p.dead || p.stunUntil > world.now) return;
   const node = world.nodes.get(msg.id);
-  if (!node) return;
+  if (!node || node.type === 'shell') return;      // 조개는 수달만 줍는다(form.js)
   if (Math.hypot(p.x - node.x, p.z - node.z) > INTERACT_RANGE + 1) return world.sys(p, '너무 멉니다.', 'warn');
   const type = NODE_TYPES[node.type];
   if (!node.up) return world.send(p, { t: 'gather', s: 'cancel', why: gone(node) });

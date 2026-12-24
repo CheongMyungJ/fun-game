@@ -24,6 +24,9 @@ export const DEEDS = [
   D('ult1', '싸움', 'ult', 100, '기세등등', '필살기 100번', 1500, [['essence', 20]], { name: '기세등등한', mods: { rage: 0.08 } }),
   D('parry1', '싸움', 'parry', 50, '되받는 칼', '되받아치기 50번', 1500, [['essence', 20]], { name: '되받아치는', mods: { def: 0.03 } }),
   D('cut1', '싸움', 'cut', 40, '맥을 끊다', '큰 기술을 40번 끊기', 2000, [['essence', 30]], { name: '맥을 끊는', mods: { stag: 0.06, boss: 0.02 } }),
+  D('tal1', '싸움', 'tal', 30, '붓끝의 불', '부적 30장 그리기', 800, [['pot_mp2', 10]]),
+  D('tal2', '싸움', 'talFine', 40, '신묘한 손', '신묘한 획으로 부적 40장 그리기', 5000, [['essence', 60]], { name: '붓끝이 신묘한', mods: { skill: 0.03 } }),
+  D('tal3', '싸움', 'talChain', 30, '두 획의 어울림', '부적을 이어 그려 30번 어우러지게 하기', 4000, [['essence', 50]], { name: '획을 잇는', mods: { cdr: 0.02 } }),
   D('duel1', '싸움', 'duel', 10, '겨루기', '결투 10번 승리', 1000, [['food_feast', 1]], { name: '승부사', mods: { sta: 0.05 } }),
 
   D('awaken', '싸움', 'awaken', 1, '그림자를 넘어', '각성하여 둘째 무기 얻기', 3000, [['essence', 40]], { name: '그림자를 넘은', mods: { atk: 0.02 } }),
@@ -60,6 +63,13 @@ export const DEEDS = [
   D('fishBig', '살림', 'bigFish', 15, '월척이오!', '월척 15마리 낚기', 2500, [['bait', 40]], { name: '월척꾼', mods: { gold: 0.05 } }),
   D('fishLegend', '살림', 'legendFish', 3, '전설을 낚은 손', '전설의 물고기 3종 낚기', 6000, [['essence', 80]], { name: '전설의 낚시꾼', mods: { regen: 3 } }),
   D('fineGather', '살림', 'fineGather', 50, '손끝이 맵다', '박자를 모두 딱 맞춰 50번 캐기', 2000, [['clear_quartz', 1]], { name: '손끝 매운', mods: { mpr: 0.12 } }),
+  D('secret1', '탐험', 'secret', 5, '숨은 자리를 찾아서', '숨은 자리 5곳 찾기', 800, [['essence', 15]]),
+  D('secret2', '탐험', 'secret', 15, '길 없는 길', '숨은 자리 15곳 찾기', 5000, [['essence', 60]], { name: '길 없는 길을 가는', mods: { sta: 0.06 } }),
+  D('secret3', '탐험', 'secret', 30, '산천의 벗', '숨은 자리 30곳 모두 찾기', 20000, [['pearl', 5]], { name: '산천의 벗', mods: { atk: 0.02, regen: 4 } }),
+  D('scare1', '탐험', 'scare', 40, '범이 나타났다', '범의 모습으로 마을 사람을 40번 놀래기', 1500, [['food_feast', 1]], { name: '곶감보다 무서운', mods: { boss: 0.02 } }),
+  D('fly1', '탐험', 'fly', 5000, '구름 위의 산책', '두루미로 5,000m 날기', 2500, [['essence', 40]], { name: '구름을 걷는', mods: { sta: 0.04 } }),
+  D('shell1', '살림', 'shell', 60, '물 밑의 살림', '수달로 조개 60개 줍기', 2000, [['pearl', 1]]),
+  D('dig1', '살림', 'dig', 30, '코가 밝은 사람', '여우로 땅에 묻힌 것 30번 파내기', 2500, [['essence', 40]], { name: '코가 밝은', mods: { luck: 0.04 } }),
   D('craft', '살림', 'craft', 100, '손끝의 재주', '요리나 제작 100번', 1500, [['stone_a', 3]], { name: '손재주꾼', mods: { gold: 0.06 } }),
   D('dress1', '살림', 'dress', 5, '옷이 날개', '꾸미기 장비 5가지 모으기', 500, [['c_body_saekdong', 1]]),
   D('dress2', '살림', 'dress', 20, '소문난 멋쟁이', '꾸미기 장비 20가지 모으기', 3000, [['c_head_crown', 1]], { name: '소문난 멋쟁이', mods: { gold: 0.05 } }),
@@ -79,5 +89,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

@@ -4,6 +4,7 @@
 import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry32, clamp } from './noise.js';
 import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
+import { stoneTop } from './stones.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
 import { STRUCTURES, LAYOUT, DECOR } from './town.js';
 import { TAVERNS, KEEPER, addTavern, innFloor, innWorld } from './tavern.js';
@@ -279,7 +280,7 @@ export function deckHeight(x, z) {
     const side = dx * sz - dz * sx;
     if (Math.abs(along) <= d.len / 2 && Math.abs(side) <= d.wid / 2) return d.y;
   }
-  return Math.max(plotFloor(x, z), innFloor(x, z));          // 집터의 집 바닥, 주막의 마루
+  return Math.max(plotFloor(x, z), innFloor(x, z), stoneTop(x, z));          // 집터의 집 바닥, 주막의 마루, 선바위 꼭대기
 }
 
 // 캐릭터가 서는 높이
@@ -464,6 +465,7 @@ export const NODE_TYPES = {
   ore_ice: { name: '얼음 수정', kind: 'ore', item: 'ice_crystal', n: [1, 2], lv: 11, dur: 3.4, respawn: 110, xp: 48 },
   herb_susu: { name: '붉은 수수', kind: 'herb', item: 'susu', n: [1, 2], lv: 12, dur: 3.0, respawn: 90, xp: 52 },
   wood_birch: { name: '자작나무', kind: 'wood', item: 'birch_log', n: [1, 2], lv: 9, dur: 3.0, respawn: 80, xp: 36 },
+  shell: { name: '조개', kind: 'shell', item: 'clam', n: [1, 2], lv: 1, dur: 2, respawn: 150, xp: 0 },       // 물 밑. 수달로 둔갑해야 보이고 줍는다(forms.js)
   chest: { name: '보물 궤짝', kind: 'chest', item: null, n: [1, 1], lv: 1, dur: 1.6, respawn: 1500, xp: 0 },   // 내용물은 그 자리의 지역 레벨로 정한다
 };
 export const NODE_KIND_VERB = { herb: '캐기', ore: '채광', wood: '벌목', chest: '열기' };
@@ -615,6 +617,7 @@ export const NPCS = [
   npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 10.6, 28, P + 0.5, ['trial', 'quest'], 'shaman'),
   npc('tailor_beomgol', '옥단', '침선장', 'beomgol', 12.3, 18.8, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew1'),
   npc('groom_beomgol', '막동', '마방지기', 'beomgol', 14.5, -33.5, -P / 2, ['stable', 'quest', 'shop'], 'groom', 'groom'),
+  npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_naru', '해랑', '나루 선주', 'naru', -2, -16, 0, ['quest'], 'elder'),

@@ -34,7 +34,7 @@ export function begin(world, p) {
   const run = { id: nextRunId(), grid: openGrid(), awk: true, state: 'ready', until: now + SHADOW.ready * 1000, pausedAt: 0, mons: new Set(), mem: [mem], boss: null, startAt: 0, sec: 0 };
   world.runs.set(run.id, run);
   world.runByChar.set(p.charId, run);
-  if (p.ride) dismount(world, p);
+  dismount(world, p);
   p.run = run; p.mem = mem; p.phoenixUsed = true; p.two = 0;
   p.ret = { x: p.x, z: p.z, r: p.r };
   world.teleport(p, ALTAR.x, ALTAR.z + 7, Math.PI, run.grid);

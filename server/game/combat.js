@@ -30,6 +30,10 @@ import { mateHit } from './mates.js';
 import { roomOk } from './home.js';
 import { standUp } from './inn.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
+import { beastWalk, beastHeight, beastMoved, formHurt, releaseForm } from './form.js';
+import { closeDraw } from './talisman.js';
+import { DRAW } from '../../shared/talisman.js';
+import { perk } from '../../shared/forms.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
 
 const PLAYER_RADIUS = 0.45;
@@ -52,12 +56,17 @@ function crossesSolid(x0, z0, x1, z1, dist) {
   return false;
 }
 
-// 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다
-export function applyMove(world, p, x, z, r, mv) {
+// 사람의 걸음으로 갈 수 있나
+const footWalk = (world, p, x, z, dist) => walkable(x, z) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
+
+// 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다. y: 뜨거나 잠긴 짐승의 높이
+export function applyMove(world, p, x, z, r, mv, y) {
   if (p.pullUntil > world.now) return false;
-  const dist = Math.hypot(x - p.x, z - p.z);
+  const dist = Math.hypot(x - p.x, z - p.z), y0 = p.y, away0 = p.away;
+  if (p.form) beastHeight(p, x, z, y);
   if (dist > 0.001) {
-    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
+    if (dist > p.budget + 0.6 || !(p.form ? beastWalk(world, p, x, z) : footWalk(world, p, x, z, dist))) {
+      p.y = y0; p.away = away0;
       world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z), up: onTop(p) ? 1 : undefined });
       world.metrics.moveRejects++;
       if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, x: r2(p.x), z: r2(p.z) });
@@ -68,7 +77,7 @@ export function applyMove(world, p, x, z, r, mv) {
     if (p.grip && dist > 0.15) p.grip = false;      // 움직이면 붙잡은 손이 풀린다
     p.x = x; p.z = z;
     gridOf(world, p).update(p);
-    if (p.ride) rideMoved(world, p, dist);
+    if (p.ride) rideMoved(world, p, dist); else if (p.form) beastMoved(world, p, dist);
     const act = p.gather || p.fishing;
     if (act && Math.hypot(x - act.x, z - act.z) > 0.6) stopLife(world, p, p.gather ? '움직여서 채집이 취소되었습니다.' : '움직여서 낚시가 취소되었습니다.');
   }
@@ -84,15 +93,17 @@ export function handleMv(world, p, msg) {
     if (Math.hypot(msg.x - p.x, msg.z - p.z) > 0.3) world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z), up: onTop(p) ? 1 : undefined });
     return;
   }
-  applyMove(world, p, msg.x, msg.z, msg.r, msg.m);
+  applyMove(world, p, msg.x, msg.z, msg.r, msg.m, msg.y);
 }
 
 export function handleDodge(world, p, msg) {
   const now = world.now;
   if (!isNum(msg.r) || p.dead || p.stunUntil > now) return;
   if (now - p.lastDodgeAt < 300) return;
+  if (p.form === 'du' && p.y !== undefined) return;      // 떠 있을 때는 날갯짓뿐이다
   if (p.tame) endTame(world, p, '');
-  dismount(world, p, 'act');
+  if (!p.form) dismount(world, p, 'act');
+  closeDraw(world, p);
   const cost = dodgeCost(p, DODGE.cost);
   if (p.sta < cost) { world.send(p, { t: 'castNo', k: 'dodge', why: 'sta' }); return; }
   p.sta -= cost;
@@ -106,7 +117,7 @@ export function handleDodge(world, p, msg) {
   stopLife(world, p, ''); standUp(world, p);
   p.parry = null; p.grip = false;
   if (p.coldK === 'rope' && p.coldUntil > now) { p.coldUntil = 0; world.sendNear(p, { t: 'cold', id: p.id, dur: 0, k: 'rope' }); }      // 구르면 감긴 줄이 풀린다
-  if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, 1);
+  if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, 1, msg.y ?? p.y);
   p.actReadyAt = now + DODGE.dur * 1000 * 0.8;
   p.sent.sta = Math.floor(p.sta);
   world.send(p, { t: 'me', sta: p.sent.sta });
@@ -123,11 +134,12 @@ export function handleCast(world, p, msg) {
   if (typeof k !== 'string' || k.length > 16 || !isNum(msg.r) || p.dead) return;
   const no = (why) => world.send(p, { t: 'castNo', k, why });
   if (p.stunUntil > now) return no('stun');
-  const a = buildAction(p.classId, k, p.sk);
+  if (p.form && p.form !== 'beom') releaseForm(world, p, 'act');
+  const beast = p.form === 'beom', a = buildAction(beast ? 'beom' : p.classId, k, p.sk);
   if (!a) return no('none');
   if (!a.basic && p.lv < a.lv && !(a.ult && p.run?.pro)) return no('lv');      // 첫 장면에서는 필살기를 미리 써 본다
   // 둘째 무기의 기술은 각성한 뒤, 그 무기를 들고 있을 때만 쓴다
-  if (a.swap !== undefined ? !canTwo(p) || p.two === a.swap : (a.two || 0) !== p.two) return no('two');
+  if (a.swap !== undefined ? !canTwo(p) || p.two === a.swap : !beast && (a.two || 0) !== p.two) return no('two');
   // 무기 바꾸기는 하던 동작을 끊고 들어간다(이미 나간 판정은 그대로 이어진다)
   const cutIn = a.swap !== undefined && p.curCast && now >= p.curCast.from + SWAP.early * 1000;
   if (now < p.actReadyAt && !cutIn) {
@@ -143,9 +155,9 @@ export function handleCast(world, p, msg) {
   if (a.ult && p.rage < COMBAT.rageMax) return no('rage');
 
   p.grip = false; p.emo = null;
-  stopLife(world, p, ''); standUp(world, p);
+  stopLife(world, p, ''); standUp(world, p); closeDraw(world, p);
   if (p.tame) endTame(world, p, '');
-  dismount(world, p, 'act');
+  if (!beast) dismount(world, p, 'act');
   if (p.carry) { if (p.carry.drop) p.carry.drop(); else carryEnd(world, p, p.carry.k === 'ember' ? '기술을 쓰는 바람에 불씨가 꺼졌습니다.' : '기술을 쓰느라 짐을 떨어뜨렸습니다.'); }
   if (isNum(msg.x) && isNum(msg.z)) applyMove(world, p, msg.x, msg.z, msg.r, p.mv);
   const r = normAngle(msg.r);
@@ -240,7 +252,8 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     if (t.state === 'return') { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
     const kind = kindOf(k);
     if (t.run?.pro) proHit(world, t, kind);
-    const res = strike(world, p, t, h.mult, { kind, k, crit: h.crit, leech: h.leech, stun: h.stun, exec: h.exec, execMul: h.execMul });
+    const claw = p.form === 'beom' ? (1 + p.lv * 0.01) * (perk(p.dos, 'claw') ? 1.12 : 1) : 1;      // 발톱은 단련하지 않는 대신 레벨만큼 매워진다
+    const res = strike(world, p, t, h.mult * claw, { kind, k, crit: h.crit, leech: h.leech, stun: h.stun, exec: h.exec, execMul: h.execMul });
     if (!res) return;
     breakStealth(world, p);
     const msg = { t: 'hit', s: p.id, g: t.id, d: res.dmg, c: res.crit ? 1 : 0, hp: Math.max(0, t.hp), k };
@@ -364,7 +377,7 @@ function collideMonsterProj(world, pr) {
   let victim = null, best = Infinity;
   pr.grid.forNear(pr.grid.cellOf(pr.x, pr.z), (c) => {
     for (const p of c.players) {
-      if (p.dead || pr.seen.has(p.id)) continue;
+      if (p.dead || p.away || pr.seen.has(p.id)) continue;
       const d = Math.hypot(p.x - pr.x, p.z - pr.z);
       if (d <= pr.rad + PLAYER_RADIUS && d < best) { best = d; victim = p; }
     }
@@ -399,6 +412,7 @@ export function updateProjectiles(world, now, dt) {
       if (!owner || gridOf(world, owner) !== pr.grid) done = true;
     }
     let total = pr.speed * dt;
+    if (!pr.isPlayer) { const m = world.monsters.get(pr.owner); if (m && now < m.holdUntil) total *= m.holdK; }      // 붓 앞에서는 날아오는 것도 느리다
     while (!done && total > 1e-6) {
       const step = Math.min(0.7, total, pr.left);
       pr.x += pr.dx * step; pr.z += pr.dz * step;
@@ -416,13 +430,13 @@ export function updateProjectiles(world, now, dt) {
 // ---------------------------------------------------------------- 피해/사망/부활
 export function damagePlayer(world, srcId, p, dmg) {
   if (p.dead || world.now < p.graceUntil) return;
-  const cut = guardCut(world, p);
+  const cut = guardCut(world, p) * (p.draw && world.now < p.draw.until ? 1 - DRAW.cut : 1);
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
   if (p.run?.pro) dmg = proHurt(world, p, srcId);
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');
-  rideHurt(world, p, dmg);
+  rideHurt(world, p, dmg); formHurt(world, p);
   if (p.hp <= 0) surviveLethal(world, p);
   const hp = Math.max(0, Math.ceil(p.hp));
   p.lastHpB = hp;
@@ -450,7 +464,7 @@ export function killPlayer(world, p, byId) {
   p.mv = 0;
   p.stunUntil = 0; p.stealthUntil = 0; p.coldUntil = 0;
   p.spiritUntil = 0;
-  clearArts(world, p);
+  clearArts(world, p); closeDraw(world, p);
   stopLife(world, p, ''); standUp(world, p);
   dismount(world, p, 'fall');
   world.setSt(p, ST_DEAD | (p.st & ST_DUEL));

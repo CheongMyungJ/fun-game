@@ -24,6 +24,7 @@ import { bodyOf, hurtPawn } from './pawns.js';
 import { mateWarn } from './mates.js';
 import { tryParry, gainSpirit } from './arts.js';
 import { countDeed } from './deeds.js';
+import { FORM } from '../../shared/forms.js';
 import { r2 } from './util.js';
 
 const PLAYER_RADIUS = 0.4;
@@ -71,7 +72,7 @@ export function createMonster(world, def, x, z, o = {}) {
     atkReady: def.attacks.map(() => 0),
     meleeStop: def.attacks.length ? Math.max(0.9, Math.min(...def.attacks.map((a) => a.trigger)) * 0.75) : 1,
     phase: 0, haste: 1, atkMul: 1, forced: -1, hazSeq: 0, poise: 0, poiseMax: poiseMax(def), brokenUntil: 0, lostAt: 0,
-    stunUntil: 0, slowUntil: 0, slowPct: 0, weakUntil: 0, weakPct: 0, moodUntil: 0, diving: false, stalkAt: 0, spin: 0, spinAt: 0, purse: null, runUntil: 0, hue: 0, split: false,
+    stunUntil: 0, holdUntil: 0, holdK: 1, holdBy: 0, slowUntil: 0, slowPct: 0, weakUntil: 0, weakPct: 0, moodUntil: 0, diving: false, stalkAt: 0, spin: 0, spinAt: 0, purse: null, runUntil: 0, hue: 0, split: false,
     dmgBy: new Map(), nextScan: now + Math.random() * 400, nextWander: now + 2000 + Math.random() * 6000, wander: null,
   };
   if (def.sham) m.st = ST_SHAM;
@@ -107,17 +108,22 @@ export function stepToward(world, m, tx, tz, speed, dt) {
 }
 
 function validTarget(t) {
-  return !!t && !t.dead && !t.gone && !(t.st & ST_STEALTH) && (!t.isPlayer || !inTown(t.x, t.z));
+  return !!t && !t.dead && !t.gone && !t.away && !(t.st & ST_STEALTH) && (!t.isPlayer || !inTown(t.x, t.z));
 }
+// 둔갑한 사람을 먼저 건드리지 않는 놈인가: 여우는 알아보지 못하고, 범 앞에서는 한참 약한 놈이 달아난다
+const timid = (m, p) => p.form === 'beom' && !m.def.boss && !m.def.elite && m.def.lv <= p.lv - FORM.bold;
+const fooled = (m, p) => !!p.form && (p.form === 'yeo' ? !m.def.boss : timid(m, p)) && !m.dmgBy.has(p.id);
 const hasteOf = (m, now) => m.haste * (now < m.moodUntil ? 1.35 : 1);
 
-function findTarget(world, m, range) {
+function findTarget(world, m, range, any = false) {
   let best = null, bestD = range;
   gridOf(world, m).forNear(m.cell, (c) => {
     for (const p of c.players) {
       if (!validTarget(p)) continue;
       const d = Math.hypot(p.x - m.x, p.z - m.z);
-      if (d <= bestD) { bestD = d; best = p; }
+      if (d > bestD) continue;
+      if (!any && p.form && fooled(m, p)) { if (p.form === 'beom' && d < FORM.calm && !m.run && !m.def.sham) m.runUntil = world.now + 1800; continue; }
+      bestD = d; best = p;
     }
     if (world.pawns.size) for (const e of c.others) {
       if (e.kind !== 'e' || !e.bait || e.dead) continue;
@@ -180,7 +186,7 @@ function startReturn(world, m, now) {
   m.poise = 0; m.poiseMax = poiseMax(m.def);
   if (m.phase) { m.phase = 0; m.haste = m.atkMul = 1; world.sendNear(m, { t: 'phase', id: m.id, p: 0 }); }
   dismissCalled(world, m);
-  m.returnUntil = now + 12000;
+  m.returnUntil = now + 12000; m.holdUntil = 0;
   if (m.hp < m.mhp) { m.hp = m.mhp; world.sendHp(m); }
   world.setSt(m, m.st & ~(ST_COMBAT | ST_STEALTH));
 }
@@ -355,7 +361,7 @@ export function hazard(world, m, a, x, z, rad, delay, hit) {
     const g = gridOf(world, m), now = world.now;
     g.forNear(g.cellOf(x, z), (c) => {
       for (const p of c.players) {
-        if (p.dead || Math.hypot(p.x - x, p.z - z) > rad + PLAYER_RADIUS * 0.5 || now - (hit.get(p.id) || 0) < 500) continue;
+        if (p.dead || p.away || Math.hypot(p.x - x, p.z - z) > rad + PLAYER_RADIUS * 0.5 || now - (hit.get(p.id) || 0) < 500) continue;
         hit.set(p.id, now);
         monsterHit(world, m, p, a);
       }
@@ -459,7 +465,7 @@ function resolveAttack(world, m, now) {
     const victims = [];
     const g = gridOf(world, m);
     g.forNear(g.cellOf(ox, oz), (c) => {
-      for (const p of c.players) if (!p.dead && inShape(shape, ox, oz, cur.r, p.x, p.z, PLAYER_RADIUS)) victims.push(p);
+      for (const p of c.players) if (!p.dead && !p.away && inShape(shape, ox, oz, cur.r, p.x, p.z, PLAYER_RADIUS)) victims.push(p);
       if (world.pawns.size) for (const e of c.others) if (e.kind === 'e' && !e.dead && inShape(shape, ox, oz, cur.r, e.x, e.z, PLAYER_RADIUS)) victims.push(e);
     });
     hits = victims.length;
@@ -513,7 +519,7 @@ function hop(world, m, a, cur) {
 // 달아나는 몬스터(금도깨비, 신을 훔친 야광귀): 가까운 사람의 반대쪽으로 뛴다
 function flee(world, m, now, dt) {
   const roam = m.def.flee ? 48 : m.def.leash - 4;
-  const t = findTarget(world, m, 26);
+  const t = findTarget(world, m, 26, true);
   if (!t) return idle(world, m, now, dt);
   if (!m.fleeTo || now >= m.nextWander || Math.hypot(m.fleeTo.x - m.x, m.fleeTo.z - m.z) < 1) {
     m.nextWander = now + 900 + Math.random() * 700;
@@ -531,8 +537,20 @@ function flee(world, m, now, dt) {
   stepToward(world, m, m.fleeTo.x, m.fleeTo.z, m.def.speed * (now < m.slowUntil ? 1 - m.slowPct : 1), dt);
 }
 
+// 붓 앞에서 느려진 시간(talisman.js): 잃은 만큼 재 둔 때를 모두 뒤로 민다. 줄어든 dt 를 돌려준다
+function dragTime(m, now, dt) {
+  if (now >= m.holdUntil) { m.holdUntil = 0; return dt; }
+  const lag = dt * 1000 * (1 - m.holdK);
+  if (m.cur) m.cur.at += lag;
+  if (m.until > now) m.until += lag;
+  if (m.gcd > now) m.gcd += lag;
+  for (let i = 0; i < m.atkReady.length; i++) if (m.atkReady[i] > now) m.atkReady[i] += lag;
+  return dt * m.holdK;
+}
+
 export function updateMonster(world, m, now, dt) {
   if (m.dead) return;
+  if (m.holdUntil) dt = dragTime(m, now, dt);
   if (m.stunUntil) {
     if (now < m.stunUntil) { setMv(world, m, 0); return; }
     m.stunUntil = 0;

@@ -22,7 +22,7 @@ export const spiritOf = (world, p) => (world.now < p.spiritUntil ? p.spirit : 0)
 
 // ---------------------------------------------------------------- 피해 한 번
 // o: { stun, slow, kind }. 되받아치기처럼 몬스터의 큰 기술을 끊을 수 있다(cut)
-function hitArt(world, p, m, mult, name, o = {}) {
+export function hitArt(world, p, m, mult, name, o = {}) {
   if (m.dead || p.gone) return;
   const r = strike(world, p, m, mult, { kind: o.kind || 'skill', stun: o.stun });
   if (!r) return;

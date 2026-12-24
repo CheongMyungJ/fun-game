@@ -1,4 +1,6 @@
 // 퀘스트: 수락/진행/완료
+import { foundOf, learnForm } from './form.js';
+import { learnTal } from './talisman.js';
 import { QUEST_BY_ID, questReward } from '../../shared/quests.js';
 import { dayKey } from '../../shared/daily.js';
 import { NPC_BY_ID } from '../../shared/world.js';
@@ -29,6 +31,8 @@ function matches(o, type, key) {
   if (o.type !== type) return false;
   switch (type) {
     case 'kill': return o.target === key;
+    case 'tal': return !o.k || o.k === key;
+    case 'mark': return false;      // 찾은 수를 그대로 센다(refreshCollect)
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;
     case 'trial': return key >= o.floor;
@@ -61,8 +65,8 @@ export function refreshCollect(world, p) {
     const def = QUEST_BY_ID[id];
     if (!def) continue;
     def.obj.forEach((o, i) => {
-      if (o.type !== 'collect') return;
-      const have = Math.min(o.n, countItem(p.inv, o.item));
+      if (o.type !== 'collect' && o.type !== 'mark') return;
+      const have = Math.min(o.n, o.type === 'mark' ? foundOf(p, o.k) : countItem(p.inv, o.item));
       if (prog[i] !== have) { prog[i] = have; changed = true; }
     });
   }
@@ -78,7 +82,7 @@ export function handleQAccept(world, p, msg) {
   if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 받을 수 있는 의뢰입니다.`, 'warn');
   if (def.prereq && !p.q.done.includes(def.prereq)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
   if (Object.keys(p.q.active).length >= MAX_ACTIVE) return world.sys(p, `의뢰는 한 번에 ${MAX_ACTIVE}개까지 받을 수 있습니다.`, 'warn');
-  p.q.active[def.id] = def.obj.map((o) => (o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
+  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
   // 일에 쓸 물건을 쥐여 준다. 이미 가진 만큼은 뺀다(받았다 그만두기를 되풀이해도 쌓이지 않게)
   const give = (def.give || []).map(([id, n]) => ({ id, n: n - countItem(p.inv, id) })).filter((x) => x.n > 0);
   if (give.length && canAddAll(p.inv, give)) { world.send(p, { t: 'loot', items: giveItems(world, p, give), gold: 0, xp: 0 }); world.sendInv(p); }
@@ -122,6 +126,8 @@ export function handleQTurnIn(world, p, msg) {
   if (left.length) { wearNew(world, p, msg.pick); world.send(p, { t: 'newDress', id: msg.pick }); }
   if (pay.home) giveHome(world, p);
   if (pay.awk) awaken(world, p);
+  if (pay.tal) learnTal(world, p);
+  if (pay.form) learnForm(world, p, pay.form);
   if (pay.furn) for (const [k, n] of pay.furn) p.home.store[k] = (p.home.store[k] || 0) + n;
   if (pay.furn) homeChanged(world, p);
   if (def.rep) { questCredit(world, p, 'errand', def.id, 1); countDeed(world, p, 'errand', 1); }

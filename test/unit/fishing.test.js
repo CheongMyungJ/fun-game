@@ -102,7 +102,7 @@ test('도감은 이상한 저장값을 걸러 낸다', () => {
 test('채집: 박자를 모두 맞추면 덤이 나오고 빨리 끝난다. 안 눌러도 예전처럼 캔다', () => {
   for (const [id, t] of Object.entries(NODE_TYPES)) {
     const b = beatsFor(t.kind, t.dur);
-    if (t.kind === 'chest') { assert.deepEqual(b, []); continue; }
+    if (t.kind === 'chest' || t.kind === 'shell') { assert.deepEqual(b, []); continue; }      // 궤짝은 열고, 조개는 수달이 집는다
     assert.ok(b.length >= 2 && b.every((v, i) => v >= 700 && v <= t.dur * 1000 - 200 && (!i || v - b[i - 1] > BEAT.good * 2)), `${id} ${b}`);
     assert.ok(ITEMS[RARE_FIND.of[t.kind]]);
   }

@@ -31,6 +31,7 @@
 // 필살기(ult: true)는 내공 대신 기세(rage)를 다 써서 낸다. 기술 단련과 비결은 growth.js 의 resolveAction 이 덧입힌다.
 // 레벨 20에 얻는 둘째 무기와 그 기술은 awaken.js 에 있다.
 import { AWAKEN, AWAKEN_SKILLS, SECOND_BASIC } from './awaken.js';
+import { FORM_KIT, FORM_SKILLS } from './beast.js';
 
 export const SKILLS = {
   // ------------------------------------------------------------ 검객
@@ -283,6 +284,7 @@ export const CLASS_IDS = Object.keys(CLASSES);
 
 // 지금 든 무기에 맞는 직업 정의. two: 둘째 무기를 들었나
 const KITS = Object.fromEntries(CLASS_IDS.map((id) => [id, [CLASSES[id], { ...CLASSES[id], ...AWAKEN[id], two: 1 }]]));
+KITS.beom = [FORM_KIT, FORM_KIT];      // 범으로 둔갑했을 때(forms.js)
 export const kitOf = (classId, two) => KITS[classId]?.[two ? 1 : 0];
 
 // 시전 id('b0'.. 또는 스킬 id)로 동작 정의를 찾는다. two 가 달린 동작은 둘째 무기의 것이다
@@ -294,4 +296,6 @@ for (const id of CLASS_IDS) for (const two of [0, 1]) {
 }
 // 무기를 바꾸는 동작은 어느 쪽을 들고 있든 찾을 수 있다
 for (const id of CLASS_IDS) for (const k of AWAKEN[id].swap) actions.set(id + k, SKILLS[k]);
+FORM_KIT.basic.forEach((b, i) => actions.set('beomb' + i, { id: 'b' + i, basic: true, step: i, two: 0, ...b }));
+for (const k in FORM_SKILLS) actions.set('beom' + k, FORM_SKILLS[k]);
 export const getAction = (classId, k) => (typeof k === 'string' && actions.get(classId + k)) || null;

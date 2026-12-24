@@ -24,6 +24,8 @@
 //   { type:'steal', prop, pts, n:pts 수, foe, label }  놈들 틈에서 물건을 되찾는다. 집어 들면 둘레의 놈들이 알아챈다
 //   { type:'courier', to: NPC id, at:[x,z], sec, frail, foe:[몬스터, 수], n:1, label }  시간 안에 짐을 나른다. 맞으면 금이 가고 무기를 쓰면 떨어뜨린다
 //      who.say 는 길동무가 걷다가 하는 말({ go 출발, foe 놈들이 나타났을 때({} 는 몬스터 이름), stay 쓰러졌을 때, end 다 왔을 때 }), who.mon 이면 몬스터의 모습을 한 길동무, who.lk·cls 면 겉모습 글로 지은 사람
+//   { type:'tal', k?, n }  부적 그리기(k 무늬)    { type:'mark', k, n }  숨은 자리 찾기(이제까지 찾은 수를 그대로 센다, forms.js SECRETS)
+//   { type:'scare'|'shell'|'dig'|'fly', n }  범으로 마을 사람 놀래기, 수달로 조개 줍기, 여우로 땅 파기, 두루미로 난 거리(m)
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
 // giver 에게서 받고 turnIn(없으면 giver)에게 완료한다. reward.items 의 장비는 '고급' 등급으로 지급.
@@ -37,6 +39,8 @@ import { MAX_LEVEL } from './constants.js';
 import { DUNGEONS } from './dungeons.js';
 import { HOMES } from './home.js';
 import { TALE_QUESTS } from './matestory.js';
+import { PATTERNS } from './talisman.js';
+import { SECRET_KINDS } from './forms.js';
 
 const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
   ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
@@ -332,6 +336,39 @@ export const QUESTS = [
     { xp: 22000, gold: 2500, items: [['essence', 60]], furn: [['maehwa', 1], ['pond', 1]] },
     { offer: '내가 평생 마지막으로 지을 집은 자네 집이면 좋겠네. 단청을 올리고 처마에 풍경을 달 걸세. 대들보에는 자네 이름을 새기고.', progress: '재료가 만만찮을 걸세. 서두르지 말게. 좋은 집은 천천히 짓는 법이야.', done: '…다 되었네. 이 집은 나보다 오래 살 걸세. 연못은 내 선물이야.' }),
 
+  // 묘한 할미: 부적과 둔갑을 배우는 이야기. reward.tal 이면 부적을, reward.form 이면 그 둔갑을 익힌다
+  Q('z1', '묘한 할미', 'granny_beomgol', 4, null, [{ type: 'gather', kind: 'herb', n: 2 }],
+    { xp: 200, gold: 60, items: [['pot_mp1', 5]], tal: 1 },
+    { offer: '아이고, 놀라긴. 할미 처음 보나? 자네 손끝에 묘한 기운이 도는구먼. 쑥이나 두어 번 캐 오게. 먹을 갈아 줄 테니 그림이나 하나 배워 가.', progress: '쑥은 길가에 널렸네. 풀 냄새 나는 데로 가 봐.', done: '옳지. 쑥물에 먹을 개면 그은 대로 살아난다네. 자, 붓이야. 급할 때 꺼내 들면 세상이 자네를 기다려 줄 걸세.' }),
+  Q('z2', '불꽃 한 획', 'granny_beomgol', 4, 'z1', [{ type: 'tal', k: 'fire', n: 2 }, { type: 'mark', k: 'tal', n: 1 }],
+    { xp: 320, gold: 100, items: [['essence', 10]] },
+    { offer: '세모를 그으면 불꽃일세. 요괴 앞에서 두 번 그어 보고, 달못 가는 길의 꺼진 석등에도 불을 붙여 주게. 밤길이 어두우면 나쁜 것이 꼬이거든.', progress: '오른쪽 아래 붓 단추를 누르고 세모를 한 번에 긋게. 꺼진 석등 앞에서는 먹이 줄지 않아.', done: '불빛이 여기까지 보이는구먼. 손끝이 야무지네. 이거 가르칠 맛이 나는걸.' }),
+  Q('z3', '범이 벗어 둔 것', 'granny_beomgol', 7, 'z2', [{ type: 'track', prop: 'trace', pts: [[-63, 222], [-71, 206], [-75, 190]], label: '커다란 발자국 쫓기',
+      say: ['내 손바닥 두 개를 합친 것만 한 발자국. 서쪽 위로 갔다.', '발자국 옆에 사람 신발 자국이 나란하다. 싸운 흔적은 없다.', '발자국이 커다란 바위 앞에서 끊겼다. 위로 뛰어오른 모양이다.'], n: 3 }],
+    { xp: 620, gold: 160, items: [['essence', 12]], form: 'beom' },
+    { offer: '산군 말고 진짜 범 이야기를 아나? 굴에서 쑥을 먹다 뛰쳐나간 범 말일세. 그놈이 얼마 전에 이 근처에 뭘 벗어 두고 갔어. 발자국을 좀 봐 주게.', progress: '내 집 앞에서 서쪽 위로 발자국이 나 있네.', done: '바위 위로 갔다고? 허허, 그 게으른 놈. 자, 이게 그놈이 벗어 둔 허물일세. 걸치고 "범" 하고 생각해 보게. 겁내지 말고!' }),
+  Q('z4', '범이다!', 'granny_beomgol', 7, 'z3', [{ type: 'scare', n: 4 }, { type: 'mark', k: 'rock', n: 1 }],
+    { xp: 900, gold: 220, items: [['stone_w', 1], ['stone_a', 1]] },
+    { offer: '범이 되었으면 범 노릇을 해 봐야지. 마을을 한 바퀴 어슬렁거려 보게. 아, 해치지는 말고. 그러고 나서 범바위에 뛰어올라 봐. 사람 다리로는 어림도 없는 데지.', progress: '바위 앞에 바짝 가면 "뛰어오르기"가 뜰 걸세.', done: '하하하! 촌장이 지게 뒤에 숨는 꼴을 봤어야 했는데. 아니, 여기서도 다 보였네. 할미 눈이 좀 밝거든.' }),
+  Q('z5', '물이 부르는 소리', 'granny_beomgol', 11, 'z4', [{ type: 'tal', k: 'wave', n: 2 }, { type: 'fish', n: 2 }],
+    { xp: 1400, gold: 320, items: [['pot_hp2', 5]], form: 'su' },
+    { offer: '물결무늬는 배웠나? 구불구불, 물 흐르듯이 긋는 걸세. 두 번만 그어 보고, 물고기도 두어 마리 낚아 오게. 그놈한테 갚을 게 있어서.', progress: '물결은 산을 두세 개 넘듯 이어 그으면 되네.', done: '고맙네. 이 생선은 수달한테 줄 거야. 옛날에 허물을 빌리고 여태 값을 안 줬거든. 이제 갚았으니 자네가 쓰게.' }),
+  Q('z6', '물 밑의 마을', 'granny_beomgol', 11, 'z5', [{ type: 'shell', n: 3 }, { type: 'mark', k: 'deep', n: 1 }],
+    { xp: 1900, gold: 420, items: [['jade', 1]] },
+    { offer: '달못 바닥에 종이 하나 잠겨 있어. 옛날에는 거기도 마을이었지. 가서 잘 있나 봐 주게. 조개도 몇 개 줍고.', progress: '달못 한가운데로 헤엄쳐 가서 아래로 내려가 보게. 숨은 걱정 마. 수달이 숨 걱정하는 거 봤나?', done: '아직 울리던가. 그 종을 치던 아이가 있었는데… 아니, 오래된 이야기일세.' }),
+  Q('z7', '바람을 접는 법', 'granny_beomgol', 15, 'z6', [{ type: 'tal', k: 'whirl', n: 3 }],
+    { xp: 3400, gold: 560, items: [['essence', 16]], form: 'du' },
+    { offer: '달팽이 집처럼 빙글빙글 감아 그으면 바람이 일어. 세 번만 불러 보게. 그 바람에 누가 실려 올 걸세.', progress: '한 점에서 시작해 두 바퀴 넘게 돌리게.', done: '왔구먼. 저 위 보이나? 하얀 놈. 말수가 적은 친구인데 자네가 마음에 든 모양이야. 깃옷을 두고 갔네.' }),
+  Q('z8', '하늘에서 보면', 'granny_beomgol', 15, 'z7', [{ type: 'fly', n: 300 }, { type: 'mark', k: 'sky', n: 1 }],
+    { xp: 4200, gold: 700, items: [['stone_w', 2], ['stone_a', 2]] },
+    { offer: '달못 한가운데 솟은 바위에 빈 둥지가 있어. 두루미가 자네한테 보여 주고 싶다더군. 날아서 가 보게. 물가에 바람기둥이 있으니 거기서 떠오르면 쉬울 걸세.', progress: '뛰어오른 다음 날갯짓을 하게. 바람기둥 안에서는 기력이 줄지 않아.', done: '높은 데서 보니 이 언덕도 조그맣지? 저렇게 작은 데서 다들 울고 웃고 하는 걸세.' }),
+  Q('z9', '여우 구슬 세 알', 'granny_beomgol', 19, 'z8', [{ type: 'collect', item: 'fox_orb', n: 3 }],
+    { xp: 6200, gold: 900, items: [['essence', 24]], form: 'yeo' },
+    { offer: '마지막 하나가 남았네. 여우고개의 불여우들이 품은 구슬을 세 알만 구해다 주게. 왜 그러느냐고? 그건… 다 모으면 말해 주지.', progress: '불여우는 산채 북쪽 여우고개에 있네.', done: '이 빛을 다시 보는군. 자, 받게. 이 허물은… 빌린 게 아닐세. 내 거야. 아니, 내가 아는 여우 거라고.' }),
+  Q('z10', '묻어 둔 것들', 'granny_beomgol', 19, 'z9', [{ type: 'dig', n: 2 }, { type: 'mark', k: 'den', n: 3 }],
+    { xp: 9000, gold: 1400, items: [['essence', 40], ['jade', 3]] },
+    { offer: '여우 코로 냄새를 맡으면 땅에 묻힌 것이 보이네. 그리고 굴 세 군데를 찾아가 봐 주겠나? 강가에 하나, 늑대 숲에 하나, 동쪽 길에 하나. 내가 다리가 아파서 말이야.', progress: '굴 가까이에서 냄새를 맡으면 코가 알아서 데려다줄 걸세.', done: '신발이 아직 있던가? …그 아이는 강을 건너 잘 컸네. 촌장이 되었지. 황보 영감한테는 말하지 말게. 어릴 때 업어 준 할미가 꼬리 아홉 달린 여우였다고 하면, 그 양반 또 지게 뒤에 숨을 테니.' }),
+
   // 흰뫼의 부탁
   // 바람벌 사람들
   Q('b1', '꺼지지 않는 주막 불', 'tavern_reed', 26, 'mb1', [{ type: 'escort', who: { name: '꼬마 달이', look: 'child', ghost: 1 }, path: [[446, -34], [436, -52], [412, -76], [384, -96], [360, -76]], foes: [[0.3, 'susal', 1], [0.66, 'heojaebi', 2]], label: '달이를 주막까지 데려다주기', n: 1 }],
@@ -502,6 +539,12 @@ export function objectiveLabel(o) {
     case 'slay': return `${slayName(o)} 처치`;
     case 'courier': return `${NPC_BY_ID[o.to].name}에게 짐 나르기`;
     case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
+    case 'tal': return o.k ? `${PATTERNS[o.k].name} 부적 그리기` : '부적 그리기';
+    case 'mark': return o.k === 'tal' ? '부적 자리 찾아 그리기' : `${SECRET_KINDS[o.k].name} 찾기`;
+    case 'scare': return '범의 모습으로 마을 사람 놀래기';
+    case 'shell': return '물 밑의 조개 줍기';
+    case 'dig': return '냄새를 따라가 땅 파기';
+    case 'fly': return '두루미로 날기';
     case 'errand': return '되풀이 부탁 들어주기';
     case 'shadow': return '제단에서 그림자와 겨루기';
     case 'swap': return '둘째 무기로 바꿔 쥐기';

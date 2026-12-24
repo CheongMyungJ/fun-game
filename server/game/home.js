@@ -80,7 +80,7 @@ export function homeChanged(world, p, ev = null) {
 function enter(world, p, R) {
   const back = p.ret = { x: p.x, z: p.z, r: p.r };
   if (plotDist(p.x, p.z) < 6) { const [x, z] = toWorld(0, GATE.out); back.x = x; back.z = z; back.r = PLOT.rot; }     // 대문으로 들어왔으면 대문으로 나간다
-  if (p.ride) dismount(world, p);
+  dismount(world, p);
   p.room = R; R.who.add(p);
   if (!R.grid) R.grid = spare.pop() || new Grid();
   const n = R.who.size - 1, [x, z] = toWorld(((n % 5) - 2) * (n ? 1.1 : 0), 13.2 - Math.floor(n / 5) * 1.2);
