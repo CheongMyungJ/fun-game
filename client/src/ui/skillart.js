@@ -39,6 +39,9 @@ const ART = {
   ap_rush: 'leaf rush', ap_vault: 'jade swirl', ap_flurry: 'leaf rain', ap_throw: 'amber rush', ap_ult: 'jade swirl', ap_on: 'leaf rush', ap_off: 'jade rush',
   mf_gust: 'jade swirl', mf_twister: 'ice swirl', mf_crane: 'moon petal', mf_petal: 'rose petal', mf_ult: 'fire flame', mf_on: 'jade slash', mf_off: 'steel ring',
   ac_hook: 'violet rush', ac_whirl: 'violet swirl', ac_leap: 'night rush', ac_bind: 'night ring', ac_ult: 'rose slash', ac_on: 'violet slash', ac_off: 'night slash',
+  f_beom: 'amber stars', f_yeo: 'ember flame', f_su: 'ice ring', f_du: 'moon petal',
+  c_beom: 'amber slash', fm_pounce: 'ember rush', fm_rend: 'fire slash', fm_roar: 'amber burst', fm_leap: 'jade rush', fm_flap: 'moon petal', fm_land: 'steel swirl', fm_dive: 'ice swirl', fm_rise: 'jade ring', fm_sniff: 'amber swirl', fm_charm: 'rose petal',
+  t_fire: 'fire flame', t_bolt: 'bolt bolt', t_moon: 'amber ring', t_wave: 'ice swirl', t_whirl: 'jade swirl', t_star: 'violet stars',
   p_might: 'ember burst', p_keen: 'amber stars', p_body: 'jade ring', p_spirit: 'steel stars', p_breath: 'leaf swirl',
   c_swordsman: 'ember slash', c_archer: 'leaf rush', c_mage: 'moon stars', c_assassin: 'violet slash', w_glaive: 'steel slash', w_spear: 'jade rush', w_fan: 'rose petal', w_chain: 'night swirl',
 };

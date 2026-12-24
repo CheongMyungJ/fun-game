@@ -15,6 +15,7 @@ import { openPanel, closePanels } from './ui/panels.js';
 import { HERDS, WARY } from '@shared/horses.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
 import { myHorse } from './riding.js';
+import { SECRETS, SHELLS, STONES, DRAFTS } from '@shared/forms.js';
 import { net } from './net.js';
 
 let NODES = null;
@@ -97,8 +98,23 @@ const WILD = SPAWNS.filter((s) => !MONSTERS[s.m].boss).map((s) => ({ id: s.m, lv
 const reach = (n) => n === 0 || (n === 1 ? state.me.lv >= NORTH.lv : state.me.lv >= DUSK.lv && (state.quests.done || []).includes(FERRY.kkachi_hin.need));
 const prey = () => { const lv = state.me.lv, up = landNo(state.me.z); return (WILD.find((d) => d.lv <= lv + 1 && d.land === up) || WILD.find((d) => d.lv <= lv + 1 && reach(d.land)) || { id: 'imp' }).id; };
 
+// 도술 임무: 아직 찾지 못한 자리 가운데 가까운 곳. 선바위는 발치, 하늘 바위는 바람기둥, 물 밑은 물가까지 데려다준다
+const lands = (z) => reach(landNo(z));
+function secretGoal(k) {
+  const s = nearest(SECRETS.filter((o) => o.k === k && lands(o.z) && !state.dos.s.includes(o.id))); if (!s) return null;
+  if (k === 'tal' || k === 'den') return { type: 'point', x: s.x, z: s.z, r: 4.4, label: k === 'den' ? '여우굴' : '부적 자리', area: '' };
+  if (k === 'rock') { const t = STONES.find((o) => o.id === s.stone); return { type: 'point', x: t.x, z: t.z, r: t.r + 3.4, label: '선바위', area: '' }; }
+  if (k === 'sky') { const d = DRAFTS.reduce((a, b) => (Math.hypot(a.x - s.x, a.z - s.z) < Math.hypot(b.x - s.x, b.z - s.z) ? a : b)), p = nearestWalkable(d.x, d.z); return p && { type: 'point', x: p.x, z: p.z, r: 2.4, label: '바람기둥', area: '' }; }
+  return shoreGoal(s, '깊은 물가');
+}
+const shoreGoal = (s, label) => { const p = s && nearestWalkable(s.x, s.z, 120); return p && { type: 'point', x: p.x, z: p.z, r: 2, label, area: '' }; };
+
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
+    case 'tal': return huntGoal(prey());
+    case 'mark': return secretGoal(o.k);
+    case 'scare': { const t = nearest(Object.values(TOWN_BY_ID).filter((x) => lands(x.z))); return { type: 'point', x: t.x, z: t.z, r: 9, label: t.name, area: '' }; }
+    case 'shell': return shoreGoal(nearest(SHELLS.filter((s) => lands(s.z))), '조개가 있는 물가');
     case 'dungeon': return { type: 'panel', panel: 'dungeon', label: '던전', area: '' };
     case 'errand': {
       const day = dayKey(serverNow()), q = nearest(QUESTS.filter((x) => x.rep && x.lv <= state.me.lv && !(x.id in (state.quests.active || {})) && state.quests.rep?.[x.id] !== day).map((x) => NPC_BY_ID[x.giver]));
@@ -175,6 +191,7 @@ export class Navigator {
   toQuest(id) {
     const g = questGoal(id);
     const active = () => !!state.quests.active?.[id];
+    if (!g) { const q = QUEST_BY_ID[id], prog = state.quests.active?.[id] || [], o = q?.obj.find((x, k) => (prog[k] || 0) < x.n), tip = { dig: '여우로 둔갑해 들판에서 냄새를 맡아 보세요.', fly: '두루미로 둔갑해 날갯짓을 하세요.' }[o?.type]; if (tip) events.emit('sys', { text: tip, kind: 'info' }); }
     return this.go(g, () => !active() || questGoal(id)?.type !== 'gather');
   }
   toDaily(i) {

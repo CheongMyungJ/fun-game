@@ -1,6 +1,7 @@
 // 진입점: 월드 준비 → 로그인/캐릭터 선택 → 접속 → 플레이 → (끝나면) 다시 처음 화면
 import './theme.css';
 import './ui/hud.css';
+import './ui/dosul.css';
 import './ui/panels.css';
 import { Game } from './game.js';
 import { openPanel } from './ui/panels.js';

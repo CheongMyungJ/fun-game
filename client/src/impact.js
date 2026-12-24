@@ -41,11 +41,12 @@ const CUT = {
   stabR: [N(0.35, 0.12, 1)], stabL: [N(-0.35, 0.12, 1)], crossSlash: [N(1, -0.85, 0), N(-1, -0.85, 0)],
   gSweepR: [N(1, -0.1, 0)], gSweepL: [N(-1, -0.1, 0)], gChop: [N(0.08, -1, 0.1)], gMoon: [N(1, 0.4, 0)], gSplit: [N(0.05, -1, 0.1)], gUlt: [N(1, 0.1, 0)],
   pThrustR: [N(0.12, 0, 1)], pThrustL: [N(-0.12, 0.1, 1)], pDouble: [N(0.1, 0.05, 1)], pFlurry: [N(0.1, 0.1, 1)], pSweep: [N(1, -0.1, 0)], pRush: [N(0.05, 0, 1)], pVault: [N(0, -1, 0.2)], pUlt: [N(0, -1, 0)],
+  fmClawR: [N(1, -0.5, 0)], fmClawL: [N(-1, -0.5, 0)], fmBite: [N(0.1, -1, 0.3)], fmRend: [N(1, -0.7, 0), N(-1, -0.7, 0)],
   cLashR: [N(-1, 0, 0)], cLashL: [N(1, 0, 0)], cTurn: [N(1, 0, 0)], cReap: [N(1, -0.2, -0.5)], cLeap: [N(1, -0.4, 0)],
 };
 // 붙어서 때리는 무기인가(때릴 때 내 몸도 함께 멎는다)
 export const isMelee = (cls) => !!cls && cls.weapon !== 'bow' && cls.weapon !== 'staff' && cls.weapon !== 'fan';
-export const HIT_SOUND = { sword: 'cut', dagger: 'stab', bow: 'arrow', staff: 'magic', glaive: 'cut', spear: 'stab', fan: 'magic', chain: 'cut' };
+export const HIT_SOUND = { sword: 'cut', dagger: 'stab', bow: 'arrow', staff: 'magic', glaive: 'cut', spear: 'stab', fan: 'magic', chain: 'cut', claw: 'cut' };
 // 칼빛이 헛돌지 않고 앞에 있는 적의 몸 한가운데를 지나가게 할 높이. 없으면 null
 export function aimHeight(ents, ent, r, range) {
   let best = null, bd = range + 1;
@@ -60,7 +61,7 @@ export function aimHeight(ents, ent, r, range) {
 export function cutsOf(action, i = 0) {
   if (action.fx?.kind === 'spin') return [N(i % 2 ? -1 : 1, 0.08, 0)];
   if (action.fx?.kind === 'flurry') return [N(i % 2 ? -1 : 1, (i * 0.7) % 1.7 - 0.85, 0)];
-  if (action.fx?.kind === 'smash') return [N(0.3, -1, 0), N(-0.3, -1, 0)];
+  if (action.fx?.kind === 'smash' || action.fx?.kind === 'slam') return [N(0.3, -1, 0), N(-0.3, -1, 0)];
   return CUT[action.anim] || (action.hits[0]?.shape === 'rect' ? [N(0.7, -0.1, 1)] : null);
 }
 // 바라보는 방향 r 의 성분을 세계 좌표로

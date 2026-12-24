@@ -1,9 +1,9 @@
 // 내 캐릭터 조작: 이동·충돌, 콤보/스킬/회피, 조준 보조, 상호작용, 자동사냥, 자동 물약.
-import { SKILLS, kitOf } from '@shared/classes.js';
+import { SKILLS, kitOf, skillDef } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
 import { RUN_SPEED, COLD_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
-import { inBounds, fishingSpotAt, deckHeight, NODE_KIND_VERB } from '@shared/world.js';
+import { inBounds, fishingSpotAt, deckHeight, landNo, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { ST_STUN } from '@shared/protocol.js';
@@ -16,6 +16,7 @@ import { buzz } from './impact.js';
 import { BEAT, judge } from '@shared/gathering.js';
 import { WARY } from '@shared/horses.js';
 import { openPanel } from './ui/panels.js';
+import { formCan } from '@shared/forms.js';
 
 // 자동사냥이 새 기술을 쓰는 때. c: { me, tgt, dist, near(대상 둘레의 적 수), close(내 둘레의 적 수) }
 const AUTO_WHEN = {
@@ -81,10 +82,13 @@ export class PlayerController {
   stance(two) {
     state.me.two = two;
     this.cls = kitOf(state.me.classId, two);
+    if (this.ent.beast === 'beom') this.cls = kitOf('beom', 0);      // 범의 몸으로는 발톱을 쓴다
     this.comboStep = 0;
     this.game.ents.setStance(this.ent, two);
     events.emit('stance', two);
   }
+  // 짐승의 몸을 입고 벗을 때
+  beast(f) { this.cls = f === 'beom' ? kitOf('beom', 0) : kitOf(state.me.classId, state.me.two); this.comboStep = 0; this.attackHeld = false; events.emit('stance', state.me.two); }
   canTwo() { return !!(state.me.awk?.on || state.run?.seize); }
 
   // 재사용 대기를 재는 이름(무기 바꾸기 둘은 하나를 함께 쓴다)
@@ -99,14 +103,15 @@ export class PlayerController {
     const ent = this.ent, me = state.me;
     if (!ent || !me) return;
     this.t += dt;
-    if (me.sta < STAMINA_MAX) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
+    const F = this.game.forms;
+    if (me.sta < STAMINA_MAX && !F.tired) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
     if (ent.leap) { this.aloft(dt); return; }
     if (this.drag) { this._drag(dt); return; }
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
-    if (this.stunned() || this.game.riding.tame || this.game.dun.stage?.cine) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.brush.on || this.game.riding.tame || this.game.dun.stage?.cine) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -171,23 +176,25 @@ export class PlayerController {
       }
     }
 
+    let own = -1;
     if (ent.horse) speed = this.rideStep(dt, moving, mag, cmd);
+    else if (ent.beast && !this.dodge && !this.action && (own = F.flow(dt, moving, mag)) >= 0) speed = own;
     else if (!this.dodge && !this.action) {
-      const run = moving && !this.gather && !this.fishing;
+      const run = moving && !this.gather && !this.fishing, RUN = ent.beast ? F.run(ent) : RUN_SPEED;
       let tx = 0, tz = 0;
       if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
         // 들말 가까이에서는 막대를 끝까지 밀지 않는 한 살금살금 걷는다
         const icy = ent.coldUntil > this.game.ents.clock ? COLD_SPEED : 1;
-        const sp = icy * RUN_SPEED * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
+        const sp = icy * RUN * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
         tx = Math.sin(this.moveYaw) * sp; tz = Math.cos(this.moveYaw) * sp;
-        ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * 13));
+        ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * (ent.beast ? 9 : 13)));
       }
-      const k = 1 - Math.exp(-dt * (run ? 15 : 24));
+      const k = 1 - Math.exp(-dt * (run ? ent.beast ? 8 : 15 : ent.beast ? 14 : 24));
       this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
       let v = Math.hypot(this.vx, this.vz);
       if (!run && (v < 0.5 || this.gather || this.fishing || this.stunned())) v = this.vx = this.vz = 0;
-      if (v > 0) { this.moveBy(this.vx * dt, this.vz * dt); speed = Math.min(1, v / RUN_SPEED); }
+      if (v > 0) { this.moveBy(this.vx * dt, this.vz * dt); speed = Math.min(1, v / RUN); }
       if (cmd && cmd.skill) this.trySkill(cmd.skill);
       else if (this.attackHeld || (cmd && cmd.attack)) this.tryBasic();
     } else if (this.action && !this.buffer) {
@@ -238,9 +245,11 @@ export class PlayerController {
   passable(x0, z0, x1, z1) {
     if (!inBounds(x1, z1)) return false;
     const g1 = groundAt(x1, z1);
-    if (g1 < -(MAX_WADE_DEPTH - 0.15) || !this.game.dun.walk(x0, z0, x1, z1)) return false;
+    const f = this.ent.beast;
+    if (f && !formCan(f, landNo(z0), x1, z1)) return false;
+    if (g1 < -(MAX_WADE_DEPTH - 0.15) && f !== 'su' || !this.game.dun.walk(x0, z0, x1, z1)) return false;
     const d = Math.hypot(x1 - x0, z1 - z0);
-    if (d > 0.01 && (g1 - groundAt(x0, z0)) / d > 1.6) return false;   // 너무 가파른 오르막
+    if (d > 0.01 && (g1 - groundAt(x0, z0)) / d > (f === 'beom' ? 2.3 : 1.6)) return false;   // 너무 가파른 오르막
     return true;
   }
 
@@ -273,10 +282,10 @@ export class PlayerController {
     this.sendAcc += dt;
     if (this.sendAcc < 1 / MOVE_SEND_HZ) return;
     this.sendAcc = 0;
-    const ent = this.ent, ls = this.lastSent, m = moving ? 1 : 0;
-    if (Math.abs(ent.x - ls.x) < 0.02 && Math.abs(ent.z - ls.z) < 0.02 && Math.abs(angleDiff(ent.r, ls.r)) < 0.04 && m === ls.m) return;
-    ls.x = ent.x; ls.z = ent.z; ls.r = ent.r; ls.m = m;
-    net.send({ t: 'mv', x: r2(ent.x), z: r2(ent.z), r: r3(ent.r), m });
+    const ent = this.ent, ls = this.lastSent, m = moving ? 1 : 0, y = ent.beast ? this.game.forms.sendY() : undefined;
+    if (y === ls.y && Math.abs(ent.x - ls.x) < 0.02 && Math.abs(ent.z - ls.z) < 0.02 && Math.abs(angleDiff(ent.r, ls.r)) < 0.04 && m === ls.m) return;
+    ls.x = ent.x; ls.z = ent.z; ls.r = ent.r; ls.m = m; ls.y = y;
+    net.send({ t: 'mv', x: r2(ent.x), z: r2(ent.z), r: r3(ent.r), m, y });
   }
 
   // 서버의 강제 위치 보정
@@ -285,7 +294,8 @@ export class PlayerController {
     ent.x = ent.tx = x; ent.z = ent.tz = z;
     if (r !== undefined) ent.r = ent.tr = r;
     this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
-    this.lastSent = { x, z, r: ent.r, m: 0 }; this.drag = null;
+    this.lastSent = { x, z, r: ent.r, m: 0 }; this.drag = null; ent.jump = null;
+    if (far || !ent.beast) ent.altY = undefined;
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
   }
 
@@ -321,6 +331,7 @@ export class PlayerController {
   busy() { return this.action && this.action.t < this.cancelAt(this.action); }
 
   tryBasic() {
+    if (this.ent.jump || this.game.brush.on || this.ent.beast && this.ent.beast !== 'beom') return false;
     if (state.me.dead || this.stunned() || state.room) return false;
     if (this.dodge || this.busy()) { this.buffer = { type: 'basic' }; return false; }
     if (this.t > this.comboExpire) this.comboStep = 0;
@@ -337,6 +348,7 @@ export class PlayerController {
   // 무기를 바꿔 쥔다. 휘두르던 동작을 끊고 바로 들어갈 수 있다
   trySwap() {
     const me = state.me;
+    if (this.ent.beast) return false;
     if (me.dead || this.stunned() || state.room) return false;
     if (!this.canTwo()) { events.emit('sys', { text: `${AWAKEN[me.classId].wname}의 길은 레벨 ${AWAKEN_LV}에 각성 임무를 마치면 열립니다.`, kind: 'info' }); return false; }
     if (this.cdLeft('swap') > 0) return false;
@@ -345,7 +357,8 @@ export class PlayerController {
   }
 
   trySkill(k) {
-    const me = state.me, base = SKILLS[k], def = base && this.actionOf(k);
+    if (this.ent.jump || this.game.brush.on || this.ent.beast && this.ent.beast !== 'beom') return false;
+    const me = state.me, base = skillDef(k), def = base && this.actionOf(k);
     if (!def || me.dead || this.stunned() || state.room) return false;
     if (def.swap !== undefined) return this.trySwap();
     if (me.lv < def.lv && !(def.ult && state.run?.pro)) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
@@ -446,7 +459,7 @@ export class PlayerController {
 
   tryDodge() {
     const me = state.me, ent = this.ent;
-    if (me.dead || this.dodge || this.stunned() || this.game.riding.tame) return false;
+    if (me.dead || this.dodge || this.stunned() || this.game.riding.tame || ent.jump || ent.altY !== undefined || this.game.brush.on) return false;
     if (ent.horse) return this.game.riding.dash();
     const cost = this.dodgeCost();
     if (me.sta < cost) { events.emit('nosta', {}); return false; }
@@ -473,6 +486,8 @@ export class PlayerController {
     else if (state.room) it = this.game.home.interact(ent);
     else if (this.fishing) it = this.fishing.state === 'wait' ? { type: 'reel', label: '거두기', icon: 'hook' } : null;
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
+    else if (this.game.brush.on) it = null;
+    else if (it = this.game.forms.interact(ent)) { if (!it.type) it = null; }
     else if (!state.run && (it = this.game.home.gate(ent))) { /* 우리 집 대문 앞 */ }
     else if (it = this.game.inn.interact(ent)) { /* 주막의 자리 */ }
     else {
@@ -487,7 +502,7 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
-    if (!it && !this.fishing && !this.game.riding.tame) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
+    if (!it && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
@@ -496,6 +511,7 @@ export class PlayerController {
   interact() {
     const it = this.interactTarget, ent = this.ent;
     if (!it || state.me.dead) return;
+    if (it.type === 'form') { this.attackHeld = false; this.game.forms.act(it); return; }
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
@@ -507,6 +523,7 @@ export class PlayerController {
       this.game.input.reset();
       this.attackHeld = false;
       ent.r = Math.atan2(it.ent.x - ent.x, it.ent.z - ent.z);
+      this.game.forms.meet(it.ent);
       openPanel('talk', it.ent.npc.id); this.game.ents.greet(it.ent.npc.id);
       this.game.sfx.play('ui');
     } else if (it.type === 'tame') {
@@ -652,6 +669,7 @@ export class PlayerController {
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
     if (on && (this.game.riding.tame || state.room)) on = false;
+    if (on && this.ent.beast && this.ent.beast !== 'beom') { events.emit('sys', { text: '이 몸으로는 싸울 수 없습니다. 범이나 사람의 모습으로 하세요.', kind: 'info' }); on = false; }
     if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
     if (on) this.game.nav.stop();
     state.auto = !!on;
@@ -717,10 +735,10 @@ export class PlayerController {
     if (!this.busy()) ent.r += angleDiff(Math.atan2(dx, dz), ent.r) * 0.5;
     // 필살기는 정예·우두머리나 여럿이 모였을 때 쓴다
     const ult = SKILLS[this.cls.ult];
-    if (me.lv >= ult.lv && me.rage >= COMBAT.rageMax && this.cdLeft(ult.id) <= 0 && dist <= Math.min(12, ult.range) && (tgt.strong || ents.countNear(tgt.x, tgt.z, 6) >= 3)) { out.skill = ult.id; return out; }
+    if (ult && me.lv >= ult.lv && me.rage >= COMBAT.rageMax && this.cdLeft(ult.id) <= 0 && dist <= Math.min(12, ult.range) && (tgt.strong || ents.countNear(tgt.x, tgt.z, 6) >= 3)) { out.skill = ult.id; return out; }
     const c = { me, tgt, dist, near: ents.countNear(tgt.x, tgt.z, 6), close: ents.countNear(ent.x, ent.z, 5) };
     for (let i = this.cls.skills.length - 1; i >= 0; i--) {
-      const k = this.cls.skills[i], base = SKILLS[k], def = this.actionOf(k);
+      const k = this.cls.skills[i], base = skillDef(k), def = this.actionOf(k);
       if (base.manual || me.lv < base.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;
       if (AUTO_WHEN[k] && !AUTO_WHEN[k](c)) continue;
       if (def.range > 0 && dist > def.range) continue;
@@ -728,7 +746,7 @@ export class PlayerController {
       return out;
     }
     // 쓸 기술이 떨어지면 무기를 바꿔 다른 기술들을 잇는다
-    if (this.canTwo() && this.cdLeft('swap') <= 0 && (tgt.strong || c.near >= 2 || tgt.hp > tgt.mhp * 0.5)) {
+    if (this.canTwo() && !ent.beast && this.cdLeft('swap') <= 0 && (tgt.strong || c.near >= 2 || tgt.hp > tgt.mhp * 0.5)) {
       const two = this.cls.two ? 0 : 1, ready = kitOf(me.classId, two).skills.filter((k) => !SKILLS[k].manual && me.lv >= SKILLS[k].lv && this.cdLeft(k) <= 0 && me.mp >= SKILLS[k].mp && (!AUTO_WHEN[k] || AUTO_WHEN[k](c)));
       if (ready.length >= 2) { out.skill = AWAKEN[me.classId].swap[two]; return out; }
     }

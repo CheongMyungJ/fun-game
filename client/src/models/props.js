@@ -73,7 +73,7 @@ export const PROPS = {
 // ---------------------------------------------------------------- 도형 창고
 const cache = new Map();
 // 이름마다 한 번만 빚는다. fn(B 빛 받는 부분, G 스스로 밝은 부분)
-function part(key, fn, line = true) {
+export function part(key, fn, line = true) {
   let e = cache.get(key);
   if (!e) { const B = new Builder(), G = new Builder(); fn(B, G); e = { b: B.build(), g: G.build() }; cache.set(key, e); }
   const o = new THREE.Group();
@@ -84,7 +84,7 @@ function part(key, fn, line = true) {
 const add = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 // 불꽃: 겹친 물방울 셋이 흔들린다
 let flameGeo = null;
-function flame(size = 1) {
+export function flame(size = 1) {
   if (!flameGeo) {
     const p = [[0.0, 0], [0.2, 0.06], [0.26, 0.2], [0.2, 0.42], [0.1, 0.66], [0, 0.92]].map(([x, y]) => new THREE.Vector2(x, y));
     flameGeo = new THREE.LatheGeometry(p, 9);
@@ -100,7 +100,7 @@ function flame(size = 1) {
 }
 // 바닥에 깔리는 빛 고리
 let glowTex = null;
-function halo(r, color, a = 0.8) {
+export function halo(r, color, a = 0.8) {
   if (!glowTex) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.36)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);

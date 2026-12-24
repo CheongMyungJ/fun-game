@@ -375,6 +375,36 @@ const NPC_LOOK = {
     },
     stance: { armL: [-0.1, 0, 0.42], foreL: [-1.55, -0.55, 0], armR: [0.05, 0, -0.14], foreR: [-0.35, 0, 0], spine: [0.02, 0, 0] },
   },
+  // 묘한 할미: 눈처럼 흰 쪽머리에 붉은 댕기, 밤빛 장옷. 큰 붓을 지팡이 삼고 허리에 먹통과 부적 다발. 웃는 눈매가 어딘가 여우 같다
+  granny: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'f', frame: 'slim', imp: 'E', skin: '#ecc4a0', hair: '#dcd8e2', hair2: '#f6f4fa', eye: '#e0a02e', hairdo: { back: 'bun', bang: 'none', line: 0.6 }, pin: '#d8453a', brow: '#b9b2c0',
+      face: { smile: 0.045, blush: 0.3, tilt: 0.05, browW: 0.05, browArch: 0.06, nose: 1.05, lip: '#c4574a', lipA: 0.7, mouthW: 0.25 }, bodyK: { waist: 1.12, bust: 0.9 },
+      skirt: '#3d2f5c', skirtFlare: 0.34, skirtLen: 1.0, coat: '#4c3f78', coat2: '#383060', coatLen: 0.5, coatFlare: 0.27, trim: '#f3e9d6', ribbon: '#d8453a', hem: '#c9a6ff', sash: '#d8453a', sashLen: 0.42,
+      sleeve: 'wide', cuff: '#f3e9d6', boots: '#f6f3ea',
+      extras(B) {
+        const H = (x, y, z, o = {}) => ({ bone: 'hips', pos: [x, y, z], ...o }), F = (o = {}) => ({ bone: 'handR', ...o });
+        // 지팡이만 한 붓: 대나무 자루, 붉은 매듭, 먹을 머금은 붓털
+        B.rod(0.015, 0.017, -0.5, 0.42, 9, '#c9a25a', F({ pos: [0, -0.045, 0] })); for (const z of [-0.3, -0.06, 0.2]) B.rod(0.019, 0.019, z, z + 0.012, 9, '#9a7434', F({ pos: [0, -0.045, 0] }));
+        B.rod(0.03, 0.024, 0.41, 0.48, 10, '#7a4a2a', F({ pos: [0, -0.045, 0] })); B.rod(0.034, 0.046, 0.47, 0.56, 12, '#f6f0e2', F({ pos: [0, -0.045, 0] })); B.rod(0.046, 0.004, 0.56, 0.72, 12, '#2c2838', F({ pos: [0, -0.045, 0] }));
+        B.orb(0.026, '#d8453a', F({ pos: [0, -0.045, -0.5] }), 10, 8);
+        for (const s of [1, -1]) B.tube([s * 0.01, -0.06, 0.4], [s * 0.035, -0.16, 0.37], 0.006, 0.01, 5, '#d8453a', F());
+        // 허리: 먹통, 부적 다발, 조롱박
+        B.cyl(0.034, 0.038, 0.055, 12, '#2c2838', H(-0.17, -0.03, 0.09)); B.cyl(0.027, 0.027, 0.01, 12, '#6a5a94', H(-0.17, 0.001, 0.09));
+        for (let i = 0; i < 3; i++) { B.box(0.05, 0.13, 0.004, i % 2 ? '#f7e2a4' : '#ffefc0', H(0.1 + i * 0.028, -0.09 - i * 0.008, 0.166 - i * 0.012, { rot: [-0.16, 0.24 + i * 0.12, 0.08 - i * 0.09] })); B.box(0.02, 0.05, 0.005, '#d8453a', H(0.1 + i * 0.028, -0.085 - i * 0.008, 0.1695 - i * 0.012, { rot: [-0.16, 0.24 + i * 0.12, 0.5 - i * 0.5] })); }
+        B.orb(0.042, '#d59a4c', H(-0.2, -0.13, 0.02, { scale: [1, 1.05, 1] }), 12, 9); B.orb(0.027, '#e0ab60', H(-0.2, -0.075, 0.02), 10, 8); B.cyl(0.008, 0.01, 0.022, 7, '#8a5a30', H(-0.2, -0.042, 0.02));
+        // 머리 뒤의 붉은 댕기와 여우 꼬리털 장식, 구슬
+        const hd = (x, y, z, o = {}) => ({ bone: 'head', pos: [x, y, z], ...o });
+        for (const s of [1, -1]) B.orb(0.03, '#d8453a', hd(s * 0.035, 0.125, -0.158, { scale: [1.25, 0.7, 0.5], rot: [0, 0, s * 0.4] }), 9, 7);
+        B.tube([0.0, 0.12, -0.165], [0.03, -0.02, -0.19], 0.013, 0.02, 6, '#d8453a', { bone: 'head' });
+        B.orb(0.034, '#f2a65a', hd(0.085, 0.135, -0.11, { scale: [0.75, 1.7, 0.75], rot: [0.3, 0, -0.75] }), 10, 8); B.orb(0.02, '#fff6e6', hd(0.117, 0.172, -0.12, { scale: [0.8, 1.4, 0.8], rot: [0.3, 0, -0.75] }), 8, 6);
+        for (let i = 0; i < 9; i++) { const a = -1.15 + i * 0.29; B.orb(0.013, i === 4 ? '#e0a02e' : '#b8f0e2', { bone: 'chest', pos: [Math.sin(a) * 0.088, 0.112 - Math.cos(a) * 0.052, 0.098 + Math.cos(a) * 0.022] }, 7, 5); }
+      },
+    },
+    stance: { spine: [0.36, 0, 0], head: [-0.27, 0.06, 0.05], armL: [-0.25, 0, 0.34], foreL: [-1.5, -0.95, 0], armR: [-0.62, 0, -0.2], foreR: [-0.85, 0, 0], handR: [0.1, 0, 0] },
+    gait: { stride: 0.66, kick: 0.34 },
+  },
   // 목수 대들보 영감: 귀에 꽂은 먹붓, 허리에 두른 연장, 어깨의 톱
   carpenter: {
     spec: {
@@ -930,6 +960,14 @@ const ACTIONS = {
     ],
   },
 };
+// 붓을 들고 허공에 무늬를 긋는다 / 부적을 던진다. 맨손으로 한다
+const BRUSH = { spine: [0.06, 0.16, 0], head: [-0.08, -0.12, 0], armR: [-1.42, 0.06, -0.1], foreR: [-0.62, 0, 0], handR: [0.16, 0, 0], armL: [-0.42, -0.3, 0.2], foreL: [-1.5, -0.3, 0], legL: [-0.3, 0, 0.09], shinL: [0.34, 0, 0], legR: [0.24, -0.14, -0.08], shinR: [0.26, 0, 0] };
+ACTIONS.e_brush = { calm: true, emote: true, open: true, hideWeapon: true, keys: [[0.05, BRUSH, 'out'], [0.95, BRUSH]], fn(Q, u, t, m) { const I = m.I, k = Math.min(1, u * 14) * Math.min(1, (1 - u) * 14); Q[I.armR * 3] += 0.24 * k * Math.sin(t * 5.1); Q[I.armR * 3 + 1] += 0.34 * k * Math.sin(t * 3.7); Q[I.foreR * 3] += 0.2 * k * Math.sin(t * 5.9 + 1); Q[I.handR * 3 + 1] += 0.3 * k * Math.sin(t * 4.3); Q[I.spine * 3 + 1] += 0.06 * k * Math.sin(t * 3.7); } };
+ACTIONS.e_talis = { calm: true, emote: true, open: true, hideWeapon: true, keys: [
+  [0.2, { spine: [-0.08, -0.42, 0], head: [0, 0.36, 0], armR: [-1.0, -0.9, -0.3], foreR: [-1.9, 0, 0], handR: [-0.4, 0, 0], armL: [-0.7, 0.2, 0.2], foreL: [-0.5, 0, 0], legL: [-0.3, 0, 0.05], shinL: [0.5, 0, 0] }, 'out'],
+  [0.42, { spine: [0.18, 0.36, 0], head: [-0.04, -0.3, 0], armR: [-1.62, 0.18, 0], foreR: [-0.06, 0, 0], handR: [0.2, 0, 0], armL: [0.5, 0, 0.4], foreL: [-0.7, 0, 0], legL: [-0.72, 0, 0.05], shinL: [0.74, 0, 0], legR: [0.5, -0.2, -0.05], shinR: [0.2, 0, 0] }, 'in'],
+  [0.74, { spine: [0.14, 0.3, 0], head: [-0.04, -0.24, 0], armR: [-1.55, 0.14, 0], foreR: [-0.14, 0, 0], armL: [0.45, 0, 0.38], foreL: [-0.7, 0, 0], legL: [-0.66, 0, 0.05], shinL: [0.74, 0, 0], legR: [0.44, -0.2, -0.05], shinR: [0.26, 0, 0] }],
+] };
 Object.assign(ACTIONS, EMOTE_ACTIONS, { e_cheer: { ...ACTIONS.cheer, emote: true, open: true, hideWeapon: true } });
 const IDLES = { swordsman: 'idleSword', archer: 'idleBow', mage: 'idleStaff', assassin: 'idleDagger' };
 const FALLBACK = { swordsman: 'slashR', archer: 'shoot', mage: 'castFwd', assassin: 'stabR' };

@@ -349,7 +349,7 @@ export const ZONES = [
 
 export const inCamp = (x, z, pad = 6) => Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z) < DUSK_CAMP.r + pad;
 // 사람이 있는 곳의 이름: 마을에 살지 않으면 둘레의 땅 이름으로 부른다
-export const npcPlace = (n) => (n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : inCamp(n.x, n.z) ? DUSK_CAMP.name : areaAt(n.x, n.z).name + ' 물가');
+export const npcPlace = (n) => (n.at ? n.at : n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : inCamp(n.x, n.z) ? DUSK_CAMP.name : areaAt(n.x, n.z).name + ' 물가');
 
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
 const HOME_AREA = { kind: 'town', id: 'home', name: PLOT.name, safe: true };
@@ -598,9 +598,9 @@ for (const s of STRUCTURE_LIST) if (s.kind === 'tavern') { const id = s.town || 
 
 // ---------------------------------------------------------------- NPC
 // roles: stable(마구간), trial(산군의 시련), quest(퀘스트), shop(잡화), sew(옷 짓기), cook(요리·음식), forge(제작·강화·장비), trade(무역), fish(낚시 용품/물고기 매입)
-function npc(id, name, title, town, dx, dz, rot, roles, look, shop) {
+function npc(id, name, title, town, dx, dz, rot, roles, look, shop, at) {
   const t = town ? TOWN_BY_ID[town] : { x: 0, z: 0 };
-  return { id, name, title, town, x: t.x + dx, z: t.z + dz, r: rot, roles, look, shop: shop || null };
+  return { id, name, title, town, x: t.x + dx, z: t.z + dz, r: rot, roles, look, shop: shop || null, ...(at ? { at } : null) };
 }
 // 주모는 저마다의 주막 술청 뒤에 선다
 function keeper(id, name, title, inn, roles, shop) {
@@ -617,7 +617,7 @@ export const NPCS = [
   npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 10.6, 28, P + 0.5, ['trial', 'quest'], 'shaman'),
   npc('tailor_beomgol', '옥단', '침선장', 'beomgol', 12.3, 18.8, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew1'),
   npc('groom_beomgol', '막동', '마방지기', 'beomgol', 14.5, -33.5, -P / 2, ['stable', 'quest', 'shop'], 'groom', 'groom'),
-  npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny'),
+  npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny', null, '범골 서쪽 언덕'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_naru', '해랑', '나루 선주', 'naru', -2, -16, 0, ['quest'], 'elder'),

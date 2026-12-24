@@ -800,7 +800,7 @@ export class FX {
     if (still) this.holdT -= dt;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
-      dt = still && e.arc ? real * 0.1 : real;
+      dt = (still && e.arc ? real * 0.1 : real) * (e.by ? e.by.holdK ?? 1 : e.rate ?? 1);      // by: 붓 앞에서 느려진 놈의 것은 함께 느려진다
       e.t += dt;
       const k = e.life > 0 ? Math.min(1, e.t / e.life) : 0;
       if (e.update && e.update(k, dt, e) === false) e.dead = true;
@@ -1205,6 +1205,15 @@ export class FX {
     }
   }
 
+  // 두 점을 잇는 번개
+  arcBolt(x0, y0, z0, x1, y1, z1, { color = '#ffe94a', width = 0.34, jitter = 0.7, life = 0.24 } = {}) {
+    const m = this._take('bolt', makeBoltMesh), u = m.material.uniforms;
+    u.uCore.value.copy(WHITE); u.uMain.value.copy(C(color)); u.uA.value = 1;
+    m.position.set(0, 0, 0); setBolt(m, x0, y0, z0, x1, y1, z1, jitter, width);
+    let n = 0;
+    return this._add(m, life, (k, dt, e) => { if (e.t > (n + 1) * 0.055) { n++; setBolt(m, x0, y0, z0, x1, y1, z1, jitter, width * (1 - 0.2 * n)); } u.uA.value = k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7; });
+  }
+
   // 화살비: 원 안에 화살이 떨어진다
   rain(x, z, rad, dur, color = '#c8ff9a') {
     const cA = C(color), cD = deep(color), cT = C('#fffbe0'), P = this.parts;
@@ -1253,7 +1262,7 @@ export class FX {
   // ---------------------------------------------------------- 투사체
   // kind: 'arrow' | 'fireball' | 'bolt' | 'orb' | 'crescent'.  hostile: 몬스터가 쏜 것(플레이어에게 맞는다)
   // onStrike(엔티티|null, x, z, dirX, dirZ): 내가 쏜 것이 닿았을 때. 맞은 자리의 연출은 그쪽에서 맡는다
-  projectile({ x, y, z, yaw, speed, range, rad = 0.6, kind = 'bolt', color = '#ffffff', core = '#ffffff', edge = null, pierce = false, explode = 0, hostile = false, big = false, onStrike = null }) {
+  projectile({ x, y, z, yaw, speed, range, rad = 0.6, kind = 'bolt', color = '#ffffff', core = '#ffffff', edge = null, pierce = false, explode = 0, hostile = false, big = false, by = null, onStrike = null }) {
     const self = this, P = this.parts;
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
     const cA = C(color), cL = lite(color), cD = deep(color);
@@ -1326,7 +1335,7 @@ export class FX {
     };
     // 쏘는 순간의 번쩍임
     P.spawn(SH.glint, x, y, z, 0, 0, 0, 0.16, big ? 1.5 : 1, big ? 2.4 : 1.6, cA, WHITE, 0, 0, 0, 0.6, rnd(0, 1.5));
-    this._add(g, 0, (k, dt) => {
+    const entry = this._add(g, 0, (k, dt) => {
       const step = speed * dt;
       traveled += step;
       g.position.x += dirX * step; g.position.z += dirZ * step;
@@ -1367,6 +1376,8 @@ export class FX {
       if (traveled >= range) { if (explode > 0) impact(px, py, pz); return false; }
       return true;
     });
+    entry.by = by;
+    return entry;
   }
 
   // ---------------------------------------------------------- 예고 장판
@@ -1404,6 +1415,7 @@ export class FX {
   }
 }
 
+export { SH, C as fxColor };
 function arrowGeo() {
   return arrowGeo.geo || (arrowGeo.geo = (() => { const s = new THREE.CylinderGeometry(0.028, 0.028, 1.3, 5); s.rotateX(Math.PI / 2); return s; })());
 }

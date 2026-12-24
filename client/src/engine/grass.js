@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeToon, wind, shading } from '../models/util.js';
 import { heightAt, groundInfo, groundShade } from './terrain.js';
+import { wildAt } from '@shared/forms.js';
 import { biomeAt, deckHeight, inBounds, REED, REED_CAMP, SORGHUM, FALL } from '@shared/world.js';
 import { hash2, vnoise, smoothstep } from '@shared/noise.js';
 
@@ -282,7 +283,7 @@ function grow(x, z, out) {
   groundInfo(x, z, out);
   if (out[3] > 0.3) return 0;
   const h = heightAt(x, z);
-  if (h < 0.3 || deckHeight(x, z) > h) return 0;
+  if (h < 0.3 || deckHeight(x, z) > h || wildAt(x, z, 0)) return 0;
   out[3] = h;
   return 1;
 }

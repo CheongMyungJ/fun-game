@@ -24,6 +24,7 @@ export class FollowCamera {
     this.curDist = 8.6;         // 이번 프레임의 실제 카메라 거리
     this.initialized = false;
     this.lift = 0; this.far = 0; this.wide = 0;      // 말을 탔을 때 더 높고 멀리, 넓게 본다
+    this.bl = this.bf = this.bw = 0; this.sub = 0;   // 둔갑한 몸에 맞춘 높이·거리·넓이, 물속으로 들어간 정도(0..1)
     this.free = null;           // 캐릭터를 떠나 자유롭게 본다 { x, y, z, yaw, pitch, dist } (집 꾸미기)
     this.arena = null;          // 산만 한 상대와 싸울 때 { far, lift, wide, solid(x, y, z) 몸속인가 }
     this.af = this.al = this.aw = 0;
@@ -79,13 +80,14 @@ export class FollowCamera {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const A = this.arena, ak = Math.min(1, dt * 1.6);
     this.af += ((A?.far || 0) - this.af) * ak; this.al += ((A?.lift || 0) - this.al) * ak; this.aw += ((A?.wide || 0) - this.aw) * ak;
-    const lookY = this.ty + 1.55 + this.lift + this.al;
-    let d = this.dist + this.far + this.af;
+    const lookY = this.ty + 1.55 + this.lift + this.al + this.bl;
+    let d = Math.max(3.2, this.dist + this.far + this.af + this.bf);
+    const sea = this.sub > 0.5 ? -99 : 0;      // 물속에서는 물낯 아래로 내려갈 수 있다
     // 지형에 파묻히지 않게 거리를 줄인다
     let cx, cy, cz;
     for (let i = 0; i < 6; i++) {
       cx = this.tx - fx * cp * d; cz = this.tz - fz * cp * d; cy = lookY + sp * d;
-      const g = Math.max(groundAt(cx, cz), 0) + 0.7;
+      const g = Math.max(groundAt(cx, cz), sea) + 0.7;
       if (cy >= g) break;
       d *= 0.82;
     }
@@ -102,7 +104,8 @@ export class FollowCamera {
       d = this.clip;
       cx = this.tx - fx * cp * d; cz = this.tz - fz * cp * d; cy = lookY + sp * d;
     }
-    cy = Math.max(cy, Math.max(groundAt(cx, cz), 0) + 0.7);
+    cy = Math.max(cy, Math.max(groundAt(cx, cz), sea) + 0.7);
+    if (this.sub > 0) cy += (Math.min(cy, Math.max(-0.75, groundAt(cx, cz) + 0.6)) - cy) * this.sub;
     // 반동(용수철)
     if (this.kx || this.kz || this.ky || this.kvx || this.kvz || this.kvy) {
       const K = 190, D = 20;
@@ -138,9 +141,9 @@ export class FollowCamera {
     this.camera.lookAt(this.tx + this.kx * 0.5, lookY + this.ky * 0.5, this.tz + this.kz * 0.5);
     if (roll) this.camera.rotateZ(roll);
     // 시야각 펀치
-    if (Math.abs(this.fovKick) > 0.03 || this.wide + this.aw > 0.05) {
+    if (Math.abs(this.fovKick) > 0.03 || this.wide + this.aw + this.bw > 0.05) {
       this.fovKick *= Math.pow(0.0006, dt);
-      this.camera.fov = this.fovBase + this.fovKick + this.wide + this.aw;
+      this.camera.fov = this.fovBase + this.fovKick + this.wide + this.aw + this.bw;
       this.camera.updateProjectionMatrix();
       this._fovOn = true;
     } else if (this._fovOn) {

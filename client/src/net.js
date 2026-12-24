@@ -7,6 +7,7 @@ import { DUNGEONS } from '@shared/dungeons.js';
 import { newBuild } from '@shared/growth.js';
 import { newDress } from '@shared/looks.js';
 import { newHome } from '@shared/home.js';
+import { cleanDos } from '@shared/forms.js';
 
 const PING_MS = 4000;
 const DEAD_MS = 14000;          // 이만큼 아무 소식이 없으면 끊긴 것으로 본다(이동 통신망이 바뀌면 끊김 통지가 안 온다)
@@ -123,6 +124,7 @@ function applyWelcome(msg) {
   state.dress = c.dress || newDress(); state.face = c.face || '';
   state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] };
   state.home = c.home || newHome(); state.room = null;
+  state.dos = c.dos || cleanDos(null); state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
@@ -239,6 +241,9 @@ function dispatch(msg) {
     case 'horses': state.horses = msg.hs; events.emit('horses', msg); break;
     case 'mates': state.mates = msg.ms; events.emit('mates', msg); break;
     case 'home': applyHome(msg); events.emit('home', msg); break;
+    case 'dos': state.dos = msg.dos; events.emit('dos', msg); break;
+    case 'ink': state.ink = msg.ink; events.emit('ink', msg); break;
+    case 'secret': case 'formNew': case 'talNew':
     case 'mateNew': case 'mateUp': case 'mateGift': case 'newDress': events.emit(msg.t, msg); break;
     case 'face': state.face = msg.face; events.emit('dress', msg); break;
     case 'sk': state.sk = msg.sk; events.emit('sk', msg); break;

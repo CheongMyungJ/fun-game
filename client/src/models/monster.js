@@ -720,7 +720,7 @@ function buildQuad(def, look) {
   }, chains));
 
   return {
-    kind, toon: kind === 'toad' ? SLIME : look.first ? { ...FUR, hue: true } : null, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
+    kind, toon: kind === 'toad' ? SLIME : look.first ? { ...FUR, hue: true } : look.otter ? { ...FUR, rim: 0.24 } : null, rig, geometry, glowGeometry, height, scale: look.scale || 1, stance, deadPose, dangles,
     bound: new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), rad),
     q: { kick: 1, ...s, H, chains, tailBones: chains.map((c) => I['tail' + c + '1']) },
     legMask: makeMask(rig, LEGS.flatMap(([n]) => ['leg' + n, 'shin' + n, 'paw' + n])),

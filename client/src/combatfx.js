@@ -17,7 +17,10 @@ const PAL = {
   mage: { main: '#bfeaff', core: '#ffffff', edge: '#49a8ff' },
   assassin: { main: '#d9b8ff', core: '#ffffff', edge: '#8a3df0' },
 };
+// 부적으로 맞은 자리의 색. 내가 쓴 무늬에 따라 바뀐다(talfx.js)
+export const TAL_PAL = { main: '#ffd27a', core: '#ffffff', edge: '#ff7a3c' };
 const SKILL_PAL = {
+  fx_tal: TAL_PAL, fm_pounce: { main: '#ffb45a', core: '#fff3d8', edge: '#e8541a' }, fm_rend: { main: '#ff8a3c', core: '#fff0d0', edge: '#d8321a' }, fm_roar: { main: '#ffd06a', core: '#ffffff', edge: '#ff8a1e' },
   sw_roar: { main: '#ffd76a', core: '#ffffff', edge: '#ff8a1e' },
   sw_tiger: { main: '#ff9a2a', core: '#fff1c8', edge: '#f0321a' },
   ar_snipe: { main: '#fff7a8', core: '#ffffff', edge: '#ffb300' },
@@ -39,6 +42,7 @@ const SKILL_PAL = {
   fx_parry: { main: '#ffe08a', core: '#ffffff' }, fx_orb: { main: '#bfe8ff', core: '#ffffff' }, fx_trap: { main: '#ffe07a' }, fx_peck: { main: '#ffd890' }, fx_well: { main: '#8fb8ff' }, fx_decoy: { main: '#b89aff' },
 };
 Object.assign(SKILL_PAL, SKILL_PAL2);
+const BEAST_PAL = { main: '#ffb060', core: '#fff3d8', edge: '#e8541a' };
 const FINISH = { main: '#ffb49a', core: '#fff6ee', edge: '#ff3b2a' };      // 검객 연속기의 마지막 내려베기
 const CUTTABLE = '#2fa8ff';      // 도중에 끊을 수 있는 큰 기술의 예고 색
 const MON = { main: '#ff9a7a', core: '#fff0e0', edge: '#e0301a' };
@@ -62,11 +66,11 @@ export function playAction(game, ent, cls, action, r, d) {
   ent.model.play(action.anim, action.dur);
   const id = action.id, basic = !!action.basic, step = action.step || 0;
   const weapon = cls.weapon, two = SECOND_WEAPONS.has(weapon);
-  const pal = SKILL_PAL[id] || (weapon === 'sword' && basic && action.anim === 'slashDown' ? FINISH : (two ? PAL2 : PAL)[cls.id]) || PAL.swordsman;
+  const pal = SKILL_PAL[id] || (weapon === 'claw' ? BEAST_PAL : 0) || (weapon === 'sword' && basic && action.anim === 'slashDown' ? FINISH : (two ? PAL2 : PAL)[cls.id]) || PAL.swordsman;
   const kind = action.fx?.kind || (weapon === 'bow' ? 'arrow' : weapon === 'staff' ? 'bolt' : 'melee');
   const mine = !!ent.isMe;
   const near = mine || (ents.me && Math.hypot(ent.x - ents.me.x, ent.z - ents.me.z) < 34);
-  const fX = Math.sin(r), fZ = Math.cos(r);
+  const fX = Math.sin(r), fZ = Math.cos(r), claw = weapon === 'claw';
   const melee = weapon === 'sword' || weapon === 'dagger' || two;
   const play = (n) => { if (near) sfx.play(n); };
   const tok = mine ? game.player.action : null;       // 구르기로 끊긴 동작은 미리 맞춰 보지 않는다
@@ -119,6 +123,9 @@ export function playAction(game, ent, cls, action, r, d) {
     fx.charge(ent.x + fX * 0.55, ent.y + 1.35, ent.z + fZ * 0.55, t, { color: pal.main, rad: 2.3 });
     fx.sigil(ent.x, ent.z, { rad: 1.7, color: pal.main, life: t + 0.25 });
     play('charge');
+  } else if (claw) {
+    play(kind === 'shock' ? 'snort' : kind === 'slam' ? 'dash' : action.anim === 'fmBite' ? 'chomp' : 'claw');
+    if (kind === 'shock') fx.charge(ent.x + fX * 0.8, ent.y + 1, ent.z + fZ * 0.8, action.hits[0].t, { color: pal.main, rad: 2.6 });
   } else if (melee) {
     play(action.move && action.move.dist > 3 ? 'dash' : weapon === 'dagger' && (action.anim === 'stabR' || action.anim === 'stabL') ? 'stab'
       : action.anim === 'slashDown' || action.anim === 'crossSlash' || kind === 'smash' ? 'swingBig' : 'swing');
@@ -149,7 +156,8 @@ export function playAction(game, ent, cls, action, r, d) {
       if (hit.shape === 'arc') {
         const flip = (step + i) % 2 === 1;
         const R = hit.range * 0.8;
-        if (weapon === 'dagger') {
+        if (claw) clawArc(fx, ent, action, r, R, i, flip, pal, play);
+        else if (weapon === 'dagger') {
           if (kind === 'flurry') {
             const last = i === action.hits.length - 1;
             if (last) {
@@ -234,6 +242,11 @@ export function playAction(game, ent, cls, action, r, d) {
           fx.shards(cx, cy + 0.2, cz, { color: '#6b5a48', color2: '#a89880', n: 12, speed: 8, size: 0.24, gravity: 18, life: 0.8 });
           fx.sparks(cx, cy + 0.4, cz, { color: pal.main, n: 14, speed: 10, life: 0.45 });
           if (near) { sfx.play('boom'); cam.addShake(mine ? 0.5 : 0.18); if (mine) { cam.punch(3.5); cam.kick(0, 0, 0, -0.12); } }
+        } else if (kind === 'slam') {      // 범이 덮쳐 누른다
+          for (let c = -1; c <= 1; c++) fx.slash(x + fZ * c * 0.7 + fX * 0.3, y, z - fX * c * 0.7 + fZ * 0.3, r, { range: 2.9, angle: 150, tilt: -1.42 + c * 0.16, pitch: 0, life: 0.28, width: 0.36, color: pal.main, core: pal.core, edge: pal.edge, height: 1.1 });
+          fx.crack(cx, cz, { rad: hit.rad * 0.75, color: pal.main, life: 1.3 }); fx.ring(cx, cz, { rad: hit.rad, color: pal.main, life: 0.36 });
+          fx.dust(cx, cy, cz, { n: 9, size: 0.8, speed: 4, ring: hit.rad * 0.3, life: 0.6 }); fx.shards(cx, cy + 0.2, cz, { color: '#6b5a48', color2: '#a89880', n: 9, speed: 6.5, size: 0.2, gravity: 18, life: 0.7 });
+          if (near) { sfx.play('thud'); cam.addShake(mine ? 0.32 : 0.12); if (mine) cam.kick(0, 0, 0, -0.1); }
         } else if (kind === 'shock') {
           fx.ring(cx, cz, { rad: hit.rad, color: pal.main, life: 0.42 });
           fx.ring(cx, cz, { rad: hit.rad * 0.62, color: pal.core, life: 0.32, teeth: 14 });
@@ -267,6 +280,17 @@ export function playAction(game, ent, cls, action, r, d) {
   });
 }
 
+// 세 줄 발톱
+function clawArc(fx, ent, action, r, R, i, flip, pal, play) {
+  const { x, y, z } = ent, fX = Math.sin(r), fZ = Math.cos(r);
+  if (action.anim === 'fmBite') {      // 위아래 이빨이 맞물린다
+    for (const s of [1, -1]) fx.slash(x + fX * 1.1, y, z + fZ * 1.1, r, { range: R * 0.62, angle: 150, tilt: 1.45 * s, pitch: 0, flip: s < 0, life: 0.18, width: 0.6, color: pal.main, core: pal.core, edge: pal.edge, height: 1.05 });
+    fx.flash(x + fX * 2, y + 1, z + fZ * 2, { color: pal.main, size: 2.2, life: 0.16 }); return;
+  }
+  const rend = action.id === 'fm_rend', last = rend && i === action.hits.length - 1, f = rend ? i % 2 === 1 : flip, n = last ? 4 : 3;
+  for (let c = 0; c < n; c++) { const u = c - (n - 1) / 2; fx.slash(x, y, z, r, { range: R * (last ? 1.12 : 1) * (1 - Math.abs(u) * 0.05), angle: rend ? 150 : 125, flip: f, tilt: (f ? 0.42 : -0.42) + u * 0.05, pitch: -0.06, life: last ? 0.26 : 0.2, width: last ? 0.24 : 0.2, color: pal.main, core: pal.core, edge: pal.edge, height: 1 + u * 0.32 }); }
+  if (rend) { play('claw'); if (last) { play('swingBig'); fx.flash(x + fX * 1.8, y + 1, z + fZ * 1.8, { color: pal.main, size: 2.8, life: 0.18 }); fx.dust(x + fX * 1.5, y, z + fZ * 1.5, { n: 6, size: 0.6, speed: 3 }); } }
+}
 // 무기를 바꿔 쥔다: 앞 무기가 빛으로 흩어지고 새 무기가 번쩍이며 잡힌다
 function playSwap(game, ent, action, pal, near) {
   const { fx, sfx } = game, y = ent.y + 1.1;
@@ -613,6 +637,9 @@ export function playPerk(game, ent, m) {
   else if (m.f === 'orb') game.arts.onOrb(m);
   else if (m.f === 'peck') game.arts.onPeck(m);
   else if (m.f === 'decoy') game.arts.onDecoyEnd(m);
+  else if (m.f === 'talbolt') game.brush.fx.strike(m);
+  else if (m.f === 'charm') game.brush.fx.charm(ent, m);
+  else if (m.f === 'dig') { fx.dust(m.x, y, m.z, { n: 12, size: 0.6, speed: 3, ring: 0.4, color: '#a8875e', color2: '#d8bd92' }); fx.shards(m.x, y + 0.2, m.z, { color: '#7a5a3a', color2: '#c8a878', n: 14, speed: 5.5, size: 0.18, gravity: 14, life: 0.7 }); fx.glints(m.x, y + 0.6, m.z, { color: '#ffe08a', n: 12, rad: 0.7, life: 0.9, rise: 2.2 }); sfx.play('dig'); }
   else if (m.f === 'store') { game.arts.onArt({ id: m.id, k: '', until: 0 }); storeBurst(game, m); }
   else if (m.f === 'link') game.arts.onLink(m);
   else if (m.f === 'thunder') { fx.lightning(m.x, m.z, { color: '#ffe94a', rad: m.rad }); sfx.play('thunder'); }
@@ -657,7 +684,7 @@ export function playMonsterProjectiles(game, ent, msg) {
   const color = HUE[msg.h] ? HUE[msg.h].main : def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow', crow = def?.look?.reed === 'straw';
   const y = (ent ? ent.y : 0) + Math.min(1.6, (ent?.height || 1.6) * 0.6);
   for (const yaw of fanYaws(msg.r, msg.n || 1, msg.spread || 0)) {
-    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: crow ? 'crow' : bow ? 'arrow' : 'orb', color, hostile: true });
+    game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: crow ? 'crow' : bow ? 'arrow' : 'orb', color, hostile: true, by: ents.get(msg.id) });
   }
   game.sfx.play(crow ? 'caw' : bow ? 'bow' : 'cast');
 }
@@ -680,7 +707,7 @@ export function playHit(game, m) {
   if (dl > 0.01) { dx /= dl; dz /= dl; } else { dx = -Math.sin(g.r); dz = -Math.cos(g.r); }
   if (pre && g.last) { dx = g.last.dx; dz = g.last.dz; }
   const crit = !!m.c, perk = !!m.k?.startsWith('fx_');
-  let p = pre && g.last ? g.last.p : powerFromKey(s?.kind === 'p' ? s.classId : null, m.k);
+  let p = pre && g.last ? g.last.p : powerFromKey(s?.kind === 'p' ? (s.beast === 'beom' ? 'beom' : s.classId) : null, m.k);
   if (m.kb && !onMe) {
     g.tx = m.kb[0]; g.tz = m.kb[1];
     if (Math.hypot(g.tx - g.x, g.tz - g.z) > 0.4) E.hop(g, 2 + 2.6 * p);       // 밀쳐지며 발이 땅에서 뜬다
@@ -708,7 +735,7 @@ export function playHit(game, m) {
   } else if (mine) {
     if (!pre && !perk) noteServed(g, m.k);
     if (pre && !crit) learnDamage(game, g, pre.mult, m.d);
-    const cls = game.player.cls || CLASSES[me.classId], pal = SKILL_PAL[m.k] || (me.two ? PAL2 : PAL)[me.classId], melee = isMelee(cls) && !perk && dist < 7;
+    const cls = game.player.cls || CLASSES[me.classId], pal = SKILL_PAL[m.k] || (me.beast === 'beom' ? BEAST_PAL : (me.two ? PAL2 : PAL)[me.classId]), melee = isMelee(cls) && !perk && dist < 7;
     if (!pre) {
       const cuts = cutsNow(game, m.k);
       strike(game, g, { dx, dz, p, color: pal.main, core: pal.core, cuts, mine: true, melee });
@@ -722,10 +749,10 @@ export function playHit(game, m) {
     game.hud.combo();
     if (g.kind === 'm' && !game.player.target) game.player.target = g;
   } else if (near) {
-    const pal = SKILL_PAL[m.k] || (s?.two ? PAL2 : PAL)[sCls];
+    const pal = SKILL_PAL[m.k] || (s?.beast === 'beom' ? BEAST_PAL : (s?.two ? PAL2 : PAL)[sCls]);
     strike(game, g, { dx, dz, p: Math.min(1, p + (crit ? 0.2 : 0)), color: crit ? '#ffd23a' : pal ? pal.main : '#ff8a6a', core: '#ffffff', k: 0.8 });
     if (g.last) g.last.crit = crit;
-    if (sCls && dist < 24) sfx.hit(HIT_SOUND[kitOf(sCls, s.two).weapon] || 'cut', { gain: 0.26 * (1 - dist / 24), gap: 70 });
+    if (sCls && dist < 24) sfx.hit(s.beast ? 'cut' : HIT_SOUND[kitOf(sCls, s.two).weapon] || 'cut', { gain: 0.26 * (1 - dist / 24), gap: 70 });
     game.hud.damage(g, m.d, 'other');
   }
 }

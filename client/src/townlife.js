@@ -158,6 +158,7 @@ export class TownLife {
 
     for (const a of this.list) {
       a.t += dt;
+      if (a.scareT > 0 && (a.scareT -= dt) <= 0 && a.base) a.sp = a.base;
       const dMe = Math.hypot(a.x - px, a.z - pz);
       a.group.visible = dMe < 62 && !a.off;
       if (a.kind === 'work') { this._labor(a, dt, me, px, pz, dMe, cam); continue; }
@@ -212,6 +213,25 @@ export class TownLife {
     this._talk(dt, me, camera);
   }
 
+  // 범이 나타났다: 곁의 사람은 달아나며 소리치고, 개와 닭도 흩어진다
+  scare(x, z, rad, lines) {
+    for (const a of this.list) {
+      if (a.kind === 'horse' || Math.hypot(a.x - x, a.z - z) > rad * (a.kind === 'man' ? 1.15 : 0.9)) continue;
+      const again = a.scareT > 0; a.scareT = 5;
+      if (a.kind === 'work') { if (!again) { a.model.play('e_wow', 1.4); a.wait = 3; this._cry(a, lines); } continue; }
+      if (again && a.to) continue;
+      const ang = Math.atan2(a.x - x, a.z - z), home = a.kind === 'hen' ? 60 : this.town.r * 0.95;
+      a.base ??= a.sp;
+      for (let k = 0; k < 9; k++) {
+        const t = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.42, d = a.kind === 'hen' ? rand(4, 6) : rand(9, 14), px = a.x + Math.sin(t) * d, pz = a.z + Math.cos(t) * d;
+        if (Math.hypot(px - this.town.x, pz - this.town.z) > home || innAt(px, pz) || !canWalkStraight(a.x, a.z, px, pz)) continue;
+        a.to = { x: px, z: pz }; a.sp = a.kind === 'hen' ? 3 : a.kind === 'dog' ? 5.4 : rand(4.2, 5); a.flee = 0; break;
+      }
+      if (a.kind === 'man' && !again) { if (!a.to) a.model.play('e_wow', 1.4); this._cry(a, lines); }
+    }
+  }
+  _cry(a, lines) { if (!this.speaker || !this.crying || this.speakT < 2.6) { this.tell(a, lines[Math.floor(Math.random() * lines.length)]); this.speakT = 3.2; this.crying = true; } }
+
   // 일하는 이: 한참 일하고 잠깐 허리를 편다. 밤이 되면 보이지 않을 때 일을 접는다
   _labor(a, dt, me, px, pz, dMe, cam) {
     if (dMe > 34 && DAY.has(a.job)) a.off = this.game.world.night > 0.6;
@@ -263,7 +283,7 @@ export class TownLife {
     const el = document.createElement('div');
     el.className = 'say'; el.textContent = text;
     document.getElementById('plates').appendChild(el);
-    a.bubble = el; this.speaker = a; this.speakT = 4.2;
+    a.bubble = el; this.speaker = a; this.speakT = 4.2; this.crying = false;
     if (!a.job) a.wait = Math.max(a.wait, 4);
   }
   // 말을 알아듣는 사람들(emotes.js)

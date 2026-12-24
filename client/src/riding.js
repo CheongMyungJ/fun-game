@@ -142,6 +142,7 @@ export class Riding {
   call(quiet = false) {
     const p = this.game.player, now = performance.now();
     if (this.on || this.tame || now - this.wait < 900 || state.me.dead) return false;
+    if (this.game.ents.me?.beast) { if (!quiet) events.emit('sys', { text: '짐승의 몸으로는 말을 탈 수 없습니다. 사람으로 돌아온 뒤에 부르세요.', kind: 'info' }); return false; }
     if (!state.horses.on) {
       if (!quiet) { events.emit('sys', { text: state.me.lv < HORSE.need ? `말은 ${HORSE.need}레벨부터 길들일 수 있습니다.` : '아직 말이 없습니다. 들판에서 들말을 길들여 보세요.', kind: 'info' }); if (state.me.lv >= HORSE.need) openPanel('horse'); }
       return false;

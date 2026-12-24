@@ -74,6 +74,7 @@ export function npcMenu(npc) {
     if (has('ferry') && ferryOpen(npc.id)) t.push(['ferry', { turtle: '거북 타기', magpie: '까치 다리' }[FERRY[npc.id].by] || '배 타기']);
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
+    if (has('dosul') && (state.dos.tal || state.dos.f.length)) t.push(['dosul', '도술']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
@@ -99,7 +100,7 @@ export function npcPanel(ctx, arg) {
     if (first && t.includes(first)) return first;
     if (t.includes('awaken') && !state.me.awk?.on && canDuelShade()) return 'awaken';
     if (t.includes('quest') && questRows().some((r) => r.kind !== 'lock')) return 'quest';
-    return t.find((x) => x !== 'quest' && x !== 'stable' && x !== 'home') || t[0] || 'quest';
+    return t.find((x) => x !== 'quest' && x !== 'stable' && x !== 'home' && x !== 'dosul') || t[0] || 'quest';
   })();
   const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
   let qty = 1;
@@ -123,7 +124,7 @@ export function npcPanel(ctx, arg) {
   const dyer = has('sew') ? dyeView(ctx, npc.id) : null;
   const wake = awakenTab(ctx);
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home') return ctx.open('home'); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
 
   // ---------------------------------------------------------- 임무

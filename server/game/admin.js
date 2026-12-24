@@ -14,13 +14,14 @@ import { skipTo } from './dungeon.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
 import { collect } from '../../shared/looks.js';
-import { walkable } from '../../shared/world.js';
+import { walkable, landNo } from '../../shared/world.js';
 import { FISH, FISH_IDS, FISH_RANK } from '../../shared/fishing.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
 import { recalc } from './player.js';
 import { killMonster, createMonster, spotNear } from './monsters.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
 import { awaken } from './awaken.js';
+import { formCan } from '../../shared/forms.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { FIELD_EVENTS } from '../../shared/fieldevents.js';
 import { gridOf } from './aoi.js';
@@ -124,7 +125,7 @@ function cheat(world, p, cmd, a) {
     case 'tp': {
       if (p.room && isNum(Number(a[0])) && isNum(Number(a[1]))) { world.teleport(p, ...toWorld(Number(a[0]), Number(a[1]))); break; }        // 집에서는 집터 안의 자리
       const x = Number(a[0]), z = Number(a[1]);
-      if (p.dead || p.grid || !isNum(x) || !isNum(z) || !walkable(x, z)) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
+      if (p.dead || p.grid || !isNum(x) || !isNum(z) || !(walkable(x, z) || p.form && formCan(p.form, landNo(z), x, z))) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
       world.teleport(p, x, z);
       break;
     }

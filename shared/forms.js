@@ -112,3 +112,13 @@ export function cleanDos(raw) {
 }
 export const DRAFTS_AT = (x, z) => DRAFTS.find((d) => Math.hypot(x - d.x, z - d.z) < d.r) || null;
 export { STONES, DRAFTS };
+// 선바위와 숨은 자리의 둘레: 나무·바위·풀을 비워 둔다(풀 한 포기마다 묻기 때문에 칸으로 나눠 둔다)
+const WC = 16, wild = new Map();
+for (const o of [...STONES.map((s) => ({ x: s.x, z: s.z, r: s.r * 1.2 + 0.9 })), ...SECRETS.filter((s) => s.k === 'tal' || s.k === 'den').map((s) => ({ x: s.x, z: s.z, r: s.k === 'den' ? 2.4 : 1.7 }))]) {
+  const R = o.r + 2; for (let i = Math.floor((o.x - R) / WC); i <= Math.floor((o.x + R) / WC); i++) for (let j = Math.floor((o.z - R) / WC); j <= Math.floor((o.z + R) / WC); j++) { const k = i * 4096 + j; wild.has(k) ? wild.get(k).push(o) : wild.set(k, [o]); }
+}
+export function wildAt(x, z, more = 1.8) {
+  const l = wild.get(Math.floor(x / WC) * 4096 + Math.floor(z / WC));
+  if (l) for (const o of l) if (Math.hypot(x - o.x, z - o.z) < o.r + more) return true;
+  return false;
+}

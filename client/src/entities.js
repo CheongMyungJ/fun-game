@@ -21,6 +21,7 @@ import { QUESTS } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
+import { formSpeed } from '@shared/forms.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { baseAt, topAt, floorAt, heightAt, normalAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
@@ -30,8 +31,8 @@ import { uiIcon } from './ui/icons.js';
 const _v = new THREE.Vector3(), _tb = new THREE.Vector3(), _tt = new THREE.Vector3();
 const _camR = new THREE.Vector3();
 const _dir2 = [0, 0], _out = [0, 0];
-const ROLE_ICON = { home: uiIcon('home'), shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse') };
-const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest') };
+const ROLE_ICON = { home: uiIcon('home'), shop: uiIcon('shop'), cook: uiIcon('cook'), forge: uiIcon('forge'), trade: uiIcon('scales'), fish: uiIcon('hook'), sew: uiIcon('sew'), trial: uiIcon('trial'), stable: uiIcon('horse'), dosul: uiIcon('brush') };
+const NODE_ICON = { herb: uiIcon('herb'), ore: uiIcon('pick'), wood: uiIcon('axe'), chest: uiIcon('chest'), shell: uiIcon('clam') };
 
 // 모양이 아직 빚어지는 중인 몬스터의 빈자리(이름표와 그늘만 보인다)
 class StandIn {
@@ -86,7 +87,6 @@ export class Entities {
     this.game = game;
     this.scene = game.world.scene;
     this.map = new Map();
-    this.crew = new Set();         // 둘레의 동료들(내 것과 남의 것)
     this.crew = new Set();       // 둘레의 동료들(내 것과 남의 것)
     this.props = new Set();      // 기물(부딪히는 것)
     this.npcs = [];
@@ -141,7 +141,7 @@ export class Entities {
   }
 
   // 그 몸이 딛고 선 높이. 섬거북 싸움에서는 땅과 등, 두 층이 겹쳐 있다
-  floorOf(ent) { return ent.leapY ?? Math.max(floorAt(ent.x, ent.z, ent.deck), -0.9); }
+  floorOf(ent) { return ent.leapY ?? ent.altY ?? Math.max(floorAt(ent.x, ent.z, ent.deck), -0.9); }
   // 내가 칠 수 있는 몬스터인가: 같은 층에 있고, 몸이 과녁인 것
   canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.deck === !this.me?.deck; }
 
@@ -189,6 +189,7 @@ export class Entities {
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
         if (e.inn) this.game.inn.seat(ent, ...e.inn);
+        if (e.fm) { if (e.y !== undefined) ent.altY = ent.wantY = e.y; this.game.forms.wear(ent, e.fm, true); }
         if (e.emo) this.later(0.3, () => { if (this.map.get(ent.id) === ent) this.game.emotes.show(ent, e.emo); });
       } else if (e.k === 'h') {
         // 들말
@@ -225,6 +226,7 @@ export class Entities {
         ent.node = node;
         this._attach(ent, { group: node.group, height: 1.4, update: node.update ? (dt) => node.update(dt) : null });
         node.setUp(ent.up);
+        if (def.kind === 'shell') { ent.y = heightAt(ent.x, ent.z); ent.group.position.y = ent.y; ent.height = 0.6; }      // 물 밑에 놓인다
         ent.plate = this._plate('p-node', `<div class="pl-name">${NODE_ICON[def.kind] || ''}${def.name}</div>`);
       } else if (e.k === 'e') {
         // 우리 편: 분신, 길동무, 지켜야 할 것
@@ -266,6 +268,7 @@ export class Entities {
   refreshMyLook() { if (this.me) this.setLook(this.me, lookString(state.eq, state.dress, state.face)); }
 
   _wear(ent) {
+    if (ent.beast) return;            // 짐승의 몸을 벗을 때 갈아입는다
     const lk = ent.wantLook, seed = strHash(ent.name), old = ent.model;
     if (lk === ent.look) return;
     ent.look = lk;
@@ -317,7 +320,7 @@ export class Entities {
   setStance(ent, two) {
     if (!ent || (ent.two || 0) === two) return;
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
-    ent.two = two; ent.model.setStance?.(two);
+    ent.two = two; (ent.human || ent.model).setStance?.(two);
   }
 
   // 갈아입을 차례인 사람을 한 틀에 하나씩: 가까운 사람부터
@@ -326,7 +329,7 @@ export class Entities {
     if (!me) return;
     let best = null, bd = 1e9;
     for (const ent of this.map.values()) {
-      if ((ent.kind !== 'p' && !ent.mate) || ent.wantLook === ent.look || !ent.model) continue;
+      if ((ent.kind !== 'p' && !ent.mate) || ent.wantLook === ent.look || !ent.model || ent.beast) continue;
       const d = Math.hypot(ent.x - me.x, ent.z - me.z);
       if (d < bd) { bd = d; best = ent; }
     }
@@ -348,7 +351,7 @@ export class Entities {
 
   _destroy(ent) {
     this.props.delete(ent); this.crew.delete(ent);
-    this.game.riding.drop(ent);
+    this.game.riding.drop(ent); this.game.forms.drop(ent);
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
     if (ent.group) this.scene.remove(ent.group);
     try { ent.model?.dispose?.(); } catch { /* 무시 */ }
@@ -422,7 +425,7 @@ export class Entities {
       const s = list[i];
       const ent = this.map.get(s[0]);
       if (!ent || ent.isMe) continue;
-      ent.tx = s[1]; ent.tz = s[2]; ent.tr = s[3]; ent.m = s[4];
+      ent.tx = s[1]; ent.tz = s[2]; ent.tr = s[3]; ent.m = s[4]; if (ent.kind === 'p') ent.wantY = s[5];
     }
   }
 
@@ -547,7 +550,7 @@ export class Entities {
     m.lookYaw = a; m.lookPitch = clamp(Math.atan2(ent.y + ent.height * 0.88 - (t.y + t.height * 0.8), d) * 0.8, -0.4, 0.4);
   }
 
-  _step(ent, dt) { if (ent.horse) this.game.riding.sit(ent, dt); else ent.model.update(dt); }
+  _step(ent, dt) { if (ent.horse) this.game.riding.sit(ent, dt); else ent.model.update(dt * (ent.holdK ?? 1)); }
 
   // ---------------------------------------------------------- 매 프레임
   update(dt, camera) {
@@ -567,15 +570,16 @@ export class Entities {
     this.contact.begin(this.game.world.sun.castShadow);
     const tags = this._tags ||= []; tags.length = 0;
     for (const ent of this.map.values()) {
+      if (ent.beast || ent.altY !== undefined || ent.jump) this.game.forms.step(ent, dt);
       // 위치 보간 (내 캐릭터는 player.js 가 직접 움직인다)
-      if (!ent.isMe && !ent.leap && ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o') {
+      if (!ent.isMe && !ent.leap && !ent.jump && ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o') {
         const dx = ent.tx - ent.x, dz = ent.tz - ent.z;
         const d = Math.hypot(dx, dz);
         if (d > 14) { ent.x = ent.tx; ent.z = ent.tz; }
         // 멎어 있는 동안에는 자리도 멎었다가 한꺼번에 밀려난다
         else if (d > 0.001 && !(ent.hitstop > 0)) { const k = 1 - Math.exp(-dt * 13); ent.x += dx * k; ent.z += dz * k; }
         ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 14));
-        const mover = ent.horse || ent.model, ref = ent.kind === 'm' ? ent.def.speed : ent.horse || ent.kind === 'h' ? mover.refSpeed : RUN_SPEED;
+        const mover = ent.horse || ent.model, ref = ent.kind === 'm' ? ent.def.speed : ent.horse || ent.kind === 'h' ? mover.refSpeed : ent.beast ? formSpeed(ent.beast, ent.altY !== undefined) : RUN_SPEED;
         if (ent.sink !== undefined && (ent.yOff || 0) !== ent.sink) { const y = ent.yOff || 0, st = dt * (ent.sink < y ? 6 : 16) * Math.max(1, ent.height * 0.5); ent.yOff = Math.abs(ent.sink - y) <= st ? ent.sink : y + Math.sign(ent.sink - y) * st; }
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
         ent.lastX = ent.x; ent.lastZ = ent.z;
@@ -583,6 +587,7 @@ export class Entities {
       }
       if (ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o' || ent.isMe) {
         if (ent.hy > 0 || ent.hvy > 0 || ent.fvx || ent.fvz) this._air(ent, dt);
+        if (ent.kind === 'p' && !(ent.isMe && ent.beast === 'du')) this.game.forms.slip(ent, this.floorOf(ent));
         const gy = this.floorOf(ent) + (ent.yOff || 0);
         ent.y = gy;
         // 밀림 반동(용수철): 맞은 방향으로 살짝 밀리고 기울었다가 돌아온다
@@ -616,7 +621,8 @@ export class Entities {
         body.rotation.set(tiltX + (ent.pitch || 0) + (ent.horse || ent.kind === 'h' ? this.game.riding.slope(ent, dt) : 0), ent.r, tiltZ);
         // 발걸음 먼지 / 물 튀김
         const sdx = ent.x - ent.stepX, sdz = ent.z - ent.stepZ, sd = Math.hypot(sdx, sdz);
-        if (sd > 0.001 && !ent.leap) {
+        if (sd > 0.001 && !ent.leap && ent.altY !== undefined) { ent.stepX = ent.x; ent.stepZ = ent.z; }
+        else if (sd > 0.001 && !ent.leap) {
           ent.stepX = ent.x; ent.stepZ = ent.z;
           if (sd < 3 && !ent.dead) {
             // 다리가 있으면 발이 땅에 닿는 순간에, 없으면 움직인 거리마다
@@ -648,8 +654,9 @@ export class Entities {
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
-      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && ent.y > -0.2 && !ent.def?.ghost) {
-        if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & ST_STEALTH) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost) {
+        if (ent.altY !== undefined) { const g = floorAt(ent.x, ent.z, ent.deck), k = 1 - Math.min(0.75, (ent.y - g) / 26); if (ent.beast !== 'su' && g > -0.2) this.contact.add(ent.x, g, ent.z, 0.62 * k); }
+        else if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
         else {
           this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);
           if (dist < 20) this.contact.feet(ent);
@@ -687,6 +694,12 @@ export class Entities {
         const want = this.talkTo?.ent === ent ? this.talkTo.r : dist < 7 ? Math.atan2(me.x - ent.x, me.z - ent.z) : ent.npc.r;
         ent.r += angleDiff(want, ent.r) * (1 - Math.exp(-dt * 5));
         ent.group.rotation.y = ent.r;
+        // 범을 보면 뒷걸음친다
+        if (ent.shy) {
+          const s = ent.shy, on = s.t > this.clock, k = ent.shyK = (ent.shyK || 0) + ((on ? 1 : 0) - (ent.shyK || 0)) * (1 - Math.exp(-dt * (on ? 9 : 2.2))), d = Math.hypot(ent.x - s.x, ent.z - s.z) || 1;
+          ent.group.position.x = ent.x + (ent.x - s.x) / d * k * 0.7; ent.group.position.z = ent.z + (ent.z - s.z) / d * k * 0.7; ent.group.rotation.x = -0.13 * k;
+          if (!on && k < 0.01) { ent.shy = null; ent.shyK = 0; ent.group.position.set(ent.x, ent.group.position.y, ent.z); ent.group.rotation.x = 0; }
+        }
       }
 
       // 이름표

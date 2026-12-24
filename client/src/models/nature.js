@@ -611,6 +611,25 @@ const NODE_DEFS = {
   },
 };
 
+// 조개: 물 밑 모래에 반쯤 묻혀 입을 벌린 큰 조개. 주우면 모래 구덩이만 남는다
+NODE_DEFS.shell = {
+  glintY: 0.62, glint: '#dffaff',
+  up({ T, S }) {
+    T.orb(0.62, '#b9a67c', { pos: [0, -0.02, 0], scale: [1.15, 0.24, 1], color2: '#dccaa0' }, 12, 5);
+    const fan = (y, tilt, c0, c1) => {      // 부챗살 조가비 한 짝
+      const N = 13, g = new THREE.BufferGeometry(), P = [], I = [];
+      for (let j = 0; j <= 5; j++) for (let i = 0; i <= N * 2; i++) { const a = -1.25 + (i / (N * 2)) * 2.5, r = (j / 5) * 0.46 * (1 + 0.05 * (i % 2 ? 1 : -1) * (j / 5)); P.push(Math.sin(a) * r, Math.sin((j / 5) * Math.PI * 0.62) * 0.17 + (i % 2 ? 0.018 : 0) * (j / 5), Math.cos(a) * r - 0.2); }
+      for (let j = 0; j < 5; j++) for (let i = 0; i < N * 2; i++) { const a = j * (N * 2 + 1) + i, b = a + N * 2 + 1; I.push(a, b, a + 1, b, b + 1, a + 1, a + 1, b, a, a + 1, b + 1, b); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+      T.add(g, c0, { pos: [0, y, 0], rot: [tilt, 0, 0], color2: c1, axis: 2 });
+    };
+    fan(0.12, 0.04, '#d98a6a', '#fbe6d0'); fan(0.17, -0.62, '#e39a78', '#fff0de');
+    T.orb(0.085, '#fffaf2', { pos: [0, 0.21, 0.1] }, 9, 7);
+    for (const [x, z, h] of [[0.52, -0.2, 0.7], [-0.5, 0.16, 0.55], [-0.42, -0.32, 0.8]]) blade(S, [x, 0, z], [x * 0.25, 1, z * 0.25], h, 0.07, '#2f7a58', '#8fd08a', { bow: 0.12, thin: 0.3 });
+  },
+  down({ T }) { T.orb(0.55, '#a8956c', { pos: [0, -0.03, 0], scale: [1.1, 0.2, 1], color2: '#cbb98e' }, 12, 5); T.orb(0.3, '#8d7a56', { pos: [0, 0.05, 0], scale: [1.1, 0.16, 1] }, 10, 4); },
+};
+
 const _nodeCache = new Map();
 let _glintGeo = null;
 function nodeProto(type) {

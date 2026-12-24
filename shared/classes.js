@@ -298,4 +298,5 @@ for (const id of CLASS_IDS) for (const two of [0, 1]) {
 for (const id of CLASS_IDS) for (const k of AWAKEN[id].swap) actions.set(id + k, SKILLS[k]);
 FORM_KIT.basic.forEach((b, i) => actions.set('beomb' + i, { id: 'b' + i, basic: true, step: i, two: 0, ...b }));
 for (const k in FORM_SKILLS) actions.set('beom' + k, FORM_SKILLS[k]);
+export const skillDef = (k) => SKILLS[k] || FORM_SKILLS[k];      // 둔갑했을 때의 기술까지
 export const getAction = (classId, k) => (typeof k === 'string' && actions.get(classId + k)) || null;

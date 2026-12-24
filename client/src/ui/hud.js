@@ -1,7 +1,7 @@
 // 전투 HUD: 상태 바, 스킬 버튼, 미니맵, 임무 추적, 알림, 채팅, 피해 숫자.
 import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
-import { CLASSES, SKILLS, kitOf } from '@shared/classes.js';
+import { CLASSES, SKILLS, skillDef, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
@@ -36,6 +36,7 @@ import { questGoal } from '../nav.js';
 import { guildWaiting } from './p_guild.js';
 import { homeNews, mineRoom } from '../homeinfo.js';
 import { cozyOf } from '@shared/home.js';
+import { DosulHud } from './dosulhud.js';
 
 const _v = new THREE.Vector3();
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -86,6 +87,7 @@ const HTML = `
   <button data-panel="mates">${uiIcon('mate')}동료</button>
   <button data-panel="horse">${uiIcon('horse')}말<i class="dot d-horse hidden"></i></button>
   <button data-panel="life">${uiIcon('sprout')}생활</button>
+  <button data-panel="dosul">${uiIcon('brush')}도술</button>
   <button data-panel="map">${uiIcon('map')}지도</button>
   <button data-panel="people">${uiIcon('party')}사람들<i class="dot d-people hidden"></i></button>
   <button data-panel="bazaar">${uiIcon('shop')}장터<i class="dot d-mail hidden"></i></button>
@@ -190,9 +192,10 @@ export class Hud {
       btn.addEventListener('lostpointercapture', end);
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     };
-    press(this.q('.act.attack'), () => { g.player.attackHeld = true; g.player.tryBasic(); }, () => { g.player.attackHeld = false; });
-    for (const b of this.skillBtns) press(b, () => g.player.trySkillIndex(+b.dataset.i));
-    press(this.q('.act.dodge'), () => g.player.tryDodge());
+    press(this.q('.act.attack'), () => { if (g.forms.press('attack', true)) return; g.player.attackHeld = true; g.player.tryBasic(); }, () => { g.forms.press('attack', false); g.player.attackHeld = false; });
+    for (const b of this.skillBtns) press(b, () => { if (!g.forms.press('s' + b.dataset.i, true)) g.player.trySkillIndex(+b.dataset.i); });
+    press(this.q('.act.dodge'), () => { if (!g.forms.press('dodge', true)) g.player.tryDodge(); }, () => g.forms.press('dodge', false));
+    this.dosul = new DosulHud(this, g, press);
     press(this.q('.act.ult'), () => g.player.tryUlt());
     press(this.q('.act.swap'), () => g.player.trySwap());
     press(this.q('.act.interact'), () => g.player.interact());
@@ -391,7 +394,7 @@ export class Hud {
     this.refreshKit();
     this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
-    this.refreshRun(); this.refreshEvents(); this.refreshRide(); this.refreshHome();
+    this.refreshRun(); this.refreshEvents(); this.refreshRide(); this.refreshHome(); this.dosul.clear(); this.dosul.refresh();
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
     this.closeChat();
     this.setSaving(this.game.saving && resumed);
@@ -411,9 +414,9 @@ export class Hud {
 
   // 지금 쥔 무기에 맞춰 싸움 단추를 바꾼다
   refreshKit(turn) {
-    const me = state.me, cls = kitOf(me.classId, me.two), other = kitOf(me.classId, !me.two), can = this.game.player.canTwo(), box = this.q('.hud-actions'), sw = this.q('.act.swap');
+    const me = state.me, f = this.game.ents.me?.beast || '', cls = f === 'beom' ? kitOf('beom', 0) : kitOf(me.classId, me.two), other = kitOf(me.classId, !me.two), can = this.game.player.canTwo(), box = this.q('.hud-actions'), sw = this.q('.act.swap');
     this.skillBtns.forEach((b, i) => {
-      const def = SKILLS[cls.skills[i]];
+      const def = skillDef(cls.skills[i]);
       b.classList.toggle('hidden', !def);
       b.dataset.k = def?.id || '';
       b._cd = false; b._cdt.textContent = ''; b._cdEl.style.display = 'none'; b.classList.remove('cooling');   // 앞의 재사용 표시 지우기
@@ -421,11 +424,12 @@ export class Hud {
       b.querySelector('span').innerHTML = skillArt(def.id);
       b.style.setProperty('--sc', def.fx?.color || cls.color);
     });
-    this.ultBtn.querySelector('span').innerHTML = skillArt(cls.ult);
+    if (cls.ult) this.ultBtn.querySelector('span').innerHTML = skillArt(cls.ult);
     this.q('.act.attack span').innerHTML = skillArt(cls.two ? 'w_' + cls.weapon : 'c_' + me.classId);
     sw.classList.toggle('hidden', !can); box.classList.toggle('has-two', can);
     sw.querySelector('span').innerHTML = skillArt(other.two ? 'w_' + other.weapon : 'c_' + me.classId);
     sw.classList.toggle('hot', !!state.run?.seize && !me.two && !me.awk?.on);
+    if (this.dosul.kit(f)) return this.refreshMe();
     if (turn) { box.classList.toggle('ta', !(this._ta = !this._ta)); box.classList.toggle('tb', this._ta); this.refreshMe(); }
   }
 
@@ -507,7 +511,7 @@ export class Hud {
     this.ultBtn.classList.toggle('locked', !can);
     this.ultBtn.querySelector('.cdt').textContent = !can ? `Lv${COMBAT.rageLv}` : '';
     this.skillBtns.forEach((b) => {
-      const def = SKILLS[b.dataset.k];
+      const def = skillDef(b.dataset.k);
       if (!def) return;
       b.classList.toggle('locked', me.lv < def.lv);
       b.classList.toggle('nomp', me.lv >= def.lv && me.mp < this.game.player.actionOf(def.id).mp);
@@ -1102,7 +1106,7 @@ export class Hud {
     const now = serverNow();
     if (this._spN && now > (me.spiritUntil || 0)) this.onSpirit({ n: 0 });
     for (const b of this.skillBtns) {
-      const def = SKILLS[b.dataset.k];
+      const def = skillDef(b.dataset.k);
       if (!def || me.lv < def.lv) continue;
       const left = ((state.cds[def.id] || 0) - now) / 1000;
       const cd = b._cdEl, txt = b._cdt;
@@ -1119,7 +1123,7 @@ export class Hud {
     }
     this._potCd = pl > 0;
     this._tickDash(now);
-    this._tickSwap(now);
+    this._tickSwap(now); this.dosul.tick();
 
     if (this.channel) {
       this.channel.t += dt;
