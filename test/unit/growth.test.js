@@ -5,7 +5,7 @@ import { CLASSES, SKILLS } from '../../shared/classes.js';
 import { TRAITS, PASSIVES, RANK_MAX, skillsOf, newBuild, pointsTotal, pointsSpent, pointsLeft, sanitizeBuild, resolveAction, buildAction, passiveMods, traitOf } from '../../shared/growth.js';
 import { OPTIONS, UNIQUES, MOD_KEYS, rollOptions, cleanOptions, optionsFor, optionRange, uniquesFor, gearMods, salvageYield, rerollCost, rerollLine } from '../../shared/gear.js';
 import { BOONS, BOON_IDS, rollBoons, boonMods } from '../../shared/boons.js';
-import { TRIAL, startFloors, startPicks, floorPlan, floorLevel, floorReward, isBossFloor, weeklyReward, weekKey, msToNextWeek } from '../../shared/trial.js';
+import { TRIAL, TRIAL_MONSTERS, startFloors, startPicks, floorPlan, floorLevel, floorReward, isBossFloor, weeklyReward, weekKey, msToNextWeek } from '../../shared/trial.js';
 import { DEEDS, DEED_GROUPS } from '../../shared/deeds.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { ITEMS } from '../../shared/items.js';
@@ -95,6 +95,9 @@ test('시련: 층 구성, 시작 층, 가호', () => {
     const r = floorReward(f, 20);
     assert.ok(r.xp >= 0 && r.gold > 0 && r.essence > 0);
   }
+  // 층에 나오는 것은 모두 저 혼자 보이고, 움직이고, 싸운다(거대 우두머리의 다리와 쇠못이 섞여 나온 적이 있다)
+  for (const id of TRIAL_MONSTERS) { const m = MONSTERS[id]; assert.ok(m.speed > 0 && m.attacks.length && !m.still && !m.ghost && m.look.arch !== 'part', id); }
+  for (let f = 1; f <= TRIAL.maxFloor; f++) for (let i = 0; i < 40; i++) for (const o of floorPlan(f, 4).waves.flat()) assert.ok(MONSTERS[o.m].boss || TRIAL_MONSTERS.includes(o.m), `${f}층 ${o.m}`);
   for (const id of BOON_IDS) { assert.ok(BOONS[id].mods || BOONS[id].fx, id); for (const k of Object.keys(BOONS[id].mods || {})) assert.ok(MOD_KEYS.includes(k), k); }
   const full = Object.fromEntries(BOON_IDS.map((id) => [id, BOONS[id].max]));
   assert.deepEqual(rollBoons(full), []);

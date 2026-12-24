@@ -20,14 +20,15 @@ export function startFloors(best) { const out = [1]; for (let f = TRIAL.step + 1
 export const startPicks = (f) => 1 + Math.floor((f - 1) / TRIAL.step) * 2;
 
 const BOSSES = ['dokkaebi_boss', 'gumiho', 'heukho', 'gangcheori', 'jangsan', 'dongjang'];
-const POOL = MONSTER_IDS.filter((id) => !MONSTERS[id].boss && !MONSTERS[id].flee);
+// 층에 나오는 요괴: 제 발로 걸어와 싸우는 것만(거대 우두머리의 다리나 쇠못 같은 부위는 저 혼자서는 보이지도 움직이지도 않는다)
+export const TRIAL_MONSTERS = MONSTER_IDS.filter((id) => { const m = MONSTERS[id]; return !m.boss && !m.flee && !m.still && !m.ghost && m.speed > 0 && m.attacks.length; }).sort((a, b) => MONSTERS[a].lv - MONSTERS[b].lv);
 
 // 층 구성. waves: [[{ m, elite? }, ...], ...]
 export function floorPlan(f, players = 1, rnd = Math.random) {
   const lv = floorLevel(f);
   if (isBossFloor(f)) return { lv, boss: true, waves: [[{ m: BOSSES[f <= 20 ? f / 5 - 1 : (f / 5 - 1) % BOSSES.length] }]] };
-  // 그 층 레벨에 어울리는 종류 셋(높은 층은 아무나)
-  const near = POOL.filter((id) => MONSTERS[id].lv <= lv + 3).slice(-6);
+  // 그 층 레벨에 어울리는 종류 셋(가장 센 요괴의 레벨을 넘어선 높은 층은 더 여러 가지에서)
+  const near = TRIAL_MONSTERS.filter((id) => MONSTERS[id].lv <= lv + 3).slice(f > 30 ? -10 : -6);
   const kinds = [];
   while (kinds.length < Math.min(3, near.length)) { const k = near[Math.floor(rnd() * near.length)]; if (!kinds.includes(k)) kinds.push(k); }
   const n = Math.min(9, Math.round((3 + f / 6) * (1 + 0.35 * (players - 1))));
