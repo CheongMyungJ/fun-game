@@ -5,6 +5,7 @@ import { INN, TABLES, TABLE, SEATS, STAGE, HEARTH } from '@shared/tavern.js';
 import { shade as shadeRaw } from './util.js';
 import { hash3 } from './propkit.js';
 import { C, BAND, BUILD, Part, kit, finishKit, makeGroup, addRoof, door, paperLamp, planks, plaque, cloth } from './structures.js';
+import './dusk.js';
 import { PAL, snowOn, gable, weigh, netRoof, firewood, strung, fish, drum, chimneySmoke } from './village.js';
 
 const PI = Math.PI, shade = (c, k) => shadeRaw(c, k, 0.5), rnd = (i, s = 1) => hash3(i, s, 5, 23);

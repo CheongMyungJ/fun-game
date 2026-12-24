@@ -1,7 +1,7 @@
 // 길 안내: 임무나 지도를 누르면 그곳까지 스스로 걸어가고, 닿으면 할 일을 이어서 한다(대화, 사냥, 채집, 낚시).
 import { innAt } from '@shared/tavern.js';
 import { josa } from '@shared/josa.js';
-import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, FERRY, isNorth, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
+import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, DUSK, FERRY, isNorth, landNo, ferryman, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, slayName } from '@shared/quests.js';
@@ -93,8 +93,9 @@ function sceneGoal(o, n, id) {
 }
 let game = null;
 // 들판에 사는 것 가운데 내 레벨에 알맞은 사냥감. 배를 탈 수 없는 레벨이면 북쪽 것은 뺀다
-const WILD = SPAWNS.filter((s) => !MONSTERS[s.m].boss).map((s) => ({ id: s.m, lv: MONSTERS[s.m].lv, north: isNorth(s.z) })).sort((a, b) => b.lv - a.lv);
-const prey = () => { const lv = state.me.lv, up = isNorth(state.me.z); return (WILD.find((d) => d.lv <= lv + 1 && (d.north === up)) || WILD.find((d) => d.lv <= lv + 1 && (!d.north || lv >= NORTH.lv)) || { id: 'imp' }).id; };
+const WILD = SPAWNS.filter((s) => !MONSTERS[s.m].boss).map((s) => ({ id: s.m, lv: MONSTERS[s.m].lv, land: landNo(s.z) })).sort((a, b) => b.lv - a.lv);
+const reach = (n) => n === 0 || (n === 1 ? state.me.lv >= NORTH.lv : state.me.lv >= DUSK.lv && (state.quests.done || []).includes(FERRY.kkachi_hin.need));
+const prey = () => { const lv = state.me.lv, up = landNo(state.me.z); return (WILD.find((d) => d.lv <= lv + 1 && d.land === up) || WILD.find((d) => d.lv <= lv + 1 && reach(d.land)) || { id: 'imp' }).id; };
 
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
@@ -195,11 +196,13 @@ export class Navigator {
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다
     // 바다 건너라면 먼저 뱃사공에게 간다
-    if (goal.x !== undefined && isNorth(goal.z) !== isNorth(state.me.z)) {
+    const from = landNo(state.me.z), to = goal.x !== undefined ? landNo(goal.z) : from;
+    if (from !== to) {
+      if (to === 2 && !reach(2)) { events.emit('sys', { text: state.me.lv < DUSK.lv ? `해가 지지 않는 땅 해거름입니다. 레벨 ${DUSK.lv}부터 흰여울에서 까치 다리를 건널 수 있습니다.` : `아직 다리가 놓이지 않았습니다. 임무 '${QUEST_BY_ID[FERRY.kkachi_hin.need].name}'을 먼저 마치세요.`, kind: 'warn' }); return false; }
       if (state.me.lv < NORTH.lv) { events.emit('sys', { text: `바다 건너 흰뫼입니다. 레벨 ${NORTH.lv}부터 해오름 나루에서 배를 탈 수 있습니다.`, kind: 'warn' }); return false; }
-      const id = Object.keys(FERRY).find((k) => isNorth(NPC_BY_ID[k].z) === isNorth(state.me.z));
+      const id = ferryman(from, to, state.quests.done || []);
       this.over = { goal, doneFn };
-      goal = { ...npcGoal(id), type: 'ferry', label: `뱃사공 ${NPC_BY_ID[id].name}` };
+      goal = { ...npcGoal(id), type: 'ferry', label: `${NPC_BY_ID[id].title} ${NPC_BY_ID[id].name}` };
     } else if (goal.type !== 'ferry') this.over = null;
     closePanels();
     p.setAuto(false);

@@ -171,15 +171,17 @@ async function build() {
   if (want('structures')) {
     const S = await imp(() => import('../src/models/structures.js'));
     const W = await imp(() => import('@shared/world.js'));
+    await imp(() => import('../src/models/inn.js'));             // 고을마다 다른 집까지 보태진다
     if (S && W) {
-      const kinds = Object.keys(W.STRUCTURES);
-      const big = kinds.filter((k) => W.STRUCTURES[k].w >= 5);
-      const small = kinds.filter((k) => W.STRUCTURES[k].w < 5);
+      // only=종류:변형 으로 변형도 본다
+      const at = (k) => W.STRUCTURES[k.split(':')[0]], kinds = [...Object.keys(W.STRUCTURES), ...(Q.get('only') || '').split(',').filter((k) => k.includes(':') && at(k))];
+      const big = kinds.filter((k) => at(k).w >= 5);
+      const small = kinds.filter((k) => at(k).w < 5);
       for (const list of [big, small]) {
-        row('structures', list, (id) => W.STRUCTURES[id].w + 4, (id) => {
+        row('structures', list, (id) => at(id).w + 4, (id) => {
           const o = S.createStructure(id);
           const bb = new THREE.Box3().setFromObject(o);
-          return { obj: o, h: bb.max.y, depth: W.STRUCTURES[id].d + 4 };
+          return { obj: o, h: bb.max.y, depth: at(id).d + 4 };
         });
       }
     }

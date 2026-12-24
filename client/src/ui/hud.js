@@ -5,7 +5,7 @@ import { CLASSES, SKILLS, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
-import { NPC_BY_ID, npcPlace, landAt, FERRY } from '@shared/world.js';
+import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
 import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -566,7 +566,9 @@ export class Hud {
   sail(name, by) {
     const el = document.createElement('div');
     el.className = 'hud-sail';
-    el.innerHTML = `<i>${mark(by === 'turtle' ? 'd_turtle' : 'boat')}</i><b>${esc(name)}</b><span>${by === 'turtle' ? '섬거북의 등을 타고 바다를 건너는 중입니다' : '바다를 건너는 중입니다'}</span>`;
+    const [m, t] = { turtle: ['d_turtle', '섬거북의 등을 타고 바다를 건너는 중입니다'], magpie: ['magpie', '까치 다리를 밟고 구름을 건너는 중입니다'] }[by] || ['boat', '바다를 건너는 중입니다'];
+    el.innerHTML = `<i>${mark(m)}</i><b>${esc(name)}</b><span>${t}</span>`;
+    if (by === 'magpie') { el.classList.add('magpie'); el.insertAdjacentHTML('afterbegin', Array.from({ length: 16 }, (_, i) => `<u style="--i:${i}">${mark('magpie')}</u>`).join('')); }
     document.body.appendChild(el);
     setTimeout(() => el.classList.add('out'), 1700);
     setTimeout(() => el.remove(), 2500);
@@ -1212,9 +1214,9 @@ export class Hud {
     this.sysLine(`${josa(d.name, '과')} 정이 깊어졌습니다: ${BOND_NAMES[m.r - 1]}`);
   }
   _tickClock() {
-    const d = state.day;
+    const d = this.game.dayNow ?? state.day;
     const [icon, name] = d < 0.2 || d > 0.82 ? ['moon', '밤'] : d < 0.3 ? ['dawn', '새벽'] : d < 0.45 ? ['sun', '아침'] : d < 0.62 ? ['sun', '낮'] : d < 0.74 ? ['sun', '오후'] : ['sunset', '저녁'];
-    const w = state.weather.k, [wi, wn] = w === 'rain' ? ['rain', '비 오는 '] : w === 'snow' ? ['snow', '눈 오는 '] : w === 'fog' ? ['fog', '안개 낀 '] : [icon, ''], all = wn + name;
+    const w = this.game.still ? 'still' : state.weather.k, [wi, wn] = w === 'rain' ? ['rain', '비 오는 '] : w === 'snow' ? ['snow', '눈 오는 '] : w === 'fog' ? ['fog', '안개 낀 '] : [icon, ''], all = this.game.still ? '멈춘 저녁' : wn + name;
     if (this._clock !== all) { this._clock = all; this.q('.map-time').innerHTML = `${uiIcon(wi)}${all}`; }
   }
 
@@ -1283,7 +1285,7 @@ export class Hud {
     if (party) for (const x of party) if (x.on && x.id !== me.id && !this.game.ents.get(x.id)) edge(x.x, x.z, '#7ef0a0', 3);
     // 다음 할 일이 있는 곳(미니맵 밖이면 가장자리에 화살표)
     let goal = nav.goal || this.trackGoal;
-    if (goal && goal.x !== undefined && landAt(goal.z) !== land && !state.run) goal = NPC_BY_ID[Object.keys(FERRY).find((id) => landAt(NPC_BY_ID[id].z) === land)];      // 바다 건너면 뱃사공 쪽을 가리킨다
+    if (goal && goal.x !== undefined && landAt(goal.z) !== land && !state.run) goal = NPC_BY_ID[ferryman(landNo(me.z), landNo(goal.z), state.quests.done || [])];      // 바다 건너면 뱃사공 쪽을 가리킨다
     if (goal) edge(goal.x, goal.z, '#ffd23a', 4.5);
     if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeToon, wind, shading } from '../models/util.js';
 import { heightAt, groundInfo, groundShade } from './terrain.js';
-import { biomeAt, deckHeight, inBounds, REED, REED_CAMP } from '@shared/world.js';
+import { biomeAt, deckHeight, inBounds, REED, REED_CAMP, SORGHUM, FALL } from '@shared/world.js';
 import { hash2, vnoise, smoothstep } from '@shared/noise.js';
 
 const CELL = 8;
@@ -29,7 +29,10 @@ const BIOME = {
   north: { d: 0.4, h: 0.9, f: 0.5, cols: ['#ffffff', '#ffd9ea', '#cfe4ff'] }, snowfield: { d: 0.45, h: 0.95, f: 1, cols: ['#ffffff', '#ffc4dc', '#ffe27a', '#e6d2ff'] },
   birch: { d: 0.5, h: 0.95, f: 0.7, cols: ['#ffffff', '#ffe98a'] }, spring: { d: 0.7, h: 1.15, f: 0.9, cols: ['#ff9a5a', '#ffd06a', '#ffffff'] },
   cliff: { d: 0.18, h: 0.7, f: 0.3, cols: ['#cfe4ff', '#ffffff'] }, peak: { d: 0.18, h: 0.7, f: 0.4, cols: ['#ffffff', '#bcd6ff'] }, fortress: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
-  shoal: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
+  shoal: { d: 0, h: 1, f: 0, cols: ['#ffffff'] }, sky: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
+  // 해거름: 마른 금빛 풀, 달맞이꽃이 핀 골, 이끼 낀 숲, 붉은 밭두렁
+  dusk: { d: 0.8, h: 1.1, f: 0.6, cols: ['#ffd06a', '#ff9a5a', '#ffffff'] }, passes: { d: 0.55, h: 0.95, f: 0.45, cols: ['#ffb45e', '#e6d2ff'] },
+  mill: { d: 0.8, h: 0.9, f: 1, cols: ['#fff3a0', '#ffffff', '#fff9d0'] }, ropewood: { d: 0.4, h: 0.85, f: 0.25, cols: ['#d8c8ff', '#b8a0d0'] }, sorghum: { d: 0.4, h: 1, f: 0.4, cols: ['#ff5a48', '#ffb45e'] },
   altar: { d: 0.16, h: 0.6, f: 0.5, cols: ['#fff3c0', '#ffffff'] },
 };
 for (const b of Object.values(BIOME)) b.cols = b.cols.map(lin);
@@ -126,6 +129,21 @@ function reedGeometry() {
       push(idx, q, q + 1, q + 2, q + 1, q + 3, q + 2, q + 2, q + 3, q + 4);
     }
   });
+  return finish(pos, col, mixA, idx);
+}
+
+// 수수: 곧은 대 하나에 길게 휘어 늘어지는 잎과 묵직한 붉은 이삭
+function sorghumGeometry() {
+  const pos = [], col = [], mixA = [], idx = [], H = 1.74;
+  for (const a of [0, 1.57]) { const sx = Math.cos(a) * 0.022, sz = -Math.sin(a) * 0.022; const o = pos.length / 3; push(pos, -sx, 0, -sz, sx, 0, sz, -sx * 0.6, H, -sz * 0.6, sx * 0.6, H, sz * 0.6); for (const k of [0.7, 0.7, 1.05, 1.05]) push(col, 0.78 * k, 0.72 * k, 0.4 * k); push(mixA, 0.35, 0.35, 0.35, 0.35); push(idx, o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  [[0.34, 0.1, 0.62], [0.62, 2.3, 0.74], [0.9, 4.4, 0.72], [1.16, 1.2, 0.6], [1.36, 3.5, 0.5]].forEach(([y, a, L], n) => {
+    const dx = Math.sin(a), dz = Math.cos(a), sx = dz, sz = -dx, o = pos.length / 3, S = [[0, 0, 0.022], [0.36, 0.24, 0.05], [0.74, 0.16, 0.036], [1, -0.12, 0.002]];
+    S.forEach(([t, up, w], i) => { const c = 0.62 + i * 0.16 + n * 0.03; push(pos, dx * L * t - sx * w, y + up * L, dz * L * t - sz * w, dx * L * t + sx * w, y + up * L + w * 0.35, dz * L * t + sz * w); push(col, 0.62 * c, 0.74 * c, 0.34 * c, 0.86 * c, 0.9 * c, 0.42 * c); push(mixA, 0.3, 0.3); if (i) { const q = o + i * 2; push(idx, q - 2, q - 1, q, q - 1, q + 1, q); } });
+  });
+  // 이삭: 여섯 모 방추를 두 겹으로
+  const R = [[H - 0.06, 0.02, 0.5], [H + 0.08, 0.085, 0.72], [H + 0.24, 0.1, 1], [H + 0.38, 0.055, 1.25], [H + 0.45, 0.004, 1.4]], N = 5, o = pos.length / 3;
+  for (const [y, r, k] of R) for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2 + y * 3, b = r * (1 + (i % 2) * 0.22), lean = Math.max(0, y - H) * 0.22; push(pos, Math.sin(a) * b + lean, y - lean * 0.25, Math.cos(a) * b); const q = k * (i % 2 ? 0.86 : 1.06); push(col, 0.62 * q, 0.13 * q, 0.07 * q); push(mixA, 0); }
+  for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < N; i++) { const a = o + j * N + i, b = o + j * N + ((i + 1) % N); push(idx, a, b, a + N, b, b + N, a + N); }
   return finish(pos, col, mixA, idx);
 }
 
@@ -314,6 +332,7 @@ const BRUSH = {
   plains: [0.16, '#4f9a3e'], pine: [0.85, '#3f8a56'], bamboo: [0.9, '#5aa24a'], pass: [0.3, '#8a9a4a'], maple: [0.8, '#a8843a'],
   marsh: [0.7, '#4f8a58'], ruins: [0.4, '#6a9468'], hill: [0.3, '#6e6a94'], nether: [0.2, '#7a4a48'], altar: [0.05, '#8a9a62'],
   north: [0.12, '#6f9468'], snowfield: [0.12, '#7fa66a'], birch: [0.55, '#a89a4e'], spring: [0.7, '#8a8a4a'], cliff: [0.12, '#7a8a94'], peak: [0.14, '#6f8a84'], fortress: [0, '#7a8a9a'],
+  dusk: [0.2, '#a08a48'], passes: [0.3, '#96884a'], mill: [0.35, '#7fa282'], ropewood: [0.75, '#5a6a44'], sorghum: [0.16, '#9a6a3e'], sky: [0, '#c8b8a0'],
   temple: [0.5, '#6f9a56'], palace: [0, '#7ac0b0'], shoal: [0, '#7d8a5a'], forge: [0, '#6a4a4a'],
 };
 for (const k in BRUSH) BRUSH[k] = { d: BRUSH[k][0], c: lin(BRUSH[k][1]) };
@@ -349,6 +368,23 @@ function fillReed(cx, cz, tuft, tint, start, K) {
   }
 }
 
+// 붉은 수수밭: 줄을 맞춰 심은 수수. 밭과 밭 사이는 비어 있어 싸울 자리가 난다
+const SUSU_C = lin('#c9b25a');
+const inField = (x, z) => { const u = x * 0.8 + z * 0.6, v = z * 0.8 - x * 0.6; return smoothstep(0.4, 0.47, vnoise(u / 21, v / 13, 57)) * smoothstep(SORGHUM.r + 6, SORGHUM.r - 14, Math.hypot(x - SORGHUM.x, z - SORGHUM.z)) * (Math.hypot(x - FALL.x, z - FALL.z) > FALL.r + 6 ? 1 : 0); };
+function fillSusu(cx, cz, tuft, tint, start, K) {
+  const x0 = cx * CELL, z0 = cz * CELL, NR = 5, per = Math.ceil(K / NR);
+  for (let i = 0; i < K; i++) {
+    const o = (start + i) * 4, row = i % NR, j = Math.floor(i / NR), u = hash2(cx * 71 + i, cz * 79 - i, 61), v = hash2(cx * 31 - i, cz * 61 + i, 62);
+    const x = x0 + ((row + 0.5) / NR) * CELL + (u - 0.5) * 0.3, z = z0 + ((j + 0.15 + v * 0.7) / per) * CELL;
+    tuft[o + 3] = 0;
+    if (u * 0.6 > inField(x, z) || !grow(x, z, _gi) && !(_gi[3] <= 0.78)) continue;
+    const h = heightAt(x, z); if (h < 1) continue;
+    tuft[o] = x; tuft[o + 1] = h - 0.04; tuft[o + 2] = z; tuft[o + 3] = 0.84 + v * 0.26;
+    const k = 0.86 + u * 0.3;
+    tint[o] = SUSU_C[0] * k * 1.5; tint[o + 1] = SUSU_C[1] * k * 1.5; tint[o + 2] = SUSU_C[2] * k * 1.5; tint[o + 3] = v;
+  }
+}
+
 // ---------------------------------------------------------------- 바깥에서 쓰는 것
 export class Grass {
   constructor(scene, quality = 'mid') {
@@ -369,8 +405,10 @@ export class Grass {
       new Layer(flowerGeometry(), this.mat, t.flower, fillFlowers),
       new Layer(brushGeometry(), this.mat, t.brush, fillBrush),
       new Layer(reedGeometry(), this.mat, t.reed, fillReed),
+      new Layer(sorghumGeometry(), this.mat, t.reed, fillSusu),
     ];
-    this.reed = this.layers[3];
+    // 한 땅에만 자라는 것: 그 땅에서 멀면 겹이 통째로 쉰다
+    this.local = [[this.layers[3], REED], [this.layers[4], SORGHUM]].map(([l, at]) => ({ l, at, on: false }));
     for (const l of this.layers) l.build(this.scene, t.r);
     this.shared.uRange.value.set(Math.min(11, t.far * 0.4), t.far);
     this.cx = null;
@@ -382,10 +420,11 @@ export class Grass {
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     const first = this.cx === null || Math.abs(cx - this.cx) > 2 || Math.abs(cz - this.cz) > 2;
     this.cx = cx; this.cz = cz;
-    // 바람벌에서 멀면 억새 겹은 통째로 쉰다
-    const by = Math.hypot(x - REED.x, z - REED.z) < REED.r + 64;
-    this.reed.mesh.visible = by;
-    for (const l of this.layers) if (l !== this.reed || by) l.update(cx, cz, first || l === this.reed && !this.reedOn ? 1e9 : 10);
-    this.reedOn = by;
+    for (let i = 0; i < 3; i++) this.layers[i].update(cx, cz, first ? 1e9 : 10);
+    for (const o of this.local) {
+      const by = o.l.mesh.visible = Math.hypot(x - o.at.x, z - o.at.z) < o.at.r + 64;
+      if (by) o.l.update(cx, cz, first || !o.on ? 1e9 : 10);
+      o.on = by;
+    }
   }
 }

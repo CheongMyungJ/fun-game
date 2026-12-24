@@ -1,7 +1,7 @@
 // 월드 장식: 나무·바위·덤불(인스턴싱), 마을 구조물, 다리/선착장. 그리고 충돌체.
 import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
-import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth } from '@shared/world.js';
+import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth, isDusk, inCamp, FALL } from '@shared/world.js';
 import { TOWN_TREES } from '@shared/town.js';
 import { TAVERNS, INN, innWorld } from '@shared/tavern.js';
 import { innBoxes } from '@shared/collision.js';
@@ -37,6 +37,11 @@ const BIOME_TREES = {
   spring: { d: 0.15, types: [['maple', 0.45], ['pine', 0.4], ['willow', 0.15]] },
   cliff: { d: 0.08, types: [['pine', 0.6], ['dead', 0.4]] },
   peak: { d: 0.15, types: [['fir', 0.5], ['pine', 0.32], ['dead', 0.18]] },
+  dusk: { d: 0.11, types: [['maple', 0.4], ['pine', 0.34], ['ginkgo', 0.26]] },
+  passes: { d: 0.1, types: [['pine', 0.56], ['dead', 0.26], ['maple', 0.18]] },
+  mill: { d: 0.12, types: [['birch', 0.44], ['ginkgo', 0.36], ['willow', 0.2]] },
+  ropewood: { d: 0.34, types: [['dead', 0.4], ['pine', 0.38], ['fir', 0.22]] },
+  sorghum: { d: 0.012, types: [['dead', 0.6], ['ginkgo', 0.4]] },
   fortress: { d: 0, types: [['pine', 1]] },
   altar: { d: 0, types: [['pine', 1]] },
   temple: { d: 0, types: [['pine', 1]] }, palace: { d: 0, types: [['pine', 1]] }, forge: { d: 0, types: [['pine', 1]] },      // 던전은 engine/dungeon.js 가 꾸민다
@@ -257,14 +262,15 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       if (h < 0.9 && bi.biome !== 'marsh') continue;
       if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
-      const north = isNorth(z);
+      const north = isNorth(z), late = isDusk(z);
+      if (late && (inCamp(x, z, 5) || Math.hypot(x - FALL.x, z - FALL.z) < FALL.r + 5)) continue;
       if (north && (Math.hypot(x - PEAK.x, z - PEAK.z) < 60 || ICE.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 6))) continue;
       normalAt(x, z, _nrm);
       if (_nrm.y < 0.74) continue;
 
-      const base = north ? BIOME_TREES.north : BIOME_TREES.plains, zone = BIOME_TREES[bi.biome] || base;
+      const base = north ? BIOME_TREES.north : late ? BIOME_TREES.dusk : BIOME_TREES.plains, zone = BIOME_TREES[bi.biome] || base;
       const wild = base.d + 0.24 * smoothstep(0.52, 0.7, fbm(x / 70, z / 70, 41, 3));
-      const k = bi.biome === 'plains' || bi.biome === 'north' ? 0 : smoothstep(0, 0.3, bi.w);
+      const k = bi.biome === 'plains' || bi.biome === 'north' || bi.biome === 'dusk' ? 0 : smoothstep(0, 0.3, bi.w);
       const density = lerp(wild, zone.d, k);
       const zt = k > 0.4 ? zone.types : base.types;
       const roll = hash2(ix, iz, 13), pick = hash2(ix, iz, 14), rot = hash2(ix, iz, 15) * Math.PI * 2;

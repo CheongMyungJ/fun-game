@@ -1,6 +1,6 @@
 // 월드 지도 이미지. 공용 지형 함수로 한 번만 그려 두고 지도 패널과 미니맵이 함께 쓴다.
 import { dungeonAt } from '@shared/dungeons.js';
-import { LANDS, terrainHeight, biomeAt, isNorth, iceAt, ROADS, TOWNS, DECKS } from '@shared/world.js';
+import { LANDS, terrainHeight, biomeAt, landAt, iceAt, ROADS, TOWNS, DECKS, DUSK_CAMP, FALL } from '@shared/world.js';
 import { PLOT, HOUSE } from '@shared/plot.js';
 
 const SIZE = 512;      // 결과 캔버스 크기(px)
@@ -26,12 +26,13 @@ const BIOME_RGB = {
   nether: [132, 104, 100],
   altar: [206, 196, 160],
   north: [232, 240, 247], snowfield: [244, 248, 252], birch: [226, 224, 206], spring: [206, 186, 150], cliff: [186, 206, 226], peak: [222, 232, 244],
+  dusk: [206, 178, 112], passes: [196, 164, 108], mill: [160, 186, 164], ropewood: [122, 126, 90], sorghum: [196, 104, 72],
 };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 export function getMapCanvas(land = LANDS[0]) {
   if (cached[land.id]) return cached[land.id];
-  const step = land.size / GRID, x0 = land.x - land.size / 2, z0 = land.z - land.size / 2, snow = land.id === 'north';
+  const step = land.size / GRID, x0 = land.x - land.size / 2, z0 = land.z - land.size / 2, snow = land.id === 'north', late = land.id === 'dusk';
   const hts = new Float32Array((GRID + 1) * (GRID + 1));
   for (let j = 0; j <= GRID; j++) {
     for (let i = 0; i <= GRID; i++) {      // 바다 저편의 던전은 지도에 그리지 않는다
@@ -56,10 +57,11 @@ export function getMapCanvas(land = LANDS[0]) {
       } else {
         const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step;
         const b = biomeAt(x, z);
-        const base = snow ? BIOME_RGB.north : BIOME_RGB.plains;
+        const base = BIOME_RGB[land.id] || BIOME_RGB.plains;
         c = mix(base, BIOME_RGB[b.biome] || base, Math.min(1, b.w * 2.2));
         if (hh < 1.1) c = mix(snow ? [190, 200, 206] : [222, 204, 150], c, Math.max(0, (hh + 0.3) / 1.4));       // 모래톱
         if (snow && iceAt(x, z)) c = [168, 214, 236];
+        if (late) { const f = Math.hypot(x - FALL.x, z - FALL.z); if (f < FALL.r) c = mix(c, [92, 44, 52], Math.min(1, (FALL.r - f) / 8)); }
         if (hh > 26 && !snow) c = mix(c, [150, 140, 122], Math.min(0.7, (hh - 26) / 40));          // 높은 산은 바위빛
         // 음영: 북서쪽에서 비추는 빛
         const sx = hts[k + 1] - hh, sz = hts[k + GRID + 1] - hh;
@@ -85,7 +87,7 @@ export function getMapCanvas(land = LANDS[0]) {
     pts.forEach(([x, z], i) => { const [px, py] = worldToMap(x, z, SIZE, land); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
     ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
   };
-  const here = (z) => isNorth(z) === snow, roads = ROADS.filter((r) => here(r[0][1]));
+  const here = (z) => landAt(z) === land, roads = ROADS.filter((r) => here(r[0][1]));
   for (const r of roads) line(r, 3.2, 'rgba(70, 52, 30, 0.35)');
   for (const r of roads) line(r, 1.8, snow ? 'rgba(196, 168, 128, 0.9)' : 'rgba(226, 200, 150, 0.9)');
 
@@ -105,8 +107,13 @@ export function getMapCanvas(land = LANDS[0]) {
     ctx.fillStyle = 'rgba(232, 214, 170, 0.75)'; ctx.fill();
     ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.stroke();
   }
+  if (late) {
+    const [px, py] = worldToMap(DUSK_CAMP.x, DUSK_CAMP.z, SIZE, land);
+    ctx.beginPath(); ctx.arc(px, py, (DUSK_CAMP.r / land.size) * SIZE * 0.85, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(232, 214, 170, 0.75)'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.stroke();
+  }
   // 우리 집터
-  if (!snow) {
+  if (here(PLOT.z)) {
     const [px, py] = worldToMap(PLOT.x, PLOT.z, SIZE, land), k = SIZE / land.size;
     ctx.save(); ctx.translate(px, py); ctx.rotate(-PLOT.rot);
     ctx.fillStyle = 'rgba(232, 214, 170, 0.85)'; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.lineWidth = 1;

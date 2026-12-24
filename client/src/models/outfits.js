@@ -1074,10 +1074,10 @@ COSTUME.body.haedal = (s) => {
   s.extras.push((B, ctx) => {
     const T = ctx.torso, C = ctx.coat, L = ctx.L, N1 = '#2c3c78', N2 = '#3a4f98';
     // 오른쪽 반을 덮는 밤하늘
-    const half = (S, f0, f1, na, nf, a0 = 90, a1 = 270) => { for (let j = 0; j < nf; j++) for (let i = 0; i < na; i++) { const a = lerp(a0, a1, (i + 0.5) / na) * D2R, f = lerp(f0, f1, (j + 0.5) / nf), w = Math.abs(S.point(a + 0.05, f).distanceTo(S.point(a - 0.05, f))) / 0.1 * ((a1 - a0) * D2R / na), h = S.point(a, lerp(f0, f1, j / nf)).distanceTo(S.point(a, lerp(f0, f1, (j + 1) / nf))); decal(B, S, a, f, [{ w: w * 1.12, h: h * 1.16, col: j % 2 ? N1 : N2, edge: j % 2 ? N1 : N2, lift: 0.0035 }]); } };
+    const half = (S, f0, f1, na, nf, a0 = 90, a1 = 270) => { for (let j = 0; j < nf; j++) for (let i = 0; i < na; i++) { const a = lerp(a0, a1, (i + 0.5) / na) * D2R, f = lerp(f0, f1, (j + 0.5) / nf), w = Math.abs(S.point(a + 0.05, f).distanceTo(S.point(a - 0.05, f))) / 0.1 * ((a1 - a0) * D2R / na), h = S.point(a, lerp(f0, f1, j / nf)).distanceTo(S.point(a, lerp(f0, f1, (j + 1) / nf))); decal(B, S, a, f, [{ w: w * 1.12, h: h * 1.34, col: mix(N2, N1, j / Math.max(1, nf - 1)), edge: mix(N2, N1, j / Math.max(1, nf - 1)), lift: 0.0035 }]); } };
     half(C, 0.35, C.n - 1.05, 10, 7);
-    half(T, T.atY(L.yW + 0.02), T.atY(L.ySh - 0.02), 8, 4, 97, 262);
-    for (const [Ln, sx] of SIDES) if (sx < 0) { const A = ctx.arms[Ln]; half(A, A.atY(L.ySh - 0.06), A.atY(L.ySh - 0.36), 8, 5, 0, 360); }
+    half(T, T.atY(L.yW + 0.02), T.atY(L.ySh + 0.03), 9, 5, 97, 262);
+    for (const [Ln, sx] of SIDES) if (sx < 0) { const A = ctx.arms[Ln]; half(A, A.atY(L.ySh - 0.02), A.atY(L.ySh - 0.455), 8, 8, 0, 360); }
     // 해와 달
     const sun = (S, a, f, r, l = 0) => decal(B, S, a, f, [...Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * TAU; return { x: Math.cos(t) * r * 1.34, y: Math.sin(t) * r * 1.34, w: r * 0.3, h: r * 0.62, shape: 'leaf', rot: t - PI / 2, col: '#ffe08a', edge: '#f0a030', lift: 0.007 + l }; }), { w: r * 2, h: r * 2, shape: 'disc', col: '#ff5a38', edge: '#ffd45a', inset: 0.84, lift: 0.0085 + l }]);
     const moon = (S, a, f, r, l = 0) => decal(B, S, a, f, [{ w: r * 2, h: r * 2, shape: 'disc', col: '#fff3c0', edge: '#ffffff', inset: 0.9, lift: 0.0085 + l }, { x: r * 0.42, y: r * 0.24, w: r * 1.56, h: r * 1.56, shape: 'disc', col: N1, edge: N1, lift: 0.0105 + l }]);

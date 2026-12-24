@@ -289,6 +289,58 @@ const NPC_LOOK = {
     stance: { armL: [-0.1, 0, 0.18], foreL: [-0.35, 0, 0], armR: [-0.1, 0, -0.18], foreR: [-0.35, 0, 0] },
     gait: { stride: 0.8, kick: 0.7 },
   },
+  // 까치 치는 아이: 까치 깃처럼 검고 흰 때때옷에 푸른 띠, 어깨에 앉은 까치
+  magpie_kid: {
+    scale: 0.74,
+    spec: {
+      build: 'f', imp: 'M', hair: '#23202c', hair2: '#46507c', eye: '#2f4a8a', hairdo: { back: 'twin', bang: 'blunt' }, face: { smile: 0.04, blush: 0.4 }, dimK: { headR: 1.24, legLen: 0.9 },
+      coat: '#f7f4ec', coat2: '#e6e2d6', coatLen: 0.24, coatFlare: 0.22, trim: '#2a2e44', sash: '#3a68c4', sashLen: 0.34, ribbon: '#3a68c4', hem: '#2a2e44',
+      pants: '#2f344e', legWrap: '#f4efe2', boots: '#c8a45a', sleeve: 'striped', stripes: ['#262a40', '#f7f4ec', '#3a68c4', '#f7f4ec', '#262a40', '#f7f4ec'], cuff: '#262a40',
+      extras(B) {
+        // 어깨의 까치, 허리의 모이 주머니
+        const at = (x, y, z) => ({ bone: 'chest', pos: [0.135 + x, 0.17 + y, 0.0 + z] });
+        B.orb(0.05, '#1f2433', { ...at(0, 0.05, 0), scale: [0.85, 0.95, 1.4] }, 10, 7); B.orb(0.043, '#ffffff', { ...at(0, 0.036, 0.018), scale: [0.92, 0.9, 1.15] }, 9, 6); B.orb(0.034, '#1f2433', at(0, 0.108, 0.058), 9, 7);
+        B.cone(0.011, 0.045, 5, '#2a2c34', { ...at(0, 0.104, 0.105), rot: [PI / 2, 0, 0] }); B.box(0.022, 0.007, 0.17, '#2f56a0', { ...at(0, 0.05, -0.14), rot: [0.3, 0, 0] });
+        for (const s of [1, -1]) { B.orb(0.04, '#2f56a0', { ...at(s * 0.036, 0.055, -0.025), scale: [0.3, 0.6, 1.4] }, 8, 5); B.orb(0.0055, '#ffffff', at(s * 0.028, 0.116, 0.072), 6, 5); }
+        B.orb(0.06, '#c4523a', { bone: 'hips', pos: [-0.15, -0.05, 0.07], scale: [0.9, 1.05, 0.7] }, 10, 8); B.cyl(0.026, 0.034, 0.02, 8, '#f2c650', { bone: 'hips', pos: [-0.15, 0.012, 0.07] });
+      },
+    },
+    stance: { armL: [-0.35, 0, 0.62], foreL: [-1.3, -0.4, 0], armR: [-0.1, 0, -0.16], foreR: [-0.5, 0, 0], head: [0, 0.12, -0.05] },
+    gait: { stride: 0.82, kick: 0.7 },
+  },
+  // 떡장수: 고개를 넘는 아주머니. 머리에 인 떡함지와 흰 머릿수건
+  tteok: {
+    spec: {
+      build: 'f', imp: 'E', skin: '#f0c49c', hair: '#4a3a38', hair2: '#75605a', eye: '#5a3a2a', hairdo: { back: 'bun', bang: 'curtain' }, face: { smile: 0.03, blush: 0.3 }, bodyK: { waist: 1.1, bust: 1.04 },
+      skirt: '#8a4a5a', skirtFlare: 0.35, skirtLen: 0.96, coat: '#f3e4c4', coat2: '#f3e4c4', trim: '#a8485a', ribbon: '#a8485a', hem: '#6a3446', sleeve: 'narrow', bracer: '#f3e4c4', bracerTrim: '#a8485a', apron: '#fbf5e6', boots: '#f6f3ea',
+      extras(B) {
+        // 머릿수건, 똬리, 떡이 수북한 함지
+        const y = 0.268, h = (x, yy, z) => ({ bone: 'head', pos: [x, y + yy, z - 0.012] });
+        B.orb(0.118, '#fdf9ee', { bone: 'head', pos: [0, 0.158, -0.022], scale: [1.02, 0.8, 1.02], color2: '#ffffff' }, 16, 10);
+        B.add(new THREE.TorusGeometry(0.052, 0.02, 7, 18), '#d8b468', { ...h(0, -0.008, 0), rot: [PI / 2, 0, 0] });
+        B.lathe([[0.001, 0.0], [0.12, 0.0], [0.185, 0.055], [0.192, 0.062], [0.18, 0.066], [0.12, 0.022], [0.001, 0.022]], 20, '#7a4e30', { ...h(0, 0.01, 0), color2: '#b98350' });
+        for (let i = 0; i < 17; i++) { const a = i * 2.399, r = Math.sqrt(i / 17) * 0.135; B.orb(0.036, ['#ffffff', '#d8604a', '#d5e4ae'][i % 3], { ...h(Math.cos(a) * r, 0.075 + (1 - i / 17) * 0.035, Math.sin(a) * r), scale: [1.2, 0.75, 0.95], rot: [0, a, 0] }, 9, 6); }
+      },
+    },
+    stance: { armL: [-1.9, 0, 0.95], foreL: [-1.75, -0.5, 0], armR: [-0.12, 0, -0.2], foreR: [-0.9, 0.5, 0], spine: [-0.03, 0, 0], head: [0, 0, 0] },
+    gait: { stride: 0.8, kick: 0.45 },
+  },
+  // 새끼 꼬는 노인: 어깨에 둘러멘 굵은 새끼줄, 허리의 짚단
+  ropeman: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'm', imp: 'E', skin: '#cf9a70', hair: '#e8e4dc', hair2: '#ffffff', eye: '#4a4238', hairdo: { back: 'topknot', bang: 'none', line: 0.6 }, beard: '#f0ece4', brow: '#e0dace',
+      coat: '#a8855a', coat2: '#8a6a44', coatLen: 0.32, coatFlare: 0.24, trim: '#efe4cc', sash: '#e2c272', sashTails: 1, sashLen: 0.3,
+      pants: '#e6dcc4', legWrap: '#efe8d8', boots: '#c8a45a', sleeve: 'bare', bracer: '#efe4cc', hat: 'headband', hatColor: '#e2c272',
+      extras(B) {
+        for (const k of [0, 1, 2]) B.add(new THREE.TorusGeometry(0.2 + k * 0.012, 0.021, 7, 30), k % 2 ? '#c8a552' : '#ecd490', { bone: 'chest', rot: [0.1 + k * 0.05, 0.22, 0.62 + k * 0.05], pos: [0.02 + k * 0.012, 0.0 - k * 0.02, 0], scale: [1, 1.18, 0.86] });
+        for (let i = 0; i < 13; i++) B.rod(0.006, 0.003, -0.13, 0.17, 5, i % 2 ? '#e6ca78' : '#c8a552', { bone: 'hips', pos: [0.16 + (i % 4) * 0.012, -0.02, -0.05 + (i % 5) * 0.016], rot: [PI / 2 + (i % 3 - 1) * 0.12, 0, (i % 4 - 1.5) * 0.09] });
+        B.rod(0.018, 0.018, -0.12, 0.62, 8, '#ecd490', { bone: 'handR', pos: [0, -0.045, 0] }); for (let i = 0; i < 6; i++) B.tube([0, -0.045, 0.6], [Math.cos(i) * 0.05, -0.045 + Math.sin(i) * 0.05, 0.78 + (i % 3) * 0.03], 0.007, 0.002, 4, i % 2 ? '#e6ca78' : '#c8a552', { bone: 'handR' });
+      },
+    },
+    stance: { spine: [0.2, 0, 0], head: [-0.16, 0, 0], armL: [-0.75, -0.1, 0.24], foreL: [-1.15, -0.55, 0], armR: [-0.75, 0.1, -0.24], foreR: [-1.15, 0.55, 0], legL: [0, 0, 0.08], legR: [0, 0, -0.08] },
+    gait: { stride: 0.7, kick: 0.35 },
+  },
   // 침선장: 머리를 쪽 찌고 앞치마를 두른 옷 짓는 사람. 소매에 바늘겨레, 허리에 가위와 자
   tailor: {
     spec: {

@@ -150,6 +150,9 @@ const M = {
   d_palace: hanok + o('M2 18.7c1.7-1.5 3.3-1.5 5 0s3.3 1.5 5 0 3.3-1.5 5 0 3.3 1.5 5 0M4.5 21.7c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0', 1.6),
   d_sky: t('M4 20.5c1.500-3 4-4 6-3.200 1.200-2.300 4.800-2.300 6 0 2-.800 3.500.2 4 3.200z', 0.4) + o('M12 16V9.500M10.500 14.500l3-1.500M10.500 12l3-1.500') + s('M7.500 3.200a3.100 3.100 0 1 1 0 6.200 3.100 3.100 0 0 1 0-6.200z') + s('M18.900 9.400a3.300 3.300 0 1 1 .3-6.300 3.900 3.900 0 0 0-.3 6.300z'),
   d_fortress: t('M3 20.5v-10h3V8h3v2.5h6V8h3v2.5h3v10z', 0.4) + o('M9.5 20.5V17a2.5 2.5 0 0 1 5 0v3.5M12 1.2v6M9.4 2.7l5.2 3M14.6 2.7l-5.2 3', 1.5),
+  magpie: t('M12.500 13C10 8 6 4.500 1.500 4c.5 5 3.500 9 8 11zM13 13c1-5.500 4.500-9 9-10-.2 5-2.500 9-6 11z', 0.45) + o('M9.500 15c-3 2-5 4-7 6.500 3-.5 5.500-1.200 8-3M9.500 15c1.500-2 4-2.800 6.500-1.700 1.300.5 2.200 1.200 3 .6l3 .9-3 .9c-1 2.200-3.500 3.500-6 3.300-1.500-.1-3-.6-3.500-4zM12.500 13C10 8 6 4.500 1.500 4c.5 5 3.500 9 8 11M13 13c1-5.500 4.500-9 9-10-.2 5-2.500 9-6 11') + s('M18.300 13.700h.9v.9h-.9z'),
+  hamji: t('M2 12.500h20c-.4 5-3.600 8-7 8H9c-3.400 0-6.600-3-7-8z', 0.45) + o('M2 12.500h20c-.4 5-3.600 8-7 8H9c-3.400 0-6.600-3-7-8zM1.500 12.500h21') + [[7, 9.800], [12, 9.800], [17, 9.800], [9.500, 5.800], [14.500, 5.800]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.500" ry="1.900" fill="currentColor" stroke="none"/>`).join(''),
+  dongajul: o('M4 3c1 5 3 6.500 8 9s7 4 8 9M20 3c-1 5-3 6.500-8 9s-7 4-8 9', 3) + '<ellipse cx="12" cy="12" rx="3.600" ry="2.900" fill="currentColor" stroke="none"/>',
   boat: t('M2.5 15.5h19c-.8 3.2-2.6 5-5 5h-9c-2.4 0-4.2-1.8-5-5z', 0.45) + o('M10.5 15.5V2.5M5 5c3.5-.8 7.5-.8 11 0-.9 2.6-.9 5.2 0 7.8-3.5-.7-7.5-.7-11 0 .9-2.6.9-5.2 0-7.8zM4.6 8.9h11.3'),
   d_forge: g('translate(0 2.5)', anvil) + o('M9 6.5C8 5 10 4 9 2M13 6.5c-1-1.5 1-2.5 0-4.5', 1.5),
 
@@ -181,7 +184,7 @@ const ALIAS = {
   p_might: 'fist', p_keen: 'eye', p_spirit: 'flame', p_breath: 'b_wind',
   e_raid: 'boss', e_gold: 'coin', e_seal: 'geumjul',
   s_weapon: 'c_swordsman', s_head: 'gat', s_face: 'mask', s_body: 'jeogori', s_back: 'cape', s_feet: 'kkotsin', s_acc: 'norigae',
-  n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse',
+  n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse', n_magpie_kid: 'magpie', n_tteok: 'hamji', n_ropeman: 'dongajul',
 };
 
 export const hasMark = (name) => Object.hasOwn(M, name) || (Object.hasOwn(ALIAS, name) ? hasMark(ALIAS[name]) : hasUiIcon(name));

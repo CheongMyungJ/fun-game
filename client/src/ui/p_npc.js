@@ -4,7 +4,7 @@ import { state, countItem } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
-import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH } from '@shared/world.js';
+import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH, ferryTo } from '@shared/world.js';
 import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_ENHANCE } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
@@ -68,7 +68,7 @@ export function npcMenu(npc) {
   const tabList = () => {
     const t = [];
     if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
-    if (has('ferry') && ferryOpen(npc.id)) t.push(['ferry', FERRY[npc.id].by === 'turtle' ? '거북 타기' : '배 타기']);
+    if (has('ferry') && ferryOpen(npc.id)) t.push(['ferry', { turtle: '거북 타기', magpie: '까치 다리' }[FERRY[npc.id].by] || '배 타기']);
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
@@ -164,10 +164,15 @@ export function npcPanel(ctx, arg) {
 
   // ---------------------------------------------------------- 배 타기
   function renderFerry() {
-    const to = TOWN_BY_ID[FERRY[npc.id].town], low = state.me.lv < NORTH.lv, turtle = FERRY[npc.id].by === 'turtle';
-    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(turtle ? 'd_turtle' : 'boat') }), h('b', null, to.name), h('p', null, to.desc),
-      low ? h('small', { class: 'id-warn' }, `바다가 거칠어 레벨 ${NORTH.lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, turtle ? '소슬이 피리를 불면 섬거북이 물가로 옵니다. 등은 넓고 조금도 흔들리지 않습니다.' : '뱃삯은 받지 않습니다. 동료도 함께 탑니다.'),
-      h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, turtle ? '거북의 등에 오르기' : '배에 오르기'));
+    const f = FERRY[npc.id], to = TOWN_BY_ID[f.town], lv = f.lv || NORTH.lv, low = state.me.lv < lv, by = f.by || 'boat';
+    const T = {
+      turtle: ['d_turtle', '소슬이 피리를 불면 섬거북이 물가로 옵니다. 등은 넓고 조금도 흔들리지 않습니다.', '거북의 등에 오르기'],
+      magpie: ['magpie', '까치 수백 마리가 날개를 맞대어 다리를 놓아 줍니다. 아래는 보지 마세요.', '까치 다리 건너기'],
+      boat: ['boat', '뱃삯은 받지 않습니다. 동료도 함께 탑니다.', '배에 오르기'],
+    }[by];
+    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(T[0]) }), h('b', null, ferryTo(f)), h('p', null, to ? to.desc : '해가 저물다 말고 멈춘 땅, 해거름의 쉼터입니다.'),
+      low ? h('small', { class: 'id-warn' }, by === 'magpie' ? `까치 다리는 레벨 ${lv}부터 건널 수 있습니다.` : `바다가 거칠어 레벨 ${lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, T[1]),
+      h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, T[2]));
   }
 
   // ---------------------------------------------------------- 구매

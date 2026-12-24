@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, landNo, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, DUSK_CAMP, MILL } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
@@ -73,6 +73,8 @@ const COL = {
   town: lin('#cfbd98'), summit: lin('#746a92'), mud: lin('#6f7050'), dry: lin('#a9bc6a'),
   temple: lin('#8fa67a'), palace: lin('#c9c0a0'), forge: lin('#6a565a'), dtemple: lin('#a8a692'), dpalace: lin('#d8cdb2'), dforge: lin('#5c4c52'), dturtle: lin('#e2d2a8'), shoal: lin('#d8c79c'), wrack: lin('#a3a271'), wet: lin('#c3b086'),
   thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
+  // 해거름: 마른 금빛 풀, 자갈 섞인 고갯길, 달빛 어린 은초록 풀, 이끼 낀 짙은 숲, 붉은 밭흙
+  dusk: lin('#b7ad66'), passes: lin('#ab9f62'), mill: lin('#92b08c'), ropewood: lin('#6d7a52'), sorghum: lin('#b0874e'), ochre: lin('#c79a6c'), tilled: lin('#96573c'), blood: lin('#5c2a32'), ash: lin('#47323a'), pebble: lin('#b0a08c'), moonsand: lin('#d6dbd2'), sky: lin('#e9dcc6'), dsky: lin('#efe3cf'),
   quay: lin('#ddd0b0'), loam: lin('#a3825f'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
@@ -83,12 +85,12 @@ const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
 // 숲 바닥(낙엽·솔잎이 깔린 짙은 땅)이 되는 정도
-const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4 };
+const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4, ropewood: 1, passes: 0.35, mill: 0.2 };
 // out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 그을린 판돌(대장간), 바위, 숲 바닥]
 const _gc = new Float32Array(11);
 function colorAt(x, z, h, slope, out = _gc) {
   const bi = biomeAt(x, z);
-  const north = isNorth(z), base = north ? COL.north : COL.plains;
+  const north = isNorth(z), late = isDusk(z), base = [COL.plains, COL.north, COL.dusk][landNo(z)];
   let c = mix(base, COL[bi.biome] || base, smoothstep(0, 0.3, bi.w)).slice();
   // 큰 얼룩: 노르스름하게 밝은 곳 ↔ 푸르게 짙은 곳
   const n = vnoise(x / 34, z / 34, 77) * 0.65 + vnoise(x / 11, z / 11, 78) * 0.35;
@@ -117,12 +119,28 @@ function colorAt(x, z, h, slope, out = _gc) {
     }
     if (h > 47 && Math.hypot(x - PEAK.x, z - PEAK.z) < 70) { const w = 0.55 * smoothstep(0.42, 0.6, vnoise(x / 8, z / 8, 94)); if (w > ow) { ow = w; oc = COL.rock; } }
   }
+  if (late) {
+    const w0 = smoothstep(0, 0.3, bi.w), n9 = vnoise(x / 9, z / 9, 101), n4 = vnoise(x / 4, z / 4, 102);
+    // 고개의 자갈밭, 숲의 맨흙, 갈아 놓은 붉은 밭흙
+    if (bi.biome === 'passes') { const w = smoothstep(0.56, 0.7, n9) * w0 * 0.85; if (w > ow) { ow = w; oc = COL.pebble; } }
+    if (bi.biome === 'ropewood') { const w = smoothstep(0.6, 0.72, n9) * w0 * 0.8; if (w > ow) { ow = w; oc = COL.ash; } }
+    if (bi.biome === 'sorghum') { const w = smoothstep(0.42, 0.58, n9 * 0.6 + n4 * 0.4) * w0 * 0.72; if (w > ow) { ow = w; oc = COL.tilled; } }
+    // 달그림자 못 둘레의 흰 모래
+    const dp = Math.hypot(x - MILL.x, z - MILL.z) - MILL.pond;
+    if (dp < 9) { const w = smoothstep(7.5, 3, dp + (n4 - 0.5) * 3); if (w > ow) { ow = w; oc = COL.moonsand; } }
+    // 범 떨어진 자리: 핏빛으로 그을린 구덩이. 가운데로 갈수록 검다
+    const df = Math.hypot(x - FALL.x, z - FALL.z) + (n4 - 0.5) * 6;
+    if (df < FALL.r + 8) { const w = smoothstep(FALL.r + 7, FALL.r - 3, df); if (w > ow) { ow = w; oc = mix(COL.blood, COL.ash, smoothstep(FALL.r * 0.7, FALL.r * 0.2, df)).slice(); } }
+    // 쉼터 마당
+    const dc = Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z) + (n4 - 0.5) * 5;
+    if (dc < DUSK_CAMP.r) { const w = smoothstep(DUSK_CAMP.r, DUSK_CAMP.r - 5, dc) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
+  }
   // 산군의 제단: 둥글게 깐 돌바닥
   const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
   if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
   let pave = da < ALTAR.r + 2 ? 1 : 0;
-  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = mix(isNorth(z) ? COL.thaw : COL.dirt, c, bi.biome === 'hill' || bi.biome === 'nether' || bi.biome === 'altar' ? 0.5 * smoothstep(0, 0.3, bi.w) : 0.12).slice(); } }
+  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = mix(north ? COL.thaw : late ? COL.ochre : COL.dirt, c, bi.biome === 'hill' || bi.biome === 'nether' || bi.biome === 'altar' ? 0.5 * smoothstep(0, 0.3, bi.w) : 0.12).slice(); } }
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z), G = GROUND[t.id];
     if (d < t.r + 8) {
@@ -145,7 +163,7 @@ function colorAt(x, z, h, slope, out = _gc) {
   const dn = dungeonAt(x, z, 4), de = dn ? dunEdge(dn, x, z) : 9;
   if (dn && de < 6) {
     ow = Math.max(ow, smoothstep(0.6, -1.2, de)); if (de < 0.6) oc = COL['d' + dn.id];
-    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' || dn.id === 'fortress' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
+    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' || dn.id === 'fortress' || dn.id === 'sky' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
     burnt = dn.id === 'forge' ? 1 : 0;
     // 모래톱: 젖은 모래와 밀려온 물풀이 물결 자국을 이룬다
     if (dn.id === 'turtle') { pave = 0; const w = Math.sin(de * 1.5 + vnoise(x / 9, z / 9, 57) * 9) * 0.5 + 0.5, v = vnoise(x / 3, z / 3, 58); if (de < 0.6) oc = v > 0.63 && w > 0.45 ? COL.wrack : mix(COL.dturtle, COL.wet, 0.8 * smoothstep(0.55, 0.95, w * 0.6 + v * 0.45)).slice(); }

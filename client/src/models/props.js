@@ -7,6 +7,7 @@ import { rockBlob, propOutline } from './propkit.js';
 import { hangul } from './hangul.js';
 import { fadeMaterial } from '../engine/scatter.js';
 import { BUILD as TOWN } from './structures.js';
+import { twisted, frayed } from './dusk.js';
 import { createMonster } from './monster.js';
 import { makeCrow, flyCrow, straws } from '../reedfx.js';
 
@@ -52,6 +53,14 @@ export const PROPS = {
   wlamp: { name: '물가의 등불', rad: 0.9, verb: '들여다보기', doing: '등불을 들여다보는 중…', icon: 'hand', solid: 0.3 },
   talkman2: { name: '꺼벙이 도깨비', rad: 0.95, verb: '말 걸기', icon: 'scroll', solid: 0.55 },
   bud: { name: '첫 새싹', rad: 0.9, verb: '눈 걷기', doing: '눈을 걷어 내는 중…', icon: 'hand' },
+  // 해거름
+  ripple: { name: '물그림자', rad: 1.2, verb: '들여다보기', doing: '얼음 밑을 들여다보는 중…', icon: 'hand' },
+  tteok: { name: '흩어진 떡함지', rad: 0.9, verb: '줍기', doing: '떡을 주워 담는 중…', icon: 'hand' },
+  sieve: { name: '장대', rad: 0.9, verb: '체 걸기', doing: '체를 거는 중…', icon: 'hand', solid: 0.35 },
+  talkrabbit: { name: '절구 옆의 토끼', rad: 0.9, verb: '말 걸기', icon: 'scroll', solid: 0.5 },
+  stonepile: { name: '고갯마루 돌무더기', rad: 1.1, verb: '돌 얹기', doing: '돌을 얹는 중…', icon: 'hand', solid: 0.75 },
+  rope_ok: { name: '동아줄', rad: 1.2, verb: '잡고 오르기', doing: '줄을 당겨 보는 중…', icon: 'hand' },
+  rope_bad: { name: '동아줄', rad: 1.2, verb: '잡고 오르기', doing: '줄을 당겨 보는 중…', icon: 'hand' },
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
   icewall: { rad: 1 },
@@ -118,6 +127,18 @@ function clue(g, color, sound, fire = null) {
 }
 const near = (game, ent, d = 30) => !!(game && ent && game.ents.me && Math.hypot(game.ents.me.x - ent.x, game.ents.me.z - ent.z) < d);
 
+const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+function skyRope(ok) {
+  const H = 30, g = new THREE.Group(), b = part('skyrope' + ok, (B) => {
+    const pts = Array.from({ length: 11 }, (_, i) => { const v = i / 10; return [Math.sin(v * 6) * 0.16 * (1 - v), 0.5 + (H - 0.5) * v, Math.cos(v * 5) * 0.14 * (1 - v), 0.15 * (1 - v * 0.7)]; }), [c0, c1] = ok ? ['#8f5c22', '#f2cf7c'] : ['#4a3826', '#b4965c'];
+    twisted(B, pts, (v, k) => mixHex(c0, ok || Math.sin(v * 90) < 0.5 ? c1 : '#6d6a48', k), { turns: 24, seg: 12, sub: 14, deep: 0.3 });
+    frayed(B, pts[0][0], 0.55, pts[0][2], 0.13, ok ? 9 : 15, ok ? 0.32 : 0.5, c1, c0, true, ok ? 2 : 6);
+    if (!ok) for (let i = 0; i < 12; i++) { const y = 0.9 + i * 0.42, a = i * 2.1; B.tube([Math.cos(a) * 0.12, y, 0.14 + Math.sin(a) * 0.12], [Math.cos(a) * 0.26, y - 0.16, 0.14 + Math.sin(a) * 0.26], 0.02, 0.004, 4, i % 2 ? c1 : c0); }
+  }), h = halo(2, '#ffe0a0', 0.5); g.add(b, h); let t = Math.random() * 5, G = null, E = null, tick = 0, drop = 0;
+  return { group: g, height: 2.6, update(dt) { t += dt; b.position.y = drop < 1 ? (1 - (drop = Math.min(1, drop + dt * 1.4))) ** 2 * 22 : 0; b.rotation.z = Math.sin(t * 1.3) * 0.012; h.material.opacity = 0.35 + 0.15 * Math.sin(t * 3);
+    if (G && E && (tick -= dt) < 0) { tick = ok ? 0.22 : 0.34; const y = E.y + 0.8 + Math.random() * 3; if (ok) G.fx.glints(E.x, y, E.z, { color: '#ffe48a', n: 2, rad: 0.35, life: 0.8, rise: 0.5 }); else G.fx.shards(E.x, y, E.z, { color: '#7a6240', color2: '#3a2c20', n: 2, speed: 0.6, size: 0.07, gravity: 5, life: 0.8 }); } },
+    setState(s, now, game, ent) { G = game; E = ent; if (now) drop = 1; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+}
 const ST = { a: '#b6b4a8', d: '#87857b', l: '#d8d5c8', wood: '#8a5a3c', woodD: '#573624', gold: '#f2c650', iron: '#4a4f5c', ironL: '#8b94a4', red: '#c4402f', bronze: '#6f8a6a', bronzeL: '#a8bf8c', bronzeD: '#4d6550' };
 const BUILD = {
   // ---- 길목의 문: 돌기둥 둘에 홍살을 두른 쇠창살. 열리면 땅속으로 가라앉는다
@@ -627,6 +648,53 @@ const BUILD = {
     return { group: g, height: (m.height || 1.7) * 0.92, update(dt) { m.update(dt); }, setOutline(on) { m.setOutline?.(on); },
       setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { if (s === 1) { m.impact?.(0.7, 0, -1); game.sfx.play('boon'); burst(game, ent, 1.6, '#ffe08a', 20); } else if (s === 2) { m.play?.('attack', 1, { attack: 0 }); game.sfx.play('roar'); burst(game, ent, 1.6, '#ff5a3a', 20); } } s0 = s; }, dispose() { m.dispose?.(); } };
   },
+  // ================================================================ 해거름
+  // ---- 물그림자: 얼음 밑에 비친 흔들리는 동아줄
+  ripple() {
+    const g = new THREE.Group(), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { t: { value: 0 }, k: { value: 1 } }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float t; uniform float k; varying vec2 v; void main(){ float r = length(v); if (r > 1.0) discard; float w = sin(r * 26.0 - t * 3.0) * 0.5 + 0.5; vec3 c = mix(vec3(0.05, 0.1, 0.24), vec3(0.62, 0.4, 0.5), smoothstep(0.9, 0.0, length(v - vec2(0.1, -0.5))));
+        float x = v.x + sin(v.y * 7.0 + t * 1.6) * 0.07 * (0.4 + r), tw = abs(sin((v.y * 9.0 + x * 9.0) * 1.6)); float rope = smoothstep(0.1, 0.075, abs(x)) * smoothstep(-0.75, -0.6, v.y); c = mix(c, mix(vec3(0.5, 0.26, 0.08), vec3(1.0, 0.85, 0.5), tw), rope * k);
+        c += vec3(0.5, 0.7, 1.0) * pow(w, 6.0) * 0.3; gl_FragColor = vec4(c, smoothstep(1.0, 0.72, r) * (0.55 + 0.4 * k));
+        #include <colorspace_fragment>
+      }` });
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1.35, 40), mat); m.rotation.x = -PI / 2; m.position.y = 0.07; m.renderOrder = 2; g.add(m);
+    const c = clue(g, '#ffd9a0', 'chime'); let k = 1, want = 1;
+    return { ...c, height: 0.9, update(dt) { c.update(dt); mat.uniforms.t.value += dt; k += (want - k) * Math.min(1, dt * 1.5); mat.uniforms.k.value = k; }, setState(s, now, game, ent) { c.setState(s, now, game, ent); want = s ? 0 : 1; if (now) k = want; if (!now && s && near(game, ent)) game.fx.ring(ent.x, ent.z, { rad: 2.6, color: '#ffd9a0', core: '#ffffff', life: 0.9, width: 0.3 }); }, dispose() { c.dispose(); m.geometry.dispose(); mat.dispose(); } };
+  },
+  // ---- 흩어진 떡함지: 엎어진 함지와 구르는 떡
+  tteok() {
+    const basin = part('tteok:basin', (B) => { B.lathe([[0.001, 0], [0.2, 0], [0.33, 0.13], [0.35, 0.15], [0.32, 0.155], [0.19, 0.035], [0.001, 0.035]], 20, '#7a4e30', { color2: '#b98350' }); }), g = new THREE.Group(), cakes = part('tteok:cakes', (B) => {
+      const c = ['#ffffff', '#d8604a', '#cfe2a4', '#f4c8d0'];
+      for (let i = 0; i < 15; i++) { const a = i * 2.399, r = 0.12 + Math.sqrt(i / 15) * 0.72; B.orb(0.085, c[i % 4], { pos: [Math.cos(a) * r + 0.1, 0.06, Math.sin(a) * r + 0.12], scale: [1.25, 0.72, 0.92], rot: [0, a * 1.7, 0] }, 9, 6); }
+      B.box(0.62, 0.012, 0.5, '#fbf5e6', { pos: [0.05, 0.012, 0.15], rot: [0, 0.4, 0] }); B.add(new THREE.TorusGeometry(0.1, 0.035, 7, 18), '#d8b468', { pos: [-0.62, 0.04, 0.3], rot: [PI / 2, 0, 0] });
+    });
+    basin.position.set(-0.28, 0.2, -0.26); basin.rotation.set(1.05, 0.4, 0.35); g.add(basin, cakes);
+    const c = clue(g, '#ffe0b0', 'pickup'); return { ...c, height: 0.7, setState(s, now, game, ent) { c.setState(s, now, game, ent); cakes.visible = !s; } };
+  },
+  // ---- 체 거는 장대: 걸고 나면 체가 매달려 돈다. 야광귀는 구멍을 세느라 넋이 나간다
+  sieve() {
+    const g = part('sieve:pole', (B) => { B.cyl(0.05, 0.065, 2.3, 8, ST.wood, { pos: [0, 1.15, 0] }); B.tube([0, 2.12, 0], [0.62, 2.3, 0], 0.04, 0.03, 6, ST.wood); B.tube([0, 1.8, 0], [0.34, 2.2, 0], 0.028, 0.024, 6, ST.woodD); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; rockBlob(B, { p: [Math.cos(a) * 0.22, 0.08, Math.sin(a) * 0.22], r: 0.15, seed: 20 + i, detail: 0, c0: ST.d, c1: ST.l }); } });
+    const hang = new THREE.Group(), net = part('sieve:net', (B) => {
+      B.tube([0, 0, 0], [0, -0.3, 0], 0.012, 0.012, 5, '#c4402f'); B.cyl(0.36, 0.36, 0.16, 22, '#c39058', { pos: [0, -0.66, 0], rot: [PI / 2, 0, 0], color2: '#e8bd84' }); B.cyl(0.325, 0.325, 0.17, 22, '#4a3626', { pos: [0, -0.66, 0], rot: [PI / 2, 0, 0] });
+      for (let i = -4; i <= 4; i++) { const q = i * 0.07, l = Math.sqrt(0.32 * 0.32 - q * q); for (const z of [0.088, -0.088]) { B.box(0.012, l * 2, 0.008, '#f0e2c0', { pos: [q, -0.66, z] }); B.box(l * 2, 0.012, 0.008, '#e2cfa4', { pos: [0, -0.66 + q, z] }); } }
+    });
+    hang.add(net); hang.position.set(0.6, 2.28, 0); g.add(hang); const c = clue(g, '#d8ffb0', 'chime'); let t = 0, sw = 0; hang.visible = false;
+    return { ...c, height: 2.5, update(dt) { c.update(dt); t += dt; sw = Math.max(0, sw - dt * 0.4); hang.rotation.z = Math.sin(t * 2.6) * (0.08 + sw * 0.5); hang.rotation.y = Math.sin(t * 0.8) * 0.7; }, setState(s, now, game, ent) { c.setState(s, now, game, ent); hang.visible = !!s; if (!now && s) sw = 1; } };
+  },
+  // ---- 절구 옆의 토끼: 두 발로 서서 절굿공이에 기대 있다
+  talkrabbit() {
+    const m = createMonster('moonrabbit'), g = new THREE.Group(); g.add(m.group); let s0 = 0;
+    return { group: g, height: m.height || 1.6, update(dt) { m.update(dt); }, setOutline(on) { m.setOutline?.(on); },
+      setState(s, now, game, ent) { if (!now && s !== s0 && near(game, ent)) { if (s === 1) { m.impact?.(0.7, 0, -1); game.sfx.play('boon'); burst(game, ent, 1.4, '#fff0b8', 20); } else if (s === 2) { m.play?.('attack', 1, { attack: 0 }); game.sfx.play('snort'); burst(game, ent, 1.4, '#ff8a7a', 18); } } s0 = s; }, dispose() { m.dispose?.(); } };
+  },
+  // ---- 고갯마루 돌무더기: 얹으면 꼭대기에 돌 하나가 더 앉는다
+  stonepile() {
+    const g = part('stonepile', (B) => { let s = 60; for (const [n, r, y, d] of [[7, 0.52, 0.15, 0.26], [5, 0.34, 0.42, 0.24], [3, 0.18, 0.66, 0.21]]) for (let i = 0; i < n; i++) { const a = (i / n) * TAU + y * 4, w = (i + s) % 3; rockBlob(B, { p: [Math.sin(a) * r, y, Math.cos(a) * r], r: d, c0: ['#8f8478', '#7a7068', '#9c8f7c'][w], c1: ['#cdbfaa', '#b0a494', '#dccdb2'][w], seed: ++s }); } B.tube([-0.5, 0, -0.35], [-0.44, 1.5, -0.3], 0.028, 0.02, 6, '#6b4a30'); for (let i = 0; i < 3; i++) B.box(0.09, 0.4 - i * 0.06, 0.012, ['#c94a40', '#e8dcc0', '#4a78b8'][i], { pos: [-0.44 + (i - 1) * 0.09, 1.24, -0.28 + i * 0.015], rot: [0.08, 0.2, (i - 1) * 0.16] }); });
+    const top = part('stonepile:top', (B) => { rockBlob(B, { p: [0, 0, 0], r: 0.2, s: [1.1, 0.75, 1], c0: '#c8b48e', c1: '#fff0cc', seed: 99 }); }); top.position.y = 0.94; top.visible = false; g.add(top);
+    const c = clue(g, '#ffe6b0', 'mine'); let f = 1; return { ...c, height: 1.5, update(dt) { c.update(dt); if (f < 1) { f = Math.min(1, f + dt * 3.2); top.position.y = 0.94 + (1 - f) * (1 - f) * 0.9; } }, setState(s, now, game, ent) { c.setState(s, now, game, ent); top.visible = !!s; if (!now && s) f = 0; } };
+  },
+  // ---- 하늘에서 내려온 두 줄: 성한 줄은 금빛 보푸라기가 일고, 썩은 줄은 거무스름하고 가루가 떨어진다
+  rope_ok: () => skyRope(true), rope_bad: () => skyRope(false),
   // ---- 숯가마
   kiln() {
     const g = part('kiln', (B, G) => {

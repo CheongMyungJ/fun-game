@@ -49,6 +49,16 @@ const MOODS = {
   // 모래톱: 먼바다의 흐린 아침. 산만 한 거북이 끝까지 보이도록 안개는 멀리서 시작한다
   shoal: { top: '#4f86ae', hor: '#dfe6dc', sun: '#ffe9c8', cl: '#f6f8f4', cs: '#a9bcc8', k: 0.88, day: 0.33, fog: [62, 210], water: ['#8fd6cc', '#3f9fb0', '#1f6486'], hemi: '#d8ecf0' },
   forge: { top: '#1c1220', hor: '#a03c1e', sun: '#ffb47a', cl: '#b05030', cs: '#3a1c24', k: 1, day: 0.38, fog: [30, 112], water: ['#fff0a0', '#ff8a24', '#e0400e'], hemi: '#ffc0a0', lava: 1 },
+  // 해거름: 해가 저물다 말고 멈췄다. 골마다 노을의 빛깔이 다르다
+  dusk: { top: '#5560b8', hor: '#ffab78', sun: '#ffb27c', cl: '#ffd6a8', cs: '#c07c9c', k: 0.7 },
+  passes: { top: '#4c56a8', hor: '#ff9a66', sun: '#ffa870', cl: '#ffc894', cs: '#ae6a8c', k: 0.75 },
+  mill: { top: '#39438e', hor: '#c99ab8', sun: '#e6c8e0', cl: '#d8bcd6', cs: '#7a6a9c', k: 0.8, hemi: '#b4b4ea' },
+  ropewood: { top: '#40375f', hor: '#b4705e', sun: '#e89a78', cl: '#b8868a', cs: '#5c4664', k: 0.85 },
+  sorghum: { top: '#57306c', hor: '#ff6a44', sun: '#ff8c5c', cl: '#ff9a78', cs: '#96405c', k: 0.85 },
+  // 하늘 마루: 해와 달이 함께 뜬 구름 위
+  sky: { top: '#2c3a86', hor: '#ffb488', sun: '#ffc89a', cl: '#ffdcbc', cs: '#b47ea4', k: 0.95, day: 0.742, fog: [58, 190], water: ['#fff0e0', '#f2cdc4', '#c8a4c4'], hemi: '#e4cfe8', twin: 1 },
+  // 해와 달이 다시 도는 해거름
+  dawned: { top: '#4a8ad8', hor: '#ffe6c4', sun: '#fff0cc', cl: '#ffffff', cs: '#d8c8d8', k: 0.55 },
 };
 const HEARTH = new THREE.Color('#ffca8e');
 MOODS.snowfield = MOODS.birch = MOODS.north;
@@ -74,6 +84,7 @@ export class World3D {
     this.time = 0;
     this.night = 0;            // 0 낮 … 1 밤
     this.cozy = 0;             // 0 바깥 … 1 방 안
+    this.twin = 0;             // 해와 달이 함께 떠 있는 정도(해거름)
     this.aurora = 0;           // 북녘빛의 세기(북쪽 땅에서만)
     this.lamps = [];           // 밤에 밝아지는 재질들
     this.lights = new Lamps(this.scene);
@@ -104,12 +115,12 @@ export class World3D {
         uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uFog: { value: this.scene.fog.color },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 },
         uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 }, uAur: { value: 0 }, uAirSun: env.uAirSun, uAirDir: env.uAirDir, uAirMist: env.uAirMist,
+        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 }, uAur: { value: 0 }, uMoon: { value: new THREE.Vector4(0.62, 0.36, -0.7, 0).normalize() }, uAirSun: env.uAirSun, uAirDir: env.uAirDir, uAirMist: env.uAirMist,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
         uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;
-        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver; uniform float uAur;${AIR_PARS}
+        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver; uniform float uAur; uniform vec4 uMoon;${AIR_PARS}
         varying vec3 vDir;
         float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
         // 별: 하늘을 칸으로 나눠 몇 칸에만 하나씩, 칸마다 크기·색·깜박임이 다르다
@@ -153,13 +164,28 @@ export class World3D {
             }
           }
           // 해(낮) · 달(밤): 또렷한 원반 + 빛무리
-          float rad = mix(0.9992, 0.9976, uNight);
+          float rad = mix(mix(0.9992, 0.9962, uMoon.w), 0.9976, uNight);
           float disc = smoothstep(rad, rad + 0.00026, s);
           vec3 discCol = mix(vec3(1.0, 0.97, 0.86) + uSunCol * 0.4, vec3(0.93, 0.96, 1.0), uNight);
           discCol *= 1.0 - uNight * 0.2 * smoothstep(0.42, 0.62, texture2D(uNoise, d.xy * 5.0).r);
           float halo = smoothstep(rad - mix(0.02, 0.05, uNight), rad, s);
           col += uSunCol * (halo * halo * mix(0.45, 0.5, uNight) + pow(s, 90.0) * 0.3) * (1.0 - disc) * (1.0 - uOver * 0.85);
           col = mix(col, discCol, disc * (1.0 - smoothstep(0.3, 0.8, uOver)));
+          // 해거름의 달: 저무는 해의 맞은편에 함께 떠 있다. 가까이 보면 떡방아를 찧는 토끼
+          if (uMoon.w > 0.01) {
+            float m = dot(d, uMoon.xyz), mr = 0.9957;
+            col += vec3(0.62, 0.7, 1.0) * (pow(max(m, 0.0), 40.0) * 0.16 + smoothstep(mr - 0.03, mr, m) * (1.0 - step(mr, m)) * 0.3) * uMoon.w * (1.0 - uOver * 0.85);
+            if (m > mr) {
+              vec3 rt = normalize(cross(uMoon.xyz, vec3(0.0, 1.0, 0.0))), up2 = cross(rt, uMoon.xyz);
+              vec2 q = vec2(dot(d, rt), dot(d, up2)) / 0.0927;
+              #define ELL(c, r) length((q - c) / r)
+              float rb = min(min(min(ELL(vec2(0.2, -0.2), vec2(0.27, 0.32)), ELL(vec2(0.02, 0.2), vec2(0.19, 0.17))), min(ELL(vec2(0.1, 0.47), vec2(0.07, 0.24)), ELL(vec2(-0.08, 0.46), vec2(0.07, 0.22)))), min(ELL(vec2(-0.5, -0.42), vec2(0.2, 0.17)), ELL(vec2(-0.27, 0.0), vec2(0.27, 0.055))));
+              rb = min(rb, ELL(vec2(-0.5, -0.08), vec2(0.06, 0.24)));
+              vec3 mc = mix(vec3(1.0, 0.97, 0.86), vec3(0.78, 0.8, 0.92), 1.0 - smoothstep(0.9, 1.06, rb));
+              mc *= 0.92 + 0.08 * smoothstep(0.3, 0.7, texture2D(uNoise, q * 0.3).r);
+              col = mix(col, mc, smoothstep(mr, mr + 0.0003, m) * uMoon.w * (1.0 - smoothstep(0.3, 0.8, uOver)));
+            }
+          }
 
           float az = atan(d.x, d.z) / 6.2831853 + 0.5;
           // 높이 뜬 구름(납작한 판에 투영): 큰 덩이를 잔 덩이로 깎고, 해를 향한 가장자리는 밝게
@@ -324,6 +350,7 @@ export class World3D {
     const W = this.wx, over = Math.min(1, W.rain + W.snow * 0.92 + W.fog * 0.8);
     if (over > 0.004) this._overcast(u, W, over);
     u.uOver.value = over;
+    u.uMoon.value.w = Math.max(this.twin, (md?.twin || 0) * (this.moodK || 0));
     // 밤에는 안개를 먼 산 빛으로 눌러, 멀리 있는 숲이 하늘보다 밝게 뜨지 않게 한다
     const dusk = 1 - Math.min(1, Math.max(0, Math.min(day - 0.22, 0.8 - day) / 0.05));
     this.scene.fog.color.copy(u.uHor.value).lerp(u.uTop.value, 0.17 + 0.16 * dusk);

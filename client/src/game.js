@@ -38,7 +38,7 @@ import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
 import { CLASSES, kitOf } from '@shared/classes.js';
 import { resolveAction } from '@shared/growth.js';
-import { areaAt, TOWNS, TOWN_BY_ID, isNorth, SPRINGS } from '@shared/world.js';
+import { areaAt, TOWNS, TOWN_BY_ID, isNorth, isDusk, DUSK_CAMP, SPRINGS } from '@shared/world.js';
 import { NorthScene } from './engine/north.js';
 import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
@@ -47,7 +47,7 @@ import { DUNGEONS } from '@shared/dungeons.js';
 import { warmMonsters } from './models/bank.js';
 import { WEATHER, weatherAt } from '@shared/weather.js';
 import { Weather } from './engine/weather.js';
-import { TitleScene, TITLE_DAY } from './engine/titlescene.js';
+import { TitleScene, TITLE_DAY, DUSK_DAY } from './engine/titlescene.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
 // 던전 자료 어디든 적힌 몬스터 이름을 모은다
@@ -437,7 +437,7 @@ export class Game {
     net.on('carry', (m) => this.dun.carry(m));
     net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m.dur); });
     net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
-    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to].name, m.by); events.emit('ferry', m); });
+    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to]?.name || DUSK_CAMP.name, m.by); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {
@@ -690,7 +690,10 @@ export class Game {
     this.weather.update(dt, this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
     state.day = (state.day + dt / DAY_LENGTH) % 1;
     this.world.aurora += Math.sign((this.auroraTo || 0) - this.world.aurora) * Math.min(Math.abs((this.auroraTo || 0) - this.world.aurora), dt * 0.3);
-    this.world.setDay(this.photo.day ?? this.tale.day ?? this.pro.day(state.day, dt));
+    this.still = isDusk(me.z) && !this.dawned;          // 해거름: 해가 저물다 말고 멈춰 있다
+    this.dayNow = this.still ? DUSK_DAY : state.day;
+    { const to = this.still ? 1 : 0; this.world.twin += (to - this.world.twin) * Math.min(1, dt * 2); }
+    this.world.setDay(this.photo.day ?? this.tale.day ?? (this.still ? DUSK_DAY : this.pro.day(state.day, dt)));
     this.world.update(dt, { x: me.x, y, z: me.z });
     if (pose) this.photo.grade();
     this.grass.update(me.x, y, me.z);
@@ -711,7 +714,7 @@ export class Game {
       const a = areaAt(me.x, me.z, this.spring);
       if (!state.area || state.area.id !== a.id) { state.area = a; events.emit('zone', a); }
       // 배경 음악 분위기: 마을 / 들판 / 험한 곳 / 밤 / 봄을 잃은 흰뫼
-      { const far = a.kind === 'trial' || a.kind === 'dun'; this.world.setMood(a.biome, far || this._altar); this._altar = far; }
+      { const far = a.kind === 'trial' || a.kind === 'dun'; this.world.setMood(isDusk(me.z) && !far && this.dawned ? 'dawned' : a.biome, far || this._altar); this._altar = far; }
       this._sky(a, me);
       const h = this._heat(a, me);
       this.music.setHeat(h.k); this.bossNear = !!h.boss;
@@ -723,11 +726,12 @@ export class Game {
     this._autoQuality(dt);
   }
 
-  _smoke(dt, cam) { this.scatter.smoke?.update(dt, cam, state.day, this.world.night, this.world.scene.fog.color, this.canvas.height, this.world.viewDist); }
+  _smoke(dt, cam) { this.scatter.smoke?.update(dt, cam, this.dayNow ?? state.day, this.world.night, this.world.scene.fog.color, this.canvas.height, this.world.viewDist); }
 
   // 흰뫼에서 아직 봄을 되찾지 못했나(벼랑과 하늘못은 험한 곳의 음악 그대로)
   _frozen(a, me) { return isNorth(me.z) && a.kind !== 'trial' && a.kind !== 'dun' && !(a.lv && a.lv[0] >= 34) && !this.spring; }
   // 흰뫼에 봄을 되찾아 주었나
+  get dawned() { return (state.quests.done || []).includes('m37'); }        // 해와 달을 제자리로 돌려보냈나
   get spring() { return (state.quests.done || []).includes('m29'); }
   // 내가 선 곳의 날씨
   _sky(a, me) {

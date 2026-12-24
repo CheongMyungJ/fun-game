@@ -115,7 +115,7 @@ const chimneySmoke = (P, x, y, z) => { (P.K.smoke ||= []).push(P.p(x, y, z)); };
 
 // ------------------------------------------------------------------ 범골: 흙벽 초가
 function houseThatch(K, v = 0) {
-  const P = new Part(K), wall = ['#ecd3a2', '#e2c08c', '#f0ddb6'][v % 3];
+  const P = new Part(K), wall = ['#ecd3a2', '#e2c08c', '#f0ddb6', '#dcae84'][v % 4];
   podium(P, 6.6, 0.3, 5.6, 0, 0, C.stoneD, '#cbb68e');
   const y0 = 0.3, h = 2.5, zc = -0.4, W = 5.4, D = 3.6, zf = zc + D / 2;
   hanokBody(P, { W, D, zc, y0, h, wall, wainscot: C.clayD, wainTex: true, wainscotH: 0.55, post: C.wood, posts: [-2.7, 0.2, 2.7], postW: 0.2 });
@@ -132,7 +132,7 @@ function houseThatch(K, v = 0) {
   chimneySmoke(P, -3.12, 2.8, zc - 0.9);
   const roof = { tex: 'thatch', a: 3.6, b: 3.05, z: 0.02, y0: y0 + h - 0.02, rise: 1.8, round: 3.4, sx: 9, sz: 8, thick: 0.36, color: C.thatchD, color2: C.thatch, edge: shade(C.thatchD, -0.04), under: C.woodL };
   addRoof(K, roof);
-  strung(P, 0.62, y0 + h - 0.36, zf + 1.02, 7, 0.27, v === 1 ? ['#f4c23a', '#f7d86a'] : ['#f08a2a', '#e8742a'], 0.14, 0.26);
+  if (v !== 3) strung(P, 0.62, y0 + h - 0.36, zf + 1.02, 7, 0.27, v === 1 ? ['#f4c23a', '#f7d86a'] : ['#f08a2a', '#e8742a'], 0.14, 0.26);
   if (v === 0) {        // 지붕을 타고 오른 박 덩굴
     for (const [x, z, r] of [[1.75, 1.3, 0.29], [2.4, 0.5, 0.23], [0.9, 1.75, 0.21]]) P.orb('#e6ecc4', r, x, roofY(roof, x, z) + r * 0.6, z, [1, 0.86, 1], 9, 7, { color2: '#fffef2' });
     for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 0.25 + (i % 9) * 0.17, x = 1.7 + Math.sin(a) * q * 1.05, z = 1.35 + Math.cos(a) * q * 0.8; P.K.D.orb(0.2 + rnd(i) * 0.08, ['#5f9e48', '#79b856', '#4c8a3e'][i % 3], { pos: P.p(x, roofY(roof, x, z) + 0.05, z), scale: [1, 0.3, 1], rot: [0.3, a, 0] }, 6, 4); }
@@ -141,7 +141,7 @@ function houseThatch(K, v = 0) {
     P.cyl('#d8b06a', 0.28, 0.28, 1.5, 9, 2.35, 1.1, zf + 0.35, [0.14, 0, 0]).cyl(C.rope, 0.29, 0.29, 0.05, 9, 2.35, 1.4, zf + 0.31, [0.14, 0, 0]);
     P.orb('#caa05c', 0.34, 0.75, y0 + 1.55, zf + 0.08, [1, 1.1, 0.16], 9, 6);
     for (const s of [1, -1]) P.tube(C.woodL, [1.5 + s * 0.16, 0.3, 2.5], [1.5 + s * 0.09, 1.9, 2.16], 0.035, 0.03, 5); for (const y of [0.8, 1.3]) P.det(C.wood, 0.34, 0.05, 0.05, 1.5, y, 2.4);
-  } else {              // 메주와 짚신, 화로
+  } else if (v === 2) { // 메주와 짚신, 화로
     for (let i = 0; i < 4; i++) { P.det(C.rope, 0.03, 0.4, 0.03, 0.7 + i * 0.36, y0 + h - 0.36, zf + 0.5); P.box('#a8743e', 0.24, 0.2, 0.2, 0.7 + i * 0.36, y0 + h - 0.62, zf + 0.5, [0, i, 0]); }
     P.cyl('#6a4a3a', 0.3, 0.22, 0.3, 9, 2.0, 0.47, zf + 0.62).cyl('#3a2c28', 0.25, 0.25, 0.03, 9, 2.0, 0.63, zf + 0.62);
   }
