@@ -104,7 +104,7 @@ function quadForm(m, id) {
       to('legB' + n, [1.15 * f + 0.42 * Math.sin(ph + (sx > 0 ? 0.6 : 1.8)) * f - 0.25 * b, 0, sx * (0.16 * f + 0.34 * b)]); to('shinB' + n, [0.35 * f + 0.3 * Math.max(0, k) * f + 0.5 * b, 0, 0]); to('pawB' + n, [0.9 * f - 0.3 * b, 0, 0]);
     }
     to('tailA1', [0.08 * f + A * 2.1 * sn(1.4) - pitch * 0.3, -this.turn * 0.6 + 0.28 * Math.sin(t * 1.3) * b, 0]);
-    const th = PI * b, H = this.q.H, bob = 0.018 * Math.sin(t * 1.7) * (this.under ? 0.4 : 1); P[2] = lerp(P[2], th, s); P[this.rig.PX] = lerp(P[this.rig.PX], H * Math.sin(th), s); P[this.rig.PY] = lerp(P[this.rig.PY], 0.13 - H * Math.cos(th) + bob - 0.02 * b, s);
+    const th = PI * b, H = this.q.H, bob = 0.018 * Math.sin(t * 1.7) * (this.under ? 0.4 : 1); P[2] = lerp(P[2], th, s); P[this.rig.PX] = lerp(P[this.rig.PX], H * Math.sin(th), s); P[this.rig.PY] = lerp(P[this.rig.PY], 0.03 + 0.045 * b - H * Math.cos(th) + bob, s);
   };
   m.groundOffset = (P) => quadGround(m, P) * (1 - ez(W.sw));
   const foot = m.applyPose; m.applyPose = function (P, gw) { foot.call(this, P, gw); if (W.sw > 0.5) for (const g of this.legs) this.bones[g.fi / 3].rotation.x = P[g.fi]; };

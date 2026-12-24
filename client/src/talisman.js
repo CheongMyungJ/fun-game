@@ -31,7 +31,6 @@ export class Brush {
     net.on('talis', (m) => { const e = game.ents.get(m.id); if (e) this.fx.cast(e, m); });
     net.on('hold', (m) => this._hold(m));
     net.on('brush', (m) => { const e = game.ents.get(m.id); if (!e || e.isMe) return; e.brushing = !!m.on; if (m.on) e.model.play?.('e_brush', 16); else if (e.model.emoting === 'brush') e.model.stop(); });
-    events.on('talNew', () => { game.hud.center('부적 그리기', '손가락으로 무늬를 그어 도술을 씁니다', 'gold'); game.sfx.play('seal4'); });
   }
   clear() { this._close(); for (const e of this.held) e.holdK = undefined; this.held.clear(); this.k = 0; }
 

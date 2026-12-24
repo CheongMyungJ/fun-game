@@ -93,13 +93,13 @@ function moonFace() {
     const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), G = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.5);
     G.addColorStop(0, 'rgba(255,236,160,0.75)'); G.addColorStop(1, 'rgba(255,226,130,0)'); g.fillStyle = G; g.fillRect(0, 0, S, S);
     const m = g.createLinearGradient(0, 50, 0, 206); m.addColorStop(0, '#fffdf0'); m.addColorStop(1, '#ffe9a8'); g.fillStyle = m; g.beginPath(); g.arc(128, 128, 80, 0, TAU); g.fill();
-    g.fillStyle = '#eed28c'; const E = (x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); };
+    g.fillStyle = '#d9b068'; const E = (x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); };
     E(103, 150, 21, 25, 0.25); E(116, 117, 14, 12.5, 0.3); E(104, 89, 5.6, 19, -0.28); E(118, 86, 5.6, 19, 0.06); E(82, 167, 7, 7); E(121, 139, 15, 5.5, -0.6);      // 토끼
-    g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = '#eed28c'; g.beginPath(); g.moveTo(126, 118); g.lineTo(159, 146); g.stroke(); g.lineWidth = 12; g.beginPath(); g.moveTo(154, 139); g.lineTo(162, 152); g.stroke();      // 절굿공이
+    g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = '#d9b068'; g.beginPath(); g.moveTo(126, 118); g.lineTo(159, 146); g.stroke(); g.lineWidth = 12; g.beginPath(); g.moveTo(154, 139); g.lineTo(162, 152); g.stroke();      // 절굿공이
     g.beginPath(); g.moveTo(146, 158); g.lineTo(184, 158); g.quadraticCurveTo(180, 172, 170, 175); g.lineTo(176, 186); g.lineTo(154, 186); g.lineTo(160, 175); g.quadraticCurveTo(150, 172, 146, 158); g.fill();      // 절구
     t = moonFace.map = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.renderOrder = 6; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, color: '#ece2cc' })); s.renderOrder = 6; return s;
 }
 
 export class TalFx {

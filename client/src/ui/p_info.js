@@ -11,6 +11,7 @@ import { lifeXpToNext } from '@shared/formulas.js';
 import { h, fmt, itemTile, coin, bar, tabs, confirmDialog } from './dom.js';
 import { mark } from './marks.js';
 import { uiIcon, itemIcon } from './icons.js';
+import { FORMS } from '@shared/forms.js';
 import { MATES } from '@shared/mates.js';
 import { FISH, FISH_AT, FISH_IDS, FISH_RANK, RODS, rodOf } from '@shared/fishing.js';
 import { FISH_SPOT_NAMES } from '@shared/world.js';
@@ -45,6 +46,8 @@ export function rewardRow(q) {
     r.xp ? h('span', { class: 'chip xp' }, `경험치 ${fmt(r.xp)}`) : null,
     r.gold ? coin(r.gold) : null,
     r.pick ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('hanger') }), '새 옷 한 벌(고르기)') : null,
+    r.form ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('paw') }), `${FORMS[r.form].name} 둔갑`) : null,
+    r.tal ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('brush') }), '부적 그리기') : null,
     r.mate ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('mate') }), `새 동료 ${MATES[r.mate].name}`) : null,
     (r.items || []).map(([id, n]) => h('span', { class: 'q-ritem' },
       itemTile(ITEMS[id].type === 'equip' ? { id, r: 1 } : { id, n }, { cls: 'mini' }), `${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`)));
