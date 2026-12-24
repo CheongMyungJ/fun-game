@@ -6,7 +6,7 @@ import { AFTER, cleanTale, taleEnd, wornLook, lookHas } from '../../shared/mates
 import { CLASSES } from '../../shared/classes.js';
 import { ITEMS } from '../../shared/items.js';
 import { buildAction } from '../../shared/growth.js';
-import { calcDamage, CRIT_MULT } from '../../shared/formulas.js';
+import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { RUN_SPEED, DODGE, COMBAT } from '../../shared/constants.js';
 import { walkable, inTown } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
@@ -419,7 +419,9 @@ function tryDodge(world, e, now, list) {
     const far = a.shape === 'circle' && a.atTarget, ox = far ? cur.tx : cur.x, oz = far ? cur.tz : cur.z;
     if (!inShape(far ? { shape: 'circle', rad: a.rad, fwd: 0 } : a, ox, oz, cur.r, e.x, e.z, 0.5)) continue;
     e.saw = cur;
-    if (Math.random() > MATES[e.mate].dodge * (m.def.boss ? 1.2 : 1)) continue;
+    // 조금 따끔한 공격은 대개 맞으면서 싸운다
+    const light = !m.def.boss && !m.def.elite && hurtDamage(m.def.atk, a.mult ?? 1, e.guard, m.def.lv, 0.6) < e.mhp * MATE.sting;
+    if (Math.random() > MATES[e.mate].dodge * (m.def.boss ? 1.2 : light ? 0.2 : 1)) continue;
     const out = Math.atan2(e.x - ox, e.z - oz) + (Math.random() - 0.5) * 0.8;
     for (const t of [0, 0.9, -0.9, 1.8, -1.8]) {
       const r = out + t;

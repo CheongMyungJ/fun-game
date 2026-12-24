@@ -17,6 +17,7 @@ import { BEAT, judge } from '@shared/gathering.js';
 import { WARY } from '@shared/horses.js';
 import { openPanel } from './ui/panels.js';
 import { formCan } from '@shared/forms.js';
+import { autoShy, stepsInto } from './shy.js';
 
 // 자동사냥이 새 기술을 쓰는 때. c: { me, tgt, dist, near(대상 둘레의 적 수), close(내 둘레의 적 수) }
 const AUTO_WHEN = {
@@ -56,6 +57,7 @@ export class PlayerController {
     this.action = null;        // { def, k, t, r, lunge }
     this.buffer = null;        // 선입력 { type:'basic'|'skill'|'dodge', k }
     this.dodge = null;         // { t, r }
+    this.autoRollAt = -99;     // 자동사냥이 마지막으로 구른 때
     this.comboStep = 0; this.comboExpire = 0;
     this.attackHeld = false;
     this.target = null; this.spent = null;
@@ -102,7 +104,7 @@ export class PlayerController {
   update(dt) {
     const ent = this.ent, me = state.me;
     if (!ent || !me) return;
-    this.t += dt;
+    this.t += dt; this.dtNow = dt;
     const F = this.game.forms;
     if (me.sta < STAMINA_MAX && !F.tired) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
@@ -683,31 +685,30 @@ export class PlayerController {
     events.emit('auto', state.auto);
   }
 
-  // 몬스터 공격 예고 안에 있으면 구른다. 굴렀으면 true
-  dodgeDanger() {
-    const ent = this.ent;
-    if (this.dodge || this.ent.horse || state.me.sta < this.dodgeCost()) return false;
-    // 일찌감치 비켜난다. 맞기 직전에 흘리는 '간파'와 신명은 손으로 할 때의 몫이다
-    const late = (COMBAT.evadeMs + 40 + Math.min(150, state.ping || 0)) / 1000;
-    for (const dg of this.game.dangers) {
-      if (dg.h && dg.h === state.light) continue;      // 같은 빛은 스며든다
-      const left = dg.until - this.game.ents.clock;
-      if (left > late && left < late + 0.36 && inShape(dg, ent.x, ent.z)) {
-        let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
-        if (dg.shape.shape === 'rect') r = dg.r + Math.PI / 2;
-        else if (dg.shape.shape === 'arc') r = dg.r;      // 앞으로(몬스터 반대편) 빠져나간다
-        // 고리: 안쪽이 가까우면 안으로, 아니면 밖으로
-        else if (dg.shape.shape === 'ring') { const d = Math.hypot(ent.x - dg.x, ent.z - dg.z); if (d - dg.shape.inner < dg.shape.rad - d) r += Math.PI; }
-        this.moveYaw = r; this.inputMoving = true;
-        this.tryDodge();
-        this.inputMoving = false;
-        return true;
-      }
-    }
-    return false;
+  // 예고된 공격을 받아넘긴다(판단은 shy.js). 걸어서 비켜설 때는 out.move 에 적고, 했으면 true
+  //   맞기 직전에 흘리는 '간파'와 신명은 손으로 할 때의 몫이라 일찌감치 움직인다
+  _shyCtx() {
+    const ent = this.ent, me = state.me, game = this.game;
+    return { dangers: game.dangers, x: ent.x, z: ent.z, clock: game.ents.clock, light: state.light, me, take: game.dream.has?.glass ? 1.6 : 1, late: (COMBAT.evadeMs + 40 + Math.min(150, state.ping || 0)) / 1000, since: this.t - this.autoRollAt, lag: Math.min(150, state.ping || 0) / 1000 + this.dtNow, busy: this.busy() ? this.cancelAt(this.action) - this.action.t : 0, roll: state.settings.autoDodge !== false, sta: me.sta, cost: this.dodgeCost(), speed: ent.coldUntil > game.ents.clock ? COLD_SPEED * RUN_SPEED : RUN_SPEED };
+  }
+  dodgeDanger(out = this._auto) {
+    if (this.dodge || this.ent.horse || !this.game.dangers.length) return false;
+    const q = autoShy(this._shyCtx());
+    if (!q) return false;
+    if (q.walk !== undefined) { this.buffer = null; out.move = [Math.sin(q.walk), Math.cos(q.walk)]; return true; }
+    this.moveYaw = q.roll; this.inputMoving = true;
+    if (this.tryDodge()) this.autoRollAt = this.t;
+    this.inputMoving = false;
+    return true;
   }
 
   autoThink() {
+    const out = this._think();
+    // 비켜선 자리에서 다시 걸어 들어가지 않는다
+    if (out.move && this.game.dangers.length && !this.dodge && stepsInto(this._shyCtx(), out.move[0], out.move[1])) out.move = null;
+    return out;
+  }
+  _think() {
     const ent = this.ent, me = state.me, ents = this.game.ents, out = this._auto;
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
@@ -716,7 +717,7 @@ export class PlayerController {
     // 돌풍이 불기 전에 가까운 바위 뒤로 피한다
     const gale = this.game.dangers.find((d) => d.shape.shape === 'gale');
     if (gale) { const q = this.game.dun.lee(gale, ent.x, ent.z); if (q) { const gx = q[0] - ent.x, gz = q[1] - ent.z, l = Math.hypot(gx, gz); if (l > 0.35) { out.move = [gx / l, gz / l]; return out; } if (gale.until - this.game.ents.clock < 1.2) return out; } }
-    if (this.dodgeDanger()) return out;
+    if (this.dodgeDanger(out)) return out;
 
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
     let tgt = this.autoTarget;
@@ -758,14 +759,4 @@ export class PlayerController {
     out.attack = true;
     return out;
   }
-}
-
-function inShape(dg, x, z) {
-  if (dg.shape.shape === 'gale') return false;
-  const s = dg.shape, dx = x - dg.x, dz = z - dg.z, pad = 0.5;
-  if (s.shape === 'circle') return Math.hypot(dx, dz) < s.rad + pad;
-  if (s.shape === 'ring') { const d = Math.hypot(dx, dz); return d < s.rad + pad && d > s.inner - pad; }
-  if (s.shape === 'arc') return Math.hypot(dx, dz) < s.range + pad && Math.abs(angleDiff(Math.atan2(dx, dz), dg.r)) < ((s.angle || 90) * Math.PI) / 360 + 0.2;
-  const along = dx * Math.sin(dg.r) + dz * Math.cos(dg.r), side = Math.abs(dx * Math.cos(dg.r) - dz * Math.sin(dg.r));
-  return along > -pad - (s.back || 0) && along < s.len + pad && side < s.wid / 2 + pad;
 }

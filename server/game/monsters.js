@@ -359,7 +359,7 @@ function haul(world, m, p) {
 // ---------------------------------------------------------------- 위험 지대: 바닥에 예고가 뜨고 delay 뒤에 터진다
 // hit: 여러 개를 한꺼번에 깔 때 같은 사람이 연달아 맞지 않게 함께 쓰는 Map
 export function hazard(world, m, a, x, z, rad, delay, hit) {
-  world.sendAt(gridOf(world, m), x, z, { t: 'haz', id: m.id, x: r2(x), z: r2(z), rad, dur: r2(delay), h: a.hue || undefined });
+  world.sendAt(gridOf(world, m), x, z, { t: 'haz', id: m.id, x: r2(x), z: r2(z), rad, dur: r2(delay), h: a.hue || undefined, p: Math.round(m.def.atk * a.mult) });
   world.schedule(world.now + delay * 1000, () => {
     if (m.dead && !a.after) return;
     const g = gridOf(world, m), now = world.now;

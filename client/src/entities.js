@@ -213,7 +213,7 @@ export class Entities {
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
         const el = ELITES[e.el], lv = e.lv || def.lv;
-        ent.def = def; ent.mid = e.m; ent.name = e.nm && def.arch === 'part' ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
+        ent.def = def; ent.atk = e.ak || def.atk; ent.mid = e.m; ent.name = e.nm && def.arch === 'part' ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null; ent.taint = !!def.look.taint;
         const shade = def.look?.arch === 'shade';

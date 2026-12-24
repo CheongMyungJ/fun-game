@@ -36,7 +36,7 @@ export function loadMap(key) { try { const v = JSON.parse(load(key) || '{}'); re
 export const storeMap = (key, v) => store(key, JSON.stringify(v));
 
 const SETTINGS_KEY = 'tigerhill.settings';
-const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, sfx: true, bgm: true, fps: 60, vibrate: true, shake: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1 };
+const defaultSettings = { quality: 'auto', shadows: true, camSens: 1, showNames: true, autoPotion: true, autoDodge: true, sfx: true, bgm: true, fps: 60, vibrate: true, shake: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1 };
 function loadSettings() {
   try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return { ...defaultSettings }; }
 }

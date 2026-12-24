@@ -129,7 +129,7 @@ export class Dungeon {
   // 쇳물: 바닥이 달아올랐다가 솟구친다
   _lava(x, z, rad, dur) {
     const { fx, ents, sfx, cam } = this.game, obj = fx.telegraph({ shape: 'circle', rad }, x, z, 0, dur, '#ff7a1a'), y = Math.max(groundAt(x, z), 0);
-    this.game.dangers.push({ shape: { shape: 'circle', rad }, x, z, r: 0, id: 'lava', until: ents.clock + dur, obj });
+    this.game.dangers.push({ shape: { shape: 'circle', rad }, x, z, r: 0, id: 'lava', cut: 0.2, until: ents.clock + dur, obj });
     ents.later(dur * 0.55, () => fx.crack(x, z, { rad: rad * 0.85, color: '#ff8a2a', dark: '#4a1206', life: dur * 0.6 }));
     ents.later(dur, () => {
       const me = ents.me, d = me ? Math.hypot(x - me.x, z - me.z) : 99;

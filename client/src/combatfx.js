@@ -375,7 +375,7 @@ export function playMonsterAttack(game, ent, msg) {
   ent.atkFx = null;
   if (tg) {
     ent.atkFx = fx.telegraph(tg.shape, tg.x, tg.z, tg.r, wind, tint);
-    game.dangers.push({ ...tg, id: ent.id, until: ents.clock + wind, h: msg.h });
+    game.dangers.push({ ...tg, id: ent.id, until: ents.clock + wind, h: msg.h, pow: (ent.atk || def.atk) * (atk.mult ?? 1), lv: ent.lv, strong: ent.strong });
     if (hue) game.dun.sky?.mark(ent.atkFx, msg.h);
   } else if (brk) ent.atkFx = fx.telegraph({ shape: 'circle', rad: 1.6 + ent.radius }, ent.x, ent.z, 0, wind, CUTTABLE, 0.8);
   if (brk) fx.charge(ent.x, ent.y + ent.height * 0.6, ent.z, wind, { color: CUTTABLE, rad: 1.6 + ent.radius, rate: 30 });
@@ -519,7 +519,7 @@ export function playHazard(game, ent, m) {
   const hue = HUE[m.h], color = hue?.main || ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
   const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur, hue?.main);
   if (hue) game.dun.sky?.drop(m, obj);
-  game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj, h: m.h });
+  game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj, h: m.h, pow: m.p, lv: ent?.lv, strong: ent?.strong });
   if (arch === 'crab' || arch === 'titan') dropRock(game, m.x, m.z, m.rad, m.dur);
   ents.later(m.dur, () => {
     if (obj.dead) return;

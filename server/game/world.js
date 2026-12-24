@@ -239,6 +239,7 @@ export class World {
       if (onTop(e)) o.up = 1;
       if (e.def.elite) o.el = e.def.elite;
       if (e.def.scaled) o.lv = e.def.lv;
+      if (e.def.scaled || e.def.elite) o.ak = Math.round(e.def.atk);      // 자동사냥이 얼마나 아플지 헤아린다
       if (e.def.tag) o.nm = e.def.tag;
       if (e.def.small) o.sm = 1;
       if (e.def.fake) o.fk = 1;

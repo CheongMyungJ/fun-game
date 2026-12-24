@@ -302,7 +302,7 @@ export class Navigator {
     const out = this._out, me = this.game.player.ent, g = this.goal;
     out.move = null;
     if (!g || !this.path || this.waiting) return out;
-    if (this.game.player.dodgeDanger()) return out;
+    if (this.game.player.dodgeDanger(out)) return out;
     const gd = Math.hypot(g.x - me.x, g.z - me.z);
     if (g.type === 'horse' && !this._stalk(g, me, gd)) return out;
     const riding = !!me.horse;

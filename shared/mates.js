@@ -14,7 +14,7 @@ export const BOND = { kill: 1, elite: 5, boss: 30, dungeon: 60, event: 12 };
 export const GIFT = { perDay: 3, like: 40, other: 15 };
 export const GIFT_ITEMS = ['food_fish', 'food_ssuk', 'food_insam', 'food_jeon', 'food_kimchi', 'food_hobak', 'food_bibim', 'food_feast'];
 export const giftValue = (id, item) => (item === MATES[id].like || item === 'food_feast' ? GIFT.like : GIFT.other);
-export const MATE = { max: 2, riseSec: 14, crew: 4 };
+export const MATE = { max: 2, riseSec: 14, crew: 4, sting: 0.12 };   // sting: 최대 체력의 이만큼이 안 되는 공격은 대개 구르지 않고 견딘다
 
 const face = (o) => encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, o[p.id] || 0])));
 // 겉모습 글: 무기·머리·얼굴·옷·등·신·노리개·생김새

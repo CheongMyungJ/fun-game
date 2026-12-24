@@ -278,7 +278,7 @@ export class TitanFight extends BossStage {
       mdl?.stomp(k, lx * 0.1, lz * 0.1, wind); this.stompLeg = k;
     } else if (m.a === 5) tg = null;
     if (m.a === 4) tg.r = 0;
-    if (tg && !me.deck) { ent.atkFx = fx.telegraph(a, tg.x, tg.z, tg.r, wind); dangers.push({ ...tg, id: ent.id, until: ents.clock + wind, obj: ent.atkFx }); }
+    if (tg && !me.deck) { ent.atkFx = fx.telegraph(a, tg.x, tg.z, tg.r, wind); dangers.push({ ...tg, id: ent.id, until: ents.clock + wind, obj: ent.atkFx, pow: (ent.atk || a.atk || MONSTERS.geobuk.atk) * (a.mult ?? 1), lv: ent.lv, strong: true }); }
     if (m.a === 3) { sfx.play('charge'); const p = mdl?.at('jaw', 0, 0, 1.6, _v); if (p) fx.charge(p.x, p.y, p.z, wind, { color: '#a8ecff', rad: 5, rate: 40 }); }
     if (m.a === 6) { sfx.play('tide'); this.wave = { t: 0, wind, hit: false }; this.sea.visible = true; this.sea.position.set(T.x, baseAt(T.x, T.z) - 0.3, T.z); hudLine(this.game, '너울이 밀려옵니다! 거북의 몸 밑으로 들어가세요!'); }
     if (m.a === 5) { sfx.play('quake'); if (me.deck) cam.addShake(0.2); }
