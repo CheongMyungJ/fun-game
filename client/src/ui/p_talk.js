@@ -3,7 +3,7 @@
 import './talk.css';
 import { state } from '../state.js';
 import { net } from '../net.js';
-import { NPC_BY_ID, npcPlace } from '@shared/world.js';
+import { NPC_BY_ID, npcPlace, FERRY } from '@shared/world.js';
 import { h } from './dom.js';
 import { typing } from './typing.js';
 import { mark } from './marks.js';
@@ -29,10 +29,13 @@ const CHAT = {
   tailor: ['그 옷, 어깨만 조금 손보면 더 고우시겠어요.', '새 물을 들인 천이 막 말랐답니다.'],
   carpenter: ['나무는 천 년을 살고, 집이 되어 또 천 년을 살지.', '문틀이 반듯하면 바람도 예의를 차리는 법이야.'],
   ferry: ['물결이 잔잔합니다. 건너기 좋은 때지요.', '건너편은 춥습니다. 옷깃을 여미시지요.'],
+  magpie_kid: ['까치들이 오늘은 기분이 좋대요.', '다리 위에선 뛰면 안 돼요. 까치들이 간지럽대요.'],
+  ropeman: ['짚은 고르게, 손은 천천히. 줄은 거짓말을 못 하네.', '썩은 줄도 처음엔 다 성한 줄이었지.'],
+  tteok: ['고개 하나 넘을 때마다 떡 하나씩 놓고 와요.', '배고픈 짐승은 있어도 나쁜 짐승은 없다던데요.'],
   groom: ['이 녀석이 오늘 당근을 두 개나 먹었어요!', '말은 사람 마음을 다 알아요. 정말이라니까요.'],
 };
 // 임무를 맡겼을 때와 마쳤을 때의 말. 말투가 셋으로 나뉜다
-const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, warrior: 2 };
+const TONE = { elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.'];
 const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
@@ -58,7 +61,7 @@ export function talkPanel(ctx, npcId) {
     return h('div', { class: 'tk-menu scroll', 'data-scroll': 'tk' },
       live.map(({ q, kind }) => choice({ cls: kind, sign: SIGN[kind], text: q.name, sub: kind === 'done' ? '마칠 수 있습니다' : kind === 'new' ? `Lv.${q.lv}` : '하는 중' }, () => { view = q.id; ctx.refresh(); })),
       lock && !live.length ? h('small', { class: 'tk-lock' }, `Lv.${Math.min(...rows.map((r) => r.q.lv))}에 새 임무가 있습니다`) : null,
-      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
+      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(k === 'ferry' && FERRY[npc.id]?.by === 'magpie' ? 'magpie' : k === 'ferry' && FERRY[npc.id]?.by === 'turtle' ? 'd_turtle' : TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
       choice({ cls: 'bye', icon: uiIcon('close'), text: '이만 가 볼게요' }, ctx.close));
   }
   // 상으로 받을 옷 고르기: 왼쪽 거울에 입어 본 모습이 비친다

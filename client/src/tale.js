@@ -67,7 +67,7 @@ export class Tale {
     if (!me || state.me.dead || g.pro.on || g.photo.on) return '지금은 이야기를 나눌 수 없습니다.';
     if (state.run || state.room || g.inn.indoor) return '이야기는 들판이나 마을에서 들을 수 있습니다.';
     if (g.foughtAt && g.ents.clock - g.foughtAt < 4) return '싸움이 끝난 뒤에 이야기할 수 있습니다.';
-    if (g.angler.S || g.player.gather || g.home.decor.on || g.dun.titan || state.carry) return '하던 일을 마치고 이야기해 보세요.';
+    if (g.angler.S || g.player.gather || g.home.decor.on || g.dun.stage || state.carry) return '하던 일을 마치고 이야기해 보세요.';
     return '';
   }
   // 곁의 동료에게 말을 건다. 따라다니고 있지 않으면 먼저 부른다

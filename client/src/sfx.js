@@ -181,14 +181,15 @@ export class Sfx {
   }
 
   // 음높이를 조금씩 흔들어 같은 소리가 기계처럼 반복되지 않게 한다
-  play(name) {
+  // rate 음높이, gain 크기
+  play(name, { rate = 1, gain: loud = 1 } = {}) {
     if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return;
     const now = performance.now();
     if (now - (this.last.get(name) || 0) < 45) return;
     this.last.set(name, now);
-    const v = 0.94 + Math.random() * 0.12;
-    const T = (type, f0, f1, dur, gain, delay) => this._tone(type, f0 * v, f1 * v, dur, gain, delay);
-    const N = (type, f0, f1, dur, gain, q, delay) => this._noise(type, f0 * v, f1 * v, dur, gain, q, delay);
+    const v = (rate === 1 ? 0.94 + Math.random() * 0.12 : 1) * rate;
+    const T = (type, f0, f1, dur, gain, delay) => this._tone(type, f0 * v, f1 * v, dur, gain * loud, delay);
+    const N = (type, f0, f1, dur, gain, q, delay) => this._noise(type, f0 * v, f1 * v, dur, gain * loud, q, delay);
     switch (name) {
       // ---- 휘두름
       case 'swing': N('bandpass', 700, 3200, 0.15, 0.34, 1.1); N('highpass', 2500, 6000, 0.1, 0.07, 0.7, 0.03); break;
@@ -264,6 +265,16 @@ export class Sfx {
       case 'clench': N('bandpass', 900, 320, 0.12, 0.3, 1.2); T('sine', 170, 90, 0.12, 0.3); break;
       case 'crash': this.hit('heavy', { gain: 0.8, rate: 0.7 }); T('sine', 110, 28, 0.6, 0.75); N('lowpass', 2200, 90, 0.7, 0.75); for (let i = 0; i < 5; i++) N('bandpass', 900 + i * 260, 400, 0.08, 0.26, 2, 0.12 + i * 0.09); break;
       case 'fanfare': [523, 659, 784, 1047, 1319].forEach((f, i) => this._tone('triangle', f, f, 0.42, 0.17, i * 0.085)); [262, 392].forEach((f) => this._tone('sine', f, f, 0.9, 0.13, 0.34)); N('highpass', 5200, 8200, 0.8, 0.05, 0.7, 0.3); break;
+      // ---- 하늘 마루: 해와 달
+      case 'skSun': [659, 988, 1319].forEach((f, i) => T('triangle', f * 0.98, f, 0.34, 0.1 / (1 + i * 0.4), i * 0.035)); T('sine', 330, 494, 0.3, 0.1); break;
+      case 'skMoon': [1109, 831, 554].forEach((f, i) => T('sine', f, f * 0.996, 0.55, 0.11 / (1 + i * 0.3), i * 0.05)); N('highpass', 6200, 9000, 0.35, 0.03, 0.7); break;
+      case 'skSoak': T('sine', 740, 1480, 0.2, 0.13); T('triangle', 1480, 2220, 0.16, 0.05, 0.05); break;
+      case 'skFlood': [262, 392, 523, 784, 1047, 1568].forEach((f, i) => T('triangle', f, f, 0.9 - i * 0.08, 0.13 / (1 + i * 0.2), i * 0.04)); T('sine', 120, 40, 0.7, 0.5); N('bandpass', 500, 4200, 0.6, 0.3, 0.8); break;
+      case 'skSplit': N('lowpass', 900, 160, 0.8, 0.5, 0.8); T('sawtooth', 70, 46, 0.7, 0.16); T('sine', 196, 294, 0.7, 0.1, 0.1); break;
+      case 'skDark': T('sine', 98, 55, 1.8, 0.4); T('sawtooth', 73, 49, 1.7, 0.1); T('sine', 311, 208, 1.5, 0.08, 0.1); N('lowpass', 420, 120, 1.6, 0.35, 0.8); break;
+      case 'skStep': T('triangle', 784, 790, 0.24, 0.15); T('sine', 1568, 1568, 0.3, 0.06, 0.02); N('bandpass', 1500, 700, 0.07, 0.16, 1.2); break;
+      case 'skSlip': N('bandpass', 1600, 420, 0.3, 0.32, 1.1); T('sawtooth', 210, 120, 0.22, 0.1); break;
+      case 'skSnap': N('highpass', 1800, 5200, 0.07, 0.5, 0.8); N('bandpass', 900, 240, 0.3, 0.42, 1.2, 0.03); T('triangle', 260, 70, 0.28, 0.3); break;
       case 'bell': [146, 293, 441, 587].forEach((f, i) => T('sine', f, f * 0.995, 1.8 - i * 0.3, 0.22 / (i + 1))); N('bandpass', 900, 400, 0.08, 0.2, 2); break;
       case 'boon': [523, 698, 880, 1175].forEach((f, i) => T('sine', f, f, 0.4, 0.11, i * 0.06)); N('highpass', 5200, 8200, 0.5, 0.05, 0.7, 0.05); break;
       case 'clear': [392, 523, 659, 784].forEach((f, i) => this._tone('triangle', f, f, 0.3, 0.17, i * 0.09)); this._tone('sine', 98, 98, 0.6, 0.24); N('lowpass', 900, 90, 0.4, 0.24); break;

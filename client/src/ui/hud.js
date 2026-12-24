@@ -137,7 +137,7 @@ const HTML = `
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
-const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!' };
+const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!', soak: '스며듦' };
 // 결투가 끝난 까닭: [이겼을 때, 졌을 때, 비겼을 때]
 const DUEL_WHY = {
   ko: ['상대를 쓰러뜨렸습니다', '상대에게 쓰러졌습니다'], quit: ['상대가 물러났습니다', '결투에서 물러났습니다'], leave: ['상대가 떠났습니다', ''],
@@ -561,7 +561,11 @@ export class Hud {
     return `<div class="hq hint" data-q="${q.id}"><b>새 임무</b><div>${esc(npcPlace(npc))}의 ${esc(npc.name)}에게 말을 거세요</div></div>`;
   }
 
-  cold(dur) { state.coldUntil = serverNow() + dur * 1000; this.refreshBuffs(); if (!state.coldTold) { state.coldTold = true; this.toast('몸이 얼어 발이 느려졌습니다. 뜨끈한 곰탕을 먹으면 덜 업니다.', 'warn'); } }
+  cold(dur, k = '') {      // k: '' 추위 | rope 새끼줄에 감김 | shoe 신을 빼앗김
+    state.coldUntil = dur ? serverNow() + dur * 1000 : 0; state.coldK = k; this.refreshBuffs();
+    const told = state.coldTold ||= {}; if (!dur || told[k]) return; told[k] = 1;
+    this.toast({ rope: '새끼줄에 몸이 감겼습니다. 구르면 풀립니다.', shoe: '야광귀가 신 한 짝을 훔쳐 갔습니다. 잠시 발이 느려집니다.' }[k] || '몸이 얼어 발이 느려졌습니다. 뜨끈한 곰탕을 먹으면 덜 업니다.', 'warn');
+  }
   // 배를 타고 건너는 동안 화면을 덮는다
   sail(name, by) {
     const el = document.createElement('div');
@@ -574,7 +578,7 @@ export class Hud {
     setTimeout(() => el.remove(), 2500);
   }
   refreshBuffs() {
-    const cold = state.coldUntil > serverNow() ? [{ name: '추위', until: state.coldUntil, bad: 1 }] : [];
+    const cold = state.coldUntil > serverNow() ? [{ name: { rope: '줄에 감김', shoe: '맨발' }[state.coldK] || '추위', until: state.coldUntil, bad: 1 }] : [];
     this.q('.st-buffs').innerHTML = [...cold, ...(state.buffs || [])].map((b) => `<span class="buff${b.bad ? ' bad' : ''}" data-until="${b.until}">${esc(b.name)} <em></em></span>`).join('');
     this._tickBuffs();
   }
@@ -954,7 +958,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? '어려움' : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}~${a.lv[1]}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? '어려움' : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -1039,7 +1043,7 @@ export class Hud {
     let el = this.dmgPool.pop();
     if (!el) { el = document.createElement('div'); this.q('#dmg').appendChild(el); }
     el.className = 'dn ' + kind;
-    el.textContent = DN_WORD[kind] || (kind === 'heal' ? '+' + amount : String(amount));
+    el.textContent = DN_WORD[kind.split(' ')[0]] || (kind === 'heal' ? '+' + amount : String(amount));
     const side = dx * -Math.cos(this.game.cam.yaw) + dz * Math.sin(this.game.cam.yaw);      // 화면에서 튀는 쪽
     const H = window.innerHeight, x = (_v.x * 0.5 + 0.5) * window.innerWidth + ((slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 0.075 + (Math.random() - 0.5) * 0.02) * H;
     const y = (-_v.y * 0.5 + 0.5) * H - slot * 0.028 * H;

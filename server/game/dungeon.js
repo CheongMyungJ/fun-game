@@ -700,7 +700,7 @@ export function skipTo(world, p, n) {
     else { run.st.wave = 99; const st = run.st; clear(world, run); void st; }
   }
   say(world, run, { s: 'open', open: run.open, room: run.room, txt: '건너뜀' });
-  const g = gatePos(run.dun, run.room - 1); world.teleport(p, g.x, g.z, g.r);
+  const g = gatePos(run.dun, run.room - 1), in_ = run.sky ? 12 : 0; world.teleport(p, g.x + Math.sin(g.r) * in_, g.z + Math.cos(g.r) * in_, g.r);
 }
 
 export function leaveDungeon(world, p) {

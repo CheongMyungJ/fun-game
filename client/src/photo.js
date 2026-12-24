@@ -55,7 +55,7 @@ export class Photo {
     if (g.foughtAt && g.ents.clock - g.foughtAt < 5) return '싸움이 끝난 뒤에 찍을 수 있습니다.';
     if (me.horse) return '말에서 내려야 찍을 수 있습니다.';
     if (g.inn.sit) return '자리에서 일어나야 찍을 수 있습니다.';
-    if (g.angler.S || g.player.gather || g.home.decor.on || g.dun.titan) return '하던 일을 마치고 찍어 보세요.';
+    if (g.angler.S || g.player.gather || g.home.decor.on || g.dun.stage) return '하던 일을 마치고 찍어 보세요.';
     return '';
   }
   open() {

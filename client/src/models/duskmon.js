@@ -1,7 +1,7 @@
 // 해 질 녘 땅의 몬스터: 야광귀와 달토끼, 흉내범(두 발), 썩은 동아줄이 된 줄구렁이의 거죽, 해와 달을 번갈아 두르는 첫 범
 // 두 발은 monster.js 의 뼈대와 동작을 쓰고, 첫 범은 네발짐승의 뼈대에 털빛과 불기운을 더한다
 import * as THREE from 'three';
-import { Builder, mix, makeToon, WHITE_UV } from './util.js';
+import { Builder, mix, makeToon, hueSwap, WHITE_UV } from './util.js';
 import { shade, SIDES } from './monster.js';
 import { Flesh, lock, eye, stroke, sm as sst } from './flesh.js';
 import { man, manFine, kit, drape, ragged, skirtSkin, isHead, isTrunk, ring, handClaws, toeNails } from './folk.js';
@@ -66,7 +66,7 @@ function buildGlow(look) {
   // 톱니 이빨
   for (let i = 0; i < 10; i++) { const x = ((i - 4.5) / 4.5) * 0.6, mid = -0.41 + x * x * 0.68, hh = 0.095 * Math.sqrt(Math.max(0, 1 - (x / 0.74) ** 2)), q = HF.hit(h(0, mid, 0.1), [x * 1.02, 0, 1]), z = q.p[2] + 0.006, X = q.p[0]; horned(B, 'head', [[X, HY + (mid + hh * 1.05) * R, z - 0.008], [X, HY + mid * R, z + 0.004], [X, HY + (mid - hh * (i % 3 ? 0.55 : 1)) * R, z]], R * 0.058, '#f4f6e0', { n: 2, seg: 5, tip: '#ffffff' }); if (i % 2) horned(B, 'head', [[X + 0.012, HY + (mid - hh) * R, z - 0.01], [X + 0.012, HY + (mid - hh * 0.4) * R, z], [X + 0.012, HY + (mid + hh * 0.1) * R, z]], R * 0.045, '#dfe4c4', { n: 2, seg: 5 }); }
   // 살갗의 반딧불 점과 등줄기의 빛
-  const spot = (F2, p, dir, r) => { const q = F2.hit(p, dir); G.orb(r, glow, { bone: rig.names[F2.skin(...q.p)[0][0]], pos: at(rig.names[F2.skin(...q.p)[0][0]], q.p), scale: [1, 1, 0.45], rot: [-Math.asin(cl(q.n[1], -1, 1)), Math.atan2(q.n[0], q.n[2]), 0], order: 'YXZ' }, 8, 5); };
+  const spot = (F2, p, dir, r) => { if (Builder.replay) return; const q = F2.hit(p, dir); G.orb(r, glow, { bone: rig.names[F2.skin(...q.p)[0][0]], pos: at(rig.names[F2.skin(...q.p)[0][0]], q.p), scale: [1, 1, 0.45], rot: [-Math.asin(cl(q.n[1], -1, 1)), Math.atan2(q.n[0], q.n[2]), 0], order: 'YXZ' }, 8, 5); };
   for (const s of [1, -1]) { for (const [a, u, r] of [[0.92, -0.12, 0.05], [0.86, -0.3, 0.036], [0.98, 0.06, 0.03]]) spot(HF, h(0, u, 0.05), [s * a, 0, 0.62], R * r); for (const [x, u, r] of [[0.2, 0.72, 0.045], [0.42, 0.66, 0.035], [0.08, 0.86, 0.03]]) spot(HF, h(0, u - 0.3, 0.1), [s * x, 0.5, 0.8], R * r); }
   const limbSpot = (bone, y, a, r) => { const w = rig.world[rig.index[bone]], i = Math.sign(w.x) || 1; G.orb(r, glow, { bone, pos: [i * Math.cos(a) * 0.047, y, Math.sin(a) * 0.05], scale: [1, 1.25, 1] }, 7, 5); };
   for (const n of ['L', 'R']) { for (const [y, a, r] of [[-0.09, 0.5, 0.013], [-0.16, 1.2, 0.01], [-0.23, 0.2, 0.012]]) limbSpot('arm' + n, y, a, r); for (const [y, a, r] of [[-0.06, 0.9, 0.013], [-0.13, 0.1, 0.011], [-0.2, 1.0, 0.009]]) limbSpot('fore' + n, y, a, r); }
@@ -321,16 +321,14 @@ function halo(kind) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false, fog: false })); m.frustumCulled = false; g.add(m); g.m = m; return g;
 }
-// m.setHue(1 해 | 2 달, 바로), m.warnHue(sec) 곧 바뀐다는 깜빡임
+// m.setHue(1 해 | 2 달, 바로, 앞뒤가 다른가), m.warnHue(sec) 곧 바뀐다는 깜빡임
 export function firstForm(m) {
-  const u = m.material.userData.hue || { value: 0 }, sun = halo(1), moon = halo(2), hold = new THREE.Group(); hold.add(sun, moon); hold.position.set(0, 0.42, -0.02); hold.rotation.x = -0.18; hold.scale.setScalar(0.92); m.bones[m.I.chest].add(hold);
+  const u = m.material.userData.hue || { value: new THREE.Vector2() }, sun = halo(1), moon = halo(2), hold = new THREE.Group(); hold.add(sun, moon); hold.position.set(0, 0.42, -0.02); hold.rotation.x = -0.18; hold.scale.setScalar(0.92); m.bones[m.I.chest].add(hold);
   if (m.glowMesh) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); hueGlow(gm, u); m.glowMesh.material = gm; m._glowOwn = gm; }
-  let to = 0, k = 0, t = 0, warn = 0, pop = 0; m.hue = 1; m.setHue = (h, now) => { if (m.hue !== h) pop = 1; m.hue = h; to = h === 2 ? 1 : 0; warn = 0; if (now) k = to; }; m.warnHue = (s) => { warn = s; };
+  let to = 0, k = 0, kb = 0, tb = 0, t = 0, warn = 0, pop = 0; m.hue = 1; m.setHue = (h, now, split) => { if (m.hue !== h) pop = 1; m.hue = h; to = h === 2 ? 1 : 0; tb = split ? 1 - to : to; warn = 0; if (now) { k = to; kb = tb; } }; m.warnHue = (s) => { warn = s; };
   const up = m.afterUpdate; m.afterUpdate = (dt) => {
-    up.call(m, dt); t += dt; k += (to - k) * Math.min(1, dt * 7); pop = Math.max(0, pop - dt * 1.6); if (warn > 0) warn -= dt; u.value = cl(k + (warn > 0 ? Math.sin(t * 26) * 0.35 * (to ? -1 : 1) + (to ? -0.15 : 0.15) : 0), 0, 1);
+    up.call(m, dt); t += dt; k += (to - k) * Math.min(1, dt * 7); kb += (tb - kb) * Math.min(1, dt * 7); pop = Math.max(0, pop - dt * 1.6); if (warn > 0) warn -= dt; { const f = (v, w) => cl(v + (warn > 0 ? Math.sin(t * 26) * 0.35 * (w ? -1 : 1) + (w ? -0.15 : 0.15) : 0), 0, 1); u.value.set(f(k, to), f(kb, tb)); }
     const on = m.dead ? 0 : 1; sun.m.rotation.z = t * 0.22; moon.m.rotation.z = Math.sin(t * 0.4) * 0.1; for (const [g, v] of [[sun, 1 - k], [moon, k]]) { const s = on * v * (1 + 0.03 * Math.sin(t * 2.2) + pop * pop * 0.5); g.visible = s > 0.02; g.scale.setScalar(Math.max(0.001, s)); g.m.material.opacity = 0.9 * Math.min(1, v * 1.4); }
   };
 }
-// 주황을 파랑으로: 붉은 빛과 푸른 빛을 맞바꾼다
-export const HUE_GLSL = 'diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.bgr * vec3( 1.05, 1.02, 1.0 ) + vec3( 0.015, 0.03, 0.05 ) * diffuseColor.r, uHue );';
-function hueGlow(m, u) { m.onBeforeCompile = (sh) => { sh.uniforms.uHue = u; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHue;').replace('#include <color_fragment>', '#include <color_fragment>\n' + HUE_GLSL); }; m.customProgramCacheKey = () => 'hueglow'; }
+function hueGlow(m, u) { m.onBeforeCompile = (sh) => hueSwap(sh, u); m.customProgramCacheKey = () => 'hueglow'; }

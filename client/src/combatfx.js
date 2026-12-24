@@ -1,4 +1,7 @@
 // 전투 동작의 시각·청각 연출을 예약한다. (판정은 서버가 한다)
+import * as THREE from 'three';
+import { HUE } from './hue.js';
+import { Builder, makeToon } from './models/util.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { CLASSES, kitOf } from '@shared/classes.js';
 import { state } from './state.js';
@@ -328,7 +331,7 @@ export function playMonsterAttack(game, ent, msg) {
   const atk = def?.attacks[msg.a];
   if (!atk) return;
   ent.x = ent.tx = msg.x; ent.z = ent.tz = msg.z; ent.r = ent.tr = msg.r;
-  const wind = msg.w || atk.windup, brk = !!atk.brk, tint = brk ? CUTTABLE : undefined;      // 속임수를 쓰면 한 박자 늦다
+  const wind = msg.w || atk.windup, brk = !!atk.brk, hue = HUE[msg.h], P = hue || MON, tint = hue ? hue.main : brk ? CUTTABLE : undefined;      // 속임수를 쓰면 한 박자 늦다
   ent.windupUntil = ents.clock + wind;
   ents.setCut(ent, brk ? wind : 0);
   if (atk.shape !== 'hop') game.hud.habit(ent);
@@ -348,7 +351,8 @@ export function playMonsterAttack(game, ent, msg) {
   ent.atkFx = null;
   if (tg) {
     ent.atkFx = fx.telegraph(tg.shape, tg.x, tg.z, tg.r, wind, tint);
-    game.dangers.push({ ...tg, id: ent.id, until: ents.clock + wind });
+    game.dangers.push({ ...tg, id: ent.id, until: ents.clock + wind, h: msg.h });
+    if (hue) game.dun.sky?.mark(ent.atkFx, msg.h);
   } else if (brk) ent.atkFx = fx.telegraph({ shape: 'circle', rad: 1.6 + ent.radius }, ent.x, ent.z, 0, wind, CUTTABLE, 0.8);
   if (brk) fx.charge(ent.x, ent.y + ent.height * 0.6, ent.z, wind, { color: CUTTABLE, rad: 1.6 + ent.radius, rate: 30 });
   if (atk.shape === 'howl' && ents.me && Math.hypot(ent.x - ents.me.x, ent.z - ents.me.z) < 40) sfx.play('howl');
@@ -361,28 +365,28 @@ export function playMonsterAttack(game, ent, msg) {
     const fX = Math.sin(msg.r), fZ = Math.cos(msg.r);
     const sc = Math.max(1, ent.radius * 1.2);
     if (atk.shape === 'howl') {
-      for (let i = 0; i < 3; i++) fx.ring(ent.x, ent.z, { rad: 4 + i * 4, color: '#ff8a5a', life: 0.6 + i * 0.12, width: 0.5 });
+      for (let i = 0; i < 3; i++) fx.ring(ent.x, ent.z, { rad: 4 + i * 4, color: hue ? hue.main : '#ff8a5a', life: 0.6 + i * 0.12, width: 0.5 });
     } else if (atk.shape === 'hop') {
       fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.5, speed: 2.6 }); fx.puffs(ent.x, ent.y + 0.5, ent.z, { color: def.look?.glow || '#ff9a4a', n: atk.behind ? 14 : 5, speed: 1.4, size: atk.behind ? 1 : 0.6, life: 0.5 });
       if (near) sfx.play('dodge');
     } else if (atk.shape === 'haz') {
       // 바닥에 위험 지대를 까는 몸짓: 땅을 치며 기운을 퍼뜨린다
-      fx.ring(ent.x, ent.z, { rad: 2.4 * sc, color: MON.main, life: 0.4, teeth: 16 });
+      fx.ring(ent.x, ent.z, { rad: 2.4 * sc, color: P.main, life: 0.4, teeth: 16 });
       fx.dust(ent.x, ent.y, ent.z, { n: 6, size: 0.6 * sc, speed: 3, ring: ent.radius });
       if (near) { sfx.play(big ? 'roar' : 'thud'); cam.addShake(big ? 0.18 : 0.06); }
     } else if (atk.shape === 'ring') {
       const gy = Math.max(ent.y, 0), mid = (atk.rad + atk.inner) / 2;
-      fx.ring(tg.x, tg.z, { rad: atk.rad, color: MON.main, life: 0.5, from: atk.inner / atk.rad });
-      fx.ring(tg.x, tg.z, { rad: mid, color: MON.core, life: 0.4, teeth: 26, from: atk.inner / mid });
+      fx.ring(tg.x, tg.z, { rad: atk.rad, color: P.main, life: 0.5, from: atk.inner / atk.rad });
+      fx.ring(tg.x, tg.z, { rad: mid, color: P.core, life: 0.4, teeth: 26, from: atk.inner / mid });
       for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; fx.dust(tg.x + Math.sin(a) * mid, gy, tg.z + Math.cos(a) * mid, { n: 2, size: 0.9, speed: 2.6, life: 0.6 }); }
       if (near) { sfx.play('boom'); cam.addShake(Math.max(0.1, 0.42 - dist * 0.01)); }
     } else if (atk.shape === 'circle') {
       const gy = Math.max(ent.y, 0);
-      fx.ring(tg.x, tg.z, { rad: atk.rad, color: MON.main, life: 0.42 });
+      fx.ring(tg.x, tg.z, { rad: atk.rad, color: P.main, life: 0.42 });
       fx.dust(tg.x, gy, tg.z, { n: big ? 10 : 6, size: big ? 0.9 : 0.6, speed: atk.rad, ring: atk.rad * 0.3, life: 0.6 });
-      fx.sparks(tg.x, gy + 0.4, tg.z, { color: MON.main, n: big ? 16 : 8, speed: big ? 9 : 6 });
+      fx.sparks(tg.x, gy + 0.4, tg.z, { color: P.main, n: big ? 16 : 8, speed: big ? 9 : 6 });
       if (big || atk.rad >= 3) {
-        fx.crack(tg.x, tg.z, { rad: atk.rad * 0.9, color: MON.main, life: 1.6 });
+        fx.crack(tg.x, tg.z, { rad: atk.rad * 0.9, color: P.main, life: 1.6 });
         fx.shards(tg.x, gy + 0.2, tg.z, { color: '#6b5a48', color2: '#a89880', n: big ? 12 : 6, speed: 7, size: 0.24, gravity: 18, life: 0.8 });
       }
       if (atk.cold && dist < 40) { const n = big ? 6 : 3, y0 = gy; frostBurst(fx, tg.x, y0, tg.z, atk.rad * 0.55); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + 0.4; frostBurst(fx, tg.x + Math.sin(a) * atk.rad * 0.66, y0, tg.z + Math.cos(a) * atk.rad * 0.66, atk.rad * 0.34); } if (near) sfx.play('freeze'); }
@@ -392,17 +396,17 @@ export function playMonsterAttack(game, ent, msg) {
       const claw = ['quad', 'serpent', 'bird'].includes(def.look?.arch);
       if (claw) {
         // 짐승: 세 줄 발톱 자국
-        for (let c = -1; c <= 1; c++) fx.slash(ent.x, hy + c * 0.24 * sc, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: -0.5, life: 0.2, width: 0.26, color: MON.main, core: MON.core, edge: MON.edge, height: 0.9 });
-      } else fx.slash(ent.x, hy, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: rnd(-0.3, 0.3), flip: Math.random() < 0.5, life: 0.22, width: 0.52, color: MON.main, core: MON.core, edge: MON.edge });
+        for (let c = -1; c <= 1; c++) fx.slash(ent.x, hy + c * 0.24 * sc, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: -0.5, life: 0.2, width: 0.26, color: P.main, core: P.core, edge: P.edge, height: 0.9 });
+      } else fx.slash(ent.x, hy, ent.z, msg.r, { range: atk.range, angle: atk.angle, tilt: rnd(-0.3, 0.3), flip: Math.random() < 0.5, life: 0.22, width: 0.52, color: P.main, core: P.core, edge: P.edge });
       if (near) sfx.play(big ? 'swingBig' : 'swing');
     } else if (atk.shape === 'rect') {
       if (atk.pull) { throwAnchor(game, ent, msg.r, atk.len); return; }
       if (near) sfx.play('dash');
-      fx.thrust(ent.x, ent.y + Math.min(1.2, ent.height * 0.5), ent.z, msg.r, { len: atk.len, width: Math.max(0.8, atk.wid * 0.7), color: MON.main, core: MON.core, life: 0.3 });
+      fx.thrust(ent.x, ent.y + Math.min(1.2, ent.height * 0.5), ent.z, msg.r, { len: atk.len, width: Math.max(0.8, atk.wid * 0.7), color: P.main, core: P.core, life: 0.3 });
       if (atk.charge) {
         _d2[0] = -fX * 2; _d2[1] = -fZ * 2;
         fx.dust(ent.x, ent.y, ent.z, { n: 7, size: 0.6 * sc, speed: 2.6, dir: _d2 });
-        fx.speedLines(ent.x + fX * 2, ent.y, ent.z + fZ * 2, fX, fZ, { n: 8, color: '#fff0e0', speed: 16, rad: sc, life: 0.22, height: ent.height });
+        fx.speedLines(ent.x + fX * 2, ent.y, ent.z + fZ * 2, fX, fZ, { n: 8, color: P.core, speed: 16, rad: sc, life: 0.22, height: ent.height });
       }
     }
   });
@@ -436,9 +440,27 @@ function frostBurst(fx, x, gy, z, rad, near = true) {
   fx.shards(x, gy + 0.4, z, { color: '#bfeaff', color2: '#ffffff', n: 8, speed: 6, size: 0.24, gravity: 13, life: 0.7 });
   fx.puffs(x, gy + 0.3, z, { color: '#e6f4ff', color2: '#ffffff', n: 5, speed: 2, size: rad * 0.32, life: 0.6, up: 0.9, rad: rad * 0.4, alpha: 0.7 });
 }
-// 몸이 언다: 서리가 몸을 감싸고 그동안 발이 무겁다
-export function playCold(game, ent, dur) {
-  const { fx, sfx, ents } = game, y = ent.y;
+// 몸이 언다: 서리가 몸을 감싸고 그동안 발이 무겁다. k 가 있으면 추위가 아니다(rope 새끼줄에 감김, shoe 신을 빼앗김). dur 0 = 풀림
+export function playCold(game, ent, m) {
+  const { fx, sfx, ents } = game, y = ent.y, { dur, k } = m;
+  ent.coldK = k || '';
+  if (k === 'rope') bindRope(ent, dur > 0);
+  if (!dur) {
+    ent.coldUntil = 0;
+    if (k === 'rope') fx.shards(ent.x, y + 0.7, ent.z, { color: '#e0bd74', color2: '#8d6430', n: 12, speed: 5, size: 0.16, gravity: 12, life: 0.6 });
+    if (ent.isMe) { sfx.play('skSnap', { gain: 0.6 }); game.hud.cold(0, k); }
+    return;
+  }
+  if (k) {
+    ent.coldUntil = ents.clock + dur; ent.coldT = 0;
+    if (k === 'rope') fx.ring(ent.x, ent.z, { rad: 1.4, color: '#e0bd74', life: 0.35, teeth: 12 });
+    else {
+      fx.puffs(ent.x, y + 0.2, ent.z, { color: '#d8c4a4', color2: '#fff4e0', n: 6, speed: 2.4, size: 0.45, life: 0.5, up: 0.8, rad: 0.3, alpha: 0.7 });
+      const by = ents.get(m.by); by?.model.carry?.(true); if (by) ents.later(6.5, () => by.model.carry?.(false));
+    }
+    if (ent.isMe) { sfx.play(k === 'rope' ? 'skSlip' : 'skStep'); game.hud.cold(dur, k); }
+    return;
+  }
   ent.coldUntil = ents.clock + dur; ent.coldT = 0;
   ent.model.flash?.(0x7ad0ff, 0.6);
   fx.ring(ent.x, ent.z, { rad: 1.8, color: '#a8e6ff', life: 0.4, teeth: 16 });
@@ -446,7 +468,19 @@ export function playCold(game, ent, dur) {
   if (!ent.isMe) return;
   sfx.play('cold'); game.hud.cold(dur);
 }
+// 몸에 두른 새끼줄 세 바퀴
+let ropeGeo = null, ropeMat = null;
+function bindRope(ent, on) {
+  if (!on || ent.rope) { if (!on && ent.rope) { ent.rope.removeFromParent(); ent.rope = null; } return; }
+  if (!ropeGeo) {
+    const B = new Builder();
+    for (const [h, r, a, tilt] of [[0.62, 0.29, 0, 0.12], [0.84, 0.31, 1, -0.1], [1.08, 0.33, 2, 0.14]]) for (let i = 0; i < 16; i++) { const q = (j) => { const t = (j / 16) * 6.2832 + a; return [Math.sin(t) * r, h + Math.sin(t) * tilt * 0.6, Math.cos(t) * r * 0.86]; }; B.tube(q(i), q(i + 1), 0.036, 0.036, 6, i % 2 ? '#e0bd74' : '#a97a3c'); }
+    ropeGeo = B.build(); ropeMat = makeToon({ wx: false });
+  }
+  ent.rope = new THREE.Mesh(ropeGeo, ropeMat); ent.model.group.add(ent.rope);
+}
 export function coldMist(game, ent, dt) {
+  if (ent.coldK) return;
   if ((ent.coldT -= dt) > 0) return;
   ent.coldT = 0.14;
   const { fx } = game, a = Math.random() * 6.28, r = 0.25 + Math.random() * 0.35;
@@ -458,9 +492,10 @@ export function coldMist(game, ent, dt) {
 export function playHazard(game, ent, m) {
   const { fx, ents, sfx, cam } = game;
   if (ent && !ent.deck !== !ents.me?.deck) return;
-  const color = ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
-  const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur);
-  game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj });
+  const hue = HUE[m.h], color = hue?.main || ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
+  const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur, hue?.main);
+  if (hue) game.dun.sky?.drop(m, obj);
+  game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj, h: m.h });
   if (arch === 'crab' || arch === 'titan') dropRock(game, m.x, m.z, m.rad, m.dur);
   ents.later(m.dur, () => {
     if (obj.dead) return;
@@ -619,7 +654,7 @@ export function darkMist(game, ent, dt) {
 // 몬스터 탄 (서버의 proj 메시지)
 export function playMonsterProjectiles(game, ent, msg) {
   const def = ent ? MONSTERS[ent.mid] : null;
-  const color = def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow', crow = def?.look?.reed === 'straw';
+  const color = HUE[msg.h] ? HUE[msg.h].main : def?.look?.snow === 'imp' ? '#e6f4ff' : def?.look?.glow || '#ff7a4a', bow = def?.look?.weapon === 'bow', crow = def?.look?.reed === 'straw';
   const y = (ent ? ent.y : 0) + Math.min(1.6, (ent?.height || 1.6) * 0.6);
   for (const yaw of fanYaws(msg.r, msg.n || 1, msg.spread || 0)) {
     game.fx.projectile({ x: msg.x + Math.sin(yaw) * 0.5, y, z: msg.z + Math.cos(yaw) * 0.5, yaw, speed: msg.speed, range: msg.range, rad: msg.rad, kind: crow ? 'crow' : bow ? 'arrow' : 'orb', color, hostile: true });
@@ -682,7 +717,8 @@ export function playHit(game, m) {
     if (crit) { critPop(game, g, dx, dz, p); if (g.last) g.last.crit = true; }
     if (m.b === 2) { fx2block(game, g, dx, dz); }
     if (m.b === 3) { game.hud.damage(g, 0, 'caught'); game.slow(0.3, 0.25); }      // 허수아비인 척하던 것을 먼저 때렸다
-    game.hud.damage(g, m.d, (m.b === 2 ? 'block ' : m.b === 1 ? 'back ' : '') + (g.brokenUntil > E.clock ? 'brk ' : '') + (crit ? 'crit' : p > 0.45 ? 'dealt big' : 'dealt'), dx, dz);
+    game.hud.damage(g, m.d, (m.b === 2 ? 'block ' : m.b === 1 ? 'back ' : '') + (g.brokenUntil > E.clock ? 'brk ' : '') + (m.l ? (m.l === 1 ? 'lit ' : 'dim ') : '') + (crit ? 'crit' : p > 0.45 ? 'dealt big' : 'dealt'), dx, dz);
+    if (m.l) game.dun.sky?.cutBy(m.l, g);
     game.hud.combo();
     if (g.kind === 'm' && !game.player.target) game.player.target = g;
   } else if (near) {

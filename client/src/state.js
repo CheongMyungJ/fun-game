@@ -52,6 +52,7 @@ export const state = {
   room: null,                   // 지금 들어와 있는 집 { id, n 주인, lv, h 집, ms:[[동료, 정의 단계]], hs:[[말의 겉모습, 이름]], who:[안에 있는 사람] }
   scenes: new Map(),           // 임무 현장: 임무 id → 서버가 알려 준 모습(글, 게이지, 자리)
   carry: null,                 // 들고 있는 짐 { k, until }
+  light: 0,                    // 하늘 마루에서 들고 있는 빛(1 해, 2 달). 그 밖에서는 0
   life: {},           // { gather:{lv,xp}, ... }
   buffs: [],          // [{ id, name, until, ... }]
   cds: {},            // { [스킬 id | 'potion']: until(서버 ms) }

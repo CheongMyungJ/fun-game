@@ -106,7 +106,7 @@ export class PlayerController {
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
-    if (this.stunned() || this.game.riding.tame || this.game.dun.titan?.cine) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.riding.tame || this.game.dun.stage?.cine) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -250,7 +250,7 @@ export class PlayerController {
     if (state.room) { this.game.home.collide(x, z, rad, out2); return; }
     resolveCollision(x, z, rad, out2);
     if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], rad, out2);
-    this.game.dun.titan?.push(out2);
+    this.game.dun.stage?.push(out2);
   }
   moveBy(dx, dz) {
     const ent = this.ent;
@@ -667,6 +667,7 @@ export class PlayerController {
     // 일찌감치 비켜난다. 맞기 직전에 흘리는 '간파'와 신명은 손으로 할 때의 몫이다
     const late = (COMBAT.evadeMs + 40 + Math.min(150, state.ping || 0)) / 1000;
     for (const dg of this.game.dangers) {
+      if (dg.h && dg.h === state.light) continue;      // 같은 빛은 스며든다
       const left = dg.until - this.game.ents.clock;
       if (left > late && left < late + 0.36 && inShape(dg, ent.x, ent.z)) {
         let r = Math.atan2(ent.x - dg.x, ent.z - dg.z);
@@ -687,7 +688,7 @@ export class PlayerController {
     const ent = this.ent, me = state.me, ents = this.game.ents, out = this._auto;
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
-    if (this.game.dun.titan?.auto(this, out)) return out;
+    if (this.game.dun.stage?.auto(this, out)) return out;
 
     // 돌풍이 불기 전에 가까운 바위 뒤로 피한다
     const gale = this.game.dangers.find((d) => d.shape.shape === 'gale');

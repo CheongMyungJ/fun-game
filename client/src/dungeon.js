@@ -6,6 +6,7 @@ import { MONSTERS } from '@shared/monsters.js';
 import { groundAt } from './engine/terrain.js';
 import { DungeonScene } from './engine/dungeon.js';
 import { TitanFight } from './titanfight.js';
+import { SkyFight } from './skyfight.js';
 import { state } from './state.js';
 import { shade } from './models/util.js';
 import { createProp } from './models/props.js';
@@ -44,9 +45,11 @@ export class Dungeon {
     if (this.scene?.d.id === id) return;
     this._raze();
     if (DUNGEONS[id].stages.some((s) => s?.kind === 'titan')) this.titan = new TitanFight(this.game);
+    if (DUNGEONS[id].stages.some((s) => s?.kind === 'sky')) this.sky = new SkyFight(this.game);
     try { this.scene = new DungeonScene(this.game.world, id, groundAt); } catch (e) { console.error('던전 배경 실패', id, e); }
   }
-  _raze() { this.titan?.dispose(); this.titan = null; this.scene?.dispose(); this.scene = null; this._tideEnd(); }
+  get stage() { return this.titan || this.sky || null; }      // 우두머리와의 싸움이 따로 있는 곳
+  _raze() { this.titan?.dispose(); this.titan = null; this.sky?.dispose(); this.sky = null; this.scene?.dispose(); this.scene = null; this._tideEnd(); }
 
   on(m) {
     const { fx, sfx, cam, ents, hud } = this.game, me = ents.me;
@@ -57,6 +60,7 @@ export class Dungeon {
     } else if (m.s === 'end') { this._raze(); this.game.world.setMood(null, true); }
     if (!me || !state.run?.d) return;
     if (m.s === 'tt') this.titan?.on(m);
+    else if (m.s === 'sk') this.sky?.on(m);
     else if (m.s === 'open') { sfx.play('clear'); fx.pillar(me.x, me.z, { color: '#ffe9a0', rad: 1.4, height: 7, life: 0.9 }); }
     else if (m.s === 'bell') {
       const y = groundAt(m.x, m.z); sfx.play('bell');
@@ -165,7 +169,7 @@ export class Dungeon {
   walk(x0, z0, x1, z1) {
     const r = state.run;
     if (!r?.d) return true;
-    const t = this.titan?.walk(x0, z0, x1, z1);
+    const t = this.stage?.walk(x0, z0, x1, z1);
     if (t !== undefined) return t;
     const d = this._bare?.id === r.dun ? this._bare : (this._bare = { ...r.d, posts: [] });
     return dunWalk(d, r.open, x1, z1, 0.42) || !dunWalk(d, r.open, x0, z0, 0.3);
@@ -185,7 +189,7 @@ export class Dungeon {
   update(dt) {
     this.t += dt;
     const { ents, fx, sfx, cam } = this.game, me = ents.me;
-    this.scene?.update(dt); this.titan?.update(dt);
+    this.scene?.update(dt); this.stage?.update(dt);
     const T = this.tide;
     if (T) {
       T.t += dt;

@@ -217,7 +217,7 @@ export class Entities {
         if (el) ent.plate.style.setProperty('--ec', el.color);
         if (def.ghost) { ent.plate.remove(); ent.plate = null; }
         if (ent.strong) this.setPoise(ent, e.po || 0);
-        this.game.dun.titan?.bind(ent);
+        this.game.dun.stage?.bind(ent);
       } else if (e.k === 'n') {
         const def = NODE_TYPES[e.m];
         ent.def = def; ent.nid = e.m; ent.name = def.name; ent.up = e.up !== 0; ent.radius = 0.8;
@@ -299,7 +299,7 @@ export class Entities {
     if (ent.def) this._bear(ent, true);
     if (ent.st & ST_STEALTH) m.setStealth(true);
     if (ent.dead) m.setDead(true, true);
-    this.game.dun.titan?.bind(ent);
+    this.game.dun.stage?.bind(ent);
   }
   // 같은 자리에서 몸을 바꿔 입힌다(첫 장면의 산군이 제 털빛을 되찾는다)
   remodel(ent, m) {
@@ -613,7 +613,7 @@ export class Entities {
         // 말을 탔으면 말을 세우고, 사람은 그 안장에 앉힌다(riding.sit)
         const body = ent.horse ? ent.horse.group : ent.group;
         body.position.set(ent.x + ox, gy + ent.hy, ent.z + oz);
-        body.rotation.set(tiltX + (ent.horse || ent.kind === 'h' ? this.game.riding.slope(ent, dt) : 0), ent.r, tiltZ);
+        body.rotation.set(tiltX + (ent.pitch || 0) + (ent.horse || ent.kind === 'h' ? this.game.riding.slope(ent, dt) : 0), ent.r, tiltZ);
         // 발걸음 먼지 / 물 튀김
         const sdx = ent.x - ent.stepX, sdz = ent.z - ent.stepZ, sd = Math.hypot(sdx, sdz);
         if (sd > 0.001 && !ent.leap) {
@@ -670,6 +670,7 @@ export class Entities {
         if (ent.glow && !ent.dead && dist < 40) eliteGlow(this.game, ent, dt);
         if (ent.taint && !ent.dead && !ent.model.standIn && dist < 40) darkMist(this.game, ent, dt);
         if (ent.coldUntil > this.clock && !ent.dead && dist < 30) coldMist(this.game, ent, dt);
+        else if (ent.rope && !(ent.coldUntil > this.clock)) { ent.rope.removeFromParent(); ent.rope = null; }
         // 멀리 있으면 외곽선을 끈다
         if (ent.model.setOutline) {
           const dc2 = (camPos.x - ent.x) * (camPos.x - ent.x) + (camPos.z - ent.z) * (camPos.z - ent.z);

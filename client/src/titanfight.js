@@ -10,6 +10,7 @@ import { propOutline } from './models/propkit.js';
 import { cancelMonsterAttack } from './combatfx.js';
 import { buzz } from './impact.js';
 import { mark } from './ui/marks.js';
+import { BossStage, cut } from './bossstage.js';
 import { state } from './state.js';
 import { net } from './net.js';
 
@@ -67,9 +68,9 @@ function geos() {
   return (GEO = { ring: ring.build(), weight: wt.build(), nail: nail.build() });
 }
 
-export class TitanFight {
+export class TitanFight extends BossStage {
   constructor(game) {
-    this.game = game; this.ent = null; this.t = 0; this.leaps = new Map(); this.cine = null; this.quake = null; this.jet = null; this.wave = null; this.nail = null; this.stepT = 0; this.rumble = 0;
+    super(game); this.ent = null; this.t = 0; this.leaps = new Map(); this.quake = null; this.jet = null; this.wave = null; this.nail = null; this.stepT = 0; this.rumble = 0;
     this.T = null;
     const G = geos(), g = (this.group = new THREE.Group()), line = propOutline({ thick: 0.022 });
     this.ring = new THREE.InstancedMesh(G.ring, baseMaterial(), LINKS * 2); this.ringL = new THREE.InstancedMesh(outlineGeometry(G.ring), propOutline({ thick: 0.016 }), LINKS * 2);
@@ -82,17 +83,14 @@ export class TitanFight {
     b.className = 'act grip hidden'; b.setAttribute('aria-label', '꽉 잡기'); b.innerHTML = `<i class="gr-ring"></i><span>${mark('fist')}</span><em>꽉 잡기</em>`;
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.grip(!this.gripping); });
     document.querySelector('.hud-actions')?.append(b);
-    this.over = document.createElement('div'); this.over.className = 'tt-over hidden'; this.over.innerHTML = '<i></i><i></i><div class="tt-card"><b></b><span></span></div><button class="tt-skip">건너뛰기</button>';
-    this.over.querySelector('.tt-skip').addEventListener('pointerdown', (e) => { e.stopPropagation(); this._cineEnd(); });
-    document.body.append(this.over);
     setDeck((x, z) => this.deckAt(x, z));
     for (const e of game.ents.map.values()) this.bind(e);
   }
   dispose() {
-    this._cineEnd(); setAloft(false); setDeck(null); this.game.cam.arena = null; this.gripping = false; this.game.player.gripping = false;
+    this.closeStage(); setAloft(false); setDeck(null); this.game.cam.arena = null; this.gripping = false; this.game.player.gripping = false;
     for (const L of this.leaps.values()) { L.e.leap = null; L.e.leapY = undefined; }
     for (const e of this.game.ents.map.values()) e.deck = false;
-    this.btn.remove(); this.over.remove(); this.group.removeFromParent(); this.ring.dispose(); this.ringL.dispose();
+    this.btn.remove(); this.group.removeFromParent(); this.ring.dispose(); this.ringL.dispose();
     for (const o of [this.spout, this.sea]) { o.geometry.dispose(); o.material.dispose(); }
   }
 
@@ -345,27 +343,12 @@ export class TitanFight {
   }
 
   // ---------------------------------------------------------- 장면: 깨어남과 풀려남
-  _play(shots, done) {
-    this._cineEnd(); const c = (this.cine = { shots, i: -1, t: 0, done });
-    document.body.classList.add('pro-cine'); this.over.classList.remove('hidden'); this.game.input.reset(); this.game.player.halt(true); c.yaw = this.game.cam.yaw; c.pitch = this.game.cam.pitch; this._shot();
-  }
-  _shot() {
-    const c = this.cine, S = c.shots[++c.i], cam = this.game.cam; c.t = 0;
-    if (!S) { this._cineEnd(); return; }
-    S.on?.(); const F = S.cam(0); Object.assign(cam, { yaw: F.yaw, pitch: F.pitch, dist: F.dist, tx: F.x, ty: F.y, tz: F.z }); cam.camera.fov = F.fov; cam.camera.updateProjectionMatrix(); cam._fovOn = true; cam.free = F;
-  }
-  _card(a, b = '') { const el = this.over.querySelector('.tt-card'); el.classList.toggle('on', !!a); if (a) { el.children[0].textContent = a; el.children[1].textContent = b; } }
-  _cineEnd() {
-    const c = this.cine; if (!c) return; this.cine = null; const cam = this.game.cam;
-    cam.free = null; cam.initialized = false; cam.yaw = c.yaw; cam.pitch = c.pitch; cam.dist = cam.targetDist; this._card(''); this.over.classList.add('hidden'); document.body.classList.remove('pro-cine'); c.done?.();
-  }
   _wake(dur) {
     const { ents, sfx, cam, fx, hud } = this.game, me = ents.me, T = this.T, y = baseAt(T.x, T.z); if (!me) return;
     const back = atan2(T.x - me.x, T.z - me.z), H = (o = 0) => { const [hx, hz] = toWorld(T, 0, 21 + o); return [hx, hz]; };
     const birds = () => { for (let i = 0; i < 14; i++) { const [x, z] = toWorld(T, rnd(-8, 8), rnd(-10, 8)); fx.shards(x, y + rnd(5, 11), z, { color: '#ffffff', color2: '#dfe8f0', n: 2, speed: 9, size: 0.36, gravity: -3, life: 1.8, up: 1.6 }); } };
     sfx.play('quake'); this.rumble = 4.2; this._shed(4);
     ents.later(0.5, birds); ents.later(1.5, () => { sfx.play('titanStep'); sfx.play('gate'); }); ents.later(2.4, () => sfx.play('quake')); ents.later(4.4, () => { this.model?.play('roar', 2.1); sfx.play('titanCry'); sfx.play('roar'); this.rumble = 1.4; cam.addShake(0.6); });
-    const cut = (yaw, pitch, dist, x, yy, z, fov = 50) => ({ yaw, pitch, dist, x, y: yy, z, fov });
     this._play([
       // 등 뒤에서 섬을 바라본다. 섬이 떨기 시작한다
       { sec: 2.1, cam: (t) => cut(back + 0.12 + t * 0.03, 0.09, 27 - t * 1.6, lerp(me.x, T.x, 0.42), y + 3.4, lerp(me.z, T.z, 0.42), 52) },
@@ -378,7 +361,6 @@ export class TitanFight {
   _free(dur) {
     const { ents, sfx } = this.game, T = this.T, y = baseAt(T.x, T.z), m = this.model; this.wave = null; this.sea.visible = false;
     ents.later(0.2, () => sfx.play('titanSong')); ents.later(2.6, () => m?.play('breathe', 3)); ents.later(1.2, () => this._bloom()); ents.later(2.4, () => this._bloom());
-    const cut = (yaw, pitch, dist, x, yy, z, fov = 48) => ({ yaw, pitch, dist, x, y: yy, z, fov });
     this._play([
       { sec: dur * 0.5, cam: (t) => cut(T.r + 2.3 + t * 0.14, 0.3 - t * 0.02, 44 - t * 2, T.x, y + 4.5, T.z, 50) },
       { sec: dur * 0.48, on: () => this._card('섬거북이 풀려났습니다', '바다가 다시 숨을 고릅니다'), cam: (t) => { const [x, z] = toWorld(T, 0, 20); return cut(T.r + PI - 0.5 + t * 0.05, 0.05, 18 - t * 0.6, x, y + 3.2, z, 46); } },
@@ -442,8 +424,7 @@ export class TitanFight {
     }
     this._chains(dt);
     // 장면
-    const C = this.cine;
-    if (C) { C.t += dt; const S = C.shots[C.i]; if (C.t >= S.sec || me.dead) { if (me.dead) this._cineEnd(); else this._shot(); } else cam.free = S.cam(C.t); }
+    this._cineStep(dt);
   }
   // 등딱지에 박힌 사슬과 땅에 끌리는 추
   _chains() {

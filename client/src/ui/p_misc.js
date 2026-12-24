@@ -30,6 +30,7 @@ export function mapPanel(ctx) {
   const here = (o) => landAt(o.z) === land;
 
   const place = (el, x, z) => { const [px, py] = worldToMap(x, z, 100, land); el.style.left = px + '%'; el.style.top = py + '%'; return el; };
+  const lvText = ([a, b]) => (a === b ? `Lv.${a}` : `Lv.${a}~${b}`);
   const levelClass = (lv) => {
     const my = state.me?.lv || 1;
     if (lv[0] > my + 2) return 'hard';
@@ -73,13 +74,13 @@ export function mapPanel(ctx) {
       for (const n of NPCS.filter(here)) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
       for (const z of ZONES.filter(here)) {
         marks.push(place(h('button', { class: `map-zone ${levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          z.name, h('small', null, `Lv.${z.lv[0]}~${z.lv[1]}`)), z.x, z.z));
+          z.name, h('small', null, lvText(z.lv))), z.x, z.z));
       }
       if (land === LANDS[0]) {
         marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
         marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
       } else if (land === LANDS[1]) marks.push(place(h('span', { class: 'map-water ice' }, ICE[0].name), ICE[0].x, ICE[0].z));
-      else marks.push(place(h('span', { class: 'map-water' }, '달그림자 못'), MILL.x, MILL.z + 22), place(h('span', { class: 'map-zone altar' }, DUSK_CAMP.name), DUSK_CAMP.x, DUSK_CAMP.z));
+      else marks.push(place(h('span', { class: 'map-water' }, '달그림자 못'), MILL.x, MILL.z + 32), place(h('span', { class: 'map-zone altar' }, DUSK_CAMP.name), DUSK_CAMP.x, DUSK_CAMP.z));
       for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z));
       for (const t of TOWNS.filter(here)) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
@@ -123,7 +124,7 @@ export function mapPanel(ctx) {
         here(DUSK_CAMP) ? h('div', { class: 'map-row' }, h('b', null, DUSK_CAMP.name, h('small', null, ' 해거름의 쉼터')), goBtn(DUSK_CAMP.x, DUSK_CAMP.z, DUSK_CAMP.name)) : null,
         h('h4', null, '사냥터'),
         ZONES.filter(here).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, `Lv.${z.lv[0]}~${z.lv[1]}`), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
+          h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, lvText(z.lv)), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
         h('h4', null, '우두머리'), bosses,
         h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));
       return h('div', { class: 'map' }, map, legend);

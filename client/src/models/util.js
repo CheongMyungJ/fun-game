@@ -223,13 +223,21 @@ export function setVeil(m, k) {
   m.needsUpdate = true;
 }
 
+// 붉은빛과 푸른빛을 맞바꾸는 정도(u.x 앞몸, u.y 뒷몸)를 재질에 끼운다. 몸의 앞뒤는 본디 자세의 z 로 가른다
+export function hueSwap(sh, u) {
+  sh.uniforms.uHue = u;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHz;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvHz = position.z;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uHue;\nvarying float vHz;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.bgr * vec3( 1.05, 1.02, 1.0 ) + vec3( 0.015, 0.03, 0.05 ) * diffuseColor.r, mix( uHue.y, uHue.x, smoothstep( -0.14, 0.1, vHz ) ) );');
+}
+
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
   const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
-  if (hue) m.userData.hue = { value: 0 };                 // 0 본디 빛 → 1 붉은빛과 푸른빛을 맞바꾼 빛(첫 범)
+  if (hue) m.userData.hue = { value: new THREE.Vector2() };                 // 앞몸·뒷몸: 0 본디 빛 → 1 붉은빛과 푸른빛을 맞바꾼 빛(첫 범)
   m.onBeforeCompile = (sh) => {
     const lite = shading.lite, dt = !lite && detail;
     for (const k in env) sh.uniforms[k] = env[k];
@@ -239,7 +247,7 @@ export function makeToon(opts = {}) {
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
       .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y * arD'));
-    if (hue) { sh.uniforms.uHue = m.userData.hue; sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.bgr * vec3( 1.05, 1.02, 1.0 ) + vec3( 0.015, 0.03, 0.05 ) * diffuseColor.r, uHue );').replace('#include <common>', '#include <common>\nuniform float uHue;'); }
+    if (hue) hueSwap(sh, m.userData.hue);
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));

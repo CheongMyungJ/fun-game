@@ -1398,7 +1398,7 @@ export class FX {
     return this._add(m, total, (k, dt, e) => {
       const t = e.t;
       mat.uniforms.uProgress.value = Math.min(1, t / Math.max(0.05, dur));
-      mat.uniforms.uAlpha.value = (t < dur ? Math.min(1, t / 0.1) : Math.max(0, 1 - (t - dur) / 0.2)) * strength;
+      mat.uniforms.uAlpha.value = (t < dur ? Math.min(1, t / 0.1) : Math.max(0, 1 - (t - dur) / 0.2)) * strength * (e.dim ?? 1);      // dim: 내게는 해롭지 않은 장판을 옅게
       mat.uniforms.uFlash.value = t < dur ? 0 : Math.max(0, 1 - (t - dur) / 0.12) * glare;
     });
   }

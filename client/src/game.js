@@ -348,6 +348,7 @@ export class Game {
       else if (a === 'ult') p.tryUlt();
       else if (a === 'dodge') p.tryDodge();
       else if (a === 'swap') p.trySwap();
+      else if (a === 'light') this.dun.sky?.swap();
       else if (a === 'interact') { if (this.riding.tame) this.riding.pull(); else p.interact(); }
       else if (a === 'ride') this.riding.toggle();
       else if (a === 'auto') p.setAuto(!state.auto);
@@ -435,7 +436,7 @@ export class Game {
     net.on('grip', (m) => { const ent = E.get(m.id); if (ent && !ent.isMe) this.dun.titan?.hold(ent, !!m.on); });
     net.on('eat', (m) => { const ent = E.get(m.id); if (ent) { ent.model.play?.('windup', m.dur * 0.3, { attack: 0 }); E.later(m.dur * 0.3, () => { ent.model.play?.('strike', m.dur * 0.5, { attack: 0 }); this.sfx.play('crash'); this.fx.sparks(ent.x + Math.sin(ent.r) * 1.6, ent.y + 1.2, ent.z + Math.cos(ent.r) * 1.6, { color: '#ffb84a', n: 18, speed: 6 }); }); } });
     net.on('carry', (m) => this.dun.carry(m));
-    net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m.dur); });
+    net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m); });
     net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
     net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to]?.name || DUSK_CAMP.name, m.by); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });

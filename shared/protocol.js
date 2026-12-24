@@ -129,7 +129,7 @@
 //  art       { id, k:'orbs'|'hawk'|'store'|'link'|'', n, until, g? }   몸에 두른 어검·따라다니는 매·벼르기·사슬로 엮은 적들(g). k 가 '' 면 걷힘
 //  cut       { id, by, dur }                   몬스터의 예고 중인 공격을 기절로 끊음
 //  mood      { id, dur }                       몬스터가 무리의 울음에 날뜀
-//  cold      { id, dur }                       몸이 얼어 dur 초 동안 발이 느려짐(COLD_SPEED). 뜨끈한 국을 먹었으면 절반만 언다
+//  cold      { id, dur, k?, by? } 몸이 얼어 dur 초 동안 발이 느려짐(COLD_SPEED). 뜨끈한 국을 먹었으면 절반만 언다
 //  turn      { id, r }                         서 있는 몬스터·화차가 방향만 돌림
 //  ferry     { to: 마을 id }                   배에 올랐음. 곧 그 마을 나루로 옮겨진다
 //  steal     { id, n }                         몬스터가 내 엽전 n 냥을 훔쳐 달아남(쓰러뜨리면 돌려받는다)

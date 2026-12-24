@@ -762,6 +762,9 @@ function quadDefs(kind, chains) {
   // 울부짖기 / 여우불 뱉기
   const howlW = X({ root: [0, 0, -0.1], body: [-0.3, 0, 0], chest: [-0.12, 0, 0], neck: [-0.35, 0, 0], head: [-0.45, 0, 0], jaw: [0.55, 0, 0], legF: [0.42, 0, 0], shinF: [0, 0, 0], legB: [-0.35, 0, 0], shinB: [1.2, 0, 0], tail1: [0.8, 0, 0, 0.4], tail2: [0.35, 0, 0] });
   const spitS = X({ root: [0, 0, 0.18], body: [0.06, 0, 0], chest: [0.05, 0, 0], neck: [0.3, 0, 0], head: [0, 0, 0], jaw: [1.05, 0, 0], legF: [-0.3, 0, 0], shinF: [0.2, 0, 0], legB: [0.3, 0, 0], shinB: [0.2, 0, 0], tail1: [1.0, 0, 0, 0.5], tail2: [0.5, 0, 0] });
+  const ROAR = X({ root: [0, 0, 0.12], body: [0.06, 0, 0], chest: [-0.16, 0, 0], neck: [0.16, 0, 0], head: [-0.4, 0, 0], jaw: [1.15, 0, 0], legFL: [-0.42, 0, 0.2], legFR: [-0.42, 0, -0.2], shinF: [0.12, 0, 0], legB: [0.12, 0, 0], shinB: [0.5, 0, 0], tail1: [0.95, 0, 0, 0.35], tail2: [0.45, 0, 0] });
+  const SLEEP = X({ root: [0, -0.34, 0], body: [0.02, 0, 0], chest: [0.1, 0.1, 0], neck: [0.75, 0.3, 0], head: [-0.2, 0.1, 0.12], jaw: [0.02, 0, 0], legF: [-1.35, 0, 0], shinF: [0.5, 0, 0], legB: [-1.25, 0, 0], shinB: [1.9, 0, 0], tail1: [-0.3, 0.8, 0], tail2: [0, 0.8, 0] });
+  const CLING = X({ body: [0, 0, 0], chest: [0.12, 0, 0], neck: [-0.5, 0, 0], head: [-0.15, 0, 0], jaw: [0.45, 0, 0], legFL: [-1.0, 0, -0.12], legFR: [-1.0, 0, 0.12], shinF: [0.8, 0, 0], legBL: [-0.5, 0, -0.1], legBR: [-0.5, 0, 0.1], shinB: [0.9, 0, 0], tail1: [-0.7, 0, 0], tail2: [-0.3, 0, 0] });
   const hit = X({ root: [0, 0, -0.1], body: [0, 0, 0.1], chest: [-0.12, 0.2, 0], neck: [-0.25, 0.3, 0], head: [0, 0, 0.3], jaw: [0.45, 0, 0] });
 
   const D = {
@@ -782,6 +785,10 @@ function quadDefs(kind, chains) {
     'windup:proj': windupDef(howlW),
     'strike:proj': strikeDef(howlW, spitS),
     hit: { upper: true, keys: [[0.3, hit, 'snap']] },
+    // 앞발을 버티고 목을 뽑아 울부짖는다 | 네 다리를 접고 엎드려 잔다 | 줄을 끌어안고 기어오른다(m.climbT 에 맞춰 다리를 번갈아 뻗는다)
+    roar: { keys: [[0.2, X({ root: [0, 0, -0.12], body: [0.1, 0, 0], chest: [0.12, 0, 0], neck: [-0.1, 0, 0], jaw: [0.1, 0, 0], legF: [-0.35, 0, 0], shinF: [0.8, 0, 0], legB: [-0.3, 0, 0], shinB: [0.6, 0, 0], tail1: [0.4, 0, 0, 0.2] }), 'out'], [0.36, ROAR, 'snap'], [0.86, ROAR], [1, {}, 'io']], fn(Q, u, t, m) { if (u < 0.3 || u > 0.9) return; const I = m.I, k = Math.sin(t * 38) * 0.03; Q[I.neck * 3 + 1] += k * 2 + 0.16 * Math.sin(t * 3.4); Q[I.head * 3 + 2] += k; Q[I.jaw * 3] += k * 1.5; } },
+    sleep: { loop: true, keys: [[0, SLEEP], [1, SLEEP]], fn(Q, u, t, m) { Q[m.I.chest * 3] += 0.035 * Math.sin(t * 1.5); } },
+    cling: { loop: true, keys: [[0, CLING], [1, CLING]], fn(Q, u, t, m) { const I = m.I, s = Math.sin(m.climbT ?? t * 0.8), g = m.climbT == null ? 0.25 : 1; Q[I.legFL * 3] += 0.55 * s * g; Q[I.legFR * 3] -= 0.55 * s * g; Q[I.shinFL * 3] -= 0.4 * s * g; Q[I.shinFR * 3] += 0.4 * s * g; Q[I.legBL * 3] -= 0.5 * s * g; Q[I.legBR * 3] += 0.5 * s * g; Q[I.shinBL * 3] += 0.4 * s * g; Q[I.shinBR * 3] -= 0.4 * s * g; Q[I.body * 3 + 1] += 0.12 * s * g; } },
   };
   D['windup:thrust'] = D['windup:charge'];
   D['strike:thrust'] = D['strike:charge'];

@@ -851,7 +851,7 @@ const ACTIONS = {
     calm: true, hideWeapon: true, loop: true, noGround: 1,
     keys: [[0, CLIMB], [1, CLIMB]],
     fn(Q, u, t, m) {
-      const I = m.I, s = Math.sin(t * 12), a = Math.max(0, s), b = Math.max(0, -s);
+      const I = m.I, s = Math.sin(m.climbT ?? t * 12), a = Math.max(0, s), b = Math.max(0, -s);
       Q[I.armR * 3] -= 0.55 * a - 0.35 * b; Q[I.foreR * 3] -= 0.95 * b; Q[I.armL * 3] -= 0.55 * b - 0.35 * a; Q[I.foreL * 3] -= 0.95 * a;
       Q[I.legR * 3] -= 0.8 * b; Q[I.shinR * 3] += 0.9 * b; Q[I.legL * 3] -= 0.8 * a; Q[I.shinL * 3] += 0.9 * a; Q[I.spine * 3 + 1] += 0.16 * s; Q[I.hips * 3 + 2] += 0.07 * s;
     },

@@ -39,6 +39,9 @@ export const GREET = {
   tailor: '옷이 날개라지요. 마음껏 걸쳐 보셔요.',
   carpenter: '집이란 사람이 살아야 숨을 쉬는 법이지.',
   ferry: '바람이 좋습니다. 건너가시렵니까?',
+  magpie_kid: '까치 다리 건너실 거예요? 발밑만 안 보면 하나도 안 무서워요!',
+  ropeman: '왔는가. 거기 짚단 밟지 말고 이리 앉게.',
+  tteok: '어머, 손님이네. 따끈할 때 떡 하나 드셔 보세요.',
   groom: '쉬잇, 말들이 놀라요. 살살 들어오세요!',
 };
 export const MAX_ACTIVE = 8;
