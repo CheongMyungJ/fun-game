@@ -73,12 +73,12 @@ test('집 안: 바닥이 이어지고 벽이 막고 문으로 드나든다', () 
 test('가구·작물·일 자료가 물건과 이어져 있다', () => {
   for (const f of Object.values(FURN)) {
     assert.ok(f.name.length <= 14 && f.desc.length <= 40, f.id); assert.ok(f.c > 0 && f.w > 0 && f.d > 0);
-    if (f.mats) { for (const [id, n] of Object.entries(f.mats)) assert.ok(ITEMS[id]?.type === 'mat' && n > 0, `${f.id} ${id}`); assert.ok(f.lv >= 1); } else assert.ok(MATE_IDS.includes(f.from), f.id);
+    if (f.mats) { for (const [id, n] of Object.entries(f.mats)) assert.ok(ITEMS[id]?.type === 'mat' && n > 0, `${f.id} ${id}`); assert.ok(f.lv >= 1); } else assert.ok(MATE_IDS.includes(f.from) || f.fromText, f.id);
     // 어디든 한 곳에는 놓을 수 있어야 한다
     let ok = 0; for (let x = -17; x <= 17; x += 1) for (let z = -16; z <= 16; z += 1) for (const r of [0, 2]) if (!placeWhy([], [f.id, x, z, r])) ok++;
     assert.ok(ok > 6, `${f.id} 놓을 자리 ${ok}`);
   }
-  assert.equal(MAKE_IDS.length + MATE_IDS.length, FURN_IDS.length);
+  assert.equal(MAKE_IDS.length + MATE_IDS.length + FURN_IDS.filter((k) => FURN[k].fromText).length, FURN_IDS.length);
   for (const st of ['cook', 'sew', 'forge']) assert.ok(FURN_IDS.some((k) => FURN[k].station === st));
   for (const c of Object.values(CROPS)) { assert.ok(ITEMS[c.item], c.item); assert.ok(c.gold < c.n * ITEMS[c.item].value * 2); }
   for (const j of Object.values(JOBS)) { assert.ok(MATE_IDS.includes(j.best)); for (const [id, lv] of j.items || []) assert.ok(ITEMS[id] && lv >= 1, id); if (j.items) assert.ok(j.items.some((x) => x[1] === 1)); }

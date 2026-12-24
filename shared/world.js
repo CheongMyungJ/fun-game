@@ -617,6 +617,8 @@ export const NPCS = [
   npc('shaman_beomgol', '연화', '산신을 모시는 무녀', 'beomgol', 10.6, 28, P + 0.5, ['trial', 'quest'], 'shaman'),
   npc('tailor_beomgol', '옥단', '침선장', 'beomgol', 12.3, 18.8, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew1'),
   npc('groom_beomgol', '막동', '마방지기', 'beomgol', 14.5, -33.5, -P / 2, ['stable', 'quest', 'shop'], 'groom', 'groom'),
+  npc('screen_beomgol', '담이', '화공의 손주', 'beomgol', -24.8, 31.2, 2.4, ['quest', 'fold'], 'child'),
+  { ...npc('painter_beomgol', '먹구름 영감', '병풍을 그린 화공', 'beomgol', -17.4, 36.2, 2.9, ['quest', 'fold'], 'painter'), after: 'w5' },      // 셋째 폭에서 걸어 나온 뒤에야 보인다
   npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny', null, '범골 서쪽 언덕'),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
@@ -639,6 +641,8 @@ export const NPCS = [
   keeper('tavern_reed', '끝순', '벼랑 주모', 'reed', ['cook', 'quest'], 'food3'),
   npc('merchant_reed', '도래', '떠돌이 장수', null, 341.8, -58.2, 2.2, ['shop', 'quest'], 'merchant', 'general3'),
 ];
+// 이 임무를 마친 사람에게만 보이는 이(after)
+export const npcHere = (n, done) => !n.after || done.includes(n.after);
 // 배를 타고 바다를 건넌다: 뱃사공 → 닿는 곳
 export const FERRY = {
   ferry_naru: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P },

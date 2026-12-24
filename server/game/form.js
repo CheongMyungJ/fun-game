@@ -1,5 +1,6 @@
 // 둔갑: 몸 바꾸기와 풀기, 짐승의 몸으로 다니기, 뛰어오르기·날갯짓·냄새 맡기·땅 파기·조개 줍기, 숨은 자리 찾기
 import { FORMS, FORM, FLY, LEAP, SECRETS, SECRET_BY_ID, PERKS, SHELLS, SHELL_LOOT, DRAFTS_AT, formCan, formSpeed, standable, waterAt, onStone, perk } from '../../shared/forms.js';
+import { sealCount } from '../../shared/folding.js';
 import { NODE_TYPES, NPCS, inTown, landNo, groundHeight, walkable } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { xpToNext } from '../../shared/formulas.js';
@@ -231,7 +232,7 @@ export function grantSecret(world, p, s) {
   world.savePlayer(p);
   return true;
 }
-export const foundOf = (p, k) => p.dos.s.filter((id) => SECRET_BY_ID[id].k === k).length;
+export const foundOf = (p, k) => (k === 'seal' ? sealCount(p.fold) : p.dos.s.filter((id) => SECRET_BY_ID[id].k === k).length);
 
 // ---------------------------------------------------------------- 얻기(임무 보상)
 export function learnForm(world, p, f) {

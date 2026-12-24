@@ -47,6 +47,7 @@ export const STRUCTURES = {
   oldrope: { w: 2.4, d: 2.4, solid: true, round: true, name: '썩은 동아줄' },
   skyrope: { w: 1.5, d: 1.5, solid: true, round: true, name: '하늘에서 드리운 줄' },
   ropewheel: { w: 2.2, d: 1.2, solid: true, name: '새끼 틀' },
+  foldscreen: { w: 8.8, d: 1.3, solid: true, name: '여덟 폭 병풍' },      // shared/folding.js
   // 살림(decor)
   lanternline: { w: 9, d: 0.6, solid: false, decor: true, name: '등 줄' },
   clothline: { w: 5, d: 1.2, solid: true, decor: true, name: '천 널이' },
@@ -97,7 +98,7 @@ export const LAYOUT = {
     ['gate', 0, -45, 0], ['jangseung', -6, -49, 0], ['jangseung', 6, -49, 0],
     ['bigtree', 3, 2, 0], ['well', -8, -3, 0], ['pavilion', -14, 27, 0], ['mill', -18.5, -32.5, 0.6], ['hut', 41, 6.4, -P / 2],
     ['lantern', -5, 21, 0], ['lantern', 5, 21, 0], ['lantern', -9, -11, 0], ['lantern', 9.4, -9, 0],
-    ['stable', 21, -34, -P / 2], ['crate', -20.4, -12, 0.3], ['crate', 20.4, 3.4, 0.2], ['strawman', 35, 8.6, -1.2],
+    ['stable', 21, -34, -P / 2], ['crate', -20.4, -12, 0.3], ['crate', 20.4, 3.4, 0.2], ['strawman', 35, 8.6, -1.2], ['foldscreen', -22, 36, 2.62],
   ],
   naru: [
     ['house_tile', -2, -26, 0, { v: 'sea' }], ['tavern', 5, 27.5, P, { v: 'sea' }], ['forge', -14, 27, P, { v: 'sea' }], ['warehouse', 27.5, -19, -P / 2], ['lighthouse', 34, -33, -0.8], ['crane', 35, 7.6, P / 2],

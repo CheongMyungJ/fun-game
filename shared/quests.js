@@ -25,6 +25,7 @@
 //   { type:'courier', to: NPC id, at:[x,z], sec, frail, foe:[몬스터, 수], n:1, label }  시간 안에 짐을 나른다. 맞으면 금이 가고 무기를 쓰면 떨어뜨린다
 //      who.say 는 길동무가 걷다가 하는 말({ go 출발, foe 놈들이 나타났을 때({} 는 몬스터 이름), stay 쓰러졌을 때, end 다 왔을 때 }), who.mon 이면 몬스터의 모습을 한 길동무, who.lk·cls 면 겉모습 글로 지은 사람
 //   { type:'tal', k?, n }  부적 그리기(k 무늬)    { type:'mark', k, n }  숨은 자리 찾기(이제까지 찾은 수를 그대로 센다, forms.js SECRETS)
+//   { type:'fold', k, n }  병풍 속 그림 끝내기(k 폭, shared/folding.js)    mark 의 k 가 'seal' 이면 그 도장 수
 //   { type:'scare'|'shell'|'dig'|'fly', n }  범으로 마을 사람 놀래기, 수달로 조개 줍기, 여우로 땅 파기, 두루미로 난 거리(m)
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
@@ -41,6 +42,8 @@ import { HOMES } from './home.js';
 import { TALE_QUESTS } from './matestory.js';
 import { PATTERNS } from './talisman.js';
 import { SECRET_KINDS } from './forms.js';
+import { PANEL_BY_ID } from './folding.js';
+import { josa } from './josa.js';
 
 const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
   ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
@@ -369,6 +372,26 @@ export const QUESTS = [
     { xp: 9000, gold: 1400, items: [['essence', 40], ['jade', 3]] },
     { offer: '여우 코로 냄새를 맡으면 땅에 묻힌 것이 보이네. 그리고 굴 세 군데를 찾아가 봐 주겠나? 강가에 하나, 늑대 숲에 하나, 동쪽 길에 하나. 내가 다리가 아파서 말이야.', progress: '굴 가까이에서 냄새를 맡으면 코가 알아서 데려다줄 걸세.', done: '신발이 아직 있던가? …그 아이는 강을 건너 잘 컸네. 촌장이 되었지. 황보 영감한테는 말하지 말게. 어릴 때 업어 준 할미가 꼬리 아홉 달린 여우였다고 하면, 그 양반 또 지게 뒤에 숨을 테니.' }),
 
+  // 병풍 속 세상: 그림으로 걸어 들어간 화공을 찾는 이야기
+  Q('w1', '낡은 병풍', 'screen_beomgol', 10, null, [{ type: 'fold', k: 'garden', n: 1 }],
+    { xp: 1300, gold: 300, items: [['pot_hp2', 5]] },
+    { offer: '우리 할아버지가 이 병풍을 그리셨어요. 그런데 지난 보름밤에… 그림 속으로 걸어 들어가셨어요. 거짓말 아니에요! 첫째 폭은 먹이 다 말랐으니까, 지금은 들어갈 수 있을 거예요. 할아버지 붓이라도 찾아 주세요.', progress: '병풍 앞에 서면 "들어가기"가 떠요. 그림 속에서는 쥐만큼 작아진대요.', done: '할아버지 붓이에요! 이빨 자국이 났네. 근데 할아버지는요? 더 안쪽 폭으로 가셨나 봐요.' }),
+  Q('w2', '먹을 가는 밤', 'screen_beomgol', 12, 'w1', [{ type: 'gather', kind: 'wood', n: 5 }, { type: 'collect', item: 'pine_log', n: 4 }],
+    { xp: 2300, gold: 380, items: [['essence', 12]] },
+    { offer: '둘째 폭은 먹이 덜 말라서 손을 대면 까맣게 묻어나요. 할아버지는 소나무를 태운 그을음으로 먹을 만드셨거든요. 나무를 구해다 주시면 제가 밤새 갈아 볼게요!', progress: '소나무 네 단이면 돼요. 그을음은 많이 안 나오더라고요.', done: '으, 얼굴에 다 묻었어요. 그래도 색이 예쁘죠? 할아버지 말씀이, 먹은 검은색이 아니라 밤색이래요. 밤 할 때 그 밤이요.' }),
+  Q('w3', '멈춘 싸움', 'screen_beomgol', 14, 'w2', [{ type: 'fold', k: 'inkwar', n: 1 }],
+    { xp: 4300, gold: 700, items: [['stone_w', 1], ['stone_a', 1]] },
+    { offer: '둘째 폭이 말랐어요. 할아버지가 젊었을 때 본 싸움터를 그린 거래요. 너무 무서워서, 아무도 다치지 않게 시간을 멈춰 두셨대요. 그런데 누가 움직이면 다시 흐른다고….', progress: '무서우면 그냥 가만히 서 계세요. 그러면 다 멈춘대요.', done: '정자에 할아버지 신발이 있었다고요? 한 짝만? 할아버지는 맨날 한 짝만 벗어 두세요. 분명히 셋째 폭에 계세요!' }),
+  Q('w4', '금가루 한 줌', 'screen_beomgol', 20, 'w3', [{ type: 'gather', kind: 'ore', n: 8 }, { type: 'kill', target: 'yacha', n: 12 }],
+    { xp: 9000, gold: 1200, items: [['essence', 20]] },
+    { offer: '셋째 폭은 남빛 종이에 금으로만 그리셨어요. 금물이 말라붙어서 문이 안 열려요. 광맥에서 반짝이는 가루를 모아다 주세요. 야차들이 금가루를 훔쳐 갔다는 말도 있고요.', progress: '반짝이는 건 뭐든 괜찮아요. 제가 골라낼게요.', done: '와, 이만하면 별도 그리겠어요. 할아버지가 그러셨어요. 어두운 데를 그리려면 빛부터 그려야 한다고.' }),
+  Q('w5', '등불이 비춘 곳', 'screen_beomgol', 21, 'w4', [{ type: 'fold', k: 'goldnight', n: 1 }],
+    { xp: 15000, gold: 2000, items: [['essence', 30], ['c_back_brush', 1]] },
+    { offer: '할아버지는 밤눈이 어두우세요. 셋째 폭은 비춘 데만 있는 밤이라, 등불을 잃어버리셨으면 한 발짝도 못 움직이실 거예요. 부탁이에요, 할아버지를 데리고 나와 주세요.', progress: '어두운 데서 뭐가 커지면, 보지 마세요. 할아버지가 그러셨어요.', done: '할아버지! …할아버지가 저를 보고 한참 우셨어요. 눈에 먹이 들어가서 그렇대요. 이 붓은 이제 할아버지한테 너무 무겁대요. 가지세요.' }),
+  Q('w6', '여섯 개의 도장', 'painter_beomgol', 22, 'w5', [{ type: 'mark', k: 'seal', n: 6 }],
+    { xp: 16000, gold: 2600, items: [['essence', 40], ['jade', 3]] },
+    { offer: '늙은이가 신세를 졌네. 나가는 길을 그려 넣는 걸 깜박했지 뭔가. 그림마다 내 낙관을 세 개씩 숨겨 뒀는데, 그걸 알아보는 눈이 있으면 남은 다섯 폭도 보여 줄 만하지. 도장을 여섯 개만 받아 오게.', progress: '다치지 않고 걷는 것도 그림을 보는 눈일세. 범이나 두루미의 몸이라면 더 높은 데도 보일 걸세.', done: '좋은 눈일세. 남은 다섯 폭은… 솔직히 말하면, 아직 무엇을 그릴지 모르겠네. 자네가 다닌 데를 이야기해 주게. 그걸 그릴 테니.' }),
+
   // 흰뫼의 부탁
   // 바람벌 사람들
   Q('b1', '꺼지지 않는 주막 불', 'tavern_reed', 26, 'mb1', [{ type: 'escort', who: { name: '꼬마 달이', look: 'child', ghost: 1 }, path: [[446, -34], [436, -52], [412, -76], [384, -96], [360, -76]], foes: [[0.3, 'susal', 1], [0.66, 'heojaebi', 2]], label: '달이를 주막까지 데려다주기', n: 1 }],
@@ -540,7 +563,8 @@ export function objectiveLabel(o) {
     case 'courier': return `${NPC_BY_ID[o.to].name}에게 짐 나르기`;
     case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
     case 'tal': return o.k ? `${PATTERNS[o.k].name} 부적 그리기` : '부적 그리기';
-    case 'mark': return o.k === 'tal' ? '부적 자리 찾아 그리기' : `${SECRET_KINDS[o.k].name} 찾기`;
+    case 'fold': return `병풍 속 ${josa(PANEL_BY_ID[o.k].name, '을')} 끝까지 가기`;
+    case 'mark': return o.k === 'seal' ? '병풍의 도장 모으기' : o.k === 'tal' ? '부적 자리 찾아 그리기' : `${SECRET_KINDS[o.k].name} 찾기`;
     case 'scare': return '범의 모습으로 마을 사람 놀래기';
     case 'shell': return '물 밑의 조개 줍기';
     case 'dig': return '냄새를 따라가 땅 파기';

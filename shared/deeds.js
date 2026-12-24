@@ -66,6 +66,8 @@ export const DEEDS = [
   D('secret1', '탐험', 'secret', 5, '숨은 자리를 찾아서', '숨은 자리 5곳 찾기', 800, [['essence', 15]]),
   D('secret2', '탐험', 'secret', 15, '길 없는 길', '숨은 자리 15곳 찾기', 5000, [['essence', 60]], { name: '길 없는 길을 가는', mods: { sta: 0.06 } }),
   D('secret3', '탐험', 'secret', 30, '산천의 벗', '숨은 자리 30곳 모두 찾기', 20000, [['pearl', 5]], { name: '산천의 벗', mods: { atk: 0.02, regen: 4 } }),
+  D('fold1', '탐험', 'fold', 1, '그림 속으로', '병풍 속 그림 한 폭을 끝까지 걷기', 600, [['essence', 12]]),
+  D('fold2', '탐험', 'seal', 9, '아홉 도장', '병풍의 도장 아홉을 모두 찍기', 12000, [['essence', 90]], { name: '그림 속을 걷는', mods: { crit: 0.02, sta: 0.05 } }),
   D('scare1', '탐험', 'scare', 40, '범이 나타났다', '범의 모습으로 마을 사람을 40번 놀래기', 1500, [['food_feast', 1]], { name: '곶감보다 무서운', mods: { boss: 0.02 } }),
   D('fly1', '탐험', 'fly', 5000, '구름 위의 산책', '두루미로 5,000m 날기', 2500, [['essence', 40]], { name: '구름을 걷는', mods: { sta: 0.04 } }),
   D('shell1', '살림', 'shell', 60, '물 밑의 살림', '수달로 조개 60개 줍기', 2000, [['pearl', 1]]),
@@ -89,5 +91,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'seal', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

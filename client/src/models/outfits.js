@@ -1107,6 +1107,66 @@ COSTUME.back.haedal = (s) => {
   });
 };
 
+// ---- 병풍 속 세상의 꾸미기
+// 잎 하나: 가운데가 솟고 가장자리가 물결치며 처진 잎. 윗면과 밑면을 함께 만든다. lobes 갈래 수, dip 처지는 깊이
+export function leafDisc(R, { lobes = 7, dip = 0.42, rise = 0.16, th = 0.02, notch = 0.35, n = 56, rings = 9 } = {}) {
+  const pos = [], idx = [], at = (r, a) => {
+    const lob = 1 - 0.13 * Math.pow(Math.abs(Math.sin(a * lobes / 2)), 1.6), cut = 1 - notch * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / 0.22) ** 2)), q = r * R * lob * cut;
+    return [Math.sin(a) * q, R * (rise * (1 - r * r) - dip * Math.pow(r, 2.4) * (0.8 + 0.2 * Math.cos(a * 2)) + 0.055 * r * r * Math.sin(a * lobes + 0.6) - 0.05 * Math.pow(Math.abs(Math.cos(a * lobes / 2)), 14) * r * (1 - r * 0.6)), -Math.cos(a) * q];
+  };
+  for (const s of [0, 1]) for (let j = 0; j <= rings; j++) for (let i = 0; i <= n; i++) { const [x, y, z] = at(j / rings, (i / n) * TAU); pos.push(x, y - (s ? th * R * (1.05 - j / rings) + 0.014 * R : 0), z); }
+  const N = n + 1, B0 = N * (rings + 1); for (let j = 0; j < rings; j++) for (let i = 0; i < n; i++) { const a = j * N + i, b = a + N; idx.push(a, a + 1, b, b, a + 1, b + 1); idx.push(B0 + a, B0 + b, B0 + a + 1, B0 + b, B0 + b + 1, B0 + a + 1); }
+  for (let i = 0; i < n; i++) { const a = rings * N + i; idx.push(a, a + 1, B0 + a, B0 + a, a + 1, B0 + a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); for (let i = 0; i <= n; i++) { g.attributes.normal.setXYZ(i, 0, 1, 0); g.attributes.normal.setXYZ(B0 + i, 0, -1, 0); } g.userData.at = at; return g;
+}
+// 무당벌레 한 마리(등이 +y, 머리가 +z)
+export const ladybug = (B, pos, r, rot = [0, 0, 0], o = {}) => {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), at = (x, y, z) => { const v = V().set(x * r, y * r, z * r).applyQuaternion(q); return [pos[0] + v.x, pos[1] + v.y, pos[2] + v.z]; };
+  B.orb(r, '#e2352a', { ...o, pos: at(0, 0.3, 0), rot, scale: [0.92, 0.7, 1.05], color2: '#ff6a4a' }, 14, 10); B.orb(r * 0.5, '#23202a', { ...o, pos: at(0, 0.24, 0.92), rot, scale: [1, 0.8, 0.8] }, 10, 7);
+  for (const [x, z] of [[0.45, 0.4], [-0.45, 0.4], [0.52, -0.35], [-0.52, -0.35], [0, -0.1]]) B.orb(r * 0.18, '#23202a', { ...o, pos: at(x, 0.98 - (x * x + z * z) * 0.75, z), rot, scale: [1, 0.4, 1] }, 7, 5);
+  for (const s of [1, -1]) B.orb(r * 0.12, '#ffffff', { ...o, pos: at(s * 0.27, 0.42, 1.16) }, 6, 5);
+};
+// 호박잎 모자: 큼직한 잎을 뒤집어쓰고, 꼭지가 위로 말려 올라간다
+COSTUME.head.leaf = (s) => {
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, W = 2.05 * R, g = leafDisc(W, { dip: 0.36, rise: 0.2, notch: 0.3 }), at = g.userData.at, T = [-0.1, 0.12, 0.05], base = headAt(ctx, 0, 0.92, -0.06), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...T));
+    const H = (r, a, up = 0) => { const p = V().set(...at(r, a)).applyQuaternion(q); return [base[0] + p.x, base[1] + p.y + up, base[2] + p.z]; };
+    B.add(g, '#4f9a44', { ...o, pos: base, rot: T, color2: '#8cc45c' });
+    for (let i = 0; i < 7; i++) { const a = ((i + 0.5) / 7) * TAU; let p = H(0.03, a, 0.004); for (let k = 1; k <= 5; k++) { const n = H(k * 0.18, a, 0.004); B.tube(p, n, 0.0075 * (1.1 - k * 0.15), 0.0075 * (0.95 - k * 0.15), 5, '#c8e08a', o); p = n; } }
+    B.sweep([[0, 0, 0, 0.026], [0.01, 0.05, -0.01, 0.018], [0.03, 0.1, -0.035, 0.015], [0.075, 0.125, -0.05, 0.013], [0.105, 0.1, -0.04, 0.011], [0.095, 0.072, -0.03, 0.008]].map(([x, y, z, r]) => ({ p: [base[0] + x, base[1] + W * 0.2 + y - 0.012, base[2] + z], r, col: '#7fae4a' })), { seg: 8, bone: 'head', ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+    ladybug(B, H(0.6, 2.5, 0.004), 0.026, [0.5, -0.7, 0], o);
+  });
+};
+// 큰 붓: 등에 비스듬히 멘 사람 키만 한 붓. 옻칠한 대와 놋쇠 물부리, 끝이 먹에 젖은 털
+COSTUME.back.brush = (s) => {
+  s.extras.push((B, ctx) => {
+    const o = { bone: 'chest' }, a = 0.62, dx = Math.sin(a), dy = Math.cos(a), P = (t, k = 0) => [dx * t + dy * k, 0.02 + dy * t - dx * k, -0.17 - t * 0.02];
+    B.tube(P(-0.62), P(0.4), 0.021, 0.026, 12, '#7a2a22', { ...o, color2: '#a83c2c' }); B.tube(P(-0.66), P(-0.6), 0.026, 0.024, 12, '#f0c655', o); B.tube(P(-0.2), P(-0.17), 0.027, 0.027, 12, '#f0c655', o); B.tube(P(0.18), P(0.21), 0.029, 0.029, 12, '#f0c655', o);
+    B.sweep([[0.38, 0.034], [0.42, 0.052], [0.47, 0.056], [0.5, 0.05]].map(([t, r]) => ({ p: P(t), r, col: '#2f3a5a' })), { seg: 14, bone: 'chest', ref: [0, 0, 1], capStart: 'round', capEnd: 'flat' });
+    // 털: 흰 뿌리에서 먹빛 끝으로. 끝이 살짝 휜다
+    B.sweep([[0.5, 0.044, 0, '#f6efe0'], [0.57, 0.066, 0, '#efe6d2'], [0.66, 0.069, 0.004, '#cfc8ba'], [0.74, 0.056, 0.01, '#5a5862'], [0.82, 0.034, 0.02, '#26262f'], [0.89, 0.013, 0.036, '#17171f'], [0.92, 0.003, 0.05, '#17171f']].map(([t, r, k, col]) => ({ p: P(t, k), r, col })), { seg: 14, bone: 'chest', ref: [0, 0, 1], capStart: 'flat', capEnd: 'round' });
+    for (let i = 0; i < 9; i++) { const t = (i / 9) * TAU, c = Math.cos(t), z = Math.sin(t); const L = (u, r) => { const p = P(u, c * r); return [p[0], p[1], p[2] + z * r]; }; B.tube(L(0.52, 0.056), L(0.72, 0.063), 0.003, 0.002, 4, i % 2 ? '#d8cdb8' : '#b8ae9c', o); }
+    // 붉은 술과 먹 자국
+    B.tube(P(-0.64), [P(-0.64)[0] - 0.02, P(-0.64)[1] - 0.09, P(-0.64)[2] - 0.01], 0.005, 0.005, 5, '#d8302f', o); B.cone(0.022, 0.1, 9, '#d8302f', { ...o, pos: [P(-0.64)[0] - 0.025, P(-0.64)[1] - 0.13, P(-0.64)[2] - 0.012] });
+    strap(B, ctx, '#4a3428', 0.02);
+  });
+};
+// 먹물 도포: 흰 도포 자락에 겹겹의 산과 소나무를 먹으로 쳤다. 가슴에 붉은 낙관
+COSTUME.body.ink = (s) => {
+  robe({ coat: '#f7f5ee', coat2: '#efece2', coatLen: 0.8, coatFlare: 0.33, trim: '#262a34', hem: '#262a34', sash: '#262a34', sashLen: 0.56, pants: '#e4e1d6', sleeve: 'wide', cuff: '#262a34' })(s);
+  s.extras.push((B, ctx) => {
+    const T = ctx.torso, C = ctx.coat, L = ctx.L, n = C.n - 1;
+    // 먼 산은 옅고 크게, 가까운 산은 짙고 낮게. 봉우리마다 여러 붓질을 겹친다
+    for (const [N, f, w, h, c0, c1, off, lift] of [[9, 0.42, 0.13, 0.36, '#c9ccd0', '#e8e8e4', 0.2, 0.0035], [8, 0.66, 0.15, 0.3, '#8d949e', '#c4c8cc', 1.3, 0.0055], [10, 0.84, 0.13, 0.2, '#3c434f', '#7a828d', 0.7, 0.0075]])
+      for (let i = 0; i < N; i++) { const a = off + (i / N) * TAU, k = 0.78 + ((i * 7) % 5) * 0.1; if (Math.abs(Math.atan2(Math.sin(a - PI / 2), Math.cos(a - PI / 2))) < 0.24 && f < 0.5) continue; decal(B, C, a, n * f, [{ w: w * k, h: h * k, shape: 'leaf', rot: 0.06 * ((i % 3) - 1), col: c1, edge: c0, lift }, { x: w * 0.13 * k, y: -h * 0.04, w: w * 0.32 * k, h: h * 0.72 * k, shape: 'leaf', col: c0, edge: c0, lift: lift + 0.0012 }]); }
+    // 소나무 한 그루와 날아가는 새
+    for (const [x, y, w] of [[0, 0, 0.09], [0.035, 0.035, 0.075], [-0.038, 0.028, 0.07], [0.01, 0.066, 0.06]]) decal(B, C, 0.62, n * 0.5, [{ x, y, w, h: w * 0.36, shape: 'disc', col: '#2c323c', edge: '#5a626e', lift: 0.0095 }]);
+    decal(B, C, 0.62, n * 0.66, [{ w: 0.012, h: 0.15, shape: 'leaf', rot: 0.16, col: '#2c323c', edge: '#2c323c', lift: 0.0092 }]);
+    for (const [Ln] of SIDES) { const A = ctx.arms[Ln]; for (let i = 0; i < 5; i++) decal(B, A, (i / 5) * TAU + 0.4, A.atY(L.ySh - 0.4), [{ w: 0.055, h: 0.11 + (i % 2) * 0.05, shape: 'leaf', col: '#b8bdc4', edge: '#6f7782', lift: 0.006 }]); }
+    decal(B, T, 60 * D2R, T.atY(L.yC + 0.03), [{ w: 0.04, h: 0.04, shape: 'rect', col: '#d8302f', edge: '#a82020', lift: 0.007 }, { w: 0.006, h: 0.024, shape: 'rect', col: '#ffe8d8', edge: '#ffe8d8', lift: 0.0085 }, { x: 0.01, w: 0.005, h: 0.02, shape: 'rect', col: '#ffe8d8', edge: '#ffe8d8', lift: 0.0085 }, { x: -0.01, w: 0.005, h: 0.02, shape: 'rect', col: '#ffe8d8', edge: '#ffe8d8', lift: 0.0085 }]);
+  });
+};
+
 // ---- 나비 날개
 const WING = [
   { up: 1, pts: [[0, 0], [0.1, 0.17], [0.26, 0.36], [0.44, 0.46], [0.56, 0.44], [0.58, 0.34], [0.52, 0.2], [0.42, 0.08], [0.26, 0.0], [0.1, -0.02]], c: [0.3, 0.2] },

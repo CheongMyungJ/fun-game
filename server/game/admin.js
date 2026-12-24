@@ -1,4 +1,6 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { FOLD, cleanFold } from '../../shared/folding.js';
+import { handleFold } from './folding.js';
 import { cleanDos, FORM_IDS, SECRETS } from '../../shared/forms.js';
 import { sendDos } from './form.js';
 import { inkOut } from './talisman.js';
@@ -246,6 +248,13 @@ function cheat(world, p, cmd, a) {
     }
     case 'form':          // /form: 둔갑 넷과 부적을 모두 익힌다. /form all: 숨은 자리까지
       p.dos = cleanDos({ f: FORM_IDS, tal: 1, s: a[0] === 'all' ? SECRETS.map((s) => s.id) : a[0] === 'none' ? [] : p.dos.s }); p.ink = { n: 9, at: world.now }; recalc(p); sendDos(world, p); break;
+    case 'fold': {        // /fold: 병풍 이야기를 다 지난 것으로 하고 그 앞에 선다. /fold 1~3: 그 폭으로 들어간다. /fold s: 도장을 여덟까지
+      for (const id of ['w1', 'w2', 'w3', 'w4', 'w5']) { delete p.q.active[id]; if (!p.q.done.includes(id)) p.q.done.push(id); }
+      if (a[0] === 's') p.fold = cleanFold({ s: [7, 7, 3], f: [7, 7, 0], g: 2 });
+      world.sendQuests(p); world.send(p, { t: 'fold', s: 'set', fold: p.fold });
+      if (!p.run) { world.teleport(p, FOLD.x + Math.sin(FOLD.r) * 5, FOLD.z + Math.cos(FOLD.r) * 5, FOLD.r + Math.PI); if (Number(a[0])) { p.lastTrialAt = 0; handleFold(world, p, { a: 'in', n: Number(a[0]) - 1 }); } }
+      break;
+    }
     case 'ink': p.ink = { n: 9, at: world.now }; world.send(p, { t: 'ink', ink: inkOut(world, p) }); break;
     case 'awk':           // 각성을 켜고 끈다
       if (p.awk.on) { p.awk.on = 0; p.two = 0; world.send(p, { t: 'awk', s: 'end', why: 'quit', sec: 0, awk: p.awk }); } else awaken(world, p);
