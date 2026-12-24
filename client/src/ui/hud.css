@@ -381,8 +381,8 @@
 .act.light { --sun: #ff9d3c; --moon: #5a9cff; width: calc(70 * var(--u)); height: calc(70 * var(--u)); right: calc(214 * var(--u)); bottom: calc(222 * var(--u)); overflow: visible; color: #fff; box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) rgba(8, 10, 18, 0.5); transition: background 0.18s, transform 0.12s; }
 .act.light.h1 { background: radial-gradient(circle at 36% 30%, #ffe9a4, #ff9d3c 48%, #c94f12); } .act.light.h2 { background: radial-gradient(circle at 36% 30%, #e2f1ff, #5a9cff 48%, #2444a8); }
 .act.light::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 calc(2 * var(--u)) rgba(255, 255, 255, 0.85); }
-.act.light > span { position: absolute; display: flex; align-items: center; justify-content: center; transition: all 0.16s cubic-bezier(0.3, 1.4, 0.5, 1); }
-.act.light.h1 .lt-s, .act.light.h2 .lt-m { inset: calc(4 * var(--u)) calc(4 * var(--u)) calc(14 * var(--u)); font-size: calc(36 * var(--u)); z-index: 2; }
+.act.light > span { position: absolute; display: flex; align-items: center; justify-content: center; }
+.act.light.h1 .lt-s, .act.light.h2 .lt-m { inset: calc(4 * var(--u)) calc(4 * var(--u)) calc(14 * var(--u)); font-size: calc(36 * var(--u)); z-index: 2; animation: ltpop 0.2s cubic-bezier(0.3, 1.4, 0.5, 1); } @keyframes ltpop { from { transform: scale(0.5); opacity: 0.2; } }
 .act.light.h1 .lt-m, .act.light.h2 .lt-s { left: calc(-7 * var(--u)); top: calc(-5 * var(--u)); width: calc(27 * var(--u)); height: calc(27 * var(--u)); border-radius: 50%; font-size: calc(17 * var(--u)); z-index: 3; box-shadow: 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.8); }
 .act.light .lt-m { background: none; } .act.light.h1 .lt-m { background: #3c6fd8; } .act.light.h2 .lt-s { background: #ee7a1c; }
 .act.light em { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(6 * var(--u)); text-align: center; font-style: normal; font-weight: 800; font-size: calc(12 * var(--u)); line-height: 1; text-shadow: 0 1px 3px rgba(20, 10, 10, 0.7); }
@@ -594,7 +594,7 @@ body.sky-climb .hud-actions > .act:not(.light), body.sky-climb .joy, body.sky-cl
 .hud-sail.out { opacity: 0; pointer-events: none; }
 .hud-sail i { width: 74px; height: 74px; color: #cfe6f7; animation: sail-bob 1.6s ease-in-out infinite; } .hud-sail i svg { width: 100%; height: 100%; }
 .hud-sail.magpie { background: linear-gradient(#2a2f6e, #8a5a94 46%, #ff9d6c 84%, #ffcf96); overflow: hidden; } .hud-sail.magpie i { color: #171a2a; animation: none; } .hud-sail.magpie b, .hud-sail.magpie span { text-shadow: 0 2px 8px rgba(30, 14, 44, 0.75); opacity: 1; }
-.hud-sail u { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; color: #1b1e30; text-decoration: none; opacity: 0; animation: magpie-by 2.1s linear calc(var(--i) * -0.131s) infinite; } .hud-sail u svg { width: 100%; height: 100%; animation: magpie-flap 0.26s ease-in-out calc(var(--i) * -0.07s) infinite alternate; }
+.hud-sail u { position: absolute; left: 50%; top: 58%; width: 46px; height: 46px; color: #1b1e30; text-decoration: none; opacity: 0; animation: magpie-by 2.1s linear calc(var(--i) * -0.131s) infinite; } .hud-sail u svg { width: 100%; height: 100%; animation: magpie-flap 0.26s ease-in-out calc(var(--i) * -0.07s) infinite alternate; }
 @keyframes magpie-by { 0% { opacity: 0; transform: translate(-62vw, calc((var(--i) - 7.5) * 1.4vh + 26vh)) scale(0.6); } 12%, 86% { opacity: 1; } 50% { transform: translate(-2vw, calc((var(--i) - 7.5) * 1.1vh + 13vh)) scale(1); } 100% { opacity: 0; transform: translate(58vw, calc((var(--i) - 7.5) * 1.4vh + 26vh)) scale(0.6); } }
 @keyframes magpie-flap { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
 .hud-sail b { font-family: var(--font-title); font-size: 26px; font-weight: 400; } .hud-sail span { font-size: 13px; opacity: 0.75; }

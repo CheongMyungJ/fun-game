@@ -146,6 +146,8 @@ export function roomAt(d, x, z, pad = 0) {
   for (let i = d.rooms.length - 1; i >= 0; i--) { const r = d.rooms[i]; if (Math.hypot(x - d.x - r[0], z - d.z - r[1]) < r[2] - pad) return i; }
   return -1;
 }
+// 방 i 의 둥근 터 안인가
+export const inRoom = (d, i, x, z, pad = 0) => Math.hypot(x - d.x - d.rooms[i][0], z - d.z - d.rooms[i][1]) < d.rooms[i][2] - pad;
 // 길 i 를 막는 문의 자리: 방 i 의 가장자리, 다음 방을 바라본다
 export function gatePos(d, i) {
   const a = d.rooms[i], b = d.rooms[i + 1], r = Math.atan2(b[0] - a[0], b[1] - a[1]);

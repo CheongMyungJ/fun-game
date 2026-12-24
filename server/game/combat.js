@@ -19,7 +19,7 @@ import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { titanWalk } from '../../shared/titan.js';
 import { SKY } from '../../shared/skyfight.js';
-import { soak } from './skyfight.js';
+import { soak, barred } from './skyfight.js';
 import { castArt, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { hurtPawn } from './pawns.js';
 import { questCredit } from './quests.js';
@@ -57,7 +57,7 @@ export function applyMove(world, p, x, z, r, mv) {
   if (p.pullUntil > world.now) return false;
   const dist = Math.hypot(x - p.x, z - p.z);
   if (dist > 0.001) {
-    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
+    if (dist > p.budget + 0.6 || !walkable(x, z) || (p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) || (p.room ? !roomOk(x, z) : crossesSolid(p.x, p.z, x, z, dist))) {
       world.send(p, { t: 'pos', x: r2(p.x), z: r2(p.z), up: onTop(p) ? 1 : undefined });
       world.metrics.moveRejects++;
       if (++p.rejects === 60) world.log.warn('이동 거부가 잦습니다(변조 또는 심한 지연)', { charId: p.charId, x: r2(p.x), z: r2(p.z) });

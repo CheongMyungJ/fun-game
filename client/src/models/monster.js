@@ -194,6 +194,7 @@ function blinkEyes(m, dt) {
   if (!b) return;
   let sy = 1, sx = 1;
   if (m.dead) sy = 0.12;
+  else if (m.action?.name === 'sleep') sy = 0.08;
   else {
     m._blink -= dt;
     if (m._blink < 0) { if (m._blink < -0.11) m._blink = 1.6 + Math.random() * 4.2; else sy = 0.12; }
@@ -763,7 +764,7 @@ function quadDefs(kind, chains) {
   const howlW = X({ root: [0, 0, -0.1], body: [-0.3, 0, 0], chest: [-0.12, 0, 0], neck: [-0.35, 0, 0], head: [-0.45, 0, 0], jaw: [0.55, 0, 0], legF: [0.42, 0, 0], shinF: [0, 0, 0], legB: [-0.35, 0, 0], shinB: [1.2, 0, 0], tail1: [0.8, 0, 0, 0.4], tail2: [0.35, 0, 0] });
   const spitS = X({ root: [0, 0, 0.18], body: [0.06, 0, 0], chest: [0.05, 0, 0], neck: [0.3, 0, 0], head: [0, 0, 0], jaw: [1.05, 0, 0], legF: [-0.3, 0, 0], shinF: [0.2, 0, 0], legB: [0.3, 0, 0], shinB: [0.2, 0, 0], tail1: [1.0, 0, 0, 0.5], tail2: [0.5, 0, 0] });
   const ROAR = X({ root: [0, 0, 0.12], body: [0.06, 0, 0], chest: [-0.16, 0, 0], neck: [0.16, 0, 0], head: [-0.4, 0, 0], jaw: [1.15, 0, 0], legFL: [-0.42, 0, 0.2], legFR: [-0.42, 0, -0.2], shinF: [0.12, 0, 0], legB: [0.12, 0, 0], shinB: [0.5, 0, 0], tail1: [0.95, 0, 0, 0.35], tail2: [0.45, 0, 0] });
-  const SLEEP = X({ root: [0, -0.34, 0], body: [0.02, 0, 0], chest: [0.1, 0.1, 0], neck: [0.75, 0.3, 0], head: [-0.2, 0.1, 0.12], jaw: [0.02, 0, 0], legF: [-1.35, 0, 0], shinF: [0.5, 0, 0], legB: [-1.25, 0, 0], shinB: [1.9, 0, 0], tail1: [-0.3, 0.8, 0], tail2: [0, 0.8, 0] });
+  const SLEEP = X({ root: [0, -0.34, 0], body: [0.02, 0, 0], chest: [0.1, 0.1, 0], neck: [0.52, 0.3, 0], head: [-0.1, 0.1, 0.12], jaw: [0.02, 0, 0], legF: [-1.35, 0, 0], shinF: [0.5, 0, 0], legB: [-1.25, 0, 0], shinB: [1.9, 0, 0], tail1: [-0.3, 0.8, 0], tail2: [0, 0.8, 0] });
   const CLING = X({ body: [0, 0, 0], chest: [0.12, 0, 0], neck: [-0.5, 0, 0], head: [-0.15, 0, 0], jaw: [0.45, 0, 0], legFL: [-1.0, 0, -0.12], legFR: [-1.0, 0, 0.12], shinF: [0.8, 0, 0], legBL: [-0.5, 0, -0.1], legBR: [-0.5, 0, 0.1], shinB: [0.9, 0, 0], tail1: [-0.7, 0, 0], tail2: [-0.3, 0, 0] });
   const hit = X({ root: [0, 0, -0.1], body: [0, 0, 0.1], chest: [-0.12, 0.2, 0], neck: [-0.25, 0.3, 0], head: [0, 0, 0.3], jaw: [0.45, 0, 0] });
 

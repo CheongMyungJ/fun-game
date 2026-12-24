@@ -15,7 +15,7 @@ import { awkPhase } from './awaken.js';
 import { eventKill } from './events.js';
 import { sceneKill } from './errand.js';
 import { COMBAT } from '../../shared/constants.js';
-import { dunWalk } from '../../shared/dungeons.js';
+import { dunWalk, inRoom } from '../../shared/dungeons.js';
 import { titanWalk } from '../../shared/titan.js';
 import { SKY } from '../../shared/skyfight.js';
 import { soak } from './skyfight.js';
@@ -31,7 +31,7 @@ const CORPSE_MS = 1500;
 
 // 몬스터가 설 수 있는 곳인가
 export function monsterOk(def, x, z, run = null, up = false) {
-  if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && titanWalk(run.tt, up, x, z, 0.4);
+  if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && (!run.sky || inRoom(run.dun, 1, x, z, 3)) && titanWalk(run.tt, up, x, z, 0.4);
   if (!inBounds(x, z) || inTown(x, z)) return false;
   return terrainHeight(x, z) > (def.amphibious ? -0.8 : 0.3);
 }

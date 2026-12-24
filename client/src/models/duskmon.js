@@ -325,10 +325,11 @@ function halo(kind) {
 export function firstForm(m) {
   const u = m.material.userData.hue || { value: new THREE.Vector2() }, sun = halo(1), moon = halo(2), hold = new THREE.Group(); hold.add(sun, moon); hold.position.set(0, 0.42, -0.02); hold.rotation.x = -0.18; hold.scale.setScalar(0.92); m.bones[m.I.chest].add(hold);
   if (m.glowMesh) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); hueGlow(gm, u); m.glowMesh.material = gm; m._glowOwn = gm; }
-  let to = 0, k = 0, kb = 0, tb = 0, t = 0, warn = 0, pop = 0; m.hue = 1; m.setHue = (h, now, split) => { if (m.hue !== h) pop = 1; m.hue = h; to = h === 2 ? 1 : 0; tb = split ? 1 - to : to; warn = 0; if (now) { k = to; kb = tb; } }; m.warnHue = (s) => { warn = s; };
+  let to = 0, k = 0, kb = 0, tb = 0, t = 0, warn = 0, pop = 0, up1 = 0; m.hue = 1; m.setHue = (h, now, split) => { if (m.hue !== h) pop = 1; m.hue = h; to = h === 2 ? 1 : 0; tb = split ? 1 - to : to; warn = 0; if (now) { k = to; kb = tb; } }; m.warnHue = (s) => { warn = s; };
   const up = m.afterUpdate; m.afterUpdate = (dt) => {
     up.call(m, dt); t += dt; k += (to - k) * Math.min(1, dt * 7); kb += (tb - kb) * Math.min(1, dt * 7); pop = Math.max(0, pop - dt * 1.6); if (warn > 0) warn -= dt; { const f = (v, w) => cl(v + (warn > 0 ? Math.sin(t * 26) * 0.35 * (w ? -1 : 1) + (w ? -0.15 : 0.15) : 0), 0, 1); u.value.set(f(k, to), f(kb, tb)); }
-    const on = m.dead ? 0 : 1; sun.m.rotation.z = t * 0.22; moon.m.rotation.z = Math.sin(t * 0.4) * 0.1; for (const [g, v] of [[sun, 1 - k], [moon, k]]) { const s = on * v * (1 + 0.03 * Math.sin(t * 2.2) + pop * pop * 0.5); g.visible = s > 0.02; g.scale.setScalar(Math.max(0.001, s)); g.m.material.opacity = 0.9 * Math.min(1, v * 1.4); }
+    up1 = cl(up1 + (m.action?.name === 'sleep' ? -3 : 1.4) * dt, 0, 1);      // 잠든 동안에는 빛무리가 없다
+    const on = m.dead ? 0 : up1 * (2 - up1); sun.m.rotation.z = t * 0.22; moon.m.rotation.z = Math.sin(t * 0.4) * 0.1; for (const [g, v] of [[sun, 1 - k], [moon, k]]) { const s = on * v * (1 + 0.03 * Math.sin(t * 2.2) + pop * pop * 0.5); g.visible = s > 0.02; g.scale.setScalar(Math.max(0.001, s)); g.m.material.opacity = 0.9 * Math.min(1, v * 1.4); }
   };
 }
 function hueGlow(m, u) { m.onBeforeCompile = (sh) => hueSwap(sh, u); m.customProgramCacheKey = () => 'hueglow'; }

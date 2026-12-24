@@ -278,6 +278,28 @@ export const PIECES = {
       [['I', 'fall warm cnt'], ['A', 'thin pad gaya bell'], ['B', 'arp pad low flute'], ['I', 'fall warm bell'], ['A2', 'arp pad low bass gaya cnt'], ['I', 'warm bell']],
     ],
   },
+  // 해거름: 저물다 만 저녁. 가야금이 자장가처럼 흔들리고 대금이 멀리서 받는다
+  dusk: {
+    bpm: 68, beats: 4, rub: 0.08,
+    secs: {
+      I: { ch: 'Dm9 Bbmaj9 Fmaj9 C9sus', cnt: line('r 4 | r 1 A4 .5 C5 .5 D5 2 | r 4 | r 1 G4 .5 A4 .5 C5 2') },
+      A: { ch: 'Dm9 Bbmaj9 Fmaj9 C9sus Gm9 Dm9 Bbmaj9 C9sus', mel: line('A4 1.5 C5 .5 D5 2 | F5 1 D5 1 C5 2 | A4 1 C5 .5 D5 .5 C5 2 | G4 4 | Bb4 1.5 D5 .5 F5 1 G5 1 | A5 1.5 G5 .5 F5 1 D5 1 | F5 1 D5 1 C5 1 D5 1 | C5 4'), cnt: line('r 4 | r 4 | r 4 | r 1 C5 .5 D5 .5 G5 2 | r 4 | r 4 | r 4 | r 1 G4 .5 A4 .5 C5 .5 D5 1.5') },
+      A2: { ch: 'Dm9 Bbmaj9 Fmaj9 C9sus Gm9 Dm9 C9sus Dm9', mel: line('A4 1.5 C5 .5 D5 2 | F5 1 D5 1 C5 2 | A4 1 C5 .5 D5 .5 F5 2 | G5 4 | Bb5 1.5 A5 .5 G5 1 F5 1 | A5 1.5 G5 .5 F5 1 D5 1 | G4 1 A4 1 C5 2 | D5 4'), cnt: line('r 4 | r 2 A4 .5 F4 .5 D4 1 | r 4 | r 1 D5 .5 C5 .5 G4 2 | r 4 | r 4 | r 4 | r 1 A4 .5 F4 .5 D4 2') },
+      B: { ch: 'Bbmaj9 F/A Gm9 C9sus Bbmaj9 Dm9 Gm9 C9sus,C', mel: line('D5 1 F5 1 A5 2 | G5 1 F5 1 C5 2 | D5 1.5 F5 .5 G5 1 Bb5 1 | A5 1 G5 3 | F5 1 A5 1 D6 2 | C6 1 A5 1 F5 2 | G5 1 F5 .5 D5 .5 F5 1 D5 1 | C5 4'), cnt: line('r 4 | r 1 C5 .5 A4 .5 F4 2 | r 4 | r 1 G4 .5 C5 .5 D5 2 | r 4 | r 1 F5 .5 D5 .5 A4 2 | r 4 | r 1 C5 .5 G4 .5 E4 2') },
+    },
+    parts: {
+      ...hunt(...HUNT4, 0.94),
+      sway: arp('gaya', [0, null, 3, 4, null, 3, 5, null, 0, null, 2, 4, null, 3, 6, null], 0.5, 0.3, { hold: 3 }), thin: arp('piano', [0, null, null, 3, null, 4, null, null, 1, null, null, 4, null, 5, null, null], 0.5, 0.34, { hold: 5 }), arp: arp('piano', [0, 1, 3, 4, 5, 4, 3, 1, 0, 1, 2, 4, 6, 4, 3, 1], 0.5, 0.3),
+      warm: pad('choir', 0.3, { a: 2, r: 2.6 }), pad: pad('str', 0.28, { a: 1.8, r: 2.4 }), full: pad('str', 0.34, { a: 1.3, r: 2, hi: 77 }), low: root('str', 0.38, { a: 0.9 }), bass: root('bass', 0.5),
+      flute: lead('flute', 0.56), gaya: lead('gaya', 0.62), piano: lead('piano', 0.56), horn: lead('horn', 0.36, { up: -12, a: 0.18, r: 0.6 }), cnt: lead('gaya', 0.42, { key: 'cnt' }), far: lead('flute', 0.3, { key: 'cnt' }),
+      buk: beat({ buk: [[0, 0.42]], tom: [[2.5, 0.16], [3, 0.2]] }, 0.8, { every: 2 }), rise: rise(0.26),
+      bell: bells([[0, 2, 'A6', 0.42], [2, 3, 'C7', 0.34], [4, 1, 'D7', 0.36], [6, 2.5, 'G6', 0.42]], 0.36),
+    },
+    forms: [
+      [['I', 'thin warm bell'], ['A', 'sway warm flute'], ['I', 'thin pad cnt'], ['A2', 'sway pad low gaya far rise'], ['B', 'arp full low bass flute horn buk cnt'], ['A2', 'thin warm piano bell']],
+      [['I', 'sway warm far'], ['A', 'thin pad gaya bell'], ['B', 'arp pad low flute buk'], ['I', 'thin warm bell'], ['A2', 'sway pad low bass flute cnt'], ['I', 'thin warm cnt']],
+    ],
+  },
   // 던전: 낮은 울림과 심장 같은 북, 높은 피아노 몇 음
   dun: {
     bpm: 64, beats: 4, rub: 0.05,

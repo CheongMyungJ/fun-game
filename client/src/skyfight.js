@@ -2,9 +2,12 @@
 // 판정은 모두 서버(server/game/skyfight.js)가 한다. 수와 규칙은 shared/skyfight.js 를 함께 쓴다
 import * as THREE from 'three';
 import { SKY, HUE_NAME, other, sectorHue } from '@shared/skyfight.js';
-import { DUNGEONS, roomPos } from '@shared/dungeons.js';
+import { DUNGEONS, DUNGEON, roomPos, inRoom } from '@shared/dungeons.js';
 import { angleDiff } from '@shared/noise.js';
 import { groundAt } from './engine/terrain.js';
+import { puffGeo } from './engine/dungeon.js';
+import { fadeMaterial } from './engine/scatter.js';
+import { baseMaterial } from './models/util.js';
 import { createProp } from './models/props.js';
 import { BossStage, cut } from './bossstage.js';
 import { cancelMonsterAttack, clearHazards } from './combatfx.js';
@@ -61,6 +64,9 @@ export class SkyFight extends BossStage {
     const d = DUNGEONS.sky, [cx, cz] = roomPos(d, 1); this.c = { x: cx, z: cz, y: groundAt(cx, cz) }; this.R = d.rooms[1][2];
     this.t = 0; this.st = ''; this.ent = null; this.hue = 0; this.split = false; this.lights = new Map(); this.orbs = new Map(); this.marks = []; this.waves = []; this.sect = null; this.ecl = null; this.ups = new Map(); this.fly = null; this.drops = []; this.swapAt = 0; this.dullN = 0; this.gauge = 0;
     const g = (this.group = new THREE.Group()); this.foot = footRing(); this.disc = floorDisc(this.R); this.disc.position.set(cx, this.c.y + 0.09, cz); g.add(this.foot, this.disc); game.world.scene.add(g);
+    // 들머리를 막는 구름
+    { const n = 9, b = (this.bank = new THREE.InstancedMesh(puffGeo(), fadeMaterial(baseMaterial()), n)), o = new THREE.Object3D(), w = DUNGEON.hall + 1.2; b.frustumCulled = false; b.visible = false; b.position.set(cx, this.c.y, cz + this.R + 3.4);
+      for (let i = 0; i < n; i++) { const u = (i / (n - 1)) * 2 - 1, back = i % 2; o.position.set(u * w, -0.35 + back * 0.6, back * 1.3 - u * u * 0.8); o.rotation.y = i * 1.9; const s = 1.5 + (i % 3) * 0.28; o.scale.set(s, s * 0.86, s); o.updateMatrix(); b.setMatrixAt(i, o.matrix); } g.add(b); }
     // 빛 바꾸기 단추
     const b = (this.btn = document.createElement('button')); b.className = 'act light'; b.setAttribute('aria-label', '빛 바꾸기');
     b.innerHTML = `<i class="lt-cd"></i><span class="lt-s">${mark('sun')}</span><span class="lt-m">${mark('moon')}</span><em></em>`;
@@ -77,10 +83,16 @@ export class SkyFight extends BossStage {
     for (const L of [...this.ups.values()]) this._drop(L, true); if (this.fly) this._settle();
     this.closeStage(); state.light = 0; this.game.cam.arena = null; document.body.classList.remove('sky-climb'); this._rope(false);
     for (const o of [this.btn, this.bar, this.lane, this.veil]) o.remove();
-    this.group.removeFromParent(); for (const o of [this.foot, this.disc, ...this.waves.map((w) => w.o)]) { o.geometry.dispose(); o.material.dispose(); }
+    this.group.removeFromParent(); this.bank.dispose(); this.bank.geometry.dispose(); for (const o of [this.foot, this.disc, ...this.waves.map((w) => w.o)]) { o.geometry.dispose(); o.material.dispose(); }
   }
   bind(ent) { if (ent.mid !== 'firsttiger') return; this.ent = ent; if (!this.awake) ent.model.play?.('sleep', 2, { loop: true }); if (this.fly?.mode === 'hang') ent.model.play?.('cling', 2, { loop: true }); if (this.hue) ent.model.setHue?.(this.hue, true, this.split); }
-  walk() { return undefined; }
+  // 싸우는 동안 들머리는 구름에 닫힌다. 들어올 수는 있다
+  walk(x0, z0, x1, z1) { return this.shut && inRoom(DUNGEONS.sky, 1, x0, z0, 0.3) && !inRoom(DUNGEONS.sky, 1, x1, z1, 0.42) ? false : undefined; }
+  get shut() { return this.awake && !this.won; }
+  _bank(dt) {
+    const k = (this.bankK = cl((this.bankK || 0) + (this.shut ? dt : -dt) * 0.9)), b = this.bank; b.visible = k > 0; if (!k) return;
+    b.position.y = this.c.y - 4.4 * (1 - ease(k)) + sin(this.t * 0.6) * 0.1;
+  }
   push() {}
   layer() {}
 
@@ -112,7 +124,7 @@ export class SkyFight extends BossStage {
   on(m) {
     const { fx, sfx, cam, ents, hud } = this.game, me = ents.me, ent = this.ent, mdl = ent?.model, { x, y, z } = this.c;
     if (m.k === 'light') { if (m.id === me?.id) { if (m.no && state.light !== m.v) sfx.play('miss'); state.light = m.v; this._btn(); } const e = ents.get(m.id); if (e && !e.isMe && this.lights.get(m.id) !== m.v) this._burst(e, m.v); this._light(m.id, m.v); return; }
-    if (m.k === 'sync') { this._begin(); mdl?.stop?.(); for (const [id, h] of m.l) this._light(id, h || 1); if (m.h) this._coat(m.h, !!m.sp, true); this._gauge(m.n); if (m.st === 'climb') { this.fly = { mode: 'hang', t: 9, y: UP }; mdl?.play?.('cling', 2, { loop: true }); this._rope(true, true); } return; }
+    if (m.k === 'sync') { for (const [id, h] of m.l) this._light(id, h || 1); if (m.st === 'sleep') return; this._begin(); this.won = m.st === 'end'; mdl?.stop?.(); if (m.h) this._coat(m.h, !!m.sp, true); this._gauge(m.n); if (m.st === 'climb') { this.fly = { mode: 'hang', t: 9, y: UP }; mdl?.play?.('cling', 2, { loop: true }); this._rope(true, true); } return; }
     if (!me) return;
     if (m.k === 'intro') { this._begin(); this._light(me.id, state.light); this._intro(m.dur); }
     else if (m.k === 'coat') this._coat(m.h, !!m.sp);
@@ -254,6 +266,7 @@ export class SkyFight extends BossStage {
     ], () => { cam.yaw = back; cam.pitch = 0.34; hud.bossLine('첫 범이 두른 빛을 보고, 반대되는 빛으로 베세요!'); });
   }
   _end(m) {
+    this.won = true;
     const { ents, sfx, cam, fx, hud } = this.game, y = this.c.y, x = m.x, z = m.z, me = ents.me, a = me ? atan2(x - me.x, z - me.z) : 0; this._clearBig(); if (this.fly) this._settle(); for (const L of [...this.ups.values()]) this._drop(L, true); this._rope(false); this.foot.visible = false; this.bar.classList.add('hidden'); this.btn.classList.add('hidden'); this.st = 'end';
     const sun = token(1, 0.1), moon = token(2, 0.1); this.group.add(sun, moon); this.rise = { sun, moon, t: 0, x, z, a };
     for (let i = 0; i < 16; i++) ents.later(0.5 + i * 0.16, () => fx.puffs(x + rnd(-2, 2), y + 0.8 + i * 0.1, z + rnd(-2, 2), { ...DARK, n: 2, speed: 1.2, size: 1.8, life: 1.7, up: 2.8, rad: 1 }));
@@ -289,7 +302,7 @@ export class SkyFight extends BossStage {
     this.t += dt; const { ents, fx, sfx, cam, world } = this.game, me = ents.me, e = this.ent, now = serverNow(), cm = world.camera, { x, y, z } = this.c; if (!me) return;
     if (this.introEnd && now > this.introEnd) { this.introEnd = 0; if (this.cine) this._cineEnd(); }
     this.btn.firstChild.style.setProperty('--p', cl(1 - (this.t - this.swapAt) / this.cd).toFixed(3));
-    this._tiger(dt); if (this.ups.size) this._climbers(dt); this.rope?.update?.(dt);
+    this._bank(dt); this._tiger(dt); if (this.ups.size) this._climbers(dt); this.rope?.update?.(dt);
     // 사람마다 곁에 뜬 빛
     for (const [id, o] of this.orbs) { const p = ents.get(id); if (!p || p.dead || p.kind !== 'p') { if (!p) { o.removeFromParent(); this.orbs.delete(id); this.lights.delete(id); } else o.visible = false; continue; } o.visible = !(this.cine && this.cine.i > 0); o.pop = max(0, o.pop - dt * 3); const a = this.t * 1.5 + id, r = 0.62; o.position.set(p.x + sin(a) * r, p.y + 1.75 + sin(this.t * 2.3 + id) * 0.08, p.z + cos(a) * r); o.scale.setScalar(0.17 * (1 + o.pop * 1.6)); o.face(cm, this.t); }
     // 범의 발밑

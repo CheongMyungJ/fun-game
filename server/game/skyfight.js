@@ -3,7 +3,7 @@
 //   st: sleep 기다린다 → intro 일어난다 → fight 겨룬다 → climb 줄을 타고 달아난다 → fall 떨어진다 → fight … → end 쓰러졌다
 //   mem.light 그 사람이 든 빛, mem.was 바로 앞의 빛, mem.lightAt 바꾼 때, mem.up 줄을 타는 중
 import { SKY, HUE_NAME, other, sectorHue, noteRow } from '../../shared/skyfight.js';
-import { roomPos } from '../../shared/dungeons.js';
+import { roomPos, inRoom } from '../../shared/dungeons.js';
 import { createMonster, removeMonster, killMonster, hazard, engage, setMv } from './monsters.js';
 import { breakPose, gainRage } from './effects.js';
 import { damagePlayer } from './combat.js';
@@ -52,6 +52,15 @@ export function soak(world, p, hue, w = SKY.soak.hit) {
   return true;
 }
 const harm = (world, run, p, hue, w, pct) => { if (!soak(world, p, hue, w)) trap(world, p, pct * (run.hard ? 1.15 : 1)); };
+
+// 싸움이 벌어진 동안 들머리는 구름으로 닫힌다: 들어올 수는 있어도 나갈 수는 없다. 범도 싸움터를 벗어나지 않는다
+export const shut = (run) => !!run?.sky && run.sky.st !== 'sleep' && run.sky.st !== 'end';
+export function barred(p, x, z) {
+  const run = p.run, mem = p.mem;
+  if (!shut(run) || !mem) return false;
+  if (!inRoom(run.dun, 1, p.x, p.z, -0.7)) mem.in = 0; else if (inRoom(run.dun, 1, p.x, p.z, 0.5)) mem.in = 1;
+  return !!mem.in && !inRoom(run.dun, 1, x, z, -0.7);
+}
 
 // ---------------------------------------------------------------- 시작
 export function setup(world, run) {

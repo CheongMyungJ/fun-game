@@ -11,6 +11,9 @@ import { fadeMaterial } from './scatter.js';
 const PI = Math.PI, TAU = PI * 2;
 const ST = { a: '#b2b0a4', d: '#85837a', l: '#d6d3c6' };
 
+// 구름 한 덩이
+export function puffGeo() { const B = new Builder(); for (const [x, y, z, r] of [[0, 0, 0, 1], [0.95, -0.12, 0.2, 0.74], [-0.9, -0.1, 0.1, 0.8], [0.35, 0.34, -0.2, 0.66], [-0.4, 0.28, 0.25, 0.6], [-1.45, -0.22, 0, 0.5]]) B.orb(r, '#eeb8b4', { pos: [x, y, z], scale: [1.1, 0.62, 1], color2: '#fff6ea' }, r > 0.7 ? 9 : 7, 5); return B.build(); }
+
 // ---------------------------------------------------------------- 담의 한 칸(길이 2, 가운데가 원점, +Z 가 바깥)
 const WALLS = {
   // 모래톱의 가장자리: 젖은 갯바위 | 물풀 덮인 낮은 바위 | 부러진 말뚝과 밧줄
@@ -259,8 +262,8 @@ export class DungeonScene {
 
   // 하늘 마루: 둘레를 메운 구름바다. 느릿느릿 오르내린다
   sky(g, R) {
-    const d = this.d, B = new Builder(); for (const [x, y, z, r] of [[0, 0, 0, 1], [0.95, -0.12, 0.2, 0.74], [-0.9, -0.1, 0.1, 0.8], [0.35, 0.34, -0.2, 0.66], [-0.4, 0.28, 0.25, 0.6], [1.5, -0.24, -0.1, 0.46], [-1.5, -0.22, 0, 0.5]]) B.orb(r, '#eeb8b4', { pos: [x, y, z], scale: [1.1, 0.62, 1], color2: '#fff6ea' }, 9, 6);
-    const N = 190, o = new THREE.InstancedMesh(B.build(), fadeMaterial(baseMaterial()), N), list = []; o.frustumCulled = false; g.add(o);
+    const d = this.d;
+    const N = 176, o = new THREE.InstancedMesh(puffGeo(), fadeMaterial(baseMaterial()), N), list = []; o.frustumCulled = false; g.add(o);
     for (let i = 0; i < N; i++) { const a = R() * TAU, u = R(), r = 34 + u * u * 72, x = d.x + Math.sin(a) * r, z = d.z + Math.cos(a) * r, e = dunEdge(d, x, z), k = 2.4 + R() * 3.4 + u * 4; if (e < k * 1.5) { i--; continue; } list.push({ x, z, y: d.h - 3.6 + R() * 1.8 - u * 1.2, k, a: R() * TAU, w: 0.2 + R() * 0.3, o: R() * 9 }); }
     this.clouds = { o, list, i: 0 }; this._drift(true);
   }

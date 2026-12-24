@@ -719,7 +719,7 @@ export class Game {
       this._sky(a, me);
       const h = this._heat(a, me);
       this.music.setHeat(h.k); this.bossNear = !!h.boss;
-      this.music.setMood(this.tale.mood ? this.tale.mood : h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this.music.setMood(this.tale.mood ? this.tale.mood : h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : isDusk(me.z) && a.kind !== 'trial' && a.kind !== 'dun' ? 'dusk' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);

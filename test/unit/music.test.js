@@ -42,8 +42,8 @@ test('모든 편곡이 제대로 펼쳐진다', () => {
 });
 
 test('사냥할 때 얹는 북과 현이 들판의 네 곡 모든 구절에 맞는다', () => {
-  assert.deepEqual(Object.keys(PIECES).filter(hunts).sort(), ['field', 'night', 'snow', 'wild']);
-  for (const k of ['field', 'night', 'snow', 'wild']) for (const s of Object.keys(PIECES[k].secs)) for (const h of ['h1', 'h2']) {
+  assert.deepEqual(Object.keys(PIECES).filter(hunts).sort(), ['dusk', 'field', 'night', 'snow', 'wild']);
+  for (const k of ['dusk', 'field', 'night', 'snow', 'wild']) for (const s of Object.keys(PIECES[k].secs)) for (const h of ['h1', 'h2']) {
     const { evs, beats } = play(k, s, h);
     assert.ok(evs.length > 20 && beats === play(k, s, PIECES[k].forms[0][0][1]).beats, `${k} ${s} ${h}`);
     for (const e of evs) assert.ok(BANK[e.i] && e.v > 0 && e.v < 1.4 && e.t <= beats + 1e-6 && (h === 'h1' ? !e.m : e.m >= 28 && e.m < 90), `${k} ${s} ${e.i} ${e.m}`);

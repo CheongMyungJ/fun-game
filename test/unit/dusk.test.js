@@ -102,6 +102,14 @@ function go(cls = 'swordsman', lv = 40) {
   s.run(1); assert.equal(k.st, 'intro'); s.run(SKY.introSec + 1, () => k.st === 'fight'); assert.equal(k.st, 'fight');
   return { s, p, run, k, m: k.m };
 }
+
+test('하늘 마루: 싸우는 동안 범도 사람도 싸움터를 벗어나지 않고, 밖에서는 들어올 수 있다', async () => {
+  const { s, p, run, k, m } = go(), { applyMove } = await import('../../server/game/combat.js'), { shut } = await import('../../server/game/skyfight.js'), R = DUNGEONS.sky.rooms[1][2];
+  const step = (z) => { p.budget = 9; p.pullUntil = 0; return applyMove(s.w, p, k.x, z, 0, 1); };
+  assert.ok(shut(run)); s.put(p, k.x, k.z + R - 1); assert.ok(step(k.z + R - 0.6), '가장자리까지는 간다'); assert.equal(step(k.z + R + 2), false, '들머리로 나가지 못한다'); assert.ok(p.z < k.z + R);
+  s.put(p, k.x, k.z + R + 4); assert.ok(step(k.z + R + 5), '밖에서는 마음대로'); assert.ok(step(k.z + R + 2)); assert.ok(step(k.z + R - 2), '들어올 수 있다'); assert.equal(step(k.z + R + 2), false);
+  s.put(p, k.x, k.z + R + 5); for (let i = 0; i < 80; i++) { s.run(0.1); assert.ok(Math.hypot(m.x - k.x, m.z - k.z) < R - 2.5, '범은 싸움터 안에'); }
+});
 const setLight = (s, p, v) => { p.mem.light = v; p.mem.was = 0; p.mem.lightAt = s.t - 5000; };
 
 test('하늘 마루: 자리와 빛의 셈', () => {
