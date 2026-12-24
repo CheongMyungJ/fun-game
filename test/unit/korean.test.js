@@ -12,6 +12,7 @@ import { LOOK_SLOTS } from '../../shared/looks.js';
 import { NPCS } from '../../shared/world.js';
 import { mark, hasMark, MARKS } from '../../client/src/ui/marks.js';
 import { hangul } from '../../client/src/models/hangul.js';
+import { josa } from '../../shared/josa.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const HANJA = /[\u2e80-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
@@ -67,4 +68,9 @@ test('표식의 이름(sym)을 다른 화면 요소가 함께 쓰지 않는다',
     for (const m of fs.readFileSync(path.join(ui, f), 'utf8').matchAll(/class(?:: |=)['"`]([^'"`]*)/g)) if (m[1].split(/\s+/).includes('sym')) bad.push(`${f}: ${m[1]}`);
   }
   assert.deepEqual(bad, []);
+});
+
+test('조사는 받침에 맞게 붙고, 모르는 조사가 와도 멈추지 않는다', () => {
+  assert.equal(josa('늑대', '이'), '늑대가'); assert.equal(josa('산군', '으로'), '산군으로'); assert.equal(josa('방울', '으로'), '방울로');
+  assert.equal(josa('늑대', '에게'), '늑대에게'); assert.equal(josa('산군', 'constructor'), '산군constructor'); assert.equal(josa('산군'), '산군');
 });

@@ -5,5 +5,6 @@ export function josa(word, kind) {
   const w = String(word ?? ''), ch = w.replace(/[^가-힣0-9a-z]+$/i, '').slice(-1), c = ch.charCodeAt(0);
   const tail = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : DIGIT[ch] ?? (/[lmn]/i.test(ch) ? 4 : 0);
   // '로'는 받침이 없거나 ㄹ 받침일 때
+  if (!Object.hasOwn(PAIR, kind)) return w + (kind ?? '');      // 받침을 가리지 않는 조사(에게, 도, 의)는 그대로 붙인다
   return w + PAIR[kind][tail && !(kind === '으로' && tail === 8) ? 0 : 1];
 }

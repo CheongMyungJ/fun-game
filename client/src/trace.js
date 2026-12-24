@@ -6,7 +6,6 @@ import { WANDERERS, WANDERER_BY_ID, WORDS, SOUL, wanderersFor } from '@shared/tr
 import { MONSTERS } from '@shared/monsters.js';
 import { landNo } from '@shared/world.js';
 import { dayKey } from '@shared/daily.js';
-import { josa } from '@shared/josa.js';
 import { state, events, serverNow } from './state.js';
 import { net } from './net.js';
 import { createCharacter } from './models/character.js';
@@ -126,7 +125,7 @@ export class Trace {
   _drop(n) { if (n.m) { this.game.world.scene.remove(n.m.group); for (const q of n.mats) q.dispose(); n.m.dispose(); } n.el?.remove(); this.near.delete(n.s.id); }
   _label(n) {
     const s = n.s; if (s.story) return h('div', { class: 'soul-say wan' }, h('b', null, s.who), h('small', null, state.tr.w.includes(s.id) ? '사연을 들은 넋' : '할 말이 있는 듯합니다'));
-    return h('div', { class: 'soul-say' }, h('q', null, WORDS[s.w]), h('b', null, `${s.n}`, h('i', null, `레벨 ${s.lv}`)), h('small', null, `${s.by ? josa(MONSTERS[s.by].name, '에게').replace(/에게에게$/, '에게') + ' ' : ''}쓰러짐 · ${ago(serverNow() - s.at)}`));
+    return h('div', { class: 'soul-say' }, h('q', null, WORDS[s.w]), h('b', null, `${s.n}`, h('i', null, `레벨 ${s.lv}`)), h('small', null, `${MONSTERS[s.by] ? MONSTERS[s.by].name + '에게 ' : ''}쓰러짐 · ${ago(serverNow() - s.at)}`));
   }
 
   update(dt) {

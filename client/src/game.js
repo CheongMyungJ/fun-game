@@ -678,6 +678,11 @@ export class Game {
     }
   }
 
+  // 곁가지 하나가 잘못되어도 화면은 멈추지 않는다
+  _safe(k, dt) {
+    try { this[k].update(dt); } catch (e) { if (this.frameErrors < 5) { this.frameErrors++; console.error('[' + k + ']', e); reportError(e.message, e.stack, k); } }
+  }
+
   _play(dt) {
     const me = this.ents.me;
     if (!me || !state.me) return;
@@ -706,7 +711,7 @@ export class Game {
     this.arts.update(dt);
     this.dun.update(dt);
     dt = real;
-    this.inn.update(dt); this.home.update(dt); this.emotes.update(dt); this.nm.update(dt); this.trace.update(dt);
+    for (const k of ['inn', 'home', 'emotes', 'nm', 'trace']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
