@@ -525,8 +525,8 @@ let PALM = null;
 function bigPalm(game, m) {
   const { fx } = game, y = Math.max(groundAt(m.x, m.z), 0);
   if (!PALM) { const s = new THREE.Shape(), P = [[-0.5, -0.9], [0.5, -0.9], [0.62, -0.1], [0.98, 0.12], [0.86, 0.34], [0.5, 0.2], [0.5, 0.95], [0.3, 1.02], [0.24, 0.35], [0.2, 1.16], [-0.02, 1.18], [-0.06, 0.36], [-0.14, 1.06], [-0.34, 1.02], [-0.34, 0.3], [-0.46, 0.78], [-0.64, 0.7], [-0.6, -0.1]]; P.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b))); PALM = new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: true, bevelSize: 0.09, bevelThickness: 0.09, bevelSegments: 2 }).rotateX(Math.PI / 2); }
-  const o = new THREE.Mesh(PALM, new THREE.MeshBasicMaterial({ color: '#ffd890', transparent: true, opacity: 0, depthWrite: false })), h0 = 11, r = m.rad * 0.85; o.scale.setScalar(r); o.rotation.y = game.ents.me ? Math.atan2(game.ents.me.x - m.x, game.ents.me.z - m.z) : 0; o.renderOrder = 6;
-  o.position.set(m.x, y + h0, m.z); fx._add(o, m.dur + 0.25, (k) => { const t = k * (m.dur + 0.25), q = Math.min(1, t / m.dur); o.position.y = y + 0.5 + h0 * (1 - q ** 5); o.material.opacity = t < m.dur ? 0.2 + 0.55 * q : 0.75 * Math.max(0, 1 - (t - m.dur) / 0.25); });
+  const o = new THREE.Mesh(PALM, new THREE.MeshLambertMaterial({ color: '#c2b08e', emissive: '#4a3a1e', transparent: true, opacity: 0, flatShading: true })), h0 = 11, r = m.rad * 0.85; o.scale.setScalar(r); o.rotation.y = game.ents.me ? Math.atan2(game.ents.me.x - m.x, game.ents.me.z - m.z) : 0; o.renderOrder = 6;
+  o.position.set(m.x, y + h0, m.z); fx._add(o, m.dur + 0.25, (k) => { const t = k * (m.dur + 0.25), q = Math.min(1, t / m.dur); o.position.y = y + 0.5 + h0 * (1 - q ** 5); o.material.opacity = t < m.dur ? Math.min(1, q * 2.4) : Math.max(0, 1 - (t - m.dur) / 0.25); });
 }
 
 // 바닥의 위험 지대(서버의 haz 메시지): 예고가 다 차면 터진다

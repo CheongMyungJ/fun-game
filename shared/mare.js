@@ -12,9 +12,11 @@
 //   orbs  : 구슬이 우두머리에게 흘러간다. 닿으면 우두머리가 낫고 세진다. 가는 길에 깨뜨린다
 //   chase : 싸우는 사람의 발밑을 잇달아 친다
 import { angleDiff } from './noise.js';
+import { MONSTERS, scaleDef } from './monsters.js';
 
 export const MARE = {
-  hp: 1.7, atk: 1.3,             // 그 레벨의 우두머리와 요괴에 더하는 몫
+  hp: 1.7, atk: 1.45,            // 그 레벨의 요괴에 더하는 몫
+  boss: 400000, bossUp: 1.07, atkUp: 0.04, // 우두머리: 42레벨의 체력과 레벨마다 느는 배수, 레벨마다 더 세지는 공격(원래 체력이 저마다 달라 여기서 고르게 맞춘다)
   minus: 2,                      // 악몽 레벨보다 이만큼 낮아도 들어갈 수 있다
   first: 8, every: [15, 19],     // 첫 공격까지, 그 뒤의 사이(초)
   low: 0.4, fast: 0.7, twin: 5,  // 체력이 low 아래면 사이가 fast 배로 줄고, twin 초 뒤에 다른 공격이 겹친다
@@ -23,6 +25,11 @@ export const MARE = {
   lives: 1,                      // 악몽 던전에서 함께 쓰는 넋(한 사람 늘 때마다 하나 더)
 };
 
+// 그 레벨의 악몽 우두머리에 곱할 몫
+export function bossMul(id, lv) {
+  return { hp: Math.round(((MARE.boss * MARE.bossUp ** (lv - 42)) / scaleDef(MONSTERS[id], lv).hp) * 1000) / 1000, atk: Math.round((MARE.atk + MARE.atkUp * Math.max(0, lv - 43)) * 1000) / 1000 };
+}
+
 const T = (o) => o;
 export const MOVES = {
   // 던전
@@ -30,7 +37,7 @@ export const MOVES = {
   mi_palm: T({ kind: 'chase', skin: 'palm', name: '돌손바닥', line: '한자리에 머물지 마세요', n: 7, gap: 0.62, rad: 3.2, delay: 1.05, mult: 1.15, hold: 1.2 }),
   ja_tide: T({ kind: 'wall', skin: 'tide', name: '밀물', line: '물결이 낮은 곳으로 들어가세요', warn: 1.8, n: 3, gap: 2.3, v: 7.6, R: 20, w: 2.7, mult: 1.3, hold: 1.6 }),
   ja_whirl: T({ kind: 'pull', skin: 'whirl', name: '소용돌이', line: '바깥으로 달리세요. 한가운데가 터집니다', warn: 0.9, T: 4.6, v: 4.1, R: 19, rad: 7.2, mult: 1.9, hold: 4.8 }),
-  bu_iron: T({ kind: 'orbs', skin: 'iron', name: '쇠 부르기', line: '굴러오는 쇳덩이를 먹기 전에 깨뜨리세요', n: 3, d: 15, v: 1.75, hp: 0.017, heal: 0.05, atk: 0.07, hold: 1.4 }),
+  bu_iron: T({ kind: 'orbs', skin: 'iron', name: '쇠 부르기', line: '굴러오는 쇳덩이를 먹기 전에 깨뜨리세요', n: 3, d: 15, v: 1.5, hp: 0.013, heal: 0.035, atk: 0.06, hold: 1.4 }),
   bu_slag: T({ kind: 'sweep', skin: 'slag', name: '쇳물 뿜기', line: '쇳물이 도는 쪽으로 함께 도세요', warn: 1.5, dur: 6.4, n: 2, w: 0.72, v: 1.6, r0: 1.4, R: 19, mult: 1.15, hold: 8 }),
   ge_quake: T({ kind: 'rings', skin: 'quake', name: '섬이 우는 소리', line: '갈라지지 않은 땅으로 지나가세요', warn: 1.7, n: 3, gap: 1.9, v: 7.4, R: 34, open: 3, w: 0.36, mult: 1.2, hold: 0, r0: 5 }),
   ge_rock: T({ kind: 'chase', skin: 'rock', name: '무너지는 산', line: '한자리에 머물지 마세요', n: 9, gap: 0.55, rad: 3.4, delay: 1.15, mult: 1.1, hold: 0 }),
@@ -43,7 +50,7 @@ export const MOVES = {
   // 들판
   do_ember: T({ kind: 'bomb', skin: 'bang', name: '방망이 불씨', line: '불씨를 두억시니 곁에 떨어뜨리고 물러나세요', T: 3.4, fuse: 1.3, rad: 3.8, mult: 1.7, poise: 0.45, hold: 1.2 }),
   do_drum: T({ kind: 'rings', skin: 'drum', name: '땅북 치기', line: '울림이 끊긴 틈으로 지나가세요', warn: 1.4, n: 3, gap: 1.5, v: 7.4, R: 22, open: 2, w: 0.5, mult: 1.2, hold: 1.3 }),
-  gu_orb: T({ kind: 'orbs', skin: 'fox', name: '구슬 거두기', line: '여우 구슬이 돌아가기 전에 깨뜨리세요', n: 3, d: 14, v: 1.8, hp: 0.018, heal: 0.05, atk: 0.07, hold: 1.4 }),
+  gu_orb: T({ kind: 'orbs', skin: 'fox', name: '구슬 거두기', line: '여우 구슬이 돌아가기 전에 깨뜨리세요', n: 3, d: 14, v: 1.45, hp: 0.013, heal: 0.035, atk: 0.06, hold: 1.4 }),
   gu_tail: T({ kind: 'sweep', skin: 'tail', name: '아홉 꼬리 부채', line: '꼬리가 도는 쪽으로 함께 도세요', warn: 1.4, dur: 6, n: 3, w: 0.66, v: 1.5, r0: 1.2, R: 17, mult: 1.1, hold: 7.4 }),
   he_pack: T({ kind: 'wall', skin: 'pack', name: '그림자 범 떼', line: '떼 사이의 빈 곳으로 들어가세요', warn: 1.6, n: 3, gap: 2, v: 9.4, R: 20, w: 2.4, mult: 1.25, hold: 1.5 }),
   he_moon: T({ kind: 'safe', skin: 'moon', name: '달을 삼키다', line: '남은 달빛 안으로 들어가세요', T: 5, n: 2, near: 7, far: 13, rad: 2.7, R: 30, cut: 0.7, dark: 2.2, hold: 5.4 }),
@@ -52,7 +59,7 @@ export const MOVES = {
   jg_voice: T({ kind: 'safe', skin: 'voice', name: '흉내 낸 목소리', line: '등불 셋 가운데 둘은 가짜입니다. 꺼지지 않는 곳으로 가세요', T: 5.6, n: 3, fake: 2, gone: 2.9, near: 6, far: 9.5, rad: 2.8, R: 30, cut: 0.7, hold: 6 }),
   jg_cry: T({ kind: 'rings', skin: 'cry', name: '산을 가르는 울음', line: '울음이 끊긴 틈으로 지나가세요', warn: 1.4, n: 4, gap: 1.4, v: 7.8, R: 24, open: 2, w: 0.46, mult: 1.2, hold: 1.3 }),
   dj_wind: T({ kind: 'sweep', skin: 'frost', name: '칼바람', line: '바람이 도는 쪽으로 함께 도세요', warn: 1.4, dur: 6.2, n: 3, w: 0.62, v: 1.5, r0: 1.4, R: 19, mult: 1.15, cold: 2, hold: 7.6 }),
-  dj_snow: T({ kind: 'orbs', skin: 'snow', name: '눈덩이 굴리기', line: '구르는 눈덩이가 닿기 전에 깨뜨리세요', n: 4, d: 15, v: 1.8, hp: 0.014, heal: 0.045, atk: 0.06, hold: 1.4 }),
+  dj_snow: T({ kind: 'orbs', skin: 'snow', name: '눈덩이 굴리기', line: '구르는 눈덩이가 닿기 전에 깨뜨리세요', n: 4, d: 15, v: 1.45, hp: 0.01, heal: 0.03, atk: 0.05, hold: 1.4 }),
   sa_sun: T({ kind: 'pool', skin: 'sun', name: '떨어진 햇살', line: '햇살이 고인 자리를 밟지 마세요', n: 7, gap: 0.8, warn: 1, dur: 12, rad: 2.8, cut: 0.06, hold: 1.2 }),
   sa_halo: T({ kind: 'rings', skin: 'halo', name: '해무리', line: '빛이 끊긴 틈으로 지나가세요', warn: 1.4, n: 5, gap: 1.3, v: 8, R: 25, open: 2, w: 0.45, mult: 1.2, hold: 1.4 }),
 };

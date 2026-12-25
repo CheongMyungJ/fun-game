@@ -1,6 +1,6 @@
 // 악몽 단계의 우두머리: 무엇이 언제 어디를 치는지는 shared/mare.js 가 셈하고, 여기서는 때를 골라 시작하고 맞은 사람을 가려낸다.
 //   m.mare = { keys 쓰는 공격, i 다음 차례, next 다음 때, on: [지나가고 있는 공격], hold 그동안 서서 힘을 모은다, orbs, busy() 지금은 다른 일을 하는 중인가, at() 싸움터의 한가운데 }
-import { MARE, MOVES, MOVES_OF, MARE_FIELD, mareMin, fieldIron, moveSec, struck } from '../../shared/mare.js';
+import { MARE, bossMul, MOVES, MOVES_OF, MARE_FIELD, mareMin, fieldIron, moveSec, struck } from '../../shared/mare.js';
 import { MONSTERS, scaleDef } from '../../shared/monsters.js';
 import { DUNGEON, roomPos } from '../../shared/dungeons.js';
 import { createMonster, hazard, monsterHit, monsterOk, removeMonster, setMv, spotNear } from './monsters.js';
@@ -181,7 +181,7 @@ export function bloom(world, m) {
 function wither(world, e) { world.sendNear(e, { t: 'leave', ids: [e.id] }); removePawn(world, e); }
 export function raise(world, id, x, z, p) {
   const lv = MARE_FIELD[id], n = [...world.players.values()].filter((q) => !q.dead && !q.run && Math.hypot(q.x - x, q.z - z) < 40 && q.lv >= mareMin(lv)).length || 1, mates = p?.band?.length || 0;
-  const def = { ...scaleDef(MONSTERS[id], lv, { hp: MARE.hp * (1 + DUNGEON.hpPerPlayer * (n - 1) + DUNGEON.hpPerMate * mates), atk: MARE.atk }), tag: '악몽의', leash: 45, aggro: 30 };
+  const mul = bossMul(id, lv), def = { ...scaleDef(MONSTERS[id], lv, { hp: mul.hp * (1 + DUNGEON.hpPerPlayer * (n - 1) + DUNGEON.hpPerMate * mates), atk: mul.atk }), tag: '악몽의', leash: 45, aggro: 30 };
   const [mx, mz] = spotNear(def, x, z, 1), m = createMonster(world, def, mx, mz, {});
   m.awake = true; m.temp = world.now + sec(420); m.nextScan = world.now + 1800;
   (world.mareUp ||= new Set()).add(id);

@@ -128,7 +128,7 @@ export class Mare {
     this._at = (this._at || 0) - dt; if (this._at > 0) return; this._at = 0.13; const { ents, fx } = this.game;
     for (const e of ents.map.values()) if (e.mare && !e.dead && e.group.visible && ents.me && hypot(e.x - ents.me.x, e.z - ents.me.z) < 40) { const a = rnd(0, TAU), r = e.radius * rnd(0.6, 1.2), h = rnd(0.1, 0.8) * e.height; fx.puffs(e.x + sin(a) * r, e.y + h, e.z + cos(a) * r, { color: '#140a26', color2: '#6a2a8a', n: 1, speed: 0.3, size: rnd(0.5, 1), life: 0.8, up: 1.6, rad: 0.1, alpha: 0.7 }); if (Math.random() < 0.3) fx.glints(e.x + sin(a) * r, e.y + h, e.z + cos(a) * r, { color: '#ff5a6a', n: 1, rad: 0.1, life: 0.7, rise: 1.6, size: 0.26 }); }
   }
-  clear() { for (const v of this.on_) this._drop(v); this.on_.length = 0; this._gloom(0, null, 1); if (this.dark) { this.dark = 0; if (!this.game.dun.night) this.game.world.gloomK = 0; } this.ban?.classList.add('hidden'); }
+  clear() { this.orbs?.clear(); for (const v of this.on_) this._drop(v); this.on_.length = 0; this._gloom(0, null, 1); if (this.dark) { this.dark = 0; if (!this.game.dun.night) this.game.world.gloomK = 0; } this.ban?.classList.add('hidden'); }
 
   // ---------------------------------------------------------------- 자동사냥
   // 걸어서 피하고, 늦었을 때만 구른다. 했으면 true
@@ -140,6 +140,11 @@ export class Mare {
     const dx = best.x - me.x, dz = best.z - me.z, d = hypot(dx, dz); player.buffer = null;
     if (best.roll && best.left > 0.02 && best.left < 0.2 && d > 0.7 && player.t - (this.rollAt ?? -9) > 0.9) { player.moveYaw = best.r; player.inputMoving = true; if (player.tryDodge()) this.rollAt = player.t; player.inputMoving = false; return true; }
     if (d > 0.25) { out.move = [dx / d, dz / d]; return true; } return best.left < 0.5;
+  }
+  // 굴러오는 구슬이 있으면 그것부터. 우두머리에게 가까이 간 것일수록 급하다
+  orb(me) {
+    if (!this.orbs?.size) return null; let best = null, b = 1e9; for (const [id, boss] of this.orbs) { const e = this.game.ents.get(id); if (!e || e.dead) { this.orbs.delete(id); continue; } const o = this.game.ents.get(boss), s = hypot(e.x - me.x, e.z - me.z) + (o ? hypot(e.x - o.x, e.z - o.z) * 0.6 : 0); if (s < b && hypot(e.x - me.x, e.z - me.z) < 26) { b = s; best = e; } }
+    return best;
   }
   // 고인 자리로 걸어 들어가지 않는다
   bars(x, z, dx, dz) { const now = serverNow(); for (const v of this.on_) if (v.M.kind === 'pool') { const t = (now - v.at) / 1000; for (const p of v.pts) if (t < p[2] + v.M.warn + v.M.dur && hypot(x - p[0], z - p[1]) > v.M.rad && hypot(x + dx - p[0], z + dz - p[1]) < v.M.rad + 0.3) return true; } else if (v.M.kind === 'safe') { const t = (now - v.at) / 1000; if (t < v.M.T && t > v.M.T - 2.4) return v.pts.some((p) => !p[2] && hypot(x - p[0], z - p[1]) < v.M.rad - 0.3 && hypot(x + dx - p[0], z + dz - p[1]) > v.M.rad - 0.4); } return false; }

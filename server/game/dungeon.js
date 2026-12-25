@@ -2,7 +2,7 @@
 //   run.dun 던전 정의, run.open 열린 길의 수(0 이면 들머리만), run.room 지금 할 일이 있는 방, run.st 그 방의 진행
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 방 어귀에서 다시 일어난다
 import { DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
-import { MARE } from '../../shared/mare.js';
+import { MARE, bossMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
 import { weekKey } from '../../shared/trial.js';
 import { tierAt } from '../../shared/constants.js';
@@ -93,7 +93,7 @@ const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return [x + M
 
 // 도전하는 이들의 수와 어려움에 맞춘 몬스터 정의. mul: 체력에 더 곱할 것
 export function tuned(world, run, id, mul = 1) {
-  const k = heads(run), hard = modeMul(run.hard), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still;
+  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still, hard = run.hard === 2 && MONSTERS[id].boss ? bossMul(id, run.lv) : modeMul(run.hard);
   const hp = Math.round((boss ? 1 : 0.8) * mul * hard.hp * cu.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * hard.atk * cu.atk * 1000) / 1000;
   return scaleDef(MONSTERS[id], run.lv, { hp, atk });
 }
@@ -127,7 +127,7 @@ export function trap(world, p, pct) {
 }
 
 // 악몽 단계면 우두머리에게 새 공격을 쥐여 준다. busy: 저만의 짓을 하는 동안에는 시작하지 않는다
-function mare(world, run, m, busy, first) { if (run.hard !== 2) return; startMare(world, m, { first: first || undefined }); if (m.mare) m.mare.busy = busy; }
+function mare(world, run, m, busy, first) { if (run.hard !== 2) return; if (m.def.look?.arch !== 'part') m.def.tag = '악몽의'; startMare(world, m, { first: first || undefined }); if (m.mare) m.mare.busy = busy; }
 
 // ---------------------------------------------------------------- 방마다의 일
 // start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, end 끝날 때 치우기

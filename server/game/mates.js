@@ -317,6 +317,7 @@ function choose(e, list) {
   for (const m of list) {
     let s = dist(e, m) - (m === e.foe ? 3 : 0) - (m.id === p.hitId ? 5 : 0);
     if (d.cut && (m.def.boss || m.def.elite)) s -= 5;
+    if (m.orb) s -= 9;      // 악몽의 우두머리에게 굴러가는 구슬부터
     if (d.cls === 'swordsman' && m.target === p.id) s -= 6;
     if (s < bs) { bs = s; best = m; }
   }

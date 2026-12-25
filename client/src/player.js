@@ -734,7 +734,7 @@ export class PlayerController {
     if (me.br && !state.run && (this.resting ? hp < BREATH.rest[1] : hp < BREATH.rest[0])) { if (!this.resting) events.emit('sys', { text: '숨을 고르고 다시 나섭니다.', kind: 'info' }); this.resting = true; this.autoTarget = null; return out; }
     this.resting = false;
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
-    let tgt = this.autoTarget;
+    let tgt = this.game.mare.orb(ent) || this.autoTarget;
     if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > 50)) tgt = null;
     if (!tgt) {
       tgt = ents.nearestEnemy(ent.x, ent.z, 32, { from: { x: anchor.x, z: anchor.z, r: 44 } });

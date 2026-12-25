@@ -84,7 +84,7 @@ test('악몽 던전: 어려움을 깨야 열리고, 레벨·넋·저주·보상�
   const s = new Sim(), p = s.join('swordsman', 44); s.run(5); s.send(p, { t: 'dunGo', d: 'temple', hard: 2, solo: true }); s.run(0.2); assert.equal(p.run, null, '아직 안 열렸다');
   p.dun.n['temple+'] = 1; s.send(p, { t: 'dunGo', d: 'temple', hard: 2, solo: true }); s.run(0.2); const run = p.run; assert.ok(run?.dun); assert.equal(run.hard, 2); assert.equal(run.lv, 42); assert.equal(run.lives, MARE.lives);
   const inn = p.out.filter((m) => m.t === 'dun' && m.s === 'in').at(-1); assert.equal(inn.hard, 2); assert.equal(Object.keys(inn.cu).length, 1); p.graceUntil = s.t + 1e9;
-  s.send(p, { t: 'chat', text: '/room 4' }); s.run(0.6); const [x, z2] = roomPos(run.dun, 4); s.put(p, x, z2 + 2); s.run(2); const m = run.boss; assert.equal(m?.type, 'mireuk'); assert.ok(m.mare); assert.ok(m.mhp > scaleDef(MONSTERS.mireuk, 42).hp * 1.6);
+  s.send(p, { t: 'chat', text: '/room 4' }); s.run(0.6); const [x, z2] = roomPos(run.dun, 4); s.put(p, x, z2 + 2); s.run(2); const m = run.boss; assert.equal(m?.type, 'mireuk'); assert.ok(m.mare); assert.ok(m.mhp >= MARE.boss * 0.99);
   s.run(12, () => mare(p, 'go').length > 0); assert.equal(mare(p, 'go').length, 1); assert.ok(MOVES_OF.mireuk.includes(mare(p, 'go')[0].k));
   killMonster(s.w, m, p); s.run(2); assert.equal(run.state, 'won'); assert.equal(p.dun.n['temple++'], 1); assert.ok(p.deeds?.mare === undefined || p.deeds.mare >= 0);
   const iron = () => p.inv.reduce((v, it) => v + (it?.id === 'star_iron' ? it.n : 0), 0), was = iron(); s.send(p, { t: 'trialLeave' }); s.run(0.3); assert.ok(iron() - was >= 3, '별쇠'); assert.equal(p.out.filter((q) => q.t === 'dun' && q.s === 'end').at(-1).hard, 2); assert.deepEqual(s.errors, []);
@@ -114,7 +114,7 @@ test('들판의 악몽: 쓰러진 자리에 검은 꽃이 피고, 손을 대면 
   const s = new Sim({ empty: false }), slot = s.w.slots.find((x) => x.spawn.m === 'gumiho'), m = slot.mon, p = s.join('swordsman', 44, [m.x, m.z + 4]), low = s.join('archer', 20, [m.x, m.z + 5]); p.graceUntil = low.graceUntil = s.t + 1e9; s.run(5);
   killMonster(s.w, m, p); s.run(3); const e = [...s.w.pawns.values()].find((x) => x.type === 'bloom'); assert.ok(e, '검은 꽃'); assert.equal(mare(p, 'bloom').length, 1);
   s.put(low, e.x + 1, e.z); s.send(low, { t: 'touch', id: e.id }); s.run(2); assert.ok(!e.gone, '낮은 레벨은 부를 수 없다');
-  s.put(p, e.x + 1.4, e.z); s.send(p, { t: 'touch', id: e.id }); s.run(2.4); assert.ok(e.gone); const n = [...s.w.monsters.values()].find((x) => x.type === 'gumiho' && x.mare); assert.ok(n, '악몽의 구미호'); assert.equal(n.def.lv, MARE_FIELD.gumiho); assert.equal(n.def.tag, `악몽의 ${MONSTERS.gumiho.name}`); assert.equal(mare(p, 'rise').length, 1);
+  s.put(p, e.x + 1.4, e.z); s.send(p, { t: 'touch', id: e.id }); s.run(2.4); assert.ok(e.gone); const n = [...s.w.monsters.values()].find((x) => x.type === 'gumiho' && x.mare); assert.ok(n, '악몽의 구미호'); assert.equal(n.def.lv, MARE_FIELD.gumiho); assert.equal(n.def.tag, '악몽의'); assert.equal(mare(p, 'rise').length, 1);
   s.run(14, () => mare(p, 'go').length > 0); assert.equal(mare(p, 'go').length, 1);
   const iron = () => p.inv.reduce((v, it) => v + (it?.id === 'star_iron' ? it.n : 0), 0); n.dmgBy.set(p.id, n.mhp); killMonster(s.w, n, p); s.run(3); assert.equal(iron(), 2); assert.equal(p.dun.got.b_gumiho, 1); assert.equal(p.dun.n.b_gumiho, 1); assert.ok(![...s.w.pawns.values()].some((x) => x.type === 'bloom'), '악몽이 쓰러진 자리에는 다시 피지 않는다');
   raise(s.w, 'gumiho', p.x + 4, p.z, p); s.run(0.2); assert.ok(s.w.mareUp.has('gumiho')); assert.deepEqual(s.errors, []);
