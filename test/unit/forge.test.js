@@ -25,7 +25,7 @@ test('뒤에서 빚은 몸을 받아 세울 수 있다: 모든 몬스터', () =>
     if (MONSTERS[id].look?.arch === 'part') continue;
     putMonster(id, { shift: box, length: 1 });
     try {
-      const m = createMonster(id);
+      const m = createMonster(id); if (m.legs?.length === 2) for (const g of m.legs) assert.ok(m.bones[g.fi / 3] && Number.isFinite(g.ank), '발밑 그림자를 놓을 발');
       for (const [a, o] of [['windup', { attack: 0 }], ['strike', { attack: 0 }], ['roar', {}], ['hit', {}]]) { m.play?.(a, 0.4, o); m.update?.(0.1); m.update?.(0.1); }
       m.setMove?.(1); m.update?.(0.1); m.setDead?.(true); m.update?.(0.1);
     } catch (e) { bad.push(id + ': ' + String(e.stack || e).split('\n').slice(0, 3).join(' | ')); }

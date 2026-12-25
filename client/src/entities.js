@@ -80,7 +80,7 @@ class ContactShadows {
     const m = ent.model, L = m.legs;
     if (!L || L.length !== 2) return;
     for (const g of L) {
-      const e = m.bones[g.fi / 3].matrixWorld.elements, x = e[12], z = e[14], y = ent.y < heightAt(x, z) - 0.05 || ent.y > heightAt(x, z) + 0.5 ? ent.y : heightAt(x, z);
+      const b = m.bones[g.fi / 3]; if (!b) return; const e = b.matrixWorld.elements, x = e[12], z = e[14], y = ent.y < heightAt(x, z) - 0.05 || ent.y > heightAt(x, z) + 0.5 ? ent.y : heightAt(x, z);
       const k = 1 - (e[13] - y - g.ank * m.scale) / (0.3 * m.scale);
       if (k > 0.15) this.add(x + e[8] * 0.05, y, z + e[10] * 0.05, Math.min(1, k) * 0.21 * m.scale * (ent.kind === 'm' ? 1.5 : 1));
     }
@@ -252,7 +252,7 @@ export class Entities {
         const prop = PROPS[e.m];
         if (prop) { ent.look = prop; this._attach(ent, createProp(e.m)); ent.radius = prop.rad || 0.8; ent.model.setState?.(0, true, this.game, ent); this.props.add(ent); }
         else if (e.m.startsWith('m:')) {                    // 몬스터의 모습을 한 길동무(붉은 끈)
-          ent.mid = e.m.slice(2); this._attach(ent, monsterReady(ent.mid) ? tameBeast(ent.mid) : new StandIn(MONSTERS[ent.mid]));
+          const [mid, sc] = e.m.slice(2).split('*'); ent.mid = mid; ent.mini = +sc || 1; this._attach(ent, monsterReady(ent.mid) ? tameBeast(ent.mid, { red: ent.mid === 'wolf', scale: ent.mini }) : new StandIn(MONSTERS[ent.mid]));
           if (ent.model.standIn) whenMonster(ent.mid).then(() => this._arrive(ent));
         } else if (e.m === 'laurel') champion(this, ent, e);        // 비무장 문 옆에 선 지난주의 장원
         else {
@@ -314,7 +314,7 @@ export class Entities {
   // 뒤에서 빚던 모양이 다 되었다: 빈자리에 진짜 몸을 세운다
   _arrive(ent) {
     if (this.map.get(ent.id) !== ent || !ent.model.standIn) return;
-    const o = ent.group, m = ent.ally ? tameBeast(ent.mid) : createMonster(ent.mid), g = m.group, k = o.scale.x;
+    const o = ent.group, m = ent.ally ? tameBeast(ent.mid, { red: ent.mid === 'wolf', scale: ent.mini || 1 }) : createMonster(ent.mid), g = m.group, k = o.scale.x;
     m.inWorld = true; g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.multiplyScalar(k); g.visible = o.visible;
     this.scene.remove(o); this.scene.add(g);
     ent.model = m; ent.group = g; ent.height = (m.height || ent.height) * k; ent.olOn = true;

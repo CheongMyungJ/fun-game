@@ -291,6 +291,7 @@
 //               inv, eq, q, life, buffs, cds: { [k]: until }, dead: bool, rage, mods,
 //               sk: { r: { [스킬]: 단 }, t: { [스킬]: 비결 1|2 }, p: { [수련]: 단 } }, deeds: { cnt: { [셈]: 수 }, got: [받은 업적], title },
 //               dress: { sel: { [부위]: 고른 모습 }, own: [옷장에 있는 물건 id], dye: 물들인 빛깔 }, face: 생김새 부호(face.js),
+//               sg: 볼거리 { s: 찾은 것, day, d: 오늘 한 놀이, b: 가장 잘한 값, n } (shared/sights.js. 서로 주고받는 말은 server/game/sights.js 머리글),
 //               hs: { list: [{ id, c: 털빛, n: 이름, lv, xp, full: 배부름 }], on: 부를 말의 id } (shared/horses.js),
 //               home: 우리 집(shared/home.js newHome),
 //               ms: { own: { [동료]: { xp: 정, day, n: 그날 음식을 나눈 횟수 } }, on: [길동무, 던전 동무] } (shared/mates.js),

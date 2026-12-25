@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
 import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth, isDusk, isMiri, REED_CAMP, FALL, NIGHT, CRATERS } from '@shared/world.js';
 import { TOWN_TREES } from '@shared/town.js';
+import { SIGHTS } from '@shared/sights.js';
 import { TAVERNS, INN, innWorld } from '@shared/tavern.js';
 import { innBoxes } from '@shared/collision.js';
 import { hash2, fbm, smoothstep, lerp } from '@shared/noise.js';
@@ -263,6 +264,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     planted.get(k).push([name, x, z, sc]);
   }
 
+  const yards = SIGHTS.map((s) => [s.x, s.z, { stars: 17, kite: 17 }[s.act] || (s.act ? 12 : 7)]), nearSight = (x, z) => yards.some(([a, b, r]) => Math.abs(x - a) < r && Math.hypot(x - a, z - b) < r);      // 볼거리와 놀이마당은 비워 둔다
   for (let cz = 0; cz < CHUNKS_Z; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
     const buckets = new Map();     // 종류 → 행렬 배열
     const push = (key, m, x, z) => {
@@ -283,7 +285,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       const bi = biomeAt(x, z);
       if (DUNGEON_IDS.includes(bi.biome)) continue;
       if (h < 0.9 && bi.biome !== 'marsh') continue;
-      if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
+      if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z) || nearSight(x, z)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
       const north = isNorth(z), late = isDusk(z), miri = isMiri(z);
       if (late && Math.hypot(x - FALL.x, z - FALL.z) < FALL.r + 5) continue;
@@ -458,6 +460,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       structures.push({ obj, x: t.x, z: t.z, lines, big: true });
     } catch (e) { console.error('마을 살림 만들기 실패', t.id, e); }
   }
+  const marks = {};      // 놀이가 모양을 바꾸는 것(sightfx.js)
   for (const s of STRUCTURE_LIST) {
     if (s.decor || s.kind === 'tavern') continue;
     const def = STRUCTURES[s.kind];
@@ -470,7 +473,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
     lightsOf(obj); extras(obj);
-    if (s.kind === 'foldscreen') obj.add(screenArt());
+    if (s.kind === 'foldscreen') obj.add(screenArt()); if (s.kind === 'sandcastle' && s.s > 1) marks.castle = obj;
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
     if (def) ground(s, def);
@@ -503,7 +506,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   world3d.lights.build(); inns.lights();
 
   return {
-    root, inns, smoke,
+    root, inns, smoke, marks,
     // 봄을 되찾은 이에게는 지붕의 눈이 녹아 보인다
     setSpring(on) { for (const o of frosts) o.visible = !on; },
     // camDist: 카메라와 캐릭터 사이 거리. 그보다 가까운 물체만 비쳐 보이게 한다

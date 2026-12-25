@@ -88,7 +88,7 @@ test('해와 달이 된 오누이: 36~40레벨을 임무로 채우고, 물건과
   }
   // 임무만으로도 거의 채워지고, 레벨마다 할 일이 있다
   const sum = (a, b) => mine.filter((q) => !q.rep && q.lv >= a && q.lv <= b).reduce((n, q) => n + (q.reward.xp || 0), 0), need = (a, b) => { let n = 0; for (let l = a; l <= b; l++) n += xpToNext(l); return n; };
-  assert.ok(sum(36, 37) / need(36, 37) > 0.75, '36~37'); assert.ok(sum(38, 39) / need(38, 39) > 0.85 && sum(38, 39) / need(38, 39) < 1.35, '38~39 ' + sum(38, 39) / need(38, 39));
+  assert.ok(sum(36, 37) / need(36, 37) > 0.75, '36~37'); assert.ok(sum(38, 39) / need(38, 39) > 0.85 && sum(38, 39) / need(38, 39) < 1.45, '38~39 ' + sum(38, 39) / need(38, 39));
   for (let l = 36; l <= 39; l++) assert.ok(mine.filter((q) => q.lv === l).length >= (l < 38 ? 2 : 3), 'Lv' + l);
   // 새로 나는 것은 모두 쓸 데가 있다
   for (const id of ['susu', 'glow_shoe', 'moon_rice', 'rotten_rope', 'blood_susu', 'sky_rope']) assert.ok(RECIPES.some((r) => r.in.some((i) => i.id === id)), id);

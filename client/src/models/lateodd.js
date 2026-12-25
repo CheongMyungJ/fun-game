@@ -143,7 +143,7 @@ export function buildFowl(def, look) {
 }
 const _q = new THREE.Vector3(), _i = new THREE.Matrix4();
 class FowlModel extends Odd {
-  constructor(p) { super(p); const w = (n) => p.rig.world[p.rig.index[n]]; this.legs = SIDES.map(([n, s], i) => { const a = w('leg' + n), b = w('shin' + n), c = w('foot' + n); return { s, i, A: p.rig.index['leg' + n], K: p.rig.index['shin' + n], T: p.rig.index['foot' + n], hx: a.x, L1: Math.hypot(b.y - a.y, b.z - a.z), L2: Math.hypot(c.y - b.y, c.z - b.z), r1: Math.atan2(b.z - a.z, a.y - b.y), r2: Math.atan2(c.z - b.z, b.y - c.y), fy: c.y }; }); this.peck = 0; }
+  constructor(p) { super(p); const w = (n) => p.rig.world[p.rig.index[n]]; this.legs = SIDES.map(([n, s], i) => { const a = w('leg' + n), b = w('shin' + n), c = w('foot' + n); return { fi: this.I['foot' + n] * 3, ank: c.y ?? c[1], s, i, A: p.rig.index['leg' + n], K: p.rig.index['shin' + n], T: p.rig.index['foot' + n], hx: a.x, L1: Math.hypot(b.y - a.y, b.z - a.z), L2: Math.hypot(c.y - b.y, c.z - b.z), r1: Math.atan2(b.z - a.z, a.y - b.y), r2: Math.atan2(c.z - b.z, b.y - c.y), fy: c.y }; }); this.peck = 0; }
   locomotion(P, t, m, dt) {
     const I = this.I, rig = this.rig, D = this.proto.D, ck = this.proto.ck, z = ck ? 0.32 : 1; P.set(this.stance); this.stepK = m; this.cyc = (this.cyc + (this.dist || 0) / (D.step * 2) + dt * Math.min(1, Math.abs(this.turn || 0) * 2) * 0.9) % 1; const c = this.cyc, b2 = Math.sin(c * TAU * 2), s1 = Math.sin(c * TAU);
     P[rig.PY] += (0.012 * Math.sin(t * 2) + 0.055 * Math.abs(s1) * m - 0.03 * m) * z; P[I.hips * 3 + 2] += 0.07 * s1 * m; P[I.torso * 3] += 0.16 * m + 0.03 * Math.sin(t * 2); P[I.torso * 3 + 1] += 0.08 * s1 * m; P[I.torso * 3 + 2] -= this.turn * 0.12;

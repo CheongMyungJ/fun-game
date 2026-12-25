@@ -853,7 +853,7 @@ export const NPCS = [
   npc('merchant_reed', '도래', '떠돌이 장수', null, 341.8, -58.2, 2.2, ['shop', 'quest'], 'merchant', 'general3'),
 ];
 // 이 임무를 마친 사람에게만 보이는 이(after)
-export const npcHere = (n, done) => !n.after || done.includes(n.after);
+export const npcHere = (n, done) => (!n.after || done.includes(n.after)) && (!n.until || !done.includes(n.until));
 // 배를 타고 바다를 건넌다: 뱃사공 → 닿는 곳
 export const FERRY = {
   ferry_naru: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P },
@@ -899,7 +899,8 @@ NPCS.push(
 // 새로 드러난 땅의 사람들
 NPCS.push(
   npc('light_tail', '불씨 영감', '범꼬리 등대지기', null, -491.6, 188.6, 2.2, ['quest'], 'fisher', null, '범꼬리 등대'),
-  npc('salt_kim', '간수', '소금장이', null, -312.8, 435.4, P, ['quest'], 'groom', null, '소금밭'),
+  { ...npc('salt_kim', '간수', '소금장이', null, -312.8, 435.4, P, ['quest'], 'groom', null, '소금밭'), until: 'p7' },
+  { ...npc('salt_dad', '간수', '방패의 아버지', null, -72.4, 453.4, 2.4, [], 'groom', null, '연 언덕'), after: 'p7' },
   npc('kite_kid', '방패', '연 날리는 아이', null, -70, 451.6, 2.6, ['quest'], 'child', null, '연 언덕'),
   npc('goat_man', '바위솔', '산양 치는 이', null, -374.6, -908.6, 0.6, ['quest'], 'groom', null, '산양 고원'),
   npc('seal_kid', '흰코', '물범을 돌보는 아이', null, 419.6, -838.4, -0.6, ['quest'], 'magpie_kid', null, '물범 곶'),

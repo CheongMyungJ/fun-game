@@ -189,6 +189,12 @@ export class Sfx {
     s.start(t, Math.random() * 0.5, dur + 0.05);
   }
 
+  // 종: 종의 배음은 정수로 떨어지지 않는다. 낮은 소리가 오래 남는다
+  bell(hz, gain = 1) {
+    if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return;
+    for (const [r, g, d] of [[0.5, 0.1, 2.6], [1, 0.2, 2.1], [1.19, 0.05, 1.3], [2, 0.09, 1.1], [2.76, 0.055, 0.7], [5.4, 0.03, 0.3]]) this._tone('sine', hz * r, hz * r, d, g * gain, 0); this._noise('highpass', 5000, 3600, 0.03, 0.08 * gain, 0.8);
+  }
+
   // 달이 부르는 놀이 노래. 글자 열 개를 sec 초에 나누어, 마지막이 가까울수록 바짝 다가선다
   sing(sec) {
     if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return; const F = [440, 440, 392, 0, 440, 440, 0, 330, 392, 440, 392, 330];
@@ -386,6 +392,15 @@ export class Sfx {
       case 'coin': this._tone('triangle', 1250, 1250, 0.07, 0.14); this._tone('triangle', 1700, 1700, 0.12, 0.14, 0.06); break;
       case 'pickup': this._tone('sine', 700, 1050, 0.1, 0.16); break;
       case 'levelup': [523, 659, 784, 1047].forEach((f, i) => this._tone('triangle', f, f, 0.26, 0.2, i * 0.1)); this._noise('highpass', 4000, 8000, 0.5, 0.05, 0.7, 0.1); this._tone('sine', 131, 131, 0.5, 0.18); break;
+      case 'found': [587, 880, 1175, 1760].forEach((f, i) => { this._tone('sine', f, f, 0.75 - i * 0.08, 0.13, i * 0.085); this._tone('triangle', f / 2, f / 2, 0.4, 0.05, i * 0.085); }); N('highpass', 5200, 9000, 0.5, 0.035, 0.7, 0.2); break;
+      case 'sealbark': for (let i = 0; i < 3; i++) { this._tone('sawtooth', 300 + i * 24, 190, 0.17, 0.12, i * 0.26); this._noise('bandpass', 760, 420, 0.16, 0.2, 2.4, i * 0.26); } break;
+      case 'sealclap': for (let i = 0; i < 6; i++) this._noise('bandpass', 1250, 700, 0.06, 0.34, 1.1, i * 0.17); break;
+      case 'sandput': N('lowpass', 1600, 420, 0.13, 0.4, 0.7); N('highpass', 3600, 2400, 0.16, 0.07, 0.8, 0.02); T('sine', 190, 110, 0.1, 0.16); break;
+      case 'sandfall': N('highpass', 2600, 1100, 0.6, 0.15, 0.7); N('bandpass', 900, 260, 0.5, 0.22, 0.8, 0.05); break;
+      case 'lampup': [784, 988, 1175].forEach((f, i) => T('sine', f, f * 1.01, 0.8, 0.07, i * 0.16)); N('lowpass', 500, 1200, 0.5, 0.12, 0.7); break;
+      case 'starmiss': T('sine', 1500, 420, 0.3, 0.1); N('highpass', 4200, 2000, 0.2, 0.09, 0.8); break;
+      case 'windride': N('bandpass', 260, 1300, 1.6, 0.42, 0.8); N('bandpass', 700, 420, 5.5, 0.2, 0.6, 1.1); T('sine', 180, 420, 0.9, 0.07); break;
+      case 'whalesong': [[0, 130, 196, 3], [2.7, 220, 147, 3.4], [5.8, 110, 165, 2.6], [8.2, 262, 131, 4]].forEach(([at, a, b, d]) => { this._tone('sine', a, b, d, 0.24, at); this._tone('sine', a * 2.01, b * 1.99, d * 0.9, 0.06, at + 0.05); this._tone('triangle', a * 3, b * 3, d * 0.6, 0.018, at + 0.25); this._tone('sine', a, b, d, 0.07, at + 0.5); }); break;
       case 'quest': [659, 880, 1175].forEach((f, i) => this._tone('sine', f, f, 0.22, 0.18, i * 0.09)); break;
       case 'ui': this._tone('sine', 880, 660, 0.05, 0.1); break;
       case 'fail': this._tone('square', 220, 140, 0.2, 0.12); break;

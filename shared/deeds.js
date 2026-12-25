@@ -125,6 +125,18 @@ export const DEEDS = [
   D('farm2', '살림', 'reap', 300, '풍년', '텃밭에서 300번 거두기', 7000, [['food_bibim', 5]], { name: '농사꾼', mods: { regen: 3 } }),
   D('job1', '살림', 'job', 20, '믿고 맡기는 사이', '동료가 맡긴 일을 20번 마치기', 3000, [['essence', 40]], { name: '살림꾼', mods: { luck: 0.04 } }),
   D('tale1', '살림', 'tale', 1, '속마음을 듣다', '동료의 이야기를 한 마당 함께하기', 600, [['food_bibim', 2]]),
+  D('sight1', '탐험', 'sight', 5, '발길 닿는 대로', '볼거리 5곳 찾기', 800, [['essence', 12]]),
+  D('sight2', '탐험', 'sight', 18, '경치를 줍는 사람', '볼거리 18곳 찾기', 6000, [['essence', 60]], { name: '경치를 줍는', mods: { sta: 0.05 } }),
+  D('sight3', '탐험', 'sight', 32, '네 땅을 다 본 사람', '볼거리 32곳 모두 찾기', 40000, [['essence', 200]], { name: '네 땅을 다 본', mods: { mhp: 0.03, luck: 0.05 } }),
+  D('sightA', '탐험', 'sight0', 8, '범의 등을 걸은', '범의 땅의 볼거리 모두 찾기', 3000, [['essence', 30]], { name: '범의 등을 걸은', mods: { regen: 2 } }),
+  D('sightB', '탐험', 'sight1', 7, '할퀸 자국을 건넌', '흰뫼의 볼거리 모두 찾기', 10000, [['essence', 60]], { name: '할퀸 자국을 건넌', mods: { def: 0.03 } }),
+  D('sightC', '탐험', 'sight2', 8, '지지 않는 해 아래', '해거름의 볼거리 모두 찾기', 16000, [['essence', 90]], { name: '지지 않는 해 아래', mods: { gold: 0.06 } }),
+  D('sightD', '탐험', 'sight3', 9, '별의 강을 다 걸은', '미리내의 볼거리 모두 찾기', 24000, [['star_iron', 3]], { name: '별의 강을 다 걸은', mods: { mpr: 0.12, luck: 0.04 } }),
+  D('play1', '탐험', 'play', 10, '놀다 가세요', '볼거리의 놀이 10번 하기', 1200, [['food_ssuk', 3]]),
+  D('play2', '탐험', 'play', 100, '노는 게 제일 좋아', '볼거리의 놀이 100번 하기', 12000, [['essence', 100]], { name: '노는 게 제일 좋은', mods: { xp: 0.03 } }),
+  D('kite1', '탐험', 'play_kite', 250, '구름에 닿은 연', '연을 250자까지 날리기', 4000, [['essence', 40]], { name: '연줄을 쥔', mods: { sta: 0.05 } }),
+  D('bells1', '탐험', 'play_bells', 5, '다섯 가락을 외운 귀', '별종 다섯 가락을 모두 맞히기', 20000, [['star_iron', 3]], { name: '귀 밝은', mods: { cdr: 0.02 } }),
+  D('stars1', '탐험', 'play_stars', 12, '별을 다 받은 손', '별똥별 열두 개를 모두 받기', 20000, [['star_iron', 3]], { name: '별을 받은', mods: { crit: 0.02 } }),
   D('tale2', '살림', 'tale', 6, '이야기를 나눈 사이', '동료의 이야기를 여섯 마당 함께하기', 4000, [['essence', 40]], { name: '귀 기울이는', mods: { regen: 2 } }),
   D('tale3', '살림', 'tale', 12, '네 사람의 벗', '네 동료의 이야기를 모두 함께하기', 15000, [['essence', 120]], { name: '네 사람의 벗', mods: { atk: 0.02, mhp: 0.03 } }),
   D('trade', '살림', 'tradeSell', 150, '큰손', '다른 마을에 무역품 150개 팔기', 5000, [['food_feast', 2]], { name: '큰손', mods: { gold: 0.1 } }),
@@ -132,5 +144,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

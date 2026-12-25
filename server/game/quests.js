@@ -33,7 +33,8 @@ function matches(o, type, key) {
   if (o.type !== type) return false;
   switch (type) {
     case 'kill': return o.target === key;
-    case 'tal': case 'fold': case 'nm': return !o.k || o.k === key;
+    case 'tal': case 'fold': case 'nm': case 'play': return !o.k || o.k === key;
+    case 'look': return o.id === key;
     case 'mark': return false;      // 찾은 수를 그대로 센다(refreshCollect)
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;
@@ -90,6 +91,7 @@ export function handleQAccept(world, p, msg) {
   // 일에 쓸 물건을 쥐여 준다. 이미 가진 만큼은 뺀다(받았다 그만두기를 되풀이해도 쌓이지 않게)
   const give = (def.give || []).map(([id, n]) => ({ id, n: n - countItem(p.inv, id) })).filter((x) => x.n > 0);
   if (give.length && canAddAll(p.inv, give)) { world.send(p, { t: 'loot', items: giveItems(world, p, give), gold: 0, xp: 0 }); world.sendInv(p); }
+  p.sgAt = '';      // 이미 그 앞에 서 있어도 다시 센다
   world.sendQuests(p);
   world.sys(p, `의뢰 수락: ${def.name}`, 'good');
 }

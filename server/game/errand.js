@@ -63,7 +63,7 @@ function drop(world, sc, e) { if (e) { sc.props.delete(e); removePawn(world, e);
 function friend(world, sc, who, x, z, o = {}) {
   const foe = scaleDef(MONSTERS[sc.o.foes?.[0]?.find?.((v) => typeof v === 'string') || 'imp'], sc.lv);
   const e = createPawn(world, {
-    kind: 'e', type: who.prop || (who.mon ? 'm:' + who.mon : 'mate'), name: who.name, npcLook: who.look, ...(who.mate ? { classId: MATES[who.mate].cls, look: mateLook(who.mate, 1) } : who.lk ? { classId: who.cls, look: who.lk } : null), x, z, lv: sc.lv, guard: 0, ghost: who.ghost ? 1 : 0,
+    kind: 'e', type: who.prop || (who.mon ? 'm:' + who.mon + (who.sc ? '*' + who.sc : '') : 'mate'), name: who.name, npcLook: who.look, ...(who.mate ? { classId: MATES[who.mate].cls, look: mateLook(who.mate, 1) } : who.lk ? { classId: who.cls, look: who.lk } : null), x, z, lv: sc.lv, guard: 0, ghost: who.ghost ? 1 : 0,
     hp: Math.round(foe.atk * (who.hp || 13)), ...o,
   });
   sc.props.add(e);
@@ -236,14 +236,14 @@ const KIND = {
       sc.x = x; sc.z = z;
       sc.e = friend(world, sc, o.who, x, z, { r: r + Math.PI, onDeath: () => {
         sc.at = Math.max(0, (sc.wave > 0 ? o.foes[sc.wave - 1][0] * sc.len : 0) - 8);
-        fail(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 지쳐 주저앉았습니다. 잠시 뒤 다시 걷습니다.` : `${o.who.name}: ${o.who.say?.stay || '으악! …조금만 쉬었다 가요.'}`);
+        fail(world, sc, o.who.mon ? o.who.say?.stay || `${josa(o.who.name, '이')} 지쳐 주저앉았습니다. 잠시 뒤 다시 걷습니다.` : `${o.who.name}: ${o.who.say?.stay || '으악! …조금만 쉬었다 가요.'}`);
       } });
       sc.hud = { txt: `${o.who.name}에게 다가가세요`, v: Math.round((sc.d / sc.len) * 100) };
     },
     tick(world, sc, now, dt) {
       const e = sc.e, o = sc.o, [p, d] = closest(world, sc, e.x, e.z);
       if (!sc.go) {
-        if (d < 7.5) { sc.go = true; line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 꼬리를 흔들며 앞장섭니다.` : `${o.who.name}: ${o.who.say?.go || '이제 살았다! 같이 갑시다.'}`); }
+        if (d < 7.5) { sc.go = true; line(world, sc, o.who.mon ? o.who.say?.go || `${josa(o.who.name, '이')} 꼬리를 흔들며 앞장섭니다.` : `${o.who.name}: ${o.who.say?.go || '이제 살았다! 같이 갑시다.'}`); }
         else if (p && d < 20) halt(world, e, Math.atan2(p.x - e.x, p.z - e.z));
         return;
       }
@@ -263,9 +263,9 @@ const KIND = {
         sc.wave++;
         const [ax, az] = along(o.path, sc.seg, Math.min(sc.len, sc.d + 6));
         call(world, sc, w[1], w[2], ax, az, 11, e);
-        line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 으르렁거립니다. ${MONSTERS[w[1]].name}!` : `${o.who.name}: ${(o.who.say?.foe || '저, 저기! {}!').replace('{}', MONSTERS[w[1]].name)}`);
+        line(world, sc, o.who.mon ? (o.who.say?.foe || `${josa(o.who.name, '이')} 으르렁거립니다. {}!`).replace('{}', MONSTERS[w[1]].name) : `${o.who.name}: ${(o.who.say?.foe || '저, 저기! {}!').replace('{}', MONSTERS[w[1]].name)}`);
       }
-      if (sc.d >= sc.len) { halt(world, e); line(world, sc, o.who.mon ? `${josa(o.who.name, '이')} 새 굴에 닿았습니다.` : `${o.who.name}: ${o.who.say?.end || '여기까지면 됐소. 고맙소!'}`); credit(world, sc); }
+      if (sc.d >= sc.len) { halt(world, e); line(world, sc, o.who.mon ? o.who.say?.end || `${josa(o.who.name, '이')} 새 굴에 닿았습니다.` : `${o.who.name}: ${o.who.say?.end || '여기까지면 됐소. 고맙소!'}`); credit(world, sc); }
     },
   },
 
@@ -297,7 +297,7 @@ const KIND = {
       sc.hud = { txt: sc.eye === 2 ? '꼼짝 마세요!' : sc.eye === 1 ? '멈추세요…' : d < 5.5 ? '너무 가깝습니다' : d > 26 ? '놓치겠습니다' : o.label, v: Math.min(100, Math.round(sc.v / 4) * 4), eye: sc.eye, go: Math.round((sc.d / sc.len) * 20) * 5 };
       if (sc.v >= 100) return fail(world, sc, `${o.who.name}: 누구냐! …들켰습니다.`);
       if (sc.lost > 5) return fail(world, sc, '놓쳤습니다. 처음 자리로 돌아가 다시 기다려 보세요.');
-      if (sc.d >= sc.len) { line(world, sc, `${o.who.name}의 모습이 연기처럼 흔들립니다…!`); drop(world, sc, e); credit(world, sc); }
+      if (sc.d >= sc.len) { line(world, sc, o.who.say?.end || `${o.who.name}의 모습이 연기처럼 흔들립니다…!`); drop(world, sc, e); credit(world, sc); }
     },
     roam: (sc) => sc.go && !sc.wait,
   },

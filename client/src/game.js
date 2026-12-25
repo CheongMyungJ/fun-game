@@ -60,6 +60,7 @@ import { Weather } from './engine/weather.js';
 import { TitleScene, TITLE_DAY, DUSK_DAY, STAR_DAY } from './engine/titlescene.js';
 import { Fold } from './fold/index.js';
 import { Trace } from './trace.js';
+import { Sights } from './sights.js';
 import { Dream } from './dream/index.js';
 import { Arena } from './arena/index.js';
 import { Flank } from './flank.js';
@@ -98,7 +99,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.sights = new Sights(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -701,7 +702,7 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.nm.on && !this.trace.showing && !this.arena.locked;
+    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.nm.on && !this.trace.showing && !this.arena.locked && !this.sights.lock;
     this.pro.update(dt); this.fold.near(me);
 
     if (this.photo.on) this.photo.step(dt);
@@ -724,7 +725,7 @@ export class Game {
     this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
+    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena', 'sights']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
@@ -764,7 +765,7 @@ export class Game {
       this.music.setMood(moodOf({ tale: this.tale.mood, run: state.run, flee: this.pro.on && this.pro.step < 5, boss: h.b?.def || (far && MONSTERS[state.run?.boss]), area: a, dusk: isDusk(me.z) && !far, cold: this._frozen(a, me), miri: isMiri(me.z) && !far, night: this.world.night }));
     }
     this.cam.k = state.settings.shake ?? 1;
-    { const quiet = !!(pose || tale || this.talking || this.pro.cine || this.nm.on || this.home.decor.on || this.dream.hush); this.flank.update(!quiet && !this.fold.on); this.ledger.update(quiet); }
+    { const quiet = !!(pose || tale || this.talking || this.pro.cine || this.nm.on || this.home.decor.on || this.dream.hush || this.sights.lock); this.flank.update(!quiet && !this.fold.on); this.ledger.update(quiet); }
     this.hud.update(dt);
     this.coach.update(dt);
     this._autoQuality(dt);

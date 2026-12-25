@@ -14,6 +14,7 @@ import { josa } from '@shared/josa.js';
 import { HERDS } from '@shared/horses.js';
 import { JINE, JINE_NAME, JINE_PLACE, jineTime } from '@shared/jine.js';
 import { SPOTS, msToDusk } from '@shared/nightmarket.js';
+import { SIGHTS, PLAY, sightsOf, landFound, playedToday, SIGHT_LANDS } from '@shared/sights.js';
 import { questGoal } from '../nav.js';
 import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
@@ -23,7 +24,8 @@ import { getMapCanvas, worldToMap, mapToWorld } from './mapimage.js';
 const LAND_LV = [0, NORTH.lv, DUSK.lv, MIRI.lv];
 
 // ------------------------------------------------------------ 지도
-export function mapPanel(ctx) {
+export function mapPanel(ctx, arg) {
+  let tab = arg?.tab === 'sight' ? 'sight' : 'land';      // 땅 안내 | 볼거리 수첩
   let focus = null;
   let arrow = null, hereEl = null, route = null, mates = null;
   const bossRows = [];
@@ -74,11 +76,12 @@ export function mapPanel(ctx) {
     render() {
       if (painted !== land) { canvas.getContext('2d').drawImage(getMapCanvas(land), 0, 0, 512, 512); painted = land; }
       const pick = (id) => () => { focus = focus === id ? null : id; ctx.refresh(); };
-      const marks = [];
+      const marks = [], ln = LANDS.indexOf(land), got = state.sg?.s || [], mine = sightsOf(ln), sight = tab === 'sight', day = serverNow();
       for (const n of NPCS.filter((n) => here(n) && npcHere(n, state.quests.done || []))) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
-      for (const z of ZONES.filter(here)) {
+      if (sight) for (const s of mine) { const on = got.includes(s.id), todo = on && s.act && !playedToday(state.sg, s.act, day); marks.push(place(h('button', { class: 'map-sight' + (on ? ' on' : '') + (todo ? ' todo' : '') + (focus === s.id ? ' focus' : ''), title: on ? s.name : '아직 모르는 곳', onclick: pick(s.id), html: on ? uiIcon(s.act ? PLAY[s.act].icon : 'eye') : '?' }), s.x, s.z)); }
+      else for (const z of ZONES.filter(here)) {
         marks.push(place(h('button', { class: `map-zone ${z.calm ? 'rest' : levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          z.name, z.calm ? null : h('small', null, lvText(z.lv))), z.x, z.z));
+          z.name, z.calm ? null : h('small', null, lvText(z.lv))), Math.min(land.x + land.size * 0.43, Math.max(land.x - land.size * 0.41, z.x)), z.z));
       }
       if (land === LANDS[0]) {
         marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
@@ -86,11 +89,11 @@ export function mapPanel(ctx) {
       } else if (land === LANDS[1]) marks.push(place(h('span', { class: 'map-water ice' }, ICE[0].name), ICE[0].x, ICE[0].z));
       else if (land === LANDS[2]) marks.push(place(h('span', { class: 'map-water' }, '달그림자 못'), MILL.x, MILL.z + 32));
       else marks.push(place(h('span', { class: 'map-water' }, '은하 여울'), -196, -2196), place(h('span', { class: 'map-water' }, '밤의 구멍'), NIGHT.x, NIGHT.z + 22));
-      for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z));
+      if (!sight) for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z));
       for (const t of TOWNS.filter(here)) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }
-      for (const o of HERDS.filter(here)) marks.push(place(h('button', { class: 'map-herd', title: o.area, onclick: () => ctx.game?.nav?.toHerd(o), html: uiIcon('horse') }), o.x, o.z));
+      if (!sight) for (const o of HERDS.filter(here)) marks.push(place(h('button', { class: 'map-herd', title: o.area, onclick: () => ctx.game?.nav?.toHerd(o), html: uiIcon('horse') }), o.x, o.z));
       // 하고 있는 임무의 다음 갈 곳
       for (const id of Object.keys(state.quests.active || {})) {
         const g = questGoal(id);
@@ -120,8 +123,18 @@ export function mapPanel(ctx) {
         const el = h('span'); bossRows.push([s.m, el]);
         return h('div', { class: 'map-row' }, h('b', null, MONSTERS[s.m].name, h('small', null, ` Lv.${MONSTERS[s.m].lv}`)), el, goBtn(s.x, s.z + 16, MONSTERS[s.m].name));
       });
+      const lands = h('div', { class: 'seg map-lands' }, LANDS.map((l, i) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l !== LANDS[0] && state.me.lv < LAND_LV[i] ? h('small', null, ` Lv.${LAND_LV[i]}`) : null))),
+        tabs = h('div', { class: 'seg map-tabs' }, [['land', '땅 안내'], ['sight', '볼거리 수첩']].map(([id, n]) => h('button', { class: tab === id ? 'on' : '', onclick: () => { tab = id; focus = null; ctx.refresh(); } }, n, id === 'sight' ? h('small', null, ` ${landFound(state.sg || { s: [] }, ln)}/${mine.length}`) : null)));
+      if (sight) {
+        const row = (s) => {
+          const on = got.includes(s.id), done = s.act && playedToday(state.sg, s.act, day), b = s.act && { kite: `가장 높이 ${state.sg?.b.kite || 0}자`, bells: `가장 많이 ${state.sg?.b.bells || 0}가락`, stars: `가장 많이 ${state.sg?.b.stars || 0}개` }[s.act];
+          return h('button', { class: 'map-row sight' + (on ? '' : ' dim') + (focus === s.id ? ' focus' : ''), onclick: pick(s.id) }, h('i', { html: on ? uiIcon(s.act ? PLAY[s.act].icon : 'eye') : '?' }), h('b', null, on ? s.name : '아직 모르는 곳', h('small', null, ' ' + s.zone)), on && s.act ? h('span', { class: 'chip ' + (done ? '' : 'ok') }, done ? '오늘 함' : PLAY[s.act].name) : null,
+            focus === s.id ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: (e) => { e.stopPropagation(); ctx.game?.nav?.toSight(s.id); } }, '이동') : null, focus === s.id ? h('p', null, on ? s.text + (s.act ? ` ${PLAY[s.act].line}` + (b ? ` ${b}.` : '') : '') : '가까이 가 보면 수첩에 적힙니다.') : null);
+        };
+        return h('div', { class: 'map' }, map, h('div', { class: 'map-legend scroll', 'data-scroll': 'ms' }, lands, tabs, h('p', { class: 'map-tip' }, landFound(state.sg || { s: [] }, ln) === mine.length ? `${SIGHT_LANDS[ln].name}의 볼거리를 모두 찾았습니다. 놀이는 하루에 한 번씩 선물이 있습니다.` : `${SIGHT_LANDS[ln].name}의 이름난 자리를 찾아가 보세요. 지금까지 모두 ${got.length}/${SIGHTS.length}`), mine.map(row)));
+      }
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
-        h('div', { class: 'seg map-lands' }, LANDS.map((l, i) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l !== LANDS[0] && state.me.lv < LAND_LV[i] ? h('small', null, ` Lv.${LAND_LV[i]}`) : null))),
+        lands, tabs,
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
         state.me.lv >= 5 ? [h('h4', null, '도깨비 장'), h('div', { class: 'map-row' }, h('b', null, nk ? nk.name : '밤에만 섭니다'), h('span', { class: 'chip' }, nk ? `${Math.max(1, Math.ceil((state.nmk.until - now) / 60000))}분 남음` : `${Math.max(1, Math.ceil(msToDusk(state.day) / 60000))}분 뒤`), nk && here(nk) ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: nmGo }, '이동') : null)] : null,
         land === LANDS[0] && state.me.lv >= JINE.lv ? [h('h4', null, JINE_NAME), h('div', { class: 'map-row' }, h('b', null, JINE_PLACE), h('span', { class: 'chip' }, jon ? `지금 · ${Math.max(1, Math.ceil(jleft / 60000))}분 남음` : `${Math.max(1, Math.ceil(jleft / 60000))}분 뒤`), jon || jt.soon ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: jgo }, '가기') : goBtn(JINE.x + JINE.toad[0] * 1.15, JINE.z + JINE.toad[1] * 1.15, JINE_PLACE))] : null,

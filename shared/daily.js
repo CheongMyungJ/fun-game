@@ -22,6 +22,7 @@ export const OUTINGS = {
   fold: { name: '그림 속 산책', obj: { type: 'fold', n: 1 }, can: (p) => p.q.done.includes('w1') },
   dungeon: { name: '깊은 곳 다녀오기', obj: { type: 'dungeon', n: 1 }, can: (p) => p.lv >= 12 },
   jine: { name: '지네골 원정', obj: { type: 'event', k: 'jine', kind: 'jine', n: 1 }, can: (p) => p.lv >= 20 },
+  play: { name: '볼거리에서 한 판', obj: { type: 'play', n: 2 }, can: (p) => p.sg?.s.length >= 1 },
   gogae: { name: '떡 셋 들고 밤마실', obj: { type: 'gogae', n: 3 }, can: (p) => p.lv >= 40 },
 };
 export const OUTING_IDS = Object.keys(OUTINGS);
@@ -61,6 +62,7 @@ export function dailyLabel(o) {
     case 'trial': return '산군의 시련에서 층 넘기';
     case 'event': return o.kind === 'jine' ? '천 마디 지네 쓰러뜨리기' : '돌발 사건 거들기';
     case 'gogae': return '끝없는 고개 넘기';
+    case 'play': return '볼거리에서 놀이 즐기기';
     case 'nm': return '도깨비 장에서 값 치르기';
     case 'tal': return '부적 그려 쓰기';
     case 'fold': return '병풍 한 폭 끝까지 걷기';

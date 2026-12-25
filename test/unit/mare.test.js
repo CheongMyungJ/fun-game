@@ -55,7 +55,7 @@ test('악몽: 안전한 곳 밖은 구르기로도 피할 수 없다. 가짜 등
 });
 
 test('악몽: 구슬이 닿으면 낫고 세지며, 깨뜨리면 사라진다. 불씨는 우두머리의 자세를 흔든다', () => {
-  const { s, p, m, M } = ring('gumiho', 'gu_orb', 6); assert.equal(m.mare.orbs.size, 3); m.hp = m.mhp * 0.5; const [e] = [...m.mare.orbs]; assert.equal(e.type, 'mare_orb'); killMonster(s.w, e, p); s.run(0.1); assert.equal(m.mare.orbs.size, 2); assert.equal(s.got(p, 'loot').length, 0, '구슬에는 전리품이 없다');
+  const { s, p, m, M } = ring('gumiho', 'gu_orb', 6); assert.equal(m.mare.orbs.size, 3); m.hp = m.mhp * 0.5; const [e] = [...m.mare.orbs]; assert.equal(e.type, 'mare_orb'); const had = s.got(p, 'loot').length; killMonster(s.w, e, p); s.run(0.1); assert.equal(m.mare.orbs.size, 2); assert.equal(s.got(p, 'loot').length, had, '구슬에는 전리품이 없다');
   s.run(M.d / M.v + 1); assert.equal(m.mare.orbs.size, 0); assert.equal(mare(p, 'eat').length, 2); assert.ok(Math.abs(m.hp / m.mhp - (0.5 + 2 * M.heal)) < 0.01); assert.ok(m.atkMul > 1.1);
   cast(s.w, m, 'gu_orb'); assert.equal(m.mare.orbs.size, 3); removeMonster(s.w, m); assert.equal(m.mare.orbs.size, 0); s.run(0.2); assert.ok(![...s.w.monsters.values()].some((x) => x.type === 'mare_orb' && !x.dead)); assert.ok(mare(p, 'stop').length);
   const q = ring('dokkaebi_boss', 'do_ember', 2.5); assert.deepEqual(mare(q.p, 'go')[0].who, [q.p.id]); q.m.dmgBy.set(q.p.id, 1); q.s.run(q.M.T + 0.1); assert.equal(mare(q.p, 'drop')[0].pts.length, 1); q.s.put(q.p, q.p.x, q.p.z - 8); q.s.run(q.M.fuse + 0.2); assert.equal(q.s.got(q.p, 'hit', (x) => x.g === q.p.id).length, 0); assert.ok(q.m.poise >= q.m.poiseMax * 0.4); assert.equal(mare(q.p, 'back').length, 1);

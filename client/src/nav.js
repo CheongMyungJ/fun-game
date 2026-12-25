@@ -2,6 +2,7 @@
 import { innAt } from '@shared/tavern.js';
 import { josa } from '@shared/josa.js';
 import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, DUSK, MIRI, FERRY, isNorth, landNo, ferryman, fishingSpotAt, generateNodes, terrainHeight } from '@shared/world.js';
+import { SIGHTS, SIGHT_BY_ID, PLAY, playSight } from '@shared/sights.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { ITEMS, RECIPES, FISH_TABLE } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, slayName } from '@shared/quests.js';
@@ -114,11 +115,16 @@ const shoreGoal = (s, label) => { const p = s && nearestWalkable(s.x, s.z, 120);
 // 병풍 앞. 닿으면 그 폭을 고른 채 창이 열린다
 function foldGoal(n = -1) { const p = game.fold.front(Math.max(0, n)); return { type: 'panelAt', panel: 'fold', arg: n < 0 ? undefined : n, x: p.x, z: p.z, r: 1.6, label: '낡은 병풍', area: '범골' }; }
 
+// 볼거리 앞. 놀이가 있으면 단추가 뜨는 데까지 다가간다
+export const sightGoal = (s) => { if (!s) return null; const p = nearestWalkable(s.x, s.z, 40) || s; return { type: 'point', x: p.x, z: p.z, r: s.act ? Math.min(3, PLAY[s.act].reach - 2) : 3, label: s.name, area: s.zone }; };
+
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
     case 'tal': return huntGoal(prey());
     case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
     case 'nm': return o.k === 'fish' && !state.nm.f ? fishGoal() : game.nm.goal(o.k);
+    case 'look': return sightGoal(SIGHT_BY_ID[o.k]);
+    case 'play': return sightGoal(o.k ? playSight(o.k) : nearest(SIGHTS.filter((s) => s.act && lands(s.z) && (state.sg?.s.includes(s.id)))) || nearest(SIGHTS.filter((s) => s.act && lands(s.z))));
     case 'fold': return foldGoal(PANELS.findIndex((p) => p.id === o.k));
     case 'soul': return game.trace.goal();
     case 'teller': return roleGoal('teller');
@@ -210,6 +216,7 @@ export class Navigator {
     return this.go(dailyGoal(i), () => { const d = state.daily; return !d || d.day !== day || d.p[i] >= dailyOf(d)[i].obj.n; });
   }
 
+  toSight(id) { return this.go(sightGoal(SIGHT_BY_ID[id])); }
   toEvent(id) { return this.go(eventGoal(id)); }
   // 할 거리 길잡이에서 고른 것으로(shared/guide.js 의 go)
   toGuide(to) {

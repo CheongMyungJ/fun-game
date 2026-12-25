@@ -23,10 +23,11 @@
 //   { type:'riddle', pts, n:pts 수, foe:[몬스터, 수], who?, prop? } 말하는 장승(who)의 수수께끼. 틀리면 요괴가 나온다
 //   { type:'steal', prop, pts, n:pts 수, foe, label }  놈들 틈에서 물건을 되찾는다. 집어 들면 둘레의 놈들이 알아챈다
 //   { type:'courier', to: NPC id, at:[x,z], sec, frail, foe:[몬스터, 수], n:1, label }  시간 안에 짐을 나른다. 맞으면 금이 가고 무기를 쓰면 떨어뜨린다
-//      who.say 는 길동무가 걷다가 하는 말({ go 출발, foe 놈들이 나타났을 때({} 는 몬스터 이름), stay 쓰러졌을 때, end 다 왔을 때 }), who.mon 이면 몬스터의 모습을 한 길동무, who.lk·cls 면 겉모습 글로 지은 사람
+//      who.say 는 길동무가 걷다가 하는 말({ go 출발, foe 놈들이 나타났을 때({} 는 몬스터 이름), stay 쓰러졌을 때, end 다 왔을 때 }), who.mon 이면 몬스터의 모습을 한 길동무(sc 크기), who.lk·cls 면 겉모습 글로 지은 사람
 //   { type:'tal', k?, n }  부적 그리기(k 무늬)    { type:'mark', k, n }  숨은 자리 찾기(이제까지 찾은 수를 그대로 센다, forms.js SECRETS)
 //   { type:'nm', k, n }  도깨비 밤장(k: see 찾아가기 | ssireum | dance | fish | shade | club | buy 값 치르기, shared/nightmarket.js)
 //   { type:'fold', k, n }  병풍 속 그림 끝내기(k 폭, shared/folding.js)    mark 의 k 가 'seal' 이면 그 도장 수
+//   { type:'look', id, n:1 }  볼거리 앞에 가 보기    { type:'play', k?, n }  볼거리의 놀이 한 판(shared/sights.js)
 //   { type:'scare'|'shell'|'dig'|'fly', n }  범으로 마을 사람 놀래기, 수달로 조개 줍기, 여우로 땅 파기, 두루미로 난 거리(m)
 //   { type:'defend', at, who:{name, prop|look}, sec, foes:[[몬스터, 수]…], n:1 }  sec 초 동안 지킨다
 // 목표가 없는 퀘스트는 turnIn NPC 에게 가서 말을 걸면 완료(심부름/이동).
@@ -44,6 +45,8 @@ import { TALE_QUESTS } from './matestory.js';
 import { PATTERNS } from './talisman.js';
 import { SECRET_KINDS } from './forms.js';
 import { PANEL_BY_ID } from './folding.js';
+import { SIGHT_BY_ID, PLAY } from './sights.js';
+import { landQuests } from './landquests.js';
 import { josa } from './josa.js';
 
 const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
@@ -623,6 +626,7 @@ export const QUESTS = [
   Q('r21', '부릅뜬 어둑이', 'boat_star', 48, 'm45', [{ type: 'slay', m: 'murk', name: '부릅뜬', elite: 'sturdy', at: [70, -2346], n: 1 }],
     { xp: 80000, gold: 9000, items: [['star_iron', 1]] },
     { offer: '밤의 끝에 유난히 눈이 큰 어둑이가 있어. 배에서도 보일 만큼 커졌더라고. 누가 자꾸 쳐다봤나 봐. 좀 쪼그라뜨려 줄래?', progress: '커지면 등을 돌려! 쪼그라들면 돌아서서 혼내 주고.', done: '수평선이 다시 보이네! 근데 내일이면 또 누가 쳐다보고 있을걸.' }, null, 0.2),
+  ...landQuests(Q),
 ];
 // 동료의 이야기(matestory.js)에서 맡는 들판의 일도 같은 자리에서 찾는다
 export const QUEST_BY_ID = Object.fromEntries([...QUESTS, ...TALE_QUESTS].map((q) => [q.id, q]));
@@ -673,6 +677,8 @@ export function objectiveLabel(o) {
     case 'fold': return `병풍 속 ${josa(PANEL_BY_ID[o.k].name, '을')} 끝까지 가기`;
     case 'nm': return { see: '밤에 서는 도깨비 장 찾아가기', ssireum: '도깨비와 씨름해서 이기기', dance: '도깨비 장단 끝까지 맞추기', fish: '오늘 낚은 물고기를 저울에 올리기', buy: '도깨비 장에서 값 치르기', shade: '그림자 맡기기', club: '방망이 두드려 달라고 하기' }[o.k];
     case 'mark': return o.k === 'seal' ? '병풍의 도장 모으기' : o.k === 'tal' ? '부적 자리 찾아 그리기' : `${SECRET_KINDS[o.k].name} 찾기`;
+    case 'look': return `${josa(SIGHT_BY_ID[o.id].name, '을')} 찾아가기`;
+    case 'play': return o.k ? PLAY[o.k].name : '볼거리에서 놀이 하기';
     case 'scare': return '범의 모습으로 마을 사람 놀래기';
     case 'shell': return '물 밑의 조개 줍기';
     case 'dig': return '냄새를 따라가 땅 파기';

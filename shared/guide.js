@@ -4,7 +4,7 @@
 //     k: ready 받을 것이 있다 | now 지금만 된다 | new 아직 시작하지 않았다 | day 오늘 할 몫이 남았다 | free 언제든 | done 오늘은 다 했다 | off 보여 줄 것이 없다
 //   go: { quest } 임무로 | { obj } 목표가 있는 곳으로 | { panel, arg } 창 | { npc } | { nm: 1 } 밤장 | { event } | { photo: 1 }
 import { QUESTS, QUEST_BY_ID } from './quests.js';
-import { NPC_BY_ID, npcPlace, SPAWNS } from './world.js';
+import { NPC_BY_ID, npcPlace, SPAWNS, landNo } from './world.js';
 import { MONSTERS } from './monsters.js';
 import { DUNGEONS, DUNGEON_IDS } from './dungeons.js';
 import { PANELS, SEAL_MAX, sealCount, panelOpen, doneToday } from './folding.js';
@@ -27,6 +27,7 @@ import { INSIGHT, insightLeft, insightCost } from './insight.js';
 import { BIMU, tierOf, bimuLeft } from './bimu.js';
 import { JINE, JINE_NAME, jineTime } from './jine.js';
 import { RELICS, RELIC_IDS, makeCost } from './relics.js';
+import { SIGHTS, sightsOf, landFound, PLAY, playedToday, SIGHT_LANDS } from './sights.js';
 import { josa } from './josa.js';
 
 const has = (S, id) => (S.quests.done || []).includes(id), on = (S, id) => !!S.quests.active?.[id];
@@ -58,6 +59,12 @@ export const ACTS = [
   { id: 'fish', lv: 1, cat: 'life', ic: 'g_fish', c: '#4fb8e8', name: '낚시', line: '줄을 당기고 늦추며 낚고, 도감에 크기를 남긴다',
     look(S) { const b = S.life?.book || {}, n = FISH_IDS.filter((k) => b[k]).length; return { k: 'free', t: `도감 ${n} / ${FISH_IDS.length}`, go: { obj: { type: 'fish' } } }; } },
   { id: 'photo', lv: 1, cat: 'play', ic: 'g_photo', c: '#ff9ac0', name: '사진 찍기', line: '자세와 표정, 빛과 틀을 골라 한 장 남긴다', look: () => ({ k: 'free', t: '풍경 좋은 곳에서 찍어 보세요', go: { photo: 1 } }) },
+  { id: 'sight', lv: 1, cat: 'play', ic: 'g_sight', c: '#8fd0c0', name: '볼거리 수첩', line: '네 땅의 이름난 자리를 찾아가, 그곳에서만 되는 놀이를 한다',
+    look(S, now) {
+      if (!S.sg) return { k: 'off' }; const l = landNo(S.me.z), all = sightsOf(l), got = landFound(S.sg, l), go = { panel: 'map', arg: { tab: 'sight' } }, todo = all.filter((s) => s.act && S.sg.s.includes(s.id) && !playedToday(S.sg, s.act, now));
+      if (got < all.length) return { k: got ? 'free' : 'new', t: `${SIGHT_LANDS[l].name}의 볼거리 ${got}/${all.length}`, go };
+      return todo.length ? { k: 'day', t: `오늘 아직 안 한 놀이: ${todo.map((s) => PLAY[s.act].name).join(', ')}`, go } : { k: 'free', t: `볼거리 ${S.sg.s.length}/${SIGHTS.length}`, go };
+    } },
   { id: 'mates', lv: 2, cat: 'folk', ic: 'g_mates', c: '#7fd08a', name: '동료', line: '함께 싸우고, 정이 들면 저마다의 이야기를 들려준다',
     look(S) { const n = MATE_IDS.filter((k) => S.mates?.own?.[k]).length; return n ? { k: 'free', t: n < MATE_IDS.length ? `함께하는 동료 ${n}명 · 다음은 ${MATES[MATE_IDS.find((k) => !S.mates.own[k])].name}` : '네 사람 모두와 함께합니다', go: { panel: 'mates' } } : start(S, ['f1']) || { k: 'new', t: '범골 촌장의 이야기를 따라가면 만납니다', go: { panel: 'mates' } }; } },
   { id: 'chest', lv: 4, cat: 'play', ic: 'g_chest', c: '#e0a860', name: '궤짝 찾기', line: '들판 구석에 숨은 보물 궤짝', look: () => ({ k: 'free', t: '가까운 궤짝으로 데려다줍니다', go: { obj: { type: 'chest' } } }) },

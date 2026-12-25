@@ -111,7 +111,8 @@ export class PlayerController {
     const F = this.game.forms;
     if (me.sta < STAMINA_MAX && !F.tired) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
-    if (ent.leap) { this.aloft(dt); return; }
+    if (ent.leap || this.game.sights.play?.k === 'fly') { this.aloft(dt); return; }
+    if (this.game.sights.lock) { this.vx = this.vz = 0; this.action = this.dodge = this.buffer = null; ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; }      // 연을 날리거나 모래를 쌓는 동안
     if (this.drag) { this._drag(dt); return; }
 
     const mv = this.game.input.getMove(mv2);
@@ -513,7 +514,8 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
-    if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
+    if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
+    else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
     if (!it && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
@@ -527,6 +529,7 @@ export class PlayerController {
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
     if (it.type === 'fold') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('fold'); return; }
     if (it.type === 'nm') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.nm.open(it.key); return; }
+    if (it.type === 'sight') { this.attackHeld = false; this.game.sights.act(it); return; }
     if (it.type === 'soul') { if (this.busy() || this.dodge) return; this.attackHeld = false; this.game.riding.off(); this.game.trace.soothe(it.key); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }

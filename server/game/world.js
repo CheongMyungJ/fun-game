@@ -31,6 +31,7 @@ import { pawnMsg } from './pawns.js';
 import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
 import { horseLook } from '../../shared/horses.js';
 import { innMsg, innSecond, standUp } from './inn.js';
+import { sightsInit, sightsOut, sightSecond, sightsSecond } from './sights.js';
 import { emoteOf } from './emote.js';
 import { updateMates, matesSecond, syncBand, clearBand } from './mates.js';
 import { updateEffects } from './effects.js';
@@ -99,6 +100,7 @@ export class World {
     this.nm = null;               // 오늘 밤의 도깨비 장(nightmarket.js)
     this.inns = new Map();        // 주막의 상에 차려 놓은 음식(inn.js)
     this.nextEventAt = this.now + 90000;
+    sightsInit(this);
     togetherInit(this);           // 친구·문파·장터·우편
 
     // 몬스터 스폰 자리
@@ -307,7 +309,7 @@ export class World {
     const now = this.clock();
     this.now = now;
     const p = createPlayer(this.nextId++, ws, row, acc, now);
-    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg), nm: marketMsg(this) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
+    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg), nm: marketMsg(this), sights: sightsOut(this) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
     for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
     p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
@@ -489,6 +491,7 @@ export class World {
     try { updateBimuQueue(this, now); bimuSecond(this); } catch (e) { this.fail('비무 대회', e); }
     try { updateNight(this, now); } catch (e) { this.fail('도깨비 장', e); }
     try { jineSecond(this, now); } catch (e) { this.fail('천 마디 지네', e); }
+    sightsSecond(this, now);
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);
     if (day !== this.day) {
@@ -499,6 +502,7 @@ export class World {
     for (const p of this.players.values()) {
       try { matesSecond(this, p, now); } catch (e) { this.fail('동료 살피기', e); }
       innSecond(this, p, now);
+      try { sightSecond(this, p); } catch (e) { this.fail('볼거리', e); }
       if (p.form) formSecond(this, p);
       if (p.draw && now > p.draw.until + 600) closeDraw(this, p, 'late');
       if (now >= p.nextSaveAt) { p.nextSaveAt = now + 30000; this.savePlayer(p); }
