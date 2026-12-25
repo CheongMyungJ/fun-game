@@ -85,7 +85,7 @@ export class Gogae extends BossStage {
     const me = this.game.ents.me; this._halt(); if (!me) return; this.game.hud.hideDeath();
     const v = this.v, a = atan2(v.x - me.x, v.z - me.z), far = hypot(v.x - me.x, v.z - me.z), r = far < 4 ? GATE : a, x = me.x + sin(r) * 4.6, z = me.z + cos(r) * 4.6; this._sit('beg', x, z, r + PI); this.game.sfx.play('growl', { gain: 0.8 }); this.say = isTiger(m.k) ? '다음 고개는 내가 직접 막겠다. 값은 먼저 내거라.' : m.k === 2 ? TIGER_SAYS[0] : any(TIGER_SAYS);
     const y = groundAt(x, z), y0 = me.y, side = 0.62, X = (x + me.x) / 2, Z = (z + me.z) / 2; ents_face(me, r);
-    this._play([{ sec: 60, cam: (t) => { const k = ease(min(1, t / 1.6)); return cut(r + PI + side * (1.5 - 0.5 * k) - PI, 0.06 + 0.05 * (1 - k), 9.4 - 1.3 * k, X + (x - X) * 0.4 * k, (y + y0) / 2 + 0.5, Z + (z - Z) * 0.4 * k, 44); } }]);
+    this._play([{ sec: 60, cam: (t) => { const k = ease(min(1, t / 1.6)); return cut(r + PI + side * (1.5 - 0.5 * k) - PI, 0.19 + 0.05 * (1 - k), 9.2 - 1.3 * k, X + (x - X) * 0.4 * k, (y + y0) / 2 + 0.45, Z + (z - Z) * 0.4 * k, 44); } }]);
     this.hud.toll(m, this.say);
   }
   _on_paid(m) {

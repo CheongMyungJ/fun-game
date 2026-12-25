@@ -18,7 +18,7 @@
 .jine-chip.hidden { display: none; } .jine-chip svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); padding: 4px; border-radius: 50%; background: linear-gradient(160deg, #e8434a, #8a1f3a); fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; } .jine-chip svg .l { stroke-width: 1.6; stroke: #ffc873; }
 .jine-chip b { display: block; font-size: calc(12.5 * var(--u)); font-weight: 800; line-height: 1.25; } .jine-chip em { display: block; font-style: normal; font-size: calc(11 * var(--u)); color: #ffd0b0; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .jine-chip.live:not([data-k=home]) { animation: jc-glow 0.9s infinite alternate; } @keyframes jc-glow { to { box-shadow: 0 0 0 2px #ff8a5a, 0 0 20px rgba(255, 100, 70, 0.7); } } .jine-chip[data-k=home] svg { background: linear-gradient(160deg, #46b89a, #1f6a62); } .jine-chip[data-k=home] em { color: #bff0dc; }
-.in-bimu .jine-chip, .in-jine .jine-chip, .hud-boss:not(.hidden) ~ .jine-chip, .hud-scene:not(.hidden) ~ .jine-chip { top: calc(66 * var(--u) + var(--safe-t)); } .in-bimu .jine-chip { display: none; }
+.in-bimu .jine-chip, .in-jine .jine-chip, .hud-scene:not(.hidden) ~ .jine-chip { top: calc(66 * var(--u) + var(--safe-t)); } .in-bimu .jine-chip, .hud-boss:not(.hidden) ~ .jine-chip { display: none; }
 
 .jine-red { position: fixed; inset: 0; pointer-events: none; opacity: 0; display: none; background: radial-gradient(ellipse at 50% 52%, rgba(190, 30, 40, 0.1) 18%, rgba(168, 22, 34, 0.5) 74%, rgba(110, 10, 24, 0.82)); }
 

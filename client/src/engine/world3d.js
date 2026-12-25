@@ -153,13 +153,13 @@ export class World3D {
         vec3 miri(vec3 col, vec3 d) {
           float h = d.y, up = smoothstep(0.0, 0.2, h);
           vec3 gn = vec3(0.0800, 0.7998, 0.5949), gt = vec3(0.9911, 0.0000, -0.1333);
-          float gd = dot(d, gn), along = atan(dot(d, cross(gt, gn)), dot(d, gt));
-          vec2 gq = vec2(along * 0.55, gd * 0.9);
-          float n1 = texture2D(uNoise, gq * 0.8 + 0.13).r, n2 = texture2D(uNoise, gq * 2.3 + 0.4).g;
+          // along 은 한 바퀴를 1 로 센 자리. 무늬가 한 바퀴에 꼭 맞게 되풀이되어 이은 자국이 없고, 끊기는 곳도 은하가 없는 땅 아래쪽이다
+          float gd = dot(d, gn), along = atan(dot(d, gt), -dot(d, cross(gt, gn))) / 6.2831853 - 0.25;
+          float n1 = texture2D(uNoise, vec2(along * 3.0, gd * 0.72) + 0.13).r, n2 = texture2D(uNoise, vec2(along * 8.0, gd * 2.07) + 0.4).g;
           #ifdef LITE
           float n3 = n2, lane = 0.0;
           #else
-          float n3 = texture2D(uNoise, gq * 5.6 + 0.7).a, lane = smoothstep(0.46, 0.62, texture2D(uNoise, vec2(along * 0.9 + 0.3, gd * 2.4 + 0.2)).r) * exp(-pow((gd + 0.02) * 8.0, 2.0));
+          float n3 = texture2D(uNoise, vec2(along * 19.0, gd * 5.04) + 0.7).a, lane = smoothstep(0.46, 0.62, texture2D(uNoise, vec2(along * 6.0 + 0.3, gd * 2.4 + 0.2)).r) * exp(-pow((gd + 0.02) * 8.0, 2.0));
           #endif
           float cl = n1 * 0.5 + n2 * 0.32 + n3 * 0.18, w = exp(-pow(gd * 2.7, 2.0)), core = exp(-pow(gd * 7.0, 2.0));
           vec3 g = vec3(0.10, 0.14, 0.62) * w * smoothstep(0.2, 0.72, cl) + vec3(0.52, 0.2, 0.62) * w * w * smoothstep(0.42, 0.74, cl) * 0.9 + vec3(1.0, 0.8, 0.66) * core * smoothstep(0.36, 0.78, cl) * 0.95;

@@ -24,7 +24,7 @@
 
 /* 떡장수의 창 */
 .gp { display: flex; gap: 14px; flex: 1; min-height: 0; }
-.gp-road { position: relative; flex: 0 0 46%; min-width: 0; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #141a40, #33306e 58%, #6a4a86); } .gp-road svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gp-road { position: relative; flex: 0 0 46%; min-width: 0; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #141a40, #33306e 58%, #6a4a86); } .gp-road svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .gp-road > small { position: absolute; right: 10px; bottom: 9px; padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; background: rgba(10, 8, 34, 0.62); color: #fff; }
 .gp-road .stop { cursor: pointer; } .gp-road .stop circle { fill: #2a2a5e; stroke: #cfd6ff; stroke-width: 1.4; } .gp-road .stop text { font-size: 8.500px; font-weight: 800; fill: #fff; text-anchor: middle; } .gp-road .stop.boss circle { fill: #d8442f; stroke: #ffd98a; } .gp-road .stop.tiger circle { fill: #ff9a3a; stroke: #fff; } .gp-road .stop.did circle { fill: #ffd76a; stroke: #fff; } .gp-road .stop.did text { fill: #4a2a10; } .gp-road .stop.on circle { stroke-width: 3; stroke: #fff; }
 .gp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; } .gp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; } .gp-list > *, .gp-main > .tr-go, .gp-main > p { flex: none; margin-top: 0; margin-bottom: 0; }
