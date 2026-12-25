@@ -241,7 +241,10 @@ function chase(world, m, now, dt) {
   const def = m.def;
   let t = bodyOf(world, m.target);
   const dHome = Math.hypot(m.x - m.hx, m.z - m.hz);
-  if (dHome > def.leash && !m.run) return startReturn(world, m, now);
+  // 제 돌진이나 도약으로 울타리를 넘었을 때는, 싸우던 상대가 안에 있으면 돌아서지 않고 다시 쫓는다(돌아서면 체력이 다 차 버린다).
+  // 물에 막혀 6초 동안 못 돌아오면 그때는 물러간다
+  if (dHome <= def.leash || m.run) m.overAt = 0;
+  else { m.overAt ||= now; if (now - m.overAt > 6000 || !validTarget(t) || Math.hypot(t.x - m.hx, t.z - m.hz) > def.leash - 2) { m.overAt = 0; return startReturn(world, m, now); } }
   if (!validTarget(t)) {
     // 싸우던 상대가 숨었으면 바로 돌아서지 않고 잠시 두리번거린다
     const hid = t && !t.dead && !t.gone && t.st & ST_STEALTH && Math.hypot(t.x - m.x, t.z - m.z) < def.leash;

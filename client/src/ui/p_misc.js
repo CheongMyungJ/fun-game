@@ -20,6 +20,8 @@ import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
 import { VERSION, canInstall, install, isStandalone, isIos } from '../version.js';
 import { getMapCanvas, worldToMap, mapToWorld } from './mapimage.js';
+// 지도 이름표가 서로 덮지 않게 비켜 놓는 만큼
+const NUDGE = { dune: [-46, -18], salt: [10, -58] };
 
 const LAND_LV = [0, NORTH.lv, DUSK.lv, MIRI.lv];
 
@@ -81,15 +83,15 @@ export function mapPanel(ctx, arg) {
       if (sight) for (const s of mine) { const on = got.includes(s.id), todo = on && s.act && !playedToday(state.sg, s.act, day); marks.push(place(h('button', { class: 'map-sight' + (on ? ' on' : '') + (todo ? ' todo' : '') + (focus === s.id ? ' focus' : ''), title: on ? s.name : '아직 모르는 곳', onclick: pick(s.id), html: on ? uiIcon(s.act ? PLAY[s.act].icon : 'eye') : '?' }), s.x, s.z)); }
       else for (const z of ZONES.filter(here)) {
         marks.push(place(h('button', { class: `map-zone ${z.calm ? 'rest' : levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          z.name, z.calm ? null : h('small', null, lvText(z.lv))), Math.min(land.x + land.size * 0.43, Math.max(land.x - land.size * 0.41, z.x)), z.z));
+          z.name, z.calm ? null : h('small', null, lvText(z.lv))), Math.min(land.x + land.size * 0.41, Math.max(land.x - land.size * 0.375, z.x + (NUDGE[z.id]?.[0] || 0))), z.z + (NUDGE[z.id]?.[1] || 0)));
       }
       if (land === LANDS[0]) {
         marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
         marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
       } else if (land === LANDS[1]) marks.push(place(h('span', { class: 'map-water ice' }, ICE[0].name), ICE[0].x, ICE[0].z));
       else if (land === LANDS[2]) marks.push(place(h('span', { class: 'map-water' }, '달그림자 못'), MILL.x, MILL.z + 32));
-      else marks.push(place(h('span', { class: 'map-water' }, '은하 여울'), -196, -2196), place(h('span', { class: 'map-water' }, '밤의 구멍'), NIGHT.x, NIGHT.z + 22));
-      if (!sight) for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z));
+      else marks.push(place(h('span', { class: 'map-water' }, '은하 여울'), -196, -2196), place(h('span', { class: 'map-water' }, '밤의 구멍'), NIGHT.x, NIGHT.z - land.size * 0.072));
+      if (!sight) for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z + (land === LANDS[2] ? land.size * 0.085 : 0)));
       for (const t of TOWNS.filter(here)) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
       }

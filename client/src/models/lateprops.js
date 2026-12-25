@@ -73,8 +73,8 @@ export const lateBuild = ({ part, clue }) => ({
   glassbit() {
     const sh = new THREE.Shape([[-0.36, 0], [0.3, 0], [0.46, 0.8], [0.22, 1.85], [-0.02, 2.1], [-0.34, 1.6], [-0.48, 0.7]].map(([x, y]) => new THREE.Vector2(x, y)));
     const g = new THREE.Group(), a = part('glassbit', (B, G) => {
-      G.add(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.13, bevelSize: 0.09, bevelSegments: 1 }).rotateX(-0.1).translate(0, 0, -0.21), '#8f9ce8', { color2: '#f0f6ff', flat: true });
-      for (const [x, z, h, r, t, c] of [[-0.42, -0.1, 1.2, 0.2, 0.22, '#7ac4e8'], [0.46, -0.12, 1.45, 0.22, -0.18, '#a48ae8'], [0.2, 0.32, 0.6, 0.13, -0.3, '#8fe0d0'], [-0.24, 0.34, 0.5, 0.12, 0.3, '#f0a8d8']]) for (const q of shard(r, h)) G.add(q, c, { pos: [x, -0.05, z], rot: [z * 0.4, x * 3, t], color2: '#f4fbff', flat: true });
+      G.add(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.13, bevelSize: 0.09, bevelSegments: 1 }).rotateX(-0.1).translate(0, 0, -0.21), '#4c5aa8', { color2: '#93a4e0', flat: true });
+      for (const [x, z, h, r, t, c] of [[-0.42, -0.1, 1.2, 0.2, 0.22, '#7ac4e8'], [0.46, -0.12, 1.45, 0.22, -0.18, '#a48ae8'], [0.2, 0.32, 0.6, 0.13, -0.3, '#8fe0d0'], [-0.24, 0.34, 0.5, 0.12, 0.3, '#f0a8d8']]) for (const q of shard(r, h)) G.add(q, c, { pos: [x, -0.05, z], rot: [z * 0.4, x * 3, t], color2: '#a9bbee', flat: true });
       B.orb(0.8, '#4a4f7c', { pos: [0, 0, 0], scale: [1.1, 0.2, 0.9] }, 12, 6);
     }), mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 1 } }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float t; uniform float k; varying vec2 v; void main(){ float y = v.y * 0.5 + 0.5; vec3 c = mix(vec3(0.16, 0.2, 0.46), vec3(0.62, 0.78, 0.96), y); float b = smoothstep(0.12, 0.0, abs(v.x + v.y * 0.4 - mod(t * 0.5, 4.0) + 2.0)); c += vec3(0.8, 0.86, 1.0) * b * 0.5;

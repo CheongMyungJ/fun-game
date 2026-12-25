@@ -21,7 +21,7 @@ function play(s, p, id, o, i) {
   if (o.type === 'look') { const g = SIGHT_BY_ID[o.id]; s.put(p, g.x, g.z); s.run(1.5); return; }
   if (o.type === 'play') { while (!done()) questCredit(s.w, p, 'play', o.k || 'kite'); return; }       // 놀이마다의 셈은 sights.test.js 에서
   if (o.type === 'kill') { const sp = SPAWNS.find((a) => a.m === o.target); assert.ok(sp, `${id} ${o.target} 사는 곳`); while (!done()) { const m = s.mob(o.target, sp.x, sp.z); s.put(p, sp.x + 2, sp.z); killMonster(s.w, m, p); } return; }
-  if (o.type === 'collect') { assert.ok(SPAWNS.some((a) => MONSTERS[a.m].drops.some((d) => d.id === o.item)) || NODE_ITEMS.includes(o.item), `${id} ${o.item} 나오는 곳`); p.inv[20] = { id: o.item, n: o.n }; s.send(p, { t: 'none' }); s.run(0.3); return; }
+  if (o.type === 'collect') { assert.ok(SPAWNS.some((a) => MONSTERS[a.m].drops.some((d) => d.id === o.item)) || NODE_ITEMS.includes(o.item), `${id} ${o.item} 나오는 곳`); p.inv[20 + i] = { id: o.item, n: o.n }; s.send(p, { t: 'none' }); s.run(0.3); return; }
   const at = o.at || o.pts?.[0] || o.path?.[0]; if (o.type === 'tail') s.put(p, ...at); else near(...at);      // 뒤밟기는 너무 다가서면 들킨다
   s.run(8, () => !!scene()); assert.ok(scene(), `${id} ${o.type} 현장`);
   if (o.type === 'track' || o.type === 'steal') for (let k = 0; k < o.n * 3 && !done(); k++) { near(...(o.type === 'track' ? o.pts[Math.min(have(), o.n - 1)] : o.pts[k % o.n])); s.run(1.2); const c = scene(); if (c) slay(s, p, c); const [e] = things(s); if (e) touch(s, p, e); for (const m of [...s.w.monsters.values()]) if (!m.dead && !m.sc) killMonster(s.w, m, p); }

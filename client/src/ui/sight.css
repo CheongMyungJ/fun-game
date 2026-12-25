@@ -1,5 +1,6 @@
 /* 볼거리: 찾았을 때의 알림, 놀이 조작판, 고르는 판 */
 .sg-found { position: absolute; z-index: 6; left: 50%; top: calc(54px + var(--safe-t)); width: min(404px, 50vw); padding: 11px 18px 12px; border-radius: 14px; text-align: left; color: #fff; background: linear-gradient(100deg, rgba(40, 92, 96, 0.94), rgba(18, 28, 50, 0.93) 62%); box-shadow: 0 8px 26px rgba(4, 8, 18, 0.42), inset 0 0 0 1px rgba(170, 240, 226, 0.22); opacity: 0; transform: translate(-50%, -16px); pointer-events: none; transition: opacity 0.3s, transform 0.3s; }
+body.talking .sg-found { opacity: 0 !important; pointer-events: none !important; }
 .sg-found.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .sg-found small { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: #a5ecdc; } .sg-found em { font-style: normal; color: #ffd98a; }
 .sg-found b { display: block; margin: 1px 0 3px; font-family: var(--font-title); font-size: 20px; line-height: 1.25; } .sg-found p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #dce6f2; }
@@ -39,3 +40,4 @@ body.sight-on #hud > *:not(.hud-toasts):not(.hud-center) { visibility: hidden !i
 .sg-box.star { width: min(400px, 60vw); gap: 6px; background: radial-gradient(circle at 50% 30%, #35408a, #12163a 76%); } .sg-box.star > small { font-size: 12px; color: #b9c4f0; } .sg-sign { width: min(250px, 56%); } .sg-sign svg { display: block; width: 100%; } .sg-sign circle { fill: #fff3c0; opacity: 0; animation: sgstar 0.4s forwards; } .sg-sign line { stroke: #a8b8ff; stroke-width: 0.7; opacity: 0; animation: sgstar 0.5s forwards; } @keyframes sgstar { to { opacity: 1; } }
 .sg-gain { margin: 3px 0 4px; padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #ffe29a; background: rgba(255, 214, 110, 0.15); }
 @media (max-height: 340px) { .sg-key { zoom: 0.86; } .sg-box { padding: 12px 16px; gap: 8px; } .sg-top b { font-size: 34px; } }
+@media (max-width: 760px) { body.sight-stars #sight .sg-pips.star i { width: 15px; height: 15px; } body.sight-stars #sight .sg-pips.star { gap: 2px; } body.sight-stars #sight .sg-top { left: 53%; padding-left: 10px; padding-right: 10px; } }
