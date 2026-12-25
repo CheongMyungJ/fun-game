@@ -92,7 +92,7 @@ const TREES = {
     build(c) {
       const b0 = '#4e3d34', b1 = '#7c6250';
       trunk(c, [[0, -0.25, 0, 0.36], [0.01, 0.5, 0, 0.25], [0.04, 2.6, 0.01, 0.19], [0.02, 5.4, 0, 0.12], [0, 8.6, 0, 0.03]], { c0: b0, c1: b1, streak: '#352820', seed: 23 });
-      const col = { c0: '#1b5648', c1: '#3f9468', hi: '#8fd08e', dark: '#0f3838' }, n = c.lod ? 4 : 7;
+      const col = this.col || { c0: '#1b5648', c1: '#3f9468', hi: '#8fd08e', dark: '#0f3838' }, n = c.lod ? 4 : 7;
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1), y = 1.75 + t * 6.2, r = 1.9 * (1 - t * 0.9) + 0.12, blobs = [[0, y + r * 0.2, 0, r * 0.72, 0.7]], m = c.lod ? 3 : 5;
         for (let k = 0; k < m; k++) { const a = (k / m) * TAU + i * 1.13, d = r * 0.62; blobs.push([Math.cos(a) * d, y - r * 0.12, Math.sin(a) * d, r * (0.4 + 0.07 * ((k + i) % 3)), 0.55]); }
@@ -100,6 +100,26 @@ const TREES = {
       }
     },
   },
+  // 은사시나무: 은빛 줄기와, 별빛에 하얗게 뒤집히는 잎. 가지마다 별 하나씩이 걸려 있다
+  silver: {
+    trunkRadius: 0.24, shade: 2.6,
+    build(c) {
+      const b0 = '#8f94bc', b1 = '#e6e8fa';
+      trunk(c, [[0, -0.2, 0, 0.32], [-0.03, 0.5, 0.02, 0.21], [-0.12, 1.6, 0.05, 0.17], [0.02, 2.9, 0, 0.14], [0.12, 4.3, -0.04, 0.09], [0.08, 5.4, -0.02, 0.04]], { c0: b0, c1: b1, streak: '#6a6e9c', seed: 33 });
+      branch(c, [[-0.08, 1.9, 0.04, 0.1], [0.62, 2.8, 0.3, 0.065], [1.12, 3.4, 0.5, 0.03]], { c0: b1, c1: b1 });
+      branch(c, [[-0.04, 2.2, 0.02, 0.09], [-0.72, 3.05, -0.28, 0.06], [-1.15, 3.7, -0.48, 0.03]], { c0: b1, c1: b1 });
+      branch(c, [[0.02, 2.7, 0, 0.08], [0.1, 3.4, -0.72, 0.05], [0.12, 3.9, -1.08, 0.025]], { c0: b1, c1: b1, lodSkip: true });
+      foliage(c, [
+        [0.1, 4.9, 0, 1.3, 0.92], [1.14, 3.85, 0.5, 0.98, 0.85], [-1.16, 4.1, -0.46, 0.98, 0.85], [0.12, 4.0, -1.1, 0.86, 0.85], [-0.2, 3.95, 1.05, 0.88, 0.85], [0.05, 5.95, 0, 0.84, 0.95],
+      ], { c0: '#8a8fd6', c1: '#cdd2f8', hi: '#ffffff', dark: '#5a5cae', core: '#7c80c8', bend: 0.48, flat: 0.14, lump: 0.12, seed: 171, detail: 3, hiAmt: 0.9, cards: 2.6, inner: 1, size: 0.96, cells: LEAF.round, jitter: 0.3 });
+      if (!c.lod) for (const [x, y, z, r] of [[1.32, 2.92, 0.62, 0.1], [-1.3, 3.1, -0.62, 0.11], [0.2, 2.98, -1.36, 0.09], [-0.42, 2.86, 1.24, 0.1], [0.82, 3.0, -0.72, 0.08]]) {
+        c.T.tube([x * 0.94, y + 0.5, z * 0.94], [x, y + 0.1, z], 0.008, 0.008, 3, '#d8dcf4');
+        oct(c.T, r, '#fff0a8', { pos: [x, y, z], scale: [1, 1.5, 1], color2: '#ffffff' }); oct(c.T, r * 0.9, '#ffe48a', { pos: [x, y, z], rot: [0, 0, PI / 2], scale: [1, 1.5, 1], color2: '#ffffff' });
+      }
+    },
+  },
+  // 별전나무: 밤빛 잎 끝마다 서리처럼 별빛이 앉았다
+  starfir: { trunkRadius: 0.28, shade: 2.6, col: { c0: '#235a72', c1: '#4c9cae', hi: '#d4fff0', dark: '#1a2c58' }, build(c) { TREES.fir.build.call(this, c); } },
   // 은행나무: 위로 뻗은 갸름한 수관, 연둣빛에서 금빛으로 물드는 잎
   ginkgo: {
     trunkRadius: 0.28, shade: 2.5,
@@ -320,22 +340,22 @@ export function getRockTypes() {
   return _rocks;
 }
 
-let _bush = null;
-export function getBushType() {
-  if (_bush) return _bush;
-  const col = { c0: '#2e8042', c1: '#76cc54', hi: '#ccf27e', dark: '#1c5a3c' };
+let _bush = [];                                       // [여느 떨기, 별 떨기]
+export function getBushType(star = false) {      // star: 미리내의 푸른 덤불. 별꽃이 핀다
+  const id = star ? 1 : 0; if (_bush[id]) return _bush[id];
+  const col = star ? { c0: '#4a7ea8', c1: '#8cc4d4', hi: '#e4fff8', dark: '#2c4880' } : { c0: '#2e8042', c1: '#76cc54', hi: '#ccf27e', dark: '#1c5a3c' };
   const blobs = [[0, 0.36, 0, 0.58, 0.8], [0.5, 0.26, 0.22, 0.4, 0.8], [-0.42, 0.24, -0.2, 0.38, 0.8], [0.05, 0.22, -0.46, 0.32, 0.8]];
   const o = { ...col, bend: 0.4, flat: 0.3, lump: 0.14, seed: 71, detail: 2, lodCards: 0, lodInner: 0, lodSize: 1.5, center: [0, -0.3, 0], cards: 1, inner: 0.5, shrink: 0.74, size: 0.62, cells: LEAF.small, skipBelow: -0.2, out: 0.03, jitter: 0.12 };
   const hi = kit(false), lo = kit(true);
   foliage(hi, blobs, o);
   foliage(lo, blobs, o);
   // 작은 꽃
-  for (const [x, y, z] of [[0.2, 0.8, 0.3], [-0.3, 0.7, 0.2], [0.58, 0.54, 0.42], [-0.1, 0.76, -0.3], [0.3, 0.6, -0.47]]) oct(hi.S, 0.06, '#fff3b8', { pos: [x, y, z] });
+  for (const [x, y, z] of [[0.2, 0.8, 0.3], [-0.3, 0.7, 0.2], [0.58, 0.54, 0.42], [-0.1, 0.76, -0.3], [0.3, 0.6, -0.47]]) oct(hi.S, star ? 0.075 : 0.06, star ? '#ffe9a0' : '#fff3b8', { pos: [x, y, z] });
   const f = finishKit(hi, 0.4);
   const fl = finishKit(lo, 0.6);
   fl.line?.dispose();
-  _bush = { geometry: f.geometry, line: null, material: leafMaterial(SWAY_BUSH), lod: fl.geometry, lodMaterial: leafMaterial(SWAY_BUSH), sway: SWAY_BUSH, outline: null };
-  return _bush;
+  _bush[id] = { geometry: f.geometry, line: null, material: leafMaterial(SWAY_BUSH), lod: fl.geometry, lodMaterial: leafMaterial(SWAY_BUSH), sway: SWAY_BUSH, outline: null };
+  return _bush[id];
 }
 
 // ------------------------------------------------------------------ 채집 노드
@@ -700,9 +720,9 @@ export function disposeNature() {
   const drop = (g) => { if (!g) return; g.userData.outline?.dispose(); g.dispose(); };
   if (_trees) for (const k in _trees) { drop(_trees[k].geometry); drop(_trees[k].lod); drop(_trees[k].line); }
   if (_rocks) for (const r of _rocks) { drop(r.geometry); drop(r.lod); }
-  if (_bush) { drop(_bush.geometry); drop(_bush.lod); }
+  for (const b of _bush) if (b) { drop(b.geometry); drop(b.lod); }
   for (const p of _nodeCache.values()) for (const part of [p.up, p.down]) { drop(part.geometry); drop(part.line); }
   if (_glintGeo) _glintGeo.dispose();
-  _trees = _rocks = _bush = _glintGeo = null;
+  _trees = _rocks = _glintGeo = null; _bush = [];
   _nodeCache.clear();
 }

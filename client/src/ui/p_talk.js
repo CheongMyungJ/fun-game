@@ -30,6 +30,11 @@ const CHAT = {
   tailor: ['그 옷, 어깨만 조금 손보면 더 고우시겠어요.', '새 물을 들인 천이 막 말랐답니다.'],
   carpenter: ['나무는 천 년을 살고, 집이 되어 또 천 년을 살지.', '문틀이 반듯하면 바람도 예의를 차리는 법이야.'],
   ferry: ['물결이 잔잔합니다. 건너기 좋은 때지요.', '건너편은 춥습니다. 옷깃을 여미시지요.'],
+  moonferry: ['이 배는 물에 뜨는 게 아닙니다. 빛에 뜨는 거지요.', '그믐에는 쉽니다. 배가 안 보이거든요.'],
+  oxherd: ['소는 가라는 데로 안 갑니다. 그래도 저녁이면 돌아오지요.', '일 년에 한 번 보는 사람이 있습니다. 나머지 날엔 그 하루 이야기를 연습합니다.'],
+  starsmith: ['별은 식으면 그냥 돌이야. 식기 전에 두드려야지.', '젊은 것들은 쇠를 달구지. 나는 하늘을 달궈.'],
+  weaver: ['실 한 올이 별 하나예요. 하룻밤에 천 올을 걸어요.', '이 비단이 다 되면 하늘에 다시 걸 거예요.'],
+  starmom: ['아들이 일곱이면 밥솥도 일곱이야.', '밤마다 하나, 둘, 셋… 일곱까지 세야 잠이 와.'],
   magpie_kid: ['까치들이 오늘은 기분이 좋대요.', '다리 위에선 뛰면 안 돼요. 까치들이 간지럽대요.'],
   ropeman: ['짚은 고르게, 손은 천천히. 줄은 거짓말을 못 하네.', '썩은 줄도 처음엔 다 성한 줄이었지.'],
   tteok: ['고개 하나 넘을 때마다 떡 하나씩 놓고 와요.', '배고픈 짐승은 있어도 나쁜 짐승은 없다던데요.'],
@@ -38,7 +43,7 @@ const CHAT = {
   groom: ['이 녀석이 오늘 당근을 두 개나 먹었어요!', '말은 사람 마음을 다 알아요. 정말이라니까요.'],
 };
 // 임무를 맡겼을 때와 마쳤을 때의 말. 말투가 셋으로 나뉜다
-const TONE = { judge: 0, soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
+const TONE = { judge: 0, soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, starsmith: 0, starmom: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.', '킁! (꼬리를 붕붕 돌린다.)'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.', '끄억! (트림을 하고는 배를 통통 두드린다. 한결 편해진 얼굴이다.)'];
 const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', bimu: 'swords', bimuR: 'medal', bimuS: 'shop', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
@@ -64,7 +69,7 @@ export function talkPanel(ctx, npcId) {
     return h('div', { class: 'tk-menu scroll', 'data-scroll': 'tk' },
       live.map(({ q, kind }) => choice({ cls: kind, sign: SIGN[kind], text: q.name, sub: kind === 'done' ? '마칠 수 있습니다' : kind === 'new' ? `Lv.${q.lv}` : '하는 중' }, () => { view = q.id; ctx.refresh(); })),
       lock && !live.length ? h('small', { class: 'tk-lock' }, `Lv.${Math.min(...rows.map((r) => r.q.lv))}에 새 임무가 있습니다`) : null,
-      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(k === 'ferry' && FERRY[npc.id]?.by === 'magpie' ? 'magpie' : k === 'ferry' && FERRY[npc.id]?.by === 'turtle' ? 'd_turtle' : TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
+      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(k === 'ferry' && { magpie: 'magpie', turtle: 'd_turtle', moon: 'moonboat' }[FERRY[npc.id]?.by] || TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
       choice({ cls: 'bye', icon: uiIcon('close'), text: '이만 가 볼게요' }, ctx.close));
   }
   // 상으로 받을 옷 고르기: 왼쪽 거울에 입어 본 모습이 비친다

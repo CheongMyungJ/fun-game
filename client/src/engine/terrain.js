@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, landNo, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, DUSK_CAMP, MILL } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, isMiri, landNo, galaxyDist, STAR_CAMP, NIGHT, CRATERS, DIPPER, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, DUSK_CAMP, MILL } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { SPOTS } from '@shared/nm/spots.js';
@@ -78,6 +78,9 @@ const COL = {
   // 해거름: 마른 금빛 풀, 자갈 섞인 고갯길, 달빛 어린 은초록 풀, 이끼 낀 짙은 숲, 붉은 밭흙
   dusk: lin('#b7ad66'), passes: lin('#ab9f62'), mill: lin('#92b08c'), ropewood: lin('#6d7a52'), sorghum: lin('#b0874e'), ochre: lin('#c79a6c'), tilled: lin('#96573c'), blood: lin('#5c2a32'), ash: lin('#47323a'), pebble: lin('#b0a08c'), moonsand: lin('#d6dbd2'), sky: lin('#e9dcc6'), dsky: lin('#efe3cf'),
   quay: lin('#ddd0b0'), loam: lin('#a3825f'),
+  // 미리내: 별빛을 먹고 자란 푸른 풀, 별똥에 그을린 구덩이와 별가루, 옥빛 여울, 비단 풀빛 골, 먹빛 벼랑
+  miri: lin('#86b2c0'), starfield: lin('#8b98da'), fords: lin('#74b4c4'), dolmens: lin('#9aa4c4'), loom: lin('#c0a0d0'), crows: lin('#7a78a6'), nightend: lin('#4c4472'), dnight: lin('#4a4080'),
+  stardust: lin('#d9cff6'), glass: lin('#ffe2a0'), burn: lin('#4c426e'), slate: lin('#66629a'), void: lin('#120c24'), starbed: lin('#4a48b0'), starway: lin('#c2b8e2'), mossy: lin('#8fa8b4'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 // 마을 땅: 바탕 흙빛, 판돌을 깐 마당의 크기(마을 반지름에 대한 비율, 0 이면 깔지 않는다), 큰길에도 깔까, 무늬 번호(셰이더)
@@ -87,12 +90,12 @@ const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
 // 숲 바닥(낙엽·솔잎이 깔린 짙은 땅)이 되는 정도
-const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4, ropewood: 1, passes: 0.35, mill: 0.2 };
+const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4, ropewood: 1, passes: 0.35, mill: 0.2, loom: 0.3, crows: 0.5, nightend: 0.8 };
 // out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 그을린 판돌(대장간), 바위, 숲 바닥]
 const _gc = new Float32Array(11);
 function colorAt(x, z, h, slope, out = _gc) {
   const bi = biomeAt(x, z);
-  const north = isNorth(z), late = isDusk(z), base = [COL.plains, COL.north, COL.dusk][landNo(z)];
+  const north = isNorth(z), late = isDusk(z), miri = isMiri(z), base = [COL.plains, COL.north, COL.dusk, COL.miri][landNo(z)];
   let c = mix(base, COL[bi.biome] || base, smoothstep(0, 0.3, bi.w)).slice();
   // 큰 얼룩: 노르스름하게 밝은 곳 ↔ 푸르게 짙은 곳
   const n = vnoise(x / 34, z / 34, 77) * 0.65 + vnoise(x / 11, z / 11, 78) * 0.35;
@@ -137,12 +140,24 @@ function colorAt(x, z, h, slope, out = _gc) {
     const dc = Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z) + (n4 - 0.5) * 5;
     if (dc < DUSK_CAMP.r) { const w = smoothstep(DUSK_CAMP.r, DUSK_CAMP.r - 5, dc) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
   }
+  if (miri) {
+    const w0 = smoothstep(0, 0.3, bi.w), n9 = vnoise(x / 9, z / 9, 111), n4 = vnoise(x / 4, z / 4, 112), put = (w, col) => { if (w > ow) { ow = w; oc = col; } };
+    // 벼랑의 먹빛 너럭바위, 어둠에 물든 땅
+    if (bi.biome === 'crows') put(smoothstep(0.5, 0.64, n9) * w0 * 0.85, COL.slate);
+    if (bi.biome === 'nightend') { const d = Math.hypot(x - NIGHT.x, z - NIGHT.z); put(Math.max(smoothstep(0.52, 0.66, n9) * w0 * 0.8, smoothstep(NIGHT.hole + 13, NIGHT.hole - 2, d + (n4 - 0.5) * 9)), mix(COL.burn, COL.void, smoothstep(NIGHT.hole + 10, NIGHT.hole - 6, d + (n4 - 0.5) * 5)).slice()); }
+    if (bi.biome === 'dolmens') { let q = 99; for (const [a, b] of DIPPER) q = Math.min(q, Math.hypot(x - a, z - b)); put(smoothstep(7.5, 4, q + (n4 - 0.5) * 4) * 0.8, COL.mossy); }
+    // 별이 떨어진 구덩이: 가장자리는 그을리고 바닥은 별빛에 녹아 유리가 되었다
+    for (const [a, b, r] of CRATERS) { const q = Math.hypot(x - a, z - b) / r + (n4 - 0.5) * 0.3; if (q < 1.7) put(smoothstep(1.66, 1.1, q), mix(COL.glass, COL.burn, smoothstep(0.42, 0.86, q)).slice()); }
+    const dc = Math.hypot(x - STAR_CAMP.x, z - STAR_CAMP.z) + (n4 - 0.5) * 5;
+    if (dc < STAR_CAMP.r) put(smoothstep(STAR_CAMP.r, STAR_CAMP.r - 5, dc) * 0.92, COL.starway);
+    const g = galaxyDist(x, z); if (g < 26 && h < 2.6) put(smoothstep(2.6, 1.1, h + (n4 - 0.5) * 0.8), COL.stardust);
+  }
   // 산군의 제단: 둥글게 깐 돌바닥
   const da = Math.hypot(x - ALTAR.x, z - ALTAR.z);
   if (da < ALTAR.r + 2) { ow = Math.max(ow, smoothstep(ALTAR.r + 2, ALTAR.r - 1, da)); oc = Math.abs(da - 13) < 1.1 || Math.abs(da - 6) < 0.9 || Math.abs(da - ALTAR.r + 1) < 1 ? COL.slab2 : COL.slab; }
   const rd = roadDist(x, z);
   let pave = da < ALTAR.r + 2 ? 1 : 0;
-  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = mix(north ? COL.thaw : late ? COL.ochre : COL.dirt, c, bi.biome === 'hill' || bi.biome === 'nether' || bi.biome === 'altar' ? 0.5 * smoothstep(0, 0.3, bi.w) : 0.12).slice(); } }
+  if (rd < 4.5) { const w = smoothstep(4.5, 1.6, rd) * 0.95; if (w > ow) { ow = w; oc = mix(north ? COL.thaw : late ? COL.ochre : miri ? COL.starway : COL.dirt, c, bi.biome === 'hill' || bi.biome === 'nether' || bi.biome === 'altar' ? 0.5 * smoothstep(0, 0.3, bi.w) : 0.12).slice(); } }
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z), G = GROUND[t.id];
     if (d < t.r + 8) {
@@ -169,7 +184,7 @@ function colorAt(x, z, h, slope, out = _gc) {
   const dn = dungeonAt(x, z, 4), de = dn ? dunEdge(dn, x, z) : 9;
   if (dn && de < 6) {
     ow = Math.max(ow, smoothstep(0.6, -1.2, de)); if (de < 0.6) oc = COL['d' + dn.id];
-    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' || dn.id === 'fortress' || dn.id === 'sky' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
+    pave = smoothstep(0.4, -1.6, de) * (dn.id === 'palace' || dn.id === 'fortress' || dn.id === 'sky' || dn.id === 'night' ? 0.9 : (dn.id === 'temple' ? 0.62 : 0.74) + (vnoise(x / 6, z / 6, 55) - 0.5) * 1.1);
     burnt = dn.id === 'forge' ? 1 : 0;
     // 모래톱: 젖은 모래와 밀려온 물풀이 물결 자국을 이룬다
     if (dn.id === 'turtle') { pave = 0; const w = Math.sin(de * 1.5 + vnoise(x / 9, z / 9, 57) * 9) * 0.5 + 0.5, v = vnoise(x / 3, z / 3, 58); if (de < 0.6) oc = v > 0.63 && w > 0.45 ? COL.wrack : mix(COL.dturtle, COL.wet, 0.8 * smoothstep(0.55, 0.95, w * 0.6 + v * 0.45)).slice(); }
@@ -177,10 +192,10 @@ function colorAt(x, z, h, slope, out = _gc) {
     if (de >= 0.6) { oc = dn.id === 'turtle' ? COL.wet : COL.rock; ow = Math.max(ow, dn.id === 'temple' ? 0.35 : 0.9); }
   }
   // 물가 모래, 물밑
-  if (!(dn && de < 6) && h < 1.3 && !(dm < 90) && bi.biome !== 'spring') { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = COL.sand; } }
+  if (!(dn && de < 6) && h < 1.3 && !(dm < 90) && bi.biome !== 'spring') { const w = smoothstep(1.3, 0.35, h); if (w > ow) { ow = w; oc = miri ? COL.stardust : COL.sand; } }
   if (h < -0.4) {
-    const src = dm < 90 ? COL.mud : bi.biome === 'spring' ? COL.sinter : COL.sand;
-    oc = mix(src, COL.bed, smoothstep(-0.4, -2.5, h)).slice(); ow = 1;
+    const src = dm < 90 ? COL.mud : bi.biome === 'spring' ? COL.sinter : miri ? COL.stardust : COL.sand;
+    oc = mix(src, miri ? COL.starbed : COL.bed, smoothstep(-0.4, -2.5, h)).slice(); ow = 1;
   }
   out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
   out[3] = oc[0]; out[4] = oc[1]; out[5] = oc[2]; out[6] = ow;
@@ -467,7 +482,7 @@ export function createWater(heightTex = null) {
     defines: { HAS_HEIGHT: heightTex ? 1 : 0 },
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, uShallow: { value: new THREE.Color('#6fdccb') }, uMid: { value: new THREE.Color('#2f9fc4') }, uDeep: { value: new THREE.Color('#1c5fa6') },
-      uSky: { value: new THREE.Color('#cfe8ff') }, uTop: { value: new THREE.Color('#2f86ea') }, uSunCol: { value: new THREE.Color('#fff4de') }, uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uLight: { value: 1 },
+      uSky: { value: new THREE.Color('#cfe8ff') }, uTop: { value: new THREE.Color('#2f86ea') }, uSunCol: { value: new THREE.Color('#fff4de') }, uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uLight: { value: 1 }, uStar: { value: 0 },
       uHeight: { value: null }, uNoise: { value: null },
       uMap: { value: new THREE.Vector4(X0, Z0, N * CELL, NZ * CELL) },
     }]),
@@ -482,10 +497,16 @@ export function createWater(heightTex = null) {
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uTop; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLight;
+      uniform float uTime; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uTop; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLight; uniform float uStar;
       uniform sampler2D uHeight; uniform sampler2D uNoise; uniform vec4 uMap;
       varying vec3 vWorld;${AIR_PARS}
       #include <fog_pars_fragment>
+      // 은하: 물 대신 별이 흐른다. 칸마다 별 하나가 떠내려가며 깜박인다
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec3 flowStars(vec2 p, float n, float rare, float t) {
+        vec2 q = vec2(p.x - t, p.y) * n, g = floor(q), o = vec2(h2(g + 1.7), h2(g + 5.3)) * 0.6 + 0.2; float r = length(q - g - o), on = step(rare, h2(g)), tw = 0.55 + 0.45 * sin(uTime * (1.4 + 3.0 * h2(g + 9.1)) + h2(g + 3.7) * 6.28);
+        return mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.86, 0.6), step(0.6, h2(g + 2.2))) * on * tw * (smoothstep(0.13, 0.02, r) * 1.5 + 0.3 * smoothstep(0.46, 0.0, r));
+      }
       void main() {
         vec2 p = vWorld.xz;
         float depth = 6.0;
@@ -536,6 +557,12 @@ export function createWater(heightTex = null) {
         float sp = max(dot(r, uSunDir), 0.0);
         float glit = smoothstep(0.72, 0.9, pow(sp, 60.0) * (0.55 + a3.b * 0.9));
         col += uSunCol * (pow(sp, 26.0) * 0.3 + glit * 0.9);
+        if (uStar > 0.01) {
+          float t = uTime * 0.9, riv = 1.0 - smoothstep(2.3, 3.6, depth), dn = texture2D(uNoise, vec2(p.x - t, p.y) * vec2(0.022, 0.05)).r, d2 = texture2D(uNoise, vec2(p.x - t * 1.3, p.y) * vec2(0.06, 0.13) + 0.4).g, cl = dn * 0.6 + d2 * 0.4;
+          vec3 gal = mix(vec3(0.02, 0.03, 0.2), vec3(0.16, 0.16, 0.78), smoothstep(0.3, 0.62, cl)) + vec3(0.62, 0.24, 0.66) * smoothstep(0.5, 0.74, cl) * (0.35 + 0.5 * riv) + vec3(0.9, 0.78, 0.7) * smoothstep(0.62, 0.84, cl) * riv * 0.8;
+          gal += flowStars(p, 1.25, 0.62, t) * (0.5 + 0.7 * riv) + flowStars(p + 3.7, 0.5, 0.72, t * 0.8) * 1.3; gal = mix(gal, sky, clamp(fres * 0.5, 0.0, 0.4));
+          col = mix(col, gal, uStar * 0.94);
+        }
         // 물결 선(두 노이즈가 만나는 등고선): 군데군데만
         float line = (1.0 - smoothstep(0.0, 0.024, abs(a1.r - a2.g))) * smoothstep(0.5, 0.66, big) * calm;
         vec3 white = mix(vec3(1.0), uSky, 0.25) * (0.22 + 0.78 * uLight);
@@ -551,6 +578,7 @@ export function createWater(heightTex = null) {
         foam *= 0.7 + 0.3 * smoothstep(0.35, 0.5, a3.b);
         col = mix(col, white, foam * 0.9);
         float a = mix(0.34, 0.93, smoothstep(0.0, 2.0, depth));
+        a = mix(a, max(a, 0.86), uStar);
         gl_FragColor = vec4(col, clamp(max(a + fres * 0.4, foam * 0.95), 0.0, 1.0));
         #include <colorspace_fragment>
         ${airGLSL('toC', '0.0')}

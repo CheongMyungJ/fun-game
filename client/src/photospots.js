@@ -18,4 +18,7 @@ export const PHOTO_SPOTS = [
   { id: 'peak', name: '얼어붙은 하늘못', x: 0, z: -1015, r: Math.PI, lv: 37 },
   { id: 'susu', name: '붉은 수수밭', x: -20, z: -1716, r: 0.6, lv: 38 },
   { id: 'moon', name: '달그림자 못', x: 118, z: -1568, r: Math.PI, lv: 38 },
+  { id: 'star', name: '별밭 구덩이', x: -92, z: -2104, r: Math.PI, lv: 41 },
+  { id: 'galaxy', name: '은하 여울', x: 4, z: -2168, r: Math.PI, lv: 42 },
+  { id: 'loom', name: '직녀의 베틀', x: -122, z: -2250, r: Math.PI, lv: 45 },
 ];

@@ -36,7 +36,7 @@ export class NorthScene {
   constructor(world, water, fx) {
     this.world = world; this.fx = fx; this.time = 0; this.puff = 0;
     this.fires = STRUCTURE_LIST.filter((s) => s.kind === 'bonfire');
-    this.blaze = new Blaze(world.scene, this.fires.map((s) => ({ x: s.x, y: groundAt(s.x, s.z) + 0.12, z: s.z })));
+    this.blaze = new Blaze(world.scene, this.fires.map((s) => ({ x: s.x, y: groundAt(s.x, s.z) + 0.12, z: s.z, cool: s.v === 'star' })));
     const W = water.uniforms, scene = world.scene;
     this.ice = ICE.map((p, i) => {
       const mat = new THREE.ShaderMaterial({

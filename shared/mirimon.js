@@ -97,7 +97,7 @@ export const MIRI_MONSTERS = {
   },
   // 들판 우두머리: 해 속에 살던 세 발 까마귀. 별이 쏟아지던 밤에 어둠에 눈을 쪼였다
   samjogo: {
-    name: '눈먼 삼족오', title: '해를 잃은 세 발 까마귀', habit: '앞을 못 봐 소리 나는 곳을 쫍니다. 날아오르면 그림자를 보고 비키세요. 깃을 몽땅 곤두세울 때가 끊을 때입니다.', boss: true, lv: 47, hp: 780000, atk: 600, def: 44, xp: 90000, gold: [3400, 4800], speed: 5.0, aggro: 18, leash: 44, radius: 2.0,
+    name: '눈먼 삼족오', title: '해를 잃은 세 발 까마귀', habit: '앞을 못 봐 소리 나는 곳을 쫍니다. 날아오르면 그림자를 보고 비키세요. 깃을 몽땅 곤두세울 때가 끊을 때입니다.', boss: true, lv: 47, hp: 1100000, atk: 600, def: 44, xp: 90000, gold: [3400, 4800], speed: 5.0, aggro: 18, leash: 44, radius: 2.0,
     attacks: [
       { shape: 'arc', range: 6, angle: 120, windup: 0.75, feint: 0.25, mult: 1, cd: 2.2, trigger: 5, recover: 0.45, next: 8, nextP: 0.4 },
       { shape: 'circle', rad: 5.8, atTarget: true, leap: true, dive: true, windup: 1.5, mult: 1.6, cd: 9, trigger: 24, recover: 1.1 },
@@ -119,7 +119,7 @@ export const MIRI_MONSTERS = {
   },
   // 밤의 뱃속에서만 만난다. 싸움은 server/game/nightfight.js 가 이끈다
   eoduksini: {
-    name: '어둑시니', title: '쳐다볼수록 커지는 밤', boss: true, marks: [{ at: 0.66 }, { at: 0.33 }], lv: 50, hp: 980000, atk: 610, def: 46, xp: 110000, gold: [4200, 5600], speed: 4.6, aggro: 40, leash: 99, radius: 2.1,
+    name: '어둑시니', title: '쳐다볼수록 커지는 밤', boss: true, marks: [{ at: 0.66 }, { at: 0.33 }], lv: 50, hp: 1150000, atk: 610, def: 46, xp: 110000, gold: [4200, 5600], speed: 4.6, aggro: 40, leash: 99, radius: 2.1,
     attacks: [
       { shape: 'arc', range: 7, angle: 150, windup: 0.85, feint: 0.25, mult: 1, cd: 2.4, trigger: 6, recover: 0.5, next: 6, nextP: 0.4 },
       { shape: 'circle', rad: 6.2, atTarget: true, leap: true, dive: true, windup: 1.5, mult: 1.5, cd: 10, trigger: 24, recover: 0.9 },

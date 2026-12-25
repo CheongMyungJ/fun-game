@@ -1,7 +1,7 @@
 // 지도·설정 패널
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
-import { TOWNS, REED_CAMP, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, DUSK, DUSK_CAMP, MILL, FERRY, ferryTo, ICE, ALTAR, NPC_BY_ID, areaAt, npcHere } from '@shared/world.js';
+import { TOWNS, REED_CAMP, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, DUSK, MIRI, CAMPS, NIGHT, MILL, FERRY, ferryTo, ICE, ALTAR, NPC_BY_ID, areaAt, npcHere } from '@shared/world.js';
 import { DUNGEONS } from '@shared/dungeons.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -18,6 +18,8 @@ import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
 import { VERSION, canInstall, install, isStandalone, isIos } from '../version.js';
 import { getMapCanvas, worldToMap, mapToWorld } from './mapimage.js';
+
+const LAND_LV = [0, NORTH.lv, DUSK.lv, MIRI.lv];
 
 // ------------------------------------------------------------ 지도
 export function mapPanel(ctx) {
@@ -81,7 +83,9 @@ export function mapPanel(ctx) {
         marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
         marks.push(place(h('span', { class: 'map-zone altar' }, ALTAR.name), ALTAR.x + 34, ALTAR.z));
       } else if (land === LANDS[1]) marks.push(place(h('span', { class: 'map-water ice' }, ICE[0].name), ICE[0].x, ICE[0].z));
-      else marks.push(place(h('span', { class: 'map-water' }, '달그림자 못'), MILL.x, MILL.z + 32), place(h('span', { class: 'map-zone altar' }, DUSK_CAMP.name), DUSK_CAMP.x, DUSK_CAMP.z));
+      else if (land === LANDS[2]) marks.push(place(h('span', { class: 'map-water' }, '달그림자 못'), MILL.x, MILL.z + 32));
+      else marks.push(place(h('span', { class: 'map-water' }, '은하 여울'), -196, -2196), place(h('span', { class: 'map-water' }, '밤의 구멍'), NIGHT.x, NIGHT.z + 22));
+      for (const c of CAMPS.filter(here)) marks.push(place(h('span', { class: 'map-zone altar' }, c.name), c.x, c.z));
       for (const d of Object.values(DUNGEONS).filter(here)) marks.push(place(h('button', { class: `map-zone dun ${levelClass([d.lv, d.lv])}`, onclick: () => ctx.open('dungeon') }, d.name, h('small', null, `던전 Lv.${d.lv}`)), Math.min(land.size * 0.35, Math.max(land.size * -0.35, d.x * 0.84)), d.z));
       for (const t of TOWNS.filter(here)) {
         marks.push(place(h('button', { class: 'map-town' + (t.x > 200 ? ' flip' : '') + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) }, h('i'), t.name), t.x, t.z));
@@ -114,19 +118,19 @@ export function mapPanel(ctx) {
         return h('div', { class: 'map-row' }, h('b', null, MONSTERS[s.m].name, h('small', null, ` Lv.${MONSTERS[s.m].lv}`)), el, goBtn(s.x, s.z + 16, MONSTERS[s.m].name));
       });
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
-        h('div', { class: 'seg map-lands' }, LANDS.map((l, i) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l !== LANDS[0] && state.me.lv < [0, NORTH.lv, DUSK.lv][i] ? h('small', null, ` Lv.${[0, NORTH.lv, DUSK.lv][i]}`) : null))),
+        h('div', { class: 'seg map-lands' }, LANDS.map((l, i) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l !== LANDS[0] && state.me.lv < LAND_LV[i] ? h('small', null, ` Lv.${LAND_LV[i]}`) : null))),
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
         state.me.lv >= 5 ? [h('h4', null, '도깨비 장'), h('div', { class: 'map-row' }, h('b', null, nk ? nk.name : '밤에만 섭니다'), h('span', { class: 'chip' }, nk ? `${Math.max(1, Math.ceil((state.nmk.until - now) / 60000))}분 남음` : `${Math.max(1, Math.ceil(msToDusk(state.day) / 60000))}분 뒤`), nk && here(nk) ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: nmGo }, '이동') : null)] : null,
         evs.length ? [h('h4', null, '돌발 사건'), evs.map((e) => h('div', { class: 'map-row' }, h('b', null, FIELD_EVENTS[e.k].name, h('small', null, ` Lv.${e.lv}`)), h('span', { class: 'chip' }, `${Math.max(1, Math.ceil((e.until - now) / 60000))}분 남음`),
           h('span', { class: 'btn small gold map-go', role: 'button', onclick: () => ctx.game?.nav?.toEvent(e.id) }, '이동')))] : null,
         land === LANDS[0] ? h('h4', null, '산군의 시련') : h('h4', null, '뱃길'),
-        land !== LANDS[0] ? Object.keys(FERRY).filter((id) => here(NPC_BY_ID[id]) && (!FERRY[id].need || (state.quests.done || []).includes(FERRY[id].need))).map((id) => h('div', { class: 'map-row' }, h('b', null, `${NPC_BY_ID[id].title} ${NPC_BY_ID[id].name}`), h('span', { class: 'chip' }, `${josa(ferryTo(FERRY[id]), '으로')}`), goBtn(NPC_BY_ID[id].x, NPC_BY_ID[id].z + (id === 'kkachi_dusk' ? -2 : 2), NPC_BY_ID[id].name))) : h('div', { class: 'map-row' }, h('b', null, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`), h('span', { class: 'chip' }, state.trial.best ? `최고 ${state.trial.best}층` : 'Lv.5부터'), goBtn(NPC_BY_ID.shaman_beomgol.x, NPC_BY_ID.shaman_beomgol.z, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`)),
+        land !== LANDS[0] ? Object.keys(FERRY).filter((id) => here(NPC_BY_ID[id]) && (!FERRY[id].need || (state.quests.done || []).includes(FERRY[id].need))).map((id) => h('div', { class: 'map-row' }, h('b', null, `${NPC_BY_ID[id].title} ${NPC_BY_ID[id].name}`), h('span', { class: 'chip' }, `${josa(ferryTo(FERRY[id]), '으로')}`), goBtn(NPC_BY_ID[id].x, NPC_BY_ID[id].z + (id === 'kkachi_dusk' || id === 'boat_dusk' ? -2 : 2), NPC_BY_ID[id].name))) : h('div', { class: 'map-row' }, h('b', null, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`), h('span', { class: 'chip' }, state.trial.best ? `최고 ${state.trial.best}층` : 'Lv.5부터'), goBtn(NPC_BY_ID.shaman_beomgol.x, NPC_BY_ID.shaman_beomgol.z, `무녀 ${NPC_BY_ID.shaman_beomgol.name}`)),
         TOWNS.some(here) ? h('h4', null, '마을') : null,
         TOWNS.filter(here).map((t) => h('button', { class: 'map-row town' + (focus === t.id ? ' focus' : ''), onclick: pick(t.id) },
           h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,
           focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id && npcHere(n, state.quests.done || [])).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
         here(REED_CAMP) ? h('div', { class: 'map-row' }, h('b', null, '벼랑 주막', h('small', null, ' 바람벌의 쉼터')), goBtn(REED_CAMP.x, REED_CAMP.z, '벼랑 주막')) : null,
-        here(DUSK_CAMP) ? h('div', { class: 'map-row' }, h('b', null, DUSK_CAMP.name, h('small', null, ' 해거름의 쉼터')), goBtn(DUSK_CAMP.x, DUSK_CAMP.z, DUSK_CAMP.name)) : null,
+        CAMPS.filter(here).map((c) => h('div', { class: 'map-row' }, h('b', null, c.name, h('small', null, ` ${land.name}의 쉼터`)), goBtn(c.x, c.z, c.name))),
         h('h4', null, '사냥터'),
         ZONES.filter(here).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
           h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, lvText(z.lv)), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),

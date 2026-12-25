@@ -1,7 +1,7 @@
 // 월드 장식: 나무·바위·덤불(인스턴싱), 마을 구조물, 다리/선착장. 그리고 충돌체.
 import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
-import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth, isDusk, inCamp, FALL } from '@shared/world.js';
+import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth, isDusk, isMiri, inCamp, CAMPS, REED_CAMP, FALL, NIGHT, CRATERS } from '@shared/world.js';
 import { TOWN_TREES } from '@shared/town.js';
 import { TAVERNS, INN, innWorld } from '@shared/tavern.js';
 import { innBoxes } from '@shared/collision.js';
@@ -48,6 +48,13 @@ const BIOME_TREES = {
   mill: { d: 0.12, types: [['birch', 0.44], ['ginkgo', 0.36], ['willow', 0.2]] },
   ropewood: { d: 0.34, types: [['dead', 0.4], ['pine', 0.38], ['fir', 0.22]] },
   sorghum: { d: 0.012, types: [['dead', 0.6], ['ginkgo', 0.4]] },
+  miri: { d: 0.12, types: [['silver', 0.6], ['starfir', 0.4]] },
+  starfield: { d: 0.035, types: [['silver', 0.5], ['starfir', 0.5]] },
+  fords: { d: 0.1, types: [['silver', 0.55], ['starfir', 0.45]] },
+  dolmens: { d: 0.09, types: [['starfir', 0.66], ['silver', 0.34]] },
+  loom: { d: 0.26, types: [['silver', 0.86], ['starfir', 0.14]] },
+  crows: { d: 0.13, types: [['dead', 0.56], ['starfir', 0.44]] },
+  nightend: { d: 0.09, types: [['dead', 0.9], ['starfir', 0.1]] },
   fortress: { d: 0, types: [['pine', 1]] },
   altar: { d: 0, types: [['pine', 1]] },
   temple: { d: 0, types: [['pine', 1]] }, palace: { d: 0, types: [['pine', 1]] }, forge: { d: 0, types: [['pine', 1]] },      // 던전은 engine/dungeon.js 가 꾸민다
@@ -220,7 +227,7 @@ const _up = new THREE.Vector3(0, 1, 0), _nrm = new THREE.Vector3();
 export function buildScatter(scene, world3d, { low = false } = {}) {
   const trees = getTreeTypes();
   const rocks = getRockTypes();
-  const bush = getBushType();
+  const bush = getBushType(), starbush = getBushType(true);
   const root = new THREE.Group();
   root.name = 'scatter';
   const chunkList = [];
@@ -231,7 +238,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   const typeOf = (key) => {
     let i = typeIndex.get(key);
     if (i === undefined) {
-      const def = key[0] === 't' ? trees[key.slice(2)] : key[0] === 'r' ? rocks[+key.slice(2)] : bush;
+      const def = key[0] === 't' ? trees[key.slice(2)] : key[0] === 'r' ? rocks[+key.slice(2)] : key === 'bs' ? starbush : bush;
       i = types.length;
       types.push({ key, def, shadow: key[0] !== 'b', near: null });
       typeIndex.set(key, i);
@@ -271,15 +278,16 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       if (h < 0.9 && bi.biome !== 'marsh') continue;
       if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
-      const north = isNorth(z), late = isDusk(z);
+      const north = isNorth(z), late = isDusk(z), miri = isMiri(z);
       if (late && (inCamp(x, z, 5) || Math.hypot(x - FALL.x, z - FALL.z) < FALL.r + 5)) continue;
+      if (miri && (inCamp(x, z, 5) || Math.hypot(x - NIGHT.x, z - NIGHT.z) < NIGHT.hole + 12 || CRATERS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r * 1.5))) continue;
       if (north && (Math.hypot(x - PEAK.x, z - PEAK.z) < 60 || ICE.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 6))) continue;
       normalAt(x, z, _nrm);
       if (_nrm.y < 0.74) continue;
 
-      const base = north ? BIOME_TREES.north : late ? BIOME_TREES.dusk : BIOME_TREES.plains, zone = BIOME_TREES[bi.biome] || base;
+      const base = north ? BIOME_TREES.north : late ? BIOME_TREES.dusk : miri ? BIOME_TREES.miri : BIOME_TREES.plains, zone = BIOME_TREES[bi.biome] || base;
       const wild = base.d + 0.24 * smoothstep(0.52, 0.7, fbm(x / 70, z / 70, 41, 3));
-      const k = bi.biome === 'plains' || bi.biome === 'north' || bi.biome === 'dusk' ? 0 : smoothstep(0, 0.3, bi.w);
+      const k = bi.biome === 'plains' || bi.biome === 'north' || bi.biome === 'dusk' || bi.biome === 'miri' ? 0 : smoothstep(0, 0.3, bi.w);
       const density = lerp(wild, zone.d, k);
       const zt = k > 0.4 ? zone.types : base.types;
       const roll = hash2(ix, iz, 13), pick = hash2(ix, iz, 14), rot = hash2(ix, iz, 15) * Math.PI * 2;
@@ -303,7 +311,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       } else if (!low && roll > 0.86) {
         const sc = 0.7 + hash2(ix, iz, 16) * 0.8;
         _p.set(x, h - 0.05, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc, sc);
-        push('b', _m.compose(_p, _q, _s), x, z);
+        push(miri ? 'bs' : 'b', _m.compose(_p, _q, _s), x, z);
       }
     }
     for (const [name, x, z, sc] of planted.get(cz * CHUNKS + cx) || []) {
@@ -398,7 +406,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
   }
 
   // 구조물(배는 물 위에 뜬다)
-  const FLOAT = { boat: -0.22, sailboat: -0.6 };
+  const FLOAT = { boat: -0.22, sailboat: -0.6, moonboat: 0.75 };
   const structures = [], frosts = [], chimneys = [];
   const extras = (obj) => { obj.traverse((o) => { if (o.userData.frost) frosts.push(o); for (const p of o.userData.smoke || []) chimneys.push(new THREE.Vector3(...p).applyMatrix4(obj.matrixWorld).toArray()); }); };
   // 반환: 그 구조물의 외곽선 메시들(품질이 낮거나 멀면 끈다)
@@ -431,8 +439,9 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     if (def.round) groundShade.stamp(s.x, s.z, s.kind === 'bigtree' ? 8 : (def.w / 2) * k + 1.3, 0.6);
     else if (def.solid) groundShade.box(s.x, s.z, w * k / 2, def.d * k / 2, s.rot, def.decor ? 1.1 : 1.9, def.decor ? 0.5 : 0.66);
   };
-  for (const t of TOWNS) {
-    const items = STRUCTURE_LIST.filter((s) => s.decor && s.town === t.id), y0 = groundAt(t.x, t.z);
+  // 고을 밖 쉼터의 살림도 쉼터마다 한 덩어리로
+  for (const t of [...TOWNS, { id: 'reed', ...REED_CAMP }, ...CAMPS.map((c, i) => ({ id: 'camp' + i, ...c }))]) {
+    const items = STRUCTURE_LIST.filter((s) => s.decor && (s.town ? s.town === t.id : Math.hypot(s.x - t.x, s.z - t.z) < t.r + 6)), y0 = groundAt(t.x, t.z);
     for (const s of items) ground(s, STRUCTURES[s.kind]);
     try {
       const obj = createTownDecor(items.map((s) => ({ kind: s.kind, v: s.v, len: s.len, x: s.x - t.x, y: groundAt(s.x, s.z) - y0 - 0.03, z: s.z - t.z, rot: s.rot })), 'decor-' + t.id);

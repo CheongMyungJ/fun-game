@@ -1104,6 +1104,7 @@ const wrapPi = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a + Ma
 
 // ------------------------------------------------------------------ 모델 기반 클래스
 // 리그 하나 + 스킨 메시(본체) + 선택적 발광 메시. 하위 클래스가 locomotion()을 구현한다.
+const WHITE = new THREE.Color(1, 1, 1);
 export class RigModel {
   // opts: { rig, geometry, glowGeometry, scale, height, bound, map(얼굴 텍스처), outline(기본 true), outlineThick, toon(재질 옵션: makeToon) }
   constructor({ rig, geometry, glowGeometry = null, scale = 1, height = 1.8, bound = null, map = null, outline = true, outlineThick = 0.008, toon = null }) {
@@ -1121,7 +1122,7 @@ export class RigModel {
     this.rootBone = sk.root;
     this.inner.add(this.rootBone);
 
-    this.material = makeToon({ wx: false, ...(map ? { map } : null), ...toon });
+    this.material = makeToon({ wx: false, ...(map ? { map } : null), ...toon }); this._ember = !!toon?.emissiveByColor;
     this._mats = [this.material];
     const b = bound || new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), height * 1.25);
     this.mesh = bindSkinned(geometry, this.material, this.skeleton, b);
@@ -1243,7 +1244,7 @@ export class RigModel {
     if (!(this._flashT > 0)) return;
     this._flashT -= dt;
     const e = this._flashT <= 0 ? 0 : Math.min(1, this._flashT / (FLASH - 0.035));
-    for (const m of this._mats) if (m.emissive) m.emissive.set(this._flashHex).multiplyScalar(this._flashK * e * e);
+    for (const m of this._mats) if (m.emissive) { m.emissive.set(this._flashHex).multiplyScalar(this._flashK * e * e); if (this._ember && m === this.material) m.emissive.lerp(WHITE, 1 - e); }
   }
 
   // 맞았을 때 움찔하는 반동. k: 0..1, (lx, lz): 힘이 향하는 쪽(모델 기준, +z 앞 / +x 왼쪽)

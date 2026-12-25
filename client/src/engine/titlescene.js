@@ -10,6 +10,7 @@ import { whenMonster } from '../models/bank.js';
 
 export const TITLE_DAY = 0.7535;
 export const DUSK_DAY = 0.7385;         // 해거름에서 해가 멈춘 때
+export const STAR_DAY = 0.116;          // 미리내의 밤. 달이 비스듬히 떠 그림자가 진다
 const T = TOWNS[0];
 const EYE = new THREE.Vector3(T.x + 66, T.h + 19, T.z - 30), AIM = new THREE.Vector3(T.x - 10, T.h + 12, T.z + 10);
 const ROCK = '#6c6a78', ROCKL = '#b9aeb0', MOSS = '#6f9a48';

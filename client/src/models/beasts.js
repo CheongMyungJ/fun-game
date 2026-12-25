@@ -3,6 +3,7 @@
 // 뼈대와 동작은 monster.js 가 맡는다. 좌표는 모두 바인드 자세의 모델 좌표다.
 import * as THREE from 'three';
 import { Flesh, lock, eye, stroke, sm, rgb } from './flesh.js';
+import { oxen } from './miribeast.js';
 
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
 const mixc = (a, b, t) => [a, b, cl(t, 0, 1)];
@@ -39,7 +40,7 @@ const mv = (rig, bone, p) => { const w = rig.world[rig.index[bone]]; return [p[0
 export const horned = (B, bone, pts, r, col, o = {}) => spike(B, pts, r, col, { ...o, w: { [bone]: 1 } });
 
 // ---------------------------------------------------------------- 네 다리와 꼬리(모든 짐승이 함께 쓴다)
-function legs(c, F, o) {
+export function legs(c, F, o) {
   const { rig, s } = c, W = (n) => { const w = rig.world[rig.index[n]]; return [w.x, w.y, w.z]; }, [r0, r1, r2] = s.legR;
   { // 앞다리
     const J = W('legFL'), K = W('shinFL'), A = W('pawFL');
@@ -424,7 +425,7 @@ function otter(c) {
 
 export function sculpt(c) {
   c.det = c.det || 1;
-  const fn = c.look.iron ? ironBeast : { wolf: canine, fox: canine, tiger: feline, boar, deer, toad, otter }[c.kind]; if (!fn) return false;
+  const fn = c.look.iron ? ironBeast : { wolf: canine, fox: canine, tiger: feline, boar, deer, toad, otter, ox: oxen }[c.kind]; if (!fn) return false;
   fn(c);
   return true;
 }

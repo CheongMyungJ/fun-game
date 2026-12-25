@@ -602,8 +602,9 @@ export class Hud {
   sail(name, by) {
     const el = document.createElement('div');
     el.className = 'hud-sail';
-    const [m, t] = { turtle: ['d_turtle', '섬거북의 등을 타고 바다를 건너는 중입니다'], magpie: ['magpie', '까치 다리를 밟고 구름을 건너는 중입니다'] }[by] || ['boat', '바다를 건너는 중입니다'];
+    const [m, t] = { turtle: ['d_turtle', '섬거북의 등을 타고 바다를 건너는 중입니다'], magpie: ['magpie', '까치 다리를 밟고 구름을 건너는 중입니다'], moon: ['moonboat', '달배를 타고 밤하늘을 건너는 중입니다'] }[by] || ['boat', '바다를 건너는 중입니다'];
     el.innerHTML = `<i>${mark(m)}</i><b>${esc(name)}</b><span>${t}</span>`;
+    if (by === 'moon') { el.classList.add('moon'); el.insertAdjacentHTML('afterbegin', Array.from({ length: 26 }, (_, i) => `<u style="--i:${i};left:${(i * 37) % 100}%;top:${(i * 53) % 96}%"></u>`).join('')); }
     if (by === 'magpie') { el.classList.add('magpie'); el.insertAdjacentHTML('afterbegin', Array.from({ length: 16 }, (_, i) => `<u style="--i:${i}">${mark('magpie')}</u>`).join('')); }
     document.body.appendChild(el);
     setTimeout(() => el.classList.add('out'), 1700);
@@ -1322,7 +1323,7 @@ export class Hud {
   _tickClock() {
     const d = this.game.dayNow ?? state.day;
     const [icon, name] = d < 0.2 || d > 0.82 ? ['moon', '밤'] : d < 0.3 ? ['dawn', '새벽'] : d < 0.45 ? ['sun', '아침'] : d < 0.62 ? ['sun', '낮'] : d < 0.74 ? ['sun', '오후'] : ['sunset', '저녁'];
-    const w = this.game.still ? 'still' : state.weather.k, [wi, wn] = w === 'rain' ? ['rain', '비 오는 '] : w === 'snow' ? ['snow', '눈 오는 '] : w === 'fog' ? ['fog', '안개 낀 '] : [icon, ''], all = this.game.still ? '멈춘 저녁' : wn + name;
+    const w = this.game.still ? 'still' : this.game.starry ? 'starry' : state.weather.k, [wi, wn] = w === 'rain' ? ['rain', '비 오는 '] : w === 'snow' ? ['snow', '눈 오는 '] : w === 'fog' ? ['fog', '안개 낀 '] : [icon, ''], all = this.game.starry ? '별이 지는 밤' : this.game.still ? '멈춘 저녁' : wn + name;
     if (this._clock !== all) { this._clock = all; this.q('.map-time').innerHTML = `${uiIcon(wi)}${all}`; }
   }
 

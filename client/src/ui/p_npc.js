@@ -4,7 +4,7 @@ import { state, countItem, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
-import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH, ferryTo } from '@shared/world.js';
+import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH, MIRI, ferryTo } from '@shared/world.js';
 import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, maxEnhance } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
@@ -48,6 +48,11 @@ export const GREET = {
   tailor: '옷이 날개라지요. 마음껏 걸쳐 보셔요.',
   carpenter: '집이란 사람이 살아야 숨을 쉬는 법이지.',
   ferry: '바람이 좋습니다. 건너가시렵니까?',
+  moonferry: '달이 차면 뜨고, 기울면 노를 젓지요. 타시겠습니까?',
+  oxherd: '아, 혹시 오시는 길에 소 못 보셨습니까? 별무늬가 있는 녀석인데…',
+  starsmith: '왔냐. 거기 푸른 거 만지지 마라. 별이다, 그거.',
+  weaver: '조심하세요, 발밑에 은하가 깔려 있어요. 아직 덜 말랐답니다.',
+  starmom: '아이고, 젖은 발로 오래 섰지? 이리 와 앉아라. 밥은 먹었고?',
   magpie_kid: '까치 다리 건너실 거예요? 발밑만 안 보면 하나도 안 무서워요!',
   ropeman: '왔는가. 거기 짚단 밟지 말고 이리 앉게.',
   tteok: '어머, 손님이네. 따끈할 때 떡 하나 드셔 보세요.',
@@ -80,7 +85,7 @@ export function npcMenu(npc) {
   const tabList = () => {
     const t = [];
     if (hasQuest && (has('quest') || questRows().length)) { const n = questRows().filter((r) => r.kind === 'done' || r.kind === 'new').length; t.push(['quest', '임무', n || null]); }
-    if (has('ferry') && ferryOpen(npc.id)) t.push(['ferry', { turtle: '거북 타기', magpie: '까치 다리' }[FERRY[npc.id].by] || '배 타기']);
+    if (has('ferry') && ferryOpen(npc.id)) t.push(['ferry', { turtle: '거북 타기', magpie: '까치 다리', moon: '달배 타기' }[FERRY[npc.id].by] || '배 타기']);
     if (has('home')) t.push(['home', '우리 집']);
     if (has('stable')) t.push(['stable', '말 돌보기']);
     if (has('dosul') && (state.dos.tal || state.dos.f.length)) t.push(['dosul', '도술']);
@@ -186,10 +191,11 @@ export function npcPanel(ctx, arg) {
     const T = {
       turtle: ['d_turtle', '소슬이 피리를 불면 섬거북이 물가로 옵니다. 등은 넓고 조금도 흔들리지 않습니다.', '거북의 등에 오르기'],
       magpie: ['magpie', '까치 수백 마리가 날개를 맞대어 다리를 놓아 줍니다. 아래는 보지 마세요.', '까치 다리 건너기'],
+      moon: ['moonboat', '초승달을 그대로 띄운 배입니다. 노를 저으면 별이 물방울처럼 튑니다.', '달배에 오르기'],
       boat: ['boat', '뱃삯은 받지 않습니다. 동료도 함께 탑니다.', '배에 오르기'],
     }[by];
-    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(T[0]) }), h('b', null, ferryTo(f)), h('p', null, to ? to.desc : '해가 저물다 말고 멈춘 땅, 해거름의 쉼터입니다.'),
-      low ? h('small', { class: 'id-warn' }, by === 'magpie' ? `까치 다리는 레벨 ${lv}부터 건널 수 있습니다.` : `바다가 거칠어 레벨 ${lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, T[1]),
+    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(T[0]) }), h('b', null, ferryTo(f)), h('p', null, to ? to.desc : f.z < MIRI.z ? '별이 쏟아져 내려 은하가 땅 위로 흐르는 곳, 미리내의 쉼터입니다.' : '해가 저물다 말고 멈춘 땅, 해거름의 쉼터입니다.'),
+      low ? h('small', { class: 'id-warn' }, by === 'magpie' ? `까치 다리는 레벨 ${lv}부터 건널 수 있습니다.` : by === 'moon' ? `달배는 레벨 ${lv}부터 탈 수 있습니다.` : `바다가 거칠어 레벨 ${lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, T[1]),
       h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, T[2]));
   }
 

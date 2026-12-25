@@ -37,6 +37,9 @@ const BIOME = {
   dusk: { d: 0.8, h: 1.1, f: 0.6, cols: ['#ffd06a', '#ff9a5a', '#ffffff'] }, passes: { d: 0.55, h: 0.95, f: 0.45, cols: ['#ffb45e', '#e6d2ff'] },
   mill: { d: 0.8, h: 0.9, f: 1, cols: ['#fff3a0', '#ffffff', '#fff9d0'] }, ropewood: { d: 0.4, h: 0.85, f: 0.25, cols: ['#d8c8ff', '#b8a0d0'] }, sorghum: { d: 0.4, h: 1, f: 0.4, cols: ['#ff5a48', '#ffb45e'] },
   altar: { d: 0.16, h: 0.6, f: 0.5, cols: ['#fff3c0', '#ffffff'] },
+  // 미리내: 별빛 어린 푸른 풀과 스스로 빛나는 잔꽃
+  miri: { d: 0.8, h: 1.05, f: 0.9, cols: ['#fff6c8', '#d8e4ff', '#ffffff'] }, starfield: { d: 0.75, h: 1, f: 1, cols: ['#ffeb9a', '#ffffff', '#cfe0ff'] }, fords: { d: 0.85, h: 1.3, f: 0.7, cols: ['#b8fff0', '#ffffff'] },
+  dolmens: { d: 0.55, h: 0.85, f: 0.6, cols: ['#e8d8ff', '#ffffff'] }, loom: { d: 0.8, h: 1.1, f: 1, cols: ['#ffc8ec', '#fff0fa', '#e4ccff'] }, crows: { d: 0.3, h: 0.9, f: 0.2, cols: ['#a8b4f0'] }, nightend: { d: 0.2, h: 0.9, f: 0.25, cols: ['#8f7ce0', '#c4b0ff'] }, night: { d: 0, h: 1, f: 0, cols: ['#ffffff'] },
 };
 for (const b of Object.values(BIOME)) b.cols = b.cols.map(lin);
 
@@ -338,6 +341,7 @@ const BRUSH = {
   marsh: [0.7, '#4f8a58'], ruins: [0.4, '#6a9468'], hill: [0.3, '#6e6a94'], nether: [0.2, '#7a4a48'], altar: [0.05, '#8a9a62'],
   north: [0.12, '#6f9468'], snowfield: [0.12, '#7fa66a'], birch: [0.55, '#a89a4e'], spring: [0.7, '#8a8a4a'], cliff: [0.12, '#7a8a94'], peak: [0.14, '#6f8a84'], fortress: [0, '#7a8a9a'],
   dusk: [0.2, '#a08a48'], passes: [0.3, '#96884a'], mill: [0.35, '#7fa282'], ropewood: [0.75, '#5a6a44'], sorghum: [0.16, '#9a6a3e'], sky: [0, '#c8b8a0'],
+  miri: [0.22, '#6a80c4'], starfield: [0.14, '#7a8cd4'], fords: [0.4, '#58a8b4'], dolmens: [0.2, '#8478bc'], loom: [0.55, '#b088cc'], crows: [0.24, '#5a588c'], nightend: [0.2, '#443a6c'], night: [0, '#443a6c'],
   temple: [0.5, '#6f9a56'], palace: [0, '#7ac0b0'], shoal: [0, '#7d8a5a'], forge: [0, '#6a4a4a'],
 };
 for (const k in BRUSH) BRUSH[k] = { d: BRUSH[k][0], c: lin(BRUSH[k][1]) };

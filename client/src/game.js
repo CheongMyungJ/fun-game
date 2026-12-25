@@ -42,8 +42,10 @@ import { reportError, setGpuName } from './report.js';
 import { updateIfNew, markResume } from './version.js';
 import { CLASSES, kitOf, getAction } from '@shared/classes.js';
 import { resolveAction } from '@shared/growth.js';
-import { areaAt, TOWNS, TOWN_BY_ID, isNorth, isDusk, DUSK_CAMP, SPRINGS } from '@shared/world.js';
+import { starsOf } from '@shared/stars.js';
+import { areaAt, TOWNS, TOWN_BY_ID, isNorth, isDusk, isMiri, DUSK_CAMP, SPRINGS } from '@shared/world.js';
 import { NorthScene } from './engine/north.js';
+import { StarLand } from './engine/starland.js';
 import { EVENT } from '@shared/fieldevents.js';
 import { DAY_LENGTH, INTERACT_RANGE, DODGE } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -51,7 +53,7 @@ import { DUNGEONS } from '@shared/dungeons.js';
 import { warmMonsters } from './models/bank.js';
 import { WEATHER, weatherAt } from '@shared/weather.js';
 import { Weather } from './engine/weather.js';
-import { TitleScene, TITLE_DAY, DUSK_DAY } from './engine/titlescene.js';
+import { TitleScene, TITLE_DAY, DUSK_DAY, STAR_DAY } from './engine/titlescene.js';
 import { Fold } from './fold/index.js';
 import { Trace } from './trace.js';
 import { Dream } from './dream/index.js';
@@ -152,7 +154,7 @@ export class Game {
     const water = createWater(this.terrain.heightTex);
     scene.add(water);
     this.world.waterMat = water.material;
-    this.north = new NorthScene(this.world, water.material, this.fx);
+    this.north = new NorthScene(this.world, water.material, this.fx); this.starland = new StarLand(this.world, this.fx);
     onProgress(0.85);
     await new Promise((r) => setTimeout(r, 0));
     this.applyQuality(state.settings.quality, true);
@@ -459,7 +461,7 @@ export class Game {
     net.on('carry', (m) => this.dun.carry(m));
     net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m); });
     net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
-    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(TOWN_BY_ID[m.to]?.name || DUSK_CAMP.name, m.by); events.emit('ferry', m); });
+    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(m.n || TOWN_BY_ID[m.to]?.name || DUSK_CAMP.name, m.by); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {
@@ -723,13 +725,15 @@ export class Game {
     state.day = (state.day + dt / DAY_LENGTH) % 1;
     this.world.aurora += Math.sign((this.auroraTo || 0) - this.world.aurora) * Math.min(Math.abs((this.auroraTo || 0) - this.world.aurora), dt * 0.3);
     this.still = isDusk(me.z) && !this.dawned;          // 해거름: 해가 저물다 말고 멈춰 있다
-    this.dayNow = this.still ? DUSK_DAY : state.day;
+    this.starry = isMiri(me.z);                         // 미리내: 해가 뜨지 않는다
+    this.dayNow = this.still ? DUSK_DAY : this.starry ? STAR_DAY : state.day;
     { const to = this.still ? 1 : 0; this.world.twin += (to - this.world.twin) * Math.min(1, dt * 2); }
-    this.world.setDay(this.photo.day ?? this.tale.day ?? (this.still ? DUSK_DAY : this.pro.day(state.day, dt)));
+    this._stars(dt);
+    this.world.setDay(this.photo.day ?? this.tale.day ?? (this.still || this.starry ? this.dayNow : this.pro.day(state.day, dt)));
     this.world.update(this.brush.air(dt), { x: me.x, y, z: me.z });
     this.wilds.sky(this.world); this.dream.update(dt); this.dream.grade(); this.brush.grade(this.world);
     if (pose) this.photo.grade();
-    const dreaming = this.dream.on; if (!dreaming) { this.grass.update(me.x, y, me.z); this.north.update(dt, me, this.world.viewDist); }
+    const dreaming = this.dream.on; if (!dreaming) { this.grass.update(me.x, y, me.z); this.north.update(dt, me, this.world.viewDist); this.starland.update(dt, me, this.starry && !state.run, this.world.viewDist, this.world.hole < 0.5); }
     if (!dreaming) this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height, Math.min(1, (this.world.wx.rain + this.world.wx.snow + this.world.wx.fog * 0.6) * 1.4));
     this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
     if (!dreaming) { this.townlife.update(dt, this.world.camera); this._smoke(dt, this.world.camera); this._cull(me.x, me.z); }
@@ -761,6 +765,14 @@ export class Game {
   }
 
   _smoke(dt, cam) { this.scatter.smoke?.update(dt, cam, this.dayNow ?? state.day, this.world.night, this.world.scene.fog.color, this.canvas.height, this.world.viewDist); }
+
+  // 미리내의 하늘: 되찾은 별은 북두칠성 자리에 켜지고, 막내를 찾으면 하늘에 난 구멍이 아문다
+  _stars(dt) {
+    const W = this.world, on = this.starry ? 1 : 0, k = Math.min(1, dt * 2); W.star += (on - W.star) * (on && W.star < 0.01 ? 1 : k); if (!on && W.star < 0.004) { W.star = 0; return; }
+    const has = starsOf(state.quests.done), first = !this._starAt; this._starAt = on;
+    for (let i = 0; i < 7; i++) { const to = has >> i & 1; W.dip[i] = first ? to : W.dip[i] + Math.sign(to - W.dip[i]) * Math.min(Math.abs(to - W.dip[i]), dt * 0.4); }
+    { const to = has >> 6 & 1 ? 0 : 1; W.hole = first ? to : W.hole + Math.sign(to - W.hole) * Math.min(Math.abs(to - W.hole), dt * 0.12); }
+  }
 
   // 흰뫼에서 아직 봄을 되찾지 못했나(벼랑과 하늘못은 험한 곳의 음악 그대로)
   _frozen(a, me) { return isNorth(me.z) && a.kind !== 'trial' && a.kind !== 'dun' && !(a.lv && a.lv[0] >= 34) && !this.spring; }

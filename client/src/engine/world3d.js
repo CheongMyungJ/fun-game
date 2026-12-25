@@ -5,6 +5,7 @@ import { noiseTexture } from './noisetex.js';
 import { Post } from './post.js';
 import { Lamps } from './lamps.js';
 import { aimTown } from './terrain.js';
+import { STARS } from '@shared/stars.js';
 
 // post: 빛 번짐 단계(0 이면 후처리 없이 바로 그린다), cloud: 땅에 드리우는 구름 그림자
 const QUALITY = {
@@ -57,10 +58,23 @@ const MOODS = {
   sorghum: { top: '#57306c', hor: '#ff6a44', sun: '#ff8c5c', cl: '#ff9a78', cs: '#96405c', k: 0.85 },
   // 하늘 마루: 해와 달이 함께 뜬 구름 위
   sky: { top: '#2c3a86', hor: '#ffb488', sun: '#ffc89a', cl: '#ffdcbc', cs: '#b47ea4', k: 0.95, day: 0.742, fog: [58, 190], water: ['#fff0e0', '#f2cdc4', '#c8a4c4'], hemi: '#e4cfe8', twin: 1 },
+  // 미리내: 해가 뜨지 않는 별빛의 땅. 하늘을 가로지르는 은하와 구멍은 하늘 셰이더(uStar)가 그린다
+  miri: { top: '#1b1c66', hor: '#7468d0', sun: '#d4d8ff', cl: '#8a84dc', cs: '#3a3488', k: 0.9, hemi: '#b4b0ff', star: 1 },
+  starfield: { top: '#1a2070', hor: '#8c78dc', sun: '#ffeed0', cl: '#a694e6', cs: '#423c96', k: 0.92, hemi: '#c0b8ff', star: 1 },
+  fords: { top: '#142a6c', hor: '#4c98d4', sun: '#cfeaff', cl: '#74a8e0', cs: '#2a4a94', k: 0.92, hemi: '#a8ccff', star: 1 },
+  dolmens: { top: '#221a62', hor: '#9a76d0', sun: '#e6dcff', cl: '#a48ad8', cs: '#46367e', k: 0.92, hemi: '#c0acf4', star: 1 },
+  loom: { top: '#2e1c66', hor: '#c884c8', sun: '#ffe0f0', cl: '#e0a0d4', cs: '#6a4090', k: 0.92, hemi: '#dcb8f0', star: 1 },
+  crows: { top: '#141640', hor: '#5c5ea0', sun: '#b8c4ec', cl: '#5a5c98', cs: '#24244e', k: 0.95, hemi: '#8c94d0', star: 1 },
+  nightend: { top: '#08061c', hor: '#3c2c66', sun: '#a096dc', cl: '#2c2450', cs: '#100c26', k: 0.97, fog: [30, 124], hemi: '#7c70b8', star: 1 },
+  // 밤의 뱃속: 별빛이 닿지 않는다
+  night: { top: '#04030e', hor: '#1e1646', sun: '#a89ee8', cl: '#1c1640', cs: '#0a0818', k: 1, day: 0.08, fog: [20, 92], water: ['#3a2c78', '#1a1448', '#0a0820'], hemi: '#7a70b8', star: 1 },
   // 해와 달이 다시 도는 해거름
   dawned: { top: '#4a8ad8', hor: '#ffe6c4', sun: '#fff0cc', cl: '#ffffff', cs: '#d8c8d8', k: 0.55 },
 };
-const HEARTH = new THREE.Color('#ffca8e');
+const HEARTH = new THREE.Color('#ffca8e'), STAR_GND = new THREE.Color('#6a62a8');
+// 북두칠성이 걸리는 자리: 북쪽 하늘의 한 점에 접하는 판에 모양을 펼친다
+const DIP_C = new THREE.Vector3(-0.4199, 0.4099, -0.8098).normalize(), DIP_R = new THREE.Vector3().crossVectors(DIP_C, new THREE.Vector3(0, 1, 0)).normalize(), DIP_U = new THREE.Vector3().crossVectors(DIP_R, DIP_C);
+const DIP = STARS.map((s) => { const v = DIP_C.clone().addScaledVector(DIP_R, (s.at[0] - 0.15) * 0.2).addScaledVector(DIP_U, (s.at[1] - 0.34) * 0.2).normalize(); return new THREE.Vector4(v.x, v.y, v.z, 0); });
 MOODS.snowfield = MOODS.birch = MOODS.north;
 for (const m of new Set(Object.values(MOODS))) { for (const f of ['top', 'hor', 'sun', 'cl', 'cs', 'hemi']) if (m[f]) m[f] = new THREE.Color(m[f]); if (m.water) m.water = m.water.map((c) => new THREE.Color(c)); }
 for (const k of KEYS) for (const f of ['top', 'hor', 'sun', 'hemiSky', 'hemiGnd', 'cl', 'cs']) k[f] = new THREE.Color(k[f]);
@@ -86,6 +100,9 @@ export class World3D {
     this.cozy = 0;             // 0 바깥 … 1 방 안
     this.twin = 0;             // 해와 달이 함께 떠 있는 정도(해거름)
     this.aurora = 0;           // 북녘빛의 세기(북쪽 땅에서만)
+    this.star = 0;             // 미리내의 별하늘
+    this.hole = 0;             // 하늘에 난 구멍
+    this.dip = new Array(7).fill(0);      // 되찾은 별(북두칠성)이 켜진 정도
     this.lamps = [];           // 밤에 밝아지는 재질들
     this.lights = new Lamps(this.scene);
     this.waterMat = null;
@@ -115,12 +132,12 @@ export class World3D {
         uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uFog: { value: this.scene.fog.color },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 },
         uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 }, uAur: { value: 0 }, uMoon: { value: new THREE.Vector4(0.62, 0.36, -0.7, 0).normalize() }, uAirSun: env.uAirSun, uAirDir: env.uAirDir, uAirMist: env.uAirMist,
+        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 }, uAur: { value: 0 }, uMoon: { value: new THREE.Vector4(0.62, 0.36, -0.7, 0).normalize() }, uStar: { value: 0 }, uHole: { value: 0 }, uDip: { value: DIP.map((v) => v.clone()) }, uDipR: { value: DIP_R }, uDipU: { value: DIP_U }, uAirSun: env.uAirSun, uAirDir: env.uAirDir, uAirMist: env.uAirMist,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
         uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;
-        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver; uniform float uAur; uniform vec4 uMoon;${AIR_PARS}
+        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver; uniform float uAur; uniform vec4 uMoon; uniform float uStar; uniform float uHole; uniform vec4 uDip[7]; uniform vec3 uDipR; uniform vec3 uDipU;${AIR_PARS}
         varying vec3 vDir;
         float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
         // 별: 하늘을 칸으로 나눠 몇 칸에만 하나씩, 칸마다 크기·색·깜박임이 다르다
@@ -129,6 +146,56 @@ export class World3D {
           float on = step(rare, hash(g)), r = length(q - g - o), tw = 0.6 + 0.4 * sin(uTime * (1.2 + 3.0 * hash(g + 7.0)) + hash(g + 3.0) * 6.28);
           tint = mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.9, 0.74), step(0.7, hash(g + 2.2)));
           return on * tw * (smoothstep(0.24, 0.04, r) + 0.22 * smoothstep(0.5, 0.0, r));
+        }
+        // 미리내의 하늘: 북쪽을 가로지르는 은하, 별이 새어 나가는 구멍, 되찾은 북두칠성, 별똥
+        float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
+        vec3 miri(vec3 col, vec3 d) {
+          float h = d.y, up = smoothstep(0.0, 0.2, h);
+          vec3 gn = vec3(0.0800, 0.7998, 0.5949), gt = vec3(0.9911, 0.0000, -0.1333);
+          float gd = dot(d, gn), along = atan(dot(d, cross(gt, gn)), dot(d, gt));
+          vec2 gq = vec2(along * 0.55, gd * 0.9);
+          float n1 = texture2D(uNoise, gq * 0.8 + 0.13).r, n2 = texture2D(uNoise, gq * 2.3 + 0.4).g;
+          #ifdef LITE
+          float n3 = n2, lane = 0.0;
+          #else
+          float n3 = texture2D(uNoise, gq * 5.6 + 0.7).a, lane = smoothstep(0.46, 0.62, texture2D(uNoise, vec2(along * 0.9 + 0.3, gd * 2.4 + 0.2)).r) * exp(-pow((gd + 0.02) * 8.0, 2.0));
+          #endif
+          float cl = n1 * 0.5 + n2 * 0.32 + n3 * 0.18, w = exp(-pow(gd * 2.7, 2.0)), core = exp(-pow(gd * 7.0, 2.0));
+          vec3 g = vec3(0.10, 0.14, 0.62) * w * smoothstep(0.2, 0.72, cl) + vec3(0.52, 0.2, 0.62) * w * w * smoothstep(0.42, 0.74, cl) * 0.9 + vec3(1.0, 0.8, 0.66) * core * smoothstep(0.36, 0.78, cl) * 0.95;
+          col += g * (1.0 - lane * 0.75) * up * 0.85;
+          vec3 t1, t2; float a1 = stars(d, 118.0, 1.0 - 0.02 - 0.12 * w, t1), a2 = stars(d, 52.0, 0.972, t2);
+          col += (t1 * a1 * 0.8 + t2 * a2 * 1.5) * up;
+          // 별똥: 차례로 하나씩 하늘을 긋는다
+          for (int i = 0; i < 2; i++) {
+            float k = uTime * 0.31 + float(i) * 0.5, id = floor(k) + float(i) * 17.0, f = fract(k) * 3.2; if (f > 1.0) continue;
+            vec3 s0 = normalize(vec3(fract(id * 0.754) * 2.2 - 1.1, 0.45 + 0.4 * fract(id * 0.311), fract(id * 0.547) * 1.6 - 1.2)), sv = normalize(vec3(fract(id * 0.913) - 0.5, -0.55, 0.2));
+            vec3 hd = normalize(s0 + sv * f * 0.62), tl = normalize(s0 + sv * max(0.0, f - 0.28) * 0.62), e = hd - tl; float q = clamp(dot(d - tl, e) / max(dot(e, e), 1e-5), 0.0, 1.0), r = length(d - tl - e * q);
+            col += vec3(0.86, 0.92, 1.0) * smoothstep(0.0042, 0.0, r) * q * q * sin(f * 3.14) * 1.8;
+          }
+          // 하늘에 난 구멍: 별빛이 가장자리로 흘러 아래로 쏟아진다
+          vec3 H = vec3(0.3609, 0.4211, -0.8321);
+          if (uHole > 0.01 && dot(d, H) > 0.6) {
+            vec3 rt = vec3(0.9174, 0.0000, 0.3979), u2 = cross(rt, H); vec2 q = vec2(dot(d, rt), dot(d, u2)) / 0.135; float r = length(q);
+            float n = texture2D(uNoise, q * 0.21 + vec2(uTime * 0.006, uTime * 0.004)).r - 0.5, rr = r + n * 0.7;
+            float fall = smoothstep(0.42, 0.8, texture2D(uNoise, vec2(q.x * 0.42 + n * 0.12, q.y * 0.045 + uTime * 0.035)).g) * smoothstep(0.95 + max(0.0, -q.y) * 0.1, 0.0, abs(q.x)) * smoothstep(-0.5, -1.0, q.y);
+            col += vec3(1.0, 0.86, 0.6) * fall * 0.62 * uHole * smoothstep(-0.02, 0.1, h);
+            col = mix(col, vec3(0.0015, 0.0008, 0.008), smoothstep(1.08, 0.92, rr) * uHole);
+            col += (vec3(1.0, 0.8, 0.5) * exp(-abs(rr - 1.0) * 16.0) * 1.1 + vec3(0.6, 0.34, 0.95) * exp(-max(rr - 1.0, 0.0) * 3.2) * step(1.0, rr) * 0.34) * uHole;
+          }
+          // 북두칠성: 되찾은 별은 금빛으로 켜지고, 아직 못 찾은 자리는 희미한 테두리뿐이다
+          if (dot(d, vec3(-0.4199, 0.4099, -0.8098)) > 0.9) {
+            vec2 q = vec2(dot(d, uDipR), dot(d, uDipU));
+            for (int i = 0; i < 7; i++) {
+              vec4 s = uDip[i]; vec2 at = vec2(dot(s.xyz, uDipR), dot(s.xyz, uDipU)), e = q - at; float r = length(e), tw = 0.86 + 0.14 * sin(uTime * 2.1 + float(i) * 1.9);
+              vec4 nx = uDip[i == 6 ? 3 : i + 1]; if (i == 6) nx = uDip[0]; vec4 s2 = i == 6 ? uDip[3] : s;
+              vec2 b = vec2(dot(nx.xyz, uDipR), dot(nx.xyz, uDipU)), a = vec2(dot(s2.xyz, uDipR), dot(s2.xyz, uDipU));
+              float ln = smoothstep(0.0016, 0.0004, seg(q, a, b)) * smoothstep(0.012, 0.02, length(q - a)) * smoothstep(0.012, 0.02, length(q - b));
+              col += mix(vec3(0.3, 0.36, 0.7) * 0.35, vec3(0.85, 0.82, 1.0) * 0.6, s2.w * nx.w) * ln;
+              col += vec3(0.5, 0.6, 1.0) * smoothstep(0.0022, 0.0, abs(r - 0.0085)) * 0.45 * (1.0 - s.w);
+              col += vec3(1.0, 0.9, 0.62) * s.w * tw * (smoothstep(0.0075, 0.003, r) * 1.6 + exp(-r * 95.0) * 0.7 + (exp(-abs(e.x) * 1100.0) * exp(-abs(e.y) * 70.0) + exp(-abs(e.y) * 1100.0) * exp(-abs(e.x) * 70.0)) * 0.9);
+            }
+          }
+          return col;
         }
         void main(){
           vec3 d = normalize(vDir);
@@ -143,8 +210,8 @@ export class World3D {
           col += uSunCol * (pow(s, 22.0) * 0.26 + pow(s, 4.0) * 0.1 + pow(s, 2.0) * low * exp(-abs(h) * 5.0) * 0.32);
           float open = 1.0;             // 구름·산에 가려지지 않은 하늘(빛줄기의 재료)
           // 별과 은하수
-          if (uNight > 0.02 && h > 0.0 && uOver < 0.9) {
-            vec3 t1, t2; float up = smoothstep(0.02, 0.3, h) * uNight * (1.0 - uOver);
+          if (uNight > 0.02 && h > 0.0 && uOver < 0.9 && uStar < 0.99) {
+            vec3 t1, t2; float up = smoothstep(0.02, 0.3, h) * uNight * (1.0 - uOver) * (1.0 - uStar);
             float a1 = stars(d, 74.0, 0.955, t1), a2 = stars(d, 40.0, 0.984, t2);
             vec3 ax = normalize(vec3(0.55, 0.42, -0.72));
             float mw = exp(-pow(dot(d, ax) * 3.4, 2.0));
@@ -152,6 +219,7 @@ export class World3D {
             col += (vec3(0.26, 0.34, 0.72) * mw * smoothstep(0.28, 0.8, dust) * 0.34 + vec3(0.5, 0.3, 0.6) * mw * smoothstep(0.55, 0.9, dust) * 0.16) * up;
             col += (t1 * a1 * (0.55 + mw * 0.6) + t2 * a2 * 1.3) * up;
           }
+          if (uStar > 0.01) col = mix(col, miri(col, d), uStar * (1.0 - uOver));
           // 북녘빛: 북쪽 하늘에 드리워 일렁이는 빛의 휘장 세 폭. 아래는 또렷하고 위로 옅어진다
           if (uAur > 0.01 && h > 0.03) {
             vec2 q = d.xz / (h + 0.3);
@@ -200,7 +268,7 @@ export class World3D {
             #else
             float dc = texture2D(uNoise, (uv - ls) * 0.075 + w).r * 0.62 + texture2D(uNoise, (uv - ls) * 0.24 + w * 1.8).g * 0.26 + 0.07;
             #endif
-            float cover = mix(0.6 + 0.1 * uAur, 0.3, uOver);          // 궂은 날은 하늘을 덮고, 북녘빛이 드리운 밤에는 걷힌다
+            float cover = mix(0.6 + 0.1 * uAur + 0.12 * uStar, 0.3, uOver);          // 궂은 날은 하늘을 덮고, 북녘빛이 드리운 밤에는 걷힌다
             float a = smoothstep(cover, cover + mix(0.045, 0.2, uOver), dn) * smoothstep(0.04, 0.24, h);
             float shade = smoothstep(cover + 0.03, cover + mix(0.15, 0.34, uOver), dc);
             vec3 cc = mix(uCloudLit, uCloudShade, shade * 0.8);
@@ -331,7 +399,7 @@ export class World3D {
     const now = performance.now(), dt = Math.min(0.2, (now - (this._moodAt || now)) / 1000);
     this._moodAt = now;
     this.moodK = Math.max(0, Math.min(1, (this.moodK || 0) + dt * (this.mood && this.mood === this.moodTo ? 0.45 : -0.7)));
-    return this.mood ? this.moodK * this.mood.k * (1 - (this.night || 0) * 0.75) : 0;
+    return this.mood ? this.moodK * this.mood.k * (1 - (this.night || 0) * (this.mood.star ? 0 : 0.75)) : 0;
   }
 
   // 낮밤 갱신. day: 0..1
@@ -363,6 +431,7 @@ export class World3D {
     this.hemi.groundColor.copy(a.hemiGnd).lerp(b.hemiGnd, k);
 
     if (md?.hemi && mk > 0) this.hemi.color.lerp(md.hemi, mk * 0.8);
+    if (this.star > 0.003) { this.sun.intensity *= 1 + 0.5 * this.star; this.hemi.intensity *= 1 + 0.4 * this.star; this.hemi.groundColor.lerp(STAR_GND, this.star * 0.6); }      // 미리내: 달 대신 은하가 땅을 밝힌다
     if (this.cozy * this.night > 0.003) { const n = this.cozy * this.night; this.hemi.color.lerp(HEARTH, n * 0.8); this.hemi.groundColor.lerp(HEARTH, n * 0.45); this.hemi.intensity += n * 0.3; }      // 밤의 방 안: 등잔불 빛
     // 흰뫼의 밤: 흰 눈이 보랏빛으로 물들지 않게 달빛에서 색을 덜고 푸른 은빛으로 당긴다
     { const n = this.aurora * this.night; if (n > 0.01) for (const [c, k] of [[this.sun.color, 0.62], [this.hemi.color, 0.66], [this.hemi.groundColor, 0.5], [this.scene.fog.color, 0.45], [u.uHor.value, 0.4]]) { const y = this._grayOf(c).r; c.lerp(this._gc.setRGB(y * 0.86, y * 1.06, y * 1.3), k * n); } }
@@ -385,6 +454,7 @@ export class World3D {
     this.night = isDay ? Math.max(0, 1 - edge / 0.04) * 0.5 : Math.min(1, 0.5 + edge / 0.04 * 0.5);
     u.uNight.value = this.night;
     u.uAur.value = this.aurora * smooth(this.night) * (1 - over * 0.9);
+    u.uStar.value = this.star; u.uHole.value = this.hole; this.dip.forEach((v, i) => { u.uDip.value[i].w = v; });
     for (const m of this.lamps) m.emissiveIntensity = 0.25 + Math.max(this.night, over * 0.5, day > 0.7 && day < 0.8 ? (day - 0.7) / 0.05 * 0.6 : 0) * 1.9;         // 궂은 날에도 등불이 켜진다
     env.uWx.value.set(W.wet, W.cover, W.rain, this.time % 1000);
     // 먼 공기: 노을 때는 해 쪽이 금빛으로 물들고, 새벽과 밤에는 낮은 땅에 물안개가 깔린다. 멈춘 던전 안에는 두지 않는다
@@ -398,6 +468,7 @@ export class World3D {
     if (this.waterMat) {
       const w = this.waterMat.uniforms;
       w.uSky.value.copy(u.uHor.value); w.uTop.value.copy(u.uTop.value); w.uSunCol.value.copy(u.uSunCol.value); w.uSunDir.value.copy(this.sunDir);
+      if (w.uStar) w.uStar.value = this.star;
       w.uLight.value = (1 - 0.68 * this.night) * (1 - 0.3 * W.rain - 0.12 * W.fog);
       const tint = md?.water && mk > 0.5 ? md : null;
       if (this._wt !== tint) { this._wt = tint; this._wb ||= [w.uShallow.value.clone(), w.uMid.value.clone(), w.uDeep.value.clone()]; const c = tint ? tint.water : this._wb; w.uShallow.value.copy(c[0]); w.uMid.value.copy(c[1]); w.uDeep.value.copy(c[2]); }
