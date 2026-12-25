@@ -387,7 +387,7 @@ const STAGE = {
       for (const x of run.mem) if (x.p) mateCall(world, x.p, 'boss', true);
     },
     tick(world, run, st, now) { if (run.night) night.tick(world, run, now); },
-    kill(world, run) { if (run.boss?.dead) { if (run.night) night.kill(world, run); scatter(world, run); win(world, run); } },
+    kill(world, run) { if (run.boss?.dead) { scatter(world, run); if (run.night) night.kill(world, run); else win(world, run); } },
   },
 };
 
@@ -696,7 +696,7 @@ function rise(world, run, mem, back) {
 }
 
 // 확인용(/room n): 방 n 의 어귀로 건너뛴다
-export function skipTo(world, p, n) {
+export function skipTo(world, p, n, deep) {
   const run = p.run;
   if (run.tt) return titan.skip(world, run, p);
   if (run.sky && run.st) return sky.skip(world, run, p);
@@ -707,6 +707,7 @@ export function skipTo(world, p, n) {
   }
   say(world, run, { s: 'open', open: run.open, room: run.room, txt: '건너뜀' });
   const g = gatePos(run.dun, run.room - 1), in_ = run.sky ? 12 : 0; world.teleport(p, g.x + Math.sin(g.r) * in_, g.z + Math.cos(g.r) * in_, g.r);
+  if (deep) { const [x, z] = roomPos(run.dun, run.room); world.teleport(p, x - Math.sin(g.r) * 7, z - Math.cos(g.r) * 7, g.r); }
 }
 
 export function leaveDungeon(world, p) {

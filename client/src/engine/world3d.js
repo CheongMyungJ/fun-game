@@ -67,7 +67,7 @@ const MOODS = {
   crows: { top: '#141640', hor: '#5c5ea0', sun: '#b8c4ec', cl: '#5a5c98', cs: '#24244e', k: 0.95, hemi: '#8c94d0', star: 1 },
   nightend: { top: '#08061c', hor: '#3c2c66', sun: '#a096dc', cl: '#2c2450', cs: '#100c26', k: 0.97, fog: [30, 124], hemi: '#7c70b8', star: 1 },
   // 밤의 뱃속: 별빛이 닿지 않는다
-  night: { top: '#04030e', hor: '#1e1646', sun: '#a89ee8', cl: '#1c1640', cs: '#0a0818', k: 1, day: 0.08, fog: [20, 92], water: ['#3a2c78', '#1a1448', '#0a0820'], hemi: '#7a70b8', star: 1 },
+  night: { top: '#05030c', hor: '#1c1430', sun: '#f2e6ea', cl: '#1c1430', cs: '#0a0714', k: 1, day: 0.08, fog: [20, 92], water: ['#3a2a58', '#1c1336', '#0c081a'], hemi: '#a89cb4', star: 1, dim: 1 },
   // 해와 달이 다시 도는 해거름
   dawned: { top: '#4a8ad8', hor: '#ffe6c4', sun: '#fff0cc', cl: '#ffffff', cs: '#d8c8d8', k: 0.55 },
 };
@@ -101,6 +101,7 @@ export class World3D {
     this.twin = 0;             // 해와 달이 함께 떠 있는 정도(해거름)
     this.aurora = 0;           // 북녘빛의 세기(북쪽 땅에서만)
     this.star = 0;             // 미리내의 별하늘
+    this.gloomK = 0;           // 불이 모두 꺼진 어둠(nightfight.js)
     this.hole = 0;             // 하늘에 난 구멍
     this.dip = new Array(7).fill(0);      // 되찾은 별(북두칠성)이 켜진 정도
     this.lamps = [];           // 밤에 밝아지는 재질들
@@ -431,7 +432,8 @@ export class World3D {
     this.hemi.groundColor.copy(a.hemiGnd).lerp(b.hemiGnd, k);
 
     if (md?.hemi && mk > 0) this.hemi.color.lerp(md.hemi, mk * 0.8);
-    if (this.star > 0.003) { this.sun.intensity *= 1 + 0.5 * this.star; this.hemi.intensity *= 1 + 0.4 * this.star; this.hemi.groundColor.lerp(STAR_GND, this.star * 0.6); }      // 미리내: 달 대신 은하가 땅을 밝힌다
+    if (this.star > 0.003) { this.sun.intensity *= 1 + 0.5 * this.star; this.hemi.intensity *= 1 + 0.4 * this.star; this.hemi.groundColor.lerp(STAR_GND, this.star * (md?.dim ? 0.15 : 0.6)); if (md?.dim) { this.sun.intensity *= 0.8; this.hemi.intensity *= 0.72; } }      // 미리내: 달 대신 은하가 땅을 밝힌다
+    if (this.gloomK > 0.003) { const g = this.gloomK; this.sun.intensity *= 1 - 0.94 * g; this.hemi.intensity *= 1 - 0.8 * g; this.scene.fog.color.multiplyScalar(1 - 0.85 * g); }      // 어둑시니가 불을 모두 껐다
     if (this.cozy * this.night > 0.003) { const n = this.cozy * this.night; this.hemi.color.lerp(HEARTH, n * 0.8); this.hemi.groundColor.lerp(HEARTH, n * 0.45); this.hemi.intensity += n * 0.3; }      // 밤의 방 안: 등잔불 빛
     // 흰뫼의 밤: 흰 눈이 보랏빛으로 물들지 않게 달빛에서 색을 덜고 푸른 은빛으로 당긴다
     { const n = this.aurora * this.night; if (n > 0.01) for (const [c, k] of [[this.sun.color, 0.62], [this.hemi.color, 0.66], [this.hemi.groundColor, 0.5], [this.scene.fog.color, 0.45], [u.uHor.value, 0.4]]) { const y = this._grayOf(c).r; c.lerp(this._gc.setRGB(y * 0.86, y * 1.06, y * 1.3), k * n); } }

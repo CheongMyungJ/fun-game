@@ -7,7 +7,7 @@ import { breakPose } from './effects.js';
 import { damagePlayer } from './combat.js';
 import { looking, darken } from './miri.js';
 import { setProp } from './pawns.js';
-import { say, line, goal, prop, alive, trap, call, clear } from './dungeon.js';
+import { say, line, goal, prop, alive, trap, call, clear, win } from './dungeon.js';
 import { r2 } from './util.js';
 
 const sec = (s) => s * 1000, PI2 = Math.PI * 2;
@@ -33,16 +33,17 @@ export const dipper = {
     st.lockUntil = end;
     tell(world, run, 'show', { seq: st.seq, ids: st.stones.map((e) => e.id), at: world.now + wait, gap: D.show });
     goal(world, run, { txt: '별이 반짝이는 차례를 외우세요', sub: `별자리 ${st.round + 1}/${st.rounds.length}` });
-    world.schedule(end, () => { if (run.st !== st || st.done || st.phase !== 'show') return; st.phase = 'walk'; this.ask(world, run, st); });
+    world.schedule(end, () => { if (run.st !== st || st.done || st.phase !== 'show') return; st.phase = 'walk'; for (const { p } of alive(run)) st.on.set(p.id, this.at(st, p)); this.ask(world, run, st); });      // 이미 돌 위에 서 있던 이는 내려섰다가 다시 밟아야 한다
   },
   ask(world, run, st) {
     goal(world, run, { txt: '반짝인 차례대로 별돌을 밟으세요', n: st.step, of: st.seq.length, sub: `별자리 ${st.round + 1}/${st.rounds.length}` });
     if (st.miss >= NIGHT.dipper.help) tell(world, run, 'hint', { id: st.stones[st.seq[st.step]].id });
   },
+  at: (st, p) => st.stones.findIndex((e) => Math.hypot(e.x - p.x, e.z - p.z) < NIGHT.dipper.rad),
   tick(world, run, st, now) {
     if (st.phase !== 'walk' || st.done) return;
     for (const { p } of alive(run)) {
-      const i = st.stones.findIndex((e) => Math.hypot(e.x - p.x, e.z - p.z) < NIGHT.dipper.rad), was = st.on.get(p.id) ?? -1;
+      const i = this.at(st, p), was = st.on.get(p.id) ?? -1;
       if (i === was) continue;
       st.on.set(p.id, i);
       if (i < 0 || st.stones[i].s) continue;
@@ -108,14 +109,16 @@ const show = (world, run) => goal(world, run, { txt: '어둑시니를 쓰러뜨�
 
 export function start(world, run, m) {
   const now = world.now;
-  run.night = { m, size: 0, st: 'fight', hold: 0, gazeAt: now + sec(12), gaze: null, blackAt: 0, black: null, splits: 0, fakes: [], last: 0, until: 0 };
+  run.night = { m, size: 0, st: 'fight', hold: now + sec(NIGHT.introSec), gazeAt: now + sec(12), gaze: null, blackAt: 0, black: null, splits: 0, fakes: [], last: 0, until: 0 };
   const s = run.night;
   m.brain = (_, t) => t < s.hold || s.st === 'split';
-  show(world, run);
-  world.schedule(now + 1500, () => { if (!m.dead) line(world, run, '“나를 보아라. 올려다보아라. 그러면 나는 하늘만큼 커질 것이다.”'); });
+  show(world, run); tell(world, run, 'intro', { id: m.id, dur: NIGHT.introSec });
+  for (const { p } of alive(run)) p.graceUntil = Math.max(p.graceUntil, s.hold);
+  world.schedule(now + sec(NIGHT.introSec) + 300, () => { if (!m.dead) line(world, run, '“나를 보아라. 올려다보아라. 그러면 나는 하늘만큼 커질 것이다.”'); });
 }
 export function tick(world, run, now) {
   const s = run.night;
+  if (s?.st === 'end' && now >= s.until) return win(world, run);
   if (!s || s.m.dead) return;
   const m = s.m;
   if (s.st === 'split') return splitTick(world, run, now);
@@ -222,4 +225,9 @@ function lastStars(world, run) {
   line(world, run, '삼켜졌던 일곱 별이 어둠을 찢고 새어 나옵니다! 이제 끝낼 때입니다!');
   breakPose(world, m, 3);
 }
-export function kill(world, run) { const s = run.night; if (!s || s.st === 'end') return; s.st = 'end'; clearFakes(world, run); tell(world, run, 'end', { x: r2(s.m.x), z: r2(s.m.z) }); }
+export function kill(world, run) { const s = run.night; if (!s || s.st === 'end') return;
+  s.st = 'end'; s.until = world.now + sec(NIGHT.endSec); clearFakes(world, run);
+  for (const { p } of alive(run)) p.graceUntil = Math.max(p.graceUntil, s.until);
+  tell(world, run, 'end', { x: r2(s.m.x), z: r2(s.m.z), dur: NIGHT.endSec });
+  goal(world, run, { txt: '일곱 별이 제자리로 돌아갑니다' });
+}

@@ -20,6 +20,7 @@ import { toWorld } from '../../shared/plot.js';
 import { giveHorse } from './horse.js';
 import { proJoinWorld } from './prologue.js';
 import { skipTo } from './dungeon.js';
+import { dunWalk } from '../../shared/dungeons.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
 import { collect } from '../../shared/looks.js';
@@ -135,6 +136,7 @@ function cheat(world, p, cmd, a) {
     case 'tp': {
       if (p.room && isNum(Number(a[0])) && isNum(Number(a[1]))) { world.teleport(p, ...toWorld(Number(a[0]), Number(a[1]))); break; }        // 집에서는 집터 안의 자리
       const x = Number(a[0]), z = Number(a[1]);
+      if (p.run?.dun && isNum(x) && isNum(z) && dunWalk(p.run.dun, p.run.open, x, z, 0.5)) { world.teleport(p, x, z); break; }
       if (p.dead || p.grid || !isNum(x) || !isNum(z) || !(walkable(x, z) || p.form && formCan(p.form, landNo(z), x, z))) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
       world.teleport(p, x, z);
       break;
@@ -227,7 +229,9 @@ function cheat(world, p, cmd, a) {
       break;
     }
     case 'rage': p.rage = 100; world.send(p, { t: 'me', rage: 100 }); p.sent.rage = 100; break;
-    case 'room': if (p.run?.dun) skipTo(world, p, Math.floor(Number(a[0])) || 1); break;
+    case 'room': if (p.run?.dun) skipTo(world, p, Math.floor(Number(a[0])) || 1, a[1]); break;
+    case 'god': p.graceUntil = p.graceUntil > world.now + 1e8 ? 0 : world.now + 1e12; break;      // 다치지 않기
+    case 'bhp': { const m = p.run?.boss, k = Number(a[0]); if (m && !m.dead && k > 0 && k <= 1) m.hp = Math.max(1, Math.round(m.mhp * k)); break; }      // 우두머리의 남은 체력
     case 'floor': p.trial.best = clamp(Math.floor(Number(a[0])) || 0, 0, 50); world.send(p, { t: 'trial', s: 'rec', trial: p.trial }); break;
     case 'life': {
       if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');

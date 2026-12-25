@@ -5,6 +5,7 @@ export const NIGHT = {
   dipper: { rounds: [3, 4, 5], hard: [4, 5, 6], show: 0.75, wait: 1.2, rad: 1.35, slip: 0.14, help: 2 },
   // 떠도는 별빛: 빛 안에 있어야 숨을 쉰다
   drift: { rad: 5.4, sec: 55, burn: 0.045, armor: 0.65, warn: 2.5 },
+  introSec: 4.2, endSec: 7.4,       // 깨어나는 장면과 스러지는 장면
   // 싸움
   size: 5, sizeAtk: 0.1, sizeThick: 0.05,          // 한 단계마다 세지고 단단해진다
   gaze: { warn: 2.4, ang: 1.35, pct: 0.36, every: [19, 17, 15], weak: 2.8, frail: 0.25, dark: 3 },

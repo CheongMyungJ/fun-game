@@ -137,7 +137,7 @@ test('밤의 뱃속: 차례대로 밟으면 별자리가 이어지고, 틀리면
   p.graceUntil = s.t + 1e9; s.run(60, () => { wipe(); s.put(p, ...spot()); return run.open >= 4; }); assert.equal(run.open, 4); assert.deepEqual(s.errors, []);
 });
 
-function boss() { const g = enter('archer'), { s, p, run } = g; s.run(4); skipTo(s.w, p, 4); g.go(4); s.run(1); const k = run.night; assert.ok(k, '어둑시니가 나왔다'); s.run(1.6); return { ...g, k, m: k.m, c: roomPos(run.dun, 4) }; }
+function boss() { const g = enter('archer'), { s, p, run } = g; s.run(4); skipTo(s.w, p, 4); g.go(4); s.run(1); const k = run.night; assert.ok(k, '어둑시니가 나왔다'); assert.equal(nt(p, 'intro').length, 1); s.run(NIGHT.introSec); return { ...g, k, m: k.m, c: roomPos(run.dun, 4) }; }
 
 test('어둑시니: 마주 보면 커지고, 등을 돌리면 쪼그라들어 비틀거린다', () => {
   const { s, p, run, k, m } = boss(); k.gazeAt = s.t; m.state = 'chase'; p.graceUntil = 0; p.hp = p.stats.mhp = 99999; s.put(p, m.x, m.z + 8); s.run(0.3, () => k.gaze); assert.ok(k.gaze); assert.ok(nt(p, 'gaze').length);
@@ -156,5 +156,5 @@ test('어둑시니: 그림자를 나누면 진짜를 찾고, 불이 꺼지면 �
   // 두 번째 나누기는 놓친다
   m.hp = Math.round(m.mhp * 0.3); m.state = 'chase'; m.cur = null; k.hold = 0; k.blackAt = s.t + 1e9; s.run(0.6, () => k.st === 'split'); assert.equal(k.splits, 2); s.run(NIGHT.split.sec + 2, () => k.st === 'fight'); assert.ok(p.hp < 99999); assert.equal(k.size, 1);
   m.hp = Math.round(m.mhp * 0.14); m.state = 'chase'; m.cur = null; s.run(0.5, () => k.last); assert.equal(k.last, 1); assert.equal(k.size, 0); assert.ok(nt(p, 'stars').length);
-  p.graceUntil = s.t + 1e9; m.dmgBy.set(p.id, m.mhp); killMonster(s.w, m, p); s.run(3); assert.equal(run.state, 'won'); assert.ok(s.got(p, 'loot').some((l) => l.items.some((i) => i.id === 'night_heart'))); assert.ok(p.dun.n.night >= 1); assert.deepEqual(s.errors, []);
+  p.graceUntil = s.t + 1e9; m.dmgBy.set(p.id, m.mhp); killMonster(s.w, m, p); s.run(3); assert.equal(k.st, 'end'); assert.equal(run.state, 'play', '스러지는 장면 동안은 기다린다'); s.run(NIGHT.endSec); assert.equal(run.state, 'won'); assert.ok(s.got(p, 'loot').some((l) => l.items.some((i) => i.id === 'night_heart'))); assert.ok(p.dun.n.night >= 1); assert.deepEqual(s.errors, []);
 });

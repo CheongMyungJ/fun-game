@@ -79,7 +79,7 @@ const COL = {
   dusk: lin('#b7ad66'), passes: lin('#ab9f62'), mill: lin('#92b08c'), ropewood: lin('#6d7a52'), sorghum: lin('#b0874e'), ochre: lin('#c79a6c'), tilled: lin('#96573c'), blood: lin('#5c2a32'), ash: lin('#47323a'), pebble: lin('#b0a08c'), moonsand: lin('#d6dbd2'), sky: lin('#e9dcc6'), dsky: lin('#efe3cf'),
   quay: lin('#ddd0b0'), loam: lin('#a3825f'),
   // 미리내: 별빛을 먹고 자란 푸른 풀, 별똥에 그을린 구덩이와 별가루, 옥빛 여울, 비단 풀빛 골, 먹빛 벼랑
-  miri: lin('#86b2c0'), starfield: lin('#8b98da'), fords: lin('#74b4c4'), dolmens: lin('#9aa4c4'), loom: lin('#c0a0d0'), crows: lin('#7a78a6'), nightend: lin('#4c4472'), dnight: lin('#4a4080'),
+  miri: lin('#86b2c0'), starfield: lin('#8b98da'), fords: lin('#74b4c4'), dolmens: lin('#9aa4c4'), loom: lin('#c0a0d0'), crows: lin('#7a78a6'), nightend: lin('#4c4472'), dnight: lin('#5a4e62'),
   stardust: lin('#d9cff6'), glass: lin('#ffe2a0'), burn: lin('#4c426e'), slate: lin('#66629a'), void: lin('#120c24'), starbed: lin('#4a48b0'), starway: lin('#c2b8e2'), mossy: lin('#8fa8b4'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };

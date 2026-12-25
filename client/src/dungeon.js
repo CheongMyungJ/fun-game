@@ -7,6 +7,7 @@ import { groundAt } from './engine/terrain.js';
 import { DungeonScene } from './engine/dungeon.js';
 import { TitanFight } from './titanfight.js';
 import { SkyFight } from './skyfight.js';
+import { NightFight } from './nightfight.js';
 import { state } from './state.js';
 import { shade } from './models/util.js';
 import { createProp } from './models/props.js';
@@ -46,10 +47,11 @@ export class Dungeon {
     this._raze();
     if (DUNGEONS[id].stages.some((s) => s?.kind === 'titan')) this.titan = new TitanFight(this.game);
     if (DUNGEONS[id].stages.some((s) => s?.kind === 'sky')) this.sky = new SkyFight(this.game);
+    if (id === 'night') this.night = new NightFight(this.game);
     try { this.scene = new DungeonScene(this.game.world, id, groundAt); } catch (e) { console.error('던전 배경 실패', id, e); }
   }
-  get stage() { return this.titan || this.sky || null; }      // 우두머리와의 싸움이 따로 있는 곳
-  _raze() { this.titan?.dispose(); this.titan = null; this.sky?.dispose(); this.sky = null; this.scene?.dispose(); this.scene = null; this._tideEnd(); }
+  get stage() { return this.titan || this.sky || this.night || null; }      // 우두머리와의 싸움이 따로 있는 곳
+  _raze() { this.titan?.dispose(); this.titan = null; this.sky?.dispose(); this.sky = null; this.night?.dispose(); this.night = null; this.scene?.dispose(); this.scene = null; this._tideEnd(); }
 
   on(m) {
     const { fx, sfx, cam, ents, hud } = this.game, me = ents.me;
@@ -61,6 +63,7 @@ export class Dungeon {
     if (!me || !state.run?.d) return;
     if (m.s === 'tt') this.titan?.on(m);
     else if (m.s === 'sk') this.sky?.on(m);
+    else if (m.s === 'nt') this.night?.on(m);
     else if (m.s === 'open') { sfx.play('clear'); fx.pillar(me.x, me.z, { color: '#ffe9a0', rad: 1.4, height: 7, life: 0.9 }); }
     else if (m.s === 'bell') {
       const y = groundAt(m.x, m.z); sfx.play('bell');
@@ -75,7 +78,7 @@ export class Dungeon {
       const y = groundAt(m.x, m.z);
       for (let i = 0; i < 4; i++) ents.later(i * 1.2, () => fx.ring(m.x, m.z, { rad: 2.6, color: '#ff9a3a', core: '#ffe0a0', life: 0.9, from: 0.6 }));
       fx.glints(m.x, y + 1.4, m.z, { color: '#ffb84a', n: 14, rad: 0.9, life: 1.2, rise: 1.6 });
-    } else if (m.s === 'boss') {
+    } else if (m.s === 'boss' && !this.night) {
       const def = MONSTERS[m.m]; sfx.play('alarm'); cam.addShake(0.35);
       ents.later(0.25, () => { const e = ents.get(m.id); if (!e) return; fx.ring(e.x, e.z, { rad: 9, color: '#ff8a5a', life: 0.8 }); fx.dust(e.x, e.y, e.z, { n: 14, size: 1.1, speed: 6, ring: 2 }); e.model.play?.('roar', 1.4); });
       hud.bossCut(def);

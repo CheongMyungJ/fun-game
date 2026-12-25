@@ -38,8 +38,8 @@ export function playBolt(game, m) {
 }
 
 // ---------------------------------------------------------------- 어둠
-const INK = { color: '#1c1440', color2: '#5a3fa0' };
-export const gloom = (fx, x, y, z, k = 1, n = 10) => fx.puffs(x, y + 0.4 * k, z, { ...INK, n, speed: 1.6 * k, size: 0.7 * k, life: 0.8, up: 0.7, rad: 0.8 * k, alpha: 0.85 });
+const INK = { color: '#1d1638', color2: '#35275f' };
+export const gloom = (fx, x, y, z, k = 1, n = 10) => fx.puffs(x, y + 0.4 * k, z, { ...INK, n: Math.ceil(n * 0.55), speed: 1.7 * k, size: 1.05 * k, life: 0.85, up: 0.7, rad: 0.9 * k, alpha: 0.8 });
 // 어둑이가 한 뼘 자란다
 export function playGrow(game, ent, f, was) { if (f <= was) return; const { fx } = game; gloom(fx, ent.x, ent.y, ent.z, 0.6 + f * 0.1, 3 + (f >> 1)); if (f === 10) { fx.ring(ent.x, ent.z, { rad: 5, color: '#8a5ae0', life: 0.6 }); game.sfx.play('roar', { gain: 0.6 }); game.cam.addShake(0.2); } }
 // 다 자란 어둑이에게서 고개를 돌리면 바람이 빠지며 터진다

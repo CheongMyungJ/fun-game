@@ -773,7 +773,7 @@ export class Game {
     const W = this.world, on = this.starry ? 1 : 0, k = Math.min(1, dt * 2); W.star += (on - W.star) * (on && W.star < 0.01 ? 1 : k); if (!on && W.star < 0.004) { W.star = 0; return; }
     const has = starsOf(state.quests.done), first = !this._starAt; this._starAt = on;
     for (let i = 0; i < 7; i++) { const to = has >> i & 1; W.dip[i] = first ? to : W.dip[i] + Math.sign(to - W.dip[i]) * Math.min(Math.abs(to - W.dip[i]), dt * 0.4); }
-    { const to = has >> 6 & 1 ? 0 : 1; W.hole = first ? to : W.hole + Math.sign(to - W.hole) * Math.min(Math.abs(to - W.hole), dt * 0.12); }
+    { const to = has >> 6 & 1 || state.run ? 0 : 1; W.hole = first || state.run ? to : W.hole + Math.sign(to - W.hole) * Math.min(Math.abs(to - W.hole), dt * 0.12); }
   }
 
   // 흰뫼에서 아직 봄을 되찾지 못했나(벼랑과 하늘못은 험한 곳의 음악 그대로)

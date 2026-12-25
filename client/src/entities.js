@@ -731,7 +731,7 @@ export class Entities {
       if (!pl) continue;
       let show = !far && showNames;
       // 꿈속 우두머리의 이름은 위쪽 막대에 있다. 허깨비가 이름표로 들통나지도 않는다
-      if (ent.kind === 'm' && state.run?.hunt && !state.run.has.twin) show = false;
+      if (ent.kind === 'm' && (state.run?.hunt && !state.run.has.twin || ent.mid === 'eoduksini')) show = false;
       else if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0 || ent.gone) && !(ent.st & (ST_STEALTH | ST_SHAM)) && !ent.deck === !me?.deck && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
       else if (ent.kind === 'n') show = ent.up && dist < 16;
       else if (ent.kind === 'o') show = ent.usable && dist < 18 && !ent.deck === !me?.deck;
