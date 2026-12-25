@@ -134,6 +134,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'event': return o.kind === 'jine' ? npcGoal('bori_jine') : eventGoal();
     case 'trial': return roleGoal('trial');
     case 'hunt': return npcGoal(HUNT.npc);
+    case 'gogae': return npcGoal('tteok_dusk');
     case 'shadow': return npcGoal(SHADOW.npc);
     case 'swap': return huntGoal(prey());
     case 'kill': return huntGoal(o.target);
@@ -232,7 +233,7 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.run?.pro) return;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'tale') { this.game.tale.talk(goal.mate); return true; }                 // 동료 이야기의 마무리는 곁의 동료와
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다

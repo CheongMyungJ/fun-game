@@ -1,5 +1,6 @@
 // 내 캐릭터 조작: 이동·충돌, 콤보/스킬/회피, 조준 보조, 상호작용, 자동사냥, 자동 물약.
 import { CURSE } from '@shared/curses.js';
+import { GOGAE } from '@shared/gogae.js';
 import { SKILLS, kitOf, skillDef } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
@@ -283,6 +284,7 @@ export class PlayerController {
     }
     // 비무장의 흰 줄 밖으로는 나가지 않는다
     if (state.run?.bimu) { const x = ent.x - RING.x, z = ent.z - RING.z, d = Math.hypot(x, z), R = RING.r - 0.35; if (d > R) { ent.x = RING.x + (x / d) * R; ent.z = RING.z + (z / d) * R; } }
+    { const v = state.run?.gg && this.game.gogae?.v; if (v) { const x = ent.x - v.x, z = ent.z - v.z, d = Math.hypot(x, z), R = GOGAE.R; if (d > R && d < R + 12) { ent.x = v.x + (x / d) * R; ent.z = v.z + (z / d) * R; } } }
   }
 
   sendMove(dt, moving) {

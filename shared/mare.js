@@ -70,7 +70,7 @@ export const MOVES_OF = {
   mireuk: ['mi_bell', 'mi_palm'], jara: ['ja_tide', 'ja_whirl'], bulgasari: ['bu_iron', 'bu_slag'], geobuk: ['ge_quake', 'ge_rock'],
   frostgiant: ['fr_blizz', 'fr_ice'], firsttiger: ['ti_halo', 'ti_beam'], eoduksini: ['eo_shade', 'eo_ink'],
   dokkaebi_boss: ['do_ember', 'do_drum'], gumiho: ['gu_orb', 'gu_tail'], heukho: ['he_pack', 'he_moon'], gangcheori: ['ga_fire', 'ga_field'],
-  jangsan: ['jg_voice', 'jg_cry'], dongjang: ['dj_wind', 'dj_snow'], samjogo: ['sa_sun', 'sa_halo'],
+  jangsan: ['jg_voice', 'jg_cry'], dongjang: ['dj_wind', 'dj_snow'], samjogo: ['sa_sun', 'sa_halo'], gogae_beom: ['ti_halo', 'he_pack'],
 };
 // 들판의 우두머리가 악몽으로 돌아올 때의 레벨. 쓰러진 자리의 검은 꽃에 손을 대면 나타난다
 export const MARE_FIELD = { dokkaebi_boss: 42, gumiho: 43, heukho: 45, gangcheori: 46, jangsan: 47, dongjang: 49, samjogo: 51 };

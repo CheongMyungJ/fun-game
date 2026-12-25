@@ -177,6 +177,25 @@ function canine(c) {
 }
 
 // ---------------------------------------------------------------- 고양이과: 먹범·흑호·산군·장산범
+// 고개지기 범의 머릿수건: 정수리에서 뺨을 감싸 턱 밑에 묶은 흰 천. 귀는 천을 뚫고 나온다
+function kerchief(c, F, h) {
+  const { B, K } = c, N = 30, M = 9, o = [0, 0.012, -0.005], P = [], C = [], I = [], white = new THREE.Color('#fffaf0'), low = new THREE.Color('#d9d3e6'), red = new THREE.Color('#d8443c'), col = new THREE.Color();
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const v = j / M, u = (i / N) * 2 - 1, a = u * 2.52, side = Math.min(1, Math.abs(a) / 1.7), z0 = 0.092 - 0.05 * side, z1 = -0.16 - 0.05 * Math.cos(a), z = z0 + (z1 - z0) * v, q = F.hit(h(o[0], o[1], z * 0.6), [Math.sin(a), Math.cos(a), (z - z * 0.6) * 4]);
+    const fold = 0.5 + 0.5 * Math.sin(u * 23 + v * 5), lift = (0.012 + 0.009 * fold * (0.4 + v) + 0.05 * v * v * (0.6 + 0.4 * Math.cos(a)) + (j === 0 ? -0.004 : 0)) * K;
+    P.push(q.p[0] + q.n[0] * lift, q.p[1] + q.n[1] * lift, q.p[2] + q.n[2] * lift);
+    col.copy(low).lerp(white, 0.35 + 0.65 * fold); if (j === 1 || j === M - 1) col.lerp(red, 0.85); C.push(col.r, col.g, col.b);
+    if (i < N && j < M) { const k = j * (N + 1) + i; I.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex([...I, ...I.reduce((r, _, k) => (k % 3 ? r : (r.push(I[k], I[k + 2], I[k + 1]), r)), [])]);
+  const back = B.rig.world[B.rig.index.head]; g.translate(-back.x, -back.y, -back.z); const flat = g.toNonIndexed(); flat.computeVertexNormals(); B.add(flat, null, { bone: 'head' });
+  // 턱 밑의 매듭과 늘어진 두 자락
+  const kt = [0, -0.118, 0.035]; B.orb(0.03 * K, '#fffaf0', { bone: 'head', pos: kt.map((v) => v * K), scale: [1.25, 0.95, 0.9], color2: '#d9d3e6' }, 12, 8);
+  for (const sx of [1, -1]) for (const [len, dx, wz] of [[0.15, 0.052, 0.012], [0.07, 0.085, -0.02]]) {
+    const n = 6, pp = [], cc = [], ix = [], up = len < 0.1; for (let i = 0; i <= n; i++) { const t = i / n, w = (0.012 + 0.034 * Math.sin(Math.min(1, t * 1.25) * 1.9)) * K, x = sx * dx * (up ? t * 1.1 : t) * K, y = (up ? 0.03 * Math.sin(t * 3.1) : -len * t) * K, z = (wz * t * 2 + 0.012 * Math.sin(t * 5)) * K; for (const s of [-1, 1]) { pp.push(x + (up ? 0 : s * w), y + (up ? s * w : 0), z + s * 0.004 * K); col.copy(low).lerp(white, 0.5 + 0.5 * Math.sin(t * 4 + s)); if (i === n) col.copy(red); cc.push(col.r, col.g, col.b); } if (i < n) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); q.setIndex(ix); const f = q.toNonIndexed(); f.computeVertexNormals(); B.add(f, null, { bone: 'head', pos: kt.map((v) => v * K) });
+  }
+}
 function feline(c) {
   const { B, G, rig, H, s, P, K, look } = c, D = c.det, king = !!look.tiger || c.id === 'sangun' || !!look.form, silk = look.snow === 'jangsan';
   const F = new Flesh(rig, { k: 0.09 }), hd = rig.world[rig.index.head], h = (x, y, z) => [hd.x + x * K, hd.y + y * K, hd.z + z * K], bz = s.zB, fz = s.zF, m = king ? 1.08 : 1;
@@ -241,7 +260,7 @@ function feline(c) {
   const L = (p, d, dir, o) => { const q = F.hit(p, d); lock(B, F, q, dir, o); }, rf = P.ruff || belly;
   // 뺨과 목의 갈기
   const N = king || silk ? 3 : 1;
-  for (const sx of [1, -1]) for (let i = 0; i < 6; i++) { const t = i / 5; L(h(0, 0.03 - t * 0.075, 0.0), [sx, 0.55 - t * 1.6, 0.02], [sx * 0.62, 0.12 - t * 0.95, -0.72], { len: (0.12 + 0.035 * Math.sin(i * 2.1)) * K * (king ? 1.25 : 0.95), w: 0.034 * K, up: 0.42, col: t < 0.3 ? base : rf, tip: i % 2 && P.stripe && !P.glowStripes ? P.stripe : rf, bone: 'head' }); }
+  if (!look.scarf) for (const sx of [1, -1]) for (let i = 0; i < 6; i++) { const t = i / 5; L(h(0, 0.03 - t * 0.075, 0.0), [sx, 0.55 - t * 1.6, 0.02], [sx * 0.62, 0.12 - t * 0.95, -0.72], { len: (0.12 + 0.035 * Math.sin(i * 2.1)) * K * (king ? 1.25 : 0.95), w: 0.034 * K, up: 0.42, col: t < 0.3 ? base : rf, tip: i % 2 && P.stripe && !P.glowStripes ? P.stripe : rf, bone: 'head' }); }
   for (let q = 0; q < N; q++) for (let i = 0; i < 11; i++) { const t = q / 2.5, a = (i / 10) * Math.PI * 1.8 - Math.PI * 0.9, zz = lerp(hd.z - 0.12, fz + 0.12, t), yy = lerp(hd.y - 0.04, H + 0.1, t), lo = Math.abs(a) > 1.6; L([0, yy, zz], [Math.sin(a + q * 0.12), Math.cos(a + q * 0.12), 0], [Math.sin(a) * 0.3, lo ? -0.8 : -0.1, -1], { len: (0.23 + 0.04 * ((i * 5 + q) % 4)) * m, w: 0.075, up: 0.36, bend: [0, -0.22, 0], col: lo ? rf : back, tip: lo ? belly : P.glowStripes ? P.stripe : rf }); }
   for (const x of [-0.6, 0, 0.6]) L([0, H - 0.05, fz + 0.05], [x, -0.35, 1], [x * 0.2, -1, 0], { len: 0.24, w: 0.08, up: 0.3, col: rf, tip: belly });
   for (let i = 0; i < 4; i++) L([0, H, lerp(fz * 0.4, bz, i / 3)], [i % 2 ? 0.3 : -0.3, -1, 0], [0, -0.7, -0.8], { len: 0.12, w: 0.05, up: 0.3, col: belly });
@@ -254,6 +273,7 @@ function feline(c) {
   if (king && P.glowStripes) for (let i = 0; i < 12; i++) { // 흑호: 등줄기에서 피어오르는 불기운
     const t = i / 11, z = lerp(fz + 0.22, bz, t), q = F.hit([0, H + (z > fz ? 0.1 : 0), z], [i % 2 ? 0.16 : -0.16, 1, 0]); lock(B, F, q, [0, 0.4, -1], { len: 0.34 - Math.abs(t - 0.25) * 0.24, w: 0.085, up: 0.95, bend: [0, 0.15, -0.1], col: back, tip: P.stripe });
   }
+  if (look.scarf) kerchief(c, F, h);
   const rings = !!P.stripe;
   tails(c, (t) => (silk ? 0.07 : 0.062) * (1 - 0.32 * t) * (t > 0.93 ? 0.8 : 1), { r: 0.062, cell: 0.036 * D, n: 11, paint: (u) => base, marks: rings ? [[(u) => (u > 0.86 ? -1 : u < 0.18 ? 1 : Math.abs((u * 7) % 1 - 0.5) - 0.2), P.stripe]] : [], lockCol: (u) => (rings ? P.stripe : belly), locks: [0, 1, 2, 3, 4].map((i) => [0.95, i * 1.26, silk ? 5 : king ? 3.6 : 2.4, 0.62, 0]) });
   c.F = F; c.h = h;

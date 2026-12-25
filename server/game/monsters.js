@@ -11,6 +11,7 @@ import { rewardKill } from './rewards.js';
 import { gridOf, onTop } from './aoi.js';
 import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
 import { trialKill } from './trial.js';
+import { GOGAE } from '../../shared/gogae.js';
 import { awkPhase } from './awaken.js';
 import { huntAttack } from './dreamhunt.js';
 import { onQuilt } from '../../shared/dreamhunt.js';
@@ -39,6 +40,7 @@ const CORPSE_MS = 1500;
 export function monsterOk(def, x, z, run = null, up = false) {
   if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && (!run.sky || inRoom(run.dun, 1, x, z, 3)) && titanWalk(run.tt, up, x, z, 0.4);
   if (run?.hunt) return onQuilt(x - ALTAR.x, z - ALTAR.z, -1);
+  if (run?.gg) return Math.hypot(x - run.gg.x, z - run.gg.z) < GOGAE.R - Math.min(1.5, def.radius || 0) && walkable(x, z);
   if (!inBounds(x, z) || inTown(x, z)) return false;
   return terrainHeight(x, z) > (def.float ? -4 : def.amphibious ? -0.8 : 0.3);
 }

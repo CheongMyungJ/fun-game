@@ -454,6 +454,21 @@ export const MONSTERS = {
     drops: [{ id: 'blood_susu', p: 0.44, n: [1, 1] }, { id: 'stone_w', p: 0.08, n: [1, 1] }, { id: 'pot_hp4', p: 0.08, n: [1, 1] }], eq: { p: 0.095, tier: 8 },
     look: { arch: 'biped', dusk: 'mimic', scale: 1.3, skin: '#d8893e', belly: '#f4e2c4', stripes: '#2a1a16', cloth: '#b8433a', eyes: '#ffd84a' },
   },
+  // 끝없는 고개(shared/gogae.js)의 길을 막는 범. 열째 고개마다 몸소 일어선다
+  gogae_beom: {
+    name: '고개지기 범', title: '떡 하나 주면 안 잡아먹는 자', boss: true, lv: 50, hp: 900000, atk: 560, def: 40, xp: 60000, gold: [900, 1400], speed: 5.4, aggro: 60, leash: 99, radius: 1.8,
+    attacks: [
+      { shape: 'arc', range: 6.6, angle: 150, windup: 0.75, mult: 1, cd: 2.3, trigger: 5.6, recover: 0.45, next: 0, nextP: 0.35 },
+      { shape: 'rect', len: 18, wid: 4.2, charge: true, windup: 1.0, mult: 1.45, cd: 7.5, trigger: 16, recover: 0.8, whiff: 1.6 },
+      { shape: 'circle', rad: 5.8, atTarget: true, leap: true, windup: 1.2, mult: 1.45, cd: 8.5, trigger: 20, recover: 0.7 },
+      { shape: 'circle', rad: 9.5, fwd: 0, windup: 1.6, mult: 1.6, cd: 13, trigger: 8, recover: 0.8, brk: 1 },
+      { shape: 'haz', pat: 'chase', n: 5, gap: 0.5, rad: 3.1, delay: 0.95, windup: 0.6, mult: 1.15, cd: 12, trigger: 24, recover: 0.4 },
+      { shape: 'ring', rad: 15, inner: 5, windup: 1.4, mult: 1.6, cd: 14, trigger: 14, recover: 0.7, ph: 1 },
+    ],
+    phases: [{ at: 0.6, haste: 1.1, text: '고개지기 범이 머릿수건을 고쳐 묶습니다. "떡은 이제 됐다."' }, { at: 0.3, haste: 1.22, atk: 1.1, text: '고개지기 범이 배고픈 소리로 웁니다!' }],
+    drops: [{ id: 'tiger_claw', p: 1, n: [1, 1] }], eq: { p: 1, tier: 10, minRarity: 2 },
+    look: { arch: 'quad', scale: 2.2, body: '#e08a3c', belly: '#fff2dc', stripes: '#3a2019', snout: 'short', ears: 'round', tail: 'long', eyes: '#ffe07a', glow: '#ffb84a', tiger: true, scarf: true },
+  },
   // 하늘 마루에서만 만난다. 싸움은 server/game/skyfight.js 가 이끈다
   firsttiger: {
     name: '첫 범', title: '하늘에서 떨어진 자', boss: true, marks: [{ at: 0.7 }, { at: 0.36 }], lv: 40, hp: 600000, atk: 432, def: 34, xp: 60000, gold: [2600, 3600], speed: 5.2, aggro: 40, leash: 99, radius: 2.0,

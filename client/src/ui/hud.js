@@ -248,7 +248,7 @@ export class Hud {
     this._tap(this.q('.hud-quests'), '.hq[data-guide]', () => { g.sfx.play('ui'); openPanel('guide'); });
     this._tap(this.q('.hud-quests'), '.hq[data-q]', (it) => { g.sfx.play('ui'); if (!g.nav.toQuest(it.dataset.q)) this.toast('지금은 갈 곳이 없습니다.'); });
     this._tap(this.q('.hud-events'), '.hq[data-e]', (it) => { g.sfx.play('ui'); if (it.dataset.e === 'nm') g.nm.walk(); else g.nav.toEvent(+it.dataset.e); });
-    this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel(state.run?.hunt ? 'huntQuit' : 'trialQuit'); });
+    this._tap(this.q('.hud-run'), '.run-quit', () => { g.sfx.play('ui'); g.input.reset(); openPanel(state.run?.hunt ? 'huntQuit' : state.run?.gg ? 'gogaeQuit' : 'trialQuit'); });
     this._tap(this.q('.hud-run'), '.run-rules', () => { g.sfx.play('ui'); g.input.reset(); openPanel('huntQuit'); });
     this._tap(this.q('.hud-pick'), '.pk', (it) => { if (it.classList.contains('out')) return; for (const o of this.q('.hud-pick').querySelectorAll('.pk')) o.classList.add('out'); it.classList.add('chosen'); net.send({ t: 'trialPick', id: it.dataset.b }); });
     this.q('.hud-pick').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -390,6 +390,7 @@ export class Hud {
     events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); this.onOpened(m.lv); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
     events.on('bimu', () => { this.refreshDots(); });
+    events.on('gg', (m) => this.onGogae(m));
     events.on('rel', (m) => this.onRelic(m)); events.on('rx', () => this._rxDraw()); events.on('eq', () => this._rxDraw());
     events.on('nosta', () => { this.game.arena.hud.nosta(); const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
@@ -825,6 +826,7 @@ export class Hud {
     box.classList.toggle('hidden', !r);
     if (!r) return;
     if (r.d) { this._drawDun(r, box); return; }
+    if (r.gg) { this.game.gogae.hud.draw(r, box, this._boonRow(r)); this._tickRun(); return; }
     if (r.hunt) {
       if (box.dataset.k !== 'hunt') { box.dataset.k = 'hunt'; box.style.removeProperty('--rc'); box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><button class="run-rules"></button><div class="run-live"></div>'; }
       box.querySelector('b').textContent = `${depthName(r.depth)} 깊이`;
@@ -840,15 +842,15 @@ export class Hud {
       this._tickRun();
       return;
     }
-    if (box.dataset.k === 'dun' || box.dataset.k === 'awk' || box.dataset.k === 'hunt') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
+    if (box.dataset.k === 'dun' || box.dataset.k === 'awk' || box.dataset.k === 'hunt' || box.dataset.k === 'gg') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
     if (!box.firstChild) box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-boons"></div>';
-    const boons = Object.entries(r.boons || {});
     const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
     box.querySelector('b').textContent = r.f + '층';
     box.children[1].textContent = what;
-    box.children[2].innerHTML = boons.map(([id, n]) => `<span class="${BOONS[id].rare ? 'rare' : ''}">${mark('b_' + id)}${n > 1 ? `<i>${n}</i>` : ''}</span>`).join('');
+    box.children[2].innerHTML = this._boonRow(r);
     this._tickRun();
   }
+  _boonRow(r) { return Object.entries(r.boons || {}).map(([id, n]) => `<span class="${BOONS[id].rare ? 'rare' : ''}">${mark('b_' + id)}${n > 1 ? `<i>${n}</i>` : ''}</span>`).join(''); }
   _tickRun() {
     const r = state.run;
     if (!r) return;
@@ -858,6 +860,12 @@ export class Hud {
     if (el) { el.textContent = at ? mmss(left) : ''; el.classList.toggle('hurry', r.phase === 'fight' && left <= 15); }
     const pk = this.q('.hud-pick');
     if (r.ch && !pk.classList.contains('hidden')) pk.querySelector('.pk-time').textContent = Math.max(0, Math.ceil((r.until - serverNow()) / 1000));
+  }
+  onGogae(m) {
+    if (m.s === 'wait') this.toast(`파티원 ${m.n}명의 대답을 기다립니다. (최대 ${m.sec}초)`);
+    if (m.s === 'rec' || m.s === 'board' || m.s === 'req') { this.refreshDots(); return; }
+    if (m.s === 'in' || m.s === 'end') { this.setLeftTab(this.leftTab); this.refreshPick(); }
+    this.refreshRun(); if (m.s === 'toll' || m.s === 'go' || m.s === 'pass') this.refreshPick(m);
   }
   onHunt(m) {
     if (m.s === 'wait') this.toast(`파티원 ${m.n}명의 대답을 기다립니다. (최대 ${m.sec}초)`);
@@ -875,7 +883,7 @@ export class Hud {
     if (m?.s !== 'pick') return;
     this.game.input.reset(); this.game.player.attackHeld = false;
     el.classList.remove('hidden');
-    el.innerHTML = `<div class="pk-head"><b>산군의 가호</b><span>${r.picks > 1 ? `${r.picks}개 더 고를 수 있습니다` : '하나를 고르세요'} · <em class="pk-time"></em>초</span></div><div class="pk-row">${r.ch.map((id, i) => {
+    el.innerHTML = `<div class="pk-head"><b>${r.gg ? '밤길의 가호' : '산군의 가호'}</b><span>${r.picks > 1 ? `${r.picks}개 더 고를 수 있습니다` : '하나를 고르세요'} · <em class="pk-time"></em>초</span></div><div class="pk-row">${r.ch.map((id, i) => {
       const b = BOONS[id], n = r.boons[id] || 0;
       return `<button class="pk${b.rare ? ' rare' : ''}" data-b="${id}" style="--i:${i}"><i>${mark('b_' + id)}</i><b>${b.name}</b><p>${b.desc}</p><small>${b.max > 1 ? '●'.repeat(n) + '<u>●</u>' + '○'.repeat(Math.max(0, b.max - n - 1)) : '한 번만'}</small></button>`;
     }).join('')}</div>`;
@@ -1025,6 +1033,7 @@ export class Hud {
 
   onZone(a) {
     if (!a || state.run?.pro) return;
+    if (state.run?.gg) { this.q('.map-zone').textContent = '끝없는 고개'; return; }
     if (state.run?.hunt) a = { ...a, name: DREAMS[state.run.n].name };
     this.q('.map-zone').textContent = a.id === 'home' && state.room && !mineRoom() ? `${state.room.n}의 집` : a.name;
     if (a.id === 'home' || state.run?.hunt) return;           // 들고 날 때 따로 알린다
@@ -1105,7 +1114,7 @@ export class Hud {
       this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
       return;
     }
-    this.q('.death-sub').textContent = !run ? (this.game.jine.here ? '지네골 어귀에서 다시 일어나 이어 싸웁니다' : '가까운 마을에서 다시 일어납니다') : state.run.awk ? '그림자가 물러납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
+    this.q('.death-sub').textContent = !run ? (this.game.jine.here ? '지네골 어귀에서 다시 일어나 이어 싸웁니다' : '가까운 마을에서 다시 일어납니다') : state.run.awk ? '그림자가 물러납니다' : left ? (state.run.gg ? '동료가 이 고개를 넘으면 다시 일어납니다' : '동료가 이 층을 넘으면 다시 일어납니다') : state.run.gg ? '밤길이 여기서 끝났습니다' : '시련이 끝났습니다';
     this.q('.death-btn').classList.toggle('hidden', run && !left);
     this.q('.hud-death').classList.toggle('run', run);
     this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
@@ -1230,7 +1239,7 @@ export class Hud {
       if (!this.q('.hud-death').classList.contains('hidden')) {
         const left = state.run && !state.run.d && !state.run.hunt ? 0 : Math.ceil((this.deathAt - serverNow()) / 1000);
         const btn = this.q('.death-btn');
-        btn.textContent = state.run?.hunt ? (left > 0 ? `${left}초 뒤 일어납니다` : '일어나는 중') : state.run?.d ? (left > 0 ? `다시 일어서기 (${left})` : state.run.lives > 0 ? '다시 일어서기' : '나가기') : state.run ? '시련 나가기' : left > 0 ? `부활 (${left})` : '부활';
+        btn.textContent = state.run?.hunt ? (left > 0 ? `${left}초 뒤 일어납니다` : '일어나는 중') : state.run?.d ? (left > 0 ? `다시 일어서기 (${left})` : state.run.lives > 0 ? '다시 일어서기' : '나가기') : state.run ? (state.run.gg ? '돌아가기' : '시련 나가기') : left > 0 ? `부활 (${left})` : '부활';
         btn.classList.toggle('disabled', left > 0);
       }
       this.q('.hud-more').classList.toggle('hidden', this.q('.hud-more').classList.contains('hidden') || isPanelOpen());

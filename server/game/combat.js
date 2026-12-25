@@ -18,6 +18,8 @@ import { gridOf, onTop } from './aoi.js';
 import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal, gainRage, rageOnHit } from './effects.js';
 import { leaveSoul } from './trace.js';
 import { trialDeath, leaveTrial } from './trial.js';
+import { gogaeHurt } from './gogae.js';
+import { GOGAE } from '../../shared/gogae.js';
 import { dunRise, carryEnd } from './dungeon.js';
 import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
@@ -65,7 +67,7 @@ function crossesSolid(x0, z0, x1, z1, dist) {
 }
 
 // 사람의 걸음으로 갈 수 있나
-const footWalk = (world, p, x, z, dist) => walkable(x, z) && (!p.run?.hunt || onQuilt(x - ALTAR.x, z - ALTAR.z, 0.6)) && (!p.run?.bimu || inRing(x, z, 0.1)) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
+const footWalk = (world, p, x, z, dist) => walkable(x, z) && (!p.run?.hunt || onQuilt(x - ALTAR.x, z - ALTAR.z, 0.6)) && (!p.run?.bimu || inRing(x, z, 0.1)) && (!p.run?.gg || Math.hypot(x - p.run.gg.x, z - p.run.gg.z) < GOGAE.R + 0.6) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
 
 // 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다. y: 뜨거나 잠긴 짐승의 높이
 export function applyMove(world, p, x, z, r, mv, y) {
@@ -487,6 +489,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
   if (p.run?.pro) dmg = proHurt(world, p, srcId);
   if (p.run?.take > 1) dmg = Math.round(dmg * p.run.take);
+  if (p.run?.gg) gogaeHurt(world, p.run);
   dmg = relicGuard(world, p, dmg);
   p.hp -= dmg;
   p.lastCombatAt = world.now;

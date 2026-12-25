@@ -31,12 +31,14 @@ import { guidePanel } from './p_guide.js';
 import { huntQuitPanel, huntEndPanel, huntMsg } from './p_hunt.js';
 import { relicPanel, relicNewPanel } from './p_relic.js';
 import { tallyPanel, tidyPanel } from './p_thrift.js';
+import { gogaePanel, gogaeQuitPanel, gogaeEndPanel, gogaeMsg } from './p_gogae.js';
 import { bimuPanel, bimuQuitPanel, bimuEndPanel, bimuMsg } from './p_bimu.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
+  gogae: gogaePanel, gogaeQuit: gogaeQuitPanel, gogaeEnd: gogaeEndPanel,
   horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel, guide: guidePanel, tales: tracePanel, relic: relicPanel, tally: tallyPanel, tidy: tidyPanel, relicNew: relicNewPanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
@@ -71,6 +73,7 @@ export function initPanels({ game: g }) {
   events.on('trial', onTrial);
   events.on('hunt', onHunt);
   events.on('bimu', (m) => { bimuMsg(m); if (['info', 'rec', 'q', 'qx'].includes(m.s) && (cur?.name === 'bimu' || cur?.name === 'npc')) softRefresh(); });
+  events.on('gg', onGogae);
   events.on('dun', onDun);
   events.on('party', onParty);
   events.on('friends', onFriends);
@@ -257,6 +260,13 @@ function onHunt(msg) {
     kind: 'trial', seal: 'dream', name: msg.n, text: ` 님이 쇠동이의 꿈속 ${depthName(msg.d)} 깊이로 함께 내려가자고 합니다.`, hint: '어디에 있든 바로 잠이 듭니다. 깨면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
     answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
+}
+function onGogae(msg) {
+  gogaeMsg(msg); if (!root) return;
+  if (msg.s === 'in' && ask?.kind === 'trial') hideAsk();
+  if ((msg.s === 'rec' || msg.s === 'board') && (cur?.name === 'gogae' || cur?.name === 'npc')) softRefresh();
+  if (msg.s !== 'req') return;
+  showAsk({ kind: 'trial', seal: 'g_gogae', name: msg.n, text: ' 님이 끝없는 고개를 함께 넘자고 합니다.', hint: '어디에 있든 바로 첫 고개로 갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1, answer: (ok) => net.send({ t: 'trialAns', ok }) });
 }
 function onDun(msg) {
   if (!root) return;

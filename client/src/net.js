@@ -13,6 +13,7 @@ import { cleanNm } from '@shared/nightmarket.js';
 import { cleanInsight } from '@shared/insight.js';
 import { cleanHunt } from '@shared/dreamhunt.js';
 import { cleanBimu } from '@shared/bimu.js';
+import { cleanGogae } from '@shared/gogae.js';
 import { cleanRel } from '@shared/relics.js';
 import { newTidy } from '@shared/tidy.js';
 
@@ -131,7 +132,7 @@ function applyWelcome(msg) {
   state.dress = c.dress || newDress(); state.face = c.face || '';
   state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] };
   state.home = c.home || newHome(); state.room = null;
-  state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
+  state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.gg = c.gg || cleanGogae(null); state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
@@ -185,6 +186,21 @@ function applyHunt(m) {
   else if (m.s === 'back') r.ids = [...r.ids, m.id];
   else if (m.s === 'fall') { r.lives = m.lives; if (m.id === state.me.id) Object.assign(r, { down: !m.at, rise: m.at || 0 }); }
   else if (m.s === 'won' || m.s === 'lost') Object.assign(r, { phase: 'over', won: m.s === 'won', until: 0, ring: null, down: false });
+}
+
+// 끝없는 고개(gg). 이것도 state.run 에 둔다. 가호 고르기는 시련의 말(trial)을 함께 쓴다. k: 몇째 고개, v: 자리, tteok: 남은 떡, cu: 받은 저주
+function applyGogae(m) {
+  if (m.g) state.gg = m.g;
+  if (m.s === 'in') state.run = { gg: true, k: m.k, v: m.v, m: m.m, boons: m.boons || {}, cu: m.cu || {}, tteok: m.tteok, phase: 'pick', ch: null, picks: 0, wait: 0, left: 0, until: 0, down: false };
+  else if (m.s === 'end') state.run = null;
+  const r = state.run; if (!r?.gg) return;
+  if (m.tteok !== undefined) r.tteok = m.tteok; if (m.cu) r.cu = m.cu;
+  if (m.s === 'toll') Object.assign(r, { phase: 'toll', ch: null, until: m.until, k: m.k });
+  else if (m.s === 'go') Object.assign(r, { phase: 'go', k: m.k, v: m.v, ch: null, until: 0 });
+  else if (m.s === 'pass') Object.assign(r, { phase: 'ready', k: m.k, v: m.v, boss: m.boss, at: m.at, ch: null, left: 0, until: 0, down: false, hurt: false });
+  else if (m.s === 'left') Object.assign(r, { phase: 'fight', left: m.n, w: m.w, ws: m.ws, until: m.until });
+  else if (m.s === 'hurt') r.hurt = true;
+  else if (m.s === 'clear') Object.assign(r, { phase: 'rest', until: 0, left: 0, boss: null, down: false });
 }
 
 // 비무 대회(bimu). i: 내가 몇째 자리인가(0 홍, 1 청), sc·v·hot 은 자리 차례, ids: 겨루는 두 사람
@@ -294,6 +310,7 @@ function dispatch(msg) {
     case 'tidy': state.tidy = msg.tidy; events.emit('tidy', msg); break;
     case 'rel': state.rel = msg.rel; events.emit('rel', msg); break;
     case 'rx': state.rx[msg.k] = msg.n; events.emit('rx', msg); break;
+    case 'gg': applyGogae(msg); events.emit('gg', msg); break;
     case 'bimu': applyBimu(msg); events.emit('bimu', msg); break;
     case 'ins': state.ins = msg.ins; events.emit('ins', msg); break;
     case 'pro':      // 첫 장면(prologue.js)

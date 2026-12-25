@@ -37,7 +37,7 @@ function matches(o, type, key) {
     case 'mark': return false;      // 찾은 수를 그대로 센다(refreshCollect)
     case 'gather': return !o.kind || o.kind === key;
     case 'craft': return !o.item || o.item === key;
-    case 'trial': return key >= o.floor;
+    case 'trial': case 'gogae': return key >= o.floor;
     case 'hunt': return key >= (o.d || 1);
     case 'event': return !o.kind || o.kind === key;
     case 'homelv': return key >= o.lv;
@@ -86,7 +86,7 @@ export function handleQAccept(world, p, msg) {
   if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 받을 수 있는 의뢰입니다.`, 'warn');
   if (def.prereq && !p.q.done.includes(def.prereq)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
   if (Object.keys(p.q.active).length >= MAX_ACTIVE) return world.sys(p, `의뢰는 한 번에 ${MAX_ACTIVE}개까지 받을 수 있습니다.`, 'warn');
-  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
+  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'gogae' && p.gg.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
   // 일에 쓸 물건을 쥐여 준다. 이미 가진 만큼은 뺀다(받았다 그만두기를 되풀이해도 쌓이지 않게)
   const give = (def.give || []).map(([id, n]) => ({ id, n: n - countItem(p.inv, id) })).filter((x) => x.n > 0);
   if (give.length && canAddAll(p.inv, give)) { world.send(p, { t: 'loot', items: giveItems(world, p, give), gold: 0, xp: 0 }); world.sendInv(p); }

@@ -28,6 +28,7 @@
 //  mv        { x, z, r, m }                    내 위치(최대 12Hz). m: 1 이동 중 / 0 정지
 //  rel       { a:'make'|'grow', k: 보물 }        전설 보물 만들기·키우기
 //  tidy      { set: { r, how, up } } | { now: { r, how, up } }   장비 자동 정리 설정 바꾸기 / 가방에 있는 것 한꺼번에 치우기(shared/tidy.js)
+//  gg        { a, solo?, id? }                 끝없는 고개. a: go 떠나기(solo 혼자) | pay 범에게 값 치르기(id: 'tteok' 이나 내놓은 저주) | board 순위 | claim 지난주의 상.  나가기는 trialLeave
 //  bimu      { a, i? }                         비무 대회. a: go 상대 찾기 | cancel | leave 물러나기 | info 순위 | claim 지난주의 상 | buy 비무패로 바꾸기(i 번째)
 //  cast      { k, x, z, r, d? }                동작 시전. k: 'b0'..(기본 콤보 단계) 또는 스킬 id. d: aim 'ground' 의 전방 거리
 //                                              필살기는 '<직업>_ult' 이고 기세(rage)가 100 이어야 한다
@@ -132,6 +133,9 @@
 //  haz       { id, x, z, rad, dur, sk?, cut? }  우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다. sk 모습(palm, rock, thorn 저주의 가시), cut 최대 체력에 견준 피해
 //  mare      { s, id, k, … }                   악몽의 우두머리가 쓰는 새 공격(shared/mare.js). go 시작(x, z 한가운데, at 시작 시각, a 방향·틈, pts 자리, who 겨눈 이), drop 불씨가 떨어진 자리,
 //                                               back 불씨를 되돌려 줌, pool 고인 자리 하나, gone 꺼진 가짜 자리, eat 구슬을 삼킴, stop 그침, bloom 검은 꽃이 핌, rise 들판의 악몽이 나타남
+//  gg        { s, … }                          끝없는 고개(shared/gogae.js). in 들어감 / toll 범이 값을 달라 함(고를 사람 who, 저주 opts, 끝 until) / paid 치른 값 /
+//                                              go 다음 고개로(곧 어두워진다) / pass 고개의 시작(자리 v, 우두머리 boss) / left 남은 요괴와 물결 / hurt 처음 맞음 / clear 넘음(얻은 떡 cakes) /
+//                                              time 시간이 다 됨 / end 결과 / rec 내 기록 / board 순위(solo·party) / req·wait 파티에 묻기.  가호 고르기는 trial 의 pick·picked 를 함께 쓴다
 //  jine      { s, … }                          천 마디 지네(shared/jine.js). soon·open 알림(at, until) / set 지금 모습 통째로 / rise 솟아오름 / go 공격 시작(k 와 자리 pts, 방향 r, 때 w) / stop 거둠
 //                                              cut 마디가 끊김(i, n 끊긴 수, back 다시 붙는 때) / back 다시 붙음 / down 머리가 붙들림(until) / up 다시 일어섬(won, round) / toad 두꺼비가 뛰는 곳
 //                                              mist·clear 붉은 안개 / hp 최대 체력이 바뀜 / end 끝(win) / pay 내 몫(got, gold, xp, share, top) / news 누가 이겼다 / here·home 오고 감. 보낼 때 { a: 'go' | 'back' }

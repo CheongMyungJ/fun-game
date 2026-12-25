@@ -21,6 +21,7 @@ import { leaveFold, foldLeaveWorld, updateFold } from './folding.js';
 import { proKill, proLeaveWorld, updatePro } from './prologue.js';
 import { updateBimu, leaveBimu, bimuLeaveWorld } from './bimu.js';
 import { huntKill, huntDeath, leaveHunt, huntLeaveWorld, huntJoinWorld, updateHunt } from './dreamhunt.js';
+import { gogaeKill, gogaeNext, gogaeJoinWorld, exitGogae, updateGogae } from './gogae.js';
 import { dunKill, dunDeath, leaveDungeon, dunLeaveWorld, dunJoinWorld } from './dungeon.js';
 import { isInt } from './util.js';
 
@@ -99,7 +100,7 @@ function enter(world, run, mem, p) {
   world.savePlayer(p);
 }
 
-const alive = (run) => run.mem.filter((x) => x.p && !x.down);
+export const alive = (run) => run.mem.filter((x) => x.p && !x.down);
 const say = (world, run, obj) => { const s = JSON.stringify(obj); for (const x of run.mem) if (x.p) world.send(x.p, s); };
 
 // ---------------------------------------------------------------- 가호 고르기
@@ -107,7 +108,7 @@ function offer(world, mem) {
   mem.ch = mem.picks > 0 ? rollBoons(mem.boons) : null;
   if (mem.ch && !mem.ch.length) { mem.ch = null; mem.picks = 0; }
 }
-function startPick(world, run) {
+export function startPick(world, run) {
   run.state = 'pick';
   const most = Math.max(...run.mem.map((x) => x.picks));
   run.until = world.now + (TRIAL.pickSec + Math.max(0, most - 1) * 8) * 1000;
@@ -145,6 +146,7 @@ function finishPick(world, run) {
 
 // ---------------------------------------------------------------- 층
 function ready(world, run) {
+  if (run.gg) return gogaeNext(world, run);
   run.state = 'ready';
   run.until = world.now + TRIAL.startSec * 1000;
   const n = run.mem.filter((x) => x.p).length || 1;
@@ -172,6 +174,7 @@ function spawnWave(world, run) {
 export function trialKill(world, m, killer) {
   const run = m.run;
   run.mons.delete(m);
+  if (run.gg) return gogaeKill(world, m, killer);
   if (run.dun) return dunKill(world, m, killer);
   if (run.pro) return proKill(world, m);
   if (run.awk) return awkKill(world, m);
@@ -249,6 +252,7 @@ export function leaveTrial(world, p) { if (p.run?.bimu) leaveBimu(world, p); els
 export function handleTrialLeave(world, p) { leaveTrial(world, p); }
 
 function exit(world, p, why) {
+  if (p.run.gg) return exitGogae(world, p, why);
   const run = p.run, mem = p.mem;
   detach(world, run, mem);
   backHome(world, p);
@@ -271,7 +275,7 @@ export function backHome(world, p) {
   world.send(p, { t: 'st', id: p.id, st: p.st });
   world.sendStats(p);
 }
-function detach(world, run, mem) {
+export function detach(world, run, mem) {
   run.mem = run.mem.filter((x) => x !== mem);
   world.runByChar.delete(mem.cid);
   mem.p = null;
@@ -309,6 +313,7 @@ export function trialJoinWorld(world, p) {
   if (!run || run.state === 'over') return;
   if (run.dun) return dunJoinWorld(world, p, run);
   if (run.hunt) return huntJoinWorld(world, p, run);
+  if (run.gg) return gogaeJoinWorld(world, p, run);
   const mem = run.mem.find((x) => x.cid === p.charId);
   if (run.pausedAt) { const d = world.now - run.pausedAt; run.floorEnd += d; run.until += d; run.pausedAt = 0; }
   enter(world, run, mem, p);
@@ -326,6 +331,7 @@ export function updateTrials(world, now) {
     if (run.pro) { updatePro(world, run, now); continue; }
     if (run.hunt) { updateHunt(world, run, now); continue; }
     if (run.bimu) { updateBimu(world, run, now); continue; }
+    if (run.gg) { updateGogae(world, run, now); continue; }
     for (const mem of [...run.mem]) if (!mem.p && now - mem.left > TRIAL.keepSec * 1000) detach(world, run, mem);
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'pick' && now >= run.until) finishPick(world, run);

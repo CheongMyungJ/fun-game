@@ -805,7 +805,7 @@ NPCS.push(
 );
 // 해거름
 NPCS.push(
-  npc('tteok_dusk', '떡장수', '고개를 넘는 아주머니', null, 3.4, -1484.6, 0.3, ['quest', 'cook'], 'tteok'),
+  npc('tteok_dusk', '떡장수', '고개를 넘는 아주머니', null, 3.4, -1484.6, 0.3, ['quest', 'gogae', 'cook'], 'tteok'),
   npc('rope_dusk', '늘품 할아범', '새끼 꼬는 노인', null, -4.2, -1487.6, 0.35, ['quest', 'forge'], 'ropeman', 'smith4'),
   npc('merchant_dusk', '그믐', '방물장수', null, 9.4, -1477.6, -2.0, ['shop', 'quest'], 'merchant', 'general4'),
   npc('kkachi_dusk', '꼬리', '깍지의 누이', null, -6.6, -1475.8, 1.6, ['ferry', 'quest'], 'magpie_kid'),

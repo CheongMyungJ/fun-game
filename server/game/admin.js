@@ -5,6 +5,7 @@ import { HUNT, DREAMS, RULES } from '../../shared/dreamhunt.js';
 import { cleanInsight } from '../../shared/insight.js';
 import { handleHunt } from './dreamhunt.js';
 import { leaveTrial } from './trial.js';
+import { gogaeCheat } from './gogae.js';
 import { SPOTS, cleanNm, toWorld as marketAt } from '../../shared/nightmarket.js';
 import { ST_SHADE, ST_LUMP } from '../../shared/protocol.js';
 import { spotNow, updateNight } from './nightmarket.js';
@@ -222,6 +223,7 @@ function cheat(world, p, cmd, a) {
       if (!m || !Object.hasOwn(MOVES, a[0])) return world.sys(p, `종류: ${Object.keys(MARE_FIELD).join(', ')} / ${Object.keys(MOVES).join(', ')}`, 'warn');
       cast(world, m, a[0]); break;
     }
+    case 'gogae': gogaeCheat(world, p, a); break;      // /gogae [k]: k 째 고개부터. 안에서는 clear, cu 저주 겹, tteok n, end
     case 'jine': {        // /jine: 지네골에서 천 마디 지네를 깨운다. /jine 공격: 그 공격을 시킨다. /jine cut n: 마디 n개를 끊는다. /jine half: 머리를 거의 깎는다. /jine end: 이긴다. /jine off: 거둔다
       const J = world.jine; if (Object.hasOwn(JMOVES, a[0])) { jineCast(world, a[0]); break; }
       if (a[0] === 'off') { if (J.b) { J.b.at = -1e15; } break; }

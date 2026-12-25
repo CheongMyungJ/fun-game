@@ -20,7 +20,7 @@ const MOOD = {
   hill: ['#fff0c4', '#ff9d5c', '#7a2338', '#d9704e', '#8a3340'], water: ['#f0ffe8', '#5fc8c0', '#123c62', '#3a94a8', '#1c5478'], forge: ['#fff2b8', '#ff7a3c', '#5c1424', '#d8502e', '#80202a'], altar: ['#f6ffd8', '#8cc87a', '#1c4a4c', '#569a72', '#28605a'],
   market: ['#fff2d8', '#ff8a8a', '#4a1c58', '#c85a80', '#6c2c68'], paper: ['#ffffff', '#e8d8c0', '#4c4a5c', '#a8a0a0', '#5c5868'], mist: ['#fffaf0', '#f0a8a0', '#4a3a6c', '#b87a98', '#644a7c'], night: ['#f0f8ff', '#7ca0f0', '#1c2258', '#4c68c0', '#28388c'], dream: ['#fff0fc', '#c08af0', '#2c1458', '#7e50c0', '#442484'],
 };
-const SCENE = { sword: 'forge', anvil: 'forge', altar: 'altar', ssireum: 'market', fold: 'paper', horse: 'mist', wisp: 'night', turtle: 'water', dog: 'mist' };
+const SCENE = { sword: 'forge', anvil: 'forge', altar: 'altar', ssireum: 'market', fold: 'paper', horse: 'mist', wisp: 'night', turtle: 'water', dog: 'mist', tteok: 'hill' };
 const ATK = { swordsman: [['slashR', 0.6], ['slashL', 0.6], ['leapSmash', 0.95]], archer: [['shoot', 0.6], ['shoot2', 0.8], ['shoot', 0.6]], mage: [['castFwd', 0.65], ['castUp', 0.8], ['castFwd', 0.65]], assassin: [['stabR', 0.45], ['stabL', 0.45], ['crossSlash', 0.8]] };
 const INK = '#2a1024';
 
@@ -125,6 +125,7 @@ export class ShadowShow {
       const m = createMonster(T.foe), box = new THREE.Box3().setFromObject(m.group), s = box.getSize(new THREE.Vector3()), tall = Math.max(m.height || 0, 0.6) || s.y, long = Math.max(s.x, s.z), k = Math.min(3 / tall, 4.9 / long, 2.4); foe(m, reskin(m, 'cut', this.uTime, INK, M[1]), tall * k, k, 0.34);
     } else if (T.prop === 'ssireum') { const [m, mats] = this._human('', 5, 'dk_teol'); foe(m, mats, m.height * 1.25, 1.25); for (const w of this.hero.m.weaponMeshes || []) w.visible = false; for (const w of m.weaponMeshes || []) w.visible = false; }
     else if (T.prop === 'horse' || T.prop === 'dog') { const dog = T.prop === 'dog', m = dog ? createDog() : createHorse('jeolda', 0), k = dog ? 2.3 : 1.1; this.prop = add(new Puppet(m, 9, -1, k, reskin(m, 'cut', this.uTime, INK, M[1]), dog ? 1.1 : 1.8)); this.prop.turn = false; }
+    else if (T.prop === 'tteok') { const m = createMonster('gogae_beom'), k = 2.5 / m.height; this.prop = add(new Puppet(m, 9, -1, k, reskin(m, 'cut', this.uTime, INK, M[1]), 2.5)); this.prop.yaw = 0.34; this.prop.turn = false; }
     else if (T.prop === 'wisp') this.wisp = { x: 1.5, y: 1.15, a: 0 };
     else if (T.prop) { const id = PROP[T.prop] ? T.prop : 'fish', [w, hh] = PROP[id], tex = propTex(id), mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true }), o = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), mat); o.position.y = hh / 2; const p = this.prop = add(new Puppet(o, id === 'fish' ? 2.2 : 9, -1, 1, [mat, tex, o.geometry], hh)); p.id = id; p.turn = false; if (id === 'fish') p.y = -2.6; }
     if (T.prop !== 'wisp') this.wisp = null;

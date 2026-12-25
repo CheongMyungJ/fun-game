@@ -28,6 +28,7 @@ import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
 import { Mare } from './mare.js';
 import { Jine } from './jine.js';
+import { Gogae } from './gogae.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -89,7 +90,7 @@ export class Game {
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
-    this.jine = new Jine(this); this.coach = new Coach(this);
+    this.jine = new Jine(this); this.gogae = new Gogae(this); this.coach = new Coach(this);
     this.pro = new Prologue(this);
     this.riding = new Riding(this);
     this.forms = new Forms(this); this.brush = new Brush(this);
@@ -241,7 +242,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.fold.clear(); this.jine.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+        this.fold.clear(); this.jine.clear(); this.gogae.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -254,7 +255,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.fold.clear(); this.jine.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+    this.fold.clear(); this.jine.clear(); this.gogae.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -449,7 +450,7 @@ export class Game {
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));
     net.on('pull', (m) => playPull(this, m));
-    net.on('mare', (m) => this.mare.on(m)); net.on('jine', (m) => this.jine.on(m));
+    net.on('mare', (m) => this.mare.on(m)); net.on('jine', (m) => this.jine.on(m)); events.on('gg', (m) => this.gogae.on(m));
     net.on('evade', (m) => { const ent = E.get(m.id); if (ent) playEvade(this, ent); });
     net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
     net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });
@@ -723,7 +724,7 @@ export class Game {
     this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['mare', 'jine', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
+    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
@@ -734,7 +735,7 @@ export class Game {
     this.dayNow = this.still ? DUSK_DAY : this.starry ? STAR_DAY : state.day;
     { const to = this.still ? 1 : 0; this.world.twin += (to - this.world.twin) * Math.min(1, dt * 2); }
     this._stars(dt);
-    this.world.setDay(this.photo.day ?? this.tale.day ?? (this.still || this.starry ? this.dayNow : this.pro.day(state.day, dt)));
+    this.world.setDay(this.photo.day ?? this.tale.day ?? this.gogae.day ?? (this.still || this.starry ? this.dayNow : this.pro.day(state.day, dt)));
     this.world.update(this.brush.air(dt), { x: me.x, y, z: me.z });
     this.wilds.sky(this.world); this.dream.update(dt); this.dream.grade(); this.brush.grade(this.world);
     if (pose) this.photo.grade();
@@ -786,7 +787,7 @@ export class Game {
   get spring() { return (state.quests.done || []).includes('m29'); }
   // 내가 선 곳의 날씨
   _sky(a, me) {
-    const w = this.pro.on ? { k: 'clear', v: 0 } : this.photo.sky || this.tale.sky || weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
+    const w = this.pro.on ? { k: 'clear', v: 0 } : this.photo.sky || this.tale.sky || this.gogae.sky || weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
     const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
     this._wxAt = { x: me.x, z: me.z };
     // 흰뫼에는 늘 눈이 쌓여 있다. 더운샘 골은 덜하고, 봄을 되찾은 이에게는 들판의 눈이 녹아 꽃이 핀다

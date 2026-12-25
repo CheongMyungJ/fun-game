@@ -72,6 +72,9 @@ export const DEEDS = [
   D('bimu1', '싸움', 'bimu', 1, '첫 비무', '비무 대회에서 한 번 이기기', 500, [['essence', 10]]),
   D('bimu2', '싸움', 'bimu', 30, '모래판의 단골', '비무 대회에서 30번 이기기', 5000, [['essence', 50]], { name: '비무장의', mods: { crit: 0.01 } }),
   D('bimu3', '싸움', 'bimu', 200, '백전노장', '비무 대회에서 200번 이기기', 20000, [['essence', 150]], { name: '백전노장', mods: { atk: 0.02, crit: 0.01 } }),
+  D('gogae1', '시련', 'gogae', 5, '고개 다섯', '끝없는 고개에서 다섯 고개 넘기', 6000, [['star_iron', 2]]),
+  D('gogae2', '시련', 'gogae', 12, '열두 고개를 넘은', '끝없는 고개에서 열두 고개 넘기', 20000, [['star_iron', 5]], { name: '열두 고개를 넘은', mods: { mhp: 0.04, regen: 3 } }),
+  D('gogae3', '시련', 'gogae', 20, '범도 비켜서는', '끝없는 고개에서 스무 고개 넘기', 60000, [['star_iron', 10]], { name: '범도 비켜서는', mods: { atk: 0.05, mhp: 0.05 } }),
   D('bimuS', '싸움', 'bimuS', 7, '내리 일곱', '비무 대회에서 내리 7번 이기기', 6000, [['essence', 60]], { name: '거침없는', mods: { crit: 0.02 } }),
   D('bimuT1', '싸움', 'bimuT', 2, '초시에 붙다', '비무 급수 초시에 오르기', 3000, [['essence', 30]], { name: '초시 급제', mods: { mhp: 0.02 } }),
   D('bimuT2', '싸움', 'bimuT', 4, '전시에 서다', '비무 급수 전시에 오르기', 20000, [['essence', 120]], { name: '전시 급제', mods: { atk: 0.02, mhp: 0.03 } }),
@@ -129,5 +132,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

@@ -10,6 +10,7 @@ import { DUNGEONS, DUNGEON_IDS } from './dungeons.js';
 import { PANELS, SEAL_MAX, sealCount, panelOpen, doneToday } from './folding.js';
 import { NM, STALLS, SPOTS, taken, msToDusk } from './nightmarket.js';
 import { TRIAL, weekKey } from './trial.js';
+import { GOGAE } from './gogae.js';
 import { CROPS, HOMES, grown, jobDone } from './home.js';
 import { FORM_IDS, FORMS, SECRETS } from './forms.js';
 import { PATTERN_IDS, PATTERNS } from './talisman.js';
@@ -118,6 +119,11 @@ export const ACTS = [
       if (live) return { k: 'now', t: '지금 지네골에 나타났습니다', n: Math.min(n, of), of, until: T.at + JINE.stay * 1000, go: { jine: 1 } };
       const left = over ? T.at + JINE.every * 1000 - now : T.left; return { k: n >= of ? 'done' : 'day', t: `다음은 ${mins(left)} 뒤`, n: Math.min(n, of), of, go: { npc: 'bori_jine' } };
     } },
+  { id: 'gogae', lv: GOGAE.lv, cat: 'fight', ic: 'g_gogae', c: '#ff9a4a', name: '끝없는 고개', line: '떡 하나 주면 안 잡아먹지. 값을 치르며 넘는 끝없는 밤길',
+    look(S, now) {
+      const g = S.gg, go = { panel: 'gogae' }, wk = weekKey(now); if (!g) return { k: 'off' }; const last = g.wk && g.wk !== wk ? Math.max(g.last, g.wf) : g.last; if (last >= 3) return { k: 'ready', t: `지난주 ${last}고개의 상 받기`, go };
+      const wf = g.wk === wk ? g.wf : 0; return { k: wf ? 'free' : g.best ? 'day' : 'new', t: wf ? `이번 주 ${wf}고개, 가장 멀리 ${g.best}고개` : g.best ? `이번 주는 아직입니다. 가장 멀리 ${g.best}고개` : '떡 셋을 들고 어디서든 떠날 수 있습니다', go };
+    } },
   { id: 'bimu', lv: BIMU.lv, cat: 'fight', ic: 'g_bimu', c: '#ff7a6a', name: '비무 대회', line: '레벨도 장비도 두고, 솜씨로만 겨루는 세 판 두 승',
     look(S, now) {
       const b = S.bimu, go = { panel: 'bimu' }; if (!b) return { k: 'off' }; if (b.last || (b.wk && b.wn && b.wk !== weekKey(now))) return { k: 'ready', t: '지난주 급수의 상 받기', go };
@@ -142,7 +148,7 @@ export const ACT_BY_ID = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 const RANK = { ready: 100, now: 88, new: 70, day: 56, free: 18, done: 0, off: -1 };
 // 추천 순서를 더 밀거나 당긴다
-const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, jine: 6, insight: -4, relic: 1 };
+const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, jine: 6, gogae: 8, insight: -4, relic: 1 };
 export function guideOf(S, now) {
   const list = ACTS.filter((a) => a.lv <= S.me.lv).map((a) => ({ a, ...a.look(S, now) })).filter((x) => x.k !== 'off');
   for (const x of list) { x.w = RANK[x.k] + (PUSH[x.a.id] || 0) + (x.k === 'new' ? Math.max(-14, (x.a.lv - S.me.lv) * 0.8) : 0); if (x.a.id === 'boss' && !x.up) x.w = 1; if (!x.go) x.w = Math.min(x.w, 5); }

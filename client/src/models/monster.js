@@ -783,6 +783,9 @@ function quadDefs(kind, chains) {
   const spitS = X({ root: [0, 0, 0.18], body: [0.06, 0, 0], chest: [0.05, 0, 0], neck: [0.3, 0, 0], head: [0, 0, 0], jaw: [1.05, 0, 0], legF: [-0.3, 0, 0], shinF: [0.2, 0, 0], legB: [0.3, 0, 0], shinB: [0.2, 0, 0], tail1: [1.0, 0, 0, 0.5], tail2: [0.5, 0, 0] });
   const ROAR = X({ root: [0, 0, 0.12], body: [0.06, 0, 0], chest: [-0.16, 0, 0], neck: [0.16, 0, 0], head: [-0.4, 0, 0], jaw: [1.15, 0, 0], legFL: [-0.42, 0, 0.2], legFR: [-0.42, 0, -0.2], shinF: [0.12, 0, 0], legB: [0.12, 0, 0], shinB: [0.5, 0, 0], tail1: [0.95, 0, 0, 0.35], tail2: [0.45, 0, 0] });
   const SLEEP = X({ root: [0, -0.34, 0], body: [0.02, 0, 0], chest: [0.1, 0.1, 0], neck: [0.52, 0.3, 0], head: [-0.1, 0.1, 0.12], jaw: [0.02, 0, 0], legF: [-1.35, 0, 0], shinF: [0.5, 0, 0], legB: [-1.25, 0, 0], shinB: [1.9, 0, 0], tail1: [-0.3, 0.8, 0], tail2: [0, 0.8, 0] });
+  // 고개지기 범: 엉덩이를 깔고 앉는다 | 앞발 하나를 내민다 | 받아먹는다
+  const SIT = { root: [0, -0.3, -0.16], body: [-0.72, 0, 0], chest: [-0.08, 0, 0], neck: [0.42, 0, 0], head: [0.22, 0, 0], jaw: [0.04, 0, 0], legF: [0.74, 0, 0], shinF: [0.02, 0, 0], legB: [-0.92, 0, 0.0], shinB: [1.5, 0, 0], tail1: [1.0, 0.9, 0], tail2: [0.1, 0.9, 0] };
+  const SITQ = X(SIT), BEG = X({ ...SIT, chest: [-0.08, 0.1, 0], neck: [0.36, -0.05, 0], head: [0.2, 0, 0.16], jaw: [0.22, 0, 0], legF: undefined, shinF: undefined, legFL: [0.74, 0, 0], shinFL: [0.02, 0, 0], legFR: [-0.95, 0, -0.1], shinFR: [0.5, 0, 0] }), EAT = X({ ...SIT, neck: [0.2, 0, 0], head: [-0.2, 0, 0], jaw: [0.7, 0, 0] });
   const CLING = X({ body: [0, 0, 0], chest: [0.12, 0, 0], neck: [-0.5, 0, 0], head: [-0.15, 0, 0], jaw: [0.45, 0, 0], legFL: [-1.0, 0, -0.12], legFR: [-1.0, 0, 0.12], shinF: [0.8, 0, 0], legBL: [-0.5, 0, -0.1], legBR: [-0.5, 0, 0.1], shinB: [0.9, 0, 0], tail1: [-0.7, 0, 0], tail2: [-0.3, 0, 0] });
   const hit = X({ root: [0, 0, -0.1], body: [0, 0, 0.1], chest: [-0.12, 0.2, 0], neck: [-0.25, 0.3, 0], head: [0, 0, 0.3], jaw: [0.45, 0, 0] });
 
@@ -807,6 +810,9 @@ function quadDefs(kind, chains) {
     // 앞발을 버티고 목을 뽑아 울부짖는다 | 네 다리를 접고 엎드려 잔다 | 줄을 끌어안고 기어오른다(m.climbT 에 맞춰 다리를 번갈아 뻗는다)
     roar: { keys: [[0.2, X({ root: [0, 0, -0.12], body: [0.1, 0, 0], chest: [0.12, 0, 0], neck: [-0.1, 0, 0], jaw: [0.1, 0, 0], legF: [-0.35, 0, 0], shinF: [0.8, 0, 0], legB: [-0.3, 0, 0], shinB: [0.6, 0, 0], tail1: [0.4, 0, 0, 0.2] }), 'out'], [0.36, ROAR, 'snap'], [0.86, ROAR], [1, {}, 'io']], fn(Q, u, t, m) { if (u < 0.3 || u > 0.9) return; const I = m.I, k = Math.sin(t * 38) * 0.03; Q[I.neck * 3 + 1] += k * 2 + 0.16 * Math.sin(t * 3.4); Q[I.head * 3 + 2] += k; Q[I.jaw * 3] += k * 1.5; } },
     sleep: { loop: true, keys: [[0, SLEEP], [1, SLEEP]], fn(Q, u, t, m) { Q[m.I.chest * 3] += 0.035 * Math.sin(t * 1.5); } },
+    sit: { loop: true, keys: [[0, SITQ], [1, SITQ]], fn(Q, u, t, m) { const I = m.I; Q[I.chest * 3] += 0.02 * Math.sin(t * 1.7); Q[I.head * 3 + 2] += 0.08 * Math.sin(t * 0.7); Q[I.neck * 3 + 1] += 0.1 * Math.sin(t * 0.43); } },
+    beg: { loop: true, keys: [[0, BEG], [1, BEG]], fn(Q, u, t, m) { const I = m.I; Q[I.chest * 3] += 0.02 * Math.sin(t * 1.7); Q[I.legFR * 3] += 0.1 * Math.max(0, Math.sin(t * 3.2)); Q[I.shinFR * 3] += 0.22 * Math.max(0, Math.sin(t * 3.2 + 0.5)); Q[I.head * 3 + 2] += 0.06 * Math.sin(t * 1.1); } },
+    eat: { keys: [[0.16, EAT, 'snap'], [0.3, SITQ, 'in'], [0.85, SITQ], [1, SITQ]], fn(Q, u, t, m) { if (u > 0.26 && u < 0.86) { Q[m.I.jaw * 3] += 0.3 * Math.max(0, Math.sin(t * 15)); Q[m.I.head * 3] += 0.05 * Math.sin(t * 15); } } },
     cling: { loop: true, keys: [[0, CLING], [1, CLING]], fn(Q, u, t, m) { const I = m.I, s = Math.sin(m.climbT ?? t * 0.8), g = m.climbT == null ? 0.25 : 1; Q[I.legFL * 3] += 0.55 * s * g; Q[I.legFR * 3] -= 0.55 * s * g; Q[I.shinFL * 3] -= 0.4 * s * g; Q[I.shinFR * 3] += 0.4 * s * g; Q[I.legBL * 3] -= 0.5 * s * g; Q[I.legBR * 3] += 0.5 * s * g; Q[I.shinBL * 3] += 0.4 * s * g; Q[I.shinBR * 3] -= 0.4 * s * g; Q[I.body * 3 + 1] += 0.12 * s * g; } },
   };
   D['windup:thrust'] = D['windup:charge'];
@@ -992,13 +998,14 @@ function design(key) {
   if (key.startsWith('form:')) return designForm(key, buildQuad, qx);
   if (key.startsWith('dog:')) return buildQuad({ id: key }, { arch: 'quad', eyes: '#3a2418', scale: 0.5, pal: DOGS[key.slice(4)] });
   if (key === 'sangun') return buildQuad({ id: key }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: TIGER });
+  if (MONSTERS[key].look.scarf) return buildQuad({ id: key }, { ...MONSTERS[key].look, pal: TIGER });      // 머릿수건 쓴 고개지기 범
   if (MONSTERS[key].look.taint === 'sangun') return buildQuad({ id: 'sangun' }, { ...MONSTERS[key].look, pal: TIGER });      // 같은 몸에 검은 기운이 번진다
   const def = MONSTERS[key], look = def.look || {};
   return look.arch === 'quad' ? buildQuad(def, look) : look.arch === 'serpent' ? buildSerpent(def, look) : look.arch === 'bird' ? buildHawk(def, look) : look.arch === 'crab' ? buildCrab(def, look) : look.arch === 'jelly' ? buildJelly(def, look) : look.arch === 'spider' ? buildSpider(def, look) : look.arch === 'titan' ? buildTitan(def, look) : bipedProto(def, look);
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
-const DENSE = { 'form:beom': 15000, 'form:yeo': 12000, 'form:su': 11000, 'form:du': 13000, sangun: 16000, sangun_dark: 16000, firsttiger: 20000, ropesnake: 13000, geobuk: 46000, eoduksini: 20000, samjogo: 18000, starox: 11000 };
+const DENSE = { 'form:beom': 15000, 'form:yeo': 12000, 'form:su': 11000, 'form:du': 13000, sangun: 16000, sangun_dark: 16000, firsttiger: 20000, gogae_beom: 18000, ropesnake: 13000, geobuk: 46000, eoduksini: 20000, samjogo: 18000, starox: 11000 };
 // 검은 기운: 꼬리와 엉덩이에서 앞으로 번지며 털빛을 삼킨다. 번지는 가장자리는 보랏빛으로 탄다
 const TAINT = ['#1b1828', '#3a2a62', '#7a3df0'].map((c) => new THREE.Color(c));
 function taint(g, dim = 1) {

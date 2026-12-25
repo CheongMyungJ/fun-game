@@ -13,6 +13,7 @@ import { cleanNm } from '@shared/nightmarket.js';
 import { cleanInsight } from '@shared/insight.js';
 import { cleanHunt } from '@shared/dreamhunt.js';
 import { cleanBimu } from '@shared/bimu.js';
+import { cleanGogae } from '@shared/gogae.js';
 import { cleanRel } from '@shared/relics.js';
 import { newTidy } from '@shared/tidy.js';
 
@@ -98,6 +99,7 @@ export const state = {
   ins: cleanInsight(null),      // 깨달음(shared/insight.js)
   jn: { day: '', n: 0, t: 0 }, jineOver: 0,      // 천 마디 지네를 잡은 기록(shared/jine.js), 화면이 아는 마지막으로 끝난 차례
   hunt: cleanHunt(null),        // 꿈사냥 기록(shared/dreamhunt.js)
+  gg: cleanGogae(null),                 // 끝없는 고개의 기록(shared/gogae.js)
   bimu: cleanBimu(null, 'swordsman'),   // 비무 대회 기록(shared/bimu.js)
   tidy: newTidy(),              // 장비 자동 정리 설정(shared/tidy.js)
   rel: cleanRel(null),          // 전설 보물의 조각(shared/relics.js)

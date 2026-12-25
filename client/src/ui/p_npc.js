@@ -23,6 +23,8 @@ import { renderTrial, trialReady } from './p_trial.js';
 import { huntView, forgeView, boardView, askBoard } from './p_hunt.js';
 import { jineTime } from '@shared/jine.js';
 import { jineView } from './p_jine.js';
+import { gogaeView, gogaeBoard, askGogae, gogaeReady } from './p_gogae.js';
+import { GOGAE } from '@shared/gogae.js';
 import { bimuFight, bimuRank, bimuShop, askBimu, bimuReady } from './p_bimu.js';
 import { HUNT, firstLeft, growOf } from '@shared/dreamhunt.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
@@ -97,6 +99,7 @@ export function npcMenu(npc) {
     if (has('dream') && state.me.lv >= HUNT.lv) { t.push(['dream', '꿈사냥', firstLeft(state.hunt, Math.min(HUNT.max, state.hunt.best + 1), serverNow()) ? '!' : null]); t.push(['dforge', '꿈쇠 장비']); t.push(['drank', '순위']); }
     if (has('bimu')) { t.push(['bimu', '겨루기', bimuReady() ? '!' : null]); t.push(['bimuR', '순위']); t.push(['bimuS', '비무패']); }
     if (has('jine')) t.push(['jine', '지네 이야기', jineTime(serverNow()).open && state.jineOver !== jineTime(serverNow()).no ? '!' : null]);
+    if (has('gogae') && state.me.lv >= GOGAE.lv) { t.push(['gogae', '끝없는 고개', gogaeReady() ? '!' : null]); t.push(['gogaeR', '고개 순위']); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
@@ -148,7 +151,7 @@ export function npcPanel(ctx, arg) {
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null, passer = has('forge') ? passTab(ctx, npc) : null, star = has('forge') ? starTab(ctx, npc) : null;
   const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
-  if (tab === 'drank') askBoard(); if (tab === 'bimu' || tab === 'bimuR') askBimu();
+  if (tab === 'drank') askBoard(); if (tab === 'bimu' || tab === 'bimuR') askBimu(); if (tab === 'gogae' || tab === 'gogaeR') askGogae();
 
   // ---------------------------------------------------------- 임무
   function renderQuest() {
@@ -435,6 +438,8 @@ export function npcPanel(ctx, arg) {
       else if (tab === 'dforge') content = forgeView(ctx);
       else if (tab === 'drank') content = boardView();
       else if (tab === 'jine') content = jineView(ctx);
+      else if (tab === 'gogae') content = gogaeView(ctx);
+      else if (tab === 'gogaeR') content = gogaeBoard();
       else if (tab === 'bimu') content = bimuFight(ctx);
       else if (tab === 'bimuR') content = bimuRank();
       else if (tab === 'bimuS') content = bimuShop(ctx);

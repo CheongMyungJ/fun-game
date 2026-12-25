@@ -140,7 +140,7 @@ test('밤의 뱃속: 차례대로 밟으면 별자리가 이어지고, 틀리면
 function boss() { const g = enter('archer'), { s, p, run } = g; s.run(4); skipTo(s.w, p, 4); g.go(4); s.run(1); const k = run.night; assert.ok(k, '어둑시니가 나왔다'); assert.equal(nt(p, 'intro').length, 1); s.run(NIGHT.introSec); return { ...g, k, m: k.m, c: roomPos(run.dun, 4) }; }
 
 test('어둑시니: 마주 보면 커지고, 등을 돌리면 쪼그라들어 비틀거린다', () => {
-  const { s, p, run, k, m } = boss(); k.gazeAt = s.t; m.state = 'chase'; p.graceUntil = 0; p.hp = p.stats.mhp = 99999; s.put(p, m.x, m.z + 8); s.run(0.3, () => k.gaze); assert.ok(k.gaze); assert.ok(nt(p, 'gaze').length);
+  const { s, p, run, k, m } = boss(); k.gazeAt = s.t; m.gcd = s.t + 1e9; m.cur = null; m.state = 'chase'; p.graceUntil = 0; p.hp = p.stats.mhp = 99999; s.put(p, m.x, m.z + 8); s.run(0.3, () => k.gaze); assert.ok(k.gaze); assert.ok(nt(p, 'gaze').length);
   s.run(NIGHT.gaze.warn + 0.3, () => { p.r = s.face(p, m); }); assert.equal(k.size, 1); assert.equal(m.form, 1); assert.ok(p.hp < 99999 * 0.7); assert.ok(m.atkMul > 1.05); assert.equal(s.got(p, 'dark').length, 1); assert.deepEqual(nt(p, 'stare').at(-1).hit, [p.id]);
   k.gazeAt = s.t + 1e9; m.gcd = s.t + 1e9; s.run(4);      // 이미 떨어지던 것이 지나가기를 기다린다
   p.hp = 99999; k.gazeAt = s.t; k.hold = 0; m.state = 'chase'; m.cur = null; s.run(0.4, () => k.gaze); s.run(NIGHT.gaze.warn + 0.3, () => { p.r = s.face(p, m) + Math.PI; }); assert.equal(k.size, 0); assert.ok(m.st & ST_BROKEN); assert.ok(m.frail > 0.2); assert.equal(p.hp, 99999); s.run(3.2); assert.equal(m.frail, 0); assert.ok(run.boss === m); assert.deepEqual(s.errors, []);
