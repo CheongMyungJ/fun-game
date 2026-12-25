@@ -4,6 +4,7 @@ import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, i
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { SPOTS } from '@shared/nm/spots.js';
+import { RING, ringDist } from '@shared/ring.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { makeToon, shading, wind, env, AIR_PARS, airGLSL } from '../models/util.js';
@@ -158,6 +159,8 @@ function colorAt(x, z, h, slope, out = _gc) {
   if (dc < REED_CAMP.r) { const w = smoothstep(REED_CAMP.r, REED_CAMP.r - 5, dc) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
   // 도깨비 장이 서는 자리: 낮에는 까닭 모르게 둥글게 풀이 눌린 빈터다
   for (const p of SPOTS) { const d = Math.hypot(x - p.x, z - p.z); if (d > 17) continue; const w = smoothstep(15.5, 9, d + (vnoise(x / 4, z / 4, 93) - 0.5) * 6) * 0.8; if (w > ow) { ow = w; oc = COL.town; } }
+  // 비무장: 사람들이 다져 놓은 마당(모래판은 arena/ground.js 가 따로 깐다)
+  { const d = ringDist(x, z); if (d < RING.flat + 3) { const w = smoothstep(RING.flat + 1.5, 17, d + (vnoise(x / 4, z / 4, 92) - 0.5) * 5) * 0.94; if (w > ow) { ow = w; oc = COL.town; } } }
   // 집터: 잘 쓸어 놓은 마당. 담 밑에는 풀이 조금 남아 있다
   const pd = plotDist(x, z);
   if (pd < 2) { const w = smoothstep(1.6, -1.6, pd) * 0.94; if (w > ow) { ow = w; oc = COL.town; } }

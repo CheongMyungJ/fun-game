@@ -3,6 +3,7 @@ import { DUEL } from '../../shared/constants.js';
 import { ST_DUEL, ST_STUN } from '../../shared/protocol.js';
 import { countDeed } from './deeds.js';
 import { dismount } from './horse.js';
+import { ringDown } from './bimu.js';
 import { isInt } from './util.js';
 
 export function handleDuelReq(world, p, msg) {
@@ -55,6 +56,7 @@ export function handleDuelQuit(world, p) {
 
 // win/lose: 플레이어 또는 null(무승부). why: 'ko'|'quit'|'leave'|'death'|'far'|'timeout'
 export function endDuel(world, duel, win, lose, why) {
+  if (duel.ring) return ringDown(world, duel, win, lose, why);      // 비무장의 판(bimu.js)
   if (duel.done) return;
   duel.done = true;
   world.duels.delete(duel);

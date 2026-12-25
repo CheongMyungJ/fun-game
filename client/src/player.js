@@ -18,6 +18,7 @@ import { WARY } from '@shared/horses.js';
 import { openPanel } from './ui/panels.js';
 import { formCan } from '@shared/forms.js';
 import { autoShy, stepsInto } from './shy.js';
+import { RING } from '@shared/ring.js';
 
 // 자동사냥이 새 기술을 쓰는 때. c: { me, tgt, dist, near(대상 둘레의 적 수), close(내 둘레의 적 수) }
 const AUTO_WHEN = {
@@ -113,7 +114,7 @@ export class PlayerController {
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
-    if (this.stunned() || this.game.brush.on || this.game.riding.tame || this.game.dun.stage?.cine) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.brush.on || this.game.riding.tame || this.game.dun.stage?.cine || this.game.arena.locked) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -279,6 +280,8 @@ export class PlayerController {
       if (this.passable(ent.x, ent.z, out2[0], out2[1])) { ent.x = out2[0]; ent.z = out2[1]; continue; }
       break;
     }
+    // 비무장의 흰 줄 밖으로는 나가지 않는다
+    if (state.run?.bimu) { const x = ent.x - RING.x, z = ent.z - RING.z, d = Math.hypot(x, z), R = RING.r - 0.35; if (d > R) { ent.x = RING.x + (x / d) * R; ent.z = RING.z + (z / d) * R; } }
   }
 
   sendMove(dt, moving) {
@@ -382,6 +385,7 @@ export class PlayerController {
   }
 
   startAction(k) {
+    if (this.game.arena.locked) return false;
     const ent = this.ent, me = state.me;
     const def = this.actionOf(k);
     if (!def || this.game.riding.tame) return false;
@@ -462,6 +466,7 @@ export class PlayerController {
 
   tryDodge() {
     const me = state.me, ent = this.ent;
+    if (this.game.arena.locked) return false;
     if (me.dead || this.dodge || this.stunned() || this.game.riding.tame || ent.jump || ent.altY !== undefined || this.game.brush.on) return false;
     if (ent.horse) return this.game.riding.dash();
     const cost = this.dodgeCost();
@@ -635,6 +640,7 @@ export class PlayerController {
   usePotion(kind, silent = false) {
     const me = state.me;
     if (me.dead) return false;
+    if (state.run?.bimu) { if (!silent) events.emit('sys', { text: '비무장에서는 물건을 쓰지 않습니다. 솜씨로만 겨룹니다.', kind: 'info' }); return false; }
     if (this.cdLeft('potion') > 0) return false;
     let best = -1, bestV = 0;
     for (let i = 0; i < state.inv.length; i++) {
@@ -659,7 +665,7 @@ export class PlayerController {
 
   autoPotion() {
     const me = state.me;
-    if (!state.settings.autoPotion || me.dead) return;
+    if (!state.settings.autoPotion || me.dead || state.run?.bimu) return;
     if (me.hp / me.mhp < 0.4) this.usePotion('hp', true);
     else if (me.mp / me.mmp < 0.2 && state.auto) this.usePotion('mp', true);
   }
@@ -675,6 +681,7 @@ export class PlayerController {
 
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
+    if (on && state.run?.bimu) { events.emit('sys', { text: '비무장에서는 제 손으로 겨룹니다.', kind: 'info' }); on = false; }
     if (on && (this.game.riding.tame || state.room)) on = false;
     if (on && this.ent.beast && this.ent.beast !== 'beom') { events.emit('sys', { text: '이 몸으로는 싸울 수 없습니다. 범이나 사람의 모습으로 하세요.', kind: 'info' }); on = false; }
     if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }

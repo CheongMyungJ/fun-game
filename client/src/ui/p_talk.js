@@ -19,6 +19,7 @@ import { itemTile } from './dom.js';
 const CHAT = {
   elder: ['이 늙은이가 젊었을 적엔 저 언덕에 범이 살았지. 사람을 해치지 않는 범이었네.', '마을에 등불이 켜지면 마음이 놓이네. 자네 덕이야.'],
   tavern: ['막 솥을 열었어요. 냄새 좋지요?', '먼 길 다녀왔지요? 여기 앉아 숨 좀 돌려요.'],
+  judge: ['모래판에 오르면 벼슬도 재산도 다 두고 오는 게요. 남는 건 솜씨뿐이지!', '맞는 것이 부끄러운 게 아니오. 북이 울릴 때까지 달아나기만 하는 것이 부끄러운 게요!', '구경꾼이 숨을 죽이면 잘 싸우는 것이고, 하품을 하면… 흠, 말 안 하겠소.'],
   smith: ['쇠는 거짓말을 안 해. 두드린 만큼 단단해지지.', '날이 상했으면 이리 내보게.'],
   merchant: ['오늘 아침에 들어온 물건입니다. 손때도 안 묻었어요!', '흥정은 조금만, 웃음은 많이! 어서 오세요.'],
   trader: ['바람이 바뀌면 값도 바뀌는 법이지요.', '나루에서 짐이 들어왔습니다. 시세부터 보시지요.'],
@@ -37,10 +38,10 @@ const CHAT = {
   groom: ['이 녀석이 오늘 당근을 두 개나 먹었어요!', '말은 사람 마음을 다 알아요. 정말이라니까요.'],
 };
 // 임무를 맡겼을 때와 마쳤을 때의 말. 말투가 셋으로 나뉜다
-const TONE = { soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
+const TONE = { judge: 0, soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.', '킁! (꼬리를 붕붕 돌린다.)'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.', '끄억! (트림을 하고는 배를 통통 두드린다. 한결 편해진 얼굴이다.)'];
-const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', bimu: 'swords', bimuR: 'medal', bimuS: 'shop', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
 
 export function talkPanel(ctx, npcId) {
   const npc = NPC_BY_ID[npcId];

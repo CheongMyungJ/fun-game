@@ -89,7 +89,7 @@ async function main() {
     return lockAccount(acc.id, async () => {
       const row = Number.isSafeInteger(msg.charId) ? await db.getCharacter(msg.charId) : null;
       if (!row || row.account_id !== acc.id) throw new Refuse('char', '캐릭터를 찾을 수 없습니다.');
-      if (world.players.size >= config.maxPlayers && !world.byAccount.has(acc.id) && acc.role !== 'admin') throw new Refuse('busy', '지금 접속한 사람이 너무 많습니다. 잠시 후 다시 들어와 주세요.');
+      if (world.people >= config.maxPlayers && !world.byAccount.has(acc.id) && acc.role !== 'admin') throw new Refuse('busy', '지금 접속한 사람이 너무 많습니다. 잠시 후 다시 들어와 주세요.');
       // 이전 접속을 끊고 그 저장이 끝난 뒤에 최신 상태를 읽는다
       world.kickAccount(acc.id, '다른 곳에서 접속하여 연결이 종료되었습니다.', 'dup');
       if (!await saves.flush(msg.charId)) throw new Refuse('busy', '저장이 밀려 있습니다. 잠시 후 다시 접속해 주세요.');
@@ -168,12 +168,12 @@ async function main() {
   // 아무도 없으면 DB 를 건드리지 않는다(쓴 시간만큼 요금이 나오는 서버리스 Postgres 가 쉴 수 있게)
   let busy = false;
   const saveWorld = async () => {
-    if (!busy && !world.players.size) return;
-    busy = world.players.size > 0;
+    if (!busy && !world.people) return;
+    busy = world.people > 0;
     try { await db.kvSet('world', world.worldState()); } catch (e) { world.fail('세계 상태 저장', e); }
   };
   const worldTimer = setInterval(saveWorld, 300000);
-  const cleanTimer = setInterval(() => { if (world.players.size) db.clean().catch((e) => world.fail('지난 자료 정리', e)); }, 6 * 3600000);
+  const cleanTimer = setInterval(() => { if (world.people) db.clean().catch((e) => world.fail('지난 자료 정리', e)); }, 6 * 3600000);
 
   // SQLite 파일 백업. dataDir/backups 에 날짜별로 남기고 오래된 것은 지운다
   async function backup() {
@@ -197,7 +197,7 @@ async function main() {
   async function shutdown(reason, code = 0) {
     if (closing) return;
     closing = true;
-    log.info('종료를 시작합니다. 캐릭터를 저장합니다.', { reason, players: world.players.size });
+    log.info('종료를 시작합니다. 캐릭터를 저장합니다.', { reason, players: world.people });
     setTimeout(() => { log.error('종료가 너무 오래 걸려 강제로 끝냅니다.', { pending: saves.pending }); process.exit(1); }, 20000).unref();
     for (const t of [heartbeat, worldTimer, cleanTimer, ...backupTimers]) clearTimeout(t);
     try {

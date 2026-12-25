@@ -41,7 +41,7 @@ export function rageOnHit(world, p, kind) {
 // ---------------------------------------------------------------- 간파: 맞기 직전에 구르면
 export function onEvade(world, p) {
   const now = world.now;
-  if (now - p.lastDodgeAt > COMBAT.evadeMs || now - p.lastEvadeAt < 350) return;
+  if (now - p.lastDodgeAt > COMBAT.evadeMs || now - p.lastEvadeAt < 350) return false;
   p.lastEvadeAt = now;
   p.counterUntil = now + COMBAT.counterSec * 1000;
   p.sta = Math.min(STAMINA_MAX, p.sta + COMBAT.evadeSta);
@@ -52,10 +52,10 @@ export function onEvade(world, p) {
   if (has(p, 'insight')) {
     for (const k of Object.keys(p.cds)) if (k !== 'potion' && p.cds[k] > now) { p.cds[k] -= 1500; world.send(p, { t: 'cd', k, until: p.cds[k] }); }
   }
-  countDeed(world, p, 'evade', 1);
-  gainSpirit(world, p);
+  if (!p.duel) { countDeed(world, p, 'evade', 1); gainSpirit(world, p); }
   if (p.run?.hunt) huntEvade(world, p);
   if (has(p, 'calf')) calfRush(world, p);
+  return true;
 }
 
 // ---------------------------------------------------------------- 자세(정예와 우두머리)

@@ -227,7 +227,7 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
       return { ranking: rankCache.list, at: rankCache.at };
     },
     'GET /api/trial': async () => trialRanking(world),
-    'GET /api/status': async () => ({ online: world.players.size, max: config.maxPlayers }),
+    'GET /api/status': async () => ({ online: world.people, max: config.maxPlayers }),
     // 성능 재기 결과(사람이 '결과 보내기'를 눌렀을 때만 온다). 기기와 잰 값만 기록에 남긴다
     'POST /api/perf': async ({ req, ip }) => {
       if (limiter.hit('perf|' + ip, 12, HOUR) || limiter.hit('perf', 300, HOUR)) throw new HttpError(429, TOO_MANY);
@@ -274,13 +274,13 @@ export function createHttpHandler({ db, saves, world, config, limiter, log, clie
   // DB 확인은 30초에 한 번만, 그것도 사람이 있을 때만 한다(누구나 부를 수 있는 주소이고, 서버리스 Postgres 는 쉬어야 요금이 줄어든다)
   const ping = { at: Date.now(), ok: true, job: null };
   async function health(res) {
-    if (world.players.size && !ping.job && Date.now() - ping.at > 30000) {
+    if (world.people && !ping.job && Date.now() - ping.at > 30000) {
       let timer;
       ping.job = Promise.race([db.ping(), new Promise((_, r) => { timer = setTimeout(() => r(new Error('timeout')), 3000); })])
         .then(() => { ping.ok = true; }, () => { ping.ok = false; }).finally(() => { clearTimeout(timer); ping.at = Date.now(); ping.job = null; });
     }
     if (ping.job) await ping.job;
-    json(res, world.stalled() ? 503 : 200, { ok: !world.stalled(), db: ping.ok && !saves.failures, online: world.players.size, uptime: Math.round(process.uptime()) });
+    json(res, world.stalled() ? 503 : 200, { ok: !world.stalled(), db: ping.ok && !saves.failures, online: world.people, uptime: Math.round(process.uptime()) });
   }
 
   function metricsAllowed(req) {

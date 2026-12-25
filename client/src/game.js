@@ -54,6 +54,7 @@ import { TitleScene, TITLE_DAY, DUSK_DAY } from './engine/titlescene.js';
 import { Fold } from './fold/index.js';
 import { Trace } from './trace.js';
 import { Dream } from './dream/index.js';
+import { Arena } from './arena/index.js';
 import { NightMarket } from './nm/index.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
@@ -87,7 +88,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.dream = new Dream(this);
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.dream = new Dream(this); this.arena = new Arena(this);
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -231,7 +232,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+        this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -244,7 +245,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+    this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -430,7 +431,7 @@ export class Game {
       const cls = kitOf(ent.classId, ent.two);
       ent.tx = m.x; ent.tz = m.z;
       if (Math.hypot(ent.x - m.x, ent.z - m.z) > 3) { ent.x = m.x; ent.z = m.z; }
-      playAction(this, ent, cls, def, m.r, m.d);
+      playAction(this, ent, cls, def, m.r, m.d); this.arena.warn(ent, def, m.x, m.z, m.r, m.d);
     });
     // 동료의 말과 약손
     net.on('mateSay', (m) => E.say(E.get(m.id), m.txt));
@@ -688,7 +689,7 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.nm.on && !this.trace.showing;
+    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.nm.on && !this.trace.showing && !this.arena.locked;
     this.pro.update(dt); this.fold.near(me);
 
     if (this.photo.on) this.photo.step(dt);
@@ -711,7 +712,7 @@ export class Game {
     this.arts.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['inn', 'home', 'emotes', 'nm', 'trace']) this._safe(k, dt);
+    for (const k of ['inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
@@ -744,7 +745,7 @@ export class Game {
       this._sky(a, me);
       const h = this._heat(a, me);
       this.music.setHeat(h.k); this.bossNear = !!h.boss;
-      this.music.setMood(this.tale.mood ? this.tale.mood : state.run?.hunt ? (state.run.phase === 'fight' ? 'battle' : 'dusk') : h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : isDusk(me.z) && a.kind !== 'trial' && a.kind !== 'dun' ? 'dusk' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      this.music.setMood(this.tale.mood ? this.tale.mood : state.run?.hunt ? (state.run.phase === 'fight' ? 'battle' : 'dusk') : state.run?.bimu ? 'bimu' : h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : isDusk(me.z) && a.kind !== 'trial' && a.kind !== 'dun' ? 'dusk' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
     }
     this.cam.k = state.settings.shake ?? 1;
     this.hud.update(dt);

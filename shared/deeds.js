@@ -61,6 +61,16 @@ export const DEEDS = [
   D('errand1', '탐험', 'errand', 10, '마을의 심부름꾼', '되풀이 부탁 10번 들어주기', 1200, [['essence', 20]]),
   D('errand2', '탐험', 'errand', 120, '소문난 해결사', '되풀이 부탁 120번 들어주기', 8000, [['essence', 100]], { name: '소문난 해결사', mods: { gold: 0.05 } }),
 
+  D('bimu1', '싸움', 'bimu', 1, '첫 비무', '비무 대회에서 한 번 이기기', 500, [['essence', 10]]),
+  D('bimu2', '싸움', 'bimu', 30, '모래판의 단골', '비무 대회에서 30번 이기기', 5000, [['essence', 50]], { name: '비무장의', mods: { crit: 0.01 } }),
+  D('bimu3', '싸움', 'bimu', 200, '백전노장', '비무 대회에서 200번 이기기', 20000, [['essence', 150]], { name: '백전노장', mods: { atk: 0.02, crit: 0.01 } }),
+  D('bimuS', '싸움', 'bimuS', 7, '내리 일곱', '비무 대회에서 내리 7번 이기기', 6000, [['essence', 60]], { name: '거침없는', mods: { crit: 0.02 } }),
+  D('bimuT1', '싸움', 'bimuT', 2, '초시에 붙다', '비무 급수 초시에 오르기', 3000, [['essence', 30]], { name: '초시 급제', mods: { mhp: 0.02 } }),
+  D('bimuT2', '싸움', 'bimuT', 4, '전시에 서다', '비무 급수 전시에 오르기', 20000, [['essence', 120]], { name: '전시 급제', mods: { atk: 0.02, mhp: 0.03 } }),
+  D('heung', '싸움', 'heung', 30, '놀 줄 아는 사람', '비무장에서 구경꾼의 흥을 30번 끝까지 돋우기', 4000, [['food_feast', 2]], { name: '흥을 아는', mods: { sta: 0.05 } }),
+  D('laurel3', '싸움', 'laurel3', 1, '갑과에 들다', '한 주의 비무 순위 3위 안에 들기', 15000, [['essence', 100]], { name: '갑과 급제', mods: { crit: 0.02, sta: 0.04 } }),
+  D('laurel', '싸움', 'laurel', 1, '장원이오!', '한 주의 비무 순위 첫째 하기', 30000, [['essence', 200]], { name: '장원 급제', mods: { atk: 0.03, crit: 0.02 } }),
+
   D('gear1', '살림', 'enh', 7, '불꽃 튀는 망치', '장비를 +7까지 강화', 2000, [['stone_w', 3], ['stone_a', 3]]),
   D('gear2', '살림', 'enh', 10, '장인의 경지', '장비를 +10까지 강화', 10000, [['essence', 100]], { name: '명검의 주인', mods: { atk: 0.02 } }),
   D('legend', '살림', 'legend', 1, '전설을 손에', '전설 장비 얻기', 3000, [['essence', 50]], { name: '전설을 쥔', mods: { luck: 0.05 } }),
@@ -107,5 +117,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

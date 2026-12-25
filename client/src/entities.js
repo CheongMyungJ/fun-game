@@ -8,6 +8,8 @@ import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
 import { createShade } from './models/shade.js';
 import { createCalf } from './models/calf.js';
 import { growOf } from '@shared/dreamhunt.js';
+import { LAUREL } from '@shared/bimu.js';
+import { champion } from './models/champion.js';
 import { createNode } from './models/nature.js';
 import { createProp, PROPS } from './models/props.js';
 import { createHorse } from './models/horse.js';
@@ -197,7 +199,7 @@ export class Entities {
         ent.wantLook = lk; ent.look = ready ? lk : lk.split('.')[0];
         ent.two = e.w ? 1 : 0;
         this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed, two: ent.two }));
-        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
+        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${LAUREL[e.bk - 1] ? `<i class="pl-lau l${e.bk}">${LAUREL[e.bk - 1].name}</i>` : ''}${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
         if (e.inn) this.game.inn.seat(ent, ...e.inn);
@@ -249,11 +251,12 @@ export class Entities {
         else if (e.m.startsWith('m:')) {                    // 몬스터의 모습을 한 길동무(붉은 끈)
           ent.mid = e.m.slice(2); this._attach(ent, monsterReady(ent.mid) ? tameBeast(ent.mid) : new StandIn(MONSTERS[ent.mid]));
           if (ent.model.standIn) whenMonster(ent.mid).then(() => this._arrive(ent));
-        } else {
+        } else if (e.m === 'laurel') champion(this, ent, e);        // 비무장 문 옆에 선 지난주의 장원
+        else {
           this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
-        if (e.m !== 'decoy') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
+        if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
         if (e.rd) { ent.y = this.floorOf(ent); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
         const look = PROPS[e.m];

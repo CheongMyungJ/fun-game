@@ -60,7 +60,7 @@ export function gainHorseXp(h, n) {
 // ------------------------------------------------------------ 들말 떼
 // g: 이곳 말들의 급에 더하는 운(귀한 털빛의 비중을 곱한다)
 export const HERDS = [
-  { id: 'south', x: 92, z: 262, r: 34, n: 3, luck: 1, area: '범골 남동쪽 강가 풀밭' },
+  { id: 'south', x: 116, z: 280, r: 26, n: 3, luck: 1, area: '범골 남동쪽 강가 풀밭' },
   { id: 'west', x: -62, z: 322, r: 32, n: 3, luck: 1, area: '범골 남서쪽 바닷가 풀밭' },
   { id: 'east', x: 262, z: 150, r: 36, n: 3, luck: 1.6, area: '나루 가는 길 풀밭' },
   { id: 'wide', x: -365, z: 135, r: 36, n: 3, luck: 2.4, area: '서쪽 끝 너른 들' },

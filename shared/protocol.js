@@ -26,6 +26,7 @@
 // ---------------- 클라이언트 → 서버 ----------------
 //  auth      { token, charId }                 접속 후 첫 메시지. 성공하면 welcome
 //  mv        { x, z, r, m }                    내 위치(최대 12Hz). m: 1 이동 중 / 0 정지
+//  bimu      { a, i? }                         비무 대회. a: go 상대 찾기 | cancel | leave 물러나기 | info 순위 | claim 지난주의 상 | buy 비무패로 바꾸기(i 번째)
 //  cast      { k, x, z, r, d? }                동작 시전. k: 'b0'..(기본 콤보 단계) 또는 스킬 id. d: aim 'ground' 의 전방 거리
 //                                              필살기는 '<직업>_ult' 이고 기세(rage)가 100 이어야 한다
 //  dodge     { x, z, r }                       회피(기력 소모, 무적). r: 구르는 방향. 맞기 직전이면 간파 → evade
@@ -241,6 +242,9 @@
 //            { s:'end', why:'win'|'dead'|'time'|'quit', sec, rec?, awk } | { s:'on', awk }     그림자 겨루기와 각성. awk: { on: 각성했나, best: 가장 빠른 초 }
 //  daily     { daily, att }                    일일 의뢰·출석 갱신(CharState 의 같은 이름 칸과 같은 모양)
 //  sys       { text, kind? }                   시스템 알림. kind: 'info'|'good'|'warn'
+//  bimu      비무 대회. { s:'rec', b } 내 기록 | { s:'info', b, rank, list, top, last } 순위 | { s:'q', sec, some } 찾는 중 | { s:'qx' } 그만둠
+//              | { s:'in', i, at, me, w, l, foe:{ id, n, c, lk, r, k 0 사람 1 본뜬 상대 2 고수, title, hi, h 버릇 } } 소개 | { s:'round', no, at, sc, ids } | { s:'go', until }
+//              | { s:'h', v, hot } 두 사람의 흥 | { s:'cry', k, id } 추임새 | { s:'up', win, why, sc, over, line } 판이 끝남 | { s:'end', why, res, b } 비무가 끝남
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
 //                                              at: 결투 시작 서버 시각(카운트다운 끝). 결투 중에는 서로에게 hit 이 들어간다
 //  time      { now, day }                      day: 0..1 (0 = 자정, 0.5 = 정오)

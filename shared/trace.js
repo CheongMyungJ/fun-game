@@ -8,6 +8,7 @@ import { CLASSES } from './classes.js';
 import { walkable, inTown } from './world.js';
 import { insideSolid } from './collision.js';
 import { josa } from './josa.js';
+const TIER_NAMES = ['무명', '향시', '초시', '복시', '전시'];      // bimu.js 의 TIERS 와 같은 차례
 
 export const SOUL = { max: 60, keep: 72 * 3600e3, r: 3.2, ms: 2800, day: 10, back: 3, again: 4, see: 70 };      // keep 남아 있는 때, day 하루에 보답이 온전한 수, back 하루에 쓰러진 이가 받는 수, again 날마다 다시 나오는 나그네 수
 
@@ -108,6 +109,9 @@ const T = {
   ] },
   soul: { title: (e) => `${e.a}의 넋을 달랜 이`, prop: () => 'wisp', tell: [
     (e, n) => [`${josa(e.a, '이')} 쓰러진 자리에 작은 불빛이 남아 있었습니다.`, `지나는 이는 많아도 멈추는 이는 드문 법인데, ${josa(n, '이')} 걸음을 멈췄습니다.`, '아무 말도 하지 않고 한참 곁에 앉아 있었답니다. 불빛이 나비가 되어 날아갈 때까지요.', `${josa(e.a, '은')} 어디선가 콧등이 시큰했을 겁니다. 까닭도 모르고.`],
+  ] },
+  bimu: { title: (e) => `${TIER_NAMES[e.a] || '비무'}에 오른 ${e.n}`, prop: () => 'sword', tell: [
+    (e, n) => ['범골 어귀에 모래를 곱게 깔고 줄을 두른 자리가 있지요. 거기 서면 나으리도 나무꾼도 똑같은 맨몸입니다.', `${josa(n, '이')} 줄을 넘어 들어갔습니다. 북이 울리고, 모래가 튀고, 구경꾼들은 숨을 삼켰지요.`, `별감이 목청껏 외쳤습니다. “${TIER_NAMES[e.a] || '급제'}요!” 그날 주막 국밥이 동났습니다.`],
   ] },
   hunt: { title: (e) => `꿈속 ${NUM[e.b - 1] || e.b} 길을 내려간 ${e.n}`, foe: (e) => e.a, tell: [
     (e, n, m) => ['쇠동이라는 어린 불가살이가 악몽을 너무 먹어 체했다는 이야기, 들어 보셨지요?', `그 배 속으로 ${josa(n, '이')} 걸어 들어갔습니다. 꿈의 깊이가 ${NUM[e.b - 1] || e.b} 길. 웬만한 이는 셋째 길에서 돌아 나옵니다.${withWho(e)}`, `바닥에는 ${josa(m.name, '이')} 있었습니다. 꿈속이라 더 크고, 꿈속이라 더 이상한 놈이요.`, '쇠동이가 시원하게 트림을 했다니, 이긴 게지요.'],

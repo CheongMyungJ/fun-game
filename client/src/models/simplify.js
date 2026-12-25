@@ -1,14 +1,15 @@
 // 모양을 지키며 삼각형을 줄인다. 거의 평평한 곳의 점을 이웃 점으로 모아 없앤다(모서리 합치기).
-//   simplify(geometry, { err 허용하는 어긋남(모델 단위), target 남길 삼각형 수(0 이면 err 까지만), col 색이 다른 점을 아끼는 정도, skin 뼈 비중이 다른 점을 아끼는 정도 })
+//   simplify(geometry, { weld 색·법선·그림 자리까지 같은 점은 먼저 하나로 붙인다(삼각형마다 점이 따로인 모양을 줄이려면 꼭 켠다), crumb 이보다 작은 외딴 조각은 버린다, uv 그림이 다른 칸을 가리키는 점은 합치지 않는다(얼굴 그림을 지킨다), err 허용하는 어긋남(모델 단위), target 남길 삼각형 수(0 이면 err 까지만), col 색이 다른 점을 아끼는 정도, skin 뼈 비중이 다른 점을 아끼는 정도 })
 // 색이나 법선이 갈라지는 금(같은 자리에 점이 둘 이상)은 금을 따라서만 합친다. userData 의 lineCount/lineVerts(외곽선 있는 앞부분)는 그대로 나뉜다.
 import * as THREE from 'three';
 
-export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12, passes = 14 } = {}) {
+export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12, passes = 14, crumb = 0, uv = null, weld = false } = {}) {
   const P = geo.attributes.position.array, C = geo.attributes.color.array, N = geo.attributes.normal.array, SI = geo.attributes.skinIndex?.array, SW = geo.attributes.skinWeight?.array, nV = P.length / 3, cs = geo.attributes.color.itemSize;
-  const split = geo.userData.lineCount || geo.index.count, idx0 = geo.index.array;
+  const split = geo.userData.lineCount || geo.index.count; let idx0 = geo.index.array;
   // 같은 자리의 점을 하나로 묶는다
   const pid = new Int32Array(nV), first = [], seen = new Map();
   for (let i = 0; i < nV; i++) { const k = Math.round(P[i * 3] * 2e4) + ',' + Math.round(P[i * 3 + 1] * 2e4) + ',' + Math.round(P[i * 3 + 2] * 2e4); let p = seen.get(k); if (p === undefined) { p = first.length; first.push(i); seen.set(k, p); } pid[i] = p; }
+  if (weld) { const U = geo.attributes.uv?.array, at = new Map(), one = new Uint32Array(nV); for (let i = 0; i < nV; i++) { const k = `${pid[i]},${Math.round(N[i * 3] * 6)},${Math.round(N[i * 3 + 1] * 6)},${Math.round(N[i * 3 + 2] * 6)},${Math.round(C[i * cs] * 50)},${Math.round(C[i * cs + 1] * 50)},${Math.round(C[i * cs + 2] * 50)},${U ? Math.round(U[i * 2] * 200) + ',' + Math.round(U[i * 2 + 1] * 200) : ''}`, a = at.get(k); if (a === undefined) at.set(k, i); one[i] = a ?? i; } idx0 = Uint32Array.from(idx0, (i) => one[i]); }
   const nP = first.length, X = new Float64Array(nP * 3), Q = new Float64Array(nP * 10), A = new Float64Array(nP);
   for (let p = 0; p < nP; p++) for (let a = 0; a < 3; a++) X[p * 3 + a] = P[first[p] * 3 + a];
   let T = Uint32Array.from(idx0), nT = 0; const part = new Uint8Array(T.length / 3);
@@ -21,9 +22,15 @@ export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12
     for (let t = 0; t < nT; t++) { const a = pid[T[t * 3]], b = pid[T[t * 3 + 1]], c = pid[T[t * 3 + 2]], l = cross(a, b, c, n); if (l < 1e-14) continue; const nx = n[0] / l, ny = n[1] / l, nz = n[2] / l, d = -(nx * X[a * 3] + ny * X[a * 3 + 1] + nz * X[a * 3 + 2]), w = l / 2; for (const p of [a, b, c]) { addQ(p, nx, ny, nz, d, w); A[p] += w; } for (const [u, v] of [[a, b], [b, c], [c, a]]) { const k = key(u, v); edge.set(k, edge.has(k) ? -1 : t * 4 + (u === a ? 0 : u === b ? 1 : 2)); } }
     for (const e of edge.values()) { if (e < 0) continue; const t = e >> 2, s = e & 3, u = pid[T[t * 3 + s]], v = pid[T[t * 3 + (s + 1) % 3]], w = pid[T[t * 3 + (s + 2) % 3]], l = cross(u, v, w, n); if (l < 1e-14) continue; const ex = X[v * 3] - X[u * 3], ey = X[v * 3 + 1] - X[u * 3 + 1], ez = X[v * 3 + 2] - X[u * 3 + 2]; let px = ey * n[2] - ez * n[1], py = ez * n[0] - ex * n[2], pz = ex * n[1] - ey * n[0]; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl; const d = -(px * X[u * 3] + py * X[u * 3 + 1] + pz * X[u * 3 + 2]), g = (ex * ex + ey * ey + ez * ez) * 3; addQ(u, px, py, pz, d, g); addQ(v, px, py, pz, d, g); }
   }
+  if (crumb) { // 멀리서는 보이지 않는 부스러기(단추, 매듭, 구슬): 이어진 덩어리의 크기를 재어 작은 것을 뺀다
+    const up = new Int32Array(nP).map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, box = new Map(); for (let t = 0; t < nT; t++) { const a = root(pid[T[t * 3]]); up[root(pid[T[t * 3 + 1]])] = a; up[root(pid[T[t * 3 + 2]])] = a; }
+    for (let p = 0; p < nP; p++) { const g = root(p); let b = box.get(g); if (!b) box.set(g, (b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9])); for (let a = 0; a < 3; a++) { const v = X[p * 3 + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } }
+    let k = 0; for (let t = 0; t < nT; t++) { const b = box.get(root(pid[T[t * 3]])); if (Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < crumb) continue; for (let i = 0; i < 3; i++) T[k * 3 + i] = T[t * 3 + i]; part[k++] = part[t]; } nT = k;
+  }
+  const UV = uv && geo.attributes.uv?.array, cell = UV && Uint8Array.from({ length: nV }, (_, i) => uv.findIndex((v) => UV[i * 2 + 1] >= v) + 1);
   const evalQ = (p, v) => { const q = p * 10, x = X[v * 3], y = X[v * 3 + 1], z = X[v * 3 + 2]; return Math.max(0, x * (Q[q] * x + 2 * (Q[q + 1] * y + Q[q + 2] * z + Q[q + 3])) + y * (Q[q + 4] * y + 2 * (Q[q + 5] * z + Q[q + 6])) + z * (Q[q + 7] * z + 2 * Q[q + 8]) + Q[q + 9]); };
   // 점 a 를 b 로 옮길 때 색과 뼈 비중이 얼마나 달라지나
-  const attr = (a, b, len) => { let d = Math.abs(C[a * cs] - C[b * cs]) + Math.abs(C[a * cs + 1] - C[b * cs + 1]) + Math.abs(C[a * cs + 2] - C[b * cs + 2]), e = d * col; if (SI) { let s = 0; for (let i = 0; i < 4; i++) { const w = SW[a * 4 + i]; if (!w) continue; let o = 0; for (let j = 0; j < 4; j++) if (SI[b * 4 + j] === SI[a * 4 + i]) o += SW[b * 4 + j]; s += Math.max(0, w - o); } e += s * skin * len; } const nd = 1 - (N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2]); return e + nd * 0.012; };
+  const attr = (a, b, len) => { if (cell && cell[a] !== cell[b]) return 1; let d = Math.abs(C[a * cs] - C[b * cs]) + Math.abs(C[a * cs + 1] - C[b * cs + 1]) + Math.abs(C[a * cs + 2] - C[b * cs + 2]), e = d * col; if (SI) { let s = 0; for (let i = 0; i < 4; i++) { const w = SW[a * 4 + i]; if (!w) continue; let o = 0; for (let j = 0; j < 4; j++) if (SI[b * 4 + j] === SI[a * 4 + i]) o += SW[b * 4 + j]; s += Math.max(0, w - o); } e += s * skin * len; } const nd = 1 - (N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2]); return e + nd * 0.012; };
   const to = new Int32Array(nV), lim = err * err, ban = new Set(), stampA = new Int32Array(nP).fill(-1), stampB = new Int32Array(nP).fill(-1); for (let i = 0; i < nV; i++) to[i] = i; let st = 0;
   for (let pass = 0; pass < passes; pass++) {
     if (target && nT <= target) break;

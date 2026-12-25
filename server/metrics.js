@@ -21,7 +21,7 @@ export function createMetrics() {
     render() {
       const t = m.tickStats(), mem = process.memoryUsage(), w = m.world;
       const rows = {
-        players_online: w?.players.size ?? 0, sockets_open: m.sockets(), parties: w?.parties.size ?? 0, projectiles: w?.projectiles.length ?? 0,
+        players_online: w?.people ?? 0, sockets_open: m.sockets(), parties: w?.parties.size ?? 0, projectiles: w?.projectiles.length ?? 0,
         tick_ms_avg: t.avg.toFixed(3), tick_ms_p99: t.p99.toFixed(3), tick_ms_max: t.max.toFixed(3),
         event_loop_delay_ms_p99: (loop.percentile(99) / 1e6).toFixed(2),
         memory_rss_bytes: mem.rss, memory_heap_bytes: mem.heapUsed, uptime_seconds: Math.round(process.uptime()),

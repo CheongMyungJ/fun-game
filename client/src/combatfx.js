@@ -478,6 +478,7 @@ export function playCold(game, ent, m) {
   if (k) {
     ent.coldUntil = ents.clock + dur; ent.coldT = 0;
     if (k === 'rope') fx.ring(ent.x, ent.z, { rad: 1.4, color: '#e0bd74', life: 0.35, teeth: 12 });
+    else if (k === 'slow') { fx.ring(ent.x, ent.z, { rad: 1.5, color: '#9fc4ff', life: 0.35, teeth: 10 }); if (ent.isMe) game.hud.cold(dur, k); return; }
     else {
       fx.puffs(ent.x, y + 0.2, ent.z, { color: '#d8c4a4', color2: '#fff4e0', n: 6, speed: 2.4, size: 0.45, life: 0.5, up: 0.8, rad: 0.3, alpha: 0.7 });
       const by = ents.get(m.by); by?.model.carry?.(true); if (by) ents.later(6.5, () => by.model.carry?.(false));
@@ -869,7 +870,7 @@ function hurtFlash(game, k) {
     game.uiRoot.insertBefore(vig, game.uiRoot.firstChild);
   }
   vig.style.transition = 'none';
-  vig.style.opacity = String(Math.min(1, 0.4 + k));
+  vig.style.opacity = String(Math.min(1, 0.4 + k) * (game.state.run?.bimu ? 0.5 : 1));   // 비무는 쉴 새 없이 주고받으므로 덜 붉게
   void vig.offsetWidth;
   vig.style.transition = 'opacity 0.5s ease-out';
   vig.style.opacity = '0';

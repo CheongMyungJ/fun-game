@@ -19,6 +19,7 @@ import { gather } from './invite.js';
 import { awkKill, awkDeath, leaveAwk, awkLeaveWorld, updateAwk } from './awaken.js';
 import { leaveFold, foldLeaveWorld, updateFold } from './folding.js';
 import { proKill, proLeaveWorld, updatePro } from './prologue.js';
+import { updateBimu, leaveBimu, bimuLeaveWorld } from './bimu.js';
 import { huntKill, huntDeath, leaveHunt, huntLeaveWorld, huntJoinWorld, updateHunt } from './dreamhunt.js';
 import { dunKill, dunDeath, leaveDungeon, dunLeaveWorld, dunJoinWorld } from './dungeon.js';
 import { isInt } from './util.js';
@@ -244,7 +245,7 @@ export function trialDeath(world, p) {
 }
 
 // ---------------------------------------------------------------- 나가기
-export function leaveTrial(world, p) { if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run?.fold) leaveFold(world, p, 'quit'); else if (p.run?.hunt) leaveHunt(world, p); else if (p.run && !p.run.pro) exit(world, p, 'quit'); }
+export function leaveTrial(world, p) { if (p.run?.bimu) leaveBimu(world, p); else if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run?.fold) leaveFold(world, p, 'quit'); else if (p.run?.hunt) leaveHunt(world, p); else if (p.run && !p.run.pro) exit(world, p, 'quit'); }
 export function handleTrialLeave(world, p) { leaveTrial(world, p); }
 
 function exit(world, p, why) {
@@ -295,6 +296,7 @@ export function trialLeaveWorld(world, p) {
   if (run.awk) return awkLeaveWorld(world, p);
   if (run.fold) return foldLeaveWorld(world, p);
   if (run.hunt) return huntLeaveWorld(world, p);
+  if (run.bimu) return bimuLeaveWorld(world, p);
   if (run.pro) return proLeaveWorld(world, p);
   if (mem.down) return detach(world, run, mem);
   mem.phoenix = p.phoenixUsed;
@@ -323,6 +325,7 @@ export function updateTrials(world, now) {
     if (run.fold) { updateFold(world, run, now); continue; }
     if (run.pro) { updatePro(world, run, now); continue; }
     if (run.hunt) { updateHunt(world, run, now); continue; }
+    if (run.bimu) { updateBimu(world, run, now); continue; }
     for (const mem of [...run.mem]) if (!mem.p && now - mem.left > TRIAL.keepSec * 1000) detach(world, run, mem);
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'pick' && now >= run.until) finishPick(world, run);

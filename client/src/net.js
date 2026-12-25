@@ -12,6 +12,7 @@ import { cleanFold } from '@shared/folding.js';
 import { cleanNm } from '@shared/nightmarket.js';
 import { cleanInsight } from '@shared/insight.js';
 import { cleanHunt } from '@shared/dreamhunt.js';
+import { cleanBimu } from '@shared/bimu.js';
 
 const PING_MS = 4000;
 const DEAD_MS = 14000;          // 이만큼 아무 소식이 없으면 끊긴 것으로 본다(이동 통신망이 바뀌면 끊김 통지가 안 온다)
@@ -128,7 +129,7 @@ function applyWelcome(msg) {
   state.dress = c.dress || newDress(); state.face = c.face || '';
   state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] };
   state.home = c.home || newHome(); state.room = null;
-  state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.nm = c.nm || cleanNm(null); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
+  state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
@@ -182,6 +183,20 @@ function applyHunt(m) {
   else if (m.s === 'back') r.ids = [...r.ids, m.id];
   else if (m.s === 'fall') { r.lives = m.lives; if (m.id === state.me.id) Object.assign(r, { down: !m.at, rise: m.at || 0 }); }
   else if (m.s === 'won' || m.s === 'lost') Object.assign(r, { phase: 'over', won: m.s === 'won', until: 0, ring: null, down: false });
+}
+
+// 비무 대회(bimu). i: 내가 몇째 자리인가(0 홍, 1 청), sc·v·hot 은 자리 차례, ids: 겨루는 두 사람
+function applyBimu(m) {
+  if (m.b) state.bimu = m.b;
+  if (m.s === 'q') state.bimuQ = { until: serverNow() + m.sec * 1000, some: m.some };
+  else if (m.s === 'qx') state.bimuQ = null;
+  else if (m.s === 'in') { state.bimuQ = null; state.duel = null; state.run = { bimu: true, phase: 'intro', i: m.i, at: m.at, until: 0, me: m.me, foe: m.foe, w: m.w, l: m.l, no: 0, sc: [0, 0], v: [0, 0], hot: [0, 0], ids: m.i ? [m.foe.id, m.me.id] : [m.me.id, m.foe.id] }; }
+  else if (m.s === 'end') { state.run = null; state.duel = null; }
+  const r = state.run; if (!r?.bimu) return;
+  if (m.s === 'round') { Object.assign(r, { phase: 'ready', no: m.no, at: m.at, sc: m.sc, ids: m.ids, until: 0, v: r.v.map((x) => x * 0.5), hot: [0, 0], won: undefined }); state.duel = { a: m.ids[0], b: m.ids[1], at: m.at, ring: true }; }
+  else if (m.s === 'go') Object.assign(r, { phase: 'fight', until: m.until });
+  else if (m.s === 'h') Object.assign(r, { v: m.v, hot: m.hot });
+  else if (m.s === 'up') { Object.assign(r, { phase: m.over ? 'over' : 'between', sc: m.sc, won: m.win, until: 0, hot: [0, 0] }); state.duel = null; }
 }
 
 // 그림자 겨루기(직업 각성). 이것도 state.run 에 둔다(awk). seize: 그림자의 무기를 빼앗아 바꿔 쥘 수 있다
@@ -274,6 +289,7 @@ function dispatch(msg) {
     case 'trial': applyTrial(msg); events.emit('trial', msg); break;
     case 'awk': applyAwk(msg); events.emit('awk', msg); break;
     case 'hunt': applyHunt(msg); events.emit('hunt', msg); break;
+    case 'bimu': applyBimu(msg); events.emit('bimu', msg); break;
     case 'ins': state.ins = msg.ins; events.emit('ins', msg); break;
     case 'pro':      // 첫 장면(prologue.js)
       if (msg.s === 'in') state.run = { pro: true }; else if (msg.s === 'end') state.run = null;

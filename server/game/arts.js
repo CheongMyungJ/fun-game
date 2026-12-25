@@ -8,6 +8,7 @@ import { strike, monstersNear, gainRage, show } from './effects.js';
 import { engage, killMonster, stunMonster, cutAttack, monsterOk } from './monsters.js';
 import { createPawn, removePawn } from './pawns.js';
 import { countDeed } from './deeds.js';
+import { hitFoe, duelOpponent, chill } from './combat.js';
 import { r2 } from './util.js';
 
 // ---------------------------------------------------------------- 신명: 솜씨를 부리면 쌓이고, 쌓인 만큼 사냥의 벌이가 는다
@@ -24,6 +25,7 @@ export const spiritOf = (world, p) => (world.now < p.spiritUntil ? p.spirit : 0)
 // o: { stun, slow, kind }. 되받아치기처럼 몬스터의 큰 기술을 끊을 수 있다(cut)
 export function hitArt(world, p, m, mult, name, o = {}) {
   if (m.dead || p.gone) return;
+  if (m.isPlayer) return void hitFoe(world, p, m, { mult, k: 'fx_' + name, kind: 'fx', stun: o.stun, slow: o.slow, x: p.x, z: p.z });
   const r = strike(world, p, m, mult, { kind: o.kind || 'skill', stun: o.stun });
   if (!r) return;
   const msg = { t: 'hit', s: p.id, g: m.id, d: r.dmg, c: r.crit ? 1 : 0, hp: Math.max(0, m.hp), k: 'fx_' + name };
@@ -38,7 +40,13 @@ export function hitArt(world, p, m, mult, name, o = {}) {
   engage(world, m, p);
   world.sendNear(m, msg);
 }
-const boom = (world, p, x, z, rad, mult, name, o) => { for (const m of monstersNear(world, p, x, z, rad)) hitArt(world, p, m, mult, name, o); };
+const boom = (world, p, x, z, rad, mult, name, o) => { for (const m of foesNear(world, p, x, z, rad)) hitArt(world, p, m, mult, name, o); };
+// 둘레의 몬스터와, 겨루는 중이면 그 상대까지
+function foesNear(world, p, x, z, rad) {
+  const out = monstersNear(world, p, x, z, rad), q = p.duel ? duelOpponent(world, p) : null;
+  if (q && Math.hypot(q.x - x, q.z - z) <= rad + 0.45) out.push(q);
+  return out;
+}
 
 // ---------------------------------------------------------------- 시전
 export function castArt(world, p, a, r, gx, gz, seq) {
@@ -94,7 +102,7 @@ function updateZone(world, zn, now, dt) {
   if (now < zn.from) return;
   if (zn.k === 'trap') {
     if (now >= zn.until) return endZone(world, zn, 0);
-    if (!monstersNear(world, p, zn.x, zn.z, art.rad).some((m) => !m.def.flee && m.state !== 'return')) return;
+    if (!foesNear(world, p, zn.x, zn.z, art.rad).some((m) => m.isPlayer || (!m.def.flee && m.state !== 'return'))) return;
     endZone(world, zn, 1);
     boom(world, p, zn.x, zn.z, art.boom, art.mult, 'trap', { stun: art.stun, cut: true });
   } else if (zn.k === 'well') {
@@ -105,9 +113,9 @@ function updateZone(world, zn, now, dt) {
     }
     if (now < zn.next) return;
     zn.next = now + art.every * 1000;
-    for (const m of monstersNear(world, p, zn.x, zn.z, art.rad)) {
-      drag(world, m, zn.x, zn.z, art.pull);
-      hitArt(world, p, m, art.mult, 'well', { kind: 'fx' });
+    for (const m of foesNear(world, p, zn.x, zn.z, art.rad)) {
+      if (!m.isPlayer) drag(world, m, zn.x, zn.z, art.pull);
+      hitArt(world, p, m, art.mult, 'well', { kind: 'fx', slow: m.isPlayer ? { pct: 0.4, dur: 1.2 } : null });
     }
   } else if (zn.k === 'pin' || zn.k === 'twister' || zn.k === 'bloom') {
     if (now >= zn.until) return endZone(world, zn, 0);
@@ -115,9 +123,9 @@ function updateZone(world, zn, now, dt) {
     else if (zn.vx !== undefined) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; }
     if (now < zn.next) return;
     zn.next = now + art.every * 1000;
-    for (const m of monstersNear(world, p, zn.x, zn.z, art.rad)) {
+    for (const m of foesNear(world, p, zn.x, zn.z, art.rad)) {
       if (m.state === 'idle' && m.def.flee) continue;
-      if (art.pull) drag(world, m, zn.x, zn.z, art.pull);
+      if (art.pull && !m.isPlayer) drag(world, m, zn.x, zn.z, art.pull);
       hitArt(world, p, m, art.mult, zn.k, { kind: 'fx', slow: art.slow ? { pct: art.slow, dur: 0.9 } : null });
     }
     if (art.heal) for (const q of friendsNear(world, p, zn.x, zn.z, art.rad)) if (q.hp < q.stats.mhp) { q.hp = Math.min(q.stats.mhp, q.hp + q.stats.mhp * art.heal); q.nextMeAt = Math.min(q.nextMeAt, now + 100); }
@@ -143,6 +151,7 @@ function drag(world, m, x, z, pull) {
 }
 // 나와 같은 파티(시련·던전에서는 함께 들어온 사람)
 export function friendsNear(world, p, x, z, rad) {
+  if (p.duel?.ring) return Math.hypot(p.x - x, p.z - z) <= rad && !p.dead ? [p] : [];      // 비무장에는 내 편이 없다
   const out = [], g = gridOf(world, p);
   g.forNear(g.cellOf(x, z), (c) => {
     for (const q of c.players) if (!q.dead && Math.hypot(q.x - x, q.z - z) <= rad && (q === p || (p.run && q.run === p.run) || (p.party && q.party === p.party))) out.push(q);
@@ -191,8 +200,7 @@ export function tryParry(world, p) {
   if (art.heal) p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * art.heal);
   if (art.def) addBuff(world, p, { id: 'ironwall', name: '철벽', def: art.def }, 5);
   show(world, p, 'parry', p.x, p.z, art.rad);
-  gainSpirit(world, p);
-  countDeed(world, p, 'parry', 1);
+  if (!p.duel) { gainSpirit(world, p); countDeed(world, p, 'parry', 1); }
   // 때리던 몬스터가 제 판정을 마저 끝낸 뒤에 되받아친다
   world.schedule(now + 60, () => { if (!p.gone && !p.dead) boom(world, p, p.x, p.z, art.rad, art.mult, 'parry', { stun: art.stun, cut: true }); });
   return true;
@@ -216,6 +224,13 @@ export function artOnHit(world, p, m, r) {
 }
 // 저승 사슬: 가까운 적부터 n 마리를 한 묶음으로 엮는다
 function linkFoes(world, p, art) {
+  const q = p.duel ? duelOpponent(world, p) : null;
+  if (q) {      // 혼자인 상대는 엮을 짝이 없다. 대신 묶인 동안 더 아프게 맞고 발이 무거워진다
+    if (Math.hypot(q.x - p.x, q.z - p.z) > art.rad + 0.5) return;
+    q.weakUntil = world.now + art.dur * 1000; q.weakPct = art.share * 0.45;
+    chill(world, q, 1.6, 'slow');
+    return world.sendNear(p, { t: 'art', id: p.id, k: 'link', n: 1, until: q.weakUntil, g: [q.id] });
+  }
   const list = monstersNear(world, p, p.x, p.z, art.rad).filter((m) => !m.def.flee && m.state !== 'return').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, art.n);
   if (!list.length) return;
   const l = { p, list, share: art.share, until: world.now + art.dur * 1000, showAt: 0 };
@@ -244,7 +259,7 @@ export function artOnDodge(world, p) {
   p.parry = null;
   const o = p.orbs;
   if (!o || world.now >= o.until || o.n <= 0) return;
-  const near = monstersNear(world, p, p.x, p.z, 11).filter((m) => m.state !== 'return' && (m.state !== 'idle' || Math.hypot(m.x - p.x, m.z - p.z) < 7)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+  const near = foesNear(world, p, p.x, p.z, 11).filter((m) => m.isPlayer || m.state !== 'return' && (m.state !== 'idle' || Math.hypot(m.x - p.x, m.z - p.z) < 7)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   if (!near.length) return;
   launch(world, p, Array.from({ length: o.n }, (_, i) => near[i % Math.min(near.length, 6)]), 0.3);
 }
@@ -253,10 +268,12 @@ function updateHawk(world, p, now) {
   const h = p.hawk;
   if (now >= h.until) { p.hawk = null; return; }
   if (now < h.next) return;
-  let m = world.monsters.get(h.target);
+  const foe = p.duel ? duelOpponent(world, p) : null;
+  let m = foe && foe.id === h.target ? foe : world.monsters.get(h.target);
   if (!m || m.dead || m.state === 'return' || gridOf(world, m) !== gridOf(world, p) || Math.hypot(m.x - p.x, m.z - p.z) > 26) {
     m = null;
     for (const e of monstersNear(world, p, p.x, p.z, 16)) if (e.state !== 'idle' && e.state !== 'return' && (!m || Math.hypot(e.x - p.x, e.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z))) m = e;
+    if (!m && foe) m = foe;
   }
   h.next = now + (m ? h.art.every * 1000 : 250);
   if (!m) return;

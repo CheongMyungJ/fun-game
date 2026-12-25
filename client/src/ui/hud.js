@@ -88,6 +88,7 @@ const HTML = `
   <button data-panel="character">${uiIcon('person')}캐릭터</button>
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
   <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
+  <button data-panel="bimu">${mark('g_bimu')}비무<i class="dot d-bimu hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
   <button data-panel="home">${uiIcon('home')}우리 집<i class="dot d-home hidden"></i></button>
   <button data-panel="mates">${uiIcon('mate')}동료</button>
@@ -377,7 +378,8 @@ export class Hud {
     for (const k of ['mateNew', 'mateUp']) events.on(k, (m) => this.onMate(k, m));
     events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); this.onOpened(m.lv); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
-    events.on('nosta', () => { const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
+    events.on('bimu', () => { this.refreshDots(); });
+    events.on('nosta', () => { this.game.arena.hud.nosta(); const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
       this.channel = c ? { ...c, t: 0 } : null;
       const el = this.q('.hud-channel');
@@ -582,7 +584,7 @@ export class Hud {
 
   cold(dur, k = '') {      // k: '' 추위 | rope 새끼줄에 감김 | shoe 신을 빼앗김
     state.coldUntil = dur ? serverNow() + dur * 1000 : 0; state.coldK = k; this.refreshBuffs();
-    const told = state.coldTold ||= {}; if (!dur || told[k]) return; told[k] = 1;
+    const told = state.coldTold ||= {}; if (!dur || told[k] || k === 'slow') return; told[k] = 1;
     this.toast({ rope: '새끼줄에 몸이 감겼습니다. 구르면 풀립니다.', shoe: '야광귀가 신 한 짝을 훔쳐 갔습니다. 잠시 발이 느려집니다.' }[k] || '몸이 얼어 발이 느려졌습니다. 뜨끈한 곰탕을 먹으면 덜 업니다.', 'warn');
   }
   // 배를 타고 건너는 동안 화면을 덮는다
@@ -717,6 +719,7 @@ export class Hud {
     const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && (pointsLeft(state.me.lv, state.sk) > 0 || (state.me.lv >= MAX_LEVEL && insightLeft(state.ins) > 0));
     this.q('.d-deed').classList.toggle('hidden', !deed);
     this.q('.d-dun').classList.toggle('hidden', !dungeonReady());
+    this.q('.d-bimu').classList.toggle('hidden', !state.bimu?.last);
     this.q('.d-sk').classList.toggle('hidden', !sk);
     const people = state.friends.reqs.length > 0 || guildWaiting() > 0, mail = state.mail.list.length > 0;
     this.q('.d-people').classList.toggle('hidden', !people);
@@ -794,7 +797,7 @@ export class Hud {
     if (r || m.s === 'end') { this.refreshRun(); this.refreshPick(m); this.refreshRide(); }
   }
   refreshRun() {
-    const r = state.run?.pro ? null : state.run, box = this.q('.hud-run');
+    const r = state.run?.pro || state.run?.bimu ? null : state.run, box = this.q('.hud-run');
     this.el.classList.toggle('in-run', !!r);
     box.classList.toggle('hidden', !r);
     if (!r) return;
@@ -962,6 +965,7 @@ export class Hud {
     this._lineT = setTimeout(() => el.classList.add('hidden'), 3800);
     this.sysLine(text);
   }
+  endCombo() { this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); }
   combo() {
     this.comboN++; this.comboT = 2.6;
     if (this.comboN < 5) return;
@@ -1186,7 +1190,7 @@ export class Hud {
       this.q('.hud-channel .bar i').style.width = Math.min(100, (this.channel.t / this.channel.dur) * 100) + '%';
     }
 
-    if (this.comboN && (this.comboT -= dt) <= 0) { this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); }
+    if (this.comboN && (this.comboT -= dt) <= 0) this.endCombo();
 
     this.mapAcc += dt;
     if (this.mapAcc > 0.2) { this.mapAcc = 0; this.drawMinimap(); this._tickMates(); }

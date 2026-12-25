@@ -5,6 +5,8 @@ import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { walkable, TOWNS, DUSK_CAMP, landNo, isDusk, ALTAR } from '../../shared/world.js';
 import { onQuilt } from '../../shared/dreamhunt.js';
+import { BIMU } from '../../shared/bimu.js';
+import { RING, inRing, ringDist } from '../../shared/ring.js';
 import { inShape } from '../../shared/geom.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
@@ -13,7 +15,7 @@ import { engage, killMonster, stunMonster, knockback, cutAttack } from './monste
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
 import { gridOf, onTop } from './aoi.js';
-import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal } from './effects.js';
+import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal, gainRage, rageOnHit } from './effects.js';
 import { leaveSoul } from './trace.js';
 import { trialDeath, leaveTrial } from './trial.js';
 import { dunRise, carryEnd } from './dungeon.js';
@@ -22,7 +24,8 @@ import { dunWalk } from '../../shared/dungeons.js';
 import { titanWalk } from '../../shared/titan.js';
 import { SKY } from '../../shared/skyfight.js';
 import { soak, barred } from './skyfight.js';
-import { castArt, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
+import { castArt, artOnHit, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
+import { ringAction, ringCast, ringSaw } from './bimu.js';
 import { hurtPawn } from './pawns.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
@@ -59,7 +62,7 @@ function crossesSolid(x0, z0, x1, z1, dist) {
 }
 
 // 사람의 걸음으로 갈 수 있나
-const footWalk = (world, p, x, z, dist) => walkable(x, z) && (!p.run?.hunt || onQuilt(x - ALTAR.x, z - ALTAR.z, 0.6)) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
+const footWalk = (world, p, x, z, dist) => walkable(x, z) && (!p.run?.hunt || onQuilt(x - ALTAR.x, z - ALTAR.z, 0.6)) && (!p.run?.bimu || inRing(x, z, 0.1)) && !(p.run?.dun && (!dunWalk(p.run.dun, p.run.open, x, z, -0.7) || barred(p, x, z) || !titanWalk(p.run.tt, onTop(p), x, z, -1.2))) && (p.room ? roomOk(x, z) : !crossesSolid(p.x, p.z, x, z, dist));
 
 // 위치 갱신을 검증하고 적용. 거부하면 pos 로 되돌린다. y: 뜨거나 잠긴 짐승의 높이
 export function applyMove(world, p, x, z, r, mv, y) {
@@ -106,6 +109,7 @@ export function handleDodge(world, p, msg) {
   if (p.tame) endTame(world, p, '');
   if (!p.form) dismount(world, p, 'act');
   closeDraw(world, p);
+  if (p.duel?.ring && now < p.duel.at - 40) return;
   const cost = dodgeCost(p, DODGE.cost);
   if (p.sta < cost) { world.send(p, { t: 'castNo', k: 'dodge', why: 'sta' }); return; }
   p.sta -= cost;
@@ -125,6 +129,7 @@ export function handleDodge(world, p, msg) {
   world.send(p, { t: 'me', sta: p.sent.sta });
   world.sendNear(p, { t: 'cast', id: p.id, k: 'dodge', x: r2(p.x), z: r2(p.z), r: r2(normAngle(msg.r)) }, p);
   onDodge(world, p, fromX, fromZ);
+  if (p.duel?.ring) ringSaw(world, p, 'dodge');
 }
 
 // ---------------------------------------------------------------- 시전
@@ -137,8 +142,9 @@ export function handleCast(world, p, msg) {
   const no = (why) => world.send(p, { t: 'castNo', k, why });
   if (p.stunUntil > now) return no('stun');
   if (p.form && p.form !== 'beom') releaseForm(world, p, 'act');
-  const beast = p.form === 'beom', a = buildAction(beast ? 'beom' : p.classId, k, p.sk);
+  const beast = p.form === 'beom', a = p.run?.bimu ? ringAction(p, k) : buildAction(beast ? 'beom' : p.classId, k, p.sk);
   if (!a) return no('none');
+  if (p.duel?.ring && now < p.duel.at - 40) return no('busy');
   if (!a.basic && p.lv < a.lv && !(a.ult && p.run?.pro)) return no('lv');      // 첫 장면에서는 필살기를 미리 써 본다
   // 둘째 무기의 기술은 각성한 뒤, 그 무기를 들고 있을 때만 쓴다
   if (a.swap !== undefined ? !canTwo(p) || p.two === a.swap : !beast && (a.two || 0) !== p.two) return no('two');
@@ -208,6 +214,7 @@ export function handleCast(world, p, msg) {
   if (a.heal) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * a.heal); world.sendVitals(p); world.sendHp(p); }
   if (a.ult) onUlt(world, p);
   if (a.art) castArt(world, p, a, r, gx, gz, seq);
+  if (p.duel?.ring) ringCast(world, p, a, r, gx, gz);
 }
 
 const kindOf = (k) => (k[0] === 'b' && k.length === 2 ? 'basic' : k.endsWith('_ult') ? 'ult' : 'skill');
@@ -234,7 +241,7 @@ function playerHit(world, p, a, h, r, gx, gz, seq, at) {
 }
 
 // 결투가 '시작된' 상대(없으면 null)
-function duelOpponent(world, p) {
+export function duelOpponent(world, p) {
   const d = p.duel;
   if (!d || world.now < d.at) return null;
   const o = d.a === p ? d.b : d.a;
@@ -282,31 +289,71 @@ export function applyPlayerHit(world, p, t, h, k, fromX, fromZ, r) {
     return;
   }
 
-  // 결투 상대
-  const duel = p.duel;
-  if (duel && now >= duel.at && (duel.a === t || duel.b === t) && t !== p && !isInvulnerable(t, now) && tryParry(world, t)) return;
-  if (!duel || now < duel.at || t === p || t.dead || (duel.a !== t && duel.b !== t)) return;
-  if (isInvulnerable(t, now)) { world.sendNear(t, { t: 'miss', s: p.id, g: t.id }); return; }
-  const crit = Math.random() < p.stats.crit;
-  const dmg = Math.max(1, Math.round(calcDamage(p.stats.atk, h.mult, t.stats.def * 0.45, crit, Math.random(), CRIT_MULT + p.stats.mods.critd * 0.5) * DUEL.dmgMult));
+  hitFoe(world, p, t, { mult: h.mult, crit: h.crit, stun: h.stun, slow: h.slow, kb: h.kb, leech: h.leech, exec: h.exec, execMul: h.execMul, k, kind: kindOf(k), x: fromX, z: fromZ, r });
+}
+
+// 겨루는 상대 t 를 맞혔다. 결투와 비무장(bimu.js)이 함께 쓴다. 비무장에서는 간파·기세·밀림이 살아 있고 기절은 잇달아 걸리지 않는다
+//   o: { mult, k, kind 'basic'|'skill'|'ult'|'fx', crit 가산, stun, slow, kb, leech, exec, execMul, x·z 밀치는 기준점, r }.  돌려주는 값: 준 피해(맞지 않았으면 0)
+export function hitFoe(world, p, t, o) {
+  const now = world.now, duel = p.duel, ring = duel?.ring || null, kind = o.kind || 'fx', fx = kind === 'fx';
+  if (!duel || now < duel.at || t === p || t.dead || p.gone || (duel.a !== t && duel.b !== t)) return 0;
+  if (!isInvulnerable(t, now) && tryParry(world, t)) { if (ring) ringSaw(world, t, 'parry'); return 0; }
+  if (isInvulnerable(t, now)) {
+    world.sendNear(t, { t: 'miss', s: p.id, g: t.id });
+    if (ring && !fx && onEvade(world, t)) ringSaw(world, t, 'evade');
+    return 0;
+  }
+  const mods = p.stats.mods, crit = Math.random() < p.stats.crit + (o.crit || 0);
+  let mult = o.mult * guardCut(world, t);
+  if (now < (t.weakUntil || 0)) mult *= 1 + t.weakPct;
+  if (o.exec && t.hp < t.stats.mhp * o.exec) mult *= o.execMul;
+  if (kind === 'skill' && now < p.flowUntil) mult *= 1 + SWAP.bonus;
+  if (ring) mult *= kind === 'ult' ? BIMU.ult : fx ? BIMU.fx : 1;
+  const raw = ring ? calcDamage(p.stats.atk, mult, t.stats.def, crit, Math.random(), CRIT_MULT) : calcDamage(p.stats.atk, mult, t.stats.def * 0.45, crit, Math.random(), CRIT_MULT + mods.critd * 0.5) * DUEL.dmgMult;
+  const dmg = Math.max(1, Math.round(raw)), before = t.hp;
   breakStealth(world, p);
   p.lastCombatAt = now; t.lastCombatAt = now;
-  const before = t.hp;
-  t.hp = Math.max(1, t.hp - dmg);
+  t.hp = Math.max(ring ? 0 : 1, t.hp - dmg);
   t.duelHurt += before - t.hp;
   stopLife(world, t, '공격받아 취소되었습니다.');
-  const hp = Math.ceil(t.hp);
-  const msg = { t: 'hit', s: p.id, g: t.id, d: dmg, c: crit ? 1 : 0, hp, k };
-  if (h.stun) {
-    const dur = h.stun * 0.5;
-    t.stunUntil = Math.max(t.stunUntil, now + dur * 1000);   // 플레이어를 기절시키는 것은 결투뿐이라 끝나면 풀어 준다
+  const hp = Math.ceil(t.hp), msg = { t: 'hit', s: p.id, g: t.id, d: dmg, c: crit ? 1 : 0, hp, k: o.k };
+  if (o.stun && !(ring && now < (t.firmUntil || 0))) {
+    const dur = ring ? Math.min(BIMU.stunMax, o.stun * BIMU.stun) : o.stun * 0.5;
+    t.stunUntil = Math.max(t.stunUntil, now + dur * 1000);   // 플레이어를 기절시키는 것은 겨루기뿐이라 끝나면 풀어 준다
+    t.firmUntil = now + (dur + BIMU.firm) * 1000;
     msg.stun = r2(dur);
   }
+  if (o.leech) p.hp = Math.min(p.stats.mhp, p.hp + Math.min(p.stats.mhp * 0.05, dmg * o.leech));
   t.lastHpB = hp;
   world.sendNear(t, msg);
   if (!p.known.has(t.id)) world.send(p, msg);
   if (msg.stun) world.setSt(t, t.st | ST_STUN);
-  if (t.hp <= 1) endDuel(world, duel, p, t, 'ko');
+  rageOnHit(world, p, kind);
+  if (ring) {
+    gainRage(world, t, COMBAT.rageHurt * 0.6);
+    if (o.slow && t.hp > 0) chill(world, t, o.slow.dur * BIMU.slow, 'slow');
+    if (o.kb && t.hp > 0) shove(world, p, t, o);
+    ringSaw(world, p, 'hit', { t, dmg, k: o.k, kind, stun: msg.stun || 0 });
+  }
+  if (!fx && t.hp > (ring ? 0 : 1)) artOnHit(world, p, t, { dmg, mult: o.mult });
+  if (t.hp <= (ring ? 0 : 1) && p.duel === duel) endDuel(world, duel, p, t, 'ko');
+  return dmg;
+}
+// 비무장에서 밀치고 당기기. 조금 밀리는 것은 화면의 몸짓으로만 보인다
+function shove(world, p, t, o) {
+  const now = world.now, far = Math.min(BIMU.shoveMax, Math.abs(o.kb) * BIMU.shove);
+  if (far < 0.9 || now < (t.shoveAt || 0) || now < t.pullUntil) return;
+  let dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz);
+  if (d < 0.2) { dx = Math.sin(o.r ?? p.r); dz = Math.cos(o.r ?? p.r); d = 1; }
+  const s = o.kb > 0 ? far : -Math.min(far, Math.max(0, Math.hypot(t.x - p.x, t.z - p.z) - 1.6));
+  if (Math.abs(s) < 0.6) return;
+  let x = t.x + (dx / d) * s, z = t.z + (dz / d) * s;
+  const q = ringDist(x, z), max = RING.r - 0.6; if (q > max) { x = RING.x + ((x - RING.x) / q) * max; z = RING.z + ((z - RING.z) / q) * max; }
+  const dur = 0.14 + Math.abs(s) * 0.03;
+  t.shoveAt = now + BIMU.shoveCd * 1000; t.pullUntil = now + dur * 1000 + 100;
+  t.x = x; t.z = z; t.mv = 0;
+  gridOf(world, t).update(t); world.markMoved(t);
+  world.sendNear(t, { t: 'pull', id: t.id, s: s < 0 ? p.id : 0, x: r2(x), z: r2(z), dur: r2(dur), k: 'ring' });
 }
 
 // 숨통 끊기로 쓰러뜨렸다: 바로 다시 쓸 수 있다

@@ -17,6 +17,8 @@ import { rollDaily, attState } from './daily.js';
 import { sendBlocks } from './social.js';
 import { traceState, restoreTrace } from './trace.js';
 import { huntState, restoreHunt } from './dreamhunt.js';
+import { bimuState, restoreBimu, bimuJoin, bimuSecond, updateBimuQueue, unqueue, laurelOf } from './bimu.js';
+import { updateBots } from './bimubot.js';
 import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrials } from './trial.js';
 import { updateDungeons } from './dungeon.js';
 import { proJoinWorld } from './prologue.js';
@@ -74,6 +76,7 @@ export class World {
     this.projectiles = [];
     this.events = [];             // { at, fn }
     this.duels = new Set();
+    this.bots = new Set();        // 비무장의 본뜬 상대(bimubot.js). players 에도 들어 있다
     this.movedList = [];
     this.market = createMarket(this.now);
     this.dayBase = this.now - 0.35 * DAY_LENGTH * 1000;   // 서버 시작 시각 = 아침
@@ -141,13 +144,13 @@ export class World {
   }
 
   // ------------------------------------------------------------ 서버를 다시 켜도 이어지는 것(시세, 시각)
-  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this), trace: traceState(this), hunt: huntState(this) }; }
+  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this), trace: traceState(this), hunt: huntState(this), bimu: bimuState(this) }; }
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
     restoreMarket(this.market, saved.market);
     if (Number.isFinite(saved.dayBase)) this.dayBase = saved.dayBase;
     restoreTrials(this, saved.trial);
-    restoreTrace(this, saved.trace); restoreHunt(this, saved.hunt);
+    restoreTrace(this, saved.trace); restoreHunt(this, saved.hunt); restoreBimu(this, saved.bimu);
   }
 
   saveAll() {
@@ -167,6 +170,7 @@ export class World {
   }
 
   // ------------------------------------------------------------ 전송
+  get people() { return this.players.size - this.bots.size; }      // 접속한 사람 수(본뜬 상대는 세지 않는다)
   send(p, obj) {
     const ws = p.ws;
     if (!ws || ws.readyState !== 1) return;
@@ -232,7 +236,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, fm: e.form || undefined, y: e.y, lk: e.look, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, fm: e.form || undefined, y: e.y, lk: e.look, bk: laurelOf(this, e) || undefined, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };
@@ -309,6 +313,7 @@ export class World {
     if (p.blocked.size) sendBlocks(this, p);
     partyJoinWorld(this, p);
     trialJoinWorld(this, p);
+    bimuJoin(this, p);
     togetherJoin(this, p);
     proJoinWorld(this, p);
     return p;
@@ -336,6 +341,7 @@ export class World {
   removePlayer(p) {
     if (p.gone) return;
     p.gone = true;
+    unqueue(this, p);
     if (p.duel) endDuel(this, p.duel, p.duel.a === p ? p.duel.b : p.duel.a, p, 'leave');
     stopLife(this, p, null);
     if (p.tame) endTame(this, p, '');
@@ -393,6 +399,7 @@ export class World {
     try { updateHorses(this, now, dt); } catch (e) { this.fail('말 갱신', e); }
     try { updateMates(this, now, dt); } catch (e) { this.fail('동료 갱신', e); }
     if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
+    if (this.bots.size) { try { updateBots(this, now, dt); } catch (e) { this.fail('본뜬 상대 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
 
     if (++this.tickN % SNAP_EVERY === 0) this.aoiPass();
@@ -472,6 +479,7 @@ export class World {
     if (this.parties.size) updateParties(this, now);
     try { scanScenes(this); } catch (e) { this.fail('임무 현장 찾기', e); }
     try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
+    try { updateBimuQueue(this, now); bimuSecond(this); } catch (e) { this.fail('비무 대회', e); }
     try { updateNight(this, now); } catch (e) { this.fail('도깨비 장', e); }
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);

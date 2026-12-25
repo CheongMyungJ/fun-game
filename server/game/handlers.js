@@ -30,11 +30,12 @@ import { handleForm, handleFact } from './form.js';
 import { handleTal } from './talisman.js';
 import { handleFold } from './folding.js';
 import { handleHunt } from './dreamhunt.js';
+import { handleBimu } from './bimu.js';
 import { handleNm } from './nightmarket.js';
 import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseName, handleHorseFree, handleTame, handleTamePull, handleTameQuit } from './horse.js';
 
 const H = new Map(Object.entries({
-  mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, fold: handleFold, hunt: handleHunt, nm: handleNm, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
+  mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, fold: handleFold, hunt: handleHunt, bimu: handleBimu, nm: handleNm, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
   touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
   fish: handleFish, fishReel: handleFishReel, fishPull: handleFishPull, fishCancel: handleFishCancel, gatherHit: handleGatherHit,
   use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, bagUp: handleBagUp, bagSort: handleBagSort, dress: handleDress, face: handleFace, dye: handleDye,

@@ -179,6 +179,30 @@ const NPC_LOOK = {
     stance: { armL: [-0.1, 0, 0.5], foreL: [-1.5, -1.0, 0], armR: [-0.1, 0, -0.5], foreR: [-1.5, 1.0, 0], spine: [0.02, 0, 0] },
     gait: { stride: 0.84, kick: 0.5 },
   },
+  // 비무장 심판: 붉은 철릭에 전립, 손에는 신호기. 목청이 산을 울린다
+  judge: {
+    spec: {
+      hands: { R: 'grip' },
+      build: 'm', frame: 'hero', imp: 'M', skin: '#e6b488', hair: '#2a2528', eye: '#3a2a22', hairdo: { back: 'short', bang: 'none', line: 0.6 }, beard: '#2f2a2c', brow: '#231f22',
+      coat: '#c8362e', coat2: '#b02c28', coatLen: 0.7, coatFlare: 0.31, pleats: true, trim: '#fbf5e8', hem: '#26305c', sash: '#26305c', sashLen: 0.44, pants: '#f0eadc', boots: '#25242e', bootTop: 0.32, sleeve: 'narrow', bracer: '#25242e', bracerTrim: '#e2b458',
+      hat: 'jeonrip', hatColor: '#24232d', hatAccent: '#e23a30',
+      bodyK: { sh: 1.05, limb: 1.1, waist: 1.12, hip: 1.04, belly: 0.1 }, dimK: { shoulderW: 1.06, hipW: 1.03 },
+      extras(B, ctx) {
+        const S = ctx.torso, f = (y) => S.atY(y), L = ctx.L, D = Math.PI / 180, R = ctx.d.headR;
+        // 가슴을 엇걸어 맨 푸른 전대와 금단추
+        for (const s of [1, -1]) B.band(S, [[(90 + s * 46) * D, f(L.ySh + 0.012)], [(90 + s * 16) * D, f(L.yC + 0.05)], [(90 - s * 14) * D, f(L.yC - 0.05)], [(90 - s * 40) * D, f(L.yW + 0.04)]], 0.036, s > 0 ? '#2f62c0' : '#2a57ac', { lift: 0.013 + (s > 0 ? 0.004 : 0), sub: 5 });
+        { const p = S.point(Math.PI / 2, f(L.yC)); B.orb(0.026, '#f0c655', { bone: 'chest', pos: [p.x, p.y - L.yC, p.z + 0.018], scale: [1, 1, 0.5] }, 12, 8); }
+        // 전립에 꽂은 꿩 깃 둘
+        for (const s of [1, -1]) B.sweep([[0.7, 0.9, -0.3, 0.004], [0.95, 1.5, -0.7, 0.017], [1.0, 2.0, -1.35, 0.015], [0.95, 2.2, -2.1, 0.003]].map(([x, y, z, w], i) => ({ p: [ctx.hc[0] + s * x * R * 0.72, ctx.hc[1] + y * R, ctx.hc[2] + z * R], rx: w, rz: 0.003, col: ['#6a4a30', '#c88a44', '#7a5232', '#e8c88a'][i] })), { seg: 6, bone: 'head', ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+        // 신호기: 붉은 바탕에 푸른 단
+        const o = { bone: 'handR' }; B.tube([0, -0.045, -0.3], [0, -0.045, 0.86], 0.011, 0.009, 8, '#7a4a2a', o); B.orb(0.019, '#f0c655', { ...o, pos: [0, -0.045, 0.875] }, 8, 6);
+        for (const [a, b, c, t] of [[0.36, 0.845, '#26305c', 0.006], [0.385, 0.82, '#e23a30', 0.009]]) B.sweep([0, 0.25, 0.5, 0.75, 1].map((u) => ({ p: [Math.sin(u * 5) * 0.02 * u, -0.056 - u * (t > 0.007 ? 0.36 : 0.385), (a + b) / 2 - u * 0.05], rx: t, rz: (b - a) / 2 * (1 - u * 0.12), col: c })), { seg: 8, bone: 'handR', ref: [0, 0, 1], capStart: 'flat', capEnd: 'flat' });
+        for (const [y, r] of [[-0.24, 0.062]]) B.cyl(r, r, 0.022, 16, '#ffe3a0', { ...o, rot: [0, 0, Math.PI / 2], pos: [Math.sin(2.6) * 0.012, y, 0.575] });
+      },
+    },
+    stance: { spine: [-0.05, 0, 0], head: [0.02, 0, 0], armL: [-0.02, 0, 0.62], foreL: [-1.25, -1.35, 0], armR: [-0.5, 0, -0.3], foreR: [-1.0, 0.1, 0], handR: [-0.3, 0, 0], legL: [0, 0, 0.1], legR: [0, 0, -0.1] },
+    gait: { stride: 0.95, kick: 0.6, arm: 0.5 },
+  },
   smith: {
     spec: {
       hands: { R: 'grip' },

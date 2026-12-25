@@ -23,6 +23,7 @@ import { dayKey, dailyOf } from './daily.js';
 import { SOUL, WANDERERS } from './trace.js';
 import { HUNT, weekDream, depthName, dayIronLeft } from './dreamhunt.js';
 import { INSIGHT, insightLeft, insightCost } from './insight.js';
+import { BIMU, tierOf, bimuLeft } from './bimu.js';
 import { josa } from './josa.js';
 
 const has = (S, id) => (S.quests.done || []).includes(id), on = (S, id) => !!S.quests.active?.[id];
@@ -100,6 +101,12 @@ export const ACTS = [
     look(S) { const l = BOSSES.filter((m) => MONSTERS[m].lv <= S.me.lv + 1), up = [...l].reverse().find((m) => S.bosses?.[m]?.up); return up ? { k: 'free', up: 1, t: `${josa(MONSTERS[up].name, '이')} 나타나 있습니다`, go: { obj: { type: 'kill', target: up } } } : { k: 'free', t: `지금은 모두 쓰러져 있습니다` }; } },
   { id: 'guild', lv: GUILD.minLv, cat: 'folk', ic: 'g_guild', c: '#9ab4ff', name: '문파', line: '뜻이 맞는 사람들과 주간 의뢰를 함께 채운다', look: (S) => ({ k: S.guild ? 'free' : 'new', t: S.guild ? `「${S.guild.n}」 레벨 ${S.guild.lv}` : '들어가거나 새로 세울 수 있습니다', go: { panel: 'people', arg: 'guild' } }) },
   { id: 'awaken', lv: AWAKEN_LV, cat: 'fight', ic: 'g_awaken', c: '#b89aff', name: '직업 각성', line: '제 그림자와 겨루어 두 번째 무기를 얻는다', look: (S) => start(S, ['k1', 'k2', 'k3', 'k4']) || { k: 'off' } },
+  { id: 'bimu', lv: BIMU.lv, cat: 'fight', ic: 'g_bimu', c: '#ff7a6a', name: '비무 대회', line: '레벨도 장비도 두고, 솜씨로만 겨루는 세 판 두 승',
+    look(S, now) {
+      const b = S.bimu, go = { panel: 'bimu' }; if (!b) return { k: 'off' }; if (b.last || (b.wk && b.wn && b.wk !== weekKey(now))) return { k: 'ready', t: '지난주 급수의 상 받기', go };
+      if (!b.w && !b.l) return { k: 'new', t: '첫 상대가 기다립니다. 어디서든 겨룰 수 있습니다', go };
+      const n = BIMU.day - bimuLeft(b, now), won = b.day === dayKey(now) && b.dw; return { k: n >= BIMU.day ? 'done' : won ? 'free' : 'day', t: won ? `${tierOf(b.r).name} ${b.r}점` : `오늘 첫 승의 덤이 남았습니다 · ${tierOf(b.r).name} ${b.r}점`, n: Math.min(n, BIMU.day), of: BIMU.day, go };
+    } },
   { id: 'hunt', lv: HUNT.lv, cat: 'fight', ic: 'g_hunt', c: '#a88aff', name: '꿈사냥', line: '쇠동이의 꿈에 들어가, 주마다 바뀌는 규칙 속에서 악몽을 쫓는다',
     look(S, now) {
       const h = S.hunt, go = { obj: { type: 'hunt' } }; if (!h) return { k: 'off' }; if (!h.best) return start(S, ['v1', 'v2']) || { k: 'new', t: '범골 대장간 옆의 쇠동이 찾아가기', go };
@@ -118,7 +125,7 @@ export const ACT_BY_ID = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 const RANK = { ready: 100, now: 88, new: 70, day: 56, free: 18, done: 0, off: -1 };
 // 추천 순서를 더 밀거나 당긴다
-const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, insight: -4 };
+const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, insight: -4 };
 export function guideOf(S, now) {
   const list = ACTS.filter((a) => a.lv <= S.me.lv).map((a) => ({ a, ...a.look(S, now) })).filter((x) => x.k !== 'off');
   for (const x of list) { x.w = RANK[x.k] + (PUSH[x.a.id] || 0) + (x.k === 'new' ? Math.max(-14, (x.a.lv - S.me.lv) * 0.8) : 0); if (x.a.id === 'boss' && !x.up) x.w = 1; if (!x.go) x.w = Math.min(x.w, 5); }

@@ -12,6 +12,7 @@ import { cleanFold } from '@shared/folding.js';
 import { cleanNm } from '@shared/nightmarket.js';
 import { cleanInsight } from '@shared/insight.js';
 import { cleanHunt } from '@shared/dreamhunt.js';
+import { cleanBimu } from '@shared/bimu.js';
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -94,6 +95,8 @@ export const state = {
   events: new Map(),  // 돌발 사건 { id → { id, k, x, z, lv, until, v } }
   ins: cleanInsight(null),      // 깨달음(shared/insight.js)
   hunt: cleanHunt(null),        // 꿈사냥 기록(shared/dreamhunt.js)
+  bimu: cleanBimu(null, 'swordsman'),   // 비무 대회 기록(shared/bimu.js)
+  bimuQ: null,        // { until, some } 상대를 찾는 중
   settings: loadSettings(),
 };
 

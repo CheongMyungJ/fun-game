@@ -1,6 +1,7 @@
 // 건물 충돌체. 서버의 이동 검증과 클라이언트의 길찾기가 함께 쓴다.
 import { STRUCTURE_LIST, STRUCTURES } from './world.js';
 import { PLOT } from './plot.js';
+import { SEAT, RING_GATE, ringAt } from './ring.js';
 import { TAVERNS, INN_WALLS, INN_BOXES, innWorld } from './tavern.js';
 
 const CELL = 16;
@@ -28,6 +29,11 @@ for (const s of STRUCTURE_LIST) {
 // 주막의 벽과 상
 export const innBoxes = (t) => [...INN_WALLS, ...INN_BOXES].map(([lx, lz, hw, hd]) => { const [x, z] = innWorld(t, lx, lz); return { x, z, hw, hd, cos: t.c, sin: t.s, reach: Math.hypot(hw, hd) }; });
 for (const t of TAVERNS) for (const b of innBoxes(t)) add(b);
+// 비무장의 층계 자리: 활꼴이라 잘게 나눠 막는다
+for (const side of [-1, 1]) for (let i = 0, n = 7; i < n; i++) {
+  const a = RING_GATE + side * (Math.PI / 2) + ((i + 0.5) / n * 2 - 1) * SEAT.span, d = SEAT.step * SEAT.rows, r = SEAT.from + d / 2, [x, z] = ringAt(a, r), hw = r * SEAT.span / n + 0.2;
+  add({ x, z, hw, hd: d / 2, cos: Math.cos(a), sin: Math.sin(a), reach: Math.hypot(hw, d / 2) });
+}
 // 집터는 담 안쪽이 통째로 막혀 있다(대문으로 들어가면 따로 떨어진 공간이다)
 add({ x: PLOT.x, z: PLOT.z, hw: PLOT.hw, hd: PLOT.hd, cos: Math.cos(PLOT.rot), sin: Math.sin(PLOT.rot), reach: PLOT.r, plot: true });
 

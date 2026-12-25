@@ -43,7 +43,7 @@ export class DosulHud {
     this.form.classList.toggle('hidden', !list.length || this.shut); this.form.classList.toggle('on', !!f);
     this.form.firstChild.innerHTML = f ? uiIcon('person') : skillArt('f_' + (list.includes(this.last) ? this.last : list[0] || 'beom'));
     this.form.lastChild.textContent = f ? '사람으로' : '둔갑';
-    this.brush.classList.toggle('hidden', !state.dos.tal || !!state.room || !!state.duel || !!state.run?.pro);
+    this.brush.classList.toggle('hidden', !state.dos.tal || !!state.room || !!state.duel || !!state.run?.pro || !!state.run?.bimu);
     if (this.shut || f) this.close();
   }
   close() { this.pop.classList.add('hidden'); }

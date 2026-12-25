@@ -21,6 +21,7 @@ import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
 import { huntView, forgeView, boardView, askBoard } from './p_hunt.js';
+import { bimuFight, bimuRank, bimuShop, askBimu, bimuReady } from './p_bimu.js';
 import { HUNT, firstLeft, growOf } from '@shared/dreamhunt.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
 import { SHADOW } from '@shared/awaken.js';
@@ -37,6 +38,7 @@ export const GREET = {
   soedong: '크응… (배를 까고 누워 코를 훌쩍인다. 체한 꿈이 뱃속에서 달그락거린다.)',
   teller: '자, 자, 앉으시오! 귀 두 개만 가져오면 되오. 이야기는 내가 다 가지고 있으니.',
   smith: '쇠는 달궈 놨네. 뭘 해 줄까?',
+  judge: '우렁차게 묻겠소! 겨루러 왔는가, 구경하러 왔는가!',
   merchant: '좋은 물건 많습니다. 구경하고 가세요!',
   trader: '이문이 남는 장사, 같이 해 봅시다.',
   villager_f: '안녕하세요! 오늘은 볕이 좋네요.',
@@ -85,6 +87,7 @@ export function npcMenu(npc) {
     if (has('teller')) { t.push(['tell', '이야기 듣기']); t.push(['tales', '사연 책', state.tr.w.length || null]); }
     if (has('fold')) t.push(['fold', '병풍 보기']);
     if (has('dream') && state.me.lv >= HUNT.lv) { t.push(['dream', '꿈사냥', firstLeft(state.hunt, Math.min(HUNT.max, state.hunt.best + 1), serverNow()) ? '!' : null]); t.push(['dforge', '꿈쇠 장비']); t.push(['drank', '순위']); }
+    if (has('bimu')) { t.push(['bimu', '겨루기', bimuReady() ? '!' : null]); t.push(['bimuR', '순위']); t.push(['bimuS', '비무패']); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
@@ -134,9 +137,9 @@ export function npcPanel(ctx, arg) {
   const dyer = has('sew') ? dyeView(ctx, npc.id) : null;
   const wake = awakenTab(ctx);
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
-  if (tab === 'drank') askBoard();
+  if (tab === 'drank') askBoard(); if (tab === 'bimu' || tab === 'bimuR') askBimu();
 
   // ---------------------------------------------------------- 임무
   function renderQuest() {
@@ -418,6 +421,9 @@ export function npcPanel(ctx, arg) {
       else if (tab === 'dream') content = huntView(ctx);
       else if (tab === 'dforge') content = forgeView(ctx);
       else if (tab === 'drank') content = boardView();
+      else if (tab === 'bimu') content = bimuFight(ctx);
+      else if (tab === 'bimuR') content = bimuRank();
+      else if (tab === 'bimuS') content = bimuShop(ctx);
       else if (tab === 'awaken') content = wake.render();
       else if (tab === 'ferry') content = renderFerry();
       else content = h('p', { class: 'pn-empty' }, GREET[npc.look] || '…');

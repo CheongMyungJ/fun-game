@@ -47,6 +47,13 @@ export const STRUCTURES = {
   oldrope: { w: 2.4, d: 2.4, solid: true, round: true, name: '썩은 동아줄' },
   skyrope: { w: 1.5, d: 1.5, solid: true, round: true, name: '하늘에서 드리운 줄' },
   ropewheel: { w: 2.2, d: 1.2, solid: true, name: '새끼 틀' },
+  // 비무장(shared/ring.js)
+  ringgate: { w: 7.4, d: 0.8, solid: false, name: '비무장 문' },
+  ringtent: { w: 9, d: 3.6, solid: true, name: '심판석' },
+  ringboard: { w: 4.2, d: 0.7, solid: true, name: '방목' },
+  bigdrum: { w: 2.2, d: 1.9, solid: true, name: '큰북' },
+  ringflag: { w: 0.5, d: 0.5, solid: true, round: true, name: '영기' },
+  ringseat: { w: 1, d: 1, solid: false, name: '층계 자리' },                 // 부딪히는 자리는 collision.js 가 따로 셈한다
   foldscreen: { w: 8.8, d: 1.3, solid: true, name: '여덟 폭 병풍' },      // shared/folding.js
   // 살림(decor)
   lanternline: { w: 9, d: 0.6, solid: false, decor: true, name: '등 줄' },

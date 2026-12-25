@@ -44,7 +44,7 @@ const ART = {
   t_fire: 'fire flame', t_bolt: 'bolt bolt', t_moon: 'amber ring', t_wave: 'ice swirl', t_whirl: 'jade swirl', t_star: 'violet stars',
   p_might: 'ember burst', p_keen: 'amber stars', p_body: 'jade ring', p_spirit: 'steel stars', p_breath: 'leaf swirl',
   g_story: 'ember burst', g_daily: 'amber stars', g_fish: 'ice swirl', g_photo: 'rose petal', g_mates: 'leaf petal', g_chest: 'amber burst', g_tal: 'ember flame', g_horse: 'amber rush', g_trial: 'fire burst', g_nm: 'jade flame', g_home: 'ember smoke',
-  g_form: 'amber stars', g_event: 'violet burst', g_errand: 'rose stars', g_dungeon: 'amber smoke', g_fold: 'moon ring', g_boss: 'fire slash', g_guild: 'steel ring', g_awaken: 'night smoke', g_deeds: 'amber ring', g_soul: 'moon flame', g_teller: 'ember ring', g_hunt: 'violet slash', g_insight: 'jade stars',
+  g_form: 'amber stars', g_event: 'violet burst', g_errand: 'rose stars', g_dungeon: 'amber smoke', g_fold: 'moon ring', g_boss: 'fire slash', g_guild: 'steel ring', g_awaken: 'night smoke', g_deeds: 'amber ring', g_soul: 'moon flame', g_teller: 'ember ring', g_hunt: 'violet slash', g_insight: 'jade stars', g_bimu: 'fire ring',
   c_swordsman: 'ember slash', c_archer: 'leaf rush', c_mage: 'moon stars', c_assassin: 'violet slash', w_glaive: 'steel slash', w_spear: 'jade rush', w_fan: 'rose petal', w_chain: 'night swirl',
 };
 export const hasArt = (id) => Object.hasOwn(ART, id);

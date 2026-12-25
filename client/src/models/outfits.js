@@ -1088,6 +1088,77 @@ const snowflake = (B, S, a, f, r) => decal(B, S, a, f, [0, 1, 2].map((i) => ({ w
 
 const { nambawi, bomnal, dongjang, baeja, jangsan, seolpi } = COSTUME.winter;
 Object.assign(COSTUME.head, { nambawi, bomnal, dongjang }); COSTUME.body.baeja = baeja; COSTUME.back.jangsan = jangsan; COSTUME.feet.seolpi = seolpi;
+// ---- 비무 대회에서 받는 세 벌: 옛날 무과에 붙은 이가 거리를 돌 때의 차림
+// 어사화 복두: 두 단 진 검은 복두에 종이꽃을 단 긴 대오리 두 가닥이 머리 위로 휘어 넘어온다
+COSTUME.head.eosahwa = (s) => {
+  s.cover = 'helm';
+  s.rigs.push((d, L) => ({ bones: [['eosa', 'head', 0, L.hc[1] + d.headR * 1.05, L.hc[2] - d.headR * 1.02]], dangles: [{ name: 'eosa', rest: [0, 1, 0.16], grav: 0, hold: 1.4, drag: 0.05, k: 34, damp: 2.6, max: 0.4, sway: 0.08 }] }));
+  s.extras.push((B, ctx) => {
+    const c = '#22212b', c2 = '#3a3846', R = ctx.d.headR;
+    dome(B, ctx, [[1.21, -0.02], [1.24, 0.2], [1.2, 0.62], [1.12, 0.82], [0.9, 0.9], [0, 0.94]], c);
+    // 뒤쪽의 높은 단: 모가 둥근 네모
+    const at = (x, y, z) => headAt(ctx, x, y, z);
+    B.sweep([[0.5, 0.92, 0.86], [0.86, 0.9, 0.86], [1.18, 0.86, 0.82], [1.34, 0.74, 0.7], [1.38, 0.5, 0.48]].map(([y, w, q]) => ({ p: at(0, y, -0.36), rx: w * R, rz: q * R * 0.78, col: y > 1.2 ? c2 : c })), { seg: 20, bone: 'head', ref: [0, 0, 1], shape: (a) => 1 / (Math.abs(Math.cos(a)) ** 3.4 + Math.abs(Math.sin(a)) ** 3.4) ** (1 / 3.4), capStart: 'flat', capEnd: 'round' });
+    rim(B, ctx, '#15141c', 1.26, -0.05, 0.12);
+    B.band(headSurf(ctx, 1.27), Array.from({ length: 25 }, (_, i) => [(i / 24) * TAU, 124]), 0.012, GOLD, { lift: 0.004, sub: 1 });
+    // 뒤로 뻗은 두 뿔
+    for (const sx of [1, -1]) B.sweep([[0.3, 0.42, -1.2, 0.05], [0.95, 0.5, -1.36, 0.1], [1.6, 0.44, -1.34, 0.12], [1.98, 0.36, -1.26, 0.04]].map(([x, y, z, w]) => ({ p: at(sx * x, y, z), rx: w * R * 1.25, rz: 0.0045, col: c2 })), { seg: 8, bone: 'head', ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    // 꽃줄기 두 가닥과 종이꽃
+    const COL = ['#f04a5e', '#ffd84a', '#5a86f0', '#ff9ac0', '#f7f4ff', '#b06ae8'];
+    SIDES.forEach(([, sx], k) => {
+      const P = (t) => { const a = -0.62 + t * 2.5, q = 1.62 + 0.2 * Math.sin(t * PI); return [sx * (0.05 + t * 0.52 + 0.1 * Math.sin(t * PI)) * R, (Math.cos(a) * q - 0.72) * R, (0.62 + Math.sin(a) * q) * R]; }, n = 14;
+      B.sweep(Array.from({ length: n + 1 }, (_, i) => ({ p: P(i / n), r: lerp(0.0052, 0.0026, i / n), col: '#4f9a48' })), { seg: 5, bone: 'eosa', ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+      for (let i = 0; i < 9; i++) {
+        const t = 0.2 + i * 0.094, p = P(t), d = (i % 2 ? 1 : -1) * 0.018, r = 0.034 - Math.abs(i - 3.5) * 0.0022, q = [p[0] + d, p[1] + 0.012, p[2]], col = COL[(i * 2 + k * 3) % 6];
+        flowerAt(B, q, r, col, 'eosa', [-0.5 + t * 1.3, sx * 0.3 + d * 14, 0]);
+        if (i % 2) B.orb(0.013, '#7cc85a', { bone: 'eosa', pos: [p[0] - d * 1.2, p[1] - 0.006, p[2]], scale: [1.5, 0.4, 1] }, 7, 5);
+      }
+      const e = P(1); for (let j = 0; j < 3; j++) B.orb(0.0095 - j * 0.0016, j % 2 ? '#ffd84a' : '#f04a5e', { bone: 'eosa', pos: [e[0], e[1] - 0.014 - j * 0.017, e[2]] }, 7, 5);
+    });
+  });
+};
+// 앵삼: 꾀꼬리빛 도는 연둣빛 옷에 검은 단을 두르고 띠를 맨다
+COSTUME.body.aengsam = (s) => {
+  robe({ coat: '#c3cf86', coat2: '#b2c06e', coatLen: 0.76, coatFlare: 0.31, collar: 'round', trim: '#24232d', hem: '#24232d', sash: '#24232d', sashTails: 0, pants: '#f7f3e6', sleeve: 'wide', cuff: '#24232d' })(s);
+  s.extras.push((B, ctx) => {
+    const T = ctx.torso, L = ctx.L, C = ctx.coat, y = L.yW - 0.012, n = C.n - 1;
+    // 옆트임을 따라 내려오는 검은 단
+    for (const a of [8, 172]) for (const d of [-0.055, 0.055]) B.band(C, Array.from({ length: 7 }, (_, i) => [a * D2R + d * (1 + i * 0.06), lerp(0.6, n - 0.7, i / 6), 0.016]), 0.016, '#24232d', { lift: 0.004, sub: 2 });
+    // 학을 새긴 띠돈
+    for (let i = 0; i < 9; i++) decal(B, T, (90 + (i - 4) * 20) * D2R, T.atY(y), [{ w: i === 4 ? 0.058 : 0.034, h: 0.036, col: i === 4 ? '#fff4d0' : '#e8553f', edge: GOLD, inset: 0.74, lift: 0.02 }]);
+    B.band(T, ringPath(T, y + 0.024), 0.006, GOLD, { lift: 0.019 }); B.band(T, ringPath(T, y - 0.024), 0.006, GOLD, { lift: 0.019 });
+    // 오른쪽 가슴의 매듭과 허리에 늘인 두 가닥 끈
+    const k = T.point(52 * D2R, T.atY(L.yC + 0.07)); for (const [dx, dy] of [[0.013, 0], [-0.013, 0], [0, 0.013], [0, -0.013]]) B.orb(0.011, '#e8553f', { bone: 'chest', pos: [k.x + dx, k.y - L.yC + dy, k.z + 0.012], scale: [1, 1, 0.7] }, 8, 6);
+    for (const [a, l] of [[58, 4.2], [49, 3.3]]) B.band(C, Array.from({ length: 6 }, (_, i) => [a * D2R + Math.sin(i) * 0.012, lerp(n - 0.2, n - 0.2 - l, i / 5), 0.012]), 0.015, '#e8553f', { lift: 0.012, sub: 2 });
+    // 구름 무늬
+    for (const [a, f] of [[118, 2.1], [70, 1.5], [92, 3.4], [205, 2], [250, 3], [300, 1.8], [338, 3.1]]) decal(B, C, a * D2R, f, [{ w: 0.062, h: 0.024, shape: 'disc', col: '#e2ebb4', edge: '#96a656' }, { x: 0.018, y: 0.012, w: 0.036, h: 0.03, shape: 'disc', col: '#e2ebb4', edge: '#96a656', lift: 0.0055 }, { x: -0.02, y: 0.009, w: 0.03, h: 0.024, shape: 'disc', col: '#e2ebb4', edge: '#96a656', lift: 0.0055 }]);
+  });
+};
+// 홍일산: 등에 꽂은 붉은 일산. 술이 달린 비단 지붕이 걸을 때마다 흔들린다
+COSTUME.back.ilsan = (s) => {
+  s.rigs.push(() => ({ bones: [['ilsan', 'chest', 0, 0.36, -0.2]], dangles: [{ name: 'ilsan', rest: [0, 1, -0.2], grav: 0, hold: 1.3, drag: 0.045, k: 40, damp: 3.4, max: 0.34, sway: 0.05 }] }));
+  s.extras.push((B, ctx) => {
+    const b = 'ilsan', q = Math.hypot(1, 0.2), D = [0, 1 / q, -0.2 / q], tilt = -Math.atan2(0.2, 1);
+    const H = 0.66, RED = '#e03a34', n = 8, RR = 0.4, o = { bone: b, pos: [0, D[1] * H, D[2] * H], rot: [tilt, 0, 0] };
+    B.tube([0, -0.28, -0.16], [0, 0.37, -0.202], 0.0115, 0.0115, 8, '#6a2420', { bone: 'chest' }); B.tube([0, 0, 0], [0, D[1] * (H + 0.13), D[2] * (H + 0.13)], 0.0115, 0.0095, 8, '#6a2420', { bone: b });
+    B.cyl(0.05, 0.036, 0.1, 10, '#7a4a28', { bone: 'chest', rot: [0.06, 0, 0], pos: [0, -0.2, -0.145] }); B.cyl(0.054, 0.054, 0.018, 10, GOLD, { bone: 'chest', rot: [0.06, 0, 0], pos: [0, -0.155, -0.148] });
+    // 지붕(바깥과 안쪽), 드림, 살대
+    B.lathe([[RR, 0], [RR * 0.8, 0.036], [RR * 0.5, 0.076], [RR * 0.2, 0.108], [0, 0.122]], 32, RED, { ...o, color2: '#c82a2c' });
+    B.lathe([[0, 0.112], [RR * 0.2, 0.098], [RR * 0.5, 0.066], [RR * 0.8, 0.026], [RR, -0.004]], 32, '#ffcf6a', o);
+    B.lathe([[RR + 0.004, -0.086], [RR + 0.012, -0.04], [RR + 0.002, 0.004], [RR - 0.004, 0.002], [RR + 0.004, -0.04], [RR - 0.003, -0.084], [RR + 0.004, -0.086]], 32, '#c8282c', o);
+    B.lathe([[RR + 0.007, -0.076], [RR + 0.0125, -0.064], [RR + 0.0135, -0.05], [RR + 0.008, -0.052], [RR + 0.004, -0.076]], 32, GOLD, o);
+    B.lathe([[0.02, 0.112], [0.036, 0.122], [0.03, 0.14], [0.012, 0.15], [0.018, 0.166], [0.008, 0.186], [0, 0.2]], 12, GOLD, o);
+    const e = new THREE.Euler(tilt, 0, 0), W = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyEuler(e); return [v.x + o.pos[0], v.y + o.pos[1], v.z + o.pos[2]]; };
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + PI / n, X = Math.sin(a), Z = Math.cos(a);
+      B.sweep([[0.02, 0.124], [RR * 0.5, 0.0795], [RR * 0.8, 0.0395], [RR + 0.01, 0.002]].map(([r, y]) => ({ p: W(X * r, y, Z * r), r: 0.0055, col: GOLD })), { seg: 5, bone: b, ref: [0, 1, 0], capEnd: 'round' });
+      B.orb(0.013, GOLD, { bone: b, pos: W(X * (RR + 0.016), 0, Z * (RR + 0.016)) }, 8, 6);
+      B.tube(W(X * (RR + 0.016), -0.008, Z * (RR + 0.016)), W(X * (RR + 0.02), -0.135, Z * (RR + 0.02)), 0.006, 0.0125, 7, '#ffd25e', { bone: b, color2: '#e09a2a' });
+      const a2 = a + PI / n; for (const [dx, dy, r] of [[0, 0, 0.034], [0.03, -0.006, 0.022], [-0.03, -0.006, 0.022]]) { const rr = RR * 0.68, ax = a2 + dx / rr; B.orb(r, '#ffe3a0', { bone: b, pos: W(Math.sin(ax) * rr, 0.05 + dy, Math.cos(ax) * rr), rot: [tilt, 0, 0], scale: [1, 0.26, 1] }, 9, 6); }
+    }
+    strap(B, ctx, '#8a2a28', 0.018);
+  });
+};
 // 까치 삿갓: 꼭대기에 까치 한 마리가 자리를 잡았다
 COSTUME.head.crow = (s) => {
   COSTUME.head.satgat(s);

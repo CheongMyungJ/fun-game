@@ -14,6 +14,9 @@ export function line(str, up = 0) {
   return out;
 }
 
+// 한 박을 셋으로 쪼개 적는 가락(길이 3 이 한 박)
+export function tri(str) { const l = line(str); for (const n of l) { n.t /= 3; n.d /= 3; } l.len /= 3; return l; }
+
 const QUAL = { '': [0, 4, 7], m: [0, 3, 7], add9: [0, 2, 4, 7], madd9: [0, 2, 3, 7], maj7: [0, 4, 7, 11], maj9: [0, 2, 4, 7, 11], m7: [0, 3, 7, 10], m9: [0, 2, 3, 7, 10], m6: [0, 3, 7, 9], 6: [0, 4, 7, 9], sus2: [0, 2, 7], sus4: [0, 5, 7], '9sus': [0, 2, 5, 7, 10] };
 export function chord(sym) {
   const [, r, q, , b] = /^([A-G][#b]?)([a-z0-9]*)(\/([A-G][#b]?))?$/.exec(sym), root = (pitch(r) + 12) % 12;
@@ -333,6 +336,26 @@ export const PIECES = {
       tap: beat({ rim: [[0, 0.05], [2.5, 0.07]] }, 0.9),
     },
     forms: [[['I', 'mel low'], ['A', 'mel low'], ['A2', 'mel low tap'], ['B', 'mel roll tap'], ['A2', 'mel low']]],
+  },
+  // 비무장: 한 박을 셋으로 쪼갠 자진모리. 북과 채가 맞물려 돌고, 대금과 가야금이 장터처럼 흥겹게 주고받는다
+  bimu: {
+    bpm: 112, beats: 4,
+    secs: {
+      I: { ch: 'Dm Dm F C' },
+      A: { ch: 'Dm Dm F C Dm Bbmaj7 Gm9,C Dm', mel: tri('A4 2 C5 1 D5 3 D5 2 C5 1 A4 3 | C5 2 A4 1 G4 3 A4 6 | C5 2 D5 1 F5 3 F5 2 D5 1 C5 3 | D5 2 C5 1 A4 2 G4 1 G4 6 | A4 2 C5 1 D5 3 F5 3 D5 3 | F5 2 G5 1 F5 2 D5 1 D5 3 F5 3 | G5 3 F5 2 D5 1 C5 2 D5 1 C5 2 A4 1 | D5 9 r 3'), cnt: tri('r 12 | r 6 D5 1 C5 1 A4 1 G4 1 A4 1 C5 1 | r 12 | r 6 G4 1 A4 1 C5 1 D5 1 C5 1 A4 1 | r 12 | r 12 | r 12 | r 3 A4 1 C5 1 D5 1 F5 1 D5 1 C5 1 A4 1 G4 1 F4 1') },
+      B: { ch: 'Bbmaj7 C Am7 Dm Gm9 F Bb,C Asus4,A', mel: tri('F5 3 F5 2 G5 1 F5 3 D5 3 | G5 3 G5 2 A5 1 G5 6 | A5 2 G5 1 E5 3 G5 2 E5 1 C5 3 | D5 3 F5 3 A5 6 | D5 2 F5 1 G5 3 G5 2 F5 1 D5 3 | C5 2 D5 1 F5 3 A5 2 G5 1 F5 3 | D5 3 F5 3 G5 3 E5 3 | D5 3 E5 3 A4 6') },
+      C: { ch: 'Dm C Bb C', cnt: tri('D5 1 C5 1 A4 1 D5 1 C5 1 A4 1 G4 2 A4 1 C5 3 | E5 1 D5 1 C5 1 E5 1 D5 1 C5 1 A4 2 C5 1 G4 3 | F5 1 D5 1 C5 1 F5 1 D5 1 C5 1 A4 2 C5 1 D5 3 | G4 1 A4 1 C5 1 D5 1 E5 1 G5 1 A5 6') },
+    },
+    parts: {
+      gung: beat({ buk: [[0, 1], [1, 0.6], [2, 0.86], [3, 0.7]], deok: [[8 / 3, 0.42], [10 / 3, 0.46]], tom: [[4 / 3, 0.2], [5 / 3, 0.24], [11 / 3, 0.34]], shake: [[0, 0.16], [2 / 3, 0.09], [1, 0.12], [5 / 3, 0.09], [2, 0.14], [8 / 3, 0.09], [3, 0.12], [11 / 3, 0.1]] }, 0.95,
+        { fill: { buk: [[0, 1], [1, 0.7], [2, 0.8], [7 / 3, 0.5], [8 / 3, 0.6], [3, 0.9]], deok: [[4 / 3, 0.4], [5 / 3, 0.44], [10 / 3, 0.5], [11 / 3, 0.56]], tom: [[2, 0.3], [7 / 3, 0.36], [8 / 3, 0.42], [3, 0.5], [10 / 3, 0.54], [11 / 3, 0.6]] } }),
+      half: beat({ buk: [[0, 0.95], [2, 0.7]], deok: [[8 / 3, 0.36], [10 / 3, 0.4]], rim: [[1, 0.2], [3, 0.24]] }, 0.85), rise: rise(0.4),
+      low: bass([[0, 0, 0.9, 1], [1, 0, 0.6, 0.7], [2, 1, 0.9, 0.85], [3, 2, 0.6, 0.7]], 0.72), roll: arp('gaya', [0, 2, 3, 4, 3, 2, 1, 3, 4, 5, 4, 3], 1 / 3, 0.5, { hold: 2.2, from: 41 }), chop: ost('str', [2, 4, 3, 2, 4, 3], [0.95, 0.42, 0.62, 0.8, 0.42, 0.66], 1 / 3, 0.62),
+      pad: pad('str', 0.24, { a: 0.3, r: 0.5 }), flute: lead('flute', 0.86), pluck: lead('gaya', 0.7), str: lead('str', 0.5, { a: 0.05, r: 0.25 }), horn: lead('horn', 0.42, { up: -12, a: 0.05, r: 0.25 }), answer: lead('gaya', 0.72, { key: 'cnt' }),
+    },
+    forms: [
+      [['I', 'gung low rise'], ['A', 'gung low roll flute answer'], ['A', 'gung low chop pad flute pluck answer'], ['B', 'gung low chop pad str horn rise'], ['C', 'half answer roll'], ['A', 'gung low chop roll flute str answer rise'], ['B', 'gung low chop pad flute horn'], ['C', 'half low answer rise']],
+    ],
   },
   // 우두머리: 주제 가락을 호른과 현이 크게 외치고, 북이 몰아친다
   battle: {

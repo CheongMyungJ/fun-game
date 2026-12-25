@@ -13,7 +13,7 @@ const MIX = {
   buk: [0.62, 0, 0.26, 0], tom: [0.6, 0.18, 0.28, 0], kung: [0.6, -0.1, 0.16, 0], deok: [0.75, 0.2, 0.2, 9000], rim: [1.2, -0.28, 0.35, 0], shake: [1.3, 0.34, 0.1, 0], swell: [0.4, 0, 0.4, 0],
 };
 // 곡마다 크기를 맞춘다
-const TRIM = { title: 1, town: 1, field: 1.18, night: 1.15, wild: 1.04, snow: 1.15, dusk: 1.15, dun: 1.12, battle: 0.95, geomungo: 1.25, tale: 1.1 };
+const TRIM = { title: 1, town: 1, field: 1.18, night: 1.15, wild: 1.04, snow: 1.15, dusk: 1.15, dun: 1.12, battle: 0.95, bimu: 1, geomungo: 1.25, tale: 1.1 };
 
 // 한 곡이 쓰는 믹서. 곡이 바뀌면 통째로 줄이고 버린다
 class Deck {
@@ -172,7 +172,7 @@ export class Music {
     if (!this.on) return;
     this.old = this.old.filter((d) => { if (d.endAt > now) return true; d.drop(); return false; });
     // 곡 바꾸기: 경계에서 오락가락할 때 곡이 널뛰지 않게 조금 기다린다. 싸움은 바로
-    const cur = this.deck?.name, mood = this.want, urgent = mood === 'battle' || cur === 'title' || mood === 'title' || this.play || cur === 'geomungo';
+    const cur = this.deck?.name, mood = this.want, urgent = mood === 'battle' || mood === 'bimu' || cur === 'bimu' || cur === 'title' || mood === 'title' || this.play || cur === 'geomungo';
     if (cur !== mood && (!cur || urgent || performance.now() / 1000 - this.moodAt > 4)) this._switch(now);
     if (!this.deck) return;
     // 화면이 멎었다 풀리면 밀린 만큼 통째로 늦춘다
@@ -183,13 +183,13 @@ export class Music {
 
   _switch(now) {
     if (!this.conv.buffer) return;
-    const mood = this.want, quick = mood === 'battle' || mood === 'geomungo';
+    const mood = this.want, quick = mood === 'battle' || mood === 'bimu' || mood === 'geomungo';
     for (const i of this._needs(mood)) if (!this.ready.has(i)) return;       // 아직 굽는 중
     if (this.deck) { const sec = quick ? 0.9 : 3; this.deck.fade(sec, now); this.old.push(this.deck); this.queue = []; this.nextT = now + sec * (quick ? 0.5 : 0.75); }
     else this.nextT = Math.max(this.nextT, now + 0.15);
     this.deck = new Deck(this.ctx, this.sum, this.wet, mood);
     for (const n of [1, 2]) if (this.fight[n]) this.deck.heat(n, this.fight[n], 0.3);
-    if (mood === 'battle') this.pos.battle = null;                           // 싸움은 늘 처음부터
+    if (mood === 'battle' || mood === 'bimu') this.pos[mood] = null;                           // 싸움은 늘 처음부터
   }
   _needs(name) { return (this._need ||= {})[name] ||= needs(name); }
 

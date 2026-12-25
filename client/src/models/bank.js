@@ -7,7 +7,7 @@ import { hasMonster, putMonster } from './monster.js';
 let worker = null, off = typeof Worker === 'undefined', busy = null, idle = 0;
 const queue = [], waits = new Map();
 
-const unpack = (p) => {
+export const unpack = (p) => {
   if (!p) return null;
   const g = new THREE.BufferGeometry();
   for (const k in p.at) g.setAttribute(k, new THREE.BufferAttribute(...p.at[k]));

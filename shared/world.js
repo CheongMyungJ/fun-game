@@ -6,6 +6,7 @@ import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
 import { stoneTop } from './stones.js';
 import { onSpot } from './nm/spots.js';
+import { RING, RING_SET, RING_GATE, ringAt, ringDist, onRing } from './ring.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
 import { STRUCTURES, LAYOUT, DECOR } from './town.js';
 import { TAVERNS, KEEPER, TELLER, addTavern, innFloor, innWorld } from './tavern.js';
@@ -90,6 +91,7 @@ export const ROADS = [
   [[-45, 205], [-110, 185], [-165, 120], [-200, 50], [-245, -50], [-285, -125]],
   [[-110, 185], [-160, 240]],
   [[45, 205], [47, 188], [39.5, 172]],      // 집터로 가는 샛길
+  [[18, 238], [23, 244.5], [29, 251], [38, 256.8], [46, 260.4]],      // 비무장으로 가는 길
   [[-290, -210], [-240, -255], [-195, -285]],
   [[350, 60], [300, -20], [225, -60], [200, -80]],
   [[225, -60], [240, -150], [255, -215]],
@@ -199,6 +201,8 @@ export function terrainHeight(x, z) {
     const df = Math.hypot(x - f.x, z - f.z);
     if (df < f.r + 10) h = lerp(h, f.h, smoothstep(f.r + 9, f.r - 1, df));
   }
+  const dg = ringDist(x, z);        // 비무장
+  if (dg < RING.flat + 12) h = lerp(h, RING.h, smoothstep(RING.flat + 11, RING.flat - 2, dg));
   const dp = plotDist(x, z);        // 집터
   if (dp < 11) h = lerp(h, PLOT.h, smoothstep(10.5, 1, dp));
   return dungeonHeight(x, z, h);
@@ -360,6 +364,7 @@ export function areaAt(x, z, spring = false) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
   const dn = dungeonAt(x, z);
   if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
+  if (onRing(x, z)) return { kind: 'wild', id: 'ring', name: RING.name, biome: 'plains' };
   if (inCamp(x, z)) return { kind: 'wild', id: 'camp', name: DUSK_CAMP.name, biome: 'dusk' };
   if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
   let best = null, bestK = 1;
@@ -544,7 +549,7 @@ export function generateNodes() {
       placed++;
     }
   }
-  return out.filter((n) => !onSpot(n.x, n.z));      // 도깨비 장이 서는 빈터는 비워 둔다
+  return out.filter((n) => !onSpot(n.x, n.z) && !onRing(n.x, n.z, 3));      // 도깨비 장이 서는 빈터와 비무장은 비워 둔다
 }
 
 // ---------------------------------------------------------------- 마을 구조물(크기와 배치는 town.js)
@@ -588,6 +593,8 @@ STRUCTURE_LIST.push(
   ...[[96, -1566, 0.4], [142, -1598, 2.2], [104, -1612, 1.1], [132, -1556, 3.4], [88, -1594, 5.2], [150, -1572, 4.1], [124, -1624, 0.8]].map(([x, z, rot]) => ({ kind: 'mortar', x, z, rot, town: null })),
   ...[[92, -1716, 0.9], [138, -1708, 1.15], [152, -1744, 1], [104, -1768, 1.2], [84, -1744, 0.85], [134, -1776, 1.05], [128, -1734, 1.3]].map(([x, z, s], i) => ({ kind: 'oldrope', x, z, rot: i * 1.9, s, town: null })),
   { kind: 'skyrope', x: FALL.x, z: FALL.z - 3, rot: 0, town: null }, ...[[-118, -1720, 0.6], [-92, -1772, 2.4], [-24, -1708, 1.2], [-6, -1758, 3.9], [-130, -1752, 4.8], [-58, -1716, 0.2]].map(([x, z, rot]) => ({ kind: 'strawman', x, z, rot, town: null, v: 'susu' })),
+  // 비무장(shared/ring.js)
+  ...RING_SET.map(([kind, a, d, turn, o]) => { const [x, z] = ringAt(a, d); return { kind, x, z, rot: a + P + turn, town: null, ...o }; }),
   // 산군의 제단
   { kind: 'tigershrine', x: ALTAR.x, z: ALTAR.z - ALTAR.r - 1.5, rot: 0, town: null },
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = ((i + 0.5) / 8) * Math.PI * 2; return { kind: 'lantern', x: ALTAR.x + Math.sin(a) * (ALTAR.r + 0.5), z: ALTAR.z + Math.cos(a) * (ALTAR.r + 0.5), rot: 0, town: null }; }),
@@ -629,6 +636,7 @@ export const NPCS = [
   { ...npc('painter_beomgol', '먹구름 영감', '병풍을 그린 화공', 'beomgol', -17.4, 36.2, 2.9, ['quest', 'fold'], 'painter'), after: 'w5' },      // 셋째 폭에서 걸어 나온 뒤에야 보인다
   npc('lump_beomgol', '허구', '혹 둘 달린 영감', 'beomgol', 26, -14, -P / 2, ['quest'], 'lump'),
   npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny', null, '범골 서쪽 언덕'),
+  npc('judge_ring', '우렁 별감', '비무장 심판', null, ...ringAt(RING_GATE + P, 16.1), RING_GATE, ['bimu', 'quest'], 'judge', null, RING.name),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 
   npc('chief_naru', '해랑', '나루 선주', 'naru', -2, -16, 0, ['quest'], 'elder'),

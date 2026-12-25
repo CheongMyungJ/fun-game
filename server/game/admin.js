@@ -72,8 +72,8 @@ const ADMIN = {
     return world.db.audit(p.name, '공지', '', rest.slice(0, 200));
   },
   접속: (world, p) => {
-    const names = [...world.players.values()].slice(0, 40).map((q) => `${q.name}(${q.lv})`).join(', ');
-    world.sys(p, `접속 ${world.players.size}명: ${names}`);
+    const names = [...world.players.values()].filter((q) => !q.bot).slice(0, 40).map((q) => `${q.name}(${q.lv})`).join(', ');
+    world.sys(p, `접속 ${world.people}명: ${names}`);
   },
   추방: async (world, p, [name, ...why]) => {
     const t = await target(world, name);

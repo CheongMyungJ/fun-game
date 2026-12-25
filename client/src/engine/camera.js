@@ -32,6 +32,7 @@ export class FollowCamera {
   }
 
   rotate(dx, dy, sens = 1) {
+    this.turnedAt = performance.now();
     this.yaw -= dx * 0.0052 * sens;
     this.pitch = clamp(this.pitch + dy * 0.004 * sens, 0.08, 1.2);
   }

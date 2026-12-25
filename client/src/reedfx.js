@@ -42,6 +42,7 @@ export function playPull(game, m) {
   const { fx, ents, sfx, cam } = game, to = ents.get(m.id), by = ents.get(m.s); if (!to) return;
   if (to.isMe) game.player.pull(m.x, m.z, m.dur); else { to.tx = m.x; to.tz = m.z; }
   const dx = m.x - to.x, dz = m.z - to.z, d = Math.hypot(dx, dz) || 1; to.fly = { t: 0, dur: m.dur + 0.15, k: 0.55, dx: dx / d, dz: dz / d };
+  if (m.k === 'ring') { fx.speedLines(to.x, to.y, to.z, dx / d, dz / d, { n: 8, color: '#e8dcff', speed: 15, rad: 0.8, life: 0.2 }); if (to.isMe) { cam.addShake(0.12); sfx.play('dodge'); } return; }
   fx.flash(to.x, to.y + 1, to.z, { color: '#8affe4', size: 1.8, life: 0.16 }); fx.speedLines(to.x, to.y, to.z, dx / d, dz / d, { n: 10, color: '#d8fff4', speed: 18, rad: 0.9, life: 0.2 });
   if (by) { by.pulling = true; const g = takeChain(fx), end = new THREE.Vector3(); fx._add(g, m.dur + 0.1, (k) => { layChain(g, hand(by), end.set(to.x, to.y + 1, to.z), 0.04, k * 60); return undefined; }, () => { by.pulling = false; }); ents.later(m.dur, () => fx.dust(to.x, to.y, to.z, { n: 7, size: 0.55, speed: 2.4, ring: 0.4 })); }
   const me = ents.me; if (me && Math.hypot(to.x - me.x, to.z - me.z) < 30) sfx.play('chain');

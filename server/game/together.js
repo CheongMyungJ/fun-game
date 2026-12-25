@@ -4,6 +4,7 @@ import {
   guildJoin, guildLeave, guildForget, updateGuilds, flushGuilds,
   handleGuild, handleGuildFind, handleGuildMake, handleGuildInv, handleGuildAsk, handleGuildAns, handleGuildJudge, handleGuildLeave, handleGuildKick, handleGuildGrade, handleGuildNote, handleGuildEnd,
 } from './guild.js';
+import { bimuForget } from './bimu.js';
 import { traceJoin, traceForget, updateTrace, handleTrace } from './trace.js';
 import { mailJoin, handleMailTake } from './mail.js';
 import { homeInit, homeJoin } from './home.js';
@@ -47,4 +48,4 @@ export function updateTogether(world, now) {
 // 서버를 끌 때: 모아 둔 것을 적는다
 export const togetherFlush = (world) => flushGuilds(world);
 // 캐릭터를 지운 뒤
-export function togetherForget(world, charId) { friendsForget(world, charId); guildForget(world, charId); traceForget(world, charId); }
+export function togetherForget(world, charId) { friendsForget(world, charId); guildForget(world, charId); traceForget(world, charId); bimuForget(world, charId); }

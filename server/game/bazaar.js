@@ -142,6 +142,6 @@ async function sweep(world) {
   for (const { charId, mail } of await world.db.expireSales(BACK.late)) mailArrived(world, charId, mail, '장터에서 팔리지 않은 물건이 우편함으로 돌아왔습니다.');
 }
 export function updateBazaar(world, now) {
-  if (now < world.sweepAt || !world.players.size) return;   // 아무도 없으면 DB 를 건드리지 않는다
+  if (now < world.sweepAt || !world.people) return;   // 아무도 없으면 DB 를 건드리지 않는다
   sweep(world).catch((e) => world.fail('장터 정리', e));
 }
