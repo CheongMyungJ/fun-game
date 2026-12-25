@@ -27,6 +27,7 @@ import { playBolt, playPop, darkness } from './mirifx.js';
 import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
 import { Mare } from './mare.js';
+import { Jine } from './jine.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -88,7 +89,7 @@ export class Game {
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
-    this.coach = new Coach(this);
+    this.jine = new Jine(this); this.coach = new Coach(this);
     this.pro = new Prologue(this);
     this.riding = new Riding(this);
     this.forms = new Forms(this); this.brush = new Brush(this);
@@ -240,7 +241,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+        this.fold.clear(); this.jine.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -253,7 +254,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+    this.fold.clear(); this.jine.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -448,7 +449,7 @@ export class Game {
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));
     net.on('pull', (m) => playPull(this, m));
-    net.on('mare', (m) => this.mare.on(m));
+    net.on('mare', (m) => this.mare.on(m)); net.on('jine', (m) => this.jine.on(m));
     net.on('evade', (m) => { const ent = E.get(m.id); if (ent) playEvade(this, ent); });
     net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
     net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });
@@ -714,7 +715,7 @@ export class Game {
     this.world.camera.updateMatrixWorld();
     const L = this.cam.look;
     if (tale) { const f = tale.focus; this._setHole(f.x, f.y, f.z, f.r); } else if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
-    if (pose && this.photo.frozen) dt = 0; else this.ents.update(dt, this.world.camera);
+    if (pose && this.photo.frozen) dt = 0; else { this.jine.pose(dt); this.ents.update(dt, this.world.camera); }
     if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt); if (this.nm.on || this.nm.talkK >= 0) this.nm.after(dt);
     this.riding.update(dt); this.angler.update(dt); this.forms.update(dt); this.wilds.update(dt, me);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
@@ -722,7 +723,7 @@ export class Game {
     this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['mare', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
+    for (const k of ['mare', 'jine', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());

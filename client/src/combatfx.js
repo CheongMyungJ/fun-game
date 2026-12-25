@@ -779,7 +779,7 @@ export function playHit(game, m) {
     strike(game, g, { dx, dz, p: Math.min(1, p + (crit ? 0.2 : 0)), color: crit ? '#ffd23a' : pal ? pal.main : '#ff8a6a', core: '#ffffff', k: 0.8 });
     if (g.last) g.last.crit = crit;
     if (sCls && dist < 24) sfx.hit(s.beast ? 'cut' : HIT_SOUND[kitOf(sCls, s.two).weapon] || 'cut', { gain: 0.26 * (1 - dist / 24), gap: 70 });
-    game.hud.damage(g, m.d, 'other');
+    if (!g.jn) game.hud.damage(g, m.d, 'other');      // 천 마디 지네에는 여럿이 달려들어 숫자가 화면을 덮는다
   }
 }
 

@@ -21,6 +21,8 @@ import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
 import { huntView, forgeView, boardView, askBoard } from './p_hunt.js';
+import { jineTime } from '@shared/jine.js';
+import { jineView } from './p_jine.js';
 import { bimuFight, bimuRank, bimuShop, askBimu, bimuReady } from './p_bimu.js';
 import { HUNT, firstLeft, growOf } from '@shared/dreamhunt.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
@@ -31,6 +33,7 @@ const ferryOpen = (id) => { const need = FERRY[id]?.need; return !need || !!stat
 
 export const GREET = {
   elder: '어서 오게. 무슨 일로 왔는가?',
+  toadkid: '쉿, 두꺼비가 자요. …어라, 한쪽 눈은 뜨고 있네.',
   child: '저 병풍요, 밤마다 그림이 조금씩 움직여요. 진짜예요!',
   painter: '백 년을 그림 속에서 살았더니 햇볕이 다 낯설구먼. 먹 좀 갈아 주겠나?',
   lump: '어이쿠, 놀랐지? 자네 눈에도 혹이 둘로 보이는구먼.',
@@ -93,6 +96,7 @@ export function npcMenu(npc) {
     if (has('fold')) t.push(['fold', '병풍 보기']);
     if (has('dream') && state.me.lv >= HUNT.lv) { t.push(['dream', '꿈사냥', firstLeft(state.hunt, Math.min(HUNT.max, state.hunt.best + 1), serverNow()) ? '!' : null]); t.push(['dforge', '꿈쇠 장비']); t.push(['drank', '순위']); }
     if (has('bimu')) { t.push(['bimu', '겨루기', bimuReady() ? '!' : null]); t.push(['bimuR', '순위']); t.push(['bimuS', '비무패']); }
+    if (has('jine')) t.push(['jine', '지네 이야기', jineTime(serverNow()).open && state.jineOver !== jineTime(serverNow()).no ? '!' : null]);
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
@@ -430,6 +434,7 @@ export function npcPanel(ctx, arg) {
       else if (tab === 'dream') content = huntView(ctx);
       else if (tab === 'dforge') content = forgeView(ctx);
       else if (tab === 'drank') content = boardView();
+      else if (tab === 'jine') content = jineView(ctx);
       else if (tab === 'bimu') content = bimuFight(ctx);
       else if (tab === 'bimuR') content = bimuRank();
       else if (tab === 'bimuS') content = bimuShop(ctx);

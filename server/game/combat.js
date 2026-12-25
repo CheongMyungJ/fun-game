@@ -25,6 +25,7 @@ import { titanWalk } from '../../shared/titan.js';
 import { SKY } from '../../shared/skyfight.js';
 import { darken } from './miri.js';
 import { soak, barred } from './skyfight.js';
+import { jineRise } from './jine.js';
 import { castArt, artOnHit, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { ringAction, ringCast, ringSaw } from './bimu.js';
 import { relicGuard } from './relics.js';
@@ -532,7 +533,8 @@ export function killPlayer(world, p, byId) {
   else if (!hadDuel) leaveSoul(world, p, byId);
 }
 
-function respawnPoint(p) {
+function respawnPoint(world, p) {
+  const by = jineRise(world, p); if (by) return by;      // 천 마디 지네와 싸우다 쓰러졌다
   if (isMiri(p.z)) return { x: STAR_CAMP.x + 1.6, z: STAR_CAMP.z + 8, r: Math.PI };
   if (isDusk(p.z)) return { x: DUSK_CAMP.x + 1.6, z: DUSK_CAMP.z + 7, r: Math.PI };      // 해거름과 미리내에는 마을이 없다. 쉼터에서 깨어난다
   let best = TOWNS[0], bestD = Infinity;
@@ -555,7 +557,7 @@ export function handleRespawn(world, p) {
   p.hp = Math.ceil(p.stats.mhp * 0.5);
   p.mp = Math.max(p.mp, Math.ceil(p.stats.mmp * 0.5));
   p.lastCombatAt = 0;
-  const pt = respawnPoint(p);
+  const pt = respawnPoint(world, p);
   world.teleport(p, pt.x, pt.z, pt.r);
   p.st &= ~ST_DEAD;
   world.send(p, { t: 'revive', id: p.id, x: r2(pt.x), z: r2(pt.z), hp: p.hp });

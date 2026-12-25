@@ -3,6 +3,7 @@ import { FIELD_EVENTS, EVENT } from '../../shared/fieldevents.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { tierAt } from '../../shared/constants.js';
 import { onRing } from '../../shared/ring.js';
+import { inJine } from '../../shared/jine.js';
 import { SPAWNS, ZONES, areaAt, walkable, inTown } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { floorReward } from '../../shared/trial.js';
@@ -34,7 +35,7 @@ function findPlace(world) {
       const a = Math.random() * Math.PI * 2, d = EVENT.dist[0] + Math.random() * (EVENT.dist[1] - EVENT.dist[0]);
       const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (!walkable(x, z) || insideSolid(x, z, 2) || inTown(x, z) || inTown(x + 14, z) || inTown(x - 14, z) || inTown(x, z + 14) || inTown(x, z - 14)) continue;
-      if (keepAway(world, x, z) || onRing(x, z, 18)) continue;
+      if (keepAway(world, x, z) || onRing(x, z, 18) || inJine(x, z, 30)) continue;
       const area = areaAt(x, z), zone = area.kind === 'zone' ? ZONES.find((o) => o.id === area.id) : null;
       if (!zone || !localKinds(x, z).length) continue;
       if ([...world.fieldEvents.values()].some((e) => Math.hypot(e.x - x, e.z - z) < 120)) continue;

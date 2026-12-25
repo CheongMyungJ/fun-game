@@ -131,7 +131,7 @@ function applyWelcome(msg) {
   state.dress = c.dress || newDress(); state.face = c.face || '';
   state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] };
   state.home = c.home || newHome(); state.room = null;
-  state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
+  state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};

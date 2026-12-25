@@ -6,6 +6,7 @@ import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
 import { stoneTop } from './stones.js';
 import { onSpot } from './nm/spots.js';
+import { inJine, JINE_PLACE, jineGround } from './jine.js';
 import { RING, RING_SET, RING_GATE, ringAt, ringDist, onRing } from './ring.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
 import { STRUCTURES, LAYOUT, DECOR } from './town.js';
@@ -230,6 +231,7 @@ export function terrainHeight(x, z) {
   }
   const dg = ringDist(x, z);        // 비무장
   if (dg < RING.flat + 12) h = lerp(h, RING.h, smoothstep(RING.flat + 11, RING.flat - 2, dg));
+  h = jineGround(x, z, h);          // 지네골
   const dp = plotDist(x, z);        // 집터
   if (dp < 11) h = lerp(h, PLOT.h, smoothstep(10.5, 1, dp));
   return dungeonHeight(x, z, h);
@@ -438,6 +440,7 @@ export function areaAt(x, z, spring = false) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
   const dn = dungeonAt(x, z);
   if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
+  if (inJine(x, z, 6)) return { kind: 'wild', id: 'jine', name: JINE_PLACE, biome: 'plains' };
   if (onRing(x, z)) return { kind: 'wild', id: 'ring', name: RING.name, biome: 'plains' };
   const camp = campAt(x, z); if (camp) return { kind: 'wild', id: 'camp', name: camp.name, biome: isMiri(z) ? 'miri' : 'dusk' };
   if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
@@ -649,7 +652,7 @@ export function generateNodes() {
       placed++;
     }
   }
-  return out.filter((n) => !onSpot(n.x, n.z) && !onRing(n.x, n.z, 3));      // 도깨비 장이 서는 빈터와 비무장은 비워 둔다
+  return out.filter((n) => !onSpot(n.x, n.z) && !onRing(n.x, n.z, 3) && !inJine(n.x, n.z, 3));      // 도깨비 장이 서는 빈터와 비무장은 비워 둔다
 }
 
 // ---------------------------------------------------------------- 마을 구조물(크기와 배치는 town.js)
@@ -746,6 +749,7 @@ export const NPCS = [
   { ...npc('painter_beomgol', '먹구름 영감', '병풍을 그린 화공', 'beomgol', -17.4, 36.2, 2.9, ['quest', 'fold'], 'painter'), after: 'w5' },      // 셋째 폭에서 걸어 나온 뒤에야 보인다
   npc('lump_beomgol', '허구', '혹 둘 달린 영감', 'beomgol', 26, -14, -P / 2, ['quest'], 'lump'),
   npc('granny_beomgol', '묘한 할미', '나이를 알 수 없는 노인', null, -56.6, 235, 0.9, ['quest', 'dosul'], 'granny', null, '범골 서쪽 언덕'),
+  npc('bori_jine', '보리', '두꺼비를 돌보는 아이', null, 270.4, -26.4, 2.92, ['jine', 'quest'], 'toadkid', null, JINE_PLACE),
   npc('judge_ring', '우렁 별감', '비무장 심판', null, ...ringAt(RING_GATE + P, 16.1), RING_GATE, ['bimu', 'quest'], 'judge', null, RING.name),
   npc('fisher_lake', '강 영감', '낚시꾼', null, 53, 70.5, 1.25, ['fish', 'quest'], 'fisher', 'fish'),
 

@@ -131,7 +131,7 @@ function objectiveGoal(o, n = 0, id = '') {
     }
     case 'track': case 'slay': case 'escort': case 'tail': case 'riddle': case 'steal': case 'courier': case 'defend': return sceneGoal(o, n, id);
     case 'chest': return nodeGoal('chest');
-    case 'event': return eventGoal();
+    case 'event': return o.kind === 'jine' ? npcGoal('bori_jine') : eventGoal();
     case 'trial': return roleGoal('trial');
     case 'hunt': return npcGoal(HUNT.npc);
     case 'shadow': return npcGoal(SHADOW.npc);
@@ -215,6 +215,7 @@ export class Navigator {
     if (!to) return false;
     if (to.quest) return this.toQuest(to.quest);
     if (to.nm) { closePanels(); if (state.nmk) { this.game.nm.walk(); return true; } events.emit('sys', { text: this.game.nm.tip(), kind: 'info' }); return false; }
+    if (to.jine) { closePanels(); this.game.jine.go(); return true; }
     if (to.photo) { closePanels(); this.game.photo.open(); return true; }
     if (to.event !== undefined) return this.toEvent(to.event);
     if (to.npc) return this.toNpc(to.npc);

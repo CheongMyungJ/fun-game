@@ -5,6 +5,7 @@ import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { SPOTS } from '@shared/nm/spots.js';
 import { RING, ringDist } from '@shared/ring.js';
+import { JINE } from '@shared/jine.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { makeToon, shading, wind, env, AIR_PARS, airGLSL } from '../models/util.js';
@@ -176,6 +177,8 @@ function colorAt(x, z, h, slope, out = _gc) {
   for (const p of SPOTS) { const d = Math.hypot(x - p.x, z - p.z); if (d > 17) continue; const w = smoothstep(15.5, 9, d + (vnoise(x / 4, z / 4, 93) - 0.5) * 6) * 0.8; if (w > ow) { ow = w; oc = COL.town; } }
   // 비무장: 사람들이 다져 놓은 마당(모래판은 arena/ground.js 가 따로 깐다)
   { const d = ringDist(x, z); if (d < RING.flat + 3) { const w = smoothstep(RING.flat + 1.5, 17, d + (vnoise(x / 4, z / 4, 92) - 0.5) * 5) * 0.94; if (w > ow) { ow = w; oc = COL.town; } } }
+  // 지네골: 풀이 말라 죽은 흙바닥(금과 자국은 models/jineground.js 가 따로 깐다)
+  { const d = Math.hypot(x - JINE.x, z - JINE.z); if (d < JINE.R + 5) { const w = smoothstep(JINE.R + 4, JINE.R - 5, d + (vnoise(x / 4, z / 4, 94) - 0.5) * 7) * 0.9; if (w > ow) { ow = w; oc = COL.loam; } } }
   // 집터: 잘 쓸어 놓은 마당. 담 밑에는 풀이 조금 남아 있다
   const pd = plotDist(x, z);
   if (pd < 2) { const w = smoothstep(1.6, -1.6, pd) * 0.94; if (w > ow) { ow = w; oc = COL.town; } }

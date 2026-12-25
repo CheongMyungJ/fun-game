@@ -164,6 +164,7 @@ add('ice_antler', { name: '얼음 뿔', type: 'mat', icon: '🦌', value: 190, d
 add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 205, desc: '겨울 병졸의 갑옷에서 떨어진 차가운 쇳조각.' });
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
 add('dream_iron', { name: '꿈쇠', type: 'mat', icon: '🌙', value: 1, bound: true, desc: '악몽이 물러간 자리에 맺히는 말랑한 쇠. 아기 불가살이 쇠동이가 제일 좋아한다. 팔거나 남에게 넘길 수 없다.' });
+add('jine_shell', { name: '지네 껍데기', type: 'mat', icon: '🛡️', value: 60, desc: '천 마디 지네의 등에서 떨어진 윤기 나는 껍데기. 침선장이 두꺼비 모자와 지네 등딱지를 지을 때 쓴다.' });
 add('star_iron', { name: '별쇠', type: 'mat', icon: '⭐', value: 1, bound: true, desc: '떨어진 별이 식으며 맺힌 쇠. 별빛 장비를 +10 너머로 강화하고, 영웅 등급의 별빛 장비를 전설로 깨우고, 전설 보물을 마지막까지 키우는 데 쓴다. 악몽 던전과 큰 지네, 끝없는 시련에서 얻는다. 팔거나 남에게 넘길 수 없다.' });
 add('winter_seal', { name: '동장군의 투구 조각', type: 'mat', icon: '❄️', value: 3200, desc: '봄볕을 받아도 녹지 않던 투구의 조각.' });
 
@@ -254,6 +255,8 @@ C('head', 'crow', '까치 삿갓', 2, 1100, 0, '침선장에게 맡겨 짓기', 
 C('back', 'jangsan', '장산범 털가죽', 3, 5000, 0, '장산범이 가끔 떨어뜨림', '희고 긴 털이 바람에 나부끼는 가죽 망토.');
 C('head', 'dongjang', '동장군의 투구', 4, 9000, 0, '동장군이 가끔 떨어뜨림', '고드름이 왕관처럼 돋은 투구.');
 C('head', 'tteok', '떡함지', 2, 1200, 0, '침선장에게 맡겨 짓기', '머리에 인 떡함지. 뛰어도 떡이 쏟아지지 않는다. 하나 달라는 이가 있으면 범인지 잘 볼 것.');
+C('head', 'toad', '두꺼비 모자', 3, 3200, 0, '지네 껍데기로 맡겨 짓기', '은혜를 갚은 두꺼비를 본뜬 모자. 머리 위에서 눈을 끔벅이는 것 같다.');
+C('back', 'jine', '지네 등딱지', 4, 7800, 0, '지네 껍데기로 맡겨 짓기', '천 마디 지네의 껍데기 석 장을 이어 등에 졌다. 양옆의 다리가 걸음에 맞춰 흔들린다.');
 C('feet', 'yagwang', '야광신', 3, 2600, 0, '침선장에게 맡겨 짓기', '달빛을 머금은 짚신. 어두울수록 발걸음이 환하다.');
 C('body', 'haedal', '해달 두루마기', 4, 9000, 0, '해거름 이야기의 마지막', '왼쪽에는 해를, 오른쪽에는 달을 수놓은 두루마기. 오누이가 하늘에서 지어 보냈다.');
 C('head', 'leaf', '호박잎 모자', 1, 1600, 0, '병풍 도장 셋', '그림 속 호박잎을 그대로 쓰고 나왔다. 가끔 무당벌레가 돌아다닌다.');
@@ -454,6 +457,8 @@ export const RECIPES = [
   R('r_c_body_maehwa', 'sew', 'craft', 8, 140, { id: 'c_body_maehwa', n: 1 }, [{ id: 'tg_hanji', n: 6 }, { id: 'jade', n: 5 }, { id: 'fox_orb', n: 6 }]),
   R('r_c_back_reed', 'sew', 'craft', 10, 180, { id: 'c_back_reed', n: 1 }, [{ id: 'straw_doll', n: 12 }, { id: 'gale_feather', n: 4 }]),
   R('r_c_head_crow', 'sew', 'craft', 11, 210, { id: 'c_head_crow', n: 1 }, [{ id: 'straw_doll', n: 10 }, { id: 'gale_feather', n: 10 }, { id: 'bamboo', n: 12 }]),
+  R('r_c_head_toad', 'sew', 'craft', 8, 160, { id: 'c_head_toad', n: 1 }, [{ id: 'jine_shell', n: 12 }, { id: 'ssuk', n: 10 }]),
+  R('r_c_back_jine', 'sew', 'craft', 8, 320, { id: 'c_back_jine', n: 1 }, [{ id: 'jine_shell', n: 30 }, { id: 'essence', n: 30 }]),
   R('r_c_head_tteok', 'sew', 'craft', 13, 240, { id: 'c_head_tteok', n: 1 }, [{ id: 'birch_log', n: 10 }, { id: 'moon_rice', n: 8 }, { id: 'susu', n: 6 }]),
   R('r_c_feet_yagwang', 'sew', 'craft', 14, 280, { id: 'c_feet_yagwang', n: 1 }, [{ id: 'glow_shoe', n: 16 }, { id: 'rotten_rope', n: 6 }]),
   R('r_c_feet_star', 'sew', 'craft', 16, 400, { id: 'c_feet_star', n: 1 }, [{ id: 'star_shard', n: 12 }, { id: 'silver_silk', n: 8 }]),

@@ -715,13 +715,14 @@ export class PlayerController {
     // 비켜선 자리에서 다시 걸어 들어가지 않는다
     if (out.move && this.game.dangers.length && !this.dodge && stepsInto(this._shyCtx(), out.move[0], out.move[1])) out.move = null;
     if (out.move && this.game.mare.active && !this.dodge && this.game.mare.bars(this.ent.x, this.ent.z, out.move[0] * 0.8, out.move[1] * 0.8)) out.move = null;
+    if (out.move && this.game.jine.b && !this.dodge && this.game.jine.bars(this.ent.x, this.ent.z, out.move[0] * 0.8, out.move[1] * 0.8)) out.move = null;
     return out;
   }
   _think() {
     const ent = this.ent, me = state.me, ents = this.game.ents, out = this._auto;
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
-    if (this.game.mare.auto(this, out)) return out;
+    if (this.game.mare.auto(this, out) || this.game.jine.auto(this, out)) return out;
     if (this.game.dun.stage?.auto(this, out)) return out;
 
     // 돌풍이 불기 전에 가까운 바위 뒤로 피한다
@@ -734,7 +735,8 @@ export class PlayerController {
     if (me.br && !state.run && (this.resting ? hp < BREATH.rest[1] : hp < BREATH.rest[0])) { if (!this.resting) events.emit('sys', { text: '숨을 고르고 다시 나섭니다.', kind: 'info' }); this.resting = true; this.autoTarget = null; return out; }
     this.resting = false;
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
-    let tgt = this.game.mare.orb(ent) || this.autoTarget;
+    const jn = this.game.jine.target(ent, this.autoTarget); if (jn === false) return out;      // 천 마디 지네: 칠 마디가 모두 땅속이면 기다린다
+    let tgt = this.game.mare.orb(ent) || jn || this.autoTarget; if (jn) this.autoTarget = jn;
     if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > 50)) tgt = null;
     if (!tgt) {
       tgt = ents.nearestEnemy(ent.x, ent.z, 32, { from: { x: anchor.x, z: anchor.z, r: 44 } });

@@ -642,7 +642,7 @@ export class Hud {
     }
     clearTimeout(el.t1); clearTimeout(el.t2);
     el.t1 = setTimeout(() => el.classList.add('out'), tap ? 6000 : 2600);
-    el.t2 = setTimeout(() => el.remove(), 3100);
+    el.t2 = setTimeout(() => el.remove(), tap ? 6500 : 3100);
     if (again) return;
     if (kind === 'warn' && !quiet) this.game.sfx.play('fail');
   }
@@ -1105,7 +1105,7 @@ export class Hud {
       this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
       return;
     }
-    this.q('.death-sub').textContent = !run ? '가까운 마을에서 다시 일어납니다' : state.run.awk ? '그림자가 물러납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
+    this.q('.death-sub').textContent = !run ? (this.game.jine.here ? '지네골 어귀에서 다시 일어나 이어 싸웁니다' : '가까운 마을에서 다시 일어납니다') : state.run.awk ? '그림자가 물러납니다' : left ? '동료가 이 층을 넘으면 다시 일어납니다' : '시련이 끝났습니다';
     this.q('.death-btn').classList.toggle('hidden', run && !left);
     this.q('.hud-death').classList.toggle('run', run);
     this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
@@ -1260,7 +1260,7 @@ export class Hud {
     const me = this.game.ents.me;
     let boss = null;
     if (me) for (const e of this.game.ents.map.values()) {
-      if (!e.strong || e.dead) continue;
+      if (!e.strong || e.dead || e.jn) continue;
       const d = Math.hypot(e.x - me.x, e.z - me.z);
       if (e.boss && d < 48 && (e.hp < e.mhp || d < 26)) { boss = e; break; }
       if (e.elite && d < 24 && e.hp < e.mhp && !boss) boss = e;      // 싸우는 정예도 큰 막대로

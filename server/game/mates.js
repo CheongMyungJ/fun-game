@@ -27,6 +27,7 @@ import { recalc } from './player.js';
 import { countItem, removeItem } from './inventory.js';
 import { rideSpeed } from './horse.js';
 import { gridOf, onTop } from './aoi.js';
+import { jineHurt } from './jine.js';
 import { r2, clamp, normAngle } from './util.js';
 
 const FAR = 32;                 // 이보다 멀어지면 곁으로 옮겨 온다
@@ -35,6 +36,7 @@ const LEAD = 0.5;               // 달리는 주인을 몇 초 앞서 내다보�
 const SIGHT = 17;               // 주인 둘레 이만큼 안의 싸움에 낀다
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const GUEST = Object.freeze({ xp: 0, day: '', n: 0 }), ownOf = (p, id) => p.mates.own[id] || GUEST;      // 천 마디 지네와 싸울 때는 아직 모르는 동료도 와서 거든다
 
 // ---------------------------------------------------------------- 저장 자료
 export function sanitizeMates(raw) {
@@ -55,7 +57,7 @@ export const mateMods = (p) => (p.band || []).filter((e) => e.rank >= 2).map((e)
 
 // ---------------------------------------------------------------- 말
 export function speak(world, e, key, force = false) {
-  const p = e.p, end = key === 'idle' || key === 'town' ? taleEnd(p.mates.own[e.mate]) : '';
+  const p = e.p, end = key === 'idle' || key === 'town' ? taleEnd(ownOf(p, e.mate)) : '';
   // 이야기를 마친 동료는 그 뒤의 이야기를 더 자주 한다
   const lines = end && Math.random() < 0.6 ? AFTER[e.mate][end] : MATES[e.mate].say[key];
   if (!lines || p.gone || (!force && world.now < p.mateSayAt)) return;
@@ -122,7 +124,7 @@ export function handleMateGift(world, p, msg) {
 
 // 지금 입어야 할 옷으로 갈아입힌다(정이 들었거나, 이야기를 마쳤거나, 옷을 골랐을 때)
 export function dressMate(world, p, id) {
-  const e = p.band.find((x) => x.mate === id), lk = wornLook(id, p.mates.own[id]);
+  const e = p.band.find((x) => x.mate === id), lk = wornLook(id, ownOf(p, id));
   if (e && e.look !== lk) { e.look = lk; world.sendNear(e, { t: 'look', id: e.id, lk }); }
 }
 export function handleMateWear(world, p, msg) {
@@ -132,7 +134,7 @@ export function handleMateWear(world, p, msg) {
 }
 
 export function bond(world, p, id, v) {
-  const m = p.mates.own[id], was = bondRank(m.xp);
+  const m = p.mates.own[id]; if (!m) return; const was = bondRank(m.xp);
   m.xp = Math.min(BOND_AT[BOND_MAX - 1], m.xp + v);
   const now = bondRank(m.xp);
   if (now === was) return;
@@ -162,7 +164,9 @@ export function mateKill(world, p, m) {
 // ---------------------------------------------------------------- 나오고 들어가기
 // 지금 곁에 있어야 할 동료들
 function wanted(p) {
-  if (p.gone || !p.mates.on.length) return [];
+  if (p.gone) return [];
+  if (p.helpN !== undefined && !p.run && !p.room) return [...p.mates.on, ...MATE_IDS.filter((id) => !p.mates.on.includes(id) && !p.home.jobs[id])].slice(0, p.helpN);      // 천 마디 지네(jine.js): 사람이 모자란 만큼 동료가 채운다
+  if (!p.mates.on.length) return [];
   if (p.room) return [];                         // 집에서는 저마다 쉰다(home.js)
   if (!p.run) return p.mates.on.slice(0, 1);
   if (!p.run.dun) return [];                     // 산군의 시련은 순위를 겨루는 곳이라 들어오지 못한다
@@ -193,9 +197,9 @@ function dismiss(world, e) {
   removePawn(world, e);
 }
 function summon(world, p, id, i) {
-  const d = MATES[id], rank = bondRank(p.mates.own[id].xp);
+  const d = MATES[id], rank = bondRank(ownOf(p, id).xp);
   const e = createPawn(world, {
-    kind: 'e', type: 'mate', mate: id, p, name: d.name, classId: d.cls, look: wornLook(id, p.mates.own[id]), x: p.x, z: p.z, r: p.r, hp: 1, owner: p.id, grid: p.grid || null, run: p.run || null,
+    kind: 'e', type: 'mate', mate: id, p, name: d.name, classId: d.cls, look: wornLook(id, ownOf(p, id)), x: p.x, z: p.z, r: p.r, hp: 1, owner: p.id, grid: p.grid || null, run: p.run || null,
     slot: i, cds: {}, busyUntil: 0, nextBasic: 0, combo: 0, seq: 0, side: i ? 1 : -1, crumbs: [], lookAt: 0, clear: true, stuck: 0, iframeUntil: 0, dodgeAt: 0, tauntUntil: 0, ultUntil: 0, soft: 0.6,
     onHurt: () => { e.hurtAt = world.now; }, onDeath: () => fall(world, e),
   });
@@ -208,7 +212,7 @@ function summon(world, p, id, i) {
 // 주인의 장비와 레벨, 정의 깊이에 맞춰 힘을 다시 셈한다
 function tune(world, e) {
   const p = e.p, d = MATES[e.mate], full = e.hp / e.mhp;
-  e.rank = bondRank(p.mates.own[e.mate].xp);
+  e.rank = bondRank(ownOf(p, e.mate).xp);
   e.lv = p.lv;
   e.atk = p.stats.atk * d.f.atk * (1 + 0.07 * (e.rank - 1));
   e.guard = p.stats.def * d.f.def;
@@ -305,9 +309,9 @@ const unride = (world, e) => { e.ride = ''; world.sendNear(e, { t: 'ride', id: e
 // 끼어들 싸움: 주인이나 동료를 노리거나, 주인이 이미 때린 몬스터
 function foes(world, e) {
   const p = e.p, out = [];
-  for (const m of monstersNear(world, e, p.x, p.z, SIGHT)) {
+  for (const m of monstersNear(world, e, p.x, p.z, p.jineIn ? 30 : SIGHT)) {
     if (m.state === 'idle' || m.state === 'return' || m.diving) continue;
-    if (e.run || m.sc || m.target === p.id || m.dmgBy.has(p.id) || p.band.some((b) => b.id === m.target)) out.push(m);
+    if (e.run || m.jine || m.sc || m.target === p.id || m.dmgBy.has(p.id) || p.band.some((b) => b.id === m.target)) out.push(m);
   }
   return out;
 }
@@ -317,6 +321,7 @@ function choose(e, list) {
   for (const m of list) {
     let s = dist(e, m) - (m === e.foe ? 3 : 0) - (m.id === p.hitId ? 5 : 0);
     if (d.cut && (m.def.boss || m.def.elite)) s -= 5;
+    if (m.jine) { if (m.armor) s += 60; else if (m.joint === undefined) s -= 16; else { s += m.id === p.hitId ? 8 : 0; for (const o of p.band) if (o !== e && o.foe === m) s += 7; } }      // 저마다 다른 마디를 맡고, 머리가 떨어지면 머리로
     if (m.orb) s -= 9;      // 악몽의 우두머리에게 굴러가는 구슬부터
     if (d.cls === 'swordsman' && m.target === p.id) s -= 6;
     if (s < bs) { bs = s; best = m; }
@@ -362,14 +367,14 @@ export function mateHit(world, e, m, h, k, fromX, fromZ, r) {
   if (m.frail) mul *= 1 + m.frail;
   if (m.grow) mul *= thick(m);
   if (m.armor) { mul *= 1 - m.armor; block = true; }
-  if (back) mul *= COMBAT.backDmg;
+  if (m.jine) ; else if (back) mul *= COMBAT.backDmg;
   else if (m.def.guard && m.state === 'chase' && now >= m.stunUntil) { mul *= 1 - m.def.guard; block = true; }
   const crit = Math.random() < 0.1, dmg = calcDamage(e.atk, mul, m.def.def, crit, Math.random(), CRIT_MULT);
-  m.hp -= dmg;
+  if (m.jine) jineHurt(world, p, m, dmg, e); else m.hp -= dmg;
   m.dmgBy.set(p.id, (m.dmgBy.get(p.id) || 0) + dmg);
   if (m.ev) eventHit(world, p, m, dmg);
   const msg = { t: 'hit', s: e.id, g: m.id, d: dmg, c: crit ? 1 : 0, hp: Math.max(0, m.hp), k };
-  if (back) msg.b = 1; else if (block) msg.b = 2;
+  if (back && !m.jine) msg.b = 1; else if (block) msg.b = 2;
   if (m.hp <= 0) { world.sendNear(m, msg); return killMonster(world, m, p); }
   addPoise(world, p, m, h.mult * 0.4 + (h.stun || 0));
   checkPhase(world, m); if (m.def.cap) capHurt(world, m);
@@ -437,6 +442,17 @@ function tryDodge(world, e, now, list) {
     }
   }
   return false;
+}
+
+// 지네의 공격이 닿기 직전에 몸을 뺀다(jine.js)
+export function mateRoll(world, e, b) {
+  const now = world.now; if (now < e.dodgeAt || e.dead || e.gone || Math.random() > MATES[e.mate].dodge * 1.25) return;
+  const out = Math.atan2(e.x - b.x, e.z - b.z) + (Math.random() - 0.5) * 1.2;
+  for (const t of [0, 0.9, -0.9, 1.8, -1.8]) {
+    const r = out + t; if (!canStand(e, e.x + Math.sin(r) * 3, e.z + Math.cos(r) * 3)) continue;
+    e.dodgeAt = now + 1500; e.seq++; e.r = r; e.dash = { r, v: DODGE.dist * 0.85 / DODGE.dur, from: now, to: now + DODGE.dur * 1000 }; e.iframeUntil = now + 520; e.busyUntil = now + DODGE.dur * 1000 + 60;
+    return world.sendNear(e, { t: 'cast', id: e.id, k: 'dodge', x: r2(e.x), z: r2(e.z), r: r2(normAngle(r)) });
+  }
 }
 
 function fight(world, e, m, list, now, dt) {
@@ -513,7 +529,7 @@ function tickMate(world, e, now, dt) {
     e.scanAt = now + 200;
     e.list = riding ? [] : foes(world, e);
     const was = e.foe;
-    e.foe = dist(e, p) > 22 ? null : choose(e, e.list);
+    e.foe = dist(e, p) > (p.jineIn ? 34 : 22) ? null : choose(e, e.list);
     if (e.foe && !was) {
       if (now > (p.mateFightAt || 0)) { p.mateFightAt = now + 24000; speak(world, e, e.foe.def.boss || e.foe.def.elite ? 'strong' : 'fight'); }
       world.setSt(e, e.st | ST_COMBAT);
@@ -522,16 +538,17 @@ function tickMate(world, e, now, dt) {
   }
   if (tryDodge(world, e, now, e.run?.tt && !onTop(e) ? [...(e.list || []), e.run.tt.m] : e.list || [])) return;
   if (now < e.busyUntil) return;
+  if (e.goTo && now < e.goTo.until) { if (Math.hypot(e.x - e.goTo.x, e.z - e.goTo.z) > e.goTo.r) return void step(world, e, e.goTo.x, e.goTo.z, RUN_SPEED * 1.1, dt); }      // 두꺼비의 숨 안으로
   const heal = e.kit.find((s) => s.k === 'heal');
   if (heal && now >= (e.cds.heal || 0) && !riding && tryHeal(world, e, now, heal)) return;
   const m = e.foe;
-  if (m && !m.dead && !m.diving && m.state !== 'return' && dist(m, p) < SIGHT + 5) return fight(world, e, m, e.list, now, dt);
+  if (m && !m.dead && !m.diving && m.state !== 'return' && dist(m, p) < (m.jine ? 34 : SIGHT + 5) && !(e.goTo && now < e.goTo.until && Math.hypot(m.x - e.goTo.x, m.z - e.goTo.z) > e.goTo.r + 3.5)) return fight(world, e, m, e.list, now, dt);
   follow(world, e, now, dt);
 }
 
 // 1초마다: 나오고 들어가기, 회복, 말 걸기
 export function matesSecond(world, p, now) {
-  if (!p.band.length && !p.mates.on.length) return;
+  if (!p.band.length && !p.mates.on.length && p.helpN === undefined) return;
   syncBand(world, p);
   if (p.matesAt && now >= p.matesAt) { p.matesAt = 0; send(world, p); }
   if (!p.band.length) return;

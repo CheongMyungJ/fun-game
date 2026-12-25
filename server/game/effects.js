@@ -17,6 +17,7 @@ import { huntEvade, huntBroke, calfRush } from './dreamhunt.js';
 import { SKY } from '../../shared/skyfight.js';
 import { relicHit, relicFell, relicEvade, relicDodge, relicHurt, relicTick } from './relics.js';
 import { capHurt, thick } from './miri.js';
+import { jineHurt } from './jine.js';
 import { normAngle } from './util.js';
 
 const has = (p, id) => p.fx[id] || 0;
@@ -102,7 +103,7 @@ export function strike(world, p, m, mult, o = {}) {
   let back = false, block = false;
   const caught = m.st & ST_SHAM;        // 허수아비인 척하던 놈을 먼저 알아보았다
   if (caught) k *= 1.8;
-  if (kind !== 'fx' && m.state !== 'idle' && !m.def.flee) {
+  if (kind !== 'fx' && m.state !== 'idle' && !m.def.flee && !m.jine) {
     back = Math.abs(normAngle(Math.atan2(p.x - m.x, p.z - m.z) - m.r)) > (COMBAT.backDeg * Math.PI) / 180;
     if (back) k *= COMBAT.backDmg;
     // 앞을 막는 몬스터: 공격을 준비하거나 마친 틈, 기절했을 때는 막지 못한다
@@ -117,7 +118,7 @@ export function strike(world, p, m, mult, o = {}) {
   const crit = Math.random() < s.crit + (o.crit || 0);
   const dmg = calcDamage(s.atk, k, m.def.def, crit, Math.random(), CRIT_MULT + mods.critd);
   p.lastCombatAt = now; p.hitId = m.id;
-  m.hp -= dmg;
+  if (m.jine) jineHurt(world, p, m, dmg); else m.hp -= dmg;      // 천 마디 지네는 레벨과 상관없는 셈으로 다친다
   m.dmgBy.set(p.id, (m.dmgBy.get(p.id) || 0) + dmg);
   if (m.ev) eventHit(world, p, m, dmg);
   const leech = mods.leech + (o.leech || 0);

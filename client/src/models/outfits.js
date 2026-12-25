@@ -1302,6 +1302,42 @@ COSTUME.head.tteok = (s) => {
     B.orb(0.24 * R, '#fffdf4', { ...o, pos: H(0, y0 + 1.36, 0), scale: [1.15, 0.7, 1], color2: '#ffffff' }, 11, 7); B.orb(0.07 * R, '#e8483f', { ...o, pos: H(0, y0 + 1.51, 0.03), scale: [1, 0.5, 1] }, 8, 5);
   });
 };
+// 두꺼비 모자: 눈두덩이 불룩한 두꺼비가 머리를 덮고 앉아 있다. 이마 위로 앞발을 모았다
+COSTUME.head.toad = (s) => {
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, H = (x, y, z) => headAt(ctx, x, y, z - 0.07), G = '#6f9a44', G2 = '#a8cc62', BL = '#f4e6b4';
+    B.lathe([[1.17, 0], [1.25, 0.1], [1.24, 0.3], [1.12, 0.56], [0.88, 0.78], [0.54, 0.93], [0.2, 0.985], [0, 0.99]].map(([r, y]) => [r * R, y * R]), 34, G, { ...o, pos: H(0, 0.42, 0), color2: G2 });
+    B.add(new THREE.TorusGeometry(1.17 * R, 0.085 * R, 8, 34), BL, { ...o, rot: [PI / 2, 0, 0], pos: H(0, 0.42, 0) });
+    // 입: 옆까지 길게 찢어진 입술
+    const lip = Array.from({ length: 17 }, (_, i) => { const a = (i / 16 - 0.5) * 2.5, u = Math.abs(i / 8 - 1); return { p: H(Math.sin(a) * 1.265, 0.62 + 0.15 * u * u, Math.cos(a) * 1.265), r: 0.035 * R * (1.1 - 0.5 * u), col: '#4a5e2c' }; }); B.sweep(lip, { ...o, seg: 6, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    for (const q of [1, -1]) {
+      B.orb(0.4 * R, G, { ...o, pos: H(q * 0.6, 1.24, 0.5), scale: [1, 0.98, 0.95], color2: G2 }, 18, 12); B.orb(0.29 * R, '#ffcf4a', { ...o, pos: H(q * 0.68, 1.3, 0.72), scale: [0.95, 0.9, 0.72] }, 16, 10); B.orb(0.15 * R, '#231a14', { ...o, pos: H(q * 0.72, 1.3, 0.885), scale: [1.35, 0.62, 0.45] }, 12, 8); B.orb(0.045 * R, '#ffffff', { ...o, pos: H(q * 0.64, 1.38, 0.945) }, 7, 5);
+      B.sweep(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * PI; return { p: H(q * 0.68 + Math.cos(a) * 0.3, 1.33 + Math.sin(a) * 0.2, 0.74 + 0.13 * Math.sin(a)), r: 0.055 * R, col: '#4f7430' }; }), { ...o, seg: 6, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+      B.orb(0.03 * R, '#4a5e2c', { ...o, pos: H(q * 0.14, 0.93, 1.13) }, 7, 5);
+      // 앞발: 볼 옆으로 내려와 이마 띠를 짚는다
+      B.sweep([[1.14, 0.7, 0.3, 0.2], [1.34, 0.42, 0.42, 0.17], [1.24, 0.16, 0.62, 0.12]].map(([x, y, z, r], i) => ({ p: H(q * x, y, z), r: r * R, col: i ? G2 : G })), { ...o, seg: 9, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); for (const t of [-1, 0, 1]) B.orb(0.075 * R, '#ff9a5a', { ...o, pos: H(q * (1.23 + t * 0.02), 0.06 - Math.abs(t) * -0.03, 0.68 + t * 0.12), scale: [0.8, 0.7, 1.2] }, 8, 6);
+    }
+    // 등의 돌기와 사마귀
+    for (const [a, y, r, c] of [[2.4, 1.02, 0.12, 0], [3.0, 1.2, 0.15, 1], [3.7, 1.0, 0.13, 0], [2.0, 0.78, 0.09, 1], [4.2, 0.8, 0.1, 1], [3.14, 0.84, 0.11, 0], [2.7, 0.66, 0.08, 1], [3.6, 0.66, 0.08, 1], [1.5, 1.1, 0.08, 0], [4.8, 1.1, 0.08, 0], [0.5, 1.33, 0.06, 1], [5.7, 1.35, 0.06, 0]]) { const w = y > 1.15 ? 0.74 : y > 0.9 ? 1.05 : 1.22; B.orb(r * R, c ? '#ff9a5a' : '#c8e07a', { ...o, pos: H(Math.sin(a) * w, y + (w < 0.8 ? 0.06 : 0), Math.cos(a) * w), scale: [1, 0.8, 1] }, 9, 6); }
+  });
+};
+// 지네 등딱지: 옻칠한 듯한 등딱지 석 장을 아래로 겹쳐 지고, 양옆으로 갈고리 다리가 오므려 있다
+COSTUME.back.jine = (s) => {
+  s.extras.push((B, ctx) => {
+    const o = { bone: 'chest' }, Z = -0.165; strap(B, ctx, '#7a1f30');
+    for (let j = 2; j >= 0; j--) { const y0 = 0.17 - j * 0.155, W = 0.172 - j * 0.02, dz = -0.012 + j * 0.016, tip = 0.2 - j * 0.01, nu = 8, nv = 16;
+      const f = (u, v) => { const a = (v - 0.5) * PI, w = W * (0.86 + 0.16 * Math.sin(u * PI * 0.62)); return [Math.sin(a) * w, y0 + 0.02 - u * tip - 0.03 * Math.abs(Math.sin(a)) * u, Z + dz - Math.cos(a) * 0.07 * (0.8 + 0.35 * u) - 0.016 * u]; }, P = [], K = [], I = [], c1 = new THREE.Color();
+      for (const [th, inn] of [[0, 0], [0.012, 1]]) for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const u = i / nu, v = k / nv, q = f(u, v), a = (v - 0.5) * PI; P.push(q[0] - Math.sin(a) * th, q[1], q[2] + Math.cos(a) * th); const e = u > 0.86 || v < 0.06 || v > 0.94, r = Math.abs(v - 0.5) < 0.05; c1.set(inn ? '#5a1826' : e ? '#ff6a4a' : r ? '#c8283a' : mix('#2a3570', '#18204a', u * 0.8 + 0.2 * Math.sin(v * 20))); K.push(c1.r, c1.g, c1.b); }
+      const M = nv + 1, N = (nu + 1) * M; for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) { const a = i * M + k; I.push(a, a + 1, a + M, a + 1, a + M + 1, a + M, N + a, N + a + M, N + a + 1, N + a + 1, N + a + M, N + a + M + 1); } for (let k = 0; k < nv; k++) { const a = nu * M + k; I.push(a, a + 1, N + a, a + 1, N + a + 1, N + a); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); B.add(g, null, o);
+      B.cone(0.018, 0.07, 7, '#ff8a5a', { ...o, pos: [0, y0 - tip * 0.62, Z + dz - 0.108], rot: [-2.3, 0, 0], color2: '#c8283a' });
+      // 다리 한 쌍
+      for (const q of [1, -1]) for (const e of [0, 1]) { const y = y0 - 0.045 - e * 0.075, k = 1 - j * 0.1; B.sweep([[0.9, 0, 0.0, 0.017], [1.28, 0.02, -0.01, 0.02], [1.5, -0.035, 0.03, 0.016], [1.5, -0.1, 0.07, 0.01], [1.42, -0.145, 0.095, 0.002]].map(([x, dy, z, r], i) => ({ p: [q * x * W, y + dy * k, Z + dz + 0.01 + z * k], r: r * k, col: i > 3 ? '#3a1220' : i === 2 ? '#e8662c' : '#ffb338' })), { ...o, seg: 7, ref: [0, 0, 1], capStart: 'round', capEnd: 'point' }); }
+    }
+    // 어깨 위로 뻗은 더듬이
+    for (const q of [1, -1]) B.sweep(Array.from({ length: 12 }, (_, i) => { const t = i / 11; return { p: [q * (0.05 + 0.17 * t + 0.05 * Math.sin(t * 3)), 0.17 + 0.36 * Math.sin(t * 1.75), Z - 0.06 - 0.12 * t + 0.14 * t * t], r: 0.0135 * (1 - t * 0.72) + (i % 2) * 0.0025, col: i % 2 ? '#e8462f' : '#ffb338' }; }), { ...o, seg: 7, ref: [0, 0, 1], capStart: 'round', capEnd: 'point' });
+  });
+};
 // 야광신: 도깨비불이 엮인 짚신
 const glowShoe = (B, ctx, ft, a, lit) => {
   if (!lit) {

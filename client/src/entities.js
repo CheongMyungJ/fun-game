@@ -30,6 +30,7 @@ import { angleDiff, clamp } from '@shared/noise.js';
 import { baseAt, topAt, floorAt, heightAt, normalAt } from './engine/terrain.js';
 import { resolveCollision } from './engine/scatter.js';
 import { state, events, countItem, serverNow } from './state.js';
+import { jineSolid } from '@shared/jine.js';
 import { uiIcon } from './ui/icons.js';
 import { mark } from './ui/marks.js';
 
@@ -152,7 +153,7 @@ export class Entities {
   // 그 몸이 딛고 선 높이. 섬거북 싸움에서는 땅과 등, 두 층이 겹쳐 있다
   floorOf(ent) { return ent.leapY ?? ent.altY ?? Math.max(floorAt(ent.x, ent.z, ent.deck), -0.9); }
   // 내가 칠 수 있는 몬스터인가: 같은 층에 있고, 몸이 과녁인 것
-  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.deck === !this.me?.deck; }
+  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.deck === !this.me?.deck && (!ent.jn || jineSolid(ent)); }
 
   spawnNpcs() {
     for (const n of NPCS) {
@@ -234,7 +235,7 @@ export class Entities {
         if (ent.strong) this.setPoise(ent, e.po || 0);
         if (def.look.arch === 'orb') (this.game.mare.orbs ||= new Map()).set(ent.id, e.by || 0);
         ent.mare = !!e.mr; if (e.mr) ent.plate?.classList.add('mare');
-        this.game.dun.stage?.bind(ent);
+        this.game.dun.stage?.bind(ent); if (def.look.arch === 'jine') { ent.tj = e.jy || 0; this.game.jine.bind(ent); }
       } else if (e.k === 'n') {
         const def = NODE_TYPES[e.m];
         ent.def = def; ent.nid = e.m; ent.name = def.name; ent.up = e.up !== 0; ent.radius = 0.8;
@@ -451,7 +452,7 @@ export class Entities {
       const s = list[i];
       const ent = this.map.get(s[0]);
       if (!ent || ent.isMe) continue;
-      ent.tx = s[1]; ent.tz = s[2]; ent.tr = s[3]; ent.m = s[4]; if (ent.kind === 'p') ent.wantY = s[5];
+      ent.tx = s[1]; ent.tz = s[2]; ent.tr = s[3]; ent.m = s[4]; if (ent.kind === 'p') ent.wantY = s[5]; else if (s[5] !== undefined) ent.tj = s[5];
     }
   }
 
@@ -680,7 +681,7 @@ export class Entities {
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
-      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost && !ent.fake) {
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost && !ent.fake && !(ent.jn && Math.abs(ent.yOff) > 0.4)) {
         if (ent.altY !== undefined) { const g = floorAt(ent.x, ent.z, ent.deck), k = 1 - Math.min(0.75, (ent.y - g) / 26); if (ent.beast !== 'su' && g > -0.2) this.contact.add(ent.x, g, ent.z, 0.62 * k); }
         else if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
         else {

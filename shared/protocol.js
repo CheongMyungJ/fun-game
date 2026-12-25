@@ -132,6 +132,9 @@
 //  haz       { id, x, z, rad, dur, sk?, cut? }  우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다. sk 모습(palm, rock, thorn 저주의 가시), cut 최대 체력에 견준 피해
 //  mare      { s, id, k, … }                   악몽의 우두머리가 쓰는 새 공격(shared/mare.js). go 시작(x, z 한가운데, at 시작 시각, a 방향·틈, pts 자리, who 겨눈 이), drop 불씨가 떨어진 자리,
 //                                               back 불씨를 되돌려 줌, pool 고인 자리 하나, gone 꺼진 가짜 자리, eat 구슬을 삼킴, stop 그침, bloom 검은 꽃이 핌, rise 들판의 악몽이 나타남
+//  jine      { s, … }                          천 마디 지네(shared/jine.js). soon·open 알림(at, until) / set 지금 모습 통째로 / rise 솟아오름 / go 공격 시작(k 와 자리 pts, 방향 r, 때 w) / stop 거둠
+//                                              cut 마디가 끊김(i, n 끊긴 수, back 다시 붙는 때) / back 다시 붙음 / down 머리가 붙들림(until) / up 다시 일어섬(won, round) / toad 두꺼비가 뛰는 곳
+//                                              mist·clear 붉은 안개 / hp 최대 체력이 바뀜 / end 끝(win) / pay 내 몫(got, gold, xp, share, top) / news 누가 이겼다 / here·home 오고 감. 보낼 때 { a: 'go' | 'back' }
 //  phase     { id, p, text? }                  우두머리가 p 번째 단계로 넘어감. p 가 0 이면 처음으로 돌아감
 //  zone      { id, k:'trap'|'well'|'ward'|'decoy'|'pin'|'twister'|'bloom', o: 놓은 사람, x, z, rad, arm, until, vx?, vz? }   기술이 땅에 남긴 것. vx, vz: 흘러가는 빠르기
 //  zoneEnd   { id, b }                         그것이 사라짐. b: 터지며 끝났으면 1

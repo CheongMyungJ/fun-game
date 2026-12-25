@@ -493,6 +493,18 @@ export const MONSTERS = {
   mare_orb: {
     name: '맺힌 구슬', still: true, lv: 42, hp: 9000, atk: 0, def: 20, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 0.85, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'orb', h: 1.9 },
   },
+  // 천 마디 지네(shared/jine.js, server/game/jine.js). 체력은 싸움터에 모인 사람 수로 정해진다
+  jine: {
+    name: '천 마디 지네', still: true, boss: true, lv: 40, hp: 1000, atk: 0, def: 10, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 1.7, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'jine', part: 'head', h: 2.4 },
+  },
+  jine_seg: {
+    name: '지네의 마디', still: true, lv: 40, hp: 1000, atk: 0, def: 10, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 1.45, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'jine', part: 'seg', h: 1.7 },
+  },
+  // 은혜 갚은 두꺼비: 지네골에 살며, 지네가 나타나면 함께 싸운다
+  bigtoad: {
+    name: '은혜 갚은 두꺼비', lv: 40, hp: 1, atk: 0, def: 0, xp: 0, gold: [0, 0], speed: 4, aggro: 0, leash: 999, radius: 2, attacks: [], drops: [], eq: { p: 0, tier: 6 }, ally: true,
+    look: { arch: 'quad', toad: true, big: true, scale: 2.7, body: '#5f8a4a', belly: '#f4ecc8', eyes: '#ffd23a', glow: '#8ae8d0' },
+  },
   geobuk_leg: {
     name: '섬거북의 다리', still: true, lv: 30, hp: 26000, atk: 0, def: 30, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 2.1, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'part', part: 'leg', h: 5 },
   },

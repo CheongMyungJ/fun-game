@@ -96,6 +96,7 @@ export const state = {
   run: null,          // 진행 중인 시련 { f, start, m, boons, phase, lv, boss, at, until, left, w, ws, ch, picks, wait, down }
   events: new Map(),  // 돌발 사건 { id → { id, k, x, z, lv, until, v } }
   ins: cleanInsight(null),      // 깨달음(shared/insight.js)
+  jn: { day: '', n: 0, t: 0 }, jineOver: 0,      // 천 마디 지네를 잡은 기록(shared/jine.js), 화면이 아는 마지막으로 끝난 차례
   hunt: cleanHunt(null),        // 꿈사냥 기록(shared/dreamhunt.js)
   bimu: cleanBimu(null, 'swordsman'),   // 비무 대회 기록(shared/bimu.js)
   tidy: newTidy(),              // 장비 자동 정리 설정(shared/tidy.js)

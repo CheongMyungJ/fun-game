@@ -153,6 +153,14 @@ async function build() {
       });
     }
   }
+  if (want('jine')) {        // 천 마디 지네의 온몸. arc=휘는 정도  f=마디마다의 모습(예: 0,1,3)  open=1 머리가 떨어진 모습
+    const J = await imp(() => import('../src/models/jine.js')), D = await imp(() => import('@shared/monsters.js')), R = await imp(() => import('@shared/jine.js'));
+    if (J && D && R) row('jine', ['body'], () => 30, () => {
+      const g = new THREE.Group(), arc = num('arc', 1), f = (Q.get('f') || '').split(',').map(Number), ms = [], N = R.JINE.n, at = (s) => { const u = s / 32; return [Math.sin(u * 5.4 * arc) * 5.2 * arc, (s - 14) * -0.82]; };
+      for (let i = -1; i < N; i++) { const m = J.createJine(D.MONSTERS[i < 0 ? 'jine' : 'jine_seg'], i < 0 ? 'head' : i === N - 1 ? 'tail' : 'seg'), s = i < 0 ? 0 : R.JINE.first + R.JINE.gap * i, [x, z] = at(s), [a, b] = at(s - 1.2), [c, d] = at(s + 1.2); m.group.position.set(x, 0, z); m.group.rotation.y = Math.atan2(a - c, b - d); m.wave = i + 1; m.setForm(i < 0 ? (num('open', 0) ? 8 : 0) : f[i] || 0, true); if (num('open', 0) && i < 0) m.lim = 1; g.add(m.group); ms.push(m); }
+      const h = ms[0]; return { obj: g, model: { group: g, update: (dt) => ms.forEach((m) => m.update(dt)), setMove: (v) => ms.forEach((m) => m.setMove(v)), play: (...a) => h.play(...a), setDead: (v) => ms.forEach((m) => m.setDead(v)) }, h: 2.4 };
+    });
+  }
   if (want('horses')) {
     // tack=0..3 마구 단계,  only=털빛,  rider=직업 이면 사람을 태운다
     const R = await imp(() => import('../src/models/horse.js'));

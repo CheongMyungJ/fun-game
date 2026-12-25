@@ -24,6 +24,7 @@ import { updateDungeons } from './dungeon.js';
 import { proJoinWorld } from './prologue.js';
 import { updateEvents, eventMsg } from './events.js';
 import { updateNight, marketMsg } from './nightmarket.js';
+import { jineInit, jineTick, jineSecond } from './jine.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
 import { createHerds, updateHorses, herdsSecond, horseMsg, dismount, endTame } from './horse.js';
@@ -111,6 +112,7 @@ export class World {
       this.grid.add(node);
     }
     createHerds(this);
+    jineInit(this);
     createShells(this);
     this.booting = false;
   }
@@ -250,6 +252,7 @@ export class World {
       if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
       if (e.phase) o.ph = e.phase;
       if (e.form) o.fm = e.form;
+      if (e.jy) o.jy = e.jy;
       if (e.mare) o.mr = 1;
       return o;
     }
@@ -393,6 +396,7 @@ export class World {
     // 하나가 잘못돼도 나머지 세계는 계속 돌아가게 따로 감싼다
     for (const p of this.players.values()) { try { updatePlayer(this, p, now, dt); updateEffects(this, p, now); } catch (e) { this.fail('플레이어 갱신', e); } }
     for (const m of this.monsters.values()) if (m.awake) { try { updateMonster(this, m, now, dt); } catch (e) { this.fail('몬스터 갱신', e); } }
+    if (this.jine.b) { try { jineTick(this, now, dt); } catch (e) { this.fail('천 마디 지네', e); } }
     try { updateArts(this, now, dt); } catch (e) { this.zones.length = 0; this.fail('기술 갱신', e); }
     if (this.projectiles.length) { try { updateProjectiles(this, now, dt); } catch (e) { this.projectiles.length = 0; this.fail('탄 갱신', e); } }
     if (this.runs.size) { try { updateDungeons(this, now); } catch (e) { this.fail('던전 갱신', e); } }
@@ -433,12 +437,13 @@ export class World {
             (enter ||= []).push(this.entityMsg(e));
           } else {
             vis.add(e.id);
-            if (e.moved) (snap ||= []).push([e.id, r2(e.x), r2(e.z), r2(e.r), e.mv]);
+            if (e.moved) (snap ||= []).push(e.jy === undefined ? [e.id, r2(e.x), r2(e.z), r2(e.r), e.mv] : [e.id, r2(e.x), r2(e.z), r2(e.r), e.mv, e.jy]);      // jy: 솟구치고 파고드는 지네의 높이
           }
         }
       };
       gridOf(this, p).forNear(p.cell, look);
       if (p.run) { otherLayer(p)?.forNear(p.cell, look); if (p.run.show) look(p.run.show); }      // show: 어디에 있든 늘 보이는 것(섬거북)
+      if (p.jineIn && !p.grid && this.jine.b) look(this.jine.b.show);
       let leave = null;
       for (const id of known) if (!vis.has(id)) (leave ||= []).push(id);
       if (leave) {
@@ -482,6 +487,7 @@ export class World {
     try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
     try { updateBimuQueue(this, now); bimuSecond(this); } catch (e) { this.fail('비무 대회', e); }
     try { updateNight(this, now); } catch (e) { this.fail('도깨비 장', e); }
+    try { jineSecond(this, now); } catch (e) { this.fail('천 마디 지네', e); }
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);
     if (day !== this.day) {

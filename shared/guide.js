@@ -24,6 +24,7 @@ import { SOUL, WANDERERS } from './trace.js';
 import { HUNT, weekDream, depthName, dayIronLeft } from './dreamhunt.js';
 import { INSIGHT, insightLeft, insightCost } from './insight.js';
 import { BIMU, tierOf, bimuLeft } from './bimu.js';
+import { JINE, JINE_NAME, jineTime } from './jine.js';
 import { RELICS, RELIC_IDS, makeCost } from './relics.js';
 import { josa } from './josa.js';
 
@@ -111,6 +112,12 @@ export const ACTS = [
     } },
   { id: 'guild', lv: GUILD.minLv, cat: 'folk', ic: 'g_guild', c: '#9ab4ff', name: '문파', line: '뜻이 맞는 사람들과 주간 의뢰를 함께 채운다', look: (S) => ({ k: S.guild ? 'free' : 'new', t: S.guild ? `「${S.guild.n}」 레벨 ${S.guild.lv}` : '들어가거나 새로 세울 수 있습니다', go: { panel: 'people', arg: 'guild' } }) },
   { id: 'awaken', lv: AWAKEN_LV, cat: 'fight', ic: 'g_awaken', c: '#b89aff', name: '직업 각성', line: '제 그림자와 겨루어 두 번째 무기를 얻는다', look: (S) => start(S, ['k1', 'k2', 'k3', 'k4']) || { k: 'off' } },
+  { id: 'jine', lv: JINE.lv, cat: 'fight', ic: 'g_jine', c: '#ff6a5a', name: JINE_NAME, line: '한 시간마다 지네골에 나타나는 거대한 지네를 함께 잡는다',
+    look(S, now) {
+      const T = jineTime(now), n = S.jn?.day === dayKey(now) ? S.jn.n : 0, of = JINE.day, over = T.open && S.jineOver === T.no, live = T.open && !over;
+      if (live) return { k: 'now', t: '지금 지네골에 나타났습니다', n: Math.min(n, of), of, until: T.at + JINE.stay * 1000, go: { jine: 1 } };
+      const left = over ? T.at + JINE.every * 1000 - now : T.left; return { k: n >= of ? 'done' : 'day', t: `다음은 ${mins(left)} 뒤`, n: Math.min(n, of), of, go: { npc: 'bori_jine' } };
+    } },
   { id: 'bimu', lv: BIMU.lv, cat: 'fight', ic: 'g_bimu', c: '#ff7a6a', name: '비무 대회', line: '레벨도 장비도 두고, 솜씨로만 겨루는 세 판 두 승',
     look(S, now) {
       const b = S.bimu, go = { panel: 'bimu' }; if (!b) return { k: 'off' }; if (b.last || (b.wk && b.wn && b.wk !== weekKey(now))) return { k: 'ready', t: '지난주 급수의 상 받기', go };
@@ -135,7 +142,7 @@ export const ACT_BY_ID = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 const RANK = { ready: 100, now: 88, new: 70, day: 56, free: 18, done: 0, off: -1 };
 // 추천 순서를 더 밀거나 당긴다
-const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, insight: -4, relic: 1 };
+const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, jine: 6, insight: -4, relic: 1 };
 export function guideOf(S, now) {
   const list = ACTS.filter((a) => a.lv <= S.me.lv).map((a) => ({ a, ...a.look(S, now) })).filter((x) => x.k !== 'off');
   for (const x of list) { x.w = RANK[x.k] + (PUSH[x.a.id] || 0) + (x.k === 'new' ? Math.max(-14, (x.a.lv - S.me.lv) * 0.8) : 0); if (x.a.id === 'boss' && !x.up) x.w = 1; if (!x.go) x.w = Math.min(x.w, 5); }

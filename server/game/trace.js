@@ -9,6 +9,7 @@ import { NPCS, areaAt } from '../../shared/world.js';
 import { CLASSES } from '../../shared/classes.js';
 import { xpToNext } from '../../shared/formulas.js';
 import { dayKey } from '../../shared/daily.js';
+import { inJine } from '../../shared/jine.js';
 import { ST_GATHER } from '../../shared/protocol.js';
 import { josa } from '../../shared/josa.js';
 import { stopLife } from './life.js';
@@ -58,7 +59,7 @@ export function traceJoin(world, p) {
 function drop(world, s) { T(world).souls.delete(s.id); world.sendAll({ t: 'tr', s: 'del', id: s.id }); }
 // 들판에서 쓰러졌을 때. 한 사람의 넋은 하나만 남는다
 export function leaveSoul(world, p, byId) {
-  if (p.run || p.grid || p.room || p.duel || p.pro?.on) return;
+  if (p.run || p.grid || p.room || p.duel || p.pro?.on || (world.jine?.b && inJine(p.x, p.z, 14))) return;
   const t = T(world), m = byId ? world.monsters?.get(byId) : null;
   for (const s of t.souls.values()) if (s.char === p.charId) drop(world, s);
   while (t.souls.size >= SOUL.max) drop(world, t.souls.values().next().value);

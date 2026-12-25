@@ -17,6 +17,8 @@ import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
 import { SPOTS } from '@shared/nm/spots.js';
 import { RING, onRing } from '@shared/ring.js';
+import { JINE, inJine } from '@shared/jine.js';
+import { jineGround, STONES } from '../models/jineground.js';
 import { ringGround } from '../arena/ground.js';
 import '../models/ringside.js';
 import { wildAt } from '@shared/forms.js';
@@ -217,6 +219,7 @@ function nearStructure(x, z) {
   if (wildAt(x, z)) return true;             // 선바위와 숨은 자리
   for (const p of SPOTS) if (Math.hypot(x - p.x, z - p.z) < 17.5) return true;      // 도깨비 장이 서는 빈터
   if (onRing(x, z, 3)) return true;          // 비무장
+  if (inJine(x, z, 7)) return true;          // 지네골
   if (inPlot(x, z, 5)) return true;          // 집터 둘레는 비워 둔다
   return false;
 }
@@ -469,6 +472,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     if (def) ground(s, def);
   }
   { const obj = ringGround(world3d.quality === 'low'); root.add(obj); structures.push({ obj, x: RING.x, z: RING.z, lines: [], big: true }); }
+  { const obj = jineGround(world3d.quality === 'low'); root.add(obj); structures.push({ obj, x: JINE.x, z: JINE.z, lines: obj.children.filter((q) => q.userData.outline), big: true }); for (const p of STONES) addCollider({ x: p.x, z: p.z, r: p.r * p.s, camH: 0 }, 2); }
   // 주막: 벽과 상이 따로 막고, 바깥에 있을 때만 건물 한 채로 카메라를 막는다
   for (const t of TAVERNS) {
     for (const b of innBoxes(t)) addCollider({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, cos: b.cos, sin: b.sin, camH: 0 }, b.reach + 1.5);

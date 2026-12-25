@@ -22,6 +22,8 @@ import { proJoinWorld } from './prologue.js';
 import { skipTo } from './dungeon.js';
 import { cast, raise } from './mare.js';
 import { MOVES, MARE_FIELD } from '../../shared/mare.js';
+import { startJine, jineCast, jineHurt } from './jine.js';
+import { JINE, JMOVES } from '../../shared/jine.js';
 import { dunWalk, DUNGEON_IDS, recKey } from '../../shared/dungeons.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
@@ -219,6 +221,13 @@ function cheat(world, p, cmd, a) {
       const m = [...world.monsters.values()].filter((q) => q.mare && !q.dead && q.run === p.run).sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z))[0];
       if (!m || !Object.hasOwn(MOVES, a[0])) return world.sys(p, `종류: ${Object.keys(MARE_FIELD).join(', ')} / ${Object.keys(MOVES).join(', ')}`, 'warn');
       cast(world, m, a[0]); break;
+    }
+    case 'jine': {        // /jine: 지네골에서 천 마디 지네를 깨운다. /jine 공격: 그 공격을 시킨다. /jine cut n: 마디 n개를 끊는다. /jine half: 머리를 거의 깎는다. /jine end: 이긴다. /jine off: 거둔다
+      const J = world.jine; if (Object.hasOwn(JMOVES, a[0])) { jineCast(world, a[0]); break; }
+      if (a[0] === 'off') { if (J.b) { J.b.at = -1e15; } break; }
+      if (a[0] === 'cut' && J.b) { const l = J.b.segs.filter((g) => !(J.b.mask & (1 << g.joint))); for (const g of l.slice(0, Number(a[1]) || 4)) jineHurt(world, p, g, 1e9); break; }
+      if ((a[0] === 'half' || a[0] === 'end') && J.b) { if (a[0] === 'end') J.b.round = 2; jineHurt(world, p, J.b.head, 1e9); break; }
+      if (Math.hypot(p.x - JINE.x, p.z - JINE.z) > JINE.R) world.teleport(p, JINE.x, JINE.z + 20, Math.PI); startJine(world); break;
     }
     case 'event': {
       if (!Object.hasOwn(FIELD_EVENTS, a[0])) return world.sys(p, `종류: ${Object.keys(FIELD_EVENTS).join(', ')}`, 'warn');

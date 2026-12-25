@@ -35,6 +35,7 @@ const CHAT = {
   starsmith: ['별은 식으면 그냥 돌이야. 식기 전에 두드려야지.', '젊은 것들은 쇠를 달구지. 나는 하늘을 달궈.'],
   weaver: ['실 한 올이 별 하나예요. 하룻밤에 천 올을 걸어요.', '이 비단이 다 되면 하늘에 다시 걸 거예요.'],
   starmom: ['아들이 일곱이면 밥솥도 일곱이야.', '밤마다 하나, 둘, 셋… 일곱까지 세야 잠이 와.'],
+  toadkid: ['두꺼비는 밥을 꼭 한 번에 다 먹어요. 씹지도 않고요.', '지네는 땅속에서도 두꺼비 발소리를 다 듣는대요. 그래서 두꺼비가 먼저 뛰는 거예요.', '연잎 모자예요. 비 오는 날엔 두꺼비랑 나눠 써요.'],
   magpie_kid: ['까치들이 오늘은 기분이 좋대요.', '다리 위에선 뛰면 안 돼요. 까치들이 간지럽대요.'],
   ropeman: ['짚은 고르게, 손은 천천히. 줄은 거짓말을 못 하네.', '썩은 줄도 처음엔 다 성한 줄이었지.'],
   tteok: ['고개 하나 넘을 때마다 떡 하나씩 놓고 와요.', '배고픈 짐승은 있어도 나쁜 짐승은 없다던데요.'],
@@ -46,7 +47,7 @@ const CHAT = {
 const TONE = { judge: 0, soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, starsmith: 0, starmom: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.', '킁! (꼬리를 붕붕 돌린다.)'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.', '끄억! (트림을 하고는 배를 통통 두드린다. 한결 편해진 얼굴이다.)'];
-const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', bimu: 'swords', bimuR: 'medal', bimuS: 'shop', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', bimu: 'swords', jine: 'boss', bimuR: 'medal', bimuS: 'shop', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
 
 export function talkPanel(ctx, npcId) {
   const npc = NPC_BY_ID[npcId];

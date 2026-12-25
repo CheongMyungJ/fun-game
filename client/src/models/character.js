@@ -335,6 +335,31 @@ const NPC_LOOK = {
     stance: { armL: [-0.1, 0, 0.18], foreL: [-0.35, 0, 0], armR: [-0.1, 0, -0.18], foreR: [-0.35, 0, 0] },
     gait: { stride: 0.8, kick: 0.7 },
   },
+  // 두꺼비를 돌보는 아이: 연잎 모자에 풀빛 저고리, 짚 도롱이, 허리에는 밥 바가지
+  toadkid: {
+    scale: 0.72,
+    spec: {
+      build: 'f', imp: 'F', hair: '#4a3024', hair2: '#8a5a3c', eye: '#4a7a3a', hairdo: { back: 'twin', bang: 'blunt' }, face: { smile: 0.045, blush: 0.5 }, dimK: { headR: 1.25, legLen: 0.9 },
+      coat: '#9fce6a', coat2: '#7fb552', coatLen: 0.26, coatFlare: 0.24, trim: '#fff6e0', sash: '#e8764a', sashLen: 0.3, ribbon: '#e8764a', hem: '#5f9440', pants: '#f0dfb8', legWrap: '#d8bd86', boots: '#c8a45a', sleeve: 'tight', cuff: '#fff6e0',
+      extras(B, ctx) {
+        // 연잎 모자: 물결치는 잎과 도톰한 잎맥, 말린 줄기
+        const R = ctx.d.headR, hc = ctx.hc, H = (x, y, z) => [hc[0] + x * R, hc[1] + y * R, hc[2] + z * R], o = { bone: 'head' };
+        for (const up of [1, 0]) {
+          const P = [], K = [], I = [], N = 54, M = 9, c = new THREE.Color(), c2 = new THREE.Color();
+          for (let i = 0; i <= M; i++) for (let k = 0; k <= N; k++) { const u = i / M, a = (k / N) * PI * 2, wave = Math.sin(a * 7 + 0.5) * u * u * u, r = u * (1.66 + 0.1 * Math.sin(a * 7 + 0.5) + 0.08 * Math.sin(a * 3)), y = 1.34 - 0.62 * Math.pow(u, 1.75) + 0.12 * wave - (up ? 0 : 0.07), q = H(Math.sin(a) * r, y, Math.cos(a) * r - 0.08); P.push(...q); const vein = Math.abs(((k / N) * 9) % 1 - 0.5) > 0.44; c.set(up ? '#8fd268' : '#4f9446'); c2.set(up ? '#5aa948' : '#6cb458'); c.lerp(c2, u); if (vein && u > 0.08) c.set(up ? '#c8f09a' : '#8fd06a'); if (i === M) c.set('#d8f4a8'); K.push(c.r, c.g, c.b); }
+          for (let i = 0; i < M; i++) for (let k = 0; k < N; k++) { const q = i * (N + 1) + k, w = q + N + 1; if (up) I.push(q, w, q + 1, q + 1, w, w + 1); else I.push(q, q + 1, w, q + 1, w + 1, w); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); B.add(g, null, o);
+        }
+        B.tube(H(0, 1.36, -0.06), H(0.1, 1.72, -0.12), 0.07 * R, 0.055 * R, 7, '#4a8a3e', o); B.tube(H(0.1, 1.72, -0.12), H(0.36, 1.84, -0.06), 0.055 * R, 0.045 * R, 7, '#5a9a48', o);
+        // 모자에 앉은 청개구리
+        { const p = H(-0.62, 1.22, 0.62), a = (x, y, z) => [p[0] + x * R, p[1] + y * R, p[2] + z * R]; B.orb(0.2 * R, '#b8e85a', { ...o, pos: a(0, 0.08, 0), scale: [1, 0.72, 1.15] }, 12, 8); for (const s of [1, -1]) { B.orb(0.075 * R, '#b8e85a', { ...o, pos: a(s * 0.1, 0.23, 0.1) }, 9, 6); B.orb(0.04 * R, '#2a2420', { ...o, pos: a(s * 0.11, 0.24, 0.155) }, 7, 5); B.orb(0.08 * R, '#9ad048', { ...o, pos: a(s * 0.18, 0.0, -0.02), scale: [0.6, 0.5, 1.4] }, 8, 5); } }
+        // 허리춤의 밥 바가지와 주걱
+        B.orb(0.07, '#e0b25e', { bone: 'hips', pos: [-0.16, -0.03, 0.08], scale: [1, 0.8, 0.6] }, 12, 8); B.orb(0.052, '#fffdf4', { bone: 'hips', pos: [-0.165, -0.012, 0.115], scale: [1, 0.62, 0.42] }, 10, 7); B.box(0.014, 0.15, 0.01, '#a8703a', { bone: 'hips', pos: [0.17, -0.05, 0.04], rot: [0, 0, 0.3] }); B.orb(0.03, '#b88044', { bone: 'hips', pos: [0.193, -0.128, 0.04], scale: [1, 1.2, 0.3] }, 9, 6);
+      },
+    },
+    stance: { armL: [-0.35, 0, 0.3], foreL: [-1.2, -0.5, 0], armR: [-0.4, 0, -0.3], foreR: [-1.3, 0.5, 0], head: [0.04, 0, 0.06] },
+    gait: { stride: 0.82, kick: 0.7 },
+  },
   // 까치 치는 아이: 까치 깃처럼 검고 흰 때때옷에 푸른 띠, 어깨에 앉은 까치
   magpie_kid: {
     scale: 0.74,
