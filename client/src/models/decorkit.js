@@ -4,6 +4,7 @@
 
 import { Part, kit, finishKit, makeGroup, planks, cloth, C } from './structures.js';
 import { YARD } from './village.js';
+import { LATE_YARD } from './latetown.js';
 import { shade as shadeRaw } from './util.js';
 import { hash3 } from './propkit.js';
 
@@ -121,6 +122,7 @@ const DECOR = {
   },
 };
 for (const k in YARD) DECOR[k] = YARD[k];
+for (const k in LATE_YARD) DECOR[k] = LATE_YARD[k];
 export const DECOR_KINDS = Object.keys(DECOR);
 
 // items: [{ kind, x, y, z, rot, v, len }] (마을 한가운데 기준). 보기용으로 하나만 넣어도 된다

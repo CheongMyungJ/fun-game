@@ -31,11 +31,11 @@ export const VENUES = [
   V('mill', 2, '방아 고개', 109, -1547, ['moonrabbit', 'yagwang', 'mimictiger'], '밤새 떡방아 찧는 소리가 납니다'),
   V('rope', 2, '썩은 줄 고개', 73, -1773, ['ropesnake', 'yagwang', 'moonrabbit'], '하늘에서 줄이 내려와 있습니다'),
   V('susu', 2, '수수밭 고개', -57, -1677, ['mimictiger', 'ropesnake', 'moonrabbit'], '수수 대가 붉게 물들었습니다'),
-  V('star', 3, '별똥 고개', -43, -2148, ['starling', 'starox', 'jelly'], '떨어진 별이 아직 뜨겁습니다'),
-  V('ford', 3, '여울 고개', 42, -2128, ['starox', 'jelly', 'starling'], '은하수 건너는 소리가 납니다'),
-  V('dolmen', 3, '칠성 고개', 107, -2248, ['dolman', 'silkspider', 'starox'], '돌이 고개를 듭니다'),
+  V('star', 3, '별똥 고개', -112, -2104, ['starling', 'starox', 'jelly'], '떨어진 별이 아직 뜨겁습니다'),
+  V('ford', 3, '여울 고개', 100, -2138, ['starox', 'jelly', 'starling'], '은하수 건너는 소리가 납니다'),
+  V('dolmen', 3, '칠성 고개', 128, -2262, ['dolman', 'silkspider', 'starox'], '돌이 고개를 듭니다'),
   V('loom', 3, '베틀 고개', -130, -2233, ['silkspider', 'crowman', 'jelly'], '베 짜는 소리가 뚝 그칩니다'),
-  V('night', 3, '밤의 끝', 11, -2322, ['murk', 'eyelamp', 'crowman'], '여기부터는 별도 없습니다'),
+  V('night', 3, '밤의 끝', 62, -2388, ['murk', 'eyelamp', 'crowman'], '여기부터는 별도 없습니다'),
 ];
 export const VENUE_BY_ID = Object.fromEntries(VENUES.map((v) => [v.id, v]));
 // 다섯 고개마다의 우두머리와 그 자리. 열째 고개마다 길을 막던 범이 몸소 나온다

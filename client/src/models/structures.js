@@ -1078,7 +1078,9 @@ export const BUILD = {
 };
 
 // ------------------------------------------------------------------ 다리·선착장
+export const DECK_BUILD = {};        // 널다리와 선착장 말고 다른 다리(latetown.js)
 function buildDeck(deck, K) {
+  if (DECK_BUILD[deck.kind]) return DECK_BUILD[deck.kind](deck, K);
   const L = deck.len, W = deck.wid, pier = deck.kind === 'pier';
   const P = new Part(K);
   const n = Math.max(4, Math.round(L / 0.92)), pl = L / n;

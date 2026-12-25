@@ -1,7 +1,7 @@
 // 월드 장식: 나무·바위·덤불(인스턴싱), 마을 구조물, 다리/선착장. 그리고 충돌체.
 import * as THREE from 'three';
 import { DUNGEON_IDS } from '@shared/dungeons.js';
-import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth, isDusk, isMiri, inCamp, CAMPS, REED_CAMP, FALL, NIGHT, CRATERS } from '@shared/world.js';
+import { WORLD, TOWNS, HILL, ALTAR, PEAK, ICE, DECKS, STRUCTURES, STRUCTURE_LIST, biomeAt, roadDist, isNorth, isDusk, isMiri, REED_CAMP, FALL, NIGHT, CRATERS } from '@shared/world.js';
 import { TOWN_TREES } from '@shared/town.js';
 import { TAVERNS, INN, innWorld } from '@shared/tavern.js';
 import { innBoxes } from '@shared/collision.js';
@@ -282,8 +282,8 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
       const north = isNorth(z), late = isDusk(z), miri = isMiri(z);
-      if (late && (inCamp(x, z, 5) || Math.hypot(x - FALL.x, z - FALL.z) < FALL.r + 5)) continue;
-      if (miri && (inCamp(x, z, 5) || Math.hypot(x - NIGHT.x, z - NIGHT.z) < NIGHT.hole + 12 || CRATERS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r * 1.5))) continue;
+      if (late && Math.hypot(x - FALL.x, z - FALL.z) < FALL.r + 5) continue;
+      if (miri && (Math.hypot(x - NIGHT.x, z - NIGHT.z) < NIGHT.hole + 12 || CRATERS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r * 1.5))) continue;
       if (north && (Math.hypot(x - PEAK.x, z - PEAK.z) < 60 || ICE.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 6))) continue;
       normalAt(x, z, _nrm);
       if (_nrm.y < 0.74) continue;
@@ -443,7 +443,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     else if (def.solid) groundShade.box(s.x, s.z, w * k / 2, def.d * k / 2, s.rot, def.decor ? 1.1 : 1.9, def.decor ? 0.5 : 0.66);
   };
   // 고을 밖 쉼터의 살림도 쉼터마다 한 덩어리로
-  for (const t of [...TOWNS, { id: 'reed', ...REED_CAMP }, ...CAMPS.map((c, i) => ({ id: 'camp' + i, ...c }))]) {
+  for (const t of [...TOWNS, { id: 'reed', ...REED_CAMP }]) {
     const items = STRUCTURE_LIST.filter((s) => s.decor && (s.town ? s.town === t.id : Math.hypot(s.x - t.x, s.z - t.z) < t.r + 6)), y0 = groundAt(t.x, t.z);
     for (const s of items) ground(s, STRUCTURES[s.kind]);
     try {

@@ -4,6 +4,7 @@
 import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry32, clamp } from './noise.js';
 import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
+import { coastDist, SHAPES } from './coast.js';
 import { stoneTop } from './stones.js';
 import { onSpot } from './nm/spots.js';
 import { inJine, JINE_PLACE, jineGround } from './jine.js';
@@ -25,9 +26,9 @@ export const isNorth = (z) => z < NORTH.z && z >= DUSK.z;
 // 지도 한 장에 담는 넓이(한가운데와 한 변)
 export const LANDS = [
   { id: 'south', name: '범의 땅', x: 0, z: 0, size: 1152 },
-  { id: 'north', name: '흰뫼', x: 0, z: -925, size: 800 },
-  { id: 'dusk', name: '해거름', x: 0, z: -1645, size: 580 },
-  { id: 'miri', name: '미리내', x: 0, z: -2221, size: 580 },
+  { id: 'north', name: '흰뫼', x: -34, z: -944, size: 1010 },
+  { id: 'dusk', name: '해거름', x: 56, z: -1636, size: 700 },
+  { id: 'miri', name: '미리내', x: -6, z: -2224, size: 700 },
 ];
 export const landNo = (z) => (z >= NORTH.z ? 0 : z >= DUSK.z ? 1 : z >= MIRI.z ? 2 : 3);
 export const landAt = (z) => LANDS[landNo(z)];
@@ -38,6 +39,8 @@ export const TOWNS = [
   { id: 'naru', name: '해오름 나루', x: 375, z: 95, r: 42, h: 2.6, desc: '동쪽 바다를 낀 어촌 겸 무역항' },
   { id: 'sanchae', name: '구름재 산채', x: -300, z: -170, r: 40, h: 30, desc: '북서쪽 산중의 광부와 나무꾼 마을' },
   { id: 'hin', name: '흰여울 마을', x: 0, z: -700, r: 44, h: 4, desc: '봄을 잃어버린 북쪽 땅의 하나 남은 마을' },
+  { id: 'susu', name: '수숫골 마을', x: 0, z: -1482, r: 41, h: 5.2, soft: 20, rise: [1.6, 13], desc: '해가 멈춘 땅에서 감을 말리며 저녁을 사는 마을' },
+  { id: 'star', name: '별나루 마을', x: 0, z: -2058, r: 31, h: 5, soft: 10, rise: [1.6, 8.6], desc: '하늘에서 쓸려 내려온 조각 위에 배를 엎어 지은 마을' },      // soft: 마당 바깥으로 땅을 고르는 너비, rise: 쓰러진 뒤 깨어나는 자리
 ];
 export const TOWN_BY_ID = Object.fromEntries(TOWNS.map((t) => [t.id, t]));
 export const SPAWN_POINT = { x: 3, z: 222, r: Math.PI };
@@ -65,27 +68,37 @@ export const ICE = [
 // 더운샘 골: 김이 오르는 웅덩이들
 export const SPRINGS = [[252, -958, 11], [276, -984, 8], [228, -986, 7.5], [288, -948, 6.5], [240, -932, 6]];
 
-// 해거름: 해가 저물다 말고 멈춘 땅. 남쪽 끝 쉼터에서 두 갈래 길이 붉은 수수밭으로 모인다
-export const DUSK_CAMP = { name: '수숫골', x: 0, z: -1482, r: 16, h: 5.2 };
+// 해거름: 해가 저물다 말고 멈춘 땅. 남쪽 끝 수숫골에서 두 갈래 길이 붉은 수수밭으로 모인다
 export const PASSES = { x: -112, z: -1580, r: 82 };                                    // 열두 고개
 export const MILL = { x: 118, z: -1586, r: 78, pond: 13 };                             // 달방아 골과 달그림자 못
 export const ROPEWOOD = { x: 122, z: -1738, r: 82 };                                   // 썩은 줄 숲
 export const SORGHUM = { x: -56, z: -1744, r: 102 };                                   // 붉은 수수밭
 export const FALL = { name: '범 떨어진 자리', x: -66, z: -1784, r: 21, h: 3.4 };       // 첫 범이 하늘에서 떨어져 파인 자리. 동아줄이 드리워 있다
 
-// 걸을 수 있는 구조물 상판(다리, 선착장). rot 방향(sin,cos)이 길이 방향.
+// 걸을 수 있는 구조물 상판(다리, 선착장, 별다리, 출렁다리). rot 방향(sin,cos)이 길이 방향.
+const star = (id, x, z, rot, len) => ({ id, kind: 'starway', x, z, rot, len, wid: 4.6, y: 2 });
 export const DECKS = [
   { id: 'bridge_east', kind: 'bridge', x: 126, z: 181, rot: Math.atan2(80, -28), len: 46, wid: 5, y: 2.0 },
   { id: 'pier_naru', kind: 'pier', x: 375 + 57, z: 95, rot: Math.PI / 2, len: 54, wid: 5, y: 2.2 },
   { id: 'pier_hin', kind: 'pier', x: 0, z: -643, rot: 0, len: 54, wid: 5, y: 2.2 },
+  // 흰뫼: 할퀸 물길 셋을 건너는 출렁다리
+  { id: 'claw1', kind: 'rope', x: -150.7, z: -932.1, rot: -1.67, len: 62, wid: 3.6, y: 3.6 }, { id: 'claw2', kind: 'rope', x: 176, z: -996.3, rot: 1.654, len: 74, wid: 3.6, y: 3.6 }, { id: 'claw3', kind: 'rope', x: 350, z: -894.5, rot: 1.48, len: 69, wid: 3.6, y: 3.6 },
+  // 해거름: 두 뿔에서 해 걸린 섬으로
+  { id: 'sun_s', kind: 'bridge', x: 346.3, z: -1593.4, rot: -2.66, len: 82, wid: 5, y: 2.4 }, { id: 'sun_n', kind: 'bridge', x: 339.6, z: -1723, rot: -0.3, len: 96, wid: 5, y: 2.4 },
+  // 미리내: 조각과 조각을 잇는 별다리
+  star('s_field', -47.4, -2096.3, -1.824, 53), star('s_ford', 57.4, -2096.5, 1.786, 60), star('s_west', -169.2, -2127.9, -1.6, 44), star('s_east', 172.8, -2125.4, 1.501, 32),
+  star('s_lm', -64.5, -2247.9, 1.604, 25), star('s_ms', 59.6, -2253.7, 1.632, 33), star('s_lc', -99.1, -2302.5, 2.834, 49), star('s_sn', 92.8, -2314, -2.576, 32), star('s_cn', 12.9, -2341.7, 1.525, 76),
+  star('s_ln', -178, -2273.2, -1.8, 33), star('s_se', 200.2, -2287.6, 1.798, 55), star('s_wn', -247.6, -2212, -3.11, 46), star('s_en', 256, -2209.8, 3.067, 41),
 ];
-// 지형을 특정 높이로 평탄화하는 곳(다리 양끝 등)
-const FLATS = [];
-for (const d of DECKS) {
-  if (d.kind !== 'bridge') continue;
-  const sx = Math.sin(d.rot), sz = Math.cos(d.rot);
-  FLATS.push({ x: d.x + sx * (d.len / 2 + 2), z: d.z + sz * (d.len / 2 + 2), r: 7, h: d.y });
-  FLATS.push({ x: d.x - sx * (d.len / 2 + 2), z: d.z - sz * (d.len / 2 + 2), r: 7, h: d.y });
+for (const d of DECKS) { d.sin = Math.sin(d.rot); d.cos = Math.cos(d.rot); d.far = Math.hypot(d.len, d.wid) / 2; }
+// 다리의 두 끝에서 pad 만큼 뭍으로 들어온 자리: [앞, 뒤]
+const ends = (id, pad = 3) => { const d = DECKS.find((o) => o.id === id), k = d.len / 2 + pad; return [[Math.round((d.x - d.sin * k) * 10) / 10, Math.round((d.z - d.cos * k) * 10) / 10], [Math.round((d.x + d.sin * k) * 10) / 10, Math.round((d.z + d.cos * k) * 10) / 10]]; };
+// 다리 양끝의 땅을 상판 높이로 고른다. 뭍 쪽은 완만한 비탈로 w 만큼 깎아 내리고, 물 쪽은 짧게 맺는다. 땅마다 따로 모아 둔다
+const FLATS = [[], [], [], []];
+for (const d of DECKS) if (d.kind !== 'pier') for (const [x, z] of ends(d.id, 2)) FLATS[landNo(z)].push({ x, z, r: d.kind === 'starway' ? 5 : 7, w: d.kind === 'rope' ? 40 : 22, h: d.y });
+function flatten(land, x, z, h) {
+  for (const f of FLATS[land]) { const q = Math.hypot(x - f.x, z - f.z); const w = h > f.h ? f.w : 9; if (q < f.r + w) h = lerp(h, f.h, smoothstep(f.r + w, f.r - 1, q)); }
+  return h;
 }
 
 // 길(장식 + 길찾기 안내용)
@@ -112,11 +125,13 @@ const ROADS_N = [
   [[0, -744], [7, -800], [-9, -852], [10, -902], [-3, -940], [0, -972]],
   [[-43, -712], [-95, -738], [-150, -778], [-196, -838], [-226, -900], [-242, -950]],
   [[43, -712], [95, -738], [150, -782], [206, -842], [236, -892], [246, -930]],
-  [[-9, -852], [-70, -872], [-150, -880], [-226, -900]],
+  [[-9, -852], [-50, -888], ...ends('claw1'), [-232, -934]],
   [[10, -902], [60, -880], [98, -845], [128, -800], [150, -782]],
+  [[60, -880], [108, -950], ...ends('claw2'), [236, -978]],
+  [[246, -930], [290, -900], ...ends('claw3'), [408, -864], [404, -810], [352, -772], [290, -760], [212, -778]],
+  [[-226, -900], [-292, -884], [-356, -902], [-414, -944], [-440, -1002]],
 ];
 // 미리내: 하늘에 난 구멍으로 별이 쏟아져 내린 밤의 땅. 은하가 땅 위로 흐르고, 북쪽 끝에는 별빛이 닿지 않는 어둠이 고여 있다
-export const STAR_CAMP = { name: '별나루', x: 0, z: -2058, r: 16, h: 5 };
 export const STARFIELD = { x: -92, z: -2124, r: 62 };                                  // 별밭
 export const FORDS = { x: 98, z: -2160, r: 66 };                                       // 은하 여울
 export const DOLMENS = { x: 128, z: -2268, r: 64 };                                    // 칠성 고개
@@ -125,26 +140,34 @@ export const CROWS = { x: -76, z: -2342, r: 54, nest: [-104, -2368] };          
 export const NIGHT = { x: 54, z: -2354, r: 60, hole: 15 };                             // 밤의 끝
 // 땅 위로 흐르는 은하. 깊어서 여울 세 곳으로만 건넌다
 export const GALAXY = [[-330, -2214], [-224, -2202], [-164, -2184], [-112, -2188], [-58, -2204], [0, -2186], [52, -2176], [106, -2196], [164, -2214], [224, -2204], [330, -2220]];
-export const GAL_FORDS = [[-112, -2188], [0, -2186], [106, -2196]];
+export const GAL_FORDS = [[-112, -2182], [0, -2180], [106, -2203]];
 // 별이 떨어져 파인 자리 [x, z, 반지름]
-export const CRATERS = [[-70, -2104, 7], [-104, -2098, 6], [-128, -2120, 8], [-78, -2140, 6.5], [-108, -2152, 7], [-46, -2130, 5.5], [84, -2128, 6]];
+export const CRATERS = [[-88, -2084, 7], [-104, -2094, 6], [-128, -2120, 8], [-82, -2140, 6.5], [-108, -2152, 7], [-114, -2068, 5.5], [90, -2130, 6]];
 // 북두칠성을 본떠 놓인 고인돌 일곱. 첫째 별부터 차례로
 export const DIPPER = [[160, -2288], [162, -2268], [140, -2260], [134, -2279], [116, -2284], [101, -2282], [84, -2270]];
 
 // 해거름의 길
 const ROADS_D = [
-  [[0, -1498], [-18, -1524], [-50, -1546], [-92, -1558], [-130, -1574], [-150, -1602], [-138, -1636], [-108, -1660], [-86, -1692], [-72, -1728], [-67, -1760]],
-  [[0, -1498], [24, -1526], [62, -1548], [98, -1562], [138, -1574], [148, -1606], [140, -1650], [128, -1692], [116, -1736]],
+  [[0, -1520], [-18, -1531], [-50, -1546], [-92, -1558], [-130, -1574], [-150, -1602], [-138, -1636], [-108, -1660], [-86, -1692], [-72, -1728], [-67, -1760]],
+  [[0, -1520], [24, -1531], [62, -1548], [98, -1562], [138, -1574], [148, -1606], [140, -1650], [128, -1692], [116, -1736]],
   [[116, -1736], [66, -1752], [12, -1758], [-34, -1772]],
+  // 남쪽 뿔과 북쪽 뿔: 끝에서 다리를 건너 해 걸린 섬에서 만난다
+  [[38, -1476], [66, -1468], [118, -1458], [176, -1456], [232, -1464], [284, -1478], [328, -1502], [356, -1534], ...ends('sun_s'), [318, -1650]],
+  [[116, -1736], [136, -1782], [172, -1820], [220, -1834], [276, -1824], [322, -1804], ...ends('sun_n'), [318, -1650]],
+  // 서쪽: 긴 그림자 벌을 돌아 수수밭으로
+  [[-38, -1480], [-70, -1476], [-126, -1488], [-172, -1524], [-206, -1584], [-218, -1646], [-208, -1702], [-178, -1744], [-128, -1762], [-94, -1764]],
+  [[-34, -1772], [-14, -1818], [40, -1848], [108, -1844], [172, -1820]],
 ];
 const ROADS_S = [...ROADS];
 // 미리내의 길: 여울 세 곳을 건너 북쪽에서 다시 만난다
 const ROADS_M = [
-  [[0, -2074], [-26, -2094], [-58, -2112], [-92, -2124], [-116, -2150], [-112, -2188], [-114, -2216], [-118, -2242], [-106, -2278], [-88, -2308], [-76, -2336]],
-  [[0, -2074], [28, -2098], [66, -2118], [98, -2142], [106, -2168], [106, -2196], [112, -2224], [124, -2252], [106, -2296], [80, -2326], [58, -2334]],
-  [[0, -2074], [3, -2110], [0, -2150], [0, -2186], [4, -2222], [-34, -2240], [-78, -2240], [-118, -2242]],
-  [[4, -2222], [44, -2236], [84, -2240], [124, -2252]],
-  [[-76, -2336], [-34, -2344], [6, -2336], [58, -2334]],
+  [[0, -2085], ...ends('s_field'), [-94, -2116], [-112, -2146], [-112, -2182], [-114, -2216], [-118, -2242], [-114, -2264], ...ends('s_lc'), [-78, -2340]],
+  [[0, -2085], ...ends('s_ford'), [98, -2128], [106, -2160], [106, -2203], [112, -2230], [124, -2252], [114, -2272], [108.6, -2284], ...ends('s_sn'), [62, -2336]],
+  [[0, -2085], [3, -2110], [0, -2150], [0, -2180], [2, -2214], [0, -2246]],
+  [[-118, -2242], ...ends('s_lm'), [0, -2246], ...ends('s_ms'), [124, -2252]],
+  [[-78, -2340], ...ends('s_cn'), [62, -2336]],
+  [[-94, -2116], ...ends('s_west'), [-244, -2132], ...ends('s_wn'), [-250, -2284], ...ends('s_ln').reverse(), [-118, -2242]],
+  [[98, -2128], ...ends('s_east'), [250, -2122], ...ends('s_en'), [262, -2288], ...ends('s_se').reverse(), [150, -2274], [126, -2269], [116, -2268]],
 ];
 ROADS.push(...ROADS_N, ...ROADS_D, ...ROADS_M);
 // 열두 고개의 돌무더기: 고갯길을 따라 고르게 열둘
@@ -171,9 +194,7 @@ export function roadDist(x, z) {
 // ---------------------------------------------------------------- 지형 높이
 export function terrainHeight(x, z) {
   if (z < NORTH.z) return isMiri(z) ? miriHeight(x, z) : isDusk(z) ? duskHeight(x, z) : northHeight(x, z);
-  const d = Math.hypot(x, z);
-  const coast = 480 + (fbm(x / 95 + 7.3, z / 95 - 2.1, S + 1, 3) - 0.5) * 90;
-  const m = smoothstep(coast + 35, coast - 70, d);
+  const cs = coastDist(0, x, z) + (fbm(x / 46 + 3.7, z / 46 - 1.9, S + 60, 3) - 0.5) * SHAPES[0].noise, m = smoothstep(SHAPES[0].ramp[0], SHAPES[0].ramp[1], cs);
   let h = -9 + m * 14.5;
   h += (fbm(x / 75, z / 75, S + 2, 4) - 0.5) * 13 * m;
   h += (vnoise(x / 9, z / 9, S + 3) - 0.5) * 0.5 * m;
@@ -224,11 +245,7 @@ export function terrainHeight(x, z) {
     const dt = Math.hypot(x - t.x, z - t.z);
     if (dt < t.r + 30) h = lerp(h, t.h, smoothstep(t.r + 28, t.r - 4, dt));
   }
-  for (let i = 0; i < FLATS.length; i++) {
-    const f = FLATS[i];
-    const df = Math.hypot(x - f.x, z - f.z);
-    if (df < f.r + 10) h = lerp(h, f.h, smoothstep(f.r + 9, f.r - 1, df));
-  }
+  h = flatten(0, x, z, h);
   const dg = ringDist(x, z);        // 비무장
   if (dg < RING.flat + 12) h = lerp(h, RING.h, smoothstep(RING.flat + 11, RING.flat - 2, dg));
   h = jineGround(x, z, h);          // 지네골
@@ -239,9 +256,7 @@ export function terrainHeight(x, z) {
 export const SUMMIT_H = 58.5;
 
 function northHeight(x, z) {
-  const d = Math.hypot(x / 1.25, z - NORTH.cz);
-  const coast = d > 200 ? 285 + (fbm(x / 85 + 3.1, z / 85 + 8.4, S + 21, 3) - 0.5) * 70 : 285;
-  const m = smoothstep(coast + 30, coast - 55, d);
+  const cs = coastDist(1, x, z) + (fbm(x / 46 + 3.7, z / 46 - 1.9, S + 61, 3) - 0.5) * SHAPES[1].noise, m = smoothstep(SHAPES[1].ramp[0], SHAPES[1].ramp[1], cs);
   let h = -9 + m * 15.4;
   if (m > 0) {
     h += (fbm(x / 70, z / 70, S + 22, 4) - 0.5) * 11 * m + (vnoise(x / 9, z / 9, S + 23) - 0.5) * 0.5 * m;
@@ -273,15 +288,13 @@ function northHeight(x, z) {
   }
   const t = TOWN_BY_ID.hin, dt = Math.hypot(x - t.x, z - t.z);
   if (dt < t.r + 30) h = lerp(h, t.h, smoothstep(t.r + 28, t.r - 4, dt));
-  return dungeonHeight(x, z, h);
+  return dungeonHeight(x, z, flatten(1, x, z, h));
 }
 // 은하까지의 거리와, 여울이면 얕아지는 정도(0..1)
 export const galaxyDist = (x, z) => distToPolyline(x, z, GALAXY);
-const fordK = (x, z) => { let k = 0; for (const [fx, fz] of GAL_FORDS) k = Math.max(k, smoothstep(15, 7, Math.hypot((x - fx) * 1.15, (z - fz) * 0.55))); return k; };
+const fordK = (x, z) => { let k = 0; for (const [fx, fz] of GAL_FORDS) k = Math.max(k, smoothstep(15, 7, Math.hypot((x - fx) * 1.15, (z - fz) * 0.36))); return k; };
 function miriHeight(x, z) {
-  const d = Math.hypot(x / 1.18, z - MIRI.cz);
-  const coast = 213 + (d > 140 ? (fbm(x / 78 + 6.1, z / 78 - 3.3, S + 41, 3) - 0.5) * 46 : 0);
-  const m = smoothstep(coast + 26, coast - 44, d);
+  const cs = coastDist(3, x, z) + (fbm(x / 46 + 3.7, z / 46 - 1.9, S + 63, 3) - 0.5) * SHAPES[3].noise, m = smoothstep(SHAPES[3].ramp[0], SHAPES[3].ramp[1], cs);
   let h = -9 + m * 15;
   if (m > 0) {
     h += (fbm(x / 70, z / 70, S + 42, 4) - 0.5) * 10 * m + (vnoise(x / 9, z / 9, S + 43) - 0.5) * 0.5 * m;
@@ -304,18 +317,21 @@ function miriHeight(x, z) {
     const dn = Math.hypot(x - NIGHT.x, z - NIGHT.z);
     if (dn < 78) h = lerp(h, 5.4 + (vnoise(x / 18, z / 18, S + 49) - 0.5) * 2 - 3.4 * smoothstep(NIGHT.hole + 12, NIGHT.hole - 4, dn), smoothstep(76, 44, dn) * m);
     for (const [cx, cz, r] of CRATERS) { const q = Math.hypot(x - cx, z - cz) / r; if (q < 1.7) h += q < 1 ? -1.7 * (1 - q * q) + 0.6 * q * q : 0.6 * smoothstep(1.7, 1, q); }
+  }
+  {
     // 은하: 깊은 물길. 여울에서는 발목까지 얕아진다
     const g = galaxyDist(x, z), wide = 8.5 + (vnoise(x / 20, z / 20, S + 50) - 0.5) * 3;
-    if (g < wide + 16) h = lerp(h, lerp(-2.1, -0.32, fordK(x, z)), smoothstep(wide + 13, wide - 3, g));
-    const dc = Math.hypot(x - STAR_CAMP.x, z - STAR_CAMP.z);
-    if (dc < STAR_CAMP.r + 18) h = lerp(h, STAR_CAMP.h, smoothstep(STAR_CAMP.r + 17, STAR_CAMP.r - 1, dc));
+    const fk = g < 60 ? fordK(x, z) : 0;
+    if (g < wide + 16) h = lerp(h, lerp(-2.1, -0.32, fk), smoothstep(wide + 13, wide - 3, g));
+    if (fk > 0 && h < -0.32) h = lerp(h, -0.32, fk);          // 여울은 조각과 조각 사이의 깊은 틈까지 이어진다
+    h = townGround(TOWN_BY_ID.star, x, z, h);
   }
-  return dungeonHeight(x, z, h);
+  return dungeonHeight(x, z, flatten(3, x, z, h));
 }
+// 마을 자리의 땅을 고른다
+function townGround(t, x, z, h) { const d = Math.hypot(x - t.x, z - t.z); return d < t.r + t.soft ? lerp(h, t.h, smoothstep(t.r + t.soft - 1, t.r - 2, d)) : h; }
 function duskHeight(x, z) {
-  const d = Math.hypot(x / 1.18, z - DUSK.cz);
-  const coast = 213 + (d > 140 ? (fbm(x / 80 - 4.4, z / 80 + 2.7, S + 31, 3) - 0.5) * 46 : 0);
-  const m = smoothstep(coast + 26, coast - 44, d);
+  const cs = coastDist(2, x, z) + (fbm(x / 46 + 3.7, z / 46 - 1.9, S + 62, 3) - 0.5) * SHAPES[2].noise, m = smoothstep(SHAPES[2].ramp[0], SHAPES[2].ramp[1], cs);
   let h = -9 + m * 15;
   if (m > 0) {
     h += (fbm(x / 72, z / 72, S + 32, 4) - 0.5) * 9 * m + (vnoise(x / 9, z / 9, S + 33) - 0.5) * 0.5 * m;
@@ -334,22 +350,19 @@ function duskHeight(x, z) {
     if (ds < 110) h = lerp(h, 6.8 + (vnoise(x / 36, z / 36, S + 37) - 0.5) * 4 + (vnoise(x / 14, z / 14, S + 38) - 0.5) * 0.9, smoothstep(108, 70, ds) * m);
     const df = Math.hypot(x - FALL.x, z - FALL.z);
     if (df < FALL.r + 18) h = lerp(h, FALL.h + 4.4 * smoothstep(FALL.r - 7, FALL.r + 5, df), smoothstep(FALL.r + 17, FALL.r + 4, df));
-    const dc = Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z);
-    if (dc < DUSK_CAMP.r + 18) h = lerp(h, DUSK_CAMP.h, smoothstep(DUSK_CAMP.r + 17, DUSK_CAMP.r - 1, dc));
   }
-  return dungeonHeight(x, z, h);
+  h = townGround(TOWN_BY_ID.susu, x, z, h);
+  return dungeonHeight(x, z, flatten(2, x, z, h));
 }
 export const iceAt = (x, z) => (isNorth(z) ? ICE.find((p) => Math.hypot(x - p.x, z - p.z) < p.r) || null : null);
 
 // 구조물 상판 높이(없으면 -Infinity)
 export function deckHeight(x, z) {
   for (let i = 0; i < DECKS.length; i++) {
-    const d = DECKS[i];
-    const dx = x - d.x, dz = z - d.z;
-    const sx = Math.sin(d.rot), sz = Math.cos(d.rot);
-    const along = dx * sx + dz * sz;
-    const side = dx * sz - dz * sx;
-    if (Math.abs(along) <= d.len / 2 && Math.abs(side) <= d.wid / 2) return d.y;
+    const d = DECKS[i], dz = z - d.z;
+    if (dz > d.far || dz < -d.far) continue;
+    const dx = x - d.x;
+    if (Math.abs(dx * d.sin + dz * d.cos) <= d.len / 2 && Math.abs(dx * d.cos - dz * d.sin) <= d.wid / 2) return d.y;
   }
   return Math.max(plotFloor(x, z), innFloor(x, z), stoneTop(x, z));          // 집터의 집 바닥, 주막의 마루, 선바위 꼭대기
 }
@@ -383,7 +396,7 @@ export function fishingSpotAt(x, z) {
     }
   }
   if (!found) return null;
-  if (isMiri(z)) return galaxyDist(x, z) < 26 && Math.abs(x) < 215 ? 'star' : 'cold';                    // 은하에는 별빛을 먹고 자란 물고기가 산다
+  if (isMiri(z)) return galaxyDist(x, z) < 26 && Math.abs(x) < 300 ? 'star' : 'cold';                    // 은하에는 별빛을 먹고 자란 물고기가 산다
   if (isDusk(z)) return Math.hypot(x - MILL.x, z - MILL.z) < MILL.r ? null : 'cold';                    // 달그림자 못에는 달만 산다
   if (isNorth(z)) return Math.hypot(x - 256, z + 962) < 60 ? null : 'cold';      // 더운샘에는 물고기가 살지 않는다
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 25) return 'lake';
@@ -426,11 +439,8 @@ export const ZONES = [
   { id: 'nightend', name: '밤의 끝', x: NIGHT.x, z: NIGHT.z, r: NIGHT.r, biome: 'nightend', lv: [48, 50] },
 ];
 
-export const CAMPS = [DUSK_CAMP, STAR_CAMP];
-export const campAt = (x, z, pad = 6) => CAMPS.find((c) => Math.hypot(x - c.x, z - c.z) < c.r + pad) || null;
-export const inCamp = (x, z, pad = 6) => !!campAt(x, z, pad);
 // 사람이 있는 곳의 이름: 마을에 살지 않으면 둘레의 땅 이름으로 부른다
-export const npcPlace = (n) => (n.at ? n.at : n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : inCamp(n.x, n.z) ? campAt(n.x, n.z).name : areaAt(n.x, n.z).name + ' 물가');
+export const npcPlace = (n) => (n.at ? n.at : n.town ? TOWNS.find((t) => t.id === n.town).name : Math.hypot(n.x - REED_CAMP.x, n.z - REED_CAMP.z) < REED_CAMP.r + 4 ? '벼랑 주막' : areaAt(n.x, n.z).name + ' 물가');
 
 // 현재 위치의 지역 이름/정보. 마을 > 사냥터 > 야외 순.
 const HOME_AREA = { kind: 'town', id: 'home', name: PLOT.name, safe: true };
@@ -442,7 +452,6 @@ export function areaAt(x, z, spring = false) {
   if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
   if (inJine(x, z, 6)) return { kind: 'wild', id: 'jine', name: JINE_PLACE, biome: 'plains' };
   if (onRing(x, z)) return { kind: 'wild', id: 'ring', name: RING.name, biome: 'plains' };
-  const camp = campAt(x, z); if (camp) return { kind: 'wild', id: 'camp', name: camp.name, biome: isMiri(z) ? 'miri' : 'dusk' };
   if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
   let best = null, bestK = 1;
   for (const zn of ZONES) {
@@ -534,14 +543,14 @@ export const SPAWNS = [
   { m: 'mimictiger', x: -10, z: -1732, r: 32, n: 6, respawn: 26 },
   { m: 'mimictiger', x: -40, z: -1822, r: 22, n: 3, respawn: 26 },
   // 미리내
-  { m: 'starling', x: -84, z: -2114, r: 34, n: 9, respawn: 24 },
-  { m: 'starling', x: -118, z: -2142, r: 26, n: 5, respawn: 24 },
-  { m: 'starox', x: 92, z: -2146, r: 38, n: 10, respawn: 26 },
-  { m: 'jelly', x: 100, z: -2196, r: 28, n: 8, respawn: 24 },
-  { m: 'jelly', x: 46, z: -2174, r: 22, n: 5, respawn: 24 },
+  { m: 'starling', x: -98, z: -2104, r: 32, n: 9, respawn: 24 },
+  { m: 'starling', x: -110, z: -2142, r: 24, n: 5, respawn: 24 },
+  { m: 'starox', x: 106, z: -2132, r: 36, n: 10, respawn: 26 },
+  { m: 'jelly', x: 106, z: -2190, r: 26, n: 8, respawn: 24 },
+  { m: 'jelly', x: 80, z: -2164, r: 20, n: 5, respawn: 24 },
   { m: 'dolman', x: 128, z: -2272, r: 46, n: 10, respawn: 28 },
   { m: 'silkspider', x: -122, z: -2250, r: 42, n: 13, respawn: 26 },
-  { m: 'crowman', x: -72, z: -2338, r: 40, n: 13, respawn: 26 },
+  { m: 'crowman', x: -90, z: -2352, r: 38, n: 13, respawn: 26 },
   { m: 'samjogo', x: CROWS.nest[0], z: CROWS.nest[1], r: 4, n: 1, respawn: 420 },
   { m: 'murk', x: 62, z: -2352, r: 40, n: 11, respawn: 26 },
   { m: 'eyelamp', x: 34, z: -2362, r: 36, n: 6, respawn: 28 },
@@ -689,20 +698,12 @@ STRUCTURE_LIST.push(
   { kind: 'jangseung', x: -158, z: -772, rot: -0.6, town: null }, { kind: 'jangseung', x: 158, z: -776, rot: 0.6, town: null },
   ...[[-292, -930, 1.3], [-318, -968, 1.7], [-300, -1010, 1.4], [-252, -1022, 1.1], [-216, -1004, 1], [-228, -926, 0.8], [-46, -1062, 1.2], [44, -1066, 1.1], [-52, -978, 0.9], [118, -1000, 1]].map(([x, z, s], i) => ({ kind: 'icecrag', x, z, rot: i * 1.7, s, town: null })),
   // 해거름: 수숫골 쉼터, 열두 고개의 돌무더기, 달토끼의 절구, 하늘에서 드리운 줄
-  { kind: 'house_thatch', x: 8.6, z: -1488.6, rot: -0.55, town: null, v: 'susu' }, { kind: 'hut', x: -10.4, z: -1487.4, rot: 0.6, town: null }, { kind: 'bonfire', x: 0.4, z: -1479.4, rot: 0, town: null }, { kind: 'bigtree', x: -9.6, z: -1473.6, rot: 0, town: null, v: 'magpie' },
-  { kind: 'jars', x: 13.6, z: -1482.4, rot: -1.2, town: null, decor: true }, { kind: 'bench', x: 5.4, z: -1475.6, rot: 0.5, town: null, decor: true }, { kind: 'haystack', x: -13.4, z: -1481.6, rot: 0, town: null, decor: true }, { kind: 'haystack', x: -12.2, z: -1478.8, rot: 0, town: null, decor: true },
-  { kind: 'ropewheel', x: -4.8, z: -1490.6, rot: 0.25, town: null }, { kind: 'cart', x: 11.8, z: -1475.4, rot: -0.7, town: null, decor: true }, { kind: 'jangseung', x: -4.4, z: -1499.4, rot: P, town: null }, { kind: 'jangseung', x: 4.4, z: -1499.4, rot: P, town: null },
   ...CAIRNS.map(([x, z], i) => ({ kind: 'cairn', x, z, rot: i * 1.3, town: null })),
   ...[[96, -1566, 0.4], [142, -1598, 2.2], [104, -1612, 1.1], [132, -1556, 3.4], [88, -1594, 5.2], [150, -1572, 4.1], [124, -1624, 0.8]].map(([x, z, rot]) => ({ kind: 'mortar', x, z, rot, town: null })),
-  ...[[92, -1716, 0.9], [138, -1708, 1.15], [152, -1744, 1], [104, -1768, 1.2], [84, -1744, 0.85], [134, -1776, 1.05], [128, -1734, 1.3]].map(([x, z, s], i) => ({ kind: 'oldrope', x, z, rot: i * 1.9, s, town: null })),
+  ...[[92, -1716, 0.9], [138, -1708, 1.15], [152, -1744, 1], [104, -1768, 1.2], [84, -1744, 0.85], [148, -1770, 1.05], [128, -1734, 1.3]].map(([x, z, s], i) => ({ kind: 'oldrope', x, z, rot: i * 1.9, s, town: null })),
   { kind: 'skyrope', x: FALL.x, z: FALL.z - 3, rot: 0, town: null }, ...[[-118, -1720, 0.6], [-92, -1772, 2.4], [-24, -1708, 1.2], [-6, -1758, 3.9], [-130, -1752, 4.8], [-58, -1716, 0.2]].map(([x, z, rot]) => ({ kind: 'strawman', x, z, rot, town: null, v: 'susu' })),
   // 미리내: 별나루 쉼터, 떨어진 별, 여울목의 별등, 고인돌 일곱, 직녀의 베틀, 까마귀 둥지, 밤의 구멍. 달배는 해거름에도 떠 있다
-  { kind: 'moonboat', x: 5.2, z: -1465.4, rot: 1.35, town: null, after: 'm37' }, { kind: 'moonboat', x: 5.4, z: -2040.6, rot: 1.35, town: null },
-  { kind: 'house_thatch', x: -10.2, z: -2053.8, rot: 1.05, town: null, v: 'star' }, { kind: 'starforge', x: -8.6, z: -2064.4, rot: 0.65, town: null }, { kind: 'oxstall', x: 8.8, z: -2065.2, rot: -0.55, town: null }, { kind: 'hut', x: 11.8, z: -2052.8, rot: -1.45, town: null },
-  { kind: 'bonfire', x: 0.6, z: -2056.2, rot: 0, town: null, v: 'star' }, { kind: 'bigtree', x: -9.4, z: -2045.6, rot: 0, town: null, v: 'silver' }, { kind: 'bench', x: 4.6, z: -2053, rot: 0.6, town: null, decor: true }, { kind: 'jars', x: -13.4, z: -2060.4, rot: 0.4, town: null, decor: true },
-  { kind: 'haystack', x: 12.8, z: -2060.6, rot: 0, town: null, decor: true }, { kind: 'cart', x: 11.6, z: -2047.4, rot: 0.9, town: null, decor: true },
-  ...[-4.6, 4.6].map((x) => ({ kind: 'starpost', x, z: -2073.4, rot: 0, town: null })),
-  ...GAL_FORDS.flatMap(([x, z]) => [[-6.4, -15.5], [6.4, -15.5], [-6.4, 15.5], [6.4, 15.5]].map(([dx, dz]) => ({ kind: 'starpost', x: x + dx, z: z + dz, rot: 0, town: null }))),
+  ...GAL_FORDS.flatMap(([x, z]) => [[-6.4, -22], [6.4, -22], [-6.4, 22], [6.4, 22]].map(([dx, dz]) => ({ kind: 'starpost', x: x + dx, z: z + dz, rot: 0, town: null }))).filter((s) => terrainHeight(s.x, s.z) > 0.2),
   ...CRATERS.map(([x, z, r], i) => ({ kind: 'fallenstar', x, z, rot: i * 1.7, s: r / 7, town: null, v: i % 3 })),
   ...DIPPER.map(([x, z], i) => ({ kind: 'dolmen', x, z, rot: [0.3, 1.2, 0.1, 0.7, 1.4, 0.4, 0.9][i], s: i === 3 ? 0.85 : 1, town: null, v: i })),
   { kind: 'greatloom', x: LOOM.at[0], z: LOOM.at[1], rot: 0.35, town: null }, { kind: 'crownest', x: CROWS.nest[0] - 9, z: CROWS.nest[1] - 5, rot: 0.8, town: null }, { kind: 'nighthole', x: NIGHT.x, z: NIGHT.z, rot: 0, town: null },
@@ -714,7 +715,7 @@ STRUCTURE_LIST.push(
 );
 
 // 주막: 문으로 걸어 들어갈 수 있다(shared/tavern.js)
-const INNS = { beomgol: '범골 주막', naru: '갯마을 주막', sanchae: '산채 주막', hin: '화덕 주막', reed: '벼랑 주막' };
+const INNS = { beomgol: '범골 주막', naru: '갯마을 주막', sanchae: '산채 주막', hin: '화덕 주막', susu: '감나무 주막', star: '달배 주막', reed: '벼랑 주막' };
 for (const s of STRUCTURE_LIST) if (s.kind === 'tavern') { const id = s.town || 'reed'; addTavern({ id, name: INNS[id], x: s.x, z: s.z, rot: s.rot, look: s.v, y: terrainHeight(s.x, s.z) }); }
 
 // ---------------------------------------------------------------- NPC
@@ -728,15 +729,15 @@ function keeper(id, name, title, inn, roles, shop) {
   const t = TAVERNS.find((o) => o.id === inn), [x, z] = innWorld(t, KEEPER[0], KEEPER[1]);
   return { id, name, title, town: inn === 'reed' ? null : inn, x, z, r: t.rot, roles, look: 'tavern', shop, inn: t.i };
 }
-// 이야기꾼은 화덕 곁에 선다. 다섯 주막에 하나씩, 꼭 닮은 다섯 쌍둥이다(shared/trace.js)
+// 이야기꾼은 화덕 곁에 선다. 일곱 주막에 하나씩, 꼭 닮은 일곱 쌍둥이다(shared/trace.js)
 function teller(n, inn) {
   const t = TAVERNS.find((o) => o.id === inn), [x, z] = innWorld(t, TELLER[0], TELLER[1]);
-  return { id: 'teller_' + inn, name: ['한마당', '두마당', '세마당', '네마당', '닷마당'][n], title: '이야기꾼', town: inn === 'reed' ? null : inn, x, z, r: t.rot + 0.5, roles: ['teller'], look: 'teller', shop: null, inn: t.i };
+  return { id: 'teller_' + inn, name: ['한마당', '두마당', '세마당', '네마당', '닷마당', '엿마당', '일곱마당'][n], title: '이야기꾼', town: inn === 'reed' ? null : inn, x, z, r: t.rot + 0.5, roles: ['teller'], look: 'teller', shop: null, inn: t.i };
 }
 export const NPCS = [
   npc('chief_beomgol', '황보 어르신', '범골 촌장', 'beomgol', 0, 23, P, ['quest'], 'elder'),
   keeper('tavern_beomgol', '달래', '주모', 'beomgol', ['cook', 'quest'], 'food'),
-  teller(0, 'beomgol'), teller(1, 'naru'), teller(2, 'sanchae'), teller(3, 'reed'), teller(4, 'hin'),
+  teller(0, 'beomgol'), teller(1, 'naru'), teller(2, 'sanchae'), teller(3, 'reed'), teller(4, 'hin'), teller(5, 'susu'), teller(6, 'star'),
   npc('smith_beomgol', '쇠돌이', '대장장이', 'beomgol', 18, 10, -P / 2, ['forge', 'quest'], 'smith', 'smith1'),
   npc('soedong', '쇠동이', '쇠를 먹는 아기 불가살이', 'beomgol', 20.4, 14.8, -P / 2 - 0.35, ['dream', 'quest'], 'soedong'),
   npc('merchant_beomgol', '칠성', '보부상', 'beomgol', 11, -11, -P / 4, ['shop'], 'merchant', 'general'),
@@ -779,12 +780,12 @@ export const FERRY = {
   ferry_naru: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P },
   ferry_hin: { to: 'ferry_naru', town: 'naru', x: 441, z: 95, r: -P / 2 },
   piper_reed: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P, need: 'mb6', by: 'turtle' },      // 풀려난 섬거북의 등을 타고
-  kkachi_hin: { to: 'kkachi_dusk', place: DUSK_CAMP.name, x: -1, z: -1484.4, r: P, need: 'm30', lv: DUSK.lv, by: 'magpie' },      // 까치들이 놓은 다리를 건넌다
+  kkachi_hin: { to: 'kkachi_dusk', town: 'susu', x: -5.6, z: -1455, r: P, need: 'm30', lv: DUSK.lv, by: 'magpie' },      // 까치들이 놓은 다리를 건넌다
   kkachi_dusk: { to: 'kkachi_hin', town: 'hin', x: 20.5, z: -716.5, r: 0.4, by: 'magpie' },
-  boat_dusk: { to: 'boat_star', place: STAR_CAMP.name, x: 1.4, z: -2047.4, r: P, need: 'm37', lv: MIRI.lv, by: 'moon' },      // 하늘에서 내려온 달배
-  boat_star: { to: 'boat_dusk', place: DUSK_CAMP.name, x: 0.6, z: -1472.4, r: P, by: 'moon' },
+  boat_dusk: { to: 'boat_star', town: 'star', x: 0.8, z: -2038.4, r: P, need: 'm37', lv: MIRI.lv, by: 'moon' },      // 하늘에서 내려온 달배
+  boat_star: { to: 'boat_dusk', town: 'susu', x: 3.2, z: -1458.4, r: P, by: 'moon' },
 };
-export const ferryTo = (f) => f.place || TOWN_BY_ID[f.town].name;
+export const ferryTo = (f) => TOWN_BY_ID[f.town].name;
 // 땅 from 에서 땅 to 로 가려면 지금 만나야 할 사람. done: 마친 임무(없으면 따지지 않는다)
 export function ferryman(from, to, done = null) {
   const step = Math.sign(to - from), all = Object.keys(FERRY).filter((id) => landNo(NPC_BY_ID[id].z) === from && Math.sign(landNo(FERRY[id].z) - from) === step);
@@ -805,19 +806,29 @@ NPCS.push(
 );
 // 해거름
 NPCS.push(
-  npc('tteok_dusk', '떡장수', '고개를 넘는 아주머니', null, 3.4, -1484.6, 0.3, ['quest', 'gogae', 'cook'], 'tteok'),
-  npc('rope_dusk', '늘품 할아범', '새끼 꼬는 노인', null, -4.2, -1487.6, 0.35, ['quest', 'forge'], 'ropeman', 'smith4'),
-  npc('merchant_dusk', '그믐', '방물장수', null, 9.4, -1477.6, -2.0, ['shop', 'quest'], 'merchant', 'general4'),
-  npc('kkachi_dusk', '꼬리', '깍지의 누이', null, -6.6, -1475.8, 1.6, ['ferry', 'quest'], 'magpie_kid'),
+  npc('chief_susu', '서리 할멈', '수숫골 촌장', 'susu', -12.4, -14.2, 0.35, ['quest'], 'gamgranny'),
+  keeper('tavern_susu', '연시', '감나무 주모', 'susu', ['cook', 'quest'], 'food2'),
+  npc('smith_susu', '달구', '붉은 쇠 대장장이', 'susu', 19, -1, -P / 2, ['forge', 'quest'], 'smith', 'smith4'),
+  npc('trader_susu', '마른손', '객주', 'susu', -10.5, 14.6, P * 0.8, ['trade'], 'trader'),
+  npc('tailor_susu', '노을댁', '침선장', 'susu', 12, 15, -P * 0.8, ['shop', 'sew'], 'tailor', 'sew4'),
+  npc('kid_susu', '단감', '감나무 아래 아이', 'susu', 7.4, 4.4, -1.2, ['quest'], 'child'),
+  npc('tteok_dusk', '떡장수', '고개를 넘는 아주머니', 'susu', 10.6, -24.4, -0.3, ['quest', 'gogae', 'cook'], 'tteok'),
+  npc('rope_dusk', '늘품 할아범', '새끼 꼬는 노인', 'susu', 17.3, 8.1, -0.9, ['quest'], 'ropeman'),
+  npc('merchant_dusk', '그믐', '방물장수', 'susu', 10.5, -11.2, -P / 5, ['shop', 'quest'], 'merchant', 'general4'),
+  npc('kkachi_dusk', '꼬리', '깍지의 누이', 'susu', -8.4, 30, 2.2, ['ferry', 'quest'], 'magpie_kid'),
 );
 // 미리내
 NPCS.push(
-  { ...npc('boat_dusk', '삿대', '달배 사공', null, 1.6, -1469.2, -2.8, ['ferry'], 'moonferry'), after: 'm37' },
-  npc('boat_star', '노리', '달배 사공의 아우', null, 1.8, -2044.4, -2.9, ['ferry', 'quest'], 'moonferry'),
-  npc('gyeonu', '견우', '소 잃은 소몰이', null, 3.4, -2061, -0.5, ['quest', 'cook'], 'oxherd'),
-  npc('pulmu_star', '풀무 할멈', '별쇠 대장장이', null, -4.4, -2062.6, 0.55, ['quest', 'forge'], 'starsmith', 'smith5'),
-  npc('merchant_star', '초하루', '방물장수', null, 8.8, -2054.8, -1.9, ['shop', 'quest'], 'merchant', 'general5'),
-  npc('chilmom', '칠성 어멈', '여울목의 할머니', null, 9.6, -2166, 0.4, ['quest'], 'starmom'),
+  { ...npc('boat_dusk', '삿대', '달배 사공', 'susu', 5, 27.2, -2.8, ['ferry'], 'moonferry'), after: 'm37' },
+  npc('boat_star', '노리', '달배 사공의 아우', 'star', 2.4, 23.6, -2.9, ['ferry', 'quest'], 'moonferry'),
+  npc('gyeonu', '견우', '소 잃은 소몰이', 'star', 15, 3.4, -P / 2, ['quest', 'cook'], 'oxherd'),
+  npc('pulmu_star', '풀무 할멈', '별쇠 대장장이', 'star', 16.4, -5.4, -P / 2 - 0.1, ['quest', 'forge'], 'starsmith', 'smith5'),
+  npc('merchant_star', '초하루', '방물장수', 'star', 8.9, -10.8, -P / 4.5, ['shop', 'quest'], 'merchant', 'general5'),
+  npc('chief_star', '누리 영감', '별나루의 별지기', 'star', -11.4, -13.6, 0.4, ['quest'], 'starkeeper'),
+  keeper('tavern_star', '한별', '달배 주모', 'star', ['cook', 'quest'], 'food3'),
+  npc('trader_star', '돛대', '객주', 'star', -8.9, 14, P * 0.8, ['trade'], 'trader'),
+  npc('tailor_star', '올실', '침선장', 'star', 10.3, 13.4, -P * 0.78, ['shop', 'sew'], 'tailor', 'sew4'),
+  npc('chilmom', '칠성 어멈', '여울목의 할머니', null, 9.6, -2146, 0.4, ['quest'], 'starmom'),
   npc('jiknyeo', '직녀', '베 짜는 이', null, LOOM.at[0] + 4.6, LOOM.at[1] + 4.4, 0.7, ['quest'], 'weaver'),
 );
 { const [x, z] = toWorld(4.6, 18.9); NPCS.push(npc('carpenter_beomgol', '대들보 영감', '목수', null, x, z, PLOT.rot + 0.35, ['quest', 'home'], 'carpenter')); }

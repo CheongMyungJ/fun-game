@@ -3,7 +3,7 @@ import { buildAction } from '../../shared/growth.js';
 import { SWAP } from '../../shared/awaken.js';
 import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
-import { walkable, TOWNS, DUSK_CAMP, STAR_CAMP, landNo, isDusk, isMiri, ALTAR } from '../../shared/world.js';
+import { walkable, TOWNS, landNo, isDusk, isMiri, ALTAR } from '../../shared/world.js';
 import { onQuilt } from '../../shared/dreamhunt.js';
 import { BIMU } from '../../shared/bimu.js';
 import { RING, inRing, ringDist } from '../../shared/ring.js';
@@ -538,8 +538,6 @@ export function killPlayer(world, p, byId) {
 
 function respawnPoint(world, p) {
   const by = jineRise(world, p); if (by) return by;      // 천 마디 지네와 싸우다 쓰러졌다
-  if (isMiri(p.z)) return { x: STAR_CAMP.x + 1.6, z: STAR_CAMP.z + 8, r: Math.PI };
-  if (isDusk(p.z)) return { x: DUSK_CAMP.x + 1.6, z: DUSK_CAMP.z + 7, r: Math.PI };      // 해거름과 미리내에는 마을이 없다. 쉼터에서 깨어난다
   let best = TOWNS[0], bestD = Infinity;
   for (const t of TOWNS) {
     if (landNo(t.z) !== landNo(p.z)) continue;      // 바다 건너 마을에서 깨어나지는 않는다
@@ -547,7 +545,8 @@ function respawnPoint(world, p) {
     if (d < bestD) { bestD = d; best = t; }
   }
   if (best.id === 'beomgol') return startPoint();
-  return { x: best.x, z: best.z + 2, r: Math.PI };
+  const [dx, dz] = best.rise || [0, 2];
+  return { x: best.x + dx, z: best.z + dz, r: Math.PI };
 }
 
 export function handleRespawn(world, p) {

@@ -47,7 +47,7 @@ import { updateIfNew, markResume } from './version.js';
 import { CLASSES, kitOf, getAction } from '@shared/classes.js';
 import { resolveAction } from '@shared/growth.js';
 import { starsOf } from '@shared/stars.js';
-import { areaAt, TOWNS, TOWN_BY_ID, isNorth, isDusk, isMiri, DUSK_CAMP, SPRINGS } from '@shared/world.js';
+import { areaAt, TOWNS, TOWN_BY_ID, isNorth, isDusk, isMiri, SPRINGS } from '@shared/world.js';
 import { NorthScene } from './engine/north.js';
 import { StarLand } from './engine/starland.js';
 import { EVENT } from '@shared/fieldevents.js';
@@ -467,7 +467,7 @@ export class Game {
     net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m); });
     net.on('bolt', (m) => playBolt(this, m)); net.on('pop', (m) => { const ent = E.get(m.id); if (ent) playPop(this, ent); }); net.on('dark', (m) => { darkness(m.dur); this.sfx.play('nmShade', { gain: 0.7 }); });
     net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
-    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(m.n || TOWN_BY_ID[m.to]?.name || DUSK_CAMP.name, m.by); events.emit('ferry', m); });
+    net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(m.n || TOWN_BY_ID[m.to].name, m.by); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
     // 내 칼보다 먼저 온 답은 칼이 닿을 때 함께 보여 준다. 뒤따라온 쓰러짐도 같이 기다린다
     net.on('hit', (m) => {

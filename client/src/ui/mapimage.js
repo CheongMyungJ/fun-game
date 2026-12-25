@@ -1,6 +1,6 @@
 // 월드 지도 이미지. 공용 지형 함수로 한 번만 그려 두고 지도 패널과 미니맵이 함께 쓴다.
 import { dungeonAt } from '@shared/dungeons.js';
-import { LANDS, terrainHeight, biomeAt, landAt, iceAt, ROADS, TOWNS, DECKS, CAMPS, FALL, NIGHT, CRATERS, galaxyDist } from '@shared/world.js';
+import { LANDS, terrainHeight, biomeAt, landAt, iceAt, ROADS, TOWNS, DECKS, FALL, NIGHT, CRATERS, galaxyDist } from '@shared/world.js';
 import { PLOT, HOUSE } from '@shared/plot.js';
 
 const SIZE = 512;      // 결과 캔버스 크기(px)
@@ -98,7 +98,7 @@ export function getMapCanvas(land = LANDS[0]) {
   for (const dk of DECKS) {
     if (!here(dk.z)) continue;
     const sx = Math.sin(dk.rot) * dk.len / 2, sz = Math.cos(dk.rot) * dk.len / 2;
-    line([[dk.x - sx, dk.z - sz], [dk.x + sx, dk.z + sz]], 3.4, 'rgba(92, 62, 34, 1)');
+    line([[dk.x - sx, dk.z - sz], [dk.x + sx, dk.z + sz]], dk.kind === 'starway' ? 3 : 3.4, dk.kind === 'starway' ? 'rgba(190, 206, 255, 1)' : dk.kind === 'rope' ? 'rgba(128, 92, 58, 1)' : 'rgba(92, 62, 34, 1)');
   }
 
   // 마을 터
@@ -109,12 +109,6 @@ export function getMapCanvas(land = LANDS[0]) {
     ctx.beginPath(); ctx.arc(px, py, rr * 0.8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(232, 214, 170, 0.75)'; ctx.fill();
     ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.stroke();
-  }
-  for (const q of CAMPS) {
-    if (!here(q.z)) continue;
-    const [px, py] = worldToMap(q.x, q.z, SIZE, land);
-    ctx.beginPath(); ctx.arc(px, py, (q.r / land.size) * SIZE * 0.85, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(232, 214, 170, 0.75)'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(110, 70, 36, 0.8)'; ctx.stroke();
   }
   // 우리 집터
   if (here(PLOT.z)) {

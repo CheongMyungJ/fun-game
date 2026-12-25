@@ -509,10 +509,11 @@ function hut(K) {
   for (let i = 0; i < 5; i++) P.K.D.orb(0.2, i % 2 ? '#3f8a48' : '#f6cf3c', { pos: P.p(-0.9 + i * 0.42, 0.16, 0.2 + (i % 2) * 0.4), scale: [1, 0.86, 1] }, 8, 6);
 }
 // 마을마다 다른 좌판: field 푸성귀, sea 어물, mt 약초와 옥돌, snow 털옷과 화로. cloth: 네모 천막 대신 드리운 천
-const GOODS = {
+export const GOODS = {
   field: { c: ['#6a9a4a', '#f4ecd2'], f: '#8a5a34' }, silk: { c: ['#8e4a86', '#f6e6c8'], f: '#33539e' }, trade: { c: ['#c8483c', '#f6ecd8'], f: '#5a4632' },
   sea: { c: ['#3f7f9e', '#f1f3ee'], f: '#6e7a80' }, mt: { c: ['#8a5a3a', '#d8b07a'], f: '#5a3a26' }, snow: { c: ['#a8503c', '#f0e2c6'], f: '#4a4a62' },
 };
+export const WARES = {};        // 늦은 마을의 좌판(latetown.js)
 function stand(K, st = 'field') {
   const P = new Part(K), S = GOODS[st] || GOODS.field, w = st === 'mt' ? PAL.mt.logD : st === 'sea' ? PAL.sea.wood : C.wood, B = K.B, D = K.D;
   for (const x of [-2.3, 2.3]) { P.tube(w, [x, 0, 1.25], [x, 2.25, 1.25], 0.075, 0.06, 7).tube(w, [x, 0, -1.25], [x, 3.0, -1.25], 0.075, 0.06, 7).tube(w, [x, 2.98, -1.25], [x, 2.24, 1.25], 0.055, 0.055, 6); }
@@ -530,7 +531,8 @@ function stand(K, st = 'field') {
   paperLamp(P, 2.0, 1.78, 1.12, '#ffd27a', '#ffb24a', 0.12);
   const basket = (x, z, c, n = 6, r = 0.13, y = 0.97) => { P.cyl('#d2a662', 0.36, 0.27, 0.2, 10, x, y + 0.1, z).cyl('#a87c40', 0.37, 0.37, 0.05, 10, x, y + 0.19, z); for (let i = 0; i < n; i++) { const a = i * 2.4, q = i ? 0.19 : 0; D.orb(r, Array.isArray(c) ? c[i % c.length] : c, { pos: P.p(x + Math.sin(a) * q, y + 0.24 + (i % 3) * 0.04, z + Math.cos(a) * q) }, 7, 5); } };
   const x4 = [-1.62, -0.66, 0.3, 1.24];
-  if (st === 'field') {
+  if (WARES[st]) WARES[st](P);
+  else if (st === 'field') {
     basket(x4[0], 0.4, ['#8cc763', '#a8d878'], 5, 0.16); basket(x4[1], 0.42, '#e8503a'); basket(x4[2], 0.4, '#f6ac36');
     for (let i = 0; i < 5; i++) { D.orb(0.09, '#f7f4ea', { pos: P.p(1.0 + i * 0.17, 1.04, 0.35), scale: [1, 1, 3], rot: [0, 0.1, 0] }, 7, 5); P.det('#5f9e48', 0.12, 0.05, 0.34, 1.0 + i * 0.17, 1.06, -0.05); }
     strung(P, -1.7, 1.95, -1.05, 8, 0.24, ['#f3efe2', '#e4d8c0'], 0.13, 0.17); for (const [x, c] of [[0.9, '#d8c094'], [1.5, '#c9ae7e']]) P.orb(c, 0.25, x, 1.84, -1.05, [1, 0.9, 0.8], 8, 6);
@@ -569,12 +571,12 @@ Object.assign(BUILD, {
 // decorkit 에 보탤 것: (조각, 씨앗, 변형, 길이)
 // 기와집과 대장간도 고을을 따라간다: 나루는 청록 기와와 검은 돌, 흰여울은 쪽빛 기와에 쌓인 눈, 산채는 너와 지붕
 const tile0 = BUILD.house_tile, forge0 = BUILD.forge;
-const TILE = {
+export const TILE = {
   sea: { tile: PAL.sea.tile, tileL: PAL.sea.tileL, ridge: '#eef0e6', wall: PAL.sea.lime, low: PAL.sea.stone, lowH: 1.0, post: PAL.sea.woodD, more: (P, zf, y) => { for (let i = 0; i < 9; i++) fish(P, 1.9 + i * 0.24, y - 0.5, zf + 1.06, 0.9, i % 2 ? '#8fa3b4' : '#b08a78', 0.3); } },
   snow: { tile: PAL.snow.tile, tileL: PAL.snow.tileL, ridge: '#f2f4f2', wall: PAL.snow.lime, low: PAL.snow.stone, lowH: 1.15, post: PAL.snow.woodD, more: (P, zf, y) => { snowOn(P.K, { a: 5.25, b: 3.75, y0: y + 0.02, rise: 2.3, prof: 1.35, lift: 0.62, sx: 10, sz: 6 }); firewood(P, 2.2, 1.2, 0.5, 2.7, 0.54, zf + 0.5, 12); } },
 };
 BUILD.house_tile = (K, v) => tile0(K, v, TILE[v]);
-const FROOF = {
+export const FROOF = {
   sea: (K, y0) => { const o = { tex: 'thatch', a: 4.3, b: 3.3, y0, rise: 1.7, round: 3.6, sx: 8, sz: 7, color: PAL.sea.thatchD, color2: PAL.sea.thatch, edge: shade(PAL.sea.thatchD, -0.05), under: C.woodL }; addRoof(K, o); netRoof(new Part(K), o); },
   mt: (K, y0) => { const S = PAL.mt, o = { a: 4.3, b: 3.3, y0: y0 - 0.1, rise: 2.1, color: S.shingle, color2: S.shingleL, under: S.logL, edge: S.logD, rake: S.logD, ridge: 'log', wall: S.logL, hw: 3.3, hd: 2.3, yw: y0 - 0.1 }; weigh(new Part(K), gable(K, o), o, [0.3, 0.66]); },
   snow: (K, y0) => { const o = { a: 4.25, b: 3.25, y0, rise: 2.1, prof: 1.2, lift: 0.3, sx: 8, sz: 6, color: PAL.snow.tile, color2: PAL.snow.tileL, edge: PAL.snow.tileL, under: C.wood, ridge: '#f2f4f2' }; addRoof(K, o); snowOn(K, o); },

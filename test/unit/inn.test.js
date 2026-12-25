@@ -26,7 +26,7 @@ function reach(t, from) {
 
 test('마을: 건물과 살림이 서로 겹치지 않고, 나무와 마을 사람도 건물에 박히지 않는다', () => {
   for (const t of TOWNS) {
-    const box = [...LAYOUT[t.id], ...DECOR[t.id]].filter(([k]) => k !== 'lanternline').map(([k, x, z, r, o]) => { const d = STRUCTURES[k]; assert.ok(d, k); return { k, x, z, b: [x, z, (o?.len ?? d.w) / 2, d.d / 2, r] }; });
+    const box = [...LAYOUT[t.id], ...DECOR[t.id]].filter(([k]) => k !== 'lanternline' && k !== 'starline').map(([k, x, z, r, o]) => { const d = STRUCTURES[k]; assert.ok(d, k); return { k, x, z, b: [x, z, (o?.len ?? d.w) / 2, d.d / 2, r] }; });
     box.forEach((a, i) => box.slice(0, i).forEach((b) => { if (!(WALL.has(a.k) && WALL.has(b.k)) && Math.hypot(a.x - b.x, a.z - b.z) < 16) assert.ok(!boxesHit(a.b, b.b, 0.05), `${t.id} ${a.k}(${a.x}, ${a.z}) × ${b.k}(${b.x}, ${b.z})`); }));
     for (const [k, x, z] of TOWN_TREES[t.id]) for (const b of box) assert.ok(!boxesHit([x, z, 0.5, 0.5, 0], b.b), `${t.id} ${k} × ${b.k}`);
   }
@@ -38,7 +38,7 @@ test('마을: 큰길이 건물에 막히지 않는다', () => {
 });
 
 test('주막: 바깥에서 문으로 걸어 들어가 빈자리와 주모에게 닿고, 벽은 막혀 있다', () => {
-  assert.deepEqual(TAVERNS.map((t) => t.id).sort(), ['beomgol', 'hin', 'naru', 'reed', 'sanchae']);
+  assert.deepEqual(TAVERNS.map((t) => t.id).sort(), ['beomgol', 'hin', 'naru', 'reed', 'sanchae', 'star', 'susu']);
   for (const t of TAVERNS) {
     const go = reach(t, [0, 7]);
     SEATS.forEach(([lx, lz], s) => { if (seatOpen(s)) assert.ok(go(lx, lz, 1.3), `${t.id} 자리 ${s}`); });

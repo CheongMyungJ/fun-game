@@ -201,7 +201,7 @@ export function npcPanel(ctx, arg) {
       moon: ['moonboat', '초승달을 그대로 띄운 배입니다. 노를 저으면 별이 물방울처럼 튑니다.', '달배에 오르기'],
       boat: ['boat', '뱃삯은 받지 않습니다. 동료도 함께 탑니다.', '배에 오르기'],
     }[by];
-    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(T[0]) }), h('b', null, ferryTo(f)), h('p', null, to ? to.desc : f.z < MIRI.z ? '별이 쏟아져 내려 은하가 땅 위로 흐르는 곳, 미리내의 쉼터입니다.' : '해가 저물다 말고 멈춘 땅, 해거름의 쉼터입니다.'),
+    return h('div', { class: 'npc-ferry' }, h('i', { html: mark(T[0]) }), h('b', null, ferryTo(f)), h('p', null, to.desc),
       low ? h('small', { class: 'id-warn' }, by === 'magpie' ? `까치 다리는 레벨 ${lv}부터 건널 수 있습니다.` : by === 'moon' ? `달배는 레벨 ${lv}부터 탈 수 있습니다.` : `바다가 거칠어 레벨 ${lv}부터 건널 수 있습니다.`) : h('small', { class: 'muted' }, T[1]),
       h('button', { class: 'btn gold', disabled: low, onclick: () => { net.send({ t: 'ferry', id: npc.id }); ctx.close(); } }, T[2]));
   }

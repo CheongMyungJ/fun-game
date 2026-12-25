@@ -1,6 +1,6 @@
 // 미리내에만 있는 움직이는 그림: 소용돌이치는 밤의 구멍, 구덩이에서 피어오르는 별빛, 때때로 땅에 내려꽂히는 별똥.
 import * as THREE from 'three';
-import { NIGHT, CRATERS, inCamp } from '@shared/world.js';
+import { NIGHT, CRATERS, inTown } from '@shared/world.js';
 import { noiseTexture } from './noisetex.js';
 import { groundAt } from './terrain.js';
 
@@ -63,7 +63,7 @@ export class StarLand {
     }
     if (!F && (this.next -= dt) < 0) {
       this.next = 14 + Math.random() * 20;
-      for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283, d = 26 + Math.random() * 34, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (groundAt(x, z) < 0.6 || inCamp(x, z, 6)) continue; this.drop(x, z, 0.6 + Math.random() * 0.5); break; }
+      for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283, d = 26 + Math.random() * 34, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (groundAt(x, z) < 0.6 || inTown(x, z)) continue; this.drop(x, z, 0.6 + Math.random() * 0.5); break; }
     }
   }
 }

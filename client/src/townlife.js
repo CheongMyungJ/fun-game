@@ -14,12 +14,14 @@ import { state } from './state.js';
 import { placeBubble } from './ui/bubble.js';
 
 const COUNT = { low: 2, mid: 4, high: 6 };       // 마을마다 오가는 주민 수
-const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'peasant2', 'lady', 'villager_f'], naru: ['lady', 'peasant3', 'villager_f', 'lady', 'boatman', 'villager_f'], sanchae: ['farmer', 'peasant2', 'villager_f', 'lady', 'farmer', 'lady'], hin: ['villager_f', 'farmer', 'lady', 'peasant3', 'villager_f', 'lady'] };
+const LOOKS = { beomgol: ['farmer', 'lady', 'villager_f', 'peasant2', 'lady', 'villager_f'], naru: ['lady', 'peasant3', 'villager_f', 'lady', 'boatman', 'villager_f'], sanchae: ['farmer', 'peasant2', 'villager_f', 'lady', 'farmer', 'lady'], hin: ['villager_f', 'farmer', 'lady', 'peasant3', 'villager_f', 'lady'], susu: ['peasant2', 'villager_f', 'farmer', 'lady', 'child', 'peasant3'], star: ['lady', 'moonferry', 'villager_f', 'child', 'peasant3', 'lady'] };
 const SAY = {
   all: ['오늘은 바람이 좋구먼.', '요즘 밤길이 무서워.', '장날이 언제더라?', '젊은이, 밥은 먹고 다니나?'],
   beomgol: ['들판에 도깨비가 부쩍 늘었어.', '멧돼지가 또 밭을 헤집어 놨지 뭐야.', '언덕 위 산군님이 예전 같지 않으시대.', '비가 좀 와야 할 텐데.', '당산나무에 빌고 가게나.'],
   naru: ['오늘 고등어가 싱싱해!', '소금은 산채에 팔면 값이 좋다네.', '늪 쪽에서 큰 뱀을 봤대.', '배가 늦는구먼.'],
   hin: ['올해도 봄이 안 오려나.', '한솔 어르신 주름이 더 느셨어.', '산 위에서 북소리가 들렸어.', '더운샘 골 물이 요새 펄펄 끓는대.', '범꼬리 잡았다는 놈치고 멀쩡한 놈 없어.'],
+  susu: ['해가 언제 지려나. 아니, 언제 뜨려나.', '감 하나 들고 가게. 범이 얼씬도 못 해.', '남쪽 뿔에 너구리가 떼로 왔다네.', '해바라기들이 고개를 돌렸어. 이런 일은 처음이야.', '저 섬에 걸린 게 등불인 줄 알았는데 해라지 뭔가.'],
+  star: ['머리 조심하게. 별 떨어질 시간이야.', '배 밑에서 자는 맛을 뭍사람이 알까.', '별다리는 밤에 더 단단해진다네.', '북쪽 어둠이 조금 옅어진 것 같지 않나?', '소원등은 북동쪽 언덕에서 띄우는 게 제일 멀리 가.'],
   bloom: ['눈이 녹으니 마당이 이렇게 넓었구먼.', '냇물 소리를 얼마 만에 듣나!', '저기 꽃 핀 것 좀 보게.', '올해는 씨를 뿌릴 수 있겠어.', '자네 덕에 봄이 왔네.'],      // 봄을 되찾은 뒤의 흰여울
   sanchae: ['옥은 깊은 데서 나오지.', '여우고개는 해 지면 가지 말게.', '성터에서 갑옷 소리가 들린다니까.', '곡괭이가 또 부러졌어.'],
 };
@@ -32,6 +34,8 @@ const WORK = {
   naru: [['angler', ...on(20.6, 18.8, 0.9, -0.6, 0.95), 0.9 + Math.PI, 'net', 0.08], ['boatman', ...on(3.8, 7.2, 0.2, -0.55, 0.2), 0.2 + 1.9, 'rest', 0.61], ['peasant', ...on(3.8, 7.2, 0.2, 0.85, 0.5), 0.2 - 2.2, 'rest', 0.61], ['villager_f', ...on(-20.6, 13.4, 0.2, 0.5, 0.95), 0.2 + Math.PI, 'net', 0.08], ['peasant2', ...on(20.6, 18.8, 0.9, 1.1, 0.95), 0.9 + Math.PI, 'net', 0.08], ['villager_f', -8.4, -18.6, 0.4, 'sweep']],
   sanchae: [['carpenter', ...on(-31.4, 18.4, 0.5, 1.5, 1.52), 0.5 + Math.PI, 'split'], ['peasant3', 1.5, 6.3, Math.PI, 'warm'], ['smith', 32.2, -7.2, 1.3, 'mine'], ['peasant', ...on(-4.6, 2, 0.9, -0.55, 0.2), 0.9 + 1.9, 'rest', 0.61], ['groom', 3.7, 3.4, -1.3, 'warm'], ['carpenter', ...on(15.6, 27.4, -0.6, 1.5, 1.52), -0.6 + Math.PI, 'split']],
   hin: [['villager_f', 6.4, -14.4, -0.5, 'sweep'], ['groom', 0, 3.4, Math.PI, 'warm'], ['peasant2', -2.2, 0.3, 1.3, 'warm'], ['elder', ...on(-6.6, -6.4, 0.7, -0.55, 0.2), 0.7 + 1.9, 'rest', 0.61], ['peasant3', ...on(-6.6, -6.4, 0.7, 0.85, 0.5), 0.7 - 2.2, 'rest', 0.61], ['peasant', -19.4, -17.6, 0.8, 'sweep']],
+  susu: [['peasant', 9.4, 37.6, 0.1, 'hoe'], ['villager_f', -5.6, -12.2, 0.1, 'warm'], ['peasant2', ...on(6.4, 9.4, 0.4, -0.55, 0.2), 0.4 + 1.9, 'rest', 0.61], ['peasant3', ...on(6.4, 9.4, 0.4, 0.85, 0.5), 0.4 - 2.2, 'rest', 0.61], ['villager_f', -19, -9.4, 0.7, 'sweep'], ['peasant', 18.6, 36.4, 0.4, 'hoe']],
+  star: [['groom', 0, 2.4, Math.PI, 'warm'], ['peasant2', -2.2, -0.4, 1.4, 'warm'], ['elder', ...on(4.6, -5.4, 0.6, -0.55, 0.2), 0.6 + 1.9, 'rest', 0.61], ['villager_f', -12.8, 9, 0.8, 'sweep'], ['peasant3', ...on(4.6, -5.4, 0.6, 0.85, 0.5), 0.6 - 2.2, 'rest', 0.61]],
 };
 function on(x, z, r, lx, lz) { const c = Math.cos(r), s = Math.sin(r); return [x + lx * c + lz * s, z - lx * s + lz * c]; }        // 살림(town.js 의 DECOR)에서 lx, lz 만큼 떨어진 자리
 const BUSY = {

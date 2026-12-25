@@ -29,6 +29,8 @@ export const DISHES = {
   sanchae: { name: '산나물 비빔밥 한 상', what: '곰취쌈과 더덕구이', price: 260, min: 20, buff: { def: 0.08, mhp: 0.06 } },
   reed: { name: '메밀국수 한 상', what: '벼랑 메밀로 뽑은 국수와 전', price: 420, min: 20, buff: { atk: 0.05, mhp: 0.05 } },
   hin: { name: '화덕 만둣국 한 상', what: '김이 오르는 만둣국', price: 560, min: 25, buff: { def: 0.06, mhp: 0.08, warm: 1 } },
+  susu: { name: '수수팥떡 한 상', what: '갓 찐 수수팥떡과 곶감 띄운 수정과', price: 740, min: 25, buff: { atk: 0.07, regen: 14 } },
+  star: { name: '별나물밥 한 상', what: '은하 물로 지은 밥과 별꽃 나물', price: 960, min: 25, buff: { atk: 0.05, def: 0.05, mhp: 0.06 } },
 };
 export const INN_REST = { sec: 20, xp: 0.03, min: 15, hp: 0.05, mp: 0.05 };      // 앉은 지 sec 초 뒤에 '푹 쉼', 앉아 있는 동안 1초마다 차는 체력과 기력
 

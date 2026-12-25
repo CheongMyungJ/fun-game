@@ -334,6 +334,10 @@ add('tg_charcoal', { name: '구름재 숯', type: 'trade', icon: '⚫', stack: 2
 add('tg_antler', { name: '산채 녹용', type: 'trade', icon: '🦌', stack: 20, origin: 'sanchae', base: 270, desc: '깊은 산의 귀한 약재.' });
 add('tg_icehoney', { name: '흰여울 얼음꿀', type: 'trade', icon: '🍯', stack: 20, origin: 'hin', base: 260, desc: '겨울잠 자는 벌이 모은 맑은 꿀. 남쪽에서 귀하다.' });
 add('tg_sable', { name: '담비 털', type: 'trade', icon: '🧣', stack: 20, origin: 'hin', base: 380, desc: '눈밭의 담비 털. 남쪽 부자들이 줄을 선다.' });
+add('tg_gotgam', { name: '수숫골 곶감', type: 'trade', icon: '🟠', stack: 20, origin: 'susu', base: 420, desc: '지지 않는 저녁 해에 말려 속까지 단 곶감. 범도 무서워한다는 소문이 붙어 더 비싸다.' });
+add('tg_redpot', { name: '붉은 옹기', type: 'trade', icon: '🏺', stack: 20, origin: 'susu', base: 560, desc: '핏빛 수수밭 흙으로 빚은 옹기. 담아 둔 것이 상하지 않는다.' });
+add('tg_dewjar', { name: '은하 이슬병', type: 'trade', icon: '🫙', stack: 20, origin: 'star', base: 640, desc: '새벽마다 별다리 난간에 맺히는 이슬. 한 병 모으는 데 한 달이 걸린다.' });
+add('tg_nightcloth', { name: '밤하늘 비단', type: 'trade', icon: '🌌', stack: 20, origin: 'star', base: 820, desc: '직녀에게 배운 솜씨로 짠 비단. 어두운 곳에서 별이 돋는다.' });
 export const TRADE_GOODS = Object.values(ITEMS).filter((i) => i.type === 'trade').map((i) => i.id);
 export const TRADE = { stockMax: 15, restockSec: 40, demandDrop: 0.015, demandMin: 0.6, demandRecoverSec: 30 };
 

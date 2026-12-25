@@ -216,4 +216,4 @@ BUILD.bigtree = (K, v) => {
   B.cyl(0.7, 0.74, 0.1, 12, '#d8d0f4', { pos: [0.18, 1.5, 0.03] }); for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU; K.D.box(0.15, 0.4 + (i % 3) * 0.12, 0.02, ['#ffffff', '#ffd0ec', '#ffe9a0', '#b8d4ff'][i % 4], { pos: [0.18 + Math.sin(a) * 0.75, 1.22, 0.03 + Math.cos(a) * 0.75], rot: [0, a, (i % 2 ? 1 : -1) * 0.06] }); }
   P.box(SLAB1, 1.3, 0.22, 0.8, 0, 0.11, 1.9).box('#c4c8e0', 1.0, 0.1, 0.6, 0, 0.27, 1.9); P.cyl('#eceaf8', 0.14, 0.1, 0.12, 9, 0, 0.38, 1.9);
 };
-export { starLamp, constel };
+export { starLamp, constel, star, gem };

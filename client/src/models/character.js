@@ -18,6 +18,7 @@ import { NM_ACTIONS } from './nmpose.js';
 import { EMOTE, BEAT } from '@shared/emotes.js';
 import { GOBLINS } from './goblins.js';
 import { MIRIFOLK } from './mirifolk.js';
+import { LATEFOLK } from './latefolk.js';
 
 const PI = Math.PI, _rod = new THREE.Vector3();
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -154,7 +155,7 @@ const CLASS_LOOK = {
 // ------------------------------------------------------------------ NPC 차림새
 const NPC_STANCE = { armL: [0.02, 0, 0.08], armR: [0.02, 0, -0.08], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0] };
 const NPC_LOOK = {
-  ...GOBLINS, ...MIRIFOLK,
+  ...GOBLINS, ...MIRIFOLK, ...LATEFOLK,
   elder: {
     spec: {
       hands: { R: 'grip' },
@@ -239,7 +240,7 @@ const NPC_LOOK = {
     },
     stance: { spine: [0.12, 0, 0], head: [-0.08, 0, 0], armL: [-0.2, 0, 0.15], foreL: [-1.3, -0.5, 0], armR: [0, 0, -0.1], foreR: [-0.3, 0, 0] },
   },
-  // 이야기꾼: 비뚜름히 쓴 갓, 쪽빛 도포에 귤빛 띠, 활짝 편 부채와 허리춤의 책. 다섯 주막에 꼭 닮은 다섯이 산다
+  // 이야기꾼: 비뚜름히 쓴 갓, 쪽빛 도포에 귤빛 띠, 활짝 편 부채와 허리춤의 책. 일곱 주막에 꼭 닮은 일곱이 산다
   teller: {
     spec: {
       hands: { R: 'grip' },

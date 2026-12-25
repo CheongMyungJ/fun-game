@@ -7,6 +7,8 @@ import { hash3 } from './propkit.js';
 import { C, BAND, BUILD, Part, kit, finishKit, makeGroup, addRoof, door, paperLamp, planks, plaque, cloth } from './structures.js';
 import './dusk.js';
 import './miri.js';
+import { hull, gamString } from './latetown.js';
+import { starLamp } from './miri.js';
 import { PAL, snowOn, gable, weigh, netRoof, firewood, strung, fish, drum, chimneySmoke } from './village.js';
 
 const PI = Math.PI, shade = (c, k) => shadeRaw(c, k, 0.5), rnd = (i, s = 1) => hash3(i, s, 5, 23);
@@ -17,6 +19,8 @@ const LOOK = {
   mt: { name: '산채주막', post: PAL.mt.logD, wall: PAL.mt.chink, low: PAL.mt.stone, floor: '#9c6a40', stone: PAL.mt.stone, top: '#a89a80', dr: PAL.mt.logD, sign: '#4a2a20', cur: ['#8f2d25', '#e2c890'], lamp: ['#ff8a5a', '#ffb45a'], seat: ['#8a6a4e', '#b83a2c', '#5a7a4a', '#a88a5e'], scr: ['#ecdcb4', '#6a7f58', '#b83a2c'] },
   snow: { name: '화덕주막', post: PAL.snow.woodD, wall: PAL.snow.lime, low: PAL.snow.stone, floor: '#8f6248', stone: PAL.snow.stone, top: '#c3c8cc', dr: PAL.snow.wood, sign: '#2c3a58', cur: ['#4a6a9c', '#f0e6d2'], lamp: ['#ffb060', '#ffd27a'], seat: ['#a8503c', '#4a6a9c', '#d8b04a', '#e8e0d2'], scr: ['#eef2f6', '#7f9cc4', '#c8586a'] },
   reed: { name: '벼랑주막', post: '#6a5848', wall: '#efe6cf', low: '#8d8478', floor: '#ad8a60', stone: '#8d8a84', top: '#c4b89c', dr: '#5f7a4a', sign: '#3a4a2e', cur: ['#e0a83a', '#fbf4e2'], lamp: ['#ffd27a', '#ffb24a'], seat: ['#e0a83a', '#5f8a6a', '#c86a4a', '#efe6cf'], scr: ['#f6eed6', '#c9a85c', '#6a9a8c'] },
+  susu: { name: '감나무주막', post: '#5a3424', wall: '#e8b080', low: '#9a4e38', floor: '#a8714a', stone: '#8a6a5a', top: '#c4a184', dr: '#5a3424', sign: '#5a2a1c', cur: ['#d8702a', '#f8ead0'], lamp: ['#ff9a4a', '#ffc06a'], seat: ['#d8702a', '#8c4a36', '#e0b440', '#f0dcc0'], scr: ['#f6e6c8', '#c8553a', '#e8953a'] },
+  star: { name: '달배주막', post: '#37325a', wall: '#e6e6f4', low: '#7478a4', floor: '#8f88b0', stone: '#6a6e92', top: '#b0b4d0', dr: '#37325a', sign: '#262c5c', cur: ['#3c4a9a', '#e8eaf8'], lamp: ['#8fb4ff', '#ffe08a'], seat: ['#5a66ae', '#c8a8e8', '#e8eaf8', '#ffd27a'], scr: ['#e8eaf8', '#7484cc', '#ffd27a'] },
 };
 export const innLook = (k) => LOOK[k] || LOOK.field;
 
@@ -57,6 +61,8 @@ const PART = {
     else if (look === 'sea') { for (let i = 0; i < 12; i++) fish(Q, -5.4 + i * 0.27, F + H - 0.55, PZ - 0.16, 1, i % 2 ? '#8fa3b4' : '#b08a78', 0.4); for (const [x, y, r, c] of [[5.4, 1.5, 0.24, '#58b7a6'], [5.5, 1.05, 0.2, '#d8703a'], [5.25, 1.1, 0.18, '#5aa0cf']]) Q.orb(c, r, x, F + y, Z1 + 0.42, null, 9, 7, { color2: '#e6faf4' }); }
     else if (look === 'mt') { firewood(Q, 2.4, 1.1, 0.5, 4.6, F, Z1 + 0.55, 5); Q.tube('#e8dcc0', [-0.1, F + H + 0.02, PZ + 0.1], [-0.8, F + H + 0.5, PZ + 0.16], 0.08, 0.02, 6).tube('#e8dcc0', [0.1, F + H + 0.02, PZ + 0.1], [0.8, F + H + 0.5, PZ + 0.16], 0.08, 0.02, 6); }
     else if (look === 'snow') { firewood(Q, 2.6, 1.2, 0.5, 4.5, F, Z1 + 0.6, 6); strung(Q, -5.5, F + H - 0.5, PZ - 0.16, 9, 0.3, ['#c0462e', '#e8dcc8'], 0.14, 0.28); }
+    else if (look === 'susu') { for (let i = 0; i < 11; i++) for (const s of [1, -1]) gamString(Q, s * (2.6 + i * 0.3), F + H - 0.3, PZ - 0.16, 4 + (i % 3), 0.2, i % 2 === 0, i); Q.jar('#7c3e2c', 0.36, 5.2, F, Z1 + 0.6).jar('#94503a', 0.28, 4.55, F, Z1 + 0.55); }
+    else if (look === 'star') { for (let i = 0; i < 6; i++) starLamp(Q, -5.5 + i * 0.52, F + H - 0.62 - (i % 2) * 0.12, PZ - 0.1, 0.17, 0, i % 2 ? 'blue' : 'gold'); Q.jar('#5a5e8c', 0.36, 5.2, F, Z1 + 0.6).jar('#7478a4', 0.28, 4.55, F, Z1 + 0.55); }
     else { for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) { const a = (k * PI) / 2 + i, x = -5.3 + i * 0.6; Q.det(['#e8788e', '#f4c04a', '#4f9ac4'][i % 3], 0.2, 0.12, 0.02, x + Math.cos(a) * 0.12, F + H - 0.6 + Math.sin(a) * 0.12, PZ - 0.05, [0, 0, a]); } Q.jar('#8a6a4a', 0.34, 5.2, F, Z1 + 0.6); }
     const y = F + 0.3; Q.box(L.post, 2.4, 0.08, 0.5, -4.6, y, Z1 + 0.62).box(L.post, 0.1, 0.3, 0.4, -5.6, F + 0.14, Z1 + 0.62).box(L.post, 0.1, 0.3, 0.4, -3.6, F + 0.14, Z1 + 0.62);
   },
@@ -74,8 +80,9 @@ const PART = {
   roof(K, look) {
     const L = innLook(look), y0 = F + H - 0.04, P = new Part(K);
     if (look === 'mt') { const S = PAL.mt, o = { z: RZ, a: 7.25, b: 5.6, y0: y0 - 0.15, rise: 3.5, color: S.shingle, color2: S.shingleL, under: S.logL, edge: S.logD, rake: S.logD, ridge: 'log', wall: S.logL, hw: X, hd: 3.3, yw: F + H - 0.1, bow: 0.22 }; weigh(P, gable(K, o), o, [0.2, 0.46, 0.74]); }
+    else if (look === 'star') hull(K, { a: 8.3, b: 5.7, y0: y0 + 0.1, rise: 3.7, z: RZ, tip: 1.7, n: 9 });
     else {
-      const T = { field: [C.thatchD, C.thatch, 3.0, 0.62], sea: [PAL.sea.thatchD, PAL.sea.thatch, 2.7, 0.62], snow: [PAL.snow.thatchD, PAL.snow.thatch, 3.7, 0.84], reed: ['#b9ab8c', '#ece0c4', 2.8, 0.7] }[look];
+      const T = { field: [C.thatchD, C.thatch, 3.0, 0.62], sea: [PAL.sea.thatchD, PAL.sea.thatch, 2.7, 0.62], snow: [PAL.snow.thatchD, PAL.snow.thatch, 3.7, 0.84], reed: ['#b9ab8c', '#ece0c4', 2.8, 0.7], susu: ['#a4683a', '#d8a05c', 3.3, 0.7] }[look];
       const o = { tex: 'thatch', a: 7.4, b: 5.55, z: RZ, y0, rise: T[2], prof: T[3], round: 4, sx: 12, sz: 9, thick: 0.44, color: T[0], color2: T[1], edge: shade(T[0], -0.05), under: L.floor };
       addRoof(K, o); if (look === 'snow') snowOn(K, o, 0.1); if (look === 'sea' || look === 'reed') netRoof(P, o, look === 'reed' ? '#9a8a64' : undefined);
     }

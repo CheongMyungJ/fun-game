@@ -1,5 +1,6 @@
 // 마을의 건물과 살림. 자리는 마을 한가운데 기준 [kind, dx 동, dz 남, rot, { v 변형, len 길이 }]. rot: 정면(+z)이 향하는 yaw
 //   범골: 볏짚 지붕과 밭이 있는 농촌 · 해오름 나루: 검은 돌담과 덕장의 어촌 · 구름재 산채: 목책을 두른 통나무 마을 · 흰여울: 돌벽과 깊은 지붕의 눈 마을
+//   수숫골: 감 덕장과 붉은 황토집의 저녁 마을 · 별나루: 헌 달배를 엎어 지붕을 인 밤 마을
 const P = Math.PI;
 
 // kind 별 바닥 크기(w: 로컬 x, d: 로컬 z). solid 가 true 면 충돌체. decor: 클라이언트가 마을마다 한 덩어리로 그린다
@@ -36,6 +37,16 @@ export const STRUCTURES = {
   tigershrine: { w: 5, d: 4, solid: true, name: '산신각' },
   bonfire: { w: 2.6, d: 2.6, solid: true, round: true, name: '화톳불' },
   sailboat: { w: 4, d: 11, solid: false, name: '황포돛배' },
+  windarch: { w: 13, d: 3, solid: false, name: '바람 문' },
+  archleg: { w: 3, d: 3, solid: true, round: true, name: '바람 문' },
+  icefall: { w: 16, d: 5, solid: true, name: '얼어붙은 폭포' },
+  iceship: { w: 5.4, d: 17, solid: true, name: '얼음에 갇힌 배' },
+  sealrock: { w: 4, d: 4, solid: true, round: true, name: '물범 바위' },
+  sandcastle: { w: 3.4, d: 3.4, solid: true, round: true, name: '모래성' },
+  saltpan: { w: 9, d: 6.5, solid: false, name: '소금밭' },
+  waterwheel: { w: 1.8, d: 2.6, solid: true, name: '무자위' },
+  kitepole: { w: 0.5, d: 0.5, solid: true, round: true, name: '연 매단 장대' },
+  driftwood: { w: 4.4, d: 1.2, solid: true, name: '떠밀려 온 나무' },
   icecrag: { w: 5, d: 5, solid: true, round: true, name: '얼음 바위' },
   // 바람벌
   sotdae: { w: 0.5, d: 0.5, solid: true, round: true, name: '솟대' },
@@ -55,7 +66,25 @@ export const STRUCTURES = {
   dolmen: { w: 5, d: 3.6, solid: true, name: '고인돌' },
   greatloom: { w: 7.5, d: 3.4, solid: true, name: '직녀의 베틀' },
   crownest: { w: 4.4, d: 4.4, solid: true, round: true, name: '삼족오의 둥지' },
+  house_moon: { w: 7.6, d: 5.8, solid: true, name: '달배집' },
+  whalerib: { w: 1.2, d: 1.2, solid: true, round: true, name: '별고래의 갈비뼈' },
+  whaleskull: { w: 7, d: 9, solid: true, name: '별고래의 머리뼈' },
+  whalespine: { w: 2.4, d: 2.4, solid: true, round: true, name: '별고래의 등뼈' },
+  starbells: { w: 11, d: 1.8, solid: true, name: '별종 틀' },
+  bellpost: { w: 0.8, d: 0.8, solid: true, round: true, name: '풍경 기둥' },
+  glasscrag: { w: 4.4, d: 4.4, solid: true, round: true, name: '별유리 기둥' },
+  wishtree: { w: 2.6, d: 2.6, solid: true, round: true, name: '소원나무' },
+  wishrack: { w: 4.6, d: 0.7, solid: true, name: '소원등 걸이' },
+  skydial: { w: 6, d: 6, solid: true, round: true, name: '별시계' },
   nighthole: { w: 6, d: 6, solid: false, name: '밤의 구멍' },
+  house_clay: { w: 7.4, d: 6.2, solid: true, name: '황토집' },
+  sundial: { w: 3.2, d: 3.2, solid: true, round: true, name: '멈춘 해시계' },
+  gamrack: { w: 6.4, d: 2.4, solid: true, name: '감 덕장' },
+  suntree: { w: 7, d: 7, solid: true, round: true, name: '해가 걸린 뽕나무' },
+  sunbloom: { w: 0.9, d: 0.9, solid: true, round: true, name: '큰 해바라기' },
+  menhir: { w: 1.6, d: 1.6, solid: true, round: true, name: '긴 그림자 선돌' },
+  moonpyre: { w: 5, d: 5, solid: true, round: true, name: '달집' },
+  henroost: { w: 4, d: 4, solid: true, round: true, name: '금닭의 홰' },
   ropewheel: { w: 2.2, d: 1.2, solid: true, name: '새끼 틀' },
   // 비무장(shared/ring.js)
   ringgate: { w: 7.4, d: 0.8, solid: false, name: '비무장 문' },
@@ -91,6 +120,10 @@ export const STRUCTURES = {
   sled: { w: 1.3, d: 3, solid: true, decor: true, name: '발구' },
   furrack: { w: 3.1, d: 0.4, solid: true, decor: true, name: '털가죽 틀' },
   woodshed: { w: 3.8, d: 1.2, solid: true, decor: true, name: '장작 헛간' },
+  susurack: { w: 3.6, d: 0.8, solid: true, decor: true, name: '수수 덕' },
+  gammat: { w: 2.6, d: 1.8, solid: false, decor: true, name: '감 말리는 멍석' },
+  starline: { w: 9, d: 0.6, solid: false, decor: true, name: '별등 줄' },
+  starpool: { w: 3, d: 3, solid: true, round: true, decor: true, name: '별 담은 웅덩이' },
   snowman: { w: 1.1, d: 1.1, solid: true, round: true, decor: true, name: '눈사람' },
 };
 
@@ -144,6 +177,22 @@ export const LAYOUT = {
     ['crate', 7, 33, 0.3], ['crate', 9, 35, 0.8], ['crate', -8, 34, 0.1], ['crate', 20, 10, 0.4],
     ['boat', 11, 66, 0.4], ['boat', -12, 74, -0.2], ['sailboat', 0, 93, P / 2],
   ],
+  susu: [
+    ['house_tile', -16.5, -25.5, 0.35, { v: 'susu' }], ['tavern', -25.5, 4, P / 2, { v: 'susu' }], ['forge', 26, -1, -P / 2, { v: 'susu' }],
+    ['stand', 13, -14.6, -P / 5, { v: 'susu' }], ['stand', -13, 18, P * 0.8, { v: 'trade' }], ['stand', 14.5, 18.4, -P * 0.8, { v: 'silk' }],
+    ['house_thatch', 13.5, -29.6, -0.42, { v: 'susu' }], ['house_clay', -34.6, -15.6, P * 0.38, { v: 0 }], ['house_clay', 33.6, -18.6, -P / 3, { v: 1 }], ['house_clay', -31, 25, P * 0.64, { v: 2 }], ['house_clay', 32, 23.6, -P * 0.64, { v: 0 }],
+    ['sundial', 0, 0, 0], ['bigtree', 11, 5.6, 0, { v: 'gam' }], ['bigtree', -11.5, 32.5, 0, { v: 'magpie' }], ['well', -9.6, 9.4, 0], ['mill', 24.5, 33.5, 0.5], ['hut', 40.4, -12.8, -P / 2],
+    ['gamrack', -9.4, -38, 0.1], ['gamrack', 9.4, -38, -0.1], ['gamrack', 38.6, -4.4, P / 2], ['gamrack', -39, -3.4, P / 2], ['gamrack', -23.4, 36, 0.62],
+    ['jangseung', -4.4, -43, P], ['jangseung', 4.4, -43, P], ['ropewheel', 19.6, 6.2, -0.9], ['bonfire', -5.4, -9.8, 0], ['moonboat', 8.6, 31, 1.35, { after: 'm37' }],
+    ['lantern', -5, -20, 0], ['lantern', 5, -20, 0], ['lantern', -5, 22, 0], ['lantern', 5, 22, 0], ['crate', 20.6, -10, 0.4], ['crate', -20.4, 14.6, 0.2],
+  ],
+  star: [
+    ['house_tile', -14.5, -20.5, 0.4, { v: 'star' }], ['tavern', -20.5, 3, P / 2, { v: 'star' }], ['starforge', 20.4, -7.6, -P / 2], ['oxstall', 21.4, 5, -P / 2],
+    ['stand', 11.6, -14, -P / 4.5, { v: 'star' }], ['stand', -11.4, 17.4, P * 0.8, { v: 'trade' }], ['stand', 13, 16.6, -P * 0.78, { v: 'silk' }],
+    ['house_moon', 21, -21.5, -0.62, { v: 0 }], ['house_moon', -24.6, 19.6, P * 0.66, { v: 1 }], ['house_moon', 26, 18.6, -P * 0.64, { v: 2 }],
+    ['bonfire', 0, 0, 0, { v: 'star' }], ['bigtree', -8.6, -8.4, 0, { v: 'silver' }], ['well', 9.6, 3.4, 0], ['moonboat', 6, 27.4, 1.35],
+    ['starpost', -4.6, -15.6, 0], ['starpost', 4.6, -15.6, 0], ['starpost', -4.8, 17.4, 0], ['starpost', 4.8, 17.4, 0], ['starpost', -13.4, -5.4, 0], ['starpost', 12.6, -3, 0], ['crate', 17.8, -13, 0.3], ['crate', -16.4, 12.6, 0.5],
+  ],
 };
 export const DECOR = {
   beomgol: [
@@ -176,6 +225,19 @@ export const DECOR = {
     ['woodshed', -27.4, 14.2, P / 2], ['woodshed', 31.4, 10.6, -P / 2], ['woodshed', 9.4, -30.8, 0.3], ['woodstack', -8.6, -29, 0.35], ['snowman', 5.4, -7.6, 0.6], ['snowman', -17.4, 23.6, 2.2], ['snowman', 24.4, 20.6, -2],
     ['jars', -36.6, 8.4, P / 2], ['jars', 27.4, -29.6, -P / 3], ['bench', 5.8, 10.4, 0.3], ['bench', -6.6, -6.4, 0.7], ['board', -3.8, 14.4, P * 0.94], ['banner', -5.6, -38.4, 0], ['banner', 4.8, -38.4, 0], ['haystack', -41, -5.4, 0], ['cart', 21.6, -8.4, 0.5], ['mat', -11.4, 23.4, 0.3, { v: 2 }],
   ],
+  susu: [
+    ...yard('fence', -34.6, -15.6, P * 0.38, 11.4, 3.6, { gx: 1.6 }), ...yard('fence', 33.6, -18.6, -P / 3, 11.4, 3.6, { gx: -1.6 }), ...yard('fence', -31, 25, P * 0.64, 11.4, 3.4, { gx: 1.6, sides: 'lfb' }), ...yard('fence', 32, 23.6, -P * 0.64, 11.4, 3.4, { gx: 1.6, sides: 'rfb' }),
+    ['lanternline', 0, -29, 0], ['lanternline', 0, 27.6, 0], ['lanternline', 31, 6.6, P / 2],
+    ['susurack', -20, -13.4, 0.9], ['susurack', 24, 12.4, -1.3], ['susurack', 22.4, -25, 0.7], ['gammat', -23.4, -6.8, 0.2], ['gammat', 20.6, 25.6, -0.6], ['gammat', -17, 28.4, 0.5],
+    ['jars', -8.6, -27.6, 0.35], ['jars', -37.6, 10.4, P / 2], ['jars', 27.4, -27.4, -P / 3], ['bench', 6.4, 9.4, 0.4], ['bench', -6.6, 6.4, 0.7], ['board', -4.6, 14.4, P * 0.94],
+    ['haystack', 38.4, 13.8, 0], ['haystack', 35.8, 13.6, 0], ['haystack', -40, -8.6, 0], ['haystack', 5.4, -34.8, 0], ['woodstack', 23.4, -11.4, 0.2], ['woodstack', -27, 32.6, 0.4], ['clothline', -19.6, 22.6, 0.5], ['clothline', 24.6, 21.4, 1.3],
+    ['banner', -5.4, -33, 0], ['banner', 20, -15.4, 0.4], ['cart', 18.4, 22, 0.6], ['cart', -18, -18.4, 1.1], ['mat', 6.6, -23.4, 0.3, { v: 1 }], ['field', 10, 40.4, 0, { v: 2 }], ['field', 18.4, 39.4, 0.1, { v: 3 }],
+  ],
+  star: [
+    ['starline', 0, -20.6, 0], ['starline', 0, 21.8, 0], ['starline', 15.4, 10.4, P / 2], ['starpool', -15.6, -11.4, 0], ['starpool', 7, 9.8, 0.6],
+    ['jars', -15.6, -28, 0.4], ['jars', 27.4, -12.8, -P / 2], ['bench', 4.6, -5.4, 0.6], ['bench', -5.4, 6.6, -0.7], ['board', -4, 11.2, P * 0.94], ['haystack', 26, 9.6, 0], ['haystack', 25.4, 0.6, 0],
+    ['cart', 17.4, 11.6, 0.9], ['clothline', -19.6, -13.6, 0.9], ['banner', -7.6, -20.4, 0], ['banner', 6.8, -20.8, 0], ['flowerbed', 14.8, -24.8, -0.6, { v: 'star' }], ['flowerbed', -18.6, 24.4, 0.5, { v: 'star' }], ['mat', -10.4, 22.4, 0.3, { v: 0 }], ['dryboat', 14.6, 25.6, 0.7],
+  ],
 };
 // 마을 안의 나무 [종류, dx, dz, 크기]
 export const TOWN_TREES = {
@@ -183,4 +245,6 @@ export const TOWN_TREES = {
   naru: [['pine', -40.4, -5, 1], ['pine', -31, 33.6, 1.05], ['pine', -31.6, -28.6, 0.95], ['pine', 21.6, -35.6, 0.9], ['cherry', -13.6, -21.4, 0.85], ['pine', -41.4, 11.4, 0.9], ['pine', -8, 38.4, 1], ['pine', 16, 37, 0.95]],
   sanchae: [['fir', -36.6, -9, 1], ['fir', -22, -31.4, 1.1], ['pine', -11.6, -33.4, 1.05], ['fir', 31.4, -17.6, 1.05], ['fir', 36.6, 11.6, 0.95], ['pine', -34.6, 30.6, 1.05], ['fir', -3.6, 31.4, 0.85], ['maple', 13.4, -26.4, 0.85], ['fir', 28, 34.6, 0.95]],
   hin: [['fir', -43.6, -24, 1], ['fir', -27, -33, 0.95], ['fir', 42, -12, 1], ['fir', 27.6, 37, 1.05], ['fir', -40.6, 17.4, 0.95], ['birch', 41.4, 16, 0.95], ['birch', -12.6, -36, 0.9], ['fir', 11.6, -40, 0.9], ['birch', -12, 38.6, 0.9]],
+  susu: [['gam', -41.6, -22, 1], ['gam', -27, -31.6, 0.95], ['gam', 41, -20.6, 1], ['gam', 25.6, -37.6, 0.9], ['gam', -39.4, 17.4, 1.05], ['gam', 40.4, 18.6, 0.95], ['gam', -5.4, 40.6, 0.95], ['gam', 33.6, 34.6, 1]],
+  star: [['silver', -27.6, -14, 0.95], ['silver', 29.4, -5.6, 0.9], ['silver', -30.4, 11, 0.9], ['silver', 11.4, -31.6, 0.85], ['silver', -14, 30.4, 0.95]],
 };

@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, isMiri, landNo, galaxyDist, STAR_CAMP, NIGHT, CRATERS, DIPPER, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, DUSK_CAMP, MILL } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, isMiri, landNo, galaxyDist, NIGHT, CRATERS, DIPPER, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, MILL } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { SPOTS } from '@shared/nm/spots.js';
@@ -78,15 +78,16 @@ const COL = {
   thaw: lin('#93806c'), yard: lin('#a99a84'), north: lin('#8fae72'), snowfield: lin('#9dbb7c'), birch: lin('#a2ac66'), spring: lin('#a39a66'), cliff: lin('#8c9cb0'), peak: lin('#8d9db2'), ice: lin('#b9e0f0'), sinter: lin('#d8c094'), iron: lin('#b8764a'), dfortress: lin('#8794a8'),
   // 해거름: 마른 금빛 풀, 자갈 섞인 고갯길, 달빛 어린 은초록 풀, 이끼 낀 짙은 숲, 붉은 밭흙
   dusk: lin('#b7ad66'), passes: lin('#ab9f62'), mill: lin('#92b08c'), ropewood: lin('#6d7a52'), sorghum: lin('#b0874e'), ochre: lin('#c79a6c'), tilled: lin('#96573c'), blood: lin('#5c2a32'), ash: lin('#47323a'), pebble: lin('#b0a08c'), moonsand: lin('#d6dbd2'), sky: lin('#e9dcc6'), dsky: lin('#efe3cf'),
-  quay: lin('#ddd0b0'), loam: lin('#a3825f'),
+  quay: lin('#ddd0b0'), clay: lin('#c99c74'), loam: lin('#a3825f'),
   // 미리내: 별빛을 먹고 자란 푸른 풀, 별똥에 그을린 구덩이와 별가루, 옥빛 여울, 비단 풀빛 골, 먹빛 벼랑
   miri: lin('#86b2c0'), starfield: lin('#8b98da'), fords: lin('#74b4c4'), dolmens: lin('#9aa4c4'), loom: lin('#c0a0d0'), crows: lin('#7a78a6'), nightend: lin('#4c4472'), dnight: lin('#5a4e62'),
   stardust: lin('#d9cff6'), glass: lin('#ffe2a0'), burn: lin('#4c426e'), slate: lin('#66629a'), void: lin('#120c24'), starbed: lin('#4a48b0'), starway: lin('#8d84b4'), mossy: lin('#8fa8b4'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
+// 수숫골은 멈춘 해시계에서 번지는 햇살 무늬 전돌, 별나루는 별자리를 새긴 검푸른 판돌이다
 // 마을 땅: 바탕 흙빛, 판돌을 깐 마당의 크기(마을 반지름에 대한 비율, 0 이면 깔지 않는다), 큰길에도 깔까, 무늬 번호(셰이더)
 //   범골은 당산나무 둘레에만 판돌을 두른 흙마당, 나루는 물결무늬 돌바닥, 산채는 밟아 다진 흙, 흰여울은 화톳불에서 뻗어 나가는 넓적돌
-const GROUND = { beomgol: { col: COL.town, pave: 0.27, way: 0, look: 0 }, naru: { col: COL.quay, pave: 0.58, way: 1, look: 1 }, sanchae: { col: COL.loam, pave: 0, way: 0, look: 2 }, hin: { col: COL.yard, pave: 0.5, way: 1, look: 3 } };
+const GROUND = { beomgol: { col: COL.town, pave: 0.27, way: 0, look: 0 }, naru: { col: COL.quay, pave: 0.58, way: 1, look: 1 }, sanchae: { col: COL.loam, pave: 0, way: 0, look: 2 }, hin: { col: COL.yard, pave: 0.5, way: 1, look: 3 }, susu: { col: COL.clay, pave: 0.42, way: 0, look: 4 }, star: { col: COL.starway, pave: 0.62, way: 1, look: 5 } };
 const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
@@ -137,9 +138,6 @@ function colorAt(x, z, h, slope, out = _gc) {
     // 범 떨어진 자리: 핏빛으로 그을린 구덩이. 가운데로 갈수록 검다
     const df = Math.hypot(x - FALL.x, z - FALL.z) + (n4 - 0.5) * 6;
     if (df < FALL.r + 8) { const w = smoothstep(FALL.r + 7, FALL.r - 3, df); if (w > ow) { ow = w; oc = mix(COL.blood, COL.ash, smoothstep(FALL.r * 0.7, FALL.r * 0.2, df)).slice(); } }
-    // 쉼터 마당
-    const dc = Math.hypot(x - DUSK_CAMP.x, z - DUSK_CAMP.z) + (n4 - 0.5) * 5;
-    if (dc < DUSK_CAMP.r) { const w = smoothstep(DUSK_CAMP.r, DUSK_CAMP.r - 5, dc) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
   }
   if (miri) {
     const w0 = smoothstep(0, 0.3, bi.w), n9 = vnoise(x / 9, z / 9, 111), n4 = vnoise(x / 4, z / 4, 112), put = (w, col) => { if (w > ow) { ow = w; oc = col; } };
@@ -149,8 +147,6 @@ function colorAt(x, z, h, slope, out = _gc) {
     if (bi.biome === 'dolmens') { let q = 99; for (const [a, b] of DIPPER) q = Math.min(q, Math.hypot(x - a, z - b)); put(smoothstep(7.5, 4, q + (n4 - 0.5) * 4) * 0.8, COL.mossy); }
     // 별이 떨어진 구덩이: 가장자리는 그을리고 바닥은 별빛에 녹아 유리가 되었다
     for (const [a, b, r] of CRATERS) { const q = Math.hypot(x - a, z - b) / r + (n4 - 0.5) * 0.3; if (q < 1.7) put(smoothstep(1.66, 1.1, q), mix(COL.glass, COL.burn, smoothstep(0.42, 0.86, q)).slice()); }
-    const dc = Math.hypot(x - STAR_CAMP.x, z - STAR_CAMP.z) + (n4 - 0.5) * 5;
-    if (dc < STAR_CAMP.r) put(smoothstep(STAR_CAMP.r, STAR_CAMP.r - 5, dc) * 0.92, COL.starway);
     const g = galaxyDist(x, z); if (g < 26 && h < 2.6) put(smoothstep(2.6, 1.1, h + (n4 - 0.5) * 0.8), COL.stardust);
   }
   // 산군의 제단: 둥글게 깐 돌바닥
@@ -283,7 +279,23 @@ function terrainMaterial() {
 			stone *= mix( vec3( 1.0 ), vec3( 0.42, 0.33, 0.36 ), vKind.g );
 			// 마을 마당: 고을마다 다른 무늬로 놓은 돌
 			float td = distance( vTPos.xz, uTown.xy );
-			if ( td < 46.0 && uTown.z > 2.5 ) {
+			if ( td < 46.0 && uTown.z > 4.5 ) {
+				// 별나루: 검푸른 판돌에 여덟 모 큰 별과 궤도 고리, 돌마다 박힌 별가루
+				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y ), fa = abs( fract( ta * 1.2732 + 0.5 ) - 0.5 ) * 2.0, e8 = td - mix( 9.6, 4.4, sqrt( fa ) );
+				float rg = smoothstep( 0.34, 0.2, abs( td - 12.4 ) ) + smoothstep( 0.24, 0.12, abs( td - 13.3 ) ) + smoothstep( 0.3, 0.16, abs( td - 18.6 ) ) * step( 0.35, fract( ta * 5.7296 ) );
+				stone = mix( stone, vec3( dot( stone, vec3( 0.34 ) ) ) * vec3( 0.68, 0.74, 1.2 ), 0.86 );
+				stone = mix( stone, vec3( 0.86, 0.88, 1.0 ) * ( 0.7 + 0.3 * sl.g ), 0.75 * smoothstep( 0.1, -0.1, e8 ) );
+				stone = mix( stone, vec3( 1.0, 0.86, 0.5 ), min( rg + smoothstep( 0.22, 0.1, abs( e8 ) ), 1.0 ) * 0.72 );
+				stone += vec3( 0.55, 0.6, 0.9 ) * smoothstep( 0.8, 0.86, nC.b * 0.55 + sl.g * 0.45 );
+			} else if ( td < 46.0 && uTown.z > 3.5 ) {
+				// 수숫골: 구운 전돌에 해시계에서 뻗는 열두 갈래 햇살. 북동쪽 한 갈래만 그림자로 멎어 있다
+				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y ), fa = abs( fract( ta * 1.9099 + 0.5 ) - 0.5 ), ray = smoothstep( 0.02, -0.02, fa - 0.17 * smoothstep( 17.0, 3.0, td ) ) * smoothstep( 2.6, 3.0, td );
+				float rg = smoothstep( 0.42, 0.3, abs( td - 3.0 ) ) + smoothstep( 0.4, 0.28, abs( td - 15.4 ) ) + smoothstep( 0.2, 0.1, abs( td - 16.4 ) );
+				stone = mix( stone, vec3( dot( stone, vec3( 0.34 ) ) ) * vec3( 1.3, 0.98, 0.76 ), 0.72 );
+				stone = mix( stone, stone * vec3( 1.26, 1.24, 1.06 ) + vec3( 0.05, 0.035, 0.0 ), ray );
+				stone *= mix( vec3( 1.0 ), vec3( 0.62, 0.5, 0.5 ), min( rg, 1.0 ) );
+				stone *= mix( vec3( 1.0 ), vec3( 0.42, 0.36, 0.46 ), smoothstep( 0.09, 0.06, abs( ta - 0.66 ) ) * smoothstep( 14.6, 14.0, td ) );
+			} else if ( td < 46.0 && uTown.z > 2.5 ) {
 				// 흰여울: 화톳불에서 여덟 갈래로 뻗는 넓적돌과 두 겹의 띠
 				float ta = atan( vTPos.x - uTown.x, vTPos.z - uTown.y ), sp = abs( fract( ta * 1.2732 ) - 0.5 ) * td * 0.7854;
 				float ray = smoothstep( 0.62, 0.5, abs( sp - 0.0 ) ) * smoothstep( 4.6, 5.0, td ) * smoothstep( 21.0, 19.0, td );

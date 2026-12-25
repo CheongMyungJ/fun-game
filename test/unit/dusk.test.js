@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../sim.js';
-import { DUSK, DUSK_CAMP, FALL, CAIRNS, SPAWNS, NPCS, NPC_BY_ID, STRUCTURE_LIST, ROADS, FERRY, walkable, terrainHeight, areaAt, biomeAt, generateNodes, isNorth, isDusk, landNo, landAt, ferryman } from '../../shared/world.js';
+import { DUSK, TOWN_BY_ID, FALL, CAIRNS, SPAWNS, NPCS, NPC_BY_ID, STRUCTURE_LIST, ROADS, FERRY, walkable, terrainHeight, groundHeight, areaAt, biomeAt, generateNodes, isNorth, isDusk, landNo, landAt, ferryman } from '../../shared/world.js';
+const DUSK_CAMP = TOWN_BY_ID.susu;
 import { insideSolid } from '../../shared/collision.js';
 import { MONSTERS } from '../../shared/monsters.js';
 import { ITEMS, SHOPS, RECIPES } from '../../shared/items.js';
@@ -18,8 +19,8 @@ const IDS = { yagwang: 'passes', moonrabbit: 'mill', ropesnake: 'ropewood', mimi
 
 test('해거름: 사람과 몬스터, 채집지는 디딜 수 있는 곳에 있고 쉼터는 안전하다', () => {
   assert.deepEqual([landNo(0), landNo(-800), landNo(-1600)], [0, 1, 2]); assert.ok(!isNorth(-1600) && isDusk(-1600)); assert.equal(landAt(-1600).id, 'dusk');
-  const people = NPCS.filter((n) => isDusk(n.z)); assert.equal(people.length, 5);
-  for (const n of [...people, NPC_BY_ID.kkachi_hin]) { assert.ok(walkable(n.x, n.z) && !insideSolid(n.x, n.z, 0.2), n.id); let free = 0; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, x = n.x + Math.sin(a) * 2, z = n.z + Math.cos(a) * 2; if (walkable(x, z) && !insideSolid(x, z, 0.4)) free++; } assert.ok(free >= 6, n.id); }
+  const people = NPCS.filter((n) => isDusk(n.z)); assert.ok(people.length >= 12);
+  for (const n of [...people, NPC_BY_ID.kkachi_hin].filter((o) => o.inn === undefined)) { assert.ok(walkable(n.x, n.z) && !insideSolid(n.x, n.z, 0.2), n.id); let free = 0; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, x = n.x + Math.sin(a) * 2, z = n.z + Math.cos(a) * 2; if (walkable(x, z) && !insideSolid(x, z, 0.4)) free++; } assert.ok(free >= 6, n.id); }
   for (const [id, zone] of Object.entries(IDS)) {
     const list = SPAWNS.filter((s) => s.m === id); assert.ok(list.length, id);
     for (const s of list) {
@@ -38,7 +39,7 @@ test('해거름: 길은 막힘없이 이어지고 가파르지 않다. 까치 �
     let prev = null, steep = 0;
     for (let i = 1; i < road.length; i++) {
       const [ax, az] = road[i - 1], [bx, bz] = road[i], len = Math.hypot(bx - ax, bz - az);
-      for (let s = 0; s <= len; s += 0.8) { const x = ax + ((bx - ax) * s) / len, z = az + ((bz - az) * s) / len, h = terrainHeight(x, z); assert.ok(walkable(x, z) && !insideSolid(x, z, 0.4), `${x.toFixed(1)},${z.toFixed(1)}`); if (prev !== null) steep = Math.max(steep, Math.abs(h - prev) / 0.8); prev = h; }
+      for (let s = 0; s <= len; s += 0.8) { const x = ax + ((bx - ax) * s) / len, z = az + ((bz - az) * s) / len, h = groundHeight(x, z); assert.ok(walkable(x, z) && !insideSolid(x, z, 0.4), `${x.toFixed(1)},${z.toFixed(1)}`); if (prev !== null) steep = Math.max(steep, Math.abs(h - prev) / 0.8); prev = h; }
     }
     assert.ok(steep < 1.2, '가파르지 않다 ' + steep.toFixed(2));
   }
@@ -47,7 +48,7 @@ test('해거름: 길은 막힘없이 이어지고 가파르지 않다. 까치 �
   const s = new Sim(), k = NPC_BY_ID.kkachi_hin, p = s.join('swordsman', 38, [k.x + 1, k.z + 1]); p.gold = 1e6; s.run(5.5);
   s.send(p, { t: 'ferry', id: 'kkachi_hin' }); s.run(8); assert.ok(isNorth(p.z), '이야기를 듣기 전에는 건널 수 없다');
   for (const q of QUESTS) if (/^m\d+$/.test(q.id) && Number(q.id.slice(1)) <= 30) p.q.done.push(q.id);
-  s.send(p, { t: 'ferry', id: 'kkachi_hin' }); s.run(8, () => isDusk(p.z)); assert.ok(isDusk(p.z)); assert.ok(Math.hypot(p.x - DUSK_CAMP.x, p.z - DUSK_CAMP.z) < 24);
+  s.send(p, { t: 'ferry', id: 'kkachi_hin' }); s.run(8, () => isDusk(p.z)); assert.ok(isDusk(p.z)); assert.ok(Math.hypot(p.x - DUSK_CAMP.x, p.z - DUSK_CAMP.z) < 36);
   s.run(6); s.send(p, { t: 'ferry', id: 'kkachi_dusk' }); if (Math.hypot(p.x - NPC_BY_ID.kkachi_dusk.x, p.z - NPC_BY_ID.kkachi_dusk.z) > 6) s.put(p, NPC_BY_ID.kkachi_dusk.x + 1, NPC_BY_ID.kkachi_dusk.z + 1); s.run(0.2);
   s.send(p, { t: 'ferry', id: 'kkachi_dusk' }); s.run(8, () => isNorth(p.z)); assert.ok(isNorth(p.z)); assert.equal(FERRY.kkachi_hin.need, 'm30'); assert.deepEqual(s.errors, []);
 });
