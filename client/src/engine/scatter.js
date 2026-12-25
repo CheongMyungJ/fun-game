@@ -438,7 +438,8 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     });
     return lines;
   };
-  const lightsOf = (obj) => obj.traverse((o) => { if (o.isMesh && (o.userData.lamp || o.name === 'lamp')) world3d.lights.add(o, !!o.userData.window); });
+  const FEW = { starway: [9, 0.3], glasscrag: [3, 0.55], whalerib: [5, 0.3], whalespine: [5, 0.3], whalevert: [5, 0.3], whaleskull: [5, 0.3], skydial: [4, 0.4] };
+  const lightsOf = (obj, kind) => obj.traverse((o) => { if (!o.isMesh || !(o.userData.lamp || o.name === 'lamp')) return; const f = FEW[kind]; if (f) world3d.lights.addFew(o, ...f); else world3d.lights.add(o, !!o.userData.window); });
   // 충돌체와 땅에 닿는 그늘
   const ground = (s, def) => {
     const k = s.s || 1, w = s.len || def.w;
@@ -472,7 +473,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     if (s.s) obj.scale.setScalar(s.s);
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
-    lightsOf(obj); extras(obj);
+    lightsOf(obj, s.kind); extras(obj);
     if (s.kind === 'foldscreen') obj.add(screenArt()); if (s.kind === 'sandcastle' && s.s > 1) marks.castle = obj;
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
@@ -495,7 +496,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     obj.rotation.y = d.rot;
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
-    lightsOf(obj);
+    lightsOf(obj, d.kind); if (d.kind === 'starway') for (const e of [1, -1]) world3d.lights.list.push({ x: d.x + Math.sin(d.rot) * e * (d.len / 2 - 0.4), y: d.y + 2.6, z: d.z + Math.cos(d.rot) * e * (d.len / 2 - 0.4), s: 0.6 });
     root.add(obj);
     structures.push({ obj, x: d.x, z: d.z, big: true, lines });
   }

@@ -83,7 +83,7 @@ const COL = {
   miri: lin('#86b2c0'), starfield: lin('#8b98da'), fords: lin('#74b4c4'), dolmens: lin('#9aa4c4'), loom: lin('#c0a0d0'), crows: lin('#7a78a6'), nightend: lin('#4c4472'), dnight: lin('#5a4e62'),
   stardust: lin('#d9cff6'), glass: lin('#ffe2a0'), burn: lin('#4c426e'), slate: lin('#66629a'), void: lin('#120c24'), starbed: lin('#4a48b0'), starway: lin('#8d84b4'), mossy: lin('#8fa8b4'),
   // 새 바닷가: 모래톱 풀, 소금기 밴 땅, 연 날리는 언덕, 산양의 고원, 물범 곶, 감나무 골, 해바라기 언덕, 그림자 벌, 해 걸린 섬
-  strand: lin('#cdbd7c'), salt: lin('#b9bb92'), saltcrust: lin('#efeadc'), kite: lin('#94c866'), beach: lin('#ecd9a4'), goat: lin('#93a588'), floe: lin('#b4cad6'), floeice: lin('#d2ebf5'),
+  strand: lin('#cdbd7c'), salt: lin('#b9bb92'), saltcrust: lin('#efeadc'), kite: lin('#94c866'), beach: lin('#ecd9a4'), goat: lin('#93a588'), scour: lin('#8a93a2'), floe: lin('#b4cad6'), floeice: lin('#d2ebf5'),
   gamgol: lin('#bfa058'), sunhill: lin('#a8b456'), longshade: lin('#c2a572'), isle: lin('#ecc46e'), glow: lin('#ffdf96'), seared: lin('#d98a4a'),
   // 미리내의 조각들: 뼛가루 내려앉은 벌, 종소리 언덕, 유리 숲, 소원 언덕, 별시계 마당
   whale: lin('#a3b2cc'), bone: lin('#e2deea'), bells: lin('#9a96cc'), glassy: lin('#8cc4c8'), frit: lin('#c4f0ea'), wish: lin('#b2b4e2'), dials: lin('#9298c6'),
@@ -125,6 +125,8 @@ function colorAt(x, z, h, slope, out = _gc) {
   // 모래톱과 소금밭: 풀 사이로 모래가 드러나고, 소금밭은 하얗게 버캐가 앉았다
   if (bi.biome === 'strand' || bi.biome === 'salt') { const s = bi.biome === 'salt', w = smoothstep(s ? 0.36 : 0.44, s ? 0.56 : 0.6, vnoise(x / 8, z / 8, 121)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = s ? COL.saltcrust : COL.beach; } }
   if (north) {
+    // 산양 고원: 바람이 눈을 쓸어 간 자리에 자갈과 바위 결이 줄지어 드러난다
+    if (bi.biome === 'goat') { const u = (x * 0.62 + z * 0.78) / 7, v = (x * 0.78 - z * 0.62) / 26, w = smoothstep(0.54, 0.68, vnoise(u, v, 123)) * smoothstep(0, 0.3, bi.w) * 0.92; if (w > ow) { ow = w; oc = COL.scour; } }
     if (bi.biome === 'floe') { const w = smoothstep(0.5, 0.62, vnoise(x / 10, z / 10, 122)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = COL.floeice; } }
     // 하늘못 둘레의 얼음 깔린 바위, 얼음못, 더운샘 가의 누런 물때
     for (const p of ICE) { const w = smoothstep(p.r + 3, p.r - 1, Math.hypot(x - p.x, z - p.z)); if (w > ow) { ow = w; oc = COL.ice; } }

@@ -23,6 +23,11 @@ export class Lamps {
   add(mesh, isWindow) {
     for (const l of this.find(mesh, isWindow)) if (!this.list.some((q) => Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < 0.7)) this.list.push(l);
   }
+  // 스스로 빛나는 살이 많은 것(별빛 다리, 별유리, 고래 뼈)은 그대로 모으면 하얗게 탄다. 드문드문 몇 개만 약하게 남긴다
+  addFew(mesh, gap, s) {
+    const got = []; for (const l of this.find(mesh)) if (!got.some((q) => Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) < gap)) got.push({ ...l, s });
+    this.list.push(...got);
+  }
   find(mesh, isWindow) {
     const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
     const n = idx ? idx.count : pos.count, C = isWindow ? 3 : 0.9, groups = new Map();

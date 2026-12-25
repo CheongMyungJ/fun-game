@@ -5,7 +5,7 @@ import { SKILLS, kitOf, skillDef } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
 import { BREATH, RUN_SPEED, COLD_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
-import { inBounds, fishingSpotAt, deckHeight, landNo, NODE_KIND_VERB } from '@shared/world.js';
+import { inBounds, fishingSpotAt, deckHeight, deckAt, STEP_UP, landNo, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { angleDiff, clamp } from '@shared/noise.js';
 import { ST_STUN } from '@shared/protocol.js';
@@ -255,7 +255,7 @@ export class PlayerController {
     if (f && !formCan(f, landNo(z0), x1, z1)) return false;
     if (g1 < -(MAX_WADE_DEPTH - 0.15) && f !== 'su' || !this.game.dun.walk(x0, z0, x1, z1)) return false;
     const d = Math.hypot(x1 - x0, z1 - z0);
-    if (d > 0.01 && (g1 - groundAt(x0, z0)) / d > (f === 'beom' ? 2.3 : 1.6)) return false;   // 너무 가파른 오르막
+    const up = g1 - groundAt(x0, z0); if (d > 0.01 && up / d > (f === 'beom' ? 2.3 : 1.6) && !(up <= STEP_UP && deckAt(x1, z1) === g1)) return false;   // 너무 가파른 오르막(다리 옆은 한 걸음에 올라선다)
     return true;
   }
 

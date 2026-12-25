@@ -1,6 +1,8 @@
 // 새로 드러난 땅의 손댈 수 있는 물건(props.js 에 섞여 들어간다): 떨어진 연, 곶감 줄, 물고기 바구니, 떨어진 소원등, 산양 방울, 유리 조각
 import * as THREE from 'three';
-import { gem } from './miri.js';
+
+// 여섯모 기둥 결정: 바닥이 원점, 끝이 뾰족하다
+const shard = (r, h) => { const g = new THREE.CylinderGeometry(r * 0.86, r, h * 0.72, 6, 1).translate(0, h * 0.36, 0), t = new THREE.ConeGeometry(r * 0.86, h * 0.28, 6, 1).translate(0, h * 0.86, 0); return [g, t]; };
 
 const PI = Math.PI, TAU = PI * 2, PAPER = ['#e8503a', '#f6c83a', '#3a78d8', '#4aa86a', '#fbf3dc'];
 export const LATE_PROPS = {
@@ -41,29 +43,38 @@ export const lateBuild = ({ part, clue }) => ({
     });
     g.add(a); const c = clue(g, '#a8dcff', 'pickup'); return { ...c, height: 1, setState(s, now, game, ent) { c.setState(s, now, game, ent); a.visible = !s; } };
   },
-  // ---- 떨어진 소원등: 한쪽이 찌그러진 종이 등. 안에 불씨가 가물거린다
+  // ---- 떨어진 소원등: 풀에 모로 쓰러진 네모 종이 등. 대나무 살과 매단 고리, 소원을 적은 붉은 쪽지가 달렸다
   wishlamp() {
     const g = new THREE.Group(), a = part('wishlamp', (B, G) => {
-      G.lathe([[0.2, 0], [0.33, 0.16], [0.37, 0.4], [0.3, 0.62], [0.12, 0.7], [0.001, 0.71]], 14, '#ffcf8a', { color2: '#fff0c8' }); B.add(new THREE.TorusGeometry(0.21, 0.025, 6, 18), '#8c6242', { pos: [0, 0, 0], rot: [PI / 2, 0, 0] });
-      for (let i = 0; i < 7; i++) { const q = (i / 7) * TAU; B.tube([Math.cos(q) * 0.215, 0.02, Math.sin(q) * 0.215], [Math.cos(q) * 0.375, 0.4, Math.sin(q) * 0.375], 0.01, 0.01, 4, '#c49a68'); }
-      for (const [y, w] of [[0.44, 0.17], [0.36, 0.13], [0.28, 0.16]]) B.box(w, 0.022, 0.012, '#3a3450', { pos: [0, y, 0.375], rot: [-0.1, 0, 0] }); B.box(0.1, 0.24, 0.01, '#e8503a', { pos: [0.02, -0.16, 0.14], rot: [0.5, 0, 0.1] });
+      const W = 0.25, H = 0.66, top = 0.31;
+      for (const [x, z, ry] of [[0, 1, 0], [1, 0, PI / 2], [0, -1, 0], [-1, 0, PI / 2]]) G.box(W * 1.9, H - 0.06, 0.012, '#ffc878', { pos: [x * (W + top) / 2, H / 2, z * (W + top) / 2], rot: [z * 0.09, ry, -x * 0.09], color2: '#fff0c4' });
+      for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { B.tube([x * W, 0, z * W], [x * top, H, z * top], 0.022, 0.022, 6, '#7a4a2c'); B.tube([x * top, H, z * top], [0, H + 0.2, 0], 0.016, 0.014, 5, '#7a4a2c'); }
+      for (const [y, w] of [[0, W], [H, top]]) for (const s of [1, -1]) { B.box(w * 2 + 0.05, 0.045, 0.045, '#8c5a34', { pos: [0, y, s * w] }); B.box(0.045, 0.045, w * 2 + 0.05, '#8c5a34', { pos: [s * w, y, 0] }); }
+      B.box(W * 1.9, 0.03, W * 1.9, '#a8743e', { pos: [0, 0.01, 0] }); B.add(new THREE.TorusGeometry(0.06, 0.014, 6, 14), '#d8a83c', { pos: [0, H + 0.25, 0] });
+      for (const [x, y, w] of [[-0.05, 0.47, 0.2], [0.03, 0.38, 0.24], [-0.02, 0.29, 0.17], [0.04, 0.2, 0.22]]) B.box(w, 0.024, 0.012, '#4a3a5c', { pos: [x, y, W + 0.018 + y * 0.09], rot: [0.09, 0, 0] });
+      for (const s of [1, -1]) B.box(0.09, 0.3, 0.012, '#e0452f', { pos: [s * top, H - 0.2, top + 0.02], rot: [0.06, 0, s * 0.06], color2: '#ff8a5a' });
     });
-    a.position.set(0, 0.26, 0); a.rotation.set(0.5, 0.2, 0.62); g.add(a);
+    a.position.set(0.3, 0.2, 0); a.rotation.set(0.12, 0.42, 1.18); g.add(a);
     const c = clue(g, '#ffd08a', 'pickup'); return { ...c, height: 0.9, setState(s, now, game, ent) { c.setState(s, now, game, ent); a.visible = !s; } };
   },
-  // ---- 산양 방울: 가죽끈에 달린 놋방울이 눈에 반쯤 묻혔다
+  // ---- 산양 방울: 끊어진 가죽 목줄에 달린 놋방울이 눈 위에 놓였다
   goatbell() {
     const g = new THREE.Group(), a = part('goatbell', (B) => {
-      B.lathe([[0.001, 0.4], [0.1, 0.39], [0.17, 0.3], [0.2, 0.14], [0.26, 0], [0.22, 0], [0.16, 0.14], [0.001, 0.3]], 16, '#b8842c', { color2: '#f6d878' }); B.orb(0.06, '#7a5230', { pos: [0, 0.02, 0] }, 8, 6); B.add(new THREE.TorusGeometry(0.06, 0.018, 6, 14), '#d8a83c', { pos: [0, 0.44, 0] }); B.add(new THREE.TorusGeometry(0.26, 0.03, 5, 24), '#8a3a2a', { pos: [0.04, 0.62, -0.1], rot: [0.9, 0.2, 0], scale: [1, 0.75, 1] });
-      for (let i = 0; i < 5; i++) B.box(0.05, 0.03, 0.008, '#7a5418', { pos: [-0.09 + i * 0.045, 0.16, 0.2 - Math.abs(i - 2) * 0.012], rot: [-0.2, 0, 0] });
-    }), sn = part('goatbell:s', (B) => { B.orb(0.42, '#f6faff', { pos: [-0.1, -0.02, -0.08], scale: [1.3, 0.3, 1.05] }, 12, 7); B.orb(0.2, '#e4eef8', { pos: [0.32, 0, 0.18], scale: [1.2, 0.35, 1] }, 9, 6); });
-    a.position.set(0.02, 0.1, 0); a.rotation.set(0.25, 0.3, -0.5); g.add(a, sn);
+      const R = 0.46, at = (q) => [Math.cos(q) * R, 0.1 + 0.07 * Math.sin(q * 2 + 0.6), Math.sin(q) * R * 0.78], N = 15, A0 = 2.0, A1 = A0 + 5.25;
+      for (let i = 0; i < N; i++) { const p = at(A0 + (A1 - A0) * i / N), q = at(A0 + (A1 - A0) * (i + 1.12) / N); B.beam(p, q, 0.032, 0.1, i % 2 ? '#8a3a2a' : '#94422e'); if (i % 3 === 1) B.orb(0.026, '#f0c860', { pos: [(p[0] + q[0]) / 2 * 1.05, (p[1] + q[1]) / 2 + 0.01, (p[2] + q[2]) / 2 * 1.05] }, 6, 5); }
+      const bell = { pos: [0.1, 0.2, 0.5], rot: [1.22, 0.1, 0.35] }, M = new THREE.Matrix4().compose(new THREE.Vector3(...bell.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...bell.rot)), new THREE.Vector3(1, 1, 1)), put = (geo, col, o = {}) => B.add(geo.applyMatrix4(M), col, o), L = (pts, seg) => new THREE.LatheGeometry(pts.reverse().map((p) => new THREE.Vector2(...p)), seg);
+      put(L([[0.001, 0.36], [0.09, 0.355], [0.15, 0.3], [0.175, 0.16], [0.2, 0.04], [0.245, 0], [0.225, -0.015], [0.18, 0.03], [0.15, 0.15], [0.001, 0.28]], 20), '#c08a2c', { color2: '#f8dc80' });
+      put(new THREE.TorusGeometry(0.183, 0.014, 6, 24).rotateX(PI / 2).translate(0, 0.13, 0), '#8a5c18'); put(new THREE.TorusGeometry(0.055, 0.018, 6, 14).translate(0, 0.4, 0), '#e0b048'); put(new THREE.SphereGeometry(0.062, 10, 8).translate(0.02, -0.02, 0.03), '#6a4424');
+    }), sn = part('goatbell:s', (B) => { B.orb(0.62, '#f6faff', { pos: [0, -0.04, 0.05], scale: [1.25, 0.16, 1.1] }, 16, 7); B.orb(0.2, '#eaf2fb', { pos: [-0.5, 0.02, 0.4], scale: [1.2, 0.4, 1] }, 10, 6); });
+    g.add(a, sn);
     const c = clue(g, '#ffe08a', 'chime'); return { ...c, height: 0.9, setState(s, now, game, ent) { c.setState(s, now, game, ent); a.visible = !s; } };
   },
   // ---- 큰 유리 조각: 땅에서 솟은 별유리. 앞면이 거울처럼 판판하고 안에서 다른 빛이 지나간다
   glassbit() {
+    const sh = new THREE.Shape([[-0.36, 0], [0.3, 0], [0.46, 0.8], [0.22, 1.85], [-0.02, 2.1], [-0.34, 1.6], [-0.48, 0.7]].map(([x, y]) => new THREE.Vector2(x, y)));
     const g = new THREE.Group(), a = part('glassbit', (B, G) => {
-      for (const [x, z, h, r, t, c] of [[-0.42, -0.1, 1.2, 0.2, 0.22, '#7ac4e8'], [0.46, -0.12, 1.45, 0.22, -0.18, '#a48ae8'], [0.2, 0.32, 0.6, 0.13, -0.3, '#8fe0d0'], [-0.24, 0.34, 0.5, 0.12, 0.3, '#f0a8d8']]) G.add(gem(r, h), c, { pos: [x, h * 0.42, z], rot: [z * 0.4, x * 3, t], color2: '#f4fbff', flat: true });
+      G.add(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.13, bevelSize: 0.09, bevelSegments: 1 }).rotateX(-0.1).translate(0, 0, -0.21), '#8f9ce8', { color2: '#f0f6ff', flat: true });
+      for (const [x, z, h, r, t, c] of [[-0.42, -0.1, 1.2, 0.2, 0.22, '#7ac4e8'], [0.46, -0.12, 1.45, 0.22, -0.18, '#a48ae8'], [0.2, 0.32, 0.6, 0.13, -0.3, '#8fe0d0'], [-0.24, 0.34, 0.5, 0.12, 0.3, '#f0a8d8']]) for (const q of shard(r, h)) G.add(q, c, { pos: [x, -0.05, z], rot: [z * 0.4, x * 3, t], color2: '#f4fbff', flat: true });
       B.orb(0.8, '#4a4f7c', { pos: [0, 0, 0], scale: [1.1, 0.2, 0.9] }, 12, 6);
     }), mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 1 } }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float t; uniform float k; varying vec2 v; void main(){ float y = v.y * 0.5 + 0.5; vec3 c = mix(vec3(0.16, 0.2, 0.46), vec3(0.62, 0.78, 0.96), y); float b = smoothstep(0.12, 0.0, abs(v.x + v.y * 0.4 - mod(t * 0.5, 4.0) + 2.0)); c += vec3(0.8, 0.86, 1.0) * b * 0.5;
@@ -71,7 +82,7 @@ export const lateBuild = ({ part, clue }) => ({
         gl_FragColor = vec4(c, 0.94);
         #include <colorspace_fragment>
       }` });
-    const sh = new THREE.Shape([[-0.36, 0], [0.3, 0], [0.46, 0.8], [0.22, 1.85], [-0.02, 2.1], [-0.34, 1.6], [-0.48, 0.7]].map(([x, y]) => new THREE.Vector2(x, y))), geo = new THREE.ShapeGeometry(sh), U = geo.attributes.uv, P = geo.attributes.position;
+    const geo = new THREE.ShapeGeometry(sh), U = geo.attributes.uv, P = geo.attributes.position;
     for (let i = 0; i < U.count; i++) U.setXY(i, (P.getX(i) + 0.48) / 0.94, P.getY(i) / 2.1);
     const m = new THREE.Mesh(geo, mat); m.position.set(0, 0.04, 0.06); m.rotation.x = -0.1; g.add(a, m);
     const c = clue(g, '#bfe0ff', 'chime'); let k = 1, want = 1; return { ...c, height: 2.2, update(dt) { c.update(dt); mat.uniforms.t.value += dt; k += (want - k) * Math.min(1, dt * 1.6); mat.uniforms.k.value = k; }, setState(s, now, game, ent) { c.setState(s, now, game, ent); want = s ? 0 : 1; if (now) k = want; }, dispose() { c.dispose(); geo.dispose(); mat.dispose(); } };

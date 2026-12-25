@@ -119,6 +119,26 @@ BUILD.windarch = (K) => {
   // 지나간 이들이 맨 오색 천
   for (const [x0, y0, x1, y1] of [[-3.9, 5.4, 3.9, 5.7]]) for (let i = 0; i <= 12; i++) { const t = i / 12, x = lerp(x0, x1, t), y = lerp(y0, y1, t) - Math.sin(t * PI) * 1.0; if (i < 12) { const u = (i + 1) / 12; P.tube(C.rope, [x, y, 0], [lerp(x0, x1, u), lerp(y0, y1, u) - Math.sin(u * PI) * 1.0, 0], 0.025, 0.025, 4); } if (i && i < 12) cloth(P, [x - 0.16, y, 0], [x + 0.16, y, 0], 0.9 + (i % 3) * 0.2, PAPER[i % 5], 0.3, { nx: 1, ny: 4, ph: i }); }
 };
+// 바람에 깎인 돌기둥: 가는 허리에 납작한 돌을 인 것, 층층이 쌓인 것, 둘이 기댄 것
+BUILD.hoodoo = (K, v = 0) => {
+  const P = new Part(K), pillar = (x, z, h, r, cap, sd, lean = 0) => {
+    const n = 5, pts = [[x, -0.5, z, r * 1.5]]; for (let i = 1; i <= n; i++) { const t = i / n; pts.push([x + lean * t * h * 0.2 + Math.sin(i * 1.9 + sd) * 0.12, h * t, z + Math.cos(i * 2.3 + sd) * 0.1, r * (i === n ? cap * 0.72 : 1 - 0.42 * Math.sin(t * PI * 0.86) + 0.1 * Math.sin(i * 2.7 + sd))]); }
+    pipe(K.B, pts, { nv: 34, nu: 15, start: false, cap: 0.32, rad: (t, a) => 1 + 0.1 * Math.sin(t * h * 9 + Math.sin(a * 2 + sd) * 0.9) + 0.08 * Math.sin(a * 3 + sd + t * 4), col: (t, a) => { const q = t * h * 1.25 + 0.16 * Math.sin(a * 2 + sd), f = q - Math.floor(q); return f < 0.28 ? ROCK[0] : f < 0.72 ? ROCK[1] : mix(ROCK[1], ROCK[2], 0.75); } });
+    const e = pts[n], c = r * cap; P.rock(c, e[0] + 0.1, e[1] + c * 0.18, e[2], [1.25, 0.36, 1.1], 610 + sd, ROCK[0], ROCK[2]); snow(P, c * 0.98, e[0] + 0.08, e[1] + c * 0.46, e[2], [1.16, 0.26, 1.02]); for (let i = 0; i < 4; i++) { const a = i * 1.7 + sd, l = 0.25 + rnd(i, sd) * 0.4; P.cone('#cfeefc', 0.06, l, 5, e[0] + Math.cos(a) * c * 0.95, e[1] - 0.02 - l / 2, e[2] + Math.sin(a) * c * 0.85, [PI, 0, 0]); }
+  };
+  if (v === 0) pillar(0, 0, 3.9, 0.82, 1.9, 1); else if (v === 1) { pillar(-0.35, 0, 5.4, 0.95, 1.5, 4, 0.5); pillar(1.35, 0.5, 2.4, 0.6, 1.7, 7, -0.4); } else { pillar(0, 0, 2.7, 0.8, 2.1, 9); pillar(-1.3, 0.7, 1.5, 0.5, 1.8, 12); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.15 + v, r = 1.5 + rnd(i, v) * 0.7; P.rock(0.24 + rnd(i, 3) * 0.22, Math.sin(a) * r, 0.06, Math.cos(a) * r, [1.2, 0.7, 1], 640 + i + v * 9, ROCK[0], ROCK[2]); } snow(P, 0.8, 1.1, 0.02, -0.9, [1.5, 0.2, 1]);
+};
+// 오색 천을 건 줄: 바람이 어디로 부는지 멀리서도 보인다
+BUILD.clothline = (K, v = 0) => {
+  const P = new Part(K), hx = 4.6, y0 = 3.5, y1 = 3.9 + (v % 2) * 0.4; for (const [x, y] of [[-hx, y0], [hx, y1]]) { P.tube('#74503a', [x * 1.03, -0.4, 0], [x, y + 0.4, 0], 0.13, 0.09, 8); P.cyl(C.rope, 0.15, 0.15, 0.18, 8, x, y, 0); P.orb('#e0b048', 0.12, x, y + 0.48, 0, [1, 1.1, 1], 8, 6); for (let i = 0; i < 4; i++) P.rock(0.26 + rnd(i, v) * 0.12, x + Math.cos(i * 1.6) * 0.34, 0.08, Math.sin(i * 1.6) * 0.34, [1.1, 0.75, 1], 660 + i, ROCK[0], ROCK[2]); }
+  const n = 14, at = (t) => [lerp(-hx, hx, t), lerp(y0, y1, t) - Math.sin(t * PI) * 0.8, 0]; for (let i = 0; i < n; i++) { P.tube(C.rope, at(i / n), at((i + 1) / n), 0.026, 0.026, 4); if (i) { const p = at(i / n); cloth(P, [p[0] - 0.19, p[1], 0], [p[0] + 0.19, p[1], 0], 0.95 + ((i * 2 + v) % 3) * 0.28, PAPER[(i + v) % 5], 0.42, { nx: 1, ny: 4, ph: i * 0.8 + v }); } }
+};
+// 산양 우리의 돌담: 납작한 돌을 켜켜이 얹었다
+BUILD.drywall = (K, v = 0) => {
+  const P = new Part(K); for (let j = 0; j < 4; j++) { const n = 7 - (j === 3 ? 1 + v % 2 : 0); for (let i = 0; i < n; i++) { const w = 6.3 / 7, x = -3.15 + w * (i + 0.5 + (j % 2) * 0.24 - 0.12), k = rnd(i + j * 9, v + 2); P.rock(w * 0.58, x, 0.16 + j * 0.31, (k - 0.5) * 0.12, [1.04, 0.42 + k * 0.1, 0.92 - j * 0.09], 680 + i + j * 8 + v * 31, ROCK[0], mix(ROCK[1], ROCK[2], k)); } }
+  for (let i = 0; i < 6; i++) snow(P, 0.44, -2.7 + i * 1.02, -2.7 + i * 1.02 > (v % 2 ? 1.35 : 2.25) ? 0.97 : 1.28, 0, [1.25, 0.3, 0.82]); if (v === 1) { P.orb('#d8b468', 0.7, -1.6, 0.3, 1.1, [1.3, 0.7, 0.9], 10, 7, { color2: '#f0dc9c' }); P.orb('#e4c47c', 0.4, -0.6, 0.2, 1.25, [1.3, 0.6, 1], 9, 6); }
+};
 BUILD.archleg = (K) => { const P = new Part(K); for (let i = 0; i < 6; i++) { const a = i * 1.1, r = 2.0 + rnd(i) * 0.4; P.rock(0.42 + rnd(i, 2) * 0.3, Math.sin(a) * r, 0.14, Math.cos(a) * r, [1.1, 0.75, 1], 420 + i, ROCK[0], ROCK[2]); } };
 
 // 얼어붙은 폭포: 떨어지던 물이 그대로 굳었다. 바위턱 셋을 타고 내려온다

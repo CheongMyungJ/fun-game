@@ -377,13 +377,14 @@ function duskHeight(x, z) {
 export const iceAt = (x, z) => (isNorth(z) ? ICE.find((p) => Math.hypot(x - p.x, z - p.z) < p.r) || null : null);
 
 // 구조물 상판 높이(없으면 -Infinity)
+export const STEP_UP = 0.45;      // 다리 옆에서 한 걸음에 올라설 수 있는 높이
+export const deckIn = (d, x, z, pad = 0) => { const dx = x - d.x, dz = z - d.z; return Math.abs(dx * d.sin + dz * d.cos) <= d.len / 2 + pad && Math.abs(dx * d.cos - dz * d.sin) <= d.wid / 2 + pad; };
+export function deckAt(x, z, pad = 0) {
+  for (let i = 0; i < DECKS.length; i++) { const d = DECKS[i], dz = z - d.z, r = d.far + pad; if (dz <= r && dz >= -r && deckIn(d, x, z, pad)) return d.y; }
+  return -Infinity;
+}
 export function deckHeight(x, z) {
-  for (let i = 0; i < DECKS.length; i++) {
-    const d = DECKS[i], dz = z - d.z;
-    if (dz > d.far || dz < -d.far) continue;
-    const dx = x - d.x;
-    if (Math.abs(dx * d.sin + dz * d.cos) <= d.len / 2 && Math.abs(dx * d.cos - dz * d.sin) <= d.wid / 2) return d.y;
-  }
+  const y = deckAt(x, z); if (y !== -Infinity) return y;
   return Math.max(plotFloor(x, z), innFloor(x, z), stoneTop(x, z));          // 집터의 집 바닥, 주막의 마루, 선바위 꼭대기
 }
 
@@ -759,6 +760,9 @@ STRUCTURE_LIST.push(
   { kind: 'sandcastle', x: DUNE.castle[0], z: DUNE.castle[1], rot: 0.4, town: null, s: 1.5 }, { kind: 'driftwood', x: 160, z: 488, rot: 0.5, town: null }, { kind: 'sandcastle', x: 145, z: 474, rot: 2, town: null, s: 0.6 }, { kind: 'sandcastle', x: 156, z: 476, rot: 1.1, town: null, s: 0.5 },
   // 흰뫼
   { kind: 'windarch', x: GOAT.arch[0], z: GOAT.arch[1], rot: 0.5, town: null }, ...[1, -1].map((s) => ({ kind: 'archleg', x: GOAT.arch[0] + s * 5 * Math.cos(0.5), z: GOAT.arch[1] - s * 5 * Math.sin(0.5), rot: 0, town: null })), { kind: 'icefall', x: -398, z: -1104, rot: 0.25, town: null }, { kind: 'cairn', x: -372, z: -918, rot: 0.4, town: null }, { kind: 'sotdae', x: -428, z: -962, rot: 1, town: null }, { kind: 'sotdae', x: -456, z: -984, rot: 2.4, town: null },
+  ...[[-398, -944, 0], [-424, -930, 1], [-352, -966, 2], [-394, -978, 1], [-470, -968, 0], [-420, -1022, 2], [-404, -1048, 0], [-484, -1012, 1], [-362, -1034, 0], [-446, -912, 2]].map(([x, z, v], i) => ({ kind: 'hoodoo', x, z, rot: i * 1.7, town: null, v, s: 0.9 + (i % 3) * 0.16 })),
+  ...[[-386, -926, 0.72], [-402, -958, 0.95], [-424, -980, 0.85], [-462, -1008, 0.5]].map(([x, z, rot], i) => ({ kind: 'clothline', x, z, rot, town: null, v: i })),
+  ...[[-360, -902, 0, 1], [-353.6, -905.6, 1.35, 0], [-355, -911.6, 1.8, 2], [-366.2, -899.8, -0.5, 2]].map(([x, z, rot, v]) => ({ kind: 'drywall', x, z, rot, town: null, v })),
   { kind: 'iceship', x: FLOE.ship[0], z: FLOE.ship[1], rot: 0.55, town: null }, { kind: 'sealrock', x: FLOE.rock[0], z: FLOE.rock[1], rot: 0.6, town: null }, { kind: 'sealrock', x: 424, z: -902, rot: 2.1, town: null, s: 0.8 },
   ...[[428, -884, 0.8], [376, -900, 1], [418, -950, 1.1], [382, -1000, 0.9], [-462, -944, 1], [-380, -1010, 1.2], [-452, -1070, 1.3], [-350, -1070, 1], [-330, -1160, 1.4], [-60, -1230, 1.2], [60, -1222, 1], [230, -1190, 1.3], [262, -1130, 0.9]].map(([x, z, s], i) => ({ kind: 'icecrag', x, z, rot: i * 2.3, s, town: null })),
   { kind: 'pavilion', x: 70, z: -846, rot: 0.8, town: null },      // 얼음못 정자

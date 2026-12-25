@@ -1,6 +1,6 @@
 // 길찾기: 3m 격자 위의 A*. 한 프레임에 조금씩 나눠 찾으므로 화면이 멈추지 않는다.
 // 길을 좋아하고(길 밖은 더 비싸다), 깊은 물·가파른 오르막·건물은 피한다.
-import { WORLD, inBounds, roadDist, inTown, deckHeight, ZONES } from '@shared/world.js';
+import { WORLD, inBounds, roadDist, inTown, deckHeight, deckAt, deckIn, STEP_UP, DECKS, ZONES } from '@shared/world.js';
 import { innAt, innWorld } from '@shared/tavern.js';
 import { MAX_WADE_DEPTH } from '@shared/constants.js';
 import { heightAt, groundAt } from './engine/terrain.js';
@@ -39,7 +39,7 @@ function cellCost(i) {
       if (heightAt(x, z) < -0.35 && deckHeight(x, z) === -Infinity) c += 1.4;
     }
   }
-  if (c > 0 && nearWall(x, z, 2.6)) wall[i] = 1;
+  if (c > 0 && (nearWall(x, z, 2.6) || deckAt(x, z, 3) !== -Infinity)) wall[i] = 1;
   cost[i] = c;
   return c;
 }
@@ -47,8 +47,9 @@ function cellCost(i) {
 export function passableStep(x0, z0, x1, z1) {
   const g1 = groundAt(x1, z1);
   if (g1 < -(MAX_WADE_DEPTH - 0.15)) return false;
-  const d = Math.hypot(x1 - x0, z1 - z0);
-  return !(d > 0.01 && (g1 - groundAt(x0, z0)) / d > 1.6);
+  const d = Math.hypot(x1 - x0, z1 - z0), up = g1 - groundAt(x0, z0);
+  if (up > STEP_UP * 0.7 && d < 1 && deckAt(x1, z1) === g1) return false;       // 다리 옆구리는 기어오르지 못한다(실제보다 조금 깐깐하게)
+  return !(d > 0.01 && up / d > 1.6);
 }
 // (x0,z0) 에서 곧장 걸어가면 (x1,z1) 에 닿는가. 실제 이동과 같은 방식으로 미리 걸어 본다
 export function canWalkStraight(x0, z0, x1, z1) {
@@ -57,7 +58,7 @@ export function canWalkStraight(x0, z0, x1, z1) {
   let x = x0, z = z0;
   for (let n = Math.ceil(len / step) + 2; n > 0; n--) {
     const dx = x1 - x, dz = z1 - z, d = Math.hypot(dx, dz);
-    if (d < step) return true;
+    if (d < step) return d < 0.01 || passableStep(x, z, x1, z1);
     resolveCollision(x + (dx / d) * step, z + (dz / d) * step, BODY, out);
     if (!passableStep(x, z, out[0], out[1])) return false;
     if (Math.hypot(out[0] - x, out[1] - z) < step * 0.35) return false;
@@ -170,12 +171,12 @@ export class PathSearch {
   }
 
   _finish(i) {
-    const p = [];
+    let p = [];
     for (let k = i; k >= 0; k = from[k]) p.push([cx(k), cz(k)]);
     p.reverse();
     if (p.length > 1) p.shift();       // 지금 서 있는 칸의 가운데로 되돌아가지 않는다
     // 곧은 구간은 하나로 합친다
-    const q = [];
+    const q = []; p = centred(p, this.fx, this.fz);
     for (let k = 0; k < p.length; k++) {
       const a = q[q.length - 1], b = p[k], c = p[k + 1];
       if (a && c && Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 1e-3 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 24) continue;
@@ -184,6 +185,21 @@ export class PathSearch {
     this.path = this.pre.length || this.post.length ? [...this.pre, ...q, ...this.post] : q;
     this.done = true;
   }
+}
+// 다리 위의 점들을 다리 가운데 줄로 옮긴다. 물가에서 올라설 때는 다리 어귀부터 밟아 옆구리에 걸리거나 물에 빠지지 않는다
+function centred(p, sx, sz) {
+  const out = [];
+  for (let k = 0; k < p.length;) {
+    const d = DECKS.find((o) => o.kind !== 'pier' && deckIn(o, ...p[k]));
+    if (!d) { out.push(p[k++]); continue; }
+    let e = k; while (e + 1 < p.length && deckIn(d, ...p[e + 1])) e++;
+    const al = ([x, z]) => (x - d.x) * d.sin + (z - d.z) * d.cos, H = d.len / 2, at = (a) => [d.x + d.sin * a, d.z + d.cos * a], a0 = al(p[k]), a1 = al(p[e]), dir = Math.sign(a1 - a0) || 1, b = k ? p[k - 1] : [sx, sz], c = p[e + 1];
+    if (!deckIn(d, ...b) && H - Math.abs(a0) < 14) out.push(at(Math.sign(a0) * (H + 1)));
+    for (let a = a0; (a1 - a) * dir > 0; a += dir * 6) out.push(at(a));
+    if (c) { out.push(at(a1)); if (H - Math.abs(a1) < 14) out.push(at(Math.sign(a1) * (H + 1))); } else out.push(p[e]);
+    k = e + 1;
+  }
+  return out;
 }
 export function blockCell(set, x, z) { set.add(cellOf(x, z)); }
 // 지도에서 물 위나 산을 눌렀을 때: 가장 가까운 걸을 수 있는 곳

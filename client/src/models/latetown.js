@@ -208,9 +208,9 @@ DECK_BUILD.rope = (d, K) => {
 DECK_BUILD.starway = (d, K) => {
   const L = d.len, W = d.wid, P = new Part(K), n = Math.round(L / 1.15), pl = L / n;
   for (let i = 0; i < n; i++) {
-    const k = rnd(i, 13), z = -L / 2 + pl * (i + 0.5), w = W - 0.2 - Math.abs(Math.sin(i * 1.3)) * 0.5, x = Math.sin(i * 1.9) * 0.12, c = mix('#6474c8', '#b8a8ec', k);
-    P.box(c, w, 0.16, pl - 0.1, x, -0.08, z, null, { color2: '#dfe6ff' }); P.box('#48509a', w * 0.8, 0.22, pl * 0.6, x, -0.26, z);
-    K.Lm.box(w * 0.98, 0.03, 0.045, i % 4 ? '#4f7ae0' : '#d89a3a', P.o(x, 0.005, z - pl / 2 + 0.09)); if (i % 3 === 1) star(K.Lm, 0.24, i % 2 ? 'gold' : 'blue', ...P.p(x + (k - 0.5) * W * 0.55, 0.012, z), [-PI / 2, 0, i]);
+    const k = rnd(i, 13), z = -L / 2 + pl * (i + 0.5), w = W - 0.2 - Math.abs(Math.sin(i * 1.3)) * 0.5, x = Math.sin(i * 1.9) * 0.12, c = mix('#4c5aa6', '#8a7cc6', k);
+    P.box(c, w, 0.16, pl - 0.1, x, -0.08, z, null, { color2: mix(c, '#c4ccf4', 0.45) }); P.box('#3a4284', w * 0.8, 0.22, pl * 0.6, x, -0.26, z);
+    K.Lm.box(w * 0.98, 0.03, 0.03, i % 4 ? '#3c5cb8' : '#b07c2c', P.o(x, 0.005, z - pl / 2 + 0.09)); if (i % 3 === 1) star(K.Lm, 0.24, i % 2 ? 'gold' : 'blue', ...P.p(x + (k - 0.5) * W * 0.55, 0.012, z), [-PI / 2, 0, i]);
     if (i % 2) gem(K.Lm, 0.14 + k * 0.1, k > 0.5 ? 'blue' : 'lilac', { pos: P.p((k - 0.5) * W * 0.7, -0.62 - k * 0.5, z), scale: [0.7, 1.8, 0.7] }, i);
   }
   const m = Math.max(3, Math.round(L / 6.4)); let prev = {};
