@@ -29,7 +29,7 @@ export class Blaze {
           vec3 c = mix(vec3(0.92, 0.2, 0.04), vec3(1.35, 0.46, 0.07), smoothstep(0.09, 0.12, f));
           c = mix(c, vec3(1.6, 0.86, 0.2), smoothstep(0.24, 0.28, f + (1.0 - y) * 0.03));
           c = mix(c, vec3(1.8, 1.5, 0.8), smoothstep(0.42, 0.47, f - y * 0.2));
-          vec3 b = mix(vec3(0.2, 0.16, 0.95), vec3(0.3, 0.5, 1.5), smoothstep(0.09, 0.12, f)); b = mix(b, vec3(0.6, 1.0, 1.7), smoothstep(0.24, 0.28, f + (1.0 - y) * 0.03)); b = mix(b, vec3(1.4, 1.6, 1.8), smoothstep(0.42, 0.47, f - y * 0.2));
+          vec3 b = mix(vec3(0.2, 0.16, 0.95), vec3(0.2, 0.34, 1.2), smoothstep(0.09, 0.12, f)); b = mix(b, vec3(0.26, 0.56, 1.25), smoothstep(0.24, 0.28, f + (1.0 - y) * 0.03)); b = mix(b, vec3(0.72, 0.95, 1.3), smoothstep(0.42, 0.47, f - y * 0.2));
           gl_FragColor = vec4(mix(c, b, uCool), a * 0.96);
           #include <colorspace_fragment>
         }`,
