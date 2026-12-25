@@ -26,6 +26,7 @@ import { playPull, makeCrow } from './reedfx.js';
 import { playBolt, playPop, darkness } from './mirifx.js';
 import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
+import { Mare } from './mare.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
 import { net } from './net.js';
 import { state, events, setToken } from './state.js';
@@ -83,7 +84,7 @@ export class Game {
     this.input = new Input(this.touch);
     this.ents = new Entities(this);
     this.arts = new Arts(this);
-    this.dun = new Dungeon(this);
+    this.dun = new Dungeon(this); this.mare = new Mare(this);
     this.player = new PlayerController(this);
     this.nav = new Navigator(this);
     this.hud = new Hud(this);
@@ -447,6 +448,7 @@ export class Game {
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));
     net.on('pull', (m) => playPull(this, m));
+    net.on('mare', (m) => this.mare.on(m));
     net.on('evade', (m) => { const ent = E.get(m.id); if (ent) playEvade(this, ent); });
     net.on('broke', (m) => { const ent = E.get(m.id); if (ent) playBroken(this, ent, m.dur); });
     net.on('phase', (m) => { const ent = E.get(m.id); if (ent) playPhase(this, ent, m); });
@@ -547,7 +549,7 @@ export class Game {
   // 던전에 들고 날 때는 시련과 같다. 나머지 연출은 dungeon.js
   _onDun(m) {
     if (m.s === 'in') warmMonsters(mobsIn(DUNGEONS[m.d]), true);
-    if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; if (m.s === 'in') closePanels(); }
+    if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.mare.clear(); this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; if (m.s === 'in') closePanels(); }
     this.dun.on(m);
   }
 
@@ -720,7 +722,7 @@ export class Game {
     this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
+    for (const k of ['mare', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());

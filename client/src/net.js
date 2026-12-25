@@ -229,7 +229,7 @@ function applyGuild(m) {
 function applyDun(m) {
   const r = state.run;
   if (m.s === 'rec') state.dun = m.dun;
-  else if (m.s === 'in') state.run = { dun: m.d, d: DUNGEONS[m.d], hard: !!m.hard, lv: m.lv, open: m.open, room: m.room, lives: m.lives, at: m.at, end: m.end, m: m.m, goal: null, down: false };
+  else if (m.s === 'in') state.run = { dun: m.d, d: DUNGEONS[m.d], hard: +m.hard || 0, cu: m.cu || null, lv: m.lv, open: m.open, room: m.room, lives: m.lives, at: m.at, end: m.end, m: m.m, goal: null, down: false };
   else if (m.s === 'end') state.run = null;
   else if (!r?.d) return;
   else if (m.s === 'goal') r.goal = m;

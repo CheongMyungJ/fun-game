@@ -40,6 +40,7 @@ import { sanitizeMates, matesOut, mateMods } from './mates.js';
 import { pruneTales } from './tale.js';
 import { sanitizeHome } from './home.js';
 import { GATE, PLOT, inPlot, toWorld } from '../../shared/plot.js';
+import { CURSE } from '../../shared/curses.js';
 import { isNum, clamp } from './util.js';
 
 export const BUDGET_CAP = 8;          // 이동 거리 예산 상한(m)
@@ -296,8 +297,9 @@ export function updatePlayer(world, p, now, dt) {
   if (p.stealthUntil && now >= p.stealthUntil) { p.stealthUntil = 0; world.setSt(p, p.st & ~ST_STEALTH); }
 
   const s = p.stats;
-  if (p.sta < STAMINA_MAX && !(p.form && airborne(p))) p.sta = Math.min(STAMINA_MAX, p.sta + STAMINA_REGEN * (1 + s.mods.sta) * dt);
-  if (p.mp < s.mmp) p.mp = Math.min(s.mmp, p.mp + s.mmp * 0.02 * (1 + s.mods.mpr) * dt);
+  const leak = 1 - CURSE.leak * (p.run?.curse?.leak || 0);      // 저주: 새는 기운
+  if (p.sta < STAMINA_MAX && !(p.form && airborne(p))) p.sta = Math.min(STAMINA_MAX, p.sta + STAMINA_REGEN * (1 + s.mods.sta) * leak * dt);
+  if (p.mp < s.mmp) p.mp = Math.min(s.mmp, p.mp + s.mmp * 0.02 * (1 + s.mods.mpr) * leak * dt);
   // 오래 싸우지 않으면 기세가 서서히 가라앉는다
   if (p.rage > 0 && now - p.lastCombatAt > 20000) p.rage = Math.max(0, p.rage - 3 * dt);
   if (p.hp < s.mhp) {

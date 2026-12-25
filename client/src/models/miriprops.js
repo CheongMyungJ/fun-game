@@ -15,6 +15,7 @@ export const MIRI_PROPS = {
   spool: { name: '은실 실패', rad: 0.9, verb: '챙기기', doing: '실패를 챙기는 중…', icon: 'hand' },
   loom: { name: '베틀', rad: 1.6, solid: 1.3 },
   starstone: { name: '', rad: 1.3 },
+  bloom: { name: '검은 꽃', rad: 1.1, verb: '악몽 부르기', doing: '검은 꽃에 손을 대는 중…', icon: 'boss' },
 };
 
 // 붓글씨처럼 두꺼운 획으로 글자를 새긴다: 가로 한 줄, 가운데 (x, y, z)
@@ -30,6 +31,20 @@ function talker({ halo, burst, near }, body, eyes, o) {
 }
 
 export const miriBuild = (T) => { const { part, clue, halo, burst, near } = T; return {
+  // ---- 검은 꽃: 우두머리가 쓰러진 자리에 핀다. 겹겹의 검은 꽃잎 가장자리가 보랏빛으로 타고, 속에서 붉은 빛이 숨 쉰다
+  bloom() {
+    const g = new THREE.Group(), petal = (B, a, tilt, len, wid, col, edge, y) => {
+      const D = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), P = []; for (let i = 0; i <= 7; i++) { const v = i / 7, t = tilt + v * v * 0.5, r = 0.1 + len * v * Math.cos(t), h = y + len * v * Math.sin(t); P.push({ p: [D.x * r, h, D.z * r], r: Math.max(0.012, wid * Math.sin(Math.PI * Math.min(1, v * 0.86 + 0.12)) ** 0.8), col: v > 0.86 ? edge : col, s: 0.2 }); }
+      B.sweep(P.map((q) => ({ p: q.p, r: q.r, col: q.col })), { seg: 10, ref: [-D.x * Math.sin(tilt), Math.cos(tilt), -D.z * Math.sin(tilt)], flat: 0.18, capStart: 'round', capEnd: 'round' });
+    };
+    const ring = [part('bloom:0', (B) => { for (let i = 0; i < 9; i++) petal(B, (i / 9) * TAU, 0.16, 1.25, 0.3, '#0c0916', '#5a2ab0', 0.1); }), part('bloom:1', (B) => { for (let i = 0; i < 7; i++) petal(B, (i / 7) * TAU + 0.3, 0.72, 1.05, 0.28, '#100b1c', '#7a3ad0', 0.16); }), part('bloom:2', (B) => { for (let i = 0; i < 5; i++) petal(B, (i / 5) * TAU, 1.16, 0.8, 0.24, '#180e2a', '#a24af0', 0.2); })];
+    const heart = part('bloom:heart', (B, G) => { G.orb(0.2, '#ff4a6a', { pos: [0, 0.5, 0], scale: [1, 1.2, 1] }, 14, 10); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; G.tube([Math.sin(a) * 0.08, 0.5, Math.cos(a) * 0.08], [Math.sin(a) * 0.28, 0.95 + (i % 3) * 0.1, Math.cos(a) * 0.28], 0.016, 0.01, 5, '#ff9ab0'); G.orb(0.045, '#ffd0e0', { pos: [Math.sin(a) * 0.28, 0.97 + (i % 3) * 0.1, Math.cos(a) * 0.28] }, 7, 5); } });
+    const root = part('bloom:root', (B) => { for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2, w = 0.4 * Math.sin(i * 2.7); B.sweep([0.2, 0.7, 1.2, 1.7].map((r, j) => ({ p: [Math.sin(a + w * j * 0.3) * r, 0.03, Math.cos(a + w * j * 0.3) * r], r: 0.075 * (1 - j * 0.28), col: j > 1 ? '#5a2a9a' : '#1a1028' })), { seg: 6, capEnd: 'point' }); } }, false);
+    const h = halo(3, '#8a3ae0', 0.5); g.add(root, ...ring, heart, h); let t = 0, open = 0, tick = 0, G = null, E = null;
+    return { group: g, height: 1.9, update(dt) { t += dt; open = Math.min(1, open + dt * 0.8); const o = 1 - (1 - open) ** 3; ring.forEach((r, i) => { const k = Math.min(1, Math.max(0, o * 1.6 - i * 0.25)); r.scale.set(k * 0.6 + 0.4 * k * k, k * (1 + 0.04 * Math.sin(t * 2 + i)), k * 0.6 + 0.4 * k * k); r.rotation.y = (1 - k) * 2 * (i % 2 ? -1 : 1); }); heart.scale.setScalar(o * (1 + 0.1 * Math.sin(t * 4))); root.scale.set(o, 1, o); h.material.opacity = (0.4 + 0.16 * Math.sin(t * 4)) * o;
+      if (G && E && (tick -= dt) <= 0 && near(G, E)) { tick = 0.14; const a = Math.random() * TAU; G.fx.puffs(E.x + Math.sin(a) * 0.9, E.y + 0.3, E.z + Math.cos(a) * 0.9, { color: '#140a26', color2: '#6a2ac0', n: 1, speed: 0.3, size: 0.6, life: 1.3, up: 1.6, rad: 0.2, alpha: 0.7 }); if (Math.random() < 0.6) G.fx.glints(E.x, E.y + 0.8, E.z, { color: '#ff6a9a', n: 1, rad: 0.7, life: 1, rise: 1.8 }); } },
+      setState(s, now, game, ent) { G = game; E = ent; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+  },
   // ---- 떨어진 별 조각: 움푹 팬 자리에 비스듬히 꽂힌 별 한 조각
   starbit() {
     const g = part('starbit:pit', (B) => { for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, r = 0.62 + (i % 3) * 0.08; rockBlob(B, { p: [Math.cos(a) * r, 0.03, Math.sin(a) * r], r: 0.17 + (i % 4) * 0.035, seed: 40 + i, detail: 0, ...NAVY }); } B.orb(0.5, '#2a2a52', { pos: [0, -0.02, 0], scale: [1, 0.12, 1] }, 14, 5); });

@@ -1,4 +1,5 @@
 // 전투의 덤 규칙: 간파와 기세, 자세 무너뜨리기, 전설 장비와 산군의 가호가 주는 특별한 효과
+import { CURSE } from '../../shared/curses.js';
 import { calcDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { SWAP } from '../../shared/awaken.js';
 import { COMBAT, STAMINA_MAX } from '../../shared/constants.js';
@@ -173,7 +174,7 @@ export function onDodge(world, p, x, z) {
   if (n) { show(world, p, 'gale', x, z, 3.6); area(world, p, x, z, 3.6, 1.3 * n, 'gale'); }
   relicDodge(world, p, x, z);
 }
-export const dodgeCost = (p, cost) => (has(p, 'feather') ? cost * 0.7 : cost);
+export const dodgeCost = (p, cost) => cost * (has(p, 'feather') ? 0.7 : 1) * (1 + CURSE.heavy * (p.run?.curse?.heavy || 0));
 
 export function onUlt(world, p) {
   if (has(p, 'fury')) addBuff(world, p, { id: 'fury', name: '투지', atk: 0.25 }, 8);

@@ -489,6 +489,10 @@ export const MONSTERS = {
     eq: { p: 1, tier: 7, minRarity: 2 },
     look: { arch: 'titan', scale: 10, skin: '#6f8f6a', belly: '#d8cfa0', shell: '#6a5f48', moss: '#7fae52', eyes: '#ffb23a', glow: '#8ae4ff' },
   },
+  // 악몽 단계의 우두머리가 부르는 구슬(여우 구슬, 쇳덩이, 눈덩이). 우두머리에게 흘러가 힘이 된다(server/game/mare.js)
+  mare_orb: {
+    name: '맺힌 구슬', still: true, lv: 42, hp: 9000, atk: 0, def: 20, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 0.85, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'orb', h: 1.9 },
+  },
   geobuk_leg: {
     name: '섬거북의 다리', still: true, lv: 30, hp: 26000, atk: 0, def: 30, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 2.1, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'part', part: 'leg', h: 5 },
   },

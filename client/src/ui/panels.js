@@ -5,7 +5,7 @@ import { state, events } from '../state.js';
 import { net } from '../net.js';
 import { CLASSES } from '@shared/classes.js';
 import { PARTY } from '@shared/constants.js';
-import { DUNGEONS } from '@shared/dungeons.js';
+import { DUNGEONS, MODES } from '@shared/dungeons.js';
 import { depthName } from '@shared/dreamhunt.js';
 import { h, itemLabel } from './dom.js';
 import { uiIcon } from './icons.js';
@@ -264,7 +264,7 @@ function onDun(msg) {
   if (msg.s !== 'req') return;
   const d = DUNGEONS[msg.d];
   showAsk({
-    kind: 'trial', seal: 'd_' + msg.d, name: msg.n, text: ` 님이 ‘${d.name}’${msg.hard ? '(어려움)' : ''}에 함께 들어가자고 합니다.`, hint: '어디에 있든 바로 들어갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
+    kind: 'trial', seal: 'd_' + msg.d, name: msg.n, text: ` 님이 ‘${d.name}’${msg.hard ? `(${MODES[msg.hard]})` : ''}에 함께 들어가자고 합니다.`, hint: '어디에 있든 바로 들어갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1,
     answer: (ok) => net.send({ t: 'trialAns', ok }),
   });
 }

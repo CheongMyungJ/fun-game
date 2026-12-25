@@ -20,6 +20,8 @@ import { toWorld } from '../../shared/plot.js';
 import { giveHorse } from './horse.js';
 import { proJoinWorld } from './prologue.js';
 import { skipTo } from './dungeon.js';
+import { cast, raise } from './mare.js';
+import { MOVES, MARE_FIELD } from '../../shared/mare.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { josa } from '../../shared/josa.js';
 import { ITEMS } from '../../shared/items.js';
@@ -210,6 +212,12 @@ function cheat(world, p, cmd, a) {
       const [x, z] = spotNear(def, p.x, p.z, 7);
       createMonster(world, def, x, z, { run: p.run }).awake = true;
       break;
+    }
+    case 'mare': {        // /mare 우두머리: 악몽을 불러낸다. /mare 공격: 가까운 악몽에게 그 공격을 시킨다
+      if (Object.hasOwn(MARE_FIELD, a[0])) { raise(world, a[0], p.x + 6, p.z, p); break; }
+      const m = [...world.monsters.values()].filter((q) => q.mare && !q.dead && q.run === p.run).sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z))[0];
+      if (!m || !Object.hasOwn(MOVES, a[0])) return world.sys(p, `종류: ${Object.keys(MARE_FIELD).join(', ')} / ${Object.keys(MOVES).join(', ')}`, 'warn');
+      cast(world, m, a[0]); break;
     }
     case 'event': {
       if (!Object.hasOwn(FIELD_EVENTS, a[0])) return world.sys(p, `종류: ${Object.keys(FIELD_EVENTS).join(', ')}`, 'warn');

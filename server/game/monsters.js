@@ -28,6 +28,8 @@ import { tryParry, gainSpirit } from './arts.js';
 import { countDeed } from './deeds.js';
 import { FORM } from '../../shared/forms.js';
 import { miriTick, boltKill, resetTrick, popMurk, darken } from './miri.js';
+import { mareRun, mareTick, mareEnd, mareCalm, mareGone, bloom } from './mare.js';
+import { CURSE } from '../../shared/curses.js';
 import { r2 } from './util.js';
 
 const PLAYER_RADIUS = 0.4;
@@ -118,7 +120,7 @@ function validTarget(t) {
 // 둔갑한 사람을 먼저 건드리지 않는 놈인가: 여우는 알아보지 못하고, 범 앞에서는 한참 약한 놈이 달아난다
 const timid = (m, p) => p.form === 'beom' && !m.def.boss && !m.def.elite && m.def.lv <= p.lv - FORM.bold;
 const fooled = (m, p) => !!p.form && (p.form === 'yeo' ? !m.def.boss : timid(m, p)) && !m.dmgBy.has(p.id);
-const hasteOf = (m, now) => m.haste * (now < m.moodUntil ? 1.35 : 1);
+const hasteOf = (m, now) => m.haste * (now < m.moodUntil ? 1.35 : 1) * (m.run?.quick || 1);
 
 function findTarget(world, m, range, any = false) {
   let best = null, bestD = range;
@@ -190,6 +192,7 @@ function startReturn(world, m, now) {
   m.dmgBy.clear();
   m.diving = false; m.moodUntil = 0; m.purse = null; m.runUntil = 0;
   m.poise = 0; m.poiseMax = poiseMax(m.def);
+  if (m.mare) mareCalm(world, m);
   if (m.phase) { m.phase = 0; m.haste = m.atkMul = 1; world.sendNear(m, { t: 'phase', id: m.id, p: 0 }); }
   dismissCalled(world, m); resetTrick(world, m);
   m.returnUntil = now + 12000; m.holdUntil = 0;
@@ -362,7 +365,7 @@ function haul(world, m, p) {
 // ---------------------------------------------------------------- 위험 지대: 바닥에 예고가 뜨고 delay 뒤에 터진다
 // hit: 여러 개를 한꺼번에 깔 때 같은 사람이 연달아 맞지 않게 함께 쓰는 Map
 export function hazard(world, m, a, x, z, rad, delay, hit) {
-  world.sendAt(gridOf(world, m), x, z, { t: 'haz', id: m.id, x: r2(x), z: r2(z), rad, dur: r2(delay), h: a.hue || undefined, p: Math.round(m.def.atk * a.mult) });
+  world.sendAt(gridOf(world, m), x, z, { t: 'haz', id: m.id, x: r2(x), z: r2(z), rad, dur: r2(delay), h: a.hue || undefined, sk: a.skin, p: Math.round(m.def.atk * a.mult) });
   world.schedule(world.now + delay * 1000, () => {
     if (m.dead && !a.after) return;
     const g = gridOf(world, m), now = world.now;
@@ -437,6 +440,7 @@ export function removeMonster(world, m) {
   m.dead = true; m.hp = 0; m.state = 'dead'; m.cur = null; m.awake = false; m.st = ST_DEAD;
   world.sendNear(m, { t: 'die', id: m.id, by: 0 });
   if (m.run) m.run.mons.delete(m);
+  if (m.mare) { mareEnd(world, m); mareGone(world, m); }
   world.schedule(world.now + CORPSE_MS, () => dropEntity(world, m));
 }
 function dropEntity(world, m) {
@@ -560,6 +564,7 @@ function dragTime(m, now, dt) {
 export function updateMonster(world, m, now, dt) {
   if (m.dead) return;
   if (m.holdUntil) dt = dragTime(m, now, dt);
+  if (m.mare) mareRun(world, m, now, dt);      // 악몽의 공격은 우두머리가 비틀거려도 마저 지나간다
   if (m.stunUntil) {
     if (now < m.stunUntil) { setMv(world, m, 0); return; }
     m.stunUntil = 0;
@@ -567,6 +572,7 @@ export function updateMonster(world, m, now, dt) {
   }
   if (m.temp && now > m.temp && (m.state === 'idle' || m.state === 'return')) return removeMonster(world, m);
   if (m.def.link || m.def.gaze) miriTick(world, m, now, dt);
+  if (m.mare && m.state !== 'idle' && m.state !== 'return' && mareTick(world, m, now)) return;
   if (m.brain && m.state !== 'idle' && m.brain(m, now, dt)) return;      // 던전 우두머리의 별난 짓
   if (m.def.flee || (now < m.runUntil && m.state !== 'windup' && m.state !== 'return')) return flee(world, m, now, dt);
   switch (m.state) {
@@ -667,10 +673,14 @@ export function killMonster(world, m, killer, back = false) {
   world.sendNear(m, { t: 'die', id: m.id, by: killer ? killer.id : 0 });
   if (m.slot) m.slot.respawnAt = now + CORPSE_MS + m.slot.spawn.respawn * 1000;
   if (m.def.elite === 'burst') hazard(world, m, { mult: 1.7, after: true }, m.x, m.z, 4.2, 1.2, new Map());
+  if (m.run?.curse?.grudge && !m.onDown && !m.fake) { const g = CURSE.grudge; hazard(world, m, { mult: g.mult, after: true }, m.x, m.z, g.rad, g.delay, new Map()); }
   dismissCalled(world, m);
+  if (m.mare) { mareEnd(world, m); mareGone(world, m); }
   if (killer) onKill(world, killer, m);
-  if (m.run) trialKill(world, m, killer); else rewardKill(world, m, killer);
+  if (m.onDown) m.onDown(killer);
+  else if (m.run) trialKill(world, m, killer); else rewardKill(world, m, killer);
   if (m.ev) eventKill(world, m, killer);
   if (m.sc) sceneKill(world, m);
+  if (m.def.boss && m.slot) bloom(world, m);      // 들판의 우두머리가 쓰러진 자리에 검은 꽃이 핀다
   world.schedule(now + CORPSE_MS, () => dropEntity(world, m));
 }

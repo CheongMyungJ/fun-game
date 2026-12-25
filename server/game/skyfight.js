@@ -9,6 +9,7 @@ import { breakPose, gainRage } from './effects.js';
 import { damagePlayer } from './combat.js';
 import { BUDGET_CAP } from './player.js';
 import { stopLife } from './life.js';
+import { mareOn, mareEnd } from './mare.js';
 import { gridOf } from './aoi.js';
 import { say, line, goal, prop, drop, alive, trap, tuned, win } from './dungeon.js';
 import { r2, normAngle } from './util.js';
@@ -150,7 +151,7 @@ function specials(world, run, now, dt) {
 // ---------------------------------------------------------------- 줄 타기
 function flee(world, run) {
   const s = run.sky, m = s.m, now = world.now, C = SKY.climb;
-  s.st = 'climb'; s.until = now + sec(C.sec); s.waves.length = 0; s.burst = s.ecl = null; s.rainAt = now + 3600; s.cutAt = 0;
+  mareEnd(world, m); s.st = 'climb'; s.until = now + sec(C.sec); s.waves.length = 0; s.burst = s.ecl = null; s.rainAt = now + 3600; s.cutAt = 0;
   m.cur = null; m.forced = -1; m.hazSeq++; m.state = 'chase'; m.diving = true; m.stunUntil = 0; m.brokenUntil = 0; m.poise = 0;
   setMv(world, m, 0); world.moveEnt(m, s.x, s.z);
   tell(world, run, 'flee', { x: r2(s.x), z: r2(s.z), in: C.ropeIn });
@@ -272,7 +273,7 @@ export function tick(world, run, st, now) {
   // 두른 빛이 바뀐다
   if (s.turnTo && now >= s.turnAt) { m.hue = s.turnTo; s.turnTo = 0; s.turnAt = now + sec(SKY.turn[ph(s)]); coat(world, run); }
   else if (!s.turnTo && now >= s.turnAt - sec(SKY.turnWarn)) { s.turnTo = other(m.hue); tell(world, run, 'turn', { h: s.turnTo, in: SKY.turnWarn }); }
-  if (now >= s.spAt && m.state === 'chase' && !s.ecl && !s.burst && !s.waves.length) {
+  if (now >= s.spAt && !mareOn(m, now) && m.state === 'chase' && !s.ecl && !s.burst && !s.waves.length) {
     const list = ORDER[ph(s)];
     s.spAt = now + sec(SKY.special[ph(s)]);
     SPECIAL[list[s.spN++ % list.length]](world, run, now);

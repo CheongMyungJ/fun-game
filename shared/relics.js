@@ -86,11 +86,11 @@ export function cleanRel(r) {
   }
   return out;
 }
-// 이번에 얻을 조각의 수. 오늘 처음이면 더 받고, 던전의 어려운 단계는 한 배 반
+// 이번에 얻을 조각의 수. 오늘 처음이면 더 받고, 어려움(1)은 한 배 반, 악몽(2)은 두 배 반
 export function bitsFor(rel, boss, now, hard = false) {
   const b = BY_BOSS[boss]; if (!b) return 0;
   const R = RELICS[b.k], n = b.main ? R.n : Math.max(2, R.n - 2);
-  return Math.round(n * (hard ? 1.5 : 1)) + (rel.d[b.k] !== dayKey(now) ? RELIC.day : 0);
+  return Math.round(n * [1, 1.5, 2.5][+hard || 0]) + (rel.d[b.k] !== dayKey(now) ? RELIC.day : 0);
 }
 export const makeCost = (k) => ({ bits: RELICS[k].need, gold: GOLD[RELICS[k].tier], essence: ESSENCE_N[RELICS[k].tier] });
 // 그 단계로 키울 때 쓰는 조각의 보물들(그 무렵에 만나는 우두머리)

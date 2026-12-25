@@ -1,4 +1,5 @@
 // 내 캐릭터 조작: 이동·충돌, 콤보/스킬/회피, 조준 보조, 상호작용, 자동사냥, 자동 물약.
+import { CURSE } from '@shared/curses.js';
 import { SKILLS, kitOf, skillDef } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
@@ -98,7 +99,7 @@ export class PlayerController {
   cdLeft(k) { return (state.cds[SKILLS[k]?.cdk || k] || 0) - serverNow(); }
   // 단련과 비결을 입힌 실제 동작
   actionOf(k) { return buildAction(this.cls.id, k, state.sk); }
-  dodgeCost() { return state.eq.feet?.u === 'feather' ? DODGE.cost * 0.7 : DODGE.cost; }
+  dodgeCost() { return DODGE.cost * (state.eq.feet?.u === 'feather' ? 0.7 : 1) * (1 + CURSE.heavy * (state.run?.cu?.heavy || 0)); }
   cancelAt(a) { return a.def.cancel ?? a.def.dur * 0.75; }
 
   // ---------------------------------------------------------- 매 프레임
@@ -713,12 +714,14 @@ export class PlayerController {
     const out = this._think();
     // 비켜선 자리에서 다시 걸어 들어가지 않는다
     if (out.move && this.game.dangers.length && !this.dodge && stepsInto(this._shyCtx(), out.move[0], out.move[1])) out.move = null;
+    if (out.move && this.game.mare.active && !this.dodge && this.game.mare.bars(this.ent.x, this.ent.z, out.move[0] * 0.8, out.move[1] * 0.8)) out.move = null;
     return out;
   }
   _think() {
     const ent = this.ent, me = state.me, ents = this.game.ents, out = this._auto;
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
+    if (this.game.mare.auto(this, out)) return out;
     if (this.game.dun.stage?.auto(this, out)) return out;
 
     // 돌풍이 불기 전에 가까운 바위 뒤로 피한다

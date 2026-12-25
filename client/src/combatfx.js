@@ -518,21 +518,36 @@ export function coldMist(game, ent, dt) {
   fx.glints(ent.x, ent.y + 0.8, ent.z, { color: '#d8f4ff', n: 1, rad: 0.5, life: 0.5, size: 0.2, rise: -0.4 });
 }
 
+// 악몽의 공격과 저주가 남기는 위험 지대의 빛깔
+const SKINS = { thorn: { main: '#b06aff' }, palm: { main: '#e8b060' }, rock: { main: '#ff8a4a' } };
+// 허공에서 내리찍는 큰 손바닥: 뼈대만 있는 빛의 손이 떨어진다
+let PALM = null;
+function bigPalm(game, m) {
+  const { fx } = game, y = Math.max(groundAt(m.x, m.z), 0);
+  if (!PALM) { const s = new THREE.Shape(), P = [[-0.5, -0.9], [0.5, -0.9], [0.62, -0.1], [0.98, 0.12], [0.86, 0.34], [0.5, 0.2], [0.5, 0.95], [0.3, 1.02], [0.24, 0.35], [0.2, 1.16], [-0.02, 1.18], [-0.06, 0.36], [-0.14, 1.06], [-0.34, 1.02], [-0.34, 0.3], [-0.46, 0.78], [-0.64, 0.7], [-0.6, -0.1]]; P.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b))); PALM = new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: true, bevelSize: 0.09, bevelThickness: 0.09, bevelSegments: 2 }).rotateX(Math.PI / 2); }
+  const o = new THREE.Mesh(PALM, new THREE.MeshBasicMaterial({ color: '#ffd890', transparent: true, opacity: 0, depthWrite: false })), h0 = 11, r = m.rad * 0.85; o.scale.setScalar(r); o.rotation.y = game.ents.me ? Math.atan2(game.ents.me.x - m.x, game.ents.me.z - m.z) : 0; o.renderOrder = 6;
+  o.position.set(m.x, y + h0, m.z); fx._add(o, m.dur + 0.25, (k) => { const t = k * (m.dur + 0.25), q = Math.min(1, t / m.dur); o.position.y = y + 0.5 + h0 * (1 - q ** 5); o.material.opacity = t < m.dur ? 0.2 + 0.55 * q : 0.75 * Math.max(0, 1 - (t - m.dur) / 0.25); });
+}
+
 // 바닥의 위험 지대(서버의 haz 메시지): 예고가 다 차면 터진다
 export function playHazard(game, ent, m) {
   const { fx, ents, sfx, cam } = game;
   if (ent && !ent.deck !== !ents.me?.deck) return;
-  const hue = HUE[m.h], color = hue?.main || ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
+  const skin = SKINS[m.sk], hue = HUE[m.h] || skin, color = hue?.main || ent?.def?.look?.glow || MON.main, frost = icy(ent), steam = ent?.def?.look?.toad, arch = ent?.def?.look?.arch;
   const obj = fx.telegraph({ shape: 'circle', rad: m.rad }, m.x, m.z, 0, m.dur, hue?.main);
-  if (hue) game.dun.sky?.drop(m, obj);
-  game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj, h: m.h, pow: m.p, lv: ent?.lv, strong: ent?.strong });
-  if (arch === 'crab' || arch === 'titan') dropRock(game, m.x, m.z, m.rad, m.dur);
+  if (hue && !skin) game.dun.sky?.drop(m, obj);
+  if (m.sk === 'palm') bigPalm(game, m);
+  game.dangers.push({ shape: { shape: 'circle', rad: m.rad }, x: m.x, z: m.z, r: 0, id: 'haz' + m.id, until: ents.clock + m.dur, obj, h: m.h, pow: m.p, lv: ent?.lv, strong: ent?.strong, cut: m.cut });
+  if (m.sk === 'rock' || (!skin && (arch === 'crab' || arch === 'titan'))) dropRock(game, m.x, m.z, m.rad, m.dur);
   ents.later(m.dur, () => {
     if (obj.dead) return;
     const me = ents.me, d = me ? Math.hypot(m.x - me.x, m.z - me.z) : 99, gy = Math.max(groundAt(m.x, m.z), 0);
     if (d > 45) return;
     fx.ring(m.x, m.z, { rad: m.rad, color, life: 0.36 });
-    if (arch === 'bird') whirl(game, m.x, m.z, m.rad, d < 26);
+    if (m.sk === 'thorn') { fx.spikes(m.x, m.z, { rad: m.rad, height: 1.9, life: 0.7 }); fx.sparks(m.x, gy + 0.4, m.z, { color: '#d0a0ff', n: 8, speed: 4, life: 0.4 }); }
+    else if (m.sk === 'palm') { fx.burst(m.x, gy + 0.3, m.z, { rad: m.rad * 0.6, color: '#e8d0a0' }); fx.debris(m.x, gy + 0.3, m.z, { p: 0.9, size: 1.3, mat: 'stone', tint: '#a08a6a', tint2: '#d8c49a' }); }
+    else if (m.sk === 'rock') rockHit(game, m.x, m.z, m.rad, d < 26);
+    else if (arch === 'bird') whirl(game, m.x, m.z, m.rad, d < 26);
     else if (arch === 'crab' || arch === 'titan') rockHit(game, m.x, m.z, m.rad, d < 26);
     else if (frost) frostBurst(fx, m.x, gy, m.z, m.rad, d < 30);
     else if (steam) { fx.splash(m.x, m.z, { size: 1.6 }); fx.puffs(m.x, gy + 0.5, m.z, { color: '#f4efe8', color2: '#ffffff', n: 12, speed: 2.6, size: 1.3, life: 0.9, up: 3.4, rad: m.rad * 0.4, alpha: 0.75 }); }

@@ -7,6 +7,7 @@ import { breakPose } from './effects.js';
 import { damagePlayer } from './combat.js';
 import { looking, darken } from './miri.js';
 import { setProp } from './pawns.js';
+import { mareOn, mareEnd } from './mare.js';
 import { say, line, goal, prop, alive, trap, call, clear, win } from './dungeon.js';
 import { r2 } from './util.js';
 
@@ -127,7 +128,7 @@ export function tick(world, run, now) {
   if (s.black) { if (now >= s.black.at) blackout(world, run); return; }
   if (s.splits < NIGHT.split.at.length && m.hp <= m.mhp * NIGHT.split.at[s.splits]) return split(world, run, now);
   if (!s.last && m.hp <= m.mhp * NIGHT.last.at) return lastStars(world, run);
-  if (m.state !== 'chase' || now < s.hold) return;
+  if (m.state !== 'chase' || now < s.hold || mareOn(m, now)) return;
   const ph = phase(s);
   if (now >= s.gazeAt) {
     const G = NIGHT.gaze; s.gazeAt = now + sec(G.every[ph] + G.warn);
@@ -177,6 +178,7 @@ function blackout(world, run) {
 }
 // 그림자를 나눈다: 가슴에 별빛이 비치는 하나만 진짜다
 function split(world, run, now) {
+  mareEnd(world, run.night.m);
   const s = run.night, m = s.m, S = NIGHT.split, [cx, cz] = roomPos(run.dun, run.room), n = S.n[run.hard ? 1 : 0];
   s.st = 'split'; s.splits++; s.until = 0; m.cur = null; m.forced = -1; m.hazSeq++; m.diving = true; m.state = 'chase'; setMv(world, m, 0);
   tell(world, run, 'sink', { id: m.id });

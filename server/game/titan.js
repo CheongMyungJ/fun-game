@@ -11,6 +11,7 @@ import { isInvulnerable, BUDGET_CAP } from './player.js';
 import { damagePlayer } from './combat.js';
 import { mateWarn } from './mates.js';
 import { stopLife } from './life.js';
+import { mareEnd } from './mare.js';
 import { openGrid } from './trial.js';
 import { gridOf, onTop } from './aoi.js';
 import { say, line, goal, prop, drop, alive, heads, trap, tuned, win } from './dungeon.js';
@@ -158,6 +159,7 @@ export function kill(world, run, st, m) {
   } else if (m && m === t.nail) loosen(world, run);
 }
 function fall(world, run) {
+  mareEnd(world, run.tt.m);
   const t = run.tt;
   t.st = 'fall'; t.until = world.now + sec(TITAN.fallSec); t.m.cur = null; t.m.state = 'recover'; t.m.until = t.until;
   for (const l of t.legs) if (!l.dead) removeMonster(world, l);

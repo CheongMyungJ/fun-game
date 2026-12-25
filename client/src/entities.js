@@ -232,6 +232,7 @@ export class Entities {
         if (el) ent.plate.style.setProperty('--ec', el.color);
         if (def.ghost) { ent.plate.remove(); ent.plate = null; }
         if (ent.strong) this.setPoise(ent, e.po || 0);
+        ent.mare = !!e.mr; if (e.mr) ent.plate?.classList.add('mare');
         this.game.dun.stage?.bind(ent);
       } else if (e.k === 'n') {
         const def = NODE_TYPES[e.m];

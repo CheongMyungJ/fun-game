@@ -250,6 +250,7 @@ export class World {
       if (e.poiseMax) o.po = Math.min(100, Math.round((e.poise / e.poiseMax) * 100));
       if (e.phase) o.ph = e.phase;
       if (e.form) o.fm = e.form;
+      if (e.mare) o.mr = 1;
       return o;
     }
     if (e.kind === 'h') return horseMsg(e);

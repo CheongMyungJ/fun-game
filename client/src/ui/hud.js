@@ -30,7 +30,8 @@ import { state, events, serverNow, countItem, load, loadMap, store, storeMap } f
 import { net } from '../net.js';
 import { dungeonReady } from './p_dungeon.js';
 import { ST_STEALTH, ST_SHAM } from '@shared/protocol.js';
-import { DUNGEON, DUNGEONS, roomPos } from '@shared/dungeons.js';
+import { DUNGEON, DUNGEONS, MODES, roomPos } from '@shared/dungeons.js';
+import { CURSES } from '@shared/curses.js';
 import { EmoteHud } from './emotehud.js';
 import { openPanel, isPanelOpen, closePanels } from './panels.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
@@ -943,11 +944,11 @@ export class Hud {
     if (box.dataset.k !== 'dun') { box.dataset.k = 'dun'; box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-steps"></div><div class="run-what"></div><div class="run-sub"></div><div class="run-live"></div>'; }
     const g = r.goal || {}, [top, steps, what, sub, live] = box.children, n = r.d.rooms.length - 1;
     box.style.setProperty('--rc', r.d.color);
-    top.firstChild.textContent = r.d.name;
+    top.firstChild.textContent = r.hard === 2 ? `악몽 · ${r.d.name}` : r.d.name;
     steps.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${r.won || i + 1 < r.room ? 'done' : i + 1 === r.room ? 'on' : ''}${i === n - 1 ? ' boss' : ''}"></i>`).join('');
     what.innerHTML = esc(g.txt || '') + (g.of ? ` <em>${g.n}/${g.of}</em>` : '');
     sub.textContent = g.sub || ''; sub.classList.toggle('hidden', !g.sub);
-    live.innerHTML = r.won ? '' : `남은 넋 ${'<i></i>'.repeat(Math.max(0, r.lives))}${r.lives ? '' : '<u>없음</u>'}`;
+    live.innerHTML = r.won ? '' : `${Object.keys(r.cu || {}).map((id) => `<em class="run-cu">${CURSES[id].name}</em>`).join('')}남은 넋 ${'<i></i>'.repeat(Math.max(0, r.lives))}${r.lives ? '' : '<u>없음</u>'}`;
     this._tickDun(r);
   }
   _tickDun(r) {
@@ -1033,7 +1034,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? '어려움' : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? MODES[state.run.hard] : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -1270,7 +1271,7 @@ export class Hud {
       this.bossEnt = boss;
       this.q('.hud-boss').classList.toggle('hidden', !boss);
       if (boss) {
-        this.q('.boss-name').innerHTML = boss.boss ? `${esc(boss.def.name)}${boss.def.title ? `<small>${esc(boss.def.title)}</small>` : ''}` : `${esc(boss.name)} <small>Lv.${boss.lv} 정예</small>`;
+        this.q('.boss-name').innerHTML = boss.boss ? `${esc(boss.name)}${boss.def.title ? `<small>${esc(boss.def.title)}</small>` : ''}` : `${esc(boss.name)} <small>Lv.${boss.lv} 정예</small>`;
         this.q('.hud-boss').classList.toggle('elite', !boss.boss);
         this.q('.ph-marks').innerHTML = (boss.def.phases || boss.def.marks || []).map((p) => `<u style="left:${p.at * 100}%"></u>`).join('');
       }

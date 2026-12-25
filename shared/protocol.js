@@ -84,7 +84,7 @@
 //  trialLeave {}      trialClaim {}            그만두기 / 지난주 기록 보상 받기
 //  light     { v }                             하늘 마루: 1 해, 2 달의 빛을 든다
 //  grip      { on }                            섬거북의 등 위에서 꽉 붙잡기 / 놓기
-//  dunGo     { d, hard?, solo? }               던전 d 에 들어간다. 파티장이면 파티원에게 묻고, 답은 trialAns 로 한다. 나갈 때는 trialLeave
+//  dunGo     { d, hard?: 0 보통 1 어려움 2 악몽, solo? }   던전 d 에 들어간다. 파티장이면 파티원에게 묻고, 답은 trialAns 로 한다. 나갈 때는 trialLeave
 //  ferry     { id }                            뱃사공 id 의 배로 바다 건너기(world.js 의 FERRY, NORTH.lv 부터)
 //  touch     { id }                            가까운 기물(종·석등·흔적…)에 손대기. 손대는 시간이 있으면 gather start/done 으로 알린다
 //  riddle    { i }                             임무 수수께끼의 i 번째 답 고르기
@@ -129,7 +129,9 @@
 //  cast      { id, k, x, z, r, d?, v? }        다른 플레이어의 동작 시전(연출용). k 가 'dodge' 면 회피(r: 구르는 방향). v: 고른 비결
 //  matk      { id, a, x, z, r, tx?, tz?, w?, h? }  몬스터가 공격 a 번 예고 시작 (windup 뒤 판정). atTarget 이면 tx,tz 가 목표 지점. w: 정해진 것과 다른 예고 시간, h: 실린 빛
 //  proj      { id, x, z, r, speed, range, rad, n?, spread? }   몬스터가 탄 발사(연출용. 플레이어 탄은 cast 로 연출)
-//  haz       { id, x, z, rad, dur }            우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다
+//  haz       { id, x, z, rad, dur, sk?, cut? }  우두머리가 바닥에 남긴 위험 지대. dur 초 뒤에 터진다. sk 모습(palm, rock, thorn 저주의 가시), cut 최대 체력에 견준 피해
+//  mare      { s, id, k, … }                   악몽의 우두머리가 쓰는 새 공격(shared/mare.js). go 시작(x, z 한가운데, at 시작 시각, a 방향·틈, pts 자리, who 겨눈 이), drop 불씨가 떨어진 자리,
+//                                               back 불씨를 되돌려 줌, pool 고인 자리 하나, gone 꺼진 가짜 자리, eat 구슬을 삼킴, stop 그침, bloom 검은 꽃이 핌, rise 들판의 악몽이 나타남
 //  phase     { id, p, text? }                  우두머리가 p 번째 단계로 넘어감. p 가 0 이면 처음으로 돌아감
 //  zone      { id, k:'trap'|'well'|'ward'|'decoy'|'pin'|'twister'|'bloom', o: 놓은 사람, x, z, rad, arm, until, vx?, vz? }   기술이 땅에 남긴 것. vx, vz: 흘러가는 빠르기
 //  zoneEnd   { id, b }                         그것이 사라짐. b: 터지며 끝났으면 1

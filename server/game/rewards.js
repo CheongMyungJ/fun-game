@@ -15,6 +15,7 @@ import { spiritOf } from './arts.js';
 import { gainInsight } from './dreamhunt.js';
 import { relicKill } from './relics.js';
 import { tidyLoot } from './tidy.js';
+import { mareWin } from './mare.js';
 import { randInt } from './util.js';
 
 // 경험치 지급. 레벨이 오르면 true
@@ -139,9 +140,10 @@ export function rewardKill(world, m, killer) {
   for (const p of done) {
     const near = nearbyParty(world, p, m.x, m.z);
     const mul = 1 + PARTY.xpBonus * near.length;
-    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2, m.runUntil > world.now ? LOOT_RUN : null, !!m.run?.hard);
+    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2, m.runUntil > world.now ? LOOT_RUN : null, m.run ? +m.run.hard || 0 : m.mare ? 2 : 0);
     for (const q of near) if (!done.has(q)) assists.set(q, mul);
   }
   for (const [q, mul] of assists) rewardAssist(world, q, def, mul);
+  if (m.mare && !m.run) mareWin(world, m, [...done]);
   if (def.boss && m.slot) { world.bossDown(m, [...done]); const all = [...done].sort((a, b) => (m.dmgBy.get(b.id) || 0) - (m.dmgBy.get(a.id) || 0)); if (all[0] && all[0].lv <= def.lv + 8) chron(world, all[0], 'boss', { a: def.id, w: all.slice(1).map((q) => q.name) }); }
 }
