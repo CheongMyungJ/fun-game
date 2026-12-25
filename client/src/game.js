@@ -23,6 +23,7 @@ import { moodOf } from './music/where.js';
 import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, playCold, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
 import { playPull, makeCrow } from './reedfx.js';
+import { playBolt, playPop, darkness } from './mirifx.js';
 import { Arts } from './arts.js';
 import { Dungeon } from './dungeon.js';
 import { initPanels, openPanel, closePanels, resetPanels, isPanelOpen } from './ui/panels.js';
@@ -460,6 +461,7 @@ export class Game {
     net.on('eat', (m) => { const ent = E.get(m.id); if (ent) { ent.model.play?.('windup', m.dur * 0.3, { attack: 0 }); E.later(m.dur * 0.3, () => { ent.model.play?.('strike', m.dur * 0.5, { attack: 0 }); this.sfx.play('crash'); this.fx.sparks(ent.x + Math.sin(ent.r) * 1.6, ent.y + 1.2, ent.z + Math.cos(ent.r) * 1.6, { color: '#ffb84a', n: 18, speed: 6 }); }); } });
     net.on('carry', (m) => this.dun.carry(m));
     net.on('cold', (m) => { const ent = E.get(m.id); if (ent && !ent.dead) playCold(this, ent, m); });
+    net.on('bolt', (m) => playBolt(this, m)); net.on('pop', (m) => { const ent = E.get(m.id); if (ent) playPop(this, ent); }); net.on('dark', (m) => { darkness(m.dur); this.sfx.play('nmShade', { gain: 0.7 }); });
     net.on('turn', (m) => { const ent = E.get(m.id); if (ent) ent.tr = m.r; });
     net.on('ferry', (m) => { this.sfx.play('sail'); this.hud.sail(m.n || TOWN_BY_ID[m.to]?.name || DUSK_CAMP.name, m.by); events.emit('ferry', m); });
     net.on('prop', (m) => { const ent = E.get(m.id); if (ent && ent.kind === 'o') E.setProp(ent, m.s, !!m.u); });
@@ -735,7 +737,7 @@ export class Game {
     if (pose) this.photo.grade();
     const dreaming = this.dream.on; if (!dreaming) { this.grass.update(me.x, y, me.z); this.north.update(dt, me, this.world.viewDist); this.starland.update(dt, me, this.starry && !state.run, this.world.viewDist, this.world.hole < 0.5); }
     if (!dreaming) this.ambient.update(dt, this.world.camera, this.world.night, this.canvas.height, Math.min(1, (this.world.wx.rain + this.world.wx.snow + this.world.wx.fog * 0.6) * 1.4));
-    this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
+    this.world.lights.dim = this.starry && !state.run ? 0.42 : 1; this.world.lights.update(dt, this.world.camera, this.world.night, me.x, me.z, this.world.quality, this.canvas.height, this.world.viewDist);
     if (!dreaming) { this.townlife.update(dt, this.world.camera); this._smoke(dt, this.world.camera); this._cull(me.x, me.z); }
 
     // 만료된 예고 정리

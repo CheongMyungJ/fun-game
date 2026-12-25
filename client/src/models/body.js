@@ -331,7 +331,7 @@ export function buildBody(spec) {
     rings.reverse();
     const m = rings.length;
     const fold = (a, i) => 1 + 0.05 * Math.sin(a * 11 + 0.6 * Math.sin(a * 3)) * clamp((m - 1 - i) / 5, 0, 1);
-    B.sweep(rings, { seg: 40, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62), shape: fold, uv: clothUV, uvFlip: true });
+    ctx.skirt = B.sweep(rings, { seg: 40, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62), shape: fold, uv: clothUV, uvFlip: true });
     if (s.hem) B.sweep([{ p: [0, topY - len, 0.006], rx: fl + 0.003, rz: fl * 0.92 + 0.003, col: s.hem }, { p: [0, topY - len + 0.035, 0.006], rx: lerp(fl, waistR, 0.035 / len) + 0.004, rz: lerp(fl * 0.92, 0.1, 0.035 / len) + 0.004 }], { seg: 40, skin: skirtSkin(yH + 0.02, len - (topY - yH), 0.62), shape: (a) => fold(a, 0) });
     if (s.apron) {
       const ap = (a, t) => { const y = topY - 0.03 - (len * 0.62) * t; const r = lerp(waistR + 0.02, fl * 0.74, Math.pow(t, 0.7)); return [Math.cos(a) * r, y, Math.sin(a) * r * 0.95 + 0.012]; };

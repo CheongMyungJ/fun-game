@@ -238,7 +238,7 @@ export const QUESTS = [
   Q('m42', '투덜이 넷째', 'chilmom', 43, 'm41', [{ type: 'riddle', pts: [[158, -2262], [126, -2276], [92, -2264]], foe: ['dolman', 1], who: '말하는 고인돌', prop: 'talkstone', label: '고인돌에게 넷째의 자리 묻기', n: 3 }, { type: 'slay', m: 'dolman', name: '투덜대는', elite: 'sturdy', at: [134, -2270], n: 1 }],
     { xp: 215000, gold: 18000, items: [['stone_w', 6], ['stone_a', 6], ['star_iron', 3]] },
     { offer: '넷째는 좀 별난 아이라오. 형들이 돌을 나를 때 혼자 투덜거렸지. “어머니는 왜 밤마다 나가셔서.” 그래서 북두칠성 넷째 별만 흐릿한 거요. 그 아이가 칠성 고개 고인돌 밑에 숨어서 안 나온다오. 저만 어둡다고 부끄러워서.', progress: '고개의 고인돌들은 별 이름을 다 안다오. 물어보면 가르쳐 주지만, 틀리면 성을 낸다오.', done: '넷째야. 투덜거리면서도 제일 무거운 돌을 지고 온 게 너였지? 어미는 다 알고 있었단다. …어머, 저것 보오. 오늘따라 제일 밝구려.' }),
-  Q('m43', '다섯째 별', 'jiknyeo', 44, 'm42', [{ type: 'collect', item: 'silver_silk', n: 7 }, { type: 'defend', at: [-119, -2254], who: { name: '직녀의 베틀', prop: 'spool' }, sec: 70, foes: [['silkspider', 2], ['silkspider', 2], ['silkspider', 3]], label: '베틀 지키기', n: 1 }],
+  Q('m43', '다섯째 별', 'jiknyeo', 44, 'm42', [{ type: 'collect', item: 'silver_silk', n: 7 }, { type: 'defend', at: [-119, -2254], who: { name: '직녀의 베틀', prop: 'loom' }, sec: 70, foes: [['silkspider', 2], ['silkspider', 2], ['silkspider', 3]], label: '베틀 지키기', n: 1 }],
     { xp: 240000, gold: 20000, items: [['food_starstew', 3], ['star_iron', 3]] },
     { offer: '당신이 견우 씨가 보낸 분이군요. 강이 땅으로 내려온 뒤로 저는 베틀을 못 떠나요. 다섯째 별이 날실에 엉켜 있거든요. 풀려면 은실이 필요한데 거미들이 다 감아 갔어요. 실을 되찾아 주시고, 제가 푸는 동안만 곁을 지켜 주세요.', progress: '베틀 골짜기 거미들이 은실을 감고 있어요. 준비되면 징을 울려 주세요. 북을 멈추면 실이 끊어져요.', done: '풀렸어요! …다섯째는 잠꾸러기라 실 속에서 푹 잤대요. 저기, 견우 씨는 잘 있나요? 밥은 먹고 다닌대요?' }),
   Q('m44', '여섯째 별', 'jiknyeo', 45, 'm43', [{ type: 'kill', target: 'crowman', n: 10 }, { type: 'slay', m: 'samjogo', at: [-104, -2368], n: 1 }],

@@ -7,6 +7,7 @@ import { CLASSES, kitOf } from '@shared/classes.js';
 import { state } from './state.js';
 import { throwAnchor, whirl, dropRock, rockHit } from './reedfx.js';
 import { groundAt } from './engine/terrain.js';
+import { diveKind, skyDive, shadeDive, starDive, undive, playGrow, capFall } from './mirifx.js';
 import { start2, hit2, lead2, storeBurst, SECOND_WEAPONS, PAL2, SKILL_PAL2 } from './secondfx.js';
 import { strike, feel, critPop, launch, predictArea, predictShot, takePredicted, noteServed, learnDamage, powerFromKey, stopOf, matOf, buzz, aimHeight, cutsNow, isMelee, HIT_SOUND } from './impact.js';
 
@@ -441,6 +442,7 @@ export function playMonsterAttack(game, ent, msg) {
 
 // 물·땅속으로 사라졌다가 예고한 자리에서 솟구친다
 function dive(game, ent, wind, msg) {
+  const how = { sky: skyDive, shade: shadeDive, star: starDive }[diveKind(ent)]; if (how) return how(game, ent, wind, msg);
   const { fx, ents, sfx } = game, wet = ent.y < 0.1;
   const spray = (x, z, k) => { if (wet) fx.splash(x, z, { size: k }); else fx.dust(x, ent.y, z, { n: 10 * k, size: 0.7, speed: 3 * k, ring: ent.radius * 0.5 }); };
   spray(ent.x, ent.z, 1.6); sfx.play(wet ? 'splash' : 'thud');
@@ -454,7 +456,7 @@ function dive(game, ent, wind, msg) {
 export function cancelMonsterAttack(game, ent) {
   if (!(ent.windupUntil > game.ents.clock)) return;
   ent.atkSeq = (ent.atkSeq || 0) + 1;
-  ent.windupUntil = 0; ent.sink = 0;
+  ent.windupUntil = 0; ent.sink = 0; undive(ent);
   game.ents.setCut(ent, 0);
   if (ent.atkFx) { ent.atkFx.dead = true; ent.atkFx = null; }
   game.dangers = game.dangers.filter((d) => d.id !== ent.id);
@@ -618,7 +620,9 @@ export function playPhase(game, ent, m) {
 export function playForm(game, ent, f) {
   const { fx, cam, sfx } = game, was = ent.fm || 0, y = ent.y, x = ent.x, z = ent.z;
   ent.fm = f;
-  if (ent.mid === 'mireuk') {
+  if (ent.mid === 'murk') playGrow(game, ent, f, was);
+  else if (ent.mid === 'dolman') { if (!f) capFall(game, ent); }
+  else if (ent.mid === 'mireuk') {
     if (!f) { sfx.play('crash'); cam.addShake(0.5); for (let i = 0; i < 6; i++) fx.debris(x + Math.sin(i) * 0.8, y + 0.8 + i * 0.45, z + Math.cos(i) * 0.8, { p: 1, size: 1.5, mat: 'stone', tint: '#a8a498', tint2: '#d8d5c8' }); fx.ring(x, z, { rad: 7, color: '#ffd86a', life: 0.6 }); game.slow(0.3, 0.4); }
     else { sfx.play('gate'); fx.dust(x, y, z, { n: 14, size: 1, speed: 5, ring: 2 }); fx.ring(x, z, { rad: 5, color: '#c8c4b0', life: 0.7 }); }
   } else if (ent.mid === 'frostgiant') {

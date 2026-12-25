@@ -8,6 +8,7 @@ import { hangul } from './hangul.js';
 import { fadeMaterial } from '../engine/scatter.js';
 import { BUILD as TOWN } from './structures.js';
 import { twisted, frayed } from './dusk.js';
+import { MIRI_PROPS, miriBuild } from './miriprops.js';
 import { createMonster } from './monster.js';
 import { makeCrow, flyCrow, straws } from '../reedfx.js';
 
@@ -61,6 +62,7 @@ export const PROPS = {
   stonepile: { name: '고갯마루 돌무더기', rad: 1.1, verb: '돌 얹기', doing: '돌을 얹는 중…', icon: 'hand', solid: 0.75 },
   rope_ok: { name: '동아줄', rad: 1.2, verb: '잡고 오르기', doing: '줄을 당겨 보는 중…', icon: 'hand' },
   rope_bad: { name: '동아줄', rad: 1.2, verb: '잡고 오르기', doing: '줄을 당겨 보는 중…', icon: 'hand' },
+  ...MIRI_PROPS,
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
   icewall: { rad: 1 },
@@ -706,5 +708,6 @@ const BUILD = {
     return { group: g, height: 2.5, update(dt) { f.userData.tick(dt); f.scale.setScalar(0.35 + on * 0.65); if (on && G && (tick -= dt) < 0) { tick = 0.24; G.fx.smoke(E.x, E.y + 2.4, E.z - 0.5, { n: 1 }); } }, setState(s, now, game, ent) { G = game; E = ent; if (s && !on && !now) game.sfx.play('ignite'); on = s ? 1 : 0; }, dispose() {} };
   },
 };
+Object.assign(BUILD, miriBuild({ part, clue, halo, burst, near }));
 export const PROP_IDS = Object.keys(BUILD);
 export function createProp(type) { return BUILD[type](); }

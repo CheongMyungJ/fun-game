@@ -358,7 +358,7 @@ export class Entities {
     if (!ent || ent.isMe || ent.kind === 'npc') return;
     // 쓰러진 몬스터가 사라질 때: 넋이 흩어진다
     const me = this.me;
-    if (ent.kind === 'm' && ent.dead && !(ent.sink < 0) && me && Math.hypot(ent.x - me.x, ent.z - me.z) < 45) {
+    if (ent.kind === 'm' && ent.dead && !(ent.sink < 0 || ent.gone) && me && Math.hypot(ent.x - me.x, ent.z - me.z) < 45) {
       this.game.fx.poof(ent.x, ent.y, ent.z, { size: Math.min(2.2, 0.7 + ent.radius * 0.7) });
       if (Math.hypot(ent.x - me.x, ent.z - me.z) < 18) this.game.sfx.play('pop');
     }
@@ -604,7 +604,7 @@ export class Entities {
         else if (d > 0.001 && !(ent.hitstop > 0)) { const k = 1 - Math.exp(-dt * 13); ent.x += dx * k; ent.z += dz * k; }
         ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 14));
         const mover = ent.horse || ent.model, ref = ent.kind === 'm' ? ent.def.speed : ent.horse || ent.kind === 'h' ? mover.refSpeed : ent.beast ? formSpeed(ent.beast, ent.altY !== undefined) : RUN_SPEED;
-        if (ent.sink !== undefined && (ent.yOff || 0) !== ent.sink) { const y = ent.yOff || 0, st = dt * (ent.sink < y ? 6 : 16) * Math.max(1, ent.height * 0.5); ent.yOff = Math.abs(ent.sink - y) <= st ? ent.sink : y + Math.sign(ent.sink - y) * st; }
+        if (ent.sink !== undefined && (ent.yOff || 0) !== ent.sink) { const y = ent.yOff || 0, st = dt * (ent.sinkV || (ent.sink < y ? 6 : 16) * Math.max(1, ent.height * 0.5)); ent.yOff = Math.abs(ent.sink - y) <= st ? ent.sink : y + Math.sign(ent.sink - y) * st; }
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
         ent.lastX = ent.x; ent.lastZ = ent.z;
         mover.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
@@ -732,7 +732,7 @@ export class Entities {
       let show = !far && showNames;
       // 꿈속 우두머리의 이름은 위쪽 막대에 있다. 허깨비가 이름표로 들통나지도 않는다
       if (ent.kind === 'm' && state.run?.hunt && !state.run.has.twin) show = false;
-      else if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0) && !(ent.st & (ST_STEALTH | ST_SHAM)) && !ent.deck === !me?.deck && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
+      else if (ent.kind === 'm') show = !ent.dead && !(ent.sink < 0 || ent.gone) && !(ent.st & (ST_STEALTH | ST_SHAM)) && !ent.deck === !me?.deck && (dist < 26 || ent.boss && dist < 60) && (showNames || ent.showHpUntil > this.clock);
       else if (ent.kind === 'n') show = ent.up && dist < 16;
       else if (ent.kind === 'o') show = ent.usable && dist < 18 && !ent.deck === !me?.deck;
       else if (ent.kind === 'e') show = !ent.dead && dist < 40;
@@ -812,7 +812,7 @@ export class Entities {
       if (!hostile) continue;
       const dx = ent.x - x, dz = ent.z - z;
       const d = Math.hypot(dx, dz) - ent.radius;
-      if (d > maxDist || (ent.kind === 'm' && ((ent.st & ST_STEALTH) && d > 5 || ent.sink < 0))) continue;
+      if (d > maxDist || (ent.kind === 'm' && ((ent.st & ST_STEALTH) && d > 5 || ent.sink < 0 || ent.gone))) continue;
       if (from && Math.hypot(ent.x - from.x, ent.z - from.z) > from.r) continue;
       let score = d;
       if (dirYaw !== null) {

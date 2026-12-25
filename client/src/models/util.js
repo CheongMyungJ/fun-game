@@ -455,6 +455,8 @@ const PLATE = {
   disc: Array.from({ length: 18 }, (_, i) => [Math.cos((i / 18) * Math.PI * 2), Math.sin((i / 18) * Math.PI * 2)]),
   hex: [[0, -1], [0.87, -0.5], [0.87, 0.5], [0, 1], [-0.87, 0.5], [-0.87, -0.5]],
   leaf: [[0, -1], [0.7, -0.4], [0.85, 0.2], [0, 1], [-0.85, 0.2], [-0.7, -0.4]],
+  star: Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? 0.46 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }),
+  spark: Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2, r = i % 2 ? 0.3 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }),
 };
 
 // 면을 따라 위아래로 움직이는 함수를 만든다: (거리 m) → 고리 번호.

@@ -17,6 +17,7 @@ import { EMOTE_ACTIONS } from './emotes.js';
 import { NM_ACTIONS } from './nmpose.js';
 import { EMOTE, BEAT } from '@shared/emotes.js';
 import { GOBLINS } from './goblins.js';
+import { MIRIFOLK } from './mirifolk.js';
 
 const PI = Math.PI, _rod = new THREE.Vector3();
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -153,7 +154,7 @@ const CLASS_LOOK = {
 // ------------------------------------------------------------------ NPC 차림새
 const NPC_STANCE = { armL: [0.02, 0, 0.08], armR: [0.02, 0, -0.08], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0] };
 const NPC_LOOK = {
-  ...GOBLINS,
+  ...GOBLINS, ...MIRIFOLK,
   elder: {
     spec: {
       hands: { R: 'grip' },

@@ -16,6 +16,7 @@ export class Lamps {
     this.slots = Array.from({ length: LAMP_MAX }, () => ({ lamp: null, k: 0 }));
     this.acc = 1;
     this.boost = 1;           // 방 안에서는 낮춘다(좁은 곳에 등이 여럿이라 겹치면 하얗게 탄다)
+    this.dim = 1;             // 별빛이 이미 밝은 땅에서는 낮춘다
   }
 
   // 불빛 메시의 꼭짓점을 가까운 것끼리 묶어 등불 하나하나의 자리를 찾는다. mesh.matrixWorld 가 맞춰져 있어야 한다
@@ -96,10 +97,10 @@ export class Lamps {
       this.points.visible = on > 0.01;
       for (const g of this.groups.values()) if (g.points) g.points.visible = on > 0.01;
       const u = this.mat.uniforms;
-      u.uK.value = on; u.uTime.value += dt; u.uFar.value = viewDist;
+      u.uK.value = on * (0.45 + 0.55 * this.dim); u.uTime.value += dt; u.uFar.value = viewDist;
       u.uScale.value = viewH / (2 * Math.tan((camera.fov * Math.PI) / 360));
     }
-    env.uLampK.value = n && this.list.length ? on * 1.25 * this.boost : 0;
+    env.uLampK.value = n && this.list.length ? on * 1.25 * this.boost * this.dim : 0;
     if (!env.uLampK.value) { this.acc = 1; for (const s of this.slots) { s.lamp = null; s.k = 0; } return; }
     this.acc += dt;
     if (this.acc > 0.3) {

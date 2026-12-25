@@ -530,6 +530,48 @@ const NODE_DEFS = {
     },
     down({ T }) { oreRubble(T, 97); },
   },
+  // 별옥 광맥: 떨어진 별이 박혀 식은 바위. 별 모양 옥이 삐죽이 솟고, 갈라진 틈으로 푸른빛이 샌다
+  ore_star: {
+    glintY: 1.7, glint: '#bfe0ff',
+    up({ T }) {
+      const N = { c0: '#2b2c5a', c1: '#5d62a8', c2: '#3c3e78' };
+      rockBlob(T, { p: [0, 0.34, 0], r: 0.68, s: [1.22, 0.9, 1.08], detail: 2, seed: 131, cuts: 7, ...N }); rockBlob(T, { p: [-0.64, 0.16, 0.32], r: 0.34, s: [1, 0.8, 1], detail: 0.5, seed: 132, cuts: 5, ...N });
+      const spike = (x, y, z, r, h, rx, rz, c0 = '#4f86f0', c1 = '#e4f4ff') => { const g = new THREE.CylinderGeometry(r * 0.7, r * 0.86, h, 5); g.translate(0, h / 2, 0); T.add(g, c0, { rot: [rx, 0, rz], pos: [x, y, z], color2: c1, flat: true }); const t = new THREE.ConeGeometry(r * 0.7, r * 1.9, 5); t.translate(0, h + r * 0.95, 0); T.add(t, c1, { rot: [rx, 0, rz], pos: [x, y, z], color2: '#ffffff', flat: true }); };
+      // 다섯 갈래로 벌어진 별옥 하나와 곁의 작은 별옥들
+      for (let i = 0; i < 5; i++) { const a = -1.15 + i * 0.575; spike(0.08, 0.7, 0.04, 0.13 - Math.abs(i - 2) * 0.012, 0.52 - Math.abs(i - 2) * 0.09, 0.12, -a); }
+      for (const q of [[0.52, 0.5, 0.3, 0.09, 0.26, 0.6, -0.8], [0.4, 0.46, 0.44, 0.07, 0.2, 1.05, -0.25], [-0.42, 0.55, 0.3, 0.08, 0.24, 0.6, 0.6], [0.3, 0.5, -0.46, 0.08, 0.24, -0.8, -0.3], [-0.72, 0.3, 0.42, 0.06, 0.16, 0.5, 0.5]]) spike(...q);
+      for (const [x, y, z] of [[0.62, 0.3, 0.5], [-0.24, 0.4, 0.66], [0.2, 0.26, 0.74], [-0.9, 0.12, 0.5]]) oct(T, 0.075, '#ffe08a', { pos: [x, y, z], scale: [1, 1.3, 1], rot: [0.4, x * 4, 0.3], color2: '#fffbe0' });
+    },
+    down({ T }) { const N = { c0: '#2b2c5a', c1: '#5d62a8' }; rockBlob(T, { p: [0.1, 0.13, 0], r: 0.34, s: [1.3, 0.7, 1.1], detail: 1, seed: 131, cuts: 5, ...N }); rockBlob(T, { p: [-0.42, 0.09, 0.25], r: 0.22, s: [1.1, 0.7, 1], detail: 0.5, seed: 133, cuts: 5, ...N }); crystals(T, [[0.32, 0.16, 0.3, 0.07, 0.6, 0.4], [-0.2, 0.14, -0.3, 0.06, 0.2, 1]], '#4f86f0', '#e4f4ff'); },
+  },
+  // 별꽃: 다섯모 꽃잎이 밤에 벌어진다. 대는 은빛, 꽃 속에 노란 별가루
+  herb_star: {
+    glintY: 1.25, glint: '#fff2b0',
+    up({ T, S }) {
+      const st = '#6f86b8', lf = ['#4f6cae', '#b8ccf4'];
+      ring(6, (a, i) => blade(S, [Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06], [Math.cos(a), 0.62, Math.sin(a)], 0.5 + (i % 2) * 0.12, 0.11, ...lf, { bow: 0.4, thin: 0.3 }));
+      [[0.02, 1.02, 0.02, 0.27, 0.25, 0], [0.4, 0.78, 0.16, 0.21, 0.5, 1.2], [-0.36, 0.72, 0.24, 0.2, 0.55, -1.0], [-0.1, 0.66, -0.38, 0.19, 0.6, 3.4], [0.3, 0.54, -0.3, 0.14, 0.7, 2.4]].forEach(([x, y, z, r, tilt, yaw], k) => {
+        limb(S, [[x * 0.1, 0, z * 0.1, 0.024], [x * 0.55, y * 0.6, z * 0.55, 0.019], [x, y, z, 0.013]], { seg: 4, c0: st, c1: '#a9bce4' });
+        const nx = Math.sin(yaw) * Math.sin(tilt), nz = Math.cos(yaw) * Math.sin(tilt), ny = Math.cos(tilt), c = [['#ffffff', '#ffe9a0'], ['#e8e2ff', '#c8b4ff'], ['#ffffff', '#bfe0ff']][k % 3];
+        ring(5, (a) => { const u = Math.cos(a), v = Math.sin(a), ex = [Math.cos(yaw), 0, -Math.sin(yaw)], ey = [nz * ex[1] - ny * ex[2], nx * ex[2] - nz * ex[0], ny * ex[0] - nx * ex[1]], d = [0, 1, 2].map((q) => ex[q] * u - ey[q] * v + [nx, ny, nz][q] * 0.28); blade(T, [x, y, z], d, r, r * 0.52, c[1], c[0], { bow: 0.12, thin: 0.15 }); });
+        T.orb(r * 0.2, '#ffc93a', { pos: [x + nx * 0.02, y + ny * 0.03, z + nz * 0.02], color2: '#fff2a0' }, 7, 5);
+      });
+    },
+    down({ S }) { ring(6, (a) => blade(S, [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], [Math.cos(a), 0.4, Math.sin(a)], 0.3, 0.09, '#4f6cae', '#9fb2dc', { thin: 0.3 })); limb(S, [[0, 0, 0, 0.022], [0.02, 0.2, 0, 0.018]], { seg: 4, c0: '#6f86b8', c1: '#a9bce4', cap: 'flat' }); },
+  },
+  // 은사시나무(벌목용): 금줄을 두른 가는 은빛 나무
+  wood_silver: {
+    glintY: 3.6, glint: '#f0f2ff',
+    up(c) {
+      const B = c.T, b0 = '#8f94bc', b1 = '#eceefc';
+      limb(B, [[0, -0.1, 0, 0.23], [-0.02, 0.35, 0.01, 0.155], [-0.08, 1.4, 0.03, 0.125], [0.03, 2.4, 0, 0.09], [0.06, 3.2, -0.02, 0.05]], { seg: 7, c0: b0, c1: b1, streak: '#5f6494', cap: null, seed: 33 });
+      limb(B, [[-0.04, 1.8, 0.02, 0.055], [0.42, 2.4, 0.2, 0.036], [0.66, 2.7, 0.3, 0.02]], { seg: 4, c0: b1, c1: b1, cap: null }); limb(B, [[0, 2.05, 0, 0.05], [-0.44, 2.6, -0.18, 0.032], [-0.68, 2.86, -0.28, 0.018]], { seg: 4, c0: b1, c1: b1, cap: null });
+      B.lathe([[0.16, -0.04], [0.195, 0], [0.16, 0.04]], 8, '#e6ca7c', { pos: [-0.05, 0.95, 0.02] }); B.box(0.05, 0.2, 0.015, '#fbf7ea', { pos: [-0.02, 0.82, 0.19] }); B.box(0.05, 0.16, 0.015, '#fbf7ea', { pos: [-0.16, 0.84, 0.16] });
+      foliage(c, [[0.06, 3.1, 0, 0.92, 0.95], [0.66, 2.62, 0.3, 0.66, 0.85], [-0.68, 2.78, -0.28, 0.66, 0.85], [0.05, 3.85, 0, 0.6, 0.95]], { c0: '#8a8fd6', c1: '#cdd2f8', hi: '#ffffff', dark: '#5a5cae', core: '#7c80c8', bend: 0.48, flat: 0.14, lump: 0.12, seed: 173, detail: 2, hiAmt: 0.9, cards: 2.6, inner: 1, size: 0.8, cells: LEAF.round, jitter: 0.3 });
+      for (const [x, y, z] of [[0.72, 1.98, 0.36], [-0.78, 2.1, -0.34], [-0.1, 2.0, 0.62]]) { B.tube([x * 0.95, y + 0.34, z * 0.95], [x, y + 0.08, z], 0.007, 0.007, 3, '#d8dcf4'); oct(B, 0.085, '#ffd76a', { pos: [x, y, z], scale: [1, 1.3, 1], color2: '#fff6d0' }); }
+    },
+    down({ T, S }) { limb(T, [[0, -0.1, 0, 0.24], [0, 0.12, 0, 0.17], [0, 0.32, 0, 0.155]], { seg: 8, c0: '#8f94bc', c1: '#d8dcf4', streak: '#5f6494', cap: 'flat' }); T.lathe([[0.15, -0.015], [0.135, 0], [0, 0]], 8, '#f4ecdc', { pos: [0, 0.332, 0] }); S.lathe([[0.07, 0], [0, 0]], 8, '#c9bcd8', { pos: [0, 0.336, 0] }); for (const [x, z, r] of [[0.36, 0.2, 0.5], [-0.32, 0.26, 2.0], [0.1, -0.4, 4.0]]) T.box(0.13, 0.03, 0.06, '#f4ecdc', { pos: [x, 0.02, z], rot: [0, r, 0.1] }); },
+  },
   // 보물 궤짝: 쇠띠를 두른 나무 궤 → 뚜껑이 열린 빈 궤
   chest: {
     glintY: 1.25, glint: '#ffe27a',
