@@ -1,4 +1,4 @@
-// 던전 여섯 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
+// 던전 일곱 곳: 1~4명이 방을 차례로 지나며 장치를 풀고 우두머리와 겨룬다. 바다 저편의 외딴 자리라 걸어서는 갈 수 없다.
 //
 // rooms[i]: [x, z, 반지름] (던전 한가운데 기준). 0 은 들머리, 마지막은 우두머리 방. 이웃한 방은 곧은 길로 이어진다.
 //   길 i 는 방 i 와 i+1 사이. 방 i 의 일을 마치면 열린다(open = 열린 길의 수)
@@ -14,6 +14,8 @@
 //   gust   : 돌풍이 불 때마다 바위 뒤로 숨으며 봉화 넷에 불을 붙인다
 //   hwacha : 몰려드는 요괴를 신기전 화차로 쓸어 버리며 얼음벽을 다섯 번 쏘아 무너뜨린다
 //   boss   : 우두머리
+//   dipper : 별돌 일곱이 반짝인 차례를 외워 그대로 밟는다(shared/nightfight.js)
+//   drift  : 방을 떠도는 별빛 안에서 버틴다
 //   titan  : 산만 한 우두머리. 다리를 꺾어 주저앉히고 등에 올라가 쇠못을 뽑는다(shared/titan.js). 방은 하나뿐이다
 //   sky    : 해와 달의 빛을 바꿔 들며 겨루는 마지막 우두머리(shared/skyfight.js). 방은 하나뿐이다
 import { smoothstep } from './noise.js';
@@ -90,6 +92,18 @@ export const DUNGEONS = {
     rooms: [[0, 46, 8], [0, 0, 31]],
     posts: [],
     stages: [null, { kind: 'sky', m: 'firsttiger' }],
+  },
+  night: {
+    name: '밤의 뱃속', color: '#8a7aff', lv: 50, minLv: 47, hard: 53, x: 436, z: -2200, h: 4, mood: 'night',
+    desc: '어둑시니가 삼킨 것들이 가라앉아 있는 곳. 별도 등불도 여기서는 제 빛을 잊습니다.',
+    tip: '반짝인 차례대로 별돌 밟기, 떠도는 별빛 안에서 버티기, 쳐다보면 커지는 우두머리',
+    rooms: [[-70, 60, 8], [-46, 34, 14], [-6, 48, 15], [34, 24, 15], [12, -32, 21]],
+    posts: [],
+    stages: [null,
+      { kind: 'fight', waves: [['crowman', 3], ['murk', 2], ['silkspider', 3], ['murk', 2, 1]] },
+      { kind: 'dipper', guard: ['crowman', 3], foe: ['murk', 1] },
+      { kind: 'drift', every: 9, foe: [['murk', 2], ['crowman', 2], ['eyelamp', 1]], most: 4 },
+      { kind: 'boss', m: 'eoduksini' }],
   },
 };
 // hard: 어려움의 레벨을 따로 정한 곳

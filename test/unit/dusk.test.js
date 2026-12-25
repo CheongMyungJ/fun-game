@@ -18,7 +18,7 @@ const IDS = { yagwang: 'passes', moonrabbit: 'mill', ropesnake: 'ropewood', mimi
 
 test('해거름: 사람과 몬스터, 채집지는 디딜 수 있는 곳에 있고 쉼터는 안전하다', () => {
   assert.deepEqual([landNo(0), landNo(-800), landNo(-1600)], [0, 1, 2]); assert.ok(!isNorth(-1600) && isDusk(-1600)); assert.equal(landAt(-1600).id, 'dusk');
-  const people = NPCS.filter((n) => isDusk(n.z)); assert.equal(people.length, 4);
+  const people = NPCS.filter((n) => isDusk(n.z)); assert.equal(people.length, 5);
   for (const n of [...people, NPC_BY_ID.kkachi_hin]) { assert.ok(walkable(n.x, n.z) && !insideSolid(n.x, n.z, 0.2), n.id); let free = 0; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, x = n.x + Math.sin(a) * 2, z = n.z + Math.cos(a) * 2; if (walkable(x, z) && !insideSolid(x, z, 0.4)) free++; } assert.ok(free >= 6, n.id); }
   for (const [id, zone] of Object.entries(IDS)) {
     const list = SPAWNS.filter((s) => s.m === id); assert.ok(list.length, id);
@@ -28,7 +28,7 @@ test('해거름: 사람과 몬스터, 채집지는 디딜 수 있는 곳에 있�
     }
   }
   const nodes = generateNodes().filter((n) => isDusk(n.z)); assert.ok(nodes.some((n) => n.type === 'herb_susu') && nodes.some((n) => n.type === 'chest')); for (const n of nodes) assert.ok(walkable(n.x, n.z), n.type);
-  for (const s of STRUCTURE_LIST.filter((o) => isDusk(o.z))) assert.ok(terrainHeight(s.x, s.z) > 0, s.kind);
+  for (const s of STRUCTURE_LIST.filter((o) => isDusk(o.z) && o.kind !== 'moonboat')) assert.ok(terrainHeight(s.x, s.z) > 0, s.kind);
   assert.equal(CAIRNS.length, 12); for (let t = 0; t < 60; t++) assert.ok(!['rain', 'snow'].includes(weatherAt(-40, -1650, t * 137000).kind));
 });
 
@@ -80,7 +80,7 @@ test('달토끼는 세 박자로 내려치고, 흉내범은 먼저 알아보면 
 
 test('해와 달이 된 오누이: 36~40레벨을 임무로 채우고, 물건과 자리가 모두 맞는다', () => {
   let prev = 'm29'; for (let i = 30; i <= 37; i++) { const q = QUEST_BY_ID['m' + i]; assert.equal(q.prereq, prev, q.id); prev = q.id; assert.ok(NPC_BY_ID[q.giver] && NPC_BY_ID[q.turnIn || q.giver]); }
-  const mine = QUESTS.filter((q) => q.lv >= 36); assert.ok(mine.length >= 18, String(mine.length));
+  const mine = QUESTS.filter((q) => q.lv >= 36 && q.lv <= 40 && !['m38', 'm39'].includes(q.id)); assert.ok(mine.length >= 18, String(mine.length));
   for (const q of mine) {
     for (const o of q.obj) { for (const [x, z] of [...(o.pts || []), ...(o.path || []), ...(o.at ? [o.at] : [])]) assert.ok(walkable(x, z) && !insideSolid(x, z, 0.4), `${q.id} ${x},${z}`); if (o.type === 'collect') assert.ok(ITEMS[o.item]); if (o.target) assert.ok(MONSTERS[o.target]); for (const f of o.foes || []) assert.ok(MONSTERS[typeof f[0] === 'string' ? f[0] : f[1]]); }
     for (const [id] of q.reward?.items || []) assert.ok(ITEMS[id], id); for (const k of ['offer', 'progress', 'done']) assert.ok(q[k], q.id);

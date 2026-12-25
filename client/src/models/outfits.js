@@ -1463,6 +1463,98 @@ COSTUME.back.dokbul = (s) => {
   } });
 };
 
+// ---- 미리내의 꾸미기
+// 은하 두루마기: 짙은 밤빛 비단을 비스듬히 가로지르는 은하와 북두칠성
+const NIGHT_C = ['#2b3a8c', '#1c2560', '#141a48'];
+const RIVER = [[290, 0.5], [312, 0.85], [334, 1.3], [356, 1.8], [380, 2.3], [404, 2.75], [430, 3.15], [460, 3.4], [492, 3.4], [524, 3.1], [556, 2.6], [588, 2.0], [618, 1.4]];
+COSTUME.body.miri = (s) => {
+  robe({ coat: NIGHT_C[1], coat2: NIGHT_C[0], coatLen: 0.78, coatFlare: 0.33, trim: '#dfe8ff', hem: '#b8a8f4', sash: '#8f7bf0', sashLen: 0.56, pants: '#eef2ff', sleeve: 'wide', cuff: '#dfe8ff' })(s);
+  s.extras.push((B, ctx) => {
+    const C = ctx.coat, T = ctx.torso, L = ctx.L;
+    // 은하: 겹겹이 놓인 구름 같은 빛
+    const flow = (S, pts, k) => {
+      for (const [w, col, l] of [[0.09, '#3f4bb0', 0.004], [0.06, '#6f62d8', 0.0054], [0.031, '#c48cf0', 0.0066], [0.011, '#ffe0fa', 0.0076]]) B.band(S, pts.map(([a, f]) => [a * D2R, f]), w * k, col, { lift: l, sub: 3 });
+    };
+    // 자락은 주름을 따라 놓은 구름 조각을 겹쳐 잇는다
+    const puff = (t) => { const q = t * (RIVER.length - 1), k = Math.min(RIVER.length - 2, Math.floor(q)); return [lerp(RIVER[k][0], RIVER[k + 1][0], q - k), lerp(RIVER[k][1], RIVER[k + 1][1], q - k)]; };
+    for (const [n, w, h, col, l] of [[20, 0.15, 0.078, '#3f4bb0', 0.004], [20, 0.13, 0.05, '#6f62d8', 0.0052], [22, 0.12, 0.026, '#c48cf0', 0.0064], [22, 0.105, 0.009, '#ffe0fa', 0.0074]]) for (let k = 0; k < n; k++) { const [a, f] = puff((k + 0.5) / n), [b, g] = puff(Math.min(1, (k + 1) / n)), p0 = C.point(a * D2R, f), p1 = C.point(b * D2R, g), q = 1 + Math.sin(k * 2.3) * 0.16; decal(B, C, a * D2R, f, [{ w: w * (0.55 + 0.45 * f / 3.4), h: h * q, shape: l > 0.006 ? 'leaf' : 'disc', rot: Math.atan2(p1.y - p0.y, Math.hypot(p1.x - p0.x, p1.z - p0.z)) + (l > 0.006 ? PI / 2 : 0), ...(l > 0.006 ? { w: h * q, h: w * 1.15 } : {}), col, edge: col, lift: l }]); }
+    flow(T, [[118, T.atY(L.yW + 0.05)], [92, T.atY(L.yW + 0.12)], [66, T.atY(L.yC)], [42, T.atY(L.yC + 0.07)], [22, T.atY(L.ySh - 0.01)]], 0.6);
+    for (const [Ln] of SIDES) { const A = ctx.arms[Ln]; flow(A, [[0, A.atY(L.ySh - 0.3)], [70, A.atY(L.ySh - 0.35)], [140, A.atY(L.ySh - 0.4)], [210, A.atY(L.ySh - 0.41)], [290, A.atY(L.ySh - 0.36)], [359, A.atY(L.ySh - 0.3)]], 0.62); }
+  });
+  s.glow.push((G, ctx) => {
+    const C = ctx.coat, T = ctx.torso, L = ctx.L, tw = (S, a, f, r, c = '#ffffff') => decal(G, S, a * D2R, f, [0, 1].map((i) => ({ w: r * 0.8, h: r * 3.1, shape: 'leaf', rot: i * PI / 2, col: c, edge: c, lift: 0.0085 + i * 0.0006 }))), dot = (S, a, f, r, c) => decal(G, S, a * D2R, f, [{ w: r * 2, h: r * 2, shape: 'disc', col: c, edge: c, lift: 0.0085 }]);
+    // 앞자락의 북두칠성
+    const DIP = [[36, 4.0], [32, 3.3], [46, 3.05], [51, 3.62], [62, 3.75], [70, 3.5], [82, 3.35]]; DIP.forEach(([a, f], i) => tw(C, a, f, i === 3 ? 0.011 : 0.016, '#fff3c0'));
+    for (const [a, f, r] of [[120, 1.1, 0.012], [150, 2.0, 0.014], [190, 4.0, 0.015], [214, 1.2, 0.012], [246, 3.5, 0.015], [282, 2.7, 0.013], [300, 3.9, 0.014], [336, 3.1, 0.012], [350, 4.2, 0.013], [96, 2.1, 0.012]]) tw(C, a, f, r, a % 4 ? '#dfeaff' : '#ffffff');
+    RIVER.forEach(([a, f], i) => { dot(C, a + 5, f + 0.16, 0.0052, '#fff6d8'); dot(C, a - 4, f - 0.18, 0.0042, '#cfe4ff'); if (i % 3 === 0) tw(C, a, f, 0.011, '#ffffff'); });
+    for (const [a, y, r] of [[52, 0.05, 0.012], [34, 0.0, 0.009], [66, -0.05, 0.009], [118, 0.04, 0.011], [140, -0.03, 0.009], [230, 0.03, 0.012], [300, 0.0, 0.01]]) tw(T, a, T.atY(L.yC + y), r, '#fff6d8');
+    for (const [Ln] of SIDES) { const A = ctx.arms[Ln]; for (const [y, a, r] of [[-0.12, 80, 0.009], [-0.2, 200, 0.009], [-0.31, 90, 0.011], [-0.39, 140, 0.012], [-0.36, 280, 0.011], [-0.43, 30, 0.011]]) tw(A, a, A.atY(L.ySh + y), r, '#ffffff'); }
+  });
+};
+// 북두 관: 밤빛 관 위에 일곱 별이 떠서 제자리를 지킨다
+const DIPS = [[0.62, 0.3], [0.66, -0.06], [0.24, -0.2], [0.13, 0.12], [-0.2, 0.2], [-0.5, 0.16], [-0.86, -0.1]];
+const dipAt = (R, [x, y]) => [x * R * 1.75, (y + 0.62) * R * 1.75, -Math.abs(x) * 0.02];
+COSTUME.head.bukdu = (s) => {
+  s.rigs.push((d, L) => ({ bones: [['dip', 'head', 0, L.hc[1] + d.headR * 1.3, L.hc[2] - d.headR * 0.3]], dangles: [{ name: 'dip', rest: [0, 0.95, -0.14], grav: -0.1, hold: 1.6, drag: 0.05, k: 34, damp: 3.6, max: 0.35, sway: 0.16 }] }));
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR;
+    // 정수리에 얹은 작은 관: 은테를 두른 밤빛 통에 봉우리 다섯이 솟는다
+    const cz = -0.2, y0 = 0.86, pt = (a, k, y) => headAt(ctx, Math.sin(a) * k, y, cz + Math.cos(a) * k);
+    const loop = (y, k, r, col) => { const q = []; for (let i = 0; i <= 24; i++) q.push({ p: pt((i / 24) * TAU, k, y), r: r * R, col }); B.sweep(q, { seg: 6, bone: 'head', ref: [0, 1, 0] }); };
+    B.lathe([[0.62, 0], [0.66, 0.2], [0.6, 0.42], [0.36, 0.5], [0, 0.52]].map(([r, y]) => [r * R, y * R]), 24, '#1c2560', { bone: 'head', pos: headAt(ctx, 0, y0, cz), color2: '#33409a' });
+    loop(y0 + 0.03, 0.66, 0.05, '#dfe8ff'); loop(y0 + 0.24, 0.67, 0.022, '#ffe08a');
+    for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.52, h = [0.86, 0.62, 0.5, 0.36][Math.abs(i - 3)], w = 0.2 - Math.abs(i - 3) * 0.018; B.sweep([0, 0.35, 0.7, 1].map((t) => ({ p: pt(a, 0.66 + t * 0.16, y0 + 0.14 + h * t), rx: w * R * (1 - t * t * 0.93), rz: 0.034 * R, col: mix('#2b3a8c', '#b48af4', t) })), { seg: 8, bone: 'head', ref: [Math.sin(a), 0, Math.cos(a)], capStart: 'flat', capEnd: 'round' }); }
+    // 뒤로 드리운 띠 둘
+    for (const sx of [1, -1]) B.sweep([0, 0.3, 0.65, 1].map((t) => ({ p: headAt(ctx, sx * (0.3 + t * 0.26), y0 + 0.1 - t * 1.5, cz - 0.62 - Math.sin(t * 2.4) * 0.5), rx: 0.1 * R, rz: 0.014 * R, col: mix('#8f7bf0', '#dfe8ff', t) })), { seg: 6, bone: 'head', ref: [0, 0, -1], capStart: 'flat', capEnd: 'flat' });
+    // 별을 잇는 은실
+    const P = DIPS.map((q) => dipAt(R, q)); for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]) B.tube(P[i], P[j], 0.0034, 0.0034, 5, '#a8b8f8', { bone: 'dip' });
+  });
+  s.glow.push((G, ctx) => {
+    const R = ctx.d.headR;
+    DIPS.forEach((q, i) => { const p = dipAt(R, q), r = i === 3 ? 0.021 : 0.031; star5(G, p, r, '#fff0a8', 'z', PI / 2, { bone: 'dip' }); G.orb(r * 0.42, '#ffffff', { bone: 'dip', pos: p }, 8, 6); });
+    star(G, headAt(ctx, 0, 1.2, 0.56), 0.026, '#fff6d8', 'z', { bone: 'head' });
+  });
+};
+// 삼족오 날개: 꺼지지 않는 해를 등지고 펼친 검은 날개
+const QUILL = [[0.98, 0.6, 0.062], [0.94, 0.44, 0.066], [0.88, 0.28, 0.068], [0.79, 0.13, 0.068], [0.68, 0.0, 0.066], [0.56, -0.12, 0.062], [0.43, -0.21, 0.056], [0.3, -0.26, 0.05]];
+const bent = (sx, x, y, z = 0) => [sx * x * 0.8, y + 0.06, -0.03 - x * 0.42 + z];
+function plumes(B, bone, sx, lit) {
+  QUILL.forEach(([x, y, w], i) => {
+    const rx = 0.06 + i * 0.012, ry = 0.13 - i * 0.02, seg = (t) => bent(sx, lerp(rx, x, t), lerp(ry, y, t) + Math.sin(t * PI) * 0.05, -i * 0.004);
+    const Q = lit ? [[0.8, 0.6, '#ff6a2a'], [0.88, 0.62, '#ffb03a'], [0.95, 0.44, '#ffe07a'], [1.03, 0.06, '#fff6c0']] : [[0, 0.5, '#3a3560'], [0.3, 0.9, '#231f3e'], [0.62, 1, '#1a1730'], [0.84, 0.8, '#3a1f34'], [0.98, 0.12, '#8a2f2a']];
+    B.sweep(Q.map(([t, k, col]) => ({ p: seg(t), rx: w * k * (lit ? 0.7 : 0.86), rz: lit ? 0.0085 : 0.0065, col })), { seg: 8, bone, ref: [sx * 0.46, 0, 0.88], capStart: 'round', capEnd: 'round' });
+  });
+  if (lit) return;
+  for (let i = 0; i < 6; i++) { const t = i / 5, a = bent(sx, 0.08 + t * 0.5, 0.17 + Math.sin(t * PI * 0.8) * 0.13 + t * 0.12, 0.012), b = bent(sx, 0.17 + t * 0.52, 0.02 + t * 0.22, 0.006); B.sweep([0, 0.5, 1].map((u) => ({ p: a.map((v, k) => lerp(v, b[k], u)), rx: 0.036 * (1 - u * u * 0.85), rz: 0.0095, col: mix('#4a4478', '#231f3e', u) })), { seg: 8, bone, ref: [sx * 0.46, 0, 0.88], capStart: 'round', capEnd: 'round' }); }
+  B.sweep([0, 0.25, 0.5, 0.75, 1].map((t) => ({ p: bent(sx, 0.02 + t * 0.66, 0.09 + Math.sin(t * 2.2) * 0.2 + t * 0.14, 0.014), r: 0.03 * (1 - t * 0.62), col: mix('#5a5288', '#2c2748', t) })), { seg: 9, bone, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+}
+COSTUME.back.samjogo = (s) => {
+  s.rigs.push(() => ({ bones: SIDES.map(([n, sx]) => ['wing' + n, 'chest', sx * 0.03, 0.06, -0.115]), dangles: SIDES.map(([n, sx]) => ({ name: 'wing' + n, rest: [sx * 0.86, 0.3, -0.42], grav: 0.1, hold: 1.25, drag: 0.07, k: 44, damp: 4, max: 0.75, sway: 0.26, limit: (v) => { if (v.z > -0.26) v.z = -0.26; if (v.x * sx < 0.35) v.x = 0.35 * sx; } })) }));
+  s.extras.push((B, ctx) => {
+    for (const [n, sx] of SIDES) plumes(B, 'wing' + n, sx, false);
+    const o = { bone: 'chest', rot: [0.12, 0, 0] }; B.add(new THREE.TorusGeometry(0.168, 0.011, 7, 34), '#c8402a', { ...o, pos: [0, 0.12, -0.2] }); B.add(new THREE.TorusGeometry(0.118, 0.006, 6, 28), '#f0a030', { ...o, pos: [0, 0.12, -0.206] });
+    strap(B, ctx, '#3a1f34', 0.02);
+  });
+  s.glow.push((G) => {
+    for (const [n, sx] of SIDES) plumes(G, 'wing' + n, sx, true);
+    G.add(new THREE.CircleGeometry(0.105, 28), '#ff8a3a', { bone: 'chest', rot: [PI + 0.12, 0, 0], pos: [0, 0.12, -0.207] }); G.add(new THREE.CircleGeometry(0.074, 24), '#ffd45a', { bone: 'chest', rot: [PI + 0.12, 0, 0], pos: [0, 0.12, -0.2105] });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, r = i % 2 ? 0.2 : 0.215; G.cone(i % 2 ? 0.011 : 0.015, i % 2 ? 0.045 : 0.07, 5, i % 2 ? '#ff7a2e' : '#ffc04a', { bone: 'chest', pos: [Math.cos(a) * r, 0.12 + Math.sin(a) * r, -0.2 - Math.sin(a) * 0.024], rot: [0, 0, a - PI / 2] }); }
+  });
+};
+// 별똥 신: 코끝에 별을 단 밤빛 비단신. 뒤축에서 별똥 꼬리가 흐른다
+const starShoe = (B, ctx, ft, a, lit) => {
+  if (!lit) {
+    B.sweep([[-0.072, 0.042], [0.0, 0.054], [0.07, 0.058], [0.14, 0.047], [0.2, 0.018]].map(([z, r]) => ({ p: [0, a + 0.013, z], rx: r, rz: 0.015, col: '#dfe8ff' })), { seg: 10, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    B.sweep([[0.13, 0.03, 0.03], [0.18, 0.044, 0.021], [0.214, 0.072, 0.013], [0.216, 0.1, 0.006]].map(([z, y, r]) => ({ p: [0, a + y, z], r, col: '#3a4ab0' })), { seg: 8, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    for (const q of [1, -1]) B.sweep([[-0.06, 0.085, 0.045], [0.0, 0.07, 0.053], [0.06, 0.064, 0.044], [0.1, 0.07, 0.02]].map(([z, y, x]) => ({ p: [q * x, a + y, z], r: 0.0062, col: '#ffe08a' })), { seg: 5, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    return;
+  }
+  star5(B, [0, a + 0.112, 0.214], 0.026, '#ffe58a', 'z', PI / 2, { bone: ft }); B.orb(0.01, '#ffffff', { bone: ft, pos: [0, a + 0.112, 0.216] }, 8, 6);
+  for (const [x, y, z, r] of [[0.054, 0.04, 0.03, 0.007], [-0.054, 0.04, 0.03, 0.007], [0.05, 0.046, 0.085, 0.005], [-0.05, 0.046, 0.085, 0.005], [0.046, 0.052, -0.03, 0.006], [-0.046, 0.052, -0.03, 0.006]]) B.orb(r, '#fff6d8', { bone: ft, pos: [x, a + y, z] }, 6, 5);
+  for (const [x, l, w, y] of [[0, 0.17, 0.02, 0.055], [0.022, 0.11, 0.012, 0.035], [-0.022, 0.11, 0.012, 0.035]]) B.sweep([[0, 1], [0.35, 0.86], [0.7, 0.46], [1, 0.05]].map(([t, k]) => ({ p: [x, a + y + t * t * 0.07, -0.07 - t * l], r: w * k, col: t < 0.3 ? '#fff6d8' : t < 0.6 ? '#ffd27a' : '#8fa8ff' })), { seg: 7, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+};
+COSTUME.feet.star = { set: { boots: '#2b3a8c', sole: '#dfe8ff' }, fn: eachFoot((B, ctx, S, ft, sx, a) => starShoe(B, ctx, ft, a, false)), glow: eachFoot((B, ctx, S, ft, sx, a) => starShoe(B, ctx, ft, a, true)) };
+
 // ---- 나비 날개
 const WING = [
   { up: 1, pts: [[0, 0], [0.1, 0.17], [0.26, 0.36], [0.44, 0.46], [0.56, 0.44], [0.58, 0.34], [0.52, 0.2], [0.42, 0.08], [0.26, 0.0], [0.1, -0.02]], c: [0.3, 0.2] },

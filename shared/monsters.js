@@ -26,6 +26,7 @@
 //
 // look: 3D 모델 힌트. arch: 'biped'(두 발) | 'quad'(네 발) | 'serpent'(뱀)
 // drops: [{ id, p(확률), n:[최소,최대] }],  eq: { p, tier } 장비 드랍(등급은 가중치 추첨)
+import { MIRI_MONSTERS } from './mirimon.js';
 import { tierAt } from './constants.js';
 
 const shade = (cls, attacks) => ({
@@ -471,6 +472,7 @@ export const MONSTERS = {
     eq: { p: 1, tier: 8, minRarity: 3 },
     look: { arch: 'quad', first: true, scale: 2.5, body: '#c8742e', belly: '#ffe9c4', stripes: '#3a1c16', snout: 'short', ears: 'round', tail: 'long', eyes: '#fff2a0', glow: '#ffb03a', tiger: true },
   },
+  ...MIRI_MONSTERS,
   // 섬거북(걸어 다니는 섬). 몸은 때릴 수 없고(ghost) 다리와 쇠못이 따로 있다. 싸움은 server/game/titan.js 가 이끈다
   geobuk: {
     name: '섬거북', title: '산을 등에 진 거북', boss: true, ghost: true, marks: [{ at: 1 / 3 }, { at: 2 / 3 }], lv: 30, hp: 300000, atk: 262, def: 30, xp: 21000, gold: [900, 1350], speed: 0, aggro: 0, leash: 999, radius: 2,

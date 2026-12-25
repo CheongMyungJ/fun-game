@@ -21,6 +21,7 @@ import { bondAll, mateCall } from './mates.js';
 import { nextRunId, openGrid, closeRun, revive, backHome } from './trial.js';
 import * as titan from './titan.js';
 import * as sky from './skyfight.js';
+import * as night from './nightfight.js';
 import { r2, normAngle } from './util.js';
 
 const PI2 = Math.PI * 2;
@@ -89,7 +90,7 @@ export function tuned(world, run, id, mul = 1) {
   return scaleDef(MONSTERS[id], run.lv, { hp, atk });
 }
 // 방 i 의 가장자리에서 몬스터를 부른다. 사람이 선 쪽은 피한다
-function call(world, run, i, id, n, elites = 0, o = {}) {
+export function call(world, run, i, id, n, elites = 0, o = {}) {
   const k = heads(run), boss = MONSTERS[id].boss, base = tuned(world, run, id);
   const [cx, cz] = roomPos(run.dun, i), R = run.dun.rooms[i][2], out = [];
   let px = 0, pz = 0; const list = alive(run);
@@ -120,6 +121,8 @@ export function trap(world, p, pct) {
 // ---------------------------------------------------------------- 방마다의 일
 // start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, end 끝날 때 치우기
 const STAGE = {
+  dipper: { start: (...a) => night.dipper.start(...a), tick: (...a) => night.dipper.tick(...a), kill: (...a) => night.dipper.kill(...a) },
+  drift: { start: (...a) => night.drift.start(...a), tick: (...a) => night.drift.tick(...a) },
   titan: { setup: (...a) => titan.setup(...a), start: (...a) => titan.start(...a), tick: (...a) => titan.tick(...a), kill: (...a) => titan.kill(...a), sync: (...a) => titan.sync(...a) },
   sky: { setup: (...a) => sky.setup(...a), start: (...a) => sky.start(...a), tick: (...a) => sky.tick(...a), kill: (...a) => sky.kill(...a) },
 
@@ -383,7 +386,8 @@ const STAGE = {
       say(world, run, { s: 'boss', id: m.id, m: st.def.m });
       for (const x of run.mem) if (x.p) mateCall(world, x.p, 'boss', true);
     },
-    kill(world, run) { if (run.boss?.dead) { scatter(world, run); win(world, run); } },
+    tick(world, run, st, now) { if (run.night) night.tick(world, run, now); },
+    kill(world, run) { if (run.boss?.dead) { if (run.night) night.kill(world, run); scatter(world, run); win(world, run); } },
   },
 };
 
@@ -414,6 +418,7 @@ function volley(world, run, e, dir, range, p, pct) {
 // ---------------------------------------------------------------- 우두머리의 별난 규칙
 const form = (world, m, f) => { m.form = f; world.sendNear(m, { t: 'form', id: m.id, f }); };
 const BOSS = {
+  eoduksini: { start: (...a) => night.start(...a) },
   // 돌갑옷을 둘렀다. 돌진을 돌기둥으로 꾀어 들이받게 해야 벗겨진다
   mireuk: {
     start(world, run, m) {
@@ -578,7 +583,7 @@ export function carryEnd(world, p, why = '') {
 }
 
 // ---------------------------------------------------------------- 진행
-function clear(world, run, txt) {
+export function clear(world, run, txt) {
   const st = run.st, i = run.room, now = world.now;
   if (!st || st.done) return;
   st.done = true; run.st = null;
@@ -663,6 +668,7 @@ function chest(world, run, mem) {
 // ---------------------------------------------------------------- 시련과 같은 자리에서 불리는 것
 export function dunKill(world, m, killer) {
   const run = m.run;
+  if (m.fake) return night.fakeDown(world, run, m);
   rewardKill(world, m, killer);
   if (run.st && !run.st.done) STAGE[run.st.def.kind].kill?.(world, run, run.st, m);
 }

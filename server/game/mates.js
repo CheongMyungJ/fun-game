@@ -21,6 +21,7 @@ import { createPawn, removePawn } from './pawns.js';
 import { monstersNear, addPoise } from './effects.js';
 import { engage, killMonster, stunMonster, knockback, cutAttack, checkPhase } from './monsters.js';
 import { spawnProjectiles } from './combat.js';
+import { capHurt, thick } from './miri.js';
 import { eventHit } from './events.js';
 import { recalc } from './player.js';
 import { countItem, removeItem } from './inventory.js';
@@ -358,6 +359,7 @@ export function mateHit(world, e, m, h, k, fromX, fromZ, r) {
   if (now < m.brokenUntil) mul *= COMBAT.brokenDmg;
   if (now < m.weakUntil) mul *= 1 + m.weakPct;
   if (m.frail) mul *= 1 + m.frail;
+  if (m.grow) mul *= thick(m);
   if (m.armor) { mul *= 1 - m.armor; block = true; }
   if (back) mul *= COMBAT.backDmg;
   else if (m.def.guard && m.state === 'chase' && now >= m.stunUntil) { mul *= 1 - m.def.guard; block = true; }
@@ -369,7 +371,7 @@ export function mateHit(world, e, m, h, k, fromX, fromZ, r) {
   if (back) msg.b = 1; else if (block) msg.b = 2;
   if (m.hp <= 0) { world.sendNear(m, msg); return killMonster(world, m, p); }
   addPoise(world, p, m, h.mult * 0.4 + (h.stun || 0));
-  checkPhase(world, m);
+  checkPhase(world, m); if (m.def.cap) capHurt(world, m);
   if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }
   if (MATES[e.mate].cut && !basic) cutAttack(world, p, m);
   let stunned = 0;

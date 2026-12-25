@@ -27,6 +27,7 @@ import { mateWarn } from './mates.js';
 import { tryParry, gainSpirit } from './arts.js';
 import { countDeed } from './deeds.js';
 import { FORM } from '../../shared/forms.js';
+import { miriTick, boltKill, resetTrick, popMurk, darken } from './miri.js';
 import { r2 } from './util.js';
 
 const PLAYER_RADIUS = 0.4;
@@ -37,7 +38,7 @@ export function monsterOk(def, x, z, run = null, up = false) {
   if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && (!run.sky || inRoom(run.dun, 1, x, z, 3)) && titanWalk(run.tt, up, x, z, 0.4);
   if (run?.hunt) return onQuilt(x - ALTAR.x, z - ALTAR.z, -1);
   if (!inBounds(x, z) || inTown(x, z)) return false;
-  return terrainHeight(x, z) > (def.amphibious ? -0.8 : 0.3);
+  return terrainHeight(x, z) > (def.float ? -4 : def.amphibious ? -0.8 : 0.3);
 }
 
 // (x,z) 둘레 r 안에서 설 수 있는 자리
@@ -79,6 +80,7 @@ export function createMonster(world, def, x, z, o = {}) {
     dmgBy: new Map(), nextScan: now + Math.random() * 400, nextWander: now + 2000 + Math.random() * 6000, wander: null,
   };
   if (def.sham) m.st = ST_SHAM;
+  if (def.cap) { m.armor = def.cap; m.form = 1; }
   world.monsters.set(m.id, m);
   gridOf(world, m).add(m);
   return m;
@@ -189,7 +191,7 @@ function startReturn(world, m, now) {
   m.diving = false; m.moodUntil = 0; m.purse = null; m.runUntil = 0;
   m.poise = 0; m.poiseMax = poiseMax(m.def);
   if (m.phase) { m.phase = 0; m.haste = m.atkMul = 1; world.sendNear(m, { t: 'phase', id: m.id, p: 0 }); }
-  dismissCalled(world, m);
+  dismissCalled(world, m); resetTrick(world, m);
   m.returnUntil = now + 12000; m.holdUntil = 0;
   if (m.hp < m.mhp) { m.hp = m.mhp; world.sendHp(m); }
   world.setSt(m, m.st & ~(ST_COMBAT | ST_STEALTH));
@@ -316,7 +318,7 @@ export function startAttack(world, m, t, idx, now) {
 }
 
 export const atkOf = (world, m) => m.def.atk * m.atkMul * (world.now < m.moodUntil ? 1.2 : 1);
-function monsterHit(world, m, p, a) {
+export function monsterHit(world, m, p, a) {
   if (p.dead) return;
   if (!p.isPlayer) { hurtPawn(world, p, m.id, atkOf(world, m), a.mult, m.def.lv); return; }
   if (a.hue && soak(world, p, a.hue)) return;
@@ -326,6 +328,7 @@ function monsterHit(world, m, p, a) {
   damagePlayer(world, m.id, p, dmg);
   if (a.cold) chill(world, p, a.cold);
   if (a.bind) chill(world, p, a.bind, 'rope');
+  if (a.dark) darken(world, p, a.dark);
   if (a.shoe && !m.dead && !p.dead && world.now >= m.runUntil) { chill(world, p, a.shoe, 'shoe', m.id); m.runUntil = world.now + 6500; m.fleeTo = null; }
   if (a.pull && !p.dead) haul(world, m, p);
   // 도깨비는 때리면서 엽전을 슬쩍한다. 잡으면 두 배로 돌려받는다
@@ -474,6 +477,7 @@ function resolveAttack(world, m, now) {
     });
     hits = victims.length;
     for (const p of victims) monsterHit(world, m, p, a);
+    if (a.glow) g.forNear(g.cellOf(ox, oz), (c) => { for (const e of c.others) if (e.kind === 'm' && !e.dead && e.def.gaze && inShape(shape, ox, oz, cur.r, e.x, e.z, e.def.radius)) popMurk(world, e); });      // 별빛에 닿은 어둑이가 꺼진다
     if (a.charge) {
       const fx = Math.sin(cur.r), fz = Math.cos(cur.r);
       let x = m.x, z = m.z;
@@ -562,6 +566,7 @@ export function updateMonster(world, m, now, dt) {
     world.setSt(m, m.st & ~(ST_STUN | ST_BROKEN));
   }
   if (m.temp && now > m.temp && (m.state === 'idle' || m.state === 'return')) return removeMonster(world, m);
+  if (m.def.link || m.def.gaze) miriTick(world, m, now, dt);
   if (m.brain && m.state !== 'idle' && m.brain(m, now, dt)) return;      // 던전 우두머리의 별난 짓
   if (m.def.flee || (now < m.runUntil && m.state !== 'windup' && m.state !== 'return')) return flee(world, m, now, dt);
   switch (m.state) {
@@ -656,6 +661,7 @@ export function killMonster(world, m, killer, back = false) {
   if (m.def.avenge) for (const o of kinNear(world, m, 13)) if (o.state !== 'return' && o.state !== 'idle') enrage(world, o, 7);
   if (m.def.deathHaz) { const h = m.def.deathHaz; hazard(world, m, { mult: h.mult, after: true }, m.x, m.z, h.rad, h.delay, new Map()); }
   if (m.def.split) splitUp(world, m, killer);
+  if (m.bolt) boltKill(world, m);
   m.dead = true; m.hp = 0; m.state = 'dead'; m.cur = null; m.awake = false; m.mv = 0;
   m.st = ST_DEAD;
   world.sendNear(m, { t: 'die', id: m.id, by: killer ? killer.id : 0 });

@@ -116,7 +116,7 @@ function finishGather(world, p) {
 // 보물 궤짝: 그 자리의 지역 레벨에 맞는 물건이 나온다
 export function chestLevel(x, z) {
   const area = areaAt(x, z), zone = area.kind === 'zone' && ZONES.find((o) => o.id === area.id);
-  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : [8, 32, 39][landNo(z)];
+  return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : [8, 32, 39, 45][landNo(z)];
 }
 function openChest(world, p, node, type) {
   if (freeSlots(p.inv) < 3) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 세 칸 이상 비워 두세요.' });
@@ -130,7 +130,7 @@ function openChest(world, p, node, type) {
   items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, tierAt(lv), 1));
   const extra = Math.random();
   if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 8) });
-  else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : 'pot_hp4', n: 3 });
+  else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : lv < 41 ? 'pot_hp4' : 'pot_hp5', n: 3 });
   const gold = Math.round((12 + lv * 9) * (0.8 + Math.random() * 0.4) * (1 + p.stats.mods.gold));
   const got = giveItems(world, p, items);
   p.gold += gold;

@@ -60,7 +60,7 @@ export function wanderersFor(tr, lv, day, who = '') {
 }
 // 달래고 받는 것
 export const soulGift = (lv, fresh) => ({ gold: Math.round(20 + lv * (fresh ? 14 : 7)), xp: fresh ? 0.035 : 0.015, items: [['essence', Math.max(1, Math.round(lv * (fresh ? 0.3 : 0.12)))]] });      // xp: 다음 레벨까지의 몫
-export const backGift = (lv) => ({ gold: 30 + lv * 12, items: [['essence', 2 + Math.floor(lv / 6)], [lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : 'pot_hp4', 2]] });
+export const backGift = (lv) => ({ gold: 30 + lv * 12, items: [['essence', 2 + Math.floor(lv / 6)], [lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : lv < 41 ? 'pot_hp4' : 'pot_hp5', 2]] });
 export const SOUL_BUFF = { id: 'soul', name: '넋의 배웅', min: 15, buff: { atk: 0.03, regen: 4, xp: 0.05 } };
 
 // ---------------------------------------------------------------- 있었던 일과 이야기

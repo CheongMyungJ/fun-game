@@ -46,6 +46,16 @@ export const STRUCTURES = {
   mortar: { w: 1.5, d: 1.5, solid: true, round: true, name: '달토끼의 절구' },
   oldrope: { w: 2.4, d: 2.4, solid: true, round: true, name: '썩은 동아줄' },
   skyrope: { w: 1.5, d: 1.5, solid: true, round: true, name: '하늘에서 드리운 줄' },
+  // 미리내
+  moonboat: { w: 3.4, d: 8, solid: false, name: '달배' },
+  starforge: { w: 4.2, d: 3, solid: true, name: '별쇠 대장간' },
+  oxstall: { w: 5, d: 3.4, solid: true, name: '별자리 소의 외양간' },
+  starpost: { w: 0.7, d: 0.7, solid: true, round: true, name: '별등' },
+  fallenstar: { w: 2.2, d: 2.2, solid: true, round: true, name: '떨어진 별' },
+  dolmen: { w: 5, d: 3.6, solid: true, name: '고인돌' },
+  greatloom: { w: 7.5, d: 3.4, solid: true, name: '직녀의 베틀' },
+  crownest: { w: 4.4, d: 4.4, solid: true, round: true, name: '삼족오의 둥지' },
+  nighthole: { w: 6, d: 6, solid: false, name: '밤의 구멍' },
   ropewheel: { w: 2.2, d: 1.2, solid: true, name: '새끼 틀' },
   // 비무장(shared/ring.js)
   ringgate: { w: 7.4, d: 0.8, solid: false, name: '비무장 문' },

@@ -1,4 +1,5 @@
 // 플레이어 엔티티: 생성/저장/능력치/틱 갱신
+import { starMods } from '../../shared/stars.js';
 import { cleanDos } from '../../shared/forms.js';
 import { cleanFold } from '../../shared/folding.js';
 import { sanitizeTr } from './trace.js';
@@ -199,7 +200,7 @@ export function recalc(p) {
     return;
   }
   const boons = p.mem ? p.mem.boons : null, title = titleOf(p.title);
-  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [passiveMods(p.sk), boonMods(boons), title ? title.mods : {}, p.guild ? guildMods(p.guild.level) : {}, insightMods(p.ins), setMods(p.eq), ...mateMods(p)]);
+  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [passiveMods(p.sk), boonMods(boons), title ? title.mods : {}, p.guild ? guildMods(p.guild.level) : {}, insightMods(p.ins), setMods(p.eq), starMods(p.q?.done), ...mateMods(p)]);
   // 특별한 효과: 전설 장비의 고유 능력과 시련의 가호. 같은 이름이면 겹친다
   p.fx = {};
   for (const it of Object.values(p.eq)) if (it?.u) p.fx[it.u] = (p.fx[it.u] || 0) + 1;

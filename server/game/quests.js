@@ -1,4 +1,6 @@
 // 퀘스트: 수락/진행/완료
+import { STARS } from '../../shared/stars.js';
+import { recalc } from './player.js';
 import { foundOf, learnForm } from './form.js';
 import { learnTal } from './talisman.js';
 import { QUEST_BY_ID, questReward } from '../../shared/quests.js';
@@ -115,6 +117,7 @@ export function handleQTurnIn(world, p, msg) {
   for (const o of def.obj) if (o.type === 'collect') removeItem(p.inv, o.item, o.n);
   delete p.q.active[def.id];
   if (def.rep) p.q.rep[def.id] = dayKey(world.now); else p.q.done.push(def.id);
+  if (STARS.some((o) => o.q === def.id)) { recalc(p); world.sendStats(p); }      // 되찾은 별이 하늘로 돌아간다
   const got = giveItems(world, p, rewards);
   p.gold += pay.gold || 0;
   world.send(p, { t: 'loot', items: got, gold: pay.gold || 0, xp: pay.xp || 0 });

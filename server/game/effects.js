@@ -15,6 +15,7 @@ import { tone } from './skyfight.js';
 import { huntEvade, huntBroke, calfRush } from './dreamhunt.js';
 import { SKY } from '../../shared/skyfight.js';
 import { relicHit, relicFell, relicEvade, relicDodge, relicHurt, relicTick } from './relics.js';
+import { capHurt, thick } from './miri.js';
 import { normAngle } from './util.js';
 
 const has = (p, id) => p.fx[id] || 0;
@@ -109,6 +110,7 @@ export function strike(world, p, m, mult, o = {}) {
   const ton = m.hue ? tone(world, p, m) : 0;
   if (ton) k *= ton > 0 ? SKY.opp : SKY.same;
   if (m.frail) k *= 1 + m.frail;
+  if (m.grow) k *= thick(m);
   if (m.armor) { k *= 1 - m.armor; block = true; }      // 던전 우두머리의 갑옷
   if (has(p, 'finisher') && m.hp < m.mhp * 0.3) k *= 1 + 0.3 * has(p, 'finisher');
   const crit = Math.random() < s.crit + (o.crit || 0);
@@ -123,6 +125,7 @@ export function strike(world, p, m, mult, o = {}) {
   if (m.hp > 0) {
     addPoise(world, p, m, (mult * (kind === 'fx' ? 0.4 : 1) + (o.stun || 0) * 3) * (1 + mods.stag) * (now < p.counterUntil ? 2 : 1));
     checkPhase(world, m);
+    if (m.def.cap) capHurt(world, m);
   }
   if (caught && m.hp > 0) { const s = stunMonster(world, m, 1.8); world.setSt(m, (m.st & ~ST_SHAM) | (s ? ST_STUN : 0)); gainSpirit(world, p); }
   if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }

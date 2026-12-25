@@ -11,6 +11,7 @@ export const FISH = {
   mackerel: F(18, 44, 0.2), seabream: F(22, 74, 0.4), jeoneo: F(12, 28, 0.12, '낮'), squid: F(16, 42, 0.22, '밤'), seabass: F(40, 98, 0.5), yellowtail: F(55, 118, 0.62),
   sailfish: F(170, 290, 1, '맑은 낮'), dragon_fish: F(60, 120, 0.92, '비 오는 날 더 잘 문다'),
   daegu: F(35, 98, 0.36), herring: F(16, 38, 0.14), flounder: F(30, 88, 0.42), salmon: F(50, 102, 0.6), aurora_salmon: F(75, 130, 0.93, '밤'),
+  star_minnow: F(5, 13, 0.08), silver_bung: F(18, 46, 0.3), galaxy_carp: F(60, 124, 0.72), baby_mir: F(90, 170, 0.97),
   bingeo: F(7, 16, 0.06), sancheoneo: F(18, 48, 0.34), snow_fish: F(45, 85, 0.88, '눈 오는 날 더 잘 문다'),
 };
 export const FISH_IDS = Object.keys(FISH);

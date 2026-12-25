@@ -1,6 +1,6 @@
 // 날씨: 서버 시각에서 바로 셈하는 하늘의 흐름과, 땅마다 그 흐름이 무엇으로 내리는지. 누구에게나 같은 날씨다.
 // 낮은 땅에 비가 올 때 북쪽 높은 땅에는 눈이 내린다.
-import { ALTAR, NETHER, isNorth, isDusk } from './world.js';
+import { ALTAR, NETHER, isNorth, isDusk, isMiri } from './world.js';
 import { dungeonAt } from './dungeons.js';
 import { clamp, smoothstep } from './noise.js';
 
@@ -30,7 +30,7 @@ const CLEAR = { k: 'clear', v: 0 };
 export function weatherAt(front, x, z) {
   if (!front || front.id === 'clear') return CLEAR;
   if (dungeonAt(x, z) || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 14 || Math.hypot(x - NETHER.x, z - NETHER.z) < NETHER.r + 20) return CLEAR;
-  if (isDusk(z)) return front.id === 'mist' ? { k: 'fog', v: front.v * 0.5 } : CLEAR;      // 멈춘 하늘에서는 아무것도 내리지 않는다
+  if (isDusk(z) || isMiri(z)) return front.id === 'mist' ? { k: 'fog', v: front.v * 0.5 } : CLEAR;      // 멈춘 하늘에서는 아무것도 내리지 않는다
   if (front.id === 'mist') return { k: 'fog', v: front.v * misty(x, z) };
   return { k: snowy(x, z) > 0.5 ? 'snow' : 'rain', v: front.v };
 }

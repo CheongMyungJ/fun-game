@@ -17,6 +17,9 @@ export const DEEDS = [
   D('winter', '사냥', 'k_dongjang', 15, '겨울의 끝', '동장군 15번 처치', 30000, [['winter_seal', 2]], { name: '겨울을 끝낸', mods: { boss: 0.06 } }),
 
   D('first', '사냥', 'k_firsttiger', 1, '옛이야기의 끝', '첫 범 처치', 15000, [['sky_rope', 1]], { name: '해와 달을 지킨', mods: { atk: 0.03, crit: 0.02 } }),
+  D('samjogo', '사냥', 'k_samjogo', 1, '해를 재운 자', '눈먼 삼족오 처치', 20000, [['star_iron', 4]], { name: '해를 재운', mods: { critd: 0.06 } }),
+  D('night', '사냥', 'k_eoduksini', 1, '올려다보지 않은 자', '어둑시니 처치', 25000, [['star_iron', 6]], { name: '밤을 이긴', mods: { atk: 0.04, mhp: 0.03 } }),
+  D('night2', '사냥', 'k_eoduksini', 15, '밤마다 별을 세는', '어둑시니 15번 처치', 60000, [['star_iron', 12]], { name: '별을 세는', mods: { boss: 0.06, crit: 0.02 } }),
 
   D('evade1', '싸움', 'evade', 30, '눈썰미', '간파 30번', 400, [['pot_mp1', 10]]),
   D('evade2', '싸움', 'evade', 500, '꿰뚫어 보는 눈', '간파 500번', 4000, [['essence', 50]], { name: '꿰뚫어 보는 눈', mods: { crit: 0.02 } }),
@@ -77,7 +80,7 @@ export const DEEDS = [
   D('gather', '살림', 'gather', 200, '부지런한 손', '채집 200번', 1500, [['jade', 3]], { name: '부지런한', mods: { mpr: 0.1 } }),
   D('fish', '살림', 'fish', 100, '강태공', '물고기 100마리', 1500, [['bait', 30]], { name: '강태공', mods: { regen: 2 } }),
   D('fishKind1', '살림', 'fishKinds', 10, '물속을 읽는 눈', '물고기 10종을 도감에 올리기', 1500, [['bait', 30]]),
-  D('fishKind2', '살림', 'fishKinds', 28, '물속의 모든 것', '물고기 28종을 모두 도감에 올리기', 15000, [['essence', 120]], { name: '물길을 아는', mods: { luck: 0.06 } }),
+  D('fishKind2', '살림', 'fishKinds', 32, '물속의 모든 것', '물고기 32종을 모두 도감에 올리기', 15000, [['essence', 120]], { name: '물길을 아는', mods: { luck: 0.06 } }),
   D('fishBig', '살림', 'bigFish', 15, '월척이오!', '월척 15마리 낚기', 2500, [['bait', 40]], { name: '월척꾼', mods: { gold: 0.05 } }),
   D('relic1', '살림', 'relic', 1, '우두머리의 유산', '전설 보물 하나 만들기', 3000, [['essence', 30]]),
   D('relic3', '살림', 'relic', 3, '세 가지 보물', '전설 보물 세 가지 만들기', 12000, [['essence', 80]], { name: '보물을 쥔', mods: { critd: 0.05 } }),

@@ -3,7 +3,7 @@ import { buildAction } from '../../shared/growth.js';
 import { SWAP } from '../../shared/awaken.js';
 import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
-import { walkable, TOWNS, DUSK_CAMP, landNo, isDusk, ALTAR } from '../../shared/world.js';
+import { walkable, TOWNS, DUSK_CAMP, STAR_CAMP, landNo, isDusk, isMiri, ALTAR } from '../../shared/world.js';
 import { onQuilt } from '../../shared/dreamhunt.js';
 import { BIMU } from '../../shared/bimu.js';
 import { RING, inRing, ringDist } from '../../shared/ring.js';
@@ -23,6 +23,7 @@ import { carryHurt } from './errand.js';
 import { dunWalk } from '../../shared/dungeons.js';
 import { titanWalk } from '../../shared/titan.js';
 import { SKY } from '../../shared/skyfight.js';
+import { darken } from './miri.js';
 import { soak, barred } from './skyfight.js';
 import { castArt, artOnHit, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { ringAction, ringCast, ringSaw } from './bimu.js';
@@ -449,6 +450,7 @@ function collideMonsterProj(world, pr) {
   if (tryParry(world, victim)) return true;
   damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult * (pr.h.hue ? SKY.foe : 1), victim.stats.def, pr.lv, Math.random()));
   if (pr.h.cold) chill(world, victim, pr.h.cold);
+  if (pr.h.dark) darken(world, victim, pr.h.dark);
   return true;
 }
 
@@ -531,7 +533,8 @@ export function killPlayer(world, p, byId) {
 }
 
 function respawnPoint(p) {
-  if (isDusk(p.z)) return { x: DUSK_CAMP.x + 1.6, z: DUSK_CAMP.z + 7, r: Math.PI };      // 해거름에는 마을이 없다. 쉼터에서 깨어난다
+  if (isMiri(p.z)) return { x: STAR_CAMP.x + 1.6, z: STAR_CAMP.z + 8, r: Math.PI };
+  if (isDusk(p.z)) return { x: DUSK_CAMP.x + 1.6, z: DUSK_CAMP.z + 7, r: Math.PI };      // 해거름과 미리내에는 마을이 없다. 쉼터에서 깨어난다
   let best = TOWNS[0], bestD = Infinity;
   for (const t of TOWNS) {
     if (landNo(t.z) !== landNo(p.z)) continue;      // 바다 건너 마을에서 깨어나지는 않는다
