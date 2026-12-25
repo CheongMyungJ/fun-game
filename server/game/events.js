@@ -37,7 +37,7 @@ function findPlace(world) {
       if (!walkable(x, z) || insideSolid(x, z, 2) || inTown(x, z) || inTown(x + 14, z) || inTown(x - 14, z) || inTown(x, z + 14) || inTown(x, z - 14)) continue;
       if (keepAway(world, x, z) || onRing(x, z, 18) || inJine(x, z, 30)) continue;
       const area = areaAt(x, z), zone = area.kind === 'zone' ? ZONES.find((o) => o.id === area.id) : null;
-      if (!zone || !localKinds(x, z).length) continue;
+      if (!zone || zone.calm || !localKinds(x, z).length) continue;
       if ([...world.fieldEvents.values()].some((e) => Math.hypot(e.x - x, e.z - z) < 120)) continue;
       return { x, z, lv: clamp(p.lv, zone.lv[0], zone.lv[1] + 1) };
     }

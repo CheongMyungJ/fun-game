@@ -8,6 +8,7 @@ import { C, BAND, BUILD, Part, kit, finishKit, makeGroup, addRoof, door, paperLa
 import './dusk.js';
 import './miri.js';
 import { hull, gamString } from './latetown.js';
+import './latesight.js';
 import { starLamp } from './miri.js';
 import { PAL, snowOn, gable, weigh, netRoof, firewood, strung, fish, drum, chimneySmoke } from './village.js';
 

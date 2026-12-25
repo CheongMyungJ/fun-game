@@ -21,7 +21,7 @@ import { createPawn, removePawn } from './pawns.js';
 import { monstersNear, addPoise } from './effects.js';
 import { engage, killMonster, stunMonster, knockback, cutAttack, checkPhase } from './monsters.js';
 import { spawnProjectiles } from './combat.js';
-import { capHurt, thick } from './miri.js';
+import { capHurt, thick, sunlit } from './miri.js';
 import { eventHit } from './events.js';
 import { recalc } from './player.js';
 import { countItem, removeItem } from './inventory.js';
@@ -366,6 +366,7 @@ export function mateHit(world, e, m, h, k, fromX, fromZ, r) {
   if (now < m.weakUntil) mul *= 1 + m.weakPct;
   if (m.frail) mul *= 1 + m.frail;
   if (m.grow) mul *= thick(m);
+  if (m.def.sun) mul *= sunlit(m, e);
   if (m.armor) { mul *= 1 - m.armor; block = true; }
   if (m.jine) ; else if (back) mul *= COMBAT.backDmg;
   else if (m.def.guard && m.state === 'chase' && now >= m.stunUntil) { mul *= 1 - m.def.guard; block = true; }

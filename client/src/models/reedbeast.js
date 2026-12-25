@@ -138,11 +138,32 @@ class HawkModel extends Fallen {
   }
 }
 
+// ================================================================== 소라게가 쓴 옹기 항아리: 뒤로 비스듬히 누운 독. 손가락으로 훑은 물결무늬와 금줄, 이 빠진 전
+const POT = [[0, 0.3], [0.015, 0.335], [0.05, 0.345], [0.08, 0.32], [0.1, 0.285], [0.15, 0.31], [0.24, 0.4], [0.36, 0.46], [0.5, 0.475], [0.64, 0.445], [0.78, 0.375], [0.9, 0.295], [0.95, 0.265], [0.96, 0.2], [0.955, 0]];
+const PU = [0, 0.56, -0.83], PM = [0, -0.02, 0.24];
+function potShell(B, G, F, at, look) {
+  const l = Math.hypot(...PU), u = PU.map((v) => v / l), side = [1, 0, 0], up = [0, -u[2], u[1]], rad = (t) => { for (let i = 1; i < POT.length; i++) if (t <= POT[i][0]) return lerp(POT[i - 1][1], POT[i][1], (t - POT[i - 1][0]) / (POT[i][0] - POT[i - 1][0] || 1)); return 0; };
+  const P = (t, a, k = 1) => { const r = rad(t) * k; return [PM[0] + u[0] * t + (side[0] * Math.cos(a) + up[0] * Math.sin(a)) * r, PM[1] + u[1] * t + (side[1] * Math.cos(a) + up[1] * Math.sin(a)) * r, PM[2] + u[2] * t + (side[2] * Math.cos(a) + up[2] * Math.sin(a)) * r]; }, C = (t) => PM.map((v, i) => v + u[i] * t), b = { bone: 'tw1' };
+  const gl = ['#5a3020', '#6e3c26', '#824a2c', '#6a3a24'], ringOf = (t, i) => ({ p: C(t), r: rad(t), col: t < 0.09 ? '#8a5232' : t > 0.88 ? '#4a2a1e' : mix(gl[i % 4], '#a8663a', 0.35 * Math.sin(t * 5)) });
+  B.sweep(POT.slice(1).map(([t], i) => ringOf(t, i)), { seg: 24, ...b, ref: up }); B.sweep([[0.02, 0.33, '#8a5232'], [0.03, 0.3, '#5a3020'], [0.1, 0.262, '#2a1610'], [0.3, 0.3, '#160c0a'], [0.32, 0.01, '#160c0a']].map(([t, r, col]) => ({ p: C(t), r, col })), { seg: 22, ...b, ref: up });
+  const loop = (Bd, f, r, col, n = 60) => Bd.sweep(Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * TAU, [t, k] = f(a); return { p: P(t, a, k), r, col }; }), { seg: 5, ...b, ref: u });
+  for (const [t0, am, w] of [[0.33, 0.03, 9], [0.375, 0.03, 9], [0.64, 0.022, 7]]) loop(B, (a) => [t0 + am * Math.sin(a * w), 1.004], 0.0085, '#c08a54'); loop(B, () => [0.24, 1.006], 0.007, '#a06a3e'); loop(B, () => [0.77, 1.006], 0.007, '#a06a3e');
+  // 금줄: 왼새끼에 붉은 고추와 숯, 흰 종이
+  for (const o of [0, PI]) loop(B, (a) => [0.175 + 0.02 * Math.cos(a * 24 + o), 1.05 + 0.05 * Math.sin(a * 24 + o)], 0.021, o ? '#d8b26a' : '#b48c48', 110);
+  [[1.1, 0], [1.55, 1], [2.0, 0], [0.62, 2], [2.5, 2], [0.15, 0], [3.0, 1]].forEach(([a, k]) => { const p = P(0.2, a, 1.08), d = [0, -0.16, 0.02], n = [p[0] * 0.25, 0.02, 0.0]; if (k === 0) B.sweep([[0, 0.012, '#4a7a34'], [0.12, 0.026, '#d8321e'], [0.5, 0.024, '#e8442a'], [1, 0.004, '#b81e14']].map(([t, r, col]) => ({ p: [p[0] + n[0] * t, p[1] + d[1] * t, p[2] + 0.05 + d[2] * t], r, col })), { seg: 7, ...b, capStart: 'round', capEnd: 'round' }); else if (k === 1) B.tube([p[0], p[1], p[2] + 0.05], [p[0] + n[0], p[1] - 0.13, p[2] + 0.06], 0.022, 0.02, 6, '#2a2624', b); else B.box(0.07, 0.15, 0.006, '#fbf6e8', { ...b, pos: [p[0] + n[0] * 0.5, p[1] - 0.08, p[2] + 0.06], rot: [0.1, p[0] * 0.8, 0.1] }); });
+  // 금 간 자리와 이 빠진 전, 붙어 사는 따개비
+  const crack = (pts) => { for (let i = 1; i < pts.length; i++) { const [a, c] = [P(...pts[i - 1], 1.004), P(...pts[i], 1.004)]; B.tube(a, c, 0.009 * (1 - i / pts.length) + 0.003, 0.008 * (1 - i / pts.length) + 0.002, 4, '#1e100c', b); } }; crack([[0.06, 1.25], [0.2, 1.32], [0.27, 1.18], [0.4, 1.36], [0.5, 1.22], [0.6, 1.3]]); crack([[0.4, 1.36], [0.46, 1.58], [0.55, 1.62]]); crack([[0.62, 2.4], [0.7, 2.2], [0.82, 2.3]]);
+  B.add(new THREE.TetrahedronGeometry(0.06), '#2a1610', { ...b, pos: P(0.02, 1.25), flat: true });
+  for (const [t, a, r] of [[0.52, 0.5, 0.05], [0.6, 0.62, 0.036], [0.45, 0.3, 0.03], [0.7, 2.7, 0.045], [0.62, 2.95, 0.03]]) { const p0 = P(t, a), p1 = P(t, a, 1 + (r * 1.1) / rad(t)); B.sweep([[0, 1], [0.6, 0.76], [1, 0.48], [0.8, 0.3]].map(([y, k], i) => ({ p: p0.map((v, j) => lerp(v, p1[j], y)), r: r * k, col: i > 2 ? '#3a4a50' : i === 2 ? '#fbf4e6' : '#d6cdbc' })), { seg: 7, ...b, capStart: 'flat', capEnd: 'flat' }); }
+  // 항아리 속에 감춘 말랑한 꽁무니: 깨지면 드러난다
+  const T = new Flesh(B.rig, { sym: false, k: 0.05, ao: 0.35 }), y0 = CY + 0.2; T.ball([0, y0 - 0.06, -0.2], [0.2, 0.17, 0.2], { bone: 'body' }); T.tube([[0, y0 + 0.02, -0.32], [0.02, y0 + 0.12, -0.46], [0.06, y0 + 0.27, -0.47], [0.08, y0 + 0.32, -0.36], [0.06, y0 + 0.27, -0.28]], [0.17, 0.145, 0.115, 0.075, 0.03], { bone: 'body', k: 0.03 });
+  T.paint((x, y, z, nx, ny) => [mix('#ffc4b0', '#ffe4d4', 0.5 + 0.5 * ny), '#f08a78', 0.55 * Math.pow(Math.abs(Math.sin(z * 15 + y * 9)), 5)]); T.mesh(B, { cell: 0.042 });
+}
 // ================================================================== 탑게
 const CY = 0.42, LA = 0.42, LB = 0.56;                    // 몸 높이, 다리 두 마디
 const LEGS = [[0.42, 0.13, 0.62, 0.42], [0.47, -0.05, 0.78, -0.06], [0.42, -0.23, 0.66, -0.5]];          // 엉덩이 x z, 발 디디는 자리 x z
 export function buildCrab(def, look) {
-  const red = look.skin, dk = shade(red, -0.2), lt = '#f0925c', cream = look.belly, st = look.stone, stD = shade(st, -0.22), stL = shade(st, 0.14), moss = '#7d9a52', tipc = '#2c2028';
+  const red = look.skin, dk = shade(red, -0.2), lt = '#f0925c', cream = look.belly, st = look.stone || '#9a8a78', stD = shade(st, -0.22), stL = shade(st, 0.14), moss = '#7d9a52', tipc = '#2c2028';
   const rigDef = [['root', null, 0, 0, 0], ['body', 'root', 0, CY, 0], ['tw1', 'body', 0, 0.24, -0.08], ['tw2', 'tw1', 0, 0.36, 0], ['tw3', 'tw2', 0, 0.28, 0], ['mouth', 'body', 0, 0.0, 0.44]];
   for (const [n, s] of SIDES) {
     LEGS.forEach(([x, z], i) => rigDef.push([`hp${n}${i}`, 'body', s * x, -0.03, z], [`kn${n}${i}`, `hp${n}${i}`, s * LA, 0, 0]));
@@ -187,6 +208,8 @@ export function buildCrab(def, look) {
     A.paint((x, y, z, nx, ny) => { const t = (z - h.z) / k; return t > 0.36 ? mixL(lt, cream, sst(0.36, 0.56, t)) : t > -0.02 ? mixL(bl(x * 1.6, y, z * 1.6) > 0.7 ? lt : red, s * nx < -0.4 ? cream : dk, s * nx < -0.4 ? 0.65 : 0.4 * sst(0, -0.8, ny)) : mixL(red, dk, 0.45 * (0.5 + 0.5 * Math.sin(z * 50))); });
     A.mesh(B, { cell: 0.03 });
   }
+  if (look.pot) potShell(B, G, F, at, look);
+  else {
   // 등에 붙은 바위와 따개비, 해초
   const chunk = (x, y, z, rx, ry, rz, c, r = 0) => B.add(new THREE.DodecahedronGeometry(1, 0).scale(rx, ry, rz), c, { bone: 'body', pos: at('body', [x, y, z]), rot: [r, r * 2, 0], color2: mix(c, moss, 0.55) });
   chunk(0, CY + 0.2, -0.08, 0.33, 0.12, 0.27, stD, 0.2); chunk(0.25, CY + 0.17, -0.2, 0.15, 0.09, 0.13, st, 0.8); chunk(-0.27, CY + 0.17, 0.0, 0.13, 0.08, 0.12, st, 1.6); chunk(-0.18, CY + 0.18, -0.27, 0.14, 0.09, 0.11, stD, 2.3);
@@ -202,6 +225,7 @@ export function buildCrab(def, look) {
   B.lathe([[0.001, 0.13], [0.05, 0.135], [0.055, 0.16], [0.028, 0.175], [0.045, 0.2], [0.05, 0.225], [0.03, 0.25], [0.02, 0.27], [0.034, 0.295], [0.02, 0.325], [0.001, 0.35]], 10, stL, { bone: 'tw3', color2: st });
   // 처마 끝의 작은 종
   for (const [bn, y, w] of [['tw1', 0.27, 0.31], ['tw2', 0.15, 0.245]]) for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { B.tube([x * w * 0.97, y, z * w * 0.97], [x * w * 0.97, y - 0.05, z * w * 0.97], 0.004, 0.004, 4, '#6a5a3a', { bone: bn }); B.cone(0.02, 0.04, 6, '#c8a04a', { bone: bn, pos: [x * w * 0.97, y - 0.065, z * w * 0.97] }); }
+  }
   const geometry = B.build(), glowGeometry = G.build(), I = rig.index;
   const base = { armL: [0, 0.12, 0.02], foreL: [0, -0.5, 0], handL: [0.1, -0.25, 0], fingL: [-0.18, 0, 0], armR: [0, -0.1, -0.02], foreR: [0, 0.5, 0], handR: [0.1, 0.25, 0], fingR: [-0.18, 0, 0] };
   const stance = makePose(rig, null, base);
@@ -224,7 +248,7 @@ export function buildCrab(def, look) {
     'windup:arc': windupDef(S.snipW, rattle(0.3, true)), 'strike:arc': { keys: [[0, S.snipW], [0.4, { ...S.snipS, fingL: [-0.7, 0, 0] }, 'in'], [0.52, S.snipS, 'snap'], [0.8, S.snipS]] }, 'windup:charge': windupDef(S.ramW, rattle(0.5)), 'strike:charge': strikeDef(S.ramW, S.ramS),
     'windup:circle': windupDef(S.pressW, rattle(0.5, true)), 'strike:circle': strikeDef(S.pressW, S.pressS), 'windup:haz': windupDef(S.tossW, rattle(1.4)), 'strike:haz': strikeDef(S.tossW, S.tossS), hit: { upper: true, keys: [[0.3, S.hit, 'snap']] }, 'strike:spin': spinStrikeDef(S.snipW, S.snipS),
   };
-  return proto({ rig, geometry, glowGeometry, height: geometry.boundingBox.max.y, scale: look.scale || 1, stance, deadPose, bound: new THREE.Sphere(new THREE.Vector3(0, 0.7, 0), 1.7), toon: { rim: 0.6, detail: { s: 0.9, a: 0.4, w: 0.42 }, spec: { k: 0.06, p: 24 } }, dangles: [], defs, shake: [I.tw2, I.tw3] }, CrabModel, def);
+  return proto({ rig, geometry, glowGeometry, height: geometry.boundingBox.max.y, scale: look.scale || 1, stance, deadPose, bound: new THREE.Sphere(new THREE.Vector3(0, 0.7, 0), 1.7), toon: { rim: 0.6, detail: { s: 0.9, a: 0.4, w: 0.42 }, spec: { k: 0.06, p: 24 } }, dangles: [], defs, shake: [I.tw2, I.tw3] }, look.pot ? PotCrab : CrabModel, def);
 }
 
 const _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _qt = new THREE.Quaternion(), _p = new THREE.Vector3();
@@ -258,4 +282,10 @@ class CrabModel extends Fallen {
       b[l.A].rotation.set(0, ay, az); b[l.K].rotation.set(0, 0, kz);
     }
   }
+}
+// 항아리가 깨지면 본을 접어 감춘다
+class PotCrab extends CrabModel {
+  constructor(p) { super(p); this._k = 1; this._want = 1; }
+  setForm(f, now) { this._want = f ? 1 : 0; if (now) this._k = this._want; }
+  afterUpdate(dt) { super.afterUpdate(dt); this._k += Math.sign(this._want - this._k) * Math.min(Math.abs(this._want - this._k), dt * (this._want ? 1.5 : 14)); this.bones[this.I.tw1].scale.setScalar(Math.max(0.001, this._k)); }
 }

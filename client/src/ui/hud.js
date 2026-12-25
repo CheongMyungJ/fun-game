@@ -1043,7 +1043,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? MODES[state.run.hard] : '방마다 다른 장치가 기다립니다') : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? MODES[state.run.hard] : '방마다 다른 장치가 기다립니다') : a.calm ? '쉬어 가는 곳' : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }

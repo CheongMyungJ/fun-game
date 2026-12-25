@@ -12,6 +12,9 @@ const BIOME = {
   north: ['#ffffff', '#dcecff'], snowfield: ['#ffffff', '#dcecff'], birch: ['#ffe08a', '#ffffff'], spring: ['#ffb070', '#ffffff'], cliff: ['#e4f2ff', '#bfe0ff'], peak: ['#ffffff', '#cfe4ff'], fortress: ['#ffffff', '#cfe0f4'],
   dusk: ['#ffd08a', '#ff9a6a'], passes: ['#ffd08a', '#ffb070'], mill: ['#fff6d0', '#dcd8ff'], ropewood: ['#c8a878', '#8f7f98'], sorghum: ['#ff7a5a', '#ffb27a'], sky: ['#ffe9b0', '#cfe0ff'],
   miri: ['#fff2c0', '#cfe0ff'], starfield: ['#ffe49a', '#ffffff'], fords: ['#b4fff0', '#cfe0ff'], dolmens: ['#e0d0ff', '#ffffff'], loom: ['#ffc4ec', '#fff0fa'], crows: ['#8a94d8', '#c4ccff'], nightend: ['#7a64d0', '#4a3a90'], night: ['#8f78e8', '#c8b8ff'],
+  strand: ['#ffffff', '#e8f4ff'], salt: ['#ffffff', '#f4f0e4'], kite: ['#ffd9ea', '#ffffff'], goat: ['#ffffff', '#e4f2ff'], floe: ['#ffffff', '#bfe0ff'],
+  gamgol: ['#ff9a4a', '#ffc86a'], sunhill: ['#ffe07a', '#fff2b0'], longshade: ['#ffb27a', '#d8a8c0'], isle: ['#fff0a8', '#ffc45a'],
+  whale: ['#e8ecff', '#bcd0ff'], bells: ['#e8d8ff', '#ffe9b0'], glassy: ['#b8fff4', '#ffffff'], wish: ['#ffd9b0', '#ffd0ec'], dials: ['#ffe9a8', '#cfe0ff'],
   bloom: ['#ffc4dc', '#fff0f6'],        // 봄이 돌아온 흰뫼
   shoal: ['#ffffff', '#d8f0f4'], temple: ['#ffd9ea', '#fff4d8'], palace: ['#c8f6ff', '#8ae0ff'], forge: ['#ff9a3a', '#ffd06a'],
 };

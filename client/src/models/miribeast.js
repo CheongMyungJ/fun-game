@@ -68,7 +68,7 @@ export function oxen(c) {
 export function oxForm(m) { const up = m.afterUpdate; let k = 1, want = 1; m.scatter = (on) => { want = on ? 0 : 1; }; m.afterUpdate = (dt) => { up.call(m, dt); if (m.dead) want = 1; if (k === want) return; k += Math.sign(want - k) * Math.min(Math.abs(want - k), dt * (want ? 7 : 4)); m.inner.visible = k > 0.02; m.inner.scale.set(m.scale * (0.35 + 0.65 * k), m.scale * (1.5 - 0.5 * k), m.scale * (0.35 + 0.65 * k)); }; }
 
 // ------------------------------------------------------------------ 해파리와 거미가 함께 쓰는 바탕
-class Odd extends RigModel {
+export class Odd extends RigModel {
   constructor(p) {
     super({ rig: p.rig, geometry: p.geometry, glowGeometry: p.glowGeometry, scale: p.scale, height: p.height, bound: p.bound, toon: p.toon });
     this.proto = p; this.I = p.rig.index; this.stance = p.stance; this.deadPose = p.deadPose; this.eyesI = this.I.eyes; this._blink = 0.5 + Math.random() * 4; this.ph = Math.random() * TAU;
@@ -77,12 +77,12 @@ class Odd extends RigModel {
   afterUpdate(dt) { blinkEyes(this, dt); }
   resolveAction(name, opts) { return resolveMonsterAction(this, name, opts); }
 }
-const proto = (o, Model, def) => ({ compiled: new Map(), kinds: (def.attacks || []).map((a) => (a.shape === 'haz' || a.shape === 'hop' ? a.shape : attackKind(a))), create() { return new Model(this); }, ...o });
+export const proto = (o, Model, def) => ({ compiled: new Map(), kinds: (def.attacks || []).map((a) => (a.shape === 'haz' || a.shape === 'hop' ? a.shape : attackKind(a))), create() { return new Model(this); }, ...o });
 
 // ================================================================== 별해파리: 비치는 갓 속에 별을 품은 얼굴이 있다
 const JY = 1.5, NT = 8, NA = 4;
 let _bell = null;
-function bellMaterial() {
+export function bellMaterial() {
   if (_bell) return _bell;
   _bell = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   _bell.onBeforeCompile = (sh) => {

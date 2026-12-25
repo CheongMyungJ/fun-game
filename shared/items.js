@@ -105,6 +105,8 @@ add('food_tteokguk', { name: '떡국', type: 'consum', icon: '🥣', use: { heal
 add('food_susu', { name: '수수팥떡', type: 'consum', icon: '🍡', use: { heal: 200, buff: { id: 'food', name: '수수팥떡', dur: 1200, atk: 0.13, def: 0.08 } }, value: 200, desc: '20분간 공격력 13%, 방어력 8% 증가. 붉은 수수와 팥은 액운을 막아 준다고 한다.' });
 add('food_daltteok', { name: '달떡', type: 'consum', icon: '🥮', use: { heal: 600, buff: { id: 'food', name: '달떡', dur: 1800, atk: 0.1, mhp: 0.15, crit: 0.03, regen: 10 } }, value: 300, desc: '30분간 공격력 10%, 최대 체력 15%, 치명타 확률 3% 증가, 초당 체력 10 회복. 보름달 모양으로 빚은 떡.' });
 add('food_starcake', { name: '별꽃전', type: 'consum', icon: '🌼', use: { heal: 400, buff: { id: 'food', name: '별꽃전', dur: 1200, atk: 0.15, crit: 0.04 } }, value: 320, desc: '20분간 공격력 15%, 치명타 확률 4% 증가. 별꽃을 얹어 부친 전. 뒤집을 때마다 반짝 소리가 난다.' });
+add('food_sujeonggwa', { name: '곶감 수정과', type: 'consum', icon: '🍵', use: { heal: 900, buff: { id: 'food', name: '곶감 수정과', dur: 1800, atk: 0.09, def: 0.05, mhp: 0.1, regen: 18 } }, value: 380, desc: '30분간 공격력 9%, 방어력 5%, 최대 체력 10% 증가, 초당 체력 18 회복. 범도 이것만은 못 이긴다.' });
+add('food_gangjeong', { name: '볕씨 강정', type: 'consum', icon: '🍪', use: { heal: 700, buff: { id: 'food', name: '볕씨 강정', dur: 1800, atk: 0.12, crit: 0.03, mhp: 0.06 } }, value: 400, desc: '30분간 공격력 12%, 치명타 확률 3%, 최대 체력 6% 증가. 씹을 때마다 입안이 환해진다.' });
 add('food_starstew', { name: '은하 잉어탕', type: 'consum', icon: '🍲', use: { heal: 1200, buff: { id: 'food', name: '은하 잉어탕', dur: 1800, atk: 0.11, def: 0.08, mhp: 0.18, regen: 24 } }, value: 480, desc: '30분간 공격력 11%, 방어력 8%, 최대 체력 18% 증가, 초당 체력 24 회복. 국물 속에 별이 둥둥 떠다닌다.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
 
@@ -157,10 +159,13 @@ add('seolsam', { name: '설삼', type: 'mat', icon: '🫚', value: 60, desc: '�
 add('ice_crystal', { name: '얼음 수정', type: 'mat', icon: '💎', value: 72, desc: '한여름에도 녹지 않는 푸른 수정.' });
 add('birch_log', { name: '자작나무 목재', type: 'mat', icon: '🪵', value: 22, desc: '껍질이 종이처럼 희고 결이 고운 목재.' });
 add('snow_orb', { name: '녹지 않는 눈덩이', type: 'mat', icon: '⚪', value: 135, desc: '손에 쥐어도 녹지 않는 단단한 눈덩이.' });
+add('pot_piece', { name: '금 간 항아리 조각', type: 'mat', icon: '🏺', value: 24, desc: '소라게가 집 삼아 쓰던 항아리의 조각. 잘 맞추면 옛 장 냄새가 난다.' });
 add('frost_fang', { name: '서리 송곳니', type: 'mat', icon: '🦷', value: 150, desc: '닿는 것마다 서리가 앉는 늑대의 송곳니.' });
 add('ghost_tear', { name: '창귀의 눈물', type: 'mat', icon: '💧', value: 165, desc: '범에게 홀린 넋이 흘린 차디찬 눈물.' });
 add('toad_oil', { name: '두꺼비 기름', type: 'mat', icon: '🏺', value: 175, desc: '언제나 따끈한 기름. 언 손발에 바르면 금세 녹는다.' });
 add('ice_antler', { name: '얼음 뿔', type: 'mat', icon: '🦌', value: 190, desc: '속이 비치는 사슴의 얼음 뿔.' });
+add('walrus_tusk', { name: '바다코끼리 엄니', type: 'mat', icon: '🦷', value: 178, desc: '얼음을 찍고 오르던 묵직한 엄니.' });
+add('ram_horn', { name: '굽은 산양 뿔', type: 'mat', icon: '🐏', value: 192, desc: '한 바퀴 돌아 감긴 뿔. 불면 벼랑 끝까지 소리가 간다.' });
 add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 205, desc: '겨울 병졸의 갑옷에서 떨어진 차가운 쇳조각.' });
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
 add('dream_iron', { name: '꿈쇠', type: 'mat', icon: '🌙', value: 1, bound: true, desc: '악몽이 물러간 자리에 맺히는 말랑한 쇠. 아기 불가살이 쇠동이가 제일 좋아한다. 팔거나 남에게 넘길 수 없다.' });
@@ -174,6 +179,12 @@ add('glow_shoe', { name: '야광 짚신', type: 'mat', icon: '🥿', value: 215,
 add('moon_rice', { name: '달방아 떡쌀', type: 'mat', icon: '🍚', value: 225, desc: '달토끼가 찧던 하얀 떡쌀. 한 줌만 쥐어도 손바닥이 환하다.' });
 add('rotten_rope', { name: '썩은 동아줄', type: 'mat', icon: '🪢', value: 225, desc: '겉만 멀쩡한 줄. 손에 힘을 주면 속부터 바스러진다.' });
 add('blood_susu', { name: '핏빛 수숫대', type: 'mat', icon: '🌾', value: 240, desc: '흉내범이 지팡이 삼아 짚고 다니던 검붉은 수숫대.' });
+add('white_gam', { name: '분 핀 곶감', type: 'mat', icon: '🟠', value: 212, desc: '너구리가 꿰어 들고 다니던 곶감. 하얗게 분이 피어 달다. 범도 무서워한다는 바로 그것이다.' });
+add('fly_wing', { name: '붉은 잠자리 날개', type: 'mat', icon: '🪽', value: 218, desc: '노을이 비치는 얇은 날개. 햇빛에 비추면 땅에 붉은 무늬가 어린다.' });
+add('sun_seed', { name: '볕 먹은 씨', type: 'mat', icon: '🌻', value: 236, desc: '백 년치 햇볕을 먹고 자란 해바라기 씨. 까면 안에서 빛이 샌다.' });
+add('shade_rag', { name: '그림자 한 자락', type: 'mat', icon: '🌘', value: 242, desc: '돌에서 떨어져 나온 그림자. 불빛에 대면 슬그머니 길어진다.' });
+add('ember_down', { name: '불티 솜털', type: 'mat', icon: '🪶', value: 205, desc: '아직 따끈한 노란 솜털. 입으로 불면 불티가 날린다.' });
+add('gold_plume', { name: '금닭의 꼬리깃', type: 'mat', icon: '🪶', value: 3800, desc: '첫새벽 빛이 그대로 남은 긴 꼬리깃. 베개맡에 두면 제때 눈이 떠진다.' });
 add('sky_rope', { name: '성한 동아줄', type: 'mat', icon: '🪢', value: 3600, desc: '하늘에서 내려온 동아줄 한 가닥. 아무리 당겨도 끊어지지 않는다.' });
 // 미리내에서 나는 것
 add('star_jade', { name: '별옥', type: 'mat', icon: '💠', value: 96, desc: '안에서 별 하나가 천천히 도는 옥. 깜깜할수록 밝다.' });
@@ -187,6 +198,9 @@ add('silver_silk', { name: '은실', type: 'mat', icon: '🧵', value: 300, desc
 add('crow_plume', { name: '까막 깃', type: 'mat', icon: '🪶', value: 310, desc: '먹물이 뚝뚝 듣는 검은 깃. 씻으면 까치 깃처럼 흰 줄이 나온다.' });
 add('murk_lump', { name: '어둠 덩이', type: 'mat', icon: '🌑', value: 335, desc: '쳐다보면 무거워지고 안 보면 가벼워진다. 가방에 넣어 두면 잊기 좋다.' });
 add('lamp_wick', { name: '초롱 심지', type: 'mat', icon: '🕯️', value: 335, desc: '외눈 초롱의 심지. 불을 붙이면 눈을 끔벅인다.' });
+add('whale_bone', { name: '별고래 뼛조각', type: 'mat', icon: '🦴', value: 272, desc: '귀에 대면 아주 낮은 노래가 들리는 뼈. 밤바다처럼 서늘하다.' });
+add('ghost_bell', { name: '벙어리 방울', type: 'mat', icon: '🔔', value: 305, desc: '흔들어도 소리가 나지 않는다. 대신 멀리 있는 종이 대답한다.' });
+add('glass_quill', { name: '별유리 가시', type: 'mat', icon: '🔹', value: 325, desc: '별빛에 녹은 모래가 굳은 가시. 끝에 작은 무지개가 맺힌다.' });
 add('sun_plume', { name: '해의 깃', type: 'mat', icon: '🪶', value: 5200, desc: '삼족오의 가슴에 남아 있던 마지막 해 한 가닥. 손이 델 만큼 따뜻하다.' });
 add('night_heart', { name: '밤의 심장', type: 'mat', icon: '🌑', value: 6400, desc: '어둑시니가 품고 있던 것. 들여다보면 삼켜진 별들이 아직 빛난다.' });
 
@@ -272,6 +286,13 @@ C('body', 'miri', '은하 두루마기', 4, 12000, 0, '미리내 이야기의 �
 C('head', 'bukdu', '북두 관', 4, 12000, 0, '어둑시니가 가끔 떨어뜨림', '일곱 별이 머리 위에서 제자리를 지키며 돈다. 길을 잃지 않는다.');
 C('back', 'samjogo', '삼족오 날개', 4, 12000, 0, '눈먼 삼족오가 가끔 떨어뜨림', '깃 끝마다 꺼지지 않는 해가 묻어 있는 검은 날개.');
 C('feet', 'star', '별똥 신', 3, 3400, 0, '침선장에게 맡겨 짓기', '뛰면 발뒤꿈치에서 별똥이 튄다. 소원은 신은 사람 것만 들어준다.');
+C('head', 'hangari', '항아리 모자', 1, 900, 0, '침선장에게 맡겨 짓기', '소라게가 버리고 간 항아리를 거꾸로 썼다. 말을 하면 목소리가 울린다.');
+C('head', 'yang', '산양뿔 띠', 2, 2400, 0, '침선장에게 맡겨 짓기', '한 바퀴 돌아 감긴 뿔 한 쌍. 문을 지날 때는 옆으로 걷자.');
+C('head', 'dak', '금닭의 볏관', 4, 10000, 0, '새벽을 잃은 금닭이 가끔 떨어뜨림', '불꽃 같은 볏과 꼬리깃을 세운 관. 새벽마다 혼자 꼿꼿이 선다.');
+C('head', 'haebaragi', '해바라기 갓', 2, 2800, 0, '침선장에게 맡겨 짓기', '커다란 해바라기를 통째로 썼다. 가만히 서 있으면 저절로 해 쪽으로 돈다.');
+C('back', 'ibul', '해님 이불', 4, 9000, 0, '해에게 이불을 덮어 준 이에게', '백 년 만에 단잠을 자는 해가 조각이불을 두르고 업혔다. 등이 따끈하다.');
+C('head', 'kkokkal', '방울 고깔', 3, 5200, 0, '침선장에게 맡겨 짓기', '흰 고깔 끝에 놋방울을 달았다. 방울 귀신들이 부러워서 쳐다본다.');
+C('feet', 'yuri', '유리 꽃신', 3, 5600, 0, '침선장에게 맡겨 짓기', '유리 가시를 갈아 빚은 맑은 꽃신. 벗어 두면 누가 임자를 찾아 나설지도 모른다.');
 export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
 // 보물 궤짝에서 드물게 나오는 것
 export const CHEST_COSTUMES = { p: 0.07, ids: ['c_face_fox', 'c_back_flag', 'c_feet_cloud'] };
@@ -396,6 +417,8 @@ export const RECIPES = [
   R('r_pot_hp5', 'cook', 'cook', 14, 180, { id: 'pot_hp5', n: 2 }, [{ id: 'star_flower', n: 1 }, { id: 'seolsam', n: 1 }]),
   R('r_pot_mp4', 'cook', 'cook', 14, 160, { id: 'pot_mp4', n: 2 }, [{ id: 'star_flower', n: 1 }, { id: 'susu', n: 1 }]),
   R('r_food_starcake', 'cook', 'cook', 16, 220, { id: 'food_starcake', n: 2 }, [{ id: 'star_flower', n: 3 }, { id: 'moon_rice', n: 1 }]),
+  R('r_food_sujeonggwa', 'cook', 'cook', 14, 230, { id: 'food_sujeonggwa', n: 1 }, [{ id: 'white_gam', n: 3 }, { id: 'insam', n: 2 }, { id: 'ssuk', n: 2 }]),
+  R('r_food_gangjeong', 'cook', 'cook', 15, 250, { id: 'food_gangjeong', n: 1 }, [{ id: 'sun_seed', n: 3 }, { id: 'susu', n: 2 }]),
   R('r_food_starstew', 'cook', 'cook', 17, 300, { id: 'food_starstew', n: 1 }, [{ id: 'galaxy_carp', n: 1 }, { id: 'star_flower', n: 2 }, { id: 'jelly_bell', n: 1 }]),
   R('r_rod_ash', 'forge', 'craft', 3, 40, { id: 'rod_ash', n: 1 }, [{ id: 'pine_log', n: 8 }, { id: 'bamboo', n: 5 }, { id: 'iron_ingot', n: 1 }]),
   R('r_rod_thunder', 'forge', 'craft', 8, 180, { id: 'rod_thunder', n: 1 }, [{ id: 'thunder_wood', n: 2 }, { id: 'bamboo', n: 10 }, { id: 'copper_ingot', n: 3 }]),
@@ -468,6 +491,11 @@ export const RECIPES = [
   R('r_c_head_tteok', 'sew', 'craft', 13, 240, { id: 'c_head_tteok', n: 1 }, [{ id: 'birch_log', n: 10 }, { id: 'moon_rice', n: 8 }, { id: 'susu', n: 6 }]),
   R('r_c_feet_yagwang', 'sew', 'craft', 14, 280, { id: 'c_feet_yagwang', n: 1 }, [{ id: 'glow_shoe', n: 16 }, { id: 'rotten_rope', n: 6 }]),
   R('r_c_feet_star', 'sew', 'craft', 16, 400, { id: 'c_feet_star', n: 1 }, [{ id: 'star_shard', n: 12 }, { id: 'silver_silk', n: 8 }]),
+  R('r_c_head_hangari', 'sew', 'craft', 3, 60, { id: 'c_head_hangari', n: 1 }, [{ id: 'pot_piece', n: 12 }, { id: 'boar_hide', n: 3 }]),
+  R('r_c_head_yang', 'sew', 'craft', 12, 220, { id: 'c_head_yang', n: 1 }, [{ id: 'ram_horn', n: 14 }, { id: 'walrus_tusk', n: 4 }]),
+  R('r_c_head_haebaragi', 'sew', 'craft', 14, 280, { id: 'c_head_haebaragi', n: 1 }, [{ id: 'sun_seed', n: 16 }, { id: 'fly_wing', n: 6 }]),
+  R('r_c_head_kkokkal', 'sew', 'craft', 16, 380, { id: 'c_head_kkokkal', n: 1 }, [{ id: 'ghost_bell', n: 16 }, { id: 'silver_silk', n: 8 }]),
+  R('r_c_feet_yuri', 'sew', 'craft', 17, 440, { id: 'c_feet_yuri', n: 1 }, [{ id: 'glass_quill', n: 18 }, { id: 'whale_bone', n: 8 }]),
   R('r_c_body_snow', 'sew', 'craft', 10, 200, { id: 'c_body_snow', n: 1 }, [{ id: 'boar_hide', n: 20 }, { id: 'wolf_fang', n: 15 }, { id: 'shadow_fur', n: 6 }]),
 ];
 export const RECIPE_BY_ID = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

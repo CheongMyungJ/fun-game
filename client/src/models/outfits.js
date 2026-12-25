@@ -13,6 +13,7 @@ const SIDES = [['L', 1], ['R', -1]];
 const V = () => new THREE.Vector3();
 const GOLD = '#f0c655', IVORY = '#fff3d6', INK = '#2a1a12', TIGER = '#ee9a34';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const cl01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const seq = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
 
@@ -1631,6 +1632,109 @@ const starShoe = (B, ctx, ft, a, lit) => {
   for (const [x, l, w, y] of [[0, 0.17, 0.02, 0.055], [0.022, 0.11, 0.012, 0.035], [-0.022, 0.11, 0.012, 0.035]]) B.sweep([[0, 1], [0.35, 0.86], [0.7, 0.46], [1, 0.05]].map(([t, k]) => ({ p: [x, a + y + t * t * 0.07, -0.07 - t * l], r: w * k, col: t < 0.3 ? '#fff6d8' : t < 0.6 ? '#ffd27a' : '#8fa8ff' })), { seg: 7, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
 };
 COSTUME.feet.star = { set: { boots: '#2b3a8c', sole: '#dfe8ff' }, fn: eachFoot((B, ctx, S, ft, sx, a) => starShoe(B, ctx, ft, a, false)), glow: eachFoot((B, ctx, S, ft, sx, a) => starShoe(B, ctx, ft, a, true)) };
+
+// ---- 새로 드러난 땅의 꾸미기
+const hoop = (B, ctx, y, k, r, col, o = {}) => { const R = ctx.d.headR, z = o.z || 0, n = o.n || 40; B.sweep(Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * TAU, dy = o.wave ? o.wave(a) : 0, e = o.twist ? Math.cos(a * o.twist[0] + (o.twist[2] || 0)) * o.twist[1] : 0, q = o.twist ? Math.sin(a * o.twist[0] + (o.twist[2] || 0)) * o.twist[1] : 0; return { p: headAt(ctx, Math.sin(a) * (k + e), y + dy + q, z + Math.cos(a) * (k + e)), r: r * R, col }; }), { seg: 6, bone: 'head', ref: [0, 1, 0] }); };
+// 항아리 모자: 옹기 독을 거꾸로 눌러썼다. 금줄까지 그대로다
+COSTUME.head.hangari = (s) => {
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, z = -0.07, H = (x, y, q) => headAt(ctx, x, y, q + z), ln = (l) => l.map(([r, y]) => [r * R, y * R]);
+    B.lathe(ln([[1.22, 0.02], [1.36, 0], [1.42, 0.06], [1.4, 0.15], [1.24, 0.22], [1.26, 0.3], [1.42, 0.55], [1.44, 0.85], [1.32, 1.18], [1.06, 1.45], [0.8, 1.58], [0.78, 1.66], [0.6, 1.68], [0, 1.64]]), 36, '#6e3c26', { ...o, pos: H(0, 0.28, 0), color2: '#9a5c36' });
+    for (const [y, k] of [[0.86, 1.445], [1.0, 1.44]]) hoop(B, ctx, y, k, 0.035, '#d8a468', { z, n: 72, wave: (a) => 0.045 * Math.sin(a * 9) }); hoop(B, ctx, 1.36, 1.34, 0.028, '#c08a54', { z });
+    for (const q of [0, PI]) hoop(B, ctx, 0.56, 1.33, 0.06, q ? '#e0bc74' : '#b88c44', { z, n: 110, twist: [22, 0.055, q] });
+    for (const [a, c] of [[0.35, 0], [-0.3, 1], [0.95, 1], [-0.95, 0], [2.2, 0], [-2.1, 1], [3.1, 0]]) { const p = H(Math.sin(a) * 1.44, 0.5, Math.cos(a) * 1.44); if (c) B.box(0.16 * R, 0.34 * R, 0.02 * R, '#fbf6e8', { ...o, pos: [p[0], p[1] - 0.17 * R, p[2]], rot: [0.08, a, 0.08] }); else B.sweep([[0, 0.04, '#4a7a34'], [0.2, 0.075, '#d8321e'], [0.6, 0.07, '#e8442a'], [1, 0.01, '#b81e14']].map(([t, r, col]) => ({ p: [p[0], p[1] - 0.36 * R * t, p[2] + 0.02 * R * Math.sin(t * 3)], r: r * R, col })), { ...o, seg: 8, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); }
+    for (const q of [1, -1]) B.sweep([[1.38, 0.98], [1.6, 0.92], [1.62, 1.12], [1.36, 1.2]].map(([x, y]) => ({ p: H(q * x, y, 0), r: 0.075 * R, col: '#8a5232' })), { ...o, seg: 8, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+  });
+};
+// 산양뿔 띠: 털을 두른 머리띠 양옆에 감긴 뿔
+COSTUME.head.yang = (s) => {
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' };
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, y = 0.6 - 0.1 * Math.cos(a); B.orb(0.135 * R, i % 2 ? '#fdf6e8' : '#e8dcc4', { ...o, pos: headAt(ctx, Math.sin(a) * 1.13, y, Math.cos(a) * 1.1 - 0.05), scale: [1.05, 0.95 + 0.15 * (i % 3 === 0), 1] }, 9, 7); }
+    for (const q of [1, -1]) {
+      const N = 30, C = [1.42, 0.62, -0.12]; B.sweep(Array.from({ length: N + 1 }, (_, i) => { const t = i / N, a = PI * 0.62 + t * TAU * 1.12, rr = lerp(0.72, 0.3, Math.pow(t, 0.8)), w = lerp(0.32, 0.05, Math.pow(t, 0.85)) * (1 + 0.09 * (i % 2)); return { p: headAt(ctx, q * (C[0] - 0.42 + 0.72 * Math.pow(t, 1.25)), C[1] + Math.sin(a) * rr, C[2] + Math.cos(a) * rr), rx: w * 0.86 * R, rz: w * R, col: mix(i % 2 ? '#d8b684' : '#96704a', '#4a3626', t * t * 0.8) }; }), { ...o, seg: 10, ref: [q, 0, 0], capStart: 'round', capEnd: 'round' });
+      const Q = headAt(ctx, q * 0.98, 0.42, 0.55); for (let j = 0; j < 3; j++) B.orb((0.06 - j * 0.008) * R, ['#3aa0b8', '#ffe0a0', '#e8604a'][j], { ...o, pos: [Q[0], Q[1] - j * 0.12 * R, Q[2]] }, 9, 7);
+    }
+    B.orb(0.15 * R, '#3aa0b8', { ...o, pos: headAt(ctx, 0, 0.56, 1.13), scale: [0.9, 1.1, 0.5], color2: '#9ae8f0' }, 12, 9);
+  });
+};
+// 금닭의 볏관: 금관 위로 다섯 갈래 붉은 볏, 뒤로 휘어 내리는 꼬리깃
+COSTUME.head.dak = (s) => {
+  s.rigs.push((d, L) => ({ bones: [['dkA', 'head', 0, L.hc[1] + d.headR * 1.1, L.hc[2] - d.headR * 0.95], ['dkB', 'dkA', 0, d.headR * 0.55, -d.headR * 1.25]], dangles: [{ name: 'dkA', rest: [0, 0.5, -0.8], grav: 0, hold: 1.4, drag: 0.07, k: 44, damp: 4.4, max: 0.4, sway: 0.08 }, { name: 'dkB', rest: [0, -0.7, -0.7], grav: 0.3, hold: 0.7, drag: 0.1, k: 34, damp: 3.8, max: 0.9, sway: 0.2 }] }));
+  const pl = (ctx, u, l, t) => { const a = 0.3 + t * 2.5, rr = 1.05 * l, z = -(1 - Math.cos(a * 0.9)) * rr, y = Math.sin(a - 0.3) * rr * 0.95 - t * t * 0.7 * l; return headAt(ctx, u * 0.16 - z * Math.sin(u * 0.5), 1.05 + y, -0.95 + z * Math.cos(u * 0.5)); };
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, hw = B.rig.world[B.rig.index.head], W = (z) => { const k = cl01((ctx.L.hc[2] - R * 1.6 - z) / (R * 0.8)); return { dkA: 1 - k, dkB: k }; };
+    B.lathe([[1.13, 0], [1.2, 0.02], [1.18, 0.3], [1.1, 0.4], [1.02, 0.4]].map(([r, y]) => [r * R, y * R]), 34, '#f0b63a', { ...o, pos: headAt(ctx, 0, 0.44, -0.07), color2: '#ffe08a' }); hoop(B, ctx, 0.48, 1.2, 0.045, '#fff0b8', { z: -0.07 }); hoop(B, ctx, 0.8, 1.13, 0.04, '#c8842a', { z: -0.07 });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; B.orb(0.06 * R, i % 2 ? '#e8382e' : '#2fae98', { ...o, pos: headAt(ctx, Math.sin(a) * 1.2, 0.64, Math.cos(a) * 1.2 - 0.07), scale: [1, 1.2, 1] }, 8, 6); }
+    // 볏
+    [[0.72, 0.42, 0.5], [0.4, 0.72, 0.28], [0.02, 0.92, 0.0], [-0.36, 0.84, -0.3], [-0.68, 0.58, -0.62]].forEach(([z, l, a]) => B.sweep([[-0.3, 0.16], [0, 0.22], [0.4, 0.17], [0.78, 0.085], [1, 0.012]].map(([t, r], j) => ({ p: headAt(ctx, 0, 0.98 + Math.cos(a) * l * t, z - 0.05 + Math.sin(a) * l * t - 0.12 * t * t), rx: r * R, rz: r * R * 0.42, col: ['#a81c20', '#d8282a', '#f04a34', '#ff7a3a', '#ffc05a'][j] })), { ...o, seg: 9, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }));
+    B.sweep([[0.86, 0.1], [0.4, 0.17], [-0.1, 0.18], [-0.6, 0.16], [-0.9, 0.08]].map(([z, r]) => ({ p: headAt(ctx, 0, 0.98 + 0.12 * (1 - z * z), z - 0.05), rx: r * R, rz: r * R * 0.5, col: '#c8242a' })), { ...o, seg: 8, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    // 꼬리깃 일곱
+    const PAL = [['#0f3a3c', '#1f8a78', '#4ad0b0', '#ffd86a'], ['#6a1418', '#c8282a', '#ff6a2a', '#ffd86a'], ['#8a5418', '#e8a02c', '#ffd86a', '#fff4c0']];
+    for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, l = 1.25 - 0.28 * u * u, cs = PAL[i % 3]; B.sweep(Array.from({ length: 13 }, (_, j) => { const t = j / 12, p = pl(ctx, u, l, t), k = Math.min(2, Math.floor(t * 3)); return { p: [p[0] + hw.x, p[1] + hw.y, p[2] + hw.z], rx: 0.13 * R * Math.pow(Math.sin(PI * (0.12 + 0.85 * t)), 0.55), rz: 0.022 * R, col: mix(cs[k], cs[k + 1], t * 3 - k), w: W(p[2]) }; }), { seg: 6, ref: [Math.cos(u * 0.5), 0, Math.sin(u * 0.5)], capStart: 'flat', capEnd: 'flat' }); }
+  });
+  s.glow.push((G, ctx) => { const R = ctx.d.headR, W = (n) => G.rig.world[G.rig.index[n]], h = W('head'), b = W('dkB'); [[0.72, 0.42, 0.5], [0.4, 0.72, 0.28], [0.02, 0.92, 0], [-0.36, 0.84, -0.3], [-0.68, 0.58, -0.62]].forEach(([z, l, a]) => G.orb(0.05 * R, '#ffe08a', { bone: 'head', pos: headAt(ctx, 0, 0.98 + Math.cos(a) * l * 1.02, z - 0.17 + Math.sin(a) * l * 1.02) }, 8, 6)); for (const i of [1, 3, 5]) { const u = (i - 3) / 3; const p = pl(ctx, u, 1.25 - 0.28 * u * u, 0.95); G.orb(0.07 * R, '#ffd86a', { bone: 'dkB', pos: [p[0] + h.x - b.x, p[1] + h.y - b.y, p[2] + h.z - b.z], scale: [0.8, 1.3, 0.8] }, 8, 6); } });
+};
+// 해바라기 갓: 통째로 얹은 큰 해바라기
+COSTUME.head.haebaragi = (s) => {
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, T = -0.16, o = { bone: 'head' }, P = (r, a, y) => { const z = Math.cos(a) * r; return headAt(ctx, Math.sin(a) * r, 0.78 + y - z * T * -1 * -1, z - 0.1); };
+    const petal = (N, r0, l, w, y0, y1, ph, c0, c1) => { for (let i = 0; i < N; i++) { const a = ((i + ph) / N) * TAU, L1 = l * (0.92 + 0.14 * ((i * 7) % 5) / 5); B.sweep([[0, 0.4], [0.3, 0.92], [0.6, 1], [0.86, 0.6], [1, 0.06]].map(([t, k]) => ({ p: P(r0 + L1 * t, a, lerp(y0, y1, t) + 0.12 * Math.sin(t * PI)), rx: w * k * R, rz: 0.02 * R, col: mix(c0, c1, t) })), { ...o, seg: 6, ref: [Math.cos(a), 0, -Math.sin(a)], capStart: 'flat', capEnd: 'flat' }); } };
+    petal(13, 0.95, 1.2, 0.24, -0.02, -0.34, 0.5, '#4a7a2c', '#a8c85a'); petal(18, 0.92, 1.28, 0.27, 0.05, -0.12, 0, '#e8861a', '#ffd84a'); petal(17, 0.9, 1.05, 0.25, 0.12, 0.12, 0.5, '#f09a1a', '#ffe06a');
+    B.lathe([[1.05, 0], [1.14, 0.12], [1.06, 0.34], [0.8, 0.56], [0.42, 0.68], [0, 0.71]].map(([r, y]) => [r * R, y * R]), 30, '#4a2c1c', { ...o, pos: headAt(ctx, 0, 0.72, -0.1), rot: [T, 0, 0], color2: '#7a4e30' });
+    for (let i = 0; i < 62; i++) { const a = i * 2.39996, r = 1.08 * Math.sqrt((i + 0.5) / 62), y = 0.71 * Math.sqrt(Math.max(0, 1 - Math.pow(r / 1.14, 2.4))); B.orb(0.062 * R, i % 4 === 0 ? '#ffc86a' : i % 2 ? '#a8703a' : '#6a4228', { ...o, pos: P(r, a, y - 0.02), scale: [1, 0.75, 1] }, 6, 5); }
+    for (const q of [1, -1]) B.sweep([[1.0, 0.5, 0.35, 0.05], [1.04, 0.0, 0.42, 0.06], [0.72, -0.62, 0.62, 0.055], [0.1, -1.06, 0.74, 0.05]].map(([x, y, z, w]) => ({ p: headAt(ctx, q * x, y, z), rx: w * R, rz: 0.02 * R, col: '#7ab04a' })), { ...o, seg: 6, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+  });
+};
+// 방울 고깔: 흰 종이 고깔에 꽃 세 송이, 끝에 달랑이는 놋방울
+COSTUME.head.kkokkal = (s) => {
+  s.rigs.push((d, L) => ({ bones: [['kkB', 'head', 0, L.hc[1] + d.headR * 2.75, L.hc[2] - d.headR * 0.62]], dangles: [{ name: 'kkB', rest: [0, -1, -0.15], grav: 1, hold: 0.3, drag: 0.1, k: 44, damp: 3, max: 1.4, sway: 0.2 }] }));
+  s.extras.push((B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, r0 = [[0.42, 1.2, 1.16, -0.05], [0.7, 1.1, 1.06, -0.08], [1.2, 0.78, 0.74, -0.14], [1.8, 0.44, 0.42, -0.26], [2.4, 0.18, 0.17, -0.42], [2.72, 0.05, 0.05, -0.6]];
+    B.sweep(r0.map(([y, rx, rz, z], i) => ({ p: headAt(ctx, 0, y, z), rx: rx * R, rz: rz * R, col: mix('#ffffff', '#d8dcf4', i / 6) })), { ...o, seg: 26, ref: [0, 0, 1], capStart: null, capEnd: 'round', shape: (a) => 1 + 0.035 * Math.abs(Math.cos(a * 2)) });
+    hoop(B, ctx, 0.46, 1.21, 0.075, '#3a4ab0', { z: -0.05 }); hoop(B, ctx, 0.58, 1.17, 0.03, '#ffe08a', { z: -0.05 });
+    for (const [a, c] of [[0, '#ffc83a'], [0.62, '#e8483a'], [-0.62, '#4a7ad8']]) { const p = headAt(ctx, Math.sin(a) * 1.02, 0.86, Math.cos(a) * 1.0 - 0.06); for (let i = 0; i < 6; i++) { const t = (i / 6) * TAU; B.orb(0.12 * R, c, { ...o, pos: [p[0] + Math.cos(t) * 0.13 * R * Math.cos(a), p[1] + Math.sin(t) * 0.13 * R, p[2] - Math.cos(t) * 0.13 * R * Math.sin(a) + 0.02 * R], scale: [1, 1, 0.6] }, 8, 6); } B.orb(0.08 * R, '#fff6d0', { ...o, pos: [p[0] + Math.sin(a) * 0.07 * R, p[1], p[2] + Math.cos(a) * 0.09 * R] }, 8, 6); }
+    // 방울
+    const b = { bone: 'kkB' }; B.tube([0, 0.0, 0], [0, -0.16 * R, 0], 0.02 * R, 0.02 * R, 5, '#e8483a', b); B.orb(0.24 * R, '#d8a03a', { ...b, pos: [0, -0.38 * R, 0], color2: '#ffe08a' }, 16, 12); B.add(new THREE.TorusGeometry(0.235 * R, 0.03 * R, 6, 20), '#fff0b8', { ...b, pos: [0, -0.38 * R, 0], rot: [PI / 2, 0, 0] }); B.box(0.3 * R, 0.045 * R, 0.1 * R, '#2a1210', { ...b, pos: [0, -0.48 * R, 0.19 * R] }); B.box(0.3 * R, 0.045 * R, 0.1 * R, '#2a1210', { ...b, pos: [0, -0.48 * R, -0.19 * R] });
+    for (const q of [1, -1]) B.sweep([[1.06, 0.42, 0.3, 0.05], [1.05, -0.1, 0.34, 0.05], [1.0, -0.75, 0.3, 0.065], [1.02, -1.3, 0.24, 0.075]].map(([x, y, z, w], i) => ({ p: headAt(ctx, q * x, y, z), rx: w * R, rz: 0.018 * R, col: i > 2 ? '#e8483a' : '#ffffff' })), { ...o, seg: 6, ref: [1, 0, 0], capStart: 'round', capEnd: 'flat' });
+  });
+};
+// 해님 이불: 고깔잠모자를 쓰고 업혀 자는 해. 조각이불이 아래로 드리운다
+COSTUME.back.ibul = (s) => {
+  s.rigs.push(() => ({ bones: [['ibA', 'chest', 0, -0.05, -0.2], ['ibB', 'ibA', 0, -0.22, -0.03], ['ibC', 'chest', 0.07, 0.33, -0.23]], dangles: [{ name: 'ibA', rest: [0, -1, -0.2], grav: 0.9, hold: 0.7, drag: 0.1, k: 40, damp: 4.4, max: 0.7, sway: 0.05, limit: (v) => { if (v.z > -0.1) v.z = -0.1; } }, { name: 'ibB', rest: [0, -1, -0.18], grav: 0.8, hold: 0.5, drag: 0.12, k: 34, damp: 4, max: 0.9, sway: 0.08, limit: (v) => { if (v.z > -0.08) v.z = -0.08; } }, { name: 'ibC', rest: [0.7, 0.3, -0.2], grav: 0.5, hold: 0.7, drag: 0.1, k: 30, damp: 3.2, max: 0.9, sway: 0.2 }] }));
+  s.extras.push((B, ctx) => {
+    const c = { bone: 'chest' }, C = [0, 0.13, -0.25], rr = 0.135, P = (a, r, z) => [C[0] + Math.sin(a) * r, C[1] + Math.cos(a) * r, C[2] + z];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, l = i % 2 ? 0.055 : 0.075; B.sweep([[0.85, 0.03], [1.05, 0.028], [1.05 + l / rr, 0.002]].map(([k, w], j) => ({ p: P(a, rr * k, 0.012), rx: w, rz: w * 0.5, col: ['#ff8a2a', '#ffb23e', '#ffe08a'][j] })), { ...c, seg: 7, ref: [Math.cos(a), -Math.sin(a), 0], capStart: 'round', capEnd: 'round' }); }
+    B.orb(rr, '#ff9a34', { ...c, pos: C, scale: [1, 0.98, 0.62], color2: '#ffd45a' }, 26, 18);
+    const F = (x, y, k = 1) => [C[0] + x, C[1] + y, C[2] - rr * 0.62 * Math.sqrt(Math.max(0.05, 1 - (x * x + y * y) / (rr * rr))) * k];
+    for (const q of [1, -1]) { B.sweep(Array.from({ length: 7 }, (_, i) => { const t = i / 6; return { p: F(q * (0.03 + t * 0.045), 0.012 - Math.sin(t * PI) * 0.018, 1.02), r: 0.0052, col: '#6a2a14' }; }), { ...c, seg: 5, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); for (const t of [0.2, 0.5, 0.8]) { const p = F(q * (0.03 + t * 0.045), 0.012 - Math.sin(t * PI) * 0.018, 1.02); B.tube(p, [p[0] + q * (t - 0.3) * 0.012, p[1] - 0.013, p[2] - 0.004], 0.0028, 0.0015, 4, '#6a2a14', c); } B.orb(0.022, '#ff6a4a', { ...c, pos: F(q * 0.082, -0.028, 0.96), scale: [1, 0.62, 0.35] }, 10, 7); }
+    B.orb(0.013, '#8a2a1c', { ...c, pos: F(0, -0.035, 1), scale: [1, 0.8, 0.5] }, 9, 7);
+    // 잠모자
+    B.sweep([[-0.005, 0.205, -0.245, 0.098], [0.004, 0.25, -0.245, 0.078], [0.03, 0.3, -0.24, 0.05], [0.07, 0.33, -0.23, 0.024]].map(([x, y, z, r], i) => ({ p: [x, y, z], rx: r, rz: r * 0.72, col: i % 2 ? '#8f9cff' : '#5a6ad8' })), { ...c, seg: 14, ref: [0, 0, 1], capEnd: 'round' }); B.add(new THREE.TorusGeometry(0.096, 0.016, 7, 26), '#ffffff', { ...c, pos: [-0.005, 0.208, -0.245], rot: [PI / 2, 0, 0], scale: [1, 0.74, 1] });
+    B.sweep([[0, 0, 0, 0.022], [0.045, -0.012, 0, 0.018], [0.075, -0.05, 0, 0.012]].map(([x, y, z, r]) => ({ p: [x, y, z], r, col: '#5a6ad8' })), { bone: 'ibC', seg: 9, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); B.orb(0.028, '#ffffff', { bone: 'ibC', pos: [0.08, -0.07, 0] }, 10, 8);
+    // 조각이불
+    const Q = ['#ffd0dc', '#ffe08a', '#8fd0e8', '#b8e0a0', '#ffffff', '#d8b8f0', '#ffb28a'], nu = 6, nv = 8, pos = [], col = [], idx = [], k = new THREE.Color(), g = new THREE.BufferGeometry(), W = [];
+    const f = (u, v) => { const a = (u - 0.5) * 2, w = 0.2 + 0.07 * v; return [a * w, 0.09 - v * 0.52, -0.2 - 0.1 * (1 - v) * Math.sqrt(1 - a * a * 0.8) - 0.055 - 0.03 * v + 0.05 * a * a - 0.012 * Math.sin(u * 14) * v]; };
+    let n = 0; for (const th of [0, 1]) for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { k.set(th ? '#5a6ad8' : Q[(i * 3 + j * 5) % 7]); const e = 0.0, V = [[i / nu + e, j / nv + e], [(i + 1) / nu - e, j / nv + e], [i / nu + e, (j + 1) / nv - e], [(i + 1) / nu - e, (j + 1) / nv - e]].map(([u, v]) => { const p = f(u, v); if (th) p[2] += 0.014; return p; }); for (const p of V) { pos.push(...p); col.push(k.r, k.g, k.b); W.push(p[1]); } if (th) idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); else idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); n += 4; }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const yc = ctx.L.yC; B.add(g, null, { pos: [0, yc, 0], skin: (x, y) => { const q = y - yc, a = cl01((0.0 - q) / 0.1), b = cl01((-0.2 - q) / 0.12); return { chest: 1 - a, ibA: a * (1 - b), ibB: a * b }; } });
+    for (let j = 1; j < nv; j++) for (const [i0, i1] of [[0, 1]]) B.sweep(Array.from({ length: 9 }, (_, i) => { const p = f(lerp(i0, i1, i / 8), j / nv), a = cl01(-p[1] / 0.1), b = cl01((-0.2 - p[1]) / 0.12); return { p: [p[0], p[1] + yc, p[2] - 0.002], r: 0.0035, col: '#ffffff', w: { chest: 1 - a, ibA: a * (1 - b), ibB: a * b } }; }), { seg: 4, ref: [0, 0, 1] });
+    strap(B, ctx, '#8fd0e8');
+  });
+  s.glow.push((G) => { for (const [x, y, r] of [[0.16, 0.3, 0.011], [0.2, 0.36, 0.015], [0.25, 0.43, 0.019]]) star5(G, [x + 0.02, y, -0.27], r, '#fff0a8', 'z', PI / 2, { bone: 'chest' }); });
+};
+// 유리 꽃신: 맑은 하늘빛 신, 코끝에 유리꽃
+const glassShoe = (B, ctx, ft, a, lit) => {
+  if (!lit) {
+    B.sweep([[-0.07, 0.04], [0.0, 0.052], [0.07, 0.056], [0.14, 0.046], [0.19, 0.018]].map(([z, r]) => ({ p: [0, a + 0.013, z], rx: r, rz: 0.015, col: '#e8f8ff' })), { seg: 10, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    for (const q of [1, -1]) B.sweep([[-0.06, 0.082, 0.044], [0.0, 0.066, 0.052], [0.06, 0.06, 0.043], [0.1, 0.068, 0.018]].map(([z, y, x]) => ({ p: [q * x, a + y, z], r: 0.006, col: '#ffd0f0' })), { seg: 5, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' });
+    B.sweep([[0.12, 0.034, 0.03], [0.17, 0.045, 0.02], [0.2, 0.066, 0.011]].map(([z, y, r]) => ({ p: [0, a + y, z], r, col: '#8fdcff' })), { seg: 8, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    for (let i = 0; i < 6; i++) { const t = (i / 6) * TAU; B.sweep([[0, 0.006], [0.5, 0.013], [1, 0.002]].map(([k, w]) => ({ p: [Math.cos(t) * 0.036 * k, a + 0.088 + Math.sin(t) * 0.034 * k, 0.13 + 0.02 * k + 0.02 * (1 - Math.sin(t)) * k], rx: w, rz: 0.004, col: mix('#ffffff', i % 2 ? '#ffb8e8' : '#b8a8ff', k) })), { seg: 6, bone: ft, ref: [-Math.sin(t), Math.cos(t), 0], capStart: 'flat', capEnd: 'flat' }); }
+    return;
+  }
+  G5(B, ft, a); for (const [x, y, z, r] of [[0.053, 0.036, 0.04, 0.006], [-0.053, 0.036, 0.04, 0.006], [0.046, 0.044, 0.09, 0.0045], [-0.046, 0.044, 0.09, 0.0045]]) B.orb(r, '#ffffff', { bone: ft, pos: [x, a + y, z] }, 6, 5);
+};
+const G5 = (B, ft, a) => { B.orb(0.011, '#fff6c8', { bone: ft, pos: [0, a + 0.09, 0.142] }, 8, 6); for (const q of [1, -1]) B.sweep([[0.02, 0.05, -0.066], [0.045, 0.085, -0.1], [0.085, 0.13, -0.115]].map(([x, y, z], i) => ({ p: [q * x, a + y, z], rx: [0.004, 0.017, 0.002][i], rz: 0.003, col: ['#8fdcff', '#d8f4ff', '#ffffff'][i] })), { seg: 6, bone: ft, ref: [0, 0, 1], capStart: 'flat', capEnd: 'flat' }); };
+COSTUME.feet.yuri = { set: { boots: '#a8e8ff', sole: '#e8f8ff' }, fn: eachFoot((B, ctx, S, ft, sx, a) => glassShoe(B, ctx, ft, a, false)), glow: eachFoot((B, ctx, S, ft, sx, a) => glassShoe(B, ctx, ft, a, true)) };
 
 // ---- 나비 날개
 const WING = [

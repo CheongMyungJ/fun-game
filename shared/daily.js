@@ -7,7 +7,7 @@ import { MAX_LEVEL } from './constants.js';
 export { dayKey, msToNextDay } from './day.js';
 
 // 레벨에 맞는 사냥감
-const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangseung'], [12, 'fox'], [14, 'imugi'], [16, 'statue'], [18, 'shadowtiger'], [22, 'yacha'], [24, 'geuseundae'], [25, 'heojaebi'], [26, 'bulgae'], [27, 'gale'], [28, 'susal'], [29, 'topge'], [30, 'nundo'], [31, 'snowman'], [32, 'frostwolf'], [33, 'changgwi'], [34, 'toad'], [35, 'icedeer'], [37, 'spearman'], [38, 'bowman'], [38, 'yagwang'], [39, 'moonrabbit'], [39, 'ropesnake'], [40, 'mimictiger'], [41, 'starling'], [42, 'starox'], [43, 'jelly'], [44, 'dolman'], [45, 'silkspider'], [46, 'crowman'], [48, 'murk'], [49, 'eyelamp']];
+const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangseung'], [10, 'potcrab'], [12, 'fox'], [14, 'imugi'], [16, 'statue'], [18, 'shadowtiger'], [22, 'yacha'], [24, 'geuseundae'], [25, 'heojaebi'], [26, 'bulgae'], [27, 'gale'], [28, 'susal'], [29, 'topge'], [30, 'nundo'], [31, 'snowman'], [32, 'frostwolf'], [33, 'changgwi'], [34, 'toad'], [35, 'icedeer'], [35, 'walrus'], [36, 'ram'], [37, 'spearman'], [38, 'bowman'], [38, 'yagwang'], [38, 'gamneo'], [39, 'redfly'], [39, 'moonrabbit'], [39, 'ropesnake'], [40, 'mimictiger'], [40, 'sunpuppet'], [40, 'longman'], [41, 'starling'], [42, 'starox'], [43, 'jelly'], [44, 'dolman'], [44, 'bonefish'], [45, 'silkspider'], [45, 'bellghost'], [46, 'crowman'], [47, 'glasshog'], [48, 'murk'], [49, 'eyelamp']];
 
 function seedOf(day) { let h = 7; for (const c of day) h = (h * 31 + c.charCodeAt(0)) | 0; return h >>> 0; }
 

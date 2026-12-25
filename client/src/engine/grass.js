@@ -7,7 +7,7 @@ import { wildAt } from '@shared/forms.js';
 import { SPOTS } from '@shared/nm/spots.js';
 import { JINE } from '@shared/jine.js';
 import { ringDist } from '@shared/ring.js';
-import { biomeAt, deckHeight, inBounds, REED, REED_CAMP, SORGHUM, FALL } from '@shared/world.js';
+import { biomeAt, deckHeight, inBounds, REED, REED_CAMP, SORGHUM, FALL, SUNHILL, ISLE } from '@shared/world.js';
 import { hash2, vnoise, smoothstep } from '@shared/noise.js';
 
 const CELL = 8;
@@ -37,6 +37,10 @@ const BIOME = {
   // 해거름: 마른 금빛 풀, 달맞이꽃이 핀 골, 이끼 낀 숲, 붉은 밭두렁
   dusk: { d: 0.8, h: 1.1, f: 0.6, cols: ['#ffd06a', '#ff9a5a', '#ffffff'] }, passes: { d: 0.55, h: 0.95, f: 0.45, cols: ['#ffb45e', '#e6d2ff'] },
   mill: { d: 0.8, h: 0.9, f: 1, cols: ['#fff3a0', '#ffffff', '#fff9d0'] }, ropewood: { d: 0.4, h: 0.85, f: 0.25, cols: ['#d8c8ff', '#b8a0d0'] }, sorghum: { d: 0.4, h: 1, f: 0.4, cols: ['#ff5a48', '#ffb45e'] },
+  strand: { d: 0.35, h: 1.05, f: 0.5, cols: ['#ff8fb4', '#ffffff'] }, salt: { d: 0.18, h: 0.7, f: 0.6, cols: ['#ff6a6a', '#ffb0b0'] }, kite: { d: 0.95, h: 0.85, f: 1, cols: ['#ffffff', '#ffe36a', '#ffb8d8'] },
+  goat: { d: 0.5, h: 0.75, f: 0.7, cols: ['#ffffff', '#d8c4ff', '#ffe27a'] }, floe: { d: 0.16, h: 0.7, f: 0.4, cols: ['#ffffff', '#bcd6ff'] },
+  gamgol: { d: 0.6, h: 0.9, f: 0.4, cols: ['#ffb45e', '#ffffff'] }, sunhill: { d: 0.75, h: 0.9, f: 0.7, cols: ['#ffd84a', '#ffffff'] }, longshade: { d: 0.5, h: 1.2, f: 0.25, cols: ['#ffb45e', '#e0b8d0'] }, isle: { d: 0.6, h: 0.9, f: 1, cols: ['#ffe24a', '#ffb030', '#fff6c0'] },
+  whale: { d: 0.3, h: 0.8, f: 0.7, cols: ['#ffffff', '#bcd0ff'] }, bells: { d: 0.75, h: 1, f: 1, cols: ['#b8a0ff', '#e8dcff', '#ffe9a8'] }, glassy: { d: 0.5, h: 1.05, f: 0.8, cols: ['#b8fff0', '#ffffff'] }, wish: { d: 0.8, h: 0.9, f: 1, cols: ['#ffd0ec', '#ffffff', '#ffe9a8'] }, dials: { d: 0.4, h: 0.75, f: 0.8, cols: ['#ffeb9a', '#cfe0ff'] },
   altar: { d: 0.16, h: 0.6, f: 0.5, cols: ['#fff3c0', '#ffffff'] },
   // 미리내: 별빛 어린 푸른 풀과 스스로 빛나는 잔꽃
   miri: { d: 0.8, h: 1.05, f: 0.9, cols: ['#fff6c8', '#d8e4ff', '#ffffff'] }, starfield: { d: 0.75, h: 1, f: 1, cols: ['#ffeb9a', '#ffffff', '#cfe0ff'] }, fords: { d: 0.85, h: 1.3, f: 0.7, cols: ['#b8fff0', '#ffffff'] },
@@ -151,6 +155,22 @@ function sorghumGeometry() {
   const R = [[H - 0.06, 0.02, 0.5], [H + 0.08, 0.085, 0.72], [H + 0.24, 0.1, 1], [H + 0.38, 0.055, 1.25], [H + 0.45, 0.004, 1.4]], N = 5, o = pos.length / 3;
   for (const [y, r, k] of R) for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2 + y * 3, b = r * (1 + (i % 2) * 0.22), lean = Math.max(0, y - H) * 0.22; push(pos, Math.sin(a) * b + lean, y - lean * 0.25, Math.cos(a) * b); const q = k * (i % 2 ? 0.86 : 1.06); push(col, 0.62 * q, 0.13 * q, 0.07 * q); push(mixA, 0); }
   for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < N; i++) { const a = o + j * N + i, b = o + j * N + ((i + 1) % N); push(idx, a, b, a + N, b, b + N, a + N); }
+  return finish(pos, col, mixA, idx);
+}
+
+// 해바라기: 굵은 대, 넓은 잎 넷, 커다란 꽃 한 송이. 꽃은 +z 를 보고 살짝 고개를 숙인다
+function sunflowerGeometry() {
+  const pos = [], col = [], mixA = [], idx = [], H = 1.5, T = 0.32, c0 = Math.cos(T), s0 = Math.sin(T);
+  for (const a of [0, 1.57]) { const sx = Math.cos(a) * 0.026, sz = -Math.sin(a) * 0.026, o = pos.length / 3; push(pos, -sx, 0, -sz, sx, 0, sz, -sx * 0.7, H, -sz * 0.7 - 0.02, sx * 0.7, H, sz * 0.7 - 0.02); for (const k of [0.5, 0.5, 0.86, 0.86]) push(col, 0.42 * k, 0.62 * k, 0.24 * k); push(mixA, 0.2, 0.2, 0.2, 0.2); push(idx, o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  [[0.42, 1.1, 0.42], [0.62, 4.0, 0.44], [0.86, 2.4, 0.38], [1.06, 5.3, 0.32]].forEach(([y, a, L], n) => {
+    const dx = Math.sin(a), dz = Math.cos(a), sx = dz, sz = -dx, o = pos.length / 3;
+    [[0.04, 0.02, 0.012], [0.4, 0.16, 0.15], [0.78, 0.1, 0.1], [1.05, -0.1, 0.004]].forEach(([t, up, w], i) => { const c = 0.7 + i * 0.14 + n * 0.04; push(pos, dx * L * t - sx * w, y + up * L, dz * L * t - sz * w, dx * L * t + sx * w, y + up * L + 0.02, dz * L * t + sz * w); push(col, 0.28 * c, 0.5 * c, 0.16 * c, 0.4 * c, 0.66 * c, 0.22 * c); push(mixA, 0.12, 0.12); if (i) { const q = o + i * 2; push(idx, q - 2, q - 1, q, q - 1, q + 1, q); } });
+  });
+  // 꽃: 겹으로 돌려난 꽃잎과 볼록한 씨방. 뒤에서는 꽃받침이 보인다
+  const at = (x, y, z) => { push(pos, x, H + 0.06 + y * c0 - z * s0, 0.05 + z * c0 + y * s0 * -1 + 0.02); };
+  for (const [n, r, w, z, k, off] of [[13, 0.35, 0.062, 0.0, 0.86, 0], [13, 0.31, 0.056, 0.024, 1.05, 0.24]]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off, x = Math.sin(a), y = Math.cos(a), o = pos.length / 3; at(x * 0.1 - y * w * 0.7, y * 0.1 + x * w * 0.7, z); at(x * 0.1 + y * w * 0.7, y * 0.1 - x * w * 0.7, z); at(x * r * 0.72 - y * w, y * r * 0.72 + x * w, z + 0.03); at(x * r * 0.72 + y * w, y * r * 0.72 - x * w, z + 0.03); at(x * r, y * r, z + 0.005); for (const q of [0.82, 0.82, 1, 1, 1.12]) push(col, 1.0 * q * k, 0.62 * q * k, 0.05 * q * k); push(mixA, 0, 0, 0, 0, 0); push(idx, o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
+  { const o = pos.length / 3, N = 9; at(0, 0, 0.075); push(col, 0.2, 0.1, 0.03); push(mixA, 0); for (const [r, z, q] of [[0.075, 0.066, 0.75], [0.135, 0.03, 1.3]]) for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; at(Math.sin(a) * r, Math.cos(a) * r, z); push(col, 0.24 * q, 0.12 * q, 0.03 * q); push(mixA, 0); } for (let i = 0; i < N; i++) { const j = (i + 1) % N; push(idx, o, o + 1 + i, o + 1 + j, o + 1 + i, o + 1 + N + i, o + 1 + j, o + 1 + j, o + 1 + N + i, o + 1 + N + j); } }
+  { const o = pos.length / 3, N = 8; at(0, 0, -0.07); push(col, 0.3, 0.5, 0.16); push(mixA, 0.1); for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, r = i % 2 ? 0.2 : 0.13; at(Math.sin(a) * r, Math.cos(a) * r, -0.012); push(col, 0.3, 0.52, 0.18); push(mixA, 0.1); } for (let i = 0; i < N; i++) push(idx, o, o + 1 + ((i + 1) % N), o + 1 + i); }
   return finish(pos, col, mixA, idx);
 }
 
@@ -344,6 +364,9 @@ const BRUSH = {
   north: [0.12, '#6f9468'], snowfield: [0.12, '#7fa66a'], birch: [0.55, '#a89a4e'], spring: [0.7, '#8a8a4a'], cliff: [0.12, '#7a8a94'], peak: [0.14, '#6f8a84'], fortress: [0, '#7a8a9a'],
   dusk: [0.2, '#a08a48'], passes: [0.3, '#96884a'], mill: [0.35, '#7fa282'], ropewood: [0.75, '#5a6a44'], sorghum: [0.16, '#9a6a3e'], sky: [0, '#c8b8a0'],
   miri: [0.22, '#6a80c4'], starfield: [0.14, '#7a8cd4'], fords: [0.4, '#58a8b4'], dolmens: [0.2, '#8478bc'], loom: [0.55, '#b088cc'], crows: [0.24, '#5a588c'], nightend: [0.2, '#443a6c'], night: [0, '#443a6c'],
+  strand: [0.1, '#a8a05c'], salt: [0.06, '#b06a5a'], kite: [0.1, '#6aa844'], goat: [0.12, '#6f8a6a'], floe: [0.05, '#7f9aa4'],
+  gamgol: [0.35, '#a07a3a'], sunhill: [0.1, '#8a9a3e'], longshade: [0.16, '#a08448'], isle: [0.2, '#c08a34'],
+  whale: [0.08, '#7f8cc0'], bells: [0.25, '#7a70bc'], glassy: [0.3, '#58a8a8'], wish: [0.25, '#8f8ad0'], dials: [0.06, '#7078b4'],
   temple: [0.5, '#6f9a56'], palace: [0, '#7ac0b0'], shoal: [0, '#7d8a5a'], forge: [0, '#6a4a4a'],
 };
 for (const k in BRUSH) BRUSH[k] = { d: BRUSH[k][0], c: lin(BRUSH[k][1]) };
@@ -396,6 +419,23 @@ function fillSusu(cx, cz, tuft, tint, start, K) {
   }
 }
 
+// 해바라기밭: 모두 해 걸린 섬 쪽을 본다. 고개를 돌린 몇 송이만 빼고
+const SUN_C = lin('#8fae4a');
+const sunField = (x, z) => { const u = x * 0.46 + z * 0.89, v = z * 0.46 - x * 0.89; return smoothstep(0.36, 0.44, vnoise(u / 24, v / 15, 58)) * smoothstep(SUNHILL.r + 4, SUNHILL.r - 14, Math.hypot(x - SUNHILL.x, z - SUNHILL.z)); };
+function fillSun(cx, cz, tuft, tint, start, K) {
+  const x0 = cx * CELL, z0 = cz * CELL, NR = 4, n = Math.min(K, 20), per = n / NR;
+  for (let i = 0; i < K; i++) {
+    const o = (start + i) * 4; tuft[o + 3] = 0; if (i >= n) continue;
+    const row = i % NR, j = Math.floor(i / NR), u = hash2(cx * 73 + i, cz * 83 - i, 63), v = hash2(cx * 37 - i, cz * 67 + i, 64);
+    const x = x0 + ((row + 0.5) / NR) * CELL + (u - 0.5) * 0.5, z = z0 + ((j + 0.15 + v * 0.7) / per) * CELL;
+    if (u * 0.6 > sunField(x, z) || !grow(x, z, _gi)) continue;
+    const h = heightAt(x, z); if (h < 1.2) continue;
+    tuft[o] = x; tuft[o + 1] = h - 0.04; tuft[o + 2] = z; tuft[o + 3] = 0.86 + v * 0.42;
+    const k = 0.9 + u * 0.25; tint[o] = SUN_C[0] * k * 1.5; tint[o + 1] = SUN_C[1] * k * 1.5; tint[o + 2] = SUN_C[2] * k * 1.5;
+    tint[o + 3] = 2 + i + (Math.atan2(ISLE.tree[0] - x, ISLE.tree[1] - z) + (v - 0.5) * 0.5) / (Math.PI * 2) + (u < 0.012 ? 0.5 : 0);
+  }
+}
+
 // ---------------------------------------------------------------- 바깥에서 쓰는 것
 export class Grass {
   constructor(scene, quality = 'mid') {
@@ -417,9 +457,10 @@ export class Grass {
       new Layer(brushGeometry(), this.mat, t.brush, fillBrush),
       new Layer(reedGeometry(), this.mat, t.reed, fillReed),
       new Layer(sorghumGeometry(), this.mat, t.reed, fillSusu),
+      new Layer(sunflowerGeometry(), this.mat, t.reed, fillSun),
     ];
     // 한 땅에만 자라는 것: 그 땅에서 멀면 겹이 통째로 쉰다
-    this.local = [[this.layers[3], REED], [this.layers[4], SORGHUM]].map(([l, at]) => ({ l, at, on: false }));
+    this.local = [[this.layers[3], REED], [this.layers[4], SORGHUM], [this.layers[5], SUNHILL]].map(([l, at]) => ({ l, at, on: false }));
     for (const l of this.layers) l.build(this.scene, t.r);
     this.shared.uRange.value.set(Math.min(11, t.far * 0.4), t.far);
     this.cx = null;

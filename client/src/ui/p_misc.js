@@ -77,8 +77,8 @@ export function mapPanel(ctx) {
       const marks = [];
       for (const n of NPCS.filter((n) => here(n) && npcHere(n, state.quests.done || []))) marks.push(place(h('i', { class: 'map-npc' }), n.x, n.z));
       for (const z of ZONES.filter(here)) {
-        marks.push(place(h('button', { class: `map-zone ${levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          z.name, h('small', null, lvText(z.lv))), z.x, z.z));
+        marks.push(place(h('button', { class: `map-zone ${z.calm ? 'rest' : levelClass(z.lv)}` + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
+          z.name, z.calm ? null : h('small', null, lvText(z.lv))), z.x, z.z));
       }
       if (land === LANDS[0]) {
         marks.push(place(h('span', { class: 'map-water' }, LAKE.name), LAKE.x, LAKE.z));
@@ -135,8 +135,9 @@ export function mapPanel(ctx) {
           focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id && npcHere(n, state.quests.done || [])).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
         here(REED_CAMP) ? h('div', { class: 'map-row' }, h('b', null, '벼랑 주막', h('small', null, ' 바람벌의 쉼터')), goBtn(REED_CAMP.x, REED_CAMP.z, '벼랑 주막')) : null,
         h('h4', null, '사냥터'),
-        ZONES.filter(here).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
+        ZONES.filter((z) => here(z) && !z.calm).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
           h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, lvText(z.lv)), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
+        ZONES.some((z) => here(z) && z.calm) ? [h('h4', null, '쉬어 가는 곳'), ZONES.filter((z) => here(z) && z.calm).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) }, h('b', null, z.name), h('span', { class: 'chip' }, '몬스터 없음'), focus === z.id ? goBtn(z.x, z.z, z.name) : null))] : null,
         h('h4', null, '우두머리'), bosses,
         h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));
       return h('div', { class: 'map' }, map, legend);

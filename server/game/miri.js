@@ -80,6 +80,8 @@ function gazeTick(world, m, now, dt) {
   if (m.grow <= 0) m.peak = 0;
   setForm(world, m, Math.round(m.grow * 10));
 }
+// 긴 그림자: 해는 동쪽 바다에 걸려 있다. 해를 등지고 선 쪽에서 맞으면 그림자가 짧아져 더 아프다
+export const sunlit = (m, p) => (m.def.sun && p.x - m.x > 0.55 * Math.hypot(p.x - m.x, p.z - m.z) ? 1 + m.def.sun : 1);
 export const thick = (m) => 1 - R.thick * (m.grow || 0);
 
 export function miriTick(world, m, now, dt) { if (m.def.link) boltTick(world, m, now); else if (m.def.gaze) gazeTick(world, m, now, dt); }

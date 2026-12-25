@@ -1,6 +1,6 @@
 // 지형: 높이 캐시, 청크 메시, 물.
 import * as THREE from 'three';
-import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, isMiri, landNo, galaxyDist, NIGHT, CRATERS, DIPPER, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, MILL } from '@shared/world.js';
+import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, isMiri, landNo, galaxyDist, NIGHT, CRATERS, DIPPER, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, MILL, ISLE, PYRE, DIALS } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
 import { SPOTS } from '@shared/nm/spots.js';
@@ -82,6 +82,11 @@ const COL = {
   // 미리내: 별빛을 먹고 자란 푸른 풀, 별똥에 그을린 구덩이와 별가루, 옥빛 여울, 비단 풀빛 골, 먹빛 벼랑
   miri: lin('#86b2c0'), starfield: lin('#8b98da'), fords: lin('#74b4c4'), dolmens: lin('#9aa4c4'), loom: lin('#c0a0d0'), crows: lin('#7a78a6'), nightend: lin('#4c4472'), dnight: lin('#5a4e62'),
   stardust: lin('#d9cff6'), glass: lin('#ffe2a0'), burn: lin('#4c426e'), slate: lin('#66629a'), void: lin('#120c24'), starbed: lin('#4a48b0'), starway: lin('#8d84b4'), mossy: lin('#8fa8b4'),
+  // 새 바닷가: 모래톱 풀, 소금기 밴 땅, 연 날리는 언덕, 산양의 고원, 물범 곶, 감나무 골, 해바라기 언덕, 그림자 벌, 해 걸린 섬
+  strand: lin('#cdbd7c'), salt: lin('#b9bb92'), saltcrust: lin('#efeadc'), kite: lin('#94c866'), beach: lin('#ecd9a4'), goat: lin('#93a588'), floe: lin('#b4cad6'), floeice: lin('#d2ebf5'),
+  gamgol: lin('#bfa058'), sunhill: lin('#a8b456'), longshade: lin('#c2a572'), isle: lin('#ecc46e'), glow: lin('#ffdf96'), seared: lin('#d98a4a'),
+  // 미리내의 조각들: 뼛가루 내려앉은 벌, 종소리 언덕, 유리 숲, 소원 언덕, 별시계 마당
+  whale: lin('#a3b2cc'), bone: lin('#e2deea'), bells: lin('#9a96cc'), glassy: lin('#8cc4c8'), frit: lin('#c4f0ea'), wish: lin('#b2b4e2'), dials: lin('#9298c6'),
   reed: lin('#bdb468'), nether: lin('#8f7672'), altar: lin('#b4b890'), scorch: lin('#5e4a4c'), slab: lin('#cdc3b0'), slab2: lin('#a99f90'),
 };
 // 수숫골은 멈춘 해시계에서 번지는 햇살 무늬 전돌, 별나루는 별자리를 새긴 검푸른 판돌이다
@@ -92,7 +97,7 @@ const tmp = [0, 0, 0];
 function mix(a, b, t) { tmp[0] = a[0] + (b[0] - a[0]) * t; tmp[1] = a[1] + (b[1] - a[1]) * t; tmp[2] = a[2] + (b[2] - a[2]) * t; return tmp; }
 
 // 숲 바닥(낙엽·솔잎이 깔린 짙은 땅)이 되는 정도
-const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4, ropewood: 1, passes: 0.35, mill: 0.2, loom: 0.3, crows: 0.5, nightend: 0.8 };
+const FLOOR = { pine: 1, bamboo: 0.8, maple: 1, ruins: 0.35, hill: 0.6, marsh: 0.5, nether: 0.5, birch: 0.9, spring: 0.4, ropewood: 1, passes: 0.35, mill: 0.2, loom: 0.3, crows: 0.5, nightend: 0.8, gamgol: 0.7, bells: 0.25 };
 // out: [풀 r,g,b, 맨땅 r,g,b, 맨땅 정도, 판돌, 그을린 판돌(대장간), 바위, 숲 바닥]
 const _gc = new Float32Array(11);
 function colorAt(x, z, h, slope, out = _gc) {
@@ -117,7 +122,10 @@ function colorAt(x, z, h, slope, out = _gc) {
   let oc = COL.rock, ow = slope > 0.5 ? smoothstep(0.5, 0.9, slope) : 0;
   // 저승 어귀: 군데군데 검게 그을린 땅
   if (bi.biome === 'nether') { const w = smoothstep(0.56, 0.68, vnoise(x / 9, z / 9, 91)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = COL.scorch; } }
+  // 모래톱과 소금밭: 풀 사이로 모래가 드러나고, 소금밭은 하얗게 버캐가 앉았다
+  if (bi.biome === 'strand' || bi.biome === 'salt') { const s = bi.biome === 'salt', w = smoothstep(s ? 0.36 : 0.44, s ? 0.56 : 0.6, vnoise(x / 8, z / 8, 121)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = s ? COL.saltcrust : COL.beach; } }
   if (north) {
+    if (bi.biome === 'floe') { const w = smoothstep(0.5, 0.62, vnoise(x / 10, z / 10, 122)) * smoothstep(0, 0.3, bi.w) * 0.9; if (w > ow) { ow = w; oc = COL.floeice; } }
     // 하늘못 둘레의 얼음 깔린 바위, 얼음못, 더운샘 가의 누런 물때
     for (const p of ICE) { const w = smoothstep(p.r + 3, p.r - 1, Math.hypot(x - p.x, z - p.z)); if (w > ow) { ow = w; oc = COL.ice; } }
     if (bi.biome === 'spring') for (const p of SPRINGS) {
@@ -132,6 +140,11 @@ function colorAt(x, z, h, slope, out = _gc) {
     if (bi.biome === 'passes') { const w = smoothstep(0.56, 0.7, n9) * w0 * 0.85; if (w > ow) { ow = w; oc = COL.pebble; } }
     if (bi.biome === 'ropewood') { const w = smoothstep(0.6, 0.72, n9) * w0 * 0.8; if (w > ow) { ow = w; oc = COL.ash; } }
     if (bi.biome === 'sorghum') { const w = smoothstep(0.42, 0.58, n9 * 0.6 + n4 * 0.4) * w0 * 0.72; if (w > ow) { ow = w; oc = COL.tilled; } }
+    if (bi.biome === 'longshade') { const w = smoothstep(0.55, 0.7, n9) * w0 * 0.7; if (w > ow) { ow = w; oc = COL.pebble; } }
+    // 해 걸린 섬: 해나무에 다가갈수록 땅이 달아올라 밝아진다
+    if (bi.biome === 'isle') { const d = Math.hypot(x - ISLE.tree[0], z - ISLE.tree[1]) + (n4 - 0.5) * 7, w = smoothstep(32, 8, d) * 0.95; if (w > ow) { ow = w; oc = mix(COL.seared, COL.glow, smoothstep(22, 7, d)).slice(); } }
+    // 달집터: 해마다 태운 자리라 둥글게 검다
+    { const d = Math.hypot(x - PYRE[0], z - PYRE[1]) + (n4 - 0.5) * 2; if (d < 11) { const w = smoothstep(9.5, 5.5, d) * 0.9; if (w > ow) { ow = w; oc = COL.ash; } } }
     // 달그림자 못 둘레의 흰 모래
     const dp = Math.hypot(x - MILL.x, z - MILL.z) - MILL.pond;
     if (dp < 9) { const w = smoothstep(7.5, 3, dp + (n4 - 0.5) * 3); if (w > ow) { ow = w; oc = COL.moonsand; } }
@@ -142,6 +155,10 @@ function colorAt(x, z, h, slope, out = _gc) {
   if (miri) {
     const w0 = smoothstep(0, 0.3, bi.w), n9 = vnoise(x / 9, z / 9, 111), n4 = vnoise(x / 4, z / 4, 112), put = (w, col) => { if (w > ow) { ow = w; oc = col; } };
     // 벼랑의 먹빛 너럭바위, 어둠에 물든 땅
+    if (bi.biome === 'whale') put(smoothstep(0.48, 0.62, n9) * w0 * 0.85, COL.bone);
+    if (bi.biome === 'glassy') put(smoothstep(0.54, 0.66, n9) * w0 * 0.85, COL.frit);
+    if (bi.biome === 'dials') put(smoothstep(24, 19, Math.hypot(x - DIALS.at[0], z - DIALS.at[1]) + (n4 - 0.5) * 2) * 0.95, COL.starway);
+    if (bi.biome === 'bells') put(smoothstep(0.6, 0.7, n9) * w0 * 0.6, COL.slate);
     if (bi.biome === 'crows') put(smoothstep(0.5, 0.64, n9) * w0 * 0.85, COL.slate);
     if (bi.biome === 'nightend') { const d = Math.hypot(x - NIGHT.x, z - NIGHT.z); put(Math.max(smoothstep(0.52, 0.66, n9) * w0 * 0.8, smoothstep(NIGHT.hole + 13, NIGHT.hole - 2, d + (n4 - 0.5) * 9)), mix(COL.burn, COL.void, smoothstep(NIGHT.hole + 10, NIGHT.hole - 6, d + (n4 - 0.5) * 5)).slice()); }
     if (bi.biome === 'dolmens') { let q = 99; for (const [a, b] of DIPPER) q = Math.min(q, Math.hypot(x - a, z - b)); put(smoothstep(7.5, 4, q + (n4 - 0.5) * 4) * 0.8, COL.mossy); }

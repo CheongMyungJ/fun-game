@@ -4,7 +4,7 @@
 import { fbm, vnoise, smoothstep, lerp, distToPolyline, distToSegment, mulberry32, clamp } from './noise.js';
 import { MAX_WADE_DEPTH } from './constants.js';
 import { dungeonAt, dungeonHeight } from './dungeons.js';
-import { coastDist, SHAPES } from './coast.js';
+import { coastDist, SHAPES, SUN_ISLE } from './coast.js';
 import { stoneTop } from './stones.js';
 import { onSpot } from './nm/spots.js';
 import { inJine, JINE_PLACE, jineGround } from './jine.js';
@@ -119,6 +119,9 @@ export const ROADS = [
   [[130, -340], [82, -382], [22, -410]],
   [[300, -20], [326, -44], [351, -70], [384, -96], [420, -120], [452, -146]],                // 바람벌
   [[384, -96], [414, -76], [440, -46], [449, -14]],
+  [[-338, -178], [-374, -176], [-416, -170], [-466, -150], [-506, -104], [-519, -40], [-509, 30], [-482, 84], [-467, 140], [-482, 184]],      // 범꼬리
+  [[-160, 240], [-216, 286], [-284, 326], [-318, 376], [-320, 426]],                                                                          // 뒷발: 소금밭
+  [[0, 250], [-14, 292], [-58, 332], [-104, 358], [-112, 402], [-94, 440], [-72, 448]], [[-14, 292], [30, 332], [88, 350], [130, 392], [150, 436], [152, 470]],      // 앞발: 연 언덕과 모래성 물가
 ];
 // 흰뫼의 길
 const ROADS_N = [
@@ -129,7 +132,7 @@ const ROADS_N = [
   [[10, -902], [60, -880], [98, -845], [128, -800], [150, -782]],
   [[60, -880], [108, -950], ...ends('claw2'), [236, -978]],
   [[246, -930], [290, -900], ...ends('claw3'), [408, -864], [404, -810], [352, -772], [290, -760], [212, -778]],
-  [[-226, -900], [-292, -884], [-356, -902], [-414, -944], [-440, -1002]],
+  [[-226, -900], [-292, -884], [-356, -902], [-414, -944], [-434, -986]],
 ];
 // 미리내: 하늘에 난 구멍으로 별이 쏟아져 내린 밤의 땅. 은하가 땅 위로 흐르고, 북쪽 끝에는 별빛이 닿지 않는 어둠이 고여 있다
 export const STARFIELD = { x: -92, z: -2124, r: 62 };                                  // 별밭
@@ -141,6 +144,23 @@ export const NIGHT = { x: 54, z: -2354, r: 60, hole: 15 };                      
 // 땅 위로 흐르는 은하. 깊어서 여울 세 곳으로만 건넌다
 export const GALAXY = [[-330, -2214], [-224, -2202], [-164, -2184], [-112, -2188], [-58, -2204], [0, -2186], [52, -2176], [106, -2196], [164, -2214], [224, -2204], [330, -2220]];
 export const GAL_FORDS = [[-112, -2182], [0, -2180], [106, -2203]];
+// 새로 드러난 땅들: 바닷가의 모양을 따라 저마다 볼거리가 하나씩 있다(shared/sights.js)
+export const TAIL = { x: -506, z: 26, r: 112, light: [-499, 196] };                    // 범꼬리 모래톱과 그 끝의 등대
+export const SALT = { x: -312, z: 452, r: 58 };                                        // 소금밭(뒷발)
+export const KITE = { x: -70, z: 446, r: 48 };                                         // 연 언덕(앞발)
+export const DUNE = { x: 158, z: 470, r: 54, castle: [148, 484] };                     // 모래성 물가
+export const GOAT = { x: -414, z: -976, r: 94, arch: [-446, -1000] };                  // 산양 고원과 바람 문
+export const FLOE = { x: 400, z: -872, r: 84, ship: [398, -968], rock: [430, -838] };  // 물범 곶
+export const GAMGOL = { x: 200, z: -1456, r: 66 };                                     // 감나무 골(남쪽 뿔)
+export const SUNHILL = { x: 214, z: -1838, r: 66 };                                    // 해바라기 언덕(북쪽 뿔)
+export const LONGSHADE = { x: -206, z: -1690, r: 60 };                                 // 긴 그림자 벌
+export const ISLE = { x: SUN_ISLE.x, z: SUN_ISLE.z, r: 54, tree: [301, -1652], roost: [328, -1662] };   // 해 걸린 섬
+export const PYRE = [30, -1640];                                                       // 달집
+export const WHALE = { x: -246, z: -2112, r: 58 };                                     // 고래뼈 벌
+export const BELLS = { x: 250, z: -2122, r: 60, frame: [254, -2142] };                 // 종소리 언덕
+export const GLASS = { x: -256, z: -2294, r: 64 };                                     // 유리 숲
+export const WISH = { x: 262, z: -2298, r: 54, tree: [268, -2304] };                   // 소원 언덕
+export const DIALS = { x: -8, z: -2256, r: 46, at: [-10, -2264] };                     // 별시계 마당
 // 별이 떨어져 파인 자리 [x, z, 반지름]
 export const CRATERS = [[-88, -2084, 7], [-104, -2094, 6], [-128, -2120, 8], [-82, -2140, 6.5], [-108, -2152, 7], [-114, -2068, 5.5], [90, -2130, 6]];
 // 북두칠성을 본떠 놓인 고인돌 일곱. 첫째 별부터 차례로
@@ -167,7 +187,7 @@ const ROADS_M = [
   [[-118, -2242], ...ends('s_lm'), [0, -2246], ...ends('s_ms'), [124, -2252]],
   [[-78, -2340], ...ends('s_cn'), [62, -2336]],
   [[-94, -2116], ...ends('s_west'), [-244, -2132], ...ends('s_wn'), [-250, -2284], ...ends('s_ln').reverse(), [-118, -2242]],
-  [[98, -2128], ...ends('s_east'), [250, -2122], ...ends('s_en'), [262, -2288], ...ends('s_se').reverse(), [150, -2274], [126, -2269], [116, -2268]],
+  [[98, -2128], ...ends('s_east'), [250, -2122], [264, -2133], [264, -2154], ...ends('s_en'), [262, -2288], ...ends('s_se').reverse(), [150, -2274], [126, -2269], [116, -2268]],
 ];
 ROADS.push(...ROADS_N, ...ROADS_D, ...ROADS_M);
 // 열두 고개의 돌무더기: 고갯길을 따라 고르게 열둘
@@ -419,7 +439,13 @@ export const ZONES = [
   { id: 'hill', name: '호랑이언덕', x: 0, z: -255, r: 125, biome: 'hill', lv: [18, 20] },
   { id: 'nether', name: '저승 어귀', x: NETHER.x, z: NETHER.z, r: NETHER.r, biome: 'nether', lv: [22, 28] },
   { id: 'reed', name: '바람벌', x: REED.x, z: REED.z, r: REED.r, biome: 'reed', lv: [25, 29] },
+  { id: 'tail', name: '범꼬리 모래톱', x: TAIL.x, z: TAIL.z, r: TAIL.r, biome: 'strand', lv: [9, 11] },
+  { id: 'salt', name: '소금밭', x: SALT.x, z: SALT.z, r: SALT.r, biome: 'salt', lv: [1, 1], calm: true },
+  { id: 'kite', name: '연 언덕', x: KITE.x, z: KITE.z, r: KITE.r, biome: 'kite', lv: [1, 1], calm: true },
+  { id: 'dune', name: '모래성 물가', x: DUNE.x, z: DUNE.z, r: DUNE.r, biome: 'strand', lv: [1, 1], calm: true },
   // 흰뫼
+  { id: 'goat', name: '산양 고원', x: GOAT.x, z: GOAT.z, r: GOAT.r, biome: 'goat', lv: [36, 36] },
+  { id: 'floe', name: '물범 곶', x: FLOE.x, z: FLOE.z, r: FLOE.r, biome: 'floe', lv: [34, 35] },
   { id: 'snowfield', name: '눈꽃벌', x: -178, z: -790, r: 86, biome: 'snowfield', lv: [30, 31] },
   { id: 'birch', name: '자작숲', x: 178, z: -792, r: 88, biome: 'birch', lv: [32, 34] },
   { id: 'spring', name: '더운샘 골', x: 256, z: -962, r: 74, biome: 'spring', lv: [34, 35] },
@@ -430,7 +456,16 @@ export const ZONES = [
   { id: 'mill', name: '달방아 골', x: MILL.x, z: MILL.z, r: MILL.r, biome: 'mill', lv: [39, 39] },
   { id: 'ropewood', name: '썩은 줄 숲', x: ROPEWOOD.x, z: ROPEWOOD.z, r: ROPEWOOD.r, biome: 'ropewood', lv: [39, 39] },
   { id: 'sorghum', name: '붉은 수수밭', x: SORGHUM.x, z: SORGHUM.z, r: SORGHUM.r, biome: 'sorghum', lv: [40, 40] },
+  { id: 'gamgol', name: '감나무 골', x: GAMGOL.x, z: GAMGOL.z, r: GAMGOL.r, biome: 'gamgol', lv: [38, 39] },
+  { id: 'sunhill', name: '해바라기 언덕', x: SUNHILL.x, z: SUNHILL.z, r: SUNHILL.r, biome: 'sunhill', lv: [40, 40] },
+  { id: 'longshade', name: '긴 그림자 벌', x: LONGSHADE.x, z: LONGSHADE.z, r: LONGSHADE.r, biome: 'longshade', lv: [40, 40] },
+  { id: 'isle', name: '해 걸린 섬', x: ISLE.x, z: ISLE.z, r: ISLE.r, biome: 'isle', lv: [40, 40] },
   // 미리내
+  { id: 'whale', name: '고래뼈 벌', x: WHALE.x, z: WHALE.z, r: WHALE.r, biome: 'whale', lv: [43, 44] },
+  { id: 'bells', name: '종소리 언덕', x: BELLS.x, z: BELLS.z, r: BELLS.r, biome: 'bells', lv: [44, 45] },
+  { id: 'glass', name: '유리 숲', x: GLASS.x, z: GLASS.z, r: GLASS.r, biome: 'glassy', lv: [46, 47] },
+  { id: 'wish', name: '소원 언덕', x: WISH.x, z: WISH.z, r: WISH.r, biome: 'wish', lv: [41, 41], calm: true },
+  { id: 'dials', name: '별시계 마당', x: DIALS.x, z: DIALS.z, r: DIALS.r, biome: 'dials', lv: [41, 41], calm: true },
   { id: 'starfield', name: '별밭', x: STARFIELD.x, z: STARFIELD.z, r: STARFIELD.r, biome: 'starfield', lv: [41, 42] },
   { id: 'fords', name: '은하 여울', x: FORDS.x, z: FORDS.z, r: FORDS.r, biome: 'fords', lv: [42, 43] },
   { id: 'dolmens', name: '칠성 고개', x: DOLMENS.x, z: DOLMENS.z, r: DOLMENS.r, biome: 'dolmens', lv: [44, 45] },
@@ -458,7 +493,7 @@ export function areaAt(x, z, spring = false) {
     const k = Math.hypot(x - zn.x, z - zn.z) / zn.r;
     if (k < bestK) { bestK = k; best = zn; }
   }
-  if (best) return { kind: 'zone', id: best.id, name: best.name, biome: best.biome, lv: best.lv, k: bestK };
+  if (best) return { kind: 'zone', id: best.id, name: best.name, biome: best.biome, lv: best.lv, k: bestK, ...(best.calm ? { calm: true } : null) };
   if (isMiri(z)) return { kind: 'wild', id: 'miri', name: '미리내', biome: 'miri' };
   if (isDusk(z)) return { kind: 'wild', id: 'dusk', name: '해거름', biome: 'dusk' };
   if (isNorth(z)) return Math.hypot(x - ICE[0].x, z - ICE[0].z) < ICE[0].r + 8 ? { kind: 'wild', id: 'pond', name: ICE[0].name, biome: 'north' } : { kind: 'wild', id: 'north', name: spring ? '봄이 온 땅' : '봄 잃은 땅', biome: 'north' };
@@ -534,7 +569,21 @@ export const SPAWNS = [
   { m: 'bowman', x: 84, z: -1042, r: 34, n: 7, respawn: 26 },
   { m: 'spearman', x: 0, z: -1102, r: 32, n: 6, respawn: 26 },
   { m: 'dongjang', x: PEAK.x, z: PEAK.z - 6, r: 2, n: 1, respawn: 1200 },
+  { m: 'potcrab', x: -519, z: -36, r: 20, n: 5, respawn: 18 }, { m: 'potcrab', x: -506, z: 30, r: 20, n: 5, respawn: 18 }, { m: 'potcrab', x: -478, z: 94, r: 20, n: 5, respawn: 18 },
+  { m: 'ram', x: -404, z: -938, r: 42, n: 9, respawn: 24 },
+  { m: 'ram', x: -416, z: -1046, r: 36, n: 6, respawn: 24 },
+  { m: 'walrus', x: 402, z: -846, r: 40, n: 8, respawn: 24 },
+  { m: 'walrus', x: 402, z: -924, r: 28, n: 5, respawn: 24 },
   // 해거름
+  { m: 'gamneo', x: 168, z: -1452, r: 32, n: 7, respawn: 24 },
+  { m: 'gamneo', x: 222, z: -1458, r: 26, n: 5, respawn: 24 },
+  { m: 'redfly', x: 268, z: -1474, r: 28, n: 8, respawn: 24 },
+  { m: 'sunpuppet', x: 196, z: -1846, r: 32, n: 8, respawn: 24 },
+  { m: 'sunpuppet', x: 254, z: -1826, r: 22, n: 5, respawn: 24 },
+  { m: 'longman', x: -200, z: -1702, r: 34, n: 8, respawn: 26 },
+  { m: 'longman', x: -206, z: -1644, r: 26, n: 5, respawn: 26 },
+  { m: 'emberchick', x: 312, z: -1650, r: 34, n: 9, respawn: 24 },
+  { m: 'geumdak', x: 328, z: -1636, r: 3, n: 1, respawn: 600 },
   { m: 'yagwang', x: -84, z: -1566, r: 36, n: 8, respawn: 24 },
   { m: 'yagwang', x: -138, z: -1606, r: 34, n: 7, respawn: 24 },
   { m: 'moonrabbit', x: 118, z: -1586, r: 52, n: 13, respawn: 24 },
@@ -554,6 +603,9 @@ export const SPAWNS = [
   { m: 'samjogo', x: CROWS.nest[0], z: CROWS.nest[1], r: 4, n: 1, respawn: 420 },
   { m: 'murk', x: 62, z: -2352, r: 40, n: 11, respawn: 26 },
   { m: 'eyelamp', x: 34, z: -2362, r: 36, n: 6, respawn: 28 },
+  { m: 'bonefish', x: -238, z: -2116, r: 42, n: 13, respawn: 24 },
+  { m: 'bellghost', x: 246, z: -2124, r: 42, n: 12, respawn: 26 },
+  { m: 'glasshog', x: -252, z: -2296, r: 42, n: 12, respawn: 26 },
 ];
 
 // ---------------------------------------------------------------- 채집지
@@ -610,7 +662,9 @@ const NODE_AREAS = [
   ...ZONES.filter((o) => landNo(o.z) === 0).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.95, n: 2 })),
   { type: 'chest', x: -120, z: 340, r: 90, n: 2 }, { type: 'chest', x: 90, z: 360, r: 90, n: 2 },      // 남쪽 바닷가
   { type: 'chest', x: 300, z: 230, r: 80, n: 2 }, { type: 'chest', x: -350, z: 90, r: 80, n: 2 }, { type: 'chest', x: 380, z: -80, r: 70, n: 1 },
+  { type: 'herb_ssuk', x: KITE.x, z: KITE.z, r: 40, n: 5 }, { type: 'herb_insam', x: -312, z: 380, r: 40, n: 4 }, { type: 'wood_pine', x: 110, z: 390, r: 50, n: 5 }, { type: 'ore_copper', x: -480, z: 60, r: 100, n: 5 }, { type: 'ore_iron', x: 290, z: 470, r: 50, n: 5 }, { type: 'herb_yeongji', x: 290, z: 480, r: 44, n: 4 },
   // 흰뫼
+  { type: 'ore_ice', x: GOAT.x, z: GOAT.z, r: 90, n: 8 }, { type: 'herb_seolsam', x: GOAT.x, z: GOAT.z, r: 90, n: 6 }, { type: 'herb_seolsam', x: FLOE.x, z: FLOE.z, r: 76, n: 5 }, { type: 'ore_ice', x: FLOE.x, z: FLOE.z, r: 76, n: 6 }, { type: 'wood_birch', x: 236, z: -1130, r: 60, n: 7 }, { type: 'ore_jade', x: -300, z: -1130, r: 60, n: 6 },
   { type: 'herb_seolsam', x: -178, z: -790, r: 80, n: 7 },
   { type: 'herb_seolsam', x: 178, z: -792, r: 80, n: 7 },
   { type: 'herb_seolsam', x: 0, z: -1010, r: 115, n: 6 },
@@ -632,6 +686,7 @@ const NODE_AREAS = [
   { type: 'wood_birch', x: ROPEWOOD.x, z: ROPEWOOD.z, r: 78, n: 6 },
   ...ZONES.filter((o) => isDusk(o.z)).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.9, n: 2 })),
   { type: 'chest', x: 6, z: -1640, r: 40, n: 1 },
+  { type: 'herb_susu', x: SUNHILL.x, z: SUNHILL.z, r: 56, n: 6 }, { type: 'herb_yeongji', x: GAMGOL.x, z: GAMGOL.z, r: 56, n: 6 }, { type: 'ore_jade', x: LONGSHADE.x, z: LONGSHADE.z, r: 54, n: 6 }, { type: 'herb_seolsam', x: 60, z: -1850, r: 50, n: 5 },
   // 미리내
   { type: 'ore_star', x: STARFIELD.x, z: STARFIELD.z, r: 58, n: 7 },
   { type: 'ore_star', x: DOLMENS.x, z: DOLMENS.z, r: 58, n: 7 },
@@ -642,6 +697,7 @@ const NODE_AREAS = [
   { type: 'wood_silver', x: 0, z: -2262, r: 46, n: 6 },
   ...ZONES.filter((o) => isMiri(o.z)).map((o) => ({ type: 'chest', x: o.x, z: o.z, r: o.r * 0.9, n: 2 })),
   { type: 'chest', x: 6, z: -2268, r: 40, n: 1 },
+  { type: 'ore_star', x: GLASS.x, z: GLASS.z, r: 56, n: 9 }, { type: 'ore_star', x: WHALE.x, z: WHALE.z, r: 52, n: 5 }, { type: 'herb_star', x: WISH.x, z: WISH.z, r: 48, n: 8 }, { type: 'herb_star', x: BELLS.x, z: BELLS.z, r: 54, n: 6 }, { type: 'wood_silver', x: BELLS.x, z: BELLS.z, r: 54, n: 6 },
 ];
 
 // 결정적으로 채집지 목록을 만든다. (서버가 엔티티로 관리, 클라는 서버가 보내주는 것만 그린다)
@@ -666,6 +722,11 @@ export function generateNodes() {
 
 // ---------------------------------------------------------------- 마을 구조물(크기와 배치는 town.js)
 const P = Math.PI;
+// 별고래의 등뼈가 지나는 자리와 양쪽 갈비
+const WHALE_BONES = [[-222, -2095.6], [-229, -2093.4], [-236, -2092], [-243, -2091.6], [-250, -2092.4], [-257, -2094.6], [-263.4, -2098], [-269, -2102.8], [-273.4, -2108.6], [-276.4, -2115]].flatMap(([x, z], i, L) => {
+  const [ax, az] = L[Math.max(0, i - 1)], [bx, bz] = L[Math.min(L.length - 1, i + 1)], rot = Math.atan2(bx - ax, bz - az), nx = Math.cos(rot), nz = -Math.sin(rot), w = [0, 4.4, 5, 5.2, 4.9, 4.3, 3.4, 0, 0, 0][i];
+  return [{ kind: w ? 'whalevert' : 'whalespine', x, z, rot, town: null, s: w ? w / 5 : 1 - i * 0.05 }, ...(w ? [1, -1].map((k) => ({ kind: 'whalerib', x: x + nx * k * w, z: z + nz * k * w, rot: rot + (k > 0 ? Math.PI : 0), town: null, s: w / 5 })) : [])];
+});
 // 월드 좌표로 풀어낸 구조물 목록
 export const STRUCTURE_LIST = [];
 for (const t of TOWNS) for (const [list, decor] of [[LAYOUT[t.id], false], [DECOR[t.id], true]]) {
@@ -691,7 +752,15 @@ STRUCTURE_LIST.push(
   ...[[330.6, -52.4], [340.6, -65.4], [362.6, -83.6], [376.4, -94.8], [394.2, -108.6], [407.4, -117.4], [423.6, -127.8], [437, -139.2], [400.6, -80.2], [424.2, -65.6]].map(([x, z], i) => ({ kind: 'sotdae', x, z, rot: i * 1.7, town: null })),
   ...[[322, -118, 0.4], [351, -146, 2.6], [334, -154, 1.2], [362, -122, 3.6], [316, -140, 5.1], [346, -112, 4.2], [372, -140, 0.9]].map(([x, z, rot]) => ({ kind: 'strawman', x, z, rot, town: null })),
   { kind: 'wreck', x: 453.6, z: -49, rot: 0.75, town: null }, { kind: 'wreck', x: 451.6, z: 10, rot: -0.35, town: null }, { kind: 'cairn', x: 452, z: -148, rot: 0, town: null }, { kind: 'cairn', x: 431, z: -38, rot: 0, town: null },
+  // 범꼬리의 등대, 소금밭, 연 언덕, 모래성
+  { kind: 'taillight', x: TAIL.light[0], z: TAIL.light[1], rot: 0.9, town: null }, { kind: 'wreck', x: -531, z: -22, rot: 0.3, town: null }, ...[[-498, -70, 0.7], [-524, 26, 2.2], [-470, 104, 1.2], [-480, 158, 2.7]].map(([x, z, rot]) => ({ kind: 'driftwood', x, z, rot, town: null })),
+  ...[[-318, 444], [-307.6, 444], [-318, 452], [-307.6, 452], [-318, 460], [-307.6, 460]].map(([x, z], i) => ({ kind: 'saltpan', x, z, rot: 0, town: null, v: i % 3 })), { kind: 'waterwheel', x: -299.6, z: 448, rot: 0, town: null }, { kind: 'hut', x: -331, z: 440, rot: P / 2, town: null }, { kind: 'jars', x: -329, z: 448, rot: 0.3, town: null }, { kind: 'cart', x: -327.6, z: 455, rot: 1.2, town: null },
+  ...[[-60, 441], [-82, 452], [-66, 462], [-52, 452]].map(([x, z], i) => ({ kind: 'kitepole', x, z, rot: i * 1.4, town: null, v: i % 4 })),
+  { kind: 'sandcastle', x: DUNE.castle[0], z: DUNE.castle[1], rot: 0.4, town: null, s: 1.5 }, { kind: 'driftwood', x: 160, z: 488, rot: 0.5, town: null }, { kind: 'sandcastle', x: 145, z: 474, rot: 2, town: null, s: 0.6 }, { kind: 'sandcastle', x: 156, z: 476, rot: 1.1, town: null, s: 0.5 },
   // 흰뫼
+  { kind: 'windarch', x: GOAT.arch[0], z: GOAT.arch[1], rot: 0.5, town: null }, ...[1, -1].map((s) => ({ kind: 'archleg', x: GOAT.arch[0] + s * 5 * Math.cos(0.5), z: GOAT.arch[1] - s * 5 * Math.sin(0.5), rot: 0, town: null })), { kind: 'icefall', x: -398, z: -1104, rot: 0.25, town: null }, { kind: 'cairn', x: -372, z: -918, rot: 0.4, town: null }, { kind: 'sotdae', x: -428, z: -962, rot: 1, town: null }, { kind: 'sotdae', x: -456, z: -984, rot: 2.4, town: null },
+  { kind: 'iceship', x: FLOE.ship[0], z: FLOE.ship[1], rot: 0.55, town: null }, { kind: 'sealrock', x: FLOE.rock[0], z: FLOE.rock[1], rot: 0.6, town: null }, { kind: 'sealrock', x: 424, z: -902, rot: 2.1, town: null, s: 0.8 },
+  ...[[428, -884, 0.8], [376, -900, 1], [418, -950, 1.1], [382, -1000, 0.9], [-462, -944, 1], [-380, -1010, 1.2], [-452, -1070, 1.3], [-350, -1070, 1], [-330, -1160, 1.4], [-60, -1230, 1.2], [60, -1222, 1], [230, -1190, 1.3], [262, -1130, 0.9]].map(([x, z, s], i) => ({ kind: 'icecrag', x, z, rot: i * 2.3, s, town: null })),
   { kind: 'pavilion', x: 70, z: -846, rot: 0.8, town: null },      // 얼음못 정자
   { kind: 'cairn', x: -13, z: -968, rot: 0, town: null }, { kind: 'cairn', x: 13, z: -968, rot: 0, town: null },      // 하늘못 어귀
   { kind: 'gate', x: 0, z: -950, rot: 0, town: null },
@@ -702,6 +771,16 @@ STRUCTURE_LIST.push(
   ...[[96, -1566, 0.4], [142, -1598, 2.2], [104, -1612, 1.1], [132, -1556, 3.4], [88, -1594, 5.2], [150, -1572, 4.1], [124, -1624, 0.8]].map(([x, z, rot]) => ({ kind: 'mortar', x, z, rot, town: null })),
   ...[[92, -1716, 0.9], [138, -1708, 1.15], [152, -1744, 1], [104, -1768, 1.2], [84, -1744, 0.85], [148, -1770, 1.05], [128, -1734, 1.3]].map(([x, z, s], i) => ({ kind: 'oldrope', x, z, rot: i * 1.9, s, town: null })),
   { kind: 'skyrope', x: FALL.x, z: FALL.z - 3, rot: 0, town: null }, ...[[-118, -1720, 0.6], [-92, -1772, 2.4], [-24, -1708, 1.2], [-6, -1758, 3.9], [-130, -1752, 4.8], [-58, -1716, 0.2]].map(([x, z, rot]) => ({ kind: 'strawman', x, z, rot, town: null, v: 'susu' })),
+  // 감 덕장과 원두막, 해바라기 언덕, 긴 그림자 선돌, 달집, 해 걸린 뽕나무와 금닭의 홰
+  ...[[150, -1440, 0.2], [186, -1436, -0.15], [206, -1476, 2.9], [242, -1446, 0.4]].map(([x, z, rot]) => ({ kind: 'gamrack', x, z, rot, town: null })), { kind: 'hut', x: 196, z: -1430, rot: 0, town: null }, { kind: 'cart', x: 214, z: -1440, rot: 0.8, town: null }, { kind: 'jars', x: 203, z: -1431, rot: 0.3, town: null }, ...[[136, -1470], [160, -1476], [184, -1474], [222, -1482], [232, -1438], [170, -1430], [256, -1488]].map(([x, z], i) => ({ kind: 'bigtree', x, z, rot: i * 1.3, town: null, v: 'gam', s: 0.72 + (i % 3) * 0.1 })),
+  ...[[190, -1856], [204, -1862], [218, -1858], [232, -1852], [184, -1846], [208, -1848], [226, -1842], [198, -1826], [212, -1820], [244, -1844], [258, -1838], [250, -1814], [270, -1814]].map(([x, z], i) => ({ kind: 'sunbloom', x, z, rot: Math.atan2(ISLE.x - x, ISLE.z - z), town: null, v: i % 3, s: 0.9 + ((i * 7) % 5) * 0.09 })),
+  ...[[-184, -1716], [-196, -1690], [-222, -1716], [-230, -1682], [-190, -1666], [-226, -1628], [-194, -1636], [-172, -1696], [-206, -1734]].map(([x, z], i) => ({ kind: 'menhir', x, z, rot: i * 0.7, town: null, v: i % 3, s: 0.9 + ((i * 5) % 4) * 0.14 })),
+  { kind: 'moonpyre', x: PYRE[0], z: PYRE[1], rot: 0, town: null }, { kind: 'suntree', x: ISLE.tree[0], z: ISLE.tree[1], rot: 0, town: null }, { kind: 'henroost', x: ISLE.roost[0], z: ISLE.roost[1], rot: -0.6, town: null },
+  // 별고래의 뼈: 머리에서 꼬리까지 굽이진 등뼈와, 걸어서 지날 수 있는 갈비뼈의 굴
+  { kind: 'whaleskull', x: -214, z: -2098, rot: 1.75, town: null }, ...WHALE_BONES,
+  { kind: 'starbells', x: BELLS.frame[0], z: BELLS.frame[1], rot: 0, town: null }, ...[[228, -2134], [236, -2148], [272, -2146], [280, -2130], [232, -2106], [268, -2104], [216, -2116], [284, -2160]].map(([x, z], i) => ({ kind: 'bellpost', x, z, rot: i * 1.1, town: null, v: i % 3 })),
+  ...[[-228, -2300, 1], [-244, -2316, 1.25], [-272, -2300, 0.9], [-282, -2274, 1.2], [-236, -2272, 0.8], [-262, -2330, 1], [-290, -2256, 1.1], [-222, -2330, 0.9]].map(([x, z, s], i) => ({ kind: 'glasscrag', x, z, rot: i * 1.9, s, town: null, v: i % 3 })),
+  { kind: 'wishtree', x: WISH.tree[0], z: WISH.tree[1], rot: 0.3, town: null }, ...[[254, -2298, 0.9], [278, -2294, -0.7], [272, -2318, 2.8]].map(([x, z, rot]) => ({ kind: 'wishrack', x, z, rot, town: null })), { kind: 'skydial', x: DIALS.at[0], z: DIALS.at[1], rot: 0, town: null }, ...[0, 1, 2, 3, 4, 5, 6, 7].filter((i) => i !== 1).map((i) => ({ kind: 'starpost', x: DIALS.at[0] + Math.sin(i * P / 4) * 13, z: DIALS.at[1] + Math.cos(i * P / 4) * 13, rot: 0, town: null })),
   // 미리내: 별나루 쉼터, 떨어진 별, 여울목의 별등, 고인돌 일곱, 직녀의 베틀, 까마귀 둥지, 밤의 구멍. 달배는 해거름에도 떠 있다
   ...GAL_FORDS.flatMap(([x, z]) => [[-6.4, -22], [6.4, -22], [-6.4, 22], [6.4, 22]].map(([dx, dz]) => ({ kind: 'starpost', x: x + dx, z: z + dz, rot: 0, town: null }))).filter((s) => terrainHeight(s.x, s.z) > 0.2),
   ...CRATERS.map(([x, z, r], i) => ({ kind: 'fallenstar', x, z, rot: i * 1.7, s: r / 7, town: null, v: i % 3 })),
@@ -816,6 +895,18 @@ NPCS.push(
   npc('rope_dusk', '늘품 할아범', '새끼 꼬는 노인', 'susu', 17.3, 8.1, -0.9, ['quest'], 'ropeman'),
   npc('merchant_dusk', '그믐', '방물장수', 'susu', 10.5, -11.2, -P / 5, ['shop', 'quest'], 'merchant', 'general4'),
   npc('kkachi_dusk', '꼬리', '깍지의 누이', 'susu', -8.4, 30, 2.2, ['ferry', 'quest'], 'magpie_kid'),
+);
+// 새로 드러난 땅의 사람들
+NPCS.push(
+  npc('light_tail', '불씨 영감', '범꼬리 등대지기', null, -491.6, 188.6, 2.2, ['quest'], 'fisher', null, '범꼬리 등대'),
+  npc('salt_kim', '간수', '소금장이', null, -312.8, 435.4, P, ['quest'], 'groom', null, '소금밭'),
+  npc('kite_kid', '방패', '연 날리는 아이', null, -70, 451.6, 2.6, ['quest'], 'child', null, '연 언덕'),
+  npc('goat_man', '바위솔', '산양 치는 이', null, -374.6, -908.6, 0.6, ['quest'], 'groom', null, '산양 고원'),
+  npc('seal_kid', '흰코', '물범을 돌보는 아이', null, 419.6, -838.4, -0.6, ['quest'], 'magpie_kid', null, '물범 곶'),
+  npc('whale_man', '너울', '고래를 기다리는 사공', null, -205.4, -2125, 0.6, ['quest'], 'moonferry', null, '고래뼈 벌'),
+  npc('bell_man', '울림', '종지기', null, 241.6, -2131.6, 0.5, ['quest'], 'starkeeper', null, '종소리 언덕'),
+  npc('glass_gran', '맑음 할멈', '별유리를 부는 이', null, -238.4, -2284.6, 0.4, ['quest'], 'starsmith', null, '유리 숲'),
+  npc('wish_kid', '소원이', '등을 띄우는 아이', null, 259.8, -2290.4, 0.3, ['quest'], 'child', null, '소원 언덕'),
 );
 // 미리내
 NPCS.push(

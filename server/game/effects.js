@@ -16,7 +16,7 @@ import { tone } from './skyfight.js';
 import { huntEvade, huntBroke, calfRush } from './dreamhunt.js';
 import { SKY } from '../../shared/skyfight.js';
 import { relicHit, relicFell, relicEvade, relicDodge, relicHurt, relicTick } from './relics.js';
-import { capHurt, thick } from './miri.js';
+import { capHurt, thick, sunlit } from './miri.js';
 import { jineHurt } from './jine.js';
 import { normAngle } from './util.js';
 
@@ -113,6 +113,7 @@ export function strike(world, p, m, mult, o = {}) {
   if (ton) k *= ton > 0 ? SKY.opp : SKY.same;
   if (m.frail) k *= 1 + m.frail;
   if (m.grow) k *= thick(m);
+  if (m.def.sun) k *= sunlit(m, p);
   if (m.armor) { k *= 1 - m.armor; block = true; }      // 던전 우두머리의 갑옷
   if (has(p, 'finisher') && m.hp < m.mhp * 0.3) k *= 1 + 0.3 * has(p, 'finisher');
   const crit = Math.random() < s.crit + (o.crit || 0);

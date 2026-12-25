@@ -1,7 +1,9 @@
 // 어디서 무엇을 하고 있는가 → 곡 이름. 땅마다 곡이 다르다
 const LAND = {
   plains: 'field', pine: 'wood', bamboo: 'wood', pass: 'wood', maple: 'maple', reed: 'maple', marsh: 'wild', ruins: 'wild', hill: 'wild', nether: 'wild',
-  passes: 'maple', mill: 'dusk', ropewood: 'wild', sorghum: 'dusk',
+  strand: 'field', salt: 'field', kite: 'field',
+  passes: 'maple', mill: 'dusk', ropewood: 'wild', sorghum: 'dusk', gamgol: 'maple', sunhill: 'dusk', longshade: 'wild', isle: 'dusk',
+  whale: 'starry', bells: 'starry', glassy: 'starry', wish: 'starry', dials: 'starry',
   starfield: 'starry', fords: 'starry', dolmens: 'starry', loom: 'starry', crows: 'crow', nightend: 'crow',
 };
 // 우두머리: 언덕의 주인들(레벨 20부터)은 더 무거운 곡

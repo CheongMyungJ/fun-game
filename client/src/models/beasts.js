@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Flesh, lock, eye, stroke, sm, rgb } from './flesh.js';
 import { oxen } from './miribeast.js';
+import { LATE_SCULPT } from './latebeast.js';
 
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
 const mixc = (a, b, t) => [a, b, cl(t, 0, 1)];
@@ -445,7 +446,7 @@ function otter(c) {
 
 export function sculpt(c) {
   c.det = c.det || 1;
-  const fn = c.look.iron ? ironBeast : { wolf: canine, fox: canine, tiger: feline, boar, deer, toad, otter, ox: oxen }[c.kind]; if (!fn) return false;
+  const fn = c.look.iron ? ironBeast : { wolf: canine, fox: canine, tiger: feline, boar, deer, toad, otter, ox: oxen }[c.kind] || LATE_SCULPT[c.kind]; if (!fn) return false;
   fn(c);
   return true;
 }
