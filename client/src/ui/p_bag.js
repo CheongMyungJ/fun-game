@@ -30,6 +30,7 @@ export function inventoryPanel(ctx) {
       const used = state.inv.filter(Boolean).length, left = state.inv.length - used;
       return [h('span', { class: 'pn-count' + (left <= BAG.low ? ' bad' : '') }, `${used} / ${state.inv.length}칸`),
         h('button', { class: 'btn small', onclick: () => { sel = -1; net.send({ t: 'bagSort' }); } }, '정리'),
+        h('button', { class: 'btn small' + (state.tidy?.r >= 0 ? ' on' : ''), onclick: () => ctx.open('tidy') }, state.tidy?.r >= 0 ? '자동 정리 켬' : '자동 정리'),
         ...(BAG.costs[bagUps()] === undefined ? [] : [h('button', { class: 'btn small', onclick: grow }, '늘리기')]), coin(state.me?.gold || 0, 'big')];
     },
     render() {

@@ -368,7 +368,7 @@ export class Entities {
 
   _destroy(ent) {
     this.props.delete(ent); this.crew.delete(ent);
-    this.game.riding.drop(ent); this.game.forms.drop(ent);
+    this.game.riding.drop(ent); this.game.forms.drop(ent); this.game.relics?.drop(ent);
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
     if (ent.group) this.scene.remove(ent.group);
     try { ent.model?.dispose?.(); } catch { /* 무시 */ }

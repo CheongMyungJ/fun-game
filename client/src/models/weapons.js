@@ -3,7 +3,8 @@
 //   손잡이는 손 본의 (0, GRIP_Y, 0), 긴 축은 +Z
 import * as THREE from 'three';
 import { Builder, shade, mix } from './util.js';
-import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead, shard, sprig, snowStar, star, crescent, patchTail, DIPPER } from './weaponkit.js';
+import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead, shard, sprig, snowStar, star, crescent, patchTail, DIPPER, limbs, bowstring } from './weaponkit.js';
+import { RELIC_ARMS } from './relicarms.js';
 import { SECOND } from './weapons2.js';
 
 const PI = Math.PI;
@@ -165,16 +166,6 @@ const SWORD = {
 const i7 = (y) => (y < -0.07 ? '#ffffff' : '#dfe9f6');
 // ------------------------------------------------------------------ 각궁
 // 손 +Z 가 활 길이, 과녁 쪽(팔 방향)이 -Y. ctl: [과녁 쪽으로 나온 정도, 길이 방향]
-function limbs(B, ctl, k, ringOf, seg = 8, N = 28) {
-  const half = ctl.map(([a, z]) => new THREE.Vector3(0, g - a * k, z * k));
-  const pts = [...half.slice(1).reverse().map((v) => new THREE.Vector3(0, v.y, -v.z)), ...half];
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), zMax = ctl[ctl.length - 1][1] * k;
-  const rings = [];
-  for (let i = 0; i <= N; i++) { const v = curve.getPoint(i / N), u = Math.min(1, Math.abs(v.z) / zMax); rings.push({ p: [0, v.y, v.z], ...ringOf(u, i) }); }
-  B.sweep(rings, { seg, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
-}
-const STRING_Y = 0.143, STRING_Z = 0.606;        // 시위 자리: 쏘는 동작이 이 자리를 잡는다
-const bowstring = (B, col, k) => B.tube([0, g + STRING_Y * k, -STRING_Z * k], [0, g + STRING_Y * k, STRING_Z * k], 0.0035, 0.0035, 5, col);
 const RECURVE = [[0, 0], [0.006, 0.09], [0.014, 0.24], [-0.024, 0.4], [-0.1, 0.53], [-0.152, 0.6], [-0.136, 0.655], [-0.1, 0.69]];
 const BOW = {
   // 낡은 각궁: 나뭇가지를 휘어 노끈을 감은 활
@@ -551,13 +542,14 @@ const DAGGER = {
 };
 
 export { GRIP_Y };
-const KIND = { sword: SWORD, bow: BOW, staff: STAFF, dagger: DAGGER, ...SECOND };
+const KIND = { sword: { ...SWORD, ...RELIC_ARMS.sword }, bow: { ...BOW, ...RELIC_ARMS.bow }, staff: { ...STAFF, ...RELIC_ARMS.staff }, dagger: { ...DAGGER, ...RELIC_ARMS.dagger }, ...SECOND };
 const cache = new Map();
 export function buildWeapon(kind, code) {
   // 둘째 무기는 꾸미기 무기를 들면 모두 'fine' 한 가지로 보인다
+  code = String(code).replace(/s$/, '');
   const set = KIND[kind], id = Object.hasOwn(set, code) ? String(code) : set.fine && !(+code) ? 'fine' : '1', key = kind + ':' + id;
   if (cache.has(key)) return cache.get(key);
-  const B = new Builder(null, { uv: true }), G = new Builder(), T = TIER[+id] || TIER[3];
+  const B = new Builder(null, { uv: true }), G = new Builder(), T = TIER[id] || TIER[3];
   const tipZ = set[id](B, G, T, T.size) || 0;
   const out = { geometry: B.build(), glow: G.build(), tipZ };
   cache.set(key, out);

@@ -190,6 +190,7 @@ export function settingsPanel(ctx) {
         row('카메라 감도', '화면을 끌어 시점을 돌리는 빠르기', seg(SENS, nearest, (v) => saveSettings({ camSens: v }))),
         row('자동 물약', '체력이 낮아지면 가방의 약초탕을 알아서 마십니다.', toggle(s.autoPotion, (v) => saveSettings({ autoPotion: v }))),
         row('자동 구르기', '자동사냥을 할 때 크게 다칠 공격만 굴러서 피합니다. 끄면 걸어서만 비켜섭니다.', toggle(s.autoDodge !== false, (v) => saveSettings({ autoDodge: v }))),
+        row('화면 밖 공격 알림', '보이지 않는 곳에서 오는 공격의 방향을 화면에 띄우고 그쪽에서 소리를 냅니다.', toggle(s.flank !== false, (v) => saveSettings({ flank: v }))),
         row('화면 흔들림', '때리고 맞을 때 화면이 흔들리는 정도', seg([[0, '끔'], [0.5, '약하게'], [1, '보통']], s.shake ?? 1, (v) => saveSettings({ shake: v }))),
         navigator.vibrate ? row('진동', '때리고 맞을 때 폰이 울립니다.', toggle(s.vibrate !== false, (v) => { saveSettings({ vibrate: v }); if (v) buzz(30, true); })) : null,
         row('효과음', null, toggle(s.sfx, (v) => saveSettings({ sfx: v }))),

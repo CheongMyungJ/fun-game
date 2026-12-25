@@ -145,7 +145,7 @@ export class Prologue {
       { sec: 3.1, cut: true, on: () => {
         this.say('');
         const t = T(); t.model.play?.('windup', 1.1, { attack: 0 });
-        this._at(0.95, () => { const e = T(); e.model.play?.('strike', 0.9, { attack: 0 }); g.sfx.play('roar'); g.music.setMood('battle'); g.fx.ring(e.x, e.z, { rad: 7, color: '#a06aff', life: 0.6 }); for (let i = 0; i < 3; i++) g.fx.puffs(e.x, e.y + 1.5, e.z, { ...DARK, n: 7, speed: 4.4, size: 0.8, life: 0.7, up: 1.6, rad: 1.6 }); this.shakeK = 1; navigator.vibrate?.(180); });
+        this._at(0.95, () => { const e = T(); e.model.play?.('strike', 0.9, { attack: 0 }); g.sfx.play('roar'); g.music.setMood('doom'); g.fx.ring(e.x, e.z, { rad: 7, color: '#a06aff', life: 0.6 }); for (let i = 0; i < 3; i++) g.fx.puffs(e.x, e.y + 1.5, e.z, { ...DARK, n: 7, speed: 4.4, size: 0.8, life: 0.7, up: 1.6, rad: 1.6 }); this.shakeK = 1; navigator.vibrate?.(180); });
       }, cam: (k) => { const t = T(), s = this.shakeK = (this.shakeK || 0) * 0.93, a = t.r + Math.PI; return { x: t.x + Math.sin(t.r) * 1.6 + rnd(-s, s) * 0.12, y: t.y + 1.75 + rnd(-s, s) * 0.12, z: t.z + Math.cos(t.r) * 1.6, yaw: a + 0.42 - k * 0.14, pitch: -0.13, dist: mix(5.4, 3.5, ease(Math.min(1, k * 1.5))), fov: 44 }; } },
     ], () => { me.r = me.tr = f; this._view(f); net.send({ t: 'proGo' }); });
   }

@@ -13,6 +13,8 @@ import { countDeed } from './deeds.js';
 import { nearbyParty } from './party.js';
 import { spiritOf } from './arts.js';
 import { gainInsight } from './dreamhunt.js';
+import { relicKill } from './relics.js';
+import { tidyLoot } from './tidy.js';
 import { randInt } from './util.js';
 
 // 경험치 지급. 레벨이 오르면 true
@@ -52,7 +54,7 @@ export function giveItems(world, p, items) {
     if (n > 0) got.push(it.r !== undefined ? { id: it.id, n, r: it.r, u: it.u } : { id: it.id, n });
     if (n > 0 && it.r >= 4) legend(world, p, it);
   }
-  if (overflow && !(world.now - p.bagFullAt < 8000)) { p.bagFullAt = world.now; world.sys(p, '가방이 가득 차서 일부 아이템을 얻지 못했습니다. 가방 창에서 정리하거나 칸을 늘리세요.', 'warn'); }
+  if (overflow && !(world.now - p.bagFullAt < 8000)) { p.bagFullAt = world.now; world.sys(p, '가방이 가득 차서 일부 아이템을 얻지 못했습니다. 가방 창에서 칸을 늘리거나 ‘자동 정리’를 켜세요.', 'warn'); }
   return got;
 }
 
@@ -87,16 +89,18 @@ export function rollDrop(p, tier, minRarity = 0, luck = 0) {
 const LOOT_RUN = [{ id: 'glow_shoe', n: 1 }, { id: 'essence', n: 3 }];
 // xpMul: 파티 가산 등 경험치 배율
 // purse: 몬스터가 빼앗아 간 엽전(도깨비)
-function rewardOne(world, p, def, xpMul = 1, purse = 0, more = null) {
+function rewardOne(world, p, def, xpMul = 1, purse = 0, more = null, hard = false) {
   const sp = spiritOf(world, p), joy = 1 + SPIRIT.xp * sp;
   const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul * joy * (1 + p.stats.mods.xp)));
   const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold) * joy) + purse;
   const items = more ? [...more] : [];
   for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
   if (def.eq && Math.random() < def.eq.p) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
-  const got = giveItems(world, p, items);
-  p.gold += gold;
-  world.send(p, { t: 'loot', items: got, gold, xp });
+  if (def.boss) { const relic = relicKill(world, p, def.id, hard); if (relic) items.push(relic); }
+  const { keep, did } = tidyLoot(p, items);       // 자동 정리: 치울 것은 가방에 들어오지 않고 바로 엽전이나 기운 조각이 된다
+  const got = giveItems(world, p, did ? keep.concat(did.items) : keep);
+  p.gold += gold + (did?.gold || 0);
+  world.send(p, { t: 'loot', items: got, gold, xp, m: def.id, ...(did ? { tidy: { n: did.n, gold: did.gold } } : null) });
   world.sendGold(p);
   addXp(world, p, xp);
   if (got.length) world.sendInv(p);
@@ -135,7 +139,7 @@ export function rewardKill(world, m, killer) {
   for (const p of done) {
     const near = nearbyParty(world, p, m.x, m.z);
     const mul = 1 + PARTY.xpBonus * near.length;
-    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2, m.runUntil > world.now ? LOOT_RUN : null);
+    rewardOne(world, p, def, mul, (m.purse?.get(p.id) || 0) * 2, m.runUntil > world.now ? LOOT_RUN : null, !!m.run?.hard);
     for (const q of near) if (!done.has(q)) assists.set(q, mul);
   }
   for (const [q, mul] of assists) rewardAssist(world, q, def, mul);

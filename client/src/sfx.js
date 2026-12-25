@@ -87,6 +87,15 @@ export class Sfx {
     src.start(c.currentTime + delay);
     return true;
   }
+  // 보이지 않는 곳에서 다가오는 공격: 그쪽 귀에 '두둥' 하는 낮은 울림과 스치는 바람
+  flank(pan, strong) {
+    if (!state.settings.sfx || !this.ctx || this.ctx.state !== 'running') return;
+    const c = this.ctx, bus = c.createGain(); bus.gain.value = strong ? 0.5 : 0.32;
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan * 0.95, -0.95, 0.95); bus.connect(p); p.connect(this.master); } else bus.connect(this.master);
+    [0, 0.11].forEach((d, i) => { const t = c.currentTime + d, o = c.createOscillator(), g = c.createGain(), f = i ? 196 : 165; o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.22); });
+    const t = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; fl.type = 'bandpass'; fl.Q.value = 1.6; fl.frequency.setValueAtTime(700, t); fl.frequency.exponentialRampToValueAtTime(2600, t + 0.26);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34); s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5, 0.4);
+  }
   // 배경 음악을 잠깐 눌렀다 놓는다
   duck(k = 0.4, sec = 0.12) {
     if (!this.bus) return;

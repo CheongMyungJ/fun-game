@@ -2,7 +2,7 @@
 import { SKILLS, kitOf, skillDef } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
 import { buildAction, traitOf } from '@shared/growth.js';
-import { RUN_SPEED, COLD_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
+import { BREATH, RUN_SPEED, COLD_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
 import { inBounds, fishingSpotAt, deckHeight, landNo, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
 import { angleDiff, clamp } from '@shared/noise.js';
@@ -651,11 +651,11 @@ export class PlayerController {
       if (!v || (def.lv && me.lv < def.lv)) continue;
       // 넘치지 않는 선에서 가장 큰 것, 없으면 가장 작은 것
       const missing = kind === 'hp' ? me.mhp - me.hp : me.mmp - me.mp;
-      const score = v <= missing ? v : 1 / v;
+      const score = v <= missing * 1.15 ? v : 1 / v;
       if (best < 0 || score > bestV) { best = i; bestV = score; }
     }
     if (best < 0) { if (!silent) events.emit('sys', { text: kind === 'hp' ? '약초탕이 없습니다.' : '내공단이 없습니다.', kind: 'warn' }); return false; }
-    net.send({ t: 'use', slot: best });
+    net.send({ t: 'use', slot: best }); events.emit('potion', state.inv[best].id);
     state.cds.potion = serverNow() + POTION_CD * 1000;
     events.emit('cd', { k: 'potion' });
     this.game.sfx.play('heal');
@@ -666,7 +666,7 @@ export class PlayerController {
   autoPotion() {
     const me = state.me;
     if (!state.settings.autoPotion || me.dead || state.run?.bimu) return;
-    if (me.hp / me.mhp < 0.4) this.usePotion('hp', true);
+    if (me.hp / me.mhp < 0.4 && !me.br) this.usePotion('hp', true);        // 숨을 고르는 중이면 약을 아낀다
     else if (me.mp / me.mmp < 0.2 && state.auto) this.usePotion('mp', true);
   }
 
@@ -726,6 +726,10 @@ export class PlayerController {
     if (gale) { const q = this.game.dun.lee(gale, ent.x, ent.z); if (q) { const gx = q[0] - ent.x, gz = q[1] - ent.z, l = Math.hypot(gx, gz); if (l > 0.35) { out.move = [gx / l, gz / l]; return out; } if (gale.until - this.game.ents.clock < 1.2) return out; } }
     if (this.dodgeDanger(out)) return out;
 
+    // 약이 없으면 다음 상대를 찾기 전에 숨을 고른다. 누가 덤비면 바로 일어선다
+    const hp = me.hp / Math.max(1, me.mhp);
+    if (me.br && !state.run && (this.resting ? hp < BREATH.rest[1] : hp < BREATH.rest[0])) { if (!this.resting) events.emit('sys', { text: '숨을 고르고 다시 나섭니다.', kind: 'info' }); this.resting = true; this.autoTarget = null; return out; }
+    this.resting = false;
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
     let tgt = this.autoTarget;
     if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > 50)) tgt = null;

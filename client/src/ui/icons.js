@@ -4,6 +4,7 @@
 
 import { INK, p, f, l, c, e, g, dk, lt, lb, spark, tassel, wave, ice, snowy, both } from './draw.js';
 import { GEAR_ICON, COSTUME_ICON } from './gearicons.js';
+import { RELIC_ICON, RELIC_BIT } from './relicicons.js';
 
 const cache = new Map();
 const wrap = (body, box = 32, cls = 'ic-item') => `<svg class="${cls}" viewBox="0 0 ${box} ${box}" aria-hidden="true">${body}</svg>`;
@@ -181,12 +182,13 @@ const ITEM = {
   tg_sable: () => p('M12 4.500l-1-3.500 3.500 1.700h3L21 1l-1 3.500c1.500 1.500 1.700 3.500.5 5.500 3 1.500 5 5 5 9.500 0 3-1 5-2.500 6.500l1.500 4.500-4-1.500c-1 .7-2 1-3 1 1 1.200 1 2 .3 2.800-2-.3-3.300-1.300-3.800-2.800-1.700 0-3-.4-4-1l-4 1.500L7.500 26C6 24.500 5 22.500 5 19.500 5 15 7 11.500 11 10c-1-2-.7-4 1-5.500z', '#8a5a38') + f('M18.500 3l2-1.500-1 3.300c1.300 1.400 1.400 3.200.2 5.400 3 1.300 5.300 4.700 5.300 9.300 0 2.800-1 4.800-2.500 6.300l1 3.200-3-1.200c1.500-8-.5-15-3-19.800z', dk('#8a5a38', 0.35), 0.65) + p('M12.500 13.500c2.300 1.200 4.700 1.200 7 0 .8 4 .3 8-3.500 12-3.800-4-4.300-8-3.500-12z', '#f3dcb4', 1.100) + c(14, 6, 0.9, INK, 0) + c(18, 6, 0.9, INK, 0) + e(16, 8, 1.200, 0.8, INK, 0) + l('M9 17c-.5 1.700-.5 3.500 0 5', lt('#8a5a38', 0.4), 1.300),
 };
 
-// 물건 아이디 → SVG. 장비는 w_무기_단계 / a_부위_단계, 꾸미기는 c_부위_모습 (gearicons.js)
+// 물건 아이디 → SVG. 장비는 w_무기_단계 / a_부위_단계, 꾸미기는 c_부위_모습 (gearicons.js), 전설 보물은 l_보물_(무기)_단계, 그 조각은 bit_보물 (relicicons.js)
 export function itemIcon(id) {
   let s = cache.get(id);
   if (s) return s;
   const m = /^[wa]_([a-z]+)_([1-9])$/.exec(id), q = m ? null : /^c_([a-z]+)_([a-z]+)$/.exec(id);
-  const draw = m ? GEAR_ICON[m[1]]?.[m[2]] : q ? COSTUME_ICON[q[1]]?.[q[2]] : Object.hasOwn(ITEM, id) ? ITEM[id] : null;
+  const r = m || q ? null : /^l_([a-z]+)_(?:([a-z]+)_)?[3-9]$/.exec(id), b = r ? null : /^bit_([a-z]+)$/.exec(id);
+  const draw = r ? (r[2] ? RELIC_ICON[r[1]]?.[r[2]] : RELIC_ICON[r[1]]) : b ? RELIC_BIT[b[1]] : m ? GEAR_ICON[m[1]]?.[m[2]] : q ? COSTUME_ICON[q[1]]?.[q[2]] : Object.hasOwn(ITEM, id) ? ITEM[id] : null;
   const body = draw ? draw() : c(16, 16, 9, '#8a8072') + l('M13 13c0-4 6-4 6 0 0 2.5-3 2.5-3 5M16 21.5v.1', '#fff', 2);
   s = wrap(body);
   cache.set(id, s);

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { FOLD_GIFTS } from '../../shared/folding.js';
+import { RELICS, relicId } from '../../shared/relics.js';
 import { ITEMS, COSTUMES, SHOPS, RECIPES, CHEST_COSTUMES } from '../../shared/items.js';
 import { MONSTERS } from '../../shared/monsters.js';
 import { DEEDS } from '../../shared/deeds.js';
@@ -82,6 +83,7 @@ test('꾸미기 장비: 모두 적힌 곳에서 얻을 수 있고 능력치가 �
 test('아이콘: 물건마다 그림이 있고, 빛깔을 빼고 보아도 모양이 다르다', () => {
   const seen = new Map();
   for (const id of Object.keys(ITEMS)) {
+    if (ITEMS[id].relic && ITEMS[id].tier > RELICS[ITEMS[id].relic].tier) { assert.equal(itemIcon(id), itemIcon(relicId(ITEMS[id].relic, ITEMS[id].kind)), id); continue; }      // 전설 보물은 키워도 같은 모습이다
     const svg = itemIcon(id);
     assert.ok(typeof svg === 'string' && svg.length > 60 && !/undefined|NaN/.test(svg), id);
     const s = shapeOnly(svg);
@@ -126,4 +128,8 @@ test('캐릭터 고르기: 저장된 자료에서 겉모습을 읽고, 망가진
   const eq = { weapon: { id: 'w_sword_3', r: 0, e: 0 } }, dress = { sel: { head: 'c_head_gat' }, own: ['c_head_gat'] };
   assert.equal(savedLook(JSON.stringify({ eq, dress }), 'swordsman'), '3.gat.....');
   for (const bad of ['', '{', 'null', '[]', '{"eq":7,"dress":"x"}']) assert.match(savedLook(bad, 'mage'), /^\.*$/);
+});
+test('전설 보물의 그림 빛깔은 규칙에 적힌 빛깔과 같고, 조각마다 그림이 있다', async () => {
+  const { RELIC_COL, RELIC_ICON, RELIC_BIT } = await import('../../client/src/ui/relicicons.js');
+  for (const k in RELICS) { assert.deepEqual(RELIC_COL[k], RELICS[k].col, k); assert.ok(RELIC_ICON[k], k); assert.ok(RELIC_BIT[k], k); }
 });

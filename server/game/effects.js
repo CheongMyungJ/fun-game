@@ -14,6 +14,7 @@ import { mateKill, mateUlt } from './mates.js';
 import { tone } from './skyfight.js';
 import { huntEvade, huntBroke, calfRush } from './dreamhunt.js';
 import { SKY } from '../../shared/skyfight.js';
+import { relicHit, relicFell, relicEvade, relicDodge, relicHurt, relicTick } from './relics.js';
 import { normAngle } from './util.js';
 
 const has = (p, id) => p.fx[id] || 0;
@@ -55,6 +56,7 @@ export function onEvade(world, p) {
   if (!p.duel) { countDeed(world, p, 'evade', 1); gainSpirit(world, p); }
   if (p.run?.hunt) huntEvade(world, p);
   if (has(p, 'calf')) calfRush(world, p);
+  relicEvade(world, p);
   return true;
 }
 
@@ -131,7 +133,7 @@ export function strike(world, p, m, mult, o = {}) {
 export function area(world, p, x, z, rad, mult, name) {
   for (const m of monstersNear(world, p, x, z, rad)) hitFx(world, p, m, mult, name);
 }
-function hitFx(world, p, m, mult, name) {
+export function hitFx(world, p, m, mult, name) {
   const r = strike(world, p, m, mult, { kind: 'fx' });
   if (!r) return;
   engage(world, m, p);
@@ -144,6 +146,7 @@ export const show = (world, p, name, x, z, rad, to) => world.sendNear(p, { t: 'f
 export function afterHit(world, p, m, r, kind) {
   const now = world.now;
   if (p.orbs || p.hawk || p.store || m.link) artOnHit(world, p, m, r);
+  relicHit(world, p, m, r, kind);
   if (r.crit && has(p, 'thunder') && now - p.thunderAt >= 1000) {
     p.thunderAt = now;
     const x = m.x, z = m.z, n = has(p, 'thunder');
@@ -165,6 +168,7 @@ export function onDodge(world, p, x, z) {
   artOnDodge(world, p);
   const n = has(p, 'gale');
   if (n) { show(world, p, 'gale', x, z, 3.6); area(world, p, x, z, 3.6, 1.3 * n, 'gale'); }
+  relicDodge(world, p, x, z);
 }
 export const dodgeCost = (p, cost) => (has(p, 'feather') ? cost * 0.7 : cost);
 
@@ -179,6 +183,7 @@ export function onHurt(world, p) {
   gainRage(world, p, COMBAT.rageHurt);
   const n = has(p, 'thorn');
   if (n && world.now - p.thornAt > 400) { p.thornAt = world.now; show(world, p, 'thorn', p.x, p.z, 3.4); area(world, p, p.x, p.z, 3.4, 0.9 * n, 'thorn'); }
+  relicHurt(world, p);
 }
 
 // 죽을 피해를 입었을 때. 버텨 내면 true
@@ -196,7 +201,7 @@ export function surviveLethal(world, p) {
 }
 
 export function onKill(world, p, m) {
-  mateKill(world, p, m);
+  mateKill(world, p, m); relicFell(world, p);
   const h = has(p, 'harvest');
   if (h && !p.dead) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * 0.04 * h); gainRage(world, p, 6 * h); }
   const b = has(p, 'burst');
@@ -208,6 +213,7 @@ export function onKill(world, p, m) {
 
 // 매 틱: 여우불
 export function updateEffects(world, p, now) {
+  relicTick(world, p, now);
   const n = has(p, 'foxfire');
   if (!n || now < p.foxAt) return;
   p.foxAt = now + 500;

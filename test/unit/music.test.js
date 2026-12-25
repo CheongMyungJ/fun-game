@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PIECES, play, chord, voice, open, line, midi, needs, hunts } from '../../client/src/music/score.js';
 import { BANK, SR, hz, room, drift } from '../../client/src/music/instruments.js';
+import { PACK } from '../../client/src/music/pack.js';
+import { moodOf } from '../../client/src/music/where.js';
+import { ZONES } from '../../shared/world.js';
+import { MONSTERS } from '../../shared/monsters.js';
+
+const REAL = Object.assign({}, ...Object.values(PACK)), src = fs.readFileSync(new URL('../../client/src/music.js', import.meta.url), 'utf8');
 
 test('음이름과 화음 읽기', () => {
   assert.equal(midi('A4'), 69); assert.equal(midi('Bb3'), 58); assert.equal(midi('F#5'), 78);
@@ -25,29 +31,73 @@ test('가락의 길이가 마디와 맞고, 버티는 음이 화음과 반음으
 });
 
 test('모든 편곡이 제대로 펼쳐진다', () => {
-  const mix = fs.readFileSync(new URL('../../client/src/music.js', import.meta.url), 'utf8');
   for (const [k, P] of Object.entries(PIECES)) {
-    assert.ok(new RegExp(`TRIM = .*\\b${k}: [\\d.]+`).test(mix), `${k} 의 크기가 정해지지 않았다`);
-    for (const i of needs(k)) { assert.ok(BANK[i], `${k}: 악기 ${i} 가 없다`); assert.ok(i === 'breath' || new RegExp(`\\b${i}: \\[`).test(mix), `${i} 의 크기가 정해지지 않았다`); }
-    for (const f of P.forms) for (const [s, parts] of f) {
-      const { evs, beats } = play(k, s, parts), len = P.secs[s].ch.split(' ').length * P.beats;
+    assert.ok(new RegExp(`TRIM = .*\\b${k}: [\\d.]+`).test(src), `${k} 의 크기가 정해지지 않았다`);
+    for (const i of needs(k, true)) {
+      assert.ok(BANK[i] || REAL[i], `${k}: 악기 ${i} 가 없다`); assert.ok(new RegExp(`\\b${i}: \\[`).test(src), `${i} 의 크기가 정해지지 않았다`);
+      if (REAL[i]) assert.ok(new RegExp(`PLAIN = .*\\b${i}: \\['`).test(src), `${i}: 녹음을 못 받았을 때 대신할 악기가 없다`);
+    }
+    for (const f of [...P.forms, ...(P.peak ? [P.peak] : [])]) for (const [s, parts, up] of f) {
+      const { evs, beats } = play(k, s, parts, up), len = P.secs[s].ch.split(' ').length * P.beats;
       assert.ok(evs.length && beats >= len && beats < len + P.beats * 0.2);
       let last = 0;
       for (const e of evs) {
-        assert.ok(e.t >= last - 1e-9 && e.t <= beats + 1e-6 && e.v > 0 && e.v < 1.4, `${k} ${s} ${e.part}`); last = e.t;
+        assert.ok(e.t >= last - 1e-9 && e.t <= beats + 1e-6 && e.v > 0 && e.v < 1.6, `${k} ${s} ${e.part} ${e.v}`); last = e.t;
         for (const n of e.notes || (e.m ? [e] : [])) assert.ok(n.m >= 28 && n.m <= 103 && n.d > 0, `${k} ${s} ${e.part} 음 ${n.m}`);
       }
     }
   }
 });
 
-test('사냥할 때 얹는 북과 현이 들판의 네 곡 모든 구절에 맞는다', () => {
-  assert.deepEqual(Object.keys(PIECES).filter(hunts).sort(), ['dusk', 'field', 'night', 'snow', 'wild']);
-  for (const k of ['dusk', 'field', 'night', 'snow', 'wild']) for (const s of Object.keys(PIECES[k].secs)) for (const h of ['h1', 'h2']) {
-    const { evs, beats } = play(k, s, h);
-    assert.ok(evs.length > 20 && beats === play(k, s, PIECES[k].forms[0][0][1]).beats, `${k} ${s} ${h}`);
-    for (const e of evs) assert.ok(BANK[e.i] && e.v > 0 && e.v < 1.4 && e.t <= beats + 1e-6 && (h === 'h1' ? !e.m : e.m >= 28 && e.m < 90), `${k} ${s} ${e.i} ${e.m}`);
+test('사냥할 때 얹는 북과 현이 들판과 던전의 모든 구절에 맞고, 곳마다 장단이 다르다', () => {
+  const l = ['dun', 'dusk', 'field', 'maple', 'night', 'snow', 'wild', 'wood'], seen = new Set();
+  assert.deepEqual(Object.keys(PIECES).filter(hunts).sort(), l);
+  for (const k of l) {
+    for (const s of Object.keys(PIECES[k].secs)) for (const h of ['h1', 'h2']) {
+      const { evs, beats } = play(k, s, h);
+      assert.ok(evs.length > 20 && beats === play(k, s, PIECES[k].forms[0][0][1]).beats, `${k} ${s} ${h}`);
+      for (const e of evs) assert.ok((BANK[e.i] || REAL[e.i]) && e.v > 0 && e.v < 1.4 && e.t <= beats + 1e-6 && (h === 'h1' ? !e.m : e.m >= 28 && e.m < 100), `${k} ${s} ${e.i} ${e.m}`);
+    }
+    // 북이 떨어지는 자리와 빠르기, 가락에 나서는 악기를 한 줄로 적어 견준다
+    const s = Object.keys(PIECES[k].secs).find((x) => PIECES[k].secs[x].mel); seen.add(PIECES[k].bpm + play(k, s, 'h1').evs.slice(0, 12).map((e) => e.i + e.t.toFixed(2)).join() + play(k, s, 'h2').evs.find((e) => e.lead).i);
+    // 물러서는 조각은 정말 있는 조각이다
+    for (const p of PIECES[k].duck.split(' ')) assert.ok(PIECES[k].parts[p], `${k}: ${p}`);
   }
+  assert.equal(seen.size, l.length);
+});
+
+test('곡마다 조와 박자와 빠르기가 다르고, 한 곡의 편곡끼리도 다르다', () => {
+  const l = ['town', 'field', 'night', 'wood', 'maple', 'wild', 'snow', 'dusk', 'dun', 'battle', 'doom', 'bimu'];
+  const first = (k) => { const P = PIECES[k], s = P.secs.A || P.secs.I; return `${(chord(s.ch.split(' ')[0]).root + (P.key ?? 0) + 12) % 12}/${P.beats}/${P.bpm}`; };
+  assert.equal(new Set(l.map(first)).size, l.length);
+  for (const k of l) { const f = PIECES[k].forms.map((x) => JSON.stringify(x)); assert.equal(new Set(f).size, f.length); }
+});
+
+test('악기 녹음: 자리표가 파일과 맞고, 고리와 음높이가 바르다', () => {
+  let total = 0;
+  for (const [p, l] of Object.entries(PACK)) {
+    total += fs.statSync(new URL(`../../client/src/music/snd/${p}.mp3`, import.meta.url)).size;
+    let end = 0;
+    for (const [k, rows] of Object.entries(l)) for (const [m, lay, t, d, real, r, ls, le] of rows) {
+      assert.ok(t >= end - 1e-3 && d > 0.2 && r > 0 && (lay === 0 || lay === 1), `${p} ${k} ${m}`); end = t + d;
+      if (m) assert.ok(Math.abs(real - m) < 0.4, `${k} ${m} 음높이 ${real}`);
+      if (le) assert.ok(ls > 0.9 && le - ls > 0.6 && le <= d, `${k} ${m} 고리 ${ls}~${le}/${d}`);
+    }
+  }
+  assert.ok(total < 3 * 1048576, `소리 묶음이 너무 크다: ${total}`);
+});
+
+test('땅마다 알맞은 곡으로 바뀐다', () => {
+  const zone = (z) => ({ kind: 'zone', id: z.id, biome: z.biome, lv: z.lv }), at = Object.fromEntries(ZONES.map((z) => [z.id, moodOf({ area: zone(z) })]));
+  for (const [k, m] of Object.entries(at)) assert.ok(PIECES[m], `${k}: ${m}`);
+  assert.deepEqual([at.field, at.pine, at.maple, at.marsh, at.birch], ['field', 'wood', 'maple', 'wild', 'snow']);
+  assert.ok(new Set(Object.values(at)).size >= 6);
+  const town = { kind: 'town' }, wild = { kind: 'wild' };
+  assert.equal(moodOf({ area: town }), 'town'); assert.equal(moodOf({ area: wild }), 'field'); assert.equal(moodOf({ area: wild, night: 1 }), 'night'); assert.equal(moodOf({ area: wild, dusk: true }), 'dusk'); assert.equal(moodOf({ area: wild, cold: true }), 'snow');
+  const boss = Object.values(MONSTERS).filter((d) => d.boss), of = (d) => moodOf({ area: wild, boss: d });
+  assert.equal(of(boss.find((d) => d.name === '두억시니')), 'battle'); assert.equal(of(boss.find((d) => d.name === '첫 범')), 'doom');
+  assert.equal(moodOf({ area: { kind: 'dun' }, run: { boss: 'jara' }, boss: MONSTERS.jara }), 'battle'); assert.equal(moodOf({ area: { kind: 'dun' } }), 'dun');
+  assert.equal(moodOf({ area: wild, run: { hunt: true, phase: 'fight' } }), 'doom'); assert.equal(moodOf({ area: town, run: { bimu: true } }), 'bimu'); assert.equal(moodOf({ area: town, tale: 'tale' }), 'tale');
 });
 
 test('깔리는 화음은 네 성부가 서로 다르고 조금씩만 움직인다', () => {

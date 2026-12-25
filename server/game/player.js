@@ -4,6 +4,8 @@ import { cleanFold } from '../../shared/folding.js';
 import { sanitizeTr } from './trace.js';
 import { cleanInsight, insightMods } from '../../shared/insight.js';
 import { cleanHunt, rollHuntWeek, setMods, setFx } from '../../shared/dreamhunt.js';
+import { cleanRel } from '../../shared/relics.js';
+import { cleanTidy } from '../../shared/tidy.js';
 import { cleanBimu, rollBimuDay, rollBimuWeek, ringStats } from '../../shared/bimu.js';
 import { cleanNm } from '../../shared/nightmarket.js';
 import { nmBits } from './nightmarket.js';
@@ -11,7 +13,7 @@ import { airborne, beastSpeed } from './form.js';
 import { inkOut } from './talisman.js';
 import { playerStats } from '../../shared/formulas.js';
 import { starterKit } from '../../shared/items.js';
-import { BAG, bagSize, STAMINA_MAX, STAMINA_REGEN, LIFE_SKILLS, MAX_LEVEL, LIFE_MAX_LEVEL, RUN_SPEED } from '../../shared/constants.js';
+import { BREATH, BAG, bagSize, STAMINA_MAX, STAMINA_REGEN, LIFE_SKILLS, MAX_LEVEL, LIFE_MAX_LEVEL, RUN_SPEED } from '../../shared/constants.js';
 import { SPAWN_POINT, walkable } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { MOD_KEYS } from '../../shared/gear.js';
@@ -120,7 +122,7 @@ function sanitizeData(d, classId, lv) {
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv, bagSize(bag)), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
-    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), nm: d.nm, awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos), fold: cleanFold(d.fold), ins: cleanInsight(d.ins), hunt: cleanHunt(d.hunt), bimu: cleanBimu(d.bimu, classId),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), nm: d.nm, awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos), fold: cleanFold(d.fold), ins: cleanInsight(d.ins), hunt: cleanHunt(d.hunt), bimu: cleanBimu(d.bimu, classId), rel: cleanRel(d.rel), tidy: cleanTidy(d.tidy),
   };
   pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
@@ -156,6 +158,7 @@ export function createPlayer(id, ws, row, acc, now) {
     inv: d.inv, bag: d.bag, eq: d.eq, dress: d.dress, face: d.face, look: lookString(d.eq, d.dress, d.face), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
     sk: d.sk, deeds: d.deeds, title: d.deeds.title, trial: d.trial, dun: d.dun, carry: null, graceUntil: 0, fx: {}, rage: 0, rageAt: 0, counterUntil: 0, lastEvadeAt: 0,
     parry: null, orbs: null, hawk: null, store: null, awk: d.awk, pro: d.pro, two: 0, flowUntil: 0, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
+    rel: d.rel, tidy: d.tidy, rx: {},                                                                            // 전설 보물(relics.js). rx: 능력마다의 때와 셈
     thunderAt: 0, echoN: 0, thornAt: 0, undyingAt: 0, foxAt: 0,
     grid: null, run: null, mem: null, ret: null, lastTrialAt: 0,
     actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, pullUntil: 0, stealthUntil: 0, duelHurt: 0,
@@ -226,7 +229,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, ins: p.ins, hunt: p.hunt, bimu: p.bimu, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -242,7 +245,7 @@ export function saveData(p, now) {
   const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
+    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }
 
@@ -265,6 +268,12 @@ export function isInvulnerable(p, now) {
   return now >= p.iframeFrom - 60 && now <= p.iframeUntil + 100;
 }
 
+// 숨을 고르는 중인가. 노리는 적이 있는지는 0.3초에 한 번만 살핀다
+function breathing(world, p, now) {
+  if (p.run || p.duel || now - p.lastCombatAt < BREATH.wait) { p.calmAt = 0; return false; }
+  if (now >= (p.calmAt || 0)) { p.calmAt = now + 300; p.calm = true; for (const m of world.monsters.values()) if (m.target === p.id && !m.dead) { p.calm = false; break; } }
+  return p.calm;
+}
 // 매 틱 갱신
 export function updatePlayer(world, p, now, dt) {
   const ride = p.ride ? rideSpeed(p, now) * 1.15 : p.form ? Math.max(BUDGET_RATE, beastSpeed(p) * 1.15) : 0, cap = ride ? Math.max(BUDGET_CAP, ride * 1.1) : BUDGET_CAP;
@@ -292,9 +301,11 @@ export function updatePlayer(world, p, now, dt) {
   if (p.rage > 0 && now - p.lastCombatAt > 20000) p.rage = Math.max(0, p.rage - 3 * dt);
   if (p.hp < s.mhp) {
     let gain = s.regen * dt;
-    if (now - p.lastCombatAt > 6000 && !p.run?.bimu) gain += s.mhp * 0.015 * dt;
+    p.br = breathing(world, p, now) ? 1 : 0;
+    if (p.br) gain += s.mhp * BREATH.rate * dt;
+    else if (now - p.lastCombatAt > 6000 && !p.run?.bimu) gain += s.mhp * 0.015 * dt;
     if (gain > 0) p.hp = Math.min(s.mhp, p.hp + gain);
-  }
+  } else p.br = 0;
 
   if (p.gather || p.fishing) updateLife(world, p, now);
 
@@ -305,6 +316,7 @@ export function updatePlayer(world, p, now, dt) {
     if (hp !== p.sent.hp) { (msg ||= { t: 'me' }).hp = hp; p.sent.hp = hp; }
     if (mp !== p.sent.mp) { (msg ||= { t: 'me' }).mp = mp; p.sent.mp = mp; }
     if (sta !== p.sent.sta) { (msg ||= { t: 'me' }).sta = sta; p.sent.sta = sta; }
+    if ((p.br || 0) !== (p.sent.br || 0)) { (msg ||= { t: 'me' }).br = p.br || 0; p.sent.br = p.br || 0; }
     const rage = Math.floor(p.rage);
     if (rage !== p.sent.rage) { (msg ||= { t: 'me' }).rage = rage; p.sent.rage = rage; }
     if (msg) world.send(p, msg);

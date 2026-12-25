@@ -1,6 +1,6 @@
 // 서비스 워커: 앱 껍데기를 저장해 빨리 열리게 하고, 서버가 자고 있거나 연결이 끊겨도 게임 화면이 먼저 뜨게 한다.
 const CACHE = 'tigerhill-v2';
-const MAX_ASSETS = 24;
+const MAX_ASSETS = 48;
 const PATIENCE = 2500;            // 서버의 답을 이만큼 기다려 보고, 늦으면 저장해 둔 화면을 먼저 연다
 const WAKE = 90000;               // 저장해 두지 않은 파일은 서버가 깨어날 때까지 다시 청한다
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

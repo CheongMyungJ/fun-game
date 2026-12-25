@@ -26,6 +26,8 @@
 // ---------------- 클라이언트 → 서버 ----------------
 //  auth      { token, charId }                 접속 후 첫 메시지. 성공하면 welcome
 //  mv        { x, z, r, m }                    내 위치(최대 12Hz). m: 1 이동 중 / 0 정지
+//  rel       { a:'make'|'grow', k: 보물 }        전설 보물 만들기·키우기
+//  tidy      { set: { r, how, up } } | { now: { r, how, up } }   장비 자동 정리 설정 바꾸기 / 가방에 있는 것 한꺼번에 치우기(shared/tidy.js)
 //  bimu      { a, i? }                         비무 대회. a: go 상대 찾기 | cancel | leave 물러나기 | info 순위 | claim 지난주의 상 | buy 비무패로 바꾸기(i 번째)
 //  cast      { k, x, z, r, d? }                동작 시전. k: 'b0'..(기본 콤보 단계) 또는 스킬 id. d: aim 'ground' 의 전방 거리
 //                                              필살기는 '<직업>_ult' 이고 기세(rage)가 100 이어야 한다
@@ -245,6 +247,9 @@
 //  bimu      비무 대회. { s:'rec', b } 내 기록 | { s:'info', b, rank, list, top, last } 순위 | { s:'q', sec, some } 찾는 중 | { s:'qx' } 그만둠
 //              | { s:'in', i, at, me, w, l, foe:{ id, n, c, lk, r, k 0 사람 1 본뜬 상대 2 고수, title, hi, h 버릇 } } 소개 | { s:'round', no, at, sc, ids } | { s:'go', until }
 //              | { s:'h', v, hot } 두 사람의 흥 | { s:'cry', k, id } 추임새 | { s:'up', win, why, sc, over, line } 판이 끝남 | { s:'end', why, res, b } 비무가 끝남
+//  rel       { rel: 내 보물 기록(shared/relics.js), got?: { k: 보물, n: 얻은 조각, drop: 통째로 얻었나, full: 방금 다 모았나 } | { k, made: Slot } | { k, grew: 새 단계, it } }
+//  tidy      { tidy: 내 설정, done?: { n, gold, items } }          loot 의 tidy: { n, gold } 는 줍자마자 치운 장비
+//  rx        { k: 'heuk'|'tig', n }            보물의 능력이 모인 정도(흑호: 깨어났나, 첫 범: 모인 숨 0~7). 나에게만 온다
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
 //                                              at: 결투 시작 서버 시각(카운트다운 끝). 결투 중에는 서로에게 hit 이 들어간다
 //  time      { now, day }                      day: 0..1 (0 = 자정, 0.5 = 정오)

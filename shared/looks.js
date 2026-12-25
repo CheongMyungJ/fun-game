@@ -2,9 +2,10 @@
 //   고름(sel[부위]): 없음 = 지금 찬 장비의 모습 | '-' = 직업의 기본 차림 | 'x' = 아무것도 걸치지 않음(머리·얼굴) | 옷장에 있는 물건 id
 //   빛깔(dye): 부위에 들인 물(dye.js)
 //   옷장(own): 한 번이라도 찬 장비와 꾸미기 장비의 id
-//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'9' | 꾸미기 장비의 look | 'x' | ''(기본 차림). 그 뒤에 생김새 부호와 물들인 빛깔(dye.js)이 붙는다
+//   모습(look): 부위별 부호를 '.' 으로 이은 글. 부호: 장비 단계 '1'~'9'(전설 등급을 찼으면 뒤에 's': 빛이 난다) | 전설 보물의 이름(relics.js) | 꾸미기 장비의 look | 'x' | ''(기본 차림). 그 뒤에 생김새 부호와 물들인 빛깔(dye.js)이 붙는다
 import { ITEMS } from './items.js';
 import { EQUIP_SLOTS } from './constants.js';
+import { RELICS, relicId } from './relics.js';
 import { cleanFace } from './face.js';
 import { cleanDye } from './dye.js';
 
@@ -23,8 +24,11 @@ export function dressable(id, classId) {
 
 export const newDress = () => ({ sel: {}, own: [], dye: '' });
 
+// 전설 보물은 키워도 모습이 같으므로 처음 단계의 id 하나로 적는다
+const baseOf = (id) => { const d = item(id); return d?.relic ? relicId(d.relic, d.kind) : id; };
 // 옷장에 넣는다. 새로 들어갔으면 true
 export function collect(dress, id, classId) {
+  id = baseOf(id);
   if (!dressable(id, classId) || dress.own.includes(id)) return false;
   dress.own.push(id);
   return true;
@@ -36,7 +40,7 @@ export function canSelect(dress, slot, v) {
   if (v === '') return true;
   if (v === BASE) return slot !== 'weapon';
   if (v === BARE) return BARE_SLOTS.includes(slot);
-  return item(v)?.slot === slot && dress.own.includes(v);
+  return item(v)?.slot === slot && dress.own.includes(baseOf(v));
 }
 export const canBare = (slot) => BARE_SLOTS.includes(slot);
 
@@ -50,15 +54,15 @@ export function sanitizeDress(raw, eq, classId) {
   return out;
 }
 
-const codeOf = (d) => (d.type === 'equip' ? String(d.tier) : d.look);
+const codeOf = (d, inst) => (d.relic || d.type !== 'equip' ? d.look : d.tier + (inst?.r >= 4 ? 's' : ''));
 // face: 생김새 부호(face.js). 고른 적이 있으면 끝에 붙는다
 export function lookString(eq, dress, face = '') {
   return LOOK_SLOTS.map((s) => {
     const v = dress?.sel?.[s];
     if (v === BASE) return '';
     if (v === BARE) return BARE;
-    const d = item(v) || item(eq?.[s]?.id);
-    return d ? codeOf(d) : '';
+    const d = item(v), e = item(eq?.[s]?.id);
+    return d ? codeOf(d, e?.id === d.id ? eq[s] : null) : e ? codeOf(e, eq[s]) : '';
   }).join('.') + (face || dress?.dye ? '.' + face : '') + (dress?.dye ? '.' + dress.dye : '');
 }
 // 모르는 부호는 기본 차림으로 본다
@@ -66,7 +70,7 @@ export function parseLook(str) {
   const a = String(str || '').split('.'), out = {};
   LOOK_SLOTS.forEach((s, i) => {
     const v = a[i] || '';
-    out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && /^[1-9]$/.test(v)) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
+    out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && (/^[1-9]s?$/.test(v) || (Object.hasOwn(RELICS, v) && RELICS[v].slot === s))) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
   });
   out.fc = cleanFace(a[LOOK_SLOTS.length]); out.dye = cleanDye(a[LOOK_SLOTS.length + 1]);
   return out;

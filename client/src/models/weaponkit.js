@@ -136,3 +136,16 @@ export const orbHead = (B, G, T, r, z) => {
   (T.glow ? G : B).orb(r, T.gem, { pos: [0, g, z] }, 14, 10);
   if (!T.glow) B.orb(r * 0.32, shade(T.gem, 0.3), { pos: [r * 0.52, g + r * 0.44, z + r * 0.44] }, 8, 6);
 };
+
+// ------------------------------------------------------------------ 활
+// 활채: ctl [[앞으로 나온 정도, 높이]…] 의 반쪽을 위아래로 비춰 잇는다
+export function limbs(B, ctl, k, ringOf, seg = 8, N = 28) {
+  const half = ctl.map(([a, z]) => new THREE.Vector3(0, g - a * k, z * k));
+  const pts = [...half.slice(1).reverse().map((v) => new THREE.Vector3(0, v.y, -v.z)), ...half];
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), zMax = ctl[ctl.length - 1][1] * k;
+  const rings = [];
+  for (let i = 0; i <= N; i++) { const v = curve.getPoint(i / N), u = Math.min(1, Math.abs(v.z) / zMax); rings.push({ p: [0, v.y, v.z], ...ringOf(u, i) }); }
+  B.sweep(rings, { seg, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+}
+export const STRING_Y = 0.143, STRING_Z = 0.606;        // 시위 자리: 쏘는 동작이 이 자리를 잡는다
+export const bowstring = (B, col, k) => B.tube([0, g + STRING_Y * k, -STRING_Z * k], [0, g + STRING_Y * k, STRING_Z * k], 0.0035, 0.0035, 5, col);

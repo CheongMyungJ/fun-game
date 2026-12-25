@@ -4,9 +4,7 @@ import { mulberry32 } from './noise.js';
 import { xpToNext } from './formulas.js';
 import { MAX_LEVEL } from './constants.js';
 
-// 한국 시각 기준 날짜 'YYYY-MM-DD' (자정에 바뀐다)
-export function dayKey(now) { return new Date(now + 9 * 3600000).toISOString().slice(0, 10); }
-export function msToNextDay(now) { return 86400000 - ((now + 9 * 3600000) % 86400000); }
+export { dayKey, msToNextDay } from './day.js';
 
 // 레벨에 맞는 사냥감
 const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangseung'], [12, 'fox'], [14, 'imugi'], [16, 'statue'], [18, 'shadowtiger'], [22, 'yacha'], [24, 'geuseundae'], [25, 'heojaebi'], [26, 'bulgae'], [27, 'gale'], [28, 'susal'], [29, 'topge'], [30, 'nundo'], [31, 'snowman'], [32, 'frostwolf'], [33, 'changgwi'], [34, 'toad'], [35, 'icedeer'], [37, 'spearman'], [38, 'bowman'], [38, 'yagwang'], [39, 'moonrabbit'], [39, 'ropesnake'], [40, 'mimictiger']];

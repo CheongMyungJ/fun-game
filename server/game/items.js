@@ -141,6 +141,7 @@ export function handleDrop(world, p, msg) {
   const have = it.n ?? 1;
   const n = msg.n === undefined ? have : msg.n;
   if (!isInt(n, 1, have)) return;
+  if (ITEMS[it.id].relic) return world.sys(p, '전설 보물은 버릴 수 없습니다.', 'warn');
   removeFromSlot(p.inv, msg.slot, n);
   world.sendInv(p);
 }

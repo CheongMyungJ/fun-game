@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Builder, shade, mix, slider, TAU } from './util.js';
 import { headPt, headCap, fitHat } from './hats.js';
 import { D2R } from './skull.js';
+import { relicGear } from './relicgear.js';
 import { shard, sprig, star, crescent, patchTail, PATCH } from './weaponkit.js';
 
 const PI = Math.PI;
@@ -329,6 +330,7 @@ function cloudCollar(B, ctx, T, t) {
 function bodyLook(s, code, cid, base) {
   if (!code || code === '1') { s.extras.push(base.body); return; }
   const wt = WEIGHT[cid], robe = wt === 'robe';
+  if (RG.body[code]) { RG.body[code](s, wt); return; }
   if (/^\d$/.test(code)) {
     const T = PLATE_T[code], [c, c2, p] = CLOTH[cid][code];
     Object.assign(s, { coat: c, coat2: c2, pants: p, trim: T.trim, hem: T.trim, sash: T.sash, bracer: T.br, bracerTrim: T.rim, cuff: robe ? (code === '2' ? '#7a869c' : code === '3' ? '#3f74c8' : T.p) : null, collar: robe ? true : 'short' });
@@ -499,6 +501,7 @@ function headLook(s, code, cid) {
   if (!code) return;
   s.hat = null;
   if (code === 'x') return;
+  if (RG.head[code]) { s.cover = 'helm'; s.brim = true; s.extras.push(RG.head[code].fn); s.glow.push(RG.head[code].glow); return; }
   if (HEAD[code]) {
     s.cover = 'helm'; s.brim = true;
     s.extras.push(code === '5' ? HEAD[code] : snug(HEAD[code]));
@@ -566,7 +569,7 @@ const FEET = {
 };
 function feetLook(s, code) {
   if (!code) return;
-  const F = FEET[code] || COSTUME.feet[code];
+  const F = RG.feet[code] || FEET[code] || COSTUME.feet[code];
   if (!F) return;
   Object.assign(s, { legWrap: null, bootTop: 0, sole: null, ankleTie: null }, F.set);
   if (F.fn) s.extras.push(F.fn);
@@ -610,10 +613,10 @@ const hang = (fn) => (B, ctx) => {
 };
 function accLook(s, code, base) {
   if (!code) { s.extras.push(base.acc); return; }
-  const fn = ACC[code] || COSTUME.acc[code];
+  const R = RG.acc[code], fn = R?.fn || ACC[code] || COSTUME.acc[code], gl = R?.glow || ACC_GLOW[code];
   if (!fn) return;
   s.rigs.push(charmRig); s.extras.push(hang(fn));
-  if (ACC_GLOW[code]) s.glow.push(hang(ACC_GLOW[code]));
+  if (gl) s.glow.push(hang(gl));
 }
 
 // ------------------------------------------------------------------ 꾸미기 장비
@@ -1406,6 +1409,9 @@ function wing(B, bone, sx, W, bright = false) {
 function wingVeins(G, bone, sx, W) {
   for (const i of W.up ? [2, 3, 4, 5, 6, 7] : [3, 4, 5, 7, 8]) { const p = W.pts[i], a = wingP(sx, 0.02, 0), b = wingP(sx, p[0] * 0.8, p[1] * 0.8); for (const z of [-0.0085, 0.0085]) G.tube([a[0], a[1], a[2] + z], [b[0], b[1], b[2] + z - (W.up ? 0 : 0.012)], 0.0035, 0.0012, 4, '#c8fbff', { bone }); }
 }
+
+// ------------------------------------------------------------------ 전설 보물(relicgear.js)
+const RG = relicGear({ tile, steps, fur, stripes, decal, ringPath, coatRows, headSurf, headAt, horn, cord, knot, orbC, tasselAt, eachFoot, greave, footOrb, shin, GAP });
 
 // ------------------------------------------------------------------ 겹쳐 입기
 // def: 직업 차림 { spec, parts: { all, body, back, acc } }.  look: { 부위: 부호 }

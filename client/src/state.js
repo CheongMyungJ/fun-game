@@ -13,6 +13,8 @@ import { cleanNm } from '@shared/nightmarket.js';
 import { cleanInsight } from '@shared/insight.js';
 import { cleanHunt } from '@shared/dreamhunt.js';
 import { cleanBimu } from '@shared/bimu.js';
+import { cleanRel } from '@shared/relics.js';
+import { newTidy } from '@shared/tidy.js';
 
 class Emitter {
   constructor() { this.m = new Map(); }
@@ -96,6 +98,9 @@ export const state = {
   ins: cleanInsight(null),      // 깨달음(shared/insight.js)
   hunt: cleanHunt(null),        // 꿈사냥 기록(shared/dreamhunt.js)
   bimu: cleanBimu(null, 'swordsman'),   // 비무 대회 기록(shared/bimu.js)
+  tidy: newTidy(),              // 장비 자동 정리 설정(shared/tidy.js)
+  rel: cleanRel(null),          // 전설 보물의 조각(shared/relics.js)
+  rx: { heuk: 0, tig: 0 },      // 보물의 능력이 얼마나 모였나: 그림자 범이 깨었나, 범의 숨 0~7
   bimuQ: null,        // { until, some } 상대를 찾는 중
   settings: loadSettings(),
 };

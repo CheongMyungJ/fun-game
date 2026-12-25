@@ -16,7 +16,7 @@ function cleanSlot(it) {
   const def = ITEMS[it.id];
   if (!def) return null;
   if (def.type === 'equip') {
-    const out = { id: def.id, r: Math.min(4, Math.max(0, it.r | 0)), e: Math.min(10, Math.max(0, it.e | 0)) };
+    const out = { id: def.id, r: def.relic ? 4 : Math.min(4, Math.max(0, it.r | 0)), e: Math.min(10, Math.max(0, it.e | 0)) };
     if (it.f > 0) out.f = it.f | 0;
     const opt = cleanOptions({ ...it, r: out.r }, def);
     return opt ? Object.assign(out, opt) : rollOptions(out);      // 옵션이 생기기 전에 얻은 장비에는 새로 붙여 준다

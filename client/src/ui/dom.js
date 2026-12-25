@@ -171,7 +171,7 @@ export function itemDetail(inst, opts = {}) {
     }
     box.appendChild(st);
     if (inst.o?.length) box.appendChild(h('div', { class: 'opts' }, inst.o.map((o) => optionLine(o, def.tier))));
-    if (inst.u && UNIQUES[inst.u]) box.appendChild(h('div', { class: 'uniq' }, h('b', null, '고유 능력'), h('p', null, UNIQUES[inst.u].desc)));
+    const uq = UNIQUES[def.relic ? 'r_' + def.relic : inst.u]; if (uq) box.appendChild(h('div', { class: 'uniq' }, h('b', null, def.relic ? uq.name : '고유 능력'), h('p', null, uq.desc)));
     if (opts.fresh) box.appendChild(h('p', { class: 'muted small' }, opts.fresh));
     const req = [];
     if (def.lv > 1) req.push(['필요 레벨 ' + def.lv, opts.me && opts.me.lv < def.lv]);
@@ -185,7 +185,7 @@ export function itemDetail(inst, opts = {}) {
   }
   box.appendChild(h('p', { class: 'id-desc' }, def.desc || ''));
   if (opts.extra) box.appendChild(opts.extra);
-  if (!opts.noValue) box.appendChild(h('div', { class: 'id-val' }, h('span', null, '상점에 팔 때'), coin(sellValue(inst))));
+  if (!opts.noValue && !def.relic) box.appendChild(h('div', { class: 'id-val' }, h('span', null, '상점에 팔 때'), coin(sellValue(inst))));
   if (opts.actions?.length) box.appendChild(h('div', { class: 'id-acts' }, opts.actions));
   return box;
 }

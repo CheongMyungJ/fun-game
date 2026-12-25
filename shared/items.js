@@ -2,6 +2,8 @@
 // 인벤토리 칸 형식:  쌓이는 아이템 { id, n }  /  장비 { id, r(등급 0~4), e(강화 0~10), f(강화 실패 누적), o·u·q(옵션, gear.js) }
 // 꾸미기 장비(costume)는 능력치가 없다. 한 번 입으면 옷장에 남고, 부위마다 골라 입는다(looks.js)
 
+import { RELICS, RELIC_IDS, RELIC_TOP, relicId, relicName } from './relics.js';
+
 export const RARITY = [
   { id: 0, name: '일반', color: '#d9d4c7', mult: 1.0 },
   { id: 1, name: '고급', color: '#7bd36f', mult: 1.15 },
@@ -66,15 +68,24 @@ for (const tier of [...TIERS, DREAM_GEAR]) {
   });
 }
 
+// 전설 보물(relics.js): 우두머리마다 하나. 처음 만들 때의 단계부터 아홉째 단계까지 키운다. 능력치는 같은 단계의 장비와 같다
+for (const k of RELIC_IDS) {
+  const R = RELICS[k];
+  for (let t = R.tier; t <= RELIC_TOP; t++) for (const kind of R.slot === 'weapon' ? Object.keys(WEAPON_KINDS) : [null]) {
+    const { id: _, ...base } = ITEMS[R.slot === 'weapon' ? `w_${kind}_${t}` : `a_${R.slot}_${t}`];
+    add(relicId(k, kind, t), { ...base, name: relicName(k, kind), relic: k, look: k, bound: true, value: 1, buy: undefined, desc: R.tale });
+  }
+}
+
 // ------------------------------------------------------------ 소모품
 // use: { heal, mp, buff: { id, name, dur, atk?, def?, mhp?, regen?(초당 체력), crit? } }
 add('pot_hp1', { name: '약초탕 (소)', type: 'consum', icon: '🍵', use: { heal: 90 }, value: 6, buy: 25, desc: '체력을 90 회복한다.' });
-add('pot_hp2', { name: '약초탕 (중)', type: 'consum', icon: '🍵', use: { heal: 260 }, lv: 8, value: 20, buy: 90, desc: '체력을 260 회복한다.' });
-add('pot_hp3', { name: '약초탕 (대)', type: 'consum', icon: '🍵', use: { heal: 600 }, lv: 15, value: 55, buy: 260, desc: '체력을 600 회복한다.' });
-add('pot_hp4', { name: '약초탕 (특)', type: 'consum', icon: '🍵', use: { heal: 1300 }, lv: 28, value: 130, buy: 640, desc: '체력을 1300 회복한다.' });
+add('pot_hp2', { name: '약초탕 (중)', type: 'consum', icon: '🍵', use: { heal: 260 }, lv: 8, value: 20, buy: 60, desc: '체력을 260 회복한다.' });
+add('pot_hp3', { name: '약초탕 (대)', type: 'consum', icon: '🍵', use: { heal: 600 }, lv: 15, value: 55, buy: 110, desc: '체력을 600 회복한다.' });
+add('pot_hp4', { name: '약초탕 (특)', type: 'consum', icon: '🍵', use: { heal: 1500 }, lv: 28, value: 110, buy: 260, desc: '체력을 1500 회복한다.' });
 add('pot_mp1', { name: '내공단 (소)', type: 'consum', icon: '💊', use: { mp: 60 }, value: 6, buy: 25, desc: '내공을 60 회복한다.' });
-add('pot_mp2', { name: '내공단 (중)', type: 'consum', icon: '💊', use: { mp: 160 }, lv: 8, value: 20, buy: 90, desc: '내공을 160 회복한다.' });
-add('pot_mp3', { name: '내공단 (대)', type: 'consum', icon: '💊', use: { mp: 340 }, lv: 20, value: 60, buy: 280, desc: '내공을 340 회복한다.' });
+add('pot_mp2', { name: '내공단 (중)', type: 'consum', icon: '💊', use: { mp: 160 }, lv: 8, value: 20, buy: 60, desc: '내공을 160 회복한다.' });
+add('pot_mp3', { name: '내공단 (대)', type: 'consum', icon: '💊', use: { mp: 340 }, lv: 20, value: 60, buy: 130, desc: '내공을 340 회복한다.' });
 add('food_fish', { name: '생선구이', type: 'consum', icon: '🍢', use: { heal: 40, buff: { id: 'food', name: '생선구이', dur: 600, regen: 3 } }, value: 14, buy: 60, desc: '10분간 초당 체력 3 회복.' });
 add('food_ssuk', { name: '쑥떡', type: 'consum', icon: '🍡', use: { buff: { id: 'food', name: '쑥떡', dur: 600, atk: 0.08 } }, value: 16, buy: 80, desc: '10분간 공격력 8% 증가.' });
 add('food_insam', { name: '인삼죽', type: 'consum', icon: '🥣', use: { heal: 100, buff: { id: 'food', name: '인삼죽', dur: 600, mhp: 0.15 } }, value: 40, desc: '10분간 최대 체력 15% 증가.' });

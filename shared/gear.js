@@ -1,6 +1,7 @@
 // 장비의 무작위 옵션(o), 전설 장비의 고유 능력(u), 재련과 분해.
 // 장비 한 점 = { id, r, e, f?, o?: [[옵션 id, 값(%)], ...], u?: 고유 능력 id, q?: 재련한 횟수 }
 import { ITEMS, RARITY } from './items.js';
+import { RELICS, RELIC_IDS } from './relics.js';
 
 // 능력 배율(mods)에 쓰는 이름. 값은 모두 '더해지는 비율'이다(regen 만 초당 체력)
 //   atk def mhp 공격력·방어력·최대 체력    crit 치명타 확률    critd 치명타 피해    cdr 재사용 대기 감소    leech 준 피해의 일부를 체력으로
@@ -43,16 +44,19 @@ export const UNIQUES = {
   harvest: { slot: 'acc', pre: '넋을 거두는', desc: '적을 쓰러뜨리면 체력 4%를 되찾고 기세가 6 오른다.' },
   fortune: { slot: 'acc', pre: '복을 부르는', desc: '좋은 등급이 나올 확률이 25%, 엽전이 30% 는다.', mods: { luck: 0.25, gold: 0.3 } },
 };
+// 전설 보물(relics.js)의 능력은 그 보물에만 있다. 이름은 'r_' + 보물
+for (const k of RELIC_IDS) UNIQUES['r_' + k] = { slot: RELICS[k].slot, pre: '', name: RELICS[k].pow, desc: RELICS[k].desc, relic: k };
 export const UNIQUE_CD = { undying: 90 };
 
 export const optionCount = (r) => r || 0;                       // 고급 1 · 희귀 2 · 영웅 3 · 전설 4
 const tierK = (tier) => 0.45 + 0.55 * (tier / 6);
 const round1 = (v) => Math.round(v * 10) / 10;
+const round2 = (v) => Math.round(v * 100) / 100;                // 키운 보물의 값: 여러 번 키워도 좋고 나쁨이 틀어지지 않게 더 잘게 간직한다(보일 때는 0.1 단위)
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
 
 export function optionRange(key, tier) { const [a, b] = OPTIONS[key].v, k = tierK(tier); return [round1(a * k), round1(b * k)]; }
 export const optionsFor = (slot) => Object.keys(OPTIONS).filter((k) => OPTIONS[k].slots.includes(slot));
-export const uniquesFor = (slot) => Object.keys(UNIQUES).filter((k) => UNIQUES[k].slot === slot);
+export const uniquesFor = (slot) => Object.keys(UNIQUES).filter((k) => UNIQUES[k].slot === slot && !UNIQUES[k].relic);
 
 function rollLine(def, taken, rnd) {
   const pool = optionsFor(def.slot).filter((k) => !taken.includes(k));
@@ -64,12 +68,13 @@ function rollLine(def, taken, rnd) {
 export function rollOptions(inst, rnd = Math.random) {
   const def = ITEMS[inst.id];
   if (!def || def.type !== 'equip') return inst;
+  if (def.relic) inst.r = 4;                      // 보물은 언제나 전설이다
   const n = optionCount(inst.r);
   if (n > 0) {
     inst.o = [];
     while (inst.o.length < n) inst.o.push(rollLine(def, inst.o.map((x) => x[0]), rnd));
   } else delete inst.o;
-  if (inst.r >= 4) inst.u = pick(uniquesFor(def.slot), rnd); else delete inst.u;
+  if (inst.r >= 4) inst.u = def.relic ? 'r_' + def.relic : pick(uniquesFor(def.slot), rnd); else delete inst.u;
   return inst;
 }
 
@@ -79,6 +84,14 @@ export function wakeOptions(inst, u, rnd = Math.random) {
   inst.r = 4; inst.o ||= [];
   while (inst.o.length < optionCount(4)) inst.o.push(rollLine(def, inst.o.map((x) => x[0]), rnd));
   inst.u = u;
+  return inst;
+}
+
+// 보물을 다음 단계로 키운다: 옵션의 좋고 나쁨은 그대로 두고 값만 새 단계에 맞춘다. 강화도 그대로 간다
+export function growInst(inst, id) {
+  const from = ITEMS[inst.id].tier, to = ITEMS[id].tier;
+  for (const line of inst.o || []) { const [a, b] = optionRange(line[0], to); line[1] = round2(a + (b - a) * optionQuality(line, from)); }
+  inst.id = id;
   return inst;
 }
 
@@ -93,11 +106,12 @@ export function cleanOptions(it, def) {
     if (!OPTIONS[k] || !OPTIONS[k].slots.includes(def.slot) || seen.has(k) || !Number.isFinite(v)) return null;
     seen.add(k);
     const [a, b] = optionRange(k, def.tier);
-    o.push([k, Math.min(b, Math.max(a, round1(v)))]);
+    o.push([k, Math.min(b, Math.max(a, round2(v)))]);
   }
   const out = { o };
   if (it.q > 0) out.q = Math.min(999, it.q | 0);
-  if (r >= 4) { if (UNIQUES[it.u]?.slot !== def.slot) return null; out.u = it.u; }
+  if (def.relic) { if (r < 4) return null; out.u = 'r_' + def.relic; }
+  else if (r >= 4) { if (UNIQUES[it.u]?.slot !== def.slot || UNIQUES[it.u].relic) return null; out.u = it.u; }
   return out;
 }
 
@@ -109,7 +123,7 @@ export function gearMods(inst) {
   for (const [k, v] of Object.entries(UNIQUES[inst.u]?.mods || {})) out[k] = (out[k] || 0) + v;
   return out;
 }
-export const optionText = ([k, v]) => `${OPTIONS[k].name} +${v}%`;
+export const optionText = ([k, v]) => `${OPTIONS[k].name} +${round1(v)}%`;
 // 그 줄이 범위에서 얼마나 좋은가 0..1
 export function optionQuality([k, v], tier) { const [a, b] = optionRange(k, tier); return b > a ? Math.max(0, Math.min(1, (v - a) / (b - a))) : 1; }
 
@@ -143,6 +157,6 @@ export function rerollLine(inst, i, rnd = Math.random) {
 
 export function gearName(inst) {
   const def = ITEMS[inst.id];
-  return `${inst.u ? UNIQUES[inst.u].pre + ' ' : ''}${def.name}`;
+  return `${UNIQUES[inst.u]?.pre ? UNIQUES[inst.u].pre + ' ' : ''}${def.name}`;
 }
 export { RARITY };

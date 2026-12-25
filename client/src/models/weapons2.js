@@ -4,6 +4,7 @@
 //   사슬낫은 오른손의 낫만 여기서 짓고, 사슬과 추는 chain.js 가 그때그때 그린다
 import * as THREE from 'three';
 import { shade, mix } from './util.js';
+import { relicHorn as horn, relicFlame as flame, relicImp as imp } from './relicarms.js';
 import { GRIP_Y, TIER, flower, collar, shard, sprig, snowStar, star, crescent, patchTail, DIPPER, PATCH } from './weaponkit.js';
 
 const PI = Math.PI, g = GRIP_Y;
@@ -318,5 +319,31 @@ export function buildWeight(B, G, code) {
   else if (id === 'fine') { B.orb(0.04, '#ffd0dd', { pos: [0, -0.08, 0] }, 12, 9); for (let i = 0; i < 4; i++) { flower(B, [0, 0, 0.038], 0.026, '#ff8ab0', 'z', 1); for (const q of B.geos.slice(-6)) if (!q.userData.put) { q.userData.put = 1; q.rotateY((i / 4) * PI * 2).translate(0, -0.08, 0); } } }
   else { B.lathe([[0.001, -0.18], [0.03, -0.125], [0.036, -0.08], [0.02, -0.036], [0.012, -0.03]], id === '3' ? 6 : 8, T.metal, { flat: true }); B.rod(0.039, 0.039, -0.008, 0.008, 10, T.guard, { rot: [PI / 2, 0, 0], pos: [0, -0.085, 0] }); }
 }
+
+// ------------------------------------------------------------------ 전설 보물(relicarms.js 의 빛깔과 조각)
+const FIRE = ['#ff3a12', '#ffe07a'], FURS = (B, z, r, s = 1) => { for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2, c = Math.cos(a), q = Math.sin(a); horn(B, [[c * r * 0.5, g + q * r * 0.5, z + 0.02 * s], [c * r, g + q * r, z - 0.01 * s], [c * r * 1.2, g + q * r * 1.2, z - 0.075 * s]], 0.017 * s, i % 3 ? '#fff6e4' : '#f0962e', '#ffffff', { smooth: true, seg: 5 }); } };
+const HORNS = (B, z, h, s = 1) => { for (const q of [1, -1]) horn(B, [[0, g + q * 0.02, z], [0, g + q * h * 0.7, z + 0.02 * s], [0, g + q * h, z + 0.08 * s], [0, g + q * h * 0.86, z + 0.15 * s]], 0.024 * s, '#e8c878', '#fffbe8'); };
+const TIGERS = (B, G, T, z, s) => { FURS(B, z - 0.02, 0.05 * s, s); for (const q of [1, -1]) { horn(B, [[q * 0.02, g - 0.02, z + 0.02], [q * 0.026, g - 0.05 * s, z + 0.045 * s], [q * 0.02, g - 0.066 * s, z + 0.085 * s]], 0.013 * s, '#fff3d0', '#ffffff', { smooth: true }); G.orb(0.011 * s, T.gem, { pos: [q * 0.034 * s, g + 0.012, z + 0.012] }, 8, 6); } };
+MOON.dok = MOON[5]; MOON.gang = MOON[6]; MOON.tig = MOON[8];
+Object.assign(GLAIVE, {
+  dok: moon('dok', (B, G, T, k) => { imp(B, G, T, 0, 0.985, 1.2); HORNS(B, 0.95, 0.11); for (let i = 0; i < 3; i++) spur(B, { ...T, metal: T.guard, metal2: '#ffe9a8' }, 0.01 * k, 1 + (0.14 + i * 0.15) * k, 0.09 * k, 0.07 * k); plume(B, 0.9, T.wrap, 10, 0.2); }),
+  gang: moon('gang', (B, G, T, k) => { for (const [z, h] of [[0.2, 0.09], [0.32, 0.11], [0.45, 0.1], [0.58, 0.08]]) flame(B, (0.01 + z * 0.06) * k, 1 + z * k, 0.17 * k, h * k, 1, ...FIRE); G.orb(0.028, T.gem, { pos: [0, g, 1.0], scale: [1.4, 1, 1] }, 12, 8); HORNS(B, 0.93, 0.09, 0.9); plume(B, 0.9, '#ff5a1c', 11, 0.21); }),
+  tig: moon('tig', (B, G, T, k) => { TIGERS(B, G, T, 0.985, 1.25); for (const z of [0.2, 0.33, 0.46]) spur(B, T, 0.03 * k, 1 + z * k, 0.12 * k, 0.1 * k); plume(B, 0.88, '#fff6e4', 11, 0.19); }),
+});
+Object.assign(SPEAR, {
+  dok: lance(0.05, 1.72, 0.3, { rings: 3 }, (B, G, T, k) => { HORNS(B, 1.27, 0.1, 1.1); imp(B, G, T, 0, 1.27, 0.95); plume(B, 1.2, T.wrap, 10, 0.18); }),
+  gang: lance(0.056, 1.8, 0.24, { rings: 2 }, (B, G, T, k) => { for (const q of [1, -1]) { flame(B, q * 0.03 * k, 1.5, 0.19 * k, 0.09 * k, q, ...FIRE); flame(B, q * 0.03 * k, 1.4, 0.19 * k, 0.12 * k, q, ...FIRE); } G.orb(0.024, T.gem, { pos: [0, g, 1.3], scale: [1.3, 1, 1] }, 10, 8); plume(B, 1.22, '#ff5a1c', 11, 0.2); }),
+  tig: lance(0.052, 1.84, 0.28, { rings: 2 }, (B, G, T, k) => { TIGERS(B, G, T, 1.28, 1.1); branch(B, T, 1.36, 0.08 * k, 0.16 * k, 0.024); plume(B, 1.18, '#fff6e4', 11, 0.18); }),
+});
+Object.assign(FAN, {
+  dok: fan({ N: 10, r1: 0.4, span: 2.2, inner: '#4c3a7c', outer: '#2f6ad0', rim: '#58ccff', rib: '#f2b93c', blade: 0.05, glowRim: true, wavy: 0.05, spots: [[-0.6, 0.29, 0.02, '#a8ecff'], [0, 0.3, 0.026, '#a8ecff'], [0.6, 0.29, 0.02, '#a8ecff']] }),
+  gang: fan({ N: 13, r1: 0.44, span: 2.4, inner: '#7a1a14', outer: '#ff7a24', rim: '#ffd86a', rib: '#ffb02a', blade: 0.07, glowRim: true, wavy: 0.12 }),
+  tig: fan({ N: 11, r1: 0.45, span: 2.3, inner: ['#f0962e', '#241812', '#fff6e4'], outer: '#fff6e4', rim: '#ffd65a', rib: '#ffc23a', blade: 0.085, glowRim: true }),
+});
+Object.assign(CHAIN, {
+  dok: sickle(0.42, 0.036, 0.15, (B, G, T, k) => { HORNS(B, 0.18 * k, 0.08, 0.8); spur(B, { ...T, metal: T.guard, metal2: '#ffe9a8' }, 0.02 * k, 0.25 * k, 0.13 * k, 0.1 * k); G.orb(0.018, T.glow, { pos: [0, g, 0.24 * k], scale: [1.6, 1, 1] }, 10, 7); }),
+  gang: sickle(0.48, 0.038, 0.2, (B, G, T, k) => { for (const [y, h] of [[-0.05, 0.08], [-0.17, 0.085], [-0.29, 0.07]]) B.sweep([[0, 0, 0.5], [0.4, 0.5, 1], [1, 1, 0.05]].map(([t, u, q]) => ({ p: [0, g + (y + t * 0.09) * k, (0.31 + h * u) * k], rx: 0.006, rz: 0.018 * q * k, col: mix(FIRE[0], FIRE[1], t) })), { seg: 6, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' }); G.orb(0.02, T.gem, { pos: [0, g, 0.232 * k], scale: [1.6, 1, 1] }, 10, 7); }),
+  tig: sickle(0.5, 0.042, 0.23, (B, G, T, k) => { TIGERS(B, G, T, 0.2 * k, 0.85); for (const [dz, L] of [[-0.05, 0.26], [-0.1, 0.18]]) B.add(pathBlade(smoothSt([[0, (0.25 + dz) * k, 0.013, 0.013, 0.014], [-L * 0.6 * k, (0.27 + dz) * k, 0.015, 0.011, 0.011], [-L * k, (0.2 + dz) * k, 0.001, 0.001, 0.002]], 10), T.metal, T.metal2, T.metal), null); }),
+});
 
 export const SECOND = { glaive: GLAIVE, spear: SPEAR, fan: FAN, chain: CHAIN };

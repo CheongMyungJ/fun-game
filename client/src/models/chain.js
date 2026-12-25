@@ -13,12 +13,14 @@ const D = Math.PI / 180;
 let linkGeo = null;
 const linkGeos = new Map(), weights = new Map();
 function linkOf(code) {
+  code = String(code).replace(/s$/, '');
   const id = TIER[code] ? code : 'fine';
   if (!linkGeos.has(id)) { const B = new Builder(null, { uv: true }); B.add(new THREE.TorusGeometry(0.0145, 0.0052, 4, 8), shade(TIER[id].metal, -0.04), { scale: [0.8, 1, 1.55], rot: [0, Math.PI / 2, 0] }); linkGeos.set(id, B.build()); }
   linkGeo = linkGeos.get(id);
   return linkGeo;
 }
 function weightOf(code) {
+  code = String(code).replace(/s$/, '');
   const id = TIER[code] ? code : 'fine';
   if (!weights.has(id)) { const B = new Builder(null, { uv: true }), G = new Builder(); buildWeight(B, G, id); weights.set(id, { geometry: B.build(), glow: G.empty ? null : G.build() }); }
   return weights.get(id);

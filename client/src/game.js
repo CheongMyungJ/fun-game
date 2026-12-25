@@ -19,6 +19,7 @@ import { PlayerController } from './player.js';
 import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
+import { moodOf } from './music/where.js';
 import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, playCold, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
 import { playPull, makeCrow } from './reedfx.js';
@@ -55,6 +56,9 @@ import { Fold } from './fold/index.js';
 import { Trace } from './trace.js';
 import { Dream } from './dream/index.js';
 import { Arena } from './arena/index.js';
+import { Flank } from './flank.js';
+import { Ledger } from './ledger.js';
+import { RelicFx } from './relicfx.js';
 import { NightMarket } from './nm/index.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
@@ -88,7 +92,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.dream = new Dream(this); this.arena = new Arena(this);
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -232,7 +236,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+        this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -245,7 +249,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
+    this.fold.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.forms.reset(); this.brush.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -709,7 +713,7 @@ export class Game {
     this.riding.update(dt); this.angler.update(dt); this.forms.update(dt); this.wilds.update(dt, me);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
     this.fx.update(dt);
-    this.arts.update(dt);
+    this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
     for (const k of ['inn', 'home', 'emotes', 'nm', 'trace', 'arena']) this._safe(k, dt);
@@ -745,9 +749,12 @@ export class Game {
       this._sky(a, me);
       const h = this._heat(a, me);
       this.music.setHeat(h.k); this.bossNear = !!h.boss;
-      this.music.setMood(this.tale.mood ? this.tale.mood : state.run?.hunt ? (state.run.phase === 'fight' ? 'battle' : 'dusk') : state.run?.bimu ? 'bimu' : h.boss || (this.pro.on && this.pro.step < 5) ? 'battle' : isDusk(me.z) && a.kind !== 'trial' && a.kind !== 'dun' ? 'dusk' : this._frozen(a, me) ? 'snow' : a.kind === 'town' ? 'town' : a.kind === 'trial' ? (state.run?.phase === 'fight' ? 'battle' : 'wild') : a.kind === 'dun' ? (state.run?.boss && !state.run.won ? 'battle' : 'dun') : a.lv && a.lv[0] >= 9 && !(isNorth(me.z) && a.lv[0] < 34) ? 'wild' : this.world.night > 0.6 ? 'night' : 'field');
+      const far = a.kind === 'trial' || a.kind === 'dun';
+      this.music.peak = !!h.b && h.b.hp < h.b.mhp * 0.34;
+      this.music.setMood(moodOf({ tale: this.tale.mood, run: state.run, flee: this.pro.on && this.pro.step < 5, boss: h.b?.def || (far && MONSTERS[state.run?.boss]), area: a, dusk: isDusk(me.z) && !far, cold: this._frozen(a, me), night: this.world.night }));
     }
     this.cam.k = state.settings.shake ?? 1;
+    { const quiet = !!(pose || tale || this.talking || this.pro.cine || this.nm.on || this.home.decor.on || this.dream.hush); this.flank.update(!quiet && !this.fold.on); this.ledger.update(quiet); }
     this.hud.update(dt);
     this.coach.update(dt);
     this._autoQuality(dt);
@@ -792,7 +799,7 @@ export class Game {
     if (!this.foughtAt || now - this.foughtAt > 6 || me.dead || a.kind === 'town') { this.fightFrom = 0; return out; }
     this.fightFrom ||= now;
     let n = 0, big = 0;
-    for (const e of this.ents.map.values()) if (e.kind === 'm' && !e.dead && e.st & ST_COMBAT && Math.hypot(e.x - me.x, e.z - me.z) < 22) { n++; if (e.boss) big = 2; else if (e.elite) big = Math.max(big, 1); }
+    for (const e of this.ents.map.values()) if (e.kind === 'm' && !e.dead && e.st & ST_COMBAT && Math.hypot(e.x - me.x, e.z - me.z) < 22) { n++; if (e.boss) { big = 2; if (!out.b || e.mhp > out.b.mhp) out.b = e; } else if (e.elite) big = Math.max(big, 1); }
     out.k = Math.min(1, 0.26 + 0.12 * n + 0.3 * big + Math.min(0.4, (now - this.fightFrom) / 40));
     out.boss = big === 2 && a.kind !== 'trial' && a.kind !== 'dun';
     return out;

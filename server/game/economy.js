@@ -54,6 +54,7 @@ export function handleSell(world, p, msg) {
   const n = msg.n === undefined ? have : msg.n;
   if (!isInt(n, 1, have)) return;
   const def = ITEMS[it.id];
+  if (def.relic) return world.sys(p, '전설 보물은 팔 수 없습니다.', 'warn');
   let unit = sellValue(it);
   if (def.type === 'fish' && npc.roles.includes('fish')) unit = Math.round(unit * 1.2);
   removeFromSlot(p.inv, msg.slot, n);
@@ -234,7 +235,7 @@ export function handleSalvage(world, p, msg) {
   if (!npc || !npc.roles.includes('forge')) return;
   if (!Array.isArray(msg.slots) || !msg.slots.length || msg.slots.length > p.inv.length) return;
   const slots = [...new Set(msg.slots)];
-  if (!slots.every((s) => isInt(s, 0, p.inv.length - 1) && ITEMS[p.inv[s]?.id]?.type === 'equip')) return;
+  if (!slots.every((s) => isInt(s, 0, p.inv.length - 1) && ITEMS[p.inv[s]?.id]?.type === 'equip' && !ITEMS[p.inv[s].id].relic)) return;
   const got = new Map(), inv = cloneInv(p.inv);
   for (const s of slots) { for (const y of salvageYield(inv[s])) got.set(y.id, (got.get(y.id) || 0) + y.n); inv[s] = null; }
   for (const [id, n] of got) if (addItem(inv, id, n) > 0) return world.sys(p, '가방이 가득 찼습니다.', 'warn');

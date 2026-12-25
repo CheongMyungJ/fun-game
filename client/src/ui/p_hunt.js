@@ -129,7 +129,7 @@ export function insightView(ctx) {
   map.onclick = (e) => { const g = e.target.closest?.('.in-way'); if (g) { way = g.dataset.k; ctx.refresh(); } };
   const steps = h('div', { class: 'in-steps' }, INSIGHT.steps.map((n, i) => h('p', { class: v >= n ? 'on' : '' }, h('i', null, n), modText(R.at[i]))));
   const nowT = modText(roadMods(way, v)), nxt = v < INSIGHT.road ? modText(R.per) : '';
-  return h('div', { class: 'in' },
+  return h('div', { class: 'insg' },
     h('div', { class: 'in-left' }, map, h('div', { class: 'in-bar' }, bar(full ? 1 : I.x / insightCost(I.n), 'xp', full ? '깨달음이 가득 찼습니다' : `${I.n + 1}점째 깨달음까지 ${fmt(insightCost(I.n) - I.x)}`))),
     h('div', { class: 'in-right scroll', 'data-scroll': 'ins', style: { '--c': R.c } },
       h('div', { class: 'in-top' }, h('i', { html: mark(R.ic) }), h('div', null, h('h3', null, R.name), h('p', null, R.line)), h('b', null, v, h('small', null, ` / ${INSIGHT.road}`))),

@@ -20,6 +20,9 @@ import { pointsLeft } from '@shared/growth.js';
 import { lookString } from '@shared/looks.js';
 import { gearName } from '@shared/gear.js';
 import { dailyOf } from '@shared/daily.js';
+import { RELICS, relicId, relicName } from '@shared/relics.js';
+import { relicReady } from './p_relic.js';
+import { tallyCard } from './p_thrift.js';
 import { guideOf, openedBy } from '@shared/guide.js';
 import { DREAMS, RULES, depthName } from '@shared/dreamhunt.js';
 import { INSIGHT, insightCost, insightLeft } from '@shared/insight.js';
@@ -88,6 +91,7 @@ const HTML = `
   <button data-panel="character">${uiIcon('person')}캐릭터</button>
   <button data-panel="skills">${uiIcon('swords')}무공<i class="dot d-sk hidden"></i></button>
   <button data-panel="dungeon">${uiIcon('hongsal')}던전<i class="dot d-dun hidden"></i></button>
+  <button data-panel="relic">${mark('g_relic')}보물<i class="dot d-relic hidden"></i></button>
   <button data-panel="bimu">${mark('g_bimu')}비무<i class="dot d-bimu hidden"></i></button>
   <button data-panel="deeds">${uiIcon('medal')}업적<i class="dot d-deed hidden"></i></button>
   <button data-panel="home">${uiIcon('home')}우리 집<i class="dot d-home hidden"></i></button>
@@ -136,6 +140,8 @@ const HTML = `
   <button class="act auto"><span>자동</span></button>
   <button class="act ride hidden"><span>${uiIcon('horse')}</span><em>말 타기</em></button>
 </div>
+<div class="hud-rx"></div>
+<button class="hud-tally hidden"></button>
 <div class="hud-spirit hidden"><b>신명</b>${'<i></i>'.repeat(SPIRIT.max)}<span></span></div>
 <div class="hud-habit hidden"></div>
 <div class="hud-xp"><i></i><span></span></div>
@@ -146,7 +152,7 @@ const HTML = `
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
-const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!', soak: '스며듦' };
+const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!', soak: '스며듦', ttuk: '뚝딱!', pohyo: '첫 포효!' };
 // 결투가 끝난 까닭: [이겼을 때, 졌을 때, 비겼을 때]
 const DUEL_WHY = {
   ko: ['상대를 쓰러뜨렸습니다', '상대에게 쓰러졌습니다'], quit: ['상대가 물러났습니다', '결투에서 물러났습니다'], leave: ['상대가 떠났습니다', ''],
@@ -206,6 +212,7 @@ export class Hud {
     press(this.q('.act.ult'), () => g.player.tryUlt());
     press(this.q('.act.swap'), () => g.player.trySwap());
     press(this.q('.act.interact'), () => g.player.interact());
+    press(this.q('.hud-tally'), () => { g.sfx.play('ui'); this.hideTally(); openPanel('tally'); });
     press(this.q('.act.auto'), () => g.player.setAuto(!state.auto));
     press(this.q('.act.ride'), () => g.riding.toggle());
     press(this.q('.pot-hp'), () => g.player.usePotion('hp'));
@@ -345,6 +352,7 @@ export class Hud {
     this.q('.sv-time').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     this.q('.sv-name').textContent = `${me.name} · Lv.${me.lv} · ${me.dead ? '쓰러져 있습니다' : state.auto ? '자동 사냥 중' : this.game.nav.active ? '이동 중' : '쉬는 중'}`;
     this.q('.hud-save .bar i').style.width = Math.max(0, (me.hp / me.mhp) * 100) + '%';
+    const B = this.game.ledger.live && this.game.ledger.sum(); if (B && B.kills) { this.q('.sv-info').textContent = `${Math.floor(B.sec / 60)}분째 · ${B.kills}마리 · 경험치 ${Math.floor((me.xp / xpToNext(me.lv)) * 1000) / 10}%${B.up > 0 ? ` · 레벨 +${B.up}` : ''} · 남긴 값어치 ${B.all}냥`; return; }
     const min = Math.floor((Date.now() - f.at) / 60000), gold = me.gold - f.gold;
     this.q('.sv-info').textContent = `${min}분째 · 경험치 ${Math.floor((me.xp / xpToNext(me.lv)) * 1000) / 10}%${me.lv > f.lv ? ` · 레벨 +${me.lv - f.lv}` : ''}${gold > 0 ? ` · 엽전 +${gold}` : ''}`;
   }
@@ -371,7 +379,9 @@ export class Hud {
     events.on('chat', (m) => this.onChat(m));
     events.on('interact', (it) => this.setInteract(it));
     events.on('mySoul', (s) => setTimeout(() => this._soulWords(s), 60));
-    events.on('auto', (on) => this.q('.act.auto').classList.toggle('on', !!on));
+    events.on('auto', (on) => { this.q('.act.auto').classList.toggle('on', !!on); if (on) this.hideTally(); });
+    events.on('tally', () => this.showTally()); events.on('panel', (m) => { if (m.open) this.hideTally(); });
+    events.on('tidy', (m) => { if (!m.done) return; const g = m.done; this.game.sfx.play('coin'); this.feed(`장비 ${g.n}점 정리`, 'good'); if (g.gold) this.feed(`${uiIcon('coin')}엽전 +${g.gold}`, 'gold'); for (const it of g.items) this.feed(`${itemIcon(it.id)}${ITEMS[it.id].name} ×${it.n}`); });
     events.on('zone', (a) => { this.onZone(a); this.refreshRide(); });
     for (const k of ['ride', 'horses']) events.on(k, () => this.refreshRide());
     events.on('home', () => { this.refreshHome(); this.refreshHomeDot(); });
@@ -379,6 +389,7 @@ export class Hud {
     events.on('levelup', (m) => { this.center(`레벨 ${m.lv}`, m.lv === COMBAT.rageLv ? '필살기를 익혔습니다! 기세를 모아 쓰세요' : this._newSkill(m.lv) || '기술 점수 1을 얻었습니다', 'gold'); this.refreshQuests(); this.refreshDots(); this.onOpened(m.lv); const d = Object.values(DUNGEONS).find((x) => x.minLv === m.lv); if (d) { this.toast(`던전 ‘${d.name}’에 들어갈 수 있습니다. 메뉴 → 던전`, 'good', true); this.sysLine(`던전 ‘${d.name}’이 열렸습니다. 메뉴의 던전에서 어디서든 들어갈 수 있습니다.`); } });
     events.on('spirit', (m) => this.onSpirit(m));
     events.on('bimu', () => { this.refreshDots(); });
+    events.on('rel', (m) => this.onRelic(m)); events.on('rx', () => this._rxDraw()); events.on('eq', () => this._rxDraw());
     events.on('nosta', () => { this.game.arena.hud.nosta(); const b = this.q('.bar.sta'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); });
     events.on('channel', (c) => {
       this.channel = c ? { ...c, t: 0 } : null;
@@ -404,7 +415,7 @@ export class Hud {
     this.q('.st-name').textContent = me.name;
     this.ultBtn = this.q('.act.ult');
     this.refreshKit();
-    this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden');
+    this._spN = 0; this.q('.hud-spirit').classList.add('hidden'); this.q('.hud-habit').classList.add('hidden'); this._rxDraw();
     this._rage = -1; this.comboN = 0; this.q('.hud-combo').classList.add('hidden'); this.q('.hud-pick').classList.add('hidden'); this.q('.hud-line').classList.add('hidden'); this.q('.hud-cut').innerHTML = '';
     this.refreshRun(); this.refreshEvents(); this.refreshRide(); this.refreshHome(); this.dosul.clear(); this.dosul.refresh();
     if (!resumed) { this.q('.chat-log').innerHTML = ''; this.chat.log = []; this.chat.unread = 0; this.q('.chat-btn .dot').classList.add('hidden'); this._zoneSeen = {}; }
@@ -509,7 +520,7 @@ export class Hud {
     this.q('.bar.hp span').textContent = `${Math.ceil(me.hp)} / ${me.mhp}`;
     this.q('.bar.mp i').style.width = pct(me.mp, me.mmp);
     this.q('.bar.mp span').textContent = `${Math.floor(me.mp)} / ${me.mmp}`;
-    this.q('.bar.hp').classList.toggle('low', me.hp / me.mhp < 0.3);
+    this.q('.bar.hp').classList.toggle('low', me.hp / me.mhp < 0.3); this.q('.bar.hp').classList.toggle('breath', !!me.br && me.hp < me.mhp);
     // 레벨이 다 차면 경험치는 깨달음이 된다
     const ins = me.lv >= MAX_LEVEL ? state.ins : null, need = ins ? insightCost(ins.n) : xpToNext(me.lv), had = ins ? (ins.n >= INSIGHT.max ? need : ins.x) : me.xp;
     this.q('.hud-xp').classList.toggle('ins', !!ins); this.q('.hud-xp i').style.width = pct(had, need);
@@ -652,6 +663,14 @@ export class Hud {
     this._cmT = setTimeout(() => { box.innerHTML = ''; }, 2600);
   }
 
+  // 사냥 결과 쪽지: 누르면 자세한 창이 열린다
+  showTally() {
+    const S = this.game.ledger.sum(this.game.ledger.last), el = this.q('.hud-tally'); if (!S || isPanelOpen()) return;
+    el.innerHTML = tallyCard(S); el.classList.remove('hidden', 'out'); clearTimeout(this._tlT);
+    this._tlT = setTimeout(() => { el.classList.add('out'); this._tlT = setTimeout(() => el.classList.add('hidden'), 420); }, 9000);
+  }
+  hideTally() { clearTimeout(this._tlT); this.q('.hud-tally').classList.add('hidden'); }
+
   onLoot(m) {
     for (const it of m.items || []) {
       const def = ITEMS[it.id];
@@ -659,8 +678,9 @@ export class Hud {
       const eq = def.type === 'equip', color = eq ? (it.u ? '#ffb33a' : RARITY[it.r || 0].color) : '';
       this.feed(`${itemIcon(it.id)}<span style="${color ? 'color:' + color : ''}">${esc(eq ? gearName(it) : def.name)}</span>${it.n > 1 ? ' ×' + it.n : ''}`, eq && (it.u || it.r >= 3) ? 'rare' : '');
       // 귀한 장비는 크게 알린다
-      if (eq && (it.u || it.r >= 3)) { this.center(it.u ? gearName(it) : `${RARITY[it.r].name} 장비!`, it.u ? '고유 능력이 깃든 장비를 얻었습니다!' : gearName(it), 'gold'); this.game.sfx.play('boon'); }
+      if (eq && !def.relic && (it.u || it.r >= 3)) { this.center(it.u ? gearName(it) : `${RARITY[it.r].name} 장비!`, it.u ? '고유 능력이 깃든 장비를 얻었습니다!' : gearName(it), 'gold'); this.game.sfx.play('boon'); }
     }
+    if (m.tidy) this.feed(m.tidy.gold ? `장비 ${m.tidy.n}점을 팔아 엽전 +${m.tidy.gold}` : `장비 ${m.tidy.n}점을 분해했습니다`);
     if (m.gold) this.feed(`${uiIcon('coin')}엽전 +${m.gold}`, 'gold');
     if (m.xp) this.feed(`경험치 +${m.xp}`, 'xp');
     if ((m.items && m.items.length) || m.gold) this.game.sfx.play('coin');
@@ -719,6 +739,7 @@ export class Hud {
     const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && (pointsLeft(state.me.lv, state.sk) > 0 || (state.me.lv >= MAX_LEVEL && insightLeft(state.ins) > 0));
     this.q('.d-deed').classList.toggle('hidden', !deed);
     this.q('.d-dun').classList.toggle('hidden', !dungeonReady());
+    this.q('.d-relic').classList.toggle('hidden', !relicReady());
     this.q('.d-bimu').classList.toggle('hidden', !state.bimu?.last);
     this.q('.d-sk').classList.toggle('hidden', !sk);
     const people = state.friends.reqs.length > 0 || guildWaiting() > 0, mail = state.mail.list.length > 0;
@@ -1271,6 +1292,22 @@ export class Hud {
       b.classList.toggle('low', !e.dead && v < 0.35); b.classList.toggle('down', !!e.dead);
       if (b.lastChild.textContent !== String(left)) b.lastChild.textContent = left;
     });
+  }
+  // 전설 보물: 조각을 얻었을 때, 통째로 얻거나 만들었을 때, 키웠을 때
+  onRelic(m) {
+    this.refreshDots(); const g = m.got; if (!g) return; const R = RELICS[g.k], name = relicName(g.k, CLASSES[state.me.classId].weapon);
+    if (g.n) { this.feed(`${itemIcon('bit_' + g.k)}<span style="color:${R.col[1]}">${R.bit}</span> +${g.n} <small>(${state.rel.f[g.k]}${state.rel.m[g.k] ? '' : ' / ' + R.need})</small>`, 'rare'); this.game.sfx.play('chime'); }
+    if (g.full) setTimeout(() => { this.center(`${josa(R.bit, '을')} 다 모았습니다`, `이제 ‘${name}’ 보물을 만들 수 있습니다`, 'gold'); this.game.sfx.play('boon'); }, 1800);
+    const it = g.made || (g.grew ? g.it : null) || (g.drop ? { id: relicId(g.k, CLASSES[state.me.classId].weapon), r: 4 } : null); if (!it) return;
+    const me = this.game.ents.me, fx = this.game.fx; if (me) { fx.pillar(me.x, me.z, { color: R.col[1], rad: 1.5, height: 13, life: 1.8 }); fx.sigil(me.x, me.z, { rad: 3, color: R.col[1], life: 1.8 }); fx.glints(me.x, me.y + 1, me.z, { color: R.col[0], n: 22, rad: 1.4, life: 1.4, rise: 2.6 }); }
+    this.game.sfx.play('fanfare');
+    const show = () => { const q = this.game; if (q.mode !== 'play') return; if (state.me?.dead || q.tale.on || q.photo.on || q.dun.stage?.cine) setTimeout(show, 1500); else openPanel('relicNew', { k: g.k, it, grew: !!g.grew }); };
+    setTimeout(show, g.drop ? 2200 : 250);
+  }
+  // 흑호의 그림자 범과 첫 범의 숨이 얼마나 모였는지
+  _rxDraw() {
+    const on = Object.values(state.eq || {}).map((x) => x && ITEMS[x.id]?.relic), el = this.q('.hud-rx'), tig = on.includes('tig'), heuk = on.includes('heuk');
+    el.innerHTML = (tig ? `<div class="rx-tig${state.rx.tig >= 6 ? ' near' : ''}">${mark('tiger')}<span>${'<i class="on"></i>'.repeat(state.rx.tig)}${'<i></i>'.repeat(Math.max(0, 7 - state.rx.tig))}</span></div>` : '') + (heuk ? `<div class="rx-heuk${state.rx.heuk ? ' on' : ''}">${mark('fm_claw')}</div>` : '');
   }
   // 동료가 생기고 정이 들 때
   onMate(k, m) {

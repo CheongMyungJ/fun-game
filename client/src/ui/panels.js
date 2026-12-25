@@ -29,20 +29,22 @@ import { nightPanel } from './p_night.js';
 import { tracePanel } from './p_trace.js';
 import { guidePanel } from './p_guide.js';
 import { huntQuitPanel, huntEndPanel, huntMsg } from './p_hunt.js';
+import { relicPanel, relicNewPanel } from './p_relic.js';
+import { tallyPanel, tidyPanel } from './p_thrift.js';
 import { bimuPanel, bimuQuitPanel, bimuEndPanel, bimuMsg } from './p_bimu.js';
 
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
-  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel, guide: guidePanel, tales: tracePanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
+  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel, guide: guidePanel, tales: tracePanel, relic: relicPanel, tally: tallyPanel, tidy: tidyPanel, relicNew: relicNewPanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
   ['inventory', 'bag', '가방'], ['character', 'person', '캐릭터'], ['skills', 'swords', '무공'], ['quests', 'scroll', '임무'],
-  ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['bimu', 'g_bimu', '비무'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
+  ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['relic', 'g_relic', '보물'], ['bimu', 'g_bimu', '비무'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
-const REFRESH_EVENTS = ['dos', 'fold', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk', 'hunt', 'ins'];
+const REFRESH_EVENTS = ['tidy', 'rel', 'dos', 'fold', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk', 'hunt', 'ins'];
 const PASS_EVENTS = ['nm', 'craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
 
 let root = null;
@@ -77,7 +79,7 @@ export function initPanels({ game: g }) {
 }
 
 // 체력·내공·기력·기세만 바뀐 알림인가. 초당 두 번씩 오므로 이것 때문에 창을 다시 그리지 않는다
-const VITALS = new Set(['t', 'hp', 'mp', 'sta', 'rage']);
+const VITALS = new Set(['t', 'hp', 'mp', 'sta', 'rage', 'br']);
 const beyondVitals = (msg) => Object.keys(msg || {}).some((k) => !VITALS.has(k));
 
 // 창을 여는 것은 '누를 때'이고 브라우저의 클릭은 '뗄 때' 온다. 창이 열린 뒤 온 그 클릭이 손가락 밑의 단추를 누르지 않게,

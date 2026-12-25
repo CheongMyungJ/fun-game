@@ -162,21 +162,22 @@ export function friendsNear(world, p, x, z, rad) {
 export const wardBlocks = (world, pr) => world.zones.some((z) => z.k === 'ward' && z.grid === pr.grid && Math.hypot(pr.x - z.x, pr.z - z.z) < z.art.rad);
 
 // ---------------------------------------------------------------- 분신
-function castDecoy(world, p, art, r) {
-  const d = createPawn(world, { kind: 'e', type: 'decoy', name: p.name, classId: p.classId, look: p.look, x: p.x, z: p.z, r, lv: p.lv, hp: Math.round(p.stats.mhp * 0.9), guard: p.stats.def, grid: p.grid, run: p.run, owner: p.id });
+// at: 세울 자리(없으면 내 자리)
+export function castDecoy(world, p, art, r, at = p) {
+  const d = createPawn(world, { kind: 'e', type: 'decoy', name: p.name, classId: p.classId, look: p.look, x: at.x, z: at.z, r, lv: p.lv, hp: Math.round(p.stats.mhp * 0.9), guard: p.stats.def, grid: p.grid, run: p.run, owner: p.id });
   const end = () => {
     if (d.done) return;
     d.done = true;
     if (!p.gone && gridOf(world, p) === gridOf(world, d)) {
-      show(world, p, 'decoy', d.x, d.z, art.boom);
-      boom(world, p, d.x, d.z, art.boom, art.mult, 'decoy', { slow: art.slow });
+      show(world, p, art.fx || 'decoy', d.x, d.z, art.boom);
+      boom(world, p, d.x, d.z, art.boom, art.mult, art.fx || 'decoy', { slow: art.slow });
     }
     removePawn(world, d);
   };
   d.onDeath = () => world.schedule(world.now + 60, end);
   world.schedule(world.now + art.dur * 1000, end);
   // 둘레의 적이 나 대신 분신을 노린다
-  for (const m of monstersNear(world, p, p.x, p.z, art.taunt)) {
+  for (const m of monstersNear(world, p, at.x, at.z, art.taunt)) {
     if (m.def.flee || m.state === 'return' || (m.state === 'idle' && Math.hypot(m.x - p.x, m.z - p.z) > m.def.aggro)) continue;
     engage(world, m, d);
     m.target = d.id;

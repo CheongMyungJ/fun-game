@@ -1,0 +1,9 @@
+게임 「호랑이언덕」의 배경 음악은 직접 쓴 악보를 아래 공개 녹음으로 연주한 것입니다(client/src/music).
+
+- VSCO 2 Community Edition — Versilian Studios LLC. (https://github.com/sgossner/VSCO-2-CE)
+- VCSL, Versilian Community Sample Library — Versilian Studios LLC. (https://github.com/sgossner/VCSL)
+
+두 가지 모두 CC0 1.0 (퍼블릭 도메인 기증, https://creativecommons.org/publicdomain/zero/1.0/) 으로 배포됩니다.
+게임에 필요한 음만 골라 길이를 자르고, 고리를 만들고, 크기를 고르게 다듬어 client/src/music/snd 의 묶음 여덟 개에 담았습니다.
+가야금 소리는 계산으로 만든 줄 소리에 하프와 현악기 뜯는 소리를 겹친 것입니다.
+효과음과, 녹음을 받지 못할 때 대신 울리는 악기는 계산으로 합성합니다.

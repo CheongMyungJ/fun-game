@@ -26,6 +26,7 @@ import { SKY } from '../../shared/skyfight.js';
 import { soak, barred } from './skyfight.js';
 import { castArt, artOnHit, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
 import { ringAction, ringCast, ringSaw } from './bimu.js';
+import { relicGuard } from './relics.js';
 import { hurtPawn } from './pawns.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
@@ -483,6 +484,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
   if (p.run?.pro) dmg = proHurt(world, p, srcId);
   if (p.run?.take > 1) dmg = Math.round(dmg * p.run.take);
+  dmg = relicGuard(world, p, dmg);
   p.hp -= dmg;
   p.lastCombatAt = world.now;
   stopLife(world, p, '공격받아 취소되었습니다.');
@@ -499,6 +501,7 @@ export function damagePlayer(world, srcId, p, dmg) {
 // k: 언 것이 아니라 다른 까닭(rope 줄에 감김: 구르면 풀린다, shoe 신을 빼앗겨 맨발), by: 신을 가져간 몬스터
 export function chill(world, p, sec, k, by) {
   if (p.dead || world.now < p.graceUntil) return;
+  if (!k && p.fx.r_dong) return;                     // 동장군의 갑옷은 추위를 타지 않는다
   if (!k && p.buffs.some((b) => b.warm)) sec *= 0.5;
   const until = world.now + sec * 1000;
   if (until <= (p.coldUntil || 0) + 200) return;

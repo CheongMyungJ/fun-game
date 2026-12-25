@@ -20,6 +20,8 @@ const PAL = {
 // 부적으로 맞은 자리의 색. 내가 쓴 무늬에 따라 바뀐다(talfx.js)
 export const TAL_PAL = { main: '#ffd27a', core: '#ffffff', edge: '#ff7a3c' };
 const SKILL_PAL = {
+  fx_r_dok: { main: '#7adcff', core: '#ffffff', edge: '#2a7aff' }, fx_r_fox: { main: '#ff8ed0', core: '#fff0f8', edge: '#d83a92' }, fx_r_heuk: { main: '#9a5aff', core: '#f0e0ff', edge: '#3a10a0' }, fx_r_gang: { main: '#ff8a2a', core: '#fff0b0', edge: '#e02a0a' },
+  fx_r_geo: { main: '#5affdc', core: '#ffffff', edge: '#1a9a90' }, fx_r_jang: { main: '#dcecff', core: '#ffffff', edge: '#8ab4e8' }, fx_r_dong: { main: '#a8dcff', core: '#ffffff', edge: '#4a94e8' }, fx_r_tig: { main: '#ffc23a', core: '#fffbe0', edge: '#ff7a1c' },
   fx_tal: TAL_PAL, fm_pounce: { main: '#ffb45a', core: '#fff3d8', edge: '#e8541a' }, fm_rend: { main: '#ff8a3c', core: '#fff0d0', edge: '#d8321a' }, fm_roar: { main: '#ffd06a', core: '#ffffff', edge: '#ff8a1e' },
   sw_roar: { main: '#ffd76a', core: '#ffffff', edge: '#ff8a1e' },
   sw_tiger: { main: '#ff9a2a', core: '#fff1c8', edge: '#f0321a' },
@@ -371,6 +373,7 @@ export function playMonsterAttack(game, ent, msg) {
   } else if (atk.shape === 'arc' || atk.shape === 'rect' || atk.shape === 'ring') {
     tg = { shape: atk, x: msg.x, z: msg.z, r: msg.r };
   }
+  if (atk.shape === 'proj') game.flank.shot(ent, atk, msg.r, wind);
   const seq = ent.atkSeq = (ent.atkSeq || 0) + 1;
   ent.atkFx = null;
   if (tg) {
@@ -648,6 +651,7 @@ export function playPerk(game, ent, m) {
   else if (m.f === 'gale') { for (let i = 0; i < 2; i++) fx.spin(m.x, y, m.z, { rad: m.rad * (1 - i * 0.3), color: '#b8ffd8', edge: '#3ab87a', life: 0.42, height: 0.7 + i * 0.7, yaw: i * 2, flip: i === 1 }); fx.dust(m.x, y, m.z, { n: 6, speed: 3.4, ring: 1.4 }); }
   else if (m.f === 'thorn') { fx.ring(m.x, m.z, { rad: m.rad, color: '#c8ff8a', life: 0.3, teeth: 24 }); fx.shards(m.x, y + 1, m.z, { color: '#8ad048', n: 9, speed: 7, size: 0.2, gravity: 5, life: 0.4 }); }
   else if (m.f === 'burst') { fx.burst(m.x, y + 0.7, m.z, { rad: m.rad * 0.45, color: '#ff9a5a' }); fx.ring(m.x, m.z, { rad: m.rad, color: '#ffb07a', life: 0.34 }); sfx.play('fire'); }
+  else if (m.f.startsWith('r_')) game.relics.play(ent, m, y);
   else if (m.f === 'calf') game.dream.rush(ent, m);
   else if (m.f === 'insight') { fx.sigil(m.x, m.z, { rad: 3, color: '#7fe0c0', life: 1.5 }); fx.pillar(m.x, m.z, { color: '#a8f0d8', rad: 1.1, height: 10, life: 1.3 }); fx.glints(m.x, y + 1, m.z, { color: '#d8fff0', n: 18, rad: 1.2, life: 1.3, rise: 2.4 }); if (ent?.isMe) sfx.play('insight'); }
   else if (m.f === 'phoenix') { fx.pillar(m.x, m.z, { color: '#ff9a3a', rad: 2, height: 9, life: 1.3 }); fx.flames(m.x, y, m.z, { n: 16, rad: 1.6, size: 1.4, speed: 3 }); fx.ring(m.x, m.z, { rad: m.rad * 1.4, color: '#ffc46a', life: 0.6 }); sfx.play('levelup'); }
@@ -730,7 +734,7 @@ export function playHit(game, m) {
     cam.addShake(Math.min(0.42, 0.1 + frac * 1.8));
     cam.kick(dx, dz, Math.min(0.4, 0.1 + frac * 1.5));
     cam.tilt((dx * -Math.cos(cam.yaw) + dz * Math.sin(cam.yaw)) * (0.5 + p));
-    hurtFlash(game, Math.min(0.5, frac * 2.5));
+    hurtFlash(game, Math.min(0.5, frac * 2.5)); if (s && s !== g) game.flank.hurt(s, frac);
     sfx.hit('hurt', { gain: 0.6 + 0.4 * p, rate: 1.12 - 0.25 * p });
     if (frac > 0.1) sfx.duck(0.45, 0.15);
     buzz(Math.round(30 + 50 * p), true);
@@ -791,6 +795,7 @@ export function playDeath(game, ent) {
       if (big && (ent.strong || ents.clock - (game.killAt ?? -9) > 1.6)) { game.killAt = ents.clock; cam.punch(-2.6); game.slow(0.13, 0.28); game.hud.focusLines(0.5); }
     }
     if (ent.boss) {
+      if (d < 45) game.music?.win();
       // 우두머리: 한참 느려지며 기운이 터져 나온다
       const c = ent.def.look?.glow || '#fff3c8';
       for (let i = 0; i < 4; i++) ents.later(i * 0.16, () => { fx.ring(ent.x, ent.z, { rad: 6 + i * 3.5, color: i % 2 ? c : '#fff3c8', life: 0.7 }); fx.critBurst(ent.x + rnd(-1, 1) * ent.radius, ent.y + ent.height * rnd(0.3, 0.8), ent.z + rnd(-1, 1) * ent.radius, { size: 1.5 }); });

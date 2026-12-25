@@ -35,6 +35,8 @@ export const COMBAT = {
   tokens: 2,                          // 한 사람을 한꺼번에 때리는 보통 몬스터 수. 나머지는 둘레를 돌며 기다린다
 };
 // 신명: 간파·되받아치기·맥 끊기·등 뒤 마무리로 쌓인다. 한 겹마다 경험치·엽전 +xp, 좋은 등급 +luck
+// 숨 고르기: 들판에서 나를 노리는 적이 없고 wait 밀리초 동안 치고받지 않았으면 1초에 최대 체력의 rate 만큼 찬다. rest: 약이 없을 때 자동사냥이 쉬기 시작하고 다시 나서는 체력
+export const BREATH = { wait: 1200, rate: 0.08, rest: [0.4, 0.85] };
 export const SPIRIT = { max: 5, sec: 30, xp: 0.06, luck: 0.03 };
 
 export const POTION_CD = 4;       // 물약 공용 재사용 시간(초)

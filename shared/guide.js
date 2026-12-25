@@ -24,6 +24,7 @@ import { SOUL, WANDERERS } from './trace.js';
 import { HUNT, weekDream, depthName, dayIronLeft } from './dreamhunt.js';
 import { INSIGHT, insightLeft, insightCost } from './insight.js';
 import { BIMU, tierOf, bimuLeft } from './bimu.js';
+import { RELICS, RELIC_IDS, makeCost } from './relics.js';
 import { josa } from './josa.js';
 
 const has = (S, id) => (S.quests.done || []).includes(id), on = (S, id) => !!S.quests.active?.[id];
@@ -99,6 +100,15 @@ export const ACTS = [
     } },
   { id: 'boss', lv: MONSTERS[BOSSES[0]].lv, cat: 'fight', ic: 'g_boss', c: '#ff6a6a', name: '우두머리', line: '들판 깊은 곳에서 되살아나는 큰 요괴',
     look(S) { const l = BOSSES.filter((m) => MONSTERS[m].lv <= S.me.lv + 1), up = [...l].reverse().find((m) => S.bosses?.[m]?.up); return up ? { k: 'free', up: 1, t: `${josa(MONSTERS[up].name, '이')} 나타나 있습니다`, go: { obj: { type: 'kill', target: up } } } : { k: 'free', t: `지금은 모두 쓰러져 있습니다` }; } },
+  { id: 'relic', lv: 10, cat: 'fight', ic: 'g_relic', c: '#ffb52e', name: '전설 보물', line: '우두머리의 조각을 모아, 하나뿐인 전설 장비를 만든다',
+    look(S) {
+      const r = S.rel, go = { panel: 'relic' }; if (!r) return { k: 'off' };
+      const open = RELIC_IDS.filter((k) => MONSTERS[RELICS[k].m].lv <= S.me.lv + 1 && !r.m[k]), full = open.find((k) => (r.f[k] || 0) >= makeCost(k).bits && MONSTERS[RELICS[k].m].lv <= S.me.lv), have = Object.keys(r.m).length;
+      if (full) return { k: 'ready', t: `${josa(RELICS[full].bit, '을')} 다 모았습니다. 보물을 만들 수 있습니다`, go: { panel: 'relic', arg: full } };
+      const near = open.sort((a, b) => (r.f[b] || 0) / RELICS[b].need - (r.f[a] || 0) / RELICS[a].need)[0];
+      if (!near) return { k: 'free', t: `보물 ${have} / ${RELIC_IDS.length}`, go };
+      return r.f[near] ? { k: 'free', t: `${RELICS[near].bit} ${r.f[near]} / ${RELICS[near].need}`, go: { panel: 'relic', arg: near } } : { k: 'new', t: `${josa(MONSTERS[RELICS[near].m].name, '을')} 쓰러뜨리면 조각을 얻습니다`, go: { panel: 'relic', arg: near } };
+    } },
   { id: 'guild', lv: GUILD.minLv, cat: 'folk', ic: 'g_guild', c: '#9ab4ff', name: '문파', line: '뜻이 맞는 사람들과 주간 의뢰를 함께 채운다', look: (S) => ({ k: S.guild ? 'free' : 'new', t: S.guild ? `「${S.guild.n}」 레벨 ${S.guild.lv}` : '들어가거나 새로 세울 수 있습니다', go: { panel: 'people', arg: 'guild' } }) },
   { id: 'awaken', lv: AWAKEN_LV, cat: 'fight', ic: 'g_awaken', c: '#b89aff', name: '직업 각성', line: '제 그림자와 겨루어 두 번째 무기를 얻는다', look: (S) => start(S, ['k1', 'k2', 'k3', 'k4']) || { k: 'off' } },
   { id: 'bimu', lv: BIMU.lv, cat: 'fight', ic: 'g_bimu', c: '#ff7a6a', name: '비무 대회', line: '레벨도 장비도 두고, 솜씨로만 겨루는 세 판 두 승',
@@ -125,7 +135,7 @@ export const ACT_BY_ID = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 const RANK = { ready: 100, now: 88, new: 70, day: 56, free: 18, done: 0, off: -1 };
 // 추천 순서를 더 밀거나 당긴다
-const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, insight: -4 };
+const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, insight: -4, relic: 1 };
 export function guideOf(S, now) {
   const list = ACTS.filter((a) => a.lv <= S.me.lv).map((a) => ({ a, ...a.look(S, now) })).filter((x) => x.k !== 'off');
   for (const x of list) { x.w = RANK[x.k] + (PUSH[x.a.id] || 0) + (x.k === 'new' ? Math.max(-14, (x.a.lv - S.me.lv) * 0.8) : 0); if (x.a.id === 'boss' && !x.up) x.w = 1; if (!x.go) x.w = Math.min(x.w, 5); }
