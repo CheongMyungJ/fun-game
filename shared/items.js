@@ -1,5 +1,5 @@
 // 아이템, 장비, 제작법, 상점, 낚시, 무역품 정의.
-// 인벤토리 칸 형식:  쌓이는 아이템 { id, n }  /  장비 { id, r(등급 0~4), e(강화 0~10), f(강화 실패 누적), o·u·q(옵션, gear.js) }
+// 인벤토리 칸 형식:  쌓이는 아이템 { id, n }  /  장비 { id, r(등급 0~4), e(강화 0~10, 별빛 장비는 15까지), f(강화 실패 누적), o·u·q(옵션, gear.js) }
 // 꾸미기 장비(costume)는 능력치가 없다. 한 번 입으면 옷장에 남고, 부위마다 골라 입는다(looks.js)
 
 import { RELICS, RELIC_IDS, RELIC_TOP, relicId, relicName } from './relics.js';
@@ -18,7 +18,7 @@ const CLS_NAME = { swordsman: '검객', archer: '궁사', mage: '도사', assass
 // 재료와 물고기는 한 칸에 많이 쌓인다
 const add = (id, def) => { ITEMS[id] = { id, stack: def.type === 'mat' || def.type === 'fish' || def.type === 'stone' ? 999 : 99, value: 1, ...def }; };
 
-// ------------------------------------------------------------ 장비 (8단계)
+// ------------------------------------------------------------ 장비 (여덟 단계와 별빛)
 export const TIERS = [
   { t: 1, lv: 1, pre: '낡은', value: 20 },
   { t: 2, lv: 5, pre: '무쇠', value: 120 },
@@ -28,6 +28,7 @@ export const TIERS = [
   { t: 6, lv: 25, pre: '천룡의', value: 6500 },
   { t: 7, lv: 30, pre: '흰뫼의', value: 12000 },
   { t: 8, lv: 35, pre: '봄맞이', value: 21000 },
+  { t: 10, lv: 41, pre: '별빛', value: 34000 },
 ];
 export const WEAPON_KINDS = {
   sword: { name: '환도', icon: '🗡️', cls: 'swordsman' },
@@ -35,11 +36,11 @@ export const WEAPON_KINDS = {
   staff: { name: '신목 지팡이', icon: '🪄', cls: 'mage' },
   dagger: { name: '쌍비수', icon: '🔪', cls: 'assassin' },
 };
-const W_ATK = [8, 20, 38, 62, 95, 134, 181, 234, 276];
-const A_DEF = { head: [2, 5, 10, 16, 24, 33, 43, 54, 64], body: [4, 10, 19, 31, 47, 65, 85, 107, 126], feet: [2, 5, 10, 16, 24, 33, 43, 54, 64] };
-const A_HP = { head: [8, 20, 40, 70, 110, 160, 220, 290, 342], body: [20, 50, 100, 170, 260, 370, 500, 650, 768], feet: [6, 16, 32, 56, 90, 130, 178, 234, 276] };
-const ACC_ATK = [2, 5, 9, 15, 23, 32, 43, 55, 65];
-const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075, 0.09, 0.105, 0.12];
+const W_ATK = [8, 20, 38, 62, 95, 134, 181, 234, 276, 338];
+const A_DEF = { head: [2, 5, 10, 16, 24, 33, 43, 54, 64, 78], body: [4, 10, 19, 31, 47, 65, 85, 107, 126, 153], feet: [2, 5, 10, 16, 24, 33, 43, 54, 64, 78] };
+const A_HP = { head: [8, 20, 40, 70, 110, 160, 220, 290, 342, 418], body: [20, 50, 100, 170, 260, 370, 500, 650, 768, 938], feet: [6, 16, 32, 56, 90, 130, 178, 234, 276, 338] };
+const ACC_ATK = [2, 5, 9, 15, 23, 32, 43, 55, 65, 79];
+const ACC_CRIT = [0.01, 0.02, 0.03, 0.045, 0.06, 0.075, 0.09, 0.105, 0.12, 0.135];
 const A_NAME = { head: '투구', body: '갑옷', feet: '가죽신', acc: '노리개' };
 const A_ICON = { head: '🪖', body: '🥋', feet: '🥾', acc: '📿' };
 
@@ -68,7 +69,7 @@ for (const tier of [...TIERS, DREAM_GEAR]) {
   });
 }
 
-// 전설 보물(relics.js): 우두머리마다 하나. 처음 만들 때의 단계부터 아홉째 단계까지 키운다. 능력치는 같은 단계의 장비와 같다
+// 전설 보물(relics.js): 우두머리마다 하나. 처음 만들 때의 단계부터 열째 단계까지 키운다. 능력치는 같은 단계의 장비와 같다
 for (const k of RELIC_IDS) {
   const R = RELICS[k];
   for (let t = R.tier; t <= RELIC_TOP; t++) for (const kind of R.slot === 'weapon' ? Object.keys(WEAPON_KINDS) : [null]) {
@@ -159,6 +160,7 @@ add('ice_antler', { name: '얼음 뿔', type: 'mat', icon: '🦌', value: 190, d
 add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 205, desc: '겨울 병졸의 갑옷에서 떨어진 차가운 쇳조각.' });
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
 add('dream_iron', { name: '꿈쇠', type: 'mat', icon: '🌙', value: 1, bound: true, desc: '악몽이 물러간 자리에 맺히는 말랑한 쇠. 아기 불가살이 쇠동이가 제일 좋아한다. 팔거나 남에게 넘길 수 없다.' });
+add('star_iron', { name: '별쇠', type: 'mat', icon: '⭐', value: 1, bound: true, desc: '떨어진 별이 식으며 맺힌 쇠. 별빛 장비를 +10 너머로 강화하고, 영웅 등급의 별빛 장비를 전설로 깨우고, 전설 보물을 마지막까지 키우는 데 쓴다. 악몽 던전과 큰 지네, 끝없는 시련에서 얻는다. 팔거나 남에게 넘길 수 없다.' });
 add('winter_seal', { name: '동장군의 투구 조각', type: 'mat', icon: '❄️', value: 3200, desc: '봄볕을 받아도 녹지 않던 투구의 조각.' });
 
 // 해거름에서 나는 것

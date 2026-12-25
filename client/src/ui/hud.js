@@ -736,7 +736,7 @@ export class Hud {
     }
     this.q('.hud-menu .d-quest').classList.toggle('hidden', !on);
     const cnt = state.deeds.cnt, got = new Set(state.deeds.got);
-    const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && (pointsLeft(state.me.lv, state.sk) > 0 || (state.me.lv >= MAX_LEVEL && insightLeft(state.ins) > 0));
+    const deed = DEEDS.some((x) => (cnt[x.key] || 0) >= x.n && !got.has(x.id)), sk = !!state.me && (pointsLeft(state.me.lv, state.sk) > 0 || insightLeft(state.ins) > 0);
     this.q('.d-deed').classList.toggle('hidden', !deed);
     this.q('.d-dun').classList.toggle('hidden', !dungeonReady());
     this.q('.d-relic').classList.toggle('hidden', !relicReady());

@@ -5,9 +5,10 @@
 //   저장되는 기록 p.rel = { f: { 보물: 가진 조각 }, d: { 보물: 오늘 첫 조각을 받은 날 }, k: { 보물: 잡은 횟수 }, m: { 보물: 1 } 만들어 본 것 }
 import { dayKey } from './day.js';
 
-export const RELIC = { day: 3, drop: 0.04, side: 0.015, dupe: 12, grow: 8, topIron: 12, topEssence: 80, topGold: 12000 };
+export const RELIC = { day: 3, drop: 0.04, side: 0.015, dupe: 12, grow: 8, topIron: 12, topEssence: 80, topGold: 12000, starIron: 10, starEssence: 120, starGold: 30000 };
 // 단계마다 만들거나 키우는 데 드는 엽전과 기운 조각
-const GOLD = [0, 0, 0, 1200, 2600, 5000, 9000, 14000, 20000, RELIC.topGold], ESSENCE_N = [0, 0, 0, 12, 20, 30, 42, 54, 68, RELIC.topEssence];
+const GOLD = [0, 0, 0, 1200, 2600, 5000, 9000, 14000, 20000];
+const ESSENCE_N = [0, 0, 0, 12, 20, 30, 42, 54, 68];
 
 // m: 우두머리  also: 조각을 함께 주는 던전 우두머리  tier: 처음 만들 때의 단계  need: 만드는 데 드는 조각  n: 한 번 잡으면 얻는 조각
 // names: 무기는 종류마다 이름이 다르다  bit: 조각의 이름  pow: 고유 능력의 이름  tale: 한 줄 이야기  col: 빛깔 [가운데, 바깥]
@@ -63,8 +64,8 @@ export const RELICS = {
 };
 export const RELIC_IDS = Object.keys(RELICS);
 export const SLOT_OF = Object.fromEntries(RELIC_IDS.map((k) => [k, RELICS[k].slot]));
-export const RELIC_TOP = 9;                       // 마지막 단계는 꿈쇠로 키운다
-export const LV_OF = [0, 1, 5, 10, 15, 20, 25, 30, 35, 40];
+export const RELIC_TOP = 10;                      // 아홉째 단계는 꿈쇠로, 마지막 열째 단계는 별쇠로 키운다
+export const LV_OF = [0, 1, 5, 10, 15, 20, 25, 30, 35, 40, 45];
 
 export const relicId = (k, kind, tier = RELICS[k].tier) => (RELICS[k].slot === 'weapon' ? `l_${k}_${kind}_${tier}` : `l_${k}_${tier}`);
 export const relicName = (k, kind) => RELICS[k].name || RELICS[k].names[kind] || '';
@@ -98,7 +99,8 @@ export const feedOf = (tier) => RELIC_IDS.filter((k) => RELICS[k].tier === tier)
 export function growCost(tier) {
   if (tier >= RELIC_TOP) return null;
   const t = tier + 1;
-  return t === RELIC_TOP ? { t, lv: LV_OF[t], iron: RELIC.topIron, gold: RELIC.topGold, essence: RELIC.topEssence, feed: [] } : { t, lv: LV_OF[t], bits: RELIC.grow, feed: feedOf(t), gold: GOLD[t], essence: ESSENCE_N[t] };
+  if (t === 10) return { t, lv: LV_OF[t], star: RELIC.starIron, gold: RELIC.starGold, essence: RELIC.starEssence, feed: [] };
+  return t === 9 ? { t, lv: LV_OF[t], iron: RELIC.topIron, gold: RELIC.topGold, essence: RELIC.topEssence, feed: [] } : { t, lv: LV_OF[t], bits: RELIC.grow, feed: feedOf(t), gold: GOLD[t], essence: ESSENCE_N[t] };
 }
 // 키우는 데 쓸 조각: 가진 것 가운데 가장 넉넉한 쪽
 export const feedPick = (rel, cost) => cost.feed.slice().sort((a, b) => (rel.f[b] || 0) - (rel.f[a] || 0))[0] || null;

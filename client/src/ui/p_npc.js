@@ -5,14 +5,14 @@ import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
 import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH, ferryTo } from '@shared/world.js';
-import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, MAX_ENHANCE } from '@shared/formulas.js';
+import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, maxEnhance } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { calfPic, npcPic } from './portrait.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
-import { rerollTab, salvageTab } from './p_forge.js';
+import { rerollTab, salvageTab, passTab, starTab, starOpen } from './p_forge.js';
 import { dyeView } from './dyeview.js';
 import { hasCostume, sideBox, costumeMirror, craftView } from './craft.js';
 import { LOOK_SLOT_NAMES, BARE, lookString } from '@shared/looks.js';
@@ -93,7 +93,7 @@ export function npcMenu(npc) {
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
     if (has('sew')) { t.push(['sew', '옷 짓기']); t.push(['dye', '물들이기']); t.push(['face', '얼굴·몸']); }
     if (has('cook')) t.push(['cook', '요리']);
-    if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
+    if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); if (state.me.lv >= 10) t.push(['pass', '물려주기']); if (starOpen()) t.push(['star', '별 깨우기']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
     if (has('trade')) t.push(['trade', '무역']);
     if (canSell) t.push(['sell', fishBonus ? '물고기 매입' : '판매']);
     if (npc.shop === 'general') t.push(['bazaar', '장터', state.mail.list.length || null]);   // 보부상들은 장터도 연다
@@ -136,7 +136,7 @@ export function npcPanel(ctx, arg) {
   };
   const dyer = has('sew') ? dyeView(ctx, npc.id) : null;
   const wake = awakenTab(ctx);
-  const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null;
+  const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null, passer = has('forge') ? passTab(ctx, npc) : null, star = has('forge') ? starTab(ctx, npc) : null;
   const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
   if (tab === 'drank') askBoard(); if (tab === 'bimu' || tab === 'bimuR') askBimu();
@@ -271,7 +271,7 @@ export function npcPanel(ctx, arg) {
         itemTile(c.it, { cls: 'mini' }),
         h('span', { class: 'row-txt' }, h('b', { style: { color: itemColor(c.it) } }, itemLabel(c.it)),
           h('small', null, c.where === 'eq' ? `착용 중 · ${EQUIP_SLOT_NAMES[c.slot]}` : '가방')),
-        (c.it.e || 0) >= MAX_ENHANCE ? h('span', { class: 'chip' }, '최고') : null)));
+        (c.it.e || 0) >= maxEnhance(c.it.id) ? h('span', { class: 'chip' }, '최고') : null)));
 
     const c = cands.find((x) => key(x) === sel.enh);
     const info = enhanceInfo(c.it);
@@ -282,12 +282,13 @@ export function npcPanel(ctx, arg) {
     } else {
       const now = equipStats(c.it), next = equipStats({ ...c.it, e: e + 1 });
       const haveStone = countItem(info.stone);
-      const okStone = haveStone >= 1, okGold = me.gold >= info.gold;
+      const haveStar = countItem('star_iron'), okStone = haveStone >= 1 && haveStar >= info.star, okGold = me.gold >= info.gold;
       const diff = [['공격력', now.atk, next.atk], ['방어력', now.def, next.def], ['체력', now.hp, next.hp]].filter((x) => x[1] || x[2]);
       body = [
         h('div', { class: 'id-stats' }, diff.map(([label, a, b]) => h('div', null, h('span', null, label), h('b', null, `${a} → ${b}`), h('i', { class: 'up' }, '▲' + (b - a))))),
         h('div', { class: 'ings' },
-          h('div', { class: 'ing' + (okStone ? '' : ' lack') }, h('span', { class: 'ing-ico', html: itemIcon(info.stone) }), h('span', null, ITEMS[info.stone].name), h('b', null, `${haveStone} / 1`)),
+          h('div', { class: 'ing' + (haveStone ? '' : ' lack') }, h('span', { class: 'ing-ico', html: itemIcon(info.stone) }), h('span', null, ITEMS[info.stone].name), h('b', null, `${haveStone} / 1`)),
+          info.star ? h('div', { class: 'ing' + (haveStar >= info.star ? '' : ' lack') }, h('span', { class: 'ing-ico', html: itemIcon('star_iron') }), h('span', null, '별쇠'), h('b', null, `${haveStar} / ${info.star}`)) : null,
           h('div', { class: 'ing' + (okGold ? '' : ' lack') }, h('span', { class: 'ing-ico' }, coin('')), h('span', null, '엽전'), h('b', null, `${fmt(me.gold)} / ${fmt(info.gold)}`))),
         h('p', { class: 'muted small' }, c.it.f ? `실패 ${c.it.f}번의 기운이 쌓여 확률이 올랐습니다. 실패해도 장비는 상하지 않습니다.` : '실패해도 장비는 상하지 않고, 다음 확률이 조금 오릅니다.'),
       ];
@@ -402,9 +403,9 @@ export function npcPanel(ctx, arg) {
         enhFlash = { ok: !!msg.ok, e: msg.e, at: performance.now() };
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
-      } else if (name === 'reroll') reroll?.onEvent(msg);
+      } else if (name === 'reroll') reroll?.onEvent(msg); else if (name === 'passed') passer?.onEvent(msg); else if (name === 'starWoke') star?.onEvent(msg);
     },
-    destroy() { clearTimeout(flashTimer); reroll?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
+    destroy() { clearTimeout(flashTimer); reroll?.destroy(); passer?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();
@@ -417,6 +418,8 @@ export function npcPanel(ctx, arg) {
       else if (tab === 'trade') content = renderTrade();
       else if (tab === 'reroll') content = reroll.render();
       else if (tab === 'salvage') content = salvage.render();
+      else if (tab === 'pass') content = passer.render();
+      else if (tab === 'star') content = star.render();
       else if (tab === 'trial') content = renderTrial(ctx);
       else if (tab === 'dream') content = huntView(ctx);
       else if (tab === 'dforge') content = forgeView(ctx);

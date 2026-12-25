@@ -26,7 +26,7 @@
 //
 // look: 3D 모델 힌트. arch: 'biped'(두 발) | 'quad'(네 발) | 'serpent'(뱀)
 // drops: [{ id, p(확률), n:[최소,최대] }],  eq: { p, tier } 장비 드랍(등급은 가중치 추첨)
-import { TIER_MAX } from './constants.js';
+import { tierAt } from './constants.js';
 
 const shade = (cls, attacks) => ({
   name: '그림자', boss: true, lv: 20, hp: 30000, atk: 100, def: 0, xp: 0, gold: [0, 0], speed: 5.4, aggro: 99, leash: 999, radius: 0.6, attacks,
@@ -710,6 +710,6 @@ export function scaleDef(def, lv, o = {}) {
   return {
     ...def, lv, hp, atk, def: Math.round(def.def * (0.4 + (0.6 * lv) / def.lv)), xp: Math.round(def.xp * gk),
     gold: def.gold.map((g) => Math.round(g * Math.sqrt(gk))), scaled: `${lv}:${o.hp || 1}:${o.atk || 1}`,
-    eq: { ...def.eq, tier: Math.min(TIER_MAX, Math.floor(lv / 5) + 1) },
+    eq: { ...def.eq, tier: tierAt(lv) },
   };
 }

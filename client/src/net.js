@@ -316,7 +316,7 @@ function dispatch(msg) {
         events.emit('pst', msg);
       }
       break;
-    case 'mk': case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'reroll': case 'notice':
+    case 'mk': case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'passed': case 'starWoke': case 'reroll': case 'notice':
       events.emit(msg.t, msg); break;
     case 'err': events.emit('sys', { text: msg.msg, kind: 'warn' }); break;
     default: break;

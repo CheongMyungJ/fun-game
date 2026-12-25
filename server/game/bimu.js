@@ -6,7 +6,7 @@
 import { BIMU, TIERS, LAUREL, HEUNG, FIGHTERS, SHOP, tierNo, ratingShift, bout, weekPrize, habitLines, learnHabit, rollBimuDay, rollBimuWeek, bimuLeft, ringStats, weekKey, cleanHabit } from '../../shared/bimu.js';
 import { RING, RING_GATE, standOf, ringAt, ringDist } from '../../shared/ring.js';
 import { getAction, CLASSES } from '../../shared/classes.js';
-import { resolveAction, traitOf, TRAITS } from '../../shared/growth.js';
+import { resolveAction, traitOf, oneTrait, TRAITS } from '../../shared/growth.js';
 import { inShape } from '../../shared/geom.js';
 import { STAMINA_MAX } from '../../shared/constants.js';
 import { ITEMS } from '../../shared/items.js';
@@ -69,7 +69,7 @@ function record(world, p) {
 }
 function keepGhost(world, p) {
   const G = B(world).ghosts, t = {};
-  for (const k of Object.keys(p.sk.t || {})) { const v = traitOf(p.sk, k); if (v) t[k] = v; }
+  for (const k of Object.keys(p.sk.t || {})) { const v = oneTrait(traitOf(p.sk, k)); if (v) t[k] = v; }
   G.delete(p.charId);
   G.set(p.charId, { id: p.charId, ac: p.accountId, n: p.name, c: p.classId, lv: p.lv, lk: p.look, t, two: p.awk.on ? 1 : 0, r: p.bimu.r, h: p.bimu.h, at: world.clock() });
   while (G.size > BIMU.ghosts) G.delete(G.keys().next().value);
@@ -284,7 +284,7 @@ function excite(world, run, mem, v, k) {
 
 // ---------------------------------------------------------------- 겨루는 사람의 몸과 움직임(combat.js 가 부른다)
 // 비무장에서는 기술 단련의 깊이를 따지지 않는다. 고른 비결은 그대로 쓴다
-export function ringAction(p, k) { const base = getAction(p.classId, k); return base && (base.basic ? base : resolveAction(p.classId, k, 1, traitOf(p.sk, k))); }
+export function ringAction(p, k) { const base = getAction(p.classId, k); return base && (base.basic ? base : resolveAction(p.classId, k, 1, oneTrait(traitOf(p.sk, k)))); }
 export const ringBody = (p) => ringStats(p.classId, p.lv, !!p.awk.on, p.buffs);
 const heavy = (a) => a.hits.reduce((n, h) => n + h.mult * (h.n || 1), 0);
 

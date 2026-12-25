@@ -87,6 +87,10 @@ export function wakeOptions(inst, u, rnd = Math.random) {
   return inst;
 }
 
+// 별 깨우기: 영웅 등급의 별빛(열째 단계) 장비를 별쇠로 전설까지 올린다. 고유 능력을 고를 수 있다
+export const STAR_WAKE = { star: 14, essence: 120, gold: 20000 };
+export const canStarWake = (it) => ITEMS[it?.id]?.tier === 10 && !ITEMS[it.id].relic && it.r === 3;
+
 // 보물을 다음 단계로 키운다: 옵션의 좋고 나쁨은 그대로 두고 값만 새 단계에 맞춘다. 강화도 그대로 간다
 export function growInst(inst, id) {
   const from = ITEMS[inst.id].tier, to = ITEMS[id].tier;

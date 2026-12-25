@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim as Base } from '../sim.js';
 import { HUNT, IRON, RULES, RULE_IDS, DREAMS, DREAM_COST, DREAM_SET, WAKE, weekDream, rulesAt, dreamDef, huntReward, cleanHunt, canDepth, dreamItem, isDream, dreamWorn, setMods, setFx, growOf } from '../../shared/dreamhunt.js';
-import { INSIGHT, ROADS, ROAD_IDS, insightCost, insightLeft, insightMods, cleanInsight, feedInsight, roadMods } from '../../shared/insight.js';
+import { MAX_LEVEL } from '../../shared/constants.js';
+import { INSIGHT, insightOpen, ROADS, ROAD_IDS, insightCost, insightLeft, insightMods, cleanInsight, feedInsight, roadMods } from '../../shared/insight.js';
 import { MOD_KEYS, uniquesFor } from '../../shared/gear.js';
 import { ITEMS } from '../../shared/items.js';
 import { MONSTERS } from '../../shared/monsters.js';
@@ -70,8 +71,8 @@ test('깨달음: 넘친 경험치가 점이 되고, 길마다 스무 점까지 �
   assert.deepEqual(cleanInsight({ n: 12, x: 1e12, s: { blade: 99, rock: 5, 없는: 4, __proto__: 3 } }).s, { blade: 12 });
   assert.equal(cleanInsight({ n: 'x', s: [] }).n, 0);
 });
-test('레벨 40에 이르면 경험치가 깨달음으로 쌓이고, 저장했다가 되살아난다', () => {
-  const S = new Sim(), p = S.join('swordsman', 40, AT), atk = p.stats.atk;
+test('마지막 레벨에 이르면 경험치가 깨달음으로 쌓이고, 저장했다가 되살아난다', () => {
+  const S = new Sim(), p = S.join('swordsman', MAX_LEVEL, AT), atk = p.stats.atk;
   addXp(S.w, p, insightCost(0) + 10); assert.equal(p.ins.n, 1); assert.equal(p.xp, 0);
   assert.ok(p.out.some((m) => m.t === 'ins' && m.got === 1)); assert.equal(p.deeds.cnt.insight, 1);
   gainInsight(S.w, p, 3e6); assert.ok(p.ins.n >= 10);
@@ -80,7 +81,8 @@ test('레벨 40에 이르면 경험치가 깨달음으로 쌓이고, 저장했�
   p.lastCombatAt = S.w.now; S.send(p, { t: 'hunt', a: 'unroad' }); assert.equal(p.ins.s.blade, 10, '싸우는 중에는 안 된다');
   p.lastCombatAt = 0; S.send(p, { t: 'hunt', a: 'unroad' }); assert.deepEqual(p.ins.s, {}); assert.equal(p.stats.atk, atk);
   S.w.savePlayer(p); const d = JSON.parse(S.saved.get(p.charId).data); assert.equal(d.ins.n, p.ins.n); assert.ok(d.hunt);
-  const q = S.join('mage', 39, AT); addXp(S.w, q, 1e9); assert.equal(q.lv, 40); assert.ok(q.ins.n > 0, '남은 몫도 깨달음으로'); S.ok();
+  const old = S.join('archer', 41, AT); old.ins = cleanInsight({ x: 5, n: 7, s: { blade: 4 } }); addXp(S.w, old, 1000); assert.equal(old.ins.n, 7, '마흔에 얻어 둔 깨달음은 그대로 남고, 경험치는 레벨로 간다'); assert.equal(old.xp, 1000); assert.ok(insightOpen(41, old.ins) && !insightOpen(41, { n: 0 }));
+  const q = S.join('mage', MAX_LEVEL - 1, AT); addXp(S.w, q, 1e9); assert.equal(q.lv, MAX_LEVEL); assert.ok(q.ins.n > 0, '남은 몫도 깨달음으로'); S.ok();
 });
 
 test('들어가기: 레벨, 깊이, 쇠동이 곁, 이불 밖으로는 못 나간다', () => {

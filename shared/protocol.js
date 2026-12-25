@@ -71,10 +71,12 @@
 //  tradeBuy  { npc, item, n }                  무역품 구매    tradeSell { npc, slot, n } 무역품 판매
 //  craft     { npc, recipe, n }                제작/요리 (cook → 주모, forge → 대장장이, sew → 침선장)
 //  enhance   { npc, where:'inv'|'eq', slot }   강화 (대장장이). slot: 인벤토리 칸 번호 또는 장비 슬롯 이름
+//  pass      { npc, from:[where, slot], to:[where, slot] }   강화 물려주기: 같은 부위의 다른 장비로 옮긴다(열에 셋은 흩어진다)
+//  starWake  { npc, where, slot, u }           별 깨우기: 영웅 등급의 별빛 장비를 별쇠로 전설까지. u: 고른 고유 능력
 //  salvage   { npc, slots:[칸 번호] }          장비 분해 → 기운 조각 (대장장이)
 //  reroll    { npc, where, slot, i }           재련: 옵션 i 번째 줄을 다시 뽑는다 (대장장이). where, slot 은 enhance 와 같다
 //  skUp      { id }                            기술 점수 하나를 쓴다. id: 스킬 id 또는 심신 수련(PASSIVES) id
-//  skTrait   { id, v:1|2 }                     3단 이상인 기술의 비결을 고른다        skReset {}   엽전을 내고 모두 되돌리기
+//  skTrait   { id, v:1|2|3 }                   3단 이상인 기술의 비결을 고른다(3: 쌍비결, 5단부터)        skReset {}   엽전을 내고 모두 되돌리기
 //  deed      { id }                            이룬 업적의 보상 받기                  title { id | '' }   칭호 달기/떼기
 //  trialGo   { f, solo? }                      산군의 시련을 f 층부터 시작. 파티장이면 파티원에게 묻는다(solo: 혼자)
 //  awkGo     {}                                그림자와 겨루기(직업 각성). 연화 앞에서. 나갈 때는 trialLeave
@@ -190,6 +192,7 @@
 //  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null), sold(최근 이 마을에 팔린 수: 하나 팔 때마다 값이 조금씩 내려간다) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
 //  enh       { ok, e, where, slot }            강화 결과 (ok: 성공 여부, e: 결과 강화 수치)
+//  passed    { to:[where, slot], e, lost }     강화를 물려받았다     starWoke { it }   별빛 장비가 전설로 깨어났다
 //  reroll    { where, slot, i, text }          재련 결과(바뀐 줄의 글)
 //  sk        { sk }                            기술 단련 상태(CharState.sk 와 같은 모양)
 //  cnt       { k, v }                          업적 셈 하나가 바뀜

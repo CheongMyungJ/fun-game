@@ -1,11 +1,15 @@
 // 기술 성장: 기술 점수로 올리는 단련(1~5단)과 3단에서 고르는 비결(둘 중 하나), 심신 수련.
-// 캐릭터의 배분 상태 sk = { r: { [기술 id]: 단 }, t: { [기술 id]: 1|2 }, p: { [수련 id]: 단 } }.  적히지 않은 기술은 1단.
+// 캐릭터의 배분 상태 sk = { r: { [기술 id]: 단 }, t: { [기술 id]: 1|2|3 }, p: { [수련 id]: 단 } }.  적히지 않은 기술은 1단.
 import { CLASSES, SKILLS, getAction } from './classes.js';
 import { AWAKEN, AWAKEN_TRAITS, art, each } from './awaken.js';
 import { MAX_LEVEL } from './constants.js';
 
 export const RANK_MAX = 5;
 export const TRAIT_RANK = 3;                 // 이 단부터 비결을 고를 수 있다
+// 쌍비결: 5단에 이른 기술 하나에 두 비결을 함께 얹는다(t 값 3). 45레벨에 하나, 50레벨에 하나 더
+export const TWIN = { rank: 5, lv: [45, 50] };
+export const twinMax = (lv) => TWIN.lv.filter((n) => lv >= n).length;
+export const twinUsed = (sk) => Object.values(sk?.t || {}).filter((t) => t === 3).length;
 const RANK_MULT = 0.08, RANK_CD = 0.04, RANK_BUFF = 0.1;
 
 // 비결: 기술의 모양을 바꾼다. mod(동작) → 바꿀 칸만 담은 객체
@@ -112,6 +116,13 @@ export const TRAITS = {
   ],
   ...AWAKEN_TRAITS,
 };
+// 두 비결을 그대로 이으면 한쪽이 묻히거나 지나치게 세지는 기술은 함께 쓸 때의 모양을 따로 정한다
+TRAITS.ar_rapid.both = (a) => ({ dur: 0.95, cancel: 0.8, range: 10, hits: [0.12, 0.3, 0.48, 0.66, 0.82].map((t, i) => ({ ...a.hits[0], t, n: 5, spread: 40, mult: 0.32 + i * 0.03 })) });
+TRAITS.mg_fire.both = (a) => ({ cd: a.cd + 1, hits: each(a, () => ({ n: 3, spread: 30, explode: 4.2, mult: 1.75, kb: 1.5 })) });
+TRAITS.mg_thunder.both = (a) => ({ hits: [0.4, 0.62, 0.84, 1.06, 1.35].map((t, i) => (i < 4 ? { ...a.hits[0], t, mult: a.hits[0].mult * 0.8 } : { ...a.hits[2], t, rad: 4, mult: 5, crit: 0.4, stun: 1.5 })) });
+// 비무장에서는 비결을 하나만 쓴다
+export const oneTrait = (t) => (t === 3 ? 1 : t);
+export const traitNames = (id, t) => (TRAITS[id] && t ? (t === 3 ? '쌍비결' : TRAITS[id][t - 1].name) : '');
 
 // 심신 수련: 한 단마다 mods 만큼 오른다(배율 가산)
 export const PASSIVES = {
@@ -128,8 +139,8 @@ export const skillsOf = (classId) => [CLASSES[classId], AWAKEN[classId]].flatMap
 export const rankOf = (sk, id) => sk?.r?.[id] || 1;
 export const traitOf = (sk, id) => (rankOf(sk, id) >= TRAIT_RANK ? sk?.t?.[id] || 0 : 0);
 
-// 레벨마다 1점, 새 기술을 배우는 15·25레벨과 30·35레벨에는 2점, 둘째 무기를 얻는 20레벨에는 4점, 40레벨에는 3점을 더 얻는다
-export const POINT_BONUS = { 15: 2, 20: 4, 25: 2, 30: 2, 35: 2, 40: 3 };
+// 레벨마다 1점, 새 기술을 배우는 15·25레벨과 30·35·45레벨에는 2점, 둘째 무기를 얻는 20레벨에는 4점, 40·50레벨에는 3점을 더 얻는다
+export const POINT_BONUS = { 15: 2, 20: 4, 25: 2, 30: 2, 35: 2, 40: 3, 45: 2, 50: 3 };
 export const pointsTotal = (lv) => Math.max(0, lv - 1) + Object.entries(POINT_BONUS).reduce((n, [at, v]) => n + (lv >= +at ? v : 0), 0);
 export function pointsSpent(sk) {
   let n = 0;
@@ -148,7 +159,7 @@ export function sanitizeBuild(raw, classId, lv) {
     const r = raw.r?.[id] | 0;
     if (r > 1 && lv >= SKILLS[id].lv) out.r[id] = Math.min(RANK_MAX, r);
     const t = raw.t?.[id] | 0;
-    if ((t === 1 || t === 2) && TRAITS[id] && rankOf(out, id) >= TRAIT_RANK) out.t[id] = t;
+    if (t >= 1 && t <= 3 && TRAITS[id] && rankOf(out, id) >= TRAIT_RANK) out.t[id] = t === 3 && (rankOf(out, id) < TWIN.rank || twinUsed(out) >= twinMax(lv)) ? 1 : t;
   }
   for (const id of Object.keys(PASSIVES)) { const v = raw.p?.[id] | 0; if (v > 0) out.p[id] = Math.min(PASSIVE_MAX, v); }
   return pointsSpent(out) > pointsTotal(Math.min(MAX_LEVEL, lv)) ? newBuild() : out;
@@ -169,8 +180,8 @@ export function resolveAction(classId, k, rank = 1, trait = 0) {
   let a = cache.get(key);
   if (a) return a;
   a = { ...base };
-  const tr = trait && TRAITS[k]?.[trait - 1];
-  if (tr) Object.assign(a, tr.mod(base));
+  const T = TRAITS[k];
+  if (trait === 3 && T) { if (T.both) Object.assign(a, T.both(base)); else for (const tr of T) Object.assign(a, tr.mod(a)); } else if (trait && T?.[trait - 1]) Object.assign(a, T[trait - 1].mod(base));
   const n = rank - 1;
   if (n > 0) {
     a.hits = a.hits.map((h) => ({ ...h, mult: h.mult * (1 + RANK_MULT * n) }));

@@ -2,15 +2,16 @@
 import { ITEMS, SHOPS, TRADE, TRADE_GOODS, RECIPE_BY_ID, hasTag } from '../../shared/items.js';
 import { dressable } from '../../shared/looks.js';
 import { TOWNS } from '../../shared/world.js';
-import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, enhanceInfo } from '../../shared/formulas.js';
+import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, enhanceInfo, passInfo, MAX_ENHANCE } from '../../shared/formulas.js';
 import { EQUIP_SLOTS, LIFE_NAMES } from '../../shared/constants.js';
 import { nearNpc, questCredit } from './quests.js';
 import { addItem, removeItem, countItem, cloneInv, removeFromSlot, canAddAll } from './inventory.js';
 import { addLifeXp } from './life.js';
 import { recalc } from './player.js';
-import { salvageYield, rerollCost, rerollLine, optionText, ESSENCE } from '../../shared/gear.js';
+import { salvageYield, rerollCost, rerollLine, optionText, wakeOptions, uniquesFor, STAR_WAKE, canStarWake, ESSENCE } from '../../shared/gear.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
+import { legend } from './rewards.js';
 import { atStation } from './home.js';
 import { isInt } from './util.js';
 
@@ -204,18 +205,23 @@ export function handleCraft(world, p, msg) {
 }
 
 // ---------------------------------------------------------------- 강화
+const STAR = 'star_iron';
+// 찬 것(eq)이나 가방(inv)의 장비 한 점
+function gearAt(p, where, slot) {
+  const it = where === 'inv' && isInt(slot, 0, p.inv.length - 1) ? p.inv[slot] : where === 'eq' && EQUIP_SLOTS.includes(slot) ? p.eq[slot] : null;
+  return it && ITEMS[it.id]?.type === 'equip' ? it : null;
+}
 export function handleEnhance(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.includes('forge')) return;
-  let inst = null;
-  if (msg.where === 'inv' && isInt(msg.slot, 0, p.inv.length - 1)) inst = p.inv[msg.slot];
-  else if (msg.where === 'eq' && EQUIP_SLOTS.includes(msg.slot)) inst = p.eq[msg.slot];
-  if (!inst || ITEMS[inst.id]?.type !== 'equip') return;
+  const inst = gearAt(p, msg.where, msg.slot);
+  if (!inst) return;
   const info = enhanceInfo(inst);
   if (!info) return world.sys(p, '더 이상 강화할 수 없습니다.', 'warn');
   if (countItem(p.inv, info.stone) < 1) return world.sys(p, `${ITEMS[info.stone].name}이 필요합니다.`, 'warn');
+  if (info.star && countItem(p.inv, STAR) < info.star) return world.sys(p, `+${MAX_ENHANCE} 너머로는 별쇠가 ${info.star}개 있어야 합니다.`, 'warn');
   if (p.gold < info.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
-  removeItem(p.inv, info.stone, 1);
+  removeItem(p.inv, info.stone, 1); if (info.star) removeItem(p.inv, STAR, info.star);
   p.gold -= info.gold;
   const ok = Math.random() < info.chance;
   if (ok) { inst.e = (inst.e || 0) + 1; delete inst.f; } else inst.f = (inst.f || 0) + 1;
@@ -227,6 +233,43 @@ export function handleEnhance(world, p, msg) {
     if (ok) { recalc(p); world.sendStats(p); world.sendHp(p); }
   }
   if (ok) { questCredit(world, p, 'enhance', inst.id, 1); countDeed(world, p, 'enh', inst.e); if (inst.e >= 9) chron(world, p, 'up', { a: ITEMS[inst.id].name, b: inst.e }); }
+}
+
+// ---------------------------------------------------------------- 강화 물려주기: 옛 장비의 강화를 같은 부위의 새 장비로
+export function handlePass(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.includes('forge') || !Array.isArray(msg.from) || !Array.isArray(msg.to)) return;
+  const a = gearAt(p, msg.from[0], msg.from[1]), b = gearAt(p, msg.to[0], msg.to[1]), info = a && b && passInfo(a, b);
+  if (!info) return;
+  if (countItem(p.inv, info.stone) < info.n) return world.sys(p, `${ITEMS[info.stone].name}이 ${info.n}개 필요합니다.`, 'warn');
+  if (p.gold < info.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
+  removeItem(p.inv, info.stone, info.n); p.gold -= info.gold;
+  b.e = info.e; a.e = 0; delete a.f; delete b.f;
+  world.send(p, { t: 'passed', to: msg.to, e: b.e, lost: info.lost });
+  world.sendGold(p); world.sendInv(p);
+  if (msg.from[0] === 'eq' || msg.to[0] === 'eq') wornChanged(world, p);
+  countDeed(world, p, 'enh', b.e);
+  world.savePlayer(p);
+}
+function wornChanged(world, p) { const k = p.hp / p.stats.mhp; world.sendEq(p); recalc(p); p.hp = Math.max(1, Math.min(p.stats.mhp, p.stats.mhp * k)); world.sendStats(p); world.sendHp(p); }
+
+// ---------------------------------------------------------------- 별 깨우기: 영웅 등급의 별빛 장비를 별쇠로 전설까지. u: 고른 고유 능력
+export function handleStarWake(world, p, msg) {
+  const npc = nearNpc(world, p, msg.npc);
+  if (!npc || !npc.roles.includes('forge')) return;
+  const it = gearAt(p, msg.where, msg.slot);
+  if (!it || !canStarWake(it) || !uniquesFor(ITEMS[it.id].slot).includes(msg.u)) return;
+  const c = STAR_WAKE;
+  if (countItem(p.inv, STAR) < c.star) return world.sys(p, `별쇠가 ${c.star}개 있어야 합니다.`, 'warn');
+  if (countItem(p.inv, ESSENCE) < c.essence) return world.sys(p, `${ITEMS[ESSENCE].name}이 ${c.essence}개 있어야 합니다.`, 'warn');
+  if (p.gold < c.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
+  removeItem(p.inv, STAR, c.star); removeItem(p.inv, ESSENCE, c.essence); p.gold -= c.gold;
+  wakeOptions(it, msg.u);
+  world.sendGold(p); world.sendInv(p);
+  if (msg.where === 'eq') wornChanged(world, p);
+  legend(world, p, it);
+  world.send(p, { t: 'starWoke', it });
+  world.savePlayer(p);
 }
 
 // ---------------------------------------------------------------- 분해: 장비 → 기운 조각
@@ -248,10 +291,7 @@ export function handleSalvage(world, p, msg) {
 export function handleReroll(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
   if (!npc || !npc.roles.includes('forge')) return;
-  let inst = null;
-  if (msg.where === 'inv' && isInt(msg.slot, 0, p.inv.length - 1)) inst = p.inv[msg.slot];
-  else if (msg.where === 'eq' && EQUIP_SLOTS.includes(msg.slot)) inst = p.eq[msg.slot];
-  const cost = inst && rerollCost(inst);
+  const inst = gearAt(p, msg.where, msg.slot), cost = inst && rerollCost(inst);
   if (!cost || !isInt(msg.i, 0, inst.o.length - 1)) return;
   if (countItem(p.inv, ESSENCE) < cost.essence) return world.sys(p, `${ITEMS[ESSENCE].name}이 부족합니다.`, 'warn');
   if (p.gold < cost.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');

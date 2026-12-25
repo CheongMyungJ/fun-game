@@ -2,7 +2,7 @@
 //   run.dun 던전 정의, run.open 열린 길의 수(0 이면 들머리만), run.room 지금 할 일이 있는 방, run.st 그 방의 진행
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 방 어귀에서 다시 일어난다
 import { DUNGEON, DUNGEONS, RIDDLES, hardLv, hardMin, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
-import { TIER_MAX } from '../../shared/constants.js';
+import { tierAt } from '../../shared/constants.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { ITEMS } from '../../shared/items.js';
 import { xpToNext, xpScale } from '../../shared/formulas.js';
@@ -654,7 +654,7 @@ export function win(world, run) {
 function chest(world, run, mem) {
   if (mem.chest || !mem.p) return;
   mem.chest = true;
-  const p = mem.p, c = dungeonChest(run.lv, run.hard, mem.first), tier = Math.min(TIER_MAX, Math.floor(run.lv / 5) + 1);
+  const p = mem.p, c = dungeonChest(run.lv, run.hard, mem.first), tier = tierAt(run.lv);
   const items = [{ id: 'essence', n: c.essence }, { id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: c.stones }];
   for (let i = 0; i < c.gear; i++) items.push(rollDrop(p, tier, i ? 1 : Math.min(3, c.minRarity)));
   pay(world, mem, { xp: 0, gold: Math.round(c.gold * (1 + p.stats.mods.gold)), items });

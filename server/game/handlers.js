@@ -2,7 +2,7 @@
 import { handleMv, handleCast, handleDodge, handleRespawn } from './combat.js';
 import { handleGather, handleGatherCancel, handleFish, handleFishReel, handleFishPull, handleFishCancel, handleGatherHit } from './life.js';
 import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove, handleBagUp, handleBagSort, handleDress, handleFace, handleDye } from './items.js';
-import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance, handleSalvage, handleReroll } from './economy.js';
+import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handleEnhance, handlePass, handleStarWake, handleSalvage, handleReroll } from './economy.js';
 import { handleQAccept, handleQTurnIn, handleQAbandon } from './quests.js';
 import { handleDuelReq, handleDuelAns, handleDuelQuit } from './duel.js';
 import { handleChat, handleBlock, handleUnblock, handleReport } from './social.js';
@@ -43,7 +43,7 @@ const H = new Map(Object.entries({
   use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, bagUp: handleBagUp, bagSort: handleBagSort, dress: handleDress, face: handleFace, dye: handleDye,
   buy: handleBuy, sell: handleSell,
   tradeInfo: handleTradeInfo, tradeBuy: handleTradeBuy, tradeSell: handleTradeSell,
-  craft: handleCraft, enhance: handleEnhance, salvage: handleSalvage, reroll: handleReroll,
+  craft: handleCraft, enhance: handleEnhance, pass: handlePass, starWake: handleStarWake, salvage: handleSalvage, reroll: handleReroll,
   skUp: handleSkUp, skTrait: handleSkTrait, skReset: handleSkReset,
   deed: handleDeedClaim, title: handleTitle,
   trialGo: handleTrialGo, trialAns: handleAnswer, riddle: handleRiddle, dunGo: handleDunGo, grip: handleGrip, light: handleLight, trialPick: handleTrialPick, trialLeave: handleTrialLeave, trialClaim: handleTrialClaim, awkGo: handleAwkGo, proGo: handleProGo, proSkip: handleProSkip,

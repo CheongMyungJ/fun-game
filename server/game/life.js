@@ -7,7 +7,7 @@ import { ITEMS, FISHING, CHEST_COSTUMES } from '../../shared/items.js';
 import { BIG, FISH_IDS, FISH_RANK, PULL, PULL_WHY, newPull, stepPull, rollFish, rodOf } from '../../shared/fishing.js';
 import { BEAT, RARE_FIND, beatsFor, judge } from '../../shared/gathering.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
-import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES, TIER_MAX } from '../../shared/constants.js';
+import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES, tierAt } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
 import { addItem, countItem, removeItem, freeSlots } from './inventory.js';
 import { questCredit } from './quests.js';
@@ -127,7 +127,7 @@ function openChest(world, p, node, type) {
   const lv = Math.max(1, Math.min(chestLevel(node.x, node.z), p.lv + 4));
   const items = [];
   if (Math.random() < CHEST_COSTUMES.p) items.push({ id: CHEST_COSTUMES.ids[Math.floor(Math.random() * CHEST_COSTUMES.ids.length)], n: 1 });
-  items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, Math.min(TIER_MAX, Math.floor(lv / 5) + 1), 1));
+  items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, tierAt(lv), 1));
   const extra = Math.random();
   if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 8) });
   else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : 'pot_hp4', n: 3 });

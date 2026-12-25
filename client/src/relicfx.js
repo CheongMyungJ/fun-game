@@ -60,7 +60,7 @@ export class RelicFx {
     if (ent.rlLook === ent.look) return ent.rl;
     ent.rlLook = ent.look; ent.rl = null;
     const L = parseLook(ent.look), on = [];
-    for (const s of PARTS) { const v = L[s]; if (Object.hasOwn(RELICS, v)) on.push([s, v]); else if (/^\ds$/.test(v)) on.push([s, 's']); }
+    for (const s of PARTS) { const v = L[s]; if (Object.hasOwn(RELICS, v)) on.push([s, v]); else if (/^\d+s$/.test(v)) on.push([s, 's']); }
     if (on.length) { ent.rl = { on, t: on.map(() => Math.random() * 0.3), fox: on.some((q) => q[1] === 'fox') }; const w = on.map((q) => (q[1] === 'heuk' ? 'heukho' : q[1] === 'tig' ? 'firsttiger' : null)).filter(Boolean); if (w.length && ent.isMe) warmMonsters(w); }
     if (!ent.rl?.fox) this._dropOrbs(ent);
     return ent.rl;

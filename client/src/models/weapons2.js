@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { shade, mix } from './util.js';
 import { relicHorn as horn, relicFlame as flame, relicImp as imp } from './relicarms.js';
-import { GRIP_Y, TIER, flower, collar, shard, sprig, snowStar, star, crescent, patchTail, DIPPER, PATCH } from './weaponkit.js';
+import { GRIP_Y, TIER, flower, collar, shard, sprig, snowStar, star, crescent, patchTail, DIPPER, PATCH, star5, comet } from './weaponkit.js';
 
 const PI = Math.PI, g = GRIP_Y;
 export const FINE = { size: 1.12, metal: '#ffe9f0', metal2: '#ffffff', guard: '#f0c860', wrap: '#7a2a4a', wood: '#5a2438', accent: '#ff8ab0', gem: '#ffb8d0', glow: '#ffb0cc' };
@@ -85,6 +85,7 @@ const MOON = {
   7: [[0, 1.0, 0.03, 0.034, 0.028], [-0.03, 1.12, 0.09, 0.05, 0.027], [-0.03, 1.36, 0.13, 0.05, 0.022], [0.03, 1.6, 0.1, 0.036, 0.014], [0.13, 1.79, 0.002, 0.002, 0.002]],
   8: [[0, 1.0, 0.02, 0.022, 0.022], [-0.045, 1.14, 0.075, 0.03, 0.021], [-0.07, 1.36, 0.105, 0.05, 0.018], [0.0, 1.62, 0.1, 0.046, 0.013], [0.24, 1.8, 0.002, 0.002, 0.002]],
   9: [[0, 1.0, 0.03, 0.03, 0.026], [-0.05, 1.14, 0.1, 0.03, 0.025], [-0.08, 1.38, 0.13, 0.02, 0.021], [0.0, 1.64, 0.085, 0.03, 0.013], [0.17, 1.76, 0.002, 0.002, 0.002]],
+  10: [[0, 1.02, 0.026, 0.026, 0.026], [-0.05, 1.15, 0.075, 0.03, 0.024], [-0.085, 1.4, 0.115, 0.03, 0.02], [-0.02, 1.68, 0.095, 0.026, 0.013], [0.2, 1.86, 0.002, 0.002, 0.002]],
 };
 // 칼등의 돌기: 갈고리, 불꽃
 const spur = (B, T, y, z, len, up) => B.add(pathBlade(smoothSt([[y, z, 0.02, 0.022, 0.014], [y + up * 0.55, z + len * 0.45, 0.014, 0.014, 0.011], [y + up, z + len * 0.6, 0.001, 0.001, 0.002]], 6), T.metal, T.metal2, T.metal), null);
@@ -144,6 +145,14 @@ const GLAIVE = {
     for (const q of [1, -1]) DIPPER.forEach(([u, v], i) => star(G, [q * 0.0135, g + (-0.085 - v * 0.03 + Math.max(0, u - 0.55) * 0.24) * k, 1 + (0.14 + u * 0.5) * k], (i % 3 ? 0.017 : 0.025) * k, T.gem));
     for (const [y, z] of [[-0.06, 0.2], [-0.055, 0.38]]) spur(B, T, y * k, 1 + z * k, 0.15 * k, 0.12 * k);
     patchTail(B, [0.012, g - 0.03, 0.94], [0.1, -1, -0.45], 0.26, 0.019, 0); patchTail(B, [-0.012, g - 0.03, 0.95], [-0.12, -1, -0.1], 0.2, 0.017, 3);
+  }),
+  // 별빛 월도: 두 갈래로 흐르는 자개 날, 날 밑의 큰 별과 꼬리
+  10: moon(10, (B, G, T, k) => {
+    for (const q of [1, -1]) { star5(B, [q * 0.014, g, 1.0], 0.1, T.guard, 'x', 0); for (const [y, z, r] of [[-0.075, 0.16, 0.022], [-0.105, 0.3, 0.034], [-0.09, 0.46, 0.024], [-0.03, 0.62, 0.03]]) star(G, [q * 0.0145, g + y * k, 1 + z * k], r * k, T.gem); }
+    G.orb(0.025, T.gem, { pos: [0, g, 1.0], scale: [1.5, 1, 1] }, 12, 9);
+    B.add(pathBlade(smoothSt([[0.02 * k, 1 + 0.08 * k, 0.01, 0.012, 0.012], [0.03 * k, 1 + 0.3 * k, 0.018, 0.016, 0.011], [0.075 * k, 1 + 0.5 * k, 0.014, 0.012, 0.008], [0.21 * k, 1 + 0.6 * k, 0.001, 0.001, 0.002]], 10), '#bcd0ff', T.metal2, '#bcd0ff'), null);
+    for (const s of [1, -1]) comet(B, [s * 0.012, g - 0.02, 0.95], [s * 0.18, -0.55, -1], [0, 1, 0], 0.3, 0.014);
+    B.add(new THREE.TorusGeometry(0.04, 0.006, 6, 24), '#e4ecff', { pos: [0, g, 0.9] });
   }),
   // 꾸미기: 연꽃 월도
   fine: moon('fine', (B, G, T, k) => {
@@ -207,6 +216,13 @@ const SPEAR = {
     for (const q of [1, -1]) { star(G, [q * 0.026, g, 1.34], 0.052 * k, T.gem); DIPPER.forEach(([u, v]) => star(G, [q * 0.017, g + v * 0.018 * k, 1.3 + (0.13 + u * 0.3) * k], 0.014 * k, T.gem)); }
     patchTail(B, [0.012, g - 0.03, 1.24], [0.1, -1, -0.5], 0.24, 0.018, 0); patchTail(B, [-0.012, g - 0.03, 1.25], [-0.14, -1, -0.15], 0.19, 0.016, 3);
   }),
+  // 별빛 창: 별똥별이 그대로 날이 되었다. 혼천의 고리와 뒤로 흐르는 꼬리
+  10: lance(0.05, 1.92, 0.3, { rings: 1 }, (B, G, T, k) => {
+    for (const q of [1, -1]) { star5(B, [q * 0.012, g, 1.36], 0.115 * k, T.guard, 'x', 0); star(G, [q * 0.0175, g, 1.62], 0.03 * k, T.gem); star(G, [q * 0.0155, g, 1.74], 0.02 * k, T.gem); }
+    G.orb(0.026, T.gem, { pos: [0, g, 1.36], scale: [1.5, 1, 1] }, 12, 9);
+    B.add(new THREE.TorusGeometry(0.085 * k, 0.0065, 6, 30), '#e4ecff', { rot: [0.5, 0, 0], pos: [0, g, 1.36] });
+    for (const s of [1, -1]) comet(B, [0, g + s * 0.03, 1.27], [0, s * 0.4, -1], [0, s, 0], 0.3, 0.013);
+  }),
   // 꾸미기: 매화 가지 창
   fine: lance(0.04, 1.66, 0.3, { rings: 1 }, (B, G, T) => {
     for (const [z, a, r, c] of [[1.24, 0.5, 0.034, '#ff9ab8'], [1.17, 2.6, 0.028, '#ffd0dd'], [1.1, 4.4, 0.026, '#ff9ab8'], [0.98, 1.2, 0.022, '#ffc2d4']]) flower(B, [Math.cos(a) > 0 ? 0.016 : -0.016, g + Math.sin(a) * 0.014, z], r, c, 'x', Math.cos(a) > 0 ? 1 : -1);
@@ -255,6 +271,8 @@ const FAN = {
   8: fan({ N: 13, r1: 0.43, span: 2.4, inner: '#8fd45a', outer: '#fff8dc', rim: '#ffd25e', rib: '#2c6a40', blade: 0.03, wavy: 0.06, spots: [[-0.95, 0.3, 0.022, '#ffd84a'], [-0.5, 0.32, 0.03, '#ff86ac'], [0, 0.3, 0.024, '#ffb4cc'], [0.45, 0.33, 0.03, '#ff86ac'], [0.95, 0.3, 0.022, '#ffd84a'], [-0.2, 0.2, 0.017, '#ffffff'], [0.3, 0.19, 0.017, '#ffffff']] }),
   // 꿈쇠 부채: 조각보로 이은 속지와 별이 뜬 밤하늘
   9: fan({ N: 12, r1: 0.45, span: 2.35, inner: [PATCH[0], PATCH[1], PATCH[2], PATCH[3], PATCH[4], PATCH[5]], outer: '#2f3568', rim: '#c0a8ff', rib: '#f3cf6a', blade: 0.055, glowRim: true, lights: [[-0.98, 0.37, 0.03], [-0.62, 0.35, 0.02], [-0.3, 0.38, 0.032], [0.04, 0.355, 0.02], [0.36, 0.385, 0.028], [0.7, 0.35, 0.02], [1.0, 0.375, 0.03]] }),
+  // 별빛 부채: 밤빛 속지에 자개 깃을 잇고 은하수가 가로지른다
+  10: fan({ N: 13, r1: 0.47, span: 2.45, inner: ['#1c2658', '#26347a', '#1c2658', '#31449a'], outer: '#dbe6ff', rim: '#8fd8ff', rib: '#ffe08c', blade: 0.1, glowRim: true, lights: [[-1.0, 0.25, 0.026], [-0.72, 0.3, 0.036], [-0.46, 0.27, 0.022], [-0.2, 0.33, 0.032], [0.06, 0.29, 0.02], [0.3, 0.35, 0.036], [0.58, 0.3, 0.022], [0.84, 0.36, 0.03], [1.04, 0.31, 0.02]] }),
   fine: fan({ N: 11, r1: 0.4, inner: '#ff9ab8', outer: '#fff4f6', rim: '#f0c860', rib: '#7a2a4a', spots: [[-0.8, 0.29, 0.022, '#ff7a9c'], [-0.3, 0.3, 0.026, '#ff7a9c'], [0.25, 0.29, 0.022, '#ffb0c4'], [0.75, 0.3, 0.025, '#ff7a9c']] }),
 };
 
@@ -302,6 +320,12 @@ const CHAIN = {
     for (const q of [1, -1]) { star(G, [q * 0.03, g, 0.235 * k], 0.042, T.gem); for (const [y, z, r] of [[-0.1, 0.302, 0.02], [-0.19, 0.31, 0.016], [-0.28, 0.3, 0.02], [-0.37, 0.27, 0.013]]) star(G, [q * 0.011, g + y * k, z * k], r * k, T.gem); }
     patchTail(B, [0, g + 0.03, 0.17 * k], [0, 0.6, -0.9], 0.12, 0.012, 1);
   }),
+  // 별빛 사슬낫: 별에서 뻗은 두 갈래 꼬리가 날이 되었다
+  10: sickle(0.54, 0.038, 0.27, (B, G, T, k) => {
+    B.add(pathBlade(smoothSt([[-0.03 * k, 0.33 * k, 0.012, 0.012, 0.012], [-0.2 * k, 0.375 * k, 0.018, 0.012, 0.011], [-0.36 * k, 0.36 * k, 0.012, 0.009, 0.008], [-0.5 * k, 0.29 * k, 0.001, 0.001, 0.002]], 10), '#bcd0ff', T.metal2, '#bcd0ff'), null);
+    for (const q of [1, -1]) { star5(B, [q * 0.024, g + 0.006, 0.25 * k], 0.078, T.guard, 'x', PI / 2); for (const [y, z, r] of [[-0.12, 0.302, 0.024], [-0.22, 0.31, 0.017], [-0.32, 0.29, 0.024]]) star(G, [q * 0.012, g + y * k, z * k], r * k, T.gem); }
+    G.orb(0.022, T.gem, { pos: [0, g + 0.006, 0.25 * k], scale: [1.7, 1, 1] }, 12, 9); comet(B, [0, g + 0.05, 0.25 * k], [0, 1, 0.1], [0, 0, 1], 0.16, 0.011);
+  }),
   // 꾸미기: 나비 사슬낫
   fine: sickle(0.38, 0.032, 0.15, (B, G, T, k) => { for (const s of [1, -1]) { flower(B, [s * 0.024, g, 0.23 * k], 0.036, '#ff9ab8', 'x', s); flower(B, [s * 0.02, g + 0.03, 0.18 * k], 0.024, '#ffd0dd', 'x', s); } }),
 };
@@ -316,6 +340,7 @@ export function buildWeight(B, G, code) {
   else if (id === '7') { G.orb(0.026, T.gem, { pos: [0, -0.09, 0] }, 10, 8); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 1 - (i / 3), q = Math.sqrt(Math.max(0, 1 - y * y)); shard(B, [0, -0.09, 0], [Math.cos(a) * q, y - 0.12, Math.sin(a) * q], 0.075, 0.017, T.wood); } }
   else if (id === '8') { B.orb(0.036, T.accent, { pos: [0, -0.095, 0], scale: [1, 1.25, 1] }, 12, 9); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; sprig(B, [Math.cos(a) * 0.012, -0.038, Math.sin(a) * 0.012], [Math.cos(a) * 0.55, -1, Math.sin(a) * 0.55], 0.075, 0.02, '#8fd45a', [Math.cos(a), 0.4, Math.sin(a)]); } B.cone(0.012, 0.04, 6, T.guard, { rot: [PI, 0, 0], pos: [0, -0.155, 0] }); }
   else if (id === '9') { G.orb(0.03, T.gem, { pos: [0, -0.092, 0] }, 12, 9); for (const q of [0.018, -0.018]) star(G, [0, -0.092, q], 0.075, T.gem, 'z'); B.add(new THREE.TorusGeometry(0.056, 0.007, 6, 22), T.metal, { pos: [0, -0.092, 0] }); crescent(B, [0, -0.092, 0], 0.056, 0.022, PI / 2, T.guard, 'z'); }
+  else if (id === '10') { G.orb(0.032, T.gem, { pos: [0, -0.095, 0] }, 12, 9); for (const [r, c, rot] of [[0.066, T.guard, [0, 0, 0]], [0.06, '#e4ecff', [PI / 2 - 0.4, 0, 0]], [0.054, T.accent, [0.5, 0.9, 0]]]) B.add(new THREE.TorusGeometry(r, 0.0065, 6, 24), c, { rot, pos: [0, -0.095, 0] }); for (const q of [0.012, -0.012]) star5(G, [0, -0.095, q], 0.05, T.gem, 'z'); }
   else if (id === 'fine') { B.orb(0.04, '#ffd0dd', { pos: [0, -0.08, 0] }, 12, 9); for (let i = 0; i < 4; i++) { flower(B, [0, 0, 0.038], 0.026, '#ff8ab0', 'z', 1); for (const q of B.geos.slice(-6)) if (!q.userData.put) { q.userData.put = 1; q.rotateY((i / 4) * PI * 2).translate(0, -0.08, 0); } } }
   else { B.lathe([[0.001, -0.18], [0.03, -0.125], [0.036, -0.08], [0.02, -0.036], [0.012, -0.03]], id === '3' ? 6 : 8, T.metal, { flat: true }); B.rod(0.039, 0.039, -0.008, 0.008, 10, T.guard, { rot: [PI / 2, 0, 0], pos: [0, -0.085, 0] }); }
 }

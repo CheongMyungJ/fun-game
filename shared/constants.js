@@ -17,8 +17,10 @@ export const INV_SIZE = 64;             // 처음부터 있는 가방 칸(한 �
 export const BAG = { step: 16, low: 4, costs: [1000, 4000, 12000, 30000, 60000, 120000] };      // 엽전을 내고 step 칸씩 늘린다. low: 빈칸이 이만큼 남으면 알린다
 export const bagSize = (up) => INV_SIZE + BAG.step * up;
 export const COLD_SPEED = 0.6;       // 몸이 얼었을 때의 걸음
-export const MAX_LEVEL = 40;
-export const TIER_MAX = 8;          // 장비 단계
+export const MAX_LEVEL = 50;
+export const TIER_MAX = 10;         // 장비 단계
+// 그 레벨의 몬스터와 궤짝에서 나오는 장비의 단계. 레벨 다섯마다 하나씩 여덟째까지, 41부터는 열째(별빛). 아홉째(꿈쇠)는 꿈사냥에서만 빚는다
+export const tierAt = (lv) => (lv > 40 ? 10 : Math.min(8, Math.floor(lv / 5) + 1));
 export const CHAR_SLOTS = 4;
 
 export const STAMINA_MAX = 100;

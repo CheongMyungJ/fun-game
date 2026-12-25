@@ -1,4 +1,4 @@
-// 깨달음: 레벨 40에 이른 뒤의 성장. 넘치는 경험치가 차오르면 깨달음 한 점이 되고, 여섯 갈래 길에 놓는다.
+// 깨달음: 마지막 레벨에 이른 뒤의 성장. 넘치는 경험치가 차오르면 깨달음 한 점이 되고, 여섯 갈래 길에 놓는다.
 //   모두 채울 수는 없으므로 무엇을 먼저 걸을지 고른다. 싸우지 않을 때는 언제든 거저 되돌린다.
 //   p.ins = { x: 다음 한 점까지 모인 경험치, n: 이제까지 얻은 점, s: { 길: 놓은 점 } }
 import { MAX_LEVEL } from './constants.js';
@@ -18,6 +18,8 @@ export const ROAD_IDS = Object.keys(ROADS);
 // n 점을 얻은 뒤 다음 한 점에 드는 경험치
 export const insightCost = (n) => INSIGHT.base + INSIGHT.up * n;
 export const insightSpent = (ins) => ROAD_IDS.reduce((s, k) => s + (ins?.s?.[k] || 0), 0);
+// 끝 레벨이거나, 끝이 더 낮던 때에 얻어 둔 깨달음이 있으면 길을 볼 수 있다
+export const insightOpen = (lv, ins) => lv >= INSIGHT.lv || (ins?.n || 0) > 0;
 export const insightLeft = (ins) => (ins?.n || 0) - insightSpent(ins);
 
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));

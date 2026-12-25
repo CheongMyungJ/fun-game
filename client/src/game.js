@@ -409,7 +409,7 @@ export class Game {
     events.on('disconnect', (m) => this._onDisconnect(m));
     // 다시 접속했을 때: 상태를 받자마자(다음 메시지가 오기 전에) 화면을 새로 꾸민다
     events.on('welcome', () => { if (this.mode === 'hold' && this.onExit) this._enter(true); });
-    events.on('enh', (m) => this.sfx.play(m.ok ? 'levelup' : 'fail'));
+    events.on('enh', (m) => this.sfx.play(m.ok ? 'levelup' : 'fail')); events.on('passed', () => this.sfx.play('levelup')); events.on('starWoke', () => this.sfx.play('levelup'));
   }
 
   // ---------------------------------------------------------- 서버 메시지

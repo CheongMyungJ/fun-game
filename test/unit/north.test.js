@@ -9,7 +9,6 @@ import { ITEMS } from '../../shared/items.js';
 import { QUESTS, QUEST_BY_ID } from '../../shared/quests.js';
 import { DUNGEONS, roomPos, hardLv, hardMin } from '../../shared/dungeons.js';
 import { xpToNext, tradeSellPrice } from '../../shared/formulas.js';
-import { TIER_MAX, MAX_LEVEL } from '../../shared/constants.js';
 import { snowy } from '../../shared/weather.js';
 import { startAttack, killMonster, removeMonster, engage } from '../../server/game/monsters.js';
 import { sheltered } from '../../server/game/dungeon.js';
@@ -109,17 +108,17 @@ test('산성: 돌풍은 바위 뒤에서 피하고, 화차로 얼음벽과 얼�
   s.run(3); m.cur = null; m.state = 'recover'; m.until = s.t + 9000; s.run(4, () => { m.state = 'recover'; m.until = s.t + 9000; }); touch(c, 1.2); s.run(1.2, () => { m.state = 'recover'; m.until = s.t + 9000; });
   assert.equal(m.armor, 0, '얼음 갑옷'); s.run(19); assert.ok(m.armor > 0.5, '다시 언다');
   killMonster(s.w, m, p); s.run(3); assert.equal(run.state, 'won'); assert.equal(p.dun.n.fortress, 1); touch(props('treasure')[0]);
-  assert.ok(p.inv.some((it) => it && ITEMS[it.id].tier === TIER_MAX), '여덟째 단계 장비'); assert.deepEqual(s.errors, []);
+  assert.ok(p.inv.some((it) => it && ITEMS[it.id].tier === 8), '여덟째 단계 장비'); assert.deepEqual(s.errors, []);
   assert.equal(hardLv(DUNGEONS.fortress), 40); assert.equal(hardMin(DUNGEONS.fortress), 38); assert.equal(hardLv(DUNGEONS.temple), 30);
 });
 
 test('이야기: 30레벨부터 40레벨까지 끊기지 않고 이어진다', () => {
   const main = []; for (let q = QUEST_BY_ID.m20; q; q = QUESTS.find((o) => o.prereq === q.id && /^m\d/.test(o.id))) main.push(q);
   assert.deepEqual(main.map((q) => q.id), ['m20', 'm21', 'm22', 'm23', 'm24', 'm25', 'm26', 'm27', 'm28', 'm29', 'm30', 'm31', 'm32', 'm33', 'm34', 'm35', 'm36', 'm37']);
-  let need = 0; for (let l = 30; l < MAX_LEVEL; l++) need += xpToNext(l);
+  let need = 0; for (let l = 30; l < 40; l++) need += xpToNext(l);
   const got = main.reduce((n, q) => n + q.reward.xp, 0); assert.ok(got > need * 0.6 && got < need, `${got} / ${need}`);
   // 다음 임무의 레벨에 닿기까지 임무만으로 모자란 몫이 한꺼번에 몰리지 않는다
-  let xp = 0; const lvAt = (v) => { let l = 30; while (l < MAX_LEVEL && v >= xpToNext(l)) { v -= xpToNext(l); l++; } return l; };
+  let xp = 0; const lvAt = (v) => { let l = 30; while (l < 40 && v >= xpToNext(l)) { v -= xpToNext(l); l++; } return l; };
   for (const q of main) { assert.ok(q.lv - lvAt(xp) <= 2, `${q.id} ${q.lv} ${lvAt(xp)}`); xp += q.reward.xp; }
   assert.ok(ZONES.filter((o) => isNorth(o.z)).every((o) => o.lv[0] >= NORTH.lv));
 });

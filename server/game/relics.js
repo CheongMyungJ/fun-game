@@ -58,10 +58,11 @@ function pay(world, p, c) {
   if (p.gold < c.gold) return short(world, p, `엽전이 ${c.gold.toLocaleString('ko-KR')}냥 있어야 합니다.`);
   if (countItem(p.inv, 'essence') < c.essence) return short(world, p, `기운 조각이 ${c.essence}개 있어야 합니다.`);
   if (c.iron && countItem(p.inv, 'dream_iron') < c.iron) return short(world, p, `꿈쇠가 ${c.iron}개 있어야 합니다.`);
+  if (c.star && countItem(p.inv, 'star_iron') < c.star) return short(world, p, `별쇠가 ${c.star}개 있어야 합니다.`);
   return true;
 }
 function eat(world, p, c) {
-  p.gold -= c.gold; removeItem(p.inv, 'essence', c.essence); if (c.iron) removeItem(p.inv, 'dream_iron', c.iron);
+  p.gold -= c.gold; removeItem(p.inv, 'essence', c.essence); if (c.iron) removeItem(p.inv, 'dream_iron', c.iron); if (c.star) removeItem(p.inv, 'star_iron', c.star);
   world.sendGold(p);
 }
 function make(world, p, k) {

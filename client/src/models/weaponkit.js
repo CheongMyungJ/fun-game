@@ -17,9 +17,12 @@ export const TIER = [
   { size: 1.22, metal: '#bfe2fb', metal2: '#ffffff', guard: '#e6edf6', wrap: '#1f3a68', wood: '#5a9cec', accent: '#f4f8ff', gem: '#bfeaff', glow: '#8fd4ff' },
   { size: 1.24, metal: '#e4f8c8', metal2: '#ffffff', guard: '#ffd25e', wrap: '#2c6a40', wood: '#7a5236', accent: '#ff86ac', gem: '#d8ff9a', glow: '#b6ff72' },
   { size: 1.26, metal: '#5a63a0', metal2: '#efeaff', guard: '#f3cf6a', wrap: '#e98fb0', wood: '#2d3059', accent: '#ff9ab8', gem: '#fff0b0', glow: '#c0a8ff' },
+  { size: 1.28, metal: '#d3e0ff', metal2: '#ffffff', guard: '#ffe08c', wrap: '#26347a', wood: '#22306e', accent: '#6f9bff', gem: '#f4fbff', glow: '#8fd8ff' },
 ];
 // 조각보의 천 빛깔: 꿈쇠 장비와 꿈속 싸움터가 함께 쓴다
 export const PATCH = ['#ef7f9c', '#f6c95a', '#63c3b2', '#6d8fe0', '#f3ead8', '#b98ae0'];
+// 자개의 빛깔: 별빛 장비는 흰 바탕에 다섯 빛이 어린다
+export const PEARL = ['#fbfcff', '#dfe9ff', '#f8e9f6', '#e0f4f4', '#e9e4ff'];
 
 // 칼날: z 를 따라 마름모 단면을 잇는다(면마다 각진 음영 → 날이 또렷하게 빛난다).
 //   st: [[z, 날 쪽 y, 등 쪽 y, 두께], ...]  (y 는 손잡이 축 기준)
@@ -96,6 +99,18 @@ export function star(B, p, r, col = '#fff0b0', ax = 'x', o = {}) {
     const a = (i / 4) * PI * 2, u = Math.cos(a), v = Math.sin(a), d = ax === 'x' ? [0, v, u] : ax === 'y' ? [v, 0, u] : [u, v, 0], L = r * (i % 2 ? 1 : 0.72);
     B.sweep([[0, 0.3], [0.3, 0.2], [1, 0.02]].map(([t, q]) => ({ p: p.map((x, k) => x + d[k] * L * t), rx: r * q, rz: r * q * 0.42, col })), { seg: 4, ref: ax === 'x' ? [1, 0, 0] : ax === 'y' ? [0, 1, 0] : [0, 0, 1], ...o });
   }
+}
+// 다섯모 별: 통통한 빛살 다섯. a0 은 첫 빛살의 방향(라디안, 위가 PI/2)
+export function star5(B, p, r, col = '#ffe08c', ax = 'x', a0 = PI / 2, o = {}) {
+  for (let i = 0; i < 5; i++) {
+    const a = a0 + (i / 5) * PI * 2, u = Math.cos(a), v = Math.sin(a), d = ax === 'x' ? [0, v, u] : ax === 'y' ? [v, 0, u] : [u, v, 0];
+    B.sweep([[0, 0.36], [0.34, 0.3], [1, 0.03]].map(([t, q]) => ({ p: p.map((x, k) => x + d[k] * r * t), rx: r * q, rz: r * q * 0.5, col })), { seg: 4, ref: ax === 'x' ? [1, 0, 0] : ax === 'y' ? [0, 1, 0] : [0, 0, 1], ...o });
+  }
+}
+// 별똥별의 꼬리: 세 가닥 빛줄기가 벌어지며 가늘어진다. d 는 흐르는 쪽, n 은 벌어지는 쪽
+export function comet(B, p, d, n, L, w, o = {}, cols = ['#ffffff', '#a9ccff', '#6f8cf0']) {
+  const m = Math.hypot(...d), e = Math.hypot(...n), u = d.map((v) => v / m), s = n.map((v) => v / e);
+  [[0, 1], [0.34, 0.72], [-0.34, 0.6]].forEach(([k, l], j) => B.sweep([[0, 1], [0.35, 0.8], [0.7, 0.45], [1, 0.04]].map(([t, q]) => ({ p: p.map((v, i) => v + u[i] * L * l * t + s[i] * L * k * Math.pow(t, 1.5)), rx: w * q, rz: w * q * 0.5, col: mix(cols[0], cols[j ? 2 : 1], t) })), { seg: 5, ref: [s[2] || 0.001, s[0], s[1]], capStart: 'round', capEnd: 'round', ...o }));
 }
 // 초승달: p 가 가운데, r 반지름, w 굵기, a0 벌어진 쪽(라디안). ax 에 수직인 면에 눕는다
 export function crescent(B, p, r, w, a0, col, ax = 'x', o = {}) {

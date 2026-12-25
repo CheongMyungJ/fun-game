@@ -123,7 +123,7 @@ export const ACTS = [
       const d = weekDream(now), w = h.wk === d.wk ? h.w : 0, of = Math.min(HUNT.max, h.best + 1); let n = 0; for (let i = 0; i < of; i++) if (w & (1 << i)) n++;
       return n < of ? { k: 'day', t: `이번 주 「${d.name}」 · ${depthName(of)}까지`, n, of, go } : dayIronLeft(h, now) ? { k: 'day', t: `오늘 더 얻을 꿈쇠 ${dayIronLeft(h, now)}개`, n, of, go } : { k: 'free', t: '이번 주 몫을 다 했습니다', go };
     } },
-  { id: 'insight', lv: INSIGHT.lv, cat: 'life', ic: 'g_insight', c: '#7fe0c0', name: '깨달음', line: '레벨 40 뒤의 경험치가 쌓여, 여섯 갈래 길을 걷는다',
+  { id: 'insight', lv: INSIGHT.lv, cat: 'life', ic: 'g_insight', c: '#7fe0c0', name: '깨달음', line: '마지막 레벨에 이른 뒤의 경험치가 쌓여, 여섯 갈래 길을 걷는다',
     look(S) {
       const i = S.ins, go = { panel: 'skills', arg: 'insight' }; if (!i) return { k: 'off' }; const left = insightLeft(i);
       return left ? { k: 'ready', t: `놓지 않은 깨달음 ${left}점`, go } : i.n >= INSIGHT.max ? { k: 'free', t: '깨달음이 가득 찼습니다', go } : { k: 'free', t: `${i.n}점 · 다음까지 ${Math.floor((100 * i.x) / insightCost(i.n))}%`, go };

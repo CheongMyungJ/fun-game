@@ -73,14 +73,14 @@ test('만들기: 조각·엽전·기운 조각이 모두 있어야 하고 두 �
   ok(S);
 });
 
-test('키우기: 다음 우두머리의 조각으로 아홉째 단계까지. 옵션의 좋고 나쁨과 강화는 그대로다', () => {
+test('키우기: 다음 우두머리의 조각으로 열째 단계까지. 옵션의 좋고 나쁨과 강화는 그대로다', () => {
   const S = new Sim(), p = S.join('assassin', 40, AT), it = wear(p, 'dok'); it.e = 5;
   const q = it.o.map((l) => optionQuality(l, 3)), atk0 = p.stats.atk; p.gold = 1e7; addItem(p.inv, 'essence', 900); addItem(p.inv, 'dream_iron', 50);
   S.send(p, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(it.id, 'l_dok_dagger_3', '조각이 없다');
   for (let t = 4; t <= 8; t++) { const f = feedOf(t); assert.ok(f.length, t + '단계의 먹이'); p.rel.f[f[0]] = RELIC.grow; S.send(p, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(it.id, `l_dok_dagger_${t}`); assert.equal(p.rel.f[f[0]], 0); }
   S.send(p, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(it.id, 'l_dok_dagger_9'); assert.equal(countItem(p.inv, 'dream_iron'), 50 - RELIC.topIron);
-  S.send(p, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(it.id, 'l_dok_dagger_9'); assert.equal(growCost(9), null);
-  it.o.forEach((l, i) => assert.ok(Math.abs(optionQuality(l, 9) - q[i]) < 0.03, '옵션의 질')); assert.equal(it.e, 5); assert.ok(p.stats.atk > atk0 * 2);
+  S.send(p, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(it.id, 'l_dok_dagger_9', '별쇠가 없으면 더 못 키운다'); p.lv = 45; addItem(p.inv, 'star_iron', RELIC.starIron); S.send(p, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(it.id, 'l_dok_dagger_10'); assert.equal(countItem(p.inv, 'star_iron'), 0); assert.equal(growCost(10), null);
+  it.o.forEach((l, i) => assert.ok(Math.abs(optionQuality(l, 10) - q[i]) < 0.03, '옵션의 질')); assert.equal(it.e, 5); assert.ok(p.stats.atk > atk0 * 2);
   const low = S.join('swordsman', 12, AT); wear(low, 'dok'); low.gold = 1e7; low.rel.f.fox = 99; addItem(low.inv, 'essence', 900); S.send(low, { t: 'rel', a: 'grow', k: 'dok' }); assert.equal(low.eq.weapon.id, 'l_dok_sword_3', '레벨이 모자라다'); ok(S);
 });
 

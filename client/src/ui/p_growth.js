@@ -5,7 +5,7 @@ import { net } from '../net.js';
 import { SKILLS, getAction, kitOf } from '@shared/classes.js';
 import { AWAKEN, SWAP } from '@shared/awaken.js';
 import { DODGE, COMBAT, SPIRIT, MAX_LEVEL } from '@shared/constants.js';
-import { TRAITS, TRAIT_RANK, RANK_MAX, PASSIVES, PASSIVE_MAX, skillsOf, rankOf, traitOf, pointsLeft, pointsSpent, resetCost, resolveAction, rankGain } from '@shared/growth.js';
+import { TRAITS, TRAIT_RANK, RANK_MAX, PASSIVES, PASSIVE_MAX, TWIN, twinMax, twinUsed, traitNames, skillsOf, rankOf, traitOf, pointsLeft, pointsSpent, resetCost, resolveAction, rankGain } from '@shared/growth.js';
 import { DEEDS, DEED_BY_ID, DEED_GROUPS } from '@shared/deeds.js';
 import { OPTIONS } from '@shared/gear.js';
 import { ITEMS } from '@shared/items.js';
@@ -14,7 +14,7 @@ import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { skillArt, hasArt } from './skillart.js';
 import { insightView, insightHead } from './p_hunt.js';
-import { insightLeft } from '@shared/insight.js';
+import { insightLeft, insightOpen } from '@shared/insight.js';
 
 const round = (v, k = 10) => Math.round(v * k) / k;
 const pips = (n, max) => h('span', { class: 'pips' }, Array.from({ length: max }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
@@ -52,10 +52,16 @@ function numberRows(now, next) {
 }
 
 export function skillsPanel(ctx, arg) {
-  let view = arg === 'insight' && state.me.lv >= MAX_LEVEL ? 'ins' : 'sk';
+  let view = arg === 'insight' && insightOpen(state.me.lv, state.ins) ? 'ins' : 'sk';
   let sel = null, two = null;      // two: 보고 있는 무기(0 첫 무기, 1 둘째 무기)
   const up = (id) => net.send({ t: 'skUp', id });
 
+  // 쌍비결: 5단에 이른 기술에 두 비결을 함께 얹는다
+  function twinRow(id, rank, trait) {
+    const lv = state.me.lv, most = twinMax(lv), used = twinUsed(state.sk), on = trait === 3; if (rank < TRAIT_RANK || (lv < TWIN.lv[0] - 5 && !on)) return null;
+    const why = on ? '두 비결이 함께 듣습니다. 한쪽을 누르면 그것만 남습니다.' : !most ? `레벨 ${TWIN.lv[0]}에 하나, ${TWIN.lv[1]}에 하나 더 얻습니다.` : rank < TWIN.rank ? `${TWIN.rank}단까지 단련한 기술에 얹습니다.` : used >= most ? `${most}개를 모두 쓰고 있습니다. 다른 기술에서 하나를 풀어 주세요.` : `두 비결을 함께 씁니다. ${most - used}개 남았습니다.`;
+    return h('button', { class: 'trait twin' + (on ? ' on' : !most || rank < TWIN.rank || used >= most ? ' shut' : ''), disabled: on || !most || rank < TWIN.rank || used >= most, onclick: () => net.send({ t: 'skTrait', id, v: 3 }) }, h('b', null, '쌍비결', on ? h('em', null, '쓰는 중') : null), h('span', null, why));
+  }
   function detailSkill(id) {
     const me = state.me, s = SKILLS[id], sk = state.sk;
     const rank = rankOf(sk, id), trait = traitOf(sk, id), left = pointsLeft(me.lv, sk);
@@ -72,10 +78,10 @@ export function skillsPanel(ctx, arg) {
         TRAITS[id] ? h('div', { class: 'traits' },
           h('h4', null, '비결', h('small', null, rank < TRAIT_RANK ? `${TRAIT_RANK}단이 되면 하나를 고릅니다` : trait ? '언제든 바꿀 수 있습니다' : '하나를 고르세요')),
           TRAITS[id].map((t, i) => {
-            const on = trait === i + 1, shut = rank < TRAIT_RANK;
-            return h('button', { class: 'trait' + (on ? ' on' : '') + (shut ? ' shut' : ''), disabled: shut || on, onclick: () => net.send({ t: 'skTrait', id, v: i + 1 }) },
+            const on = trait === i + 1 || trait === 3, shut = rank < TRAIT_RANK;
+            return h('button', { class: 'trait' + (on ? ' on' : '') + (shut ? ' shut' : ''), disabled: shut || trait === i + 1, onclick: () => net.send({ t: 'skTrait', id, v: i + 1 }) },
               h('b', null, t.name, on ? h('em', null, '쓰는 중') : null), h('span', null, t.desc));
-          })) : null),
+          }), twinRow(id, rank, trait)) : null),
       h('div', { class: 'buybar-row' },
         h('span', { class: 'muted small' }, shut ? '각성하면 익힙니다.' : locked ? `레벨 ${s.lv}에 익힙니다.` : full ? '끝까지 단련했습니다.' : `한 단마다 ${rankGain(id)}`),
         locked || full ? null : h('button', { class: 'btn gold', disabled: left < 1, onclick: () => up(id) }, left < 1 ? '점수 부족' : '단련 (1점)')));
@@ -110,7 +116,7 @@ export function skillsPanel(ctx, arg) {
   return {
     title: '무공',
     head() {
-      const seg = state.me.lv >= MAX_LEVEL ? tabs([['sk', '기술', pointsLeft(state.me.lv, state.sk) || null], ['ins', '깨달음', insightLeft(state.ins) || null]], view, (k) => { view = k; ctx.refresh(); }) : null;
+      const seg = insightOpen(state.me.lv, state.ins) ? tabs([['sk', '기술', pointsLeft(state.me.lv, state.sk) || null], ['ins', '깨달음', insightLeft(state.ins) || null]], view, (k) => { view = k; ctx.refresh(); }) : null;
       if (view === 'ins') return [seg, ...insightHead()];
       const left = pointsLeft(state.me.lv, state.sk), spent = pointsSpent(state.sk), cost = resetCost(state.me.lv);
       return [
@@ -139,7 +145,7 @@ export function skillsPanel(ctx, arg) {
           ids.map((id) => {
             const s = SKILLS[id], shut = s.two && !awk, locked = me.lv < s.lv || shut, r = rankOf(sk, id), t = traitOf(sk, id);
             return row(id, id, s.fx?.color || '#8a8a8a', s.name,
-              locked ? h('small', null, shut ? '각성하면 익힘' : `Lv.${s.lv}에 익힘`) : h('small', null, pips(r, RANK_MAX), t ? TRAITS[id][t - 1].name : r >= TRAIT_RANK && TRAITS[id] ? h('u', null, '비결을 고르세요') : null),
+              locked ? h('small', null, shut ? '각성하면 익힘' : `Lv.${s.lv}에 익힘`) : h('small', null, pips(r, RANK_MAX), t ? traitNames(id, t) : r >= TRAIT_RANK && TRAITS[id] ? h('u', null, '비결을 고르세요') : null),
               plus(id, !locked && r < RANK_MAX), locked ? ' low' : '');
           }),
           h('h4', null, '심신 수련'),

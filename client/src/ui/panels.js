@@ -45,7 +45,7 @@ const RAIL = [
   ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['relic', 'g_relic', '보물'], ['bimu', 'g_bimu', '비무'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
 const REFRESH_EVENTS = ['tidy', 'rel', 'dos', 'fold', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk', 'hunt', 'ins'];
-const PASS_EVENTS = ['nm', 'craftOk', 'enh', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
+const PASS_EVENTS = ['nm', 'craftOk', 'enh', 'passed', 'starWoke', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
 
 let root = null;
 let game = null;

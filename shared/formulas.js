@@ -6,7 +6,7 @@ import { EQUIP_SLOTS } from './constants.js';
 import { MOD_KEYS, gearMods } from './gear.js';
 
 export function xpToNext(lv) {
-  return Math.round((40 * Math.pow(lv, 1.9) + 60 * lv) * (1 + 0.13 * Math.max(0, lv - 9)));
+  return Math.round((40 * Math.pow(lv, 1.9) + 60 * lv) * (1 + 0.13 * Math.max(0, lv - 9)) * (1 + 0.08 * Math.max(0, lv - 39)));
 }
 export function lifeXpToNext(lv) {
   return 40 + lv * lv * 20;
@@ -84,18 +84,30 @@ export function powerScore(s) {
   return Math.round(dmg * 6 + ehp * 0.55);
 }
 
-// 강화: 현재 강화 수치 e 에서 e+1 로 갈 때
-const ENH_CHANCE = [1, 0.9, 0.8, 0.7, 0.6, 0.45, 0.35, 0.25, 0.18, 0.12];
-export const MAX_ENHANCE = 10;
+// 강화: 현재 강화 수치 e 에서 e+1 로 갈 때. 열째 단계(별빛) 장비는 +10 을 넘어 +15 까지 가는데, 그때부터는 별쇠도 든다
+const ENH_CHANCE = [1, 0.9, 0.8, 0.7, 0.6, 0.45, 0.35, 0.25, 0.18, 0.12, 0.1, 0.08, 0.06, 0.05, 0.04];
+const ENH_STAR = [1, 2, 3, 4, 5];       // +11 부터 한 번 두드릴 때마다 드는 별쇠
+export const MAX_ENHANCE = 10, STAR_TIER = 10, STAR_ENHANCE = 15;
+export const maxEnhance = (id) => (ITEMS[id]?.tier >= STAR_TIER ? STAR_ENHANCE : MAX_ENHANCE);
 export function enhanceInfo(inst) {
   const def = ITEMS[inst.id];
   const e = inst.e || 0;
-  if (!def || def.type !== 'equip' || e >= MAX_ENHANCE) return null;
+  if (!def || def.type !== 'equip' || e >= maxEnhance(inst.id)) return null;
   return {
     chance: Math.min(1, ENH_CHANCE[e] + Math.min(0.3, (inst.f || 0) * 0.05)),
     stone: def.slot === 'weapon' ? 'stone_w' : 'stone_a',
     gold: 40 * (e + 1) * def.tier,
+    star: e >= MAX_ENHANCE ? ENH_STAR[e - MAX_ENHANCE] : 0,
   };
+}
+
+// 강화 물려주기: 같은 부위의 다른 장비에 강화를 옮긴다. 열에 셋은 흩어지고(올림), 옛 장비는 강화가 사라진 채 남는다. 옮길 수 없으면 null
+export const passLevel = (e) => e - Math.ceil(e * 0.3);
+export function passInfo(from, to) {
+  const a = ITEMS[from?.id], b = ITEMS[to?.id];
+  if (!a || !b || from === to || a.type !== 'equip' || b.type !== 'equip' || a.slot !== b.slot) return null;
+  const e = Math.min(maxEnhance(to.id), passLevel(from.e || 0));
+  return e > (to.e || 0) ? { e, lost: from.e - e, gold: 300 * e * b.tier, stone: b.slot === 'weapon' ? 'stone_w' : 'stone_a', n: e } : null;
 }
 
 // NPC 에게 팔 때 값

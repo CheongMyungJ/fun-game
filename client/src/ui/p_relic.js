@@ -48,7 +48,7 @@ export function relicPanel(ctx, arg) {
       h('i', { class: 'rl-ico', html: itemIcon(id) }), h('div', null, h('b', null, relicName(k, kind())),
         own ? h('small', null, own.on ? '차고 있음' : '가방에 있음', ` · ${ITEMS[own.it.id].tier}단계`) : h('span', { class: 'rl-bar' }, h('u', { style: { width: Math.min(100, (f / R.need) * 100) + '%' } }), h('em', null, full ? '만들 수 있음' : `${f} / ${R.need}`))));
   };
-  const cost = (c, bit) => h('div', { class: 'rl-cost' }, bit ? need(itemIcon('bit_' + bit), RELICS[bit].bit, state.rel.f[bit] || 0, c.bits) : null, c.iron ? need(itemIcon('dream_iron'), ITEMS.dream_iron.name, count('dream_iron'), c.iron) : null, need(itemIcon('essence'), ITEMS.essence.name, count('essence'), c.essence), need(uiIcon('coin'), '엽전', null, c.gold, state.me.gold >= c.gold));
+  const cost = (c, bit) => h('div', { class: 'rl-cost' }, bit ? need(itemIcon('bit_' + bit), RELICS[bit].bit, state.rel.f[bit] || 0, c.bits) : null, c.iron ? need(itemIcon('dream_iron'), ITEMS.dream_iron.name, count('dream_iron'), c.iron) : null, c.star ? need(itemIcon('star_iron'), ITEMS.star_iron.name, count('star_iron'), c.star) : null, need(itemIcon('essence'), ITEMS.essence.name, count('essence'), c.essence), need(uiIcon('coin'), '엽전', null, c.gold, state.me.gold >= c.gold));
   const make = (k) => {
     const c = makeCost(k), R = RELICS[k], lv = LV_OF[R.tier], low = state.me.lv < lv, ok = !low && (state.rel.f[k] || 0) >= c.bits && count('essence') >= c.essence && state.me.gold >= c.gold;
     return h('div', { class: 'rl-do' }, cost(c, k), h('button', { class: 'btn primary', disabled: !ok, onclick: () => ask('make') }, low ? `레벨 ${lv}부터` : '보물 만들기'));
@@ -56,7 +56,7 @@ export function relicPanel(ctx, arg) {
   const grow = (k, own) => {
     const def = ITEMS[own.it.id], c = growCost(def.tier); if (!c) return h('p', { class: 'rl-top' }, '끝까지 자란 보물입니다.');
     const low = state.me.lv < c.lv, f = c.bits ? feedPick(state.rel, c) : null, a = equipStats(own.it), b = equipStats({ ...own.it, id: relicId(k, def.kind, c.t) });
-    const ok = !low && (!f || (state.rel.f[f] || 0) >= c.bits) && (!c.iron || count('dream_iron') >= c.iron) && count('essence') >= c.essence && state.me.gold >= c.gold;
+    const ok = !low && (!f || (state.rel.f[f] || 0) >= c.bits) && (!c.iron || count('dream_iron') >= c.iron) && (!c.star || count('star_iron') >= c.star) && count('essence') >= c.essence && state.me.gold >= c.gold;
     const ups = [['공격력', 'atk'], ['방어력', 'def'], ['체력', 'hp']].filter(([, q]) => b[q] > 0).map(([n, q]) => h('span', null, n, ' ', fmt(a[q]), ' ', h('b', null, '→ ' + fmt(b[q]))));
     return h('div', { class: 'rl-do' }, h('p', { class: 'rl-up' }, h('b', null, `${c.t}단계로 키우기`), ups), cost(c, f),
       c.feed.length > 1 ? h('p', { class: 'muted small' }, `${c.feed.map((q) => RELICS[q].bit).join(', ')} 가운데 아무것이나 ${c.bits}개면 됩니다.`) : null,
