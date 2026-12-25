@@ -757,7 +757,7 @@ export class Game {
       this.music.setHeat(h.k); this.bossNear = !!h.boss;
       const far = a.kind === 'trial' || a.kind === 'dun';
       this.music.peak = !!h.b && h.b.hp < h.b.mhp * 0.34;
-      this.music.setMood(moodOf({ tale: this.tale.mood, run: state.run, flee: this.pro.on && this.pro.step < 5, boss: h.b?.def || (far && MONSTERS[state.run?.boss]), area: a, dusk: isDusk(me.z) && !far, cold: this._frozen(a, me), night: this.world.night }));
+      this.music.setMood(moodOf({ tale: this.tale.mood, run: state.run, flee: this.pro.on && this.pro.step < 5, boss: h.b?.def || (far && MONSTERS[state.run?.boss]), area: a, dusk: isDusk(me.z) && !far, cold: this._frozen(a, me), miri: isMiri(me.z) && !far, night: this.world.night }));
     }
     this.cam.k = state.settings.shake ?? 1;
     { const quiet = !!(pose || tale || this.talking || this.pro.cine || this.nm.on || this.home.decor.on || this.dream.hush); this.flank.update(!quiet && !this.fold.on); this.ledger.update(quiet); }

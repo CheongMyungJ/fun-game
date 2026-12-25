@@ -173,6 +173,9 @@
 //  mateSay   { id, m, txt }                    동료 m(엔티티 id)이 하는 말    mateHeal { id, to } 여울의 약손
 //  ride      { id, h, why?, no?, up? }         누가 말을 탔다. h: '털빛.마구'(''이면 내렸다). why: 'fall' 떨어짐 | 'act' 손을 쓰느라. no: 탈 수 없다(본인에게만), up: 탄 채로 모습만 바뀜
 //  dash      { id, until, at? }                질주가 끝나는 때. at: 다시 쓸 수 있는 때(본인에게만)      hup { id } 말이 자랐다
+//  bolt      { a, b, w } | { a, b, z: 1, x, y } 해파리 a 가 b 에게 별벼락을 잇는다(w 초 뒤) / 떨어졌다
+//  pop       { id }                            쪼그라든 어둑이가 터졌다
+//  dark      { dur }                           먹물에 눈이 가려졌다(나에게만 온다)
 //  hact      { id, a, by? }                    들말의 몸짓. a: 'look' 쳐다봄 | 'bolt' 달아남 | 'hold' 붙잡힘(by) | 'calm' 얌전해짐 | 'rear' 앞발을 듦
 //  tame      { s:'start', id, c, g, zone, o, at, end, carrot }   길들이기 시작. 표시의 자리는 tameAt(shared/horses.js), 풀빛 칸은 o±zone
 //            { s:'pull', ok, win, miss, o, at } | { s:'done', h: 새 말 } | { s:'fail', why }
@@ -220,6 +223,12 @@
 //              gauge { n }  flood { id } 빛이 넘쳤다  wave { x, z, h, at }  sector { x, z, a, n, at:[때] }  eclipse { h, at }
 //              flee { x, z, in }  up { id, x, z, r, seq:[빛], at } 줄을 탄다  step { id, i, ok, n }  top { id }  snap { id, x, z } 썩은 줄  down { id, x, z, w }
 //              cut { id, x, z, in }  back { x, z } 놓쳤다  end { dur, x, z }  sync { st, id, h, sp, n, l:[[id, 빛]] }
+//            { s:'nt', k, ... }                                                              밤의 뱃속(shared/nightfight.js)
+//              show { seq:[번호], ids:[별돌 id], at, gap } 차례 보이기  hint { id } 다음 돌  step { id, n?, ok }  joined { ids, end? } 별자리가 이어짐
+//              drift { x, z, sd, at, end } 떠도는 별빛(shared 의 driftAt 으로 자리를 센다. end: 0 이면 끝)
+//              intro { id, dur }  size { n: 0~5, up }  gaze { at } 곧 눈을 뜬다  stare { hit:[id] } 마주 본 이들
+//              black { at, pools } 불이 꺼진다  blackout  sink { id } 가라앉음  split { at, ids } 그림자로 나뉨  fake { x, z } 가짜였다  merge { ok }
+//              stars 품은 별이 새어 나온다  end { x, z, dur }
 //            { s:'boss', id, m }  { s:'won', sec }                                          우두머리 등장 / 해냄
 //            { s:'end', ok, d, hard, sec, rec, first, room, sum }                           나옴. rec: 새 기록, first: 오늘 처음
 //  sc        임무의 현장(server/game/errand.js). id: 임무 id

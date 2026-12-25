@@ -50,7 +50,7 @@ test('모든 편곡이 제대로 펼쳐진다', () => {
 });
 
 test('사냥할 때 얹는 북과 현이 들판과 던전의 모든 구절에 맞고, 곳마다 장단이 다르다', () => {
-  const l = ['dun', 'dusk', 'field', 'maple', 'night', 'snow', 'wild', 'wood'], seen = new Set();
+  const l = ['crow', 'dun', 'dusk', 'field', 'maple', 'night', 'snow', 'starry', 'wild', 'wood'], seen = new Set();
   assert.deepEqual(Object.keys(PIECES).filter(hunts).sort(), l);
   for (const k of l) {
     for (const s of Object.keys(PIECES[k].secs)) for (const h of ['h1', 'h2']) {
@@ -67,7 +67,7 @@ test('사냥할 때 얹는 북과 현이 들판과 던전의 모든 구절에 �
 });
 
 test('곡마다 조와 박자와 빠르기가 다르고, 한 곡의 편곡끼리도 다르다', () => {
-  const l = ['town', 'field', 'night', 'wood', 'maple', 'wild', 'snow', 'dusk', 'dun', 'battle', 'doom', 'bimu'];
+  const l = ['town', 'field', 'night', 'wood', 'maple', 'wild', 'snow', 'dusk', 'starry', 'crow', 'dun', 'battle', 'doom', 'bimu'];
   const first = (k) => { const P = PIECES[k], s = P.secs.A || P.secs.I; return `${(chord(s.ch.split(' ')[0]).root + (P.key ?? 0) + 12) % 12}/${P.beats}/${P.bpm}`; };
   assert.equal(new Set(l.map(first)).size, l.length);
   for (const k of l) { const f = PIECES[k].forms.map((x) => JSON.stringify(x)); assert.equal(new Set(f).size, f.length); }
@@ -90,7 +90,7 @@ test('악기 녹음: 자리표가 파일과 맞고, 고리와 음높이가 바�
 test('땅마다 알맞은 곡으로 바뀐다', () => {
   const zone = (z) => ({ kind: 'zone', id: z.id, biome: z.biome, lv: z.lv }), at = Object.fromEntries(ZONES.map((z) => [z.id, moodOf({ area: zone(z) })]));
   for (const [k, m] of Object.entries(at)) assert.ok(PIECES[m], `${k}: ${m}`);
-  assert.deepEqual([at.field, at.pine, at.maple, at.marsh, at.birch], ['field', 'wood', 'maple', 'wild', 'snow']);
+  assert.deepEqual([at.field, at.pine, at.maple, at.marsh, at.birch], ['field', 'wood', 'maple', 'wild', 'snow']); assert.deepEqual([at.starfield, at.crows, moodOf({ area: { kind: 'town' }, miri: true }), moodOf({ area: { kind: 'wild' }, miri: true, night: 1 })], ['starry', 'crow', 'starry', 'starry']);
   assert.ok(new Set(Object.values(at)).size >= 6);
   const town = { kind: 'town' }, wild = { kind: 'wild' };
   assert.equal(moodOf({ area: town }), 'town'); assert.equal(moodOf({ area: wild }), 'field'); assert.equal(moodOf({ area: wild, night: 1 }), 'night'); assert.equal(moodOf({ area: wild, dusk: true }), 'dusk'); assert.equal(moodOf({ area: wild, cold: true }), 'snow');

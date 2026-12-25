@@ -148,6 +148,13 @@ const BLIZ = { kit: { buk: [[0, 1], [1, 0.45], [1.5, 0.75], [2.5, 0.6]], tom: [[
 // 다섯 박(셋+둘)
 const FIVE = { kit: { buk: [[0, 1], [1.5, 0.6], [3, 0.85], [4.5, 0.4]], tom: [[1, 0.34], [2, 0.42], [2.5, 0.26], [4, 0.48]], deok: [[2, 0.24], [4, 0.3]], shake: [[0, 0.14], [1, 0.12], [2, 0.16], [3, 0.14], [4, 0.18]] },
   fill: { buk: [[0, 1], [1.5, 0.6], [3, 0.9]], tom: [[2, 0.36], [2.5, 0.4], [3, 0.44], [3.5, 0.5], [4, 0.56], [4.25, 0.5], [4.5, 0.62], [4.75, 0.6]] } };
+// 여섯 박: 셋씩 두 번 구르며 별이 물살을 타고 쏟아진다
+const TIDE = { kit: { buk: [[0, 1], [2, 0.4], [3, 0.82], [5, 0.5]], tom: [[1, 0.3], [2, 0.36], [4, 0.34], [5, 0.44], [5.5, 0.3]], snare: [[3, 0.3]], shake: [[0, 0.16], [1, 0.1], [2, 0.12], [3, 0.16], [4, 0.1], [5, 0.14]] },
+  alt: { buk: [[0, 0.9], [1.5, 0.6], [3, 0.85], [4.5, 0.6]], tom: [[0.5, 0.24], [2, 0.36], [2.5, 0.28], [4, 0.4], [5, 0.46], [5.5, 0.36]], snare: [[3, 0.34]], shake: [[0, 0.16], [1, 0.1], [2, 0.12], [3, 0.16], [4, 0.1], [5, 0.14]] },
+  fill: { buk: [[0, 1], [1.5, 0.7], [3, 0.8], [4.5, 0.8]], tom: [[2, 0.36], [2.5, 0.34], [3, 0.44], [3.5, 0.4], [4, 0.5], [4.5, 0.54], [5, 0.62], [5.5, 0.58]], crash: [[0, 0.28]] } };
+// 일곱 박(둘+둘+셋): 까마귀가 절뚝이며 뛰듯 마지막 박에서 발이 걸린다
+const SEVEN = { kit: { buk: [[0, 1], [2, 0.74], [4, 0.92], [5.5, 0.5]], tom: [[1, 0.3], [3, 0.36], [5, 0.4], [6, 0.48], [6.5, 0.34]], clave: [[0.5, 0.22], [2.5, 0.2], [4.5, 0.24]], rim: [[1.5, 0.12], [3.5, 0.12], [6, 0.14]], gran: [[0, 0.34]] },
+  fill: { buk: [[0, 1], [2, 0.8], [4, 0.9], [5, 0.7], [6, 0.8]], tom: [[1, 0.3], [2.5, 0.38], [3, 0.44], [3.5, 0.42], [4.5, 0.5], [5, 0.56], [5.5, 0.54], [6, 0.64], [6.5, 0.66]], crash: [[0, 0.26]] } };
 
 // ---- 주제 가락(라단조)
 const TH = {
@@ -379,6 +386,50 @@ export const PIECES = {
     forms: [
       [['I', 'sway air'], ['A', 'sway air flute'], ['A2', 'harp pad low gaya far pulse'], ['I', 'pno warm bell cnt'], ['B', 'harp sway:.7 pad low vln vharm hum buk rise'], ['A2', 'sway pad low vcm pulse cnt'], ['I', 'harp air bell']],
       [['I', 'pno air far'], ['A', 'harp air gaya'], ['B', 'sway warm low flute pulse'], ['A', 'harp pad low vln cnt buk'], ['I', 'sway warm'], ['A2', 'pno air piri cnt low'], ['I', 'sway air bell']],
+    ],
+  },
+  // 미리내: 별이 흐르는 강. 여섯 박이 노 젓듯 흔들리고, 대금이 강 이쪽에서 부르면 해금 같은 바이올린이 저쪽에서 답한다
+  starry: {
+    bpm: 132, beats: 6, key: 1, rub: 0.05, duck: 'flute vln gaya vcm vharm cnt far fall v8',
+    secs: {
+      I: { ch: 'Fmaj9 Em7 Fmaj9 Am9', cnt: line('r 6 | r 2 B4 1 D5 1 G5 2 | r 6 | r 2 C5 1 E5 1 B4 2') },
+      A: { ch: 'Fmaj9 G Em7 Am9 Dm9 Em7 Fmaj9 Gsus4,G', mel: line('C5 3 A4 1 C5 1 E5 1 | D5 4 B4 2 | G4 2 B4 1 D5 2 E5 1 | C5 6 | F5 3 E5 1 D5 1 A4 1 | B4 3 D5 1 E5 1 G5 1 | A5 3 G5 1 E5 2 | D5 6'), cnt: line('r 6 | r 6 | r 6 | r 2 E4 1 G4 1 B4 1 E5 1 | r 6 | r 6 | r 6 | r 1 G4 1 C5 1 B4 1 D5 1 G5 1') },
+      A2: { ch: 'Fmaj9 G Em7 Am9 Dm9 Em7 Fmaj9,G Am9', mel: line('C5 3 A4 1 C5 1 E5 1 | D5 4 B4 2 | G4 2 B4 1 D5 2 E5 1 | C5 6 | F5 3 E5 1 D5 1 A4 1 | B4 3 D5 1 E5 1 G5 1 | C6 2 A5 1 B5 2 G5 1 | A5 6'), cnt: line('r 6 | r 6 | r 6 | r 2 E4 1 G4 1 B4 1 E5 1 | r 6 | r 6 | r 6 | r 2 E5 1 C5 1 B4 1 G4 1') },
+      B: { ch: 'Dm9 G Cmaj9 Fmaj9 Dm9 Em7 Fmaj9 Esus4,E', mel: line('A5 2 F5 1 A5 1 C6 2 | B5 4 G5 2 | E5 2 G5 1 D5 2 E5 1 | C5 4 E5 1 G5 1 | F5 2 A5 1 E5 2 D5 1 | G5 3 B5 3 | C6 2 A5 1 G5 2 E5 1 | A5 3 G#5 3'), cnt: line('r 6 | r 6 | r 6 | r 2 A4 1 C5 1 E5 2 | r 6 | r 6 | r 6 | r 6') },
+      C: { ch: 'Am9 Fmaj9 Cadd9 G Am9 Fmaj9 Dm9 Em7', cnt: line('A4 2 C5 1 E5 2 B4 1 | C5 4 A4 2 | G4 2 C5 1 D5 2 E5 1 | D5 4 B4 2 | A4 2 E5 1 G5 2 E5 1 | F5 1 E5 2 C5 3 | A4 2 D5 1 F5 2 E5 1 | D5 3 B4 3') },
+    },
+    parts: {
+      ...hunt({ ...TIDE, k: 0.95, pat: [2, 3, 4, 5, 4, 3, 2, 4, 5, 6, 5, 4], acc: [1, 0.5, 0.6, 0.5, 0.75, 0.55, 0.95, 0.5, 0.6, 0.5, 0.8, 0.6], step: 0.5, up: 0, low: [0, 0, 0, 0, 0, 0], lacc: [1, 0.5, 0.6, 0.95, 0.5, 0.7], lstep: 1, drum: [[0, 0, 1], [3, 1, 0.7], [5, 0, 0.5]], tune: 'tpt', tup: -12, tv: 0.6 }),
+      row: arp('harp', [0, 2, 3, 4, 3, 2], 1, 0.52, { hold: 3 }), run: arp('harp', [0, 2, 3, 4, 5, 6, 5, 4, 3, 5, 4, 3], 0.5, 0.42, { hold: 5 }), pno: arp('piano', [0, null, 3, 4, null, 2], 1, 0.44, { hold: 3 }), pluck: arp('gaya', [0, 2, 4, 3, 2, 4], 1, 0.42, { hold: 2 }),
+      fall: arp('glock', [6, 5, null, 4, null, 3, 5, null, 4, null, 6, null], 0.5, 0.15, { up: 24, hold: 4 }),
+      air: pad('str', 0.32, { a: 1.8, r: 2.6, lo: 62, hi: 82 }), warm: pad('choir', 0.28, { a: 1.8, r: 2.6 }), pad: pad('str', 0.38, { a: 1.2, r: 1.8, grow: 0.3 }), full: pad('str', 0.5, { a: 0.5, hi: 79, f: 1 }), low: root('low', 0.5, { a: 0.7 }), deep: root('low', 0.62, { two: 1 }), hum: guide('horn', 0.38, { a: 0.6, from: 57 }),
+      flute: lead('flute', 0.66), vln: lead('vln', 0.58), v8: lead('vln', 0.3, { up: 12 }), vcm: lead('vc', 0.62, { up: -12 }), gaya: lead('gaya', 0.72), vharm: harm('str', 0.36), horn: lead('horn', 0.56, { up: -12 }), cnt: lead('gaya', 0.6, { key: 'cnt' }), far: lead('flute', 0.62, { key: 'cnt' }), pcnt: lead('piano', 0.78, { key: 'cnt' }), ccnt: lead('vc', 0.64, { key: 'cnt', up: -12 }),
+      oar: beat({ kung: [[0, 0.4], [3, 0.26]], shake: [[2, 0.08], [5, 0.1]] }, 1.3), buk: beat({ buk: [[0, 0.56], [3, 0.36]], tom: [[2, 0.16], [5, 0.24]] }, 0.8), rise: rise(0.3), gliss: gliss(0.46), tri: beat({ tri: [[0, 0.12]] }, 0.8, { every: 2 }),
+    },
+    forms: [
+      [['I', 'fall air'], ['A', 'row air flute'], ['C', 'pno warm ccnt low'], ['A2', 'run pad low vln cnt oar gliss'], ['B', 'run full deep vln vharm horn:.6 buk rise'], ['A2', 'row full deep flute v8 hum buk'], ['I', 'fall air pcnt']],
+      [['I', 'pno warm far'], ['A', 'pluck air vln'], ['B', 'row warm low flute oar'], ['C', 'run pad low cnt hum buk rise'], ['A2', 'row pad deep vcm v8:.8 vharm buk'], ['I', 'fall warm cnt tri']],
+      [['C', 'row air far'], ['A', 'pno air gaya low'], ['A2', 'run warm low flute vharm oar'], ['I', 'fall air tri'], ['B', 'run full deep vcm v8 hum buk gliss'], ['C', 'pluck warm pcnt low']],
+    ],
+  },
+  // 까막재와 밤의 뱃속: 일곱 박이 절뚝이며 따라온다. 별이 있던 가락이 어둠에 삼켜져 반쪽만 남는다
+  crow: {
+    bpm: 108, beats: 7, key: -3, rub: 0.03, duck: 'piri flute vcm cnt piano gaya vln',
+    secs: {
+      I: { ch: 'Dm9 Ebmaj7/D Dm9 Gm6/D', cnt: line('r 7 | r 4 Bb4 1 D5 2 | r 7 | r 4 Bb4 1 G4 2') },
+      A: { ch: 'Dm9 Dm9 Ebmaj7/D Ebmaj7/D Gm9 Dm/F Bbmaj7 Asus4,A', mel: line('D5 3 A4 1 F5 2 E5 1 | D5 4 r 1 C5 1 D5 1 | Eb5 3 D5 1 Bb4 3 | G4 4 Bb4 1 D5 2 | F5 3 D5 1 G5 2 F5 1 | A5 4 F5 3 | G5 2 F5 1 D5 1 Bb4 3 | D5 3 E5 1 C#5 3'), cnt: line('r 7 | r 4 A3 1 D4 1 F4 1 | r 7 | r 7 | r 7 | r 4 A4 1 F4 1 D4 1 | r 7 | r 7') },
+      B: { ch: 'Bbmaj7 C Dm9 Gm9 Bbmaj7 C F Asus4,A', mel: line('F5 2 D5 2 A5 3 | G5 4 E5 3 | F5 2 A5 2 D6 3 | Bb5 3 A5 1 F5 3 | D5 2 F5 2 Bb5 3 | C6 4 G5 3 | A5 3 F5 1 C5 3 | D5 4 C#5 3'), cnt: line('r 7 | r 4 G4 1 C5 1 E5 1 | r 7 | r 7 | r 7 | r 4 E5 1 C5 1 G4 1 | r 7 | r 7') },
+    },
+    parts: {
+      ...hunt({ ...SEVEN, pat: [2, 2, 3, 2, 2, 2, 4, 2, 2, 2, 3, 2, 5, 3], acc: [1, 0.45, 0.6, 0.45, 0.9, 0.45, 0.6, 0.45, 0.95, 0.45, 0.6, 0.7, 0.65, 0.5], step: 0.5, up: 0, low: [0, 0, 0, 0, 0, 0, 0], lacc: [1, 0.5, 0.85, 0.5, 0.95, 0.5, 0.6], lstep: 1, drum: [[0, 0, 1], [2, 0, 0.6], [4, 1, 0.8]], tune: 'tbn', tv: 0.86, hv: 0.36 }),
+      drone: root('low', 0.62, { two: 1, a: 0.9, r: 1.6 }), choir: pad('choir', 0.36, { a: 1.6, r: 2.2, lo: 49, hi: 70 }), dark: pad('str', 0.34, { a: 1.4, r: 2, lo: 49, hi: 69 }), high: pad('str', 0.22, { a: 2, r: 2.4, lo: 70, hi: 86 }), full: pad('str', 0.46, { a: 0.4, f: 1 }), hum: root('tbn', 0.36, { a: 0.8, r: 1.4 }),
+      limp: arp('pizz', [0, null, 2, null, 1, 3, null], 1, 0.62), peck: arp('gaya', [null, 3, null, 4, null, null, 2, 3, null, null, 4, null, null, 2], 0.5, 0.4, { hold: 1.4 }), pulse: ost([0, null, 0, null, 0, null, 0], [0.9, 0, 0.6, 0, 0.8, 0, 0.5], 1, 0.74), harp: arp('harp', [0, 3, 4, 2, 5, 4, 3], 1, 0.42, { hold: 3 }),
+      piri: lead('piri', 0.5), flute: lead('flute', 0.52), vcm: lead('vc', 0.62, { up: -12 }), vln: lead('vln', 0.52), gaya: lead('gaya', 0.95), piano: lead('piano', 0.8, { leg: 1.5 }), cnt: lead('gaya', 0.98, { key: 'cnt' }), pcnt: lead('piano', 0.95, { key: 'cnt' }), vharm: harm('str', 0.34),
+      heart: beat({ buk: [[0, 0.6], [0.66, 0.34]] }, 0.8), drum: beat({ buk: [[0, 0.62], [2, 0.4], [4, 0.54]], rim: [[1, 0.08], [3, 0.08], [6, 0.1]], tom: [[5, 0.18], [6, 0.24]] }, 0.8), roll: roll(0.32), rise: rise(0.28), bell: bells([[0, 4, 'A5', 0.5], [2, 2, 'D6', 0.4], [3, 5, 'Bb5', 0.36], [6, 4, 'F5', 0.45]], 0.4),
+    },
+    forms: [
+      [['I', 'drone choir heart bell'], ['A', 'drone dark limp piano'], ['A', 'drone choir pulse drum vcm cnt'], ['I', 'drone peck high pcnt'], ['B', 'drone full harp drum vln vharm hum rise'], ['A', 'drone choir limp drum piri'], ['I', 'drone dark heart roll']],
+      [['I', 'drone dark peck'], ['A', 'drone high harp flute heart'], ['B', 'drone choir pulse drum vcm hum'], ['I', 'drone choir limp cnt bell'], ['A', 'drone dark pulse peck drum gaya'], ['B', 'drone dark harp heart piano']],
     ],
   },
   // 던전: 낮은 울림과 심장 같은 북. 가락이 다 드러나지 않고 어둠 속에서 몇 음씩 떠오른다

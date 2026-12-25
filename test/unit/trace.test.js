@@ -9,13 +9,13 @@ import { chron, traceState, restoreTrace, traceForget, sanitizeTr, newTrace } fr
 import { Sim } from '../sim.js';
 
 test('나그네 스물넷은 저마다의 사연과 설 자리가 있다', () => {
-  assert.equal(WANDERERS.length, 24); assert.equal(new Set(WANDERERS.map((w) => w.id)).size, 24);
+  assert.equal(WANDERERS.length, 28); assert.equal(new Set(WANDERERS.map((w) => w.id)).size, 28);
   for (const w of WANDERERS) { assert.ok(walkable(w.x, w.z) && !insideSolid(w.x, w.z, 0.8) && !inTown(w.x, w.z), w.id); assert.ok(w.story.length === 3 && w.bye && w.who, w.id); }
-  for (let i = 0; i < 24; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(WANDERERS[i].x - WANDERERS[j].x, WANDERERS[i].z - WANDERERS[j].z) > 40, `${i} ${j}`);
+  for (let i = 0; i < 28; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(WANDERERS[i].x - WANDERERS[j].x, WANDERERS[i].z - WANDERERS[j].z) > 40, `${i} ${j}`);
 });
 
 test('못 들은 사연은 늘 보이고, 들은 넋은 날마다 몇만 다시 나온다', () => {
-  const tr = sanitizeTr({}); assert.equal(wanderersFor(tr, 40, '2027-01-01', 7).length, 24); assert.equal(wanderersFor(tr, 1, '2027-01-01', 7).length, 2);
+  const tr = sanitizeTr({}); assert.equal(wanderersFor(tr, 40, '2027-01-01', 7).length, 25); assert.equal(wanderersFor(tr, 1, '2027-01-01', 7).length, 2);
   tr.w = WANDERERS.map((w) => w.id); const days = new Set();
   for (let d = 1; d < 9; d++) { const l = wanderersFor(tr, 40, `2027-01-0${d}`, 7); assert.equal(l.length, SOUL.again); days.add(l.map((w) => w.id).join()); }
   assert.ok(days.size > 4, '날마다 다르다');

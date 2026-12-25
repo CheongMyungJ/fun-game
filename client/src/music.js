@@ -20,7 +20,7 @@ const MIX = {
 const PLAIN = { vln: ['str', 0.4], vla: ['str', 0.4], vc: ['str', 0.4], cb: ['str', 0.4], spic: ['str', 0.5], pizz: ['gaya', 0.6], horn: ['horn', 0.5], tbn: ['horn', 0.5], tpt: ['horn', 0.4], flute: ['flute', 0.7], piri: ['flute', 0.6], piano: ['piano', 0.8], harp: ['piano', 0.6], glock: ['bell', 0.4], gaya: ['gaya', 0.8], timp: ['buk', 0.5], roll: ['', 0], gran: ['buk', 0.7], crash: ['', 0], snare: ['deok', 0.5], tri: ['', 0], clave: ['rim', 0.6], wood: ['rim', 0.7] };
 const SPARE = ['piano', 'gaya', 'str', 'horn', 'flute'], BAKED = Object.keys(BANK).filter((k) => !SPARE.includes(k));
 // 곡마다 크기를 맞춘다
-const TRIM = { title: 1, town: 1, field: 1, night: 1.1, wood: 1, maple: 1, wild: 0.93, snow: 1, dusk: 1, dun: 0.95, battle: 1, doom: 1, bimu: 0.95, win: 1, geomungo: 1.25, tale: 1.12 };
+const TRIM = { title: 1, town: 1, field: 1, night: 1.1, wood: 1, maple: 1, wild: 0.93, snow: 1, dusk: 1, starry: 1, crow: 0.95, dun: 0.95, battle: 1, doom: 1, bimu: 0.95, win: 1, geomungo: 1.25, tale: 1.12 };
 // 바로 넘어가야 하는 곡
 const FIGHT = new Set(['battle', 'doom', 'bimu']), QUICK = new Set([...FIGHT, 'geomungo', 'win']);
 
