@@ -16,7 +16,7 @@ const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 export function rollOrders(p, now) {
   const O = p.life.ord, day = dayKey(now); let fresh = false;
   if (O.d !== day) { O.d = day; O.o = {}; O.tr = 0; O.sent = O.sent | 0; fresh = true; }
-  for (const t of orderTowns(p.lv)) if (!O.o[t.id]) { O.o[t.id] = makeOrders(day, t.id, p.life, p.charId); fresh = true; }
+  for (const t of orderTowns(p.lv)) if (!O.o[t.id]) { O.o[t.id] = makeOrders(day, t.id, p.life, p.charId, { lv: p.lv, home: p.home?.lv > 0 }); fresh = true; }
   return fresh;
 }
 const ACTS = {
@@ -45,7 +45,7 @@ const ACTS = {
     if (rollOrders(p, world.now)) world.sendLife(p);
     const O = p.life.ord, l = m.l; if (p.lv < TRIBUTE.lv || O.tr >= TRIBUTE.day || !Array.isArray(l) || !l.length || l.length > 12) return;
     if (!l.every((x) => Array.isArray(x) && has(ITEMS, x[0]) && tributeOf(x[0]) && isInt(x[1], 1, 99)) || new Set(l.map((x) => x[0])).size !== l.length || !tributeOk(l)) return;
-    if (tributeSum(l) - Math.min(...l.map((x) => tributeOf(x[0]))) >= TRIBUTE.full * 2) return;      // 잘못 눌러 귀한 것을 쏟아붓지 않게
+    if (tributeSum(l) - Math.min(...l.map((x) => tributeOf(x[0]))) >= TRIBUTE.full * 2) return world.sys(p, '너무 많이 담았습니다. 궤는 100점이면 찹니다.', 'warn');      // 잘못 눌러 귀한 것을 쏟아붓지 않게
     if (l.some(([id, n]) => countItem(p.inv, id) < n)) return world.sys(p, '물건이 부족합니다.', 'warn');
     const g = tributeGift(p.lv), items = g.items.map(([id, n]) => ({ id, n })); if (!canAddAll(p.inv, items)) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
     for (const [id, n] of l) removeItem(p.inv, id, n); O.tr++; p.gold += g.gold; const xp = lifeXp('tribute', p.lv);

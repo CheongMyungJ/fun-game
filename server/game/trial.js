@@ -1,5 +1,6 @@
 // 산군의 시련. 도전마다 격자(보이는 공간)를 따로 가져서 같은 제단에 여러 무리가 있어도 서로 보이지 않는다.
 //   진행: ready(잠깐 숨 고르기) → fight(물결마다 몬스터) → pick(가호 고르기) → ready ...
+import { backPoint } from './form.js';
 import { TRIAL, floorPower, floorPlan, floorReward, isBossFloor, startFloors, startPicks, chestRarity, weeklyReward, weekKey } from '../../shared/trial.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { BOONS, rollBoons } from '../../shared/boons.js';
@@ -91,7 +92,7 @@ function begin(world, list, start) {
 function enter(world, run, mem, p) {
   mem.p = p; mem.left = 0;
   p.run = run; p.mem = mem; p.phoenixUsed = !!mem.phoenix;
-  p.ret = { x: p.x, z: p.z, r: p.r };
+  p.ret = backPoint(p);
   const i = run.mem.indexOf(mem), a = ((i + 0.5) / run.mem.length) * Math.PI * 2;
   world.teleport(p, ALTAR.x + Math.sin(a) * 2.2, ALTAR.z + 8 + Math.cos(a) * 1.6, Math.PI, run.grid);
   recalc(p);
@@ -200,7 +201,7 @@ function clearFloor(world, run) {
     const r = floorReward(f, p.lv), items = [{ id: 'essence', n: r.essence }];
     if (isBossFloor(f)) items.push(rollDrop(p, tierAt(run.plan.lv), chestRarity(f)));
     const gold = Math.round(r.gold * (1 + p.stats.mods.gold));
-    const got = giveItems(world, p, items);
+    const got = giveItems(world, p, items, isBossFloor(f) ? '시련의 우두머리가 남긴 것' : '');
     p.gold += gold;
     mem.sum.xp += r.xp; mem.sum.gold += gold;
     for (const it of got) if (ITEMS[it.id].type !== 'equip') mem.sum.items[it.id] = (mem.sum.items[it.id] || 0) + it.n; else (mem.sum.gear ||= []).push(it);
@@ -277,7 +278,7 @@ export function backHome(world, p) {
 }
 export function detach(world, run, mem) {
   run.mem = run.mem.filter((x) => x !== mem);
-  world.runByChar.delete(mem.cid);
+  if (world.runByChar.get(mem.cid) === run) world.runByChar.delete(mem.cid);
   mem.p = null;
   if (!run.mem.length) return closeRun(world, run);
   if (!alive(run).length && run.mem.some((x) => x.p) && run.state !== 'over') { run.state = 'over'; run.why = 'dead'; run.until = world.now + 1500; }

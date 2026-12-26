@@ -2,6 +2,7 @@
 //   run.awk 가 있는 도전이다(시련·던전과 같은 run 을 쓴다). ready(마주 서기) → fight → over
 //   그림자의 체력과 공격력은 내 능력치에 맞춘다. 좋은 장비로 쉽게 넘거나 낡은 장비라서 못 넘는 일이 없게
 //   그림자가 기울면 손에서 무기를 빼앗는다(mem.two). 그때부터 이 싸움 동안 무기를 바꿔 쥘 수 있다
+import { backPoint } from './form.js';
 import { AWAKEN, AWAKEN_LV, SHADOW, shadeOf } from '../../shared/awaken.js';
 import { MONSTERS } from '../../shared/monsters.js';
 import { ALTAR } from '../../shared/world.js';
@@ -37,7 +38,7 @@ export function begin(world, p) {
   world.runByChar.set(p.charId, run);
   dismount(world, p);
   p.run = run; p.mem = mem; p.phoenixUsed = true; p.two = 0;
-  p.ret = { x: p.x, z: p.z, r: p.r };
+  p.ret = backPoint(p);
   world.teleport(p, ALTAR.x, ALTAR.z + 7, Math.PI, run.grid);
   recalc(p);
   p.hp = p.stats.mhp; p.mp = p.stats.mmp;

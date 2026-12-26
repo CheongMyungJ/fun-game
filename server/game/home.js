@@ -2,6 +2,7 @@
 //   world.homes: 캐릭터 id → 열려 있는 집 { id, name, grid, who: 안에 있는 사람들, own: 접속해 있는 주인 | null, snap: 주인이 없을 때 보는 자료 }
 //   p.home 저장되는 내 집, p.room 지금 들어가 있는 집
 //   가구·텃밭·말·쉬는 동료는 서버의 개체가 아니라 'home' 메시지로 한꺼번에 보내고 화면이 그린다
+import { backPoint } from './form.js';
 import {
   HOMES, HOME_MAX, FURN, FURN_IDS, STORE_MAX, CROPS, WATER, HELP, JOBS, JOB_HOURS, KEEPSAKE, NOTES, OPEN, COZY,
   cozyOf, cozyRank, placeWhy, snapTo, boxOf, grown, canWater, jobDone, jobYield, newHome,
@@ -80,7 +81,7 @@ export function homeChanged(world, p, ev = null) {
 }
 
 function enter(world, p, R) {
-  const back = p.ret = { x: p.x, z: p.z, r: p.r };
+  const back = p.ret = backPoint(p);
   if (plotDist(p.x, p.z) < 6) { const [x, z] = toWorld(0, GATE.out); back.x = x; back.z = z; back.r = PLOT.rot; }     // 대문으로 들어왔으면 대문으로 나간다
   dismount(world, p);
   p.room = R; R.who.add(p);

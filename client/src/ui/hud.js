@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CLASSES, SKILLS, skillDef, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
 import { ITEMS, RARITY } from '@shared/items.js';
-import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
+import { QUESTS, QUEST_BY_ID, objectiveLabel, questOpen } from '@shared/quests.js';
 import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
 import { vigorState } from '@shared/pace.js';
@@ -593,7 +593,7 @@ export class Hud {
   _nextQuestHint() {
     const me = state.me, done = new Set(state.quests?.done || []);
     if (!me) return '';
-    const list = QUESTS.filter((o) => (o.id[0] === 'm' || o.id === 'f1') && !done.has(o.id) && (!o.prereq || done.has(o.prereq)));
+    const list = QUESTS.filter((o) => (o.id[0] === 'm' || o.id === 'f1') && !done.has(o.id) && questOpen(o, [...done]));
     const q = list.filter((o) => o.lv <= me.lv).at(-1) || list[0];      // 갈래가 나뉘면 뒤의 이야기를 먼저 알려 준다
     if (!q) return '';
     const npc = NPC_BY_ID[q.giver];

@@ -2,6 +2,7 @@
 //   world.jine = { toad 두꺼비, b 지금의 싸움, said 알린 차례, over 끝난 차례 }
 //   b = { st, until, tok, head, segs, tr 머리가 지나간 길, s 지나온 거리, r 머리 방향, mode 움직임, round 대목, mask 끊긴 마디, gone 다시 붙지 않는 마디, back 붙는 때, part 한 일, ... }
 //   st: rise 솟아오른다 → (crawl 기어 다닌다 → move 공격 → rest 숨을 고른다)… → down 머리가 붙들렸다 → up 몸을 일으킨다 → win | flee
+import { backPoint } from './form.js';
 import { JINE, JMOVES, JF, JINE_NAME, helpersOf, unitsOf, inJine, jineTime, layAt, hopY, gearEdge, armorEdge, jineLoot } from '../../shared/jine.js';
 import { MONSTERS } from '../../shared/monsters.js';
 import { playerStats, guardBase, xpShare } from '../../shared/formulas.js';
@@ -118,7 +119,7 @@ function finish(world, b, win) {
     if (L.iron) items.push({ id: 'star_iron', n: L.iron });
     if (L.gear) items.push(rollDrop(p, tierAt(p.lv), first ? 2 : 1, 0.2));
     if (win) { p.jn.n++; p.jn.t++; }
-    const got = giveItems(world, p, items), xp = Math.round(xpShare(p.lv) * L.xp);
+    const got = giveItems(world, p, items, '천 마디 지네의 전리품'), xp = Math.round(xpShare(p.lv) * L.xp);
     p.gold += L.gold; world.sendGold(p); world.sendInv(p);
     out.push([p, { got, gold: L.gold, xp, first: first ? 1 : 0, share: r2(w.v / sum), cut: w.cut }]);
     addXp(world, p, xp);
@@ -409,7 +410,7 @@ export function handleJine(world, p, msg) {
   if (now - p.lastCombatAt < 5000) return no('싸우는 중에는 갈 수 없습니다.');
   const T = jineTime(now); if (!world.jine.b && !T.soon && !(T.open && world.jine.over !== T.no) && p.role !== 'admin') return no('아직 때가 아닙니다. 지네는 한 시간마다 나타납니다.');
   if (inJine(p.x, p.z, 6)) return;
-  p.jineRet = [p.x, p.z, p.r];
+  const from = backPoint(p); p.jineRet = [from.x, from.z, from.r];
   const a = Math.atan2(JINE.toad[0], JINE.toad[1]) + rnd(-0.3, 0.3), d = JINE.R + 2;
   world.teleport(p, JINE.x + Math.sin(a) * d, JINE.z + Math.cos(a) * d, a + Math.PI);
   world.send(p, { t: 'jine', s: 'here', ret: 1 });

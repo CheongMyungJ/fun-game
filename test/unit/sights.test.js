@@ -73,5 +73,5 @@ test('물범에게는 전설의 물고기를 주지 않고, 가장 값싼 것부
 
 test('멀어지거나 싸움이 붙으면 놀이가 끝나고, 볼거리 임무는 자리와 놀이로 채워진다', () => {
   const { s, p, say } = go('kite'); say({ k: 'go' }); s.put(p, p.x + 60, p.z + 10); s.run(1.2); assert.equal(p.play, null);
-  assert.equal(QUEST_BY_ID.p7.lv > 0, true); const kim = NPC_BY_ID.salt_kim, dad = NPC_BY_ID.salt_dad; assert.ok(npcHere(kim, []) && !npcHere(dad, [])); assert.ok(!npcHere(kim, ['p7']) && npcHere(dad, ['p7']));
+  assert.equal(QUEST_BY_ID.p7.lv > 0, true); const kim = NPC_BY_ID.salt_kim, dad = NPC_BY_ID.salt_dad; assert.ok(npcHere(kim, []) && !npcHere(dad, [])); assert.ok(!npcHere(kim, ['p3', 'p7']) && npcHere(dad, ['p7'])); assert.ok(npcHere(kim, ['p7']), '받을 일이 남았으면 떠나지 않는다');
 });

@@ -1,7 +1,10 @@
 // 마을 납품: 날마다 마을마다 셋씩 부탁이 붙는다. 들어주면 값과 단골 점수를 받고, 단골이 될수록 물건값이 싸지고 선물이 온다
 // 진상: 가장 잘된 물건만 골라 궤 하나를 채워 올린다(하루 둘)
-import { TOWNS, landNo } from './world.js';
-import { ITEMS } from './items.js';
+import { TOWNS, NPCS, NODE_TYPES, SPAWNS, generateNodes, landNo } from './world.js';
+import { ITEMS, RECIPES, SHOPS, FISH_TABLE } from './items.js';
+import { MONSTERS } from './monsters.js';
+import { BREWS } from './brew.js';
+import { CROPS } from './home.js';
 import { POT_IDS, POTS, potItem } from './clay.js';
 import { BUG_IDS, BUGS, bugItem } from './bugs.js';
 import { FISH_IDS, FISH_RANK } from './fishing.js';
@@ -24,10 +27,23 @@ const POOL = [
 export const ORDER_IDS = [...new Set(POOL.map((x) => x.id))];
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-// 그날 그 마을의 부탁 셋 [[물건, 수, 들어줬나]…]. 내 솜씨에 맞고, 서로 다른 솜씨에서 하나씩 나온다
-export function makeOrders(day, town, life, who) {
+// 이 사람이 지금 구할 수 있는 물건인가: 갈 수 있는 땅(land), 집의 텃밭(home), 솜씨(life)를 따져 재료의 재료까지 본다
+const FISH_LAND = { lake: 0, river: 0, marsh: 0, sea: 0, ice: 1, cold: 1, star: 3 }; let nodeLand = null;
+export function canGet(id, who, seen = []) {
+  if (seen.includes(id)) return false; const { lv, land, home, life } = who, sk = (k) => life[k]?.lv || 1, all = (l) => l.every((i) => canGet(i, who, [...seen, id]));
+  if (!nodeLand) { nodeLand = {}; for (const n of generateNodes()) { const it = NODE_TYPES[n.type].item; nodeLand[it] = Math.min(nodeLand[it] ?? 9, landNo(n.z)); } }
+  if (NPCS.some((n) => n.shop && landNo(n.z) <= land && SHOPS[n.shop]?.includes(id))) return true;
+  if (nodeLand[id] <= land && Object.values(NODE_TYPES).some((t) => t.item === id && sk('gather') >= t.lv)) return true;
+  if (SPAWNS.some((s) => landNo(s.z) <= land && MONSTERS[s.m].lv <= lv + 3 && !MONSTERS[s.m].boss && MONSTERS[s.m].drops?.some((d) => d.id === id))) return true;
+  if (home && Object.values(CROPS).some((c) => (c.item === id || c.more?.[0] === id) && sk('gather') >= c.lv)) return true;
+  if (Object.entries(FISH_TABLE).some(([k, l]) => FISH_LAND[k] <= land && l.some((f) => f[0] === id))) return true;
+  if (POT_IDS.some((k) => potItem(k) === id && sk('clay') >= POTS[k].lv) || BUG_IDS.some((k) => bugItem(k) === id && BUGS[k].land <= land)) return true;
+  return RECIPES.some((r) => r.out.id === id && sk(r.life) >= r.lv && all(r.in.filter((i) => i.id).map((i) => i.id))) || Object.values(BREWS).some((b) => b.out === id && sk('brew') >= b.lv && all(Object.keys(b.in)));
+}
+// 그날 그 마을의 부탁 셋 [[물건, 수, 들어줬나]…]. 내 솜씨로 그 땅에서 구할 수 있고, 서로 다른 솜씨에서 하나씩 나온다
+export function makeOrders(day, town, life, who, { lv = 50, home = true } = {}) {
   const r = rng(hash(`${day}:${town}:${who}`)), out = [], used = new Set();
-  const can = (x) => (!x.at || x.at === town) && (life[x.k]?.lv || 1) + 1 >= x.lv;
+  const at = { lv, home, life, land: landNo(TOWNS.find((t) => t.id === town).z) }, can = (x) => (!x.at || x.at === town) && (life[x.k]?.lv || 1) >= x.lv && canGet(x.id, at);
   while (out.length < ORDER.per) {
     let list = POOL.filter((x) => can(x) && !used.has(x.k)); if (!list.length) list = POOL.filter((x) => can(x) && !out.some((y) => y[0] === x.id)); if (!list.length) break;
     const ks = [...new Set(list.map((x) => x.k))], k = ks[Math.floor(r() * ks.length)], same = list.filter((x) => x.k === k).sort((a, b) => b.lv - a.lv).slice(0, 7), x = same[Math.floor(r() * same.length)];

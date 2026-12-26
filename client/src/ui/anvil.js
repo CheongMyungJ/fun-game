@@ -30,7 +30,7 @@ export class Anvil {
     document.body.append(this.el);
     this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); this.tap(); }); this.keys = (e) => { if (e.code === 'Escape') this.close(); else if (e.code === 'Space' || e.code === 'KeyJ') { e.preventDefault(); if (!e.repeat) this.tap(); } e.stopPropagation(); }; window.addEventListener('keydown', this.keys, true);
     this.fit = () => this._fit(); window.addEventListener('resize', this.fit); this._fit();
-    this.offs = [['enh', (m) => this.onEnh(m)], ['fg', () => this._fg()], ['fed', (m) => this.onFed(m)], ['inv', () => this.draw()], ['me', (m) => { if (m.gold !== undefined) this.draw(); }], ['eq', () => this.draw()], ['close', () => this.close()]].map(([k, f]) => events.on(k, f));
+    this.offs = [['enh', (m) => this.onEnh(m)], ['fg', () => this._fg()], ['fed', (m) => this.onFed(m)], ['inv', () => this.draw()], ['me', (m) => { if (m.gold !== undefined) this.draw(); }], ['eq', () => this.draw()], ['close', () => { this.o.onClose = null; this.close(); }]].map(([k, f]) => events.on(k, f));
     this.game.anvil = this; this._load(); this.draw(); this.idleSay(); this.frame = this.frame.bind(this); this.raf = requestAnimationFrame(this.frame);
   }
   get it() { const { where, slot } = this.o; return (where === 'eq' ? state.eq?.[slot] : state.inv?.[slot]) || null; }
@@ -87,10 +87,12 @@ export class Anvil {
   // ---------------------------------------------------------------- 두드리기
   start() { const i = this.info; if (!i || this.lack(i) || (this.mode !== 'ready' && this.mode !== 'done')) return; this.sheet = null; this.drawSheet(); this.mode = 'wait'; this.was = this.it.e || 0; this.useRope = this.ropeOn; this.draw(); this._load(); net.send({ t: 'enhance', a: 'start', npc: this.o.npc, where: this.o.where, slot: this.o.slot, rope: this.useRope ? 1 : 0 }); this._guard(); }
   quick() { const i = this.info; if (!i || this.lack(i) || (this.mode !== 'ready' && this.mode !== 'done')) return; this.was = this.it.e || 0; this.useRope = this.ropeOn; this._reset(); this.hush(true); net.send({ t: 'enhance', npc: this.o.npc, where: this.o.where, slot: this.o.slot, rope: this.useRope ? 1 : 0 }); }
-  _guard() { clearTimeout(this.wait); this.wait = setTimeout(() => { if (this.mode === 'wait' || (this.mode === 'hush' && !this.res)) { this.mode = 'ready'; this.dim = 0; this.draw(); } }, 6000); }
+  _guard() { clearTimeout(this.wait); this.wait = setTimeout(() => { if (this.mode === 'wait' || (this.mode === 'hush' && !this.res)) this._free(); }, 6000); }
+  // 두드리지 못했거나 답이 오지 않으면 처음으로. 화면을 덮은 것도 함께 거둔다
+  _free() { clearTimeout(this.wait); this.mode = 'ready'; this.dim = 0; this.el.classList.remove('hush'); this.draw(); }
   _reset() { this.res = null; this.tiger = null; this.item = { s: 1, y: 0, r: 0, gray: 0 }; this.big.className = 'av-big'; this.big.textContent = ''; }
   onEnh(m) {
-    if (m.no) { this.mode = 'ready'; this.dim = 0; return this.draw(); }
+    if (m.no) return this._free();
     if (m.s === 'go') { this._reset(); this.mode = 'beat'; this.beatT = 0; this.at = performance.now(); this.hits = []; this.marks = []; this.next = 0; for (const p of this.pips.children) p.className = ''; this.pips.classList.add('on'); this.setMood('watch', 9); this.game.sfx.play('charge'); return; }
     if (this.mode === 'hush') { this.res = m; clearTimeout(this.wait); }
   }

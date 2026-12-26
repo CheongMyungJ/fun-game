@@ -4,14 +4,13 @@ import { dayKey } from '../../shared/daily.js';
 import { xpShare } from '../../shared/formulas.js';
 import { nextRunId, openGrid, closeRun, backHome } from './trial.js';
 import { cannotEnter } from './invite.js';
-import { canAddAll } from './inventory.js';
 import { giveItems, addXp } from './rewards.js';
 import { questCredit, refreshCollect } from './quests.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
 import { wearNew } from './items.js';
 import { homeChanged } from './home.js';
-import { releaseForm } from './form.js';
+import { releaseForm, backPoint } from './form.js';
 import { dismount } from './horse.js';
 import { stopLife } from './life.js';
 import { standUp } from './inn.js';
@@ -44,7 +43,7 @@ function enter(world, p, n) {
   const mem = { cid: p.charId, name: p.name, p, boons: {}, down: false, left: 0 };
   const run = { id: nextRunId(), grid: openGrid(), fold: true, n, mark: 0, state: 'wait', until: world.now + FOLD.load * 1000, at: world.now, pausedAt: 0, mons: new Set(), mem: [mem], boss: null };
   world.runs.set(run.id, run); world.runByChar.set(p.charId, run);
-  p.run = run; p.mem = mem; p.ret = { x: p.x, z: p.z, r: p.r };
+  p.run = run; p.mem = mem; p.ret = backPoint(p);
   world.teleport(p, p.x, p.z, p.r, run.grid);
   say(world, p, { s: 'in', n });
   world.savePlayer(p);
@@ -62,8 +61,7 @@ function finish(world, p, run, hurts, found) {
   const pay = { gold: 0, xp: 0, items: [] }, add = (o) => { pay.gold += o.gold; for (const [id, n] of o.items) { const x = pay.items.find((i) => i.id === id); if (x) x.n += n; else pay.items.push({ id, n }); } };
   if (first) add(d.first);
   if (!again) { const r = dayReward(p.lv); add(r); pay.xp = Math.round(xpShare(p.lv) * r.xp) || 0; if (f.day !== day) { f.day = day; f.t = 0; } f.t |= 1 << run.n; }
-  if (pay.items.length && !canAddAll(p.inv, pay.items)) world.sys(p, '가방이 가득 차 몇 가지는 받지 못했습니다.', 'warn');
-  const got = pay.items.length ? giveItems(world, p, pay.items) : [];
+  const got = pay.items.length ? giveItems(world, p, pay.items, '병풍 속에서 가져온 것') : [];
   p.gold += pay.gold;
   world.send(p, { t: 'loot', items: got, gold: pay.gold, xp: pay.xp, quiet: 1 });
   world.sendGold(p); world.sendInv(p);

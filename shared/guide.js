@@ -3,7 +3,7 @@
 //   돌려주는 것 { k, t: 한 줄 알림, n?, of?: 오늘 셈, go?: 데려갈 곳 }
 //     k: ready 받을 것이 있다 | now 지금만 된다 | new 아직 시작하지 않았다 | day 오늘 할 몫이 남았다 | free 언제든 | done 오늘은 다 했다 | off 보여 줄 것이 없다
 //   go: { quest } 임무로 | { obj } 목표가 있는 곳으로 | { panel, arg } 창 | { npc } | { nm: 1 } 밤장 | { event } | { photo: 1 }
-import { QUESTS, QUEST_BY_ID } from './quests.js';
+import { QUESTS, QUEST_BY_ID, questOpen } from './quests.js';
 import { NPC_BY_ID, npcPlace, SPAWNS, landNo } from './world.js';
 import { MONSTERS } from './monsters.js';
 import { DUNGEONS, DUNGEON_IDS } from './dungeons.js';
@@ -119,7 +119,7 @@ export const ACTS = [
   { id: 'teller', lv: 5, cat: 'folk', ic: 'g_teller', c: '#ff9a6a', name: '주막 이야기꾼', line: '사람들이 정말로 겪은 일을 그림자극으로 들려준다',
     look(S, now) { return { k: S.tr?.td === dayKey(now) ? 'free' : 'day', t: S.tr?.td === dayKey(now) ? '들을 이야기가 아직 많습니다' : '오늘 처음 들으면 경험치 여운이 남습니다', go: { obj: { type: 'teller' } } }; } },
   { id: 'errand', lv: 9, cat: 'folk', ic: 'g_errand', c: '#ff8fa8', name: '마을 사람 돕기', line: '하루 한 번씩 되풀이되는 부탁들',
-    look(S, now) { const day = dayKey(now), all = QUESTS.filter((q) => q.rep && q.lv <= S.me.lv && (!q.prereq || has(S, q.prereq))), n = all.filter((q) => S.quests.rep?.[q.id] === day).length; return !all.length ? { k: 'off' } : n >= all.length ? { k: 'done', t: '오늘 부탁은 다 들어주었습니다', n, of: all.length } : { k: 'day', t: `남은 부탁 ${all.length - n}개`, n, of: all.length, go: { obj: { type: 'errand' } } }; } },
+    look(S, now) { const day = dayKey(now), all = QUESTS.filter((q) => q.rep && q.lv <= S.me.lv && questOpen(q, S.quests.done || [])), n = all.filter((q) => S.quests.rep?.[q.id] === day).length; return !all.length ? { k: 'off' } : n >= all.length ? { k: 'done', t: '오늘 부탁은 다 들어주었습니다', n, of: all.length } : { k: 'day', t: `남은 부탁 ${all.length - n}개`, n, of: all.length, go: { obj: { type: 'errand' } } }; } },
   { id: 'dungeon', lv: Math.min(...DUNGEON_IDS.map((d) => DUNGEONS[d].minLv)), cat: 'fight', ic: 'g_dungeon', c: '#e8a24a', name: '던전', line: '저마다 다른 장치와 우두머리. 날마다 첫 보상이 크다',
     look(S, now) { const day = dayKey(now), all = DUNGEON_IDS.filter((d) => S.me.lv >= DUNGEONS[d].minLv), n = all.filter((d) => S.dun.day === day && S.dun.got[d]).length, nx = [...all].reverse().find((d) => !(S.dun.day === day && S.dun.got[d])); return n >= all.length ? { k: 'done', t: '오늘의 첫 보상을 다 받았습니다', n, of: all.length, go: { panel: 'dungeon' } } : { k: all.some((d) => S.dun.n[d]) ? 'day' : 'new', t: `${DUNGEONS[nx].name}의 첫 보상이 남았습니다`, n, of: all.length, go: { panel: 'dungeon', arg: nx } }; } },
   { id: 'fold', lv: PANELS[0].lv, cat: 'play', ic: 'g_fold', c: '#e8d8b8', name: '병풍 속 세상', line: '그림 속으로 들어가 이상한 규칙을 헤쳐 나온다',

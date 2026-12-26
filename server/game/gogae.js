@@ -20,7 +20,7 @@ import { canAddAll } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
-import { releaseForm } from './form.js';
+import { releaseForm, backPoint } from './form.js';
 import { startMare, mareEnd } from './mare.js';
 import { setCurse, curseMul, curseTime, curseTick } from './curse.js';
 
@@ -67,7 +67,7 @@ export function begin(world, list, k = 1) {
   world.runs.set(run.id, run); setPlace(run);
   list.forEach((p, i) => {
     const mem = run.mem[i]; world.runByChar.set(p.charId, run); releaseForm(world, p, 'move');
-    mem.p = p; p.run = run; p.mem = mem; p.phoenixUsed = false; p.ret = { x: p.x, z: p.z, r: p.r };
+    mem.p = p; p.run = run; p.mem = mem; p.phoenixUsed = false; p.ret = backPoint(p);
   });
   for (const x of run.mem) { arrive(world, run, x); tell(world, x.p, inMsg(run, x)); world.savePlayer(x.p); }
   startPick(world, run);
@@ -155,7 +155,7 @@ function cleared(world, run) {
     if (boss) { items.push(rollDrop(p, tierAt(p.lv), 2)); if (g.n < GOGAE.iron) { g.n++; items.push({ id: 'star_iron', n: 1 }); } }
     rollGogaeWeek(g, now); g.t++; if (k > g.wf) g.wf = k;
     if (k > g.best) { g.best = k; mem.record = true; if (boss) chron(world, p, 'gogae', { a: k }); }
-    const got = giveItems(world, p, items), due = firsts(world, p); if (due.length) { mem.first = k; got.push(...due); } p.gold += gold;
+    const got = giveItems(world, p, items, boss ? '고개의 우두머리가 남긴 것' : ''), due = firsts(world, p); if (due.length) { mem.first = k; got.push(...due); } p.gold += gold;
     mem.sum.xp += r.xp; mem.sum.gold += gold; for (const it of got) if (ITEMS[it.id].type !== 'equip') mem.sum.items[it.id] = (mem.sum.items[it.id] || 0) + it.n; else (mem.sum.gear ||= []).push(it);
     world.send(p, { t: 'loot', items: got, gold, xp: r.xp }); world.sendGold(p); world.sendInv(p);
     record(world, run, p, k, Math.round(run.sec * 10) / 10); sendRec(world, p); addXp(world, p, r.xp); questCredit(world, p, 'gogae', k, 1); countDeed(world, p, 'gogae', k);

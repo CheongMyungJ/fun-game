@@ -18,6 +18,7 @@ import { gainInsight } from './dreamhunt.js';
 import { relicKill } from './relics.js';
 import { tidyLoot } from './tidy.js';
 import { mareWin } from './mare.js';
+import { sendMail } from './mail.js';
 import { randInt } from './util.js';
 
 // 경험치 지급. 레벨이 오르면 true
@@ -53,7 +54,7 @@ function knots(world, p) {
   let gold = 0; const sum = {};
   for (let k = Math.max(p.kn + 1, at - 11); k <= at; k++) { if (k < VIGOR.lv * KNOTS) continue; const r = knotReward(k); gold += r.gold; for (const [id, n] of r.items) sum[id] = (sum[id] || 0) + n; }
   p.kn = at; if (!gold) return;
-  const got = giveItems(world, p, Object.entries(sum).map(([id, n]) => ({ id, n }))); p.gold += gold;
+  const got = giveItems(world, p, Object.entries(sum).map(([id, n]) => ({ id, n })), '성장의 마디를 지난 상'); p.gold += gold;
   world.send(p, { t: 'knot', k: at % KNOTS, items: got, gold }); world.sendGold(p); world.sendInv(p);
 }
 
@@ -68,16 +69,18 @@ function vigorMul(world, p, xp) {
 }
 
 // items: [{ id, n, r?, o?, u? }] 를 가방에 넣고 실제로 들어간 목록을 돌려준다(넘치면 경고)
-export function giveItems(world, p, items) {
-  const got = [];
+// keep: 한 번뿐이거나 애써 얻은 보상의 이름. 주면 가방에 못 넣은 것을 우편함으로 보낸다
+export function giveItems(world, p, items, keep = '') {
+  const got = [], rest = [];
   let overflow = false;
   for (const it of items) {
     const left = addItem(p.inv, it.id, it.n, it);
     const n = it.n - left;
-    if (left > 0) overflow = true;
+    if (left > 0) { overflow = true; if (keep) rest.push({ ...it, n: left }); }
     if (n > 0) got.push(it.r !== undefined ? { id: it.id, n, r: it.r, u: it.u } : { id: it.id, n });
     if (n > 0 && it.r >= 4) legend(world, p, it);
   }
+  if (rest.length) { sendMail(world, p.charId, { kind: 'keep', title: keep, gold: 0, items: rest }, '가방이 가득 차서 받지 못한 것은 우편함에 넣어 두었습니다.').catch((e) => world.fail('보상 우편', e)); overflow = false; }
   if (overflow && !(world.now - p.bagFullAt < 8000)) { p.bagFullAt = world.now; world.sys(p, '가방이 가득 차서 일부 아이템을 얻지 못했습니다. 가방 창에서 칸을 늘리거나 ‘자동 정리’를 켜세요.', 'warn'); }
   return got;
 }

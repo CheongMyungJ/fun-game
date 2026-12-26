@@ -17,7 +17,7 @@ import { cannotEnter } from './invite.js';
 import { recalc, addBuff } from './player.js';
 import { clearArts } from './arts.js';
 import { gainRage } from './effects.js';
-import { releaseForm } from './form.js';
+import { releaseForm, backPoint } from './form.js';
 import { giveItems, addXp } from './rewards.js';
 import { canAddAll } from './inventory.js';
 import { questCredit } from './quests.js';
@@ -196,7 +196,7 @@ function enter(world, run, mem) {
   const p = mem.p, [x, z, r] = standOf(mem.i);
   releaseForm(world, p, 'move');
   mem.keep = { buffs: p.buffs, cds: p.cds, hp: p.hp, mp: p.mp, rage: p.rage, two: p.two };
-  p.run = run; p.mem = mem; p.phoenixUsed = true; p.ret = { x: p.x, z: p.z, r: p.r };
+  p.run = run; p.mem = mem; p.phoenixUsed = true; p.ret = backPoint(p);
   p.buffs = []; p.cds = {}; p.two = 0; p.rage = 0;
   world.teleport(p, x, z, r, run.grid);
   world.setSt(p, (p.st & ~(ST_STUN | ST_STEALTH)) | ST_DUEL);

@@ -55,7 +55,7 @@ export function salvageTab(ctx, npc) {
   return {
     render() {
       const inv = state.inv || [], slots = [];
-      inv.forEach((it, i) => { if (it && ITEMS[it.id]?.type === 'equip') slots.push(i); });
+      inv.forEach((it, i) => { if (it && ITEMS[it.id]?.type === 'equip' && !ITEMS[it.id].relic) slots.push(i); });
       for (const i of [...picked]) if (!slots.includes(i)) picked.delete(i);
       if (!slots.length) return h('p', { class: 'pn-empty' }, '가방에 분해할 장비가 없습니다. 착용 중인 장비는 나오지 않습니다.');
       if (!slots.includes(show)) show = -1;

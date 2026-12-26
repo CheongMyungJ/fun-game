@@ -204,6 +204,7 @@ function cheat(world, p, cmd, a) {
     case 'quest': {
       const q = Object.hasOwn(QUEST_BY_ID, a[0]) ? QUEST_BY_ID[a[0]] : null;
       if (!q) return world.sys(p, '그런 임무가 없습니다.', 'warn');
+      for (let b = q.prereq; b && !p.q.done.includes(b); b = QUEST_BY_ID[b].prereq) p.q.done.push(b);      // 앞선 임무는 마친 것으로
       p.q.active = { [q.id]: q.obj.map((o, i) => (i < (Number(a[1]) || 0) ? o.n : 0)) };
       world.sendQuests(p);
       break;

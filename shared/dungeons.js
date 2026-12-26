@@ -19,6 +19,7 @@
 //   titan  : 산만 한 우두머리. 다리를 꺾어 주저앉히고 등에 올라가 쇠못을 뽑는다(shared/titan.js). 방은 하나뿐이다
 //   sky    : 해와 달의 빛을 바꿔 들며 겨루는 마지막 우두머리(shared/skyfight.js). 방은 하나뿐이다
 import { smoothstep } from './noise.js';
+import { MAX_LEVEL } from './constants.js';
 import { MARE, MARE_FIELD_IDS } from './mare.js';
 
 export const DUNGEON = {
@@ -115,7 +116,7 @@ export const hardMin = (d) => hardLv(d) - DUNGEON.hard.minus;
 // 난이도 h: 0 보통, 1 어려움, 2 악몽(어려움을 한 번 깨면 열린다. shared/mare.js)
 export const MODES = ['보통', '어려움', '악몽'];
 export const lvAt = (d, h) => (h === 2 ? d.mare : h ? hardLv(d) : d.lv);
-export const minAt = (d, h) => (h === 2 ? Math.min(50, d.mare - MARE.minus) : h ? hardMin(d) : d.minLv);
+export const minAt = (d, h) => Math.min(MAX_LEVEL, h === 2 ? d.mare - MARE.minus : h ? hardMin(d) : d.minLv);      // 만렙이면 어디든 두드려 볼 수 있다
 export const modeMul = (h) => (h === 2 ? MARE : h ? DUNGEON.hard : { hp: 1, atk: 1 });
 export const recKey = (id, h) => id + '+'.repeat(h || 0);
 export const modeOpen = (n, id, h) => !h || !!n[recKey(id, h - 1)];

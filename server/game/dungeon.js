@@ -1,6 +1,7 @@
 // 던전: 방마다 할 일이 다르고, 마치면 다음 길이 열린다. 도전마다 격자를 따로 가진다(시련과 같다).
 //   run.dun 던전 정의, run.open 열린 길의 수(0 이면 들머리만), run.room 지금 할 일이 있는 방, run.st 그 방의 진행
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 방 어귀에서 다시 일어난다
+import { backPoint } from './form.js';
 import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
 import { MARE, bossMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
@@ -67,7 +68,7 @@ export function begin(world, list, d, hard) {
 function enter(world, run, mem, p) {
   mem.p = p; mem.left = 0;
   p.run = run; p.mem = mem; p.phoenixUsed = false;
-  p.ret = { x: p.x, z: p.z, r: p.r };
+  p.ret = backPoint(p);
   const [x, z] = roomPos(run.dun, 0), a = (run.mem.indexOf(mem) / run.mem.length) * PI2, r = Math.atan2(run.dun.rooms[1][0] - run.dun.rooms[0][0], run.dun.rooms[1][1] - run.dun.rooms[0][1]);
   world.teleport(p, x + Math.sin(a) * 1.6, z + Math.cos(a) * 1.6, r, run.grid);
   recalc(p);
@@ -76,6 +77,7 @@ function enter(world, run, mem, p) {
   if (run.goal) world.send(p, { t: 'dun', s: 'goal', ...run.goal });
   if (run.tt) titan.sync(world, run, p);
   if (run.sky) sky.sync(world, run, p);
+  if (run.st && !run.st.done) STAGE[run.st.def.kind].sync?.(world, run, run.st, p);
   world.schedule(world.now + 2600, () => { if (p.run === run) mateCall(world, p, 'dungeon', true); });
   world.savePlayer(p);
 }
@@ -132,8 +134,8 @@ function mare(world, run, m, busy, first) { if (run.hard !== 2) return; if (m.de
 // ---------------------------------------------------------------- 방마다의 일
 // start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, end 끝날 때 치우기
 const STAGE = {
-  dipper: { start: (...a) => night.dipper.start(...a), tick: (...a) => night.dipper.tick(...a), kill: (...a) => night.dipper.kill(...a) },
-  drift: { start: (...a) => night.drift.start(...a), tick: (...a) => night.drift.tick(...a) },
+  dipper: { start: (...a) => night.dipper.start(...a), tick: (...a) => night.dipper.tick(...a), kill: (...a) => night.dipper.kill(...a), sync: (...a) => night.dipper.sync(...a) },
+  drift: { start: (...a) => night.drift.start(...a), tick: (...a) => night.drift.tick(...a), sync: (...a) => night.drift.sync(...a) },
   titan: { setup: (...a) => titan.setup(...a), start: (world, run) => { titan.start(world, run); mare(world, run, run.tt.m, () => run.tt.st !== 'ground', 14); }, tick: (...a) => titan.tick(...a), kill: (...a) => titan.kill(...a), sync: (...a) => titan.sync(...a) },
   sky: { setup: (...a) => sky.setup(...a), start: (world, run) => { sky.start(world, run); mare(world, run, run.sky.m, () => run.sky.st !== 'fight' || world.now < run.sky.hold || run.sky.waves.length || run.sky.burst || run.sky.ecl, 16); }, tick: (...a) => sky.tick(...a), kill: (...a) => sky.kill(...a) },
 
@@ -619,7 +621,7 @@ export function clear(world, run, txt) {
 }
 
 function pay(world, mem, { xp, gold, items }) {
-  const p = mem.p, got = giveItems(world, p, items);
+  const p = mem.p, got = giveItems(world, p, items, '던전에서 얻은 것');
   p.gold += gold;
   mem.sum.xp += xp; mem.sum.gold += gold;
   for (const it of got) if (ITEMS[it.id].type !== 'equip') mem.sum.items[it.id] = (mem.sum.items[it.id] || 0) + it.n; else (mem.sum.gear ||= []).push(it);
@@ -638,28 +640,32 @@ export function rollDunDay(p, now) {
 const sendRecord = (world, p) => world.send(p, { t: 'dun', s: 'rec', dun: p.dun });
 
 export function win(world, run) {
-  const now = world.now, d = run.dun, sec = Math.round((now - run.startAt) / 1000), key = recKey(d.id, run.hard);
+  const now = world.now, sec = Math.round((now - run.startAt) / 1000);
   run.state = 'won'; run.st = null; run.sec = sec; run.until = now + 90000;
-  for (const x of run.mem) {
-    const p = x.p;
-    if (!p) continue;
-    if (x.down) rise(world, run, x, false);
-    rollDunDay(p, now);
-    x.first = !p.dun.got[d.id]; const nth = Object.keys(p.dun.got).length;
-    p.dun.got[d.id] = 1;
-    p.dun.n[key] = (p.dun.n[key] || 0) + 1;
-    if (!p.dun.best[key] || sec < p.dun.best[key]) { p.dun.best[key] = sec; x.record = true; }
-    sendRecord(world, p);
-    pay(world, x, { xp: Math.round(xpShare(run.lv) * (DUNGEON.clearXp + (x.first ? DUNGEON.dayXp * dayMul(nth) : 0)) * xpScale(p.lv, run.lv)), gold: 0, items: [] });
-    questCredit(world, p, 'dungeon', d.id, 1);
-    if (run.hard) questCredit(world, p, 'dungeon', 'hard', 1);
-    countDeed(world, p, 'dungeon', 1);
-    bondAll(world, p, 'dungeon', run.lv);
-    if (run.hard) countDeed(world, p, 'dunHard', 1);
-    if (run.hard === 2) countDeed(world, p, 'mare', 1);
-    world.savePlayer(p);
-  }
-  const [cx, cz] = run.prize?.[0] || roomPos(d, run.room), r = run.prize ? run.tt.r : inDir(d, run.room), [ox, oz] = run.prize?.[1] || [cx + Math.sin(r + Math.PI) * 7, cz + Math.cos(r + Math.PI) * 7];
+  for (const x of run.mem) if (x.p) { if (x.down) rise(world, run, x, false); credit(world, run, x); }
+  wonProps(world, run);
+}
+// 한 사람 몫의 기록과 보상. 이기는 순간 잠깐 끊겨 있던 사람은 돌아왔을 때 받는다
+function credit(world, run, x) {
+  if (x.paid) return; x.paid = true;
+  const p = x.p, now = world.now, d = run.dun, sec = run.sec, key = recKey(d.id, run.hard);
+  rollDunDay(p, now);
+  x.first = !p.dun.got[d.id]; const nth = Object.keys(p.dun.got).length;
+  p.dun.got[d.id] = 1;
+  p.dun.n[key] = (p.dun.n[key] || 0) + 1;
+  if (!p.dun.best[key] || sec < p.dun.best[key]) { p.dun.best[key] = sec; x.record = true; }
+  sendRecord(world, p);
+  pay(world, x, { xp: Math.round(xpShare(run.lv) * (DUNGEON.clearXp + (x.first ? DUNGEON.dayXp * dayMul(nth) : 0)) * xpScale(p.lv, run.lv)), gold: 0, items: [] });
+  questCredit(world, p, 'dungeon', d.id, 1);
+  if (run.hard) questCredit(world, p, 'dungeon', 'hard', 1);
+  countDeed(world, p, 'dungeon', 1);
+  bondAll(world, p, 'dungeon', run.lv);
+  if (run.hard) countDeed(world, p, 'dunHard', 1);
+  if (run.hard === 2) countDeed(world, p, 'mare', 1);
+  world.savePlayer(p);
+}
+function wonProps(world, run) {
+  const now = world.now, d = run.dun, sec = run.sec, [cx, cz] = run.prize?.[0] || roomPos(d, run.room), r = run.prize ? run.tt.r : inDir(d, run.room), [ox, oz] = run.prize?.[1] || [cx + Math.sin(r + Math.PI) * 7, cz + Math.cos(r + Math.PI) * 7];
   world.schedule(now + 1600, () => {
     if (!world.runs.has(run.id)) return;
     for (const e of [...run.props]) if (e.type !== 'gate' && e.type !== 'post') drop(world, run, e);
@@ -736,14 +742,15 @@ export function leaveDungeon(world, p) {
 function detach(world, run, mem) {
   if (run.sky) sky.leave(world, run, mem);
   run.mem = run.mem.filter((x) => x !== mem);
-  world.runByChar.delete(mem.cid);
+  if (world.runByChar.get(mem.cid) === run) world.runByChar.delete(mem.cid);      // 그사이 다른 도전을 시작했으면 그것은 둔다
   mem.p = null;
   if (!run.mem.length) { for (const e of run.props) removePawn(world, e); run.props.clear(); run.st = null; closeRun(world, run); }
 }
 export function dunLeaveWorld(world, p) {
   const run = p.run, mem = p.mem;
   p.carry = null;
-  if (run.state === 'won') { chest(world, run, mem); return detach(world, run, mem); }
+  if (run.state === 'won') { chest(world, run, mem); world.savePlayer(p); return detach(world, run, mem); }      // 못 연 보물도 챙겨서 저장한다
+  if (mem.down && run.lives > 0) run.lives--;      // 쓰러진 채 끊겼으면 넋 하나로 일어난 셈
   mem.p = null; mem.left = world.now;
   if (!run.mem.some((x) => x.p)) run.pausedAt = world.now;
 }
@@ -752,6 +759,7 @@ export function dunJoinWorld(world, p, run) {
   if (run.pausedAt) { const d = world.now - run.pausedAt; run.endAt += d; run.pausedAt = 0; }
   mem.down = false;
   enter(world, run, mem, p);
+  if (run.state === 'won') credit(world, run, mem);
 }
 
 export function updateDungeons(world, now) {
@@ -760,7 +768,7 @@ export function updateDungeons(world, now) {
     for (const mem of [...run.mem]) if (!mem.p && now - mem.left > DUNGEON.keepSec * 1000) detach(world, run, mem);
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'play') {
-      if (now >= run.endAt) { run.state = 'over'; run.until = now + 2500; line(world, run, '너무 오래 머물렀습니다. 던전이 닫힙니다.'); continue; }
+      if (now >= run.endAt && !run.boss?.dead && run.sky?.st !== 'end' && run.night?.st !== 'end' && run.tt?.st !== 'won') { run.state = 'over'; run.until = now + 2500; line(world, run, '너무 오래 머물렀습니다. 던전이 닫힙니다.'); continue; }
       const def = run.dun.stages[run.room];
       if (!run.st && run.open === run.room) {
         // 누군가 방 안으로 들어서면 시작한다

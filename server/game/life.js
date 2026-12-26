@@ -10,6 +10,7 @@ import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
 import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES, tierAt } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
 import { TOOL_TIERS, hasPerk, lifeXp, rankName, rankNo, PERKS, toolOf } from '../../shared/lifeskill.js';
+import { sendMail } from './mail.js';
 import { addItem, countItem, removeItem, freeSlots } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
@@ -128,7 +129,7 @@ export function chestLevel(x, z) {
   return zone ? Math.round((zone.lv[0] + zone.lv[1]) / 2) : [8, 32, 39, 45][landNo(z)];
 }
 function openChest(world, p, node, type) {
-  if (freeSlots(p.inv) < 3) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 세 칸 이상 비워 두세요.' });
+  if (freeSlots(p.inv) < 4) return world.send(p, { t: 'gather', s: 'cancel', why: '가방을 네 칸 이상 비워 두세요.' });
   node.up = 0;
   node.respawnAt = world.now + type.respawn * 1000 * (0.7 + Math.random() * 0.6);
   world.sendNear(node, { t: 'node', id: node.id, up: 0 });
@@ -155,6 +156,7 @@ export function handleFish(world, p) {
   if (p.dead || p.stunUntil > world.now || p.fishing || p.grid) return;
   const spot = fishingSpotAt(p.x, p.z);
   if (!spot) return world.send(p, { t: 'fish', s: 'fail', why: '물가에서만 낚시할 수 있습니다.' });
+  if (!freeSlots(p.inv)) return world.send(p, { t: 'fish', s: 'fail', why: '가방에 빈칸이 없습니다. 한 칸은 비우고 던지세요.' });
   stopLife(world, p, '');
   dismount(world, p, 'act');
   p.fishing = { state: 'wait', at: world.now + randRange(FISHING.waitMin, FISHING.waitMax) * 1000 * world.weather(p.x, p.z).bite * (hasPerk(p.life, 'fish', 0) ? 0.8 : 1) * (hasPerk(p.life, 'fish', 2) ? 0.67 : 1), spot, x: p.x, z: p.z };
@@ -202,7 +204,7 @@ export function handleFishPull(world, p, msg) {
 
 function landFish(world, p, got) {
   const { id, rank, cm, q } = got, big = q >= BIG, n = (big && rank < 2 ? 2 : 1) + (rank < 2 && hasPerk(p.life, 'fish', 1) && Math.random() < 0.2 ? 1 : 0), left = addItem(p.inv, id, n);
-  if (left >= n) return endFishing(world, p, { t: 'fish', s: 'fail', why: '가방이 가득 찼습니다.' });
+  if (left > 0) sendMail(world, p.charId, { kind: 'keep', title: '가방에 넣지 못한 물고기', gold: 0, items: [{ id, n: left }] }, '가방이 가득 차서 물고기를 우편함에 넣어 두었습니다.').catch((e) => world.fail('물고기 우편', e));      // 다 잡은 고기를 놓치지 않게
   const book = p.life.book, old = book[id];
   book[id] = [(old?.[0] || 0) + 1, Math.max(old?.[1] || 0, cm)]; noteFish(world, p, id, cm);
   endFishing(world, p, { t: 'fish', s: 'catch', item: id, n: n - left, cm, rank, big: big ? 1 : 0, first: old ? 0 : 1, rec: old && cm > old[1] ? 1 : 0 });

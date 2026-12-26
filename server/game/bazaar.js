@@ -93,10 +93,12 @@ function giveBack(world, p, it) {
 // ---------------------------------------------------------------- 사기
 // { id, n, price: 화면에서 본 한 개 값 }. 마을 안에서만
 export function handleMkBuy(world, p, msg) {
-  if (!isInt(msg.id, 1, 1e15) || !isInt(msg.n, 1, 9999) || !isInt(msg.price, 1, BAZAAR.priceMax) || tooFast(world, p, 'mkBuy')) return;
-  if (p.dead || p.grid || !inTown(p.x, p.z)) return world.sys(p, '장터 물건은 마을 안에서만 살 수 있습니다.', 'warn');
+  if (!isInt(msg.id, 1, 1e15) || !isInt(msg.n, 1, 9999) || !isInt(msg.price, 1, BAZAAR.priceMax)) return;
+  const no = (t) => { if (t) world.sys(p, t, 'warn'); world.send(p, { t: 'mk', s: 'miss', id: msg.id }); };      // 답을 주어야 화면의 단추가 풀린다
+  if (tooFast(world, p, 'mkBuy')) return no('');
+  if (p.dead || p.grid || !inTown(p.x, p.z)) return no('장터 물건은 마을 안에서만 살 수 있습니다.');
   const total = msg.n * msg.price;
-  if (p.gold < total) return world.sys(p, '엽전이 모자랍니다.', 'warn');
+  if (p.gold < total) return no('엽전이 모자랍니다.');
   p.gold -= total;
   world.sendGold(p);
   world.savePlayer(p, {

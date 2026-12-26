@@ -3,6 +3,7 @@ import { POTS, GLAZES, PATS, PAT_LV, N, WHEEL, KILN, KILN_STEPS, WORKS, shapeSco
 import { hasPerk, lifeXp } from '../../shared/lifeskill.js';
 import { ITEMS } from '../../shared/items.js';
 import { josa } from '../../shared/josa.js';
+import { sendMail } from './mail.js';
 import { addItem, countItem, removeItem, canAddAll } from './inventory.js';
 import { addLifeXp } from './life.js';
 import { addXp } from './rewards.js';
@@ -40,7 +41,10 @@ const ACTS = {
     const C = p.clay; if (C?.st !== 'kiln' || !Array.isArray(m.f) || m.f.length > KILN_STEPS || !m.f.every((v) => isInt(v, 1, KILN_STEPS)) || world.now - C.t0 < KILN.sec * 1000 - 900) return;
     const b = fireScore(runKiln(m.f, C.wide)), q = potQ(C.a, b), P = POTS[C.k], id = potItem(C.k, q === 3), twin = q && hasPerk(p.life, 'clay', 2) && Math.random() < 0.3 ? 1 : 0;
     p.clay = null; let n = 0;
-    if (q) { n = 1 + twin - addItem(p.inv, id, 1 + twin); world.sendInv(p); }
+    if (q) {
+      const left = addItem(p.inv, id, n = 1 + twin); world.sendInv(p);
+      if (left) sendMail(world, p.charId, { kind: 'keep', title: '가마에서 나온 그릇', gold: 0, items: [{ id, n: left }] }, '가방이 가득 차서 그릇을 우편함에 넣어 두었습니다.').catch((e) => world.fail('그릇 우편', e));
+    }
     const xp = q ? lifeXp('clay', p.lv, [0, 0.8, 1, 1.4][q]) : 0;
     C.st = 'keep'; C.q = q; if (q) p.clay = C;
     world.send(p, { t: 'clay', s: 'done', q, a: Math.round(C.a * 100), b: Math.round(b * 100), item: q ? id : '', n, xp });

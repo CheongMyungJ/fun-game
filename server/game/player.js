@@ -13,7 +13,7 @@ import { cleanTidy } from '../../shared/tidy.js';
 import { cleanJine } from '../../shared/jine.js';
 import { cleanGogae } from '../../shared/gogae.js';
 import { cleanBimu, rollBimuDay, rollBimuWeek, ringStats } from '../../shared/bimu.js';
-import { cleanNm } from '../../shared/nightmarket.js';
+import { cleanNm, rollNm } from '../../shared/nightmarket.js';
 import { nmBits } from './nightmarket.js';
 import { cleanSg } from '../../shared/sights.js';
 import { airborne, beastSpeed } from './form.js';
@@ -204,7 +204,7 @@ export function createPlayer(id, ws, row, acc, now) {
     msgTokens: 120, msgAt: now, rejects: 0, gone: false,
   };
   for (const b of [d.food, d.rest, d.drink]) if (b) p.buffs.push({ ...b.buff, until: now + b.remain });
-  rollDaily(p, now); rollVigor(p.vig, dayKey(now)); rollOrders(p, now);
+  rollDaily(p, now); rollVigor(p.vig, dayKey(now)); rollOrders(p, now); rollNm(p.nm, now);
   rollTrialWeek(p, now); rollHuntWeek(p.hunt, now); rollBimuDay(p.bimu, now); rollBimuWeek(p.bimu, now);
   recalc(p);
   if (!(p.hp > 0)) {   // 죽은 채로 나갔으면 마을에서 절반 체력으로
@@ -268,7 +268,7 @@ export function saveData(p, now) {
   const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, xv: PACE, vig: p.vig, fg: p.fg, kn: p.kn, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), drink: keep('drink'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
+    hp: p.dead ? (p.ret ? Math.ceil(p.stats.mhp * 0.5) : 0) : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), drink: keep('drink'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }
 

@@ -113,7 +113,7 @@ export function huntEndPanel(ctx, m) {
       h('div', { class: 'dq-res' + (won ? '' : ' lost') }, h('small', null, D.name), h('b', null, `${depthName(m.d)} 깊이`), h('span', null, won ? mmss(m.sec) : WHY[m.why] || ''), tags.length ? h('div', { class: 'dq-tags' }, tags.map((t) => h('em', null, t))) : null),
       won ? h('div', { class: 'te-got' }, h('div', { class: 'dl-rw' }, things(m.items.map((it) => [it.id, it.n])), coin(m.gold), h('span', { class: 'chip xp' }, `경험치 ${fmt(m.xp)}`)), m.rank ? h('p', { class: 'muted small' }, `이번 주 순위 ${m.rank}위`) : null)
         : h('div', { class: 'dq-tips' }, r.rules.map((k) => h('p', null, h('i', { style: { color: RULES[k].c }, html: mark('r_' + k) }), RULES[k].tip))),
-      m.lead ? h('div', { class: 'dq-btns' }, h('button', { class: 'btn', onclick: () => send('out') }, '깨기'), h('button', { class: 'btn' + (deeper ? '' : ' primary'), onclick: () => send('again') }, '다시'), deeper ? h('button', { class: 'btn primary', onclick: () => send('next') }, '한 길 더 깊이') : null)
+      m.lead || r.lead ? h('div', { class: 'dq-btns' }, h('button', { class: 'btn', onclick: () => send('out') }, '깨기'), h('button', { class: 'btn' + (deeper ? '' : ' primary'), onclick: () => send('again') }, '다시'), deeper ? h('button', { class: 'btn primary', onclick: () => send('next') }, '한 길 더 깊이') : null)
         : h('div', { class: 'dq-btns' }, h('button', { class: 'btn', onclick: () => send('out') }, '깨기'), h('p', { class: 'muted small' }, '더 내려갈지는 이끄는 사람이 고릅니다')),
       clock),
   };

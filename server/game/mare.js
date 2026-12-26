@@ -197,7 +197,7 @@ export function mareWin(world, m, list) {
     rollDunDay(p, world.now);
     const k = 'b_' + m.type, first = !p.dun.got[k], n = fieldIron(first);
     p.dun.got[k] = 1; p.dun.n[k] = (p.dun.n[k] || 0) + 1;
-    if (n) { const got = giveItems(world, p, [{ id: 'star_iron', n }]); world.send(p, { t: 'loot', items: got, gold: 0, xp: 0 }); world.sendInv(p); }
+    if (n) { const got = giveItems(world, p, [{ id: 'star_iron', n }], '악몽을 이긴 상'); world.send(p, { t: 'loot', items: got, gold: 0, xp: 0 }); world.sendInv(p); }
     world.send(p, { t: 'dun', s: 'rec', dun: p.dun });
     countDeed(world, p, 'mare', 1);
   }

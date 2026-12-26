@@ -9,7 +9,7 @@ import { FORGE, forgeInfo } from '@shared/forging.js';
 import { openAnvil } from './anvil.js';
 import { equipStats, sellValue, tradeSellPrice, demandFactor, maxEnhance } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
-import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
+import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper, confirmDialog } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { brewView, orderView, tributeView, clayView, HaggleBox } from './p_craftlife.js';
@@ -136,7 +136,7 @@ export function npcPanel(ctx, arg) {
     if (t.includes('quest') && questRows().some((r) => r.kind !== 'lock')) return 'quest';
     return t.find((x) => x !== 'quest' && x !== 'stable' && x !== 'home' && x !== 'dosul') || t[0] || 'quest';
   })();
-  const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
+  const sel = { quest: null, buy: null, sell: undefined, recipe: null, enh: null, trade: null };
   let qty = 1, hag = null;
   const pt = () => state.life?.ord?.pt?.[npc.town] || 0, priceOf = (def) => priceAt(def.buy, npc.town ? pt() : 0);
   const views = {}, view = (k, f) => (views[k] ||= f());
@@ -256,10 +256,15 @@ export function npcPanel(ctx, arg) {
     const slots = [];
     for (let i = 0; i < inv.length; i++) if (inv[i] && ITEMS[inv[i].id] && ITEMS[inv[i].id].type !== 'trade') slots.push(i);
     if (!slots.length) return h('p', { class: 'pn-empty' }, '팔 물건이 없습니다.');
-    if (!slots.includes(sel.sell)) { sel.sell = fishBonus ? (slots.find((i) => ITEMS[inv[i].id].type === 'fish') ?? slots[0]) : slots[0]; qty = inv[sel.sell].n || 1; }
+    const pickSell = (i) => { sel.sell = i; sel.sellId = i >= 0 ? inv[i].id : ''; qty = i >= 0 ? inv[i].n || 1 : 1; };
+    // 한 무더기를 다 팔고 나면 옆 칸 물건으로 저절로 넘어가지 않는다(연달아 누르다 엉뚱한 것을 팔지 않게). 물고기는 다음 물고기로만
+    if (sel.sell === undefined) pickSell(fishBonus ? (slots.find((i) => ITEMS[inv[i].id].type === 'fish') ?? slots[0]) : slots[0]);
+    else if (sel.sell >= 0 && inv[sel.sell]?.id !== sel.sellId) pickSell(ITEMS[sel.sellId]?.type === 'fish' ? slots.find((i) => ITEMS[inv[i].id].type === 'fish') ?? -1 : -1);
     const grid = h('div', { class: 'bag-grid sellgrid' }, slots.map((i) =>
-      itemTile(inv[i], { selected: i === sel.sell, onClick: () => { sel.sell = i; qty = inv[i].n || 1; ctx.refresh(); } })));
-    const it = inv[sel.sell];
+      itemTile(inv[i], { selected: i === sel.sell, onClick: () => { pickSell(i); ctx.refresh(); } })));
+    const it = inv[sel.sell], sellLeft = () => h('div', { class: 'scroll sell-left', 'data-scroll': 'ns' }, grid,
+      h('p', { class: 'muted small' }, fishBonus ? '낚은 물고기는 여기서 2할 더 비싸게 팔 수 있습니다.' : '무역품은 다른 마을 객주에게 "무역"으로 파세요.'));
+    if (!it) return h('div', { class: 'two' }, sellLeft(), sideBox('nsd', itemDetail(null, { emptyText: '팔 물건을 누르세요.' })));
     const max = it.n || 1;
     qty = Math.max(1, Math.min(qty, max));
     const unit = unitSell(it);
@@ -273,10 +278,12 @@ export function npcPanel(ctx, arg) {
       h('div', { class: 'buybar' },
         max > 1 ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
         h('div', { class: 'buybar-row' }, h('span', { class: 'muted' }, `개당 ${fmt(unit)}`), total,
-          h('button', { class: 'btn gold', onclick: () => net.send({ t: 'sell', npc: npc.id, slot, n: qty }) }, '판매'))));
+          h('button', { class: 'btn gold', onclick: async () => {
+            const n = qty; if (ITEMS[it.id].type === 'equip' && ((it.r || 0) >= 2 || (it.e || 0) >= 4) && !await confirmDialog({ title: '판매', text: `${itemLabel(it)} — 희귀 등급 이상이거나 많이 강화한 장비입니다. 팔면 되돌릴 수 없습니다.`, ok: '판매', danger: true })) return;
+            net.send({ t: 'sell', npc: npc.id, slot, n });
+          } }, '판매'))));
     return h('div', { class: 'two' },
-      h('div', { class: 'scroll sell-left', 'data-scroll': 'ns' }, grid,
-        h('p', { class: 'muted small' }, fishBonus ? '낚은 물고기는 여기서 2할 더 비싸게 팔 수 있습니다.' : '무역품은 다른 마을 객주에게 "무역"으로 파세요.')),
+      sellLeft(),
       detail);
   }
 

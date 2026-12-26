@@ -3,7 +3,7 @@ import { STARS } from '../../shared/stars.js';
 import { recalc } from './player.js';
 import { foundOf, learnForm } from './form.js';
 import { learnTal } from './talisman.js';
-import { QUEST_BY_ID, questReward } from '../../shared/quests.js';
+import { QUEST_BY_ID, questOpen, questReward } from '../../shared/quests.js';
 import { dayKey } from '../../shared/daily.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ITEMS } from '../../shared/items.js';
@@ -85,12 +85,13 @@ export function handleQAccept(world, p, msg) {
   if (p.q.active[def.id] || p.q.done.includes(def.id)) return;
   if (def.rep && p.q.rep[def.id] === dayKey(world.now)) return world.sys(p, '오늘은 이미 들어준 부탁입니다. 내일 다시 와 주세요.', 'warn');
   if (p.lv < def.lv) return world.sys(p, `레벨 ${def.lv}부터 받을 수 있는 의뢰입니다.`, 'warn');
-  if (def.prereq && !p.q.done.includes(def.prereq)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
+  if (!questOpen(def, p.q.done)) return world.sys(p, '먼저 끝내야 하는 의뢰가 있습니다.', 'warn');
   if (Object.keys(p.q.active).length >= MAX_ACTIVE) return world.sys(p, `의뢰는 한 번에 ${MAX_ACTIVE}개까지 받을 수 있습니다.`, 'warn');
-  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'gogae' && p.gg.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
   // 일에 쓸 물건을 쥐여 준다. 이미 가진 만큼은 뺀다(받았다 그만두기를 되풀이해도 쌓이지 않게)
   const give = (def.give || []).map(([id, n]) => ({ id, n: n - countItem(p.inv, id) })).filter((x) => x.n > 0);
-  if (give.length && canAddAll(p.inv, give)) { world.send(p, { t: 'loot', items: giveItems(world, p, give), gold: 0, xp: 0 }); world.sendInv(p); }
+  if (give.length && !canAddAll(p.inv, give)) return world.sys(p, '일에 쓸 물건을 넣을 자리가 없습니다. 가방을 비우고 다시 와 주세요.', 'warn');
+  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'gogae' && p.gg.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
+  if (give.length) { world.send(p, { t: 'loot', items: giveItems(world, p, give), gold: 0, xp: 0 }); world.sendInv(p); }
   p.sgAt = '';      // 이미 그 앞에 서 있어도 다시 센다
   world.sendQuests(p);
   world.sys(p, `의뢰 수락: ${def.name}`, 'good');

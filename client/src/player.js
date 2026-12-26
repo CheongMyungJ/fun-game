@@ -131,7 +131,10 @@ export class PlayerController {
       if (manual || this.attackHeld) nav.stop();
       else cmd = nav.think(dt);
     } else if (state.auto) {
-      if (manual || this.attackHeld) this.autoPauseUntil = this.t + 1.0;
+      if (manual || this.attackHeld) {
+        this.autoPauseUntil = this.t + 1.0;
+        const A = this.autoAnchor; if (A && Math.hypot(A.x - ent.x, A.z - ent.z) > 24) this.autoAnchor = this.autoTarget = null;      // 손으로 멀리 옮겨 갔으면 거기서부터 사냥한다
+      }
       else if (this.t >= this.autoPauseUntil && !this.game.dream.hush) cmd = this.autoThink();
     }
     if (cmd && cmd.move) { wx = cmd.move[0]; wz = cmd.move[1]; }
@@ -308,6 +311,7 @@ export class PlayerController {
     this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
     this.lastSent = { x, z, r: ent.r, m: -1 }; this.drag = null; ent.jump = null;   // -1: 옮겨진 자리를 한 번 되알린다. 오가던 옛 위치를 서버가 뒤늦게 받아들였을 수 있다
     if (far || !ent.beast) ent.altY = undefined;
+    if (far) this.autoAnchor = this.autoTarget = null;      // 다른 곳으로 옮겨졌으면 자동사냥도 선 자리에서 새로 시작한다
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
   }
 

@@ -32,7 +32,7 @@ export const nightNow = (world) => isNight(world.dayTime(world.now));
 // ---------------------------------------------------------------- 찾기
 function pay(world, p, items, gold, xp) {
   p.gold += gold;
-  world.send(p, { t: 'loot', items: items.length ? giveItems(world, p, items.map(([id, n]) => ({ id, n }))) : [], gold, xp });
+  world.send(p, { t: 'loot', items: items.length ? giveItems(world, p, items.map(([id, n]) => ({ id, n })), '볼거리에서 얻은 것') : [], gold, xp });
   world.sendGold(p); if (items.length) world.sendInv(p);
   if (xp) addXp(world, p, xp);
 }
@@ -134,7 +134,7 @@ const DO = {
     rollSg(p.sg, world.now);
     const i = starOf(p.sg.day, p.charId), o = STARS_SAY[i], first = !p.sg.d.dial;
     world.send(p, { t: 'sight', s: 'dial', i, first: first ? 1 : 0 });
-    if (!first) return;
+    if (!first) return questCredit(world, p, 'play', 'dial');      // 오늘 이미 보았어도 부탁은 들어준 것으로 친다
     boon(world, p, { ...o, name: o.name, min: 60 }); played(world, p, 'dial');
   },
   wish(world, p, msg) {

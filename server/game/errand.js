@@ -127,7 +127,7 @@ export function scanPlayer(world, p) {
   for (const [id, prog] of Object.entries(p.q.active)) {
     const q = QUEST_BY_ID[id], i = q ? currentObj(q, prog) : -1;
     if (i < 0 || !SCENE_TYPES.has(q.obj[i].type) || world.scenes.has(keyOf(p, id))) continue;
-    const o = q.obj[i], [x, z] = KIND[o.type].spot(o, prog[i] || 0, null);
+    const o = q.obj[i], K = KIND[o.type], [x, z] = K.near?.(o, p) || K.spot(o, prog[i] || 0, null);
     if (dist(p, x, z) > NEAR) continue;
     if ([...world.scenes.values()].some((s) => s.q === q && shares(world, s, p) && dist(p, s.x, s.z) < REACH)) continue;    // 파티원의 현장에 끼어 있다
     open(world, p, q, i);
@@ -326,21 +326,22 @@ const KIND = {
   },
 
   steal: {
+    near: (o, p) => o.pts.reduce((a, b) => (dist(p, b[0], b[1]) < dist(p, a[0], a[1]) ? b : a)),      // 여러 자리에 흩어져 있어 가장 가까운 자리까지의 거리로 차린다
     spot: (o) => o.pts.reduce((a, b) => [a[0] + b[0] / o.pts.length, a[1] + b[1] / o.pts.length], [0, 0]),
     start(world, sc) {
-      const o = sc.o;
-      for (const [x, z] of o.pts.slice(progress(sc))) {
-        const e = prop(world, sc, o.prop, x, z, { r: x * 1.7, hold: 2.2, use: () => {
-          drop(world, sc, e);
+      const o = sc.o, left = new Set(o.pts.slice(progress(sc))), show = () => { sc.hud = { txt: o.label, sub: `${progress(sc)}/${o.n}`, pts: [...left].map(([x, z]) => [Math.round(x), Math.round(z)]) }; };      // pts: 아직 남은 자리(길 안내가 쓴다)
+      for (const at of left) {
+        const [x, z] = at, e = prop(world, sc, o.prop, x, z, { r: x * 1.7, hold: 2.2, use: () => {
+          drop(world, sc, e); left.delete(at);
           // 둘레의 놈들이 알아챈다. 아무도 없으면 하나가 뛰어든다
           let n = 0;
           const t = closest(world, sc, x, z)[0];
           gridOf(world, sc.p).forNear(sc.p.cell, (c) => { for (const m of c.others) if (m.kind === 'm' && !m.dead && m.state === 'idle' && dist(m, x, z) < 14 && t) { engage(world, m, t, true); n++; } });
           if (!n) call(world, sc, o.foe, 1, x, z, 9);
-          if (!credit(world, sc)) { line(world, sc, '놈들이 알아챘습니다!', 1); sc.hud = { txt: o.label, sub: `${progress(sc)}/${o.n}` }; }
+          if (!credit(world, sc)) { line(world, sc, '놈들이 알아챘습니다!', 1); show(); }
         } });
       }
-      sc.hud = { txt: o.label, sub: `${progress(sc)}/${o.n}` };
+      show();
     },
   },
 

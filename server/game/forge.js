@@ -17,8 +17,9 @@ export const sendForge = (world, p) => world.send(p, { t: 'fg', fg: p.fg });
 
 // 두드릴 수 있는가. 안 되면 까닭을 알려 주고 null
 function ready(world, p, msg) {
-  const it = smith(world, p, msg.npc) && gearAt(p, msg.where, msg.slot); if (!it) return null;
   const no = (t) => { world.sys(p, t, 'warn'); world.send(p, { t: 'enh', no: 1 }); return null; };
+  if (!smith(world, p, msg.npc)) return no('대장장이 곁에서만 두드릴 수 있습니다.');
+  const it = gearAt(p, msg.where, msg.slot); if (!it) return no('그 장비가 보이지 않습니다. 다시 골라 주세요.');
   const i = forgeInfo(it, p.fg.s); if (!i) return no('더 이상 강화할 수 없습니다.');
   const rope = i.rope && msg.rope ? i.rope : 0;
   if (countItem(p.inv, i.stone) < i.n) return no(`${ITEMS[i.stone].name}이 ${i.n}개 있어야 합니다.`);

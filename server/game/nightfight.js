@@ -40,6 +40,8 @@ export const dipper = {
     goal(world, run, { txt: '반짝인 차례대로 별돌을 밟으세요', n: st.step, of: st.seq.length, sub: `별자리 ${st.round + 1}/${st.rounds.length}` });
     if (st.miss >= NIGHT.dipper.help) tell(world, run, 'hint', { id: st.stones[st.seq[st.step]].id });
   },
+  // 다시 들어온 사람도 차례를 볼 수 있게 처음부터 다시 보여 준다
+  sync(world, run, st) { if (st.phase === 'walk' || st.phase === 'show') { st.phase = 'rest'; world.schedule(world.now + 3000, () => { if (run.st === st && !st.done) this.show(world, run, st, false); }); } },
   at: (st, p) => st.stones.findIndex((e) => Math.hypot(e.x - p.x, e.z - p.z) < NIGHT.dipper.rad),
   tick(world, run, st, now) {
     if (st.phase !== 'walk' || st.done) return;
@@ -76,6 +78,8 @@ export const drift = {
     tell(world, run, 'drift', { x: r2(x), z: r2(z), sd: r2(st.seed), at: st.at, end: st.until });
     goal(world, run, { txt: '떠도는 별빛 안에서 버티세요', sub: '빛 밖은 숨이 막히고, 요괴도 빛 밖에서는 잘 다치지 않습니다', until: st.until });
   },
+  // 다시 들어온 사람에게 빛이 어디 있는지 알려 준다
+  sync(world, run, st, p) { world.send(p, { t: 'dun', s: 'nt', k: 'drift', x: r2(st.x), z: r2(st.z), sd: r2(st.seed), at: st.at, end: st.until }); p.graceUntil = Math.max(p.graceUntil, world.now + 6000); },
   spot: (st, now) => { const [dx, dz] = driftAt((now - st.at) / 1000, st.seed); return [st.x + dx, st.z + dz]; },
   tick(world, run, st, now) {
     if (now < st.at || st.done) return;

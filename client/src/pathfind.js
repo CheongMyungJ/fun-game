@@ -15,6 +15,7 @@ const out = [0, 0];
 
 const cost = new Float32Array(ALL);        // 0 모름, -1 막힘, 그 밖에는 1m 당 비용
 const wall = new Uint8Array(ALL);          // 1 이면 둘레에 건물 벽이 있어 꼼꼼히 확인해야 한다
+const ox = new Float32Array(ALL), oz = new Float32Array(ALL);      // 칸 한가운데가 벽에 걸리면 밀려난 만큼. 실제로 설 수 있는 자리로 셈해야 얇은 담을 뚫고 이어지지 않는다
 const gs = new Float32Array(ALL);
 const from = new Int32Array(ALL);
 const mark = new Uint32Array(ALL);         // 이번 탐색에서 손댄 칸(번호가 같으면)
@@ -24,6 +25,7 @@ let run = 0;
 const cellOf = (x, z) => Math.max(0, Math.min(N - 1, Math.floor((x - X0) / C))) + Math.max(0, Math.min(M - 1, Math.floor((z - Z0) / C))) * N;
 const cx = (i) => X0 + ((i % N) + 0.5) * C;
 const cz = (i) => Z0 + (Math.floor(i / N) + 0.5) * C;
+const px = (i) => cx(i) + ox[i], pz = (i) => cz(i) + oz[i];      // 그 칸에서 설 자리(cellCost 를 거친 칸만)
 
 function cellCost(i) {
   let c = cost[i];
@@ -35,7 +37,7 @@ function cellCost(i) {
     const push = Math.hypot(out[0] - x, out[1] - z);
     if (push < 1.1) {
       c = roadDist(x, z) < 2.6 || inTown(x, z) ? 1 : 1.35;
-      if (push > 0.05) c += 0.5;
+      if (push > 0.05) { c += 0.5; ox[i] = out[0] - x; oz[i] = out[1] - z; }
       if (heightAt(x, z) < -0.35 && deckHeight(x, z) === -Infinity) c += 1.4;
     }
   }
@@ -52,8 +54,7 @@ export function passableStep(x0, z0, x1, z1) {
   return !(d > 0.01 && up / d > 1.6);
 }
 // (x0,z0) 에서 곧장 걸어가면 (x1,z1) 에 닿는가. 실제 이동과 같은 방식으로 미리 걸어 본다
-export function canWalkStraight(x0, z0, x1, z1) {
-  const step = 0.5;          // 가장 얇은 벽(주막 0.32m)의 절반에 몸 반지름을 더한 것보다 짧아야 벽을 건너뛰지 않는다
+export function canWalkStraight(x0, z0, x1, z1, step = 0.5) {      // 기본 0.5: 가장 얇은 벽(주막 0.32m)의 절반에 몸 반지름을 더한 것보다 짧아야 벽을 건너뛰지 않는다
   const len = Math.hypot(x1 - x0, z1 - z0);
   let x = x0, z = z0;
   for (let n = Math.ceil(len / step) + 2; n > 0; n--) {
@@ -88,12 +89,12 @@ export class PathSearch {
     this.heapF = []; this.heapI = [];
     this.done = false; this.path = null; this.count = 0;
     let s = cellOf(fx, fz);
-    if (cellCost(s) < 0) {           // 벽에 붙어 서 있으면 가까운 빈 칸에서 시작한다
+    if (cellCost(s) < 0 || !canWalkStraight(fx, fz, px(s), pz(s))) {           // 벽에 붙어 서 있거나 칸 가운데가 담 너머면, 걸어서 닿는 가까운 칸에서 시작한다
       let best = -1, bd = 1e9;
       for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
         const i = s + dx + dz * N;
         if (i < 0 || i >= ALL || cellCost(i) < 0) continue;
-        const d = Math.hypot(cx(i) - fx, cz(i) - fz);
+        const d = Math.hypot(px(i) - fx, pz(i) - fz) + (canWalkStraight(fx, fz, px(i), pz(i)) ? 0 : 50);
         if (d < bd) { bd = d; best = i; }
       }
       if (best >= 0) s = best;
@@ -145,7 +146,7 @@ export class PathSearch {
       const i = this._pop();
       if (shut[i] === id) continue;
       shut[i] = id;
-      const x = cx(i), z = cz(i);
+      const x = px(i), z = pz(i);
       if (Math.hypot(x - this.to.x, z - this.to.z) <= this.r) { this._finish(i); return; }
       const ix = i % N, g0 = groundAt(x, z), gi = gs[i];
       for (const [dx, dz, w] of DIRS) {
@@ -154,7 +155,7 @@ export class PathSearch {
         if (j < 0 || j >= ALL || shut[j] === id) continue;
         let c = cellCost(j);
         if (c < 0 || (this.bad && this.bad.has(j))) continue;
-        const nx = cx(j), nz = cz(j);
+        const nx = px(j), nz = pz(j);
         for (const d of this.danger) if (Math.hypot(nx - d.x, nz - d.z) < d.r * 0.85) { c += 1.6; break; }
         const rise = (groundAt(nx, nz) - g0) / (w * C);
         if (rise > SLOPE) continue;
@@ -172,9 +173,9 @@ export class PathSearch {
 
   _finish(i) {
     let p = [];
-    for (let k = i; k >= 0; k = from[k]) p.push([cx(k), cz(k)]);
+    for (let k = i; k >= 0; k = from[k]) p.push([px(k), pz(k)]);
     p.reverse();
-    if (p.length > 1) p.shift();       // 지금 서 있는 칸의 가운데로 되돌아가지 않는다
+    if (p.length > 1 && canWalkStraight(this.fx, this.fz, ...p[1])) p.shift();       // 지금 서 있는 칸의 가운데로 되돌아가지 않는다
     // 곧은 구간은 하나로 합친다
     const q = []; p = centred(p, this.fx, this.fz);
     for (let k = 0; k < p.length; k++) {
@@ -207,8 +208,8 @@ export function nearestWalkable(x, z, maxR = 60) {
   for (let r = 0; r <= maxR; r += C) {
     const n = Math.max(1, Math.round((r * 2 * Math.PI) / C / 1.5));
     for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-      if (cellCost(cellOf(px, pz)) > 0) { const i = cellOf(px, pz); return { x: cx(i), z: cz(i) }; }
+      const a = (k / n) * Math.PI * 2, i = cellOf(x + Math.sin(a) * r, z + Math.cos(a) * r);
+      if (cellCost(i) > 0) return { x: px(i), z: pz(i) };
     }
   }
   return null;

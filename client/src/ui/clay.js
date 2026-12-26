@@ -27,7 +27,7 @@ export class Clay {
     this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.mode === 'kiln') return this.puff(); if (this.mode === 'wheel') { this.ptr = at(e); this.pid = e.pointerId; this.cv.setPointerCapture?.(e.pointerId); this.touched = true; } }); this.cv.addEventListener('pointermove', (e) => { if (this.ptr && e.pointerId === this.pid) this.ptr = at(e); });
     for (const k of ['pointerup', 'pointercancel']) this.cv.addEventListener(k, (e) => { if (e.pointerId === this.pid) this.ptr = null; });
     this.keys = (e) => { if (e.code === 'Escape') this.leave(); else if (e.code === 'Space' && this.mode === 'kiln') { e.preventDefault(); if (!e.repeat) this.puff(); } e.stopPropagation(); }; window.addEventListener('keydown', this.keys, true); this.fit = () => this._fit(); window.addEventListener('resize', this.fit);
-    this.offs = [['clay', (m) => this.on(m)], ['inv', () => { if (this.mode === 'pick') this.draw(); }], ['life', () => { if (this.mode === 'pick') this.draw(); }], ['close', () => this.close()]].map(([k, f]) => events.on(k, f)); game.clay = this; this.draw(); this._fit(); this.frame = this.frame.bind(this); this.raf = requestAnimationFrame(this.frame);
+    this.offs = [['clay', (m) => this.on(m)], ['inv', () => { if (this.mode === 'pick') this.draw(); }], ['life', () => { if (this.mode === 'pick') this.draw(); }], ['close', () => { this.o.onClose = null; this.close(); }]].map(([k, f]) => events.on(k, f)); game.clay = this; this.draw(); this._fit(); this.frame = this.frame.bind(this); this.raf = requestAnimationFrame(this.frame);
   }
   get lv() { return state.life?.clay?.lv || 1; }
   get easy() { return hasPerk(state.life, 'clay', 0) ? 0.018 : 0; }
@@ -42,7 +42,7 @@ export class Clay {
   on(m) {
     if (m.s === 'wheel') { this.mode = 'wheel'; this.t0 = performance.now(); this.prof = LUMP.slice(); this.touched = false; this.warn = 0; this.game.sfx.play('charge'); this.draw(); }
     else if (m.s === 'shape') { this.mode = 'paint'; this.a100 = m.a; this.glaze = GLAZES[this.glaze].lv <= this.lv ? this.glaze : 'ash'; this.pop(m.a >= 88 ? '본에 꼭 맞습니다!' : m.a >= 66 ? '모양이 곱습니다' : '제멋이 있습니다', `모양 ${m.a}점`, m.a >= 88 ? '#ffd86a' : '#e8f0ff'); this.draw(); this.show(); }
-    else if (m.s === 'kiln') { this.mode = 'kiln'; this.view?.hide(); this.wide = m.wide || 0; this.K = newKiln(); this.puffs = []; this.want = false; this.t0 = performance.now(); this.draw(); this.game.sfx.play('swell'); }
+    else if (m.s === 'kiln') { this.mode = 'kiln'; this.res = null; this.view?.hide(); this.wide = m.wide || 0; this.K = newKiln(); this.puffs = []; this.want = false; this.t0 = performance.now(); this.draw(); this.game.sfx.play('swell'); }
     else if (m.s === 'done') { this.res = m; this.openAt = Math.max(this.t + 0.2, (this.shut || 0) + 1.3); }
     else if (m.s === 'end') { this.mode = 'pick'; if (m.why) this.game.hud.toast(m.why, 'warn'); this.draw(); }
   }

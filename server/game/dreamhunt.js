@@ -22,7 +22,7 @@ import { canAddAll, addItem, countItem, removeItem } from './inventory.js';
 import { nearNpc, questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
-import { releaseForm } from './form.js';
+import { releaseForm, backPoint } from './form.js';
 import { isInt, r2 } from './util.js';
 
 const BOARD_MAX = 50;
@@ -95,7 +95,7 @@ function begin(world, list, d) {
     const p = mem.p;
     world.runByChar.set(p.charId, run);
     releaseForm(world, p, 'move');
-    p.run = run; p.mem = mem; p.phoenixUsed = false; p.ret = { x: p.x, z: p.z, r: p.r };
+    p.run = run; p.mem = mem; p.phoenixUsed = false; p.ret = backPoint(p);
   }
   restart(world, run, d);
   for (const { p } of run.mem) world.savePlayer(p);
@@ -169,7 +169,7 @@ function win(world, run) {
     const gold = Math.round(r.gold * (1 + p.stats.mods.gold)), was = { best: h.best, b: h.b, d: h.d, t: h.t };
     h.w |= 1 << (d - 1); h.best = Math.max(h.best, d); h.b |= 1 << run.dream.n;
     if (d > h.d || (d === h.d && sec < h.t)) { h.d = d; h.t = sec; }
-    const got = giveItems(world, p, items);
+    const got = giveItems(world, p, items, '쇠동이의 꿈에서 얻은 것');
     p.gold += gold;
     world.sendGold(p); world.sendInv(p);
     record(world, p, d, sec);
@@ -206,9 +206,10 @@ export function leaveHunt(world, p, why = 'quit') {
 }
 function detach(world, run, mem) {
   run.mem = run.mem.filter((x) => x !== mem);
-  world.runByChar.delete(mem.cid);
+  if (world.runByChar.get(mem.cid) === run) world.runByChar.delete(mem.cid);
   mem.p = null;
   if (!run.mem.length) return closeRun(world, run);
+  if (run.state === 'over' && here(run).length) tell(world, here(run)[0].p, { s: 'lead' });      // 이끌던 사람이 떠나면 다음 사람이 고른다
   if (run.state === 'fight' && here(run).length && !run.mem.some((x) => x.p && !x.down)) lose(world, run, 'dead');
 }
 export function huntLeaveWorld(world, p) {
@@ -228,9 +229,10 @@ export function huntJoinWorld(world, p, run) {
     if (run.fk) run.fk += d; if (run.fallen) run.fallen.at += d;
   }
   mem.p = p; mem.left = 0;
-  p.run = run; p.mem = mem; p.phoenixUsed = true; p.ret = { x: p.x, z: p.z, r: p.r };
+  p.run = run; p.mem = mem; p.phoenixUsed = true; p.ret = backPoint(p);
   world.teleport(p, ALTAR.x, ALTAR.z + 9, Math.PI, run.grid);
   recalc(p); world.sendStats(p);
+  p.graceUntil = Math.max(p.graceUntil, now + 4000);
   tell(world, p, inMsg(run));
   if (run.state === 'fight') { tell(world, p, { s: 'go', until: run.until, ids: [...run.bosses].map((m) => m.id) }); if (run.rg) tell(world, p, ringMsg(run)); }
 }

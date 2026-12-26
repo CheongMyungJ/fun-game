@@ -859,7 +859,7 @@ export const NPCS = [
   npc('merchant_reed', '도래', '떠돌이 장수', null, 341.8, -58.2, 2.2, ['shop', 'quest'], 'merchant', 'general3'),
 ];
 // 이 임무를 마친 사람에게만 보이는 이(after)
-export const npcHere = (n, done) => (!n.after || done.includes(n.after)) && (!n.until || !done.includes(n.until));
+export const npcHere = (n, done) => (!n.after || done.includes(n.after)) && (!n.until || ![].concat(n.until).every((id) => done.includes(id)));
 // 배를 타고 바다를 건넌다: 뱃사공 → 닿는 곳
 export const FERRY = {
   ferry_naru: { to: 'ferry_hin', town: 'hin', x: 0, z: -634, r: P },
@@ -870,6 +870,9 @@ export const FERRY = {
   boat_dusk: { to: 'boat_star', town: 'star', x: 0.8, z: -2038.4, r: P, need: 'm37', lv: MIRI.lv, by: 'moon' },      // 하늘에서 내려온 달배
   boat_star: { to: 'boat_dusk', town: 'susu', x: 3.2, z: -1458.4, r: P, by: 'moon' },
 };
+// 그 땅에 건너갈 수 있는가(0 범의 땅, 1 흰뫼, 2 해거름, 3 미리내). done: 마친 임무
+export const landOpen = (n, lv, done) => n === 0 || (n === 1 ? lv >= NORTH.lv : n === 2 ? lv >= DUSK.lv && done.includes(FERRY.kkachi_hin.need) : lv >= MIRI.lv && done.includes(FERRY.boat_dusk.need));
+export const openLand = (lv, done) => [3, 2, 1].find((n) => landOpen(n, lv, done)) || 0;
 export const ferryTo = (f) => TOWN_BY_ID[f.town].name;
 // 땅 from 에서 땅 to 로 가려면 지금 만나야 할 사람. done: 마친 임무(없으면 따지지 않는다)
 export function ferryman(from, to, done = null) {
@@ -907,7 +910,7 @@ NPCS.push(
 // 새로 드러난 땅의 사람들
 NPCS.push(
   npc('light_tail', '불씨 영감', '범꼬리 등대지기', null, -491.6, 188.6, 2.2, ['quest'], 'fisher', null, '범꼬리 등대'),
-  { ...npc('salt_kim', '간수', '소금장이', null, -312.8, 435.4, P, ['quest'], 'groom', null, '소금밭'), until: 'p7' },
+  { ...npc('salt_kim', '간수', '소금장이', null, -312.8, 435.4, P, ['quest'], 'groom', null, '소금밭'), until: ['p3', 'p7'] },
   { ...npc('salt_dad', '간수', '방패의 아버지', null, -72.4, 453.4, 2.4, [], 'groom', null, '연 언덕'), after: 'p7' },
   npc('kite_kid', '방패', '연 날리는 아이', null, -70, 451.6, 2.6, ['quest'], 'child', null, '연 언덕'),
   npc('goat_man', '바위솔', '산양 치는 이', null, -374.6, -908.6, 0.6, ['quest'], 'groom', null, '산양 고원'),

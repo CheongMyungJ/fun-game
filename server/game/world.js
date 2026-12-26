@@ -27,6 +27,7 @@ import { updateTrials, trialJoinWorld, trialLeaveWorld, trialState, restoreTrial
 import { updateDungeons } from './dungeon.js';
 import { proJoinWorld } from './prologue.js';
 import { updateEvents, eventMsg } from './events.js';
+import { rollNm } from '../../shared/nightmarket.js';
 import { updateNight, marketMsg } from './nightmarket.js';
 import { jineInit, jineTick, jineSecond } from './jine.js';
 import { updateArts, clearArts } from './arts.js';
@@ -500,7 +501,7 @@ export class World {
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;
-      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
+      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollNm(p.nm, now)) this.send(p, { t: 'nm', s: 'set', nm: p.nm }); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
     }
 
     for (const p of this.players.values()) {

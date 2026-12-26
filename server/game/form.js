@@ -75,6 +75,7 @@ export function releaseForm(world, p, why = '') {
     world.teleport(p, p.safe[0], p.safe[1]);
     if (why !== 'dead') world.sys(p, waterAt(p.x, p.z) ? '물가로 나왔습니다.' : '둔갑이 풀려 발 디딜 데로 돌아왔습니다.', 'info');
   }
+  if (why !== 'move') p.safe = null;
 }
 export const formHurt = (world, p) => { if (p.form && p.form !== 'beom') releaseForm(world, p, 'hurt'); };
 
@@ -215,6 +216,12 @@ function find(world, p, id) {
   if (s.k === 'den') p.scent = null;
   grantSecret(world, p, s);
 }
+// 다른 공간에 들어가기 전에 적어 두는 돌아올 자리. 둔갑한 채 물 위나 물속에 있었다면 마지막으로 발을 디딘 땅으로 돌아온다
+export function backPoint(p) {
+  const at = p.safe && !standable(p.x, p.z) ? p.safe : [p.x, p.z];
+  if (!p.form) p.safe = null;
+  return { x: at[0], z: at[1], r: p.r };
+}
 export function grantSecret(world, p, s) {
   if (p.dos.s.includes(s.id)) return false;
   const before = p.dos.s.length;
@@ -223,7 +230,7 @@ export function grantSecret(world, p, s) {
   p.gold += gold;
   sendDos(world, p);
   world.send(p, { t: 'secret', id: s.id, n });
-  world.send(p, { t: 'loot', items: giveItems(world, p, [{ id: 'essence', n: 4 + Math.floor(lv / 5) }]), gold, xp });
+  world.send(p, { t: 'loot', items: giveItems(world, p, [{ id: 'essence', n: 4 + Math.floor(lv / 5) }], '숨은 자리를 찾은 상'), gold, xp });
   world.sendGold(p); world.sendInv(p);
   addXp(world, p, xp);
   const got = PERKS.find((q) => q.n > before && q.n <= n);

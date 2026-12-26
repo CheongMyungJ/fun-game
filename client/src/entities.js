@@ -24,7 +24,7 @@ import { eliteGlow, coldMist, darkMist } from './combatfx.js';
 import { unmask, crashDown } from './reedfx.js';
 import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES, SPAWNS, npcHere } from '@shared/world.js';
-import { QUESTS } from '@shared/quests.js';
+import { QUESTS, questOpen } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM, ST_SHADE, ST_LUMP } from '@shared/protocol.js';
 import { RUN_SPEED } from '@shared/constants.js';
@@ -873,9 +873,9 @@ export class Entities {
           if (done) { mark = '?'; cls = 'ready'; break; }
           if (!mark) { mark = '?'; cls = 'wait'; }
         } else if (quest.rep) {      // 날마다 다시 받는 부탁은 다른 빛깔로
-          if (!prog && !mark && me && quest.giver === ent.npc.id && me.lv >= quest.lv && q.rep?.[quest.id] !== day) { mark = '!'; cls = 'rep'; }
+          if (!prog && !mark && me && quest.giver === ent.npc.id && me.lv >= quest.lv && questOpen(quest, q.done) && q.rep?.[quest.id] !== day) { mark = '!'; cls = 'rep'; }
         } else if (!prog && me && quest.giver === ent.npc.id && !q.done.includes(quest.id)
-          && me.lv >= quest.lv && (!quest.prereq || q.done.includes(quest.prereq))) {
+          && me.lv >= quest.lv && questOpen(quest, q.done)) {
           if (cls !== 'ready') { mark = '!'; cls = 'offer'; }
         }
       }

@@ -284,6 +284,7 @@ button.itile:active { filter: brightness(1.3); }
 .q-obj { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--fill); }
 .q-obj > span { flex: 1; min-width: 0; font-size: 12.5px; }
 .q-obj .bar { flex: 0 0 96px; }
+.q-low { display: block; margin-top: 2px; font-size: 11px; color: #ffb27a; }
 .q-obj.done > span { color: var(--good); }
 .q-obj.done > span::before { content: '✔ '; }
 .q-rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; }

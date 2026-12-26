@@ -3,12 +3,14 @@ import { MONSTERS } from './monsters.js';
 import { mulberry32 } from './noise.js';
 import { xpShare } from './pace.js';
 import { MAX_LEVEL } from './constants.js';
+import { SPAWNS, landNo } from './world.js';
 
 export { dayKey, msToNextDay } from './day.js';
 
 // 레벨에 맞는 사냥감
 const HUNTS = [[1, 'imp'], [3, 'boar'], [5, 'wolf'], [7, 'dokkaebi'], [9, 'jangseung'], [10, 'potcrab'], [12, 'fox'], [14, 'imugi'], [16, 'statue'], [18, 'shadowtiger'], [22, 'yacha'], [24, 'geuseundae'], [25, 'heojaebi'], [26, 'bulgae'], [27, 'gale'], [28, 'susal'], [29, 'topge'], [30, 'nundo'], [31, 'snowman'], [32, 'frostwolf'], [33, 'changgwi'], [34, 'toad'], [35, 'icedeer'], [35, 'walrus'], [36, 'ram'], [37, 'spearman'], [38, 'bowman'], [38, 'yagwang'], [38, 'gamneo'], [39, 'redfly'], [39, 'moonrabbit'], [39, 'ropesnake'], [40, 'mimictiger'], [40, 'sunpuppet'], [40, 'longman'], [41, 'starling'], [42, 'starox'], [43, 'jelly'], [44, 'dolman'], [44, 'bonefish'], [45, 'silkspider'], [45, 'bellghost'], [46, 'crowman'], [47, 'glasshog'], [48, 'murk'], [49, 'eyelamp']];
 
+const LAND = {}; for (const s of SPAWNS) LAND[s.m] = Math.min(LAND[s.m] ?? 9, landNo(s.z));      // 사냥감이 사는 땅
 function seedOf(day) { let h = 7; for (const c of day) h = (h * 31 + c.charCodeAt(0)) | 0; return h >>> 0; }
 
 // 오늘의 나들이: 여러 놀 거리 가운데 그 사람이 이미 할 수 있는 것 하나. 무엇이 될지는 서버가 날이 바뀔 때 고른다(can: 고를 수 있나. 캐릭터의 저장 자료를 본다)
@@ -28,12 +30,12 @@ export const OUTINGS = {
 export const OUTING_IDS = Object.keys(OUTINGS);
 // 어제 한 것은 되도록 피한다
 export function pickOuting(p, was = '', rnd = Math.random) { const can = OUTING_IDS.filter((k) => OUTINGS[k].can(p)), l = can.length > 1 ? can.filter((k) => k !== was) : can; return l[Math.floor(rnd() * l.length)] || ''; }
-// 저장된 오늘의 일 { day, lv, o 나들이, p, c, b } 의 목록
-export const dailyOf = (d) => dailyQuests(d.day, d.lv, d.o);
+// 저장된 오늘의 일 { day, lv, o 나들이, z 그날 갈 수 있던 가장 먼 땅, p, c, b } 의 목록
+export const dailyOf = (d) => dailyQuests(d.day, d.lv, d.o, d.z);
 
-export function dailyQuests(day, lv, out = '') {
+export function dailyQuests(day, lv, out = '', land = 3) {
   const rnd = mulberry32(seedOf(day));
-  const near = HUNTS.filter(([l]) => l <= lv);
+  const near = HUNTS.filter(([l, m]) => l <= lv && LAND[m] <= land);
   const pick = near[Math.max(0, near.length - 1 - (lv >= 18 ? Math.floor(rnd() * 3) : near.length > 1 ? Math.floor(rnd() * 2) : 0))][1];
   const life = lv < 3
     ? [{ type: 'gather', n: 6 }, { type: 'fish', n: 3 }]

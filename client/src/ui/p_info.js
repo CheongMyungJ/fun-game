@@ -1,9 +1,10 @@
 // 임무(퀘스트)·생활 패널
 import { josa } from '@shared/josa.js';
 import { state, countItem, serverNow } from '../state.js';
+import { lowLife } from '../nav.js';
 import { net } from '../net.js';
 import { xpText } from './vigor.js';
-import { QUESTS, QUEST_BY_ID, objectiveLabel, questReward } from '@shared/quests.js';
+import { QUESTS, QUEST_BY_ID, objectiveLabel, questOpen, questReward } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ITEMS, RECIPES } from '@shared/items.js';
 import { NPC_BY_ID, npcPlace, NODE_TYPES } from '@shared/world.js';
@@ -37,7 +38,7 @@ export function questAvailable(q, ignoreLevel) {
   const qs = state.quests;
   if ((q.id in (qs.active || {})) || (qs.done || []).includes(q.id)) return false;
   if (q.rep && qs.rep?.[q.id] === dayKey(serverNow())) return false;
-  if (q.prereq && !(qs.done || []).includes(q.prereq)) return false;
+  if (!questOpen(q, qs.done || [])) return false;
   return ignoreLevel || state.me.lv >= q.lv;
 }
 export function rewardRow(q) {
@@ -58,9 +59,9 @@ export function objectiveRows(q) {
   if (!q.obj.length) return h('div', { class: 'q-objs' }, h('div', { class: 'q-obj' }, h('span', null, `${NPC_BY_ID[q.turnIn].name}에게 찾아가기`)));
   const prog = questProgress(q);
   return h('div', { class: 'q-objs' }, q.obj.map((o, i) => {
-    const [a, b] = prog[i];
+    const [a, b] = prog[i]; let low;
     return h('div', { class: 'q-obj' + (a >= b ? ' done' : '') },
-      h('span', null, objectiveLabel(o)), bar(a / b, 'obj', `${a} / ${b}`));
+      h('span', null, objectiveLabel(o), a < b && (low = lowLife(o)) ? h('small', { class: 'q-low' }, `${LIFE_NAMES[low.life]} Lv ${low.lv} 필요 · 지금 Lv ${low.now}`) : null), bar(a / b, 'obj', `${a} / ${b}`));
   }));
 }
 

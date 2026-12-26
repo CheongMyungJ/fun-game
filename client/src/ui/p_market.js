@@ -41,7 +41,7 @@ export function marketPanel(ctx, first) {
     return h('div', { class: 'two mk' }, h('div', { class: 'mk-left' }, bar, cats, h('div', { class: 'row-list scroll', 'data-scroll': 'mkb' }, rows)), cur ? renderPick(cur) : detailBox('mkd', itemDetail(null, { emptyText: '물건을 누르면 자세한 내용이 보입니다.' })));
   }
   function renderPick(r) {
-    const me = state.me, def = ITEMS[r.it.id], at = ctx.game?.getPlayerPos?.() || me, town = !state.run && !!inTown(at.x, at.z);
+    const me = state.me, def = ITEMS[r.it.id], at = ctx.game?.getPlayerPos?.() || me, town = !state.run && !state.room && !!inTown(at.x, at.z);
     const max = Math.max(1, Math.min(r.it.n || 1, Math.floor(me.gold / r.price)));
     qty = Math.min(qty, max);
     const total = h('b', null), btn = h('button', { class: 'btn gold', onclick: () => { busy = true; net.send({ t: 'mkBuy', id: r.id, n: qty, price: r.price }); ctx.refresh(); } }, '사기');

@@ -1,17 +1,18 @@
 // 일일 의뢰와 출석 보상
 import { dayKey, dailyOf, dailyBonus, pickOuting, OUTINGS, ATTENDANCE } from '../../shared/daily.js';
 import { ITEMS } from '../../shared/items.js';
+import { openLand } from '../../shared/world.js';
 import { MAX_LEVEL } from '../../shared/constants.js';
 import { canAddAll } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
 import { isInt, clamp } from './util.js';
 
-export const newDaily = (day, lv, o = '') => ({ day, lv, o, p: [0, 0, 0, 0], c: [0, 0, 0, 0], b: 0 });
+export const newDaily = (day, lv, o = '', z = 3) => ({ day, lv, o, z, p: [0, 0, 0, 0], c: [0, 0, 0, 0], b: 0 });
 
 export function sanitizeDaily(d) {
   if (!d || typeof d !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(d.day)) return null;
   const nums = (a, max) => [0, 1, 2, 3].map((i) => clamp((Array.isArray(a) ? a[i] : 0) | 0, 0, max));
-  return { day: d.day, lv: clamp(d.lv | 0, 1, MAX_LEVEL), o: typeof d.o === 'string' && Object.hasOwn(OUTINGS, d.o) ? d.o : '', p: nums(d.p, 9999), c: nums(d.c, 1), b: d.b ? 1 : 0 };
+  return { day: d.day, lv: clamp(d.lv | 0, 1, MAX_LEVEL), o: typeof d.o === 'string' && Object.hasOwn(OUTINGS, d.o) ? d.o : '', z: Number.isInteger(d.z) ? clamp(d.z, 0, 3) : 3, p: nums(d.p, 9999), c: nums(d.c, 1), b: d.b ? 1 : 0 };
 }
 export function sanitizeAtt(a) {
   if (!a || typeof a !== 'object') return { day: '', n: 0 };
@@ -24,7 +25,7 @@ export function attState(p, now) { return { n: p.att.n, can: p.att.day !== dayKe
 export function rollDaily(p, now) {
   const day = dayKey(now);
   if (p.daily && p.daily.day === day) return false;
-  p.daily = newDaily(day, p.lv, pickOuting(p, p.daily?.o));
+  p.daily = newDaily(day, p.lv, pickOuting(p, p.daily?.o), openLand(p.lv, p.q.done));
   return true;
 }
 

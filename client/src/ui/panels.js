@@ -121,6 +121,7 @@ export function closePanels() {
 // 게임에서 나가거나 연결이 끊겼을 때: 창, 신청 알림, 입력 창을 모두 치운다(한 번만 보여 주는 복구 코드는 남긴다)
 export function resetPanels() {
   closePanels();
+  events.emit('close');      // 창 밖에서 화면을 통째로 쓰는 것(모루·물레)도 함께 걷는다
   hideAsk();
   for (const el of document.querySelectorAll('body > .dlg-wrap:not(.top)')) el.remove();
 }
@@ -254,6 +255,7 @@ function onTrial(msg) {
 }
 function onHunt(msg) {
   huntMsg(msg); if (!root) return;
+  if (msg.s === 'lead') { if (state.run) state.run.lead = 1; if (cur?.name === 'huntEnd') softRefresh(); }
   if (msg.s === 'in' && ask?.kind === 'trial') hideAsk();
   if (msg.s === 'made' || msg.s === 'woke') notice(msg.s === 'made' ? `${itemLabel(msg.it)}! 쇠동이가 따끈한 것을 뱉어 냈습니다.` : `전설로 깨어났습니다: ${itemLabel(msg.it)}`, 'good');
   if (msg.s !== 'req') return;

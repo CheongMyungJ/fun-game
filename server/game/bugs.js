@@ -5,7 +5,7 @@ import { walkable, inTown, landNo, terrainHeight } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ITEMS } from '../../shared/items.js';
 import { josa } from '../../shared/josa.js';
-import { addItem, freeSlots } from './inventory.js';
+import { addItem, canAddAll } from './inventory.js';
 import { addLifeXp, stopLife } from './life.js';
 import { addXp } from './rewards.js';
 import { createPawn, removePawn, setProp } from './pawns.js';
@@ -27,7 +27,7 @@ function spotRound(x, z, a, b) {
 export function spawnBug(world, p, k = null, ring = HUNTBUG.ring) {
   k ||= rollBug(landNo(p.z), world.dayTime(), world.weather(p.x, p.z).k, (p.life.bug && hasPerk(p.life, 'bug', 2) ? 2 : 1) * (ring[0] < 6 ? HUNTBUG.honey.rare : 1));
   const at = k && spotRound(p.x, p.z, ring[0], ring[1]); if (!at) return null;
-  const e = createPawn(world, { kind: 'o', type: 'b:' + k, ...at, r: randRange(-3, 3), rad: 0.3, name: BUGS[k].name, only: (q) => q === p, use: () => netUp(world, p, e), can: () => (p.net ? '이미 채를 들고 있습니다.' : freeSlots(p.inv) < 1 ? '가방이 가득 찼습니다.' : null) });
+  const e = createPawn(world, { kind: 'o', type: 'b:' + k, ...at, r: randRange(-3, 3), rad: 0.3, name: BUGS[k].name, only: (q) => q === p, use: () => netUp(world, p, e), can: () => (p.net ? '이미 채를 들고 있습니다.' : !canAddAll(p.inv, [{ id: bugItem(k), n: 1 }]) ? '가방이 가득 찼습니다.' : null) });
   Object.assign(e, { bug: k, cm: rollCm(k), scare: 0, hops: 0, end: world.now + HUNTBUG.life * 1000, move: null });
   (p.bugs ||= []).push(e); return e;
 }

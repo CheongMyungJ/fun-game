@@ -90,7 +90,7 @@ export function finishSoothe(world, p, id) {
   const fresh = !!wan && !p.tr.w.includes(id), s = real || wan, gift = soulGift(p.lv, fresh), full = fresh || p.tr.r + p.tr.d.length < SOUL.day, xp = Math.round(xpShare(p.lv) * gift.xp * (full ? 1 : 0.3)), gold = full ? gift.gold : Math.round(gift.gold * 0.3);
   if (wan) { p.tr.d.push(id); if (fresh) { p.tr.w.push(id); p.tr.nw.push(id); countDeed(world, p, 'wander', p.tr.w.length); } } else p.tr.r++;
   p.tr.n++;
-  const items = giveItems(world, p, full ? gift.items.map(([i, n]) => ({ id: i, n })) : []);
+  const items = giveItems(world, p, full ? gift.items.map(([i, n]) => ({ id: i, n })) : [], '넋이 두고 간 것');
   p.gold += gold; world.sendGold(p); world.sendInv(p);
   world.send(p, { t: 'tr', s: 'done', id, tr: p.tr, fresh: fresh ? 1 : 0, gold, xp, items, who: real ? real.n : undefined });
   addXp(world, p, xp); addBuff(world, p, { id: SOUL_BUFF.id, name: SOUL_BUFF.name, ...SOUL_BUFF.buff }, SOUL_BUFF.min * 60);

@@ -7,7 +7,7 @@ import { EQUIP_SLOTS, LIFE_NAMES } from '../../shared/constants.js';
 import { nearNpc, questCredit } from './quests.js';
 import { addItem, removeItem, countItem, cloneInv, removeFromSlot, canAddAll } from './inventory.js';
 import { addLifeXp } from './life.js';
-import { recalc } from './player.js';
+import { recalc, refreshLook } from './player.js';
 import { salvageYield, rerollCost, rerollLine, optionText, wakeOptions, uniquesFor, STAR_WAKE, canStarWake, ESSENCE } from '../../shared/gear.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
@@ -107,7 +107,7 @@ function marketMsg(world, p, town) {
     t: 'market', town,
     goods: TRADE_GOODS.map((id) => {
       const here = ITEMS[id].origin === town;
-      return { id, buy: here ? tradeBuyPrice(id) : null, sell: tradeSellPrice(id, town, demandFactor(m.sold[town][id]), lv), stock: here ? m.stock[id] : null, sold: here ? 0 : m.sold[town][id] };
+      return { id, buy: here ? tradeCost(id, p.life) : null, sell: tradeSellPrice(id, town, demandFactor(m.sold[town][id]), lv), stock: here ? m.stock[id] : null, sold: here ? 0 : m.sold[town][id] };
     }),
   };
 }
@@ -147,6 +147,7 @@ export function handleHaggle(world, p, msg) {
   const npc = traderNpc(world, p, msg.npc); if (!npc || !isInt(msg.slot, 0, p.inv.length - 1) || p.dead) return;
   const it = p.inv[msg.slot], def = it && ITEMS[it.id]; if (!def || def.type !== 'trade' || def.origin === npc.town || !isInt(msg.n, 1, it.n)) return;
   const H = (p.hag ||= {}), g = (H[npc.id] ||= newHaggle(p.life)), say = (e) => world.send(p, { t: 'hag', mood: moodOf(g), up: Math.round(g.up * 1000) / 1000, end: closing(g), n: g.n, tea: g.tea, bust: g.bust ? 1 : 0, ...e });
+  if (g.id !== it.id || g.q !== msg.n) { if (!g.bust) g.up = 0; g.id = it.id; g.q = msg.n; }      // 하나만 놓고 값을 올린 뒤 한 짐을 넘기지 못하게, 물건이나 수를 바꾸면 부르던 값은 처음으로
   if (msg.a === 'on') return say();
   if (msg.a === 'up' && isInt(msg.i, 0, RAISE.length - 1)) {
     const R = RAISE[msg.i]; if (R.need) { if (g.tea) return; if (!removeItem(p.inv, R.need, 1)) return world.sys(p, `${josa(ITEMS[R.need].name, '이')} 없습니다.`, 'warn'); world.sendInv(p); }
@@ -248,7 +249,7 @@ export function handlePass(world, p, msg) {
   countDeed(world, p, 'enh', b.e);
   world.savePlayer(p);
 }
-function wornChanged(world, p) { const k = p.hp / p.stats.mhp; world.sendEq(p); recalc(p); p.hp = Math.max(1, Math.min(p.stats.mhp, p.stats.mhp * k)); world.sendStats(p); world.sendHp(p); }
+function wornChanged(world, p) { refreshLook(world, p); const k = p.hp / p.stats.mhp; world.sendEq(p); recalc(p); p.hp = Math.max(1, Math.min(p.stats.mhp, p.stats.mhp * k)); world.sendStats(p); world.sendHp(p); }
 
 // ---------------------------------------------------------------- 별 깨우기: 영웅 등급의 별빛 장비를 별쇠로 전설까지. u: 고른 고유 능력
 export function handleStarWake(world, p, msg) {
