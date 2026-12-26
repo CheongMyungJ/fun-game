@@ -31,8 +31,8 @@ test('자동 정리: 사냥에서 주울 때와 가방을 한꺼번에', () => {
   const { keep, did } = tidyLoot(p, [g('w_sword_2'), g('w_sword_6'), { id: 'boar_hide', n: 2 }, g('a_body_1', 3)]); assert.deepEqual(keep.map((x) => x.id), ['w_sword_6', 'boar_hide', 'a_body_1']); assert.equal(did.n, 1); assert.equal(did.gold, sellValue(g('w_sword_2')));
   // 백 마리를 잡아도 일반·고급 장비는 가방에 들어오지 않고, 엽전으로 들어온다
   for (const k in p.eq) p.eq[k] = g(p.eq[k].id.replace('_4', '_7'), 2);
-  p.inv.fill(null); s.clear(p); let sold = 0; for (let i = 0; i < 220; i++) { const m = s.mob('yacha', p.x + 2, p.z); m.dmgBy.set(p.id, m.def.hp); killMonster(s.w, m, p); }
-  const L = s.got(p, 'loot'); for (const m of L) sold += m.tidy?.n || 0; assert.ok(sold > 3, `${sold}`); assert.ok(p.inv.every((it) => !it || ITEMS[it.id].type !== 'equip' || !tidies(p.tidy, it, p.eq, p.classId)));
+  p.inv.fill(null); s.clear(p); let sold = 0; for (let i = 0; i < 900; i++) { const m = s.mob('yacha', p.x + 2, p.z); m.dmgBy.set(p.id, m.def.hp); killMonster(s.w, m, p); }
+  const L = s.got(p, 'loot'); for (const m of L) sold += m.tidy?.n || 0; assert.ok(sold > 6, `${sold}`); assert.ok(p.inv.every((it) => !it || ITEMS[it.id].type !== 'equip' || !tidies(p.tidy, it, p.eq, p.classId)));
   // 지금 정리: 설정과 따로 고른 규칙으로 가방을 비운다
   p.inv.fill(null); p.inv[0] = g('w_sword_2'); p.inv[1] = g('a_head_1', 2); p.inv[2] = g('w_sword_2', 0, { e: 2 }); p.inv[3] = { id: 'pot_hp1', n: 4 }; const gold = p.gold; s.clear(p);
   s.send(p, { t: 'tidy', now: { r: 0, how: 'sell', up: 1 } }); assert.equal(p.inv[0], null); assert.ok(p.inv[1] && p.inv[2] && p.inv[3]); assert.equal(p.gold, gold + sellValue(g('w_sword_2'))); assert.equal(s.got(p, 'tidy')[0].done.n, 1);
