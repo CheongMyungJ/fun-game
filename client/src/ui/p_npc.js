@@ -13,7 +13,7 @@ import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, t
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { calfPic, npcPic } from './portrait.js';
-import { questAvailable, questComplete, rewardRow, objectiveRows } from './p_info.js';
+import { questAvailable, questComplete, rewardRow, objectiveRows, doneText } from './p_info.js';
 import { rerollTab, salvageTab, passTab, starTab, starOpen } from './p_forge.js';
 import { dyeView } from './dyeview.js';
 import { hasCostume, sideBox, costumeMirror, craftView } from './craft.js';
@@ -171,7 +171,7 @@ export function npcPanel(ctx, arg) {
     const nActive = Object.keys(state.quests.active || {}).length;
     let text, action = null;
     if (kind === 'done') {
-      text = q.done;
+      text = doneText(q);
       action = h('button', { class: 'btn gold', onclick: () => net.send({ t: 'qTurnIn', id: q.id }) }, '임무 완료');
     } else if (kind === 'new') {
       text = q.offer;

@@ -4,6 +4,7 @@ import { QUEST_BY_ID, SCENE_TYPES, RIDDLES, sceneLevel, currentObj, slayName } f
 import { MONSTERS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ST_STEALTH } from '../../shared/protocol.js';
+import { ACTS, FORKS, actMin, actEnd } from '../../shared/acts.js';
 import { josa } from '../../shared/josa.js';
 import { MATES, mateLook } from '../../shared/mates.js';
 import { createMonster, removeMonster, engage, spotNear } from './monsters.js';
@@ -11,6 +12,10 @@ import { createPawn, removePawn, setProp } from './pawns.js';
 import { partyOf, partyPlayers } from './party.js';
 import { take, carryEnd } from './dungeon.js';
 import { gridOf } from './aoi.js';
+import { stopLife } from './life.js';
+import { dismount } from './horse.js';
+import { standUp } from './inn.js';
+import { countDeed } from './deeds.js';
 import { isInt } from './util.js';
 
 const NEAR = 62, FAR = 100, REACH = 85;
@@ -20,7 +25,7 @@ const dist = (a, x, z) => Math.hypot(a.x - x, a.z - z);
 // ---------------------------------------------------------------- 함께하는 사람
 function shares(world, sc, q) {
   if (q === sc.p) return true;
-  if (sc.o.type === 'courier' || q.grid) return false;
+  if (sc.o.type === 'courier' || sc.o.type === 'act' || q.grid) return false;
   const party = partyOf(world, sc.p);
   if (!party || partyOf(world, q) !== party) return false;
   const prog = q.q.active[sc.q.id];
@@ -101,6 +106,7 @@ export function stop(world, sc, ok = false) {
   const c = sc.p.carry;
   if (c?.sc === sc) { c.lost = null; carryEnd(world, sc.p); }
   if (sc.p.riddle?.sc === sc) sc.p.riddle = null;
+  if (sc.p.act?.sc === sc) actOver(world, sc.p);
   tell(world, sc, { s: 'end', ok: ok ? 1 : 0 });
   // 마친 자리는 잠깐 두었다가 치운다
   const left = [...sc.props];
@@ -380,6 +386,22 @@ const KIND = {
     roam: (sc) => sc.p.carry?.sc === sc || !!sc.down,
   },
 
+  // 놀이로 푸는 일(shared/acts.js). 자리에 선 이에게 말을 걸면 그 사람의 화면에서 놀이가 벌어진다
+  act: {
+    spot: (o) => o.at,
+    start(world, sc) {
+      const o = sc.o, [x, z] = o.at, use = (p) => actGo(world, sc, p), can = (p) => (p.act ? '하던 놀이를 마친 뒤에 할 수 있습니다.' : '');
+      if (o.k === 'photo') { sc.hud = { txt: o.label }; return; }
+      const cast = o.cast || (o.who ? [[o.who, 0, 0]] : null), base = o.r ?? 0;
+      if (!cast) sc.e = prop(world, sc, o.prop || 'scroll', x, z, { r: base, act: o.k, use, can });
+      else for (const [w, dx, dz, r] of cast) { const e = prop(world, sc, w.prop || (w.mon ? `m:${w.mon}*${w.sc || 1}` : 'n:' + w.look), x + dx, z + dz, { r: r ?? base, name: w.name, act: o.k, use, can }); sc.e ||= e; }
+      sc.hud = { txt: o.label };
+    },
+    // 놀이하는 동안에는 다치지 않는다. 너무 오래 끌면 거둔다
+    tick(world, sc, now) { const a = sc.p.act; if (a?.sc !== sc) return; if (now - a.at > ACT_LONG || sc.p.dead) actOver(world, sc.p, 1); else sc.p.graceUntil = Math.max(sc.p.graceUntil, now + 900); },
+    roam: (sc) => sc.p.act?.sc === sc,
+  },
+
   defend: {
     spot: (o) => o.at,
     start(world, sc) {
@@ -411,6 +433,36 @@ const KIND = {
     roam: () => false,
   },
 };
+
+// ---------------------------------------------------------------- 놀이로 푸는 일
+const ACT_LONG = 300000;
+function actGo(world, sc, p) {
+  if (p.act || p.grid) return;
+  stopLife(world, p, ''); standUp(world, p); dismount(world, p, 'act');
+  p.act = { sc, at: world.now };
+  world.send(p, { t: 'act', s: 'go', id: sc.q.id, i: sc.i });
+}
+function actOver(world, p, tell) { p.act = null; if (tell) world.send(p, { t: 'act', s: 'off' }); }
+// ← { t:'act', a:'end', v? } 마쳤다(v 갈림길에서 고른 것) | 'quit' 그만두었다 | 'photo' { id } 사진을 찍었다
+export function handleAct(world, p, msg) {
+  if (msg.a === 'photo') {
+    const sc = typeof msg.id === 'string' ? world.scenes.get(keyOf(p, msg.id)) : null;
+    if (sc?.o.k !== 'photo' || sc.wait || p.dead || dist(p, sc.x, sc.z) > (sc.o.r || 30) + 4) return;
+    line(world, sc, sc.o.say); countDeed(world, p, 'act', 1); credit(world, sc); return;
+  }
+  const a = p.act; if (!a) return; const { sc } = a, o = sc.o;
+  if (msg.a === 'again') { a.at = world.now; return; }
+  if (msg.a !== 'end') return actOver(world, p);
+  if (world.scenes.get(sc.key) !== sc || p.dead) return actOver(world, p, 1);
+  // 걸린 시간과 서 있는 자리가 맞아야 한다
+  const at = actEnd(o) || o.at, far = actEnd(o) ? 9 : ACTS[o.k].field ? 60 : 14;
+  if (world.now - a.at < actMin(o) * 900 || dist(p, at[0], at[1]) > far) return actOver(world, p, 1);
+  if (o.k === 'fork') { if (!isInt(msg.v, 0, FORKS[o.id].opts.length - 1)) return; p.q.way[sc.q.id] = msg.v; }
+  actOver(world, p);
+  line(world, sc, o.say);
+  countDeed(world, p, 'act', 1);
+  credit(world, sc);
+}
 
 // 수수께끼의 답을 들었을 때 하는 말(장승 말고 다른 이)
 const WISE = {

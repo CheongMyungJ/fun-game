@@ -64,7 +64,7 @@ function henGeometry(color, comb) {
   for (const sx of [1, -1]) B.orb(0.01, '#1c1418', { pos: [sx * 0.045, 0.082, 0.062] }, 6, 5);
   return { body, head: B.build() };
 }
-function createHen(i) {
+export function createHen(i) {
   if (!henParts) henParts = [henGeometry('#c9793a', '#e03c32'), henGeometry('#f4eee0', '#e03c32'), henGeometry('#5a4238', '#d8342c')];
   const p = henParts[i % henParts.length];
   const group = new THREE.Group(), body = new THREE.Mesh(p.body, baseMaterial()), head = new THREE.Mesh(p.head, baseMaterial());

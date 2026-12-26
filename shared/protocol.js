@@ -90,6 +90,7 @@
 //  ferry     { id }                            뱃사공 id 의 배로 바다 건너기(world.js 의 FERRY, NORTH.lv 부터)
 //  touch     { id }                            가까운 기물(종·석등·흔적…)에 손대기. 손대는 시간이 있으면 gather start/done 으로 알린다
 //  riddle    { i }                             임무 수수께끼의 i 번째 답 고르기
+//  act       { a:'end'|'again'|'quit'|'photo', v?, id? }  놀이로 푸는 임무: 마쳤다(v 갈림길에서 고른 것) | 처음부터 다시 | 그만두었다 | 사진을 찍었다(id 임무)
 //  qAccept   { id }      qTurnIn { id }      qAbandon { id }
 //  chat      { text, ch?, to? }                채팅. ch: 'all'(기본)|'near'|'party'|'guild'(문파)|'w'(귓속말, to: 받는 사람 이름). 최대 80자
 //  block     { id | n }   unblock { n }        차단/해제(계정 단위). 결과는 blocks
@@ -244,6 +245,7 @@
 //              stars 품은 별이 새어 나온다  end { x, z, dur }
 //            { s:'boss', id, m }  { s:'won', sec }                                          우두머리 등장 / 해냄
 //            { s:'end', ok, d, hard, sec, rec, first, room, sum }                           나옴. rec: 새 기록, first: 오늘 처음
+//  act       { s:'go', id: 임무, i: 몇 번째 목표 } 놀이를 펼친다(shared/acts.js) | { s:'off' } 놀이가 끊겼다(자리를 벗어남, 너무 빨리 끝냄)
 //  sc        임무의 현장(server/game/errand.js). id: 임무 id
 //            { s:'on', k: 목표 종류, x, z, txt, sub?, v?: 진행 0~100, hp?: 0~100, foe?, until?, eye?: 뒤밟는 이의 눈치 0|1|2, carry? }   HUD 카드. 바뀔 때마다 온다
 //            { s:'line', txt, bad? }  { s:'ask', q, a:[답], w? 묻는 이 }  { s:'end', ok }                한 줄 / 수수께끼 / 끝

@@ -112,7 +112,7 @@ export class PlayerController {
     if (me.sta < STAMINA_MAX && !F.tired) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
     if (ent.leap || this.game.sights.play?.k === 'fly') { this.aloft(dt); return; }
-    if (this.game.sights.lock) { this.vx = this.vz = 0; this.action = this.dodge = this.buffer = null; ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; }      // 연을 날리거나 모래를 쌓는 동안
+    if (this.game.sights.lock || this.game.acts.lock) { this.vx = this.vz = 0; this.action = this.dodge = this.buffer = null; ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; }      // 연을 날리거나 모래를 쌓는 동안
     if (this.drag) { this._drag(dt); return; }
 
     const mv = this.game.input.getMove(mv2);
@@ -186,7 +186,7 @@ export class PlayerController {
     if (ent.horse) speed = this.rideStep(dt, moving, mag, cmd);
     else if (ent.beast && !this.dodge && !this.action && (own = F.flow(dt, moving, mag)) >= 0) speed = own;
     else if (!this.dodge && !this.action) {
-      const run = moving && !this.gather && !this.fishing, RUN = ent.beast ? F.run(ent) : RUN_SPEED;
+      const pace = this.game.acts.walk ? this.game.acts.play.pace ?? 1 : 1, run = moving && !this.gather && !this.fishing && pace > 0, RUN = (ent.beast ? F.run(ent) : RUN_SPEED) * (pace || 1);
       let tx = 0, tz = 0;
       if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
@@ -494,7 +494,7 @@ export class PlayerController {
   updateInteract() {
     const ent = this.ent;
     let it = null;
-    if (this.game.riding.tame) it = null;
+    if (this.game.riding.tame || this.game.acts.on) it = null;
     else if (state.room) it = this.game.home.interact(ent);
     else if (this.fishing) it = this.fishing.state === 'wait' ? { type: 'reel', label: '거두기', icon: 'hook' } : null;
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
@@ -514,9 +514,10 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
-    if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
+    if (this.game.acts.on) it = null;
+    else if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
     else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
-    if (!it && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
+    if (!it && !this.game.acts.on && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;

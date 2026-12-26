@@ -37,6 +37,7 @@ export const PROPS = {
   ember: { name: '타다 남은 불씨', rad: 1, verb: '살피기', doing: '불씨를 살피는 중…', icon: 'hand' },
   sprout: { name: '산삼 동자', rad: 1, verb: '붙잡기', doing: '붉은 실을 묶는 중…', icon: 'hand' },
   sack: { name: '봇짐', rad: 0.9, verb: '챙기기', doing: '짐을 챙기는 중…', icon: 'hand' },
+  dongi: { name: '물동이', rad: 0.8, verb: '이기', doing: '동이를 이는 중…', icon: 'water' },
   scroll: { name: '저승 장부', rad: 0.8, verb: '줍기', doing: '장부를 줍는 중…', icon: 'hand' },
   parcel: { name: '나를 짐', rad: 0.9, verb: '들기', doing: '짐을 드는 중…', icon: 'hand' },
   beacon: { name: '봉화대', rad: 1.1, verb: '불 붙이기', doing: '불을 붙이는 중…', icon: 'hand', solid: 0.75 },
@@ -406,6 +407,14 @@ const BUILD = {
     return clue(g, '#b08aff', 'ui');
   },
   // ---- 나를 짐: 보자기로 싼 항아리
+  dongi() {
+    const g = part('dongi', (B) => {
+      B.lathe([[0, 0], [0.26, 0.01], [0.46, 0.2], [0.52, 0.46], [0.42, 0.72], [0.3, 0.8], [0.34, 0.9], [0.3, 0.92]], 22, '#8e4f38'); B.lathe([[0, 0.8], [0.3, 0.8]], 18, '#6fc4e8'); B.lathe([[0.525, 0.4], [0.535, 0.44], [0.525, 0.48]], 22, '#d9a86c');
+      for (const s of [1, -1]) B.add(new THREE.TorusGeometry(0.1, 0.03, 6, 12), '#7a4030', { pos: [s * 0.52, 0.5, 0], rot: [PI / 2, 0, 0] });
+      B.add(new THREE.TorusGeometry(0.24, 0.07, 7, 18), '#e6cf92', { pos: [0.72, 0.06, 0.34], rot: [PI / 2, 0, 0] });
+    });
+    return clue(g, '#8fd8ff', 'splash');
+  },
   parcel() {
     const g = part('parcel', (B) => {
       B.lathe([[0, 0], [0.3, 0.02], [0.42, 0.24], [0.4, 0.46], [0.24, 0.62], [0.2, 0.7], [0, 0.72]], 14, '#c4483a'); B.box(0.75, 0.05, 0.06, '#f2c650', { pos: [0, 0.3, 0.38] });

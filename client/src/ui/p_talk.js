@@ -9,7 +9,7 @@ import { typing } from './typing.js';
 import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
 import { npcMenu, GREET, MAX_ACTIVE } from './p_npc.js';
-import { rewardRow, objectiveRows } from './p_info.js';
+import { rewardRow, objectiveRows, doneText } from './p_info.js';
 import { tryLook, newDressView } from './p_dress.js';
 import { ITEMS } from '@shared/items.js';
 import { dressable } from '@shared/looks.js';
@@ -101,7 +101,7 @@ export function talkPanel(ctx, npcId) {
       // 막 마친 임무 뒤에 또 마칠 임무가 있으면 이어서 꺼낸다
       const cur = view && rows.find((r) => r.q.id === view && r.kind !== 'lock');
       if (!cur) view = null;
-      say(cur ? (cur.kind === 'done' ? cur.q.done : cur.kind === 'new' ? cur.q.offer : cur.q.progress) : line);
+      say(cur ? (cur.kind === 'done' ? doneText(cur.q) : cur.kind === 'new' ? cur.q.offer : cur.q.progress) : line);
       const picks = picksOf(cur);
       if (picks.length) { if (!picks.includes(pick)) pick = picks[0]; mirror ||= newDressView(); mirror.show(tryLook('body', pick), 'all'); } else if (mirror) { mirror.destroy(); mirror = null; pick = null; }
       const key = cur ? cur.q.id + ':' + cur.kind : 'menu', fresh = key !== shown; shown = key;

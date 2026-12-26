@@ -33,8 +33,8 @@ test('임무 자료: 자리마다 걸어갈 수 있고 이름이 모두 있다',
       assert.ok(objectiveLabel(o), q.id + ' ' + o.type); assert.ok(o.n > 0);
       if (o.type === 'dungeon') assert.ok(o.hard || DUNGEONS[o.id]);
       if (!SCENE_TYPES.has(o.type)) continue;
-      if (o.pts) { assert.equal(o.pts.length, o.n, q.id); for (const [x, z] of o.pts) { at(q, x, z, o.type); assert.ok(!inTown(x, z), q.id); } }
-      if (o.say) assert.equal(o.say.length, o.n, q.id);
+      if (o.pts) { if (o.type !== 'act') assert.equal(o.pts.length, o.n, q.id); for (const [x, z] of o.pts) { at(q, x, z, o.type); assert.ok(o.type === 'act' || !inTown(x, z), q.id); } }
+      if (o.say && o.type !== 'act') assert.equal(o.say.length, o.n, q.id);
       if (o.at) at(q, ...o.at, o.type);
       if (o.path) for (let i = 1; i < o.path.length; i++) {
         const [ax, az] = o.path[i - 1], [bx, bz] = o.path[i], n = Math.ceil(Math.hypot(bx - ax, bz - az));
@@ -103,6 +103,7 @@ test('뒤밟기: 돌아볼 때 움직이면 들키고, 멈추면 끝까지 따�
   s.run(60, follow(false)); assert.ok(c.wait, '움직이면 들킨다'); assert.ok(lines(s, p).some((t) => t.includes('들켰습니다')));
   s.put(p, -300, -204); p.mv = 0; s.run(8);
   c = sc(s, p, 'm9'); s.run(120, follow(true)); assert.equal(p.q.active.m9[0], 1);
+  assert.equal(p.q.active.m9.length, 3); p.q.active.m9[1] = 1;      // 창호지 엿보기는 acts.test.js 에서
   s.put(p, -216, -262); s.run(2); assert.ok([...s.w.monsters.values()].some((m) => m.def.tag === '둔갑한')); assert.deepEqual(s.errors, []);
 });
 

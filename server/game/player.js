@@ -82,13 +82,14 @@ export function newCharacterData(classId, face = '', intro = false) {
   const st = playerStats(classId, 1, kit.equipment);
   return {
     xp: 0, gold: kit.gold, ...startPoint(), hp: st.mhp, mp: st.mmp,
-    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {} }, life: defaultLife(), food: null, face: cleanFace(face), ...(intro ? { pro: 1 } : null),
+    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {}, way: {} }, life: defaultLife(), food: null, face: cleanFace(face), ...(intro ? { pro: 1 } : null),
   };
 }
 
 function sanitizeQuests(q) {
-  const out = { active: {}, done: [], rep: {} };
+  const out = { active: {}, done: [], rep: {}, way: {} };
   if (!q || typeof q !== 'object') return out;
+  if (q.way && typeof q.way === 'object') for (const [id, v] of Object.entries(q.way)) if (QUEST_BY_ID[id] && Number.isInteger(v) && v >= 0 && v < 4) out.way[id] = v;      // 갈림길에서 고른 것
   if (q.rep && typeof q.rep === 'object') for (const [id, day] of Object.entries(q.rep)) if (QUEST_BY_ID[id]?.rep && /^\d{4}-\d\d-\d\d$/.test(day)) out.rep[id] = day;
   if (Array.isArray(q.done)) for (const id of q.done) if (QUEST_BY_ID[id] && !out.done.includes(id)) out.done.push(id);
   if (q.active && typeof q.active === 'object') {

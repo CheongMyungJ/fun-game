@@ -35,7 +35,7 @@ export const bodyOf = (world, id) => world.players.get(id) || world.pawns.get(id
 export function pawnMsg(e) {
   const up = onTop(e) ? 1 : undefined;
   if (e.kind === 'e') return { up, id: e.id, k: 'e', n: e.name, lk: e.look, c: e.classId, nl: e.npcLook, m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.mhp, st: e.st, own: e.owner || undefined, gh: e.ghost || undefined, mt: e.mate, rd: e.ride || undefined };
-  return { up, id: e.id, k: 'o', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), s: e.s, u: e.use ? 1 : 0, n: e.name || undefined, d: e.hold || undefined };
+  return { up, id: e.id, k: 'o', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), s: e.s, u: e.use ? 1 : 0, n: e.name || undefined, d: e.hold || undefined, ak: e.act || undefined };
 }
 
 // 기물의 모습이 바뀜

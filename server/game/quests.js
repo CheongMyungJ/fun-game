@@ -101,7 +101,8 @@ export function handleQTurnIn(world, p, msg) {
   if (!def) return;
   const prog = p.q.active[def.id];
   if (!prog) return;
-  if (!nearNpc(world, p, def.turnIn)) return;
+  if (!def.bird && !nearNpc(world, p, def.turnIn)) return;      // 비둘기로 알리는 일은 어디서나 마칠 수 있다
+  if (p.dead) return;
   for (let i = 0; i < def.obj.length; i++) {
     const o = def.obj[i];
     const have = o.type === 'collect' ? countItem(p.inv, o.item) : prog[i];

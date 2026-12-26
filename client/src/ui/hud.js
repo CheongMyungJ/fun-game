@@ -579,7 +579,7 @@ export class Hud {
         return `<div class="${cur >= o.n ? 'ok' : ''}">${objectiveLabel(o)} ${cur}/${o.n}</div>`;
       }).join('');
       const to = NPC_BY_ID[q.turnIn];
-      return `<div class="hq ${done ? 'done' : ''}" data-q="${id}"><b>${esc(q.name)}</b>${done ? `<div class="ok">${q.tale ? `완료! ${MATES[q.mate].name}에게 말을 거세요` : `완료! ${to ? esc(to.name) + '에게 ' : ''}보고하세요`}</div>` : lines}</div>`;
+      return `<div class="hq ${done ? 'done' : ''}" data-q="${id}"><b>${esc(q.name)}</b>${done ? `<div class="ok">${q.tale ? `완료! ${MATES[q.mate].name}에게 말을 거세요` : q.bird ? '비둘기가 편지를 물고 왔습니다' : `완료! ${to ? esc(to.name) + '에게 ' : ''}보고하세요`}</div>` : lines}</div>`;
     }).join('');
     if (!ids.length) box.innerHTML = this._nextQuestHint() || this._guideHint();
   }

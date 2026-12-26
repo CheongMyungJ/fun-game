@@ -11,7 +11,7 @@ import { h, itemLabel } from './dom.js';
 import { uiIcon } from './icons.js';
 import { mark } from './marks.js';
 import { inventoryPanel, characterPanel } from './p_bag.js';
-import { questsPanel, lifePanel, riddlePanel } from './p_info.js';
+import { questsPanel, lifePanel, riddlePanel, letterPanel } from './p_info.js';
 import { skillsPanel, deedsPanel } from './p_growth.js';
 import { trialQuitPanel, trialEndPanel } from './p_trial.js';
 import { dungeonPanel, dungeonEndPanel } from './p_dungeon.js';
@@ -37,7 +37,7 @@ import { bimuPanel, bimuQuitPanel, bimuEndPanel, bimuMsg } from './p_bimu.js';
 const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
-  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel,
+  bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel, letter: letterPanel,
   gogae: gogaePanel, gogaeQuit: gogaeQuitPanel, gogaeEnd: gogaeEndPanel,
   horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, night: nightPanel, guide: guidePanel, tales: tracePanel, relic: relicPanel, tally: tallyPanel, tidy: tidyPanel, relicNew: relicNewPanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
 };

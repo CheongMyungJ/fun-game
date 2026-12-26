@@ -12,6 +12,7 @@ import { LAUREL } from '@shared/bimu.js';
 import { champion } from './models/champion.js';
 import { createNode } from './models/nature.js';
 import { createProp, PROPS } from './models/props.js';
+import { ACTS } from '@shared/acts.js';
 import { createHorse } from './models/horse.js';
 import { COATS, HORSE_GRADES } from '@shared/horses.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
@@ -262,9 +263,12 @@ export class Entities {
         if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
         if (e.rd) { ent.y = this.floorOf(ent); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
-        const look = PROPS[e.m];
+        // 놀이로 푸는 임무의 상대는 사람(n:생김새)이나 짐승(m:몬스터*크기)의 모습으로 선다
+        const who = e.m.startsWith('n:') || e.m.startsWith('m:'), A = ACTS[e.ak], base = who ? { rad: 0.7, solid: 0.45 } : PROPS[e.m], look = A ? { ...base, verb: A.verb, icon: A.icon, doing: '' } : base;
         ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
-        this._attach(ent, createProp(e.m));
+        if (who && e.m[0] === 'n') { this._attach(ent, createCharacter({ classId: 'swordsman', npcLook: e.m.slice(2), seed: strHash(e.n || 'x') })); ent.model._stow?.(true); }
+        else if (who) { const [mid, sc] = e.m.slice(2).split('*'); ent.mini = +sc || 1; ent.mon = mid; this._attach(ent, monsterReady(mid) ? tameBeast(mid, { red: false, scale: ent.mini }) : new StandIn(MONSTERS[mid])); if (ent.model.standIn) whenMonster(mid).then(() => this._arrive(ent)); }
+        else this._attach(ent, createProp(e.m));
         ent.model.setState?.(e.s, true, this.game, ent); this.props.add(ent);
         if (ent.name) ent.plate = this._plate('p-node', `<div class="pl-name">${esc(ent.name)}</div>`);
       } else return null;
@@ -314,7 +318,7 @@ export class Entities {
   // 뒤에서 빚던 모양이 다 되었다: 빈자리에 진짜 몸을 세운다
   _arrive(ent) {
     if (this.map.get(ent.id) !== ent || !ent.model.standIn) return;
-    const o = ent.group, m = ent.ally ? tameBeast(ent.mid, { red: ent.mid === 'wolf', scale: ent.mini || 1 }) : createMonster(ent.mid), g = m.group, k = o.scale.x;
+    const o = ent.group, m = ent.ally || ent.mon ? tameBeast(ent.mon || ent.mid, { red: ent.mid === 'wolf', scale: ent.mini || 1 }) : createMonster(ent.mid), g = m.group, k = o.scale.x;
     m.inWorld = true; g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.multiplyScalar(k); g.visible = o.visible;
     this.scene.remove(o); this.scene.add(g);
     ent.model = m; ent.group = g; ent.height = (m.height || ent.height) * k; ent.olOn = true;

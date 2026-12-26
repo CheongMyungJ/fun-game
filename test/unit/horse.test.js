@@ -72,7 +72,7 @@ test('들말이 사는 곳: 걸을 수 있고, 마을과 사나운 몬스터에�
 test('먹이는 마방지기와 보부상이 팔고, 임무는 이어진다', () => {
   assert.ok(ITEMS[HORSE.feed].buy > 0 && SHOPS.groom.includes(HORSE.feed) && SHOPS.general.includes(HORSE.feed));
   assert.ok(NPC_BY_ID.groom_beomgol.roles.includes('stable'));
-  const mine = QUESTS.filter((q) => q.giver === 'groom_beomgol');
+  const mine = QUESTS.filter((q) => q.id[0] === 'h' && q.giver === 'groom_beomgol');
   assert.ok(mine.length >= 2 && mine.every((q) => q.lv >= HORSE.need));
 });
 

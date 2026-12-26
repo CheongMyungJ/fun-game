@@ -64,6 +64,19 @@ export function objectiveRows(q) {
   }));
 }
 
+// 끝말. 갈림길이 있던 임무는 고른 것에 따라 다르다
+export const doneText = (q) => q.alt?.[state.quests.way?.[q.id]] || q.done;
+// ------------------------------------------------------------ 비둘기가 물고 온 편지(bird 임무의 마무리)
+export function letterPanel(ctx, id) {
+  const q = QUEST_BY_ID[id]; if (!q || !questProgress(q)) return null;
+  let sent = false; ctx.on?.('q', () => { if (sent && !state.quests.active?.[id]) ctx.close(); });
+  return {
+    title: `${NPC_BY_ID[q.turnIn].name}의 편지`, small: true, cls: 'pn-letter',
+    render: () => h('div', { class: 'lt' }, h('div', { class: 'lt-paper scroll', 'data-scroll': 'lt' }, h('i', { class: 'lt-bird', html: mark('pigeon') }), h('p', null, doneText(q).replace(/^「|」$/g, ''))),
+      h('div', { class: 'lt-foot' }, rewardRow(q), h('button', { class: 'btn gold', disabled: sent, onclick: () => { sent = true; net.send({ t: 'qTurnIn', id }); ctx.refresh(); setTimeout(() => { if (state.quests.active?.[id]) { sent = false; ctx.refresh(); } else ctx.close(); }, 700); } }, '받고 답장 보내기'))),
+  };
+}
+
 // ------------------------------------------------------------ 장승의 수수께끼
 export function riddlePanel(ctx, m) {
   if (!m?.q) return null;
@@ -118,17 +131,17 @@ export function questsPanel(ctx, arg) {
         const complete = questComplete(q);
         detail = h('div', { class: 'q-detail scroll', 'data-scroll': 'qd' },
           h('h3', null, q.name),
-          h('p', { class: 'q-text' }, complete ? (q.tale ? `할 일을 모두 마쳤습니다. ${josa(MATES[q.mate].name, '과')} 이야기를 마무리하세요.` : `목표를 모두 이뤘습니다. ${NPC_BY_ID[q.turnIn].name}에게 돌아가 완료하세요.`) : q.progress),
+          h('p', { class: 'q-text' }, complete ? (q.tale ? `할 일을 모두 마쳤습니다. ${josa(MATES[q.mate].name, '과')} 이야기를 마무리하세요.` : q.bird ? `비둘기가 ${NPC_BY_ID[q.turnIn].name}의 편지를 물고 왔습니다.` : `목표를 모두 이뤘습니다. ${NPC_BY_ID[q.turnIn].name}에게 돌아가 완료하세요.`) : q.progress),
           objectiveRows(q),
           rewardRow(q),
-          h('div', { class: 'q-where' }, h('span', null, '완료할 곳'), h('b', null, q.tale ? `곁의 동료 ${MATES[q.mate].name}` : npcWhere(q.turnIn))),
+          h('div', { class: 'q-where' }, h('span', null, '완료할 곳'), h('b', null, q.tale ? `곁의 동료 ${MATES[q.mate].name}` : q.bird ? '어디서나 비둘기 편지로' : npcWhere(q.turnIn))),
           h('div', { class: 'q-acts' }, h('button', {
             class: 'btn small', onclick: async () => {
               if (await confirmDialog({ title: '임무 포기', text: `「${josa(q.name + '」', '을')} 포기합니다. 진행한 내용은 사라집니다.`, ok: '포기', danger: true })) {
                 net.send({ t: 'qAbandon', id: q.id });
               }
             },
-          }, '임무 포기'), h('button', { class: 'btn small gold', onclick: () => ctx.game?.nav?.toQuest(q.id) }, complete ? (q.tale ? '이야기하기' : '완료하러 가기') : '하러 가기')));
+          }, '임무 포기'), h('button', { class: 'btn small gold', onclick: () => ctx.game?.nav?.toQuest(q.id) }, complete ? (q.tale ? '이야기하기' : q.bird ? '편지 읽기' : '완료하러 가기') : '하러 가기')));
       } else {
         const low = me.lv < q.lv;
         detail = h('div', { class: 'q-detail scroll', 'data-scroll': 'qd' },

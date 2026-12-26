@@ -89,6 +89,7 @@ function sceneGoal(o, n, id) {
       const p = seen?.length ? nearest(seen) : nearest(o.pts.slice(n).map(([x, z]) => ({ x, z })));
       return p && at([p.x, p.z], 1.9);
     }
+    case 'act': return at(o.at, o.k === 'photo' ? Math.min(8, (o.r || 30) * 0.4) : 1.9, { label: o.who?.name || o.cast?.[0]?.[0].name || o.label });
     case 'courier': return state.carry ? npcGoal(o.to) : at(live ? [live.x, live.z] : o.at, 1.8, { label: '나를 짐' });
     case 'defend': return at([o.at[0] + 2.6, o.at[1] + 1.2], 1.8, { label: o.who.name });
     default: return null;
@@ -135,7 +136,7 @@ function objectiveGoal(o, n = 0, id = '') {
       const day = dayKey(serverNow()), q = nearest(QUESTS.filter((x) => x.rep && x.lv <= state.me.lv && !(x.id in (state.quests.active || {})) && state.quests.rep?.[x.id] !== day).map((x) => NPC_BY_ID[x.giver]));
       return q && npcGoal(q.id);
     }
-    case 'track': case 'slay': case 'escort': case 'tail': case 'riddle': case 'steal': case 'courier': case 'defend': return sceneGoal(o, n, id);
+    case 'track': case 'slay': case 'escort': case 'tail': case 'riddle': case 'steal': case 'courier': case 'defend': case 'act': return sceneGoal(o, n, id);
     case 'chest': return nodeGoal('chest');
     case 'event': return o.kind === 'jine' ? npcGoal('bori_jine') : eventGoal();
     case 'trial': return roleGoal('trial');
@@ -175,8 +176,10 @@ export function questGoal(id) {
   const prog = state.quests.active?.[id];
   if (!prog) return q.tale ? null : npcGoal(q.giver);
   const i = q.obj.findIndex((x, k) => (x.type === 'collect' ? countItem(x.item) : prog[k] || 0) < x.n);
-  return i >= 0 ? objectiveGoal(q.obj[i], prog[i] || 0, id) : q.tale ? { type: 'tale', mate: q.mate } : npcGoal(q.turnIn);
+  return i >= 0 ? objectiveGoal(q.obj[i], prog[i] || 0, id) : q.tale ? { type: 'tale', mate: q.mate } : q.bird ? null : npcGoal(q.turnIn);
 }
+// 다 마쳐서 비둘기 편지를 읽기만 하면 되는 임무인가
+export const birdReady = (id) => { const q = QUEST_BY_ID[id], prog = state.quests.active?.[id]; return !!(q?.bird && prog) && q.obj.every((o, k) => (o.type === 'collect' ? countItem(o.item) : prog[k] || 0) >= o.n); };
 export function dailyGoal(i) {
   const d = state.daily;
   return d ? objectiveGoal(dailyOf(d)[i].obj) : null;
@@ -206,6 +209,7 @@ export class Navigator {
     return this.go({ type: 'point', x: p.x, z: p.z, r: 1.5, label, area: '' });
   }
   toQuest(id) {
+    if (birdReady(id)) { openPanel('letter', id); return true; }
     const g = questGoal(id);
     const active = () => !!state.quests.active?.[id];
     if (!g) { const q = QUEST_BY_ID[id], prog = state.quests.active?.[id] || [], o = q?.obj.find((x, k) => (prog[k] || 0) < x.n), tip = { dig: '여우로 둔갑해 들판에서 냄새를 맡아 보세요.', fly: '두루미로 둔갑해 날갯짓을 하세요.', nm: game.nm.tip() }[o?.type]; if (tip) events.emit('sys', { text: tip, kind: 'info' }); }

@@ -218,7 +218,7 @@ export class Photo {
     const g = this.game; g.sfx.play('shutter');
     const fl = h('div', { class: 'ph-flash' }); this.el.append(fl); setTimeout(() => fl.remove(), 420);
     try {
-      const cv = this.shoot(), blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.93));
+      const cv = this.shoot(); g.acts.shot(g.world.camera); const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.93));
       if (blob && this.on) this._result(blob, cv.width, cv.height);
     } catch (e) { console.error('사진 찍기 실패', e); g.hud.toast('사진을 찍지 못했습니다. 다시 해 보세요.'); }
     this.busy = false;
