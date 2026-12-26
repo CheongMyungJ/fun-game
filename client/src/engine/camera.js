@@ -32,7 +32,7 @@ export class FollowCamera {
   }
 
   rotate(dx, dy, sens = 1) {
-    this.turnedAt = performance.now();
+    this.turnedAt = performance.now(); if (!this.look) this.eye = undefined;
     this.yaw -= dx * 0.0052 * sens;
     this.pitch = clamp(this.pitch + dy * 0.004 * sens, 0.08, 1.2);
   }
@@ -65,13 +65,16 @@ export class FollowCamera {
   }
 
   update(dt, px, py, pz) {
-    if (this.free) return this._free(dt);
+    if (this.free) { this.flown = true; return this._free(dt); }
+    if (this.flown) { this.flown = false; if (this.pitch < 0.08) this.pitch = 0.3; }      // 올려다보던 장면의 높이가 남지 않게
     if (!this.initialized) { this.tx = px; this.ty = py; this.tz = pz; this.initialized = true; }
     const k = Math.min(1, dt * 14);
     this.tx += (px - this.tx) * k; this.tz += (pz - this.tz) * k;
     this.ty += (py - this.ty) * Math.min(1, dt * 8);
     this.dist += ((this.look ? this.look.dist : this.targetDist) - this.dist) * Math.min(1, dt * (this.look ? 4 : 8));
+    if (!this.look && this.eye !== undefined) { this.pitch += (this.eye - this.pitch) * Math.min(1, dt * 4); if (Math.abs(this.eye - this.pitch) < 0.01) this.eye = undefined; }      // 다 보았으면 보던 높이로
     if (this.look) {
+      this.eye ??= this.pitch;
       const L = this.look, e = Math.min(1, dt * 4), a = L.yaw - this.yaw;
       this.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * e; this.pitch += (L.pitch - this.pitch) * e;
       this.tx += ((px + L.x) / 2 - this.tx) * k; this.tz += ((pz + L.z) / 2 - this.tz) * k;

@@ -76,7 +76,7 @@ export class Arena {
     this._intro(m); await new Promise((r) => setTimeout(r, 430)); if (job !== this.job) return this._part(); this._part(560); this.crowd.roar(0.6, 1.8); g.sfx.play('bimuRoar', { gain: 0.5 });
   }
   _out(m) {
-    const g = this.game, job = ++this.job; this._calm(); if (!this.cloth) this._shut(170); this._stand(); this.shot = null; g.cam.free = null; g.cam.camera.fov = g.cam.fovBase; g.cam.camera.updateProjectionMatrix(); g.cam.initialized = false;
+    const g = this.game, job = ++this.job; this._calm(); if (!this.cloth) this._shut(170); this._stand(); this.shot = null; if (g.cam.free) g.cam.pitch = 0.3; g.cam.free = null; g.cam.camera.fov = g.cam.fovBase; g.cam.camera.updateProjectionMatrix(); g.cam.initialized = false;
     this.hud.close(); this.crowd.fill = 0.42; this.crowd.base = 0; this._hush(); g.hud.hideDeath(); g.hud.setLeftTab(g.hud.leftTab); g.hud.refreshAll?.(true); closePanels(); this.shutAt = this.liftAt = 0;
     setTimeout(() => { this._part(480); if (job === this.job && m.res) openPanel('bimuEnd', m); }, 260);
   }

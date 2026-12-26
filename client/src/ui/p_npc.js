@@ -280,7 +280,7 @@ export function npcPanel(ctx, arg) {
         h('div', { class: 'buybar-row' }, h('span', { class: 'muted' }, `개당 ${fmt(unit)}`), total,
           h('button', { class: 'btn gold', onclick: async () => {
             const n = qty; if (ITEMS[it.id].type === 'equip' && ((it.r || 0) >= 2 || (it.e || 0) >= 4) && !await confirmDialog({ title: '판매', text: `${itemLabel(it)} — 희귀 등급 이상이거나 많이 강화한 장비입니다. 팔면 되돌릴 수 없습니다.`, ok: '판매', danger: true })) return;
-            net.send({ t: 'sell', npc: npc.id, slot, n });
+            if (state.inv[slot]?.id === it.id) net.send({ t: 'sell', npc: npc.id, slot, n });     // 묻는 사이 그 칸이 바뀌었으면 팔지 않는다
           } }, '판매'))));
     return h('div', { class: 'two' },
       sellLeft(),

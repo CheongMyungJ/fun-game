@@ -81,7 +81,10 @@ function sceneGoal(o, n, id) {
   const live = state.scenes.get(id), at = (p, r, more) => ({ type: 'point', x: p[0], z: p[1], r, label: o.label || '', area: '', ...more });
   switch (o.type) {
     // 자취는 근처까지만 데려다준다. 찾는 것은 눈으로
-    case 'track': return at(o.pts[Math.min(n, o.pts.length - 1)], o.sec ? 2 : 8, { label: o.sec ? '다음 불 피울 곳' : '자취가 있는 근처' });
+    case 'track': {                      // 처음에는 근처까지만 데려가 스스로 찾게 하고, 거기서 또 누르면 바로 앞까지 간다
+      const q = o.pts[Math.min(n, o.pts.length - 1)], near = Math.hypot(q[0] - state.me.x, q[1] - state.me.z) < 9;
+      return at(q, o.sec || near ? 2 : 8, { label: o.sec ? '다음 불 피울 곳' : near ? '자취' : '자취가 있는 근처' });
+    }
     case 'slay': return at(o.at, 11, { type: 'hunt', boss: true, label: slayName(o) });
     case 'escort': return at(live ? [live.x, live.z] : o.path[0], 3.4, { label: o.who.name });
     case 'tail': return at(live ? [live.x, live.z] : o.path[0], 15, { label: o.who.name });

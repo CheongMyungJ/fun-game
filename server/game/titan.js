@@ -320,7 +320,7 @@ function finish(world, run) {
   t.st = 'won';
   run.prize = [toWorld(t, 8.5, 25), toWorld(t, -8.5, 25)];
   for (const { p } of alive(run)) m.dmgBy.set(p.id, m.def.hp);
-  const first = alive(run)[0]?.p;
+  const first = alive(run)[0]?.p || run.mem.find((x) => x.p)?.p;
   if (first) rewardKill(world, m, first);
   win(world, run);
 }

@@ -104,7 +104,7 @@ test('놓을 자리: 방과 마당을 가리고, 겹치지 않고, 문과 밭을
 test('저장된 것을 믿지 않고 고쳐 읽고, 놓을 수 없게 된 가구는 보관함으로 보낸다', () => {
   assert.deepEqual(sanitizeHome(undefined), newHome()); assert.deepEqual(sanitizeHome({ lv: 0, store: { soban: 5 } }), newHome());
   const h = sanitizeHome({ lv: 9, open: 7, items: [['soban', 0, -12, 0], ['soban', 0, -12, 0], ['__proto__', 0, 0, 0], ['bench', 1e9, NaN, 99], 5], store: { soban: 1e9, constructor: 4, tea: -3 }, beds: [{ k: 'ssuk', at: 5, w: 99 }, { k: 'toString', at: 1 }], jobs: { sol: { k: 'herb', h: 4, at: 1 }, bawu: { k: 'herb', h: 5, at: 1 }, __proto__: {} }, done: { sol: 3 } });
-  assert.equal(h.lv, HOME_MAX); assert.equal(h.items.length, 1); assert.equal(h.store.soban, STORE_MAX); assert.equal(h.store.bench, 1); assert.deepEqual(Object.keys(h.store).sort(), ['bench', 'soban']);
+  assert.equal(h.lv, HOME_MAX); assert.equal(h.items.length, 1); assert.equal(h.store.soban, STORE_MAX * 4); assert.equal(h.store.bench, 1); assert.deepEqual(Object.keys(h.store).sort(), ['bench', 'soban']);
   assert.equal(h.beds.length, HOMES[HOME_MAX].beds); assert.equal(h.beds[0].w, WATER.max); assert.equal(h.beds[1], null); assert.deepEqual(Object.keys(h.jobs), ['sol']); assert.equal(h.open, 1);
   assert.deepEqual(sanitizeHome(JSON.parse(JSON.stringify(h))), h);
 });

@@ -161,3 +161,8 @@ test('둔갑: 물속에서 다른 곳으로 들어가면 마지막으로 밟은 
 test('밤장: 접속할 때 지난날의 기록이 지워진다', () => {
   const s = new Sim(), a = s.join('swordsman', 20); a.nm.t = 31; a.nm.day = '2020-01-01'; const b = s.join('swordsman', 20, null, JSON.parse(JSON.stringify(saveData(a, s.t)))); assert.equal(b.nm.t, 0);
 });
+
+test('자취 찾기: 처음에는 근처까지, 거기서 또 누르면 바로 앞까지 데려간다', () => {
+  Object.assign(state, { me: { x: 2, z: 231, lv: 2, dead: false }, quests: { active: { f1: [0, 0] }, done: ['m1'], rep: {} } }); const far = nav.questGoal('f1');
+  Object.assign(state.me, { x: far.x + 5, z: far.z + 5 }); const near = nav.questGoal('f1'); assert.equal(far.r, 8); assert.ok(near.r <= 2 && near.x === far.x);
+});

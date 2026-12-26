@@ -39,7 +39,8 @@ export function sanitizeHome(raw) {
   if (!raw || typeof raw !== 'object') return out;
   out.lv = clamp(raw.lv | 0, 0, HOME_MAX);
   if (!out.lv) return out;
-  const H = HOMES[out.lv], put = (k, n) => { out.store[k] = Math.min(STORE_MAX, (out.store[k] || 0) + n); };
+  // 만들기는 STORE_MAX 에서 막지만 놓았던 것을 거두면 넘을 수 있다. 다시 들어올 때 넘친 것을 버리지 않는다
+  const H = HOMES[out.lv], put = (k, n) => { out.store[k] = Math.min(STORE_MAX * 4, (out.store[k] || 0) + n); };
   if (raw.store && typeof raw.store === 'object') for (const k of FURN_IDS) if (raw.store[k] > 0) put(k, raw.store[k] | 0);
   if (Array.isArray(raw.items)) for (const it of raw.items) {
     if (!Array.isArray(it) || !has(FURN, it[0])) continue;

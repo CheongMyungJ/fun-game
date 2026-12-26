@@ -244,8 +244,9 @@ export class Prologue {
   _aside(shots, done) {
     if (this.on || this.cine || this.game.mode !== 'play') return;
     clearTimeout(this._asideT);
+    const { yaw, pitch } = this.game.cam;       // 장면은 땅에 붙어 올려다보기도 한다. 끝나면 보던 높이로 돌아온다
     this.el.className = 'pro-ui aside'; void this.el.offsetWidth;
-    this._play(shots, () => { const c = this.game.cam; c.free = null; c.initialized = false; this.say(''); done?.(); this._asideT = setTimeout(() => { if (!this.on && !this.cine) this.el.className = 'pro-ui hidden'; }, 600); });
+    this._play(shots, () => { const c = this.game.cam; Object.assign(c, { free: null, initialized: false, yaw, pitch, dist: c.targetDist }); this.say(''); done?.(); this._asideT = setTimeout(() => { if (!this.on && !this.cine) this.el.className = 'pro-ui hidden'; }, 600); });
   }
   // 임무에서 부른 우두머리가 나타난다
   boss(id, tries = 12) {

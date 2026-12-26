@@ -206,10 +206,10 @@ export class PlayerController {
       let v = Math.hypot(this.vx, this.vz);
       if (!run && (v < 0.5 || this.gather || this.fishing || this.stunned())) v = this.vx = this.vz = 0;
       if (v > 0) { this.moveBy(this.vx * dt, this.vz * dt); speed = Math.min(1, v / RUN); }
-      if (cmd && cmd.skill) this.trySkill(cmd.skill);
+      if (cmd && cmd.skill) this.trySkill(cmd.skill, true);
       else if (this.attackHeld || (cmd && cmd.attack)) this.tryBasic();
     } else if (this.action && !this.buffer) {
-      if (cmd && cmd.skill) this.buffer = { type: 'skill', k: cmd.skill };
+      if (cmd && cmd.skill) this.buffer = { type: 'skill', k: cmd.skill, auto: true };
       else if (this.attackHeld || (cmd && cmd.attack)) this.buffer = { type: 'basic' };
     }
 
@@ -246,7 +246,7 @@ export class PlayerController {
       this.moveBy(this.vx * dt, this.vz * dt);
       if (Math.hypot(ent.x - x, ent.z - z) < d * 0.5) this.rv *= Math.exp(-dt * 14);      // 막히면 선다
     }
-    if (this.attackHeld || (cmd && (cmd.attack || cmd.skill))) { if (cmd?.skill) this.trySkill(cmd.skill); else this.tryBasic(); }
+    if (this.attackHeld || (cmd && (cmd.attack || cmd.skill))) { if (cmd?.skill) this.trySkill(cmd.skill, true); else this.tryBasic(); }
     return this.rv > 0.2 ? Math.max(0.05, this.rv / 10) : 0;
   }
   // 내려선 뒤 달리던 힘을 조금 남긴다
@@ -339,7 +339,7 @@ export class PlayerController {
   // ---------------------------------------------------------- 전투 입력
   exec(b) {
     if (b.type === 'basic') this.tryBasic();
-    else if (b.type === 'skill') this.trySkill(b.k);
+    else if (b.type === 'skill') this.trySkill(b.k, b.auto);
     else if (b.type === 'swap') this.trySwap();
     else if (b.type === 'dodge') this.tryDodge();
   }
@@ -372,16 +372,17 @@ export class PlayerController {
     return this.startAction(AWAKEN[me.classId].swap[this.cls.two ? 0 : 1]);
   }
 
-  trySkill(k) {
+  // auto: 자동 사냥이 고른 기술. 그사이 쓸 수 없게 되었어도 말없이 넘어간다
+  trySkill(k, auto = false) {
     if (this.ent.jump || this.game.brush.on || this.ent.beast && this.ent.beast !== 'beom') return false;
     const me = state.me, base = skillDef(k), def = base && this.actionOf(k);
     if (!def || me.dead || this.stunned() || state.room) return false;
     if (def.swap !== undefined) return this.trySwap();
     if (me.lv < def.lv && !(def.ult && state.run?.pro)) { events.emit('sys', { text: `${def.name}: 레벨 ${def.lv}에 배웁니다.`, kind: 'info' }); return false; }
-    if (def.ult && me.rage < COMBAT.rageMax) { events.emit('sys', { text: '기세가 가득 차야 필살기를 쓸 수 있습니다.', kind: 'info' }); return false; }
+    if (def.ult && me.rage < COMBAT.rageMax) { if (!auto) events.emit('sys', { text: '기세가 가득 차야 필살기를 쓸 수 있습니다.', kind: 'info' }); return false; }
     if (this.cdLeft(k) > 0) return false;
-    if (me.mp < def.mp) { events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }
-    if (this.dodge || this.busy()) { this.buffer = { type: 'skill', k }; return false; }
+    if (me.mp < def.mp) { if (!auto) events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }
+    if (this.dodge || this.busy()) { this.buffer = { type: 'skill', k, auto }; return false; }
     return this.startAction(k);
   }
 
