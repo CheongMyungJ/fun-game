@@ -304,7 +304,7 @@ export class PlayerController {
     ent.x = ent.tx = x; ent.z = ent.tz = z;
     if (r !== undefined) ent.r = ent.tr = r;
     this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
-    this.lastSent = { x, z, r: ent.r, m: 0 }; this.drag = null; ent.jump = null;
+    this.lastSent = { x, z, r: ent.r, m: -1 }; this.drag = null; ent.jump = null;   // -1: 옮겨진 자리를 한 번 되알린다. 오가던 옛 위치를 서버가 뒤늦게 받아들였을 수 있다
     if (far || !ent.beast) ent.altY = undefined;
     if (far) this.game.cam.initialized = false;   // 조금 바로잡힌 것으로 화면이 튀지 않게
   }

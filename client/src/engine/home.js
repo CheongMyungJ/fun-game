@@ -139,7 +139,7 @@ export class HomeScene {
     const near = d < 75;
     if (near !== this.near) { this.near = near; this.root.traverse((o) => { if (o.userData.outline) o.visible = near; }); }
     if (d > 60) return;
-    for (const h of this.moves) {
+    for (const h of this.moves) if (h.userData.o) {
       const { k, i, o, n, seed } = h.userData, t = this.t + seed;
       if (k === 'swing') o.rotation.x = swings?.i === i ? swings.a : Math.sin(t * 1.1) * 0.035;
       else if (k === 'k_geumeum') { o.scale.set(1, 1 + Math.sin(t * 2.2) * 0.012, 1); o.rotation.y = Math.sin(t * 0.23) * 0.35; o.rotation.z = h.userData.pet > 0 ? Math.sin(t * 9) * 0.05 : 0; if (h.userData.pet > 0) h.userData.pet -= dt; }

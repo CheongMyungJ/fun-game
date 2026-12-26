@@ -85,7 +85,7 @@ export class DosulHud {
   }
   // 할미가 새로 할 이야기가 생기면 한 번씩 알려 준다. 누르면 찾아간다
   call() {
-    const me = this.game.ents.me, Q = state.quests; if (!me || !Q || this.wait || this.el?.isConnected || isPanelOpen() || state.run || state.room || state.duel || state.me.dead || this.game.foughtAt && this.game.ents.clock - this.game.foughtAt < 6) return;
+    const me = this.game.ents.me, Q = state.quests; if (!me || !Q || this.wait || this.game.hands || this.game.netting.held || this.el?.isConnected || isPanelOpen() || state.run || state.room || state.duel || state.me.dead || this.game.foughtAt && this.game.ents.clock - this.game.foughtAt < 6) return;
     const done = Q.done || [], q = TALES.find((o) => !done.includes(o.id)); if (!q || q.id in (Q.active || {}) || q.lv > state.me.lv || this.called === q.id) return;
     this.called = q.id; if (Math.hypot(me.x - GRANNY.x, me.z - GRANNY.z) < 40) return;
     const first = q.id === TALES[0].id;
