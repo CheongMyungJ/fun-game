@@ -6,6 +6,8 @@ import { EQUIP_SLOTS } from './constants.js';
 import { MOD_KEYS, gearMods } from './gear.js';
 
 export { xpToNext, xpShare } from './pace.js';
+import { maxEnhance, enhMul } from './forging.js';
+export { maxEnhance };
 export function lifeXpToNext(lv) {
   return 40 + lv * lv * 20;
 }
@@ -22,7 +24,7 @@ export function xpScale(playerLv, monsterLv) {
 export function equipStats(inst) {
   const def = inst && ITEMS[inst.id];
   if (!def || def.type !== 'equip') return { atk: 0, def: 0, hp: 0, crit: 0 };
-  const k = RARITY[inst.r || 0].mult * (1 + 0.08 * (inst.e || 0));
+  const k = RARITY[inst.r || 0].mult * enhMul(inst.e || 0);
   return {
     atk: Math.round((def.atk || 0) * k),
     def: Math.round((def.def || 0) * k),
@@ -80,23 +82,6 @@ export function powerScore(s) {
   const dmg = s.atk * (1 + s.crit * (CRIT_MULT - 1 + (m.critd || 0))) * (1 + ((m.skill || 0) + (m.basic || 0) + (m.boss || 0)) * 0.4) / (1 - (m.cdr || 0) * 0.5);
   const ehp = s.mhp * (1 + s.def / 50);
   return Math.round(dmg * 6 + ehp * 0.55);
-}
-
-// 강화: 현재 강화 수치 e 에서 e+1 로 갈 때. 열째 단계(별빛) 장비는 +10 을 넘어 +15 까지 가는데, 그때부터는 별쇠도 든다
-const ENH_CHANCE = [1, 0.9, 0.8, 0.7, 0.6, 0.45, 0.35, 0.25, 0.18, 0.12, 0.1, 0.08, 0.06, 0.05, 0.04];
-const ENH_STAR = [1, 2, 3, 4, 5];       // +11 부터 한 번 두드릴 때마다 드는 별쇠
-export const MAX_ENHANCE = 10, STAR_TIER = 10, STAR_ENHANCE = 15;
-export const maxEnhance = (id) => (ITEMS[id]?.tier >= STAR_TIER ? STAR_ENHANCE : MAX_ENHANCE);
-export function enhanceInfo(inst) {
-  const def = ITEMS[inst.id];
-  const e = inst.e || 0;
-  if (!def || def.type !== 'equip' || e >= maxEnhance(inst.id)) return null;
-  return {
-    chance: Math.min(1, ENH_CHANCE[e] + Math.min(0.3, (inst.f || 0) * 0.05)),
-    stone: def.slot === 'weapon' ? 'stone_w' : 'stone_a',
-    gold: 40 * (e + 1) * def.tier,
-    star: e >= MAX_ENHANCE ? ENH_STAR[e - MAX_ENHANCE] : 0,
-  };
 }
 
 // 강화 물려주기: 같은 부위의 다른 장비에 강화를 옮긴다. 열에 셋은 흩어지고(올림), 옛 장비는 강화가 사라진 채 남는다. 옮길 수 없으면 null

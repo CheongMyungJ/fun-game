@@ -1,5 +1,6 @@
 // 장비의 무작위 옵션(o), 전설 장비의 고유 능력(u), 재련과 분해.
 // 장비 한 점 = { id, r, e, f?, o?: [[옵션 id, 값(%)], ...], u?: 고유 능력 id, q?: 재련한 횟수 }
+import { wakeOf } from './forging.js';
 import { ITEMS, RARITY } from './items.js';
 import { RELICS, RELIC_IDS } from './relics.js';
 
@@ -161,6 +162,6 @@ export function rerollLine(inst, i, rnd = Math.random) {
 
 export function gearName(inst) {
   const def = ITEMS[inst.id];
-  return `${UNIQUES[inst.u]?.pre ? UNIQUES[inst.u].pre + ' ' : ''}${def.name}`;
+  return `${inst.e > 10 ? wakeOf(inst.e).name + ' ' : ''}${UNIQUES[inst.u]?.pre ? UNIQUES[inst.u].pre + ' ' : ''}${def.name}`;
 }
 export { RARITY };

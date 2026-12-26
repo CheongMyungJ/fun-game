@@ -40,7 +40,7 @@ export class DressView {
     if (goal !== this.goal) { this.goal = goal; this.spin = Math.atan2(Math.sin(this.spin), Math.cos(this.spin)) * 0.2; }
     if (look === this.look) return;
     this.look = look;
-    if (this.model && sameBody(this.model, look, this.seed)) { this.model.setWeapon(parseLook(look).weapon || '1'); return; }
+    if (this.model && sameBody(this.model, look, this.seed)) { const L = parseLook(look); this.model.setWeapon(L.weapon || '1'); this.model.setGlow(L.glow); return; }
     let m;
     try { m = createCharacter({ classId: this.classId, look, seed: this.seed, two: this.two || 0 }); } catch (e) { console.error('옷장 미리보기 실패', look, e); return; }
     if (this.model) { m.takeOver(this.model); this.model.dispose(); }

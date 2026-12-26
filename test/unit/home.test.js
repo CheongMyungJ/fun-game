@@ -168,7 +168,7 @@ test('텃밭: 진짜 시간으로 자라고, 물을 주면 빨라지고, 다 자
   assert.ok(canWater(b, s.w.now)); act(s, p, 'water', { i: 0 }); assert.equal(b.w, 1); act(s, p, 'water', { i: 0 }); assert.equal(b.w, 1, '반쯤 자란 뒤에야 한 번 더 줄 수 있다'); act(s, p, 'reap', { i: 0 }); assert.ok(p.home.beds[0]);
   s.t += HOUR * 0.25; act(s, p, 'water', { i: 'all' }); assert.equal(b.w, 2); assert.ok(ripeAt(b) < b.at + HOUR * 0.5 * 0.8);
   s.t += HOUR * 0.2; assert.equal(grown(b, s.t), 1); act(s, p, 'reap', { i: 'all' }); const n = countItem(p.inv, 'ssuk'); assert.ok(n === 9 || n === 18, String(n)); assert.equal(p.home.beds[0], null); assert.equal(p.deeds.cnt.reap, 1);
-  for (const c of Object.values(CROPS)) { const q = { k: c.item, at: 0, cut: 0, w: 0 }; assert.equal(grown(q, c.h * HOUR), 1); assert.ok(grown(q, c.h * HOUR * 0.5) === 0.5); }
+  for (const [id, c] of Object.entries(CROPS)) { const q = { k: id, at: 0, cut: 0, w: 0 }; assert.equal(grown(q, c.h * HOUR), 1); assert.ok(grown(q, c.h * HOUR * 0.5) === 0.5); }
   assert.ok(CROP_IDS.length >= 6);
 });
 

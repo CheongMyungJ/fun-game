@@ -2,6 +2,7 @@
 // createCharacter({ classId, look, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
 //   look: 부위별 겉모습(shared/looks.js 의 lookString). 없으면 직업의 기본 차림에 weaponTier 단계의 무기
 import * as THREE from 'three';
+import { setAura } from './aura.js';
 import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD, setVeil } from './util.js';
 import { buildBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
@@ -1282,6 +1283,10 @@ class Character extends Figure {
     return i === undefined ? this.group : this.bones[i];
   }
 
+  // 강화의 빛(aura.js): e 는 무기의 강화 수
+  setGlow(e = 0) { if (e === this.weaponGlow) return; this.weaponGlow = e; this._aura(); }
+  _aura() { for (const m of this.weaponMeshes) if (!m.userData.glow) setAura(m, this._stealth ? 0 : this.weaponGlow || 0); this.chain?.setGlow?.(this.weaponGlow || 0); }
+
   // 무기 겉모습: '1'~'6' 단계 또는 꾸미기 무기의 이름
   setWeapon(code) {
     if (!this.weaponKind) return;
@@ -1311,7 +1316,7 @@ class Character extends Figure {
       }
     }
     this.weaponTip.position.set(0, GRIP_Y, w.tipZ);
-    this.chain?.setWeapon(code);
+    this.chain?.setWeapon(code); this._aura();
     if (this.ride) this._stow(true);
     this._applyWeaponVis();
   }
@@ -1340,7 +1345,7 @@ class Character extends Figure {
     this.chain?.show(!this._weaponHidden && !this.ride);
   }
 
-  onStealth() { this._applyWeaponVis(); this.onOutline(!this._stealth && this._outlineOn !== false); }
+  onStealth() { this._applyWeaponVis(); this._aura(); this.onOutline(!this._stealth && this._outlineOn !== false); }
 
   onOutline(on) {
     for (const m of this.weaponMeshes) for (const c of m.children) if (c.userData.outline) c.visible = on;
@@ -1444,7 +1449,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
   const model = new Character(body, def, (npc || cid) + ':' + body.rig.count + ':' + body.stance, npc ? null : cid, npc ? def.scale || 1 : scaleOf(fc));
-  if (!npc) model.setWeapon(L.weapon || '1');
+  if (!npc) { model.setWeapon(L.weapon || '1'); model.setGlow(L.glow); }
   if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;
 }

@@ -289,7 +289,7 @@ function reap(world, p, msg) {
     const b = bedOf(p, i);
     if (!b || grown(b, world.now) < 1) continue;
     const c = CROPS[b.k], luck = b.w >= WATER.max && Math.random() < WATER.lucky, n = Math.round(c.n * (b.w >= WATER.max ? 1.5 : 1) * (luck ? 2 : 1));
-    const next = { ...got, [c.item]: (got[c.item] || 0) + n };
+    const next = { ...got, [c.item]: (got[c.item] || 0) + n }; if (c.more) next[c.more[0]] = (next[c.more[0]] || 0) + Math.round((c.more[1] * n) / c.n);
     if (!canAddAll(p.inv, Object.entries(next).map(([id, m]) => ({ id, n: m })))) { full = true; break; }
     Object.assign(got, next);
     if (luck) lucky++;

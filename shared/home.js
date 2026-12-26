@@ -122,6 +122,7 @@ export const CROPS = {
   pepper: { name: '고추', item: 'pepper', h: 3, n: 5, lv: 3, gold: 25, xp: 36 },
   pumpkin: { name: '호박', item: 'pumpkin', h: 6, n: 3, lv: 4, gold: 30, xp: 60 },
   insam: { name: '인삼', item: 'insam', h: 8, n: 4, lv: 5, gold: 40, xp: 80 },
+  rice: { name: '벼', item: 'ssal', h: 4, n: 5, lv: 3, gold: 30, xp: 44, more: ['jip', 6] },
   yeongji: { name: '영지', item: 'yeongji', h: 12, n: 4, lv: 8, gold: 90, xp: 130 },
 };
 export const CROP_IDS = Object.keys(CROPS);

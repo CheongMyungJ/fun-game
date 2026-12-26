@@ -52,9 +52,11 @@ test('모습 글: 장비를 따르고, 고른 것이 앞서며, 되읽을 수 �
   assert.equal(lookString(eq, d), '3.5..2...6');
   d.sel = { head: 'x', body: '-', back: 'c_back_wings', weapon: 'w_bow_6' };
   assert.equal(lookString(eq, d), '6.x...wings..6');
-  assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6', fc: '', dye: '' });
-  assert.deepEqual(parseLook('11.gat.<b>.0.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '', dye: '' }, '모르는 부호는 기본 차림');
+  assert.deepEqual(parseLook('6.x...wings..6'), { weapon: '6', head: 'x', face: '', body: '', back: 'wings', feet: '', acc: '6', fc: '', dye: '', glow: 0 });
+  assert.deepEqual(parseLook('11.gat.<b>.0.3.x.constructor'), { weapon: '', head: 'gat', face: '', body: '', back: '', feet: '', acc: '', fc: '', dye: '', glow: 0 }, '모르는 부호는 기본 차림');
   assert.deepEqual(parseLook(null), parseLook(''));
+  // 강화 +7 부터 무기의 빛이 겉모습에 실린다
+  assert.equal(parseLook(lookString({ weapon: { id: 'w_bow_3', e: 12 } }, newDress())).glow, 12); assert.equal(parseLook(lookString({ weapon: { id: 'w_bow_3', e: 6 } }, newDress())).glow, 0);
 });
 
 test('꾸미기 장비: 모두 적힌 곳에서 얻을 수 있고 능력치가 없다', () => {

@@ -1,5 +1,6 @@
 // WebSocket 연결. 서버 메시지를 받아 state 를 갱신하고 이벤트로 알린다.
 // 엔티티/전투 같은 실시간 메시지는 handlers 로 game 쪽에 직접 넘긴다.
+import { cleanForge } from '@shared/forging.js';
 import { state, events, serverNow } from './state.js';
 import { WS_PATH } from '@shared/protocol.js';
 import { reportError } from './report.js';
@@ -141,7 +142,7 @@ function applyWelcome(msg) {
   state.sky = msg.sky || null;
   state.cds = c.cds || {};
   state.daily = c.daily || null;
-  state.att = c.att || null; state.vig = c.vig || { v: 0, u: 0 };
+  state.att = c.att || null; state.vig = c.vig || { v: 0, u: 0 }; state.fg = cleanForge(c.fg);
   state.bosses = {};
   for (const b of msg.bosses || []) state.bosses[b.m] = { up: !!b.up, at: b.at || 0 };
   state.party = null;
@@ -314,6 +315,9 @@ function dispatch(msg) {
     case 'gg': applyGogae(msg); events.emit('gg', msg); break;
     case 'bimu': applyBimu(msg); events.emit('bimu', msg); break;
     case 'ins': state.ins = msg.ins; events.emit('ins', msg); break;
+    case 'fg': state.fg = msg.fg; events.emit('fg', msg); break;
+    case 'fed': events.emit('fed', msg); break;
+    case 'herald': events.emit('herald', msg); break;
     case 'vig': state.vig = { v: msg.v, u: msg.u }; events.emit('vig', msg); break;
     case 'knot': events.emit('knot', msg); break;
     case 'pro':      // 첫 장면(prologue.js)

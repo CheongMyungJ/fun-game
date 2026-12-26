@@ -403,6 +403,16 @@ export class Sfx {
       case 'whalesong': [[0, 130, 196, 3], [2.7, 220, 147, 3.4], [5.8, 110, 165, 2.6], [8.2, 262, 131, 4]].forEach(([at, a, b, d]) => { this._tone('sine', a, b, d, 0.24, at); this._tone('sine', a * 2.01, b * 1.99, d * 0.9, 0.06, at + 0.05); this._tone('triangle', a * 3, b * 3, d * 0.6, 0.018, at + 0.25); this._tone('sine', a, b, d, 0.07, at + 0.5); }); break;
       case 'quest': [659, 880, 1175].forEach((f, i) => this._tone('sine', f, f, 0.22, 0.18, i * 0.09)); break;
       case 'ui': this._tone('sine', 880, 660, 0.05, 0.1); break;
+      // 대장간: 맑은 망치, 헛친 망치, 심장, 깨지는 쇠, 삼키는 소리, 이루어진 쇠, 범이 깨어나는 소리
+      case 'clang': [523, 1244, 2093, 3322, 4978].forEach((f, i) => T(i ? 'sine' : 'triangle', f, f * 0.996, 0.7 - i * 0.1, [0.13, 0.15, 0.1, 0.06, 0.035][i])); N('highpass', 5200, 2600, 0.05, 0.34); T('sine', 150, 60, 0.12, 0.4); break;
+      case 'clank': T('triangle', 392, 370, 0.16, 0.16); T('square', 880, 700, 0.05, 0.05); N('bandpass', 1800, 900, 0.09, 0.26, 1.2); break;
+      case 'heart': T('sine', 74, 38, 0.17, 0.75); T('sine', 62, 34, 0.2, 0.5, 0.15); break;
+      case 'shatter': N('highpass', 2200, 5200, 0.09, 0.4, 0.8); T('square', 1500, 240, 0.09, 0.09); [2793, 3520, 2217, 4186].forEach((f, i) => T('triangle', f, f * 0.93, 0.16, 0.05, 0.03 + i * 0.045)); T('sine', 130, 40, 0.34, 0.4); N('lowpass', 900, 160, 0.5, 0.2, 0.7, 0.05); break;
+      case 'gulp': T('sine', 210, 420, 0.08, 0.26); T('sine', 420, 150, 0.12, 0.24, 0.08); N('lowpass', 700, 200, 0.09, 0.14, 1, 0.06); break;
+      case 'forgeOk': [659, 988, 1319].forEach((f, i) => T('triangle', f, f, 0.5, 0.13, i * 0.05)); T('sine', 98, 52, 0.4, 0.5); N('highpass', 4200, 8200, 0.6, 0.09, 0.7); break;
+      case 'forgeBig': [392, 587, 784, 1175, 1568].forEach((f, i) => { T('triangle', f, f, 0.95, 0.12, i * 0.055); T('sine', f * 2, f * 2, 0.6, 0.03, i * 0.055); }); T('sine', 84, 40, 0.7, 0.7); N('highpass', 3600, 8800, 1.1, 0.1, 0.7); break;
+      case 'awake': [147, 220, 294, 440, 587, 880].forEach((f, i) => { T('triangle', f, f, 2.2 - i * 0.15, 0.1, i * 0.04); T('sine', f * 2, f * 2, 1.4, 0.035, 0.1 + i * 0.05); }); T('sine', 62, 30, 1.4, 0.85); N('lowpass', 3800, 180, 1.1, 0.4); N('highpass', 3000, 9000, 1.8, 0.1, 0.7, 0.1); break;
+      case 'tigerRoar': T('sawtooth', 94, 142, 0.22, 0.2); T('sawtooth', 142, 58, 0.95, 0.34, 0.2); T('sawtooth', 213, 84, 0.85, 0.15, 0.22); T('square', 71, 36, 1, 0.12, 0.2); N('bandpass', 420, 780, 0.3, 0.3, 1.4); N('bandpass', 860, 240, 1, 0.5, 1.2, 0.2); N('lowpass', 1600, 220, 1.1, 0.24, 0.8, 0.24); break;
       case 'fail': this._tone('square', 220, 140, 0.2, 0.12); break;
       case 'ok': this._tone('triangle', 660, 990, 0.16, 0.18); break;
       case 'bite': this._tone('sine', 1300, 1300, 0.07, 0.25); this._tone('sine', 1300, 1300, 0.07, 0.25, 0.12); break;

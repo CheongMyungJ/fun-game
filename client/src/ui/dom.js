@@ -1,4 +1,5 @@
 // 메뉴 UI 공용 DOM 도우미와 작은 위젯들
+import { wakeOf } from '@shared/forging.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { equipStats, sellValue } from '@shared/formulas.js';
 import { EQUIP_SLOT_NAMES } from '@shared/constants.js';
@@ -88,7 +89,7 @@ export function itemTile(inst, opts = {}) {
   el.appendChild(h('span', { class: 'ico', html: itemIcon(inst.id) }));
   const n = opts.count != null ? opts.count : inst.n;
   if (n != null && (n > 1 || opts.count != null)) el.appendChild(h('span', { class: 'cnt' }, n));
-  if (inst.e) el.appendChild(h('span', { class: 'enh' }, '+' + inst.e));
+  if (inst.e) { const w = wakeOf(inst.e); el.appendChild(h('span', { class: 'enh' + (w ? ' wk' : inst.e >= 7 ? ' hi' : ''), style: w ? { '--w': w.c } : null }, '+' + inst.e)); }
   if (opts.lock) el.appendChild(h('span', { class: 'lck', html: uiIcon('lock') }));
   if (opts.badge) el.appendChild(h('span', { class: 'bdg' }, opts.badge));
   return el;

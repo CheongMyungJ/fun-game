@@ -4,7 +4,8 @@ import { net } from '../net.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { OPTIONS, ESSENCE, optionText, optionRange, optionsFor, salvageYield, rerollCost, uniquesFor, UNIQUES, STAR_WAKE, canStarWake } from '@shared/gear.js';
-import { equipStats, passInfo, passLevel, STAR_TIER } from '@shared/formulas.js';
+import { equipStats, passInfo, passLevel } from '@shared/formulas.js';
+import { FORGE } from '@shared/forging.js';
 import { h, since, fmt, itemTile, itemColor, itemLabel, itemDetail, optionLine, coin, confirmDialog } from './dom.js';
 import { itemIcon } from './icons.js';
 
@@ -112,7 +113,7 @@ export function passTab(ctx, npc) {
           h('div', { class: 'side-main scroll', 'data-scroll': 'psd' },
             info ? [h('div', { class: 'ps-go' }, itemTile(a.it, { cls: 'big' }), h('i', null, '➜'), itemTile({ ...b.it, e: info.e }, { cls: 'big' })),
               h('div', { class: 'id-stats' }, [['공격력', 'atk'], ['방어력', 'def'], ['체력', 'hp']].filter(([, k]) => next[k]).map(([n, k]) => h('div', null, h('span', null, n), h('b', null, `${now[k]} → ${next[k]}`), h('i', { class: next[k] >= worn[k] ? 'up' : 'down' }, `옛 장비 ${worn[k]}`)))),
-              h('p', { class: 'muted small' }, `+${a.it.e}에서 ${info.lost}단계가 흩어져 +${info.e}이 됩니다. 옛 장비는 강화가 사라진 채 남습니다.`, ITEMS[b.it.id].tier >= STAR_TIER ? ' 별빛 장비는 별쇠로 +15까지 더 올릴 수 있습니다.' : '')]
+              h('p', { class: 'muted small' }, `+${a.it.e}에서 ${info.lost}단계가 흩어져 +${info.e}이 됩니다. 옛 장비는 강화가 사라진 채 남습니다.`, ITEMS[b.it.id].tier >= FORGE.tier ? ' 별빛 장비는 별쇠로 +15까지 더 올릴 수 있습니다.' : '')]
               : h('p', { class: 'muted' }, flash ? '강화를 물려받았습니다.' : '새 장비를 얻으면 옛 장비의 강화를 옮길 수 있습니다. 열에 셋은 흩어지지만, 처음부터 다시 두드리지 않아도 됩니다.')),
           info ? h('div', { class: 'buybar' }, h('div', { class: 'ings row2' }, need(ico(info.stone), ITEMS[info.stone].name, have, info.n), need(coin(''), '엽전', state.me.gold, info.gold)),
             h('div', { class: 'buybar-row' }, h('span', { class: 'muted small' }, ''), h('button', { class: 'btn primary', disabled: !ok || busy, onclick: go }, '물려주기'))) : null,
@@ -122,7 +123,7 @@ export function passTab(ctx, npc) {
 }
 
 // ------------------------------------------------------------ 별 깨우기
-export const starOpen = () => state.me.lv > 40 && wornAndBag((it) => ITEMS[it.id].tier === STAR_TIER).length > 0;
+export const starOpen = () => state.me.lv > 40 && wornAndBag((it) => ITEMS[it.id].tier === FORGE.tier).length > 0;
 export function starTab(ctx, npc) {
   let sel = null, power = null;
   return {

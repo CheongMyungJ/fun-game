@@ -5,7 +5,9 @@ import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
 import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH, MIRI, ferryTo } from '@shared/world.js';
-import { equipStats, enhanceInfo, sellValue, tradeSellPrice, demandFactor, maxEnhance } from '@shared/formulas.js';
+import { FORGE, forgeInfo } from '@shared/forging.js';
+import { openAnvil } from './anvil.js';
+import { equipStats, sellValue, tradeSellPrice, demandFactor, maxEnhance } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
@@ -129,7 +131,6 @@ export function npcPanel(ctx, arg) {
   })();
   const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
   let qty = 1;
-  let enhFlash = null, enhBusy = false, flashTimer = null;
   // 침선장: 고른 옷을 내 몸에 걸쳐 보여 준다
   const { mirror, dropMirror } = costumeMirror(), craft = craftView(ctx, npc.id, mirror);
   // 침선장: 생김새 바꾸기
@@ -287,39 +288,26 @@ export function npcPanel(ctx, arg) {
         (c.it.e || 0) >= maxEnhance(c.it.id) ? h('span', { class: 'chip' }, '최고') : null)));
 
     const c = cands.find((x) => key(x) === sel.enh);
-    const info = enhanceInfo(c.it);
+    const info = forgeInfo(c.it, state.fg.s);
     const e = c.it.e || 0;
     let body, footer = null;
-    if (!info) {
-      body = [h('p', { class: 'id-good' }, '더는 강화할 수 없을 만큼 단련된 장비입니다.')];
-    } else {
-      const now = equipStats(c.it), next = equipStats({ ...c.it, e: e + 1 });
-      const haveStone = countItem(info.stone);
-      const haveStar = countItem('star_iron'), okStone = haveStone >= 1 && haveStar >= info.star, okGold = me.gold >= info.gold;
-      const diff = [['공격력', now.atk, next.atk], ['방어력', now.def, next.def], ['체력', now.hp, next.hp]].filter((x) => x[1] || x[2]);
+    if (!info) body = [h('p', { class: 'id-good' }, '더는 강화할 수 없을 만큼 단련된 장비입니다.')];
+    else {
+      const now = equipStats(c.it), next = equipStats({ ...c.it, e: e + 1 }), diff = [['공격력', now.atk, next.atk], ['방어력', now.def, next.def], ['체력', now.hp, next.hp]].filter((x) => x[1] || x[2]);
       body = [
         h('div', { class: 'id-stats' }, diff.map(([label, a, b]) => h('div', null, h('span', null, label), h('b', null, `${a} → ${b}`), h('i', { class: 'up' }, '▲' + (b - a))))),
-        h('div', { class: 'ings' },
-          h('div', { class: 'ing' + (haveStone ? '' : ' lack') }, h('span', { class: 'ing-ico', html: itemIcon(info.stone) }), h('span', null, ITEMS[info.stone].name), h('b', null, `${haveStone} / 1`)),
-          info.star ? h('div', { class: 'ing' + (haveStar >= info.star ? '' : ' lack') }, h('span', { class: 'ing-ico', html: itemIcon('star_iron') }), h('span', null, '별쇠'), h('b', null, `${haveStar} / ${info.star}`)) : null,
-          h('div', { class: 'ing' + (okGold ? '' : ' lack') }, h('span', { class: 'ing-ico' }, coin('')), h('span', null, '엽전'), h('b', null, `${fmt(me.gold)} / ${fmt(info.gold)}`))),
-        h('p', { class: 'muted small' }, c.it.f ? `실패 ${c.it.f}번의 기운이 쌓여 확률이 올랐습니다. 실패해도 장비는 상하지 않습니다.` : '실패해도 장비는 상하지 않고, 다음 확률이 조금 오릅니다.'),
+        info.wake ? h('p', { class: 'enh-wake', style: { '--c': info.wake.c } }, h('b', null, `범의 깨움 「${info.wake.name}」`), info.rope ? '실패하면 한 단계 물러날 수 있습니다. 금줄을 두르면 지킵니다.' : '실패해도 물러나지 않습니다.') : null,
+        h('p', { class: 'muted small' }, e < FORGE.safe ? `+${FORGE.safe}까지는 반드시 됩니다.` : '실패할 때마다 불똥이가 불기운을 먹고 자라, 다음 두드림이 더 잘 됩니다.'),
       ];
-      footer = h('div', { class: 'buybar' }, h('div', { class: 'buybar-row' },
-        h('div', { class: 'enh-chance' }, h('span', null, '성공 확률'), h('b', null, pct(info.chance))),
-        h('button', {
-          class: 'btn primary', disabled: !okStone || !okGold || enhBusy,
-          onclick: () => { enhBusy = true; net.send({ t: 'enhance', npc: npc.id, where: c.where, slot: c.slot }); ctx.refresh(); setTimeout(() => { if (enhBusy) { enhBusy = false; ctx.refresh(); } }, 2000); },
-        }, enhBusy ? '두드리는 중…' : '강화')));
+      footer = h('div', { class: 'buybar' }, h('div', { class: 'buybar-row' }, h('div', { class: 'enh-chance' }, h('span', null, '성공 확률'), h('b', null, info.chance >= 1 ? '반드시' : pct(info.chance))),
+        h('button', { class: 'btn primary', onclick: () => openAnvil(ctx.game.app, { npc: npc.id, where: c.where, slot: c.slot, onClose: () => ctx.refresh() }) }, '모루에 올리기')));
     }
     const detail = sideBox('ned', [
       h('div', { class: 'id-top' }, itemTile(c.it, { cls: 'big' }),
         h('div', { class: 'id-name' }, h('b', { style: { color: itemColor(c.it) } }, itemLabel(c.it)),
           h('small', null, `${RARITY[c.it.r || 0].name} · ${EQUIP_SLOT_NAMES[ITEMS[c.it.id].slot]}`)),
         info ? h('div', { class: 'enh-steps' }, h('em', null, '+' + e), h('i', null, '➜'), h('em', { class: 'next' }, '+' + (e + 1))) : null),
-      body], footer,
-      enhFlash ? h('div', { class: 'enh-flash ' + (enhFlash.ok ? 'ok' : 'fail'), style: since(enhFlash.at) }, h('b', null, enhFlash.ok ? '성공!' : '실패…'),
-        h('span', null, enhFlash.ok ? `+${josa(enhFlash.e, '이')} 되었습니다` : '다음에는 확률이 조금 오릅니다')) : null);
+      body], footer);
     return h('div', { class: 'two' }, left, detail);
   }
 
@@ -411,14 +399,9 @@ export function npcPanel(ctx, arg) {
       if (name === 'craftOk') {
         const def = ITEMS[msg.item] || ITEMS[RECIPE_BY_ID[msg.recipe]?.out.id];
         ctx.notice(`${def ? def.name : '물건'} ${msg.n > 1 ? '×' + msg.n + ' ' : ''}완성!`, 'good');
-      } else if (name === 'enh') {
-        enhBusy = false;
-        enhFlash = { ok: !!msg.ok, e: msg.e, at: performance.now() };
-        clearTimeout(flashTimer);
-        flashTimer = setTimeout(() => { enhFlash = null; ctx.refresh(); }, 1500);
       } else if (name === 'reroll') reroll?.onEvent(msg); else if (name === 'passed') passer?.onEvent(msg); else if (name === 'starWoke') star?.onEvent(msg);
     },
-    destroy() { clearTimeout(flashTimer); reroll?.destroy(); passer?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
+    destroy() { reroll?.destroy(); passer?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();

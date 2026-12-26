@@ -15,7 +15,8 @@ import { rollOptions } from '@shared/gear.js';
 import { NPC_BY_ID } from '@shared/world.js';
 import { bazaarCat } from '@shared/bazaar.js';
 import { weekKey } from '@shared/trial.js';
-import { tradeBuyPrice, tradeSellPrice, enhanceInfo } from '@shared/formulas.js';
+import { tradeBuyPrice, tradeSellPrice } from '@shared/formulas.js';
+import { forgeInfo } from '@shared/forging.js';
 
 const q = new URLSearchParams(location.search);
 const now = Date.now();
@@ -70,7 +71,7 @@ net.send = (m) => {
   if (m.t === 'craft') setTimeout(() => events.emit('craftOk', { recipe: m.recipe, n: m.n, item: null }), 120);
   if (m.t === 'enhance') setTimeout(() => {
     const it = m.where === 'eq' ? state.eq[m.slot] : state.inv[m.slot];
-    const ok = q.get('enhfail') ? false : Math.random() < enhanceInfo(it).chance;
+    const ok = q.get('enhfail') ? false : Math.random() < forgeInfo(it, 0).chance;
     if (ok) { it.e = (it.e || 0) + 1; it.f = 0; } else it.f = (it.f || 0) + 1;
     events.emit('enh', { ok, e: it.e || 0, where: m.where, slot: m.slot });
     events.emit(m.where === 'eq' ? 'eq' : 'inv', {});

@@ -4,6 +4,7 @@ import { cleanDos } from '../../shared/forms.js';
 import { cleanFold } from '../../shared/folding.js';
 import { sanitizeTr } from './trace.js';
 import { cleanInsight, insightMods, insightCost, oldInsight } from '../../shared/insight.js';
+import { cleanForge } from '../../shared/forging.js';
 import { dayKey } from '../../shared/day.js';
 import { PACE, cleanVigor, knotOf, movePace, rollVigor } from '../../shared/pace.js';
 import { cleanHunt, rollHuntWeek, setMods, setFx } from '../../shared/dreamhunt.js';
@@ -120,11 +121,17 @@ function sanitizeFood(f, id = 'food') {
   return { buff, remain: Math.min(f.remain, 3600 * 1000) };
 }
 
+// 정성이 장비마다 따로 쌓이던 때의 저장이면, 그 실패를 모아 불똥이에게 먹인다
+function oldFire(d) {
+  const fg = cleanForge(d.fg); if (d.fg) return fg;
+  const all = [...(Array.isArray(d.inv) ? d.inv : []), ...Object.values(d.eq && typeof d.eq === 'object' ? d.eq : {})];
+  fg.s = Math.min(40, all.reduce((n, it) => n + Math.max(0, it?.f | 0), 0)); return fg;
+}
 export function sanitizeData(d, classId, lv) {
   const base = newCharacterData(classId), bag = clamp(d.bag | 0, 0, BAG.costs.length);
   const out = {
     bag,
-    xp: d.xv === PACE ? Math.max(0, Math.floor(d.xp) || 0) : movePace(d.xp || 0, lv), vig: cleanVigor(d.vig), kn: Math.max(0, d.kn | 0), gold: Math.max(0, Math.floor(d.gold) || 0),
+    xp: d.xv === PACE ? Math.max(0, Math.floor(d.xp) || 0) : movePace(d.xp || 0, lv), vig: cleanVigor(d.vig), fg: oldFire(d), kn: Math.max(0, d.kn | 0), gold: Math.max(0, Math.floor(d.gold) || 0),
     x: isNum(d.x) ? d.x : base.x, z: isNum(d.z) ? d.z : base.z, r: isNum(d.r) ? d.r : base.r,
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv, bagSize(bag)), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'),
@@ -180,6 +187,7 @@ export function createPlayer(id, ws, row, acc, now) {
     tr: sanitizeTr(d.tr), nm: cleanNm(d.nm, now), sg: cleanSg(d.sg), sgAt: '', play: null, nmRun: null, nmIn: false, nmSeen: -1,                                  // 도깨비 밤장(nightmarket.js)
     dos: d.dos, fold: d.fold, form: '', y: undefined, away: false, land: 0, safe: null, formAt: 0, formM: 0, leapUntil: 0, flapAt: 0, sniffAt: 0, scent: null, scared: null,      // 둔갑(form.js). y: 뜨거나 잠긴 높이, away: 손이 닿지 않는 곳
     bimu: d.bimu, bimuQ: null, bot: null, weakUntil: 0, weakPct: 0, firmUntil: 0, shoveAt: 0, coldUntil: 0,      // 비무 대회(bimu.js)
+    fg: d.fg, anvil: null,                                                                       // 불똥이의 정성(forging.js)과 두드리고 있는 장비
     vig: d.vig, vigAt: 0, vigS: '', kn: d.kn || knotOf(clamp(row.level | 0, 1, MAX_LEVEL), d.xp),                                       // 활력과 레벨의 마디(shared/pace.js)
     ins: d.ins, hunt: d.hunt, calfAt: 0,                                                          // 깨달음과 꿈사냥(dreamhunt.js)
     ink: { n: 9, at: now }, draw: null, drawAt: 0, lastTal: null,                                  // 부적(talisman.js)
@@ -236,7 +244,7 @@ export function charState(p, now) {
     x: p.x, z: p.z, r: p.r, hp: Math.ceil(p.hp), mp: Math.floor(p.mp), sta: Math.floor(p.sta),
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
-    daily: p.daily, att: attState(p, now), vig: { v: p.vig.v, u: p.vig.u }, gm: p.role === 'admin' ? 1 : 0,
+    daily: p.daily, att: attState(p, now), vig: { v: p.vig.v, u: p.vig.u }, fg: p.fg, gm: p.role === 'admin' ? 1 : 0,
     sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
@@ -252,7 +260,7 @@ export function saveData(p, now) {
   };
   const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
-    xp: p.xp, xv: PACE, vig: p.vig, kn: p.kn, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
+    xp: p.xp, xv: PACE, vig: p.vig, fg: p.fg, kn: p.kn, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
     hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }

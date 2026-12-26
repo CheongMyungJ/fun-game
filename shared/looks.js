@@ -63,8 +63,11 @@ export function lookString(eq, dress, face = '') {
     if (v === BARE) return BARE;
     const d = item(v), e = item(eq?.[s]?.id);
     return d ? codeOf(d, e?.id === d.id ? eq[s] : null) : e ? codeOf(e, eq[s]) : '';
-  }).join('.') + (face || dress?.dye ? '.' + face : '') + (dress?.dye ? '.' + dress.dye : '');
+  }).join('.') + tailOf([face, dress?.dye, GLOW.has(eq?.weapon?.e) ? eq.weapon.e : '']);
 }
+// 뒤쪽 칸은 비어 있으면 적지 않는다(생김새 . 물들임 . 무기 강화의 빛)
+const tailOf = (a) => { while (a.length && !a[a.length - 1]) a.pop(); return a.map((v) => '.' + (v || '')).join(''); };
+const GLOW = new Set([7, 8, 9, 10, 11, 12, 13, 14, 15]);
 // 모르는 부호는 기본 차림으로 본다
 export function parseLook(str) {
   const a = String(str || '').split('.'), out = {};
@@ -72,6 +75,6 @@ export function parseLook(str) {
     const v = a[i] || '';
     out[s] = (v === BARE && BARE_SLOTS.includes(s)) || (isGearSlot(s) && (/^(10|[1-9])s?$/.test(v) || (Object.hasOwn(RELICS, v) && RELICS[v].slot === s))) || Object.hasOwn(ITEMS, `c_${s}_${v}`) ? v : '';
   });
-  out.fc = cleanFace(a[LOOK_SLOTS.length]); out.dye = cleanDye(a[LOOK_SLOTS.length + 1]);
+  out.fc = cleanFace(a[LOOK_SLOTS.length]); out.dye = cleanDye(a[LOOK_SLOTS.length + 1]); out.glow = GLOW.has(+a[LOOK_SLOTS.length + 2]) ? +a[LOOK_SLOTS.length + 2] : 0;
   return out;
 }

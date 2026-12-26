@@ -1,8 +1,8 @@
-// 경제: 상점, 무역 시세, 제작/요리, 강화
+// 경제: 상점, 무역 시세, 제작/요리, 장비 손보기
 import { ITEMS, SHOPS, TRADE, TRADE_GOODS, RECIPE_BY_ID, hasTag } from '../../shared/items.js';
 import { dressable } from '../../shared/looks.js';
 import { TOWNS } from '../../shared/world.js';
-import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, enhanceInfo, passInfo, MAX_ENHANCE } from '../../shared/formulas.js';
+import { sellValue, tradeBuyPrice, tradeSellPrice, demandFactor, passInfo } from '../../shared/formulas.js';
 import { EQUIP_SLOTS, LIFE_NAMES } from '../../shared/constants.js';
 import { nearNpc, questCredit } from './quests.js';
 import { addItem, removeItem, countItem, cloneInv, removeFromSlot, canAddAll } from './inventory.js';
@@ -204,37 +204,13 @@ export function handleCraft(world, p, msg) {
   countDeed(world, p, 'craft', n);
 }
 
-// ---------------------------------------------------------------- 강화
+// ---------------------------------------------------------------- 장비 손보기(강화는 forge.js)
 const STAR = 'star_iron';
 // 찬 것(eq)이나 가방(inv)의 장비 한 점
-function gearAt(p, where, slot) {
+export function gearAt(p, where, slot) {
   const it = where === 'inv' && isInt(slot, 0, p.inv.length - 1) ? p.inv[slot] : where === 'eq' && EQUIP_SLOTS.includes(slot) ? p.eq[slot] : null;
   return it && ITEMS[it.id]?.type === 'equip' ? it : null;
 }
-export function handleEnhance(world, p, msg) {
-  const npc = nearNpc(world, p, msg.npc);
-  if (!npc || !npc.roles.includes('forge')) return;
-  const inst = gearAt(p, msg.where, msg.slot);
-  if (!inst) return;
-  const info = enhanceInfo(inst);
-  if (!info) return world.sys(p, '더 이상 강화할 수 없습니다.', 'warn');
-  if (countItem(p.inv, info.stone) < 1) return world.sys(p, `${ITEMS[info.stone].name}이 필요합니다.`, 'warn');
-  if (info.star && countItem(p.inv, STAR) < info.star) return world.sys(p, `+${MAX_ENHANCE} 너머로는 별쇠가 ${info.star}개 있어야 합니다.`, 'warn');
-  if (p.gold < info.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
-  removeItem(p.inv, info.stone, 1); if (info.star) removeItem(p.inv, STAR, info.star);
-  p.gold -= info.gold;
-  const ok = Math.random() < info.chance;
-  if (ok) { inst.e = (inst.e || 0) + 1; delete inst.f; } else inst.f = (inst.f || 0) + 1;
-  world.send(p, { t: 'enh', ok, e: inst.e || 0, where: msg.where, slot: msg.slot });
-  world.sendGold(p);
-  world.sendInv(p);
-  if (msg.where === 'eq') {
-    world.sendEq(p);
-    if (ok) { recalc(p); world.sendStats(p); world.sendHp(p); }
-  }
-  if (ok) { questCredit(world, p, 'enhance', inst.id, 1); countDeed(world, p, 'enh', inst.e); if (inst.e >= 9) chron(world, p, 'up', { a: ITEMS[inst.id].name, b: inst.e }); }
-}
-
 // ---------------------------------------------------------------- 강화 물려주기: 옛 장비의 강화를 같은 부위의 새 장비로
 export function handlePass(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc);
@@ -244,7 +220,7 @@ export function handlePass(world, p, msg) {
   if (countItem(p.inv, info.stone) < info.n) return world.sys(p, `${ITEMS[info.stone].name}이 ${info.n}개 필요합니다.`, 'warn');
   if (p.gold < info.gold) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
   removeItem(p.inv, info.stone, info.n); p.gold -= info.gold;
-  b.e = info.e; a.e = 0; delete a.f; delete b.f;
+  b.e = info.e; a.e = 0;
   world.send(p, { t: 'passed', to: msg.to, e: b.e, lost: info.lost });
   world.sendGold(p); world.sendInv(p);
   if (msg.from[0] === 'eq' || msg.to[0] === 'eq') wornChanged(world, p);

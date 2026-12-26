@@ -1,4 +1,5 @@
 // 전투 HUD: 상태 바, 스킬 버튼, 미니맵, 임무 추적, 알림, 채팅, 피해 숫자.
+import { wakeOf } from '@shared/forging.js';
 import { h, fmtBig } from './dom.js';
 import { WORDS } from '@shared/trace.js';
 import { josa } from '@shared/josa.js';
@@ -371,7 +372,7 @@ export class Hud {
     events.on('party', (m) => this.onParty(m));
     events.on('pst', () => this.refreshParty());
     events.on('boss', (m) => this.onBoss(m));
-    events.on('notice', (m) => this.onNotice(m.text));
+    events.on('notice', (m) => this.onNotice(m.text)); events.on('herald', (m) => this.onHerald(m));
     events.on('nav', (n) => this.onNav(n));
     events.on('q', () => this.refreshQuests());
     events.on('buffs', () => this.refreshBuffs());
@@ -1026,6 +1027,11 @@ export class Hud {
     clearTimeout(this._noticeT);
     this._noticeT = setTimeout(() => el.classList.add('hidden'), 12000);
     this.sysLine('[공지] ' + text);
+  }
+  // 누군가 범을 깨웠다(강화 +12 이상): 모두에게 가는 소식
+  onHerald(m) {
+    const w = wakeOf(m.e); if (!w || !ITEMS[m.g]) return; const el = h('div', { class: 'hud-herald', style: { '--c': w.c } }, h('i', { html: itemIcon(m.g) }), h('span', null, h('b', null, m.n), ' 님의 ', h('b', { class: 'w' }, `${w.name} ${ITEMS[m.g].name}`), h('small', null, `+${m.e} · 범이 깨어났습니다`)));
+    this.el.append(el); setTimeout(() => el.remove(), 6000); this.sysLine(`${m.n} 님이 「${w.name}」 ${josa(ITEMS[m.g].name, '을')} 깨웠습니다 (+${m.e})`);
   }
   onNav(n) {
     const el = this.q('.hud-nav');

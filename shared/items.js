@@ -170,6 +170,9 @@ add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 20
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
 add('dream_iron', { name: '꿈쇠', type: 'mat', icon: '🌙', value: 1, bound: true, desc: '악몽이 물러간 자리에 맺히는 말랑한 쇠. 아기 불가살이 쇠동이가 제일 좋아한다. 팔거나 남에게 넘길 수 없다.' });
 add('jine_shell', { name: '지네 껍데기', type: 'mat', icon: '🛡️', value: 60, desc: '천 마디 지네의 등에서 떨어진 윤기 나는 껍데기. 침선장이 두꺼비 모자와 지네 등딱지를 지을 때 쓴다.' });
+add('geumjul', { name: '금줄', type: 'mat', icon: '🪢', value: 300, buy: 9000, desc: '붉은 고추와 숯을 끼워 왼쪽으로 꼰 새끼줄. 모루에 두르면 깨움에 실패해도 장비가 물러나지 않는다. 텃밭의 볏짚으로 꼬거나 별쇠 대장간에서 산다.' });
+add('jip', { name: '볏짚', type: 'mat', icon: '🌾', value: 6, desc: '벼를 털고 남은 짚. 새끼를 꼬고 메주를 매단다.' });
+add('ssal', { name: '햅쌀', type: 'mat', icon: '🍚', value: 14, desc: '갓 찧어 윤이 도는 쌀. 밥도 되고 떡도 되고 술도 된다.' });
 add('star_iron', { name: '별쇠', type: 'mat', icon: '⭐', value: 1, bound: true, desc: '떨어진 별이 식으며 맺힌 쇠. 별빛 장비를 +10 너머로 강화하고, 영웅 등급의 별빛 장비를 전설로 깨우고, 전설 보물을 마지막까지 키우는 데 쓴다. 악몽 던전과 큰 지네, 끝없는 시련에서 얻는다. 팔거나 남에게 넘길 수 없다.' });
 add('winter_seal', { name: '동장군의 투구 조각', type: 'mat', icon: '❄️', value: 3200, desc: '봄볕을 받아도 녹지 않던 투구의 조각.' });
 
@@ -380,7 +383,7 @@ export const SHOPS = {
     'w_sword_3', 'w_bow_3', 'w_staff_3', 'w_dagger_3', 'stone_w', 'stone_a'],
   smith3: ['a_head_2', 'a_body_2', 'a_feet_2', 'a_acc_2', 'a_head_3', 'a_body_3', 'a_feet_3', 'a_acc_3', 'stone_w', 'stone_a'],
   smith4: ['w_sword_6', 'w_bow_6', 'w_staff_6', 'w_dagger_6', 'a_head_6', 'a_body_6', 'a_feet_6', 'a_acc_6', 'stone_w', 'stone_a'],
-  smith5: ['w_sword_8', 'w_bow_8', 'w_staff_8', 'w_dagger_8', 'a_head_8', 'a_body_8', 'a_feet_8', 'a_acc_8', 'stone_w', 'stone_a'],
+  smith5: ['geumjul', 'w_sword_8', 'w_bow_8', 'w_staff_8', 'w_dagger_8', 'a_head_8', 'a_body_8', 'a_feet_8', 'a_acc_8', 'stone_w', 'stone_a'],
   sew1: ['c_head_gat', 'c_head_ayam', 'c_face_hahoe', 'c_body_dopo', 'c_back_cape', 'c_feet_kkotsin', 'c_acc_pouch', 'c_weapon_plum', 'c_weapon_lantern'],
   sew2: ['c_head_satgat', 'c_face_patch', 'c_body_cheollik', 'c_back_kite', 'c_feet_jipsin', 'c_acc_bell', 'c_weapon_phoenix'],
   sew3: ['c_head_samo', 'c_face_mask', 'c_body_night', 'c_back_pack', 'c_feet_mokhwa', 'c_acc_gourd', 'c_weapon_fan'],
@@ -392,6 +395,7 @@ export const SHOPS = {
 // in: [{ id | tag, n }]   out: { id, n, r? }
 const R = (id, station, life, lv, xp, out, ins) => ({ id, station, life, lv, xp, out, in: ins });
 export const RECIPES = [
+  R('r_geumjul', 'forge', 'craft', 8, 60, { id: 'geumjul', n: 1 }, [{ id: 'jip', n: 5 }, { id: 'pepper', n: 3 }, { id: 'pine_log', n: 3 }]),
   R('r_food_fish', 'cook', 'cook', 1, 8, { id: 'food_fish', n: 1 }, [{ tag: 'fish', n: 1 }]),
   R('r_food_ssuk', 'cook', 'cook', 1, 8, { id: 'food_ssuk', n: 1 }, [{ id: 'ssuk', n: 3 }]),
   R('r_pot_hp1', 'cook', 'cook', 1, 6, { id: 'pot_hp1', n: 2 }, [{ id: 'ssuk', n: 2 }]),

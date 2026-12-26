@@ -71,7 +71,8 @@
 //  tradeInfo { npc }                           무역 시세 요청 → market
 //  tradeBuy  { npc, item, n }                  무역품 구매    tradeSell { npc, slot, n } 무역품 판매
 //  craft     { npc, recipe, n }                제작/요리 (cook → 주모, forge → 대장장이, sew → 침선장)
-//  enhance   { npc, where:'inv'|'eq', slot }   강화 (대장장이). slot: 인벤토리 칸 번호 또는 장비 슬롯 이름
+//  enhance   { npc, where:'inv'|'eq', slot, a?, h?, rope? }   강화 (대장장이, server/game/forge.js). slot: 인벤토리 칸 번호 또는 장비 슬롯 이름
+//            a:'start' 망치를 든다 → enh{s:'go'} · a 없음 = 두드린다(h: 세 번 친 때 ms, rope: 금줄) · a:'feed' {slots} 장비를 먹인다 · a:'jar' {i} 불씨 단지와 정성을 바꾼다
 //  pass      { npc, from:[where, slot], to:[where, slot] }   강화 물려주기: 같은 부위의 다른 장비로 옮긴다(열에 셋은 흩어진다)
 //  starWake  { npc, where, slot, u }           별 깨우기: 영웅 등급의 별빛 장비를 별쇠로 전설까지. u: 고른 고유 능력
 //  salvage   { npc, slots:[칸 번호] }          장비 분해 → 기운 조각 (대장장이)
@@ -203,7 +204,10 @@
 //            | { s:'catch', item, n, cm, rank, big, first, rec } | { s:'fail', why, k? }
 //  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null), sold(최근 이 마을에 팔린 수: 하나 팔 때마다 값이 조금씩 내려간다) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
-//  enh       { ok, e, where, slot }            강화 결과 (ok: 성공 여부, e: 결과 강화 수치)
+//  enh       { s:'go', beat } | { no:1 } | { ok, e, was, fell, ate, q, p, where, slot, id }   망치를 들었다 | 못 한다 | 강화 결과 (e: 이제 강화 수, was: 앞서, fell: 물러났는가, ate: 정성이 는 만큼, q: 세 번의 솜씨)
+//  fg        { fg:{ s, m, jar, n } }           불똥이의 정성·먹이·불씨 단지
+//  fed       { n, up }                         먹이를 준 결과
+//  herald    { n, g, id, e }                   누군가 +12 이상을 이루었다(모두에게)
 //  passed    { to:[where, slot], e, lost }     강화를 물려받았다     starWoke { it }   별빛 장비가 전설로 깨어났다
 //  reroll    { where, slot, i, text }          재련 결과(바뀐 줄의 글)
 //  sk        { sk }                            기술 단련 상태(CharState.sk 와 같은 모양)

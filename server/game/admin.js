@@ -32,7 +32,7 @@ import { collect } from '../../shared/looks.js';
 import { walkable, landNo, NPC_BY_ID } from '../../shared/world.js';
 import { FISH, FISH_IDS, FISH_RANK } from '../../shared/fishing.js';
 import { MAX_LEVEL, LIFE_SKILLS, LIFE_MAX_LEVEL, STAMINA_MAX, DAY_LENGTH } from '../../shared/constants.js';
-import { recalc } from './player.js';
+import { recalc, refreshLook } from './player.js';
 import { killPlayer } from './combat.js';
 import { killMonster, createMonster, spotNear } from './monsters.js';
 import { QUEST_BY_ID } from '../../shared/quests.js';
@@ -160,6 +160,7 @@ function cheat(world, p, cmd, a) {
       for (const id of Object.keys(ITEMS)) collect(p.dress, id, p.classId);
       world.send(p, { t: 'dress', dress: p.dress });
       break;
+    case 'enh': { const it = p.eq.weapon; if (it) { it.e = Math.max(0, Math.min(15, Number(a[0]) || 0)); world.sendEq(p); refreshLook(world, p); } if (a[1]) p.fg.s = Number(a[1]) || 0; world.send(p, { t: 'fg', fg: p.fg }); break; }   // 개발용: 무기 강화 수와 정성
     case 'gold':
       p.gold = Math.max(0, p.gold + (Math.floor(Number(a[0])) || 0));
       world.sendGold(p);

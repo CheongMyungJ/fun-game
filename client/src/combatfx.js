@@ -5,6 +5,8 @@ import { Builder, makeToon } from './models/util.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { CLASSES, kitOf } from '@shared/classes.js';
 import { state } from './state.js';
+import { WAKES } from '@shared/forging.js';
+import { anvilOpen } from './ui/anvil.js';
 import { throwAnchor, whirl, dropRock, rockHit } from './reedfx.js';
 import { groundAt } from './engine/terrain.js';
 import { diveKind, skyDive, shadeDive, starDive, undive, playGrow, capFall } from './mirifx.js';
@@ -672,6 +674,8 @@ export function playPerk(game, ent, m) {
   else if (m.f === 'burst') { fx.burst(m.x, y + 0.7, m.z, { rad: m.rad * 0.45, color: '#ff9a5a' }); fx.ring(m.x, m.z, { rad: m.rad, color: '#ffb07a', life: 0.34 }); sfx.play('fire'); }
   else if (m.f.startsWith('r_')) game.relics.play(ent, m, y);
   else if (m.f === 'calf') game.dream.rush(ent, m);
+  else if (m.f === 'forge') { if (m.id !== state.me?.id || !anvilOpen()) fx.glints(m.x, y + 1, m.z, { color: '#ffb45a', n: 8, rad: 0.5, life: 0.6, size: 0.3, rise: 1.4 }); }
+  else if (m.f === 'awake') { const w = WAKES[(m.rad || 1) - 1], big = m.rad || 1; fx.sigil(m.x, m.z, { rad: 2.4 + big * 0.5, color: w.c, life: 2 }); fx.pillar(m.x, m.z, { color: w.c, rad: 0.9 + big * 0.25, height: 12 + big * 3, life: 1.8 }); fx.glints(m.x, y + 1.2, m.z, { color: w.c, n: 14 + big * 5, rad: 1.2, life: 1.1, size: 0.4, rise: 2 }); if (!anvilOpen()) g.sfx.play('tigerRoar', { gain: 0.5 }); }
   else if (m.f === 'insight') { fx.sigil(m.x, m.z, { rad: 3, color: '#7fe0c0', life: 1.5 }); fx.pillar(m.x, m.z, { color: '#a8f0d8', rad: 1.1, height: 10, life: 1.3 }); fx.glints(m.x, y + 1, m.z, { color: '#d8fff0', n: 18, rad: 1.2, life: 1.3, rise: 2.4 }); if (ent?.isMe) sfx.play('insight'); }
   else if (m.f === 'phoenix') { fx.pillar(m.x, m.z, { color: '#ff9a3a', rad: 2, height: 9, life: 1.3 }); fx.flames(m.x, y, m.z, { n: 16, rad: 1.6, size: 1.4, speed: 3 }); fx.ring(m.x, m.z, { rad: m.rad * 1.4, color: '#ffc46a', life: 0.6 }); sfx.play('levelup'); }
   else if (m.f === 'foxfire') {

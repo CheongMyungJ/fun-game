@@ -291,7 +291,7 @@ export class Entities {
     const lk = ent.wantLook, seed = strHash(ent.name), old = ent.model;
     if (lk === ent.look) return;
     ent.look = lk;
-    if (sameBody(old, lk, seed)) { old.setWeapon(parseLook(lk).weapon || '1'); return; }
+    if (sameBody(old, lk, seed)) { const L = parseLook(lk); old.setWeapon(L.weapon || '1'); old.setGlow?.(L.glow); return; }
     let model;
     try { model = createCharacter({ classId: ent.classId, look: lk, seed, two: ent.two }); } catch (e) { console.error('겉모습 바꾸기 실패', lk, e); return; }
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; ent.tipPrev = null; }

@@ -18,7 +18,6 @@ function cleanSlot(it) {
   if (!def) return null;
   if (def.type === 'equip') {
     const out = { id: def.id, r: def.relic ? 4 : Math.min(4, Math.max(0, it.r | 0)), e: Math.min(maxEnhance(def.id), Math.max(0, it.e | 0)) };
-    if (it.f > 0) out.f = it.f | 0;
     const opt = cleanOptions({ ...it, r: out.r }, def);
     return opt ? Object.assign(out, opt) : rollOptions(out);      // 옵션이 생기기 전에 얻은 장비에는 새로 붙여 준다
   }
@@ -72,7 +71,6 @@ export function addItem(inv, id, n = 1, inst = null) {
     for (let i = 0; i < inv.length && n > 0; i++) {
       if (inv[i]) continue;
       const it = { id, r: inst?.r || 0, e: inst?.e || 0 };
-      if (inst?.f) it.f = inst.f;
       if (inst?.o) { it.o = inst.o.map((x) => [...x]); if (inst.u) it.u = inst.u; if (inst.q) it.q = inst.q; } else if (it.r) rollOptions(it);
       inv[i] = it; n--;
     }

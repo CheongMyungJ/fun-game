@@ -1,6 +1,7 @@
 // 전설 장비의 기운과 전설 보물의 고유 능력 연출(shared/relics.js, server/game/relics.js)
 //   차고 있는 것마다 다른 기운이 몸에 어려 멀리서도 알아본다: 도깨비불, 불티, 금빛 줄, 보랏빛 연기, 물방울, 눈보라, 흰 털, 여우구슬
 import * as THREE from 'three';
+import { auraColor } from './models/aura.js';
 import { parseLook } from '@shared/looks.js';
 import { RELICS } from '@shared/relics.js';
 import { groundAt } from './engine/terrain.js';
@@ -75,6 +76,7 @@ export class RelicFx {
       const K = this.kit(ent), d = Math.hypot(ent.x - me.x, ent.z - me.z), hide = ent.dead || ent.beast || ent.ghost || !ent.group.visible || ent.model?._stealth;
       if (ent.orbs) ent.orbs.g.visible = !hide && d < FAR;
       if (ent.shell) this._shell(ent, dt, hide);
+      if (ent.model?.weaponGlow > 10 && d < 26 && !hide) this._wake(ent, dt);
       if (!K || d > FAR || hide) continue;
       if (K.fox) this._orbs(ent, dt);
       const slow = d > 34 ? 2.2 : 1;
@@ -90,6 +92,12 @@ export class RelicFx {
   }
   // 사라지는 사람의 것을 거둔다
   drop(ent) { this._dropOrbs(ent); this._unshell(ent); }
+
+  // 범이 깨어난 무기(+11~): 날을 따라 빛 알갱이가 피어오른다
+  _wake(ent, dt) {
+    const m = ent.model, e = m.weaponGlow; if ((ent.wkT = (ent.wkT || 0) - dt) > 0 || m._weaponHidden || !m.weaponMeshes?.length) return; ent.wkT = 0.42 - (e - 11) * 0.06;
+    m.weaponMeshes[0].getWorldPosition(_a); m.weaponTip.getWorldPosition(_b); _a.lerp(_b, 0.25 + Math.random() * 0.8); this.fx.glints(_a.x, _a.y, _a.z, { color: auraColor(e), n: e > 13 ? 2 : 1, rad: 0.08, life: 0.75, size: 0.24 + (e - 11) * 0.03, rise: 0.9 });
+  }
 
   // 부위의 자리에서 한 번 피어오르고, 다음까지 쉴 시간을 돌려준다
   _air(ent, slot, v) {
