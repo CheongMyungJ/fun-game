@@ -417,7 +417,7 @@ client/     Three.js 클라이언트 (Vite)
   src/relicfx.js  전설 보물의 힘을 그리는 연출   src/flank.js  화면 밖 공격 알림   src/ledger.js  사냥 장부
   dev/          모델·UI 를 따로 띄워 보는 개발용 화면
 test/         단위 검사(unit), 통합 검사(play, online, deeper, together), 시계를 손으로 돌리는 작은 세계(sim), 부하 시험(load)
-tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구
+tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/squeeze.js  빌드한 파일을 미리 압축    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구
 ```
 
 ### 구조 메모

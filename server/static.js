@@ -20,6 +20,9 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmani
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 약관·개인정보 처리방침의 빈칸은 환경 변수로 채운다
 const LEGAL = new Set(['terms.html', 'privacy.html']);
+// 미리 압축해 둘 파일인가(tools/squeeze.js). 켤 때마다 내용이 채워지는 약관은 아니다
+export const squeezable = (rel, size) => COMPRESSIBLE.has(path.extname(rel).toLowerCase()) && size > 1024 && !LEGAL.has(rel);
+const PACKED = /\.(br|gz)$/;
 
 export function createStatic({ distDir, log, config = {} }) {
   const cache = new Map();   // 파일 → { mtimeMs, raw, br, gz, etag }
@@ -37,10 +40,12 @@ export function createStatic({ distDir, log, config = {} }) {
     c = { mtimeMs: stat.mtimeMs, raw, br: null, gz: null, etag: '"' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"' };
     cache.set(file, c);
     if (COMPRESSIBLE.has(path.extname(file).toLowerCase()) && raw.length > 1024) {
-      c.gz = await gzip(raw, { level: 6 });
-      // 브로틀리 최고 단계는 몇 초 걸리므로 뒤에서 만들고, 그동안은 gzip 으로 보낸다
-      brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
-        .then((b) => { c.br = b; }, (e) => log.warn('압축 실패', { file, err: e }));
+      // 빌드할 때 압축해 둔 것이 있으면 그대로 쓴다. 없으면(빌드만 따로 했거나 약관) 가볍게 압축한다.
+      // 여기서 센 압축을 하면 작은 서버는 깨어난 뒤 한참 느리고, 끌 때도 그 일이 끝나기를 기다린다
+      const pre = async (ext) => { if (LEGAL.has(path.relative(distDir, file))) return null; try { const s = await fs.promises.stat(file + ext); return s.mtimeMs >= stat.mtimeMs ? await fs.promises.readFile(file + ext) : null; } catch { return null; } };
+      [c.br, c.gz] = await Promise.all([pre('.br'), pre('.gz')]);
+      c.gz ||= await gzip(raw, { level: 6 });
+      if (!c.br) brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }).then((b) => { c.br = b; }, (e) => log.warn('압축 실패', { file, err: e }));
     }
     return c;
   }
@@ -51,7 +56,7 @@ export function createStatic({ distDir, log, config = {} }) {
       for (const ent of await fs.promises.readdir(dir, { withFileTypes: true })) {
         const f = path.join(dir, ent.name);
         if (ent.isDirectory()) await walk(f);
-        else await load(f, await fs.promises.stat(f));
+        else if (!PACKED.test(ent.name)) await load(f, await fs.promises.stat(f));
       }
     };
     try { await walk(distDir); } catch (e) { if (e.code !== 'ENOENT') log.warn('정적 파일 준비 실패', { err: e }); }

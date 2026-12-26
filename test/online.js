@@ -399,9 +399,12 @@ async function restart(srv) {
   const bad = await join('keep_2', '깨진이');
   bad.cmd('/lv 7');
   await sleep(100);
+  const t0 = Date.now();
   await stopServer(srv, true);
+  const took = Date.now() - t0;
   await sleep(100);
   check('종료: 정상 종료 코드', srv.child.code === 0, String(srv.child.code));
+  check('종료: 뒤에서 하던 일을 기다리지 않고 곧 끝남', took < 6000, `${took}ms`);
   check('종료: 클라이언트에 1012(재시작)로 알림', p.closeCode === 1012, String(p.closeCode));
   const raw = new DatabaseSync(path.join(srv.dataDir, 'game.db'));
   raw.prepare('UPDATE characters SET data = ? WHERE id = ?').run('{"xp":1,', bad.charId);

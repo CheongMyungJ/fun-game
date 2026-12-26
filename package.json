@@ -7,7 +7,7 @@
   "scripts": {
     "dev:server": "node --disable-warning=ExperimentalWarning --watch server/index.js",
     "dev:client": "vite --config client/vite.config.js",
-    "build": "vite build --config client/vite.config.js",
+    "build": "vite build --config client/vite.config.js && node tools/squeeze.js",
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "test": "node test/run.js",
     "test:load": "node --disable-warning=ExperimentalWarning test/load.js",
