@@ -16,6 +16,7 @@ import { HERDS, WARY } from '@shared/horses.js';
 import { PathSearch, canWalkStraight, blockCell, nearestWalkable } from './pathfind.js';
 import { myHorse } from './riding.js';
 import { SECRETS, SHELLS, STONES, DRAFTS } from '@shared/forms.js';
+import { PATTERNS } from '@shared/talisman.js';
 import { PANELS } from '@shared/folding.js';
 import { HUNT } from '@shared/dreamhunt.js';
 import { net } from './net.js';
@@ -105,7 +106,8 @@ const prey = () => { const lv = state.me.lv, up = landNo(state.me.z); return (WI
 // 도술 임무: 아직 찾지 못한 자리 가운데 가까운 곳. 선바위는 발치, 하늘 바위는 바람기둥, 물 밑은 물가까지 데려다준다
 const lands = (z) => reach(landNo(z));
 function secretGoal(k) {
-  const s = nearest(SECRETS.filter((o) => o.k === k && lands(o.z) && !state.dos.s.includes(o.id))); if (!s) return null;
+  // 부적 자리는 이미 배운 무늬로, 지금 그을 수 있는 데부터
+  const all = SECRETS.filter((o) => o.k === k && lands(o.z) && !state.dos.s.includes(o.id)), day = state.day, fit = k === 'tal' ? all.filter((o) => PATTERNS[o.pat].lv <= state.me.lv && !(o.night && day > 0.24 && day < 0.78)) : all, s = nearest(fit.length ? fit : all); if (!s) return null;
   if (k === 'tal' || k === 'den') return { type: 'point', x: s.x, z: s.z, r: 4.4, label: k === 'den' ? '여우굴' : '부적 자리', area: '' };
   if (k === 'rock') { const t = STONES.find((o) => o.id === s.stone); return { type: 'point', x: t.x, z: t.z, r: t.r + 3.4, label: '선바위', area: '' }; }
   if (k === 'sky') { const d = DRAFTS.reduce((a, b) => (Math.hypot(a.x - s.x, a.z - s.z) < Math.hypot(b.x - s.x, b.z - s.z) ? a : b)), p = nearestWalkable(d.x, d.z); return p && { type: 'point', x: p.x, z: p.z, r: 2.4, label: '바람기둥', area: '' }; }

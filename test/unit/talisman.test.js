@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../sim.js';
-import { PATTERNS, PATTERN_IDS, GRADES, INK, DRAW, CHAINS, chainOf, gradeOf, guide, packStroke, readStroke } from '../../shared/talisman.js';
+import { PATTERNS, PATTERN_IDS, GRADES, INK, DRAW, CHAINS, chainOf, gradeOf, guide, packStroke, readSpot, readStroke } from '../../shared/talisman.js';
 import { SECRETS, SECRET_BY_ID, FORM_IDS } from '../../shared/forms.js';
 
 const ALL = { dos: { f: FORM_IDS, s: [], tal: 1 } };
@@ -77,6 +77,24 @@ test('배우기 전, 결투, 던전 밖 등: 안 되는 때', () => {
   s.send(p, { t: 'tal', a: 'draw', p: hand('fire') }); assert.equal(s.got(p, 'talis').length, 0, '붓을 들지 않고는');
   s.send(p, { t: 'tal', a: 'open' }); s.run(DRAW.sec + 2); assert.equal(p.draw, null, '때가 지나면 저절로 닫힌다');
   for (const m of [{}, { a: 'draw' }, { a: 5 }, { a: 'open', p: 1 }]) s.send(p, { t: 'tal', ...m }); assert.deepEqual(s.errors, []);
+});
+
+// 손가락으로 따라 그은 획: 느리게 휘어지고, 넓적하거나 길쭉하고, 끝이 조금 모자란다
+function finger(id, seed) {
+  let s = seed * 7919 % 2147483647; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, a = (v) => (R() - 0.5) * 2 * v, sx = 1 + a(0.12), sy = 1 + a(0.2), rot = a(0.12), W = [1, 2, 3, 4.7].map(() => [a(0.03), R() * 6.3, a(0.03), R() * 6.3]), g = guide(id, 120).slice(0, 118 - Math.floor(R() * 6));
+  return packStroke(g.map(([x, y], i) => { let u = (x - 0.5) * sx, v = (y - 0.5) * sy; W.forEach((w, k) => { const f = 6.283 * (k + 1) * i / 119; u += w[0] * Math.sin(f + w[1]); v += w[2] * Math.sin(f + w[3]); }); return [300 + 240 * (u * Math.cos(rot) - v * Math.sin(rot)), 200 + 240 * (u * Math.sin(rot) + v * Math.cos(rot))]; }));
+}
+test('무늬: 손가락으로 보통 따라 그으면 거의 읽힌다', () => {
+  for (const id of PATTERN_IDS) { let ok = 0, spot = 0; for (let i = 1; i <= 60; i++) { const p = finger(id, i); if (readStroke(p)?.id === id) ok++; if (readSpot(p, id)?.id === id) spot++; } assert.ok(ok >= 52 && spot >= 52, `${id} 싸움 ${ok} 자리 ${spot} /60`); }
+});
+
+test('들판의 부적 자리: 아직 배우지 않은 무늬도 본보기를 따라 그으면 열린다(레벨 5)', () => {
+  for (const q of SECRETS.filter((o) => o.k === 'tal')) {
+    const s = new Sim({ empty: true }), p = s.join('swordsman', 5, [q.x + 2, q.z], ALL); s.w.dayBase = s.w.now;
+    s.send(p, { t: 'tal', a: 'open' }); assert.equal(s.got(p, 'tal').at(-1).at, q.id); s.send(p, { t: 'tal', a: 'draw', p: finger(q.pat, 3) }); s.run(1); assert.deepEqual(p.dos.s, [q.id], q.id); assert.deepEqual(s.errors, []);
+  }
+  // 싸움에서는 배운 무늬만 나간다
+  const s = new Sim(), p = s.join('swordsman', 5, [-30, 120], ALL); s.send(p, { t: 'tal', a: 'open' }); s.send(p, { t: 'tal', a: 'draw', p: hand('wave', 4) }); assert.equal(s.got(p, 'talis').length, 0);
 });
 
 test('들판의 부적 자리: 맞는 무늬를 제대로 그으면 열리고 먹이 줄지 않는다', () => {

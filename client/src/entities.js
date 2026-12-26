@@ -1,6 +1,7 @@
 // 엔티티 관리: 플레이어, 몬스터, 채집지, NPC. 보간·애니메이션·이름표.
 import * as THREE from 'three';
 import { createCharacter, sameBody, bodyReady } from './models/character.js';
+import { glide } from './glide.js';
 import { strHash, Builder, baseMaterial, addOutline } from './models/util.js';
 import { createMonster } from './models/monster.js';
 import { tameBeast } from './models/friendbeast.js';
@@ -720,6 +721,7 @@ export class Entities {
         }
       }
 
+      if (ent.kind === 'o' && (ent.tx !== ent.x || ent.tz !== ent.z)) glide(ent, dt, (e) => this.floorOf(e));
       if (ent.kind === 'o' && ent.tr !== undefined && Math.abs(ent.tr - ent.r) > 0.002) { ent.r += angleDiff(ent.tr, ent.r) * (1 - Math.exp(-dt * 6)); ent.group.rotation.y = ent.r; }      // 겨누는 화차
       // NPC 는 가까이 온 플레이어를 바라본다
       if (ent.kind === 'npc' && me) {

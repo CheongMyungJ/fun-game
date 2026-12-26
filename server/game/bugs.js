@@ -1,7 +1,7 @@
 // 풀벌레: 들판을 다니는 사람 둘레에 그 사람에게만 보이는 벌레가 나타난다(기물 b:종류). 뛰면 놀라 달아나고, 다가가 채를 들면 날개를 접는 틈에 휘두른다
 import { BUGS, BUG_IDS, HUNTBUG, bugItem, bugScare, bugWindows, bugXp, rollBug, rollCm } from '../../shared/bugs.js';
 import { hasPerk, lifeXp, toolOf, TOOL_TIERS } from '../../shared/lifeskill.js';
-import { walkable, inTown, landNo } from '../../shared/world.js';
+import { walkable, inTown, landNo, terrainHeight } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ITEMS } from '../../shared/items.js';
 import { josa } from '../../shared/josa.js';
@@ -15,7 +15,8 @@ import { chron } from './trace.js';
 import { dismount } from './horse.js';
 import { isInt, randRange } from './util.js';
 
-const okSpot = (x, z) => walkable(x, z) && !insideSolid(x, z, 0.6) && !inTown(x, z);
+// 물가에서도 마른 땅에만 앉는다(물속이나 물 건너 얕은 데 앉으면 다가갈 수 없다)
+const okSpot = (x, z) => walkable(x, z) && terrainHeight(x, z) > 0.1 && !insideSolid(x, z, 0.6) && !inTown(x, z);
 // 벌레가 나타날 만한 때인가: 들판에 혼자 서 있을 때만. 무대나 집 안, 결투 중, 말 위에서는 나오지 않는다
 const outdoors = (p) => !p.dead && !p.grid && !p.run && !p.room && !p.duel && !p.form && p.lv >= 3 && !p.away && !inTown(p.x, p.z);
 

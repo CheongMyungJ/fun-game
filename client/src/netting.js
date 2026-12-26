@@ -15,7 +15,8 @@ const WHY = { early: '날개를 펴고 있을 때 휘둘러 놓쳤습니다.', l
 
 export class Netting {
   constructor(game) {
-    this.g = game; this.S = null; this.held = null; this.seen = new Set(); this.tipAt = 0;
+    this.g = game; this.S = null; this.held = null; this.near = false;      // near: 놀랄 만큼 가까이에 벌레가 있다
+    this.seen = new Set(); this.tipAt = 0;
     this.hud = new BugHud(game.hud.el, this);
     net.on('bug', (m) => this._on(m));
   }
@@ -56,7 +57,7 @@ export class Netting {
   quit() { if (!this.S) return; net.send({ t: 'bug', a: 'quit' }); this.S.e.model.net?.(null, 0); this._off(); this.g.player.ent?.model.stop(); }
 
   update(dt) {
-    const g = this.g, S = this.S, me = g.player.ent; if (!me) return;
+    const g = this.g, S = this.S, me = g.player.ent; this.near = false; if (!me) return;
     if (S) {
       if (!g.ents.get(S.e.id) && !S.done || performance.now() > (S.end || S.t0 + 20000)) { this._off(); me.model.stop(); return; }
       if (S.e.model.point) { S.at = S.e.model.point(S.at || new THREE.Vector3()); this.hud.update(performance.now() - S.t0, S.wins, _q.copy(S.at).project(g.world.camera)); }
@@ -72,9 +73,9 @@ export class Netting {
     // 가까이 나타난 풀벌레를 알려 준다
     if (state.auto || state.run || state.me?.dead) return;
     for (const e of g.ents.props) {
-      const k = e.model?.bug; if (!k || !e.usable) continue; const d = Math.hypot(e.x - me.x, e.z - me.z);
+      const k = e.model?.bug; if (!k || !e.usable) continue; const d = Math.hypot(e.x - me.x, e.z - me.z); if (d < HUNTBUG.sense + 1) this.near = true;
       if (!this.seen.has(e.id)) { if (this.seen.size > 200) this.seen.clear(); this.seen.add(e.id); if (BUGS[k].rank) { g.hud.toast(BUGS[k].rank === 2 ? `전설의 풀벌레 ${josa(BUGS[k].name, '이')} 가까이 있습니다!` : `귀한 풀벌레 ${josa(BUGS[k].name, '이')} 가까이 있습니다.`, 'good'); g.sfx.play('chime'); } }
-      if (d < HUNTBUG.sense + 2 && performance.now() > this.tipAt && (state.life?.bug?.lv || 1) < 4) { this.tipAt = performance.now() + 60000; g.hud.tip('풀벌레', '뛰어가면 놀라 날아갑니다. 막대를 살짝만 밀어 살금살금 다가간 뒤 ‘잡기’를 누르세요.', 6500); }
+      if (d < HUNTBUG.sense + 2 && performance.now() > this.tipAt && (state.life?.bug?.lv || 1) < 4) { this.tipAt = performance.now() + 60000; g.hud.tip('풀벌레', '뛰어가면 놀라 날아갑니다. 막대를 끝까지 밀지 않으면 살금살금 걷습니다. 다가가서 ‘잡기’를 누르세요.', 6500); }
     }
   }
 }

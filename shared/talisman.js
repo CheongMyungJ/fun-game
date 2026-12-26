@@ -114,7 +114,7 @@ const GATE = {
   fire: (s) => ramp(s.open, 0.5, 0.25) * ramp(Math.abs(s.turns), 0.42, 0.6) * ramp(Math.abs(s.turns), 1.4, 1.2) * (s.corners >= 2 && s.corners <= 4 ? 1 : 0.4) * ramp(s.sharp, 0.32, 0.55),
   moon: (s) => ramp(s.open, 0.45, 0.24) * ramp(Math.abs(s.turns), 0.7, 0.86) * ramp(Math.abs(s.turns), 1.5, 1.25) * ramp(s.sharp, 0.55, 0.3) * ramp(s.all - Math.abs(s.turns), 0.7, 0.3),
   star: (s) => ramp(s.open, 0.55, 0.3) * ramp(Math.abs(s.turns), 1.15, 1.42) * ramp(s.corners, 2, 4) * ramp(s.sharp, 0.4, 0.62),
-  bolt: (s) => ramp(s.open, 0.25, 0.45) * ramp(Math.abs(s.turns), 0.75, 0.5) * ramp(s.corners, 1, 2) * ramp(s.sharp, 0.52, 0.66),
+  bolt: (s) => ramp(s.open, 0.25, 0.45) * ramp(Math.abs(s.turns), 0.75, 0.5) * ramp(s.corners, 1, 2) * ramp(s.sharp, 0.38, 0.54),
   wave: (s) => ramp(s.open, 0.35, 0.6) * ramp(Math.abs(s.turns), 0.72, 0.5) * ramp(s.sharp, 0.8, 0.68) * ramp(s.all, 0.42, 0.7),
   whirl: (s) => ramp(Math.abs(s.turns), 1.2, 1.45) * ramp(s.sharp, 0.5, 0.32) * ramp(s.all - Math.abs(s.turns), 0.9, 0.4) * ramp(s.open, 0.04, 0.14),
 };
@@ -148,6 +148,10 @@ export function readStroke(flat, ids = PATTERN_IDS) {
   const s = Math.round(100 * Math.min(1, all[0][1] * 1.04));
   return { id: all[0][0], score: s, grade: gradeOf(s) };
 }
+
+// 들판의 부적 자리처럼 본보기(pat)를 따라 긋는 곳에서: 아직 배우지 않은 무늬도, 조금 삐뚤어도 그 무늬로 읽히면 된다.
+// 그 무늬로 읽히지 않으면 무엇을 그은 것인지 돌려준다
+export const readSpot = (flat, pat) => readStroke(flat, [pat]) || readStroke(flat);
 
 // 화면 좌표의 획을 보낼 수 있는 꼴로: 긴 쪽을 0~255 로
 export function packStroke(pts) {

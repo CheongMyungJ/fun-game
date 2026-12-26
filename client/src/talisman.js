@@ -1,6 +1,6 @@
 // 부적 그리기: 붓을 들면 둘레가 느려지고, 화면에 손가락으로 무늬를 긋는다. 무늬를 알아보는 셈은 shared/talisman.js, 도술의 연출은 talfx.js.
 //   열기 { t:'tal', a:'open' } → 서버의 's:open' → 획을 보내 → 'talis'. 연습은 서버를 거치지 않는다
-import { PATTERNS, PATTERN_IDS, GRADES, chainOf, guide, packStroke, readStroke } from '@shared/talisman.js';
+import { PATTERNS, PATTERN_IDS, GRADES, chainOf, guide, packStroke, readSpot, readStroke } from '@shared/talisman.js';
 import { SECRET_BY_ID, TAL_REACH } from '@shared/forms.js';
 import { josa } from '@shared/josa.js';
 import { clamp } from '@shared/noise.js';
@@ -135,7 +135,7 @@ export class Brush {
     const p = this.pts; let len = 0;
     for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
     if (len < 70) { this.pts = []; return; }
-    const flat = packStroke(p), read = flat && readStroke(flat, this.practice || this.cb ? PATTERN_IDS : knownPats());
+    const flat = packStroke(p), read = flat && (this.at || this.fix ? readSpot(flat, this.at?.pat || this.fix) : readStroke(flat, this.practice || this.cb ? PATTERN_IDS : knownPats()));
     if (!read) return this._miss(this.guide ? '무늬가 흐트러졌습니다. 점선을 따라 한 번에 그어 보세요.' : '알아볼 수 없는 무늬입니다. 한 번에 이어 그어 보세요.');
     if (this.practice) { this._result(read); this.game.sfx.play(read.grade === 4 ? 'seal4' : 'seal'); return; }
     if (this.at && read.id !== this.at.pat) return this._miss(`${josa(PATTERNS[read.id].name, '이', '가')} 아니라 ${PATTERNS[this.at.pat].name} 무늬가 어울리는 자리입니다.`);
@@ -170,7 +170,6 @@ export class Brush {
     if (m.s === 'miss') this._miss('알아볼 수 없는 무늬입니다. 한 번에 이어 그어 보세요.');
     else if (m.s === 'wrong') this._miss(`${PATTERNS[this.at?.pat || 'fire'].name} 무늬가 어울리는 자리입니다.`);
     else if (m.s === 'night') { this._miss('밤이 되어야 빛이 듭니다. 해가 진 뒤에 다시 오세요.'); }
-    else if (m.s === 'weak') this._miss('기운이 약합니다. 조금 더 반듯하게 그어 보세요.');
     else { if (m.s === 'late') this.game.hud.toast('붓이 말랐습니다.'); this._close(); this.game.sfx.play('talClose'); }
   }
 

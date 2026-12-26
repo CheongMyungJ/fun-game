@@ -17,6 +17,7 @@ import { playAction, playDodge, playHeal, playSparkle, nodeHit } from './combatf
 import { buzz } from './impact.js';
 import { BEAT, judge } from '@shared/gathering.js';
 import { WARY } from '@shared/horses.js';
+import { HUNTBUG } from '@shared/bugs.js';
 import { openPanel } from './ui/panels.js';
 import { formCan } from '@shared/forms.js';
 import { autoShy, stepsInto } from './shy.js';
@@ -190,9 +191,10 @@ export class PlayerController {
       let tx = 0, tz = 0;
       if (run) {
         const wade = heightAt(ent.x, ent.z) < -0.35 && deckHeight(ent.x, ent.z) === -Infinity ? WADE_SPEED_MULT : 1;
-        // 들말 가까이에서는 막대를 끝까지 밀지 않는 한 살금살금 걷는다
+        // 들말이나 풀벌레 가까이에서는 막대를 끝까지 밀지 않는 한 놀라지 않을 만큼 살금살금 걷는다
+        const hush = mag >= 0.9 ? 0 : this.game.riding.near ? WARY.calm - 0.25 : this.game.netting.near && !this.target ? HUNTBUG.walk - 0.3 : 0;
         const chill = ent.coldUntil > this.game.ents.clock ? COLD_SPEED : 1;
-        const sp = chill * RUN * (this.game.riding.near && mag < 0.9 ? Math.min(mag, (WARY.calm - 0.25) / RUN_SPEED) : mag) * wade;
+        const sp = chill * RUN * (hush ? Math.min(mag, hush / RUN_SPEED) : mag) * wade;
         tx = Math.sin(this.moveYaw) * sp; tz = Math.cos(this.moveYaw) * sp;
         ent.r += angleDiff(this.moveYaw, ent.r) * (1 - Math.exp(-dt * (ent.beast ? 9 : 13)));
       }

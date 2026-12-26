@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { Sim } from '../sim.js';
 import { LIFE_SKILLS, LIFE_MAX_LEVEL } from '../../shared/constants.js';
 import { ITEMS, RECIPES, SHOPS } from '../../shared/items.js';
-import { NPCS, NPC_BY_ID, TOWNS } from '../../shared/world.js';
+import { readFileSync } from 'node:fs';
+import { glide } from '../../client/src/glide.js';
+import { NPCS, NPC_BY_ID, TOWNS, terrainHeight } from '../../shared/world.js';
 import { PERKS, LIFE_RANKS, hasPerk, rankName, rankNo, toolId, toolOf, TOOL_KINDS, lifeXp, WORK } from '../../shared/lifeskill.js';
 import { BUGS, BUG_IDS, HUNTBUG, bugItem, bugPool, bugScare, bugWindows, rollBug, rollCm } from '../../shared/bugs.js';
 import { N, POTS, POT_IDS, GLAZES, LUMP, KILN, KILN_STEPS, kilnBand, newKiln, stepKiln, runKiln, fireScore, shapeScore, press, potQ, potItem, cleanWork } from '../../shared/clay.js';
@@ -12,7 +14,7 @@ import { BREWS, JARS, ripe, stirNow, brewYield, cleanJar } from '../../shared/br
 import { ORDER, FRIEND, TRIBUTE, ORDER_IDS, TRIBUTE_IDS, makeOrders, orderPay, orderTowns, friendRank, priceAt, tributeOf, tributeSum, tributeOk, cleanOrders, skillOf } from '../../shared/orders.js';
 import { HAGGLE, RAISE, closing, moodOf, newHaggle, raise } from '../../shared/haggle.js';
 import { countItem, addItem } from '../../server/game/inventory.js';
-import { spawnBug, spreadHoney } from '../../server/game/bugs.js';
+import { clearBugs, spawnBug, spreadHoney } from '../../server/game/bugs.js';
 import { rollOrders } from '../../server/game/orders.js';
 import { jarSlots } from '../../server/game/brewing.js';
 import { saveData, sanitizeData } from '../../server/game/player.js';
@@ -68,6 +70,17 @@ test('풀벌레: 뛰어들면 놀라 달아나고, 살금살금 가면 남아 �
   s.w.players.get(p.id).pace = 0; const b = spawnBug(s.w, p, 'white'); go(b, 2); assert.equal(b.hops, 0, '걸으면 남는다');
   addItem(p.inv, 'honey', 1); const n = p.bugs.length; s.send(p, { t: 'use', slot: p.inv.findIndex((o) => o?.id === 'honey') }); assert.ok(p.bugs.length > n); assert.equal(countItem(p.inv, 'honey'), 0);
   s.put(p, 0, 210); s.run(1); assert.equal(p.bugs.length, 0, '마을에 들어가면 사라진다'); assert.deepEqual(s.errors, []);
+});
+
+test('풀벌레: 물가에서도 마른 땅에만 앉고, 놀라 옮겨 앉은 자리를 화면도 그대로 따라간다', () => {
+  const s = new Sim({ empty: true }), p = s.join('archer', 12, [60, 20]);
+  for (let i = 0; i < 120; i++) { const e = spawnBug(s.w, p, 'white'); if (e) assert.ok(terrainHeight(e.x, e.z) > 0, `${e.x} ${e.z}`); }
+  clearBugs(s.w, p); const e = spawnBug(s.w, p, 'white'), x0 = e.x, z0 = e.z, ent = { kind: 'o', x: x0, z: z0, tx: x0, tz: z0, y: 0, group: { position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } } } }, n = s.got(p, 'snap').length;
+  s.put(p, e.x + 1.5, e.z); s.run(0.5); s.send(p, { t: 'touch', id: e.id }); s.run(0.2); s.send(p, { t: 'bug', a: 'swing', k: 150 }); assert.equal(e.hops, 1); s.run(3); assert.ok(Math.hypot(e.x - x0, e.z - z0) > 6);
+  for (const m of s.got(p, 'snap').slice(n)) for (const v of m.s) if (v[0] === e.id) { [, ent.tx, ent.tz] = v; for (let i = 0; i < 3; i++) glide(ent, 1 / 30, () => 0); }
+  for (let i = 0; i < 40; i++) glide(ent, 1 / 30, () => 0);
+  assert.ok(Math.hypot(ent.x - e.x, ent.z - e.z) < 0.05, `그린 자리 ${ent.x},${ent.z} 서버 자리 ${e.x},${e.z}`); assert.equal(ent.group.position.x, ent.x);
+  assert.match(readFileSync(new URL('../../client/src/entities.js', import.meta.url), 'utf8'), /ent\.kind === 'o' && \(ent\.tx !== ent\.x[^\n]*glide\(ent, dt/); assert.deepEqual(s.errors, []);
 });
 
 const good = (k) => POTS[k].prof.map((v) => Math.round(v * 100));

@@ -1,6 +1,6 @@
 // 부적 그리기: 붓을 들면 둘레의 시간이 느려지고, 그은 무늬를 알아보아 도술을 낸다. 들판의 부적 자리도 여기서 받는다
 //   { t:'tal', a:'open' } → { s:'open', until, ink, at?: 부적 자리 id } → { a:'draw', p:[획] } → 'talis' 를 둘레에 알리고 닫는다
-import { PATTERNS, PATTERN_IDS, GRADES, INK, DRAW, readStroke, chainOf } from '../../shared/talisman.js';
+import { PATTERNS, PATTERN_IDS, GRADES, INK, DRAW, readSpot, readStroke, chainOf } from '../../shared/talisman.js';
 import { SECRETS, TAL_REACH, perk } from '../../shared/forms.js';
 import { ST_STEALTH } from '../../shared/protocol.js';
 import { stopLife } from './life.js';
@@ -96,12 +96,11 @@ export function handleTal(world, p, msg) {
   }
   if (msg.a !== 'draw' || !p.draw || p.dead) return;
   if (now > p.draw.until) return closeDraw(world, p, 'late');
-  const read = readStroke(msg.p, knownPats(p)), at = p.draw.at;
+  const at = p.draw.at, read = at ? readSpot(msg.p, at.pat) : readStroke(msg.p, knownPats(p));
   if (!read) return world.send(p, { t: 'tal', s: 'miss' });
   if (at) {
     if (read.id !== at.pat) return world.send(p, { t: 'tal', s: 'wrong', k: read.id });
     if (at.night) { const d = world.dayTime(now); if (d > 0.24 && d < 0.78) return world.send(p, { t: 'tal', s: 'night' }); }
-    if (read.grade < 2) return world.send(p, { t: 'tal', s: 'weak' });
   }
   closeDraw(world, p, 'done');
   const last = p.lastTal, chain = !at && last && now < last.until ? chainOf(last.k, read.id) : null;
