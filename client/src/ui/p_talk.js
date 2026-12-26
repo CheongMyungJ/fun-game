@@ -41,13 +41,15 @@ const CHAT = {
   tteok: ['고개 하나 넘을 때마다 떡 하나씩 놓고 와요.', '배고픈 짐승은 있어도 나쁜 짐승은 없다던데요.'],
   teller: ['그대가 한 일도 언젠가 내 입에서 나올지 모르오. 멋진 걸로 하나 부탁하오.', '이야기는 돈을 안 받소. 다만 주인공에게는 이야기값을 보내지요. 그게 도리니까.', '형님 네 분도 다 이야기꾼이오. 얼굴도 똑같고, 하는 이야기는 다 다르고.'],
   soedong: ['킁킁. (손에 묻은 쇠 냄새를 맡고는 옷자락을 잘근잘근 씹는다.)', '하아암… (하품을 하자 뱃속에서 누군가의 비명 같은 소리가 조그맣게 들린다.)', '뿌우! (긴 코로 배를 가리킨다. 안에 뭐가 있다는 뜻 같다.)'],
+  potter: ['잘 깨지는 게 그릇의 흠이지만, 그래서 또 빚을 일이 생기지.', '불은 달래야지 다그치면 안 되네. 풀무질도 숨 쉬듯이 하게.'],
+  bugkid: ['장수풍뎅이는 밤에만 나와요. 어른들은 다 자느라 모르지요.', '뛰면 다 도망가요. 살금살금, 진짜 살금살금이요!'],
   groom: ['이 녀석이 오늘 당근을 두 개나 먹었어요!', '말은 사람 마음을 다 알아요. 정말이라니까요.'],
 };
 // 임무를 맡겼을 때와 마쳤을 때의 말. 말투가 셋으로 나뉜다
-const TONE = { judge: 0, soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, starsmith: 0, starmom: 0, warrior: 2 };
+const TONE = { potter: 0, judge: 0, soedong: 3, elder: 0, smith: 0, fisher: 0, carpenter: 0, ropeman: 0, starsmith: 0, starmom: 0, warrior: 2 };
 const TAKEN = ['고맙네. 몸조심해서 다녀오게.', '고마워요! 부디 조심해서 다녀오세요.', '좋다. 믿고 맡기마.', '킁! (꼬리를 붕붕 돌린다.)'];
 const DONE = ['참으로 애썼네. 이 은혜 잊지 않겠네.', '정말 고마워요! 큰 힘이 됐어요.', '해냈군. 솜씨가 제법이다.', '끄억! (트림을 하고는 배를 통통 두드린다. 한결 편해진 얼굴이다.)'];
-const TAB_ICON = { quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', bimu: 'swords', jine: 'boss', bimuR: 'medal', bimuS: 'shop', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
+const TAB_ICON = { clay: 'g_clay', brew: 'g_brew', order: 'g_order', tribute: 'g_order', quest: 'scroll', ferry: 'boat', home: 'home', stable: 'horse', dosul: 'brush', fold: 'scroll', tell: 'fan', tales: 'scroll', dream: 'dream', dforge: 'anvil', drank: 'medal', bimu: 'swords', jine: 'boss', bimuR: 'medal', bimuS: 'shop', trial: 'hongsal', awaken: 'swords', buy: 'shop', sew: 'sew', face: 'person', dye: 'dye', cook: 'cook', forge: 'anvil', enh: 'spark', reroll: 'dice', salvage: 'box', trade: 'scales', sell: 'coin', bazaar: 'party' };
 
 export function talkPanel(ctx, npcId) {
   const npc = NPC_BY_ID[npcId];

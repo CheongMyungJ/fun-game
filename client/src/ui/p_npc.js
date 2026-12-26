@@ -12,6 +12,9 @@ import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
 import { h, since, fmt, pct, itemTile, itemDetail, itemColor, itemLabel, coin, tabs, qtyStepper } from './dom.js';
 import { itemIcon } from './icons.js';
 import { mark } from './marks.js';
+import { brewView, orderView, tributeView, clayView, HaggleBox } from './p_craftlife.js';
+import { priceAt, friendOff, FRIEND, friendRank, ORDER, TRIBUTE } from '@shared/orders.js';
+import { ripe, stirNow } from '@shared/brew.js';
 import { calfPic, npcPic } from './portrait.js';
 import { questAvailable, questComplete, rewardRow, objectiveRows, doneText } from './p_info.js';
 import { rerollTab, salvageTab, passTab, starTab, starOpen } from './p_forge.js';
@@ -64,6 +67,8 @@ export const GREET = {
   ropeman: '왔는가. 거기 짚단 밟지 말고 이리 앉게.',
   tteok: '어머, 손님이네. 따끈할 때 떡 하나 드셔 보세요.',
   groom: '쉬잇, 말들이 놀라요. 살살 들어오세요!',
+  potter: '흙은 급한 손을 싫어하네. 소매부터 걷고 앉게.',
+  bugkid: '쉿! 거기 풀잎 끝에… 아, 날아갔다. 발소리 좀 죽여 주세요!',
 };
 export const MAX_ACTIVE = 8;
 
@@ -104,9 +109,11 @@ export function npcMenu(npc) {
     if (has('gogae') && state.me.lv >= GOGAE.lv) { t.push(['gogae', '끝없는 고개', gogaeReady() ? '!' : null]); t.push(['gogaeR', '고개 순위']); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
+    if (has('clay')) t.push(['clay', '그릇 빚기']);
+    if (has('order') && state.me.lv >= ORDER.lv) { const L = state.life?.ord?.o?.[npc.town] || [], n = L.filter((x) => !x[2] && countItem(x[0]) >= x[1]).length; t.push(['order', '마을 부탁', n || null]); if (state.me.lv >= TRIBUTE.lv) t.push(['tribute', '진상 궤']); }
     if (shopList) t.push(['buy', has('sew') ? '옷감·옷' : '구매']);
     if (has('sew')) { t.push(['sew', '옷 짓기']); t.push(['dye', '물들이기']); t.push(['face', '얼굴·몸']); }
-    if (has('cook')) t.push(['cook', '요리']);
+    if (has('cook')) { t.push(['cook', '요리']); const now = serverNow(), n = (state.life?.jars || []).filter((j) => j && (ripe(j, now) >= 1 || stirNow(j, now) >= 0)).length; t.push(['brew', '담그기', n || null]); }
     if (has('forge')) { t.push(['forge', '제작']); t.push(['enh', '강화']); if (state.me.lv >= 10) t.push(['pass', '물려주기']); if (starOpen()) t.push(['star', '별 깨우기']); t.push(['reroll', '재련']); t.push(['salvage', '분해']); }
     if (has('trade')) t.push(['trade', '무역']);
     if (canSell) t.push(['sell', fishBonus ? '물고기 매입' : '판매']);
@@ -130,7 +137,9 @@ export function npcPanel(ctx, arg) {
     return t.find((x) => x !== 'quest' && x !== 'stable' && x !== 'home' && x !== 'dosul') || t[0] || 'quest';
   })();
   const sel = { quest: null, buy: null, sell: -1, recipe: null, enh: null, trade: null };
-  let qty = 1;
+  let qty = 1, hag = null;
+  const pt = () => state.life?.ord?.pt?.[npc.town] || 0, priceOf = (def) => priceAt(def.buy, npc.town ? pt() : 0);
+  const views = {}, view = (k, f) => (views[k] ||= f());
   // 침선장: 고른 옷을 내 몸에 걸쳐 보여 준다
   const { mirror, dropMirror } = costumeMirror(), craft = craftView(ctx, npc.id, mirror);
   // 침선장: 생김새 바꾸기
@@ -218,16 +227,16 @@ export function npcPanel(ctx, arg) {
         itemTile({ id, r: 0 }, { cls: 'mini' }),
         h('span', { class: 'row-txt' }, h('b', null, def.name),
           h('small', null, def.type === 'equip' ? `${EQUIP_SLOT_NAMES[def.slot]} · Lv.${def.lv}` : def.type === 'costume' ? `${LOOK_SLOT_NAMES[def.slot]}${def.cls ? ' · ' + CLASSES[def.cls].name : ''}` : `가진 수 ${countItem(id)}`)),
-        have ? h('span', { class: 'chip ok' }, '있음') : coin(def.buy, me.gold < def.buy ? 'bad' : ''));
+        have ? h('span', { class: 'chip ok' }, '있음') : coin(priceOf(def), me.gold < priceOf(def) ? 'bad' : ''));
     }));
     const def = ITEMS[sel.buy];
     const stackable = def.stack > 1;
-    const afford = Math.floor(me.gold / def.buy);
+    const cost = priceOf(def), afford = Math.floor(me.gold / cost), off = npc.town ? friendOff(pt()) : 0;
     const max = stackable ? Math.max(1, Math.min(99, afford)) : 1;
     qty = Math.min(qty, max);
     const total = h('b', null);
     const btn = h('button', { class: 'btn gold', onclick: () => net.send({ t: 'buy', npc: npc.id, item: def.id, n: qty }) }, '구매');
-    const sync = () => { total.replaceChildren(coin(def.buy * qty, me.gold < def.buy * qty ? 'bad' : '')); btn.disabled = me.gold < def.buy * qty || !!why; };
+    const sync = () => { total.replaceChildren(coin(cost * qty, me.gold < cost * qty ? 'bad' : '')); btn.disabled = me.gold < cost * qty || !!why; };
     const why = def.type !== 'costume' ? null : def.cls && def.cls !== me.classId ? `${CLASSES[def.cls].name}만 입을 수 있습니다.` : hasCostume(def.id) ? '이미 가지고 있는 옷입니다.' : null;
     sync();
     const inst = def.type === 'equip' ? { id: def.id, r: 0, e: 0 } : { id: def.id };
@@ -236,7 +245,7 @@ export function npcPanel(ctx, arg) {
       h('div', { class: 'buybar' },
         why ? h('p', { class: 'muted small' }, why) : null,
         stackable ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
-        h('div', { class: 'buybar-row' }, h('span', { class: 'muted' }, '값'), total, btn)));
+        h('div', { class: 'buybar-row' }, h('span', { class: off ? 'good' : 'muted' }, off ? `「${FRIEND[friendRank(pt())].name}」 ${Math.round(off * 100)}% 할인` : '값'), total, btn)));
     return h('div', { class: 'two' }, left, detail);
   }
 
@@ -354,11 +363,10 @@ export function npcPanel(ctx, arg) {
       const def = ITEMS[m.it.id];
       const max = m.it.n || 1;
       qty = Math.max(1, Math.min(qty, max));
-      const total = h('b', null), gain = h('small', null);
+      const total = h('b', null), gain = h('small', null), sumAt = (up) => { let s = 0; if (g) for (let i = 0; i < qty; i++) s += Math.round(tradeSellPrice(g.id, npc.town, demandFactor((g.sold || 0) + (def.origin === npc.town ? 0 : i)), state.life?.trade?.lv || 1) * (1 + up)); return s; };
       const sync = () => {
         // 서버와 같은 셈: 하나 팔 때마다 값이 내려간다
-        let sum = 0;
-        if (g) for (let i = 0; i < qty; i++) sum += tradeSellPrice(g.id, npc.town, demandFactor((g.sold || 0) + (def.origin === npc.town ? 0 : i)), state.life?.trade?.lv || 1);
+        const sum = sumAt(0);
         total.replaceChildren(coin(sum));
         const p = sum - def.base * qty;
         gain.textContent = `산 값 대비 ${p >= 0 ? '+' : ''}${fmt(p)}`; gain.className = p >= 0 ? 'good' : 'bad';
@@ -371,8 +379,9 @@ export function npcPanel(ctx, arg) {
           h('div', null, h('span', null, '이곳 시세'), h('b', null, fmt(g?.sell || 0))))],
         h('div', { class: 'buybar' },
           max > 1 ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
-          h('div', { class: 'buybar-row' }, gain, total,
-            h('button', { class: 'btn gold', onclick: () => net.send({ t: 'tradeSell', npc: npc.id, slot: m.slot, n: qty }) }, '팔기'))));
+          h('div', { class: 'buybar-row' }, gain, total),
+          h('div', { class: 'buybar-row craft' }, h('button', { class: 'btn', onclick: () => net.send({ t: 'tradeSell', npc: npc.id, slot: m.slot, n: qty }) }, '그냥 팔기'),
+            h('button', { class: 'btn gold', disabled: def.origin === npc.town, onclick: () => { hag = new HaggleBox({ npc: npc.id, slot: m.slot, n: qty, total: sumAt, onEnd: () => { hag = null; ctx.refresh(); } }); ctx.refresh(); } }, '흥정하기'))));
     } else {
       const g = local.find((x) => keyB(x) === sel.trade);
       const def = ITEMS[g.id];
@@ -389,7 +398,7 @@ export function npcPanel(ctx, arg) {
           h('div', { class: 'buybar-row' }, h('span', { class: 'muted' }, `재고 ${g.stock}`), total, btn)));
     }
     left.appendChild(h('p', { class: 'trade-hint' }, '먼 마을일수록 비싸게 팔립니다. 한곳에 많이 팔면 시세가 내려갔다가 시간이 지나면 회복됩니다.'));
-    return h('div', { class: 'two trade' }, left, detail);
+    return h('div', { class: 'two trade' }, left, detail, hag?.el);
   }
 
   return {
@@ -401,7 +410,7 @@ export function npcPanel(ctx, arg) {
         ctx.notice(`${def ? def.name : '물건'} ${msg.n > 1 ? '×' + msg.n + ' ' : ''}완성!`, 'good');
       } else if (name === 'reroll') reroll?.onEvent(msg); else if (name === 'passed') passer?.onEvent(msg); else if (name === 'starWoke') star?.onEvent(msg);
     },
-    destroy() { reroll?.destroy(); passer?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
+    destroy() { hag?.close(); views.brew?.destroy(); reroll?.destroy(); passer?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();
@@ -412,6 +421,10 @@ export function npcPanel(ctx, arg) {
       else if (tab === 'dye') content = dyer.render();
       else if (tab === 'enh') content = renderEnh();
       else if (tab === 'trade') content = renderTrade();
+      else if (tab === 'clay') content = view('clay', () => clayView(ctx, npc.id))();
+      else if (tab === 'brew') content = view('brew', () => brewView(ctx, npc.id)).render();
+      else if (tab === 'order') content = view('order', () => orderView(ctx, npc))();
+      else if (tab === 'tribute') content = view('tribute', () => tributeView(ctx, npc))();
       else if (tab === 'reroll') content = reroll.render();
       else if (tab === 'salvage') content = salvage.render();
       else if (tab === 'pass') content = passer.render();

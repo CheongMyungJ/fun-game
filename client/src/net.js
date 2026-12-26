@@ -343,6 +343,7 @@ function dispatch(msg) {
     case 'mk': case 'chat': case 'sys': case 'loot': case 'craftOk': case 'enh': case 'passed': case 'starWoke': case 'reroll': case 'notice':
       events.emit(msg.t, msg); break;
     case 'err': events.emit('sys', { text: msg.msg, kind: 'warn' }); break;
+    case 'clay': case 'brew': case 'order': case 'hag': case 'lifeUp': events.emit(msg.t, msg); break;
     default: break;
   }
   const h = handlers.get(msg.t);

@@ -2,7 +2,7 @@
 // 같은 모습은 한 번만 그려 기억해 두고, 다 그려지면 캔버스에 나타난다.
 import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
-import { createFurniture } from '../models/furniture.js';
+import { createFurniture, workKind } from '../models/furniture.js';
 import { createMonster } from '../models/monster.js';
 import { createCalf } from '../models/calf.js';
 import { whenMonster } from '../models/bank.js';
@@ -77,12 +77,21 @@ function drawEmo(spec) {
   return snap(EMO);
 }
 
+// 흥정하는 장사꾼: 몸짓과 표정으로 낯빛을 보인다. [몸짓, 찍는 때, 표정]
+const MOOD = [['e_laugh', 0.9, 'laugh'], ['', 0.8, 'smile'], ['e_shrug', 1, 'sad'], ['p_hip', 0.8, 'angry'], ['e_fold', 1, 'angry']], FOLK = 360;
+function drawMood(spec) {
+  renderer.setPixelRatio(1); renderer.setSize(FOLK, FOLK, false);
+  const m = createCharacter(spec), [act, at, face] = MOOD[spec.mood], H = m.height || 1.75; for (const w of m.weaponMeshes) w.visible = false;
+  studio.scene.add(m.group); m.group.rotation.y = 0.34; if (act[0] === 'e') m.emote(act.slice(2), 0); else if (act) m.play(act, 2); m.setExpr(face); for (let s = 0; s < at; s += 1 / 24) m.update(1 / 24); m.setExpr(face); m.update(1 / 48);
+  studio.aim(H * 0.845, H * 0.47, 1, 0.05); studio.render(renderer); studio.scene.remove(m.group); m.dispose(); return snap(FOLK);
+}
 function draw(spec) {
   renderer ||= makeRenderer();
   studio ||= new Studio(20);
   if (spec.furn) return drawFurn(spec.furn);
   if (spec.mon || spec.calf !== undefined) return drawBeast(spec);
   if (spec.emo) return drawEmo(spec);
+  if (spec.mood !== undefined) return drawMood(spec);
   renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false);
   const m = createCharacter(spec);
   for (const w of m.weaponMeshes) w.visible = false;
@@ -145,7 +154,8 @@ export function playerPic(classId, look, name) {
 export const facePic = (classId, look, seed) => picture(`${classId}|${look}|${seed}`, { classId, look, seed, brief: 1 });
 export const emotePic = (emo, classId, look, name) => picture(`emo|${emo}|${classId}|${look}|${strHash(name) % 60}`, { emo, classId, look, seed: strHash(name), brief: 1 });
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });
+export const moodPic = (id, npcLook, mood) => picture(`mood|${npcLook}|${mood}|${strHash(id) % 60}`, { npcLook, seed: strHash(id), mood });
 // 우두머리는 모양이 다 빚어진 뒤에 찍는다
 export function monPic(id) { const el = h('canvas', { class: 'pic' }); whenMonster(id).then(() => fill(el, 'mon|' + id, { mon: id })); return el; }
 export const calfPic = (stage) => picture('calf|' + stage, { calf: stage });
-export const furnPic = (kind) => picture('furn|' + kind, { furn: kind });
+export const furnPic = (kind, pots) => { const k = workKind(kind, pots); return picture('furn|' + k, { furn: k }); };

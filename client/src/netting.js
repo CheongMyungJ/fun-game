@@ -41,9 +41,9 @@ export class Netting {
     g.angler.hud.card({ item: bugItem(m.k), n: m.n, cm: m.cm, rank: m.rank, first: m.first, rec: m.rec, tag: m.rank === 2 ? RANK[2] : m.first ? '' : m.rec ? '' : m.rank ? RANK[1] : '' });
     const grand = m.rank || m.first || m.rec;
     g.ents.later(0.42, () => {
-      if (!g.player.ent || this.on || g.player.inputMoving || g.player.action) return; const ent = g.player.ent, b = bugBody(m.k), box = new THREE.Group(); box.add(b.root); b.root.scale.setScalar(bugSize(m.k) * 0.8); g.ents.scene.add(box);
+      if (!g.player.ent || this.on || g.player.inputMoving || g.player.action) return; const ent = g.player.ent, b = bugBody(m.k), box = new THREE.Group(); box.add(b.root); b.root.scale.setScalar(bugSize(m.k) * 0.56); g.ents.scene.add(box);
       this.held = { b, box, t: 0, dur: grand ? 2.8 : 1.5, form: K.form }; ent.model.play('bugHold', this.held.dur + 0.1);
-      if (grand && !document.querySelector('.panel-root .panel')) { const y = Math.max(groundAt(ent.x, ent.z), 0); this.held.cam = true; g.cam.talk({ x: ent.x, y: y + 1.3, z: ent.z, yaw: ent.r + Math.PI - 0.4, pitch: 0.05, dist: 2.7, fov: 36 }); }
+      if (grand && !document.querySelector('.panel-root .panel')) { const y = Math.max(groundAt(ent.x, ent.z), 0); this.held.cam = true; g.cam.talk({ x: ent.x, y: y + 1.3, z: ent.z, yaw: ent.r + Math.PI + 0.3, pitch: 0.04, dist: 2.9, fov: 36 }); }
     });
   }
 
@@ -66,7 +66,7 @@ export class Netting {
     if (H) {
       H.t += dt; if (H.t > H.dur || (g.player.inputMoving && H.t > 0.3) || g.player.action || g.player.dodge) { if (H.t <= H.dur) me.model.stop(); this._drop(); return; }
       me.model.getAnchor('handR').getWorldPosition(_v); const u = Math.min(1, H.t / 0.25), fine = H.form === 'butterfly';
-      H.box.position.set(_v.x + Math.sin(me.r) * 0.03, _v.y + 0.13, _v.z + Math.cos(me.r) * 0.03); H.box.scale.setScalar(u); H.box.rotation.y = me.r + 0.9 + Math.sin(H.t * 0.8) * 0.2; H.b.root.rotation.x = -0.18;
+      H.box.position.set(_v.x + Math.sin(me.r) * 0.03, _v.y + 0.12, _v.z + Math.cos(me.r) * 0.03); H.box.scale.setScalar(u); H.box.rotation.y = me.r + 0.9 + Math.sin(H.t * 0.8) * 0.2; H.b.root.rotation.x = -0.18;
       H.b.pose(fine ? 0.45 + 0.45 * Math.sin(H.t * 3.2) : H.t % 1.4 < 0.35 ? 0.8 : 0, H.t, fine ? 0 : H.t % 1.4 < 0.35 ? 1 : 0); return;
     }
     // 가까이 나타난 풀벌레를 알려 준다

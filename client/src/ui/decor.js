@@ -83,7 +83,7 @@ export class Decor {
     const H = state.home, fit = (k) => FURN[k].at === 'any' || (FURN[k].at === 'in') === (this.view === 'in'), list = Object.keys(H.store).filter((k) => H.store[k] > 0 && fit(k)), rest = Object.keys(H.store).filter((k) => H.store[k] > 0 && !fit(k)).length;
     const old = this.tray.querySelector('.dc-list')?.scrollLeft || 0;
     this.tray.replaceChildren(h('button', { class: 'dc-make', onclick: () => { openPanel('home', { tab: 'furn' }); } }, h('i', { html: uiIcon('forge') }), '가구 짓기'),
-      h('div', { class: 'dc-list' }, list.length ? list.map((k) => h('button', { onclick: () => this._bring(k) }, h('i', null, furnPic(k)), h('span', null, FURN[k].name), H.store[k] > 1 ? h('em', null, H.store[k]) : null))
+      h('div', { class: 'dc-list' }, list.length ? list.map((k) => h('button', { onclick: () => this._bring(k) }, h('i', null, furnPic(k, state.home?.pots)), h('span', null, FURN[k].name), H.store[k] > 1 ? h('em', null, H.store[k]) : null))
         : h('p', null, rest ? `보관함에 있는 것은 ${this.view === 'in' ? '마당' : '방 안'}에 놓는 것뿐입니다.` : '보관함이 비었습니다. 가구를 지어 보세요.')));
     this.tray.querySelector('.dc-list').scrollLeft = old;
   }

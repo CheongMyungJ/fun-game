@@ -1,5 +1,6 @@
 // 게임 본체: 월드 생성, 프레임 루프, 서버 메시지 처리.
 import { anvilOpen } from './ui/anvil.js';
+import { clayOpen } from './ui/clay.js';
 import { World3D, pickQuality } from './engine/world3d.js';
 import { buildTerrain, createWater, groundAt } from './engine/terrain.js';
 import { buildScatter, buildingHeightAt } from './engine/scatter.js';
@@ -630,7 +631,7 @@ export class Game {
       if (this.frameErrors < 5) { this.frameErrors++; console.error('[frame]', e); reportError(e.message, e.stack, 'frame ' + this.mode); }
     }
     if (this.ctxLost || this.saving) return;
-    if (anvilOpen()) return;                                 // 모루 화면이 다 가리는 동안에는 뒤를 그리지 않는다
+    if (anvilOpen() || clayOpen()) return;                   // 모루와 물레 화면이 다 가리는 동안에는 뒤를 그리지 않는다
     if (this.fold.show) { this.fold.render(dt); return; }
     if (this.trace.showing) { this.trace.stage.step(dt); return; }      // 그림자극이 화면을 다 가린다
     bench?.before(); this.dream.before();

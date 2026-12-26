@@ -43,7 +43,7 @@ const ART = {
   c_beom: 'amber slash', fm_pounce: 'ember rush', fm_rend: 'fire slash', fm_roar: 'amber burst', fm_leap: 'jade rush', fm_flap: 'moon petal', fm_land: 'steel swirl', fm_dive: 'ice swirl', fm_rise: 'jade ring', fm_sniff: 'amber swirl', fm_charm: 'rose petal',
   t_fire: 'fire flame', t_bolt: 'bolt bolt', t_moon: 'amber ring', t_wave: 'ice swirl', t_whirl: 'jade swirl', t_star: 'violet stars',
   p_might: 'ember burst', p_keen: 'amber stars', p_body: 'jade ring', p_spirit: 'steel stars', p_breath: 'leaf swirl',
-  g_story: 'ember burst', g_daily: 'amber stars', g_fish: 'ice swirl', g_photo: 'rose petal', g_mates: 'leaf petal', g_chest: 'amber burst', g_tal: 'ember flame', g_horse: 'amber rush', g_trial: 'fire burst', g_nm: 'jade flame', g_home: 'ember smoke',
+  g_story: 'ember burst', g_daily: 'amber stars', g_fish: 'ice swirl', g_bug: 'leaf stars', g_clay: 'ember swirl', g_brew: 'amber smoke', g_order: 'rose burst', g_photo: 'rose petal', g_mates: 'leaf petal', g_chest: 'amber burst', g_tal: 'ember flame', g_horse: 'amber rush', g_trial: 'fire burst', g_nm: 'jade flame', g_home: 'ember smoke',
   g_sight: 'jade burst', g_form: 'amber stars', g_event: 'violet burst', g_errand: 'rose stars', g_dungeon: 'amber smoke', g_fold: 'moon ring', g_boss: 'fire slash', g_guild: 'steel ring', g_relic: 'amber burst', g_awaken: 'night smoke', g_deeds: 'amber ring', g_soul: 'moon flame', g_teller: 'ember ring', g_hunt: 'violet slash', g_insight: 'jade stars', g_bimu: 'fire ring', g_jine: 'fire smoke', g_gogae: 'violet smoke',
   c_swordsman: 'ember slash', c_archer: 'leaf rush', c_mage: 'moon stars', c_assassin: 'violet slash', w_glaive: 'steel slash', w_spear: 'jade rush', w_fan: 'rose petal', w_chain: 'night swirl',
 };

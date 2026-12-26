@@ -28,6 +28,10 @@ import { BIMU, tierOf, bimuLeft } from './bimu.js';
 import { JINE, JINE_NAME, jineTime } from './jine.js';
 import { RELICS, RELIC_IDS, makeCost } from './relics.js';
 import { SIGHTS, sightsOf, landFound, PLAY, playedToday, SIGHT_LANDS } from './sights.js';
+import { BUGS, BUG_IDS } from './bugs.js';
+import { POTS, POT_IDS } from './clay.js';
+import { BREWS, JARS, ripe, ripeIn, stirNow } from './brew.js';
+import { ORDER, TRIBUTE, orderTowns } from './orders.js';
 import { josa } from './josa.js';
 
 const has = (S, id) => (S.quests.done || []).includes(id), on = (S, id) => !!S.quests.active?.[id];
@@ -58,6 +62,24 @@ export const ACTS = [
     } },
   { id: 'fish', lv: 1, cat: 'life', ic: 'g_fish', c: '#4fb8e8', name: '낚시', line: '줄을 당기고 늦추며 낚고, 도감에 크기를 남긴다',
     look(S) { const b = S.life?.book || {}, n = FISH_IDS.filter((k) => b[k]).length; return { k: 'free', t: `도감 ${n} / ${FISH_IDS.length}`, go: { obj: { type: 'fish' } } }; } },
+  { id: 'bug', lv: 3, cat: 'life', ic: 'g_bug', c: '#a6e36a', name: '풀벌레 채집', line: '살금살금 다가가 날개를 접는 순간 채를 휘두른다',
+    look(S) { const B = S.life?.bugs || {}, n = BUG_IDS.filter((k) => B[k]).length, l = landNo(S.me.z || 0), left = BUG_IDS.filter((k) => !B[k] && BUGS[k].land === l).length; return { k: n ? 'free' : 'new', t: n ? `도감 ${n} / ${BUG_IDS.length}${left ? `, 이 땅에 못 본 것 ${left}종` : ''}` : '들판을 천천히 걸으면 풀숲에 나타납니다', go: { panel: 'life', arg: 'bugs' } }; } },
+  { id: 'clay', lv: 4, cat: 'life', ic: 'g_clay', c: '#e8955a', name: '그릇 빚기', line: '물레에서 흙을 빚고 가마에 불을 땐다',
+    look(S) { const lv = S.life?.clay?.lv || 1, nx = POT_IDS.find((k) => POTS[k].lv > lv); return { k: lv > 1 ? 'free' : 'new', t: nx ? `도자기 Lv.${POTS[nx].lv}에 ${josa(`'${POTS[nx].name}'`, '을')} 빚습니다` : '모든 그릇을 빚을 수 있습니다', go: { npc: 'potter_beomgol' } }; } },
+  { id: 'brew', lv: 4, cat: 'life', ic: 'g_brew', c: '#f0b04a', name: '술과 장 담그기', line: '독에 담가 두고 때맞춰 저어, 익으면 떠낸다',
+    look(S, now) {
+      const L = S.life || {}, J = (L.jars || []).filter(Boolean), done = J.filter((j) => ripe(j, now) >= 1), stir = J.find((j) => stirNow(j, now) >= 0), go = { npc: 'tavern_beomgol' }, free = (L.own || JARS.base) - J.length;
+      if (done.length) return { k: 'ready', t: `${BREWS[done[0].k].name}${done.length > 1 ? ` 외 ${done.length - 1}독` : ''} 다 익었습니다`, go };
+      if (stir) return { k: 'ready', t: `${josa(BREWS[stir.k].name, '을')} 저어 줄 때입니다`, go };
+      return free > 0 ? { k: J.length || (L.brew?.lv || 1) > 1 ? 'day' : 'new', t: `빈 독 ${free}개`, go } : { k: 'free', t: `가장 빠른 독까지 ${mins(Math.min(...J.map((j) => ripeIn(j, now))))}`, go };
+    } },
+  { id: 'order', lv: ORDER.lv, cat: 'life', ic: 'g_order', c: '#ff9ab0', name: '마을 부탁과 진상', line: '마을마다 필요한 물건을 가져다주고 단골이 된다',
+    look(S, now) {
+      const O = S.life?.ord || {}, T = orderTowns(S.me.lv), of = T.length * ORDER.per, today = O.d === dayKey(now), n = today ? T.reduce((a, t) => a + (O.o?.[t.id] || []).filter((x) => x[2]).length, 0) : 0, have = (id) => (S.inv || []).reduce((a, s) => a + (s?.id === id ? s.n || 1 : 0), 0);
+      const can = today && T.find((t) => (O.o?.[t.id] || []).some((x) => !x[2] && have(x[0]) >= x[1])), at = can || T.find((t) => !today || (O.o?.[t.id] || []).some((x) => !x[2])) || T[0], npc = Object.values(NPC_BY_ID).find((q) => q.town === at.id && q.roles.includes('order')), go = npc && { npc: npc.id };
+      if (can) return { k: 'ready', t: `${can.name}에서 찾는 물건을 가지고 있습니다`, n, of, go };
+      return n >= of ? { k: 'done', t: S.me.lv >= TRIBUTE.lv && (O.tr | 0) < TRIBUTE.day ? `진상 궤 ${TRIBUTE.day - (O.tr | 0)}번 더 올릴 수 있습니다` : '오늘 부탁을 모두 들어주었습니다', n, of, go } : { k: 'day', t: `${at.name}의 부탁`, n, of, go };
+    } },
   { id: 'photo', lv: 1, cat: 'play', ic: 'g_photo', c: '#ff9ac0', name: '사진 찍기', line: '자세와 표정, 빛과 틀을 골라 한 장 남긴다', look: () => ({ k: 'free', t: '풍경 좋은 곳에서 찍어 보세요', go: { photo: 1 } }) },
   { id: 'sight', lv: 1, cat: 'play', ic: 'g_sight', c: '#8fd0c0', name: '볼거리 수첩', line: '네 땅의 이름난 자리를 찾아가, 그곳에서만 되는 놀이를 한다',
     look(S, now) {

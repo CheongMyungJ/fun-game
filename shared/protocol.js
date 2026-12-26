@@ -37,6 +37,12 @@
 //  gatherHit { i, k }                          i 번째 박자를 시작한 뒤 k ms 에 두드림(gathering.js). 안 보내도 캐진다
 //  fish      {}                                낚시 시작(물가에서)             fishReel {} 입질 때 채기   fishCancel {}
 //  fishPull  { k, h: 1|0, d: -1|0|1 }          줄다리기: k 걸음째에 손을 바꿨다. h 당김, d 낚싯대 기울임(fishing.js 를 양쪽이 똑같이 셈한다)
+//  bug       { a:'swing', k } | { a:'quit' }   풀벌레 채집. 기물 b:종류 에 touch 하면 시작하고, k: 시작한 뒤 휘두른 때(ms)
+//  clay      도자기(clay.js). { a:'start', k: 그릇, npc: 옹기장이|'home' } 물레 앞에 앉기   { a:'shape', p: 옆모습 12마디(16~112) } 다 빚었다
+//            { a:'fire', g: 유약, m: 무늬 } 가마에 넣기   { a:'done', f: 풀무를 밟은 걸음들 }   { a:'keep', i: 0~2 } 우리 집 작품 자리에 두기   { a:'quit' }
+//  brew      담그기(brew.js). { a:'set', i: 독, k }  { a:'stir', i }  { a:'take', i }  { a:'dump', i }  { a:'jar' } 독 들이기.  npc: 주모|'home'
+//  order     마을 부탁과 진상(orders.js). { a:'see' }  { a:'give', i, id }  { a:'gift' } 단골 선물  { a:'tribute', l: [[물건, 수]] }.  npc
+//  hag       흥정(haggle.js). { a:'on', npc, slot, n }  { a:'up', i: 말 } 값 올려 부르기  { a:'deal' }
 //  use       { slot }                          인벤토리 칸의 소모품 사용
 //  equip     { slot }                          인벤토리 칸의 장비 착용(기존 장비와 교체). 꾸미기 장비면 옷장에 넣고 바로 걸친다
 //  dress     { slot, id }                      부위마다 보여 줄 모습 고르기(looks.js). slot: LOOK_SLOTS, id: '' 찬 장비 | '-' 기본 차림 | 'x' 벗기 | 옷장의 물건
@@ -194,7 +200,9 @@
 //  look      { id, lk?, ti?, gn? }             다른 플레이어의 겉모습(looks.js 의 lookString)·칭호(업적 id)·문파 이름('' 없음) 변경
 //  loot      { items: [{ id, n, r?, u? }], gold, xp, chest? }   획득 알림. u: 전설 고유 능력, chest: 궤짝에서 나옴
 //  q         { q: { active: { [questId]: [목표별 진행 수] }, done: [questId] } }
-//  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp}, book: { 물고기: [마릿수, 가장 큰 크기 cm] } } }
+//  life      { life: { gather:{lv,xp}, fish:{lv,xp}, cook:{lv,xp}, craft:{lv,xp}, trade:{lv,xp}, bug·clay·brew:{lv,xp}, book: { 물고기: [마릿수, 가장 큰 크기 cm] },
+//                      bugs: { 풀벌레: [마릿수, 크기] }, jars: [{ k, at, h, s: 저은 때 비트 } | null], own: 가진 독, ord: { d: 날, o: { 마을: [[물건, 수, 들어줌]] }, pt: 단골 점수, g: 받은 선물, tr: 진상 횟수, sent } } }
+//  lifeUp    { k: 기술, lv, r: 등급이 올랐나, p: 새 특기 번호 | -1 }
 //  buffs     { b: [{ id, name, until, atk?, def?, mhp?, regen?, crit? }] }   until: 서버 시각(ms)
 //  cd        { k, until }                      스킬/물약 재사용 가능 시각 통지(서버 기준 보정용). k: 스킬 id 또는 'potion'
 //  castNo    { k, why? }                       시전 거부. why: 'cd'|'mp'|'rage'(기세)|'sta'(회피 기력)|'lv'|'stun'|'busy'|'none'|'two'(쥔 무기가 다르다)
@@ -203,6 +211,10 @@
 //  node      { id, up }                        채집지 고갈(0)/재생(1)
 //  fish      { s:'cast', spot } | { s:'bite', win } | { s:'hook', seed, pow, lv, rod, sz }(줄다리기 시작)
 //            | { s:'catch', item, n, cm, rank, big, first, rec } | { s:'fail', why, k? }
+//  bug       { s:'net', id, k, wins: [[휘둘러도 되는 때 ms]] } | { s:'miss', why } | { s:'catch', k, n, cm, rank, first, rec }
+//  clay      { s:'wheel', k, easy } | { s:'shape', a: 모양 점수 } | { s:'kiln', wide } | { s:'done', q: 0~3, a, b: 불 점수, item, n, xp } | { s:'end', why? }
+//  brew      { s:'set'|'stir'|'take', i, k, n?, q? }     order { s:'give', town, i, gold, pt, all, up } | { s:'tribute', items, gold }
+//  hag       { mood: 0~4, up: 덤 비율, end, n, tea, bust, done?, i? }     흥정하는 상대의 낯빛과 지금 값
 //  market    { town, goods: [{ id, buy(여기서 사는 값 | null), sell(여기서 파는 값), stock(재고 | null), sold(최근 이 마을에 팔린 수: 하나 팔 때마다 값이 조금씩 내려간다) }] }
 //  craftOk   { recipe, n, item }               제작 성공 알림
 //  enh       { s:'go', beat } | { no:1 } | { ok, e, was, fell, ate, q, p, where, slot, id }   망치를 들었다 | 못 한다 | 강화 결과 (e: 이제 강화 수, was: 앞서, fell: 물러났는가, ate: 정성이 는 만큼, q: 세 번의 솜씨)

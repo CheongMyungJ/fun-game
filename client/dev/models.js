@@ -184,6 +184,10 @@ async function build() {
     const P = await imp(() => import('../src/models/props.js'));
     if (P) row('props', P.PROP_IDS, (id) => (id === 'gate' ? 12 : id === 'bell' || id === 'furnace' || id === 'post' || id === 'bubble' ? 5.5 : 3.6), (id) => { const m = P.createProp(id); m.setState?.(num('form', 0), true); m.setMove = m.play = m.setDead = m.setStealth = m.flash = () => {}; return { obj: m.group, model: m, h: m.height }; });
   }
+  if (want('pots')) {
+    const F = await imp(() => import('../src/models/furniture.js')), Y = await imp(() => import('@shared/clay.js'));
+    if (F && Y) { const G = Y.GLAZE_IDS, M = Y.PAT_IDS; row('pots', Y.POT_IDS.map((k, i) => 'pot:' + JSON.stringify({ k, p: Y.POTS[k].prof.map((v) => Math.round(v * 100)), g: G[(i * 5 + 1) % 6], m: M[(i + 1) % 8], q: 3 })), () => 1.1, (k) => { const o = F.createFurniture(k); return { obj: o, h: 1 }; }); }
+  }
   if (want('structures')) {
     const S = await imp(() => import('../src/models/structures.js'));
     const W = await imp(() => import('@shared/world.js'));

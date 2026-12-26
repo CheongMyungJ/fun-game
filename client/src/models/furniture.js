@@ -6,6 +6,10 @@ import * as THREE from 'three';
 import { CROPS } from '@shared/home.js';
 import { kit, Part, paperLamp, planks, finishKit, makeGroup, structMaterial, lampMaterial, windowMaterial, BUILD as TOWN, C, BAND } from './structures.js';
 import { Builder, outlineGeometry, shade as shadeRaw, rng } from './util.js';
+import { FURN } from '@shared/home.js';
+import { POTS } from '@shared/clay.js';
+import { potGeo } from './pottery.js';
+import { potShell, dropShell } from './potpaint.js';
 import { propOutline, leafCanopy, Cards, joinLeaves, leafMaterial, LEAF, limb, blade } from './propkit.js';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -267,6 +271,14 @@ const MAKE = {
     P.jar('#6a4030', 0.38, -0.68, 0.2, -0.3).jar('#7a4a34', 0.34, 0.12, 0.2, -0.34).jar('#5a3628', 0.3, 0.8, 0.2, -0.3).jar('#8a5638', 0.23, -0.72, 0.2, 0.42, '#f4ecd6').jar('#6a4030', 0.21, -0.18, 0.2, 0.44).jar('#7a4a34', 0.19, 0.3, 0.2, 0.46, '#f4ecd6').jar('#5a3628', 0.21, 0.78, 0.2, 0.42);
     P.cyl(C.rope, 0.29, 0.29, 0.05, 12, -0.68, 0.98, -0.3); for (const [x, c] of [[-0.8, '#e2452e'], [-0.68, '#e2452e'], [-0.56, '#e2452e']]) P.B.cone(0.03, 0.17, 6, c, { pos: P.p(x, 0.87, -0.02), rot: [PI, 0, 0] });
   },
+  // 물레와 작은 가마: 왼쪽은 발물레와 흙, 오른쪽은 배불뚝이 가마
+  mulle(P) {
+    P.box('#b59a74', 2.7, 0.06, 1.7, 0, 0.03, 0); P.cyl('#6a4a30', 0.42, 0.42, 0.09, 18, -0.72, 0.17, 0.1).cyl('#8a6440', 0.05, 0.05, 0.46, 8, -0.72, 0.4, 0.1).cyl('#a57a4c', 0.3, 0.3, 0.07, 18, -0.72, 0.64, 0.1);
+    potGeo(P.B, 'danji', POTS.danji.prof, 'ash', { pos: P.p(-0.72, 0.68, 0.1), scale: 0.62, seg: 16 }); P.cyl('#8a6440', 0.19, 0.22, 0.34, 10, -0.72, 0.22, -0.56); P.orb('#a8765a', 0.24, -1.12, 0.2, -0.4, [1.1, 0.85, 1], 10, 7);
+    P.orb('#b8764c', 0.66, 0.62, 0.32, -0.12, [1, 1.12, 0.95], 16, 11, { color2: '#dcae84' }).box('#8a5234', 1.3, 0.2, 1.2, 0.62, 0.12, -0.12).cyl('#b8764c', 0.15, 0.2, 0.5, 10, 0.72, 1.2, -0.3).cyl('#8a5234', 0.18, 0.18, 0.08, 10, 0.72, 1.44, -0.3).cyl(C.ink, 0.11, 0.11, 0.02, 10, 0.72, 1.49, -0.3);
+    P.box('#8a5234', 0.46, 0.46, 0.16, 0.58, 0.32, 0.46).box(C.ink, 0.34, 0.34, 0.05, 0.58, 0.31, 0.53); P.glow('#ff9a3c', 0.28, 0.2, 0.05, 0.58, 0.25, 0.555).glow('#ffe08a', 0.14, 0.1, 0.05, 0.58, 0.21, 0.565); for (let i = 0; i < 4; i++) P.log('#8a5a34', 0.055, 0.42, 1.12, 0.1 + Math.floor(i / 2) * 0.1, 0.52 + (i % 2) * 0.11, 0, 6);
+    [['sabal', 'ash', -0.18, 0.6, 0.62], ['byeong', 'white', 0.1, 0.62, 0.5], ['kkot', 'celadon', -0.42, 0.68, 0.42]].forEach(([k, g, x, z, s]) => potGeo(P.B, k, POTS[k].prof, g, { pos: P.p(x, 0.06, z), scale: s, seg: 14 }));
+  },
   pine(P) {
     limb(P.B, [[0, -0.2, 0, 0.3], [0.06, 0.3, 0, 0.21], [0.42, 1.05, 0.06, 0.17], [0.22, 1.8, 0, 0.14], [-0.22, 2.4, -0.05, 0.1], [-0.06, 3.0, 0, 0.05]], { seg: 9, c0: '#6a3f30', c1: '#a8654a', streak: '#4a2a22', seed: 6 });
     for (const pts of [[[0.4, 1.1, 0.05, 0.09], [0.9, 1.45, 0.25, 0.06], [1.25, 1.55, 0.3, 0.03]], [[0.1, 1.95, 0, 0.08], [-0.6, 2.0, 0.3, 0.05], [-0.98, 2.1, 0.38, 0.03]], [[-0.1, 2.3, 0, 0.06], [0.4, 2.55, -0.45, 0.03]]]) limb(P.B, pts, { seg: 6, c0: '#a8654a', c1: '#8a5a44' });
@@ -393,24 +405,38 @@ const MOVE = {
 export const MOVES = Object.keys(MOVE);
 
 // ---------------------------------------------------------------- 모으기
+// 내 작품: 물레에서 빚은 옆모습 그대로. 가구 이름을 그 그릇의 모습으로 바꿔 부른다
+export const workKind = (k, pots) => (FURN[k]?.work == null ? k : 'pot:' + JSON.stringify(pots?.[FURN[k].work] || 0));
+const workScale = (k) => Math.min(0.3 / POTS[k].w, 0.78 / POTS[k].h, 1);
+function work(P, w) {
+  P.cyl('#5a3626', 0.27, 0.3, 0.05, 20, 0, 0.1, 0).cyl('#7a4c34', 0.31, 0.31, 0.035, 20, 0, 0.14, 0); for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.78; P.box('#5a3626', 0.06, 0.1, 0.06, Math.sin(a) * 0.22, 0.05, Math.cos(a) * 0.22); }
+  if (!w) { P.cyl('#d8c8a4', 0.2, 0.2, 0.012, 18, 0, 0.165, 0); return; }
+  potGeo(P.B, w.k, w.p.map((v) => v / 100), w.g, { pos: P.p(0, 0.16, 0), scale: workScale(w.k), pat: w.m, seg: 40, fine: 3 });
+  if (w.q === 3) P.det('#ffd76a', 0.16, 0.05, 0.012, 0, 0.1, 0.305);
+}
 const cache = new Map();
 export function furnGeo(kind) {
+  if (FURN[kind]?.work != null) kind = 'pot:0';
   let e = cache.get(kind);
   if (e) return e;
   const K = kit();
-  MAKE[kind](new Part(K));
+  if (kind.startsWith('pot:')) work(new Part(K), JSON.parse(kind.slice(4))); else MAKE[kind](new Part(K));
   const F = K.F; K.F = null;
   e = finishKit(K);
   if (F) e.foliage = joinLeaves([F.S.empty ? null : F.S.build()], F.K, 0.6);
   e.line = e.hull ? outlineGeometry(e.hull) : null;
   if (MOVE[kind]) { const M = kit(); MOVE[kind](new Part(M)); e.move = finishKit(M); }
+  if (kind.startsWith('pot:{')) { const w = JSON.parse(kind.slice(4)); e.shell = potShell(w, workScale(w.k)); }
   cache.set(kind, e);
   return e;
 }
+// 그릇을 고르는 동안 잠깐 쓴 모양은 버린다(물레 화면)
+export function dropFurn(kind) { const e = cache.get(kind); if (!e) return; cache.delete(kind); if (e.shell) dropShell(e.shell); for (const v of Object.values(e)) if (v?.isBufferGeometry) v.dispose(); }
 // 가구 하나의 그룹. 따로 움직이는 부분은 userData.move
 export function createFurniture(kind) {
   const e = furnGeo(kind), g = makeGroup(e, kind);
   if (e.foliage) g.children.find((o) => o.name === 'foliage').material = leafMaterial(SWAY);
+  if (e.shell) { const m = e.shell.clone(); m.position.y = 0.16; g.add(m); }
   if (e.move) g.add(g.userData.move = createMove(kind));
   return g;
 }

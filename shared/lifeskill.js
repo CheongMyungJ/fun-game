@@ -24,7 +24,7 @@ export const perkCount = (life, k) => PERKS[k].filter((_, i) => hasPerk(life, k,
 // ---------------------------------------------------------------- 연장: 가방에 넣어 두면 저절로 쓴다. 가장 좋은 것 하나만 친다
 //   cut 줄어드는 시간, more 덤이 나올 확률
 export const TOOL_KINDS = { herb: '호미', ore: '곡괭이', wood: '도끼', bug: '잠자리채' };
-export const TOOL_TIERS = [null, { pre: '무쇠', cut: 0.12, more: 0.06 }, { pre: '구리날', cut: 0.24, more: 0.12 }, { pre: '별쇠', cut: 0.36, more: 0.2 }];
+export const TOOL_TIERS = [null, { pre: '무쇠', net: '대나무', cut: 0.12, more: 0.06 }, { pre: '구리날', net: '비단', cut: 0.24, more: 0.12 }, { pre: '별쇠', net: '별실', cut: 0.36, more: 0.2 }];
 export const toolId = (kind, t) => `tool_${kind}_${t}`;
 export function toolOf(inv, kind) {
   let best = 0;

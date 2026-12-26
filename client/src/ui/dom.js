@@ -125,6 +125,8 @@ export function qtyStepper(value, min, max, onChange) {
     h('button', { onclick: () => set(max), class: 'qmax' }, '최대'));
 }
 
+// 짧게 묻는 창
+export const askBox = (text, o = {}) => confirmDialog({ title: o.title || '잠깐만요', text, ...o });
 // 확인 창. opts: { title, text, ok, cancel, danger, qty: { max, label } }  → Promise<false | true | 수량>
 export function confirmDialog(opts) {
   return new Promise((resolve) => {

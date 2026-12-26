@@ -408,6 +408,12 @@ export class Sfx {
       case 'clank': T('triangle', 392, 370, 0.16, 0.16); T('square', 880, 700, 0.05, 0.05); N('bandpass', 1800, 900, 0.09, 0.26, 1.2); break;
       case 'heart': T('sine', 74, 38, 0.17, 0.75); T('sine', 62, 34, 0.2, 0.5, 0.15); break;
       case 'shatter': N('highpass', 2200, 5200, 0.09, 0.4, 0.8); T('square', 1500, 240, 0.09, 0.09); [2793, 3520, 2217, 4186].forEach((f, i) => T('triangle', f, f * 0.93, 0.16, 0.05, 0.03 + i * 0.045)); T('sine', 130, 40, 0.34, 0.4); N('lowpass', 900, 160, 0.5, 0.2, 0.7, 0.05); break;
+      case 'clay': N('lowpass', 900, 260, 0.16, 0.2, 2.4); N('bandpass', 1500, 500, 0.1, 0.07, 4, 0.03); T('sine', 190, 90, 0.12, 0.09); break;
+      case 'bellows': N('lowpass', 380, 1500, 0.26, 0.34, 0.8); N('bandpass', 700, 300, 0.3, 0.12, 0.7, 0.16); T('sine', 90, 60, 0.18, 0.2); break;
+      case 'crack': N('highpass', 5200, 3000, 0.09, 0.3, 0.7); [2350, 3100, 1880, 2700].forEach((f, i) => T('triangle', f, f * 0.9, 0.12, 0.1, 0.05 + i * 0.045)); N('bandpass', 3800, 1600, 0.22, 0.16, 1.4, 0.07); break;
+      case 'swell': T('sine', 70, 130, 0.9, 0.26); N('lowpass', 200, 900, 0.9, 0.24); break;
+      case 'net': N('bandpass', 500, 2600, 0.2, 0.26, 1.1); T('sine', 300, 620, 0.14, 0.06); break;
+      case 'stir': [0, 0.17, 0.34].forEach((d) => { N('lowpass', 700, 260, 0.14, 0.22, 2, d); T('sine', 220, 340, 0.09, 0.09, d + 0.05); }); break;
       case 'gulp': T('sine', 210, 420, 0.08, 0.26); T('sine', 420, 150, 0.12, 0.24, 0.08); N('lowpass', 700, 200, 0.09, 0.14, 1, 0.06); break;
       case 'forgeOk': [659, 988, 1319].forEach((f, i) => T('triangle', f, f, 0.5, 0.13, i * 0.05)); T('sine', 98, 52, 0.4, 0.5); N('highpass', 4200, 8200, 0.6, 0.09, 0.7); break;
       case 'forgeBig': [392, 587, 784, 1175, 1568].forEach((f, i) => { T('triangle', f, f, 0.95, 0.12, i * 0.055); T('sine', f * 2, f * 2, 0.6, 0.03, i * 0.055); }); T('sine', 84, 40, 0.7, 0.7); N('highpass', 3600, 8800, 1.1, 0.1, 0.7); break;

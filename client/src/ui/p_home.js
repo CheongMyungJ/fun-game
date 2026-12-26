@@ -10,6 +10,7 @@ import { mineRoom, span, homeNews } from '../homeinfo.js';
 import { h, bar, tabs, fmt, coin, confirmDialog } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { furnPic } from './portrait.js';
+import { brewView } from './p_craftlife.js';
 import { matePic } from './p_mates.js';
 import { ago } from './p_friends.js';
 import { craftView, costumeMirror } from './craft.js';
@@ -18,8 +19,8 @@ const send = (a, o) => net.send({ t: 'home', a, ...o });
 const WHERE = { in: '방 안', out: '마당', any: '방·마당' };
 const CATS = [['all', '모두', () => true], ['in', '방 안', (f) => f.at !== 'out'], ['out', '마당', (f) => f.at !== 'in'], ['lamp', '등불', (f) => f.lamp], ['do', '쓰는 것', (f) => f.use && f.use !== 'lamp' || f.station]];
 const DOES = { sit: '앉아서 쉴 수 있습니다', play: '만지면 가락을 탑니다', lamp: '켜고 끌 수 있습니다', pet: '쓰다듬을 수 있습니다' };
-const STATION = { cook: '집에서 음식을 만들 수 있습니다', sew: '집에서 옷을 지을 수 있습니다', forge: '집에서 장비를 만들 수 있습니다' };
-const WORK = { cook: '음식 만들기', sew: '옷 짓기', forge: '쇠 두드리기' };
+const STATION = { cook: '집에서 음식을 만들 수 있습니다', sew: '집에서 옷을 지을 수 있습니다', forge: '집에서 장비를 만들 수 있습니다', clay: '집에서 그릇을 빚고 구울 수 있습니다', brew: '집에서 술과 장을 담글 수 있습니다' };
+const WORK = { cook: '음식 만들기', sew: '옷 짓기', forge: '쇠 두드리기', brew: '담그기' };
 
 // 재료 줄들
 const needs = (gold, mats) => h('div', { class: 'ings' }, h('h4', null, '드는 것'),
@@ -31,7 +32,7 @@ export function homePanel(ctx, arg = {}) {
   const app = ctx.game?.app, home = () => state.home;
   let tab = arg.tab || (homeNews().jobs ? 'jobs' : homeNews().ripe ? 'garden' : 'house');
   let mate = MATE_IDS.find((id) => state.home.jobs?.[id] && jobDone(state.home.jobs[id], serverNow())) || MATE_IDS.find((id) => state.mates.own[id]), job = MATES[mate] ? JOB_IDS.find((k) => JOBS[k].best === mate) || 'herb' : 'herb', hours = 4;
-  let bed = arg.bed ?? 0, crop = 'ssuk', cat = 'all', furn = arg.furn || MAKE_IDS[0], book = null, got = null;
+  let bed = arg.bed ?? 0, crop = 'ssuk', brew = null, cat = 'all', furn = arg.furn || MAKE_IDS[0], book = null, got = null;
   const { mirror, dropMirror } = costumeMirror(), craft = craftView(ctx, 'home', mirror);
   const go = () => { ctx.close(); app?.home.go(); };
   const goBtn = (cls = 'primary', text = '집으로 가기') => h('button', { class: 'btn ' + cls, onclick: go }, text);
@@ -155,9 +156,9 @@ export function homePanel(ctx, arg = {}) {
       if (m.s === 'job') { got = m; mate = m.m; tab = 'jobs'; app?.sfx.play('chest'); }
       if (m.s === 'book') { book = m.list; tab = 'house'; }
     },
-    destroy() { dropMirror(); },
+    destroy() { dropMirror(); brew?.destroy(); },
     render() {
-      if (tab === 'work') return craft(arg.station);
+      if (tab === 'work') return arg.station === 'brew' ? (brew ||= brewView(ctx, 'home')).render() : craft(arg.station);
       if (!state.home.lv) return none();
       return tab === 'jobs' ? jobs() : tab === 'garden' ? garden() : tab === 'furn' ? make() : house();
     },

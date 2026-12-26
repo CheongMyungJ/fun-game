@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FURN, HOMES, grown } from '@shared/home.js';
 import { PLOT, HOUSE, BEDS, floorAt, toLocal, toWorld } from '@shared/plot.js';
 import { buildHouse, buildYard } from '../models/house.js';
-import { furnGeo, createFurniture, createMove, mergeParts, disposeMerged, placeAt, bedGeo } from '../models/furniture.js';
+import { furnGeo, workKind, createFurniture, createMove, mergeParts, disposeMerged, placeAt, bedGeo } from '../models/furniture.js';
 import { fadeMaterial } from './scatter.js';
 
 const EIGHTH = Math.PI / 4;
@@ -67,8 +67,9 @@ export class HomeScene {
     const parts = [];
     items.forEach(([k, x, z, r], i) => {
       if (i === skip) return;
-      const y = floorAt(x, z) > 0.3 ? HOUSE.floor : 0, m = placeAt(x, y, z, r * EIGHTH), e = furnGeo(k);
+      const y = floorAt(x, z) > 0.3 ? HOUSE.floor : 0, m = placeAt(x, y, z, r * EIGHTH), e = furnGeo(workKind(k, this.pots));
       parts.push({ e, m, dark: dark?.has(i) });
+      if (e.shell) { const s = this._dress(e.shell.clone()); s.position.y = 0.16; const hold = new THREE.Group(); hold.applyMatrix4(m); hold.add(s); this.root.add(hold); hold.userData = { k: 'shell' }; this.moves.push(hold); }
       if (e.move) for (let n = 0; n < (k === 'pond' ? 2 : 1); n++) {
         const hold = new THREE.Group(), o = this._dress(createMove(k));
         hold.applyMatrix4(m); hold.add(o); this.root.add(hold);
@@ -108,7 +109,7 @@ export class HomeScene {
   setLive(k) {
     if (this.live) { this.live.removeFromParent(); this.live = null; }
     if (!k) { if (this.mark) this.mark.visible = false; return; }
-    this.live = this._dress(createFurniture(k)); this.live.userData.k = k;
+    this.live = this._dress(createFurniture(workKind(k, this.pots))); this.live.userData.k = k;
     this.root.add(this.live);
     if (!this.mark) {
       this.mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false, fog: false }));

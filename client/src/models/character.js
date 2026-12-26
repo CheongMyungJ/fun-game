@@ -530,6 +530,37 @@ const NPC_LOOK = {
     stance: { armL: [0, 0, 0.5], foreL: [-1.4, -1.1, 0], armR: [-0.05, 0, -0.16], foreR: [-0.55, 0, 0], handR: [0.4, 0, 0], spine: [0.08, 0, 0], head: [-0.05, 0, 0] },
     gait: { stride: 0.86, kick: 0.5 },
   },
+  // 옹기장이: 흙 묻은 앞치마와 두건, 걷어붙인 소매, 두 손에 갓 빚은 단지
+  potter: {
+    spec: {
+      build: 'm', frame: 'hero', imp: 'E', skin: '#cf9468', hair: '#5a4a44', hair2: '#8a7468', eye: '#4a3426', hairdo: { back: 'topknot', bang: 'none', line: 0.6 },
+      coat: '#c9a27a', coat2: '#a87c58', coatLen: 0.36, coatFlare: 0.22, trim: '#f3e8d2', sash: '#7a4a34', sashTails: 0,
+      pants: '#8a7460', legWrap: '#e6d8bc', boots: '#5a4232', sleeve: 'bare', bracer: '#e6d8bc', hat: 'headband', hatColor: '#e8ddc4', beard: '#6a5850', beardColor: '#6a5850', brow: '#5a4a44',
+      extras(B) {
+        // 앞치마와 흙 자국, 허리춤의 흙칼과 물 적신 헝겊, 두 손의 단지
+        B.box(0.3, 0.5, 0.012, '#e6d8bc', { bone: 'hips', pos: [0, -0.18, 0.172], rot: [-0.08, 0, 0] }); for (const [x, y, r] of [[-0.07, -0.12, 0.045], [0.06, -0.25, 0.06], [0.1, -0.08, 0.03], [-0.09, -0.32, 0.035]]) B.orb(r, '#a8765a', { bone: 'hips', pos: [x, y, 0.182 + (y + 0.18) * 0.08], scale: [1, 0.8, 0.12] }, 8, 6);
+        B.box(0.02, 0.15, 0.012, '#d8dee6', { bone: 'hips', pos: [0.19, -0.1, 0.06] }); B.cyl(0.013, 0.013, 0.09, 8, '#7a5230', { bone: 'hips', pos: [0.19, 0.01, 0.06] }); B.box(0.09, 0.2, 0.02, '#8fb0c0', { bone: 'hips', pos: [-0.19, -0.12, 0.05], rot: [0, 0.4, 0] });
+        B.lathe([[0.001, 0], [0.06, 0], [0.105, 0.05], [0.125, 0.11], [0.1, 0.17], [0.062, 0.2], [0.075, 0.225], [0.06, 0.222], [0.05, 0.19], [0.001, 0.18]], 16, '#b07850', { bone: 'chest', pos: [0, -0.2, 0.3], color2: '#d8a87c' });
+      },
+    },
+    stance: { armL: [-0.62, 0, 0.12], foreL: [-1.0, -0.52, 0], armR: [-0.62, 0, -0.12], foreR: [-1.0, 0.52, 0], spine: [0.05, 0, 0], head: [0.08, 0, 0] },
+    gait: { stride: 0.82, kick: 0.5 },
+  },
+  // 벌레 아이 여치: 밀짚모자에 잠자리채를 메고 벌레통을 찼다
+  bugkid: {
+    scale: 0.74,
+    spec: {
+      hands: { R: 'grip' }, build: 'm', imp: 'F', hair: '#3a2a22', hair2: '#6a5040', eye: '#4a6a2a', hairdo: { back: 'crop', bang: 'side' }, face: { smile: 0.05, blush: 0.5 }, dimK: { headR: 1.24, legLen: 0.88 },
+      coat: '#f3ecd6', coat2: '#dfd4b4', coatLen: 0.2, coatFlare: 0.18, trim: '#6fa84a', sash: '#6fa84a', sashLen: 0.24, pants: '#5f8f4a', legWrap: '#e6d8bc', boots: '#c8a45a', sleeve: 'bare', bracer: '#e6d8bc', hat: 'straw', hatColor: '#ecd08a',
+      extras(B) {
+        B.rod(0.012, 0.014, -0.3, 0.86, 7, '#c8a860', { bone: 'handR', pos: [0, -0.045, 0] }); B.add(new THREE.TorusGeometry(0.15, 0.01, 6, 20), '#d8a83a', { bone: 'handR', rot: [0, PI / 2, 0], pos: [0, -0.045, 1.0] });
+        B.lathe([[0.146, 0], [0.13, 0.09], [0.08, 0.17], [0.001, 0.21]], 14, '#fbf6ea', { bone: 'handR', rot: [0, 0, PI / 2], pos: [0, -0.045, 1.0], color2: '#d8e6ee' });
+        B.box(0.13, 0.12, 0.09, '#d8b878', { bone: 'hips', pos: [-0.2, -0.05, 0.06], rot: [0, 0.5, 0] }); for (const x of [-0.04, 0, 0.04]) B.box(0.012, 0.1, 0.012, '#8a6a34', { bone: 'hips', pos: [-0.2 + x, -0.05, 0.115 + x * 0.5] }); B.orb(0.022, '#e8402e', { bone: 'chest', pos: [0.09, 0.09, 0.13] }, 8, 6);
+      },
+    },
+    stance: { armR: [-0.5, 0, -0.3], foreR: [-1.3, 0, 0], handR: [-0.55, 0, 0], armL: [-0.2, 0, 0.3], foreL: [-1.2, -0.6, 0], head: [-0.05, 0.05, 0.05] },
+    gait: { stride: 0.8, kick: 0.7 },
+  },
   // 뱃사공: 털깃을 댄 두툼한 쪽빛 저고리에 삿갓, 손에는 긴 노
   ferry: {
     spec: {
@@ -657,7 +688,7 @@ const GRIP = { spine: [0.98, 0, 0], head: [-0.62, 0, 0], legL: [-1.72, 0, 0.3], 
 const FLAIL = { spine: [-0.32, 0.1, 0], head: [-0.2, 0, 0], armR: [-1.4, 0, -1.25], foreR: [-0.5, 0, 0], armL: [-1.1, 0, 1.3], foreL: [-0.6, 0, 0], legL: [-0.9, 0, 0.32], shinL: [1.0, 0, 0], legR: [-0.2, 0, -0.34], shinR: [1.2, 0, 0] };
 const SLIDE = { root: [0, -0.5, 0], hips: [-0.35, 0, 0], spine: [-0.12, 0, 0], head: [0.32, 0, 0], armR: [0.35, 0, -1.0], foreR: [-0.25, 0, 0], armL: [0.35, 0, 1.0], foreL: [-0.25, 0, 0], legL: [-1.25, 0, 0.12], shinL: [0.35, 0, 0], legR: [-0.95, 0, -0.12], shinR: [0.55, 0, 0] };
 const NETUP = { spine: [0.16, 0.3, 0], head: [-0.02, -0.26, 0], armR: [-2.35, 0, -0.34], foreR: [-0.72, 0, 0], handR: [0.3, 0, 0], armL: [-0.7, -0.1, 0.32], foreL: [-0.85, -0.3, 0], legL: [-0.5, 0, 0.12], shinL: [0.56, 0, 0], legR: [0.22, 0, -0.14], shinR: [0.42, 0, 0] };
-const BUGHOLD = { spine: [-0.03, 0.12, 0], head: [0.1, -0.1, 0.04], armR: [-1.18, -0.12, -0.16], foreR: [-0.98, -0.1, 0], handR: [0.34, 0, 0], armL: [-0.16, 0, 0.16], foreL: [-0.4, 0, 0] };
+const BUGHOLD = { spine: [-0.03, 0.12, 0], head: [0.14, -0.3, 0.05], armR: [-0.86, -0.1, -0.5], foreR: [-0.95, -0.1, 0], handR: [0.34, 0, 0], armL: [-0.16, 0, 0.16], foreL: [-0.4, 0, 0] };
 const FISH = { spine: [0.05, 0, 0], armR: [-0.45, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, -0.3, 0.1], foreL: [-1.0, -0.5, 0], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
 
 // 공처럼 말아 구르는 자세

@@ -1,5 +1,6 @@
 // 우리 집에서 벌어지는 일: 들고 나기, 벽과 가구에 막히기, 가구·텃밭·동료·말과 어울리기, 앉기. 장면은 engine/home.js, 꾸미기는 ui/decor.js
 //   state.home 내 집(shared/home.js), state.room 지금 들어와 있는 집 { id, n 주인, lv, h 집, ms:[[동료, 정의 단계, 겉모습]], hs:[[말의 겉모습, 이름]], who:[안에 있는 사람] } | null
+import { openClay } from './ui/clay.js';
 import * as THREE from 'three';
 import { FURN, CROPS, boxOf, grown, ripeAt, canWater, cozyOf } from '@shared/home.js';
 import { PLOT, HOUSE, GATE, KEEP, BEDS, WALLS, toLocal, toWorld, plotDist, inHouse, pushOut } from '@shared/plot.js';
@@ -102,7 +103,7 @@ export class Home {
     if (!this.scene) return;
     const { lv, h } = this.view(), items = h?.items || [];
     this.scene.setLevel(lv);
-    const dark = new Set(items.map((it, i) => (this.dark.has(it.slice(0, 3).join('|')) ? i : -1)).filter((i) => i >= 0)), key = JSON.stringify([items, [...dark], this.decor.skip]);
+    const dark = new Set(items.map((it, i) => (this.dark.has(it.slice(0, 3).join('|')) ? i : -1)).filter((i) => i >= 0)), key = JSON.stringify([items, h?.pots, [...dark], this.decor.skip]); this.scene.pots = h?.pots;
     if (key !== this.itemKey) { this.itemKey = key; this.scene.setItems(items, { skip: this.decor.skip, dark }); }
     this.scene.setBeds(h?.beds || [], serverNow());
     this.boxes = [...WALLS, [...TROUGH, 0], ...items.filter((it, i) => !FURN[it[0]].soft && i !== this.decor.skip).map(boxOf)];
@@ -147,7 +148,7 @@ export class Home {
       if (inHouse(bx, bz) !== inHouse(lx, lz)) return;
       const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - hw), Math.max(0, Math.abs(dx * s + dz * c) - hd));
       if (d > 1.15) return;
-      const W = f.station ? { cook: ['음식 만들기', 'pot'], sew: ['옷 짓기', 'needle'], forge: ['쇠 두드리기', 'anvil'] }[f.station]
+      const W = f.station ? { cook: ['음식 만들기', 'pot'], sew: ['옷 짓기', 'needle'], forge: ['쇠 두드리기', 'anvil'], clay: ['그릇 빚기', 'pot'], brew: ['담그기', 'pot'] }[f.station]
         : f.use === 'lamp' ? [this.dark.has(it.slice(0, 3).join('|')) ? '등 켜기' : '등 끄기', 'lantern'] : { sit: [it[0] === 'swing' ? '그네 타기' : '앉기', 'sit'], play: ['거문고 타기', 'note'], pet: ['쓰다듬기', 'heart'] }[f.use];
       add(d + 0.25 + (f.use === 'lamp' ? 0.3 : 0), { act: 'furn', i, k: it[0], label: W[0], icon: W[1] });
     });
@@ -184,6 +185,7 @@ export class Home {
   _use(it, face) {
     const g = this.game, item = state.room.h.items[it.i], f = FURN[it.k];
     if (!item || item[0] !== it.k) return;
+    if (f.station === 'clay') { g.input.reset(); face(item[1], item[2]); openClay(g, { npc: 'home' }); return; }
     if (f.station) { g.input.reset(); face(item[1], item[2]); openPanel('home', { tab: 'work', station: f.station }); return; }
     if (f.use === 'lamp') { const k = item.slice(0, 3).join('|'); if (!this.dark.delete(k)) this.dark.add(k); g.sfx.play(this.dark.has(k) ? 'snuff' : 'ignite'); this.show(); g.player._itKey = null; return; }
     if (f.use === 'pet') { face(item[1], item[2]); g.ents.me.model.play('gather', 1); g.sfx.play('purr'); this._glint([item[1], item[2]], '#ffb0c8', 8, 0.9); for (const h of this.scene.moves) if (h.userData.i === it.i) h.userData.pet = 2.5; return; }

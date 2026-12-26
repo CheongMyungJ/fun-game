@@ -7,6 +7,7 @@ import { hash3 } from './propkit.js';
 import { C, BAND, BUILD, Part, kit, finishKit, makeGroup, addRoof, door, paperLamp, planks, plaque, cloth } from './structures.js';
 import './dusk.js';
 import './miri.js';
+import './pottery.js';
 import { hull, gamString } from './latetown.js';
 import './latesight.js';
 import { starLamp } from './miri.js';

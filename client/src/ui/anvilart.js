@@ -2,7 +2,7 @@
 const INK = '#15101c', TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
 export const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - (1 - t) ** 3);
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgb = (h) => (h[0] === '#' ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : h.match(/[\d.]+/g).slice(0, 3).map(Number));
 export const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((v, i) => Math.round(lerp(v, y[i], t))).join(',')})`; };
 export const rgba = (h, a) => `rgba(${rgb(h).join(',')},${a})`;
 const wob = (t, k) => Math.sin(t * 6.1 + k * 2.3) * 0.5 + Math.sin(t * 9.7 + k * 5.1) * 0.32 + Math.sin(t * 15.3 + k) * 0.18;
