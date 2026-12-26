@@ -6,11 +6,12 @@ import { ITEMS } from '@shared/items.js';
 import { CLASSES } from '@shared/classes.js';
 import { BAG, bagSize, EQUIP_SLOTS, EQUIP_SLOT_NAMES, MAX_LEVEL } from '@shared/constants.js';
 import { xpToNext, equipStats } from '@shared/formulas.js';
+import { vigorLine } from './vigor.js';
 import { OPTIONS } from '@shared/gear.js';
 import { titleOf } from '@shared/deeds.js';
 import { INSIGHT, insightCost } from '@shared/insight.js';
 import { dressable, lookString } from '@shared/looks.js';
-import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox, tabs } from './dom.js';
+import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox, tabs, fmtBig } from './dom.js';
 import { dressTab, newDressView } from './p_dress.js';
 
 const bagUps = () => Math.round((state.inv.length - bagSize(0)) / BAG.step);      // 지금까지 늘린 횟수
@@ -113,7 +114,8 @@ export function characterPanel(ctx, arg) {
           h('b', null, titleOf(state.deeds.title) ? h('small', { class: 'ttl' }, `「${titleOf(state.deeds.title).name}」 `) : null, me.name),
           h('small', null, `${cls.name} · ${cls.role}`),
           h('div', { class: 'ch-lv' }, h('em', null, 'Lv.' + me.lv),
-            bar(maxed ? (state.ins.n >= INSIGHT.max ? 1 : state.ins.x / insightCost(state.ins.n)) : me.xp / need, 'xp', maxed ? `깨달음 ${state.ins.n}점` : `${fmt(me.xp)} / ${fmt(need)}`))));
+            bar(maxed ? (state.ins.n >= INSIGHT.max ? 1 : state.ins.x / insightCost(state.ins.n)) : me.xp / need, 'xp', maxed ? `깨달음 ${state.ins.n}점` : `${fmtBig(me.xp)} / ${fmtBig(need)}`)),
+          vigorLine()));
 
       const slots = h('div', { class: 'ch-slots' }, EQUIP_SLOTS.map((s) => {
         const it = eq[s];

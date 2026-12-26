@@ -3,7 +3,7 @@ import { FORMS, FORM, FLY, LEAP, SECRETS, SECRET_BY_ID, PERKS, SHELLS, SHELL_LOO
 import { sealCount } from '../../shared/folding.js';
 import { NODE_TYPES, NPCS, inTown, landNo, groundHeight, walkable } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
-import { xpToNext } from '../../shared/formulas.js';
+import { xpShare } from '../../shared/formulas.js';
 import { dayKey } from '../../shared/daily.js';
 import { ITEMS } from '../../shared/items.js';
 import { ST_STUN } from '../../shared/protocol.js';
@@ -219,7 +219,7 @@ export function grantSecret(world, p, s) {
   if (p.dos.s.includes(s.id)) return false;
   const before = p.dos.s.length;
   p.dos.s.push(s.id);
-  const lv = Math.max(6, p.lv), gold = 120 + lv * 45, xp = Math.round(xpToNext(p.lv) * 0.035), n = p.dos.s.length;
+  const lv = Math.max(6, p.lv), gold = 120 + lv * 45, xp = Math.round(xpShare(p.lv) * 0.035), n = p.dos.s.length;
   p.gold += gold;
   sendDos(world, p);
   world.send(p, { t: 'secret', id: s.id, n });

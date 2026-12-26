@@ -6,6 +6,7 @@ import { h, tabs } from './dom.js';
 import { skillArt, artUrl } from './skillart.js';
 import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
+import { vigorLine } from './vigor.js';
 
 const CATS = [['all', '모두'], ['play', '놀이'], ['fight', '싸움'], ['life', '살림'], ['folk', '사람']];
 const TAG = { ready: '받을 것', now: '지금만', new: '처음', day: '오늘', done: '다 함' };
@@ -31,6 +32,7 @@ export function guidePanel(ctx) {
       const G = guideOf(state, serverNow()), all = G.all.filter((x) => cat === 'all' ? !G.top.includes(x) : x.a.cat === cat); clocks = [];
       const open = all.filter((x) => x.k !== 'done'), done = all.filter((x) => x.k === 'done'), soon = cat === 'all' ? G.soon : [];
       return h('div', { class: 'hg scroll', 'data-scroll': 'hg' },
+        cat === 'all' ? vigorLine(true) : null,
         cat === 'all' && G.top.length ? h('div', { class: 'hg-tops' }, G.top.map(big)) : null,
         h('div', { class: 'hg-list' }, open.map(row)),
         soon.length ? [h('h4', null, '곧 열리는 것'), h('div', { class: 'hg-soon' }, soon.map((s) => h('div', { style: { '--c': s.c } }, h('i', { html: mark(s.ic) }), h('b', null, s.name), h('em', null, `레벨 ${s.lv}`), h('small', null, s.line))))] : null,

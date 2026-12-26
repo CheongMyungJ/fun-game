@@ -1,5 +1,5 @@
 // 전투 HUD: 상태 바, 스킬 버튼, 미니맵, 임무 추적, 알림, 채팅, 피해 숫자.
-import { h } from './dom.js';
+import { h, fmtBig } from './dom.js';
 import { WORDS } from '@shared/trace.js';
 import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel } from '@shared/quests.js';
 import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
 import { xpToNext } from '@shared/formulas.js';
+import { vigorState } from '@shared/pace.js';
 import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT, BAG, MAX_LEVEL } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { FIELD_EVENTS } from '@shared/fieldevents.js';
@@ -145,7 +146,7 @@ const HTML = `
 <button class="hud-tally hidden"></button>
 <div class="hud-spirit hidden"><b>신명</b>${'<i></i>'.repeat(SPIRIT.max)}<span></span></div>
 <div class="hud-habit hidden"></div>
-<div class="hud-xp"><i></i><span></span></div>
+<div class="hud-xp"><i></i><u></u><u></u><u></u><span></span></div>
 <div class="hud-death hidden"><div class="death-title">쓰러졌습니다</div><div class="death-sub"></div><div class="death-soul hidden"></div><button class="btn primary death-btn">부활</button></div>
 <div class="hud-duel hidden"><span></span><button class="btn small duel-quit">포기</button></div>
 <div class="hud-pick hidden"></div>
@@ -403,6 +404,7 @@ export class Hud {
     events.on('duel', (m) => this.onDuel(m));
     events.on('dun', (m) => this.onDun(m));
     events.on('awk', (m) => this.onAwk(m));
+    events.on('vig', () => this.refreshMe()); events.on('knot', (m) => { this.toast(`성장의 마디${m.k ? ` ${m.k}/4` : ''}를 지났습니다`, 'good'); for (const it of m.items || []) this.feed(`${itemIcon(it.id)}${ITEMS[it.id].name}${it.n > 1 ? ' ×' + it.n : ''}`); this.game.sfx.play('boon'); });
     events.on('hunt', (m) => this.onHunt(m)); events.on('ins', (m) => { this.refreshMe(); this.refreshDots(); if (m.got) this.onInsight(m); });
     events.on('stance', () => { if (this.ultBtn) this.refreshKit(true); });
     events.on('scene', (m) => this.onScene(m));
@@ -527,6 +529,8 @@ export class Hud {
     const ins = me.lv >= MAX_LEVEL ? state.ins : null, need = ins ? insightCost(ins.n) : xpToNext(me.lv), had = ins ? (ins.n >= INSIGHT.max ? need : ins.x) : me.xp;
     this.q('.hud-xp').classList.toggle('ins', !!ins); this.q('.hud-xp i').style.width = pct(had, need);
     this.q('.hud-xp span').textContent = `${ins ? `깨달음 ${ins.n}` : '경험치'} · ${Math.floor((had / need) * 1000) / 10}%`.replace('경험치 · ', '경험치 ');
+    const vs = vigorState(state.vig || { v: 0, u: 0 }, me.lv), vx = this.q('.hud-xp'); if (vx.dataset.v !== vs) vx.dataset.v = vs;
+    if (vs !== 'none') this.q('.hud-xp span').insertAdjacentHTML('beforeend', `<b>${vs === 'full' ? '활력 ×2' : vs === 'calm' ? '제값' : '고단함'}</b>`);
     const rage = Math.floor(me.rage || 0), can = me.lv >= COMBAT.rageLv || !!state.run?.pro, full = rage >= COMBAT.rageMax && can;
     if (rage !== this._rage) {
       this._rage = rage;
@@ -685,7 +689,7 @@ export class Hud {
     }
     if (m.tidy) this.feed(m.tidy.gold ? `장비 ${m.tidy.n}점을 팔아 엽전 +${m.tidy.gold}` : `장비 ${m.tidy.n}점을 분해했습니다`);
     if (m.gold) this.feed(`${uiIcon('coin')}엽전 +${m.gold}`, 'gold');
-    if (m.xp) this.feed(`경험치 +${m.xp}`, 'xp');
+    if (m.xp) this.feed(`경험치 +${fmtBig(m.xp)}`, 'xp');
     if ((m.items && m.items.length) || m.gold) this.game.sfx.play('coin');
   }
 

@@ -118,7 +118,7 @@ function finish(world, ev, ok) {
     const items = [{ id: 'essence', n: 3 + Math.floor(ev.lv / 4) }];
     if (Math.random() < 0.4) items.push(rollDrop(p, tierAt(ev.lv), 1));
     const got = giveItems(world, p, items);
-    const gold = Math.round(r.gold * 2.5), xp = Math.round(r.xp * 2.2);
+    const gold = Math.round(r.gold * 2.5), xp = Math.round(r.xp * 4);
     p.gold += gold;
     world.send(p, { t: 'loot', items: got, gold, xp });
     world.sendGold(p);

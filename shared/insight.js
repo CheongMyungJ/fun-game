@@ -3,7 +3,7 @@
 //   p.ins = { x: 다음 한 점까지 모인 경험치, n: 이제까지 얻은 점, s: { 길: 놓은 점 } }
 import { MAX_LEVEL } from './constants.js';
 
-export const INSIGHT = { lv: MAX_LEVEL, max: 90, road: 20, base: 60000, up: 5000, steps: [10, 20] };
+export const INSIGHT = { lv: MAX_LEVEL, max: 90, road: 20, base: 3600000, up: 84000, steps: [10, 20] };
 // per: 한 점마다, at: 10점·20점에 이르면 더해지는 깨침
 export const ROADS = {
   blade: { name: '칼날의 길', c: '#ff8a6a', ic: 'c_swordsman', line: '더 세게 벤다', per: { atk: 0.005 }, at: [{ boss: 0.03 }, { critd: 0.1 }] },
@@ -16,7 +16,9 @@ export const ROADS = {
 export const ROAD_IDS = Object.keys(ROADS);
 
 // n 점을 얻은 뒤 다음 한 점에 드는 경험치
+// 한 점에 한 시간 반치 사냥에서 시작해, 마지막 점은 네 시간 반치다(하루 세 시간이면 아흔 점에 한 달 남짓)
 export const insightCost = (n) => INSIGHT.base + INSIGHT.up * n;
+export const oldInsight = (n) => 60000 + 5000 * n;      // 예전 값(옛 저장을 옮길 때)
 export const insightSpent = (ins) => ROAD_IDS.reduce((s, k) => s + (ins?.s?.[k] || 0), 0);
 // 끝 레벨이거나, 끝이 더 낮던 때에 얻어 둔 깨달음이 있으면 길을 볼 수 있다
 export const insightOpen = (lv, ins) => lv >= INSIGHT.lv || (ins?.n || 0) > 0;

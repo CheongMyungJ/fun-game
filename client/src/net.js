@@ -141,7 +141,7 @@ function applyWelcome(msg) {
   state.sky = msg.sky || null;
   state.cds = c.cds || {};
   state.daily = c.daily || null;
-  state.att = c.att || null;
+  state.att = c.att || null; state.vig = c.vig || { v: 0, u: 0 };
   state.bosses = {};
   for (const b of msg.bosses || []) state.bosses[b.m] = { up: !!b.up, at: b.at || 0 };
   state.party = null;
@@ -314,6 +314,8 @@ function dispatch(msg) {
     case 'gg': applyGogae(msg); events.emit('gg', msg); break;
     case 'bimu': applyBimu(msg); events.emit('bimu', msg); break;
     case 'ins': state.ins = msg.ins; events.emit('ins', msg); break;
+    case 'vig': state.vig = { v: msg.v, u: msg.u }; events.emit('vig', msg); break;
+    case 'knot': events.emit('knot', msg); break;
     case 'pro':      // 첫 장면(prologue.js)
       if (msg.s === 'in') state.run = { pro: true }; else if (msg.s === 'end') state.run = null;
       events.emit('pro', msg); break;

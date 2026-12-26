@@ -1,14 +1,14 @@
 // 던전: 방마다 할 일이 다르고, 마치면 다음 길이 열린다. 도전마다 격자를 따로 가진다(시련과 같다).
 //   run.dun 던전 정의, run.open 열린 길의 수(0 이면 들머리만), run.room 지금 할 일이 있는 방, run.st 그 방의 진행
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 방 어귀에서 다시 일어난다
-import { DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
+import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
 import { MARE, bossMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
 import { weekKey } from '../../shared/trial.js';
 import { tierAt } from '../../shared/constants.js';
 import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { ITEMS } from '../../shared/items.js';
-import { xpToNext, xpScale } from '../../shared/formulas.js';
+import { xpShare, xpScale } from '../../shared/formulas.js';
 import { dayKey } from '../../shared/daily.js';
 import { recalc, isInvulnerable } from './player.js';
 import { createMonster, removeMonster, spotNear, startAttack, stepToward, setMv, killMonster, stunMonster } from './monsters.js';
@@ -602,7 +602,7 @@ export function clear(world, run, txt) {
   for (const x of run.mem) if (x.p?.carry) carryEnd(world, x.p);
   scatter(world, run);
   run.open = i + 1; run.room = i + 1;
-  const xp = (p) => Math.round(xpToNext(run.lv) * DUNGEON.roomXp * xpScale(p.lv, run.lv));
+  const xp = (p) => Math.round(xpShare(run.lv) * DUNGEON.roomXp * xpScale(p.lv, run.lv));
   for (const x of run.mem) {
     if (!x.p) continue;
     if (x.down) rise(world, run, x, false);
@@ -645,12 +645,12 @@ export function win(world, run) {
     if (!p) continue;
     if (x.down) rise(world, run, x, false);
     rollDunDay(p, now);
-    x.first = !p.dun.got[d.id];
+    x.first = !p.dun.got[d.id]; const nth = Object.keys(p.dun.got).length;
     p.dun.got[d.id] = 1;
     p.dun.n[key] = (p.dun.n[key] || 0) + 1;
     if (!p.dun.best[key] || sec < p.dun.best[key]) { p.dun.best[key] = sec; x.record = true; }
     sendRecord(world, p);
-    pay(world, x, { xp: Math.round(xpToNext(run.lv) * (DUNGEON.clearXp + (x.first ? DUNGEON.dayXp : 0)) * xpScale(p.lv, run.lv)), gold: 0, items: [] });
+    pay(world, x, { xp: Math.round(xpShare(run.lv) * (DUNGEON.clearXp + (x.first ? DUNGEON.dayXp * dayMul(nth) : 0)) * xpScale(p.lv, run.lv)), gold: 0, items: [] });
     questCredit(world, p, 'dungeon', d.id, 1);
     if (run.hard) questCredit(world, p, 'dungeon', 'hard', 1);
     countDeed(world, p, 'dungeon', 1);

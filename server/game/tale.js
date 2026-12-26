@@ -5,6 +5,7 @@ import { QUEST_BY_ID } from '../../shared/quests.js';
 import { ITEMS } from '../../shared/items.js';
 import { josa } from '../../shared/josa.js';
 import { canAddAll } from './inventory.js';
+import { questXp } from '../../shared/pace.js';
 import { giveItems, addXp } from './rewards.js';
 import { bond, dressMate, sendMates } from './mates.js';
 import { MAX_ACTIVE } from './quests.js';
@@ -48,11 +49,11 @@ function finish(world, p, msg, m, c) {
   if (!canAddAll(p.inv, items)) return world.sys(p, '가방이 가득 차서 보상을 받을 수 없습니다.', 'warn');
   delete p.q.active[id];
   m.tale = cleanTale((m.tale || '') + id.at(-1) + end);
-  const got = giveItems(world, p, items);
+  const got = giveItems(world, p, items), xp = questXp(c.reward.xp, q.lv);
   p.gold += c.reward.gold;
-  world.send(p, { t: 'loot', items: got, gold: c.reward.gold, xp: c.reward.xp });
+  world.send(p, { t: 'loot', items: got, gold: c.reward.gold, xp });
   world.sendGold(p); world.sendQuests(p); world.sendInv(p);
-  addXp(world, p, c.reward.xp);
+  addXp(world, p, xp);
   bond(world, p, msg.m, c.bond); sendMates(world, p);
   if (taleDone(m)) { m.w = 3; sendMates(world, p); dressMate(world, p, msg.m); }
   world.send(p, { t: 'taleEnd', m: msg.m, c: c.id, full: taleDone(m) ? 1 : undefined });

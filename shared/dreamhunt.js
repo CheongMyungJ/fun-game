@@ -1,6 +1,7 @@
 // 꿈사냥: 쇠붙이와 나쁜 꿈을 먹고 자라는 아기 불가살이 '쇠동이'가 배탈이 났다. 그 꿈속으로 들어가 체한 악몽을 쫓는다(1~4명, 레벨 40부터).
 //   주마다 꿈에 나오는 우두머리와 꿈의 규칙이 바뀐다. 깊이 내려갈수록 세지고, 규칙이 하나씩 더 붙는다.
 //   깨면 '꿈쇠'를 얻고, 쇠동이가 그것을 먹고 자라며 꿈쇠 장비를 빚어 준다. 꿈쇠 장비는 여기서만 얻는다.
+import { hourXp } from './pace.js';
 import { MONSTERS, scaleDef } from './monsters.js';
 import { weekKey, msToNextWeek } from './trial.js';
 import { dayKey } from './daily.js';
@@ -80,7 +81,7 @@ export const onQuilt = (dx, dz, pad = 0) => Math.hypot(dx, dz) < HUNT.r + pad;
 // first: 이번 주에 이 깊이를 처음 깼나
 export function huntReward(d, first) {
   const k = 1 + 0.12 * (d - 1);
-  return first ? { iron: 4 + Math.floor((d - 1) / 2), xp: Math.round(90000 * k), gold: Math.round(3000 * k), essence: 20 + 5 * d } : { iron: 0, xp: Math.round(24000 * k), gold: Math.round(900 * k), essence: 5 + d };
+  return first ? { iron: 4 + Math.floor((d - 1) / 2), xp: Math.round(hourXp(45) * 0.8 * k), gold: Math.round(3000 * k), essence: 20 + 5 * d } : { iron: 0, xp: Math.round(hourXp(45) * 0.2 * k), gold: Math.round(900 * k), essence: 5 + d };
 }
 
 // p.hunt = { best 이제껏 가장 깊이, wk 주, w 이번 주에 깬 깊이(비트), d 이번 주 최고, t 그 깊이의 가장 빠른 시간(초), day·dn 오늘 다시 깨고 얻은 꿈쇠, fed 쇠동이가 먹은 꿈쇠, b 이긴 꿈(비트) }

@@ -3,7 +3,7 @@ import { NM, SPOTS, STALLS, NM_GIFTS, CLUB, SHADE_TIER, isOpen, nightNo, spotOf,
 import { LIMIT, FOES, replay, cleanMoves } from '../../shared/nm/ssireum.js';
 import { SONGS, songLen, judge } from '../../shared/nm/jangdan.js';
 import { ST_SHADE, ST_LUMP } from '../../shared/protocol.js';
-import { xpToNext } from '../../shared/formulas.js';
+import { xpShare } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/items.js';
 import { josa } from '../../shared/josa.js';
 import { canAddAll } from './inventory.js';
@@ -124,7 +124,7 @@ function take(world, p, k, g) {
 function trade(world, p) {
   const nm = p.nm, gifts = []; nm.n++;
   questCredit(world, p, 'nm', 'buy', 1); countDeed(world, p, 'nm', 1);
-  const xp = Math.round(xpToNext(p.lv) * 0.012) || 0; if (xp) addXp(world, p, xp);
+  const xp = Math.round(xpShare(p.lv) * 0.012) || 0; if (xp) addXp(world, p, xp);
   while (nm.g < NM_GIFTS.length && nm.n >= NM_GIFTS[nm.g].n) {
     const g = NM_GIFTS[nm.g++]; gifts.push(g.n);
     if (g.id) { wearNew(world, p, g.id); world.send(p, { t: 'newDress', id: g.id }); } else { p.home.store[g.furn] = (p.home.store[g.furn] || 0) + 1; homeChanged(world, p); }

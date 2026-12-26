@@ -75,7 +75,7 @@ test('마지막 레벨에 이르면 경험치가 깨달음으로 쌓이고, 저�
   const S = new Sim(), p = S.join('swordsman', MAX_LEVEL, AT), atk = p.stats.atk;
   addXp(S.w, p, insightCost(0) + 10); assert.equal(p.ins.n, 1); assert.equal(p.xp, 0);
   assert.ok(p.out.some((m) => m.t === 'ins' && m.got === 1)); assert.equal(p.deeds.cnt.insight, 1);
-  gainInsight(S.w, p, 3e6); assert.ok(p.ins.n >= 10);
+  gainInsight(S.w, p, insightCost(10) * 10); assert.ok(p.ins.n >= 10);
   S.run(5); S.send(p, { t: 'hunt', a: 'road', k: 'blade', n: 10 }); assert.equal(p.ins.s.blade, 10); assert.ok(p.stats.atk > atk && Math.abs(p.stats.mods.boss - 0.03) < 1e-9);
   S.send(p, { t: 'hunt', a: 'road', k: '__proto__', n: 1 }); S.send(p, { t: 'hunt', a: 'road', k: 'rock', n: 500 }); assert.equal(p.ins.s.rock, undefined);
   p.lastCombatAt = S.w.now; S.send(p, { t: 'hunt', a: 'unroad' }); assert.equal(p.ins.s.blade, 10, '싸우는 중에는 안 된다');

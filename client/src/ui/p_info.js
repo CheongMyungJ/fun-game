@@ -2,6 +2,7 @@
 import { josa } from '@shared/josa.js';
 import { state, countItem, serverNow } from '../state.js';
 import { net } from '../net.js';
+import { xpText } from './vigor.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel, questReward } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
 import { ITEMS, RECIPES } from '@shared/items.js';
@@ -43,7 +44,7 @@ export function rewardRow(q) {
   const r = questReward(q, state.me.lv) || {};
   return h('div', { class: 'q-rewards' },
     h('span', { class: 'q-rlabel' }, '보상'),
-    r.xp ? h('span', { class: 'chip xp' }, `경험치 ${fmt(r.xp)}`) : null,
+    r.xp ? h('span', { class: 'chip xp' }, xpText(r.xp)) : null,
     r.gold ? coin(r.gold) : null,
     r.pick ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('hanger') }), '새 옷 한 벌(고르기)') : null,
     r.form ? h('span', { class: 'chip mate' }, h('i', { html: uiIcon('paw') }), `${FORMS[r.form].name} 둔갑`) : null,

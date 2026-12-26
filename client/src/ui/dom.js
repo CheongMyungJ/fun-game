@@ -38,6 +38,8 @@ function add(el, kids) {
 }
 
 export const fmt = (n) => Math.round(n).toLocaleString('ko-KR');
+// 큰 수는 만과 억으로 줄여 적는다
+export const fmtBig = (n) => (n >= 1e8 ? `${+(n / 1e8).toFixed(n >= 1e9 ? 1 : 2)}억` : n >= 1e5 ? `${+(n / 1e4).toFixed(n >= 1e6 ? 0 : 1)}만` : fmt(n));
 export const pct = (v) => (Math.round(v * 1000) / 10).toString().replace(/\.0$/, '') + '%';
 
 export function fmtTime(sec) {

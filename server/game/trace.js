@@ -7,7 +7,7 @@ import { SOUL, WORDS, WANDERER_BY_ID, wanderersFor, soulGift, backGift, SOUL_BUF
 import { MONSTERS } from '../../shared/monsters.js';
 import { NPCS, areaAt } from '../../shared/world.js';
 import { CLASSES } from '../../shared/classes.js';
-import { xpToNext } from '../../shared/formulas.js';
+import { xpShare } from '../../shared/formulas.js';
 import { dayKey } from '../../shared/daily.js';
 import { inJine } from '../../shared/jine.js';
 import { ST_GATHER } from '../../shared/protocol.js';
@@ -87,7 +87,7 @@ export function finishSoothe(world, p, id) {
   const t = T(world), day = today(world, p), real = typeof id === 'number' ? t.souls.get(id) : null, wan = real ? null : WANDERER_BY_ID[id];
   if (typeof id === 'number' ? !real : !wan || !wanderersFor(p.tr, p.lv, day, p.charId).includes(wan)) return world.send(p, { t: 'gather', s: 'cancel', why: '넋이 이미 떠났습니다.' });
   world.send(p, { t: 'gather', s: 'done', id: 0, soul: 1 });
-  const fresh = !!wan && !p.tr.w.includes(id), s = real || wan, gift = soulGift(p.lv, fresh), full = fresh || p.tr.r + p.tr.d.length < SOUL.day, xp = Math.round(xpToNext(p.lv) * gift.xp * (full ? 1 : 0.3)), gold = full ? gift.gold : Math.round(gift.gold * 0.3);
+  const fresh = !!wan && !p.tr.w.includes(id), s = real || wan, gift = soulGift(p.lv, fresh), full = fresh || p.tr.r + p.tr.d.length < SOUL.day, xp = Math.round(xpShare(p.lv) * gift.xp * (full ? 1 : 0.3)), gold = full ? gift.gold : Math.round(gift.gold * 0.3);
   if (wan) { p.tr.d.push(id); if (fresh) { p.tr.w.push(id); p.tr.nw.push(id); countDeed(world, p, 'wander', p.tr.w.length); } } else p.tr.r++;
   p.tr.n++;
   const items = giveItems(world, p, full ? gift.items.map(([i, n]) => ({ id: i, n })) : []);

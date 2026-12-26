@@ -2,6 +2,7 @@
 //   고개마다 다른 땅에서 요괴 무리와 싸우고, 다섯 고개마다 우두머리가 새 공격(mare.js)을 들고 나온다.
 //   한 고개를 넘으면 가호를 하나 고른다. 그러면 범이 길을 막고 값을 달라고 한다: 떡을 하나 주거나, 셋 가운데 하나의 저주(curses.js)를 받아야 다음 고개로 간다.
 //   같은 주에는 모두가 같은 차례의 고개를 넘는다. 주마다 순위를 겨룬다(많이 넘은 순, 같으면 빨리 넘은 순. 혼자와 함께를 따로 센다).
+import { hourXp } from './pace.js';
 import { CURSE_IDS } from './curses.js';
 import { weekKey } from './trial.js';
 
@@ -74,7 +75,7 @@ export const TIGER_ATE = ['꿀꺽. 지나가거라.', '음, 팥고물이구나. 
 export const TIGER_TOOK = ['그것도 맛있지. 지나가거라.', '잘 받았다. 다음 고개에서 보자.', '흐흐. 발이 무거워졌을 게다.'];
 
 // ---------------------------------------------------------------- 상
-export const passGain = (k) => { const b = isBossPass(k) ? 3 : 1; return { xp: Math.round((5200 + 420 * k) * b), gold: Math.round((260 + 34 * k) * b), essence: (2 + Math.floor(k / 3)) * (b > 1 ? 4 : 1) }; };
+export const passGain = (k) => { const b = isBossPass(k) ? 3 : 1; return { xp: Math.round(hourXp(45) * (0.03 + 0.001 * k) * b), gold: Math.round((260 + 34 * k) * b), essence: (2 + Math.floor(k / 3)) * (b > 1 ? 4 : 1) }; };
 // 한 주에 가장 멀리 간 고개의 상(다음 주에 받는다)
 export function gogaeWeek(k) {
   if (k < 3) return null;

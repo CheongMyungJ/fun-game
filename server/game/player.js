@@ -3,7 +3,9 @@ import { starMods } from '../../shared/stars.js';
 import { cleanDos } from '../../shared/forms.js';
 import { cleanFold } from '../../shared/folding.js';
 import { sanitizeTr } from './trace.js';
-import { cleanInsight, insightMods } from '../../shared/insight.js';
+import { cleanInsight, insightMods, insightCost, oldInsight } from '../../shared/insight.js';
+import { dayKey } from '../../shared/day.js';
+import { PACE, cleanVigor, knotOf, movePace, rollVigor } from '../../shared/pace.js';
 import { cleanHunt, rollHuntWeek, setMods, setFx } from '../../shared/dreamhunt.js';
 import { cleanRel } from '../../shared/relics.js';
 import { cleanTidy } from '../../shared/tidy.js';
@@ -118,16 +120,16 @@ function sanitizeFood(f, id = 'food') {
   return { buff, remain: Math.min(f.remain, 3600 * 1000) };
 }
 
-function sanitizeData(d, classId, lv) {
+export function sanitizeData(d, classId, lv) {
   const base = newCharacterData(classId), bag = clamp(d.bag | 0, 0, BAG.costs.length);
   const out = {
     bag,
-    xp: Math.max(0, Math.floor(d.xp) || 0), gold: Math.max(0, Math.floor(d.gold) || 0),
+    xp: d.xv === PACE ? Math.max(0, Math.floor(d.xp) || 0) : movePace(d.xp || 0, lv), vig: cleanVigor(d.vig), kn: Math.max(0, d.kn | 0), gold: Math.max(0, Math.floor(d.gold) || 0),
     x: isNum(d.x) ? d.x : base.x, z: isNum(d.z) ? d.z : base.z, r: isNum(d.r) ? d.r : base.r,
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv, bagSize(bag)), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
-    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), nm: d.nm, sg: d.sg, awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos), fold: cleanFold(d.fold), ins: cleanInsight(d.ins), hunt: cleanHunt(d.hunt), bimu: cleanBimu(d.bimu, classId), rel: cleanRel(d.rel), jn: cleanJine(d.jn), gg: cleanGogae(d.gg), tidy: cleanTidy(d.tidy),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), nm: d.nm, sg: d.sg, awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos), fold: cleanFold(d.fold), ins: cleanInsight(d.xv === PACE || !d.ins ? d.ins : { ...d.ins, x: ((d.ins.x || 0) / oldInsight(d.ins.n | 0)) * insightCost(d.ins.n | 0) }), hunt: cleanHunt(d.hunt), bimu: cleanBimu(d.bimu, classId), rel: cleanRel(d.rel), jn: cleanJine(d.jn), gg: cleanGogae(d.gg), tidy: cleanTidy(d.tidy),
   };
   pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
@@ -178,6 +180,7 @@ export function createPlayer(id, ws, row, acc, now) {
     tr: sanitizeTr(d.tr), nm: cleanNm(d.nm, now), sg: cleanSg(d.sg), sgAt: '', play: null, nmRun: null, nmIn: false, nmSeen: -1,                                  // 도깨비 밤장(nightmarket.js)
     dos: d.dos, fold: d.fold, form: '', y: undefined, away: false, land: 0, safe: null, formAt: 0, formM: 0, leapUntil: 0, flapAt: 0, sniffAt: 0, scent: null, scared: null,      // 둔갑(form.js). y: 뜨거나 잠긴 높이, away: 손이 닿지 않는 곳
     bimu: d.bimu, bimuQ: null, bot: null, weakUntil: 0, weakPct: 0, firmUntil: 0, shoveAt: 0, coldUntil: 0,      // 비무 대회(bimu.js)
+    vig: d.vig, vigAt: 0, vigS: '', kn: d.kn || knotOf(clamp(row.level | 0, 1, MAX_LEVEL), d.xp),                                       // 활력과 레벨의 마디(shared/pace.js)
     ins: d.ins, hunt: d.hunt, calfAt: 0,                                                          // 깨달음과 꿈사냥(dreamhunt.js)
     ink: { n: 9, at: now }, draw: null, drawAt: 0, lastTal: null,                                  // 부적(talisman.js)
     known: new Set(), dead: false, deadAt: 0,
@@ -186,7 +189,7 @@ export function createPlayer(id, ws, row, acc, now) {
     msgTokens: 120, msgAt: now, rejects: 0, gone: false,
   };
   for (const b of [d.food, d.rest]) if (b) p.buffs.push({ ...b.buff, until: now + b.remain });
-  rollDaily(p, now);
+  rollDaily(p, now); rollVigor(p.vig, dayKey(now));
   rollTrialWeek(p, now); rollHuntWeek(p.hunt, now); rollBimuDay(p.bimu, now); rollBimuWeek(p.bimu, now);
   recalc(p);
   if (!(p.hp > 0)) {   // 죽은 채로 나갔으면 마을에서 절반 체력으로
@@ -233,7 +236,7 @@ export function charState(p, now) {
     x: p.x, z: p.z, r: p.r, hp: Math.ceil(p.hp), mp: Math.floor(p.mp), sta: Math.floor(p.sta),
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
-    daily: p.daily, att: attState(p, now), gm: p.role === 'admin' ? 1 : 0,
+    daily: p.daily, att: attState(p, now), vig: { v: p.vig.v, u: p.vig.u }, gm: p.role === 'admin' ? 1 : 0,
     sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
@@ -249,7 +252,7 @@ export function saveData(p, now) {
   };
   const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
-    xp: p.xp, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
+    xp: p.xp, xv: PACE, vig: p.vig, kn: p.kn, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
     hp: p.dead && !p.ret ? 0 : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, nm: p.nm, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }

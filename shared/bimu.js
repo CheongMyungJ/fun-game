@@ -2,6 +2,7 @@
 //   비무장에 서면 레벨도 장비도 두고 온다. 모두가 직업마다 정해진 몸으로, 제가 고른 기술과 비결로만 겨룬다. 세 판 두 승
 //   기다려도 짝이 없으면 '본뜬 상대'가 나온다. 다른 사람이 겨루던 버릇(거리, 구르는 때, 즐겨 쓰는 기술)까지 따라 한다
 //   구경꾼의 흥: 솜씨를 부리면 오르고 달아나기만 하면 식는다. 가득 차면 잠시 흥바람이 분다
+import { hourXp } from './pace.js';
 import { CLASSES, SKILLS, getAction, kitOf } from './classes.js';
 import { MOD_KEYS } from './gear.js';
 import { weekKey, msToNextWeek } from './trial.js';
@@ -53,7 +54,7 @@ export function ratingShift(mine, his, s, n = 99, sweep = false) {
 // 한 번 겨루고 받는 것. left: 오늘 온전히 받을 수 있는 횟수가 남았나
 export function bout(lv, win, left) {
   const k = left ? 1 : 0.2;
-  return { tok: left ? (win ? 4 : 2) : win ? 1 : 0, gold: Math.round((60 + lv * 14) * (win ? 1 : 0.5) * k), xp: Math.round((40 + lv * lv * 5.5) * (win ? 1 : 0.55) * k) };
+  return { tok: left ? (win ? 4 : 2) : win ? 1 : 0, gold: Math.round((60 + lv * 14) * (win ? 1 : 0.5) * k), xp: Math.round(hourXp(lv) * 0.1 * (win ? 1 : 0.55) * k) };
 }
 
 // ---------------------------------------------------------------- 비무장의 몸: 레벨과 장비가 달라도 모두 같다

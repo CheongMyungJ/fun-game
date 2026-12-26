@@ -8,7 +8,7 @@ import { insideSolid } from '../../shared/collision.js';
 import { ITEMS } from '../../shared/items.js';
 import { FISH_RANK, isNight } from '../../shared/fishing.js';
 import { msToDawn } from '../../shared/nightmarket.js';
-import { xpToNext } from '../../shared/formulas.js';
+import { xpShare } from '../../shared/formulas.js';
 import { josa } from '../../shared/josa.js';
 import { countItem, removeItem, removeFromSlot } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
@@ -41,7 +41,7 @@ export function findSight(world, p, s) {
   p.sg.s.push(s.id);
   sendSg(world, p);
   world.send(p, { t: 'sight', s: 'found', id: s.id, n: p.sg.s.length });
-  pay(world, p, [['essence', 2 + Math.floor(p.lv / 6)]], 60 + p.lv * 30, Math.round(xpToNext(p.lv) * 0.02));
+  pay(world, p, [['essence', 2 + Math.floor(p.lv / 6)]], 60 + p.lv * 30, Math.round(xpShare(p.lv) * 0.02));
   countDeed(world, p, 'sight', p.sg.s.length);
   countDeed(world, p, 'sight' + s.land, landFound(p.sg, s.land));
   world.savePlayer(p);
@@ -55,7 +55,7 @@ function played(world, p, k) {
   rollSg(p.sg, world.now);
   const first = !p.sg.d[k];
   p.sg.d[k] = (p.sg.d[k] || 0) + 1; p.sg.n++;
-  if (first) pay(world, p, PLAY[k].day, 80 + p.lv * 32, Math.round(xpToNext(p.lv) * 0.022));
+  if (first) pay(world, p, PLAY[k].day, 80 + p.lv * 32, Math.round(xpShare(p.lv) * 0.022));
   questCredit(world, p, 'play', k); countDeed(world, p, 'play', 1);
   sendSg(world, p);
 }

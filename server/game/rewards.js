@@ -1,5 +1,7 @@
 // 보상: 경험치/레벨 업, 전리품 지급
 import { xpToNext, xpScale } from '../../shared/formulas.js';
+import { VIGOR, KNOTS, knotOf, knotReward, rollVigor, spendVigor, vigorState } from '../../shared/pace.js';
+import { dayKey } from '../../shared/day.js';
 import { CLASSES } from '../../shared/classes.js';
 import { RARITY_WEIGHTS } from '../../shared/items.js';
 import { gearName, rollOptions } from '../../shared/gear.js';
@@ -30,6 +32,7 @@ export function addXp(world, p, xp) {
     up = true;
   }
   if (p.lv >= MAX_LEVEL) { gainInsight(world, p, p.xp); p.xp = 0; }
+  knots(world, p);
   if (up) {
     recalc(p);
     if (!p.dead) { p.hp = p.stats.mhp; p.mp = p.stats.mmp; }
@@ -42,6 +45,26 @@ export function addXp(world, p, xp) {
     world.send(p, { t: 'me', xp: p.xp });
   }
   return up;
+}
+
+// 레벨을 넷으로 나눈 마디를 지날 때마다 작은 보상(shared/pace.js)
+function knots(world, p) {
+  const at = p.lv >= MAX_LEVEL ? MAX_LEVEL * KNOTS : knotOf(p.lv, p.xp); if (at <= p.kn) return;
+  let gold = 0; const sum = {};
+  for (let k = Math.max(p.kn + 1, at - 11); k <= at; k++) { if (k < VIGOR.lv * KNOTS) continue; const r = knotReward(k); gold += r.gold; for (const [id, n] of r.items) sum[id] = (sum[id] || 0) + n; }
+  p.kn = at; if (!gold) return;
+  const got = giveItems(world, p, Object.entries(sum).map(([id, n]) => ({ id, n }))); p.gold += gold;
+  world.send(p, { t: 'knot', k: at % KNOTS, items: got, gold }); world.sendGold(p); world.sendInv(p);
+}
+
+// ---------------------------------------------------------------- 활력: 하루 두 시간치까지는 사냥 경험치가 두 배, 다 쓰면 제값, 오래 이어지면 줄어든다
+export function sendVigor(world, p) { p.vigAt = world.now; p.vigS = vigorState(p.vig, p.lv); world.send(p, { t: 'vig', v: Math.round(p.vig.v * 1000) / 1000, u: Math.round(p.vig.u * 1000) / 1000 }); }
+export function checkVigor(world, p) { if (rollVigor(p.vig, dayKey(world.now))) sendVigor(world, p); }
+function vigorMul(world, p, xp) {
+  checkVigor(world, p); const was = vigorState(p.vig, p.lv), mul = spendVigor(p.vig, xp, p.lv), now = vigorState(p.vig, p.lv);
+  if (was !== now || world.now - (p.vigAt || 0) > 15000) sendVigor(world, p);
+  if (was !== now) world.sys(p, now === 'calm' ? '활력을 다 썼습니다. 이제 사냥 경험치는 제값입니다. 임무와 던전, 생활은 그대로입니다.' : '몸이 고단합니다. 오늘은 사냥 경험치가 줄어듭니다. 임무와 던전, 생활은 그대로입니다.', 'warn');
+  return mul;
 }
 
 // items: [{ id, n, r?, o?, u? }] 를 가방에 넣고 실제로 들어간 목록을 돌려준다(넘치면 경고)
@@ -78,6 +101,7 @@ function rollRarity(min = 0, luck = 0) {
   return Math.max(r, min);
 }
 
+const BOSS_XP = 5, GEAR_P = 0.45;      // 우두머리의 경험치에 곱하는 값, 보통 몬스터의 장비가 나오는 확률에 곱하는 값(잡는 수가 늘어난 만큼 줄인다)
 const ARMOR_SLOTS = ['head', 'body', 'feet', 'acc'];
 export function rollDrop(p, tier, minRarity = 0, luck = 0) {
   const id = Math.random() < 0.34
@@ -92,11 +116,12 @@ const LOOT_RUN = [{ id: 'glow_shoe', n: 1 }, { id: 'essence', n: 3 }];
 // purse: 몬스터가 빼앗아 간 엽전(도깨비)
 function rewardOne(world, p, def, xpMul = 1, purse = 0, more = null, hard = false) {
   const sp = spiritOf(world, p), joy = 1 + SPIRIT.xp * sp;
-  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * xpMul * joy * (1 + p.stats.mods.xp)));
+  const base = def.xp * (def.boss && def.lv >= 10 ? BOSS_XP : 1) * xpScale(p.lv, def.lv) * xpMul;
+  const xp = Math.max(1, Math.round(base * vigorMul(world, p, base) * joy * (1 + p.stats.mods.xp)));
   const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold) * joy) + purse;
   const items = more ? [...more] : [];
   for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
-  if (def.eq && Math.random() < def.eq.p) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
+  if (def.eq && Math.random() < def.eq.p * (def.eq.p < 0.5 && p.lv >= 10 ? GEAR_P : 1)) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
   if (def.boss) { const relic = relicKill(world, p, def.id, hard); if (relic) items.push(relic); }
   const { keep, did } = tidyLoot(p, items);       // 자동 정리: 치울 것은 가방에 들어오지 않고 바로 엽전이나 기운 조각이 된다
   const got = giveItems(world, p, did ? keep.concat(did.items) : keep);
@@ -117,7 +142,7 @@ function credit(world, p, def) {
 // 직접 때리지 못한 파티원: 전리품 없이 경험치 일부와 임무 진척만. 레벨이 한참 낮으면 거의 얻지 못한다(대리 사냥 방지)
 function rewardAssist(world, p, def, xpMul) {
   const k = def.lv - p.lv > 6 ? 0.1 : 0.5;
-  const xp = Math.max(1, Math.round(def.xp * xpScale(p.lv, def.lv) * k * xpMul * (1 + p.stats.mods.xp)));
+  const base = def.xp * (def.boss && def.lv >= 10 ? BOSS_XP : 1) * xpScale(p.lv, def.lv) * k * xpMul, xp = Math.max(1, Math.round(base * vigorMul(world, p, base) * (1 + p.stats.mods.xp)));
   world.send(p, { t: 'loot', items: [], gold: 0, xp });
   addXp(world, p, xp);
   credit(world, p, def);

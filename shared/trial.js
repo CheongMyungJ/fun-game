@@ -1,6 +1,7 @@
 // 산군의 시련: 1~4명이 외딴 제단에서 층마다 몰려오는 요괴와 겨룬다. 다섯 층마다 우두머리, 층을 넘을 때마다 가호 하나.
 import { MONSTERS, MONSTER_IDS } from './monsters.js';
 import { xpScale } from './formulas.js';
+import { hourXp } from './pace.js';
 import { ITEMS } from './items.js';
 
 export const TRIAL = {
@@ -40,7 +41,7 @@ export function floorPlan(f, players = 1, rnd = Math.random) {
 // 넘은 층의 보상
 export function floorReward(f, plv) {
   const lv = floorLevel(f);
-  return { xp: Math.round((26 + 9 * lv + 2.6 * lv * lv) * xpScale(plv, lv) * (isBossFloor(f) ? 3 : 1)), gold: Math.round((8 + 6 * lv) * (isBossFloor(f) ? 3 : 1)), essence: 1 + Math.floor(f / 4) + (isBossFloor(f) ? 4 + Math.floor(f / 2) : 0) };
+  return { xp: Math.round(Math.max(26 + 9 * lv + 2.6 * lv * lv, lv > 5 ? hourXp(lv) * 0.02 : 0) * xpScale(plv, lv) * (isBossFloor(f) ? 3 : 1)), gold: Math.round((8 + 6 * lv) * (isBossFloor(f) ? 3 : 1)), essence: 1 + Math.floor(f / 4) + (isBossFloor(f) ? 4 + Math.floor(f / 2) : 0) };
 }
 // 우두머리 층의 궤짝: 장비 등급의 하한
 export const chestRarity = (f) => (f >= 20 ? 2 : 1);

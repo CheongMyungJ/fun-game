@@ -37,7 +37,7 @@
 import { MONSTERS } from './monsters.js';
 import { ITEMS } from './items.js';
 import { NPC_BY_ID } from './world.js';
-import { xpToNext } from './formulas.js';
+import { xpShare, questXp } from './pace.js';
 import { MAX_LEVEL } from './constants.js';
 import { DUNGEONS } from './dungeons.js';
 import { HOMES } from './home.js';
@@ -631,11 +631,11 @@ export const QUESTS = [
 // 동료의 이야기(matestory.js)에서 맡는 들판의 일도 같은 자리에서 찾는다
 export const QUEST_BY_ID = Object.fromEntries([...QUESTS, ...TALE_QUESTS].map((q) => [q.id, q]));
 
-// 되풀이 부탁의 보상은 레벨에 따라 자란다. 더 오를 레벨이 없으면 엽전으로 갈음한다
+// 되풀이 부탁의 보상은 레벨에 따라 자란다. 끝 레벨 뒤의 경험치는 깨달음이 되고, 엽전은 두 배로 받는다
 export function questReward(q, lv) {
-  if (!q.rep) return q.reward;
+  if (!q.rep) return q.reward.xp ? { ...q.reward, xp: questXp(q.reward.xp, q.lv) } : q.reward;
   const top = lv >= MAX_LEVEL;
-  return { ...q.reward, xp: top ? 0 : Math.round(xpToNext(lv) * q.rep / 10) * 10, gold: Math.round((60 + lv * 22) * (top ? 2 : 1)) };
+  return { ...q.reward, xp: Math.round(xpShare(lv) * q.rep * (lv <= 5 ? 1 : 0.6) / 10) * 10, gold: Math.round((60 + lv * 22) * (top ? 2 : 1)) };
 }
 // 들판에 현장이 차려지는 목표
 export const SCENE_TYPES = new Set(['track', 'slay', 'escort', 'tail', 'riddle', 'steal', 'courier', 'defend']);

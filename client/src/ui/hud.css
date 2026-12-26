@@ -503,6 +503,10 @@ body.sky-climb .hud-actions > .act:not(.light), body.sky-climb .joy, body.sky-cl
 .hud-habit b { flex: none; color: #8cd2ff; font-size: calc(13 * var(--u)); } .hud-habit.in { animation: pop 0.25s; }
 .hud-xp { position: absolute; left: 0; right: 0; bottom: 0; height: calc(3.5 * var(--u) + var(--safe-b) * 0.3); background: rgba(10, 14, 20, 0.5); }
 .hud-xp i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #46b56c, #a5eba8); transition: width 0.3s; }
+.hud-xp u { position: absolute; top: 0; bottom: 0; left: 25%; width: 1px; background: rgba(255, 255, 255, 0.42); } .hud-xp u:nth-of-type(2) { left: 50%; } .hud-xp u:nth-of-type(3) { left: 75%; }
+.hud-xp span b { margin-left: calc(5 * var(--u)); padding: 0 calc(5 * var(--u)); border-radius: 99px; font-weight: 700; color: #0d3a2a; background: #9af0c0; text-shadow: none; }
+.hud-xp[data-v="calm"] span b { color: #dfe7f0; background: rgba(20, 28, 44, 0.66); } .hud-xp[data-v="tired"] span b { color: #ffe6d2; background: rgba(140, 62, 40, 0.8); }
+.hud-xp[data-v="tired"] i { filter: saturate(0.45); }
 .hud-xp span { position: absolute; left: 50%; bottom: calc(5 * var(--u)); transform: translateX(-50%); font-size: calc(9 * var(--u)); font-weight: 600; color: #eafbee; text-shadow: var(--shade); }
 
 /* ---------------- 사망, 결투, 연결 ---------------- */

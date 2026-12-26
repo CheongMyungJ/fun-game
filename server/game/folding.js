@@ -1,7 +1,7 @@
 // 병풍 속 세상(shared/folding.js). 혼자만의 격자에 몸을 옮겨 두고, 그 사람의 화면이 알려 오는 차례와 시간만 확인한다(run.fold)
 import { FOLD, PANELS, FOLD_GIFTS, sealCount, panelOpen, doneToday, dayReward } from '../../shared/folding.js';
 import { dayKey } from '../../shared/daily.js';
-import { xpToNext } from '../../shared/formulas.js';
+import { xpShare } from '../../shared/formulas.js';
 import { nextRunId, openGrid, closeRun, backHome } from './trial.js';
 import { cannotEnter } from './invite.js';
 import { canAddAll } from './inventory.js';
@@ -61,7 +61,7 @@ function finish(world, p, run, hurts, found) {
   // 처음 끝낸 보상과 날마다 한 번의 보상
   const pay = { gold: 0, xp: 0, items: [] }, add = (o) => { pay.gold += o.gold; for (const [id, n] of o.items) { const x = pay.items.find((i) => i.id === id); if (x) x.n += n; else pay.items.push({ id, n }); } };
   if (first) add(d.first);
-  if (!again) { const r = dayReward(p.lv); add(r); pay.xp = Math.round(xpToNext(p.lv) * r.xp) || 0; if (f.day !== day) { f.day = day; f.t = 0; } f.t |= 1 << run.n; }
+  if (!again) { const r = dayReward(p.lv); add(r); pay.xp = Math.round(xpShare(p.lv) * r.xp) || 0; if (f.day !== day) { f.day = day; f.t = 0; } f.t |= 1 << run.n; }
   if (pay.items.length && !canAddAll(p.inv, pay.items)) world.sys(p, '가방이 가득 차 몇 가지는 받지 못했습니다.', 'warn');
   const got = pay.items.length ? giveItems(world, p, pay.items) : [];
   p.gold += pay.gold;

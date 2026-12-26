@@ -8,7 +8,7 @@ import { MONSTERS } from '../../shared/monsters.js';
 import { ITEMS } from '../../shared/items.js';
 import { QUESTS, QUEST_BY_ID } from '../../shared/quests.js';
 import { DUNGEONS, roomPos, hardLv, hardMin } from '../../shared/dungeons.js';
-import { xpToNext, tradeSellPrice } from '../../shared/formulas.js';
+import { tradeSellPrice } from '../../shared/formulas.js';
 import { snowy } from '../../shared/weather.js';
 import { startAttack, killMonster, removeMonster, engage } from '../../server/game/monsters.js';
 import { sheltered } from '../../server/game/dungeon.js';
@@ -116,11 +116,8 @@ test('이야기: 30레벨부터 40레벨까지 끊기지 않고 이어진다', (
   const main = []; for (let q = QUEST_BY_ID.m20; q; q = QUESTS.find((o) => o.prereq === q.id && /^m\d/.test(o.id))) main.push(q);
   assert.deepEqual(main.map((q) => q.id), ['m20', 'm21', 'm22', 'm23', 'm24', 'm25', 'm26', 'm27', 'm28', 'm29', 'm30', 'm31', 'm32', 'm33', 'm34', 'm35', 'm36', 'm37', 'm38', 'm39', 'm40', 'm41', 'm42', 'm43', 'm44', 'm45', 'm46', 'm47']);
   main.length = 18;      // 여기서부터는 미리내 이야기다(miri.test.js)
-  let need = 0; for (let l = 30; l < 40; l++) need += xpToNext(l);
-  const got = main.reduce((n, q) => n + q.reward.xp, 0); assert.ok(got > need * 0.6 && got < need, `${got} / ${need}`);
-  // 다음 임무의 레벨에 닿기까지 임무만으로 모자란 몫이 한꺼번에 몰리지 않는다
-  let xp = 0; const lvAt = (v) => { let l = 30; while (l < 40 && v >= xpToNext(l)) { v -= xpToNext(l); l++; } return l; };
-  for (const q of main) { assert.ok(q.lv - lvAt(xp) <= 2, `${q.id} ${q.lv} ${lvAt(xp)}`); xp += q.reward.xp; }
+  // 다음 이야기의 레벨이 한꺼번에 뛰지 않는다
+  for (let i = 1; i < main.length; i++) assert.ok(main[i].lv - main[i - 1].lv <= 2 && main[i].lv >= main[i - 1].lv, `${main[i].id} ${main[i].lv}`);
   assert.ok(ZONES.filter((o) => isNorth(o.z)).every((o) => o.lv[0] >= NORTH.lv));
 });
 

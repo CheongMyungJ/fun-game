@@ -1,4 +1,5 @@
 // 게임 월드: 틱 루프, 엔티티 관리, AOI(시야) 동기화, 메시지 전송
+import { checkVigor } from './rewards.js';
 import { performance } from 'node:perf_hooks';
 import { TICK_HZ, SNAP_HZ, DAY_LENGTH } from '../../shared/constants.js';
 import { WEATHER, frontAt, weatherAt } from '../../shared/weather.js';
@@ -496,7 +497,7 @@ export class World {
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;
-      for (const p of this.players.values()) if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); }
+      for (const p of this.players.values()) { checkVigor(this, p); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
     }
 
     for (const p of this.players.values()) {

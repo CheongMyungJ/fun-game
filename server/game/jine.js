@@ -4,7 +4,7 @@
 //   st: rise 솟아오른다 → (crawl 기어 다닌다 → move 공격 → rest 숨을 고른다)… → down 머리가 붙들렸다 → up 몸을 일으킨다 → win | flee
 import { JINE, JMOVES, JF, JINE_NAME, helpersOf, unitsOf, inJine, jineTime, layAt, hopY, gearEdge, armorEdge, jineLoot } from '../../shared/jine.js';
 import { MONSTERS } from '../../shared/monsters.js';
-import { playerStats, guardBase, xpToNext } from '../../shared/formulas.js';
+import { playerStats, guardBase, xpShare } from '../../shared/formulas.js';
 import { CLASSES } from '../../shared/classes.js';
 import { tierAt } from '../../shared/constants.js';
 import { dayKey } from '../../shared/daily.js';
@@ -118,7 +118,7 @@ function finish(world, b, win) {
     if (L.iron) items.push({ id: 'star_iron', n: L.iron });
     if (L.gear) items.push(rollDrop(p, tierAt(p.lv), first ? 2 : 1, 0.2));
     if (win) { p.jn.n++; p.jn.t++; }
-    const got = giveItems(world, p, items), xp = Math.round(xpToNext(p.lv) * L.xp);
+    const got = giveItems(world, p, items), xp = Math.round(xpShare(p.lv) * L.xp);
     p.gold += L.gold; world.sendGold(p); world.sendInv(p);
     out.push([p, { got, gold: L.gold, xp, first: first ? 1 : 0, share: r2(w.v / sum), cut: w.cut }]);
     addXp(world, p, xp);

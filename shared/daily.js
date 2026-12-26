@@ -1,7 +1,7 @@
 // 매일 바뀌는 의뢰 세 가지와 나들이 하나, 출석 보상. 날짜와 '받은 때의 레벨', 나들이의 이름만으로 정해지므로 서버와 클라이언트가 같은 목록을 만든다.
 import { MONSTERS } from './monsters.js';
 import { mulberry32 } from './noise.js';
-import { xpToNext } from './formulas.js';
+import { xpShare } from './pace.js';
 import { MAX_LEVEL } from './constants.js';
 
 export { dayKey, msToNextDay } from './day.js';
@@ -39,7 +39,7 @@ export function dailyQuests(day, lv, out = '') {
     ? [{ type: 'gather', n: 6 }, { type: 'fish', n: 3 }]
     : [{ type: 'gather', n: 12 }, { type: 'fish', n: 6 }, { type: 'craft', n: 4 }, { type: 'tradeSell', n: 5 }];
   const l = life[Math.floor(rnd() * life.length)];
-  const xp = lv >= MAX_LEVEL ? 0 : xpToNext(lv);
+  const xp = xpShare(lv);
   const reward = (k, items) => ({ xp: Math.round(xp * k), gold: Math.round((30 + lv * 14) * (k * 7)), items });
   const LIFE = { gather: ['부지런한 손', '아무 채집이나'], fish: ['오늘의 찌맛', '낚시'], craft: ['손재주', '요리나 제작'], tradeSell: ['발품 장사', '무역'] };
   return [

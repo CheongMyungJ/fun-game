@@ -10,7 +10,6 @@ import { ITEMS, SHOPS, RECIPES } from '../../shared/items.js';
 import { QUESTS, QUEST_BY_ID } from '../../shared/quests.js';
 import { DUNGEONS, dunWalk, roomPos, hardLv } from '../../shared/dungeons.js';
 import { SKY, sectorHue, noteRow, other } from '../../shared/skyfight.js';
-import { xpToNext } from '../../shared/formulas.js';
 import { weatherAt } from '../../shared/weather.js';
 import { ST_SHAM, ST_STUN, ST_BROKEN } from '../../shared/protocol.js';
 import { startAttack, killMonster } from '../../server/game/monsters.js';
@@ -79,16 +78,14 @@ test('달토끼는 세 박자로 내려치고, 흉내범은 먼저 알아보면 
   const q = s.join('archer', 40, [-56, -1744]); s.run(5.5); q.graceUntil = s.t + 1e9; s.put(q, -56, -1743); const t = s.mob('mimictiger', -56, -1732); s.run(1); assert.ok(t.st & ST_SHAM); s.clear(q); s.cast(q, 'b0', s.face(q, t)); s.run(1.5, () => s.got(q, 'hit').length); assert.equal(s.got(q, 'hit')[0].b, 3); assert.ok(t.st & ST_STUN); assert.deepEqual(s.errors, []);
 });
 
-test('해와 달이 된 오누이: 36~40레벨을 임무로 채우고, 물건과 자리가 모두 맞는다', () => {
+test('해와 달이 된 오누이: 36~40레벨에 할 일이 있고, 물건과 자리가 모두 맞는다', () => {
   let prev = 'm29'; for (let i = 30; i <= 37; i++) { const q = QUEST_BY_ID['m' + i]; assert.equal(q.prereq, prev, q.id); prev = q.id; assert.ok(NPC_BY_ID[q.giver] && NPC_BY_ID[q.turnIn || q.giver]); }
   const mine = QUESTS.filter((q) => q.lv >= 36 && q.lv <= 40 && !['m38', 'm39'].includes(q.id)); assert.ok(mine.length >= 18, String(mine.length));
   for (const q of mine) {
     for (const o of q.obj) { for (const [x, z] of [...(o.pts || []), ...(o.path || []), ...(o.at ? [o.at] : [])]) assert.ok(walkable(x, z) && !insideSolid(x, z, 0.4), `${q.id} ${x},${z}`); if (o.type === 'collect') assert.ok(ITEMS[o.item]); if (o.target) assert.ok(MONSTERS[o.target]); for (const f of o.foes || []) assert.ok(MONSTERS[typeof f[0] === 'string' ? f[0] : f[1]]); }
     for (const [id] of q.reward?.items || []) assert.ok(ITEMS[id], id); for (const k of ['offer', 'progress', 'done']) assert.ok(q[k], q.id);
   }
-  // 임무만으로도 거의 채워지고, 레벨마다 할 일이 있다
-  const sum = (a, b) => mine.filter((q) => !q.rep && q.lv >= a && q.lv <= b).reduce((n, q) => n + (q.reward.xp || 0), 0), need = (a, b) => { let n = 0; for (let l = a; l <= b; l++) n += xpToNext(l); return n; };
-  assert.ok(sum(36, 37) / need(36, 37) > 0.75, '36~37'); assert.ok(sum(38, 39) / need(38, 39) > 0.85 && sum(38, 39) / need(38, 39) < 1.45, '38~39 ' + sum(38, 39) / need(38, 39));
+  // 레벨마다 할 일이 있다(임무가 채우는 몫은 pace.test.js 가 본다)
   for (let l = 36; l <= 39; l++) assert.ok(mine.filter((q) => q.lv === l).length >= (l < 38 ? 2 : 3), 'Lv' + l);
   // 새로 나는 것은 모두 쓸 데가 있다
   for (const id of ['susu', 'glow_shoe', 'moon_rice', 'rotten_rope', 'blood_susu', 'sky_rope']) assert.ok(RECIPES.some((r) => r.in.some((i) => i.id === id)), id);
