@@ -1,0 +1,14 @@
+/* ---------------- 풀벌레 잡기 ---------------- */
+.hud-bug.hidden { display: none; }
+.bn-eye { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.bn-ring, .bn-core { position: absolute; left: 0; top: 0; width: calc(92 * var(--u)); height: calc(92 * var(--u)); border-radius: 50%; transform: translate(-50%, -50%); }
+.bn-ring { border: calc(3 * var(--u)) solid #fff; box-shadow: 0 0 calc(8 * var(--u)) rgba(10, 16, 26, 0.5), inset 0 0 calc(6 * var(--u)) rgba(10, 16, 26, 0.35); }
+.bn-core { border: calc(2 * var(--u)) dashed rgba(255, 255, 255, 0.75); }
+.bn-eye.hot .bn-ring { border-color: #ffd257; box-shadow: 0 0 calc(18 * var(--u)) #ffd257; } .bn-eye.hot .bn-core { border: calc(2 * var(--u)) solid #ffd257; background: rgba(255, 210, 87, 0.2); }
+.bn-eye b { position: absolute; left: 0; bottom: calc(52 * var(--u)); transform: translateX(-50%); font-size: calc(20 * var(--u)); font-weight: 800; color: #ffe28a; text-shadow: 0 2px 6px rgba(10, 14, 22, 0.9), 0 0 2px #14202e; white-space: nowrap; }
+.bn-eye.ok .bn-core { animation: tm-ok 0.45s ease-out; } .bn-eye.no .bn-core { border-color: #f0594c; background: rgba(240, 89, 76, 0.3); }
+.hud-bug .bn-box { bottom: auto; top: calc(9 * var(--u) + var(--safe-t, 0px)); width: min(calc(360 * var(--u)), 48vw); display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u)) calc(8 * var(--u)); }
+.bn-box > div { flex: 1; min-width: 0; } .bn-box p { margin: calc(1 * var(--u)) 0 0; font-size: calc(11.5 * var(--u)); color: var(--paper-2); }
+.bn-pic svg { width: calc(40 * var(--u)); height: calc(40 * var(--u)); display: block; }
+.bn-dots { display: flex; gap: calc(4 * var(--u)); } .bn-dots i { width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; background: rgba(255, 255, 255, 0.2); } .bn-dots i.on { background: #ffd257; }
+.bn-go.hot { filter: brightness(1.18) saturate(1.2); box-shadow: 0 0 calc(22 * var(--u)) rgba(255, 210, 87, 0.9); }

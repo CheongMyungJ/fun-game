@@ -9,7 +9,7 @@ export { xpToNext, xpShare } from './pace.js';
 import { maxEnhance, enhMul } from './forging.js';
 export { maxEnhance };
 export function lifeXpToNext(lv) {
-  return 40 + lv * lv * 20;
+  return Math.round((40 + lv * lv * 20) * (1 + 0.07 * Math.max(0, lv - 19)));
 }
 
 // 몬스터 레벨 차이에 따른 경험치 배율

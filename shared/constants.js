@@ -54,6 +54,6 @@ export const DEATH = { respawnDelay: 3, xpLossPct: 0 };
 export const EQUIP_SLOTS = ['weapon', 'head', 'body', 'feet', 'acc'];
 export const EQUIP_SLOT_NAMES = { weapon: '무기', head: '투구', body: '갑옷', feet: '신발', acc: '노리개' };
 
-export const LIFE_SKILLS = ['gather', 'fish', 'cook', 'craft', 'trade'];
-export const LIFE_NAMES = { gather: '채집', fish: '낚시', cook: '요리', craft: '제작', trade: '무역' };
-export const LIFE_MAX_LEVEL = 20;
+export const LIFE_SKILLS = ['gather', 'fish', 'bug', 'clay', 'brew', 'cook', 'craft', 'trade'];
+export const LIFE_NAMES = { gather: '채집', fish: '낚시', bug: '풀벌레', clay: '도자기', brew: '담그기', cook: '요리', craft: '제작', trade: '무역' };
+export const LIFE_MAX_LEVEL = 40;

@@ -41,7 +41,7 @@ export class Brush {
     if (!state.dos.tal) { events.emit('sys', { text: '아직 부적을 배우지 않았습니다. 범골 서쪽의 묘한 할미를 찾아가 보세요.', kind: 'info' }); return; }
     const ink = inkNow(), near = spot || this.nearSpot();
     if (!near && ink.n < 1) { g.sfx.play('fail'); g.hud.toast(`먹이 말랐습니다. ${ink.left}초 뒤에 한 장이 찹니다.`); return; }
-    if (g.fishingOn || g.player.fishing || g.riding.tame) return;
+    if (g.fishingOn || g.player.fishing || g.riding.tame || g.netting.on) return;
     this.practice = false; this.at = near; this.ready = false; this.sec = near ? 15 : 5;
     this.guide = near ? near.pat : tries() < 3 ? 'fire' : '';
     this._show(); net.send({ t: 'tal', a: 'open' });

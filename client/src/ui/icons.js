@@ -4,6 +4,7 @@
 
 import { INK, p, f, l, c, e, g, dk, lt, lb, spark, flower, tassel, wave, ice, snowy, both } from './draw.js';
 import { GEAR_ICON, COSTUME_ICON } from './gearicons.js';
+import { BUG_ICON, LIFE_ICON, POT_ICON, TOOL_ICON } from './lifeicons.js';
 import { RELIC_ICON, RELIC_BIT } from './relicicons.js';
 
 const cache = new Map();
@@ -253,12 +254,13 @@ const ITEM = {
 };
 
 // 물건 아이디 → SVG. 장비는 w_무기_단계 / a_부위_단계, 꾸미기는 c_부위_모습 (gearicons.js), 전설 보물은 l_보물_(무기)_단계, 그 조각은 bit_보물 (relicicons.js)
+const lifeDraw = (id) => { const m = /^(bug|pot_c|tool|dr|food)_(.+)$/.exec(id), T = m && { bug: BUG_ICON, pot_c: POT_ICON, tool: TOOL_ICON, dr: LIFE_ICON, food: LIFE_ICON }[m[1]]; return T && Object.hasOwn(T, m[2]) ? T[m[2]] : Object.hasOwn(LIFE_ICON, id) ? LIFE_ICON[id] : null; };
 export function itemIcon(id) {
   let s = cache.get(id);
   if (s) return s;
   const m = /^[wa]_([a-z]+)_(10|[1-9])$/.exec(id), q = m ? null : /^c_([a-z]+)_([a-z]+)$/.exec(id);
   const r = m || q ? null : /^l_([a-z]+)_(?:([a-z]+)_)?(?:10|[3-9])$/.exec(id), b = r ? null : /^bit_([a-z]+)$/.exec(id);
-  const draw = r ? (r[2] ? RELIC_ICON[r[1]]?.[r[2]] : RELIC_ICON[r[1]]) : b ? RELIC_BIT[b[1]] : m ? GEAR_ICON[m[1]]?.[m[2]] : q ? COSTUME_ICON[q[1]]?.[q[2]] : Object.hasOwn(ITEM, id) ? ITEM[id] : null;
+  const draw = r ? (r[2] ? RELIC_ICON[r[1]]?.[r[2]] : RELIC_ICON[r[1]]) : b ? RELIC_BIT[b[1]] : m ? GEAR_ICON[m[1]]?.[m[2]] : q ? COSTUME_ICON[q[1]]?.[q[2]] : Object.hasOwn(ITEM, id) ? ITEM[id] : lifeDraw(id);
   const body = draw ? draw() : c(16, 16, 9, '#8a8072') + l('M13 13c0-4 6-4 6 0 0 2.5-3 2.5-3 5M16 21.5v.1', '#fff', 2);
   s = wrap(body);
   cache.set(id, s);
@@ -351,6 +353,7 @@ const UI = {
   paw: s('M12 11.300c3.200 0 6 3.300 6 6.200 0 2.300-1.700 3.300-3.300 3-1.800-.4-3.600-.4-5.400 0-1.600.3-3.300-.7-3.300-3 0-2.900 2.800-6.200 6-6.200z') + t('M4.700 8a1.700 2.400 0 1 0 .1 0zM9.200 3.600a1.800 2.600 0 1 0 .1 0zM14.700 3.600a1.800 2.600 0 1 0 .1 0zM19.200 8a1.700 2.400 0 1 0 .1 0z'),
   horse: t('M7.500 21.500c-.3-3.700.9-6 2.700-7.900-1.500.3-2.600 1-3.500 1.900-1 .9-2.300.8-3.100-.1l-.9-1.200c-.4-.6-.4-1.300 0-1.900L5 8.800c.7-1.900 2-3.200 3.800-3.900L9.700 2l2.600 2.300c5.300.7 8.700 4.700 8.700 10.400 0 2.500-.4 4.700-1.200 6.800z') + o('M12.300 4.300c2.600 2 4.100 5 4.200 8.800') + s('M8.200 8.200a1.100 1.100 0 1 0 0 2.200 1.100 1.100 0 0 0 0-2.200z'),
   gallop: o('M2 8.500h4M1.500 12.500h3M3 16.500h3.500') + t('M11.300 20.500c.2-2.900 1.400-4.800 3-6.300-1.300.1-2.500.6-3.500 1.300-.9.6-1.900.5-2.500-.3l-.7-1c-.3-.5-.3-1.100 0-1.600L9.500 8.900c.7-1.600 1.900-2.700 3.500-3.200l1.200-2.400L16 5.500c4.200.7 6.700 3.900 6.500 8.500-.1 2.400-.7 4.500-1.700 6.500z') + s('M12.500 8.700a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'),
+  net: o('M9.500 3a6.500 6.500 0 1 1-.01 0zM14.300 14l6.200 7') + t('M9.500 3a6.500 6.500 0 1 1-.01 0z') + o('M5 6l9 7M4.500 10.500l6 5M8.500 3.500l7 6M14 5l-9 9M9 3.500l-5.500 6M15.800 8.500l-7 7', 1),
   rein: o('M4 9.500C4 6 7.300 3.500 11.500 3.500S19 6 19 9.500s-3.300 6-7.500 6S4 13 4 9.500z') + t('M9.300 13.800h4.600v3.700H9.300z') + o('M11.600 17.500c0 2.200 2.300 3 4.400 2.400 1.700-.5 3.500 0 4 1.600'),
   boss: t('M4 9L3 3.5l5 2.3c2.5-1 5.5-1 8 0l5-2.3L20 9c1.5 5-1 11-8 11.5C5 20 2.5 14 4 9z') + o('M7.5 11l3 1.5M16.5 11l-3 1.5M9 16.5c2 1 4 1 6 0M12 6v2.5'),
 };

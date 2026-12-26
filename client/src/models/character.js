@@ -656,6 +656,8 @@ const CLIMB = { hips: [0.08, 0, 0], spine: [0.1, 0, 0], head: [-0.5, 0, 0], armR
 const GRIP = { spine: [0.98, 0, 0], head: [-0.62, 0, 0], legL: [-1.72, 0, 0.3], shinL: [2.2, 0, 0], legR: [-0.72, 0, -0.26], shinR: [2.05, 0, 0], armL: [-1.12, -0.1, 0.34], foreL: [-0.24, 0, 0], armR: [-1.12, 0.1, -0.34], foreR: [-0.24, 0, 0] };
 const FLAIL = { spine: [-0.32, 0.1, 0], head: [-0.2, 0, 0], armR: [-1.4, 0, -1.25], foreR: [-0.5, 0, 0], armL: [-1.1, 0, 1.3], foreL: [-0.6, 0, 0], legL: [-0.9, 0, 0.32], shinL: [1.0, 0, 0], legR: [-0.2, 0, -0.34], shinR: [1.2, 0, 0] };
 const SLIDE = { root: [0, -0.5, 0], hips: [-0.35, 0, 0], spine: [-0.12, 0, 0], head: [0.32, 0, 0], armR: [0.35, 0, -1.0], foreR: [-0.25, 0, 0], armL: [0.35, 0, 1.0], foreL: [-0.25, 0, 0], legL: [-1.25, 0, 0.12], shinL: [0.35, 0, 0], legR: [-0.95, 0, -0.12], shinR: [0.55, 0, 0] };
+const NETUP = { spine: [0.16, 0.3, 0], head: [-0.02, -0.26, 0], armR: [-2.35, 0, -0.34], foreR: [-0.72, 0, 0], handR: [0.3, 0, 0], armL: [-0.7, -0.1, 0.32], foreL: [-0.85, -0.3, 0], legL: [-0.5, 0, 0.12], shinL: [0.56, 0, 0], legR: [0.22, 0, -0.14], shinR: [0.42, 0, 0] };
+const BUGHOLD = { spine: [-0.03, 0.12, 0], head: [0.1, -0.1, 0.04], armR: [-1.18, -0.12, -0.16], foreR: [-0.98, -0.1, 0], handR: [0.34, 0, 0], armL: [-0.16, 0, 0.16], foreL: [-0.4, 0, 0] };
 const FISH = { spine: [0.05, 0, 0], armR: [-0.45, 0, -0.15], foreR: [-0.9, 0, 0], handR: [0.75, 0, 0], armL: [-0.5, -0.3, 0.1], foreL: [-1.0, -0.5, 0], legL: [-0.05, 0, 0.08], legR: [0.05, 0, -0.08] };
 
 // 공처럼 말아 구르는 자세
@@ -926,6 +928,20 @@ const ACTIONS = {
       const I = m.I, s = Math.sin(t * 1.6);
       Q[I.foreR * 3] += 0.04 * s; Q[I.spine * 3] += 0.015 * s; Q[I.handR * 3] += 0.03 * Math.sin(t * 2.3);
     },
+  },
+  // 잠자리채: 뒤로 들고 숨을 죽였다가 앞으로 휙 덮는다. 잡으면 손끝에 앉혀 들여다본다
+  netUp: {
+    calm: true, hideWeapon: true, tool: 'net', loop: true, keys: [[0, NETUP], [1, NETUP]],
+    fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 2.3); Q[I.spine * 3] += 0.03 * s; Q[I.armR * 3] += 0.05 * s; Q[I.head * 3] -= 0.02 * s; Q[I.foreL * 3] += 0.05 * Math.sin(t * 3.1); },
+  },
+  netSwing: {
+    calm: true, hideWeapon: true, tool: 'net', hold: true,
+    keys: [[0.14, { ...NETUP, spine: [-0.08, 0.42, 0], armR: [-2.75, 0, -0.42] }, 'out'], [0.42, { spine: [0.42, -0.28, 0], head: [-0.2, 0.2, 0], armR: [-1.02, -0.16, 0.06], foreR: [-0.16, 0, 0], handR: [0.72, 0, 0], armL: [0.4, 0, 0.5], foreL: [-0.5, 0, 0], legL: [-0.72, 0, 0.1], shinL: [0.66, 0, 0], legR: [0.42, 0, -0.12], shinR: [0.3, 0, 0] }, 'in'], [1, { spine: [0.4, -0.24, 0], head: [-0.16, 0.18, 0], armR: [-0.94, -0.14, 0.04], foreR: [-0.2, 0, 0], handR: [0.74, 0, 0], armL: [0.3, 0, 0.45], foreL: [-0.55, 0, 0], legL: [-0.68, 0, 0.1], shinL: [0.64, 0, 0], legR: [0.4, 0, -0.12], shinR: [0.3, 0, 0] }]],
+  },
+  bugHold: {
+    calm: true, hideWeapon: true, hold: true,
+    keys: [[0.12, { spine: [-0.06, 0.08, 0], armR: [-0.9, 0, -0.1], foreR: [-1.3, 0, 0] }, 'out'], [0.24, BUGHOLD, 'io'], [1, BUGHOLD]],
+    fn(Q, u, t, m) { const I = m.I, s = Math.sin(t * 2.2); Q[I.foreR * 3] += 0.03 * s; Q[I.head * 3 + 2] += 0.05 * Math.sin(t * 1.3); Q[I.spine * 3] += 0.015 * s; },
   },
   mine: {
     calm: true, hideWeapon: true, tool: 'pick', keys: [[0.06, {}, 'out'], [1, {}]],

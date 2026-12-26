@@ -117,7 +117,7 @@ export class PlayerController {
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
-    if (this.stunned() || this.game.brush.on || this.game.riding.tame || this.game.dun.stage?.cine || this.game.arena.locked) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.brush.on || this.game.hands || this.game.dun.stage?.cine || this.game.arena.locked) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -392,7 +392,7 @@ export class PlayerController {
     if (this.game.arena.locked) return false;
     const ent = this.ent, me = state.me;
     const def = this.actionOf(k);
-    if (!def || this.game.riding.tame) return false;
+    if (!def || this.game.hands) return false;
     this.cancelChannel();
     this.game.riding.off();
     const was = me.two || 0;
@@ -471,7 +471,7 @@ export class PlayerController {
   tryDodge() {
     const me = state.me, ent = this.ent;
     if (this.game.arena.locked) return false;
-    if (me.dead || this.dodge || this.stunned() || this.game.riding.tame || ent.jump || ent.altY !== undefined || this.game.brush.on) return false;
+    if (me.dead || this.dodge || this.stunned() || this.game.hands || ent.jump || ent.altY !== undefined || this.game.brush.on) return false;
     if (ent.horse) return this.game.riding.dash();
     const cost = this.dodgeCost();
     if (me.sta < cost) { events.emit('nosta', {}); return false; }
@@ -494,7 +494,7 @@ export class PlayerController {
   updateInteract() {
     const ent = this.ent;
     let it = null;
-    if (this.game.riding.tame || this.game.acts.on) it = null;
+    if (this.game.hands || this.game.acts.on) it = null;
     else if (state.room) it = this.game.home.interact(ent);
     else if (this.fishing) it = this.fishing.state === 'wait' ? { type: 'reel', label: '거두기', icon: 'hook' } : null;
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
@@ -517,7 +517,7 @@ export class PlayerController {
     if (this.game.acts.on) it = null;
     else if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
     else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
-    if (!it && !this.game.acts.on && !this.fishing && !this.game.riding.tame && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
+    if (!it && !this.game.acts.on && !this.fishing && !this.game.hands && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
@@ -689,7 +689,7 @@ export class PlayerController {
   // ---------------------------------------------------------- 자동사냥
   setAuto(on) {
     if (on && state.run?.bimu) { events.emit('sys', { text: '비무장에서는 제 손으로 겨룹니다.', kind: 'info' }); on = false; }
-    if (on && (this.game.riding.tame || state.room)) on = false;
+    if (on && (this.game.hands || state.room)) on = false;
     if (on && this.ent.beast && this.ent.beast !== 'beom') { events.emit('sys', { text: '이 몸으로는 싸울 수 없습니다. 범이나 사람의 모습으로 하세요.', kind: 'info' }); on = false; }
     if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
     if (on) this.game.nav.stop();

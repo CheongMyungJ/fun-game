@@ -61,7 +61,9 @@ F('bench', '평상', 'out', 2.6, 1.8, 7, 2, 120, { pine_log: 20, bamboo: 4 }, { 
 F('sotdae', '솟대', 'out', 0.6, 0.6, 4, 2, 60, { pine_log: 8 }, { desc: '장대 끝의 나무 오리가 집을 지킨다.' });
 F('crow', '허수아비', 'out', 1, 0.6, 3, 2, 50, { bamboo: 5, ssuk: 8 }, { desc: '참새들은 이미 눈치챘다.' });
 F('pole', '장대등', 'out', 0.6, 0.6, 4, 3, 90, { bamboo: 8, copper_ore: 3 }, { lamp: 1.1, use: 'lamp', desc: '바람에 흔들리는 청사초롱.' });
-F('jars', '장독대', 'out', 2.4, 1.6, 6, 3, 160, { iron_ore: 20, ssuk: 8 }, { desc: '된장, 간장, 고추장이 익어 간다.' });
+F('jars', '장독대', 'out', 2.4, 1.6, 6, 3, 160, { iron_ore: 20, ssuk: 8 }, { station: 'brew', desc: '집에서도 술과 장을 담그고 저을 수 있다.' });
+F('mulle', '물레와 작은 가마', 'out', 2.8, 1.8, 6, 5, 520, { chalheuk: 30, pine_log: 16, iron_ingot: 4 }, { station: 'clay', lamp: 0.5, desc: '집에서도 그릇을 빚고 구울 수 있다.' });
+for (const [i, n] of ['첫째', '둘째', '셋째'].entries()) F('work' + (i + 1), `내 작품 ${n}`, 'any', 0.7, 0.7, 6, 0, 0, null, { fromText: '가마에서 구운 그릇을 작품으로 남기기', work: i, desc: '내 손으로 빚은 그대로의 그릇. 찌그러진 데까지 똑같다.' });
 F('pine', '소나무', 'out', 1.6, 1.6, 6, 3, 120, { pine_log: 10, ssuk: 10 }, { desc: '구불구불 멋스럽게 자랐다.' });
 F('stonelamp', '석등', 'out', 0.9, 0.9, 5, 4, 200, { iron_ore: 26 }, { lamp: 1, use: 'lamp', desc: '돌을 깎아 세운 등.' });
 F('rock', '괴석', 'out', 1.7, 1.3, 5, 4, 180, { iron_ore: 30 }, { desc: '보는 사람마다 닮은 것이 다르다.' });
@@ -123,6 +125,7 @@ export const CROPS = {
   pumpkin: { name: '호박', item: 'pumpkin', h: 6, n: 3, lv: 4, gold: 30, xp: 60 },
   insam: { name: '인삼', item: 'insam', h: 8, n: 4, lv: 5, gold: 40, xp: 80 },
   rice: { name: '벼', item: 'ssal', h: 4, n: 5, lv: 3, gold: 30, xp: 44, more: ['jip', 6] },
+  kong: { name: '콩', item: 'kong', h: 3, n: 6, lv: 2, gold: 20, xp: 34 },
   yeongji: { name: '영지', item: 'yeongji', h: 12, n: 4, lv: 8, gold: 90, xp: 130 },
 };
 export const CROP_IDS = Object.keys(CROPS);
@@ -167,4 +170,4 @@ export function jobYield(mate, j, rank, life, lv, rnd, part = 1) {
 // ---------------------------------------------------------------- 방명록
 export const NOTES = ['잘 놀다 갑니다!', '집이 참 아늑해요.', '마당이 예뻐요.', '다음엔 저희 집에도 오세요.', '밥 냄새에 끌려 왔어요.', '여기 살고 싶어요.', '텃밭이 부러워요!', '함께 사냥 가요!'];
 
-export const newHome = () => ({ lv: 0, items: [], store: {}, beds: [], jobs: {}, done: {}, open: 1 });
+export const newHome = () => ({ lv: 0, items: [], store: {}, beds: [], jobs: {}, done: {}, open: 1, pots: [null, null, null] });

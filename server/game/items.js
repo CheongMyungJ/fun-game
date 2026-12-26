@@ -1,5 +1,6 @@
 // 가방/장비 조작: 사용, 착용, 해제, 버리기, 칸 이동, 옷장(겉모습 고르기)
 import { openPurse } from './nightmarket.js';
+import { honeyWhy, spreadHoney } from './bugs.js';
 import { ITEMS } from '../../shared/items.js';
 import { BAG, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
 import { cleanFace } from '../../shared/face.js';
@@ -23,6 +24,7 @@ export function handleUse(world, p, msg) {
   if (potion && (p.cds.potion || 0) > now + 100) return world.send(p, { t: 'cd', k: 'potion', until: p.cds.potion });
   if (p.run?.bimu) return world.sys(p, '비무장에서는 물건을 쓰지 않습니다. 솜씨로만 겨룹니다.', 'warn');
   if (def.use.heal && p.run?.hunt && p.run.has.dry) return world.sys(p, '꿈이 바싹 말라 약이 듣지 않습니다. 간파하면 체력이 차오릅니다.', 'warn');
+  if (def.use.honey) { const why = honeyWhy(p); if (why) return world.sys(p, why, 'warn'); }
   removeFromSlot(p.inv, msg.slot, 1);
   if (potion) {
     p.cds.potion = now + POTION_CD * 1000;
@@ -31,6 +33,7 @@ export function handleUse(world, p, msg) {
   const u = def.use;
   if (u.buff) addBuff(world, p, u.buff, u.buff.dur);
   if (u.purse) openPurse(world, p);
+  if (u.honey) spreadHoney(world, p);
   if (u.heal) p.hp = Math.min(p.stats.mhp, p.hp + u.heal);
   if (u.mp) p.mp = Math.min(p.stats.mmp, p.mp + u.mp);
   world.sendVitals(p);

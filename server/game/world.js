@@ -15,6 +15,8 @@ import { updateDuels, endDuel } from './duel.js';
 import { createMarket, updateMarket, restoreMarket } from './economy.js';
 import { partyJoinWorld, partyLeaveWorld, updateParties } from './party.js';
 import { rollDaily, attState } from './daily.js';
+import { updateBugs, clearBugs } from './bugs.js';
+import { rollOrders } from './orders.js';
 import { sendBlocks } from './social.js';
 import { traceState, restoreTrace } from './trace.js';
 import { huntState, restoreHunt } from './dreamhunt.js';
@@ -356,7 +358,7 @@ export class World {
     clearArts(this, p);
     clearBand(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
-    homeLeave(this, p);
+    homeLeave(this, p); clearBugs(this, p);
     trialLeaveWorld(this, p);
     partyLeaveWorld(this, p);
     togetherLeave(this, p);
@@ -406,6 +408,7 @@ export class World {
     if (this.runs.size) { try { updateDungeons(this, now); } catch (e) { this.fail('던전 갱신', e); } }
     if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
     try { updateHorses(this, now, dt); } catch (e) { this.fail('말 갱신', e); }
+    try { updateBugs(this, now, dt); } catch (e) { this.fail('풀벌레 갱신', e); }
     try { updateMates(this, now, dt); } catch (e) { this.fail('동료 갱신', e); }
     if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
     if (this.bots.size) { try { updateBots(this, now, dt); } catch (e) { this.fail('본뜬 상대 갱신', e); } }
@@ -497,7 +500,7 @@ export class World {
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;
-      for (const p of this.players.values()) { checkVigor(this, p); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
+      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
     }
 
     for (const p of this.players.values()) {

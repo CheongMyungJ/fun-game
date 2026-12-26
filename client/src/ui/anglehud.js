@@ -63,7 +63,7 @@ export class AngleHud {
   }
   // 낚은 물고기 소개
   card(m) {
-    const def = ITEMS[m.item], el = this.show, tag = m.rank === 2 ? RANK_NAME[2] : m.first ? '도감에 새로 올렸습니다' : m.rec ? '새 기록!' : m.big ? '월척!' : m.rank ? RANK_NAME[1] : '';
+    const def = ITEMS[m.item], el = this.show, tag = m.tag || (m.rank === 2 ? RANK_NAME[2] : m.first ? '도감에 새로 올렸습니다' : m.rec ? '새 기록!' : m.big ? '월척!' : m.rank ? RANK_NAME[1] : '');
     clearTimeout(this._showT);
     el.className = `hud-catch r${m.rank}${m.big ? ' big' : ''}`;
     el.innerHTML = `<i>${itemIcon(m.item)}</i><div><small></small><b></b><em></em></div>`;

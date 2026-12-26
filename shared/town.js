@@ -20,6 +20,7 @@ export const STRUCTURES = {
   tower: { w: 3.7, d: 3.7, solid: true, name: '망루' },
   loggate: { w: 10.6, d: 2.2, solid: false, name: '산채 문' },
   kiln: { w: 4.5, d: 4.5, solid: true, round: true, name: '숯가마' },
+  pottery: { w: 7.6, d: 5.4, solid: true, name: '가마터' },
   mine: { w: 9.4, d: 4.6, solid: true, name: '굴 어귀' },
   cellar: { w: 4.4, d: 4.4, solid: true, round: true, name: '움' },
   mill: { w: 3.8, d: 3.8, solid: true, round: true, name: '연자방아' },
@@ -152,7 +153,7 @@ export const LAYOUT = {
     ['gate', 0, -45, 0], ['jangseung', -6, -49, 0], ['jangseung', 6, -49, 0],
     ['bigtree', 3, 2, 0], ['well', -8, -3, 0], ['pavilion', -14, 27, 0], ['mill', -18.5, -32.5, 0.6], ['hut', 41, 6.4, -P / 2],
     ['lantern', -5, 21, 0], ['lantern', 5, 21, 0], ['lantern', -9, -11, 0], ['lantern', 9.4, -9, 0],
-    ['stable', 21, -34, -P / 2], ['crate', -20.4, -12, 0.3], ['crate', 20.4, 3.4, 0.2], ['strawman', 35, 8.6, -1.2], ['foldscreen', -22, 36, 2.62],
+    ['stable', 21, -34, -P / 2], ['crate', -20.4, -12, 0.3], ['crate', 20.4, 3.4, 0.2], ['strawman', 35, 8.6, -1.2], ['foldscreen', -22, 36, 2.62], ['pottery', 28, -3.4, -P / 2, { v: 'clay' }],
   ],
   naru: [
     ['house_tile', -2, -26, 0, { v: 'sea' }], ['tavern', 5, 27.5, P, { v: 'sea' }], ['forge', -14, 27, P, { v: 'sea' }], ['warehouse', 27.5, -19, -P / 2], ['lighthouse', 34, -33, -0.8], ['crane', 35, 7.6, P / 2],
@@ -179,6 +180,7 @@ export const LAYOUT = {
     ['bonfire', 0, 1, 0], ['well', -9.5, 9, 0], ['bigtree', 10.5, 4, 0],
     ['lantern', -5, -22, 0], ['lantern', 5, -22, 0], ['lantern', -5, 26, 0], ['lantern', 5, 26, 0],
     ['crate', 7, 33, 0.3], ['crate', 9, 35, 0.8], ['crate', -8, 34, 0.1], ['crate', 20, 10, 0.4],
+    ['pottery', -25, -9.4, 1.21, { v: 'white' }],
     ['boat', 11, 66, 0.4], ['boat', -12, 74, -0.2], ['sailboat', 0, 93, P / 2],
   ],
   susu: [
@@ -188,14 +190,14 @@ export const LAYOUT = {
     ['sundial', 0, 0, 0], ['bigtree', 11, 5.6, 0, { v: 'gam' }], ['bigtree', -11.5, 32.5, 0, { v: 'magpie' }], ['well', -9.6, 9.4, 0], ['mill', 24.5, 33.5, 0.5], ['hut', 40.4, -12.8, -P / 2],
     ['gamrack', -9.4, -38, 0.1], ['gamrack', 9.4, -38, -0.1], ['gamrack', 38.6, -4.4, P / 2], ['gamrack', -39, -3.4, P / 2], ['gamrack', -23.4, 36, 0.62],
     ['jangseung', -4.4, -43, P], ['jangseung', 4.4, -43, P], ['ropewheel', 19.6, 6.2, -0.9], ['bonfire', -5.4, -9.8, 0], ['moonboat', 8.6, 31, 1.35, { after: 'm37' }],
-    ['lantern', -5, -20, 0], ['lantern', 5, -20, 0], ['lantern', -5, 22, 0], ['lantern', 5, 22, 0], ['crate', 20.6, -10, 0.4], ['crate', -20.4, 14.6, 0.2],
+    ['lantern', -5, -20, 0], ['lantern', 5, -20, 0], ['lantern', -5, 22, 0], ['lantern', 5, 22, 0], ['crate', 20.6, -10, 0.4], ['crate', -20.4, 14.6, 0.2], ['pottery', -14.4, -3.6, P / 2, { v: 'red' }],
   ],
   star: [
     ['house_tile', -14.5, -20.5, 0.4, { v: 'star' }], ['tavern', -20.5, 3, P / 2, { v: 'star' }], ['starforge', 20.4, -7.6, -P / 2], ['oxstall', 21.4, 5, -P / 2],
     ['stand', 11.6, -14, -P / 4.5, { v: 'star' }], ['stand', -11.4, 17.4, P * 0.8, { v: 'trade' }], ['stand', 13, 16.6, -P * 0.78, { v: 'silk' }],
     ['house_moon', 21, -21.5, -0.62, { v: 0 }], ['house_moon', -24.6, 19.6, P * 0.66, { v: 1 }], ['house_moon', 26, 18.6, -P * 0.64, { v: 2 }],
     ['bonfire', 0, 0, 0, { v: 'star' }], ['bigtree', -8.6, -8.4, 0, { v: 'silver' }], ['well', 9.6, 3.4, 0], ['moonboat', 6, 27.4, 1.35],
-    ['starpost', -4.6, -15.6, 0], ['starpost', 4.6, -15.6, 0], ['starpost', -4.8, 17.4, 0], ['starpost', 4.8, 17.4, 0], ['starpost', -13.4, -5.4, 0], ['starpost', 12.6, -3, 0], ['crate', 17.8, -13, 0.3], ['crate', -16.4, 12.6, 0.5],
+    ['starpost', -4.6, -15.6, 0], ['starpost', 4.6, -15.6, 0], ['starpost', -4.8, 17.4, 0], ['starpost', 4.8, 17.4, 0], ['starpost', -13.4, -5.4, 0], ['starpost', 12.6, -3, 0], ['crate', 17.8, -13, 0.3], ['crate', -16.4, 12.6, 0.5], ['pottery', -5.4, 24.6, P, { v: 'star' }],
   ],
 };
 export const DECOR = {

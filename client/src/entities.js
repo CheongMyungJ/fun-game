@@ -11,6 +11,7 @@ import { growOf } from '@shared/dreamhunt.js';
 import { LAUREL } from '@shared/bimu.js';
 import { champion } from './models/champion.js';
 import { createNode } from './models/nature.js';
+import { createBug } from './models/bugs.js';
 import { createProp, PROPS } from './models/props.js';
 import { ACTS } from '@shared/acts.js';
 import { createHorse } from './models/horse.js';
@@ -264,11 +265,11 @@ export class Entities {
         if (e.rd) { ent.y = this.floorOf(ent); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
         // 놀이로 푸는 임무의 상대는 사람(n:생김새)이나 짐승(m:몬스터*크기)의 모습으로 선다
-        const who = e.m.startsWith('n:') || e.m.startsWith('m:'), A = ACTS[e.ak], base = who ? { rad: 0.7, solid: 0.45 } : PROPS[e.m], look = A ? { ...base, verb: A.verb, icon: A.icon, doing: '' } : base;
+        const bug = e.m.startsWith('b:') ? e.m.slice(2) : '', who = e.m.startsWith('n:') || e.m.startsWith('m:'), A = ACTS[e.ak], base = bug ? { rad: 0.3, verb: '잡기', icon: 'net' } : who ? { rad: 0.7, solid: 0.45 } : PROPS[e.m], look = A ? { ...base, verb: A.verb, icon: A.icon, doing: '' } : base;
         ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
         if (who && e.m[0] === 'n') { this._attach(ent, createCharacter({ classId: 'swordsman', npcLook: e.m.slice(2), seed: strHash(e.n || 'x') })); ent.model._stow?.(true); }
         else if (who) { const [mid, sc] = e.m.slice(2).split('*'); ent.mini = +sc || 1; ent.mon = mid; this._attach(ent, monsterReady(mid) ? tameBeast(mid, { red: false, scale: ent.mini }) : new StandIn(MONSTERS[mid])); if (ent.model.standIn) whenMonster(mid).then(() => this._arrive(ent)); }
-        else this._attach(ent, createProp(e.m));
+        else this._attach(ent, bug ? createBug(bug) : createProp(e.m));
         ent.model.setState?.(e.s, true, this.game, ent); this.props.add(ent);
         if (ent.name) ent.plate = this._plate('p-node', `<div class="pl-name">${esc(ent.name)}</div>`);
       } else return null;

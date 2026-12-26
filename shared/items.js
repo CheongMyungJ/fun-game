@@ -3,6 +3,9 @@
 // 꾸미기 장비(costume)는 능력치가 없다. 한 번 입으면 옷장에 남고, 부위마다 골라 입는다(looks.js)
 
 import { RELICS, RELIC_IDS, RELIC_TOP, relicId, relicName } from './relics.js';
+import { BUGS, BUG_LANDS, bugItem } from './bugs.js';
+import { POTS, potItem } from './clay.js';
+import { TOOL_KINDS, TOOL_TIERS, toolId } from './lifeskill.js';
 
 export const RARITY = [
   { id: 0, name: '일반', color: '#d9d4c7', mult: 1.0 },
@@ -108,6 +111,20 @@ add('food_starcake', { name: '별꽃전', type: 'consum', icon: '🌼', use: { h
 add('food_sujeonggwa', { name: '곶감 수정과', type: 'consum', icon: '🍵', use: { heal: 900, buff: { id: 'food', name: '곶감 수정과', dur: 1800, atk: 0.09, def: 0.05, mhp: 0.1, regen: 18 } }, value: 380, desc: '30분간 공격력 9%, 방어력 5%, 최대 체력 10% 증가, 초당 체력 18 회복. 범도 이것만은 못 이긴다.' });
 add('food_gangjeong', { name: '볕씨 강정', type: 'consum', icon: '🍪', use: { heal: 700, buff: { id: 'food', name: '볕씨 강정', dur: 1800, atk: 0.12, crit: 0.03, mhp: 0.06 } }, value: 400, desc: '30분간 공격력 12%, 치명타 확률 3%, 최대 체력 6% 증가. 씹을 때마다 입안이 환해진다.' });
 add('food_starstew', { name: '은하 잉어탕', type: 'consum', icon: '🍲', use: { heal: 1200, buff: { id: 'food', name: '은하 잉어탕', dur: 1800, atk: 0.11, def: 0.08, mhp: 0.18, regen: 24 } }, value: 480, desc: '30분간 공격력 11%, 방어력 8%, 최대 체력 18% 증가, 초당 체력 24 회복. 국물 속에 별이 둥둥 떠다닌다.' });
+// 담근 것(brew.js): 술과 초는 음식과 따로 듣는다(buff id 'drink')
+const drink = (id, name, icon, value, min, buff, desc) => add('dr_' + id, { name, type: 'consum', icon, use: { buff: { id: 'drink', name, dur: min * 60, ...buff } }, value, desc: `${desc} 음식과 함께 효과를 볼 수 있다.` });
+drink('makgeolli', '막걸리', '🍶', 60, 40, { gold: 0.08, sta: 0.08 }, '40분간 엽전 획득 8%, 지구력 회복 8% 증가. 흥정할 때 한 잔 권해도 좋다.');
+drink('insamju', '인삼주', '🍶', 150, 40, { mhp: 0.05, regen: 8 }, '40분간 최대 체력 5% 증가, 초당 체력 8 회복.');
+drink('gamsik', '감식초', '🍶', 620, 45, { sta: 0.16, mpr: 0.16 }, '45분간 지구력과 내공 회복 16% 증가.');
+drink('seolju', '설삼주', '🍶', 420, 45, { def: 0.06, luck: 0.06, warm: 1 }, '45분간 방어력 6%, 좋은 등급 확률 6% 증가. 추위를 타지 않는다.');
+drink('byeolju', '별꽃주', '🍶', 640, 50, { xp: 0.06, luck: 0.06 }, '50분간 경험치 6%, 좋은 등급 확률 6% 증가.');
+drink('sansamju', '백 년 산삼주', '🍶', 1500, 60, { atk: 0.04, mhp: 0.06, xp: 0.08 }, '한 시간 동안 공격력 4%, 최대 체력 6%, 경험치 8% 증가.');
+add('honey', { name: '단물', type: 'consum', icon: '🍯', use: { honey: 1 }, value: 16, desc: '풀숲에 바르면 풀벌레 셋이 바로 모여든다. 귀한 벌레도 더 잘 꼬인다.' });
+add('food_kimjang', { name: '김장 김치', type: 'consum', icon: '🥬', use: { buff: { id: 'food', name: '김장 김치', dur: 1800, crit: 0.05, regen: 5, atk: 0.04 } }, value: 58, desc: '30분간 치명타 확률 5%, 공격력 4% 증가, 초당 체력 5 회복. 제대로 익은 맛.' });
+add('food_jjigae', { name: '된장찌개', type: 'consum', icon: '🍲', use: { heal: 300, buff: { id: 'food', name: '된장찌개', dur: 1800, def: 0.1, mhp: 0.08, regen: 6 } }, value: 96, desc: '30분간 방어력 10%, 최대 체력 8% 증가, 초당 체력 6 회복. 뚝배기째 보글거린다.' });
+add('food_jorim', { name: '생선조림', type: 'consum', icon: '🍲', use: { heal: 300, buff: { id: 'food', name: '생선조림', dur: 1800, atk: 0.1, crit: 0.03 } }, value: 150, desc: '30분간 공격력 10%, 치명타 확률 3% 증가. 밥 한 그릇이 모자란다.' });
+add('food_gujeol', { name: '구절판', type: 'consum', icon: '🍱', use: { heal: 900, buff: { id: 'food', name: '구절판', dur: 2400, atk: 0.12, def: 0.08, crit: 0.03, regen: 14 } }, value: 620, desc: '40분간 공격력 12%, 방어력 8%, 치명타 확률 3% 증가, 초당 체력 14 회복. 아홉 가지 빛깔을 한 입에 싼다.' });
+add('food_sura', { name: '수라상', type: 'consum', icon: '🍱', use: { heal: 2000, buff: { id: 'food', name: '수라상', dur: 3600, atk: 0.14, def: 0.1, mhp: 0.12, crit: 0.03, regen: 20 } }, value: 1600, desc: '한 시간 동안 공격력 14%, 방어력 10%, 최대 체력 12%, 치명타 확률 3% 증가, 초당 체력 20 회복. 임금님 상에 오르는 열두 가지 반찬.' });
 add('bait', { name: '떡밥', type: 'consum', icon: '🪱', noUse: true, value: 2, buy: 8, desc: '가지고 낚시하면 한 번에 하나씩 쓰이며 귀한 물고기가 더 잘 낚인다.' });
 
 // ------------------------------------------------------------ 재료
@@ -121,6 +138,16 @@ add('pearl', { name: '진주', type: 'mat', icon: '⚪', value: 260, desc: '조�
 add('cabbage', { name: '배추', type: 'mat', icon: '🥬', value: 6, desc: '텃밭에서 거둔 속이 꽉 찬 배추.' });
 add('pepper', { name: '고추', type: 'mat', icon: '🌶️', value: 8, desc: '햇볕에 붉게 익은 고추.' });
 add('pumpkin', { name: '호박', type: 'mat', icon: '🎃', value: 18, desc: '담장 밑에서 누렇게 익은 호박.' });
+add('kong', { name: '콩', type: 'mat', icon: '🫘', value: 9, desc: '텃밭에서 거둔 노란 콩. 삶아 찧으면 메주가 된다.' });
+add('nuruk', { name: '누룩', type: 'mat', icon: '🟤', value: 8, buy: 45, desc: '술과 초를 익히는 씨앗 같은 것. 주모에게서 산다.' });
+add('doenjang', { name: '된장', type: 'mat', icon: '🫙', value: 44, desc: '독에서 구수하게 익은 장. 찌개를 끓인다.' });
+add('gochujang', { name: '고추장', type: 'mat', icon: '🫙', value: 62, desc: '볕을 받아 붉게 익은 장. 조림과 비빔에 쓴다.' });
+add('chalheuk', { name: '찰흙', type: 'mat', icon: '🟫', value: 4, buy: 20, desc: '그릇을 빚는 차진 흙. 광맥을 캐다 보면 나오고, 옹기장이에게서도 산다.' });
+// 풀벌레와 그릇, 연장(bugs.js · clay.js · lifeskill.js)
+for (const [k, b] of Object.entries(BUGS)) add(bugItem(k), { name: b.name, type: 'mat', icon: '🦋', tags: ['bug'], value: b.value, desc: `${b.tip} (${BUG_LANDS[b.land]})` });
+for (const [k, o] of Object.entries(POTS)) { add(potItem(k), { name: o.name, type: 'mat', icon: '🏺', tags: ['pot'], value: o.value, desc: o.desc }); add(potItem(k, 1), { name: `명품 ${o.name}`, type: 'mat', icon: '🏺', tags: ['pot'], value: Math.round(o.value * 2.4), desc: `${o.desc} 손꼽히는 솜씨로 빚었다. 진상할 만하다.` }); }
+const TOOL_SAY = { herb: '약초를 캘 때', ore: '광맥을 캘 때', wood: '나무를 벨 때', bug: '풀벌레를 잡을 때' };
+for (const [k, nm] of Object.entries(TOOL_KINDS)) for (let t = 1; t < TOOL_TIERS.length; t++) { const T = TOOL_TIERS[t]; add(toolId(k, t), { name: `${T.pre} ${nm}`, type: 'mat', icon: '⛏️', stack: 1, value: [0, 120, 700, 3600][t], desc: `가방에 넣어 두면 ${TOOL_SAY[k]} 저절로 쓴다. ${k === 'bug' ? `날개를 접는 틈이 ${Math.round(T.cut * 100)}% 길어 보이고, ` : `시간이 ${Math.round(T.cut * 100)}% 줄고, `}덤이 ${Math.round(T.more * 100)}% 더 잘 나온다.` }); }
 add('iron_ore', { name: '철광석', type: 'mat', icon: '🪨', value: 5, desc: '쇠를 뽑아낼 수 있는 돌.' });
 add('copper_ore', { name: '구리 광석', type: 'mat', icon: '🟤', value: 12, desc: '붉은빛이 도는 광석.' });
 add('jade', { name: '옥 원석', type: 'mat', icon: '💚', value: 38, desc: '맑은 초록빛 보석 원석.' });
@@ -251,6 +278,7 @@ C('feet', 'jipsin', '짚신', 0, 30, 250, '해오름 침선장', '볏짚을 꼬�
 C('feet', 'kkotsin', '꽃신', 1, 260, 1900, '범골 침선장', '코끝에 꽃을 수놓은 비단신.');
 C('feet', 'mokhwa', '목화', 1, 300, 2300, '구름재 침선장', '관복에 갖춰 신는 목이 긴 검은 신.');
 C('feet', 'cloud', '구름신', 3, 1500, 0, '보물 궤짝', '발치에 작은 구름이 감도는 신.');
+C('back', 'jige', '지게', 3, 5200, 0, '어느 마을에서든 한식구가 되기', '마을 사람들이 돌아가며 깎아 준 지게. 장작과 옹기와 떡 보따리를 졌는데 이상하게 가볍다.');
 C('acc', 'pouch', '복주머니', 0, 130, 950, '범골 침선장', '복을 담는다는 붉은 비단 주머니.');
 C('acc', 'gourd', '호리병', 0, 130, 950, '구름재 침선장', '허리춤에 찬 조롱박. 안에는 무엇이 들었을까.');
 C('acc', 'bell', '은방울', 1, 200, 1400, '해오름 침선장', '작은 은방울 세 개를 단 끈.');
@@ -368,13 +396,14 @@ export const TRADE = { stockMax: 15, restockSec: 40, demandDrop: 0.015, demandMi
 // ------------------------------------------------------------ 상점 (item.buy 가격으로 판매)
 export const SHOPS = {
   general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait', 'carrot'],
-  food: ['food_fish', 'food_ssuk', 'pot_hp1'],
+  clay: ['chalheuk'],
+  food: ['food_fish', 'food_ssuk', 'pot_hp1', 'nuruk'],
   general2: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'bait', 'carrot'],
   general3: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'stone_w', 'stone_a', 'bait', 'carrot'],
   general4: ['pot_hp4', 'pot_mp3', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot'],
   general5: ['pot_hp4', 'pot_hp5', 'pot_mp3', 'pot_mp4', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot'],
-  food3: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
-  food2: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3'],
+  food3: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3', 'nuruk'],
+  food2: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3', 'nuruk'],
   fish: ['bait'],
   groom: ['carrot'],
   smith1: ['w_sword_1', 'w_bow_1', 'w_staff_1', 'w_dagger_1', 'a_head_1', 'a_body_1', 'a_feet_1', 'a_acc_1',
@@ -424,6 +453,16 @@ export const RECIPES = [
   R('r_food_sujeonggwa', 'cook', 'cook', 14, 230, { id: 'food_sujeonggwa', n: 1 }, [{ id: 'white_gam', n: 3 }, { id: 'insam', n: 2 }, { id: 'ssuk', n: 2 }]),
   R('r_food_gangjeong', 'cook', 'cook', 15, 250, { id: 'food_gangjeong', n: 1 }, [{ id: 'sun_seed', n: 3 }, { id: 'susu', n: 2 }]),
   R('r_food_starstew', 'cook', 'cook', 17, 300, { id: 'food_starstew', n: 1 }, [{ id: 'galaxy_carp', n: 1 }, { id: 'star_flower', n: 2 }, { id: 'jelly_bell', n: 1 }]),
+  R('r_food_jjigae', 'cook', 'cook', 7, 44, { id: 'food_jjigae', n: 2 }, [{ id: 'doenjang', n: 1 }, { id: 'pumpkin', n: 1 }, { id: 'cabbage', n: 2 }]),
+  R('r_food_jorim', 'cook', 'cook', 10, 72, { id: 'food_jorim', n: 2 }, [{ id: 'gochujang', n: 1 }, { tag: 'seafish', n: 3 }]),
+  R('r_food_gujeol', 'cook', 'cook', 22, 420, { id: 'food_gujeol', n: 1 }, [{ id: 'gochujang', n: 1 }, { id: 'yeongji', n: 3 }, { id: 'susu', n: 2 }, { id: 'seolsam', n: 1 }]),
+  R('r_food_sura', 'cook', 'cook', 30, 900, { id: 'food_sura', n: 1 }, [{ id: 'food_gujeol', n: 1 }, { id: 'food_kimjang', n: 1 }, { id: 'doenjang', n: 2 }, { id: 'salmon', n: 1 }, { id: 'star_flower', n: 4 }]),
+  ...Object.keys(TOOL_KINDS).flatMap((k) => [
+    R(`r_${toolId(k, 1)}`, 'forge', 'craft', 2, 30, { id: toolId(k, 1), n: 1 }, [{ id: 'iron_ingot', n: 3 }, { id: 'pine_log', n: 6 }]),
+    R(`r_${toolId(k, 2)}`, 'forge', 'craft', 9, 170, { id: toolId(k, 2), n: 1 }, [{ id: toolId(k, 1), n: 1 }, { id: 'copper_ingot', n: 6 }, { id: 'bamboo', n: 12 }, { id: 'jade', n: 2 }]),
+    R(`r_${toolId(k, 3)}`, 'forge', 'craft', 22, 1400, { id: toolId(k, 3), n: 1 }, [{ id: toolId(k, 2), n: 1 }, { id: 'star_jade', n: 14 }, { id: 'silver_log', n: 16 }, { id: 'thunder_wood', n: 2 }, { id: 'clear_quartz', n: 2 }]),
+  ]),
+  R('r_geumjul_2', 'forge', 'craft', 26, 700, { id: 'geumjul', n: 2 }, [{ id: 'jip', n: 12 }, { id: 'pepper', n: 6 }, { id: 'silver_log', n: 4 }]),
   R('r_rod_ash', 'forge', 'craft', 3, 40, { id: 'rod_ash', n: 1 }, [{ id: 'pine_log', n: 8 }, { id: 'bamboo', n: 5 }, { id: 'iron_ingot', n: 1 }]),
   R('r_rod_thunder', 'forge', 'craft', 8, 180, { id: 'rod_thunder', n: 1 }, [{ id: 'thunder_wood', n: 2 }, { id: 'bamboo', n: 10 }, { id: 'copper_ingot', n: 3 }]),
   R('r_rod_jade', 'forge', 'craft', 14, 420, { id: 'rod_jade', n: 1 }, [{ id: 'thunder_wood', n: 4 }, { id: 'clear_quartz', n: 3 }, { id: 'jade', n: 8 }]),

@@ -33,7 +33,7 @@ function matches(o, type, key) {
   if (o.type !== type) return false;
   switch (type) {
     case 'kill': return o.target === key;
-    case 'tal': case 'fold': case 'nm': case 'play': return !o.k || o.k === key;
+    case 'tal': case 'fold': case 'nm': case 'play': case 'bug': case 'clay': case 'clayBest': case 'brew': case 'brewSet': case 'stir': case 'order': return !o.k || o.k === key;
     case 'look': return o.id === key;
     case 'mark': return false;      // 찾은 수를 그대로 센다(refreshCollect)
     case 'gather': return !o.kind || o.kind === key;

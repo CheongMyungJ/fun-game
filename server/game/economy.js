@@ -11,7 +11,11 @@ import { recalc } from './player.js';
 import { salvageYield, rerollCost, rerollLine, optionText, wakeOptions, uniquesFor, STAR_WAKE, canStarWake, ESSENCE } from '../../shared/gear.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
-import { legend } from './rewards.js';
+import { addXp, legend } from './rewards.js';
+import { hasPerk, lifeXp, perkCount } from '../../shared/lifeskill.js';
+import { priceAt } from '../../shared/orders.js';
+import { HAGGLE, RAISE, closing, moodOf, newHaggle, raise } from '../../shared/haggle.js';
+import { josa } from '../../shared/josa.js';
 import { atStation } from './home.js';
 import { isInt } from './util.js';
 
@@ -36,7 +40,7 @@ export function handleBuy(world, p, msg) {
   if (!isInt(msg.n, 1, def.type === 'costume' ? 1 : 99)) return;
   const block = costumeBlock(p, def);
   if (block) return world.sys(p, block, 'warn');
-  const cost = def.buy * msg.n;
+  const cost = priceAt(def.buy, npc.town ? p.life.ord.pt[npc.town] : 0) * msg.n;
   if (p.gold < cost) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
   if (!canAddAll(p.inv, [{ id: def.id, n: msg.n }])) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
   addItem(p.inv, def.id, msg.n);
@@ -126,7 +130,7 @@ export function handleTradeBuy(world, p, msg) {
   if (!isInt(msg.n, 1, 99)) return;
   const m = world.market;
   if (m.stock[def.id] < msg.n) { world.sys(p, '재고가 부족합니다.', 'warn'); return world.send(p, marketMsg(world, p, npc.town)); }
-  const cost = tradeBuyPrice(def.id) * msg.n;
+  const cost = tradeCost(def.id, p.life) * msg.n;
   if (p.gold < cost) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
   if (!canAddAll(p.inv, [{ id: def.id, n: msg.n }])) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
   addItem(p.inv, def.id, msg.n);
@@ -137,7 +141,21 @@ export function handleTradeBuy(world, p, msg) {
   world.send(p, marketMsg(world, p, npc.town));
 }
 
-export function handleTradeSell(world, p, msg) {
+// 흥정(haggle.js): 값을 올려 부르다 넘으면 그 자리에서 깎인 값에 팔린다. 자리를 떠도 그날의 낯빛은 그대로다
+const tradeCost = (id, life) => Math.round(tradeBuyPrice(id) * (hasPerk(life, 'trade', 1) ? 0.95 : 1));
+export function handleHaggle(world, p, msg) {
+  const npc = traderNpc(world, p, msg.npc); if (!npc || !isInt(msg.slot, 0, p.inv.length - 1) || p.dead) return;
+  const it = p.inv[msg.slot], def = it && ITEMS[it.id]; if (!def || def.type !== 'trade' || def.origin === npc.town || !isInt(msg.n, 1, it.n)) return;
+  const H = (p.hag ||= {}), g = (H[npc.id] ||= newHaggle(p.life)), say = (e) => world.send(p, { t: 'hag', mood: moodOf(g), up: Math.round(g.up * 1000) / 1000, end: closing(g), n: g.n, tea: g.tea, bust: g.bust ? 1 : 0, ...e });
+  if (msg.a === 'on') return say();
+  if (msg.a === 'up' && isInt(msg.i, 0, RAISE.length - 1)) {
+    const R = RAISE[msg.i]; if (R.need) { if (g.tea) return; if (!removeItem(p.inv, R.need, 1)) return world.sys(p, `${josa(ITEMS[R.need].name, '이')} 없습니다.`, 'warn'); world.sendInv(p); }
+    raise(g, msg.i, p.life); if (g.bust) sellTrade(world, p, npc, msg.slot, msg.n, g); return say({ i: msg.i });
+  }
+  if (msg.a === 'deal') { sellTrade(world, p, npc, msg.slot, msg.n, g); say({ done: 1 }); if (!g.bust && g.n > 1) countDeed(world, p, 'haggle', 1); questCredit(world, p, 'haggle', npc.town, 1); }
+}
+function sellTrade(world, p, npc, slot, n, g) { const end = closing(g); delete p.hag[npc.id]; handleTradeSell(world, p, { npc: npc.id, slot, n }, 1 + end); }
+export function handleTradeSell(world, p, msg, mul = 1) {
   const npc = traderNpc(world, p, msg.npc);
   if (!npc || !isInt(msg.slot, 0, p.inv.length - 1)) return;
   const it = p.inv[msg.slot];
@@ -149,6 +167,7 @@ export function handleTradeSell(world, p, msg) {
   const away = def.origin !== town;
   let total = 0;
   for (let i = 0; i < n; i++) total += tradeSellPrice(def.id, town, demandFactor(m.sold[town][def.id] + (away ? i : 0)), lv);
+  if (typeof mul === 'number') total = Math.round(total * mul);
   removeFromSlot(p.inv, msg.slot, n);
   p.gold += total;
   world.sendGold(p);
@@ -156,7 +175,7 @@ export function handleTradeSell(world, p, msg) {
   if (away) {
     m.sold[town][def.id] += n;
     const profit = total - tradeBuyPrice(def.id) * n;
-    addLifeXp(world, p, 'trade', Math.max(5, Math.round(profit / 10)));
+    addLifeXp(world, p, 'trade', Math.max(5, Math.round(profit / 10))); const xp = lifeXp('trade', p.lv, Math.min(4, n / 5)); addXp(world, p, xp); world.send(p, { t: 'loot', items: [], gold: total, xp });
     questCredit(world, p, 'tradeSell', def.id, n);
     countDeed(world, p, 'tradeSell', n);
   }
@@ -164,6 +183,7 @@ export function handleTradeSell(world, p, msg) {
 }
 
 // ---------------------------------------------------------------- 제작/요리
+const lucky = (n, c) => { let k = 0; for (let i = 0; i < n; i++) if (Math.random() < c) k++; return k; };
 // 태그 재료는 값싼 것부터 쓴다
 function removeByTag(inv, tag, n) {
   const slots = [];
@@ -194,10 +214,11 @@ export function handleCraft(world, p, msg) {
     if (!ok) return world.sys(p, '재료가 부족합니다.', 'warn');
   }
   const outDef = ITEMS[rec.out.id];
-  const count = outDef.type === 'equip' ? n : rec.out.n * n;
+  const plus = outDef.type === 'consum' && rec.life === 'cook' ? lucky(n, perkCount(p.life, 'cook') * 0.1) : 0, count = outDef.type === 'equip' ? n : rec.out.n * n + plus;
+  if (rec.life === 'craft') for (let k = lucky(n, perkCount(p.life, 'craft') * 0.1), l = rec.in.filter((g) => g.id && g.n >= 3); k > 0 && l.length; k--) addItem(inv, l[Math.floor(Math.random() * l.length)].id, 1);
   if (addItem(inv, rec.out.id, count, { r: rec.out.r || 0, e: 0 }) > 0) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
   p.inv = inv;
-  world.send(p, { t: 'craftOk', recipe: rec.id, n, item: rec.out.id });
+  world.send(p, { t: 'craftOk', recipe: rec.id, n, item: rec.out.id, plus: plus || undefined });
   world.sendInv(p);
   addLifeXp(world, p, rec.life, rec.xp * n);
   questCredit(world, p, 'craft', rec.out.id, count);

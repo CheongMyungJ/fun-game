@@ -51,7 +51,7 @@ export class Forms {
     const me = this.me, g = this.game;
     if (!me || state.me.dead) return;
     if (f && !state.dos.f.includes(f)) { events.emit('sys', { text: '아직 배우지 않은 둔갑입니다.', kind: 'info' }); return; }
-    if (f && g.riding.tame) return;
+    if (f && (g.riding.tame || g.netting.on)) return;
     if (f) { g.player.cancelChannel(); g.nav.stop(); g.input.reset(); }
     g.player.action = g.player.buffer = null;
     net.send({ t: 'form', f: f || '' });

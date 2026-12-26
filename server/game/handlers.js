@@ -2,7 +2,7 @@
 import { handleMv, handleCast, handleDodge, handleRespawn } from './combat.js';
 import { handleGather, handleGatherCancel, handleFish, handleFishReel, handleFishPull, handleFishCancel, handleGatherHit } from './life.js';
 import { handleUse, handleEquip, handleUnequip, handleDrop, handleMove, handleBagUp, handleBagSort, handleDress, handleFace, handleDye } from './items.js';
-import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleCraft, handlePass, handleStarWake, handleSalvage, handleReroll } from './economy.js';
+import { handleBuy, handleSell, handleTradeInfo, handleTradeBuy, handleTradeSell, handleHaggle, handleCraft, handlePass, handleStarWake, handleSalvage, handleReroll } from './economy.js';
 import { handleEnhance } from './forge.js';
 import { handleQAccept, handleQTurnIn, handleQAbandon } from './quests.js';
 import { handleDuelReq, handleDuelAns, handleDuelQuit } from './duel.js';
@@ -34,6 +34,10 @@ import { handleFold } from './folding.js';
 import { handleHunt } from './dreamhunt.js';
 import { handleBimu } from './bimu.js';
 import { handleJine } from './jine.js';
+import { handleBug } from './bugs.js';
+import { handleClay } from './pottery.js';
+import { handleBrew } from './brewing.js';
+import { handleOrder } from './orders.js';
 import { handleGogae } from './gogae.js';
 import { handleTidy } from './tidy.js';
 import { handleRel } from './relics.js';
@@ -42,6 +46,7 @@ import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseNa
 
 const H = new Map(Object.entries({
   mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, fold: handleFold, hunt: handleHunt, bimu: handleBimu, jine: handleJine, gg: handleGogae, rel: handleRel, tidy: handleTidy, nm: handleNm, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
+  bug: handleBug, clay: handleClay, brew: handleBrew, order: handleOrder, hag: handleHaggle,
   touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
   fish: handleFish, fishReel: handleFishReel, fishPull: handleFishPull, fishCancel: handleFishCancel, gatherHit: handleGatherHit,
   use: handleUse, equip: handleEquip, unequip: handleUnequip, drop: handleDrop, move: handleMove, bagUp: handleBagUp, bagSort: handleBagSort, dress: handleDress, face: handleFace, dye: handleDye,

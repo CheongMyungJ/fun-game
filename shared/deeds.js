@@ -147,10 +147,25 @@ export const DEEDS = [
   D('stars1', '탐험', 'play_stars', 12, '별을 다 받은 손', '별똥별 열두 개를 모두 받기', 20000, [['star_iron', 3]], { name: '별을 받은', mods: { crit: 0.02 } }),
   D('tale2', '살림', 'tale', 6, '이야기를 나눈 사이', '동료의 이야기를 여섯 마당 함께하기', 4000, [['essence', 40]], { name: '귀 기울이는', mods: { regen: 2 } }),
   D('tale3', '살림', 'tale', 12, '네 사람의 벗', '네 동료의 이야기를 모두 함께하기', 15000, [['essence', 120]], { name: '네 사람의 벗', mods: { atk: 0.02, mhp: 0.03 } }),
+  D('bug1', '살림', 'bug', 20, '살금살금', '풀벌레 20마리 잡기', 1500, [['honey', 6]]),
+  D('bug2', '살림', 'bugKinds', 13, '풀벌레 박사', '풀벌레 13종을 도감에 올리기', 5000, [['essence', 50]], { name: '풀잎을 읽는', mods: { sta: 0.05 } }),
+  D('bug3', '살림', 'bugKinds', 25, '여름의 모든 것', '풀벌레 25종을 모두 도감에 올리기', 40000, [['star_iron', 6]], { name: '여름을 다 아는', mods: { luck: 0.06, crit: 0.01 } }),
+  D('clay1', '살림', 'clay', 10, '흙 묻은 손', '그릇 10점 구워 내기', 2000, [['chalheuk', 30]]),
+  D('clay2', '살림', 'clayBest', 10, '불을 읽는 사람', '명품 그릇 10점 구워 내기', 15000, [['geumjul', 3]], { name: '불을 읽는', mods: { def: 0.03 } }),
+  D('brew1', '살림', 'brew', 10, '술이 익는 마을', '독 10번 거두기', 2500, [['nuruk', 20]]),
+  D('brew2', '살림', 'brewDeep', 30, '깊은 맛', '세 번 다 저은 독 30번 거두기', 15000, [['geumjul', 3]], { name: '깊은 맛을 아는', mods: { regen: 4, mpr: 0.06 } }),
+  D('order1', '살림', 'order', 20, '발 넓은 사람', '납품 20건 들어주기', 3000, [['essence', 40]]),
+  D('order2', '살림', 'order', 300, '온 마을의 손', '납품 300건 들어주기', 40000, [['geumjul', 6]], { name: '온 마을이 찾는', mods: { gold: 0.08 } }),
+  D('friend1', '살림', 'friend', 2, '늘 먹던 걸로', '한 마을의 단골 되기', 3000, [['essence', 40]]),
+  D('friend2', '살림', 'friend', 4, '밥은 먹고 다니니', '한 마을의 한식구 되기', 20000, [['geumjul', 5]], { name: '어디서나 한식구', mods: { mhp: 0.03 } }),
+  D('trib1', '살림', 'tribute', 10, '으뜸만 골라', '진상 10번 올리기', 20000, [['geumjul', 4]], { name: '으뜸만 고르는', mods: { xp: 0.04 } }),
+  D('hag1', '살림', 'haggle', 20, '에누리의 달인', '두 번 넘게 올려 부르고도 흥정 20번 맺기', 6000, [['dr_makgeolli', 5]], { name: '말 한마디로', mods: { gold: 0.05 } }),
+  D('rank1', '살림', 'lifeRank', 4, '한 우물', '생활 기술 하나를 능수까지 올리기', 6000, [['essence', 60]]),
+  D('rank2', '살림', 'lifeRank', 8, '신선의 손', '생활 기술 하나를 신선의 손까지 올리기', 80000, [['star_iron', 12]], { name: '신선의 손', mods: { atk: 0.03, luck: 0.05 } }),
   D('trade', '살림', 'tradeSell', 150, '큰손', '다른 마을에 무역품 150개 팔기', 5000, [['food_feast', 2]], { name: '큰손', mods: { gold: 0.1 } }),
 ];
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['bugKinds', 'friend', 'lifeRank', 'sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

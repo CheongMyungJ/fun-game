@@ -9,10 +9,11 @@ import { BEAT, RARE_FIND, beatsFor, judge } from '../../shared/gathering.js';
 import { lifeXpToNext, gatherBonusChance } from '../../shared/formulas.js';
 import { INTERACT_RANGE, LIFE_MAX_LEVEL, LIFE_NAMES, tierAt } from '../../shared/constants.js';
 import { ST_GATHER, ST_FISH } from '../../shared/protocol.js';
+import { TOOL_TIERS, hasPerk, lifeXp, rankName, rankNo, PERKS, toolOf } from '../../shared/lifeskill.js';
 import { addItem, countItem, removeItem, freeSlots } from './inventory.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
-import { giveItems, rollDrop } from './rewards.js';
+import { addXp, giveItems, rollDrop } from './rewards.js';
 import { finishTouch } from './pawns.js';
 import { finishSoothe, chron } from './trace.js';
 import { dismount } from './horse.js';
@@ -23,11 +24,15 @@ export function addLifeXp(world, p, skill, xp) {
   if (!l || xp <= 0) return;
   if (l.lv >= LIFE_MAX_LEVEL) return;
   l.xp += Math.round(xp);
-  let up = false;
+  const was = l.lv; let up = false;
   while (l.lv < LIFE_MAX_LEVEL && l.xp >= lifeXpToNext(l.lv)) { l.xp -= lifeXpToNext(l.lv); l.lv++; up = true; }
   if (l.lv >= LIFE_MAX_LEVEL) l.xp = 0;
   world.sendLife(p);
-  if (up) world.sys(p, `${LIFE_NAMES[skill]} 기술이 ${l.lv}레벨이 되었습니다!`, 'good');
+  if (!up) return;
+  world.sys(p, `${LIFE_NAMES[skill]} 기술이 ${l.lv}레벨이 되었습니다!`, 'good');
+  const perk = PERKS[skill].findIndex((o) => o[0] > was && o[0] <= l.lv), rank = rankNo(l.lv) > rankNo(was);
+  if (rank || perk >= 0) world.send(p, { t: 'lifeUp', k: skill, lv: l.lv, r: rank ? 1 : 0, p: perk });
+  if (rank) { countDeed(world, p, 'lifeRank', rankNo(l.lv)); if (l.lv >= 25) world.sendAll({ t: 'sys', text: `${p.name}님이 ${LIFE_NAMES[skill]} 「${rankName(l.lv)}」이 되었습니다!`, kind: 'good' }); }
 }
 
 // 채집/낚시 중단. why 가 null 이 아니면 클라이언트에 알린다
@@ -57,11 +62,12 @@ export function handleGather(world, p, msg) {
   if (p.life.gather.lv < type.lv) return world.sys(p, `채집 Lv.${type.lv} 필요`, 'warn');
   stopLife(world, p, '');
   dismount(world, p, 'act');
-  const beats = beatsFor(type.kind, type.dur);
-  p.gather = { id: node.id, at: world.now, endAt: world.now + type.dur * 1000, x: p.x, z: p.z, beats, i: 0, hit: 0, fine: 0 };
+  const tool = TOOL_TIERS[toolOf(p.inv, type.kind)], dur = type.kind === 'chest' ? type.dur : Math.round(Math.max(1.5, type.dur * (1 - (tool?.cut || 0)) * (hasPerk(p.life, 'gather', 1) ? 0.8 : 1)) * 10) / 10;
+  const beats = beatsFor(type.kind, dur);
+  p.gather = { id: node.id, at: world.now, endAt: world.now + dur * 1000, x: p.x, z: p.z, beats, i: 0, hit: 0, fine: 0, more: tool?.more || 0 };
   p.mv = 0;
   world.setSt(p, p.st | ST_GATHER);
-  world.send(p, { t: 'gather', s: 'start', id: node.id, dur: type.dur, beats });
+  world.send(p, { t: 'gather', s: 'start', id: node.id, dur, beats });
 }
 
 // 때를 맞춘 한 번. k: 캐기 시작한 뒤 흐른 ms(누른 사람의 시계). 서버가 겪은 시간보다 앞설 수는 없다
@@ -89,7 +95,8 @@ function finishGather(world, p) {
   if (type.kind === 'chest') return openChest(world, p, node, type);
   let n = randInt(type.n[0], type.n[1]);
   const all = !!g.beats?.length && g.hit === g.beats.length;
-  if (all || Math.random() < gatherBonusChance(p.life.gather.lv)) n++;
+  if (all || Math.random() < gatherBonusChance(p.life.gather.lv) + (hasPerk(p.life, 'gather', 0) ? 0.1 : 0)) n++;
+  if (Math.random() < g.more) n++;
   if (world.weather(node.x, node.z).extra === type.kind && Math.random() < EXTRA_CHANCE) n++;
   const left = addItem(p.inv, type.item, n);
   if (left >= n) {
@@ -101,12 +108,14 @@ function finishGather(world, p) {
   world.sendNear(node, { t: 'node', id: node.id, up: 0 });
   world.send(p, { t: 'gather', s: 'done', id: node.id });
   const items = [{ id: type.item, n: n - left }], find = RARE_FIND.of[type.kind];
-  if (find && Math.random() < RARE_FIND.base + g.fine * RARE_FIND.fine && !addItem(p.inv, find, 1)) {
+  if (type.kind === 'ore' && Math.random() < 0.4) { const c = 1 + randInt(0, 2), l = addItem(p.inv, 'chalheuk', c); if (l < c) items.push({ id: 'chalheuk', n: c - l }); }      // 광맥 곁에는 찰흙이 있다
+  if (find && Math.random() < (RARE_FIND.base + g.fine * RARE_FIND.fine) * (hasPerk(p.life, 'gather', 2) ? 2 : 1) && !addItem(p.inv, find, 1)) {
     items.push({ id: find, n: 1 });
     world.sys(p, `${josa(ITEMS[find].name, '을')} 찾았습니다!`, 'good');
   }
-  world.send(p, { t: 'loot', items, gold: 0, xp: 0 });
-  world.sendInv(p);
+  const xp = lifeXp('gather', p.lv, all ? 1.25 : 1);
+  world.send(p, { t: 'loot', items, gold: 0, xp });
+  world.sendInv(p); addXp(world, p, xp);
   addLifeXp(world, p, 'gather', type.xp * (all ? 1.25 : 1));
   if (g.fine && g.fine === g.beats.length) countDeed(world, p, 'fineGather', 1);
   questCredit(world, p, 'gather', type.kind, 1);
@@ -148,7 +157,7 @@ export function handleFish(world, p) {
   if (!spot) return world.send(p, { t: 'fish', s: 'fail', why: '물가에서만 낚시할 수 있습니다.' });
   stopLife(world, p, '');
   dismount(world, p, 'act');
-  p.fishing = { state: 'wait', at: world.now + randRange(FISHING.waitMin, FISHING.waitMax) * 1000 * world.weather(p.x, p.z).bite, spot, x: p.x, z: p.z };
+  p.fishing = { state: 'wait', at: world.now + randRange(FISHING.waitMin, FISHING.waitMax) * 1000 * world.weather(p.x, p.z).bite * (hasPerk(p.life, 'fish', 0) ? 0.8 : 1) * (hasPerk(p.life, 'fish', 2) ? 0.67 : 1), spot, x: p.x, z: p.z };
   p.mv = 0;
   world.setSt(p, p.st | ST_FISH);
   world.send(p, { t: 'fish', s: 'cast', spot });
@@ -192,13 +201,14 @@ export function handleFishPull(world, p, msg) {
 }
 
 function landFish(world, p, got) {
-  const { id, rank, cm, q } = got, big = q >= BIG, n = big && rank < 2 ? 2 : 1, left = addItem(p.inv, id, n);
+  const { id, rank, cm, q } = got, big = q >= BIG, n = (big && rank < 2 ? 2 : 1) + (rank < 2 && hasPerk(p.life, 'fish', 1) && Math.random() < 0.2 ? 1 : 0), left = addItem(p.inv, id, n);
   if (left >= n) return endFishing(world, p, { t: 'fish', s: 'fail', why: '가방이 가득 찼습니다.' });
   const book = p.life.book, old = book[id];
   book[id] = [(old?.[0] || 0) + 1, Math.max(old?.[1] || 0, cm)]; noteFish(world, p, id, cm);
   endFishing(world, p, { t: 'fish', s: 'catch', item: id, n: n - left, cm, rank, big: big ? 1 : 0, first: old ? 0 : 1, rec: old && cm > old[1] ? 1 : 0 });
-  world.send(p, { t: 'loot', items: [{ id, n: n - left }], gold: 0, xp: 0 });
-  world.sendInv(p);
+  const cx = lifeXp('fish', p.lv, [1, 1.8, 5][rank] * (big ? 1.3 : 1) * (old ? 1 : 2));
+  world.send(p, { t: 'loot', items: [{ id, n: n - left }], gold: 0, xp: cx });
+  world.sendInv(p); addXp(world, p, cx);
   addLifeXp(world, p, 'fish', FISHING.xp[rank] * (big ? 1.5 : 1) * (old ? 1 : 2));
   if (p.life.fish.lv >= LIFE_MAX_LEVEL) world.sendLife(p);      // 더 오를 것이 없어도 도감은 새로 알린다
   questCredit(world, p, 'fish', id, 1);

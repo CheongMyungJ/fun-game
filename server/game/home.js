@@ -23,6 +23,7 @@ import { giveItems } from './rewards.js';
 import { addLifeXp } from './life.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
+import { WORKS, cleanWork } from '../../shared/clay.js';
 import { later, tooFast } from './later.js';
 import { isInt, isNum, clamp } from './util.js';
 
@@ -54,6 +55,7 @@ export function sanitizeHome(raw) {
     if (j && has(JOBS, j.k) && JOB_HOURS.includes(j.h) && isNum(j.at)) out.jobs[id] = { k: j.k, h: j.h, at: j.at };
     if (raw.done?.[id] > 0) out.done[id] = Math.min(1e6, raw.done[id] | 0);
   }
+  for (let i = 0; i < WORKS; i++) out.pots[i] = cleanWork(raw.pots?.[i]);
   out.open = isInt(raw.open, 0, OPEN.length - 1) ? raw.open : 1;
   return out;
 }

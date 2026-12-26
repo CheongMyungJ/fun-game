@@ -51,6 +51,9 @@ import { SIGHT_BY_ID, PLAY } from './sights.js';
 import { landQuests } from './landquests.js';
 import { playQuests } from './playquests.js';
 import { josa } from './josa.js';
+import { BUGS } from './bugs.js';
+import { POTS } from './clay.js';
+import { BREWS } from './brew.js';
 
 const Q = (id, name, giver, lv, prereq, obj, reward, text, turnIn, rep = 0) =>
   ({ id, name, giver, turnIn: turnIn || giver, lv, prereq, obj, reward, ...text, rep });
@@ -342,6 +345,30 @@ export const QUESTS = [
     { offer: '세 곳을 다 돌아보았다지? 그곳들은 달이 차면 훨씬 사나워진다. 어려운 던전을 세 번 깨고 오면 네 솜씨를 인정하지.', progress: '메뉴의 던전에서 어려움을 고르면 된다. 같은 곳을 되풀이해도 된다.', done: '이제 너보다 던전을 잘 아는 자는 없겠군.' }),
 
   // 마을 사람들의 부탁
+  Q('l12', '풀잎 위의 손님', 'bugkid_beomgol', 3, null, [{ type: 'bug', n: 3 }],
+    { xp: 150, gold: 80, items: [['tool_bug_1', 1], ['honey', 3]] },
+    { offer: '쉿! 발소리 내지 마. 들판에 나가면 풀벌레가 있거든. 뛰면 다 도망가. 살금살금 걸어가서, 날개를 딱 접었을 때 채를 휘두르는 거야. 세 마리만 잡아 와 봐!', progress: '벌레 위에 느낌표가 뜨면 멈춰. 움직이지 않으면 금세 마음을 놓거든.', done: '우아, 진짜 잡았네! 이 채 줄게, 내 두 번째로 좋은 거야. 단물은 풀숲에 바르면 벌레가 우르르 온다?' }),
+  Q('l13', '흙은 거짓말을 안 해', 'potter_beomgol', 4, null, [{ type: 'clay', n: 1 }],
+    { xp: 200, gold: 120, items: [['chalheuk', 12]] },
+    { offer: '흙 좀 만져 봤나? 물레 위의 흙은 손가락이 가는 대로 따라오지. 나한테서 찰흙을 사서, 막사발 하나만 빚어 구워 보게. 땔감 할 소나무 두 토막은 자네가 챙기고.', progress: '본에 맞춰 밀고 당기게. 가마에서는 불이 띠 안에 머물러야 해.', done: '허허, 삐뚤빼뚤하니 정이 가는구먼. 자네 손을 꼭 닮았어.' }),
+  Q('l14', '독 안에서 숨 쉬는 것', 'tavern_beomgol', 5, 'l3', [{ type: 'brewSet', n: 1 }, { type: 'stir', n: 1 }],
+    { xp: 220, gold: 120, items: [['nuruk', 6], ['ssal', 8]] },
+    { offer: '뒤뜰에 빈 독이 둘 있어요. 빌려줄 테니 뭐든 담가 볼래요? 호박이랑 쑥이면 단물이 되고, 쌀이랑 누룩이면 막걸리가 되지요. 익는 동안 한 번만 저어 줘 봐요.', progress: '게임을 꺼 두어도 독은 혼자 익어요. 저을 때가 되면 뚜껑이 들썩인답니다.', done: '뽀글뽀글 소리 들었어요? 그게 독이 숨 쉬는 소리랍니다. 세 번 다 저어 주면 한 병이 더 나와요.' }),
+  Q('l15', '마을이 부르는 이름', 'merchant_beomgol', 5, null, [{ type: 'order', n: 2 }],
+    { xp: 250, gold: 200, items: [['essence', 12]] },
+    { offer: '마을마다 필요한 게 다 다르오. 내 장부에 날마다 셋씩 적어 두니, 구해다 주면 값을 후하게 치르지. 두 건만 들어주시오. 자꾸 들어주다 보면 부르는 이름부터 달라진다오.', progress: '나 말고 다른 마을 장수들에게도 저마다의 장부가 있소.', done: '이제 “저기, 손님” 하고는 안 부르겠소. 단골이 되면 물건값도 깎아 드리리다.' }),
+  Q('l16', '값이라는 놀이', 'trader_naru', 7, 'l6', [{ type: 'haggle', n: 2 }],
+    { xp: 760, gold: 260, items: [['dr_makgeolli', 2]] },
+    { offer: '부르는 대로 받아 가는 장사꾼은 처음 보오. 값이란 밀고 당기는 맛이지. 특산품을 넘기기 전에 한 번 올려 불러 보시오. 단, 내 눈썹이 떨리거든 거기서 멈추고.', progress: '너무 밀어붙이면 토라져서 깎아 버리는 수가 있소.', done: '제법이오! 막걸리 한 잔 권하면 풀어지는 게 장사꾼 마음이라오.' }),
+  Q('l17', '이름표를 단 불빛', 'bugkid_beomgol', 8, 'l12', [{ type: 'bug', k: 'firefly', n: 3 }],
+    { xp: 900, gold: 260, items: [['honey', 6], ['essence', 15]] },
+    { offer: '우리 할머니는 밤에 눈이 어두워. 근데 등불은 기름이 비싸대. 반딧불이 세 마리면 이불 속까지 환해지거든? 아침에 꼭 놓아줄게. 진짜야, 이름도 지어 놨어.', progress: '반딧불이는 밤에만 나와. 별이 뜨면 풀숲을 봐.', done: '하나는 깜박이, 하나는 반짝이, 하나는… 아직 못 정했어. 네 이름 붙여도 돼?' }),
+  Q('l18', '흠 없는 흰빛', 'potter_hin', 30, 'l13', [{ type: 'clayBest', n: 1 }],
+    { xp: 9000, gold: 6000, items: [['chalheuk', 60], ['geumjul', 2]] },
+    { offer: '제 스승님은 평생 백 점을 깨고 한 점을 남기셨어요. 저는 아직 깨기만 하고요. 당신이 명품을 하나 구워 낸다면, 그 불을 보고 배울 수 있을 것 같아요.', progress: '모양이 본에 꼭 맞고, 불이 띠 안에 오래 머물러야 명품이 나와요.', done: '…아. 이런 빛이었군요. 스승님이 깨뜨린 백 점이 왜 필요했는지 알겠어요.' }),
+  Q('l19', '독 안에 뜬 별', 'tavern_star', 42, 'l14', [{ type: 'brew', n: 3 }],
+    { xp: 16000, gold: 12000, items: [['star_flower', 10], ['nuruk', 20]] },
+    { offer: '여기 술은 뜨지를 않아요. 별이 물에 비치기만 하고 익지를 않거든요. 아랫마을 독의 숨소리를 가져다주시겠어요? 무엇이든 세 독만 익혀 주시면, 제가 들어 보고 배울게요.', progress: '독이 익는 데는 재촉이 소용없지요.', done: '들었어요. 뽀글, 하고 별이 하나 터지는 소리. 이제 우리 배에도 술이 익겠네요.' }),
   Q('l11', '식기 전에', 'tavern_beomgol', 3, null, [{ type: 'courier', to: 'fisher_lake', at: [-13.5, 213], sec: 60, frail: 3, foe: ['imp', 2], label: '강 영감에게 국밥 나르기', n: 1 }],
     { xp: 260, gold: 90, items: [['food_fish', 2]] },
     { offer: '달못의 강 영감이 새벽부터 굶고 있대요. 이 국밥 좀 갖다줄래요? 식으면 맛이 없으니 예순 셀 동안에요. 아, 한 손이 묶이니 무기는 못 써요!', progress: '가게 앞의 짐을 들고 달못까지 뛰어요. 도깨비가 덤비면 싸우지 말고 구르면서 피해요.', done: '허허, 아직 김이 나는구먼! 살 것 같네.' }, 'fisher_lake'),
@@ -682,6 +709,15 @@ export function objectiveLabel(o) {
     case 'shadow': return '제단에서 그림자와 겨루기';
     case 'swap': return '둘째 무기로 바꿔 쥐기';
     case 'tame': return '들말 길들이기';
+    case 'bug': return o.k ? `${BUGS[o.k].name} 잡기` : '풀벌레 잡기';
+    case 'clay': return o.k ? `${POTS[o.k].name} 빚기` : '그릇 빚어 굽기';
+    case 'clayBest': return '명품 그릇 구워 내기';
+    case 'brewSet': return '독에 담그기';
+    case 'stir': return '익는 독 저어 주기';
+    case 'brew': return o.k ? `${BREWS[o.k].name} 익혀 내기` : '익은 독 거두기';
+    case 'order': return '마을 납품 들어주기';
+    case 'haggle': return '흥정해서 특산품 팔기';
+    case 'tribute': return '진상 올리기';
     case 'feed': return '말에게 먹이 주기';
     case 'place': return '집에 가구 놓기';
     case 'sow': return '텃밭에 심기';

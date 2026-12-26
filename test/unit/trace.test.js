@@ -24,7 +24,7 @@ test('못 들은 사연은 늘 보이고, 들은 넋은 날마다 몇만 다시 
   for (const g of [soulGift(1, true), soulGift(40, false), backGift(1), backGift(40)]) { assert.ok(g.gold > 0); for (const [id, n] of g.items) assert.ok(ITEMS[id] && n > 0); }
 });
 
-const E = { bimu: [2, 0], boss: ['gumiho', 0], fish: ['gold_carp', 71], gear: ['천둥검', 0], up: ['단검', 10], lv: [40, 0], trial: [25, 0], kim: ['', 0], seal: [6, 0], horse: ['눈꽃말', 0], awk: ['', 0], soul: ['솔이', 0], hunt: ['heukho', 4], gogae: [14, 0] };
+const E = { bimu: [2, 0], boss: ['gumiho', 0], fish: ['gold_carp', 71], bug: ['bug_jewel', 4.2], gear: ['천둥검', 0], up: ['단검', 10], lv: [40, 0], trial: [25, 0], kim: ['', 0], seal: [6, 0], horse: ['눈꽃말', 0], awk: ['', 0], soul: ['솔이', 0], hunt: ['heukho', 4], gogae: [14, 0] };
 test('있었던 일마다 이야기가 되고, 이름에 맞는 조사가 붙는다', () => {
   assert.deepEqual(Object.keys(E).sort(), [...CHRON_KINDS].sort());
   for (const k of CHRON_KINDS) for (const n of ['달래', '바람']) for (let i = 0; i < 4; i++) for (const w of [[], ['솔이', '막동']]) {

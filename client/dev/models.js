@@ -1,7 +1,7 @@
 // 모델 뷰어(개발용). 모든 절차적 모델을 바닥 위에 늘어놓고 애니메이션을 돌려 본다.
 //
 // URL 파라미터:
-//   show=all|characters|npcs|monsters|props|structures|house|furniture|beds|decks|trees|nodes   (쉼표로 여러 개)
+//   show=all|characters|npcs|monsters|props|bugs|structures|house|furniture|beds|decks|trees|nodes   (쉼표로 여러 개)
 //   only=id,id        해당 id 만
 //   anim=이름          캐릭터/몬스터에 반복 재생할 동작 (몬스터: windup|strike|hit, 또는 attack=번호 와 함께)
 //   dur=초            동작 길이(기본 0.7)      freeze=0..1  동작의 해당 지점에서 멈춤(스크린샷용)
@@ -175,6 +175,10 @@ async function build() {
       m.update = (dt) => { u0(dt); R.seat(m, r, dt, g); };
       return { obj: g, model: m, h: m.height + 0.6 };
     });
+  }
+  if (want('bugs')) {
+    const P = await imp(() => import('../src/models/bugs.js')), { BUG_IDS } = await import('../../shared/bugs.js');
+    if (P) row('bugs', BUG_IDS, () => 1.5, (id) => { const m = P.createBug(id); m.setState(num('form', 0), true); if (Q.get('open')) m.net([], 0); m.setMove = m.play = m.setDead = m.setStealth = m.flash = () => {}; return { obj: m.group, model: m, h: m.height }; });
   }
   if (want('props')) {
     const P = await imp(() => import('../src/models/props.js'));

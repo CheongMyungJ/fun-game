@@ -1,4 +1,6 @@
 // '/' 로 시작하는 채팅 명령: 운영자 명령(관리자 계정만)과 개발용 치트(DEV_CHEATS=1 일 때만)
+import { BUGS } from '../../shared/bugs.js';
+import { spawnBug } from './bugs.js';
 import { FOLD, cleanFold } from '../../shared/folding.js';
 import { handleFold } from './folding.js';
 import { HUNT, DREAMS, RULES } from '../../shared/dreamhunt.js';
@@ -254,6 +256,9 @@ function cheat(world, p, cmd, a) {
     case 'god': p.graceUntil = p.graceUntil > world.now + 1e8 ? 0 : world.now + 1e12; break;      // 다치지 않기
     case 'bhp': { const m = p.run?.boss, k = Number(a[0]); if (m && !m.dead && k > 0 && k <= 1) m.hp = Math.max(1, Math.round(m.mhp * k)); break; }      // 우두머리의 남은 체력
     case 'floor': p.trial.best = clamp(Math.floor(Number(a[0])) || 0, 0, 50); world.send(p, { t: 'trial', s: 'rec', trial: p.trial }); break;
+    case 'bug': { const e = BUGS[a[0]] && spawnBug(world, p, a[0], [2, 5]); if (!e) world.sys(p, `풀벌레: ${Object.keys(BUGS).join(', ')} (마을 밖 풀숲에서)`, 'warn'); break; }
+    case 'ripe': for (const j of p.life.jars) if (j) j.at = world.now - j.h * 3600e3 * (Number(a[0]) || 1); world.sendLife(p); break;      // 독을 익힌다(1 다 익음, 0.25 첫 저을 때)
+    case 'friend': if (p.life.ord.pt[a[0]] !== undefined || a[0]) { p.life.ord.pt[a[0]] = clamp(Math.floor(Number(a[1])) || 0, 0, 9999); world.sendLife(p); } break;
     case 'life': {
       if (!LIFE_SKILLS.includes(a[0])) return world.sys(p, `기술: ${LIFE_SKILLS.join(', ')}`, 'warn');
       p.life[a[0]] = { lv: clamp(Math.floor(Number(a[1])) || 1, 1, LIFE_MAX_LEVEL), xp: 0 };

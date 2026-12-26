@@ -37,11 +37,11 @@ export function dailyQuests(day, lv, out = '') {
   const pick = near[Math.max(0, near.length - 1 - (lv >= 18 ? Math.floor(rnd() * 3) : near.length > 1 ? Math.floor(rnd() * 2) : 0))][1];
   const life = lv < 3
     ? [{ type: 'gather', n: 6 }, { type: 'fish', n: 3 }]
-    : [{ type: 'gather', n: 12 }, { type: 'fish', n: 6 }, { type: 'craft', n: 4 }, { type: 'tradeSell', n: 5 }];
+    : [{ type: 'gather', n: 12 }, { type: 'fish', n: 6 }, { type: 'craft', n: 4 }, { type: 'tradeSell', n: 5 }, ...(lv >= 5 ? [{ type: 'bug', n: 4 }, { type: 'order', n: 2 }] : [])];
   const l = life[Math.floor(rnd() * life.length)];
   const xp = xpShare(lv);
   const reward = (k, items) => ({ xp: Math.round(xp * k), gold: Math.round((30 + lv * 14) * (k * 7)), items });
-  const LIFE = { gather: ['부지런한 손', '아무 채집이나'], fish: ['오늘의 찌맛', '낚시'], craft: ['손재주', '요리나 제작'], tradeSell: ['발품 장사', '무역'] };
+  const LIFE = { gather: ['부지런한 손', '아무 채집이나'], fish: ['오늘의 찌맛', '낚시'], craft: ['손재주', '요리나 제작'], tradeSell: ['발품 장사', '무역'], bug: ['살금살금', '풀벌레'], order: ['단골 만들기', '납품'] };
   return [
     { name: `${MONSTERS[pick].name} 소탕`, obj: { type: 'kill', target: pick, n: 20 }, reward: reward(0.16, [['pot_hp1', 3]]) },
     lv >= 9 ? { name: '마을 사람 돕기', obj: { type: 'errand', n: 2 }, reward: reward(0.2, [['pot_mp1', 3], ['essence', 4]]) }
@@ -71,6 +71,8 @@ export function dailyLabel(o) {
     case 'fish': return '물고기 낚기';
     case 'craft': return '요리하거나 만들기';
     case 'tradeSell': return '다른 마을에 무역품 팔기';
+    case 'bug': return '풀벌레 잡기';
+    case 'order': return '마을 납품 들어주기';
     default: return '';
   }
 }

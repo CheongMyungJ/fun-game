@@ -148,6 +148,11 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'killAny': return huntGoal(prey());
     case 'gather': return nodeGoal(o.kind);
     case 'fish': return fishGoal();
+    case 'bug': return nodeGoal('herb');
+    case 'clay': case 'clayBest': return roleGoal('clay');
+    case 'brew': case 'brewSet': case 'stir': return roleGoal('cook');
+    case 'order': case 'tribute': return roleGoal('order');
+    case 'haggle': return roleGoal('trade');
     case 'tame': { const g = nearest(HERDS); return herdGoal(g); }
     case 'feed': return countItem('carrot') && state.horses.list.length ? { type: 'panel', panel: 'horse', label: '말', area: '' } : roleGoal('stable');
     case 'place': case 'sow': case 'reap': case 'job': case 'homelv':

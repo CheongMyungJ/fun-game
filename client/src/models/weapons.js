@@ -614,7 +614,13 @@ export function getToolGeometry(kind) {
   if (toolGeo[kind]) return toolGeo[kind];
   const B = new Builder(null, { uv: true }), y = GRIP_Y;
   B.sweep([-0.22, 0, 0.3, 0.6, 0.66].map((z, i) => ({ p: [0, y, z], rx: 0.017 + (i === 0 ? 0.006 : 0), rz: 0.022, col: '#9a6a3c' })), { seg: 8, ref: [0, 1, 0], capStart: 'round', capEnd: 'flat' });
-  if (kind === 'pick') {
+  if (kind === 'net') {      // 잠자리채: 긴 대나무 자루 끝의 테와 뒤로 처진 그물
+    B.sweep([0.6, 0.9, 1.2, 1.36].map((z) => ({ p: [0, y, z], rx: 0.015, rz: 0.015, col: '#c8a860' })), { seg: 8, ref: [0, 1, 0], capEnd: 'flat' });
+    for (const z of [0.3, 0.66, 1.02]) B.rod(0.02, 0.02, z - 0.012, z + 0.012, 8, '#8a6a34', { pos: [0, y, 0] });
+    const R = 0.24, zc = 1.36 + R; B.add(new THREE.TorusGeometry(R, 0.014, 6, 26), '#d8a83a', { rot: [0, Math.PI / 2, 0], pos: [0, y, zc] });
+    B.add(new THREE.LatheGeometry([[R - 0.005, 0], [R * 0.96, 0.1], [R * 0.82, 0.22], [R * 0.56, 0.34], [R * 0.2, 0.42], [0.001, 0.43]].map(([a, b]) => new THREE.Vector2(a, b)), 18), '#fbf6ea', { color2: '#d8e6ee', rot: [0, 0, Math.PI / 2], pos: [0, y, zc] });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; for (let j = 0; j < 3; j++) { const q = (n) => { const [r, d] = [[R, 0], [R * 0.86, 0.2], [R * 0.6, 0.33], [R * 0.16, 0.42]][n]; return [-d, y + Math.sin(a + n * 0.35) * (r + 0.004), zc + Math.cos(a + n * 0.35) * (r + 0.004)]; }; B.tube(q(j), q(j + 1), 0.0045, 0.0045, 3, '#a8b8c4'); } }
+  } else if (kind === 'pick') {
     B.box(0.05, 0.08, 0.075, '#4a4f5a', { pos: [0, y, 0.62] });
     for (const s of [-1, 1]) B.sweep([[0.03, 0], [0.14, 0.004], [0.25, -0.03], [0.33, -0.085]].map(([a, b], i) => ({ p: [0, y + s * a, 0.625 + b], rx: 0.02 - i * 0.0045, rz: 0.03 - i * 0.008, col: i > 2 ? '#e4ebf2' : '#77808e' })), { seg: 8, ref: [0, 0, 1], capEnd: 'round' });
   } else if (kind === 'hoe') {
