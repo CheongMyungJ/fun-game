@@ -17,7 +17,7 @@ import { onEvade, onDodge } from '../../server/game/effects.js';
 import { recalc, createPlayer } from '../../server/game/player.js';
 import { addItem, countItem } from '../../server/game/inventory.js';
 
-const AT = [30, 60], KIND = { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger' };
+const AT = [30, 60], KIND = { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger', mudang: 'bell' };
 const ok = (S) => assert.deepEqual(S.errors, []);
 const wear = (p, k, tier) => { const id = relicId(k, KIND[p.classId], tier), it = rollOptions({ id, n: 1, r: 4, e: 0 }); delete it.n; p.eq[RELICS[k].slot] = it; recalc(p); p.hp = p.stats.mhp; return it; };
 const fxs = (p, f) => p.out.filter((m) => m.t === 'fx' && m.f === f), hits = (p, k) => p.out.filter((m) => m.t === 'hit' && m.k === 'fx_' + k);

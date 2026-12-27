@@ -21,7 +21,7 @@ const LOCK = { short: 0.9, spiky: 0.95, wolf: 1.1, bob: 0.95, twin: 0.9, braid: 
 export function addHair(B, s, d, hc, ctx, k) {
   const R = d.headR, h = s.hairdo, fem = s.build === 'f', kind = h.back || (fem ? 'long' : 'short'), c = [ctx.headW[0] + hc[0], ctx.headW[1] + hc[1], ctx.headW[2] + hc[2]], W = '#ffffff';
   // 모자를 쓰면 챙보다 위의 머리는 눌려 두상에 붙는다(lid: 눌리기 시작하는 높이, 도)
-  const helm = s.cover === 'helm' || s.hat === 'helmet', cap = !!s.cover || underHat(s), lid = helm ? 5 : s.cover ? 20 : s.hat === 'gat' ? 34 : s.hat === 'paeraengi' ? 18 : 28;
+  const helm = s.cover === 'helm' || s.hat === 'helmet', cap = !!s.cover || underHat(s), lid = helm ? 5 : s.cover ? 20 : s.hat === 'gat' ? 34 : s.hat === 'paeraengi' ? 18 : s.hat === 'gokkal' ? 16 : 28;
   const pt = (az, el, q) => { const e = el * D2R, a = az * D2R, ce = Math.cos(e); shapeAt(k, Math.sin(a) * ce, Math.sin(e), Math.cos(a) * ce, _h); return [_h[0] * R * q, _h[1] * R * q, _h[2] * R * q]; };
   // 모자가 누르거나 머리띠가 조이는 곳에서는 두상 쪽으로 당긴다(띠는 앞이 낮고 뒤가 높다)
   // 망건: 상투를 틀고 이마를 드러낸 머리에만 두른다
@@ -170,7 +170,7 @@ export function addHair(B, s, d, hc, ctx, k) {
 
 // ------------------------------------------------------------------ 핏줄: 범·여우·도깨비·용의 귀와 뿔, 꼬리
 // 모자를 쓰면 귀와 뿔이 모자를 뚫고 나온 듯 옮겨 앉는다: [옆으로 x 배, 최소 x, 위로 +y]
-const HAT_LIFT = { gat: [1, 0.98, 0], paeraengi: [1, 1.02, -0.06], jeonrip: [1, 1.12, -0.12], straw: [1, 0.66, 0.42], helmet: [1, 0.6, 0.3], helm: [1, 0.62, 0.34], cap: [1, 0.6, 0.26], brim: [1, 0.62, 0.5] };
+const HAT_LIFT = { gat: [1, 0.98, 0], paeraengi: [1, 1.02, -0.06], jeonrip: [1, 1.12, -0.12], gokkal: [1, 1.12, -0.3], straw: [1, 0.66, 0.42], helmet: [1, 0.6, 0.3], helm: [1, 0.62, 0.34], cap: [1, 0.6, 0.26], brim: [1, 0.62, 0.5] };
 export function addKin(B, s, d, hc, ctx) {
   const R = d.headR, t = s.kin, hat = HAT_LIFT[s.cover === 'helm' ? 'helm' : s.cover ? (s.brim ? 'brim' : 'cap') : s.hat];
   const base = { tiger: 0.5, fox: 0.5, dokkaebi: 0.36, dragon: 0.42 }[t], P = (x, y, z) => [hc[0] + (x + (hat && base < hat[1] ? Math.sign(x) * (hat[1] - base) * (t === 'dokkaebi' ? 0 : 1) : 0)) * R, hc[1] + (y + (hat ? hat[2] : 0)) * R, hc[2] + (z + (hat && t === 'dokkaebi' ? 0.1 : 0)) * R];

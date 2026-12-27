@@ -13,7 +13,7 @@ const HOUR = JINE.every * 1000, C = [JINE.x, JINE.z];
 const jine = (p, s) => p.out.filter((m) => m.t === 'jine' && m.s === s);
 // 한가운데에서 조금 떨어져 선 채로 지네를 깨운다
 function fight(n = 1, lv = 20, o = {}) {
-  const s = new Sim(), ps = []; for (let i = 0; i < n; i++) { const p = s.join(['swordsman', 'archer', 'mage', 'assassin'][i % 4], lv, [JINE.x + 12 * Math.sin(i), JINE.z + 12 * Math.cos(i)], o); p.graceUntil = 1e18; ps.push(p); }
+  const s = new Sim(), ps = []; for (let i = 0; i < n; i++) { const p = s.join(['swordsman', 'archer', 'mage', 'assassin', 'mudang'][i % 5], lv, [JINE.x + 12 * Math.sin(i), JINE.z + 12 * Math.cos(i)], o); p.graceUntil = 1e18; ps.push(p); }
   s.run(1.2); const b = startJine(s.w); s.run(6); return { s, ps, p: ps[0], b };
 }
 const cutN = (f, n) => { for (const g of f.b.segs.filter((q) => !(f.b.mask & (1 << q.joint))).slice(0, n)) jineHurt(f.s.w, f.p, g, 1e9); f.s.run(0.1); };

@@ -63,7 +63,7 @@ test('침선장: 바꾼 자리만큼 값을 치르고, 모자라거나 멀면 �
 
 test('옷에 드는 물: 고른 부위만 바뀌고 살결·머리카락·모양은 그대로다', () => {
   const G = (cls, look, dye) => { const m = createCharacter({ classId: cls, look: look + (dye ? '..' + dye : ''), seed: 7 }); let g = null; m.group.traverse((o) => { if (o.isSkinnedMesh && (!g || o.geometry.attributes.position.count > g.attributes.position.count)) g = o.geometry; }); return g; };
-  for (const cls of ['swordsman', 'archer', 'mage', 'assassin']) for (const look of ['1......', '3.3..3..3.', '1.satgat..dopo.cape.kkotsin.']) {
+  for (const cls of ['swordsman', 'archer', 'mage', 'assassin', 'mudang']) for (const look of ['1......', '3.3..3..3.', '1.satgat..dopo.cape.kkotsin.']) {
     const a = G(cls, look, ''), n = a.attributes.position.count, was = Float32Array.from(a.attributes.color.array);
     let most = 0;
     for (const [slot, dye] of [['body', '00t00000'], ['feet', '000000t0']]) {

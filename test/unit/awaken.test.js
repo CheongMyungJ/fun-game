@@ -28,7 +28,7 @@ test('정의: 직업마다 둘째 무기 한 벌', () => {
     // 판정은 모두 동작이 끝나기 전에 나온다
     for (const k of [...b.skills, b.ult, ...AWAKEN[c].swap]) for (const v of [0, 1, 2]) { const d = resolveAction(c, k, 5, v); for (const h of d.hits) assert.ok(h.t <= d.dur, k); assert.ok(d.cancel <= d.dur, k); }
   }
-  assert.equal(new Set(CLASS_IDS.map((c) => AWAKEN[c].weapon)).size, 4);
+  assert.equal(new Set(CLASS_IDS.map((c) => AWAKEN[c].weapon)).size, CLASS_IDS.length);
   assert.deepEqual(cleanAwk({ on: 'x', best: 33.27 }), { on: 1, best: 33.3 });
   assert.deepEqual(cleanAwk(null), { on: 0, best: 0 });
 });

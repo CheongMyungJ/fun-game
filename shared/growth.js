@@ -3,6 +3,7 @@
 import { CLASSES, SKILLS, getAction } from './classes.js';
 import { AWAKEN, AWAKEN_TRAITS, art, each } from './awaken.js';
 import { MAX_LEVEL } from './constants.js';
+import { MU_TRAITS, BIG, enlarge } from './mudang.js';
 
 export const RANK_MAX = 5;
 export const TRAIT_RANK = 3;                 // 이 단부터 비결을 고를 수 있다
@@ -114,6 +115,7 @@ export const TRAITS = {
     { name: '저승길', desc: '체력이 절반 아래인 적에게부터 피해가 크게 는다.', mod: (a) => ({ hits: each(a, () => ({ exec: 0.5 })) }) },
     { name: '사냥꾼의 맥', desc: '쓰러뜨리면 6초 동안 공격력이 30% 오르고 체력을 8% 되찾는다.', mod: (a) => ({ hits: each(a, () => ({ onKill: { heal: 0.08, buff: { id: 'hunt', name: '사냥꾼의 맥', atk: 0.3 }, dur: 6 } })) }) },
   ],
+  ...MU_TRAITS,
   ...AWAKEN_TRAITS,
 };
 // 두 비결을 그대로 이으면 한쪽이 묻히거나 지나치게 세지는 기술은 함께 쓸 때의 모양을 따로 정한다
@@ -179,6 +181,7 @@ export function resolveAction(classId, k, rank = 1, trait = 0) {
   const key = `${k}|${rank}|${trait}`;
   let a = cache.get(key);
   if (a) return a;
+  if (trait >= BIG) { a = { ...enlarge(resolveAction(classId, k, rank, trait - BIG)), trait }; cache.set(key, a); return a; }      // 큰 신으로 부른 무당의 기술
   a = { ...base };
   const T = TRAITS[k];
   if (trait === 3 && T) { if (T.both) Object.assign(a, T.both(base)); else for (const tr of T) Object.assign(a, tr.mod(a)); } else if (trait && T?.[trait - 1]) Object.assign(a, T[trait - 1].mod(base));

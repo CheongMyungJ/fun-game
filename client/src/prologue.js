@@ -72,7 +72,7 @@ export class Prologue {
     else if (m.s === 'lost') this.say('산군이 길목을 지키고 있습니다. 길을 따라 달아나세요', '', 2.6);
     else if (m.s === 'imps') {
       sfx.play('alarm');
-      if (m.n === 1) coach.show('atk', '.act.attack', '공격', `누르고 있으면 이어서 ${{ archer: '쏩', mage: '날립' }[state.me.classId] || '벱'}니다${TOUCH ? '' : ' (J)'}`);
+      if (m.n === 1) coach.show('atk', '.act.attack', '공격', `누르고 있으면 이어서 ${{ archer: '쏩', mage: '날립', mudang: '날립' }[state.me.classId] || '벱'}니다${TOUCH ? '' : ' (J)'}`);
       this.task(m.n === 1 ? '새끼 도깨비를 물리치세요' : '이번엔 둘입니다', m.n === 1 ? '산군이 금줄 너머에 발이 묶인 사이에' : '가까운 쪽부터 차례로');
     } else if (m.s === 'felled') { coach.hide('atk'); if (m.left === 0 && m.w === 1) this.cheer('좋아요!'); } else if (m.s === 'cut') { this.cheer('잘했어요!'); this.task(''); } else if (m.s === 'over') { sfx.play('roar'); this.task('산군이 앞을 막아섭니다', ''); } else if (m.s === 'dodge') {
       this.task('덮치는 순간 구르세요', m.n ? '한 번만 더 피하면 됩니다' : '바닥의 붉은 자국이 다 차기 직전에!');

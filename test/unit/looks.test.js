@@ -30,7 +30,7 @@ const { createCharacter } = await import('../../client/src/models/character.js')
 const { buildWeapon } = await import('../../client/src/models/weapons.js');
 const { itemIcon } = await import('../../client/src/ui/icons.js');
 
-const KIND = { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger' };
+const KIND = { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger', mudang: 'bell' };
 const shapeOnly = (svg) => svg.replace(/#[0-9a-f]{3,8}\b/gi, '').replace(/rgba?\([^)]*\)/g, '').replace(/id="[^"]*"|url\([^)]*\)/g, '');
 
 test('옷장: 가진 것만, 맞는 부위와 직업만 고를 수 있다', () => {

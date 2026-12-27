@@ -16,7 +16,7 @@ const FIRST = {
 // 몸동작마다 [온 길이, 무기가 닿는 때]. 기술 표에서 읽는다
 const timing = new Map();
 function timeOf(cls, two, an) {
-  if (!timing.size) for (const c of ['swordsman', 'archer', 'mage', 'assassin']) for (const t of [1, 0]) {
+  if (!timing.size) for (const c of ['swordsman', 'archer', 'mage', 'assassin', 'mudang']) for (const t of [1, 0]) {
     const kit = kitOf(c, t);
     for (const a of [...kit.skills, kit.ult].map((k) => SKILLS[k]).concat(kit.basic)) if (a.hits.length && !timing.has(a.anim)) timing.set(a.anim, [a.dur, Math.max(0.08, a.hits[0].t)]);
   }

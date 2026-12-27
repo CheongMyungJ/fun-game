@@ -1,7 +1,7 @@
 // 이미 만든 모델의 겉만 갈아입힌다: 비치는 넋(trace.js), 그림자극의 오린 인형(ui/shadow.js)
 import * as THREE from 'three';
 
-const DEPTH = new THREE.MeshBasicMaterial({ colorWrite: false }); DEPTH.transparent = true;
+const DEPTH = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }); DEPTH.transparent = true;
 // 뼈를 따르는 꼭짓점 셈. vY 는 발에서 잰 높이
 const VERT = `#include <common>
   #include <skinning_pars_vertex>
@@ -37,15 +37,24 @@ const SOUL = HEAD + `
     gl_FragColor = vec4( c, a );
     #include <colorspace_fragment>
   }`;
+// 내려온 신: 제 빛깔로 물든 또렷한 몸. 밝은 쪽과 그늘이 두 겹으로 나뉘고 테두리가 타오른다(gods/godfx.js)
+const GOD = HEAD + `
+    vec3 n = normalize( vN ); float lit = smoothstep( 0.0, 0.34, n.y * 0.62 + n.z * 0.3 + n.x * 0.24 ), rim = pow( f, 2.4 ), up = clamp( vY / uH, 0.0, 1.2 ), flow = 0.5 + 0.5 * sin( vY * 5.0 - uTime * 7.0 + sin( vN.x * 3.0 + uTime * 2.0 ) );
+    vec3 body = mix( uC, uHi, smoothstep( 0.32, 0.78, lum ) * 0.72 ); vec3 c = body * mix( 0.26, 0.92, lit ) * ( 0.36 + smoothstep( 0.0, 0.5, lum ) * 0.74 ) + uHi * ( rim * 0.9 + flow * 0.05 );
+    float a = min( 1.0, uB + rim * 0.4 ) * smoothstep( 0.0, 0.55, vY ) * uA; gl_FragColor = vec4( c, a );
+    #include <colorspace_fragment>
+  }`;
+const FRAGS = { soul: SOUL, god: GOD };
 // 오린 인형: 등불이 뒤에서 비쳐, 겹친 자리마다 가는 빛이 샌다
 const CUT = HEAD + `
     float rim = smoothstep( 0.62, 0.98, f ); vec3 c = mix( uC * ( 0.55 + lum * 0.9 ) + base * 0.05, uHi, rim * 0.62 ); gl_FragColor = vec4( c, uA );
     #include <colorspace_fragment>
   }`;
 export function ghostMat(kind, map, colored, uTime, col, hi) {
+  const see = kind !== 'cut';
   return new THREE.ShaderMaterial({
-    transparent: kind === 'soul', depthWrite: kind !== 'soul', vertexColors: colored, defines: map ? { FACE: 1 } : {}, vertexShader: VERT, fragmentShader: kind === 'soul' ? SOUL : CUT,
-    uniforms: { uTime, uA: { value: kind === 'soul' ? 0 : 1 }, uTop: { value: 0 }, uB: { value: 0.42 }, uH: { value: 1.7 }, uY: { value: 0 }, uWave: { value: kind === 'soul' ? 0.022 : 0 }, uC: { value: new THREE.Color(col) }, uHi: { value: new THREE.Color(hi) }, uMap: { value: map || null } },
+    transparent: see, depthWrite: !see, vertexColors: colored, defines: map ? { FACE: 1 } : {}, vertexShader: VERT, fragmentShader: FRAGS[kind] || CUT,
+    uniforms: { uTime, uA: { value: see ? 0 : 1 }, uTop: { value: 0 }, uB: { value: 0.42 }, uH: { value: 1.7 }, uY: { value: 0 }, uWave: { value: kind === 'soul' ? 0.022 : 0 }, uC: { value: new THREE.Color(col) }, uHi: { value: new THREE.Color(hi) }, uMap: { value: map || null } },
   });
 }
 // 모델의 모든 겉을 갈아입히고 새 재질들을 돌려준다. soul 은 깊이만 먼저 그려 속이 겹쳐 비치지 않게 한다
@@ -55,7 +64,7 @@ export function reskin(m, kind, uTime, col, hi) {
     o.castShadow = o.receiveShadow = false;
     if (o === m.outline || o === m.glowMesh || o.userData.outline || [].concat(o.material).some((q) => q.blending === THREE.AdditiveBlending)) { o.visible = false; o.scale.setScalar(0); continue; }
     const mat = ghostMat(kind, [].concat(o.material)[0].map, !!o.geometry.attributes.color, uTime, col, hi); mats.push(mat); o.material = mat;
-    if (kind !== 'soul') continue;
+    if (kind === 'cut') continue;
     const pre = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, DEPTH) : new THREE.Mesh(o.geometry, DEPTH);
     if (o.isSkinnedMesh) { pre.bind(o.skeleton, o.bindMatrix); pre.boundingSphere = o.boundingSphere; }
     pre.position.copy(o.position); pre.quaternion.copy(o.quaternion); pre.scale.copy(o.scale); pre.renderOrder = 3; o.renderOrder = 3.1; o.parent.add(pre);

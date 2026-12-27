@@ -7,6 +7,8 @@ import { buzz } from './impact.js';
 import { column } from './secondfx.js';
 import { buildWeapon } from './models/weapons.js';
 import { makeToon } from './models/util.js';
+import { Stand } from './gods/stand.js';
+import { tickGods, warmGods } from './gods/godfx.js';
 
 const TAU = Math.PI * 2;
 const C = (c) => new THREE.Color(c);
@@ -172,6 +174,7 @@ export class Arts {
     this.hawks = new Map();
     this.stores = new Map();    // 벼르는 사람 → { until, born }
     this.links = [];            // 사슬로 엮인 적들 { ids, until, mesh, hot }
+    this.stand = new Stand(game);      // 무당의 것(gods/stand.js)
     this.t = 0;
   }
 
@@ -203,6 +206,7 @@ export class Arts {
     } else if (m.k === 'bloom') {
       z.petals = makePetals(46, ['#ffb0cc', '#ffd0e0', '#ffffff', '#ff8ab0']); z.obj.push(z.petals);
     }
+    if (m.k === 'pole' || m.k === 'gut') { z.god = true; this.stand.zone(z, y); }
     for (const o of z.obj) this.scene.add(o);
     this.zones.set(m.id, z);
   }
@@ -210,7 +214,8 @@ export class Arts {
     const z = this.zones.get(m.id);
     if (!z) return;
     const { fx, sfx, cam, ents } = this.game, y = Math.max(groundAt(z.x, z.z), 0), me = ents.me, near = me && Math.hypot(z.x - me.x, z.z - me.z) < 32;
-    if (m.b && z.k === 'trap') {
+    if (z.god) this.stand.endZone(m, z, y, near);
+    else if (m.b && z.k === 'trap') {
       fx.ring(z.x, z.z, { rad: z.rad, color: '#ffe07a', life: 0.36 });
       fx.shards(z.x, y + 0.3, z.z, { color: '#c8a468', color2: '#cfd4dc', n: 14, speed: 8, size: 0.24, gravity: 14, life: 0.6 });
       fx.dust(z.x, y, z.z, { n: 9, size: 0.7, speed: 4, ring: z.rad * 0.3 });
@@ -228,6 +233,7 @@ export class Arts {
   _dropZone(id) {
     const z = this.zones.get(id);
     if (!z) return;
+    if (z.god) { this.stand.drop(z); this.zones.delete(id); return; }
     for (const o of z.obj) { this.scene.remove(o); o.traverse?.((c) => { if (!o.userData.keep) c.geometry?.dispose(); c.dispose?.(); if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } }); }
     this.zones.delete(id);
   }
@@ -243,6 +249,7 @@ export class Arts {
     if (!m.k || m.k === 'hawk') this._dropHawk(m.id);
     if (!m.k || m.k === 'store') this.stores.delete(m.id);
     const sec = (m.until - serverNow()) / 1000;
+    this.stand.art(m, sec);
     if (m.k === 'store' && sec > 0) this.stores.set(m.id, { until: this.t + sec, born: this.t, tick: 0 });
     if (m.k === 'link' && sec > 0) this._link(m.g, sec);
     if (m.k === 'orbs' && sec > 0) {
@@ -346,7 +353,8 @@ export class Arts {
       if (t > z.until + 0.6 || (me && Math.hypot(z.x - me.x, z.z - me.z) > 90)) { this._dropZone(z.id); continue; }
       if (z.vx !== undefined && t > z.from && left0(z, t)) { z.x += z.vx * dt; z.z += z.vz * dt; }
       const age = t - z.born, left = z.until - t, a = Math.min(1, age / 0.3) * Math.min(1, Math.max(0, left / 0.35));
-      if (z.k === 'trap') {
+      if (z.god) this.stand.tickZone(z, dt, age, left, a);
+      else if (z.k === 'trap') {
         z.obj[0].scale.setScalar(Math.min(1, age / 0.18));
         if (z.mine && t > z.from && (z.tick -= dt) <= 0) { z.tick = 1.3; fx.ring(z.x, z.z, { rad: 1.5, color: '#ffe07a', life: 0.7, width: 0.35, teeth: 12, from: 0.6 }); }
       } else if (z.k === 'well') {
@@ -382,6 +390,8 @@ export class Arts {
         if (left > 0 && (z.tick -= dt) <= 0) { z.tick = 1; fx.ring(z.x, z.z, { rad: z.rad, color: '#ffb0cc', life: 0.8, width: 0.4 }); }
       }
     }
+    tickGods(dt); this.stand.update(dt, this.zones);
+    if (!warmGods.done && (this.warm = (this.warm ?? 1) - dt) < 0) { this.warm = 2; if ([...ents.map.values()].some((e) => e.classId === 'mudang')) warmGods(this.game); }
     for (const [id, o] of [...this.stores]) {
       const ent = ents.get(id);
       if (!ent || ent.dead || t > o.until + 0.3) { this.stores.delete(id); continue; }
@@ -440,11 +450,14 @@ export class Arts {
       h.g.userData.w[0].rotation.z = f; h.g.userData.w[1].rotation.z = -f;
     }
   }
+  // 내가 꽂아 둔 기의 수
+  poles(id) { let n = 0; for (const z of this.zones.values()) if (z.k === 'pole' && z.o === id && z.until > this.t) n++; return n; }
+
   clear() {
     for (const id of [...this.zones.keys()]) this._dropZone(id);
     for (const id of [...this.orbs.keys()]) this._dropOrbs(id);
     for (const id of [...this.hawks.keys()]) this._dropHawk(id);
     for (const l of [...this.links]) this._dropLink(l);
-    this.stores.clear();
+    this.stores.clear(); this.stand.clear();
   }
 }

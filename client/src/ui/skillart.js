@@ -39,13 +39,15 @@ const ART = {
   ap_rush: 'leaf rush', ap_vault: 'jade swirl', ap_flurry: 'leaf rain', ap_throw: 'amber rush', ap_ult: 'jade swirl', ap_on: 'leaf rush', ap_off: 'jade rush',
   mf_gust: 'jade swirl', mf_twister: 'ice swirl', mf_crane: 'moon petal', mf_petal: 'rose petal', mf_ult: 'fire flame', mf_on: 'jade slash', mf_off: 'steel ring',
   ac_hook: 'violet rush', ac_whirl: 'violet swirl', ac_leap: 'night rush', ac_bind: 'night ring', ac_ult: 'rose slash', ac_on: 'violet slash', ac_off: 'night slash',
+  mu_jang: 'ember slash', mu_dong: 'amber stars', mu_san: 'leaf rush', mu_yong: 'ice swirl', mu_doll: 'amber ring', mu_gut: 'rose ring', mu_ult: 'rose burst',
+  mb_silk: 'rose swirl', mb_plant: 'ember ring', mb_reap: 'fire burst', mb_draw: 'moon stars', mb_ult: 'steel burst', mb_on: 'amber swirl', mb_off: 'rose stars',
   f_beom: 'amber stars', f_yeo: 'ember flame', f_su: 'ice ring', f_du: 'moon petal',
   c_beom: 'amber slash', fm_pounce: 'ember rush', fm_rend: 'fire slash', fm_roar: 'amber burst', fm_leap: 'jade rush', fm_flap: 'moon petal', fm_land: 'steel swirl', fm_dive: 'ice swirl', fm_rise: 'jade ring', fm_sniff: 'amber swirl', fm_charm: 'rose petal',
   t_fire: 'fire flame', t_bolt: 'bolt bolt', t_moon: 'amber ring', t_wave: 'ice swirl', t_whirl: 'jade swirl', t_star: 'violet stars',
   p_might: 'ember burst', p_keen: 'amber stars', p_body: 'jade ring', p_spirit: 'steel stars', p_breath: 'leaf swirl',
   g_story: 'ember burst', g_van: 'amber rush', g_gvil: 'leaf burst', g_tg: 'amber burst', g_daily: 'amber stars', g_fish: 'ice swirl', g_bug: 'leaf stars', g_clay: 'ember swirl', g_brew: 'amber smoke', g_order: 'rose burst', g_photo: 'rose petal', g_mates: 'leaf petal', g_chest: 'amber burst', g_tal: 'ember flame', g_horse: 'amber rush', g_trial: 'fire burst', g_nm: 'jade flame', g_fest: 'amber petal', fs_hae: 'ember burst', fs_seol: 'rose swirl', fs_boreum: 'amber flame', fs_dano: 'leaf petal', fs_hangawi: 'amber petal', g_home: 'ember smoke',
   g_sight: 'jade burst', g_form: 'amber stars', g_event: 'violet burst', g_errand: 'rose stars', g_dungeon: 'amber smoke', g_fold: 'moon ring', g_boss: 'fire slash', g_guild: 'steel ring', g_relic: 'amber burst', g_awaken: 'night smoke', g_deeds: 'amber ring', g_soul: 'moon flame', g_teller: 'ember ring', g_hunt: 'violet slash', g_insight: 'jade stars', g_bimu: 'fire ring', g_jine: 'fire smoke', g_gogae: 'violet smoke',
-  c_swordsman: 'ember slash', c_archer: 'leaf rush', c_mage: 'moon stars', c_assassin: 'violet slash', w_glaive: 'steel slash', w_spear: 'jade rush', w_fan: 'rose petal', w_chain: 'night swirl',
+  c_swordsman: 'ember slash', c_archer: 'leaf rush', c_mage: 'moon stars', c_assassin: 'violet slash', w_glaive: 'steel slash', w_spear: 'jade rush', w_fan: 'rose petal', w_chain: 'night swirl', c_mudang: 'rose petal', w_flag: 'amber swirl',
 };
 export const hasArt = (id) => Object.hasOwn(ART, id);
 export const artTone = (id) => TONE[(ART[id] || 'steel ring').split(' ')[0]];

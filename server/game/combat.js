@@ -30,6 +30,7 @@ import { darken } from './miri.js';
 import { soak, barred } from './skyfight.js';
 import { jineRise } from './jine.js';
 import { castArt, artOnHit, tryParry, wardBlocks, clearArts, guardCut, friendsNear } from './arts.js';
+import { asBig, godCalled, dollHurt } from './godarts.js';
 import { ringAction, ringCast, ringSaw } from './bimu.js';
 import { relicGuard } from './relics.js';
 import { hurtPawn } from './pawns.js';
@@ -148,7 +149,7 @@ export function handleCast(world, p, msg) {
   const no = (why) => world.send(p, { t: 'castNo', k, why });
   if (p.stunUntil > now) return no('stun');
   if (p.form && p.form !== 'beom') releaseForm(world, p, 'act');
-  const beast = p.form === 'beom', a = p.run?.bimu ? ringAction(p, k) : buildAction(beast ? 'beom' : p.classId, k, p.sk);
+  const beast = p.form === 'beom', a = asBig(world, p, p.run?.bimu ? ringAction(p, k) : buildAction(beast ? 'beom' : p.classId, k, p.sk));
   if (!a) return no('none');
   if (p.duel?.ring && now < p.duel.at - 40) return no('busy');
   if (!a.basic && p.lv < a.lv && !(a.ult && p.run?.pro)) return no('lv');      // 첫 장면에서는 필살기를 미리 써 본다
@@ -220,6 +221,7 @@ export function handleCast(world, p, msg) {
   if (a.heal) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * a.heal); world.sendVitals(p); world.sendHp(p); }
   if (a.ult) onUlt(world, p);
   if (a.art) castArt(world, p, a, r, gx, gz, seq);
+  if (a.god) godCalled(world, p, a, r, gx, gz);
   if (p.duel?.ring) ringCast(world, p, a, r, gx, gz);
 }
 
@@ -232,7 +234,10 @@ function playerHit(world, p, a, h, r, gx, gz, seq, at) {
     spawnProjectiles(world, p.id, true, p.x, p.z, r, h, a.id, 0, gridOf(world, p));   // 판정 시각의 시전자 위치에서 출발
     return;
   }
-  const ox = gx ?? p.x, oz = gz ?? p.z;
+  hitAt(world, p, a, h, gx ?? p.x, gz ?? p.z, r);
+}
+// (ox,oz) 를 가운데로 한 번의 판정
+export function hitAt(world, p, a, h, ox, oz, r) {
   const targets = [];
   const g = gridOf(world, p);
   g.forNear(g.cellOf(ox, oz), (c) => {
@@ -317,6 +322,7 @@ export function hitFoe(world, p, t, o) {
   if (ring) mult *= kind === 'ult' ? BIMU.ult : fx ? BIMU.fx : 1;
   const raw = ring ? calcDamage(p.stats.atk, mult, t.stats.def, crit, Math.random(), CRIT_MULT) : calcDamage(p.stats.atk, mult, t.stats.def * 0.45, crit, Math.random(), CRIT_MULT + mods.critd * 0.5) * DUEL.dmgMult;
   const dmg = Math.max(1, Math.round(raw)), before = t.hp;
+  if (t.doll) dollHurt(world, t, dmg);
   breakStealth(world, p);
   p.lastCombatAt = now; t.lastCombatAt = now;
   t.hp = Math.max(ring ? 0 : 1, t.hp - dmg);
@@ -488,6 +494,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   if (p.dead || world.now < p.graceUntil) return;
   const cut = guardCut(world, p) * (p.draw && world.now < p.draw.until ? 1 - DRAW.cut : 1);
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
+  if (p.doll) dollHurt(world, p, dmg);
   if (p.run?.pro) dmg = proHurt(world, p, srcId);
   if (p.run?.take > 1) dmg = Math.round(dmg * p.run.take);
   if (p.run?.gg) gogaeHurt(world, p.run);

@@ -6,6 +6,7 @@ import { Builder, shade, mix } from './util.js';
 import { GRIP_Y, TIER, bladeGeometry, scaleSt, blade, glowBlade, hilt, disc, tassel, both, flower, shaft, staffGrip, collar, talismans, orbHead, shard, sprig, snowStar, star, star5, comet, crescent, patchTail, DIPPER, limbs, bowstring } from './weaponkit.js';
 import { RELIC_ARMS } from './relicarms.js';
 import { SECOND } from './weapons2.js';
+import { MUDANG_ARMS } from './mudangarms.js';
 
 const PI = Math.PI;
 const g = GRIP_Y;
@@ -593,11 +594,11 @@ const DAGGER = {
 };
 
 export { GRIP_Y };
-const KIND = { sword: { ...SWORD, ...RELIC_ARMS.sword }, bow: { ...BOW, ...RELIC_ARMS.bow }, staff: { ...STAFF, ...RELIC_ARMS.staff }, dagger: { ...DAGGER, ...RELIC_ARMS.dagger }, ...SECOND };
+const KIND = { sword: { ...SWORD, ...RELIC_ARMS.sword }, bow: { ...BOW, ...RELIC_ARMS.bow }, staff: { ...STAFF, ...RELIC_ARMS.staff }, dagger: { ...DAGGER, ...RELIC_ARMS.dagger }, ...SECOND, ...MUDANG_ARMS };
 const cache = new Map();
 export function buildWeapon(kind, code) {
   // 둘째 무기는 꾸미기 무기를 들면 모두 'fine' 한 가지로 보인다
-  code = String(code).replace(/s$/, '');
+  code = String(code).replace(/(\d)s$/, '$1');
   const set = KIND[kind], id = Object.hasOwn(set, code) ? String(code) : set.fine && !(+code) ? 'fine' : '1', key = kind + ':' + id;
   if (cache.has(key)) return cache.get(key);
   const B = new Builder(null, { uv: true }), G = new Builder(), T = TIER[id] || TIER[3];

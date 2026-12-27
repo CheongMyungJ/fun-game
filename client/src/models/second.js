@@ -2,6 +2,8 @@
 //   가슴 기준: x 왼쪽, y 어깨에서 위, z 앞. [x, y, z, yaw(왼쪽으로), pitch(위로), roll(날: 0 아래 90 왼쪽 -90 오른쪽 180 위)]
 //   chain: 사슬낫의 추가 날아가는 길 [[u, 거리, 각도(왼쪽으로), 높이]…] (chain.js)
 //   one: 긴 무기를 한 손으로 다루는 동작(왼손을 자루에서 뗀다)
+import { MB_LOOK, MB_ACTIONS } from './mudangmoves.js';
+
 const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ 하체
@@ -47,6 +49,7 @@ export const SECOND_LOOK = {
     gait: { arm: 0.24, lean: 0.46, hip: 1.1, bounce: 0.8 },
     runOver: { wR: [-0.34, -0.36, -0.2, -168, 10, 0], armL: [0.7, 0, 0.26], foreL: [-0.5, 0, 0], handL: [0, 0, 0] },
   },
+  mudang: MB_LOOK,
 };
 
 // 도는 동작: 몸 전체가 빙글 돈다
@@ -353,12 +356,14 @@ export const ACTIONS2 = {
   idleFan: { calm: true, top: true, keys: [0.16, 0.28, 0.4, 0.52, 0.64, 0.76].map((u, i) => [u, { spine: [0, 0.08, 0], head: [-0.02, i > 2 ? 0.25 : -0.12, i % 2 ? 0.03 : -0.03], wR: [-0.1, -0.02, 0.24, i % 2 ? 8 : 38, 66, -20] }]) },
   idleChain: { calm: true, top: true, chain: [[0.0, 0.3, 90, -0.6], [0.14, 0.75, 90, -0.2], [0.8, 0.75, 90 + 360 * 5, -0.2], [0.95, 0.3, 90 + 360 * 5, -0.6]], keys: [[0.16, { spine: [0.04, 0.12, 0], head: [-0.04, 0.3, 0], armL: [-0.2, 0, 0.6], foreL: [-0.9, 0, 0], handL: [0, 0, 0] }], [0.8, { spine: [0.04, 0.1, 0], head: [-0.06, 0.24, 0], armL: [-0.2, 0, 0.6], foreL: [-0.95, 0, 0], handL: [0, 0, 0] }]] },
 };
-export const SECOND_IDLE = { swordsman: 'idleGlaive', archer: 'idleSpear', mage: 'idleFan', assassin: 'idleChain' };
-export const SECOND_FALLBACK = { swordsman: 'gSweepR', archer: 'pThrustR', mage: 'fSweepR', assassin: 'cLashR' };
+Object.assign(ACTIONS2, MB_ACTIONS);
+export const SECOND_IDLE = { swordsman: 'idleGlaive', archer: 'idleSpear', mage: 'idleFan', assassin: 'idleChain', mudang: 'idleFlag' };
+export const SECOND_FALLBACK = { swordsman: 'gSweepR', archer: 'pThrustR', mage: 'fSweepR', assassin: 'cLashR', mudang: 'bSweepR' };
 // 등이나 허리에 멘 자리(말을 탔을 때)
 export const SECOND_STOW = {
   glaive: { bone: 'chest', p: [-0.02, 0.02, -0.18], r: [-0.95, 1.62, 0] },
   spear: { bone: 'chest', p: [-0.02, 0.0, -0.18], r: [-0.95, 1.6, 0] },
   fan: { bone: 'hips', p: [-0.14, 0.09, -0.12], r: [0.5, 1.5, 0] },
   chain: { bone: 'hips', p: [-0.14, 0.1, -0.13], r: [0.4, 1.5, 0] },
+  flag: { bone: 'chest', p: [-0.02, 0.0, -0.18], r: [-0.95, 1.6, 0] },
 };

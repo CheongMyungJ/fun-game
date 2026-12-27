@@ -528,7 +528,7 @@ export class Entities {
   armTrail(ent, dur, color, core, edge) {
     const model = ent.model, fx = this.game.fx;
     const kind = model.weaponKind;
-    if (kind === 'bow' || kind === 'staff' || !kind || !model.weaponTip || !model.getAnchor) return;
+    if (kind === 'bow' || kind === 'staff' || kind === 'bell' || !kind || !model.weaponTip || !model.getAnchor) return;
     const pair = kind === 'dagger' || kind === 'fan';
     if (!ent.trails) {
       ent.trails = [fx.takeTrail(color, core, edge, 0.13, 0.9)];

@@ -170,7 +170,7 @@ test('꿈쇠 장비: 쇠동이가 빚고 깨운다. 남에게 넘길 수 없다'
   p.lastEvadeAt = 0; onEvade(S.w, p); assert.ok(p.out.some((g) => g.t === 'fx' && g.f === 'calf')); S.run(0.7); assert.ok(m.hp < hp); S.ok();
 });
 test('꿈쇠 장비는 봄맞이보다 한 단계 세고, 가게와 드랍에는 없다', () => {
-  for (const c of ['swordsman', 'archer', 'mage', 'assassin']) for (const s of Object.keys(DREAM_COST)) {
+  for (const c of ['swordsman', 'archer', 'mage', 'assassin', 'mudang']) for (const s of Object.keys(DREAM_COST)) {
     const id = dreamItem(s, c), a = equipStats({ id, r: 3, e: 0 }), b = equipStats({ id: id.replace('_9', '_8'), r: 3, e: 0 }); assert.ok(ITEMS[id].bound && !ITEMS[id].buy, id);
     for (const k of ['atk', 'def', 'hp']) if (b[k]) assert.ok(a[k] > b[k] * 1.1 && a[k] < b[k] * 1.25, `${id} ${k}`);
   }

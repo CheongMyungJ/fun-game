@@ -7,6 +7,7 @@ import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
 import { CLASSES, SKILLS, skillDef, kitOf } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SWAP } from '@shared/awaken.js';
+import { GODS, LIGHT } from '@shared/mudang.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel, questOpen } from '@shared/quests.js';
 import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
@@ -165,6 +166,7 @@ const DUEL_WHY = {
   death: ['상대가 쓰러졌습니다', '쓰러졌습니다'], timeout: ['시간이 다 되어 남은 체력으로 이겼습니다', '시간이 다 되어 남은 체력으로 졌습니다', '시간이 다 되었습니다'], far: ['', '', '서로 너무 멀어졌습니다'],
 };
 
+const PIP = '<svg viewBox="0 0 24 26"><path class="a" d="M13 1c1 5 8 8 8 15.500 0 5-4 8.500-9 8.500s-9-3.500-9-8.500c0-3.500 2-5.200 3-8 1.500 1 2.200 2.400 2.200 4C11 10 13.500 6.500 13 1z"/><path class="b" d="M12.300 11.500c.7 2.700 4 4 4 7.500 0 2.700-1.900 4.400-4.300 4.400s-4.300-1.700-4.300-4.200c0-1.700 1-2.600 1.600-4 .8.6 1.200 1.300 1.200 2.200 1-1.700 2-3.300 1.800-5.900z"/></svg>';
 export class Hud {
   constructor(game) {
     this.game = game;
@@ -189,6 +191,7 @@ export class Hud {
     this.skillBtns = [...el.querySelectorAll('.act.skill')];
     this.potBtns = [this.q('.pot-hp'), this.q('.pot-mp')];
     for (const b of [...this.skillBtns, ...this.potBtns]) { b._cdEl = b.querySelector('.cd'); b._cdt = b.querySelector('.cdt'); }
+    for (const b of this.skillBtns) { b._pip = document.createElement('em'); b._pip.className = 'gp'; b.appendChild(b._pip); }
     this._bindButtons();
     this._bindEvents();
   }
@@ -457,8 +460,9 @@ export class Hud {
       if (!def) return;
       b.querySelector('span').innerHTML = skillArt(def.id);
       b.style.setProperty('--sc', def.fx?.color || cls.color);
+      b.dataset.g = def.god || (def.id === 'mb_reap' ? 'pole' : ''); if (def.god) b.style.setProperty('--gc', GODS[def.god].color);
     });
-    if (cls.ult) this.ultBtn.querySelector('span').innerHTML = skillArt(cls.ult);
+    this._gods = ''; if (cls.ult) this.ultBtn.querySelector('span').innerHTML = skillArt(cls.ult);
     this.q('.act.attack span').innerHTML = skillArt(cls.two ? 'w_' + cls.weapon : 'c_' + me.classId);
     sw.classList.toggle('hidden', !can); box.classList.toggle('has-two', can);
     sw.querySelector('span').innerHTML = skillArt(other.two ? 'w_' + other.weapon : 'c_' + me.classId);
@@ -466,6 +470,19 @@ export class Hud {
     if (this.dosul.kit(f)) return this.refreshMe();
     if (turn) { box.classList.toggle('ta', !(this._ta = !this._ta)); box.classList.toggle('tb', this._ta); this.refreshMe(); }
   }
+
+  // 무당: 켜진 신불을 단추에 보이고, 셋이 모이면 신을 부르는 단추가 모두 빛난다. 기 거두기에는 꽂아 둔 기의 수
+  _tickGods() {
+    const L = this.game.arts.stand.lights(state.me.id), n = this.game.arts.poles(state.me.id), key = `${L ? L.g.join() : ''}|${n}`;
+    if (key === this._gods) return; this._gods = key;
+    const full = (L?.g.length || 0) >= LIGHT.need;
+    for (const b of this.skillBtns) {
+      const g = b.dataset.g, god = !!g && g !== 'pole', lit = god && !!L?.g.includes(g);
+      b.classList.toggle('god', god); b.classList.toggle('lit', lit); b.classList.toggle('big', god && full); b.classList.toggle('poles', g === 'pole' && n > 0);
+      b._pip.innerHTML = g === 'pole' ? n || '' : god ? PIP : '';
+    }
+  }
+  godsFull() { const k = 'godsFull', n = +load(k) || 0; if (n < 3) { store(k, n + 1); this.tip('신불 셋', '다음에 부르는 신은 큰 신으로 내려옵니다. 어느 신을 크게 부를지 고르세요', 6000); } }
 
   // 집 안에서는 싸움 단추를 치우고 집에서 할 일을 보인다
   refreshHome() {
@@ -1237,6 +1254,7 @@ export class Hud {
     this._potCd = pl > 0;
     this._tickDash(now);
     this._tickSwap(now); this.dosul.tick();
+    if (me.classId === 'mudang') this._tickGods();
 
     if (this.channel) {
       this.channel.t += dt;

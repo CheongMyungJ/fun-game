@@ -1,9 +1,10 @@
 // 장비와 꾸미기 그림. 단계마다, 모습마다 생김새가 다르다(3D 모델 models/weapons.js · outfits.js 와 같은 특징을 살린다).
-//   GEAR_ICON[종류][단계]()      종류: sword bow staff dagger head body feet acc (단계 1~10)
+//   GEAR_ICON[종류][단계]()      종류: sword bow staff dagger bell head body feet acc (단계 1~10)
 //   COSTUME_ICON[부위][모습]()
 import { jigeIcon } from './lifeicons.js';
 import { FEST_ICON } from './festicons.js';
 import { VIL_ICON } from './vilicons.js';
+import { BELL_ICON, lotusBell } from './bellicons.js';
 import { INK, p, f, l, c, e, g, dk, lt, lb, spark, flower, tassel, wave, shag, ice, snowy, leaf, both } from './draw.js';
 
 const GOLD = '#f0c04a', IVORY = '#fff4d8', TIGER = '#f59a2e', IRON = '#8593a6', STEEL = '#d8e1ec', RED = '#d8402f', LACQ = '#c9302b', TEAL = '#2fb3a6', NAVY = '#2c3c78', GLOW = '#8ffff0', JADE = '#7fd6a4', FROST = '#a9d4fa', ICY = '#5f9fe6', SNOW = '#ffffff', BUD = '#ff86ac', NEW = '#8fd45a', SWAL = '#33427a';
@@ -147,7 +148,7 @@ const acc = {
   10: () => cord('#6f9bff', 3) + knot(16, 4.300, '#6f9bff', 1) + trail(16, 21, 0, 12, 0.85) + ringi(16, 14.500, 8.500, 8.500, 0, SUN, 1.600) + ringi(16, 14.500, 8.500, 2.900, -26, PEARL, 1.100) + ringi(16, 14.500, 2.900, 8.300, 26, AURA, 1) + star5(16, 14.500, 5, 0, '#ffffff', 1.100) + c(16, 14.500, 1.500, AURA, 0),
 };
 
-export const GEAR_ICON = { sword, dagger, bow, staff, head, body, feet, acc };
+export const GEAR_ICON = { sword, dagger, bow, staff, bell: BELL_ICON, head, body, feet, acc };
 
 // ================================================================== 꾸미기
 const robe = (col, trim, o = {}) => {
@@ -277,6 +278,7 @@ export const COSTUME_ICON = {
     coins: () => l('M4 3c4 1 6 3 8 6M28 29c-3 0-5-1.5-6.5-4', INK, 3.3) + l('M4 3c4 1 6 3 8 6M28 29c-3 0-5-1.5-6.5-4', RED, 1.7) + [[21, 23, 6], [16, 17, 6.3], [11, 10.5, 6.5]].map(([x, y, r]) => c(x, y, r, '#e8b440') + `<circle cx="${x}" cy="${y}" r="${r - 1.7}" fill="none" stroke="#a87418" stroke-width="1"/>` + p(`M${x - 1.5} ${y - 1.5}h3v3h-3z`, '#5a3a12', 1) + l(`M${x - r * 0.6} ${y - r * 0.45}c.4-.8 1-1.4 1.8-1.8`, '#fff1b8', 1.3)).join('') + knot(6, 4, RED, 0.8),
   },
   weapon: {
+    lotus: lotusBell,
     plum: () => tilt(p('M13.8 20V0l2.5-5 2.5 5v20z', '#ffdce6') + f('M16.5-4.5L18.6.2V20h-2z', '#e79ab4', 0.75) + lb('M19 20c1.5-4-1-6 .5-10C20.3 6.5 18.5 4 20.5.5M19.2 11.5l4-3', '#7a4a34', 1.5) + p('M11 19.7h10v2.3H11z', '#7a4a34', 1.2) + grip('#c23a68', '#ffd0dc') + tassel(16, 30.5, 5.5, '#ff8fae', 3)) + flower(23.5, 13.5, 4, '#ff6f97') + flower(27.5, 6.8, 3, '#ffffff') + flower(18.5, 9, 2.7, '#ffb0c6') + flower(10.5, 21, 2.7, '#ff6f97'),
     phoenix: () => tilt(string('M17.5 1V31', '#ffd45a', 1.2) + [[0], [1]].map(([m]) => g(m ? 'translate(0 32) scale(1 -1)' : '', p('M6.5 15C1.5 12.5.8 7 3.5 2.5 4 5 5 6 6.5 6.5 5.8 2.7 7.5-.5 11-3c-.3 3 .3 4.5 1.7 5.5C14-.5 17-3 21.5-3 19-.5 18 1.5 17.5 4c-1 4.5-4.5 8-11 11z', '#ff8a2e', 1.4) + f('M7 13C3.7 11 3 8 3.8 5c.8 1.7 2 2.7 3.5 3 0-3 .7-5.3 2.7-7.7.2 2.3 1 4 2.5 4.9C14 2.5 16-.7 19-2c-1.5 1.7-2.2 3.5-2.7 5.5C15.5 7.5 12.5 10.5 7 13z', '#ffd45a') + l('M7.5 13.5C11 10 14 6.5 17-.5', '#d8402f', 1.5))).join('') + p('M4.5 12.5h5v7h-5z', LACQ, 1.2) + c(7, 16, 1.8, '#3fd0b8', 1)),
     lantern: () => lb('M4.5 31L15.5 5C16.3 2.5 20 1.5 23 3.5', '#8a5a34', 2.5) + l('M23 3.5v4', INK, 1.5) + e(23, 8.5, 4, 1.4, '#3a2418', 1.2) + p('M19 8.7c-3.5 2.5-3.5 11 0 13.5h8c3.5-2.5 3.5-11 0-13.5z', '#e2432e') + f('M16.6 15.5h12.8c0 2.8-.8 5.4-2.4 6.7h-8c-1.6-1.3-2.4-3.9-2.4-6.7z', '#2f5fc0') + l('M16.7 15.3h12.6', GOLD, 1.3) + e(22, 13, 2.2, 3, '#ffe9a0', 0) + l('M23 9.5v12.5M19.7 9.5c-1 3.5-1 8.5 0 12M26.3 9.5c1 3.5 1 8.5 0 12', INK, 0.8, 0.45) + e(23, 22.5, 4, 1.3, '#3a2418', 1.2) + tassel(23, 23.5, 6.5, GOLD, 3) + p('M8 19.5l4 1.7-1.3 3-4-1.7z', '#2f5fa8', 1.1),

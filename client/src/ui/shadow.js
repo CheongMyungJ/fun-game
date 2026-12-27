@@ -21,7 +21,7 @@ const MOOD = {
   market: ['#fff2d8', '#ff8a8a', '#4a1c58', '#c85a80', '#6c2c68'], paper: ['#ffffff', '#e8d8c0', '#4c4a5c', '#a8a0a0', '#5c5868'], mist: ['#fffaf0', '#f0a8a0', '#4a3a6c', '#b87a98', '#644a7c'], night: ['#f0f8ff', '#7ca0f0', '#1c2258', '#4c68c0', '#28388c'], dream: ['#fff0fc', '#c08af0', '#2c1458', '#7e50c0', '#442484'],
 };
 const SCENE = { sword: 'forge', anvil: 'forge', altar: 'altar', ssireum: 'market', fold: 'paper', horse: 'mist', wisp: 'night', turtle: 'water', dog: 'mist', tteok: 'hill' };
-const ATK = { swordsman: [['slashR', 0.6], ['slashL', 0.6], ['leapSmash', 0.95]], archer: [['shoot', 0.6], ['shoot2', 0.8], ['shoot', 0.6]], mage: [['castFwd', 0.65], ['castUp', 0.8], ['castFwd', 0.65]], assassin: [['stabR', 0.45], ['stabL', 0.45], ['crossSlash', 0.8]] };
+const ATK = { swordsman: [['slashR', 0.6], ['slashL', 0.6], ['leapSmash', 0.95]], archer: [['shoot', 0.6], ['shoot2', 0.8], ['shoot', 0.6]], mage: [['castFwd', 0.65], ['castUp', 0.8], ['castFwd', 0.65]], mudang: [['mBell', 0.6], ['mFan', 0.6], ['mTurn', 0.8]], assassin: [['stabR', 0.45], ['stabL', 0.45], ['crossSlash', 0.8]] };
 const INK = '#2a1024';
 
 // ---------------------------------------------------------------- 막에 비친 풍경

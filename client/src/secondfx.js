@@ -7,12 +7,13 @@ const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const yAt = (x, z) => Math.max(groundAt(x, z), 0);
 
-export const SECOND_WEAPONS = new Set(['glaive', 'spear', 'fan', 'chain']);
+export const SECOND_WEAPONS = new Set(['glaive', 'spear', 'fan', 'chain', 'flag']);
 export const PAL2 = {
   swordsman: { main: '#a8ecff', core: '#ffffff', edge: '#2a7ad8' },
   archer: { main: '#b8ffb0', core: '#ffffff', edge: '#0f9a5a' },
   mage: { main: '#c8fff0', core: '#ffffff', edge: '#2ab8a0' },
   assassin: { main: '#e0c8ff', core: '#ffffff', edge: '#7a3de0' },
+  mudang: { main: '#ffc24a', core: '#ffffff', edge: '#e8402a' },
 };
 export const SKILL_PAL2 = {
   sg_split: { main: '#9fe0ff', core: '#ffffff', edge: '#2a6ae0' }, sg_store: { main: '#ffd27a', core: '#ffffff', edge: '#ff8a1e' }, sg_ult: { main: '#c8f4ff', core: '#ffffff', edge: '#3a86ff' },

@@ -358,11 +358,11 @@ export function buildBody(spec) {
     ctx.coat = coat;
     // 앞섶: 허리에서 갈라져 아랫단으로 갈수록 벌어진다. 사이로 짙은 안감이 비친다
     if (s.trim) {
-      const w1 = s.open ?? (len > 0.5 ? 9 : 15), a0 = 80, tc = s.hem || s.trim, path = (sx) => Array.from({ length: 10 }, (_, i) => { const t = i / 9; return [(a0 + sx * (0.8 + w1 * Math.pow(t, 0.9))) * D2R, (m - 1) * (1 - t)]; });
+      const up = s.lining ? 0.006 : 0, w1 = s.open ?? (len > 0.5 ? 9 : 15), a0 = 80, tc = s.hem || s.trim, path = (sx) => Array.from({ length: 10 }, (_, i) => { const t = i / 9; return [(a0 + sx * (0.8 + w1 * Math.pow(t, 0.9))) * D2R, (m - 1) * (1 - t)]; });
       const lf = path(-1), rt = path(1);
-      B.gore(coat, lf, rt, s.lining || shade(c, -0.17, 0.42), { lift: 0.0025, nu: 4 });
-      B.band(coat, lf, 0.012, shade(tc, -0.04), { lift: 0.0055, sub: 1, skin: (v) => sk(v), line: false, edge: dark(tc) });
-      B.band(coat, rt, 0.014, tc, { lift: 0.0075, sub: 1, skin: (v) => sk(v), line: false, edge: dark(tc) });
+      B.gore(coat, lf, rt, s.lining || shade(c, -0.17, 0.42), { lift: 0.0025 + up, nu: 4 });
+      B.band(coat, lf, 0.012, shade(tc, -0.04), { lift: 0.0055 + up, sub: 1, skin: (v) => sk(v), line: false, edge: dark(tc) });
+      B.band(coat, rt, 0.014, tc, { lift: 0.0075 + up, sub: 1, skin: (v) => sk(v), line: false, edge: dark(tc) });
     }
   }
 
@@ -416,8 +416,8 @@ export function buildBody(spec) {
     } else if (kind === 'wide') {
       // 넓은 소매(도포·저고리): 손목으로 갈수록 넓어진다
       const cf = s.cuff || s.trim || top;
-      pts = [...cap(0.051, top), [ySh - 0.14, 0.052, 0.057], [yEl + 0.045, 0.053, 0.06], [yEl, 0.052, 0.061], [yEl - 0.055, 0.058, 0.071],
-        [yWr + 0.06, 0.063, 0.088, top2], [yWr + 0.03, 0.063, 0.092], [yWr + 0.03, 0.064, 0.093, cf], [yWr + 0.004, 0.063, 0.092], [yWr + 0.003, 0.055, 0.084, shade(top, -0.22, 0.45)]];
+      pts = [...cap(0.051, top), [ySh - 0.14, 0.052, 0.057], [yEl + 0.045, 0.053, 0.06], [yEl, 0.052, 0.061], ...(s.stripes ? [[yEl - 0.034, 0.053, 0.066]] : [[yEl - 0.055, 0.058, 0.071]]),
+        ...(s.stripes && kind === 'wide' ? s.stripes.flatMap((c, i, A) => { const y = (t) => lerp(yEl - 0.034, yWr + 0.034, t), r = (t) => lerp(0.053, 0.063, t); return [[y(i / A.length), r(i / A.length), r(i / A.length) * 1.24 + 0.014 * (i / A.length), c], [y((i + 1) / A.length), r((i + 1) / A.length), r((i + 1) / A.length) * 1.24 + 0.014 * ((i + 1) / A.length)]]; }) : [[yWr + 0.06, 0.063, 0.088, top2]]), [yWr + 0.03, 0.063, 0.092], [yWr + 0.03, 0.064, 0.093, cf], [yWr + 0.004, 0.063, 0.092], [yWr + 0.003, 0.055, 0.084, shade(top, -0.22, 0.45)]];
     } else {
       // 좁은 소매 + 토시: 세모근이 몸통에서 이어져 나오고, 팔꿈치에서 가늘어졌다가 아래팔이 살짝 부푼다
       const br = s.bracer || top2, u = (t) => lerp(ySh, yEl, t), f = (t) => lerp(yEl, yWr, t);

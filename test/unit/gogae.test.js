@@ -13,7 +13,7 @@ import { gogaeState, restoreGogae, gogaeCheat } from '../../server/game/gogae.js
 import { damagePlayer } from '../../server/game/combat.js';
 
 const gg = (p, s) => p.out.filter((m) => m.t === 'gg' && m.s === s), last = (p, s) => gg(p, s).at(-1);
-const start = (n = 1, lv = 45, k = 1) => { const s = new Sim(), ps = Array.from({ length: n }, (_, i) => s.join(['swordsman', 'archer', 'mage', 'assassin'][i % 4], lv, [900 + i * 2, 900])); for (const p of ps) p.graceUntil = 1e18; s.run(0.3); return { s, ps, p: ps[0], k }; };
+const start = (n = 1, lv = 45, k = 1) => { const s = new Sim(), ps = Array.from({ length: n }, (_, i) => s.join(['swordsman', 'archer', 'mage', 'assassin', 'mudang'][i % 5], lv, [900 + i * 2, 900])); for (const p of ps) p.graceUntil = 1e18; s.run(0.3); return { s, ps, p: ps[0], k }; };
 const go = (f, k) => { if (k > 1) gogaeCheat(f.s.w, f.p, [k]); else f.s.send(f.p, { t: 'gg', a: 'go' }); f.s.run(0.1); assert.ok(f.p.run?.gg, '고개로 들어갔다'); return f; };
 const picks = (f) => { for (let r = 0; r < 40; r++) { const l = f.ps.filter((p) => p.mem?.ch); if (!l.length) return; for (const p of l) f.s.send(p, { t: 'trialPick', id: p.mem.ch[0] }); f.s.run(0.06); } };
 const till = (f, st, sec = 12) => { for (let i = 0; i < sec * 20 && f.p.run?.state !== st; i++) f.s.run(0.05); assert.equal(f.p.run?.state, st); };

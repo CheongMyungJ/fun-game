@@ -32,6 +32,7 @@
 // 레벨 20에 얻는 둘째 무기와 그 기술은 awaken.js 에 있다.
 import { AWAKEN, AWAKEN_SKILLS, SECOND_BASIC } from './awaken.js';
 import { FORM_KIT, FORM_SKILLS } from './beast.js';
+import { MU_SKILLS, MU_CLASS } from './mudang.js';
 
 export const SKILLS = {
   // ------------------------------------------------------------ 검객
@@ -228,6 +229,7 @@ export const SKILLS = {
     desc: '달빛 아래 여러 그림자로 나뉘어 둘레의 적을 난도질한다. 쓰는 동안 무적.',
   },
 
+  ...MU_SKILLS,
   ...AWAKEN_SKILLS,
 };
 
@@ -279,6 +281,7 @@ export const CLASSES = {
     ],
     skills: ['as_stab', 'as_flurry', 'as_stealth', 'as_storm', 'as_decoy', 'as_exec'], ult: 'as_ult',
   },
+  mudang: MU_CLASS,
 };
 export const CLASS_IDS = Object.keys(CLASSES);
 

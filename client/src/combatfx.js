@@ -11,6 +11,7 @@ import { throwAnchor, whirl, dropRock, rockHit } from './reedfx.js';
 import { groundAt } from './engine/terrain.js';
 import { diveKind, skyDive, shadeDive, starDive, undive, playGrow, capFall } from './mirifx.js';
 import { start2, hit2, lead2, storeBurst, SECOND_WEAPONS, PAL2, SKILL_PAL2 } from './secondfx.js';
+import { startGod, hitGod, echoGod, tickGods, GOD_SKILL_PAL } from './gods/godfx.js';
 import { strike, feel, critPop, launch, predictArea, predictShot, takePredicted, noteServed, learnDamage, powerFromKey, stopOf, matOf, buzz, aimHeight, cutsNow, isMelee, HIT_SOUND } from './impact.js';
 
 // 직업별 기본 색(심·몸·가장자리)과 기술별 색
@@ -19,6 +20,7 @@ const PAL = {
   archer: { main: '#c9ff7a', core: '#ffffff', edge: '#0f9a52' },
   mage: { main: '#bfeaff', core: '#ffffff', edge: '#49a8ff' },
   assassin: { main: '#d9b8ff', core: '#ffffff', edge: '#8a3df0' },
+  mudang: { main: '#ff9ad0', core: '#ffffff', edge: '#d6368f' },
 };
 // 부적으로 맞은 자리의 색. 내가 쓴 무늬에 따라 바뀐다(talfx.js)
 export const TAL_PAL = { main: '#ffd27a', core: '#ffffff', edge: '#ff7a3c' };
@@ -46,7 +48,7 @@ const SKILL_PAL = {
   fx_thunder: { main: '#ffe94a' }, fx_echo: { main: '#a8f0ff' }, fx_gale: { main: '#b8ffd8' }, fx_thorn: { main: '#c8ff8a' }, fx_burst: { main: '#ff9a5a' }, fx_foxfire: { main: '#7ad8ff' },
   fx_parry: { main: '#ffe08a', core: '#ffffff' }, fx_orb: { main: '#bfe8ff', core: '#ffffff' }, fx_trap: { main: '#ffe07a' }, fx_peck: { main: '#ffd890' }, fx_well: { main: '#8fb8ff' }, fx_decoy: { main: '#b89aff' },
 };
-Object.assign(SKILL_PAL, SKILL_PAL2);
+Object.assign(SKILL_PAL, SKILL_PAL2, GOD_SKILL_PAL);
 const BEAST_PAL = { main: '#ffb060', core: '#fff3d8', edge: '#e8541a' };
 const FINISH = { main: '#ffb49a', core: '#fff6ee', edge: '#ff3b2a' };      // 검객 연속기의 마지막 내려베기
 const CUTTABLE = '#2fa8ff';      // 도중에 끊을 수 있는 큰 기술의 예고 색
@@ -64,6 +66,7 @@ export function fanYaws(r, n = 1, spreadDeg = 0) {
   return out;
 }
 
+const SECOND_FX = { start: start2, hit: hit2, lead: lead2 }, GOD_FX = { start: startGod, hit: hitGod, lead: (w, hit) => (hit.shape === 'arc' ? 0.075 : hit.shape === 'circle' ? 0.04 : 0) };
 // 플레이어 동작 연출. d: 지면 조준 거리
 export function playAction(game, ent, cls, action, r, d) {
   const { fx, ents, sfx, cam } = game;
@@ -71,6 +74,7 @@ export function playAction(game, ent, cls, action, r, d) {
   ent.model.play(action.anim, action.dur);
   const id = action.id, basic = !!action.basic, step = action.step || 0;
   const weapon = cls.weapon, two = SECOND_WEAPONS.has(weapon);
+  const own = weapon === 'bell' || weapon === 'flag' ? GOD_FX : two ? SECOND_FX : null;      // 연출을 따로 맡은 무기
   const pal = SKILL_PAL[id] || (weapon === 'claw' ? BEAST_PAL : 0) || (weapon === 'sword' && basic && action.anim === 'slashDown' ? FINISH : (two ? PAL2 : PAL)[cls.id]) || PAL.swordsman;
   const kind = action.fx?.kind || (weapon === 'bow' ? 'arrow' : weapon === 'staff' ? 'bolt' : 'melee');
   const mine = !!ent.isMe;
@@ -103,7 +107,7 @@ export function playAction(game, ent, cls, action, r, d) {
 
   // ---- 시작할 때의 연출
   if (action.swap !== undefined) playSwap(game, ent, action, pal, near);
-  if (two && start2(game, ent, action, kind, r, gx, gz, pal, play)) { /* 둘째 무기는 secondfx.js 가 맡는다 */ } else if (action.art) playArtStart(game, ent, action, kind, r, gx, gz, pal, play);
+  if (own?.start(game, ent, action, kind, r, gx, gz, pal, play)) { /* 둘째 무기는 secondfx.js, 무당은 gods/godfx.js 가 맡는다 */ } else if (action.art) playArtStart(game, ent, action, kind, r, gx, gz, pal, play);
   else if (kind === 'blink') {
     const sx = ent.x, sy = ent.y, sz = ent.z;
     fx.smoke(sx, sy, sz, { color: pal.main, n: 6, life: 0.45, size: 0.7 });
@@ -155,8 +159,8 @@ export function playAction(game, ent, cls, action, r, d) {
     // 내 공격은 서버 답을 기다리지 않고 닿는 순간 바로 반응한다
     if (mine && hit.shape !== 'proj') ents.schedule(ent, hit.t, () => predictArea(game, ent, action, hit, i, r, gx, gz, pal, tok));
     // 베기 궤적은 칼이 지나가는 순간에 맞춰 판정보다 조금 먼저 그린다
-    ents.schedule(ent, two ? Math.max(0, hit.t - lead2(weapon, hit)) : hit.shape === 'arc' ? Math.max(0, hit.t - (weapon === 'dagger' ? 0.04 : 0.075)) : hit.t, () => {
-      if (two && hit2(game, ent, action, kind, hit, i, r, gx, gz, pal, step)) return;
+    ents.schedule(ent, own ? Math.max(0, hit.t - (own.lead(weapon, hit))) : hit.shape === 'arc' ? Math.max(0, hit.t - (weapon === 'dagger' ? 0.04 : 0.075)) : hit.t, () => {
+      if (own?.hit(game, ent, action, kind, hit, i, r, gx, gz, pal, step)) return;
       const x = ent.x, y = ent.y, z = ent.z;
       if (hit.shape === 'arc') {
         const flip = (step + i) % 2 === 1;
@@ -662,6 +666,10 @@ export function playPerk(game, ent, m) {
   else if (m.f === 'orb') game.arts.onOrb(m);
   else if (m.f === 'peck') game.arts.onPeck(m);
   else if (m.f === 'decoy') game.arts.onDecoyEnd(m);
+  else if (m.f === 'godecho') echoGod(game, m);
+  else if (m.f === 'jin') game.arts.stand.jin(m);
+  else if (m.f === 'dollhit') game.arts.stand.hurt(m);
+  else if (m.f === 'dollburst') game.arts.stand.burst(m);
   else if (m.f === 'talbolt') game.brush.fx.strike(m);
   else if (m.f === 'charm') game.brush.fx.charm(ent, m);
   else if (m.f === 'dig') { fx.dust(m.x, y, m.z, { n: 12, size: 0.6, speed: 3, ring: 0.4, color: '#a8875e', color2: '#d8bd92' }); fx.shards(m.x, y + 0.2, m.z, { color: '#7a5a3a', color2: '#c8a878', n: 14, speed: 5.5, size: 0.18, gravity: 14, life: 0.7 }); fx.glints(m.x, y + 0.6, m.z, { color: '#ffe08a', n: 12, rad: 0.7, life: 0.9, rise: 2.2 }); sfx.play('dig'); }
@@ -765,7 +773,7 @@ export function playHit(game, m) {
   } else if (mine) {
     if (!pre && !perk) noteServed(g, m.k);
     if (pre && !crit) learnDamage(game, g, pre.mult, m.d);
-    const cls = game.player.cls || CLASSES[me.classId], pal = SKILL_PAL[m.k] || (me.beast === 'beom' ? BEAST_PAL : (me.two ? PAL2 : PAL)[me.classId]), melee = isMelee(cls) && !perk && dist < 7;
+    const cls = game.player.cls || CLASSES[me.classId], pal = SKILL_PAL[m.k] || (me.beast === 'beom' ? BEAST_PAL : (me.two ? PAL2 : PAL)[me.classId]), melee = isMelee(cls) && !perk && m.k !== 'mb_ult' && dist < 7;
     if (!pre) {
       const cuts = cutsNow(game, m.k);
       strike(game, g, { dx, dz, p, color: pal.main, core: pal.core, cuts, mine: true, melee });

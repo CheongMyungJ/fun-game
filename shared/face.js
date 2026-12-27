@@ -52,6 +52,7 @@ const CLASS_FACE = {
   archer: { sex: 1, eye: 0, eyeC: 1, hair: 1, bang: 1, hairC: 1 },
   mage: { sex: 0, shape: 0, eye: 0, eyeC: 2, hair: 2, bang: 2, hairC: 2 },
   assassin: { sex: 1, eye: 0, eyeC: 3, brow: 1, hair: 1, bang: 1, hairC: 3 },
+  mudang: { sex: 1, eye: 0, eyeC: 0, hair: 4, bang: 0, hairC: 0 },
 };
 // 이 사람이 아직 고르지 않았을 때 보여 줄 첫 값. skin: 이름에서 정해지는 본디 피부색(0~3)
 export function defaultFace(classId, skin = 0) {

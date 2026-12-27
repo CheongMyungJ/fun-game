@@ -49,7 +49,7 @@ const steel = (B, T, st, n) => B.add(pathBlade(smoothSt(st, n), T.metal, T.metal
 const shine = (G, T, st, n, k = 0.4) => G.add(pathBlade(smoothSt(st.map(([y, z, a, b, t], i) => [y, z, a * (i === 0 || i === st.length - 1 ? 0.1 : k), b * (i === 0 || i === st.length - 1 ? 0.1 : k), t * 1.25]), n), T.glow, T.glow, T.glow), null);
 
 // ------------------------------------------------------------------ 긴 자루
-function pole(B, T, z0, z1, { r = 0.0165, rings = 0, wrap = [[-0.12, 0.12]], foot = true, col = T.wood, wob = 0 } = {}) {
+export function poleShaft(B, T, z0, z1, { r = 0.0165, rings = 0, wrap = [[-0.12, 0.12]], foot = true, col = T.wood, wob = 0 } = {}) {
   const pts = [];
   for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push({ p: [Math.sin(u * 7) * wob, g + Math.cos(u * 5) * wob, z0 + (z1 - z0) * u], r: r + (wob && i % 3 === 1 ? 0.004 : 0), col: mix(col, shade(col, 0.1), u) }); }
   B.sweep(pts, { seg: 8, ref: [1, 0, 0], capStart: 'round', capEnd: 'flat' });
@@ -92,7 +92,7 @@ const spur = (B, T, y, z, len, up) => B.add(pathBlade(smoothSt([[y, z, 0.02, 0.0
 function moon(id, more) {
   return (B, G, T, k) => {
     const st = scale2(MOON[id] || MOON[4], k, 1);
-    pole(B, T, -0.72, 1.0, id === 1 ? { wob: 0.005, wrap: [[-0.1, 0.1]] } : { rings: id >= 3 ? 2 : 1, wrap: [[-0.12, 0.12], [0.42, 0.56]] });
+    poleShaft(B, T, -0.72, 1.0, id === 1 ? { wob: 0.005, wrap: [[-0.1, 0.1]] } : { rings: id >= 3 ? 2 : 1, wrap: [[-0.12, 0.12], [0.42, 0.56]] });
     collar(B, T, 0.99, id >= 4 ? 1.35 : 1.1);
     steel(B, T, st, 16);
     if (T.glow) shine(G, T, st, 14, 0.34);
@@ -165,7 +165,7 @@ const GLAIVE = {
 const LEAF = (w, z1, belly = 0.32) => [[0, 1.3, 0.016, 0.016, 0.026], [0, 1.3 + (z1 - 1.3) * belly, w, w, 0.024], [0, 1.3 + (z1 - 1.3) * 0.68, w * 0.62, w * 0.62, 0.017], [0, z1, 0.001, 0.001, 0.002]];
 function lance(w, z1, belly, opts, more) {
   return (B, G, T, k) => {
-    pole(B, T, -0.62, 1.3, { r: 0.015, wrap: [[-0.12, 0.12]], ...opts });
+    poleShaft(B, T, -0.62, 1.3, { r: 0.015, wrap: [[-0.12, 0.12]], ...opts });
     collar(B, T, 1.28, 0.95);
     const st = scale2(LEAF(w, z1, belly), k, 1.3);
     steel(B, T, st, 12);
@@ -232,7 +232,7 @@ const SPEAR = {
 
 // ------------------------------------------------------------------ 부채
 // 활짝 펼친 접부채. inner/outer: 종이 색, rim: 테, rib: 살, blade: 살 끝의 칼날 길이
-function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0, spots = null, stars = null, lights = null, glowRim = false, wavy = 0 }) {
+export function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0, spots = null, stars = null, lights = null, glowRim = false, wavy = 0, airy = false }) {
   return (B, G, T, k) => {
     const R = r1 * k, P = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
     B.rod(0.012, 0.015, -0.05, 0.05, 8, rib, { pos: [0, g, 0] });
@@ -241,6 +241,7 @@ function fan({ N = 9, r1 = 0.36, span = 2.15, inner, outer, rim, rib, blade = 0,
       const s = new THREE.BufferGeometry(), q = [P(a0, ra), P(a1, ra), P(a1, rb), P(a0, rb)], v = [];
       for (const sx of [1, -1]) for (const id of sx > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) v.push(sx * x + (id === 0 || id === 3 ? 0.006 : -0.006), g + q[id][0], 0.03 + q[id][1]);
       s.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); s.computeVertexNormals();
+      if (airy) { const nr = s.attributes.normal, m = (a0 + a1) / 2; for (let i = 0; i < nr.count; i++) { const v = new THREE.Vector3(nr.getX(i) * 0.42, nr.getY(i) + Math.sin(m) * 0.9, nr.getZ(i) + Math.cos(m) * 0.9).normalize(); nr.setXYZ(i, v.x, v.y, v.z); } }      // 얇은 종이: 어느 쪽에서 보아도 빛이 비쳐 환하다
       Bq.add(s, col);
     };
     for (let i = 0; i < N; i++) {

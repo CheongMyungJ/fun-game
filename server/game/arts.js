@@ -1,4 +1,4 @@
-// 때리고 끝나지 않는 기술의 뒷일: 자리에 남는 것(덫, 태극 소용돌이, 결계, 돌개바람, 꽂힌 창), 몸에 두르는 것(되받아치기, 춤추는 칼, 매, 꽃보라, 벼르기), 분신, 저승 사슬, 신명
+// 때리고 끝나지 않는 기술의 뒷일(무당의 것은 godarts.js): 자리에 남는 것(덫, 태극 소용돌이, 결계, 돌개바람, 꽂힌 창), 몸에 두르는 것(되받아치기, 춤추는 칼, 매, 꽃보라, 벼르기), 분신, 저승 사슬, 신명
 //   기술의 값은 classes.js 와 awaken.js 의 art. 자리에 남는 것은 world.zones 에 있고 zone/zoneEnd 로 알린다
 import { COMBAT, SPIRIT, STAMINA_MAX } from '../../shared/constants.js';
 import { ST_STUN } from '../../shared/protocol.js';
@@ -9,6 +9,7 @@ import { engage, killMonster, stunMonster, cutAttack, monsterOk } from './monste
 import { createPawn, removePawn } from './pawns.js';
 import { countDeed } from './deeds.js';
 import { hitFoe, duelOpponent, chill } from './combat.js';
+import { castGodArt, updateGodZone, updateGods, clearGods, dollCut } from './godarts.js';
 import { r2 } from './util.js';
 
 // ---------------------------------------------------------------- 신명: 솜씨를 부리면 쌓이고, 쌓인 만큼 사냥의 벌이가 는다
@@ -40,9 +41,9 @@ export function hitArt(world, p, m, mult, name, o = {}) {
   engage(world, m, p);
   world.sendNear(m, msg);
 }
-const boom = (world, p, x, z, rad, mult, name, o) => { for (const m of foesNear(world, p, x, z, rad)) hitArt(world, p, m, mult, name, o); };
+export const boom = (world, p, x, z, rad, mult, name, o) => { for (const m of foesNear(world, p, x, z, rad)) hitArt(world, p, m, mult, name, o); };
 // 둘레의 몬스터와, 겨루는 중이면 그 상대까지
-function foesNear(world, p, x, z, rad) {
+export function foesNear(world, p, x, z, rad) {
   const out = monstersNear(world, p, x, z, rad), q = p.duel ? duelOpponent(world, p) : null;
   if (q && Math.hypot(q.x - x, q.z - z) <= rad + 0.45) out.push(q);
   return out;
@@ -51,6 +52,7 @@ function foesNear(world, p, x, z, rad) {
 // ---------------------------------------------------------------- 시전
 export function castArt(world, p, a, r, gx, gz, seq) {
   const art = a.art, now = world.now;
+  if (castGodArt(world, p, a, r, gx, gz, seq)) return;
   if (art.k === 'parry') p.parry = { from: now + art.t0 * 1000 - 40, until: now + art.t1 * 1000 + 120, art, k: a.id };
   else if (art.k === 'orbs') {
     p.orbs = { n: art.n, until: now + art.dur * 1000, mult: art.mult, cut: art.cut || 0, at: 0 };
@@ -82,15 +84,16 @@ export function castArt(world, p, a, r, gx, gz, seq) {
 
 // ---------------------------------------------------------------- 자리에 남는 것
 let zoneId = 1;
-function addZone(world, p, art, x, z, r) {
+// o: 더 적어 둘 것(기의 빛깔 c)
+export function addZone(world, p, art, x, z, r, o) {
   const now = world.now;
-  const zone = { ...(art.speed ? { vx: Math.sin(r) * art.speed, vz: Math.cos(r) * art.speed } : null), id: zoneId++, k: art.k, p, grid: gridOf(world, p), x, z, art, from: now + (art.arm || 0) * 1000, until: now + ((art.arm || 0) + art.dur) * 1000, next: 0 };
+  const zone = { ...(art.speed ? { vx: Math.sin(r) * art.speed, vz: Math.cos(r) * art.speed } : null), id: zoneId++, k: art.k, p, grid: gridOf(world, p), x, z, art, from: now + (art.arm || 0) * 1000, until: now + ((art.arm || 0) + art.dur) * 1000, next: 0, ...o };
   world.zones.push(zone);
   world.sendAt(zone.grid, x, z, zoneMsg(zone));
 }
-const zoneMsg = (z) => ({ t: 'zone', id: z.id, k: z.k, o: z.p.id, x: r2(z.x), z: r2(z.z), rad: z.k === 'trap' ? z.art.boom : z.art.rad, arm: z.art.arm || 0, until: z.until, ...(z.vx !== undefined ? { vx: r2(z.vx), vz: r2(z.vz) } : null) });
+const zoneMsg = (z) => ({ t: 'zone', id: z.id, k: z.k, o: z.p.id, x: r2(z.x), z: r2(z.z), rad: z.k === 'trap' ? z.art.boom : z.art.rad, arm: z.art.arm || 0, until: z.until, ...(z.vx !== undefined ? { vx: r2(z.vx), vz: r2(z.vz) } : null), ...(z.c !== undefined ? { c: z.c } : null) });
 // b: 터지며 끝났으면 1
-function endZone(world, z, b) {
+export function endZone(world, z, b) {
   const i = world.zones.indexOf(z);
   if (i >= 0) world.zones.splice(i, 1);
   world.sendAt(z.grid, z.x, z.z, { t: 'zoneEnd', id: z.id, b });
@@ -100,6 +103,7 @@ function updateZone(world, zn, now, dt) {
   const { p, art } = zn;
   if (p.gone || gridOf(world, p) !== zn.grid) return endZone(world, zn, 0);
   if (now < zn.from) return;
+  if (updateGodZone(world, zn, now)) return;
   if (zn.k === 'trap') {
     if (now >= zn.until) return endZone(world, zn, 0);
     if (!foesNear(world, p, zn.x, zn.z, art.rad).some((m) => m.isPlayer || (!m.def.flee && m.state !== 'return'))) return;
@@ -291,7 +295,7 @@ export function guardCut(world, p) {
   let k = 1;
   if (world.now < p.wardUntil) k *= 1 - p.wardCut;
   if (p.orbs?.cut && world.now < p.orbs.until) k *= 1 - p.orbs.cut;
-  return k;
+  return k * dollCut(world, p);
 }
 
 export function updateArts(world, now, dt) {
@@ -300,11 +304,12 @@ export function updateArts(world, now, dt) {
     if (p.hawk) updateHawk(world, p, now);
     if (p.orbs && now >= p.orbs.until) p.orbs = null;
     if (p.store && now >= p.store.until) burstStore(world, p);
+    if (p.doll || p.gods) updateGods(world, p, now);
   }
 }
 // 쓰러지거나 다른 공간으로 옮겨 갈 때
 export function clearArts(world, p) {
-  if (p.orbs || p.hawk || p.store) world.sendNear(p, { t: 'art', id: p.id, k: '', n: 0, until: 0 });
+  if (clearGods(p) || p.orbs || p.hawk || p.store) world.sendNear(p, { t: 'art', id: p.id, k: '', n: 0, until: 0 });
   p.parry = p.orbs = p.hawk = p.store = null;
   for (const z of world.zones.filter((o) => o.p === p)) endZone(world, z, 0);
 }

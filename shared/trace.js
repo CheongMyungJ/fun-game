@@ -71,7 +71,7 @@ export const SOUL_BUFF = { id: 'soul', name: '넋의 배웅', min: 15, buff: { a
 // ---------------------------------------------------------------- 있었던 일과 이야기
 // chron 한 줄: { k 무엇, id 캐릭터, n 이름, c 직업, lv, at, a·b 곁말, w 같이한 이들의 이름, h 들려준 수 }
 export const CHRON = { max: 90, each: 14, keep: 30 * 86400e3, tip: 25, tips: 20, buff: { id: 'teller', name: '이야기의 여운', min: 30, buff: { xp: 0.05 } } };      // each 종류마다 남기는 수, tip 이야기 한 번에 주인공이 받는 값, tips 그 이야기로 받는 가장 많은 번수
-const KIND = { swordsman: '칼 쓰는', archer: '활 쏘는', mage: '도 닦는', assassin: '그림자 밟는' };
+const KIND = { swordsman: '칼 쓰는', archer: '활 쏘는', mage: '도 닦는', assassin: '그림자 밟는', mudang: '신을 부르는' };
 export function whenWord(ms) {
   const d = Math.floor(ms / 86400e3);
   return ms < 3600e3 ? '바로 조금 전' : ms < 86400e3 ? '바로 오늘' : d < 2 ? '어제' : d < 3 ? '그제' : d < 7 ? `${['사흘', '나흘', '닷새', '엿새'][d - 3]} 전` : d < 14 ? '지난주' : '한참 전';

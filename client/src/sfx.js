@@ -217,6 +217,25 @@ export class Sfx {
       case 'swingBig': N('bandpass', 380, 2400, 0.24, 0.42, 0.9); N('bandpass', 900, 4200, 0.16, 0.16, 1.4, 0.06); T('sine', 150, 70, 0.16, 0.12, 0.05); break;
       case 'stab': N('bandpass', 2200, 5600, 0.08, 0.3, 1.6); N('highpass', 5000, 8000, 0.05, 0.08, 0.7, 0.02); break;
       case 'thrust': N('bandpass', 1200, 4600, 0.09, 0.34, 1.3); N('highpass', 3600, 7600, 0.07, 0.1, 0.7, 0.02); T('sine', 240, 110, 0.07, 0.07); break;
+      // ---- 무당: 방울, 북과 장구, 신들의 기척
+      case 'mbell': for (let i = 0; i < 6; i++) { const f = 2350 + ((i * 617) % 1300), d = i * 0.026; T('triangle', f, f * 0.996, 0.2 - i * 0.016, 0.052, d); T('sine', f * 1.52, f * 1.51, 0.12, 0.022, d); N('highpass', 6200, 8200, 0.02, 0.05, 0.8, d); } break;
+      case 'mbellRun': for (let i = 0; i < 14; i++) { const f = 2100 + ((i * 733) % 1700), d = i * 0.034; T('triangle', f, f * 0.996, 0.18, 0.044, d); T('sine', f * 1.52, f * 1.51, 0.1, 0.018, d); if (i % 2) N('highpass', 6000, 8400, 0.022, 0.05, 0.8, d); } break;
+      case 'bigGod': [147, 220, 294, 440].forEach((f, i) => { T('sawtooth', f, f * 1.004, 0.9, 0.05, i * 0.03); T('sine', f, f, 1.2, 0.09, i * 0.03); }); T('sine', 96, 40, 0.6, 0.5); N('bandpass', 600, 2600, 0.5, 0.16, 0.8); break;
+      case 'fullGod': [1175, 1568, 1760, 2349].forEach((f, i) => { T('sine', f, f, 0.7, 0.08, i * 0.06); T('triangle', f * 2.01, f * 2, 0.3, 0.02, i * 0.06); }); break;
+      case 'godBlade': N('bandpass', 420, 3000, 0.26, 0.42, 0.9); N('highpass', 3200, 7000, 0.2, 0.12, 0.8, 0.05); T('triangle', 2480, 2300, 0.34, 0.05, 0.05); T('triangle', 3710, 3500, 0.24, 0.03, 0.05); T('sine', 130, 56, 0.24, 0.3, 0.04); break;
+      case 'buk': T('sine', 118, 58, 0.42, 0.62); T('triangle', 190, 90, 0.12, 0.2); N('lowpass', 900, 160, 0.12, 0.34, 0.8); break;
+      case 'bukTap': T('sine', 236, 168, 0.11, 0.26); N('bandpass', 1500, 900, 0.05, 0.26, 1.6); break;
+      case 'janggu': [0, 0.13, 0.2, 0.33].forEach((d, i) => { if (i % 2) { T('sine', 330, 250, 0.09, 0.2, d); N('bandpass', 2300, 1500, 0.04, 0.24, 1.6, d); } else { T('sine', 124, 66, 0.3, 0.5, d); N('lowpass', 700, 180, 0.09, 0.22, 0.8, d); } }); break;
+      case 'kids': for (let i = 0; i < 5; i++) { const f = 760 + ((i * 397) % 380), d = i * 0.085; T('triangle', f, f * 1.34, 0.07, 0.06, d); T('sine', f * 2.02, f * 2.6, 0.06, 0.02, d); N('bandpass', 2600, 3400, 0.05, 0.03, 2, d); } break;
+      case 'dragon': T('sawtooth', 104, 62, 1.1, 0.16); T('sawtooth', 157, 92, 1.0, 0.09, 0.03); T('sine', 420, 230, 0.9, 0.06, 0.05); N('bandpass', 380, 900, 1.0, 0.3, 0.7); N('highpass', 1800, 3600, 0.8, 0.07, 0.6, 0.1); break;
+      case 'wave': N('lowpass', 500, 1900, 0.3, 0.32, 0.7); N('highpass', 2200, 4600, 0.26, 0.08, 0.6, 0.05); break;
+      case 'waveBig': N('lowpass', 1700, 260, 0.7, 0.6, 0.7); N('highpass', 1500, 4800, 0.6, 0.14, 0.6, 0.04); T('sine', 92, 38, 0.4, 0.42); break;
+      case 'straw': N('highpass', 2600, 4600, 0.09, 0.2, 0.7); N('bandpass', 1300, 2400, 0.08, 0.2, 1.4, 0.05); N('highpass', 3200, 5200, 0.07, 0.13, 0.7, 0.12); break;
+      case 'dollPop': N('bandpass', 900, 2600, 0.12, 0.42, 0.9); N('highpass', 3000, 6200, 0.24, 0.18, 0.7, 0.06); T('sine', 210, 70, 0.22, 0.4); for (let i = 0; i < 4; i++) T('triangle', 2900 + i * 330, 2500, 0.05, 0.04, 0.12 + i * 0.025); break;
+      case 'silk': N('bandpass', 700, 2200, 0.2, 0.3, 0.8); N('highpass', 2800, 5400, 0.16, 0.1, 0.6, 0.05); N('bandpass', 1400, 900, 0.12, 0.12, 1.1, 0.14); break;
+      case 'pole': T('sine', 176, 62, 0.2, 0.5); N('lowpass', 1500, 260, 0.12, 0.4, 0.8); N('bandpass', 900, 2100, 0.24, 0.16, 0.9, 0.06); break;
+      case 'jakdu': T('triangle', 1860, 1780, 0.8, 0.07); T('triangle', 2790, 2700, 0.6, 0.045, 0.02); T('sine', 5120, 5000, 0.4, 0.02, 0.03); N('highpass', 3600, 7600, 0.4, 0.16, 0.8); N('bandpass', 600, 1400, 0.2, 0.2, 1); break;
+      case 'draw': for (let i = 0; i < 5; i++) N('bandpass', 1500 + i * 200, 2600, 0.06, 0.2, 1.2, i * 0.045); [784, 1047, 1319, 1568].forEach((f, i) => T('sine', f, f, 0.6, 0.09, 0.36 + i * 0.05)); break;
       case 'gust': N('bandpass', 420, 1500, 0.26, 0.34, 0.7); N('highpass', 1800, 4200, 0.18, 0.07, 0.6, 0.04); break;
       case 'chain': for (let i = 0; i < 6; i++) { T('triangle', 3100 + ((i * 733) % 900), 2500, 0.035, 0.06, i * 0.045); N('highpass', 5200, 7600, 0.03, 0.09, 0.8, i * 0.045); } N('bandpass', 700, 2600, 0.24, 0.18, 1); break;
       case 'chainSwing': N('bandpass', 620, 2900, 0.16, 0.3, 1.1); for (let i = 0; i < 3; i++) { T('triangle', 3300 + i * 260, 2600, 0.03, 0.045, 0.02 + i * 0.05); N('highpass', 5600, 7800, 0.025, 0.06, 0.8, 0.02 + i * 0.05); } break;

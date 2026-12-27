@@ -3,6 +3,7 @@
 import { newCharacterData, createPlayer } from './player.js';
 import { handleCast, handleDodge } from './combat.js';
 import { ringAction } from './bimu.js';
+import { godsFull } from './godarts.js';
 import { gridOf } from './aoi.js';
 import { CLASSES, kitOf } from '../../shared/classes.js';
 import { inShape } from '../../shared/geom.js';
@@ -126,13 +127,14 @@ function cast(world, p, a, r, d, foe) {
 }
 
 // ---------------------------------------------------------------- 무엇을 할까
-const worth = (a) => a.hits.reduce((n, h) => n + h.mult * (h.n || 1) * (h.shape === 'circle' && a.hits.length > 2 ? 0.8 : 1), 0) + (a.art?.mult || 0) * ({ orbs: 5, hawk: 7, well: 4, twister: 4, bloom: 6, pin: 3, decoy: 0.7 }[a.art?.k] || 1) + (a.stealth ? 1.6 : 0) + (a.buff ? 0.8 : 0) + (a.art?.k === 'ward' ? 2.6 : a.art?.k === 'store' ? 2.8 : 0);
+const worth = (a) => ({ gut: 2.4, draw: 1.8 }[a.art?.k] || 0) + a.hits.reduce((n, h) => n + h.mult * (h.n || 1) * (h.shape === 'circle' && a.hits.length > 2 ? 0.8 : 1), 0) + (a.art?.mult || 0) * ({ orbs: 5, hawk: 7, well: 4, twister: 4, bloom: 6, pin: 3, decoy: 0.7, doll: 1, pole: 5, reap: 1 }[a.art?.k] || 1) + (a.stealth ? 1.6 : 0) + (a.buff ? 0.8 : 0) + (a.art?.k === 'ward' ? 2.6 : a.art?.k === 'store' ? 2.8 : 0);
+const lit = (p, a, now) => !!p.gods && now < p.gods.until && p.gods.l.includes(a.god);
 function options(world, p, foe, at, d, now) {
   const ai = p.bot, kit = kitOf(p.classId, p.two), out = [], h = ai.h, stunned = foe.stunUntil > now + 150;
   const ready = (a) => a && p.lv >= a.lv && (p.cds[a.cdk || a.id] || 0) <= now && p.mp >= a.mp;
   for (const k of kit.skills) {
     const a = ringAction(p, k); if (!ready(a) || a.art?.k === 'parry') continue;
-    const self = ['orbs', 'hawk', 'ward', 'store', 'bloom'].includes(a.art?.k);
+    const self = ['orbs', 'hawk', 'ward', 'store', 'bloom', 'doll', 'gut', 'reap', 'draw'].includes(a.art?.k);
     let fit = self ? (d < 11 ? 1 : 0) : a.aim === 'ground' ? (d < a.aimMax - 0.5 ? 1 : 0) : d <= a.range * 0.96 ? 1 : 0, r = null, dd;
     if (k === 'ar_back') fit = d < 7.5 ? 1.5 : 0.25;
     if (k === 'mg_blink') { fit = d < 4.5 ? 1.3 : 0; r = Math.atan2(p.x - at.x, p.z - at.z); if (ringDist(p.x + Math.sin(r) * 9, p.z + Math.cos(r) * 9) > RING.r) r = Math.atan2(RING.x - p.x, RING.z - p.z); }
@@ -140,6 +142,11 @@ function options(world, p, foe, at, d, now) {
     if (k === 'as_decoy') fit = d < 5 ? 0.9 : 0;
     if (k === 'as_exec' && foe.hp < foe.stats.mhp * 0.35) fit *= 3;
     if (a.art?.k === 'trap') { fit = d < 10 ? 0.8 : 0; dd = Math.max(1, d * 0.45); }
+    // 무당: 꺼진 신불부터 켜고, 다 모이면 큰 신을 부른다. 기는 상대 둘레에 있을 때만 거둔다
+    if (a.god) fit *= godsFull(world, p) ? 1.8 : lit(p, a, now) ? 0.6 : 1.25;
+    if (a.art?.k === 'gut') fit = d < 9 && !world.zones.some((z) => z.p === p && z.k === 'gut') ? 1.3 : 0;
+    if (a.art?.k === 'reap') fit = world.zones.filter((z) => z.p === p && z.k === 'pole' && Math.hypot(z.x - at.x, z.z - at.z) < 4).length * 1.1 + (d < 5 ? 0.3 : 0);
+    if (a.art?.k === 'doll' && d > 6) fit = 0.4;
     if (!fit) continue;
     if (stunned && worth(a) > 1.8) fit *= 1.8;
     out.push({ a, r, d: dd, w: Math.sqrt(worth(a)) * fit * (0.4 + 2.6 * (h.use[k] || 0)) * (0.8 + 0.4 * Math.random()) });
@@ -186,7 +193,7 @@ function walk(world, p, foe, at, d, now, dt) {
   // 바닥에 깔린 것에서 비켜난다
   for (const z of world.zones) if (z.p === foe && z.grid === p.grid && z.k !== 'ward' && z.k !== 'bloom' && ai.s > 0.25) { const q = Math.hypot(p.x - z.x, p.z - z.z); if (q < (z.art.boom || z.art.rad) + 0.6 && (z.k !== 'trap' || ai.s > 0.55)) return go(world, p, Math.atan2(p.x - z.x, p.z - z.z) + ai.side * 0.4, speed, dt); }
   if (now > ai.sideAt) { ai.sideAt = now + rnd(700, 2200); if (Math.random() < 0.6) ai.side = -ai.side; }
-  const like = ai.h.gap || (far ? 8.5 : 2.6), rest = now < ai.restUntil;
+  const like = ai.h.gap || (far ? Math.min(8.5, kit.range * 0.7) : 2.6), rest = now < ai.restUntil;
   const want = far ? clamp(like, 4.5, kit.range * 0.92) : rest ? clamp(like + 1.2, 2.4, 5.5) : Math.min(clamp(like, 1.5, 6), kit.range * 0.8);
   const e = d - want, slack = far ? 1.4 : 0.35;
   let turn;

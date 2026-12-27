@@ -78,15 +78,15 @@ async function runTests(srv) {
     check('생성 거부: 잘못된 이름', r.data.ok === false);
     r = await api('POST', '/api/characters', { name: '테스터', classId: 'wizard' }, T.a);
     check('생성 거부: 없는 직업', r.data.ok === false);
-    const names = ['검객봇', '궁사봇', '도사봇', '자객봇'];
-    const classes = ['swordsman', 'archer', 'mage', 'assassin'];
+    const names = ['검객봇', '궁사봇', '도사봇', '자객봇', '무당봇'];
+    const classes = ['swordsman', 'archer', 'mage', 'assassin', 'mudang'];
     const made = [];
     for (let i = 0; i < CHAR_SLOTS; i++) {
       r = await api('POST', '/api/characters', { name: names[i], classId: classes[i] }, T.a);
       if (r.data.ok) made.push(r.data.character);
     }
     check(`캐릭터 ${CHAR_SLOTS}개 생성`, made.length === CHAR_SLOTS && made[0].level === 1 && made[0].classId === 'swordsman');
-    r = await api('POST', '/api/characters', { name: '다섯째', classId: 'mage' }, T.a);
+    r = await api('POST', '/api/characters', { name: '여섯째', classId: 'mage' }, T.a);
     check('생성 거부: 슬롯 초과', r.data.ok === false);
     r = await api('POST', '/api/characters', { name: '검객봇', classId: 'archer' }, T.b);
     check('생성 거부: 중복 이름', r.data.ok === false);
@@ -701,10 +701,10 @@ async function runTests(srv) {
 
 // ================================================================= 부하(소크) 테스트
 async function runSoak(srv, seconds = 30) {
-  const classes = ['swordsman', 'archer', 'mage', 'assassin'];
-  const zones = [SPAWNS[0], SPAWNS[2], SPAWNS[3], SPAWNS[0]];
+  const classes = ['swordsman', 'archer', 'mage', 'assassin', 'mudang'];
+  const zones = [SPAWNS[0], SPAWNS[2], SPAWNS[3], SPAWNS[0], SPAWNS[2]];
   const bots = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < classes.length; i++) {
     const reg = await api('POST', '/api/register', { username: 'soak_' + i, password: 'secret12', agree: true });
     const ch = await api('POST', '/api/characters', { name: '소크' + i, classId: classes[i] }, reg.data.token);
     const b = new Bot('S' + i);

@@ -34,7 +34,7 @@ const inv = [
   { id: 'stone_w', n: 3 }, { id: 'stone_a', n: 1 }, { id: 'tg_salt', n: 8 }, { id: 'tg_hanji', n: 4 }, { id: 'c_back_kite' }, { id: 'c_head_crown' },
 ];
 state.inv = Array.from({ length: 40 }, (_, i) => inv[i] || null);
-state.eq = { weapon: { id: `w_${ { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger' }[cls]}_3`, r: 2, e: 4 }, head: { id: 'a_head_2', r: 1, e: 1 }, body: { id: 'a_body_2', r: 0, e: 2 }, feet: null, acc: { id: 'a_acc_2', r: 3, e: 0 } };
+state.eq = { weapon: { id: `w_${ { swordsman: 'sword', archer: 'bow', mage: 'staff', assassin: 'dagger', mudang: 'bell' }[cls]}_3`, r: 2, e: 4 }, head: { id: 'a_head_2', r: 1, e: 1 }, body: { id: 'a_body_2', r: 0, e: 2 }, feet: null, acc: { id: 'a_acc_2', r: 3, e: 0 } };
 for (const it of [...state.inv, ...Object.values(state.eq)]) if (it && ITEMS[it.id].type === 'equip') rollOptions(it);
 state.horses = { on: 2, list: [{ id: 1, c: 'jeolda', n: '번개', lv: 3, xp: 120, full: 0 }, { id: 2, c: 'dalbit', n: '달려라 콩떡', lv: 16, xp: 1900, full: 62.4 }, { id: 3, c: 'wora', n: '먹구름', lv: 7, xp: 300, full: 100 }] };
 state.mates = some0(q) ? { own: { sol: { xp: 340, day: '', n: 0 }, bawu: { xp: 30, day: '', n: 0 }, yeoul: { xp: 2200, day: '', n: 0 } }, on: ['sol', 'bawu'] } : { own: {}, on: [] };
@@ -45,7 +45,7 @@ state.buffs = [{ id: 'food', name: '쑥떡', until: now + 420000, atk: 0.08 }, {
 state.ping = 42;
 // 친구·문파·장터·우편 (&none=1 이면 비어 있는 화면)
 const who = (cid, n, c, lv) => ({ cid, n, c, lv });
-const some = !q.get('none'), names = ['달빛검', '솔바람', '먹그림자', '산들꽃', '구름나그네', '단풍잎', '바위쇠', '하늬', '호롱불', '은방울'], jobs = ['swordsman', 'archer', 'assassin', 'mage'];
+const some = !q.get('none'), names = ['달빛검', '솔바람', '먹그림자', '산들꽃', '구름나그네', '단풍잎', '바위쇠', '하늬', '호롱불', '은방울'], jobs = ['swordsman', 'archer', 'assassin', 'mage', 'mudang'];
 if (some) {
   state.friends = { list: [{ ...who(2, '솔바람', 'archer', 14), on: 1, at: '안개 대숲' }, { ...who(3, '먹그림자', 'assassin', 22), on: 0, seen: now - 7200000 }, { ...who(4, '산들꽃', 'mage', 9), on: 1, at: '범골 마을' }, { ...who(5, '구름나그네', 'mage', 30), on: 0, seen: now - 3 * 86400000 }], reqs: [who(6, '단풍잎', 'mage', 11)], sent: [who(7, '바위쇠', 'swordsman', 18)] };
   state.mail = { list: [{ id: 1, kind: 'sold', title: '철괴 5개 팔림', gold: 1425, items: [], at: now - 600000 }, { id: 2, kind: 'back', title: '팔리지 않고 돌아온 물건', gold: 0, items: [{ id: 'w_bow_2', r: 1, e: 0 }], at: now - 9000000 }, { id: 3, kind: 'buy', title: '장터에서 산 물건', gold: 0, items: [{ id: 'insam', n: 4 }], at: now - 86400000 }], more: 0 };

@@ -837,8 +837,8 @@ export class Builder {
       for (let i = 0; i <= nu; i++) {
         if (each) rgb = colRGB(color(j / (m - 1), i / nu));
         const t = i / nu, a = left[j][0] + (right[j][0] - left[j][0]) * t, f = left[j][1] + (right[j][1] - left[j][1]) * t;
-        surf.point(a, f, P); surf.normal(a, f, N); P.addScaledVector(N, lift); if (surf.off) P.add(surf.off);
-        pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); col.push(rgb[0], rgb[1], rgb[2]);
+        surf.point(a, f, P); surf.normal(a, f, N); if (surf.off) P.add(surf.off);
+        pos.push(P.x + N.x * lift, P.y + N.y * lift, P.z + N.z * lift); nor.push(N.x, N.y, N.z); col.push(rgb[0], rgb[1], rgb[2]);      // 뼈의 무게는 띄우기 전 자리로 재야 밑의 천과 똑같이 휜다
         const e = this.rig ? Object.entries((surf.skin && surf.skin(P, f, a)) || surf.weights(f)).filter((x) => x[1] > 0.001).sort((A, B) => B[1] - A[1]).slice(0, 4) : null, sum = e ? e.reduce((q, x) => q + x[1], 0) : 1;
         if (e) for (let k = 0; k < 4; k++) { si.push(e[k] ? this.rig.index[e[k][0]] : 0); sw.push(e[k] ? e[k][1] / sum : 0); }
         if (j < m - 1 && i < nu) { const a0 = j * (nu + 1) + i, b0 = a0 + nu + 1; idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }

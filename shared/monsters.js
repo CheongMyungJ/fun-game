@@ -700,6 +700,16 @@ export const MONSTERS = {
     { shape: 'ring', rad: 11, inner: 4, windup: 1.2, mult: 1.6, cd: 12, trigger: 11, recover: 0.6, ph: 1, an: 'cUlt' },
     { shape: 'arc', range: 5.8, angle: 120, windup: 0.4, mult: 1, cd: 1, trigger: 99, recover: 0.45, ph: 9, an: 'cLashL' },
   ]),
+  shade_mudang: shade('mudang', [
+    { shape: 'arc', range: 5, angle: 140, windup: 0.6, mult: 0.95, cd: 1.8, trigger: 4.2, recover: 0.3, next: 7, nextP: 0.6, an: 'bSweepR' },
+    { shape: 'circle', rad: 5.6, fwd: 0, windup: 1.1, mult: 1.5, cd: 8, trigger: 5, recover: 0.7, brk: 1, an: 'bWrap' },
+    { shape: 'haz', pat: 'chase', n: 4, gap: 0.48, rad: 2.9, delay: 0.9, windup: 0.6, mult: 1.1, cd: 9, trigger: 20, recover: 0.4, an: 'bPlant' },
+    { shape: 'circle', rad: 4.2, atTarget: true, windup: 1.0, mult: 1.4, cd: 7, trigger: 14, recover: 0.6, leap: true, an: 'bReap' },
+    { shape: 'proj', speed: 13, range: 18, rad: 0.9, n: 5, spread: 80, windup: 0.85, mult: 0.9, cd: 8, trigger: 14, recover: 0.4, an: 'bDraw' },
+    { shape: 'haz', pat: 'rain', n: 8, rad: 2.6, spread: 9, delay: 1.1, windup: 0.8, mult: 1.2, cd: 12, trigger: 20, recover: 0.4, ph: 1, an: 'bPlant' },
+    { shape: 'ring', rad: 11, inner: 4, windup: 1.25, mult: 1.6, cd: 12, trigger: 11, recover: 0.6, ph: 1, an: 'bUlt' },
+    { shape: 'arc', range: 5.4, angle: 150, windup: 0.42, mult: 1, cd: 1, trigger: 99, recover: 0.45, ph: 9, an: 'bSweepL' },
+  ]),
 
   // 처음 만나는 우두머리(임무 m2). 검은 기운이 산 아래까지 번졌다는 첫 징조
   boarking: {

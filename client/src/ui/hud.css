@@ -357,6 +357,15 @@
 .act .cd { position: absolute; inset: 0; border-radius: 50%; z-index: 1; background: conic-gradient(rgba(6, 9, 14, 0.66) calc(var(--p, 0) * 360deg), transparent 0); display: none; }
 .act .cdt { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; font-size: calc(16 * var(--u)); font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 3px rgba(6, 10, 16, 0.9); }
 .act.skill.locked .cdt { font-size: calc(10.5 * var(--u)); font-weight: 600; color: #d5dbe4; }
+/* 무당의 신불: 부른 신의 불이 단추 어깨에 켜지고, 셋이면 네 단추가 함께 타오른다 */
+.act .gp { display: none; } .act:is(.god, .poles) { overflow: visible; }
+.act.god .gp { display: block; position: absolute; z-index: 4; top: calc(-5 * var(--u)); right: calc(-3 * var(--u)); width: calc(18 * var(--u)); height: calc(20 * var(--u)); transform-origin: 50% 80%; }
+.gp svg { display: block; width: 100%; height: 100%; overflow: visible; } .gp .a { fill: rgba(16, 20, 32, 0.72); stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.6; } .gp .b { fill: none; }
+.act.god.lit .gp { filter: drop-shadow(0 0 calc(4 * var(--u)) var(--gc)); animation: gpin 0.4s cubic-bezier(0.2, 1.7, 0.4, 1), gpfl 0.5s 0.4s infinite alternate ease-in-out; } .act.god.lit .gp .a { fill: var(--gc); stroke: #fff; } .act.god.lit .gp .b { fill: #fff; }
+.act.poles .gp { display: grid; place-items: center; position: absolute; z-index: 4; top: calc(-4 * var(--u)); right: calc(-4 * var(--u)); width: calc(19 * var(--u)); height: calc(19 * var(--u)); border-radius: 50%; font-style: normal; font-size: calc(12 * var(--u)); font-weight: 700; color: #3a1a10; background: #ffd35a; box-shadow: 0 1px 4px rgba(8, 10, 18, 0.5); }
+.act.god.big:not(.locked) { --ring: #ffe9a6; } .act.god.big:not(.cooling):not(.locked) { animation: godbig 0.8s infinite alternate ease-in-out; }
+@keyframes gpin { from { transform: scale(0) rotate(-40deg); } } @keyframes gpfl { to { transform: scale(1.08, 1.16) rotate(4deg); } }
+@keyframes godbig { from { box-shadow: 0 0 calc(5 * var(--u)) calc(1 * var(--u)) rgba(255, 214, 120, 0.55); } to { transform: scale(1.09); box-shadow: 0 0 calc(17 * var(--u)) calc(5 * var(--u)) rgba(255, 190, 110, 0.85); } }
 /* 필살기: 기세가 차오르는 고리 */
 .act.ult { width: calc(58 * var(--u)); height: calc(58 * var(--u)); right: calc(92 * var(--u)); bottom: calc(190 * var(--u)); font-size: calc(28 * var(--u)); box-shadow: none; overflow: visible; color: #dfe4ec; }
 .act.ult .rg { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--accent), #ff7a3c calc(var(--p, 0) * 360deg), rgba(255, 255, 255, 0.2) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4 * var(--u)), #000 calc(100% - 3.5 * var(--u))); mask: radial-gradient(farthest-side, transparent calc(100% - 4 * var(--u)), #000 calc(100% - 3.5 * var(--u))); }

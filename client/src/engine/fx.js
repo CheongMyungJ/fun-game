@@ -319,6 +319,14 @@ function makeLanceMesh() {
 
 // 지면 충격 고리: 바깥 테는 흰 선, 안쪽으로 가시가 끌린다
 const RING_V1 = (1 - 0.45) / (1.04 - 0.45);
+// 땅의 높낮이를 따라 눕는 무늬: 자리를 일곱 칸씩 나눠 잰 높이(alignToGround 가 적는다)로 꼭짓점을 들어 올린다. uK: 지금 크기 ÷ 잰 크기
+const LAY = /* glsl */`
+  uniform float uG[49]; uniform float uK;
+  vec3 lay(vec3 p){
+    vec2 q = clamp((p.xz * uK * 0.5 + 0.5) * 6.0, 0.0, 5.999); int k = int(q.y) * 7 + int(q.x); vec2 f = fract(q);
+    p.y += mix(mix(uG[k], uG[k + 1], f.x), mix(uG[k + 7], uG[k + 8], f.x), f.y) / uK; return p;
+  }`;
+const layU = () => ({ uG: { value: new Float32Array(49) }, uK: { value: 1 } });
 function makeRingMesh() {
   const g = makeRingMesh.geo || (makeRingMesh.geo = (() => {
     const seg = 64, pos = [], uv = [], idx = [];
@@ -336,8 +344,8 @@ function makeRingMesh() {
   })());
   const mat = new THREE.ShaderMaterial({
     ...PM, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { uP: { value: 0 }, uSeed: { value: 0 }, uTeeth: { value: 22 }, uWidth: { value: 1 }, uCore: { value: new THREE.Color() }, uMain: { value: new THREE.Color() } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    uniforms: { ...layU(), uP: { value: 0 }, uSeed: { value: 0 }, uTeeth: { value: 22 }, uWidth: { value: 1 }, uCore: { value: new THREE.Color() }, uMain: { value: new THREE.Color() } },
+    vertexShader: `${LAY} varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(lay(position), 1.0); }`,
     fragmentShader: /* glsl */`
       uniform float uP; uniform float uSeed; uniform float uTeeth; uniform float uWidth; uniform vec3 uCore; uniform vec3 uMain; varying vec2 vUv;
       float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -370,15 +378,15 @@ function makeRingMesh() {
 
 // 바닥 무늬(갈라진 땅, 진법 원) 공용 판
 function groundQuad() {
-  return groundQuad.geo || (groundQuad.geo = (() => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); return g; })());
+  return groundQuad.geo || (groundQuad.geo = (() => { const g = new THREE.PlaneGeometry(2, 2, 12, 12); g.rotateX(-Math.PI / 2); return g; })());
 }
 const DECAL = { ...PM, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
 
 function makeCrackMesh() {
   const mat = new THREE.ShaderMaterial({
     ...DECAL,
-    uniforms: { uP: { value: 0 }, uSeed: { value: 0 }, uGlow: { value: new THREE.Color() }, uDark: { value: new THREE.Color() } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    uniforms: { uP: { value: 0 }, uSeed: { value: 0 }, uGlow: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, ...layU() },
+    vertexShader: `${LAY} varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(lay(position), 1.0); }`,
     fragmentShader: /* glsl */`
       uniform float uP; uniform float uSeed; uniform vec3 uGlow; uniform vec3 uDark; varying vec2 vUv;
       float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -424,8 +432,8 @@ function makeCrackMesh() {
 function makeSigilMesh() {
   const mat = new THREE.ShaderMaterial({
     ...DECAL,
-    uniforms: { uP: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uCore: { value: new THREE.Color() }, uMain: { value: new THREE.Color() } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    uniforms: { uP: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uCore: { value: new THREE.Color() }, uMain: { value: new THREE.Color() }, ...layU() },
+    vertexShader: `${LAY} varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(lay(position), 1.0); }`,
     fragmentShader: /* glsl */`
       uniform float uP; uniform float uT; uniform float uSeed; uniform vec3 uCore; uniform vec3 uMain; varying vec2 vUv;
       float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -1093,10 +1101,10 @@ export class FX {
     const u = m.material.uniforms;
     u.uP.value = 0; u.uSeed.value = Math.random(); u.uTeeth.value = teeth; u.uWidth.value = width;
     u.uCore.value.copy(C(core)); u.uMain.value.copy(C(color));
-    alignToGround(m, x, z, 0.16, Math.min(1.5, rad * 0.4));
+    alignToGround(m, x, z, 0.16, Math.min(1.5, rad * 0.4), y === null ? rad : 0);
     if (y !== null) m.position.y = y + 0.16;
-    m.scale.setScalar(Math.max(0.01, rad * from));
-    return this._add(m, life, (k) => { u.uP.value = k; m.scale.setScalar(Math.max(0.01, rad * (from + (1 - from) * (1 - (1 - k) * (1 - k) * (1 - k))))); });
+    m.scale.setScalar(Math.max(0.01, rad * from)); u.uK.value = from;
+    return this._add(m, life, (k) => { const s = from + (1 - from) * (1 - (1 - k) * (1 - k) * (1 - k)); u.uP.value = k; u.uK.value = s; m.scale.setScalar(Math.max(0.01, rad * s)); });
   }
 
   // 공중의 충격 고리: (yaw) 방향을 바라보는 고리가 퍼진다 (큰 화살·돌진)
@@ -1104,7 +1112,7 @@ export class FX {
     const m = this._take('ring', makeRingMesh);
     const u = m.material.uniforms;
     u.uP.value = 0; u.uSeed.value = Math.random(); u.uTeeth.value = teeth; u.uWidth.value = width;
-    u.uCore.value.copy(C(core)); u.uMain.value.copy(C(color));
+    u.uCore.value.copy(C(core)); u.uMain.value.copy(C(color)); u.uG.value.fill(0);
     _n.set(Math.sin(yaw), 0, Math.cos(yaw));
     m.quaternion.setFromUnitVectors(_up, _n);
     m.position.set(x, y, z);
@@ -1117,7 +1125,7 @@ export class FX {
     const m = this._take('crack', makeCrackMesh);
     const u = m.material.uniforms;
     u.uP.value = 0; u.uSeed.value = Math.random(); u.uGlow.value.copy(C(color)); u.uDark.value.copy(C(dark));
-    alignToGround(m, x, z, 0.1, Math.min(1.5, rad * 0.4));
+    alignToGround(m, x, z, 0.1, Math.min(1.5, rad * 0.4), rad);
     m.scale.setScalar(rad);
     return this._add(m, life, (k) => { u.uP.value = k; });
   }
@@ -1127,7 +1135,7 @@ export class FX {
     const m = this._take('sigil', makeSigilMesh);
     const u = m.material.uniforms;
     u.uP.value = 0; u.uT.value = 0; u.uSeed.value = Math.random(); u.uCore.value.copy(C(core)); u.uMain.value.copy(C(color));
-    alignToGround(m, x, z, 0.12, Math.min(1.5, rad * 0.4));
+    alignToGround(m, x, z, 0.12, Math.min(1.5, rad * 0.4), rad);
     m.scale.setScalar(rad);
     return this._add(m, life, (k, dt) => { u.uP.value = k; u.uT.value += dt; });
   }
@@ -1421,11 +1429,15 @@ function arrowGeo() {
 }
 
 // 바닥 기울기에 맞춰 눕힌다 (y 축이 지면 법선)
-function alignToGround(obj, x, z, lift = 0.12, span = 0.8) {
+function alignToGround(obj, x, z, lift = 0.12, span = 0.8, lay = -1) {
   const y = waterY(x, z);
   _n.set(waterY(x - span, z) - waterY(x + span, z), 2 * span, waterY(x, z - span) - waterY(x, z + span)).normalize();
   obj.quaternion.setFromUnitVectors(_up, _n);
   obj.position.set(x, y + lift, z);
+  if (lay < 0) return;
+  const g = obj.material.uniforms.uG.value; obj.material.uniforms.uK.value = 1;
+  if (lay < 1.6) { g.fill(0); return; }      // 작은 무늬는 기울이기만 해도 땅에 붙는다
+  for (let i = 0; i < 49; i++) { _d.set((((i % 7) / 3) - 1) * lay, 0, (Math.floor(i / 7) / 3 - 1) * lay).applyQuaternion(obj.quaternion); g[i] = Math.max(-2, Math.min(2, waterY(x + _d.x, z + _d.z) - y - _d.y)) / lay; }
 }
 
 function disposeObj(obj) {

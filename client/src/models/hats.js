@@ -61,7 +61,7 @@ export function through(pts, t) {
   return [0, 1, 2].map((k) => cr(a[k], b[k], c[k], d[k], u));
 }
 // 챙이 있거나 정수리를 덮는 모자를 썼는가
-export const underHat = (s) => ['jeonrip', 'gat', 'paeraengi', 'straw', 'helmet'].includes(s.hat);
+export const underHat = (s) => ['jeonrip', 'gat', 'paeraengi', 'straw', 'helmet', 'gokkal'].includes(s.hat);
 
 // 머리를 빙 두르는 띠. 두상의 굴곡을 따라간다. e: 옆에서의 고도(도), de: 앞은 낮고 뒤는 높게 기우는 정도, h: 폭의 절반(도), q: 두상에서의 배율
 export function headRing(B, ctx, e, de, h, q, color) {
@@ -140,6 +140,24 @@ export function addHat(B, s, d, hc, ctx) {
     flap([[1.2, -0.98], [1.24, -0.96], [1.27, -0.5], [1.19, 0.14], [1.16, 0.14], [1.23, -0.5], [1.2, -0.98]], shade(c, -0.05, 0.5));
     for (const y of [-0.92, -0.5]) flap([[1.24, y - 0.05], [1.285, y - 0.04], [1.285, y + 0.04], [1.24, y + 0.05]], gold, 97, 263);
     for (let i = 0; i < 7; i++) { const a = (110 + i * 23.3) * D2R; B.orb(0.0075, gold, { bone, pos: [cx + Math.sin(a) * R * 1.265 * q, cy - R * 0.17, cz + Math.cos(a) * R * 1.265 * q] }, 6, 5); }
+  } else if (hat === 'gokkal') {
+    // 고깔: 빳빳한 흰 천을 접어 높이 세운 뾰족모자. 위로 갈수록 앞뒤로 납작하고 살짝 뒤로 눕는다. 양옆에 커다란 종이꽃을 단다
+    const c = s.hatColor || '#fffaf2', a = s.hatAccent || '#ef4f86', c2 = shade(c, -0.06, 0.7), O = (x, y, z) => [cx + x * R, cy + y * R, cz + z * R];
+    const P = [[1.2, 0.3, 1], [1.17, 0.5, 1], [1.08, 0.82, 0.97], [0.93, 1.2, 0.88], [0.72, 1.62, 0.72], [0.46, 2.04, 0.5], [0.2, 2.38, 0.34], [0.05, 2.52, 0.3]], back = (y) => -0.02 - Math.pow(Math.max(0, y - 0.5), 1.4) * 0.16;
+    B.sweep(P.map(([r, y, f], i) => ({ p: O(0, y, back(y)), rx: r * R, rz: r * f * R, col: i < 1 ? c2 : c })), { seg: 32, bone, ref: [0, 0, 1], capEnd: 'round', shape: (t, i) => 1 + (i > 1 ? 0.07 * Math.pow(Math.abs(Math.cos(t)), 10) : 0) });
+    B.sweep([[0.27, 0], [0.285, 0.035], [0.35, 0.035], [0.37, 0]].map(([y, w]) => ({ p: O(0, y, -0.02), rx: (1.19 + w) * R, rz: (1.19 + w) * R, col: a })), { seg: 32, bone, ref: [0, 0, 1] });
+    // 접은 자리: 앞에서 만나 꼭대기로 오른다
+    for (const sx of [1, -1]) B.tube(O(sx * 0.4, 0.3, 1.02), O(sx * 0.03, 2.3, back(2.3) + 0.1), 0.0022, 0.0014, 4, shade(c, -0.16, 0.8), { bone });
+    // 종이꽃: 겹꽃잎 두 줄과 노란 꽃술
+    const flower = (x, y, z, r, col, az) => {
+      const ux = Math.cos(az), uz = -Math.sin(az), nx = Math.sin(az), nz = Math.cos(az), at2 = (u, v, n) => [cx + x * R + ux * u + nx * n, cy + y * R + v, cz + z * R + uz * u + nz * n];
+      const big = r > 0.05 * q, N = big ? 7 : 6;      // 작은 꽃은 멀리서만 보이니 성기게
+      for (const [k0, q2, rr, n, cc] of [[0, 0.66, 0.46, 0, col], [0.5, 0.36, 0.36, r * 0.24, shade(col, 0.1)]].slice(0, big ? 2 : 1)) for (let k = 0; k < N; k++) { const t = ((k + k0) / N) * PI * 2; B.orb(r * rr * (big ? 1 : 1.12), cc, { bone, pos: at2(Math.cos(t) * r * q2, Math.sin(t) * r * q2, n), rot: [0, az, 0], scale: [1, 1, 0.5] }, big ? 8 : 7, big ? 5 : 4); }
+      B.orb(r * (big ? 0.26 : 0.34), '#ffd84a', { bone, pos: at2(0, 0, r * (big ? 0.42 : 0.2)) }, 7, 5);
+    };
+    for (const sx of [1, -1]) { flower(sx * 1.06, 0.82, 0.42, 0.056 * q, a, sx * 1.15); flower(sx * 1.17, 0.36, 0.2, 0.036 * q, '#ffffff', sx * 1.35); flower(sx * 0.9, 1.26, 0.3, 0.036 * q, '#ffc93e', sx * 1.05); }
+    // 양옆에 늘어뜨린 끈과 술
+    for (const sx of [1, -1]) { B.tube(O(sx * 1.24, 0.24, 0.1), O(sx * 1.18, -0.85, 0.16), 0.0032, 0.0032, 5, a, { bone }); B.orb(0.0095 * q, '#ffd23e', { bone, pos: O(sx * 1.18, -0.86, 0.16) }, 7, 5); B.cone(0.013, 0.06, 7, a, { bone, pos: O(sx * 1.18, -1.18, 0.16) }); }
   } else if (hat === 'hood') {
     const c = s.hatColor || '#2c2838';
     const cut = (az) => { const a = Math.abs(az); return a < 1.25 ? lerp(0.36, -0.55, smooth((a - 0.5) / 0.75)) : -0.86; };

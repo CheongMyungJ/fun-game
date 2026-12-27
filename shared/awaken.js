@@ -1,5 +1,5 @@
 // 직업 각성: 레벨 20부터 직업마다 하나씩 더 쥐는 둘째 무기와 그 기술, 비결, 그리고 '나의 그림자'.
-//   검객 월도(크게 휩쓴다) · 궁사 창(파고들어 찌른다) · 도사 쌍부채(바람으로 몰고 흩는다) · 자객 사슬낫(끌어오고 묶는다)
+//   검객 월도(크게 휩쓴다) · 궁사 창(파고들어 찌른다) · 도사 쌍부채(바람으로 몰고 흩는다) · 자객 사슬낫(끌어오고 묶는다) · 무당 오방기(기를 꽂고 뽑는다, mudang.js)
 //   둘째 무기는 지금 든 무기의 힘을 그대로 쓴다. 싸우는 도중에 바꿔 들 수 있고, 바꾸는 동작 자체가 공격이 된다.
 //   기술의 형식은 classes.js 와 같다. 기본 공격의 시전 id 는 'b5'~'b8'(첫 무기는 'b0'~'b4').
 //   swap: 1 둘째 무기를 꺼낸다, 0 첫 무기로 돌아간다. 두 동작은 재사용 대기(SWAP.cd)를 함께 쓴다.
@@ -10,6 +10,8 @@
 //   bloom  : 나를 따라다니며 둘레를 때리고, 안에 있는 우리 편을 heal 만큼 돌본다
 //   pin    : 꽂힌 자리에서 every 초마다 때리고 느리게 한다
 //   link   : rad 안의 적 n 마리를 dur 초 동안 묶는다. 하나가 맞으면 나머지도 share 만큼 함께 아파한다
+import { MB_LIST, MB_SWAP, MB_AWAKEN, MB_TRAITS } from './mudang.js';
+
 export const AWAKEN_LV = 20;
 export const SWAP = { cd: 5, early: 0.12, flow: 3, bonus: 0.2 };      // 바꾼 뒤 flow 초 동안 기술 피해가 bonus 만큼 는다. early 초가 지난 동작은 끊고 바꿀 수 있다
 export const SECOND_BASIC = 5;
@@ -155,6 +157,8 @@ const LIST = [
   }),
   swapOf('ac_on', 1, '사슬 풀어 감기', { dur: 0.48, cancel: 0.34, anim: 'cOn', range: 5, hits: [{ t: 0.2, shape: 'circle', rad: 5.4, fwd: 0, mult: 1.4, kb: -1.8 }], fx: { kind: 'chainspin', color: '#d9b8ff' } }, '사슬을 풀어 둘레의 적을 앞으로 감아 들인다.'),
   swapOf('ac_off', 0, '비수로 꿰뚫기', { dur: 0.4, cancel: 0.28, anim: 'dashStab', range: 6, move: { dist: 4.5, t0: 0, t1: 0.15 }, iframe: [0, 0.18], hits: [{ t: 0.17, shape: 'rect', len: 2.2, back: 4.5, wid: 2.4, mult: 1.6 }], fx: { kind: 'slash', color: '#c9a0ff' } }, '비수로 바꿔 쥐며 적을 꿰뚫고 지나간다.'),
+  ...MB_LIST.map(([, s]) => s),
+  ...MB_SWAP.map((s) => swapOf(...s)),
 ];
 export const AWAKEN_SKILLS = Object.fromEntries(LIST.map((s) => [s.id, s]));
 
@@ -198,6 +202,7 @@ export const AWAKEN = {
       B({ dur: 0.62, cancel: 0.47, anim: 'cReap', hits: [{ t: 0.26, shape: 'arc', range: 5.8, angle: 120, mult: 1.6, kb: -2.5 }] }),
     ],
   },
+  mudang: MB_AWAKEN,
 };
 
 // ---------------------------------------------------------------- 비결(growth.js 의 TRAITS 에 더해진다)
@@ -269,6 +274,7 @@ export const AWAKEN_TRAITS = {
     { name: '깊이 박힌 사슬', desc: '나머지 적이 피해의 60%를 함께 입는다.', mod: art({ share: 0.6 }) },
     { name: '얼어붙는 사슬', desc: '묶는 순간 2.2초 동안 기절시킨다.', mod: (a) => ({ hits: each(a, () => ({ stun: 2.2 })) }) },
   ],
+  ...MB_TRAITS,
 };
 
 // ---------------------------------------------------------------- 나의 그림자

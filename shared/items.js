@@ -17,7 +17,7 @@ export const RARITY = [
 export const RARITY_WEIGHTS = [600, 270, 100, 27, 3]; // 드랍 시 등급 가중치
 
 export const ITEMS = {};
-const CLS_NAME = { swordsman: '검객', archer: '궁사', mage: '도사', assassin: '자객' };
+const CLS_NAME = { swordsman: '검객', archer: '궁사', mage: '도사', assassin: '자객', mudang: '무당' };
 // 재료와 물고기는 한 칸에 많이 쌓인다
 const add = (id, def) => { ITEMS[id] = { id, stack: def.type === 'mat' || def.type === 'fish' || def.type === 'stone' ? 999 : 99, value: 1, ...def }; };
 
@@ -38,6 +38,7 @@ export const WEAPON_KINDS = {
   bow: { name: '각궁', icon: '🏹', cls: 'archer' },
   staff: { name: '신목 지팡이', icon: '🪄', cls: 'mage' },
   dagger: { name: '쌍비수', icon: '🔪', cls: 'assassin' },
+  bell: { name: '신방울', icon: '🔔', cls: 'mudang' },
 };
 const W_ATK = [8, 20, 38, 62, 95, 134, 181, 234, 276, 338];
 const A_DEF = { head: [2, 5, 10, 16, 24, 33, 43, 54, 64, 78], body: [4, 10, 19, 31, 47, 65, 85, 107, 126, 153], feet: [2, 5, 10, 16, 24, 33, 43, 54, 64, 78] };
@@ -290,6 +291,7 @@ C('weapon', 'plum', '매화 검', 2, 1200, 9000, '범골 침선장', '칼날을 
 C('weapon', 'phoenix', '봉황 활', 2, 1200, 9000, '해오름 침선장', '봉황의 날개를 닮은 활. 궁사의 무기 겉모습을 바꾼다.', 'archer');
 C('weapon', 'lantern', '청사초롱 지팡이', 2, 1200, 9000, '범골 침선장', '끝에 등불을 매단 지팡이. 도사의 무기 겉모습을 바꾼다.', 'mage');
 C('weapon', 'fan', '쌍부채', 2, 1200, 9000, '구름재 침선장', '양손에 펼쳐 든 부채. 자객의 무기 겉모습을 바꾼다.', 'assassin');
+C('weapon', 'lotus', '연꽃 방울', 2, 1200, 9000, '해오름 침선장', '연꽃 봉오리 속에 방울을 숨긴 신방울과, 연잎을 펼친 부채. 무당의 무기 겉모습을 바꾼다.', 'mudang');
 C('head', 'nambawi', '남바위', 1, 900, 6400, '흰여울 침선장', '귀까지 덮는 털 달린 겨울 모자.');
 C('body', 'baeja', '털배자', 2, 1400, 10500, '흰여울 침선장', '흰 털을 두른 겨울 배자.');
 C('feet', 'seolpi', '설피', 1, 700, 5200, '흰여울 침선장', '눈밭에 발이 빠지지 않게 덧신는 둥근 신.');
@@ -433,7 +435,7 @@ export const SHOPS = {
   smith4: ['w_sword_6', 'w_bow_6', 'w_staff_6', 'w_dagger_6', 'a_head_6', 'a_body_6', 'a_feet_6', 'a_acc_6', 'stone_w', 'stone_a'],
   smith5: ['geumjul', 'w_sword_8', 'w_bow_8', 'w_staff_8', 'w_dagger_8', 'a_head_8', 'a_body_8', 'a_feet_8', 'a_acc_8', 'stone_w', 'stone_a'],
   sew1: ['c_head_gat', 'c_head_ayam', 'c_face_hahoe', 'c_body_dopo', 'c_back_cape', 'c_feet_kkotsin', 'c_acc_pouch', 'c_weapon_plum', 'c_weapon_lantern'],
-  sew2: ['c_head_satgat', 'c_face_patch', 'c_body_cheollik', 'c_back_kite', 'c_feet_jipsin', 'c_acc_bell', 'c_weapon_phoenix'],
+  sew2: ['c_head_satgat', 'c_face_patch', 'c_body_cheollik', 'c_back_kite', 'c_feet_jipsin', 'c_acc_bell', 'c_weapon_phoenix', 'c_weapon_lotus'],
   sew3: ['c_head_samo', 'c_face_mask', 'c_body_night', 'c_back_pack', 'c_feet_mokhwa', 'c_acc_gourd', 'c_weapon_fan'],
   sew4: ['c_head_nambawi', 'c_body_baeja', 'c_feet_seolpi', 'c_acc_bell', 'c_back_cape'],
 };
@@ -489,7 +491,7 @@ export const RECIPES = [
   R('r_copper_ingot', 'forge', 'craft', 3, 16, { id: 'copper_ingot', n: 1 }, [{ id: 'copper_ore', n: 3 }]),
   R('r_stone_a', 'forge', 'craft', 2, 20, { id: 'stone_a', n: 1 }, [{ id: 'iron_ingot', n: 2 }, { id: 'club_shard', n: 4 }]),
   R('r_stone_w', 'forge', 'craft', 3, 26, { id: 'stone_w', n: 1 }, [{ id: 'iron_ingot', n: 2 }, { id: 'wolf_fang', n: 3 }]),
-  ...['sword', 'bow', 'staff', 'dagger'].flatMap((k) => [
+  ...Object.keys(WEAPON_KINDS).flatMap((k) => [
     R(`r_w_${k}_2`, 'forge', 'craft', 2, 30, { id: `w_${k}_2`, n: 1, r: 1 }, [{ id: 'iron_ingot', n: 4 }, { id: 'pine_log', n: 3 }]),
     R(`r_w_${k}_3`, 'forge', 'craft', 5, 70, { id: `w_${k}_3`, n: 1, r: 1 }, [{ id: 'iron_ingot', n: 6 }, { id: 'copper_ingot', n: 3 }, { id: 'wolf_fang', n: 5 }]),
     R(`r_w_${k}_4`, 'forge', 'craft', 9, 160, { id: `w_${k}_4`, n: 1, r: 2 }, [{ id: 'copper_ingot', n: 8 }, { id: 'jade', n: 4 }, { id: 'fox_orb', n: 6 }]),

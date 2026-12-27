@@ -124,7 +124,7 @@ async function build() {
   if (want('characters') || want('npcs')) {
     const C = await imp(() => import('../src/models/character.js'));
     if (C && want('characters')) {
-      const cls = Q.get('cls')?.split(',') || ['swordsman', 'archer', 'mage', 'assassin'], dress = Q.get('dress')?.split('|');
+      const cls = Q.get('cls')?.split(',') || ['swordsman', 'archer', 'mage', 'assassin', 'mudang'], dress = Q.get('dress')?.split('|');
       for (const list of dress ? cls.map((c) => dress.map((d) => c + '@' + d)) : [cls]) row('characters', list, () => num('sp', 2.4), (key) => {
         const [id, look = null] = key.split('@');
         const m = C.createCharacter({ classId: id, look, weaponTier: TIER, seed: num('seed', 0), two: TWO });
@@ -137,6 +137,13 @@ async function build() {
         return { obj: m.group, model: m, h: m.height };
       });
     }
+  }
+  if (want('arms')) {      // 무기만 늘어놓는다: kind=bell,bellfan,flag  codes=1,2,…
+    const W = await imp(() => import('../src/models/weapons.js')), U = await imp(() => import('../src/models/util.js'));
+    for (const kind of (Q.get('kind') || 'bell').split(',')) row('arms', (Q.get('codes') || '1,2,3,4,5,6,7,8,9,10').split(','), () => num('sp', 0.6), (code) => {
+      const w = W.buildWeapon(kind, code), g = new THREE.Group(), m = new THREE.Mesh(w.geometry, U.makeToon({ wx: false, rim: 0.55, spec: { k: 0.42, p: 18 } })); U.addOutline(m, U.outlineMaterial()); g.add(m); if (w.glow) g.add(new THREE.Mesh(w.glow, U.glowMaterial()));
+      g.rotation.set(-Math.PI / 2, 0, 0); const h = new THREE.Group(), q = new THREE.Group(); q.rotation.y = num('spin', 70) * Math.PI / 180; g.position.y = num('up', 0.4); q.add(g); h.add(q); return { obj: h, model: null, h: 1 };
+    });
   }
   if (want('forms')) {      // 둔갑한 몸. air=1 wet=1 under=1 vy=값 flap=1
     const M = await imp(() => import('../src/models/monster.js'));

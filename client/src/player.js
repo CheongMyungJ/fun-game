@@ -3,7 +3,8 @@ import { CURSE } from '@shared/curses.js';
 import { GOGAE } from '@shared/gogae.js';
 import { SKILLS, kitOf, skillDef } from '@shared/classes.js';
 import { AWAKEN, AWAKEN_LV, SECOND_BASIC, SWAP } from '@shared/awaken.js';
-import { buildAction, traitOf } from '@shared/growth.js';
+import { buildAction, resolveAction, rankOf, traitOf } from '@shared/growth.js';
+import { BIG, LIGHT } from '@shared/mudang.js';
 import { BREATH, RUN_SPEED, COLD_SPEED, WADE_SPEED_MULT, MAX_WADE_DEPTH, DODGE, STAMINA_MAX, STAMINA_REGEN, MOVE_SEND_HZ, INTERACT_RANGE, POTION_CD, COMBAT } from '@shared/constants.js';
 import { inBounds, fishingSpotAt, deckHeight, deckAt, STEP_UP, landNo, NODE_KIND_VERB } from '@shared/world.js';
 import { ITEMS } from '@shared/items.js';
@@ -41,6 +42,13 @@ const AUTO_WHEN = {
   mf_crane: (c) => c.tgt.strong || c.close >= 2,
   ac_bind: (c) => c.near >= 2,
   ac_hook: (c) => c.dist > 3,
+  mu_dong: (c) => c.tgt.strong || c.near >= 2 || c.tgt.hp > c.tgt.mhp * 0.5,
+  mu_yong: (c) => c.tgt.strong || c.near >= 2,
+  mu_doll: (c) => c.me.hp < c.me.mhp * 0.7 || c.tgt.boss || c.close >= 3,
+  mu_gut: (c) => c.tgt.strong || c.near >= 3,
+  mb_plant: (c) => (c.tgt.strong || c.near >= 2) && c.poles < 3,
+  mb_reap: (c) => c.poles >= 2 || c.close >= 3,
+  mb_draw: (c) => c.tgt.strong || c.near >= 3,
 };
 
 const out2 = [0, 0];
@@ -399,8 +407,9 @@ export class PlayerController {
   startAction(k) {
     if (this.game.arena.locked || this.game.vil.locked) return false;
     const ent = this.ent, me = state.me;
-    const def = this.actionOf(k);
+    let def = this.actionOf(k);
     if (!def || this.game.hands) return false;
+    if (def.god && this.game.arts.stand.lights(ent.id)?.g.length >= LIGHT.need) def = resolveAction(this.cls.id, k, rankOf(state.sk, k), (traitOf(state.sk, k) || 0) + BIG);      // 신불이 다 켜져 큰 신이 내려온다
     this.cancelChannel();
     this.game.riding.off();
     const was = me.two || 0;
@@ -423,7 +432,7 @@ export class PlayerController {
           if (gap > 0.15 && gap < 3.4) lunge = { dist: Math.min(gap, 2.6), t0: 0, t1: 0.1 };
         }
         // 뛰어올라 내려찍기: 상대를 뛰어넘지 않고 칼이 닿는 자리에 내려선다
-        if ((def.anim === 'leapSmash' || def.anim === 'pVault') && def.move) leap = { ...def.move, dist: clamp(dist - tgt.radius - 1.2, 0, def.move.dist) };
+        if ((def.anim === 'leapSmash' || def.anim === 'pVault' || def.anim === 'mRide') && def.move) leap = { ...def.move, dist: clamp(dist - tgt.radius - 1.2, 0, def.move.dist) };
       }
     }
     if (def.aim === 'ground' && d === undefined) d = def.aimDefault || 8;
@@ -778,7 +787,7 @@ export class PlayerController {
     // 필살기는 정예·우두머리나 여럿이 모였을 때 쓴다
     const ult = SKILLS[this.cls.ult];
     if (ult && me.lv >= ult.lv && me.rage >= COMBAT.rageMax && this.cdLeft(ult.id) <= 0 && dist <= Math.min(12, ult.range) && (tgt.strong || ents.countNear(tgt.x, tgt.z, 6) >= 3)) { out.skill = ult.id; return out; }
-    const c = { me, tgt, dist, near: ents.countNear(tgt.x, tgt.z, 6), close: ents.countNear(ent.x, ent.z, 5) };
+    const c = { me, tgt, dist, near: ents.countNear(tgt.x, tgt.z, 6), close: ents.countNear(ent.x, ent.z, 5), poles: this.game.arts.poles(ent.id) };
     for (let i = this.cls.skills.length - 1; i >= 0; i--) {
       const k = this.cls.skills[i], base = skillDef(k), def = this.actionOf(k);
       if (base.manual || me.lv < base.lv || this.cdLeft(k) > 0 || me.mp < def.mp) continue;

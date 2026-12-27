@@ -15,7 +15,7 @@ const ESSENCE_N = [0, 0, 0, 12, 20, 30, 42, 54, 68];
 export const RELICS = {
   dok: {
     m: 'dokkaebi_boss', also: 'mireuk', slot: 'weapon', tier: 3, need: 20, n: 3, bit: '부러진 뿔', pow: '뚝딱', col: ['#bff4ff', '#3a9cff'],
-    names: { sword: '도깨비 방망이', bow: '도깨비불 활', staff: '도깨비불 지팡이', dagger: '도깨비 뿔 단검' },
+    names: { sword: '도깨비 방망이', bow: '도깨비불 활', staff: '도깨비불 지팡이', dagger: '도깨비 뿔 단검', bell: '도깨비불 방울' },
     desc: '기본 공격을 여섯 번 맞힐 때마다 커다란 방망이가 하늘에서 떨어져 둘레에 공격력 260% 피해를 준다. 이때 쓰러진 적은 엽전을 더 쏟아 낸다.',
     tale: '두억시니는 이 방망이를 잃은 뒤로 배가 고파도 밥을 부르지 못했다. 그래서 그렇게 화가 나 있었던 것이다.',
   },
@@ -33,7 +33,7 @@ export const RELICS = {
   },
   gang: {
     m: 'gangcheori', also: 'bulgasari', slot: 'weapon', tier: 6, need: 28, n: 4, bit: '불비늘', pow: '불비', col: ['#fff0a8', '#ff5a1c'],
-    names: { sword: '불비늘 환도', bow: '불비늘 활', staff: '불비늘 지팡이', dagger: '불비늘 단검' },
+    names: { sword: '불비늘 환도', bow: '불비늘 활', staff: '불비늘 지팡이', dagger: '불비늘 단검', bell: '불비늘 방울' },
     desc: '기술을 맞히면 그 자리에 불이 붙어 3초 동안 0.5초마다 공격력 45% 피해를 준다. (2.5초에 한 번)',
     tale: '강철이가 지나간 해에는 풀 한 포기 남지 않았다. 이제 그 불은 네 손에서만 탄다.',
   },
@@ -57,7 +57,7 @@ export const RELICS = {
   },
   tig: {
     m: 'firsttiger', slot: 'weapon', tier: 8, need: 32, n: 6, bit: '송곳니 조각', pow: '첫 포효', col: ['#fffbe0', '#ffb82a'],
-    names: { sword: '첫 범의 송곳니 칼', bow: '첫 범의 힘줄 활', staff: '첫 범의 등뼈 지팡이', dagger: '첫 범의 발톱 단검' },
+    names: { sword: '첫 범의 송곳니 칼', bow: '첫 범의 힘줄 활', staff: '첫 범의 등뼈 지팡이', dagger: '첫 범의 발톱 단검', bell: '첫 범의 목방울' },
     desc: '치명타가 날 때마다 범의 숨이 하나씩 모인다. 여덟이 되면 첫 범이 나타나 앞을 휩쓸며 공격력 700% 피해를 준다.',
     tale: '떡 하나 주면 안 잡아먹겠다던 바로 그 범. 이 언덕의 모든 이야기는 그날 밤에 시작되었다.',
   },

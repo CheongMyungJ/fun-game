@@ -45,8 +45,8 @@ const CUT = {
   cLashR: [N(-1, 0, 0)], cLashL: [N(1, 0, 0)], cTurn: [N(1, 0, 0)], cReap: [N(1, -0.2, -0.5)], cLeap: [N(1, -0.4, 0)],
 };
 // 붙어서 때리는 무기인가(때릴 때 내 몸도 함께 멎는다)
-export const isMelee = (cls) => !!cls && cls.weapon !== 'bow' && cls.weapon !== 'staff' && cls.weapon !== 'fan';
-export const HIT_SOUND = { sword: 'cut', dagger: 'stab', bow: 'arrow', staff: 'magic', glaive: 'cut', spear: 'stab', fan: 'magic', chain: 'cut', claw: 'cut' };
+export const isMelee = (cls) => !!cls && cls.weapon !== 'bow' && cls.weapon !== 'staff' && cls.weapon !== 'fan' && cls.weapon !== 'bell';
+export const HIT_SOUND = { sword: 'cut', dagger: 'stab', bow: 'arrow', staff: 'magic', glaive: 'cut', spear: 'stab', fan: 'magic', chain: 'cut', bell: 'magic', flag: 'cut', claw: 'cut' };
 // 칼빛이 헛돌지 않고 앞에 있는 적의 몸 한가운데를 지나가게 할 높이. 없으면 null
 export function aimHeight(ents, ent, r, range) {
   let best = null, bd = range + 1;
@@ -184,7 +184,7 @@ export function predictShot(game, me, action, hit, g, x, z, dirX, dirZ, pal) {
 
 function land(game, me, action, hit, i, r, list, ox, oz, pal) {
   const many = action.hits.length > 2, last = i === action.hits.length - 1;
-  const melee = action.hits[0].shape !== 'proj' && !action.aim?.startsWith('ground') && isMelee(game.player.cls);
+  const melee = action.hits[0].shape !== 'proj' && action.fx?.kind !== 'jakdu' && !action.aim?.startsWith('ground') && isMelee(game.player.cls);
   let p = powerOf(hit);
   if (many && !last) p *= 0.75;
   const cuts = melee ? cutsOf(action, i)?.map((c) => toWorld(c, r)) : null;
