@@ -33,7 +33,7 @@ const _v = new THREE.Vector3();
 
 export class NightMarket {
   constructor(game) {
-    this.game = game; this.play = null; this.M = null; this.folk = []; this.queue = []; this.talkK = -1; this.pop = null; this.shutT = -1; this.sayT = 2; this.t = 0; this.wisps = null; this.guide = 0; this.lampOn = false;
+    this.game = game; this.T = 'nm'; this.play = null; this.M = null; this.folk = []; this.queue = []; this.talkK = -1; this.pop = null; this.shutT = -1; this.sayT = 2; this.t = 0; this.wisps = null; this.guide = 0; this.lampOn = false;
     net.on('nm', (m) => this._msg(m));
     events.on('panel', (m) => { const k = m.open && m.name === 'night' ? m.arg | 0 : -1; if (k >= 0 || this.talkK >= 0) this.talk(k); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.play && !this.play.done) this.quit('자리를 비워 판을 물렀습니다.'); });

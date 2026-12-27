@@ -11,6 +11,8 @@ import { gogaeCheat } from './gogae.js';
 import { SPOTS, cleanNm, toWorld as marketAt } from '../../shared/nightmarket.js';
 import { ST_SHADE, ST_LUMP } from '../../shared/protocol.js';
 import { spotNow, updateNight } from './nightmarket.js';
+import { forceFest } from './festival.js';
+import { FEST, cleanFt, rollFt } from '../../shared/festival.js';
 import { cleanDos, FORM_IDS, SECRETS } from '../../shared/forms.js';
 import { sendDos } from './form.js';
 import { inkOut } from './talisman.js';
@@ -293,6 +295,12 @@ function cheat(world, p, cmd, a) {
       if (a[0] === 's') p.fold = cleanFold({ s: [7, 7, 3], f: [7, 7, 0], g: 2 });
       world.sendQuests(p); world.send(p, { t: 'fold', s: 'set', fold: p.fold });
       if (!p.run) { world.teleport(p, FOLD.x + Math.sin(FOLD.r) * 5, FOLD.z + Math.cos(FOLD.r) * 5, FOLD.r + Math.PI); if (Number(a[0])) { p.lastTrialAt = 0; handleFold(world, p, { a: 'in', n: Number(a[0]) - 1 }); } }
+      break;
+    }
+    case 'fest': {        // /fest hae|seol|boreum|dano|hangawi: 날짜와 상관없이 그 잔치를 열고 마당에 선다. /fest off: 날짜대로. /fest bok n: 복 n. /fest r: 오늘 셈을 비운다
+      if (a[0] === 'bok') { p.ft.bok = Math.max(0, Number(a[1]) | 0); world.send(p, { t: 'fest', s: 'set', ft: p.ft }); break; }
+      if (a[0] === 'r') { p.ft = cleanFt({ ...p.ft, day: '', got: [] }); rollFt(p.ft, now, world.fest?.key); world.send(p, { t: 'fest', s: 'set', ft: p.ft }); break; }
+      forceFest(world, a[0]); if (world.fest && !p.run) { const [x, z] = marketAt(FEST, 0, 11); world.teleport(p, x, z, FEST.r + Math.PI); }
       break;
     }
     case 'jang': {        // /jang [자리]: 밤으로 돌리고 도깨비 장 앞에 선다(field grass bank wolf ruin cloud ferry). /jang r: 오늘 치른 값을 비운다

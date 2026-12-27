@@ -51,7 +51,7 @@ test('씨름: 솜씨대로 이기고, 서버가 다시 놓아도 같은 결과�
   for (const sd of [3, 9]) { const { b } = playSsireum(sd, 1, 0.95, { leg: 6 }); assert.equal(b.over, -1); assert.equal(b.why, 'time'); }
   // 잘게 나누어 보든 한꺼번에 보든 같다
   const { moves } = playSsireum(77, 2, 0.8), a = new Bout(77, 2); for (const [t, k] of moves) { for (let u = a.t; u < t; u += 7) a.advance(u); a.input(t, k); } const c = replay(77, 2, moves); assert.equal(a.over, c.over); assert.equal(a.ev.length, c.ev.length);
-  assert.equal(FOES.length, 3); assert.ok(GOOD < 300);
+  assert.equal(FOES.length, 4); assert.ok(GOOD < 300);
 });
 
 test('장단: 악보는 손이 갈 만하고, 맞춘 만큼 점수가 되며, 마구 두드리면 깎인다', () => {

@@ -246,7 +246,7 @@ export function makeToon(opts = {}) {
       .replace('#include <clipping_planes_fragment>', VEIL)
       .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
       .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
-    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y * arD'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y'));
     if (hue) hueSwap(sh, m.userData.hue);
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {

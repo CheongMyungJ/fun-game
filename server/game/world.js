@@ -28,7 +28,9 @@ import { updateDungeons } from './dungeon.js';
 import { proJoinWorld } from './prologue.js';
 import { updateEvents, eventMsg } from './events.js';
 import { rollNm } from '../../shared/nightmarket.js';
+import { rollFt } from '../../shared/festival.js';
 import { updateNight, marketMsg } from './nightmarket.js';
+import { updateFest, festMsg } from './festival.js';
 import { jineInit, jineTick, jineSecond } from './jine.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
@@ -102,6 +104,7 @@ export class World {
     this.trialBoard = { wk: '', list: [] };
     this.fieldEvents = new Map();
     this.nm = null;               // 오늘 밤의 도깨비 장(nightmarket.js)
+    this.fest = null; this.festForce = null; this.bells = 0;      // 절기 잔치(festival.js)
     this.inns = new Map();        // 주막의 상에 차려 놓은 음식(inn.js)
     this.nextEventAt = this.now + 90000;
     sightsInit(this);
@@ -313,7 +316,7 @@ export class World {
     const now = this.clock();
     this.now = now;
     const p = createPlayer(this.nextId++, ws, row, acc, now);
-    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg), nm: marketMsg(this), sights: sightsOut(this) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
+    const welcome = { t: 'welcome', id: p.id, now, day: Math.round(this.dayTime(now) * 10000) / 10000, sky: this.front, char: charState(p, now), bosses: this.bossList(), events: [...this.fieldEvents.values()].map(eventMsg), nm: marketMsg(this), fest: festMsg(this), sights: sightsOut(this) };   // 여기서 잘못되면 세계에 넣기 전에 멈춘다
     for (const b of blocks) p.blocked.set(b.blocked_id, b.name);
     p.nextSaveAt = now + 15000 + Math.random() * 30000;   // 저장이 한순간에 몰리지 않게
     this.players.set(p.id, p);
@@ -495,13 +498,14 @@ export class World {
     try { updateEvents(this, now); } catch (e) { this.fail('돌발 사건', e); }
     try { updateBimuQueue(this, now); bimuSecond(this); } catch (e) { this.fail('비무 대회', e); }
     try { updateNight(this, now); } catch (e) { this.fail('도깨비 장', e); }
+    try { updateFest(this, now); } catch (e) { this.fail('절기 잔치', e); }
     try { jineSecond(this, now); } catch (e) { this.fail('천 마디 지네', e); }
     sightsSecond(this, now);
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;
-      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollNm(p.nm, now)) this.send(p, { t: 'nm', s: 'set', nm: p.nm }); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
+      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollNm(p.nm, now)) this.send(p, { t: 'nm', s: 'set', nm: p.nm }); if (rollFt(p.ft, now, this.fest?.key)) this.send(p, { t: 'fest', s: 'set', ft: p.ft }); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
     }
 
     for (const p of this.players.values()) {

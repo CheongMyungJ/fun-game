@@ -150,6 +150,7 @@ function objTip(o) {
     case 'dig': return '여우로 둔갑해 들판에서 냄새를 맡아 보세요.';
     case 'fly': return '두루미로 둔갑해 날갯짓을 하세요.';
     case 'nm': return game.nm.tip();
+    case 'fest': return game.fest.tip();
     case 'ride': return '말을 불러 타고 들판을 달리면 채워집니다.';
     case 'event': return '지금은 벌어진 소란이 없습니다. 들판을 다니다 보면 곧 생깁니다.';
     case 'soul': return '지금은 이 땅에 떠도는 넋이 없습니다. 잠시 뒤에 다시 찾아보세요.';
@@ -164,6 +165,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'tal': return huntGoal(prey());
     case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
     case 'nm': return o.k === 'fish' && !state.nm.f ? fishGoal() : game.nm.goal(o.k);
+    case 'fest': return game.fest.goal(o.k);
     case 'look': return sightGoal(SIGHT_BY_ID[o.id]);
     case 'play': return sightGoal(o.k ? playSight(o.k) : nearest(SIGHTS.filter((s) => s.act && lands(s.z) && (state.sg?.s.includes(s.id)))) || nearest(SIGHTS.filter((s) => s.act && lands(s.z))));
     case 'fold': return foldGoal(PANELS.findIndex((p) => p.id === o.k));
@@ -280,6 +282,7 @@ export class Navigator {
     if (!to) return false;
     if (to.quest) return this.toQuest(to.quest);
     if (to.nm) { closePanels(); if (state.nmk) { this.game.nm.walk(); return true; } events.emit('sys', { text: this.game.nm.tip(), kind: 'info' }); return false; }
+    if (to.fest) { closePanels(); if (!state.fest) { events.emit('sys', { text: this.game.fest.tip(), kind: 'info' }); return false; } if (this.game.fest.far() < 260) this.game.fest.walk(); else this.game.fest.ride(); return true; }
     if (to.jine) { closePanels(); this.game.jine.go(); return true; }
     if (to.photo) { closePanels(); this.game.photo.open(); return true; }
     if (to.event !== undefined) return this.toEvent(to.event);

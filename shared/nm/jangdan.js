@@ -7,6 +7,7 @@ export const SONGS = [
   { id: 'gut', name: '굿거리', mood: '느긋하게 어깨춤', slot: 250, bars: 10, beat: 3, need: 0.55, pats: ['D.TK..K.TK..', 'D.TK.TK.TK..', 'D..K.TK..K.T', 'D.TK..K.TKTT'] },
   { id: 'jajin', name: '자진모리', mood: '발이 저절로 들썩', slot: 172, bars: 16, beat: 3, need: 0.65, pats: ['D..K..K.TK..', 'D.TK..K.TK..', 'D..K.TK.TK..', 'D.TK.TK.TK.T'] },
   { id: 'hwi', name: '휘모리', mood: '숨 돌릴 틈도 없이', slot: 168, bars: 23, beat: 4, need: 0.72, pats: ['D.TTKTK.', 'D.T.KTK.', 'D.TTK.K.', 'D.TTKTKT'] },
+  { id: 'gang', name: '강강술래', mood: '달빛 아래 손에 손잡고', slot: 190, bars: 15, beat: 3, need: 0.45, pats: ['D..T..K..T..', 'D..K..T.KT..', 'D..T.TK..K..', 'D.TK..T.K.T.'] },      // 한가위 잔치(festival.js)에서만
 ];
 export const songLen = (s) => LEAD + s.bars * s.pats[0].length * s.slot + 900;
 // 한 판의 악보: [{ t, k }] k: 0 쿵(왼손) 1 덕(오른손) 2 덩(양손)

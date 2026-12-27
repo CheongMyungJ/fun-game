@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { WORLD, terrainHeight, deckHeight, TOWNS, biomeAt, roadDist, inBounds, isNorth, isDusk, isMiri, landNo, galaxyDist, NIGHT, CRATERS, DIPPER, HILL, ALTAR, MARSH, PEAK, ICE, SPRINGS, REED_CAMP, FALL, MILL, ISLE, PYRE, DIALS } from '@shared/world.js';
 import { dungeonAt, dunEdge } from '@shared/dungeons.js';
 import { plotDist } from '@shared/plot.js';
-import { SPOTS } from '@shared/nm/spots.js';
+import { CLEARS } from '@shared/nm/spots.js';
 import { RING, ringDist } from '@shared/ring.js';
 import { JINE } from '@shared/jine.js';
 import { vnoise, smoothstep, clamp, lerp } from '@shared/noise.js';
@@ -189,7 +189,7 @@ function colorAt(x, z, h, slope, out = _gc) {
   const dc = Math.hypot(x - REED_CAMP.x, z - REED_CAMP.z) + (vnoise(x / 4, z / 4, 96) - 0.5) * 5;
   if (dc < REED_CAMP.r) { const w = smoothstep(REED_CAMP.r, REED_CAMP.r - 5, dc) * 0.92; if (w > ow) { ow = w; oc = COL.town; } }
   // 도깨비 장이 서는 자리: 낮에는 까닭 모르게 둥글게 풀이 눌린 빈터다
-  for (const p of SPOTS) { const d = Math.hypot(x - p.x, z - p.z); if (d > 17) continue; const w = smoothstep(15.5, 9, d + (vnoise(x / 4, z / 4, 93) - 0.5) * 6) * 0.8; if (w > ow) { ow = w; oc = COL.town; } }
+  for (const p of CLEARS) { const d = Math.hypot(x - p.x, z - p.z); if (d > 17) continue; const w = smoothstep(15.5, 9, d + (vnoise(x / 4, z / 4, 93) - 0.5) * 6) * 0.8; if (w > ow) { ow = w; oc = COL.town; } }
   // 비무장: 사람들이 다져 놓은 마당(모래판은 arena/ground.js 가 따로 깐다)
   { const d = ringDist(x, z); if (d < RING.flat + 3) { const w = smoothstep(RING.flat + 1.5, 17, d + (vnoise(x / 4, z / 4, 92) - 0.5) * 5) * 0.94; if (w > ow) { ow = w; oc = COL.town; } } }
   // 지네골: 풀이 말라 죽은 흙바닥(금과 자국은 models/jineground.js 가 따로 깐다)

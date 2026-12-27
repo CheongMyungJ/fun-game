@@ -157,7 +157,7 @@ export class Trace {
       // 이름과 남긴 말
       const say = d < 11 && !n.gone && !said.some((q) => Math.hypot(q.x - n.s.x, q.z - n.s.z) < 4.5);      // 넋이 모여 있으면 가까운 하나만 말한다
       if (say) said.push(n.s);
-      if (say && !state.me.dead && !g.photo.on && !g.tale.on && !g.nm.on) { if (!n.el) { n.el = this._label(n); n.w = n.s.w; g.ents.platesEl.appendChild(n.el); } if (n.w !== n.s.w) { n.el.remove(); n.el = null; } else { _v.set(n.s.x, n.y + (n.m ? (n.s.story ? n.m.height : 1.15) + 0.42 : 1.7), n.s.z).project(cam); placeBubble(n.el, _v); } } else if (n.el) { n.el.remove(); n.el = null; }
+      if (say && !state.me.dead && !g.photo.on && !g.tale.on && !g.board.on) { if (!n.el) { n.el = this._label(n); n.w = n.s.w; g.ents.platesEl.appendChild(n.el); } if (n.w !== n.s.w) { n.el.remove(); n.el = null; } else { _v.set(n.s.x, n.y + (n.m ? (n.s.story ? n.m.height : 1.15) + 0.42 : 1.7), n.s.z).project(cam); placeBubble(n.el, _v); } } else if (n.el) { n.el.remove(); n.el = null; }
     }
     const r = g.world.renderer; W?.end(dt, r.domElement.height, cam.fov);
   }

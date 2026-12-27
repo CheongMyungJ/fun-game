@@ -2,9 +2,8 @@
 import '../ui/night.css';
 import { h } from '../ui/dom.js';
 import { uiIcon } from '../ui/icons.js';
-import { load, store } from '../state.js';
+import { load, store, state } from '../state.js';
 import { STALLS, RANKS, taken } from '@shared/nightmarket.js';
-import { state } from '../state.js';
 
 const svg = (d, w = 2.4) => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const ARROW = '<svg viewBox="0 0 48 48"><path d="M27 6.500L44.500 24 27 41.500V31H4.500V17H27z" fill="currentColor" stroke="rgba(10,14,24,.75)" stroke-width="2.600" stroke-linejoin="round"/></svg>';
@@ -27,6 +26,7 @@ export class Stage {
   }
   // 끝: 서버의 답이 와야 물건을 고를 수 있다
   sheet(k, r, title, sub, nums) {
+    if (this.nm.sheet) { this.nm.sheet(this, k, r, title, sub, nums); return; }
     if (this.box) return; const m = this.res, ok = m?.ok, got = taken(state.nm, k), n = r + 1, more = ok && r < 2 && m.first;
     this.box = h('div', { class: 'nb-end' + (ok ? ' win' : '') }, h('div', { class: 'nb-in' }, h('small', null, `${STALLS[k].name} · ${RANKS[r]}`), h('b', null, title), h('p', null, sub), nums?.length ? h('div', { class: 'nb-nums' }, nums.map(([t, v]) => h('span', null, h('em', null, v), t))) : null,
       more ? h('p', { class: 'nb-more' }, `이제 ${RANKS[n]}에 도전할 수 있습니다.`) : null,

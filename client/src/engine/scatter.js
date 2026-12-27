@@ -16,7 +16,7 @@ import { InnScene } from './inn.js';
 import { Smoke } from './smoke.js';
 import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
-import { SPOTS } from '@shared/nm/spots.js';
+import { CLEARS } from '@shared/nm/spots.js';
 import { RING, onRing } from '@shared/ring.js';
 import { JINE, inJine } from '@shared/jine.js';
 import { jineGround, STONES } from '../models/jineground.js';
@@ -222,7 +222,7 @@ function nearDeck(x, z) {
 function nearStructure(x, z) {
   for (const s of STRUCTURE_LIST) if (!s.town && Math.hypot(x - s.x, z - s.z) < 7) return true;
   if (wildAt(x, z)) return true;             // 선바위와 숨은 자리
-  for (const p of SPOTS) if (Math.hypot(x - p.x, z - p.z) < 17.5) return true;      // 도깨비 장이 서는 빈터
+  for (const p of CLEARS) if (Math.hypot(x - p.x, z - p.z) < 17.5) return true;      // 도깨비 장이 서는 빈터
   if (onRing(x, z, 3)) return true;          // 비무장
   if (inJine(x, z, 7)) return true;          // 지네골
   if (inPlot(x, z, 5)) return true;          // 집터 둘레는 비워 둔다

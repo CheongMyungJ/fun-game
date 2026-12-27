@@ -124,7 +124,7 @@ function buy(world, p, i) {
 }
 
 // ---------------------------------------------------------------- 짝 찾기
-const why = (world, p) => (p.nmRun || p.nmIn ? '도깨비 장에서 나온 뒤에 겨룰 수 있습니다.' : p.carry ? '들고 있는 것을 내려놓은 뒤에 겨룰 수 있습니다.' : p.pro?.on ? '지금은 겨룰 수 없습니다.' : cannotEnter(world, p, BIMU.lv));
+const why = (world, p) => (p.ftRun ? '잔치 놀이를 마친 뒤에 겨룰 수 있습니다.' : p.nmRun || p.nmIn ? '도깨비 장에서 나온 뒤에 겨룰 수 있습니다.' : p.carry ? '들고 있는 것을 내려놓은 뒤에 겨룰 수 있습니다.' : p.pro?.on ? '지금은 겨룰 수 없습니다.' : cannotEnter(world, p, BIMU.lv));
 function enqueue(world, p) {
   if (p.bimuQ || world.now - (p.bimuGo || 0) < 700) return;
   p.bimuGo = world.now;

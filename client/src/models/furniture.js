@@ -7,6 +7,7 @@ import { CROPS } from '@shared/home.js';
 import { kit, Part, paperLamp, planks, finishKit, makeGroup, structMaterial, lampMaterial, windowMaterial, BUILD as TOWN, C, BAND } from './structures.js';
 import { Builder, outlineGeometry, shade as shadeRaw, rng } from './util.js';
 import { FURN } from '@shared/home.js';
+import { festFurn } from './festfurn.js';
 import { POTS } from '@shared/clay.js';
 import { potGeo } from './pottery.js';
 import { potShell, dropShell } from './potpaint.js';
@@ -351,6 +352,7 @@ const MAKE = {
     for (let i = 0; i < 3; i++) { const w = 0.66 - i * 0.15, h = 0.36 - i * 0.06, e = w + 0.4 - i * 0.05; P.box(st, w, h, w, 0, y + h / 2, 0); for (let k = 0; k < 4; k++) { const a = k * PI / 2; P.glow(k % 2 ? '#8af0d8' : '#ffd88a', w * 0.26, h * 0.5, 0.02, Math.sin(a) * w * 0.505, y + h * 0.5, Math.cos(a) * w * 0.505, [0, a, 0]); } y += h; P.box(stD, w + 0.12, 0.05, w + 0.12, 0, y + 0.025, 0); P.B.cone(e * 0.72, 0.2, 4, st, { pos: P.p(0, y + 0.14, 0), rot: [0, PI / 4, 0], color2: stL, flat: true }); for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4; P.box(stL, 0.09, 0.05, 0.13, Math.sin(a) * e * 0.67, y + 0.09, Math.cos(a) * e * 0.67, [-0.45, a, 0]); } y += 0.2; }
     P.cyl(stL, 0.045, 0.06, 0.16, 8, 0, y + 0.06, 0).orb(stL, 0.075, 0, y + 0.17, 0, null, 9, 7); for (const [x, yy, z, r] of [[0.44, 0.3, 0.3, 0.13], [-0.42, 0.3, -0.36, 0.15], [-0.36, 0.86, 0.26, 0.12], [0.2, 1.3, 0.2, 0.09], [0.4, 0.17, -0.46, 0.14]]) P.orb(ms, r, x, yy, z, [1.2, 0.36, 1], 8, 5); P.cone('#e8b8a0', 0.07, 0.12, 9, 0.46, 0.22, 0.5).orb('#f0dcc0', 0.07, -0.5, 0.18, 0.5, [1, 0.6, 0.9], 8, 6);
   },
+  ...festFurn({ lat, C, blade }),
   // 도깨비불 등: 뿔 둘 달린 놋등. 안에서 푸른 불이 눈을 뜨고 논다
   dokbul(P) {
     const cu = '#4a4470', cuL = '#8a7ac0', go = '#e8b84a'; lat(P, cu, [[0.001, 0], [0.25, 0], [0.27, 0.05], [0.2, 0.1], [0.16, 0.13], [0.001, 0.13]], 0, 0, 0, 16, { color2: cuL });

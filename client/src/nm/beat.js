@@ -17,8 +17,10 @@ const TUNE = [
   [[[0, 74, 3], [3, 74, 2], [5, 77, 1], [6, 79, 3], [9, 77, 2], [11, 74, 1]], [[0, 72, 3], [3, 74, 3], [6, 69, 6]], [[0, 74, 3], [3, 77, 3], [6, 79, 2], [8, 81, 1], [9, 79, 3]], [[0, 77, 2], [2, 74, 1], [3, 72, 3], [6, 74, 6]]],
   [[[0, 74, 2], [2, 74, 1], [3, 77, 3], [6, 79, 2], [8, 79, 1], [9, 77, 3]], [[0, 74, 2], [2, 72, 1], [3, 69, 3], [6, 72, 3], [9, 74, 3]], [[0, 81, 3], [3, 79, 2], [5, 77, 1], [6, 79, 3], [9, 81, 3]], [[0, 79, 2], [2, 77, 1], [3, 74, 3], [6, 74, 6]]],
   [[[0, 74, 2], [2, 77, 1], [3, 79, 1], [4, 81, 2], [6, 79, 2]], [[0, 77, 2], [2, 74, 2], [4, 72, 2], [6, 74, 2]], [[0, 81, 2], [2, 81, 1], [3, 84, 1], [4, 81, 2], [6, 79, 2]], [[0, 77, 2], [2, 79, 1], [3, 77, 1], [4, 74, 4]]],
+  // 강강술래: 메기고(두 장단) 받는다(두 장단)
+  [[[0, 69, 3], [3, 74, 3], [6, 76, 2], [8, 74, 1], [9, 71, 3]], [[0, 74, 2], [2, 76, 1], [3, 78, 3], [6, 76, 3], [9, 74, 3]], [[0, 81, 3], [3, 78, 3], [6, 76, 3], [9, 74, 3]], [[0, 76, 2], [2, 74, 1], [3, 71, 3], [6, 74, 6]]],
 ];
-const ROOT = [[50, 45, 50, 45], [50, 53, 55, 50], [50, 45, 53, 50]], KKW = ['x.xx.xx.xx.x', 'x.xx.xx.xx.x', 'x.xxx.xx'];
+const ROOT = [[50, 45, 50, 45], [50, 53, 55, 50], [50, 45, 53, 50], [50, 55, 54, 50]], KKW = ['x.xx.xx.xx.x', 'x.xx.xx.xx.x', 'x.xxx.xx', 'x..x.xx..x.x'];
 // 쇠붙이 소리: 어긋난 배음을 쌓아 굽는다. 징은 낮고 길게, 꽹과리는 높고 짧게
 function metal(c, f, len, parts, bend, bite) {
   const sr = c.sampleRate, n = Math.round(sr * len), b = c.createBuffer(1, n, sr), x = b.getChannelData(0); let peak = 0;
@@ -29,18 +31,25 @@ function metal(c, f, len, parts, bend, bite) {
 export class DrumGame extends Stage {
   constructor(nm, song, seed) {
     super(nm, 'beat'); const g = this.game, s = this.spot = nm.M.spot, S = this.song = SONGS[song]; this.n = song; this.b = new Beat(song, seed); this.moves = []; this.p0 = 0; this.t = 0; this.last = 0; this.vis = 0; this.fx = []; this.press = [0, 0]; this.qi = 0; this.count = [];
+    this.words = WORD; this.heads2 = ['북편', '채편']; this.scene();
+    this.cv = h('canvas', { class: 'nd-lane' }); this.c2 = this.cv.getContext('2d'); this.prog = h('i'); this.combo = h('div', { class: 'nd-combo' }); this.heads = ['l', 'r'].map((k, i) => h('div', { class: 'nd-head ' + k }, h('b', null, this.words[i]), h('span', null, this.heads2[i])));
+    this.el.prepend(h('div', { class: 'nd-prog' }, this.prog, h('u', { style: { left: S.need * 100 + '%' } })), this.combo, ...this.heads, this.cv); this.score = h('div', { class: 'nd-score' }, h('b', null, S.name), h('span', null, '0점')); this.el.append(this.score);
+    this.fit = () => { const r = this.cv.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1); this.W = r.width; this.H = r.height; this.cv.width = Math.round(r.width * q); this.cv.height = Math.round(r.height * q); this.c2.setTransform(q, 0, 0, q, 0, 0); }; this.fit(); window.addEventListener('resize', this.fit);
+    this.el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); this._in(e.clientX < innerWidth / 2 ? 0 : 1); }); this.keys = (e) => { const k = { KeyF: 0, KeyA: 0, ArrowLeft: 0, KeyJ: 1, KeyL: 1, ArrowRight: 1 }[e.code]; if (k !== undefined && !e.repeat) { e.preventDefault(); this._in(k); } }; window.addEventListener('keydown', this.keys);
+    g.music.hush = true; this._cam(); const dot = (c, t) => `<b class="nd-dot" style="background:${c}">${t}</b>`;
+    this.intro(...this.guide(dot, RED, BLUE), () => this._start());
+  }
+  // 장터의 장단 마당: 방울이 자리에 내가 앉는다
+  scene() {
+    const g = this.game, nm = this.nm, s = this.spot;
     this.center = toWorld(s, -9.7, 0.6); this.me = g.ents.me; this.y = groundAt(...toWorld(s, -10.1, 0.6)) + DECK_H + 0.04;
     this.seat = toWorld(s, -10.0, 0.6); this.me.model.play('n_drum', 9999, { loop: true }); this.me.model.dr = [0, 0]; this.me.model.groove = 1;
     // 방울이는 곁에서 어깨춤을, 꼬마와 김서방은 마당에서 덩실덩실
     this.crew = []; const put = (look, x, z, y, act, r = PI / 2) => { const f = nm.folk.find((q) => q.look === look && !q.over); if (!f) return; f.over = this; f.m.stop(); f.m.setSit?.(null); f.m.play(act, 9999, { loop: true }); f.m.setExpr?.('joy'); const [wx, wz] = toWorld(s, x, z); this.crew.push({ f, x: wx, z: wz, y: y ? this.y : groundAt(wx, wz), r: s.r + r, base: act }); };
     put('dk_bang', -9.5, 1.75, 1, 'e_dance'); put('dk_kko', -7.5, 2.7, 0, 'e_dance', PI * 0.8); put('dk_kko', -7.5, -1.5, 0, 'e_mask', PI * 0.2); put('dk_kim', -8.4, -2.6, 0, 'e_clap', PI * 0.35);
-    this.cv = h('canvas', { class: 'nd-lane' }); this.c2 = this.cv.getContext('2d'); this.prog = h('i'); this.combo = h('div', { class: 'nd-combo' }); this.heads = ['l', 'r'].map((k, i) => h('div', { class: 'nd-head ' + k }, h('b', null, WORD[i]), h('span', null, i ? '채편' : '북편')));
-    this.el.prepend(h('div', { class: 'nd-prog' }, this.prog, h('u', { style: { left: S.need * 100 + '%' } })), this.combo, ...this.heads, this.cv); this.score = h('div', { class: 'nd-score' }, h('b', null, S.name), h('span', null, '0점')); this.el.append(this.score);
-    this.fit = () => { const r = this.cv.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1); this.W = r.width; this.H = r.height; this.cv.width = Math.round(r.width * q); this.cv.height = Math.round(r.height * q); this.c2.setTransform(q, 0, 0, q, 0, 0); }; this.fit(); window.addEventListener('resize', this.fit);
-    this.el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); this._in(e.clientX < innerWidth / 2 ? 0 : 1); }); this.keys = (e) => { const k = { KeyF: 0, KeyA: 0, ArrowLeft: 0, KeyJ: 1, KeyL: 1, ArrowRight: 1 }[e.code]; if (k !== undefined && !e.repeat) { e.preventDefault(); this._in(k); } }; window.addEventListener('keydown', this.keys);
-    g.music.hush = true; this._cam(); const dot = (c, t) => `<b class="nd-dot" style="background:${c}">${t}</b>`;
-    this.intro('beat', '도깨비 장단', [[dot(RED, '쿵'), '붉은 북은 화면 왼쪽', '왼손으로 톡'], [dot(BLUE, '덕'), '푸른 북은 화면 오른쪽', '오른손으로 톡'], [dot(`linear-gradient(90deg,${RED} 50%,${BLUE} 50%)`, '덩'), '반반 북은 양쪽을 함께', '두 손으로 한꺼번에']], () => this._start());
   }
+  guide(dot, R, B) { return ['beat', '도깨비 장단', [[dot(R, '쿵'), '붉은 북은 화면 왼쪽', '왼손으로 톡'], [dot(B, '덕'), '푸른 북은 화면 오른쪽', '오른손으로 톡'], [dot(`linear-gradient(90deg,${R} 50%,${B} 50%)`, '덩'), '반반 북은 양쪽을 함께', '두 손으로 한꺼번에']]]; }
+  send() { net.send({ t: 'nm', a: 'done', m: this.moves }); }
   _start() {
     const c = this.game.sfx.ctx, S = this.song, beat = S.beat * S.slot, live = c && c.state === 'running' && state.settings.sfx, lat = live ? Math.min(0.25, c.outputLatency || c.baseLatency || 0.02) : 0; this.live = live; this.a0 = live ? c.currentTime + 0.4 : 0; this.lat = lat; this.p0 = performance.now() + (live ? 400 + lat * 1000 : 200);
     const n = Math.min(4, Math.floor((LEAD - 200) / beat)), says = ['하나', '둘', '셋', '얼쑤!'].slice(4 - n); for (let i = 0; i < n; i++) this.count.push([LEAD - (n - i) * beat, says[i]]);
@@ -82,7 +91,7 @@ export class DrumGame extends Stage {
   }
   _combo() { const n = this.b.combo; this.combo.textContent = n >= 5 ? n : ''; this.combo.classList.remove('on'); void this.combo.offsetWidth; this.combo.classList.add('on'); }
   _draw(dt) {
-    const c = this.c2, W = this.W, H = this.H, y = H / 2, R = Math.min(H * 0.3, 34), jx = Math.max(76, W * 0.17), t = this.p0 ? performance.now() - this.p0 : -400, v = (W - jx) / [2300, 1900, 1650][this.n]; if (!W) return; c.clearRect(0, 0, W, H);
+    const c = this.c2, W = this.W, H = this.H, y = H / 2, R = Math.min(H * 0.3, 34), jx = Math.max(76, W * 0.17), t = this.p0 ? performance.now() - this.p0 : -400, v = (W - jx) / [2300, 1900, 1650, 2100][this.n]; if (!W) return; c.clearRect(0, 0, W, H);
     const bg = c.createLinearGradient(0, 0, W, 0); bg.addColorStop(0, 'rgba(12,16,30,.86)'); bg.addColorStop(0.8, 'rgba(12,16,30,.7)'); bg.addColorStop(1, 'rgba(12,16,30,0)'); c.fillStyle = bg; c.beginPath(); c.roundRect(0, y - R * 1.36, W, R * 2.72, R * 1.36); c.fill();
     c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(jx + R * 1.2, y); c.lineTo(W, y); c.stroke();
     // 마디 금
@@ -92,13 +101,13 @@ export class DrumGame extends Stage {
     const head = (x, k, r, a = 1, half = 0) => {
       c.globalAlpha = a; c.shadowColor = 'rgba(4,8,18,.5)'; c.shadowBlur = 7; c.shadowOffsetY = 2; c.fillStyle = '#fff6df'; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); c.shadowColor = 'transparent'; const q = r * 0.84;
       if (k === 2) { c.fillStyle = half & 1 ? '#8b8f9c' : RED; c.beginPath(); c.arc(x, y, q, PI / 2, PI * 1.5); c.fill(); c.fillStyle = half & 2 ? '#8b8f9c' : BLUE; c.beginPath(); c.arc(x, y, q, -PI / 2, PI / 2); c.fill(); } else { c.fillStyle = k ? BLUE : RED; c.beginPath(); c.arc(x, y, q, 0, PI * 2); c.fill(); }
-      c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(x, y - q * 0.42, q * 0.62, q * 0.34, 0, 0, PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = `800 ${Math.round(r * 0.92)}px 'Tiger Hill Sans', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3.4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(20,16,34,.55)'; c.strokeText(WORD[k], x, y + 1); c.fillText(WORD[k], x, y + 1); c.globalAlpha = 1;
+      c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.ellipse(x, y - q * 0.42, q * 0.62, q * 0.34, 0, 0, PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = `800 ${Math.round(r * (this.words[k].length > 1 ? 0.62 : 0.92))}px 'Tiger Hill Sans', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3.4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(20,16,34,.55)'; c.strokeText(this.words[k], x, y + 1); c.fillText(this.words[k], x, y + 1); c.globalAlpha = 1;
     };
     const ns = this.b.notes; for (let i = ns.length - 1; i >= 0; i--) { const n = ns[i], x = jx + (n.t - t) * v; if (n.s > 0 || x > W + R * 2 || x < -R * 2) continue; const miss = n.s < 0 || n.t - t < -125; head(x, n.k, R * (n.k === 2 ? 1.14 : 0.92), miss ? Math.max(0, 0.4 - (t - n.t) / 900) : clamp((W - x) / 60, 0, 1), n.half); }
     this.fx = this.fx.filter((f) => (f.t += dt) < 0.42); for (const f of this.fx) { const u = f.t / 0.42, e = 1 - (1 - u) ** 3; if (f.k === 3) { c.globalAlpha = 1 - u; c.fillStyle = '#c6cede'; c.font = `700 ${Math.round(R * 0.6)}px 'Tiger Hill Sans', sans-serif`; c.textAlign = 'center'; c.fillText('놓침', jx, y - R * 1.0 - e * 8); c.globalAlpha = 1; continue; } c.globalAlpha = 1 - u; c.lineWidth = 7 * (1 - u) + 1; c.strokeStyle = f.g === 2 ? GOLD : '#fff'; c.beginPath(); c.arc(jx, y, R * (1.1 + e * 0.95), 0, PI * 2); c.stroke(); for (let i = 0; i < 10; i++) { const a = i * 0.628 + f.k, r0 = R * (1.1 + e * 1.1); c.fillStyle = [RED, BLUE, GOLD][(i + f.k) % 3]; c.beginPath(); c.arc(jx + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.8, 3.4 * (1 - u) + 0.6, 0, PI * 2); c.fill(); } c.globalAlpha = 1; head(jx, f.k, R * (0.95 + e * 0.35), (1 - u) * 0.8); }
   }
   _end() {
-    this.over = true; this.sent = true; net.send({ t: 'nm', a: 'done', m: this.moves }); this.wait = 0.9; this.cv.classList.add('gone'); this.heads.forEach((e) => e.classList.add('gone')); this.x.classList.add('gone'); this.say('덩!', 'gold big');
+    this.over = true; this.sent = true; this.send(); this.wait = 0.9; this.cv.classList.add('gone'); this.heads.forEach((e) => e.classList.add('gone')); this.x.classList.add('gone'); this.say(this.n === 3 ? '강강술래!' : '덩!', 'gold big');
   }
   end(m) { this.res = m; }
   close() { super.close(); window.removeEventListener('keydown', this.keys); window.removeEventListener('resize', this.fit); this.game.music.hush = false; for (const n of this.src || []) try { n.stop(); } catch { /* 이미 끝난 소리 */ } }

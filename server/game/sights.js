@@ -5,6 +5,7 @@
 import { SIGHTS, sightAt, PLAY, playNear, BOON, STARS_SAY, starOf, WISHES, WISH_KEEP, PYRE_COST, PYRE_NEED, PYRE_MS, PYRE_R, CASTLE_FULL, CASTLE_TAPS, TIDE_MS, KITE_SEC, kiteCap, BELL_N, BELL_FIRST, BELL_ROUNDS, STAR_N, STAR_LEAD, STAR_GAP, STAR_R, WIND_TO, rollSg, landFound, playSight } from '../../shared/sights.js';
 import { PYRE, walkable, landNo } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
+import { FEST } from '../../shared/nm/spots.js';
 import { ITEMS } from '../../shared/items.js';
 import { FISH_RANK, isNight } from '../../shared/fishing.js';
 import { msToDawn } from '../../shared/nightmarket.js';
@@ -14,6 +15,7 @@ import { countItem, removeItem, removeFromSlot } from './inventory.js';
 import { addXp, giveItems } from './rewards.js';
 import { addBuff } from './player.js';
 import { questCredit } from './quests.js';
+import { festKite } from './festival.js';
 import { countDeed } from './deeds.js';
 import { stopLife } from './life.js';
 import { standUp } from './inn.js';
@@ -181,8 +183,9 @@ const DO = {
     if (msg.k === 'go') { begin(world, p, 'kite'); return both(world, p, { t: 'sight', s: 'on', id: p.id, k: 'kite' }); }
     if (msg.k !== 'end' || p.play?.k !== 'kite' || !isNum(msg.h)) return;
     const sec = Math.min(KITE_SEC + 3, (world.now - p.play.at) / 1000), h = Math.max(0, Math.min(Math.round(msg.h), Math.round(kiteCap(sec))));
-    endPlay(world, p);
+    const fest = p.play.fest; endPlay(world, p);
     const top = best(world, p, 'kite', h);
+    if (fest) { sendSg(world, p); return festKite(world, p, h); }
     world.send(p, { t: 'sight', s: 'kite', h, best: p.sg.b.kite, top: top ? 1 : 0 });
     if (h >= 40) played(world, p, 'kite'); else sendSg(world, p);
   },
@@ -200,6 +203,9 @@ const DO = {
     list.forEach(([, , ms], i) => world.schedule(world.now + ms, () => starFall(world, p, g, i)));
   },
 };
+
+// 절기 잔치의 연(festival.js): 연 언덕이 아니어도 띄운다
+export function startKite(world, p, fest) { begin(world, p, 'kite', { fest }); both(world, p, { t: 'sight', s: 'on', id: p.id, k: 'kite', fest }); }
 
 export function handleSight(world, p, msg) {
   if (typeof msg.a !== 'string' || !Object.hasOwn(DO, msg.a) || p.dead || p.gone) return;
@@ -220,7 +226,7 @@ export function sightSecond(world, p) {
   if (p.dead || p.run || p.grid || p.room) { p.sgAt = ''; if (p.play && p.play.k !== 'wind') endPlay(world, p); return; }
   const s = sightAt(p.x, p.z), id = s ? s.id : '';
   if (id !== p.sgAt) { p.sgAt = id; if (s) { findSight(world, p, s); questCredit(world, p, 'look', s.id); } }
-  if (p.play && p.play.k !== 'wind') { const o = playSight(p.play.k); if (Math.hypot(p.x - o.x, p.z - o.z) > PLAY[p.play.k].reach + 14 || world.now - p.lastCombatAt < 600 && p.play.k !== 'stars') endPlay(world, p, 'far'); }
+  if (p.play && p.play.k !== 'wind') { const o = p.play.fest ? FEST : playSight(p.play.k); if (Math.hypot(p.x - o.x, p.z - o.z) > PLAY[p.play.k].reach + 14 || world.now - p.lastCombatAt < 600 && p.play.k !== 'stars') endPlay(world, p, 'far'); }
   if (world.sights.fire > world.now && Math.abs(p.z - PYRE[1]) < PYRE_R && Math.hypot(p.x - PYRE[0], p.z - PYRE[1]) < PYRE_R) {
     const b = p.buffs.find((o) => o.id === 'sight');
     if (!b || b.name === BOON.pyre.name && b.until - world.now < (BOON.pyre.min - 5) * 60e3) { boon(world, p, BOON.pyre); if (!b) world.sys(p, `달집의 불기운이 깃들었습니다. ${BOON.pyre.what}`, 'good'); }

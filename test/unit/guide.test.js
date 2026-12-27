@@ -11,6 +11,7 @@ import { ITEMS } from '../../shared/items.js';
 import { PANELS } from '../../shared/folding.js';
 import { newDaily, sanitizeDaily } from '../../server/game/daily.js';
 import { hasArt } from '../../client/src/ui/skillart.js';
+import { WINDOWS } from '../../shared/festival.js';
 import { hasMark } from '../../client/src/ui/marks.js';
 
 const NOW = Date.UTC(2027, 2, 3, 5);
@@ -34,6 +35,8 @@ test('받을 것, 지금만 되는 것, 남은 것의 차례', () => {
   const s = S(12, { att: { can: true } }); assert.equal(guideOf(s, NOW).top[0].a.id, 'daily');
   s.att.can = false; s.nmk = { i: 0, n: 1, until: NOW + 90000 };
   const nm = guideOf(s, NOW).all.find((x) => x.a.id === 'nm'); assert.equal(nm.k, 'now'); assert.deepEqual(nm.go, { nm: 1 }); assert.ok(guideOf(s, NOW).top.some((x) => x.a.id === 'nm'));
+  assert.ok(/다음은 .+ \d+일 뒤/.test(ACT_BY_ID.fest.look(s, NOW).t)); const w = WINDOWS.find((x) => x.id === 'dano'), t0 = w.from + 3600000; s.fest = { id: 'dano', from: w.from, until: w.until };
+  const ft = ACT_BY_ID.fest.look(s, t0); assert.equal(ft.k, 'now'); assert.deepEqual(ft.go, { fest: 1 }); assert.equal(ft.n, 0); assert.ok(guideOf(s, t0).all.find((x) => x.a.id === 'fest').w >= 10); assert.ok(!ACT_BY_ID.fest.look(s, w.until + 1).go);
   s.nmk = null; const shut = ACT_BY_ID.nm.look(s, NOW); assert.equal(shut.k, 'day'); assert.ok(/다음 장까지/.test(shut.t) && !shut.go);
   s.dun = { day: dayKey(NOW), got: { temple: 1 }, n: { temple: 1 } }; assert.equal(ACT_BY_ID.dungeon.look(s, NOW).k, 'done'); s.dun.day = '2020-01-01'; assert.equal(ACT_BY_ID.dungeon.look(s, NOW).k, 'day');
   s.daily.c = [1, 1, 1, 1]; s.daily.b = 1; assert.equal(ACT_BY_ID.daily.look(s, NOW).k, 'done'); s.daily.b = 0; assert.equal(ACT_BY_ID.daily.look(s, NOW).k, 'ready');

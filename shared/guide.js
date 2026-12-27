@@ -2,7 +2,7 @@
 //   살핌 look(S, now) 은 화면이 아는 내 자료(client/src/state.js 의 state 와 같은 모양)만 읽는다.
 //   돌려주는 것 { k, t: 한 줄 알림, n?, of?: 오늘 셈, go?: 데려갈 곳 }
 //     k: ready 받을 것이 있다 | now 지금만 된다 | new 아직 시작하지 않았다 | day 오늘 할 몫이 남았다 | free 언제든 | done 오늘은 다 했다 | off 보여 줄 것이 없다
-//   go: { quest } 임무로 | { obj } 목표가 있는 곳으로 | { panel, arg } 창 | { npc } | { nm: 1 } 밤장 | { event } | { photo: 1 }
+//   go: { quest } 임무로 | { obj } 목표가 있는 곳으로 | { panel, arg } 창 | { npc } | { nm: 1 } 밤장 | { fest: 1 } 잔치 마당 | { event } | { photo: 1 }
 import { QUESTS, QUEST_BY_ID, questOpen } from './quests.js';
 import { NPC_BY_ID, npcPlace, SPAWNS, landNo } from './world.js';
 import { MONSTERS } from './monsters.js';
@@ -32,6 +32,7 @@ import { BUGS, BUG_IDS } from './bugs.js';
 import { POTS, POT_IDS } from './clay.js';
 import { BREWS, JARS, ripe, ripeIn, stirNow } from './brew.js';
 import { ORDER, TRIBUTE, orderTowns } from './orders.js';
+import { FT, FESTS, gamesOf, leftToday, festDay, nextFest, daysTo } from './festival.js';
 import { josa } from './josa.js';
 
 const has = (S, id) => (S.quests.done || []).includes(id), on = (S, id) => !!S.quests.active?.[id];
@@ -101,6 +102,13 @@ export const ACTS = [
       const n = STALLS.filter((_, k) => S.nm?.day === dayKey(now) && taken(S.nm, k)).length, of = STALLS.length;
       if (S.nmk) return n >= of ? { k: 'done', t: '오늘 몫은 다 받았습니다. 겨루기는 언제든 됩니다', n, of, go: { nm: 1 } } : { k: 'now', t: `지금 ${SPOTS[S.nmk.i].name}에 섰습니다. 남은 가게 ${of - n}곳`, n, of, until: S.nmk.until, go: { nm: 1 } };
       return { k: n >= of ? 'done' : 'day', t: `다음 장까지 ${mins(msToDusk(S.day))}`, n, of };
+    } },
+  { id: 'fest', lv: FT.lv, cat: 'play', ic: 'g_fest', c: '#ffb05c', name: '절기 잔치', line: '새해와 설, 대보름, 단오, 한가위에만 며칠 열린다. 놀이로 복을 모아 잔치 옷으로 바꾼다',
+    look(S, now) {
+      const w = S.fest && now < S.fest.until ? S.fest : null;
+      if (!w) { const n = nextFest(now); return n ? { k: 'free', t: `다음은 ${FESTS[n.id].name}, ${daysTo(n, now)}일 뒤` } : { k: 'off' }; }
+      const F = FESTS[w.id], left = leftToday(S.ft || {}, w.id, now), of = gamesOf(w.id).length * FT.plays + 1, d = festDay(w, now), go = { fest: 1 };
+      return { k: left ? 'now' : 'done', t: `${F.name} ${d.n}일째. ${left ? `오늘 받을 복 ${left}가지` : '오늘 받을 복은 다 받았습니다. 놀이는 언제든 됩니다'}`, n: of - left, of, go };
     } },
   { id: 'home', lv: 6, cat: 'life', ic: 'g_home', c: '#f0b070', name: '우리 집', line: '빈집을 고쳐 꾸미고, 텃밭을 가꾸고, 동료에게 일을 맡긴다',
     look(S, now) {

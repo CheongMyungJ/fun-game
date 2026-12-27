@@ -42,10 +42,11 @@ import { handleGogae } from './gogae.js';
 import { handleTidy } from './tidy.js';
 import { handleRel } from './relics.js';
 import { handleNm } from './nightmarket.js';
+import { handleFest } from './festival.js';
 import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseName, handleHorseFree, handleTame, handleTamePull, handleTameQuit } from './horse.js';
 
 const H = new Map(Object.entries({
-  mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, fold: handleFold, hunt: handleHunt, bimu: handleBimu, jine: handleJine, gg: handleGogae, rel: handleRel, tidy: handleTidy, nm: handleNm, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
+  mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, fold: handleFold, hunt: handleHunt, bimu: handleBimu, jine: handleJine, gg: handleGogae, rel: handleRel, tidy: handleTidy, nm: handleNm, fest: handleFest, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
   bug: handleBug, clay: handleClay, brew: handleBrew, order: handleOrder, hag: handleHaggle,
   touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
   fish: handleFish, fishReel: handleFishReel, fishPull: handleFishPull, fishCancel: handleFishCancel, gatherHit: handleGatherHit,

@@ -17,6 +17,7 @@ import { CLASSES } from '../../shared/classes.js';
 import { savedLook } from '../../server/game/player.js';
 import { LOOK_SLOTS, newDress, collect, canSelect, sanitizeDress, lookString, parseLook } from '../../shared/looks.js';
 import { GEAR_ICON, COSTUME_ICON } from '../../client/src/ui/gearicons.js';
+import { FESTS, FEST_IDS } from '../../shared/festival.js';
 
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
@@ -78,6 +79,7 @@ test('꾸미기 장비: 모두 적힌 곳에서 얻을 수 있고 능력치가 �
     else if (/도깨비 장/.test(d.from)) assert.ok(id === CLUB || NM_GIFTS.some((g) => g.id === id), id + ' 밤장');
     else if (/비무패/.test(d.from)) assert.ok(BIMU_SHOP.some((g) => g.id === id), id + ' 비무패');
     else if (/끝없는 고개/.test(d.from)) assert.ok(GOGAE_FIRST.some((g) => g.items.some(([x]) => x === id)), id + ' 끝없는 고개');
+    else if (/잔치/.test(d.from)) assert.ok(FEST_IDS.some((f) => d.from.includes(FESTS[f].name) && FESTS[f].goods.some(([k]) => k === id)), id + ' 잔치');
     else if (/병풍 도장/.test(d.from)) assert.ok(FOLD_GIFTS.some((g) => g.id === id), id + ' 병풍');
     else if (/한식구/.test(d.from)) assert.ok(FRIEND.at(-1).gift.some(([x]) => x === id), id + ' 단골 선물');
     else assert.ok(CHEST_COSTUMES.ids.includes(id), id + ' 궤짝');

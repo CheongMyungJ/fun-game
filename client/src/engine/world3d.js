@@ -133,12 +133,12 @@ export class World3D {
         uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uFog: { value: this.scene.fog.color },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 },
         uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 }, uAur: { value: 0 }, uMoon: { value: new THREE.Vector4(0.62, 0.36, -0.7, 0).normalize() }, uStar: { value: 0 }, uHole: { value: 0 }, uDip: { value: DIP.map((v) => v.clone()) }, uDipR: { value: DIP_R }, uDipU: { value: DIP_U }, uAirSun: env.uAirSun, uAirDir: env.uAirDir, uAirMist: env.uAirMist,
+        uTime: { value: 0 }, uNoise: { value: noiseTexture() }, uOver: { value: 0 }, uAur: { value: 0 }, uMoon: { value: new THREE.Vector4(0.62, 0.36, -0.7, 0).normalize() }, uStar: { value: 0 }, uBig: { value: 0 }, uHole: { value: 0 }, uDip: { value: DIP.map((v) => v.clone()) }, uDipR: { value: DIP_R }, uDipU: { value: DIP_U }, uAirSun: env.uAirSun, uAirDir: env.uAirDir, uAirMist: env.uAirMist,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
         uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;
-        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver; uniform float uAur; uniform vec4 uMoon; uniform float uStar; uniform float uHole; uniform vec4 uDip[7]; uniform vec3 uDipR; uniform vec3 uDipU;${AIR_PARS}
+        uniform vec3 uCloudLit; uniform vec3 uCloudShade; uniform float uTime; uniform sampler2D uNoise; uniform float uOver; uniform float uAur; uniform vec4 uMoon; uniform float uStar; uniform float uBig; uniform float uHole; uniform vec4 uDip[7]; uniform vec3 uDipR; uniform vec3 uDipU;${AIR_PARS}
         varying vec3 vDir;
         float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
         // 별: 하늘을 칸으로 나눠 몇 칸에만 하나씩, 칸마다 크기·색·깜박임이 다르다
@@ -209,6 +209,9 @@ export class World3D {
           // 해 둘레의 온기: 지평선을 따라 넓게 퍼진다
           float low = 1.0 - smoothstep(0.1, 0.55, sd.y);
           col += uSunCol * (pow(s, 22.0) * 0.26 + pow(s, 4.0) * 0.1 + pow(s, 2.0) * low * exp(-abs(h) * 5.0) * 0.32);
+          // 새해 해돋이(잔치): 붉고 큰 해. 둘레의 하늘을 물들이고 구름이 비켜 준다
+          float sb = uBig * (1.0 - uMoon.w), aside = max(sb * smoothstep(0.9, 0.985, s), uBig * uMoon.w * smoothstep(0.9, 0.98, dot(d, uMoon.xyz)));
+          col = mix(col, mix(vec3(1.0, 0.5, 0.26), vec3(1.0, 0.74, 0.46), smoothstep(0.0, 0.3, h)), sb * pow(s, 5.0) * (1.0 - smoothstep(0.1, 0.6, h)) * 0.72);
           float open = 1.0;             // 구름·산에 가려지지 않은 하늘(빛줄기의 재료)
           // 별과 은하수
           if (uNight > 0.02 && h > 0.0 && uOver < 0.9 && uStar < 0.99) {
@@ -233,10 +236,11 @@ export class World3D {
             }
           }
           // 해(낮) · 달(밤): 또렷한 원반 + 빛무리
-          float rad = mix(mix(0.9992, 0.9962, uMoon.w), 0.9976, uNight);
+          float rad = mix(mix(0.9992, 0.9962, max(uMoon.w, uBig)), 0.9976, uNight);
           float disc = smoothstep(rad, rad + 0.00026, s);
           vec3 discCol = mix(vec3(1.0, 0.97, 0.86) + uSunCol * 0.4, vec3(0.93, 0.96, 1.0), uNight);
           discCol *= 1.0 - uNight * 0.2 * smoothstep(0.42, 0.62, texture2D(uNoise, d.xy * 5.0).r);
+          discCol = mix(discCol, mix(vec3(1.0, 0.26, 0.08), vec3(1.0, 0.5, 0.16), smoothstep(-0.07, 0.08, d.y - sd.y)), sb);
           float halo = smoothstep(rad - mix(0.02, 0.05, uNight), rad, s);
           col += uSunCol * (halo * halo * mix(0.45, 0.5, uNight) + pow(s, 90.0) * 0.3) * (1.0 - disc) * (1.0 - uOver * 0.85);
           col = mix(col, discCol, disc * (1.0 - smoothstep(0.3, 0.8, uOver)));
@@ -270,14 +274,14 @@ export class World3D {
             float dc = texture2D(uNoise, (uv - ls) * 0.075 + w).r * 0.62 + texture2D(uNoise, (uv - ls) * 0.24 + w * 1.8).g * 0.26 + 0.07;
             #endif
             float cover = mix(0.6 + 0.1 * uAur + 0.12 * uStar, 0.3, uOver);          // 궂은 날은 하늘을 덮고, 북녘빛이 드리운 밤에는 걷힌다
-            float a = smoothstep(cover, cover + mix(0.045, 0.2, uOver), dn) * smoothstep(0.04, 0.24, h);
+            float a = smoothstep(cover, cover + mix(0.045, 0.2, uOver), dn) * smoothstep(0.04, 0.24, h) * (1.0 - aside);
             float shade = smoothstep(cover + 0.03, cover + mix(0.15, 0.34, uOver), dc);
             vec3 cc = mix(uCloudLit, uCloudShade, shade * 0.8);
             float rimC = a * (1.0 - smoothstep(cover + 0.05, cover + 0.1, dn));
             cc += uSunCol * (pow(s, 6.0) * 0.3 + rimC * (0.12 + pow(s, 3.0) * 0.4)) * (1.0 - uOver * 0.8);
             // 깃털구름: 더 높은 곳에 얇게
             #ifndef LITE
-            float ci = smoothstep(0.5, 0.95, texture2D(uNoise, uv * vec2(0.05, 0.2) + w * 0.5 + 0.31).a) * smoothstep(0.12, 0.4, h);
+            float ci = smoothstep(0.5, 0.95, texture2D(uNoise, uv * vec2(0.05, 0.2) + w * 0.5 + 0.31).a) * smoothstep(0.12, 0.4, h) * (1.0 - aside);
             col = mix(col, mix(uCloudLit, col, 0.35), ci * 0.4);
             #endif
             col = mix(col, cc, a * 0.95);
@@ -289,7 +293,7 @@ export class World3D {
             vec2 q = vec2(az * 4.0 + uTime * 0.0006, h * 1.5 + 0.2);
             float n = texture2D(uNoise, q).g * 0.62 + texture2D(uNoise, q * vec2(3.0, 2.6) + 0.37).g * 0.38;
             float dn = n * (0.4 + 0.6 * present) + present * 0.26 - h * 3.3 - 0.06;
-            float a = smoothstep(0.5, 0.518, dn) * smoothstep(-0.02, 0.02, h);
+            float a = smoothstep(0.5, 0.518, dn) * smoothstep(-0.02, 0.02, h) * (1.0 - aside);
             vec2 q2 = q + vec2(0.0, 0.035);
             float n2 = texture2D(uNoise, q2).g * 0.62 + texture2D(uNoise, q2 * vec2(3.0, 2.6) + 0.37).g * 0.38;
             float dn2 = n2 * (0.4 + 0.6 * present) + present * 0.26 - (h + 0.023) * 3.3 - 0.06;
@@ -446,10 +450,10 @@ export class World3D {
     // 해(낮)·달(밤)의 방향
     const ang = (day - 0.25) * Math.PI * 2;      // 0.25 일출, 0.5 남중
     const isDay = day > 0.235 && day < 0.775;
-    const el = isDay ? Math.sin(ang) : Math.sin(ang + Math.PI);
+    const R = this.rise, el = R ? R.el : isDay ? Math.sin(ang) : Math.sin(ang + Math.PI);      // rise: 잔치의 해돋이·달맞이 장면(fest/rite.js)
     const az = isDay ? Math.cos(ang) : Math.cos(ang + Math.PI);
     this.sunDir.set(az * 0.85, Math.max(0.28, el), 0.42).normalize();
-    u.uSunDir.value.set(az * 0.85, el, 0.42).normalize();
+    u.uSunDir.value.set(R ? 0.85 : az * 0.85, el, 0.42).normalize(); u.uBig.value = R ? R.big : 0; if (R?.moon) { const M = u.uMoon.value; if (!this.moon0) this.moon0 = [M.x, M.y, M.z]; M.set(u.uSunDir.value.x, u.uSunDir.value.y, u.uSunDir.value.z, 1); } else if (this.moon0) { const M = u.uMoon.value; M.set(...this.moon0, M.w); this.moon0 = null; }
     u.uSunCol.value.copy(this.sun.color).multiplyScalar(isDay ? 1 : 0.5);
     const night = isDay ? 0 : 1;
     const edge = Math.min(Math.abs(day - 0.235), Math.abs(day - 0.775));
@@ -509,7 +513,7 @@ export class World3D {
     this.post.bright.uniforms.uCut.value.set(L(0.86, 0.76, 0.6), L(1.05, 1.0, 0.92));
     const W = this.wx, g = Math.min(1, W.rain + W.snow * 0.7 + W.fog);
     u.uSat.value *= 1 - 0.16 * g; u.uCon.value *= 1 - 0.35 * (W.fog + W.snow * 0.4);
-    this.shaftK = L(0.3, 0.62, 0.3) * (1 - Math.min(1, g * 1.3));
+    this.shaftK = L(0.3, 0.62, 0.3) * (1 - Math.min(1, g * 1.3)) * (this.rise ? 0.35 : 1);
   }
 
   // 매 프레임: 하늘·그림자를 플레이어 주변으로

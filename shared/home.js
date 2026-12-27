@@ -85,6 +85,11 @@ F('k_bawu', '바우의 통나무 의자', 'any', 0.9, 0.9, 8, 0, 0, null, { from
 F('k_yeoul', '여울의 물그릇 등', 'any', 0.7, 0.7, 8, 0, 0, null, { from: 'yeoul', lamp: 0.9, use: 'lamp', cold: 1, desc: '물 위에 작은 등불이 떠 있다.' });
 F('k_geumeum', '그믐이 데려온 고양이', 'any', 0.8, 0.8, 8, 0, 0, null, { from: 'geumeum', use: 'pet', desc: '훔친 것이 아니라 따라온 것이라고 우긴다.' });
 F('byeong', '작은 그림 병풍', 'in', 2.8, 0.6, 16, 0, 0, null, { fromText: '병풍 도장 여섯', desc: '쥐와 먹 장수와 등불이 폭마다 산다. 밤에는 자리를 조금씩 바꾼다.' });
+F('haepan', '해돋이 가리개', 'in', 1.8, 0.5, 14, 0, 0, null, { fromText: '새해 해맞이 잔치', lamp: 0.6, desc: '바다 위로 첫 해가 떠오르는 한 폭. 보고 있으면 이마가 따뜻하다.' });
+F('yutsang', '윷판 상', 'in', 1.1, 0.9, 12, 0, 0, null, { fromText: '설날 잔치', desc: '한 판 벌여 놓고 손님을 기다린다.' });
+F('daldeung', '달등', 'any', 0.9, 0.9, 14, 0, 0, null, { fromText: '정월 대보름 잔치', lamp: 1.2, use: 'lamp', desc: '방 안에 보름달을 들였다.' });
+F('changpo', '창포 항아리', 'any', 0.9, 0.9, 12, 0, 0, null, { fromText: '단오 잔치', desc: '보랏빛 창포가 한 아름. 방 안까지 물가 냄새가 난다.' });
+F('songsoban', '송편 소반', 'in', 0.9, 0.9, 12, 0, 0, null, { fromText: '한가위 잔치', desc: '아무리 먹어도 다음 날이면 다시 쌓여 있다.' });
 F('dokbul', '도깨비불 등', 'any', 0.7, 0.7, 14, 0, 0, null, { fromText: '도깨비 장 여덟 번 거래', lamp: 1.1, use: 'lamp', cold: 1, desc: '등 안의 푸른 불이 가끔 하품을 한다. 메밀묵을 놓아 두면 밝아진다.' });
 export const FURN_IDS = Object.keys(FURN);
 export const MAKE_IDS = FURN_IDS.filter((k) => FURN[k].mats);

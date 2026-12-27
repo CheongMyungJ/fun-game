@@ -11,8 +11,8 @@ import { buzz } from '../impact.js';
 import { Stage, ARROW, SHOUT, LEG } from './sheet.js';
 import { RING } from './place.js';
 
-const LOOK = ['dk_kko', 'dk_teol', 'dk_kim'], PI = Math.PI, CH = ['x', 'y', 'lean', 'knee', 'arm', 'head', 'air', 'leg', 'tw', 'up', 'roll'], ROT = [180, 0, -90, 90];
-const SAY = ['확 밀어 주마!', '이리 당겨 오너라!', '번쩍 들어 주지!', '납작하게 눌러 주마!'], ROAR = ['으아아악!', '크허허헝!', '도깨비 살려어!'];
+const LOOK = ['dk_kko', 'dk_teol', 'dk_kim', 'smith'], PI = Math.PI, CH = ['x', 'y', 'lean', 'knee', 'arm', 'head', 'air', 'leg', 'tw', 'up', 'roll'], ROT = [180, 0, -90, 90];
+const SAY = ['확 밀어 주마!', '이리 당겨 오너라!', '번쩍 들어 주지!', '납작하게 눌러 주마!'], ROAR = ['으아아악!', '크허허헝!', '도깨비 살려어!'], HUM = ['으랏차차!', '이야아압!', '황소다아!'];
 const WHY = { late: '늦었다!', early: '헛힘을 썼다!', wrong: '거꾸로 갔다!' }, smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // 몸짓 하나를 이루는 값들. 저마다 용수철로 목표를 좇는다
 class Body {
@@ -34,8 +34,8 @@ export class Ring extends Stage {
     this.legs = h('div', { class: 'nb-legs' }); this.el.prepend(this.red, h('div', { class: 'nb-top' }, a, this.pips, b), this.dial, this.tip, this.legs);
     this._pointer(); this.keys = (e) => { const k = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3, Space: 4 }[e.code]; if (k !== undefined && !e.repeat) { e.preventDefault(); this._in(k); } }; window.addEventListener('keydown', this.keys);
     this._cam(0); g.sfx.play('horn', { rate: 1.3 });
-    const say = rank ? '때에 맞춰 화면을 밀어요' : '도깨비가 힘을 주는 쪽으로 밀어요';
-    this.intro('ring' + (rank === 2 ? 2 : ''), rank === 2 ? '김서방과 씨름하기' : '도깨비 씨름', rank === 2 ? [['<b class="nb-q">?</b>', '화살표가 없습니다', '몸을 뒤로 젖히면 밀기, 앞으로 웅크리면 당기기, 주저앉으면 들기, 일어서면 누르기'], [SHOUT, '말은 믿지 마세요', '입으로 하는 말은 절반이 거짓말입니다']] : [[ARROW, say, '좁아지는 고리가 가운데 원에 닿는 순간!'], [SHOUT, '고함을 지르면 톡', '밀지 말고 아무 데나 한 번 누르면 버팁니다'], [LEG, '틈이 나면 왼다리', '도깨비는 왼다리가 약합니다']], () => { this.p0 = performance.now(); this.say('샅바 잡고…', 'big'); setTimeout(() => { if (!this.over) this.say('시작!', 'big gold'); }, 1000); g.sfx.play('drumLow'); });
+    const man = rank === 3, say = rank ? '때에 맞춰 화면을 밀어요' : '도깨비가 힘을 주는 쪽으로 밀어요';
+    this.intro('ring' + (rank === 2 ? 2 : ''), rank === 2 ? '김서방과 씨름하기' : man ? '단오 씨름' : '도깨비 씨름', rank === 2 ? [['<b class="nb-q">?</b>', '화살표가 없습니다', '몸을 뒤로 젖히면 밀기, 앞으로 웅크리면 당기기, 주저앉으면 들기, 일어서면 누르기'], [SHOUT, '말은 믿지 마세요', '입으로 하는 말은 절반이 거짓말입니다']] : [[ARROW, say, '좁아지는 고리가 가운데 원에 닿는 순간!'], [SHOUT, '고함을 지르면 톡', '밀지 말고 아무 데나 한 번 누르면 버팁니다'], [LEG, '틈이 나면 왼다리', man ? '황소 장사도 왼다리가 약합니다' : '도깨비는 왼다리가 약합니다']], () => { this.p0 = performance.now(); this.say('샅바 잡고…', 'big'); setTimeout(() => { if (!this.over) this.say('시작!', 'big gold'); }, 1000); g.sfx.play('drumLow'); });
   }
   // ---------------------------------------------------------- 손
   _pointer() {
@@ -51,7 +51,7 @@ export class Ring extends Stage {
   _events() {
     const b = this.b, g = this.game, A = this.A, F = this.F, S = g.sfx;
     for (const e of b.ev.splice(0)) {
-      if (e.e === 'tell') { this._dial(e.k, 1); this.f.m.setExpr?.(e.k === 4 ? 'angry' : ''); if (e.k === 4) { this.nm.tell(this.f, ROAR[b.n % 3], 1.2); S.play('nmRoar', { rate: this.rank ? 0.8 : 1.35 }); } else { S.play('nmGrunt', { rate: [1.4, 0.8, 1][this.rank] }); if (e.says >= 0) this.nm.tell(this.f, SAY[e.says], 1.5); else if (b.n % 5 === 3) this.nm.tell(this.f, this.d.brag[b.n % 2], 1.6); } }
+      if (e.e === 'tell') { this._dial(e.k, 1); this.f.m.setExpr?.(e.k === 4 ? 'angry' : ''); if (e.k === 4) { this.nm.tell(this.f, (this.rank === 3 ? HUM : ROAR)[b.n % 3], 1.2); S.play('nmRoar', { rate: this.rank ? 0.8 : 1.35 }); } else { S.play('nmGrunt', { rate: [1.4, 0.8, 1, 0.9][this.rank] }); if (e.says >= 0) this.nm.tell(this.f, SAY[e.says], 1.5); else if (b.n % 5 === 3) this.nm.tell(this.f, this.d.brag[b.n % 2], 1.6); } }
       else if (e.e === 'feint') { this._dial(e.k, 2); F.kick({ tw: 5, x: 0.8 }); S.play('gust', { rate: 1.3 }); }
       else if (e.e === 'early') { this.say('너무 일러요', 'dim'); this.dial.classList.add('off'); }
       else if (e.e === 'hurt') {
@@ -85,13 +85,13 @@ export class Ring extends Stage {
   }
   // ---------------------------------------------------------- 끝
   _end(e) {
-    this.over = { win: e.win, why: e.why, t: 0 }; this.sent = true; net.send({ t: 'nm', a: 'done', m: this.moves }); this._off(); this.legs.classList.remove('on'); this.tip.classList.add('gone'); this._hud(); this.bars.forEach((q, i) => { const s = `scaleX(${[this.b.me / 100, this.b.hp / this.d.hp][i].toFixed(3)})`; q.style.transform = this.back[i].style.transform = s; });
+    this.over = { win: e.win, why: e.why, t: 0 }; this.sent = true; net.send({ t: this.nm.T, a: 'done', m: this.moves }); this._off(); this.legs.classList.remove('on'); this.tip.classList.add('gone'); this._hud(); this.bars.forEach((q, i) => { const s = `scaleX(${[this.b.me / 100, this.b.hp / this.d.hp][i].toFixed(3)})`; q.style.transform = this.back[i].style.transform = s; });
     this.x.classList.add('gone'); if (e.why === 'time') { this.say('시간이 다 됐다', 'big'); this.over.t = 1.6; } else { this.say(e.win ? '메다꽂아라!' : '으악!', 'big ' + (e.win ? 'gold' : 'bad')); this.game.sfx.play('swingBig', { rate: 0.7 }); }
   }
   end(m) { this.res = m; }
   _finish() {
-    const m = this.res, o = this.over; if (!m || this.done) return; this.done = true; this.x.classList.remove('gone'); const names = this.d.name;
-    this.sheet(0, this.rank, m.ok ? '이겼습니다!' : '졌습니다', m.ok ? [`${names}가 엉덩방아를 찧었습니다.`, `${names}가 큰대자로 뻗었습니다.`, '김서방이 삼백 년 만에 졌습니다!'][this.rank] : o.why === 'time' ? '시간이 다 되어 도깨비가 이긴 것으로 쳤습니다.' : '힘이 가는 쪽을 보고, 고리가 원에 닿을 때 같이 밀어 보세요.', [['딱 맞힘', m.fine], ['놓침', m.miss], ['걸린 때', `${Math.round(m.sec)}초`]]);
+    const m = this.res, o = this.over; if (!m || this.done) return; this.done = true; this.x.classList.remove('gone'); const names = this.d.name, sum = this.b;
+    this.sheet(0, this.rank, m.ok ? '이겼습니다!' : '졌습니다', m.ok ? [`${names}가 엉덩방아를 찧었습니다.`, `${names}가 큰대자로 뻗었습니다.`, '김서방이 삼백 년 만에 졌습니다!', '황소 장사가 모래를 털며 엄지를 세웁니다.'][this.rank] : o.why === 'time' ? `시간이 다 되어 ${names}가 이긴 것으로 쳤습니다.` : '힘이 가는 쪽을 보고, 고리가 원에 닿을 때 같이 밀어 보세요.', [['딱 맞힘', sum.fine], ['놓침', sum.miss], ['걸린 때', `${Math.round(sum.t / 1000)}초`]]);
   }
   close() { super.close(); window.removeEventListener('keydown', this.keys); }
 

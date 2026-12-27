@@ -2,6 +2,7 @@
 //   GEAR_ICON[종류][단계]()      종류: sword bow staff dagger head body feet acc (단계 1~10)
 //   COSTUME_ICON[부위][모습]()
 import { jigeIcon } from './lifeicons.js';
+import { FEST_ICON } from './festicons.js';
 import { INK, p, f, l, c, e, g, dk, lt, lb, spark, flower, tassel, wave, shag, ice, snowy, leaf, both } from './draw.js';
 
 const GOLD = '#f0c04a', IVORY = '#fff4d8', TIGER = '#f59a2e', IRON = '#8593a6', STEEL = '#d8e1ec', RED = '#d8402f', LACQ = '#c9302b', TEAL = '#2fb3a6', NAVY = '#2c3c78', GLOW = '#8ffff0', JADE = '#7fd6a4', FROST = '#a9d4fa', ICY = '#5f9fe6', SNOW = '#ffffff', BUD = '#ff86ac', NEW = '#8fd45a', SWAL = '#33427a';
@@ -281,5 +282,6 @@ export const COSTUME_ICON = {
     fan: () => g('rotate(-14 16 28)', p('M16 29L1.5 13.5C5.5 6.5 10.5 4 16 4s10.5 2.5 14.5 9.5z', '#fffaf0') + f('M16 29L8.3 20.8c2-3 4.5-4.3 7.7-4.3s5.7 1.3 7.7 4.3z', '#e2432e') + f('M4.3 16.5c3.7-5 7.5-6.7 11.7-6.7s8 1.7 11.7 6.7l-2 2.2c-3-4.3-6-5.7-9.7-5.7s-6.7 1.4-9.7 5.7z', '#e2432e', 0.9) + l('M16 28.5L4.5 11.3M16 28.5L9 7M16 28.5L13.8 5M16 28.5L18.2 5M16 28.5L23 7M16 28.5l11.5-17.2', '#5a3018', 1) + l('M2.2 13.5C6 7 10.8 4.8 16 4.8s10 2.2 13.8 8.7', GOLD, 1.5) + flower(9.5, 11.5, 2.3, '#ff7a9c') + flower(16.5, 8, 2.3, '#ff7a9c') + flower(23.3, 12, 2.3, '#ff7a9c') + c(16, 28, 1.7, GOLD, 1.1)) + tassel(17.5, 27, 5, RED, 2.6),
   },
 };
+for (const k of ['head', 'body', 'back']) Object.assign(COSTUME_ICON[k], FEST_ICON[k]);
 // 도깨비 탈 양옆의 갈기
 function shagHair() { return p('M8 8C4 7.5 2 9.5 1 13l3 .3C2.5 15 2 17 2.5 19.5l2.7-1c-.5 2-.3 4 .8 6l3-3z', '#3a2a22', 1.2); }

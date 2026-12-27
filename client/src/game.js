@@ -71,11 +71,13 @@ import { Flank } from './flank.js';
 import { Ledger } from './ledger.js';
 import { RelicFx } from './relicfx.js';
 import { NightMarket } from './nm/index.js';
+import { Fest } from './fest/index.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 
 // 던전 자료 어디든 적힌 몬스터 이름을 모은다
 const mobsIn = (d) => [...new Set((JSON.stringify(d || {}).match(/"[a-z_]+"/g) || []).map((k) => k.slice(1, -1)).filter((k) => MONSTERS[k] && MONSTERS[k].look?.arch !== 'shade'))];
 
+const DRY = { k: 'clear', v: 0 };
 export class Game {
   constructor(canvas, uiRoot) {
     this.canvas = canvas;
@@ -103,7 +105,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.trace = new Trace(this); this.sights = new Sights(this); this.acts = new Acts(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.nm = new NightMarket(this); this.fest = new Fest(this); this.trace = new Trace(this); this.sights = new Sights(this); this.acts = new Acts(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -247,7 +249,7 @@ export class Game {
         this.ents.platesEl.classList.add('hidden');
         this.touch.style.display = 'none';
         this.input.reset();
-        this.fold.clear(); this.jine.clear(); this.gogae.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.netting.clear(); this.forms.reset(); this.brush.clear();
+        this.fold.clear(); this.jine.clear(); this.gogae.clear(); this.nm.clear(); this.fest.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.netting.clear(); this.forms.reset(); this.brush.clear();
         this.pro.clear(); this.coach.reset();
         this.player.reset();
         this.player.ent = null;
@@ -260,7 +262,7 @@ export class Game {
   // 받은 상태(state.me 등)로 화면을 처음부터 다시 꾸민다
   _enter(resumed) {
     const me = state.me;
-    this.fold.clear(); this.jine.clear(); this.gogae.clear(); this.nm.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.netting.clear(); this.forms.reset(); this.brush.clear();
+    this.fold.clear(); this.jine.clear(); this.gogae.clear(); this.nm.clear(); this.fest.clear(); this.trace.clear(); this.dream.clear(); this.arena.clear(); this.relics.clear(); this.flank.clear(); this.tale.close(); this.photo.close(false); this.emotes.clear(); this.home.clear(); this.ents.clear(); this.arts.clear(); this.dun.clear(); this.riding.clear(); this.angler.reset(); this.netting.clear(); this.forms.reset(); this.brush.clear();
     this.nav.stop();
     this.dangers.length = 0;
     this.slowT = this.debt = 0;
@@ -354,13 +356,16 @@ export class Game {
     if (auto && !state.me.dead) this.player.setAuto(true);
   }
 
+  // 화면을 통째로 쓰는 놀이판: 절기 잔치의 자리이거나 도깨비 밤장
+  get board() { return this.fest.on || this.fest.talkK >= 0 ? this.fest : this.nm; }
+
   // ---------------------------------------------------------- 입력 연결
   _wire() {
-    this.input.onCamRotate = (dx, dy) => (this.nm.on ? 0 : this.fold.on ? this.fold.turn(dx, dy) : this.cam.rotate(dx, dy, state.settings.camSens || 1));
-    this.input.onCamZoom = (d) => (this.nm.on ? 0 : this.fold.on ? this.fold.zoom(d) : this.cam.zoom(d));
+    this.input.onCamRotate = (dx, dy) => (this.board.on ? 0 : this.fold.on ? this.fold.turn(dx, dy) : this.cam.rotate(dx, dy, state.settings.camSens || 1));
+    this.input.onCamZoom = (d) => (this.board.on ? 0 : this.fold.on ? this.fold.zoom(d) : this.cam.zoom(d));
     this.input.onKey = (a, down) => {
       if (this.mode !== 'play') return;
-      if (this.nm.on) { if (down && a === 'close') this.nm.quit('판을 물렀습니다.'); return; }
+      if (this.board.on) { if (down && a === 'close') this.board.quit('판을 물렀습니다.'); return; }
       if (this.fold.on) { this.fold.key(a, down); return; }
       if (this.trace.showing) { if (down) this.trace.stage.key(a); return; }
       const p = this.player;
@@ -709,12 +714,12 @@ export class Game {
     if (!me || !state.me) return;
     const panel = isPanelOpen();
     if (panel && this.input.enabled) this.input.reset();
-    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.nm.on && !this.trace.showing && !this.arena.locked && !this.sights.lock && !this.acts.lock;
+    this.input.enabled = !panel && !this.bench?.on && !this.home.decor.on && !this.brush.on && !this.pro.hold && !this.photo.on && !this.tale.on && !this.fold.on && !this.board.on && !this.trace.showing && !this.arena.locked && !this.sights.lock && !this.acts.lock;
     this.pro.update(dt); this.fold.near(me);
 
     if (this.photo.on) this.photo.step(dt);
     if (this.tale.on) this.tale.step(dt); else this.tale.update(dt);
-    const pose = this.photo.on, tale = this.tale.on ? this.tale : null; if (this.nm.on) this.nm.step(dt); else if (!pose && !tale) { this.nav.update(dt); this.player.update(dt); }
+    const pose = this.photo.on, tale = this.tale.on ? this.tale : null; const St = this.board; if (St.on) St.step(dt); else if (!pose && !tale) { this.nav.update(dt); this.player.update(dt); }
     this._drawEvents(dt);
     const real = dt;
     dt = this._warp(dt); this.brush.update(dt); this.brush.before(dt);
@@ -725,14 +730,14 @@ export class Game {
     const L = this.cam.look;
     if (tale) { const f = tale.focus; this._setHole(f.x, f.y, f.z, f.r); } else if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     if (pose && this.photo.frozen) dt = 0; else { this.jine.pose(dt); this.ents.update(dt, this.world.camera); }
-    if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt); if (this.nm.on || this.nm.talkK >= 0) this.nm.after(dt);
+    if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt); if (this.board.on || this.board.talkK >= 0) this.board.after(dt);
     this.riding.update(dt); this.angler.update(dt); this.netting.update(dt); this.forms.update(dt); this.wilds.update(dt, me);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
     this.fx.update(dt);
     this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'emotes', 'nm', 'trace', 'arena', 'sights', 'acts']) this._safe(k, dt);
+    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'emotes', 'nm', 'fest', 'trace', 'arena', 'sights', 'acts']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());
@@ -743,7 +748,7 @@ export class Game {
     this.dayNow = this.still ? DUSK_DAY : this.starry ? STAR_DAY : state.day;
     { const to = this.still ? 1 : 0; this.world.twin += (to - this.world.twin) * Math.min(1, dt * 2); }
     this._stars(dt);
-    this.world.setDay(this.photo.day ?? this.tale.day ?? this.gogae.day ?? (this.still || this.starry ? this.dayNow : this.pro.day(state.day, dt)));
+    this.world.setDay(this.photo.day ?? this.tale.day ?? this.gogae.day ?? this.fest.day ?? (this.still || this.starry ? this.dayNow : this.pro.day(state.day, dt)));
     this.world.update(this.brush.air(dt), { x: me.x, y, z: me.z });
     this.wilds.sky(this.world); this.dream.update(dt); this.dream.grade(); this.brush.grade(this.world);
     if (pose) this.photo.grade();
@@ -772,7 +777,7 @@ export class Game {
       this.music.setMood(moodOf({ tale: this.tale.mood, run: state.run, flee: this.pro.on && this.pro.step < 5, boss: h.b?.def || (far && MONSTERS[state.run?.boss]), area: a, dusk: isDusk(me.z) && !far, cold: this._frozen(a, me), miri: isMiri(me.z) && !far, night: this.world.night }));
     }
     this.cam.k = state.settings.shake ?? 1;
-    { const quiet = !!(pose || tale || this.talking || this.pro.cine || this.nm.on || this.home.decor.on || this.dream.hush || this.sights.lock || this.acts.on); this.flank.update(!quiet && !this.fold.on); this.ledger.update(quiet); }
+    { const quiet = !!(pose || tale || this.talking || this.pro.cine || this.board.on || this.home.decor.on || this.dream.hush || this.sights.lock || this.acts.on); this.flank.update(!quiet && !this.fold.on); this.ledger.update(quiet); }
     this.hud.update(dt);
     this.coach.update(dt);
     this._autoQuality(dt);
@@ -793,9 +798,9 @@ export class Game {
   // 흰뫼에 봄을 되찾아 주었나
   get dawned() { return (state.quests.done || []).includes('m37'); }        // 해와 달을 제자리로 돌려보냈나
   get spring() { return (state.quests.done || []).includes('m29'); }
-  // 내가 선 곳의 날씨
+  // 내가 선 곳의 날씨(잔치 마당에는 비가 오지 않는다)
   _sky(a, me) {
-    const w = this.pro.on ? { k: 'clear', v: 0 } : this.photo.sky || this.tale.sky || this.gogae.sky || weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
+    const w = this.pro.on ? { k: 'clear', v: 0 } : this.photo.sky || this.tale.sky || this.gogae.sky || (this.fest.near(me) && DRY) || weatherAt(state.sky, me.x, me.z), was = this._wxAt, at = Date.now(), here = a.kind !== 'trial' && a.kind !== 'dun';
     const snap = !was || !state.sky || Math.hypot(me.x - was.x, me.z - was.z) > 30;          // 접속하거나 순간이동하면 곧바로
     this._wxAt = { x: me.x, z: me.z };
     // 흰뫼에는 늘 눈이 쌓여 있다. 더운샘 골은 덜하고, 봄을 되찾은 이에게는 들판의 눈이 녹아 꽃이 핀다

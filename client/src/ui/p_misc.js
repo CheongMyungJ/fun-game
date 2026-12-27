@@ -1,4 +1,5 @@
 // 지도·설정 패널
+import { FEST, FESTS, festDay } from '@shared/festival.js';
 import { state, saveSettings, serverNow, setToken } from '../state.js';
 import { api } from '../api.js';
 import { TOWNS, REED_CAMP, ZONES, NPCS, LAKE, SPAWNS, LANDS, landAt, NORTH, DUSK, MIRI, NIGHT, MILL, FERRY, ferryTo, ICE, ALTAR, NPC_BY_ID, areaAt, npcHere } from '@shared/world.js';
@@ -107,6 +108,9 @@ export function mapPanel(ctx, arg) {
       // 도깨비 밤장
       const nk = state.nmk && SPOTS[state.nmk.i], nmGo = () => ctx.game?.app.nm.walk();
       if (nk && here(nk)) marks.push(place(h('button', { class: 'map-quest map-event map-nm', title: '도깨비 장', onclick: nmGo, html: mark('wisp') }), nk.x, nk.z));
+      // 절기 잔치
+      const fs = state.fest && FESTS[state.fest.id], fsGo = () => ctx.game?.app.fest.walk();
+      if (fs && here(FEST)) marks.push(place(h('button', { class: 'map-quest map-event', title: fs.name + ' 잔치', onclick: fsGo, html: mark(fs.ic) }), FEST.x, FEST.z));
       // 천 마디 지네
       const jt = jineTime(now), jon = jt.open && state.jineOver !== jt.no, jgo = () => ctx.game?.app.jine.go(), jleft = jon ? jt.left : jt.open ? jt.at + JINE.every * 1000 - now : jt.left;
       if (here(JINE) && state.me.lv >= JINE.lv) marks.push(place(jon || jt.soon ? h('button', { class: 'map-quest map-event', title: JINE_NAME, onclick: jgo, html: mark('g_jine') }) : h('span', { class: 'map-zone altar' }, JINE_PLACE), JINE.x, JINE.z));
@@ -138,6 +142,7 @@ export function mapPanel(ctx, arg) {
       const legend = h('div', { class: 'map-legend scroll', 'data-scroll': 'ml' },
         lands, tabs,
         h('div', { class: 'map-here' }, h('span', null, '지금 있는 곳'), hereEl),
+        fs && here(FEST) ? [h('h4', null, fs.name + ' 잔치'), h('div', { class: 'map-row' }, h('b', null, '범골 마을 동쪽'), h('span', { class: 'chip' }, `${festDay(state.fest, now).n}일째`), h('span', { class: 'btn small gold map-go', role: 'button', onclick: fsGo }, '이동'))] : null,
         state.me.lv >= 5 ? [h('h4', null, '도깨비 장'), h('div', { class: 'map-row' }, h('b', null, nk ? nk.name : '밤에만 섭니다'), h('span', { class: 'chip' }, nk ? `${Math.max(1, Math.ceil((state.nmk.until - now) / 60000))}분 남음` : `${Math.max(1, Math.ceil(msToDusk(state.day) / 60000))}분 뒤`), nk && here(nk) ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: nmGo }, '이동') : null)] : null,
         land === LANDS[0] && state.me.lv >= JINE.lv ? [h('h4', null, JINE_NAME), h('div', { class: 'map-row' }, h('b', null, JINE_PLACE), h('span', { class: 'chip' }, jon ? `지금 · ${Math.max(1, Math.ceil(jleft / 60000))}분 남음` : `${Math.max(1, Math.ceil(jleft / 60000))}분 뒤`), jon || jt.soon ? h('span', { class: 'btn small gold map-go', role: 'button', onclick: jgo }, '가기') : goBtn(JINE.x + JINE.toad[0] * 1.15, JINE.z + JINE.toad[1] * 1.15, JINE_PLACE))] : null,
         evs.length ? [h('h4', null, '돌발 사건'), evs.map((e) => h('div', { class: 'map-row' }, h('b', null, FIELD_EVENTS[e.k].name, h('small', null, ` Lv.${e.lv}`)), h('span', { class: 'chip' }, `${Math.max(1, Math.ceil((e.until - now) / 60000))}분 남음`),

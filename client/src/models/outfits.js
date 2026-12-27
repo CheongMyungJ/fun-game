@@ -6,6 +6,7 @@ import { Builder, shade, mix, slider, TAU } from './util.js';
 import { headPt, headCap, fitHat } from './hats.js';
 import { D2R } from './skull.js';
 import { relicGear } from './relicgear.js';
+import { festWear } from './festwear.js';
 import { shard, sprig, star, star5, comet, crescent, patchTail, PATCH, PEARL } from './weaponkit.js';
 
 const PI = Math.PI;
@@ -1777,6 +1778,7 @@ function wingVeins(G, bone, sx, W) {
 }
 
 // ------------------------------------------------------------------ 전설 보물(relicgear.js)
+{ const W = festWear({ robe, headSurf, headAt, strap, decal, ringPath, hoop, petals }); for (const k of ['head', 'body', 'back']) Object.assign(COSTUME[k], W[k]); }
 const RG = relicGear({ tile, steps, fur, stripes, decal, ringPath, coatRows, headSurf, headAt, horn, cord, knot, orbC, tasselAt, eachFoot, greave, footOrb, shin, GAP });
 
 // ------------------------------------------------------------------ 겹쳐 입기

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeToon, wind, shading } from '../models/util.js';
 import { heightAt, groundInfo, groundShade } from './terrain.js';
 import { wildAt } from '@shared/forms.js';
-import { SPOTS } from '@shared/nm/spots.js';
+import { CLEARS } from '@shared/nm/spots.js';
 import { JINE } from '@shared/jine.js';
 import { ringDist } from '@shared/ring.js';
 import { biomeAt, deckHeight, inBounds, REED, REED_CAMP, SORGHUM, FALL, SUNHILL, ISLE } from '@shared/world.js';
@@ -306,7 +306,7 @@ class Layer {
 // 한 자리에 풀이 자랄 수 있나: 0(안 됨) … 1
 function grow(x, z, out) {
   if (!inBounds(x, z)) return 0;
-  for (const p of SPOTS) { const a = x - p.x, b = z - p.z, d = a * a + b * b; if (d < 130 || (d < 220 && hash2(Math.floor(x / 1.7), Math.floor(z / 1.7), 33) < 0.5)) return 0; }      // 도깨비 장이 서는 빈터
+  for (const p of CLEARS) { const a = x - p.x, b = z - p.z, d = a * a + b * b; if (d < 130 || (d < 220 && hash2(Math.floor(x / 1.7), Math.floor(z / 1.7), 33) < 0.5)) return 0; }      // 도깨비 장이 서는 빈터
   { const d = ringDist(x, z); if (d < 19.6 || (d < 22.5 && hash2(Math.floor(x / 1.7), Math.floor(z / 1.7), 34) < 0.55)) return 0; }      // 비무장
   { const d = Math.hypot(x - JINE.x, z - JINE.z); if (d < JINE.R - 5 || (d < JINE.R + 2 && hash2(Math.floor(x / 1.7), Math.floor(z / 1.7), 35) < 0.7)) return 0; }      // 지네골
   groundInfo(x, z, out);

@@ -764,7 +764,7 @@ export class Entities {
       const disp = show ? '' : 'none';
       if (pl._disp !== disp) { pl.style.display = disp; pl._disp = disp; }
     }
-    this.game.nm.shadows(this.contact); this.contact.end();
+    this.game.nm.shadows(this.contact); this.game.fest.shadows(this.contact); this.contact.end();
     if (tags.length) this._spreadTags(tags, me, camera, camPos, w, h);
   }
 
