@@ -115,7 +115,7 @@ test('이야기를 마친 동료는 그 뒤의 말을 한다', () => {
 
 // ---------------------------------------------------------------- 스물네 갈래를 모두 들판에서 해 본다
 const sc = (s, p, id) => s.w.scenes.get(p.id + ':' + id);
-const things = (s) => [...s.w.pawns.values()].filter((e) => e.kind === 'o' && e.usable !== false && !e.gone && e.use);
+const things = (s) => [...s.w.pawns.values()].filter((e) => e.kind === 'o' && e.usable !== false && !e.gone && e.use && [...s.w.scenes.values()].some((c) => c.props.has(e)));       // 곁에 우연히 나타난 풀벌레 채 같은 것은 빼고 임무의 것만
 const slayAll = (s, p) => { for (const m of [...s.w.monsters.values()]) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 40) killMonster(s.w, m, p); };
 const touch = (s, p, e) => { s.put(p, e.x + 1.3, e.z); p.mv = 0; s.send(p, { t: 'touch', id: e.id }); s.run(3, () => !p.gather); };
 function run(s, p, id) {

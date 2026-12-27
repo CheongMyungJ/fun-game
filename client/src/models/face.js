@@ -6,6 +6,8 @@
 //   얼굴 칸의 길이 단위는 모두 머리 반지름(R)이다. 머리 중심이 (128, 128), 화면 오른쪽(+x)이 캐릭터의 왼쪽(+X).
 import * as THREE from 'three';
 import { STYLE, drawFeatures } from './facedraw.js';
+import { sculptMap } from './skull.js';
+import { drawDecals } from './decal.js';
 
 const FACE_HALF = 1.16;                        // 얼굴 칸이 덮는 반폭(R)
 const ATLAS_W = 256, ATLAS_H = 384, RES = 2;
@@ -29,6 +31,8 @@ function tone(hex, k, s = 1) {
   c.setHSL(hsl.h, Math.min(1, hsl.s * s), Math.min(1, Math.max(0, hsl.l + k)));
   return '#' + c.getHexString();
 }
+// 색상을 t 바퀴 돌린 색
+function turn(hex, t) { const c = new THREE.Color(hex), q = { h: 0, s: 0, l: 0 }; c.getHSL(q); c.setHSL((q.h + t + 1) % 1, Math.max(0.35, q.s), q.l); return '#' + c.getHexString(); }
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const bez = (p, t) => { const s = 1 - t, a = s * s * s, b = 3 * s * s * t, c = 3 * s * t * t, d = t * t * t; return [p[0][0] * a + p[1][0] * b + p[2][0] * c + p[3][0] * d, p[0][1] * a + p[1][1] * b + p[2][1] * c + p[3][1] * d]; };
 const line = (g, pts, close) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); if (close) g.closePath(); };
@@ -82,7 +86,7 @@ const seq = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; 
 
 // 머리결: 뿌리는 짙고 끝은 밝은 바탕 + 붓으로 그은 윤기 띠
 function drawHair(g, o) {
-  const y0 = Y_HAIR, H = Y_CLOTH - Y_HAIR, R = seq(7919), c0 = o.hair, c1 = o.hair2 || tone(c0, 0.1), hi = o.hairHi || mixHex(mixHex(c1, '#ffffff', 0.34), '#d6dcff', 0.2), lo = mixHex(c0, '#0c0814', 0.3);
+  const y0 = Y_HAIR, H = Y_CLOTH - Y_HAIR, R = seq(7919), c0 = o.hair, c1 = o.hair2 || tone(c0, 0.1), hi = o.hairHi || mixHex(mixHex(c1, '#ffffff', 0.34), '#d6dcff', 0.2), lo = mixHex(c0, '#0c0814', 0.3), gl = 1 + (o.gloss || 0) * (o.gloss < 0 ? 0.75 : 0.9);
   const lg = g.createLinearGradient(0, y0, 0, y0 + H);
   lg.addColorStop(0, mixHex(c0, '#0c0814', 0.12)); lg.addColorStop(0.2, c0); if (o.hairTip) { lg.addColorStop(0.46, c0); lg.addColorStop(0.74, o.hairTip); lg.addColorStop(1, mixHex(o.hairTip, '#ffffff', 0.12)); } else { lg.addColorStop(0.55, mixHex(c0, c1, 0.3)); lg.addColorStop(1, c1); }
   g.save(); g.beginPath(); g.rect(0, y0, ATLAS_W, H); g.clip(); g.fillStyle = lg; g.fillRect(0, y0, ATLAS_W, H);
@@ -90,8 +94,8 @@ function drawHair(g, o) {
   for (let x = 0; x < 256; x += 2 + R() * 4) st(x, R() * 0.4 - 0.1, 0.7 + R() * 0.5, 0.7 + R() * 1.1, lo, 0.1 + R() * 0.16);
   for (let x = 0; x < 256; x += 4 + R() * 6) st(x, 0.3 + R() * 0.3, 0.9 + R() * 0.4, 0.8 + R() * 1.4, hi, 0.06 + R() * 0.1);
   // 윤기 고리: 넓고 옅은 띠 위에 길이가 다른 가는 빛줄기
-  const b = g.createLinearGradient(0, y0 + 0.16 * H, 0, y0 + 0.5 * H); b.addColorStop(0, rgba(hi, 0)); b.addColorStop(0.45, rgba(hi, 0.26)); b.addColorStop(1, rgba(hi, 0)); g.fillStyle = b; g.fillRect(0, y0 + 0.16 * H, ATLAS_W, 0.34 * H);
-  for (let x = 0; x < 256; x += 1.5 + R() * 3) { const m = 0.31 + (R() - 0.5) * 0.05, l = 0.05 + R() * 0.11; st(x, m - l, m + l * 1.2, 1 + R() * 2, hi, 0.24 + R() * 0.4); }
+  const b = g.createLinearGradient(0, y0 + 0.16 * H, 0, y0 + 0.5 * H); b.addColorStop(0, rgba(hi, 0)); b.addColorStop(0.45, rgba(hi, Math.min(1, 0.26 * gl))); b.addColorStop(1, rgba(hi, 0)); g.fillStyle = b; g.fillRect(0, y0 + 0.16 * H, ATLAS_W, 0.34 * H);
+  for (let x = 0; x < 256; x += 1.5 + R() * 3) { const m = 0.31 + (R() - 0.5) * 0.05, l = 0.05 + R() * 0.11; st(x, m - l, m + l * 1.2, 1 + R() * 2, hi, Math.min(1, (0.24 + R() * 0.4) * gl)); }
   g.restore();
 }
 // 옷감: 허리에서 아랫단으로 퍼지는 넓은 주름(한쪽 가장자리는 또렷하고 다른 쪽은 번진다)
@@ -112,17 +116,40 @@ function drawCloth(g) {
   g.restore();
 }
 
-function drawFace(g, o, closed) {
-  g.fillStyle = o.skin; g.fillRect(0, 0, ATLAS_W, Y_HAIR);
-  drawHair(g, o);
-  drawCloth(g);
-  g.fillStyle = '#ffffff'; g.fillRect(0, Y_WHITE, ATLAS_W, ATLAS_H - Y_WHITE);
+// 굴곡에 지는 그늘과 빛을 살결 위에 얹는다. 광대·콧대·턱을 어떻게 빚었는지가 그림에서도 보이게
+const SCULPT = 112;
+function sculptLayer(o) {
+  const { shade, light, rim } = sculptMap(o.sk, SCULPT, FACE_HALF), cv = document.createElement('canvas'), n = SCULPT; cv.width = cv.height = n;
+  const g = cv.getContext('2d'), im = g.createImageData(n, n) || { data: [] }, d = im.data, a = new THREE.Color(o.line).convertLinearToSRGB(), b = new THREE.Color(mixHex(o.skin, '#ffffff', 0.72)).convertLinearToSRGB();
+  for (let i = 0; i < n * n; i++) { const s = shade[i] * 0.46, l = light[i] * 0.34 * (1 - shade[i]), t = s + l || 1, k = s / t; d[i * 4] = 255 * (a.r * k + b.r * (1 - k)); d[i * 4 + 1] = 255 * (a.g * k + b.g * (1 - k)); d[i * 4 + 2] = 255 * (a.b * k + b.b * (1 - k)); d[i * 4 + 3] = 255 * Math.min(0.62, s + l); }
+  g.putImageData(im, 0, 0);
+  // 가장자리를 살색으로 되돌리는 막. 이목구비를 그리기 전에 덮는다
+  const ed = document.createElement('canvas'), h = ed.getContext('2d'); ed.width = ed.height = n; const im2 = h.createImageData(n, n) || { data: [] }, e = im2.data, s = new THREE.Color(o.skin).convertLinearToSRGB();
+  for (let i = 0; i < n * n; i++) { e[i * 4] = 255 * s.r; e[i * 4 + 1] = 255 * s.g; e[i * 4 + 2] = 255 * s.b; e[i * 4 + 3] = 255 * (1 - rim[i]); }
+  h.putImageData(im2, 0, 0);
+  return [cv, ed];
+}
+
+// 고른 색으로 물들인 문신: 따로 그려 색을 입힌 뒤 붙인다
+function tinted(g, color, draw) {
+  const n = 512, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const q = cv.getContext('2d'); q.lineCap = q.lineJoin = 'round'; q.translate(n / 2, n / 2); q.scale(n / (FACE_HALF * 2), -n / (FACE_HALF * 2)); draw(q);
+  q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = color; q.globalAlpha = 0.88; q.fillRect(0, 0, n, n);
+  g.save(); g.scale(1, -1); g.drawImage(cv, -FACE_HALF, -FACE_HALF, FACE_HALF * 2, FACE_HALF * 2); g.restore();
+}
+
+function drawFace(g, o, closed, only) {
+  g.fillStyle = o.skin; g.fillRect(0, 0, ATLAS_W, only ? 256 : Y_HAIR);
+  if (!only) { drawHair(g, o); drawCloth(g); g.fillStyle = '#ffffff'; g.fillRect(0, Y_WHITE, ATLAS_W, ATLAS_H - Y_WHITE); }
   if (o.blank) return;
   g.save(); g.beginPath(); g.rect(0, 0, 256, 256); g.clip();
   g.translate(128, 128); g.scale(PX, -PX);                   // 이제부터 R 단위, 위쪽이 +y
-  drawFeatures(g, o, closed, { brush, glow, rgba, tone, mixHex, curve, drawBeard });
-  INK[o.ink]?.(g, o);
+  const lay = (i) => { if (!o.sk) return; const m = (o.sculpt ||= sculptLayer(o))[i]; g.save(); g.scale(1, -1); g.imageSmoothingQuality = 'high'; g.drawImage(m, -FACE_HALF, -FACE_HALF, FACE_HALF * 2, FACE_HALF * 2); g.restore(); };
+  lay(0);
+  drawFeatures(g, o, closed, { brush, glow, rgba, tone, turn, mixHex, curve, drawBeard, rim: () => lay(1) });
+  if (INK[o.ink]) { if (o.inkC) tinted(g, o.inkC, (q) => INK[o.ink](q, o)); else INK[o.ink](g, o); }
   MARK[o.deco]?.(g, o);
+  if (o.decals) drawDecals(g, o.decals);
   g.restore();
 }
 
@@ -171,24 +198,28 @@ const EXPR = {
 export const EXPRESSIONS = Object.keys(EXPR);
 const cache = new Map();
 // o: { imp 인상, fem, skin, eye, brow, lash, hair…, ...덮어쓸 치수 } → { open, closed }  (THREE.CanvasTexture)
-export function faceTextures(o) {
-  const S = STYLE[o.imp] || STYLE.B, st = { ...((o.fem && S.f) || S.m), ...o };
-  st.line ||= mixHex(tone(st.skin, -0.36, 0.62), '#8a2f38', 0.45);          // 살결 위의 그늘·선 색
-  const key = JSON.stringify(o);
+// solo: 나눠 쓰지 않고 혼자 쓰는 그림. redraw 로 그 자리에서 고쳐 그린다(꾸미기 화면)
+const full = (o) => { const S = STYLE[o.imp] || STYLE.B, st = { ...((o.fem && S.f) || S.m), ...o }; st.line ||= mixHex(tone(st.skin, -0.36, 0.62), '#8a2f38', 0.45); return st; };          // line: 살결 위의 그늘·선 색
+let soloNo = 0;
+export function faceTextures(o, solo) {
+  let st = full(o);
+  const key = solo ? 'solo' + ++soloNo : JSON.stringify(o);
   let t = cache.get(key);
   if (t) return t;
   const make = (closed, st1 = st) => {
     const cv = document.createElement('canvas');
-    cv.width = ATLAS_W * RES; cv.height = ATLAS_H * RES;
+    const k = st1.res || RES; cv.width = ATLAS_W * k; cv.height = ATLAS_H * k;
     const g = cv.getContext('2d');
-    g.scale(RES, RES); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.scale(k, k); g.lineCap = 'round'; g.lineJoin = 'round';
     drawFace(g, st1, closed === true || st1.alwaysClosed ? true : closed);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     return tex;
   };
-  t = { open: make(false), closed: st.alwaysClosed || st.blank ? null : make(true), key, refs: 0, ex: new Map() };
+  // 혼자 쓰는 그림의 감은 눈은 처음 깜빡일 때 그린다
+  let shut = solo || st.alwaysClosed || st.blank ? null : make(true);
+  t = { open: make(false), get closed() { return (shut ||= solo && !st.alwaysClosed && !st.blank ? make(true) : t.open); }, get drawn() { return [t.open, shut, ...t.ex.values()].filter((x, i, A) => x && A.indexOf(x) === i); }, key, refs: 0, ex: new Map() };
   // 표정: 처음 지을 때 그려 두고 나눠 쓴다. shut: 눈을 깜빡인 모습
   t.expr = (name, shut) => {
     const E = EXPR[name];
@@ -197,7 +228,13 @@ export function faceTextures(o) {
     if (!t.ex.has(id)) t.ex.set(id, make(sh, o));
     return t.ex.get(id);
   };
-  if (!t.closed) t.closed = t.open;
+  // 뜬 눈의 얼굴 칸만 고쳐 그린다. 감은 눈과 표정은 다음에 쓸 때 새로 그리도록 버린다
+  t.redraw = (o2) => {
+    st = full(o2); const cv = t.open.image, k = cv.width / ATLAS_W, g = cv.getContext('2d');
+    g.setTransform(k, 0, 0, k, 0, 0); drawFace(g, st, false, true); t.open.needsUpdate = true;
+    for (const x of t.drawn) if (x !== t.open) x.dispose();
+    shut = null; t.ex.clear();
+  };
   cache.set(key, t);
   return t;
 }
@@ -206,6 +243,5 @@ export const holdFace = (t) => { t.refs++; };
 export function dropFace(t) {
   if (--t.refs > 0 || cache.get(t.key) !== t) return;
   cache.delete(t.key);
-  for (const x of t.ex.values()) x.dispose();
-  t.open.dispose(); if (t.closed !== t.open) t.closed.dispose();
+  for (const x of t.drawn) x.dispose();
 }

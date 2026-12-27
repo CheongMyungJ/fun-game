@@ -1,7 +1,8 @@
 // 얼굴 사진: 상태창, 캐릭터 창, 주민과의 대화 창에 넣는 가슴 위 모습. 집에 놓는 가구의 사진도 여기서 찍는다.
 // 같은 모습은 한 번만 그려 기억해 두고, 다 그려지면 캔버스에 나타난다.
 import * as THREE from 'three';
-import { createCharacter } from '../models/character.js';
+import { createCharacter, reface } from '../models/character.js';
+import { changeOf } from '../models/custom.js';
 import { createFurniture, workKind } from '../models/furniture.js';
 import { createMonster } from '../models/monster.js';
 import { createCalf } from '../models/calf.js';
@@ -85,12 +86,29 @@ function drawMood(spec) {
   studio.scene.add(m.group); m.group.rotation.y = 0.34; if (act[0] === 'e') m.emote(act.slice(2), 0); else if (act) m.play(act, 2); m.setExpr(face); for (let s = 0; s < at; s += 1 / 24) m.update(1 / 24); m.setExpr(face); m.update(1 / 48);
   studio.aim(H * 0.845, H * 0.47, 1, 0.05); studio.render(renderer); studio.scene.remove(m.group); m.dispose(); return snap(FOLK);
 }
+// 꾸미기의 작은 사진: 눈·입처럼 고르는 자리만 가까이. 얼굴만 다른 모습은 한 사람을 고쳐 가며 찍는다. [머리 중심에서의 높이, 담는 높이, 도는 각, 옆으로](R)
+const CROP = { face: [0.02, 3.5, -0.32], hair: [-0.32, 5.2, -0.62], eye: [-0.2, 1.62, 0], brow: [0.02, 1.62, 0], mouth: [-0.74, 1.3, -0.12], iris: [-0.21, 0.86, 0, 0.37], cheek: [-0.4, 2.3, -0.2] };
+let sitter = null;
+function dropSitter() { if (sitter) { studio.scene.remove(sitter.m.group); sitter.m.dispose(); sitter = null; } }
+function drawCrop({ classId, look, seed, crop }) {
+  renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false);
+  const L = parseLook(look), f = parseFace(L.fc), id = [classId, seed, look.slice(0, look.lastIndexOf(L.fc))].join('|'), V = CROP[crop];
+  if (sitter && f && sitter.id === id && changeOf(sitter.f, f) < 2) { reface(sitter.m, look, seed); sitter.m._look(false); } else {
+    dropSitter(); const m = createCharacter({ classId, look, seed, solo: 1 }); m._idleT = 1e9; for (const w of m.weaponMeshes) w.visible = false;
+    if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 }; studio.scene.add(m.group); for (let i = 0; i < 16; i++) m.update(1 / 30); sitter = { id, m };
+  }
+  sitter.f = f; const m = sitter.m, R = m.body.dims.headR * m.scale; m._look(false); m.group.rotation.y = V[2];
+  const c = m.headCenter(), up = crop === 'face' || crop === 'hair' ? HORN[f?.kin | 0] : 0;
+  studio.aim(c.y + (V[0] - V[1] * 0.07) * R + up * 0.4, V[1] * R + up, 1, 0.01, c.x + (V[3] || 0) * R); studio.render(renderer);
+  return snap(SIZE);
+}
 function draw(spec) {
   renderer ||= makeRenderer();
   studio ||= new Studio(20);
   if (spec.furn) return drawFurn(spec.furn);
   if (spec.mon || spec.calf !== undefined) return drawBeast(spec);
   if (spec.emo) return drawEmo(spec);
+  if (spec.crop) return drawCrop(spec);
   if (spec.mood !== undefined) return drawMood(spec);
   renderer.setPixelRatio(1); renderer.setSize(SIZE, SIZE, false);
   const m = createCharacter(spec);
@@ -128,9 +146,9 @@ function work() {
     if (done.size > KEEP) done.delete(done.keys().next().value);
     for (const el of els) paint(el, pic);
   } catch (e) { failed = true; waiting.clear(); console.error('얼굴 그림 실패', e); }
-  if (waiting.size) timer = setTimeout(work, 60);
+  if (waiting.size) timer = setTimeout(work, spec.crop ? 24 : 60);
   clearTimeout(rest);
-  rest = setTimeout(() => { if (renderer) { dropPosed(); renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; studio = null; } }, IDLE_MS);
+  rest = setTimeout(() => { if (renderer) { dropPosed(); dropSitter(); renderer.dispose(); renderer.forceContextLoss?.(); renderer = null; studio = null; } }, IDLE_MS);
 }
 
 const picture = (key, spec) => fill(h('canvas', { class: 'pic' }), key, spec);
@@ -151,7 +169,7 @@ export function playerPic(classId, look, name) {
   return picture([classId, L.head, L.face, L.body, L.back, L.fc, L.dye, strHash(name) % 60].join('|'), { classId, look: look || '', seed: strHash(name) });
 }
 // 생김새 고르기의 작은 사진
-export const facePic = (classId, look, seed) => picture(`${classId}|${look}|${seed}`, { classId, look, seed, brief: 1 });
+export const facePic = (classId, look, seed, crop = 'face') => picture(`${classId}|${look}|${seed}|${crop}`, { classId, look, seed, crop, brief: 1 });
 export const emotePic = (emo, classId, look, name) => picture(`emo|${emo}|${classId}|${look}|${strHash(name) % 60}`, { emo, classId, look, seed: strHash(name), brief: 1 });
 export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash(id) % 60), { npcLook, seed: strHash(id) });
 export const moodPic = (id, npcLook, mood) => picture(`mood|${npcLook}|${mood}|${strHash(id) % 60}`, { npcLook, seed: strHash(id), mood });

@@ -21,7 +21,8 @@ import { rerollTab, salvageTab, passTab, starTab, starOpen } from './p_forge.js'
 import { dyeView } from './dyeview.js';
 import { hasCostume, sideBox, costumeMirror, craftView } from './craft.js';
 import { LOOK_SLOT_NAMES, BARE, lookString } from '@shared/looks.js';
-import { faceEditor, startCode } from './facedit.js';
+import { openFaceRoom, startCode } from './facedit.js';
+import { facePic } from './portrait.js';
 import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
 import { renderTrial, trialReady } from './p_trial.js';
@@ -143,23 +144,26 @@ export function npcPanel(ctx, arg) {
   // 침선장: 고른 옷을 내 몸에 걸쳐 보여 준다
   const { mirror, dropMirror } = costumeMirror(), craft = craftView(ctx, npc.id, mirror);
   // 침선장: 생김새 바꾸기
-  let ed = null;
+  let room = null, sent = '', wait = 0;
   const seedOf = () => strHash(state.me.name), myFace = () => startCode(state.me.classId, seedOf(), state.face);
-  const dropEd = () => { ed?.destroy(); ed = null; };
-  const faceBtn = h('button', { class: 'btn gold', onclick: () => net.send({ t: 'face', npc: npc.id, face: ed.code() }) }, '이 모습으로');
-  const renderFace = () => {
-    ed ||= faceEditor({
-      classId: state.me.classId, seed: seedOf(), code: myFace(),
+  const dropRoom = () => { clearTimeout(wait); room?.close(); room = null; sent = ''; };
+  const openFace = () => {
+    if (room) return;
+    room = openFaceRoom({
+      classId: state.me.classId, seed: seedOf(), code: myFace(), draft: 'me.' + state.me.name, title: '거울 앞에서', note: '돈은 받지 않습니다. 몇 번이든 바꿀 수 있습니다.',
       look: (code, bare) => lookString(state.eq, bare ? { sel: { ...state.dress.sel, head: BARE, face: BARE } } : state.dress, code),
-      onChange: (c) => { faceBtn.disabled = c === state.face; },
+      ok: (code, r) => { if (code === state.face) return dropRoom(); sent = code; net.send({ t: 'face', npc: npc.id, face: code }); r.okB.disabled = true; wait = setTimeout(() => { r.okB.disabled = false; sent = ''; }, 3000); },
+      back: () => { room = null; ctx.refresh(); },
     });
-    faceBtn.disabled = ed.code() === state.face;
-    return h('div', { class: 'npc-face' }, ed.el, h('div', { class: 'npc-face-foot' }, h('small', { class: 'muted' }, '돈은 받지 않습니다. 몇 번이든 바꿀 수 있습니다.'), faceBtn));
+  };
+  const renderFace = () => {
+    if (room && sent && state.face === sent) { room.finish(); room = null; sent = ''; clearTimeout(wait); }        // 서버가 받아 준 뒤에 거울을 닫는다
+    return h('div', { class: 'npc-face' }, facePic(state.me.classId, lookString(state.eq, { sel: { ...state.dress.sel, head: BARE, face: BARE } }, myFace()), seedOf()), h('p', null, '얼굴과 머리, 몸을 하나하나 빚고 화장과 무늬도 얹을 수 있습니다. 돈은 받지 않습니다.'), h('button', { class: 'btn primary big', onclick: openFace }, '거울 앞에 앉기'));
   };
   const dyer = has('sew') ? dyeView(ctx, npc.id) : null;
   const wake = awakenTab(ctx);
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null, passer = has('forge') ? passTab(ctx, npc) : null, star = has('forge') ? starTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropEd(); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropRoom(); else setTimeout(openFace, 0); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
   if (tab === 'drank') askBoard(); if (tab === 'bimu' || tab === 'bimuR') askBimu(); if (tab === 'gogae' || tab === 'gogaeR') askGogae();
 
@@ -417,7 +421,7 @@ export function npcPanel(ctx, arg) {
         ctx.notice(`${def ? def.name : '물건'} ${msg.n > 1 ? '×' + msg.n + ' ' : ''}완성!`, 'good');
       } else if (name === 'reroll') reroll?.onEvent(msg); else if (name === 'passed') passer?.onEvent(msg); else if (name === 'starWoke') star?.onEvent(msg);
     },
-    destroy() { hag?.close(); views.brew?.destroy(); reroll?.destroy(); passer?.destroy(); dropMirror(); dropEd(); dyer?.drop(); wake.drop(); },
+    destroy() { hag?.close(); views.brew?.destroy(); reroll?.destroy(); passer?.destroy(); dropMirror(); dropRoom(); dyer?.drop(); wake.drop(); },
     render() {
       let content;
       if (tab === 'quest') content = renderQuest();

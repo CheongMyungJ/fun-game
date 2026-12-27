@@ -25,7 +25,7 @@ for (const row of D.rows) {
   const W = row.w || D.w || 300, H = row.h || D.h || 300, line = el('div', 'r'); r.setSize(W, H, false); g.append(line);
   if (row.name) { const n = el('div', 'n' + (row.now ? ' now' : '')); n.append(el('b', '', row.name), el('span', '', row.desc)); line.append(n); }
   for (const c of row.cells) {
-    const m = c.mob ? (c.mob === 'tiger' ? createMountainTiger() : c.mob === 'dog' ? createDog() : createMonster(c.mob)) : createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0 });
+    const m = c.mob ? (c.mob === 'tiger' ? createMountainTiger() : c.mob === 'dog' ? createDog() : createMonster(c.mob)) : createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0, fine: c.fine ?? 0 });
     if (c.far) m.setFar(true);
     if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 };
     st.scene.add(m.group); for (let i = 0; i < 40; i++) m.update(0.033);

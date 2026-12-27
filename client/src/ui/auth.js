@@ -9,7 +9,7 @@ import { USER_RE, NAME_RE } from '@shared/protocol.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
 import { skillArt } from './skillart.js';
-import { faceEditor, startCode } from './facedit.js';
+import { openFaceRoom, startCode } from './facedit.js';
 import { lookString, BARE } from '@shared/looks.js';
 import { strHash } from '../models/util.js';
 import { showRecovery } from './account.js';
@@ -271,30 +271,30 @@ function showCreate(chars, cls = CLASS_IDS[0]) {
   draw();
 }
 
-const drafts = {};      // 직업 → 고르던 생김새. 뒤로 갔다 와도 남아 있게
 function showFace(chars, cls) {
-  const name = h('input', { type: 'text', placeholder: '이름 (한글·영문·숫자 2~10자)', maxlength: 10, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
-  const err = h('p', { class: 'auth-err' });
-  const create = h('button', { class: 'btn primary big' }, '만들기');
-  const seed = strHash(cls), ed = faceEditor({ classId: cls, seed, code: drafts[cls] || startCode(cls, seed), look: (code, bare) => lookString({ weapon: { id: null } }, bare ? { sel: { head: BARE, face: BARE } } : null, code), onChange: (c) => { drafts[cls] = c; } });
-
+  const seed = strHash(cls), wear = (body, back) => (code, bare) => `1.${bare ? BARE : ''}.${bare ? BARE : ''}.${body}.${back}...` + code;
+  setStage(h('div', { class: 'auth-wide' }));
+  openFaceRoom({
+    classId: cls, seed, code: startCode(cls, seed), draft: 'new.' + cls, title: `${CLASSES[cls].name} 꾸미기`, done: '이름 짓기',
+    look: (code, bare) => lookString({ weapon: { id: null } }, bare ? { sel: { head: BARE, face: BARE } } : null, code),
+    clothes: [['첫 옷', (code, bare) => lookString({ weapon: { id: null } }, bare ? { sel: { head: BARE, face: BARE } } : null, code)], ['넷째 단계', wear(4, 4)], ['일곱째 단계', wear(7, 7)], ['열째 단계', wear(10, 10)]],
+    back: () => showCreate(chars, cls), ok: (code, room) => nameIt(room, cls, code),
+  });
+}
+// 이름 짓기: 자판이 올라와도 가리지 않게 위쪽에 띄운다
+function nameIt(room, cls, code) {
+  const name = h('input', { type: 'text', placeholder: '한글·영문·숫자 2~10자', maxlength: 10, autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': '이름' }), err = h('p', { class: 'auth-err' });
+  const create = h('button', { type: 'submit', class: 'btn primary' }, '만들기'), box = h('div', { class: 'fr-name' });
   const submit = async (e) => {
-    e?.preventDefault();
-    if (busy) return;
+    e?.preventDefault(); if (busy) return;
     const n = name.value.trim();
     if (!NAME_RE.test(n)) { err.textContent = '이름은 한글·영문·숫자 2~10자로 지어 주세요. (띄어쓰기 없이)'; return; }
     busy = true; create.disabled = true; err.textContent = ''; create.textContent = '만드는 중…';
-    const res = await api.createCharacter(n, cls, ed.code());
+    const res = await api.createCharacter(n, cls, code);
     busy = false; create.disabled = false; create.textContent = '만들기';
     if (!res.ok) { err.textContent = res.error || '캐릭터를 만들지 못했습니다.'; return; }
-    delete drafts[cls]; ed.destroy();
-    loadCharacters(false, res.character?.id);
+    room.finish(); loadCharacters(false, res.character?.id);
   };
-  create.addEventListener('click', submit);
-
-  setStage(h('form', { class: 'auth-wide', onsubmit: submit },
-    h('div', { class: 'auth-head' }, titleBlock(true), h('h2', null, `${CLASSES[cls].name} 꾸미기`),
-      h('button', { type: 'button', class: 'btn small', onclick: () => { ed.destroy(); showCreate(chars, cls); } }, '뒤로')),
-    ed.el, err,
-    h('div', { class: 'auth-foot' }, name, create)));
+  box.append(h('form', { onsubmit: submit }, h('h3', null, `${CLASSES[cls].name}의 이름`), name, err, h('div', { class: 'fr-two' }, h('button', { type: 'button', class: 'btn', onclick: () => box.remove() }, '더 꾸미기'), create)));
+  room.el.appendChild(box); name.focus();
 }

@@ -11,8 +11,8 @@ export const makeRenderer = () => {
 export class Studio {
   constructor(fov) {
     this.scene = new THREE.Scene();
-    this.scene.add(new THREE.HemisphereLight(0xe4ecff, 0xa69a92, 1.55));
-    const key = new THREE.DirectionalLight(0xfff3e0, 1.9);
+    this.scene.add(this.hemi = new THREE.HemisphereLight(0xe4ecff, 0xa69a92, 1.55));
+    const key = this.key = new THREE.DirectionalLight(0xfff3e0, 1.9);
     key.position.set(2.5, 4, 3.5);
     this.scene.add(key);
     this.cam = new THREE.PerspectiveCamera(fov, 1, 0.1, 30);

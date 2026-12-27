@@ -125,7 +125,7 @@ export function addHat(B, s, d, hc, ctx) {
     B.orb(0.008, '#e8c35a', { bone, pos: [cx, cy - R * 1.22, cz + R * 0.76] }, 7, 6);
   } else if (hat === 'headband') {
     const c = s.hatColor || '#c0392b';
-    headRing(B, ctx, 24, 9, 5.6, 1.2, c);
+    headRing(B, ctx, 24, 9, 5.6, s.hairdo?.back === 'mop' ? 1.27 : 1.2 + 0.03 * Math.max(0, s.hairdo?.hrV || 0), c);       // 부푼 머리에는 가닥이 비집고 나오지 않게 조금 넉넉히 두른다
     B.orb(0.02, shade(c, -0.06), { bone, pos: [cx, cy + R * 0.62, cz - R * 1.0], scale: [1.25, 0.9, 0.7] }, 9, 7);
   } else if (hat === 'straw') {
     const c = s.hatColor || '#d8bd72';

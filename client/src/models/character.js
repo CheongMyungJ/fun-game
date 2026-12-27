@@ -6,7 +6,7 @@ import { hangFlag, flagMaterial, plainFlag } from './vilwear.js';
 import { flagTexture } from '../gv/emblem.js';
 import { setAura } from './aura.js';
 import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD, setVeil } from './util.js';
-import { buildBody, Figure } from './body.js';
+import { buildBody, refaceBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
@@ -1166,7 +1166,7 @@ const KEEP_IDLE = 10;
 let useClock = 0;
 function trimBodies() {
   const idle = [...bodyCache].filter(([, b]) => !b.refs && !b.keep).sort((a, b) => b[1].used - a[1].used);
-  for (const [key, b] of idle.slice(KEEP_IDLE)) {
+  for (const [key, b] of [...idle.filter(([, b]) => b.solo), ...idle.filter(([, b]) => !b.solo).slice(KEEP_IDLE)]) {
     b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); dropFace(b.face);
     bodyCache.delete(key);
   }
@@ -1518,23 +1518,35 @@ const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.b
 // 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
 export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look))); }
 // 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
-export function sameBody(model, look, seed = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) && model.scale === scaleOf(parseFace(L.fc)); }
+export function sameBody(model, look, seed = 0, fine = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) + (fine ? ':fine' : '') && model.scale === scaleOf(parseFace(L.fc)); }
 
-export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0} = {}) {
+// 꾸미기 화면에서 얼굴을 빚는 동안: 몸을 새로 짓지 않고 머리통과 얼굴 그림만 고친다. model 은 solo 로 만든 것이어야 한다
+export function reface(model, look, seed = 0) {
+  const L = lookOf(look), def = CLASS_LOOK[model.classId], fc = parseFace(L.fc);
+  if (!fc || !/:solo/.test(model.body?.key)) return false;
+  const spec = dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, model.classId); spec.skin ||= SKINS[variantOf(seed)]; spec.fine = model.body.fine;
+  refaceBody(model.body, spec); model.body.key = model.body.key.replace(/:solo.*$/, '') + ':solo' + ++soloNo;
+  return true;
+}
+let soloNo = 0;
+// fine: 얼굴과 머리카락을 더 촘촘하게 짓는다(가까이에서 보는 꾸미기 거울), solo: 다른 모델과 몸을 나눠 쓰지 않는다
+export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0, fine = 0, solo = 0 } = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
-  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L));
+  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '');
   const fc = L && (parseFace(L.fc) || defaultFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
   let body = bodyCache.get(key);
   if (!body) {
     const spec = npc ? { ...def.spec } : dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, cid);
+    if (fine) spec.fine = 1;
+    if (solo) spec.solo = 1;
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     body = buildBody(spec);
     holdFace(body.face);
-    body.key = key; body.keep = !!npc; body.stance = (spec.frame || 'slim') + (spec.build || 'm');
+    body.key = key; body.keep = !!npc; body.fine = fine; body.solo = solo; body.stance = (spec.frame || 'slim') + (spec.build || 'm');
     bodyCache.set(key, body);
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)

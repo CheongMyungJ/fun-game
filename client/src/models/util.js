@@ -805,6 +805,8 @@ export class Builder {
       const hw = pts[i][2] / 2;
       for (const sgn of o.span || [-1, 1]) {
         v.copy(P[i]).addScaledVector(N[i], lift).addScaledVector(side, sgn * hw);
+        // tip: [한쪽 가장자리를 더 띄우는 만큼(부호가 쪽), 아래 y, 위 y]. 어깨로 꺾이는 자리에서 깃 아랫단이 옷 속으로 스며들지 않게
+        if (o.tip) v.addScaledVector(N[i], Math.abs(o.tip[0]) * (1 + Math.sign(o.tip[0]) * sgn) * 0.5 * THREE.MathUtils.smoothstep(P[i].y, o.tip[1], o.tip[2]));
         if (surf.off) v.add(surf.off);
         pos.push(v.x, v.y, v.z); nor.push(N[i].x, N[i].y, N[i].z); col.push(rgb[0], rgb[1], rgb[2]);
         if (rig) {
@@ -817,6 +819,8 @@ export class Builder {
       }
       if (i < m - 1) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
+    // 뒤에서도 보이는 띠(목을 두른 깃의 안쪽)
+    if (o.inside) { const c = colRGB(o.inside), n = pos.length / 3, k = idx.length; for (let i = 0; i < n; i++) { pos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); nor.push(-nor[i * 3], -nor[i * 3 + 1], -nor[i * 3 + 2]); col.push(...c); if (rig) for (let q = 0; q < 4; q++) { si.push(si[i * 4 + q]); sw.push(sw[i * 4 + q]); } } for (let i = 0; i < k; i += 3) idx.push(idx[i] + n, idx[i + 2] + n, idx[i + 1] + n); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -927,11 +931,12 @@ export class Builder {
     this.geos = [...lined, ...plain];
     const lineCount = plain.length && lined.length ? lined.reduce((n, g) => n + g.index.count, 0) : 0;
     const lineVerts = lineCount ? lined.reduce((n, g) => n + g.attributes.position.count, 0) : 0;
+    let mark = -1, at = 0; for (const g of this.geos) { if (g.userData.mark) mark = at; at += g.attributes.position.count; }        // 나중에 그 자리에서 고쳐 쓸 조각(얼굴)의 첫 정점
     const merged = mergeGeometries(this.geos, false);
     if (!merged) throw new Error('mergeGeometries failed');
     for (const g of this.geos) g.dispose();
     this.geos = [];
-    merged.userData = lineCount ? { lineCount, lineVerts } : {};
+    merged.userData = lineCount ? { lineCount, lineVerts } : {}; if (mark >= 0) merged.userData.mark = mark;
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
     return merged;

@@ -1,25 +1,30 @@
 // 캐릭터 생김새: 성별·얼굴·머리·몸을 고르는 거리와 그것을 담는 짧은 글(생김새 부호).
-//   부호는 항목마다 고른 번호(36진수 한 글자)를 차례대로 이은 것이다. 겉모습 글(looks.js) 끝에 붙어 함께 전해진다.
-//   opts: 하나를 고르는 항목.   ends: 가운데(0)에서 양쪽으로 STEPS 칸씩 미는 막대(값은 -STEPS ~ STEPS, 부호에는 0 +1 -1 +2 -2 … 차례로 담는다)
+//   부호는 항목마다 고른 값(36진수 한 글자, 색은 세 글자, 자리는 두 글자)을 차례대로 이은 것이다. 겉모습 글(looks.js) 끝에 붙어 함께 전해진다.
+//   opts: 하나를 고르는 항목.
+//   ends: 가운데(0)에서 양쪽으로 미는 막대. 값은 -STEPS ~ STEPS, fine 이면 -FINE ~ FINE (부호에는 0 +1 -1 +2 -2 … 차례로 담는다)
+//   col: 마음대로 고르는 색. 값은 '색상·진하기·밝기' 세 글자이고 빈 글이면 고르지 않은 것(본디 색)
+//   pos: 얼굴 위의 자리(-POS ~ POS),  turn: 한 바퀴를 서른여섯으로 나눈 각도
 //   빈 글이면 직업의 본디 생김새. 색과 모양의 실제 값은 클라이언트의 models/custom.js 가 가진다.
 // 항목을 늘릴 때는 맨 뒤에 더한다. 옛 부호에 없는 항목은 0번으로 본다.
 const EYE_COLORS = ['호박', '숲', '하늘', '보랏빛', '밤색', '먹색', '바다', '붉은', '옥빛', '분홍', '금빛', '잿빛'];
 const DYES = ['없음', '흰눈', '벚꽃', '다홍', '주황', '금빛', '연두', '옥빛', '하늘', '보라', '먹빛'];
-export const STEPS = 4;
-export const FACE_PARTS = [
+// 얼굴에 찍는 무늬. 그림은 models/decal.js 가 같은 차례로 가진다
+export const DECALS = ['없음', '점', '긴 흉터', '꽃잎', '매화', '연꽃', '댓잎', '나비', '초승달', '별', '해', '구름', '물결', '번개', '불꽃', '도깨비불', '눈물', '범 발자국', '깃털', '넝쿨', '거미줄', '세 줄', '마름모', '고리', '눈송이', '물방울무늬', '비늘', '하트'];
+export const STEPS = 4, FINE = 17, POS = 500;
+const BASIC = [
   { id: 'sex', name: '성별', group: 'body', opts: ['남자', '여자'] },
   { id: 'tall', name: '키', group: 'body', opts: ['아주 작게', '작게', '조금 작게', '보통', '조금 크게', '크게', '아주 크게'] },
   { id: 'shape', name: '체형', group: 'body', opts: ['가냘픈', '늘씬한', '탄탄한', '듬직한', '통통한'] },
   { id: 'skin', name: '피부색', group: 'body', opts: ['맑은 살구', '따뜻한 살구', '뽀얀', '햇볕에 그을린', '발그레한', '창백한', '구릿빛', '짙은 구릿빛', '밤빛', '짙은 밤빛'] },
   { id: 'head', name: '얼굴형', group: 'face', opts: ['갸름한', '둥근', '각진', '뾰족한', '앳된', '길쭉한'] },
-  { id: 'brow', name: '눈썹', group: 'face', opts: ['단정한', '날렵한', '짙은', '가는', '처진', '치켜든'] },
-  { id: 'mouth', name: '입매', group: 'face', opts: ['담담한', '미소', '다문', '도톰한', '작은'] },
+  { id: 'brow', name: '눈썹', group: 'face', opts: ['단정한', '날렵한', '짙은', '가는', '처진', '치켜든', '일자', '짧은', '끊긴', '길고 가는'] },
+  { id: 'mouth', name: '입매', group: 'face', opts: ['담담한', '미소', '다문', '도톰한', '작은', '앵두', '시원한', '뾰로통한'] },
   { id: 'mark', name: '점과 흉터', group: 'face', opts: ['없음', '눈물점', '뺨 흉터', '눈가 흉터', '주근깨', '붉은 눈화장', '이마 꽃무늬', '뺨 줄무늬', '큰 흉터'] },
   { id: 'beard', name: '수염', group: 'face', opts: ['없음', '콧수염', '턱수염', '수염 자국'] },
-  { id: 'eye', name: '눈 모양', group: 'eye', opts: ['인상대로', '크고 맑은', '날카로운', '순한', '나른한', '고양이', '웃는', '또렷한'] },
+  { id: 'eye', name: '눈 모양', group: 'eye', opts: ['인상대로', '크고 맑은', '날카로운', '순한', '나른한', '고양이', '웃는', '또렷한', '여우', '반달', '강아지', '가늘고 긴'] },
   { id: 'eyeC', name: '눈 색', group: 'eye', opts: EYE_COLORS },
-  { id: 'hair', name: '머리 모양', group: 'hair', opts: ['뻗친 머리', '높이 묶은 머리', '긴 머리', '짧은 머리', '단발', '땋은 머리', '쪽 찐 머리', '상투', '양 갈래', '반묶음', '층진 머리', '굽이치는 긴 머리'] },
-  { id: 'bang', name: '앞머리', group: 'hair', opts: ['쓸어내린', '성긴', '가르마', '넘긴', '휘어 넘긴', '가지런한'] },
+  { id: 'hair', name: '머리 모양', group: 'hair', opts: ['뻗친 머리', '높이 묶은 머리', '긴 머리', '짧은 머리', '단발', '땋은 머리', '쪽 찐 머리', '상투', '양 갈래', '반묶음', '층진 머리', '굽이치는 긴 머리', '낮게 묶은 머리', '옆으로 늘어뜨린 머리', '쌍땋은 머리', '양쪽 말아 올린 머리', '앞으로 내린 긴 머리', '더벅머리', '얹은머리'] },
+  { id: 'bang', name: '앞머리', group: 'hair', opts: ['쓸어내린', '성긴', '가르마', '넘긴', '휘어 넘긴', '가지런한', '한쪽 눈을 덮는', '짧게 자른', '가운데 한 가닥', '말끔히 넘긴'] },
   { id: 'hairC', name: '머리 색', group: 'hair', opts: ['먹빛', '갈빛', '남빛', '보랏빛 먹', '검은', '짙은 밤색', '붉은 갈색', '단풍', '금갈색', '은빛', '흰눈', '쪽빛', '옥빛', '자줏빛', '분홍', '벚꽃 먹'] },
   { id: 'imp', name: '인상', group: 'face', opts: ['갸름한', '맑은', '강한'] },
   { id: 'kin', name: '핏줄', group: 'kin', opts: ['사람', '범', '여우', '도깨비', '용'] },
@@ -42,9 +47,58 @@ export const FACE_PARTS = [
   { id: 'fat', name: '살집', group: 'body', ends: ['마르게', '넉넉하게'] },
   { id: 'lim', name: '팔다리 굵기', group: 'body', ends: ['가늘게', '굵게'] },
 ];
-export const FACE_GROUPS = [['kin', '핏줄'], ['face', '얼굴'], ['eye', '눈'], ['hair', '머리'], ['body', '몸']];
-const SLIDE = STEPS * 2 + 1, pack = (v) => (v > 0 ? v * 2 - 1 : -v * 2), unpack = (n) => (n % 2 ? (n + 1) / 2 : -n / 2 || 0);
-const IDX = Object.fromEntries(FACE_PARTS.map((p, i) => [p.id, i]));
+// ---- 세밀하게 빚기. 위의 아홉 칸 막대가 있던 항목은 앞에 x 를 붙인 촘촘한 막대가 이어받는다(amount)
+const fine = (group, list) => Object.entries(list).map(([id, [name, lo, hi]]) => ({ id, name, group, ends: [lo, hi], fine: 1 }));
+const FINER = [
+  ...fine('face', {
+    xjaw: ['턱 너비', '좁게', '넓게'], jwY: ['턱 모서리', '낮게', '높게'], xchin: ['턱 길이', '짧게', '길게'], cnW: ['턱 끝', '뾰족하게', '넓적하게'], cnZ: ['턱 내밀기', '들어가게', '나오게'],
+    xcheek: ['볼 너비', '홀쭉하게', '통통하게'], chZ: ['볼살', '꺼지게', '도톰하게'], ckW: ['광대 너비', '좁게', '넓게'], ckY: ['광대 높이', '낮게', '높게'], ckZ: ['광대 도드라짐', '밋밋하게', '도드라지게'],
+    fhW: ['이마 너비', '좁게', '넓게'], fhZ: ['이마 볼록함', '납작하게', '볼록하게'], hdS: ['머리 크기', '작게', '크게'],
+    xnose: ['코 높이', '낮게', '오뚝하게'], nsY: ['코 길이', '짧게', '길게'], nsW: ['콧방울', '좁게', '넓게'], nsT: ['코끝', '뾰족하게', '둥글게'], nsU: ['코끝 들림', '내려오게', '들리게'], nbZ: ['콧대', '낮게', '높게'], nbW: ['콧대 너비', '가늘게', '굵게'], nbH: ['콧등', '오목하게', '볼록하게'],
+    xlipW: ['입 너비', '작게', '크게'], mtY: ['입 높이', '낮게', '높게'], lpU: ['윗입술', '얇게', '도톰하게'], lpL: ['아랫입술', '얇게', '도톰하게'], lpC: ['입꼬리', '내려가게', '올라가게'], lpB: ['입술 산', '완만하게', '또렷하게'], lpZ: ['입 내밀기', '들어가게', '나오게'],
+    bwY: ['눈썹 높이', '낮게', '높게'], bwG: ['눈썹 사이', '가깝게', '멀게'], bwL: ['눈썹 길이', '짧게', '길게'], bwT: ['눈썹 굵기', '가늘게', '굵게'], bwA: ['눈썹 기울기', '처지게', '치켜들게'], bwC: ['눈썹 휨', '곧게', '둥글게'], bwD: ['눈썹 진하기', '옅게', '짙게'],
+    erS: ['귀 크기', '작게', '크게'], erP: ['귀 끝', '둥글게', '뾰족하게'], erO: ['귀 벌어짐', '붙게', '벌어지게'],
+  }),
+  ...fine('eye', {
+    xeyeS: ['눈 크기', '작게', '크게'], eyW: ['눈 너비', '좁게', '길게'], eyH: ['눈 뜬 정도', '가늘게', '동그랗게'], xeyeT: ['눈꼬리', '처지게', '올라가게'], xeyeG: ['눈 사이', '가깝게', '멀게'], xeyeY: ['눈 자리', '낮게', '높게'],
+    eyI: ['눈 앞머리', '둥글게', '뾰족하게'], eyP: ['눈 봉우리', '안쪽으로', '바깥쪽으로'], eyL: ['아래 눈시울', '곧게', '둥글게'], eyZ: ['눈두덩', '도톰하게', '깊게'], crH: ['쌍꺼풀 너비', '좁게', '넓게'], crA: ['쌍꺼풀 진하기', '없게', '또렷하게'], bgA: ['애교살', '없게', '도톰하게'],
+    irS: ['눈동자 크기', '작게', '크게'], puS: ['동공 크기', '작게', '크게'], irY: ['눈동자 높이', '낮게', '높게'], lsL: ['속눈썹 길이', '짧게', '길게'], lsD: ['아래 속눈썹', '없게', '길게'], laT: ['눈매 굵기', '가늘게', '굵게'],
+  }),
+  ...fine('hair', { hrL: ['뒷머리 길이', '짧게', '길게'], hrS: ['옆머리 길이', '짧게', '길게'], hrB: ['앞머리 길이', '짧게', '길게'], hrV: ['머리숱', '차분하게', '풍성하게'], hrW: ['굽이', '곧게', '굽이치게'], hrH: ['이마선', '낮게', '높게'], hrG: ['윤기', '은은하게', '반짝이게'] }),
+  ...fine('body', {
+    xsho: ['어깨 너비', '좁게', '넓게'], shY: ['어깨선', '처지게', '솟게'], cst: ['가슴통', '얇게', '두껍게'], xwai: ['허리', '잘록하게', '굵게'], hpW: ['골반', '좁게', '넓게'], xmus: ['근육', '적게', '많게'], xfat: ['살집', '마르게', '넉넉하게'],
+    amT: ['팔 굵기', '가늘게', '굵게'], amL: ['팔 길이', '짧게', '길게'], hnS: ['손 크기', '작게', '크게'], thT: ['허벅지', '가늘게', '굵게'], cfT: ['종아리', '가늘게', '굵게'], lgL: ['다리 길이', '짧게', '길게'], ftS: ['발 크기', '작게', '크게'], nkT: ['목 굵기', '가늘게', '굵게'], nkL: ['목 길이', '짧게', '길게'],
+  }),
+  // ---- 화장
+  { id: 'mkS', name: '눈화장', group: 'make', opts: ['본디대로', '없음', '은은하게', '넓게 번지게', '눈꼬리에만', '눈 밑까지', '짙게 두르기', '반짝이'] }, ...fine('make', { mkSa: ['눈화장 세기', '옅게', '짙게'] }), { id: 'cSh', name: '눈화장 색', group: 'make', col: 1 },
+  { id: 'mkL', name: '눈매 그리기', group: 'make', opts: ['본디대로', '길게 빼기', '위로 치켜 빼기', '아래로 처지게', '두 갈래', '아래까지 두르기'] }, { id: 'cLn', name: '눈매 색', group: 'make', col: 1 },
+  { id: 'mkB', name: '볼 화장', group: 'make', opts: ['본디대로', '없음', '앞볼에 동그랗게', '광대 따라 비스듬히', '콧등까지', '눈 밑에', '연지'] }, ...fine('make', { mkBa: ['볼 세기', '옅게', '짙게'] }), { id: 'cBl', name: '볼 색', group: 'make', col: 1 },
+  { id: 'mkP', name: '입술 화장', group: 'make', opts: ['본디대로', '없음', '가득 바르기', '안쪽만 물들이기', '가운데만', '윤기 있게', '테두리 그리기'] }, ...fine('make', { mkPa: ['입술 세기', '옅게', '짙게'] }), { id: 'cLp', name: '입술 색', group: 'make', col: 1 },
+  // ---- 눈동자와 마음대로 고르는 색
+  { id: 'irM', name: '눈동자 무늬', group: 'eye', opts: ['본디대로', '둥근', '세로로 긴', '고리', '꽃', '별', '해무리', '물결', '두 빛깔', '흰 눈동자'] }, { id: 'hlM', name: '눈빛', group: 'eye', opts: ['본디대로', '초승달', '별', '점 셋', '꽃잎', '큰 빛', '없음'] },
+  ...[['cSk', '피부 색', 'body'], ['cHr', '머리 색', 'hair'], ['cTp', '머리끝 색', 'hair'], ['cSt', '가닥 색', 'hair'], ['cBw', '눈썹 색', 'face'], ['cE1', '눈 색', 'eye'], ['cE2', '왼쪽 눈 색', 'eye'], ['cIk', '문신 색', 'kin']].map(([id, name, group]) => ({ id, name, group, col: 1 })),
+  // ---- 얼굴에 찍는 무늬: 네 개까지 마음대로 놓는다
+  ...[0, 1, 2, 3].flatMap((i) => [{ id: `d${i}k`, name: '무늬', group: 'deco', opts: DECALS }, { id: `d${i}x`, name: '좌우 자리', group: 'deco', pos: 1 }, { id: `d${i}y`, name: '위아래 자리', group: 'deco', pos: 1 },
+    ...fine('deco', { [`d${i}s`]: ['크기', '작게', '크게'], [`d${i}a`]: ['진하기', '옅게', '짙게'] }), { id: `d${i}r`, name: '기울기', group: 'deco', turn: 1 }, { id: `d${i}m`, name: '양쪽에', group: 'deco', opts: ['한쪽만', '양쪽 모두'] }, { id: `d${i}c`, name: '무늬 색', group: 'deco', col: 1 }]),
+];
+export const FACE_PARTS = [...BASIC, ...FINER];
+export const DECAL_MAX = 4;
+export const FACE_GROUPS = [['kin', '핏줄'], ['face', '얼굴'], ['eye', '눈'], ['make', '화장'], ['deco', '무늬'], ['hair', '머리'], ['body', '몸']];
+const pack = (v) => (v > 0 ? v * 2 - 1 : -v * 2), unpack = (n) => (n % 2 ? (n + 1) / 2 : -n / 2 || 0);
+const reach = (p) => (p.pos ? POS : p.fine ? FINE : STEPS), wide = (p) => (p.col ? 3 : p.pos ? 2 : 1);
+const AT = {}; let len = 0;                                  // 항목 → 부호에서의 자리
+for (const p of FACE_PARTS) { AT[p.id] = len; len += wide(p); }
+export const FACE_LEN = len, FACE_LEN0 = BASIC.length;      // 부호의 가장 긴 길이, 세밀한 항목이 생기기 전의 길이
+
+// 막대가 가리키는 정도(-1 ~ 1, 촘촘한 막대는 그보다 조금 더). 옛 아홉 칸 막대와 그것을 이어받은 촘촘한 막대를 더한 값
+const REACH = 1.25;
+export const amount = (f, id) => (f[id] | 0) / (AT[id] < FACE_LEN0 ? STEPS : FINE) + (AT['x' + id] === undefined ? 0 : ((f['x' + id] | 0) / FINE) * REACH);
+// 옛 막대로 만든 모습을 촘촘한 막대로 옮겨 적는다(모습은 그대로). 꾸미기 화면은 촘촘한 막대만 보여 준다
+export function refine(f) {
+  const out = { ...f }, put = (id, v) => { out[id] = Math.max(-FINE, Math.min(FINE, (out[id] | 0) + Math.round(v))) || 0; };
+  for (const p of BASIC) if (p.ends && f[p.id]) { const v = (f[p.id] / STEPS) * FINE; if (p.id === 'lim') for (const q of ['amT', 'thT', 'cfT']) put(q, v); else put('x' + p.id, v / REACH); out[p.id] = 0; }
+  return out;
+}
 
 // 직업의 본디 생김새
 const CLASS_FACE = {
@@ -56,18 +110,26 @@ const CLASS_FACE = {
 };
 // 이 사람이 아직 고르지 않았을 때 보여 줄 첫 값. skin: 이름에서 정해지는 본디 피부색(0~3)
 export function defaultFace(classId, skin = 0) {
-  return Object.fromEntries(FACE_PARTS.map((p) => [p.id, p.id === 'tall' ? 3 : p.id === 'shape' ? 1 : p.id === 'skin' ? skin & 3 : 0]).map(([k, v]) => [k, CLASS_FACE[classId]?.[k] ?? v]));
+  return Object.fromEntries(FACE_PARTS.map((p) => [p.id, p.id === 'tall' ? 3 : p.id === 'shape' ? 1 : p.id === 'skin' ? skin & 3 : p.col ? '' : 0]).map(([k, v]) => [k, CLASS_FACE[classId]?.[k] ?? v]));
 }
-export const encodeFace = (f) => FACE_PARTS.map((p) => { const v = f[p.id] | 0; return (p.ends ? pack(v) : v).toString(36); }).join('');
+const Z = (n, w) => n.toString(36).padStart(w, '0');
+const write = (p, v) => (p.col ? v || '000' : Z(p.ends || p.pos ? pack(v | 0) : v | 0, wide(p)));
+// 뒤쪽의 고르지 않은 항목은 적지 않는다. 세밀한 항목을 건드리지 않은 모습의 부호는 옛 부호와 같다
+export function encodeFace(f) {
+  const s = FACE_PARTS.map((p) => write(p, f[p.id])).join('');
+  return s.slice(0, Math.max(FACE_LEN0, s.search(/0*$/)));
+}
 
 // 부호 → { sex, tall, … }. 빈 글이거나 틀린 글이면 null
 export function parseFace(code) {
-  if (typeof code !== 'string' || !code || code.length > FACE_PARTS.length || !/^[0-9a-z]+$/.test(code)) return null;
+  if (typeof code !== 'string' || !code || code.length > FACE_LEN || !/^[0-9a-z]+$/.test(code)) return null;
   const out = {};
   for (const p of FACE_PARTS) {
-    const c = code[IDX[p.id]], v = c === undefined ? 0 : parseInt(c, 36);
-    if (v >= (p.ends ? SLIDE : p.opts.length)) return null;
-    out[p.id] = p.ends ? unpack(v) : v;
+    const w = wide(p), c = code.slice(AT[p.id], AT[p.id] + w).padEnd(w, '0');
+    if (p.col) { out[p.id] = c === '000' ? '' : c; continue; }
+    const v = parseInt(c, 36);
+    if (!(v < (p.opts ? p.opts.length : p.turn ? 36 : reach(p) * 2 + 1))) return null;
+    out[p.id] = p.opts || p.turn ? v : unpack(v);
   }
   return out;
 }
@@ -78,32 +140,56 @@ export const cleanFace = (code) => { const f = parseFace(code); return f ? encod
 export const withKin = (f, kin) => ({ ...f, kin, ink: f.ink === 0 || f.ink === f.kin ? kin : f.ink });
 
 // 한 번에 고르는 모습. 성별과 키는 그대로 두고 나머지를 바꾼다
-const LOOK0 = Object.fromEntries(FACE_PARTS.map((p) => [p.id, p.id === 'shape' ? 1 : 0]));
+const LOOK0 = Object.fromEntries(FACE_PARTS.map((p) => [p.id, p.id === 'shape' ? 1 : p.col ? '' : 0]));
+const deco = (i, k, x, y, o = {}) => Object.fromEntries(Object.entries({ k, x, y, ...o }).map(([q, v]) => [`d${i}${q}`, v]));
 export const PRESETS = [
-  { name: '범의 핏줄', f: { kin: 1, ink: 1, eyeC: 10, hair: 10, bang: 0, streak: 4 } },
-  { name: '흰여우', f: { imp: 1, kin: 2, ink: 2, skin: 2, eyeC: 7, hair: 2, bang: 1, hairC: 10, tip: 2 } },
-  { name: '푸른 도깨비', f: { imp: 2, shape: 2, kin: 3, ink: 3, eyeC: 7, eye2: 3, hair: 3, bang: 4, hairC: 4, streak: 8 } },
-  { name: '청룡', f: { kin: 4, ink: 4, eyeC: 10, hair: 11, bang: 2, hairC: 12, tip: 7 } },
-  { name: '떠돌이', f: { imp: 2, shape: 2, skin: 6, mark: 8, beard: 3, eyeC: 4, hair: 1, bang: 4, hairC: 5 } },
-  { name: '벚꽃', f: { imp: 1, ink: 5, skin: 2, eyeC: 9, hair: 4, bang: 1, hairC: 15, tip: 2 } },
-  { name: '은빛 선비', f: { beard: 1, eyeC: 6, hair: 3, bang: 3, hairC: 9 } },
-  { name: '단풍', f: { imp: 2, skin: 7, eyeC: 8, hair: 8, bang: 5, hairC: 7 } },
-  { name: '반달', f: { eyeC: 4, hair: 9, bang: 2, hairC: 4 } },
-  { name: '짝눈', f: { imp: 1, eyeC: 10, eye2: 2, hair: 10, bang: 0, hairC: 11, streak: 1 } },
+  { name: '범의 핏줄', f: { kin: 1, ink: 1, eyeC: 10, hair: 10, bang: 0, streak: 4, xeyeT: 5, bwT: 6, xjaw: 3, ckZ: 6, lsL: 4 } },
+  { name: '흰여우', f: { imp: 1, kin: 2, ink: 2, skin: 2, eyeC: 7, eye: 8, hair: 2, bang: 1, hairC: 10, tip: 2, xchin: -4, cnW: -5, nsU: 5, mkP: 3, cLp: 'xuo' } },
+  { name: '푸른 도깨비', f: { imp: 2, shape: 2, kin: 3, ink: 3, eyeC: 7, eye2: 3, hair: 17, bang: 4, hairC: 4, streak: 8, irM: 2, mouth: 1, brow: 8 } },
+  { name: '청룡', f: { kin: 4, ink: 4, eyeC: 10, hair: 11, bang: 2, hairC: 12, tip: 7, irM: 6, nbZ: 6, xnose: 5, bwA: 5, ...deco(0, 26, 330, -230, { m: 1, s: 5, a: -4 }) } },
+  { name: '떠돌이', f: { imp: 2, shape: 2, skin: 6, mark: 8, beard: 3, eyeC: 4, eye: 4, hair: 12, bang: 4, hairC: 5, bwT: 5, bwD: 8, xjaw: 6, ckZ: 9, chZ: -6 } },
+  { name: '벚꽃', f: { imp: 1, ink: 5, skin: 2, eyeC: 9, eye: 10, hair: 14, bang: 1, hairC: 15, tip: 2, irM: 4, mkB: 5, xchin: -4, ...deco(0, 3, 230, -235, { s: -3 }) } },
+  { name: '은빛 선비', f: { beard: 1, eyeC: 6, eye: 11, hair: 2, bang: 9, hairC: 9, brow: 9, nbZ: 6, xchin: 4, xjaw: -3, lpU: -4 } },
+  { name: '단풍', f: { imp: 2, skin: 7, eyeC: 8, hair: 8, bang: 5, hairC: 7, tip: 5, mouth: 6, nsW: 4, lpL: 6, irM: 8 } },
+  { name: '반달', f: { eyeC: 4, eye: 9, hair: 9, bang: 2, hairC: 4, bgA: 9, lpC: 6, bwC: 6, xcheek: 3, ...deco(0, 1, 205, -210, { s: -9 }) } },
+  { name: '짝눈', f: { imp: 1, eyeC: 10, eye2: 2, hair: 10, bang: 6, hairC: 11, streak: 1, hlM: 2 } },
+  { name: '연지 곤지', keep: 1, f: { imp: 1, skin: 2, eyeC: 5, eye: 6, hair: 18, bang: 9, hairC: 4, brow: 6, bwT: -4, mouth: 5, mkB: 6, mkP: 2, cLp: 'ysr', xcheek: 5, xchin: -3, ...deco(0, 1, 0, 95, { s: 9, c: 'ysr' }) } },
+  { name: '밤나비', f: { eyeC: 3, eye: 8, hair: 13, bang: 4, hairC: 3, cTp: 'ryn', irM: 4, mkS: 6, mkSa: 4, cSh: 'rlh', mkL: 2, mkP: 6, cLp: 'wrl', cnW: -5, ckZ: 5, lsL: 7, ...deco(0, 7, 330, -195, { s: 5, c: 'rju', r: 34 }) } },
+  { name: '서리꽃', f: { skin: 5, eye: 7, cE1: 'jgx', hair: 16, bang: 6, cHr: 'l4z', cBw: 'l7r', irM: 9, hlM: 2, mkS: 7, cSh: 'kaz', mkP: 3, cLp: 'xet', nbZ: 5, xjaw: -4, erP: 13, ...deco(0, 24, 225, -225, { s: -1, c: 'k7z' }) } },
+  { name: '골목대장', f: { imp: 1, skin: 3, mark: 4, eye: 1, eyeC: 4, hair: 17, bang: 7, hairC: 6, mouth: 6, lpC: 9, brow: 2, nsY: -7, nsU: 6, nsT: 6, xcheek: 6, xchin: -5, erO: 9 } },
+  { name: '꽃광대', f: { imp: 1, skin: 2, eyeC: 6, eye: 10, hair: 15, bang: 5, cHr: 'gqr', tip: 2, irM: 5, mkB: 2, mkP: 4, bwC: 7, ...deco(0, 9, 235, -215, { s: 2, m: 1, r: 2 }), ...deco(1, 9, 190, -285, { s: -8, m: 1 }) } },
+  { name: '물의 아이', f: { skin: 5, eyeC: 6, eye: 9, hair: 11, bang: 2, cHr: 'jro', cTp: 'hgz', irM: 7, mkS: 5, cSh: 'hnt', erP: 10, lpB: 6, ...deco(0, 12, 255, -235, { s: 6, m: 1, c: 'hnt' }), ...deco(1, 16, 0, 75, { s: -2, c: 'hgz', r: 0 }) } },
+  { name: '그믐', f: { imp: 2, skin: 5, eyeC: 7, eye: 2, hair: 2, bang: 6, hairC: 4, streak: 3, irM: 2, hlM: 6, mkS: 6, mkSa: 6, cSh: '0i8', mkL: 5, bwA: 6, ckZ: 9, chZ: -7, cnW: -3, ...deco(0, 14, 235, -240, { s: 3, c: 'ytk' }) } },
+  { name: '늙은 범 사냥꾼', f: { imp: 2, shape: 3, skin: 6, beard: 2, eyeC: 11, eye: 4, hair: 7, bang: 9, hairC: 9, brow: 2, bwD: 9, bwT: 7, xjaw: 8, cnW: 5, nbH: 7, nsW: 6, nbW: 6, eyZ: 8, ckZ: 8, ...deco(0, 2, 170, -110, { s: 8, r: 4 }) } },
 ];
-export const usePreset = (cur, i) => { const f = { ...LOOK0, ...PRESETS[i].f, sex: cur.sex, tall: cur.tall }; if (f.sex) f.beard = 0; return f; };
+export const usePreset = (cur, i) => {
+  const f = { ...LOOK0, ...PRESETS[i].f, sex: cur.sex, tall: cur.tall };
+  if (f.sex) f.beard = 0; else if (!PRESETS[i].keep) for (const q of ['mkB', 'mkP', 'cLp']) f[q] = LOOK0[q];        // 볼과 입술 화장은 여자에게만
+  return f;
+};
 
-// 아무렇게나: 성별은 그대로 두고, 눈에 띄는 것(핏줄·문신·물들이기·짝눈·수염·흉터)은 드물게, 막대는 가운데 가까이
+// 아무렇게나: 성별은 그대로 두고, 눈에 띄는 것(핏줄·문신·물들이기·짝눈·수염·흉터·화장)은 드물게, 막대는 가운데 가까이
+const RARE = { kin: 0.3, ink: 0.15, eye2: 0.12, tip: 0.3, streak: 0.2, mark: 0.3, irM: 0.12, hlM: 0.15, mkS: 0.45, mkL: 0.35, mkB: 0.4, mkP: 0.45 };
+const bell = (rnd) => (rnd() + rnd() + rnd() - 1.5) / 1.5, keep = (v) => Math.max(-FINE, Math.min(FINE, Math.round(v))) || 0;
 export function randomFace(cur, rnd = Math.random) {
-  const f = {}, rare = { kin: 0.3, ink: 0.15, eye2: 0.12, tip: 0.3, streak: 0.2, mark: 0.35 };
+  const f = {}, sex = cur?.sex ?? Math.floor(rnd() * 2);
   for (const p of FACE_PARTS) {
-    if (p.ends) f[p.id] = Math.round((rnd() + rnd() + rnd() - 1.5) * 2 * STEPS / 3) || 0;
-    else f[p.id] = rare[p.id] && rnd() > rare[p.id] ? 0 : Math.floor(rnd() * p.opts.length);
+    const rare = (RARE[p.id] ?? 1) * (p.group === 'make' && !sex ? 0.25 : 1);
+    if (p.col) f[p.id] = '';
+    else if (p.group === 'deco' || (p.ends && !p.fine)) f[p.id] = 0;
+    else if (p.fine) f[p.id] = rnd() < 0.6 ? keep(bell(rnd) * FINE * (p.group === 'body' ? 0.5 : 0.75)) : 0;
+    else f[p.id] = rnd() > rare ? 0 : Math.floor(rnd() * p.opts.length);
   }
-  f.sex = cur?.sex ?? f.sex;
+  f.sex = sex;
   if (f.kin && !f.ink) f.ink = f.kin;
   if (f.sex === 1 || rnd() < 0.75) f.beard = 0;
   if (f.sex === 0 && f.hair === 6) f.hair = 7;
   if (f.sex === 1 && f.hair === 7) f.hair = 6;
   return f;
+}
+// 닮은 얼굴: 머리·색·화장·몸은 그대로 두고 얼굴과 눈의 막대만 조금씩 흔든다. k: 얼마나 달라지는지
+export function kindred(f, rnd = Math.random, k = 1) {
+  const out = refine(f);
+  for (const p of FACE_PARTS) if (p.fine && (p.group === 'face' || p.group === 'eye') && rnd() < 0.55) out[p.id] = keep((out[p.id] | 0) + bell(rnd) * FINE * 0.8 * k);
+  return out;
 }

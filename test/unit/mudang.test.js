@@ -54,9 +54,9 @@ test('둘레의 사람에게는 큰 신으로 알려 준다', () => {
 
 test('굿판: 안의 우리 편을 북돋우고, 안에서 부른 신은 한 번 더 온다', () => {
   const [s, p] = make(), foe = dummy(s, 120, -135);
-  const one = lost(foe, () => { wait(s, p, 'mu_jang'); s.run(1); });
+  p.stats.crit = 0; const one = lost(foe, () => { wait(s, p, 'mu_jang'); s.run(1); });
   wait(s, p, 'mu_gut'); assert.ok(s.w.zones.some((z) => z.k === 'gut' && z.p === p)); s.run(0.5); assert.ok(p.buffs.some((b) => b.id === 'gut'), '공격력이 오른다');
-  back(s, foe, 120, -135); s.clear(p); const two = lost(foe, () => { wait(s, p, 'mu_jang'); s.run(1); });
+  back(s, foe, 120, -135); s.clear(p); p.stats.crit = 0; const two = lost(foe, () => { wait(s, p, 'mu_jang'); s.run(1); });
   assert.ok(s.got(p, 'fx', (m) => m.f === 'godecho').length, '메아리'); assert.ok(two > one * 1.2, `${Math.round(one)} → ${Math.round(two)}`);
   wait(s, p, 'mu_gut'); assert.equal(s.w.zones.filter((z) => z.k === 'gut' && z.p === p).length, 1, '굿판은 하나만');
   s.run(13); assert.equal(s.w.zones.filter((z) => z.k === 'gut').length, 0); s.run(2); assert.ok(!p.buffs.some((b) => b.id === 'gut'));

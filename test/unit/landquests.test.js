@@ -13,7 +13,7 @@ import { questCredit } from '../../server/game/quests.js';
 const IDS = QUESTS.filter((q) => /^(p[1-7]|i[1-6]|e[1-7]|c[1-9]|r2[2-8])$/.test(q.id)).map((q) => q.id);
 const NODE_ITEMS = Object.values(NODE_TYPES).flatMap((n) => JSON.stringify(n).match(/[a-z_0-9]+/g));
 const chain = (id) => { const out = []; for (const k of [QUEST_BY_ID[id].prereq, ALSO[id]]) if (k) out.push(...chain(k), k); return out; };
-const things = (s) => [...s.w.pawns.values()].filter((e) => e.kind === 'o' && e.usable !== false && !e.gone);
+const things = (s) => [...s.w.pawns.values()].filter((e) => e.kind === 'o' && e.usable !== false && !e.gone && [...s.w.scenes.values()].some((c) => c.props.has(e)));
 const touch = (s, p, e, sec = 5) => { s.put(p, e.x + 1.2, e.z + 0.2); p.mv = 0; s.send(p, { t: 'touch', id: e.id }); s.run(sec, () => !p.gather); };
 const slay = (s, p, c) => { for (const m of [...c.mons]) if (!m.dead) killMonster(s.w, m, p); };
 
