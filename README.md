@@ -181,6 +181,10 @@
 | ![물레로 빚는 달항아리](docs/screenshots/144-wheel.jpg) | ![범과 까치를 그린 백자](docs/screenshots/145-pot.jpg) |
 | ![호랑나비를 잡았다](docs/screenshots/146-bug.jpg) | ![장사꾼의 낯빛을 살피는 흥정](docs/screenshots/147-haggle.jpg) |
 | ![생활 기술](docs/screenshots/148-life.jpg) | ![마을 부탁과 단골](docs/screenshots/149-order.jpg) |
+| ![새해 해맞이: 제야의 종](docs/screenshots/150-bell.jpg) | ![새해 첫 해돋이](docs/screenshots/151-sunrise.jpg) |
+| ![설날의 연날리기](docs/screenshots/152-kite-fest.jpg) | ![대보름 쥐불놀이](docs/screenshots/153-firecan.jpg) |
+| ![단오 그네뛰기](docs/screenshots/154-swing.jpg) | ![한가위 강강술래](docs/screenshots/155-ringdance.jpg) |
+| ![잔치 봇짐의 설빔](docs/screenshots/157-festwear.jpg) | |
 
 +7에서 +15까지 무기에 서리는 빛.
 
