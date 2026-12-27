@@ -9,7 +9,7 @@ import { getAction } from '../shared/classes.js';
 import { dailyQuests } from '../shared/daily.js';
 import { PARTY } from '../shared/constants.js';
 
-const ENV = { ADMIN_USERS: 'boss_gm', METRICS_TOKEN: 'metrics-secret', MAX_CONN_PER_IP: '12', AUTH_LIMIT: '1000', REGISTER_LIMIT: '1000' };
+const ENV = { ADMIN_USERS: 'boss_gm', METRICS_TOKEN: 'metrics-secret', MAX_CONN_PER_IP: '20', AUTH_LIMIT: '1000', REGISTER_LIMIT: '1000' };
 const sys = (re) => (g) => g.t === 'sys' && re.test(g.text);
 const errOf = (p) => p.then(() => null, (e) => e);
 
@@ -381,11 +381,11 @@ async function security(srv) {
 async function connLimit(srv) {
   await sleep(200);
   const open = [], codes = [];
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 24; i++) {
     const ws = new WebSocket(srv.base.replace('http', 'ws') + '/ws');
     codes.push(await new Promise((r) => { ws.on('open', () => { open.push(ws); r('ok'); }); ws.on('unexpected-response', (_, rs) => { r(rs.statusCode); ws.terminate(); }); ws.on('error', () => {}); }));
   }
-  check('한 IP 의 연결 수 제한', codes.filter((c) => c === 'ok').length <= 12 && codes.includes(429), codes.join());
+  check('한 IP 의 연결 수 제한', codes.filter((c) => c === 'ok').length <= 20 && codes.includes(429), codes.join());
   open.forEach((w) => w.terminate());
 }
 
