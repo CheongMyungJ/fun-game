@@ -59,7 +59,7 @@ export function handleForm(world, p, msg) {
   if (!p.form) p.safe = [p.x, p.z];
   p.form = msg.f; p.land = landNo(p.z); p.y = undefined; p.away = false; p.scent = null; p.formM = 0;
   p.formAt = world.now + FORM.wait * 1000;
-  world.sendNear(p, { t: 'form', id: p.id, f: p.form });
+  world.sendNear(p, { t: 'form', id: p.id, f: p.form, k: p.form === 'beom' && p.tg.sk || undefined });
   countDeed(world, p, 'form', 1);
   mateCall(world, p, 'f_' + p.form, true);
 }

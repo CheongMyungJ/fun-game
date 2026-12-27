@@ -3,7 +3,7 @@
 import { FORMS, FORM, FLY, LEAP, SECRETS, SECRET_BY_ID, DRAFTS_AT, TAL_REACH, formCan, formSpeed, onStone, perk } from '@shared/forms.js';
 import { CLASSES } from '@shared/classes.js';
 import { PATTERNS } from '@shared/talisman.js';
-import { inTown, landNo } from '@shared/world.js';
+import { TOWN_BY_ID, inTown, landNo } from '@shared/world.js';
 import { insideSolid } from '@shared/collision.js';
 import { stoneAt } from '@shared/stones.js';
 import { angleDiff, clamp } from '@shared/noise.js';
@@ -21,6 +21,11 @@ const RANGE = { den: 3.2, deep: 3.2, tal: 5.2 };
 // 몸마다 카메라를 얼마나 낮추고 물릴지 [높이, 거리]
 const EYE = { beom: [-0.3, 0.5], yeo: [-0.62, -0.4], su: [-0.95, -1.2], du: [-0.2, 0.2] };
 const FEAR = ['버, 범이다!', '으악, 사람 살려!', '문 닫아걸어라!', '저, 저리 가거라!', '아이고, 산군님!', '어, 어머니!'];
+// 산군의 하루에서 남긴 옛이야기에 따라 범골 사람들이 나를 대하는 태도
+const TOWN = TOWN_BY_ID.beomgol, KIDS = new Set(['child', 'bugkid', 'magpie_kid', 'kite_kid']);
+const BOW = ['산신님, 떡 좀 드시고 가십시오.', '아이고, 산신님 오셨습니까.', '산신님, 지난밤도 편안했습니다.', '할머니의 할머니가 말씀하신 그대로시네.', '얘들아, 산신님께 인사드려야지.'];
+const WAVE = ['호랑이다! 안녕!', '꽃신 물어다 준 호랑이지?', '아무한테도 말 안 할게요!', '나는 하나도 안 무서워!'];
+const SHUT = ['빗장 걸어라! 범이 왔다!', '불 꺼! 숨소리도 내지 마라!', '문 닫아! 어서!', '해 지기 전에 들어오랬잖니!'];
 const KNOWN = ['아이고, 자네였나!', '휴, 십년감수했네.', '간 떨어질 뻔했구먼!', '다음엔 기침이라도 하고 오게.'];
 
 export class Forms {
@@ -40,7 +45,7 @@ export class Forms {
   get me() { return this.E.me; }
   get id() { return this.me?.beast || ''; }
   // 배운 짐승의 모양을 미리 빚어 둔다
-  warm() { if (state.dos?.f.length) warmMonsters(state.dos.f.map((f) => 'form:' + f)); }
+  warm() { if (state.dos?.f.length) warmMonsters([...state.dos.f, ...(state.tg?.sk ? [state.tg.sk] : [])].map((f) => 'form:' + f)); }
   thrift() { return perk(state.dos, 'light') ? 0.8 : 1; }
   // 땅 위에서의 빠르기(m/s)
   run(ent) { return FORMS[ent.beast].run * (ent.isMe && perk(state.dos, 'swift') ? 1.08 : 1); }
@@ -60,8 +65,9 @@ export class Forms {
     const ent = this.E.get(m.id);
     if (!ent) return;
     if (ent.kind !== 'p') { this.game._form(ent, m); return; }        // 몬스터의 모습 바꾸기
+    if (m.re) { this.reskin(ent, m.k || ''); return; }
     if (m.no) { if (ent.isMe && (ent.beast || '') !== m.f) this.wear(ent, m.f, true); return; }
-    if (m.f) this.wear(ent, m.f); else this.shed(ent, m.why || '');
+    ent.skin = m.f && m.k || ''; if (m.f) this.wear(ent, m.f); else this.shed(ent, m.why || '');
   }
 
   // ---------------------------------------------------------- 몸 갈아입기
@@ -71,8 +77,9 @@ export class Forms {
     this.game.riding.drop(ent); this.game.emotes.stop(ent);
     if (ent.human) this._human(ent);
     ent.beast = f; ent.jump = null; ent.wantY = undefined; ent.tied = CLASSES[ent.classId]?.color || '#ffffff';
-    if (monsterReady('form:' + f)) this._put(ent, f, still);
-    else whenMonster('form:' + f).then(() => { if (this.E.get(ent.id) === ent && ent.beast === f && !ent.human) this._put(ent, f, still); });
+    const key = 'form:' + (f === 'beom' && ent.skin || f);                 // 산군의 하루에서 얻은 털빛
+    if (monsterReady(key)) this._put(ent, f, still);
+    else whenMonster(key).then(() => { if (this.E.get(ent.id) === ent && ent.beast === f && !ent.human) this._put(ent, f, still); });
     if (!still) this._onFx(ent, f);
     if (ent.isMe) this._mine(f);
   }
@@ -83,8 +90,13 @@ export class Forms {
     old.removeFromParent(); this.E.scene.add(g);
     ent.model = m; ent.group = g; ent.olOn = true; m.setOutline?.(true);
   }
+  // 범의 몸을 입은 채로 털빛만 갈아입는다
+  reskin(ent, k) {
+    ent.skin = k; if (ent.beast !== 'beom' || !ent.human) return;
+    whenMonster('form:' + (k || 'beom')).then(() => { if (this.E.get(ent.id) !== ent || ent.beast !== 'beom' || !ent.human || ent.skin !== k) return; const was = ent.model, m = createForm(k || 'beom'); this._swap(ent, m); ent.height = m.height; ent.base = m.group.scale.x; ent.popT = 0; m.tie?.(ent.tied); this.game.fx.smoke(ent.x, ent.y + 0.8, ent.z, { color: '#fff0d8', n: 10, life: 0.7, size: 1 }); try { was.dispose?.(); } catch { /* 무시 */ } });
+  }
   _put(ent, f, still) {
-    const m = createForm(f), human = ent.model;
+    const m = createForm(f === 'beom' && ent.skin || f), human = ent.model;
     human.stop?.(); ent.human = human; ent.humanH = ent.height;
     this._swap(ent, m); ent.height = m.height; ent.base = m.group.scale.x; ent.popT = still ? 1 : 0;
     m.tie?.(ent.tied);
@@ -467,15 +479,22 @@ export class Forms {
     this.fearT = 0.25;
     for (const t of this.E.map.values()) {
       if (t.kind !== 'p' || t.beast !== 'beom' || !inTown(t.x, t.z)) continue;
-      this.game.townlife.scare(t.x, t.z, FORM.calm, FEAR);
+      const mine = t === me && Math.hypot(t.x - TOWN.x, t.z - TOWN.z) < 60 ? state.tg.n : -1;
+      if (mine === 0) { this._greet(t); continue; }
+      const cry = mine === 2 ? SHUT : FEAR; this.game.townlife.scare(t.x, t.z, FORM.calm * (mine === 2 ? 1.5 : 1), cry);
+      if (mine === 2 && this.t > (this.shutT || 0)) { this.shutT = this.t + 7; this.game.sfx.play('door', { gain: 0.6 }); }
       if (Math.hypot(t.x - me.x, t.z - me.z) > 40) continue;
       for (const n of this.E.npcs) {
+        if (mine === 1 && KIDS.has(n.npc.look) && Math.hypot(n.x - t.x, n.z - t.z) < 12) { this._hail(n, WAVE, 'wave'); continue; }
         if (n.npc.id === 'granny_beomgol' || Math.hypot(n.x - t.x, n.z - t.z) > FORM.calm) continue;
-        if (!((this.scared.get(n) || 0) > this.t)) { this.E.later(rnd(0, 0.35), () => { if (Math.random() < 0.75) this.E.say(n, pick(FEAR), 2.6); this.game.emotes.show(n, 'wow'); }); }
+        if (!((this.scared.get(n) || 0) > this.t)) { this.E.later(rnd(0, 0.35), () => { if (Math.random() < 0.75) this.E.say(n, pick(cry), 2.6); this.game.emotes.show(n, 'wow'); }); }
         this.scared.set(n, this.t + 7); n.shy = { t: this.E.clock + 1.2, x: t.x, z: t.z };
       }
     }
   }
+  // 횃불의 밤을 본 마을: 달아나지 않고 고개를 숙인다
+  _greet(t) { for (const n of this.E.npcs) if (n.npc.id !== 'granny_beomgol' && Math.hypot(n.x - t.x, n.z - t.z) < 9) this._hail(n, KIDS.has(n.npc.look) ? WAVE : BOW, KIDS.has(n.npc.look) ? 'wave' : 'deepbow'); this.game.townlife.greet?.(t.x, t.z, 8, BOW); }
+  _hail(n, lines, how) { if ((this.hailed ||= new Map()).get(n) > this.t) return; this.hailed.set(n, this.t + 24); this.E.later(rnd(0, 0.5), () => { this.E.say(n, pick(lines), 3); this.game.emotes.show(n, how); }); }
   _relief() {
     const me = this.me; let k = 0;
     for (const [n, until] of this.scared) if (until > this.t && Math.hypot(n.x - me.x, n.z - me.z) < 11 && k++ < 2) this.E.later(0.5 + k * 0.7, () => { this.E.say(n, pick(KNOWN)); n.model.gesture?.(1.6); });

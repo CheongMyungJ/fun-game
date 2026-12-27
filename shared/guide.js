@@ -33,6 +33,7 @@ import { POTS, POT_IDS } from './clay.js';
 import { BREWS, JARS, ripe, ripeIn, stirNow } from './brew.js';
 import { ORDER, TRIBUTE, orderTowns } from './orders.js';
 import { VAN, RANKS, STOPS, ROUTE, rankOf } from './caravan.js';
+import { SG, DAYS, NTH, cleanTg, nextDay, daysDone, dayDone, endsSeen, paidToday } from './sangun.js';
 import { FT, FESTS, gamesOf, leftToday, festDay, nextFest, daysTo } from './festival.js';
 import { josa } from './josa.js';
 
@@ -143,6 +144,13 @@ export const ACTS = [
       const left = open.filter((p) => !doneToday(f, p.n, now)), n = open.length - left.length;
       return left.length ? { k: 'day', t: `오늘 안 걸은 폭 ${left.length}개 · 도장 ${sealCount(f)} / ${SEAL_MAX}`, n, of: open.length, go: { obj: { type: 'fold', k: left.at(-1).id } } } : st || { k: 'done', t: `도장 ${sealCount(f)} / ${SEAL_MAX}`, n, of: open.length, go: { obj: { type: 'fold' } } };
     } },
+  { id: 'tg', lv: SG.lv, cat: 'play', ic: 'g_tg', c: '#ffb84a', name: '산군의 하루', line: '산신당의 범 그림과 눈을 맞추면, 산군이 물들기 전 마지막 이레를 범의 몸으로 살아 본다',
+    look(S, now) {
+      const t = S.tg || cleanTg(null), n = nextDay(t, S.me.lv), d = daysDone(t), go = { tg: 1 }, soon = DAYS.find((o) => !dayDone(t, o.n));
+      if (n >= 0) return { k: d ? 'day' : 'new', t: `${NTH[n]} ‘${DAYS[n].name}’ 차례`, n: d, of: 7, go };
+      if (!paidToday(t, now)) return { k: 'day', t: d < 7 ? `다음 날은 레벨 ${soon.lv}부터 · 살아 본 날은 다시 볼 수 있습니다` : `본 끝 ${endsSeen(t)} / 3 · 아무 날이나 다시 살아 볼 수 있습니다`, n: d, of: 7, go };
+      return { k: 'done', t: d < 7 ? `다음 날은 레벨 ${soon.lv}부터` : `본 끝 ${endsSeen(t)} / 3`, n: d, of: 7, go };
+    } },
   { id: 'boss', lv: MONSTERS[BOSSES[0]].lv, cat: 'fight', ic: 'g_boss', c: '#ff6a6a', name: '우두머리', line: '들판 깊은 곳에서 되살아나는 큰 요괴',
     look(S) { const l = BOSSES.filter((m) => MONSTERS[m].lv <= S.me.lv + 1), up = [...l].reverse().find((m) => S.bosses?.[m]?.up); return up ? { k: 'free', up: 1, t: `${josa(MONSTERS[up].name, '이')} 나타나 있습니다`, go: { obj: { type: 'kill', target: up } } } : { k: 'free', t: `지금은 모두 쓰러져 있습니다` }; } },
   { id: 'relic', lv: 10, cat: 'fight', ic: 'g_relic', c: '#ffb52e', name: '전설 보물', line: '우두머리의 조각을 모아, 하나뿐인 전설 장비를 만든다',
@@ -191,7 +199,7 @@ export const ACT_BY_ID = Object.fromEntries(ACTS.map((a) => [a.id, a]));
 
 const RANK = { ready: 100, now: 88, new: 70, day: 56, free: 18, done: 0, off: -1 };
 // 추천 순서를 더 밀거나 당긴다
-const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, hunt: 15, bimu: 7, jine: 6, gogae: 8, insight: -4, relic: 1 };
+const PUSH = { story: 12, deeds: -46, daily: 3, photo: -10, errand: -9, guild: -30, boss: 14, event: -6, fish: -2, horse: -3, dungeon: 5, fold: 4, tg: 6, hunt: 15, bimu: 7, jine: 6, gogae: 8, insight: -4, relic: 1 };
 export function guideOf(S, now) {
   const list = ACTS.filter((a) => a.lv <= S.me.lv).map((a) => ({ a, ...a.look(S, now) })).filter((x) => x.k !== 'off');
   for (const x of list) { x.w = RANK[x.k] + (PUSH[x.a.id] || 0) + (x.k === 'new' ? Math.max(-14, (x.a.lv - S.me.lv) * 0.8) : 0); if (x.a.id === 'boss' && !x.up) x.w = 1; if (!x.go) x.w = Math.min(x.w, 5); }

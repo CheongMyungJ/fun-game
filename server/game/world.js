@@ -251,7 +251,7 @@ export class World {
   // ------------------------------------------------------------ 엔티티
   entityMsg(e) {
     if (e.kind === 'p') {
-      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, fm: e.form || undefined, y: e.y, lk: e.look, bk: laurelOf(this, e) || undefined, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
+      return { id: e.id, k: 'p', n: e.name, c: e.classId, lv: e.lv, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, Math.ceil(e.hp)), mhp: e.stats.mhp, st: e.st, w: e.two || undefined, fm: e.form || undefined, fk: e.form === 'beom' && e.tg.sk || undefined, y: e.y, lk: e.look, bk: laurelOf(this, e) || undefined, ti: e.title || undefined, gn: e.guild?.name, rd: e.ride ? horseLook(e.ride) : undefined, up: onTop(e) ? 1 : undefined, emo: emoteOf(e), inn: innMsg(this, e) };
     }
     if (e.kind === 'm') {
       const o = { id: e.id, k: 'm', m: e.type, x: r2(e.x), z: r2(e.z), r: r2(e.r), hp: Math.max(0, e.hp), mhp: e.mhp, st: e.st };

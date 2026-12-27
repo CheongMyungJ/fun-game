@@ -42,7 +42,7 @@ class Sim extends Base {
 const before = (id, out = new Set()) => { for (const k of [QUEST_BY_ID[id].prereq, ALSO[id]]) if (k && !out.has(k)) { before(k, out); out.add(k); } return out; };
 const count = (p, id) => p.inv.reduce((n, i) => n + (i?.id === id ? i.n : 0), 0);
 
-const guide = () => new nav.Navigator({ fold: { front: () => ({ x: -31, z: 240 }) }, nm: { goal: () => null, tip: () => '밤장' }, trace: { goal: () => null }, ents: { map: new Map(), props: [], get() {}, greet() {} }, player: { ent: null, setAuto() {}, cancelChannel() {}, dodgeDanger: () => false, updateInteract() {}, interact() {} }, tale: { talk() {} }, home: {}, riding: { call: () => false, off() {} }, input: { reset() {} } });
+const guide = () => new nav.Navigator({ fold: { front: () => ({ x: -31, z: 240 }) }, tg: { front: () => ({ x: -12.9, z: 159.3 }) }, nm: { goal: () => null, tip: () => '밤장' }, trace: { goal: () => null }, ents: { map: new Map(), props: [], get() {}, greet() {} }, player: { ent: null, setAuto() {}, cancelChannel() {}, dodgeDanger: () => false, updateInteract() {}, interact() {} }, tale: { talk() {} }, home: {}, riding: { call: () => false, off() {} }, input: { reset() {} } });
 
 test('길찾기: 비스듬한 얇은 담을 뚫거나 그 앞에서 맴돌지 않고 돌아간다', async () => {
   const pf = await import('../../client/src/pathfind.js'), sc = await import('../../client/src/engine/scatter.js'), out = [0, 0], X = 60, Z = 20, N = guide(), dt = 1 / 30;

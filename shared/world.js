@@ -736,6 +736,7 @@ for (const t of TOWNS) for (const [list, decor] of [[LAYOUT[t.id], false], [DECO
 // 야외 구조물
 STRUCTURE_LIST.push(
   { kind: 'tigershrine', x: 0, z: -282, rot: 0, town: null },   // 호랑이언덕 정상의 산신각
+  { kind: 'sansindang', x: -14.5, z: 157, rot: 0.62, town: null },      // 범골 북쪽 어귀의 산신당(shared/sangun.js SG)
   { kind: 'cairn', x: -12, z: -226, rot: 0, town: null },
   { kind: 'cairn', x: 12, z: -226, rot: 0, town: null },
   { kind: 'jangseung', x: -58, z: -36, rot: 0.4, town: null },

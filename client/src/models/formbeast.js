@@ -18,6 +18,15 @@ const LOOK = {
   yeo: { arch: 'quad', form: 1, tails: 3, eyes: '#ffb53a', scale: 1.24, pal: { body: '#f4883a', back: '#dd6a22', belly: '#fff6e8', leg: '#f4883a', sock: '#4a2822', paw: '#3a1f1a', earIn: '#ffe0cc', earTip: '#3a201a', nose: '#2a1a1a', lid: '#7a3412', tip: '#fff8ee' } },
   su: { arch: 'quad', form: 1, otter: 1, eyes: '#6a3c20', scale: 1.5, pal: { body: '#8d6040', back: '#68432b', belly: '#f6e6cc', leg: '#7b5236', paw: '#4c3122', earIn: '#d79f88', nose: '#35221d', lid: '#2c1b14', tuft: '#a87a54' } },
 };
+// 산군과 그 털빛들(shared/sangun.js SKINS). 몸은 범과 같고 빛깔과 크기만 다르다. sangun 은 물들기 전의 큰 몸
+const TIGERS = {
+  sangun: { eyes: '#ffd35a', scale: 1.42, pal: { body: '#f0963a', back: '#d8702a', belly: '#fff4e2', leg: '#ee9038', paw: '#fff0dc', muzzle: '#fff6ea', earIn: '#f4b9a8', nose: '#c4584e', lid: '#a4521e', stripe: '#2c1b1a', ruff: '#fdeed6' } },
+  geum: { stripes: '#6a2f12', eyes: '#fff08a', pal: { body: '#ffc14a', back: '#ee8f22', belly: '#fff9e4', leg: '#ffba44', paw: '#fff4d0', muzzle: '#fffbee', earIn: '#ffd0a8', nose: '#d8664a', lid: '#8a4414', stripe: '#6a2f12', ruff: '#ffe9a8' } },
+  hin: { stripes: '#4a5a78', eyes: '#7fd0ff', pal: { body: '#eef3fb', back: '#cbd8ea', belly: '#ffffff', leg: '#e6edf8', paw: '#ffffff', muzzle: '#ffffff', earIn: '#f0c4cc', nose: '#d88a94', lid: '#5a6c8c', stripe: '#4a5a78', ruff: '#ffffff' } },
+  meok: { stripes: '#a08ad8', eyes: '#ff7a4a', pal: { body: '#3c384e', back: '#2a2738', belly: '#6a6484', leg: '#393548', paw: '#2a2738', muzzle: '#77708f', earIn: '#6a3a4e', nose: '#7a4050', lid: '#181522', stripe: '#a08ad8', ruff: '#524c68' } },
+};
+for (const k in TIGERS) LOOK[k] = { ...LOOK.beom, ...TIGERS[k] };
+export const isTiger = (id) => id === 'beom' || id in TIGERS;
 const mir = (o) => { const r = {}; for (const k in o) { const v = o[k], n = /[LR]$/.test(k) ? k.slice(0, -1) + (k.endsWith('L') ? 'R' : 'L') : k; r[n] = k === 'root' ? [-v[0], v[1], v[2]] : [v[0], -(v[1] || 0), -(v[2] || 0), v[3]]; } return r; };
 
 function quadActs(id, X) {
@@ -87,7 +96,7 @@ function quadForm(m, id) {
   const I = m.I, W = { sw: 0, bk: 0, ph: 0, idle: 0 };
   m.formId = id; m.air = 0; m.vy = 0; m.wet = false; m.under = false;
   m.resolveAction = resolve;
-  if (id === 'beom') tie(m, 'neck', 0.105, [0, 0.0, 0.275], -0.22); else if (id === 'yeo') tie(m, 'neck', 0.07, [0, 0.02, 0.165], -0.3); else tie(m, 'neck', 0.058, [0, -0.085, 0.115], -0.25, 0.13, [0, 0.022, 0.02], -0.95);
+  if (isTiger(id)) tie(m, 'neck', 0.105, [0, 0.0, 0.275], -0.22); else if (id === 'yeo') tie(m, 'neck', 0.07, [0, 0.02, 0.165], -0.3); else tie(m, 'neck', 0.058, [0, -0.085, 0.115], -0.25, 0.13, [0, 0.022, 0.02], -0.95);
   if (id !== 'su') return m;
   // 수달: 물에 들면 네 다리를 뒤로 붙이고 온몸으로 물결을 탄다. 물 위에 가만히 있으면 벌렁 누워 뜬다
   m.locomotion = function (P, t, g, dt) {

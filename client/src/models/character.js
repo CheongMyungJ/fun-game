@@ -639,7 +639,11 @@ const NPC_LOOK = {
   },
 };
 // 짐을 내려놓은 모습: 앉아 쉬거나 손일을 하는 사람(낚싯대·노·지게 없이), 옷빛도 조금씩 다르다
-for (const [id, from, o] of [['angler', 'fisher', { hands: null }], ['boatman', 'ferry', { hands: null }], ['peasant', 'farmer', {}], ['peasant2', 'farmer', { coat: '#6f8fa0', coat2: '#56768a', trim: '#e8e2d2', sash: '#c8a45a', hat: null, skin: '#cf9566', hair: '#3a2c24' }], ['peasant3', 'farmer', { coat: '#b98a5c', coat2: '#a07446', trim: '#f0e6d0', sash: '#4a5a6a', hat: 'straw', hair: '#5a4a40' }]])
+for (const [id, from, o] of [['angler', 'fisher', { hands: null }], ['boatman', 'ferry', { hands: null }], ['peasant', 'farmer', {}], ['peasant2', 'farmer', { coat: '#6f8fa0', coat2: '#56768a', trim: '#e8e2d2', sash: '#c8a45a', hat: null, skin: '#cf9566', hair: '#3a2c24' }], ['peasant3', 'farmer', { coat: '#b98a5c', coat2: '#a07446', trim: '#f0e6d0', sash: '#4a5a6a', hat: 'straw', hair: '#5a4a40' }],
+  // 산군의 이레에 나오는 옛사람들(sangun/): 나무꾼, 소도둑, 순라꾼, 범 사냥꾼, 젊은 몰이꾼, 재 넘는 아이
+  ['tg_wood', 'farmer', { coat: '#9a7048', coat2: '#7c5636', trim: '#e8d8b8', sash: '#4f6a48', hat: 'headband', hair: '#3a2c24' }], ['tg_thief', 'farmer', { coat: '#4c4a5c', coat2: '#383648', trim: '#6a687c', sash: '#8a2f34', hat: 'headband', hair: '#1c1a20' }],
+  ['tg_watch', 'farmer', { coat: '#3f66a0', coat2: '#2e4c7c', trim: '#f2ede0', sash: '#d0402e', hat: 'helmet', hair: '#1c1a20' }], ['tg_hunter', 'farmer', { coat: '#6a4a38', coat2: '#8c6848', trim: '#d8c4a0', sash: '#2c2420', hat: 'straw', hair: '#2c2420', skin: '#cf9566' }],
+  ['tg_beater', 'farmer', { coat: '#d8b46a', coat2: '#b8904a', trim: '#fff4dc', sash: '#c0432f', hat: null, hair: '#2a2026' }], ['tg_girl', 'child', {}]])
   NPC_LOOK[id] = { ...NPC_LOOK[from], spec: { ...NPC_LOOK[from].spec, extras: undefined, ...o } };
 
 // ------------------------------------------------------------------ 동작(키프레임)

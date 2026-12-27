@@ -209,7 +209,7 @@ export class Entities {
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
         if (e.inn) this.game.inn.seat(ent, ...e.inn);
-        if (e.fm) { if (e.y !== undefined) ent.altY = ent.wantY = e.y; this.game.forms.wear(ent, e.fm, true); }
+        if (e.fm) { if (e.y !== undefined) ent.altY = ent.wantY = e.y; ent.skin = e.fk || ''; this.game.forms.wear(ent, e.fm, true); }
         if (e.emo) this.later(0.3, () => { if (this.map.get(ent.id) === ent) this.game.emotes.show(ent, e.emo); });
       } else if (e.k === 'h') {
         // 들말

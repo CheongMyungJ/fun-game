@@ -35,7 +35,7 @@ export const STRUCTURES = {
   crate: { w: 1.4, d: 1.4, solid: true, name: '짐 상자' },
   stable: { w: 9, d: 5, solid: true, name: '마구간' },
   boat: { w: 2.2, d: 6, solid: false, name: '나룻배' },
-  tigershrine: { w: 5, d: 4, solid: true, name: '산신각' },
+  tigershrine: { w: 5, d: 4, solid: true, name: '산신각' }, sansindang: { w: 3.7, d: 2.9, solid: true, name: '산신당' },      // shared/sangun.js
   bonfire: { w: 2.6, d: 2.6, solid: true, round: true, name: '화톳불' },
   sailboat: { w: 4, d: 11, solid: false, name: '황포돛배' },
   windarch: { w: 13, d: 3, solid: false, name: '바람 문' },

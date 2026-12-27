@@ -27,6 +27,7 @@
 //   { type:'tal', k?, n }  부적 그리기(k 무늬)    { type:'mark', k, n }  숨은 자리 찾기(이제까지 찾은 수를 그대로 센다, forms.js SECRETS)
 //   { type:'nm', k, n }  도깨비 밤장(k: see 찾아가기 | ssireum | dance | fish | shade | club | buy 값 치르기, shared/nightmarket.js)
 //   { type:'fold', k, n }  병풍 속 그림 끝내기(k 폭, shared/folding.js)    mark 의 k 가 'seal' 이면 그 도장 수
+//   { type:'tg', k?, n }  산신당에서 산군의 하루 살아 내기(k 날, shared/sangun.js)
 //   { type:'look', id, n:1 }  볼거리 앞에 가 보기    { type:'play', k?, n }  볼거리의 놀이 한 판(shared/sights.js)
 //   { type:'scare'|'shell'|'dig'|'fly', n }  범으로 마을 사람 놀래기, 수달로 조개 줍기, 여우로 땅 파기, 두루미로 난 거리(m)
 //   { type:'act', k, at:[x,z], who?|cast?|prop?, label, n:1, … }  싸우지 않고 놀이로 푸는 일(추리, 입씨름, 몰이, 몸짓 극 …). k 마다의 규칙과 내용은 shared/acts.js
@@ -47,6 +48,7 @@ import { TALE_QUESTS } from './matestory.js';
 import { PATTERNS } from './talisman.js';
 import { SECRET_KINDS } from './forms.js';
 import { PANEL_BY_ID } from './folding.js';
+import { DAY_BY_ID, NTH } from './sangun.js';
 import { SIGHT_BY_ID, PLAY } from './sights.js';
 import { landQuests } from './landquests.js';
 import { playQuests } from './playquests.js';
@@ -468,6 +470,17 @@ export const QUESTS = [
     { xp: 16000, gold: 2600, items: [['essence', 40], ['jade', 3]] },
     { offer: '늙은이가 신세를 졌네. 나가는 길을 그려 넣는 걸 깜박했지 뭔가. 그림마다 내 낙관을 세 개씩 숨겨 뒀는데, 그걸 알아보는 눈이 있으면 남은 다섯 폭도 보여 줄 만하지. 도장을 여섯 개만 받아 오게.', progress: '다치지 않고 걷는 것도 그림을 보는 눈일세. 범이나 두루미의 몸이라면 더 높은 데도 보일 걸세.', done: '좋은 눈일세. 남은 다섯 폭은… 솔직히 말하면, 아직 무엇을 그릴지 모르겠네. 자네가 다닌 데를 이야기해 주게. 그걸 그릴 테니.' }),
 
+  // 산군의 하루: 물들기 전 산군의 마지막 이레(shared/sangun.js)
+  Q('bm1', '눈을 뜬 그림', 'shaman_beomgol', 12, null, [{ type: 'tg', k: 'hunger', n: 1 }],
+    { xp: 2400, gold: 500, items: [['essence', 15]] },
+    { offer: '마을 북쪽 어귀에 작은 산신당이 있어요. 그 벽에 범이 한 마리 그려져 있는데, 어젯밤부터 그림이 눈을 뜨고 있어요. 무언가 보여 주고 싶은 게 있나 봐요. 저는 무서워서 눈을 피했지만… 당신이라면 마주 볼 수 있을지도 몰라요.', progress: '산신당은 북쪽 문을 나가서 바로 왼쪽이에요. 그림 앞에 서서 범의 눈을 들여다보세요.', done: '산군의 하루를 살고 오셨다고요? 그럼 그건 산군께서 남긴 기억이에요. 검은 기운에 물들기 전, 마지막 이레 동안의….' }),
+  Q('bm2', '곶감보다 무서운 것', 'shaman_beomgol', 14, 'bm1', [{ type: 'tg', k: 'gotgam', n: 1 }, { type: 'tg', k: 'child', n: 1 }],
+    { xp: 4200, gold: 900, items: [['essence', 22]] },
+    { offer: '그날 밤 마을에 범이 들었다는 이야기는 저도 들었어요. 어떤 이는 범이 소도둑을 잡았다 하고, 어떤 이는 범이 소도둑이었다 하고. 누구 말이 맞는지는 범만 알겠지요. 이튿날 밤 혼자 재를 넘은 아이 이야기도요.', progress: '앞선 날부터 차례로 떠올릴 수 있어요. 어떻게 하실지는 당신이, 아니, 산군이 고르는 거예요.', done: '…그랬군요. 그 아이는 지금도 고개를 넘을 때마다 뒤를 돌아보고 절을 해요. 왜 그러냐 물으면 그냥 웃기만 하고요.' }),
+  Q('bm3', '이레째 밤', 'shaman_beomgol', 22, 'bm2', [{ type: 'tg', k: 'rope', n: 1 }],
+    { xp: 16000, gold: 2600, items: [['essence', 45], ['jade', 3]] },
+    { offer: '이제 마지막 날만 남았어요. 하늘에서 검은 비가 내리던 그 밤이요. 산군이 왜 물들었는지, 저희는 아무도 몰라요. 언덕의 주인이 어쩌다 언덕을 덮치게 되었는지. 끝까지 보고, 저에게만 말해 주세요.', progress: '엿새 동안 어떻게 살았는지에 따라 마지막 밤이 달라진대요. 마음에 걸리는 날이 있으면 다시 살아 보셔도 돼요.', done: '스스로 삼킨 거였군요. 마을로 내려오던 것을, 전부. …제가 그 앞에 떡을 올릴게요. 이제는 무섭지 않아요.' }),
+
   // 도깨비 밤장: 혹 떼러 갔다가 혹을 붙여 온 영감
   Q('nm1', '혹 붙인 영감', 'lump_beomgol', 8, null, [{ type: 'nm', k: 'see', n: 1 }],
     { xp: 760, gold: 180, items: [['memilmuk', 3]] },
@@ -699,6 +712,7 @@ export function objectiveLabel(o) {
     case 'courier': return `${NPC_BY_ID[o.to].name}에게 짐 나르기`;
     case 'dungeon': return o.hard ? '어려운 던전 깨기' : `${DUNGEONS[o.id].name} 깨기`;
     case 'tal': return o.k ? `${PATTERNS[o.k].name} 부적 그리기` : '부적 그리기';
+    case 'tg': return o.k ? `산군의 ${NTH[DAY_BY_ID[o.k].n]} ‘${DAY_BY_ID[o.k].name}’ 살아 보기` : '산군의 하루 살아 보기';
     case 'fold': return `병풍 속 ${josa(PANEL_BY_ID[o.k].name, '을')} 끝까지 가기`;
     case 'nm': return { see: '밤에 서는 도깨비 장 찾아가기', ssireum: '도깨비와 씨름해서 이기기', dance: '도깨비 장단 끝까지 맞추기', fish: '오늘 낚은 물고기를 저울에 올리기', buy: '도깨비 장에서 값 치르기', shade: '그림자 맡기기', club: '방망이 두드려 달라고 하기' }[o.k];
     case 'mark': return o.k === 'seal' ? '병풍의 도장 모으기' : o.k === 'tal' ? '부적 자리 찾아 그리기' : `${SECRET_KINDS[o.k].name} 찾기`;

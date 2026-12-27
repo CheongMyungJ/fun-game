@@ -144,6 +144,8 @@
 //  gg        { s, … }                          끝없는 고개(shared/gogae.js). in 들어감 / toll 범이 값을 달라 함(고를 사람 who, 저주 opts, 끝 until) / paid 치른 값 /
 //                                              go 다음 고개로(곧 어두워진다) / pass 고개의 시작(자리 v, 우두머리 boss) / left 남은 요괴와 물결 / hurt 처음 맞음 / clear 넘음(얻은 떡 cakes) /
 //                                              time 시간이 다 됨 / end 결과 / rec 내 기록 / board 순위(solo·party) / req·wait 파티에 묻기.  가호 고르기는 trial 의 pick·picked 를 함께 쓴다
+//  tg        { s, … }                          산군의 하루(shared/sangun.js). in 들어감(n 날) / go 시작 / end 끝(tg 내 기록, c 고른 일, end 이레의 끝, fresh 처음 본 끝, first 처음 산 날, pay 받은 것) / set 기록이 바뀜 / out 나감(why)
+//                                              보낼 때 { a: 'in', n } 들어가기 · go 화면이 준비됨 · mark(n 번째 자리에 닿음) · end(c 고른 일) · out · skin(k 털빛) · keep(n 마을에 남길 이야기)
 //  jine      { s, … }                          천 마디 지네(shared/jine.js). soon·open 알림(at, until) / set 지금 모습 통째로 / rise 솟아오름 / go 공격 시작(k 와 자리 pts, 방향 r, 때 w) / stop 거둠
 //                                              cut 마디가 끊김(i, n 끊긴 수, back 다시 붙는 때) / back 다시 붙음 / down 머리가 붙들림(until) / up 다시 일어섬(won, round) / toad 두꺼비가 뛰는 곳
 //                                              mist·clear 붉은 안개 / hp 최대 체력이 바뀜 / end 끝(win) / pay 내 몫(got, gold, xp, share, top) / news 누가 이겼다 / here·home 오고 감. 보낼 때 { a: 'go' | 'back' }

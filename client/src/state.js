@@ -9,6 +9,7 @@ import { newDress } from '@shared/looks.js';
 import { newHome } from '@shared/home.js';
 import { cleanDos } from '@shared/forms.js';
 import { cleanFold } from '@shared/folding.js';
+import { cleanTg } from '@shared/sangun.js';
 import { cleanNm } from '@shared/nightmarket.js';
 import { cleanFt } from '@shared/festival.js';
 import { cleanVan } from '@shared/caravan.js';
@@ -66,6 +67,7 @@ export const state = {
   fest: null,                   // 지금 열린 잔치 { id, key, from, until, bells }
   nmk: null,                    // 지금 선 밤장 { i 자리, n 몇 번째 밤, until 동틀 때(서버 ms) }
   fold: cleanFold(null),        // 병풍 { s: 폭마다 모은 도장, f: 찾은 낙관, b: 가장 빠른 기록, day, t, g } (shared/folding.js)
+  tg: cleanTg(null),            // 산군의 하루 { d: 살아 본 날, c: 날마다 고른 일, e: 본 끝, n: 남은 옛이야기, sk: 털빛, day } (shared/sangun.js)
   dos: cleanDos(null),          // 도술 { f: 얻은 둔갑, s: 찾은 숨은 자리, tal: 부적을 배웠나, day, dig } (shared/forms.js)
   ink: { n: 0, max: 3, at: 0, sec: 15 },      // 부적에 쓰는 먹 { n 남은 장, max, at: 다음 한 장이 차는 때(서버 ms, 0 가득), sec }
   form: '',                     // 지금 입은 짐승의 몸

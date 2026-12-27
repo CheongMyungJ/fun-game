@@ -106,6 +106,9 @@ export const DEEDS = [
   D('secret3', '탐험', 'secret', 30, '산천의 벗', '숨은 자리 30곳 모두 찾기', 20000, [['pearl', 5]], { name: '산천의 벗', mods: { atk: 0.02, regen: 4 } }),
   D('fold1', '탐험', 'fold', 1, '그림 속으로', '병풍 속 그림 한 폭을 끝까지 걷기', 600, [['essence', 12]]),
   D('fold2', '탐험', 'seal', 9, '아홉 도장', '병풍의 도장 아홉을 모두 찍기', 12000, [['essence', 90]], { name: '그림 속을 걷는', mods: { crit: 0.02, sta: 0.05 } }),
+  D('tg1', '탐험', 'tg', 1, '범의 눈으로', '산군의 하루를 한 번 살아 보기', 600, [['essence', 12]]),
+  D('tg2', '탐험', 'tgday', 7, '산군의 이레', '산군의 이레를 끝까지 살아 보기', 6000, [['essence', 60]], { name: '산군의 이레를 산', mods: { sta: 0.05, mhp: 0.01 } }),
+  D('tg3', '탐험', 'tgend', 3, '세 갈래 옛이야기', '산군의 이야기에서 세 가지 끝을 모두 보기', 15000, [['pearl', 3]], { name: '산군의 마음을 아는', mods: { crit: 0.02, regen: 3 } }),
   D('soul1', '탐험', 'soul', 10, '곁에 앉아 주는 사람', '넋을 10번 달래기', 800, [['essence', 12]]),
   D('soul2', '탐험', 'soul', 100, '배웅하는 이', '넋을 100번 달래기', 7000, [['essence', 80]], { name: '넋을 배웅하는', mods: { regen: 2, mhp: 0.02 } }),
   D('wander1', '탐험', 'wander', 12, '열두 나그네', '이름 없는 나그네의 사연 12가지 듣기', 4000, [['c_back_wisp', 1]]),
@@ -175,5 +178,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['bugKinds', 'friend', 'lifeRank', 'sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['tgday', 'tgend', 'wake', 'bugKinds', 'friend', 'lifeRank', 'sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

@@ -18,6 +18,7 @@ import { myHorse } from './riding.js';
 import { SECRETS, SHELLS, STONES, DRAFTS } from '@shared/forms.js';
 import { PATTERNS } from '@shared/talisman.js';
 import { PANELS } from '@shared/folding.js';
+import { DAY_BY_ID } from '@shared/sangun.js';
 import { HUNT } from '@shared/dreamhunt.js';
 import { BUGS } from '@shared/bugs.js';
 import { net } from './net.js';
@@ -121,6 +122,9 @@ const shoreGoal = (s, label) => { const p = s && nearestWalkable(s.x, s.z, 120);
 // 병풍 앞. 닿으면 그 폭을 고른 채 창이 열린다
 function foldGoal(n = -1) { const p = game.fold.front(Math.max(0, n)); return { type: 'panelAt', panel: 'fold', arg: n < 0 ? undefined : n, x: p.x, z: p.z, r: 1.6, label: '낡은 병풍', area: '범골' }; }
 
+// 산신당 앞. 닿으면 이레 가운데 그날을 고른 채 창이 열린다
+function tgGoal(n = -1) { const p = game.tg.front(2.8); return { type: 'panelAt', panel: 'sangun', arg: n < 0 ? undefined : n, x: p.x, z: p.z, r: 1.6, label: '산신당', area: '범골' }; }
+
 // 볼거리 앞. 놀이가 있으면 단추가 뜨는 데까지 다가간다
 export const sightGoal = (s) => { if (!s) return null; const p = nearestWalkable(s.x, s.z, 40) || s; return { type: 'point', x: p.x, z: p.z, r: s.act ? Math.min(3, PLAY[s.act].reach - 2) : 3, label: s.name, area: s.zone }; };
 
@@ -169,6 +173,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'look': return sightGoal(SIGHT_BY_ID[o.id]);
     case 'play': return sightGoal(o.k ? playSight(o.k) : nearest(SIGHTS.filter((s) => s.act && lands(s.z) && (state.sg?.s.includes(s.id)))) || nearest(SIGHTS.filter((s) => s.act && lands(s.z))));
     case 'fold': return foldGoal(PANELS.findIndex((p) => p.id === o.k));
+    case 'tg': return tgGoal(o.k ? DAY_BY_ID[o.k].n : -1);
     case 'soul': return game.trace.goal();
     case 'teller': return roleGoal('teller');
     case 'scare': { const t = nearest(Object.values(TOWN_BY_ID).filter((x) => lands(x.z))); return { type: 'point', x: t.x, z: t.z, r: 9, label: t.name, area: '' }; }
@@ -285,6 +290,7 @@ export class Navigator {
     if (to.nm) { closePanels(); if (state.nmk) { this.game.nm.walk(); return true; } events.emit('sys', { text: this.game.nm.tip(), kind: 'info' }); return false; }
     if (to.fest) { closePanels(); if (!state.fest) { events.emit('sys', { text: this.game.fest.tip(), kind: 'info' }); return false; } if (this.game.fest.far() < 260) this.game.fest.walk(); else this.game.fest.ride(); return true; }
     if (to.van) { closePanels(); if (state.van.trip) { this.game.caravan.back(); return true; } return this.game.caravan.walk(); }
+    if (to.tg) return this.go(tgGoal());
     if (to.jine) { closePanels(); this.game.jine.go(); return true; }
     if (to.photo) { closePanels(); this.game.photo.open(); return true; }
     if (to.event !== undefined) return this.toEvent(to.event);

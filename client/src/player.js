@@ -523,7 +523,7 @@ export class PlayerController {
       }
     }
     if (this.game.acts.on || ent.horse?.van) it = null;
-    else if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.fest.interact(ent) || this.game.caravan.shop(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
+    else if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.tg.interact(ent) || this.game.nm.interact(ent) || this.game.fest.interact(ent) || this.game.caravan.shop(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
     else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
     if (!this.gather && !this.fishing && !this.game.hands && !this.game.acts.on && !ent.beast) it = this.game.caravan.interact(ent) || it;
     if (!it && !this.game.acts.on && !this.fishing && !this.game.hands && !ent.beast && !ent.horse?.van) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
@@ -538,6 +538,7 @@ export class PlayerController {
     if (it.type === 'form') { this.attackHeld = false; this.game.forms.act(it); return; }
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
     if (it.type === 'fold') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('fold'); return; }
+    if (it.type === 'tg') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('sangun'); return; }
     if (it.type === 'nm') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.nm.open(it.key); return; }
     if (it.type === 'fest') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.fest.open(it.key); return; }
     if (it.type === 'van') { this.game.caravan.act(it); return; }

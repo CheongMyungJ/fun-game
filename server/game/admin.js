@@ -3,6 +3,8 @@ import { BUGS } from '../../shared/bugs.js';
 import { spawnBug } from './bugs.js';
 import { FOLD, cleanFold } from '../../shared/folding.js';
 import { handleFold } from './folding.js';
+import { SG, cleanTg } from '../../shared/sangun.js';
+import { handleTg } from './sangun.js';
 import { HUNT, DREAMS, RULES } from '../../shared/dreamhunt.js';
 import { cleanInsight } from '../../shared/insight.js';
 import { handleHunt } from './dreamhunt.js';
@@ -297,6 +299,15 @@ function cheat(world, p, cmd, a) {
       if (a[0] === 's') p.fold = cleanFold({ s: [7, 7, 3], f: [7, 7, 0], g: 2 });
       world.sendQuests(p); world.send(p, { t: 'fold', s: 'set', fold: p.fold });
       if (!p.run) { world.teleport(p, FOLD.x + Math.sin(FOLD.r) * 5, FOLD.z + Math.cos(FOLD.r) * 5, FOLD.r + Math.PI); if (Number(a[0])) { p.lastTrialAt = 0; handleFold(world, p, { a: 'in', n: Number(a[0]) - 1 }); } }
+      break;
+    }
+    case 'tg': {          // /tg: 산신당 앞에 선다. /tg 1~7: 그날로 들어간다. /tg all: 엿새를 고마움으로 채운다(뒤에 0 1 2 를 붙이면 고마움·홀로·두려움). /tg end 0~2: 세 끝을 모두 보고 그 끝을 남긴 것으로. /tg r: 처음으로
+      if (a[0] === 'r') p.tg = cleanTg(null);
+      else if (a[0] === 'end') p.tg = cleanTg({ ...p.tg, d: 127, c: Array(7).fill(0), e: 7, n: Number(a[1]) || 0 });
+      else if (a[0] === 'all') { const v = Number(a[1]) || 0; p.tg = cleanTg({ ...p.tg, d: 63, c: Array(6).fill(v) }); }
+      else if (Number(a[0])) p.tg = cleanTg({ ...p.tg, d: p.tg.d | ((1 << (Number(a[0]) - 1)) - 1) });
+      world.send(p, { t: 'tg', s: 'set', tg: p.tg });
+      if (!p.run) { world.teleport(p, SG.x + Math.sin(SG.r) * 5, SG.z + Math.cos(SG.r) * 5, SG.r + Math.PI); if (Number(a[0])) { p.lastTrialAt = 0; handleTg(world, p, { a: 'in', n: Number(a[0]) - 1 }); } }
       break;
     }
     case 'fest': {        // /fest hae|seol|boreum|dano|hangawi: 날짜와 상관없이 그 잔치를 열고 마당에 선다. /fest off: 날짜대로. /fest bok n: 복 n. /fest r: 오늘 셈을 비운다

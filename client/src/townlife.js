@@ -234,6 +234,8 @@ export class TownLife {
       if (a.kind === 'man' && !again) { if (!a.to) a.model.play('e_wow', 1.4); this._cry(a, lines); }
     }
   }
+  // 산신으로 모시는 마을: 지나가던 이가 멈추어 고개를 숙인다
+  greet(x, z, rad, lines) { for (const a of this.list) { if (a.kind !== 'man' || a.bowT > performance.now() || Math.hypot(a.x - x, a.z - z) > rad) continue; a.bowT = performance.now() + 26000; a.to = null; a.wait = 3.4; a.r = Math.atan2(x - a.x, z - a.z); a.model.play('e_bow', 1.8); this._cry(a, lines); } }
   _cry(a, lines) { if (!this.speaker || !this.crying || this.speakT < 2.6) { this.tell(a, lines[Math.floor(Math.random() * lines.length)]); this.speakT = 3.2; this.crying = true; } }
 
   // 일하는 이: 한참 일하고 잠깐 허리를 편다. 밤이 되면 보이지 않을 때 일을 접는다

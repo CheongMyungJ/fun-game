@@ -997,12 +997,21 @@ const DOGS = {
   yellow: { body: '#e6a55c', back: '#cf8a42', belly: '#fff1da', leg: '#e6a55c', sock: '#f2c88c', paw: '#fff1da', toe: '#ffffff', earIn: '#f0b8a8', nose: '#2a1c18', lid: '#b87434', tip: '#fff1da', tailBase: '#cf8a42' },
   white: { body: '#f6f2ea', back: '#e6dfd2', belly: '#ffffff', leg: '#f6f2ea', sock: '#ffffff', paw: '#ffffff', toe: '#ffffff', earIn: '#f2bcb0', nose: '#2a2020', lid: '#d8cfc0', tip: '#ffffff', tailBase: '#e6dfd2' },
 };
+// 산군의 이레에 나오는 짐승(sangun/): 어미 사슴과 새끼, 늙은 수사슴, 범의 새끼. 누런 사슴은 여름 털에 흰 점이 있다
+const DEER = { back: '#9a5f34', belly: '#fbeeda', leg: '#b9793f', sock: '#8a5a34', paw: '#3a2a22', earIn: '#f4cdb4', nose: '#2c1e1a', lid: '#7a4a2a', tip: '#fff6e8', body: '#c98a4c' };
+const TALE = {
+  doe: { arch: 'quad', deer: true, plain: 1, eyes: '#3a2218', scale: 1.02, pal: DEER },
+  fawn: { arch: 'quad', deer: true, plain: 1, eyes: '#3a2218', scale: 0.56, pal: { ...DEER, body: '#d99c5c', back: '#b87440' } },
+  stag: { arch: 'quad', deer: true, plain: 1, horn: ['#8a6a48', '#e8d6b4'], eyes: '#3a2218', scale: 1.34, pal: { ...DEER, body: '#a8744a', back: '#74492e', belly: '#e8d8c0', leg: '#8f623e', lid: '#5a3622' } },
+  cub: { arch: 'quad', stripes: '#3a221c', eyes: '#ffc62e', scale: 0.48, pal: { body: '#f8aa54', back: '#e0823a', belly: '#fff8ec', leg: '#f6a650', paw: '#fff6e6', muzzle: '#fffaf2', earIn: '#f7bfae', nose: '#d4685c', lid: '#6a3a20', stripe: '#3a221c', ruff: '#fff2dd' } },
+};
 const TIGER = {
   body: '#f0963a', back: '#d8702a', belly: '#fff4e2', leg: '#ee9038', paw: '#fff0dc', muzzle: '#fff6ea', earIn: '#f4b9a8', nose: '#c4584e', lid: '#a4521e', stripe: '#2c1b1a', ruff: '#fdeed6',
 };
 // 만들 수 있는 몸의 이름: 몬스터 id · 'dog:색' · 'form:짐승'(둔갑한 몸) · 'sangun'(시작 화면의 큰 범. 검은 기운에 물들기 전의 산군)
 function design(key) {
   if (key.startsWith('form:')) return designForm(key, buildQuad, qx);
+  if (key.startsWith('tale:')) return buildQuad({ id: key }, TALE[key.slice(5)]);
   if (key.startsWith('dog:')) return buildQuad({ id: key }, { arch: 'quad', eyes: '#3a2418', scale: 0.5, pal: DOGS[key.slice(4)] });
   if (key === 'sangun') return buildQuad({ id: key }, { arch: 'quad', stripes: '#2c1b1a', eyes: '#ffd35a', scale: 1.9, pal: TIGER });
   if (MONSTERS[key].look.scarf) return buildQuad({ id: key }, { ...MONSTERS[key].look, pal: TIGER });      // 머릿수건 쓴 고개지기 범
@@ -1012,7 +1021,7 @@ function design(key) {
 }
 
 // 빚은 모양 손질: 폰에서도 여럿이 나올 수 있게 삼각형을 줄이고, 멀리서 볼 성긴 모양을 함께 만든다
-const DENSE = { 'form:beom': 15000, 'form:yeo': 12000, 'form:su': 11000, 'form:du': 13000, sangun: 16000, sangun_dark: 16000, firsttiger: 20000, gogae_beom: 18000, ropesnake: 13000, geobuk: 46000, eoduksini: 20000, samjogo: 18000, starox: 11000, geumdak: 21000 };
+const DENSE = { 'form:beom': 15000, 'form:sangun': 17000, 'form:geum': 15000, 'form:hin': 15000, 'form:meok': 15000, 'form:yeo': 12000, 'form:su': 11000, 'form:du': 13000, sangun: 16000, sangun_dark: 16000, firsttiger: 20000, gogae_beom: 18000, ropesnake: 13000, geobuk: 46000, eoduksini: 20000, samjogo: 18000, starox: 11000, geumdak: 21000 };
 // 검은 기운: 꼬리와 엉덩이에서 앞으로 번지며 털빛을 삼킨다. 번지는 가장자리는 보랏빛으로 탄다
 const TAINT = ['#1b1828', '#3a2a62', '#7a3df0'].map((c) => new THREE.Color(c));
 function taint(g, dim = 1) {
@@ -1031,7 +1040,7 @@ function taint(g, dim = 1) {
 function trim(g, key) {
   if (!g || !g.index || g.index.count < 900) return g;
   if (MONSTERS[key]?.look.taint) taint(g, key === 'sangun_dark' ? 1 : 1.55);      // 줄무늬가 없는 몸은 조금 밝혀 덩어리가 보이게
-  const big = MONSTERS[key]?.boss, n = simplify(g, { err: key === 'geobuk' ? 0.0022 : DENSE[key] ? 0.003 : 0.008, target: DENSE[key] || (key.startsWith('dog:') ? 4500 : big ? 12500 : 9000), passes: 24 });
+  const big = MONSTERS[key]?.boss, n = simplify(g, { err: key === 'geobuk' ? 0.0022 : DENSE[key] ? 0.003 : 0.008, target: DENSE[key] || (key.startsWith('dog:') || key === 'tale:fawn' || key === 'tale:cub' ? 4500 : big ? 12500 : 9000), passes: 24 });
   g.dispose();
   if (n.index.count > 9000) n.userData.far = coarse(n, n.boundingBox.max.y * (big ? 0.056 : 0.066));
   return n;
@@ -1058,6 +1067,7 @@ export function forgeMonster(key) {
   return out;
 }
 
+export const createTale = (id) => proto('tale:' + id).create();
 export const createDog = (color = 'yellow') => proto('dog:' + color).create();
 export const createForm = (id) => proto('form:' + id).create();
 export const createMountainTiger = () => proto('sangun').create();

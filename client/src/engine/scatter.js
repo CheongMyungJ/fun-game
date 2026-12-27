@@ -12,6 +12,7 @@ import { getTreeTypes, getRockTypes, getBushType } from '../models/nature.js';
 import { createStructure, createDeck } from '../models/structures.js';
 import { createTownDecor } from '../models/decorkit.js';
 import { screenArt } from '../fold/screen.js';
+import { shrineArt } from '../sangun/shrine.js';
 import { InnScene } from './inn.js';
 import { Smoke } from './smoke.js';
 import { outlineGeometry } from '../models/util.js';
@@ -123,6 +124,10 @@ const NEAR_CELL = 24;
 const CGRID = 8;
 const colliders = new Map();
 const ckey = (cx, cz) => cx * 4096 + cz;
+// 나무마다 잎이 덮은 둥근 자리 [x, z, 반지름, 밑, 위] (장면 카메라가 가리지 않는 방향을 고를 때 본다)
+const crowns = [];
+function crown(t, x, z, y, sc) { if (!t.box) { t.geometry.computeBoundingBox(); const b = t.geometry.boundingBox; t.box = [Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, b.max.y]; } crowns.push([x, z, t.box[0] * sc, y + t.box[1] * sc * 0.22, y + t.box[1] * sc]); }
+export const crownsNear = (x, z, r) => crowns.filter((c) => Math.abs(c[0] - x) < r + c[2] && Math.abs(c[1] - z) < r + c[2]);
 function addCollider(c, reach) {
   const x0 = Math.floor((c.x - reach) / CGRID), x1 = Math.floor((c.x + reach) / CGRID);
   const z0 = Math.floor((c.z - reach) / CGRID), z1 = Math.floor((c.z + reach) / CGRID);
@@ -308,7 +313,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
         const t = trees[name];
         const big = hash2(ix, iz, 18), sc = (0.78 + hash2(ix, iz, 16) * 0.55) * (big > 0.93 && name !== 'bamboo' ? 1.45 : 1);          // 드문드문 오래 묵은 큰 나무
         _p.set(x, h - 0.15, z); _q.setFromAxisAngle(_up, rot); _s.set(sc, sc * (0.9 + hash2(ix, iz, 17) * 0.25), sc);
-        push('t:' + name, _m.compose(_p, _q, _s), x, z);
+        push('t:' + name, _m.compose(_p, _q, _s), x, z); crown(t, x, z, h, sc);
         addCollider({ x, z, r: Math.max(0.3, (t.trunkRadius || 0.35) * sc) }, 1.5);
         groundShade.stamp(x, z, (t.shade ?? 3.1) * sc, 0.62);
       } else if (roll > 0.972) {
@@ -327,7 +332,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     for (const [name, x, z, sc] of planted.get(cz * CHUNKS + cx) || []) {
       const t = trees[name];
       _p.set(x, heightAt(x, z) - 0.12, z); _q.setFromAxisAngle(_up, x * 1.7 + z); _s.set(sc, sc * 1.04, sc);
-      push('t:' + name, _m.compose(_p, _q, _s), x, z);
+      push('t:' + name, _m.compose(_p, _q, _s), x, z); crown(t, x, z, _p.y, sc);
       addCollider({ x, z, r: Math.max(0.3, (t.trunkRadius || 0.35) * sc) }, 1.5);
       groundShade.stamp(x, z, (t.shade ?? 3.1) * sc, 0.6);
     }
@@ -392,7 +397,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       for (const it of list) {
         const dx = it.m[12] - cx, dz = it.m[14] - cz, d2 = dx * dx + dz * dz;
         if (d2 >= r2) continue;
-        if (near.clear && Math.hypot(it.m[12] - near.clear.x, it.m[14] - near.clear.z) < near.clear.r) continue;
+        if (near.clear && near.clear.some((c) => Math.hypot(it.m[12] - c.x, it.m[14] - c.z) < c.r)) continue;
         (d2 < rl2 ? inner : outer).push(it);
         counts[it.k]++;
       }
@@ -475,7 +480,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     const lines = dress(obj);
     obj.updateMatrixWorld(true);
     lightsOf(obj, s.kind); extras(obj);
-    if (s.kind === 'foldscreen') obj.add(screenArt()); if (s.kind === 'sandcastle' && s.s > 1) marks.castle = obj;
+    if (s.kind === 'foldscreen') obj.add(screenArt()); if (s.kind === 'sansindang') obj.add(shrineArt()); if (s.kind === 'sandcastle' && s.s > 1) marks.castle = obj;
     root.add(obj);
     structures.push({ obj, x: s.x, z: s.z, lines });
     if (def) ground(s, def);
@@ -521,8 +526,8 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
     setHole(px, py, r, depth) {
       fadeU.uFadeHole.value.set(px, py, Math.max(1, r), r > 0 ? depth : 0);
     },
-    // 이야기 장면의 무대 둘레(r m)에서는 나무와 바위를 치운다. null 이면 되돌린다
-    setClear(o) { near.clear = o; near.x = 1e9; },
+    // 이야기 장면의 무대 둘레(r m)에서는 나무와 바위를 치운다. 여러 자리면 배열로. null 이면 되돌린다
+    setClear(o) { if (!o && !near.clear) return; near.clear = o && [].concat(o); near.x = 1e9; },
     // 멀리 있는 청크/구조물은 그리지 않는다. (x, z) 둘레는 고해상도 모델 + 외곽선으로 바꾼다
     update(camX, camZ, viewDist) {
       const far = viewDist + 75;

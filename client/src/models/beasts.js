@@ -363,19 +363,20 @@ function deer(c) {
   F.mark((x, y) => y - 0.075, P.paw); F.mark((x, y, z) => Math.hypot(x / 0.034, (y - hd.y + 0.035) / 0.024, (z - hd.z - 0.275) / 0.03) - 1, P.nose);
   F.mesh(B, { cell: 0.036 * D, fine: [{ box: [h(-0.12, -0.1, -0.04), h(0.12, 0.12, 0.32)], cell: 0.0165 * D }, { box: [[-0.4, -0.02, -0.8], [0.4, H * 0.62, 0.8]], cell: 0.0225 * D }] });
   const J = new Flesh(rig, { k: 0.02 }); J.limb(h(0, -0.05, 0.06), h(0, -0.075, 0.22), 0.032, 0.02, { bone: 'jaw' }); J.paint(() => P.belly); J.mesh(B, { cell: 0.02 * D });
-  const ICE = '#eefaff';
+  const plain = look.plain, [HORN, ICE] = plain ? look.horn || ['', ''] : ['#6db4dc', '#eefaff'];      // plain: 여느 사슴(뿔은 horn 이 있을 때만)
   for (const sx of [1, -1]) {
-    const q = F.hit(h(0, 0.025, 0.05), [sx * 0.86, 0.06, 0.45]); eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.005), [q.n[0] + sx * 0.05, 0.12, q.n[2] + 0.25], sx, { bulge: 1.8, w: 0.031, up: 0.024, lo: 0.018, lw: 0.007, tilt: 0.22, frown: 0.1, col: '#dff4ff', iris: P.eyes, iris2: '#bfeeff', irisR: 0.022, pupil: 'round', line: '#1c2b44' });
+    const q = F.hit(h(0, 0.025, 0.05), [sx * 0.86, 0.06, 0.45]); eye(B, G, q.p.map((v, i) => v + q.n[i] * 0.005), [q.n[0] + sx * 0.05, 0.12, q.n[2] + 0.25], sx, { bulge: 1.8, w: 0.031, up: 0.024, lo: 0.018, lw: 0.007, tilt: 0.22, frown: plain ? 0 : 0.1, ...(plain ? { col: '#4a2c1c', iris: P.eyes, iris2: '#7a4a2c', irisR: 0.027, line: '#24140e' } : { col: '#dff4ff', iris: P.eyes, iris2: '#bfeeff', irisR: 0.022, line: '#1c2b44' }), pupil: 'round' });
     ear(B, h(sx * 0.062, 0.06, -0.035), [sx, 0.35, -0.35], [sx * 0.1, -0.2, 1], { h: 0.17, w: 0.042, col: P.body, tip: P.back, inn: P.earIn });
     // 가지 뿔: 굵은 줄기에서 갈라지며 끝이 투명하게 언다
+    if (look.plain && !look.horn) continue;
     const b0 = h(sx * 0.038, 0.085, -0.03), P1 = h(sx * 0.2, 0.34, -0.26), P2 = h(sx * 0.4, 0.78, -0.12), cv = new THREE.CatmullRomCurve3([b0, h(sx * 0.13, 0.22, -0.17), h(sx * 0.29, 0.48, -0.22), P2].map((v) => new THREE.Vector3(...v))); void P1;
-    horned(B, 'head', cv.getPoints(6).map((v) => [v.x, v.y, v.z]), 0.033, '#6db4dc', { n: 9, seg: 7, tip: ICE, pow: 0.55 });
-    for (const [t, d, l] of [[0.14, [sx * 0.2, 0.55, 1], 0.24], [0.4, [sx * 0.05, 0.8, 0.8], 0.27], [0.58, [sx, 0.5, 0.05], 0.24], [0.74, [-sx * 0.3, 1, 0.35], 0.22], [0.88, [sx * 0.8, 0.9, -0.2], 0.16]]) { const p = cv.getPoint(t), n = new THREE.Vector3(...d).normalize(), a = p.clone().addScaledVector(n, l * 0.5), e = p.clone().addScaledVector(n, l); horned(B, 'head', [[p.x, p.y, p.z], [a.x, a.y - 0.015, a.z], [e.x, e.y + 0.05, e.z]], 0.021 * (1 - t * 0.3), '#7cc0e4', { n: 4, seg: 6, tip: ICE }); G.orb(0.011, glow, { bone: 'head', pos: mv(rig, 'head', [e.x, e.y + 0.05, e.z]) }, 6, 4); }
-    G.orb(0.014, glow, { bone: 'head', pos: mv(rig, 'head', P2) }, 6, 4);
+    horned(B, 'head', cv.getPoints(6).map((v) => [v.x, v.y, v.z]), 0.033, HORN, { n: 9, seg: 7, tip: ICE, pow: 0.55 });
+    for (const [t, d, l] of [[0.14, [sx * 0.2, 0.55, 1], 0.24], [0.4, [sx * 0.05, 0.8, 0.8], 0.27], [0.58, [sx, 0.5, 0.05], 0.24], [0.74, [-sx * 0.3, 1, 0.35], 0.22], [0.88, [sx * 0.8, 0.9, -0.2], 0.16]]) { const p = cv.getPoint(t), n = new THREE.Vector3(...d).normalize(), a = p.clone().addScaledVector(n, l * 0.5), e = p.clone().addScaledVector(n, l); horned(B, 'head', [[p.x, p.y, p.z], [a.x, a.y - 0.015, a.z], [e.x, e.y + 0.05, e.z]], 0.021 * (1 - t * 0.3), plain ? HORN : '#7cc0e4', { n: 4, seg: 6, tip: ICE }); if (!plain) G.orb(0.011, glow, { bone: 'head', pos: mv(rig, 'head', [e.x, e.y + 0.05, e.z]) }, 6, 4); }
+    if (!plain) G.orb(0.014, glow, { bone: 'head', pos: mv(rig, 'head', P2) }, 6, 4);
   }
-  G.orb(0.013, glow, { bone: 'head', pos: [0, 0.078, 0.075], scale: [0.8, 1.6, 0.5] }, 8, 6);
+  if (!plain) G.orb(0.013, glow, { bone: 'head', pos: [0, 0.078, 0.075], scale: [0.8, 1.6, 0.5] }, 8, 6);
   const L = (p, d, dir, o) => { const q = F.hit(p, d); lock(B, F, q, dir, o); };
-  for (let r = 0; r < 4; r++) for (const x of [-0.7, -0.25, 0.25, 0.7]) { const t = r / 3; L([0, lerp(H + 0.36, H - 0.02, t), lerp(fz + 0.17, fz + 0.04, t)], [x, -0.25, 1], [x * 0.3, -1, 0.1], { len: 0.2 + r * 0.02, w: 0.05, up: 0.26, col: '#ffffff', tip: '#cfe0f0' }); }
+  if (!plain || look.horn) for (let r = 0; r < 4; r++) for (const x of [-0.7, -0.25, 0.25, 0.7]) { const t = r / 3; L([0, lerp(H + 0.36, H - 0.02, t), lerp(fz + 0.17, fz + 0.04, t)], [x, -0.25, 1], [x * 0.3, -1, 0.1], { len: 0.2 + r * 0.02, w: 0.05, up: 0.26, col: plain ? P.belly : '#ffffff', tip: plain ? P.body : '#cfe0f0' }); }
   for (let i = 0; i < 6; i++) { const t = i / 5; L([0, lerp(hd.y - 0.06, H + 0.1, t), lerp(hd.z - 0.06, fz, t)], [i % 2 ? 0.2 : -0.2, 0.6, -1], [0, -0.7, -0.7], { len: 0.13, w: 0.034, up: 0.4, col: P.back, tip: '#ffffff' }); }
   tails(c, (t) => 0.04 * (1 - 0.5 * t), { r: 0.05, cell: 0.026, n: 4, paint: () => P.body, lockCol: () => '#ffffff', locks: [0, 1, 2, 3, 4].map((i) => [0.55, i * 1.26, 2.6, 0.55, 0.1]) });
   c.F = F; c.h = h;

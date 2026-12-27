@@ -497,6 +497,32 @@ function mill(K) {
   P.tube(C.woodL, [-0.3, 1.4, 0], [2.6, 1.4, 0], 0.07, 0.06, 7).tube(C.woodL, [2.5, 1.4, -0.7], [2.5, 1.4, 0.7], 0.05, 0.05, 6).tube(C.woodL, [0, 2.2, 0], [1.9, 1.42, 0], 0.045, 0.045, 5);
   for (const [x, z, r] of [[-1.9, 1.3, 0.34], [-1.4, 1.75, 0.3]]) P.orb('#d8c094', r, x, r * 0.8, z, [1, 0.95, 1], 9, 6, { color2: '#efe0ba' }); P.cyl('#caa05c', 0.42, 0.3, 0.16, 10, 1.5, 0.08, 1.75).cyl('#f4e6b0', 0.36, 0.36, 0.03, 10, 1.5, 0.16, 1.75);
 }
+// 산신당: 길가의 작고 오래된 당집. 앞이 트여 안벽의 범 그림이 보인다(그림은 sangun/shrine.js 가 따로 붙인다)
+function sansindang(K) {
+  const P = new Part(K), Lm = K.Lm, W = 2.6, D = 1.7, y0 = 0.42, h = 1.95, zc = -0.3, zf = zc + D / 2, zb = zc - D / 2, red = '#a8463a', teal = '#3f7d78';
+  P.tbox('#8d8a7e', BAND.stone, 3.2, 3.6, 0.22, 2.7, 0, 0.11, -0.05, null, { vt: [0, 0.5] }).tbox('#a8a496', BAND.stone, 3.2, 3.1, 0.22, 2.2, 0, 0.31, zc, null, { vt: [0.5, 1] });
+  P.rock(0.42, 0.45, 0.06, 1.42, [1.2, 0.42, 0.7], 3, '#8d8a7e', '#b4b0a2', 0).rock(0.36, -0.4, 0.05, 1.5, [1.2, 0.4, 0.7], 5, '#97948a', '#b9b5a6', 0);
+  planks(P, C.woodL, W - 0.06, 0.07, D - 0.06, 0, y0 + 0.03, zc, 5);
+  // 뒷벽과 옆벽: 흙벽 아래 널을 둘렀다
+  P.wall('#e6d6b4', 2.4, W - 0.1, h, 0.12, 0, y0, zb); planks(P, C.wood, W - 0.1, 0.06, 0.5, 0, y0 + 0.26, zb + 0.05, 1);
+  for (const s of [1, -1]) { P.wall('#dcc9a4', 2.4, 0.1, h, D - 0.1, s * (W / 2 - 0.02), y0, zc); P.box(C.woodD, 0.13, 0.42, D - 0.06, s * (W / 2 - 0.02), y0 + 0.21, zc); for (const z of [zf, zb]) { P.cyl(red, 0.1, 0.115, h, 9, s * (W / 2), y0 + h / 2, z); P.cyl('#8d8a7e', 0.17, 0.2, 0.12, 9, s * (W / 2), y0 + 0.04, z); } P.box(teal, 0.16, 0.18, D + 0.3, s * (W / 2), y0 + h, zc); }
+  for (const z of [zf, zb]) { P.box(red, W + 0.36, 0.17, 0.16, 0, y0 + h - 0.05, z); P.det('#e3a24a', W + 0.38, 0.04, 0.17, 0, y0 + h - 0.05, z); }
+  for (let i = 0; i < 5; i++) P.det(['#d9695a', '#e3a24a', '#4f8a86', '#e3a24a', '#d9695a'][i], 0.3, 0.1, 0.18, (i - 2) * 0.52, y0 + h - 0.05, zf + 0.01);
+  plaque(P, '산신당', 0, y0 + h - 0.01, zf + 0.16, 0.86, 0.3, '#3a2c28', '#f2e2ba', 0.12);
+  // 그림의 틀
+  P.box('#5a3a2c', 1.36, 1.46, 0.05, 0, y0 + 1.12, zb + 0.09); for (const s of [1, -1]) P.det('#c99a4e', 1.4, 0.05, 0.07, 0, y0 + 1.12 + s * 0.72, zb + 0.1);
+  // 제단: 떡과 과일, 향로와 촛불, 정화수
+  planks(P, '#8a4a38', 1.5, 0.07, 0.42, 0, y0 + 0.42, zb + 0.42, 2); for (const s of [1, -1]) P.box('#6e3a2e', 0.08, 0.38, 0.34, s * 0.62, y0 + 0.22, zb + 0.42);
+  P.cyl('#e8ecea', 0.1, 0.06, 0.08, 10, -0.12, y0 + 0.5, zb + 0.48).cyl('#a8d4e0', 0.085, 0.085, 0.012, 10, -0.12, y0 + 0.535, zb + 0.48).cyl('#a08e58', 0.08, 0.055, 0.1, 9, 0.12, y0 + 0.51, zb + 0.46);
+  for (const [x, c] of [[-0.42, '#f4efe2'], [0.42, '#e8662a']]) { P.cyl('#7a4a34', 0.14, 0.1, 0.07, 10, x, y0 + 0.49, zb + 0.44); for (let i = 0; i < 4; i++) K.D.orb(0.055, c, { pos: P.p(x + (i < 3 ? Math.sin(i * 2.1) * 0.062 : 0), y0 + (i < 3 ? 0.56 : 0.64), zb + 0.44 + (i < 3 ? Math.cos(i * 2.1) * 0.062 : 0)) }, 8, 6); }
+  for (const s of [1, -1]) { P.cyl('#fbf6ea', 0.028, 0.032, 0.2, 7, s * 0.64, y0 + 0.55, zb + 0.44); Lm.cone(0.032, 0.1, 6, '#ffb23a', { pos: [s * 0.64, y0 + 0.7, zb + 0.44], color2: '#fff0a0' }); }
+  // 처마 밑의 오색 천
+  P.tube('#d8c79a', [-W / 2 - 0.1, y0 + h - 0.2, zf + 0.12], [W / 2 + 0.1, y0 + h - 0.2, zf + 0.12], 0.02, 0.02, 5);
+  for (const [i, x] of [-1.14, -0.98, -0.82, 0.82, 0.98, 1.14].entries()) cloth(P, [x - 0.05, y0 + h - 0.2, zf + 0.13], [x + 0.05, y0 + h - 0.2, zf + 0.13], 0.5 + (i % 3) * 0.1, ['#d2473a', '#f4c04a', '#3a6ad0', '#f7f0de', '#3f9a78', '#d2473a'][i], 0.03, { nx: 2, ny: 4 });
+  addRoof(K, { a: 2.0, b: 1.55, y0: y0 + h + 0.16, rise: 0.82, lift: 0.24, sx: 7, sz: 6, z: zc, color: C.tile, color2: C.tileL, edge: C.tileL, under: C.woodL, ridge: C.ridge });
+  // 곁에 쌓인 돌무더기와 이끼
+  for (let i = 0; i < 9; i++) P.rock(0.24 - (i > 5 ? 0.06 : 0), 2.1 + Math.sin(i * 2.4) * (i > 5 ? 0.12 : 0.34), 0.14 + (i > 5 ? 0.24 : 0) + (i > 7 ? 0.18 : 0), 0.5 + Math.cos(i * 2.4) * (i > 5 ? 0.12 : 0.32), [1.1, 0.72, 1], 20 + i, '#87857a', '#b3b0a2', i);
+}
 // 원두막
 function hut(K) {
   const P = new Part(K);
@@ -566,7 +592,7 @@ function stand(K, st = 'field') {
 
 Object.assign(BUILD, {
   house_thatch: houseThatch, house_sea: houseSea, warehouse, lighthouse, crane, cabin: (K, v) => cabin(K, v), lodge: (K) => cabin(K, 0, true), tower, loggate, kiln, mine,
-  house_snow: houseSnow, cellar, mill, hut, stand,
+  house_snow: houseSnow, cellar, mill, hut, stand, sansindang,
 });
 // decorkit 에 보탤 것: (조각, 씨앗, 변형, 길이)
 // 기와집과 대장간도 고을을 따라간다: 나루는 청록 기와와 검은 돌, 흰여울은 쪽빛 기와에 쌓인 눈, 산채는 너와 지붕
