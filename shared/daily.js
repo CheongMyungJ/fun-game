@@ -19,6 +19,7 @@ export const OUTINGS = {
   soul: { name: '떠도는 넋 달래기', obj: { type: 'soul', n: 2 }, can: (p) => p.lv >= 3 },
   trial: { name: '제단 오르기', obj: { type: 'trial', n: 3 }, can: (p) => p.lv >= 6 },
   event: { name: '소란 잠재우기', obj: { type: 'event', n: 1 }, can: (p) => p.lv >= 7 },
+  van: { name: '짐 한 수레', obj: { type: 'van', n: 1 }, can: (p) => p.lv >= 8 },
   nm: { name: '밤장 나들이', obj: { type: 'nm', k: 'buy', n: 1 }, can: (p) => p.lv >= 6 },
   tal: { name: '붓 끝의 바람', obj: { type: 'tal', n: 6 }, can: (p) => !!p.dos?.tal },
   fold: { name: '그림 속 산책', obj: { type: 'fold', n: 1 }, can: (p) => p.q.done.includes('w1') },
@@ -64,6 +65,7 @@ export function dailyLabel(o) {
     case 'trial': return '산군의 시련에서 층 넘기';
     case 'event': return o.kind === 'jine' ? '천 마디 지네 쓰러뜨리기' : '돌발 사건 거들기';
     case 'gogae': return '끝없는 고개 넘기';
+    case 'van': return '짐수레로 짐 나르기';
     case 'play': return '볼거리에서 놀이 즐기기';
     case 'nm': return '도깨비 장에서 값 치르기';
     case 'tal': return '부적 그려 쓰기';

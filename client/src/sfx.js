@@ -299,6 +299,15 @@ export class Sfx {
       case 'unveil': N('bandpass', 340, 1500, 0.9, 0.3, 0.6); N('highpass', 2600, 5200, 0.7, 0.05, 0.6, 0.1); [294, 440, 587, 880].forEach((f, i) => T('sine', f, f * 1.002, 1.3 - i * 0.2, 0.09 / (1 + i * 0.4), 0.16 + i * 0.1)); break;
       case 'stamp': N('lowpass', 1500, 180, 0.09, 0.5); T('sine', 170, 62, 0.14, 0.42); T('triangle', 880, 860, 0.3, 0.05, 0.03); break;
       case 'foldHurt': N('bandpass', 900, 260, 0.32, 0.4, 0.8); T('triangle', 420, 130, 0.26, 0.16); T('sine', 120, 50, 0.24, 0.3); break;
+      // 짐수레: 길 떠나기, 덜컹, 이랴, 영차, 소 울음, 풀 뜯기, 워낭, 바퀴 삐걱
+      case 'vgo': [392, 440, 587, 784].forEach((f, i) => T('triangle', f, f, 0.34, 0.14, i * 0.11)); [1568, 2093].forEach((f, i) => T('sine', f, f * 0.998, 0.5, 0.06, 0.3 + i * 0.12)); N('bandpass', 500, 260, 0.5, 0.2, 1, 0.1); break;
+      case 'vjolt': T('sine', 120, 52, 0.18, 0.4); N('lowpass', 700, 180, 0.16, 0.42); T('square', 210, 120, 0.06, 0.09); N('bandpass', 1700, 900, 0.09, 0.2, 2, 0.05); T('triangle', 330, 190, 0.09, 0.12, 0.09); break;
+      case 'iryeo': N('bandpass', 900, 3800, 0.09, 0.3, 1.2); N('highpass', 3200, 6000, 0.05, 0.34, 0.8, 0.09); T('sawtooth', 210, 330, 0.16, 0.07, 0.02); T('sawtooth', 330, 250, 0.22, 0.06, 0.17); break;
+      case 'heave': T('sawtooth', 150, 118, 0.22, 0.1); T('triangle', 300, 220, 0.2, 0.09); N('bandpass', 640, 420, 0.2, 0.16, 2); N('lowpass', 420, 160, 0.3, 0.3, 1, 0.08); break;
+      case 'moo': T('sawtooth', 118, 150, 0.3, 0.1); T('sawtooth', 150, 96, 0.75, 0.12, 0.28); T('triangle', 236, 300, 0.3, 0.07); T('triangle', 300, 190, 0.75, 0.08, 0.28); N('bandpass', 420, 300, 0.9, 0.1, 3, 0.05); break;
+      case 'munch': [0, 0.16, 0.33].forEach((d) => N('bandpass', 1500, 2700, 0.08, 0.2, 1.6, d)); break;
+      case 'oxbell': { const f = 610 + Math.random() * 60; T('triangle', f, f * 0.995, 0.26, 0.045); T('sine', f * 2.42, f * 2.4, 0.18, 0.022); N('bandpass', 2400, 1800, 0.03, 0.05, 4); break; }
+      case 'vcreak': { const f = 240 + Math.random() * 130; T('sawtooth', f, f * 1.32, 0.16, 0.018); N('bandpass', f * 5, f * 7, 0.18, 0.045, 9); break; }
       case 'hop': T('sine', 300, 560, 0.1, 0.09); N('bandpass', 700, 1500, 0.08, 0.08, 1); break;
       case 'land': N('lowpass', 900, 200, 0.08, 0.2); T('sine', 140, 70, 0.08, 0.14); break;
       case 'step': N('lowpass', 700, 260, 0.05, 0.09); break;

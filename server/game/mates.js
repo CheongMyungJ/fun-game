@@ -264,7 +264,7 @@ function sees(e, x, z) {
 function spot(e) {
   const p = e.p;
   if (p.mv || e.backR === undefined) e.backR = p.r;
-  const a = e.backR + Math.PI + e.side * (p.mv ? 1.35 : 0.75), d = p.ride ? 3 : 2.1 + e.slot * 0.5;
+  const a = e.backR + Math.PI + e.side * (p.mv ? 1.35 : 0.75), d = p.ride ? p.ride.van ? 3.6 : 3 : 2.1 + e.slot * 0.5;
   return [p.x + Math.sin(a) * d, p.z + Math.cos(a) * d];
 }
 function jump(world, e) {
@@ -276,7 +276,7 @@ function jump(world, e) {
 function follow(world, e, now, dt) {
   const p = e.p, d = dist(e, p);
   if (d > FAR || e.stuck > 2) return jump(world, e);
-  const v = p.ride ? rideSpeed(p, now) : RUN_SPEED;
+  const v = p.ride && !p.ride.van ? rideSpeed(p, now) : RUN_SPEED;
   let [gx, gz] = spot(e);
   if (!canStand(e, gx, gz)) { gx = p.x; gz = p.z; }
   // 달리는 주인에게 뒤처지지 않게 갈 곳을 조금 앞서 잡는다
@@ -524,7 +524,7 @@ function tickMate(world, e, now, dt) {
     if (now >= k.to) e.dash = null;
     else if (now >= k.from) { const x = e.x + Math.sin(k.r) * k.v * dt, z = e.z + Math.cos(k.r) * k.v * dt; if (canStand(e, x, z)) world.moveEnt(e, x, z); else e.dash = null; }
   }
-  const riding = !!p.ride && !e.run;
+  const riding = !!p.ride && !p.ride.van && !e.run;
   if (riding !== !!e.ride) { if (riding) { e.ride = MATES[e.mate].horse; e.foe = null; world.sendNear(e, { t: 'ride', id: e.id, h: e.ride }); } else unride(world, e); }
   if (now >= (e.scanAt || 0)) {
     e.scanAt = now + 200;

@@ -10,6 +10,7 @@ import { countItem, removeItem } from './inventory.js';
 import { releaseForm } from './form.js';
 import { stopLife } from './life.js';
 import { questCredit } from './quests.js';
+import { vanMount, vanDown, vanRate, vanTrot, vanMoved } from './caravan.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
 import { isInt, isNum, r2, clamp, randRange, normAngle } from './util.js';
@@ -43,6 +44,7 @@ const active = (p) => p.horses.list.find((h) => h.id === p.horses.on) || null;
 // 이동 예산(player.js): 말의 빠르기에 맞춘 초당 거리. 걷는 중이면 0
 export function rideSpeed(p, now) {
   if (!p.ride) return 0;
+  if (p.ride.van) return vanRate(p);
   return horseSpeed(p.ride) * (now < p.dashUntil ? HORSE.dash.mult : 1);
 }
 
@@ -59,7 +61,7 @@ function rideProblem(world, p) {
 
 export function handleRide(world, p, msg) {
   if (!msg.on) return p.ride && dismount(world, p);
-  if (p.ride) return;
+  if (p.ride || (msg.van && vanMount(world, p))) return;
   if (p.form) releaseForm(world, p, 'act');
   const h = active(p), why = h ? rideProblem(world, p) : '아직 말이 없습니다. 들판에서 들말을 길들여 보세요.';
   if (why) { world.sys(p, why, 'warn'); return world.send(p, { t: 'ride', id: p.id, h: '', no: 1 }); }
@@ -73,15 +75,18 @@ export function handleRide(world, p, msg) {
 export function dismount(world, p, why = '') {
   if (p.form) return releaseForm(world, p, why === 'fall' ? 'dead' : 'act');      // 손을 쓰는 일은 사람의 몸으로만 한다
   if (!p.ride) return;
+  const van = p.ride.van;
   p.ride = null;
   p.dashUntil = 0;
   p.budget = Math.min(p.budget, 8);
-  if (why === 'fall') p.rideNo = world.now + HORSE.fallSec * 1000;
-  world.sendNear(p, { t: 'ride', id: p.id, h: '', why });
+  if (why === 'fall' && !van) p.rideNo = world.now + HORSE.fallSec * 1000;
+  world.sendNear(p, { t: 'ride', id: p.id, h: '', why: van ? 'van' : why });
+  if (van) vanDown(world, p);
 }
 
 export function handleDash(world, p) {
   const now = world.now, h = p.ride;
+  if (h?.van) return vanTrot(world, p);
   if (!h || p.dead || now < p.dashAt - 120) return;
   if (h.full <= 0) return world.sys(p, `${josa(h.n, '이')} 배가 고파 달리지 못합니다. ${josa(FEED, '을')} 먹이세요.`, 'warn');
   p.dashUntil = now + dashSec(h) * 1000;
@@ -92,6 +97,7 @@ export function handleDash(world, p) {
 
 // 말을 타고 d 미터 달렸다(combat.js 의 applyMove). 열 걸음쯤 모아서 셈한다
 export function rideMoved(world, p, d) {
+  if (p.ride.van) return vanMoved(world, p, d);
   p.rideM += d;
   if (p.rideM < 10) return;
   const m = p.rideM, h = p.ride, was = Math.ceil(h.full);
@@ -115,7 +121,7 @@ function grown(world, p, h) {
 export function rideHurt(world, p, dmg) {
   p.rideNo = Math.max(p.rideNo, world.now + HORSE.callSec * 1000);
   if (p.tame) endTame(world, p, '공격받아 고삐를 놓쳤습니다.');
-  if (p.ride && dmg > p.stats.mhp * HORSE.fallHp) dismount(world, p, 'fall');
+  if (p.ride && !p.ride.van && dmg > p.stats.mhp * HORSE.fallHp) dismount(world, p, 'fall');
 }
 
 // ---------------------------------------------------------------- 돌보기

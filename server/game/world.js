@@ -29,8 +29,10 @@ import { proJoinWorld } from './prologue.js';
 import { updateEvents, eventMsg } from './events.js';
 import { rollNm } from '../../shared/nightmarket.js';
 import { rollFt } from '../../shared/festival.js';
+import { rollVan } from '../../shared/caravan.js';
 import { updateNight, marketMsg } from './nightmarket.js';
 import { updateFest, festMsg } from './festival.js';
+import { updateVans, vanJoin, vanLeave } from './caravan.js';
 import { jineInit, jineTick, jineSecond } from './jine.js';
 import { updateArts, clearArts } from './arts.js';
 import { pawnMsg } from './pawns.js';
@@ -104,6 +106,7 @@ export class World {
     this.trialBoard = { wk: '', list: [] };
     this.fieldEvents = new Map();
     this.nm = null;               // 오늘 밤의 도깨비 장(nightmarket.js)
+    this.vans = new Map();        // 길 위에 있는 짐수레의 임자(caravan.js)
     this.fest = null; this.festForce = null; this.bells = 0;      // 절기 잔치(festival.js)
     this.inns = new Map();        // 주막의 상에 차려 놓은 음식(inn.js)
     this.nextEventAt = this.now + 90000;
@@ -330,6 +333,7 @@ export class World {
     bimuJoin(this, p);
     togetherJoin(this, p);
     proJoinWorld(this, p);
+    vanJoin(this, p);
     return p;
   }
 
@@ -361,6 +365,7 @@ export class World {
     if (p.tame) endTame(this, p, '');
     clearArts(this, p);
     clearBand(this, p);
+    vanLeave(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
     homeLeave(this, p); clearBugs(this, p);
     trialLeaveWorld(this, p);
@@ -413,6 +418,7 @@ export class World {
     if (this.runs.size) { try { updateTrials(this, now); } catch (e) { this.fail('시련 갱신', e); } }
     try { updateHorses(this, now, dt); } catch (e) { this.fail('말 갱신', e); }
     try { updateBugs(this, now, dt); } catch (e) { this.fail('풀벌레 갱신', e); }
+    if (this.vans.size) updateVans(this, now, dt);
     try { updateMates(this, now, dt); } catch (e) { this.fail('동료 갱신', e); }
     if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
     if (this.bots.size) { try { updateBots(this, now, dt); } catch (e) { this.fail('본뜬 상대 갱신', e); } }
@@ -505,7 +511,7 @@ export class World {
     const day = dayKey(now);
     if (day !== this.day) {
       this.day = day;
-      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollNm(p.nm, now)) this.send(p, { t: 'nm', s: 'set', nm: p.nm }); if (rollFt(p.ft, now, this.fest?.key)) this.send(p, { t: 'fest', s: 'set', ft: p.ft }); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
+      for (const p of this.players.values()) { checkVigor(this, p); if (rollOrders(p, now)) this.sendLife(p); if (rollNm(p.nm, now)) this.send(p, { t: 'nm', s: 'set', nm: p.nm }); if (rollFt(p.ft, now, this.fest?.key)) this.send(p, { t: 'fest', s: 'set', ft: p.ft }); if (rollVan(p.van, now)) this.send(p, { t: 'van', s: 'set', v: p.van }); if (rollDaily(p, now)) { this.sendDaily(p); this.sys(p, '새로운 일일 의뢰가 도착했습니다.', 'good'); } }
     }
 
     for (const p of this.players.values()) {

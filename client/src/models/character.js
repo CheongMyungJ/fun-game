@@ -17,10 +17,12 @@ import { Chain } from './chain.js';
 import { EMOTE_ACTIONS } from './emotes.js';
 import { NM_ACTIONS } from './nmpose.js';
 import { FEST_ACTIONS } from './festpose.js';
+import { VAN_ACTIONS } from './vanpose.js';
 import { EMOTE, BEAT } from '@shared/emotes.js';
 import { GOBLINS } from './goblins.js';
 import { MIRIFOLK } from './mirifolk.js';
 import { LATEFOLK } from './latefolk.js';
+import { ROADFOLK } from './roadfolk.js';
 
 const PI = Math.PI, _rod = new THREE.Vector3();
 const SKINS = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8'];
@@ -157,7 +159,7 @@ const CLASS_LOOK = {
 // ------------------------------------------------------------------ NPC 차림새
 const NPC_STANCE = { armL: [0.02, 0, 0.08], armR: [0.02, 0, -0.08], foreL: [-0.2, 0, 0], foreR: [-0.2, 0, 0] };
 const NPC_LOOK = {
-  ...GOBLINS, ...MIRIFOLK, ...LATEFOLK,
+  ...GOBLINS, ...MIRIFOLK, ...LATEFOLK, ...ROADFOLK,
   elder: {
     spec: {
       hands: { R: 'grip' },
@@ -1135,7 +1137,7 @@ ACTIONS.e_talis = { calm: true, emote: true, open: true, hideWeapon: true, keys:
   [0.42, { spine: [0.18, 0.36, 0], head: [-0.04, -0.3, 0], armR: [-1.62, 0.18, 0], foreR: [-0.06, 0, 0], handR: [0.2, 0, 0], armL: [0.5, 0, 0.4], foreL: [-0.7, 0, 0], legL: [-0.72, 0, 0.05], shinL: [0.74, 0, 0], legR: [0.5, -0.2, -0.05], shinR: [0.2, 0, 0] }, 'in'],
   [0.74, { spine: [0.14, 0.3, 0], head: [-0.04, -0.24, 0], armR: [-1.55, 0.14, 0], foreR: [-0.14, 0, 0], armL: [0.45, 0, 0.38], foreL: [-0.7, 0, 0], legL: [-0.66, 0, 0.05], shinL: [0.74, 0, 0], legR: [0.44, -0.2, -0.05], shinR: [0.26, 0, 0] }],
 ] };
-Object.assign(ACTIONS, EMOTE_ACTIONS, NM_ACTIONS, FEST_ACTIONS, { e_cheer: { ...ACTIONS.cheer, emote: true, open: true, hideWeapon: true } });
+Object.assign(ACTIONS, EMOTE_ACTIONS, NM_ACTIONS, FEST_ACTIONS, VAN_ACTIONS, { e_cheer: { ...ACTIONS.cheer, emote: true, open: true, hideWeapon: true } });
 const IDLES = { swordsman: 'idleSword', archer: 'idleBow', mage: 'idleStaff', assassin: 'idleDagger' };
 const FALLBACK = { swordsman: 'slashR', archer: 'shoot', mage: 'castFwd', assassin: 'stabR' };
 

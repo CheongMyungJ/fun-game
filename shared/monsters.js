@@ -631,6 +631,29 @@ export const MONSTERS = {
   },
 
   // ---------------------------------------------------------------- 나의 그림자(각성 임무)
+  // 짐수레 무역길의 산적(server/game/caravan.js). 레벨은 땅과 임자에 맞춘다. an 은 사람의 몸짓(client/src/models/bandit.js)
+  bandit: {
+    name: '산적', habit: '한 놈은 싸우지 않고 수레로 달려가 짐을 둘러멥니다. 그놈부터 쫓으세요.', lv: 10, hp: 620, atk: 58, def: 6, xp: 120, gold: [6, 16], speed: 5.2, aggro: 12, leash: 40, radius: 0.6,
+    attacks: [
+      { shape: 'arc', range: 2.6, angle: 120, windup: 0.6, mult: 1, cd: 2.1, trigger: 2.2, recover: 0.45, an: 'slashDown' },
+      { shape: 'circle', rad: 2.5, fwd: 1.6, windup: 0.85, mult: 1.35, cd: 7, trigger: 3, recover: 0.7, an: 'leapSmash' },
+    ],
+    drops: [{ id: 'stone_a', p: 0.05, n: [1, 1] }, { id: 'pot_hp2', p: 0.08, n: [1, 1] }], eq: { p: 0.05, tier: 2 }, look: { arch: 'man', scale: 1 },
+  },
+  bandit_bow: {
+    name: '산적 활잡이', habit: '멀리서 활을 겨눕니다. 옆으로 비켜서며 다가가세요.', lv: 10, hp: 430, atk: 52, def: 4, xp: 120, gold: [6, 16], speed: 4.8, aggro: 14, leash: 40, radius: 0.55,
+    attacks: [{ shape: 'proj', speed: 16, range: 20, rad: 0.6, windup: 0.85, mult: 1, cd: 2.8, trigger: 14, recover: 0.5, an: 'shoot' }],
+    drops: [{ id: 'stone_a', p: 0.05, n: [1, 1] }, { id: 'pot_hp2', p: 0.08, n: [1, 1] }], eq: { p: 0.05, tier: 2 }, look: { arch: 'man', scale: 1 },
+  },
+  bandit_chief: {
+    name: '산적 두령', habit: '큰칼을 어깨 위로 치켜들면 크게 내려찍습니다. 옆으로 굴러 빈틈을 노리세요.', lv: 10, hp: 2300, atk: 74, def: 10, xp: 420, gold: [30, 60], speed: 4.4, aggro: 14, leash: 40, radius: 0.85,
+    attacks: [
+      { shape: 'arc', range: 3.6, angle: 150, windup: 0.7, mult: 1, cd: 2.2, trigger: 3, recover: 0.5, an: 'slashR' },
+      { shape: 'rect', len: 8, wid: 2.4, windup: 1.05, mult: 1.6, cd: 6, trigger: 7, recover: 0.9, whiff: 1.2, an: 'leapSmash' },
+      { shape: 'circle', rad: 4, fwd: 0, windup: 1.0, mult: 1.3, cd: 9, trigger: 3.8, recover: 0.7, an: 'spin' },
+    ],
+    drops: [{ id: 'stone_a', p: 0.3, n: [1, 1] }, { id: 'stone_w', p: 0.2, n: [1, 1] }], eq: { p: 0.25, tier: 2 }, look: { arch: 'man', scale: 1 },
+  },
   // 둘째 무기를 든 내 모습. 체력·공격력·레벨은 싸우는 사람에 맞춰 정한다(server/game/awaken.js 의 shadeDef).
   // an: 이 공격에 쓰는 사람 몸동작. seize: 이 단계에 이르면 무기를 빼앗는다
   shade_swordsman: shade('swordsman', [

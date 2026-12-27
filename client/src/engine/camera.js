@@ -28,7 +28,7 @@ export class FollowCamera {
     this.free = null;           // 캐릭터를 떠나 자유롭게 본다 { x, y, z, yaw, pitch, dist } (집 꾸미기)
     this.arena = null;          // 산만 한 상대와 싸울 때 { far, lift, wide, solid(x, y, z) 몸속인가 }
     this.af = this.al = this.aw = 0;
-    this.look = null;           // 잠깐 정해 둔 곳을 본다 { yaw, pitch, x, z, dist } (들말을 길들일 때)
+    this.look = null;           // 잠깐 정해 둔 곳을 본다 { yaw, pitch, x, z, dist, up 바라보는 높이를 더하거나 뺀 만큼 } (들말을 길들일 때, 길에서 만난 일)
   }
 
   rotate(dx, dy, sens = 1) {
@@ -84,7 +84,8 @@ export class FollowCamera {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const A = this.arena, ak = Math.min(1, dt * 1.6);
     this.af += ((A?.far || 0) - this.af) * ak; this.al += ((A?.lift || 0) - this.al) * ak; this.aw += ((A?.wide || 0) - this.aw) * ak;
-    const lookY = this.ty + 1.55 + this.lift + this.al + this.bl;
+    this.lk = (this.lk || 0) + ((this.look?.up || 0) - (this.lk || 0)) * Math.min(1, dt * 4);
+    const lookY = this.ty + 1.55 + this.lift + this.al + this.bl + this.lk;
     let d = Math.max(3.2, this.dist + this.far + this.af + this.bf);
     const sea = this.sub > 0.5 ? -99 : 0;      // 물속에서는 물낯 아래로 내려갈 수 있다
     // 지형에 파묻히지 않게 거리를 줄인다
@@ -92,7 +93,7 @@ export class FollowCamera {
     for (let i = 0; i < 6; i++) {
       cx = this.tx - fx * cp * d; cz = this.tz - fz * cp * d; cy = lookY + sp * d;
       const g = Math.max(groundAt(cx, cz), sea) + 0.7;
-      if (cy >= g) break;
+      if (cy >= g || this.look?.up) break;      // 낮게 깔린 장면은 다가가지 않고 아래에서 눈높이를 올린다
       d *= 0.82;
     }
     // 건물 뒤로 들어가면 캐릭터가 가려지므로 건물 앞까지만 물러난다
@@ -108,7 +109,7 @@ export class FollowCamera {
       d = this.clip;
       cx = this.tx - fx * cp * d; cz = this.tz - fz * cp * d; cy = lookY + sp * d;
     }
-    cy = Math.max(cy, Math.max(groundAt(cx, cz), sea) + 0.7);
+    const rise = Math.max(0, Math.max(groundAt(cx, cz), sea) + 0.7 - cy), aimY = lookY + (this.look?.up ? rise * 0.85 : 0); cy += rise;
     if (this.sub > 0) cy += (Math.min(cy, Math.max(-0.75, groundAt(cx, cz) + 0.6)) - cy) * this.sub;
     // 반동(용수철)
     if (this.kx || this.kz || this.ky || this.kvx || this.kvz || this.kvy) {
@@ -142,7 +143,7 @@ export class FollowCamera {
     }
     this.curDist = d;
     this.camera.position.set(cx, cy, cz);
-    this.camera.lookAt(this.tx + this.kx * 0.5, lookY + this.ky * 0.5, this.tz + this.kz * 0.5);
+    this.camera.lookAt(this.tx + this.kx * 0.5, aimY + this.ky * 0.5, this.tz + this.kz * 0.5);
     if (roll) this.camera.rotateZ(roll);
     // 시야각 펀치
     if (Math.abs(this.fovKick) > 0.03 || this.wide + this.aw + this.bw > 0.05) {

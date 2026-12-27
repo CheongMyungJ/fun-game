@@ -28,6 +28,7 @@ import { mateWarn } from './mates.js';
 import { tryParry, gainSpirit } from './arts.js';
 import { countDeed } from './deeds.js';
 import { FORM } from '../../shared/forms.js';
+import { vanKill } from './caravan.js';
 import { miriTick, boltKill, resetTrick, popMurk, darken } from './miri.js';
 import { mareRun, mareTick, mareEnd, mareCalm, mareGone, bloom } from './mare.js';
 import { CURSE } from '../../shared/curses.js';
@@ -131,7 +132,7 @@ function findTarget(world, m, range, any = false) {
       if (!validTarget(p)) continue;
       const d = Math.hypot(p.x - m.x, p.z - m.z);
       if (d > bestD) continue;
-      if (!any && !m.run && (p.gather?.soul || p.play)) continue;      // 넋을 달래거나 볼거리에서 노는 사람에게는 먼저 덤비지 않는다(이미 쫓던 놈은 그대로 덤빈다)
+      if (!any && !m.run && (p.gather?.soul || p.play || p.ride?.van)) continue;      // 넋을 달래거나 볼거리에서 노는 사람에게는 먼저 덤비지 않는다(이미 쫓던 놈은 그대로 덤빈다)
       if (!any && p.form && fooled(m, p)) { if (p.form === 'beom' && d < FORM.calm && !m.run && !m.def.sham) m.runUntil = world.now + 1800; continue; }
       bestD = d; best = p;
     }
@@ -679,6 +680,7 @@ export function killMonster(world, m, killer, back = false) {
   if (m.slot) m.slot.respawnAt = now + CORPSE_MS + m.slot.spawn.respawn * 1000;
   if (m.def.elite === 'burst') hazard(world, m, { mult: 1.7, after: true }, m.x, m.z, 4.2, 1.2, new Map());
   if (m.run?.curse?.grudge && !m.onDown && !m.fake) { const g = CURSE.grudge; hazard(world, m, { mult: g.mult, after: true }, m.x, m.z, g.rad, g.delay, new Map()); }
+  if (m.van) vanKill(world, m);
   dismissCalled(world, m);
   if (m.mare) { mareEnd(world, m); mareGone(world, m); }
   if (killer) onKill(world, killer, m);

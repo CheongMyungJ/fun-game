@@ -230,6 +230,7 @@ export class PlayerController {
   // ---------------------------------------------------------- 말 위에서
   // 말은 몸이 향한 쪽으로만 나아간다. 빠를수록 크게 돌고, 뒤로 돌 때는 속도를 늦춘다
   rideStep(dt, moving, mag, cmd) {
+    if (this.ent.horse.van) return this.game.caravan.drive(dt, moving, mag);
     const ent = this.ent, top = this.game.riding.speed();
     let want = 0;
     if (moving) {
@@ -270,7 +271,7 @@ export class PlayerController {
     if (state.room) { this.game.home.collide(x, z, rad, out2); return; }
     resolveCollision(x, z, rad, out2);
     if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], rad, out2);
-    this.game.nm.push(out2, rad); this.game.fest.push(out2, rad);
+    this.game.nm.push(out2, rad); this.game.fest.push(out2, rad); this.game.caravan.push(out2, rad);
     this.game.dun.stage?.push(out2);
   }
   moveBy(dx, dz) {
@@ -501,7 +502,7 @@ export class PlayerController {
   updateInteract() {
     const ent = this.ent;
     let it = null;
-    if (this.game.hands || this.game.acts.on) it = null;
+    if (this.game.hands || this.game.acts.on || ent.horse?.van) it = null;
     else if (state.room) it = this.game.home.interact(ent);
     else if (this.fishing) it = this.fishing.state === 'wait' ? { type: 'reel', label: '거두기', icon: 'hook' } : null;
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
@@ -521,10 +522,11 @@ export class PlayerController {
         if (spot) it = { type: 'fish', spot, label: '낚시', icon: 'hook' };
       }
     }
-    if (this.game.acts.on) it = null;
-    else if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.fest.interact(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
+    if (this.game.acts.on || ent.horse?.van) it = null;
+    else if ((!it || it.type === 'fish') && !this.fishing && !this.game.brush.on) it = this.game.fold.interact(ent) || this.game.nm.interact(ent) || this.game.fest.interact(ent) || this.game.caravan.shop(ent) || this.game.sights.interact(ent) || (!it && this.game.trace.interact(ent)) || it;
     else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
-    if (!it && !this.game.acts.on && !this.fishing && !this.game.hands && !ent.beast) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
+    if (!this.gather && !this.fishing && !this.game.hands && !this.game.acts.on && !ent.beast) it = this.game.caravan.interact(ent) || it;
+    if (!it && !this.game.acts.on && !this.fishing && !this.game.hands && !ent.beast && !ent.horse?.van) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
@@ -538,6 +540,7 @@ export class PlayerController {
     if (it.type === 'fold') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('fold'); return; }
     if (it.type === 'nm') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.nm.open(it.key); return; }
     if (it.type === 'fest') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.fest.open(it.key); return; }
+    if (it.type === 'van') { this.game.caravan.act(it); return; }
     if (it.type === 'sight') { this.attackHeld = false; this.game.sights.act(it); return; }
     if (it.type === 'soul') { if (this.busy() || this.dodge) return; this.attackHeld = false; this.game.riding.off(); this.game.trace.soothe(it.key); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }

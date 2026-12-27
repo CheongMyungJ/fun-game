@@ -32,6 +32,7 @@ import { BUGS, BUG_IDS } from './bugs.js';
 import { POTS, POT_IDS } from './clay.js';
 import { BREWS, JARS, ripe, ripeIn, stirNow } from './brew.js';
 import { ORDER, TRIBUTE, orderTowns } from './orders.js';
+import { VAN, RANKS, STOPS, ROUTE, rankOf } from './caravan.js';
 import { FT, FESTS, gamesOf, leftToday, festDay, nextFest, daysTo } from './festival.js';
 import { josa } from './josa.js';
 
@@ -109,6 +110,11 @@ export const ACTS = [
       if (!w) { const n = nextFest(now); return n ? { k: 'free', t: `다음은 ${FESTS[n.id].name}, ${daysTo(n, now)}일 뒤` } : { k: 'off' }; }
       const F = FESTS[w.id], left = leftToday(S.ft || {}, w.id, now), of = gamesOf(w.id).length * FT.plays + 1, d = festDay(w, now), go = { fest: 1 };
       return { k: left ? 'now' : 'done', t: `${F.name} ${d.n}일째. ${left ? `오늘 받을 복 ${left}가지` : '오늘 받을 복은 다 받았습니다. 놀이는 언제든 됩니다'}`, n: of - left, of, go };
+    } },
+  { id: 'van', lv: VAN.lv, cat: 'play', ic: 'g_van', c: '#ffc25a', name: '짐수레 무역길', line: '소가 끄는 수레에 짐을 싣고 다른 마을까지 몰고 간다. 산적과 길손, 소나기를 넘어 성하게 닿을수록 많이 번다',
+    look(S, now) {
+      const v = S.van || { c: 0, n: 0, d: 0, day: '' }, go = { van: 1 }, t = v.trip; if (t) { const R = ROUTE[t.id]; return { k: 'now', t: `${STOPS[R.a === t.from ? R.b : R.a].name}으로 가던 수레가 길에 서 있습니다`.replace(/([가-힣])으로/, (_, c) => ((c.charCodeAt(0) - 0xac00) % 28 % 8 ? c + '으로' : c + '로')), go }; }
+      const n = Math.min(VAN.paid, v.day === dayKey(now) ? v.d : 0); return { k: !v.n ? 'new' : n < VAN.paid ? 'day' : 'done', t: !v.n ? '짐터에 가서 첫 짐을 실어 보세요' : `${RANKS[rankOf(v.c)].name}. ${n < VAN.paid ? `오늘 신용이 쌓이는 길 ${VAN.paid - n}번 남음` : '오늘 신용은 다 쌓았습니다. 삯은 언제든 받습니다'}`, n, of: VAN.paid, go };
     } },
   { id: 'home', lv: 6, cat: 'life', ic: 'g_home', c: '#f0b070', name: '우리 집', line: '빈집을 고쳐 꾸미고, 텃밭을 가꾸고, 동료에게 일을 맡긴다',
     look(S, now) {

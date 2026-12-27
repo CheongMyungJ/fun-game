@@ -18,6 +18,7 @@ import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
 import { CLEARS } from '@shared/nm/spots.js';
 import { RING, onRing } from '@shared/ring.js';
+import { onVanRoad } from '@shared/caravan.js';
 import { JINE, inJine } from '@shared/jine.js';
 import { jineGround, STONES } from '../models/jineground.js';
 import { ringGround } from '../arena/ground.js';
@@ -285,7 +286,7 @@ export function buildScatter(scene, world3d, { low = false } = {}) {
       const bi = biomeAt(x, z);
       if (DUNGEON_IDS.includes(bi.biome)) continue;
       if (h < 0.9 && bi.biome !== 'marsh') continue;
-      if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z) || nearSight(x, z)) continue;
+      if (nearTown(x, z, 9) || roadDist(x, z) < 4.2 || nearDeck(x, z) || nearStructure(x, z) || nearSight(x, z) || onVanRoad(x, z, 3.4)) continue;
       if (Math.hypot(x - HILL.x, z - HILL.z) < 45 || Math.hypot(x - ALTAR.x, z - ALTAR.z) < ALTAR.r + 12) continue;
       const north = isNorth(z), late = isDusk(z), miri = isMiri(z);
       if (late && Math.hypot(x - FALL.x, z - FALL.z) < FALL.r + 5) continue;

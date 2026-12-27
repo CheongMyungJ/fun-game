@@ -46,7 +46,7 @@ export const dashSec = (h) => HORSE.dash.sec + Math.floor(h.lv / 5) * 0.6;
 // 마구: 자라면서 안장과 치레가 좋아진다. 0 이면 안장 없는 들말
 export const tackOf = (lv) => (lv >= 15 ? 3 : lv >= 7 ? 2 : 1);
 // 남에게 보내는 모습: '털빛.마구'
-export const horseLook = (h) => `${h.c}.${tackOf(h.lv)}`;
+export const horseLook = (h) => (h.van ? h.look : `${h.c}.${tackOf(h.lv)}`);      // 짐수레(caravan.js)는 제 모습 코드를 그대로 쓴다
 
 export function gainHorseXp(h, n) {
   if (h.lv >= HORSE.maxLv) { h.xp = 0; return false; }

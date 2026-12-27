@@ -7,6 +7,7 @@ import { createMonster } from './models/monster.js';
 import { tameBeast } from './models/friendbeast.js';
 import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
 import { createShade } from './models/shade.js';
+import { createBandit } from './models/bandit.js';
 import { createCalf } from './models/calf.js';
 import { growOf } from '@shared/dreamhunt.js';
 import { LAUREL } from '@shared/bimu.js';
@@ -16,6 +17,7 @@ import { createBug } from './models/bugs.js';
 import { createProp, PROPS } from './models/props.js';
 import { ACTS } from '@shared/acts.js';
 import { createHorse } from './models/horse.js';
+import { createVan } from './models/ox.js';
 import { COATS, HORSE_GRADES } from '@shared/horses.js';
 import { MONSTERS, ELITES } from '@shared/monsters.js';
 import { titleOf } from '@shared/deeds.js';
@@ -219,11 +221,11 @@ export class Entities {
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
         const el = ELITES[e.el], lv = e.lv || def.lv;
-        ent.def = def; ent.atk = e.ak || def.atk; ent.mid = e.m; ent.name = e.nm && def.arch === 'part' ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
+        ent.def = def; ent.atk = e.ak || def.atk; ent.mid = e.m; ent.name = e.nm && (def.arch === 'part' || def.look.arch === 'man') ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null; ent.taint = !!def.look.taint;
         const shade = def.look?.arch === 'shade';
-        this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : monsterReady(e.m) ? createMonster(e.m) : new StandIn(def));
+        this._attach(ent, shade ? createShade(def, lookString(state.eq, state.dress, state.face), strHash(state.me.name)) : def.look.arch === 'man' ? createBandit(def, e.id) : monsterReady(e.m) ? createMonster(e.m) : new StandIn(def));
         if (ent.model.standIn) whenMonster(e.m).then(() => this._arrive(ent));
         if (shade) { ent.glow = '#5a3ad0'; ent.glowCore = '#a08aff'; ent.two = 1; if (e.ph) this.setStance(ent, 0); }
         if (e.fm) { ent.form = e.fm; ent.model.setForm?.(e.fm, true); }
@@ -257,12 +259,13 @@ export class Entities {
         else if (e.m.startsWith('m:')) {                    // 몬스터의 모습을 한 길동무(붉은 끈)
           const [mid, sc] = e.m.slice(2).split('*'); ent.mid = mid; ent.mini = +sc || 1; this._attach(ent, monsterReady(ent.mid) ? tameBeast(ent.mid, { red: ent.mid === 'wolf', scale: ent.mini }) : new StandIn(MONSTERS[ent.mid]));
           if (ent.model.standIn) whenMonster(ent.mid).then(() => this._arrive(ent));
-        } else if (e.m === 'laurel') champion(this, ent, e);        // 비무장 문 옆에 선 지난주의 장원
+        } else if (e.m === 'van') { this._attach(ent, createVan(e.lk)); this.game.caravan.park(ent); }
+        else if (e.m === 'laurel') champion(this, ent, e);        // 비무장 문 옆에 선 지난주의 장원
         else {
           this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
-        if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
+        if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp && e.m !== 'van' ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
         if (e.rd) { ent.y = this.floorOf(ent); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
         // 놀이로 푸는 임무의 상대는 사람(n:생김새)이나 짐승(m:몬스터*크기)의 모습으로 선다
@@ -616,7 +619,8 @@ export class Entities {
         if (ent.sink !== undefined && (ent.yOff || 0) !== ent.sink) { const y = ent.yOff || 0, st = dt * (ent.sinkV || (ent.sink < y ? 6 : 16) * Math.max(1, ent.height * 0.5)); ent.yOff = Math.abs(ent.sink - y) <= st ? ent.sink : y + Math.sign(ent.sink - y) * st; }
         const sp = Math.hypot(ent.x - ent.lastX, ent.z - ent.lastZ) / Math.max(dt, 0.001);
         ent.lastX = ent.x; ent.lastZ = ent.z;
-        mover.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
+        if (mover.van) mover.setMove(ent.dead || sp < 0.25 ? 0 : (mover.sp = (mover.sp || 0) + (Math.min(9, sp) - (mover.sp || 0)) * Math.min(1, dt * 8)));
+        else mover.setMove?.(ent.dead || sp < ref * 0.1 ? 0 : clamp(sp / ref, 0, 1));
       }
       if (ent.kind !== 'npc' && ent.kind !== 'n' && ent.kind !== 'o' || ent.isMe) {
         if (ent.hy > 0 || ent.hvy > 0 || ent.fvx || ent.fvz) this._air(ent, dt);
@@ -661,7 +665,7 @@ export class Entities {
             // 다리가 있으면 발이 땅에 닿는 순간에, 없으면 움직인 거리마다
             ent.stepAcc += sd;
             const legs = ent.horse || ent.model, half = legs.legs ? Math.floor(legs.cyc * 2) : -1;
-            if (half < 0 ? ent.stepAcc > 0.9 + ent.radius * 0.9 : half !== ent.stepHalf) {
+            if (!legs.van && (half < 0 ? ent.stepAcc > 0.9 + ent.radius * 0.9 : half !== ent.stepHalf)) {
               ent.stepAcc = 0; ent.stepHalf = half; ent.stepSide = half < 0 ? -ent.stepSide : half ? 1 : -1;
               const dme = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 99, big = ent.horse || ent.kind === 'h';
               if (big && gy > -0.3) this.game.riding.hoof(ent, half, legs.v, dme);
@@ -689,6 +693,7 @@ export class Entities {
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
       if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost && !ent.fake && !(ent.jn && Math.abs(ent.yOff) > 0.4)) {
         if (ent.altY !== undefined) { const g = floorAt(ent.x, ent.z, ent.deck), k = 1 - Math.min(0.75, (ent.y - g) / 26); if (ent.beast !== 'su' && g > -0.2) this.contact.add(ent.x, g, ent.z, 0.62 * k); }
+        else if (ent.horse?.van || ent.model.van) { const s = Math.sin(ent.r), c = Math.cos(ent.r); this.contact.add(ent.x, ent.y, ent.z, 1.1); this.contact.add(ent.x + s * 2.3, ent.y, ent.z + c * 2.3, 0.8); }
         else if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }
         else {
           this.contact.add(ent.x, ent.y, ent.z, ent.kind === 'm' ? 0.35 + ent.radius * 1.1 : 0.48);

@@ -12,6 +12,7 @@ import { setVeil } from './models/util.js';
 import { buzz } from './impact.js';
 import { openPanel, closePanels } from './ui/panels.js';
 import { TameHud } from './ui/tamehud.js';
+import { isVan } from '@shared/caravan.js';
 
 export const myHorse = () => state.horses.list.find((h) => h.id === state.horses.on) || null;
 
@@ -53,6 +54,7 @@ export class Riding {
   // ---------------------------------------------------------- 태우기·내리기 (누구나)
   mount(ent, look, anim = true) {
     if (!ent || (ent.kind !== 'p' && !ent.mate) || !ent.model) return;
+    if (isVan(look)) { this.game.caravan.mount(ent, look, anim); return; }
     const [coat, tack] = look.split('.'), was = ent.horse;
     let horse;
     try { horse = createHorse(COATS[coat] ? coat : 'jeolda', Number(tack) || 1); } catch (e) { console.error('말 만들기 실패', look, e); return; }
@@ -61,7 +63,7 @@ export class Riding {
     horse.group.position.set(ent.x, ent.y, ent.z);
     horse.group.rotation.y = ent.r;
     horse.group.visible = ent.group.visible;
-    if (was) { horse.takeOver(was); was.dispose(); }
+    if (was) { if (was.van) ent.model.setSit?.(null); else horse.takeOver(was); was.dispose(); }
     ent.horse = horse; ent.lift = LIFT; ent.slope ??= 0; ent.olOn = true;
     ent.mountK = anim && !was ? 0 : 1;
     ent.model.stop();
@@ -76,6 +78,7 @@ export class Riding {
   unmount(ent, why = '') {
     const horse = ent?.horse;
     if (!horse) return;
+    if (horse.van) { this.game.caravan.unmount(ent); return; }
     ent.horse = null; ent.lift = 0; ent.dashT = 0; ent.olOn = true;
     const m = ent.model, g = ent.group;
     m.setRide?.(null);
@@ -88,7 +91,7 @@ export class Riding {
     if (ent.isMe) { this.dashUntil = 0; events.emit('ride', null); }
   }
   // 화면에서 사라지는 사람의 말
-  drop(ent) { if (ent.horse) { ent.horse.dispose(); ent.horse = null; ent.lift = 0; } }
+  drop(ent) { if (ent.horse) { if (ent.horse.van) ent.model?.setSit?.(null); ent.horse.dispose(); ent.horse = null; ent.lift = 0; } }
 
   _onRide(m) {
     const ent = this.game.ents.get(m.id);
@@ -101,7 +104,7 @@ export class Riding {
 
   // ---------------------------------------------------------- 매 프레임: 말과 탄 사람
   sit(ent, dt) {
-    const h = ent.horse;
+    const h = ent.horse; if (h.van) { this.game.caravan.sit(ent, dt); return; }
     if (ent.mountK < 1) ent.mountK = Math.min(1, ent.mountK + dt / MOUNT);
     h.update(dt);
     if (ent.mountK < 1) _s.set(ent.x + Math.cos(ent.r) * 0.8, ent.y, ent.z - Math.sin(ent.r) * 0.8);
@@ -109,6 +112,7 @@ export class Riding {
   }
   // 비탈에서는 말의 몸이 땅을 따라 눕는다
   slope(ent, dt) {
+    if (ent.horse?.van) return 0;
     const s = Math.sin(ent.r) * 0.72, c = Math.cos(ent.r) * 0.72, rise = groundAt(ent.x + s, ent.z + c) - groundAt(ent.x - s, ent.z - c);
     const want = Math.abs(rise) > 1.6 ? 0 : -Math.atan(rise / 1.44) * 0.85;
     ent.slope = (ent.slope || 0) + (want - (ent.slope || 0)) * (1 - Math.exp(-dt * 9));
@@ -157,6 +161,7 @@ export class Riding {
   }
   off() { const me = this.game.ents.me; if (!me?.horse) return; net.send({ t: 'ride', on: 0 }); this.unmount(me); this.game.player.landed(); }
   dash() {
+    if (this.game.caravan.on) return this.game.caravan.trot();
     const h = myHorse();
     if (!this.on || !h || serverNow() < this.dashAt) return false;
     if (h.full <= 0) { events.emit('sys', { text: `${josa(h.n, '이')} 배가 고파 달리지 못합니다. ${josa(ITEMS[HORSE.feed].name, '을')} 먹이세요.`, kind: 'warn' }); return false; }
@@ -279,8 +284,8 @@ export class Riding {
       if (l.t > 1.25) { h.dispose(); this.loose.splice(i, 1); }
     }
     // 카메라: 말 위에서는 조금 높고 멀리, 질주하면 시야가 넓어진다
-    const cam = g.cam, on = this.on, k = 1 - Math.exp(-dt * 4), dash = on && this.dashing && g.player.rv > 6;
-    cam.lift += ((on ? 0.72 : 0) - cam.lift) * k; cam.far += ((on ? 1.7 : 0) - cam.far) * k; cam.wide += ((dash ? 9 : on ? 2 : 0) - cam.wide) * k;
+    const cam = g.cam, on = this.on, k = 1 - Math.exp(-dt * 4), van = !!me?.horse?.van, dash = on && !van && this.dashing && g.player.rv > 6;
+    cam.lift += ((van ? 0.85 : on ? 0.72 : 0) - cam.lift) * k; cam.far += ((van ? 2.3 : on ? 1.7 : 0) - cam.far) * k; cam.wide += ((dash ? 9 : van ? (g.caravan.T?.trot ? 7 : 3) : on ? 2 : 0) - cam.wide) * k;
     if (dash && me && (this.windT = (this.windT || 0) - dt) <= 0) { this.windT = 0.16; g.fx.dust(me.x - Math.sin(me.r) * 1.2, me.y, me.z - Math.cos(me.r) * 1.2, { n: 2, size: 0.55, speed: 1.6, dir: [-Math.sin(me.r), -Math.cos(me.r)], life: 0.5 }); }
     if (this.tame && me) {
       const h = g.ents.get(this.tame.id);

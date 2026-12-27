@@ -41,7 +41,7 @@ import { EmoteHud } from './emotehud.js';
 import { openPanel, isPanelOpen, closePanels } from './panels.js';
 import { getMapCanvas, worldToMap } from './mapimage.js';
 import { esc } from '../entities.js';
-import { uiIcon, itemIcon } from './icons.js';
+import { uiIcon, hasUiIcon, itemIcon } from './icons.js';
 import { mark } from './marks.js';
 import { skillArt } from './skillart.js';
 import { playerPic } from './portrait.js';
@@ -1069,7 +1069,7 @@ export class Hud {
     const b = this.q('.act.interact');
     b.classList.toggle('hidden', !it);
     if (!it) return;
-    b.querySelector('.itc').innerHTML = uiIcon(it.icon);
+    b.querySelector('.itc').innerHTML = hasUiIcon(it.icon) ? uiIcon(it.icon) : mark(it.icon);
     b.querySelector('em').textContent = it.label;
     b.classList.toggle('hot', !!it.hot);
   }
@@ -1417,7 +1417,7 @@ export class Hud {
       if (e.def?.ghost || !e.deck !== !me.deck && (e.kind === 'm' || e.kind === 'o')) continue;
       if (e.kind === 'm') { if (!e.dead && !(e.st & (ST_STEALTH | ST_SHAM))) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
-      else if (e.kind === 'e') { if (!e.dead && !e.ghost && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }
+      else if (e.kind === 'e') { if (!e.dead && !e.ghost && e.mid !== 'van' && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }
       else if (e.kind === 'o') { if (e.usable) dot(e.x, e.z, '#ffd84a', 3); }
       else if (e.kind === 'h') dot(e.x, e.z, '#d9a066', 3);
       else if (e.kind === 'npc') dot(e.x, e.z, e.mark === 'ready' || e.mark === 'offer' ? '#ffd84a' : '#f3e6c0', e.mark === 'ready' || e.mark === 'offer' ? 3.6 : 2.6);
@@ -1429,6 +1429,7 @@ export class Hud {
     if (goal && goal.x !== undefined && landAt(goal.z) !== land && !state.run) goal = NPC_BY_ID[ferryman(landNo(me.z), landNo(goal.z), state.quests.done || [])];      // 바다 건너면 뱃사공 쪽을 가리킨다
     if (goal && !dream) edge(goal.x, goal.z, '#ffd23a', 4.5);
     if (!dream && this.game.nm.far() < 520) { const s = this.game.nm.spot; edge(s.x, s.z, '#5fe8f0', 5); }
+    for (const q of this.game.caravan.map(ctx, R, k, me)) edge(...q);
     if (!dream && this.game.fest.far() < 520) edge(FEST.x, FEST.z, FESTS[state.fest.id].c, 5);
     if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향

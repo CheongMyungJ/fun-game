@@ -257,7 +257,7 @@ const ALIAS = {
   p_might: 'fist', p_keen: 'eye', p_spirit: 'flame', p_breath: 'b_wind',
   e_raid: 'boss', e_gold: 'coin', e_seal: 'geumjul',
   c_beom: 'fm_claw',
-  g_story: 'scroll', g_soul: 'wisp', g_teller: 'fan', g_hunt: 'dream', g_insight: 'insight', g_daily: 'calendar', g_fish: 'hook', g_photo: 'camera', g_mates: 'mate', g_chest: 'chest', g_tal: 'brush', g_horse: 'horse', g_trial: 'tiger', g_nm: 'wisp', g_fest: 'fs_hae', g_home: 'home', g_form: 'f_beom', g_event: 'geumjul', g_errand: 'friend', g_dungeon: 'hongsal', g_boss: 'boss', g_guild: 'gate', g_awaken: 'shade', g_deeds: 'medal',
+  g_van: 'ox', g_story: 'scroll', g_soul: 'wisp', g_teller: 'fan', g_hunt: 'dream', g_insight: 'insight', g_daily: 'calendar', g_fish: 'hook', g_photo: 'camera', g_mates: 'mate', g_chest: 'chest', g_tal: 'brush', g_horse: 'horse', g_trial: 'tiger', g_nm: 'wisp', g_fest: 'fs_hae', g_home: 'home', g_form: 'f_beom', g_event: 'geumjul', g_errand: 'friend', g_dungeon: 'hongsal', g_boss: 'boss', g_guild: 'gate', g_awaken: 'shade', g_deeds: 'medal',
   s_weapon: 'c_swordsman', s_head: 'gat', s_face: 'mask', s_body: 'jeogori', s_back: 'cape', s_feet: 'kkotsin', s_acc: 'norigae',
   n_child: 'person', n_lump: 'lump', n_goblin: 'dokkaebi', n_painter: 'brush', n_teller: 'fan', n_elder: 'gat', n_ferry: 'boat', n_tavern: 'gourd', n_smith: 'anvil', n_merchant: 'shop', n_trader: 'scales', n_villager_f: 'herb', n_fisher: 'hook', n_warrior: 'helm', n_shaman: 'b_craft', n_tailor: 'sew', n_groom: 'horse', n_magpie_kid: 'magpie', n_moonferry: 'moonboat', n_oxherd: 'ox', n_starsmith: 'anvil', n_weaver: 'loom', n_starmom: 'pot', n_tteok: 'hamji', n_ropeman: 'dongajul', n_granny: 'f_yeo',
 };

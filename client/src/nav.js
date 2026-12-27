@@ -184,6 +184,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'trial': return roleGoal('trial');
     case 'hunt': return npcGoal(HUNT.npc);
     case 'gogae': return npcGoal('tteok_dusk');
+    case 'van': return game.caravan.goal();
     case 'shadow': return npcGoal(SHADOW.npc);
     case 'swap': case 'elite': return huntGoal(prey());
     case 'kill': return huntGoal(o.target);
@@ -283,6 +284,7 @@ export class Navigator {
     if (to.quest) return this.toQuest(to.quest);
     if (to.nm) { closePanels(); if (state.nmk) { this.game.nm.walk(); return true; } events.emit('sys', { text: this.game.nm.tip(), kind: 'info' }); return false; }
     if (to.fest) { closePanels(); if (!state.fest) { events.emit('sys', { text: this.game.fest.tip(), kind: 'info' }); return false; } if (this.game.fest.far() < 260) this.game.fest.walk(); else this.game.fest.ride(); return true; }
+    if (to.van) { closePanels(); if (state.van.trip) { this.game.caravan.back(); return true; } return this.game.caravan.walk(); }
     if (to.jine) { closePanels(); this.game.jine.go(); return true; }
     if (to.photo) { closePanels(); this.game.photo.open(); return true; }
     if (to.event !== undefined) return this.toEvent(to.event);
