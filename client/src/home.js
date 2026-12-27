@@ -1,5 +1,7 @@
 // 우리 집에서 벌어지는 일: 들고 나기, 벽과 가구에 막히기, 가구·텃밭·동료·말과 어울리기, 앉기. 장면은 engine/home.js, 꾸미기는 ui/decor.js
 //   state.home 내 집(shared/home.js), state.room 지금 들어와 있는 집 { id, n 주인, lv, h 집, ms:[[동료, 정의 단계, 겉모습]], hs:[[말의 겉모습, 이름]], who:[안에 있는 사람] } | null
+import { markCode } from '@shared/gvil.js';
+import { setHomeFlag } from './models/vilwear.js';
 import { openClay } from './ui/clay.js';
 import * as THREE from 'three';
 import { FURN, CROPS, boxOf, grown, ripeAt, canWater, cozyOf } from '@shared/home.js';
@@ -104,6 +106,7 @@ export class Home {
     const { lv, h } = this.view(), items = h?.items || [];
     this.scene.setLevel(lv);
     const dark = new Set(items.map((it, i) => (this.dark.has(it.slice(0, 3).join('|')) ? i : -1)).filter((i) => i >= 0)), key = JSON.stringify([items, h?.pots, [...dark], this.decor.skip]); this.scene.pots = h?.pots;
+    { const em = state.room ? state.room.ge || '' : state.guild?.vil ? markCode(state.guild.vil.em) : ''; if (em !== this.flagEm) { this.flagEm = em; setHomeFlag(em); } }        // 집에 세운 문파 깃대
     if (key !== this.itemKey) { this.itemKey = key; this.scene.setItems(items, { skip: this.decor.skip, dark }); }
     this.scene.setBeds(h?.beds || [], serverNow());
     this.boxes = [...WALLS, [...TROUGH, 0], ...items.filter((it, i) => !FURN[it[0]].soft && i !== this.decor.skip).map(boxOf)];

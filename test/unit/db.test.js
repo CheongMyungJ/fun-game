@@ -295,9 +295,10 @@ async function together(t, db) {
     await db.driver.run('DELETE FROM guild_members WHERE char_id >= 800000');
     await db.guildAdmit(id, cho.id, 'inv');
     await db.guildGrade(id, cho.id, 1);
-    await db.saveGuild({ id, level: 3, xp: 20, week: { k: '2026-12-21', p: [1, 2, 3] } });
+    await db.saveGuild({ id, level: 3, xp: 20, week: { k: '2026-12-21', p: [1, 2, 3] }, vil: { em: [1, 2, 3], lv: { hall: 2 } } });
     const g = await db.loadGuild(id);
     assert.deepEqual([g.level, g.xp, g.week.p, g.members.map((m) => [m.name, m.grade])], [3, 20, [1, 2, 3], [['안나', 2], ['초롱', 1], ['베아', 0]]]);
+    assert.deepEqual([g.vil.em, g.vil.lv.hall, (await db.guildLooks([ann.id, cho.id])).length], [[1, 2, 3], 2, 2]);
     assert.deepEqual((await db.findGuilds('청')).map((x) => [x.name, x.n]), [['청룡문', 3]]);
     assert.equal((await db.findGuilds('%')).length, 0);
     // 문주가 캐릭터를 지우면 장로가 문주가 되고, 마지막 사람이 지우면 문파도 사라진다

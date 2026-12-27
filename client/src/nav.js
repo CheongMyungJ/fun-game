@@ -1,4 +1,5 @@
 // 길 안내: 임무나 지도를 누르면 그곳까지 스스로 걸어가고, 닿으면 할 일을 이어서 한다(대화, 사냥, 채집, 낚시).
+import { VIL, VGATE } from '@shared/gvil.js';
 import { innAt } from '@shared/tavern.js';
 import { josa } from '@shared/josa.js';
 import { SPAWNS, NPCS, NPC_BY_ID, NODE_TYPES, ZONES, npcPlace, TOWN_BY_ID, LAKE, DECKS, ICE, NORTH, DUSK, MIRI, FERRY, isNorth, landNo, landOpen, ferryman, fishingSpotAt, generateNodes, terrainHeight, inTown } from '@shared/world.js';
@@ -190,6 +191,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'hunt': return npcGoal(HUNT.npc);
     case 'gogae': return npcGoal('tteok_dusk');
     case 'van': return game.caravan.goal();
+    case 'gvil': return { type: 'point', x: VIL.x, z: VIL.z + VGATE.out, r: 3, label: '문파 마을', area: '' };
     case 'shadow': return npcGoal(SHADOW.npc);
     case 'swap': case 'elite': return huntGoal(prey());
     case 'kill': return huntGoal(o.target);
@@ -308,7 +310,7 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.run?.pro) return;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run?.gv ? '마을에 있는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'tale') { this.game.tale.talk(goal.mate); return true; }                 // 동료 이야기의 마무리는 곁의 동료와
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다

@@ -9,6 +9,8 @@ import { buildAction } from '../../shared/growth.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { RUN_SPEED, DODGE, COMBAT } from '../../shared/constants.js';
 import { walkable, inTown } from '../../shared/world.js';
+import { VIL, vilWalk } from '../../shared/gvil.js';
+import { vilSeats } from './gvil.js';
 import { insideSolid } from '../../shared/collision.js';
 import { inShape } from '../../shared/geom.js';
 import { dunWalk } from '../../shared/dungeons.js';
@@ -169,6 +171,7 @@ function wanted(p) {
   if (!p.mates.on.length) return [];
   if (p.room) return [];                         // 집에서는 저마다 쉰다(home.js)
   if (!p.run) return p.mates.on.slice(0, 1);
+  if (p.run.gv) return p.mates.on.slice(0, vilSeats(p.run, p));
   if (!p.run.dun) return [];                     // 산군의 시련은 순위를 겨루는 곳이라 들어오지 못한다
   const here = p.run.mem.filter((x) => x.p), i = here.findIndex((x) => x.p === p);
   return p.mates.on.slice(0, mateSeats(here.length)[i] || 0);
@@ -233,7 +236,7 @@ function rise(world, e) {
 }
 
 // ---------------------------------------------------------------- 걷기
-const canStand = (e, x, z) => (e.run?.dun ? dunWalk(e.run.dun, e.run.open, x, z, 0.3) && titanWalk(e.run.tt, onTop(e), x, z, 0.35) : walkable(x, z) && !insideSolid(x, z, 0.35));
+const canStand = (e, x, z) => (e.run?.dun ? dunWalk(e.run.dun, e.run.open, x, z, 0.3) && titanWalk(e.run.tt, onTop(e), x, z, 0.35) : walkable(x, z) && !insideSolid(x, z, 0.35) && (!e.run?.gv || vilWalk(e.run.gv.g.vil, x - VIL.x, z - VIL.z, 0.3)));
 function halt(world, e, r = e.r) {
   if (!e.mv && Math.abs(normAngle(r - e.r)) < 0.06) return;
   e.mv = 0; e.r = r;
@@ -311,6 +314,7 @@ function foes(world, e) {
   const p = e.p, out = [];
   for (const m of monstersNear(world, e, p.x, p.z, p.jineIn ? 30 : SIGHT)) {
     if (m.state === 'idle' || m.state === 'return' || m.diving) continue;
+    if (m.spar) continue;      // 연무장의 허수아비
     if (e.run || m.jine || m.sc || m.target === p.id || m.dmgBy.has(p.id) || p.band.some((b) => b.id === m.target)) out.push(m);
   }
   return out;

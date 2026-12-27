@@ -10,6 +10,7 @@ import { BUILD as TOWN } from './structures.js';
 import { twisted, frayed } from './dusk.js';
 import { LATE_PROPS, lateBuild } from './lateprops.js';
 import { MIRI_PROPS, miriBuild } from './miriprops.js';
+import { GV_PROPS, gvBuild } from '../gv/props.js';
 import { createMonster } from './monster.js';
 import { makeCrow, flyCrow, straws } from '../reedfx.js';
 
@@ -66,6 +67,7 @@ export const PROPS = {
   rope_bad: { name: '동아줄', rad: 1.2, verb: '잡고 오르기', doing: '줄을 당겨 보는 중…', icon: 'hand' },
   ...MIRI_PROPS,
   ...LATE_PROPS,
+  ...GV_PROPS,
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
   icewall: { rad: 1 },
@@ -86,22 +88,24 @@ export function part(key, fn, line = true) {
   if (e.g) o.add(new THREE.Mesh(e.g, glowMaterial()));
   return o;
 }
-const add = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-// 불꽃: 겹친 물방울 셋이 흔들린다
-let flameGeo = null;
-export function flame(size = 1) {
-  if (!flameGeo) {
-    const p = [[0.0, 0], [0.2, 0.06], [0.26, 0.2], [0.2, 0.42], [0.1, 0.66], [0, 0.92]].map(([x, y]) => new THREE.Vector2(x, y));
-    flameGeo = new THREE.LatheGeometry(p, 9);
-    const pos = flameGeo.attributes.position, col = new Float32Array(pos.count * 3), a = new THREE.Color('#ffd060'), b = new THREE.Color('#ff4a12'), c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) { c.copy(a).lerp(b, Math.min(1, pos.getY(i) / 0.8)).multiplyScalar(0.9 - pos.getY(i) * 0.5); col.set([c.r, c.g, c.b], i * 3); }
-    flameGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+// 불꽃: 붉은 겉불 세 갈래 위에 노란 속불을 겹친다. 눈밭처럼 환한 데서도 하얗게 타지 않게 겉불은 그대로 칠하고, 혀 모양은 결마다 비틀린다
+const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.94, depthWrite: false }), flameGeos = [];
+function flameGeoOf(kind) {
+  if (flameGeos[kind]) return flameGeos[kind];
+  const rows = [[0.02, 0], [0.19, 0.05], [0.265, 0.17], [0.235, 0.33], [0.16, 0.5], [0.085, 0.68], [0.03, 0.84], [0, 0.95]], g = new THREE.LatheGeometry(rows.map(([x, y]) => new THREE.Vector2(x, y)), 12), pos = g.attributes.position, col = new Float32Array(pos.count * 3), [lo, mid, hi] = [['#ff9a26', '#ff6a1c', '#e23a14'], ['#fff0a8', '#ffcf4a', '#ff9a2a']][kind].map((v) => new THREE.Color(v)), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(x, z), u = Math.min(1, y / 0.9), r = Math.hypot(x, z) * (1 + 0.2 * Math.sin(a * 3 + y * 7) * u), tw = y * 1.1;
+    pos.setXYZ(i, Math.sin(a + tw) * r + Math.sin(y * 4.2) * 0.07 * u, y, Math.cos(a + tw) * r); c.copy(lo).lerp(mid, Math.min(1, u * 2)); if (u > 0.5) c.lerp(hi, (u - 0.5) * 2); col.set([c.r, c.g, c.b], i * 3);
   }
-  const g = new THREE.Group(), ms = [0, 1, 2].map((i) => { const m = new THREE.Mesh(flameGeo, add); m.position.set(Math.sin(i * 2.1) * 0.07 * (i ? 1 : 0), 0, Math.cos(i * 2.1) * 0.07 * (i ? 1 : 0)); g.add(m); return m; });
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return (flameGeos[kind] = g);
+}
+export function flame(size = 1) {
+  // [갈래, x, z, 굵기, 키, 도는 각]
+  const g = new THREE.Group(), ms = [[0, 0, 0, 1, 1, 0], [0, 0.13, 0.05, 0.6, 0.66, 2.2], [0, -0.1, -0.09, 0.56, 0.58, 4.1], [1, 0, 0.02, 0.6, 0.62, 1]].map(([k, x, z, w, h, a], i) => { const m = new THREE.Mesh(flameGeoOf(k), flameMat); m.position.set(x, 0, z); m.rotation.y = a; m.renderOrder = 4 + i; g.add(m); return [m, w, h]; });
   let t = Math.random() * 9;
   g.scale.setScalar(size); g.userData.k = 1;
-  g.userData.tick = (dt) => { t += dt; ms.forEach((m, i) => { const w = 0.85 + 0.2 * Math.sin(t * (9 + i * 3) + i * 2); m.scale.set((1 - i * 0.2) * (1.1 - w * 0.12), (1 - i * 0.16) * w, 1 - i * 0.2); m.rotation.z = Math.sin(t * (5 + i) + i) * 0.1; }); };
-  return g;
+  g.userData.tick = (dt) => { t += dt; ms.forEach(([m, w, h], i) => { const q = 0.9 + 0.14 * Math.sin(t * (8 + i * 2.6) + i * 2) + 0.06 * Math.sin(t * 17 + i); m.scale.set(w * (1.12 - q * 0.12), h * q, w * (1.12 - q * 0.12)); m.rotation.z = Math.sin(t * (4.4 + i) + i) * 0.12; m.rotation.y += dt * (i % 2 ? 1.6 : -1.3); }); };
+  g.userData.tick(0); return g;
 }
 // 바닥에 깔리는 빛 고리
 let glowTex = null;
@@ -719,6 +723,6 @@ const BUILD = {
     return { group: g, height: 2.5, update(dt) { f.userData.tick(dt); f.scale.setScalar(0.35 + on * 0.65); if (on && G && (tick -= dt) < 0) { tick = 0.24; G.fx.smoke(E.x, E.y + 2.4, E.z - 0.5, { n: 1 }); } }, setState(s, now, game, ent) { G = game; E = ent; if (s && !on && !now) game.sfx.play('ignite'); on = s ? 1 : 0; }, dispose() {} };
   },
 };
-Object.assign(BUILD, miriBuild({ part, clue, halo, burst, near }), lateBuild({ part, clue }));
+Object.assign(BUILD, miriBuild({ part, clue, halo, burst, near }), lateBuild({ part, clue }), gvBuild({ part, halo, flame }));
 export const PROP_IDS = Object.keys(BUILD);
 export function createProp(type) { return BUILD[type](); }

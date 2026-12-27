@@ -3,6 +3,7 @@ import { partyOf, partyPlayers } from './party.js';
 
 // 지금 들어갈 수 없는 까닭(없으면 빈 글)
 export function cannotEnter(world, p, minLv) {
+  if (p.run?.gv) return '문파 마을에서 나온 뒤에 들어갈 수 있습니다.';
   if (p.run) return '이미 다른 곳에 도전하고 있습니다.';
   if (p.room) return '집에서 나온 뒤에 들어갈 수 있습니다.';
   if (p.lv < minLv) return `레벨 ${minLv}부터 도전할 수 있습니다.`;

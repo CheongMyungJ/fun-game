@@ -17,6 +17,7 @@ import { priceAt } from '../../shared/orders.js';
 import { HAGGLE, RAISE, closing, moodOf, newHaggle, raise } from '../../shared/haggle.js';
 import { josa } from '../../shared/josa.js';
 import { atStation } from './home.js';
+import { vilStation } from './gvil.js';
 import { isInt } from './util.js';
 
 const SELL_ROLES = ['shop', 'forge', 'cook', 'fish', 'trade'];
@@ -200,7 +201,7 @@ function removeByTag(inv, tag, n) {
 export function handleCraft(world, p, msg) {
   const rec = typeof msg.recipe === 'string' && Object.hasOwn(RECIPE_BY_ID, msg.recipe) ? RECIPE_BY_ID[msg.recipe] : null;
   if (!rec) return;
-  if (msg.npc === 'home') { if (!atStation(p, rec.station)) return world.sys(p, '작업대에 더 가까이 가세요.', 'warn'); } else {
+  if (msg.npc === 'vil') { if (!vilStation(p, rec.station)) return world.sys(p, '대장간에 더 가까이 가세요.', 'warn'); } else if (msg.npc === 'home') { if (!atStation(p, rec.station)) return world.sys(p, '작업대에 더 가까이 가세요.', 'warn'); } else {
     const npc = nearNpc(world, p, msg.npc);
     if (!npc || !npc.roles.includes(rec.station)) return;
   }

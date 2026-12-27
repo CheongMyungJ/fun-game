@@ -1,4 +1,7 @@
 // 엔티티 관리: 플레이어, 몬스터, 채집지, NPC. 보간·애니메이션·이름표.
+import { PUPIL_LOOK } from './models/vilwear.js';
+import { markCode, markFrom } from '@shared/gvil.js';
+import { markSvg } from './gv/emblem.js';
 import * as THREE from 'three';
 import { createCharacter, sameBody, bodyReady } from './models/character.js';
 import { glide } from './glide.js';
@@ -97,6 +100,8 @@ class ContactShadows {
 let lump = null;
 const lumpGeo = () => (lump ||= new Builder().orb(0.36, '#f0a088', { scale: [1, 1.06, 0.96], color2: '#ffd2b8' }, 16, 12).orb(0.1, '#ffe6d6', { pos: [0.12, 0.16, 0.24], scale: [1, 0.7, 0.5] }, 8, 6).build());
 
+// 문파 이름 앞의 작은 문장
+const flagTag = (code) => { const e = markFrom(code); return code && e ? `<i class="pl-em">${markSvg(e, { rx: 5 })}</i>` : ''; };
 export class Entities {
   constructor(game) {
     this.game = game;
@@ -143,6 +148,7 @@ export class Entities {
   }
 
   _attach(ent, model) {
+    if (ent.ge) model.setFlag?.(markFrom(ent.ge));
     ent.model = model;
     ent.group = model.group;
     model.inWorld = true;                 // 걸음을 실제로 움직인 거리에 맞춘다
@@ -184,8 +190,8 @@ export class Entities {
     ent.x = ent.tx = me.x; ent.z = ent.tz = me.z; ent.r = ent.tr = me.r || 0;
     ent.hp = me.hp; ent.mhp = me.mhp;
     ent.look = ent.wantLook = lookString(state.eq, state.dress, state.face);
-    this._attach(ent, createCharacter({ classId: me.classId, look: ent.look, seed: strHash(me.name) }));
-    ent.plate = this._plate('p-me', `<div class="pl-name">${esc(me.name)}</div><div class="pl-gn">${esc(state.guild?.n || '')}</div>`);
+    ent.gn = state.guild?.n || ''; ent.ge = state.guild ? markCode(state.guild.vil.em) : ''; this._attach(ent, createCharacter({ classId: me.classId, look: ent.look, seed: strHash(me.name) }));
+    ent.plate = this._plate('p-me', `<div class="pl-name">${esc(me.name)}</div><div class="pl-gn">${flagTag(state.guild ? markCode(state.guild.vil.em) : '')}${esc(state.guild?.n || '')}</div>`);
     this.map.set(ent.id, ent);
     this.me = ent;
     if (me.dead) { ent.dead = true; ent.model.setDead(true); }
@@ -199,13 +205,13 @@ export class Entities {
     ent.hp = e.hp ?? 1; ent.mhp = e.mhp ?? 1; ent.st = e.st || 0; ent.deck = !!e.up && e.k !== 'n';
     try {
       if (e.k === 'p') {
-        ent.name = e.n; ent.classId = e.c; ent.lv = e.lv;
+        ent.name = e.n; ent.classId = e.c; ent.lv = e.lv; ent.gn = e.gn; ent.ge = e.ge;
         // 처음 보는 차림은 만드는 데 시간이 걸린다. 기본 차림으로 먼저 세우고 한 틀에 하나씩 갈아입힌다
         const seed = strHash(e.n), lk = e.lk || '', ready = bodyReady({ classId: e.c, look: lk, seed });
         ent.wantLook = lk; ent.look = ready ? lk : lk.split('.')[0];
         ent.two = e.w ? 1 : 0;
         this._attach(ent, createCharacter({ classId: e.c, look: ent.look, seed, two: ent.two }));
-        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${LAUREL[e.bk - 1] ? `<i class="pl-lau l${e.bk}">${LAUREL[e.bk - 1].name}</i>` : ''}${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
+        ent.plate = this._plate('p-player', `<div class="pl-ti">${titleOf(e.ti)?.name || ''}</div><div class="pl-name">${LAUREL[e.bk - 1] ? `<i class="pl-lau l${e.bk}">${LAUREL[e.bk - 1].name}</i>` : ''}${esc(e.n)} <span>Lv.${e.lv}</span></div><div class="pl-gn">${flagTag(e.gn ? e.ge : '')}${esc(e.gn || '')}</div><div class="pl-hp"><b></b><i></i></div>`);
         ent.plate.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
         if (e.rd) this.game.riding.mount(ent, e.rd, false);
         if (e.inn) this.game.inn.seat(ent, ...e.inn);
@@ -232,9 +238,9 @@ export class Entities {
         this._bear(ent, true);
         if (e.sm) { ent.small = true; ent.radius *= 0.62; ent.height *= 0.62; ent.group.scale.multiplyScalar(0.62); }
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
-        const diff = lv - (state.me?.lv || 1);
+        const diff = ent.mid === 'gv_dummy' ? 0 : lv - (state.me?.lv || 1);
         const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
-        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name} <span>Lv.${lv}</span></div><div class="pl-hp"><b></b><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
+        ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name}${e.k === 'gv_dummy' || ent.mid === 'gv_dummy' ? '' : ` <span>Lv.${lv}</span>`}</div><div class="pl-hp"><b></b><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
         if (el) ent.plate.style.setProperty('--ec', el.color);
         if (def.ghost) { ent.plate.remove(); ent.plate = null; }
         if (ent.strong) this.setPoise(ent, e.po || 0);
@@ -262,7 +268,7 @@ export class Entities {
         } else if (e.m === 'van') { this._attach(ent, createVan(e.lk)); this.game.caravan.park(ent); }
         else if (e.m === 'laurel') champion(this, ent, e);        // 비무장 문 옆에 선 지난주의 장원
         else {
-          this._attach(ent, createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
+          this._attach(ent, PUPIL_LOOK[e.nl] ? createCharacter({ classId: e.c, look: PUPIL_LOOK[e.nl], seed: 3 }) : createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
         if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp && e.m !== 'van' ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
@@ -270,7 +276,7 @@ export class Entities {
       } else if (e.k === 'o') {
         // 놀이로 푸는 임무의 상대는 사람(n:생김새)이나 짐승(m:몬스터*크기)의 모습으로 선다
         const bug = e.m.startsWith('b:') ? e.m.slice(2) : '', who = e.m.startsWith('n:') || e.m.startsWith('m:'), A = ACTS[e.ak], base = bug ? { rad: 0.3, verb: '잡기', icon: 'net' } : who ? { rad: 0.7, solid: 0.45 } : PROPS[e.m], look = A ? { ...base, verb: A.verb, icon: A.icon, doing: '' } : base;
-        ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.name || ''; ent.radius = look.rad || 0.8;
+        ent.look = look; ent.mid = e.m; ent.s = e.s; ent.usable = !!e.u; ent.name = e.n || look.names?.(e.s) || look.name || ''; ent.radius = look.rad || 0.8;
         if (who && e.m[0] === 'n') { this._attach(ent, createCharacter({ classId: 'swordsman', npcLook: e.m.slice(2), seed: strHash(e.n || 'x') })); ent.model._stow?.(true); }
         else if (who) { const [mid, sc] = e.m.slice(2).split('*'); ent.mini = +sc || 1; ent.mon = mid; this._attach(ent, monsterReady(mid) ? tameBeast(mid, { red: false, scale: ent.mini }) : new StandIn(MONSTERS[mid])); if (ent.model.standIn) whenMonster(mid).then(() => this._arrive(ent)); }
         else this._attach(ent, bug ? createBug(bug) : createProp(e.m));
@@ -304,6 +310,7 @@ export class Entities {
     let model;
     try { model = createCharacter({ classId: ent.classId, look: lk, seed, two: ent.two }); } catch (e) { console.error('겉모습 바꾸기 실패', lk, e); return; }
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; ent.tipPrev = null; }
+    model.setFlag?.(markFrom(ent.ge));
     const g = model.group, o = old.group;
     model.inWorld = true;
     g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.copy(o.scale); g.visible = o.visible;
@@ -424,7 +431,7 @@ export class Entities {
   // 끊을 수 있는 큰 기술을 모으는 동안 이름표 위에 '끊기!' 를 띄운다
   setCut(ent, sec) { ent.cutUntil = sec ? this.clock + sec : 0; ent.plate?.classList.toggle('cuttable', sec > 0); }
   setMood(ent, sec) { ent.moodUntil = this.clock + sec; ent.moodT = 0; ent.plate?.classList.add('mad'); }
-  setProp(ent, s, usable) { ent.s = s; ent.usable = usable; ent.model.setState?.(s, false, this.game, ent); }
+  setProp(ent, s, usable) { ent.s = s; ent.usable = usable; if (ent.look?.names && ent.plate) ent.plate.querySelector('.pl-name').textContent = ent.name = ent.look.names(s); ent.model.setState?.(s, false, this.game, ent); }
   setHp(ent, hp) {
     ent.hp = hp; this._setHpBar(ent); ent.showHpUntil = this.clock + 6;
     const el = ent.kind === 'm' && ent.plate?.querySelector('.pl-hp');
@@ -470,7 +477,7 @@ export class Entities {
   // 주인이 사라져도 이어지는 연출
   later(delay, fn) { this.pending.push({ at: this.clock + delay, fn }); }
 
-  setGuild(ent, gn) { const el = ent.plate?.querySelector('.pl-gn'); if (el) el.textContent = gn || ''; }
+  setGuild(ent, gn = ent.gn, ge = ent.ge) { ent.gn = gn; ent.ge = ge; (ent.human || ent.model)?.setFlag?.(markFrom(ge)); const el = ent.plate?.querySelector('.pl-gn'); if (el) el.innerHTML = (gn ? flagTag(ge) : '') + esc(gn || ''); }
   setTitle(ent, ti) { const el = ent.plate?.querySelector('.pl-ti'); if (el) el.textContent = titleOf(ti)?.name || ''; }
 
   // ---------------------------------------------------------- 타격감 (보이는 것만 바꾼다. 실제 위치·판정은 그대로)
@@ -822,7 +829,7 @@ export class Entities {
     let best = null, bestScore = Infinity;
     const duel = state.duel;
     for (const ent of this.map.values()) {
-      if (ent.dead || ent.isMe) continue;
+      if (ent.dead || ent.isMe || ent.mid === 'gv_dummy' && state.run?.raid) continue;
       const hostile = this.canHit(ent) || (ent.kind === 'p' && duel && (duel.a === ent.id || duel.b === ent.id) && !(ent.st & ST_STEALTH));
       if (!hostile) continue;
       const dx = ent.x - x, dz = ent.z - z;

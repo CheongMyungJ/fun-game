@@ -1,6 +1,7 @@
 // 문파: 세우기, 들이기, 직위, 주간 의뢰와 문파 레벨.
 // 문파원이 하나라도 접속해 있는 문파만 메모리에 둔다. 사람이 드나드는 일은 DB 에 먼저 적고, 의뢰 진척은 모아 두었다가 가끔 적는다.
 import { GUILD, GUILD_NAME_RE, GUILD_KEYS, QUEST_XP, ALL_XP, addGuildXp, guildQuests } from '../../shared/guild.js';
+import { cleanVil, packVil, markCode } from '../../shared/gvil.js';
 import { weekKey } from '../../shared/trial.js';
 import { josa } from '../../shared/josa.js';
 import { NAME_RE } from '../../shared/protocol.js';
@@ -10,6 +11,7 @@ import { findOnline } from './social.js';
 import { later, refuse, tooFast } from './later.js';
 import { newOp } from './mail.js';
 import { recalc } from './player.js';
+import { closeVil } from './gvil.js';
 import { isInt } from './util.js';
 
 const SAVE_MS = 15000, IDLE_MS = 60000, WEEK_MS = 2500;
@@ -24,15 +26,16 @@ const WORDS = {
 // ---------------------------------------------------------------- 메모리에 둔 문파
 // g: { id, name, note, level, xp, week, qs: 이번 주 의뢰, m: Map(캐릭터 id → 사람), asks: Map, tail: 차례를 지키는 줄 }
 export const guildPlayers = (world, g) => [...g.m.keys()].map((id) => world.byChar.get(id)).filter((q) => q && q.guild === g);
-const say = (world, g, text, kind = 'info') => { for (const q of guildPlayers(world, g)) world.sys(q, text, kind); };
-const gradeOf = (g, p) => g.m.get(p.charId)?.grade ?? -1;
+export const guildSay = (world, g, text, kind = 'info') => { for (const q of guildPlayers(world, g)) world.sys(q, text, kind); };
+const say = guildSay;
+export const gradeOf = (g, p) => g.m.get(p.charId)?.grade ?? -1;
 
 function fill(g, row) {
   Object.assign(g, { name: row.name, note: row.note });
   g.m = new Map(row.members.map((x) => [x.id, x]));
   g.asks = new Map(row.asks.map((x) => [x.id, x]));
 }
-async function getGuild(world, id) {
+export async function getGuild(world, id) {
   const have = world.guilds.get(id);
   if (have) { have.idleAt = world.now; return have; }
   let job = world.guildLoads.get(id);
@@ -40,7 +43,7 @@ async function getGuild(world, id) {
     job = (async () => {
       const row = await world.db.loadGuild(id);
       if (!row) return null;
-      const g = { id, level: row.level, xp: row.xp, week: cleanWeek(row.week), qs: [], tail: Promise.resolve(), idleAt: world.now, dirty: false, saveAt: 0, weekSent: 0, weekNew: false };
+      const g = { id, level: row.level, xp: row.xp, week: cleanWeek(row.week), vil: cleanVil(row.vil, row.name), vrun: null, qs: [], tail: Promise.resolve(), idleAt: world.now, dirty: false, saveAt: 0, weekSent: 0, weekNew: false };
       fill(g, row);
       rollWeek(world, g);
       world.guilds.set(id, g);
@@ -66,7 +69,7 @@ function cleanWeek(w) {
 }
 function rollWeek(world, g) {
   const k = weekKey(world.now), size = Math.max(1, g.m.size);
-  if (g.week.k !== k) { g.week = { k, s: size, p: [0, 0, 0], c: [0, 0, 0], by: {} }; g.dirty = true; g.weekNew = true; } else if (size > g.week.s) { g.week.s = size; g.dirty = true; g.weekNew = true; } else if (g.qs.length) return;
+  if (g.week.k !== k) { g.week = { k, s: size, p: [0, 0, 0], c: [0, 0, 0], by: {} }; g.vil.spar = []; g.dirty = true; g.weekNew = true; } else if (size > g.week.s) { g.week.s = size; g.dirty = true; g.weekNew = true; } else if (g.qs.length) return;
   g.qs = guildQuests(g.week.k, g.week.s);
 }
 
@@ -85,17 +88,23 @@ export function guildCredit(world, p, key, n = 1) {
     if (w.p[i] >= q.n) finish(world, g, i);
   });
 }
-function finish(world, g, i) {
-  const w = g.week;
-  w.c[i] = 1;
-  const all = w.c.every(Boolean), up = addGuildXp(g, QUEST_XP + (all ? ALL_XP : 0));
-  say(world, g, `문파 의뢰 「${g.qs[i].name}」 완료!${all ? ' 이번 주 의뢰를 모두 해냈습니다.' : ''}`, 'good');
+// 문파 경험치를 더하고, 레벨이 오르면 알린다
+export function guildXp(world, g, xp) {
+  const up = addGuildXp(g, xp);
+  g.dirty = true;
   if (up) {
     say(world, g, `문파 레벨이 ${josa(g.level, '이')} 되었습니다! 문파원 모두 경험치와 엽전을 ${g.level}% 더 얻습니다.`, 'good');
     for (const q of guildPlayers(world, g)) { recalc(q); world.sendStats(q); }
   }
-  g.saveAt = 0;   // 끝낸 의뢰는 바로 적는다
   sendWeek(world, g);
+}
+function finish(world, g, i) {
+  const w = g.week;
+  w.c[i] = 1;
+  const all = w.c.every(Boolean);
+  say(world, g, `문파 의뢰 「${g.qs[i].name}」 완료!${all ? ' 이번 주 의뢰를 모두 해냈습니다.' : ''}`, 'good');
+  guildXp(world, g, QUEST_XP + (all ? ALL_XP : 0));
+  g.saveAt = 0;   // 끝낸 의뢰는 바로 적는다
 }
 
 // ---------------------------------------------------------------- 알리기
@@ -107,7 +116,7 @@ function guildMsg(world, g, p) {
     g: {
       id: g.id, n: g.name, note: g.note, lv: g.level, xp: g.xp, wk: weekOut(g), me,
       m: [...g.m.values()].map((x) => { const q = world.byChar.get(x.id); return { ...brief(x), lv: q ? q.lv : x.lv, g: x.grade, on: q ? 1 : 0, seen: x.seen, by: Math.round(g.week.by[x.id] || 0) }; }),
-      asks: me >= 1 ? [...g.asks.values()].map(brief) : [],
+      asks: me >= 1 ? [...g.asks.values()].map(brief) : [], vil: packVil(g),
     },
   };
 }
@@ -130,7 +139,7 @@ async function loadJoins(world, p) {
 function changed(world, p) {
   recalc(p);
   world.sendStats(p);
-  world.sendNear(p, { t: 'look', id: p.id, gn: p.guild?.name || '' }, p);
+  world.sendNear(p, { t: 'look', id: p.id, gn: p.guild?.name || '', ge: p.guild ? markCode(p.guild.vil.em) : '' }, p);
 }
 function attach(world, p, g) {
   if (p.gone || p.guild === g || !g.m.has(p.charId)) return;
@@ -184,7 +193,7 @@ export function updateGuilds(world, now) {
     rollWeek(world, g);
     if (g.weekNew && now - g.weekSent > WEEK_MS) sendWeek(world, g);
     if (g.dirty && now >= g.saveAt) save(world, g);
-    if (guildPlayers(world, g).length) g.idleAt = now;
+    if (g.vrun || guildPlayers(world, g).length) g.idleAt = now;
     else if (!g.dirty && now - g.idleAt > IDLE_MS) world.guilds.delete(g.id);
   }
 }
@@ -384,6 +393,7 @@ export function handleGuildEnd(world, p) {
   act(world, p, '문파 해산', 2, async (g) => {
     if (g.m.size > 1) throw new Refused('last');
     await world.db.guildEnd(g.id);
+    closeVil(world, g, '문파가 해산되어 마을을 비웠습니다.');
     world.guilds.delete(g.id);
     g.dirty = false;
     detach(world, g, p.charId, `「${g.name}」 문파를 해산했습니다.`);

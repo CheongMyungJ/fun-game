@@ -10,6 +10,7 @@ import { cleanInsight } from '../../shared/insight.js';
 import { handleHunt } from './dreamhunt.js';
 import { leaveTrial } from './trial.js';
 import { gogaeCheat } from './gogae.js';
+import { vilCheat } from './gvil.js';
 import { SPOTS, cleanNm, toWorld as marketAt } from '../../shared/nightmarket.js';
 import { ST_SHADE, ST_LUMP } from '../../shared/protocol.js';
 import { spotNow, updateNight } from './nightmarket.js';
@@ -149,6 +150,7 @@ function cheat(world, p, cmd, a) {
       if (p.room && isNum(Number(a[0])) && isNum(Number(a[1]))) { world.teleport(p, ...toWorld(Number(a[0]), Number(a[1]))); break; }        // 집에서는 집터 안의 자리
       const x = Number(a[0]), z = Number(a[1]);
       if (p.run?.dun && isNum(x) && isNum(z) && dunWalk(p.run.dun, p.run.open, x, z, 0.5)) { world.teleport(p, x, z); break; }
+      if (p.run?.gv && isNum(x) && isNum(z)) { world.teleport(p, x, z, undefined, p.grid); break; }
       if (p.dead || p.grid || !isNum(x) || !isNum(z) || !(walkable(x, z) || p.form && formCan(p.form, landNo(z), x, z))) return world.sys(p, '갈 수 없는 곳입니다.', 'warn');
       world.teleport(p, x, z);
       break;
@@ -233,6 +235,7 @@ function cheat(world, p, cmd, a) {
       cast(world, m, a[0]); break;
     }
     case 'van': vanCheat(world, p, a); break;          // /van [길] [1 샛길]: 짐을 실어 바로 떠난다. 길 위에서는 foe stuck rain guest toll ox find [n], d 미터, end. /van c n: 신용 n. /van r: 오늘 셈을 비운다
+    case 'gvil': vilCheat(world, p, a); break;         // /gvil [in|full 급|lv 건물 급|on 건물|fill 몫|raid 단계|wave|win|lose|best n|merit n|beans n|day]
     case 'gogae': gogaeCheat(world, p, a); break;      // /gogae [k]: k 째 고개부터. 안에서는 clear, cu 저주 겹, tteok n, end
     case 'jine': {        // /jine: 지네골에서 천 마디 지네를 깨운다. /jine 공격: 그 공격을 시킨다. /jine cut n: 마디 n개를 끊는다. /jine half: 머리를 거의 깎는다. /jine end: 이긴다. /jine off: 거둔다
       const J = world.jine; if (Object.hasOwn(JMOVES, a[0])) { jineCast(world, a[0]); break; }

@@ -24,10 +24,10 @@ test('못 들은 사연은 늘 보이고, 들은 넋은 날마다 몇만 다시 
   for (const g of [soulGift(1, true), soulGift(40, false), backGift(1), backGift(40)]) { assert.ok(g.gold > 0); for (const [id, n] of g.items) assert.ok(ITEMS[id] && n > 0); }
 });
 
-const E = { bimu: [2, 0], boss: ['gumiho', 0], fish: ['gold_carp', 71], bug: ['bug_jewel', 4.2], gear: ['천둥검', 0], up: ['단검', 10], lv: [40, 0], trial: [25, 0], kim: ['', 0], seal: [6, 0], tg: [1, 0], horse: ['눈꽃말', 0], awk: ['', 0], soul: ['솔이', 0], hunt: ['heukho', 4], gogae: [14, 0] };
+const E = { gvil: ['hall', 2, ['청룡']], gvraid: [5, 0, ['청룡']], bimu: [2, 0], boss: ['gumiho', 0], fish: ['gold_carp', 71], bug: ['bug_jewel', 4.2], gear: ['천둥검', 0], up: ['단검', 10], lv: [40, 0], trial: [25, 0], kim: ['', 0], seal: [6, 0], tg: [1, 0], horse: ['눈꽃말', 0], awk: ['', 0], soul: ['솔이', 0], hunt: ['heukho', 4], gogae: [14, 0] };
 test('있었던 일마다 이야기가 되고, 이름에 맞는 조사가 붙는다', () => {
   assert.deepEqual(Object.keys(E).sort(), [...CHRON_KINDS].sort());
-  for (const k of CHRON_KINDS) for (const n of ['달래', '바람']) for (let i = 0; i < 4; i++) for (const w of [[], ['솔이', '막동']]) {
+  for (const k of CHRON_KINDS) for (const n of ['달래', '바람']) for (let i = 0; i < 4; i++) for (const w of E[k][2] ? [E[k][2]] : [[], ['솔이', '막동']]) {
     const e = { k, id: 3, ac: 3, n, c: 'mage', lv: 20, at: Date.now() - i * 2 * 86400e3, a: E[k][0], b: E[k][1], w, h: 0 }; assert.ok(validChron(e), k);
     const t = buildTale(e, i), all = t.title + t.lines.join(''); assert.ok(t.lines.length >= 4 && t.lines.length <= 6 && all.includes(n), k); assert.ok(!/undefined|NaN|\(이\)|\(가\)|\[object/.test(all), all); assert.ok(!/달래이 |달래을|바람가 |바람를/.test(all), all);
   }
@@ -40,7 +40,7 @@ test('있었던 일은 정해진 수만 남고, 저장했다 되살아나며, �
   for (let i = 1; i <= 40; i++) chron(world, p(i), 'boss', { a: 'gumiho' });
   assert.equal(world.trace.chron.length, CHRON.each);
   chron(world, p(40), 'boss', { a: 'gumiho' }); assert.equal(world.trace.chron.length, CHRON.each); assert.equal(world.trace.chron.filter((e) => e.id === 40).length, 1, '같은 일은 한 줄');
-  for (const k of CHRON_KINDS) for (let i = 1; i <= 20; i++) chron(world, p(i), k, { a: E[k][0], b: E[k][1] });
+  for (const k of CHRON_KINDS) for (let i = 1; i <= 20; i++) chron(world, p(i), k, { a: E[k][0], b: E[k][1], w: E[k][2] });
   assert.ok(world.trace.chron.length <= CHRON.max);
   world.trace.souls.set(5, { id: 5, char: 9, acc: 9, n: '이9', lv: 3, c: 'mage', by: 'boar', x: 1, z: 2, w: 3, at: now - 1000 }); world.trace.souls.set(6, { id: 6, char: 8, acc: 8, n: '이8', lv: 3, c: 'mage', by: '', x: 1, z: 2, w: 3, at: now - SOUL.keep - 1 }); world.trace.owe.set(9, 50);
   const saved = JSON.parse(JSON.stringify(traceState(world))), next = { trace: newTrace(), clock: () => now, sendAll() {} }; restoreTrace(next, saved);

@@ -3,6 +3,7 @@
 //   돌려주는 것 { k, t: 한 줄 알림, n?, of?: 오늘 셈, go?: 데려갈 곳 }
 //     k: ready 받을 것이 있다 | now 지금만 된다 | new 아직 시작하지 않았다 | day 오늘 할 몫이 남았다 | free 언제든 | done 오늘은 다 했다 | off 보여 줄 것이 없다
 //   go: { quest } 임무로 | { obj } 목표가 있는 곳으로 | { panel, arg } 창 | { npc } | { nm: 1 } 밤장 | { fest: 1 } 잔치 마당 | { event } | { photo: 1 }
+import { BLD, BEATS, MERIT, hasShare, levelOf, doneOf } from './gvil.js';
 import { QUESTS, QUEST_BY_ID, questOpen } from './quests.js';
 import { NPC_BY_ID, npcPlace, SPAWNS, landNo } from './world.js';
 import { MONSTERS } from './monsters.js';
@@ -52,6 +53,7 @@ const STORY_LAST = Math.max(...STORY.map((q) => q.lv));
 export const storyNext = (S) => { const can = STORY.filter((q) => !has(S, q.id) && (!q.prereq || has(S, q.prereq))); return can.find((q) => on(S, q.id)) || can.filter((q) => q.lv <= S.me.lv).at(-1) || can[0] || null; };
 
 // cat: play 놀이 | fight 싸움 | life 살림 | folk 사람.  ic: marks.js 의 그림
+const VIL_LV = GUILD.minLv;
 export const ACTS = [
   { id: 'story', lv: 1, cat: 'fight', ic: 'g_story', c: '#ff8a5c', name: '큰 이야기', line: '검은 기운에 물든 산군의 언덕을 되찾는다',
     look(S) { const q = storyNext(S); if (!q) return { k: 'off' }; if (on(S, q.id)) return { k: 'day', t: `「${q.name}」 이어 하기`, go: { quest: q.id } }; return S.me.lv < q.lv ? { k: 'done', t: `다음 이야기는 레벨 ${q.lv}부터` } : { k: 'new', t: `${npcPlace(NPC_BY_ID[q.giver])}의 ${NPC_BY_ID[q.giver].name}에게 「${q.name}」 받기`, go: { quest: q.id } }; } },
@@ -116,6 +118,13 @@ export const ACTS = [
     look(S, now) {
       const v = S.van || { c: 0, n: 0, d: 0, day: '' }, go = { van: 1 }, t = v.trip; if (t) { const R = ROUTE[t.id]; return { k: 'now', t: `${STOPS[R.a === t.from ? R.b : R.a].name}으로 가던 수레가 길에 서 있습니다`.replace(/([가-힣])으로/, (_, c) => ((c.charCodeAt(0) - 0xac00) % 28 % 8 ? c + '으로' : c + '로')), go }; }
       const n = Math.min(VAN.paid, v.day === dayKey(now) ? v.d : 0); return { k: !v.n ? 'new' : n < VAN.paid ? 'day' : 'done', t: !v.n ? '짐터에 가서 첫 짐을 실어 보세요' : `${RANKS[rankOf(v.c)].name}. ${n < VAN.paid ? `오늘 신용이 쌓이는 길 ${VAN.paid - n}번 남음` : '오늘 신용은 다 쌓았습니다. 삯은 언제든 받습니다'}`, n, of: VAN.paid, go };
+    } },
+  { id: 'gvil', lv: VIL_LV, cat: 'play', ic: 'g_gvil', c: '#8fd68a', name: '문파 마을', line: '문파 사람들과 못가 빈터에 마을을 짓고, 밤이면 몰려오는 요괴에게서 당산나무를 지킨다',
+    look(S, now) {
+      const G = S.guild, V = G?.vil; if (!V) return { k: 'free', t: '문파를 세우거나 들어가면 못가 빈터가 우리 마을이 됩니다', go: { panel: 'people', arg: 'guild' } };
+      const p = S.gv || {}, d = p.day === dayKey(now), share = hasShare(V) && !(d && p.s), beat = V.on && V.on.got.k < V.on.need.k ? Math.max(0, BEATS.day - (d ? p.k : 0)) : 0, hall = levelOf(V, 'hall'), raid = hall ? Math.max(0, MERIT.day - (d ? p.r : 0)) : 0, of = (hasShare(V) ? 1 : 0) + (V.on && V.on.got.k < V.on.need.k ? BEATS.day : 0) + (hall ? MERIT.day : 0), left = (share ? 1 : 0) + beat + raid;
+      const t = !hall && !V.on ? '첫 건물인 대청부터 짓기로 정해 보세요' : [share ? '오늘의 몫 받기' : '', beat ? `터다지기 ${beat}번` : '', raid ? `온 상을 받는 야습 ${raid}번` : ''].filter(Boolean).join(', ') || (V.on ? `${BLD[V.on.id].name} 짓는 중 ${Math.floor(doneOf(V.on) * 100)}%` : '오늘 할 일은 다 했습니다');
+      return { k: !hall && !V.on ? 'new' : left ? 'day' : 'done', t, n: of - left, of, go: { panel: 'vil', arg: share || beat ? 'daily' : raid ? 'raid' : undefined } };
     } },
   { id: 'home', lv: 6, cat: 'life', ic: 'g_home', c: '#f0b070', name: '우리 집', line: '빈집을 고쳐 꾸미고, 텃밭을 가꾸고, 동료에게 일을 맡긴다',
     look(S, now) {

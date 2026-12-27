@@ -8,6 +8,7 @@ import { kit, Part, paperLamp, planks, finishKit, makeGroup, structMaterial, lam
 import { Builder, outlineGeometry, shade as shadeRaw, rng } from './util.js';
 import { FURN } from '@shared/home.js';
 import { festFurn } from './festfurn.js';
+import { vilFurn, furnFlag } from './vilwear.js';
 import { POTS } from '@shared/clay.js';
 import { potGeo } from './pottery.js';
 import { potShell, dropShell } from './potpaint.js';
@@ -352,7 +353,7 @@ const MAKE = {
     for (let i = 0; i < 3; i++) { const w = 0.66 - i * 0.15, h = 0.36 - i * 0.06, e = w + 0.4 - i * 0.05; P.box(st, w, h, w, 0, y + h / 2, 0); for (let k = 0; k < 4; k++) { const a = k * PI / 2; P.glow(k % 2 ? '#8af0d8' : '#ffd88a', w * 0.26, h * 0.5, 0.02, Math.sin(a) * w * 0.505, y + h * 0.5, Math.cos(a) * w * 0.505, [0, a, 0]); } y += h; P.box(stD, w + 0.12, 0.05, w + 0.12, 0, y + 0.025, 0); P.B.cone(e * 0.72, 0.2, 4, st, { pos: P.p(0, y + 0.14, 0), rot: [0, PI / 4, 0], color2: stL, flat: true }); for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4; P.box(stL, 0.09, 0.05, 0.13, Math.sin(a) * e * 0.67, y + 0.09, Math.cos(a) * e * 0.67, [-0.45, a, 0]); } y += 0.2; }
     P.cyl(stL, 0.045, 0.06, 0.16, 8, 0, y + 0.06, 0).orb(stL, 0.075, 0, y + 0.17, 0, null, 9, 7); for (const [x, yy, z, r] of [[0.44, 0.3, 0.3, 0.13], [-0.42, 0.3, -0.36, 0.15], [-0.36, 0.86, 0.26, 0.12], [0.2, 1.3, 0.2, 0.09], [0.4, 0.17, -0.46, 0.14]]) P.orb(ms, r, x, yy, z, [1.2, 0.36, 1], 8, 5); P.cone('#e8b8a0', 0.07, 0.12, 9, 0.46, 0.22, 0.5).orb('#f0dcc0', 0.07, -0.5, 0.18, 0.5, [1, 0.6, 0.9], 8, 6);
   },
-  ...festFurn({ lat, C, blade }),
+  ...festFurn({ lat, C, blade }), ...vilFurn({ lat }),
   // 도깨비불 등: 뿔 둘 달린 놋등. 안에서 푸른 불이 눈을 뜨고 논다
   dokbul(P) {
     const cu = '#4a4470', cuL = '#8a7ac0', go = '#e8b84a'; lat(P, cu, [[0.001, 0], [0.25, 0], [0.27, 0.05], [0.2, 0.1], [0.16, 0.13], [0.001, 0.13]], 0, 0, 0, 16, { color2: cuL });
@@ -404,7 +405,7 @@ const MOVE = {
     P.B.cone(0.08, 0.13, 4, '#f4774a', { pos: [0, 0, -0.22], rot: [PI / 2, 0, 0], scale: [1, 1, 0.25] }); for (const s of [1, -1]) P.B.cone(0.035, 0.08, 4, '#ffb48a', { pos: [s * 0.08, 0, 0.05], rot: [0, 0, -s * 1.8], scale: [1, 1, 0.3] });
   },
 };
-export const MOVES = Object.keys(MOVE);
+export const MOVES = [...Object.keys(MOVE), 'munpagi'];
 
 // ---------------------------------------------------------------- 모으기
 // 내 작품: 물레에서 빚은 옆모습 그대로. 가구 이름을 그 그릇의 모습으로 바꿔 부른다
@@ -427,6 +428,7 @@ export function furnGeo(kind) {
   e = finishKit(K);
   if (F) e.foliage = joinLeaves([F.S.empty ? null : F.S.build()], F.K, 0.6);
   e.line = e.hull ? outlineGeometry(e.hull) : null;
+  if (kind === 'munpagi') e.move = true;                    // 문장을 그린 천(vilwear.js)
   if (MOVE[kind]) { const M = kit(); MOVE[kind](new Part(M)); e.move = finishKit(M); }
   if (kind.startsWith('pot:{')) { const w = JSON.parse(kind.slice(4)); e.shell = potShell(w, workScale(w.k)); }
   cache.set(kind, e);
@@ -443,6 +445,7 @@ export function createFurniture(kind) {
   return g;
 }
 export function createMove(kind) {
+  if (kind === 'munpagi') return furnFlag();
   const m = makeGroup(furnGeo(kind).move, kind + '_move');
   if (kind === 'swing') m.position.y = PIVOT;
   if (kind === 'pond') m.position.set(0.6, 0.06, 0.2);

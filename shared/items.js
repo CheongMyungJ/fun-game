@@ -341,6 +341,8 @@ C('back', 'danoseon', '단오 부채', 3, 4500, 0, FROM.dano, '임금이 신하�
 C('head', 'gamttae', '감 가지 띠', 3, 4000, 0, FROM.hangawi, '홍시 세 알이 달린 가지를 이마에 둘렀다. 까치가 노린다.');
 C('body', 'hangabim', '한가위빔', 3, 5000, 0, FROM.hangawi, '벼 이삭을 금실로 수놓은 가을 새 옷.');
 C('back', 'oktokki', '옥토끼', 4, 6000, 0, FROM.hangawi, '달에서 내려온 토끼가 절구를 안고 업혔다. 심심하면 방아를 찧는다.');
+C('back', 'munpa', '문파 큰기', 3, 4000, 0, '문파 마을 공로', '우리 문파의 문장을 그린 큰 기를 등에 졌다. 문장을 바꾸면 기의 그림도 함께 바뀐다.');
+C('head', 'munpa', '야경꾼 머리띠', 2, 2400, 0, '문파 마을 공로', '밤을 새워 마을을 지키는 사람들이 이마에 질끈 두르는 띠. 이마 한가운데 작은 등이 달려 있다.');
 export const COSTUMES = Object.values(ITEMS).filter((i) => i.type === 'costume').map((i) => i.id);
 // 보물 궤짝에서 드물게 나오는 것
 export const CHEST_COSTUMES = { p: 0.07, ids: ['c_face_fox', 'c_back_flag', 'c_feet_cloud'] };

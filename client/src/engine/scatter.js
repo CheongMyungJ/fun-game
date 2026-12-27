@@ -19,6 +19,7 @@ import { outlineGeometry } from '../models/util.js';
 import { PLOT, inPlot } from '@shared/plot.js';
 import { CLEARS } from '@shared/nm/spots.js';
 import { RING, onRing } from '@shared/ring.js';
+import { onVil } from '@shared/gvsite.js';
 import { onVanRoad } from '@shared/caravan.js';
 import { JINE, inJine } from '@shared/jine.js';
 import { jineGround, STONES } from '../models/jineground.js';
@@ -73,9 +74,10 @@ const BIOME_TREES = {
 // 카메라와 캐릭터 사이를 가로막는 물체를 점점이 지워(디더) 시야를 틔운다. (외곽선 재질은 propOutline 이 같은 일을 한다)
 const fadeCache = new Map();
 export function fadeMaterial(src) {
+  if (src.userData.faded) return src;        // 이미 가려지는 재질
   let m = fadeCache.get(src);
   if (m) return m;
-  m = src.clone();
+  m = src.clone(); m.userData.faded = true;
   const prev = src.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     if (prev) prev.call(m, shader, renderer);
@@ -232,6 +234,7 @@ function nearStructure(x, z) {
   if (onRing(x, z, 3)) return true;          // 비무장
   if (inJine(x, z, 7)) return true;          // 지네골
   if (inPlot(x, z, 5)) return true;          // 집터 둘레는 비워 둔다
+  if (onVil(x, z, 3)) return true;           // 문파 마을의 터
   return false;
 }
 

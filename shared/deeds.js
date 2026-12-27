@@ -117,6 +117,14 @@ export const DEEDS = [
   D('tell1', '탐험', 'tell', 20, '이야기 도둑', '이야기꾼에게 이야기 20자리 듣기', 1500, [['food_feast', 1]], { name: '옛날 옛적에', mods: { xp: 0.02 } }),
   D('nm1', '탐험', 'nm', 10, '도깨비 장 단골', '도깨비 장에서 값을 10번 치르기', 1200, [['memilmuk', 5], ['dok_purse', 3]]),
   D('nm2', '탐험', 'nmkim', 3, '이보게, 김서방', '도깨비 장 씨름판에서 김서방을 3번 이기기', 6000, [['essence', 60]], { name: '김서방을 메친', mods: { boss: 0.03 } }),
+  D('gv1', '살림', 'gvgive', 100, '첫 삽', '문파 마을 짓기에 몫 100 보태기', 1500, [['essence', 20]]),
+  D('gv2', '살림', 'gvgive', 3000, '기둥을 세운 손', '문파 마을 짓기에 몫 3,000 보태기', 15000, [['essence', 120]], { name: '기둥을 세운', mods: { mhp: 0.02, gold: 0.03 } }),
+  D('gvb', '살림', 'gvbeat', 30, '에이여라 지경이요', '터다지기 30번 하기', 4000, [['essence', 50]], { name: '땅을 울리는', mods: { sta: 0.05 } }),
+  D('gvw1', '싸움', 'gvwin', 1, '북을 울린 밤', '문파 마을의 야습 한 번 막기', 1000, [['essence', 20]]),
+  D('gvw2', '싸움', 'gvwin', 50, '밤을 지키는 사람', '문파 마을의 야습 50번 막기', 15000, [['geumjul', 3]], { name: '밤을 지키는', mods: { def: 0.03, mhp: 0.02 } }),
+  D('gvs1', '싸움', 'gvbest', 10, '열 번째 밤', '야습 10단계 막기', 6000, [['geumjul', 2]]),
+  D('gvs2', '싸움', 'gvbest', 20, '스무 번째 밤', '야습 20단계 막기', 20000, [['star_iron', 4]], { name: '당산나무 곁의', mods: { atk: 0.02, def: 0.02 } }),
+  D('gvs3', '싸움', 'gvbest', 30, '마지막 밤까지', '야습 30단계 막기', 60000, [['star_iron', 12]], { name: '밤이 두려워하는', mods: { atk: 0.04, boss: 0.04 } }),
   D('fest1', '탐험', 'fest', 20, '잔칫날 단골', '절기 잔치에서 20판 놀기', 2000, [['essence', 40]], { name: '잔치에 빠지지 않는', mods: { gold: 0.04 } }),
   D('fest2', '탐험', 'festtop', 10, '못 하는 놀이가 없다', '절기 놀이에서 별 셋을 10번 받기', 6000, [['jade', 3]], { name: '놀이판의 임금', mods: { sta: 0.05, luck: 0.02 } }),
   D('fest3', '탐험', 'festgood', 8, '절기를 모으는 사람', '절기 한정 물건 8가지 바꾸기', 8000, [['essence', 80]], { name: '사철을 입은', mods: { xp: 0.02 } }),
@@ -178,5 +186,5 @@ export const DEEDS = [
 export const DEED_BY_ID = Object.fromEntries(DEEDS.map((d) => [d.id, d]));
 export const DEED_GROUPS = ['사냥', '싸움', '시련', '탐험', '살림'];
 // 더하지 않고 '가장 높은 값'만 남기는 것
-export const PEAK_KEYS = new Set(['tgday', 'tgend', 'wake', 'bugKinds', 'friend', 'lifeRank', 'sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
+export const PEAK_KEYS = new Set(['gvbest', 'tgday', 'tgend', 'wake', 'bugKinds', 'friend', 'lifeRank', 'sight', 'sight0', 'sight1', 'sight2', 'sight3', 'play_kite', 'play_bells', 'play_stars', 'wander', 'fishKinds', 'legendFish', 'awaken', 'trial', 'gogae', 'horseLv', 'homeLv', 'furn', 'enh', 'legend', 'relic', 'dress', 'dye', 'tale', 'secret', 'seal', 'hunt', 'dreams', 'insight', 'bimuT', 'bimuS', 'k_heukho', 'k_gangcheori', 'k_jangsan']);
 export const titleOf = (id) => DEED_BY_ID[id]?.title || null;

@@ -18,6 +18,7 @@ import { cleanSg } from '@shared/sights.js';
 import { cleanInsight } from '@shared/insight.js';
 import { cleanHunt } from '@shared/dreamhunt.js';
 import { cleanBimu } from '@shared/bimu.js';
+import { cleanGv } from '@shared/gvil.js';
 import { cleanGogae } from '@shared/gogae.js';
 import { cleanRel } from '@shared/relics.js';
 import { newTidy } from '@shared/tidy.js';
@@ -116,7 +117,7 @@ function stopPing() { if (pingTimer) clearInterval(pingTimer); pingTimer = null;
 // 우리 집과, 지금 들어와 있는 집
 function applyHome(m) {
   if (m.s === 'in' || (m.s === 'set' && state.room)) {
-    state.room = { id: m.id, n: m.n, lv: m.lv, h: m.h, ms: m.ms || [], hs: m.hs || [], who: state.room?.who || [] };
+    state.room = { id: m.id, n: m.n, lv: m.lv, h: m.h, ge: m.ge || '', ms: m.ms || [], hs: m.hs || [], who: state.room?.who || [] };
     if (m.id === Number(state.charId)) state.home = m.h;
   } else if (m.s === 'my') state.home = m.h;
   else if (m.s === 'out') state.room = null;
@@ -157,7 +158,7 @@ function applyWelcome(msg) {
   state.deeds = c.deeds || { cnt: {}, got: [], title: '' };
   state.trial = c.trial || { best: 0, wk: '', wf: 0, last: 0 };
   state.dun = c.dun || { day: '', got: {}, n: {}, best: {} };
-  state.run = null;
+  state.run = null; state.gv = cleanGv(c.gv);
   state.events = new Map((msg.events || []).map((e) => [e.id, e]));
   state.duel = null;
   state.auto = false;
@@ -206,6 +207,34 @@ function applyGogae(m) {
   else if (m.s === 'left') Object.assign(r, { phase: 'fight', left: m.n, w: m.w, ws: m.ws, until: m.until });
   else if (m.s === 'hurt') r.hurt = true;
   else if (m.s === 'clear') Object.assign(r, { phase: 'rest', until: 0, left: 0, boss: null, down: false });
+}
+
+// 문파 마을. 안에 있는 동안 state.run 에 둔다(gv). v: 마을의 모습, st: calm|ask|prep|wave|rest|over, who:[[번호, 이름, 손님인가]], raid: 야습 | null, beat: 터다지기 | null, spar: 허수아비로 재는 중
+function applyVil(m) {
+  const r = state.run?.gv ? state.run : null, R = r?.raid;
+  if (m.s === 'me') state.gv = cleanGv(m.gv);
+  else if (m.s === 'set') { if (state.guild?.id === m.v.id) state.guild.vil = m.v; if (r?.v.id === m.v.id) r.v = m.v; }
+  else if (m.s === 'in') state.run = { gv: true, v: m.v, guest: m.guest, res: m.res || [], st: m.st, who: [], raid: null, beat: null, spar: null, down: 0 };
+  else if (m.s === 'out') state.run = null;
+  if (!r) return;
+  if (m.s === 'res') r.res = m.res;
+  else if (m.s === 'who') r.who = m.who;
+  else if (m.s === 'beat') r.beat = { at: m.at, by: m.by, who: m.who };
+  else if (m.s === 'beatEnd') r.beat = null;
+  else if (m.s === 'spar') r.spar = m.on ? { until: m.until } : null;
+  else if (m.s === 'ask') { r.st = 'ask'; r.raid = { ask: 1, st: m.st, by: m.by, id: m.id, until: m.until, hot: m.hot, out: m.out, gates: {}, gear: [] }; }
+  else if (m.s === 'raid') { r.raid = { ...m }; r.st = m.ph; r.down = 0; }
+  else if (m.s === 'calm') { r.raid = null; r.st = 'calm'; r.down = 0; }
+  else if (m.s === 'down') r.down = m.until;
+  else if (m.s === 'woke') r.down = 0;
+  if (!R || R.ask) return;
+  if (m.s === 'rd') { Object.assign(R, m); r.st = m.ph; }
+  else if (m.s === 'gh' || m.s === 'fixed') R.gates[m.k] = m.p;
+  else if (m.s === 'hh') R.hp = m.hp;
+  else if (m.s === 'geared') { R.gear[m.i] = m.k; (R.gl ||= [])[m.i] = m.lv; }
+  else if (m.s === 'gone') R.gear[m.i] = (R.gl ||= [])[m.i] = 0;
+  else if (m.s === 'roar') R.roar = m.roar;
+  else if (m.s === 'end') { r.st = 'over'; R.end = m; }
 }
 
 // 비무 대회(bimu). i: 내가 몇째 자리인가(0 홍, 1 청), sc·v·hot 은 자리 차례, ids: 겨루는 두 사람
@@ -316,6 +345,7 @@ function dispatch(msg) {
     case 'rel': state.rel = msg.rel; events.emit('rel', msg); break;
     case 'rx': state.rx[msg.k] = msg.n; events.emit('rx', msg); break;
     case 'gg': applyGogae(msg); events.emit('gg', msg); break;
+    case 'gv': applyVil(msg); events.emit('gv', msg); break;
     case 'bimu': applyBimu(msg); events.emit('bimu', msg); break;
     case 'ins': state.ins = msg.ins; events.emit('ins', msg); break;
     case 'fg': state.fg = msg.fg; events.emit('fg', msg); break;

@@ -4,6 +4,7 @@
 //   look.arch: 'biped'(도깨비·장승귀·석상 병사) | 'quad'(멧돼지·늑대·여우·호랑이) | 'serpent'(이무기)
 //   몸은 모두 Builder.sweep 으로 빚은 매끈한 스킨 메시 하나(+ 외곽선 + 눈·무늬 발광 메시)이고,
 //   귀·꼬리·갈기·천 조각 같은 곁가지는 addDangle 로 흔들린다. 눈은 'eyes' 본의 크기로 깜빡인다.
+import { DummyModel } from './dummy.js';
 import * as THREE from 'three';
 import { hangul } from './hangul.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -1057,7 +1058,7 @@ function proto(key) {
   return p;
 }
 // 바로 세울 수 있는가(모양이 다 빚어졌는가)
-export const hasMonster = (key) => protos.has(key) || baked.has(key) || ['part', 'orb', 'jine'].includes(MONSTERS[key]?.look.arch);
+export const hasMonster = (key) => protos.has(key) || baked.has(key) || ['part', 'orb', 'jine', 'dummy'].includes(MONSTERS[key]?.look.arch);
 export const putMonster = (key, geos) => { if (!protos.has(key)) baked.set(key, geos); };
 // 일꾼 쪽: 모양만 빚어 build() 가 불린 차례대로 돌려준다
 export function forgeMonster(key) {
@@ -1076,6 +1077,7 @@ export function createMonster(monsterId) {
   if (def.look.arch === 'part') { const m = new PartModel(def); m.monsterId = def.id; return m; }
   if (def.look.arch === 'orb') { const m = new OrbModel(def); m.monsterId = def.id; return m; }
   if (def.look.arch === 'jine') return createJine(def);
+  if (def.look.arch === 'dummy') { const m = new DummyModel(def); m.monsterId = def.id; return m; }
   const m = proto(def.id).create();
   m.monsterId = def.id;
   m.refSpeed = def.speed;

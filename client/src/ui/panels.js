@@ -30,6 +30,7 @@ import { sangunPanel } from './p_sangun.js';
 import { nightPanel } from './p_night.js';
 import { festPanel } from './p_fest.js';
 import { vanPanel, vanEndPanel } from './p_van.js';
+import { vilPanel, vilWorkPanel, vilEndPanel } from './p_vil.js';
 import { tracePanel } from './p_trace.js';
 import { guidePanel } from './p_guide.js';
 import { huntQuitPanel, huntEndPanel, huntMsg } from './p_hunt.js';
@@ -43,7 +44,7 @@ const REGISTRY = {
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel, letter: letterPanel,
   gogae: gogaePanel, gogaeQuit: gogaeQuitPanel, gogaeEnd: gogaeEndPanel,
-  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, sangun: sangunPanel, night: nightPanel, fest: festPanel, van: vanPanel, vanEnd: vanEndPanel, guide: guidePanel, tales: tracePanel, relic: relicPanel, tally: tallyPanel, tidy: tidyPanel, relicNew: relicNewPanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
+  horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, sangun: sangunPanel, night: nightPanel, fest: festPanel, van: vanPanel, vanEnd: vanEndPanel, vil: vilPanel, vilWork: vilWorkPanel, vilEnd: vilEndPanel, guide: guidePanel, tales: tracePanel, relic: relicPanel, tally: tallyPanel, tidy: tidyPanel, relicNew: relicNewPanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
@@ -51,7 +52,7 @@ const RAIL = [
   ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['relic', 'g_relic', '보물'], ['bimu', 'g_bimu', '비무'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
 const REFRESH_EVENTS = ['tidy', 'rel', 'dos', 'fold', 'tg', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'home', 'awk', 'hunt', 'ins', 'fg'];
-const PASS_EVENTS = ['nm', 'fest', 'van', 'craftOk', 'passed', 'starWoke', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
+const PASS_EVENTS = ['nm', 'fest', 'van', 'gv', 'craftOk', 'passed', 'starWoke', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
 
 let root = null;
 let game = null;
@@ -78,6 +79,7 @@ export function initPanels({ game: g }) {
   events.on('hunt', onHunt);
   events.on('bimu', (m) => { bimuMsg(m); if (['info', 'rec', 'q', 'qx'].includes(m.s) && (cur?.name === 'bimu' || cur?.name === 'npc')) softRefresh(); });
   events.on('gg', onGogae);
+  events.on('gv', onVil);
   events.on('dun', onDun);
   events.on('party', onParty);
   events.on('friends', onFriends);
@@ -245,6 +247,13 @@ function onDuel(msg) {
     kind: 'duel', seal: 'swords', name: msg.n, text: ' 님이 결투를 신청했습니다.', hint: '결투에서는 죽지 않으며, 결투로 잃은 체력은 끝나면 돌아옵니다.', sec: 15,
     answer: (ok) => net.send({ t: 'duelAns', id: msg.id, ok }),
   });
+}
+// 우리 마을에서 북이 울렸다
+function onVil(msg) {
+  if (!root) return;
+  if (msg.s === 'in' || msg.s === 'out') { if (ask?.kind === 'gv') hideAsk(); return; }
+  if (msg.s !== 'call' || state.run || state.duel || state.room) return;
+  showAsk({ kind: 'gv', seal: 'janggu', name: msg.n, text: ` 님이 마을의 북을 울렸습니다.`, hint: `${msg.st}째 밤의 야습을 함께 막으러 갑니다.${msg.hot ? ' 지금은 공로가 두 배입니다.' : ''}`, sec: Math.max(5, msg.sec || 20), answer: (ok) => { if (ok) net.send({ t: 'gv', a: 'go' }); } });
 }
 function onTrial(msg) {
   if (!root) return;

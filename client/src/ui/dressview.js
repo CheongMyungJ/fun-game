@@ -4,6 +4,7 @@ import { createCharacter, sameBody } from '../models/character.js';
 import { parseLook } from '@shared/looks.js';
 import { Studio, makeRenderer } from './studio.js';
 import { h } from './dom.js';
+import { state } from '../state.js';
 import { Vector3 } from 'three';
 
 // 부위마다 어디를 얼마나 가까이서, 어느 쪽에서 볼지: [바라보는 높이, 담는 높이, 몸을 돌리는 각도]. 높이는 키(모자 빼고)를 1로 본다
@@ -44,7 +45,7 @@ export class DressView {
     let m;
     try { m = createCharacter({ classId: this.classId, look, seed: this.seed, two: this.two || 0 }); } catch (e) { console.error('옷장 미리보기 실패', look, e); return; }
     if (this.model) { m.takeOver(this.model); this.model.dispose(); }
-    this.model = m;
+    this.model = m; m.setFlag?.(state.guild?.vil?.em);
     this.studio.scene.add(m.group);
   }
 

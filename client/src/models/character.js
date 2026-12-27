@@ -2,6 +2,8 @@
 // createCharacter({ classId, look, weaponTier, npcLook, seed }) → Model (util.js RigModel 인터페이스)
 //   look: 부위별 겉모습(shared/looks.js 의 lookString). 없으면 직업의 기본 차림에 weaponTier 단계의 무기
 import * as THREE from 'three';
+import { hangFlag, flagMaterial, plainFlag } from './vilwear.js';
+import { flagTexture } from '../gv/emblem.js';
 import { setAura } from './aura.js';
 import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD, setVeil } from './util.js';
 import { buildBody, Figure } from './body.js';
@@ -18,6 +20,7 @@ import { EMOTE_ACTIONS } from './emotes.js';
 import { NM_ACTIONS } from './nmpose.js';
 import { FEST_ACTIONS } from './festpose.js';
 import { VAN_ACTIONS } from './vanpose.js';
+import { GV_ACTIONS } from '../gv/pose.js';
 import { EMOTE, BEAT } from '@shared/emotes.js';
 import { GOBLINS } from './goblins.js';
 import { MIRIFOLK } from './mirifolk.js';
@@ -1141,7 +1144,7 @@ ACTIONS.e_talis = { calm: true, emote: true, open: true, hideWeapon: true, keys:
   [0.42, { spine: [0.18, 0.36, 0], head: [-0.04, -0.3, 0], armR: [-1.62, 0.18, 0], foreR: [-0.06, 0, 0], handR: [0.2, 0, 0], armL: [0.5, 0, 0.4], foreL: [-0.7, 0, 0], legL: [-0.72, 0, 0.05], shinL: [0.74, 0, 0], legR: [0.5, -0.2, -0.05], shinR: [0.2, 0, 0] }, 'in'],
   [0.74, { spine: [0.14, 0.3, 0], head: [-0.04, -0.24, 0], armR: [-1.55, 0.14, 0], foreR: [-0.14, 0, 0], armL: [0.45, 0, 0.38], foreL: [-0.7, 0, 0], legL: [-0.66, 0, 0.05], shinL: [0.74, 0, 0], legR: [0.44, -0.2, -0.05], shinR: [0.26, 0, 0] }],
 ] };
-Object.assign(ACTIONS, EMOTE_ACTIONS, NM_ACTIONS, FEST_ACTIONS, VAN_ACTIONS, { e_cheer: { ...ACTIONS.cheer, emote: true, open: true, hideWeapon: true } });
+Object.assign(ACTIONS, EMOTE_ACTIONS, NM_ACTIONS, FEST_ACTIONS, VAN_ACTIONS, GV_ACTIONS, { e_cheer: { ...ACTIONS.cheer, emote: true, open: true, hideWeapon: true } });
 const IDLES = { swordsman: 'idleSword', archer: 'idleBow', mage: 'idleStaff', assassin: 'idleDagger' };
 const FALLBACK = { swordsman: 'slashR', archer: 'shoot', mage: 'castFwd', assassin: 'stabR' };
 
@@ -1342,6 +1345,12 @@ class Character extends Figure {
   _aura() { for (const m of this.weaponMeshes) if (!m.userData.glow) setAura(m, this._stealth ? 0 : this.weaponGlow || 0); this.chain?.setGlow?.(this.weaponGlow || 0); }
 
   // 무기 겉모습: '1'~'6' 단계 또는 꾸미기 무기의 이름
+  // 등에 진 문파 큰기의 문장. 큰기를 지지 않았으면 아무 일도 없다
+  setFlag(em) {
+    const i = this.I.gflag; if (i === undefined) return; const e = em || plainFlag(), key = e.join(); if (key === this._flagKey) return; this._flagKey = key;
+    if (!this.flagMat) { this.flagMat = flagMaterial(e); if (this._stealth) setVeil(this.flagMat, this.material.opacity); this._mats.push(this.flagMat); hangFlag(this.bones[i], this.flagMat); } else this.flagMat.map = flagTexture(e, 'back');
+  }
+
   setWeapon(code) {
     if (!this.weaponKind) return;
     code = String(code || 1);
@@ -1503,7 +1512,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
   const model = new Character(body, def, (npc || cid) + ':' + body.rig.count + ':' + body.stance, npc ? null : cid, npc ? def.scale || 1 : scaleOf(fc));
-  if (!npc) { model.setWeapon(L.weapon || '1'); model.setGlow(L.glow); }
+  if (!npc) { model.setWeapon(L.weapon || '1'); model.setGlow(L.glow); model.setFlag(null); }
   if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;
 }

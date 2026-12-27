@@ -118,7 +118,7 @@ export class PlayerController {
 
     const mv = this.game.input.getMove(mv2);
     if (this.game.angler.fighting) { this.game.angler.steer(mv[0]); mv[0] = 0; mv[1] = 0; }
-    if (this.stunned() || this.game.brush.on || this.game.hands || this.game.dun.stage?.cine || this.game.arena.locked) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
+    if (this.stunned() || this.game.brush.on || this.game.hands || this.game.dun.stage?.cine || this.game.arena.locked || this.game.vil.locked) { mv[0] = 0; mv[1] = 0; this.buffer = null; }   // 기절한 동안 움직이면 서버가 계속 되돌린다
     const camYaw = this.game.cam.yaw;
     let wx = Math.sin(camYaw) * mv[1] - Math.cos(camYaw) * mv[0];
     let wz = Math.cos(camYaw) * mv[1] + Math.sin(camYaw) * mv[0];
@@ -271,7 +271,7 @@ export class PlayerController {
     if (state.room) { this.game.home.collide(x, z, rad, out2); return; }
     resolveCollision(x, z, rad, out2);
     if (this.game.ents.props.size) this.game.dun.push(out2[0], out2[1], rad, out2);
-    this.game.nm.push(out2, rad); this.game.fest.push(out2, rad); this.game.caravan.push(out2, rad);
+    this.game.nm.push(out2, rad); this.game.fest.push(out2, rad); this.game.caravan.push(out2, rad); this.game.vil.push(out2, rad);
     this.game.dun.stage?.push(out2);
   }
   moveBy(dx, dz) {
@@ -397,7 +397,7 @@ export class PlayerController {
   }
 
   startAction(k) {
-    if (this.game.arena.locked) return false;
+    if (this.game.arena.locked || this.game.vil.locked) return false;
     const ent = this.ent, me = state.me;
     const def = this.actionOf(k);
     if (!def || this.game.hands) return false;
@@ -478,7 +478,7 @@ export class PlayerController {
 
   tryDodge() {
     const me = state.me, ent = this.ent;
-    if (this.game.arena.locked) return false;
+    if (this.game.arena.locked || this.game.vil.locked) return false;
     if (me.dead || this.dodge || this.stunned() || this.game.hands || ent.jump || ent.altY !== undefined || this.game.brush.on) return false;
     if (ent.horse) return this.game.riding.dash();
     const cost = this.dodgeCost();
@@ -508,12 +508,13 @@ export class PlayerController {
     else if (this.gather) it = { type: 'stop', label: '그만', icon: 'hand' };
     else if (this.game.brush.on) it = null;
     else if (it = this.game.forms.interact(ent)) { if (!it.type) it = null; }
+    else if (it = this.game.vil.interact(ent)) { /* 문파 마을의 북·알림판·대장간, 마을 터의 문 */ }
     else if (!state.run && (it = this.game.home.gate(ent))) { /* 우리 집 대문 앞 */ }
     else if (it = this.game.inn.interact(ent)) { /* 주막의 자리 */ }
     else {
       let near = this.game.ents.nearestInteract(ent.x, ent.z, INTERACT_RANGE);
       if (near?.npc?.inn !== undefined && this.game.inn.at?.i !== near.npc.inn) near = null;       // 주막 벽 너머
-      if (near && near.kind === 'o') it = { type: 'prop', ent: near, label: near.look.verb || '살피기', icon: near.look.icon || 'hand' };
+      if (near && near.kind === 'o') it = { type: 'prop', ent: near, label: near.mid === 'gv_slot' && near.s ? '덧대기' : near.look.verb || '살피기', icon: near.look.icon || 'hand' };
       else if (near && near.kind === 'h') it = { type: 'tame', ent: near, label: '길들이기', icon: 'rein' };
       else if (near && near.kind === 'npc') it = { type: 'npc', ent: near, label: '대화', icon: 'chat' };
       else if (near) it = { type: 'node', ent: near, label: NODE_KIND_VERB[near.def.kind] || '채집', icon: { herb: 'herb', ore: 'pick', chest: 'chest' }[near.def.kind] || 'axe' };
@@ -537,6 +538,7 @@ export class PlayerController {
     if (!it || state.me.dead) return;
     if (it.type === 'form') { this.attackHeld = false; this.game.forms.act(it); return; }
     if (it.type === 'home') { this.attackHeld = false; this.game.home.act(it); return; }
+    if (it.type === 'gv') { this.attackHeld = false; this.game.vil.act(it); return; }
     if (it.type === 'fold') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('fold'); return; }
     if (it.type === 'tg') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); openPanel('sangun'); return; }
     if (it.type === 'nm') { this.attackHeld = false; this.game.input.reset(); this.game.sfx.play('ui'); this.game.nm.open(it.key); return; }

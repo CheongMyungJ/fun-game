@@ -13,6 +13,7 @@ import { wornLook } from '../../shared/matestory.js';
 import { horseLook } from '../../shared/horses.js';
 import { ITEMS } from '../../shared/items.js';
 import { josa } from '../../shared/josa.js';
+import { markCode } from '../../shared/gvil.js';
 import { dayKey } from '../../shared/daily.js';
 import { Refused } from '../db/together.js';
 import { Grid } from './aoi.js';
@@ -68,7 +69,7 @@ const sendMine = (world, p) => world.send(p, { t: 'home', s: 'my', h: p.home });
 function view(R) {
   const o = R.own, d = o ? { home: o.home, mates: o.mates, horses: o.horses, lv: o.lv } : R.snap, away = o && o.room !== R ? d.mates.on[0] : '';
   return {
-    id: R.id, n: R.name, lv: d.lv, h: d.home,
+    id: R.id, n: R.name, lv: d.lv, h: d.home, ge: o?.guild ? markCode(o.guild.vil.em) : undefined,
     ms: Object.entries(d.mates.own).filter(([id]) => id !== away && !d.home.jobs[id]).map(([id, m]) => [id, bondRank(m.xp), wornLook(id, m)]),
     hs: d.horses.list.filter((h) => !(o && o.ride === h)).map((h) => [horseLook(h), h.n]),
   };

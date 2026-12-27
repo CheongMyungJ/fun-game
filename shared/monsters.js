@@ -509,6 +509,10 @@ export const MONSTERS = {
   mare_orb: {
     name: '맺힌 구슬', still: true, lv: 42, hp: 9000, atk: 0, def: 20, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 0.85, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'orb', h: 1.9 },
   },
+  // 문파 마을 연무장의 허수아비(shared/gvil.js, server/game/gvil.js). 열다섯 초 동안 친 것을 재 준다
+  gv_dummy: {
+    name: '연무장 허수아비', still: true, lv: 50, hp: 9e6, atk: 0, def: 60, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 0.55, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'dummy', h: 2 },
+  },
   // 천 마디 지네(shared/jine.js, server/game/jine.js). 체력은 싸움터에 모인 사람 수로 정해진다
   jine: {
     name: '천 마디 지네', still: true, boss: true, lv: 40, hp: 1000, atk: 0, def: 10, xp: 0, gold: [0, 0], speed: 0, aggro: 0, leash: 999, radius: 1.7, attacks: [], drops: [], eq: { p: 0, tier: 6 }, look: { arch: 'jine', part: 'head', h: 2.4 },

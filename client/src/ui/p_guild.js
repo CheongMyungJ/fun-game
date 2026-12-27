@@ -7,6 +7,9 @@ import { msToNextWeek } from '@shared/trial.js';
 import { h, bar, coin, confirmDialog, fmt } from './dom.js';
 import { uiIcon } from './icons.js';
 import { mark } from './marks.js';
+import { markSvg } from '../gv/emblem.js';
+import { RANKS_V, rankOfVil, doneOf, BLD } from '@shared/gvil.js';
+import { goVil, vilShareReady } from './p_vil.js';
 import { badge } from './p_people.js';
 import { ago, invite, textInput, whisper } from './p_friends.js';
 
@@ -47,7 +50,7 @@ export function guildView(ctx) {
           !found ? h('p', { class: 'fr-none' }, '문파를 찾는 중…') : found.length ? found.filter((g) => !inv.some((x) => x.id === g.id)).map((g) => {
             const mine = ask.some((x) => x.id === g.id), full = g.n >= GUILD.max;
             return h('div', { class: 'pp-row' }, h('div', { class: 'pp-txt' }, h('b', null, g.name), h('small', null, `Lv.${g.level} · ${g.n}/${GUILD.max}명`), g.note ? h('p', { class: 'gd-sub' }, g.note) : null),
-              mine ? h('button', { class: 'btn small', onclick: () => net.send({ t: 'guildAns', id: g.id, ok: 0 }) }, '신청 거두기') : h('button', { class: 'btn small', disabled: full, onclick: () => net.send({ t: 'guildAsk', id: g.id }) }, full ? '가득 참' : '신청'));
+              h('button', { class: 'btn small', onclick: () => { ctx.close(); goVil(g.id); } }, '마을 구경'), mine ? h('button', { class: 'btn small', onclick: () => net.send({ t: 'guildAns', id: g.id, ok: 0 }) }, '신청 거두기') : h('button', { class: 'btn small', disabled: full, onclick: () => net.send({ t: 'guildAsk', id: g.id }) }, full ? '가득 참' : '신청'));
           }) : h('p', { class: 'fr-none' }, '그런 이름의 문파가 없습니다.'))),
       h('div', { class: 'gd-box scroll', 'data-scroll': 'gm' },
         h('h4', null, '문파 세우기'),
@@ -84,10 +87,11 @@ export function guildView(ctx) {
     };
     return h('div', { class: 'gd' },
       h('div', { class: 'gd-box scroll', 'data-scroll': 'gi' },
-        h('div', { class: 'gd-head' }, h('span', { class: 'gd-seal', html: mark('gate') }), h('div', null, h('b', null, g.n), h('small', null, `문파원 모두 경험치·엽전 +${g.lv}%`))),
+        h('div', { class: 'gd-head' }, h('span', { class: 'gd-seal em', html: markSvg(g.vil.em, { rx: 9 }) }), h('div', null, h('b', null, g.n), h('small', null, `문파원 모두 경험치·엽전 +${g.lv}%`))),
         h('div', { class: 'gd-lv' }, h('em', null, `Lv.${g.lv}`), need ? bar(g.xp / need, 'xp', `${fmt(g.xp)} / ${fmt(need)}`) : bar(1, 'xp', '가장 높은 레벨')),
         h('div', { class: 'gd-note' }, h('p', null, g.note || (g.me >= 1 ? '문파 사람들에게 알릴 말을 적어 두세요.' : '아직 알림글이 없습니다.')),
           g.me >= 1 ? h('button', { class: 'btn small', onclick: async () => { const t = await askText({ title: '문파 알림글', value: g.note, max: GUILD.noteMax, ok: '바꾸기', placeholder: '문파를 찾는 사람에게도 보입니다' }); if (t !== null) net.send({ t: 'guildNote', text: t }); } }, '고치기') : null),
+        h('button', { class: 'gd-vil' + (vilShareReady() ? ' new' : ''), onclick: () => ctx.open('vil') }, h('i', { html: mark('gate') }), h('div', null, h('b', null, '문파 마을', h('em', null, RANKS_V[rankOfVil(g.vil)])), h('small', null, g.vil.on ? `${BLD[g.vil.on.id].name} 짓는 중 ${Math.floor(doneOf(g.vil.on) * 100)}%` : vilShareReady() ? '오늘의 몫을 받을 수 있습니다' : g.vil.best ? `${g.vil.best}째 밤까지 막아 냄` : '빈터를 우리 마을로 가꾸어 보세요')), h('span', { class: 'btn small gold', onclick: (e) => { e.stopPropagation(); ctx.close(); goVil(); } }, '가기')),
         renderQuests(g)),
       h('div', { class: 'gd-list' },
         h('div', { class: 'gd-bar' }, h('span', { class: 'pn-count' }, `${g.m.length} / ${GUILD.max}명 · 접속 ${on}`),

@@ -168,6 +168,10 @@ export const MIGRATIONS = [
       CREATE INDEX idx_home_visits_guest ON home_visits(guest_id);
       CREATE INDEX idx_home_visits_created ON home_visits(created);`,
   },
+  {
+    id: 5, name: '문파 마을',
+    sql: `ALTER TABLE guilds ADD COLUMN vil TEXT NOT NULL DEFAULT '';`,
+  },
 ];
 
 export async function migrate(driver, onApply = () => {}) {

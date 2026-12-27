@@ -10,6 +10,7 @@ import { onSpot } from './nm/spots.js';
 import { inJine, JINE_PLACE, jineGround } from './jine.js';
 import { RING, RING_SET, RING_GATE, ringAt, ringDist, onRing } from './ring.js';
 import { PLOT, plotDist, plotFloor, inPlot, toWorld } from './plot.js';
+import { VIL, vilDist, onVil } from './gvsite.js';
 import { STRUCTURES, LAYOUT, DECOR } from './town.js';
 import { TAVERNS, KEEPER, TELLER, addTavern, innFloor, innWorld } from './tavern.js';
 export { STRUCTURES };
@@ -269,6 +270,8 @@ export function terrainHeight(x, z) {
   const dg = ringDist(x, z);        // 비무장
   if (dg < RING.flat + 12) h = lerp(h, RING.h, smoothstep(RING.flat + 11, RING.flat - 2, dg));
   h = jineGround(x, z, h);          // 지네골
+  const dv = vilDist(x, z);         // 문파 마을의 터
+  if (dv < VIL.flat + 14) h = lerp(h, VIL.h, smoothstep(VIL.flat + 13, VIL.flat - 1, dv));
   const dp = plotDist(x, z);        // 집터
   if (dp < 11) h = lerp(h, PLOT.h, smoothstep(10.5, 1, dp));
   return dungeonHeight(x, z, h);
@@ -486,6 +489,7 @@ export function areaAt(x, z, spring = false) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < t.r + 6) return { kind: 'town', id: t.id, name: t.name, safe: true };
   const dn = dungeonAt(x, z);
   if (dn) return { kind: 'dun', id: dn.id, name: dn.name, biome: dn.mood };
+  if (onVil(x, z)) return { kind: 'wild', id: 'gvil', name: VIL.site, biome: 'plains' };
   if (inJine(x, z, 6)) return { kind: 'wild', id: 'jine', name: JINE_PLACE, biome: 'plains' };
   if (onRing(x, z)) return { kind: 'wild', id: 'ring', name: RING.name, biome: 'plains' };
   if (onAltar(x, z)) return { kind: 'trial', id: 'altar', name: ALTAR.name, biome: 'altar' };
@@ -718,7 +722,7 @@ export function generateNodes() {
       placed++;
     }
   }
-  return out.filter((n) => !onSpot(n.x, n.z) && !onRing(n.x, n.z, 3) && !inJine(n.x, n.z, 3));      // 도깨비 장이 서는 빈터와 비무장은 비워 둔다
+  return out.filter((n) => !onSpot(n.x, n.z) && !onRing(n.x, n.z, 3) && !inJine(n.x, n.z, 3) && !onVil(n.x, n.z, 3));      // 도깨비 장이 서는 빈터와 비무장, 문파 마을의 터는 비워 둔다
 }
 
 // ---------------------------------------------------------------- 마을 구조물(크기와 배치는 town.js)
@@ -736,6 +740,7 @@ for (const t of TOWNS) for (const [list, decor] of [[LAYOUT[t.id], false], [DECO
 // 야외 구조물
 STRUCTURE_LIST.push(
   { kind: 'tigershrine', x: 0, z: -282, rot: 0, town: null },   // 호랑이언덕 정상의 산신각
+  { kind: 'bigtree', x: VIL.x, z: VIL.z, rot: 0.6, town: null },      // 문파 마을 터 한가운데의 당산나무
   { kind: 'sansindang', x: -14.5, z: 157, rot: 0.62, town: null },      // 범골 북쪽 어귀의 산신당(shared/sangun.js SG)
   { kind: 'cairn', x: -12, z: -226, rot: 0, town: null },
   { kind: 'cairn', x: 12, z: -226, rot: 0, town: null },

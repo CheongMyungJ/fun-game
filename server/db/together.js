@@ -205,13 +205,15 @@ export function togetherDb(d) {
       if (!g) return null;
       const members = await d.all(`SELECT m.grade, m.joined, ${PERSON} FROM guild_members m JOIN characters c ON c.id = m.char_id WHERE m.guild_id = ? ORDER BY m.grade DESC, m.joined`, [id]);
       const asks = await d.all(`SELECT ${PERSON} FROM guild_joins j JOIN characters c ON c.id = j.char_id WHERE j.guild_id = ? AND j.kind = 'ask' ORDER BY j.created`, [id]);
-      return { id: g.id, name: g.name, note: g.note, level: g.level, xp: Number(g.xp), week: json(g.week, null), members: members.map((m) => ({ ...person(m), grade: m.grade, joined: Number(m.joined) })), asks: asks.map(person) };
+      return { id: g.id, name: g.name, note: g.note, level: g.level, xp: Number(g.xp), week: json(g.week, null), vil: json(g.vil, null), members: members.map((m) => ({ ...person(m), grade: m.grade, joined: Number(m.joined) })), asks: asks.map(person) };
     },
-    saveGuild: (g) => d.run('UPDATE guilds SET level = ?, xp = ?, week = ? WHERE id = ?', [g.level, g.xp, JSON.stringify(g.week), g.id]),
+    saveGuild: (g) => d.run('UPDATE guilds SET level = ?, xp = ?, week = ?, vil = ? WHERE id = ?', [g.level, g.xp, JSON.stringify(g.week), JSON.stringify(g.vil || null), g.id]),
+    // 마을을 거니는 문파원들의 모습
+    guildLooks: (ids) => (ids.length ? d.all(`SELECT id, name, class_id, level, data FROM characters WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : Promise.resolve([])),
     guildNote: (id, note) => d.run('UPDATE guilds SET note = ? WHERE id = ?', [note, id]),
     findGuilds: async (text, limit = 20) => (await d.all(
-      `SELECT g.id, g.name, g.note, g.level, (SELECT COUNT(*) FROM guild_members m WHERE m.guild_id = g.id) AS n FROM guilds g ${text ? "WHERE lower(g.name) LIKE ? ESCAPE '!'" : ''} ORDER BY g.level DESC, g.xp DESC, g.id LIMIT ?`,
-      text ? [`%${text.toLowerCase().replace(/[!%_]/g, (c) => '!' + c)}%`, limit] : [limit])).map((g) => ({ id: g.id, name: g.name, note: g.note, level: g.level, n: Number(g.n) })),
+      `SELECT g.id, g.name, g.note, g.level, g.vil, (SELECT COUNT(*) FROM guild_members m WHERE m.guild_id = g.id) AS n FROM guilds g ${text ? "WHERE lower(g.name) LIKE ? ESCAPE '!'" : ''} ORDER BY g.level DESC, g.xp DESC, g.id LIMIT ?`,
+      text ? [`%${text.toLowerCase().replace(/[!%_]/g, (c) => '!' + c)}%`, limit] : [limit])).map((g) => ({ id: g.id, name: g.name, note: g.note, level: g.level, n: Number(g.n), v: Object.values(json(g.vil, null)?.lv || {}).reduce((a, b) => a + (Number(b) || 0), 0) })),
     // 나에게 온 초대와 내가 한 신청
     guildJoins: async (charId) => (await d.all('SELECT j.kind, g.id, g.name, g.level FROM guild_joins j JOIN guilds g ON g.id = j.guild_id WHERE j.char_id = ? ORDER BY j.created DESC', [charId])),
     // 신청('ask')이나 초대('inv')를 남긴다. 상대 쪽에서 이미 청해 두었으면 'match'(바로 들이면 된다)

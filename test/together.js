@@ -137,6 +137,15 @@ async function guild(srv) {
   await ask(b, { t: 'guildNote', text: '토요일 밤에  모여요\n씨발' }, set((g) => /^토요일 밤에 {2}모여요 \*\*$/.test(g.note)));
   await ask(c, { t: 'guildNote', text: '몰래' }, sys(/권한이 없/));
 
+  // 문파 마을: 문장과 지을 곳은 장로부터, 재료는 누구나. 마을은 문파와 함께 저장된다
+  mb = b.mark(); const vil = (n) => (g) => g.t === 'gv' && g.s === 'set' && n(g.v);
+  c.send({ t: 'gv', a: 'mark', e: [3, 2, 1] }); a.send({ t: 'gv', a: 'mark', e: [4, 1, 2] });
+  check('문파 마을: 문장은 장로부터 바꾸고 모두에게 보인다', (await b.waitFor(vil((v) => v.em.join() !== '0,0,0'), mb, 2000, '문장')).v.em.join() === '4,1,2');
+  let at = a.mark(); a.send({ t: 'gv', a: 'go' }); await a.waitFor(msg('gv', 'in'), at, 3000, '마을로'); a.send({ t: 'gv', a: 'plan', id: 'hall' }); await b.waitFor(vil((v) => v.on?.id === 'hall'), mb, 2000, '지을 곳');
+  a.send({ t: 'gv', a: 'give', gold: 700 }); const put = await b.waitFor(vil((v) => v.on?.got.m > 0), mb, 2000, '보탠 엽전');
+  check('문파 마을: 보탠 엽전이 모두에게 보인다', put.v.on.got.m === Math.min(700, put.v.on.need.m), JSON.stringify(put.v.on.got));
+  at = a.mark(); a.send({ t: 'gv', a: 'out' }); await a.waitFor(msg('gv', 'out'), at, 3000, '마을 밖으로');
+
   // 직위와 내보내기
   await ask(b, { t: 'guildKick', cid: a.charId }, sys(/권한이 없/));
   await ask(b, { t: 'guildGrade', cid: c.charId, g: 1 }, sys(/권한이 없/));
@@ -165,6 +174,7 @@ async function guild(srv) {
   b = await relog(b); c = await relog(c);
   const again = await b.waitFor(set(), 0, 2000, '문파');
   check('문파: 서버를 다시 켜도 그대로이고, 한 주가 지나면 의뢰가 새로 시작됨', again.g.lv === 5 && again.g.me === 2 && again.g.wk.p.every((x) => x === 0) && again.g.wk.c.every((x) => !x) && again.g.wk.s === 2, JSON.stringify(again.g.wk));
+  check('문파 마을: 서버를 다시 켜도 문장과 짓던 것이 그대로다', again.g.vil.em.join() === '4,1,2' && again.g.vil.on?.id === 'hall' && again.g.vil.on.got.m === put.v.on.got.m, JSON.stringify(again.g.vil).slice(0, 200));
   await sleep(50);
   check('문파: 레벨 5면 5%', b.me.mods.xp === 0.05 && b.me.mods.gold === 0.05);
   const none = await c.waitFor((g) => g.t === 'guild' && g.s === 'none' && g.inv.length, 0, 2000, '남은 초대');

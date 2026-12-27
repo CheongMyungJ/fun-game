@@ -57,7 +57,9 @@ test('현판 글씨: 글자마다 획이 있고 칸을 벗어나지 않는다', 
     assert.equal(l.length, text.length);
     for (const segs of l) { assert.ok(segs.length >= 3, text); for (const s of segs) for (const v of s) assert.ok(Math.abs(v) <= 1.05, `${text} ${v}`); }
   }
-  assert.throws(() => hangul('뷁'));
+  // 문파 이름은 사람이 짓는다: 어떤 한글이든, 로마자와 숫자도 현판에 새길 수 있어야 한다
+  for (let i = 0xac00; i < 0xac00 + 11172; i++) { const [l] = hangul(String.fromCharCode(i)); assert.ok(l.length >= 2 && l.every((s) => s.length === 4 && s.every((v) => Math.abs(v) < 1.25)), String.fromCharCode(i)); }
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcxyz0123456789') { const [l] = hangul(c); assert.ok(l.length >= 2 && l.every((s) => s.every((v) => Math.abs(v) <= 1)), c); }
 });
 
 test('표식의 이름(sym)을 다른 화면 요소가 함께 쓰지 않는다', () => {

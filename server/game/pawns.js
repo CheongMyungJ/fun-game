@@ -49,7 +49,7 @@ export function setProp(world, e, s, usable) {
 export function hurtPawn(world, e, srcId, atk, mult, lv) {
   if (e.dead || e.gone || e.safe) return 0;
   if (e.iframeUntil > world.now) { world.sendNear(e, { t: 'miss', s: srcId, g: e.id }); return 0; }
-  const dmg = Math.max(1, Math.round(hurtDamage(atk, mult, e.guard, lv, Math.random()) * (e.soft || 1)));
+  const dmg = e.tick || Math.max(1, Math.round(hurtDamage(atk, mult, e.guard, lv, Math.random()) * (e.soft || 1)));      // tick: 한 번 맞을 때마다 같은 만큼만 깎인다
   e.hp -= dmg;
   world.sendNear(e, { t: 'hit', s: srcId, g: e.id, d: dmg, c: 0, hp: Math.max(0, Math.ceil(e.hp)) });
   e.onHurt?.(dmg, srcId);
