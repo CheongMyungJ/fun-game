@@ -10,9 +10,7 @@ import { Sim } from '../sim.js';
 
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
-const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-globalThis.document ??= { createElement: () => { const c = { width: 1, height: 1, style: {} }; const g = ctx2d(); g.canvas = c; c.getContext = () => g; return c; } };
-globalThis.window ??= globalThis;
+await (await import('../figure.js')).loadFigure();
 const { createCharacter } = await import('../../client/src/models/character.js');
 const LEVELS = { weapon: { id: 'w_sword_1' } };
 

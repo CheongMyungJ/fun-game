@@ -601,7 +601,7 @@ export function buildWeapon(kind, code) {
   code = String(code).replace(/(\d)s$/, '$1');
   const set = KIND[kind], id = Object.hasOwn(set, code) ? String(code) : set.fine && !(+code) ? 'fine' : '1', key = kind + ':' + id;
   if (cache.has(key)) return cache.get(key);
-  const B = new Builder(null, { uv: true }), G = new Builder(), T = TIER[id] || TIER[3];
+  const B = new Builder(null, { uv: true }), G = new Builder(), T = TIER[id] || TIER[3]; B.hi = G.hi = true;
   const tipZ = set[id](B, G, T, T.size) || 0;
   const out = { geometry: B.build(), glow: G.build(), tipZ };
   cache.set(key, out);
@@ -613,7 +613,7 @@ let rodGeo = null;
 const toolGeo = {};
 export function getToolGeometry(kind) {
   if (toolGeo[kind]) return toolGeo[kind];
-  const B = new Builder(null, { uv: true }), y = GRIP_Y;
+  const B = new Builder(null, { uv: true }), y = GRIP_Y; B.hi = true;
   B.sweep([-0.22, 0, 0.3, 0.6, 0.66].map((z, i) => ({ p: [0, y, z], rx: 0.017 + (i === 0 ? 0.006 : 0), rz: 0.022, col: '#9a6a3c' })), { seg: 8, ref: [0, 1, 0], capStart: 'round', capEnd: 'flat' });
   if (kind === 'net') {      // 잠자리채: 긴 대나무 자루 끝의 테와 뒤로 처진 그물
     B.sweep([0.6, 0.9, 1.2, 1.36].map((z) => ({ p: [0, y, z], rx: 0.015, rz: 0.015, col: '#c8a860' })), { seg: 8, ref: [0, 1, 0], capEnd: 'flat' });

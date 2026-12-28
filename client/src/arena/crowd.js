@@ -5,7 +5,7 @@ import { RING, RING_GATE, SEAT, ringAt } from '@shared/ring.js';
 import { hash2 } from '@shared/noise.js';
 import { createCharacter } from '../models/character.js';
 import { makeToon, makeOutline, outlineGeometry } from '../models/util.js';
-import { unpack } from '../models/bank.js';
+import { thin } from '../models/bank.js';
 import { coarse } from '../models/simplify.js';
 
 const PI = Math.PI, N = 15;
@@ -70,7 +70,7 @@ export class Crowd {
   constructor(scene) {
     this.scene = scene; this.group = new THREE.Group(); this.group.name = 'crowd'; this.group.visible = false; scene.add(this.group);
     this.u = { uT: { value: 0 }, uCheer: { value: 0 }, uFill: { value: 0.4 }, uFocus: { value: new THREE.Vector3(RING.x, RING.h, RING.z) } };
-    this.cheer = 0; this.base = 0; this.fill = 0.4; this.queue = []; this.own = []; this.quality = null; this.worker = null; this.wait = new Map(); this.seats = [];
+    this.cheer = 0; this.base = 0; this.fill = 0.4; this.queue = []; this.own = []; this.quality = null; this.wait = new Set(); this.seats = [];
   }
   // 층계 자리마다 누가 앉는가
   _plan(quality) {
@@ -85,18 +85,12 @@ export class Crowd {
   }
   clear() { for (const o of this.own) { o.geometry.userData.outline?.dispose(); o.geometry.dispose(); o.material.dispose(); o.removeFromParent(); o.dispose?.(); } this.own.length = 0; this.queue.length = 0; this.wait.clear(); for (const m of this.keep || []) m.dispose?.(); this.keep = []; }
   _thin(geo, target, done) {
-    if (typeof Worker === 'undefined' || this.worker === false) return done(coarse(geo, 0.055));
-    if (!this.worker) {
-      try { this.worker = new Worker(new URL('../models/forge.js', import.meta.url), { type: 'module' }); } catch { this.worker = false; return done(coarse(geo, 0.055)); }
-      this.worker.onmessage = ({ data }) => { const f = this.wait.get(data.thin); this.wait.delete(data.thin); if (data.err) console.warn('구경꾼을 다듬지 못했습니다', data.err); else f?.(unpack(data.geo)); if (!this.wait.size && !this.queue.length) { this.worker.terminate(); this.worker = null; } };
-      this.worker.onerror = () => { const left = [...this.wait.values()]; this.wait.clear(); this.worker = false; for (const f of left) f(null); };
-    }
-    const id = (this.n = (this.n || 0) + 1), at = {}; for (const k in geo.attributes) { const a = geo.attributes[k]; at[k] = [a.array, a.itemSize, a.normalized]; } this.wait.set(id, done); this.worker.postMessage({ thin: id, at, index: geo.index.array, opts: { ...THIN, target } });
+    const id = (this.n = (this.n || 0) + 1); this.wait.add(id); thin(geo, { ...THIN, target }).then((g) => { this.wait.delete(id); done(g || coarse(geo, 0.055)); });
   }
   _make({ look: [npc, seed], list }) {
     const quality = this.quality, [, , tris, line] = Q[quality] || Q.mid, u = this.u, { m, g } = sit(npc, seed); this.keep.push(m);       // 얼굴 그림을 붙들어 둔다
     this._thin(g, tris, (t) => {
-      if (quality !== this.quality) return; t ||= coarse(g, 0.055);
+      if (quality !== this.quality) return;
       const who = new Float32Array(list.length * 2); list.forEach((e, i) => { who[i * 2] = e.ph; who[i * 2 + 1] = e.ord; }); t.setAttribute('aWho', new THREE.InstancedBufferAttribute(who, 2));
       const put = (geo, mat) => {
         const o = new THREE.InstancedMesh(geo, mat, list.length), q = new THREE.Object3D(); list.forEach((e, i) => { q.position.set(e.x, e.y, e.z); q.rotation.y = e.a; q.scale.setScalar(0.94 + e.ph * 0.1); q.updateMatrix(); o.setMatrixAt(i, q.matrix); });
@@ -121,5 +115,5 @@ export class Crowd {
   pick(cam, not) {
     const ok = this.seats.filter((e) => e.ord < this.u.uFill.value - 0.05 && !not?.has(e)).map((e) => [e, Math.hypot(e.x - cam.x, e.z - cam.z)]).filter(([, d]) => d > 8 && d < 34); return ok.length ? ok[Math.floor(Math.random() * ok.length)][0] : null;
   }
-  dispose() { this.clear(); this.group.removeFromParent(); if (this.worker) this.worker.terminate(); }
+  dispose() { this.clear(); this.group.removeFromParent(); }
 }

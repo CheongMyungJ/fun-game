@@ -7,6 +7,7 @@
 //   ry > 0 왼쪽으로 돌기.   왼팔 rz > 0 / 오른팔 rz < 0 이 바깥으로 벌리기.
 //   손에 든 무기의 긴 축은 손 본의 +Z (팔을 늘어뜨리면 앞, 팔을 앞으로 뻗으면 위).
 //   'spine' 에 준 회전은 허리(spine)와 가슴(chest)에 나뉘어 들어가 등이 부드럽게 휜다.
+import { levelBody } from './level.js';
 import { dyeParts } from './dye.js';
 import * as THREE from 'three';
 import { Builder, bindSkinned, makeRig, RigModel, makeMask, makePose, compileAction, shade, mix } from './util.js';
@@ -189,7 +190,7 @@ export function buildBody(spec) {
   const real = s.real && headReady() ? new RealHead({ fem, w: s.real.w, look: s.real.look }, { hc, yN, neck: 0.047 * F.nk * (s.part?.neck || 1), k: s.dimK?.headR || 1 }, R, s.fine) : null; if (real) sk.map = real.map;
   const X = planExtras(s, d, L);
   const rig = makeRig(bodyRigDef(d, X.bones));
-  const B = new Builder(rig, { uv: true, plain: PLAIN_UV, trim: true });
+  const B = new Builder(rig, { uv: true, plain: PLAIN_UV, trim: true }); B.hi = real && !s.far;
   const headW = [0, yN, 0];
   const ctx = { s, rig, d, L, K, sk, hc, chains: X.chains, headW, fem, legs: {}, arms: {}, rests: Object.fromEntries(X.dangles.map((q) => [q.name, q.rest])) };
   const skin = s.skin, skinD = shade(skin, -0.07);
@@ -355,7 +356,7 @@ export class Figure extends RigModel {
     super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0018 : 0.0062, toon: { wear: true, rim: body.real ? 0.35 : 0.6, soft: { gloss: 1 + (body.gloss || 0) * 0.8 }, skin: !body.real, detail: { s: 1.5, a: 0.3, w: 0.42, y: 0.1, cloth: true, wear: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
-    if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); this.addDisposable(() => this.real.dispose()); }
+    if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); this.addDisposable(() => this.real.dispose()); if (!body.solo && !body.fine) levelBody(this); }
     this.long = !!body.long;          // 긴 옷자락
     this.I = rig.index;
     this.stature = (d.hipY + d.spineY + d.chestY + d.neckY + d.headY + d.headR * 1.15) * this.scale;   // 모자를 뺀 키

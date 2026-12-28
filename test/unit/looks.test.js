@@ -23,9 +23,7 @@ import { FESTS, FEST_IDS } from '../../shared/festival.js';
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
 // 얼굴 그림판은 브라우저의 캔버스를 쓴다. 모양(정점)만 살피므로 빈 캔버스로 대신한다
-const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-globalThis.document ??= { createElement: () => { const c = { width: 1, height: 1, style: {} }; const g = ctx2d(); g.canvas = c; c.getContext = () => g; return c; }, createElementNS: () => ({ style: {} }) };
-globalThis.window ??= globalThis;
+await (await import('../figure.js')).loadFigure();
 const { createCharacter } = await import('../../client/src/models/character.js');
 const { buildWeapon } = await import('../../client/src/models/weapons.js');
 const { itemIcon } = await import('../../client/src/ui/icons.js');
@@ -125,13 +123,21 @@ test('몸 모델: 어떤 장비와 꾸미기를 걸쳐도 온전하고, 부위�
       for (let i = 0; i < w.count; i++) if (Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) > 0.02) assert.fail(tag + ': 뼈 무게의 합이 1이 아니다');
       for (const v of si) if (v >= n) assert.fail(tag + ': 없는 뼈');
       const tri = g.index.count / 3;
-      assert.ok(tri > 6000 && tri < 32000, `${tag}: 삼각형 ${tri}`);
+      assert.ok(tri > 12000 && tri < 90000, `${tag}: 삼각형 ${tri}`);
       const s = sig(g);
       assert.ok(!seen.has(s), `${tag}: ${seen.get(s)} 와 모양이 같다`);
       seen.set(s, name);
       m.dispose();
     }
   }
+});
+
+test('멀리 있는 사람: 점은 그대로 두고 삼각형만 줄인 색인 두 벌을 만든다', async () => {
+  const { thinLevels } = await import('../../client/src/models/simplify.js'), { STEPS } = await import('../../client/src/models/level.js');
+  const m = createCharacter({ classId: 'mudang', look: '6.6..6..6..', seed: 2 }), g = m.mesh.geometry, n = g.attributes.position.count, L = thinLevels(g, STEPS); m.dispose();
+  assert.equal(L.length, 2);
+  L.forEach((l, i) => { assert.ok(l.index.length / 3 <= STEPS[i].target * 1.35 && l.index.length % 3 === 0 && l.line > 0 && l.line <= l.index.length, `${i}: ${l.index.length / 3}`); assert.ok(l.index.every((v) => v < n)); });
+  const box = (ix) => { let a = 9, b = -9; for (const v of ix) { const y = g.attributes.position.getY(v); if (y < a) a = y; if (y > b) b = y; } return [a, b]; }, A = box(g.index.array), B = box(L[1].index); assert.ok(Math.abs(A[0] - B[0]) < 0.06 && Math.abs(A[1] - B[1]) < 0.15, '키가 그대로다');
 });
 
 test('캐릭터 고르기: 저장된 자료에서 겉모습을 읽고, 망가진 자료는 기본 차림으로 본다', () => {

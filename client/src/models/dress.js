@@ -12,8 +12,8 @@ export function dress(B, ctx, o) {
 
   const hemY = fem ? 1.243 : 1.28, up = 0, short = skirt ? { y: 1, at: [hemY - 0.006], col: [null, true] } : null;
   // ---- 저고리와 소매. x: 0 몸통, 0~0.5 위팔, 0.5~1 아래팔
-  const cutAt = (k) => (k === 'wide' ? 0.22 : k === 'bare' ? 0.13 : 2), st = s.stripes, armCol = (k) => (k === 'striped' ? [[0.16, ...st.map((_, i) => lerp(0.16, 0.8, (i + 1) / st.length)).slice(0, -1)], [true, ...st]] : [[cutAt(k)], [true, null]]);
-  { const kl = kind('L'), kr = kind('R'); for (const [half, k] of kl === kr ? [[0, kl]] : [[1, kl], [-1, kr]]) { const [at, col] = armCol(k); put('top', { col: top, trim: s.pattern || top2, mat: silk, half, layer: up, bands: skirt ? { arm: 1, from: hemY, at: [0, ...at], col: [null, ...col] } : { arm: 1, at, col } }); }
+  const cutAt = (k) => (k === 'wide' ? 0.22 : 2), st = s.stripes, armCol = (k) => (k === 'striped' ? [[0.16, ...st.map((_, i) => lerp(0.16, 0.8, (i + 1) / st.length)).slice(0, -1)], [true, ...st]] : k === 'bare' ? [[0.112, 0.13], [true, shade(top, -0.07), null]] : [[cutAt(k)], [true, null]]), neck = s.collar && s.trim ? (fem ? 0.084 : 0.09) : 0;
+  { const kl = kind('L'), kr = kind('R'); for (const [half, k] of kl === kr ? [[0, kl]] : [[1, kl], [-1, kr]]) { const [at, col] = armCol(k); put('top', { col: top, trim: s.pattern || top2, mat: silk, half, layer: up, bands: { arm: 1, from: skirt ? hemY : 0, neck, at: [0, ...at], col: [null, ...col] } }); }
     put('ridge', { col: top, trim: top, mat: silk, line: false, layer: up }); }
   // ---- 목과 가슴께 살, 속저고리, 깃, 동정
   { const nr = 0.047 * F.nk * (PT.neck || 1) * 0.8, cz = -0.04; part(null); put('throat', { col: skin, plain: true, line: false, map: (p) => { const t = smooth((p.y - L.yN + 0.05) / 0.045); if (t <= 0) return; const z = p.z - cz, l = Math.hypot(p.x, z) || 1, r = lerp(l, Math.min(l, nr), t); p.x *= r / l; p.z = cz + (z * r) / l; if (p.y > L.yN) p.y = L.yN + (p.y - L.yN) * 0.3; } }); }
@@ -42,6 +42,7 @@ export function dress(B, ctx, o) {
   // ---- 자락과 치마: 앞자락은 들어 올린 허벅지를 바로 따라가야 다리가 옷을 뚫지 않는다
   part('body');
   const follow = (topY, len, fol) => (p) => {
+    if (p.y > topY) { const S = ctx.torso ||= fit.surf('torso'); return S.weights(S.atY(p.y)); }   // 허리 위는 몸통을 그대로 따라간다
     const t = clamp((topY - p.y) / len, 0, 1), front = len > 0.5 ? clamp(p.z / 0.06, 0, 1) : 0, k = lerp(fol, 0.9, front) * smooth(t * lerp(1.15, 1.9, front)) * (p.z < 0 && len < 0.5 ? 0.8 : 1);
     if (k < 0.01) return { hips: 1 }; const l = clamp(0.5 + p.x / 0.15, 0, 1); return { hips: 1 - k, legL: k * l, legR: k * (1 - l) };
   };
@@ -63,9 +64,9 @@ export function dress(B, ctx, o) {
   }
   // ---- 허리띠와 늘어진 끈
   if (s.sash) {
-    put('sash', { col: s.sash, trim: shade(s.sash, 0.08), mat: SILK, layer: 2.5 });
-    if (s.belt) put('belt', { col: s.belt, trim: shade(s.belt, 0.1), mat: HIDE, layer: 3.2 });
-    if (s.brass) put('brass', { col: s.brass, trim: shade(s.brass, 0.12), mat: METAL, layer: 3.6 });
+    put('sash', { col: s.sash, trim: shade(s.sash, 0.08), mat: SILK, layer: 4.2 });
+    if (s.belt) put('belt', { col: s.belt, trim: shade(s.belt, 0.1), mat: HIDE, layer: 5 });
+    if (s.brass) put('brass', { col: s.brass, trim: shade(s.brass, 0.12), mat: METAL, layer: 5.5 });
     if (s.sashTails !== 0) { const l = (s.sashLen || 0.3) / 0.52, b = rig.world[rig.index.sash]; put('tails', { col: s.sash, trim: s.sashEnd || s.hem || shade(s.sash, 0.1), mat: SILK, map: (p) => { const y = belt1; if (p.y < y) p.y = y + (p.y - y) * l; p.x += b.x - 0.1; }, skin: (p, x) => (x < 0.06 ? { hips: 1 } : { sash: smooth(x / 0.22), hips: 1 - smooth(x / 0.22) }) }); }
   }
   // ---- 소매 자락, 토시, 어깨 갑옷
@@ -109,6 +110,5 @@ function bareArm(B, ctx, Ln, sx, m) {
   const { s, d, L, K } = ctx, k = m * K.limb, ySh = L.ySh, yEl = ySh - d.upperArm, yWr = yEl - d.foreArm, top = s.coat, sk = s.skin, br = s.bracer, x = sx * d.shoulderW;
   const pts = [[ySh - 0.03, 0.046, 0.05, sk, -0.006], [ySh - 0.075, 0.0475, 0.051], [ySh - 0.13, 0.0455, 0.049], [yEl + 0.06, 0.0405, 0.043], [yEl + 0.02, 0.0365, 0.039], [yEl - 0.015, 0.037, 0.04], [yEl - 0.055, 0.041, 0.0425], [yEl - 0.11, 0.0385, 0.04], [yWr + 0.075, 0.032, 0.034], ...(br ? [[yWr + 0.075, 0.036, 0.038, br]] : []), [yWr + 0.012, br ? 0.031 : 0.0265, br ? 0.034 : 0.031]];
   const w = (y) => { const c = 0.5 * smooth((y - ySh + 0.07) / 0.07), t = clamp((y - yEl + 0.055) / 0.11, 0, 1); return c > 0.01 ? { chest: c, ['arm' + Ln]: 1 - c } : { ['fore' + Ln]: 1 - t, ['arm' + Ln]: t }; };
-  B.sweep([[ySh - 0.02, 0.0535, 0.058, shade(top, -0.06)], [ySh - 0.045, 0.0555, 0.06], [ySh - 0.052, 0.0545, 0.059]].map((q) => ({ p: [x, q[0], 0], rx: q[1] * k, rz: q[2] * k, col: q[3], w: w(q[0]) })), { seg: 16 });
   return B.sweep(pts.map((q) => ({ p: [x + sx * (q[4] || 0), q[0], 0], rx: q[1] * k, rz: q[2] * k, col: q[3], w: w(q[0]) })), { seg: 18, capStart: 'round', capLen: 0.01, capEnd: 'flat' });
 }

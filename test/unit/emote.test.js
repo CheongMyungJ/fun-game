@@ -8,9 +8,7 @@ import { Sim } from '../sim.js';
 
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
-const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-globalThis.document ??= { createElement: () => { const c = { width: 1, height: 1, style: {} }; const g = ctx2d(); g.canvas = c; c.getContext = () => g; return c; } };
-globalThis.window ??= globalThis;
+await (await import('../figure.js')).loadFigure();
 const { createCharacter } = await import('../../client/src/models/character.js');
 const { EXPRESSIONS } = await import('../../client/src/models/face.js');
 const { PHOTO_SPOTS } = await import('../../client/src/photospots.js');
@@ -55,5 +53,5 @@ test('서버: 둘레 사람에게 알리고, 이어지는 몸짓은 나중에 �
 test('사진 배경은 모두 설 수 있는 땅이고, 틀은 어떤 크기로도 그려진다', () => {
   assert.equal(new Set(PHOTO_SPOTS.map((p) => p.id)).size, PHOTO_SPOTS.length); assert.equal(new Set(PHOTO_SPOTS.map((p) => p.name)).size, PHOTO_SPOTS.length);
   for (const p of PHOTO_SPOTS) { assert.ok(walkable(p.x, p.z), `${p.name} 에 설 수 있다`); assert.ok(areaAt(p.x, p.z).name); }
-  for (const [k] of FRAMES) for (const [w, h] of [[2400, 1100], [1080, 1920], [400, 400]]) drawFrame(ctx2d(), w, h, k, { name: '가나다', place: '달못', date: '2026. 1. 2.' });
+  for (const [k] of FRAMES) for (const [w, h] of [[2400, 1100], [1080, 1920], [400, 400]]) drawFrame(document.createElement('canvas').getContext('2d'), w, h, k, { name: '가나다', place: '달못', date: '2026. 1. 2.' });
 });

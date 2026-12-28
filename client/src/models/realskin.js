@@ -102,7 +102,7 @@ function ribbon(g, pts, w) {
 export const spline = (pts, m) => { const out = [], n = pts.length - 1, p = (i) => pts[clamp(i, 0, n)]; for (let k = 0; k <= m; k++) { const u = (k / m) * n, i = Math.min(n - 1, u | 0), t = u - i, [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)], f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); out.push([f(0), f(1)]); } return out; };
 
 // o: { skin, brow, lip, eyeL, eyeR, fem, age, stub 수염 자국, brows:{…}, liner, shadow, blush, decals … }
-export const LOOK0 = { skin: '#f0c8ae', brow: '#2a2020', lip: null, lipA: 0.55, lipIn: 0, eyeL: '#4a2e1f', eyeR: null, fem: 1, stub: 0, flush: 0.5, freck: 0, lineU: 0.7, lineL: 0.15, shade: null, shadeA: 0, shadeH: 0.5, blush: null, blushA: 0, crease: 0.4, bag: 0.3, irisR: 0.46, pupil: 0.42, bT: 0.5, bL: 0.5, bA: 0, bC: 0.5, bY: 0, bG: 0, bD: 0.75, lash: 0.6, lashLow: 0, rough: 0.5, age: 0, shadeS: 2, blushS: 3, lipS: 0, wing: 0, irisM: 0, gazeY: 0, white: 0 };
+export const LOOK0 = { skin: '#f0c8ae', brow: '#2a2020', lip: null, lipA: 0.55, lipIn: 0, eyeL: '#4a2e1f', eyeR: null, fem: 1, stub: 0, flush: 0.5, freck: 0, lineU: 0.7, lineL: 0.15, shade: null, shadeA: 0, shadeH: 0.5, blush: null, blushA: 0, crease: 0.4, bag: 0.08, irisR: 0.46, pupil: 0.42, bT: 0.5, bL: 0.5, bA: 0, bC: 0.5, bY: 0, bG: 0, bD: 0.75, lash: 0.6, lashLow: 0, rough: 0.5, age: 0, shadeS: 2, blushS: 3, lipS: 0, wing: 0, irisM: 0, gazeY: 0, white: 0 };
 export function paintReal(g, S, o) {
   const T = layout(), D = headData(), P = (v) => [T.px[v * 2] * S, T.px[v * 2 + 1] * S], { at, frame } = T;
   const DR = (L.dr ||= {}), rd = (name, i, d) => {          // 눈 가장자리 i 에서 살을 따라 d(데시미터) 나간 자리

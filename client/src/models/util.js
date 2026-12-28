@@ -292,8 +292,8 @@ const HAIR_COL = `
 		hrA = mix( 0.5, mix( fract( sin( hrI * 91.7 ) * 4375.85 ), fract( sin( ( hrI + 1.0 ) * 91.7 ) * 4375.85 ), hrW ), hrF );
 		float hrC = vMapUv.x * 130.0 + sin( hrT * 5.0 ) * 0.3; float hrJ = floor( hrC );
 		hrB = mix( 0.5, mix( fract( sin( hrJ * 57.3 ) * 1375.85 ), fract( sin( ( hrJ + 1.0 ) * 57.3 ) * 1375.85 ), smoothstep( 0.0, 1.0, fract( hrC ) ) ), hrG );
-		float hrE = saturate( ( hrT - 0.6 ) / 0.38 );
-		if ( hrE > 0.0 && hrB * 0.6 + hrA * 0.4 < hrE * 0.9 - 0.12 ) discard;
+		float hrE = 0.72 + 0.34 * fract( sin( hrJ * 57.3 ) * 1375.85 ), hrQ = abs( fract( hrC ) - 0.5 ) * 2.0;
+		if ( hrT > 0.55 && hrG > 0.25 && hrQ > saturate( ( hrE - hrT ) * 5.0 ) + 0.02 ) discard;
 		diffuseColor.rgb *= ( 0.7 + 0.34 * hrB + 0.26 * hrA ) * mix( 0.8, 1.0, smoothstep( 0.0, 0.25, hrT ) );
 	}`;
 // 올의 방향은 꼭짓점에 심어 둔 것(hair.js 의 combFlow)을 쓴다: 면마다 셈하면 윤기가 조각조각 끊긴다
@@ -581,6 +581,24 @@ export function slider(S, a, f) {
   };
 }
 
+// 회전체의 옆모습을 지나는 매끄러운 곡선으로 바꾼다(꺾임이 큰 모서리는 남긴다)
+function roundProfile(pts) {
+  const out = [], n = pts.length, turn = (i) => { if (i <= 0 || i >= n - 1) return 1; const a = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]], b = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]], d = (a[0] * b[0] + a[1] * b[1]) / ((Math.hypot(...a) || 1) * (Math.hypot(...b) || 1)); return d < 0.5 ? 1 : 0; }, tan = (i, k) => (turn(i) ? null : (pts[i + 1][k] - pts[i - 1][k]) / 2);
+  for (let i = 0; i < n - 1; i++) for (let s = 0; s < 4; s++) { const u = s / 4, u2 = u * u, u3 = u2 * u; out.push([0, 1].map((k) => { const p = pts[i][k], q = pts[i + 1][k], a = tan(i, k) ?? q - p, b = tan(i + 1, k) ?? q - p; return (2 * u3 - 3 * u2 + 1) * p + (u3 - 2 * u2 + u) * a + (3 * u2 - 2 * u3) * q + (u3 - u2) * b; })); }
+  out.push(pts[n - 1]); return out;
+}
+// 성긴 고리 사이에 고리를 끼워 매끄럽게 잇는다. 넘치지 않게 기울기를 눌러 둔다
+function roundRings(R) {
+  const n = R.length, val = (r) => [r.p[0], r.p[1], r.p[2], r.rx ?? r.r ?? 0, r.rz ?? r.r ?? 0], V = R.map(val), L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.max(1e-5, Math.hypot(V[i][0] - V[i - 1][0], V[i][1] - V[i - 1][1], V[i][2] - V[i - 1][2])));
+  const D = Array.from({ length: n - 1 }, (_, i) => V[i].map((v, k) => (V[i + 1][k] - v) / (L[i + 1] - L[i]))), M = V.map((_, i) => V[0].map((_, k) => { if (i === 0) return D[0][k]; if (i === n - 1) return D[n - 2][k]; const a = D[i - 1][k], b = D[i][k]; if (a * b <= 0) return 0; const h0 = L[i] - L[i - 1], h1 = L[i + 1] - L[i], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; return (w1 + w2) / (w1 / a + w2 / b); }));
+  const out = []; let col = R[0].col, w = R[0].w, bone = R[0].bone;
+  for (let i = 0; i < n - 1; i++) {
+    const h = L[i + 1] - L[i], c1 = R[i + 1].col || col, wa = R[i].w || w, wb = R[i + 1].w || wa, N = h < 0.012 ? 1 : h < 0.03 ? 2 : 3; if (R[i].bone) bone = R[i].bone;
+    for (let s = 0; s < N; s++) { const u = s / N, u2 = u * u, u3 = u2 * u, q = V[i].map((v, k) => (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * h * M[i][k] + (3 * u2 - 2 * u3) * V[i + 1][k] + (u3 - u2) * h * M[i + 1][k]); const r = { p: q.slice(0, 3), rx: Math.max(0, q[3]), rz: Math.max(0, q[4]), col: col && c1 && c1 !== col ? mix(col, c1, u) : col }; if (wa) { if (!s || wa === wb) r.w = wa; else { r.w = {}; for (const k in wa) r.w[k] = wa[k] * (1 - u); for (const k in wb) r.w[k] = (r.w[k] || 0) + wb[k] * u; } } else if (bone) r.bone = bone; out.push(r); }
+    col = c1; w = wb;
+  }
+  const e = R[n - 1]; out.push({ ...e, col: col, w: e.w || w }); if (!out[out.length - 1].w) { delete out[out.length - 1].w; if (bone && !e.bone) out[out.length - 1].bone = bone; } return out;
+}
 export class Builder {
   // opts.uv: 얼굴 텍스처를 쓰는 모델(캐릭터)용. 모든 정점에 uv 를 넣는다(기본은 흰 칸).
   constructor(rig = null, opts = {}) {
@@ -643,32 +661,34 @@ export class Builder {
     return this;
   }
 
+  // 사람을 가까이서 볼 때(this.hi) 둥근 것을 더 잘게 나눈다. 굵을수록 많이, 이미 고우면 그대로
+  seg(n, r) { return !this.hi || n < 6 ? n : Math.max(n, Math.min(48, Math.round(8 + Math.abs(r) * 260))); }
   box(w, h, d, color, o) { return this.add(new THREE.BoxGeometry(w, h, d), color, o); }
   // 중심이 원점인 원기둥
-  cyl(rt, rb, h, seg, color, o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open), color, o); }
+  cyl(rt, rb, h, seg, color, o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, this.seg(seg, Math.max(rt, rb)), 1, !!o.open), color, o); }
   // 위쪽 끝이 원점이고 -Y 로 뻗는 팔다리
   limb(rt, rb, len, seg, color, o = {}) {
-    const g = new THREE.CylinderGeometry(rt, rb, len, seg, 1, !!o.open);
+    const g = new THREE.CylinderGeometry(rt, rb, len, this.seg(seg, Math.max(rt, rb)), 1, !!o.open);
     g.translate(0, -len / 2, 0);
     return this.add(g, color, o);
   }
   // +Z 로 뻗는 막대(z0..z1)
   rod(r0, r1, z0, z1, seg, color, o = {}) {
-    const g = new THREE.CylinderGeometry(r1, r0, z1 - z0, seg, 1, !!o.open);
+    const g = new THREE.CylinderGeometry(r1, r0, z1 - z0, this.seg(seg, Math.max(r0, r1)), 1, !!o.open);
     g.rotateX(Math.PI / 2);
     g.translate(0, 0, (z0 + z1) / 2);
     return this.add(g, color, o);
   }
   ball(r, color, o = {}, detail = 1) { return this.add(new THREE.IcosahedronGeometry(r, detail), color, o); }
   // 매끈한 공/타원체(위도·경도 분할). scale 로 타원체를 만든다
-  orb(r, color, o = {}, ws = 14, hs = 10) { return this.add(new THREE.SphereGeometry(r, ws, hs), color, o); }
+  orb(r, color, o = {}, ws = 14, hs = 10) { const e = r * (o.scale == null ? 1 : typeof o.scale === 'number' ? o.scale : Math.max(...o.scale)); return this.add(new THREE.SphereGeometry(r, this.seg(ws, e), Math.max(hs, this.seg(hs, e * 0.6))), color, o); }
   // 세로(Y)로 선 캡슐: 반지름 r, 원통부 길이 len
-  capsule(r, len, color, o = {}, seg = 10, cap = 4) { return this.add(new THREE.CapsuleGeometry(r, len, cap, seg), color, o); }
+  capsule(r, len, color, o = {}, seg = 10, cap = 4) { return this.add(new THREE.CapsuleGeometry(r, len, this.hi ? Math.max(cap, 5) : cap, this.seg(seg, r)), color, o); }
   // Y 축 둘레로 돌린 회전체. pts: [[반지름, 높이], ...] (아래 → 위)
   lathe(pts, seg, color, o = {}) {
-    return this.add(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[0]), p[1])), seg), color, o);
+    if (o.smooth && this.hi) pts = roundProfile(pts); return this.add(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[0]), p[1])), this.seg(seg, Math.max(...pts.map((p) => p[0])) * (Array.isArray(o.scale) ? o.scale[0] : o.scale ?? 1))), color, o);
   }
-  cone(r, h, seg, color, o = {}) { return this.add(new THREE.ConeGeometry(r, h, seg, 1, !!o.open), color, o); }
+  cone(r, h, seg, color, o = {}) { return this.add(new THREE.ConeGeometry(r, h, this.seg(seg, r), 1, !!o.open), color, o); }
   // 두 점을 잇는 각목
   beam(p0, p1, w, d, color, o = {}) {
     const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
@@ -683,7 +703,7 @@ export class Builder {
   tube(p0, p1, r0, r1, seg, color, o = {}) {
     const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
     const len = a.distanceTo(b);
-    const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, !!o.open);
+    const g = new THREE.CylinderGeometry(r1, r0, len, this.seg(seg, Math.max(r0, r1)), 1, !!o.open);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
     g.applyQuaternion(q);
     g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
@@ -708,7 +728,8 @@ export class Builder {
   //   좌표: 고리에 w/bone 이 있거나 o.skin 이 있으면 바인드(모델) 좌표, o.bone 만 있으면 그 본의 로컬 좌표.
   // 반환: 표면 조회 객체(band 에 쓴다)
   sweep(rings, o = {}) {
-    const seg = o.seg ?? 12;
+    if (this.hi && rings.length > 2 && rings.length < 9 && !o.shape && !o.colorFn && !o.uv && o.even !== false) rings = roundRings(rings);
+    const seg = this.hi && !o.shape && !o.uv ? this.seg(o.seg ?? 12, Math.max(...rings.map((r) => Math.max(r.rx ?? r.r ?? 0, r.rz ?? r.r ?? 0))) * 0.8) : o.seg ?? 12;
     const n = rings.length;
     const rig = this.rig;
     const perRing = !!o.skin || rings.some((r) => r.w || r.bone);

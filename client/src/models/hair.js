@@ -12,7 +12,15 @@ const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a,
 const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 const through = (pts, t) => { const f = clamp(t, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), u = f - i, a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; return [0, 1, 2].map((q) => cr(a[q], b[q], c[q], d[q], u)); };
 // 가닥의 너비: 뿌리에서 금세 넓어졌다가 끝에서 붓끝처럼 모인다
-const leaf = (t) => (t < 0.26 ? lerp(0.45, 1, smooth(t / 0.26)) : Math.pow(1 - Math.pow((t - 0.26) / 0.74, 1.75), 0.86) * 0.985 + 0.015);
+const leaf = (t) => (t < 0.24 ? lerp(0.45, 1, smooth(t / 0.24)) : Math.pow(1 - Math.pow((t - 0.24) / 0.76, 1.5), 1.12) * 0.99 + 0.01);
+// 세 가닥 땋기: at(t) → { p 가운데, x 옆, z 뒤(단위 벡터), w 무게 }. 가닥은 옆으로 한 번 흔들리는 동안 앞뒤로 두 번 오간다
+function plait(B, at, turns, r0, r1, o = {}) {
+  const N = Math.round(turns * (o.fine ? 14 : 8)) + 1, sp = o.spread ?? 1;
+  for (let k = 0; k < 3; k++) B.sweep(Array.from({ length: N }, (_, i) => {
+    const t = i / (N - 1), a = (t * turns + k / 3) * PI * 2, r = lerp(r0, r1, t) * (t > 0.94 ? 1 - (t - 0.94) * 5 : 1), q = at(t), x = Math.sin(a) * r * 0.92 * sp, z = Math.sin(a * 2) * r * 0.42 * sp;
+    return { p: [0, 1, 2].map((m) => q.p[m] + q.x[m] * x + q.z[m] * z), rx: r * 0.72, rz: r * 0.6, col: o.tip && t > 0.62 ? o.tip : '#ffffff', w: q.w };
+  }), { seg: o.fine ? 11 : 7, bone: o.bone, ref: o.ref || [0, 0, 1], capStart: 'round', capEnd: 'round', uv: o.tip ? null : (u, v) => hairUV(0.1 + k * 0.3 + u * 0.12, 0.1 + 0.45 * ((v * turns * 2) % 1 > 0.5 ? 1 - ((v * turns * 2) % 1) : (v * turns * 2) % 1) * 2) });
+}
 const lens = (a) => (Math.sin(a) < -0.1 ? 0.45 : 1);
 
 // s.hairdo: { back 뒷모양, bang 앞머리, lock 옆머리 길이(R, 0 이면 귀 위), vol 부풀기, wave 굽이, tip·streak 물들인 색, knot 반묶음, line 이마선 }
@@ -45,6 +53,7 @@ export function addHair(B, s, d, hc, ctx, k) {
   let no = 0;
   // 한 다발: path = [[방위각, 고도, 머리 표면에서의 배율]…]
   const T = (path, w, o = {}) => {
+    if (k.map && w >= 0.14 && !o.prof && !o.solo) { const j = Math.sin(no * 5.3 + w * 40), a = w * 30, mv = (d, e, l) => path.map((q, i) => { const f = i / (path.length - 1); if (q.p) { const c = Math.cos(d * f * D2R), n = Math.sin(d * f * D2R); return { p: [q.p[0] * c + q.p[2] * n, q.p[1] + e * f * 0.02, q.p[2] * c - q.p[0] * n].map((v, m) => (m === 1 ? v : v * (1 + l * 0.6))) }; } return [q[0] + d * (0.35 + 0.65 * f), q[1] + e * f, q[2] + l]; }); T(mv(-a * 0.5, 2 + j * 3, 0), w * 0.72, { ...o, solo: 1 }); T(mv(a * 0.55, -2 - j * 3, 0.008), w * 0.68, { ...o, solo: 1 }); T(mv(a * (j > 0 ? 1.05 : -1.05), -3 - j * 3, 0.03), w * 0.24, { ...o, seg: 5, solo: 1, v0: Math.max(0.2, o.v0 || 0) }); return; }
     if (o.streak && h.streak) o = { ...o, col: h.streak, col2: mix(h.streak, '#ffffff', 0.12) };
     const pts = path.map((q) => (q.p ? q.p.map((v, i) => v * R * (k.map && i !== 1 ? (i ? 0.95 : 0.86) : 1)) : pt(...q))), N0 = Math.max(7, Math.round((o.n ?? 10) * 0.82)), N = fine ? N0 * 2 : curl ? Math.max(N0, 13) : N0, ph = no * 2.4, wv = curl * (o.wave ?? 1), off = ((no++ * 0.377) % 1) * 0.84, prof = o.prof || leaf, th = o.th ?? 0.085;
     // 굽이: 가닥이 흐르는 쪽과 두상에 직각인 방향으로 물결친다
@@ -65,7 +74,7 @@ export function addHair(B, s, d, hc, ctx, k) {
   }
   g.computeVertexNormals(); weldNormals(g);
   const uv = g.attributes.uv;
-  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / (R * 1.045), az = Math.atan2(pos.getX(i), pos.getZ(i)), q = hairUV(k.map ? lerp(Math.abs(az) / PI, 0.5 + pos.getX(i) / R * 0.34, smooth((y - 0.5) / 0.3)) : Math.abs(az) / PI, 0.56 + 0.12 * clamp(1 - y, 0, 1)); uv.setXY(i, q[0], q[1]); }
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / (R * 1.045), az = Math.atan2(pos.getX(i), pos.getZ(i)), q = hairUV(k.map ? lerp(Math.abs(az) / PI, 0.5 + pos.getX(i) / R * 0.34, smooth((y - 0.5) / 0.3)) : Math.abs(az) / PI, 0.4 + 0.12 * clamp(1 - y, 0, 1)); uv.setXY(i, q[0], q[1]); }
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
   B.add(g, null, { bone: 'head', pos: hc, keepUV: true });
 
@@ -153,7 +162,7 @@ export function addHair(B, s, d, hc, ctx, k) {
     if (kind === 'crown' && !cap) {
       // 얹은머리: 땋은 다발을 머리에 두른다
       const m = 26, q = 1 + 0.22 * Lv, at = (a) => { const el = (30 + 12 * Math.cos(a)) * D2R, p = pt((a / D2R), el / D2R, 1.12 + 0.05 * q); return [hc[0] + p[0], hc[1] + p[1], hc[2] + p[2]]; };
-      for (let i = 0; i < m; i++) { const a = ((i + 0.5) / m) * PI * 2, p = at(a), x = i % 2 ? 1 : -1, hv = s.hair2 || shade(s.hair, 0.1); B.orb(R, mix(s.hair, hv, i % 2 ? 0.12 : 0.42), { bone: 'head', pos: [p[0], p[1] + x * R * 0.05 * q, p[2]], scale: [0.17 * q, 0.13 * q, 0.16 * q], rot: [0, a, x * 0.55] }, 10, 8); }
+      plait(B, (t) => { const a = t * PI * 2, p = at(a), l = Math.hypot(p[0] - hc[0], p[2] - hc[2]) || 1; return { p: [p[0] + ctx.headW[0], p[1] + ctx.headW[1], p[2] + ctx.headW[2]], x: [0, 1, 0], z: [(p[0] - hc[0]) / l, 0, (p[2] - hc[2]) / l], w: { head: 1 } }; }, 7, R * 0.17 * q, R * 0.17 * q, { fine, ref: [0, 1, 0] });
       const p = at(0.62); B.orb(R * 0.1, s.tie || '#d6304a', { bone: 'head', pos: [p[0] * 1.06, p[1] + R * 0.02, p[2] + R * 0.12] }, 9, 7);
     }
     if (kind === 'bun') {
@@ -179,8 +188,8 @@ export function addHair(B, s, d, hc, ctx, k) {
     B.orb(R * 0.16, s.tie || '#d6304a', { bone: 'head', pos: c1.o, scale: [0.75, 1, 1] }, 10, 8);
     if (h.plait) {
       // 쌍땋은 머리
-      const m = 9, hv = s.hair2 || shade(s.hair, 0.1), at = (y) => { const w = wAt(y), bn = Object.keys(w).sort((a, b) => w[b] - w[a])[0]; return [bn, ctx.rig.world[ctx.rig.index[bn]], P(y)]; };
-      for (let i = 0; i < m; i++) { const t = (i + 0.4) / m, r = lerp(0.024, 0.013, t), [bn, bw, q] = at(t * total * 0.94), z = i % 2 ? 1 : -1; B.orb(r, h.tip && t > 0.6 ? h.tip : i % 2 ? s.hair : mix(s.hair, hv, 0.5), { bone: bn, pos: [q[0] - bw.x, q[1] - bw.y, q[2] - bw.z + z * r * 0.36], scale: [0.95, 1.4, 1.05], rot: [z * -0.6, 0, 0] }, 9, 7); }
+      const at = (y) => { const w = wAt(y), bn = Object.keys(w).sort((a, b) => w[b] - w[a])[0]; return [bn, ctx.rig.world[ctx.rig.index[bn]], P(y)]; };
+      plait(B, (t) => ({ p: P(t * total * 0.97), x: [0, 0, 1], z: [x, 0, 0], w: wAt(t * total * 0.97) }), 3.6, 0.026, 0.013, { fine, tip: h.tip, ref: [x, 0, 0] });
       const [bn, bw, e] = at(total * 0.98); B.orb(0.011, s.tie || '#d6304a', { bone: bn, pos: [e[0] - bw.x, e[1] - bw.y, e[2] - bw.z], scale: [1, 0.8, 1] }, 8, 6); B.sweep([[0, 0.006], [0.5, 0.011], [1, 0.002]].map(([t, w]) => ({ p: [e[0] - bw.x, e[1] - bw.y - 0.05 * t, e[2] - bw.z], r: w, col: h.tip || s.hair })), { seg: 7, bone: bn, ref: [0, 0, 1], capEnd: 'round' });
       continue;
     }
@@ -193,15 +202,14 @@ export function addHair(B, s, d, hc, ctx, k) {
   if (h.knot && !cap) { for (const x of [1, -1]) B.orb(R, s.hair, { bone: 'head', pos: [hc[0] + x * R * 0.24, hc[1] + R * 1.0, hc[2] - R * 0.52], scale: [0.27, 0.2, 0.2], rot: [0.4, 0, x * 0.5] }, 12, 9); B.orb(R * 0.1, '#e2b84a', { bone: 'head', pos: [hc[0], hc[1] + R * 1.04, hc[2] - R * 0.42] }, 9, 7); for (const [x, c1] of [[0.5, '#d6455a'], [-0.5, '#d6455a']]) { B.rod(0.0035, 0.0035, 0, R * 0.55, 6, '#e2b84a', { bone: 'head', pos: [hc[0], hc[1] + R * 1.04, hc[2] - R * 0.42], rot: [0, x > 0 ? 1.4 : -1.4, 0] }); B.orb(R * 0.085, c1, { bone: 'head', pos: [hc[0] + x * R * 1.12, hc[1] + R * 1.04, hc[2] - R * 0.34] }, 8, 7); } }
   // ---- 흔들리는 뒷머리
   const ch = ctx.chains.hair;
-  if (!ch) return;
+  if (!ch) return; const thick0 = 1 + 0.24 * Vv;
   const { o, dir, seg, n } = ch, hw = ctx.headW, total = seg * n, wave = Math.max(0, (h.wave || 0) * (1 + Math.min(0, Wv)) + Math.max(0, Wv) * 0.014), str = 1 + Math.min(0, Wv) * 0.8;
   const P = (t) => [hw[0] + o[0] + dir[0] * t, hw[1] + o[1] + dir[1] * t, hw[2] + o[2] + dir[2] * t];
   const wAt = (t) => { const f = clamp(t / seg, 0, n), i = Math.min(n - 1, Math.floor(f)), r = f - i, cur = 'hair' + 'ABC'[i]; if (i === 0 && r < 0.2) return { head: 1 - r / 0.2 * 0.8, [cur]: r / 0.2 * 0.8 + 0.0001 }; if (r > 0.75 && i < n - 1) { const q = (r - 0.75) / 0.5; return { [cur]: 1 - q, ['hair' + 'ABC'[i + 1]]: q }; } if (r < 0.25 && i > 0) { const q = 0.5 + r / 0.5; return { ['hair' + 'ABC'[i - 1]]: 1 - q, [cur]: q }; } return { [cur]: 1 }; };
   const thick = 1 + 0.24 * Vv, tress = (x0, x1, z0, z1, w0, th0, len, wv0 = 0, v0 = 0.25) => { const off = ((no++ * 0.377) % 1) * 0.84, N = fine ? 24 : wave ? 15 : 11, w = w0 * thick, th = th0 * thick, wv = wv0 * str; B.sweep(Array.from({ length: N }, (_, i) => { const t = i / (N - 1), y = len * t, p = P(y), q = t < 0.2 ? lerp(kind === 'long' ? 0.35 : 0.6, 1, smooth(t / 0.2)) : Math.pow(1 - Math.pow((t - 0.2) / 0.8, 2.6), 0.9) * 0.97 + 0.03; return { p: [p[0] + lerp(x0, x1, smooth(t)) + (wv + wave * Math.sign(x0 || 1)) * Math.sin(t * PI * (wave ? 3.2 : 1.7)) * (0.3 + t), p[1], p[2] + lerp(z0, z1, t) + (kind === 'long' ? 0.034 * (1 - smooth(t * 4.5)) : 0) + wave * 0.6 * Math.cos(t * PI * 3 + x0 * 40)], rx: w * q, rz: th * (0.12 + 0.88 * q), col: W, w: wAt(y) }; }), { seg: fine ? 11 : 7, phase: 0.5, ref: [0, 0.2, -1], capStart: 'round', capEnd: 'flat', capSeg: 2, shape: lens, uv: (u, v) => hairUV(off + u * 0.15, lerp(v0, 1, v)) }); };
   if (kind === 'braid') {
     // 땋은 머리와 댕기: 양쪽 타래가 번갈아 겹친다
-    const m = 10, c1 = s.hair2 || shade(s.hair, 0.1), last = 'hair' + 'ABC'[n - 1], at = (t) => { const w = wAt(t), bn = Object.keys(w).sort((a, b) => w[b] - w[a])[0]; return [bn, ctx.rig.world[ctx.rig.index[bn]], P(t)]; };
-    for (let i = 0; i < m; i++) { const t = (i + 0.5) / m, r = lerp(0.029, 0.016, t), [bn, bw, q] = at(t * total * 0.9), x = i % 2 ? 1 : -1, tint = h.tip && t > 0.6 ? h.tip : i % 2 ? s.hair : mix(s.hair, c1, 0.5); B.orb(r, tint, { bone: bn, pos: [q[0] - bw.x + x * r * 0.36, q[1] - bw.y, q[2] - bw.z], scale: [1.05, 1.4, 0.95], rot: [0, 0, x * 0.6] }, 9, 7); }
+    const last = 'hair' + 'ABC'[n - 1], xx = [1, 0, 0], zz = [0, -dir[2], dir[1]].map((v) => -v); plait(B, (t) => ({ p: P(t * total * 0.92), x: xx, z: zz, w: wAt(t * total * 0.92) }), 4.2 + 1.2 * Math.max(0, Lv), 0.03 * thick0, 0.015 * thick0, { fine, tip: h.tip });
     const e = P(total * 0.93), bw = ctx.rig.world[ctx.rig.index[last]], tie = s.tie || '#d6304a';
     for (const [dx, a, l] of [[0.012, 0.16, 0.12], [-0.012, -0.14, 0.1]]) B.sweep([[0, 0.008], [0.4, 0.016], [0.9, 0.022], [1, 0.02]].map(([t, w]) => ({ p: [e[0] - bw.x + dx * t + a * l * t, e[1] - bw.y - l * t, e[2] - bw.z - 0.004], rx: w, rz: 0.004, col: tie })), { seg: 6, bone: last, ref: [0, 0, -1], capEnd: 'flat', capStart: 'round' });
     B.orb(0.014, shade(tie, -0.05), { bone: last, pos: [e[0] - bw.x, e[1] - bw.y, e[2] - bw.z], scale: [1.5, 0.9, 1] }, 9, 6);

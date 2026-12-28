@@ -1,4 +1,5 @@
 // 게임 본체: 월드 생성, 프레임 루프, 서버 메시지 처리.
+import { LOD } from './models/level.js';
 import { anvilOpen } from './ui/anvil.js';
 import { faceRoomOpen } from './ui/facedit.js';
 import { clayOpen } from './ui/clay.js';
@@ -196,7 +197,7 @@ export class Game {
     const name = pickQuality(q);
     this.autoQuality = name !== q;
     this.world.setScale(1);
-    this.world.setQuality(name);
+    this.world.setQuality(name); LOD.scale = { low: 0.55, mid: 0.8 }[this.world.quality] || 1;
     this.grass?.setQuality(this.world.quality);
     this.ambient?.setQuality(this.world.quality);
     this.weather?.setQuality(this.world.quality);

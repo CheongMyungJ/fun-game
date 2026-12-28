@@ -9,9 +9,7 @@ import { newCharacterData, savedLook } from '../../server/game/player.js';
 
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
-const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-globalThis.document ??= { createElement: () => { const c = { width: 1, height: 1, style: {} }; c.getContext = () => ctx2d(); return c; }, createElementNS: () => ({ style: {} }) };
-globalThis.window ??= globalThis;
+await (await import('../figure.js')).loadFigure();
 const { createCharacter, sameBody } = await import('../../client/src/models/character.js');
 const { SWATCH, TALL, HEIGHT_CM, applyFace, hexOf, codeOf } = await import('../../client/src/models/custom.js');
 const { DECAL_COUNT } = await import('../../client/src/models/decal.js');

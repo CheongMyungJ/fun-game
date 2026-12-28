@@ -21,6 +21,21 @@ export const unpack = (p) => {
   if (p.far) g.userData.far = unpack(p.far);
   return g;
 };
+// 이미 있는 모양의 삼각형을 뒤에서 줄인다. o: simplify 의 선택지, 또는 단계별 선택지의 목록(level.js). 일꾼을 못 쓰면 null 로 이어진다
+let thinner = typeof Worker === 'undefined' ? false : null, thinNo = 0, thinIdle = 0; const thinWait = new Map();
+export function thin(geo, o, names = Object.keys(geo.attributes)) {
+  if (thinner === false) return Promise.resolve(null);
+  if (!thinner) {
+    try { thinner = new Worker(new URL('./forge.js', import.meta.url), { type: 'module' }); } catch { thinner = false; return Promise.resolve(null); }
+    thinner.onmessage = ({ data }) => {
+      const go = thinWait.get(data.thin); thinWait.delete(data.thin); if (data.err) console.warn('모양을 줄이지 못했습니다', data.err);
+      go?.(data.err ? null : data.levels || unpack(data.geo)); clearTimeout(thinIdle); if (!thinWait.size) thinIdle = setTimeout(() => { if (!thinWait.size) { thinner?.terminate(); thinner = null; } }, 15000);
+    };
+    thinner.onerror = () => { thinner = false; for (const go of thinWait.values()) go(null); thinWait.clear(); };
+  }
+  const at = {}; for (const k of names) { const a = geo.attributes[k]; if (a) at[k] = [a.array, a.itemSize, a.normalized]; }
+  return new Promise((go) => { const id = ++thinNo; thinWait.set(id, go); thinner.postMessage({ thin: id, at, index: geo.index.array, line: geo.userData.lineCount || 0, ...(Array.isArray(o) ? { steps: o } : { opts: o }) }); });
+}
 const settle = (key) => { waits.get(key)?.go(); waits.delete(key); };
 // 일꾼이 멎으면 남은 것은 만날 때 바로 빚는다
 function quit(why) { if (why) console.warn('몬스터 일꾼을 쓰지 못합니다', why); off = true; worker?.terminate(); worker = null; busy = null; queue.length = 0; for (const k of [...waits.keys()]) settle(k); }

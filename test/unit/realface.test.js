@@ -1,7 +1,6 @@
 // 닮게 빚는 얼굴: 막대마다 실제로 움직이고, 어떤 얼굴도 깨지지 않으며, 사진에서 찾은 자리로 그 얼굴을 되찾는가
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { FACE_PARTS, FACE_TYPES, PRESETS, FINE, firstFace, defaultFace, plainFace, useType, usePreset, randomFace, refine, encodeFace, parseFace } from '../../shared/face.js';
 import { CLASS_IDS } from '../../shared/classes.js';
@@ -9,11 +8,8 @@ import { handleFace } from '../../server/game/items.js';
 
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
-const ctx2d = (c) => new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : /ImageData$/.test(String(k)) && k !== 'putImageData' ? (x, y, w, h) => ({ width: w ?? x, height: h ?? y, data: new Uint8ClampedArray((w ?? x) * (h ?? y) * 4) }) : k === 'canvas' ? c : k === 'createPattern' ? () => ({ setTransform() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-globalThis.document ??= { createElement: () => { const c = { width: 1, height: 1, style: {} }; c.getContext = () => (c.g ??= ctx2d(c)); return c; }, createElementNS: () => ({ style: {} }) };
-globalThis.window ??= globalThis; globalThis.DOMMatrix ??= class { scale() { return this; } };
+await (await import('../figure.js')).loadFigure();
 const head = await import('../../client/src/models/realhead.js');
-await head.loadHead('data:application/octet-stream;base64,' + readFileSync(new URL('../../client/src/models/head.bin', import.meta.url)).toString('base64'));
 const { BAR, realWeights } = await import('../../client/src/models/realcustom.js');
 const { faceFrame } = await import('../../client/src/models/realface.js'); faceFrame();
 const { createCharacter } = await import('../../client/src/models/character.js');
@@ -40,7 +36,7 @@ test('첫 얼굴·추천·얼굴상·아무 얼굴이 온전한 인물이 된다
     assert.deepEqual(parseFace(encodeFace(f)), f); const m = createCharacter({ classId: c, look: '1.......' + encodeFace(f) }); assert.ok(m.real?.mesh, c + ' 의 얼굴이 새 결이 아니다'); const g = m.real.mesh.geometry;
     for (const k of ['position', 'normal', 'color', 'aBlink', 'skinWeight']) for (const v of g.attributes[k].array) if (!Number.isFinite(v)) assert.fail(`${c}: ${k} 에 수가 아닌 값`);
     const w = g.attributes.skinWeight.array; for (let i = 0; i < w.length; i += 4) assert.ok(Math.abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) < 0.02);
-    assert.ok(m.mesh.geometry.index.count / 3 + g.index.count / 3 < 48000); m.setExpr('grin'); m.update(0.2); m.dispose();
+    assert.ok(m.mesh.geometry.index.count / 3 + g.index.count / 3 < 80000); m.setExpr('grin'); m.update(0.2); m.dispose();
   }
   const m = createCharacter({ classId: 'mage' }); assert.ok(m.real, '얼굴을 고르지 않은 사람도 새 결'); m.dispose();
   const old = createCharacter({ classId: 'mage', look: '1.......' + encodeFace(refine(defaultFace('mage'))) }); assert.ok(!old.real, '예전 얼굴은 스스로 바꾸기 전까지 그대로'); old.dispose();

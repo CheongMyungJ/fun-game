@@ -70,8 +70,14 @@ export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12
   const g = new THREE.BufferGeometry();
   for (const name in geo.attributes) { const s = geo.attributes[name], k = s.itemSize, a = new s.array.constructor(list.length * k); for (let i = 0; i < list.length; i++) for (let j = 0; j < k; j++) a[i * k + j] = s.array[list[i] * k + j]; g.setAttribute(name, new THREE.BufferAttribute(a, k, s.normalized)); }
   g.setIndex(new THREE.BufferAttribute(list.length > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1)); g.userData = geo.userData.lineCount ? { lineCount, lineVerts } : {};
-  g.computeBoundingBox(); g.computeBoundingSphere();
+  g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.ids = list;      // 남은 점이 본디 몇 번째 점이었나
   return g;
+}
+// 점은 그대로 두고 삼각형만 줄인 색인을 단계마다 만든다(다음 단계는 앞 단계를 다시 줄인 것). 반환: [{ index, line 외곽선이 있는 앞부분의 길이 }]
+export function thinLevels(geo, steps) {
+  const out = []; let ids = null, g = geo; const big = geo.attributes.position.count > 65535;
+  for (const o of steps) { g = simplify(g, o); const cur = g.userData.ids, at = ids ? cur.map((i) => ids[i]) : cur; ids = at; out.push({ index: (big ? Uint32Array : Uint16Array).from(g.index.array, (i) => at[i]), line: g.userData.lineCount || g.index.count }); }
+  return out;
 }
 
 // 멀리서 볼 모습: 잘게 나눈 칸마다 점 하나만 남긴다. 얇은 막대나 판이 사라지지 않게 바라보는 쪽(여섯 방향)이 다르면 따로 세고,
