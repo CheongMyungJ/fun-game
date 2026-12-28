@@ -217,11 +217,11 @@ export class FaceStage {
     const aspect = (w - padR) / (hh - padB), c = this.mix < 0.999 ? m.headCenter(_a) : _a.set(0, 0, 0), near = 1 - this.mix, span = this.span = Math.max(this.now[1], (this.now[1] * (this.mix > 0.5 ? 0.5 : 0.82)) / aspect) * this.zoomS;
     const over = this.tracing; if (over !== this.traced) { this.traced = over; this.sheet.classList.toggle('on', over); if (!over) this.studio.cam.fov = 22; }
     if (over) { m.group.rotation.y = 0; m.group.updateMatrixWorld(true); this.yaw = Math.asin(clamp(this.trace.pose.R[2], -1, 1)); this.aimTrace(m, w, hh, padR, padB); }
-    else this.aim(c.x * near, c.y * near + this.now[0] + this.panY * span, c.z * near * 0.5, (span * hh) / (hh - padB), w, hh, padR, padB);
+    else this.aim(c.x * near, c.y * near + this.now[0] + this.panY * span, c.z * near * 0.5, (span * hh) / (hh - padB), w, hh, padR, padB, near * 0.12);          // 얼굴은 눈높이보다 조금 위에서
     this.studio.render(this.r); this.place(); this.paint();
   }
-  aim(x, y, z, span, w, hh, padR, padB) {
-    const c = this.studio.cam, D = span / (2 * Math.tan((c.fov * Math.PI) / 360)), a = this.tipS || 0; c.aspect = w / hh; c.near = Math.max(0.02, D - 1.6);
+  aim(x, y, z, span, w, hh, padR, padB, up = 0) {
+    const c = this.studio.cam, D = span / (2 * Math.tan((c.fov * Math.PI) / 360)), a = (this.tipS || 0) + up; c.aspect = w / hh; c.near = Math.max(0.02, D - 1.6);
     c.position.set(x, y + Math.sin(a) * D, z + Math.cos(a) * D); c.lookAt(x, y, z); c.setViewOffset(w, hh, padR / 2, padB / 2, w, hh); c.updateMatrixWorld();
   }
 

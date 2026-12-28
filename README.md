@@ -97,7 +97,7 @@
 - 서버가 잠들어 있으면 깨우는 동안 기다리는 화면을 보여 주고 저절로 들어갑니다. 설정의 **성능 재기**로 내 폰에 맞는 품질을 찾습니다
 - 서버를 새 판으로 바꿔도 끊기지 않습니다: 저장 → 자동 재접속 → 하던 자리에서 이어 하기
 
-그림 파일 없이 지형, 캐릭터, 건물을 모두 코드로 만들고, 효과음도 계산으로 합성합니다. 얼굴만은 닮게 빚을 수 있도록 공개 두상 자료(MakeHuman, CC0 1.0)의 이목구비 굴곡을 바탕으로 쓰고, 살결·눈동자·눈썹·입술·화장은 코드로 그립니다. 사진에서 얼굴 자리를 찾는 도구는 MediaPipe(Apache 2.0)입니다. 두 가지의 출처는 `client/public/face-license.txt` 에 있습니다. 배경 음악은 직접 쓴 악보를 공개 녹음(Versilian Studios 의 VSCO 2 Community Edition 과 VCSL, CC0 1.0)으로 연주합니다. 자세한 것은 `client/public/sound-license.txt` 에 있습니다. 글꼴은 공개 글꼴 두 가지(프리텐다드, 고운바탕)를 넣었습니다. 둘 다 SIL OFL 1.1 이고, 사용 허락 글은 `client/public/fonts-license.txt` 에 있습니다.
+지형, 건물, 몬스터는 그림 파일 없이 모두 코드로 만들고, 효과음도 계산으로 합성합니다. 사람의 몸과 얼굴은 공개 인체 자료(MakeHuman, CC0 1.0)를 바탕으로 씁니다. 살결·눈동자·눈썹·입술·화장·머리카락은 코드로 그리고, 옷은 그 몸에 천을 입혀 주름이 지는 모양을 미리 계산해(`tools/forge/wear`) 결과만 게임에 넣었습니다. 사진에서 얼굴 자리를 찾는 도구는 MediaPipe(Apache 2.0)입니다. 인체 자료와 이 도구의 출처는 `client/public/face-license.txt` 에 있습니다. 배경 음악은 직접 쓴 악보를 공개 녹음(Versilian Studios 의 VSCO 2 Community Edition 과 VCSL, CC0 1.0)으로 연주합니다. 자세한 것은 `client/public/sound-license.txt` 에 있습니다. 글꼴은 공개 글꼴 두 가지(프리텐다드, 고운바탕)를 넣었습니다. 둘 다 SIL OFL 1.1 이고, 사용 허락 글은 `client/public/fonts-license.txt` 에 있습니다.
 
 ### 그림 스타일
 
