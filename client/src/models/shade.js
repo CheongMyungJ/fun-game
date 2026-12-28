@@ -30,7 +30,8 @@ export function createShade(def, look, seed) {
   // 어둠 속에서 빛나는 두 눈
   const d = m.dims, eyes = new THREE.Group(), geo = new THREE.SphereGeometry(0.013, 8, 6), glow = glowMaterial().clone();
   glow.vertexColors = false; glow.color.set('#d8c4ff');
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(geo, glow); e.position.set(s * d.headR * 0.36, d.headR * 0.02, d.headR * 0.9); e.scale.set(1.5, 0.75, 0.6); eyes.add(e); }
+  const at = m.body.real?.eyes() || [-1, 1].map((s) => [s * d.headR * 0.36, d.headR * 0.02, d.headR * 0.9]);
+  for (const p of at) { const e = new THREE.Mesh(geo, glow); e.position.set(...p); e.scale.set(1.15, 0.55, 0.5); eyes.add(e); }
   m.bones[m.I.head].add(eyes);
 
   const play = m.play.bind(m), update = m.update.bind(m);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shapeHead, addMorph, headData, morphOf } from './realhead.js';
 import { realTexture, OLD } from './realskin.js';
-import { DM, MID, REAL_EXPR, closeLids, faceFrame, fineFrame, grow, growSkin, fillFace, fleshMaterial, seal, shadeColors, skullMap } from './realface.js';
+import { DM, MID, REAL_EXPR, closeLids, faceFrame, fineFrame, grow, growSkin, fillFace, fleshMaterial, mouthScale, seal, shadeColors, skullMap } from './realface.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const LIVE = 512, SHARP = 1536, PLAIN = 512, DEAR = 1024, CLOSE = 4, close = [];           // 살결 그림의 크기: 빚는 동안, 꾸미기 거울, 들판, 가까이 마주 볼 때(가장 요즘 본 몇 사람만)
@@ -39,12 +39,14 @@ export class RealHead {
     if (this.fine) growSkin(pos, nor);
   }
   // 표정 하나가 정점을 얼마나 옮기는가
-  delta(x) { const P = this.P.slice(), eye = this.eye.slice(); for (const k in x.w) addMorph(P, null, morphOf(k), x.w[k]); closeLids(P, this.eye, x.shut); const out = new Float32Array(this.N * 3); this._fill(P, eye, out, new Float32Array(this.N * 3), true); for (let i = 0; i < out.length; i++) out[i] -= this.base[i]; return out; }
+  delta(x) { const P = this.P.slice(), eye = this.eye.slice(); const m = mouthScale(P, this.real.fem); for (const k in x.w) addMorph(P, null, morphOf(k), x.w[k] * (/^x(Beam|Warm|Smile|Retr|Grin|Sad)$/.test(k) ? m : 1)); closeLids(P, this.eye, x.shut); const out = new Float32Array(this.N * 3); this._fill(P, eye, out, new Float32Array(this.N * 3), true); for (let i = 0; i < out.length; i++) out[i] -= this.base[i]; return out; }
   expr(name) { if (!REAL_EXPR[name]) return null; if (!this.exprs.has(name)) this.exprs.set(name, this.delta(REAL_EXPR[name])); return this.exprs.get(name); }
 
   // ---- 꾸미기 화면이 묻는 자리. 모두 머리뼈 기준(m)
   // 바탕 얼굴의 (x, y)(데시미터) 앞면에 있던 살이 지금 어디에 있는가
   spot(x, y, out) { const v = nearVertex(x, y) * 3, B = this.base; return out.set(B[v], B[v + 1] - this.at.yN, B[v + 2]); }
+  // 두 눈동자 바로 앞(왼쪽, 오른쪽)
+  eyes() { const { hc, k = 1 } = this.at, K = DM * k, e = this.eye; return [0, 4].map((i) => [(e[i] - MID[0]) * K, hc[1] + (e[i + 1] - MID[1]) * K, hc[2] + (e[i + 2] + e[i + 3] - MID[2]) * K]); }
   // 옛 얼굴판의 자리(찍는 무늬가 쓰는 자리)가 지금 어디에 있는가
   plane(x, y, out) {
     const X = x * OLD.kx, Y = y * OLD.ky + OLD.y0, P = headData().ref.f, B = this.base; let best = null;
@@ -76,7 +78,7 @@ export class RealFace {
   // 이름 없는 표정을 바로 짓는다(사진에 맞출 때): { w: 변형의 세기, shut }
   act(e) { this.ex.array.set(this.head.delta(e)); this.ex.needsUpdate = true; this.full = e.shut; this.name = '*'; this.to = this.k = 1; }
   setExpr(name) { if (name === this.name) return; const d = this.head.expr(name); if (d) { this.ex.array.set(d); this.ex.needsUpdate = true; this.full = REAL_EXPR[name].shut; } this.name = name; this.to = d ? 1 : 0; }
-  refresh() { const o = this.head.real.look; this.mat.map = this.head.sheet.tex; this.mat.userData.look.value.z = o.gloss || 0; this.mat.userData.look.value.w = o.spark ?? 1; if (this.name && this.head.expr(this.name)) { this.ex.array.set(this.head.expr(this.name)); this.ex.needsUpdate = true; } }
+  refresh() { const o = this.head.real.look; this.mat.map = this.head.sheet.tex; this.mat.userData.look.value.z = o.gloss || 0; this.mat.userData.look.value.w = o.spark ?? 1; this.mat.userData.lid.value.set(o.skin || '#f0c8ae').multiplyScalar(0.94); if (this.name && this.head.expr(this.name)) { this.ex.array.set(this.head.expr(this.name)); this.ex.needsUpdate = true; } }
   update(dt, shut, yaw, pitch) {
     if (this.wish) { this.wish = false; const h = this.head; if (close.at(-1) !== h) h.closer(); } if (this.mat.map !== this.head.sheet.tex) this.mat.map = this.head.sheet.tex;
     const u = this.mat.userData, k = 1 - Math.exp(-dt * 14), b = this.shut; this.k += (this.to - this.k) * k; this.shut += (shut - b) * (1 - Math.exp(-dt * 34)); const f = this.k * (this.full ? Math.max(...this.full) : 0); u.pose.value.set(this.shut * (1 - f), this.k);

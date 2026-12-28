@@ -1,7 +1,7 @@
 // 꾸미기: 온 화면이 거울이 되고, 오른쪽 판에서 갈래마다 고르고 밀어 빚는다. 캐릭터를 만들 때와 침선장에게서 함께 쓴다.
 //   const ed = openFaceRoom({ classId, seed, code, look: (부호, 맨머리로) => 모습 글, title, done: '이 모습으로', ok(부호, 화면), back(부호), draft: 하다 만 모습을 간직할 이름, clothes: [[이름, look], …] }); … ed.close()
 import './facedit.css';
-import { FACE_PARTS, TOUCH, FINE, POS, DECALS, DECAL_MAX, PRESETS, usePreset, FACE_TYPES, useType, plainFace, withKin, parseFace, encodeFace, firstFace, randomFace, kindred, refine } from '@shared/face.js';
+import { FACE_PARTS, TOUCH, FINE, POS, DECALS, DECAL_MAX, PRESETS, usePreset, FACE_TYPES, useType, plainFace, withKin, parseFace, encodeFace, firstFace, randomFace, kindred, refine, renewFace } from '@shared/face.js';
 import { SWATCH, HEIGHT_CM, hexOf, codeOf } from '../models/custom.js';
 import { decalIcon, DECAL_COLOR } from '../models/decal.js';
 import { FaceStage, LIGHTS } from './facestage.js';
@@ -51,18 +51,18 @@ const QUICK = {
   deco: ['#1c1c24', '#d02a3a', '#f07aa8', '#f0a030', '#f2d84a', '#4ab86a', '#2fb0b8', '#3a7ae0', '#8a5ae0', '#ffffff'],
 };
 const ALBUM = 'tigerhill.faces', MAX = 12;
-const album = () => { try { return JSON.parse(load(ALBUM) || '[]').filter((c) => parseFace(c)).slice(0, MAX); } catch { return []; } };
+const album = () => { try { return JSON.parse(load(ALBUM) || '[]').map((c) => renewFace(c, 'swordsman')).filter(Boolean).slice(0, MAX); } catch { return []; } };
 const FACES = [['', '본디'], ['smile', '웃음'], ['bright', '환한 웃음'], ['wink', '눈짓'], ['joy', '기쁨'], ['proud', '뿌듯'], ['wow', '놀람'], ['sad', '슬픔'], ['angry', '화남'], ['doze', '졸음']];
 const ACTS = [['', '서 있기'], ['walk', '걷기'], ['run', '달리기'], ['wave', '손 흔들기'], ['bow', '인사'], ['fold', '팔짱'], ['dance', '덩실춤'], ['spin', '빙글춤']];
 const shown = (v) => (v > 0 ? '+' : '') + Math.round((v / FINE) * 100);
 const ic = (name) => h('i', { html: mark(name) });
 
 export function openFaceRoom({ classId, seed, code, look, title, done = '이 모습으로', note, ok, back, draft, clothes }) {
-  const base = refine(parseFace(code) || firstFace(classId, seed)), start = encodeFace(base);
+  const base = refine(parseFace(renewFace(code, classId)) || firstFace(classId, seed)), start = encodeFace(base);
   let f = base, tab = 'pick', sub = {}, rows = [], held = null, from = null, slot = -1, wear = 0, pop = null, closed = false, kinsN = 0, kins = null, kinK = 1;
   let past = [start], at = 0;
   // 하다 만 모습: 접속이 끊기거나 창이 닫혀도 다음에 이어서 한다. 되돌리기를 누르면 처음 모습이 나온다
-  const KEEP = draft && 'tigerhill.facedraft.' + draft, left0 = KEEP && load(KEEP), kept = left0 && left0 !== start && parseFace(left0); if (kept) { past.push(left0); at = 1; f = kept; }
+  const KEEP = draft && 'tigerhill.facedraft.' + draft, left0 = KEEP && renewFace(load(KEEP), classId), kept = left0 && left0 !== start && parseFace(left0); if (kept) { past.push(left0); at = 1; f = kept; }
   const lookOf = (g, bare) => (clothes ? clothes[wear][1] : look)(encodeFace(g), bare);
 
   // ---------------------------------------------------------- 고치고 되돌리기
@@ -144,8 +144,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
       rows.push(() => { const now = encodeFace(f); types.forEach((b, i) => b.classList.toggle('on', encodeFace(useType(f, i)) === now)); });
       const btns = PRESETS.map((p, i) => h('button', { type: 'button', class: 'fe-pic', 'aria-label': `추천 모습 ${p.name}`, onclick: () => set(usePreset(f, i)) }, pic(usePreset(f, i)), h('span', null, p.name)));
       rows.push(() => { const now = encodeFace(f); btns.forEach((b, i) => b.classList.toggle('on', encodeFace(usePreset(f, i)) === now)); });
-      const kinds = PART.real.opts.map((n, i) => h('button', { type: 'button', class: 'fe-chip', onclick: () => { if (f.real === i) return; set({ ...f, real: i }); draw(true); } }, n)); rows.push(() => kinds.forEach((b, i) => b.classList.toggle('on', f.real === i)));
-      return [h('div', { class: 'fe-row line' }, lab('얼굴 결'), h('div', { class: 'fe-opts' }, kinds)), h('div', { class: 'fe-row line' }, lab('성별'), h('div', { class: 'fe-opts' }, sexes), h('button', { type: 'button', class: 'btn small fe-dice', onclick: () => { set(randomFace(f)); draw(true); } }, ic('dice'), '아무렇게나')), h('div', { class: 'fe-lab' }, h('b', null, '얼굴상'), h('small', null, '얼굴과 눈만 바뀝니다')), h('div', { class: 'fe-opts pics' }, types), h('div', { class: 'fe-lab' }, h('b', null, '꾸민 모습'), h('small', null, '머리와 화장까지 바뀝니다')), h('div', { class: 'fe-opts pics' }, btns)];
+      return [h('div', { class: 'fe-row line' }, lab('성별'), h('div', { class: 'fe-opts' }, sexes), h('button', { type: 'button', class: 'btn small fe-dice', onclick: () => { set(randomFace(f)); draw(true); } }, ic('dice'), '아무렇게나')), h('div', { class: 'fe-lab' }, h('b', null, '얼굴상'), h('small', null, '얼굴과 눈만 바뀝니다')), h('div', { class: 'fe-opts pics' }, types), h('div', { class: 'fe-lab' }, h('b', null, '꾸민 모습'), h('small', null, '머리와 화장까지 바뀝니다')), h('div', { class: 'fe-opts pics' }, btns)];
     },
     '@kindred': () => {
       const box = h('div', { class: 'fe-opts pics four' }), roll = () => { kinsN = encodeFace(f); kins = Array.from({ length: 8 }, () => kindred(f, Math.random, kinK)); fill(); };
@@ -226,7 +225,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
     const list = album(), save = (a) => { store(ALBUM, JSON.stringify(a.slice(0, MAX))); draw(true); }, err = h('small', { class: 'fe-err' });
     const field = h('input', { type: 'text', class: 'fe-code', placeholder: '받은 부호 붙여 넣기', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': '생김새 부호' });
     const tell = (t) => { err.textContent = t; };
-    const use = () => { const m = parseFace(field.value.trim().toLowerCase().replace(/^범[:-]/, '')); if (!m) return tell('부호가 맞지 않습니다. 빠진 글자가 없는지 살펴보세요.'); set(refine(m)); field.value = ''; tell('부호대로 바꾸었습니다.'); };
+    const use = () => { const m = parseFace(renewFace(field.value.trim().toLowerCase().replace(/^범[:-]/, ''), classId)); if (!m) return tell('부호가 맞지 않습니다. 빠진 글자가 없는지 살펴보세요.'); set(refine(m)); field.value = ''; tell('부호대로 바꾸었습니다.'); };
     const copy = async () => { const t = '범-' + encodeFace(f); try { await navigator.clipboard.writeText(t); tell('부호를 복사했습니다. 친구에게 보내 보세요.'); } catch { field.value = t; field.select(); tell('부호를 적어 두었습니다. 길게 눌러 복사하세요.'); } };
     return [h('div', { class: 'fe-row line' }, lab('간직한 모습', h('small', null, `${list.length} / ${MAX}`)), h('button', { type: 'button', class: 'btn small fe-dice', disabled: list.length >= MAX || list.includes(encodeFace(f)), onclick: () => save([encodeFace(f), ...list]) }, ic('check'), '지금 모습 간직하기')),
       list.length ? h('div', { class: 'fe-opts pics four' }, list.map((c, i) => h('div', { class: 'fe-keep' }, h('button', { type: 'button', class: 'fe-pic' + (c === encodeFace(f) ? ' on' : ''), 'aria-label': `간직한 모습 ${i + 1}`, onclick: () => { set(parseFace(c)); draw(true); } }, pic(parseFace(c))), h('button', { type: 'button', class: 'fe-del', 'aria-label': `간직한 모습 ${i + 1} 버리기`, onclick: () => save(list.filter((_, j) => j !== i)) }, '×')))) : h('p', { class: 'fe-note' }, '마음에 드는 모습을 간직해 두면 다른 캐릭터를 만들 때도 꺼내 쓸 수 있습니다.'),

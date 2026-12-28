@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { FACE_PARTS, FACE_TYPES, PRESETS, FINE, firstFace, defaultFace, plainFace, useType, usePreset, randomFace, refine, encodeFace, parseFace } from '../../shared/face.js';
+import { FACE_PARTS, FACE_TYPES, PRESETS, FINE, firstFace, defaultFace, plainFace, useType, usePreset, randomFace, refine, encodeFace, parseFace, renewFace, FACE_ERA } from '../../shared/face.js';
 import { CLASS_IDS } from '../../shared/classes.js';
 import { handleFace } from '../../server/game/items.js';
 
@@ -39,7 +39,7 @@ test('첫 얼굴·추천·얼굴상·아무 얼굴이 온전한 인물이 된다
     assert.ok(m.mesh.geometry.index.count / 3 + g.index.count / 3 < 80000); m.setExpr('grin'); m.update(0.2); m.dispose();
   }
   const m = createCharacter({ classId: 'mage' }); assert.ok(m.real, '얼굴을 고르지 않은 사람도 새 결'); m.dispose();
-  const old = createCharacter({ classId: 'mage', look: '1.......' + encodeFace(refine(defaultFace('mage'))) }); assert.ok(!old.real, '예전 얼굴은 스스로 바꾸기 전까지 그대로'); old.dispose();
+  const old = createCharacter({ classId: 'mage', look: '1.......' + encodeFace(refine(defaultFace('mage'))) }); assert.ok(old.real, '예전 그림 얼굴로 지내던 사람도 새 얼굴로 보인다'); old.dispose();
   for (const npc of ['elder', 'smith', 'tailor', 'shaman', 'granny', 'guest_child']) { const q = createCharacter({ npcLook: npc, seed: 1 }); assert.ok(q.real, npc); q.dispose(); }
 });
 
@@ -67,9 +67,13 @@ test('사진의 빛깔: 살빛은 사람 살빛 안에서, 민머리면 머리�
   const blue = matchTone(f, now, [tone({ skin: toLin('#7080f0') })], [tone()]).cSk, c = toLin(hexOf(blue)); assert.ok(c[0] > c[1] && c[1] > c[2], '파란 불빛에도 살빛'); assert.equal(toHex(toLin('#7a4a2a')), '#7a4a2a');
 });
 
-test('새 결로 넘어올 때 한 번은 침선장 없이 바꾼다', () => {
-  const out = [], world = { now: 1e6, send: (p, m) => out.push(m), sys() {}, savePlayer() {}, broadcastNear() {}, near: () => [], cellSend() {} }, p = { x: 0, z: 0, face: encodeFace(refine(defaultFace('mage'))), dress: { sel: {} }, equip: {}, classId: 'mage' };
+test('인물 그림이 바뀐 뒤 한 번은 침선장 없이 바꾼다. 예전 얼굴은 새 첫 얼굴로 옮긴다', () => {
+  const was = { ...defaultFace('mage'), hair: 5, tall: 6, skin: 3, kin: 2, xjaw: 9, nsW: -7, mkS: 3 }, now = parseFace(renewFace(encodeFace(was), 'mage')), first = firstFace('mage', 3);
+  assert.ok(now.real && now.hair === 5 && now.tall === 6 && now.skin === 3 && now.kin === 2 && now.xjaw === first.xjaw && now.nsW === (first.nsW | 0) && now.mkS === 0);
+  for (const c of CLASS_IDS) for (const sex of [0, 1]) { const n = parseFace(renewFace(encodeFace({ ...defaultFace(c), sex }), c)); assert.ok(n.real && n.sex === sex); }
+  const real = encodeFace(firstFace('mage')), next = encodeFace(firstFace('archer')); assert.equal(renewFace(real, 'mage'), real); assert.equal(renewFace('', 'mage'), ''); assert.equal(renewFace('z<', 'mage'), '');
+  const world = { now: 1e6, send() {}, sys() {}, savePlayer() {}, broadcastNear() {}, near: () => [], cellSend() {} }, p = { x: 0, z: 0, fv: 0, face: renewFace(encodeFace(was), 'mage'), dress: { sel: {} }, equip: {}, classId: 'mage' };
   const go = (face, npc = '') => { world.now += 5000; try { handleFace(world, p, { face, npc }); } catch { /* 겉모습을 알리는 일은 여기서 보지 않는다 */ } return p.face === face; };
-  const real = encodeFace(firstFace('mage')), next = encodeFace(firstFace('archer'));
-  assert.ok(!go(encodeFace({ ...defaultFace('mage'), hair: 5 })), '예전 결끼리는 안 된다'); assert.ok(go(real)); assert.ok(!go(next), '두 번째부터는 침선장에게'); p.x = 12.3; p.z = 228.8 - 210 + 0; assert.ok(!go('zz'));
+  assert.ok(!go('zz')); assert.ok(go(real)); assert.equal(p.fv, FACE_ERA); assert.ok(!go(next), '두 번째부터는 침선장에게');
+  const q = { ...p, fv: 0 }; try { handleFace(world, q, { face: q.face, npc: '' }); } catch { /* 위와 같다 */ } assert.equal(q.fv, FACE_ERA, '그대로 두어도 한 번으로 친다');
 });

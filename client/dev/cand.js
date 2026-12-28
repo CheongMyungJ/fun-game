@@ -3,6 +3,11 @@
 import * as THREE from 'three';
 import { createCharacter } from '../src/models/character.js';
 import { createMonster, createMountainTiger, createDog } from '../src/models/monster.js';
+import { reskin } from '../src/models/ghost.js';
+import { createHorse, seat } from '../src/models/horse.js';
+import { createBandit } from '../src/models/bandit.js';
+import { createShade } from '../src/models/shade.js';
+import { MONSTERS } from '@shared/monsters.js';
 import { loadHead } from '../src/models/realhead.js';
 import { loadWear, loadWearTex } from '../src/models/wear.js';
 import { Studio, makeRenderer } from '../src/ui/studio.js';
@@ -28,14 +33,15 @@ for (const row of D.rows) {
   const W = row.w || D.w || 300, H = row.h || D.h || 300, line = el('div', 'r'); r.setSize(W, H, false); g.append(line);
   if (row.name) { const n = el('div', 'n' + (row.now ? ' now' : '')); n.append(el('b', '', row.name), el('span', '', row.desc)); line.append(n); }
   for (const c of row.cells) {
-    const m = c.mob ? (c.mob === 'tiger' ? createMountainTiger() : c.mob === 'dog' ? createDog() : createMonster(c.mob)) : createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0, fine: c.fine ?? 0, real: c.real || null });
-    if (c.far) m.setFar(true); if (c.noline) m.outline.visible = false;
+    const m = c.man ? createBandit(MONSTERS[c.man], c.seed || 0) : c.shade ? createShade(Object.values(MONSTERS).find((d) => d.look?.cls === c.shade), c.look, 1) : c.mob ? (c.mob === 'tiger' ? createMountainTiger() : c.mob === 'dog' ? createDog() : createMonster(c.mob)) : createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0, fine: c.fine ?? 0, real: c.real || null });
+    if (c.far) m.setFar(true); if (c.noline) m.outline.visible = false; if (c.skin) { m.setOutline?.(false); for (const q of reskin(m, c.skin, { value: 1 }, ...c.col)) { if (q.uniforms?.uH) q.uniforms.uH.value = m.height; if (q.uniforms?.uB) q.uniforms.uB.value = 0.8; if (q.uniforms?.uA) q.uniforms.uA.value = 1; } }
     if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 };
     st.scene.add(m.group); for (let i = 0; i < 40; i++) m.update(0.033);
     const [y, span, turn, near] = c.mob ? (c.near ? V[c.view || 'q'] : [0.5, 1.2, c.turn ?? 0.7, 0]) : V[c.view || 'face']; if (c.speed) m.setSpeed?.(c.speed); m.group.rotation.y = c.turn ?? turn; for (let i = 0; i < 12; i++) m.update(0.016);
     if (c.dead) { m.setDead(true); for (let i = 0; i < 120; i++) m.update(0.016); } if (c.down) m.setDown?.(true); if (c.run) m.setMove(1); if (c.walk) for (let i = 0; i < c.walk; i++) m.update(0.016);
     if (c.act) { m.play(c.act[0], c.act[2] || 0.6); for (let t = 0; t < c.act[1]; t += 0.016) m.update(0.016); }
     if (m.real) { if (c.expr) { m.setExpr(c.expr); } for (let i = 0; i < 20; i++) m.real.update(0.05, c.shut ? 1 : 0, 0, 0); m.real.mat.userData.look.value.x = m.real.mat.userData.look.value.y = 0; } else if (m.face && !c.shut) m.material.map = m.face.open;
+    let hs = null; if (c.ride) { hs = createHorse('jeolda', 0); hs.group.rotation.y = c.turn ?? turn; st.scene.add(hs.group); for (let i = 0; i < 30; i++) { hs.update(0.033); hs.group.updateMatrixWorld(true); seat(hs, m, 0.033); } }
     m.group.updateMatrixWorld(true);
     if (c.mob) { mob(m, c, line, W, H); continue; }
     const hc = m.headCenter(v), S = c.abs || m.stature, k = c.zoom || 1;
@@ -43,7 +49,7 @@ for (const row of D.rows) {
     st.render(r);
     const cv = el('canvas'); cv.width = r.domElement.width; cv.height = r.domElement.height; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.getContext('2d').drawImage(r.domElement, 0, 0);
     const d = el('div', 'c'); d.append(cv); if (c.t) d.append(el('b', '', c.t)); line.append(d);
-    st.scene.remove(m.group); m.dispose();
+    st.scene.remove(m.group); if (hs) st.scene.remove(hs.group); m.dispose();
   }
 }
 

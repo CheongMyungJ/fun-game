@@ -213,6 +213,15 @@ const FIRST = {
   assassin: { imp: 2, hair: 1, bang: 4, hairC: 4, eyeC: 5, skin: 0, xeyeS: 2, eyW: 3, xeyeT: 2, rPl: -2, xlipW: -2, xnose: -2, xjaw: -2 }, mudang: { imp: 1, hair: 5, bang: 2, hairC: 4, eyeC: 4, skin: 2, eyH: -1, xeyeG: -1, lpC: 2, lpU: -2, ckW: -1, nsT: -3 },
 };
 export const firstFace = (classId, skin = 0) => ({ ...defaultFace(classId, skin), brow: 0, ...FIRST[classId], real: 1 });
+// 인물 그림이 바뀐 차례. 저장에 적힌 차례(fv)가 이보다 낮은 사람은 들어올 때 새 그림의 얼굴로 옮기고, 한 번은 어디서나 거울을 열어 준다
+export const FACE_ERA = 2;
+// 예전 그림 얼굴로 지내던 사람의 얼굴과 눈은 직업의 새 첫 얼굴로 되돌린다. 성별·키·몸·핏줄·머리·피부 빛은 고른 그대로다
+export function renewFace(code, classId) {
+  const f = parseFace(code); if (!f) return ''; if (f.real) return encodeFace(f);
+  const g = firstFace(classId, f.skin), out = f.sex === g.sex ? g : { ...plainFace(g), imp: f.sex ? 1 : 2 };
+  for (const p of FACE_PARTS) if (['hair', 'body', 'kin'].includes(p.group)) out[p.id] = f[p.id];
+  return encodeFace({ ...out, ink: f.ink, cIk: f.cIk, eyeC: f.eyeC, eye2: f.eye2, cE1: f.cE1, cE2: f.cE2, real: 1 });
+}
 export const usePreset = (cur, i) => {
   const f = { ...LOOK0, ...PRESETS[i].f, sex: cur.sex, tall: cur.tall, real: cur.real };
   if (f.sex) f.beard = 0; else if (!PRESETS[i].keep) for (const q of ['mkB', 'mkP', 'cLp']) f[q] = LOOK0[q];        // 볼과 입술 화장은 여자에게만

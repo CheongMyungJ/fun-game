@@ -36,7 +36,7 @@ const LOC = {
 };
 // 여럿을 한꺼번에 움직이는 표정. 사람이 웃으면 입꼬리만 오르지 않고 입이 옆으로 늘어나며 입술이 얇아지고 아래 눈꺼풀이 올라온다
 const MIX = {
-  xBeam: { xSmile: 0.95, xRetr: 1.15, 'mWid+': 1, 'mUpH-': 0.7, 'mLoH-': 0.35, xGrin: 0.35, xOpen: 0.18, xSlitL: 0.2, xSlitR: 0.2 },
+  xBeam: { xSmile: 0.68, xRetr: 1.0, 'mWid+': 0.8, 'mUpH-': 0.55, 'mLoH-': 0.3, xGrin: 0.3, xOpen: 0.2, xSlitL: 0.2, xSlitR: 0.2 },
   xWarm: { xSmile: 0.7, xRetr: 0.8, 'mWid+': 0.45, 'mUpH-': 0.4, 'mLoH-': 0.25, xSlitL: 0.14, xSlitR: 0.14 },
 };
 function mixed(k) { const v = new Float32Array(D.n * 3); for (const q in MIX[k]) { const m = morphOf(q), a = MIX[k][q]; for (let i = 0; i < m.i.length; i++) for (let j = 0; j < 3; j++) v[m.i[i] * 3 + j] += m.d[i * 3 + j] * m.s * a; } const i = [], d = []; for (let q = 0; q < D.n; q++) if (Math.abs(v[q * 3]) + Math.abs(v[q * 3 + 1]) + Math.abs(v[q * 3 + 2]) > 2e-5) { i.push(q); d.push(v[q * 3], v[q * 3 + 1], v[q * 3 + 2]); } return { i: Uint16Array.from(i), d: Float32Array.from(d), s: 1, e: null }; }

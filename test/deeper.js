@@ -515,7 +515,7 @@ async function saved(A, C, B) {
     const buy = async (item, n = 1) => { const g = C.me.gold; C.send({ t: 'buy', npc: T.id, item, n }); await sleep(150); return g - C.me.gold; };
     // 생김새 바꾸기
     await B.tp(T.x + 2, T.z + 2); await sleep(150);
-    const { defaultFace, encodeFace } = await import('../shared/face.js'), face = encodeFace({ ...defaultFace(C.me.classId), sex: 1, hair: 4, hairC: 11, tall: 6 });
+    const { firstFace, encodeFace } = await import('../shared/face.js'), face = encodeFace({ ...firstFace(C.me.classId), sex: 1, hair: 4, hairC: 11, tall: 6 });
     let m = B.mark();
     for (const f of ['', 'zz', '9', 5, null, '../x']) C.send({ t: 'face', npc: T.id, face: f });
     C.send({ t: 'face', npc: 'smith_beomgol', face }); await sleep(200);

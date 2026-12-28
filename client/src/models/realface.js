@@ -12,12 +12,13 @@ function frame() {
   if (W) return W;
   const D = headData(), T = layout(), n = D.n, N = n + EN * 2 + LN * 2 + KN * 2, idx = Array.from(headIndex()), uv = new Float32Array(N * 2), face = new Float32Array(N * 3); uv.set(T.px);
   for (let i = 0; i < D.quads[1] * 4; i++) { const v = D.idx[i], l = T.ring.lips[v], a = T.ring.eyeL[v], b = T.ring.eyeR[v], e = a >= 0 ? a : b, P = D.ref.f, y = P[v * 3 + 1], z = P[v * 3 + 2], x = Math.abs(P[v * 3]); face[v * 3] = T.inHead[v] ? Math.max(l >= 0 && l < 8 ? 0.7 * ss(7.6, 5.5, l) * ss(0.4, 3, l) : 0, e >= 0 && e < 4 ? 0.7 * ss(4, 2, e) : 0, 0.22 * Math.exp(-((x / 0.1) ** 2 + ((y + 0.17) / 0.12) ** 2)), 0.1 * Math.exp(-((x / 0.3) ** 2 + ((y - 0.5) / 0.25) ** 2))) : 0; }
+  for (const k of ['eyeL', 'eyeR']) T.rays[k].forEach((r, i) => { if (i > 0 && i < T.rays[k].length / 2) for (let j = 1; j < 9; j++) face[r[j] * 3 + 2] = [0, 0, 0.7, 1, 1, 1, 0.8, 0.5, 0.2][j]; });
   const cap = [[0, 0]]; for (let r = 1; r <= RINGS; r++) for (let s = 0; s < SEG; s++) cap.push([(r / RINGS) ** 0.9 * CAP, (s / SEG) * PI * 2]);
   for (let e = 0; e < 2; e++) {
     const o = n + e * EN, c = e ? CELL.eyeR : CELL.eyeL;
     cap.forEach(([t, a], i) => { const q = 0.49 * Math.sin(Math.min(t, PI / 2)); uv[(o + i) * 2] = c[0] + c[2] * (0.5 + q * Math.cos(a)); uv[(o + i) * 2 + 1] = c[1] + c[2] * (0.5 - q * Math.sin(a)); face[(o + i) * 3 + 1] = 1; });
     const at = (r, s) => (r === 0 ? o : o + 1 + (r - 1) * SEG + (s % SEG)); for (let s = 0; s < SEG; s++) { idx.push(o, at(1, s), at(1, s + 1)); for (let r = 1; r < RINGS; r++) idx.push(at(r, s), at(r + 1, s), at(r + 1, s + 1), at(r, s), at(r + 1, s + 1), at(r, s + 1)); }
-    const q = n + EN * 2 + e * LN, l = CELL.lash; for (let i = 0; i <= LM; i++) for (let j = 0; j < LR; j++) { const v = q + i * LR + j; uv[v * 2] = l[0] + l[2] * (i / LM); uv[v * 2 + 1] = l[1] + l[3] * (1 - j / (LR - 1)); face[v * 3 + 2] = 1; }
+    const q = n + EN * 2 + e * LN, l = CELL.lash; for (let i = 0; i <= LM; i++) for (let j = 0; j < LR; j++) { const v = q + i * LR + j; uv[v * 2] = l[0] + l[2] * (i / LM); uv[v * 2 + 1] = l[1] + l[3] * (1 - j / (LR - 1)); }
     for (let i = 0; i < LM; i++) for (let j = 0; j < LR - 1; j++) { const a = q + i * LR + j, b = a + LR; idx.push(a, b, b + 1, a, b + 1, a + 1, a, b + 1, b, a, a + 1, b + 1); }
     // 눈꺼풀 안쪽에서 눈알까지 메우는 살
     const k0 = n + EN * 2 + LN * 2 + e * KN, lp = D.loops[e ? 'eyeR' : 'eyeL']; for (let i = 0; i < KN; i++) { const a = lp[i], b = lp[(i + 1) % KN], v = k0 + i, w = k0 + ((i + 1) % KN); uv[v * 2] = CELL.lid[0]; uv[v * 2 + 1] = CELL.lid[1]; idx.push(a, b, w, a, w, v, a, w, b, a, v, w); }
@@ -72,10 +73,18 @@ function cave() {
   for (let q = 0; q < D.quads[2]; q++) Q.push([0, 1, 2, 3].map((j) => D.idx[q * 4 + j])); for (let k = 1; k < 12; k++) { let on = false; for (const q of Q) if (q.some((v) => d[v] === k - 1)) for (const v of q) if (d[v] === 99) { d[v] = k; on = true; } if (!on) break; }
   CAVE = []; for (let v = 0; v < D.n; v++) if (D.kind[v] === 1 && d[v] > 0) CAVE.push([v, Math.min(1, d[v] / 3)]); return CAVE;
 }
+// 이: 만화처럼 앞쪽 윗니만 보인다. 아랫니와 어금니는 볼 안쪽 살에 박혀 조각나 보이므로 머릿속에 접어 넣는다
+let TEETH = null; const LIPTOP = () => layout().rays.lips[0][3];
+function teeth() {
+  if (TEETH) return TEETH; const D = D0(), up = new Map(), W = D.weld, find = (a) => { while (up.has(a) && up.get(a) !== a) a = up.get(a); return a; }, all = new Set();
+  for (let i = D.quads[2] * 4; i < D.quads[3] * 4; i += 4) { const f = [0, 1, 2, 3].map((k) => D.idx[i + k]); f.forEach((v) => all.add(v)); const a = find(W[f[0]]); up.set(a, a); for (const v of f) { const b = find(W[v]); up.set(b, a); } }
+  const box = new Map(); for (const v of all) { const r = find(W[v]), b = box.get(r) || [0, 0, 0]; b[0]++; b[1] += D.ref.f[v * 3 + 1]; b[2] += D.ref.f[v * 3 + 2]; box.set(r, b); }
+  TEETH = [...all].map((v) => { const b = box.get(find(W[v])); return [v, b[1] / b[0] > -0.4 && b[2] / b[0] > 0.1]; }); return TEETH;
+}
 // 머리 정점 P 와 눈알 eye 로 전체 정점과 법선을 채운다. o: { lash 길이, open 이미 다문 입에 표정을 더한 것 }
 export function fillFace(P, eye, o, pos, nor) {
   const { n, cap } = frame(), T = layout(); if (!o.open) seal(P); const hn = headNormals(P); pos.set(P); nor.set(hn); for (const [v, k] of cave()) { pos[v * 3] *= 1 - 0.32 * k; pos[v * 3 + 2] -= 0.06 * k; }
-  for (let i = D0().quads[2] * 4; i < D0().quads[3] * 4; i++) { const v = D0().idx[i] * 3; if (pos[v + 2] === P[v + 2]) { pos[v + 2] -= 0.055; if (!(D0().ref.f[v + 1] < -0.4)) pos[v + 1] -= 0.05; } }         // 이는 조금 안쪽에, 윗니는 입술 아래로 조금 내려오게
+  for (const [v, keep] of teeth()) { const q = v * 3; if (!keep) { pos[q] = 0; pos[q + 1] = P[LIPTOP() * 3 + 1] + 0.12; pos[q + 2] = -0.1; continue; } pos[q] *= 0.8; pos[q + 1] -= 0.045; pos[q + 2] -= 0.05; nor[q] *= 0.25; nor[q + 1] = 0.3; nor[q + 2] = 0.9; }          // 윗니만, 조금 안쪽에 모아 입술 아래로 조금 내려오게
   for (let e = 0; e < 2; e++) {
     const [x, y, z, r] = eye.slice(e * 4, e * 4 + 4), b = n + e * EN;
     cap.forEach(([t, a], i) => { const nx = Math.sin(t) * Math.cos(a), ny = Math.sin(t) * Math.sin(a), nz = Math.cos(t), k = r * (1 + 0.035 * ss(0.62, 0.2, t)), v = (b + i) * 3; pos[v] = x + nx * k; pos[v + 1] = y + ny * k; pos[v + 2] = z + nz * k; nor[v] = nx; nor[v + 1] = ny; nor[v + 2] = nz; });
@@ -84,7 +93,7 @@ export function fillFace(P, eye, o, pos, nor) {
     const name = e ? 'eyeR' : 'eyeL', rays = T.rays[name], sd = e ? -1 : 1, q = n + EN * 2 + e * LN, half = rays.length / 2, len = 0.075 * (0.4 + (o.lash ?? 0.6)), rim = (u) => { const f = u * (half - 1), i = Math.min(half - 2, f | 0), w = f - i, g = (j) => { const a = rays[j][1] * 3, c = rays[j][2] * 3, k = 0.1; return [0, 1, 2].map((m) => lerp(P[a + m], P[c + m], k)); }, A = g(i), B = g(i + 1); return A.map((v, m) => lerp(v, B[m], w)); };
     for (let i = 0; i <= LM; i++) {
       const u = i / LM, p = rim(0.01 + u * 0.93), up = P[rays[Math.round(u * (half - 1))][6] * 3 + 1] - eye[e * 4 + 1], d = [p[0] - x, p[1] - y, p[2] - z], l = Math.hypot(...d) || 1, shut = ss(0.05, -0.05, p[1] - y), side = lerp(0.55, -0.35, u) * sd;
-      for (let j = 0; j < LR; j++) { const t = j / (LR - 1), v = (q + i * LR + j) * 3, fw = t * (1 - 0.25 * t), hi = lerp(0.42 * t + 0.42 * t * t, -0.35 * t + 0.25 * t * t, shut); pos[v] = p[0] + (d[0] / l * 0.3 * fw + side * 0.95 * t) * len; pos[v + 1] = p[1] + hi * len; pos[v + 2] = p[2] + 0.003 + (0.62 * fw) * len; nor[v] = 0; nor[v + 1] = 0.35; nor[v + 2] = 0.93; }
+      for (let j = 0; j < LR; j++) { const t = j / (LR - 1), v = (q + i * LR + j) * 3, fw = t * (1 - 0.25 * t), hi = lerp(0.42 * t + 0.42 * t * t, -0.7 * t + 0.12 * t * t, shut); pos[v] = p[0] + (d[0] / l * 0.3 * fw + side * 0.95 * t) * len; pos[v + 1] = p[1] + hi * len; pos[v + 2] = p[2] + 0.003 + (0.62 * fw) * len; nor[v] = 0; nor[v + 1] = 0.35; nor[v + 2] = 0.93; }
     }
   }
 }
@@ -144,4 +153,6 @@ export function closeLids(P, eye, shut) {
     for (let i = 1; i < n / 2; i++) { const a = R[i], b = R[(n - i) % n], gap = (P[a[2] * 3 + 1] - P[b[2] * 3 + 1]) * 0.94 + 0.002; if (gap <= 0) continue; for (let k = 0; k < LID.length; k++) { const v = a[k]; if (done.has(v)) continue; done.add(v); const o = v * 3; P[o + 1] -= gap * LID[k] * s; const dx = P[o] - ex, dy = P[o + 1] - ey, dz = P[o + 2] - ez, l = Math.hypot(dx, dy, dz), m = er * (k < 2 ? 1.012 + 0.012 * k : 1.045 + 0.02 * Math.min(2, k - 2)); if (l < m && dz > 0) { const xy = Math.hypot(dx, dy); P[o + 2] = ez + Math.sqrt(Math.max(0, m * m - xy * xy)); } } }
   }
 }
+// 입이 작은 사람은 웃을 때 입꼬리도 그만큼만 움직인다. 그대로 두면 작은 입이 날카로운 갈매기꼴로 찢어진다
+export function mouthScale(P, fem) { const R = layout().rays.lips, B = headData().ref[fem ? 'f' : 'm'], w = (Q) => { let a = 9, b = -9; for (const r of R) { a = Math.min(a, Q[r[0] * 3]); b = Math.max(b, Q[r[0] * 3]); } return b - a; }; return clamp((w(P) / w(B)) ** 1.3, 0.45, 1); }
 export { frame as faceFrame, shadeColors };

@@ -25,7 +25,7 @@ const HEAD = `uniform float uTime, uA, uTop, uH, uB; uniform vec3 uC, uHi; unifo
   void main() {
     float f = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ); vec3 base = vC;
     #ifdef FACE
-      base *= texture2D( uMap, vU ).rgb;
+      if ( vU.x < 1.5 ) base *= texture2D( uMap, vU ).rgb;          // 1.5 를 넘는 자리는 구운 옷(wear.js)이라 빛깔이 정점에 있다
     #endif
     float lum = dot( base, vec3( 0.32, 0.52, 0.16 ) );`;
 // 넋: 테두리는 밝고 속은 옅다. 발치는 안개처럼 풀어지고, 떠날 때(uTop 0→1)는 발부터 빛이 되어 풀린다

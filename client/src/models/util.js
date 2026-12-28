@@ -232,10 +232,11 @@ export function hueSwap(sh, u) {
 }
 
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
-// 살결(닮게 빚는 얼굴): 셀 경계 대신 빛이 살 속으로 번지는 부드러운 그늘. 붉은빛이 가장 멀리 번진다. aFace: x 윤기, y 눈알(1), z 속눈썹(1)
+// 살결(닮게 빚는 얼굴): 셀 경계 대신 빛이 살 속으로 번지는 부드러운 그늘. 붉은빛이 가장 멀리 번진다. aFace: x 윤기, y 눈알(1), z 감으면 펴지는 윗눈꺼풀(그려 둔 그늘이 늘어나지 않게 살빛으로 덮는다)
 const FLESH_GRAD = `
 uniform sampler2D gradientMap;
 varying vec3 vFace;
+uniform vec3 uLid;
 uniform vec4 uLook;
 vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 	float d = dot( normal, lightDirection );
@@ -319,7 +320,7 @@ export function makeToon(opts = {}) {
   const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, flesh = false, soft = false, wear = false, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
-  if (flesh) { m.userData.look = { value: new THREE.Vector4(0, 0, 0, 1) }; m.userData.pose = { value: new THREE.Vector2() }; }          // 눈길과 윤기·눈빛, 깜빡임·표정의 정도
+  if (flesh) { m.userData.look = { value: new THREE.Vector4(0, 0, 0, 1) }; m.userData.pose = { value: new THREE.Vector2() }; m.userData.lid = { value: new THREE.Color(1, 0.8, 0.7) }; }          // 눈길과 윤기·눈빛, 깜빡임·표정의 정도
   if (soft) m.userData.hair = { value: soft.gloss ?? 1 };
   if (hue) m.userData.hue = { value: new THREE.Vector2() };                 // 앞몸·뒷몸: 0 본디 빛 → 1 붉은빛과 푸른빛을 맞바꾼 빛(첫 범)
   m.onBeforeCompile = (sh) => {
@@ -332,7 +333,9 @@ export function makeToon(opts = {}) {
       .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3) + (soft && rest.map ? ' * ( 1.0 - 0.88 * hrIn )' : '')).replace('SPEC_K', flesh ? FLESH_SPEC : soft && rest.map ? HAIR_SPEC + (wear ? WEAR_SPEC : '') : spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : flesh ? 'reflectedLight.indirectDiffuse *= mix( vec3( 1.16, 0.96, 0.88 ), vec3( 1.0 ), vFace.y );' : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y'));
     if (hue) hueSwap(sh, m.userData.hue);
-    if (flesh) { sh.uniforms.uLook = m.userData.look; sh.uniforms.uPose = m.userData.pose; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace, aBlink, aExpr;\nvarying vec3 vFace;\nuniform vec4 uLook;\nuniform vec2 uPose;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFace = aFace; vMapUv += uLook.xy * aFace.y;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed += aBlink * uPose.x + aExpr * uPose.y;'); }
+    if (flesh) { sh.uniforms.uLook = m.userData.look; sh.uniforms.uPose = m.userData.pose; sh.uniforms.uLid = m.userData.lid; sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, uLid, vFace.z );'); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace, aBlink, aExpr;\nvarying vec3 vFace;\nuniform vec4 uLook;\nuniform vec2 uPose;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFace = aFace; vMapUv += uLook.xy * aFace.y;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvec3 fcD = aBlink * uPose.x + aExpr * uPose.y; transformed += fcD; ');
+      // 감긴 눈꺼풀: 접혀 있던 살이 펴지므로 접힌 자리의 그늘(정점 색)과 안쪽을 보던 법선도 함께 편다
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n\tvFace.z *= smoothstep( 0.35, 0.95, dot( aBlink * uPose.x + aExpr * uPose.y, aBlink ) / max( dot( aBlink, aBlink ), 1e-9 ) );\n\tvColor.rgb = mix( vColor.rgb, vec3( 1.0 ), vFace.z );').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n\tobjectNormal = normalize( mix( objectNormal, vec3( objectNormal.x * 0.4, 0.12, 1.0 ), vFace.z * 0.85 ) );'); }
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));

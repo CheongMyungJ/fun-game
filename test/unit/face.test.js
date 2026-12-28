@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { FACE_PARTS, FACE_GROUPS, FACE_LEN, FACE_LEN0, STEPS, FINE, POS, PRESETS, DECALS, amount, refine, kindred, usePreset, withKin, defaultFace, encodeFace, parseFace, cleanFace, randomFace } from '../../shared/face.js';
+import { FACE_PARTS, FACE_GROUPS, FACE_LEN, FACE_LEN0, STEPS, FINE, POS, PRESETS, DECALS, amount, refine, kindred, usePreset, withKin, defaultFace, firstFace, encodeFace, parseFace, cleanFace, randomFace } from '../../shared/face.js';
 import { CLASS_IDS } from '../../shared/classes.js';
 import { lookString, parseLook, newDress } from '../../shared/looks.js';
 import { newCharacterData, savedLook } from '../../server/game/player.js';
@@ -57,7 +57,7 @@ test('추천 모습과 핏줄: 성별과 키는 그대로, 핏줄은 제 무늬�
 });
 
 test('모습 글 끝에 붙어 함께 전해진다. 고르지 않은 사람은 예전 글 그대로', () => {
-  const eq = { weapon: { id: 'w_bow_3' }, head: null, body: null, feet: null, acc: null }, code = encodeFace(defaultFace('archer'));
+  const eq = { weapon: { id: 'w_bow_3' }, head: null, body: null, feet: null, acc: null }, code = encodeFace(firstFace('archer'));
   assert.equal(lookString(eq, newDress()), '3......');
   assert.equal(lookString(eq, newDress(), code), '3.......' + code);
   assert.equal(parseLook('3.......' + code).fc, code);
@@ -75,7 +75,7 @@ test('고른 대로 만들어진다: 색의 수, 키, 성별, 같은 몸 나눠 
     assert.ok(s.skin && s.eye && s.hair && s.hair2 && s.hairdo.back && s.hairdo.bang && s.imp && s.frame && s.face, `${p.id} ${i}`);
     assert.ok(Object.values(s.bodyK).every(Number.isFinite) && Object.values(s.face).every((v) => v !== undefined));
   }
-  const look = (o) => '1.......' + encodeFace({ ...defaultFace('swordsman'), ...o });
+  const look = (o) => '1.......' + encodeFace({ ...firstFace('swordsman'), ...o });
   const a = createCharacter({ classId: 'swordsman', look: look({ tall: 0 }) }), b = createCharacter({ classId: 'swordsman', look: look({ tall: 6 }) }), c = createCharacter({ classId: 'swordsman', look: look({ sex: 1 }) });
   assert.ok(b.stature > a.stature * 1.15, '키가 다르다');
   assert.equal(a.body, b.body, '키만 다르면 같은 몸을 나눠 쓴다');

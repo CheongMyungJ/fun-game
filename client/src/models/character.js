@@ -10,7 +10,7 @@ import { buildBody, refaceBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
-import { parseFace, firstFace } from '@shared/face.js';
+import { parseFace, firstFace, renewFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
 import { folkReal } from './folkface.js';
 import { holdFace, dropFace } from './face.js';
@@ -1514,20 +1514,20 @@ export const NPC_LOOKS = Object.keys(NPC_LOOK);
 
 const variantOf = (seed) => ((seed | 0) >>> 0) % SKINS.length;
 // 전설 등급이 내는 빛(끝의 's')은 몸이 아니라 기운으로 그린다(relicfx.js)
-const lookOf = (look, weaponTier) => { const L = parseLook(typeof look === 'string' ? look : String(weaponTier || 1)); for (const s of ['weapon', 'head', 'body', 'feet', 'acc']) if (/^\d+s$/.test(L[s])) L[s] = L[s].slice(0, -1); return L; };
+const lookOf = (look, cid, weaponTier) => { const L = parseLook(typeof look === 'string' ? look : String(weaponTier || 1)); for (const s of ['weapon', 'head', 'body', 'feet', 'acc']) if (/^\d+s$/.test(L[s])) L[s] = L[s].slice(0, -1); L.fc = renewFace(L.fc, cid); return L; };
 // 키는 몸을 통째로 늘이고 줄일 뿐이라 몸을 새로 만들지 않는다
 const shapeCode = (fc) => (fc ? fc[0] + '_' + fc.slice(2) : '');
 // 무기와 키를 뺀 겉모습이 같으면 같은 몸을 쓴다
 const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc), L.dye].join(':') + (headReady() ? '' : ':early');
 
 // 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
-export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look))); }
+export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look, classId))); }
 // 지금 몸을 그대로 쓸 수 있는가(무기만 바뀌었을 때)
-export function sameBody(model, look, seed = 0, fine = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) + (fine ? ':fine' : '') && model.scale === scaleOf(parseFace(L.fc)); }
+export function sameBody(model, look, seed = 0, fine = 0) { const L = lookOf(look, model.classId); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) + (fine ? ':fine' : '') && model.scale === scaleOf(parseFace(L.fc)); }
 
 // 꾸미기 화면에서 얼굴을 빚는 동안: 몸을 새로 짓지 않고 머리통과 얼굴 그림만 고친다. model 은 solo 로 만든 것이어야 한다
 export function reface(model, look, seed = 0, live = false) {
-  const L = lookOf(look), def = CLASS_LOOK[model.classId], fc = parseFace(L.fc);
+  const L = lookOf(look, model.classId), def = CLASS_LOOK[model.classId], fc = parseFace(L.fc);
   if (!fc || !/:solo/.test(model.body?.key)) return false;
   const spec = dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, model.classId); spec.skin ||= SKINS[variantOf(seed)]; spec.fine = model.body.fine;
   if (!refaceBody(model.body, spec, live)) return false; model.real?.refresh(); model.body.key = model.body.key.replace(/:solo.*$/, '') + ':solo' + ++soloNo;
@@ -1539,7 +1539,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
-  const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
+  const variant = variantOf(seed), L = npc ? null : lookOf(look, cid, weaponTier);
   const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '') + (real ? ':r' + JSON.stringify(real) : '');
   const fc = L && (parseFace(L.fc) || firstFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
   let body = bodyCache.get(key);

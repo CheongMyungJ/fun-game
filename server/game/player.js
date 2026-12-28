@@ -29,7 +29,7 @@ import { SPAWN_POINT, walkable } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { MOD_KEYS } from '../../shared/gear.js';
 import { sanitizeDress, lookString } from '../../shared/looks.js';
-import { cleanFace } from '../../shared/face.js';
+import { FACE_ERA, renewFace } from '../../shared/face.js';
 import { BOONS, boonMods } from '../../shared/boons.js';
 import { sanitizeBuild, passiveMods } from '../../shared/growth.js';
 import { cleanAwk } from '../../shared/awaken.js';
@@ -92,7 +92,7 @@ export function newCharacterData(classId, face = '', intro = false) {
   const st = playerStats(classId, 1, kit.equipment);
   return {
     xp: 0, gold: kit.gold, ...startPoint(), hp: st.mhp, mp: st.mmp,
-    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {}, way: {} }, life: defaultLife(), food: null, face: cleanFace(face), ...(intro ? { pro: 1 } : null),
+    inv, eq: kit.equipment, q: { active: {}, done: [], rep: {}, way: {} }, life: defaultLife(), food: null, face: renewFace(face, classId), fv: FACE_ERA, ...(intro ? { pro: 1 } : null),
   };
 }
 
@@ -151,7 +151,7 @@ export function sanitizeData(d, classId, lv) {
   };
   pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
-  out.face = cleanFace(d.face);
+  out.face = renewFace(d.face, classId); out.fv = Math.min(FACE_ERA, d.fv | 0);
   if (inPlot(out.x, out.z, 0.5)) { [out.x, out.z] = toWorld(0, GATE.out); out.r = PLOT.rot; }      // 집터가 생기기 전에 그 자리에서 나간 사람
   if (!walkable(out.x, out.z)) { out.x = base.x; out.z = base.z; out.r = base.r; }
   return out;
@@ -161,7 +161,7 @@ export function sanitizeData(d, classId, lv) {
 export function savedLook(data, classId) {
   try {
     const d = JSON.parse(data), eq = sanitizeEq(d.eq);
-    return lookString(eq, sanitizeDress(d.dress, eq, classId), cleanFace(d.face));
+    return lookString(eq, sanitizeDress(d.dress, eq, classId), renewFace(d.face, classId));
   } catch { return ''; }
 }
 
@@ -180,7 +180,7 @@ export function createPlayer(id, ws, row, acc, now) {
     lv: clamp(row.level | 0, 1, MAX_LEVEL), xp: d.xp, gold: d.gold,
     x: d.x, z: d.z, r: d.r, mv: 0, st: nmBits(cleanNm(d.nm, now), now), cell: -1, moved: false,
     hp: d.hp, mp: d.mp, sta: STAMINA_MAX, stats: null,
-    inv: d.inv, bag: d.bag, eq: d.eq, dress: d.dress, face: d.face, look: lookString(d.eq, d.dress, d.face), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
+    inv: d.inv, bag: d.bag, eq: d.eq, dress: d.dress, face: d.face, fv: d.fv, look: lookString(d.eq, d.dress, d.face), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
     sk: d.sk, deeds: d.deeds, title: d.deeds.title, trial: d.trial, dun: d.dun, carry: null, graceUntil: 0, fx: {}, rage: 0, rageAt: 0, counterUntil: 0, lastEvadeAt: 0,
     parry: null, orbs: null, hawk: null, store: null, awk: d.awk, pro: d.pro, two: 0, flowUntil: 0, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
     rel: d.rel, jn: d.jn, gg: d.gg, gv: d.gv, tidy: d.tidy, rx: {},                                                                            // 전설 보물(relics.js). rx: 능력마다의 때와 셈
@@ -256,7 +256,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), vig: { v: p.vig.v, u: p.vig.u }, fg: p.fg, gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, fv: p.fv, hs: horsesOut(p), ms: matesOut(p), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -272,7 +272,7 @@ export function saveData(p, now) {
   const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, xv: PACE, vig: p.vig, fg: p.fg, kn: p.kn, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead ? (p.ret ? Math.ceil(p.stats.mhp * 0.5) : 0) : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), drink: keep('drink'), wish: keep('fest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
+    hp: p.dead ? (p.ret ? Math.ceil(p.stats.mhp * 0.5) : 0) : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, fv: p.fv, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), drink: keep('drink'), wish: keep('fest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p),
   };
 }
 
