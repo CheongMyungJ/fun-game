@@ -1,6 +1,6 @@
 // 머리카락과 핏줄의 겉모습(귀·뿔·꼬리). 가닥마다 두상을 따라 흐르는 다발을 겹쳐 머리 모양을 만든다.
 import * as THREE from 'three';
-import { mix, shade } from './util.js';
+import { mix, shade, HAIR_V } from './util.js';
 import { hairUV } from './face.js';
 import { underHat, headRing } from './hats.js';
 import { shapeAt, weldNormals, D2R } from './skull.js';
@@ -251,4 +251,16 @@ export function tailRig(kind) {
   const T = TAIL[kind];
   if (!T) return null;
   return () => { const u = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, [a, b, c] = T.dirs.map(u), g = T.seg; return { bones: [['tailA', 'hips', 0, 0.045, -0.1], ['tailB', 'tailA', a[0] * g, a[1] * g, a[2] * g], ['tailC', 'tailB', b[0] * g, b[1] * g, b[2] * g]], dangles: [a, b, c].map((v, i) => ({ name: 'tail' + 'ABC'[i], rest: v, grav: 0.1, hold: 1.5, drag: 0.08, k: 60, damp: 6, max: 0.8, sway: 0.1 })) }; };
+}
+
+// 머리카락에 든 꼭짓점마다 올이 흐르는 쪽(뿌리 쪽을 봄)을 심는다. 윤기가 이 방향을 따라 흐른다(util.js 의 HAIR_SPEC)
+export function combFlow(g) {
+  const P = g.attributes.position.array, U = g.attributes.uv.array, I = g.index?.array, n = P.length / 3, T = new Float32Array(n * 3), [v0, v1] = HAIR_V, isHair = (i) => U[i * 2 + 1] >= v0 && U[i * 2 + 1] <= v1;
+  for (let t = 0, N = I ? I.length : n; t < N; t += 3) {
+    const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2; if (!isHair(a) || !isHair(b) || !isHair(c)) continue;
+    const x = U[b * 2] - U[a * 2], y = U[b * 2 + 1] - U[a * 2 + 1], z = U[c * 2] - U[a * 2], w = U[c * 2 + 1] - U[a * 2 + 1], s = Math.sign(x * w - z * y); if (!s) continue;
+    for (let k = 0; k < 3; k++) { const d = ((P[c * 3 + k] - P[a * 3 + k]) * x - (P[b * 3 + k] - P[a * 3 + k]) * z) * s; T[a * 3 + k] += d; T[b * 3 + k] += d; T[c * 3 + k] += d; }
+  }
+  const out = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const l = Math.hypot(T[i * 3], T[i * 3 + 1], T[i * 3 + 2]); if (l > 1e-12) for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round((T[i * 3 + k] / l) * 127); }
+  g.setAttribute('aHair', new THREE.BufferAttribute(out, 4, true)); return g;
 }

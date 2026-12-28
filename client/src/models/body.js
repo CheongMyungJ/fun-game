@@ -15,7 +15,7 @@ import { faceTextures, clothUV, PLAIN_UV } from './face.js';
 import { D2R, skullOf, headGeometry, addEars, addMask } from './skull.js';
 import { headReady } from './realhead.js';
 import { RealHead, RealFace } from './realbody.js';
-import { addHair, addKin, tailRig, tailLen } from './hair.js';
+import { addHair, combFlow, addKin, tailRig, tailLen } from './hair.js';
 import { underHat, addHat, fitHat, lock, realBeard } from './hats.js';
 
 const PI = Math.PI;
@@ -260,7 +260,7 @@ export function buildBody(spec) {
     const side = (sx, x1, y1, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = Math.pow(t, 1.12); return on(sx * lerp(x0, x1, k), lerp(yTop, y1, t)); });
     // 깃 사이로 보이는 목 아래 살결
     const nk = 7, neck = (sx) => { const q = side(sx, 0, yX, nk); return [on(sx * 0.0485, yN + 0.004), q[0], on(sx * 0.0498, yN - 0.0125), on(sx * 0.0494, lerp(yN - 0.0125, ySh + 0.036, 0.5)), ...q.slice(1)]; }, L0 = neck(1), R0 = neck(-1);
-    B.gore(torso, L0, R0, short ? s.trim : (t) => mix(neckD, skin, clamp(0.35 + t * 1.2, 0, 1)), { lift: 0.0028 + 0.012 * Math.max(0, PT.neck - 1) + 0.0015 * Math.max(0, PT.slope), nu: 12 });
+    B.gore(torso, L0, R0, short ? s.trim : (t) => mix(real ? mix(skin, '#a8654c', 0.22) : neckD, skin, clamp((real ? 0 : 0.35) + t * 1.2, 0, 1)), { lift: 0.0028 + 0.012 * Math.max(0, PT.neck - 1) + 0.0015 * Math.max(0, PT.slope), nu: 12 });
     const under = ease([...back(-1, 6), ...side(-1, 0.004, yX + 0.002, 8)]), over = ease([...back(1, 6), ...side(1, 0, yX, 8)]);
     if (!short) { const xe = fem ? 0.05 : 0.056; for (let i = 1; i <= 9; i++) { const t = i / 9; over.push(on(-xe * Math.pow(t, 0.8), lerp(yX, yW + 0.035, t))); } }
     B.band(torso, under, wd, shade(s.trim, -0.045), { lift: 0.0078, sub: 2, line: false, stand: 0.3, smooth: 10, tip: [-0.013, ySh - 0.03, ySh + 0.012], inside: dark(s.trim), edge: dark(s.trim) });
@@ -553,7 +553,7 @@ export function buildBody(spec) {
     for (const fn of [].concat(s.glow)) fn(G, ctx, s);
     glowGeometry = G.build();
   }
-  const geometry = B.build();
+  const geometry = B.build(); if (real) combFlow(geometry);
   const face = faceTextures(facePaint(s, sk, fem), s.solo);
   return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, gloss: s.hairdo?.hrG, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
 }

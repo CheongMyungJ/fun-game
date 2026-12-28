@@ -251,7 +251,7 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 	return vec3( s * ( 1.3 - 0.3 * s ) ) * mix( vec3( 1.06, 1.0, 0.96 ), vec3( 1.0 ), smoothstep( 0.0, 0.5, s ) );
 }`;
 // 사실체 머리카락: 무늬 그림의 머리칸(HAIR_V)에 든 곳에만 가는 올을 새기고, 올을 따라 흐르는 윤기를 얹고, 끝은 올마다 다른 길이로 솎는다
-const HAIR_V = [1 - 328 / 384, 1 - 272 / 384];
+export const HAIR_V = [1 - 328 / 384, 1 - 272 / 384];
 const HAIR_COL = `
 	float hrIn = step( ${HAIR_V[0].toFixed(5)}, vMapUv.y ) * step( vMapUv.y, ${HAIR_V[1].toFixed(5)} ), hrT = ( ${HAIR_V[1].toFixed(5)} - vMapUv.y ) / ${(HAIR_V[1] - HAIR_V[0]).toFixed(5)}, hrA = 0.5, hrB = 0.5;
 	if ( hrIn > 0.5 ) {
@@ -264,13 +264,14 @@ const HAIR_COL = `
 		if ( hrE > 0.0 && hrB * 0.6 + hrA * 0.4 < hrE * 0.9 - 0.12 ) discard;
 		diffuseColor.rgb *= ( 0.7 + 0.34 * hrB + 0.26 * hrA ) * mix( 0.8, 1.0, smoothstep( 0.0, 0.25, hrT ) );
 	}`;
+// 올의 방향은 꼭짓점에 심어 둔 것(hair.js 의 combFlow)을 쓴다: 면마다 셈하면 윤기가 조각조각 끊긴다
 const HAIR_SPEC = `if ( hrIn > 0.5 ) {
-			vec3 hq0 = dFdx( - vViewPosition ), hq1 = dFdy( - vViewPosition ); vec2 hs0 = dFdx( vMapUv ), hs1 = dFdy( vMapUv );
-			vec3 hrD = ( hq0 * hs1.x - hq1 * hs0.x ) * sign( hs0.x * hs1.y - hs1.x * hs0.y + 1e-12 ); hrD -= normal * dot( hrD, normal ); hrD = normalize( hrD + vec3( 0.0, 1e-5, 0.0 ) );
-			vec3 hrL = directionalLights[ 0 ].direction, hrH = normalize( hrL + normalize( vViewPosition ) ); float hrK = smoothstep( -0.15, 0.5, dot( normal, hrL ) );
+			vec3 hrD = vHair - normal * dot( vHair, normal ); hrD = normalize( hrD + vec3( 0.0, 1e-4, 0.0 ) );
+			vec3 hrL = directionalLights[ 0 ].direction, hrH = normalize( hrL + normalize( vViewPosition ) ); float hrK = smoothstep( -0.15, 0.5, dot( normal, hrL ) ) * smoothstep( 0.02, 0.2, hrT ) * ( 1.0 - 0.85 * smoothstep( 5.0, 13.0, fwidth( vMapUv.x * 420.0 ) ) );          // 가마처럼 올이 한 점에 모이는 곳은 윤기가 자글거린다
+			
 			float hr1 = dot( normalize( hrD + normal * ( 0.1 + 0.32 * ( hrB - 0.5 ) ) ), hrH ), hr2 = dot( normalize( hrD + normal * ( -0.12 + 0.4 * ( hrA - 0.5 ) ) ), hrH );
 			float hrS1 = pow( max( 0.0, 1.0 - hr1 * hr1 ), 48.0 ), hrS2 = pow( max( 0.0, 1.0 - hr2 * hr2 ), 9.0 );
-			rimC += directionalLights[ 0 ].color * hrK * uHair * ( hrS1 * ( 0.055 + diffuseColor.rgb * 0.7 ) * ( 0.25 + 1.3 * hrA ) + hrS2 * ( 0.012 + diffuseColor.rgb * 0.8 ) * ( 0.15 + 1.4 * hrB ) );
+			rimC += directionalLights[ 0 ].color * hrK * uHair * ( hrS1 * ( 0.055 + diffuseColor.rgb * 0.7 ) * ( 0.25 + 1.3 * hrA ) + hrS2 * ( 0.008 + diffuseColor.rgb * 0.62 ) * ( 0.15 + 1.4 * hrB ) );
 		}`;
 const FLESH_SPEC = `vec3 flV = normalize( vViewPosition ), flL = directionalLights[ 0 ].direction, flH = normalize( flL + flV );
 		float flN = saturate( dot( normal, flH ) ), flD = smoothstep( -0.05, 0.45, dot( normal, flL ) ), flF = 0.35 + 0.65 * pow( 1.0 - saturate( dot( normal, flV ) ), 3.0 );
@@ -294,7 +295,7 @@ export function makeToon(opts = {}) {
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
       .replace('#include <clipping_planes_fragment>', VEIL)
       .replace('#include <gradientmap_pars_fragment>', flesh ? FLESH_GRAD : soft ? SOFT_GRAD : TOON_GRAD)
-      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3) + (soft && rest.map ? ' * ( 1.0 - 0.88 * hrIn )' : '')).replace('SPEC_K', flesh ? FLESH_SPEC : soft && rest.map ? HAIR_SPEC : spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
+      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3) + (soft && rest.map ? ' * ( 1.0 - 0.88 * hrIn )' : '')).replace('SPEC_K', flesh ? FLESH_SPEC : soft && rest.map ? HAIR_SPEC : spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : flesh ? 'reflectedLight.indirectDiffuse *= mix( vec3( 1.16, 0.96, 0.88 ), vec3( 1.0 ), vFace.y );' : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y'));
     if (hue) hueSwap(sh, m.userData.hue);
     if (flesh) { sh.uniforms.uLook = m.userData.look; sh.uniforms.uPose = m.userData.pose; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace, aBlink, aExpr;\nvarying vec3 vFace;\nuniform vec4 uLook;\nuniform vec2 uPose;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFace = aFace; vMapUv += uLook.xy * aFace.y;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed += aBlink * uPose.x + aExpr * uPose.y;'); }
@@ -305,7 +306,10 @@ export function makeToon(opts = {}) {
         .replace('#include <common>', '#include <common>\nvarying vec3 vObj;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvObj = position;');
     }
-    if (soft) { sh.uniforms.uHair = m.userData.hair; if (rest.map) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + HAIR_COL); }
+    if (soft) {
+      sh.uniforms.uHair = m.userData.hair;
+      if (rest.map) { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHair;').replace('#include <map_fragment>', '#include <map_fragment>' + HAIR_COL); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair;\nvarying vec3 vHair;').replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n\tvHair = aHair;\n\t#ifdef USE_SKINNING\n\tvHair = ( skinMatrix * vec4( vHair, 0.0 ) ).xyz;\n\t#endif\n\tvHair = normalMatrix * vHair;'); }
+    }
     // 등불: 발광색이 정점 색을 따른다(emissiveIntensity 로 밝기 조절)
     if (emissiveByColor) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n\t#endif');
     if (sway) {

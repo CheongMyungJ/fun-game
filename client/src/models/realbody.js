@@ -20,7 +20,7 @@ export class RealHead {
     if (look !== this.lookKey || (!live && this.sheet?.S !== size)) { this.lookKey = look; const t = (this.sheets[size] ||= Object.assign(realTexture(size), { S: size })); if (t.key !== look) { t.key = look; t.paint({ ...real.look, fem: real.fem }); } this.sheet = t; }
     const shape = JSON.stringify([real.w, real.fem, real.look.lash, real.look.deep]); if (shape === this.shapeKey) return; this.shapeKey = shape;
     const g = this.geometry, F = faceFrame(), { P, eye } = shapeHead(real.fem, real.w); seal(P); this.P = P; this.eye = eye; this.map = skullMap(P, this.R / (this.at.k || 1)); this.exprs = new Map();
-    this.base = new Float32Array(this.N * 3); const nor = g.attributes.normal.array; this._fill(P, eye, this.base, nor); g.attributes.position.array.set(this.base); { const c = shadeColors(real.fem, real.look.deep), A = g.attributes.color.array; if (this.fine) grow(A, c, 3); else A.set(c); }
+    this.base = new Float32Array(this.N * 3); const nor = g.attributes.normal.array; this._fill(P, eye, this.base, nor); g.attributes.position.array.set(this.base); { const c = shadeColors(real.fem, real.look.deep), A = g.attributes.color.array, yN = this.at.yN; for (let i = 0; i < F.n; i++) { const t = ss(yN + 0.04, yN + 0.004, this.base[i * 3 + 1]); if (t) for (let j = 0; j < 3; j++) c[i * 3 + j] = lerp(c[i * 3 + j], 1, t); } if (this.fine) grow(A, c, 3); else A.set(c); }
     const W = g.attributes.skinWeight.array, y0 = this.at.yN; for (let i = 0; i < F.N; i++) { const k = i < F.n ? ss(y0 - 0.005, y0 + 0.075, this.base[i * 3 + 1]) : 1; W[i * 4] = k; W[i * 4 + 1] = 1 - k; } if (this.fine) grow(W, null, 4);
     g.attributes.aBlink.array.set(this.delta({ w: {}, shut: [1, 1] }));
     for (const k of ['position', 'normal', 'color', 'aBlink', 'skinWeight']) g.attributes[k].needsUpdate = true; g.computeBoundingSphere();
@@ -35,7 +35,7 @@ export class RealHead {
   // 자료 좌표 → 게임 좌표(m). 목 아래쪽은 옷깃 속으로 모은다
   _fill(P, eye, pos, nor, open) {
     const { hc, yN, neck, k: hk = 1 } = this.at, F = faceFrame(), K = DM * hk; fillFace(P, eye, { lash: this.real.look.lash, open }, pos, nor);
-    for (let i = 0; i < F.N; i++) { const o = i * 3; pos[o] = (pos[o] - MID[0]) * K; pos[o + 1] = hc[1] + yN + (pos[o + 1] - MID[1]) * K; pos[o + 2] = hc[2] + (pos[o + 2] - MID[2]) * K; if (i < F.n) { const t = ss(yN + 0.045, yN - 0.012, pos[o + 1]); if (t > 0) { const cz = -0.012, x = pos[o], z = pos[o + 2] - cz, l = Math.hypot(x, z) || 1; pos[o] = lerp(x, (x / l) * neck, t); pos[o + 2] = cz + lerp(z, (z / l) * neck * 1.02, t); pos[o + 1] = Math.max(pos[o + 1], yN - 0.03); } } }
+    for (let i = 0; i < F.N; i++) { const o = i * 3; pos[o] = (pos[o] - MID[0]) * K; pos[o + 1] = hc[1] + yN + (pos[o + 1] - MID[1]) * K; pos[o + 2] = hc[2] + (pos[o + 2] - MID[2]) * K; if (i < F.n) { const t = ss(yN + 0.05, yN + 0.006, pos[o + 1]); if (t > 0) { const cz = -0.012, x = pos[o], z = pos[o + 2] - cz, l = Math.hypot(x, z) || 1; pos[o] = lerp(x, (x / l) * neck, t); pos[o + 2] = cz + lerp(z, (z / l) * neck * 1.02, t); pos[o + 1] = Math.max(pos[o + 1], yN - 0.03); } } }
     if (this.fine) growSkin(pos, nor);
   }
   // 표정 하나가 정점을 얼마나 옮기는가
