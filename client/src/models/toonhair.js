@@ -79,7 +79,7 @@ export const lock = (name, part) => { const S = strands(name); return ids(G[name
 const FRINGE = {
   down: (H, q) => H('shag', 'bang', q), veil: (H, q) => H('shag', 'bang', { ...q, each: (s) => ({ turn: s.az < 24 ? -16 - s.az * 0.4 : 6, len: q.len * (s.az < -20 ? 1.22 : s.az < 12 ? 0.98 : 0.9) }) }), crop: (H, q) => H('shag', 'bang', { ...q, len: q.len * 0.7, puff: q.puff * 1.1 }),
   see: (H, q) => H('twin', 'bang', { ...q, thin: 0.62 }), blunt: (H, q) => { H('bob', 'bang', q); H('bob', 'bang', { ...q, mirror: 1, only: (s) => s.id === 36 || s.id === 37 }); }, comma: (H, q) => H('layer', 'bang', q),
-  curtain: (H, q) => { for (const mirror of [0, 1]) H('mush', 'part', { ...q, mirror, puff: q.puff * 0.8, thin: 1.5, each: (s) => ({ turn: s.id === 29 || s.id === 30 ? -17 : -9, len: q.len * (s.id > 39 ? 0.88 : 1) }) }); }, trio: (H, q) => { FRINGE.curtain(H, q); H('shag', 'bang', { ...q, only: (s) => s.id === 11 || s.id === 1, thin: 0.72 }); },
+  curtain: (H, q) => { for (const mirror of [0, 1]) H('mush', 'part', { ...q, mirror, puff: q.puff * 0.8, thin: 1.5, each: (s) => ({ turn: (s.id === 29 || s.id === 30 ? -21 : -13) * (mirror ? -1 : 1), len: q.len * (s.id > 39 ? 0.88 : 1) }) }); }, trio: (H, q) => { FRINGE.curtain(H, q); H('shag', 'bang', { ...q, only: (s) => s.id === 11 || s.id === 1, thin: 0.72 }); },
 };
 // h: hairdo, o: hairKit 의 o 와 { fem, cap, helm, ears, swept, gather(묶은 머리인가), chain(본 사슬에 매다는 무게), twin(좌우 사슬의 무게) }
 export function fitHair(B, h, o) {

@@ -33,6 +33,11 @@ test('막대마다 게임 속 얼굴이 정말 움직인다: 모양이나 그림
     for (const v of [-1, 1]) for (const q of toon({ ...f, ...wild(v) }).P) assert.ok(Number.isFinite(q) && Math.abs(q) < 0.35); }
 });
 
+test('멀리서 쓰는 성긴 얼굴도 같은 얼굴이다: 삼각형이 엉뚱한 점을 잇지 않는다', () => {
+  for (const q of ['f', 'm']) { const F = toonData().faces[q], P = F.pos, area = (L) => { let s = 0; for (let i = 0; i < L.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => L[i + k] * 3), u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]); if (!F.kind[L[i]]) s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return s; }, full = area(F.lv[0]);
+    F.lv.forEach((L, l) => { for (let i = 0; i < L.length; i += 3) { const k = [0, 1, 2].map((c) => F.kind[L[i + c]]); assert.ok(k[0] === k[1] && k[1] === k[2], `${q} ${l} 단계: 다른 조각을 잇는 삼각형`); } const r = area(L) / full; assert.ok(r > 0.8 && r < 1.1, `${q} ${l} 단계의 겉넓이 ${r.toFixed(2)}배`); assert.ok(!l || L.length < F.lv[l - 1].length * 0.6); }); }
+});
+
 test('사진을 푸는 자(사람 머리)도 막대마다 움직인다', () => {
   const ids = new Set(FACE_PARTS.filter((p) => p.ends).map((p) => p.id));
   for (const id in BAR) assert.ok(ids.has(id), id + ' 라는 막대가 없다');

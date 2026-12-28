@@ -64,10 +64,10 @@ export function addHair(B, s, d, hc, ctx, k) {
   // 옆머리 길이(R). 말끔히 넘기거나 옆머리를 바싹 자르면 귀가 드러난다(ears)
   const len0 = h.lock ?? (fem ? LOCK[kind] ?? 1.55 : kind === 'long' ? 1.3 : 0), len1 = len0 ? len0 * (1 + Sv * (Sv < 0 ? 0.45 : 0.75)) : Sv > 0.12 ? 0.7 + Sv * 1.1 : 0, ears = kind !== 'mop' && kind !== 'bob' && (Sv < -0.9 || (h.bang === 'slick' && len1 < 0.62)), len = ears || len1 < 0.62 ? 0 : len1;
   // 바탕 껍질
-  const swept = h.bang === 'up' || h.bang === 'slick', open = h.bang === 'curtain' || h.bang === 'comma' || swept || h.bang === 'none', front = (h.line ?? (open ? 0.55 : 0.6)) + 0.12 * (h.hrH || 0), sideY = k.map ? -0.2 : ears ? 0.17 : -0.1, back = -0.6;
-  const brow = (a) => net ? (k.map ? 30 - 34 * smooth((a - 44) / 32) : 23 - 20 * smooth((a - 44) / 32)) : (s.hat === 'headband' && k.map ? 33 : 41) + 8 * (h.hrH || 0) + 4 * smooth(a / 24) - (k.map ? 52 : 42) * smooth((a - 34) / 40);          // 넘긴 머리의 이마선(고도): 가운데가 조금 내려오고 관자놀이로 휘어 내린다
-  const cut = (az) => { const a = Math.abs(az); return swept && k.map && a < 1.38 ? Math.sin((brow(a / D2R) + 1.5) * D2R) : a < 1.5 ? lerp(front, sideY, open ? Math.pow(clamp(a / (swept ? 1.24 : 1.02), 0, 1), swept ? 1.9 : 2.6) : smooth((a - 0.5) / 0.46)) : lerp(sideY, back, smooth((a - (k.map ? 1.86 : ears ? 1.8 : 1.5)) / (k.map ? 0.3 : ears ? 0.95 : 0.7))); };
-  const g = new THREE.SphereGeometry(1, fine ? 64 : open ? 36 : 28, fine ? 34 : 18), pos = g.attributes.position;
+  const swept = h.bang === 'up' || h.bang === 'slick', open = h.bang === 'curtain' || h.bang === 'comma' || swept || h.bang === 'none', part = k.map && (h.bang === 'curtain' || h.bang === 'trio'), front = (h.line ?? (part ? 0.5 : open ? (k.map ? 0.43 : 0.55) : 0.6)) + 0.12 * (h.hrH || 0), sideY = k.map ? -0.2 : ears ? 0.17 : -0.1, back = -0.6;
+  const brow = (a) => net ? (k.map ? 26 - 30 * smooth((a - 44) / 32) : 23 - 20 * smooth((a - 44) / 32)) : (k.map ? (s.hat === 'headband' ? 28 : 31) : 41) + 8 * (h.hrH || 0) + 4 * smooth(a / 24) - 42 * smooth((a - 34) / 40);          // 넘긴 머리의 이마선(고도): 가운데가 조금 내려오고 관자놀이로 휘어 내린다
+  const cut = (az) => { const a = Math.abs(az); return swept && k.map && a < 1.38 ? Math.sin((brow(a / D2R) + 1.5) * D2R) : a < 1.5 ? lerp(front, sideY, open || part ? Math.pow(clamp(a / (swept ? 1.24 : 1.02), 0, 1), swept ? 1.9 : part ? 1.15 : 2.6) : smooth((a - 0.5) / 0.46)) : lerp(sideY, back, smooth((a - (k.map ? 1.86 : ears ? 1.8 : 1.5)) / (k.map ? 0.3 : ears ? 0.95 : 0.7))); };
+  const g = new THREE.SphereGeometry(1, fine ? 64 : part ? 52 : open ? 36 : 28, fine ? 34 : part ? 26 : 18), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const az = Math.atan2(x, z), yc = cut(az); let q = 1.045 + 0.02 * Vv;
     if (y < yc) { const deep = yc - y > 0.2, r = Math.sqrt(Math.max(0, 1 - yc * yc)), r0 = Math.hypot(x, z) || 1; x = (x / r0) * r; z = (z / r0) * r; y = yc; q = deep ? 0.9 : 1.03; }
@@ -118,27 +118,21 @@ export function addHair(B, s, d, hc, ctx, k) {
     if (toon && !(swept && gather)) break;
     if (k.map && swept) T([[x * 75, 6, 1.0], [x * 88, 13, up(1.12)], [x * 108, 13, up(1.15)], [x * 130, -2, up(1.12)], [x * 146, -28, 1.06]], 0.13, { n: 11, seg: 8, v0: 0 });          // 관자놀이에서 귀 위를 지나 뒤로
     if (toon) continue;
-    // 이마를 드러내고 넘긴 머리에서는 옆머리가 관자놀이에서 시작한다
-    const over = k.map && swept, from = (...p) => (over ? [[x * 62, 16, 1.0], [x * 66, 9, 1.07]] : p);
     if (len) {
-      T([...from([x * 34, 80, 1.085], [x * 54, 46, up(1.21)]), [x * 68, over ? 0 : 10, over ? 1.09 : up(1.2)], { p: [x * 0.86, -0.42, 0.42] }, { p: [x * 0.82, -0.42 - (len - 0.42) * 0.55, 0.42 + fw * 0.3] }, { p: [x * (0.74 - fw * 0.06), -len, 0.36 + fw * 0.62] }], 0.17, { n: 14, seg: 8 });
-      if (!over) T([[x * 48, 80, 1.085], [x * 72, 42, up(1.2)], [x * 84, 6, up(1.19)], { p: [x * 0.93, -0.45, 0.2] }, { p: [x * 0.9, -0.45 - (len - 0.45) * 0.5, 0.2 + fw * 0.4] }, { p: [x * (0.86 - fw * 0.02), -len * 0.92, 0.2 + fw * 0.74] }], 0.17, { n: 13 });
+      T([[x * 34, 80, 1.085], [x * 54, 46, up(1.21)], [x * 68, 10, up(1.2)], { p: [x * 0.86, -0.42, 0.42] }, { p: [x * 0.82, -0.42 - (len - 0.42) * 0.55, 0.42 + fw * 0.3] }, { p: [x * (0.74 - fw * 0.06), -len, 0.36 + fw * 0.62] }], 0.17, { n: 14, seg: 8 });
+      T([[x * 48, 80, 1.085], [x * 72, 42, up(1.2)], [x * 84, 6, up(1.19)], { p: [x * 0.93, -0.45, 0.2] }, { p: [x * 0.9, -0.45 - (len - 0.45) * 0.5, 0.2 + fw * 0.4] }, { p: [x * (0.86 - fw * 0.02), -len * 0.92, 0.2 + fw * 0.74] }], 0.17, { n: 13 });
       T([[x * 56, 30, up(1.24)], [x * 66, 0, up(1.24)], { p: [x * 0.83, -0.55, 0.5] }, { p: [x * 0.7, -len * 0.86, 0.5 + fw * 0.5] }], 0.05, { n: 9, v0: 0.3 });
     } else if (ears) {
       // 귀 위로 바싹 붙여 뒤로 넘긴 옆머리
       if (!swept) for (const [a0, e1, w] of [[40, 20, 0.17], [58, 13, 0.16]]) T([[x * a0, 78, 1.085], [x * (a0 + 14), 50, up(1.16)], [x * (a0 + 26), e1 + 12, up(1.12)], [x * (a0 + 40), e1, 1.06]], w, { n: 10 });
       continue;
     } else {
-      T([...from([x * 34, 80, 1.085], [x * 52, 48, up(1.2)]), [x * 65, over ? 4 : 18, over ? 1.08 : up(1.18)], [x * 70, -6, 1.09], [x * 66, -25, 1.04]], over ? 0.12 : 0.17, { n: 12, seg: 8 });
-      if (!over) T([[x * 48, 80, 1.085], [x * 70, 46, up(1.19)], [x * 81, 14, up(1.17)], [x * 85, -10, 1.08], [x * 80, -31, 1.04]], 0.16, { n: 11 });
+      T([[x * 34, 80, 1.085], [x * 52, 48, up(1.2)], [x * 65, 18, up(1.18)], [x * 70, -6, 1.09], [x * 66, -25, 1.04]], 0.17, { n: 12, seg: 8 });
+      T([[x * 48, 80, 1.085], [x * 70, 46, up(1.19)], [x * 81, 14, up(1.17)], [x * 85, -10, 1.08], [x * 80, -31, 1.04]], 0.16, { n: 11 });
       T([[x * 60, 40, up(1.2)], [x * 60, 12, up(1.22)], [x * 61, -8, 1.12], [x * 57, -20, 1.07]], 0.055, { n: 8, v0: 0.3 });
     }
     // 귀를 살짝 덮는 다발
-    // 사람 귀는 두상 밖으로 나와 있어 덮으면 덩어리가 걸린다. 실제 같은 얼굴에서는 귀 위를 지나 뒤로 넘긴다
-    if (k.map && !swept) for (const [a, e, w] of [[90, -4, 0.1], [82, -16, 0.1], [74, -8, 0.11]]) T([[x * (a - 10), 62, 1.085], [x * (a - 3), 36, up(1.13)], [x * a, 16, 1.075], [x * (a + 2), e, 1.035]], w, { n: 9, solo: 1, th: 0.05, prof: slim });          // 귀 앞의 잔머리
-    if (k.map && swept) continue;
-    if (k.map) T([[x * 66, 82, 1.085], [x * 90, 50, up(1.2)], [x * 108, 26, up(1.18)], [x * 126, 4, up(1.14)], [x * 138, -24, 1.07]], 0.19, { n: 11, v1: held });
-    else T([[x * 66, 82, 1.085], [x * 92, 44, up(1.19)], [x * 101, 8, up(1.18)], [x * 103, -26, 1.08]], 0.2, { n: 10 });
+    T([[x * 66, 82, 1.085], [x * 92, 44, up(1.19)], [x * 101, 8, up(1.18)], [x * 103, -26, 1.08]], 0.2, { n: 10 });
   }
 
   // ---- 뒤통수
