@@ -137,7 +137,7 @@ export function habitLines(h, classId, max = 3) {
 // ---------------------------------------------------------------- 비무장을 지키는 이들: 본뜰 사람이 없을 때 나온다
 //   s: 겨루는 솜씨에 해당하는 점수, lk: 겉모습(looks.js), h: 버릇, two: 둘째 무기까지 쓰나
 // t: 장비 단계, wear: 부위마다 입은 것, face: 생김새에서 본디와 다른 것
-const lookOf = (c, [t, wear, face]) => ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'].map((k) => wear[k] ?? (k === 'weapon' || k === 'body' || k === 'feet' ? t : '')).join('.') + '.' + encodeFace({ ...defaultFace(c, 1), ...face });
+const lookOf = (c, [t, wear, face]) => ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'].map((k) => wear[k] ?? (k === 'weapon' || k === 'body' || k === 'feet' ? t : '')).join('.') + '.' + encodeFace({ ...defaultFace(c, 1), real: 1, ...face });
 const F = (id, name, c, r, title, lk, h, lv, two, hi, win, lose) => ({ id, n: name, c, r, title, lk: lookOf(c, lk), h: { ...newHabit(), n: 9, ...h }, lv, two, say: { hi, win, lose } });
 export const FIGHTERS = [
   F('kkomaeng', '꼬맹이', 'swordsman', 820, '서당을 빼먹은 아이', [2, { body: 'dopo', feet: 'jipsin' }, { sex: 0, tall: 0, head: 4, hair: 5, bang: 5, eyeS: 3, cheek: 2 }], { gap: 2.4, dodge: 0.1, roll: 3, hold: 1, rest: 0.7, use: { sw_dash: 0.6, sw_spin: 0.4 } }, 12, 0, '나, 나도 한다니까요!', '우와, 진짜 이겼다!', '훈장님한테는 이르지 마세요….'),

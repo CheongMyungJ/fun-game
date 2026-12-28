@@ -84,7 +84,7 @@ function drawMood(spec) {
   renderer.setPixelRatio(1); renderer.setSize(FOLK, FOLK, false);
   const m = createCharacter(spec), [act, at, face] = MOOD[spec.mood], H = m.height || 1.75; for (const w of m.weaponMeshes) w.visible = false;
   studio.scene.add(m.group); m.group.rotation.y = 0.34; if (act[0] === 'e') m.emote(act.slice(2), 0); else if (act) m.play(act, 2); m.setExpr(face); for (let s = 0; s < at; s += 1 / 24) m.update(1 / 24); m.setExpr(face); m.update(1 / 48);
-  studio.aim(H * 0.845, H * 0.47, 1, 0.05); studio.render(renderer); studio.scene.remove(m.group); m.dispose(); return snap(FOLK);
+  m.real?.head.closer(); m.update(0); studio.aim(H * 0.845, H * 0.47, 1, 0.05); studio.render(renderer); studio.scene.remove(m.group); m.dispose(); return snap(FOLK);
 }
 // 꾸미기의 작은 사진: 눈·입처럼 고르는 자리만 가까이. 얼굴만 다른 모습은 한 사람을 고쳐 가며 찍는다. [머리 중심에서의 높이, 담는 높이, 도는 각, 옆으로](R)
 const CROP = { face: [0.02, 3.5, -0.32], hair: [-0.32, 5.2, -0.62], eye: [-0.2, 1.62, 0], brow: [0.02, 1.62, 0], mouth: [-0.74, 1.3, -0.12], iris: [-0.21, 0.86, 0, 0.37], cheek: [-0.4, 2.3, -0.2] };

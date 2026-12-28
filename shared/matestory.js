@@ -7,7 +7,7 @@ import { encodeFace, FACE_PARTS } from './face.js';
 import { bondRank, MATES, MATE_IDS, mateLook } from './mates.js';
 
 // 그믐의 옛 짝패 초승
-export const CHOSEUNG = { name: '초승', cls: 'assassin', lk: '3...night..mokhwa.coins.' + encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, { sex: 1, tall: 3, shape: 1, skin: 5, head: 3, brow: 1, eye: 5, mouth: 4, eyeC: 5, hair: 4, bang: 4, hairC: 9 }[p.id] || 0]))) + '.00a1a1a0' };
+export const CHOSEUNG = { name: '초승', cls: 'assassin', lk: '3...night..mokhwa.coins.' + encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, { real: 1, sex: 1, tall: 3, shape: 1, skin: 5, head: 3, brow: 1, eye: 5, mouth: 4, eyeC: 5, hair: 4, bang: 4, hairC: 9 }[p.id] || 0]))) + '.00a1a1a0' };
 
 const C = (id, name, rank, lv, a, b, end, reward, bond, sum) => ({ id, name, rank, lv, way: { a, b }, end, reward, bond, sum });
 

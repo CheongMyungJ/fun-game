@@ -33,11 +33,14 @@ export const REAL_BARS = Object.keys(BAR);
 export const LIMIT = { eS: 1.35, eH1: 1.25, eH2: 1.25, eH3: 1.2, cHei: 1, hWid: 0.95, hHei: 0.95, nHei: 1.1, mWid: 1.2, sex: 1, eC1: 1.3, eC2: 1.2, wes: 1.1, nDep: 1.15, hFat: 1.05, age: 1 };
 
 export const realWeights = (f) => clampWeights(rawWeights(f, (id) => amount(f, id)), (id) => (f[id] | 0) / FINE);
+// 바탕을 조금 더 편안한 낯으로: 막대로 치면 이만큼 [여자, 남자]
+const EASE = [{ lpC: 4, rPl: -3, eyH: -1, xeyeG: -1, ckW: -2, xlipW: -1, nsW: -2 }, { lpC: 3, rPl: -3, xlipW: -2, nsW: -1 }];
 // 자르기 전의 세기. at(막대) 는 막대가 가리키는 정도(-1 ~ 1). 사진에 맞출 때(fit/solve.js)는 정수가 아닌 값으로도 부른다
 export function rawWeights(f, at) {
   const s = {}, fem = f.sex === 1, add = (o, k = 1) => { for (const q in o) s[q] = (s[q] || 0) + o[q] * k; };
   add(BASE[f.imp][fem ? 0 : 1]); add(HEADS[f.head]); add(EYES[f.eye]); add(MOUTHS[f.mouth]);
-  for (const id in BAR) { const v = at(id[0] === 'x' ? id.slice(1) : id); if (v) for (const [m, lo, hi] of BAR[id]) s[m] = (s[m] || 0) + v * (v < 0 ? lo : hi); }
+  const E = EASE[fem ? 0 : 1];
+  for (const id in BAR) { const v = at(id[0] === 'x' ? id.slice(1) : id) + (E[id] || 0) / FINE; if (v) for (const [m, lo, hi] of BAR[id]) s[m] = (s[m] || 0) + v * (v < 0 ? lo : hi); }
   const sx = at('rSx') * (fem ? 1 : -1); s.sex = (s.sex || 0) + (sx > 0 ? sx * 0.9 : sx * 0.45);
   return s;
 }
@@ -62,7 +65,7 @@ export function realLook(f, c) {
   const ba = 1 + v('mkBa') * (v('mkBa') < 0 ? 0.8 : 0.9); o.blush = c.bl || null; o.blushS = f.mkB || (c.bl || f.mkBa ? 3 : 0); o.blushA = (o.blushS === 1 ? 0 : o.blushS ? 0.6 : fem ? 0.22 : 0) * ba;
   const la = 1 + v('mkPa') * (v('mkPa') < 0 ? 0.75 : 0.6), P = f.mkP || (c.lp || f.mkPa > 0 ? 2 : 0); o.lip = c.lp || null; o.lipS = P; o.lipA = cl((P === 1 ? 0.12 : P ? 0.9 : fem ? 0.6 : 0.34) * la, 0, 1.3);
   o.irisM = f.irM || (f.kin && f.kin !== 3 ? 2 : 0); o.spark = [1, 1, 1, 1, 1, 1.7, 0][f.hlM] ?? 1;
-  if (f.beard === 3) o.stub = 1; else if (f.beard) o.beard = f.beard; if (dim < 0.45) o.deep = [0.26, 0.09, 0.07]; else if (dim < 0.66) o.deep = [0.3, 0.095, 0.07];
+  if (f.beard === 3) o.stub = 1; else if (f.beard) { o.beard = f.beard; if (hairL > 0.55) o.beardC = mixC(c.hair, '#8a7a6c', 0.22); } if (dim < 0.45) o.deep = [0.26, 0.09, 0.07]; else if (dim < 0.66) o.deep = [0.3, 0.095, 0.07];
   if (f.ink) { o.ink = f.ink; o.inkC = c.ink || null; } if (f.mark && f.mark !== 4) o.mark = f.mark; if (c.decals) o.decals = c.decals;
   return o;
 }

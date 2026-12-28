@@ -52,6 +52,7 @@ import { guildWaiting } from './p_guild.js';
 import { homeNews, mineRoom } from '../homeinfo.js';
 import { cozyOf } from '@shared/home.js';
 import { DosulHud } from './dosulhud.js';
+import { watchNewFace } from './newface.js';
 
 const _v = new THREE.Vector3();
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -217,7 +218,7 @@ export class Hud {
     press(this.q('.act.attack'), () => { if (g.forms.press('attack', true)) return; g.player.attackHeld = true; g.player.tryBasic(); }, () => { g.forms.press('attack', false); g.player.attackHeld = false; });
     for (const b of this.skillBtns) press(b, () => { if (!g.forms.press('s' + b.dataset.i, true)) g.player.trySkillIndex(+b.dataset.i); });
     press(this.q('.act.dodge'), () => { if (!g.forms.press('dodge', true)) g.player.tryDodge(); }, () => g.forms.press('dodge', false));
-    this.dosul = new DosulHud(this, g, press);
+    this.dosul = new DosulHud(this, g, press); watchNewFace(g);
     press(this.q('.act.ult'), () => g.player.tryUlt());
     press(this.q('.act.swap'), () => g.player.trySwap());
     press(this.q('.act.interact'), () => g.player.interact());

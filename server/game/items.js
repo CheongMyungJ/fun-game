@@ -3,7 +3,7 @@ import { openPurse } from './nightmarket.js';
 import { honeyWhy, spreadHoney } from './bugs.js';
 import { ITEMS } from '../../shared/items.js';
 import { BAG, EQUIP_SLOTS, POTION_CD } from '../../shared/constants.js';
-import { cleanFace } from '../../shared/face.js';
+import { cleanFace, parseFace } from '../../shared/face.js';
 import { cleanDye, dyeCost } from '../../shared/dye.js';
 import { LOOK_SLOTS, canSelect, collect, dressable } from '../../shared/looks.js';
 import { josa } from '../../shared/josa.js';
@@ -82,11 +82,11 @@ export function handleDress(world, p, msg) {
   refreshLook(world, p);
 }
 
-// 생김새 바꾸기: 침선장 앞에서만. 값은 받지 않는다
+// 생김새 바꾸기: 침선장 앞에서만. 값은 받지 않는다. 예전 얼굴 결에서 새 결로 넘어올 때 한 번은 어디서나 된다
 const FACE_GAP = 1500;
 export function handleFace(world, p, msg) {
   const npc = nearNpc(world, p, msg.npc), face = cleanFace(msg.face);
-  if (!npc || !npc.roles.includes('sew') || !face || p.dead || face === p.face) return;
+  if (!face || p.dead || face === p.face || (!npc?.roles.includes('sew') && !(parseFace(face).real && !parseFace(p.face)?.real))) return;
   if (world.now - (p.lastFaceAt || 0) < FACE_GAP) return world.sys(p, '잠시 뒤에 다시 해 주세요.', 'warn');
   p.lastFaceAt = world.now; p.face = face;
   world.send(p, { t: 'face', face });

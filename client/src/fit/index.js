@@ -7,7 +7,7 @@ import { shapeHead } from '../models/realhead.js';
 import { realWeights } from '../models/realcustom.js';
 import { DM, MID } from '../models/realface.js';
 import { Studio, makeRenderer } from '../ui/studio.js';
-import { SKIN, HAIR, hexOf } from '../models/custom.js';
+import { SKIN, HAIR, EYE, hexOf } from '../models/custom.js';
 import { mixC } from '../models/realskin.js';
 import { moodOf, moodWeights, solve, wear, predict } from './solve.js';
 import { matchTone, readTone } from './tint.js';
@@ -59,7 +59,7 @@ export async function fitPhotos({ finder, views, f, classId, tell = () => {}, ro
         const said = predict(out, pose), a = unit(HERE), q = unit(pose); let far = 0; for (const [j, e] of said) far += (a(mine.pts[j])[2] - e[2]) / said.size; fixed.push({ ...seen[i], pts: seen[i].pts.map((p, j) => { const e = said.get(j); if (!e) return p; const m = a(mine.pts[j]), dx = clamp(m[0] - e[0], -0.07, 0.07), dy = clamp(m[1] - e[1], -0.07, 0.07); return [p[0] - dx * pose.s, p[1] + dy * pose.s, p[2] + clamp(m[2] - e[2] - far, -0.3, 0.3) * pose.s]; }) }); pairs.push({ photo: seen[i].pts.map(q), mine: mine.pts.map(a), pose, mood: seen[i].mood, tone: tones && [tones[i], readTone(pen.cv, mine.pts)] });
       }
       got = { ...solve(fixed, base, { rounds: 10, start: got, even: true }), imp: got.imp }; const brow = { ...Object.fromEntries(Object.keys(GAIN).map((k) => [k, out[k]])), ...eyebrow(pairs, out) }, skin = hexOf(out.cSk) || SKIN[out.skin];
-      const tint = tones && pairs.length ? matchTone(out, { skin, hair: hexOf(out.cHr) || HAIR[out.hairC][0], lip: hexOf(out.cLp) || mixC(skin, '#cc4a5c', 0.6) }, pairs.map((p) => p.tone[0]), pairs.map((p) => p.tone[1])) : {};
+      const tint = tones && pairs.length ? matchTone(out, { skin, hair: hexOf(out.cHr) || HAIR[out.hairC][0], lip: hexOf(out.cLp) || mixC(skin, '#cc4a5c', 0.6), iris: hexOf(out.cE1) || EYE[out.eyeC] }, pairs.map((p) => p.tone[0]), pairs.map((p) => p.tone[1])) : {};
       out = { ...wear(base, got.v), ...brow, ...held(out), ...tint }; note = { pairs }; step(out, got, pairs);
     }
     tell(1); return { f: out, poses: got.poses, err: got.err, note, ids: Object.keys(got.v), brows: Object.keys(GAIN).concat(color ? [] : ['bwT', 'bwD']), tint: color ? held(out) : {}, mood: Math.min(...seen.map((v) => { const q = moodOf(v.mood); return Math.max(q.smile, q.jaw); })) };

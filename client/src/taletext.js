@@ -11,7 +11,7 @@ const sol = say('sol'), bawu = say('bawu'), yeoul = say('yeoul'), geum = say('ge
 const gwak = say('gwak'), halmi = say('halmi'), jang = say('jangbaek'), kkeo = say('dokkaebi'), nuri = say('nuri'), noeul = say('noeul'), cho = say('choseung'), man = say('manseok'), chief = say('chief');
 
 // 이 이야기에만 나오는 사람들 [직업의 몸, 겉모습 글, 이름]
-const face = (o) => encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, o[p.id] || 0])));
+const face = (o) => encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, o[p.id] || (p.id === 'real' ? 1 : 0)])));
 const look = (o, f, dye) => ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'].map((k) => o[k] || '').join('.') + '.' + face(f) + '.' + dye;
 export const EXTRAS = {
   halmi: ['archer', look({ weapon: '2', body: 'baeja', feet: 'jipsin' }, { sex: 1, tall: 1, shape: 1, skin: 1, head: 1, brow: 4, mouth: 1, eye: 6, eyeC: 1, hair: 6, bang: 3, hairC: 10 }, '00515000'), '솔이 할머니'],

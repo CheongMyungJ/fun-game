@@ -209,8 +209,8 @@ export function useType(cur, i) {
 }
 // 새 캐릭터가 꾸미기를 시작하는 얼굴: 실제 같은 결에 자연스러운 눈빛과 머리 색
 const FIRST = {
-  swordsman: { imp: 2, hair: 3, bang: 4, hairC: 4, eyeC: 5, skin: 1, xeyeS: 4, eyH: 2, rPl: -5, xlipW: -3, lpU: 2, xnose: -2, bwD: -3 }, archer: { imp: 0, hair: 2, bang: 1, hairC: 5, eyeC: 4, skin: 2, eyH: -3, xeyeS: -2, xeyeG: -2, lpC: 5, lpU: -2, rPl: -3, ckW: -3, cnW: 2, nsT: -2 }, mage: { imp: 0, hair: 12, bang: 2, hairC: 4, eyeC: 5, skin: 0, xeyeS: 5, eyH: 2, rPl: -4, xlipW: -4, xnose: -3, ckW: -4, bwD: -5, lpC: 2 },
-  assassin: { imp: 2, hair: 1, bang: 4, hairC: 4, eyeC: 5, skin: 0, xeyeS: 2, eyW: 3, xeyeT: 2, rPl: -5, xlipW: -3, xnose: -2, xjaw: -2 }, mudang: { imp: 1, hair: 5, bang: 2, hairC: 4, eyeC: 4, skin: 2, eyH: -2, xeyeG: -2, lpC: 5, lpU: -2, rPl: -3, ckW: -3, nsT: -3 },
+  swordsman: { imp: 2, hair: 3, bang: 4, hairC: 4, eyeC: 5, skin: 1, xeyeS: 4, eyH: 2, rPl: -2, xlipW: -1, lpU: 2, xnose: -2, bwD: -3 }, archer: { imp: 0, hair: 2, bang: 1, hairC: 5, eyeC: 4, skin: 2, eyH: -2, xeyeS: -2, xeyeG: -1, lpC: 2, lpU: -2, ckW: -1, cnW: 2, nsT: -2 }, mage: { imp: 0, hair: 12, bang: 2, hairC: 4, eyeC: 5, skin: 0, xeyeS: 5, eyH: 2, rPl: -1, xlipW: -2, xnose: -3, ckW: -4, bwD: -5, lpC: 2 },
+  assassin: { imp: 2, hair: 1, bang: 4, hairC: 4, eyeC: 5, skin: 0, xeyeS: 2, eyW: 3, xeyeT: 2, rPl: -2, xlipW: -2, xnose: -2, xjaw: -2 }, mudang: { imp: 1, hair: 5, bang: 2, hairC: 4, eyeC: 4, skin: 2, eyH: -1, xeyeG: -1, lpC: 2, lpU: -2, ckW: -1, nsT: -3 },
 };
 export const firstFace = (classId, skin = 0) => ({ ...defaultFace(classId, skin), brow: 0, ...FIRST[classId], real: 1 });
 export const usePreset = (cur, i) => {

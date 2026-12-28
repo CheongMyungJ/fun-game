@@ -10,7 +10,7 @@ import { buildBody, refaceBody, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
-import { parseFace, defaultFace } from '@shared/face.js';
+import { parseFace, firstFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
 import { folkReal } from './folkface.js';
 import { holdFace, dropFace } from './face.js';
@@ -1537,7 +1537,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
   const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '') + (real ? ':r' + JSON.stringify(real) : '');
-  const fc = L && (parseFace(L.fc) || defaultFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
+  const fc = L && (parseFace(L.fc) || firstFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
   let body = bodyCache.get(key);
   if (!body) {
     const spec = npc ? { ...def.spec } : dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, cid);

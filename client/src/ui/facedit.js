@@ -1,7 +1,7 @@
 // 꾸미기: 온 화면이 거울이 되고, 오른쪽 판에서 갈래마다 고르고 밀어 빚는다. 캐릭터를 만들 때와 침선장에게서 함께 쓴다.
 //   const ed = openFaceRoom({ classId, seed, code, look: (부호, 맨머리로) => 모습 글, title, done: '이 모습으로', ok(부호, 화면), back(부호), draft: 하다 만 모습을 간직할 이름, clothes: [[이름, look], …] }); … ed.close()
 import './facedit.css';
-import { FACE_PARTS, TOUCH, FINE, POS, DECALS, DECAL_MAX, PRESETS, usePreset, FACE_TYPES, useType, plainFace, withKin, parseFace, encodeFace, defaultFace, randomFace, kindred, refine } from '@shared/face.js';
+import { FACE_PARTS, TOUCH, FINE, POS, DECALS, DECAL_MAX, PRESETS, usePreset, FACE_TYPES, useType, plainFace, withKin, parseFace, encodeFace, firstFace, randomFace, kindred, refine } from '@shared/face.js';
 import { SWATCH, HEIGHT_CM, hexOf, codeOf } from '../models/custom.js';
 import { decalIcon, DECAL_COLOR } from '../models/decal.js';
 import { FaceStage, LIGHTS } from './facestage.js';
@@ -11,7 +11,7 @@ import { load, store } from '../state.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
 
-export const startCode = (classId, seed, code) => code || encodeFace(defaultFace(classId, (seed | 0) >>> 0));
+export const startCode = (classId, seed, code) => code || encodeFace(firstFace(classId, (seed | 0) >>> 0));
 let openNow = 0;
 export const faceRoomOpen = () => openNow > 0;
 
@@ -58,7 +58,7 @@ const shown = (v) => (v > 0 ? '+' : '') + Math.round((v / FINE) * 100);
 const ic = (name) => h('i', { html: mark(name) });
 
 export function openFaceRoom({ classId, seed, code, look, title, done = '이 모습으로', note, ok, back, draft, clothes }) {
-  const base = refine(parseFace(code) || defaultFace(classId, seed)), start = encodeFace(base);
+  const base = refine(parseFace(code) || firstFace(classId, seed)), start = encodeFace(base);
   let f = base, tab = 'pick', sub = {}, rows = [], held = null, from = null, slot = -1, wear = 0, pop = null, closed = false, kinsN = 0, kins = null, kinK = 1;
   let past = [start], at = 0;
   // 하다 만 모습: 접속이 끊기거나 창이 닫혀도 다음에 이어서 한다. 되돌리기를 누르면 처음 모습이 나온다

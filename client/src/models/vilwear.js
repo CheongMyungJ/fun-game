@@ -94,7 +94,7 @@ export const vilFurn = ({ lat }) => ({
 });
 
 // ---------------------------------------------------------------- 수련생 셋: 머리띠를 두른 문파의 막내들(직업의 몸으로 싸운다)
-const wear = (o, f, dye) => ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'].map((k) => o[k] || '').join('.') + '.' + encodeFace(f) + '.' + dye;
+const wear = (o, f, dye) => ['weapon', 'head', 'face', 'body', 'back', 'feet', 'acc'].map((k) => o[k] || '').join('.') + '.' + encodeFace({ real: 1, ...f }) + '.' + dye;
 export const PUPIL_LOOK = {
   pupil1: wear({ weapon: '2', head: 'munpa', body: '1', feet: 'jipsin' }, { sex: 0, tall: 0, shape: 0, skin: 1, head: 4, brow: 5, mouth: 1, mark: 4, eye: 1, eyeC: 4, hair: 3, bang: 1, hairC: 6, eyeS: 4, cheek: 4 }, '00460000'),
   pupil2: wear({ weapon: '2', head: 'munpa', body: '1', feet: 'jipsin' }, { sex: 0, tall: 6, shape: 3, skin: 3, head: 2, brow: 2, mouth: 0, beard: 3, eye: 3, eyeC: 5, hair: 7, bang: 3, hairC: 4, imp: 2, sho: 4, fat: 3 }, '00360000'),
