@@ -123,7 +123,7 @@ test('던전: 만렙이면 모든 던전의 모든 난이도에 들어갈 레벨
 
 test('던전: 이긴 뒤 끊겨도 보물이 저장되고, 이기는 순간 끊겨 있던 사람도 제 몫을 받는다', () => {
   const s = new Sim(), a = s.join('swordsman', 14), b = s.join('mage', 14); s.run(5); begin(s.w, [a, b], DUNGEONS.temple, 0); s.run(0.2); a.graceUntil = b.graceUntil = s.t + 1e9;
-  skipTo(s.w, a, 4, true); s.run(2); const run = a.run, [x, z] = roomPos(run.dun, run.room); s.put(b, x, z); s.run(1); const ess = count(b, 'essence');
+  skipTo(s.w, a, 5, true); s.run(2); const run = a.run, [x, z] = roomPos(run.dun, run.dun.boss.room); s.put(b, x, z); s.run(1); const ess = count(b, 'essence');
   s.drop(a); s.run(3); killMonster(s.w, run.boss, b); s.run(3); assert.equal(run.state, 'won'); assert.equal(b.dun.n.temple, 1);
   const a2 = s.back(a); s.run(1); assert.equal(a2.run, run); assert.equal(a2.dun.n.temple, 1); assert.equal(a2.dun.got.temple, 1);
   s.drop(a2); s.run(0.5); const a3 = s.back(a); s.run(0.3); assert.equal(a3.dun.n.temple, 1); assert.ok(count(a3, 'essence') > 0); assert.ok(!a3.run);
@@ -136,9 +136,9 @@ test('던전에서 쓰러진 채 끊기면 넋을 하나 쓰고 반쯤 회복해
 });
 
 test('밤의 뱃속: 다시 들어오면 떠도는 별빛과 별돌의 차례를 다시 알려 준다', () => {
-  for (const [room, k] of [[2, 'show'], [3, 'drift']]) {
+  for (const [kind, k] of [['dipper', 'show'], ['drift', 'drift']]) {
     const s = new Sim(), p = s.join('swordsman', 50), m = s.join('mage', 50); s.run(5); begin(s.w, [p, m], DUNGEONS.night, 0); s.run(0.2); p.graceUntil = m.graceUntil = s.t + 1e9;
-    skipTo(s.w, p, room, true); s.run(2); const run = p.run; { const [x, z] = roomPos(run.dun, run.room); s.put(m, x + 1, z); } s.run(0.3); if (room === 2) { for (const e of [...run.mons]) killMonster(s.w, e, m); s.run(12); assert.equal(run.st.phase, 'walk'); }
+    const run = p.run, at = run.defs.findIndex((o) => o?.lamp && o.kind === kind); { const [x, z] = roomPos(run.dun, at); s.put(p, x, z); } s.run(2); { const [x, z] = roomPos(run.dun, run.room); s.put(m, x + 1, z); } s.run(0.3); if (kind === 'dipper') { for (const e of [...run.mons]) killMonster(s.w, e, m); s.run(12); assert.equal(run.st.phase, 'walk'); }
     s.drop(p); s.run(1); const q = s.back(p); q.graceUntil = s.t + 1e9; s.run(4); assert.ok(s.got(q, 'dun', (x) => x.s === 'nt' && x.k === k).length >= 1, k);
   }
 });

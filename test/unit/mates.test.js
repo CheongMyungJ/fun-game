@@ -132,7 +132,7 @@ test('던전: 혼자면 둘이 따라오고 몬스터가 조금 튼튼해진다.
   for (const ids of [[], [['sol', 300], ['bawu', 300]]]) {
     const s = new Sim(), p = s.join('swordsman', 14, null, own(...ids)); s.run(5); s.send(p, { t: 'dunGo', d: 'temple', hard: false, solo: true }); s.run(0.3);
     assert.ok(p.run?.dun); assert.equal(p.band.length, ids.length); p.graceUntil = s.t + 1e9;
-    const [x, z] = roomPos(p.run.dun, p.run.room); s.put(p, x, z + 1.5); s.run(2.5);
+    const [x, z] = roomPos(p.run.dun, 1); s.put(p, x, z + 6); s.run(2.5);
     const m = [...p.run.mons][0]; if (m) hp.push(m.mhp);
     for (const e of p.band) assert.equal(e.run, p.run);
     if (ids.length) { s.run(14); assert.ok([...p.run.mons].some((q) => q.hp < q.mhp) || p.out.some((q) => q.t === 'die'), '동료가 싸운다'); s.send(p, { t: 'dunLeave' }); s.run(6); if (!p.run) assert.equal(p.band.length, 1); }

@@ -133,4 +133,10 @@ export const MIRI_MONSTERS = {
     eq: { p: 1, tier: 10, minRarity: 3 },
     look: { arch: 'biped', miri: 'eoduk', scale: 2.3, skin: '#141026', cloth: '#241c48', eyes: '#fff4d0', glow: '#8a6aff' },
   },
+  // 밤의 뱃속을 떠도는 것. 때려도 닿지 않고, 별등이 켜진 방에는 들어오지 못한다(server/game/dunrooms.js)
+  stalker: {
+    name: '따라오는 그림자', habit: '쓰러지지 않습니다. 붙잡히면 눈앞이 캄캄해지니 별등이 켜진 방으로 달아나세요.', hollow: true, lv: 50, hp: 40000, atk: 600, def: 40, xp: 0, gold: [0, 0], speed: 4.7, aggro: 0, leash: 999, radius: 0.9,
+    attacks: [], drops: [],
+    look: { arch: 'biped', miri: 'eoduk', scale: 1.05, skin: '#07060f', cloth: '#120e26', eyes: '#ff5a6a', glow: '#ff3a5a' },
+  },
 };

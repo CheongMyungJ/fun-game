@@ -30,7 +30,7 @@ const count = (id) => state.inv.reduce((n, it) => n + (it?.id === id ? it.n : 0)
 // 지금 바로 만들 수 있는 보물이 있는가(메뉴의 점)
 export const relicReady = () => !!state.rel && !!state.me && RELIC_IDS.some((k) => !state.rel.m[k] && state.me.lv >= LV_OF[RELICS[k].tier] && (state.rel.f[k] || 0) >= RELICS[k].need && !myRelic(k));
 const lookWith = (k) => { const L = lookString(state.eq, state.dress, state.face).split('.'); while (L.length < LOOK_SLOTS.length) L.push(''); L[LOOK_SLOTS.indexOf(RELICS[k].slot)] = k; return L.join('.'); };
-const dungeonOf = (m) => Object.values(DUNGEONS).find((d) => JSON.stringify([d.posts, d.stages]).includes(`"${m}"`)), inField = (m) => SPAWNS.some((s) => s.m === m);
+const dungeonOf = (m) => Object.values(DUNGEONS).find((d) => JSON.stringify([d.stages, d.tasks, d.ambush, d.boss]).includes(`"${m}"`)), inField = (m) => SPAWNS.some((s) => s.m === m);
 let picked = null;
 
 const need = (icon, name, have, want, ok = have >= want) => h('div', { class: 'rl-need' + (ok ? ' ok' : '') }, h('i', { html: icon }), h('span', null, name), h('b', null, have === null ? fmt(want) : [fmt(Math.min(have, 9999)), h('small', null, ` / ${fmt(want)}`)]));

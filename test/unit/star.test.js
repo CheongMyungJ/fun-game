@@ -37,7 +37,7 @@ test('강화: 별빛 장비만 +10 을 넘고, 그때부터는 별쇠가 든다'
   const S = new Sim(), p = S.join('swordsman', 45, AT); p.eq.weapon = gear('w_sword_10', 3, 10); recalc(p); p.gold = 1e7; addItem(p.inv, 'stone_w', 99); addItem(p.inv, 'stone_w', 900);
   const go = () => S.send(p, { t: 'enhance', npc: SMITH.id, where: 'eq', slot: 'weapon' });
   go(); assert.equal(countItem(p.inv, 'stone_w'), 999, '별쇠가 없으면 두드리지 않는다'); addItem(p.inv, 'star_iron', 60);
-  for (let i = 0; i < 90 && p.eq.weapon.e === 10; i++) go(); assert.equal(p.eq.weapon.e, 11); assert.ok(countItem(p.inv, 'star_iron') < 60);
+  for (let i = 0; i < 90 && p.eq.weapon.e === 10; i++) { if (countItem(p.inv, 'stone_w') < 60) addItem(p.inv, 'stone_w', 900); go(); } assert.equal(p.eq.weapon.e, 11); assert.ok(countItem(p.inv, 'star_iron') < 60);
   assert.equal(sanitizeInv([{ id: 'w_sword_10', r: 3, e: 15 }, { id: 'w_sword_9', r: 3, e: 15 }])[0].e, 15); assert.equal(sanitizeInv([{ id: 'w_sword_9', r: 3, e: 15 }])[0].e, 10); assert.deepEqual(S.errors, []);
 });
 

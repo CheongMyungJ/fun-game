@@ -1,8 +1,9 @@
 // 던전: 방마다 할 일이 다르고, 마치면 다음 길이 열린다. 도전마다 격자를 따로 가진다(시련과 같다).
-//   run.dun 던전 정의, run.open 열린 길의 수(0 이면 들머리만), run.room 지금 할 일이 있는 방, run.st 그 방의 진행
-//   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 방 어귀에서 다시 일어난다
+//   run.dun 던전 정의, run.open 열린 길(비트), run.defs 이번 도전의 방마다 할 일, run.done 마친 방(비트), run.st 지금 하는 일, run.room 그 일이 있는 방
+//   run.to 다음에 갈 만한 방들, run.step 마친 칸의 수. 방을 마친 뒤 무엇이 열리는지는 곳마다 다르다(dunrooms.js 의 FLOW)
+//   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 run.back(방 어귀)에서 다시 일어난다
 import { backPoint } from './form.js';
-import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, gatePos, inDir, outDir, dungeonChest } from '../../shared/dungeons.js';
+import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, roomOpen, inRoom, gatePos, enterPos, inDir, outDir, openOf, isOpen, dungeonChest } from '../../shared/dungeons.js';
 import { MARE, bossMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
 import { weekKey } from '../../shared/trial.js';
@@ -28,13 +29,14 @@ import { setCurse, curseMul, curseTick, curseTime } from './curse.js';
 import * as titan from './titan.js';
 import * as sky from './skyfight.js';
 import * as night from './nightfight.js';
+import { FLOW, ROOMS } from './dunrooms.js';
 import { r2, normAngle } from './util.js';
 
 const PI2 = Math.PI * 2;
 export const say = (world, run, obj) => { const s = JSON.stringify({ t: 'dun', ...obj }); for (const x of run.mem) if (x.p) world.send(x.p, s); };
 export const line = (world, run, txt) => say(world, run, { s: 'line', txt });
 export const alive = (run) => run.mem.filter((x) => x.p && !x.down);
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const mates = (run) => run.mem.reduce((n, x) => n + (x.p?.band.length || 0), 0);
 export const heads = (run) => Math.max(1, run.mem.filter((x) => x.p).length);
 
@@ -53,14 +55,15 @@ export function handleDunGo(world, p, msg) {
 export function begin(world, list, d, hard) {
   hard = +hard || 0;
   const run = {
-    id: nextRunId(), grid: openGrid(), dun: d, hard, lv: lvAt(d, hard), open: 1, room: 1, st: null, goal: null, state: 'play', until: 0, pausedAt: 0,
-    startAt: world.now, endAt: world.now + DUNGEON.limitSec * 1000, lives: (hard === 2 ? MARE.lives : DUNGEON.lives) + list.length - 1, mons: new Set(), props: new Set(), gates: [], boss: null,
+    id: nextRunId(), grid: openGrid(), dun: d, hard, lv: lvAt(d, hard), open: openOf(d.start), room: 1, st: null, defs: d.stages.slice(), done: 0, step: 0, to: [1], back: enterPos(d, 1), boon: {}, extra: 0, goal: null, state: 'play', until: 0, pausedAt: 0,
+    startAt: world.now, endAt: world.now + DUNGEON.limitSec * 1000, lives: (hard === 2 ? MARE.lives : hard ? DUNGEON.hard.lives : DUNGEON.lives) + list.length - 1, mons: new Set(), props: new Set(), gates: [], boss: null,
     mem: list.map((p) => ({ cid: p.charId, name: p.name, p: null, boons: {}, sum: { xp: 0, gold: 0, items: {} }, down: false, left: 0, chest: false })),
   };
   if (hard === 2) { setCurse(run, { [weekCurse(weekKey(world.clock()), DUNGEON_IDS.indexOf(d.id))]: 1 }); run.endAt = run.startAt + DUNGEON.limitSec * 1000 * curseTime(run); }
   world.runs.set(run.id, run);
-  for (let i = 1; i < d.rooms.length - 1; i++) { const g = gatePos(d, i); run.gates[i] = prop(world, run, 'gate', g.x, g.z, { r: g.r }); }
+  d.links.forEach((l, k) => { const type = FLOW[d.id]?.gate ? FLOW[d.id].gate(d, k) : 'gate'; if (type && !isOpen(run.open, k)) gate(world, run, k, type); });
   for (const s of d.stages) if (s) STAGE[s.kind].setup?.(world, run);
+  FLOW[d.id]?.begin?.(world, run);
   list.forEach((p, i) => { world.runByChar.set(p.charId, run); enter(world, run, run.mem[i], p); });
   goal(world, run, { txt: '안쪽으로 나아가세요' });
 }
@@ -73,11 +76,12 @@ function enter(world, run, mem, p) {
   world.teleport(p, x + Math.sin(a) * 1.6, z + Math.cos(a) * 1.6, r, run.grid);
   recalc(p);
   world.sendStats(p);
-  world.send(p, { t: 'dun', s: 'in', d: run.dun.id, hard: run.hard, cu: run.curse || undefined, lv: run.lv, open: run.open, room: run.room, lives: run.lives, at: run.startAt, end: run.endAt, m: run.mem.map((x) => x.name) });
+  world.send(p, { t: 'dun', s: 'in', d: run.dun.id, hard: run.hard, cu: run.curse || undefined, lv: run.lv, open: run.open, room: run.room, step: run.step, to: run.to, lives: run.lives, at: run.startAt, end: run.endAt, m: run.mem.map((x) => x.name) });
   if (run.goal) world.send(p, { t: 'dun', s: 'goal', ...run.goal });
   if (run.tt) titan.sync(world, run, p);
   if (run.sky) sky.sync(world, run, p);
   if (run.st && !run.st.done) STAGE[run.st.def.kind].sync?.(world, run, run.st, p);
+  FLOW[run.dun.id]?.sync?.(world, run, p);
   world.schedule(world.now + 2600, () => { if (p.run === run) mateCall(world, p, 'dungeon', true); });
   world.savePlayer(p);
 }
@@ -88,14 +92,20 @@ export function prop(world, run, type, x, z, o = {}) {
   run.props.add(e);
   return e;
 }
+// 길 k 의 문. 처음부터 열린 길에는 세우지 않는다
+export function gate(world, run, k, type = 'gate') { const g = gatePos(run.dun, k); return (run.gates[k] ||= prop(world, run, type, g.x, g.z, { r: g.r, wide: run.dun.links[k][2] || undefined })); }
+export function openLink(world, run, k) { run.open |= 1 << k; if (run.gates[k] && !run.gates[k].gone) setProp(world, run.gates[k], 1); }
+export function shutLink(world, run, k) { run.open &= ~(1 << k); setProp(world, gate(world, run, k), 0); }
+// 바뀐 길과 갈 곳을 모두에게 알린다. txt 가 있으면 크게 띄운다
+export const route = (world, run, txt) => say(world, run, { s: 'open', open: run.open, room: run.room, step: run.step, to: run.to, txt });
 export function drop(world, run, e) { if (!e) return; run.props.delete(e); world.sendNear(e, { t: 'leave', ids: [e.id] }); removePawn(world, e); }
 // 할 일을 알린다: { txt, n, of, until, sub }
 export function goal(world, run, g) { run.goal = g; say(world, run, { s: 'goal', ...g }); }
-const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return [x + Math.sin(a) * d, z + Math.cos(a) * d]; };
+export const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return [x + Math.sin(a) * d, z + Math.cos(a) * d]; };
 
 // 도전하는 이들의 수와 어려움에 맞춘 몬스터 정의. mul: 체력에 더 곱할 것
 export function tuned(world, run, id, mul = 1) {
-  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still, hard = run.hard === 2 && MONSTERS[id].boss ? bossMul(id, run.lv) : modeMul(run.hard);
+  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still || run.hard, hard = run.hard === 2 && MONSTERS[id].boss ? bossMul(id, run.lv) : modeMul(run.hard);
   const hp = Math.round((boss ? 1 : 0.8) * mul * hard.hp * cu.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * hard.atk * cu.atk * 1000) / 1000;
   return scaleDef(MONSTERS[id], run.lv, { hp, atk });
 }
@@ -119,7 +129,7 @@ export function call(world, run, i, id, n, elites = 0, o = {}) {
   }
   return out;
 }
-const scatter = (world, run) => { for (const m of [...run.mons]) removeMonster(world, m); run.mons.clear(); };
+export const scatter = (world, run) => { for (const m of [...run.mons]) removeMonster(world, m); run.mons.clear(); };
 
 // 장치가 주는 피해: 최대 체력의 pct. 구르면 피한다
 export function trap(world, p, pct) {
@@ -132,8 +142,9 @@ export function trap(world, p, pct) {
 function mare(world, run, m, busy, first) { if (run.hard !== 2) return; if (m.def.look?.arch !== 'part') m.def.tag = '악몽의'; startMare(world, m, { first: first || undefined }); if (m.mare) m.mare.busy = busy; }
 
 // ---------------------------------------------------------------- 방마다의 일
-// start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, end 끝날 때 치우기
+// start 시작, kill(남은 몬스터가 줄었을 때), tick 매 틱, sync 다시 들어온 사람에게, skip 확인용으로 한 칸 넘기기
 const STAGE = {
+  ...ROOMS,
   dipper: { start: (...a) => night.dipper.start(...a), tick: (...a) => night.dipper.tick(...a), kill: (...a) => night.dipper.kill(...a), sync: (...a) => night.dipper.sync(...a) },
   drift: { start: (...a) => night.drift.start(...a), tick: (...a) => night.drift.tick(...a), sync: (...a) => night.drift.sync(...a) },
   titan: { setup: (...a) => titan.setup(...a), start: (world, run) => { titan.start(world, run); mare(world, run, run.tt.m, () => run.tt.st !== 'ground', 14); }, tick: (...a) => titan.tick(...a), kill: (...a) => titan.kill(...a), sync: (...a) => titan.sync(...a) },
@@ -286,115 +297,10 @@ const STAGE = {
     },
   },
 
-  // 불씨 나르기
-  carry: {
-    start(world, run, st) {
-      const o = inDir(run.dun, run.room), [bx, bz] = at(run, run.room, o + 0.5, 10.5), [fx, fz] = at(run, run.room, o + Math.PI, 9);
-      st.n = 0; st.i = 0; st.foeAt = world.now + 400;
-      prop(world, run, 'brazier', bx, bz, { hold: 0.8, can: (p) => (p.carry ? '이미 불씨를 들고 있습니다.' : ''), use: (p) => take(world, p, 'ember', 24) });
-      st.furnace = prop(world, run, 'furnace', fx, fz, { rad: 1.6, r: o, can: (p) => (p.carry ? '' : '화로에서 불씨를 가져와야 합니다.'), use: (p) => {
-        carryEnd(world, p);
-        st.n++; setProp(world, st.furnace, st.n);
-        this.show(world, run, st);
-        if (st.n >= st.def.n) clear(world, run, '용광로가 다시 타오릅니다');
-      } });
-      this.show(world, run, st);
-    },
-    show(world, run, st) { goal(world, run, { txt: '화로의 불씨를 용광로로 나르세요', n: st.n, of: st.def.n, sub: '기술을 쓰면 불씨가 꺼집니다. 구르기는 괜찮습니다' }); },
-    tick(world, run, st, now) {
-      if (now < st.foeAt) return;
-      st.foeAt = now + st.def.every * 1000;
-      const [id, n] = st.def.foe[st.i++ % st.def.foe.length];
-      if (run.mons.size < st.def.most + (heads(run) - 1) * 2) call(world, run, run.room, id, n, 0, { all: 1 });
-    },
-  },
-
-  // 쇳물: 바둑판처럼 번갈아 솟는다
-  lava: {
-    start(world, run, st) {
-      const o = inDir(run.dun, run.room);
-      st.n = 0; st.v = 0; st.next = world.now + 2500;
-      for (const a of [2.0, -2.0]) { const [x, z] = at(run, run.room, o + a, 11.5); const e = prop(world, run, 'lever', x, z, { r: o + a + Math.PI, hold: 1.6, use: () => { setProp(world, e, 1, false); st.n++; this.show(world, run, st); if (st.n === 1) { const [id, n] = st.def.foe; call(world, run, run.room, id, n, 0, { all: 1 }); line(world, run, '지렛대 소리에 불개들이 달려옵니다!'); } if (st.n === 2) clear(world, run, '쇳물이 멎고 쇠문이 올라갑니다'); } }); }
-      const [x0, z0] = roomPos(run.dun, run.room), R = run.dun.rooms[run.room][2], W = 5;
-      st.cells = [[], []];
-      for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.hypot(i * W, j * W) < R - 0.5) st.cells[(i + j + 8) % 2].push([r2(x0 + i * W), r2(z0 + j * W)]);
-      const [id, n] = st.def.guard; call(world, run, run.room, id, n + heads(run) - 1);
-      this.show(world, run, st);
-    },
-    show(world, run, st) { goal(world, run, { txt: '쇳물을 피해 지렛대 둘을 당기세요', n: st.n, of: 2 }); },
-    tick(world, run, st, now) {
-      if (now < st.next) return;
-      st.next = now + st.def.every * 1000;
-      const ps = st.cells[st.v ^= 1], rad = 2.5, dur = 1.6;
-      say(world, run, { s: 'haz', ps, rad, dur, k: 'lava' });
-      world.schedule(now + dur * 1000, () => { if (run.st === st) for (const { p } of alive(run)) if (ps.some((c) => Math.hypot(p.x - c[0], p.z - c[1]) < rad)) trap(world, p, 0.2); });
-    },
-  },
-
-  // 돌풍: 한쪽에서 몰아친다. 바위 뒤(바람을 등진 쪽)에 숨어야 한다
-  gust: {
-    start(world, run, st) {
-      const o = inDir(run.dun, run.room), R = run.dun.rooms[run.room][2];
-      st.n = 0; st.i = 0; st.next = world.now + 6000; st.foeAt = world.now + 600;
-      st.posts = run.dun.posts.map((q) => prop(world, run, 'boulder', run.dun.x + q[0], run.dun.z + q[1], { rad: q[2] }));
-      for (let i = 0; i < 4; i++) {
-        const [x, z] = at(run, run.room, o + (i + 0.5) * (PI2 / 4), R - 3.4);
-        const e = prop(world, run, 'beacon', x, z, { hold: 1.5, use: () => { setProp(world, e, 1, false); st.n++; this.show(world, run, st); if (st.n === 4) clear(world, run, '봉화 넷이 타오르자 눈보라가 잦아듭니다'); } });
-      }
-      this.show(world, run, st);
-    },
-    show(world, run, st) { goal(world, run, { txt: '봉화 넷에 불을 붙이세요', n: st.n, of: 4, sub: '돌풍이 불면 바위 뒤로 숨으세요' }); },
-    tick(world, run, st, now) {
-      if (now >= st.foeAt) {
-        st.foeAt = now + (heads(run) > 1 ? 9000 : 13000);
-        const [id, n] = st.def.foe[st.i++ % st.def.foe.length];
-        if (run.mons.size < st.def.most + (heads(run) - 1) * 2) call(world, run, run.room, id, n, 0, { all: 1 });
-      }
-      if (now < st.next) return;
-      st.next = now + st.def.every * 1000;
-      const a = Math.random() * PI2, dx = Math.sin(a), dz = Math.cos(a), dur = 2.6, [cx, cz] = roomPos(run.dun, run.room), R = run.dun.rooms[run.room][2];
-      say(world, run, { s: 'gust', x: r2(cx), z: r2(cz), rad: R, a: r2(a), dur, ps: st.posts.map((e) => [r2(e.x), r2(e.z), e.rad]) });
-      world.schedule(now + dur * 1000, () => {
-        if (run.st !== st) return;
-        for (const { p } of alive(run)) {
-          if (Math.hypot(p.x - cx, p.z - cz) > R + 1 || st.posts.some((e) => sheltered(e, dx, dz, p.x, p.z))) continue;
-          const hp = p.hp; trap(world, p, 0.24);
-          if (p.hp < hp) chill(world, p, 3);
-        }
-      });
-    },
-  },
-
-  // 신기전 화차: 겨눈 쪽(다음 방으로 난 얼음벽)을 부채꼴로 쓸어 버린다. 쏠 때마다 얼음벽에 금이 간다
-  hwacha: {
-    start(world, run, st) {
-      const o = outDir(run.dun, run.room), [x, z] = at(run, run.room, o + Math.PI, 7), g = gatePos(run.dun, run.room);
-      st.n = 0; st.i = 0; st.foeAt = world.now + 500; st.dir = o;
-      st.wall = prop(world, run, 'icewall', g.x - Math.sin(o) * 1.6, g.z - Math.cos(o) * 1.6, { r: o });
-      st.car = prop(world, run, 'hwacha', x, z, { r: o, rad: 1.5, hold: 0.9, use: (p) => this.fire(world, run, st, p) });
-      this.show(world, run, st);
-    },
-    show(world, run, st) { goal(world, run, { txt: '신기전 화차로 얼음벽을 무너뜨리세요', n: st.n, of: st.def.n, sub: '요괴를 화차 앞으로 꾀어 함께 쓸어 버리세요' }); },
-    fire(world, run, st, p) {
-      volley(world, run, st.car, st.dir, 26, p, 0.55);
-      setProp(world, st.car, 1, false);
-      st.n++; setProp(world, st.wall, st.n);
-      this.show(world, run, st);
-      if (st.n >= st.def.n) return world.schedule(world.now + 900, () => { if (run.st === st) clear(world, run, '얼음벽이 와르르 무너졌습니다'); });
-      world.schedule(world.now + st.def.reload * 1000, () => { if (run.st === st && !st.car.gone) setProp(world, st.car, 0, true); });
-    },
-    tick(world, run, st, now) {
-      if (now < st.foeAt || st.n >= st.def.n) return;
-      st.foeAt = now + (heads(run) > 1 ? 7000 : 10500);
-      const [id, n] = st.def.foe[st.i++ % st.def.foe.length];
-      if (run.mons.size < st.def.most) call(world, run, run.room, id, n + heads(run) - 1);
-    },
-  },
-
   boss: {
     start(world, run, st) {
       const [m] = call(world, run, run.room, st.def.m, 1);
-      run.boss = m;
+      run.boss = m; if (run.dun.boss.room === run.room) run.step = run.dun.steps - 1;
       BOSS[st.def.m].start(world, run, m, st);
       mare(world, run, m, () => m.shut?.() || (run.night && (run.night.st !== 'fight' || run.night.gaze || run.night.black || world.now < run.night.hold)), run.night ? 12 : 0);
       say(world, run, { s: 'boss', id: m.id, m: st.def.m });
@@ -411,7 +317,7 @@ export function sheltered(e, dx, dz, x, z) {
   return along > 0 && along < 8.5 && Math.abs(px * dz - pz * dx) < e.rad + 0.7;
 }
 // 화차 일제 사격: e 앞쪽 부채꼴(좌우 32도) 안의 요괴가 최대 체력의 pct 만큼 다친다. 맞은 우두머리들을 돌려준다
-function volley(world, run, e, dir, range, p, pct) {
+export function volley(world, run, e, dir, range, p, pct) {
   say(world, run, { s: 'volley', x: r2(e.x), z: r2(e.z), a: r2(dir), range });
   const hits = [];
   world.schedule(world.now + 550, () => {
@@ -439,7 +345,8 @@ const BOSS = {
       const d = run.dun;
       m.armor = 0.72; m.form = 1;
       m.atkReady[1] = world.now + 6000;
-      const posts = d.posts.map((q) => prop(world, run, 'post', d.x + q[0], d.z + q[1], { rad: q[2] }));
+      if (run.boon.bell) m.hp = Math.round(m.mhp * 0.86);      // 종소리에 이미 금이 갔다
+      const posts = [...run.props].filter((e) => e.type === 'post');
       goal(world, run, { txt: '돌미륵을 쓰러뜨리세요', sub: '돌진을 돌기둥으로 꾀면 돌갑옷이 깨집니다' });
       m.onCharge = () => {
         const e = posts.find((q) => !q.s && Math.hypot(q.x - m.x, q.z - m.z) < q.rad + m.def.radius + 1.1);
@@ -447,7 +354,7 @@ const BOSS = {
         setProp(world, e, 1);
         world.schedule(world.now + 40000, () => { if (!e.gone) setProp(world, e, 0); });
         m.armor = 0; form(world, m, 0);
-        world.schedule(world.now + 16000, () => { if (m.dead) return; m.armor = 0.72; form(world, m, 1); line(world, run, '돌조각이 다시 달라붙어 돌갑옷이 됩니다.'); });
+        world.schedule(world.now + (run.boon.lamp ? 21000 : 14000), () => { if (m.dead) return; m.armor = 0.72; form(world, m, 1); line(world, run, '돌조각이 다시 달라붙어 돌갑옷이 됩니다.'); });
         line(world, run, '돌갑옷이 부서졌습니다! 지금입니다!');
         breakPose(world, m, 4.5);
       };
@@ -477,7 +384,7 @@ const BOSS = {
           seen = m.phase; until = now + 30000; at2 = now + 1500;
           m.armor = 0.93; m.cur = null; m.forced = -1; m.state = 'chase';
           form(world, m, 1);
-          for (const e of bells) setProp(world, e, 0, true);
+          bells.forEach((e, i) => setProp(world, e, i || !run.boon.bell ? 0 : 1, i > 0 || !run.boon.bell));      // 물종 길로 왔으면 종 하나가 미리 울려 있다
           return true;
         }
         if (!until) return false;
@@ -597,30 +504,38 @@ export function carryEnd(world, p, why = '') {
 }
 
 // ---------------------------------------------------------------- 진행
+// 방 i 의 일을 시작한다
+export function startRoom(world, run, i) {
+  const def = run.defs[i]; run.room = i; run.st = { def };
+  if (!run.keepBack) run.back = enterPos(run.dun, i);
+  STAGE[def.kind].start(world, run, run.st);
+}
+// 방의 일을 마쳤다. 다음에 무엇이 열리는지는 FLOW 가 정하고, 없으면 이어진 다음 길이 열린다
 export function clear(world, run, txt) {
-  const st = run.st, i = run.room, now = world.now;
+  const st = run.st, i = run.room, now = world.now, F = FLOW[run.dun.id];
   if (!st || st.done) return;
-  st.done = true; run.st = null;
+  st.done = true; run.st = null; run.done |= 1 << i;
   for (const x of run.mem) if (x.p?.carry) carryEnd(world, x.p);
   scatter(world, run);
-  run.open = i + 1; run.room = i + 1;
-  const xp = (p) => Math.round(xpShare(run.lv) * DUNGEON.roomXp * xpScale(p.lv, run.lv));
+  const k = st.def.pay || 1;
   for (const x of run.mem) {
     if (!x.p) continue;
     if (x.down) rise(world, run, x, false);
-    const p = x.p, v = xp(p), g = Math.round(20 + run.lv * 9);
+    const p = x.p, v = Math.round(xpShare(run.lv) * DUNGEON.roomXp * k * xpScale(p.lv, run.lv)), g = Math.round((20 + run.lv * 9) * k);
     p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * 0.35); p.mp = Math.min(p.stats.mmp, p.mp + p.stats.mmp * 0.4);
     world.sendVitals(p); world.sendHp(p);
     pay(world, x, { xp: v, gold: g, items: [] });
   }
-  world.schedule(now + 700, () => { if (world.runs.has(run.id)) { if (run.gates[i]) setProp(world, run.gates[i], 1); say(world, run, { s: 'open', open: run.open, room: run.room, txt: txt || '길이 열렸습니다' }); goal(world, run, { txt: '다음 방으로 나아가세요' }); } });
   // 다 쓴 기물은 조금 뒤에 치운다
-  const old = [...run.props].filter((e) => e.type !== 'gate');
+  const old = [...run.props].filter((e) => !e.keep && e.type !== 'gate' && e.type !== 'veil');
   for (const e of old) e.usable = false;
   world.schedule(now + 9000, () => { for (const e of old) if (!e.gone) drop(world, run, e); });
+  if (F?.clear) return F.clear(world, run, i, txt, st);
+  run.step++; run.to = [i + 1]; run.room = i + 1;
+  world.schedule(now + 700, () => { if (!world.runs.has(run.id)) return; openLink(world, run, i); route(world, run, txt || '길이 열렸습니다'); goal(world, run, { txt: '다음 방으로 나아가세요' }); });
 }
 
-function pay(world, mem, { xp, gold, items }) {
+export function pay(world, mem, { xp, gold, items }) {
   const p = mem.p, got = giveItems(world, p, items, '던전에서 얻은 것');
   p.gold += gold;
   mem.sum.xp += xp; mem.sum.gold += gold;
@@ -668,7 +583,7 @@ function wonProps(world, run) {
   const now = world.now, d = run.dun, sec = run.sec, [cx, cz] = run.prize?.[0] || roomPos(d, run.room), r = run.prize ? run.tt.r : inDir(d, run.room), [ox, oz] = run.prize?.[1] || [cx + Math.sin(r + Math.PI) * 7, cz + Math.cos(r + Math.PI) * 7];
   world.schedule(now + 1600, () => {
     if (!world.runs.has(run.id)) return;
-    for (const e of [...run.props]) if (e.type !== 'gate' && e.type !== 'post') drop(world, run, e);
+    for (const e of [...run.props]) if (e.type !== 'gate' && e.type !== 'post' && e.type !== 'veil' && !e.stay) drop(world, run, e);
     const box = prop(world, run, 'treasure', cx, cz, { r, hold: 0.9, rad: 1, can: (p) => (p.mem?.chest ? '이미 보물을 챙겼습니다.' : ''), use: (p) => { chest(world, run, p.mem); setProp(world, box, 1, run.mem.some((x) => x.p && !x.chest)); } });
     prop(world, run, 'portal', ox, oz, { r, rad: 1, use: (p) => leaveDungeon(world, p) });
     say(world, run, { s: 'won', sec });
@@ -681,7 +596,7 @@ function chest(world, run, mem) {
   const p = mem.p, c = dungeonChest(run.lv, run.hard, mem.first), tier = tierAt(run.lv);
   const items = [{ id: 'essence', n: c.essence }, { id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: c.stones }];
   if (c.iron) items.push({ id: 'star_iron', n: c.iron });
-  for (let i = 0; i < c.gear; i++) items.push(rollDrop(p, tier, i ? 1 : Math.min(3, c.minRarity)));
+  for (let i = 0; i < c.gear + run.extra; i++) items.push(rollDrop(p, tier, i ? 1 : Math.min(3, c.minRarity)));
   pay(world, mem, { xp: 0, gold: Math.round(c.gold * (1 + p.stats.mods.gold)), items });
 }
 
@@ -708,26 +623,31 @@ export function dunRise(world, p) {
   rise(world, run, p.mem, true);
   say(world, run, { s: 'lives', lives: run.lives });
 }
-function rise(world, run, mem, back) {
+export function rise(world, run, mem, back) {
   const p = mem.p;
-  if (back) { const g = gatePos(run.dun, Math.max(0, run.room - 1)); world.teleport(p, g.x, g.z, g.r, run.grid); }      // 방 어귀에서
+  if (back) { const g = FLOW[run.dun.id]?.back?.(run) || run.back; world.teleport(p, g.x, g.z, g.r, run.grid); }      // 방 어귀에서
   revive(world, p, mem, back ? 0.8 : 0.5);
   p.graceUntil = world.now + 2500;
 }
 
-// 확인용(/room n): 방 n 의 어귀로 건너뛴다
+// 확인용(/room n): n 번째 칸의 일이 시작되기 직전으로 건너뛴다. 칸 수보다 크면 우두머리. deep: 방 안쪽까지 들어간다
+const nextRoom = (run) => run.to.find((i) => run.defs[i]) ?? run.dun.rooms.map((_, i) => i).find((i) => run.defs[i]?.lamp && !((run.done >> i) & 1)) ?? run.to[0];
 export function skipTo(world, p, n, deep) {
-  const run = p.run;
+  const run = p.run, F = FLOW[run.dun.id], last = run.dun.steps;
   if (run.tt) return titan.skip(world, run, p);
   if (run.sky && run.st) return sky.skip(world, run, p);
-  n = Math.max(1, Math.min(run.dun.rooms.length - 1, n));
-  for (let i = 0; run.room < n && i < 9; i++) {
-    if (!run.st) { scatter(world, run); run.gates[run.room] && setProp(world, run.gates[run.room], 1); run.room++; run.open = run.room; }
-    else { run.st.wave = 99; const st = run.st; clear(world, run); void st; }
+  n = Math.max(1, Math.min(last, n));
+  for (let i = 0; run.step < n - 1 && i < 20; i++) {
+    if (!run.st) { F?.skip?.(world, run); startRoom(world, run, nextRoom(run)); }
+    const st = run.st, S = STAGE[st.def.kind];
+    if (S.skip) S.skip(world, run, st); else clear(world, run, '건너뜀');
   }
-  say(world, run, { s: 'open', open: run.open, room: run.room, txt: '건너뜀' });
-  const g = gatePos(run.dun, run.room - 1), in_ = run.sky ? 12 : 0; world.teleport(p, g.x + Math.sin(g.r) * in_, g.z + Math.cos(g.r) * in_, g.r);
-  if (deep) { const [x, z] = roomPos(run.dun, run.room); world.teleport(p, x - Math.sin(g.r) * 7, z - Math.cos(g.r) * 7, g.r); }
+  if (n === last) F?.boss?.(world, run);
+  if (!run.sky) scatter(world, run);
+  for (const k of run.dun.links.keys()) if (isOpen(run.open, k) && run.gates[k]) setProp(world, run.gates[k], 1);
+  route(world, run, '건너뜀');
+  const to = nextRoom(run) ?? run.room, g = enterPos(run.dun, to); run.back = g;
+  const [x, z] = roomPos(run.dun, to); if (run.sky) world.teleport(p, g.x + Math.sin(g.r) * 6, g.z + Math.cos(g.r) * 6, g.r); else if (deep) world.teleport(p, x - Math.sin(g.r) * 7, z - Math.cos(g.r) * 7, g.r); else world.teleport(p, g.x, g.z, g.r);
 }
 
 export function leaveDungeon(world, p) {
@@ -736,7 +656,7 @@ export function leaveDungeon(world, p) {
   if (ok) chest(world, run, mem);
   detach(world, run, mem);
   backHome(world, p);
-  world.send(p, { t: 'dun', s: 'end', ok, d: run.dun.id, hard: run.hard, sec: run.sec || 0, rec: mem.record ? 1 : 0, first: mem.first ? 1 : 0, room: run.room, sum: mem.sum });
+  world.send(p, { t: 'dun', s: 'end', ok, d: run.dun.id, hard: run.hard, sec: run.sec || 0, rec: mem.record ? 1 : 0, first: mem.first ? 1 : 0, room: run.step + 1, sum: mem.sum });
   world.savePlayer(p);
 }
 function detach(world, run, mem) {
@@ -769,12 +689,12 @@ export function updateDungeons(world, now) {
     if (run.pausedAt || run.state === 'closed') continue;
     if (run.state === 'play') {
       if (now >= run.endAt && !run.boss?.dead && run.sky?.st !== 'end' && run.night?.st !== 'end' && run.tt?.st !== 'won') { run.state = 'over'; run.until = now + 2500; line(world, run, '너무 오래 머물렀습니다. 던전이 닫힙니다.'); continue; }
-      const def = run.dun.stages[run.room];
-      if (!run.st && run.open === run.room) {
-        // 누군가 방 안으로 들어서면 시작한다
-        const [x, z] = roomPos(run.dun, run.room), R = run.dun.rooms[run.room][2] - 3;
-        if (alive(run).some(({ p }) => Math.hypot(p.x - x, p.z - z) < R)) { run.st = { def }; STAGE[def.kind].start(world, run, run.st); }
-      } else if (run.st) STAGE[run.st.def.kind].tick?.(world, run, run.st, now);
+      if (!run.st) {
+        // 누군가 할 일이 남은 방 안으로 들어서면 시작한다
+        const i = run.defs.findIndex((def, k) => def && !((run.done >> k) & 1) && roomOpen(run.dun, run.open, k) && alive(run).some(({ p }) => inRoom(run.dun, k, p.x, p.z, 3)));
+        if (i >= 0) startRoom(world, run, i);
+      } else STAGE[run.st.def.kind].tick?.(world, run, run.st, now);
+      FLOW[run.dun.id]?.tick?.(world, run, now);
       if (run.curse) curseTick(world, run, now, run.mem.filter((x) => x.p).map((x) => x.p));
       for (const { p } of alive(run)) if (p.carry && now >= p.carry.until) carryEnd(world, p, '불씨가 꺼졌습니다. 다시 가져오세요.');
     } else if (now >= run.until) for (const mem of [...run.mem]) { if (mem.p) leaveDungeon(world, mem.p); else detach(world, run, mem); }

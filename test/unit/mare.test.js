@@ -23,7 +23,7 @@ function ring(id, k, dist = 6, lv = 46) {      // 들판에 허수아비 우두�
 }
 
 test('악몽: 우두머리마다 새 공격이 둘씩 있고, 이름과 안내가 있다', () => {
-  for (const d of Object.values(DUNGEONS)) assert.equal(MOVES_OF[d.stages.at(-1).m]?.length, 2, d.id);
+  for (const d of Object.values(DUNGEONS)) assert.equal(MOVES_OF[d.boss.m]?.length, 2, d.id);
   for (const id of Object.keys(MARE_FIELD)) { assert.equal(MOVES_OF[id]?.length, 2, id); assert.ok(SPAWNS.some((x) => x.m === id), id); }
   const used = new Set(Object.values(MOVES_OF).flat()); assert.deepEqual([...used].sort(), Object.keys(MOVES).sort());
   for (const M of Object.values(MOVES)) { assert.ok(M.name && M.line && M.skin, M.id); assert.ok(moveSec(M) > 3 && moveSec(M) <= 40, M.id); if (['rings', 'wall', 'sweep'].includes(M.kind)) assert.ok(M.warn >= 1.3 && M.mult <= 1.4, M.id); }
@@ -84,7 +84,7 @@ test('악몽 던전: 어려움을 깨야 열리고, 레벨·넋·저주·보상�
   const s = new Sim(), p = s.join('swordsman', 44); s.run(5); s.send(p, { t: 'dunGo', d: 'temple', hard: 2, solo: true }); s.run(0.2); assert.equal(p.run, null, '아직 안 열렸다');
   p.dun.n['temple+'] = 1; s.send(p, { t: 'dunGo', d: 'temple', hard: 2, solo: true }); s.run(0.2); const run = p.run; assert.ok(run?.dun); assert.equal(run.hard, 2); assert.equal(run.lv, 42); assert.equal(run.lives, MARE.lives);
   const inn = p.out.filter((m) => m.t === 'dun' && m.s === 'in').at(-1); assert.equal(inn.hard, 2); assert.equal(Object.keys(inn.cu).length, 1); p.graceUntil = s.t + 1e9;
-  s.send(p, { t: 'chat', text: '/room 4' }); s.run(0.6); const [x, z2] = roomPos(run.dun, 4); s.put(p, x, z2 + 2); s.run(2); const m = run.boss; assert.equal(m?.type, 'mireuk'); assert.ok(m.mare); assert.ok(m.mhp >= MARE.boss * 0.99);
+  s.send(p, { t: 'chat', text: '/room 5' }); s.run(0.6); const [x, z2] = roomPos(run.dun, run.dun.boss.room); s.put(p, x, z2 + 2); s.run(2); const m = run.boss; assert.equal(m?.type, 'mireuk'); assert.ok(m.mare); assert.ok(m.mhp >= MARE.boss * 0.99);
   s.run(12, () => mare(p, 'go').length > 0); assert.equal(mare(p, 'go').length, 1); assert.ok(MOVES_OF.mireuk.includes(mare(p, 'go')[0].k));
   killMonster(s.w, m, p); s.run(2); assert.equal(run.state, 'won'); assert.equal(p.dun.n['temple++'], 1); assert.ok(p.deeds?.mare === undefined || p.deeds.mare >= 0);
   const iron = () => p.inv.reduce((v, it) => v + (it?.id === 'star_iron' ? it.n : 0), 0), was = iron(); s.send(p, { t: 'trialLeave' }); s.run(0.3); assert.ok(iron() - was >= 3, '별쇠'); assert.equal(p.out.filter((q) => q.t === 'dun' && q.s === 'end').at(-1).hard, 2); assert.deepEqual(s.errors, []);
@@ -93,7 +93,7 @@ test('악몽 던전: 어려움을 깨야 열리고, 레벨·넋·저주·보상�
 test('악몽 던전: 모든 우두머리가 악몽의 공격을 쓰며 오류 없이 싸운다', () => {
   for (const id of DUNGEON_IDS) {
     const s = new Sim(), p = s.join('archer', 50); s.run(5); p.dun.n[id + '+'] = 1; s.send(p, { t: 'dunGo', d: id, hard: 2, solo: true }); s.run(0.2); const run = p.run; assert.ok(run, id); p.graceUntil = s.t + 1e9;
-    const last = run.dun.rooms.length - 1; s.send(p, { t: 'chat', text: '/room ' + last }); s.run(0.6); const [x, z] = roomPos(run.dun, last); s.put(p, x + 7, z + 7);
+    s.send(p, { t: 'chat', text: '/room ' + run.dun.steps }); s.run(0.6); const [x, z] = roomPos(run.dun, run.dun.boss.room); s.put(p, x + 7, z + 7);
     s.run(75, () => { p.graceUntil = s.t + 1e9; const b = run.boss || run.tt?.m || run.sky?.m; return b?.mare?.n >= 3; });
     const got = new Set(mare(p, 'go').map((q) => q.k)); assert.ok(got.size >= 2, `${id} ${[...got]}`); assert.deepEqual(s.errors, [], id);
   }

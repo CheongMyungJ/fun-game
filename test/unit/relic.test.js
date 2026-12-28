@@ -27,8 +27,8 @@ test('보물마다 우두머리·부위·이름·능력이 있고, 그 우두머
   const slots = new Set();
   for (const k of RELIC_IDS) {
     const R = RELICS[k]; slots.add(R.slot);
-    assert.ok(MONSTERS[R.m]?.boss, k); assert.ok(SPAWNS.some((s) => s.m === R.m) || Object.values(DUNGEONS).some((d) => d.stages.some((s) => s?.m === R.m)), k + ' 만나는 곳');
-    if (R.also) assert.ok(Object.values(DUNGEONS).some((d) => d.stages.some((s) => s?.m === R.also)), R.also);
+    assert.ok(MONSTERS[R.m]?.boss, k); assert.ok(SPAWNS.some((s) => s.m === R.m) || Object.values(DUNGEONS).some((d) => d.boss.m === R.m), k + ' 만나는 곳');
+    if (R.also) assert.ok(Object.values(DUNGEONS).some((d) => d.boss.m === R.also), R.also);
     for (const m of [R.m, R.also].filter(Boolean)) assert.equal(relicOf(m).k, k);
     assert.ok(R.desc && R.tale && R.bit && R.pow); assert.equal(UNIQUES['r_' + k].slot, R.slot);
     const base = ITEMS[relicId(k, 'sword')]; assert.ok(base.lv <= MONSTERS[R.m].lv, k + ' 잡을 무렵에 찰 수 있다');

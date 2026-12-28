@@ -37,7 +37,7 @@ export function dungeonPanel(ctx, arg) {
       const party = state.party, lead = !party || party.m.find((x) => x.id === me.id)?.cid === party.lead;
       const low = me.lv < minAt(d, H), lv = lvAt(d, H), c = dungeonChest(lv, H, !doneToday(pick));
       const go = (solo) => { net.send({ t: 'dunGo', d: pick, hard: H, solo }); if (solo || !party) ctx.close(); };
-      const boss = MONSTERS[d.stages.at(-1).m], best = state.dun.best[key], n = state.dun.n[key] || 0;
+      const boss = MONSTERS[d.boss.m], best = state.dun.best[key], n = state.dun.n[key] || 0;
       return h('div', { class: 'two dunp' },
         h('div', { class: 'dn-list scroll', 'data-scroll': 'dn' }, DUNGEON_IDS.map((id) => {
           const x = DUNGEONS[id], shut = me.lv < x.minLv;

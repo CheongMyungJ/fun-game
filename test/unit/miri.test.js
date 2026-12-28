@@ -9,7 +9,7 @@ import { MONSTERS } from '../../shared/monsters.js';
 import { ITEMS, SHOPS, RECIPES } from '../../shared/items.js';
 import { FISH } from '../../shared/fishing.js';
 import { QUESTS, QUEST_BY_ID } from '../../shared/quests.js';
-import { DUNGEONS, dunWalk, roomPos, hardLv } from '../../shared/dungeons.js';
+import { DUNGEONS, dunWalk, roomPos, hardLv, openOf, isOpen, dunRoute } from '../../shared/dungeons.js';
 import { NIGHT, STONES, driftAt } from '../../shared/nightfight.js';
 import { STARS, starsOf, starMods } from '../../shared/stars.js';
 import { ST_STUN, ST_BROKEN } from '../../shared/protocol.js';
@@ -115,27 +115,48 @@ function enter(cls = 'swordsman') {
   return { s, p, run, go, wipe };
 }
 
-test('밤의 뱃속: 방마다 디딜 자리가 있고, 별빛은 방을 벗어나지 않는다', () => {
-  const d = DUNGEONS.night; assert.equal(d.rooms.length, 5); assert.ok(hardLv(d) <= 54);
-  for (let i = 0; i < 5; i++) { const [x, z] = roomPos(d, i); assert.ok(terrainHeight(x, z) > 1, String(i)); assert.ok(dunWalk(d, 5, x, z, 0.5)); }
-  const [x2, z2] = roomPos(d, 2); for (const [dx, dz] of STONES) assert.ok(dunWalk(d, 5, x2 + dx, z2 + dz, 0.6)); for (let i = 0; i < 7; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(STONES[i][0] - STONES[j][0], STONES[i][1] - STONES[j][1]) > NIGHT.dipper.rad * 2 + 0.8);
+const lampRoom = (run, kind) => run.defs.findIndex((o) => o?.lamp && o.kind === kind);
+const inner = (d) => d.links.map((_, k) => k).filter((k) => k && k !== d.maze.door);
+
+test('밤의 뱃속: 들어갈 때마다 길이 바뀌지만 어느 방이든 갈 수 있다. 별빛은 방을 벗어나지 않는다', () => {
+  const d = DUNGEONS.night, all = openOf(d.links.map((_, k) => k)); assert.equal(d.rooms.length, 11); assert.ok(hardLv(d) <= 54);
+  for (let i = 0; i < d.rooms.length; i++) { const [x, z] = roomPos(d, i); assert.ok(terrainHeight(x, z) > 1, String(i)); assert.ok(dunWalk(d, all, x, z, 0.5)); }
+  for (let i = 1; i <= 9; i++) { const [x2, z2] = roomPos(d, i); for (const [dx, dz] of STONES) assert.ok(dunWalk(d, all, x2 + dx, z2 + dz, 0.6)); } for (let i = 0; i < 7; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(STONES[i][0] - STONES[j][0], STONES[i][1] - STONES[j][1]) > NIGHT.dipper.rad * 2 + 0.8);
   for (let t = 0; t < 80; t += 0.5) for (const k of [0, 0.3, 0.8]) { const [a, b] = driftAt(t, k), [c, e] = driftAt(t + 0.5, k); assert.ok(Math.hypot(a, b) < 12, String(Math.hypot(a, b))); assert.ok(Math.hypot(a - c, b - e) < 2.2, '따라 걸을 수 있다'); }
+  const shapes = new Set(), lamps = new Set();
+  for (let n = 0; n < 12; n++) {
+    const { s, run } = enter(); for (let i = 1; i <= 9; i++) assert.ok(dunRoute(d, run.open, 0, i), `${i} 번 방까지 길이 있다`);
+    assert.ok(!dunRoute(d, run.open, 0, 10), '우두머리의 문은 닫혀 있다'); assert.equal(inner(d).filter((k) => isOpen(run.open, k)).length, 8 + d.maze.extra);
+    assert.equal(run.defs.filter((o) => o?.lamp).length, 3); assert.ok(!run.defs[d.maze.first]); assert.equal([...run.props].filter((e) => e.type === 'veil').length, (12 - 8 - d.maze.extra) * 2);
+    shapes.add(run.open); lamps.add(run.defs.map((o, i) => (o?.lamp ? i : '')).join('')); assert.deepEqual(s.errors, []);
+  }
+  assert.ok(shapes.size > 6, '길'); assert.ok(lamps.size > 4, '별등 자리');
 });
 
-test('밤의 뱃속: 차례대로 밟으면 별자리가 이어지고, 틀리면 어둠이 솟는다. 별빛 안에서 버틴다', () => {
-  const { s, p, run, go, wipe } = enter(); go(1); for (let i = 0; i < 40 && run.open < 2; i++) { wipe(); s.run(0.8); } assert.ok(run.open >= 2, '첫 방');
-  s.run(9); go(2); s.run(1); wipe(); s.run(0.4); const st = run.st, [x, z] = roomPos(run.dun, 2), step = (i) => { s.put(p, x + STONES[i][0], z + STONES[i][1]); s.run(0.25); };
+test('밤의 뱃속: 차례대로 밟으면 별자리가 이어지고, 틀리면 어둠이 솟는다. 별빛 안에서 버틴다. 별등 셋이면 문이 열린다', () => {
+  const { s, p, run, go, wipe } = enter(), R = lampRoom(run, 'dipper'); go(R); s.run(1); wipe(); s.run(0.4); const st = run.st, [x, z] = roomPos(run.dun, R), step = (i) => { s.put(p, x + STONES[i][0], z + STONES[i][1]); s.run(0.25); };
   assert.equal(st.phase, 'show'); let m = nt(p, 'show').at(-1); assert.equal(m.seq.length, 3); s.put(p, x, z); s.run(5, () => st.phase === 'walk'); assert.equal(st.phase, 'walk');
   const bad = STONES.findIndex((_, i) => i !== m.seq[0]); p.graceUntil = 0; p.hp = p.stats.mhp; step(bad); assert.equal(nt(p, 'step').at(-1).ok, 0); assert.ok(p.hp < p.stats.mhp); assert.ok(run.mons.size, '어둠이 솟았다'); p.graceUntil = s.t + 1e9; wipe();
   s.put(p, x, z); s.run(6, () => st.phase === 'walk' && nt(p, 'show').length >= 2); assert.deepEqual(nt(p, 'show').at(-1).seq, m.seq, '같은 차례를 다시 보여 준다');
   for (let r = 0; r < 3; r++) { m = nt(p, 'show').at(-1); const want = m.seq.slice(); for (const i of want) { s.put(p, x + (STONES[i][0]) * 0.99, z + STONES[i][1]); s.run(0.25); } if (r < 2) { s.put(p, x - 1, z + 12); s.run(9, () => st.phase === 'walk' && st.round === r + 1); assert.equal(st.round, r + 1); } }
-  s.run(2.5); assert.equal(run.open, 3);
-  s.run(9); go(3); s.run(3); const dr = nt(p, 'drift')[0]; assert.ok(dr, JSON.stringify([s.errors, run.open, run.room, p.dead, run.state, !!run.st]).slice(0, 700)); const S2 = run.st, spot = () => { const [a, b] = driftAt((s.t - S2.at) / 1000, S2.seed); return [S2.x + a, S2.z + b]; };
+  s.run(2.5); assert.equal(run.step, 1); assert.equal(run.lamps[R].s, 1, '별등이 켜졌다'); assert.ok(!isOpen(run.open, run.dun.maze.door));
+  s.run(9); go(lampRoom(run, 'drift')); s.run(3); const dr = nt(p, 'drift')[0]; assert.ok(dr); const S2 = run.st, spot = () => { const [a, b] = driftAt((s.t - S2.at) / 1000, S2.seed); return [S2.x + a, S2.z + b]; };
   p.graceUntil = 0; p.hp = p.stats.mhp; s.run(3, () => { wipe(); s.put(p, ...spot()); }); assert.equal(Math.ceil(p.hp), p.stats.mhp, '빛 안'); s.run(2.4, () => { wipe(); const [a, b] = spot(); s.put(p, a, b + (b > S2.z ? -7.5 : 7.5)); }); assert.ok(p.hp < p.stats.mhp * 0.95, '빛 밖');
-  p.graceUntil = s.t + 1e9; s.run(60, () => { wipe(); s.put(p, ...spot()); return run.open >= 4; }); assert.equal(run.open, 4); assert.deepEqual(s.errors, []);
+  p.graceUntil = s.t + 1e9; s.run(60, () => { wipe(); s.put(p, ...spot()); return run.step >= 2; }); assert.equal(run.step, 2);
+  s.run(9); go(lampRoom(run, 'fight')); s.run(20, () => { wipe(); return run.step >= 3; }); assert.equal(run.step, 3); s.run(1.5); assert.ok(isOpen(run.open, run.dun.maze.door), '문이 열렸다'); assert.deepEqual(run.to, [10]); assert.deepEqual(s.errors, []);
 });
 
-function boss() { const g = enter('archer'), { s, p, run } = g; s.run(4); skipTo(s.w, p, 4); g.go(4); s.run(1); const k = run.night; assert.ok(k, '어둑시니가 나왔다'); assert.equal(nt(p, 'intro').length, 1); s.run(NIGHT.introSec); return { ...g, k, m: k.m, c: roomPos(run.dun, 4) }; }
+test('밤의 뱃속: 그림자는 쓰러지지 않고 쫓아오며, 별등이 켜진 방에는 들어오지 못한다', () => {
+  const { s, p, run, go, wipe } = enter(), d = run.dun; go(d.maze.first); s.run(0.5); assert.ok(run.stalk.on); run.stalk.at = s.t; s.run(0.5); const m = run.stalk.m; assert.ok(m, '나타났다'); assert.equal(m.type, 'stalker');
+  const d0 = Math.hypot(m.x - p.x, m.z - p.z); assert.ok(d0 > 16, '멀리서 온다'); const hp = m.hp; s.put(m, p.x + 5, p.z); s.cast(p, 'sw_dash', s.face(p, m)); s.run(0.4); assert.equal(m.hp, hp, '때려도 닿지 않는다');
+  p.graceUntil = 0; p.hp = p.stats.mhp; s.run(12, () => !run.stalk.m); assert.equal(run.stalk.m, null); assert.ok(p.hp < p.stats.mhp * 0.8, '붙잡혔다'); assert.equal(s.got(p, 'dark').length, 1); p.graceUntil = s.t + 1e9;
+  // 별등이 켜진 방
+  const R = lampRoom(run, 'fight'); go(R); s.run(20, () => { wipe(); return run.step >= 1; }); assert.equal(run.lamps[R].s, 1); s.run(1); const q = s.join('mage', 50); void q; run.stalk.at = s.t; s.run(2); assert.equal(run.stalk.m, null, '빛 속에 있으면 나타나지 않는다');
+  const other = d.links.filter((l, k) => isOpen(run.open, k) && l.includes(R)).map((l) => (l[0] === R ? l[1] : l[0])).find((i) => i && !run.defs[i]?.kind) ?? d.maze.first; go(other); run.stalk.at = s.t; s.run(1); if (run.stalk.m) { const n = run.stalk.m, [x, z] = roomPos(d, R); s.put(p, x, z); s.run(4); assert.ok(Math.hypot(n.x - x, n.z - z) > d.rooms[R][2] - 2, '들어오지 못한다'); s.run(4); assert.equal(run.stalk.m, null, '놓치고 사라진다'); }
+  skipTo(s.w, p, 4, true); s.run(1); assert.ok(run.boss); s.run(30); assert.equal(run.stalk.m, null); assert.deepEqual(s.errors, []);
+});
+
+function boss() { const g = enter('archer'), { s, p, run } = g; s.run(4); skipTo(s.w, p, 4); g.go(10); s.run(1); const k = run.night; assert.ok(k, '어둑시니가 나왔다'); assert.equal(nt(p, 'intro').length, 1); s.run(NIGHT.introSec); return { ...g, k, m: k.m, c: roomPos(run.dun, 10) }; }
 
 test('어둑시니: 마주 보면 커지고, 등을 돌리면 쪼그라들어 비틀거린다', () => {
   const { s, p, run, k, m } = boss(); k.gazeAt = s.t; m.gcd = s.t + 1e9; m.cur = null; m.state = 'chase'; p.graceUntil = 0; p.hp = p.stats.mhp = 99999; s.put(p, m.x, m.z + 8); s.run(0.3, () => k.gaze); assert.ok(k.gaze); assert.ok(nt(p, 'gaze').length);
@@ -147,10 +168,10 @@ test('어둑시니: 마주 보면 커지고, 등을 돌리면 쪼그라들어 �
 test('어둑시니: 그림자를 나누면 진짜를 찾고, 불이 꺼지면 별빛으로 간다. 마지막에는 별이 쏟아진다', () => {
   const { s, p, run, k, m, c } = boss(); k.gazeAt = s.t + 1e9; m.hp = Math.round(m.mhp * 0.65); m.state = 'chase'; m.cur = null; s.run(0.4, () => k.st === 'split'); assert.equal(k.st, 'split'); s.run(1.6); assert.equal(k.fakes.length, NIGHT.split.n[0] - 1); const sp = nt(p, 'split').at(-1); assert.ok(!sp.ids.includes(m.id));
   // 헛것은 한 대에 터진다
-  const f = k.fakes[0]; s.put(p, f.x * 0.6 + c[0] * 0.4, f.z * 0.6 + c[1] * 0.4); s.cast(p, 'b0', s.face(p, f)); s.run(1); assert.ok(f.dead); assert.equal(nt(p, 'fake').length, 1); assert.ok(!s.got(p, 'loot').length, '헛것은 아무것도 내놓지 않는다');
+  s.clear(p); const f = k.fakes[0]; s.put(p, f.x * 0.6 + c[0] * 0.4, f.z * 0.6 + c[1] * 0.4); s.cast(p, 'b0', s.face(p, f)); s.run(1); assert.ok(f.dead); assert.equal(nt(p, 'fake').length, 1); assert.ok(!s.got(p, 'loot').length, '헛것은 아무것도 내놓지 않는다');
   m.hp -= m.mhp * 0.02; s.run(0.3); assert.equal(k.st, 'fight'); assert.equal(nt(p, 'merge').at(-1).ok, 1); assert.ok(m.st & ST_BROKEN); assert.equal(k.fakes.length, 0);
   // 불이 꺼진다
-  s.run(6); k.gazeAt = s.t + 1e9; k.blackAt = s.t; m.gcd = s.t + 1e9; m.state = 'chase'; m.cur = null; k.hold = 0; s.run(0.4, () => k.black); const b = nt(p, 'black').at(-1); assert.equal(b.pools.length, 3); assert.equal(b.pools.filter((o) => o[2]).length, 1); for (const [x, z] of b.pools) assert.ok(dunWalk(run.dun, 5, x, z, 0.5));
+  s.run(6); k.gazeAt = s.t + 1e9; k.blackAt = s.t; m.gcd = s.t + 1e9; m.state = 'chase'; m.cur = null; k.hold = 0; s.run(0.4, () => k.black); const b = nt(p, 'black').at(-1); assert.equal(b.pools.length, 3); assert.equal(b.pools.filter((o) => o[2]).length, 1); for (const [x, z] of b.pools) assert.ok(dunWalk(run.dun, run.open, x, z, 0.5));
   p.graceUntil = 0; p.hp = p.stats.mhp = 99999; const good = b.pools.find((o) => !o[2]); s.put(p, good[0], good[1]); s.run(NIGHT.black.warn + 0.2, () => s.put(p, good[0], good[1])); assert.equal(p.hp, 99999); assert.equal(k.size, 0);
   // 두 번째 나누기는 놓친다
   m.hp = Math.round(m.mhp * 0.3); m.state = 'chase'; m.cur = null; k.hold = 0; k.blackAt = s.t + 1e9; s.run(0.6, () => k.st === 'split'); assert.equal(k.splits, 2); s.run(NIGHT.split.sec + 2, () => k.st === 'fight'); assert.ok(p.hp < 99999); assert.equal(k.size, 1);

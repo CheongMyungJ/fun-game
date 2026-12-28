@@ -11,7 +11,7 @@ import { DUNGEONS, roomPos, hardLv, hardMin } from '../../shared/dungeons.js';
 import { tradeSellPrice } from '../../shared/formulas.js';
 import { snowy } from '../../shared/weather.js';
 import { startAttack, killMonster, removeMonster, engage } from '../../server/game/monsters.js';
-import { sheltered } from '../../server/game/dungeon.js';
+import { skipTo } from '../../server/game/dungeon.js';
 
 test('흰뫼: 바다로 끊겨 있고, 사람과 몬스터는 모두 디딜 수 있는 곳에 있다', () => {
   for (let x = -570; x <= 570; x += 6) for (let z = -596; z <= -562; z += 3) assert.ok(!walkable(x, z), `바다 ${x},${z}`);
@@ -80,31 +80,13 @@ test('눈사람 귀신은 둘로 갈라지고, 창귀는 등 뒤에 나타난다
   assert.ok(g.z < p.z - 1.5, '바라보는 쪽(북이 아닌 남)의 반대편'); assert.deepEqual(s.errors, []);
 });
 
-test('산성: 돌풍은 바위 뒤에서 피하고, 화차로 얼음벽과 얼음 갑옷을 깬다', () => {
-  const s = new Sim(), p = s.join('swordsman', 36); p.graceUntil = 0;
+test('산성: 서리 거인의 얼음 갑옷은 버려진 화차로 깬다', () => {
+  const s = new Sim(), p = s.join('swordsman', 36);
   s.run(5); s.send(p, { t: 'dunGo', d: 'fortress', solo: true }); s.run(0.2);
-  const run = p.run; assert.ok(run?.dun); assert.equal(run.lv, 35); const god = (v) => { p.graceUntil = v ? s.t + 1e9 : 0; };
-  const toRoom = () => { const [x, z] = roomPos(run.dun, run.room); s.put(p, x, z + 1.5); s.run(0.2); };
+  const run = p.run; assert.ok(run?.dun); assert.equal(run.lv, 35); p.graceUntil = s.t + 1e9;
   const props = (t) => [...run.props].filter((e) => e.type === t);
   const touch = (e, sec = 3) => { s.put(p, e.x + 1.8, e.z); p.stunUntil = 0; s.send(p, { t: 'touch', id: e.id }); s.run(sec, () => !p.gather); };
-  const skip = () => { for (const m of [...run.mons]) removeMonster(s.w, m); run.st = null; run.open = run.room + 1; run.room++; };
-  god(1); toRoom(); assert.ok(run.mons.size >= 3); skip();
-  // 돌풍
-  toRoom(); assert.equal(props('boulder').length, 5); assert.equal(props('beacon').length, 4);
-  const calm = () => { for (const m of [...run.mons]) removeMonster(s.w, m); };
-  const gust = () => p.out.filter((m) => m.t === 'dun' && m.s === 'gust');
-  s.run(8, () => { calm(); return gust().length; }); let g = gust().at(-1); assert.ok(g);
-  god(0); p.hp = p.stats.mhp; const e = props('boulder')[0], [cx, cz] = roomPos(run.dun, 2);
-  s.put(p, e.x + Math.sin(g.a) * 2.6, e.z + Math.cos(g.a) * 2.6); assert.ok(sheltered(e, Math.sin(g.a), Math.cos(g.a), p.x, p.z)); s.run(2.8, () => { calm(); }); assert.equal(Math.ceil(p.hp), p.stats.mhp, '바위 뒤');
-  let n = gust().length; s.run(12, () => { calm(); return gust().length > n; }); g = gust().at(-1); s.put(p, cx - Math.sin(g.a) * 13, cz - Math.cos(g.a) * 13); s.clear(p); s.run(2.8, () => { calm(); });
-  assert.ok(p.hp < p.stats.mhp * 0.85, '한데'); assert.equal(s.got(p, 'cold').length, 1);
-  god(1); for (const b of props('beacon')) touch(b); s.run(1); assert.equal(run.open, 3);
-  // 화차
-  s.run(9); toRoom(); const car = props('hwacha')[0], wall = props('icewall')[0]; assert.ok(car && wall);
-  for (let i = 0; i < 5; i++) { s.run(11, () => car.usable !== false && car.s === 0); touch(car); assert.equal(wall.s, i + 1); }
-  s.run(2.5); assert.equal(run.open, 4);
-  // 서리 거인
-  s.run(9); toRoom(); const m = run.boss; assert.ok(m && m.armor > 0.5); const c = props('hwacha')[0]; assert.equal(props('hwacha').length, 2);
+  skipTo(s.w, p, 4, true); s.run(0.5); const m = run.boss; assert.ok(m && m.armor > 0.5); const c = props('hwacha').find((e) => e.usable !== false); assert.ok(props('hwacha').length >= 2); assert.equal(props('boulder').length, 4);
   s.run(3); m.cur = null; m.state = 'recover'; m.until = s.t + 9000; s.run(4, () => { m.state = 'recover'; m.until = s.t + 9000; }); touch(c, 1.2); s.run(1.2, () => { m.state = 'recover'; m.until = s.t + 9000; });
   assert.equal(m.armor, 0, '얼음 갑옷'); s.run(19); assert.ok(m.armor > 0.5, '다시 언다');
   killMonster(s.w, m, p); s.run(3); assert.equal(run.state, 'won'); assert.equal(p.dun.n.fortress, 1); touch(props('treasure')[0]);
