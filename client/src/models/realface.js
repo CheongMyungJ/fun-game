@@ -11,7 +11,7 @@ let W = null; const D0 = headData;
 function frame() {
   if (W) return W;
   const D = headData(), T = layout(), n = D.n, N = n + EN * 2 + LN * 2 + KN * 2, idx = Array.from(headIndex()), uv = new Float32Array(N * 2), face = new Float32Array(N * 3); uv.set(T.px);
-  for (let i = 0; i < D.quads[1] * 4; i++) { const v = D.idx[i], l = T.ring.lips[v], a = T.ring.eyeL[v], b = T.ring.eyeR[v], e = a >= 0 ? a : b, P = D.base.f, y = P[v * 3 + 1], z = P[v * 3 + 2], x = Math.abs(P[v * 3]); face[v * 3] = T.inHead[v] ? Math.max(l >= 0 && l < 8 ? 0.75 * ss(7.6, 5.5, l) : 0, e >= 0 && e < 4 ? 0.7 * ss(4, 2, e) : 0, 0.22 * Math.exp(-((x / 0.1) ** 2 + ((y + 0.17) / 0.12) ** 2)), 0.1 * Math.exp(-((x / 0.3) ** 2 + ((y - 0.5) / 0.25) ** 2))) : 0; }
+  for (let i = 0; i < D.quads[1] * 4; i++) { const v = D.idx[i], l = T.ring.lips[v], a = T.ring.eyeL[v], b = T.ring.eyeR[v], e = a >= 0 ? a : b, P = D.base.f, y = P[v * 3 + 1], z = P[v * 3 + 2], x = Math.abs(P[v * 3]); face[v * 3] = T.inHead[v] ? Math.max(l >= 0 && l < 8 ? 0.7 * ss(7.6, 5.5, l) * ss(0.4, 3, l) : 0, e >= 0 && e < 4 ? 0.7 * ss(4, 2, e) : 0, 0.22 * Math.exp(-((x / 0.1) ** 2 + ((y + 0.17) / 0.12) ** 2)), 0.1 * Math.exp(-((x / 0.3) ** 2 + ((y - 0.5) / 0.25) ** 2))) : 0; }
   const cap = [[0, 0]]; for (let r = 1; r <= RINGS; r++) for (let s = 0; s < SEG; s++) cap.push([(r / RINGS) ** 0.9 * CAP, (s / SEG) * PI * 2]);
   for (let e = 0; e < 2; e++) {
     const o = n + e * EN, c = e ? CELL.eyeR : CELL.eyeL;
@@ -27,7 +27,7 @@ function frame() {
 // 다문 입: 위아래 입술 안쪽 고리의 틈을 메운다. 벌린 표정은 이 위에 더한다
 export function seal(P, k = 1) {
   const R = layout().rays.lips, m = R.length, F = [1, 1, 0.82, 0.55, 0.3, 0.12];
-  for (let i = 1; i < m / 2; i++) { const a = R[i], b = R[(m - i) % m], ya = Math.min(P[a[0] * 3 + 1], P[a[1] * 3 + 1], P[a[2] * 3 + 1]), yb = Math.max(P[b[0] * 3 + 1], P[b[1] * 3 + 1], P[b[2] * 3 + 1]), gap = (ya - yb + 0.004) * k; if (gap <= 0) continue; F.forEach((f, j) => { P[a[j] * 3 + 1] -= gap * 0.5 * f; P[b[j] * 3 + 1] += gap * 0.5 * f; }); }
+  for (let i = 1; i < m / 2; i++) { const a = R[i], b = R[(m - i) % m], ya = Math.min(P[a[0] * 3 + 1], P[a[1] * 3 + 1], P[a[2] * 3 + 1]), yb = Math.max(P[b[0] * 3 + 1], P[b[1] * 3 + 1], P[b[2] * 3 + 1]), gap = (ya - yb + 0.013) * k; if (gap <= 0) continue; F.forEach((f, j) => { P[a[j] * 3 + 1] -= gap * 0.5 * f; P[b[j] * 3 + 1] += gap * 0.5 * f; }); }
 }
 // 머리 정점 P 와 눈알 eye 로 전체 정점과 법선을 채운다. o: { lash 길이, lashUp 말림 }
 export function fillFace(P, eye, o, pos, nor) {
@@ -56,7 +56,7 @@ export function faceGeometry(P, eye, o) {
   const F = frame(), g = new THREE.BufferGeometry(), pos = new Float32Array(F.N * 3), nor = new Float32Array(F.N * 3); fillFace(P, eye, o, pos, nor);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(F.uv, 2)); g.setAttribute('aFace', new THREE.BufferAttribute(F.face, 3)); g.setAttribute('color', new THREE.BufferAttribute(shadeColors(o.fem), 3)); g.setIndex(new THREE.BufferAttribute(F.idx, 1)); return g;
 }
-export const fleshMaterial = (map) => makeToon({ wx: false, flesh: true, rim: 0.3, map, alphaTest: 0.32 });
+export const fleshMaterial = (map) => makeToon({ wx: false, flesh: true, rim: 0.14, map, alphaTest: 0.32 });
 
 // ------------------------------------------------------------------ 몸에 얹기
 export const DM = 0.116, MID = [0, 0.3, -0.08];                       // 자료의 1dm 가 게임에서 몇 m 인가, 게임의 머리 중심(hc)에 놓일 자료의 자리

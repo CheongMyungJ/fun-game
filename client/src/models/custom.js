@@ -1,6 +1,7 @@
 // 고른 생김새(shared/face.js)를 몸 만들기 설정(spec)에 입힌다. 색과 모양의 실제 값이 모두 여기 있다.
 import { FACE_PARTS, FINE, POS, DECAL_MAX, amount } from '@shared/face.js';
 import { STYLE } from './facedraw.js';
+import { realWeights, realLook } from './realcustom.js';
 
 export const SKIN = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8', '#ffd9cc', '#f7ece8', '#dfa980', '#c58a62', '#a06a4a', '#7c4f38'];
 export const EYE = ['#c9822e', '#3fa063', '#3f9fe6', '#b06cf0', '#7a4a2a', '#3c3a48', '#2f62c8', '#d0403f', '#35b7a6', '#e8709c', '#e6b422', '#8a97a8'];
@@ -120,6 +121,7 @@ export function applyFace(spec, f) {
   // 두상: 그림의 눈·코·입 자리를 따라간다
   const fine = {}; for (const q of ['jwY', 'cnW', 'cnZ', 'chZ', 'ckW', 'ckY', 'ckZ', 'fhW', 'fhZ', 'nsY', 'nsW', 'nsT', 'nsU', 'nbZ', 'nbW', 'nbH', 'lpU', 'lpL', 'lpZ', 'eyZ', 'erS', 'erP', 'erO']) if (f[q]) fine[q] = v(q);
   spec.skull = { ...mulAdd(HEAD[f.head], { jaw: v('jaw') * (v('jaw') < 0 ? 0.26 : 0.36), chin: v('chin') * (v('chin') < 0 ? 0.17 : 0.21), cheek: v('cheek') * (v('cheek') < 0 ? 0.1 : 0.17), nose: v('nose') * 0.7 }), ...fine, eyeX: at('eyeX'), eyeY: at('eyeY'), lipD: v('mtY') * 0.055 };
+  if (f.real) spec.real = { fem, w: realWeights(f), look: realLook(f, { skin, hair, brow: hexOf(f.cBw), eye: spec.eye, ownE: !!f.cE1, eye2: face.eye2, ownE2: !!f.cE2, sh: hexOf(f.cSh), ln: hexOf(f.cLn), bl: hexOf(f.cBl), lp: hexOf(f.cLp), ink: face.inkC, decals: face.decals }) };
   // 몸: 체형 위에 어깨·허리·근육·살집·팔다리 막대
   const mus = v('mus'), fat = v('fat'), big = Math.max(0, fat);
   spec.bodyK = mul(S.k, { waist: up('wai', 0.76, 1.32), hip: up('wai', 1, 1.06) * up('hpW', 0.84, 1.24), limb: up('lim', 0.74, 1.34) }, { limb: side(mus, 0.84, 1.3), sh: side(mus, 0.98, 1.04), bust: fem ? 0 : mus }, { waist: side(fat, 0.82, 1.45), hip: side(fat, 0.86, 1.34), limb: side(fat, 0.78, 1.32), belly: big });

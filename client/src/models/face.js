@@ -91,6 +91,7 @@ function drawHair(g, o) {
   lg.addColorStop(0, mixHex(c0, '#0c0814', 0.12)); lg.addColorStop(0.2, c0); if (o.hairTip) { lg.addColorStop(0.46, c0); lg.addColorStop(0.74, o.hairTip); lg.addColorStop(1, mixHex(o.hairTip, '#ffffff', 0.12)); } else { lg.addColorStop(0.55, mixHex(c0, c1, 0.3)); lg.addColorStop(1, c1); }
   g.save(); g.beginPath(); g.rect(0, y0, ATLAS_W, H); g.clip(); g.fillStyle = lg; g.fillRect(0, y0, ATLAS_W, H);
   const st = (x, a, b, w, col, al) => { const y = y0 + a * H, z = y0 + b * H, q = g.createLinearGradient(0, y, 0, z); q.addColorStop(0, rgba(col, 0)); q.addColorStop(0.5, rgba(col, al)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.fillRect(x, y, w, z - y); };
+  if (o.blank === 'real') { g.restore(); return; }          // 사실체는 올과 윤기를 셰이더가 새긴다
   for (let x = 0; x < 256; x += 2 + R() * 4) st(x, R() * 0.4 - 0.1, 0.7 + R() * 0.5, 0.7 + R() * 1.1, lo, 0.1 + R() * 0.16);
   for (let x = 0; x < 256; x += 4 + R() * 6) st(x, 0.3 + R() * 0.3, 0.9 + R() * 0.4, 0.8 + R() * 1.4, hi, 0.06 + R() * 0.1);
   // 윤기 고리: 넓고 옅은 띠 위에 길이가 다른 가는 빛줄기
@@ -147,8 +148,7 @@ function drawFace(g, o, closed, only) {
   const lay = (i) => { if (!o.sk) return; const m = (o.sculpt ||= sculptLayer(o))[i]; g.save(); g.scale(1, -1); g.imageSmoothingQuality = 'high'; g.drawImage(m, -FACE_HALF, -FACE_HALF, FACE_HALF * 2, FACE_HALF * 2); g.restore(); };
   lay(0);
   drawFeatures(g, o, closed, { brush, glow, rgba, tone, turn, mixHex, curve, drawBeard, rim: () => lay(1) });
-  if (INK[o.ink]) { if (o.inkC) tinted(g, o.inkC, (q) => INK[o.ink](q, o)); else INK[o.ink](g, o); }
-  MARK[o.deco]?.(g, o);
+  drawInk(g, o);
   if (o.decals) drawDecals(g, o.decals);
   g.restore();
 }
@@ -182,6 +182,8 @@ const INK = {
 };
 // 표정: 본디 치수에서 바꿀 것만 돌려준다. shut: 감은 눈(true) 또는 한쪽만(1 왼쪽, -1 오른쪽)
 const up = (v, d, m = 1) => Math.min(m, (v || 0) + d);
+// 닮게 빚는 얼굴(realskin.js)에도 같은 문신·흉터를 얹는다
+export function drawInk(g, o) { if (INK[o.ink]) { if (o.inkC) tinted(g, o.inkC, (q) => INK[o.ink](q, o)); else INK[o.ink](g, o); } MARK[o.deco]?.(g, o); }
 const EXPR = {
   smile: (o) => ({ smile: o.smile + 0.03, mouthW: o.mouthW * 1.12, blush: up(o.blush, 0.16), lid: o.lid === 'sharp' ? 'sharp' : 'smile', eyeH: o.eyeH * 0.94 }),
   joy: (o) => ({ shut: true, happy: true, mouth: 'D', mouthK: 1.24, mouthD: 0.14, smile: 0.035, blush: up(o.blush, 0.34), browGap: o.browGap + 0.02, browAng: o.browAng * 0.4 - 0.01 }),

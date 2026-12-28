@@ -1,6 +1,7 @@
 // 닮게 빚는 얼굴의 바탕: 눈꺼풀·콧방울·입술·귀까지 실제로 입체인 머리(자료는 tools/headbake.mjs 가 굽는다).
 //   단위는 자료 그대로 데시미터. 머리 정점의 평균이 원점, 위가 +y, 앞이 +z, 캐릭터의 왼쪽이 +x.
 import * as THREE from 'three';
+import { TOUCH } from '@shared/face.js';
 
 let D = null, wait = null;
 export const headReady = () => !!D;
@@ -17,9 +18,42 @@ export const loadHead = (url = './head.bin') => (wait ||= fetch(url).then((r) =>
 // 바탕에 변형을 더한 정점 자리와 눈알 [왼쪽 x y z r, 오른쪽 x y z r]. w: { 변형 이름: 세기 }
 export function shapeHead(fem, w) {
   const q = fem ? 'f' : 'm', P = D.base[q].slice(), eye = D.eye[q].slice();
-  for (const k in w) addMorph(P, eye, D.morphs[k] || D.morphs[k + q], w[k]);
+  for (const k in w) if (k !== 'sex') addMorph(P, eye, D.morphs[k] || D.morphs[k + q] || local(k), w[k]);
+  if (w.sex) { const O = D.base[fem ? 'm' : 'f'], B = D.base[q], e = D.eye[fem ? 'm' : 'f'], b = D.eye[q], t = w.sex; for (let i = 0; i < P.length; i++) P[i] += (O[i] - B[i]) * t; for (let i = 0; i < 8; i++) eye[i] += (e[i] - b[i]) * t; }
   return { P, eye };
 }
+// ---- 자료에 없는 변형: 한 자리를 부드럽게 옮기거나(m) 그 둘레의 너비를 바꾼다(s). [자리 x y z, 미치는 넓이, 옮김]. 왼쪽 것을 오른쪽에 되비춘다
+//   one: 한쪽만(+ 는 왼쪽), eye: 눈알을 함께 옮긴다, lid: 눈 가장자리까지 옮긴다(보통은 눈 둘레를 비켜 간다)
+const LOC = {
+  jc: [[0.57, -0.5, -0.1, 0.2, 0.19, 0.3, 0.075, -0.035, 0]], jl: [[0.42, -0.62, 0.08, 0.22, 0.2, 0.3, 0.075, -0.02, 0.02]], fw: [[0.6, 0.66, 0.05, 0.28, 0.32, 0.45, 0.075, 0, 0]], fz: [[0, 0.72, 0.42, 0.42, 0.24, 0.4, 0, 0, 0.09]], fh: [[0, 1.0, 0.1, 0.8, 0.42, 0.7, 0, 0.11, 0]],
+  kw: [[0.64, -0.03, 0.12, 0.22, 0.22, 0.34, 0.075, 0, 0]], kz: [[0.44, 0.0, 0.32, 0.2, 0.16, 0.25, 0.03, 0.01, 0.055]], bz: [[0, 0.16, 0.44, 0.1, 0.19, 0.3, 0, 0, 0.055]], low: [{ lid: 1 }, [0.29, 0.13, 0.35, 0.13, 0.05, 0.25, 0, -0.032, 0.004]], ph: [{ lip: 1 }, [0, -0.36, 0.45, 0.4, 0.08, 0.4, 0, -0.05, 0]],
+  hole: [[0.08, -0.17, 0.42, 0.05, 0.05, 0.1, 0.02, 0.012, 0]], bw: [{ s: 1 }, [0, 0.1, 0.42, 0.14, 0.2, 0.2, 0.42, 0, 0]], eyeZ: [{ lid: 1, eye: [0, 0, -0.06, 0] }, [0.29, 0.22, 0.32, 0.2, 0.15, 0.4, 0, 0, -0.06]],
+  yBr: [{ one: 1 }, [0.34, 0.42, 0.4, 0.26, 0.09, 0.4, 0, 0.045, 0]], yEy: [{ one: 1, lid: 1, eye: [0, 0.036, 0, 0] }, [0.29, 0.2, 0.32, 0.22, 0.16, 0.4, 0, 0.036, 0]], yEs: [{ one: 1, lid: 1 }, [0.29, 0.245, 0.35, 0.16, 0.045, 0.3, 0, 0.034, 0], [0.29, 0.15, 0.35, 0.16, 0.04, 0.3, 0, -0.012, 0]], yCk: [{ one: 1 }, [0.5, -0.28, 0.15, 0.24, 0.26, 0.35, 0.07, 0, 0.03]],
+  yNo: [{ mid: 1 }, [0, -0.08, 0.5, 0.17, 0.2, 0.25, 0.055, 0, 0]], yMo: [{ mid: 1, lip: 1 }, [0, -0.47, 0.4, 0.32, 0.14, 0.35, 0.06, 0, 0]], yJw: [{ mid: 1 }, [0, -0.78, 0.2, 0.6, 0.3, 0.6, 0.085, 0, 0]],
+};
+const TR = [0.3, 0.12, 0.1, 0.1, 0.07, 0.07, 0.07, 0.17, 0.26, 0.11, 0.11, 0.12, 0.08, 0.18, 0.16, 0.2, 0.08, 0.2, 0.19, 0.06, 0.06], TK = TR.map((r) => 0.35 * r + 0.012);      // 손끝으로 빚는 점이 미치는 넓이, 끝까지 끌었을 때 옮기는 길이
+const locs = new Map(); let ringDist = null; export const useRings = (f) => { ringDist = f; };
+function local(key) {
+  if (locs.has(key)) return locs.get(key);
+  let id = key, sg = 1; if (/[+-]$/.test(key)) { sg = key.at(-1) === '-' ? -1 : 1; id = key.slice(0, -1); }
+  let list = LOC[id], o = {}; const tm = /^t([0-9a-z])([xyz])$/.exec(id);
+  if (tm) { const i = parseInt(tm[1], 36), [, x, y] = TOUCH[i], z = surfaceZ(x, y), r = TR[i], a = 'xyz'.indexOf(tm[2]), d = [0, 0, 0]; d[a] = TK[i]; o = { lip: y < -0.38 && y > -0.6 }; list = [[x, y, z, r, r, r * 1.6, ...d]]; }
+  if (!list) { locs.set(key, null); return null; }
+  if (!Array.isArray(list[0])) { o = list[0]; list = list.slice(1); }
+  const n = D.n, F = D.base.f, M = D.base.m, R = ringDist(), idx = [], val = [];
+  for (let v = 0; v < n; v++) {
+    const x = (F[v * 3] + M[v * 3]) / 2, y = (F[v * 3 + 1] + M[v * 3 + 1]) / 2, z = (F[v * 3 + 2] + M[v * 3 + 2]) / 2, side = x >= 0 ? 1 : -1; let a = 0, b = 0, c = 0;
+    for (const [cx, cy, cz, rx, ry, rz, dx, dy, dz] of list) {
+      const mid = cx === 0, q = Math.exp(-(((mid ? x : Math.abs(x) - cx) / rx) ** 2) - ((y - cy) / ry) ** 2 - ((z - cz) / rz) ** 2) + (mid ? 0 : Math.exp(-(((Math.abs(x) + cx) / rx) ** 2) - ((y - cy) / ry) ** 2 - ((z - cz) / rz) ** 2)); if (q < 0.004) continue;
+      if (o.s) { a += x * q * dx; continue; } const s = o.one ? side : 1, ease = mid ? 1 : Math.min(1, Math.abs(x) / 0.05); a += dx * q * (o.mid ? 1 : side * ease) * s; b += dy * q * s; c += dz * q * s;
+    }
+    if (!o.lid) { const e = Math.min(R.eyeL[v] < 0 ? 9 : R.eyeL[v], R.eyeR[v] < 0 ? 9 : R.eyeR[v]), m = e >= 6 ? 1 : e <= 2 ? 0 : (e - 2) / 4; a *= m; b *= m; c *= m; }
+    if (Math.abs(a) + Math.abs(b) + Math.abs(c) > 2e-5) { idx.push(v); val.push(a, b, c); }
+  }
+  const e = o.eye ? [...o.eye, ...o.eye.map((v) => (o.one ? -v : v))] : null, m = { i: Uint16Array.from(idx), d: Float32Array.from(val), s: sg, e: e && e.map((v) => v * sg) }; locs.set(key, m); return m;
+}
+// 앞면 (x, y) 의 깊이
+function surfaceZ(x, y) { const P = D.base.f; let z = 0, s = 0; for (let v = 0; v < D.n; v++) { if (D.kind[v] || P[v * 3 + 2] < 0) continue; const d = (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2; if (d > 0.02) continue; const w = 1 / (d + 1e-4); z += P[v * 3 + 2] * w; s += w; } return s ? z / s : 0.3; }
 export function addMorph(P, eye, m, k) {
   if (!m || !k) return;
   const { i, d } = m, s = m.s * k;

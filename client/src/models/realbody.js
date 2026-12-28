@@ -36,14 +36,14 @@ export class RealHead {
 export class RealFace {
   constructor(head, skeleton, bind) {
     this.head = head; const g = this.geo = new THREE.BufferGeometry(); for (const k in head.geometry.attributes) g.setAttribute(k, head.geometry.attributes[k]); g.setIndex(head.geometry.index); g.boundingSphere = head.geometry.boundingSphere;
-    this.ex = new THREE.BufferAttribute(new Float32Array(head.geometry.attributes.position.count * 3), 3); g.setAttribute('aExpr', this.ex); this.mat = fleshMaterial(head.tex.tex); this.mesh = bind(g, this.mat, skeleton); this.mesh.castShadow = true; this.name = ''; this.k = 0; this.to = 0; this.shut = 0; this.gaze = [0, 0, 0, 0]; this.tg = 1;
+    this.ex = new THREE.BufferAttribute(new Float32Array(head.geometry.attributes.position.count * 3), 3); g.setAttribute('aExpr', this.ex); this.mat = fleshMaterial(head.tex.tex); this.mesh = bind(g, this.mat, skeleton); this.mesh.castShadow = true; this.name = ''; this.k = 0; this.to = 0; this.shut = 0; this.gaze = [0, 0, 0, 0]; this.tg = 1; this.refresh();
   }
   setExpr(name) { if (name === this.name) return; const d = this.head.expr(name); if (d) { this.ex.array.set(d); this.ex.needsUpdate = true; this.full = REAL_EXPR[name].shut; } this.name = name; this.to = d ? 1 : 0; }
-  refresh() { if (this.name && this.head.expr(this.name)) { this.ex.array.set(this.head.expr(this.name)); this.ex.needsUpdate = true; } }
+  refresh() { const o = this.head.real.look; this.mat.userData.look.value.z = o.gloss || 0; this.mat.userData.look.value.w = o.spark ?? 1; if (this.name && this.head.expr(this.name)) { this.ex.array.set(this.head.expr(this.name)); this.ex.needsUpdate = true; } }
   update(dt, shut, yaw, pitch) {
     const u = this.mat.userData, k = 1 - Math.exp(-dt * 14), b = this.shut; this.k += (this.to - this.k) * k; this.shut += (shut - b) * (1 - Math.exp(-dt * 34)); const f = this.k * (this.full ? Math.max(...this.full) : 0); u.pose.value.set(this.shut * (1 - f), this.k);
     // 눈길: 이따금 딴 곳을 스치듯 본다
-    this.tg -= dt; if (this.tg < 0) { this.tg = 0.7 + Math.random() * 2.6; const still = Math.random() < 0.55; this.gaze[2] = still ? 0 : (Math.random() - 0.5) * 0.5; this.gaze[3] = still ? 0 : (Math.random() - 0.5) * 0.2; } const q = 1 - Math.exp(-dt * 26); this.gaze[0] += (clamp(this.gaze[2] + yaw, -0.6, 0.6) - this.gaze[0]) * q; this.gaze[1] += (clamp(this.gaze[3] + pitch, -0.3, 0.3) - this.gaze[1]) * q; u.look.value.set(-this.gaze[0] * 0.1, this.gaze[1] * 0.1);
+    this.tg -= dt; if (this.tg < 0) { this.tg = 0.7 + Math.random() * 2.6; const still = Math.random() < 0.55; this.gaze[2] = still ? 0 : (Math.random() - 0.5) * 0.5; this.gaze[3] = still ? 0 : (Math.random() - 0.5) * 0.2; } const q = 1 - Math.exp(-dt * 26); this.gaze[0] += (clamp(this.gaze[2] + yaw, -0.6, 0.6) - this.gaze[0]) * q; this.gaze[1] += (clamp(this.gaze[3] + pitch, -0.3, 0.3) - this.gaze[1]) * q; u.look.value.x = -this.gaze[0] * 0.1; u.look.value.y = this.gaze[1] * 0.1;
   }
   dispose() { this.geo.dispose(); this.mat.dispose(); }
 }

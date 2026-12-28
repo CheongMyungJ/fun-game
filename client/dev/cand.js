@@ -34,7 +34,7 @@ for (const row of D.rows) {
     const [y, span, turn, near] = c.mob ? (c.near ? V[c.view || 'q'] : [0.5, 1.2, c.turn ?? 0.7, 0]) : V[c.view || 'face']; if (c.speed) m.setSpeed?.(c.speed); m.group.rotation.y = c.turn ?? turn; for (let i = 0; i < 12; i++) m.update(0.016);
     if (c.dead) { m.setDead(true); for (let i = 0; i < 120; i++) m.update(0.016); } if (c.down) m.setDown?.(true); if (c.run) m.setMove(1); if (c.walk) for (let i = 0; i < c.walk; i++) m.update(0.016);
     if (c.act) { m.play(c.act[0], c.act[2] || 0.6); for (let t = 0; t < c.act[1]; t += 0.016) m.update(0.016); }
-    if (m.real) { if (c.expr) { m.setExpr(c.expr); } for (let i = 0; i < 20; i++) m.real.update(0.05, c.shut ? 1 : 0, 0, 0); m.real.mat.userData.look.value.set(0, 0); } else if (m.face && !c.shut) m.material.map = m.face.open;
+    if (m.real) { if (c.expr) { m.setExpr(c.expr); } for (let i = 0; i < 20; i++) m.real.update(0.05, c.shut ? 1 : 0, 0, 0); m.real.mat.userData.look.value.x = m.real.mat.userData.look.value.y = 0; } else if (m.face && !c.shut) m.material.map = m.face.open;
     m.group.updateMatrixWorld(true);
     if (c.mob) { mob(m, c, line, W, H); continue; }
     const hc = m.headCenter(v), S = c.abs || m.stature, k = c.zoom || 1;

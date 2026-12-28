@@ -181,7 +181,7 @@ const FRAME = {
 };
 
 // 얼굴 그림에 넘길 설정
-const facePaint = (s, sk, fem) => ({ sk, imp: s.imp, fem, skin: s.skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), hairTip: s.hairdo.tip, ...(s.hairdo.hrG ? { gloss: s.hairdo.hrG } : {}), ...(s.fine ? { res: 4 } : {}), ...s.face });
+const facePaint = (s, sk, fem) => ({ sk, imp: s.imp, fem, skin: s.skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), hairTip: s.hairdo.tip, ...(s.hairdo.hrG ? { gloss: s.hairdo.hrG } : {}), ...(s.fine ? { res: 4 } : {}), ...s.face, ...(s.real && headReady() ? { blank: 'real', res: 1 } : {}) });
 // 꾸미기: 얼굴만 달라졌을 때 머리통과 얼굴 그림만 그 자리에서 다시 빚는다(혼자 쓰는 몸에만: spec.solo)
 export function refaceBody(body, spec) {
   const s = { ...DEFAULTS, ...spec }, fem = s.build === 'f', sk = skullOf(s.imp, fem, s.skull), g = body.geometry, at = g.userData.mark, h = headGeometry(body.dims.headR, sk, s.fine), n = h.attributes.position.count, o = body.levels, line = g.userData.outline;
@@ -552,7 +552,7 @@ export function buildBody(spec) {
   }
   const geometry = B.build();
   const face = faceTextures(facePaint(s, sk, fem), s.solo);
-  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
+  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, gloss: s.hairdo?.hrG, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
 }
 
 const _hp = new THREE.Vector3();
@@ -609,7 +609,7 @@ export class Figure extends RigModel {
   // gait: stride 보폭, width 발 사이 너비, kick 발을 차올리는 정도, arm/armL/armR 팔 흔들기, lean 앞으로 기울기,
   //       hip 골반 흔들림, twist 몸통 비틀기, bounce 위아래 출렁임, idle 서 있을 때 무게 옮기기, look 둘러보기
   constructor(body, cfg = {}) {
-    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0018 : 0.0062, toon: { rim: body.real ? 0.35 : 0.6, soft: !!body.real, skin: !body.real, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
+    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0018 : 0.0062, toon: { rim: body.real ? 0.35 : 0.6, soft: body.real ? { gloss: 1 + (body.gloss || 0) * 0.8 } : false, skin: !body.real, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
     if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); }
