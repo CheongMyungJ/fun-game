@@ -279,11 +279,11 @@ function applyGuild(m) {
 function applyDun(m) {
   const r = state.run;
   if (m.s === 'rec') state.dun = m.dun;
-  else if (m.s === 'in') state.run = { dun: m.d, d: DUNGEONS[m.d], hard: +m.hard || 0, cu: m.cu || null, lv: m.lv, open: m.open, room: m.room, lives: m.lives, at: m.at, end: m.end, m: m.m, goal: null, down: false };
+  else if (m.s === 'in') state.run = { dun: m.d, d: DUNGEONS[m.d], hard: +m.hard || 0, cu: m.cu || null, lv: m.lv, open: m.open, room: m.room, step: m.step || 0, to: m.to || [], lives: m.lives, at: m.at, end: m.end, m: m.m, goal: null, down: false };
   else if (m.s === 'end') state.run = null;
   else if (!r?.d) return;
-  else if (m.s === 'goal') r.goal = m;
-  else if (m.s === 'open') Object.assign(r, { open: m.open, room: m.room, down: false });
+  else if (m.s === 'goal') { r.goal = m; r.st = !!m.st; if (m.room !== undefined) r.room = m.room; }
+  else if (m.s === 'open') Object.assign(r, { open: m.open, room: m.room, step: m.step ?? r.step, to: m.to || [], st: !!m.st, down: false });
   else if (m.s === 'down') Object.assign(r, { down: true, lives: m.lives });
   else if (m.s === 'lives') r.lives = m.lives;
   else if (m.s === 'boss') r.boss = m.m;

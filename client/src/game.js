@@ -569,7 +569,7 @@ export class Game {
 
   // 던전에 들고 날 때는 시련과 같다. 나머지 연출은 dungeon.js
   _onDun(m) {
-    if (m.s === 'in') warmMonsters(mobsIn(DUNGEONS[m.d]), true);
+    if (m.s === 'in') warmMonsters([...mobsIn(DUNGEONS[m.d]), ...(DUNGEONS[m.d].maze ? ['stalker'] : [])], true);
     if (m.s === 'in' || m.s === 'end') { this.dangers.length = 0; this.mare.clear(); this.nav.stop(); this.input.reset(); state.area = null; this.areaAcc = 1; if (m.s === 'in') closePanels(); }
     this.dun.on(m);
   }

@@ -10,6 +10,7 @@ import { BUILD as TOWN } from './structures.js';
 import { twisted, frayed } from './dusk.js';
 import { LATE_PROPS, lateBuild } from './lateprops.js';
 import { MIRI_PROPS, miriBuild } from './miriprops.js';
+import { DUN_PROPS, dunBuild } from './dunprops.js';
 import { GV_PROPS, gvBuild } from '../gv/props.js';
 import { createMonster } from './monster.js';
 import { makeCrow, flyCrow, straws } from '../reedfx.js';
@@ -68,6 +69,7 @@ export const PROPS = {
   ...MIRI_PROPS,
   ...LATE_PROPS,
   ...GV_PROPS,
+  ...DUN_PROPS,
   // 얼어붙은 산성
   boulder: { rad: 1.5, solid: 1.35 },
   icewall: { rad: 1 },
@@ -566,8 +568,6 @@ const BUILD = {
     const T = (x, y, z) => { const a = -0.38, c = Math.cos(a), s = Math.sin(a); return [x, 1.55 + y * c - z * s, 0.1 + y * s + z * c]; }, rot = [-0.38, 0, 0], nx = 8, ny = 5;
     const g = part('hwacha', (B, G) => {
       for (const s of [1, -1]) {
-        B.add(new THREE.TorusGeometry(0.72, 0.075, 7, 24), ST.woodD, { pos: [s * 1.02, 0.76, -0.1], rot: [0, PI / 2, 0] }); B.cyl(0.14, 0.14, 0.26, 10, ST.iron, { pos: [s * 1.02, 0.76, -0.1], rot: [0, 0, PI / 2] });
-        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.tube([s * 1.02, 0.76 + Math.sin(a) * 0.12, -0.1 + Math.cos(a) * 0.12], [s * 1.02, 0.76 + Math.sin(a) * 0.68, -0.1 + Math.cos(a) * 0.68], 0.04, 0.035, 5, ST.wood); }
         B.box(0.12, 0.14, 3.1, ST.wood, { pos: [s * 0.62, 0.84, -0.62], rot: [0.1, 0, 0] }); B.box(0.12, 1.0, 0.12, ST.woodD, { pos: [s * 0.86, 1.32, 0.1] }); B.orb(0.09, ST.gold, { pos: [s * 0.86, 1.86, 0.1] }, 7, 5);
       }
       B.cyl(0.07, 0.07, 2.1, 8, ST.iron, { pos: [0, 0.76, -0.1], rot: [0, 0, PI / 2] }); B.box(1.24, 0.08, 1.5, ST.wood, { pos: [0, 0.94, -0.2] });
@@ -575,9 +575,10 @@ const BUILD = {
       B.box(1.5, 0.94, 0.03, '#1c1412', { pos: T(0, 0, 0.455), rot });
       for (const p of [[-0.6, 0.12], [0.6, 0.12]]) B.orb(0.2, '#f4f9ff', { pos: T(p[0], 0.62, p[1]), scale: [1.6, 0.4, 1.2] }, 8, 5);
     });
+    const wheels = [1, -1].map((s) => { const w = part('hwacha:wheel', (B) => { B.add(new THREE.TorusGeometry(0.72, 0.075, 7, 24), ST.woodD, { rot: [0, PI / 2, 0] }); B.cyl(0.14, 0.14, 0.26, 10, ST.iron, { rot: [0, 0, PI / 2] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.tube([0, Math.sin(a) * 0.12, Math.cos(a) * 0.12], [0, Math.sin(a) * 0.68, Math.cos(a) * 0.68], 0.04, 0.035, 5, ST.wood); } }); w.position.set(s * 1.02, 0.76, -0.1); g.add(w); return w; });
     const load = part('hwacha:load', (B, G) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = (i - (nx - 1) / 2) * 0.185, y = (j - (ny - 1) / 2) * 0.185; B.cyl(0.028, 0.028, 0.34, 5, '#e8d8b0', { pos: T(x, y, 0.55), rot: [PI / 2 - 0.38, 0, 0] }); B.cone(0.05, 0.13, 5, '#aeb8c8', { pos: T(x, y, 0.78), rot: [PI / 2 - 0.38, 0, 0] }); G.orb(0.03, '#ffb84a', { pos: T(x, y, 0.62) }, 5, 4); } });
     const h = halo(3, '#ffb84a', 0.4); g.add(load, h); let k = 1, want = 1, t = 0;
-    return { group: g, height: 2.4, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 5); load.visible = k > 0.05; load.scale.setScalar(Math.max(0.05, k)); h.material.opacity = (0.36 + 0.14 * Math.sin(t * 3)) * k; }, setState(s, now, game, ent) { want = s ? 0 : 1; if (now) k = want; else if (!s && near(game, ent, 40)) { game.sfx.play('ui'); burst(game, ent, 1.8, '#ffb84a', 10); } else if (s) k = 0; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
+    return { group: g, height: 2.4, roll(dt) { if (dt) for (const w of wheels) w.rotation.x += dt * 3.5; }, update(dt) { t += dt; k += (want - k) * Math.min(1, dt * 5); load.visible = k > 0.05; load.scale.setScalar(Math.max(0.05, k)); h.material.opacity = (0.36 + 0.14 * Math.sin(t * 3)) * k; }, setState(s, now, game, ent) { want = s ? 0 : 1; if (now) k = want; else if (!s && near(game, ent, 40)) { game.sfx.play('ui'); burst(game, ent, 1.8, '#ffb84a', 10); } else if (s) k = 0; }, dispose() { h.geometry.dispose(); h.material.dispose(); } };
   },
   // ---- 징
   gong() {
@@ -723,6 +724,6 @@ const BUILD = {
     return { group: g, height: 2.5, update(dt) { f.userData.tick(dt); f.scale.setScalar(0.35 + on * 0.65); if (on && G && (tick -= dt) < 0) { tick = 0.24; G.fx.smoke(E.x, E.y + 2.4, E.z - 0.5, { n: 1 }); } }, setState(s, now, game, ent) { G = game; E = ent; if (s && !on && !now) game.sfx.play('ignite'); on = s ? 1 : 0; }, dispose() {} };
   },
 };
-Object.assign(BUILD, miriBuild({ part, clue, halo, burst, near }), lateBuild({ part, clue }), gvBuild({ part, halo, flame }));
+Object.assign(BUILD, miriBuild({ part, clue, halo, burst, near }), lateBuild({ part, clue }), gvBuild({ part, halo, flame }), dunBuild({ part, halo, burst, near }));
 export const PROP_IDS = Object.keys(BUILD);
 export function createProp(type) { return BUILD[type](); }

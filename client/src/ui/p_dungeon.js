@@ -45,7 +45,7 @@ export function dungeonPanel(ctx, arg) {
             h('i', { html: mark('d_' + id) }), h('div', null, h('b', null, x.name), h('small', null, shut ? `레벨 ${x.minLv}부터` : `권장 레벨 ${x.lv}`)), doneToday(id) ? h('em', null, '오늘 완료') : null);
         }), h('p', { class: 'muted small' }, '어디에서든 바로 들어가고, 끝나면 있던 자리로 돌아옵니다.')),
         h('div', { class: 'dn-main', style: { '--dc': d.color } }, h('div', { class: 'dn-body scroll', 'data-scroll': 'dm' },
-          h('div', { class: 'dn-head' }, h('i', { html: mark('d_' + pick) }), h('div', null, h('b', null, d.name), h('small', null, `요괴 레벨 ${lv} · 1~${DUNGEON.max}명 · 10분 안팎`)),
+          h('div', { class: 'dn-head' }, h('i', { html: mark('d_' + pick) }), h('div', null, h('b', null, d.name), h('small', null, `${d.shape} · 요괴 레벨 ${lv} · 1~${DUNGEON.max}명`)),
             h('div', { class: 'seg dn-seg' }, MODES.map((n, i) => h('button', { class: (H === i ? 'on' : '') + (i === 2 ? ' mare' : ''), disabled: i > 0 && !can(i), onclick: () => { hard = i; ctx.refresh(); } }, n)))),
           h('p', { class: 'id-desc' }, d.desc),
           H === 2 ? mareBox(d, boss) : h('p', { class: 'dn-tip' }, h('b', null, '이곳의 고비'), d.tip),

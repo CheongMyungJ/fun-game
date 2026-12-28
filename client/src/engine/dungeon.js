@@ -1,7 +1,7 @@
 // 던전의 배경: 들어갈 때 짓고 나올 때 허문다. 방 둘레의 담(인스턴스)과 큰 볼거리(한 덩이), 떠다니는 것들
 //   turtle 젖은 바위와 부러진 배, 난바다 | temple 기와 담장과 석탑, 구름바다 | palace 산호 울타리와 물고기 떼 | forge 검은 바위와 쇳물 바다 | fortress 눈 덮인 성벽과 장대, 얼음 벼랑 | sky 구름바다에 뜬 돌마루와 하늘문 | night 어둠이 삼킨 것들이 가라앉은 뱃속, 휘어 오른 갈비뼈
 import * as THREE from 'three';
-import { DUNGEONS, DUNGEON, dunEdge, roomPos, inDir, outDir } from '@shared/dungeons.js';
+import { DUNGEONS, dunEdge, roomPos, inDir, linkWidth } from '@shared/dungeons.js';
 import { Builder, baseMaterial, glowMaterial, rng } from '../models/util.js';
 import { rockBlob, propOutline } from '../models/propkit.js';
 import { getTreeTypes } from '../models/nature.js';
@@ -70,13 +70,13 @@ const WALLS = {
 // 밤의 뱃속의 가장자리: 겹겹이 접힌 어둠의 주름과 그 사이로 비치는 빛줄기 | 안으로 굽은 이빨과 박힌 별 조각
 WALLS.night = [
   (B, G) => {
-    for (const [x, z, h, r, t] of [[-0.72, 0.18, 1.5, 0.5, 0.16], [-0.12, 0.34, 2.15, 0.58, 0.1], [0.56, 0.16, 1.75, 0.52, 0.2]]) { const p = Array.from({ length: 7 }, (_, i) => { const u = i / 6; return { p: [x + Math.sin(u * 2.6 + x * 3) * 0.12, -0.2 + u * h, z - u * u * t * 3.2], r: r * (1 - u * 0.72) * (1 + 0.1 * Math.sin(u * 14)), col: ['#1c1524', '#2e2238', '#4a3652', '#6e5070'][Math.min(3, Math.floor(u * 4))] }; }); B.sweep(p, { seg: 10, ref: [1, 0, 0], capStart: 'flat', capEnd: 'round' }); }
-    for (const [x, z, r] of [[-0.95, -0.26, 0.34], [-0.38, -0.34, 0.4], [0.24, -0.3, 0.36], [0.86, -0.24, 0.38]]) B.orb(r, '#241a2c', { pos: [x, 0.04, z], scale: [1.2, 0.72, 0.9], color2: '#4a3650' }, 10, 7);
-    for (const [x, h] of [[-0.42, 1.1], [0.22, 1.35]]) for (let i = 0; i < 5; i++) { const q = (u) => [x + Math.sin(u * 5 + x * 9) * 0.07, 0.14 + u * h, -0.16 - u * 0.1]; G.tube(q(i / 5), q((i + 1) / 5), 0.026 - i * 0.004, 0.022 - i * 0.004, 5, i < 2 ? '#8a6af0' : '#5a3ec0'); }
+    for (const [x, z, h, r, t] of [[-0.72, 0.18, 1.5, 0.5, 0.16], [-0.12, 0.34, 2.15, 0.58, 0.1], [0.56, 0.16, 1.75, 0.52, 0.2]]) { const p = Array.from({ length: 6 }, (_, i) => { const u = i / 5; return { p: [x + Math.sin(u * 2.6 + x * 3) * 0.12, -0.2 + u * h, z - u * u * t * 3.2], r: r * (1 - u * 0.72) * (1 + 0.1 * Math.sin(u * 14)), col: ['#1c1524', '#2e2238', '#4a3652', '#6e5070'][Math.min(3, Math.floor(u * 4))] }; }); B.sweep(p, { seg: 7, ref: [1, 0, 0], capStart: 'flat', capEnd: 'round' }); }
+    for (const [x, z, r] of [[-0.95, -0.26, 0.34], [-0.38, -0.34, 0.4], [0.24, -0.3, 0.36], [0.86, -0.24, 0.38]]) B.orb(r, '#241a2c', { pos: [x, 0.04, z], scale: [1.2, 0.72, 0.9], color2: '#4a3650' }, 7, 4);
+    for (const [x, h] of [[-0.42, 1.1], [0.22, 1.35]]) for (let i = 0; i < 4; i++) { const q = (u) => [x + Math.sin(u * 5 + x * 9) * 0.07, 0.14 + u * h, -0.16 - u * 0.1]; G.tube(q(i / 4), q((i + 1) / 4), 0.026 - i * 0.005, 0.021 - i * 0.005, 4, i < 2 ? '#8a6af0' : '#5a3ec0'); }
   },
   (B, G) => {
-    for (const [x, z, r] of [[-0.7, 0.1, 0.52], [0.1, 0.2, 0.6], [0.8, 0.1, 0.48]]) B.orb(r, '#1c1524', { pos: [x, 0.1, z], scale: [1.15, 0.7, 1], color2: '#3e2e46' }, 11, 8);
-    for (const [x, h, k] of [[-0.62, 2.3, 0.2], [0.06, 1.6, 0.16], [0.68, 2.7, 0.22]]) B.sweep(Array.from({ length: 8 }, (_, i) => { const u = i / 7; return { p: [x + Math.sin(u * 1.4) * 0.16 * Math.sign(x || 1), 0.1 + Math.sin(u * 1.35) * h, 0.24 - (1 - Math.cos(u * 1.5)) * h * 0.52], r: k * (1 - u) + 0.012, col: u < 0.2 ? '#7a6a76' : u < 0.6 ? '#c8b8b4' : '#f6ecdc' }; }), { seg: 9, ref: [1, 0, 0], capStart: 'flat', capEnd: 'round' });
+    for (const [x, z, r] of [[-0.7, 0.1, 0.52], [0.1, 0.2, 0.6], [0.8, 0.1, 0.48]]) B.orb(r, '#1c1524', { pos: [x, 0.1, z], scale: [1.15, 0.7, 1], color2: '#3e2e46' }, 8, 5);
+    for (const [x, h, k] of [[-0.62, 2.3, 0.2], [0.06, 1.6, 0.16], [0.68, 2.7, 0.22]]) B.sweep(Array.from({ length: 7 }, (_, i) => { const u = i / 6; return { p: [x + Math.sin(u * 1.4) * 0.16 * Math.sign(x || 1), 0.1 + Math.sin(u * 1.35) * h, 0.24 - (1 - Math.cos(u * 1.5)) * h * 0.52], r: k * (1 - u) + 0.012, col: u < 0.2 ? '#7a6a76' : u < 0.6 ? '#c8b8b4' : '#f6ecdc' }; }), { seg: 6, ref: [1, 0, 0], capStart: 'flat', capEnd: 'round' });
     G.add(starShape(0.24, 0.3, 0.46, 5, 'gold'), null, { pos: [0.32, 0.66, -0.36], rot: [-0.5, 0.2, 0.4] });
   },
 ];
@@ -122,24 +122,24 @@ const SETS = {
     // 갈비뼈: 방 둘레에서 솟아 머리 위로 굽는다
     const rib = (cx, cz, r, a, h, w) => { const y = at(cx, cz) - 1.4, sx = Math.sin(a), sz = Math.cos(a), n = 14; B.sweep(Array.from({ length: n + 1 }, (_, i) => { const u = i / n, q = u * 1.92, rr = (r + 3.4) * (1 - 0.86 * Math.pow(Math.max(0, Math.sin(q - 0.62)), 1.5) * u) + Math.sin(q * 1.4) * 2.2 * (1 - u); return { p: [cx + sx * rr, y + Math.sin(q * 0.82) * h, cz + sz * rr], r: Math.max(0.05, w * (0.62 + 0.5 * Math.sin(u * 2.6)) * (1 - Math.pow(u, 5))) * (1 + 0.05 * Math.sin(u * 40)), col: RIB[Math.min(3, Math.floor(u * 4.4))] }; }), { seg: 9, ref: [sz, 0, -sx], capStart: 'flat', capEnd: 'round' });
       B.orb(w * 1.9, '#241a2c', { pos: [cx + sx * (r + 3.6), y + 1.2, cz + sz * (r + 3.6)], scale: [1.3, 0.8, 1.3], color2: '#4a3650' }, 12, 8); };
-    for (const [i, n, h] of [[1, 6, 11], [2, 7, 12], [3, 7, 12], [4, 10, 17]]) { const [x, z] = roomPos(d, i), r = d.rooms[i][2]; for (let k = 0; k < n; k++) { const a = (k / n) * TAU + 0.35 + i, q = dunEdge(d, x + Math.sin(a) * (r + 3.4), z + Math.cos(a) * (r + 3.4)); if (q > 1.6) rib(x, z, r, a, h * (0.88 + R() * 0.24), i === 4 ? 0.78 : 0.56); } }
+    const Z = d.boss.room; for (const i of roomsOf(d)) { const n = i === Z ? 11 : 7, h = i === Z ? 17 : 11 + (i % 3); const [x, z] = roomPos(d, i), r = d.rooms[i][2]; for (let k = 0; k < n; k++) { const a = (k / n) * TAU + 0.35 + i, q = dunEdge(d, x + Math.sin(a) * (r + 3.4), z + Math.cos(a) * (r + 3.4)); if (q > 1.6) rib(x, z, r, a, h * (0.88 + R() * 0.24), i === Z ? 0.78 : 0.5); } }
     // 가라앉은 것들: [방, 각, 가장자리에서 떨어진 거리, 무엇, 크기, 기울기 x, z, 깊이]
     const sink = (i, a, off, kind, k, rx, rz, dy, yaw = 0) => { const r = d.rooms[i][2] + off; let q = a; for (let k = 0; k < 40; k++) { q = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.16; if (dunEdge(d, d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r) > off - 0.6) break; } const s = createStructure(kind); s.position.set(d.x + d.rooms[i][0] + Math.sin(q) * r, dy, d.z + d.rooms[i][1] + Math.cos(q) * r); s.rotation.set(rx, q + PI + yaw, rz, 'YXZ'); s.scale.setScalar(k); o.add(s); };
-    sink(1, 0.4, 9.5, 'house_tile', 1.5, -0.34, 0.24, 0.6, 0.5); sink(1, 3.4, 8, 'boat', 1.9, 0.5, -0.4, 2.2, 0.9); sink(2, -1.9, 9, 'pavilion', 1.7, 0.3, -0.36, 0.2); sink(2, 1.2, 8.5, 'boat', 2.3, -0.7, 0.35, 3.4, 1.7);
-    sink(3, 1.7, 10, 'house_tile', 1.8, 0.42, -0.3, 0.4, -0.6); sink(3, 0.5, 7.5, 'gate', 1.6, -0.3, 0.42, 0.4, 0.4); sink(4, 2.2, 11, 'pavilion', 2.0, -0.42, 0.3, 0); sink(4, -1.9, 12, 'house_tile', 2.0, 0.36, 0.4, 0, 0.8); sink(4, -0.8, 10, 'gate', 2.0, 0.24, -0.4, 0.6, 0.3);
-    for (const [i, a, off] of [[1, 2.2, 3], [2, 0.1, 3.4], [3, -0.6, 3.2], [4, 0.9, 3.6], [4, 3.6, 3.4]]) sink(i, a, off, 'jangseung', 1.25, 0.22 - R() * 0.44, 0.3 - R() * 0.6, 2.9);
+    for (const [i, a, off, kind, k, rx, rz, dy, yaw] of [[1, 2.6, 9, 'house_tile', 1.4, -0.34, 0.24, 0.6, 0.5], [1, -1.6, 10, 'boat', 2.1, 0.5, -0.4, 2.2, 0.9], [2, 2.4, 9.5, 'pavilion', 1.4, 0.3, -0.36, 0.2, 0], [3, 1.6, 9, 'boat', 2.3, -0.7, 0.35, 3.4, 1.7], [4, 2.4, 9, 'gate', 1.5, -0.3, 0.42, 0.4, 0.4], [5, 2.4, 9, 'house_tile', 1.4, 0.42, -0.3, 0.4, -0.6], [6, 1.6, 10, 'pavilion', 1.8, -0.3, -0.3, 0, 0.7], [7, -1.7, 9, 'gate', 1.7, 0.3, 0.4, 0.4, 0.2], [7, -2.6, 11, 'house_tile', 1.8, -0.4, 0.3, 0.2, 1], [9, 1.7, 9, 'boat', 2, 0.6, 0.3, 2.6, 2.2], [9, 2.6, 11, 'pavilion', 1.8, 0.4, 0.3, 0, 0],
+      [Z, 1.6, 11, 'pavilion', 2.0, -0.42, 0.3, 0, 0], [Z, -1.6, 12, 'house_tile', 2.0, 0.36, 0.4, 0, 0.8], [Z, -2.4, 10, 'gate', 2.0, 0.24, -0.4, 0.6, 0.3]]) sink(i, a, off, kind, k, rx, rz, dy, yaw);
+    for (const [i, a, off] of [[1, 0.6, 3], [3, -0.6, 3.4], [4, -1.7, 3.2], [6, 1.4, 3.2], [7, 3.4, 3.4], [9, 2.9, 3.4], [Z, 0.9, 3.6], [Z, 3.6, 3.4]]) sink(i, a, off, 'jangseung', 1.25, 0.22 - R() * 0.44, 0.3 - R() * 0.6, 2.9);
     // 바닥에 스민 별빛 줄기: 방 가운데에서 가장자리로 뻗는 핏줄
-    for (let i = 1; i <= 4; i++) { const [cx, cz] = roomPos(d, i), r = d.rooms[i][2], N = i === 4 ? 11 : 7; for (let k = 0; k < N; k++) { let a = (k / N) * TAU + R() * 0.5, q = r * (i === 4 ? 0.52 : 0.4) + R() * 2, x = cx + Math.sin(a) * q, z = cz + Math.cos(a) * q; const L = 7 + Math.floor(R() * 4); for (let j = 0; j < L; j++) { a += (R() - 0.5) * 0.5; const l = (r + 0.6 - r * 0.45) / L, x1 = x + Math.sin(a) * l, z1 = z + Math.cos(a) * l; if (dunEdge(d, x1, z1) > -0.3) break; const w = lerp(0.025, 0.085, j / L), mx = (x + x1) / 2, mz = (z + z1) / 2; G.box(w, 0.02, Math.hypot(x1 - x, z1 - z) + w, ['#33237c', '#4a34a8', '#6a4cd8'][Math.min(2, Math.floor((j / L) * 3))], { pos: [mx, at(mx, mz) + 0.03, mz], rot: [0, Math.atan2(x1 - x, z1 - z), 0] }); if (j > 1 && R() < 0.3) { const b = a + (R() < 0.5 ? 1 : -1) * 0.8, bx = x1 + Math.sin(b) * l * 0.5, bz = z1 + Math.cos(b) * l * 0.5; G.box(w * 0.6, 0.02, l, '#3d2a90', { pos: [bx, at(bx, bz) + 0.028, bz], rot: [0, b, 0] }); } x = x1; z = z1; } } }
+    for (const i of roomsOf(d)) { const [cx, cz] = roomPos(d, i), r = d.rooms[i][2], N = i === Z ? 11 : 6; for (let k = 0; k < N; k++) { let a = (k / N) * TAU + R() * 0.5, q = r * (i === Z ? 0.52 : 0.4) + R() * 2, x = cx + Math.sin(a) * q, z = cz + Math.cos(a) * q; const L = 7 + Math.floor(R() * 4); for (let j = 0; j < L; j++) { a += (R() - 0.5) * 0.5; const l = (r + 0.6 - r * 0.45) / L, x1 = x + Math.sin(a) * l, z1 = z + Math.cos(a) * l; if (dunEdge(d, x1, z1) > -0.3) break; const w = lerp(0.025, 0.085, j / L), mx = (x + x1) / 2, mz = (z + z1) / 2; G.box(w, 0.02, Math.hypot(x1 - x, z1 - z) + w, ['#33237c', '#4a34a8', '#6a4cd8'][Math.min(2, Math.floor((j / L) * 3))], { pos: [mx, at(mx, mz) + 0.03, mz], rot: [0, Math.atan2(x1 - x, z1 - z), 0] }); if (j > 1 && R() < 0.3) { const b = a + (R() < 0.5 ? 1 : -1) * 0.8, bx = x1 + Math.sin(b) * l * 0.5, bz = z1 + Math.cos(b) * l * 0.5; G.box(w * 0.6, 0.02, l, '#3d2a90', { pos: [bx, at(bx, bz) + 0.028, bz], rot: [0, b, 0] }); } x = x1; z = z1; } } }
     // 우두머리 방의 바닥: 이지러진 달과 별 일곱 자리
-    { const [cx, cz] = roomPos(d, 4), y = at(cx, cz), M = new THREE.Shape(); M.absarc(0, 0, 7.2, 0.5, TAU - 0.5, false); M.absarc(2.6, 0, 5.2, TAU - 0.85, 0.85, true); B.add(new THREE.ShapeGeometry(M, 40).rotateX(-PI / 2), '#8a7a84', { pos: [cx, y + 0.028, cz] });
+    { const [cx, cz] = roomPos(d, Z), y = at(cx, cz), M = new THREE.Shape(); M.absarc(0, 0, 7.2, 0.5, TAU - 0.5, false); M.absarc(2.6, 0, 5.2, TAU - 0.85, 0.85, true); B.add(new THREE.ShapeGeometry(M, 40).rotateX(-PI / 2), '#8a7a84', { pos: [cx, y + 0.028, cz] });
       for (const [r0, r1, c] of [[19.2, 19.5, '#a097b4'], [18.5, 18.66, '#7c7294'], [9.2, 9.42, '#a097b4']]) inlay(B, cx, y + 0.026, cz, r0, r1, c, 96); for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU, r = 18.85; B.add(starShape(i % 4 ? 0.2 : 0.46, 0.06, 0.46, 4), i % 4 ? '#a097b4' : '#d0c4d4', { pos: [cx + Math.sin(a) * r, y + 0.03, cz + Math.cos(a) * r], rot: [-PI / 2, 0, a] }); } }
     // 저 너머 어둠 속에서 내려다보는 눈: 방마다 하나, 우두머리 방에는 큰 것
     const eye = (x, y, z, yaw, k, c) => { const q = (a, b, e = 0) => [x + Math.cos(yaw) * a * k + Math.sin(yaw) * e * k, y + b * k, z - Math.sin(yaw) * a * k + Math.cos(yaw) * e * k], N = 22, up = (t) => Math.pow(Math.sin(t * PI), 0.8) * 1.2, dn = (t) => -Math.pow(Math.sin(t * PI), 1.2) * 0.72;
       for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N; for (const f of [up, dn]) G.tube(q(t0 * 6 - 3, f(t0)), q(t1 * 6 - 3, f(t1)), 0.05 * k, 0.05 * k, 5, c); } G.add(new THREE.RingGeometry(0.42, 0.62, 28), c, { pos: q(0, 0.2, 0.02), rot: [0, yaw, 0], scale: k }); G.box(0.12 * k, 1.1 * k, 0.03, '#ffd98a', { pos: q(0, 0.2, 0.03), rot: [0, yaw, 0] }); };
-    for (const [i, h, k, off] of [[1, 9, 1.5, 17], [2, 10, 1.6, 18], [3, 10, 1.6, 18]]) { const [x, z] = roomPos(d, i), a = free(d, i, outDir(d, i) + 1.1), r = d.rooms[i][2] + off; eye(x + Math.sin(a) * r, h, z + Math.cos(a) * r, a + PI, k, '#a884ff'); }
-    { const [x, z] = roomPos(d, 4), a = outDir(d, 4), r = d.rooms[4][2] + 22; eye(x + Math.sin(a) * r, 13, z + Math.cos(a) * r, a + PI, 3.6, '#c09aff'); }
+    for (const [i, h, k, off] of [[1, 10, 1.6, 20], [3, 9, 1.5, 19], [4, 11, 2, 26], [6, 10, 1.7, 22], [7, 9, 1.5, 19], [9, 10, 1.6, 20]]) { const [x, z] = roomPos(d, i), a = view(d, i), r = d.rooms[i][2] + off; eye(x + Math.sin(a) * r, h, z + Math.cos(a) * r, a + PI, k, '#a884ff'); }
+    { const [x, z] = roomPos(d, Z), a = view(d, Z), r = d.rooms[Z][2] + 22; eye(x + Math.sin(a) * r, 13, z + Math.cos(a) * r, a + PI, 3.6, '#c09aff'); }
     // 갇힌 별들: 갈비뼈 사이에 매달려 희미하게 빛난다
-    for (let i = 1; i <= 4; i++) { const [x, z] = roomPos(d, i), r = d.rooms[i][2]; for (let k = 0; k < (i === 4 ? 9 : 6); k++) { const a = R() * TAU, q = r * (0.35 + R() * 0.8), h = d.h + 7 + R() * 5, px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; B.tube([px, h, pz], [px + (R() - 0.5), h + 6, pz + (R() - 0.5)], 0.02, 0.02, 4, '#4a3a92'); G.add(starShape(0.26 + R() * 0.3, 0.3, 0.46, 5, k % 3 ? 'lilac' : 'gold'), null, { pos: [px, h, pz], rot: [(R() - 0.5) * 0.6, R() * TAU, (R() - 0.5) * 0.8] }); } }
+    for (const i of roomsOf(d)) { const [x, z] = roomPos(d, i), r = d.rooms[i][2]; for (let k = 0; k < (i === Z ? 9 : 4); k++) { const a = R() * TAU, q = r * (0.35 + R() * 0.8), h = d.h + 7 + R() * 5, px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q; B.tube([px, h, pz], [px + (R() - 0.5), h + 6, pz + (R() - 0.5)], 0.02, 0.02, 4, '#4a3a92'); G.add(starShape(0.26 + R() * 0.3, 0.3, 0.46, 5, k % 3 ? 'lilac' : 'gold'), null, { pos: [px, h, pz], rot: [(R() - 0.5) * 0.6, R() * TAU, (R() - 0.5) * 0.8] }); } }
   },
   turtle(B, G, d, at, o, R) {
     // 부서진 배: 기운 뱃몸, 갈비뼈, 부러진 돛대와 찢긴 돛
@@ -169,21 +169,22 @@ const SETS = {
   },
   temple(B, G, d, at, o, R) {
     const { pagoda, col } = templeScene(B, G, d, at);
-    for (const [i, a, s] of [[1, 0.9, 1.2], [2, -1.2, 1.0], [3, 2.4, 1.1]]) { const [x, z, r] = [d.x + d.rooms[i][0], d.z + d.rooms[i][1], d.rooms[i][2]]; const q = free(d, i, a); pagoda(x + Math.sin(q) * (r + 4.6), z + Math.cos(q) * (r + 4.6), s); }
-    for (let i = 1; i < 4; i++) for (let k = 0; k < 3; k++) { const q = free(d, i, k * 2.1 + i), r = d.rooms[i][2] + 3.2; col(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 1.4 + R() * 2.6); }
-    // 법당: 우두머리 방 너머
-    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), hall = createStructure('pavilion'); hall.position.set(bx + Math.sin(a) * 27, 3.8, bz + Math.cos(a) * 27); hall.rotation.y = a + PI; hall.scale.setScalar(2.0); o.add(hall);
-    for (const s of [1, -1]) { const g = createStructure('house_tile'); g.position.set(bx + Math.sin(a + s * 0.85) * 30, 3.6, bz + Math.cos(a + s * 0.85) * 30); g.rotation.y = a + s * 0.85 + PI; o.add(g); }
+    for (const [i, a, s] of [[1, 0.8, 1.2], [1, -0.8, 1.2], [2, -1.2, 1.0], [3, 1.2, 1.1], [4, 1.3, 1.0]]) { const [x, z, r] = [d.x + d.rooms[i][0], d.z + d.rooms[i][1], d.rooms[i][2]]; const q = free(d, i, a); pagoda(x + Math.sin(q) * (r + 4.6), z + Math.cos(q) * (r + 4.6), s); }
+    for (const i of roomsOf(d)) for (let k = 0; k < 3; k++) { const q = free(d, i, k * 2.1 + i), r = d.rooms[i][2] + 3.2; col(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 1.4 + R() * 2.6); }
+    // 법당: 세 갈래 길 끝마다 하나씩, 돌부처의 법당이 가장 크다
+    for (const [i, k, off] of [[4, 2.0, 8], [2, 1.35, 8.5], [3, 1.35, 8.5]]) { const [bx, bz] = roomPos(d, i), a = inDir(d, i) + PI, r = d.rooms[i][2] + off, hall = createStructure('pavilion'); hall.position.set(bx + Math.sin(a) * r, 3.8, bz + Math.cos(a) * r); hall.rotation.y = a + PI; hall.scale.setScalar(k); o.add(hall); if (i === 4) for (const s of [1, -1]) { const g = createStructure('house_tile'); g.position.set(bx + Math.sin(a + s * 0.95) * (r + 1), 3.6, bz + Math.cos(a + s * 0.95) * (r + 1)); g.rotation.y = a + s * 0.95 + PI; o.add(g); } }
+    // 마당의 돌바닥: 연꽃 무늬
+    { const [cx, cz] = roomPos(d, 1), y = at(cx, cz) + 0.026; for (const [r0, r1, c] of [[7.6, 7.85, '#c9b892'], [15.4, 15.6, '#b9ab90']]) inlay(B, cx, y, cz, r0, r1, c, 72); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, P = new THREE.Shape(); P.moveTo(0, 0); P.quadraticCurveTo(1.15, 1.7, 0, 3.9); P.quadraticCurveTo(-1.15, 1.7, 0, 0); B.add(new THREE.ShapeGeometry(P, 8).rotateX(-PI / 2).rotateY(PI), i % 2 ? '#cfae9c' : '#c9b48e', { pos: [cx + Math.sin(a) * 3.4, y, cz + Math.cos(a) * 3.4], rot: [0, a, 0] }); } }
     // 연등: 방 위에 걸린 줄
-    for (let i = 1; i <= 4; i++) { const [x, z] = roomPos(d, i), r = d.rooms[i][2], q = inDir(d, i) + PI / 2, y = d.h; for (const s of [-0.55, 0.55]) { const n = 9, p = (t) => [x + Math.sin(q) * (t - 0.5) * r * 1.9 + Math.sin(q + PI / 2) * s * r, y + 6.4 - Math.sin(t * PI) * 1.5, z + Math.cos(q) * (t - 0.5) * r * 1.9 + Math.cos(q + PI / 2) * s * r];
+    for (const i of roomsOf(d)) { const [x, z] = roomPos(d, i), r = d.rooms[i][2], q = inDir(d, i) + PI / 2, y = d.h; for (const s of i === 1 ? [-0.62, 0.62] : [-0.55, 0.55]) { const n = 9, p = (t) => [x + Math.sin(q) * (t - 0.5) * r * 1.9 + Math.sin(q + PI / 2) * s * r, y + 6.4 - Math.sin(t * PI) * 1.5, z + Math.cos(q) * (t - 0.5) * r * 1.9 + Math.cos(q + PI / 2) * s * r];
       for (let k = 0; k < n; k++) { const A = p(k / n), C = p((k + 1) / n); B.tube(A, C, 0.02, 0.02, 4, '#e4cc88'); if (k) { const c = ['#ff7a8a', '#ffd86a', '#8ae0b0', '#ffa0d0'][k % 4]; G.orb(0.24, c, { pos: [A[0], A[1] - 0.3, A[2]], scale: [1, 0.85, 1] }, 9, 6); B.box(0.05, 0.3, 0.02, c, { pos: [A[0], A[1] - 0.68, A[2]] }); } }
       for (const t of [0, 1]) { const A = p(t); B.cyl(0.1, 0.13, A[1] - y + 0.6, 6, '#8c5c3e', { pos: [A[0], (A[1] + y - 0.6) / 2, A[2]] }); } } }
   },
   palace(B, G, d, at, o, R) {
     // 용기둥: 방 둘레에 선 높은 기둥과 휘감은 용
     const pillar = (x, z, h) => { const y = at(x, z) - 0.6; B.cyl(1.3, 1.6, 0.8, 10, '#e8dcc2', { pos: [x, y + 0.4, z] }); B.cyl(0.62, 0.72, h, 12, '#d8efe6', { pos: [x, y + 0.8 + h / 2, z] }); B.cyl(1.1, 0.7, 0.5, 10, '#f2c650', { pos: [x, y + 1.0 + h, z] }); const pts = []; for (let i = 0; i <= 34; i++) { const t = i / 34, q = t * TAU * 2.4; pts.push({ p: [x + Math.sin(q) * 0.86, y + 1 + t * (h - 1), z + Math.cos(q) * 0.86], r: 0.24 * (0.5 + Math.sin(Math.min(1, t * 1.15) * PI) * 0.6) + 0.03, col: i % 2 ? '#2f9a9a' : '#46b8a8' }); } B.sweep(pts, { seg: 7, capStart: 'round', capEnd: 'round' }); const e = pts.at(-1).p; B.orb(0.36, '#46b8a8', { pos: e, scale: [1, 0.8, 1.3] }, 10, 7); for (const s of [1, -1]) { G.orb(0.07, '#ffe27a', { pos: [e[0] + s * 0.2, e[1] + 0.12, e[2] + 0.3] }, 6, 4); B.tube([e[0] + s * 0.16, e[1] + 0.2, e[2] - 0.1], [e[0] + s * 0.3, e[1] + 0.62, e[2] - 0.35], 0.06, 0.02, 5, '#fff0c8'); } G.orb(0.26, '#c8fbff', { pos: [x, y + 1.6 + h, z] }, 10, 7); };
-    for (let i = 1; i <= 4; i++) for (const k of i === 4 ? [0.6, -0.6, 2.2, -2.2] : [1.3, -1.7]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 2.6; pillar(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 5.5 + R() * 1.6); }
-    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), hall = createStructure('pavilion'); hall.position.set(bx + Math.sin(a) * 27, 2.0, bz + Math.cos(a) * 27); hall.rotation.y = a + PI; hall.scale.setScalar(2.1); o.add(hall);
+    for (const i of roomsOf(d)) for (const k of i === d.boss.room ? [0.6, -0.6, 2.2, -2.2] : i < 6 ? [1.5] : [1.3, -1.7]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 2.6; pillar(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 5.5 + R() * 1.6); }
+    const [bx, bz] = roomPos(d, d.boss.room), a = view(d, d.boss.room), hall = createStructure('pavilion'); hall.position.set(bx + Math.sin(a) * 27.5, 2.0, bz + Math.cos(a) * 27.5); hall.rotation.y = a + PI; hall.scale.setScalar(2.1); o.add(hall);
     // 거대한 조개와 바위
     for (let i = 0; i < 26; i++) { const q = R() * TAU, r = 40 + R() * 70, x = d.x + Math.sin(q) * r, z = d.z + Math.cos(q) * r; const e = dunEdge(d, x, z); if (e < 6 || e > 34) continue; rockBlob(B, { p: [x, -1.5, z], r: 2.4 + R() * 3, s: [1, 0.8 + R() * 0.9, 1], seed: i, c0: '#2f6478', c1: '#7fb8b8', detail: 1 }); if (i % 2) for (let k = 0; k < 4; k++) { const t = R() * TAU, h = 2 + R() * 3; B.tube([x + Math.sin(t) * 1.4, 0, z + Math.cos(t) * 1.4], [x + Math.sin(t) * 2.4, h, z + Math.cos(t) * 2.4], 0.3, 0.12, 6, k % 2 ? '#ff8a80' : '#c87ad0'); } }
   },
@@ -191,13 +192,13 @@ const SETS = {
     // 굴뚝 가마, 쇠사슬, 거대한 모루
     const chimney = (x, z, h) => { const y = -1; B.lathe([[0, 0], [2.6, 0], [2.2, h * 0.3], [1.4, h * 0.62], [1.1, h], [1.35, h + 0.1], [1.35, h + 0.5], [0.9, h + 0.5]], 9, '#5a4a4c', { pos: [x, y, z] }); for (const k of [0.16, 0.4, 0.75]) B.add(new THREE.TorusGeometry(lerp3(k), 0.13, 5, 18), '#3a3e4a', { pos: [x, y + h * k, z], rot: [PI / 2, 0, 0] }); G.cyl(0.85, 0.85, 0.1, 9, '#ff8a2a', { pos: [x, y + h + 0.46, z] }); for (let i = 0; i < 4; i++) { const q = i * 1.6 + x; G.box(0.5, 0.7, 0.1, '#ff6a1a', { pos: [x + Math.sin(q) * 2.05, y + h * 0.32, z + Math.cos(q) * 2.05], rot: [0, q, 0] }); } };
     const lerp3 = (k) => (k < 0.3 ? 2.6 - k * 1.4 : k < 0.62 ? 2.2 - (k - 0.3) * 2.5 : 1.4 - (k - 0.62) * 0.7);
-    for (let i = 1; i <= 4; i++) for (const k of [1.1, -1.4]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 6.5; chimney(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 7 + R() * 5); }
-    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), ax = bx + Math.sin(a) * 26, az = bz + Math.cos(a) * 26, q = (x, y, z) => [ax + Math.cos(a) * x + Math.sin(a) * z, y, az - Math.sin(a) * x + Math.cos(a) * z], bx2 = (w, h, t, c, x, y, z) => B.box(w, h, t, c, { pos: q(x, y, z), rot: [0, a, 0] });
+    for (const i of roomsOf(d)) for (const k of [1.1, -1.4]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 6.5; chimney(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 7 + R() * 5); }
+    const [bx, bz] = roomPos(d, 3), a = view(d, 3), ax = bx + Math.sin(a) * 21, az = bz + Math.cos(a) * 21, q = (x, y, z) => [ax + Math.cos(a) * x + Math.sin(a) * z, y, az - Math.sin(a) * x + Math.cos(a) * z], bx2 = (w, h, t, c, x, y, z) => B.box(w, h, t, c, { pos: q(x, y, z), rot: [0, a, 0] });
     bx2(9, 3.4, 5, '#454a58', 0, 1.6, 0); bx2(5.5, 3, 3.4, '#525866', 0, 4.6, 0); bx2(13, 2.8, 5, '#6b7284', 0, 7.4, 0); bx2(13.2, 0.3, 5.2, '#949db0', 0, 8.85, 0); G.box(6, 0.2, 1.1, '#ff7a2a', { pos: q(0, 9.05, 0), rot: [0, a, 0] });
     // 쇳물 폭포가 걸린 검은 벼랑
     for (let i = 0; i < 22; i++) { const t = R() * TAU, r = 45 + R() * 70, x = d.x + Math.sin(t) * r, z = d.z + Math.cos(t) * r, e = dunEdge(d, x, z); if (e < 8 || e > 40) continue; const h = 5 + R() * 12, w = 2.4 + R() * 3; B.cone(w, h, 6, '#3c333a', { pos: [x, h / 2 - 2, z], rot: [0, R() * 3, (R() - 0.5) * 0.2] }); B.cone(w * 0.7, h * 0.66, 5, '#54464c', { pos: [x + w * 0.5, h * 0.3 - 2, z + w * 0.4], rot: [0, R() * 3, 0.1] }); if (i % 2) G.box(0.3, h * 0.5, 0.2, '#ff7a2a', { pos: [x - w * 0.42, h * 0.24 - 1.4, z], rot: [0, 0, -0.3] }); }
     // 방 위를 가로지르는 쇠사슬
-    for (let i = 1; i <= 4; i++) { const [x, z] = roomPos(d, i), r = d.rooms[i][2] + 5, t = inDir(d, i) + 1.4, n = 26; for (let k = 0; k < n; k++) { const u = k / (n - 1) - 0.5, y = d.h + 8.5 - Math.cos(u * PI) * 2.4; B.add(new THREE.TorusGeometry(0.3, 0.085, 4, 9), '#4a4f5c', { pos: [x + Math.sin(t) * u * 2 * r, y, z + Math.cos(t) * u * 2 * r], rot: [k % 2 ? PI / 2 : 0, t + PI / 2, 0], order: 'YXZ' }); } }
+    for (const i of roomsOf(d)) { const [x, z] = roomPos(d, i), r = d.rooms[i][2] + 5, t = inDir(d, i) + 1.4, n = 26; for (let k = 0; k < n; k++) { const u = k / (n - 1) - 0.5, y = d.h + 8.5 - Math.cos(u * PI) * 2.4; B.add(new THREE.TorusGeometry(0.3, 0.085, 4, 9), '#4a4f5c', { pos: [x + Math.sin(t) * u * 2 * r, y, z + Math.cos(t) * u * 2 * r], rot: [k % 2 ? PI / 2 : 0, t + PI / 2, 0], order: 'YXZ' }); } }
   },
   fortress(B, G, d, at, o, R) {
     const snow = '#f4f9ff';
@@ -215,18 +216,26 @@ const SETS = {
     const flag = (x, z, yaw, c) => { const y = at(x, z) - 0.3; B.cyl(0.07, 0.09, 6.4, 6, '#4a3a34', { pos: [x, y + 3.2, z] }); B.cone(0.14, 0.4, 6, '#c8d2de', { pos: [x, y + 6.55, z] }); const n = 7; for (let i = 0; i < n; i++) { const t = i / n, w = 0.27, l = 1.5 - t * 0.5 - (i % 2) * 0.22, a = yaw + Math.sin(t * 5) * 0.22; B.box(w, l, 0.04, c, { pos: [x + Math.cos(a) * (0.2 + i * w), y + 6.0 - l / 2 - t * 0.22, z - Math.sin(a) * (0.2 + i * w)], rot: [0, a, 0], color2: '#e8eef6' }); } };
     // 얼음 벼랑
     const crag = (x, z, h, w, i) => { rockBlob(B, { p: [x, -1.2, z], r: w * 1.25, s: [1.1, 0.7, 1], seed: i, c0: '#4c5b74', c1: '#8b9cb4', detail: 1 }); for (let k = 0; k < 4; k++) { const a = i * 1.7 + k * 1.9, r = k ? w * 0.7 : 0, hh = h * (k ? 0.4 + ((i * 7 + k * 3) % 5) * 0.09 : 1), ww = w * (k ? 0.42 : 0.66), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; B.cyl(ww * 0.62, ww, hh * 0.7, 6, '#4f8fc0', { pos: [px, hh * 0.35 - 1.5, pz], rot: [Math.cos(a) * r * 0.05, a, -Math.sin(a) * r * 0.05], color2: '#b4e2fa' }); B.cone(ww * 0.62, hh * 0.45, 6, '#c8ecff', { pos: [px + Math.sin(a) * r * 0.1, hh * 0.9 - 1.5, pz + Math.cos(a) * r * 0.1], rot: [Math.cos(a) * r * 0.05, a, -Math.sin(a) * r * 0.05], color2: '#ffffff' }); } B.orb(w * 0.9, snow, { pos: [x + w * 0.5, -0.4, z + w * 0.4], scale: [1.4, 0.5, 1.2] }, 9, 5); };
-    for (let i = 1; i <= 4; i++) for (const k of i === 4 ? [0.8, -0.8] : [1.35, -1.6]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 4.4; tower(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 5 + R() * 1.6, q + PI); }
-    for (let i = 0; i <= 4; i++) for (let k = 0; k < (i ? 4 : 2); k++) { const q = free(d, i, k * 1.57 + i * 0.6), r = d.rooms[i][2] + 1.9; flag(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 0.5, ['#2f4f86', '#8f2f38', '#d8dfe8'][(i + k) % 3]); }
+    for (const i of roomsOf(d)) for (const k of i === d.boss.room ? [0.8, -0.8] : i % 2 ? [1.35] : [-1.6]) { const q = free(d, i, inDir(d, i) + PI + k), r = d.rooms[i][2] + 4.4; tower(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 5 + R() * 1.6, q + PI); }
+    for (let i = 0; i < d.rooms.length; i++) for (let k = 0; k < (i ? 3 : 2); k++) { const q = free(d, i, k * 1.57 + i * 0.6), r = d.rooms[i][2] + 1.9; flag(d.x + d.rooms[i][0] + Math.sin(q) * r, d.z + d.rooms[i][1] + Math.cos(q) * r, 0.5, ['#2f4f86', '#8f2f38', '#d8dfe8'][(i + k) % 3]); }
     // 우두머리 방 너머의 큰 문루
-    const [bx, bz] = roomPos(d, 4), a = outDir(d, 4), wall = (s) => { const c = [bx + Math.sin(a) * 27 + Math.cos(a) * s, bz + Math.cos(a) * 27 - Math.sin(a) * s]; return c; };
+    const [bx, bz] = roomPos(d, d.boss.room), a = view(d, d.boss.room), wall = (s) => { const c = [bx + Math.sin(a) * 29 + Math.cos(a) * s, bz + Math.cos(a) * 29 - Math.sin(a) * s]; return c; };
     for (const s of [-13, -8.4, 8.4, 13]) { const [x, z] = wall(s); B.box(4.8, 9.6, 4, '#6d7b92', { pos: [x, 3, z], rot: [0, a, 0], color2: '#93a1b6' }); for (const t of [-1.5, 0, 1.5]) B.box(1, 0.9, 4.1, '#8794aa', { pos: [x + Math.cos(a) * t, 8.2, z - Math.sin(a) * t], rot: [0, a, 0] }); B.orb(2.5, snow, { pos: [x, 8.5, z], scale: [1, 0.24, 0.85] }, 10, 5); }
     { const [x, z] = wall(0); B.box(12.2, 3, 4, '#6d7b92', { pos: [x, 6.4, z], rot: [0, a, 0], color2: '#93a1b6' }); B.box(5.6, 6.4, 1.2, '#4a2f2c', { pos: [x, 2.2, z], rot: [0, a, 0] }); const hall = createStructure('pavilion'); hall.position.set(x, 7.8, z); hall.rotation.y = a + PI; hall.scale.set(2.2, 1.7, 1.5); o.add(hall); }
     // 성 밖의 얼음 벼랑들
     for (let i = 0; i < 46; i++) { const t = R() * TAU, r = 30 + R() * 90, x = d.x + Math.sin(t) * r, z = d.z + Math.cos(t) * r, e = dunEdge(d, x, z); if (e < 9 || e > 44) continue; crag(x, z, 6 + R() * 13, 2.2 + R() * 2.4, i); }
     // 방 안의 쌓인 눈과 부러진 창
-    for (let i = 1; i <= 4; i++) for (let k = 0; k < 7; k++) { const q = R() * TAU, r = d.rooms[i][2] - 0.4 - R() * 1.2, x = d.x + d.rooms[i][0] + Math.sin(q) * r, z = d.z + d.rooms[i][1] + Math.cos(q) * r; if (dunEdge(d, x, z) < -1.9) continue; B.orb(0.8 + R() * 0.5, snow, { pos: [x, d.h - 0.05, z], scale: [1.5, 0.42, 1.2], rot: [0, q, 0] }, 9, 5); if (k % 2) { B.cyl(0.035, 0.035, 1.7, 5, '#7a5a40', { pos: [x, d.h + 0.7, z], rot: [0.3, q, 0.35] }); B.cone(0.08, 0.3, 4, '#c8d2de', { pos: [x - 0.3, d.h + 1.55, z + 0.24], rot: [0.3, q, 0.35] }); } }
+    for (const i of roomsOf(d)) for (let k = 0; k < 6; k++) { const q = R() * TAU, r = d.rooms[i][2] - 0.4 - R() * 1.2, x = d.x + d.rooms[i][0] + Math.sin(q) * r, z = d.z + d.rooms[i][1] + Math.cos(q) * r; if (dunEdge(d, x, z) < -1.9) continue; B.orb(0.8 + R() * 0.5, snow, { pos: [x, d.h - 0.05, z], scale: [1.5, 0.42, 1.2], rot: [0, q, 0] }, 9, 5); if (k % 2) { B.cyl(0.035, 0.035, 1.7, 5, '#7a5a40', { pos: [x, d.h + 0.7, z], rot: [0.3, q, 0.35] }); B.cone(0.08, 0.3, 4, '#c8d2de', { pos: [x - 0.3, d.h + 1.55, z + 0.24], rot: [0.3, q, 0.35] }); } }
   },
 };
+// 방 i 에서 가장 멀리 트인 쪽(길도 방도 없는 쪽)
+function view(d, i) {
+  let best = 0, bd = -1e9; const [x, z] = roomPos(d, i), r = d.rooms[i][2];
+  for (let k = 0; k < 48; k++) { const a = (k / 48) * TAU; let m = 1e9; for (const q of [5, 12, 20, 30]) for (const s of [-0.24, 0, 0.24]) m = Math.min(m, dunEdge(d, x + Math.sin(a + s) * (r + q), z + Math.cos(a + s) * (r + q)) - q * 0.5); if (m > bd) { bd = m; best = a; } }
+  return best;
+}
+// 일이 있는 방들(들머리 빼고)
+const roomsOf = (d) => d.rooms.map((_, i) => i).slice(1);
 // 길이 나지 않은 쪽으로 각도를 비킨다
 function free(d, i, a) {
   for (let k = 0; k < 24; k++) { const q = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.27, r = d.rooms[i][2]; if (dunEdge(d, d.x + d.rooms[i][0] + Math.sin(q) * (r + 3.5), d.z + d.rooms[i][1] + Math.cos(q) * (r + 3.5)) > 2.6) return q; }
@@ -234,14 +243,15 @@ function free(d, i, a) {
 }
 
 // ---------------------------------------------------------------- 짓기
+const CELL = 30;
 export class DungeonScene {
   constructor(world, id, groundAt) {
     const d = DUNGEONS[id], R = rng(77 + d.lv), g = (this.group = new THREE.Group());
     this.world = world; this.d = d; this.t = 0; this.mats = [];
     g.name = 'dungeon';
     const mat = fadeMaterial(baseMaterial()), line = propOutline({ thick: 0.02 }), glow = fadeMaterial(glowMaterial());
-    const mesh = (B, G, inst) => {
-      const b = B.build(), l = G.build(), out = [];
+    const mesh = (b, l, inst) => {
+      const out = [];
       for (const [geo, m, sh] of [[b, mat, true], [l, glow, false]]) {
         if (!geo) continue;
         const o = inst ? new THREE.InstancedMesh(geo, m, inst.length) : new THREE.Mesh(geo, m);
@@ -263,13 +273,19 @@ export class DungeonScene {
     };
     const off = 0.75;
     for (const [rx, rz, r] of d.rooms) { const cnt = Math.round((TAU * (r + off)) / 2), len = (TAU * (r + off)) / cnt + 0.06; for (let i = 0; i < cnt; i++) { const a = (i / cnt) * TAU; put(d.x + rx + Math.sin(a) * (r + off), d.z + rz + Math.cos(a) * (r + off), a, len); } }
-    for (let i = 0; i + 1 < d.rooms.length; i++) {
-      const a = d.rooms[i], b = d.rooms[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, w = DUNGEON.hall + off, cnt = Math.round(L / 2);
+    d.links.forEach((l, li) => {
+      const a = d.rooms[l[0]], b = d.rooms[l[1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, w = linkWidth(d, li) + off, cnt = Math.round(L / 2);
       for (let k = 0; k < cnt; k++) for (const sd of [1, -1]) { const t = ((k + 0.5) / cnt) * L; put(d.x + a[0] + ux * t + uz * sd * w, d.z + a[1] + uz * t - ux * sd * w, Math.atan2(uz * sd, -ux * sd), L / cnt + 0.06); }
-    }
-    slots.forEach((list, k) => { if (!list.length) return; const B = new Builder(), G = new Builder(); kinds[k](B, G); mesh(B, G, list); });
+    });
+    // 담은 구역마다 따로 묶는다: 등 뒤나 먼 곳은 그리지 않고, 테두리 선은 가까운 데만 긋는다
+    this.cells = new Map();
+    slots.forEach((list, k) => {
+      if (!list.length) return; const B = new Builder(), G = new Builder(), by = new Map(); kinds[k](B, G); const b = B.build(), l = G.build();
+      for (const mm of list) { const cx = Math.floor((mm.elements[12] - d.x) / CELL), cz = Math.floor((mm.elements[14] - d.z) / CELL), key = cx * 99 + cz; if (!by.has(key)) by.set(key, { x: d.x + (cx + 0.5) * CELL, z: d.z + (cz + 0.5) * CELL, l: [] }); by.get(key).l.push(mm); }
+      for (const [key, c] of by) { let e = this.cells.get(key); if (!e) this.cells.set(key, (e = { x: c.x, z: c.z, os: [] })); e.os.push(...mesh(b, l, c.l)); }
+    });
     // ---- 큰 볼거리
-    { const B = new Builder(), G = new Builder(); SETS[id](B, G, d, (x, z) => Math.max(groundAt(x, z), -0.5), g, R); mesh(B, G); }
+    { const B = new Builder(), G = new Builder(); SETS[id](B, G, d, (x, z) => Math.max(groundAt(x, z), -0.5), g, R); mesh(B.build(), G.build()); }
     this[id]?.(g, R, groundAt);
     this.windows = []; g.traverse((o) => { if (o.userData.lamp) this.windows.push(o.material); });
     for (const w of new Set(this.windows)) if (!world.lamps.includes(w)) world.lamps.push(w);
@@ -316,8 +332,8 @@ export class DungeonScene {
       make((B, G) => { G.add(starShape(0.26, 0.32, 0.46, 5, 'gold')); }),
       make((B, G) => { G.add(starShape(0.18, 0.32, 0.46, 5, 'blue')); }),
     ];
-    const N = 15, mats = [fadeMaterial(baseMaterial()), fadeMaterial(glowMaterial())];
-    this.floats = kinds.map((geos, k) => ({ k, os: geos.map((geo, j) => { if (!geo) return null; const o = new THREE.InstancedMesh(geo, mats[j], N); o.frustumCulled = false; g.add(o); return o; }).filter(Boolean), list: Array.from({ length: N }, () => { const i = 1 + Math.floor(R() * 4), [x, z] = roomPos(d, i), a = R() * TAU, r = d.rooms[i][2] * (0.5 + R() * 0.75); return { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, y: d.h + 3.4 + R() * 6, w: 0.12 + R() * 0.2, o: R() * 9, s: 0.8 + R() * 0.7, t: R() * TAU }; }) }));
+    const N = 22, mats = [fadeMaterial(baseMaterial()), fadeMaterial(glowMaterial())];
+    this.floats = kinds.map((geos, k) => ({ k, os: geos.map((geo, j) => { if (!geo) return null; const o = new THREE.InstancedMesh(geo, mats[j], N); o.frustumCulled = false; g.add(o); return o; }).filter(Boolean), list: Array.from({ length: N }, () => { const i = 1 + Math.floor(R() * (d.rooms.length - 1)), [x, z] = roomPos(d, i), a = R() * TAU, r = d.rooms[i][2] * (0.5 + R() * 0.75); return { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, y: d.h + 3.4 + R() * 6, w: 0.12 + R() * 0.2, o: R() * 9, s: 0.8 + R() * 0.7, t: R() * TAU }; }) }));
     this._float();
   }
   _float() { const t = this.t; for (const { os, list } of this.floats) { list.forEach((c, i) => { _e.set(Math.sin(t * c.w + c.o) * 0.5, c.t + t * c.w * 0.7, Math.cos(t * c.w * 1.3 + c.o) * 0.45); _m.compose(_p.set(c.x + Math.sin(t * c.w * 0.6 + c.o) * 1.4, c.y + Math.sin(t * c.w * 1.6 + c.o * 2) * 0.7, c.z + Math.cos(t * c.w * 0.5 + c.o) * 1.4), _q.setFromEuler(_e), _s.setScalar(c.s)); for (const o of os) o.setMatrixAt(i, _m); }); for (const o of os) o.instanceMatrix.needsUpdate = true; } }
@@ -327,20 +343,24 @@ export class DungeonScene {
   palace(g, R) {
     const d = this.d, B = new Builder();
     B.orb(0.3, '#ffffff', { scale: [0.38, 0.62, 1.3] }, 9, 6); B.cone(0.2, 0.34, 4, '#ffffff', { pos: [0, 0, -0.5], rot: [PI / 2, 0, 0], scale: [0.4, 1, 1] }); B.orb(0.045, '#20303a', { pos: [0.09, 0.05, 0.24] }, 5, 4); B.orb(0.045, '#20303a', { pos: [-0.09, 0.05, 0.24] }, 5, 4);
-    const geo = B.build(), N = 60, fish = new THREE.InstancedMesh(geo, baseMaterial(), N), cols = ['#ff9a4a', '#ffd84a', '#6ad0ff', '#ff7a9a', '#f4f4ff'].map((c) => new THREE.Color(c));
+    const geo = B.build(), N = 90, fish = new THREE.InstancedMesh(geo, baseMaterial(), N), cols = ['#ff9a4a', '#ffd84a', '#6ad0ff', '#ff7a9a', '#f4f4ff'].map((c) => new THREE.Color(c));
     fish.frustumCulled = false; g.add(fish);
-    this.fish = { o: fish, list: [...Array(N)].map((_, i) => { const s = i % 6, [x, z] = roomPos(d, 1 + (s % 4)); fish.setColorAt(i, cols[s % 5]); return { x: x + Math.sin(s * 2) * 4, z: z + Math.cos(s * 2) * 4, r: 7 + s * 1.6, y: d.h + 4.2 + (s % 3) * 1.3, w: (s % 2 ? 1 : -1) * (0.16 + s * 0.02), a: (i / 6) * 0.13 + s, k: 0.7 + R() * 0.6, o: R() * 9, d: (R() - 0.5) * 1.8 }; }) };
+    this.fish = { o: fish, list: [...Array(N)].map((_, i) => { const s = i % 10, [x, z] = roomPos(d, [6, 7, 8, 9, 9, 1, 3, 5, 6, 7][s]); fish.setColorAt(i, cols[s % 5]); return { x: x + Math.sin(s * 2) * 4, z: z + Math.cos(s * 2) * 4, r: 6 + (s % 5) * 1.7, y: d.h + 4.2 + (s % 3) * 1.3, w: (s % 2 ? 1 : -1) * (0.16 + s * 0.02), a: (i / 10) * 0.13 + s, k: 0.7 + R() * 0.6, o: R() * 9, d: (R() - 0.5) * 1.8 }; }) };
     // 빛줄기
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 v; varying float s; void main(){ v = uv; s = instanceMatrix[3].x + instanceMatrix[3].z; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform float t; varying vec2 v; varying float s; void main(){ float a = smoothstep(0.0, 0.5, v.x) * smoothstep(1.0, 0.5, v.x) * smoothstep(0.0, 0.35, v.y) * smoothstep(1.0, 0.6, v.y); a *= 0.55 + 0.45 * sin(t * 0.7 + s); gl_FragColor = vec4(vec3(0.5, 0.9, 1.0) * a * 0.16, 1.0); }' });
-    const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, 34), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (let i = 0; i < 34; i++) { const [x, z] = roomPos(d, 1 + (i % 4)), a = R() * TAU, r = R() * 15; m.compose(new THREE.Vector3(x + Math.sin(a) * r, d.h + 7, z + Math.cos(a) * r), q.setFromEuler(e.set(0.1, R() * PI, 0.26)), new THREE.Vector3(2 + R() * 3, 18, 1)); beams.setMatrixAt(i, m); }
+    const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, 46), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < 46; i++) { const [x, z] = roomPos(d, 1 + (i % 9)), a = R() * TAU, r = R() * 13; m.compose(new THREE.Vector3(x + Math.sin(a) * r, d.h + 7, z + Math.cos(a) * r), q.setFromEuler(e.set(0.1, R() * PI, 0.26)), new THREE.Vector3(2 + R() * 3, 18, 1)); beams.setMatrixAt(i, m); }
     beams.frustumCulled = false; beams.renderOrder = 7; g.add(beams); this.mats.push(mat); this.beams = mat;
   }
 
   // 틀마다: 물고기 떼가 돈다
   update(dt) {
     this.t += dt;
+    if ((this.tick = (this.tick || 0) - dt) < 0) {
+      this.tick = 0.3; const c = this.world.camera.position, low = this.world.quality === 'low', near = low ? 30 : 58, far = low ? 78 : 130;
+      for (const e of this.cells.values()) { const q = Math.hypot(e.x - c.x, e.z - c.z) - CELL * 0.7; for (const o of e.os) o.visible = q < (o.userData.outline ? near : far); }
+    }
     if (this.beams) this.beams.uniforms.t.value = this.t;
     if (this.clouds) this._drift();
     if (this.floats) this._float();

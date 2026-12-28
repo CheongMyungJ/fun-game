@@ -714,7 +714,7 @@ export class PlayerController {
     if (on && state.run?.bimu) { events.emit('sys', { text: '비무장에서는 제 손으로 겨룹니다.', kind: 'info' }); on = false; }
     if (on && (this.game.hands || state.room)) on = false;
     if (on && this.ent.beast && this.ent.beast !== 'beom') { events.emit('sys', { text: '이 몸으로는 싸울 수 없습니다. 범이나 사람의 모습으로 하세요.', kind: 'info' }); on = false; }
-    if (on && state.carry) { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
+    if (on && state.carry && state.carry.k !== 'ember') { events.emit('sys', { text: '짐을 든 동안에는 자동사냥을 할 수 없습니다.', kind: 'warn' }); on = false; }
     if (on) this.game.nav.stop();
     state.auto = !!on;
     this.autoTarget = null;
@@ -752,7 +752,7 @@ export class PlayerController {
     out.move = null; out.attack = false; out.skill = null;
     if (this.gather || this.fishing) return out;
     if (this.game.mare.auto(this, out) || this.game.jine.auto(this, out)) return out;
-    if (this.game.dun.stage?.auto(this, out)) return out;
+    if (this.game.dun.stage?.auto(this, out) || this.game.dun.run?.auto(this, out)) return out;
 
     // 돌풍이 불기 전에 가까운 바위 뒤로 피한다
     const gale = this.game.dangers.find((d) => d.shape.shape === 'gale');

@@ -38,7 +38,7 @@ export const dayMul = (nth) => DUNGEON.dayMul[Math.min(nth, DUNGEON.dayMul.lengt
 
 export const DUNGEONS = {
   temple: {
-    name: '잊힌 절터', color: '#c8a24a', lv: 12, minLv: 10, mare: 42, x: 420, z: -420, h: 5, mood: 'temple',
+    name: '잊힌 절터', color: '#c8a24a', lv: 12, minLv: 10, mare: 42, x: 470, z: -424, h: 5, mood: 'temple',
     desc: '안개 바다에 잠긴 옛 절. 돌부처 하나가 아직도 빈 법당을 지킨다고 합니다.',
     shape: '마당과 세 법당', tip: '세 법당을 원하는 차례로. 두 곳이면 돌미륵을 깨울 수 있고, 세 곳을 다 풀면 더 쉬워지고 보물도 늘어납니다',
     rooms: [[0, 84, 8], [0, 38, 20], [-48, 14, 14], [48, 14, 14], [0, -34, 17]],
@@ -52,7 +52,7 @@ export const DUNGEONS = {
     boss: { room: 1, kind: 'boss', m: 'mireuk' },
   },
   palace: {
-    name: '가라앉은 용궁', color: '#3ac0c8', lv: 18, minLv: 16, mare: 43, x: -440, z: -440, h: 3.2, mood: 'palace',
+    name: '가라앉은 용궁', color: '#3ac0c8', lv: 18, minLv: 16, mare: 43, x: -462, z: -448, h: 3.2, mood: 'palace',
     desc: '용왕이 떠난 뒤 물에 잠긴 궁궐. 새우와 게 병졸들은 주인이 돌아온 줄만 압니다.',
     shape: '쫓아오는 물과 갈림길', tip: '뒤에서 차오르는 물을 피해 달리고, 조개밭과 물종 가운데 한 길을 고르세요. 고른 길마다 우두머리와 싸울 때 얻는 도움이 다릅니다',
     rooms: [[-84, 58, 8], [-58, 36, 9], [-68, 0, 8], [-44, -30, 9], [-12, -10, 8], [-22, 28, 9], [16, 46, 13], [54, 58, 14], [22, 4, 14.5], [66, 4, 19.5]],
@@ -66,7 +66,7 @@ export const DUNGEONS = {
     boss: { room: 9, kind: 'boss', m: 'jara' },
   },
   forge: {
-    name: '저승 대장간', color: '#ff7a3a', lv: 25, minLv: 23, mare: 44, x: 420, z: 440, h: 5, mood: 'forge',
+    name: '저승 대장간', color: '#ff7a3a', lv: 25, minLv: 23, mare: 44, x: 476, z: 482, h: 5, mood: 'forge',
     desc: '저승의 쇠를 벼리던 곳. 쇠란 쇠는 모조리 먹어 치우는 짐승이 자리를 잡았습니다.',
     shape: '섬 셋을 오가는 큰 용광로', tip: '불씨 나르기, 풀무 밟기, 쇳물 수문 열기를 오가며 식기 전에 용광로를 백까지 달구세요. 찬물을 진 야차를 먼저 막아야 합니다',
     rooms: [[0, 66, 8], [0, 8, 20], [-54, 28, 13.5], [0, -52, 13.5], [54, 28, 13.5]],
@@ -85,7 +85,7 @@ export const DUNGEONS = {
     boss: { room: 1, kind: 'titan', m: 'geobuk' },
   },
   fortress: {
-    name: '얼어붙은 산성', color: '#7ac8f0', lv: 35, minLv: 33, mare: 46, x: 436, z: -1212, h: 6, mood: 'fortress',
+    name: '얼어붙은 산성', color: '#7ac8f0', lv: 35, minLv: 33, mare: 46, x: 484, z: -1212, h: 6, mood: 'fortress',
     desc: '하룻밤 사이에 군사와 함께 통째로 얼어붙은 북쪽 끝의 산성. 성벽 위에서 아직도 북소리가 들립니다.',
     shape: '화차를 밀고 가는 외길', tip: '곁에 있어야 화차가 굴러가고, 요괴가 붙으면 멈춥니다. 얼음벽은 화차로 쏘고, 돌풍이 불면 화차 뒤로 숨으세요',
     rooms: [[-72, 48, 8], [-44, 32, 12], [-8, 50, 11], [30, 38, 12], [58, 8, 11], [34, -26, 13], [-16, -48, 21]],
@@ -106,7 +106,7 @@ export const DUNGEONS = {
   },
   // 방 1~9 는 석 줄 석 칸의 미로다. 어느 길이 뚫리고 어느 방에 무엇이 있는지는 들어갈 때마다 다르다(server/game/dunrooms.js)
   night: {
-    name: '밤의 뱃속', color: '#8a7aff', lv: 50, minLv: 47, hard: 53, mare: 54, x: 436, z: -2200, h: 4, mood: 'night',
+    name: '밤의 뱃속', color: '#8a7aff', lv: 50, minLv: 47, hard: 53, mare: 54, x: 486, z: -2200, h: 4, mood: 'night',
     desc: '어둑시니가 삼킨 것들이 가라앉아 있는 곳. 별도 등불도 여기서는 제 빛을 잊습니다.',
     shape: '들어갈 때마다 바뀌는 미로', tip: '숨은 별등 셋을 찾아 밝히세요. 어둠을 떠도는 그림자는 쓰러지지 않으니, 별등이 켜진 방으로 달아나야 합니다',
     rooms: [[0, 84, 8], [-37, 50, 13], [0, 50, 13], [37, 50, 13], [-37, 12, 13], [0, 12, 13], [37, 12, 13], [-37, -26, 13], [0, -26, 13], [37, -26, 13], [0, -72, 21]],

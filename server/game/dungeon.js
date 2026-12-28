@@ -77,7 +77,7 @@ function enter(world, run, mem, p) {
   recalc(p);
   world.sendStats(p);
   world.send(p, { t: 'dun', s: 'in', d: run.dun.id, hard: run.hard, cu: run.curse || undefined, lv: run.lv, open: run.open, room: run.room, step: run.step, to: run.to, lives: run.lives, at: run.startAt, end: run.endAt, m: run.mem.map((x) => x.name) });
-  if (run.goal) world.send(p, { t: 'dun', s: 'goal', ...run.goal });
+  if (run.goal) world.send(p, { t: 'dun', s: 'goal', room: run.room, st: onStage(run), ...run.goal });
   if (run.tt) titan.sync(world, run, p);
   if (run.sky) sky.sync(world, run, p);
   if (run.st && !run.st.done) STAGE[run.st.def.kind].sync?.(world, run, run.st, p);
@@ -96,11 +96,12 @@ export function prop(world, run, type, x, z, o = {}) {
 export function gate(world, run, k, type = 'gate') { const g = gatePos(run.dun, k); return (run.gates[k] ||= prop(world, run, type, g.x, g.z, { r: g.r, wide: run.dun.links[k][2] || undefined })); }
 export function openLink(world, run, k) { run.open |= 1 << k; if (run.gates[k] && !run.gates[k].gone) setProp(world, run.gates[k], 1); }
 export function shutLink(world, run, k) { run.open &= ~(1 << k); setProp(world, gate(world, run, k), 0); }
+const onStage = (run) => (run.st && !run.st.done ? 1 : 0);
 // 바뀐 길과 갈 곳을 모두에게 알린다. txt 가 있으면 크게 띄운다
-export const route = (world, run, txt) => say(world, run, { s: 'open', open: run.open, room: run.room, step: run.step, to: run.to, txt });
+export const route = (world, run, txt) => say(world, run, { s: 'open', st: onStage(run), open: run.open, room: run.room, step: run.step, to: run.to, txt });
 export function drop(world, run, e) { if (!e) return; run.props.delete(e); world.sendNear(e, { t: 'leave', ids: [e.id] }); removePawn(world, e); }
 // 할 일을 알린다: { txt, n, of, until, sub }
-export function goal(world, run, g) { run.goal = g; say(world, run, { s: 'goal', ...g }); }
+export function goal(world, run, g) { run.goal = g; say(world, run, { s: 'goal', room: run.room, st: onStage(run), ...g }); }
 export const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return [x + Math.sin(a) * d, z + Math.cos(a) * d]; };
 
 // 도전하는 이들의 수와 어려움에 맞춘 몬스터 정의. mul: 체력에 더 곱할 것

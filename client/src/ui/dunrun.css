@@ -1,0 +1,17 @@
+/* 던전의 새 놀이: 노래하는 돌부처, 쫓아오는 물, 따라오는 그림자 */
+.dr { position: absolute; inset: 0; pointer-events: none; }
+.dr > u { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; }
+.dr > .red { background: radial-gradient(ellipse 56% 66% at 50% 52%, rgba(150, 20, 10, 0) 42%, rgba(150, 22, 10, 0.72) 100%); } .dr[data-g='open'] > .red { opacity: 1; transition-duration: 0.1s; }
+.dr > .wet { background: radial-gradient(ellipse 50% 60% at 50% 50%, rgba(8, 60, 96, 0.12) 30%, rgba(6, 52, 92, 0.86) 100%); } .dr.wet > .wet { opacity: 1; animation: drwet 1s ease-in-out infinite; } @keyframes drwet { 50% { opacity: 0.62; } }
+.dr > .shade { background: radial-gradient(ellipse 54% 64% at 50% 52%, rgba(20, 0, 16, 0) 34%, rgba(32, 2, 20, 0.92) 100%); }
+/* 노래: 한 글자씩 밝아지고, 눈을 뜨면 붉게 떨린다 */
+.dr-song { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(7 * var(--u)) calc(20 * var(--u)); border-radius: 99px; background: rgba(20, 22, 26, 0.72); opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
+.dr[data-g='sing'] .dr-song, .dr[data-g='open'] .dr-song { opacity: 1; } .dr-song b { font-size: calc(19 * var(--u)); font-weight: 800; color: rgba(255, 255, 255, 0.34); letter-spacing: 0.02em; } .dr-song b i { font-style: normal; } .dr-song b i.on { color: #ffe9a8; text-shadow: 0 0 calc(9 * var(--u)) rgba(255, 196, 80, 0.75); }
+.dr[data-g='open'] .dr-song { background: rgba(120, 18, 10, 0.86); animation: drshake 0.2s infinite; } .dr-song strong { display: none; font-size: calc(20 * var(--u)); font-weight: 800; color: #fff; } .dr[data-g='open'] .dr-song b { display: none; } .dr[data-g='open'] .dr-song strong { display: block; } @keyframes drshake { 25% { margin-left: calc(-3 * var(--u)); } 75% { margin-left: calc(3 * var(--u)); } }
+.dr-song svg { width: calc(40 * var(--u)); height: calc(25 * var(--u)); overflow: visible; } .dr-song svg .lid { fill: none; stroke: #ffe9c0; stroke-width: 4; stroke-linecap: round; } .dr-song svg .eye { opacity: 0; } .dr[data-g='open'] .lid { opacity: 0; } .dr[data-g='open'] .eye { opacity: 1; }
+/* 바짝 다가온 것: 물, 그림자 */
+.dr-near { position: absolute; left: 50%; bottom: calc(23% + var(--safe-b)); transform: translateX(-50%); padding: calc(4 * var(--u)) calc(14 * var(--u)); border-radius: 99px; font-size: calc(13.5 * var(--u)); font-weight: 800; color: #fff; background: rgba(10, 70, 110, 0.82); opacity: 0; transition: opacity 0.25s; white-space: nowrap; } .dr-near.on { opacity: 1; } .dr-near.red { background: rgba(110, 10, 44, 0.86); } .dr-near em { font-style: normal; font-variant-numeric: tabular-nums; color: #ffe08a; }
+/* 할 일의 진행 막대 */
+.run-bar { position: relative; height: calc(8 * var(--u)); margin: calc(5 * var(--u)) 0 calc(3 * var(--u)); border-radius: 99px; background: rgba(255, 255, 255, 0.16); } .run-bar.hidden { display: none; }
+.run-bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 55%, #fff 0%), var(--rc)); transition: width 0.4s; } .run-bar > u { position: absolute; top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); width: 2px; background: #fff; opacity: 0.85; }
+.run-bar > b { position: absolute; top: 50%; width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin: calc(-4.5 * var(--u)) 0 0 calc(-4.5 * var(--u)); border-radius: 50%; background: #4ac8ff; box-shadow: 0 0 0 1.5px #06324a; transition: left 0.5s; }

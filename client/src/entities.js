@@ -164,7 +164,7 @@ export class Entities {
   // 그 몸이 딛고 선 높이. 섬거북 싸움에서는 땅과 등, 두 층이 겹쳐 있다
   floorOf(ent) { return ent.leapY ?? ent.altY ?? Math.max(floorAt(ent.x, ent.z, ent.deck), -0.9); }
   // 내가 칠 수 있는 몬스터인가: 같은 층에 있고, 몸이 과녁인 것
-  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.deck === !this.me?.deck && (!ent.jn || jineSolid(ent)); }
+  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.def.hollow && !ent.deck === !this.me?.deck && (!ent.jn || jineSolid(ent)); }
 
   spawnNpcs() {
     for (const n of NPCS) {
@@ -243,6 +243,7 @@ export class Entities {
         ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name}${e.k === 'gv_dummy' || ent.mid === 'gv_dummy' ? '' : ` <span>Lv.${lv}</span>`}</div><div class="pl-hp"><b></b><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
         if (el) ent.plate.style.setProperty('--ec', el.color);
         if (def.ghost) { ent.plate.remove(); ent.plate = null; }
+        if (def.hollow) ent.plate.querySelector('.pl-hp').remove();      // 쓰러지지 않는 것
         if (ent.strong) this.setPoise(ent, e.po || 0);
         if (def.look.arch === 'orb') (this.game.mare.orbs ||= new Map()).set(ent.id, e.by || 0);
         ent.mare = !!e.mr; if (e.mr) ent.plate?.classList.add('mare');
@@ -280,6 +281,7 @@ export class Entities {
         if (who && e.m[0] === 'n') { this._attach(ent, createCharacter({ classId: 'swordsman', npcLook: e.m.slice(2), seed: strHash(e.n || 'x') })); ent.model._stow?.(true); }
         else if (who) { const [mid, sc] = e.m.slice(2).split('*'); ent.mini = +sc || 1; ent.mon = mid; this._attach(ent, monsterReady(mid) ? tameBeast(mid, { red: false, scale: ent.mini }) : new StandIn(MONSTERS[mid])); if (ent.model.standIn) whenMonster(mid).then(() => this._arrive(ent)); }
         else this._attach(ent, bug ? createBug(bug) : createProp(e.m));
+        if (e.w) ent.model.group.scale.x = e.w / 3.7;      // 넓은 길을 막는 문과 얼음벽
         ent.model.setState?.(e.s, true, this.game, ent); this.props.add(ent);
         if (ent.name) ent.plate = this._plate('p-node', `<div class="pl-name">${esc(ent.name)}</div>`);
       } else return null;

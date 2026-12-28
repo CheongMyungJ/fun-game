@@ -1,13 +1,14 @@
 // 던전 안에서 보이는 것: 배경을 짓고 허물기, 장치의 예고(밀물, 쇳물), 종소리, 들고 있는 짐, 기물에 부딪히기
 // 판정은 모두 서버가 한다
 import * as THREE from 'three';
-import { DUNGEONS, dunWalk } from '@shared/dungeons.js';
+import { DUNGEONS, dunWalk, outDir } from '@shared/dungeons.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { groundAt } from './engine/terrain.js';
 import { DungeonScene } from './engine/dungeon.js';
 import { TitanFight } from './titanfight.js';
 import { SkyFight } from './skyfight.js';
 import { NightFight } from './nightfight.js';
+import { DunRun } from './dunrun.js';
 import { state } from './state.js';
 import { shade } from './models/util.js';
 import { createProp } from './models/props.js';
@@ -48,19 +49,21 @@ export class Dungeon {
     if (DUNGEONS[id].stages.some((s) => s?.kind === 'titan')) this.titan = new TitanFight(this.game);
     if (DUNGEONS[id].stages.some((s) => s?.kind === 'sky')) this.sky = new SkyFight(this.game);
     if (id === 'night') this.night = new NightFight(this.game);
+    if (!this.titan && !this.sky) this.run = new DunRun(this.game, DUNGEONS[id]);
     try { this.scene = new DungeonScene(this.game.world, id, groundAt); } catch (e) { console.error('던전 배경 실패', id, e); }
   }
   get stage() { return this.titan || this.sky || this.night || null; }      // 우두머리와의 싸움이 따로 있는 곳
-  _raze() { this.titan?.dispose(); this.titan = null; this.sky?.dispose(); this.sky = null; this.night?.dispose(); this.night = null; this.scene?.dispose(); this.scene = null; this._tideEnd(); }
+  _raze() { this.titan?.dispose(); this.titan = null; this.sky?.dispose(); this.sky = null; this.night?.dispose(); this.night = null; this.run?.dispose(); this.run = null; this.scene?.dispose(); this.scene = null; this._tideEnd(); }
 
   on(m) {
     const { fx, sfx, cam, ents, hud } = this.game, me = ents.me;
     if (m.s === 'in') {
       this._build(m.d);
-      const d = DUNGEONS[m.d]; cam.yaw = Math.atan2(d.rooms[1][0] - d.rooms[0][0], d.rooms[1][1] - d.rooms[0][1]);
+      const d = DUNGEONS[m.d]; cam.yaw = outDir(d, 0);
       this.game.world.setMood(d.mood, true);
     } else if (m.s === 'end') { this._raze(); this.game.world.setMood(null, true); }
     if (!me || !state.run?.d) return;
+    this.run?.on(m);
     if (m.s === 'tt') this.titan?.on(m);
     else if (m.s === 'sk') this.sky?.on(m);
     else if (m.s === 'nt') this.night?.on(m);
@@ -151,7 +154,7 @@ export class Dungeon {
   carry(m) {
     const { fx, sfx, ents, hud } = this.game, ent = ents.get(m.id), old = this.held.get(m.id);
     if (old) { this._unhold(old); this.held.delete(m.id); }
-    if (ent?.isMe) { state.carry = m.k ? { k: m.k } : null; if (m.k) this.game.player.setAuto(false); hud.setCarry(m.k ? { k: m.k, dur: m.dur } : null); }
+    if (ent?.isMe) { state.carry = m.k ? { k: m.k } : null; if (m.k && m.k !== 'ember') this.game.player.setAuto(false); hud.setCarry(m.k ? { k: m.k, dur: m.dur } : null); }
     if (!ent) return;
     if (!m.k) { if (old) { fx.smoke(ent.x, ent.y + ent.height + 0.3, ent.z, { n: 3, size: 0.4 }); if (ent.isMe && old.k === 'ember') sfx.play('snuff'); } return; }
     const c = CARRY[m.k] || CARRY.pack, g = new THREE.Group();
@@ -192,7 +195,7 @@ export class Dungeon {
   update(dt) {
     this.t += dt;
     const { ents, fx, sfx, cam } = this.game, me = ents.me;
-    this.scene?.update(dt); this.stage?.update(dt);
+    this.scene?.update(dt); this.stage?.update(dt); this.run?.update(dt);
     const T = this.tide;
     if (T) {
       T.t += dt;

@@ -46,7 +46,7 @@ const EYE = '<svg viewBox="0 0 64 40"><path class="w" d="M3 20C14 6 24 3 32 3s18
 
 export class NightFight extends BossStage {
   constructor(game) {
-    super(game); const d = DUNGEONS.night, [cx, cz] = roomPos(d, 4); this.c = { x: cx, z: cz, y: groundAt(cx, cz) }; this.R = d.rooms[4][2];
+    super(game); const d = DUNGEONS.night, Z = d.boss.room, [cx, cz] = roomPos(d, Z); this.c = { x: cx, z: cz, y: groundAt(cx, cz) }; this.R = d.rooms[Z][2];
     this.t = 0; this.ent = null; this.size = 0; this.show = null; this.drift = null; this.gaze = null; this.black = null; this.fakes = new Set(); this.seen = new Set(); this.stars = null; this.dark = 0; this.won = false; this.sunk = false;
     this.group = new THREE.Group(); this.eye = bigEye(); this.group.add(this.eye); game.world.scene.add(this.group);
     const b = (this.bar = document.createElement('div')); b.className = 'nt-bar hidden'; b.innerHTML = `<em>몸집</em>${'<i></i>'.repeat(NIGHT.size)}`; document.querySelector('.hud-boss')?.append(b);

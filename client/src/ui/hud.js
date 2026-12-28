@@ -972,7 +972,7 @@ export class Hud {
     if (m.s === 'wait') this.toast(`파티원 ${m.n}명의 대답을 기다립니다. (최대 ${m.sec}초)`);
     else if (m.s === 'in') { this.setInteract(null); this.setLeftTab(this.leftTab); this.hideDeath(); }
     else if (m.s === 'end') { this.setCarry(null); this.setLeftTab(this.leftTab); this.hideDeath(); this.refreshEvents(); openPanel('dungeonEnd', m); }
-    else if (m.s === 'open') { this.hideDeath(); this.center('길이 열렸다', m.txt === '길이 열렸습니다' ? `${m.room}번째 방으로 나아가세요` : m.txt, 'gold'); }
+    else if (m.s === 'open') { this.hideDeath(); if (m.txt) this.center('길이 열렸다', m.txt, 'gold'); }
     else if (m.s === 'read') { this.bossLine(`“${m.txt}”`); this.game.sfx.play('ok'); }
     else if (m.s === 'line') this.bossLine(m.txt);
     else if (m.s === 'down') this.showDeath();
@@ -981,12 +981,13 @@ export class Hud {
     this.refreshDots();
   }
   _drawDun(r, box) {
-    if (box.dataset.k !== 'dun') { box.dataset.k = 'dun'; box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-steps"></div><div class="run-what"></div><div class="run-sub"></div><div class="run-live"></div>'; }
-    const g = r.goal || {}, [top, steps, what, sub, live] = box.children, n = r.d.rooms.length - 1;
+    if (box.dataset.k !== 'dun') { box.dataset.k = 'dun'; box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-steps"></div><div class="run-what"></div><div class="run-bar hidden"></div><div class="run-sub"></div><div class="run-live"></div>'; }
+    const g = r.goal || {}, [top, steps, what, bar, sub, live] = box.children, n = r.d.steps;
     box.style.setProperty('--rc', r.d.color);
     top.firstChild.textContent = r.hard === 2 ? `악몽 · ${r.d.name}` : r.d.name;
-    steps.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${r.won || i + 1 < r.room ? 'done' : i + 1 === r.room ? 'on' : ''}${i === n - 1 ? ' boss' : ''}"></i>`).join('');
+    steps.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${r.won || i < r.step ? 'done' : i === r.step ? 'on' : ''}${i === n - 1 ? ' boss' : ''}"></i>`).join('');
     what.innerHTML = esc(g.txt || '') + (g.of ? ` <em>${g.n}/${g.of}</em>` : '');
+    bar.classList.toggle('hidden', g.bar === undefined || !!r.won); if (g.bar !== undefined) { if (!bar.firstChild || bar.dataset.n !== String(g.marks?.length || 0)) { bar.dataset.n = g.marks?.length || 0; bar.innerHTML = '<i></i>' + (g.marks || []).map((x) => `<u style="left:${x * 100}%"></u>`).join(''); } bar.firstChild.style.width = Math.min(100, g.bar * 100) + '%'; }
     sub.textContent = g.sub || ''; sub.classList.toggle('hidden', !g.sub);
     live.innerHTML = r.won ? '' : `${Object.keys(r.cu || {}).map((id) => `<em class="run-cu">${CURSES[id].name}</em>`).join('')}남은 넋 ${'<i></i>'.repeat(Math.max(0, r.lives))}${r.lives ? '' : '<u>없음</u>'}`;
     this._tickDun(r);
@@ -1081,7 +1082,7 @@ export class Hud {
     if (now - (this._zoneSeen[a.name] || -1e9) < 90000) return;
     this._zoneSeen[a.name] = now;
     const el = this.q('.hud-zone');
-    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? MODES[state.run.hard] : '방마다 다른 장치가 기다립니다') : a.calm ? '쉬어 가는 곳' : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
+    const sub = a.kind === 'town' ? '안전 지역' : a.kind === 'trial' ? (state.run?.awk ? '나의 그림자가 기다리는 곳' : '층을 넘어 가호를 모으세요') : a.kind === 'dun' ? (state.run?.hard ? MODES[state.run.hard] : state.run?.d?.shape || '') : a.calm ? '쉬어 가는 곳' : a.lv ? `권장 레벨 ${a.lv[0]}${a.lv[1] > a.lv[0] ? '~' + a.lv[1] : ''}` : '';
     el.innerHTML = `<b>${esc(a.name)}</b><span>${sub}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -1300,7 +1301,7 @@ export class Hud {
     const id = this.q('.hud-quests').querySelector('.hq[data-q]')?.dataset.q;
     const r = state.run, me = state.me;
     if (r?.d) {      // 던전: 다음 방 쪽을 가리킨다
-      const [x, z] = roomPos(r.d, r.room); this.trackGoal = me && Math.hypot(x - me.x, z - me.z) > r.d.rooms[r.room][2] ? { x, z } : null;
+      const e = this.game.ents.me, q = e && this.game.dun.run?.goal(e); this.trackGoal = q ? { x: q.x, z: q.z } : null;
       return;
     }
     const g = id && questGoal(id); this.trackGoal = g && g.x !== undefined ? g : null;
@@ -1379,16 +1380,11 @@ export class Hud {
     if (this._clock !== all) { this._clock = all; this.q('.map-time').innerHTML = `${uiIcon(wi)}${all}`; }
   }
 
-  // 던전에서는 지도 대신 방과 길을 그린다. 아직 열리지 않은 곳은 어둡다
+  // 던전에서는 지도 대신 방과 길을 그린다(한 판짜리 싸움터. 여러 방이 있는 곳은 dunrun.js)
   _mapRooms(ctx, R, k, me) {
-    const { d, open } = state.run, X = (x) => R + (d.x + x - me.x) * k, Y = (z) => R + (d.z + z - me.z) * k;
-    ctx.fillStyle = '#141b25'; ctx.fillRect(0, 0, R * 2, R * 2); ctx.lineCap = 'butt';
-    for (const pass of [0, 1]) for (let i = d.rooms.length - 1; i >= 0; i--) {
-      const [x, z, r] = d.rooms[i], on = i <= open, pad = pass ? 0 : 3;
-      ctx.fillStyle = ctx.strokeStyle = pass ? (on ? '#7f8fa3' : '#2b3542') : (on ? '#dfe8f2' : '#465364');
-      if (i + 1 < d.rooms.length) { const q = d.rooms[i + 1]; ctx.strokeStyle = pass ? (i < open ? '#7f8fa3' : '#2b3542') : (i < open ? '#dfe8f2' : '#465364'); ctx.lineWidth = DUNGEON.hall * 2 * k + pad; ctx.beginPath(); ctx.moveTo(X(x), Y(z)); ctx.lineTo(X(q[0]), Y(q[1])); ctx.stroke(); }
-      ctx.beginPath(); ctx.arc(X(x), Y(z), r * k + pad / 2, 0, Math.PI * 2); ctx.fill();
-    }
+    const { d } = state.run, X = (x) => R + (d.x + x - me.x) * k, Y = (z) => R + (d.z + z - me.z) * k, [a, b] = d.rooms;
+    ctx.fillStyle = '#141b25'; ctx.fillRect(0, 0, R * 2, R * 2);
+    for (const pass of [0, 1]) { const pad = pass ? 0 : 3; ctx.fillStyle = ctx.strokeStyle = pass ? '#7f8fa3' : '#dfe8f2'; ctx.lineWidth = DUNGEON.hall * 2 * k + pad; ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[1])); ctx.lineTo(X(b[0]), Y(b[1])); ctx.stroke(); for (const [x, z, r] of d.rooms) { ctx.beginPath(); ctx.arc(X(x), Y(z), r * k + pad / 2, 0, Math.PI * 2); ctx.fill(); } }
   }
 
   // 꿈속: 조각보 이불. 말려 들어온 만큼 작아진다
@@ -1413,7 +1409,7 @@ export class Hud {
     ctx.fillStyle = '#27506a'; ctx.fillRect(0, 0, S, S);
     ctx.imageSmoothingEnabled = true;
     const k = R / view, dunR = state.run?.d;
-    if (state.run?.gv) { ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S); this.game.vil.map(ctx, R, k, me); } else if (dunR) { this._mapRooms(ctx, R, k, me); this.game.dun.titan?.map(ctx, R, k, me); } else if (dream) this._mapQuilt(ctx, R, k, me, dream); else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
+    if (state.run?.gv) { ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S); this.game.vil.map(ctx, R, k, me); } else if (dunR) { if (this.game.dun.run) this.game.dun.run.map(ctx, R, k, me); else this._mapRooms(ctx, R, k, me); this.game.dun.titan?.map(ctx, R, k, me); } else if (dream) this._mapQuilt(ctx, R, k, me, dream); else ctx.drawImage(map, mx - src / 2, my - src / 2, src, src, 0, 0, S, S);
     const dot = (x, z, color, r) => {
       const px = R + (x - me.x) * k, py = R + (z - me.z) * k;
       if (Math.hypot(px - R, py - R) > R - 2) return;
@@ -1439,7 +1435,7 @@ export class Hud {
     };
     for (const e of this.game.ents.map.values()) {
       if (e.isMe) continue;
-      if (e.def?.ghost || !e.deck !== !me.deck && (e.kind === 'm' || e.kind === 'o')) continue;
+      if (e.def?.ghost || e.def?.hollow || !e.deck !== !me.deck && (e.kind === 'm' || e.kind === 'o')) continue;
       if (e.kind === 'm') { if (!e.dead && !(e.st & (ST_STEALTH | ST_SHAM))) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
       else if (e.kind === 'e') { if (!e.dead && !e.ghost && e.mid !== 'van' && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }
@@ -1456,6 +1452,7 @@ export class Hud {
     if (!dream && this.game.nm.far() < 520) { const s = this.game.nm.spot; edge(s.x, s.z, '#5fe8f0', 5); }
     for (const q of this.game.caravan.map(ctx, R, k, me)) edge(...q);
     if (!dream && this.game.fest.far() < 520) edge(FEST.x, FEST.z, FESTS[state.fest.id].c, 5);
+    for (const q of this.game.dun.run?.edges() || []) edge(...q);
     if (!state.run) for (const e of state.events.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < 400) edge(e.x, e.z, '#ff9a3a', 5);
     // 내 위치와 방향
     ctx.translate(R, R);
