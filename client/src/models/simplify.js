@@ -3,7 +3,7 @@
 // 색이나 법선이 갈라지는 금(같은 자리에 점이 둘 이상)은 금을 따라서만 합친다. userData 의 lineCount/lineVerts(외곽선 있는 앞부분)는 그대로 나뉜다.
 import * as THREE from 'three';
 
-export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12, passes = 14, crumb = 0, uv = null, weld = false } = {}) {
+export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12, passes = 14, crumb = 0, uv = null, weld = false, seam = 0 } = {}) {
   const P = geo.attributes.position.array, C = geo.attributes.color.array, N = geo.attributes.normal.array, SI = geo.attributes.skinIndex?.array, SW = geo.attributes.skinWeight?.array, nV = P.length / 3, cs = geo.attributes.color.itemSize;
   const split = geo.userData.lineCount || geo.index.count; let idx0 = geo.index.array;
   // 같은 자리의 점을 하나로 묶는다
@@ -20,7 +20,10 @@ export function simplify(geo, { err = 0.002, target = 0, col = 0.02, skin = 0.12
   { // 면마다의 평면과, 한쪽이 트인 가장자리를 지키는 평면
     const edge = new Map(), key = (a, b) => (a < b ? a * nP + b : b * nP + a);
     for (let t = 0; t < nT; t++) { const a = pid[T[t * 3]], b = pid[T[t * 3 + 1]], c = pid[T[t * 3 + 2]], l = cross(a, b, c, n); if (l < 1e-14) continue; const nx = n[0] / l, ny = n[1] / l, nz = n[2] / l, d = -(nx * X[a * 3] + ny * X[a * 3 + 1] + nz * X[a * 3 + 2]), w = l / 2; for (const p of [a, b, c]) { addQ(p, nx, ny, nz, d, w); A[p] += w; } for (const [u, v] of [[a, b], [b, c], [c, a]]) { const k = key(u, v); edge.set(k, edge.has(k) ? -1 : t * 4 + (u === a ? 0 : u === b ? 1 : 2)); } }
-    for (const e of edge.values()) { if (e < 0) continue; const t = e >> 2, s = e & 3, u = pid[T[t * 3 + s]], v = pid[T[t * 3 + (s + 1) % 3]], w = pid[T[t * 3 + (s + 2) % 3]], l = cross(u, v, w, n); if (l < 1e-14) continue; const ex = X[v * 3] - X[u * 3], ey = X[v * 3 + 1] - X[u * 3 + 1], ez = X[v * 3 + 2] - X[u * 3 + 2]; let px = ey * n[2] - ez * n[1], py = ez * n[0] - ex * n[2], pz = ex * n[1] - ey * n[0]; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl; const d = -(px * X[u * 3] + py * X[u * 3 + 1] + pz * X[u * 3 + 2]), g = (ex * ex + ey * ey + ez * ez) * 3; addQ(u, px, py, pz, d, g); addQ(v, px, py, pz, d, g); }
+    const guard = (t, s) => { const u = pid[T[t * 3 + s]], v = pid[T[t * 3 + (s + 1) % 3]], w = pid[T[t * 3 + (s + 2) % 3]], l = cross(u, v, w, n); if (l < 1e-14) return; const ex = X[v * 3] - X[u * 3], ey = X[v * 3 + 1] - X[u * 3 + 1], ez = X[v * 3 + 2] - X[u * 3 + 2]; let px = ey * n[2] - ez * n[1], py = ez * n[0] - ex * n[2], pz = ex * n[1] - ey * n[0]; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl; const d = -(px * X[u * 3] + py * X[u * 3 + 1] + pz * X[u * 3 + 2]), g = (ex * ex + ey * ey + ez * ez) * 3; addQ(u, px, py, pz, d, g); addQ(v, px, py, pz, d, g); };
+    for (const e of edge.values()) if (e >= 0) guard(e >> 2, e & 3);
+    // 빛깔이 뚜렷이 갈리는 선(망토 단, 소매 띠)도 가장자리처럼 지킨다. 안 그러면 단이 비스듬한 쐐기로 번진다
+    if (seam) { const hue = (a, b) => Math.abs(C[a * cs] - C[b * cs]) + Math.abs(C[a * cs + 1] - C[b * cs + 1]) + Math.abs(C[a * cs + 2] - C[b * cs + 2]); for (let t = 0; t < nT; t++) for (let s = 0; s < 3; s++) { const a = T[t * 3 + s], b = T[t * 3 + (s + 1) % 3], c = T[t * 3 + (s + 2) % 3]; if (hue(a, b) < seam * 0.25 && hue(a, c) > seam && hue(b, c) > seam) guard(t, s); } }
   }
   if (crumb) { // 멀리서는 보이지 않는 부스러기(단추, 매듭, 구슬): 이어진 덩어리의 크기를 재어 작은 것을 뺀다
     const up = new Int32Array(nP).map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, box = new Map(); for (let t = 0; t < nT; t++) { const a = root(pid[T[t * 3]]); up[root(pid[T[t * 3 + 1]])] = a; up[root(pid[T[t * 3 + 2]])] = a; }
