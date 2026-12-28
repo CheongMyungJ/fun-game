@@ -90,7 +90,7 @@ test('용궁: 물이 쫓아오고, 갈림길에서 고른 길이 우두머리전
     assert.ok(isOpen(run.open, id), id + ' 길목이 열렸다'); if (id === 3) { const f = st.f; touch(s, p, props(run, 'dam')[0]); const f1 = st.f; s.run(3); assert.ok(Math.abs(st.f - f1) < 0.2, '물막이가 물을 붙잡는다'); void f; }
     toRoom(s, p, run, id + 1);
   }
-  assert.equal(run.step, 1); assert.ok(last(p, 'flood').end); assert.ok(!isOpen(run.open, 5), '뒤가 닫힌다'); const signs = props(run, 'signpost'); assert.equal(signs.length, 2);
+  assert.equal(run.step, 1); assert.ok(last(p, 'flood').end); assert.ok(!isOpen(run.open, 4), '뒤가 닫힌다'); assert.ok(dunWalk(run.dun, run.open, ...roomPos(run.dun, 6)), '갈림길 방에서는 걸을 수 있다'); const signs = props(run, 'signpost'); assert.equal(signs.length, 2);
   touch(s, p, signs[1]); assert.ok(isOpen(run.open, 7)); assert.ok(!isOpen(run.open, 6), '다른 길은 닫힌 채다'); assert.equal(props(run, 'signpost').length, 0);
   // 물종: 밖에 서 있으면 맞고, 물방울 안은 안전하다
   s.run(9); toRoom(s, p, run, 8); const td = run.st; p.graceUntil = 0; p.out.length = 0; s.run(20, () => { calm(s, run); return !!last(p, 'tide'); }); hp = p.hp; s.run(4.2, () => { calm(s, run); }); assert.ok(p.hp < hp - p.stats.mhp * 0.2, '물살에 맞는다');

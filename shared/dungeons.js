@@ -59,7 +59,7 @@ export const DUNGEONS = {
     links: [[0, 1, 4.6], [1, 2, 4.6], [2, 3, 4.6], [3, 4, 4.6], [4, 5, 4.6], [5, 6, 4.6], [6, 7], [6, 8], [7, 9], [8, 9]], start: [0], steps: 3, path: [0, 1, 2, 3, 4, 5, 6],
     posts: [],
     stages: [null,
-      { kind: 'chase', v: [2.5, 2.9, 3.1], wait: 7, burn: [0.09, 0.12, 0.14], pay: 2, legs: { 1: { foe: [['saeu', 4]] }, 2: { wheels: 1, foe: [['ge', 2]] }, 3: { foe: [['ge', 1], ['saeu', 3]], dam: 1 }, 4: { wheels: 2, foe: [['saeu', 3]] }, 5: { foe: [['ge', 2, 1], ['saeu', 2]], dam: 1 } } },
+      { kind: 'chase', v: [1.9, 2.3, 2.5], wait: 7, burn: [0.08, 0.11, 0.13], pay: 2, legs: { 1: { foe: [['saeu', 4]] }, 2: { wheels: 1, foe: [['ge', 2]] }, 3: { foe: [['ge', 1], ['saeu', 3]], dam: 1 }, 4: { wheels: 2, foe: [['saeu', 3]] }, 5: { foe: [['ge', 2, 1], ['saeu', 2]], dam: 1 } } },
       null, null, null, null, null,
       { kind: 'clams', guard: ['ge', 3], foe: ['saeu', 3] },
       { kind: 'tide', every: 13, foe: [['saeu', 2], ['ge', 1]], most: 4 }],
@@ -72,7 +72,7 @@ export const DUNGEONS = {
     rooms: [[0, 66, 8], [0, 8, 20], [-54, 28, 13.5], [0, -52, 13.5], [54, 28, 13.5]],
     links: [[0, 1], [1, 2, 4.2], [1, 3, 4.2], [1, 4, 4.2], [2, 3], [3, 4]], start: [0], steps: 4,
     posts: [],
-    stages: [null, { kind: 'works', pay: 3, heat: 15, cool: [0.3, 0.45, 0.5], ember: 13, puff: 8, pour: 19, foe: [['bulgae', 2], ['geuseundae', 2], ['yacha', 1]], every: 10, most: 5, cold: 15 }],
+    stages: [null, { kind: 'works', pay: 3, heat: 15, cool: [0.2, 0.25, 0.28], ember: 17, puff: 9, pour: 20, foe: [['bulgae', 2], ['geuseundae', 2], ['yacha', 1]], every: 10, most: 5, cold: 10, coldEvery: [26, 25, 24] }],
     boss: { room: 1, kind: 'boss', m: 'bulgasari' },
   },
   turtle: {

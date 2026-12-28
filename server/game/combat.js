@@ -490,7 +490,8 @@ export function updateProjectiles(world, now, dt) {
 }
 
 // ---------------------------------------------------------------- 피해/사망/부활
-export function damagePlayer(world, srcId, p, dmg) {
+// soft: 하던 일(기물에 손대기)을 끊지 않는 피해
+export function damagePlayer(world, srcId, p, dmg, soft) {
   if (p.dead || world.now < p.graceUntil) return;
   const cut = guardCut(world, p) * (p.draw && world.now < p.draw.until ? 1 - DRAW.cut : 1);
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
@@ -501,7 +502,7 @@ export function damagePlayer(world, srcId, p, dmg) {
   dmg = relicGuard(world, p, dmg);
   p.hp -= dmg;
   p.lastCombatAt = world.now;
-  stopLife(world, p, '공격받아 취소되었습니다.');
+  if (!soft) stopLife(world, p, '공격받아 취소되었습니다.');
   rideHurt(world, p, dmg); formHurt(world, p);
   if (p.hp <= 0) surviveLethal(world, p);
   const hp = Math.max(0, Math.ceil(p.hp));

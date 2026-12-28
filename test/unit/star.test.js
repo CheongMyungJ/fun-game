@@ -33,7 +33,7 @@ test('별빛 장비: 레벨 41부터 떨어지고, 꿈쇠 단계는 들판에서
 test('강화: 별빛 장비만 +10 을 넘고, 그때부터는 별쇠가 든다', () => {
   assert.equal(maxEnhance('w_sword_9'), 10); assert.equal(maxEnhance('w_sword_10'), 15); assert.equal(maxEnhance('l_dok_sword_10'), 15); assert.equal(maxEnhance('l_dok_sword_9'), 10);
   assert.equal(forgeInfo({ id: 'w_sword_8', e: 10 }), null); assert.equal(forgeInfo({ id: 'w_sword_10', e: 15 }), null);
-  assert.equal(forgeInfo({ id: 'w_sword_10', e: 9 }).star, 0); let was = 1; for (let e = 10; e < 15; e++) { const i = forgeInfo({ id: 'w_sword_10', e }); assert.ok(i.star === e - 9 && i.chance < was); was = i.chance; }
+  assert.equal(forgeInfo({ id: 'w_sword_10', e: 9 }).star, 0); let was = 1; for (let e = 10; e < 15; e++) { const i = forgeInfo({ id: 'w_sword_10', e }); assert.ok(i.star === [2, 3, 4, 6, 9][e - 10] && i.chance < was); was = i.chance; }
   const S = new Sim(), p = S.join('swordsman', 45, AT); p.eq.weapon = gear('w_sword_10', 3, 10); recalc(p); p.gold = 1e7; addItem(p.inv, 'stone_w', 99); addItem(p.inv, 'stone_w', 900);
   const go = () => S.send(p, { t: 'enhance', npc: SMITH.id, where: 'eq', slot: 'weapon' });
   go(); assert.equal(countItem(p.inv, 'stone_w'), 999, '별쇠가 없으면 두드리지 않는다'); addItem(p.inv, 'star_iron', 60);

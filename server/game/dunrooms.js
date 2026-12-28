@@ -11,7 +11,7 @@ import { say, line, goal, prop, drop, at, call, tuned, heads, alive, shuffle, sc
 import { r2 } from './util.js';
 
 const PI2 = Math.PI * 2, sec = (s) => s * 1000, rnd = (a, b) => a + Math.random() * (b - a);
-const hurt = (world, p, pct) => damagePlayer(world, 0, p, Math.max(1, Math.round(p.stats.mhp * pct)));
+const hurt = (world, p, pct, soft) => damagePlayer(world, 0, p, Math.max(1, Math.round(p.stats.mhp * pct)), soft);
 const toRoom = (world, run, i, who = () => true) => { const g = enterPos(run.dun, i); for (const { p } of alive(run)) if (who(p)) world.teleport(p, g.x + Math.sin(g.r) * 7, g.z + Math.cos(g.r) * 7, g.r); };
 // 자리 (x,z) 둘레에서 몬스터를 부른다
 function callAt(world, run, x, z, id, n, elites = 0) {
@@ -105,10 +105,12 @@ export const ROOMS = {
     sync(world, run, st, p) { world.send(p, { t: 'dun', s: 'flood', f: r2(st.f), v: world.now < st.hold ? 0 : st.v }); },
     tick(world, run, st, now) {
       const d = run.dun, dt = (now - st.last) / 1000, end = pathOf(d).len; st.last = now;
-      if (now >= st.hold) st.f = Math.min(end - 14, st.f + st.v * dt);
-      if (now >= st.sent) { st.sent = now + 1200; say(world, run, { s: 'flood', f: r2(st.f), v: now < st.hold ? 0 : st.v }); }
+      // 맨 뒤에 있는 사람과의 사이에 맞춰 빨라지고 느려진다. 잠긴 사람을 두고 멀리 앞서가지는 않는다
+      const lead = Math.min(...alive(run).map(({ p }) => pathAt(d, p.x, p.z))), gap = lead - st.f, v = now < st.hold || gap === Infinity || gap < -7 ? 0 : st.v * (gap > 32 ? 1.6 : gap < 7 ? 0.75 : 1);
+      st.f = Math.min(end - 14, st.f + v * dt);
+      if (now >= st.sent) { st.sent = now + 1200; say(world, run, { s: 'flood', f: r2(st.f), v: r2(v) }); }
       if (!st.shut && alive(run).some(({ p }) => inRoom(d, st.leg + 1, p.x, p.z, 1))) { if (st.leg + 1 >= 6) return this.out(world, run, st); this.leg(world, run, st, st.leg + 1); }
-      if (now >= st.bite) { st.bite = now + 1000; for (const { p } of alive(run)) if (pathAt(d, p.x, p.z) < st.f - 1.5 && now >= p.graceUntil) hurt(world, p, st.burn); }
+      if (now >= st.bite) { st.bite = now + 1000; for (const { p } of alive(run)) if (pathAt(d, p.x, p.z) < st.f - 1.5 && now >= p.graceUntil) hurt(world, p, st.burn, true); }
     },
     out(world, run) { run.room = 1; clear(world, run); },
     skip(world, run) { run.room = 1; clear(world, run, '건너뜀'); },
@@ -149,11 +151,12 @@ export const ROOMS = {
     tick(world, run, st, now) {
       const D = st.def, d = run.dun, dt = (now - st.last) / 1000, still = () => run.st === st; st.last = now;
       st.heat = Math.max(st.floor, st.heat - D.cool[run.hard] * dt); this.show(world, run, st);
+      if (run.mons.size > heads(run)) st.foeAt = Math.max(st.foeAt, now + (run.hard ? 2500 : 4500));      // 앞선 무리를 치워야 다음 무리가 온다
       if (now >= st.foeAt) {
         st.foeAt = now + sec(D.every) * (heads(run) > 1 ? 0.8 : 1);
         const [id, n] = D.foe[st.i++ % D.foe.length], who = alive(run); if (who.length && run.mons.size < D.most + (heads(run) - 1) * 2) { const w = whereIn(run, who[st.i % who.length].p.x, who[st.i % who.length].p.z); call(world, run, Math.max(1, w.r ?? w.b), id, n, 0, { all: 1 }); }
       }
-      if (now >= st.coldAt) { st.coldAt = now + sec(run.hard ? 15 : 19); this.cold(world, run, st); }
+      if (now >= st.coldAt) { st.coldAt = now + sec(D.coldEvery[run.hard]); this.cold(world, run, st); }
       // 쇳물 못이 있는 섬은 늘 끓고, 다리들은 차례로 솟는다
       if (now >= st.lavaAt) { st.lavaAt = now + 3100; if (alive(run).some(({ p }) => inRoom(d, 4, p.x, p.z, -3))) erupt(world, run, st.cells[st.v ^= 1], 1.6, still); }
       if (now >= st.bridgeAt) {
@@ -164,7 +167,7 @@ export const ROOMS = {
     },
     // 찬물을 진 야차: 싸우지 않고 용광로로 걸어가 물을 끼얹는다
     cold(world, run, st) {
-      const i = 2 + Math.floor(Math.random() * 3), [x, z] = at(run, i, inDir(run.dun, i) + Math.PI + rnd(-1, 1), run.dun.rooms[i][2] - 3), base = tuned(world, run, 'yacha', 0.75), [cx, cz] = roomPos(run.dun, 1);
+      const i = 2 + Math.floor(Math.random() * 3), [x, z] = at(run, i, inDir(run.dun, i) + Math.PI + rnd(-1, 1), run.dun.rooms[i][2] - 3), base = tuned(world, run, 'yacha', run.hard ? 0.38 : 0.6), [cx, cz] = roomPos(run.dun, 1);
       const m = createMonster(world, { ...base, tag: '찬물을 진', aggro: 0, leash: 999 }, x, z, { run }); m.awake = true; m.state = 'chase'; m.cold = 1; run.mons.add(m);
       m.brain = (_, now, dt) => {
         if (Math.hypot(m.x - cx, m.z - cz) < 3.4) { m.dead = true; say(world, run, { s: 'douse', x: r2(cx), z: r2(cz) }); run.mons.delete(m); removeMonster(world, m); if (run.st === st) this.add(world, run, st, -st.def.cold, '찬물'); return true; }
@@ -210,6 +213,7 @@ export const ROOMS = {
         }
       }
       const b = pathPos(d, st.s - 9); run.back = { x: b.x, z: b.z, r: b.r }; run.room = whereRoom(run, st.s); this.show(world, run, st);
+      if (run.mons.size > n) st.foeAt = Math.max(st.foeAt, now + (run.hard ? 3000 : 5000));      // 앞선 무리를 치워야 다음 무리가 온다
       if (now >= st.foeAt && st.mode !== 'done') {
         st.foeAt = now + sec(D.every) * (n > 1 ? 0.8 : 1); const [id, m] = D.foe[st.i++ % D.foe.length];
         if (run.mons.size < D.most) { const ahead = st.mode === 'roll' && Math.random() < 0.7, q = pathPos(d, ahead ? Math.min(st.s + 17, this.stop(d, D.walls[st.w][0]) + 3) : st.s - 16); callAt(world, run, q.x, q.z, id, m + n - 1); }
@@ -253,12 +257,14 @@ export const FLOW = {
   },
 
   palace: {
+    // 쓰러졌다가 일어나면 물이 조금 물러나 있다
+    back(run) { const st = run.st; if (st?.def.kind === 'chase') { st.f = Math.min(st.f, pathAt(run.dun, run.back.x, run.back.z) - 20); st.sent = 0; } return run.back; },
     pick(world, run, k, txt) { if (run.pick) return; run.pick = k; for (const q of run.signs) drop(world, run, q); openLink(world, run, k); run.to = [k + 1]; route(world, run, txt); goal(world, run, { txt: '고른 길로 나아가세요' }); },
     skip(world, run) { if (run.step === 1) this.pick(world, run, 7); },
     clear(world, run, i, txt) {
       run.step++;
       if (i === 1) {
-        say(world, run, { s: 'flood', end: 1 }); toRoom(world, run, 6, (p) => !inRoom(run.dun, 6, p.x, p.z, -1.5)); run.back = enterPos(run.dun, 6); run.room = 6; run.keepBack = false; for (const k of [1, 2, 3, 4]) openLink(world, run, k); shutLink(world, run, 5); run.to = [];
+        say(world, run, { s: 'flood', end: 1 }); toRoom(world, run, 6, (p) => !inRoom(run.dun, 6, p.x, p.z, -1.5)); run.back = enterPos(run.dun, 6); run.room = 6; run.keepBack = false; for (const k of [1, 2, 3, 5]) openLink(world, run, k); shutLink(world, run, 4); run.to = [];
         const G = [[6, '조개밭으로 가는 길', 'clam'], [7, '물종으로 가는 길', 'bell']], signs = G.map(([k, name, s], j) => { const g = gatePos(run.dun, k), x = g.x - Math.sin(g.r) * 3.6, z = g.z - Math.cos(g.r) * 3.6, e = prop(world, run, 'signpost', x, z, { r: g.r + Math.PI, name, s: j, hold: 1, keep: 1, use: () => this.pick(world, run, k, name.replace('으로 가는', '')) }); return e; });
         route(world, run, '물이 빠지고 갈림길이 나타났습니다'); goal(world, run, { txt: '두 길 가운데 하나를 고르세요', sub: '조개밭: 넋이 하나 늘어난다 · 물종: 자라 장군의 종 하나가 미리 울린다' }); run.signs = signs;
         return;
