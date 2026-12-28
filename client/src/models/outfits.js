@@ -123,14 +123,16 @@ const stripes = (B, S, list, col = INK, lift = 0.004) => { for (const [a0, f0, a
 // 직업마다 갑옷의 무게가 다르다: 검객은 온몸, 궁사는 가슴과 허리, 도사는 도포 위의 운견, 자객은 가슴과 한쪽 어깨
 const WEIGHT = { swordsman: 'heavy', archer: 'mid', mage: 'robe', assassin: 'light', mudang: 'robe' };
 // 단계별 옷감 [윗옷, 자락, 바지]
-const CLOTH = {
+// 물감 그대로의 빛깔은 옷감 같지 않다: 채도를 조금 누르고 짙은 쪽으로 옮긴다
+const _hs = {}, calm = (c) => { if (typeof c === 'string') { const q = new THREE.Color(c); q.getHSL(_hs); return '#' + q.setHSL(_hs.h, _hs.s * 0.78, _hs.l * (1 - 0.13 * _hs.s)).getHexString(); } for (const k in c) c[k] = calm(c[k]); return c; };
+const CLOTH = calm({
   mudang: { 2: ['#8a4a78', '#6e3a62', '#e8dcd0'], 3: ['#d8487a', '#2f4f9c', '#f6eef2'], 4: ['#c8283a', '#26305c', '#f0c655'], 5: ['#d8602a', '#7a2a3a', '#f8e8c8'], 6: ['#2a7f9c', '#1c4a86', '#f4e4ee'], 7: ['#c8a0dc', '#7a86c8', '#f4f6ff'], 8: ['#f090b0', '#5fae5a', '#fff6de'], 9: ['#8a3a7c', '#2b3066', '#f1ebfa'], 10: ['#e8a8d8', '#4a5ac0', '#fbf4ff'] },
   swordsman: { 2: ['#35508e', '#2b4174', '#d5cfc2'], 3: ['#2c55bb', '#234598', '#e8edf4'], 4: ['#8c2228', '#6e1a20', '#3a2c34'], 5: ['#6b3a22', '#4c2919', '#37281f'], 6: ['#1c4a86', '#163a6c', '#e2f1f4'], 7: ['#3f6aa8', '#2f5488', '#eef3fa'], 8: ['#3f8f5a', '#2f7446', '#fff6de'], 9: ['#3a4080', '#2b3066', '#efe8f8'], 10: ['#243274', '#1b265c', '#eef1ff'] },
   archer: { 2: ['#4a7a56', '#3a6345', '#d9cfb6'], 3: ['#2f8f77', '#25745f', '#e8efe6'], 4: ['#a5342c', '#832822', '#f0e4cc'], 5: ['#8a5528', '#6b401d', '#3a2a20'], 6: ['#1f7f86', '#18656c', '#eef6f0'], 7: ['#6f93c4', '#557aac', '#f2f6fc'], 8: ['#7fb848', '#659a38', '#fff6de'], 9: ['#5a62ae', '#454c90', '#f1ebfa'], 10: ['#3458b4', '#284690', '#f2f5ff'] },
   mage: { 2: ['#dbe0e8', '#c3cbd8', '#cfd6e0'], 3: ['#eef3fb', '#cfdcf0', '#dfe8f4'], 4: ['#fbf0e4', '#f0dcc8', '#8c2228'], 5: ['#f8e4bf', '#eccf9c', '#4c2919'], 6: ['#e6f8f6', '#c2ebe8', '#1c4a86'], 7: ['#eaf4ff', '#c6dcf4', '#3f6aa8'], 8: ['#fff9e4', '#dcefb8', '#5f9c48'], 9: ['#454b96', '#343a7a', '#f1ebfa'], 10: ['#f3f5ff', '#d9e2fb', '#2a3a86'] },
   assassin: { 2: ['#454056', '#383446', '#33303f'], 3: ['#3a3d68', '#2f3156', '#2e3050'], 4: ['#4a1c30', '#3a1526', '#2c1a26'], 5: ['#3a2820', '#2c1e18', '#2a1e1a'], 6: ['#1a2f58', '#142546', '#152442'], 7: ['#33507f', '#263d64', '#1d2b46'], 8: ['#24573e', '#1b4331', '#1d3a2c'], 9: ['#262a54', '#1c2044', '#23264a'], 10: ['#161d44', '#101635', '#1a2148'] },
-};
-const PLATE_T = {
+});
+const PLATE_T = calm({
   2: { p: '#77829a', p2: '#69738a', e: '#343a48', rim: '#a9b3c4', trim: '#c9cfda', sash: '#5a3d2a', br: '#4a5060' },
   3: { p: '#cbd7e5', p2: '#b7c6d8', e: '#4f6480', rim: '#f2f7fc', trim: '#f4f7fb', sash: '#c8382e', br: '#9fb0c4' },
   4: { p: '#d23a32', p2: '#be2e2a', e: '#f0c655', rim: '#f0c655', trim: '#f0c655', sash: '#2b2430', br: '#a82a28' },
@@ -140,7 +142,7 @@ const PLATE_T = {
   8: { p: '#a9d86a', p2: '#86c04c', e: '#5f9a44', rim: '#ffd25e', trim: '#ffd25e', sash: '#e8588a', br: '#4f9048' },
   9: { p: '#5a63a0', p2: '#474f8a', e: '#c8bcf4', rim: '#f3cf6a', trim: '#f3cf6a', sash: '#ef7f9c', br: '#3a4080' },
   10: { p: '#eef2ff', p2: '#d3defc', e: '#6f82d6', rim: '#ffe08c', trim: '#ffe08c', sash: '#3f5fd0', br: '#a9b8f2' },
-};
+});
 const ICE = '#4f98ee', ICE2 = '#d8f0ff', SNOW = '#ffffff', SNOW2 = '#dfe9f6', PINK = '#ff86ac', PINK2 = '#ffc4d6';
 // 7단계: 얼음 판의 빛깔(결마다 조금씩 다르게)
 const iceCol = (i, j) => mix('#a9cbee', '#f4faff', ((i * 5 + j * 3) % 5) * 0.22);
@@ -152,9 +154,10 @@ const quiltCol = (i, j) => ((i * 7 + j * 3) % 5 === 0 ? PATCH[(i * 2 + j) % PATC
 // 10단계: 자개 판. 흰 바탕에 다섯 빛이 어린다
 const pearlCol = (i, j) => PEARL[(i * 2 + j * 3) % 5];
 const GAP = (a) => a > 63 * D2R && a < 98 * D2R;          // 앞자락 여밈
+const PLATE_MAT = { 2: 1, 3: 1, 4: 0.8, 5: 0.6, 6: 0.8, 7: 0.8, 8: 0.4, 9: 1, 10: 0.8 };
 function armour(t, w) {
   const T = PLATE_T[t], heavy = w === 'heavy', robe = w === 'robe', light = w === 'light';
-  return (B, ctx) => {
+  return Object.assign((B, ctx) => {
     const { torso, coat, L } = ctx, yB = L.yW + 0.045, yT = L.yC + (robe ? 0.045 : light ? 0.075 : 0.1), H = yT - yB;
     if (t === 2) {
       // 두정갑: 천 위에 둥근 쇠못
@@ -242,7 +245,7 @@ function armour(t, w) {
       else if (t === 10) { tile(B, S, [yW + 0.122, yW + 0.09, yW + 0.058, yW + 0.026], { w: 0.032, h: 0.05, wk: 1.1, shape: 'round', brick: true, col: pearlCol, edge: T.e, tilt: 0.006, bulge: 0.007, lift: 0.003, inset: 0.8, ref }); B.band(S, ringPath(S, yW + 0.148), 0.013, T.rim, { lift: 0.006 }); decal(B, S, a0, S.atY(yW + 0.085), [{ w: 0.036, h: 0.036, shape: 'disc', col: '#1b265c', edge: T.rim, inset: 0.8, lift: 0.014 }], { bulge: 0.005 }); }
       else tile(B, S, [yW + 0.12, yW + 0.09, yW + 0.06, yW + 0.03], { w: 0.03, h: 0.042, rot: PI, shape: t === 3 ? 'rect' : 'scale', col: (i) => (i % 2 ? T.p : T.p2), edge: T.e, tilt: 0.005, lift: 0.003, ref });
     }
-  };
+  }, { mat: PLATE_MAT[t] });
 }
 const ringPath = (S, y) => { const f = S.atY(y); return Array.from({ length: 13 }, (_, i) => [(i / 12) * TAU, f]); };
 // 자락의 줄(고리 번호): 아랫단 바로 위에서 허리까지
@@ -377,7 +380,7 @@ function cloudCollar(B, ctx, T, t) {
 
 function bodyLook(s, code, cid, base) {
   if (!code || code === '1') { s.extras.push(base.body); return; }
-  const wt = WEIGHT[cid], robe = wt === 'robe';
+  const wt = WEIGHT[cid], robe = wt === 'robe'; s.lam = s.vamb = s.pattern = s.trim2 = s.sashEnd = null;
   if (RG.body[code]) { RG.body[code](s, wt); return; }
   if (/^\d+$/.test(code)) {
     const T = PLATE_T[code], [c, c2, p] = CLOTH[cid][code];
@@ -387,7 +390,7 @@ function bodyLook(s, code, cid, base) {
     s.glow.push(armourGlow(+code, wt));
     return;
   }
-  COSTUME.body[code]?.(s, cid);
+  s.belt = s.brass = null; COSTUME.body[code]?.(s, cid);
 }
 
 // ------------------------------------------------------------------ 머리: 투구

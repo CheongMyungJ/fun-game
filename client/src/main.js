@@ -14,6 +14,7 @@ import { uiIcon } from './ui/icons.js';
 import { watchErrors, reportError } from './report.js';
 import { wakeServer, alive } from './wake.js';
 import { loadHead } from './models/realhead.js';
+import { loadWear, loadWearTex } from './models/wear.js';
 import { registerWorker, updateIfNew, takeResume, markResume } from './version.js';
 
 const loading = document.getElementById('loading');
@@ -77,10 +78,10 @@ async function main() {
   try {
     game = new Game(document.getElementById('game-canvas'), document.getElementById('ui'));
     window.__game = game; game.open = openPanel; game.net = net; game.state = state;
-    // 얼굴 바탕은 세계를 그리는 동안 함께 받는다. 너무 늦으면 기다리지 않고 옛 결의 얼굴로 연다
-    const faces = loadHead().catch((e) => { console.warn('얼굴 바탕을 받지 못함', e); reportError('얼굴 바탕: ' + e.message, e.stack, 'init'); });
+    // 얼굴과 옷의 바탕. 이것이 없으면 사람을 그릴 수 없으므로 끊기면 몇 번 더 받아 본다
+    const get = async (fn) => { for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 600 * (i + 1))); } };
+    await Promise.all([get(loadHead), get(loadWear), get(loadWearTex)]);
     await game.init((p) => { loadingBar.style.width = Math.round(p * 100) + '%'; });
-    await Promise.race([faces, new Promise((r) => setTimeout(r, 15000))]);
   } catch (e) {
     console.error(e);
     reportError(e.message, e.stack, 'init');

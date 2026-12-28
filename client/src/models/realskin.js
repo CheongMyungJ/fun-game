@@ -14,7 +14,7 @@ useRings(() => layout().ring);
 // 펼친 자리와 눈·입 둘레의 고리들을 한 번만 셈한다. px[i*2..]: 그림판에서의 자리(0~1, 아래가 +)
 export function layout() {
   if (L) return L;
-  const D = headData(), n = D.n, px = new Float32Array(n * 2), q = D.idx, U = (i) => D.uv[i * 2] / 65535, V = (i) => D.uv[i * 2 + 1] / 65535, H = D.quads[0] * 4, P = D.base.f, inHead = new Uint8Array(n);
+  const D = headData(), n = D.n, px = new Float32Array(n * 2), q = D.idx, U = (i) => D.uv[i * 2] / 65535, V = (i) => D.uv[i * 2 + 1] / 65535, H = D.quads[0] * 4, P = D.ref.f, inHead = new Uint8Array(n);
   for (let i = 0; i < H; i++) inHead[q[i]] = 1;
   for (let i = 0; i < n; i++) {
     let x, y;
@@ -52,7 +52,7 @@ export function layout() {
 let _jaw = null;
 function jawPoints(T, D, n) {
   if (!_jaw) {
-    const P = D.base.f, q = D.idx, px = T.px, R = rnd(4231), tri = [], sum = []; let s = 0;
+    const P = D.ref.f, q = D.idx, px = T.px, R = rnd(4231), tri = [], sum = []; let s = 0;
     const thick = (x, y, z) => { const ax = Math.abs(x), front = z > 0.56 || ax < 0.3, top = front ? (ax < 0.1 ? -0.6 : ax < 0.24 ? -0.64 + (ax - 0.1) * 0.7 : lerp(-0.54, -0.44, ss(0.24, 0.5, ax))) : z > 0.08 ? lerp(-0.44, -0.2, (0.56 - z) / 0.48) : lerp(-0.2, 0.3, ss(0.08, 0.0, z)); return ss(0, 0.11, top - y) * ss(-0.2, -0.13, z) * ss(-1.12, -0.96, y); };
     for (let i = 0; i < D.quads[0] * 4; i += 4) for (const t of [[0, 1, 2], [0, 2, 3]]) {
       const v = t.map((k) => q[i + k]), [a, b, c] = v.map((k) => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]]); if (!T.inHead[v[0]] || a[1] > 0.3 || a[2] < -0.3) continue;
@@ -102,9 +102,12 @@ function ribbon(g, pts, w) {
 export const spline = (pts, m) => { const out = [], n = pts.length - 1, p = (i) => pts[clamp(i, 0, n)]; for (let k = 0; k <= m; k++) { const u = (k / m) * n, i = Math.min(n - 1, u | 0), t = u - i, [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)], f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); out.push([f(0), f(1)]); } return out; };
 
 // o: { skin, brow, lip, eyeL, eyeR, fem, age, stub 수염 자국, brows:{…}, liner, shadow, blush, decals … }
-export const LOOK0 = { skin: '#f0c8ae', brow: '#2a2020', lip: null, lipA: 0.55, lipIn: 0, eyeL: '#4a2e1f', eyeR: null, fem: 1, stub: 0, flush: 0.5, freck: 0, lineU: 0.7, lineL: 0.15, shade: null, shadeA: 0, shadeH: 0.5, blush: null, blushA: 0, crease: 0.4, bag: 0.3, irisR: 0.5, pupil: 0.4, bT: 0.5, bL: 0.5, bA: 0, bC: 0.5, bY: 0, bG: 0, bD: 0.75, lash: 0.6, lashLow: 0, rough: 0.5, age: 0, shadeS: 2, blushS: 3, lipS: 0, wing: 0, irisM: 0, gazeY: 0, white: 0 };
+export const LOOK0 = { skin: '#f0c8ae', brow: '#2a2020', lip: null, lipA: 0.55, lipIn: 0, eyeL: '#4a2e1f', eyeR: null, fem: 1, stub: 0, flush: 0.5, freck: 0, lineU: 0.7, lineL: 0.15, shade: null, shadeA: 0, shadeH: 0.5, blush: null, blushA: 0, crease: 0.4, bag: 0.3, irisR: 0.46, pupil: 0.42, bT: 0.5, bL: 0.5, bA: 0, bC: 0.5, bY: 0, bG: 0, bD: 0.75, lash: 0.6, lashLow: 0, rough: 0.5, age: 0, shadeS: 2, blushS: 3, lipS: 0, wing: 0, irisM: 0, gazeY: 0, white: 0 };
 export function paintReal(g, S, o) {
   const T = layout(), D = headData(), P = (v) => [T.px[v * 2] * S, T.px[v * 2 + 1] * S], { at, frame } = T;
+  const DR = (L.dr ||= {}), rd = (name, i, d) => {          // 눈 가장자리 i 에서 살을 따라 d(데시미터) 나간 자리
+    const R0 = DR[name] ||= T.rays[name].map((r) => { const o = [0]; for (let k = 1; k < 13; k++) { let l = 0; for (const B of [D.base.f, D.base.m]) l += Math.hypot(B[r[k] * 3] - B[r[k - 1] * 3], B[r[k] * 3 + 1] - B[r[k - 1] * 3 + 1], B[r[k] * 3 + 2] - B[r[k - 1] * 3 + 2]) / 2; o.push(o[k - 1] + Math.max(l, 1e-5)); } return o; });
+    const o = R0[i % R0.length]; let k = 0; while (k < 11 && o[k + 1] < d) k++; return ringPt(name, i % R0.length, k + clamp((d - o[k]) / (o[k + 1] - o[k]))); };
   const mid = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], ringPt = (name, i, k) => { const r = T.rays[name][i], a = Math.floor(k); return mid(P(r[a]), P(r[Math.min(12, a + 1)]), k - a); };
   const skin = o.skin, deep = mixC(toneC(skin, -0.2, 1.15), '#8a3a34', 0.35), red = mixC(skin, '#d8564e', 0.55), dark = C(skin).getHSL({}).l < 0.45;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = skin; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
@@ -131,26 +134,33 @@ export function paintReal(g, S, o) {
   if (o.lipS === 6) { g.strokeStyle = rgba(mixC(lipC, '#5a1420', 0.5), 0.6); g.lineWidth = S * 0.0032; poly(6.6); g.stroke(); }
   poly(6.7); g.clip(); lips.forEach((i) => { const a = ringPt('lips', i, 0.5), b = ringPt('lips', i, 6.6); for (let j = 0; j < 5; j++) { const nx = ringPt('lips', (i + 1) % lips.length, 0.5), ny = ringPt('lips', (i + 1) % lips.length, 6.6), t = j / 5 + R() * 0.12, p = mid(a, nx, t), q = mid(b, ny, t), e = 0.35 + R() * 0.5; g.strokeStyle = R() < 0.55 ? rgba(mixC(lipC, '#5a1020', 0.5), 0.1 + R() * 0.12) : rgba(mixC(lipC, '#ffffff', 0.5), 0.08 + R() * 0.1); g.lineWidth = S * (0.0007 + R() * 0.0009); g.beginPath(); g.moveTo(...p); g.lineTo(...mid(p, q, e)); g.stroke(); } }); g.restore();
   g.fillStyle = rgba('#4a1018', 0.8); poly(0.9); g.fill();
-  // ---- 눈 둘레. 고리는 바깥 눈꼬리(0)에서 위 눈꺼풀을 지나 앞머리(14), 아래로 돌아 다시 바깥(28)
+  // ---- 눈 둘레. 고리는 바깥 눈꼬리(0)에서 위 눈꺼풀을 지나 앞머리(14), 아래로 돌아 다시 바깥(28). 거리는 데시미터
   for (const [name, sd] of [['eyeL', 1], ['eyeR', -1]]) {
-    const n = T.rays[name].length, half = n / 2, up = (k, a = 0, b = half) => { const r = []; for (let i = a; i <= b; i++) r.push(ringPt(name, i, k)); return r; }, lo = (k, a = half, b = n) => { const r = []; for (let i = a; i <= b; i++) r.push(ringPt(name, i % n, k)); return r; };
-    const band = (k0, k1, f, col, a, lower) => { const h = lower ? lo : up; for (let k = k1; k > k0; k -= 0.45) { const p = h(k0), q = h(k); g.fillStyle = rgba(col, a); smoothPath(g, [...p, ...q.map((v, i) => mid(p[i], v, f(i / (q.length - 1)))).reverse()]); g.fill(); } };
-    band(2, 6.5, () => 1, mixC(deep, '#6a4038', 0.5), 0.02); band(2, 6, () => 1, deep, 0.014, 1);
+    const n = T.rays[name].length, half = n / 2, ups = Array.from({ length: half + 1 }, (_, i) => i), los = Array.from({ length: half + 1 }, (_, i) => n - i);          // 둘 다 바깥 → 안쪽
+    const edge = (ix, f) => ix.map((i, j) => rd(name, i % n, f(j / half))), area = (ix, f0, f1) => smoothPath(g, [...spline(edge(ix, f0), 34), ...spline(edge(ix, f1), 34).reverse()]), H = (t) => Math.sin(PI * clamp(t)) ;
+    // 가장자리에서 바깥으로 옅어지는 물: 얇은 겹을 여러 번
+    const wash = (ix, f, col, a, m = 14) => { for (let k = 1; k <= m; k++) { g.fillStyle = rgba(col, a / m * 1.6); area(ix, () => 0, (t) => f(t) * (k / m) ** 0.9 + 0.004); g.fill(); } };
+    wash(ups, (t) => 0.10 * H(0.12 + 0.8 * (1 - t)) ** 0.5, mixC(deep, '#7a4038', 0.5), 0.30); wash(ups, (t) => 0.05 * (1 - t) + 0.012, mixC(deep, '#5a2a2a', 0.5), 0.34); wash(los, (t) => 0.04 * (1 - t) ** 0.7 + 0.01, mixC(deep, '#a04a44', 0.4), 0.22);
     if (o.shadeA) {
-      // 눈화장: 2 은은하게, 3 넓게, 4 눈꼬리에만, 5 눈 밑까지, 6 짙게 두르기, 7 반짝이. f(t): 바깥 눈꼬리(0)에서 앞머리(1)까지 번지는 높이
-      const c = o.shade || '#a8604e', m = o.shadeS, A = o.shadeA, dk = mixC(c, '#3a1c1c', 0.4), wide = (t) => Math.sin(PI * (0.12 + 0.8 * (1 - t))) ** 0.6;
-      if (m === 4) { band(2, 9, (t) => Math.max(0, 1 - t * 1.7), c, 0.13 * A); band(2, 5, (t) => (1 - t) ** 2, dk, 0.12 * A); band(2, 5, (t) => Math.max(0, (t - 0.55) * 2.2), c, 0.12 * A, 1); }
-      else { band(2, m === 3 ? 11.5 : m === 6 ? 8 : 7.5, wide, m === 6 ? mixC(c, '#20101a', 0.35) : c, (m === 3 ? 0.075 : m === 6 ? 0.13 : 0.1) * A); band(2, m === 6 ? 5.4 : 4.4, () => 1, dk, (m === 6 ? 0.2 : 0.12) * A); band(2, m === 5 ? 7 : m === 6 ? 5.6 : 4.4, (t) => (m === 5 || m === 6 ? Math.sin(PI * clamp(t * 0.8 + 0.15)) : t ** 1.5), m === 6 ? dk : c, (m === 5 ? 0.13 : m === 6 ? 0.16 : 0.09) * A, 1); }
-      if (m === 7) for (let i = 0; i < 150; i++) { const t = R(), u = up(2.4 + R() * 4.6)[Math.round(t * half)]; g.fillStyle = rgba(R() < 0.5 ? '#ffffff' : mixC(c, '#fff2c8', 0.6), 0.35 + R() * 0.6); g.beginPath(); g.arc(u[0] + (R() - 0.5) * S * 0.008, u[1] + (R() - 0.5) * S * 0.008, S * (0.0005 + R() * 0.0011), 0, 7); g.fill(); }
+      // 눈화장: 2 은은하게, 3 넓게, 4 눈꼬리에만, 5 눈 밑까지, 6 짙게 두르기, 7 반짝이
+      const c = o.shade || '#a8604e', m = o.shadeS, A = o.shadeA, dk = mixC(c, '#3a1c1c', 0.4), wide = (t) => H(0.12 + 0.8 * (1 - t)) ** 0.6;
+      if (m === 4) { wash(ups, (t) => 0.15 * Math.max(0, 1 - t * 1.7), c, 0.8 * A); wash(ups, (t) => 0.08 * (1 - t) ** 2, dk, 0.5 * A); wash(los, (t) => 0.08 * Math.max(0, 1 - t * 2.2), c, 0.6 * A); }
+      else { wash(ups, (t) => (m === 3 ? 0.19 : m === 6 ? 0.14 : 0.125) * wide(t), m === 6 ? mixC(c, '#20101a', 0.35) : c, (m === 6 ? 0.85 : 0.68) * A); wash(ups, () => (m === 6 ? 0.085 : 0.05), dk, (m === 6 ? 0.8 : 0.46) * A); wash(los, (t) => (m === 5 ? 0.085 * H(0.95 - 0.8 * t) : m === 6 ? 0.06 * H(0.95 - 0.8 * t) : 0.045 * (1 - t) ** 1.5), m === 6 ? dk : c, (m === 5 ? 0.6 : m === 6 ? 0.7 : 0.36) * A); }
+      if (m === 7) for (let i = 0; i < 150; i++) { const t = R(), u = rd(name, Math.round(t * half), 0.03 + R() * 0.12); g.fillStyle = rgba(R() < 0.5 ? '#ffffff' : mixC(c, '#fff2c8', 0.6), 0.35 + R() * 0.6); g.beginPath(); g.arc(u[0] + (R() - 0.5) * S * 0.008, u[1] + (R() - 0.5) * S * 0.008, S * (0.0005 + R() * 0.0011), 0, 7); g.fill(); }
     }
-    if (o.bag) { band(4.2, 6.4, (t) => Math.sin(PI * t) ** 0.7, mixC(skin, '#fff2ea', 0.6), 0.075 * o.bag, 1); g.fillStyle = rgba(deep, 0.2 * o.bag); ribbon(g, spline(lo(6.8, half + 2, n - 1), 20), (t) => S * 0.0035 * Math.sin(PI * t)); }
-    g.fillStyle = rgba(mixC(skin, '#d0605a', 0.55), 0.75); smoothPath(g, T.rays[name].map((_, i) => ringPt(name, i, 2.1))); g.fill();
-    if (o.crease) { const c = mixC(deep, '#4a201c', 0.5), ck = 4.1 + (o.creaseH ?? 0.3) * 2.2; for (const [w, a] of [[0.0075, 0.16], [0.0038, 0.34], [0.0018, 0.5]]) { g.fillStyle = rgba(c, a * o.crease); ribbon(g, spline(up(ck, 0, half - 1), 28), (t) => S * w * Math.sin(PI * clamp(1.02 - t * 0.98)) ** 0.5); } }
-    const lc = o.liner || mixC(o.brow, '#1a1012', 0.6); for (const [w, a] of [[0.0135, 0.2], [0.0088, 0.42], [0.0056, 0.85]]) { g.fillStyle = rgba(lc, a * clamp(o.lineU * 1.25)); ribbon(g, spline(up(2.35 + w * 60, 0, half - 1), 28), (t) => S * w * (0.5 + o.lineU * 0.8) * (1 - 0.75 * t)); }
+    if (o.bag) { for (let k = 0; k < 6; k++) { g.fillStyle = rgba(mixC(skin, '#fff2ea', 0.6), 0.10 * o.bag); area(los, (t) => 0.022 + 0.002 * k, (t) => 0.024 + (0.05 - 0.005 * k) * H(0.06 + t * 0.9) ** 0.7); g.fill(); } g.fillStyle = rgba(deep, 0.24 * o.bag); area(los, (t) => 0.070 * H(0.06 + t * 0.9) ** 0.5, (t) => 0.070 * H(0.06 + t * 0.9) ** 0.5 + 0.010 * H(t)); g.fill(); }
+    // 눈꺼풀 안쪽: 아래는 촉촉한 분홍, 위는 속눈썹 그늘
+    g.fillStyle = rgba(mixC(skin, '#e08a80', 0.5), 0.9); area(los, () => 0, () => 0.014); g.fill();
+    const lc = o.liner || mixC(o.brow, '#1a1012', 0.6), lt = 0.55 + o.lineU * 0.75, tail = (t) => clamp(t * 7 + 0.35);
+    if (o.crease) { const c = mixC(deep, '#4a201c', 0.45), ck = (t) => (0.056 + (o.creaseH ?? 0.3) * 0.05) * (0.62 + 0.5 * H(0.1 + 0.62 * (1 - t))) + 0.010 * (1 - t); for (const [w, a] of [[0.016, 0.16], [0.009, 0.3], [0.0045, 0.62]]) { g.fillStyle = rgba(c, a * o.crease); area(ups, (t) => ck(t) - w / 2 * H(1.03 - t) ** 0.5, (t) => ck(t) + w / 2 * H(1.03 - t) ** 0.5); g.fill(); } }
+    // 위 속눈썹 자리: 바깥으로 갈수록 굵어지는 짙은 선
+    for (const [w, a] of [[1.5, 0.22], [1.2, 0.45], [1, 0.95]]) { g.fillStyle = rgba(w > 1.1 ? mixC(lc, '#6a3028', 0.4) : lc, a * clamp(0.35 + o.lineU)); area(ups, () => 0, (t) => (0.016 + 0.026 * lt * (1 - t) ** 0.8 * tail(t)) * w); g.fill(); }
+    // 눈꼬리에서 살짝 뻗는 선
+    { const q0 = rd(name, 0, 0.002), q1 = rd(name, 1, 0.03 * lt), v = spline([rd(name, 2, 0.012), rd(name, 1, 0.012), rd(name, 0, 0.016), rd(name, 0, 0.034 + 0.02 * o.lineU)], 14); g.fillStyle = rgba(lc, 0.9 * clamp(0.35 + o.lineU)); ribbon(g, v, (t) => S * 0.0075 * lt * (1 - t) ** 0.7); }
     // 눈매를 바깥으로 빼기: 1 길게, 2 위로, 3 아래로, 4 두 갈래, 5 아래까지
-    if (o.wing) { const v0 = D.loops[name][0], bx = Math.abs(D.base.f[v0 * 3]), by = D.base.f[v0 * 3 + 1], w = (dx, dy, k) => { const q = spline([[-0.03, 0.012], [0.02, 0.01 + dy * 0.12], [dx * 0.6, dy * 0.5 + 0.006], [dx, dy]].map(([a, b]) => { const [x, y] = at(sd * (bx + a), by + b); return [x * S, y * S]; }), 16); ribbon(g, q, (t) => S * 0.0085 * k * (1 - t) ** 0.8 + S * 0.0004); }; g.fillStyle = rgba(lc, 0.9); const m = o.wing; if (m === 1) w(0.13, 0.028, 1); if (m === 2) w(0.12, 0.075, 1.15); if (m === 3) w(0.1, -0.03, 1); if (m === 4) { w(0.12, 0.06, 1); w(0.1, -0.02, 0.7); } if (m === 5) { w(0.06, 0.014, 0.9); ribbon(g, spline(lo(2.35, half + 1, n), 26), (t) => S * 0.0052 * (0.45 + 0.55 * t)); } }
-    if (o.lashLow) { const a = lo(2.35, half + 2, n - 1), b = lo(4.6, half + 2, n - 1), M = 26; g.strokeStyle = rgba(lc, 0.5 * clamp(o.lashLow)); g.lineWidth = S * 0.001; for (let i = 0; i < M; i++) { const t = (i + R() * 0.6) / M, k = t * (a.length - 1), j = Math.min(a.length - 2, k | 0), p = mid(a[j], a[j + 1], k - j), q = mid(b[j], b[j + 1], k - j), e = mid(p, q, (0.4 + 0.45 * R()) * (0.45 + 0.6 * t) * Math.min(1.3, o.lashLow)); g.beginPath(); g.moveTo(...p); g.lineTo(e[0] + S * 0.002 * sd * (t - 0.4), e[1]); g.stroke(); } }
-    g.fillStyle = rgba(lc, 0.55 * o.lineL + 0.1); ribbon(g, spline(lo(2.4, half + 3, n), 24), (t) => S * 0.0028 * (0.25 + 0.75 * t));
+    if (o.wing) { const v0 = D.loops[name][0], bx = Math.abs(D.ref.f[v0 * 3]), by = D.ref.f[v0 * 3 + 1], w = (dx, dy, k) => { const q = spline([[-0.03, 0.012], [0.02, 0.01 + dy * 0.12], [dx * 0.6, dy * 0.5 + 0.006], [dx, dy]].map(([a, b]) => { const [x, y] = at(sd * (bx + a), by + b); return [x * S, y * S]; }), 16); ribbon(g, q, (t) => S * 0.0085 * k * (1 - t) ** 0.8 + S * 0.0004); }; g.fillStyle = rgba(lc, 0.9); const m = o.wing; if (m === 1) w(0.13, 0.028, 1); if (m === 2) w(0.12, 0.075, 1.15); if (m === 3) w(0.1, -0.03, 1); if (m === 4) { w(0.12, 0.06, 1); w(0.1, -0.02, 0.7); } if (m === 5) { w(0.06, 0.014, 0.9); area(los, () => 0.010, (t) => 0.010 + 0.014 * (0.45 + 0.55 * (1 - t))); g.fill(); } }
+    if (o.lashLow) for (let i = 0; i < 13; i++) { const t = 0.05 + (i / 13) * 0.75, j = Math.round((1 - t) * half) + half, a = rd(name, j % n, 0.012), b = rd(name, j % n, 0.012 + 0.045 * o.lashLow * (0.6 + 0.4 * R()) * (1 - t * 0.5)); g.strokeStyle = rgba(lc, 0.6 * clamp(o.lashLow)); g.lineWidth = S * 0.0016; g.beginPath(); g.moveTo(...a); g.lineTo(b[0] + S * 0.003 * sd * (0.6 - t), b[1]); g.stroke(); }
+    g.fillStyle = rgba(mixC(lc, '#7a3a30', 0.35), 0.5 * o.lineL + 0.28); area(los, () => 0.0115, (t) => 0.0115 + 0.0095 * (0.12 + 0.88 * clamp(1.25 - t * 1.5)) * (0.7 + o.lineL)); g.fill();
   }
   // ---- 눈썹: 결을 따라 한 올씩
   for (const s of [1, -1]) {
@@ -174,7 +184,8 @@ export function paintReal(g, S, o) {
   if (o.ink || o.mark || o.decals?.length) wrap(g, S, T, D, (q) => { drawInk(q, { ink: o.ink, inkC: o.inkC, deco: o.mark, eyeX: 0.35, eyeY: -0.2, eyeH: 0.2, eyeW: 0.36, skin, line: deep }); if (o.decals) drawDecals(q, o.decals); });
   // ---- 눈알 둘, 속눈썹, 입안, 이
   for (const [c, col] of [[CELL.eyeL, o.eyeL], [CELL.eyeR, o.eyeR || o.eyeL]]) paintEye(g, c[0] * S, c[1] * S, c[2] * S, col, o);
-  { const [x, y, w, h] = CELL.lash.map((v) => v * S); g.clearRect(x - S * 0.015, y - S * 0.005, w + S * 0.03, h + S * 0.005); const r = rnd(3), c = mixC(o.brow, '#120c10', 0.7), M = 46; g.strokeStyle = g.fillStyle = c; g.fillRect(x, y + h * 0.93, w, h * 0.07); for (let i = 0; i < M; i++) { const t = (i + 0.5 + (r() - 0.5) * 0.7) / M, l = (0.6 + 0.38 * r()) * lerp(1, 0.55, t ** 1.4) * clamp(0.55 + t * 8), b = (0.5 - t) * w * 0.05 + (r() - 0.5) * w * 0.02; g.beginPath(); g.moveTo(x + t * w - S * 0.0022, y + h); g.quadraticCurveTo(x + t * w + b * 0.3, y + h * (1 - l * 0.5), x + t * w - b, y + h * (1 - l)); g.quadraticCurveTo(x + t * w + b * 0.3 + S * 0.002, y + h * (1 - l * 0.5), x + t * w + S * 0.0022, y + h); g.fill(); } }
+  { const [x, y, w, h] = CELL.lash.map((v) => v * S); g.clearRect(x - S * 0.015, y - S * 0.005, w + S * 0.03, h + S * 0.005); const r = rnd(3), c = mixC(o.brow, '#120c10', 0.7), M = 15; g.fillStyle = c; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + h * 0.62); g.quadraticCurveTo(x + w * 0.4, y + h * 0.8, x + w, y + h * 0.95); g.lineTo(x + w, y + h); g.fill();
+    for (let i = 0; i < M; i++) { const t = (i + 0.4 + (r() - 0.5) * 0.5) / M, l = (0.62 + 0.36 * r()) * lerp(1, 0.42, t ** 1.1) * clamp(0.6 + t * 6), b = w * (0.052 * (1 - t * 1.5) + (r() - 0.5) * 0.014), q = w * (0.020 + 0.012 * r()) * lerp(1.15, 0.6, t), X = x + t * w, tip = [X - b, y + h * (1 - l)]; g.beginPath(); g.moveTo(X - q, y + h); g.quadraticCurveTo(X - q * 0.7 + b * 0.15, y + h * (1 - l * 0.5), ...tip); g.quadraticCurveTo(X + q * 0.8 + b * 0.1, y + h * (1 - l * 0.45), X + q, y + h); g.fill(); } }
   g.fillStyle = mixC(skin, '#b04a48', 0.6); g.fillRect(0.79 * S, 0.93 * S, 0.02 * S, 0.04 * S); g.fillStyle = '#5a1c22'; g.fillRect((CELL.mouth[0] - 0.005) * S, (CELL.mouth[1] - 0.02) * S, 0.08 * S, 0.1 * S); g.fillStyle = '#e6ddd2'; g.fillRect((CELL.tooth[0] - 0.02) * S, (CELL.tooth[1] - 0.02) * S, 0.1 * S, 0.1 * S);
 }
 // 옛 그림 얼굴의 자리(R 단위) ↔ 이 얼굴의 자리. 눈과 입이 서로 맞는다
@@ -182,7 +193,7 @@ export const OLD = { kx: 0.8, ky: 1.276, y0: 0.455 };
 let _pl = null;
 function wrap(g, S, T, D, draw) {
   const n = 640, H = 1.16, cv = (_pl ||= document.createElement('canvas')); cv.width = cv.height = n; const q = cv.getContext('2d'); q.lineCap = q.lineJoin = 'round'; q.translate(n / 2, n / 2); q.scale(n / 2 / H, -n / 2 / H); draw(q);
-  const m = document.createElement('canvas'), M = 40; m.width = m.height = M; const h = m.getContext('2d'); h.drawImage(cv, 0, 0, M, M); const A = h.getImageData(0, 0, M, M).data, P = D.base.f, I = D.idx, X = (v) => (P[v * 3] / OLD.kx / H + 1) * n / 2, Y = (v) => (1 - (P[v * 3 + 1] - OLD.y0) / OLD.ky / H) * n / 2;
+  const m = document.createElement('canvas'), M = 40; m.width = m.height = M; const h = m.getContext('2d'); h.drawImage(cv, 0, 0, M, M); const A = h.getImageData(0, 0, M, M).data, P = D.ref.f, I = D.idx, X = (v) => (P[v * 3] / OLD.kx / H + 1) * n / 2, Y = (v) => (1 - (P[v * 3 + 1] - OLD.y0) / OLD.ky / H) * n / 2;
   for (let i = 0; i < D.quads[0] * 4; i += 4) for (const [a, b, c] of [[I[i], I[i + 1], I[i + 2]], [I[i], I[i + 2], I[i + 3]]]) {
     if (!T.inHead[a] || P[a * 3 + 2] < -0.25) continue; const x0 = X(a), y0 = Y(a), x1 = X(b), y1 = Y(b), x2 = X(c), y2 = Y(c), den = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (den > -1e-3) continue;
     let on = 0; for (let j = Math.max(0, ((Math.min(y0, y1, y2) / n) * M | 0) - 1); j <= Math.min(M - 1, ((Math.max(y0, y1, y2) / n) * M | 0) + 1) && !on; j++) for (let k = Math.max(0, ((Math.min(x0, x1, x2) / n) * M | 0) - 1); k <= Math.min(M - 1, ((Math.max(x0, x1, x2) / n) * M | 0) + 1); k++) if (A[(j * M + k) * 4 + 3]) { on = 1; break; } if (!on) continue;
@@ -191,16 +202,16 @@ function wrap(g, S, T, D, draw) {
     g.save(); g.beginPath(); g.moveTo(...ex([u0, v0])); g.lineTo(...ex([u1, v1])); g.lineTo(...ex([u2, v2])); g.closePath(); g.clip(); g.setTransform(a1, b1, c1, d1, u0 - a1 * x0 - c1 * y0, v0 - b1 * x0 - d1 * y0); g.drawImage(cv, 0, 0); g.restore();
   }
 }
-// 눈알 하나: 흰자, 테두리가 짙은 눈동자, 결, 동공
+// 눈알 하나: 맑은 흰자, 위가 짙고 아래가 밝은 눈동자, 고운 결, 동공
 function paintEye(g, x, y, w, col, o) {
   const r = rnd(21), cx = x + w / 2, cy0 = y + w / 2, R = w / 2; let cy = cy0; g.save(); g.beginPath(); g.rect(x, y, w, w); g.clip();
-  const sc = g.createRadialGradient(cx, cy, R * 0.3, cx, cy, R); sc.addColorStop(0, '#f6f3f0'); sc.addColorStop(0.55, '#eee6e2'); sc.addColorStop(0.85, '#e0c4be'); sc.addColorStop(1, '#c98f88'); g.fillStyle = sc; g.fillRect(x, y, w, w); if (o.white) { g.fillStyle = o.white > 0 ? `rgba(255,255,255,${o.white * 0.5})` : `rgba(150,90,60,${-o.white * 0.3})`; g.fillRect(x, y, w, w); }
-  g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const a = (r() < 0.5 ? 0 : PI) + (r() - 0.5) * 1.1, l0 = R * (0.95 - r() * 0.1); g.strokeStyle = `rgba(200,70,70,${0.08 + r() * 0.12})`; g.lineWidth = R * 0.008; g.beginPath(); g.moveTo(cx + Math.cos(a) * l0, cy + Math.sin(a) * l0); g.quadraticCurveTo(cx + Math.cos(a + 0.1) * R * 0.8, cy + Math.sin(a + 0.1) * R * 0.8, cx + Math.cos(a + (r() - 0.5) * 0.2) * R * (0.62 + r() * 0.12), cy + Math.sin(a) * R * (0.62 + r() * 0.12)); g.stroke(); }
-  cy = cy0 - o.gazeY * w; const q = R * o.irisR, p = q * o.pupil, dk = mixC(col, '#0c0608', 0.72), hi = mixC(toneC(col, 0.16, 1.1), '#ffd9a0', 0.12);
-  hazy(g, w * 0.006, rgba(dk, 0.85), () => { g.beginPath(); g.arc(cx, cy, q * 1.02, 0, 7); });
-  const ir = g.createRadialGradient(cx, cy, p * 0.8, cx, cy, q); ir.addColorStop(0, mixC(col, '#2a1408', 0.35)); ir.addColorStop(0.35, col); ir.addColorStop(0.72, mixC(col, dk, 0.25)); ir.addColorStop(1, dk); g.fillStyle = ir; g.beginPath(); g.arc(cx, cy, q * 0.98, 0, 7); g.fill();
-  for (let i = 0; i < 150; i++) { const a = r() * PI * 2, a2 = a + (r() - 0.5) * 0.09, r0 = p * (1 + r() * 0.2), r1 = q * (0.62 + r() * 0.33); g.strokeStyle = r() < 0.6 ? rgba(hi, 0.1 + r() * 0.3) : rgba(dk, 0.12 + r() * 0.25); g.lineWidth = q * (0.012 + r() * 0.02); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a2) * r1, cy + Math.sin(a2) * r1); g.stroke(); }
-  const lo = g.createRadialGradient(cx, cy + q * 0.55, 0, cx, cy + q * 0.45, q * 0.75); lo.addColorStop(0, rgba(hi, 0.6)); lo.addColorStop(1, rgba(hi, 0)); g.save(); g.beginPath(); g.arc(cx, cy, q * 0.9, 0, 7); g.clip(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = lo; g.fillRect(cx - q, cy - q, q * 2, q * 2); g.restore();
+  const sc = g.createRadialGradient(cx, cy, R * 0.3, cx, cy, R); sc.addColorStop(0, '#fbf8f6'); sc.addColorStop(0.6, '#f3ebe8'); sc.addColorStop(0.88, '#e6cfca'); sc.addColorStop(1, '#d6a49c'); g.fillStyle = sc; g.fillRect(x, y, w, w); if (o.white) { g.fillStyle = o.white > 0 ? `rgba(255,255,255,${o.white * 0.5})` : `rgba(150,90,60,${-o.white * 0.3})`; g.fillRect(x, y, w, w); }
+  cy = cy0 - o.gazeY * w; const q = R * o.irisR * 1.06, p = q * o.pupil, dk = mixC(col, '#0e070c', 0.8), hi = mixC(toneC(col, 0.22, 1.25), '#ffd9a0', 0.15), circ = (e) => { g.beginPath(); g.arc(cx, cy, e, 0, 7); };
+  hazy(g, w * 0.007, rgba(mixC(dk, '#8a5a52', 0.3), 0.8), () => circ(q * 1.01));
+  g.save(); circ(q * 0.985); g.clip(); const ir = g.createLinearGradient(0, cy - q, 0, cy + q); ir.addColorStop(0, dk); ir.addColorStop(0.3, mixC(dk, col, 0.55)); ir.addColorStop(0.62, toneC(col, 0.04, 1.1)); ir.addColorStop(1, hi); g.fillStyle = ir; g.fillRect(cx - q, cy - q, q * 2, q * 2);
+  for (let i = 0; i < 84; i++) { const a = (i / 84) * PI * 2 + (r() - 0.5) * 0.05, dn = 0.5 + 0.5 * Math.sin(a), r0 = p * (1.02 + r() * 0.15), r1 = q * (0.70 + r() * 0.2); g.strokeStyle = i % 2 ? rgba(hi, 0.10 + 0.34 * dn * r()) : rgba(dk, 0.10 + r() * 0.2); g.lineWidth = q * (0.018 + r() * 0.03); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke(); }
+  const lo = g.createRadialGradient(cx, cy + q * 0.62, 0, cx, cy + q * 0.55, q * 0.8); lo.addColorStop(0, rgba(mixC(hi, '#fff0d0', 0.35), 0.75)); lo.addColorStop(0.5, rgba(hi, 0.35)); lo.addColorStop(1, rgba(hi, 0)); g.globalCompositeOperation = 'screen'; g.fillStyle = lo; g.fillRect(cx - q, cy - q, q * 2, q * 2); g.globalCompositeOperation = 'source-over';
+  const li = g.createRadialGradient(cx, cy, q * 0.68, cx, cy, q); li.addColorStop(0, rgba(dk, 0)); li.addColorStop(0.6, rgba(dk, 0.35)); li.addColorStop(1, rgba(dk, 0.95)); g.fillStyle = li; g.fillRect(cx - q, cy - q, q * 2, q * 2); g.restore();
   // 눈동자 무늬: 2 세로로 긴, 3 고리, 4 꽃, 5 별, 6 해무리, 7 물결, 8 두 빛깔, 9 흰 눈동자
   const m = o.irisM, star = (k, a, b) => { g.beginPath(); for (let i = 0; i < k * 2; i++) { const t = (i / k) * PI - PI / 2, e = i % 2 ? b : a; g.lineTo(cx + Math.cos(t) * e, cy + Math.sin(t) * e); } g.closePath(); g.fill(); };
   if (m === 8) { g.save(); g.beginPath(); g.arc(cx, cy, q * 0.94, 0, 7); g.clip(); g.globalAlpha = 0.6; g.fillStyle = toneC(mixC(col, '#4aa0ff', 0.7), 0.05); g.fillRect(cx - q, cy, q * 2, q); g.restore(); }

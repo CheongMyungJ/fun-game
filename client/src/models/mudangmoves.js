@@ -22,27 +22,17 @@ export const MU_LOOK = {
   spec: {
     hands: { R: 'both', L: 'both' },
     tie: '#f0c04a',
-    coat: '#d8365f', coat2: '#c42c54', coatLen: 0.8, coatFlare: 0.32, trim: '#fff4dc', hem: '#fff4dc', lining: '#fbe6d2',
-    sash: '#f0b83a', sashLen: 0.52, sashCord: '#d8365f', pants: '#efe2cc', boots: '#fffaf0', bootTrim: '#d8365f',
-    sleeve: 'wide', stripes: ['#e8432e', '#fff6e6', '#2f7fdc', '#ffd23e', '#3fae62', '#ff8fae'], cuff: '#ffffff', hat: 'gokkal', hatColor: '#fffaf2', hatAccent: '#ef4f86',
+    coat: '#b8324f', coat2: '#a32a45', coatLen: 0.82, coatFlare: 0.32, trim: '#f1e6d0', hem: '#f1e6d0', lining: '#ecd6c2', fabric: 'silk', pattern: '#cf5068',
+    sash: '#d29a35', sashLen: 0.52, sashCord: '#b8324f', pants: '#e4d8c2', boots: '#f1ebdf', bootTrim: '#b8324f',
+    sleeve: 'wide', stripes: ['#c23c30', '#f2e8d6', '#2f62a8', '#dba93a', '#3c8456', '#d9788f'], cuff: '#f6f1e6', hat: 'gokkal', hatColor: '#fffaf2', hatAccent: '#ef4f86',
   },
   parts: {
     // 남빛 쾌자: 소매 없는 겉옷. 앞은 트이고 아랫자락은 네 폭으로 갈라져 붉은 치맛자락이 비친다
     body(B, ctx) {
-      const { torso, coat, L } = ctx, D = Math.PI / 180, F = (y) => torso.atY(y), NAVY = '#27418c', GOLD = '#f0c04a', E = shade(GOLD, -0.2, 0.7);
-      // 천의 결(고리와 조각)에 맞춰 끊어야 밑의 저고리가 비집고 나오지 않는다
-      const seg = 360 / torso.seg, f0 = F(L.yW + 0.02), f1 = F(L.ySh + 0.016), ff = [f0]; for (let f = Math.ceil(f0 + 0.05); f < f1 - 0.05; f++) ff.push(f); ff.push(f1);
-      const col = (k) => ff.map((f) => [k * seg * D, f]), at = (deg) => Math.round(deg / seg), panel = (k0, k1) => B.gore(torso, col(k0), col(k1), NAVY, { lift: 0.0075, nu: Math.abs(k1 - k0) });
-      panel(at(142), at(398));
-      for (const s of [1, -1]) { panel(at(90 + s * 28), at(90 + s * 58)); B.band(torso, col(at(90 + s * 28)), 0.012, GOLD, { lift: 0.0105, sub: 3, line: false, edge: E }); }
-      if (!coat) return;
-      // 치마의 결(고리와 마흔네 조각)에 맞춰 끊어야 다리를 들어도 붉은 치마가 비집고 나오지 않는다
-      const A = 360 / 44, rows = []; for (let f = 3; f < coat.n - 1.02; f++) rows.push(f); rows.push(coat.n - 1.02);
-      for (const [k0, k1] of [[12, 20], [-1, 8], [23, 31], [33, 41]]) {
-        const nu = k1 - k0, e0 = rows.map((f) => [k0 * A * D, f]), e1 = rows.map((f) => [k1 * A * D, f]), hem = Array.from({ length: nu + 1 }, (_, i) => [(k0 + i) * A * D, 3]);
-        B.gore(coat, e0, e1, (t) => shade(NAVY, (t - 1) * 0.03), { lift: 0.009, nu });
-        for (const q of [e0, e1, hem]) B.band(coat, q, 0.013, GOLD, { lift: 0.0125, sub: 1, line: false, edge: E });
-      }
+      // 저고리·치마와 똑같은 주름의 천을 한 겹 덧대어, 밑의 옷이 비집고 나오지 않는다. 값(val)은 가장자리까지의 거리: 0 아래는 자르고 첫 띠는 금빛 선단
+      const fem = ctx.fem, yk = fem ? 0.965 : 1, NAVY = '#233566', GOLD = '#cda24c', col = [null, GOLD, true], at = [0, 0.013], ang = (x, z) => Math.atan2(x, z);
+      ctx.overTop({ col: NAVY, trim: NAVY, mat: 0.4, layer: 1.3, lift: 0.004, bands: { val: (x, y, z, e) => { const front = z > 0.02 ? Math.abs(x) - (0.052 + Math.max(0, y - 1.3 * yk) * 0.12) : 1, arm = 0.158 * yk - Math.abs(x) + Math.max(0, 1.42 * yk - y) * 0.1, neck = Math.hypot(x, (z + 0.02) * 0.9) - 0.092 + Math.max(0, 1.53 * yk - y) * 1.5; return Math.min(front, e > 0 ? -1 : arm, neck); }, at, col } });
+      if (ctx.overCoat) ctx.overCoat({ col: NAVY, trim: NAVY, mat: 0.4, layer: 1.3, lift: 0.006, bands: { val: (x, y, z) => { const a = ang(x, z), r = Math.hypot(x, z), cut = (c, w) => { let d = Math.abs(a - c); d = Math.min(d, Math.PI * 2 - d); return (d - w) * r; }; return Math.min(cut(0, 0.36), cut(1.62, 0.05), cut(-1.62, 0.05), cut(Math.PI, 0.06), y - 0.47 * yk); }, at: [0, 0.016], col } });
     },
     // 허리춤에 늘어뜨린 삼작 노리개
     acc(B) {

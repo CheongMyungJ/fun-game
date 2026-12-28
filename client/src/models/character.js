@@ -44,25 +44,21 @@ const CLASS_LOOK = {
     weapon: 'sword',
     spec: {
       hands: { R: 'both', L: 'both' },
-      coat: '#2f55b4', coat2: '#274894', coatLen: 0.4, coatFlare: 0.225, trim: '#f4f0e6', hem: '#dcb65c',
-      sash: '#bf372f', sashLen: 0.34, pants: '#efe9da', legWrap: '#333d57', boots: '#27222a',
-      sleeve: 'narrow', bracer: '#3d2f2c', bracerTrim: '#e2b84a', hat: 'headband', hatColor: '#d8402f',
+      coat: '#2a4380', coat2: '#213566', coatLen: 0.42, coatFlare: 0.225, trim: '#e6e0d2', hem: '#b8965a',
+      sash: '#9c2f32', sashLen: 0.36, belt: '#4a3022', brass: '#c8a45c', pants: '#3a3d4a', boots: '#2b2422', bootTop: 0.3, bootTrim: '#8a6a44', sole: '#4a3c30',
+      sleeve: 'narrow', bracer: '#4a3022', bracerTrim: '#c8a45c', lam: { col: '#2b2f40', cord: '#b23a34', yoke: '#4a3022', side: 'L' }, hat: 'headband', hatColor: '#a8322f',
     },
     parts: {
       // 왼쪽 허리의 칼집
       all(B, ctx) {
         // 망토를 두르면 칼집을 다리 옆으로 세워 차서 망토를 뚫지 않게 한다
         const p0 = [0.17, 0.12, 0.12], p1 = ctx.s.cape ? [0.215, -0.46, -0.13] : [0.13, -0.14, -0.5];
-        const at = (t) => [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t];
-        B.tube(at(0), at(1), 0.026, 0.02, 8, '#5c2224', { bone: 'hips' });
-        B.tube(at(0), at(0.08), 0.03, 0.03, 8, '#e2b84a', { bone: 'hips' });
-        B.tube(at(0.9), at(1.02), 0.024, 0.016, 8, '#e2b84a', { bone: 'hips' });
-        B.tube(at(0.3), at(0.34), 0.029, 0.029, 8, '#e2b84a', { bone: 'hips' });
-      },
-      // 왼쪽 어깨 견갑
-      body(B) {
-        B.orb(0.066, '#3a4563', { bone: 'armL', pos: [0.012, 0.004, 0], scale: [1.0, 0.7, 1.08] }, 12, 8);
-        B.lathe([[0.068, -0.018], [0.073, -0.011], [0.068, -0.004]], 14, '#e2b84a', { bone: 'armL', pos: [0.012, -0.004, 0] });
+        // 옻칠한 칼집: 조금 휘고, 아가리·가락지·끝을 쇠로 물렸다
+        const at = (t, u = 0) => [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t - Math.sin(t * PI) * 0.018 + u, p0[2] + (p1[2] - p0[2]) * t], run = (t0, t1, n, r, col, k = 1) => B.sweep(Array.from({ length: n }, (_, i) => { const q = t0 + ((t1 - t0) * i) / (n - 1), w = r * (1 - 0.22 * q); return { p: at(q), rx: w * 0.62 * k, rz: w * k, col }; }), { seg: 14, bone: 'hips', ref: [1, 0, 0], capStart: 'flat', capEnd: 'round', capLen: 0.006 });
+        B.mat = 0.8; run(0, 1, 9, 0.03, '#26161a'); B.mat = 1;
+        for (const [q, l, k] of [[0, 0.05, 1.12], [0.2, 0.025, 1.14], [0.36, 0.025, 1.14], [0.88, 0.13, 1.1]]) run(q, q + l, 3, 0.03, '#c8a45c', k);
+        B.mat = 0.4; for (const [q0, q1, s] of [[0.21, 0, 1], [0.37, 0.12, -1]]) { const e = [0.1 + 0.03 * q1, 0.1, 0.1 - q1 * 0.9]; B.sweep([0, 0.35, 0.7, 1].map((u) => { const g = at(q0, 0.022); return { p: [g[0] + (e[0] - g[0]) * u, g[1] + (e[1] - g[1]) * u - Math.sin(u * PI) * 0.02, g[2] + (e[2] - g[2]) * u], r: 0.006, col: '#9c2f32' }; }), { seg: 7, bone: 'hips' }); }
+        B.mat = 0;
       },
     },
     // stance: 싸움 자세(동작의 바탕), calm: 편히 선 자세
@@ -80,10 +76,10 @@ const CLASS_LOOK = {
     weapon: 'bow',
     spec: {
       hands: { L: 'both', R: 'both' },
-      tie: '#e0c060',
-      coat: '#3a8a62', coat2: '#2d7050', coatLen: 0.38, coatFlare: 0.23, trim: '#f6efdc', hem: '#dcbc62',
-      sash: '#8a5a30', sashTails: 0, pants: '#ece2c6', boots: '#5d3f28', bootTop: 0.3, sole: '#3d2a1c',
-      sleeve: 'narrow', bracer: '#8a5a30', bracerTrim: '#e6c860', hat: 'jeonrip', hatColor: '#2c2a32', hatAccent: '#d8402f',
+      tie: '#b8392f',
+      coat: '#33604c', coat2: '#284c3c', coatLen: 0.4, coatFlare: 0.23, trim: '#e4d9bf', hem: '#a98a52', fabric: 'cotton',
+      sash: '#6a4128', sashTails: 0, belt: '#3e281b', brass: '#c3a05a', pants: '#b7aa8c', boots: '#5a3b28', bootTop: 0.3, bootTrim: '#a07c4e', sole: '#36271c',
+      sleeve: 'narrow', bracer: '#6a4128', bracerTrim: '#c3a05a', hat: 'jeonrip', hatColor: '#26252d', hatAccent: '#b8392f',
     },
     parts: {
       // 등에 멘 화살통
@@ -111,8 +107,8 @@ const CLASS_LOOK = {
     weapon: 'staff',
     spec: {
       hands: { R: 'both', L: 'both' },
-      coat: '#f5f7fb', coat2: '#dde7f5', coatLen: 0.78, coatFlare: 0.29, trim: '#5aa9e0', hem: '#5aa9e0', sashCord: '#e8c35a',
-      sash: '#3a78d8', sashLen: 0.4, pants: '#e4eaf2', boots: '#2b2b38', sleeve: 'wide', cuff: '#5ab4f0', hat: 'gat',
+      coat: '#e9ecf2', coat2: '#d6deea', coatLen: 0.8, coatFlare: 0.29, trim: '#355f96', trim2: '#8db1d6', hem: '#355f96', sashCord: '#c8a45c', fabric: 'silk', pattern: '#c9d6e8',
+      sash: '#2c4f86', sashLen: 0.44, sashEnd: '#c8a45c', pants: '#d9dfe8', boots: '#262733', sleeve: 'wide', cuff: '#355f96', hat: 'gat',
     },
     parts: {
       // 허리춤의 부적 주머니와 노리개
@@ -136,15 +132,15 @@ const CLASS_LOOK = {
     weapon: 'dagger',
     spec: {
       hands: { L: 'both', R: 'both' },
-      tie: '#9a5fe0',
-      coat: '#443a63', coat2: '#372f52', coatLen: 0.27, coatFlare: 0.2, trim: '#9266d0', hem: '#9266d0', dongjeong: null,
-      sash: '#8a4fd0', sashLen: 0.26, pants: '#383050', legWrap: '#54407a', boots: '#27212f', sleeve: 'narrow', bracer: '#5e3f8a', bracerTrim: '#b88af0',
-      mask: '#5a3f86', scarf: { color: '#8a4fd0', color2: '#a070e8', len: 0.62 },
+      tie: '#7a4fb4',
+      coat: '#35304a', coat2: '#2a263c', coatLen: 0.3, coatFlare: 0.2, trim: '#6d4c9c', hem: '#6d4c9c', dongjeong: null,
+      sash: '#5e3a8e', sashLen: 0.28, belt: '#241f2a', brass: '#8f8ca0', pants: '#2c2838', legWrap: '#463a5e', bootStrap: '#241f2a', boots: '#221e28', sleeve: 'narrow', bracer: '#2a2430', bracerTrim: '#8f8ca0', vamb: '#5c5a6c',
+      mask: '#3f3258', scarf: { color: '#5e3a8e', color2: '#7a55ac', len: 0.62 },
     },
     parts: {
       // 허벅지의 표창 주머니
       all(B) {
-        B.box(0.05, 0.09, 0.03, '#27212f', { bone: 'legR', pos: [-0.075, -0.17, 0.03], rot: [0, -0.4, 0] });
+        B.box(0.05, 0.09, 0.03, '#241f2a', { bone: 'legR', pos: [-0.075, -0.17, 0.03], rot: [0, -0.4, 0] });
         B.lathe([[0.094, 0], [0.097, 0.012], [0.094, 0.024]], 12, '#5e3f8a', { bone: 'legR', pos: [0, -0.2, 0], scale: [0.95, 1, 1] });
       },
     },
@@ -226,9 +222,9 @@ const NPC_LOOK = {
       extras(B, ctx) {
         // 가죽 앞치마와 오른손의 망치
         const D = Math.PI / 180, ap = (surf, a, f0, f1, n, c, lift) => { const L = [], Rr = []; for (let i = 0; i < n; i++) { const f = f0 + (f1 - f0) * i / (n - 1); L.push([(90 - a(i / (n - 1))) * D, f]); Rr.push([(90 + a(i / (n - 1))) * D, f]); } B.gore(surf, L, Rr, c, { lift, nu: 8 }); return [L, Rr]; };
-        const top = ctx.coat.n - 1, [l0, r0] = ap(ctx.coat, (t) => 46 - 6 * t, top, 0.4, 7, '#4a3424', 0.006), [l1, r1] = ap(ctx.torso, (t) => 40 - 8 * t, 2, 6.4, 7, '#4a3424', 0.006);
-        for (const e of [l0, r0, l1, r1]) B.band(e[0][1] > top - 1 ? ctx.coat : ctx.torso, e, 0.008, '#6b4a30', { lift: 0.007, sub: 1, line: false });
-        for (const e of [l1, r1]) { const q = e[e.length - 1]; B.band(ctx.torso, [q, [q[0], q[1] + 1.4], [Math.PI / 2 + (q[0] - Math.PI / 2) * 1.35, q[1] + 3.2]], 0.014, '#3a281c', { lift: 0.005, sub: 2, line: false }); }
+        const top = ctx.coat.n - 1, T = ctx.torso, fy = (y) => T.atY(ctx.L.yW + y), [l0, r0] = ap(ctx.coat, (t) => 46 - 6 * t, top, top * 0.12, 7, '#4a3424', 0.016), [l1, r1] = ap(T, (t) => 44 - 12 * t, fy(-0.01), fy(0.26), 7, '#4a3424', 0.012);
+        for (const [i, e] of [l0, r0, l1, r1].entries()) B.band(i < 2 ? ctx.coat : T, e, 0.008, '#6b4a30', { lift: i < 2 ? 0.0175 : 0.0135, sub: 1, line: false });
+        for (const e of [l1, r1]) { const q = e[e.length - 1], a = q[0] - Math.PI / 2; B.band(T, [q, [Math.PI / 2 + a * 1.15, fy(0.31)], [Math.PI / 2 + a * 1.45, fy(0.36)], [Math.PI / 2 + a * 1.9, fy(0.4)]], 0.014, '#3a281c', { lift: 0.0125, sub: 3, line: false }); }
         B.rod(0.016, 0.016, -0.1, 0.4, 8, '#6b4526', { bone: 'handR', pos: [0, -0.045, 0] });
         B.box(0.085, 0.16, 0.1, '#565c66', { bone: 'handR', pos: [0, -0.045, 0.43] });
         B.box(0.09, 0.03, 0.105, '#3a3f48', { bone: 'handR', pos: [0, -0.045, 0.43] });

@@ -20,7 +20,7 @@ export class RealHead {
     if (look !== this.lookKey || (!live && this.sheet?.S !== size)) { this.lookKey = look; const t = (this.sheets[size] ||= Object.assign(realTexture(size), { S: size })); if (t.key !== look) { t.key = look; t.paint({ ...real.look, fem: real.fem }); } this.sheet = t; }
     const shape = JSON.stringify([real.w, real.fem, real.look.lash, real.look.deep]); if (shape === this.shapeKey) return; this.shapeKey = shape;
     const g = this.geometry, F = faceFrame(), { P, eye } = shapeHead(real.fem, real.w); seal(P); this.P = P; this.eye = eye; this.map = skullMap(P, this.R / (this.at.k || 1)); this.exprs = new Map();
-    this.base = new Float32Array(this.N * 3); const nor = g.attributes.normal.array; this._fill(P, eye, this.base, nor); g.attributes.position.array.set(this.base); { const c = shadeColors(real.fem, real.look.deep), A = g.attributes.color.array, yN = this.at.yN; for (let i = 0; i < F.n; i++) { const t = ss(yN + 0.04, yN + 0.004, this.base[i * 3 + 1]); if (t) for (let j = 0; j < 3; j++) c[i * 3 + j] = lerp(c[i * 3 + j], 1, t); } if (this.fine) grow(A, c, 3); else A.set(c); }
+    this.base = new Float32Array(this.N * 3); const nor = g.attributes.normal.array; this._fill(P, eye, this.base, nor); g.attributes.position.array.set(this.base); { const c = shadeColors(real.fem, real.look.deep), A = g.attributes.color.array, yN = this.at.yN; for (let i = 0; i < F.n; i++) { const t = ss(yN + 0.05, yN + 0.004, this.base[i * 3 + 1]); if (t) for (let j = 0; j < 3; j++) c[i * 3 + j] = lerp(c[i * 3 + j], 1, t); } if (this.fine) grow(A, c, 3); else A.set(c); }
     const W = g.attributes.skinWeight.array, y0 = this.at.yN; for (let i = 0; i < F.N; i++) { const k = i < F.n ? ss(y0 - 0.005, y0 + 0.075, this.base[i * 3 + 1]) : 1; W[i * 4] = k; W[i * 4 + 1] = 1 - k; } if (this.fine) grow(W, null, 4);
     g.attributes.aBlink.array.set(this.delta({ w: {}, shut: [1, 1] }));
     for (const k of ['position', 'normal', 'color', 'aBlink', 'skinWeight']) g.attributes[k].needsUpdate = true; g.computeBoundingSphere();
@@ -35,7 +35,7 @@ export class RealHead {
   // 자료 좌표 → 게임 좌표(m). 목 아래쪽은 옷깃 속으로 모은다
   _fill(P, eye, pos, nor, open) {
     const { hc, yN, neck, k: hk = 1 } = this.at, F = faceFrame(), K = DM * hk; fillFace(P, eye, { lash: this.real.look.lash, open }, pos, nor);
-    for (let i = 0; i < F.N; i++) { const o = i * 3; pos[o] = (pos[o] - MID[0]) * K; pos[o + 1] = hc[1] + yN + (pos[o + 1] - MID[1]) * K; pos[o + 2] = hc[2] + (pos[o + 2] - MID[2]) * K; if (i < F.n) { const t = ss(yN + 0.05, yN + 0.006, pos[o + 1]); if (t > 0) { const cz = -0.012, x = pos[o], z = pos[o + 2] - cz, l = Math.hypot(x, z) || 1; pos[o] = lerp(x, (x / l) * neck, t); pos[o + 2] = cz + lerp(z, (z / l) * neck * 1.02, t); pos[o + 1] = Math.max(pos[o + 1], yN - 0.03); } } }
+    for (let i = 0; i < F.N; i++) { const o = i * 3; pos[o] = (pos[o] - MID[0]) * K; pos[o + 1] = hc[1] + yN + (pos[o + 1] - MID[1]) * K; pos[o + 2] = hc[2] + (pos[o + 2] - MID[2]) * K; if (i < F.n) { const bk = clamp((hc[2] - 0.03 - pos[o + 2]) / 0.03) * 0.035, t = ss(yN + 0.012 + bk, yN - 0.02 + bk, pos[o + 1]); if (t > 0) { const cz = hc[2] - 0.055, x = pos[o], z = pos[o + 2] - cz, l = Math.hypot(x, z) || 1; pos[o] = lerp(x, (x / l) * neck, t); pos[o + 2] = cz + lerp(z, (z / l) * neck * 1.02, t); pos[o + 1] = Math.max(pos[o + 1], yN - 0.045); } } }
     if (this.fine) growSkin(pos, nor);
   }
   // 표정 하나가 정점을 얼마나 옮기는가
@@ -47,21 +47,21 @@ export class RealHead {
   spot(x, y, out) { const v = nearVertex(x, y) * 3, B = this.base; return out.set(B[v], B[v + 1] - this.at.yN, B[v + 2]); }
   // 옛 얼굴판의 자리(찍는 무늬가 쓰는 자리)가 지금 어디에 있는가
   plane(x, y, out) {
-    const X = x * OLD.kx, Y = y * OLD.ky + OLD.y0, P = headData().base.f, B = this.base; let best = null;
+    const X = x * OLD.kx, Y = y * OLD.ky + OLD.y0, P = headData().ref.f, B = this.base; let best = null;
     for (const [a, b, c] of frontFaces()) { const x0 = P[a * 3], y0 = P[a * 3 + 1], ux = P[b * 3] - x0, uy = P[b * 3 + 1] - y0, vx = P[c * 3] - x0, vy = P[c * 3 + 1] - y0, d = ux * vy - uy * vx; if (Math.abs(d) < 1e-9) continue; const s = ((X - x0) * vy - (Y - y0) * vx) / d, t = (ux * (Y - y0) - uy * (X - x0)) / d; if (s < -1e-4 || t < -1e-4 || s + t > 1.0001) continue; const z = P[a * 3 + 2]; if (!best || z > best.z) best = { a, b, c, s, t, z }; }
     if (!best) return this.spot(X, Y, out); const { a, b, c, s, t } = best, r = 1 - s - t, q = (m) => B[a * 3 + m] * r + B[b * 3 + m] * s + B[c * 3 + m] * t; return out.set(q(0), q(1) - this.at.yN, q(2));
   }
   // 빛살(o 에서 d 쪽)이 닿은 살의 옛 얼굴판 자리. 얼굴 앞면이 아니면 null
   pick(o, d) {
-    const B = this.base, P = headData().base.f, yN = this.at.yN; let near = 1e9, hit = null;
+    const B = this.base, P = headData().ref.f, yN = this.at.yN; let near = 1e9, hit = null;
     for (const f of frontFaces()) { const [a, b, c] = f.map((v) => [B[v * 3], B[v * 3 + 1] - yN, B[v * 3 + 2]]), e = b.map((v, i) => v - a[i]), g = c.map((v, i) => v - a[i]), h = [d.y * g[2] - d.z * g[1], d.z * g[0] - d.x * g[2], d.x * g[1] - d.y * g[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (det < 1e-12) continue; const s = [o.x - a[0], o.y - a[1], o.z - a[2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) continue; const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (d.x * q[0] + d.y * q[1] + d.z * q[2]) / det; if (v < 0 || u + v > 1) continue; const t = (g[0] * q[0] + g[1] * q[1] + g[2] * q[2]) / det; if (t > 0 && t < near) { near = t; hit = [f, u, v]; } }
     if (!hit) return null; const [[a, b, c], u, v] = hit, at = (m) => P[a * 3 + m] * (1 - u - v) + P[b * 3 + m] * u + P[c * 3 + m] * v; return [at(0) / OLD.kx, (at(1) - OLD.y0) / OLD.ky];
   }
   dispose() { const i = close.indexOf(this); if (i >= 0) close.splice(i, 1); this.geometry.dispose(); for (const k in this.sheets) this.sheets[k].tex.dispose(); }
 }
 let FRONT = null; const NEAR = new Map();
-const frontFaces = () => { if (FRONT) return FRONT; const D = headData(), P = D.base.f, q = D.idx, out = []; for (let i = 0; i < D.quads[0] * 4; i += 4) if (P[q[i] * 3 + 2] > -0.3) out.push([q[i], q[i + 1], q[i + 2]], [q[i], q[i + 2], q[i + 3]]); return (FRONT = out); };
-function nearVertex(x, y) { const key = x + ',' + y; if (NEAR.has(key)) return NEAR.get(key); const P = headData().base.f, seen = new Set(frontFaces().flat()); let b = 9, at = 0; for (const v of seen) { const d = (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 - P[v * 3 + 2] * 0.004; if (d < b) { b = d; at = v; } } NEAR.set(key, at); return at; }
+const frontFaces = () => { if (FRONT) return FRONT; const D = headData(), P = D.ref.f, q = D.idx, out = []; for (let i = 0; i < D.quads[0] * 4; i += 4) if (P[q[i] * 3 + 2] > -0.3) out.push([q[i], q[i + 1], q[i + 2]], [q[i], q[i + 2], q[i + 3]]); return (FRONT = out); };
+function nearVertex(x, y) { const key = x + ',' + y; if (NEAR.has(key)) return NEAR.get(key); const P = headData().ref.f, seen = new Set(frontFaces().flat()); let b = 9, at = 0; for (const v of seen) { const d = (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 - P[v * 3 + 2] * 0.004; if (d < b) { b = d; at = v; } } NEAR.set(key, at); return at; }
 
 // 인물 하나에 달리는 몫: 그물과 재질, 지금의 깜빡임과 표정(모양 자료는 같은 생김새끼리 나눠 쓴다)
 const _c = new THREE.Vector3(), _m = new THREE.Vector3();

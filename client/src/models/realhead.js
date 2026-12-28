@@ -8,8 +8,9 @@ export const headReady = () => !!D;
 export const headData = () => D;
 export function parseHead(buf) {
   const n = new DataView(buf).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o = 4 + n, at = (T, [p, c]) => new T(buf, o + p, c);
-  const d = { n: m.n, quads: m.quads, loops: m.loops, uv: at(Uint16Array, m.uv), kind: at(Uint8Array, m.kind), idx: at(Uint16Array, m.idx), weld: at(Uint16Array, m.weld), low: m.low.map((l) => at(Uint16Array, l)), base: {}, eye: m.eye, ao: { f: at(Uint8Array, m.ao.f), m: at(Uint8Array, m.ao.m) }, morphs: {} };
+  const d = { n: m.n, quads: m.quads, loops: m.loops, uv: at(Uint16Array, m.uv), kind: at(Uint8Array, m.kind), idx: at(Uint16Array, m.idx), weld: at(Uint16Array, m.weld), low: m.low.map((l) => at(Uint16Array, l)), base: {}, ref: {}, eye: m.eye, ao: { f: at(Uint8Array, m.ao.f), m: at(Uint8Array, m.ao.m) }, morphs: {} };
   for (const q in m.base) d.base[q] = Float32Array.from(at(Int16Array, m.base[q]), (v) => v / m.ps);
+  for (const q in m.ref) d.ref[q] = Float32Array.from(at(Int16Array, m.ref[q]), (v) => v / m.ps);          // 그림과 손질의 자리를 재는 본디 머리(base 는 이것을 게임의 그림체로 빚은 것)
   for (const k in m.morphs) { const x = m.morphs[k]; d.morphs[k] = { i: at(Uint16Array, x.i), d: at(Int8Array, x.d), s: x.s, e: x.e }; }
   return d;
 }
@@ -48,7 +49,7 @@ function local(key) {
   if (tm) { const i = parseInt(tm[1], 36), [, x, y] = TOUCH[i], z = surfaceZ(x, y), r = TR[i], a = 'xyz'.indexOf(tm[2]), d = [0, 0, 0]; d[a] = TK[i]; o = { lip: y < -0.38 && y > -0.6 }; list = [[x, y, z, r, r, r * 1.6, ...d]]; }
   if (!list) { locs.set(key, null); return null; }
   if (!Array.isArray(list[0])) { o = list[0]; list = list.slice(1); }
-  const n = D.n, F = D.base.f, M = D.base.m, R = ringDist(), idx = [], val = [];
+  const n = D.n, F = D.ref.f, M = D.ref.m, R = ringDist(), idx = [], val = [];
   for (let v = 0; v < n; v++) {
     const x = (F[v * 3] + M[v * 3]) / 2, y = (F[v * 3 + 1] + M[v * 3 + 1]) / 2, z = (F[v * 3 + 2] + M[v * 3 + 2]) / 2, side = x >= 0 ? 1 : -1; let a = 0, b = 0, c = 0;
     for (const [cx, cy, cz, rx, ry, rz, dx, dy, dz] of list) {
@@ -61,7 +62,7 @@ function local(key) {
   const e = o.eye ? [...o.eye, ...o.eye.map((v) => (o.one ? -v : v))] : null, m = { i: Uint16Array.from(idx), d: Float32Array.from(val), s: sg, e: e && e.map((v) => v * sg) }; locs.set(key, m); return m;
 }
 // 앞면 (x, y) 의 깊이
-function surfaceZ(x, y) { const P = D.base.f; let z = 0, s = 0; for (let v = 0; v < D.n; v++) { if (D.kind[v] || P[v * 3 + 2] < 0) continue; const d = (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2; if (d > 0.02) continue; const w = 1 / (d + 1e-4); z += P[v * 3 + 2] * w; s += w; } return s ? z / s : 0.3; }
+function surfaceZ(x, y) { const P = D.ref.f; let z = 0, s = 0; for (let v = 0; v < D.n; v++) { if (D.kind[v] || P[v * 3 + 2] < 0) continue; const d = (P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2; if (d > 0.02) continue; const w = 1 / (d + 1e-4); z += P[v * 3 + 2] * w; s += w; } return s ? z / s : 0.3; }
 export function addMorph(P, eye, m, k) {
   if (!m || !k) return;
   const { i, d } = m, s = m.s * k;
