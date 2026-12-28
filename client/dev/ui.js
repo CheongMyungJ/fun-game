@@ -17,6 +17,10 @@ import { bazaarCat } from '@shared/bazaar.js';
 import { weekKey } from '@shared/trial.js';
 import { tradeBuyPrice, tradeSellPrice } from '@shared/formulas.js';
 import { forgeInfo } from '@shared/forging.js';
+import { loadHead } from '../src/models/realhead.js';
+import { loadWear, loadWearTex } from '../src/models/wear.js';
+
+await Promise.all([loadHead(), loadWear(), loadWearTex()]);
 
 const q = new URLSearchParams(location.search);
 const now = Date.now();

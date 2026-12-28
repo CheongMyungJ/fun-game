@@ -260,13 +260,18 @@ async function runTests(srv) {
       .catch((e) => { console.log('      (진단) ' + JSON.stringify(A.log.slice(m).filter((g) => g.t !== 'snap' && g.t !== 'me')).slice(0, 1500)); throw e; });
     check('몬스터 공격 적중(hit)', res.t === 'hit' && res.d > 0 && res.hp < A.me.mhp, JSON.stringify(res));
     check('몬스터 상태: 전투(ST_COMBAT) 통지', (A.ents.get(matk.id)?.st & 64) > 0, 'st=' + A.ents.get(matk.id)?.st);
-    // 다음 예고에 맞춰 회피
-    m = A.mark();
-    const sta0 = A.me.sta;
-    const next = await A.waitFor((g) => g.t === 'matk' && g.id === matk.id, m, 8000, '두 번째 matk');
-    await sleep(Math.max(0, atkOf(next).windup * 1000 - 250));
-    A.send({ t: 'dodge', x: A.me.x, z: A.me.z, r: 0 });
-    const r2 = await A.waitFor((g) => (g.t === 'hit' || g.t === 'miss') && g.s === next.id && g.g === A.me.id, m, 3000, '회피 결과');
+    // 다음 예고에 맞춰 회피. 시험 컴퓨터가 잠깐 멈춰 구르기가 제때(맞기 0.12~0.36초 앞) 나가지 못했으면 다음 공격에 다시 해 본다
+    let sta0, r2;
+    for (let k = 0; k < 5; k++) {
+      m = A.mark(); sta0 = A.me.sta;
+      const next = await A.waitFor((g) => g.t === 'matk' && g.id === matk.id, m, 8000, '두 번째 matk');
+      await sleep(Math.max(0, atkOf(next).windup * 1000 - 250));
+      const at = Date.now(), late = A.log.slice(m).some((g) => (g.t === 'hit' || g.t === 'miss') && g.s === next.id && g.g === A.me.id);
+      A.send({ t: 'dodge', x: A.me.x, z: A.me.z, r: 0 });
+      r2 = await A.waitFor((g) => (g.t === 'hit' || g.t === 'miss') && g.s === next.id && g.g === A.me.id, m, 3000, '회피 결과');
+      const gap = Date.now() - at; if (!late && gap > 120 && gap < 360) break;
+      console.log(`      (진단) 구르기가 제때 나가지 못했다: ${late ? '이미 맞은 뒤' : gap + 'ms 앞'}`); A.cmd('/heal'); await sleep(1500);
+    }
     check('회피 무적 → miss', r2.t === 'miss', JSON.stringify(r2));
     await sleep(100);
     const used = A.log.slice(m).find((g) => g.t === 'me' && g.sta !== undefined && g.sta <= sta0 - DODGE.cost + 12);

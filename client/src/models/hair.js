@@ -18,8 +18,8 @@ function plait(B, at, turns, r0, r1, o = {}) {
   const N = Math.round(turns * (o.fine ? 14 : 8)) + 1, sp = o.spread ?? 1;
   for (let k = 0; k < 3; k++) B.sweep(Array.from({ length: N }, (_, i) => {
     const t = i / (N - 1), a = (t * turns + k / 3) * PI * 2, r = lerp(r0, r1, t) * (t > 0.94 ? 1 - (t - 0.94) * 5 : 1), q = at(t), x = Math.sin(a) * r * 0.92 * sp, z = Math.sin(a * 2) * r * 0.42 * sp;
-    return { p: [0, 1, 2].map((m) => q.p[m] + q.x[m] * x + q.z[m] * z), rx: r * 0.72, rz: r * 0.6, col: o.tip && t > 0.62 ? o.tip : '#ffffff', w: q.w };
-  }), { seg: o.fine ? 11 : 7, bone: o.bone, ref: o.ref || [0, 0, 1], capStart: 'round', capEnd: 'round', uv: o.tip ? null : (u, v) => hairUV(0.1 + k * 0.3 + u * 0.12, 0.1 + 0.45 * ((v * turns * 2) % 1 > 0.5 ? 1 - ((v * turns * 2) % 1) : (v * turns * 2) % 1) * 2) });
+    return { p: [0, 1, 2].map((m) => q.p[m] + q.x[m] * x + q.z[m] * z), rx: r * 0.72, rz: r * 0.6, col: '#ffffff', w: q.w };
+  }), { seg: o.fine ? 11 : 7, bone: o.bone, ref: o.ref || [0, 0, 1], capStart: 'round', capEnd: 'round', uv: (u, v) => hairUV(0.1 + k * 0.3 + u * 0.12, o.tip ? lerp(0.12, 0.88, v) : 0.1 + 0.45 * ((v * turns * 2) % 1 > 0.5 ? 1 - ((v * turns * 2) % 1) : (v * turns * 2) % 1) * 2) });
 }
 const lens = (a) => (Math.sin(a) < -0.1 ? 0.45 : 1);
 
@@ -51,6 +51,7 @@ export function addHair(B, s, d, hc, ctx, k) {
     return q === q0 ? p : p.map((v) => (v * q) / q0);
   };
   let no = 0;
+  const held = h.tip && /pony|braid|bun|topknot|crown|twin/.test(kind) ? 0.4 : 1;          // 끝만 물들인 머리를 묶으면 당겨 묶은 자리는 아직 뿌리 쪽 색이다
   // 한 다발: path = [[방위각, 고도, 머리 표면에서의 배율]…]
   const T = (path, w, o = {}) => {
     if (k.map && w >= 0.14 && !o.prof && !o.solo) { const j = Math.sin(no * 5.3 + w * 40), a = w * 30, mv = (d, e, l) => path.map((q, i) => { const f = i / (path.length - 1); if (q.p) { const c = Math.cos(d * f * D2R), n = Math.sin(d * f * D2R); return { p: [q.p[0] * c + q.p[2] * n, q.p[1] + e * f * 0.02, q.p[2] * c - q.p[0] * n].map((v, m) => (m === 1 ? v : v * (1 + l * 0.6))) }; } return [q[0] + d * (0.35 + 0.65 * f), q[1] + e * f, q[2] + l]; }); T(mv(-a * 0.5, 2 + j * 3, 0), w * 0.72, { ...o, solo: 1 }); T(mv(a * 0.55, -2 - j * 3, 0.008), w * 0.68, { ...o, solo: 1 }); T(mv(a * (j > 0 ? 1.05 : -1.05), -3 - j * 3, 0.03), w * 0.24, { ...o, seg: 5, solo: 1, v0: Math.max(0.2, o.v0 || 0) }); return; }
@@ -99,7 +100,7 @@ export function addHair(B, s, d, hc, ctx, k) {
     blunt: () => bang([-46, -34, -22, -11, 0, 11, 22, 34, 46].map((a, i) => [a * 0.3, a * 0.82, a, -1 - Math.abs(a) * 0.18 - (i % 2) * 1.2, 0.145]).concat([[-22, -50, -57, -20, 0.14], [22, 50, 57, -20, 0.14]])),
     // 이마를 드러내고 위로 넘긴 머리
     // 실제 같은 얼굴: 이마선에서 솟아 정수리와 옆통수를 타고 뒤로 넘어간다(두 방향 사이를 둥글게 잇는다)
-    up: (wisp = 1) => { if (k.map) { const N = 25, dir = (a, e) => [Math.sin(a * D2R) * Math.cos(e * D2R), Math.sin(e * D2R), Math.cos(a * D2R) * Math.cos(e * D2R)]; for (let i = 0; i < N; i++) { const az = ((i - (N - 1) / 2) / ((N - 1) / 2)) * 77, a = Math.abs(az), j = ((i * 7) % 5) / 4 - 0.5, A = dir(az, brow(a) + j * 1.4), knot = kind === 'topknot', Z = knot ? dir(az, 88) : dir(180 - az * 0.3, 20), g = Math.acos(clamp(A[0] * Z[0] + A[1] * Z[1] + A[2] * Z[2], -1, 1)), lift = (wisp ? 0.05 : 0) * (1 - smooth(a / 60)) + ((i * 3) % 4) * 0.014, q = knot ? [1, 1.05, 1.1, 1.12, 1.1] : [1, 1.1 + lift, 1.2 + lift, 1.19 + lift * 0.6, 1.1]; T([0, 0.11, 0.33, 0.64, 1].map((t, m) => { const s0 = Math.sin((1 - t) * g) / Math.sin(g), s1 = Math.sin(t * g) / Math.sin(g), v = A.map((c, n) => c * s0 + Z[n] * s1); return [Math.atan2(v[0], v[2]) / D2R, Math.asin(clamp(v[1], -1, 1)) / D2R, m ? (knot ? q[m] : up(q[m])) : 1]; }), 0.135, { n: 14, seg: 8, v0: 0, v1: 0.85, prof: (t) => (t < 0.14 ? 0.3 + 0.7 * smooth(t / 0.14) : 1 - 0.5 * Math.pow((t - 0.14) / 0.86, 2)) }); } if (wisp && !net) bang([[16, 8, -4, 10, 0.05, -8, 0.1], [18, 22, 22, 16, 0.045, 6, 0.1]]); return; } for (let i = 0; i < 19; i++) { const az = (i - 9) * 8.4, a = Math.abs(az), e = 34.5 + 8 * (h.hrH || 0) - a * a * 0.0056 + ((i * 7) % 5) * 0.5, q = ((i * 3) % 4) * 0.018; T([[az, e, 1.0], [az * 0.98 - 3, e + 9, 1.1 + q], [az * 0.88 - 6, 62 - a * 0.1, 1.19 + q], [az * 0.6 - 8, 82, 1.17 + q], [180 - az * 0.8, 70, 1.12]], 0.15, { n: 13, seg: 8, v0: 0.02, v1: 0.85, prof: (t) => (t < 0.16 ? 0.25 + 0.75 * smooth(t / 0.16) : 1 - 0.6 * Math.pow((t - 0.16) / 0.84, 2)) }); } if (wisp) bang([[16, 8, -4, 8, 0.05, -8, 0.1], [18, 20, 18, 14, 0.045, 6, 0.1]]); },
+    up: (wisp = 1) => { if (k.map) { const N = 25, dir = (a, e) => [Math.sin(a * D2R) * Math.cos(e * D2R), Math.sin(e * D2R), Math.cos(a * D2R) * Math.cos(e * D2R)]; for (let i = 0; i < N; i++) { const az = ((i - (N - 1) / 2) / ((N - 1) / 2)) * 77, a = Math.abs(az), j = ((i * 7) % 5) / 4 - 0.5, A = dir(az, brow(a) + j * 1.4), knot = kind === 'topknot', Z = knot ? dir(az, 88) : dir(180 - az * 0.3, 20), g = Math.acos(clamp(A[0] * Z[0] + A[1] * Z[1] + A[2] * Z[2], -1, 1)), lift = (wisp ? 0.05 : 0) * (1 - smooth(a / 60)) + ((i * 3) % 4) * 0.014, q = knot ? [1, 1.05, 1.1, 1.12, 1.1] : [1, 1.1 + lift, 1.2 + lift, 1.19 + lift * 0.6, 1.1]; T([0, 0.11, 0.33, 0.64, 1].map((t, m) => { const s0 = Math.sin((1 - t) * g) / Math.sin(g), s1 = Math.sin(t * g) / Math.sin(g), v = A.map((c, n) => c * s0 + Z[n] * s1); return [Math.atan2(v[0], v[2]) / D2R, Math.asin(clamp(v[1], -1, 1)) / D2R, m ? (knot ? q[m] : up(q[m])) : 1]; }), 0.135, { n: 14, seg: 8, v0: 0, v1: Math.min(0.85, held), prof: (t) => (t < 0.14 ? 0.3 + 0.7 * smooth(t / 0.14) : 1 - 0.5 * Math.pow((t - 0.14) / 0.86, 2)) }); } if (wisp && !net) bang([[16, 8, -4, 10, 0.05, -8, 0.1], [18, 22, 22, 16, 0.045, 6, 0.1]]); return; } for (let i = 0; i < 19; i++) { const az = (i - 9) * 8.4, a = Math.abs(az), e = 34.5 + 8 * (h.hrH || 0) - a * a * 0.0056 + ((i * 7) % 5) * 0.5, q = ((i * 3) % 4) * 0.018; T([[az, e, 1.0], [az * 0.98 - 3, e + 9, 1.1 + q], [az * 0.88 - 6, 62 - a * 0.1, 1.19 + q], [az * 0.6 - 8, 82, 1.17 + q], [180 - az * 0.8, 70, 1.12]], 0.15, { n: 13, seg: 8, v0: 0.02, v1: 0.85, prof: (t) => (t < 0.16 ? 0.25 + 0.75 * smooth(t / 0.16) : 1 - 0.6 * Math.pow((t - 0.16) / 0.84, 2)) }); } if (wisp) bang([[16, 8, -4, 8, 0.05, -8, 0.1], [18, 20, 18, 14, 0.045, 6, 0.1]]); },
     slick: () => BANG.up(0),
     // 한쪽 눈을 덮는 긴 앞머리
     veil: () => { bang([[20, 2, -14, -30, 0.2, 5, 0.05], [20, -12, -29, -36, 0.21, 6, 0.05], [19, -28, -46, -40, 0.2, 6, 0.03], [18, -45, -62, -44, 0.18, 5], [22, 10, 2, -14, 0.13, 6, 0.07], [23, 36, 50, 4, 0.17, -4, 0.04], [24, 52, 66, -16, 0.18, -4, 0.02]]); bang([[21, -4, -20, -42, 0.06, 7, 0.08], [22, 12, 6, -8, 0.05, 8, 0.1], [24, 44, 60, -8, 0.055, -5, 0.05]]); },
@@ -134,12 +135,12 @@ export function addHair(B, s, d, hc, ctx, k) {
     // 사람 귀는 두상 밖으로 나와 있어 덮으면 덩어리가 걸린다. 실제 같은 얼굴에서는 귀 위를 지나 뒤로 넘긴다
     if (k.map && !swept) for (const [a, e, w] of [[90, -4, 0.1], [82, -16, 0.1], [74, -8, 0.11]]) T([[x * (a - 10), 62, 1.085], [x * (a - 3), 36, up(1.13)], [x * a, 16, 1.075], [x * (a + 2), e, 1.035]], w, { n: 9, solo: 1, th: 0.05, prof: slim });          // 귀 앞의 잔머리
     if (k.map && swept) continue;
-    if (k.map) T([[x * 66, 82, 1.085], [x * 90, 50, up(1.2)], [x * 108, 26, up(1.18)], [x * 126, 4, up(1.14)], [x * 138, -24, 1.07]], 0.19, { n: 11 });
+    if (k.map) T([[x * 66, 82, 1.085], [x * 90, 50, up(1.2)], [x * 108, 26, up(1.18)], [x * 126, 4, up(1.14)], [x * 138, -24, 1.07]], 0.19, { n: 11, v1: held });
     else T([[x * 66, 82, 1.085], [x * 92, 44, up(1.19)], [x * 101, 8, up(1.18)], [x * 103, -26, 1.08]], 0.2, { n: 10 });
   }
 
   // ---- 뒤통수
-  const rows = (list, o) => list.forEach(([az, e0, e1, w, out = 1.12, dz = 0]) => T([[az * 0.98, e0, e0 > 70 ? 1.085 : 1.06], [az, lerp(e0, e1, 0.3), up(1.16)], [az + dz * 0.4, lerp(e0, e1, 0.68), up(1.18)], [az + dz, e1, out]], w, { n: 9, ...o }));
+  const rows = (list, o) => list.forEach(([az, e0, e1, w, out = 1.12, dz = 0]) => T([[az * 0.98, e0, e0 > 70 ? 1.085 : 1.06], [az, lerp(e0, e1, 0.3), up(1.16)], [az + dz * 0.4, lerp(e0, e1, 0.68), up(1.18)], [az + dz, e1, out]], w, { n: 9, v1: held, ...o }));
   if (kind === 'short' || kind === 'wolf' || kind === 'spiky' || kind === 'twin' || kind === 'buns' || kind === 'mop') {
     const wolf = kind === 'wolf';
     // 뒷머리를 기르면 목덜미로 가닥이 내려온다
@@ -159,8 +160,8 @@ export function addHair(B, s, d, hc, ctx, k) {
     // 묶은 머리: 위에서도 목덜미에서도 묶은 자리(te 높이)로 빗어 모은다
     const te = kind === 'topknot' ? 80 : kind === 'crown' ? 8 : kind === 'pony' ? (helm || h.low || h.aside ? -22 : cap ? 6 : 30) : kind === 'bun' ? -18 : -30, full = (t) => 1 - 0.45 * t, sp = (a, t) => lerp(a, 180, t);
     for (const x of [1, -1]) {
-      if (te < 70) for (const a of k.map && swept ? [138, 162] : [66, 90, 114, 138, 162]) T([[x * a * 0.5, 84, 1.085], [x * a * 0.92, lerp(84, te, 0.42), 1.14], [x * sp(a, 0.42), lerp(84, te, 0.78), 1.13], [x * sp(a, 0.86), te + 3, 1.1]], 0.21, { n: 9, prof: full });
-      if (te > -25) for (const a of te > 70 ? (ears || k.map ? [138, 156, 174] : [104, 126, 150, 172]) : k.map ? [...(ears || swept ? [] : [90]), 136, 150, 166] : ears ? [122, 142, 162] : [84, 108, 132, 158]) { const e = k.map && te <= 70 ? (a < 100 ? 14 : a < 140 ? -30 : -46) : ears ? -a * 0.62 + 52 : a > 112 ? -48 : te > 70 ? -34 : a > 100 ? -48 : -24; T([[x * a, e, 1.03], [x * sp(a, te > 70 ? 0 : 0.3), lerp(e, te, 0.5), 1.1], [x * sp(a, te > 70 ? 0.1 : 0.84), te - 4, 1.1]], 0.19, { n: 8, v0: 0.92, v1: 0.25, prof: (t) => full(t) * (0.25 + 0.75 * smooth(t * 3.2)) }); }
+      if (te < 70) for (const a of k.map && swept ? [138, 162] : [66, 90, 114, 138, 162]) T([[x * a * 0.5, 84, 1.085], [x * a * 0.92, lerp(84, te, 0.42), 1.14], [x * sp(a, 0.42), lerp(84, te, 0.78), 1.13], [x * sp(a, 0.86), te + 3, 1.1]], 0.21, { n: 9, prof: full, v1: held });
+      if (te > -25) for (const a of te > 70 ? (ears || k.map ? [138, 156, 174] : [104, 126, 150, 172]) : k.map ? [...(ears || swept ? [] : [90]), 136, 150, 166] : ears ? [122, 142, 162] : [84, 108, 132, 158]) { const e = k.map && te <= 70 ? (a < 100 ? 14 : a < 140 ? -30 : -46) : ears ? -a * 0.62 + 52 : a > 112 ? -48 : te > 70 ? -34 : a > 100 ? -48 : -24; T([[x * a, e, 1.03], [x * sp(a, te > 70 ? 0 : 0.3), lerp(e, te, 0.5), 1.1], [x * sp(a, te > 70 ? 0.1 : 0.84), te - 4, 1.1]], 0.19, { n: 8, v0: held < 1 ? 0.12 : 0.92, v1: held < 1 ? held : 0.25, prof: (t) => full(t) * (0.25 + 0.75 * smooth(t * 3.2)) }); }
     }
     if (kind === 'topknot') {
       for (let i = 0; i < 12; i++) { const az = i * 30 + 15; if (k.map && h.bang !== 'none' && (az < 100 || az > 260)) continue; T([[az, 26, 1.05], [az, 56, 1.1], [az, 86, 1.13]], 0.25, { n: 8, v0: k.map ? 0.5 : 0.9, v1: k.map ? 0.12 : 0.2, prof: (t) => 1 - 0.7 * t }); }
