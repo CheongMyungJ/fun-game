@@ -1,0 +1,1 @@
+export S=${FORGE:-/tmp/forge}; export OUT=$S/forge ASSET=$S/bl/dl SKIN=/home/user/ffunch/vrm-avatar-maker/web/assets/textures/skin_young_asian_male.jpg F=/home/user/fun-game/tools/forge PY=$S/bl/v/bin/python NODE_PATH=$(npm root -g)

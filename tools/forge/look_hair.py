@@ -1,0 +1,17 @@
+import os, sys, pickle; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np, bpy, mh, stage as S
+OUT = os.environ['OUT']; A = os.environ['ASSET']; d = np.load(f'{OUT}/body.npz'); vt, F, FU, G = pickle.load(open(f'{OUT}/topo.pkl', 'rb')); S.clear(); p = d['pose']
+top = d['rest'][:mh.BODY, 2] > d['head'][list(d['names']).index('neck01')][2] - 0.06; sel = [k for k, g in enumerate(G) if g == 'body' and all(top[i] for i in F[k])]
+m = S.material('skin', tex=os.environ['SKIN'], rough=0.45, sss=0.2); o = S.mesh('body', p[:mh.BODY], [F[k] for k in sel], [[vt[i] for i in FU[k]] for k in sel], mat=m); sc = np.load(f'{OUT}/scalp.npy').astype(np.float32); o.data.attributes.new('scalp', 'FLOAT', 'POINT').data.foreach_set('value', sc)
+n = m.node_tree.nodes; l = m.node_tree.links; at = n.new('ShaderNodeAttribute'); at.attribute_name = 'scalp'; mx = n.new('ShaderNodeMix'); mx.data_type = 'RGBA'; tx = [a for a in n if a.type == 'TEX_IMAGE'][0]; b = n['Principled BSDF']; l.new(at.outputs['Fac'], mx.inputs['Factor']); l.new(tx.outputs['Color'], mx.inputs['A']); mx.inputs['B'].default_value = (0.02, 0.015, 0.013, 1); l.new(mx.outputs['Result'], b.inputs['Base Color'])
+o.modifiers.new('s', 'SUBSURF').levels = 1; o.modifiers['s'].render_levels = 2
+def put(name, path, tex, rough=0.5):
+    q, f, u, I, W = mh.proxy(path, d['raw']); q = mh.to_blender(q); w = np.einsum('ijk,ij->ik', d['W'][I], W); T = np.einsum('ij,jkl->ikl', w, d['M']); q = np.einsum('ijk,ik->ij', T[:, :3, :3], q) + T[:, :3, 3]; q[:, 2] -= d['low']; return S.mesh(name, q, f, u, mat=S.material(name, tex=tex, alpha=True, rough=rough))
+P = A + '/x1/package/public/data/proxies'; T = A + '/x2/package/assets/textures'
+put('eye', P + '/eyes/HighPolyEyes/HighPolyEyes.json', T + '/eyes_blackbrown.png', 0.1); put('lash', P + '/eyelashes/Eyelashes01/Eyelashes01.json', T + '/eyelashes_eyelashes01.png'); put('brow', P + '/eyebrows/eyebrow004/eyebrow004.json', T + '/eyebrows_eyebrow004.png')
+h = np.load(f'{OUT}/hair.npz'); hm = S.material('hair', rough=0.32); n = hm.node_tree.nodes; l = hm.node_tree.links; t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{OUT}/strands.png'); t.image.alpha_mode = 'CHANNEL_PACKED'; sp = n.new('ShaderNodeSeparateColor'); l.new(t.outputs['Color'], sp.inputs[0]); r = n.new('ShaderNodeMix'); r.data_type = 'RGBA'; r.inputs['A'].default_value = (0.004, 0.003, 0.003, 1); r.inputs['B'].default_value = (0.05, 0.035, 0.028, 1); l.new(sp.outputs[0], r.inputs['Factor']); b = n['Principled BSDF']; l.new(r.outputs['Result'], b.inputs['Base Color']); l.new(t.outputs['Alpha'], b.inputs['Alpha']); b.inputs['Anisotropic'].default_value = 0.7
+u = h['uv']; S.mesh('hair', h['v'], h['f'], [[u[i] for i in q] for q in h['f']], mat=hm)
+v, f = pickle.load(open(f'{OUT}/headband.pkl', 'rb')); S.mesh('band', v, f, mat=S.material('band', (0.32, 0.015, 0.02), 0.6))
+bpy.context.scene.cycles.transparent_max_bounces = 24
+S.world(0.5); S.light(pos=(2, -3, 3), energy=260, look=(0, 0, 1.6)); S.light(pos=(-3, -1, 2), energy=60, look=(0, 0, 1.6)); S.light(pos=(1, 3, 3), energy=200, look=(0, 0, 1.6)); H = p[:mh.BODY, 2].max()
+S.shoot(f'{OUT}/h1.png', (0.0, -1.35, H - 0.1), (0.0, -0.02, H - 0.14), 85, 560, 700, 16); S.shoot(f'{OUT}/h2.png', (0.95, -0.95, H - 0.05), (0.0, 0.03, H - 0.16), 80, 560, 700, 16); S.shoot(f'{OUT}/h3.png', (-1.0, 1.3, H), (0.0, 0.05, H - 0.2), 70, 560, 700, 16)
