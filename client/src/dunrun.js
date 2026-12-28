@@ -64,8 +64,8 @@ export class DunRun {
       sfx.play('quake'); buzz([40, 40, 40, 40, 90], true); for (let i = 0; i < 5; i++) ents.later(i * 0.38, () => { cam.addShake(0.15 + i * 0.08); fx.crack(m.x, m.z, { rad: 3 + i * 1.4, color: '#ffcf6a', life: 2.2 }); fx.dust(m.x, y, m.z, { n: 8, size: 0.9, speed: 4, ring: 1.8 }); }); ents.later(1.9, () => { fx.pillar(m.x, m.z, { color: '#ffcf6a', rad: 2.6, height: 14, life: 1.1 }); });
     } else if (m.s === 'lit') {
       const G = '#ffe08a'; sfx.play('fanfare'); buzz([20, 30, 40], true); fx.pillar(m.x, m.z, { color: G, rad: 1.3, height: 16, life: 1.6 }); for (let i = 0; i < 3; i++) ents.later(i * 0.2, () => fx.ring(m.x, m.z, { rad: 6 + i * 5, color: G, core: '#ffffff', life: 0.9 })); hud.center(`별등 ${m.n}/3`, m.n < 3 ? '이 방에는 그림자가 들어오지 못합니다' : '셋이 이어져 문이 열립니다', 'gold');
-    } else if (m.s === 'stalk') { this.stalk = m.id; sfx.play('skDark'); for (let i = 0; i < 6; i++) ents.later(i * 0.12, () => fx.puffs(m.x, y + 0.6 + i * 0.3, m.z, { color: '#120820', color2: '#5a1a4a', n: 6, size: 1.2, life: 1, up: 1.4 })); }
-    else if (m.s === 'grab') { sfx.play('howl'); sfx.play('skDark'); for (let i = 0; i < 10; i++) fx.puffs(m.x, y + 0.2 + i * 0.2, m.z, { color: '#0a0414', color2: '#6a1a4a', n: 5, size: 1.4, life: 0.9, up: 1.2 }); if (m.id === me.id) { cam.addShake(0.9); buzz([80, 30, 120], true); } this.stalk = null; }
+    } else if (m.s === 'stalk') { this.stalk = m.id; sfx.play('skDark'); for (let i = 0; i < 6; i++) ents.later(i * 0.12, () => fx.puffs(m.x, y + 0.6 + i * 0.3, m.z, { color: '#0c0616', color2: '#2a1036', n: 4, size: 1, life: 1, up: 1.4 })); }
+    else if (m.s === 'grab') { sfx.play('howl'); sfx.play('skDark'); for (let i = 0; i < 10; i++) fx.puffs(m.x, y + 0.2 + i * 0.2, m.z, { color: '#0a0414', color2: '#2c1034', n: 4, size: 1.1, life: 0.9, up: 1.2 }); { const e = this.stalk && ents.get(this.stalk); if (e) { e.model.group.visible = false; e.plate?.remove(); e.plate = null; } } if (m.id === me.id) { cam.addShake(0.9); buzz([80, 30, 120], true); } this.stalk = null; }
     else if (m.s === 'open') { if (m.to?.length && this.d.id === 'night' && m.step >= 3) sfx.play('gate'); }
   }
 
@@ -116,7 +116,7 @@ export class DunRun {
     const { ents, fx, sfx } = this.game, e = this.stalk && ents.get(this.stalk); let k = 0, out = '';
     if (e && !e.dead) {
       const q = hypot(e.x - me.x, e.z - me.z); k = me.dead ? 0 : max(0, min(1, (24 - q) / 19));
-      if ((this.fog = (this.fog || 0) - dt) < 0) { this.fog = 0.09; fx.puffs(e.x + rnd(-0.6, 0.6), e.y + rnd(0.1, 1.9), e.z + rnd(-0.6, 0.6), { color: '#07030f', color2: '#3c1238', n: 2, size: 0.9, life: 0.9, up: 0.9, speed: 0.7 }); }
+      if ((this.fog = (this.fog || 0) - dt) < 0) { this.fog = 0.09; fx.puffs(e.x + rnd(-0.6, 0.6), e.y + rnd(0, 1.2), e.z + rnd(-0.6, 0.6), { color: '#0c0616', color2: '#1e0e2a', n: 1, size: 0.6, life: 0.8, up: 0.9, speed: 0.7, alpha: 0.7 }); }
       if (q < 24) out = `그림자가 따라옵니다 <em>${Math.round(q)}m</em>`;
       if (k > 0 && (this.beat -= dt) < 0) { this.beat = 1.25 - k * 0.8; sfx.play('heart', { gain: 0.35 + k * 0.65 }); if (k > 0.5) buzz(14, true); }
     } else if (this.stalk && !e) this.lost = (this.lost || 0) + dt;

@@ -149,7 +149,7 @@ test('밤의 뱃속: 차례대로 밟으면 별자리가 이어지고, 틀리면
 test('밤의 뱃속: 그림자는 쓰러지지 않고 쫓아오며, 별등이 켜진 방에는 들어오지 못한다', () => {
   const { s, p, run, go, wipe } = enter(), d = run.dun; go(d.maze.first); s.run(0.5); assert.ok(run.stalk.on); run.stalk.at = s.t; s.run(0.5); const m = run.stalk.m; assert.ok(m, '나타났다'); assert.equal(m.type, 'stalker');
   const d0 = Math.hypot(m.x - p.x, m.z - p.z); assert.ok(d0 > 16, '멀리서 온다'); const hp = m.hp; s.put(m, p.x + 5, p.z); s.cast(p, 'sw_dash', s.face(p, m)); s.run(0.4); assert.equal(m.hp, hp, '때려도 닿지 않는다');
-  p.graceUntil = 0; p.hp = p.stats.mhp; s.run(12, () => !run.stalk.m); assert.equal(run.stalk.m, null); assert.ok(p.hp < p.stats.mhp * 0.8, '붙잡혔다'); assert.equal(s.got(p, 'dark').length, 1); p.graceUntil = s.t + 1e9;
+  p.graceUntil = 0; p.hp = p.stats.mhp; s.run(12, () => !run.stalk.m); assert.equal(run.stalk.m, null); assert.ok(p.hp < p.stats.mhp * 0.8, '붙잡혔다'); s.run(6); assert.ok(!s.w.monsters.has(m.id), '붙잡고 나면 자취를 감춘다'); assert.equal(s.got(p, 'dark').length, 1); p.graceUntil = s.t + 1e9;
   // 별등이 켜진 방
   const R = lampRoom(run, 'fight'); go(R); s.run(20, () => { wipe(); return run.step >= 1; }); assert.equal(run.lamps[R].s, 1); s.run(1); const q = s.join('mage', 50); void q; run.stalk.at = s.t; s.run(2); assert.equal(run.stalk.m, null, '빛 속에 있으면 나타나지 않는다');
   const other = d.links.filter((l, k) => isOpen(run.open, k) && l.includes(R)).map((l) => (l[0] === R ? l[1] : l[0])).find((i) => i && !run.defs[i]?.kind) ?? d.maze.first; go(other); run.stalk.at = s.t; s.run(1); if (run.stalk.m) { const n = run.stalk.m, [x, z] = roomPos(d, R); s.put(p, x, z); s.run(4); assert.ok(Math.hypot(n.x - x, n.z - z) > d.rooms[R][2] - 2, '들어오지 못한다'); s.run(4); assert.equal(run.stalk.m, null, '놓치고 사라진다'); }

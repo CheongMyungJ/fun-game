@@ -170,7 +170,7 @@ export const ROOMS = {
       const i = 2 + Math.floor(Math.random() * 3), [x, z] = at(run, i, inDir(run.dun, i) + Math.PI + rnd(-1, 1), run.dun.rooms[i][2] - 3), base = tuned(world, run, 'yacha', run.hard ? 0.38 : 0.6), [cx, cz] = roomPos(run.dun, 1);
       const m = createMonster(world, { ...base, tag: '찬물을 진', aggro: 0, leash: 999 }, x, z, { run }); m.awake = true; m.state = 'chase'; m.cold = 1; run.mons.add(m);
       m.brain = (_, now, dt) => {
-        if (Math.hypot(m.x - cx, m.z - cz) < 3.4) { m.dead = true; say(world, run, { s: 'douse', x: r2(cx), z: r2(cz) }); run.mons.delete(m); removeMonster(world, m); if (run.st === st) this.add(world, run, st, -st.def.cold, '찬물'); return true; }
+        if (Math.hypot(m.x - cx, m.z - cz) < 3.4) { say(world, run, { s: 'douse', x: r2(cx), z: r2(cz) }); removeMonster(world, m); if (run.st === st) this.add(world, run, st, -st.def.cold, '찬물'); return true; }
         const [tx, tz] = dunSteer(run, m.x, m.z, cx, cz); stepToward(world, m, tx, tz, m.def.speed * 0.72, dt); return true;
       };
       line(world, run, '찬물을 진 야차가 용광로로 향합니다! 막으세요!'); say(world, run, { s: 'cold', id: m.id });
@@ -187,7 +187,7 @@ export const ROOMS = {
     stop: (d, k) => { const l = d.links[k], P = pathOf(d); return P.at[d.path.indexOf(l[0])] + d.rooms[l[0]][2] - 5.5; },      // 얼음벽 앞에서 멈출 자리
     show(world, run, st, force) {
       const W = st.def.walls[st.w], why = st.mode === 'wall' ? 'wall' : st.why, key = why + st.n + st.w + Math.floor((st.s / pathOf(run.dun).len) * 25); if (!force && key === st.key) return; st.key = key;
-      const T = { wall: ['화차로 얼음벽을 쏘아 무너뜨리세요', '화차가 채워질 때까지 요괴를 막으세요'], foe: ['화차에 붙은 요괴를 떼어 내세요', '요괴가 붙으면 화차가 멈춥니다'], far: ['화차 곁으로 돌아오세요', '곁에 사람이 있어야 화차가 굴러갑니다'], '': ['화차를 밀고 나아가세요', '돌풍이 불면 화차 뒤로 숨으세요'] }[why];
+      const T = { wall: ['화차로 얼음벽을 쏘아 무너뜨리세요', '화차가 채워질 때까지 요괴를 막으세요'], foe: ['화차에 붙은 요괴를 떼어 내세요', '요괴가 붙으면 화차가 멈춥니다'], far: ['화차 곁에 서세요', '곁에 사람이 있어야 화차가 굴러갑니다'], '': ['화차를 밀고 나아가세요', '돌풍이 불면 화차 뒤로 숨으세요'] }[why];
       goal(world, run, { txt: T[0], sub: T[1], ...(why === 'wall' ? { n: st.n, of: W[1] } : {}), bar: st.s / this.stop(run.dun, st.def.walls.at(-1)[0]), marks: st.def.walls.map((w) => this.stop(run.dun, w[0]) / this.stop(run.dun, st.def.walls.at(-1)[0])).slice(0, -1) });
     },
     fire(world, run, st, p) {
@@ -329,7 +329,7 @@ export const FLOW = {
     door(world, run) { openLink(world, run, run.dun.maze.door); readyBoss(run); run.back = enterPos(run.dun, run.dun.boss.room); },
     boss(world, run) { this.door(world, run); this.lose(world, run); run.stalk.at = Infinity; },
     // 따라오는 그림자: 때려도 닿지 않는다. 별등이 켜진 방과 일이 벌어진 방에는 들어오지 못한다
-    lose(world, run) { const m = run.stalk.m; if (m) { run.stalk.m = null; m.dead = true; removeMonster(world, m); } },
+    lose(world, run) { const m = run.stalk.m; if (m) { run.stalk.m = null; removeMonster(world, m); } },
     safe: (run, i) => run.lamps[i]?.s === 1 || (run.st && run.room === i) || i === 0 || i === run.dun.boss.room,
     tick(world, run, now) {
       const S = run.stalk, d = run.dun, who = alive(run).map((x) => x.p);

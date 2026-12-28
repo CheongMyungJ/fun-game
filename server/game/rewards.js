@@ -126,7 +126,7 @@ function rewardOne(world, p, def, xpMul = 1, purse = 0, more = null, hard = fals
   const items = more ? [...more] : [];
   // 우두머리의 강화 재료는 그날 처음 잡을 때만 온전히 나온다
   let had = 0;
-  if (def.boss) { rollForge(p.fg, dayKey(world.clock())); had = p.fg.k[def.id] || 0; p.fg.k[def.id] = had + 1; }
+  if (def.boss) { rollForge(p.fg, dayKey(world.clock())); had = p.fg.k[def.id] || 0; p.fg.k[def.id] = had + 1; if (had === 1 && def.drops.some((d) => FORGE_MATS[d.id])) world.sys(p, '오늘 이미 쓰러뜨린 우두머리입니다. 강화 재료는 하루 첫 사냥에만 넉넉히 나옵니다.', 'info'); }
   for (const d of def.drops) if (Math.random() < d.p) { const n = randInt(d.n[0], d.n[1]), k = def.boss && FORGE_MATS[d.id] ? againN(n, had) : n; if (k > 0) items.push({ id: d.id, n: k }); }
   if (def.eq && Math.random() < def.eq.p * (def.eq.p < 0.5 && p.lv >= 10 ? GEAR_P : 1)) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
   if (def.boss) { const relic = relicKill(world, p, def.id, hard); if (relic) items.push(relic); }

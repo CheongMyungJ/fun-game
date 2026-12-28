@@ -3,7 +3,7 @@
 //   run.to 다음에 갈 만한 방들, run.step 마친 칸의 수. 방을 마친 뒤 무엇이 열리는지는 곳마다 다르다(dunrooms.js 의 FLOW)
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 run.back(방 어귀)에서 다시 일어난다
 import { backPoint } from './form.js';
-import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, roomOpen, inRoom, gatePos, enterPos, inDir, outDir, openOf, isOpen, dungeonChest } from '../../shared/dungeons.js';
+import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, modeOpen, recKey, roomPos, roomOpen, inRoom, gatePos, enterPos, doorPos, linksOf, inDir, outDir, openOf, isOpen, dungeonChest } from '../../shared/dungeons.js';
 import { MARE, bossMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
 import { weekKey } from '../../shared/trial.js';
@@ -647,7 +647,7 @@ export function skipTo(world, p, n, deep) {
   if (!run.sky) scatter(world, run);
   for (const k of run.dun.links.keys()) if (isOpen(run.open, k) && run.gates[k]) setProp(world, run.gates[k], 1);
   route(world, run, '건너뜀');
-  const to = nextRoom(run) ?? run.room, g = enterPos(run.dun, to); run.back = g;
+  const to = nextRoom(run) ?? run.room, k = linksOf(run.dun, to).find(([q]) => isOpen(run.open, q)), g = k && run.dun.links[k[0]][1] === to ? doorPos(run.dun, k[0]) : enterPos(run.dun, to); run.back = g;
   const [x, z] = roomPos(run.dun, to); if (run.sky) world.teleport(p, g.x + Math.sin(g.r) * 6, g.z + Math.cos(g.r) * 6, g.r); else if (deep) world.teleport(p, x - Math.sin(g.r) * 7, z - Math.cos(g.r) * 7, g.r); else world.teleport(p, g.x, g.z, g.r);
 }
 
