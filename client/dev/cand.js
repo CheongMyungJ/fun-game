@@ -45,7 +45,7 @@ for (const row of D.rows) {
     m.group.updateMatrixWorld(true);
     if (c.mob) { mob(m, c, line, W, H); continue; }
     const hc = m.headCenter(v), S = c.abs || m.stature, k = c.zoom || 1;
-    if (near) st.aim(hc.y + y * S - 0.012, span * k * (S / 1.8), W / H, 0.02, hc.x); else st.aim(S * y, S * span * k, W / H, 0.1, 0);
+    if (near) st.aim(hc.y + (y - (c.dy || 0)) * S - 0.012, span * k * (S / 1.8), W / H, 0.02, hc.x); else st.aim(S * y, S * span * k, W / H, 0.1, 0);
     st.render(r);
     const cv = el('canvas'); cv.width = r.domElement.width; cv.height = r.domElement.height; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.getContext('2d').drawImage(r.domElement, 0, 0);
     const d = el('div', 'c'); d.append(cv); if (c.t) d.append(el('b', '', c.t)); line.append(d);

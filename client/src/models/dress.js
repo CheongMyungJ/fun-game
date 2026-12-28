@@ -23,7 +23,6 @@ export function dress(B, ctx, o) {
     if (s.collar !== 'round') put('inner', { col: '#f4f1ea', ...q, layer: up + 1.2 });
     put('collar', { col: c, trim: s.trim2 || c, ...q, layer: up + 2.4 }); if (dj) put('dong', { col: dj, ...q, layer: up + 3 });
   } else put('inner', { col: s.trim || shade(top, 0.08), mat: CLOTH, line: false, bands: short, layer: up + 2.2 });
-  if (s.ribbon) { B.layer = 5; ribbon(B, ctx); B.layer = 0; }
 
   // ---- 바지와 신
   part('leg');
@@ -36,6 +35,8 @@ export function dress(B, ctx, o) {
   if (hi) { both('cuff', { col: s.bootTrim || (wrap ? s.legWrap : shade(boot, 0.09)), mat: wrap ? CLOTH : HIDE, layer: 1.2 }); both('bstrap', { col: s.bootStrap || (wrap ? shade(s.legWrap, -0.12) : shade(boot, -0.07, 0.6)), trim: s.bootTrim || '#c9b48a', mat: HIDE, line: false, layer: 1 }); }
   for (const [Ln, sx] of SIDES) ctx.legs[Ln] = fit.surf(hi ? ['breech', 'boot'] : 'pants', { mirror: sx < 0 });
 
+  // 저고리 밑단 위로 올라간 치마 말기는 저고리 속으로 더 밀어 넣는다(밑단이 톱니처럼 뚫리지 않게)
+  const tucked = (f, y) => (p) => { f(p); const k = smooth((p.y - y + 0.004) / 0.012); if (k > 0) { const l = Math.hypot(p.x, p.z) || 1, g = 1 - (k * 0.012) / l; p.x *= g; p.z *= g; } };
   const off = fit.clear(ctx.legs.L, long || skirt ? 0.01 : 0.007, long || skirt);
 
   // ---- 자락과 치마: 앞자락은 들어 올린 허벅지를 바로 따라가야 다리가 옷을 뚫지 않는다
@@ -51,7 +52,7 @@ export function dress(B, ctx, o) {
   };
   if (skirt) {
     const y0 = fem ? 1.277 : 1.316, hg = fit.mapY(hemY), y1 = Math.max(L.yC + 0.004, hg + 0.03), len = skirtLen(s, L), warp = hem('chima', len, (s.skirtFlare ?? 0.32) / 0.31, y0, y1, 0.86), c = colRGB(s.skirt), c2 = colRGB(shade(s.skirt, -0.05, 0.6)), skn = follow(L.yH + 0.02, len - (y1 - L.yH), 0.62);
-    put('chima', { col: s.skirt, trim: s.hem || shade(s.skirt, 0.07), mat: s.fabric === 'cotton' ? CLOTH : SILK, warp, off, skin: skn, map: fit.within((ctx.torso ||= fit.surf('torso')), hg - 0.012, 0.06, 0.009), colAt: (p, x) => [lerp(c[0], c2[0], x), lerp(c[1], c2[1], x), lerp(c[2], c2[2], x)] });
+    put('chima', { col: s.skirt, trim: s.hem || shade(s.skirt, 0.07), mat: s.fabric === 'cotton' ? CLOTH : SILK, warp, off, skin: skn, map: tucked(fit.within((ctx.torso ||= fit.surf('torso')), hg - 0.012, 0.06, 0.009), hg), colAt: (p, x) => [lerp(c[0], c2[0], x), lerp(c[1], c2[1], x), lerp(c[2], c2[2], x)] });
     ctx.skirt = fit.surf('chima', { warp, off, skin: skn });
     if (s.apron) apron(B, ctx);
   } else if (s.coatLen > 0) {
@@ -61,6 +62,7 @@ export function dress(B, ctx, o) {
     put(name, { col: c, trim: s.hem || shade(c, 0.07), mat: silk, warp, off, skin: skn, map: tuck, colAt: s.coatPattern ? (p, x) => { const q = s.coatPattern(Math.atan2(p.z, p.x), 1 - x); return q ? colRGB(q) : null; } : (p, x) => [lerp(cc[0], c2[0], x), lerp(cc[1], c2[1], x), lerp(cc[2], c2[2], x)] });
     ctx.coat = fit.surf(name, { warp, off, skin: skn });
   }
+  if (s.ribbon) { B.layer = 5; ribbon(B, ctx); B.layer = 0; }
   // ---- 허리띠와 늘어진 끈
   if (s.sash && !skirt) {         // 치마는 저고리 바로 밑에서 여미므로 허리띠를 매지 않는다
     put('sash', { col: s.sash, trim: shade(s.sash, 0.08), mat: SILK, layer: 4.2 });
@@ -103,8 +105,10 @@ export function dressHands(B, ctx, Ln, col) {
 }
 // 고름(여성 저고리의 긴 리본): 두 고리와 두 가닥
 function ribbon(B, ctx) {
-  const { s, L, d, fit } = ctx, S = ctx.torso ||= fit.surf('torso'), p = S.point((104 * Math.PI) / 180, S.atY(L.yC + 0.066)); p.z += 0.006; const c = s.ribbon, c2 = shade(c, -0.05), W = (y) => (y > L.yC ? { chest: 1 } : y > L.yW ? { chest: 0.5, spine: 0.5 } : { spine: 0.6, hips: 0.4 });
-  for (const [dx, len, cc] of [[-0.028, 0.34, c], [0.03, 0.27, c2]]) B.sweep([0, 0.12, 0.35, 0.65, 1].map((t) => ({ p: [p.x + dx * t + Math.sin(t * 5) * 0.004, p.y - len * t, p.z + 0.006 + 0.022 * Math.sin(t * 2.6)], rx: lerp(0.0085, 0.017, Math.min(1, t * 2.4)), rz: 0.003, col: cc, w: W(p.y - len * t) })), { seg: 8, ref: [0, 0, 1], capEnd: 'flat' });
+  const { s, L, d, fit } = ctx, S = ctx.torso ||= fit.surf('torso'), V = new Vector3(), p = S.point((104 * Math.PI) / 180, S.atY(L.yC + 0.066)); p.z += 0.006; const c = s.ribbon, c2 = shade(c, -0.05), W = (y) => (y > L.yC ? { chest: 1 } : y > L.yW ? { chest: 0.5, spine: 0.5 } : { spine: 0.6, hips: 0.4 });
+  // 고름은 가슴과 치마의 겉을 타고 내려온다: 그 높이에서 가장 튀어나온 자리보다 늘 조금 앞
+  const T = ctx.skirt || ctx.coat, belt = s.sash && !ctx.skirt ? 0.02 : 0, face = (x, y) => { let z = -9; for (const Q of T && y < L.yC + 0.03 ? [S, T] : [S]) { const f = Q.atY(y); if (f > Q.n - 1 || f < 0) continue; for (let a = 55; a <= 125; a += 5) { Q.point((a * Math.PI) / 180, f, V); if (Math.abs(V.x - x) < 0.03) z = Math.max(z, V.z); } } return z + belt * smooth((fit.belt[1] + 0.03 - y) / 0.03); };
+  for (const [dx, len, cc] of [[-0.028, 0.34, c], [0.03, 0.27, c2]]) { let z0 = -9; B.sweep([0, 0.1, 0.22, 0.35, 0.5, 0.65, 0.82, 1].map((t) => { const x = p.x + dx * t + Math.sin(t * 5) * 0.004, y = p.y - len * t; z0 = Math.max(p.z + 0.006 + 0.012 * Math.sin(t * 2.6), face(x, y) + 0.011, z0 - 0.012); return { p: [x, y, z0], rx: lerp(0.0085, 0.017, Math.min(1, t * 2.4)), rz: 0.003, col: cc, w: W(y) }; }), { seg: 8, ref: [0, 0, 1], capEnd: 'flat' }); }
   for (const [sx, l, cc] of [[1, 0.075, c], [-1, 0.05, c2]]) B.sweep([0, 0.3, 0.7, 1].map((t) => ({ p: [p.x + sx * l * t, p.y - 0.004 + Math.sin(t * Math.PI) * 0.006 - 0.012 * t, p.z + 0.007 + 0.006 * Math.sin(t * Math.PI)], rx: lerp(0.007, 0.0145, Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.62)), rz: 0.0055, col: cc, w: { chest: 1 } })), { seg: 8, ref: [0, 0, 1], capEnd: 'round', capLen: 0.003 });
   B.orb(0.0115, c, { bone: 'chest', pos: [p.x, p.y - L.yC, p.z + 0.009], scale: [1.15, 1.1, 0.75] }, 9, 7);
 }

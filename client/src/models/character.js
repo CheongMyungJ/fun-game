@@ -245,12 +245,13 @@ const NPC_LOOK = {
       build: 'm', imp: 'M', hair: '#33261e', eye: '#5a3a22', hairdo: { back: 'short', bang: 'down' }, face: { smile: 0.03, wrinkle: 0 },
       coat: '#cfa868', coat2: '#b8905a', coatLen: 0.34, coatFlare: 0.24, trim: '#f6f3ea', sash: '#7a5a3a', sashTails: 0,
       pants: '#ece6d6', legWrap: '#dcd4bc', boots: '#c8a45a', sleeve: 'narrow', bracer: '#b8905a', hat: 'paeraengi',
-      extras(B) {
-        // 등짐(봇짐)
+      extras(B, ctx) {
+        // 등짐(봇짐)과 어깨끈: 어깨에서 겨드랑이 밑으로 돌아간다
         B.orb(0.2, '#3f66a0', { bone: 'chest', pos: [0, 0.06, -0.27], scale: [1.1, 0.95, 0.85] }, 14, 10);
         B.orb(0.13, '#e0b84e', { bone: 'spine', pos: [0, 0.0, -0.24], scale: [1.25, 0.8, 0.9] }, 12, 8);
         B.orb(0.03, '#f6f3ea', { bone: 'chest', pos: [0, 0.09, -0.44] }, 8, 6);
-        for (const sx of [1, -1]) B.tube([sx * 0.1, 0.16, 0.07], [sx * 0.09, -0.1, 0.1], 0.014, 0.014, 6, '#f6f3ea', { bone: 'chest' });
+        const S = ctx.torso, f = (y) => S.atY(ctx.L.yC + y), D = Math.PI / 180;
+        for (const sx of [1, -1]) B.band(S, [[66, 0.17], [50, 0.13], [44, 0.07], [38, 0.02], [22, -0.03], [0, -0.055], [-30, -0.06]].map(([a, y]) => [(sx > 0 ? a : 180 - a) * D, f(y)]), 0.026, '#f6f3ea', { lift: 0.0135 });
       },
     },
     stance: { spine: [0.12, 0, 0], head: [-0.08, 0, 0], armL: [-0.2, 0, 0.15], foreL: [-1.3, -0.5, 0], armR: [0, 0, -0.1], foreR: [-0.3, 0, 0] },
@@ -620,7 +621,7 @@ const NPC_LOOK = {
       hands: { R: 'grip' },
       build: 'm', imp: 'E', skin: '#e6b48a', hair: '#d0d0d4', eye: '#4a3a2a', hairdo: { back: 'short', bang: 'none' }, beard: '#dcdce0', brow: '#a29a98',
       coat: '#84998a', coat2: '#6e8474', coatLen: 0.28, coatFlare: 0.23, trim: '#ece6d6', sash: '#5a4630', sashTails: 0,
-      pants: '#cfc8ae', legWrap: '#e6b48a', boots: '#c8a45a', sleeve: 'bare', bracer: '#ece6d6', hat: 'straw',
+      pants: '#cfc8ae', legWrap: '#ddd4bc', boots: '#c8a45a', sleeve: 'bare', bracer: '#ece6d6', hat: 'straw',
       extras(B) {
         // 어깨에 걸친 낚싯대와 허리 어망
         B.rod(0.012, 0.005, -0.35, 2.0, 6, '#c8a45a', { bone: 'handR', pos: [0, -0.045, 0] });

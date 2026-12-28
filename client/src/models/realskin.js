@@ -151,10 +151,10 @@ export function paintReal(g, S, o) {
     if (o.bag) { for (let k = 0; k < 6; k++) { g.fillStyle = rgba(mixC(skin, '#fff2ea', 0.6), 0.10 * o.bag); area(los, (t) => 0.022 + 0.002 * k, (t) => 0.024 + (0.05 - 0.005 * k) * H(0.06 + t * 0.9) ** 0.7); g.fill(); } g.fillStyle = rgba(deep, 0.24 * o.bag); area(los, (t) => 0.070 * H(0.06 + t * 0.9) ** 0.5, (t) => 0.070 * H(0.06 + t * 0.9) ** 0.5 + 0.010 * H(t)); g.fill(); }
     // 눈꺼풀 안쪽: 아래는 촉촉한 분홍, 위는 속눈썹 그늘
     g.fillStyle = rgba(mixC(skin, '#e08a80', 0.5), 0.9); area(los, () => 0, () => 0.014); g.fill();
-    const lc = o.liner || mixC(o.brow, '#1a1012', 0.6), lt = 0.55 + o.lineU * 0.75, tail = (t) => clamp(t * 7 + 0.35);
+    const lc = o.liner || mixC(o.brow, '#160c10', 0.78), lt = 0.8 + o.lineU * 0.8, tail = (t) => clamp(t * 7 + 0.35);
     if (o.crease) { const c = mixC(deep, '#4a201c', 0.45), ck = (t) => (0.056 + (o.creaseH ?? 0.3) * 0.05) * (0.62 + 0.5 * H(0.1 + 0.62 * (1 - t))) + 0.010 * (1 - t); for (const [w, a] of [[0.016, 0.16], [0.009, 0.3], [0.0045, 0.62]]) { g.fillStyle = rgba(c, a * o.crease); area(ups, (t) => ck(t) - w / 2 * H(1.03 - t) ** 0.5, (t) => ck(t) + w / 2 * H(1.03 - t) ** 0.5); g.fill(); } }
     // 위 속눈썹 자리: 바깥으로 갈수록 굵어지는 짙은 선
-    for (const [w, a] of [[1.5, 0.22], [1.2, 0.45], [1, 0.95]]) { g.fillStyle = rgba(w > 1.1 ? mixC(lc, '#6a3028', 0.4) : lc, a * clamp(0.35 + o.lineU)); area(ups, () => 0, (t) => (0.016 + 0.026 * lt * (1 - t) ** 0.8 * tail(t)) * w); g.fill(); }
+    for (const [w, a] of [[1.5, 0.22], [1.2, 0.5], [1, 1]]) { g.fillStyle = rgba(w > 1.1 ? mixC(lc, '#6a3028', 0.4) : lc, a * clamp(0.6 + o.lineU)); area(ups, () => 0, (t) => (0.030 + 0.027 * lt * (1 - t) ** 0.7 * tail(t)) * w); g.fill(); }
     // 눈꼬리에서 살짝 뻗는 선
     { const q0 = rd(name, 0, 0.002), q1 = rd(name, 1, 0.03 * lt), v = spline([rd(name, 2, 0.012), rd(name, 1, 0.012), rd(name, 0, 0.016), rd(name, 0, 0.034 + 0.02 * o.lineU)], 14); g.fillStyle = rgba(lc, 0.9 * clamp(0.35 + o.lineU)); ribbon(g, v, (t) => S * 0.0075 * lt * (1 - t) ** 0.7); }
     // 눈매를 바깥으로 빼기: 1 길게, 2 위로, 3 아래로, 4 두 갈래, 5 아래까지
@@ -187,7 +187,7 @@ export function paintReal(g, S, o) {
   { const [x, y, w, h] = CELL.lash.map((v) => v * S); g.clearRect(x - S * 0.015, y - S * 0.005, w + S * 0.03, h + S * 0.005); const c = mixC(o.brow, '#120c10', 0.7), top = (t) => (t < 0.06 ? 0.2 + t * 4.4 : lerp(0.46, 0.2, ((t - 0.06) / 0.94) ** 0.8)); g.fillStyle = c;
     // 이어진 짙은 띠(바깥이 굵다)에 끝이 뾰족한 가닥 몇 올을 얹는다. 멀어져도 점선처럼 끊기지 않는다
     g.beginPath(); g.moveTo(x - S * 0.01, y + h + S * 0.004); for (let i = 0; i <= 24; i++) g.lineTo(x + w * (i / 24), y + h * (1 - top(i / 24))); g.lineTo(x + w + S * 0.01, y + h * 0.84); g.lineTo(x + w + S * 0.01, y + h + S * 0.004); g.fill();
-    for (const [t, l, q] of [[0.045, 0.98, 0.05], [0.14, 0.94, 0.045], [0.235, 0.86, 0.04], [0.335, 0.76, 0.035], [0.44, 0.66, 0.032], [0.55, 0.56, 0.03], [0.66, 0.47, 0.026], [0.78, 0.38, 0.022]]) { const X = x + t * w, b = w * 0.05 * (1 - t), y0 = y + h * (1 - top(t) * 0.7); g.beginPath(); g.moveTo(X - q * w, y0); g.quadraticCurveTo(X - q * w * 0.5 - b * 0.3, y + h * (1 - lerp(top(t), l, 0.55)), Math.max(x, X - b), y + h * (1 - l)); g.quadraticCurveTo(X + q * w * 0.35, y + h * (1 - lerp(top(t), l, 0.4)), X + q * w, y0); g.fill(); } }
+    for (const [t, l, q] of [[0.05, 0.98, 0.075], [0.19, 0.84, 0.065], [0.34, 0.7, 0.055], [0.5, 0.57, 0.045], [0.67, 0.45, 0.035]]) { const X = x + t * w, b = w * 0.05 * (1 - t), y0 = y + h * (1 - top(t) * 0.7); g.beginPath(); g.moveTo(X - q * w, y0); g.quadraticCurveTo(X - q * w * 0.5 - b * 0.3, y + h * (1 - lerp(top(t), l, 0.55)), Math.max(x, X - b), y + h * (1 - l)); g.quadraticCurveTo(X + q * w * 0.35, y + h * (1 - lerp(top(t), l, 0.4)), X + q * w, y0); g.fill(); } }
   g.fillStyle = mixC(skin, '#b04a48', 0.6); g.fillRect(0.79 * S, 0.93 * S, 0.02 * S, 0.04 * S); g.fillStyle = '#5a1c22'; g.fillRect((CELL.mouth[0] - 0.005) * S, (CELL.mouth[1] - 0.02) * S, 0.08 * S, 0.1 * S); g.fillStyle = '#e6ddd2'; g.fillRect((CELL.tooth[0] - 0.02) * S, (CELL.tooth[1] - 0.02) * S, 0.1 * S, 0.1 * S);
 }
 // 옛 그림 얼굴의 자리(R 단위) ↔ 이 얼굴의 자리. 눈과 입이 서로 맞는다

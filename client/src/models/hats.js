@@ -88,7 +88,7 @@ export const underHat = (s) => ['jeonrip', 'gat', 'paeraengi', 'straw', 'helmet'
 // 머리를 빙 두르는 띠. 두상의 굴곡을 따라간다. e: 옆에서의 고도(도), de: 앞은 낮고 뒤는 높게 기우는 정도, h: 폭의 절반(도), q: 두상에서의 배율
 export function headRing(B, ctx, e, de, h, q, color) {
   const n = B.hi ? 72 : 40, prof = [[-1, 0.965], [-0.82, 1], [0.82, 1], [1, 0.965]], pos = [], idx = [];
-  for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2, c = e - de * Math.cos(a); for (const [v, k] of prof) pos.push(...headPt(ctx, a, (c + v * h) * D2R, q * k)); }
+  for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2, c = e - de * Math.cos(a), out = ctx.sk.map ? 1 + 0.05 * Math.sin(a) ** 2 : 1; for (const [v, k] of prof) pos.push(...headPt(ctx, a, (c + v * h) * D2R, q * k * out)); }          // 옆은 긴 옆머리가 지나가므로 조금 넉넉히
   for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j, b = ((i + 1) % n) * 4 + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();

@@ -133,7 +133,8 @@ export function relicGear(h) {
   // ---------------------------------------------------------------- 장산범의 흰 털신: 발등까지 흘러내린 긴 털, 발끝에는 파르스름한 발톱
   const jangFeet = eachFoot((B, ctx, S, ft, sx, a) => {
     const yk = shin(ctx), y0 = ctx.d.ankle;
-    for (const [q, h0] of [[0.02, 0.105], [0.07, 0.11], [0.12, 0.11], [0.17, 0.1]]) fur(B, S, [Math.max(y0 + 0.05, yk - q * 1.25)], SNOW, '#cfe0f6', { rot: PI, w: 0.03, h: h0, tilt: 0.03 });
+    const robe = ctx.s.coatLen > 0.5 || !!ctx.s.skirt;          // 긴 옷 아래에서는 털이 옷자락을 뚫지 않게 짧고 눕게
+    for (const [q, h0] of [[0.02, 0.105], [0.07, 0.11], [0.12, 0.11], [0.17, 0.1]]) if (!robe || q > 0.1) fur(B, S, [Math.max(y0 + 0.05, yk - (robe ? q * 1.7 : q * 1.25))], SNOW, '#cfe0f6', { rot: PI, w: 0.03, h: robe ? 0.085 : h0, tilt: robe ? 0.012 : 0.03 });
     B.band(S, ringPath(S, yk + 0.004), 0.018, '#7aa8e0', { lift: 0.016 });
     footOrb(B, 0.055, SNOW, [0, a + 0.042, 0.094], [1.06, 0.8, 1.42], ft);
     for (const x of [-0.036, -0.012, 0.012, 0.036]) { footOrb(B, 0.019, '#f2f7ff', [x, a + 0.026, 0.165 - Math.abs(x) * 0.6], [0.9, 0.9, 1.1], ft); B.cone(0.0075, 0.034, 5, '#5a8ad0', { bone: ft, rot: [PI / 2 + 0.35, 0, 0], pos: [x, a + 0.022, 0.192 - Math.abs(x) * 0.6] }); }

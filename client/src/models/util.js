@@ -295,8 +295,9 @@ const HAIR_COL = `
 		float hrC = vMapUv.x * 130.0 + sin( hrT * 5.0 ) * 0.3; float hrJ = floor( hrC );
 		hrB = mix( 0.5, mix( fract( sin( hrJ * 57.3 ) * 1375.85 ), fract( sin( ( hrJ + 1.0 ) * 57.3 ) * 1375.85 ), smoothstep( 0.0, 1.0, fract( hrC ) ) ), hrG );
 		float hrE = 0.72 + 0.34 * fract( sin( hrJ * 57.3 ) * 1375.85 ), hrQ = abs( fract( hrC ) - 0.5 ) * 2.0;
-		if ( hrT > 0.55 && hrG > 0.66 && hrQ > saturate( ( hrE - hrT ) * 5.0 ) + 0.02 ) discard;
-		diffuseColor.rgb *= ( 0.7 + 0.34 * hrB + 0.26 * hrA ) * mix( 0.8, 1.0, smoothstep( 0.0, 0.25, hrT ) );
+		float hrO = saturate( ( hrE - hrT ) * 5.0 ) + 0.02; if ( hrT > 0.55 && hrG > 0.66 && hrQ > hrO && 1.0 - hrO > fwidth( vMapUv.x * 130.0 ) * 2.6 ) discard;          // 한 점보다 좁은 틈은 자글거리는 구멍으로만 보인다
+		if ( hrT < 0.055 && hrG > 0.4 && hrT < 0.05 * fract( sin( hrJ * 23.1 ) * 1375.85 ) * ( 0.3 + 0.7 * hrQ ) ) discard;          // 이마선에서 난 머리(up): 뿌리가 올마다 다른 자리에서 시작한다
+		diffuseColor.rgb *= ( 0.7 + 0.34 * hrB + 0.26 * hrA ) * mix( 0.8, 1.0, smoothstep( 0.0, 0.25, hrT ) ) * ( gl_FrontFacing ? 1.0 : 0.84 );
 	}`;
 // 올의 방향은 꼭짓점에 심어 둔 것(hair.js 의 combFlow)을 쓴다: 면마다 셈하면 윤기가 조각조각 끊긴다
 const HAIR_SPEC = `if ( hrIn > 0.5 ) {
@@ -350,7 +351,7 @@ export function makeToon(opts = {}) {
     if (wear) {
       Object.assign(sh.uniforms, wearTex);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTrim;\nvarying vec4 vTrim;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvTrim = aTrim;').replace('#include <project_vertex>', '#include <project_vertex>\n\t{ float lyr = fract( aTrim.a * 5.0 + 0.001 ) * 10.0; if ( lyr > 0.05 ) gl_Position = projectionMatrix * ( mvPosition * vec4( vec3( 1.0 - lyr * 0.0025 / length( mvPosition.xyz ) ), 1.0 ) ); }');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + WEAR_PARS).replace('#include <map_fragment>', WEAR_MAP).replace('#include <alphamap_fragment>', WEAR_COL + '\n#include <alphamap_fragment>').replace('#include <normal_fragment_maps>', WEAR_NOR);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + WEAR_PARS).replace('#include <map_fragment>', WEAR_MAP).replace('#include <alphamap_fragment>', WEAR_COL + '\n#include <alphamap_fragment>').replace('#include <normal_fragment_maps>', WEAR_NOR + (soft && rest.map ? '\n\tif ( hrIn > 0.5 ) normal *= faceDirection;' : ''));          // 가닥 사이로 비치는 안쪽 면도 겉처럼 밝게
     }
     // 등불: 발광색이 정점 색을 따른다(emissiveIntensity 로 밝기 조절)
     if (emissiveByColor) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n\t#endif');
@@ -855,8 +856,9 @@ export class Builder {
     g.computeVertexNormals();
     // 덩어리 전체가 하나로 음영지게 법선을 중심(o.soft.c)에서 뻗는 쪽으로 모은다(머리카락 다발)
     if (o.soft) {
-      const nr = g.attributes.normal, c = o.soft.c, k = o.soft.k;
+      const nr = g.attributes.normal, c = o.soft.c, k0 = o.soft.k, body = VR.length * seg;
       for (let i = 0; i < nr.count; i++) {
+        const k = o.soft.under && i < body && Math.sin((((i % seg) + (o.phase || 0)) / seg) * Math.PI * 2) < -0.1 ? 0.92 : k0;          // 두상 쪽 면도 겉과 같은 빛을 받게 한다. 그러지 않으면 가닥의 가장자리마다 검은 실선이 비친다
         const x = pos[i * 3] - c[0], y = pos[i * 3 + 1] - c[1], z = pos[i * 3 + 2] - c[2], l = Math.hypot(x, y, z) || 1;
         _va.set(nr.getX(i) * (1 - k) + (x / l) * k, nr.getY(i) * (1 - k) + (y / l) * k, nr.getZ(i) * (1 - k) + (z / l) * k).normalize();
         nr.setXYZ(i, _va.x, _va.y, _va.z);
