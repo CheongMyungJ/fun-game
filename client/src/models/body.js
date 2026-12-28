@@ -9,10 +9,12 @@
 //   'spine' 에 준 회전은 허리(spine)와 가슴(chest)에 나뉘어 들어가 등이 부드럽게 휜다.
 import { dyeParts } from './dye.js';
 import * as THREE from 'three';
-import { Builder, makeRig, RigModel, makeMask, makePose, compileAction, shade, mix } from './util.js';
+import { Builder, bindSkinned, makeRig, RigModel, makeMask, makePose, compileAction, shade, mix } from './util.js';
 import { bipedLegs, restFeet, bipedGait, bipedGround, footAngle, plantFeet } from './gait.js';
 import { faceTextures, clothUV, PLAIN_UV } from './face.js';
 import { D2R, skullOf, headGeometry, addEars, addMask } from './skull.js';
+import { headReady } from './realhead.js';
+import { RealHead, RealFace } from './realbody.js';
 import { addHair, addKin, tailRig, tailLen } from './hair.js';
 import { underHat, addHat, fitHat, lock } from './hats.js';
 
@@ -207,6 +209,7 @@ export function buildBody(spec) {
   const R = d.headR;
   const hc = [0, d.headY, 0.012];
   const L = { yH, yW, yC, ySh, yN, hc }, sk = skullOf(s.imp, fem, s.skull);
+  const real = s.real && headReady() ? new RealHead({ fem, w: s.real.w, look: s.real.look }, { hc, yN, neck: 0.047 * F.nk * (s.part?.neck || 1) }, R, s.fine) : null; if (real) sk.map = real.map;
   const X = planExtras(s, d, L);
   const rig = makeRig(bodyRigDef(d, X.bones));
   const B = new Builder(rig, { uv: true, plain: PLAIN_UV });
@@ -231,8 +234,7 @@ export function buildBody(spec) {
     [yH - 0.05, hipR * 0.96, 0.09, , 0, -0.01], [yH + 0.012, hipR * 1.01, 0.093 + bz * 0.6, , 0, bz * 0.3 - 0.011], [yW - 0.04, lerp(hipR, waistR, 0.66), 0.08 + bz, , 0, bz * 0.6 - 0.005], [yW - 0.04, lerp(hipR, waistR, 0.66), 0.08 + bz, top2, 0, bz * 0.6 - 0.005],
     [yW + 0.004, waistR, 0.069 + bz * 1.2, , 0, bz * 0.7 + 0.004], [yW + 0.07, lerp(waistR, chestR, 0.4), 0.077 + bz, , 0, bz * 0.5 + 0.007], [yC, lerp(waistR, chestR, 0.78), cz + bust * 0.7, top, 0, bust * 0.6 + 0.007], [yC + 0.07, chestR * 0.985, cz + 0.007 + bust * 1.1, , 0, bust + 0.006],
     [ySh - 0.022, chestR * 1.01, cz * 0.93, , 0, -0.002], [ySh + 0.012, lerp(0.052, chestR, tr * 1.02), 0.071, , 0, -0.011], [ySh + 0.036, lerp(0.05, chestR, tr * 0.56), 0.06, , 0, -0.014], [yN - 0.012, 0.052 * n + 0.002, 0.0515 * n, , 0, -0.013],
-    [yN - 0.005, 0.0495 * n, 0.0495 * n, skin, 0, -0.013], [yN + 0.03, 0.0455 * n, 0.0475 * n, skin, 0, -0.009], [yN + 0.066, 0.045 * n, 0.048 * n, neckD, 0, -0.004],
-    [yN + 0.11, 0.046 * n, 0.05 * n, neckD],
+    ...(real ? [[yN - 0.004, 0.038 * n, 0.038 * n, skin, 0, -0.013], [yN + 0.004, 0.02 * n, 0.02 * n, skin, 0, -0.013]] : [[yN - 0.005, 0.0495 * n, 0.0495 * n, skin, 0, -0.013], [yN + 0.03, 0.0455 * n, 0.0475 * n, skin, 0, -0.009], [yN + 0.066, 0.045 * n, 0.048 * n, neckD, 0, -0.004], [yN + 0.11, 0.046 * n, 0.05 * n, neckD]]),
   ];
   const iWaist = 5, iChest = 7, iBust = 8, iSh = 9, iNeck = 12;
   const torso = col(B, 0, 0, torsoPts, tw, { seg: 24, shape: sup(2.25), capStart: 'round', uv: (u, v) => clothUV(u, v * 0.42), uvFlip: true });
@@ -496,11 +498,13 @@ export function buildBody(spec) {
     }
   }
 
+  if (real) real.bones(rig);
   // ---- 머리
   part(null);
-  const hg = headGeometry(R, sk, s.fine); hg.userData.mark = 1;
-  B.add(hg, null, { bone: 'head', pos: hc, keepUV: true });
-  addEars(B, R, hc, skin, sk, s.fine);
+  if (!real) {
+    const hg = headGeometry(R, sk, s.fine); hg.userData.mark = 1;
+    B.add(hg, null, { bone: 'head', pos: hc, keepUV: true }); addEars(B, R, hc, skin, sk, s.fine);
+  }
   addHair(B, s, d, hc, ctx, sk);
   if (s.kin) addKin(B, s, d, hc, ctx);
   const n0 = B.geos.length; part('head');
@@ -548,7 +552,7 @@ export function buildBody(spec) {
   }
   const geometry = B.build();
   const face = faceTextures(facePaint(s, sk, fem), s.solo);
-  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
+  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
 }
 
 const _hp = new THREE.Vector3();
@@ -605,9 +609,10 @@ export class Figure extends RigModel {
   // gait: stride 보폭, width 발 사이 너비, kick 발을 차올리는 정도, arm/armL/armR 팔 흔들기, lean 앞으로 기울기,
   //       hip 골반 흔들림, twist 몸통 비틀기, bounce 위아래 출렁임, idle 서 있을 때 무게 옮기기, look 둘러보기
   constructor(body, cfg = {}) {
-    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: 0.0062, toon: { rim: 0.6, skin: true, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
+    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0018 : 0.0062, toon: { rim: body.real ? 0.35 : 0.6, soft: !!body.real, skin: !body.real, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
+    if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); }
     this.long = !!body.long;          // 긴 옷자락
     this.I = rig.index;
     this.stature = (d.hipY + d.spineY + d.chestY + d.neckY + d.headY + d.headR * 1.15) * this.scale;   // 모자를 뺀 키
@@ -768,17 +773,18 @@ export class Figure extends RigModel {
   }
 
   // 표정(models/face.js 의 EXPR 이름). 빈 값이면 본디 얼굴
-  setExpr(name) { name ||= ''; if (name === (this.expr || '')) return; this.expr = name; this._look(false); }
-  _look(shut) { this._shut = shut; this.material.map = this.expr ? this.face.expr(this.expr, shut) : shut ? this.face.closed : this.face.open; }
+  setExpr(name) { name ||= ''; if (name === (this.expr || '')) return; this.expr = name; if (this.real) this.real.setExpr(name); else this._look(false); }
+  _look(shut) { this._shut = shut; if (this.real) return; this.material.map = this.expr ? this.face.expr(this.expr, shut) : shut ? this.face.closed : this.face.open; }
 
   afterUpdate(dt) {
     // 눈 깜빡임
+    if (this.real) this.real.update(dt, this._shut || this.dead ? 1 : 0, (this.lookYaw - this._ly) * 0.8, 0);
     if (this.face.closed === this.face.open && !this.expr) return;
     this._blink -= dt;
     if (this._blink < 0) {
       if (!this._shut && !this.dead) { this._look(true); this._blink = 0.11; }
       else if (!this.dead) { this._look(false); this._blink = 1.8 + Math.random() * 3.6; }
     }
-    if (this.dead && this.material.map !== this.face.closed) this.material.map = this.face.closed;
+    if (this.dead && !this.real && this.material.map !== this.face.closed) this.material.map = this.face.closed;
   }
 }

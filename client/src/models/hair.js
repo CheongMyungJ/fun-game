@@ -27,7 +27,7 @@ export function addHair(B, s, d, hc, ctx, k) {
   // 모자를 쓰면 챙보다 위의 머리는 눌려 두상에 붙는다(lid: 눌리기 시작하는 높이, 도)
   const Lv = h.hrL || 0, Sv = h.hrS || 0, Bv = h.hrB || 0, Vv = h.hrV || 0, Wv = h.hrW || 0, curl = Math.max(0, Wv) * 0.1, fine = !!s.fine;
   const helm = s.cover === 'helm' || s.hat === 'helmet', cap = !!s.cover || underHat(s), lid = helm ? 5 : s.cover ? 20 : s.hat === 'gat' ? 34 : s.hat === 'paeraengi' ? 18 : s.hat === 'gokkal' ? 16 : 28;
-  const pt = (az, el, q) => { const e = el * D2R, a = az * D2R, ce = Math.cos(e); shapeAt(k, Math.sin(a) * ce, Math.sin(e), Math.cos(a) * ce, _h); return [_h[0] * R * q, _h[1] * R * q, _h[2] * R * q]; };
+  const pt = (az, el, q0) => { const q = k.map ? 1 + (q0 - 1) * 0.62 + 0.012 : q0, e = el * D2R, a = az * D2R, ce = Math.cos(e); shapeAt(k, Math.sin(a) * ce, Math.sin(e), Math.cos(a) * ce, _h); return [_h[0] * R * q, _h[1] * R * q, _h[2] * R * q]; };
   // 모자가 누르거나 머리띠가 조이는 곳에서는 두상 쪽으로 당긴다(띠는 앞이 낮고 뒤가 높다)
   // 망건: 상투를 틀고 이마를 드러낸 머리에만 두른다
   const net = kind === 'topknot' && !cap && s.hat !== 'headband' && (h.bang === 'none' || h.bang === 'up' || h.bang === 'slick');
@@ -45,7 +45,7 @@ export function addHair(B, s, d, hc, ctx, k) {
   // 한 다발: path = [[방위각, 고도, 머리 표면에서의 배율]…]
   const T = (path, w, o = {}) => {
     if (o.streak && h.streak) o = { ...o, col: h.streak, col2: mix(h.streak, '#ffffff', 0.12) };
-    const pts = path.map((q) => (q.p ? q.p.map((v) => v * R) : pt(...q))), N0 = Math.max(7, Math.round((o.n ?? 10) * 0.82)), N = fine ? N0 * 2 : curl ? Math.max(N0, 13) : N0, ph = no * 2.4, wv = curl * (o.wave ?? 1), off = ((no++ * 0.377) % 1) * 0.84, prof = o.prof || leaf, th = o.th ?? 0.085;
+    const pts = path.map((q) => (q.p ? q.p.map((v, i) => v * R * (k.map && i !== 1 ? (i ? 0.95 : 0.86) : 1)) : pt(...q))), N0 = Math.max(7, Math.round((o.n ?? 10) * 0.82)), N = fine ? N0 * 2 : curl ? Math.max(N0, 13) : N0, ph = no * 2.4, wv = curl * (o.wave ?? 1), off = ((no++ * 0.377) % 1) * 0.84, prof = o.prof || leaf, th = o.th ?? 0.085;
     // 굽이: 가닥이 흐르는 쪽과 두상에 직각인 방향으로 물결친다
     const bend = (p, t) => { const a = through(pts, t - 0.04), b = through(pts, t + 0.04), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], s1 = [p[1] * d[2] - p[2] * d[1], p[2] * d[0] - p[0] * d[2], p[0] * d[1] - p[1] * d[0]], l = Math.hypot(...s1) || 1, k1 = (wv * R * Math.sin(t * PI * 3.4 + ph) * smooth(t * 1.7 - 0.12)) / l, k2 = 1 + wv * 0.32 * Math.cos(t * PI * 3.4 + ph) * smooth(t * 1.7 - 0.12); return p.map((v, i) => v * k2 + s1[i] * k1); };
     B.sweep(Array.from({ length: N }, (_, i) => { const t = i / (N - 1), p0 = through(pts, t), p1 = wv ? bend(p0, t) : p0, p = cap || band ? press(p1) : p1, q = prof(t); return { p: [hc[0] + p[0], hc[1] + p[1], hc[2] + p[2]], rx: w * R * q, rz: th * R * (0.1 + 0.9 * q), col: o.col ? mix(o.col, o.col2 || o.col, t) : W }; }),

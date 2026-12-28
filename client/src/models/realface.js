@@ -1,0 +1,100 @@
+// 닮게 빚는 얼굴 조립: 살갗·입안·이(자료) + 눈알 둘 + 속눈썹을 한 덩어리로 잇는다. 재질은 살결 전용(util.js 의 flesh)
+import * as THREE from 'three';
+import { headData, headIndex, headNormals } from './realhead.js';
+import { layout, CELL } from './realskin.js';
+import { makeToon } from './util.js';
+
+const PI = Math.PI, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const RINGS = 11, SEG = 22, CAP = 1.75, EN = RINGS * SEG + 1, LM = 18, LR = 4, LN = (LM + 1) * LR, LK = 2.3, KN = 28;       // 눈알: 앞쪽 뚜껑만. 속눈썹: 가로 18칸 세로 3칸
+let W = null; const D0 = headData;
+// 모양과 상관없이 늘 같은 것: 면 차례, 그림 자리, 윤기, 바탕 그늘
+function frame() {
+  if (W) return W;
+  const D = headData(), T = layout(), n = D.n, N = n + EN * 2 + LN * 2 + KN * 2, idx = Array.from(headIndex()), uv = new Float32Array(N * 2), face = new Float32Array(N * 3); uv.set(T.px);
+  for (let i = 0; i < D.quads[1] * 4; i++) { const v = D.idx[i], l = T.ring.lips[v], a = T.ring.eyeL[v], b = T.ring.eyeR[v], e = a >= 0 ? a : b, P = D.base.f, y = P[v * 3 + 1], z = P[v * 3 + 2], x = Math.abs(P[v * 3]); face[v * 3] = T.inHead[v] ? Math.max(l >= 0 && l < 8 ? 0.75 * ss(7.6, 5.5, l) : 0, e >= 0 && e < 4 ? 0.7 * ss(4, 2, e) : 0, 0.22 * Math.exp(-((x / 0.1) ** 2 + ((y + 0.17) / 0.12) ** 2)), 0.1 * Math.exp(-((x / 0.3) ** 2 + ((y - 0.5) / 0.25) ** 2))) : 0; }
+  const cap = [[0, 0]]; for (let r = 1; r <= RINGS; r++) for (let s = 0; s < SEG; s++) cap.push([(r / RINGS) ** 0.9 * CAP, (s / SEG) * PI * 2]);
+  for (let e = 0; e < 2; e++) {
+    const o = n + e * EN, c = e ? CELL.eyeR : CELL.eyeL;
+    cap.forEach(([t, a], i) => { const q = 0.49 * Math.sin(Math.min(t, PI / 2)); uv[(o + i) * 2] = c[0] + c[2] * (0.5 + q * Math.cos(a)); uv[(o + i) * 2 + 1] = c[1] + c[2] * (0.5 - q * Math.sin(a)); face[(o + i) * 3 + 1] = 1; });
+    const at = (r, s) => (r === 0 ? o : o + 1 + (r - 1) * SEG + (s % SEG)); for (let s = 0; s < SEG; s++) { idx.push(o, at(1, s), at(1, s + 1)); for (let r = 1; r < RINGS; r++) idx.push(at(r, s), at(r + 1, s), at(r + 1, s + 1), at(r, s), at(r + 1, s + 1), at(r, s + 1)); }
+    const q = n + EN * 2 + e * LN, l = CELL.lash; for (let i = 0; i <= LM; i++) for (let j = 0; j < LR; j++) { const v = q + i * LR + j; uv[v * 2] = l[0] + l[2] * (i / LM); uv[v * 2 + 1] = l[1] + l[3] * (1 - j / (LR - 1)); face[v * 3 + 2] = 1; }
+    for (let i = 0; i < LM; i++) for (let j = 0; j < LR - 1; j++) { const a = q + i * LR + j, b = a + LR; idx.push(a, b, b + 1, a, b + 1, a + 1, a, b + 1, b, a, a + 1, b + 1); }
+    // 눈꺼풀 안쪽에서 눈알까지 메우는 살
+    const k0 = n + EN * 2 + LN * 2 + e * KN, lp = D.loops[e ? 'eyeR' : 'eyeL']; for (let i = 0; i < KN; i++) { const a = lp[i], b = lp[(i + 1) % KN], v = k0 + i, w = k0 + ((i + 1) % KN); uv[v * 2] = CELL.lid[0]; uv[v * 2 + 1] = CELL.lid[1]; idx.push(a, b, w, a, w, v, a, w, b, a, v, w); }
+  }
+  return (W = { n, N, uv, face, cap, idx: Uint16Array.from(idx) });
+}
+// 다문 입: 위아래 입술 안쪽 고리의 틈을 메운다. 벌린 표정은 이 위에 더한다
+export function seal(P, k = 1) {
+  const R = layout().rays.lips, m = R.length, F = [1, 1, 0.82, 0.55, 0.3, 0.12];
+  for (let i = 1; i < m / 2; i++) { const a = R[i], b = R[(m - i) % m], ya = Math.min(P[a[0] * 3 + 1], P[a[1] * 3 + 1], P[a[2] * 3 + 1]), yb = Math.max(P[b[0] * 3 + 1], P[b[1] * 3 + 1], P[b[2] * 3 + 1]), gap = (ya - yb + 0.004) * k; if (gap <= 0) continue; F.forEach((f, j) => { P[a[j] * 3 + 1] -= gap * 0.5 * f; P[b[j] * 3 + 1] += gap * 0.5 * f; }); }
+}
+// 머리 정점 P 와 눈알 eye 로 전체 정점과 법선을 채운다. o: { lash 길이, lashUp 말림 }
+export function fillFace(P, eye, o, pos, nor) {
+  const { n, cap } = frame(), T = layout(); seal(P); const hn = headNormals(P); pos.set(P); nor.set(hn);
+  for (let i = D0().quads[2] * 4; i < D0().quads[3] * 4; i++) { const v = D0().idx[i] * 3; if (pos[v + 2] === P[v + 2]) pos[v + 2] -= 0.1; }         // 이는 조금 안쪽에
+  for (let e = 0; e < 2; e++) {
+    const [x, y, z, r] = eye.slice(e * 4, e * 4 + 4), b = n + e * EN;
+    cap.forEach(([t, a], i) => { const nx = Math.sin(t) * Math.cos(a), ny = Math.sin(t) * Math.sin(a), nz = Math.cos(t), k = r * (1 + 0.035 * ss(0.62, 0.2, t)), v = (b + i) * 3; pos[v] = x + nx * k; pos[v + 1] = y + ny * k; pos[v + 2] = z + nz * k; nor[v] = nx; nor[v + 1] = ny; nor[v + 2] = nz; });
+    { const lp = T.rays[e ? 'eyeR' : 'eyeL'], k0 = n + EN * 2 + LN * 2 + e * KN; for (let i = 0; i < KN; i++) { const a = lp[i][0] * 3, d = [P[a] - x, P[a + 1] - y, P[a + 2] - z], l = Math.hypot(...d) || 1, v = (k0 + i) * 3; for (let m = 0; m < 3; m++) { pos[v + m] = [x, y, z][m] + (d[m] / l) * r * 0.96; nor[v + m] = hn[a + m]; } } }
+    // 속눈썹: 눈꺼풀 가장자리에서 앞으로 나와 위로 말린다
+    const name = e ? 'eyeR' : 'eyeL', rays = T.rays[name], sd = e ? -1 : 1, q = n + EN * 2 + e * LN, half = rays.length / 2, len = 0.075 * (0.4 + (o.lash ?? 0.6)), rim = (u) => { const f = u * (half - 1), i = Math.min(half - 2, f | 0), w = f - i, g = (j) => { const a = rays[j][2] * 3, c = rays[j][3] * 3, k = LK - 2; return [0, 1, 2].map((m) => lerp(P[a + m], P[c + m], k)); }, A = g(i), B = g(i + 1); return A.map((v, m) => lerp(v, B[m], w)); };
+    for (let i = 0; i <= LM; i++) {
+      const u = i / LM, p = rim(0.01 + u * 0.93), up = P[rays[Math.round(u * (half - 1))][6] * 3 + 1] - eye[e * 4 + 1], d = [p[0] - x, p[1] - y, p[2] - z], l = Math.hypot(...d) || 1, shut = ss(0.05, -0.05, p[1] - y), side = lerp(0.55, -0.35, u) * sd;
+      for (let j = 0; j < LR; j++) { const t = j / (LR - 1), v = (q + i * LR + j) * 3, fw = t * (1 - 0.25 * t), hi = lerp(0.75 * t * t + 0.05 * t, -0.35 * t + 0.25 * t * t, shut); pos[v] = p[0] + (d[0] / l * 0.3 * fw + side * 0.6 * t) * len; pos[v + 1] = p[1] + hi * len; pos[v + 2] = p[2] + 0.004 + (0.9 * fw) * len; nor[v] = 0; nor[v + 1] = 0.35; nor[v + 2] = 0.93; }
+    }
+  }
+}
+// 정점 색 = 그늘(막힌 곳은 붉고 어둡게). 눈알은 윗눈꺼풀 아래가 그늘진다
+function shadeColors(fem, tint) {
+  const { n, N, cap } = frame(), D = headData(), A = D.ao[fem ? 'f' : 'm'], c = new Float32Array(N * 3).fill(1), k = tint || [0.34, 0.1, 0.075];
+  for (let i = 0; i < n; i++) { const a = D.kind[i] ? 0.28 : clamp((A[i] / 255 - 0.12) / 0.8) ** 0.85; for (let j = 0; j < 3; j++) c[i * 3 + j] = lerp(k[j], 1, a); }
+  for (let e = 0; e < 2; e++) cap.forEach(([t, a], i) => { const y = Math.sin(t) * Math.sin(a), x = Math.abs(Math.sin(t) * Math.cos(a)), s = lerp(1, 0.3, ss(-0.05, 0.42, y)) * lerp(1, 0.72, ss(0.55, 0.95, x)) * lerp(1, 0.85, ss(-0.25, -0.6, y)), v = (n + e * EN + i) * 3; c[v] = s; c[v + 1] = s * lerp(0.94, 1, s); c[v + 2] = s * lerp(0.94, 1, s); });
+  return c;
+}
+export function faceGeometry(P, eye, o) {
+  const F = frame(), g = new THREE.BufferGeometry(), pos = new Float32Array(F.N * 3), nor = new Float32Array(F.N * 3); fillFace(P, eye, o, pos, nor);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(F.uv, 2)); g.setAttribute('aFace', new THREE.BufferAttribute(F.face, 3)); g.setAttribute('color', new THREE.BufferAttribute(shadeColors(o.fem), 3)); g.setIndex(new THREE.BufferAttribute(F.idx, 1)); return g;
+}
+export const fleshMaterial = (map) => makeToon({ wx: false, flesh: true, rim: 0.3, map, alphaTest: 0.32 });
+
+// ------------------------------------------------------------------ 몸에 얹기
+export const DM = 0.116, MID = [0, 0.3, -0.08];                       // 자료의 1dm 가 게임에서 몇 m 인가, 게임의 머리 중심(hc)에 놓일 자료의 자리
+const NA = 48, NE = 33;
+// 옛 두상의 고도(도) → 실제 머리의 고도. 머리카락과 모자는 옛 두상의 각도로 지었으므로 눈썹·이마선이 맞게 옮긴다
+const EL = [[-90, -90], [-62, -66], [-40, -40], [-12, -5], [0, 7], [33, 35], [60, 60], [90, 90]], warp = (e) => { let i = 0; while (i < EL.length - 2 && e > EL[i + 1][0]) i++; const [a, b] = EL[i], [c, d] = EL[i + 1]; return b + ((d - b) * (e - a)) / (c - a); };
+// 방향마다 머리통까지의 거리(귀와 목은 뺀다). skull.js 의 shapeAt 이 읽는다
+export function skullMap(P, R) {
+  const D = headData(), T = layout(), B = D.base.f, M = new Float32Array(NA * NE).fill(-1), q = D.idx, dir = (v) => { const x = P[v * 3] - MID[0], y = P[v * 3 + 1] - MID[1], z = P[v * 3 + 2] - MID[2], r = Math.hypot(x, y, z); return [(Math.atan2(x, z) / (PI * 2)) * NA, (Math.asin(clamp(y / r, -1, 1)) / PI + 0.5) * (NE - 1), r]; };
+  T.bare ||= Uint8Array.from({ length: D.n }, (_, v) => { const x = Math.abs(B[v * 3]), y = B[v * 3 + 1], z = B[v * 3 + 2]; return T.inHead[v] && !(x > 0.725 && y > -0.42 && y < 0.38 && z > -0.72 && z < 0.12) && y > -0.93 && T.ring.lips[v] !== 0 ? 1 : 0; });
+  for (let i = 0; i < D.quads[0] * 4; i += 4) {
+    const f = [q[i], q[i + 1], q[i + 2], q[i + 3]]; if (f.some((v) => !T.bare[v])) continue; const c = f.map(dir), a0 = c[0][0]; for (const p of c) { if (p[0] - a0 > NA / 2) p[0] -= NA; if (p[0] - a0 < -NA / 2) p[0] += NA; }
+    for (const [a, b, d] of [[c[0], c[1], c[2]], [c[0], c[2], c[3]]]) { const den = (b[1] - d[1]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[1] - d[1]); if (Math.abs(den) < 1e-9) continue; for (let e = Math.max(0, Math.ceil(Math.min(a[1], b[1], d[1]))); e <= Math.min(NE - 1, Math.max(a[1], b[1], d[1])); e++) for (let u = Math.ceil(Math.min(a[0], b[0], d[0])); u <= Math.max(a[0], b[0], d[0]); u++) { const l1 = ((b[1] - d[1]) * (u - d[0]) + (d[0] - b[0]) * (e - d[1])) / den, l2 = ((d[1] - a[1]) * (u - d[0]) + (a[0] - d[0]) * (e - d[1])) / den, l3 = 1 - l1 - l2; if (l1 < -0.01 || l2 < -0.01 || l3 < -0.01) continue; const o = e * NA + ((u % NA) + NA) % NA, r = l1 * a[2] + l2 * b[2] + l3 * d[2]; if (r > M[o]) M[o] = r; } }
+  }
+  for (let k = 0; k < 60; k++) { let c = 0; const N = M.slice(); for (let e = 0; e < NE; e++) for (let u = 0; u < NA; u++) if (M[e * NA + u] < 0) { let s = 0, w = 0; for (const [i, j] of [[u - 1, e], [u + 1, e], [u, e - 1], [u, e + 1]]) if (j >= 0 && j < NE) { const v = M[j * NA + ((i + NA) % NA)]; if (v > 0) { s += v; w++; } } if (w) N[e * NA + u] = s / w; else c++; } M.set(N); if (!c) break; }
+  for (let k = 0; k < 2; k++) { const N = M.slice(); for (let e = 0; e < NE; e++) for (let u = 0; u < NA; u++) { const g = (i, j) => M[clamp(j, 0, NE - 1) * NA + ((i + NA) % NA)]; N[e * NA + u] = g(u, e) * 0.4 + (g(u - 1, e) + g(u + 1, e) + g(u, e - 1) + g(u, e + 1)) * 0.15; } M.set(N); }
+  for (const e of [0, NE - 1]) { let s = 0; for (let u = 0; u < NA; u++) s += M[e * NA + u] / NA; for (let u = 0; u < NA; u++) M[e * NA + u] = s; }
+  for (let i = 0; i < M.length; i++) M[i] *= DM / R;
+  return M;
+}
+export function skullAt(M, x, y, z, out) {
+  const l = Math.hypot(x, y, z) || 1, e1 = (warp((Math.asin(clamp(y / l, -1, 1)) * 180) / PI) * PI) / 180, a = Math.atan2(x, z), u = ((a / (PI * 2)) * NA + NA) % NA, w = (e1 / PI + 0.5) * (NE - 1), i = Math.floor(u) % NA, j = Math.min(NE - 2, Math.floor(w)), fu = u - Math.floor(u), fw = w - j, i1 = (i + 1) % NA, o = j * NA, r = (M[o + i] * (1 - fu) + M[o + i1] * fu) * (1 - fw) + (M[o + NA + i] * (1 - fu) + M[o + NA + i1] * fu) * fw, c = Math.cos(e1);
+  out[0] = Math.sin(a) * c * r; out[1] = Math.sin(e1) * r; out[2] = Math.cos(a) * c * r; return out;
+}
+
+// ---- 표정. 변형의 세기와 눈을 감는 정도(shut: [왼, 오], 1 = 감음)
+export const REAL_EXPR = {
+  smile: { w: { xSmile: 0.55 }, shut: [0.12, 0.12] }, joy: { w: { xSmile: 1, xOpen: 0.22, xBrUpL: 0.3, xBrUpR: 0.3 }, shut: [1, 1] }, laugh: { w: { xSmile: 1.1, xOpen: 0.5, xBrUpL: 0.5, xBrUpR: 0.5 }, shut: [1, 1] }, bright: { w: { xSmile: 1, xOpen: 0.25 }, shut: [0.15, 0.15] }, wink: { w: { xSmile: 0.9, xOpen: 0.15 }, shut: [0.05, 1] },
+  proud: { w: { xSmile: 0.6, xBrUpL: 0.4, xBrUpR: 0.4 }, shut: [1, 1] }, sad: { w: { xSad: 0.8, xBrInL: 0.9, xBrInR: 0.9 }, shut: [0.25, 0.25] }, cry: { w: { xSad: 1.1, xBrInL: 1, xBrInR: 1, xOpen: 0.12 }, shut: [1, 1] }, wow: { w: { xOpen: 0.55, xBrUpL: 1, xBrUpR: 1, xWideL: 0.8, xWideR: 0.8 }, shut: [0, 0] },
+  angry: { w: { xBrDnL: 1.1, xBrDnR: 1.1, xPress: 0.5, xFlareL: 0.5, xFlareR: 0.5 }, shut: [0.18, 0.18] }, doze: { w: {}, shut: [1, 1] },
+};
+// 눈 감기: 위 눈꺼풀을 눈알을 따라 아래 눈꺼풀까지 내린다. 눈을 어떻게 빚었어도 빈틈없이 맞닿는다
+const LID = [1, 1, 1, 0.94, 0.76, 0.5, 0.27, 0.11];
+export function closeLids(P, eye, shut) {
+  const T = layout();
+  for (let e = 0; e < 2; e++) {
+    const s = shut[e]; if (s < 0.01) continue; const R = T.rays[e ? 'eyeR' : 'eyeL'], n = R.length, [ex, ey, ez, er] = eye.slice(e * 4, e * 4 + 4), done = new Set();
+    for (let i = 1; i < n / 2; i++) { const a = R[i], b = R[(n - i) % n], gap = (P[a[2] * 3 + 1] - P[b[2] * 3 + 1]) * 0.94 + 0.002; if (gap <= 0) continue; for (let k = 0; k < LID.length; k++) { const v = a[k]; if (done.has(v)) continue; done.add(v); const o = v * 3; P[o + 1] -= gap * LID[k] * s; const dx = P[o] - ex, dy = P[o + 1] - ey, dz = P[o + 2] - ez, l = Math.hypot(dx, dy, dz), m = er * (k < 2 ? 1.012 + 0.012 * k : 1.045 + 0.02 * Math.min(2, k - 2)); if (l < m && dz > 0) { const xy = Math.hypot(dx, dy); P[o + 2] = ez + Math.sqrt(Math.max(0, m * m - xy * xy)); } } }
+  }
+}
+export { frame as faceFrame, shadeColors };

@@ -1530,18 +1530,18 @@ export function reface(model, look, seed = 0) {
 }
 let soloNo = 0;
 // fine: 얼굴과 머리카락을 더 촘촘하게 짓는다(가까이에서 보는 꾸미기 거울), solo: 다른 모델과 몸을 나눠 쓰지 않는다
-export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0, fine = 0, solo = 0 } = {}) {
+export function createCharacter({ classId = 'swordsman', look = null, weaponTier = 1, npcLook = null, seed = 0, two = 0, fine = 0, solo = 0, real = null } = {}) {
   const npc = npcLook ? (NPC_LOOK[npcLook] ? npcLook : 'villager_f') : null;
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, weaponTier);
-  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '');
+  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '') + (real ? ':r' + JSON.stringify(real) : '');
   const fc = L && (parseFace(L.fc) || defaultFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
   let body = bodyCache.get(key);
   if (!body) {
     const spec = npc ? { ...def.spec } : dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, cid);
     if (fine) spec.fine = 1;
-    if (solo) spec.solo = 1;
+    if (solo) spec.solo = 1; if (real) spec.real = real;
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     body = buildBody(spec);

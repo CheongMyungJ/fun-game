@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createCharacter } from '../src/models/character.js';
 import { createMonster, createMountainTiger, createDog } from '../src/models/monster.js';
+import { loadHead } from '../src/models/realhead.js';
 import { Studio, makeRenderer } from '../src/ui/studio.js';
 const D = window.__sheet || JSON.parse(new URLSearchParams(location.search).get('c')), g = document.getElementById('g');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -19,20 +20,21 @@ function mob(m, c, line, W, H) {
   if (c.head) { const b = m.bones[m.rig.index.head ?? m.rig.index.eyes]; b.getWorldPosition(v); st.aim(v.y + (c.dy || 0) * size.y, size.y * c.head, W / H, 0.12, v.x); show(m, c, line, W, H); return; }
   const k = c.zoom || 1, fit = Math.max(size.y, Math.max(size.x, size.z) * H / W * 0.92); st.aim(c.y !== undefined ? c.y : mid.y, (c.span || fit * 1.12) * k, W / H, 0.12, c.x ?? mid.x); show(m, c, line, W, H);
 }
+if (D.real) await loadHead('/head.bin');
 const r = makeRenderer(), st = new Studio(D.fov || 20), v = new THREE.Vector3(); r.setPixelRatio(window.devicePixelRatio);
 if (D.title) g.append(el('h1', '', D.title)); if (D.sub) g.append(el('p', '', D.sub));
 for (const row of D.rows) {
   const W = row.w || D.w || 300, H = row.h || D.h || 300, line = el('div', 'r'); r.setSize(W, H, false); g.append(line);
   if (row.name) { const n = el('div', 'n' + (row.now ? ' now' : '')); n.append(el('b', '', row.name), el('span', '', row.desc)); line.append(n); }
   for (const c of row.cells) {
-    const m = c.mob ? (c.mob === 'tiger' ? createMountainTiger() : c.mob === 'dog' ? createDog() : createMonster(c.mob)) : createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0, fine: c.fine ?? 0 });
+    const m = c.mob ? (c.mob === 'tiger' ? createMountainTiger() : c.mob === 'dog' ? createDog() : createMonster(c.mob)) : createCharacter({ classId: c.cls || 'swordsman', look: c.look ?? null, seed: c.seed ?? 0, npcLook: c.npc || null, two: c.two || 0, fine: c.fine ?? 0, real: c.real || null });
     if (c.far) m.setFar(true);
     if (m.gait) m.gait = { ...m.gait, look: 0, idle: 0 };
     st.scene.add(m.group); for (let i = 0; i < 40; i++) m.update(0.033);
     const [y, span, turn, near] = c.mob ? (c.near ? V[c.view || 'q'] : [0.5, 1.2, c.turn ?? 0.7, 0]) : V[c.view || 'face']; if (c.speed) m.setSpeed?.(c.speed); m.group.rotation.y = c.turn ?? turn; for (let i = 0; i < 12; i++) m.update(0.016);
     if (c.dead) { m.setDead(true); for (let i = 0; i < 120; i++) m.update(0.016); } if (c.down) m.setDown?.(true); if (c.run) m.setMove(1); if (c.walk) for (let i = 0; i < c.walk; i++) m.update(0.016);
     if (c.act) { m.play(c.act[0], c.act[2] || 0.6); for (let t = 0; t < c.act[1]; t += 0.016) m.update(0.016); }
-    if (m.face && !c.shut) m.material.map = m.face.open;
+    if (m.real) { if (c.expr) { m.setExpr(c.expr); } for (let i = 0; i < 20; i++) m.real.update(0.05, c.shut ? 1 : 0, 0, 0); m.real.mat.userData.look.value.set(0, 0); } else if (m.face && !c.shut) m.material.map = m.face.open;
     m.group.updateMatrixWorld(true);
     if (c.mob) { mob(m, c, line, W, H); continue; }
     const hc = m.headCenter(v), S = c.abs || m.stature, k = c.zoom || 1;

@@ -232,11 +232,35 @@ export function hueSwap(sh, u) {
 }
 
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
+// 살결(닮게 빚는 얼굴): 셀 경계 대신 빛이 살 속으로 번지는 부드러운 그늘. 붉은빛이 가장 멀리 번진다. aFace: x 윤기, y 눈알(1), z 속눈썹(1)
+const FLESH_GRAD = `
+uniform sampler2D gradientMap;
+varying vec3 vFace;
+vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+	float d = dot( normal, lightDirection );
+	vec3 w = mix( vec3( 0.42, 0.26, 0.2 ), vec3( 0.6 ), vFace.y ), s = saturate( ( d + w ) / ( 1.0 + w ) );
+	return s * ( 1.35 - 0.35 * s );
+}`;
+// 사실체 인물의 옷과 머리카락: 경계가 부드럽게 넘어가는 그늘
+const SOFT_GRAD = `
+uniform sampler2D gradientMap;
+vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
+	float d = dot( normal, lightDirection ) + gWob * 0.25, s = saturate( ( d + 0.22 ) / 1.22 );
+	return vec3( s * ( 1.3 - 0.3 * s ) ) * mix( vec3( 1.06, 1.0, 0.96 ), vec3( 1.0 ), smoothstep( 0.0, 0.5, s ) );
+}`;
+const FLESH_SPEC = `vec3 flV = normalize( vViewPosition ), flL = directionalLights[ 0 ].direction, flH = normalize( flL + flV );
+		float flN = saturate( dot( normal, flH ) ), flD = smoothstep( -0.05, 0.45, dot( normal, flL ) ), flF = 0.35 + 0.65 * pow( 1.0 - saturate( dot( normal, flV ) ), 3.0 );
+		rimC += directionalLights[ 0 ].color * flD * ( 1.0 - vFace.y ) * ( pow( flN, 9.0 ) * 0.045 * flF + pow( flN, 34.0 ) * ( 0.035 + 0.22 * vFace.x ) * flF );
+		if ( vFace.y > 0.5 ) {
+			float flA = dot( normal, normalize( vec3( -0.2, 0.13, 0.96 ) ) ), flB = dot( normal, normalize( vec3( 0.2, -0.17, 0.96 ) ) );
+			rimC += ( directionalLights[ 0 ].color * 0.35 + 0.35 ) * ( smoothstep( 0.993, 0.9965, flA ) + 0.1 * smoothstep( 0.99, 0.999, flB ) );
+		}`;
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 export function makeToon(opts = {}) {
-  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, ...rest } = opts;
+  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, flesh = false, soft = false, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
+  if (flesh) { m.userData.look = { value: new THREE.Vector2() }; m.userData.pose = { value: new THREE.Vector2() }; }          // 눈길, 깜빡임·표정의 정도
   if (hue) m.userData.hue = { value: new THREE.Vector2() };                 // 앞몸·뒷몸: 0 본디 빛 → 1 붉은빛과 푸른빛을 맞바꾼 빛(첫 범)
   m.onBeforeCompile = (sh) => {
     const lite = shading.lite, dt = !lite && detail;
@@ -244,10 +268,11 @@ export function makeToon(opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
       .replace('#include <clipping_planes_fragment>', VEIL)
-      .replace('#include <gradientmap_pars_fragment>', TOON_GRAD)
-      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
+      .replace('#include <gradientmap_pars_fragment>', flesh ? FLESH_GRAD : soft ? SOFT_GRAD : TOON_GRAD)
+      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3)).replace('SPEC_K', flesh ? FLESH_SPEC : spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y'));
     if (hue) hueSwap(sh, m.userData.hue);
+    if (flesh) { sh.uniforms.uLook = m.userData.look; sh.uniforms.uPose = m.userData.pose; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace, aBlink, aExpr;\nvarying vec3 vFace;\nuniform vec2 uLook, uPose;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFace = aFace; vMapUv += uLook * aFace.y;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed += aBlink * uPose.x + aExpr * uPose.y;'); }
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
@@ -265,7 +290,7 @@ export function makeToon(opts = {}) {
     }
   };
   const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (wx ? '' : ':nw') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
-    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '') + (hue ? ':hu' : '');
+    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '') + (hue ? ':hu' : '') + (flesh ? ':fl' : '') + (soft ? ':so' : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
 }

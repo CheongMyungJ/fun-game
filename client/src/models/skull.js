@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mix, shade, spotKey } from './util.js';
 import { faceUV, SKIN_UV } from './face.js';
+import { skullAt } from './realface.js';
 
 export const D2R = Math.PI / 180;
 // 같은 자리에 있는 꼭짓점의 법선을 고르게 맞춘다
@@ -64,6 +65,7 @@ export function skullOf(kind, fem, adj = {}) {
   return k;
 }
 export function shapeAt(k, x, y, z, out) {
+  if (k.map) return skullAt(k.map, x, y, z, out);
   const r = Math.hypot(x, z), dx = r > 1e-6 ? x / r : 0, dz = r > 1e-6 ? z / r : 1;
   if (y >= 0) { const f = k.W[0]; out[0] = dx * r * f; out[1] = y * 1.02; out[2] = dz * r * (dz > 0 ? k.F[0] : 1.0); return out; }
   const s = -y, c = tab(C0, s);
@@ -72,6 +74,7 @@ export function shapeAt(k, x, y, z, out) {
 }
 // 얼굴의 굴곡(앞으로 도드라진 정도). 코는 작고 오뚝하게, 눈두덩은 얕게, 입술과 턱 끝은 살짝
 function relief(x, y, k) {
+  if (k.map) return 0;
   const ax = Math.abs(x), L = k.lip, h = k.H / 1.12, tip = k.tip, my = k.lipD / h, ex = ax - k.eyeX;
   y /= h;
   // 코: 콧대 → 코끝 → 콧방울. 코끝이 들리면 끝의 봉우리가 위로 옮겨 간다
