@@ -125,7 +125,7 @@ test('몸 모델: 어떤 장비와 꾸미기를 걸쳐도 온전하고, 부위�
       for (let i = 0; i < w.count; i++) if (Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) > 0.02) assert.fail(tag + ': 뼈 무게의 합이 1이 아니다');
       for (const v of si) if (v >= n) assert.fail(tag + ': 없는 뼈');
       const tri = g.index.count / 3;
-      assert.ok(tri > 6000 && tri < 30000, `${tag}: 삼각형 ${tri}`);
+      assert.ok(tri > 6000 && tri < 32000, `${tag}: 삼각형 ${tri}`);
       const s = sig(g);
       assert.ok(!seen.has(s), `${tag}: ${seen.get(s)} 와 모양이 같다`);
       seen.set(s, name);

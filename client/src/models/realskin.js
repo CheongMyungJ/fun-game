@@ -156,7 +156,7 @@ export function paintReal(g, S, o) {
   for (const s of [1, -1]) {
     const x0 = 0.115 + o.bG * 0.05, len = 0.3 + o.bL * 0.13, y0 = 0.375 + o.bY * 0.07, arch = (t) => o.bC * 0.075 * Math.sin(PI * clamp(t * 0.82)) + (o.bA * 0.09 + 0.018) * t - 0.035 * clamp((t - 0.68) / 0.32) ** 1.6, th = (t) => (0.03 + o.bT * 0.052) * (0.62 + 0.55 * Math.sin(PI * clamp(t * 0.9 + 0.12)) - 0.55 * t * t), rr = rnd(s > 0 ? 5 : 9), pt = (t, v) => at(s * (x0 + len * t), y0 + arch(t) + v * th(t));
     const outline = [...Array.from({ length: 12 }, (_, i) => pt(i / 11, 0.46)), ...Array.from({ length: 12 }, (_, i) => pt(1 - i / 11, -0.46))].map(([x, y]) => [x * S, y * S]);
-    if (!o.cut) { g.save(); g.filter = `blur(${(S * 0.0035).toFixed(1)}px)`; g.fillStyle = rgba(o.brow, clamp(0.46 * o.bD)); smoothPath(g, outline); g.fill(); g.restore(); }
+    if (!o.cut) hazy(g, S * 0.0035, rgba(o.brow, clamp(0.46 * o.bD)), () => smoothPath(g, outline));
     const N = 260 + 380 * o.bD; for (let i = 0; i < N; i++) { const t = rr() ** 0.9; if (o.cut && t > 0.6 && t < 0.68 + 0.02 * rr()) continue; const v = rr() * 2 - 1, root = v * 0.5, a = lerp(t < 0.14 ? lerp(1.05, 0.62, t / 0.14) : lerp(0.62, 0.0, clamp((t - 0.14) / 0.6)) - v * 0.5, 0, clamp((t - 0.55) / 0.4)), l = (0.033 + rr() * 0.022) * (t < 0.15 ? 0.75 + t * 1.6 : 1 - 0.4 * t), p = pt(t, root), dt = (Math.cos(a) * l) / len, q = pt(t + dt * 0.55, root + (Math.sin(a) * l * 0.55) / th(t)), e = pt(t + dt, root + (Math.sin(a) * l * 0.8) / th(t)); g.strokeStyle = rgba(rr() < 0.25 ? mixC(o.brow, skin, 0.25) : o.brow, (0.4 + rr() * 0.4) * (0.35 + 0.65 * o.bD) * (t < 0.1 ? 0.45 + t * 5 : 1)); g.lineWidth = S * (0.0007 + rr() * 0.0006); g.beginPath(); g.moveTo(p[0] * S, p[1] * S); g.quadraticCurveTo(q[0] * S, q[1] * S, e[0] * S, e[1] * S); g.stroke(); }
   }
   // 볼: 2 앞볼에 동그랗게, 3 광대 따라 비스듬히, 4 콧등까지, 5 눈 밑에, 6 연지
@@ -197,7 +197,7 @@ function paintEye(g, x, y, w, col, o) {
   const sc = g.createRadialGradient(cx, cy, R * 0.3, cx, cy, R); sc.addColorStop(0, '#f6f3f0'); sc.addColorStop(0.55, '#eee6e2'); sc.addColorStop(0.85, '#e0c4be'); sc.addColorStop(1, '#c98f88'); g.fillStyle = sc; g.fillRect(x, y, w, w); if (o.white) { g.fillStyle = o.white > 0 ? `rgba(255,255,255,${o.white * 0.5})` : `rgba(150,90,60,${-o.white * 0.3})`; g.fillRect(x, y, w, w); }
   g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const a = (r() < 0.5 ? 0 : PI) + (r() - 0.5) * 1.1, l0 = R * (0.95 - r() * 0.1); g.strokeStyle = `rgba(200,70,70,${0.08 + r() * 0.12})`; g.lineWidth = R * 0.008; g.beginPath(); g.moveTo(cx + Math.cos(a) * l0, cy + Math.sin(a) * l0); g.quadraticCurveTo(cx + Math.cos(a + 0.1) * R * 0.8, cy + Math.sin(a + 0.1) * R * 0.8, cx + Math.cos(a + (r() - 0.5) * 0.2) * R * (0.62 + r() * 0.12), cy + Math.sin(a) * R * (0.62 + r() * 0.12)); g.stroke(); }
   cy = cy0 - o.gazeY * w; const q = R * o.irisR, p = q * o.pupil, dk = mixC(col, '#0c0608', 0.72), hi = mixC(toneC(col, 0.16, 1.1), '#ffd9a0', 0.12);
-  g.save(); g.filter = `blur(${(w * 0.006).toFixed(1)}px)`; g.fillStyle = rgba(dk, 0.85); g.beginPath(); g.arc(cx, cy, q * 1.02, 0, 7); g.fill(); g.restore();
+  hazy(g, w * 0.006, rgba(dk, 0.85), () => { g.beginPath(); g.arc(cx, cy, q * 1.02, 0, 7); });
   const ir = g.createRadialGradient(cx, cy, p * 0.8, cx, cy, q); ir.addColorStop(0, mixC(col, '#2a1408', 0.35)); ir.addColorStop(0.35, col); ir.addColorStop(0.72, mixC(col, dk, 0.25)); ir.addColorStop(1, dk); g.fillStyle = ir; g.beginPath(); g.arc(cx, cy, q * 0.98, 0, 7); g.fill();
   for (let i = 0; i < 150; i++) { const a = r() * PI * 2, a2 = a + (r() - 0.5) * 0.09, r0 = p * (1 + r() * 0.2), r1 = q * (0.62 + r() * 0.33); g.strokeStyle = r() < 0.6 ? rgba(hi, 0.1 + r() * 0.3) : rgba(dk, 0.12 + r() * 0.25); g.lineWidth = q * (0.012 + r() * 0.02); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a2) * r1, cy + Math.sin(a2) * r1); g.stroke(); }
   const lo = g.createRadialGradient(cx, cy + q * 0.55, 0, cx, cy + q * 0.45, q * 0.75); lo.addColorStop(0, rgba(hi, 0.6)); lo.addColorStop(1, rgba(hi, 0)); g.save(); g.beginPath(); g.arc(cx, cy, q * 0.9, 0, 7); g.clip(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = lo; g.fillRect(cx - q, cy - q, q * 2, q * 2); g.restore();
@@ -210,6 +210,8 @@ function paintEye(g, x, y, w, col, o) {
   if (m === 3) { g.strokeStyle = rgba(hi, 0.9); g.lineWidth = q * 0.09; g.beginPath(); g.arc(cx, cy, q * 0.62, 0, 7); g.stroke(); }
   g.restore();
 }
+// 가장자리가 번진 면. 그림판의 흐림 거르개는 아이폰 브라우저에 없으므로, 판 밖에 그린 것의 그림자만 받아 쓴다(판을 돌리거나 키우지 않은 채로 부른다)
+function hazy(g, r, color, path) { const far = g.canvas.width * 2; g.save(); g.shadowColor = color; g.shadowBlur = r * 2; g.shadowOffsetX = far; g.shadowOffsetY = 0; g.translate(-far, 0); path(); g.fillStyle = '#000'; g.fill(); g.restore(); }
 export function realTexture(S) {
   const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: false }), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false;
   return { tex: t, cv, paint(o) { paintReal(g, S, { ...LOOK0, ...o }); t.needsUpdate = true; } };

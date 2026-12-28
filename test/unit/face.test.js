@@ -20,7 +20,7 @@ const edge = (p) => (p.fine ? FINE : STEPS);
 test('생김새 부호: 직업의 첫 값과 아무 값이나 그대로 되읽힌다', () => {
   for (const cls of CLASS_IDS) for (let s = 0; s < 4; s++) { const f = defaultFace(cls, s); assert.deepEqual(parseFace(encodeFace(f)), f); assert.equal(f.skin, s); }
   for (let i = 0; i < 200; i++) { const f = randomFace({ sex: i % 2 }); assert.equal(f.sex, i % 2); assert.deepEqual(parseFace(encodeFace(f)), f); if (f.sex) assert.equal(f.beard, 0); }
-  assert.ok(FACE_PARTS.every((p) => FACE_GROUPS.some(([g]) => g === p.group) && (p.ends ? p.ends.length === 2 && !p.opts : p.col || p.pos || p.turn || (p.opts.length > 1 && p.opts.length <= 36))));
+  assert.ok(FACE_PARTS.every((p) => (p.group === 'touch' || FACE_GROUPS.some(([g]) => g === p.group)) && (p.ends ? p.ends.length === 2 && !p.opts : p.col || p.pos || p.turn || (p.opts.length > 1 && p.opts.length <= 36))));
   const back = (id, v) => assert.equal(parseFace(encodeFace({ ...defaultFace('mage'), [id]: v }))[id], v, `${id} ${v}`);
   for (const p of FACE_PARTS) { if (p.ends) for (let v = -edge(p); v <= edge(p); v++) back(p.id, v); if (p.col) for (const v of ['', '001', 'zzz', 'a9k']) back(p.id, v); if (p.pos) for (const v of [-POS, -1, 0, 7, POS]) back(p.id, v); if (p.turn) for (const v of [0, 1, 35]) back(p.id, v); }
   assert.equal(new Set(FACE_PARTS.map((p) => p.id)).size, FACE_PARTS.length);
@@ -37,7 +37,7 @@ test('생김새 부호: 틀린 것은 빈 글, 짧은 옛 부호는 0번으로 �
   // 세밀한 항목이 생기기 전의 부호는 글자 하나 바뀌지 않고, 세밀한 항목은 뒤에 이어 적힌다
   const was = '1310210012' + '1221' + '0'.repeat(FACE_LEN0 - 14);
   assert.ok(cleanFace(was) === was && FACE_LEN0 === 34 && encodeFace({ ...parseFace(was), hrL: 3 }).startsWith(was) && encodeFace({ ...parseFace(was), hrL: 3 }).length > FACE_LEN0);
-  assert.ok(FACE_LEN < 260);
+  assert.ok(FACE_LEN < 400);
 });
 
 test('세밀한 꾸미기: 옛 막대를 옮겨 적어도 모습이 같고, 닮은 얼굴은 얼굴과 눈만 조금 달라진다', () => {

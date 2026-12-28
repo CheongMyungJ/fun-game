@@ -25,9 +25,9 @@ export const BAR = {
   rAg: [['age', 0.9, 0.5], ['old', 0, 0.75]], rSx: [['sex', 0, 0]], rWs: [['wes', 0.6, 1]], rSo: [['sou', 0, 1]], rFt: [['hFat', 1, 1]], rHw: [['hWid', 0.7, 0.6]], rHh: [['hHei', 0.6, 0.55]], rHd: [['hDep', 0.7, 0.7]], rFh: [['fh', 1, 1], ['fHei', 0.6, 0.6]], rTm: [['fTem', 1, 1]], rBo: [['bOut', 0.6, 0.6]],
   rJc: [['jc', 1.1, 1.1]], rJl: [['jl', 1.1, 1.1]], rCt: [['cTri', 0, 1], ['cWid', -0.3, 0]], rCl: [['cCle', 0, 1]], rPg: [['cPrg', 0.7, 0.7]], rNd: [['nkDbl', 0.6, 0.8]], rKi: [['kInn', 1, 1]], rLa: [['mLau', 0.7, 0.9]],
   rNx: [['nWid', 0.9, 0.8]], rNr: [['nGre', 1, 1]], rNc: [['nCur', 0.9, 0.9]], rN1: [['nW1', 1, 1]], rNt: [['nTipW', 1, 1]], rNv: [['nVol', 0.8, 0.8]], rNf: [['nFla', 1, 0.8]], rNa: [['nBase', 0.7, 0.7]], rNs: [['nSep', 0.8, 0.8]], rNo: [['hole', 1, 1]],
-  rPh: [['mPhi', 1, 1]], rPl: [['nY', 0.5, -0.5], ['mY', -0.35, -0.35]], rUw: [['mUpW', 1, 1]], rLw: [['mLoW', 1, 1]], rUc: [['mUpM', 1, 1]], rLc: [['mLoM', 1, 1]], rUv: [['mUpV', 1, 1]], rLv: [['mLoV', 1, 1]], rMc: [['part', 0, 0.35]], rMd: [['mDim', 1, 1]], rEl: [['rLob', 1, 1]], rEy: [['rY', 0.8, 0.8]], rEr: [['rRot', 0.8, 0.8]],
+  rPh: [['mPhi', 1, 1]], rPl: [['nY', 0.5, 0.5], ['mY', -0.35, -0.35]], rUw: [['mUpW', 1, 1]], rLw: [['mLoW', 1, 1]], rUc: [['mUpM', 1, 1]], rLc: [['mLoM', 1, 1]], rUv: [['mUpV', 1, 1]], rLv: [['mLoV', 1, 1]], rMc: [['part', 0, 0.4], ['open', 0, 0.16], ['press', -0.45, 0]], rMd: [['mDim', 1, 1]], rEl: [['rLob', 1, 1]], rEy: [['rY', 0.8, 0.8]], rEr: [['rRot', 0.8, 0.8]],
   yBr: [['yBr', 1, 1]], yEy: [['yEy', 1, 1]], yEs: [['yEs', 1, 1]], yNo: [['yNo', 1, 1]], yMo: [['yMo', 1, 1]], yJw: [['yJw', 1, 1]], yCk: [['yCk', 1, 1]],
-  rE1: [['eH1', 0.9, 0.9]], rE2: [['eH2', 0.9, 0.9]], rE3: [['eH3', 0.9, 0.9]], rEa: [['eC2', 0.9, 0.9]], rEb: [['eC1', 0.9, 0.9]], rEc: [['eP2', 0.9, 0.9]], rEd: [['eP1', 0.9, 0.9]], rEm: [['eEpi', 0.5, 0.8]], rEf: [['eFoA', 0.9, -0.9], ['eFoH', 0.3, -0.4]], rEh: [['eBagO', 0.6, 0.6], ['eBag', 0.2, 0.2]], rEz: [['eyeZ', -1, 1]],
+  rE1: [['eH1', 0.9, 0.9]], rE2: [['eH2', 0.9, 0.9]], rE3: [['eH3', 0.9, 0.9]], rEa: [['eC2', 0.9, 0.9]], rEb: [['eC1', 0.9, 0.9]], rEc: [['eP2', 0.9, 0.9]], rEd: [['eP1', 0.9, 0.9]], rEm: [['eEpi', 0.5, 0.8]], rEf: [['eFoA', -0.9, -0.9], ['eFoH', -0.3, -0.4]], rEh: [['eBagO', 0.6, 0.6], ['eBag', 0.2, 0.2]], rEz: [['eyeZ', 1, 1]],
 };
 export const REAL_BARS = Object.keys(BAR);
 export const LIMIT = { eS: 1.35, eH1: 1.25, eH2: 1.25, eH3: 1.2, cHei: 1, hWid: 0.95, hHei: 0.95, nHei: 1.1, mWid: 1.2, sex: 1, eC1: 1.3, eC2: 1.2, wes: 1.1, nDep: 1.15, hFat: 1.05, age: 1 };
@@ -45,11 +45,11 @@ export function rawWeights(f, at) {
   return s;
 }
 export function clampWeights(s, touch) {
-  const w = {}; for (const m in s) { const L = LIMIT[m] || 1.25, v = Math.max(-L, Math.min(L, s[m])); if (Math.abs(v) < 1e-4) continue; if (m === 'sex') w.sex = v; else w[(ALIAS[m] || m) + (v < 0 ? '-' : '+')] = Math.abs(v); }
+  const w = {}; for (const m in s) { const L = LIMIT[m] || 1.25, v = Math.max(-L, Math.min(L, s[m])); if (Math.abs(v) < 1e-4) continue; if (m === 'sex') w.sex = v; else if (ALIAS[m]) w[ALIAS[m]] = v; else w[m + (v < 0 ? '-' : '+')] = Math.abs(v); }
   TOUCH.forEach((_, i) => { for (const q of 'xyz') { const id = `t${i.toString(36)}${q}`, v = touch(id); if (v) w[id] = v; } });
   return w;
 }
-const ALIAS = { part: 'xPart' };
+const ALIAS = { part: 'xPart', open: 'xOpen', press: 'xPress' };
 
 const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; }, cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 // c: 이미 정해진 색 { skin, hair, brow 고른 색, eye, eye2, 고른 색인지 ownE, sh ln bl lp 화장 색, ink, decals }

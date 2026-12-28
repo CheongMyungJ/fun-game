@@ -145,7 +145,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
       const btns = PRESETS.map((p, i) => h('button', { type: 'button', class: 'fe-pic', 'aria-label': `추천 모습 ${p.name}`, onclick: () => set(usePreset(f, i)) }, pic(usePreset(f, i)), h('span', null, p.name)));
       rows.push(() => { const now = encodeFace(f); btns.forEach((b, i) => b.classList.toggle('on', encodeFace(usePreset(f, i)) === now)); });
       const kinds = PART.real.opts.map((n, i) => h('button', { type: 'button', class: 'fe-chip', onclick: () => { if (f.real === i) return; set({ ...f, real: i }); draw(true); } }, n)); rows.push(() => kinds.forEach((b, i) => b.classList.toggle('on', f.real === i)));
-      return [h('div', { class: 'fe-row line' }, lab('얼굴 결'), h('div', { class: 'fe-opts' }, kinds)), h('div', { class: 'fe-row line' }, lab('성별'), h('div', { class: 'fe-opts' }, sexes), h('button', { type: 'button', class: 'btn small fe-dice', onclick: () => set(randomFace(f)) }, ic('dice'), '아무렇게나')), h('div', { class: 'fe-lab' }, h('b', null, '얼굴상'), h('small', null, '얼굴과 눈만 바뀝니다')), h('div', { class: 'fe-opts pics' }, types), h('div', { class: 'fe-lab' }, h('b', null, '꾸민 모습'), h('small', null, '머리와 화장까지 바뀝니다')), h('div', { class: 'fe-opts pics' }, btns)];
+      return [h('div', { class: 'fe-row line' }, lab('얼굴 결'), h('div', { class: 'fe-opts' }, kinds)), h('div', { class: 'fe-row line' }, lab('성별'), h('div', { class: 'fe-opts' }, sexes), h('button', { type: 'button', class: 'btn small fe-dice', onclick: () => { set(randomFace(f)); draw(true); } }, ic('dice'), '아무렇게나')), h('div', { class: 'fe-lab' }, h('b', null, '얼굴상'), h('small', null, '얼굴과 눈만 바뀝니다')), h('div', { class: 'fe-opts pics' }, types), h('div', { class: 'fe-lab' }, h('b', null, '꾸민 모습'), h('small', null, '머리와 화장까지 바뀝니다')), h('div', { class: 'fe-opts pics' }, btns)];
     },
     '@kindred': () => {
       const box = h('div', { class: 'fe-opts pics four' }), roll = () => { kinsN = encodeFace(f); kins = Array.from({ length: 8 }, () => kindred(f, Math.random, kinK)); fill(); };
@@ -238,7 +238,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   const partsOf = (id) => (f.real && REAL_TABS[id]) || TABS.find(([q]) => q === id)[2];
   function draw(keep) {
     const P = partsOf(tab), at0 = Math.min(sub[tab] || 0, P.length - 1), [region, , ids] = P[at0];
-    rail.replaceChildren(...TABS.map(([id, name]) => h('button', { type: 'button', role: 'tab', class: id === tab ? 'on' : '', 'aria-selected': id === tab, onclick: () => { if (id !== tab) { tab = id; draw(); } } }, name)));
+    rail.replaceChildren(...TABS.map(([id, name]) => h('button', { type: 'button', role: 'tab', class: id === tab ? 'on' : '', 'aria-selected': id === tab, onclick: () => { if (id !== tab) { tab = id; closePop(); draw(); } } }, name)));
     subs.hidden = P.length < 2; subs.replaceChildren(...P.map(([, name], i) => h('button', { type: 'button', class: i === at0 ? 'on' : '', onclick: () => { if (i !== at0) { sub[tab] = i; draw(); } } }, name)));
     rows = []; const out = [], sl = ids.filter((id) => typeof id === 'string' && PART[id]?.ends);
     for (const id of ids) {
