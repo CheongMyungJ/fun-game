@@ -406,7 +406,7 @@ async function riding(R, S) {
     await sleep(700);
     k = R.mark(); R.send({ t: 'ride', on: 1 }); await R.waitFor((g) => g.t === 'ride' && g.h, k, 1500, '다시 타기');
     // 크게 맞으면 떨어지고, 놀란 말은 바로 오지 않는다
-    R.cmd('/lv 5'); await sleep(200); k = R.mark(); R.cmd('/mob boar 20');
+    R.cmd('/lv 5'); await sleep(200); k = R.mark(); R.cmd('/mob boar 13');
     const fall = await R.waitFor((g) => g.t === 'ride' && g.id === R.me.id && g.why === 'fall', k, 15000, '낙마');
     check('말: 크게 맞으면 떨어진다', !!fall);
     k = R.mark(); R.send({ t: 'ride', on: 1 });

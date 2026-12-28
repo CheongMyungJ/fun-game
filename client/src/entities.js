@@ -31,7 +31,8 @@ import { CLASSES } from '@shared/classes.js';
 import { NPCS, NODE_TYPES, SPAWNS, npcHere } from '@shared/world.js';
 import { QUESTS, questOpen } from '@shared/quests.js';
 import { dayKey } from '@shared/daily.js';
-import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM, ST_SHADE, ST_LUMP } from '@shared/protocol.js';
+import { ST_DEAD, ST_STEALTH, ST_STUN, ST_BROKEN, ST_SHAM, ST_SHADE, ST_LUMP, ST_COMBAT } from '@shared/protocol.js';
+import { GAP, gapOf } from '@shared/formulas.js';
 import { RUN_SPEED } from '@shared/constants.js';
 import { formSpeed } from '@shared/forms.js';
 import { angleDiff, clamp } from '@shared/noise.js';
@@ -227,7 +228,7 @@ export class Entities {
       } else if (e.k === 'm') {
         const def = MONSTERS[e.m];
         const el = ELITES[e.el], lv = e.lv || def.lv;
-        ent.def = def; ent.atk = e.ak || def.atk; ent.mid = e.m; ent.name = e.nm && (def.arch === 'part' || def.look.arch === 'man') ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
+        ent.def = def; ent.pow = e.ak || def.atk; ent.lv = lv; this.setGap(ent); ent.mid = e.m; ent.name = e.nm && (def.arch === 'part' || def.look.arch === 'man') ? e.nm : (e.nm ? e.nm + ' ' : el ? el.name + ' ' : '') + def.name; ent.lv = lv; ent.radius = def.radius * (el ? 1.2 : 1); ent.boss = !!def.boss;
         ent.elite = el ? e.el : null; ent.strong = ent.boss || !!el; ent.ph = e.ph || 0;
         ent.glow = el ? el.color : def.flee ? '#ffd84a' : null; ent.taint = !!def.look.taint;
         const shade = def.look?.arch === 'shade';
@@ -239,7 +240,7 @@ export class Entities {
         if (e.sm) { ent.small = true; ent.radius *= 0.62; ent.height *= 0.62; ent.group.scale.multiplyScalar(0.62); }
         if (el) { ent.scale = 1.22; ent.height *= 1.22; ent.group.scale.multiplyScalar(1.22); }
         const diff = ent.mid === 'gv_dummy' ? 0 : lv - (state.me?.lv || 1);
-        const cls = diff >= 5 ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
+        const cls = diff > GAP.free ? 'lv-red' : diff >= 2 ? 'lv-yellow' : diff <= -6 ? 'lv-grey' : '';
         ent.plate = this._plate('p-mon ' + cls + (def.boss ? ' boss' : '') + (el ? ' elite' : ''), `<div class="pl-name">${def.boss ? uiIcon('boss') : ''}${ent.name}${e.k === 'gv_dummy' || ent.mid === 'gv_dummy' ? '' : ` <span>Lv.${lv}</span>`}</div><div class="pl-hp"><b></b><i></i></div>${ent.strong ? '<div class="pl-po"><i></i></div>' : ''}`);
         if (el) ent.plate.style.setProperty('--ec', el.color);
         if (def.ghost) { ent.plate.remove(); ent.plate = null; }
@@ -827,7 +828,22 @@ export class Entities {
   }
 
   // 조건에 맞는 가장 가까운 적. 결투 중이면 상대도 포함
-  nearestEnemy(x, z, maxDist, { dirYaw = null, cone = Math.PI, from = null } = {}) {
+  // 나와의 레벨 차이(formulas.js 의 GAP). 시련처럼 세기를 따로 정하는 무대에서는 없다
+  gapWith(lv) { return gapOf(state.run && !this.game.dun?.run && !this.game.dun?.stage ? 99 : state.me?.lv || 99, lv); }
+  setGap(ent) { ent.gap = this.gapWith(ent.lv); ent.atk = ent.pow * ent.gap.take; }
+  // 레벨이 오르면 둘레의 요괴를 다시 견준다
+  regap() {
+    const me = state.me?.lv || 1;
+    for (const e of this.map.values()) {
+      if (e.kind !== 'm' || !e.pow) continue;
+      this.setGap(e); if (!e.plate || e.mid === 'gv_dummy') continue;
+      const d = e.lv - me; for (const [k, on] of [['lv-red', d > GAP.free], ['lv-yellow', d >= 2 && d <= GAP.free], ['lv-grey', d <= -6]]) e.plate.classList.toggle(k, on);
+    }
+  }
+  // 아직 나를 노리지 않는 들판의 우두머리들
+  idleBosses() { const o = []; for (const e of this.map.values()) if (e.boss && !e.dead && !(e.st & ST_COMBAT)) o.push(e); return o; }
+  // shun: 이 우두머리들과 그 둘레의 요괴는 고르지 않는다
+  nearestEnemy(x, z, maxDist, { dirYaw = null, cone = Math.PI, from = null, shun = null } = {}) {
     let best = null, bestScore = Infinity;
     const duel = state.duel;
     for (const ent of this.map.values()) {
@@ -838,6 +854,7 @@ export class Entities {
       const d = Math.hypot(dx, dz) - ent.radius;
       if (d > maxDist || (ent.kind === 'm' && ((ent.st & ST_STEALTH) && d > 5 || ent.sink < 0 || ent.gone))) continue;
       if (from && Math.hypot(ent.x - from.x, ent.z - from.z) > from.r) continue;
+      if (shun && shun.some((b) => b === ent || Math.hypot(ent.x - b.x, ent.z - b.z) < (b.def.aggro || 12) + 4)) continue;
       let score = d;
       if (dirYaw !== null) {
         const off = Math.abs(angleDiff(Math.atan2(dx, dz), dirYaw));

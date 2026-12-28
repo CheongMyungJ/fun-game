@@ -181,7 +181,7 @@ export function bloom(world, m) {
 function wither(world, e) { world.sendNear(e, { t: 'leave', ids: [e.id] }); removePawn(world, e); }
 export function raise(world, id, x, z, p) {
   const lv = MARE_FIELD[id], n = [...world.players.values()].filter((q) => !q.dead && !q.run && Math.hypot(q.x - x, q.z - z) < 40 && q.lv >= mareMin(lv)).length || 1, mates = p?.band?.length || 0;
-  const mul = bossMul(id, lv), def = { ...scaleDef(MONSTERS[id], lv, { hp: mul.hp * (1 + DUNGEON.hpPerPlayer * (n - 1) + DUNGEON.hpPerMate * mates), atk: mul.atk }), tag: '악몽의', leash: 45, aggro: 30 };
+  const mul = bossMul(id, lv), def = { ...scaleDef(MONSTERS[id], lv, { hp: mul.hp * (1 + DUNGEON.hpPerPlayer * (n - 1) + DUNGEON.hpPerMate * mates), atk: mul.atk * MARE.wild }), tag: '악몽의', leash: 45, aggro: 30 };
   const [mx, mz] = spotNear(def, x, z, 1), m = createMonster(world, def, mx, mz, {});
   m.awake = true; m.temp = world.now + sec(420); m.nextScan = world.now + 1800;
   (world.mareUp ||= new Set()).add(id);

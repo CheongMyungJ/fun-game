@@ -151,6 +151,7 @@
 .bar.poise { height: calc(4 * var(--u)); width: 100%; margin: 0 auto; border-radius: 2px; } .bar.poise i { width: 0; background: #ffd95e; }
 .bar.poise.broken { animation: brokenbar 0.4s infinite; } .bar.poise.broken i { background: #fff3c0; }
 @keyframes brokenbar { 50% { box-shadow: 0 0 8px 2px #ffd95e; } }
+.boss-name em { display: block; margin-top: 1px; font-size: 0.74em; font-weight: 600; font-style: normal; color: #ff9d8f; }
 .hud-boss.elite .boss-name { color: #ffdc6b; } .hud-boss.elite .bar.boss { height: calc(8 * var(--u)); }
 .hud-scene { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); width: min(34%, 290px); padding: 7px 14px 9px; border-radius: 10px; background: rgba(12, 17, 24, 0.72); text-align: left; font-size: calc(12 * var(--u)); color: #e3e8ef; }
 /* 우두머리 체력 막대가 떠 있으면 그 아래로 내려가고, 같은 체력을 두 번 보이지 않는다 */

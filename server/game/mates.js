@@ -20,7 +20,7 @@ import { josa } from '../../shared/josa.js';
 import { dayKey } from '../../shared/daily.js';
 import { ST_STUN, ST_COMBAT, ST_STEALTH } from '../../shared/protocol.js';
 import { createPawn, removePawn } from './pawns.js';
-import { monstersNear, addPoise } from './effects.js';
+import { monstersNear, addPoise, gapWith } from './effects.js';
 import { engage, killMonster, stunMonster, knockback, cutAttack, checkPhase } from './monsters.js';
 import { spawnProjectiles } from './combat.js';
 import { capHurt, thick, sunlit } from './miri.js';
@@ -372,6 +372,7 @@ export function mateHit(world, e, m, h, k, fromX, fromZ, r) {
   if (m.grow) mul *= thick(m);
   if (m.def.sun) mul *= sunlit(m, e);
   if (m.armor) { mul *= 1 - m.armor; block = true; }
+  mul *= gapWith(e, m).give;
   if (m.jine) ; else if (back) mul *= COMBAT.backDmg;
   else if (m.def.guard && m.state === 'chase' && now >= m.stunUntil) { mul *= 1 - m.def.guard; block = true; }
   const crit = Math.random() < 0.1, dmg = calcDamage(e.atk, mul, m.def.def, crit, Math.random(), CRIT_MULT);

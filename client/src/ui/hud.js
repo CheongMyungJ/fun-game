@@ -11,7 +11,7 @@ import { GODS, LIGHT } from '@shared/mudang.js';
 import { ITEMS, RARITY } from '@shared/items.js';
 import { QUESTS, QUEST_BY_ID, objectiveLabel, questOpen } from '@shared/quests.js';
 import { NPC_BY_ID, npcPlace, landAt, landNo, ferryman } from '@shared/world.js';
-import { xpToNext } from '@shared/formulas.js';
+import { xpToNext, GAP } from '@shared/formulas.js';
 import { vigorState } from '@shared/pace.js';
 import { STAMINA_MAX, DEATH, DUEL, POTION_CD, COMBAT, SPIRIT, BAG, MAX_LEVEL, LIFE_NAMES } from '@shared/constants.js';
 import { MONSTERS } from '@shared/monsters.js';
@@ -1323,6 +1323,9 @@ export class Hud {
       this.q('.hud-boss').classList.toggle('hidden', !boss);
       if (boss) {
         this.q('.boss-name').innerHTML = boss.boss ? `${esc(boss.name)}${boss.def.title ? `<small>${esc(boss.def.title)}</small>` : ''}` : `${esc(boss.name)} <small>Lv.${boss.lv} 정예</small>`;
+        const g = boss.gap?.n ? boss.gap : null;      // 레벨이 많이 모자라면 왜 안 통하는지 알려 준다
+        if (g) this.q('.boss-name').insertAdjacentHTML('beforeend', `<em>Lv.${boss.lv} 벅찬 상대 · 주는 피해 -${Math.round((1 - g.give) * 100)}% · 받는 피해 +${Math.round((g.take - 1) * 100)}%</em>`);
+        if (g && boss.boss && this.gapSaid !== boss.id) { this.gapSaid = boss.id; this.sysLine(`${josa(boss.name, '은')} 레벨 ${boss.lv}입니다. 레벨 ${boss.lv - GAP.free}은 되어야 힘이 온전히 통합니다.`); }
         this.q('.hud-boss').classList.toggle('elite', !boss.boss);
         this.q('.ph-marks').innerHTML = (boss.def.phases || boss.def.marks || []).map((p) => `<u style="left:${p.at * 100}%"></u>`).join('');
       }

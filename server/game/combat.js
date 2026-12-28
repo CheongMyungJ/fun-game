@@ -11,11 +11,11 @@ import { inShape } from '../../shared/geom.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_DUEL } from '../../shared/protocol.js';
 import { isInvulnerable, addBuff, addBudget, startPoint } from './player.js';
-import { engage, killMonster, stunMonster, knockback, cutAttack } from './monsters.js';
+import { engage, killMonster, stunMonster, knockback, cutAttack, biteOn } from './monsters.js';
 import { stopLife } from './life.js';
 import { endDuel } from './duel.js';
 import { gridOf, onTop } from './aoi.js';
-import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal, gainRage, rageOnHit } from './effects.js';
+import { strike, afterHit, onEvade, onDodge, dodgeCost, onUlt, onHurt, surviveLethal, gainRage, rageOnHit, gapWith } from './effects.js';
 import { leaveSoul } from './trace.js';
 import { trialDeath, leaveTrial } from './trial.js';
 import { gogaeHurt } from './gogae.js';
@@ -449,7 +449,7 @@ function collideMonsterProj(world, pr) {
     }
   });
   if (!victim) return false;
-  if (!victim.isPlayer) { hurtPawn(world, victim, pr.owner, pr.atk, pr.h.mult, pr.lv); return true; }
+  if (!victim.isPlayer) { hurtPawn(world, victim, pr.owner, pr.atk * (victim.type === 'mate' ? gapWith(victim, { run: victim.run, def: pr }).take : biteOn(victim, world.monsters.get(pr.owner))), pr.h.mult, pr.lv); return true; }
   if (pr.h.hue && soak(world, victim, pr.h.hue)) return true;
   if (isInvulnerable(victim, world.now)) {
     pr.seen.add(victim.id);   // 무적으로 통과
@@ -458,7 +458,7 @@ function collideMonsterProj(world, pr) {
     return false;
   }
   if (tryParry(world, victim)) return true;
-  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk, pr.h.mult * (pr.h.hue ? SKY.foe : 1), victim.stats.def, pr.lv, Math.random()));
+  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk * gapWith(victim, { run: victim.run, def: pr }).take, pr.h.mult * (pr.h.hue ? SKY.foe : 1), victim.stats.def, pr.lv, Math.random()));
   if (pr.h.cold) chill(world, victim, pr.h.cold);
   if (pr.h.dark) darken(world, victim, pr.h.dark);
   return true;

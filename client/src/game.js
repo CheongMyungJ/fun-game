@@ -428,7 +428,7 @@ export class Game {
     events.on('dress', () => this.ents.refreshMyLook());
     events.on('q', () => this.ents.refreshNpcMarkers());
     events.on('inv', () => this.ents.refreshNpcMarkers());
-    events.on('levelup', () => this.ents.refreshNpcMarkers());
+    events.on('levelup', () => { this.ents.refreshNpcMarkers(); this.ents.regap(); this.hud.bossEnt = null; });
     events.on('disconnect', (m) => this._onDisconnect(m));
     // 다시 접속했을 때: 상태를 받자마자(다음 메시지가 오기 전에) 화면을 새로 꾸민다
     events.on('welcome', () => { if (this.mode === 'hold' && this.onExit) this._enter(true); });

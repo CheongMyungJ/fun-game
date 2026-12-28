@@ -30,7 +30,7 @@ export const DUNGEON = {
   max: 4, joinSec: 15, keepSec: 90, limitSec: 25 * 60,
   lives: 3,                    // 함께 쓰는 넋. 쓰러져도 이만큼은 다시 일어난다(한 사람 늘 때마다 하나 더)
   hpPerPlayer: 0.6, hpPerMate: 0.16, hall: 3.7,  // hpPer…: 한 명 늘 때마다 더해지는 몬스터 체력(사람, 동료)  hall: 길의 반폭
-  hard: { lv: 30, over: 5, minus: 2, hp: 1.6, atk: 1.3, lives: 2 },     // 어려움의 레벨: lv 와 (보통 + over) 가운데 높은 쪽. 그보다 minus 낮은 레벨부터 들어간다
+  hard: { lv: 30, over: 5, minus: 2, hp: 1.6, atk: 1.45, lives: 2 },     // 어려움의 레벨: lv 와 (보통 + over) 가운데 높은 쪽. 그보다 minus 낮은 레벨부터 들어간다
   roomXp: 0.015, clearXp: 0.06, dayXp: 0.6,       // 하루 일감의 한 몫(pace.js 의 xpShare)에 대한 비율. dayXp 는 그 던전을 그날 처음 깼을 때
   dayMul: [1, 0.75, 0.5, 0.35, 0.25],              // 하루에 여러 던전을 돌면 첫 완료의 덤이 차례로 준다
 };
@@ -126,6 +126,8 @@ export const hardMin = (d) => hardLv(d) - DUNGEON.hard.minus;
 export const MODES = ['보통', '어려움', '악몽'];
 export const lvAt = (d, h) => (h === 2 ? d.mare : h ? hardLv(d) : d.lv);
 export const minAt = (d, h) => Math.min(MAX_LEVEL, h === 2 ? d.mare - MARE.minus : h ? hardMin(d) : d.minLv);      // 만렙이면 어디든 두드려 볼 수 있다
+// 보통 던전의 요괴는 들판과 같은 잣대(그 레벨의 영웅 장비 +5)에 맞춰 더 세게 문다. 어려움과 악몽은 저마다의 몫이 따로 있다
+export const dunBite = (lv) => 1 + 0.2 * Math.max(0, Math.min(1, (lv - 8) / 10));
 export const modeMul = (h) => (h === 2 ? MARE : h ? DUNGEON.hard : { hp: 1, atk: 1 });
 export const recKey = (id, h) => id + '+'.repeat(h || 0);
 export const modeOpen = (n, id, h) => !h || !!n[recKey(id, h - 1)];

@@ -76,6 +76,13 @@ export function hurtDamage(atk, mult, def, lv, rand) {
   return Math.max(1, Math.round(atk * mult * (c / (c + def)) * (0.9 + 0.2 * rand)));
 }
 
+// 레벨 차이: 나보다 free 를 넘게 높은 요괴와 싸우면 한 레벨마다 주는 피해가 give 만큼 줄고 받는 피해가 take 만큼 는다.
+//   좋은 장비만으로 열 레벨 위의 우두머리를 가볍게 잡지 못하게 한다. 내가 더 높다고 덤을 얻지는 않는다
+export const GAP = { free: 3, give: 0.07, take: 0.09, max: 12 };
+const NO_GAP = { n: 0, give: 1, take: 1 };
+const GAPS = Array.from({ length: GAP.max + 1 }, (_, n) => (n ? { n, give: (1 - GAP.give) ** n, take: (1 + GAP.take) ** n } : NO_GAP));
+export const gapOf = (lv, foe) => GAPS[Math.max(0, Math.min(GAP.max, foe - lv - GAP.free))] || NO_GAP;
+
 // 전투력: 장비와 성장을 한눈에 견주는 값(표시용)
 export function powerScore(s) {
   const m = s.mods || {};

@@ -1,5 +1,5 @@
 // 몬스터: 스폰, AI(배회 → 추격 → 예고 공격 → 경직 → 귀환), 우두머리 단계, 위험 지대, 사망 처리
-import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
+import { MONSTERS, ELITE_IDS, eliteDef, scaleDef, wildDef } from '../../shared/monsters.js';
 import { terrainHeight, inTown, inBounds, walkable, ALTAR } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN, ST_SHAM } from '../../shared/protocol.js';
@@ -9,7 +9,7 @@ import { spawnProjectiles, damagePlayer, chill } from './combat.js';
 import { isInvulnerable } from './player.js';
 import { rewardKill } from './rewards.js';
 import { gridOf, onTop } from './aoi.js';
-import { onEvade, onKill, poiseMax, addPoise } from './effects.js';
+import { onEvade, onKill, poiseMax, addPoise, gapWith } from './effects.js';
 import { trialKill } from './trial.js';
 import { GOGAE } from '../../shared/gogae.js';
 import { vilMonOk } from './gvil.js';
@@ -65,6 +65,7 @@ export function spawnMonster(world, slot) {
   let def = MONSTERS[sp.m];
   if (!def.boss && def.lv >= 3 && Math.random() < world.eliteChance) def = eliteDef(def, ELITE_IDS[Math.floor(Math.random() * ELITE_IDS.length)]);
   const [x, z] = spotNear(def, sp.x, sp.z, sp.r);
+  def = wildDef(def);
   const m = createMonster(world, def, x, z, { slot });
   slot.mon = m;
   if (def.boss) world.bossUp(m);
@@ -329,13 +330,15 @@ export function startAttack(world, m, t, idx, now) {
 }
 
 export const atkOf = (world, m) => m.def.atk * m.atkMul * (world.now < m.moodUntil ? 1.2 : 1);
+// 동료가 아닌 사람들(모시고 가는 이, 수레, 지키는 물건)에게는 들판의 기세를 싣지 않는다
+export const biteOn = (e, m) => (e.type === 'mate' ? gapWith(e, m).take : 1 / (m?.def.wild || 1));
 export function monsterHit(world, m, p, a) {
   if (p.dead) return;
-  if (!p.isPlayer) { hurtPawn(world, p, m.id, atkOf(world, m), a.mult, m.def.lv); return; }
+  if (!p.isPlayer) { hurtPawn(world, p, m.id, atkOf(world, m) * biteOn(p, m), a.mult, m.def.lv); return; }
   if (a.hue && soak(world, p, a.hue)) return;
   if (isInvulnerable(p, world.now)) { world.sendNear(p, { t: 'miss', s: m.id, g: p.id }); onEvade(world, p); return; }
   if (tryParry(world, p)) return;
-  const dmg = hurtDamage(atkOf(world, m), a.mult * (a.hue ? SKY.foe : 1), p.stats.def, m.def.lv, Math.random());
+  const dmg = hurtDamage(atkOf(world, m) * gapWith(p, m).take, a.mult * (a.hue ? SKY.foe : 1), p.stats.def, m.def.lv, Math.random());
   damagePlayer(world, m.id, p, dmg);
   if (a.cold) chill(world, p, a.cold);
   if (a.bind) chill(world, p, a.bind, 'rope');
@@ -426,7 +429,7 @@ export function checkPhase(world, m) {
   if (m.run?.awk) awkPhase(world, m);
 }
 function callHelp(world, m, call) {
-  const base = scaleDef(MONSTERS[call.m], Math.max(1, m.def.lv - 2), { hp: 0.6, atk: 0.8 });
+  const own = MONSTERS[call.m], base = scaleDef(m.def.wild ? wildDef(own) : own, Math.max(1, m.def.lv - 2), { hp: 0.6, atk: 0.8 });
   const def = { ...base, xp: Math.round(base.xp * 0.25), eq: { ...base.eq, p: 0 }, leash: m.def.leash + 10, aggro: 30 };
   for (let i = 0; i < call.n; i++) {
     const [x, z] = spotNear(def, m.x, m.z, 6, m.run);

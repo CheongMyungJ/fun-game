@@ -1,6 +1,6 @@
 // 전투의 덤 규칙: 간파와 기세, 자세 무너뜨리기, 전설 장비와 산군의 가호가 주는 특별한 효과
 import { CURSE } from '../../shared/curses.js';
-import { calcDamage, CRIT_MULT } from '../../shared/formulas.js';
+import { calcDamage, gapOf, CRIT_MULT } from '../../shared/formulas.js';
 import { SWAP } from '../../shared/awaken.js';
 import { COMBAT, STAMINA_MAX } from '../../shared/constants.js';
 import { UNIQUE_CD } from '../../shared/gear.js';
@@ -86,6 +86,9 @@ export function breakPose(world, m, dur) {
   for (const pid of m.dmgBy.keys()) { const q = world.players.get(pid); if (q) { countDeed(world, q, 'broke', 1); gainRage(world, q, COMBAT.rageBroke); } }
 }
 
+// 요괴 m 과 사람(이나 동료) e 의 레벨 차이. 층과 규칙으로 세기를 따로 정하는 무대(시련, 끝없는 고개, 꿈 …)와 천 마디 지네에서는 셈하지 않는다
+export const gapWith = (e, m) => gapOf(m.jine || (m.run && !m.run.dun) ? 99 : e.lv || 99, m.def.lv);
+
 // ---------------------------------------------------------------- 플레이어 → 몬스터 피해
 // o: { kind: 'basic'|'skill'|'ult'|'fx', k: 동작 id, crit: 치명타 가산, leech, stun, exec, execMul }
 // 돌려주는 값: { dmg, crit, back 등 뒤, block 앞을 막음 }. 때릴 수 없으면 null
@@ -95,6 +98,7 @@ export function strike(world, p, m, mult, o = {}) {
   const strong = m.def.boss || m.def.elite;
   let k = mult * (1 + (kind === 'basic' ? mods.basic : kind === 'ult' ? mods.ult : kind === 'skill' ? mods.skill : 0));
   if (strong) k *= 1 + mods.boss;
+  k *= gapWith(p, m).give;
   if (m.run?.deal > 1) k *= m.run.deal;
   k *= relicMul(p);
   if (kind === 'skill' && now < p.flowUntil) k *= 1 + SWAP.bonus;       // 무기를 바꾼 기세

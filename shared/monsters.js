@@ -771,6 +771,27 @@ export function eliteDef(def, kind) {
   return d;
 }
 
+// ---------------------------------------------------------------- 들판의 기세
+// 들판의 요괴와 우두머리는 '그 레벨에서 찰 수 있는 가장 높은 단계의 영웅 장비 +5' 를 잣대로 삼는다. 그쯤이면 약을 먹으며 자동사냥으로 버티고, 모자라면 몇 레벨 낮은 곳이 알맞다.
+//   [레벨, 공격, 체력] 사이는 고르게 잇는다. 장비가 갖춰지지 않은 첫 레벨들은 그대로 둔다
+export const WILD = {
+  mob: [[8, 1, 1], [14, 1.7, 1], [20, 2.3, 1], [44, 2.3, 1], [47, 2, 1]],
+  boss: [[8, 1, 1], [15, 1.7, 1], [20, 2.3, 1], [28, 2.6, 1], [50, 2.6, 1]],
+  odd: { bulgae: 0.8, bowman: 0.85, yacha: 0.9 },      // 여럿이 한꺼번에 쏘거나 덮쳐서 같은 세기라도 훨씬 아픈 것
+};
+export function wildOf(lv, boss) {
+  const L = WILD[boss ? 'boss' : 'mob']; let i = L.findIndex((q) => lv <= q[0]);
+  if (i === 0) return L[0]; if (i < 0) return L.at(-1);
+  const a = L[i - 1], b = L[i], k = (lv - a[0]) / (b[0] - a[0]); return [lv, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+const wildCache = new Map();
+export function wildDef(def) {
+  if (def.wild) return def;
+  let d = wildCache.get(def);
+  if (!d) { const [, a, h] = wildOf(def.lv, def.boss), k = Math.max(1, a * (WILD.odd[def.id] || 1)); wildCache.set(def, d = { ...def, wild: k, atk: Math.round(def.atk * k), hp: Math.round(def.hp * h) }); }
+  return d;
+}
+
 // ---------------------------------------------------------------- 레벨에 맞춰 키우기(시련, 돌발 사건)
 const hpAt = (l) => 40 + 6 * l + 7.4 * l * l;
 const atkAt = (l) => 3 + 5.2 * l + 0.115 * l * l;
