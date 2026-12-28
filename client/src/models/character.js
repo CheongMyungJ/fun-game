@@ -12,6 +12,7 @@ import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
 import { parseFace, defaultFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
+import { folkReal } from './folkface.js';
 import { holdFace, dropFace } from './face.js';
 import { headReady } from './realhead.js';
 import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from './second.js';
@@ -393,12 +394,11 @@ const NPC_LOOK = {
   // 떡장수: 고개를 넘는 아주머니. 머리에 인 떡함지와 흰 머릿수건
   tteok: {
     spec: {
-      build: 'f', imp: 'E', skin: '#f0c49c', hair: '#4a3a38', hair2: '#75605a', eye: '#5a3a2a', hairdo: { back: 'bun', bang: 'curtain' }, face: { smile: 0.03, blush: 0.3 }, bodyK: { waist: 1.1, bust: 1.04 },
+      build: 'f', imp: 'E', skin: '#f0c49c', hair: '#4a3a38', hair2: '#75605a', eye: '#5a3a2a', hat: 'kerchief', hatFlat: 1, hairdo: { back: 'bun', bang: 'curtain' }, face: { smile: 0.03, blush: 0.3 }, bodyK: { waist: 1.1, bust: 1.04 },
       skirt: '#8a4a5a', skirtFlare: 0.35, skirtLen: 0.96, coat: '#f3e4c4', coat2: '#f3e4c4', trim: '#a8485a', ribbon: '#a8485a', hem: '#6a3446', sleeve: 'narrow', bracer: '#f3e4c4', bracerTrim: '#a8485a', apron: '#fbf5e6', boots: '#f6f3ea',
-      extras(B) {
+      extras(B, ctx) {
         // 머릿수건, 똬리, 떡이 수북한 함지
         const y = 0.268, h = (x, yy, z) => ({ bone: 'head', pos: [x, y + yy, z - 0.012] });
-        B.orb(0.118, '#fdf9ee', { bone: 'head', pos: [0, 0.158, -0.022], scale: [1.02, 0.8, 1.02], color2: '#ffffff' }, 16, 10);
         B.add(new THREE.TorusGeometry(0.052, 0.02, 7, 18), '#d8b468', { ...h(0, -0.008, 0), rot: [PI / 2, 0, 0] });
         B.lathe([[0.001, 0.0], [0.12, 0.0], [0.185, 0.055], [0.192, 0.062], [0.18, 0.066], [0.12, 0.022], [0.001, 0.022]], 20, '#7a4e30', { ...h(0, 0.01, 0), color2: '#b98350' });
         for (let i = 0; i < 17; i++) { const a = i * 2.399, r = Math.sqrt(i / 17) * 0.135; B.orb(0.036, ['#ffffff', '#d8604a', '#d5e4ae'][i % 3], { ...h(Math.cos(a) * r, 0.075 + (1 - i / 17) * 0.035, Math.sin(a) * r), scale: [1.2, 0.75, 0.95], rot: [0, a, 0] }, 9, 6); }
@@ -1545,6 +1545,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
     if (solo) spec.solo = 1; if (real) spec.real = real;
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
+    if (npc && !spec.real) spec.real = folkReal(spec, npc, def.spec.skin ? 0 : variant);
     body = buildBody(spec);
     holdFace(body.face);
     body.key = key; body.keep = !!npc; body.fine = fine; body.solo = solo; body.stance = (spec.frame || 'slim') + (spec.build || 'm');

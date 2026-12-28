@@ -52,7 +52,7 @@ const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) *
 // c: 이미 정해진 색 { skin, hair, brow 고른 색, eye, eye2, 고른 색인지 ownE, sh ln bl lp 화장 색, ink, decals }
 export function realLook(f, c) {
   const fem = f.sex === 1 ? 1 : 0, v = (id) => amount(f, id), B = BROWS[f.brow], dim = lum(c.skin), wet = v('rGl'), age = Math.max(0, v('rAg'));
-  const hairL = lum(c.hair), brow = c.brow || (hairL > 0.62 ? mixC(c.hair, '#6a5a52', 0.6) : mixC(c.hair, fem ? '#4a3830' : '#1c1416', fem ? 0.45 : 0.35)), o = { skin: c.skin, brow, fem, eyeL: c.ownE ? c.eye : mixC(c.eye, '#24140c', 0.24), eyeR: c.eye2 ? (c.ownE2 ? c.eye2 : mixC(c.eye2, '#24140c', 0.24)) : null };
+  const hairL = lum(c.hair), brow = c.brow || (hairL > 0.62 ? mixC(c.hair, '#6a5a52', 0.6) : mixC(c.hair, fem ? '#4a3830' : '#1c1416', fem ? 0.45 : 0.35)), o = { skin: c.skin, brow, fem, eyeL: c.ownE ? c.eye : c.eye === '#3c3a48' ? '#2c1d17' : mixC(c.eye, '#24140c', 0.24), eyeR: c.eye2 ? (c.ownE2 ? c.eye2 : c.eye2 === '#3c3a48' ? '#2c1d17' : mixC(c.eye2, '#24140c', 0.24)) : null };
   Object.assign(o, { bT: cl((fem ? 0.32 : 0.62) + (B.T || 0) + v('bwT') * 0.42, 0, 1.3), bL: cl(0.5 + (B.L || 0) + v('bwL') * 0.55, -0.6, 1.4), bA: (fem ? 0.12 : 0.1) + (B.A || 0) + v('bwA') * 0.85, bC: cl((fem ? 0.55 : 0.32) + (B.C || 0) + v('bwC') * 0.7, -0.4, 1.6), bY: v('bwY') * 0.85, bG: v('bwG') * 0.9, bD: cl((fem ? 0.55 : 0.72) + (B.D || 0) + v('bwD') * 0.5, 0.08, 1.2), cut: B.cut });
   Object.assign(o, { crease: cl(0.5 + v('crA') * 0.62, 0, 1.15), creaseH: 0.3 + v('crH') * 0.42, bag: cl(0.3 + v('bgA') * 0.7, 0, 1), irisR: 0.5 * (1 + v('irS') * 0.24), pupil: 0.4 * (1 + v('puS') * 0.5), gazeY: v('irY') * 0.05, white: v('rIw'), lash: cl((fem ? 0.85 : 0.2) + v('lsL') * 0.62, 0, 1.5), lashLow: cl((fem ? 0.35 : 0.05) + v('lsD') * 0.7, 0, 1.2), lineU: cl((fem ? 0.6 : 0.24) + v('laT') * 0.5, 0, 1.2), lineL: 0.12 });
   Object.assign(o, { rough: 0.5 + v('rTo') * 0.5 + age * 0.2, flush: cl(0.5 + v('rFl') * 0.6, 0, 1.2), freck: Math.max(0, v('rFk')) * 0.9 + (f.mark === 4 ? 0.6 : 0), gloss: wet, age });
@@ -62,7 +62,7 @@ export function realLook(f, c) {
   const ba = 1 + v('mkBa') * (v('mkBa') < 0 ? 0.8 : 0.9); o.blush = c.bl || null; o.blushS = f.mkB || (c.bl || f.mkBa ? 3 : 0); o.blushA = (o.blushS === 1 ? 0 : o.blushS ? 0.6 : fem ? 0.22 : 0) * ba;
   const la = 1 + v('mkPa') * (v('mkPa') < 0 ? 0.75 : 0.6), P = f.mkP || (c.lp || f.mkPa > 0 ? 2 : 0); o.lip = c.lp || null; o.lipS = P; o.lipA = cl((P === 1 ? 0.12 : P ? 0.9 : fem ? 0.6 : 0.34) * la, 0, 1.3);
   o.irisM = f.irM || (f.kin && f.kin !== 3 ? 2 : 0); o.spark = [1, 1, 1, 1, 1, 1.7, 0][f.hlM] ?? 1;
-  if (f.beard) o.beard = f.beard; if (dim < 0.45) o.deep = [0.26, 0.09, 0.07]; else if (dim < 0.66) o.deep = [0.3, 0.095, 0.07];
+  if (f.beard === 3) o.stub = 1; else if (f.beard) o.beard = f.beard; if (dim < 0.45) o.deep = [0.26, 0.09, 0.07]; else if (dim < 0.66) o.deep = [0.3, 0.095, 0.07];
   if (f.ink) { o.ink = f.ink; o.inkC = c.ink || null; } if (f.mark && f.mark !== 4) o.mark = f.mark; if (c.decals) o.decals = c.decals;
   return o;
 }

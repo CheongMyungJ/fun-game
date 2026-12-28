@@ -1,27 +1,27 @@
 // 닮게 빚는 얼굴을 인물에 단다: 머리뼈를 따라 움직이는 그물 하나, 깜빡임과 표정, 눈길.
 import * as THREE from 'three';
-import { shapeHead, addMorph, headData } from './realhead.js';
+import { shapeHead, addMorph, headData, morphOf } from './realhead.js';
 import { realTexture, OLD } from './realskin.js';
-import { DM, MID, REAL_EXPR, closeLids, faceFrame, fillFace, fleshMaterial, seal, shadeColors, skullMap } from './realface.js';
+import { DM, MID, REAL_EXPR, closeLids, faceFrame, fineFrame, grow, growSkin, fillFace, fleshMaterial, seal, shadeColors, skullMap } from './realface.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const LIVE = 512, SHARP = 1536, PLAIN = 768;           // 살결 그림의 크기: 빚는 동안, 꾸미기 거울, 들판
 // real: { w: 변형 세기, look: 살결 설정, fem }, place: { hc, yN, neck, k 머리 크기 }(m, 게임의 머리 중심과 목)
 export class RealHead {
   constructor(real, place, R, fine) {
-    this.at = place; this.R = R; this.fine = fine; this.sheets = {}; const F = faceFrame(), g = this.geometry = new THREE.BufferGeometry(), N = F.N;
+    this.at = place; this.R = R; this.fine = fine; this.sheets = {}; const F = (this.F = fine ? fineFrame() : faceFrame()), g = this.geometry = new THREE.BufferGeometry(), N = (this.N = F.N);          // N: 쪼갠 점까지, faceFrame().N: 본디 점
     for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aBlink', 3], ['skinWeight', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(N * n), n));
     g.setAttribute('uv', F.uvA); g.setAttribute('aFace', F.faceA); g.setIndex(F.levels[0]); this.set(real);
   }
-  bones(rig) { const N = faceFrame().N, si = new Uint16Array(N * 4); for (let i = 0; i < N; i++) { si[i * 4] = rig.index.head; si[i * 4 + 1] = rig.index.chest; } this.geometry.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); }
+  bones(rig) { const N = this.N, si = new Uint16Array(N * 4); for (let i = 0; i < N; i++) { si[i * 4] = rig.index.head; si[i * 4 + 1] = rig.index.chest; } this.geometry.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); }
   // 모양과 살결을 (다시) 짓는다. live: 막대를 끄는 중(살결은 작은 판에 얼른 그린다)
   set(real, live) {
     const look = JSON.stringify([real.look, real.fem]), size = live ? LIVE : this.fine ? SHARP : PLAIN; this.real = real;
     if (look !== this.lookKey || (!live && this.sheet?.S !== size)) { this.lookKey = look; const t = (this.sheets[size] ||= Object.assign(realTexture(size), { S: size })); if (t.key !== look) { t.key = look; t.paint({ ...real.look, fem: real.fem }); } this.sheet = t; }
     const shape = JSON.stringify([real.w, real.fem, real.look.lash, real.look.deep]); if (shape === this.shapeKey) return; this.shapeKey = shape;
     const g = this.geometry, F = faceFrame(), { P, eye } = shapeHead(real.fem, real.w); seal(P); this.P = P; this.eye = eye; this.map = skullMap(P, this.R / (this.at.k || 1)); this.exprs = new Map();
-    this.base = new Float32Array(F.N * 3); const nor = g.attributes.normal.array; this._fill(P, eye, this.base, nor); g.attributes.position.array.set(this.base); g.attributes.color.array.set(shadeColors(real.fem, real.look.deep));
-    const W = g.attributes.skinWeight.array, y0 = this.at.yN; for (let i = 0; i < F.N; i++) { const k = i < F.n ? ss(y0 - 0.005, y0 + 0.075, this.base[i * 3 + 1]) : 1; W[i * 4] = k; W[i * 4 + 1] = 1 - k; }
+    this.base = new Float32Array(this.N * 3); const nor = g.attributes.normal.array; this._fill(P, eye, this.base, nor); g.attributes.position.array.set(this.base); { const c = shadeColors(real.fem, real.look.deep), A = g.attributes.color.array; if (this.fine) grow(A, c, 3); else A.set(c); }
+    const W = g.attributes.skinWeight.array, y0 = this.at.yN; for (let i = 0; i < F.N; i++) { const k = i < F.n ? ss(y0 - 0.005, y0 + 0.075, this.base[i * 3 + 1]) : 1; W[i * 4] = k; W[i * 4 + 1] = 1 - k; } if (this.fine) grow(W, null, 4);
     g.attributes.aBlink.array.set(this.delta({ w: {}, shut: [1, 1] }));
     for (const k of ['position', 'normal', 'color', 'aBlink', 'skinWeight']) g.attributes[k].needsUpdate = true; g.computeBoundingSphere();
   }
@@ -29,9 +29,10 @@ export class RealHead {
   _fill(P, eye, pos, nor, open) {
     const { hc, yN, neck, k: hk = 1 } = this.at, F = faceFrame(), K = DM * hk; fillFace(P, eye, { lash: this.real.look.lash, open }, pos, nor);
     for (let i = 0; i < F.N; i++) { const o = i * 3; pos[o] = (pos[o] - MID[0]) * K; pos[o + 1] = hc[1] + yN + (pos[o + 1] - MID[1]) * K; pos[o + 2] = hc[2] + (pos[o + 2] - MID[2]) * K; if (i < F.n) { const t = ss(yN + 0.045, yN - 0.012, pos[o + 1]); if (t > 0) { const cz = -0.012, x = pos[o], z = pos[o + 2] - cz, l = Math.hypot(x, z) || 1; pos[o] = lerp(x, (x / l) * neck, t); pos[o + 2] = cz + lerp(z, (z / l) * neck * 1.02, t); pos[o + 1] = Math.max(pos[o + 1], yN - 0.03); } } }
+    if (this.fine) growSkin(pos, nor);
   }
   // 표정 하나가 정점을 얼마나 옮기는가
-  delta(x) { const P = this.P.slice(), eye = this.eye.slice(), M = headData().morphs; for (const k in x.w) addMorph(P, null, M[k], x.w[k]); closeLids(P, this.eye, x.shut); const F = faceFrame(), out = new Float32Array(F.N * 3); this._fill(P, eye, out, new Float32Array(F.N * 3), true); for (let i = 0; i < out.length; i++) out[i] -= this.base[i]; return out; }
+  delta(x) { const P = this.P.slice(), eye = this.eye.slice(); for (const k in x.w) addMorph(P, null, morphOf(k), x.w[k]); closeLids(P, this.eye, x.shut); const out = new Float32Array(this.N * 3); this._fill(P, eye, out, new Float32Array(this.N * 3), true); for (let i = 0; i < out.length; i++) out[i] -= this.base[i]; return out; }
   expr(name) { if (!REAL_EXPR[name]) return null; if (!this.exprs.has(name)) this.exprs.set(name, this.delta(REAL_EXPR[name])); return this.exprs.get(name); }
 
   // ---- 꾸미기 화면이 묻는 자리. 모두 머리뼈 기준(m)
@@ -59,7 +60,7 @@ function nearVertex(x, y) { const key = x + ',' + y; if (NEAR.has(key)) return N
 const _c = new THREE.Vector3(), _m = new THREE.Vector3();
 export class RealFace {
   constructor(head, skeleton, bind) {
-    this.head = head; const g = this.geo = new THREE.BufferGeometry(), F = faceFrame(); for (const k in head.geometry.attributes) g.setAttribute(k, head.geometry.attributes[k]); g.setIndex(F.levels[0]); g.boundingSphere = head.geometry.boundingSphere;
+    this.head = head; const g = this.geo = new THREE.BufferGeometry(), F = head.F; for (const k in head.geometry.attributes) g.setAttribute(k, head.geometry.attributes[k]); g.setIndex(F.levels[0]); g.boundingSphere = head.geometry.boundingSphere;
     this.ex = new THREE.BufferAttribute(new Float32Array(head.geometry.attributes.position.count * 3), 3); g.setAttribute('aExpr', this.ex); this.mat = fleshMaterial(head.sheet.tex); this.mesh = bind(g, this.mat, skeleton); this.mesh.castShadow = true; this.name = ''; this.k = 0; this.to = 0; this.shut = 0; this.gaze = [0, 0, 0, 0]; this.tg = 1; this.refresh();
     // 화면에 작게 보이면 성긴 면으로 그린다
     this.mesh.onBeforeRender = (r, sc, cam) => { this.mesh.matrixWorld.decompose(_m, _q, _s); const top = 1 / (cam.projectionMatrix.elements[5] || 1), px = cam.isPerspectiveCamera ? (0.13 * _s.y) / (Math.max(0.05, _c.setFromMatrixPosition(cam.matrixWorld).distanceTo(_m) - 1) * top) : 1; g.setIndex(F.levels[px > 0.1 ? 0 : px > 0.03 ? 1 : 2]); };

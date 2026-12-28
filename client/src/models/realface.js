@@ -30,6 +30,31 @@ function frame() {
   });
   return (W = { n, N, uv, face, cap, idx: Uint16Array.from(idx), uvA: new THREE.BufferAttribute(uv, 2), faceA: new THREE.BufferAttribute(face, 3), levels: [new THREE.BufferAttribute(Uint16Array.from(idx), 1), ...lows] });
 }
+// 가까이에서 보는 얼굴은 살의 면을 넷으로 쪼갠다. 변의 가운데 점은 두 끝의 법선을 따라 굽은 자리에 두므로 윤곽이 둥글게 이어진다(본디 정점의 번호와 자리는 그대로다)
+let FF = null;
+export function fineFrame() {
+  if (FF) return FF; const F = frame(), D = headData(), Q = D.quads[2], mid = new Map(), E = [], idx = [], C = [], q = D.idx, of = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; let v = mid.get(k); if (v === undefined) { v = E.length; mid.set(k, v); E.push([a, b]); } return v; };
+  for (let i = 0; i < Q; i++) { const v = [0, 1, 2, 3].map((j) => q[i * 4 + j]); C.push([...v, ...v.map((a, j) => of(a, v[(j + 1) % 4]))]); } const n1 = F.N + E.length, N = n1 + Q;
+  C.forEach((c, i) => { const m = n1 + i; for (let j = 0; j < 4; j++) { const a = c[j], b = F.N + c[4 + j], d = F.N + c[4 + ((j + 3) % 4)]; idx.push(a, b, m, a, m, d); } }); for (let i = Q * 6; i < F.idx.length; i++) idx.push(F.idx[i]);
+  const edge = Uint16Array.from(E.flat()), cell = Uint16Array.from(C.flat()); FF = { N, n1, edge, cell, M: E.length, Q };
+  FF.uvA = new THREE.BufferAttribute(grow(new Float32Array(N * 2), F.uv, 2), 2); FF.faceA = new THREE.BufferAttribute(grow(new Float32Array(N * 3), F.face, 3), 3); FF.levels = [new THREE.BufferAttribute(Uint16Array.from(idx), 1), ...F.levels.slice(1)]; return FF;
+}
+// 새 점의 값 = 둘레 점의 가운데
+export function grow(out, from, k) {
+  const F = frame(), { edge, cell, M, Q, n1 } = FF; if (from) out.set(from.length > F.N * k ? from.subarray(0, F.N * k) : from);
+  for (let i = 0; i < M; i++) for (let m = 0; m < k; m++) out[(F.N + i) * k + m] = (out[edge[i * 2] * k + m] + out[edge[i * 2 + 1] * k + m]) / 2;
+  for (let i = 0; i < Q; i++) for (let m = 0; m < k; m++) out[(n1 + i) * k + m] = (out[cell[i * 8] * k + m] + out[cell[i * 8 + 1] * k + m] + out[cell[i * 8 + 2] * k + m] + out[cell[i * 8 + 3] * k + m]) / 4;
+  return out;
+}
+export function growSkin(P, N) {
+  const F = frame(), { edge, cell, M, Q, n1 } = FF, n0 = F.N;
+  for (let i = 0; i < M; i++) {
+    const a = edge[i * 2] * 3, b = edge[i * 2 + 1] * 3, o = (n0 + i) * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], wa = x * N[a] + y * N[a + 1] + z * N[a + 2], wb = -(x * N[b] + y * N[b + 1] + z * N[b + 2]); let dx = -(wa * N[a] + wb * N[b]) / 8, dy = -(wa * N[a + 1] + wb * N[b + 1]) / 8, dz = -(wa * N[a + 2] + wb * N[b + 2]) / 8;
+    const l = Math.hypot(dx, dy, dz), top = Math.hypot(x, y, z) * 0.12; if (l > top) { dx *= top / l; dy *= top / l; dz *= top / l; } P[o] = (P[a] + P[b]) / 2 + dx; P[o + 1] = (P[a + 1] + P[b + 1]) / 2 + dy; P[o + 2] = (P[a + 2] + P[b + 2]) / 2 + dz;
+    const nx = N[a] + N[b], ny = N[a + 1] + N[b + 1], nz = N[a + 2] + N[b + 2], h = Math.hypot(nx, ny, nz) || 1; N[o] = nx / h; N[o + 1] = ny / h; N[o + 2] = nz / h;
+  }
+  for (let i = 0; i < Q; i++) { const o = (n1 + i) * 3, c = i * 8; let nx = 0, ny = 0, nz = 0; for (let m = 0; m < 3; m++) { let s = 0, e = 0; for (let j = 0; j < 4; j++) { s += P[cell[c + j] * 3 + m]; e += P[(n0 + cell[c + 4 + j]) * 3 + m]; } P[o + m] = s / 4 + ((e - s) / 4) * 1.8; } for (let j = 0; j < 4; j++) { const v = cell[c + j] * 3; nx += N[v]; ny += N[v + 1]; nz += N[v + 2]; } const h = Math.hypot(nx, ny, nz) || 1; N[o] = nx / h; N[o + 1] = ny / h; N[o + 2] = nz / h; }
+}
 // 다문 입: 위아래 입술 안쪽 고리의 틈을 메운다. 벌린 표정은 이 위에 더한다
 let PAIRS = null;
 function lipPairs() {
@@ -40,9 +65,16 @@ export function seal(P, k = 1) {
   const R = layout().rays.lips, m = R.length, F = [1, 1, 0.82, 0.55, 0.3, 0.12];
   for (const [i, j] of lipPairs()) { const a = R[i], b = R[j], ya = Math.min(P[a[0] * 3 + 1], P[a[1] * 3 + 1], P[a[2] * 3 + 1]), yb = Math.max(P[b[0] * 3 + 1], P[b[1] * 3 + 1], P[b[2] * 3 + 1]), gap = (ya - yb + 0.013) * k; if (gap <= 0) continue; F.forEach((f, j) => { P[a[j] * 3 + 1] -= gap * 0.5 * f; P[b[j] * 3 + 1] += gap * 0.5 * f; }); }
 }
+// 입안의 살은 입술에서 멀수록 안쪽으로 모은다. 그대로 두면 활짝 웃을 때 볼을 뚫고 나온다
+let CAVE = null;
+function cave() {
+  if (CAVE) return CAVE; const D = D0(), d = new Int8Array(D.n).fill(99), Q = []; for (let i = 0; i < D.quads[1] * 4; i++) if (!D.kind[D.idx[i]]) d[D.idx[i]] = 0;
+  for (let q = 0; q < D.quads[2]; q++) Q.push([0, 1, 2, 3].map((j) => D.idx[q * 4 + j])); for (let k = 1; k < 12; k++) { let on = false; for (const q of Q) if (q.some((v) => d[v] === k - 1)) for (const v of q) if (d[v] === 99) { d[v] = k; on = true; } if (!on) break; }
+  CAVE = []; for (let v = 0; v < D.n; v++) if (D.kind[v] === 1 && d[v] > 0) CAVE.push([v, Math.min(1, d[v] / 3)]); return CAVE;
+}
 // 머리 정점 P 와 눈알 eye 로 전체 정점과 법선을 채운다. o: { lash 길이, open 이미 다문 입에 표정을 더한 것 }
 export function fillFace(P, eye, o, pos, nor) {
-  const { n, cap } = frame(), T = layout(); if (!o.open) seal(P); const hn = headNormals(P); pos.set(P); nor.set(hn);
+  const { n, cap } = frame(), T = layout(); if (!o.open) seal(P); const hn = headNormals(P); pos.set(P); nor.set(hn); for (const [v, k] of cave()) { pos[v * 3] *= 1 - 0.32 * k; pos[v * 3 + 2] -= 0.06 * k; }
   for (let i = D0().quads[2] * 4; i < D0().quads[3] * 4; i++) { const v = D0().idx[i] * 3; if (pos[v + 2] === P[v + 2]) { pos[v + 2] -= 0.055; if (!(D0().base.f[v + 1] < -0.4)) pos[v + 1] -= 0.05; } }         // 이는 조금 안쪽에, 윗니는 입술 아래로 조금 내려오게
   for (let e = 0; e < 2; e++) {
     const [x, y, z, r] = eye.slice(e * 4, e * 4 + 4), b = n + e * EN;
@@ -67,7 +99,7 @@ export function faceGeometry(P, eye, o) {
   const F = frame(), g = new THREE.BufferGeometry(), pos = new Float32Array(F.N * 3), nor = new Float32Array(F.N * 3); fillFace(P, eye, o, pos, nor);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(F.uv, 2)); g.setAttribute('aFace', new THREE.BufferAttribute(F.face, 3)); g.setAttribute('color', new THREE.BufferAttribute(shadeColors(o.fem), 3)); g.setIndex(new THREE.BufferAttribute(F.idx, 1)); return g;
 }
-export const fleshMaterial = (map) => makeToon({ wx: false, flesh: true, rim: 0.14, map, alphaTest: 0.32 });
+export const fleshMaterial = (map) => makeToon({ wx: false, flesh: true, rim: 0.07, map, alphaTest: 0.32 });
 
 // ------------------------------------------------------------------ 몸에 얹기
 export const DM = 0.116, MID = [0, 0.3, -0.08];                       // 자료의 1dm 가 게임에서 몇 m 인가, 게임의 머리 중심(hc)에 놓일 자료의 자리
@@ -86,8 +118,12 @@ export function skullMap(P, R) {
   for (let k = 0; k < 2; k++) { const N = M.slice(); for (let e = 0; e < NE; e++) for (let u = 0; u < NA; u++) { const g = (i, j) => M[clamp(j, 0, NE - 1) * NA + ((i + NA) % NA)]; N[e * NA + u] = g(u, e) * 0.4 + (g(u - 1, e) + g(u + 1, e) + g(u, e - 1) + g(u, e + 1)) * 0.15; } M.set(N); }
   for (const e of [0, NE - 1]) { let s = 0; for (let u = 0; u < NA; u++) s += M[e * NA + u] / NA; for (let u = 0; u < NA; u++) M[e * NA + u] = s; }
   for (let i = 0; i < M.length; i++) M[i] *= DM / R;
-  return M;
+  // 코끝의 자리와 콧방울의 너비(복면이 코에 걸리는 자리)
+  let t = 0, w = 0; for (let v = 0; v < D.n; v++) { if (D.kind[v] || Math.abs(B[v * 3]) > 0.24 || B[v * 3 + 1] > 0.1 || B[v * 3 + 1] < -0.3 || B[v * 3 + 2] < 0.3) continue; if (P[v * 3 + 2] > P[t * 3 + 2] || !t) t = v; if (B[v * 3 + 1] < -0.1) w = Math.max(w, P[v * 3]); }
+  const K = DM / R; M.nose = [(P[t * 3 + 1] - MID[1]) * K, (P[t * 3 + 2] - MID[2]) * K, w * K]; return M;
 }
+// 실제 머리의 고도 → 옛 두상의 고도
+export const unwarp = (e) => { let i = 0; while (i < EL.length - 2 && e > EL[i + 1][1]) i++; const [a, b] = EL[i], [c, d] = EL[i + 1]; return a + ((c - a) * (e - b)) / (d - b); };
 export function skullAt(M, x, y, z, out) {
   const l = Math.hypot(x, y, z) || 1, e1 = (warp((Math.asin(clamp(y / l, -1, 1)) * 180) / PI) * PI) / 180, a = Math.atan2(x, z), u = ((a / (PI * 2)) * NA + NA) % NA, w = (e1 / PI + 0.5) * (NE - 1), i = Math.floor(u) % NA, j = Math.min(NE - 2, Math.floor(w)), fu = u - Math.floor(u), fw = w - j, i1 = (i + 1) % NA, o = j * NA, r = (M[o + i] * (1 - fu) + M[o + i1] * fu) * (1 - fw) + (M[o + NA + i] * (1 - fu) + M[o + NA + i1] * fu) * fw, c = Math.cos(e1);
   out[0] = Math.sin(a) * c * r; out[1] = Math.sin(e1) * r; out[2] = Math.cos(a) * c * r; return out;
@@ -95,8 +131,8 @@ export function skullAt(M, x, y, z, out) {
 
 // ---- 표정. 변형의 세기와 눈을 감는 정도(shut: [왼, 오], 1 = 감음)
 export const REAL_EXPR = {
-  smile: { w: { xSmile: 0.55 }, shut: [0.12, 0.12] }, joy: { w: { xSmile: 1, xOpen: 0.22, xBrUpL: 0.3, xBrUpR: 0.3 }, shut: [1, 1] }, laugh: { w: { xSmile: 1.1, xOpen: 0.5, xBrUpL: 0.5, xBrUpR: 0.5 }, shut: [1, 1] }, bright: { w: { xSmile: 1, xOpen: 0.25 }, shut: [0.15, 0.15] }, wink: { w: { xSmile: 0.9, xOpen: 0.15 }, shut: [0.05, 1] },
-  proud: { w: { xSmile: 0.6, xBrUpL: 0.4, xBrUpR: 0.4 }, shut: [1, 1] }, sad: { w: { xSad: 0.8, xBrInL: 0.9, xBrInR: 0.9 }, shut: [0.25, 0.25] }, cry: { w: { xSad: 1.1, xBrInL: 1, xBrInR: 1, xOpen: 0.12 }, shut: [1, 1] }, wow: { w: { xOpen: 0.55, xBrUpL: 1, xBrUpR: 1, xWideL: 0.8, xWideR: 0.8 }, shut: [0, 0] },
+  smile: { w: { xWarm: 0.8 }, shut: [0.05, 0.05] }, joy: { w: { xBeam: 0.75, xBrUpL: 0.3, xBrUpR: 0.3 }, shut: [1, 1] }, laugh: { w: { xBeam: 0.95, xOpen: 0.35, xBrUpL: 0.5, xBrUpR: 0.5 }, shut: [1, 1] }, bright: { w: { xBeam: 0.85 }, shut: [0.05, 0.05] }, wink: { w: { xBeam: 0.6 }, shut: [0.05, 1] },
+  proud: { w: { xWarm: 0.9, xBrUpL: 0.4, xBrUpR: 0.4 }, shut: [1, 1] }, sad: { w: { xSad: 0.8, xBrInL: 0.9, xBrInR: 0.9 }, shut: [0.25, 0.25] }, cry: { w: { xSad: 1.1, xBrInL: 1, xBrInR: 1, xOpen: 0.12 }, shut: [1, 1] }, wow: { w: { xOpen: 0.55, xBrUpL: 1, xBrUpR: 1, xWideL: 0.8, xWideR: 0.8 }, shut: [0, 0] },
   angry: { w: { xBrDnL: 1.1, xBrDnR: 1.1, xPress: 0.5, xFlareL: 0.5, xFlareR: 0.5 }, shut: [0.18, 0.18] }, doze: { w: {}, shut: [1, 1] },
 };
 // 눈 감기: 위 눈꺼풀을 눈알을 따라 아래 눈꺼풀까지 내린다. 눈을 어떻게 빚었어도 빈틈없이 맞닿는다

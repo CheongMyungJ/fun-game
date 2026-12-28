@@ -4,6 +4,7 @@ import { mix, shade } from './util.js';
 import { hairUV } from './face.js';
 import { underHat, headRing } from './hats.js';
 import { shapeAt, weldNormals, D2R } from './skull.js';
+import { unwarp } from './realface.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, _h = [0, 0, 0];
 
@@ -26,19 +27,19 @@ export function addHair(B, s, d, hc, ctx, k) {
   const R = d.headR, h = s.hairdo, fem = s.build === 'f', kind = h.back || (fem ? 'long' : 'short'), c = [ctx.headW[0] + hc[0], ctx.headW[1] + hc[1], ctx.headW[2] + hc[2]], W = '#ffffff';
   // 모자를 쓰면 챙보다 위의 머리는 눌려 두상에 붙는다(lid: 눌리기 시작하는 높이, 도)
   const Lv = h.hrL || 0, Sv = h.hrS || 0, Bv = h.hrB || 0, Vv = h.hrV || 0, Wv = h.hrW || 0, curl = Math.max(0, Wv) * 0.1, fine = !!s.fine;
-  const helm = s.cover === 'helm' || s.hat === 'helmet', cap = !!s.cover || underHat(s), lid = helm ? 5 : s.cover ? 20 : s.hat === 'gat' ? 34 : s.hat === 'paeraengi' ? 18 : s.hat === 'gokkal' ? 16 : 28;
+  const helm = s.cover === 'helm' || s.hat === 'helmet', cap = !!s.cover || underHat(s), lid = helm ? 5 : s.cover ? 20 : s.hat === 'gat' ? 34 : s.hat === 'paeraengi' ? 18 : s.hat === 'gokkal' ? 16 : s.hat === 'kerchief' ? 14 : 28;
   const pt = (az, el, q0) => { const q = k.map ? 1 + (q0 - 1) * 0.62 + 0.012 : q0, e = el * D2R, a = az * D2R, ce = Math.cos(e); shapeAt(k, Math.sin(a) * ce, Math.sin(e), Math.cos(a) * ce, _h); return [_h[0] * R * q, _h[1] * R * q, _h[2] * R * q]; };
   // 모자가 누르거나 머리띠가 조이는 곳에서는 두상 쪽으로 당긴다(띠는 앞이 낮고 뒤가 높다)
   // 망건: 상투를 틀고 이마를 드러낸 머리에만 두른다
   const net = kind === 'topknot' && !cap && s.hat !== 'headband' && (h.bang === 'none' || h.bang === 'up' || h.bang === 'slick');
   const band = s.hat === 'headband' || net, tight = helm || s.hat === 'paeraengi' ? 0.95 : 0.84;
   const press = (p) => {
-    const xz = Math.hypot(p[0], p[2]), l = Math.hypot(xz, p[1]), el = Math.atan2(p[1], xz) / D2R;
+    const xz = Math.hypot(p[0], p[2]), l = Math.hypot(xz, p[1]), e0 = Math.atan2(p[1], xz) / D2R, el = k.map ? unwarp(e0) : e0;
     if (el < -8 || l < 1e-6) return p;
-    shapeAt(k, p[0] / l, p[1] / l, p[2] / l, _h);
+    if (k.map && xz > 1e-6) shapeAt(k, (p[0] / xz) * Math.cos(el * D2R), Math.sin(el * D2R), (p[2] / xz) * Math.cos(el * D2R), _h); else shapeAt(k, p[0] / l, p[1] / l, p[2] / l, _h);
     const q0 = l / R / Math.hypot(_h[0], _h[1], _h[2]); let q = q0;
     if (cap && q > 1) q = 1 + (q - 1) * (1 - tight * smooth((el - lid + 12) / 12));
-    if (band) q = Math.min(q, 1.085 + 0.16 * smooth((Math.abs(el - 24 + 9 * p[2] / (xz || 1)) - 4) / 15));
+    if (band) q = Math.min(q, (k.map ? 1.0 : 1.085) + (k.map ? 0.24 : 0.16) * smooth((Math.abs(el - 24 + 9 * p[2] / (xz || 1)) - (k.map ? 7 : 4)) / 15));
     return q === q0 ? p : p.map((v) => (v * q) / q0);
   };
   let no = 0;
@@ -64,14 +65,17 @@ export function addHair(B, s, d, hc, ctx, k) {
   }
   g.computeVertexNormals(); weldNormals(g);
   const uv = g.attributes.uv;
-  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / (R * 1.045), az = Math.atan2(pos.getX(i), pos.getZ(i)), q = hairUV(Math.abs(az) / PI, 0.56 + 0.12 * clamp(1 - y, 0, 1)); uv.setXY(i, q[0], q[1]); }
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / (R * 1.045), az = Math.atan2(pos.getX(i), pos.getZ(i)), q = hairUV(k.map ? lerp(Math.abs(az) / PI, 0.5 + pos.getX(i) / R * 0.34, smooth((y - 0.5) / 0.3)) : Math.abs(az) / PI, 0.56 + 0.12 * clamp(1 - y, 0, 1)); uv.setXY(i, q[0], q[1]); }
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
   B.add(g, null, { bone: 'head', pos: hc, keepUV: true });
 
   // ---- 앞머리: [뿌리 az, 가운데 az, 끝 az, 끝 el, 너비, 끝의 말림, 부풀기]
   const V = (h.vol ?? (kind === 'topknot' ? 0.3 : kind === 'mop' ? 1.05 : fem ? 0.72 : 0.7)) * (1 + Vv * (Vv < 0 ? 0.6 : 0.85)), up = (x) => 1 + (x - 1) * V;
   const bangEl = (el) => (Bv < 0 ? el - (44 - el) * 0.62 * Bv : Math.max(-56, el - 30 * Bv));
-  const bang = (list, e0 = 82) => list.forEach(([r, m, t, e1, w, curl = 0, lift = 0], i) => { const el = bangEl(e1); T([[r * 1.6, e0, 1.085], [lerp(r, m, 0.4), e0 - 22, up(1.2 + lift + (i % 2) * 0.02)], [m, lerp(e0 - 22, el, 0.42), up(1.22 + lift + (i % 2) * 0.025)], [lerp(m, t, 0.72), lerp(e0 - 22, el, 0.8), up(1.18 + lift * 0.7 + (i % 2) * 0.02)], [t + curl, el, 1.075 + (i % 2) * 0.015]], w, { n: 13, seg: 8, streak: w < 0.08 || (h.streakN && i === h.streakN) }); });
+  // 실제 같은 얼굴에서는 한 다발을 가는 두 가닥으로 나누고 끝을 덜 말며 길게 가늘어지게 한다
+  const split = (list) => (!k.map ? list : list.flatMap(([r, m, t, e, w, curl = 0, lift = 0], i) => { if (w < 0.1) return [[r, m, t, e, w * 0.8, curl * 0.5, lift]]; const j = Math.sin(i * 7.3 + w * 50), a = w * 24; return [[r - a * 0.3, m - a * 0.7, t - a * 0.8, e + 1.6 + j * 2.2, w * 0.66, curl * 0.35 + j, lift], [r + a * 0.3, m + a * 0.7, t + a * 0.75, e - 1.2 - j * 2, w * 0.62, curl * 0.35 - j, lift + 0.012]]; }));
+  const slim = (t) => (t < 0.12 ? 0.5 + 4.2 * t : t < 0.5 ? 1 : 1 - 0.82 * Math.pow((t - 0.5) / 0.5, 1.7));
+  const bang = (list, e0 = 82) => split(list).forEach(([r, m, t, e1, w, curl = 0, lift = 0], i) => { const el = bangEl(e1); T([[r * 1.6, e0, 1.085], [lerp(r, m, 0.4), e0 - 22, up(1.2 + lift + (i % 2) * 0.02)], [m, lerp(e0 - 22, el, 0.42), up(1.22 + lift + (i % 2) * 0.025)], [lerp(m, t, 0.72), lerp(e0 - 22, el, 0.8), up(1.18 + lift * 0.7 + (i % 2) * 0.02)], [t + curl, el, 1.075 + (i % 2) * 0.015]], w, { n: 13, seg: 8, ...(k.map ? { prof: slim, th: 0.06 } : null), streak: w < 0.08 || (h.streakN && i === h.streakN) }); });
   const BANG = {
     // 자연스럽게 내린 앞머리: 눈썹 위에서 가볍게 갈라진다
     down: () => { bang([[24, 6, -6, 0, 0.2, -7], [24, -10, -25, 1, 0.21, -8, 0.02], [22, -27, -43, -8, 0.2, -7, 0.01], [18, -43, -60, -26, 0.18, -4], [25, 21, 21, 7, 0.17, 6, 0.01], [26, 37, 47, -2, 0.2, 7, 0.02], [26, 51, 65, -20, 0.18, 5]]); bang([[24, 4, -3, -11, 0.06, -7, 0.05], [23, -22, -42, -17, 0.055, -8, 0.05], [25, 28, 34, -8, 0.055, 8, 0.05], [22, -36, -52, -24, 0.05, -6, 0.04]]); },

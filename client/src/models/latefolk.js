@@ -13,7 +13,7 @@ export const LATEFOLK = {
   gamgranny: {
     spec: {
       hands: { R: 'grip' },
-      build: 'f', imp: 'E', skin: '#e2b088', hair: '#e6e2e6', hair2: '#ffffff', eye: '#7a4a2a', hairdo: { back: 'bun', bang: 'none', line: 0.56 }, pin: '#c8553a', brow: '#bab4b8', face: { smile: 0.03, blush: 0.34, tilt: 0.03, browW: 0.055, browArch: 0.05, nose: 1.08 }, bodyK: { waist: 1.16, bust: 0.94, sh: 0.96 },
+      build: 'f', imp: 'E', skin: '#e2b088', hair: '#e6e2e6', hair2: '#ffffff', eye: '#7a4a2a', hat: 'kerchief', hatColor: '#f6efe0', hairdo: { back: 'bun', bang: 'none', line: 0.56 }, pin: '#c8553a', brow: '#bab4b8', face: { smile: 0.03, blush: 0.34, tilt: 0.03, browW: 0.055, browArch: 0.05, nose: 1.08 }, bodyK: { waist: 1.16, bust: 0.94, sh: 0.96 },
       skirt: '#9a4e2c', skirtFlare: 0.35, skirtLen: 0.96, coat: '#d08a4c', coat2: '#d08a4c', trim: '#fff0d4', ribbon: '#7a2a1e', hem: '#e8b070', sleeve: 'narrow', bracer: '#9a4e2c', bracerTrim: '#f4d8a4', boots: '#f6f0e2',
       extras(B, ctx) {
         // 앞치마와 거기 담은 감
@@ -21,8 +21,6 @@ export const LATEFOLK = {
         for (let i = 0; i < 6; i++) B.orb(0.018, i % 2 ? '#a8401a' : '#c05a24', at('hips', -0.17, -0.04 - i * 0.04, 0.09), 8, 6); B.tube([-0.17, 0.02, 0.09], [-0.17, -0.26, 0.09], 0.003, 0.003, 4, '#f0e2c0', { bone: 'hips' });
         // 감 따는 장대: 끝에 주머니와 갈고리
         B.rod(0.012, 0.014, -0.62, 1.0, 8, '#b98a4c', F()); for (const z of [-0.4, 0, 0.45, 0.8]) B.rod(0.017, 0.017, z, z + 0.012, 8, '#8a6230', F()); B.tube([0, -0.045, 0.98], [0, -0.0, 1.1], 0.01, 0.006, 6, '#6a5a4a', { bone: 'handR' }); B.orb(0.05, '#e8d2a0', at('handR', 0, -0.07, 0.98, { scale: [1, 1.2, 0.8] }), 10, 8); gam(B, 'handR', 0, -0.03, 0.98, 0.034);
-        // 머릿수건
-        const hd = (x, y, z, o = {}) => at('head', x, y, z, o); B.orb(0.146, '#f6efe0', hd(0, 0.075, -0.026, { scale: [1.0, 0.72, 1.02] }), 16, 10); B.orb(0.04, '#f6efe0', hd(0, 0.04, -0.17, { scale: [1.5, 0.8, 0.7] }), 10, 8); for (const s of [1, -1]) B.tube([s * 0.03, 0.03, -0.18], [s * 0.07, -0.05, -0.2], 0.018, 0.008, 6, '#f6efe0', { bone: 'head' });
       },
     },
     stance: { spine: [0.3, 0, 0], head: [-0.22, 0.04, 0.04], armL: [-0.2, 0, 0.3], foreL: [-1.4, -0.9, 0], armR: [-0.62, 0, -0.2], foreR: [-0.85, 0, 0], handR: [0.55, 0, 0] },

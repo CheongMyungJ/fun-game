@@ -16,7 +16,7 @@ import { D2R, skullOf, headGeometry, addEars, addMask } from './skull.js';
 import { headReady } from './realhead.js';
 import { RealHead, RealFace } from './realbody.js';
 import { addHair, addKin, tailRig, tailLen } from './hair.js';
-import { underHat, addHat, fitHat, lock } from './hats.js';
+import { underHat, addHat, fitHat, lock, realBeard } from './hats.js';
 
 const PI = Math.PI;
 const SIDES = [['L', 1], ['R', -1]];
@@ -227,7 +227,7 @@ export function buildBody(spec) {
   // ---- 몸통(골반 ~ 목)
   const hipR = 0.123 * K.hip, waistR = Math.min(d.shoulderW * 0.84, 0.099 * K.waist * (1 + K.belly * 0.36)), chestR = (d.shoulderW - 0.018) * K.sh;
   const bz = K.belly * 0.05, bust = K.bust * 0.012;
-  const lower = s.skirt || s.pants, neckD = mix(skin, '#b0604e', 0.4);
+  const lower = s.skirt || s.pants, neckD = real ? skin : mix(skin, '#b0604e', 0.4);
   const tw = chainW(['hips', 'spine', 'chest', 'head'], [yW, yC, yN + 0.05], [0.05, 0.05, 0.035]);
   // 옆에서 보면 엉덩이는 뒤로, 허리는 앞으로, 가슴은 앞으로 휜 S 자가 된다. 어깨는 목에서 비스듬히 흘러내린다
   const n = F.nk * PT.neck, tr = F.tr * (1 + 0.14 * PT.slope), cz = 0.094 * (fem ? 0.9 : 1) * (0.7 + 0.3 * K.sh) * (1 + 0.15 * PT.chest);
@@ -533,7 +533,8 @@ export function buildBody(spec) {
   if (s.beard) {
     const bc = typeof s.beard === 'string' && s.beard[0] === '#' ? s.beard : (s.beardColor || s.hair);
     const long = s.beard === 'long';
-    if (long) {
+    if (real) realBeard(B, ctx, bc, long, long && [hc[0], hc[1] - R * 0.98, hc[2] + R * 0.6]);
+    else if (long) {
       B.sweep([{ p: [0, 0.03, -0.012], rx: 0.04, rz: 0.02, col: bc }, { p: [0, -0.05, 0.0], rx: 0.036, rz: 0.018 }, { p: [0, -0.13, 0.004], rx: 0.024, rz: 0.012 }, { p: [0, -0.2, 0.0], rx: 0.006, rz: 0.004, col: shade(bc, -0.05) }], { seg: 8, bone: 'beard', capStart: 'round', capEnd: 'round' });
     } else {
       // 짧은 수염은 얼굴에 그려 넣고(face.js), 턱 끝에만 몇 가닥을 붙인다

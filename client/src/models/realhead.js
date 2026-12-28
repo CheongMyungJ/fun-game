@@ -33,10 +33,16 @@ const LOC = {
   yBr: [{ one: 1 }, [0.34, 0.42, 0.4, 0.26, 0.09, 0.4, 0, 0.045, 0]], yEy: [{ one: 1, lid: 1, eye: [0, 0.036, 0, 0] }, [0.29, 0.2, 0.32, 0.22, 0.16, 0.4, 0, 0.036, 0]], yEs: [{ one: 1, lid: 1 }, [0.29, 0.245, 0.35, 0.16, 0.045, 0.3, 0, 0.034, 0], [0.29, 0.15, 0.35, 0.16, 0.04, 0.3, 0, -0.012, 0]], yCk: [{ one: 1 }, [0.5, -0.28, 0.15, 0.24, 0.26, 0.35, 0.07, 0, 0.03]],
   yNo: [{ mid: 1 }, [0, -0.08, 0.5, 0.17, 0.2, 0.25, 0.055, 0, 0]], yMo: [{ mid: 1, lip: 1 }, [0, -0.47, 0.4, 0.32, 0.14, 0.35, 0.06, 0, 0]], yJw: [{ mid: 1 }, [0, -0.78, 0.2, 0.6, 0.3, 0.6, 0.085, 0, 0]],
 };
+// 여럿을 한꺼번에 움직이는 표정. 사람이 웃으면 입꼬리만 오르지 않고 입이 옆으로 늘어나며 입술이 얇아지고 아래 눈꺼풀이 올라온다
+const MIX = {
+  xBeam: { xSmile: 0.95, xRetr: 1.15, 'mWid+': 1, 'mUpH-': 0.7, 'mLoH-': 0.35, xGrin: 0.35, xOpen: 0.18, xSlitL: 0.2, xSlitR: 0.2 },
+  xWarm: { xSmile: 0.7, xRetr: 0.8, 'mWid+': 0.45, 'mUpH-': 0.4, 'mLoH-': 0.25, xSlitL: 0.14, xSlitR: 0.14 },
+};
+function mixed(k) { const v = new Float32Array(D.n * 3); for (const q in MIX[k]) { const m = morphOf(q), a = MIX[k][q]; for (let i = 0; i < m.i.length; i++) for (let j = 0; j < 3; j++) v[m.i[i] * 3 + j] += m.d[i * 3 + j] * m.s * a; } const i = [], d = []; for (let q = 0; q < D.n; q++) if (Math.abs(v[q * 3]) + Math.abs(v[q * 3 + 1]) + Math.abs(v[q * 3 + 2]) > 2e-5) { i.push(q); d.push(v[q * 3], v[q * 3 + 1], v[q * 3 + 2]); } return { i: Uint16Array.from(i), d: Float32Array.from(d), s: 1, e: null }; }
 const TR = [0.3, 0.12, 0.1, 0.1, 0.07, 0.07, 0.07, 0.17, 0.26, 0.11, 0.11, 0.12, 0.08, 0.18, 0.16, 0.2, 0.08, 0.2, 0.19, 0.06, 0.06], TK = TR.map((r) => 0.35 * r + 0.012);      // 손끝으로 빚는 점이 미치는 넓이, 끝까지 끌었을 때 옮기는 길이
 const locs = new Map(); let ringDist = null; export const useRings = (f) => { ringDist = f; };
 function local(key) {
-  if (locs.has(key)) return locs.get(key);
+  if (locs.has(key)) return locs.get(key); if (MIX[key]) { const m = mixed(key); locs.set(key, m); return m; }
   let id = key, sg = 1; if (/[+-]$/.test(key)) { sg = key.at(-1) === '-' ? -1 : 1; id = key.slice(0, -1); }
   let list = LOC[id], o = {}; const tm = /^t([0-9a-z])([xyz])$/.exec(id);
   if (tm) { const i = parseInt(tm[1], 36), [, x, y] = TOUCH[i], z = surfaceZ(x, y), r = TR[i], a = 'xyz'.indexOf(tm[2]), d = [0, 0, 0]; d[a] = TK[i]; o = { lip: y < -0.38 && y > -0.6 }; list = [[x, y, z, r, r, r * 1.6, ...d]]; }

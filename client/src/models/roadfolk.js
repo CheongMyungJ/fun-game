@@ -1,11 +1,17 @@
 // 짐수레 무역길에서 만나는 이들: 산적(몽둥이·활·두령), 길손 일곱, 짐터를 지키는 이. character.js 의 NPC_LOOK 에 섞여 들어간다
 
+import { headPt } from './hats.js';
+
 const PI = Math.PI, TAU = PI * 2;
 const at = (bone, x, y, z, o = {}) => ({ bone, pos: [x, y, z], ...o });
 const F = (z = 0, o = {}) => ({ bone: 'handR', pos: [0, -0.045, z], ...o });
 const hd = (x, y, z, o = {}) => at('head', x, y, z, o);
-// 코와 입을 가린 천
-const mask = (B, c, c2) => { B.sweep([[0.03, 0.098], [-0.012, 0.108], [-0.058, 0.1], [-0.098, 0.076], [-0.125, 0.04]].map(([y, r]) => ({ p: [0, y - 0.004, 0.012], rx: r * 1.0, rz: r * 1.04, col: c })), { seg: 20, bone: 'head', ref: [0, 0, 1], capEnd: 'round' }); for (const s of [1, -1]) B.tube([s * 0.015, 0.0, -0.095], [s * 0.06, -0.12, -0.13], 0.016, 0.006, 6, c2, { bone: 'head' }); };
+// 한쪽 눈가리개와 비스듬히 두른 끈
+const patch = (B, ctx) => {
+  const P = (a, e, k) => { const p = headPt(ctx, a, e * PI / 180, k); return p.map((v, m) => v + ctx.hc[m]); }, R = ctx.d.headR, tilt = (a) => 11 - 20 * Math.sin(a + 0.1);
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, b = ((i + 1.06) / 26) * TAU; B.sweep([a, b].map((q) => ({ p: P(q, tilt(q), 1.2), rx: R * 0.035, rz: R * 0.09, col: '#1a1618' })), { seg: 6, bone: 'head', ref: [0, 1, 0] }); }
+  const c = P(0.4, -11, 1.0); B.orb(R * 0.21, '#1a1618', { bone: 'head', pos: [c[0], c[1], c[2] + R * 0.02], scale: [1.1, 0.95, 0.4], rot: [0, 0.35, 0] }, 14, 9);
+};
 // 털 두른 어깨
 const furs = (B, c, c2, n = 11, y = 0.12) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU, x = Math.sin(a) * 0.15, z = Math.cos(a) * 0.095; B.orb(0.052, i % 2 ? c : c2, at('chest', x, y, z, { scale: [1.15, 0.8, 1] }), 9, 7); } };
 const RAG = { build: 'm', frame: 'slim', skin: '#d9a072', hair: '#2a2223', eye: '#4a2e1c', brow: '#231c1d', hairdo: { back: 'short', bang: 'up' }, sleeve: 'bare', boots: '#6a4a30', trim: null, collar: false };
@@ -16,16 +22,15 @@ export const ROADFOLK = {
   // 산적: 머리띠와 얼굴 가리개, 짐승 가죽 조끼, 못 박은 몽둥이
   bandit: {
     spec: {
-      ...RAG, hands: { R: 'grip' }, imp: 'M', face: { browW: 0.1 }, coat: '#7a5636', coat2: '#5e4028', coatLen: 0.3, coatFlare: 0.2, sash: '#9a3a2c', sashLen: 0.26, pants: '#54483e', legWrap: '#8a7a62', bracer: '#3a2c24', hat: 'headband', hatColor: '#9a3a2c', bodyK: { sh: 1.02, limb: 1.06 },
-      extras(B) { mask(B, '#5a4a44', '#4a3c38'); furs(B, '#8a6a48', '#6e5238', 11, 0.125); B.rod(0.015, 0.02, -0.12, 0.2, 9, '#6a4630', F()); B.rod(0.026, 0.042, 0.2, 0.68, 10, '#8a6040', F()); B.orb(0.044, '#8a6040', F(0.68), 10, 8); for (let i = 0; i < 9; i++) { const a = i * 2.4, z = 0.42 + (i % 3) * 0.1; B.cone(0.009, 0.045, 5, '#c8ccd6', { bone: 'handR', pos: [Math.sin(a) * 0.05, -0.045 + Math.cos(a) * 0.05, z], rot: [0, 0, -a] }); } },
+      ...RAG, hands: { R: 'grip' }, imp: 'M', mask: '#5a4a44', face: { browW: 0.1 }, coat: '#7a5636', coat2: '#5e4028', coatLen: 0.3, coatFlare: 0.2, sash: '#9a3a2c', sashLen: 0.26, pants: '#54483e', legWrap: '#8a7a62', bracer: '#3a2c24', hat: 'headband', hatColor: '#9a3a2c', bodyK: { sh: 1.02, limb: 1.06 },
+      extras(B) { furs(B, '#8a6a48', '#6e5238', 11, 0.125); B.rod(0.015, 0.02, -0.12, 0.2, 9, '#6a4630', F()); B.rod(0.026, 0.042, 0.2, 0.68, 10, '#8a6040', F()); B.orb(0.044, '#8a6040', F(0.68), 10, 8); for (let i = 0; i < 9; i++) { const a = i * 2.4, z = 0.42 + (i % 3) * 0.1; B.cone(0.009, 0.045, 5, '#c8ccd6', { bone: 'handR', pos: [Math.sin(a) * 0.05, -0.045 + Math.cos(a) * 0.05, z], rot: [0, 0, -a] }); } },
     }, ...FIGHT,
   },
   // 산적 활잡이: 초립을 눌러쓰고 등에 화살집
   bandit_bow: {
     spec: {
-      ...RAG, hands: { L: 'grip' }, imp: 'S', skin: '#cf9668', face: { browW: 0.085 }, coat: '#5a6240', coat2: '#464c32', coatLen: 0.34, coatFlare: 0.2, sash: '#3a2c24', sashLen: 0.2, pants: '#4a4238', legWrap: '#7a6e58', bracer: '#8a5a34', bodyK: { sh: 0.98, limb: 0.98 },
+      ...RAG, hands: { L: 'grip' }, imp: 'S', mask: '#7a3a30', hat: 'straw', hatColor: '#c8a45c', skin: '#cf9668', face: { browW: 0.085 }, coat: '#5a6240', coat2: '#464c32', coatLen: 0.34, coatFlare: 0.2, sash: '#3a2c24', sashLen: 0.2, pants: '#4a4238', legWrap: '#7a6e58', bracer: '#8a5a34', bodyK: { sh: 0.98, limb: 0.98 },
       extras(B) {
-        mask(B, '#7a3a30', '#5e2c26'); B.cyl(0.075, 0.11, 0.085, 16, '#b8924e', hd(0, 0.13, -0.012)); B.cyl(0.215, 0.24, 0.016, 22, '#c8a45c', hd(0, 0.088, -0.012)); B.cyl(0.112, 0.114, 0.02, 16, '#5a3a2a', hd(0, 0.098, -0.012));
         // 활: 굽은 나무와 시위
         const o = { bone: 'handL' }, N = 10, P = Array.from({ length: N + 1 }, (_, i) => { const t = i / N * 2 - 1; return [0, -0.045 + (1 - t * t) * -0.13 + Math.pow(Math.abs(t), 6) * -0.03, t * 0.5]; }); for (let i = 0; i < N; i++) B.tube(P[i], P[i + 1], 0.013, 0.013, 7, i > 3 && i < 6 ? '#3a2c24' : '#8a5a34', o); B.tube(P[0], P[N], 0.0025, 0.0025, 4, '#f2e8d0', o);
         B.cyl(0.05, 0.042, 0.34, 10, '#6a4630', at('chest', 0.05, 0.02, -0.15, { rot: [0.12, 0, 0.42] })); for (let i = 0; i < 5; i++) { const x = -0.06 + (i % 3) * 0.022, z = -0.15 + (i > 2 ? 0.02 : -0.012); B.tube([x, 0.16, z], [x - 0.045, 0.265, z - 0.01], 0.004, 0.004, 5, '#d8c8a0', { bone: 'chest' }); B.box(0.026, 0.05, 0.006, i % 2 ? '#c8452e' : '#f0e8d8', at('chest', x - 0.04, 0.262, z - 0.01, { rot: [0, 0, 0.4] })); }
@@ -37,9 +42,9 @@ export const ROADFOLK = {
     spec: {
       build: 'm', frame: 'hero', imp: 'M', hands: { R: 'grip' }, skin: '#c98d60', hair: '#1f1a1c', eye: '#6a2a1a', brow: '#1a1618', hairdo: { back: 'topknot', bang: 'none', line: 0.6 }, beard: '#1f1a1c', face: { browW: 0.12 }, coat: '#6a2a28', coat2: '#4e1f20', coatLen: 0.52, coatFlare: 0.28, trim: '#c8963c', hem: '#c8963c', sash: '#2a2426', sashLen: 0.36, pants: '#3a3236', boots: '#2a2220', bootTop: 0.3, sleeve: 'bare', bracer: '#4a3428', bracerTrim: '#c8963c',
       bodyK: { sh: 1.1, limb: 1.22, waist: 1.18, hip: 1.08, belly: 0.16 }, dimK: { shoulderW: 1.12, hipW: 1.06 },
-      extras(B) {
+      extras(B, ctx) {
         furs(B, '#8a8c96', '#6a6c78', 13, 0.14); B.orb(0.05, '#a8aab4', at('chest', 0.19, 0.16, 0.03, { scale: [1.2, 0.8, 1.1] }), 10, 8);
-        B.orb(0.03, '#1a1618', hd(0.043, 0.012, 0.1, { scale: [1.05, 0.95, 0.36] }), 12, 8); for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; B.box(0.04, 0.012, 0.008, '#1a1618', hd(Math.sin(a) * 0.112, 0.03 + Math.cos(a) * 0.012, Math.cos(a) * 0.116 - 0.004, { rot: [0, a, 0] })); }
+        patch(B, ctx);
         // 큰칼: 넓은 날에 고리 셋
         B.rod(0.017, 0.017, -0.16, 0.16, 10, '#3a2620', F()); B.orb(0.034, '#c8963c', F(-0.18), 10, 8); B.box(0.05, 0.15, 0.03, '#c8963c', F(0.17));
         const q = [[0.19, -0.05, 0.06], [0.5, -0.055, 0.085], [0.78, -0.05, 0.115], [0.9, -0.005, 0.105], [0.97, 0.05, 0.06]]; B.sweep(q.map(([z, y0, w]) => ({ p: [0, -0.045 + y0 * 0.4 + 0.02, z], rx: 0.011, rz: w, col: '#aab2c0' })), { seg: 10, bone: 'handR', ref: [0, 1, 0], capStart: 'flat', capEnd: 'round' }); B.sweep(q.map(([z, y0, w]) => ({ p: [0, -0.045 + y0 * 0.4 + 0.02 - w * 0.86, z], rx: 0.0065, rz: w * 0.2, col: '#eef4ff' })), { seg: 8, bone: 'handR', ref: [0, 1, 0], capStart: 'flat', capEnd: 'round' });

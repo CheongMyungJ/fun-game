@@ -175,11 +175,12 @@ export function addEars(B, R, hc, skin, k, fine) {
 // 복면: 콧등 아래를 덮는 천. 코와 턱의 굴곡을 따라가고 위쪽 가장자리가 살짝 뜬다
 export function addMask(B, s, d, hc, k) {
   const R = d.headR, nA = 34, nE = 9, pos = [], col = [], idx = [], c0 = new THREE.Color(s.mask), c1 = new THREE.Color(shade(s.mask, 0.07)), c = new THREE.Color();
-  const top = (az) => lerp(-20, -10, smooth(Math.abs(az) / 1.2)) * D2R;
+  const top = (az) => (lerp(-20, -10, smooth(Math.abs(az) / 1.2)) - (k.map ? 9 : 0)) * D2R;
   for (let j = 0; j <= nE; j++) for (let i = 0; i < nA; i++) {
     const az = -PI + (i / nA) * PI * 2, el = lerp(top(az), -84 * D2R, Math.pow(j / nE, 0.9)), ce = Math.cos(el), z = Math.cos(az) * ce;
     shapeAt(k, Math.sin(az) * ce, Math.sin(el), z, _h);
     if (z > 0) _h[2] += Math.max(0, relief(_h[0], _h[1], k)) * smooth(z * 2.4) + 0.03;
+    if (k.map && z > 0) { const [ny, nz, nw] = k.map.nose, u = _h[0] / (nw * 2), v = (_h[1] - ny) / (_h[1] < ny ? 0.3 : 0.55); _h[2] = Math.max(_h[2], nz + 0.035 - 0.3 * u * u - 0.34 * v * v); }          // 코끝에 걸쳐 팽팽하게 내려온다
     const q = j ? 1.05 : 1.025;
     pos.push(_h[0] * R * q, _h[1] * R * 1.03, _h[2] * R * q); c.copy(c1).lerp(c0, Math.min(1, j / 3)); col.push(c.r, c.g, c.b);
     if (j < nE) { const i1 = (i + 1) % nA, a = j * nA + i, b = a + nA, e = (j + 1) * nA + i1, f = j * nA + i1; idx.push(a, b, e, a, e, f); }

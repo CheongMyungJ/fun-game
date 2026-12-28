@@ -16,15 +16,15 @@ const DEEP = 1 / 0.05 ** 2, NP = 8;                                       // 사
 const TOUCHES = FACE_PARTS.filter((p) => p.group === 'touch').map((p) => p.id), HARD = 0.16;
 // 표정은 얼굴에 새기지 않고 따로 푼다: [변형, 표정 점수(찾기 도구의) → [가운데, 벗어나는 정도]]. 웃는 사진이면 입가의 생김새는 덜 믿는다
 const MOODS = [
-  ['xSmile', (q) => [q.smile * 1.3, 0.05 + 0.5 * q.smile]], ['xRetr', (q) => [q.smile * 0.45, 0.04 + 0.4 * q.smile]], ['xOpen', (q) => [q.jaw, 0.04 + 0.4 * q.jaw + 0.12 * q.smile]], ['xGrin', (q) => [q.up * 0.5, 0.04 + 0.4 * q.up + 0.15 * q.smile]],
+  ['xBeam', (q) => [q.smile ? Math.min(q.smile * 1.6, 0.4 + 0.6 * q.smile) : 0, 0.03 + 0.25 * q.smile]], ['xSmile', (q) => [0, 0.05 + 0.3 * q.smile]], ['xRetr', (q) => [0, 0.04 + 0.3 * q.smile]], ['xOpen', (q) => [Math.max(0, q.jaw - 0.12 * q.smile) * 0.9, 0.04 + 0.4 * q.jaw + 0.12 * q.smile]], ['xGrin', (q) => [Math.max(0, q.up - 0.4 * q.smile) * 0.5, 0.04 + 0.4 * q.up + 0.15 * q.smile]],
   ['xSad', (q) => [q.frown * 0.6, 0.03 + 0.3 * q.frown]], ['xPurse', (q) => [q.funnel * 0.4, 0.03 + 0.3 * q.funnel]], ['xPress', (q) => [q.press * 0.4, 0.03 + 0.3 * q.press]],
-  ['xSlitL', (q) => [q.squint * 0.4 + q.smile * 0.2, 0.05 + 0.3 * q.squint + 0.2 * q.smile]], ['xSlitR', (q) => [q.squint * 0.4 + q.smile * 0.2, 0.05 + 0.3 * q.squint + 0.2 * q.smile]], ['xWideL', (q) => [q.wide * 0.6, 0.03 + 0.3 * q.wide]], ['xWideR', (q) => [q.wide * 0.6, 0.03 + 0.3 * q.wide]],
+  ['xSlitL', (q) => [q.squint * 0.4 + q.smile * 0.1, 0.05 + 0.3 * q.squint + 0.25 * q.smile]], ['xSlitR', (q) => [q.squint * 0.4 + q.smile * 0.1, 0.05 + 0.3 * q.squint + 0.25 * q.smile]], ['xWideL', (q) => [q.wide * 0.6, 0.03 + 0.3 * q.wide]], ['xWideR', (q) => [q.wide * 0.6, 0.03 + 0.3 * q.wide]],
 ];
 const both = (m, n) => ((m?.[n + 'Left'] || 0) + (m?.[n + 'Right'] || 0)) / 2, over = (v, a) => Math.max(0, v - a) / (1 - a);
 // 덤덤한 얼굴에서도 나오는 점수는 덜어 낸다
 export const moodOf = (m) => ({ smile: over(both(m, 'mouthSmile'), 0.06), jaw: over(m?.jawOpen || 0, 0.05), up: over(both(m, 'mouthUpperUp'), 0.08), frown: over(both(m, 'mouthFrown'), 0.1), funnel: over(m?.mouthFunnel || 0, 0.15), press: over(both(m, 'mouthPress'), 0.15), squint: over(both(m, 'eyeSquint'), 0.45), wide: over(both(m, 'eyeWide'), 0.1) });
 // 표정에 휘둘리는 막대
-const SOFT = { xlipW: 0.75, mtY: 0.5, lpC: 0.85, lpU: 0.7, lpL: 0.7, rUc: 0.6, rUw: 0.6, rLc: 0.6, rLw: 0.6, rPl: 0.6, lpB: 0.6, xchin: 0.45, xcheek: 0.5, ckZ: 0.4, rNa: 0.4, nsW: 0.35, rNs: 0.4, eyH: 0.4, eyL: 0.4, eyP: 0.4, rE1: 0.3, rE2: 0.3, rE3: 0.3 };
+const SOFT = { xlipW: 0.85, mtY: 0.6, lpC: 0.9, lpU: 0.75, lpL: 0.75, rUc: 0.75, rUw: 0.75, rLc: 0.75, rLw: 0.75, rPl: 0.75, lpB: 0.75, lpZ: 0.6, xchin: 0.45, xcheek: 0.6, ckZ: 0.5, ckY: 0.4, chZ: 0.4, rNa: 0.5, nsW: 0.45, rNs: 0.5, rNt: 0.4, nsU: 0.4, xeyeS: 0.4, eyH: 0.7, eyL: 0.5, eyP: 0.5, rE1: 0.4, rE2: 0.4, rE3: 0.4 };
 export const BROW_PTS = new Set([70, 63, 105, 66, 107, 46, 53, 52, 65, 55, 300, 293, 334, 296, 336, 276, 283, 282, 295, 285]);
 const OVAL = new Set([10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]);
 const LIPS = new Set([61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185, 78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]), NOSE = new Set([1, 2, 4, 5, 6, 19, 45, 48, 64, 94, 97, 98, 102, 115, 122, 129, 131, 168, 188, 195, 196, 197, 219, 220, 237, 238, 239, 240, 241, 242, 275, 278, 294, 326, 327, 331, 344, 351, 358, 360, 412, 419, 439, 440, 457, 458, 459, 460, 461, 462, 3, 51, 134, 174, 198, 209, 217, 236, 248, 281, 363, 399, 420, 429, 437, 456]);

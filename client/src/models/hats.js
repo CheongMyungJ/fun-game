@@ -43,6 +43,28 @@ export function headCap(B, ctx, color, color2, cut, k = 1.075, off = [0, 0.006, 
   B.add(g, color2 || color, { bone: 'head', pos: ctx.hc, color2: color2 ? color : null });
 }
 
+// 머릿수건: 이마에서 뒤통수까지 덮고 뒤에서 묶는다. low: 이마에 걸치는 높이
+export function kerchief(B, ctx, color, low = 0.36, knot = true) {
+  const R = ctx.d.headR, [x, y, z] = ctx.hc;
+  headCap(B, ctx, shade(color, -0.04, 0.8), color, (az) => { const a = Math.abs(az) / PI; return lerp(low, -0.34, smooth((a - 0.22) / 0.5)); }, 1.17, [0, 0.006, -0.012]);
+  if (!knot) return;
+  B.orb(R * 0.17, color, { bone: 'head', pos: [x, y - R * 0.28, z - R * 1.12], scale: [1.3, 0.85, 0.75] }, 12, 8);
+  for (const s of [1, -1]) B.sweep([{ p: [x + s * R * 0.1, y - R * 0.3, z - R * 1.14], rx: R * 0.06, rz: R * 0.03, col: color }, { p: [x + s * R * 0.3, y - R * 0.62, z - R * 1.22], rx: R * 0.13, rz: R * 0.025 }, { p: [x + s * R * 0.4, y - R * 1.0, z - R * 1.14], rx: R * 0.1, rz: R * 0.02 }], { seg: 8, bone: 'head', ref: [0, 0, -1], capEnd: 'flat' });
+}
+// 닮게 빚은 얼굴의 수염: 턱 밑에서 가는 가닥이 겹겹이 흘러내린다. at: 흔들리는 수염 본의 자리(긴 수염만)
+export function realBeard(B, ctx, bc, long, at) {
+  const R = ctx.d.headR, hc = ctx.hc, r = ((n) => () => ((n = (n * 16807) % 2147483647) / 2147483647))(long ? 811 : 377), o = at ? hc.map((v, i) => v - at[i]) : hc;
+  const rows = long ? [[-50, 7, 26, 1.05, 0.085], [-57, 8, 34, 1.25, 0.085], [-64, 7, 34, 1.1, 0.08]] : [[-60, 9, 20, 0.2, 0.026], [-66, 11, 27, 0.26, 0.026], [-72, 9, 26, 0.24, 0.026]];
+  for (const [el, n, span, len, w] of rows) for (let i = 0; i < n; i++) {
+    const u = (i / (n - 1)) * 2 - 1, a = (u * span + (r() - 0.5) * 5) * D2R, p = headPt(ctx, a, (el + (r() - 0.5) * 3) * D2R, 0.985), l = R * len * (1 - 0.42 * u * u) * (0.85 + r() * 0.3), x = p[0] * (long ? 0.62 : 0.8) + (r() - 0.5) * R * 0.05, c = mix(bc, r() < 0.5 ? shade(bc, 0.1) : shade(bc, -0.05), 0.6);
+    lock(B, o, p, [p[0] * 1.06, p[1] - l * 0.5, p[2] + R * (long ? 0.12 : 0.04)], [x, p[1] - l, p[2] - R * (long ? 0.02 + 0.1 * r() : 0.02)], R * w, R * (long ? 0.034 : 0.016), c, mix(c, shade(bc, 0.12), 0.5), { line: false, n: long ? 7 : 4, prof: [0.45, 0.95, 1, 0.8, 0.5, 0.06], seg: long ? 6 : 4, bone: at ? 'beard' : 'head', ref: [p[0] * 0.4, 0.05 * R, R] });
+  }
+  if (long) for (const s of [1, -1]) for (let i = 0; i < 5; i++) {
+    const k = i / 4, p = headPt(ctx, s * lerp(3, 15, k) * D2R, lerp(-40, -43, k) * D2R, 1.0), l = R * lerp(0.42, 0.72, k);
+    lock(B, hc, p, [p[0] + s * R * 0.12, p[1] - l * 0.28, p[2] + R * 0.07], [p[0] + s * R * lerp(0.1, 0.2, k), p[1] - l, p[2] - R * 0.03], R * 0.05, R * 0.026, mix(bc, shade(bc, 0.1), r()), shade(bc, 0.06), { line: false, n: 6, seg: 6, prof: [0.5, 1, 0.95, 0.7, 0.35, 0.05], ref: [s * 0.3 * R, 0, R] });
+  }
+}
+
 // 단색 가닥(수염·두건 자락): 세 점을 지나는 굽은 띠. 좌표는 머리 중심 기준
 export function lock(B, hc, p0, p1, p2, w, th, c0, c1, o = {}) {
   const N = o.n ?? 6, prof = o.prof || [0.6, 0.95, 1, 0.82, 0.5, 0.1], rings = [];
@@ -51,7 +73,7 @@ export function lock(B, hc, p0, p1, p2, w, th, c0, c1, o = {}) {
     const t = i / (N - 1), a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t, k = prof[Math.min(prof.length - 1, Math.round(t * (prof.length - 1)))];
     rings.push({ p: [hc[0] + p0[0] * a + p1[0] * b + p2[0] * c, hc[1] + p0[1] * a + p1[1] * b + p2[1] * c, hc[2] + p0[2] * a + p1[2] * b + p2[2] * c], rx: w * k, rz: th * (0.5 + 0.5 * k), col: mix(c0, c1 || c0, t) });
   }
-  B.sweep(rings, { seg: o.seg ?? 6, bone: o.bone || 'head', ref, capStart: 'round', capEnd: 'round' });
+  B.sweep(rings, { seg: o.seg ?? 6, bone: o.bone || 'head', ref, capStart: 'round', capEnd: 'round', line: o.line });
 }
 
 const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
@@ -61,7 +83,7 @@ export function through(pts, t) {
   return [0, 1, 2].map((k) => cr(a[k], b[k], c[k], d[k], u));
 }
 // 챙이 있거나 정수리를 덮는 모자를 썼는가
-export const underHat = (s) => ['jeonrip', 'gat', 'paeraengi', 'straw', 'helmet', 'gokkal'].includes(s.hat);
+export const underHat = (s) => ['jeonrip', 'gat', 'paeraengi', 'straw', 'helmet', 'gokkal', 'kerchief'].includes(s.hat);
 
 // 머리를 빙 두르는 띠. 두상의 굴곡을 따라간다. e: 옆에서의 고도(도), de: 앞은 낮고 뒤는 높게 기우는 정도, h: 폭의 절반(도), q: 두상에서의 배율
 export function headRing(B, ctx, e, de, h, q, color) {
@@ -88,6 +110,7 @@ export function fitHat(B, from, ctx, wide = 1) {
 export function addHat(B, s, d, hc, ctx) {
   const R = d.headR, hat = s.hat, bone = 'head';
   if (!hat) return;
+  if (hat === 'kerchief') return kerchief(B, ctx, s.hatColor || '#fdf9ee', 0.4, !s.hatFlat);
   const cx = hc[0], cy = hc[1], cz = hc[2] - 0.01;
   const q = R / 0.128;            // 머리 크기에 맞춘 배율
   const at = (y, wide = 1) => ({ bone, pos: [cx, cy + y, cz], scale: [q * wide, q, q * wide] });
@@ -125,7 +148,7 @@ export function addHat(B, s, d, hc, ctx) {
     B.orb(0.008, '#e8c35a', { bone, pos: [cx, cy - R * 1.22, cz + R * 0.76] }, 7, 6);
   } else if (hat === 'headband') {
     const c = s.hatColor || '#c0392b';
-    headRing(B, ctx, 24, 9, 5.6, s.hairdo?.back === 'mop' ? 1.27 : 1.2 + 0.03 * Math.max(0, s.hairdo?.hrV || 0), c);       // 부푼 머리에는 가닥이 비집고 나오지 않게 조금 넉넉히 두른다
+    headRing(B, ctx, 24, 9, 5.6, s.hairdo?.back === 'mop' ? 1.27 : (ctx.sk.map ? 1.215 : 1.2) + 0.03 * Math.max(0, s.hairdo?.hrV || 0), c);       // 부푼 머리에는 가닥이 비집고 나오지 않게 조금 넉넉히 두른다
     B.orb(0.02, shade(c, -0.06), { bone, pos: [cx, cy + R * 0.62, cz - R * 1.0], scale: [1.25, 0.9, 0.7] }, 9, 7);
   } else if (hat === 'straw') {
     const c = s.hatColor || '#d8bd72';
