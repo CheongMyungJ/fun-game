@@ -15,7 +15,7 @@ import { mateKill, mateUlt } from './mates.js';
 import { tone } from './skyfight.js';
 import { huntEvade, huntBroke, calfRush } from './dreamhunt.js';
 import { SKY } from '../../shared/skyfight.js';
-import { relicHit, relicFell, relicEvade, relicDodge, relicHurt, relicTick } from './relics.js';
+import { relicHit, relicFell, relicEvade, relicDodge, relicHurt, relicTick, relicMul, relicSave } from './relics.js';
 import { capHurt, thick, sunlit } from './miri.js';
 import { jineHurt } from './jine.js';
 import { normAngle } from './util.js';
@@ -96,6 +96,7 @@ export function strike(world, p, m, mult, o = {}) {
   let k = mult * (1 + (kind === 'basic' ? mods.basic : kind === 'ult' ? mods.ult : kind === 'skill' ? mods.skill : 0));
   if (strong) k *= 1 + mods.boss;
   if (m.run?.deal > 1) k *= m.run.deal;
+  k *= relicMul(p);
   if (kind === 'skill' && now < p.flowUntil) k *= 1 + SWAP.bonus;       // 무기를 바꾼 기세
   if (now < m.brokenUntil) k *= COMBAT.brokenDmg;
   if (now < m.weakUntil) k *= 1 + m.weakPct;
@@ -195,14 +196,15 @@ export function onHurt(world, p) {
 // 죽을 피해를 입었을 때. 버텨 내면 true
 export function surviveLethal(world, p) {
   const now = world.now;
-  let pct = 0;
+  let pct = 0, crow = 0;
   if (has(p, 'undying') && now >= p.undyingAt) { p.undyingAt = now + UNIQUE_CD.undying * 1000; pct = 0.3; }
   else if (p.run && has(p, 'phoenix') && !p.phoenixUsed) { p.phoenixUsed = true; pct = 0.5; }
+  else if ((crow = relicSave(world, p))) pct = crow;
   if (!pct) return false;
   p.hp = Math.ceil(p.stats.mhp * pct);
   p.iframeFrom = now; p.iframeUntil = now + 1500;
-  show(world, p, 'phoenix', p.x, p.z, 4);
-  world.sys(p, '쓰러지지 않고 버텨 냈습니다!', 'good');
+  if (!crow) show(world, p, 'phoenix', p.x, p.z, 4);
+  world.sys(p, crow ? '닭이 울어 새벽이 왔습니다. 쓰러지지 않고 일어섭니다!' : '쓰러지지 않고 버텨 냈습니다!', 'good');
   return true;
 }
 

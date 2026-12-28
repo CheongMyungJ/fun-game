@@ -290,7 +290,7 @@
 //              | { s:'h', v, hot } 두 사람의 흥 | { s:'cry', k, id } 추임새 | { s:'up', win, why, sc, over, line } 판이 끝남 | { s:'end', why, res, b } 비무가 끝남
 //  rel       { rel: 내 보물 기록(shared/relics.js), got?: { k: 보물, n: 얻은 조각, drop: 통째로 얻었나, full: 방금 다 모았나 } | { k, made: Slot } | { k, grew: 새 단계, it } }
 //  tidy      { tidy: 내 설정, done?: { n, gold, items } }          loot 의 tidy: { n, gold } 는 줍자마자 치운 장비
-//  rx        { k: 'heuk'|'tig', n }            보물의 능력이 모인 정도(흑호: 깨어났나, 첫 범: 모인 숨 0~7). 나에게만 온다
+//  rx        { k: 'heuk'|'tig'|'eod'|'sam', n }  보물의 능력이 모인 정도(흑호: 깨어났나, 첫 범: 모인 숨 0~7, 어둑시니: 자란 그림자 0~12, 삼족오: 발자국 0~3). 나에게만 온다
 //  duel      { s:'req', id, n } | { s:'start', a, b, at } | { s:'end', win, lose, why } | { s:'decline', id }
 //                                              at: 결투 시작 서버 시각(카운트다운 끝). 결투 중에는 서로에게 hit 이 들어간다
 //  time      { now, day }                      day: 0..1 (0 = 자정, 0.5 = 정오)

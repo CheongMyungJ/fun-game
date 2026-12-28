@@ -1,13 +1,14 @@
-// 전설 보물의 무기(shared/relics.js): 도깨비 방망이 무리(dok), 강철이의 불비늘(gang), 첫 범의 송곳니(tig)
+// 전설 보물의 무기(shared/relics.js): 도깨비 방망이 무리(dok), 강철이의 불비늘(gang), 첫 범의 송곳니(tig), 어둑시니의 그림자(eod)
 //   좌표는 weapons.js 와 같다(손잡이 = (0, GRIP_Y, 0), 긴 축 = +Z, 날 = -Y)
 import * as THREE from 'three';
 import { shade, mix } from './util.js';
-import { GRIP_Y, TIER, bladeGeometry, scaleSt, glowBlade, hilt, tassel, both, shaft, staffGrip, collar, limbs, bowstring } from './weaponkit.js';
+import { GRIP_Y, TIER, bladeGeometry, scaleSt, glowBlade, hilt, tassel, both, shaft, staffGrip, collar, limbs, bowstring, star } from './weaponkit.js';
 
 const PI = Math.PI, g = GRIP_Y;
 TIER.dok = { size: 1.16, metal: '#565d86', metal2: '#d8ecff', guard: '#f2b93c', wrap: '#b8323e', wood: '#4c3a5c', accent: '#3aa0ff', gem: '#a8ecff', glow: '#58ccff' };
 TIER.gang = { size: 1.24, metal: '#7a2a22', metal2: '#ffd27a', guard: '#ffb02a', wrap: '#2a1518', wood: '#4a1c1c', accent: '#ff5a1c', gem: '#ffd86a', glow: '#ff9a34' };
 TIER.tig = { size: 1.3, metal: '#fbf1d6', metal2: '#ffffff', guard: '#ffc23a', wrap: '#e8892a', wood: '#e8dcc0', accent: '#241812', gem: '#ffe48a', glow: '#ffd65a' };
+TIER.eod = { size: 1.32, metal: '#2c2866', metal2: '#a9b8ff', guard: '#c3ccf4', wrap: '#171334', wood: '#262050', accent: '#5a68ee', gem: '#fff4cc', glow: '#93a4ff' };
 const INK = '#241812', TIGER = '#f0962e';
 const torus = (r, t) => new THREE.TorusGeometry(r, t, 8, 20);
 
@@ -215,6 +216,51 @@ const tig = {
     return 0.48 * k;
   },
 };
-const SETS = { dok, gang, tig };
+// ------------------------------------------------------------------ 어둑시니: 밤을 뭉쳐 벼린 무기. 뿌리에서 커다란 두 눈이 뜨고, 끝으로 갈수록 그림자가 자란다
+const NIGHT = ['#14102c', '#2a2562', '#4450c4', '#93a4ff'];
+// 그림자 혀: 뿌리에서 자라 끝이 휘는 검은 불꽃
+const gloom = (B, p, d, L, w, bend = 0.3, n = [0, 1, 0]) => { const m = Math.hypot(...d), u = d.map((v) => v / m); B.sweep([[0, 0.55], [0.28, 1], [0.6, 0.7], [1, 0.03]].map(([t, q], i) => ({ p: p.map((v, k) => v + u[k] * L * t + n[k] * L * bend * t * t), rx: w * q, rz: w * 0.34 * q + 0.0008, col: NIGHT[i] })), { seg: 7, ref: Math.abs(u[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0], capStart: 'round', capEnd: 'round' }); };
+// 치뜬 두 눈: 양옆에서 하나씩 보인다
+const glare = (B, G, y, z, r, x = 0.024) => both((s) => { B.orb(r * 1.3, '#0e0a22', { pos: [s * x, g + y, z], scale: [0.5, 1, 1.12] }, 12, 9); G.orb(r, '#fff4cc', { pos: [s * (x + r * 0.34), g + y, z], scale: [0.5, 0.92, 1] }, 12, 9); B.orb(r * 0.36, '#14102c', { pos: [s * (x + r * 0.78), g + y - r * 0.1, z + r * 0.12], scale: [0.4, 1, 1] }, 8, 6); });
+const eod = {
+  // 그림자 칼: 물결치는 밤의 날. 등에서 그림자가 층층이 자란다
+  sword(B, G, T, k) {
+    hilt(B, T, -0.13, 0.07, 0.021, 5); B.orb(0.026, T.guard, { pos: [0, g, -0.145] }, 10, 8); G.orb(0.014, T.gem, { pos: [0, g, -0.172] }, 8, 6);
+    B.orb(0.06, T.wood, { pos: [0, g + 0.004, 0.115], scale: [0.62, 1.15, 0.9] }, 14, 10); glare(B, G, 0.012, 0.12, 0.026, 0.03);
+    both((s) => { gloom(B, [0, g + s * 0.045, 0.1], [0, s, -0.35], 0.13, 0.024, 0.5, [0, 0, 1]); gloom(B, [0, g + s * 0.03, 0.09], [0, s * 0.8, -1], 0.09, 0.016, 0.3, [0, s, 0]); });
+    const st = [[0.13, -0.034, 0.034, 0.026], [0.24, -0.052, 0.03, 0.027], [0.36, -0.04, 0.042, 0.026], [0.5, -0.066, 0.028, 0.025], [0.64, -0.05, 0.046, 0.022], [0.79, -0.064, 0.034, 0.018], [0.94, -0.03, 0.05, 0.013], [1.1, 0.06, 0.066, 0.002]];
+    B.add(bladeGeometry(scaleSt(st, k), T.metal, T.metal2, '#14102c'), null); glowBlade(G, T, st, k, 0.18, 1.0);
+    for (const [z, L, w] of [[0.26, 0.17, 0.03], [0.42, 0.2, 0.033], [0.58, 0.21, 0.032], [0.74, 0.19, 0.028]]) gloom(B, [0, g + 0.026 * k, z * k], [0, 0.42, 1], L * k, w * k, 0.32);
+    for (const [z, y, r] of [[0.33, 0, 0.012], [0.47, -0.02, 0.009], [0.6, 0.002, 0.013], [0.76, -0.016, 0.009], [0.88, 0.006, 0.011]]) both((s) => star(G, [s * 0.015 * k, g + y * k, z * k], r * k * 1.5, T.gem));
+    return 1.1 * k;
+  },
+  // 그믐 활: 이지러진 달처럼 굽은 활채. 가운데 눈이 겨눈 곳을 본다
+  bow(B, G, T, k) {
+    limbs(B, [[0.008, 0], [0.05, 0.1], [0.1, 0.24], [0.062, 0.41], [-0.04, 0.54], [-0.13, 0.61], [-0.17, 0.7]], k, (u, i) => ({ rz: 0.036 - u * 0.022, rx: 0.025 - u * 0.014, col: mix(i % 5 === 2 ? '#3a46b4' : NIGHT[1], NIGHT[0], u < 0.2 ? 0.5 : u * 0.4) }), 10, 44);
+    both((s) => { for (const [z, a, L, w] of [[0.12, 0.06, 0.16, 0.03], [0.24, 0.1, 0.19, 0.032], [0.36, 0.082, 0.18, 0.028], [0.48, 0.02, 0.14, 0.022]]) gloom(B, [0, g - a * k, s * z * k], [0, -0.55, s], L * k, w * k, 0.3, [0, -1, 0]); G.orb(0.013 * k, T.gem, { pos: [0, g + 0.17 * k, s * 0.7 * k] }, 9, 7); for (const [z, a] of [[0.18, 0.084], [0.3, 0.094], [0.42, 0.055]]) both((q) => star(G, [q * 0.022 * k, g - a * k, s * z * k], 0.017 * k, T.gem)); });
+    B.orb(0.048 * k, T.wood, { pos: [0, g - 0.045 * k, 0], scale: [0.7, 0.9, 1.25] }, 13, 10); glare(B, G, -0.05 * k, 0, 0.026 * k, 0.026 * k);
+    bowstring(G, T.glow, k);
+  },
+  // 눈 지팡이: 그림자 손이 받쳐 든 커다란 눈. 달무리처럼 별이 돈다
+  staff(B, G, T, k) {
+    const top = 0.72 * k, cz = top + 0.17 * k; shaft(B, T, top, { wob: 0.007 }); staffGrip(B, { ...T, accent: T.guard }); collar(B, T, top, 1.3);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2, c = Math.cos(a), s = Math.sin(a), l = i % 2 ? 0.92 : 1.15; horn(B, [[c * 0.02 * k, g + s * 0.02 * k, top], [c * 0.1 * k, g + s * 0.1 * k, top + 0.05 * k], [c * 0.118 * k, g + s * 0.118 * k, top + 0.16 * k * l], [c * 0.07 * k, g + s * 0.07 * k, top + 0.3 * k * l]], 0.027 * k, NIGHT[1], NIGHT[2], { smooth: true, seg: 7, ref: [-s, c, 0.001] }); }
+    B.orb(0.092 * k, '#0e0a22', { pos: [0, g, cz] }, 18, 13); both((s) => { G.orb(0.072 * k, T.gem, { pos: [s * 0.036 * k, g, cz], scale: [0.86, 1, 1] }, 16, 12); B.orb(0.03 * k, '#14102c', { pos: [s * 0.084 * k, g, cz], scale: [0.62, 1.25, 1] }, 10, 8); });
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2 + 0.4; both((s) => star(G, [s * 0.03 * k, g + Math.sin(a) * 0.17 * k, cz + Math.cos(a) * 0.17 * k], (i % 3 ? 0.02 : 0.032) * k, T.gem)); }
+    for (const [dy, z, L] of [[1, -0.08, 0.16], [-1, -0.14, 0.14], [1, -0.24, 0.12]]) gloom(B, [0, g + dy * 0.014, top + z * k], [0, dy * 0.7, -1], L * k, 0.024 * k, 0.3, [0, dy, 0]);
+    return cz + 0.18 * k;
+  },
+  // 밤톱 단검: 손톱처럼 휜 그림자 날에 눈 하나가 떠 있다
+  dagger(B, G, T, k) {
+    hilt(B, T, -0.07, 0.045, 0.018, 3); B.orb(0.02, T.guard, { pos: [0, g, -0.08] }, 9, 7);
+    B.orb(0.04 * k, T.wood, { pos: [0, g, 0.075], scale: [0.62, 1.15, 0.85] }, 12, 9); glare(B, G, 0.006, 0.078, 0.02 * k, 0.018 * k);
+    B.add(bladeGeometry(scaleSt([[0.09, -0.03, 0.026, 0.02], [0.17, -0.052, 0.012, 0.02], [0.27, -0.056, 0.004, 0.017], [0.37, -0.034, 0.012, 0.012], [0.49, 0.046, 0.05, 0.002]], k), T.metal, T.metal2, '#14102c'), null);
+    glowBlade(G, T, [[0.09, -0.03, 0.026, 0.02], [0.17, -0.052, 0.012, 0.02], [0.27, -0.056, 0.004, 0.017], [0.37, -0.034, 0.012, 0.012], [0.49, 0.046, 0.05, 0.002]], k, 0.12, 0.42);
+    for (const [z, L, w] of [[0.13, 0.12, 0.02], [0.21, 0.13, 0.02], [0.29, 0.11, 0.016]]) gloom(B, [0, g + 0.012 * k, z * k], [0, 0.55, 1], L * k, w * k, 0.34);
+    both((s) => gloom(B, [0, g + s * 0.03 * k, 0.07], [0, s, -0.3], 0.07 * k, 0.014 * k, 0.5, [0, 0, 1]));
+    return 0.49 * k;
+  },
+};
+const SETS = { dok, gang, tig, eod };
 export const RELIC_ARMS = Object.fromEntries(['sword', 'bow', 'staff', 'dagger'].map((kind) => [kind, Object.fromEntries(Object.keys(SETS).map((k) => [k, SETS[k][kind]]))]));
-export { horn as relicHorn, flame as relicFlame, imp as relicImp, stripe as relicStripe };
+export { horn as relicHorn, flame as relicFlame, imp as relicImp, stripe as relicStripe, gloom as relicGloom, glare as relicGlare };

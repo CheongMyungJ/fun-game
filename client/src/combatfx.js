@@ -27,6 +27,7 @@ export const TAL_PAL = { main: '#ffd27a', core: '#ffffff', edge: '#ff7a3c' };
 const SKILL_PAL = {
   fx_r_dok: { main: '#7adcff', core: '#ffffff', edge: '#2a7aff' }, fx_r_fox: { main: '#ff8ed0', core: '#fff0f8', edge: '#d83a92' }, fx_r_heuk: { main: '#9a5aff', core: '#f0e0ff', edge: '#3a10a0' }, fx_r_gang: { main: '#ff8a2a', core: '#fff0b0', edge: '#e02a0a' },
   fx_r_geo: { main: '#5affdc', core: '#ffffff', edge: '#1a9a90' }, fx_r_jang: { main: '#dcecff', core: '#ffffff', edge: '#8ab4e8' }, fx_r_dong: { main: '#a8dcff', core: '#ffffff', edge: '#4a94e8' }, fx_r_tig: { main: '#ffc23a', core: '#fffbe0', edge: '#ff7a1c' },
+  fx_r_dak: { main: '#ffd76a', core: '#ffffff', edge: '#ff5a3c' }, fx_r_sam: { main: '#ff9a34', core: '#fff0a8', edge: '#e0361c' }, fx_r_eod: { main: '#6f80ff', core: '#f0f4ff', edge: '#1c1878' },
   fx_tal: TAL_PAL, fm_pounce: { main: '#ffb45a', core: '#fff3d8', edge: '#e8541a' }, fm_rend: { main: '#ff8a3c', core: '#fff0d0', edge: '#d8321a' }, fm_roar: { main: '#ffd06a', core: '#ffffff', edge: '#ff8a1e' },
   sw_roar: { main: '#ffd76a', core: '#ffffff', edge: '#ff8a1e' },
   sw_tiger: { main: '#ff9a2a', core: '#fff1c8', edge: '#f0321a' },

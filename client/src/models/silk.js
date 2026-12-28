@@ -12,8 +12,8 @@ const inv = new THREE.Matrix4(), a = V(), b = V(), t = V(), w = V(), n = V(), d 
 
 // 단계마다의 다섯 빛깔. 처음 두 단계는 바랜 베, 그 뒤로 비단
 const faded = OBANG.map((c) => shade(c, 0.04, 0.55));
-const TONE = { 1: faded, 2: OBANG.map((c) => shade(c, 0, 0.8)), 7: ['#7ab4ee', '#ffffff', '#cfe8ff', '#4f8fe0', '#a8ecff'], 8: ['#ff86ac', '#fffdf4', '#ffd84a', '#9fdc6a', '#5cb85a'], 9: PATCH, 10: [PEARL[0], '#8fd8ff', '#ffe08c', '#6f8cf0', '#b9a4ff'], dok: ['#58ccff', '#e8f8ff', '#f2b93c', '#4c5ad0', '#7a5ac0'], gang: ['#ff3a1c', '#ffe9b0', '#ffc83a', '#ff8a2a', '#c8281c'], tig: ['#f0962e', '#fff6e4', '#ffc83a', '#2a1c14', '#c8302a'], fine: ['#ff8ab4', '#ffffff', '#ffd76a', '#b89af0', '#7ccf8a'], lotus: ['#ff8ab4', '#ffffff', '#ffd76a', '#b89af0', '#7ccf8a'] };
-const HEM = { 1: '#b8a888', 2: '#d8d0c0', 10: '#bfe6ff', dok: '#58ccff' };
+const TONE = { 1: faded, 2: OBANG.map((c) => shade(c, 0, 0.8)), 7: ['#7ab4ee', '#ffffff', '#cfe8ff', '#4f8fe0', '#a8ecff'], 8: ['#ff86ac', '#fffdf4', '#ffd84a', '#9fdc6a', '#5cb85a'], 9: PATCH, 10: [PEARL[0], '#8fd8ff', '#ffe08c', '#6f8cf0', '#b9a4ff'], dok: ['#58ccff', '#e8f8ff', '#f2b93c', '#4c5ad0', '#7a5ac0'], gang: ['#ff3a1c', '#ffe9b0', '#ffc83a', '#ff8a2a', '#c8281c'], tig: ['#f0962e', '#fff6e4', '#ffc83a', '#2a1c14', '#c8302a'], eod: ['#4450c4', '#fff4cc', '#93a4ff', '#1c1844', '#6a5ac8'], fine: ['#ff8ab4', '#ffffff', '#ffd76a', '#b89af0', '#7ccf8a'], lotus: ['#ff8ab4', '#ffffff', '#ffd76a', '#b89af0', '#7ccf8a'] };
+const HEM = { 1: '#b8a888', 2: '#d8d0c0', 10: '#bfe6ff', dok: '#58ccff', eod: '#93a4ff' };
 export const silkTones = (code) => TONE[String(code).replace(/(\d)s$/, '$1')] || OBANG;
 
 // 매단 곳: kind → { hand, rows: 자락의 수, pts, len, wide, at(i) → 손뼈 기준 자리, side(i): 폭이 놓이는 손뼈 축, axis: 깃대의 축(옆으로 흐를 때는 폭이 깃대를 따라 선다) }

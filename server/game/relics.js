@@ -1,4 +1,4 @@
-// 전설 보물: 조각 모으기, 만들기와 키우기, 여덟 가지 고유 능력(shared/relics.js)
+// 전설 보물: 조각 모으기, 만들기와 키우기, 열한 가지 고유 능력(shared/relics.js)
 import { RELICS, RELIC, relicOf, relicId, bitsFor, makeCost, growCost, feedPick } from '../../shared/relics.js';
 import { ITEMS } from '../../shared/items.js';
 import { CLASSES } from '../../shared/classes.js';
@@ -132,6 +132,50 @@ export function relicHit(world, p, m, r, kind) {
     }
     p.rx.tigN = n; world.send(p, { t: 'rx', k: 'tig', n });
   }
+  if (has(p, 'eod') && kind !== 'fx') shadow(world, p, m, kind);
+}
+// 올려다보기: 그림자가 자라다가 다 자라면 기술과 함께 덮친다
+const EOD = { top: 12, gap: 180, fade: 5000, bonus: 0.01, rad: 5.5, mult: 4.8, stun: 1.2 };
+function shadow(world, p, m, kind) {
+  const now = world.now; let n = p.rx.eodN || 0; p.rx.eodAt = now;
+  if (n >= EOD.top && kind !== 'basic') {
+    const { x, z } = m; p.rx.eodN = 0; p.rx.eodUp = now + 900; world.send(p, { t: 'rx', k: 'eod', n: 0 });
+    world.sendNear(p, { t: 'fx', id: p.id, f: 'r_eod', x, z, rad: EOD.rad, r: Math.atan2(x - p.x, z - p.z) });
+    later(world, p, 520, () => blast(world, p, x, z, EOD.rad, EOD.mult, 'r_eod', (e) => { if (!e.dead) stunMonster(world, e, EOD.stun); }));
+  } else if (n < EOD.top && now >= (p.rx.eodUp || 0)) { p.rx.eodUp = now + EOD.gap; p.rx.eodN = ++n; world.send(p, { t: 'rx', k: 'eod', n }); }
+}
+// 자란 그림자만큼 더 아프다
+export const relicMul = (p) => (p.rx.eodN && has(p, 'eod') ? 1 + EOD.bonus * p.rx.eodN : 1);
+// 첫새벽: 죽을 피해를 버틴다. 되찾을 체력의 몫을 돌려준다
+export function relicSave(world, p) {
+  if (!has(p, 'dak') || !ready(world, p, 'dak', 120000)) return 0;
+  show(world, p, 'r_dak', p.x, p.z, 7);
+  later(world, p, 350, () => blast(world, p, p.x, p.z, 7, 3, 'r_dak', (m) => { if (!m.dead) stunMonster(world, m, 2); }));
+  return 0.4;
+}
+// 셋째 발자국: 걸은 만큼 해가 차오르고, 적이 가까우면 떠오른다
+const SAM = { walk: 27, near: 11, beats: 8, gap: 750, rad: 2.2, mult: 0.8 };
+const foe = (world, p, rad) => {
+  let best = null, bd = rad;
+  for (const m of monstersNear(world, p, p.x, p.z, rad)) {
+    if (m.state === 'idle' || m.state === 'return' || m.def.flee) continue;
+    const d = Math.hypot(m.x - p.x, m.z - p.z) - (m.id === p.hitId ? 4 : 0); if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+};
+function sunStep(world, p, now) {
+  const r = p.rx, d = r.samX === undefined ? 0 : Math.hypot(p.x - r.samX, p.z - r.samZ); r.samX = p.x; r.samZ = p.z;
+  if (now < (r.samUp || 0)) return;
+  const was = Math.floor(((r.samD || 0) / SAM.walk) * 3);
+  if (d < 3) r.samD = Math.min(SAM.walk, (r.samD || 0) + d);        // 순간이동은 걸음이 아니다
+  const n = Math.floor((r.samD / SAM.walk) * 3); if (n !== was) world.send(p, { t: 'rx', k: 'sam', n });
+  if (r.samD < SAM.walk || now < (r.samLook || 0)) return;
+  r.samLook = now + 300; if (!foe(world, p, SAM.near)) return;
+  r.samD = 0; r.samUp = now + SAM.beats * SAM.gap; world.send(p, { t: 'rx', k: 'sam', n: 0 }); show(world, p, 'r_sam', p.x, p.z, 2);
+  for (let i = 1; i <= SAM.beats; i++) later(world, p, i * SAM.gap - 100, () => {
+    const m = foe(world, p, SAM.near); if (!m) return;
+    show(world, p, 'r_samray', p.x, p.z, SAM.rad, m.id); blast(world, p, m.x, m.z, SAM.rad, SAM.mult, 'r_sam');
+  });
 }
 // 뚝딱: 방망이에 쓰러진 적은 엽전을 한 번 더 쏟아 낸다
 function coins(world, p, m) {
@@ -160,13 +204,11 @@ export function relicHurt(world, p) {
 // 매 틱
 export function relicTick(world, p, now) {
   if (has(p, 'geo') && !p.rx.geoOn && now >= (p.rx.geo || 0) && !p.dead) { p.rx.geoOn = 1; show(world, p, 'r_geoup', p.x, p.z, 1.4); }
+  if (has(p, 'sam') && !p.dead) sunStep(world, p, now);
+  if (p.rx.eodN && now - p.rx.eodAt > EOD.fade) { p.rx.eodN = 0; world.send(p, { t: 'rx', k: 'eod', n: 0 }); }
   if (!has(p, 'fox') || now < (p.rx.fox || 0) || p.dead) return;
   p.rx.fox = now + 400;
-  let best = null, bd = 13;
-  for (const m of monstersNear(world, p, p.x, p.z, 13)) {
-    if (m.state === 'idle' || m.state === 'return' || m.def.flee) continue;
-    const d = Math.hypot(m.x - p.x, m.z - p.z) - (m.id === p.hitId ? 4 : 0); if (d < bd) { bd = d; best = m; }
-  }
+  const best = foe(world, p, 13);
   if (!best) return;
   p.rx.fox = now + 2400; show(world, p, 'r_fox', p.x, p.z, 1, best.id);
   later(world, p, 380, () => {

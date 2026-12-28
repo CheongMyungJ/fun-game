@@ -1,8 +1,8 @@
 // 무당의 무기: 신방울(bell, 오른손) · 무당부채(bellfan, 왼손) · 오방기의 깃대(flag). 깃대의 비단과 방울의 끈은 silk.js 가 매 장면 날린다
-//   좌표는 weapons.js 와 같다(손잡이 = (0, GRIP_Y, 0), 긴 축 = +Z). 단계 1~10, 꾸미기 'lotus'(방울·부채) · 'fine'(깃대), 전설 dok·gang·tig
+//   좌표는 weapons.js 와 같다(손잡이 = (0, GRIP_Y, 0), 긴 축 = +Z). 단계 1~10, 꾸미기 'lotus'(방울·부채) · 'fine'(깃대), 전설 dok·gang·tig·eod
 import * as THREE from 'three';
 import { shade, mix } from './util.js';
-import { relicHorn as horn, relicFlame as flame, relicImp as imp, relicStripe as stripe } from './relicarms.js';
+import { relicHorn as horn, relicFlame as flame, relicImp as imp, relicStripe as stripe, relicGloom as gloom, relicGlare as glare } from './relicarms.js';
 import { GRIP_Y, TIER, hilt, both, flower, collar, shard, sprig, snowStar, star, star5, crescent, DIPPER, PATCH, PEARL } from './weaponkit.js';
 import { fan, poleShaft } from './weapons2.js';
 
@@ -162,6 +162,15 @@ const BELL = {
     G.orb(0.026 * k, T.glow, { pos: [0, g, 0.365 * k], scale: [1.4, 0.7, 1] }, 9, 7);
     return 0.46 * k;
   },
+  // 밤 방울: 눈을 뜬 어둠에 매달린 별 방울 여덟
+  eod(B, G, T, k) {
+    grip(B, T); cuff(B, T, 0.12, 0.035);
+    B.orb(0.07 * k, T.wood, { pos: [0, g, 0.24 * k], scale: [0.85, 1.05, 1.1] }, 16, 12); glare(B, G, 0.004 * k, 0.245 * k, 0.034 * k, 0.046 * k);
+    for (const o of ring(6, 0.27 * k, 0.05 * k, 0.5)) gloom(B, o.p, [o.c * 0.8, o.s * 0.8, 1], 0.17 * k, 0.03 * k, 0.24, [o.c, o.s, 0]);
+    for (const o of ring(8, 0.205 * k, 0.055 * k, 0.2, 0.1)) hang(B, T, o, 0.025 * k, '#c3ccf4');
+    both((s) => star(G, [s * 0.02 * k, g, 0.44 * k], 0.045 * k, T.gem));
+    return 0.46 * k;
+  },
 };
 
 // ------------------------------------------------------------------ 무당부채: 도사의 쌍부채보다 넓게 펴고 큰 꽃을 그렸다
@@ -182,6 +191,7 @@ const BELLFAN = {
   dok: wide({ inner: '#4c3a7c', outer: '#2f6ad0', rim: '#58ccff', rib: '#f2b93c', glowRim: true, wavy: 0.06, spots: PEONY('#a8ecff', '#f2b93c') }),
   gang: wide({ r1: 0.45, inner: '#8a1f16', outer: '#ff8a2a', rim: '#ffd86a', rib: '#ffb02a', blade: 0.05, glowRim: true, wavy: 0.12 }),
   tig: wide({ r1: 0.46, inner: ['#f0962e', '#241812', '#fff6e4'], outer: '#fff6e4', rim: '#ffd65a', rib: '#ffc23a', blade: 0.05, glowRim: true, spots: [[0, 0.37, 0.034, '#e8502a']] }),
+  eod: wide({ N: 15, r1: 0.47, span: 2.85, inner: ['#14102c', '#2a2562', '#1c1844'], outer: '#4450c4', rim: '#93a4ff', rib: '#c3ccf4', glowRim: true, wavy: 0.09, lights: [[-0.42, 0.3, 0.05], [0.42, 0.3, 0.05], [-1.1, 0.36, 0.024], [1.1, 0.36, 0.024], [0, 0.4, 0.022]] }),
 };
 
 // ------------------------------------------------------------------ 오방기의 깃대. 비단은 silk.js 가 SILK_Z 사이에 다섯 폭을 단다
@@ -204,6 +214,7 @@ const FLAG = {
   dok: pole((B, G, T, k) => { imp(B, G, T, 0, TOP + 0.03, 1.1 * k); both((s) => horn(B, [[0, g + s * 0.03, TOP + 0.04], [0, g + s * 0.1 * k, TOP + 0.08 * k], [0, g + s * 0.12 * k, TOP + 0.17 * k], [0, g + s * 0.08 * k, TOP + 0.27 * k]], 0.026 * k, '#7a5a3a', '#fff2c8')); G.sweep([[0.08, 0.012], [0.12, 0.032], [0.18, 0.028], [0.29, 0.002]].map(([z, r]) => ({ p: [0, g, TOP + z * k], r: r * k, col: T.glow })), { seg: 9, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' }); return 0.3; }, { rings: 2 }),
   gang: pole((B, G, T, k) => { both((s) => { flame(B, s * 0.02, TOP + 0.18 * k, 0.2 * k, 0.12 * k, s, '#ffe07a', '#ff3a12'); flame(B, s * 0.015, TOP + 0.27 * k, 0.2 * k, 0.08 * k, s, '#ffd060', '#ff5a1a'); }); G.orb(0.032 * k, T.gem, { pos: [0, g, TOP + 0.08 * k] }, 12, 9); spear(B, T, TOP + 0.11 * k, 0.24 * k, 0.034 * k); return 0.36; }, { rings: 2 }),
   tig: pole((B, G, T, k) => { jing(B, [0, g, TOP], [0, 0, 1], 0.055 * k, '#ffc83a'); for (const o of ring(6, 0, 1, 0.3)) horn(B, [[o.c * 0.03 * k, g + o.s * 0.03 * k, TOP], [o.c * 0.075 * k, g + o.s * 0.075 * k, TOP + 0.03 * k], [o.c * 0.09 * k, g + o.s * 0.09 * k, TOP + 0.1 * k]], 0.016 * k, '#fff3d0', '#ffffff', { smooth: true }); horn(B, [[0, g, TOP + 0.12 * k], [0, g - 0.01, TOP + 0.22 * k], [0, g + 0.02, TOP + 0.34 * k]], 0.03 * k, '#f8ecc8', '#ffffff', { smooth: true, seg: 9 }); return 0.35; }, { rings: 2 }),
+  eod: pole((B, G, T, k) => { B.orb(0.055 * k, T.wood, { pos: [0, g, TOP + 0.05], scale: [0.8, 1.05, 1] }, 13, 10); glare(B, G, 0, TOP + 0.052, 0.028 * k, 0.034 * k); both((s) => { gloom(B, [0, g + s * 0.03 * k, TOP + 0.04], [0, s, 0.5], 0.17 * k, 0.03 * k, 0.6, [0, 0, 1]); gloom(B, [0, g + s * 0.02 * k, TOP + 0.09 * k], [0, s * 0.35, 1], 0.22 * k, 0.026 * k, 0.1, [0, s, 0]); star(G, [s * 0.01, g, TOP + 0.3 * k], 0.05 * k, T.gem); }); return 0.36; }, { rings: 2 }),
 };
 const big = (set, q) => Object.fromEntries(Object.entries(set).map(([id, fn]) => [id, (B, G, T, k) => fn(B, G, T, k * q)]));      // 손안의 작은 방울이 멀리서도 읽히게 조금 키운다
 export const MUDANG_ARMS = { bell: big(BELL, 1.16), bellfan: BELLFAN, flag: FLAG };

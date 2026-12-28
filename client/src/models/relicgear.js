@@ -1,4 +1,4 @@
-// 전설 보물의 방어구와 노리개(shared/relics.js): 흑호 두건, 섬거북 등딱지, 장산범 털신, 동장군 갑옷, 여우구슬
+// 전설 보물의 방어구와 노리개(shared/relics.js): 흑호 두건, 섬거북 등딱지, 장산범 털신, 동장군 갑옷, 여우구슬, 금닭 볏 투구, 세 발 까마귀 신
 //   outfits.js 의 손놀림(h)을 받아 부위별 그리는 법을 돌려준다
 import * as THREE from 'three';
 import { shade, mix, TAU } from './util.js';
@@ -149,6 +149,55 @@ export function relicGear(h) {
   });
   void greave;
 
+  // ---------------------------------------------------------------- 금닭의 볏 투구: 금빛 깃을 겹겹이 이은 투구에 불타는 볏이 서고, 귀 위로 날개깃이 뻗는다
+  const COMB = [[1.0, 0.42, 0.75], [0.7, 0.78, 0.46], [0.3, 1.12, 0.14], [-0.16, 1.24, -0.2], [-0.6, 1.08, -0.56], [-0.94, 0.78, -0.94]];
+  // 볏의 불꽃 혀: 뿌리에서 넓고 끝이 뒤로 휜다
+  const combAt = (z, l, a, t) => [0, 1.0 + 0.2 * (1 - z * z) + Math.cos(a) * l * t, z - 0.06 + Math.sin(a) * l * t - 0.34 * t * t * l];
+  const wingAt = (sx, i, q) => { const t = i / 5, L = (1.5 - t * 0.62) * (i ? 1 : 0.92), a = 1.12 - t * 1.02; return [sx * (1.3 + q * 0.2 - i * 0.012), 0.36 - t * 0.34 + Math.sin(a + q * 0.35) * L * q, 0.2 - t * 0.12 - Math.cos(a + q * 0.35) * L * q]; };
+  const dakHead = (B, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' }, cut = (az) => { const a = Math.abs(az); return a < 0.9 ? 0.56 : a < 1.6 ? lerp(0.56, -0.24, (a - 0.9) / 0.7) : -0.34; };
+    headCap(B, ctx, '#e2a43a', '#ffd985', cut, 1.25, OFF);
+    fur(B, headSurf(ctx, 1.25, OFF), [78, 94, 110], '#f2c05a', '#ecb348', { f: true, ref: [84 * D2R, 276 * D2R], w: 0.05, h: 0.074, jit: 0.05, tilt: 0.006, bulge: 0.003, inset: 0.84, edge: '#d8982e' });
+    // 이마의 테: 가운데가 부리처럼 뾰족하게 내려온다
+    const S = headSurf(ctx, 1.285, OFF), rim = (w, c, l, e = 0) => B.band(S, Array.from({ length: 21 }, (_, i) => { const t = (i / 20 - 0.5) * 2, q = Math.abs(t); return [t * 86 * D2R, 121 - q * 30 - Math.max(0, 0.22 - q) * 62 + e]; }), w, c, { lift: l, sub: 4 }); rim(0.05, '#b8342a', 0.004, 3); rim(0.024, '#fff0b8', 0.012);
+    B.sweep([[0, 0.6], [0.34, 1], [0.72, 0.62], [1, 0.04]].map(([t, q]) => ({ p: headAt(ctx, 0, 0.98 - t * t * 0.5, 1.1 + t * 0.24), rx: 0.13 * q * R, rz: 0.1 * q * R, col: mix('#fff0b8', '#f0962a', t) })), { ...o, seg: 9, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
+    for (const sx of [1, -1]) {
+      // 귀 위의 날개깃 여섯: 흰 뿌리에서 금빛을 지나 붉게 타오른다
+      for (let i = 5; i >= 0; i--) B.sweep([[0, 0.45], [0.25, 0.95], [0.6, 1], [0.86, 0.62], [1, 0.06]].map(([q, r]) => ({ p: headAt(ctx, ...wingAt(sx, i, q)), rx: 0.15 * r * R, rz: 0.026 * R, col: q < 0.3 ? '#fff8e4' : mix(i % 2 ? '#ffd76a' : '#ffc04a', '#e23a22', Math.max(0, q - 0.5) * 2) })), { ...o, seg: 7, ref: [sx, 0, 0], capStart: 'round', capEnd: 'round' });
+      B.orb(0.2 * R, '#c02a22', { ...o, pos: headAt(ctx, sx * 1.33, 0.32, 0.2), scale: [0.5, 1, 1] }, 14, 10); B.add(new THREE.TorusGeometry(0.2 * R, 0.036 * R, 7, 22), '#fff0b8', { ...o, pos: headAt(ctx, sx * 1.36, 0.32, 0.2), rot: [0, PI / 2, 0] });
+    }
+    // 볏: 여섯 갈래 불꽃
+    for (const [z, l, a] of COMB) B.sweep([[-0.14, 0.24], [0.12, 0.31], [0.42, 0.24], [0.74, 0.13], [1, 0.012]].map(([t, r], j) => ({ p: headAt(ctx, ...combAt(z, l, a, t)), rx: r * R, rz: (0.085 - Math.max(0, t) * 0.055) * R, col: ['#a01422', '#cf1d2a', '#ee3a2c', '#ff7a34', '#ffe08a'][j] })), { ...o, seg: 9, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    B.sweep([[1.1, 0.06], [0.6, 0.13], [0, 0.15], [-0.6, 0.13], [-1.08, 0.05]].map(([z, r]) => ({ p: headAt(ctx, 0, 0.98 + 0.24 * (1 - z * z), z - 0.05), r: r * R, col: '#fff0b8' })), { ...o, seg: 8, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+  };
+  const dakGlow = (G, ctx) => {
+    const R = ctx.d.headR, o = { bone: 'head' };
+    for (const [z, l, a] of COMB) for (const s of [1, -1]) G.sweep([[0.12, 0.02], [0.4, 0.06], [0.74, 0.034], [0.95, 0.004]].map(([t, r]) => { const p = combAt(z, l, a, t); return { p: headAt(ctx, s * (0.088 - t * 0.055), p[1], p[2]), rx: r * R, rz: r * R * 0.4, col: mix('#ff8a3c', '#fff0a8', t) }; }), { ...o, seg: 5, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    for (const s of [1, -1]) { G.orb(0.11 * R, '#ffe08a', { ...o, pos: headAt(ctx, s * 1.41, 0.32, 0.2), scale: [0.5, 1, 1] }, 11, 8); for (let i = 0; i < 6; i++) { const p = wingAt(s, i, 0.98); G.orb(0.034 * R, '#fff0a8', { ...o, pos: headAt(ctx, ...p) }, 6, 5); } }
+    G.orb(0.07 * R, '#fff6cc', { ...o, pos: headAt(ctx, 0, 0.98, 1.2), scale: [1, 1.2, 0.7] }, 9, 7);
+  };
+
+  // ---------------------------------------------------------------- 세 발 까마귀 신: 검은 깃을 두른 신. 금빛 발톱이 셋이고 복사뼈에 작은 해가 걸렸다
+  const CROW = '#262238', CROW2 = '#4c4676', RAY = 10;
+  const samFeet = eachFoot((B, ctx, S, ft, sx, a) => {
+    const yk = shin(ctx), y0 = ctx.d.ankle, robe = ctx.s.coatLen > 0.5 || !!ctx.s.skirt;
+    for (const q of [0.03, 0.08, 0.13, 0.18]) if (!robe || q > 0.1) fur(B, S, [Math.max(y0 + 0.045, yk - (robe ? q * 1.7 : q * 1.2))], CROW, CROW2, { rot: PI, w: 0.034, h: robe ? 0.08 : 0.1, tilt: robe ? 0.012 : 0.022 });
+    B.band(S, ringPath(S, yk + 0.004), 0.019, '#e8a42c', { lift: 0.014 });
+    footOrb(B, 0.053, CROW, [0, a + 0.042, 0.09], [1.04, 0.8, 1.44], ft);
+    for (let i = 0; i < 7; i++) { const t = (i / 6 - 0.5) * 2; B.sweep([[0, 0.5], [0.4, 1], [1, 0.05]].map(([q, r]) => ({ p: [t * 0.046 * (1 + q * 0.3), a + 0.084 - Math.abs(t) * 0.02 - q * 0.032, 0.0 + q * 0.105 - Math.abs(t) * 0.03], rx: 0.015 * r, rz: 0.005, col: mix(CROW2, CROW, q) })), { seg: 5, bone: ft, ref: [0, 1, 0], capStart: 'round', capEnd: 'round' }); }
+    // 금빛 발톱 셋
+    for (const x of [-0.036, 0, 0.036]) B.sweep([[0.12, 0.04, 0.017], [0.17, 0.05, 0.018], [0.215, 0.034, 0.012], [0.246, 0.004, 0.002]].map(([z, y, r]) => ({ p: [x * (1 + (z - 0.12) * 3.4), a + y, z - Math.abs(x) * 0.5], r, col: mix('#c87a1c', '#ffe08a', (z - 0.12) * 8) })), { seg: 8, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' });
+    // 복사뼈의 해와 뒤로 뻗은 깃
+    B.add(new THREE.TorusGeometry(0.031, 0.0065, 7, 20), '#ffc24a', { bone: ft, pos: [sx * 0.06, a + 0.098, -0.004], rot: [0, PI / 2, 0] });
+    for (let i = 0; i < 4; i++) { const t = i / 3; B.sweep([[0, 0.5], [0.35, 1], [0.75, 0.7], [1, 0.04]].map(([q, r]) => ({ p: [sx * (0.052 + q * 0.036), a + 0.09 - t * 0.03 + Math.sin(1.0 - t * 0.7) * 0.17 * q, -0.03 - Math.cos(1.0 - t * 0.7) * 0.17 * q], rx: 0.021 * r, rz: 0.0045, col: mix(i % 2 ? CROW2 : CROW, '#e0541c', Math.max(0, q - 0.55) * 1.8) })), { seg: 6, bone: ft, ref: [1, 0, 0], capStart: 'round', capEnd: 'round' }); }
+  });
+  const samGlow = eachFoot((G, ctx, S, ft, sx, a) => {
+    G.orb(0.024, '#ffd45a', { bone: ft, pos: [sx * 0.063, a + 0.098, -0.004], scale: [0.5, 1, 1] }, 12, 9);
+    for (let i = 0; i < RAY; i++) { const q = (i / RAY) * TAU; G.cone(0.0055, i % 2 ? 0.02 : 0.03, 5, '#ff9a34', { bone: ft, pos: [sx * 0.063, a + 0.098 + Math.cos(q) * 0.05, -0.004 + Math.sin(q) * 0.05], rot: [q, 0, 0] }); }
+    G.band(S, ringPath(S, shin(ctx) + 0.004), 0.007, '#ffe08a', { lift: 0.017 });
+    for (const x of [-0.036, 0, 0.036]) G.orb(0.0055, '#fff0b0', { bone: ft, pos: [x * 1.38, a + 0.052, 0.19 - Math.abs(x) * 0.5] }, 6, 5);
+  });
+
   // ---------------------------------------------------------------- 여우구슬 노리개: 아홉 갈래 꼬리가 감싼 분홍빛 구슬
   const foxAcc = (B) => {
     cord(B, 0, -0.024, '#ff6ab8'); knot(B, -0.012, '#ff6ab8', 1.4);
@@ -169,8 +218,8 @@ export function relicGear(h) {
   };
   const DARK = { geo: { coat: '#175a56', coat2: '#124844', pants: '#153c3a' }, dong: { coat: '#6f9ed8', coat2: '#5684c0', pants: '#25406c' } };       // 자객
   return {
-    head: { heuk: { fn: heukHead, glow: heukGlow } },
-    feet: { jang: { set: { boots: '#e8f0fa', bootTop: 0.31, sole: '#7aa8e0' }, fn: jangFeet, glow: jangGlow } },
+    head: { heuk: { fn: heukHead, glow: heukGlow }, dak: { fn: dakHead, glow: dakGlow } },
+    feet: { jang: { set: { boots: '#e8f0fa', bootTop: 0.31, sole: '#7aa8e0' }, fn: jangFeet, glow: jangGlow }, sam: { set: { boots: '#2a2640', bootTop: 0.31, sole: '#c87a1c' }, fn: samFeet, glow: samGlow } },
     acc: { fox: { fn: foxAcc, glow: foxGlow } },
     body: {
       geo: (s, w) => { Object.assign(s, CLOTH.geo, w === 'light' ? DARK.geo : null, { cuff: w === 'robe' ? '#e8a03a' : null, collar: w === 'robe' ? true : 'short' }); if (w === 'heavy') s.coatLen = 0.34; s.extras.push(geoBody(w)); s.glow.push(geoGlow); },

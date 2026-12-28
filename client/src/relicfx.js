@@ -1,5 +1,5 @@
 // 전설 장비의 기운과 전설 보물의 고유 능력 연출(shared/relics.js, server/game/relics.js)
-//   차고 있는 것마다 다른 기운이 몸에 어려 멀리서도 알아본다: 도깨비불, 불티, 금빛 줄, 보랏빛 연기, 물방울, 눈보라, 흰 털, 여우구슬
+//   차고 있는 것마다 다른 기운이 몸에 어려 멀리서도 알아본다: 도깨비불, 불티, 금빛 줄, 보랏빛 연기, 물방울, 눈보라, 흰 털, 여우구슬, 새벽 깃, 해 불티, 자라는 그림자
 import * as THREE from 'three';
 import { auraColor } from './models/aura.js';
 import { parseLook } from '@shared/looks.js';
@@ -8,6 +8,7 @@ import { groundAt } from './engine/terrain.js';
 import { createMonster } from './models/monster.js';
 import { whenMonster, monsterReady, warmMonsters } from './models/bank.js';
 import { buildWeapon } from './models/weapons.js';
+import { state } from './state.js';
 import { makeToon, glowMaterial, addOutline, outlineMaterial } from './models/util.js';
 
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a);
@@ -51,10 +52,11 @@ const shellMat = () => new THREE.ShaderMaterial({
     }`,
 });
 const orbGeo = new THREE.SphereGeometry(0.085, 12, 9), haloGeo = new THREE.PlaneGeometry(0.62, 0.62);
-let orbMat = null, haloMat = null;
+let orbMat = null, haloMat = null, sunMat = null, sunHalo = null;
+const sunGeo = new THREE.SphereGeometry(0.21, 18, 13), sunHaloGeo = new THREE.PlaneGeometry(2.1, 2.1);
 
 export class RelicFx {
-  constructor(game) { this.game = game; this.fx = game.fx; this.ents = game.ents; this.runs = []; this.fires = []; this.clubs = []; this.t = 0; this.club = null; }
+  constructor(game) { this.game = game; this.fx = game.fx; this.ents = game.ents; this.runs = []; this.fires = []; this.clubs = []; this.suns = []; this.giants = []; this.t = 0; this.club = null; }
 
   // 차림에서 빛나는 부위를 뽑는다. { on: [[부위, 보물 이름 | 's'], …], fox, heuk … }
   kit(ent) {
@@ -62,7 +64,7 @@ export class RelicFx {
     ent.rlLook = ent.look; ent.rl = null;
     const L = parseLook(ent.look), on = [];
     for (const s of PARTS) { const v = L[s]; if (Object.hasOwn(RELICS, v)) on.push([s, v]); else if (/^\d+s$/.test(v)) on.push([s, 's']); }
-    if (on.length) { ent.rl = { on, t: on.map(() => Math.random() * 0.3), fox: on.some((q) => q[1] === 'fox') }; const w = on.map((q) => (q[1] === 'heuk' ? 'heukho' : q[1] === 'tig' ? 'firsttiger' : null)).filter(Boolean); if (w.length && ent.isMe) warmMonsters(w); }
+    if (on.length) { ent.rl = { on, t: on.map(() => Math.random() * 0.3), fox: on.some((q) => q[1] === 'fox') }; const w = on.map((q) => (q[1] === 'heuk' ? 'heukho' : q[1] === 'tig' ? 'firsttiger' : q[1] === 'eod' ? 'eoduksini' : null)).filter(Boolean); if (w.length && ent.isMe) warmMonsters(w); }
     if (!ent.rl?.fox) this._dropOrbs(ent);
     return ent.rl;
   }
@@ -85,10 +87,13 @@ export class RelicFx {
     if (this.runs.length) this._run(dt);
     if (this.clubs.length) this._clubs(dt);
     if (this.fires.length) this._fires(dt);
+    if (this.suns.length) this._suns(dt);
+    if (this.giants.length) this._giants(dt);
   }
   clear() {
     for (const r of this.runs) { r.m.group.removeFromParent(); r.mat.dispose(); r.m.dispose?.(); } for (const c of this.clubs) c.g.removeFromParent();
-    this.runs = []; this.clubs = []; this.fires = [];
+    for (const s of this.suns) s.g.removeFromParent(); for (const q of this.giants) { q.m.group.removeFromParent(); q.mat.dispose(); q.m.dispose?.(); }
+    this.runs = []; this.clubs = []; this.fires = []; this.suns = []; this.giants = [];
   }
   // 사라지는 사람의 것을 거둔다
   drop(ent) { this._dropOrbs(ent); this._unshell(ent); }
@@ -110,6 +115,7 @@ export class RelicFx {
       if (v === 'dok') { fx.flames(x, y, z, { n: 1, rad: 0.05, size: 0.32, speed: 0.6, life: 0.5, color: '#2f9bff', core: '#d0f6ff' }); return 0.1; }
       if (v === 'gang') { fx.flames(x, y, z, { n: 1, rad: 0.05, size: 0.36, speed: 0.8, life: 0.45, color: '#ff5a1c', core: '#ffe48a' }); if (Math.random() < 0.25) fx.sparks(x, y, z, { color: '#ffc24a', n: 1, speed: 1.6, life: 0.6, size: 0.1, gravity: 3 }); return 0.085; }
       if (v === 'tig') { fx.flames(x, y, z, { n: 1, rad: 0.04, size: 0.28, speed: 0.5, life: 0.45, color: '#ffb82a', core: '#fffbe0' }); if (Math.random() < 0.4) fx.glints(x, y, z, { color: '#fff2b0', n: 1, rad: 0.12, life: 0.6, size: 0.42, rise: 0.5 }); return 0.12; }
+      if (v === 'eod') { const n = ent.isMe ? state.rx.eod : 4; fx.flames(x, y, z, { n: 1, rad: 0.05 + n * 0.008, size: 0.3 + n * 0.035, speed: 0.6 + n * 0.05, life: 0.55, color: '#2a2cb0', core: '#8f9cff' }); if (Math.random() < 0.3) fx.glints(x, y, z, { color: '#fff4cc', n: 1, rad: 0.18, life: 0.7, size: 0.26, rise: 0.4 }); return n >= 12 ? 0.05 : 0.11; }
       fx.glints(x, y, z, { color: '#ffe07a', n: 1, rad: 0.06, life: 0.6, size: 0.4, rise: 0.5 }); return 0.2;
     }
     const at = (up, out, side) => [ent.x + s * out + c * side, ent.y + (ent.hy || 0) + (ent.lift || 0) + up * k, ent.z + c * out - s * side];
@@ -117,6 +123,8 @@ export class RelicFx {
     if (v === 'geo') { const a = this.t * 1.4 + Math.random() * 0.8, h = rnd(0.5, 1.4), [x, y, z] = at(h, Math.sin(a) * 0.62, Math.cos(a) * 0.62); fx.glints(x, y, z, { color: Math.random() < 0.5 ? '#5affdc' : '#d8fff6', n: 1, rad: 0.05, life: 0.9, size: 0.3, rise: 0.35 }); return 0.13; }
     if (v === 'dong') { const [x, y, z] = at(rnd(1.2, 1.6), rnd(-0.2, 0.1), rnd(-0.36, 0.36)); fx.puffs(x, y, z, { color: '#e8f6ff', color2: '#a8d4fa', n: 1, speed: 0.25, size: 0.34, life: 1, up: -0.4, rad: 0.1, alpha: 0.42, opq: 0.4 }); if (Math.random() < 0.6) fx.glints(x, y + 0.2, z, { color: '#ffffff', n: 1, rad: 0.35, life: 1, size: 0.2, rise: -0.6 }); return 0.16; }
     if (v === 'jang') { const [x, y, z] = at(0.12, rnd(-0.3, 0), rnd(-0.18, 0.18)); fx.puffs(x, y, z, { color: '#ffffff', color2: '#c8dcf8', n: 1, speed: 0.3, size: 0.3, life: 0.8, up: 0.25, rad: 0.08, alpha: 0.5, opq: 0.4 }); return 0.17; }
+    if (v === 'dak') { const [x, y, z] = at(rnd(1.85, 2.1), rnd(-0.25, 0.1), rnd(-0.05, 0.05)); fx.flames(x, y, z, { n: 1, rad: 0.05, size: 0.26, speed: 0.7, life: 0.45, color: '#ff4a24', core: '#ffe08a' }); if (Math.random() < 0.25) fx.glints(x, y, z, { color: '#ffe9a0', n: 1, rad: 0.2, life: 0.8, size: 0.24, rise: 0.8 }); return 0.12; }
+    if (v === 'sam') { const [x, y, z] = at(0.1, rnd(-0.32, 0.05), rnd(-0.2, 0.2)); fx.sparks(x, y, z, { color: '#ffa53a', n: 1, speed: 0.9, life: 0.7, size: 0.09, gravity: -1 }); return 0.13; }
     if (v === 'fox') { const [x, y, z] = at(rnd(0.7, 1.4), 0, 0); fx.glints(x, y, z, { color: '#ff9ad8', n: 1, rad: 0.6, life: 0.7, size: 0.24, rise: 0.4 }); return 0.4; }
     // 이름난 보물이 아닌 전설 등급: 그 부위에서 금빛이 반짝인다
     const h = { head: 1.68, body: 1.15, feet: 0.2, acc: 0.95 }[slot], [x, y, z] = at(h, 0, 0); fx.glints(x, y, z, { color: '#ffd76a', n: 1, rad: slot === 'body' ? 0.34 : 0.22, life: 0.6, size: 0.32, rise: 0.4 }); return 0.36;
@@ -234,6 +242,58 @@ export class RelicFx {
     });
   }
 
+  // ---------------------------------------------------------------- 셋째 발자국: 작은 해가 떠올라 머리 위를 돈다
+  _sunUp(ent) {
+    if (!ent) return; const { fx } = this, old = this.suns.find((s) => s.ent === ent); if (old) { old.t = Math.min(old.t, 0.4); return; }
+    sunMat ||= new THREE.MeshBasicMaterial({ color: '#ffe9a0' });
+    sunHalo ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uT; varying vec2 vU; void main(){ float r = length(vU), a = atan(vU.y, vU.x), ray = 0.62 + 0.24 * sin(a * 9.0 + uT * 1.7) + 0.14 * sin(a * 5.0 - uT * 2.6), d = max(0.0, 1.0 - r / ray); gl_FragColor = vec4(1.0, 0.42 + 0.4 * d, 0.1 + 0.4 * d * d, min(1.0, d * d * 1.5));\n#include <colorspace_fragment>\n}' });
+    const g = new THREE.Group(), core = new THREE.Mesh(sunGeo, sunMat), halo = new THREE.Mesh(sunHaloGeo, sunHalo); halo.renderOrder = 6; g.add(core, halo); this.game.world.scene.add(g); g.position.set(ent.x, ent.y + 0.2, ent.z);
+    this.suns.push({ ent, g, t: 0, puff: 0 });
+    // 발자국 셋이 차례로 타오른다
+    for (let i = 0; i < 3; i++) { const b = 1.5 - i * 0.6, s = i % 2 ? 0.2 : -0.2, x = ent.x - Math.sin(ent.r) * b + Math.cos(ent.r) * s, z = ent.z - Math.cos(ent.r) * b - Math.sin(ent.r) * s; this.ents.later(i * 0.1, () => { fx.ring(x, z, { rad: 0.6, color: '#ff8a2a', core: '#fff0a8', life: 0.45 }); fx.flames(x, Math.max(groundAt(x, z), 0) + 0.05, z, { n: 4, rad: 0.18, size: 0.5, speed: 1.2, life: 0.5, color: '#ff5a1c', core: '#ffe08a' }); }); }
+    fx.glints(ent.x, ent.y + 1, ent.z, { color: '#ffd45a', n: 12, rad: 0.9, life: 0.9, rise: 2 }); if (ent.isMe) this.game.sfx.play('skSun', { gain: 0.6 });
+  }
+  _suns(dt) {
+    sunHalo.uniforms.uT.value = this.t;
+    this.suns = this.suns.filter((s) => {
+      const { ent, g } = s, END = 6.2; s.t += dt; const k = Math.min(1, s.t / 0.5), out = Math.min(1, Math.max(0, (END - s.t) / 0.35)), a = this.t * 1.1;
+      if (s.t >= END || ent.dead || !ent.group || !this.ents.get(ent.id) && !ent.isMe) { this.fx.poof(g.position.x, g.position.y, g.position.z, { color: '#ffcf7a', size: 0.7 }); g.removeFromParent(); return false; }
+      const e = 1 - Math.exp(-dt * 6), h = (ent.model?.scale || 1) * 2.55; g.position.x += (ent.x + Math.sin(a) * 0.5 - g.position.x) * e; g.position.z += (ent.z + Math.cos(a) * 0.5 - g.position.z) * e; g.position.y += (ent.y + (ent.hy || 0) + h * k + Math.sin(this.t * 2) * 0.1 - g.position.y) * e;
+      g.scale.setScalar(Math.max(0.01, (0.35 + 0.65 * k) * out * (1 + Math.sin(this.t * 9) * 0.03))); g.visible = ent.group.visible;
+      if ((s.puff -= dt) <= 0) { s.puff = 0.09; this.fx.sparks(g.position.x, g.position.y, g.position.z, { color: '#ffb84a', n: 1, speed: 1.4, life: 0.6, size: 0.1, gravity: 2 }); }
+      return true;
+    });
+  }
+  _sunRay(ent, m) {
+    const to = this.ents.get(m.to), s = this.suns.find((q) => q.ent === ent), { fx } = this; if (!to || !ent) return;
+    const x0 = s ? s.g.position.x : ent.x, y0 = s ? s.g.position.y : ent.y + 2.4, z0 = s ? s.g.position.z : ent.z, n = 7;
+    for (let i = 1; i <= n; i++) this.ents.later((i / n) * 0.11, () => { const k = i / n, x = x0 + (to.x - x0) * k, y = y0 + (to.y + to.height * 0.45 - y0) * k, z = z0 + (to.z - z0) * k; fx.flames(x, y, z, { n: 2, rad: 0.08, size: 0.55, speed: 0.2, life: 0.22, color: '#ff6a1c', core: '#fff0a8' }); if (i === n) { fx.burst(to.x, to.y + to.height * 0.45, to.z, { rad: 0.9, color: '#ffa53a', smoke: false }); fx.ring(to.x, to.z, { rad: m.rad, color: '#ff8a2a', core: '#ffe9a0', life: 0.35 }); } });
+    this.game.sfx.play('fire', { gain: 0.32, rate: 1.5 });
+  }
+
+  // ---------------------------------------------------------------- 올려다보기: 내 그림자가 어둑시니만큼 커져서 덮친다
+  _giant(ent, m) {
+    const go = () => {
+      if (!this.ents.me) return; const M = createMonster('eoduksini'), mat = ghostMat('#07061a', '#5a68f0'), dx = Math.sin(m.r), dz = Math.cos(m.r), px = ent ? ent.x : m.x - dx * 4, pz = ent ? ent.z : m.z - dz * 4, d = Math.hypot(m.x - px, m.z - pz), back = Math.min(d, 3.4), x = m.x - dx * back, z = m.z - dz * back, size = 6 / M.height;
+      M.mesh.material = mat; M.mesh.castShadow = false; M.mesh.renderOrder = 4; if (M.outline) M.outline.visible = false; M.inWorld = true; M.group.position.set(x, Math.max(groundAt(x, z), 0), z); M.group.rotation.y = m.r; M.group.scale.setScalar(size * 0.05); this.game.world.scene.add(M.group);
+      this.giants.push({ m: M, mat, x, z, size, t: 0, hit: false, tx: m.x, tz: m.z, rad: m.rad }); M.play?.('strike', 0.5, { attack: 1 });
+    };
+    if (monsterReady('eoduksini')) go(); else whenMonster('eoduksini').then(go);
+  }
+  _giants(dt) {
+    const { fx, cam, sfx } = this.game;
+    this.giants = this.giants.filter((q) => {
+      q.t += dt; const HIT = 0.5, END = 1.05, k = Math.min(1, q.t / 0.4), e = 1 - Math.pow(1 - k, 3), out = Math.min(1, Math.max(0, (END - q.t) / 0.4));
+      q.m.group.scale.set(q.size * e, q.size * e * (1.12 - 0.12 * k), q.size * e); q.mat.uniforms.uA.value = 0.9 * out; q.m.group.rotation.x = q.t > HIT ? Math.min(0.5, (q.t - HIT) * 3) : 0; q.m.update(dt);
+      if (!q.hit && q.t >= HIT) {
+        q.hit = true; const y = Math.max(groundAt(q.tx, q.tz), 0);
+        fx.ring(q.tx, q.tz, { rad: q.rad, color: '#5a68f0', core: '#e4ecff', life: 0.5 }); fx.crack(q.tx, q.tz, { rad: q.rad * 0.8, color: '#4a56e0', life: 1.6 }); fx.puffs(q.tx, y + 0.5, q.tz, { color: '#1a1650', color2: '#5a62d8', n: 20, speed: 5.5, size: 1.4, life: 0.9, rad: 1.6 }); fx.flames(q.tx, y + 0.2, q.tz, { n: 14, rad: 2.4, size: 1.2, speed: 2.6, color: '#2a2cb0', core: '#a9b8ff' }); fx.glints(q.tx, y + 1.2, q.tz, { color: '#fff4cc', n: 14, rad: 2.6, life: 1.1, rise: 1.6 });
+        sfx.play('boom'); const me = this.ents.me, d = Math.hypot(me.x - q.tx, me.z - q.tz); if (d < 22) { cam.addShake(0.36 * (1 - d / 28)); cam.punch(2.5); }
+      }
+      if (q.t < END) return true; q.m.group.removeFromParent(); q.mat.dispose(); q.m.dispose?.(); return false;
+    });
+  }
+
   // ---------------------------------------------------------------- 서버가 알려 온 능력
   play(ent, m, y) {
     const { fx, sfx, cam } = this.game, me = this.ents.me, d = Math.hypot(m.x - me.x, m.z - me.z), f = m.f.slice(2);
@@ -246,5 +306,13 @@ export class RelicFx {
     else if (f === 'dong') { fx.ring(m.x, m.z, { rad: m.rad, color: '#c8ecff', core: '#ffffff', life: 0.5 }); fx.shards(m.x, y + 0.8, m.z, { color: '#b8e0ff', color2: '#ffffff', n: 18, speed: 8, size: 0.26, gravity: 9, life: 0.7 }); fx.puffs(m.x, y + 0.5, m.z, { color: '#ffffff', color2: '#b8dcfa', n: 14, speed: 4.4, size: 1.1, life: 0.8, rad: 1.4 }); fx.spikes(m.x, m.z, { rad: m.rad * 0.72, height: 1.7, life: 1.2 }); sfx.play('freeze'); if (ent?.isMe) cam.addShake(0.16); }
     else if (f === 'jang') { fx.puffs(m.x, y + 0.9, m.z, { color: '#ffffff', color2: '#c8dcf8', n: 18, speed: 4.6, size: 1.2, life: 0.85, rad: 0.8 }); fx.ring(m.x, m.z, { rad: m.rad, color: '#dcecff', core: '#ffffff', life: 0.5 }); fx.glints(m.x, y + 1, m.z, { color: '#ffffff', n: 14, rad: 1.6, life: 1, rise: 1.4 }); sfx.play('howl', { gain: 0.5, rate: 1.4 }); sfx.play('dreamPoof'); }
     else if (f === 'fox') this._foxShot(ent, m);
+    else if (f === 'sam') this._sunUp(ent); else if (f === 'samray') this._sunRay(ent, m);
+    else if (f === 'eod') { this._giant(ent, m); sfx.play('skDark'); fx.puffs(m.x, y + 0.2, m.z, { color: '#120f38', color2: '#3a3aa8', n: 8, speed: 1, size: 1.2, life: 0.6, rad: m.rad * 0.5 }); if (ent?.isMe) this.game.hud.damage(ent, 0, 'eodup'); }
+    else if (f === 'dak') {
+      sfx.play('rooster'); fx.pillar(m.x, m.z, { color: '#ffd76a', rad: 2.4, height: 16, life: 1.3 }); fx.sigil(m.x, m.z, { rad: 3.6, color: '#ffb84a', life: 1.3 });
+      for (let i = 0; i < 3; i++) this.ents.later(0.35 + i * 0.16, () => fx.ring(m.x, m.z, { rad: m.rad * (0.55 + i * 0.22), color: i ? '#ffd76a' : '#ff7a4a', core: '#ffffff', life: 0.6 }));
+      fx.shards(m.x, y + 1.6, m.z, { color: '#ffd76a', color2: '#ff5a3c', n: 24, speed: 7, size: 0.24, gravity: 5, life: 1.3 }); fx.flames(m.x, y + 0.3, m.z, { n: 16, rad: 1.4, size: 1, speed: 3, color: '#ff6a2a', core: '#fff0a8' }); fx.glints(m.x, y + 1.4, m.z, { color: '#fff3c4', n: 26, rad: 2.4, life: 1.6, rise: 2.4 });
+      if (ent?.isMe) { cam.addShake(0.35); cam.punch(4); this.game.hud.center('첫새벽', '닭이 울었습니다. 다시 일어섭니다', 'gold'); }
+    }
   }
 }

@@ -1,4 +1,4 @@
-// 전설 보물: 조각이 모이는 빠르기, 만들기와 키우기, 저장, 여덟 가지 능력
+// 전설 보물: 조각이 모이는 빠르기, 만들기와 키우기, 저장, 열한 가지 능력
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../sim.js';
@@ -137,4 +137,23 @@ test('능력: 여우구슬·그림자 사냥·물 껍질·흰 메아리·된서�
   p.lastDodgeAt = S.w.now; p.lastEvadeAt = 0; onEvade(S.w, p); assert.equal(p.rx.heukOn, 1); swing(S, p, m); assert.equal(fxs(p, 'r_heuk').length, 1); assert.ok(hits(p, 'r_heuk').length); assert.equal(p.rx.heukOn, 0);
   mad(); onDodge(S.w, p, p.x, p.z); assert.notEqual(m.target, p.id, '허깨비에게 홀린다'); S.run(1.8); assert.equal(fxs(p, 'r_jang').length, 1); assert.ok(hits(p, 'r_jang').length);
   wear(p, 'dong'); S.clear(p); hurt(10); hurt(10); assert.equal(fxs(p, 'r_dong').length, 1, '6초에 한 번'); assert.ok(hits(p, 'r_dong').length); ok(S);
+});
+
+test('능력: 첫새벽은 죽을 피해를 한 번 버티고, 둘레를 굳힌다', () => {
+  const S = new Sim(), p = S.join('swordsman', 45, AT), m = S.mob(null, AT[0] + 2, AT[1], {}, { ...DUMMY, still: false }); wear(p, 'dak'); p.graceUntil = 0; m.state = 'chase'; m.target = p.id;
+  damagePlayer(S.w, m.id, p, 1e7); assert.equal(p.dead, false); assert.equal(p.hp, Math.ceil(p.stats.mhp * 0.4)); assert.equal(fxs(p, 'r_dak').length, 1); S.run(0.5); assert.ok(hits(p, 'r_dak').length); assert.ok(m.stunUntil > S.w.now);
+  p.graceUntil = 0; damagePlayer(S.w, m.id, p, 1e7); assert.ok(p.dead, '두 번은 버티지 못한다'); ok(S);
+});
+
+test('능력: 셋째 발자국은 걸은 만큼 차올라 적이 가까우면 해가 뜨고, 순간이동은 걸음이 아니다', () => {
+  const S = new Sim({ empty: true }), p = S.join('archer', 47, AT); wear(p, 'sam'); p.graceUntil = Infinity; S.run(0.2);
+  p.x += 40; S.run(0.1); p.x -= 40; S.run(0.1); assert.ok((p.rx.samD || 0) < 1);
+  const x0 = p.x; for (let i = 0; i < 40; i++) { p.x = x0 + (i % 2 ? 0 : 0.8); S.run(0.05); } S.run(0.3); assert.equal(fxs(p, 'r_sam').length, 0, '적이 없으면 뜨지 않는다'); assert.equal(S.got(p, 'rx', (x) => x.k === 'sam').at(-1).n, 3);
+  const m = S.mob(null, p.x + 5, p.z, {}, DUMMY); const mad = () => { m.state = 'chase'; m.target = p.id; m.x = p.x + 5; m.z = p.z; }; mad(); S.run(6.6, mad); assert.equal(fxs(p, 'r_sam').length, 1); assert.ok(hits(p, 'r_sam').length >= 7, hits(p, 'r_sam').length); assert.ok(fxs(p, 'r_samray').every((f) => f.to === m.id)); ok(S);
+});
+
+test('능력: 올려다보기는 맞힐수록 자라고, 다 자라면 기술과 함께 덮친다. 오래 쉬면 사그라든다', () => {
+  const S = new Sim(), p = S.join('swordsman', 47, AT); p.graceUntil = Infinity; const m = S.mob(null, AT[0] + 1.6, AT[1], {}, DUMMY); wear(p, 'eod');
+  swing(S, p, m); const n1 = p.rx.eodN; assert.ok(n1 >= 1); let i = 0; while (p.rx.eodN < 12 && i++ < 30) swing(S, p, m); assert.equal(p.rx.eodN, 12); swing(S, p, m); assert.equal(fxs(p, 'r_eod').length, 0, '기본 공격으로는 덮치지 않는다');
+  shot(S, p, m, 'sw_spin'); S.run(0.8); assert.equal(fxs(p, 'r_eod').length, 1); assert.ok(hits(p, 'r_eod').length); const n = p.rx.eodN; assert.ok(n < 12); swing(S, p, m); assert.ok(p.rx.eodN > 0); S.run(5.5); assert.equal(p.rx.eodN, 0); assert.equal(S.got(p, 'rx', (x) => x.k === 'eod').at(-1).n, 0); ok(S);
 });

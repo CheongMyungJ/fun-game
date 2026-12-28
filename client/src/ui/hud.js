@@ -160,7 +160,7 @@ const HTML = `
 <div class="hud-save hidden"><div class="sv-time"></div><div class="sv-name"></div><div class="bar hp"><i></i></div><div class="sv-info"></div><p>화면을 두 번 누르면 돌아갑니다</p></div>
 `;
 
-const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!', soak: '스며듦', ttuk: '뚝딱!', pohyo: '첫 포효!' };
+const DN_WORD = { miss: '회피', evade: '간파!', broke: '무너짐!', parry: '되받아치기!', cut: '맥 끊기!', caught: '허를 찔렀다!', soak: '스며듦', ttuk: '뚝딱!', eodup: '올려다봐라!', pohyo: '첫 포효!' };
 // 결투가 끝난 까닭: [이겼을 때, 졌을 때, 비겼을 때]
 const DUEL_WHY = {
   ko: ['상대를 쓰러뜨렸습니다', '상대에게 쓰러졌습니다'], quit: ['상대가 물러났습니다', '결투에서 물러났습니다'], leave: ['상대가 떠났습니다', ''],
@@ -1358,8 +1358,9 @@ export class Hud {
   }
   // 흑호의 그림자 범과 첫 범의 숨이 얼마나 모였는지
   _rxDraw() {
-    const on = Object.values(state.eq || {}).map((x) => x && ITEMS[x.id]?.relic), el = this.q('.hud-rx'), tig = on.includes('tig'), heuk = on.includes('heuk');
-    el.innerHTML = (tig ? `<div class="rx-tig${state.rx.tig >= 6 ? ' near' : ''}">${mark('tiger')}<span>${'<i class="on"></i>'.repeat(state.rx.tig)}${'<i></i>'.repeat(Math.max(0, 7 - state.rx.tig))}</span></div>` : '') + (heuk ? `<div class="rx-heuk${state.rx.heuk ? ' on' : ''}">${mark('fm_claw')}</div>` : '');
+    const on = Object.values(state.eq || {}).map((x) => x && ITEMS[x.id]?.relic), el = this.q('.hud-rx'), tig = on.includes('tig'), heuk = on.includes('heuk'), X = state.rx;
+    el.innerHTML = (tig ? `<div class="rx-tig${state.rx.tig >= 6 ? ' near' : ''}">${mark('tiger')}<span>${'<i class="on"></i>'.repeat(state.rx.tig)}${'<i></i>'.repeat(Math.max(0, 7 - state.rx.tig))}</span></div>` : '') + (heuk ? `<div class="rx-heuk${state.rx.heuk ? ' on' : ''}">${mark('fm_claw')}</div>` : '')
+      + (on.includes('eod') ? `<div class="rx-eod${X.eod >= 12 ? ' full' : ''}">${mark('d_night')}<span><u style="width:${(X.eod / 12) * 100}%"></u></span></div>` : '') + (on.includes('sam') ? `<div class="rx-sam${X.sam >= 3 ? ' full' : ''}">${mark('sun')}<span>${'<i class="on"></i>'.repeat(X.sam)}${'<i></i>'.repeat(3 - X.sam)}</span></div>` : '');
   }
   // 동료가 생기고 정이 들 때
   onMate(k, m) {
