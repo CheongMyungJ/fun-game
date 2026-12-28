@@ -20,7 +20,7 @@ function mob(m, c, line, W, H) {
   if (c.head) { const b = m.bones[m.rig.index.head ?? m.rig.index.eyes]; b.getWorldPosition(v); st.aim(v.y + (c.dy || 0) * size.y, size.y * c.head, W / H, 0.12, v.x); show(m, c, line, W, H); return; }
   const k = c.zoom || 1, fit = Math.max(size.y, Math.max(size.x, size.z) * H / W * 0.92); st.aim(c.y !== undefined ? c.y : mid.y, (c.span || fit * 1.12) * k, W / H, 0.12, c.x ?? mid.x); show(m, c, line, W, H);
 }
-if (D.real) await loadHead('/head.bin');
+if (D.real) await loadHead();
 const r = makeRenderer(), st = new Studio(D.fov || 20), v = new THREE.Vector3(); r.setPixelRatio(window.devicePixelRatio);
 if (D.title) g.append(el('h1', '', D.title)); if (D.sub) g.append(el('p', '', D.sub));
 for (const row of D.rows) {

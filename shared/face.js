@@ -186,8 +186,35 @@ export const PRESETS = [
   { name: '그믐', f: { imp: 2, skin: 5, eyeC: 7, eye: 2, hair: 2, bang: 6, hairC: 4, streak: 3, irM: 2, hlM: 6, mkS: 6, mkSa: 6, cSh: '0i8', mkL: 5, bwA: 6, ckZ: 9, chZ: -7, cnW: -3, ...deco(0, 14, 235, -240, { s: 3, c: 'ytk' }) } },
   { name: '늙은 범 사냥꾼', f: { imp: 2, shape: 3, skin: 6, beard: 2, eyeC: 11, eye: 4, hair: 7, bang: 9, hairC: 9, brow: 2, bwD: 9, bwT: 7, xjaw: 8, cnW: 5, nbH: 7, nsW: 6, nbW: 6, eyZ: 8, ckZ: 8, ...deco(0, 2, 170, -110, { s: 8, r: 4 }) } },
 ];
+// 실제 같은 얼굴의 첫 틀: 닮은 짐승으로 부르는 얼굴상. 얼굴과 눈만 바꾸고 머리·화장·몸은 그대로 둔다. m: 남자일 때 더하는 것
+export const FACE_TYPES = [
+  { name: '강아지상', f: { imp: 1, eye: 10, xeyeS: 3, xeyeT: -6, crA: 3, rEc: 2, nsT: 5, nsY: -2, xchin: -3, chZ: 3, mouth: 1, brow: 4, bwA: 2, rKi: 3 }, m: { eye: 3, rJl: -2 } },
+  { name: '고양이상', f: { imp: 0, eye: 5, xeyeT: 5, rEc: 5, rEd: 3, xeyeS: 2, cnW: -4, xjaw: -3, nbZ: 3, nsW: -3, nsU: 2, ckZ: 2, lpU: 2, bwA: 3 }, m: { xeyeS: -1 } },
+  { name: '여우상', f: { imp: 2, eye: 8, xeyeT: 6, eyW: 6, rEd: 5, eyH: -3, rHw: -3, cnW: -6, xnose: 3, nsW: -4, crA: -4, lpC: 5, bwA: 4, bwT: -2 }, m: { bwT: 0 } },
+  { name: '토끼상', f: { imp: 1, eye: 1, xeyeS: 5, eyH: 4, rEb: -2, rPl: -5, lpU: 5, rUc: 5, xlipW: -4, nsY: -4, nsT: 2, rHh: -4, rKi: 5, bgA: 6, bwY: 3 }, m: { xlipW: -2 } },
+  { name: '사슴상', f: { imp: 0, eye: 7, xeyeS: 6, crA: 6, crH: 3, lsL: 5, rHw: -4, rHh: 3, xjaw: -5, nsW: -4, nbZ: 2, xlipW: -2, bwC: 4, nkL: 6, nkT: -4 }, m: { nkL: 2, nkT: 0 } },
+  { name: '햄스터상', f: { imp: 1, eye: 1, xeyeS: 2, xcheek: 8, chZ: 7, xlipW: -6, mouth: 5, nsY: -5, nsT: 6, xchin: -5, cnW: 3, rHh: -5, rFt: 4, bgA: 4 } },
+  { name: '곰상', f: { imp: 1, head: 1, eye: 3, xeyeS: -4, crA: -8, rFt: 5, rHw: 4, xjaw: 4, nsW: 4, nsT: 7, xnose: -2, lpL: 3, mouth: 1, bwT: 4, bwD: 3, brow: 6 } },
+  { name: '늑대상', f: { imp: 2, eye: 2, crA: -7, eyH: -3, xeyeT: 3, rBo: 5, xnose: 4, nbZ: 4, xjaw: 3, rJc: 5, cnZ: 3, ckZ: 4, chZ: -5, brow: 6, bwT: 4, bwY: -4, lpU: -2 }, m: { xjaw: 4 } },
+  { name: '공룡상', f: { imp: 2, eye: 7, xeyeS: 4, crA: 5, crH: 4, rHh: 4, ckW: 4, ckZ: 6, xjaw: 4, rJc: 4, xnose: 4, nsW: 3, xlipW: 6, lpU: 3, lpL: 4, bwT: 5, bwD: 4, rEz: 4 } },
+  { name: '범상', f: { imp: 2, eye: 5, xeyeT: 5, eyW: 4, rHw: 3, ckW: 5, ckZ: 5, nbW: 4, nsW: 5, nbZ: 3, xjaw: 5, cnW: 5, xlipW: 4, bwA: 7, bwT: 6, bwD: 4, rBo: 4 } },
+  { name: '두루미상', f: { imp: 0, eye: 11, crA: -4, eyW: 6, eyH: -2, rHh: 5, rHw: -4, rFh: 4, nsY: 4, nbZ: 5, nsW: -5, nsT: -4, xchin: 3, lpU: -3, brow: 9, bwT: -2, nkL: 6 }, m: { nkL: 2 } },
+  { name: '나이 든 얼굴', f: { imp: 2, eye: 4, rAg: 15, rLa: 7, rEf: 7, rFt: -4, rEh: -5, chZ: -5, bwD: -2, rTo: 9, rNd: 4, lpU: -5 } },
+];
+const HOLD = new Set(['sex', 'tall', 'shape', 'skin', 'cSk', 'kin', 'ink', 'cIk', 'mark', 'beard', 'eyeC', 'eye2', 'cE1', 'cE2', 'cBw', 'irM', 'hlM', 'hdS', 'real']);
+// 얼굴과 눈을 아무것도 빚지 않은 처음으로(색과 점·수염은 그대로)
+export function plainFace(cur) { const f = { ...cur, real: 1 }; for (const p of FACE_PARTS) if (['face', 'eye', 'touch'].includes(p.group) && !HOLD.has(p.id)) f[p.id] = p.col ? '' : 0; return f; }
+export function useType(cur, i) {
+  const f = plainFace(cur); f.nkL = f.nkT = 0; return { ...f, ...FACE_TYPES[i].f, ...(cur.sex ? null : FACE_TYPES[i].m) };
+}
+// 새 캐릭터가 꾸미기를 시작하는 얼굴: 실제 같은 결에 자연스러운 눈빛과 머리 색
+const FIRST = {
+  swordsman: { imp: 2, hair: 3, bang: 4, hairC: 4, eyeC: 5, skin: 1 }, archer: { imp: 0, hair: 2, bang: 1, hairC: 5, eyeC: 4, skin: 2 }, mage: { imp: 0, hair: 12, bang: 2, hairC: 4, eyeC: 5, skin: 0 },
+  assassin: { imp: 2, hair: 1, bang: 4, hairC: 4, eyeC: 5, skin: 0 }, mudang: { imp: 1, hair: 5, bang: 2, hairC: 4, eyeC: 4, skin: 2 },
+};
+export const firstFace = (classId, skin = 0) => ({ ...defaultFace(classId, skin), brow: 0, ...FIRST[classId], real: 1 });
 export const usePreset = (cur, i) => {
-  const f = { ...LOOK0, ...PRESETS[i].f, sex: cur.sex, tall: cur.tall };
+  const f = { ...LOOK0, ...PRESETS[i].f, sex: cur.sex, tall: cur.tall, real: cur.real };
   if (f.sex) f.beard = 0; else if (!PRESETS[i].keep) for (const q of ['mkB', 'mkP', 'cLp']) f[q] = LOOK0[q];        // 볼과 입술 화장은 여자에게만
   return f;
 };
@@ -195,11 +222,15 @@ export const usePreset = (cur, i) => {
 // 아무렇게나: 성별은 그대로 두고, 눈에 띄는 것(핏줄·문신·물들이기·짝눈·수염·흉터·화장)은 드물게, 막대는 가운데 가까이
 const RARE = { kin: 0.3, ink: 0.15, eye2: 0.12, tip: 0.3, streak: 0.2, mark: 0.3, irM: 0.12, hlM: 0.15, mkS: 0.45, mkL: 0.35, mkB: 0.4, mkP: 0.45 };
 const bell = (rnd) => (rnd() + rnd() + rnd() - 1.5) / 1.5, keep = (v) => Math.max(-FINE, Math.min(FINE, Math.round(v))) || 0;
+const REAL_ID = new Set(REAL.map((p) => p.id)), STRANGE = { rAg: 0.2, rWs: 0.2, rSo: 0.1, rSx: 0.25, rMc: 0.1, rNd: 0.2, rFk: 0.2, rTo: 0.3, rCl: 0.2, rLa: 0.3, yBr: 0, yEy: 0, yEs: 0, yCk: 0, yNo: 0, yMo: 0, yJw: 0 };
 export function randomFace(cur, rnd = Math.random) {
   const f = {}, sex = cur?.sex ?? Math.floor(rnd() * 2);
   for (const p of FACE_PARTS) {
     const rare = (RARE[p.id] ?? 1) * (p.group === 'make' && !sex ? 0.25 : 1);
-    if (p.col) f[p.id] = '';
+    if (p.id === 'real') f.real = cur?.real | 0;
+    else if (p.group === 'touch' || (REAL_ID.has(p.id) && !cur?.real)) f[p.id] = 0;
+    else if (REAL_ID.has(p.id)) f[p.id] = rnd() < (STRANGE[p.id] ?? 0.6) ? keep(bell(rnd) * FINE * 0.55) : 0;
+    else if (p.col) f[p.id] = '';
     else if (p.group === 'deco' || (p.ends && !p.fine)) f[p.id] = 0;
     else if (p.fine) f[p.id] = rnd() < 0.6 ? keep(bell(rnd) * FINE * (p.group === 'body' ? 0.5 : 0.75)) : 0;
     else f[p.id] = rnd() > rare ? 0 : Math.floor(rnd() * p.opts.length);
@@ -214,6 +245,6 @@ export function randomFace(cur, rnd = Math.random) {
 // 닮은 얼굴: 머리·색·화장·몸은 그대로 두고 얼굴과 눈의 막대만 조금씩 흔든다. k: 얼마나 달라지는지
 export function kindred(f, rnd = Math.random, k = 1) {
   const out = refine(f);
-  for (const p of FACE_PARTS) if (p.fine && (p.group === 'face' || p.group === 'eye') && rnd() < 0.55) out[p.id] = keep((out[p.id] | 0) + bell(rnd) * FINE * 0.8 * k);
+  for (const p of FACE_PARTS) if (p.fine && (p.group === 'face' || p.group === 'eye') && (!REAL_ID.has(p.id) || (f.real && rnd() < (STRANGE[p.id] ?? 1) * 0.8)) && rnd() < 0.55) out[p.id] = keep((out[p.id] | 0) + bell(rnd) * FINE * 0.8 * k);
   return out;
 }

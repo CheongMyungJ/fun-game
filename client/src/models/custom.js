@@ -135,8 +135,11 @@ export function applyFace(spec, f) {
 const mulAdd = (a, b) => { const out = { ...a }; for (const q in b) out[q] = (out[q] || 0) + b[q]; return out; };
 // 두 생김새의 차이가 어디까지 미치는가: 0 같음, 1 머리통과 얼굴 그림만, 2 턱과 볼처럼 머리카락·귀까지 따라 바뀌는 것, 3 몸까지 새로
 const EDGE = new Set(['xjaw', 'jwY', 'xchin', 'cnW', 'xcheek', 'ckW', 'fhW', 'erS', 'erP', 'erO']), FACE_ONLY = new Set(['brow', 'mouth', 'mark', 'ink', 'cIk', 'cBw']);
-const depthOf = (p) => (EDGE.has(p.id) ? 2 : p.group === 'make' || p.group === 'deco' || p.group === 'eye' || FACE_ONLY.has(p.id) || (p.group === 'face' && p.fine && p.id !== 'hdS') ? 1 : 3);
-export function changeOf(a, b) { let d = 0; for (const p of FACE_PARTS) if (a[p.id] !== b[p.id]) { d = Math.max(d, depthOf(p)); if (d === 3) break; } return d; }
+// 실제 같은 얼굴에서 머리카락과 귀까지 따라 바뀌는 것
+const REAL_EDGE = new Set(['xjaw', 'jwY', 'xcheek', 'chZ', 'ckW', 'fhW', 'fhZ', 'erS', 'erP', 'erO', 'rHw', 'rHh', 'rHd', 'rFh', 'rTm', 'rBo', 'rJl', 'rJc', 'rFt', 'rSx', 'rWs', 'rSo', 'rAg', 'rEl', 'rEy', 'rEr', 't0y', 't0z', 't8x', 't8y', 't8z', 'tfx', 'tfz']);
+const depthReal = (p) => (p.id === 'real' ? 3 : REAL_EDGE.has(p.id) || p.id === 'cSk' ? 2 : p.group === 'touch' || p.id[0] === 'r' || /^y[A-Z]/.test(p.id) ? 1 : depthOf(p));
+const depthOf = (p) => (p.id === 'real' ? 3 : p.group === 'touch' || p.id[0] === 'r' || /^y[A-Z]/.test(p.id) ? 0 : EDGE.has(p.id) ? 2 : p.group === 'make' || p.group === 'deco' || p.group === 'eye' || FACE_ONLY.has(p.id) || (p.group === 'face' && p.fine && p.id !== 'hdS') ? 1 : 3);
+export function changeOf(a, b) { let d = 0; for (const p of FACE_PARTS) if (a[p.id] !== b[p.id]) { d = Math.max(d, a.real && b.real ? depthReal(p) : depthOf(p)); if (d === 3) break; } return d; }
 export const scaleOf = (f) => (f ? TALL[f.tall] : 1);
 // 색을 고르는 항목의 색
 export const SWATCH = { skin: SKIN, eyeC: EYE, eye2: [null, ...EYE], tip: DYE, streak: DYE, hairC: HAIR.map(([a, b]) => `linear-gradient(135deg, ${a} 38%, ${b})`) };

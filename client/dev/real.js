@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadHead, headData, shapeHead, plainGeometry } from '../src/models/realhead.js';
 const S = window.__sheet, G = document.getElementById('g'); G.style.gridTemplateColumns = `repeat(${S.cols}, max-content)`;
-await loadHead('/head.bin');
+await loadHead();
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(S.w, S.h); r.setPixelRatio(window.devicePixelRatio); r.toneMapping = THREE.NoToneMapping;
 const sc = new THREE.Scene(); sc.background = new THREE.Color('#7f8bb4'); const key = new THREE.DirectionalLight('#fff4e6', 2.4); key.position.set(0.5, 0.9, 1.4); sc.add(key, new THREE.HemisphereLight('#dfe6ff', '#b89a90', 1.5)); const rl = new THREE.DirectionalLight('#cfe0ff', 1.1); rl.position.set(-1.6, 0.6, -0.8); sc.add(rl);
 const cam = new THREE.PerspectiveCamera(20, S.w / S.h, 0.1, 100), skin = new THREE.MeshStandardMaterial({ color: '#e9bea2', roughness: 0.62 }), dark = new THREE.MeshStandardMaterial({ color: '#5a2a2a', side: THREE.DoubleSide }), tooth = new THREE.MeshStandardMaterial({ color: '#f4efe6' }), white = new THREE.MeshStandardMaterial({ color: '#f3efec', roughness: 0.25 }), iris = new THREE.MeshStandardMaterial({ color: '#3a2417', roughness: 0.2 });

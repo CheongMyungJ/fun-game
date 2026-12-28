@@ -183,12 +183,14 @@ const FRAME = {
 // 얼굴 그림에 넘길 설정
 const facePaint = (s, sk, fem) => ({ sk, imp: s.imp, fem, skin: s.skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), hairTip: s.hairdo.tip, ...(s.hairdo.hrG ? { gloss: s.hairdo.hrG } : {}), ...(s.fine ? { res: 4 } : {}), ...s.face, ...(s.real && headReady() ? { blank: 'real', res: 1 } : {}) });
 // 꾸미기: 얼굴만 달라졌을 때 머리통과 얼굴 그림만 그 자리에서 다시 빚는다(혼자 쓰는 몸에만: spec.solo)
-export function refaceBody(body, spec) {
-  const s = { ...DEFAULTS, ...spec }, fem = s.build === 'f', sk = skullOf(s.imp, fem, s.skull), g = body.geometry, at = g.userData.mark, h = headGeometry(body.dims.headR, sk, s.fine), n = h.attributes.position.count, o = body.levels, line = g.userData.outline;
+export function refaceBody(body, spec, live) {
+  const s = { ...DEFAULTS, ...spec }, fem = s.build === 'f', sk = skullOf(s.imp, fem, s.skull); if (!body.real !== !(s.real && headReady())) return false;
+  if (body.real) { body.real.set({ fem, w: s.real.w, look: s.real.look }, live); sk.map = body.real.map; body.sk = sk; return true; }
+  const g = body.geometry, at = g.userData.mark, h = headGeometry(body.dims.headR, sk, s.fine), n = h.attributes.position.count, o = body.levels, line = g.userData.outline;
   h.translate(o.hc[0], o.hc[1] + o.yN, o.hc[2]);
   for (const q of ['position', 'normal', 'uv', 'color']) { const A = g.attributes[q], w = A.itemSize; A.array.set(h.attributes[q].array, at * w); A.clearUpdateRanges(); A.addUpdateRange(at * w, n * w); A.needsUpdate = true; }
   if (line) { const A = line.attributes.normal; A.array.set(h.attributes.normal.array, at * 3); A.clearUpdateRanges(); A.addUpdateRange(at * 3, n * 3); A.needsUpdate = true; }
-  h.dispose(); body.sk = sk; body.face.redraw(facePaint(s, sk, fem));
+  h.dispose(); body.sk = sk; body.face.redraw(facePaint(s, sk, fem)); return true;
 }
 
 export function buildBody(spec) {
@@ -209,7 +211,7 @@ export function buildBody(spec) {
   const R = d.headR;
   const hc = [0, d.headY, 0.012];
   const L = { yH, yW, yC, ySh, yN, hc }, sk = skullOf(s.imp, fem, s.skull);
-  const real = s.real && headReady() ? new RealHead({ fem, w: s.real.w, look: s.real.look }, { hc, yN, neck: 0.047 * F.nk * (s.part?.neck || 1) }, R, s.fine) : null; if (real) sk.map = real.map;
+  const real = s.real && headReady() ? new RealHead({ fem, w: s.real.w, look: s.real.look }, { hc, yN, neck: 0.047 * F.nk * (s.part?.neck || 1), k: s.dimK?.headR || 1 }, R, s.fine) : null; if (real) sk.map = real.map;
   const X = planExtras(s, d, L);
   const rig = makeRig(bodyRigDef(d, X.bones));
   const B = new Builder(rig, { uv: true, plain: PLAIN_UV });
@@ -612,7 +614,7 @@ export class Figure extends RigModel {
     super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0018 : 0.0062, toon: { rim: body.real ? 0.35 : 0.6, soft: body.real ? { gloss: 1 + (body.gloss || 0) * 0.8 } : false, skin: !body.real, detail: { s: 1.5, a: 0.34, w: 0.42, y: 0.1, cloth: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
-    if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); }
+    if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); this.addDisposable(() => this.real.dispose()); }
     this.long = !!body.long;          // 긴 옷자락
     this.I = rig.index;
     this.stature = (d.hipY + d.spineY + d.chestY + d.neckY + d.headY + d.headR * 1.15) * this.scale;   // 모자를 뺀 키

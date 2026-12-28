@@ -13,16 +13,16 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
-  '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json',
+  '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.task': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json',
 };
-const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt', '.map']);
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt', '.map', '.wasm', '.bin']);
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 약관·개인정보 처리방침의 빈칸은 환경 변수로 채운다
 const LEGAL = new Set(['terms.html', 'privacy.html']);
 // 미리 압축해 둘 파일인가(tools/squeeze.js). 켤 때마다 내용이 채워지는 약관은 아니다
 export const squeezable = (rel, size) => COMPRESSIBLE.has(path.extname(rel).toLowerCase()) && size > 1024 && !LEGAL.has(rel);
-const PACKED = /\.(br|gz)$/;
+const PACKED = /\.(br|gz)$/, LAZY = /\.(wasm|task)$|^vision_/;            // LAZY: 사진 보고 맞추기를 눌렀을 때만 쓰는 큰 도구. 찾는 사람이 있을 때 읽는다
 
 export function createStatic({ distDir, log, config = {} }) {
   const cache = new Map();   // 파일 → { mtimeMs, raw, br, gz, etag }
@@ -56,7 +56,7 @@ export function createStatic({ distDir, log, config = {} }) {
       for (const ent of await fs.promises.readdir(dir, { withFileTypes: true })) {
         const f = path.join(dir, ent.name);
         if (ent.isDirectory()) await walk(f);
-        else if (!PACKED.test(ent.name)) await load(f, await fs.promises.stat(f));
+        else if (!PACKED.test(ent.name) && !LAZY.test(ent.name)) await load(f, await fs.promises.stat(f));
       }
     };
     try { await walk(distDir); } catch (e) { if (e.code !== 'ENOENT') log.warn('정적 파일 준비 실패', { err: e }); }

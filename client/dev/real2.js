@@ -4,7 +4,7 @@ import { loadHead, shapeHead } from '../src/models/realhead.js';
 import { faceGeometry, fleshMaterial } from '../src/models/realface.js';
 import { realTexture } from '../src/models/realskin.js';
 import { Studio, makeRenderer } from '../src/ui/studio.js';
-const S = window.__sheet, G = document.getElementById('g'); G.style.gridTemplateColumns = `repeat(${S.cols}, max-content)`; await loadHead('/head.bin');
+const S = window.__sheet, G = document.getElementById('g'); G.style.gridTemplateColumns = `repeat(${S.cols}, max-content)`; await loadHead();
 const r = makeRenderer(), st = new Studio(20); r.setPixelRatio(window.devicePixelRatio); r.setSize(S.w, S.h, false); st.scene.background = new THREE.Color('#5b678f'); const RES = S.res || 1024;
 for (const c of S.cells) {
   const f = document.createElement('figure'), q = document.createElement('canvas'), t = document.createElement('figcaption'), T = realTexture(RES), t0 = performance.now(); T.paint({ fem: c.fem ?? 1, ...c.look }); T.cv.getContext('2d').getImageData(0, 0, 1, 1); window.__ms = performance.now() - t0;

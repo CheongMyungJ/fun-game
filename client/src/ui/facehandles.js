@@ -1,6 +1,7 @@
 // 꾸미기 화면의 '손으로 빚는 점': 얼굴과 몸 위의 자리와, 끌었을 때 움직이는 막대(shared/face.js 의 fine 항목).
 //   r: 보이는 갈래들,  at(k): 머리 중심에서의 자리(R, 앞면),  bone/off(d): 몸의 자리,  both: 양쪽에 하나씩
 //   x: 바깥쪽으로 끌 때 늘어나는 막대, y: 위로 끌 때 늘어나는 막대, z: 옆에서 보며 앞으로 끌 때 늘어나는 막대. 앞에 - 를 붙이면 거꾸로
+import { TOUCH } from '@shared/face.js';
 export const HANDLES = [
   // 얼굴
   { r: 'face chin', n: '턱 끝', at: (k) => [0, -k.H * 0.95], x: 'cnW', y: '-xchin', z: 'cnZ' },
@@ -47,6 +48,54 @@ export const HANDLES = [
   { r: 'lower', n: '허벅지', both: 1, bone: ['legL', 'legR'], off: (d) => [0.08, -d.thigh * 0.55, 0], x: 'thT', y: '-lgL' },
   { r: 'lower', n: '종아리', both: 1, bone: ['shinL', 'shinR'], off: (d) => [0.055, -d.shin * 0.35, 0], x: 'cfT', y: '-lgL' },
   { r: 'lower', n: '발', both: 1, bone: ['footL', 'footR'], off: () => [0.03, -0.02, 0.08], x: 'ftS', y: 'ftS' },
+];
+// 실제 같은 얼굴의 점. p: 바탕 얼굴의 자리(데시미터)에 있던 살을 따라간다. 머리와 몸의 점은 위의 것을 함께 쓴다
+const T = (i, both) => ({ x: both ? `t${i.toString(36)}x` : undefined, y: `t${i.toString(36)}y`, z: `t${i.toString(36)}z` });
+export const REAL_HANDLES = [
+  { r: 'face chin', n: '턱 끝', p: [0, -0.86], x: 'cnW', y: '-xchin', z: 'rPg' },
+  { r: 'chin', n: '턱 앞', p: [0, -0.72], x: 'cnW', z: 'cnZ', y: 'jwY' },
+  { r: 'face jaw', n: '턱 모서리', both: 1, p: [0.56, -0.52], x: 'xjaw', y: 'rJc', far: 1 },
+  { r: 'chin jaw', n: '옆 턱선', both: 1, p: [0.36, -0.72], x: 'rJl', y: 'jwY' },
+  { r: 'face cheek', n: '광대', both: 1, p: [0.56, 0.0], x: 'ckW', y: 'ckY', z: 'ckZ' },
+  { r: 'cheek', n: '앞볼', both: 1, p: [0.33, -0.12], x: 'rKi', z: 'rKi', y: 'ckY' },
+  { r: 'face cheek', n: '볼', both: 1, p: [0.5, -0.32], x: 'xcheek', z: 'chZ' },
+  { r: 'cheek', n: '팔자 주름', both: 1, p: [0.26, -0.33], x: 'rLa', z: 'rLa' },
+  { r: 'face', n: '얼굴 옆', both: 1, p: [0.68, 0.2], x: 'rHw', y: 'rHh', far: 1 },
+  { r: 'head temple', n: '이마 옆', both: 1, p: [0.52, 0.72], x: 'fhW', y: 'rFh' },
+  { r: 'temple head', n: '관자놀이', both: 1, p: [0.62, 0.38], x: 'rTm', far: 1 },
+  { r: 'head', n: '이마', p: [0, 0.72], z: 'fhZ', y: 'rFh' },
+  { r: 'temple', n: '눈썹뼈', both: 1, p: [0.3, 0.42], z: 'rBo', x: 'rBo' },
+  { r: 'nose ridge', n: '미간', p: [0, 0.3], x: 'rN1', z: 'rNr' },
+  { r: 'ridge', n: '콧등', p: [0, 0.12], x: 'nbW', z: 'nbZ' },
+  { r: 'ridge nose', n: '콧대', p: [0, 0.02], x: 'nbW', z: 'nbH' },
+  { r: 'face nose ridge', n: '코끝', p: [0, -0.1], x: 'rNt', y: 'nsU', z: 'xnose' },
+  { r: 'nose', n: '코끝 아래', p: [0, -0.2], x: 'nsT', y: '-nsY', z: 'rNv' },
+  { r: 'face nose', n: '콧방울', both: 1, p: [0.155, -0.14], x: 'nsW', y: 'rNa' },
+  { r: 'mouth', n: '인중', p: [0, -0.32], y: 'rPl', x: 'rPh', z: 'rPh' },
+  { r: 'face mouth', n: '입꼬리', both: 1, p: [0.215, -0.47], x: 'xlipW', y: 'lpC' },
+  { r: 'mouth', n: '입 자리', p: [0, -0.64], y: 'mtY', z: 'lpZ' },
+  { r: 'lips', n: '윗입술', p: [0, -0.4], y: 'lpU', x: 'lpB', z: 'rUv' },
+  { r: 'lips', n: '윗입술 옆', both: 1, p: [0.1, -0.41], x: 'rUw', y: 'rUc' },
+  { r: 'lips', n: '아랫입술', p: [0, -0.56], y: '-lpL', z: 'rLv' },
+  { r: 'lips', n: '아랫입술 옆', both: 1, p: [0.1, -0.55], x: 'rLw', y: '-rLc' },
+  { r: 'face brow', n: '눈썹 머리', both: 1, p: [0.15, 0.38], x: 'bwG', y: 'bwY' },
+  { r: 'brow', n: '눈썹 산', both: 1, p: [0.36, 0.44], y: 'bwC', x: 'bwT' },
+  { r: 'brow', n: '눈썹 꼬리', both: 1, p: [0.52, 0.37], x: 'bwL', y: 'bwA' },
+  { r: 'ear', n: '귀 위', both: 1, p: [0.8, 0.28], x: 'erO', y: 'erP', far: 1 },
+  { r: 'ear', n: '귓불', both: 1, p: [0.74, -0.2], x: 'erO', y: '-rEl', far: 1 },
+  { r: 'face shape', n: '눈 자리', both: 1, p: [0.277, 0.32], x: 'xeyeG', y: 'xeyeY' },
+  { r: 'shape', n: '눈 크기', both: 1, p: [0.277, 0.09], x: 'xeyeS', y: '-eyH' },
+  { r: 'shape corner', n: '눈꼬리', both: 1, p: [0.44, 0.215], x: 'rEd', y: 'xeyeT' },
+  { r: 'corner', n: '눈 앞머리', both: 1, p: [0.125, 0.19], x: '-rEc', y: 'rEa' },
+  { r: 'corner lid', n: '뒤쪽 눈꺼풀', both: 1, p: [0.37, 0.29], x: 'eyP', y: 'rE3' },
+  { r: 'lid', n: '가운데 눈꺼풀', both: 1, p: [0.28, 0.31], y: 'rE2', z: '-rEz' },
+  { r: 'lid', n: '앞쪽 눈꺼풀', both: 1, p: [0.19, 0.28], y: 'rE1' },
+  { r: 'lid', n: '쌍꺼풀', both: 1, p: [0.3, 0.37], y: 'crH', z: '-eyZ' },
+  { r: 'corner lid', n: '아래 눈시울', both: 1, p: [0.29, 0.1], y: '-eyL' },
+  { r: 'iris', n: '눈동자', both: 1, p: [0.277, 0.1], x: 'irS', y: 'irY' },
+  { r: 'skew', n: '눈썹 높이', p: [0.34, 0.42], y: 'yBr' }, { r: 'skew', n: '눈 높이', p: [0.277, 0.32], y: 'yEy' }, { r: 'skew', n: '코 치우침', p: [0, -0.1], x: 'yNo' }, { r: 'skew', n: '입 치우침', p: [0, -0.47], x: 'yMo' }, { r: 'skew', n: '턱 치우침', p: [0, -0.86], x: 'yJw' },
+  ...TOUCH.map(([n, x, y], i) => ({ r: 'touch', n, p: [x, y], both: x ? 1 : 0, ...T(i, x), far: x > 0.5 })),
+  ...HANDLES.filter((q) => /bang|len|upper|lower|shape_b/.test(q.r)),
 ];
 // 'xjaw' 또는 '-xchin' → [막대 이름, 방향]
 export const axis = (v) => (v ? (v[0] === '-' ? [v.slice(1), -1] : [v, 1]) : null);

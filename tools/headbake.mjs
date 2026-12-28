@@ -1,5 +1,5 @@
 // 얼굴 바탕 굽기: 공개(CC0) 두상 자료에서 얼굴에 쓰는 정점과 부위별 변형만 추려 한 파일로 줄인다.
-//   node tools/headbake.mjs <makehuman/data 폴더> <나올 파일>
+//   MESHOPT=<meshoptimizer/index.js 자리> node tools/headbake.mjs <makehuman/data 폴더> <나올 파일>      (MESHOPT 는 멀리서 볼 때 쓸 성긴 면을 추리는 도구, npm 의 meshoptimizer)
 // 바탕 자료: github.com/makehumancommunity/makehuman (LICENSE.ASSETS.md, CC0 1.0). 단위는 데시미터, 위가 +y, 앞이 +z, 캐릭터의 왼쪽이 +x.
 import fs from 'node:fs'; import path from 'node:path';
 const [, , DATA, OUT] = process.argv, rd = (f) => fs.readFileSync(path.join(DATA, f), 'utf8');
@@ -140,6 +140,11 @@ for (const q in base) { meta.base[q] = push(pos(base[q])); meta.eye[q] = eyeOf(p
 meta.uv = push(Uint16Array.from(uv.flat().map((v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)))); meta.kind = push(Uint8Array.from(kind)); meta.idx = push(Uint16Array.from(quads.flat()));
 { // 같은 자리의 갈라진 정점(법선을 함께 셈할 짝)
   const w = Uint16Array.from(vid.map((v) => vid.indexOf(v))); meta.weld = push(w); }
+// 멀리서 볼 때 쓰는 성긴 면(정점은 그대로, 면 차례만 추린다)
+if (process.env.MESHOPT) {
+  const { MeshoptSimplifier: Z } = await import(process.env.MESHOPT); await Z.ready; const P = Float32Array.from(vid.map(posOf(base.f)).flat()), tri = Uint32Array.from(quads.slice(0, nSkin).flatMap((q) => [q[0], q[1], q[2], q[0], q[2], q[3]])), at2 = Float32Array.from(uv.flat());
+  meta.low = [2600, 760].map((t) => { const [ix, e] = Z.simplifyWithAttributes(tri, P, 3, at2, 2, [0.6, 0.6], null, t * 3, 0.2, ['Prune']); console.log('성긴 면', ix.length / 3, '어긋남', e.toFixed(4)); return push(Uint16Array.from(ix)); });
+}
 let tot = 0;
 for (const { id, t } of M) {
   const ix = [], dl = []; let mx = 1e-6; for (let i = 0; i < n; i++) { const d = t.get(vid[i]); if (d && Math.hypot(...d) > 0.0016) { ix.push(i); dl.push(...d); for (const v of d) mx = Math.max(mx, Math.abs(v)); } }

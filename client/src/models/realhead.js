@@ -8,20 +8,22 @@ export const headReady = () => !!D;
 export const headData = () => D;
 export function parseHead(buf) {
   const n = new DataView(buf).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o = 4 + n, at = (T, [p, c]) => new T(buf, o + p, c);
-  const d = { n: m.n, quads: m.quads, loops: m.loops, uv: at(Uint16Array, m.uv), kind: at(Uint8Array, m.kind), idx: at(Uint16Array, m.idx), weld: at(Uint16Array, m.weld), base: {}, eye: m.eye, ao: { f: at(Uint8Array, m.ao.f), m: at(Uint8Array, m.ao.m) }, morphs: {} };
+  const d = { n: m.n, quads: m.quads, loops: m.loops, uv: at(Uint16Array, m.uv), kind: at(Uint8Array, m.kind), idx: at(Uint16Array, m.idx), weld: at(Uint16Array, m.weld), low: m.low.map((l) => at(Uint16Array, l)), base: {}, eye: m.eye, ao: { f: at(Uint8Array, m.ao.f), m: at(Uint8Array, m.ao.m) }, morphs: {} };
   for (const q in m.base) d.base[q] = Float32Array.from(at(Int16Array, m.base[q]), (v) => v / m.ps);
   for (const k in m.morphs) { const x = m.morphs[k]; d.morphs[k] = { i: at(Uint16Array, x.i), d: at(Int8Array, x.d), s: x.s, e: x.e }; }
   return d;
 }
-export const loadHead = (url = './head.bin') => (wait ||= fetch(url).then((r) => { if (!r.ok) throw new Error('head ' + r.status); return r.arrayBuffer(); }).then((b) => (D = parseHead(b))).catch((e) => { wait = null; throw e; }));
+const FILE = new URL('./head.bin', import.meta.url).href;
+export const loadHead = (url = FILE) => (wait ||= fetch(url).then((r) => { if (!r.ok) throw new Error('head ' + r.status); return r.arrayBuffer(); }).then((b) => (D = parseHead(b))).catch((e) => { wait = null; throw e; }));
 
 // 바탕에 변형을 더한 정점 자리와 눈알 [왼쪽 x y z r, 오른쪽 x y z r]. w: { 변형 이름: 세기 }
 export function shapeHead(fem, w) {
   const q = fem ? 'f' : 'm', P = D.base[q].slice(), eye = D.eye[q].slice();
-  for (const k in w) if (k !== 'sex') addMorph(P, eye, D.morphs[k] || D.morphs[k + q] || local(k), w[k]);
+  for (const k in w) if (k !== 'sex') addMorph(P, eye, morphOf(k, fem), w[k]);
   if (w.sex) { const O = D.base[fem ? 'm' : 'f'], B = D.base[q], e = D.eye[fem ? 'm' : 'f'], b = D.eye[q], t = w.sex; for (let i = 0; i < P.length; i++) P[i] += (O[i] - B[i]) * t; for (let i = 0; i < 8; i++) eye[i] += (e[i] - b[i]) * t; }
   return { P, eye };
 }
+export const morphOf = (k, fem) => D.morphs[k] || D.morphs[k + (fem ? 'f' : 'm')] || local(k);
 // ---- 자료에 없는 변형: 한 자리를 부드럽게 옮기거나(m) 그 둘레의 너비를 바꾼다(s). [자리 x y z, 미치는 넓이, 옮김]. 왼쪽 것을 오른쪽에 되비춘다
 //   one: 한쪽만(+ 는 왼쪽), eye: 눈알을 함께 옮긴다, lid: 눈 가장자리까지 옮긴다(보통은 눈 둘레를 비켜 간다)
 const LOC = {

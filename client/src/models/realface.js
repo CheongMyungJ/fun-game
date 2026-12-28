@@ -22,17 +22,28 @@ function frame() {
     // 눈꺼풀 안쪽에서 눈알까지 메우는 살
     const k0 = n + EN * 2 + LN * 2 + e * KN, lp = D.loops[e ? 'eyeR' : 'eyeL']; for (let i = 0; i < KN; i++) { const a = lp[i], b = lp[(i + 1) % KN], v = k0 + i, w = k0 + ((i + 1) % KN); uv[v * 2] = CELL.lid[0]; uv[v * 2 + 1] = CELL.lid[1]; idx.push(a, b, w, a, w, v, a, w, b, a, v, w); }
   }
-  return (W = { n, N, uv, face, cap, idx: Uint16Array.from(idx) });
+  // 멀리서 볼 때: 살은 자료의 성긴 면, 눈알은 고리와 칸을 건너뛴다. 가운데 것은 속눈썹까지, 가장 성긴 것은 눈알만
+  const lows = D.low.map((l, m) => {
+    const out = Array.from(l), rs = m ? [4, 11] : [2, 4, 7, 11], st = m ? 2 : 1; for (let e = 0; e < 2; e++) { const o = n + e * EN, at = (r, s) => o + 1 + (r - 1) * SEG + (s % SEG); for (let s = 0; s < SEG; s += st) { out.push(o, at(rs[0], s), at(rs[0], s + st)); for (let r = 1; r < rs.length; r++) out.push(at(rs[r - 1], s), at(rs[r], s), at(rs[r], s + st), at(rs[r - 1], s), at(rs[r], s + st), at(rs[r - 1], s + st)); } }
+    if (!m) { const a = headIndex().length + EN * 0, eye = SEG * 3 + (RINGS - 1) * SEG * 6, per = eye + LM * (LR - 1) * 12 + KN * 12; for (let e = 0; e < 2; e++) out.push(...idx.slice(a + e * per + eye, a + (e + 1) * per)); }
+    return new THREE.BufferAttribute(Uint16Array.from(out), 1);
+  });
+  return (W = { n, N, uv, face, cap, idx: Uint16Array.from(idx), uvA: new THREE.BufferAttribute(uv, 2), faceA: new THREE.BufferAttribute(face, 3), levels: [new THREE.BufferAttribute(Uint16Array.from(idx), 1), ...lows] });
 }
 // 다문 입: 위아래 입술 안쪽 고리의 틈을 메운다. 벌린 표정은 이 위에 더한다
+let PAIRS = null;
+function lipPairs() {
+  if (PAIRS) return PAIRS; const R = layout().rays.lips, m = R.length, B = headData().base.f, x = (i) => B[R[i][0] * 3], y = (i) => B[R[i][5] * 3 + 1]; let best = 1e9, s = 0; for (let q = 0; q < m; q++) { let e = 0; for (let i = 0; i < m; i++) e += Math.abs(x(i) - x((q - i + m) % m)); if (e < best) { best = e; s = q; } }
+  PAIRS = []; for (let i = 0; i < m; i++) { const j = (s - i + m) % m; if (i !== j && y(i) > y(j)) PAIRS.push([i, j]); } return PAIRS;
+}
 export function seal(P, k = 1) {
   const R = layout().rays.lips, m = R.length, F = [1, 1, 0.82, 0.55, 0.3, 0.12];
-  for (let i = 1; i < m / 2; i++) { const a = R[i], b = R[(m - i) % m], ya = Math.min(P[a[0] * 3 + 1], P[a[1] * 3 + 1], P[a[2] * 3 + 1]), yb = Math.max(P[b[0] * 3 + 1], P[b[1] * 3 + 1], P[b[2] * 3 + 1]), gap = (ya - yb + 0.013) * k; if (gap <= 0) continue; F.forEach((f, j) => { P[a[j] * 3 + 1] -= gap * 0.5 * f; P[b[j] * 3 + 1] += gap * 0.5 * f; }); }
+  for (const [i, j] of lipPairs()) { const a = R[i], b = R[j], ya = Math.min(P[a[0] * 3 + 1], P[a[1] * 3 + 1], P[a[2] * 3 + 1]), yb = Math.max(P[b[0] * 3 + 1], P[b[1] * 3 + 1], P[b[2] * 3 + 1]), gap = (ya - yb + 0.013) * k; if (gap <= 0) continue; F.forEach((f, j) => { P[a[j] * 3 + 1] -= gap * 0.5 * f; P[b[j] * 3 + 1] += gap * 0.5 * f; }); }
 }
-// 머리 정점 P 와 눈알 eye 로 전체 정점과 법선을 채운다. o: { lash 길이, lashUp 말림 }
+// 머리 정점 P 와 눈알 eye 로 전체 정점과 법선을 채운다. o: { lash 길이, open 이미 다문 입에 표정을 더한 것 }
 export function fillFace(P, eye, o, pos, nor) {
-  const { n, cap } = frame(), T = layout(); seal(P); const hn = headNormals(P); pos.set(P); nor.set(hn);
-  for (let i = D0().quads[2] * 4; i < D0().quads[3] * 4; i++) { const v = D0().idx[i] * 3; if (pos[v + 2] === P[v + 2]) pos[v + 2] -= 0.1; }         // 이는 조금 안쪽에
+  const { n, cap } = frame(), T = layout(); if (!o.open) seal(P); const hn = headNormals(P); pos.set(P); nor.set(hn);
+  for (let i = D0().quads[2] * 4; i < D0().quads[3] * 4; i++) { const v = D0().idx[i] * 3; if (pos[v + 2] === P[v + 2]) { pos[v + 2] -= 0.055; if (!(D0().base.f[v + 1] < -0.4)) pos[v + 1] -= 0.05; } }         // 이는 조금 안쪽에, 윗니는 입술 아래로 조금 내려오게
   for (let e = 0; e < 2; e++) {
     const [x, y, z, r] = eye.slice(e * 4, e * 4 + 4), b = n + e * EN;
     cap.forEach(([t, a], i) => { const nx = Math.sin(t) * Math.cos(a), ny = Math.sin(t) * Math.sin(a), nz = Math.cos(t), k = r * (1 + 0.035 * ss(0.62, 0.2, t)), v = (b + i) * 3; pos[v] = x + nx * k; pos[v + 1] = y + ny * k; pos[v + 2] = z + nz * k; nor[v] = nx; nor[v + 1] = ny; nor[v + 2] = nz; });
@@ -48,7 +59,7 @@ export function fillFace(P, eye, o, pos, nor) {
 // 정점 색 = 그늘(막힌 곳은 붉고 어둡게). 눈알은 윗눈꺼풀 아래가 그늘진다
 function shadeColors(fem, tint) {
   const { n, N, cap } = frame(), D = headData(), A = D.ao[fem ? 'f' : 'm'], c = new Float32Array(N * 3).fill(1), k = tint || [0.34, 0.1, 0.075];
-  for (let i = 0; i < n; i++) { const a = D.kind[i] ? 0.28 : clamp((A[i] / 255 - 0.12) / 0.8) ** 0.85; for (let j = 0; j < 3; j++) c[i * 3 + j] = lerp(k[j], 1, a); }
+  for (let i = 0; i < n; i++) { const a = D.kind[i] === 2 ? lerp(0.5, 0.94, ss(-0.05, 0.26, D.base.f[i * 3 + 2])) : D.kind[i] ? 0.28 : clamp((A[i] / 255 - 0.12) / 0.8) ** 0.85; for (let j = 0; j < 3; j++) c[i * 3 + j] = lerp(k[j], 1, a); }
   for (let e = 0; e < 2; e++) cap.forEach(([t, a], i) => { const y = Math.sin(t) * Math.sin(a), x = Math.abs(Math.sin(t) * Math.cos(a)), s = lerp(1, 0.3, ss(-0.05, 0.42, y)) * lerp(1, 0.72, ss(0.55, 0.95, x)) * lerp(1, 0.85, ss(-0.25, -0.6, y)), v = (n + e * EN + i) * 3; c[v] = s; c[v + 1] = s * lerp(0.94, 1, s); c[v + 2] = s * lerp(0.94, 1, s); });
   return c;
 }

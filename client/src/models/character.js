@@ -13,6 +13,7 @@ import { parseLook } from '@shared/looks.js';
 import { parseFace, defaultFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
 import { holdFace, dropFace } from './face.js';
+import { headReady } from './realhead.js';
 import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from './second.js';
 import { MU_LOOK, MU_ACTIONS } from './mudangmoves.js';
 import { armsOf, armTrack, ArmSpring, poseArms, gripAt, gripLeft } from './arms.js';
@@ -1167,7 +1168,7 @@ let useClock = 0;
 function trimBodies() {
   const idle = [...bodyCache].filter(([, b]) => !b.refs && !b.keep).sort((a, b) => b[1].used - a[1].used);
   for (const [key, b] of [...idle.filter(([, b]) => b.solo), ...idle.filter(([, b]) => !b.solo).slice(KEEP_IDLE)]) {
-    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); dropFace(b.face);
+    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); dropFace(b.face); b.real?.dispose();
     bodyCache.delete(key);
   }
 }
@@ -1513,7 +1514,7 @@ const lookOf = (look, weaponTier) => { const L = parseLook(typeof look === 'stri
 // 키는 몸을 통째로 늘이고 줄일 뿐이라 몸을 새로 만들지 않는다
 const shapeCode = (fc) => (fc ? fc[0] + '_' + fc.slice(2) : '');
 // 무기와 키를 뺀 겉모습이 같으면 같은 몸을 쓴다
-const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc), L.dye].join(':');
+const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc), L.dye].join(':') + (headReady() ? '' : ':early');
 
 // 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
 export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look))); }
@@ -1521,11 +1522,11 @@ export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bo
 export function sameBody(model, look, seed = 0, fine = 0) { const L = lookOf(look); return model.body?.key === bodyKey(model.classId, variantOf(seed), L) + (fine ? ':fine' : '') && model.scale === scaleOf(parseFace(L.fc)); }
 
 // 꾸미기 화면에서 얼굴을 빚는 동안: 몸을 새로 짓지 않고 머리통과 얼굴 그림만 고친다. model 은 solo 로 만든 것이어야 한다
-export function reface(model, look, seed = 0) {
+export function reface(model, look, seed = 0, live = false) {
   const L = lookOf(look), def = CLASS_LOOK[model.classId], fc = parseFace(L.fc);
   if (!fc || !/:solo/.test(model.body?.key)) return false;
   const spec = dressSpec({ ...def, spec: applyFace({ ...def.spec }, fc) }, L, model.classId); spec.skin ||= SKINS[variantOf(seed)]; spec.fine = model.body.fine;
-  refaceBody(model.body, spec); model.body.key = model.body.key.replace(/:solo.*$/, '') + ':solo' + ++soloNo;
+  if (!refaceBody(model.body, spec, live)) return false; model.real?.refresh(); model.body.key = model.body.key.replace(/:solo.*$/, '') + ':solo' + ++soloNo;
   return true;
 }
 let soloNo = 0;

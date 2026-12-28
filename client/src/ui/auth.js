@@ -9,7 +9,8 @@ import { USER_RE, NAME_RE } from '@shared/protocol.js';
 import { h } from './dom.js';
 import { mark } from './marks.js';
 import { skillArt } from './skillart.js';
-import { openFaceRoom, startCode } from './facedit.js';
+import { openFaceRoom } from './facedit.js';
+import { encodeFace, firstFace } from '@shared/face.js';
 import { lookString, BARE } from '@shared/looks.js';
 import { strHash } from '../models/util.js';
 import { showRecovery } from './account.js';
@@ -275,7 +276,7 @@ function showFace(chars, cls) {
   const seed = strHash(cls), wear = (body, back) => (code, bare) => `1.${bare ? BARE : ''}.${bare ? BARE : ''}.${body}.${back}...` + code;
   setStage(h('div', { class: 'auth-wide' }));
   openFaceRoom({
-    classId: cls, seed, code: startCode(cls, seed), draft: 'new.' + cls, title: `${CLASSES[cls].name} 꾸미기`, done: '이름 짓기',
+    classId: cls, seed, code: encodeFace(firstFace(cls)), draft: 'new.' + cls, title: `${CLASSES[cls].name} 꾸미기`, done: '이름 짓기',
     look: (code, bare) => lookString({ weapon: { id: null } }, bare ? { sel: { head: BARE, face: BARE } } : null, code),
     clothes: [['첫 옷', (code, bare) => lookString({ weapon: { id: null } }, bare ? { sel: { head: BARE, face: BARE } } : null, code)], ['넷째 단계', wear(4, 4)], ['일곱째 단계', wear(7, 7)], ['열째 단계', wear(10, 10)]],
     back: () => showCreate(chars, cls), ok: (code, room) => nameIt(room, cls, code),

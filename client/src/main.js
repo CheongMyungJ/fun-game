@@ -13,6 +13,7 @@ import { showOverlay } from './ui/overlay.js';
 import { uiIcon } from './ui/icons.js';
 import { watchErrors, reportError } from './report.js';
 import { wakeServer, alive } from './wake.js';
+import { loadHead } from './models/realhead.js';
 import { registerWorker, updateIfNew, takeResume, markResume } from './version.js';
 
 const loading = document.getElementById('loading');
@@ -76,7 +77,10 @@ async function main() {
   try {
     game = new Game(document.getElementById('game-canvas'), document.getElementById('ui'));
     window.__game = game; game.open = openPanel; game.net = net; game.state = state;
+    // 얼굴 바탕은 세계를 그리는 동안 함께 받는다. 너무 늦으면 기다리지 않고 옛 결의 얼굴로 연다
+    const faces = loadHead().catch((e) => { console.warn('얼굴 바탕을 받지 못함', e); reportError('얼굴 바탕: ' + e.message, e.stack, 'init'); });
     await game.init((p) => { loadingBar.style.width = Math.round(p * 100) + '%'; });
+    await Promise.race([faces, new Promise((r) => setTimeout(r, 15000))]);
   } catch (e) {
     console.error(e);
     reportError(e.message, e.stack, 'init');

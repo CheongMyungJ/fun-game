@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createCharacter } from '../models/character.js';
 import { strHash } from '../models/util.js';
 import { CLASSES } from '@shared/classes.js';
+import { encodeFace, firstFace } from '@shared/face.js';
 import { Studio, makeRenderer } from './studio.js';
 
 let renderer = null, studio = null;
@@ -24,7 +25,7 @@ function modelFor(t) {
   if (models[t.key]) return models[t.key];
   const { classId, look, name } = t;
   let m = null;
-  try { m = createCharacter(look != null ? { classId, look, seed: strHash(name) } : { classId, weaponTier: 3, seed: 7 }); } catch (e) { console.error('미리보기 모델 실패', t.key, e); return null; }
+  try { m = createCharacter(look != null ? { classId, look, seed: strHash(name) } : { classId, look: '3.......' + encodeFace(firstFace(classId)), seed: 7 }); } catch (e) { console.error('미리보기 모델 실패', t.key, e); return null; }
   m.group.visible = false;
   studio.scene.add(m.group);
   models[t.key] = m;
