@@ -4,3 +4,5 @@ data/
 *.log
 .DS_Store
 __pycache__/
+# 만화풍 시안의 얼굴 바탕(CC0 표본, 하나에 15MB 남짓)은 저장소에 넣지 않는다
+client/dev/toon/*.glb
