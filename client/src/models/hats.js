@@ -97,12 +97,14 @@ export function headRing(B, ctx, e, de, h, q, color) {
 
 // 옛 두상에 맞춰 지은 모자를 지금 두상의 너비에 맞게 좁힌다. from: 모자를 만들기 전의 B.geos 길이
 export function fitHat(B, from, ctx, wide = 1) {
-  const kx = ctx.sk.W[0] * 1.075 * wide, kz = 0.985, z0 = ctx.headW[2] + ctx.hc[2], ix = B.rig.index;
+  const kx = ctx.sk.W[0] * 1.075 * wide, kz = 0.985, z0 = ctx.headW[2] + ctx.hc[2], ix = B.rig.index, y0 = ctx.headW[1] + ctx.hc[1], R = ctx.d.headR;
+  // 뒤통수: 두상이 뒤로 나온 만큼 모자 뒤도 물린다
+  let far = 0; for (const e of [0, 12, 24, 36]) { const q = headPt(ctx, Math.PI, e * D2R, 1); far = Math.max(far, -q[2] / Math.cos(e * D2R) / R); } const kb = ctx.sk.map ? Math.max(kz, (far + 0.12) / 1.13) : kz;
   for (const g of B.geos.slice(from)) {
     const b = g.attributes.skinIndex.getX(0);
     if (b !== ix.head && b !== ix.veil) continue;
     const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) * kx); p.setZ(i, z0 + (p.getZ(i) - z0) * kz); }
+    for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) * kx); const z = p.getZ(i) - z0; p.setZ(i, z0 + z * (z < 0 ? kz + (kb - kz) * Math.min(1, -z / (0.6 * R)) : kz)); }
   }
 }
 

@@ -5,6 +5,8 @@ import { RING, RING_GATE, SEAT, ringAt } from '@shared/ring.js';
 import { hash2 } from '@shared/noise.js';
 import { createCharacter } from '../models/character.js';
 import { makeToon, makeOutline, outlineGeometry } from '../models/util.js';
+import { PLAIN_UV } from '../models/face.js';
+import { fleshMaterial } from '../models/realface.js';
 import { thin } from '../models/bank.js';
 import { coarse } from '../models/simplify.js';
 
@@ -57,12 +59,22 @@ function freeze(mesh, skeleton) {
 export function sit(npc, seed) {
   const m = createCharacter({ npcLook: npc, seed }), src = m.mesh.geometry, I = m.I;
   m._stow?.(true); m.setSit({ h: 0.02, low: true, easy: true }); for (let i = 0; i < 5; i++) m.update(0.05);
-  const g = new THREE.BufferGeometry(), [p, n] = freeze(m.mesh, m.skeleton);
+  const g = new THREE.BufferGeometry(), [p, n] = freeze(m.mesh, m.skeleton), h1 = m.real && freeze(m.real.mesh, m.skeleton);
   for (const [s, k] of [[1, 'L'], [-1, 'R']]) { m.bones[I['arm' + k]].rotation.set(-0.35, 0, s * 2.62); m.bones[I['fore' + k]].rotation.set(-0.35, 0, s * -0.12); m.bones[I['hand' + k]].rotation.set(0, 0, 0); } m.bones[I.head].rotation.x -= 0.14; m.bones[I.spine].rotation.x -= 0.05;
-  const [p2, n2] = freeze(m.mesh, m.skeleton);
+  const [p2, n2] = freeze(m.mesh, m.skeleton), h2 = m.real && freeze(m.real.mesh, m.skeleton);
   for (const [k, a] of [['position', p], ['normal', n], ['aUp', p2], ['aUpN', n2]]) g.setAttribute(k, new THREE.BufferAttribute(a, 3));
   for (const k of ['color', 'uv']) if (src.attributes[k]) g.setAttribute(k, new THREE.BufferAttribute(src.attributes[k].array.slice(), src.attributes[k].itemSize, src.attributes[k].normalized));
-  g.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1)); return { m, g };
+  g.setIndex(new THREE.BufferAttribute(src.index.array.slice(), 1));
+  // 구운 옷은 먼 데서 결이 보이지 않으니 빛깔만 남긴다
+  { const u = g.attributes.uv; if (u) for (let i = 0; i < u.count; i++) if (u.getX(i) > 1.5) u.setXY(i, ...PLAIN_UV); }
+  return { m, g, head: h1 && face(m.real, h1, h2) };
+}
+// 얼굴: 가장 성긴 면에 쓰는 점만 추려, 앉은 모습과 치켜든 모습을 함께 담는다
+function face(real, [p, n], [p2, n2]) {
+  const src = real.geo, idx = real.head.F.levels[2], map = new Map(), order = [], ix = []; for (let i = 0; i < idx.count; i++) { const e = idx.getX(i); let k = map.get(e); if (k === undefined) { map.set(e, k = order.length); order.push(e); } ix.push(k); }
+  const g = new THREE.BufferGeometry(), pick = (a, size, norm) => { const out = new a.constructor(order.length * size); order.forEach((e, i) => { for (let k = 0; k < size; k++) out[i * size + k] = a[e * size + k]; }); return new THREE.BufferAttribute(out, size, norm); };
+  for (const [k, a] of [['position', p], ['normal', n], ['aUp', p2], ['aUpN', n2]]) g.setAttribute(k, pick(a, 3)); for (const k of ['uv', 'color', 'aFace']) { const a = src.attributes[k]; if (a) g.setAttribute(k, pick(a.array, a.itemSize, a.normalized)); }
+  for (const k of ['aBlink', 'aExpr']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(order.length * 3), 3)); g.setIndex(ix); return g;
 }
 // 멀리서 볼 만큼만 남기기: 얼굴·살·머리·옷감 그림의 경계(face.js 의 그림판)는 지키고, 작은 부스러기는 버린다
 export const THIN = { weld: true, err: 0.05, col: 0.03, passes: 30, crumb: 0.12, uv: [0.334, 0.2918, 0.146, 0.021] };
@@ -88,7 +100,7 @@ export class Crowd {
     const id = (this.n = (this.n || 0) + 1); this.wait.add(id); thin(geo, { ...THIN, target }).then((g) => { this.wait.delete(id); done(g || coarse(geo, 0.055)); });
   }
   _make({ look: [npc, seed], list }) {
-    const quality = this.quality, [, , tris, line] = Q[quality] || Q.mid, u = this.u, { m, g } = sit(npc, seed); this.keep.push(m);       // 얼굴 그림을 붙들어 둔다
+    const quality = this.quality, [, , tris, line] = Q[quality] || Q.mid, u = this.u, { m, g, head } = sit(npc, seed); this.keep.push(m);       // 얼굴 그림을 붙들어 둔다
     this._thin(g, tris, (t) => {
       if (quality !== this.quality) return;
       const who = new Float32Array(list.length * 2); list.forEach((e, i) => { who[i * 2] = e.ph; who[i * 2 + 1] = e.ord; }); t.setAttribute('aWho', new THREE.InstancedBufferAttribute(who, 2));
@@ -97,6 +109,7 @@ export class Crowd {
         o.instanceMatrix.needsUpdate = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(RING.x, RING.h + 1, RING.z), 24); this.group.add(o); this.own.push(o); return o;
       };
       const map = m.material.map, body = put(t, dress(makeToon({ wx: false, ...(map ? { map } : null) }), u, ':cw')); body.receiveShadow = true; body.castShadow = quality === 'high';
+      if (head) { head.setAttribute('aWho', t.attributes.aWho); const f = fleshMaterial(m.real.head.sheet.tex), q = m.real.mat.userData; f.userData.look.value.set(0, 0, q.look.value.z, 1); f.side = m.real.mat.side; put(head, dress(f, u, ':cw')).receiveShadow = true; }
       if (line) { const ol = outlineGeometry(t); for (const k of ['aUp', 'aUpN', 'aWho']) ol.setAttribute(k, t.attributes[k]); put(ol, dress(makeOutline(0.011, map), u, ':cw')).userData.outline = true; }
     });
   }

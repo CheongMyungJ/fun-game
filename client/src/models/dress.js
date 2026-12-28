@@ -1,4 +1,5 @@
 // 구운 옷(wear.js)으로 차림을 짓는다. buildBody(body.js)가 부르며, 장식(outfits.js 들)이 쓰는 겉면(ctx.torso·legs·arms·coat·skirt)도 여기서 만든다
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 import { Fit } from './wear.js';
 import { shade, mix, colRGB } from './util.js';
 const SIDES = [['L', 1], ['R', -1]], CLOTH = 0.2, SILK = 0.4, HIDE = 0.6, LACQ = 0.8, METAL = 1;
@@ -10,20 +11,18 @@ export function dress(B, ctx, o) {
   const top = s.coat, silk = s.fabric === 'silk' ? SILK : CLOTH, skin = s.skin, far = !!s.far, put = (name, q) => fit.put(B, name, { far, ...q }), both = (name, q) => { for (const [Ln, sx] of SIDES) put(name + 'L', { ...(typeof q === 'function' ? q(Ln, sx) : q), mirror: sx < 0 }); };
   const kind = (Ln) => (typeof s.sleeve === 'object' ? s.sleeve[Ln] : s.sleeve) || 'narrow', long = s.coatLen > 0.5, skirt = !!s.skirt, [belt0, belt1] = fit.belt;
 
-  const hemY = fem ? 1.243 : 1.28, up = 0, short = skirt ? { y: 1, at: [hemY - 0.006], col: [null, true] } : null;
+  const hemY = fem ? 1.243 : 1.28, up = 0, plate = s.plate && !skirt ? { y: 1, at: [fit.refY(L.yC + s.plate) + 0.004], col: [null, true] } : null, short = skirt ? { y: 1, at: [hemY - 0.006], col: [null, true] } : plate;
   // ---- 저고리와 소매. x: 0 몸통, 0~0.5 위팔, 0.5~1 아래팔
-  const cutAt = (k) => (k === 'wide' ? 0.22 : 2), st = s.stripes, armCol = (k) => (k === 'striped' ? [[0.16, ...st.map((_, i) => lerp(0.16, 0.8, (i + 1) / st.length)).slice(0, -1)], [true, ...st]] : k === 'bare' ? [[0.112, 0.13], [true, shade(top, -0.07), null]] : [[cutAt(k)], [true, null]]), neck = s.collar && s.trim ? (fem ? 0.084 : 0.09) : 0;
-  { const kl = kind('L'), kr = kind('R'); for (const [half, k] of kl === kr ? [[0, kl]] : [[1, kl], [-1, kr]]) { const [at, col] = armCol(k); put('top', { col: top, trim: s.pattern || top2, mat: silk, half, layer: up, bands: { arm: 1, from: skirt ? hemY : 0, neck, at: [0, ...at], col: [null, ...col] } }); }
-    put('ridge', { col: top, trim: top, mat: silk, line: false, layer: up }); }
+  const cutAt = (k) => (k === 'wide' ? 0.22 : 2), st = s.stripes, armCol = (k) => (k === 'striped' ? [[0.16, ...st.map((_, i) => lerp(0.16, 0.8, (i + 1) / st.length)).slice(0, -1)], [true, ...st]] : k === 'bare' ? [[0.112, 0.13], [true, shade(top, -0.07), null]] : [[cutAt(k)], [true, null]]);
+  { const kl = kind('L'), kr = kind('R'); for (const [half, k] of kl === kr ? [[0, kl]] : [[1, kl], [-1, kr]]) { const [at, col] = armCol(k); put('top', { col: top, trim: s.pattern || top2, mat: silk, half, layer: up, bands: { arm: 1, from: skirt ? hemY : 0, at: [0, ...at], col: [null, ...col] } }); } }
   // ---- 목과 가슴께 살, 속저고리, 깃, 동정
   { const nr = 0.047 * F.nk * (PT.neck || 1) * 0.8, cz = -0.04; part(null); put('throat', { col: skin, plain: true, line: false, map: (p) => { const t = smooth((p.y - L.yN + 0.05) / 0.045); if (t <= 0) return; const z = p.z - cz, l = Math.hypot(p.x, z) || 1, r = lerp(l, Math.min(l, nr), t); p.x *= r / l; p.z = cz + (z * r) / l; if (p.y > L.yN) p.y = L.yN + (p.y - L.yN) * 0.3; } }); }
   part('body');
   if (s.collar && s.trim) {
     const dj = s.dongjeong === undefined ? '#fbfaf5' : s.dongjeong, c = s.trim, q = { mat: silk, line: false, bands: short };
-    if (s.collar !== 'round') { put('inner2', { col: '#e9e6de', ...q, layer: up + 1 }); put('inner', { col: '#f4f1ea', ...q, layer: up + 1.2 }); }
-    put('collar2', { col: shade(c, -0.04), trim: s.trim2 || c, ...q, layer: up + 1.7 }); put('collar', { col: c, trim: s.trim2 || c, ...q, layer: up + 2.4 });
-    if (dj) { put('dong2', { col: shade(dj, -0.03), ...q, layer: up + 2.1 }); put('dong', { col: dj, ...q, layer: up + 3 }); }
-  } else { put('inner2', { col: s.trim || shade(top, 0.06), mat: CLOTH, line: false, bands: short, layer: up + 1.6 }); put('inner', { col: s.trim || shade(top, 0.08), mat: CLOTH, line: false, bands: short, layer: up + 2.2 }); }
+    if (s.collar !== 'round') put('inner', { col: '#f4f1ea', ...q, layer: up + 1.2 });
+    put('collar', { col: c, trim: s.trim2 || c, ...q, layer: up + 2.4 }); if (dj) put('dong', { col: dj, ...q, layer: up + 3 });
+  } else put('inner', { col: s.trim || shade(top, 0.08), mat: CLOTH, line: false, bands: short, layer: up + 2.2 });
   if (s.ribbon) { B.layer = 5; ribbon(B, ctx); B.layer = 0; }
 
   // ---- 바지와 신
@@ -63,7 +62,7 @@ export function dress(B, ctx, o) {
     ctx.coat = fit.surf(name, { warp, off, skin: skn });
   }
   // ---- 허리띠와 늘어진 끈
-  if (s.sash) {
+  if (s.sash && !skirt) {         // 치마는 저고리 바로 밑에서 여미므로 허리띠를 매지 않는다
     put('sash', { col: s.sash, trim: shade(s.sash, 0.08), mat: SILK, layer: 4.2 });
     if (s.belt) put('belt', { col: s.belt, trim: shade(s.belt, 0.1), mat: HIDE, layer: 5 });
     if (s.brass) put('brass', { col: s.brass, trim: shade(s.brass, 0.12), mat: METAL, layer: 5.5 });
@@ -74,7 +73,9 @@ export function dress(B, ctx, o) {
     const k = kind(Ln), mirror = sx < 0; part('body');
     if (k === 'bare') { ctx.arms[Ln] = bareArm(B, ctx, Ln, sx, 0.94 * PT.arm); continue; }
     if (k === 'wide') {
-            put('wide', { line: false, col: top, trim: s.cuff || s.trim || top2, mat: silk, mirror, src: (v) => fit.join(v, 0.22, 0.42), skin: (p, x) => (x > 0.02 ? { ['sleeve' + Ln]: smooth(x) * 0.9, ['fore' + Ln]: 1 - smooth(x) * 0.9 } : null), bands: st ? { y: 1, at: st.slice(1).map((_, i) => lerp(0.93, 1.24, (i + 1) / st.length)), col: [...st].reverse() } : null });
+      put('wide', { line: false, col: top, trim: s.cuff || s.trim || top2, mat: silk, mirror, src: (v) => fit.join(v, 0.22, 0.42), skin: (p, x) => (x > 0.02 ? { ['sleeve' + Ln]: smooth(x) * 0.9, ['fore' + Ln]: 1 - smooth(x) * 0.9 } : null), bands: st ? { y: 1, at: st.slice(1).map((_, i) => lerp(0.93, 1.24, (i + 1) / st.length)), col: [...st].reverse() } : null });
+      // 짧은 덧소매의 끝동: 저고리 소매가 끝나는 자리를 두른다
+      cuffRing(B, ctx, sx, 0.22, 0.017, s.armband || s.trim || top2, silk);
     } else if (k !== 'striped') {
       const br = s.bracer || top2, plain = s.bracer === top || s.bracer === undefined;
       put('bracerL', { col: br, trim: s.bracerTrim || shade(br, 0.12), mat: plain ? CLOTH : HIDE, mirror, layer: 1.2 }); if (!plain) put('strapL', { col: s.bracerTrim || shade(br, -0.1), trim: s.bracerTrim || shade(br, 0.2), mat: HIDE, mirror, line: false, layer: 1.8 });
@@ -84,6 +85,14 @@ export function dress(B, ctx, o) {
   }
   if (s.lam) for (const Ln of [].concat(s.lam.side || ['L', 'R'])) { const mirror = Ln === 'R'; put('lamL', { col: s.lam.col, trim: s.lam.cord || '#c23a32', mat: s.lam.metal ? METAL : LACQ, mirror }); put('yokeL', { col: s.lam.yoke || shade(s.lam.col, -0.04), trim: s.lam.cord || '#c23a32', mat: HIDE, mirror }); }
   ctx.torso ||= fit.surf('torso'); ctx.overTop = (q) => put('top', { mat: silk, line: false, ...q });
+}
+// 위팔을 두르는 띠. at: 소매를 따라 잰 자리, h: 너비
+function cuffRing(B, ctx, sx, at, h, col, mat) {
+  const { fit, rig } = ctx, N = 40, q = new Vector3(), pos = [], idx = [], bone = 'arm' + (sx < 0 ? 'R' : 'L'), o = rig.world[rig.index[bone]];
+  const c0 = fit.sleeveAt(at), P = [[-0.5, 1.02], [-0.46, 1.075], [0, 1.09], [0.46, 1.085], [0.5, 1.03], [0.42, 0.9]];
+  for (let i = 0; i < N; i++) for (const [v, k] of P) { const e = c0(i / N, k, v * h, q); pos.push(e.x * sx - o.x, e.y - o.y, e.z - o.z); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < P.length - 1; j++) { const a = i * P.length + j, b = ((i + 1) % N) * P.length + j; sx > 0 ? idx.push(a, a + 1, b, a + 1, b + 1, b) : idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); B.mat = mat; B.add(g, col, { bone, line: false }); B.mat = 0;
 }
 // 긴 치마는 발목께까지 내려온다
 const skirtLen = (s, L) => { const l = s.skirtLen ?? 0.95; return Math.min(l > 0.8 ? 0.8 + (l - 0.8) * 1.9 : l, L.yC - 0.1); };

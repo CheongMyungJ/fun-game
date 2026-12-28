@@ -129,16 +129,29 @@ export class Fit {
     const J = this.J, f = (a, b) => { let d = 0, l = 0; const p = [Math.abs(x), y, z]; for (let i = 0; i < 3; i++) { d += (p[i] - a[i]) * (b[i] - a[i]); l += (b[i] - a[i]) ** 2; } return d / l; }, u = f(J.armL, J.foreL);
     return u < 1 ? Math.max(0, u * 0.5) : 0.5 + clamp(f(J.foreL, J.handL), 0, 1) * 0.5;
   }
-  // 소매 자락의 윗동을 저고리 소매의 겉면에 꼭 맞춘다. cut: 저고리 소매가 끝나는 자리(그 위는 살짝 안으로)
-  join(v, cut, end) {
-    const { at, u } = this.bend, NA = 24, NT = 24, T1 = 0.5; if (!this.arm) {
+  // 저고리 소매의 겉면을 팔을 따라 잰 반지름의 표
+  _sleeve() {
+    if (this.arm) return this.arm; const { at, u } = this.bend, NA = 24, NT = 24, T1 = 0.5;
+    {
       const S = D.surf.arm, src = this.fem ? S.pf : S.pm, e1 = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 0, 1)).normalize(), e2 = new THREE.Vector3().crossVectors(u, e1), R = new Float32Array(NA * NT), C = new Float32Array(NA * NT);
       for (let i = 0; i < S.n * D.na; i++) { const x = src[i * 3] / 16000, y = src[i * 3 + 1] / 16000, z = src[i * 3 + 2] / 16000, t = this.along(x, y, z); if (t > T1) continue; _s.set(x, y, z).sub(at); const h = _s.dot(u); _s.addScaledVector(u, -h); const a = (Math.atan2(_s.dot(e2), _s.dot(e1)) / (Math.PI * 2) + 1) % 1, k = Math.min(NT - 1, Math.round((t / T1) * (NT - 1))) * NA + (Math.floor(a * NA) % NA); R[k] += _s.length(); C[k]++; }
       const G = Float32Array.from(R, (r, k) => (C[k] ? r / C[k] : 0)); for (let q = 0; q < 6; q++) for (let j = 0; j < NT; j++) for (let i = 0; i < NA; i++) if (!G[j * NA + i]) { let s = 0, c = 0; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (b >= 0 && b < NT) { const g = G[b * NA + ((a + NA) % NA)]; if (g) { s += g; c++; } } if (c) G[j * NA + i] = s / c; }
-      this.arm = { G, e1, e2 };
+      this.arm = { G, e1, e2, at, u, NA, NT, T1 };
     }
-    const t = this.along(v.x, v.y, v.z); if (t > end) return; const { G, e1, e2 } = this.arm; _s.copy(v).sub(at); const h = _s.dot(u); _s.addScaledVector(u, -h); const r = _s.length() || 1, a = ((Math.atan2(_s.dot(e2), _s.dot(e1)) / (Math.PI * 2) + 1) % 1) * NA - 0.5, i = (Math.floor(a) + NA) % NA, f = a - Math.floor(a), b = clamp((t / T1) * (NT - 1), 0, NT - 1.001), j = Math.floor(b), g = b - j, q = (m) => lerp(G[m * NA + i], G[m * NA + ((i + 1) % NA)], f), R = lerp(q(j), q(j + 1), g);
-    const k = lerp(R * (t < cut ? 0.95 : 1), r, smooth((t - cut - 0.01) / (end - cut))); _s.multiplyScalar(k / r); v.copy(at).addScaledVector(u, h).add(_s);
+    return this.arm;
+  }
+  // 소매 겉면 위의 점을 주는 일. at: 소매를 따라 잰 자리. (바퀴 0~1, 배율, 팔을 따라 옮길 길이, 담을 곳) → 왼팔의 점
+  sleeveAt(t) {
+    const { G, e1, e2, at, u, NA, NT, T1 } = this._sleeve(), len = new THREE.Vector3(...this.J.foreL).distanceTo(new THREE.Vector3(...this.J.armL)), b = clamp((t / T1) * (NT - 1), 0, NT - 1.001), j = Math.floor(b), g = b - j;
+    const row = Array.from({ length: NA }, (_, i) => lerp(G[j * NA + i], G[(j + 1) * NA + i], g)), R = row.map((r, i) => Math.max(r, (row[(i + 1) % NA] + r + row[(i + NA - 1) % NA]) / 3));
+    return (w, k, dv, out) => { const a = w * NA - 0.5, i = (Math.floor(a) + NA) % NA, f = a - Math.floor(a), r = lerp(R[i], R[(i + 1) % NA], f) * k, q = w * Math.PI * 2; _u.copy(at).addScaledVector(u, t * 2 * len + dv).addScaledVector(e1, Math.cos(q) * r).addScaledVector(e2, Math.sin(q) * r); return this._shoulder(_u.x, _u.y, _u.z, 1, out); };
+  }
+  // 이 몸의 높이 → 기준 몸의 높이
+  refY(y) { let a = 0.5, b = 1.8; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (this.mapY(m) < y) a = m; else b = m; } return (a + b) / 2; }
+  // 소매 자락의 윗동을 저고리 소매 속으로 들인다. cut: 저고리 소매가 끝나는 자리
+  join(v, cut, end) {
+    const t = this.along(v.x, v.y, v.z); if (t > end) return; const { G, e1, e2, at, u, NA, NT, T1 } = this._sleeve(); _s.copy(v).sub(at); const h = _s.dot(u); _s.addScaledVector(u, -h); const r = _s.length() || 1, a = ((Math.atan2(_s.dot(e2), _s.dot(e1)) / (Math.PI * 2) + 1) % 1) * NA - 0.5, i = (Math.floor(a) + NA) % NA, f = a - Math.floor(a), b = clamp((t / T1) * (NT - 1), 0, NT - 1.001), j = Math.floor(b), g = b - j, q = (m) => lerp(G[m * NA + i], G[m * NA + ((i + 1) % NA)], f), R = lerp(q(j), q(j + 1), g);
+    const k = lerp(R * 0.88, r, smooth((t - cut - 0.02) / (end - cut))); _s.multiplyScalar(k / r); v.copy(at).addScaledVector(u, h).add(_s);
   }
   // 겉면 안으로 밀어 넣는 일(치마허리가 저고리 속에 들게). y0 위는 다, 아래로 len 만큼은 차츰
   within(S, y0, len, gap) {

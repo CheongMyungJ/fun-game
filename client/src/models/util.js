@@ -253,9 +253,10 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 // 구운 옷(wear.js): uv 의 가로가 2 를 넘는 곳. 그림 하나는 결(법선)과 그늘, 하나는 둘째 빛깔 자리·무늬·닳은 모서리. aTrim: 둘째 빛깔과 재질
 export const wearTex = { uWearN: { value: null }, uWearT: { value: null } };
 const WEAR_PARS = '\nvarying vec4 vTrim;\nuniform sampler2D uWearN, uWearT;\nfloat wrIn = 0.0, wrK = 1.0; vec4 wrN = vec4( 0.5, 0.5, 0.8, 1.0 ), wrT = vec4( 0.0 );';
+// 비스듬히 꺾인 주름에서 그림이 너무 뭉개지면 옆 조각의 빛깔이 번지므로, 뭉개는 정도(wrG)를 묶어 둔다
 const WEAR_MAP = `
 	wrIn = step( 1.5, vMapUv.x );
-	{ vec2 wrU = vec2( vMapUv.x - 2.0, vMapUv.y ); vec4 wrA = texture2D( uWearN, wrU ), wrB = texture2D( uWearT, wrU ), wrM = texture2D( map, vMapUv );
+	{ vec2 wrU = vec2( vMapUv.x - 2.0, vMapUv.y ), wrX = dFdx( wrU ), wrY = dFdy( wrU ); float wrG = min( 1.0, 0.003 / max( 1e-6, max( length( wrX ), length( wrY ) ) ) ); vec4 wrA = textureGrad( uWearN, wrU, wrX * wrG, wrY * wrG ), wrB = textureGrad( uWearT, wrU, wrX * wrG, wrY * wrG ), wrM = texture2D( map, vMapUv );
 	if ( wrIn > 0.5 ) { wrN = wrA; wrT = wrB; } else diffuseColor *= wrM; }`;
 const WEAR_COL = `
 	if ( wrIn > 0.5 ) {
@@ -293,7 +294,7 @@ const HAIR_COL = `
 		float hrC = vMapUv.x * 130.0 + sin( hrT * 5.0 ) * 0.3; float hrJ = floor( hrC );
 		hrB = mix( 0.5, mix( fract( sin( hrJ * 57.3 ) * 1375.85 ), fract( sin( ( hrJ + 1.0 ) * 57.3 ) * 1375.85 ), smoothstep( 0.0, 1.0, fract( hrC ) ) ), hrG );
 		float hrE = 0.72 + 0.34 * fract( sin( hrJ * 57.3 ) * 1375.85 ), hrQ = abs( fract( hrC ) - 0.5 ) * 2.0;
-		if ( hrT > 0.55 && hrG > 0.25 && hrQ > saturate( ( hrE - hrT ) * 5.0 ) + 0.02 ) discard;
+		if ( hrT > 0.55 && hrG > 0.66 && hrQ > saturate( ( hrE - hrT ) * 5.0 ) + 0.02 ) discard;
 		diffuseColor.rgb *= ( 0.7 + 0.34 * hrB + 0.26 * hrA ) * mix( 0.8, 1.0, smoothstep( 0.0, 0.25, hrT ) );
 	}`;
 // 올의 방향은 꼭짓점에 심어 둔 것(hair.js 의 combFlow)을 쓴다: 면마다 셈하면 윤기가 조각조각 끊긴다
@@ -313,6 +314,7 @@ const FLESH_SPEC = `vec3 flV = normalize( vViewPosition ), flL = directionalLigh
 			rimC += ( directionalLights[ 0 ].color * 0.35 + 0.35 ) * ( smoothstep( 0.993, 0.9965, flA ) + 0.05 * smoothstep( 0.985, 0.9995, flB ) ) * uLook.w;
 		}`;
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
+const centroid = (src, kind) => ['uv', 'color', 'normal'].reduce((q, k) => q.replace(`#include <${k}_pars_${kind}>`, THREE.ShaderChunk[`${k}_pars_${kind}`]), src).replace(/^(\s*)varying (vec\d) (vMapUv|vColor|vNormal|vTrim|vHair|vFace);/gm, '$1centroid varying $2 $3;');
 export function makeToon(opts = {}) {
   const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, flesh = false, soft = false, wear = false, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
@@ -356,6 +358,8 @@ export function makeToon(opts = {}) {
         .replace('#include <begin_vertex>', SWAY.replace('SWAY_K', (sway.k ?? 0.012).toFixed(4)).replace('SWAY_Y0', (sway.y0 ?? 1.2).toFixed(3)));
     }
   };
+  // 인물: 멀어서 실낱처럼 가늘어진 면은 화소 가운데가 면 밖으로 벗어나 법선·빛깔이 엉뚱하게 늘어난다(점처럼 튄다). 덮인 자리의 가운데에서 재게 한다
+  if (wear || flesh) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = centroid(sh.vertexShader, 'vertex'); sh.fragmentShader = centroid(sh.fragmentShader, 'fragment'); }; }
   const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (wx ? '' : ':nw') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
     + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0, detail.wear ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '') + (hue ? ':hu' : '') + (flesh ? ':fl' : '') + (soft ? ':so' + (rest.map ? 1 : 0) : '') + (wear ? ':wr' : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
@@ -414,7 +418,8 @@ export function makeOutline(thick = 0.008, map = null, bare = false, wear = fals
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.88, 0.76 ), uPaper );`);
   };
   if (bare) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n\tif ( vMapUv.x < 1.5 && vMapUv.y > ${HAIR_V[0].toFixed(5)} && vMapUv.y < ${HAIR_V[1].toFixed(5)} ) discard;`); }; }       // 사실체 머리카락에는 선을 두르지 않는다
-  if (wear) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '\tif ( vMapUv.x < 1.5 ) diffuseColor *= texture2D( map, vMapUv );'); }; }
+  // 구운 옷: 껍질을 눈에서 조금 물려, 옷 주름 사이로 선이 비집고 나오지 않고 겉테두리에만 남게 한다
+  if (wear) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + 0.012 / length( mvPosition.xyz ) ), 1.0 );'); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '\tif ( vMapUv.x < 1.5 ) diffuseColor *= texture2D( map, vMapUv );'); }; }
   m.customProgramCacheKey = () => 'outline' + (bare ? ':b' : '') + (wear ? ':w' : '');
   return m;
 }

@@ -223,11 +223,8 @@ export function buildBody(spec) {
   // ---- 목도리(두 가닥이 뒤로 날린다)
   if (s.scarf) {
     const sf = s.scarf, c = sf.color, c2 = sf.color2 || shade(c, 0.07), ch = X.chains.scarf;
-    B.sweep([
-      { p: [0, yN - 0.03, 0.004], rx: 0.07, rz: 0.066, col: shade(c, -0.05, 0.6), w: { chest: 1 } },
-      { p: [0, yN + 0.012, 0.008], rx: 0.066, rz: 0.064, col: c, w: { chest: 0.8, head: 0.2 } },
-      { p: [0, yN + 0.05, 0.012], rx: 0.055, rz: 0.056, col: c2, w: { chest: 0.6, head: 0.4 } },
-    ], { seg: 14, capEnd: 'flat', capStart: 'flat' });
+    // 목에 두 바퀴 넘게 느슨히 감은 천: 앞은 처지고 위로 갈수록 목에 붙는다
+    { const N = 44; B.mat = 0.2; B.sweep(Array.from({ length: N }, (_, i) => { const t = i / (N - 1), a = PI + 0.5 + t * PI * 2 * 2.35, f = 0.5 + 0.5 * Math.cos(a), r = lerp(0.092, 0.06, Math.pow(t, 0.8)), e = smooth(t * 9) * smooth((1 - t) * 9); return { p: [Math.sin(a) * r, yN - 0.045 + 0.07 * t - 0.034 * f * (1 - 0.55 * t), 0.002 + 0.012 * t + Math.cos(a) * r * (0.84 + 0.14 * f)], rx: 0.017 * (0.35 + 0.65 * e), rz: lerp(0.034, 0.026, t) * (0.5 + 0.5 * e), col: mix(shade(c, -0.04, 0.7), c2, 0.12 + 0.3 * t), w: { chest: 1 - 0.4 * smooth((t - 0.5) * 2), head: 0.4 * smooth((t - 0.5) * 2) } }; }), { seg: 16, ref: [0, 1, 0], capEnd: 'round', capStart: 'round', capLen: 0.004, shape: (a, i) => 1 + 0.13 * Math.sin(a * 5 + i * 0.16) + 0.06 * Math.sin(a * 3 - i * 0.3) }); B.mat = 0; }
     const o = bone('scarfA');
     const total = ch.seg * 2;
     // 두 가닥: 길이가 다르고 끝으로 갈수록 벌어지며 뾰족해진다
@@ -259,7 +256,7 @@ export function buildBody(spec) {
     const c = s.hatColor || '#c0392b';
     for (const [bn, len, cc] of [['bandA', 0.3, c], ['bandB', 0.24, shade(c, -0.07, 0.6)]]) {
       const dn = X.dangles.find((q) => q.name === bn).rest, l = Math.hypot(...dn);
-      B.sweep([0, 0.5, 1].map((t) => ({ p: [dn[0] / l * len * t, dn[1] / l * len * t, dn[2] / l * len * t], rx: lerp(0.014, 0.02, t), rz: 0.004, col: cc })), { seg: 6, bone: bn, ref: [0, 0.4, -1], capEnd: 'flat' });
+      B.mat = 0.2; B.sweep([0, 0.12, 0.3, 0.5, 0.7, 0.86, 0.95, 1].map((t, i, q) => { const v = Math.sin(t * PI * 1.7 + (bn === 'bandA' ? 0 : 1.3)); return { p: [dn[0] / l * len * t + 0.007 * v * t, dn[1] / l * len * t, dn[2] / l * len * t + 0.012 * v * t], rx: lerp(0.007, 0.0185, smooth(t * 2.2)) * (t > 0.86 ? 1 - 0.75 * ((t - 0.86) / 0.14) : 1), rz: lerp(0.0075, 0.0026, smooth(t * 2.4)), col: t < 0.1 ? shade(cc, -0.04) : cc }; }), { seg: 10, bone: bn, ref: [0, 0.4, -1], capEnd: 'flat', even: false }); B.mat = 0;
     }
   }
   if (s.hat === 'jeonrip') {

@@ -47,7 +47,7 @@ for n, a in low.items():
         k = ss(0.75, 1.25, at)[:, None]; w = bone(len(v), armL=1) * (1 - k) + bone(len(v), foreL=1) * k; x = ss(0.05, 0.2, dist) * ss(0.7, 1.1, at)
     else:
         w = weigh(v, Tm)
-        if n in ('collar', 'collar2', 'dong', 'dong2', 'inner', 'inner2'): w = w * np.array([b not in ('armL', 'armR') for b in B]); w /= w.sum(1, keepdims=True)
+        if n in ('collar', 'dong', 'inner'): w = w * np.array([b not in ('armL', 'armR') for b in B]); w /= w.sum(1, keepdims=True)
         if n in ('pants', 'breech'): x = z / 1.2
         if n == 'top': J = [jm['armL'], jm['foreL'], jm['handL']]; q = np.load(f'{OUT}/top.npz'); i = cKDTree(q['v']).query(v)[1]; x = np.where(q['arm'][i] > 0.5, np.where(q['fore'][i] != 0, 0.5 + 0.5 * np.clip(q['fore'][i], 0, 1), 0.5 * np.clip(q['up'][i], 0, 1)), 0)
         if n == 'bootL': x = z / 0.5

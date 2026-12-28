@@ -386,6 +386,7 @@ function bodyLook(s, code, cid, base) {
     const T = PLATE_T[code], [c, c2, p] = CLOTH[cid][code];
     Object.assign(s, { coat: c, coat2: c2, pants: p, trim: T.trim, hem: T.trim, sash: T.sash, bracer: T.br, bracerTrim: T.rim, cuff: robe ? (code === '2' ? '#7a869c' : code === '3' ? '#3f74c8' : T.p) : null, collar: robe ? true : 'short' });
     if (wt === 'heavy') s.coatLen = 0.34;
+    s.plate = robe ? 0.045 : wt === 'light' ? 0.075 : 0.1;       // 갑옷 윗단의 높이(가슴 본 기준). 그 아래의 깃은 짓지 않는다
     s.extras.push(armour(+code, wt));
     s.glow.push(armourGlow(+code, wt));
     return;
@@ -415,16 +416,13 @@ const plumeRig = (y, z, len = 0.34) => (d, L) => ({ bones: [['plume', 'head', 0,
 const plume = (B, c0, c1, k = 1) => B.sweep([[0, 0, 0.012], [0.06, -0.05, 0.034], [0.07, -0.15, 0.036], [0.02, -0.26, 0.026], [-0.06, -0.34, 0.006]].map(([y, z, r], i) => ({ p: [0, y * k, z * k], rx: r * k * 0.8, rz: r * k, col: mix(c0, c1, i / 4) })), { seg: 9, bone: 'plume', ref: [1, 0, 0], capStart: 'round', capEnd: 'round', shape: (a, i) => 1 + 0.12 * Math.sin(a * 5 + i) });
 const horn = (B, ctx, pts, c0, c1, bone = 'head', seg = 8) => B.sweep(pts.map(([x, y, z, r], i) => ({ p: headAt(ctx, x, y, z), r: r * ctx.d.headR, col: mix(c0, c1, i / (pts.length - 1)) })), { seg, bone, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' });
 const HEAD = {
-  // 낡은 투구: 가죽 조각을 기운 모자, 귀 덮개
+  // 낡은 투구: 가죽 네 폭을 이어 붙인 모자. 솔기마다 굵은 실로 꿰맸다
   1(B, ctx) {
-    const c = '#96683c', S = dome(B, ctx, [[1.13, -0.02], [1.15, 0.2], [1.09, 0.55], [0.84, 0.86], [0.44, 1.02], [0, 1.06]], c, 20);
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.5; B.band(S, [[a, 0.2], [a, 2], [a, 3.4], [a, 4.7]], 0.011, '#5c3d22', { lift: 0.004 }); }
-    rim(B, ctx, '#6e4a28', 1.17, -0.06, 0.16);
-    const H = headSurf(ctx, 1.17);
-    for (const sx of [1, -1]) { patch(B, H, oval(sx * 92 * D2R, 82, 24, 32), 8, 8, '#8a5c34', { th: 0.012, inner: '#d9c49a' }); B.tube(headAt(ctx, sx * 1.05, -0.5, 0.05), headAt(ctx, sx * 1.02, -0.86, 0.12), 0.004, 0.004, 5, '#5c3d22', { bone: 'head' }); }
-    decal(B, S, 0.75, 1.7, [{ w: 0.066, h: 0.056, col: '#b98a55', edge: '#4e331c', rot: 0.25, lift: 0.005 }], { inset: 0.84 });
-    decal(B, S, -1.1, 2.1, [{ w: 0.05, h: 0.06, col: '#a5774a', edge: '#4e331c', rot: -0.3, lift: 0.005 }], { inset: 0.84 });
-    B.orb(0.014, '#5c3d22', { bone: 'head', pos: headAt(ctx, 0, 1.15, -0.07) }, 8, 6);
+    const c = '#7a5434', S = dome(B, ctx, [[1.115, 0.02], [1.12, 0.2], [1.075, 0.46], [0.95, 0.72], [0.72, 0.93], [0.4, 1.06], [0.16, 1.1], [0, 1.105]], c, 28), n = 4;
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; B.band(S, [[a, 0.3], [a, 1.5], [a, 2.6], [a, 3.8], [a, 5.2]], 0.016, '#5a3b24', { lift: 0.003 }); for (let j = 0; j < 5; j++) for (const s of [1, -1]) decal(B, S, a + s * 0.075 / Math.max(0.5, 1.12 - j * 0.16), 0.7 + j * 0.85, [{ w: 0.004, h: 0.012, col: '#c9ab7c', lift: 0.004 }], { bulge: 0 }); }
+    rim(B, ctx, '#5a3b24', 1.135, -0.01, 0.13);
+    decal(B, S, 0.8, 2.2, [{ w: 0.062, h: 0.052, col: '#94683f', edge: '#4e331c', rot: 0.22, lift: 0.005 }], { inset: 0.86 });
+    B.orb(0.014, '#5a3b24', { bone: 'head', pos: headAt(ctx, 0, 1.2, -0.07) }, 10, 7);
   },
   // 무쇠 투구: 넓은 챙이 달린 첨주
   2(B, ctx) {

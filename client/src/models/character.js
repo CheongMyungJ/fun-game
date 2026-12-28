@@ -82,16 +82,24 @@ const CLASS_LOOK = {
       sleeve: 'narrow', bracer: '#6a4128', bracerTrim: '#c3a05a', hat: 'jeonrip', hatColor: '#26252d', hatAccent: '#b8392f',
     },
     parts: {
-      // 등에 멘 화살통
+      // 허리 뒤에 찬 동개(화살통): 납작한 가죽집에 놋쇠를 물리고 화살 여섯 대를 부챗살로 꽂았다
       back(B) {
-        const rot = [0.22, 0, -0.5];
-        B.capsule(0.05, 0.36, '#7a4a28', { bone: 'chest', rot, pos: [-0.05, 0.02, -0.15] }, 10, 3);
-        B.cyl(0.056, 0.056, 0.035, 10, '#e6c860', { bone: 'chest', rot, pos: [-0.137, 0.175, -0.19] });
-        // 화살: 깃은 세 갈래로 붙는다
-        for (const [dx, dz, c] of [[-0.024, 0.004, '#f6f3ea'], [0.012, 0.018, '#d8402f'], [0.004, -0.02, '#f6f3ea'], [-0.016, 0.026, '#f6f3ea']]) {
-          B.cyl(0.0035, 0.0035, 0.18, 5, '#c9a66b', { bone: 'chest', rot, pos: [-0.165 + dx, 0.24, -0.205 + dz] });
-          for (let k = 0; k < 3; k++) B.add(new THREE.BoxGeometry(0.017, 0.055, 0.003).translate(0.01, 0, 0).rotateY(k * 2.1 + dx * 40), c, { bone: 'chest', rot, pos: [-0.186 + dx, 0.285, -0.214 + dz] });
+        const p0 = new THREE.Vector3(-0.135, 0.17, -0.2), p1 = new THREE.Vector3(0.035, -0.17, -0.225), dir = p1.clone().sub(p0).normalize(), out = new THREE.Vector3(0.12, 0, -1).normalize(), side = new THREE.Vector3().crossVectors(dir, out).normalize(), o = { seg: 16, bone: 'hips', ref: out.toArray() };
+        const at = (t, u = 0, v = 0) => p0.clone().lerp(p1, t).addScaledVector(side, u).addScaledVector(out, v + Math.sin(t * PI) * 0.012).toArray();
+        const run = (list, col, x = {}) => B.sweep(list.map(([t, w, h]) => ({ p: at(t), rx: h, rz: w, col })), { ...o, ...x });
+        B.mat = 0.5; run([[0, 0.062, 0.034], [0.1, 0.06, 0.035], [0.35, 0.053, 0.034], [0.65, 0.046, 0.03], [0.88, 0.041, 0.026], [1, 0.03, 0.018]], '#5a3322', { capStart: 'flat', capEnd: 'round', capLen: 0.012 });
+        run([[0.012, 0.055, 0.028], [-0.004, 0.054, 0.027]], '#1c1210', { capStart: 'flat', capEnd: 'flat' });
+        B.mat = 1; for (const [t, d, w, h] of [[-0.01, 0.05, 0.064, 0.036], [0.42, 0.03, 0.053, 0.0355], [0.8, 0.03, 0.0455, 0.03]]) run([[t, w, h], [t + d * 0.5, w * 1.03, h * 1.05], [t + d, w * 0.985, h]], '#c3a05a', { capStart: 'flat', capEnd: 'flat' });
+        for (const t of [0.23, 0.61]) B.orb(0.011, '#c3a05a', { bone: 'hips', pos: at(t, 0, t < 0.4 ? 0.035 : 0.031), scale: [1, 1, 0.6] }, 12, 8);
+        // 띠돈: 허리띠에 매단 두 가닥 끈
+        B.mat = 0.4; for (const [t, e] of [[0.1, [-0.1, 0.125, -0.115]], [0.43, [0.03, 0.12, -0.13]]]) { const g = new THREE.Vector3(...at(t, 0, 0)), q = new THREE.Vector3(...e); B.sweep([0, 0.35, 0.7, 1].map((u) => ({ p: g.clone().lerp(q, u).add(new THREE.Vector3(0, -Math.sin(u * PI) * 0.012, 0)).toArray(), rx: 0.0045, rz: 0.009, col: '#3e281b' })), { seg: 8, bone: 'hips', ref: out.toArray() }); }
+        // 화살: 대나무 살대 끝에 세 갈래 깃, 오늬는 붉은 실로 감았다
+        for (const [u, v, a, l, c] of [[-0.036, 0.004, -0.13, 0.2, '#ece4d2'], [-0.021, -0.01, -0.07, 0.225, '#b8392f'], [-0.006, 0.008, -0.02, 0.215, '#ece4d2'], [0.009, -0.01, 0.04, 0.23, '#ece4d2'], [0.023, 0.006, 0.09, 0.21, '#b8392f'], [0.037, -0.004, 0.15, 0.195, '#ece4d2']]) {
+          const d = dir.clone().negate().addScaledVector(side, a).normalize(), b = new THREE.Vector3(...at(0.05, u, v)), P = (t) => b.clone().addScaledVector(d, l * t).toArray(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+          B.mat = 0.3; B.sweep([[0, 0.0034], [0.92, 0.0034], [0.93, 0.0044], [1, 0.0044]].map(([t, r]) => ({ p: P(t), r, col: t > 0.925 ? '#8a2a24' : '#c9a66b' })), { seg: 6, bone: 'hips', ref: out.toArray(), capEnd: 'flat', even: false });
+          B.mat = 0; for (let k = 0; k < 3; k++) { const g = new THREE.BufferGeometry(), f = [[0.003, 0.5], [0.0155, 0.6], [0.0165, 0.8], [0.0125, 0.9], [0.003, 0.9]], pos = [], idx = []; for (const w of [0.0009, -0.0009]) for (const [x, t] of f) pos.push(x, l * t, w); for (let i = 1; i < 4; i++) idx.push(0, i, i + 1, 5, 5 + i + 1, 5 + i); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.rotateY((k * PI * 2) / 3 + a * 9 + 0.5); g.applyQuaternion(q); B.add(g, c, { bone: 'hips', pos: b.toArray(), line: false }); }
         }
+        B.mat = 0;
       },
     },
     stance: {
@@ -330,7 +338,7 @@ const NPC_LOOK = {
         const e = X(0.99); B.tube(e, [e[0], e[1] - 0.07, e[2]], 0.003, 0.003, 5, '#d8483a', { bone: 'head' }); B.cone(0.014, 0.075, 7, '#d8483a', { bone: 'head', pos: [e[0], e[1] - 0.1, e[2]] });
       },
     },
-    stance: { spine: [0.02, 0.1, 0], head: [0.04, -0.12, 0.04], armR: [-0.75, 0.35, -0.42], foreR: [-1.95, 0.35, 0], handR: [0, 0, 0.2], armL: [-1.0, -0.6, 0.2], foreL: [-1.75, -0.9, 0], handL: [0, 0, -0.2] },
+    stance: { spine: [0.02, 0.1, 0], head: [0.04, -0.12, 0.04], armR: [-1.07, -1.19, 0.04], foreR: [-1.7, -0.17, 0], handR: [-0.38, 0.41, -0.07], armL: [-1.26, -1.15, -0.09], foreL: [-1.24, -0.08, 0], handL: [-0.35, 0.49, -0.05] },
     gait: { stride: 0.84, kick: 0.5 },
   },
   // 꼬마: 색동저고리에 댕기

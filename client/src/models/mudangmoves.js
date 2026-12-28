@@ -30,9 +30,9 @@ export const MU_LOOK = {
     // 남빛 쾌자: 소매 없는 겉옷. 앞은 트이고 아랫자락은 네 폭으로 갈라져 붉은 치맛자락이 비친다
     body(B, ctx) {
       // 저고리·치마와 똑같은 주름의 천을 한 겹 덧대어, 밑의 옷이 비집고 나오지 않는다. 값(val)은 가장자리까지의 거리: 0 아래는 자르고 첫 띠는 금빛 선단
-      const fem = ctx.fem, yk = fem ? 0.965 : 1, NAVY = '#233566', GOLD = '#cda24c', col = [null, GOLD, true], at = [0, 0.013], ang = (x, z) => Math.atan2(x, z);
-      ctx.overTop({ col: NAVY, trim: NAVY, mat: 0.4, layer: 1.3, lift: 0.004, bands: { val: (x, y, z, e) => { const front = z > 0.02 ? Math.abs(x) - (0.052 + Math.max(0, y - 1.3 * yk) * 0.12) : 1, arm = 0.158 * yk - Math.abs(x) + Math.max(0, 1.42 * yk - y) * 0.1, neck = Math.hypot(x, (z + 0.02) * 0.9) - 0.092 + Math.max(0, 1.53 * yk - y) * 1.5; return Math.min(front, e > 0 ? -1 : arm, neck); }, at, col } });
-      if (ctx.overCoat) ctx.overCoat({ col: NAVY, trim: NAVY, mat: 0.4, layer: 1.3, lift: 0.006, bands: { val: (x, y, z) => { const a = ang(x, z), r = Math.hypot(x, z), cut = (c, w) => { let d = Math.abs(a - c); d = Math.min(d, Math.PI * 2 - d); return (d - w) * r; }; return Math.min(cut(0, 0.36), cut(1.62, 0.05), cut(-1.62, 0.05), cut(Math.PI, 0.06), y - 0.47 * yk); }, at: [0, 0.016], col } });
+      const fem = ctx.fem, A = ctx.fit.J.armL, U = ctx.fit.bend.u, nl = Math.hypot(U.x + 2.2, U.y), nx = (U.x + 2.2) / nl, ny = U.y / nl, yk = fem ? 0.965 : 1, NAVY = '#233566', GOLD = '#cda24c', col = [null, GOLD, true], at = [0, 0.013], ang = (x, z) => Math.atan2(x, z);
+      ctx.overTop({ col: NAVY, trim: NAVY, mat: 0.4, layer: 1.3, lift: 0.004, bands: { val: (x, y, z, e) => { const front = z > 0.02 ? Math.abs(x) - (0.052 + Math.max(0, y - 1.3 * yk) * 0.12) : 1, cut = 0.012 - (Math.abs(x) - A[0]) * nx - (y - A[1]) * ny, arm = e > 0 ? cut : Math.max(cut, A[1] - 0.06 - y), neck = (Math.hypot(x, (z + 0.02) * 0.9) - 0.078 + Math.max(0, 1.53 * yk - y) * 1.5) / 1.7; return Math.min(front, arm * 12, neck * 12); }, at, col } });
+      if (ctx.overCoat) ctx.overCoat({ col: NAVY, trim: NAVY, mat: 0.4, layer: 3, lift: 0.007, bands: { val: (x, y, z) => { const a = ang(x, z), r = Math.hypot(x, z), cut = (c, w) => { let d = Math.abs(a - c); d = Math.min(d, Math.PI * 2 - d); return (d - w) * r; }; return Math.min(cut(0, 0.36), cut(1.62, 0.05), cut(-1.62, 0.05), cut(Math.PI, 0.06), y - 0.47 * yk); }, at: [0, 0.016], col } });
     },
     // 허리춤에 늘어뜨린 삼작 노리개
     acc(B) {
