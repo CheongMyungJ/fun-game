@@ -14,6 +14,8 @@ import { chron } from './trace.js';
 import { addXp, legend } from './rewards.js';
 import { hasPerk, lifeXp, perkCount } from '../../shared/lifeskill.js';
 import { priceAt } from '../../shared/orders.js';
+import { rollForge, shopLeft, shopPrice } from '../../shared/forging.js';
+import { dayKey } from '../../shared/day.js';
 import { HAGGLE, RAISE, closing, moodOf, newHaggle, raise } from '../../shared/haggle.js';
 import { josa } from '../../shared/josa.js';
 import { atStation } from './home.js';
@@ -41,11 +43,14 @@ export function handleBuy(world, p, msg) {
   if (!isInt(msg.n, 1, def.type === 'costume' ? 1 : 99)) return;
   const block = costumeBlock(p, def);
   if (block) return world.sys(p, block, 'warn');
-  const cost = priceAt(def.buy, npc.town ? p.life.ord.pt[npc.town] : 0) * msg.n;
+  const day = dayKey(world.clock()), left = shopLeft(p.fg, def.id, day);
+  if (msg.n > left) return world.sys(p, left ? `${josa(def.name, '은')} 오늘 ${left}개 더 살 수 있습니다.` : `오늘 들어온 ${josa(def.name, '은')} 다 팔렸습니다. 내일 다시 들어옵니다.`, 'warn');
+  const cost = priceAt(shopPrice(def, p.lv), npc.town ? p.life.ord.pt[npc.town] : 0) * msg.n;
   if (p.gold < cost) return world.sys(p, `${MONEY}이 부족합니다.`, 'warn');
   if (!canAddAll(p.inv, [{ id: def.id, n: msg.n }])) return world.sys(p, '가방이 가득 찼습니다.', 'warn');
   addItem(p.inv, def.id, msg.n);
   p.gold -= cost;
+  if (left < Infinity) { rollForge(p.fg, day); p.fg.b[def.id] = (p.fg.b[def.id] || 0) + msg.n; world.send(p, { t: 'fg', fg: p.fg }); }
   world.sendGold(p);
   world.sendInv(p);
 }

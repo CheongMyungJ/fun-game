@@ -77,7 +77,7 @@ export const TRIBUTE_IDS = Object.keys(TV);
 export const tributeSum = (list) => list.reduce((a, [id, n]) => a + tributeOf(id) * n, 0);
 export const tributeOk = (list) => tributeSum(list) >= TRIBUTE.full && new Set(list.map((x) => x[0])).size >= TRIBUTE.kinds;
 export function tributeGift(lv, rnd = Math.random) {
-  const items = [['essence', 12 + Math.floor(lv * 0.8)], [rnd() < 0.5 ? 'stone_w' : 'stone_a', 3 + Math.floor(lv / 6)]];
+  const items = [['essence', 12 + Math.floor(lv * 0.8)], [rnd() < 0.5 ? 'stone_w' : 'stone_a', 2 + Math.floor(lv / 10)]];
   if (rnd() < 0.4) items.push(['geumjul', 1]);
   return { gold: 400 + lv * lv * 5, items };
 }

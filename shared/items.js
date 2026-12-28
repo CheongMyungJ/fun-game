@@ -23,15 +23,16 @@ const add = (id, def) => { ITEMS[id] = { id, stack: def.type === 'mat' || def.ty
 
 // ------------------------------------------------------------ 장비 (여덟 단계와 별빛)
 export const TIERS = [
+  // value: 가게에서 사는 값의 바탕, sell: 팔 때의 값
   { t: 1, lv: 1, pre: '낡은', value: 20 },
   { t: 2, lv: 5, pre: '무쇠', value: 120 },
   { t: 3, lv: 10, pre: '강철', value: 420 },
-  { t: 4, lv: 15, pre: '명장의', value: 1200 },
-  { t: 5, lv: 20, pre: '산군의', value: 3000 },
-  { t: 6, lv: 25, pre: '천룡의', value: 6500 },
-  { t: 7, lv: 30, pre: '흰뫼의', value: 12000 },
-  { t: 8, lv: 35, pre: '봄맞이', value: 21000 },
-  { t: 10, lv: 41, pre: '별빛', value: 34000 },
+  { t: 4, lv: 15, pre: '명장의', value: 1200, sell: 1000 },
+  { t: 5, lv: 20, pre: '산군의', value: 3000, sell: 1900 },
+  { t: 6, lv: 25, pre: '천룡의', value: 6500, sell: 3000 },
+  { t: 7, lv: 30, pre: '흰뫼의', value: 12000, sell: 4400 },
+  { t: 8, lv: 35, pre: '봄맞이', value: 21000, sell: 6200 },
+  { t: 10, lv: 41, pre: '별빛', value: 34000, sell: 8600 },
 ];
 export const WEAPON_KINDS = {
   sword: { name: '환도', icon: '🗡️', cls: 'swordsman' },
@@ -55,20 +56,20 @@ for (const tier of [...TIERS, DREAM_GEAR]) {
   for (const [kind, w] of Object.entries(WEAPON_KINDS)) {
     add(`w_${kind}_${tier.t}`, {
       name: `${tier.pre} ${w.name}`, type: 'equip', slot: 'weapon', kind, cls: w.cls, icon: w.icon,
-      tier: tier.t, lv: tier.lv, atk: W_ATK[i], stack: 1, value: Math.round(tier.value * 1.4), buy: tier.value * 6,
+      tier: tier.t, lv: tier.lv, atk: W_ATK[i], stack: 1, value: Math.round((tier.sell || tier.value) * 1.4), buy: tier.value * 6,
       desc: `${w.name}. ${CLS_NAME[w.cls]} 전용 무기.`, ...own,
     });
   }
   for (const slot of ['head', 'body', 'feet']) {
     add(`a_${slot}_${tier.t}`, {
       name: `${tier.pre} ${A_NAME[slot]}`, type: 'equip', slot, icon: A_ICON[slot],
-      tier: tier.t, lv: tier.lv, def: A_DEF[slot][i], hp: A_HP[slot][i], stack: 1, value: tier.value, buy: tier.value * 5,
+      tier: tier.t, lv: tier.lv, def: A_DEF[slot][i], hp: A_HP[slot][i], stack: 1, value: tier.sell || tier.value, buy: tier.value * 5,
       desc: '모든 직업이 착용할 수 있는 방어구.', ...own,
     });
   }
   add(`a_acc_${tier.t}`, {
     name: `${tier.pre} ${A_NAME.acc}`, type: 'equip', slot: 'acc', icon: A_ICON.acc,
-    tier: tier.t, lv: tier.lv, atk: ACC_ATK[i], crit: ACC_CRIT[i], stack: 1, value: tier.value, buy: tier.value * 6,
+    tier: tier.t, lv: tier.lv, atk: ACC_ATK[i], crit: ACC_CRIT[i], stack: 1, value: tier.sell || tier.value, buy: tier.value * 6,
     desc: '허리에 차는 장신구. 공격력과 치명타 확률을 올려 준다.', ...own,
   });
 }
@@ -198,7 +199,7 @@ add('winter_iron', { name: '언 쇳조각', type: 'mat', icon: '🔩', value: 20
 add('jangsan_fur', { name: '장산범의 흰 털', type: 'mat', icon: '🤍', value: 2200, desc: '귀에 대면 누군가의 목소리가 들리는 희고 긴 털.' });
 add('dream_iron', { name: '꿈쇠', type: 'mat', icon: '🌙', value: 1, bound: true, desc: '악몽이 물러간 자리에 맺히는 말랑한 쇠. 아기 불가살이 쇠동이가 제일 좋아한다. 팔거나 남에게 넘길 수 없다.' });
 add('jine_shell', { name: '지네 껍데기', type: 'mat', icon: '🛡️', value: 60, desc: '천 마디 지네의 등에서 떨어진 윤기 나는 껍데기. 침선장이 두꺼비 모자와 지네 등딱지를 지을 때 쓴다.' });
-add('geumjul', { name: '금줄', type: 'mat', icon: '🪢', value: 300, buy: 9000, desc: '붉은 고추와 숯을 끼워 왼쪽으로 꼰 새끼줄. 모루에 두르면 깨움에 실패해도 장비가 물러나지 않는다. 텃밭의 볏짚으로 꼬거나 별쇠 대장간에서 산다.' });
+add('geumjul', { name: '금줄', type: 'mat', icon: '🪢', value: 300, buy: 24000, desc: '붉은 고추와 숯을 끼워 왼쪽으로 꼰 새끼줄. 모루에 두르면 깨움에 실패해도 장비가 물러나지 않는다. 텃밭의 볏짚으로 꼬거나 별쇠 대장간에서 산다.' });
 add('jip', { name: '볏짚', type: 'mat', icon: '🌾', value: 6, desc: '벼를 털고 남은 짚. 새끼를 꼬고 메주를 매단다.' });
 add('ssal', { name: '햅쌀', type: 'mat', icon: '🍚', value: 14, desc: '갓 찧어 윤이 도는 쌀. 밥도 되고 떡도 되고 술도 된다.' });
 add('star_iron', { name: '별쇠', type: 'mat', icon: '⭐', value: 1, bound: true, desc: '떨어진 별이 식으며 맺힌 쇠. 별빛 장비를 +10 너머로 강화하고, 영웅 등급의 별빛 장비를 전설로 깨우고, 전설 보물을 마지막까지 키우는 데 쓴다. 악몽 던전과 큰 지네, 끝없는 시련에서 얻는다. 팔거나 남에게 넘길 수 없다.' });

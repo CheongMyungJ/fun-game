@@ -734,7 +734,9 @@ export const MONSTERS = {
     look: { arch: 'quad', scale: 1.9, stripes: '#2c1b1a', eyes: '#e28aff', glow: '#b06aff', taint: 'sangun' },
   },
 };
-for (const [id, m] of Object.entries(MONSTERS)) m.id = id;
+// 영석은 사냥만으로 쌓이지 않게, 보통 몬스터가 떨구는 확률을 한꺼번에 줄인다(강화의 균형은 forging.js)
+const STONE_P = 0.6;
+for (const [id, m] of Object.entries(MONSTERS)) { m.id = id; if (!m.boss && m.drops) m.drops = m.drops.map((d) => (d.id === 'stone_w' || d.id === 'stone_a' ? { ...d, p: Math.round(d.p * STONE_P * 1000) / 1000 } : d)); }
 export const MONSTER_IDS = Object.keys(MONSTERS);
 
 // ---------------------------------------------------------------- 정예

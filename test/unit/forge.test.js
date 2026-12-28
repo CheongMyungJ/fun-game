@@ -1,7 +1,7 @@
 // 강화(shared/forging.js, server/game/forge.js): 확률과 정성, 망치질, 물러남과 금줄, 불똥이 먹이와 단지
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FORGE, WAKES, forgeChance, forgeInfo, fallTo, afterWin, hammer, enhMul, wakeOf, cleanForge, feed, feedNeed, feedValue, flameSize, jarCost } from '../../shared/forging.js';
+import { FORGE, WAKES, forgeChance, forgeInfo, fallTo, afterWin, hammer, enhMul, wakeOf, cleanForge, feed, feedNeed, feedValue, flameSize, jarCost, SHOP_DAY, shopLeft, shopPrice, rollForge, againN } from '../../shared/forging.js';
 import { equipStats } from '../../shared/formulas.js';
 import { gearName } from '../../shared/gear.js';
 import { lookString, parseLook, newDress } from '../../shared/looks.js';
@@ -52,7 +52,15 @@ test('불똥이: 안 쓰는 장비를 먹이고, 정성을 단지에 담았다�
 });
 test('옛 저장: 장비에 쌓였던 실패는 불똥이가 먹고, 모르는 값은 버린다', () => {
   const d = sanitizeData({ inv: [{ id: 'w_sword_8', r: 2, e: 9, f: 6 }], eq: { head: { id: 'a_head_8', r: 1, e: 3, f: 2 } } }, 'swordsman', 40); assert.equal(d.fg.s, 8); assert.equal(d.inv[0].e, 9); assert.equal(d.inv[0].f, undefined);
-  assert.deepEqual(cleanForge({ s: 'x', jar: [5, -3, 1e9, 7], n: NaN }), { s: 0, m: 0, jar: [5, 0, FORGE.sMax], n: 0 }); assert.equal(sanitizeData({ fg: { s: 12 } }, 'mage', 5).fg.s, 12);
+  assert.deepEqual(cleanForge({ s: 'x', jar: [5, -3, 1e9, 7], n: NaN }), { s: 0, m: 0, jar: [5, 0, FORGE.sMax], n: 0, d: '', b: {}, k: {} }); assert.equal(sanitizeData({ fg: { s: 12 } }, 'mage', 5).fg.s, 12);
   const L = lookString({ weapon: gear('w_sword_10', 2, 12) }, newDress()); assert.equal(parseLook(L).glow, 12); assert.equal(parseLook(L).weapon, '10'); assert.equal(parseLook('10.....').glow, 0); assert.equal(parseLook(L + '9').glow, 0);
   assert.ok(ITEMS.geumjul.buy > 0 && SHOPS.smith5.includes('geumjul') && RECIPES.some((r) => r.out.id === 'geumjul')); assert.ok(equipStats(gear('w_sword_10', 2, 15)).atk > equipStats(gear('w_sword_10', 2, 14)).atk * 1.05);
+});
+test('강화 재료: 가게는 하루에 몇 개만 팔고, 우두머리는 그날 처음 잡을 때만 온전히 내놓는다. 단계가 높은 장비일수록 영석이 더 든다', () => {
+  const s = new Sim({ empty: true }), p = s.join('swordsman', 45, [N.x + 1, N.z + 1]); p.gold = 1e8; const stone = () => countItem(p.inv, 'stone_w'), had = stone(), buy = (n, item = 'stone_w') => s.send(p, { t: 'buy', npc: N.id, item, n });
+  const g = p.gold; buy(SHOP_DAY.stone_w - 1); assert.equal(stone() - had, SHOP_DAY.stone_w - 1); assert.ok(g - p.gold > ITEMS.stone_w.buy * SHOP_DAY.stone_w, '레벨이 높으면 비싸다'); buy(2); assert.equal(stone() - had, SHOP_DAY.stone_w - 1, '남은 수보다 많이는 못 산다'); buy(1); buy(1); assert.equal(stone() - had, SHOP_DAY.stone_w);
+  assert.equal(shopLeft(p.fg, 'stone_w', p.fg.d), 0); assert.equal(shopLeft(p.fg, 'stone_w', '2099-01-01'), SHOP_DAY.stone_w); assert.equal(shopLeft(p.fg, 'pot_hp3', p.fg.d), Infinity); assert.equal(shopPrice(ITEMS.stone_w, 5), ITEMS.stone_w.buy); assert.equal(shopPrice(ITEMS.pot_hp3, 50), ITEMS.pot_hp3.buy);
+  s.w.savePlayer(p); assert.equal(JSON.parse(s.saved.get(p.charId).data).fg.b.stone_w, SHOP_DAY.stone_w); assert.equal(rollForge(p.fg, p.fg.d), false); assert.ok(rollForge(p.fg, '2099-01-01')); assert.deepEqual(p.fg.b, {});
+  assert.equal(againN(8, 0), 8); assert.ok(againN(8, 1, () => 0.99) <= 3); assert.equal(againN(2, 3, () => 0), 0); assert.ok(forgeInfo(gear('w_sword_10', 2, 9)).n > forgeInfo(gear('w_sword_3', 2, 9)).n * 1.5);
+  assert.deepEqual(cleanForge({ d: 'x', b: { stone_w: 3, bad: -1, '<x>': 2 }, k: 'q' }), { s: 0, m: 0, jar: [], n: 0, d: '', b: { stone_w: 3 }, k: {} }); assert.deepEqual(s.errors, []);
 });

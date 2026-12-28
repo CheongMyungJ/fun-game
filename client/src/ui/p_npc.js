@@ -5,7 +5,8 @@ import { net } from '../net.js';
 import { ITEMS, SHOPS, RECIPE_BY_ID, RARITY } from '@shared/items.js';
 import { QUESTS } from '@shared/quests.js';
 import { NPC_BY_ID, TOWN_BY_ID, FERRY, NORTH, MIRI, ferryTo } from '@shared/world.js';
-import { FORGE, forgeInfo } from '@shared/forging.js';
+import { FORGE, SHOP_DAY, forgeInfo, shopLeft, shopPrice } from '@shared/forging.js';
+import { dayKey } from '@shared/daily.js';
 import { openAnvil } from './anvil.js';
 import { equipStats, sellValue, tradeSellPrice, demandFactor, maxEnhance } from '@shared/formulas.js';
 import { EQUIP_SLOTS, EQUIP_SLOT_NAMES } from '@shared/constants.js';
@@ -139,7 +140,7 @@ export function npcPanel(ctx, arg) {
   })();
   const sel = { quest: null, buy: null, sell: undefined, recipe: null, enh: null, trade: null };
   let qty = 1, hag = null;
-  const pt = () => state.life?.ord?.pt?.[npc.town] || 0, priceOf = (def) => priceAt(def.buy, npc.town ? pt() : 0);
+  const pt = () => state.life?.ord?.pt?.[npc.town] || 0, priceOf = (def) => priceAt(shopPrice(def, state.me.lv), npc.town ? pt() : 0), leftOf = (id) => shopLeft(state.fg, id, dayKey(serverNow()));
   const views = {}, view = (k, f) => (views[k] ||= f());
   // 침선장: 고른 옷을 내 몸에 걸쳐 보여 준다
   const { mirror, dropMirror } = costumeMirror(), craft = craftView(ctx, npc.id, mirror);
@@ -230,25 +231,25 @@ export function npcPanel(ctx, arg) {
       return h('button', { class: 'row' + (id === sel.buy ? ' sel' : '') + (blocked ? ' low' : ''), onclick: () => { sel.buy = id; qty = 1; ctx.refresh(); } },
         itemTile({ id, r: 0 }, { cls: 'mini' }),
         h('span', { class: 'row-txt' }, h('b', null, def.name),
-          h('small', null, def.type === 'equip' ? `${EQUIP_SLOT_NAMES[def.slot]} · Lv.${def.lv}` : def.type === 'costume' ? `${LOOK_SLOT_NAMES[def.slot]}${def.cls ? ' · ' + CLASSES[def.cls].name : ''}` : `가진 수 ${countItem(id)}`)),
+          h('small', null, def.type === 'equip' ? `${EQUIP_SLOT_NAMES[def.slot]} · Lv.${def.lv}` : def.type === 'costume' ? `${LOOK_SLOT_NAMES[def.slot]}${def.cls ? ' · ' + CLASSES[def.cls].name : ''}` : `가진 수 ${countItem(id)}${SHOP_DAY[id] ? ` · 오늘 ${leftOf(id)}개 남음` : ''}`)),
         have ? h('span', { class: 'chip ok' }, '있음') : coin(priceOf(def), me.gold < priceOf(def) ? 'bad' : ''));
     }));
     const def = ITEMS[sel.buy];
     const stackable = def.stack > 1;
     const cost = priceOf(def), afford = Math.floor(me.gold / cost), off = npc.town ? friendOff(pt()) : 0;
-    const max = stackable ? Math.max(1, Math.min(99, afford)) : 1;
+    const left_ = leftOf(def.id), max = stackable ? Math.max(1, Math.min(99, afford, left_)) : 1;
     qty = Math.min(qty, max);
     const total = h('b', null);
     const btn = h('button', { class: 'btn gold', onclick: () => net.send({ t: 'buy', npc: npc.id, item: def.id, n: qty }) }, '구매');
-    const sync = () => { total.replaceChildren(coin(cost * qty, me.gold < cost * qty ? 'bad' : '')); btn.disabled = me.gold < cost * qty || !!why; };
-    const why = def.type !== 'costume' ? null : def.cls && def.cls !== me.classId ? `${CLASSES[def.cls].name}만 입을 수 있습니다.` : hasCostume(def.id) ? '이미 가지고 있는 옷입니다.' : null;
+    const sync = () => { total.replaceChildren(coin(cost * qty, me.gold < cost * qty ? 'bad' : '')); btn.disabled = me.gold < cost * qty || !!why || left_ < 1; };
+    const why = def.type !== 'costume' ? null : def.cls && def.cls !== me.classId ? `${CLASSES[def.cls].name}만 입을 수 있습니다.` : hasCostume(def.id) ? '이미 가지고 있는 옷입니다.' : null, sold = left_ < 1 ? '오늘 들어온 것은 다 팔렸습니다. 내일 다시 들어옵니다.' : null;
     sync();
     const inst = def.type === 'equip' ? { id: def.id, r: 0, e: 0 } : { id: def.id };
     const detail = sideBox('nbd',
       mirror(def, itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true })),
       h('div', { class: 'buybar' },
-        why ? h('p', { class: 'muted small' }, why) : null,
-        stackable ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
+        why || sold ? h('p', { class: 'muted small' }, why || sold) : SHOP_DAY[def.id] ? h('p', { class: 'muted small' }, `하루 ${SHOP_DAY[def.id]}개까지 살 수 있습니다. 더 많이는 던전과 우두머리에게서 얻습니다.`) : null,
+        stackable && !sold ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
         h('div', { class: 'buybar-row' }, h('span', { class: off ? 'good' : 'muted' }, off ? `「${FRIEND[friendRank(pt())].name}」 ${Math.round(off * 100)}% 할인` : '값'), total, btn)));
     return h('div', { class: 'two' }, left, detail);
   }

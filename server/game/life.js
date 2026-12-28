@@ -139,7 +139,7 @@ function openChest(world, p, node, type) {
   if (Math.random() < CHEST_COSTUMES.p) items.push({ id: CHEST_COSTUMES.ids[Math.floor(Math.random() * CHEST_COSTUMES.ids.length)], n: 1 });
   items.push({ id: 'essence', n: 2 + Math.floor(lv / 3) }, rollDrop(p, tierAt(lv), 1));
   const extra = Math.random();
-  if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 8) });
+  if (extra < 0.35) items.push({ id: Math.random() < 0.5 ? 'stone_w' : 'stone_a', n: 1 + Math.floor(lv / 12) });
   else if (extra < 0.7) items.push({ id: lv < 8 ? 'pot_hp1' : lv < 18 ? 'pot_hp2' : lv < 30 ? 'pot_hp3' : lv < 41 ? 'pot_hp4' : 'pot_hp5', n: 3 });
   const gold = Math.round((12 + lv * 9) * (0.8 + Math.random() * 0.4) * (1 + p.stats.mods.gold));
   const got = giveItems(world, p, items);

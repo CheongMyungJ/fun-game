@@ -196,7 +196,7 @@ export const RIDDLES = [
 // ---------------------------------------------------------------- 보상
 export function dungeonChest(lv, hard, first) {
   const h = +hard || 0;
-  return { essence: Math.round((8 + lv * 0.9) * [1, 2, 2.6][h]), gold: Math.round((120 + lv * lv * 1.6) * [1, 1.5, 2.2][h]), minRarity: (h ? 2 : 1) + (first ? 1 : 0), gear: h ? 2 : 1, stones: [1, 3, 5][h], iron: h === 2 ? (first ? 3 : 1) : 0 };
+  return { essence: Math.round((8 + lv * 0.9) * [1, 2, 2.6][h]), gold: Math.round((120 + lv * lv * 1.6) * [1, 1.5, 2.2][h]), minRarity: (h ? 2 : 1) + (first ? 1 : 0), gear: h ? 2 : 1, stones: first ? [4, 7, 11][h] : [1, 2, 4][h], iron: h === 2 ? (first ? 3 : 1) : 0 };
 }
 // 저장되는 기록 { day, got: { 던전: 1 } 오늘 처음 받은 것, n: { 던전: 깬 횟수 }, best: { 던전|던전+ : 초 } }
 export function sanitizeDungeon(s) {

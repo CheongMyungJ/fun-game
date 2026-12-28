@@ -2,6 +2,7 @@
 import { xpToNext, xpScale } from '../../shared/formulas.js';
 import { VIGOR, KNOTS, knotOf, knotReward, rollVigor, spendVigor, vigorState } from '../../shared/pace.js';
 import { dayKey } from '../../shared/day.js';
+import { FORGE_MATS, againN, rollForge } from '../../shared/forging.js';
 import { CLASSES } from '../../shared/classes.js';
 import { RARITY_WEIGHTS } from '../../shared/items.js';
 import { gearName, rollOptions } from '../../shared/gear.js';
@@ -123,7 +124,10 @@ function rewardOne(world, p, def, xpMul = 1, purse = 0, more = null, hard = fals
   const xp = Math.max(1, Math.round(base * vigorMul(world, p, base) * joy * (1 + p.stats.mods.xp)));
   const gold = Math.round(randInt(def.gold[0], def.gold[1]) * (1 + p.stats.mods.gold) * joy) + purse;
   const items = more ? [...more] : [];
-  for (const d of def.drops) if (Math.random() < d.p) items.push({ id: d.id, n: randInt(d.n[0], d.n[1]) });
+  // 우두머리의 강화 재료는 그날 처음 잡을 때만 온전히 나온다
+  let had = 0;
+  if (def.boss) { rollForge(p.fg, dayKey(world.clock())); had = p.fg.k[def.id] || 0; p.fg.k[def.id] = had + 1; }
+  for (const d of def.drops) if (Math.random() < d.p) { const n = randInt(d.n[0], d.n[1]), k = def.boss && FORGE_MATS[d.id] ? againN(n, had) : n; if (k > 0) items.push({ id: d.id, n: k }); }
   if (def.eq && Math.random() < def.eq.p * (def.eq.p < 0.5 && p.lv >= 10 ? GEAR_P : 1)) items.push(rollDrop(p, def.eq.tier, def.eq.minRarity || 0, SPIRIT.luck * sp));
   if (def.boss) { const relic = relicKill(world, p, def.id, hard); if (relic) items.push(relic); }
   const { keep, did } = tidyLoot(p, items);       // 자동 정리: 치울 것은 가방에 들어오지 않고 바로 엽전이나 기운 조각이 된다
