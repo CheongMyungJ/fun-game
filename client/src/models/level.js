@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { thin } from './bank.js';
 
-export const STEPS = [{ target: 17000, err: 0.0045, col: 0.02, passes: 24, seam: 0.12 }, { target: 5200, err: 0.03, col: 0.02, passes: 30, crumb: 0.03, seam: 0.2 }];
+export const STEPS = [{ target: 17000, err: 0.0045, col: 0.02, passes: 24, seam: 0.12 }, { target: 5200, err: 0.045, col: 0.02, passes: 30, crumb: 0.03, seam: 0.2 }];
 // 화면에 선 키(점)가 이보다 작으면 한 단계 성기게. scale 은 품질 설정
 export const LOD = { near: 560, far: 150, scale: 1 };
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector2();

@@ -8,13 +8,13 @@ import { net } from '../net.js';
 import { FACE_ERA } from '@shared/face.js';
 import { lookString, BARE } from '@shared/looks.js';
 import { strHash } from '../models/util.js';
-import { headReady } from '../models/realhead.js';
+import { toonReady } from '../models/toondata.js';
 
 export function watchNewFace(game) {
   const timer = setInterval(() => {
     const me = game.ents?.me; if (!me || !state.me?.name) return;
     if (!(state.fv < FACE_ERA)) return clearInterval(timer);
-    if (!headReady() || state.me.lv < 3 || isPanelOpen() || state.run || state.room || state.duel || state.me.dead || (game.foughtAt && game.ents.clock - game.foughtAt < 8) || document.querySelector('.dlg-wrap, .fr, .ds-card')) return;
+    if (!toonReady() || state.me.lv < 3 || isPanelOpen() || state.run || state.room || state.duel || state.me.dead || (game.foughtAt && game.ents.clock - game.foughtAt < 8) || document.querySelector('.dlg-wrap, .fr, .ds-card')) return;
     clearInterval(timer); offer();
   }, 4000);
 }

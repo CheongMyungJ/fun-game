@@ -9,7 +9,7 @@ function horn(B, ctx, x, len, r, c0, c1, lean = 0.2) {
   B.sweep(Array.from({ length: n + 1 }, (_, i) => ({ p: P(i / n), r: R * r * (1 - Math.pow(i / n, 1.3) * 0.86) * (i % 2 ? 1.1 : 1), col: i / n < 0.35 ? c0 : i / n < 0.7 ? '#e8b070' : c1 })), { seg: 9, bone: 'head', capStart: 'round', capEnd: 'round' });
 }
 // 아랫입술 위로 솟은 엄니
-function tusk(B, ctx, x, len = 0.17, y = 0.88, w = 1) { const R = ctx.d.headR, h = ctx.hc, p = (u) => [h[0] + x * R * (1 + u * 0.2), h[1] - (y - u * len) * R, h[2] + (0.9 + (0.88 - y) * 0.45 + u * 0.05) * R]; B.sweep([0, 0.4, 0.75, 1].map((u) => ({ p: p(u), r: R * 0.058 * w * (1 - u * 0.86), col: '#fff8e6' })), { seg: 7, bone: 'head', capStart: 'round', capEnd: 'round' }); }
+function tusk(B, ctx, x, len = 0.17, y = 0.88, w = 1) { const R = ctx.d.headR, h = ctx.hc, dn = ctx.sk.map ? 0.13 : 0, p = (u) => [h[0] + x * R * (1 + u * 0.2), h[1] - (y + dn - u * len) * R, h[2] + (0.9 + (0.88 - y) * 0.45 + u * 0.05) * R]; B.sweep([0, 0.4, 0.75, 1].map((u) => ({ p: p(u), r: R * 0.058 * w * (1 - u * 0.86), col: '#fff8e6' })), { seg: 7, bone: 'head', capStart: 'round', capEnd: 'round' }); }
 // 불길처럼 뻗친 머리채: 정수리에서 뒤통수까지 굵은 가닥이 제멋대로 선다
 function mane(B, ctx, n, len, c0, c1, o = {}) {
   const R = ctx.d.headR, h = ctx.hc, G = 2.39996;

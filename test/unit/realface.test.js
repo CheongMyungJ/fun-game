@@ -1,6 +1,7 @@
-// 닮게 빚는 얼굴: 막대마다 실제로 움직이고, 어떤 얼굴도 깨지지 않으며, 사진에서 찾은 자리로 그 얼굴을 되찾는가
+// 만화 얼굴과 사진 맞추기: 막대마다 실제로 움직이고, 어떤 얼굴도 깨지지 않으며, 사진에서 찾은 자리로 그 얼굴을 되찾는가
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { FACE_PARTS, FACE_TYPES, PRESETS, FINE, firstFace, defaultFace, plainFace, useType, usePreset, randomFace, refine, encodeFace, parseFace, renewFace, FACE_ERA } from '../../shared/face.js';
 import { CLASS_IDS } from '../../shared/classes.js';
@@ -8,10 +9,9 @@ import { handleFace } from '../../server/game/items.js';
 
 const shared = new URL('../../shared/', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${shared}' + s.slice(8) : s, c);`));
-await (await import('../figure.js')).loadFigure();
-const head = await import('../../client/src/models/realhead.js');
-const { BAR, realWeights } = await import('../../client/src/models/realcustom.js');
-const { faceFrame } = await import('../../client/src/models/realface.js'); faceFrame();
+const { loadFigure, loadHuman } = await import('../figure.js'); await loadFigure();
+const head = await loadHuman(), { BAR, realWeights } = await import('../../client/src/fit/bars.js');
+const { TOON_BARS, toonOf } = await import('../../client/src/models/tooncustom.js'), { warper, pose } = await import('../../client/src/models/toonface.js'), { toonData } = await import('../../client/src/models/toondata.js');
 const { createCharacter } = await import('../../client/src/models/character.js');
 const { NPC_LOOK } = await import('../../client/src/models/character.js').then((m) => (m.NPC_LOOK ? m : import('../../client/src/models/npclook.js').catch(() => ({}))));
 const { solve, predict, wear } = await import('../../client/src/fit/solve.js');
@@ -21,7 +21,19 @@ const { hexOf } = await import('../../client/src/models/custom.js');
 const shape = (f) => head.shapeHead(f.sex === 1, realWeights(f)).P, far = (A, B) => { let m = 0; for (let i = 0; i < A.length; i++) m = Math.max(m, Math.abs(A[i] - B[i])); return m; };
 const plain = (sex, imp = 0) => ({ ...plainFace(refine(defaultFace('mage'))), sex, imp });
 
-test('막대마다 얼굴이 정말 움직인다: 양쪽 끝이 저마다 다른 얼굴', () => {
+// 만화 얼굴의 모양과 그림 설정
+const COL = { skin: '#f2cdb4', hair: '#2b2734', eye: '#4a3020' }, toon = (f) => { const R = toonOf(f, COL), F = toonData().faces[f.sex ? 'f' : 'm'], P = pose(F, R.base), go = warper(R.w, R.fem), o = [0, 0, 0], out = []; for (let i = 0; i < F.kind.length; i++) { go(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], F.kind[i], F.ear[i], o); out.push(...o); } return { P: out, look: JSON.stringify(R.look) }; };
+test('막대마다 게임 속 얼굴이 정말 움직인다: 모양이나 그림이 양쪽 끝에서 저마다 다르다', () => {
+  const ids = new Set(FACE_PARTS.filter((p) => p.ends).map((p) => p.id)), fine = (p) => p.ends && (TOON_BARS.has(p.id) || (p.id[0] === 'x' && TOON_BARS.has(p.id.slice(1))) || p.group === 'touch'), wild = (v) => Object.fromEntries(FACE_PARTS.filter((p) => p.ends).map((p, i) => [p.id, (i % 3 === 1 ? -v : v) * FINE]));
+  for (const id of TOON_BARS) assert.ok(ids.has(id), id + ' 라는 막대가 없다');
+  // 꾸미기 화면이 내놓는 얼굴·눈 막대는 모두 이 얼굴이 알아듣는 것이어야 한다
+  const tabs = readFileSync(new URL('../../client/src/ui/facedit.js', import.meta.url), 'utf8').split('const TABS = [')[1].split('\n];')[0], shown = FACE_PARTS.filter((p) => p.ends && (p.group === 'face' || p.group === 'eye') && p.id !== 'hdS' && tabs.includes(`'${p.id}'`)); assert.ok(shown.length > 60); for (const p of shown) assert.ok(fine(p), `${p.id}(${p.name}) 막대는 보이는데 얼굴이 움직이지 않는다`);
+  for (const sex of [0, 1]) { const f = plain(sex), P = toon(f);
+    for (const p of FACE_PARTS) if (fine(p)) { const a = toon({ ...f, [p.id]: -FINE }), b = toon({ ...f, [p.id]: FINE }), n = Math.max(far(a.P, P.P), far(b.P, P.P)); assert.ok((n > 0.0006 || a.look !== b.look) && n < 0.05, `${p.id} (${sex}) 움직임 ${(n * 1000).toFixed(2)}mm`); }
+    for (const v of [-1, 1]) for (const q of toon({ ...f, ...wild(v) }).P) assert.ok(Number.isFinite(q) && Math.abs(q) < 0.35); }
+});
+
+test('사진을 푸는 자(사람 머리)도 막대마다 움직인다', () => {
   const ids = new Set(FACE_PARTS.filter((p) => p.ends).map((p) => p.id));
   for (const id in BAR) assert.ok(ids.has(id), id + ' 라는 막대가 없다');
   for (const sex of [0, 1]) { const f = plain(sex), P = shape(f);
@@ -34,7 +46,7 @@ test('첫 얼굴·추천·얼굴상·아무 얼굴이 온전한 인물이 된다
   for (const sex of [0, 1]) { PRESETS.forEach((_, i) => list.push(['archer', usePreset({ ...firstFace('archer'), sex }, i)])); FACE_TYPES.forEach((_, i) => list.push(['mage', useType({ ...firstFace('mage'), sex }, i)])); } for (let i = 0; i < 12; i++) list.push(['mudang', { ...randomFace({ ...firstFace('mudang'), sex: i % 2 }), real: 1 }]);
   for (const [c, f] of list) {
     assert.deepEqual(parseFace(encodeFace(f)), f); const m = createCharacter({ classId: c, look: '1.......' + encodeFace(f) }); assert.ok(m.real?.mesh, c + ' 의 얼굴이 새 결이 아니다'); const g = m.real.mesh.geometry;
-    for (const k of ['position', 'normal', 'color', 'aBlink', 'skinWeight']) for (const v of g.attributes[k].array) if (!Number.isFinite(v)) assert.fail(`${c}: ${k} 에 수가 아닌 값`);
+    for (const k of ['position', 'normal', 'aBlink', 'skinWeight']) for (const v of g.attributes[k].array) if (!Number.isFinite(v)) assert.fail(`${c}: ${k} 에 수가 아닌 값`);
     const w = g.attributes.skinWeight.array; for (let i = 0; i < w.length; i += 4) assert.ok(Math.abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) < 0.02);
     assert.ok(m.mesh.geometry.index.count / 3 + g.index.count / 3 < 80000); m.setExpr('grin'); m.update(0.2); m.dispose();
   }

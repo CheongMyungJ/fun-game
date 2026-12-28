@@ -1,6 +1,5 @@
-// 닮게 빚는 얼굴의 바탕: 눈꺼풀·콧방울·입술·귀까지 실제로 입체인 머리(자료는 tools/headbake.mjs 가 굽는다).
+// 사진을 재는 잣대: 눈꺼풀·콧방울·입술·귀까지 실제로 입체인 사람 머리(자료는 tools/headbake.mjs 가 굽는다). 사진 맞추기만 쓰고, 처음 쓸 때 받는다.
 //   단위는 자료 그대로 데시미터. 머리 정점의 평균이 원점, 위가 +y, 앞이 +z, 캐릭터의 왼쪽이 +x.
-import * as THREE from 'three';
 import { TOUCH } from '@shared/face.js';
 
 let D = null, wait = null;
@@ -41,7 +40,7 @@ const MIX = {
 };
 function mixed(k) { const v = new Float32Array(D.n * 3); for (const q in MIX[k]) { const m = morphOf(q), a = MIX[k][q]; for (let i = 0; i < m.i.length; i++) for (let j = 0; j < 3; j++) v[m.i[i] * 3 + j] += m.d[i * 3 + j] * m.s * a; } const i = [], d = []; for (let q = 0; q < D.n; q++) if (Math.abs(v[q * 3]) + Math.abs(v[q * 3 + 1]) + Math.abs(v[q * 3 + 2]) > 2e-5) { i.push(q); d.push(v[q * 3], v[q * 3 + 1], v[q * 3 + 2]); } return { i: Uint16Array.from(i), d: Float32Array.from(d), s: 1, e: null }; }
 const TR = [0.3, 0.12, 0.1, 0.1, 0.07, 0.07, 0.07, 0.17, 0.26, 0.11, 0.11, 0.12, 0.08, 0.18, 0.16, 0.2, 0.08, 0.2, 0.19, 0.06, 0.06], TK = TR.map((r) => 0.35 * r + 0.012);      // 손끝으로 빚는 점이 미치는 넓이, 끝까지 끌었을 때 옮기는 길이
-const locs = new Map(); let ringDist = null; export const useRings = (f) => { ringDist = f; };
+const locs = new Map();
 function local(key) {
   if (locs.has(key)) return locs.get(key); if (MIX[key]) { const m = mixed(key); locs.set(key, m); return m; }
   let id = key, sg = 1; if (/[+-]$/.test(key)) { sg = key.at(-1) === '-' ? -1 : 1; id = key.slice(0, -1); }
@@ -49,7 +48,7 @@ function local(key) {
   if (tm) { const i = parseInt(tm[1], 36), [, x, y] = TOUCH[i], z = surfaceZ(x, y), r = TR[i], a = 'xyz'.indexOf(tm[2]), d = [0, 0, 0]; d[a] = TK[i]; o = { lip: y < -0.38 && y > -0.6 }; list = [[x, y, z, r, r, r * 1.6, ...d]]; }
   if (!list) { locs.set(key, null); return null; }
   if (!Array.isArray(list[0])) { o = list[0]; list = list.slice(1); }
-  const n = D.n, F = D.ref.f, M = D.ref.m, R = ringDist(), idx = [], val = [];
+  const n = D.n, F = D.ref.f, M = D.ref.m, R = rings().ring, idx = [], val = [];
   for (let v = 0; v < n; v++) {
     const x = (F[v * 3] + M[v * 3]) / 2, y = (F[v * 3 + 1] + M[v * 3 + 1]) / 2, z = (F[v * 3 + 2] + M[v * 3 + 2]) / 2, side = x >= 0 ? 1 : -1; let a = 0, b = 0, c = 0;
     for (const [cx, cy, cz, rx, ry, rz, dx, dy, dz] of list) {
@@ -69,24 +68,20 @@ export function addMorph(P, eye, m, k) {
   for (let a = 0, b = 0; a < i.length; a++, b += 3) { const v = i[a] * 3; P[v] += d[b] * s; P[v + 1] += d[b + 1] * s; P[v + 2] += d[b + 2] * s; }
   if (m.e && eye) for (let a = 0; a < 8; a++) eye[a] += m.e[a] * k;
 }
-// 면 번호(세모)와 부드러운 법선
-let TRI = null;
-export function headIndex() {
-  if (TRI) return TRI;
-  const q = D.idx, t = []; for (let i = 0; i < q.length; i += 4) t.push(q[i], q[i + 1], q[i + 2], q[i], q[i + 2], q[i + 3]);
-  return (TRI = Uint16Array.from(t));
-}
-export function headNormals(P, out = new Float32Array(P.length)) {
-  const q = D.idx, W = D.weld; out.fill(0);
-  for (let i = 0; i < q.length; i += 4) {
-    const a = q[i] * 3, b = q[i + 1] * 3, c = q[i + 2] * 3, d = q[i + 3] * 3, ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[b], vy = P[d + 1] - P[b + 1], vz = P[d + 2] - P[b + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    for (let k = 0; k < 4; k++) { const v = W[q[i + k]] * 3; out[v] += x; out[v + 1] += y; out[v + 2] += z; }
+// 눈·입 둘레의 고리: rays[이름][i][k] 는 가장자리 i 번째 점에서 k 줄 나간 정점, ring[이름][정점] 은 몇째 줄인가
+let L = null;
+const FACE_H = 0.8;
+export function rings() {
+  if (L) return L;
+  const n = D.n, q = D.idx, H = D.quads[0] * 4, px = new Float32Array(n * 2); for (let i = 0; i < n; i++) { px[i * 2] = D.uv[i * 2] / 65535; px[i * 2 + 1] = (D.uv[i * 2 + 1] / 65535) * FACE_H; }
+  // 고리마다 바깥으로 뻗는 줄: ray[i][k] = 가장자리 i 번째 점에서 k 줄 나간 정점
+  const nb = Array.from({ length: n }, () => new Set()); for (let i = 0; i < H; i += 4) for (let k = 0; k < 4; k++) { const a = q[i + k], b = q[i + ((k + 1) % 4)]; nb[a].add(b); nb[b].add(a); }
+  const rays = {}, ring = {};
+  for (const name in D.loops) {
+    const lp = D.loops[name], dist = new Int8Array(n).fill(-1); let fr = lp; lp.forEach((v) => { dist[v] = 0; });
+    for (let d = 1; d < 13; d++) { const nx = []; for (let i = 0; i < H; i += 4) { const f = [q[i], q[i + 1], q[i + 2], q[i + 3]]; if (f.some((v) => dist[v] === d - 1)) for (const v of f) if (dist[v] < 0 && !nx.includes(v)) nx.push(v); } for (const v of nx) dist[v] = d; fr = nx; }
+    rays[name] = lp.map((v0) => { const r = [v0]; for (let k = 1; k < 13; k++) { const v = r.at(-1), p = r.at(-2); let best = -1, bs = -9; for (const w of nb[v]) if (dist[w] === k) { const s = p === undefined ? 0 : ((px[w * 2] - px[v * 2]) * (px[v * 2] - px[p * 2]) + (px[w * 2 + 1] - px[v * 2 + 1]) * (px[v * 2 + 1] - px[p * 2 + 1])) / (Math.hypot(px[w * 2] - px[v * 2], px[w * 2 + 1] - px[v * 2 + 1]) * Math.hypot(px[v * 2] - px[p * 2], px[v * 2 + 1] - px[p * 2 + 1]) || 1); if (s > bs) { bs = s; best = w; } } r.push(best < 0 ? v : best); } return r; });
+    ring[name] = dist;
   }
-  for (let i = 0; i < W.length; i++) { const v = W[i] * 3, l = Math.hypot(out[v], out[v + 1], out[v + 2]) || 1; if (W[i] === i) { out[v] /= l; out[v + 1] /= l; out[v + 2] /= l; } else { out[i * 3] = out[v]; out[i * 3 + 1] = out[v + 1]; out[i * 3 + 2] = out[v + 2]; } }
-  return out;
-}
-export function plainGeometry(P) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(headNormals(P), 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(D.uv, 2, true)); g.setIndex(new THREE.BufferAttribute(headIndex(), 1)); const Q = D.quads; g.addGroup(0, Q[1] * 6, 0); g.addGroup(Q[1] * 6, (Q[2] - Q[1]) * 6, 1); g.addGroup(Q[2] * 6, (Q[3] - Q[2]) * 6, 2);
-  return g;
+  return (L = { rays, ring });
 }

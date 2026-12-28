@@ -182,7 +182,7 @@ const INK = {
 };
 // 표정: 본디 치수에서 바꿀 것만 돌려준다. shut: 감은 눈(true) 또는 한쪽만(1 왼쪽, -1 오른쪽)
 const up = (v, d, m = 1) => Math.min(m, (v || 0) + d);
-// 닮게 빚는 얼굴(realskin.js)에도 같은 문신·흉터를 얹는다
+// 만화 얼굴(toonskin.js)에도 같은 문신·흉터를 얹는다
 export function drawInk(g, o) { if (INK[o.ink]) { if (o.inkC) tinted(g, o.inkC, (q) => INK[o.ink](q, o)); else INK[o.ink](g, o); } MARK[o.deco]?.(g, o); }
 const EXPR = {
   smile: (o) => ({ smile: o.smile + 0.03, mouthW: o.mouthW * 1.12, blush: up(o.blush, 0.16), lid: o.lid === 'sharp' ? 'sharp' : 'smile', eyeH: o.eyeH * 0.94 }),

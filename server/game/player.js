@@ -151,7 +151,7 @@ export function sanitizeData(d, classId, lv) {
   };
   pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
-  out.face = renewFace(d.face, classId); out.fv = Math.min(FACE_ERA, d.fv | 0);
+  out.face = renewFace(d.face, classId, d.fv | 0); out.fv = Math.min(FACE_ERA, d.fv | 0);
   if (inPlot(out.x, out.z, 0.5)) { [out.x, out.z] = toWorld(0, GATE.out); out.r = PLOT.rot; }      // 집터가 생기기 전에 그 자리에서 나간 사람
   if (!walkable(out.x, out.z)) { out.x = base.x; out.z = base.z; out.r = base.r; }
   return out;
@@ -161,7 +161,7 @@ export function sanitizeData(d, classId, lv) {
 export function savedLook(data, classId) {
   try {
     const d = JSON.parse(data), eq = sanitizeEq(d.eq);
-    return lookString(eq, sanitizeDress(d.dress, eq, classId), renewFace(d.face, classId));
+    return lookString(eq, sanitizeDress(d.dress, eq, classId), renewFace(d.face, classId, d.fv | 0));
   } catch { return ''; }
 }
 

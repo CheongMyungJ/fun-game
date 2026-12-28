@@ -16,7 +16,7 @@ export function dress(B, ctx, o) {
   const cutAt = (k) => (k === 'wide' ? 0.22 : 2), st = s.stripes, armCol = (k) => (k === 'striped' ? [[0.16, ...st.map((_, i) => lerp(0.16, 0.8, (i + 1) / st.length)).slice(0, -1)], [true, ...st]] : k === 'bare' ? [[0.112, 0.13], [true, shade(top, -0.07), null]] : [[cutAt(k)], [true, null]]);
   { const kl = kind('L'), kr = kind('R'); for (const [half, k] of kl === kr ? [[0, kl]] : [[1, kl], [-1, kr]]) { const [at, col] = armCol(k); put('top', { col: top, trim: s.pattern || top2, mat: silk, half, layer: up, bands: { arm: 1, from: skirt ? hemY : 0, at: [0, ...at], col: [null, ...col] } }); } }
   // ---- 목과 가슴께 살, 속저고리, 깃, 동정
-  { const nr = 0.047 * F.nk * (PT.neck || 1) * 0.8, cz = -0.04; part(null); put('throat', { col: skin, plain: true, line: false, map: (p) => { const t = smooth((p.y - L.yN + 0.05) / 0.045); if (t <= 0) return; const z = p.z - cz, l = Math.hypot(p.x, z) || 1, r = lerp(l, Math.min(l, nr), t); p.x *= r / l; p.z = cz + (z * r) / l; if (p.y > L.yN) p.y = L.yN + (p.y - L.yN) * 0.3; } }); }
+  { const nr = 0.047 * F.nk * (PT.neck || 1) * (ctx.sk.map ? 0.46 : 0.8), cz = -0.04; part(null); put('throat', { col: skin, plain: true, line: false, map: (p) => { const t = smooth((p.y - L.yN + (ctx.sk.map ? 0.062 : 0.05)) / 0.045); if (t <= 0) return; const z = p.z - cz, l = Math.hypot(p.x, z) || 1, r = lerp(l, Math.min(l, nr), t); p.x *= r / l; p.z = cz + (z * r) / l; if (p.y > L.yN) p.y = L.yN + (p.y - L.yN) * 0.3; } }); }
   part('body');
   if (s.collar && s.trim) {
     const dj = s.dongjeong === undefined ? '#fbfaf5' : s.dongjeong, c = s.trim, q = { mat: silk, line: false, bands: short };

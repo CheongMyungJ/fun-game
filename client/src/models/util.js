@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTexture } from '../engine/noisetex.js';
+import { ANIME_BODY, ANIME_FACE, ANIME_HAIR, ANIME_LIGHT, ANIME_LINE, animeFace } from './anime.js';
 
 const _c1 = new THREE.Color();
 const _c2 = new THREE.Color();
@@ -232,17 +233,6 @@ export function hueSwap(sh, u) {
 }
 
 // 셀 셰이딩 재질을 새로 만든다. opts: MeshToonMaterial 인자 + { wx 비에 젖고 눈이 쌓이는가(살아 움직이는 몸은 아니다), rim, sway:{k, y0}, detail:{ s 결 크기, a 색 세기, w 경계 흔들림, y 세로 늘임, fur 몸을 따라 누운 털결 }, spec:{ k, p } 윤기, trans 잎에 비치는 역광 }
-// 살결(닮게 빚는 얼굴): 셀 경계 대신 빛이 살 속으로 번지는 부드러운 그늘. 붉은빛이 가장 멀리 번진다. aFace: x 윤기, y 눈알(1), z 감으면 펴지는 윗눈꺼풀(그려 둔 그늘이 늘어나지 않게 살빛으로 덮는다)
-const FLESH_GRAD = `
-uniform sampler2D gradientMap;
-varying vec3 vFace;
-uniform vec3 uLid;
-uniform vec4 uLook;
-vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
-	float d = dot( normal, lightDirection );
-	vec3 w = mix( vec3( 0.42, 0.26, 0.2 ), vec3( 0.6 ), vFace.y ), s = saturate( ( d + w ) / ( 1.0 + w ) );
-	return s * ( 1.35 - 0.35 * s );
-}`;
 // 사람의 옷과 머리카락: 만화의 두 단 그늘을 바탕에 두고, 경계는 천천히 넘어간다
 const SOFT_GRAD = `
 uniform sampler2D gradientMap;
@@ -268,11 +258,11 @@ const WEAR_COL = `
 		wrB *= mix( vec3( 0.36, 0.3, 0.4 ), vec3( 1.0 ), smoothstep( 0.0, 1.0, wrK ) ) * ( 1.0 + 0.5 * max( 0.0, wrK - 1.0 ) );
 		diffuseColor.rgb = wrB * ( gl_FrontFacing ? 1.0 : 0.55 );
 	}`;
-const WEAR_NOR = `
+const WEAR_NOR = (k) => `
 	if ( wrIn > 0.5 ) {
 		vec3 wrP = - vViewPosition, wq0 = dFdx( wrP ), wq1 = dFdy( wrP ), wa = cross( wq1, normal ), wb = cross( normal, wq0 ); vec2 ws0 = dFdx( vMapUv ), ws1 = dFdy( vMapUv );
 		vec3 wT = wa * ws0.x + wb * ws1.x, wB = wa * ws0.y + wb * ws1.y; float wD = max( dot( wT, wT ), dot( wB, wB ) ), wF = wD == 0.0 ? 0.0 : inversesqrt( wD );
-		vec2 wN = ( wrN.xy * 255.0 - 128.0 ) / 127.0; normal = normalize( normal * sqrt( max( 0.04, 1.0 - dot( wN, wN ) ) ) + ( wT * wN.x + wB * wN.y ) * wF );
+		vec2 wN = ( wrN.xy * 255.0 - 128.0 ) / 127.0; normal = normalize( normal * sqrt( max( 0.04, 1.0 - dot( wN, wN ) ) ) + ( wT * wN.x + wB * wN.y ) * wF * ${k} );
 	}`;
 // 비단은 결을 따라 부드럽게, 가죽은 낮게, 옻칠은 또렷하게, 쇠는 하늘과 땅을 비추듯 끊어지게 빛난다
 const WEAR_SPEC = `if ( wrIn > 0.5 || vTrim.a > 0.15 ) {
@@ -308,21 +298,15 @@ const HAIR_SPEC = `if ( hrIn > 0.5 ) {
 			float hrS1 = pow( max( 0.0, 1.0 - hr1 * hr1 ), 48.0 ), hrS2 = pow( max( 0.0, 1.0 - hr2 * hr2 ), 9.0 );
 			rimC += directionalLights[ 0 ].color * hrK * uHair * ( hrS1 * ( 0.055 + diffuseColor.rgb * 0.7 ) * ( 0.25 + 1.3 * hrA ) + hrS2 * ( 0.008 + diffuseColor.rgb * 0.62 ) * ( 0.15 + 1.4 * hrB ) );
 		}`;
-const FLESH_SPEC = `vec3 flV = normalize( vViewPosition ), flL = directionalLights[ 0 ].direction, flH = normalize( flL + flV );
-		float flN = saturate( dot( normal, flH ) ), flD = smoothstep( -0.05, 0.45, dot( normal, flL ) ), flF = 0.35 + 0.65 * pow( 1.0 - saturate( dot( normal, flV ) ), 3.0 );
-		rimC += directionalLights[ 0 ].color * flD * ( 1.0 - vFace.y ) * ( pow( flN, 9.0 ) * 0.045 * flF * ( 1.0 + uLook.z ) + pow( flN, 34.0 ) * ( 0.035 + 0.22 * vFace.x ) * max( 0.0, 1.0 + 1.6 * uLook.z ) * flF );
-		if ( vFace.y > 0.5 ) {
-			float flA = dot( normal, normalize( vec3( -0.2, 0.13, 0.96 ) ) ), flB = dot( normal, normalize( vec3( 0.2, -0.17, 0.96 ) ) );
-			rimC += ( directionalLights[ 0 ].color * 0.35 + 0.35 ) * ( smoothstep( 0.993, 0.9965, flA ) + 0.05 * smoothstep( 0.985, 0.9995, flB ) ) * uLook.w;
-		}`;
 // (onBeforeCompile 은 clone() 으로 복사되지 않으므로 복제 대신 이 함수를 다시 부른다)
 const centroid = (src, kind) => ['uv', 'color', 'normal'].reduce((q, k) => q.replace(`#include <${k}_pars_${kind}>`, THREE.ShaderChunk[`${k}_pars_${kind}`]), src).replace(/^(\s*)varying (vec\d) (vMapUv|vColor|vNormal|vTrim|vHair|vFace);/gm, '$1centroid varying $2 $3;');
 export function makeToon(opts = {}) {
-  const { rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, flesh = false, soft = false, wear = false, ...rest } = opts;
+  const { anime = null, rim = 0.5, skin = false, sway = null, emissiveByColor = false, wx = true, detail = null, spec = null, trans = 0, hue = false, soft = false, wear = false, ...rest } = opts;
   if (!env.uNoise.value) env.uNoise.value = noiseTexture();
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), ...rest });
-  if (flesh) { m.userData.look = { value: new THREE.Vector4(0, 0, 0, 1) }; m.userData.pose = { value: new THREE.Vector2() }; m.userData.lid = { value: new THREE.Color(1, 0.8, 0.7) }; }          // 눈길과 윤기·눈빛, 깜빡임·표정의 정도
   if (soft) m.userData.hair = { value: soft.gloss ?? 1 };
+  if (anime === 'face') Object.assign(m.userData, { look: { value: new THREE.Vector4() }, pose: { value: new THREE.Vector2() }, eye: { value: new THREE.Vector4(0, 1.6, 0, 1) }, line: { value: 0.0011 } });          // 눈길, 깜빡임·표정, 두 눈 사이의 자리와 크기, 앞머리 그늘의 높이, 테두리 굵기
+  else if (anime) Object.assign(m.userData, { skin: { value: new THREE.Color('#f0c8ae') }, center: { value: new THREE.Vector3(0, 1.7, 0) } });          // 맨살 빛깔, 머리 한가운데
   if (hue) m.userData.hue = { value: new THREE.Vector2() };                 // 앞몸·뒷몸: 0 본디 빛 → 1 붉은빛과 푸른빛을 맞바꾼 빛(첫 범)
   m.onBeforeCompile = (sh) => {
     const lite = shading.lite, dt = !lite && detail;
@@ -330,13 +314,11 @@ export function makeToon(opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>' + (lite ? '\n#define LITE' : '') + TOON_PARS + (dt ? '\nvarying vec3 vObj;' : ''))
       .replace('#include <clipping_planes_fragment>', VEIL)
-      .replace('#include <gradientmap_pars_fragment>', flesh ? FLESH_GRAD : soft ? SOFT_GRAD : TOON_GRAD)
-      .replace(TOON_OUT, TOON_RIM.replace('RIM_K', rim.toFixed(3) + (soft && rest.map ? ' * ( 1.0 - 0.88 * hrIn )' : '')).replace('SPEC_K', flesh ? FLESH_SPEC : soft && rest.map ? HAIR_SPEC + (wear ? WEAR_SPEC : '') : spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : flesh ? 'reflectedLight.indirectDiffuse *= mix( vec3( 1.16, 0.96, 0.88 ), vec3( 1.0 ), vFace.y );' : ''));
+      .replace('#include <gradientmap_pars_fragment>', soft && !anime ? SOFT_GRAD : TOON_GRAD + (soft ? '\nuniform float uHair;' : ''))
+      .replace('#include <lights_toon_pars_fragment>', anime ? ANIME_LIGHT(anime === 'face') : '#include <lights_toon_pars_fragment>')
+      .replace(TOON_OUT, anime ? (anime === 'face' ? ANIME_FACE(LAMP_MAX) : ANIME_BODY(LAMP_MAX, wear, !!rest.map)) : TOON_RIM.replace('RIM_K', rim.toFixed(3) + (soft && rest.map ? ' * ( 1.0 - 0.88 * hrIn )' : '')).replace('SPEC_K', soft && rest.map ? HAIR_SPEC + (wear ? WEAR_SPEC : '') : spec ? TOON_SPEC(spec.k, spec.p ?? 40) : '').replace('TRANS_K', trans ? TOON_TRANS(trans) : '').replace('BODY_K', wx ? '' : TOON_BODY).replace('SKIN_K', skin ? TOON_SKIN : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', airGLSL('vViewPosition * mat3( viewMatrix )', 'cameraPosition.y - arV.y'));
     if (hue) hueSwap(sh, m.userData.hue);
-    if (flesh) { sh.uniforms.uLook = m.userData.look; sh.uniforms.uPose = m.userData.pose; sh.uniforms.uLid = m.userData.lid; sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, uLid, vFace.z );'); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace, aBlink, aExpr;\nvarying vec3 vFace;\nuniform vec4 uLook;\nuniform vec2 uPose;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFace = aFace; vMapUv += uLook.xy * aFace.y;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvec3 fcD = aBlink * uPose.x + aExpr * uPose.y; transformed += fcD; ');
-      // 감긴 눈꺼풀: 접혀 있던 살이 펴지므로 접힌 자리의 그늘(정점 색)과 안쪽을 보던 법선도 함께 편다
-      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n\tvFace.z *= smoothstep( 0.35, 0.95, dot( aBlink * uPose.x + aExpr * uPose.y, aBlink ) / max( dot( aBlink, aBlink ), 1e-9 ) );\n\tvColor.rgb = mix( vColor.rgb, vec3( 1.0 ), vFace.z );').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n\tobjectNormal = normalize( mix( objectNormal, vec3( objectNormal.x * 0.4, 0.12, 1.0 ), vFace.z * 0.85 ) );'); }
     if (wx) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_toon_fragment>', TOON_WX);
     if (dt) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', TOON_DETAIL(detail));
@@ -346,13 +328,16 @@ export function makeToon(opts = {}) {
     }
     if (soft) {
       sh.uniforms.uHair = m.userData.hair;
-      if (rest.map) { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHair;').replace('#include <map_fragment>', '#include <map_fragment>' + HAIR_COL); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair;\nvarying vec3 vHair;').replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n\tvHair = aHair;\n\t#ifdef USE_SKINNING\n\tvHair = ( skinMatrix * vec4( vHair, 0.0 ) ).xyz;\n\t#endif\n\tvHair = normalMatrix * vHair;'); }
+      if (rest.map && anime) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + ANIME_HAIR(HAIR_V[0].toFixed(5), HAIR_V[1].toFixed(5)));
+      else if (rest.map) { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHair;').replace('#include <map_fragment>', '#include <map_fragment>' + HAIR_COL); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair;\nvarying vec3 vHair;').replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n\tvHair = aHair;\n\t#ifdef USE_SKINNING\n\tvHair = ( skinMatrix * vec4( vHair, 0.0 ) ).xyz;\n\t#endif\n\tvHair = normalMatrix * vHair;'); }
     }
     if (wear) {
       Object.assign(sh.uniforms, wearTex);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTrim;\nvarying vec4 vTrim;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvTrim = aTrim;').replace('#include <project_vertex>', '#include <project_vertex>\n\t{ float lyr = fract( aTrim.a * 5.0 + 0.001 ) * 10.0; if ( lyr > 0.05 ) gl_Position = projectionMatrix * ( mvPosition * vec4( vec3( 1.0 - lyr * 0.0025 / length( mvPosition.xyz ) ), 1.0 ) ); }');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + WEAR_PARS).replace('#include <map_fragment>', WEAR_MAP).replace('#include <alphamap_fragment>', WEAR_COL + '\n#include <alphamap_fragment>').replace('#include <normal_fragment_maps>', WEAR_NOR + (soft && rest.map ? '\n\tif ( hrIn > 0.5 ) normal *= faceDirection;' : ''));          // 가닥 사이로 비치는 안쪽 면도 겉처럼 밝게
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + WEAR_PARS).replace('#include <map_fragment>', WEAR_MAP).replace('#include <alphamap_fragment>', WEAR_COL + '\n#include <alphamap_fragment>').replace('#include <normal_fragment_maps>', WEAR_NOR(opts.anime ? '0.42' : '1.0') + (soft && rest.map ? '\n\tif ( hrIn > 0.5 ) normal *= faceDirection;' : ''));          // 가닥 사이로 비치는 안쪽 면도 겉처럼 밝게
     }
+    if (anime === 'face') animeFace(sh, m);
+    else if (anime) { sh.uniforms.uSkin = m.userData.skin; sh.uniforms.uMid = m.userData.center; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAnP;\nuniform vec3 uMid;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvAnP = position - uMid;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAnP;\nuniform vec3 uSkin;'); }
     // 등불: 발광색이 정점 색을 따른다(emissiveIntensity 로 밝기 조절)
     if (emissiveByColor) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n\t#endif');
     if (sway) {
@@ -363,9 +348,9 @@ export function makeToon(opts = {}) {
     }
   };
   // 인물: 멀어서 실낱처럼 가늘어진 면은 화소 가운데가 면 밖으로 벗어나 법선·빛깔이 엉뚱하게 늘어난다(점처럼 튄다). 덮인 자리의 가운데에서 재게 한다
-  if (wear || flesh) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = centroid(sh.vertexShader, 'vertex'); sh.fragmentShader = centroid(sh.fragmentShader, 'fragment'); }; }
+  if (wear || anime) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = centroid(sh.vertexShader, 'vertex'); sh.fragmentShader = centroid(sh.fragmentShader, 'fragment'); }; }
   const key = 'toon:' + rim.toFixed(3) + (skin ? ':sk' : '') + (emissiveByColor ? ':ec' : '') + (wx ? '' : ':nw') + (sway ? ':sw' + (sway.k ?? 0.012) + ':' + (sway.y0 ?? 1.2) : '')
-    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0, detail.wear ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '') + (hue ? ':hu' : '') + (flesh ? ':fl' : '') + (soft ? ':so' + (rest.map ? 1 : 0) : '') + (wear ? ':wr' : '');
+    + (detail ? ':dt' + [detail.s, detail.a, detail.w, detail.y, detail.fur ? 1 : detail.cloth ? 2 : 0, detail.wear ? 1 : 0].join('/') : '') + (spec ? ':sp' + spec.k + '/' + spec.p : '') + (trans ? ':tr' + trans : '') + (hue ? ':hu' : '') + (soft ? ':so' + (rest.map ? 1 : 0) : '') + (wear ? ':wr' : '') + (anime ? ':an' + anime + (rest.map ? 1 : 0) : '');
   m.customProgramCacheKey = () => (shading.lite ? key + ':lite' : key);
   return m;
 }
@@ -398,7 +383,7 @@ export function glowMaterial() {
 // map: 무늬 칸에 색이 들어 있는 모델(살결·머리카락)은 선도 그 색을 따라가게 한다
 // uPaper: 꿈사냥의 '종이 몸'. 오려 낸 종이 인형처럼 희고 굵은 테두리가 생긴다
 export const uPaper = { value: 0 };
-export function makeOutline(thick = 0.008, map = null, bare = false, wear = false) {
+export function makeOutline(thick = 0.008, map = null, bare = false, wear = false, anime = false) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, map });
   const u = { value: thick };
   m.userData.thick = u;
@@ -421,10 +406,11 @@ export function makeOutline(thick = 0.008, map = null, bare = false, wear = fals
 	diffuseColor.rgb *= mix( vec3( 0.5, 0.44, 0.5 ), vec3( 0.13, 0.07, 0.085 ), smoothstep( 0.0, 0.14, dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ) ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.88, 0.76 ), uPaper );`);
   };
-  if (bare) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n\tif ( vMapUv.x < 1.5 && vMapUv.y > ${HAIR_V[0].toFixed(5)} && vMapUv.y < ${HAIR_V[1].toFixed(5)} ) discard;`); }; }       // 사실체 머리카락에는 선을 두르지 않는다
+  if (anime) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = sh.vertexShader.replace('olD * 0.11, 0.4, 3.2', 'olD * 0.16, 0.5, 4.0'); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', ANIME_LINE); }; }
+  else if (bare) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n\tif ( vMapUv.x < 1.5 && vMapUv.y > ${HAIR_V[0].toFixed(5)} && vMapUv.y < ${HAIR_V[1].toFixed(5)} ) discard;`); }; }       // 사실체 머리카락에는 선을 두르지 않는다
   // 구운 옷: 껍질을 눈에서 조금 물려, 옷 주름 사이로 선이 비집고 나오지 않고 겉테두리에만 남게 한다
   if (wear) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh) => { was(sh); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + 0.012 / length( mvPosition.xyz ) ), 1.0 );'); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '\tif ( vMapUv.x < 1.5 ) diffuseColor *= texture2D( map, vMapUv );'); }; }
-  m.customProgramCacheKey = () => 'outline' + (bare ? ':b' : '') + (wear ? ':w' : '');
+  m.customProgramCacheKey = () => 'outline' + (anime ? ':a' : bare ? ':b' : '') + (wear ? ':w' : '');
   return m;
 }
 let _outline = null;
@@ -1266,7 +1252,7 @@ export class RigModel {
     this.outlineMat = null;
     this.outline = null;
     if (outline) {
-      this.outlineMat = makeOutline(outlineThick / Math.sqrt(scale), map, !!toon?.soft, !!toon?.wear);
+      this.outlineMat = makeOutline(outlineThick / Math.sqrt(scale), map, !!toon?.soft, !!toon?.wear, !!toon?.anime);
       this.outline = bindSkinned(outlineGeometry(geometry), this.outlineMat, this.skeleton, b);
       this.outline.userData.outline = true;
       this.inner.add(this.outline);

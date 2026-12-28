@@ -57,3 +57,13 @@ export function matchTone(f, now, photo, mine) {
     const c = now.iris && mine.every((m) => m.iris && lum(m.iris) < lum(m.skin) * 0.5) && paint('iris', now.iris); if (c) { const [x, y, z] = hsv(c), dark = o.eyeC === 5 || o.eyeC === 4; o.cE1 = codeOf(unhsv(dark ? (x > 200 ? 18 : clamp(x, 14, 36)) : x, clamp(y, 0.08, 0.72), clamp(z, 0.15, 0.9))); } }
   return o;
 }
+
+// 사람 빛깔 → 만화 빛깔: 살빛은 밝고 맑게, 머리카락은 너무 까맣지 않게, 눈동자는 더 또렷하게
+export function toonTone(o) {
+  const r = { ...o }, lift = (hex, fn) => { const c = hsv(hex); return codeOf(unhsv(...fn(c[0] > 200 ? c[0] - 360 : c[0], c[1], c[2]).map((v, i) => (i ? v : (v + 360) % 360)))); };
+  if (o.cSk) r.cSk = lift(hexOf(o.cSk), (h, s, v) => [clamp(h, 14, 27), clamp(Math.max(s * 0.8, 0.1 + (1 - v) * 0.75), 0.09, 0.52), clamp(1 - (1 - v) * 0.62, 0.5, 1)]);
+  if (o.cHr) r.cHr = lift(hexOf(o.cHr), (h, s, v) => [h, s * 0.85, clamp(v * 1.05 + 0.05, 0.13, 0.95)]);
+  if (o.cBw) r.cBw = lift(hexOf(o.cBw), (h, s, v) => [h, s * 0.8, clamp(v * 1.1 + 0.05, 0.12, 0.7)]);
+  if (o.cE1) r.cE1 = lift(hexOf(o.cE1), (h, s, v) => (o.eyeC === 4 || o.eyeC === 5 ? [clamp(h, 16, 28), clamp(s * 0.5 + 0.3, 0.42, 0.6), clamp(v * 0.7 + 0.24, 0.32, 0.6)] : o.eyeC === 0 ? [clamp(h, 18, 34), clamp(s * 0.6 + 0.15, 0.35, 0.62), clamp(v * 0.9 + 0.08, 0.35, 0.72)] : [h, clamp(s * 1.15 + 0.06, 0.12, 0.75), clamp(v * 1.35 + 0.12, 0.3, 0.92)]));
+  return r;
+}

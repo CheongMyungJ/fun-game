@@ -1,10 +1,10 @@
 // 사진 속 얼굴 자리에 얼굴 바탕을 맞춘다: 고개의 방향과 막대의 값을 함께 풀어, 막대로 다시 만질 수 있는 생김새로 돌려준다.
 //   막대는 저마다 가운데(그 인상의 첫 얼굴)로 돌아가려는 힘이 있어 사진에 보이지 않는 곳은 튀지 않는다. 막대로 모자란 것은 손끝 점(t…)이 조금씩 메운다.
 import { FACE_PARTS, FINE } from '@shared/face.js';
-import { headData, morphOf, shapeHead } from '../models/realhead.js';
-import { BAR, LIMIT, rawWeights, realWeights } from '../models/realcustom.js';
-import { layout } from '../models/realskin.js';
+import { headData, morphOf, rings, shapeHead } from './human.js';
+import { BAR, LIMIT, rawWeights, realWeights } from './bars.js';
 import { POINTS, RIM } from './points.js';
+import { AVERAGE } from './habit.js';
 
 // 막대마다 가운데에서 벗어나는 흔한 정도(-1 ~ 1 가운데 표준편차). 여기 없는 막대는 사진에서 풀지 않는다
 const FREE = {
@@ -32,7 +32,7 @@ const LIPS = new Set([61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 27
 let C = null;
 // 자리 목록: 번호, 섞는 정점, 무게
 function points() {
-  if (C) return C; const T = layout(), id = [], v = [], k = [], w = [];
+  if (C) return C; const T = rings(), id = [], v = [], k = [], w = [];
   for (const [i, a, b, c, u, x, q] of POINTS) { id.push(i); v.push(a, b, c); k.push(1 - (u + x) / 100, u / 100, x / 100); const y = headData().base.f[a * 3 + 1]; w.push((q / 100) * (BROW_PTS.has(i) ? 0.05 : LIPS.has(i) ? 2.2 : NOSE.has(i) ? 1.3 : OVAL.has(i) ? (y > 0.6 ? 0.25 : 1.6) : y > 0.42 ? 0.25 : 0.8)); }
   for (const [i, l, at] of RIM) { const R = T.rays[l ? 'eyeL' : 'eyeR'], j = Math.floor(at / 100) % R.length, t = at / 100 - Math.floor(at / 100); id.push(i); v.push(R[j][2], R[(j + 1) % R.length][2], R[j][2]); k.push(1 - t, t, 0); w.push(4); }
   // even: 그림에서 다시 찾아 도구의 버릇을 지운 뒤에 쓰는 무게. 얼굴 가장자리도 믿을 수 있다
@@ -49,10 +49,12 @@ function solveSym(A, b, n) {
   for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i * n + k] * b[k]; b[i] = s / A[i * n + i]; } for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < n; k++) s -= A[k * n + i] * b[k]; b[i] = s / A[i * n + i]; }
   return b;
 }
+// 막대가 모두 가운데일 때의 자리: 찾기 도구가 아는 사람 얼굴의 평균(habit.js)에 남녀 차이의 절반을 더한다. 그래야 푼 막대가 '보통 얼굴에서 벗어난 만큼'이 된다
 const bases = new Map();
+export const spots = (fem) => ({ id: points().id, w: points().even, at: sample((i) => headData().base[fem ? 'f' : 'm'][i]) });
 function kit(f) {
-  const fem = f.sex === 1, key = fem ? 'f' : 'm'; if (bases.has(key)) return bases.get(key); const D = headData(), P = D.base[key], O = D.base[fem ? 'm' : 'f'], got = new Map();
-  const out = { base: sample((i) => P[i]), sex: sample((i) => O[i] - P[i]), of: (name) => { if (!got.has(name)) { const M = morphOf(name, fem); got.set(name, M ? spread(M) : null); } return got.get(name); } }; bases.set(key, out); return out;
+  const fem = f.sex === 1, key = fem ? 'f' : 'm'; if (bases.has(key)) return bases.get(key); const D = headData(), P = D.base[key], O = D.base[fem ? 'm' : 'f'], got = new Map(), own = sample((i) => P[i]), sex = sample((i) => O[i] - P[i]);
+  const base = own.map((_, i) => AVERAGE[i] / 1e3 - sex[i] / 2), out = { base, sex, shift: base.map((v, i) => v - own[i]), of: (name) => { if (!got.has(name)) { const M = morphOf(name, fem); got.set(name, M ? spread(M) : null); } return got.get(name); } }; bases.set(key, out); return out;
 }
 // views: [{ pts: 478점 [x, y](px, 아래가 +), mood }],  f: 시작 얼굴(성별·인상·눈 모양…).  돌려줌: { v: { 막대: -1~1 }, poses, err(dm) }
 export function solve(views, f, { rounds = 14, touch = true, start = null, keep = 1, even = false } = {}) {
@@ -97,7 +99,7 @@ export function solve(views, f, { rounds = 14, touch = true, start = null, keep 
 }
 // 이 얼굴을 pose 로 보면 각 번호가 어디에 놓이는가(번호 → [x, y, z], dm, 위와 앞이 +)
 export function predict(f, { R, k, mood }) {
-  const Q = points(), P = shapeHead(f.sex === 1, realWeights(f)).P, V = sample((i) => P[i]), out = new Map(), K = kit(f); if (mood) MOODS.forEach(([m], i) => { const d = K.of(m); if (d && mood[i]) for (let q = 0; q < V.length; q++) V[q] += d[q] * mood[i]; });
+  const Q = points(), P = shapeHead(f.sex === 1, realWeights(f)).P, out = new Map(), K = kit(f), V = sample((i) => P[i]).map((v, i) => v + K.shift[i]); if (mood) MOODS.forEach(([m], i) => { const d = K.of(m); if (d && mood[i]) for (let q = 0; q < V.length; q++) V[q] += d[q] * mood[i]; });
   for (let i = 0; i < Q.n; i++) { const a = V[i * 3], b = V[i * 3 + 1], c = V[i * 3 + 2], z = R[6] * a + R[7] * b + R[8] * c, p = 1 / (1 - k * z); out.set(Q.id[i], [(R[0] * a + R[1] * b + R[2] * c) * p, (R[3] * a + R[4] * b + R[5] * c) * p, z]); }
   return out;
 }

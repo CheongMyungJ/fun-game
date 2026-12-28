@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#4a6a9a}canvas{margin:6px}</style><script type="module">
+import { loadToon } from '../../src/models/toondata.js'; import { toonTexture } from '../../src/models/toonskin.js'; import { toonOf } from '../../src/models/tooncustom.js'; import { firstFace } from '@shared/face.js';
+await loadToon(); for (const [c, sk] of [['swordsman', '#fbd8bc'], ['mudang', '#ffe9da']]) { const t = toonTexture(700), f = firstFace(c); t.paint(toonOf(f, { skin: sk, hair: '#2b2734', eye: '#7a4a2a' }).look); document.body.append(t.cv); } window.__ready = 1;
+</script>

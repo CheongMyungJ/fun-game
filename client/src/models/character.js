@@ -14,7 +14,7 @@ import { parseFace, firstFace, renewFace } from '@shared/face.js';
 import { applyFace, scaleOf } from './custom.js';
 import { folkReal } from './folkface.js';
 import { holdFace, dropFace } from './face.js';
-import { headReady } from './realhead.js';
+import { toonReady } from './toondata.js';
 import { SECOND_LOOK, ACTIONS2, SECOND_IDLE, SECOND_FALLBACK, SECOND_STOW } from './second.js';
 import { MU_LOOK, MU_ACTIONS } from './mudangmoves.js';
 import { armsOf, armTrack, ArmSpring, poseArms, gripAt, gripLeft } from './arms.js';
@@ -1519,7 +1519,7 @@ const lookOf = (look, cid, weaponTier) => { const L = parseLook(typeof look === 
 // 키는 몸을 통째로 늘이고 줄일 뿐이라 몸을 새로 만들지 않는다
 const shapeCode = (fc) => (fc ? fc[0] + '_' + fc.slice(2) : '');
 // 무기와 키를 뺀 겉모습이 같으면 같은 몸을 쓴다
-const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc), L.dye].join(':') + (headReady() ? '' : ':early');
+const bodyKey = (cid, variant, L) => ['cls:' + cid, variant, L.head, L.face, L.body === '1' ? '' : L.body, L.back, L.feet, L.acc, shapeCode(L.fc), L.dye].join(':') + (toonReady() ? '' : ':early');
 
 // 이 차림의 몸이 이미 만들어져 있는가(없으면 만드는 데 시간이 조금 걸린다)
 export function bodyReady({ classId, look, seed = 0 }) { return bodyCache.has(bodyKey(classId, variantOf(seed), lookOf(look, classId))); }
@@ -1541,7 +1541,7 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   const cid = CLASS_LOOK[classId] ? classId : 'swordsman';
   const def = npc ? NPC_LOOK[npc] : CLASS_LOOK[cid];
   const variant = variantOf(seed), L = npc ? null : lookOf(look, cid, weaponTier);
-  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '') + (real ? ':r' + JSON.stringify(real) : '') + (globalThis.__toon ? ':t' + globalThis.__toon.id : '');
+  const key = (npc ? 'npc:' + npc + ':' + variant : bodyKey(cid, variant, L)) + (fine ? ':fine' : '') + (solo ? ':solo' + ++soloNo : '') + (real ? ':r' + JSON.stringify(real) : '');
   const fc = L && (parseFace(L.fc) || firstFace(cid, variant));      // 아직 고르지 않은 사람은 직업의 첫 모습
   let body = bodyCache.get(key);
   if (!body) {
@@ -1551,7 +1551,6 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
     if (!spec.skin) spec.skin = SKINS[variant];
     if (!spec.hair) spec.hair = HAIRS[variant];
     if (npc && !spec.real) spec.real = folkReal(spec, npc, def.spec.skin ? 0 : variant);
-    globalThis.__toon?.spec(spec, npc, cid);
     body = buildBody(spec);
     holdFace(body.face);
     body.key = key; body.keep = !!npc; body.fine = fine; body.solo = solo; body.stance = (spec.frame || 'slim') + (spec.build || 'm');
@@ -1559,7 +1558,6 @@ export function createCharacter({ classId = 'swordsman', look = null, weaponTier
   }
   // 동작은 본의 수가 같은 몸끼리 나눠 쓴다(흔들리는 장식 본은 늘 뒤에 붙는다)
   const model = new Character(body, def, (npc || cid) + ':' + body.rig.count + ':' + body.stance, npc ? null : cid, npc ? def.scale || 1 : scaleOf(fc));
-  globalThis.__toon?.dress(model, npc, cid);
   if (!npc) { model.setWeapon(L.weapon || '1'); model.setGlow(L.glow); model.setFlag(null); }
   if (!npc && two) { model.setStance(1); model.alertT = 0; model._bridge = null; }
   return model;

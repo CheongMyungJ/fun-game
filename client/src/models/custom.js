@@ -1,13 +1,13 @@
 // 고른 생김새(shared/face.js)를 몸 만들기 설정(spec)에 입힌다. 색과 모양의 실제 값이 모두 여기 있다.
 import { FACE_PARTS, FINE, POS, DECAL_MAX, amount } from '@shared/face.js';
 import { STYLE } from './facedraw.js';
-import { realWeights, realLook } from './realcustom.js';
+import { toonOf } from './tooncustom.js';
 
-export const SKIN = ['#ffe4d0', '#fbd8bc', '#ffe9da', '#f3cba8', '#ffd9cc', '#f7ece8', '#dfa980', '#c58a62', '#a06a4a', '#7c4f38'];
-export const EYE = ['#c9822e', '#3fa063', '#3f9fe6', '#b06cf0', '#7a4a2a', '#3c3a48', '#2f62c8', '#d0403f', '#35b7a6', '#e8709c', '#e6b422', '#8a97a8'];
+export const SKIN = ['#ffe2d0', '#fddac2', '#fff0e6', '#f3cba8', '#ffd9cc', '#f7ece8', '#dfa980', '#c58a62', '#a06a4a', '#7c4f38'];
+export const EYE = ['#c9822e', '#3fa063', '#3f9fe6', '#b06cf0', '#8a4a34', '#3c3a48', '#2f62c8', '#d0403f', '#35b7a6', '#e8709c', '#e6b422', '#8a97a8'];
 // [바탕, 끝, 윤기]
 export const HAIR = [
-  ['#2b2734', '#4a4660'], ['#7a4a2e', '#b8783f'], ['#2b3350', '#56648f'], ['#33273f', '#6a4a8a'], ['#1b1a20', '#34323e'], ['#432c24', '#6e4a38'], ['#8a3a24', '#c8623a'], ['#c4562a', '#ef9044'],
+  ['#2b2636', '#4a4560'], ['#7a4a2e', '#b8783f'], ['#2b3350', '#56648f'], ['#30263c', '#5a4478'], ['#1b1a20', '#34323e'], ['#432c24', '#6e4a38'], ['#8a3a24', '#c8623a'], ['#c4562a', '#ef9044'],
   ['#b98a3e', '#e8c878'], ['#a9b2c2', '#dbe2ee', '#ffffff'], ['#e9e6ee', '#ffffff', '#ffffff'], ['#2c5cae', '#62a0ea'], ['#1f8a80', '#5ccfb8'], ['#7a3f9e', '#b478dc'], ['#e88aa8', '#ffc4d2', '#ffffff'], ['#3a2830', '#e08aa4'],
 ];
 // 물들이는 색(머리끝·색 가닥). 0 은 물들이지 않음
@@ -121,7 +121,7 @@ export function applyFace(spec, f) {
   // 두상: 그림의 눈·코·입 자리를 따라간다
   const fine = {}; for (const q of ['jwY', 'cnW', 'cnZ', 'chZ', 'ckW', 'ckY', 'ckZ', 'fhW', 'fhZ', 'nsY', 'nsW', 'nsT', 'nsU', 'nbZ', 'nbW', 'nbH', 'lpU', 'lpL', 'lpZ', 'eyZ', 'erS', 'erP', 'erO']) if (f[q]) fine[q] = v(q);
   spec.skull = { ...mulAdd(HEAD[f.head], { jaw: v('jaw') * (v('jaw') < 0 ? 0.26 : 0.36), chin: v('chin') * (v('chin') < 0 ? 0.17 : 0.21), cheek: v('cheek') * (v('cheek') < 0 ? 0.1 : 0.17), nose: v('nose') * 0.7 }), ...fine, eyeX: at('eyeX'), eyeY: at('eyeY'), lipD: v('mtY') * 0.055 };
-  if (f.real) spec.real = { fem, w: realWeights(f), look: realLook(f, { skin, hair, brow: hexOf(f.cBw), eye: spec.eye, ownE: !!f.cE1, eye2: face.eye2, ownE2: !!f.cE2, sh: hexOf(f.cSh), ln: hexOf(f.cLn), bl: hexOf(f.cBl), lp: hexOf(f.cLp), ink: face.inkC, decals: face.decals }) };
+  if (f.real) spec.real = toonOf(f, { skin, hair, brow: hexOf(f.cBw), eye: spec.eye, ownE: !!f.cE1, eye2: face.eye2, ownE2: !!f.cE2, sh: hexOf(f.cSh), ln: hexOf(f.cLn), bl: hexOf(f.cBl), lp: hexOf(f.cLp), ink: face.inkC, decals: face.decals });
   // 몸: 체형 위에 어깨·허리·근육·살집·팔다리 막대
   const mus = v('mus'), fat = v('fat'), big = Math.max(0, fat);
   spec.bodyK = mul(S.k, { waist: up('wai', 0.76, 1.32), hip: up('wai', 1, 1.06) * up('hpW', 0.84, 1.24), limb: up('lim', 0.74, 1.34) }, { limb: side(mus, 0.84, 1.3), sh: side(mus, 0.98, 1.04), bust: fem ? 0 : mus }, { waist: side(fat, 0.82, 1.45), hip: side(fat, 0.86, 1.34), limb: side(fat, 0.78, 1.32), belly: big });
@@ -134,12 +134,9 @@ export function applyFace(spec, f) {
 }
 const mulAdd = (a, b) => { const out = { ...a }; for (const q in b) out[q] = (out[q] || 0) + b[q]; return out; };
 // 두 생김새의 차이가 어디까지 미치는가: 0 같음, 1 머리통과 얼굴 그림만, 2 턱과 볼처럼 머리카락·귀까지 따라 바뀌는 것, 3 몸까지 새로
-const EDGE = new Set(['xjaw', 'jwY', 'xchin', 'cnW', 'xcheek', 'ckW', 'fhW', 'erS', 'erP', 'erO']), FACE_ONLY = new Set(['brow', 'mouth', 'mark', 'ink', 'cIk', 'cBw']);
-// 실제 같은 얼굴에서 머리카락과 귀까지 따라 바뀌는 것
-const REAL_EDGE = new Set(['xjaw', 'jwY', 'xcheek', 'chZ', 'ckW', 'fhW', 'fhZ', 'erS', 'erP', 'erO', 'rHw', 'rHh', 'rHd', 'rFh', 'rTm', 'rBo', 'rJl', 'rJc', 'rFt', 'rSx', 'rWs', 'rSo', 'rAg', 'rEl', 'rEy', 'rEr', 't0y', 't0z', 't8x', 't8y', 't8z', 'tfx', 'tfz']);
-const depthReal = (p) => (p.id === 'real' ? 3 : REAL_EDGE.has(p.id) || p.id === 'cSk' ? 2 : p.group === 'touch' || p.id[0] === 'r' || /^y[A-Z]/.test(p.id) ? 1 : depthOf(p));
-const depthOf = (p) => (p.id === 'real' ? 3 : p.group === 'touch' || p.id[0] === 'r' || /^y[A-Z]/.test(p.id) ? 0 : EDGE.has(p.id) ? 2 : p.group === 'make' || p.group === 'deco' || p.group === 'eye' || FACE_ONLY.has(p.id) || (p.group === 'face' && p.fine && p.id !== 'hdS') ? 1 : 3);
-export function changeOf(a, b) { let d = 0; for (const p of FACE_PARTS) if (a[p.id] !== b[p.id]) { d = Math.max(d, a.real && b.real ? depthReal(p) : depthOf(p)); if (d === 3) break; } return d; }
+const EDGE = new Set(['xjaw', 'jwY', 'xcheek', 'chZ', 'ckW', 'fhW', 'fhZ', 'erS', 'erP', 'erO', 'rHw', 'rHh', 'rHd', 'rFh', 'rTm', 'rBo', 'rJl', 'rJc', 'rFt', 'rSx', 'rAg', 'rEl', 'rEy', 't0y', 't0z', 't8x', 't8y', 't8z', 'tfx', 'tfz', 'cSk']), FACE_ONLY = new Set(['brow', 'mouth', 'mark', 'ink', 'cIk', 'cBw']);
+const depthOf = (p) => (EDGE.has(p.id) ? 2 : p.group === 'touch' || p.group === 'make' || p.group === 'deco' || p.group === 'eye' || FACE_ONLY.has(p.id) || (p.group === 'face' && p.fine && p.id !== 'hdS') ? 1 : 3);
+export function changeOf(a, b) { let d = 0; for (const p of FACE_PARTS) if (a[p.id] !== b[p.id]) { d = Math.max(d, depthOf(p)); if (d === 3) break; } return d; }
 export const scaleOf = (f) => (f ? TALL[f.tall] : 1);
 // 색을 고르는 항목의 색
 export const SWATCH = { skin: SKIN, eyeC: EYE, eye2: [null, ...EYE], tip: DYE, streak: DYE, hairC: HAIR.map(([a, b]) => `linear-gradient(135deg, ${a} 38%, ${b})`) };

@@ -21,7 +21,7 @@ export const MU_LOOK = {
   // 무당: 색동 넓은 소매에 남빛 쾌자, 꽃을 얹은 고깔
   spec: {
     hands: { R: 'both', L: 'both' },
-    tie: '#f0c04a',
+    tie: '#f0c04a', knot: '#c9283a',
     coat: '#b8324f', coat2: '#a32a45', coatLen: 0.82, coatFlare: 0.32, trim: '#f1e6d0', hem: '#f1e6d0', lining: '#ecd6c2', fabric: 'silk', pattern: '#cf5068',
     sash: '#d29a35', sashLen: 0.52, sashCord: '#b8324f', pants: '#e4d8c2', boots: '#f1ebdf', bootTrim: '#b8324f',
     sleeve: 'wide', stripes: ['#c23c30', '#f2e8d6', '#2f62a8', '#dba93a', '#3c8456', '#d9788f'], cuff: '#f6f1e6', hat: 'gokkal', hatColor: '#fffaf2', hatAccent: '#ef4f86',

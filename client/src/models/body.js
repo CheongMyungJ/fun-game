@@ -14,9 +14,9 @@ import { Builder, bindSkinned, makeRig, RigModel, makeMask, makePose, compileAct
 import { bipedLegs, restFeet, bipedGait, bipedGround, footAngle, plantFeet } from './gait.js';
 import { faceTextures, clothUV, PLAIN_UV } from './face.js';
 import { D2R, skullOf, headGeometry, addEars, addMask } from './skull.js';
-import { headReady } from './realhead.js';
-import { RealHead, RealFace } from './realbody.js';
-import { addHair, combFlow, addKin, tailRig, tailLen } from './hair.js';
+import { toonReady } from './toondata.js';
+import { ToonHead, ToonFace, toonCenter } from './toonbody.js';
+import { addHair, addKin, tailRig, tailLen } from './hair.js';
 import { underHat, addHat, fitHat, lock, realBeard } from './hats.js';
 import { dress, dressHands } from './dress.js';
 
@@ -70,7 +70,7 @@ function col(B, x, z, pts, wAt, o = {}) {
 // 차림새에 따라 필요한 추가 본과 흔들림 설정을 정한다
 function planExtras(s, d, L) {
   const bones = [], dangles = [], chains = {};
-  const R = d.headR, hc = L.hc;
+  const R = d.headR, hc = L.hc, oc = s.real ? 1.15 : 1;          // oc: 만화 얼굴은 뒤통수가 더 나와 있다
   const lowPony = s.cover === 'helm';          // 투구를 쓰면 목덜미에서 묶는다
   const chain = (key, prefix, parent, o, dir, seg, n, opt) => {
     const l = Math.hypot(dir[0], dir[1], dir[2]);
@@ -88,7 +88,7 @@ function planExtras(s, d, L) {
     chain('hair', 'hair', 'head', [hc[0] + R * 0.78, hc[1] - R * 0.72, hc[2] - R * 0.3], [0.2, -0.9, 0.7], 0.17 * hl, 2, { letter: true, grav: 0.6, hold: 1.6, drag: 0.08, k: 60, damp: 7, max: 0.7, next: { hold: 0.7, max: 0.7 }, limit: (v) => { if (v.z < 0.42) v.z = 0.42; if (v.x < 0.03) v.x = 0.03; } });
   } else if (hs === 'pony') {
     const y = lowPony || s.hairdo.low ? -0.4 : underHat(s) ? 0.08 : 0.62;
-    chain('hair', 'hair', 'head', [hc[0], hc[1] + R * y, hc[2] - R * (y > 0.5 ? 0.98 : 1.04)], y > 0.5 ? [0, -0.72, -0.7] : [0, -0.9, -0.44], 0.2 * hl, 2, { letter: true, grav: 1, hold: 0.85, drag: 0.13, k: 60, damp: 6, max: 1.5, next: { hold: 0.35, max: 1.1 }, limit: (v) => { if (v.z > -0.12) v.z = -0.12; } });
+    chain('hair', 'hair', 'head', [hc[0], hc[1] + R * y * (y > 0.5 && oc > 1 ? 1.06 : 1), hc[2] - R * (y > 0.5 ? 0.98 * oc : y > 0 ? 1.04 * oc : 1.04 * (oc > 1 ? 1.09 : 1))], y > 0.5 ? [0, -0.72, -0.7] : [0, -0.9, -0.44], 0.2 * hl, 2, { letter: true, grav: 1, hold: 0.85, drag: 0.13, k: 60, damp: 6, max: 1.5, next: { hold: 0.35, max: 1.1 }, limit: (v) => { if (v.z > -0.12) v.z = -0.12; } });
   } else if (hs === 'long') {
     chain('hair', 'hair', 'head', [hc[0], hc[1] - R * 0.25, hc[2] - R * 0.86], [0, -1, -0.1], 0.19 * hl, 3, { letter: true, grav: 1, hold: 0.5, drag: 0.1, k: 55, damp: 6.5, max: 1.2, next: { hold: 0.25, max: 0.9 }, limit: (v) => { if (v.z > 0.02) v.z = 0.02; } });
   } else if (hs === 'braid') {
@@ -99,7 +99,7 @@ function planExtras(s, d, L) {
     for (const [Ln, x] of SIDES) chain('twin' + Ln, 'twin' + Ln, 'head', [hc[0] + x * R * (y > 0 ? 0.98 : 0.94), hc[1] + R * y, hc[2] - R * (y > 0 ? 0.46 : 0.36)], [x * 0.24, -1, -0.12], 0.165 * hl, 2, { letter: true, grav: 1, hold: 0.6, drag: 0.12, k: 56, damp: 5.5, max: 1.3, next: { hold: 0.3, max: 1 }, limit: (v) => { if (v.x * x < 0.1) v.x = x * 0.1; } });
   }
   if (s.hat === 'headband') {
-    const o = [hc[0], hc[1] + R * 0.6, hc[2] - R * 1.08];
+    const o = [hc[0], hc[1] + R * 0.6, hc[2] - R * 1.08 * oc];
     bones.push(['bandA', 'head', o[0] + 0.012, o[1], o[2]], ['bandB', 'head', o[0] - 0.012, o[1], o[2]]);
     dangles.push({ name: 'bandA', rest: [0.25, -0.75, -0.6], grav: 1, hold: 0.5, drag: 0.16, k: 55, damp: 4.5, max: 1.7, sway: 0.08, limit: (v) => { if (v.z > -0.1) v.z = -0.1; } });
     dangles.push({ name: 'bandB', rest: [-0.3, -0.8, -0.5], grav: 1, hold: 0.5, drag: 0.2, k: 45, damp: 4, max: 1.7, sway: 0.1, limit: (v) => { if (v.z > -0.1) v.z = -0.1; } });
@@ -157,11 +157,11 @@ const FRAME = {
 };
 
 // 얼굴 그림에 넘길 설정
-const facePaint = (s, sk, fem) => ({ sk, imp: s.imp, fem, skin: s.skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), hairTip: s.hairdo.tip, ...(s.hairdo.hrG ? { gloss: s.hairdo.hrG } : {}), ...(s.fine ? { res: 4 } : {}), ...s.face, ...(s.real && headReady() ? { blank: 'real', res: 1 } : {}) });
+const facePaint = (s, sk, fem) => ({ sk, imp: s.imp, fem, skin: s.skin, eye: s.eye, brow: s.brow || shade(s.hair, 0.04), lash: s.lash || (new THREE.Color(s.hair).getHSL({}).l > 0.55 ? '#5a4c52' : shade(s.hair, -0.1, 0.4)), hair: s.hair, hair2: s.hair2 || shade(s.hair, 0.1), hairHi: s.hairHi, ...(s.beard ? { beard: s.beard === 'long' ? 'mus' : 'full', beardCol: s.beard[0] === '#' ? s.beard : s.beardColor || s.hair } : {}), hairTip: s.hairdo.tip, ...(s.hairdo.hrG ? { gloss: s.hairdo.hrG } : {}), ...(s.fine ? { res: 4 } : {}), ...s.face, ...(s.real && toonReady() ? { blank: 'real', res: 1 } : {}) });
 // 꾸미기: 얼굴만 달라졌을 때 머리통과 얼굴 그림만 그 자리에서 다시 빚는다(혼자 쓰는 몸에만: spec.solo)
 export function refaceBody(body, spec, live) {
-  const s = { ...DEFAULTS, ...spec }, fem = s.build === 'f', sk = skullOf(s.imp, fem, s.skull); if (!body.real !== !(s.real && headReady())) return false;
-  if (body.real) { body.real.set({ fem, w: s.real.w, look: s.real.look }, live); sk.map = body.real.map; body.sk = sk; return true; }
+  const s = { ...DEFAULTS, ...spec }, fem = s.build === 'f', sk = skullOf(s.imp, fem, s.skull); if (!body.real !== !(s.real && toonReady())) return false;
+  if (body.real) { body.real.set({ fem, ...s.real }, live); sk.map = body.real.map; body.sk = sk; return true; }
   const g = body.geometry, at = g.userData.mark, h = headGeometry(body.dims.headR, sk, s.fine), n = h.attributes.position.count, o = body.levels, line = g.userData.outline;
   h.translate(o.hc[0], o.hc[1] + o.yN, o.hc[2]);
   for (const q of ['position', 'normal', 'uv', 'color']) { const A = g.attributes[q], w = A.itemSize; A.array.set(h.attributes[q].array, at * w); A.clearUpdateRanges(); A.addUpdateRange(at * w, n * w); A.needsUpdate = true; }
@@ -185,14 +185,14 @@ export function buildBody(spec) {
   if (tailRig(s.kin)) s.rigs = [...(s.rigs || []), tailRig(s.kin)];
   const yH = d.hipY, yW = yH + d.spineY, yC = yW + d.chestY, ySh = yC + d.shoulderY, yN = yC + d.neckY;
   const R = d.headR;
-  const hc = [0, d.headY, 0.02];
+  const isReal = !!s.real && toonReady(), hk = s.dimK?.headR || 1, hc = isReal ? toonCenter(fem) : [0, d.headY, 0.02]; if (isReal) hc[1] += 0.16 * (hk - 1);          // 머리를 키워도 턱은 제자리에
   const L = { yH, yW, yC, ySh, yN, hc }, sk = skullOf(s.imp, fem, s.skull);
-  const real = s.real && headReady() ? new RealHead({ fem, w: s.real.w, look: s.real.look }, { hc, yN, neck: (fem ? 0.0425 : 0.047) * F.nk * (s.part?.neck || 1), k: s.dimK?.headR || 1 }, R, s.fine) : null; if (real) sk.map = real.map;
+  const real = isReal ? new ToonHead({ fem, ...s.real }, { hc, yN, neck: (fem ? 0.0425 : 0.047) * F.nk * (s.part?.neck || 1), k: hk }, R, s.fine) : null; if (real) sk.map = real.map;
   const X = planExtras(s, d, L);
   const rig = makeRig(bodyRigDef(d, X.bones));
   const B = new Builder(rig, { uv: true, plain: PLAIN_UV, trim: true }); B.hi = real && !s.far;
   const headW = [0, yN, 0];
-  const ctx = { s, rig, d, L, K, sk, hc, chains: X.chains, headW, fem, legs: {}, arms: {}, rests: Object.fromEntries(X.dangles.map((q) => [q.name, q.rest])) };
+  const ctx = { s, rig, d, L, K, K0: real?.K || 1, sk, hc, chains: X.chains, headW, fem, legs: {}, arms: {}, rests: Object.fromEntries(X.dangles.map((q) => [q.name, q.rest])) };
   const skin = s.skin, skinD = shade(skin, -0.07);
   // 물들일 때 쓸 표시: 여기서부터 지은 조각은 어느 부위의 것인가
   let cut = 0, now = 'body';
@@ -291,9 +291,9 @@ export function buildBody(spec) {
     for (const fn of [].concat(s.glow)) fn(G, ctx, s);
     glowGeometry = G.build();
   }
-  const geometry = B.build(); if (real) combFlow(geometry);
+  const geometry = B.build();
   const face = faceTextures(facePaint(s, sk, fem), s.solo);
-  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, gloss: s.hairdo?.hrG, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
+  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, skin, gloss: s.hairdo?.hrG, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
 }
 
 const _hp = new THREE.Vector3();
@@ -350,10 +350,10 @@ export class Figure extends RigModel {
   // gait: stride 보폭, width 발 사이 너비, kick 발을 차올리는 정도, arm/armL/armR 팔 흔들기, lean 앞으로 기울기,
   //       hip 골반 흔들림, twist 몸통 비틀기, bounce 위아래 출렁임, idle 서 있을 때 무게 옮기기, look 둘러보기
   constructor(body, cfg = {}) {
-    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0018 : 0.0062, toon: { wear: true, rim: body.real ? 0.35 : 0.6, soft: { gloss: 1 + (body.gloss || 0) * 0.8 }, skin: !body.real, detail: { s: 1.5, a: 0.3, w: 0.42, y: 0.1, cloth: true, wear: true } } });
+    super({ rig: body.rig, geometry: body.geometry, glowGeometry: body.glowGeometry || null, scale: cfg.scale || 1, height: body.height, map: body.face.open, outlineThick: body.real ? 0.0016 : 0.0062, toon: { wear: true, anime: body.real ? 'body' : null, rim: 0.6, soft: { gloss: 1 + (body.gloss || 0) * 0.8 }, skin: !body.real, detail: { s: 1.5, a: 0.3, w: 0.42, y: 0.1, cloth: true, wear: true } } });
     const rig = this.rig, d = this.dims = body.dims;
     this.face = body.face;
-    if (body.real) { this.real = new RealFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.inner.add(this.real.mesh); this._mats.push(this.real.mat); this.addDisposable(() => this.real.dispose()); if (!body.solo && !body.fine) levelBody(this); }
+    if (body.real) { const at = body.real.at, u = this.material.userData; u.skin.value.set(body.skin); u.center.value.set(at.hc[0], at.yN + at.hc[1], at.hc[2]);  this.real = new ToonFace(body.real, this.skeleton, (g, m, sk) => bindSkinned(g, m, sk, this.mesh.boundingSphere)); this.real.mesh.receiveShadow = true; this.inner.add(this.real.mesh); this._mats.push(this.real.mat); this.addDisposable(() => this.real.dispose()); if (!body.solo && !body.fine) levelBody(this); }
     this.long = !!body.long;          // 긴 옷자락
     this.I = rig.index;
     this.stature = (d.hipY + d.spineY + d.chestY + d.neckY + d.headY + d.headR * 1.15) * this.scale;   // 모자를 뺀 키

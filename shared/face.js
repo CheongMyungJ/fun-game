@@ -207,20 +207,22 @@ export function plainFace(cur) { const f = { ...cur, real: 1 }; for (const p of 
 export function useType(cur, i) {
   const f = plainFace(cur); f.nkL = f.nkT = 0; return { ...f, ...FACE_TYPES[i].f, ...(cur.sex ? null : FACE_TYPES[i].m) };
 }
-// 새 캐릭터가 꾸미기를 시작하는 얼굴: 실제 같은 결에 자연스러운 눈빛과 머리 색
+// 새 캐릭터가 꾸미기를 시작하는 얼굴: 직업마다 다른 인상과 머리
 const FIRST = {
-  swordsman: { imp: 2, hair: 3, bang: 4, hairC: 4, eyeC: 5, skin: 1, xeyeS: 4, eyH: 2, rPl: -2, xlipW: -1, lpU: 2, xnose: -2, bwD: -3 }, archer: { imp: 0, hair: 2, bang: 1, hairC: 5, eyeC: 4, skin: 2, eyH: -2, xeyeS: -2, xeyeG: -1, lpC: 2, lpU: -2, ckW: -1, cnW: 2, nsT: -2 }, mage: { imp: 0, hair: 12, bang: 2, hairC: 4, eyeC: 5, skin: 0, xeyeS: 5, eyH: 2, rPl: -1, xlipW: -2, xnose: -3, ckW: -4, bwD: -5, lpC: 2 },
-  assassin: { imp: 2, hair: 1, bang: 4, hairC: 4, eyeC: 5, skin: 0, xeyeS: 2, eyW: 3, xeyeT: 2, rPl: -2, xlipW: -2, xnose: -2, xjaw: -2 }, mudang: { imp: 1, hair: 5, bang: 2, hairC: 4, eyeC: 4, skin: 2, eyH: -1, xeyeG: -1, lpC: 2, lpU: -2, ckW: -1, nsT: -3 },
+  swordsman: { imp: 2, hair: 1, bang: 0, hairC: 0, eyeC: 0, skin: 0 }, archer: { imp: 1, hair: 1, bang: 1, hairC: 1, eyeC: 1, skin: 2 }, mage: { imp: 0, hair: 2, bang: 2, hairC: 2, eyeC: 2, skin: 2, xeyeT: -1 },
+  assassin: { imp: 2, hair: 10, bang: 4, hairC: 3, eyeC: 3, skin: 2 }, mudang: { imp: 0, hair: 2, bang: 5, hairC: 0, eyeC: 4, skin: 2 },
 };
 export const firstFace = (classId, skin = 0) => ({ ...defaultFace(classId, skin), brow: 0, ...FIRST[classId], real: 1 });
 // 인물 그림이 바뀐 차례. 저장에 적힌 차례(fv)가 이보다 낮은 사람은 들어올 때 새 그림의 얼굴로 옮기고, 한 번은 어디서나 거울을 열어 준다
-export const FACE_ERA = 2;
-// 예전 그림 얼굴로 지내던 사람의 얼굴과 눈은 직업의 새 첫 얼굴로 되돌린다. 성별·키·몸·핏줄·머리·피부 빛은 고른 그대로다
-export function renewFace(code, classId) {
-  const f = parseFace(code); if (!f) return ''; if (f.real) return encodeFace(f);
-  const g = firstFace(classId, f.skin), out = f.sex === g.sex ? g : { ...plainFace(g), imp: f.sex ? 1 : 2 };
-  for (const p of FACE_PARTS) if (['hair', 'body', 'kin'].includes(p.group)) out[p.id] = f[p.id];
-  return encodeFace({ ...out, ink: f.ink, cIk: f.cIk, eyeC: f.eyeC, eye2: f.eye2, cE1: f.cE1, cE2: f.cE2, real: 1 });
+export const FACE_ERA = 3;
+// 바로 앞 그림에서 직업마다 처음 주던 머리 [뒷모양, 앞머리, 색]. 그대로 쓰던 사람은 머리도 새 첫 모습으로 바꾼다
+const BEFORE = { swordsman: [3, 4, 4], archer: [2, 1, 5], mage: [12, 2, 4], assassin: [1, 4, 4], mudang: [5, 2, 4] };
+// 예전 그림(era)으로 지내던 사람의 얼굴과 눈은 직업의 새 첫 얼굴로 되돌린다. 성별·키·몸·핏줄·피부 빛과 스스로 고른 머리는 그대로다
+export function renewFace(code, classId, era = FACE_ERA) {
+  const f = parseFace(code); if (!f) return ''; if (f.real && era >= FACE_ERA) return encodeFace(f);
+  const g = firstFace(classId, f.skin), out = f.sex === g.sex ? g : { ...plainFace(g), imp: f.sex ? 1 : 2, skin: f.sex ? 2 : 0 }, old = BEFORE[classId], same = f.real && f.sex === g.sex && old && f.hair === old[0] && f.bang === old[1] && f.hairC === old[2];
+  for (const p of FACE_PARTS) if (['body', 'kin'].includes(p.group) || (p.group === 'hair' && !same)) out[p.id] = f[p.id];
+  return encodeFace({ ...out, ink: f.ink, cIk: f.cIk, ...(same ? null : { eyeC: f.eyeC, eye2: f.eye2, cE1: f.cE1, cE2: f.cE2 }), real: 1 });
 }
 export const usePreset = (cur, i) => {
   const f = { ...LOOK0, ...PRESETS[i].f, sex: cur.sex, tall: cur.tall, real: cur.real };

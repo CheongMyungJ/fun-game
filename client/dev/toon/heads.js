@@ -1,7 +1,0 @@
-import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-const N = ['HairSample_Male', 'Sakurada_Fumiriya', 'HairSample_Female', 'Sendagaya_Shibu', 'Sendagaya_Shino', 'Victoria_Rubin', 'Vita', 'Vivi', 'Darkness_Shibu'];
-const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(300, 380); const g = document.getElementById('g');
-for (const n of N) { const gl = await new GLTFLoader().loadAsync('./' + n + '.glb'); const s = new THREE.Scene(); s.background = new THREE.Color(0x7d8bb5); s.add(gl.scene); const c = new THREE.PerspectiveCamera(18, 300 / 380, 0.1, 20); let y = 1.4; gl.scene.updateMatrixWorld(true);
-  gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshBasicMaterial({ map: m.map, transparent: m.transparent, alphaTest: m.alphaTest, side: 2 }); o.frustumCulled = false; if (/Extra|Highlight/.test(m.name)) o.visible = /Highlight/.test(m.name); if (/Iris/.test(m.name)) { const b = new THREE.Box3().setFromObject(o); y = b.getCenter(new THREE.Vector3()).y; } });
-  for (const a of [Math.PI + 0.35]) { gl.scene.rotation.y = a; c.position.set(0, y + 0.0, 1.45); c.lookAt(0, y - 0.03, 0); r.render(s, c); const d = document.createElement('div'), cv = document.createElement('canvas'); cv.width = 600; cv.height = 760; cv.style.width = '300px'; cv.getContext('2d').drawImage(r.domElement, 0, 0); d.append(cv); const b = document.createElement('b'); b.textContent = n; d.append(b); g.append(d); } }
-window.__ready = 1;

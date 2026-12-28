@@ -87,7 +87,7 @@ function drawMood(spec) {
   m.real?.head.closer(); m.update(0); studio.aim(H * 0.845, H * 0.47, 1, 0.05); studio.render(renderer); studio.scene.remove(m.group); m.dispose(); return snap(FOLK);
 }
 // 꾸미기의 작은 사진: 눈·입처럼 고르는 자리만 가까이. 얼굴만 다른 모습은 한 사람을 고쳐 가며 찍는다. [머리 중심에서의 높이, 담는 높이, 도는 각, 옆으로](R)
-const CROP = { face: [0.02, 3.5, -0.32], hair: [-0.32, 5.2, -0.62], eye: [-0.2, 1.62, 0], brow: [0.02, 1.62, 0], mouth: [-0.74, 1.3, -0.12], iris: [-0.21, 0.86, 0, 0.37], cheek: [-0.4, 2.3, -0.2] };
+const CROP = { face: [-0.3, 2.95, -0.26], hair: [-0.45, 5.2, -0.62], eye: [-0.3, 1.8, 0], brow: [-0.12, 1.75, 0], mouth: [-0.88, 1.45, -0.12], iris: [-0.34, 0.86, 0, 0.36], cheek: [-0.6, 2.2, -0.2] };
 let sitter = null;
 function dropSitter() { if (sitter) { studio.scene.remove(sitter.m.group); sitter.m.dispose(); sitter = null; } }
 function drawCrop({ classId, look, seed, crop }) {

@@ -13,7 +13,7 @@ import { showOverlay } from './ui/overlay.js';
 import { uiIcon } from './ui/icons.js';
 import { watchErrors, reportError } from './report.js';
 import { wakeServer, alive } from './wake.js';
-import { loadHead } from './models/realhead.js';
+import { loadToon } from './models/toondata.js';
 import { loadWear, loadWearTex } from './models/wear.js';
 import { registerWorker, updateIfNew, takeResume, markResume } from './version.js';
 
@@ -80,7 +80,7 @@ async function main() {
     window.__game = game; game.open = openPanel; game.net = net; game.state = state;
     // 얼굴과 옷의 바탕. 이것이 없으면 사람을 그릴 수 없으므로 끊기면 몇 번 더 받아 본다
     const get = async (fn) => { for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 600 * (i + 1))); } };
-    await Promise.all([get(loadHead), get(loadWear), get(loadWearTex)]);
+    await Promise.all([get(loadToon), get(loadWear), get(loadWearTex)]);
     await game.init((p) => { loadingBar.style.width = Math.round(p * 100) + '%'; });
   } catch (e) {
     console.error(e);
