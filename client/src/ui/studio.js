@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { env } from '../models/util.js';
 
+const NONE = new THREE.Color(0, 0, 0);
+
 export const makeRenderer = () => {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   r.setClearColor(0x000000, 0);
@@ -27,11 +29,11 @@ export class Studio {
     c.updateProjectionMatrix();
   }
 
-  // 등불 빛·구름 그림자는 게임 세계의 것이므로 여기서는 잠깐 끈다
+  // 등불 빛·구름 그림자·테두리의 햇살은 게임 세계의 것이므로 여기서는 잠깐 끈다
   render(r) {
-    const lampK = env.uLampK.value, cloudK = env.uCloud.value.z;
-    env.uLampK.value = 0; env.uCloud.value.z = 0;
+    const lampK = env.uLampK.value, cloudK = env.uCloud.value.z, sun = env.uAirSun.value;
+    env.uLampK.value = 0; env.uCloud.value.z = 0; env.uAirSun.value = NONE;
     r.render(this.scene, this.cam);
-    env.uLampK.value = lampK; env.uCloud.value.z = cloudK;
+    env.uLampK.value = lampK; env.uCloud.value.z = cloudK; env.uAirSun.value = sun;
   }
 }

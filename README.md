@@ -80,9 +80,9 @@
 - **사냥 살림**: 싸움을 멈추면 **숨을 골라** 체력이 저절로 차고, 약값이 사냥 벌이에 맞습니다. 자동사냥을 끄면 잡은 수와 번 돈, 쓴 약값을 **사냥 결과**로 보여 주고, 안 쓰는 장비는 고른 등급까지 줍는 대로 팔거나 분해합니다
 - **화면 밖 공격 알림**: 보이지 않는 곳에서 나를 노리면 그쪽 가장자리에 붉은 초승달이 뜨고 그쪽 귀에 소리가 납니다. 설정에서 끌 수 있습니다
 - **가방**: 64칸에서 시작해 엽전으로 16칸씩 160칸까지 늘립니다. 재료와 물고기는 한 칸에 999개까지 쌓이고, 단추 하나로 정리합니다
-- **생김새 빚기**: 온 화면을 쓰는 거울 앞에서 눈꺼풀·콧방울·입술까지 입체로 빚은 얼굴을 다듬습니다. 얼굴에 뜨는 점을 손가락으로 끌면 그 자리가 움직이고, 얼굴과 눈만 막대 126개(이마·관자·광대·턱선·턱 끝·콧대·콧방울·인중·입술 산·눈꼬리·쌍꺼풀·눈 밑·귀, 좌우 다르게까지)로 고칩니다. '손끝으로'에서는 얼굴 스물한 곳을 막대 이름에 매이지 않고 앞뒤·위아래·옆으로 옮깁니다. 피부의 결·윤기·주근깨와 나이, 화장, 눈동자 색과 무늬, 찍는 무늬 27종, 머리 모양 열아홉 가지의 길이·숱·굽이도 따로 고릅니다. **핏줄**을 고르면 범·여우·도깨비·용의 귀나 뿔, 꼬리, 눈동자가 생깁니다
+- **생김새 빚기**: 온 화면을 쓰는 거울 앞에서 맑은 만화풍 얼굴을 다듬습니다. 얼굴에 뜨는 점을 손가락으로 끌면 그 자리가 움직이고, 얼굴과 눈만 막대 100개(이마·관자·광대·턱선·턱 끝·콧대·콧방울·인중·입술 산·눈꼬리·쌍꺼풀·눈 밑·귀, 좌우 다르게까지)로 고칩니다. '손끝으로'에서는 얼굴 스물한 곳을 막대 이름에 매이지 않고 앞뒤·위아래·옆으로 옮깁니다. 피부의 결·윤기·주근깨와 나이, 화장, 눈동자 색과 무늬, 찍는 무늬 27종, 머리 모양 열아홉 가지의 길이·숱·굽이도 따로 고릅니다. **핏줄**을 고르면 범·여우·도깨비·용의 귀나 뿔, 꼬리, 눈동자가 생깁니다
 - **사진 보고 맞추기**: 사진을 고르면 얼굴 자리를 찾아 막대를 한꺼번에 풀어 줍니다. 앞모습 한 장이면 되고, 비스듬한 사진을 더하면(세 장까지) 콧대와 턱까지 맞춥니다. 사진을 같은 각도로 겹쳐 놓고 점을 끌어 마저 맞출 수 있습니다. **사진은 기기 안에서만 읽고 서버로 보내지 않으며**, 얼굴 찾는 도구(7MB)도 게임 서버에서 받습니다
-- **거울 앞의 도구**: 되돌리기, 처음 모습과 견주기, 온몸 보기, 표정과 동작, 빛(한낮·노을·등불·달밤), 옷 입혀 보기. 강아지상·고양이상·여우상 같은 얼굴상 열두 가지와 추천 모습 열여덟 가지, '닮은 얼굴' 뽑기에서 시작할 수 있고, 마음에 든 얼굴은 보관함에 담거나 부호로 친구와 나눕니다. 예전의 그림 같은 얼굴도 `얼굴 결`에서 고를 수 있습니다. 모두 겉모습일 뿐 능력치는 같습니다. 이미 만든 캐릭터는 예전 얼굴 그대로이고, 접속하면 한 번 새 얼굴을 권하며, 마을 침선장의 `얼굴·몸`에서 언제든 거저 바꿀 수 있습니다
+- **거울 앞의 도구**: 되돌리기, 처음 모습과 견주기, 온몸 보기, 표정과 동작, 빛(한낮·노을·등불·달밤), 옷 입혀 보기. 강아지상·고양이상·여우상 같은 얼굴상 열두 가지와 추천 모습 열여덟 가지, '닮은 얼굴' 뽑기에서 시작할 수 있고, 마음에 든 얼굴은 보관함에 담거나 부호로 친구와 나눕니다. 모두 겉모습일 뿐 능력치는 같습니다. 그림체가 바뀌기 전에 만든 캐릭터는 직업의 새 첫 얼굴로 시작하고(레벨·장비·돈은 그대로), 접속하면 한 번 새로 꾸미기를 권하며, 마을 침선장의 `얼굴·몸`에서 언제든 거저 바꿀 수 있습니다
 - **옷장과 꾸미기**: 능력치 없이 겉모습만 바꾸는 꾸미기 장비 94종. 무기·머리·얼굴·옷·등·신·노리개 일곱 부위를 따로 고르고, 한 번 찼던 장비의 모습도 다시 쓸 수 있습니다. 여섯 마을의 침선장에게 사거나 맡겨 짓고, 우두머리·보물 궤짝·업적으로도 얻습니다
 - **산군의 시련**: 혼자 또는 파티(4명까지)로 50층에 도전합니다. 층을 넘을 때마다 셋 중 하나를 고르는 가호 22종이 매번 다른 싸움을 만들고, 주간 순위와 보상이 있습니다
 - **옷 물들이기**: 마을의 침선장에게 머리·옷·등·신의 바탕과 장식 빛깔을 따로 맡깁니다. 물감 서른한 가지 가운데 칠흑·여우불빛·도깨비불빛 같은 귀한 물은 먹범의 털이나 여우 구슬처럼 사냥해서 얻는 재료가 듭니다
@@ -97,14 +97,14 @@
 - 서버가 잠들어 있으면 깨우는 동안 기다리는 화면을 보여 주고 저절로 들어갑니다. 설정의 **성능 재기**로 내 폰에 맞는 품질을 찾습니다
 - 서버를 새 판으로 바꿔도 끊기지 않습니다: 저장 → 자동 재접속 → 하던 자리에서 이어 하기
 
-지형, 건물, 몬스터는 그림 파일 없이 모두 코드로 만들고, 효과음도 계산으로 합성합니다. 사람의 몸과 얼굴은 공개 인체 자료(MakeHuman, CC0 1.0)를 바탕으로 씁니다. 살결·눈동자·눈썹·입술·화장·머리카락은 코드로 그리고, 옷은 그 몸에 천을 입혀 주름이 지는 모양을 미리 계산해(`tools/forge/wear`) 결과만 게임에 넣었습니다. 사진에서 얼굴 자리를 찾는 도구는 MediaPipe(Apache 2.0)입니다. 인체 자료와 이 도구의 출처는 `client/public/face-license.txt` 에 있습니다. 배경 음악은 직접 쓴 악보를 공개 녹음(Versilian Studios 의 VSCO 2 Community Edition 과 VCSL, CC0 1.0)으로 연주합니다. 자세한 것은 `client/public/sound-license.txt` 에 있습니다. 글꼴은 공개 글꼴 두 가지(프리텐다드, 고운바탕)를 넣었습니다. 둘 다 SIL OFL 1.1 이고, 사용 허락 글은 `client/public/fonts-license.txt` 에 있습니다.
+지형, 건물, 몬스터는 그림 파일 없이 모두 코드로 만들고, 효과음도 계산으로 합성합니다. 사람의 얼굴과 머리카락 가닥은 공개 캐릭터 표본(VRoid Studio 의 CC0 표본)에서 모양만 따서 막대로 빚을 수 있게 다시 지었습니다. 살결·눈동자·눈썹·입술·화장은 코드로 그립니다. 몸은 공개 인체 자료(MakeHuman, CC0 1.0)를 바탕으로 하고, 옷은 그 몸에 천을 입혀 주름이 지는 모양을 미리 계산해(`tools/forge/wear`) 결과만 게임에 넣었습니다. 사진에서 얼굴 자리를 찾는 도구는 MediaPipe(Apache 2.0)입니다. 이 자료와 도구의 출처는 `client/public/face-license.txt` 에 있습니다. 배경 음악은 직접 쓴 악보를 공개 녹음(Versilian Studios 의 VSCO 2 Community Edition 과 VCSL, CC0 1.0)으로 연주합니다. 자세한 것은 `client/public/sound-license.txt` 에 있습니다. 글꼴은 공개 글꼴 두 가지(프리텐다드, 고운바탕)를 넣었습니다. 둘 다 SIL OFL 1.1 이고, 사용 허락 글은 `client/public/fonts-license.txt` 에 있습니다.
 
 ### 그림 스타일
 
 애니메이션풍 **셀 셰이딩**으로 그립니다.
 
 - 캐릭터·몬스터·건물·나무에 두 단계 명암과 외곽선, 해가 드는 쪽 가장자리 빛(림 라이트), 붓자국 결
-- 긴 다리의 7등신 캐릭터, 눈꺼풀과 콧방울과 입술이 입체인 얼굴, 빛이 스미는 살결, 올을 따라 윤기가 흐르는 머리카락, 주름 잡힌 한복, 털·비늘·돌·나무 결이 다른 몬스터
+- 긴 다리의 7등신 캐릭터, 또렷한 눈과 맑은 두 단 그늘의 만화풍 얼굴, 윤기 띠가 도는 가닥진 머리카락, 가는 선, 주름 잡힌 한복, 털·비늘·돌·나무 결이 다른 몬스터
 - 투구·갑옷·신·노리개·무기가 열 단계마다 다른 모양이고, 부위별로 어떤 조합이든 섞어 입을 수 있습니다
 - 관절에서 끊기지 않고 이어진 살갗의 몬스터 67종(털 결·비늘·갈기·엄니, 검은 기운에 물든 무늬), 뼈대에 붙여 부드럽게 휘는 몸, 눈 깜빡임, 흔들리는 머리카락·옷자락·꼬리
 - 판돌이 깔린 마을, 풀잎이 넘어오는 흙길, 결이 층층이 쌓인 바위, 바람결이 훑고 가는 풀밭
@@ -132,7 +132,7 @@
 | ![들말 길들이기](docs/screenshots/27-tame.jpg) | ![말 타고 달리기](docs/screenshots/28-ride.jpg) |
 | ![비 오는 마을](docs/screenshots/29-rain.jpg) | ![눈 내리는 여우고개](docs/screenshots/30-snow.jpg) |
 | ![동료와 나란히 달리기](docs/screenshots/31-mate-ride.jpg) | ![던전에서 함께 싸우는 동료 둘](docs/screenshots/32-mate-dungeon.jpg) |
-| ![동료 창](docs/screenshots/33-mate-panel.jpg) | ![들판에서 거드는 솔이](docs/screenshots/34-mate-field.jpg) |
+| ![새 동료를 만난다](docs/screenshots/33-mate-panel.jpg) | ![들판에서 거드는 솔이](docs/screenshots/34-mate-field.jpg) |
 | ![우리 집 마당](docs/screenshots/35-home-yard.jpg) | ![밤의 방 안](docs/screenshots/36-home-room.jpg) |
 | ![가구를 끌어 놓는 꾸미기 화면](docs/screenshots/37-home-decor.jpg) | ![일하러 간 동료](docs/screenshots/38-home-jobs.jpg) |
 | ![직업 각성](docs/screenshots/39-awaken.jpg) | ![나의 그림자와 겨루기](docs/screenshots/40-shadow.jpg) |
@@ -166,7 +166,7 @@
 | ![이야기꾼의 그림자 연극](docs/screenshots/97-shadow.jpg) | ![쇠동이의 꿈: 이번 주의 규칙](docs/screenshots/98-dream.jpg) |
 | ![달이 눈을 뜨면 꼼짝 마](docs/screenshots/99-dream-moon.jpg) | ![우두머리를 들이받는 쇠동이의 넋](docs/screenshots/100-dream-calf.jpg) |
 | ![꿈쇠 장비 빚기](docs/screenshots/101-dream-gear.jpg) | ![깨달음의 여섯 길](docs/screenshots/102-insight.jpg) |
-| ![비무장](docs/screenshots/103-bimu-ring.jpg) | ![겨루기 전에 상대의 버릇을 읽는다](docs/screenshots/104-bimu-intro.jpg) |
+| ![비무장](docs/screenshots/103-bimu-ring.jpg) | ![큰 기술을 맞받는다](docs/screenshots/104-bimu-intro.jpg) |
 | ![세 판 두 승의 비무](docs/screenshots/105-bimu-fight.jpg) | ![이겼다!](docs/screenshots/106-bimu-win.jpg) |
 | ![지난주의 장원](docs/screenshots/107-bimu-champion.jpg) | ![한 주의 순위](docs/screenshots/108-bimu-rank.jpg) |
 | ![전설 보물](docs/screenshots/109-relic.jpg) | ![보물을 찬 네 사람](docs/screenshots/110-relic-wear.jpg) |
@@ -202,7 +202,7 @@
 | ![굿판](docs/screenshots/171-gut.jpg) | ![만신 내림](docs/screenshots/172-manshin.jpg) |
 | ![오방기로 세운 금줄 터](docs/screenshots/173-flags.jpg) | ![작두 타기](docs/screenshots/174-jakdu.jpg) |
 | ![사진 보고 맞추기(보기 사진은 게임 속 인물)](docs/screenshots/179-face-photo.jpg) | ![콧대를 옆에서 보며 빚기](docs/screenshots/180-face-nose.jpg) |
-| ![얼굴상 열두 가지와 핏줄](docs/screenshots/181-face-types.jpg) | ![그림 같은 얼굴 열여덟](docs/screenshots/178-face-many.jpg) |
+| ![얼굴상 열두 가지와 핏줄](docs/screenshots/181-face-types.jpg) | ![추천 모습 열여덟](docs/screenshots/178-face-many.jpg) |
 | ![눈동자 색과 무늬 고르기](docs/screenshots/175-face-eye.jpg) | ![얼굴에 무늬 붙이기](docs/screenshots/176-face-deco.jpg) |
 | ![머리 색 고르기](docs/screenshots/177-face-hair.jpg) | |
 
@@ -413,7 +413,7 @@ client/     Three.js 클라이언트 (Vite)
                 나무·바위·건물 배치(scatter), 카메라, 이펙트(fx),
                 후처리(post), 밤 등불(lamps)
   src/models/   코드로 만든 모델: 사람 몸·두상·머리카락·모자·얼굴(body, skull, hair, hats, face, facedraw), 고른 생김새(custom), 얼굴에 붙이는 무늬(decal), 직업 차림과 동작(character),
-                입체 얼굴: 두상 자료 읽기(realhead, head.bin), 그물과 표정(realface, realbody), 살결 그림(realskin), 막대를 변형으로 잇기(realcustom),
+                만화 얼굴: 얼굴·가닥 자료 읽기(toondata, toon.bin), 얼굴 빚기와 표정(toonface, toonbody), 살결·눈·화장 그림(toonskin), 막대를 모양으로 잇기(tooncustom), 가닥진 머리(toonhair), 사람의 그늘과 선(anime),
                 장비 단계·꾸미기 옷(outfits), 무기(weapons), 몬스터(monster), 말(horse),
                 나무·바위(nature), 건물(structures), 집(house)과 가구(furniture), 셀 셰이딩 재질·외곽선(util, propkit)
   src/models/weaponkit·weapons2·arms·second·chain·shade  둘째 무기와 쥐는 팔, 몸동작, 사슬, 그림자
@@ -430,7 +430,7 @@ client/     Three.js 클라이언트 (Vite)
   src/fest/     절기 잔치: 잔치 마당(place)과 마을 꾸밈(decor), 종·윷·쥐불·그네·송편·강강술래 화면, 해맞이와 풍속(rite)
   src/ui/       HUD, 가방·장비·임무·지도·상점·제작·무역 패널, 로그인 화면
                 옷장(p_dress, dressview), 얼굴 사진(portrait), 생김새 빚는 거울(facedit, facestage, facehandles), 직접 그린 아이콘(icons, gearicons)과 기술·메뉴 표식(marks)
-  src/fit/      사진 보고 맞추기: 얼굴 찾기(find), 점 짝짓기(points), 막대 풀기(solve), 살빛·머리빛(tint). 모두 기기 안에서 돈다
+  src/fit/      사진 보고 맞추기: 얼굴 찾기(find), 점 짝짓기(points), 막대 풀기(solve), 살빛·머리빛(tint), 사진을 재는 사람 머리 자(human, head.bin)와 그 막대(bars). 모두 기기 안에서 돈다
   src/theme.css 색·글꼴·단추 같은 화면 전체의 바탕 디자인
   src/player.js 내 캐릭터 조작·자동 사냥       src/nav.js, pathfind.js  길 안내와 길찾기
   src/net.js    접속·끊김 감지                   src/version.js  새 판 확인, 서비스 워커
@@ -454,7 +454,7 @@ client/     Three.js 클라이언트 (Vite)
   src/relicfx.js  전설 보물의 힘을 그리는 연출   src/flank.js  화면 밖 공격 알림   src/ledger.js  사냥 장부
   dev/          모델·UI 를 따로 띄워 보는 개발용 화면
 test/         단위 검사(unit), 통합 검사(play, online, deeper, together), 시계를 손으로 돌리는 작은 세계(sim), 부하 시험(load)
-tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/squeeze.js  빌드한 파일을 미리 압축    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구    tools/headbake.mjs  두상 자료를 head.bin 으로 줄이는 도구
+tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/squeeze.js  빌드한 파일을 미리 압축    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구    tools/toonbake.mjs  만화 얼굴과 머리 가닥을 toon.bin 으로 굽는 도구    tools/headbake.mjs  사진 맞추기의 사람 머리를 head.bin 으로 줄이는 도구    tools/averface.mjs  갈래마다 고른 얼굴 재기
 ```
 
 ### 구조 메모

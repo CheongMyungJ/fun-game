@@ -81,7 +81,7 @@ const FINER = [
   ...[0, 1, 2, 3].flatMap((i) => [{ id: `d${i}k`, name: '무늬', group: 'deco', opts: DECALS }, { id: `d${i}x`, name: '좌우 자리', group: 'deco', pos: 1 }, { id: `d${i}y`, name: '위아래 자리', group: 'deco', pos: 1 },
     ...fine('deco', { [`d${i}s`]: ['크기', '작게', '크게'], [`d${i}a`]: ['진하기', '옅게', '짙게'] }), { id: `d${i}r`, name: '기울기', group: 'deco', turn: 1 }, { id: `d${i}m`, name: '양쪽에', group: 'deco', opts: ['한쪽만', '양쪽 모두'] }, { id: `d${i}c`, name: '무늬 색', group: 'deco', col: 1 }]),
 ];
-// ---- 닮게 빚기: 얼굴 결을 '실제 같은' 으로 고르면 쓰는 막대. 위의 막대도 거의 그대로 함께 쓰인다(models/realcustom.js 가 얼굴의 실제 굴곡으로 옮긴다)
+// ---- 닮게 빚기: 더 잘게 빚는 막대. 위의 막대와 함께 쓰인다(models/tooncustom.js 가 얼굴의 모양과 그림으로 옮긴다)
 const REAL = [
   { id: 'real', name: '얼굴 결', group: 'face', opts: ['그림 같은', '실제 같은'] },
   ...fine('face', {

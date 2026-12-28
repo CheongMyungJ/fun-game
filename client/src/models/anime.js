@@ -36,7 +36,9 @@ const LAMPS = (n) => `
 			vec3 lpV = uLamps[ i ].xyz + vViewPosition; float lpD = dot( lpV, lpV ), lpA = saturate( 1.0 - lpD * uLamps[ i ].w );
 			lpS += uLampI[ i ] * lpA * lpA * ( 0.45 + 0.55 * smoothstep( 0.0, 0.12, dot( normal, lpV * inversesqrt( lpD + 0.01 ) ) ) );
 		}
-		cc += bs * uLampCol * ( lpS * uLampK );
+		// 등불이 가까워도 살빛이 하얗게 날아가지 않게, 밝은 쪽은 천천히 오른다
+		vec3 lpC = cc + bs * uLampCol * ( lpS * uLampK ); float lpT = max( lpC.r, max( lpC.g, lpC.b ) ), lpL = max( 0.6, max( cc.r, max( cc.g, cc.b ) ) );
+		cc = lpC * ( min( lpT, lpL + max( 0.0, lpT - lpL ) * 0.15 ) / max( lpT, 1e-3 ) );
 	}
 	#endif`;
 const HEAD = `
@@ -51,7 +53,7 @@ const HEAD = `
 	vec3 b2 = max( vec3( 0.0 ), mix( vec3( dot( bs, vec3( 0.3, 0.55, 0.15 ) ) ), bs, SAT ) ), amb = reflectedLight.indirectDiffuse / max( bs, vec3( 0.002 ) ) + gFill, full = b2 * ( amb + sunC );`;
 const RIM = (k) => `
 	cc += ( full * 0.6 + 0.04 * ( amb + sunC ) ) * ( smoothstep( 0.55, 0.72, 1.0 - nv ) * mix( 0.25, 1.0, li ) * ${k} );
-	cc += uAirSun * ( smoothstep( 0.6, 0.76, 1.0 - nv ) * RIMS * saturate( dot( normal, ( viewMatrix * vec4( uAirDir, 0.0 ) ).xyz ) * 0.8 + 0.45 ) );`;
+	if ( gl_FrontFacing ) cc += uAirSun * ( smoothstep( 0.6, 0.76, 1.0 - nv ) * mix( 0.2, 1.0, gCast ) * RIMS * saturate( dot( normal, ( viewMatrix * vec4( uAirDir, 0.0 ) ).xyz ) * 0.8 + 0.45 ) );`;
 export const ANIME_BODY = (lamps, wear, hair) => `${HEAD.replace('SAT', '1.14')}
 	float anW = fwidth( kk ) * 0.6, li = smoothstep( 0.44 - anW, 0.5 + anW, kk );
 	// 맨살은 붉은 그늘, 옷은 연보랏빛 그늘, 머리는 짙은 남보랏빛 그늘
@@ -76,7 +78,7 @@ export const ANIME_BODY = (lamps, wear, hair) => `${HEAD.replace('SAT', '1.14')}
 			cc += ( full * ( 0.55 + 0.35 * wG ) + 0.05 * ( amb + sunC ) ) * smoothstep( 0.3 - wB, 0.36 + wB, wR ) * ( 1.0 - 0.6 * smoothstep( 0.62 - wB, 0.68 + wB, wR ) );
 			cc += mix( vec3( 1.0 ), b2 / max( 0.02, max( b2.r, max( b2.g, b2.b ) ) ), wG * 0.6 ) * sunC * ( smoothstep( 0.965 - wA, 0.98 + wA, wH ) * li * 0.9 );
 		}
-	}` : ''}${RIM('0.22').replace('RIMS', '1.5')}${LAMPS(lamps)}
+	}` : ''}${RIM('0.22').replace('RIMS', hair ? '( 1.5 - hrIn )' : '1.5')}${LAMPS(lamps)}
 	vec3 outgoingLight = cc + totalEmissiveRadiance;`;
 // 얼굴: 눈·눈썹은 그늘을 받지 않는다
 export const ANIME_FACE = (lamps) => `${HEAD.replace('SAT', '1.14')}
