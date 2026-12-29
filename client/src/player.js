@@ -768,10 +768,7 @@ export class PlayerController {
     let tgt = this.game.mare.orb(ent) || jn || this.autoTarget; if (jn) this.autoTarget = jn;
     if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > 50)) tgt = null;
     if (!tgt) {
-      // 들판의 우두머리는 내가 고른 때나 다른 상대가 없을 때만 먼저 건드린다
-      const from = { x: anchor.x, z: anchor.z, r: 44 }, picked = this.target, shun = state.run ? [] : ents.idleBosses();
-      if (picked?.boss && shun.includes(picked) && Math.hypot(picked.x - ent.x, picked.z - ent.z) < 32) tgt = picked;
-      else tgt = (shun.length && ents.nearestEnemy(ent.x, ent.z, 32, { from, shun })) || ents.nearestEnemy(ent.x, ent.z, 32, { from });
+      tgt = ents.nearestEnemy(ent.x, ent.z, 32, { from: { x: anchor.x, z: anchor.z, r: 44 } });
       if (tgt && tgt.kind !== 'm') tgt = null;
       this.autoTarget = tgt;
     }
