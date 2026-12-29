@@ -534,15 +534,16 @@ export function biomeAt(x, z) {
 
 // ---------------------------------------------------------------- 몬스터 스폰
 // m: 몬스터 id, (x,z,r): 스폰 원, n: 마릿수, respawn: 초
+// 사냥터는 우두머리의 자리에서 떨어뜨린다: 한가운데에서 자동사냥으로 닿는 44m 밖, 가장자리에서 우두머리의 눈길 밖(test/unit/ground.test.js)
 export const SPAWNS = [
   { m: 'imp', x: -65, z: 135, r: 48, n: 14, respawn: 12 },
   { m: 'imp', x: 8, z: 122, r: 32, n: 10, respawn: 12 },
   { m: 'boar', x: -170, z: 250, r: 60, n: 15, respawn: 15 },
   { m: 'wolf', x: -210, z: 40, r: 72, n: 17, respawn: 16 },
-  { m: 'dokkaebi', x: 200, z: -80, r: 62, n: 16, respawn: 18 },
+  { m: 'dokkaebi', x: 180, z: -58, r: 46, n: 14, respawn: 18 },
   { m: 'dokkaebi_boss', x: 236, z: -118, r: 4, n: 1, respawn: 240 },
   { m: 'jangseung', x: -70, z: -50, r: 52, n: 13, respawn: 18 },
-  { m: 'fox', x: -190, z: -290, r: 62, n: 14, respawn: 20 },
+  { m: 'fox', x: -172, z: -258, r: 46, n: 13, respawn: 20 },
   { m: 'gumiho', x: -222, z: -330, r: 4, n: 1, respawn: 240 },
   { m: 'imugi', x: 255, z: -225, r: 60, n: 14, respawn: 20 },
   { m: 'statue', x: 125, z: -345, r: 52, n: 14, respawn: 22 },
@@ -552,8 +553,8 @@ export const SPAWNS = [
   { m: 'shadowtiger', x: -18, z: -178, r: 24, n: 4, respawn: 24 },
   { m: 'heukho', x: 0, z: -258, r: 3, n: 1, respawn: 600 },
   { m: 'yacha', x: -72, z: -414, r: 28, n: 8, respawn: 24 },
-  { m: 'geuseundae', x: 8, z: -416, r: 28, n: 8, respawn: 24 },
-  { m: 'bulgae', x: -34, z: -440, r: 26, n: 7, respawn: 24 },
+  { m: 'geuseundae', x: 6, z: -394, r: 24, n: 8, respawn: 24 },
+  { m: 'bulgae', x: 12, z: -440, r: 20, n: 7, respawn: 24 },
   { m: 'gangcheori', x: -34, z: -472, r: 3, n: 1, respawn: 900 },
   // 바람벌
   { m: 'heojaebi', x: 340, z: -130, r: 34, n: 10, respawn: 24 },
@@ -564,7 +565,7 @@ export const SPAWNS = [
   { m: 'nundo', x: -150, z: -770, r: 46, n: 10, respawn: 22 },
   { m: 'snowman', x: -212, z: -806, r: 44, n: 9, respawn: 24 },
   { m: 'frostwolf', x: 140, z: -806, r: 42, n: 10, respawn: 24 },
-  { m: 'changgwi', x: 206, z: -776, r: 46, n: 9, respawn: 24 },
+  { m: 'changgwi', x: 204, z: -774, r: 46, n: 9, respawn: 24 },
   { m: 'jangsan', x: 244, z: -836, r: 3, n: 1, respawn: 900 },
   { m: 'toad', x: 256, z: -962, r: 54, n: 12, respawn: 24 },
   { m: 'icedeer', x: -262, z: -972, r: 60, n: 13, respawn: 24 },
@@ -587,8 +588,8 @@ export const SPAWNS = [
   { m: 'sunpuppet', x: 254, z: -1826, r: 22, n: 5, respawn: 24 },
   { m: 'longman', x: -200, z: -1702, r: 34, n: 8, respawn: 26 },
   { m: 'longman', x: -206, z: -1644, r: 26, n: 5, respawn: 26 },
-  { m: 'emberchick', x: 312, z: -1650, r: 34, n: 9, respawn: 24 },
-  { m: 'geumdak', x: 328, z: -1636, r: 3, n: 1, respawn: 600 },
+  { m: 'emberchick', x: 298, z: -1667, r: 20, n: 8, respawn: 24 },
+  { m: 'geumdak', x: 330, z: -1631, r: 3, n: 1, respawn: 600 },
   { m: 'yagwang', x: -84, z: -1566, r: 36, n: 8, respawn: 24 },
   { m: 'yagwang', x: -138, z: -1606, r: 34, n: 7, respawn: 24 },
   { m: 'moonrabbit', x: 118, z: -1586, r: 52, n: 13, respawn: 24 },
@@ -604,7 +605,7 @@ export const SPAWNS = [
   { m: 'jelly', x: 80, z: -2164, r: 20, n: 5, respawn: 24 },
   { m: 'dolman', x: 128, z: -2272, r: 46, n: 10, respawn: 28 },
   { m: 'silkspider', x: -122, z: -2250, r: 42, n: 13, respawn: 26 },
-  { m: 'crowman', x: -90, z: -2352, r: 38, n: 13, respawn: 26 },
+  { m: 'crowman', x: -52, z: -2378, r: 26, n: 11, respawn: 26 },
   { m: 'samjogo', x: CROWS.nest[0], z: CROWS.nest[1], r: 4, n: 1, respawn: 420 },
   { m: 'murk', x: 62, z: -2352, r: 40, n: 11, respawn: 26 },
   { m: 'eyelamp', x: 34, z: -2362, r: 36, n: 6, respawn: 28 },

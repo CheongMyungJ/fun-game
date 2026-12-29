@@ -1,7 +1,7 @@
 // 전투: 이동 검증, 시전, 판정(부채꼴/원/사각/투사체), 피해, 사망과 부활
 import { buildAction } from '../../shared/growth.js';
 import { SWAP } from '../../shared/awaken.js';
-import { DODGE, DUEL, DEATH, COMBAT } from '../../shared/constants.js';
+import { DODGE, DUEL, DEATH, COMBAT, SALVO } from '../../shared/constants.js';
 import { calcDamage, hurtDamage, CRIT_MULT } from '../../shared/formulas.js';
 import { walkable, TOWNS, landNo, isDusk, isMiri, ALTAR } from '../../shared/world.js';
 import { onQuilt } from '../../shared/dreamhunt.js';
@@ -381,13 +381,13 @@ function onExecKill(world, p, h, k) {
 // ---------------------------------------------------------------- 투사체
 // grid: 쏜 이가 있는 격자, lv: 몬스터 탄의 레벨(피해 계산용)
 export function spawnProjectiles(world, ownerId, isPlayer, ox, oz, r, h, k, atk, grid, lv = 1) {
-  const n = h.n || 1;
+  const n = h.n || 1, volley = !isPlayer && n > SALVO.full ? new Map() : null;      // 이 한 번의 발사에 누가 몇 발째 맞나
   for (let i = 0; i < n; i++) {
     const a = projAngle(r, i, n, h.spread || 0);
     world.projectiles.push({
       owner: ownerId, isPlayer, grid, lv, x: ox, z: oz, r: a, dx: Math.sin(a), dz: Math.cos(a),
       speed: h.speed, left: h.range, rad: h.rad, pierce: !!h.pierce, explode: h.explode || 0,
-      h, k, atk, seen: new Set(),
+      h, k, atk, seen: new Set(), volley,
     });
   }
 }
@@ -458,7 +458,8 @@ function collideMonsterProj(world, pr) {
     return false;
   }
   if (tryParry(world, victim)) return true;
-  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk * gapWith(victim, { run: victim.run, def: pr }).take, pr.h.mult * (pr.h.hue ? SKY.foe : 1), victim.stats.def, pr.lv, Math.random()));
+  const nth = pr.volley?.get(victim.id) || 0; pr.volley?.set(victim.id, nth + 1);
+  damagePlayer(world, pr.owner, victim, hurtDamage(pr.atk * gapWith(victim, { run: victim.run, def: pr }).take, pr.h.mult * (pr.h.hue ? SKY.foe : 1) * (nth < SALVO.full ? 1 : SALVO.rest), victim.stats.def, pr.lv, Math.random()));
   if (pr.h.cold) chill(world, victim, pr.h.cold);
   if (pr.h.dark) darken(world, victim, pr.h.dark);
   return true;

@@ -840,7 +840,7 @@ export class Entities {
     }
   }
   // 조건에 맞는 가장 가까운 적. 결투 중이면 상대도 포함
-  nearestEnemy(x, z, maxDist, { dirYaw = null, cone = Math.PI, from = null } = {}) {
+  nearestEnemy(x, z, maxDist, { dirYaw = null, cone = Math.PI, from = null, ok = null } = {}) {
     let best = null, bestScore = Infinity;
     const duel = state.duel;
     for (const ent of this.map.values()) {
@@ -857,7 +857,7 @@ export class Entities {
         if (off > cone && d > 1.2) continue;
         score = d + off * 3.5;
       }
-      if (score < bestScore) { bestScore = score; best = ent; }
+      if (score < bestScore && (!ok || ok(ent))) { bestScore = score; best = ent; }
     }
     return best;
   }

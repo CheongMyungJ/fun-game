@@ -577,7 +577,7 @@ export const QUESTS = [
   Q('g5', '거미의 실패', 'jiknyeo', 45, 'm43', [{ type: 'steal', prop: 'spool', pts: [[-136, -2236], [-108, -2232], [-134, -2282], [-104, -2270]], foe: 'silkspider', label: '실패 되찾기', n: 4 }],
     { xp: 190000, gold: 16500, items: [['stone_w', 7], ['star_iron', 2]] },
     { offer: '거미들이 감아 간 실패가 아직 넷이나 남았어요. 별자리 하나에 한 타래씩 쓰는 실이라, 없으면 겨울 별자리를 못 짜요. 미안하지만 한 번만 더 골짜기에 다녀와 주시겠어요?', progress: '실패를 집어 들면 거미들이 눈치채요. 실에 끌려가면 얼른 구르세요.', done: '이걸로 삼태성을 짜야겠어요. 겨울에 올려다보고 “아, 저거 내가 주워 온 실인데” 하세요.' }),
-  Q('g6', '별등 불침번', 'boat_star', 46, 'm44', [{ type: 'defend', at: [-44, -2345], who: { name: '길목 별등', prop: 'lantern' }, sec: 75, foes: [['crowman', 2], ['crowman', 2], ['murk', 1], ['crowman', 3]], label: '별등 지키기', n: 1 }],
+  Q('g6', '별등 불침번', 'boat_star', 46, 'm44', [{ type: 'defend', at: [-38, -2338], who: { name: '길목 별등', prop: 'lantern' }, sec: 75, foes: [['crowman', 2], ['crowman', 2], ['murk', 1], ['crowman', 3]], label: '별등 지키기', n: 1 }],
     { xp: 210000, gold: 18000, items: [['stone_a', 7], ['star_iron', 2]] },
     { offer: '까막 벼랑과 밤의 끝 사이에 별등이 하나 있어. 그게 꺼지면 나도 배를 어디 대야 할지 몰라. 까마귀들이 반짝이는 걸 좋아해서 자꾸 물어 가려고 하거든. 하룻밤만 지켜 줄래?', progress: '벼랑 동쪽 길목이야. 징을 치면 몰려올 거야. 어둑이가 섞여 오면 등을 돌리는 거 잊지 말고!', done: '불이 그대로네! 덕분에 어젯밤엔 배를 거꾸로 안 댔어. 형한테는 비밀이다.' }),
   Q('g7', '눈 뜨고 자는 등', 'pulmu_star', 48, 'm45', [{ type: 'collect', item: 'murk_lump', n: 6 }, { type: 'act', k: 'paper', id: 'crow', at: [18, -2060], prop: 'lantern', label: '대장간의 별 도둑 잡기', n: 1 }],

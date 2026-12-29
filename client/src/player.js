@@ -22,6 +22,8 @@ import { HUNTBUG } from '@shared/bugs.js';
 import { openPanel } from './ui/panels.js';
 import { formCan } from '@shared/forms.js';
 import { autoShy, stepsInto } from './shy.js';
+import { GROUND, groundsAt, inGrounds, tourAt } from './ground.js';
+import { canWalkStraight } from './pathfind.js';
 import { RING } from '@shared/ring.js';
 
 // 자동사냥이 새 기술을 쓰는 때. c: { me, tgt, dist, near(대상 둘레의 적 수), close(내 둘레의 적 수) }
@@ -739,6 +741,25 @@ export class PlayerController {
     return true;
   }
 
+  // 가까이에 상대가 없을 때: 같은 사냥터에서 곧장 걸어갈 수 있는 가장 가까운 것
+  _afar(A) {
+    if (this.t < (A.look || 0)) return null;
+    const { x, z } = this.ent, far = this.game.ents.nearestEnemy(x, z, 200, { ok: (e) => e.kind === 'm' && !e.boss && inGrounds(A.g, e.mid, e.x, e.z) && canWalkStraight(x, z, e.x, e.z) });
+    if (!far) A.look = this.t + GROUND.look; else A.to = null;
+    return far;
+  }
+  // 그마저 안 보이면 사냥터를 한 바퀴 돈다. 막혀서 못 가는 자리는 건너뛴다
+  _tour(A) {
+    const { x, z } = this.ent;
+    if (!A.to || Math.hypot(A.to[0] - x, A.to[1] - z) < 3 || this.t > A.by) {
+      A.to = null;
+      for (let n = 0; n < 6 && !A.to; n++) { const q = tourAt(A.g, A.i = (A.i ?? -1) + 1); if (Math.hypot(q[0] - x, q[1] - z) > 6 && canWalkStraight(x, z, q[0], q[1])) A.to = q; }
+      if (!A.to) return null;
+      A.by = this.t + Math.hypot(A.to[0] - x, A.to[1] - z) / 4 + 2;
+    }
+    const dx = A.to[0] - x, dz = A.to[1] - z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d];
+  }
+
   autoThink() {
     const out = this._think();
     // 비켜선 자리에서 다시 걸어 들어가지 않는다
@@ -765,13 +786,16 @@ export class PlayerController {
     this.resting = false;
     const anchor = this.autoAnchor || (this.autoAnchor = { x: ent.x, z: ent.z });
     const jn = this.game.jine.target(ent, this.autoTarget); if (jn === false) return out;      // 천 마디 지네: 칠 마디가 모두 땅속이면 기다린다
+    if (anchor.g === undefined) anchor.g = state.run ? [] : groundsAt(anchor.x, anchor.z);      // 이 자리가 속한 사냥터
     let tgt = this.game.mare.orb(ent) || jn || this.autoTarget; if (jn) this.autoTarget = jn;
-    if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > 50)) tgt = null;
+    if (tgt && (tgt.dead || ents.get(tgt.id) !== tgt || (Math.hypot(tgt.x - anchor.x, tgt.z - anchor.z) > GROUND.keep && !inGrounds(anchor.g, tgt.mid, tgt.x, tgt.z)))) tgt = null;
     if (!tgt) {
-      tgt = ents.nearestEnemy(ent.x, ent.z, 32, { from: { x: anchor.x, z: anchor.z, r: 44 } });
+      tgt = ents.nearestEnemy(ent.x, ent.z, GROUND.near, { from: { x: anchor.x, z: anchor.z, r: GROUND.reach } });
       if (tgt && tgt.kind !== 'm') tgt = null;
+      if (!tgt && anchor.g.length) tgt = this._afar(anchor);
       this.autoTarget = tgt;
     }
+    if (!tgt && anchor.g.length) { const q = this._tour(anchor); if (q) out.move = q; return out; }
     if (!tgt) {
       const dx = anchor.x - ent.x, dz = anchor.z - ent.z, d = Math.hypot(dx, dz);
       if (d > 5) out.move = [dx / d, dz / d];

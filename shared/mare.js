@@ -17,6 +17,7 @@ import { MONSTERS, scaleDef } from './monsters.js';
 export const MARE = {
   hp: 1.7, atk: 1.45,            // 그 레벨의 요괴에 더하는 몫
   boss: 400000, bossUp: 1.07, atkUp: 0.04, // 우두머리: 42레벨의 체력과 레벨마다 느는 배수, 레벨마다 더 세지는 공격(원래 체력이 저마다 달라 여기서 고르게 맞춘다)
+  over: 1.05,                    // 악몽의 체력은 그 앞 단계(던전은 어려움, 들판은 평소)보다 적어도 이만큼 많다
   minus: 2,                      // 악몽 레벨보다 이만큼 낮아도 들어갈 수 있다
   first: 8, every: [15, 19],     // 첫 공격까지, 그 뒤의 사이(초)
   low: 0.4, fast: 0.7, twin: 5,  // 체력이 low 아래면 사이가 fast 배로 줄고, twin 초 뒤에 다른 공격이 겹친다
@@ -29,6 +30,10 @@ export const MARE = {
 // 그 레벨의 악몽 우두머리에 곱할 몫
 export function bossMul(id, lv) {
   return { hp: Math.round(((MARE.boss * MARE.bossUp ** (lv - 42)) / scaleDef(MONSTERS[id], lv).hp) * 1000) / 1000, atk: Math.round((MARE.atk + MARE.atkUp * Math.max(0, lv - 43)) * 1000) / 1000 };
+}
+// 던전과 들판의 악몽에 곱할 몫. was: 그 앞 단계의 체력
+export function mareMul(id, lv, was) {
+  const m = bossMul(id, lv); return { ...m, hp: Math.max(m.hp, Math.round(((was * MARE.over) / scaleDef(MONSTERS[id], lv).hp) * 1000) / 1000) };
 }
 
 const T = (o) => o;

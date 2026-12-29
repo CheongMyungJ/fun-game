@@ -4,7 +4,7 @@
 //   쓰러지면 함께 쓰는 넋(run.lives)을 하나 써서 run.back(방 어귀)에서 다시 일어난다
 import { backPoint } from './form.js';
 import { dayMul, DUNGEON, DUNGEONS, DUNGEON_IDS, RIDDLES, MODES, lvAt, minAt, modeMul, dunBite, modeOpen, recKey, roomPos, roomOpen, inRoom, gatePos, enterPos, doorPos, linksOf, inDir, outDir, openOf, isOpen, dungeonChest } from '../../shared/dungeons.js';
-import { MARE, bossMul } from '../../shared/mare.js';
+import { MARE, mareMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
 import { weekKey } from '../../shared/trial.js';
 import { tierAt } from '../../shared/constants.js';
@@ -106,7 +106,7 @@ export const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return
 
 // 도전하는 이들의 수와 어려움에 맞춘 몬스터 정의. mul: 체력에 더 곱할 것
 export function tuned(world, run, id, mul = 1) {
-  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still || run.hard, hard = run.hard === 2 && MONSTERS[id].boss ? bossMul(id, run.lv) : modeMul(run.hard);
+  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still || run.hard, hard = run.hard === 2 && MONSTERS[id].boss ? mareMul(id, run.lv, scaleDef(MONSTERS[id], lvAt(run.dun, 1), { hp: DUNGEON.hard.hp }).hp) : modeMul(run.hard);
   const hp = Math.round((boss ? 1 : 0.8) * mul * hard.hp * cu.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * (run.hard ? 1 : dunBite(run.lv)) * hard.atk * cu.atk * 1000) / 1000;
   return scaleDef(MONSTERS[id], run.lv, { hp, atk });
 }
