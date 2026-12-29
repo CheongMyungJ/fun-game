@@ -15,8 +15,9 @@ const { TOON_BARS, toonOf } = await import('../../client/src/models/tooncustom.j
 const { createCharacter } = await import('../../client/src/models/character.js');
 const { NPC_LOOK } = await import('../../client/src/models/character.js').then((m) => (m.NPC_LOOK ? m : import('../../client/src/models/npclook.js').catch(() => ({}))));
 const { solve, predict, wear } = await import('../../client/src/fit/solve.js');
-const { matchTone, toLin, toHex } = await import('../../client/src/fit/tint.js');
+const { matchTone, irisOf, skinOf, hairOf, toLin, toHex } = await import('../../client/src/fit/tint.js');
 const { hexOf } = await import('../../client/src/models/custom.js');
+const ruler = await import('../../client/src/fit/ruler.js'), hairs = await import('../../client/src/fit/hair.js'), { BANGS, BACKS } = await import('../../client/src/fit/hairsign.js'), fitter = await import('../../client/src/fit/index.js');
 
 const shape = (f) => head.shapeHead(f.sex === 1, realWeights(f)).P, far = (A, B) => { let m = 0; for (let i = 0; i < A.length; i++) m = Math.max(m, Math.abs(A[i] - B[i])); return m; };
 const plain = (sex, imp = 0) => ({ ...plainFace(refine(defaultFace('mage'))), sex, imp });
@@ -80,8 +81,41 @@ test('사진의 빛깔: 살빛은 사람 살빛 안에서, 민머리면 머리�
   const same = matchTone(f, now, [tone()], [tone()]), lum = (h) => toLin(h).reduce((a, b) => a + b); assert.ok(Math.abs(lum(hexOf(same.cSk)) - lum(now.skin)) < 0.12);
   const dark = matchTone(f, now, [tone({ skin: toLin('#8a5a40'), hair: toLin('#6a4a20') })], [tone()]); assert.ok(lum(hexOf(dark.cSk)) < lum(now.skin) * 0.5 && dark.cHr);
   assert.ok(!matchTone(f, now, [tone({ bald: true, hair: toLin('#c0c0c0') })], [tone()]).cHr);
-  assert.equal(matchTone(f, now, [tone()], [tone({ iris: toLin('#d0a890') })]).cE1, ''); assert.equal(matchTone(f, now, [tone({ iris: toLin('#5a90d0') })], [tone()]).eyeC, 2);
-  const blue = matchTone(f, now, [tone({ skin: toLin('#7080f0') })], [tone()]).cSk, c = toLin(hexOf(blue)); assert.ok(c[0] > c[1] && c[1] > c[2], '파란 불빛에도 살빛'); assert.equal(toHex(toLin('#7a4a2a')), '#7a4a2a');
+  const iris = (c) => irisOf([tone({ iris: c && toLin(c) })]); assert.equal(iris('#5a90d0').eyeC, 2); assert.notEqual(iris('#5a90d0').cE1, iris('#3a2a20').cE1); assert.ok(iris(null).cE1, '실눈이면 고른 갈색');
+  const blue = matchTone(f, now, [tone({ skin: toLin('#7080f0') })], [tone()]).cSk, c = toLin(hexOf(blue)); assert.ok(c[0] > c[1] && c[1] > c[2], '파란 불빛에도 살빛');
+  // 어두운 방에서 찍은 사진도 칙칙해지지 않고, 그을린 살은 그을린 대로
+  const S = ['#f3d0bc', '#d8a582', '#a87450', '#6b4430'].map((h) => lum(hexOf(skinOf([tone({ skin: toLin(h) })])))); assert.ok(S.every((v, i) => !i || v < S[i - 1])); assert.ok(lum(hexOf(skinOf([tone({ skin: toLin('#7070e0') })]))) > 0.3);
+  const H = (h) => toLin(hexOf(hairOf(toLin(h), [tone()]))); assert.ok(H('#0c0a0a').every((v) => v > 0.004 && v < 0.06), '새까만 머리도 결이 보이게'); assert.ok(H('#a02030')[0] > H('#a02030')[1] * 4, '물들인 머리'); assert.equal(toHex(toLin('#7a4a2a')), '#7a4a2a');
+});
+
+test('사진 맞추기: 만화 얼굴을 다시 재어 사진의 비율에 다가간다', () => {
+  for (const sex of [0, 1]) {
+    const f = ruler.bare(plain(sex)), z = { tall: 1.2, w2: -0.8, w3: 1, eyeW: 1, eyeO: -1, eyeT: 1.2, eyeG: -0.6, browY: 0.8, browT: -1, browK: 1, noseY: 0.5, lipW: 1, lipT: 0.8, lipC: -0.6 }, T = ruler.aim(Object.fromEntries(Object.keys(ruler.odds({}, sex)).map((k) => [k, z[k] || 0])), f), r = ruler.chase(f, T);
+    assert.ok(r.now < r.was * 0.15, `${sex}: ${r.was.toFixed(2)} → ${r.now.toFixed(2)}`); for (const id in r.v) assert.ok(FACE_PARTS.some((p) => p.id === id) && Math.abs(r.v[id]) <= 1, id);
+    const same = ruler.chase(f, ruler.ofToon(f)); assert.ok(Object.values(same.v).every((v) => Math.abs(v) < 0.02), '이미 닮았으면 그대로 둔다');
+  }
+});
+
+test('사진 맞추기: 머리 자리를 보고 머리 모양과 앞머리를 고른다', () => {
+  const real = (T) => T.map((r) => r.map((q) => (Array.isArray(q) ? q.map((v) => (v == null ? NaN : v / 100)) : q == null ? NaN : q / 100)));
+  for (const sex of [0, 1]) {
+    for (const bg of [0, 1, 4, 5, 7]) { const o = hairs.choose({ bang: real(BANGS[sex][bg]), back: real(BACKS[sex][sex ? 2 : 3]), wave: 10 }, sex); assert.equal(o.list[0].bang, bg, `앞머리 ${sex}:${bg}`); assert.ok(o.list.length > 2 && new Set(o.list.map((q) => q.hair)).size === o.list.length); assert.notEqual(o.list[1].bang, bg, '둘째는 앞머리도 다르게'); }
+    const bare = BANGS[sex][0].map((r) => r.map(() => 0)), none = BACKS[sex][0].map((r) => r.map((q) => q.map(() => 0))), fall = real(BACKS[sex][2]).map((r, i) => (hairs.LINES[i] > 1.5 ? r.map((q) => q.map(() => NaN)) : r)), long = hairs.choose({ bang: bare, back: fall, wave: 10 }, sex), curly = hairs.choose({ bang: bare, back: fall, wave: 40 }, sex), crop = hairs.choose({ bang: bare, back: none, wave: NaN }, sex);
+    assert.equal(long.list[0].hair, 2); assert.equal(curly.list[0].hair, 11); assert.ok(sex ? [12, 6].includes(crop.list[0].hair) : crop.list[0].hair === 3); assert.ok([2, 3, 9].includes(long.list[0].bang), '훤한 이마');
+    for (const o of [long, curly, crop]) for (let i = 0; i < 3; i++) { const d = hairs.dress(o, i), f = { ...plain(sex), ...d }; assert.deepEqual(parseFace(encodeFace(f)), f); }
+  }
+});
+
+test('사진 맞추기: 사람이 다르면 얼굴도 다르고, 후보 넷은 서로 다르며 다듬어 갈 수 있다', () => {
+  const tone = { skin: toLin('#f0c8a8'), lip: toLin('#d08078'), hair: toLin('#2b2734'), iris: toLin('#3a2a20'), brow: { mass: 0.05, peak: 0.5, rgb: toLin('#4a3830') } }, keys = Object.keys(ruler.odds({}, 0)), list = [2, 16, 9].map((hair, i) => ({ hair, bang: i })), codes = new Set(), eyes = new Set();
+  const who = (fem, z, deep) => { const S = { fem, z: Object.fromEntries(keys.map((k, i) => [k, z[k] ?? (i % 2 ? 0.4 : -0.4)])), deep: {}, tones: [tone], dark: 0.6, lid: { deep, high: 0.12, dim: 0 }, hair: { list, tone: tone.hair } }; S.kinds = fitter.kinds(S, plain(fem)); return S; };
+  for (const fem of [0, 1]) for (const [z, deep] of [[{ eyeT: 1.5, eyeO: -1.2, lean: 1, browT: 1.2 }, 0.05], [{ eyeT: -1.5, eyeO: 1.2, eyeW: 1, browC: 1.4, browT: -1 }, 0.5], [{ w3: 1.6, w4: 1.4, tall: -1, lipT: 1.4, lipC: 1.2, browK: 1.5 }, 0.3]]) {
+    const S = who(fem, z, deep), one = fitter.four(S), L = one.map(([, how]) => fitter.carve(S, plain(fem), how)); assert.equal(new Set(one.map((q) => q[0])).size, 4); assert.equal(new Set(L.map(encodeFace)).size, 4, '넷이 저마다 다르다'); codes.add(encodeFace(L[0])); eyes.add(L[0].eye);
+    for (const f of L) { assert.deepEqual(parseFace(encodeFace(f)), f); assert.equal(f.sex, fem); for (const p of FACE_PARTS) if (p.ends) assert.ok(f[p.id] >= -FINE && f[p.id] <= FINE, p.id); }
+    assert.notEqual(L[2].eye, L[0].eye); assert.notEqual(L[3].hair, L[0].hair); const next = fitter.four(S, one[1][1], 1); assert.deepEqual(next[0][1], one[1][1], '다듬기의 첫째는 고른 얼굴'); assert.equal(new Set(next.map(([, how]) => encodeFace(fitter.carve(S, plain(fem), how)))).size, 4);
+    const keep = fitter.carve(S, { ...plain(fem), hair: 9, cHr: 'abc' }, one[0][1], { color: false, hair: false }); assert.ok(keep.hair === 9 && keep.cHr === 'abc', '머리와 빛깔을 끄면 그대로 둔다'); for (const t of [0, 1, 2]) assert.equal(new Set(fitter.four(S, one[0][1], t, false).map(([, how]) => encodeFace(fitter.carve(S, plain(fem), how, { hair: false })))).size, 4, '머리를 꺼도 넷이 다르다');
+  }
+  assert.equal(codes.size, 6); assert.ok(eyes.size >= 3, '눈 모양 ' + [...eyes]);
 });
 
 test('인물 그림이 바뀐 뒤 한 번은 침선장 없이 바꾼다. 예전 얼굴은 새 첫 얼굴로 옮긴다', () => {

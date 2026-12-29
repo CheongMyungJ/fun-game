@@ -11,7 +11,7 @@
    옷은 이 몸에 이 게임의 코드로 천을 입혀 주름을 계산하고 손·목과 함께 작게 줄인 것입니다(tools/forge/wear). 옷의 본과 무늬는 새로 만들었습니다.
    머리는 사진에서 생김새를 재는 자로만 씁니다(tools/headbake.mjs).
 
-3. 사진에서 얼굴 자리를 찾는 도구 (@mediapipe/tasks-vision 0.10.21 과 client/src/fit/face.task)
+3. 사진에서 얼굴 자리를 찾는 도구와 머리카락 자리를 찾는 도구 (@mediapipe/tasks-vision 0.10.21, client/src/fit/face.task, client/src/fit/hair.task)
    MediaPipe — Copyright The MediaPipe Authors. https://github.com/google-ai-edge/mediapipe
    Apache License 2.0 으로 배포됩니다. 고치지 않고 그대로 씁니다. 사용 허락 글은 아래와 같습니다.
 

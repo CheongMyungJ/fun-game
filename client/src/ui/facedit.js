@@ -173,8 +173,9 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   }
   // 사진 보고 맞추기: 사진에서 얼굴 자리를 찾아 막대를 풀어 준다. 사진은 이 기기 안에서만 읽는다(fit/)
   let P = null, FIT = null; const TRY = 3;
-  const mixed = () => { const k = P.mix, o = { ...plainFace(f), ...P.tint, imp: P.got.imp }; for (const id of P.ids) o[id] = Math.max(-FINE, Math.min(FINE, Math.round(P.got[id] * k))) || 0; for (const id of P.brows) o[id] = P.got[id]; return o; };
-  const fresh = () => ({ shots: [], sel: 0, mix: 1, color: true, alpha: 0.5, busy: 0, err: '', note: '', got: null });
+  // 고른 후보를 입힌다. all: 머리와 빛깔까지 모두, 아니면 닮은 정도(막대)만
+  const wearing = (all) => { const g = P.list[P.at].f, o = { ...(all ? plainFace(f) : f) }; if (all) for (const id of FIT.WORN) o[id] = g[id]; for (const id of FIT.BARS) o[id] = Math.max(-FINE, Math.min(FINE, Math.round(g[id] * P.mix))) || 0; return o; };
+  const fresh = () => ({ shots: [], sel: 0, mix: 1, color: true, hair: true, alpha: 0.5, busy: 0, err: '', note: '', list: null, at: 0, turn: 0, path: [] });
   const retrace = () => { const q = P?.shots[P.sel]; stage.setTrace(q?.pose ? { cv: q.cv, pose: q.pose, alpha: P.alpha, on: P.on } : null); traceBar.hidden = !q?.pose; traceBar.classList.toggle('on', !!P?.on); traceIn.value = Math.round((P?.alpha ?? 0.5) * 100); };
   function photoPanel() {
     P ||= fresh(); const pickIn = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { const files = [...pickIn.files]; pickIn.value = ''; if (files.length) addPhotos(files); } });
@@ -182,14 +183,20 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
     const who = h('div', { class: 'fe-row line' }, lab('성별'), h('div', { class: 'fe-opts' }, sexes)), bar = h('div', { class: 'fe-load' }, h('i')), says = h('p', { class: 'fe-note' }); P.show = () => { bar.firstChild.style.width = Math.round(P.busy * 100) + '%'; says.textContent = P.step; }; if (P.busy) P.show();
     const err = P.err && h('p', { class: 'fe-err big' }, P.err);
     if (!P.shots.length) return [pickIn, who, h('button', { type: 'button', class: 'fe-drop', disabled: !!P.busy, onclick: () => pickIn.click() }, ic('camera'), h('b', null, '사진 고르기'), h('span', null, '얼굴이 크게 나온 앞모습 한 장이면 됩니다')), P.busy ? bar : null, P.busy ? says : null, err,
-      h('p', { class: 'fe-note' }, '비스듬한 얼굴과 옆얼굴 사진을 함께 고르면 턱과 코를 더 잘 읽습니다(세 장까지). 웃지 않는 사진이 좋습니다.'), h('p', { class: 'fe-note' }, `사진은 이 기기 안에서만 읽고 어디로도 보내지 않으며, 이 화면을 나가면 지워집니다. 얼굴 찾는 도구(${FIT?.FIND_MB || 7}MB)를 처음 한 번 받습니다.`)].filter(Boolean);
+      h('p', { class: 'fe-note' }, '비스듬한 얼굴과 옆얼굴 사진을 함께 고르면 턱과 코를 더 잘 읽습니다(세 장까지). 웃지 않는 사진이 좋습니다.'), h('p', { class: 'fe-note' }, `사진은 이 기기 안에서만 읽고 어디로도 보내지 않으며, 이 화면을 나가면 지워집니다. 얼굴 찾는 도구(${FIT?.FIND_MB || 8}MB)를 처음 한 번 받습니다.`)].filter(Boolean);
     const shots = P.shots.map((q, i) => { const c = h('canvas', { width: 128, height: 128 }); c.getContext('2d').drawImage(q.cv, 40, 40, q.cv.width - 80, q.cv.height - 80, 0, 0, 128, 128); return h('div', { class: 'fe-keep' }, h('button', { type: 'button', class: 'fe-pic' + (i === P.sel ? ' on' : ''), 'aria-label': `사진 ${i + 1} 겹쳐 보기`, onclick: () => { P.sel = i; retrace(); draw(true); } }, c), h('button', { type: 'button', class: 'fe-del', disabled: !!P.busy, 'aria-label': `사진 ${i + 1} 빼기`, onclick: () => { P.shots.splice(i, 1); P.sel = 0; if (P.shots.length) fitNow(); else { P = fresh(); retrace(); draw(); } } }, '×')); });
     if (P.shots.length < TRY) shots.push(h('button', { type: 'button', class: 'fe-pic plus', disabled: !!P.busy, onclick: () => pickIn.click() }, '+', h('span', null, '사진 더하기')));
-    const val = h('button', { type: 'button', class: 'fe-num on', 'aria-label': '닮은 정도 처음대로', onclick: () => { P.mix = 1; input.value = 100; set(mixed()); } }, Math.round(P.mix * 100) + '%'), input = h('input', { type: 'range', min: 0, max: 150, step: 5, value: P.mix * 100, 'aria-label': '닮은 정도', disabled: !P.got, oninput: () => { P.mix = +input.value / 100; val.textContent = input.value + '%'; set(mixed(), true); }, onchange: commit });
-    const tint = h('button', { type: 'button', class: 'fe-chip' + (P.color ? ' on' : ''), 'aria-pressed': P.color, disabled: !!P.busy, onclick: () => { P.color = !P.color; fitNow(); } }, '살빛·머리빛도');
-    return [pickIn, who, h('div', { class: 'fe-opts pics four' }, shots), P.busy ? bar : null, P.busy ? says : null, err, P.note && !P.busy ? h('p', { class: 'fe-note warn' }, P.note) : null,
-      h('div', { class: 'fe-slide' }, h('span', { class: 'fe-name' }, '닮은 정도'), input, val), h('div', { class: 'fe-opts' }, tint, h('button', { type: 'button', class: 'fe-chip', disabled: !!P.busy, onclick: () => fitNow() }, '다시 맞추기')),
-      h('p', { class: 'fe-note' }, "만화 얼굴이라 사진과 똑같아지지는 않고, 턱과 눈매, 눈썹, 입술, 살빛처럼 그 사람다운 점을 옮겨 분위기를 닮게 합니다. 머리 모양은 '머리'에서 골라 주세요. 왼쪽 아래 '사진'을 누르면 사진을 겹쳐 놓고 마저 다듬을 수 있습니다."), h('p', { class: 'fe-note' }, '남의 사진은 허락을 받고 쓰고, 그 사람인 척하지 말아 주세요.')].filter(Boolean);
+    const val = h('button', { type: 'button', class: 'fe-num on', 'aria-label': '닮은 정도 처음대로', onclick: () => { P.mix = 1; input.value = 100; val.textContent = '100%'; set(wearing()); } }, Math.round(P.mix * 100) + '%'), input = h('input', { type: 'range', min: 0, max: 150, step: 5, value: P.mix * 100, 'aria-label': '닮은 정도', disabled: !P.list, oninput: () => { P.mix = +input.value / 100; val.textContent = input.value + '%'; set(wearing(), true); }, onchange: commit });
+    const also = (id, name) => h('button', { type: 'button', class: 'fe-chip' + (P[id] ? ' on' : ''), 'aria-pressed': P[id], disabled: !!P.busy, onclick: () => { P[id] = !P[id]; if (P.S) deal(P.how, P.turn, P.at, { stay: true }); } }, name);
+    // 후보 넷: 사진 곁에 놓고 제일 닮은 것을 고른다. 고른 것에서 다시 넷을 내어 조금씩 다듬는다
+    const deals = P.list && h('div', { class: 'fe-deal' }, h('div', { class: 'fe-shot' }, (() => { const q = P.shots[P.sel], c = h('canvas', { width: 220, height: 220 }); c.getContext('2d').drawImage(q.cv, 60, 40, q.cv.width - 120, q.cv.height - 120, 0, 0, 220, 220); return c; })(), h('span', null, '사진')),
+      h('div', { class: 'fe-opts pics two' }, P.list.map((q, i) => h('button', { type: 'button', class: 'fe-pic' + (i === P.at ? ' on' : ''), 'aria-pressed': i === P.at, disabled: !!P.busy, onclick: () => { P.at = i; P.mix = 1; set(wearing(true)); draw(true); } }, pic(q.f, 'near'), h('span', null, q.name)))));
+    const more = P.list && h('div', { class: 'fe-opts' }, h('button', { type: 'button', class: 'btn small fe-more', disabled: !!P.busy, onclick: () => { P.path.push([P.how, P.turn, P.at]); deal(P.list[P.at].how, P.turn + 1, 0); } }, '고른 얼굴에서 더 다듬기'), P.turn ? h('button', { type: 'button', class: 'fe-chip', disabled: !!P.busy, onclick: () => { const q = P.path.pop(); if (q) deal(...q); } }, '앞 후보로') : null);
+    const mine = [who, h('div', { class: 'fe-opts pics four' }, shots)], wait = P.busy ? [bar, says] : [], warn = P.note && !P.busy ? h('p', { class: 'fe-note warn' }, P.note) : null;
+    if (!P.list) return [pickIn, ...mine, ...wait, err].filter(Boolean);
+    return [pickIn, err, h('p', { class: 'fe-note' }, P.turn ? '더 닮은 쪽을 고르세요. 갈수록 조금씩 바뀝니다.' : '사진과 제일 닮은 얼굴을 고르세요.'), deals, ...(P.busy ? wait : [more]), warn,
+      h('div', { class: 'fe-slide' }, h('span', { class: 'fe-name' }, '닮은 정도'), input, val), h('div', { class: 'fe-opts' }, also('hair', '머리 모양도'), also('color', '살빛·머리빛도')), ...mine, h('div', { class: 'fe-opts' }, h('button', { type: 'button', class: 'fe-chip', disabled: !!P.busy, onclick: () => fitNow() }, '처음부터 다시 맞추기')),
+      h('p', { class: 'fe-note' }, "만화 얼굴이라 사진과 똑같아지지는 않고, 얼굴선과 눈매, 쌍꺼풀, 눈썹, 입, 머리 모양과 빛깔처럼 그 사람다운 점을 옮깁니다. 묶은 머리는 앞모습만으로 알기 어려우니 다르면 '머리'에서 골라 주세요. 왼쪽 아래 '사진'을 누르면 사진을 겹쳐 놓고 마저 다듬을 수 있습니다."), h('p', { class: 'fe-note' }, '남의 사진은 허락을 받고 쓰고, 그 사람인 척하지 말아 주세요.')].filter(Boolean);
   }
   const step = (v, t) => { P.busy = Math.max(0.01, v); P.step = t || P.step || ''; P.show?.(); };
   async function openFit() { if (FIT) return FIT; const [a, b] = await Promise.all([import('../fit/index.js'), import('../fit/find.js')]); return (FIT = { ...a, ...b }); }
@@ -202,14 +209,19 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
     } catch (e) { console.error('사진 맞추기 실패', e); if (closed) return; P.busy = 0; P.err = e.say || '사진을 읽지 못했습니다. 다른 사진으로 해 보세요.'; draw(true); }
   }
   async function fitNow(go) {
-    if (P.busy && !go) return; const me = P; P.err = go ? P.err : ''; step(0.6, '얼굴을 맞추고 있습니다'); draw(true);
+    if (P.busy && !go) return; const me = P; P.err = go ? P.err : ''; step(0.6, '얼굴을 재고 있습니다'); draw(true);
     try {
-      const F = await openFit(), finder = await F.openFinder(), start = plainFace(f); if (!P.color) for (const id of ['cBw']) start[id] = f[id];
-      const r = await F.fitPhotos({ finder, views: P.shots, f: start, classId, color: P.color, tell: (v) => step(0.6 + v * 0.4) }); if (closed || P !== me) return;
-      P.shots.forEach((q, i) => { q.pose = r.poses[i]; }); P.got = r.f; P.ids = r.ids; P.brows = r.brows; P.tint = r.tint; P.mix = 1; P.sel = Math.min(P.sel, P.shots.length - 1); P.on = false; P.busy = 0;
-      P.note = P.shots.some((q) => q.px < 110) ? '얼굴이 작게 나온 사진이라 덜 닮을 수 있습니다. 더 크게 나온 사진이 있으면 바꿔 보세요.' : r.mood > 0.45 ? '웃는 사진이라 입가가 조금 다를 수 있습니다. 덤덤한 사진을 더하면 나아집니다.' : ''; set(mixed()); retrace();
-    } catch (e) { console.error('사진 맞추기 실패', e); if (closed) return; P.busy = 0; P.err = '맞추지 못했습니다. 다른 사진으로 해 보세요.'; }
-    draw(true);
+      const F = await openFit(), finder = await F.openFinder(), base = plainFace(f); if (P.base) for (const id of F.WORN) if (id[0] === 'h' || id[0] === 'c' || id === 'bang' || id === 'tip' || id === 'streak') base[id] = P.base[id]; if (base.hair === (f.sex ? 7 : 6)) base.hair = f.sex ? 6 : 7; P.base = base;       // 머리와 빛깔은 사진을 맞추기 전의 것을 간직한다
+      const S = await F.study({ finder, views: P.shots, f: base, tell: (v) => step(0.6 + v * 0.25) }); if (closed || P !== me) return; P.S = S;
+      P.shots.forEach((q, i) => { q.pose = S.poses[i]; }); P.sel = Math.min(P.sel, P.shots.length - 1); P.on = false; P.path = []; P.mix = 1;
+      P.note = P.shots.some((q) => q.px < 110) ? '얼굴이 작게 나온 사진이라 덜 닮을 수 있습니다. 더 크게 나온 사진이 있으면 바꿔 보세요.' : S.mood > 0.45 ? '웃는 사진이라 입가가 조금 다를 수 있습니다. 덤덤한 사진을 더하면 나아집니다.' : ''; await deal(F.PLAIN, 0, 0, { go: true });
+    } catch (e) { console.error('사진 맞추기 실패', e); if (closed) return; P.busy = 0; P.err = '맞추지 못했습니다. 다른 사진으로 해 보세요.'; draw(true); }
+  }
+  // 후보 넷을 빚어 늘어놓는다. how: 바탕이 되는 고르기, turn: 몇 번째 다듬기인가, at: 골라 둘 것
+  async function deal(how, turn, at = 0, { go, stay } = {}) {
+    if (P.busy && !go) return; const me = P, F = FIT, L = []; step(0.86, '닮은 얼굴 넷을 빚고 있습니다'); draw(true);
+    try { for (const [name, h1] of F.four(P.S, how, turn, P.hair)) { await new Promise((r) => setTimeout(r, 0)); if (closed || P !== me) return; L.push({ name, how: h1, f: F.carve(P.S, { ...P.base, sex: f.sex }, h1, { color: P.color, hair: P.hair }) }); step(0.86 + L.length * 0.035); } } catch (e) { console.error('얼굴을 빚지 못함', e); P.err = '맞추지 못했습니다. 다른 사진으로 해 보세요.'; P.busy = 0; draw(true); return; }
+    P.list = L; P.how = how; P.turn = turn; P.at = Math.min(at, L.length - 1); P.busy = 0; set(wearing(true)); retrace(); draw(stay);
   }
   // 보관함: 이 기기에 열두 모습까지. 부호를 복사해 다른 사람과 나눌 수도 있다
   function vaultPanel() {

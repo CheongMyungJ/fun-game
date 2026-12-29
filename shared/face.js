@@ -115,7 +115,7 @@ for (const p of FACE_PARTS) { AT[p.id] = len; len += wide(p); }
 export const FACE_LEN = len, FACE_LEN0 = BASIC.length;      // 부호의 가장 긴 길이, 세밀한 항목이 생기기 전의 길이
 
 // 막대가 가리키는 정도(-1 ~ 1, 촘촘한 막대는 그보다 조금 더). 옛 아홉 칸 막대와 그것을 이어받은 촘촘한 막대를 더한 값
-const REACH = 1.25;
+export const REACH = 1.25;
 export const amount = (f, id) => (f[id] | 0) / (AT[id] < FACE_LEN0 ? STEPS : FINE) + (AT['x' + id] === undefined ? 0 : ((f['x' + id] | 0) / FINE) * REACH);
 // 옛 막대로 만든 모습을 촘촘한 막대로 옮겨 적는다(모습은 그대로). 꾸미기 화면은 촘촘한 막대만 보여 준다
 export function refine(f) {

@@ -1,7 +1,7 @@
 // 얼굴 찾는 도구(client/src/fit/face.task) 안에 든 사람 얼굴의 평균을 꺼내 우리 얼굴 바탕의 자리에 맞추어 client/src/fit/habit.js 의 AVERAGE 로 굽는다.  node tools/averface.mjs
 import { readFileSync, writeFileSync } from 'node:fs'; import { inflateRawSync } from 'node:zlib'; import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => n(s.startsWith('@shared/') ? '${new URL('../shared/', import.meta.url)}' + s.slice(8) : s, c);`));
-const { loadHead } = await import('../client/src/fit/human.js'), { spots } = await import('../client/src/fit/solve.js'), { browShape } = await import('../client/src/fit/index.js'); await loadHead('data:application/octet-stream;base64,' + readFileSync(new URL('../client/src/models/head.bin', import.meta.url)).toString('base64'));
+const { loadHead } = await import('../client/src/fit/human.js'), { spots } = await import('../client/src/fit/solve.js'); await loadHead('data:application/octet-stream;base64,' + readFileSync(new URL('../client/src/fit/head.bin', import.meta.url)).toString('base64'));
 // 묶음(zip)에서 한 파일을 꺼낸다
 const Z = readFileSync(new URL('../client/src/fit/face.task', import.meta.url)); let e = Z.length - 22; while (Z.readUInt32LE(e) !== 0x06054b50) e--; let q = Z.readUInt32LE(e + 16), geo = null;
 for (let i = 0; i < Z.readUInt16LE(e + 10); i++) { const nl = Z.readUInt16LE(q + 28), name = Z.toString('utf8', q + 46, q + 46 + nl); if (name.startsWith('geometry')) { const at = Z.readUInt32LE(q + 42), size = Z.readUInt32LE(q + 20), from = at + 30 + Z.readUInt16LE(at + 26) + Z.readUInt16LE(at + 28), d = Z.subarray(from, from + size); geo = Z.readUInt16LE(q + 10) ? inflateRawSync(d) : d; } q += 46 + nl + Z.readUInt16LE(q + 30) + Z.readUInt16LE(q + 32); }
@@ -17,5 +17,5 @@ console.log('숙임', best.a.toFixed(3), '크기', best.k.toFixed(4), '어긋남
 const LEAN = { rHh: -0.9, fhW: -0.5, rTm: -0.2, eyW: -0.6, xeyeY: 0.5, xeyeS: 0.1, eyL: -0.25, rE3: 0.1, rEa: -0.75, rEb: -0.45, rEc: 0.3, rEd: -0.85, rNx: 0.8, nsW: 0.6, nbH: 0.25, rFt: 0.3, rJl: 0.12, lpL: 0.2 };
 const { predict } = await import('../client/src/fit/solve.js'), { FINE, defaultFace, plainFace } = await import('../shared/face.js'), pose = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], k: 0 };
 for (const sex of [0, 1]) { const zero = { ...plainFace(defaultFace('archer')), head: 0, eye: 0, mouth: 0, sex, imp: 1 }, a = predict(zero, pose), b = predict({ ...zero, ...Object.fromEntries(Object.entries(LEAN).map(([k, v]) => [k, Math.round(v * FINE)])) }, pose); A.id.forEach((j, i) => { for (let c = 0; c < 3; c++) best.O[i][c] += (b.get(j)[c] - a.get(j)[c]) / 2; }); }
-const f = new URL('../client/src/fit/habit.js', import.meta.url), old = readFileSync(f, 'utf8'), brow = browShape(C.map(best.all));
-writeFileSync(f, old.replace(/export const AVERAGE = .*;/, `export const AVERAGE = [${best.O.flat().map((v) => Math.round(v * 1000) || 0).join(', ')}];`).replace(/export const BROW0 = .*;/, `export const BROW0 = { ${Object.entries(brow).map(([k, v]) => `${k}: ${+v.toFixed(4)}`).join(', ')} };`));
+const f = new URL('../client/src/fit/habit.js', import.meta.url), old = readFileSync(f, 'utf8');
+writeFileSync(f, old.replace(/export const AVERAGE = .*;/, `export const AVERAGE = [${best.O.flat().map((v) => Math.round(v * 1000) || 0).join(', ')}];`));

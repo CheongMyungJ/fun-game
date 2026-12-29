@@ -1,6 +1,6 @@
 // 사진의 빛깔 읽기. 살빛을 잣대로 삼아 입술·머리카락·눈썹·눈동자가 살빛보다 얼마나 짙은지를 재고, 내 그림에서도 똑같이 재어 그 차이만큼 고친다(사진의 밝기나 불빛 색에 덜 흔들린다)
 import { FINE } from '@shared/face.js';
-import { EYE, codeOf, hexOf } from '../models/custom.js';
+import { codeOf, hexOf } from '../models/custom.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, out = (v) => { v = clamp(v, 0, 1); return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); };
@@ -30,12 +30,30 @@ export function readTone(cv, P) {
   return { skin, lip, hair, bald, iris: ring.length > 8 ? middle(ring) : null, brow: mass.length > 3 ? { mass: med(mass), peak: med(peak), rgb: middle(tone) } : null };
 }
 
+// 쌍꺼풀: 위 눈시울을 곧게 펴 놓고 여러 줄을 합쳐 보면, 눈시울 위로 살갗이 한 번 어두워졌다가 다시 밝아지는 골이 쌍꺼풀이다.
+//   돌려줌: { deep 골의 깊이(0~), high 눈시울에서 골까지(눈 길이의 몫), dim 눈두덩이 뺨보다 어두운 정도(짙은 눈화장이나 그늘이면 크다) }. 눈이 작게 나와 못 읽으면 null
+const EYES = [[133, 33, [173, 157, 158, 159, 160, 161, 246], 105, 50], [362, 263, [398, 384, 385, 386, 387, 388, 466], 334, 280]];
+export function readLid(cv, P) {
+  const w = cv.width, h = cv.height, D = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, px = (x, y) => { x = clamp(x, 0, w - 1.01); y = clamp(y, 0, h - 1.01); const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, g = (a, b) => { const k = (b * w + a) * 4; return D[k] * 0.3 + D[k + 1] * 0.59 + D[k + 2] * 0.11; }; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; }, got = [];
+  for (const [I, O, up, bw, ck] of EYES) {
+    const a = P[I], b = P[O], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 30) continue; const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = d[0] > 0 ? [d[1], -d[0]] : [-d[1], d[0]], U = up.map((i) => { const q = [P[i][0] - a[0], P[i][1] - a[1]]; return [(q[0] * d[0] + q[1] * d[1]) / L, (q[0] * n[0] + q[1] * n[1]) / L]; }).sort((x, y) => x[0] - y[0]), room = Math.min(0.42, (((P[bw][0] - a[0]) * n[0] + (P[bw][1] - a[1]) * n[1]) / L) * 0.8 - Math.max(...U.map((q) => q[1]))); if (room < 0.12) continue;
+    const N = 44, C = Array.from({ length: 13 }, (_, c) => { const t = 0.26 + c * 0.045; let k = 1; while (k < U.length - 1 && U[k][0] < t) k++; const lid = U[k - 1][1] + ((U[k][1] - U[k - 1][1]) * (t - U[k - 1][0])) / (U[k][0] - U[k - 1][0] || 1); return [t, (y) => px(a[0] + (d[0] * t + n[0] * (lid + y)) * L, a[1] + (d[1] * t + n[1] * (lid + y)) * L)]; }), cheek = px(P[ck][0], P[ck][1]); let best = [0, 0], dim = 0;
+    // 쌍꺼풀은 눈꼬리 쪽으로 벌어지거나 모이므로, 기울기를 바꾸어 가며 가장 깊은 골을 고른다
+    for (const lean of [-0.16, -0.08, 0, 0.08, 0.16]) for (const bow of [0, 0.4]) {
+      const V = Array.from({ length: N }, (_, i) => { const y = (room * i) / (N - 1); return C.reduce((s, [t, at]) => s + at(y + (lean * (t - 0.53) - bow * (t - 0.53) ** 2) * Math.min(1, y / 0.08)), 0) / C.length; }); let i0 = 1; while (i0 < N - 4 && V[i0 + 1] > V[i0]) i0++;
+      for (let i = i0 + 1; i < N - 3; i++) { const l = Math.max(...V.slice(i0, i)), r = Math.max(...V.slice(i + 1)), q = (Math.min(l, r) - V[i]) / Math.max(24, Math.min(l, r)); if (q > best[0]) best = [q, (room * i) / (N - 1)]; } if (!lean && !bow) dim = 1 - med(V.slice(6, 30)) / Math.max(24, cheek);
+    }
+    got.push([...best, dim]);
+  }
+  return got.length ? { deep: Math.max(...got.map((g) => g[0])), high: got.reduce((x, y) => (y[0] > x[0] ? y : x))[1], dim: got.reduce((t, g) => t + g[2], 0) / got.length } : null;
+}
+
 const hsv = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), d = M - Math.min(r, g, b); return [d ? (((M === r ? (g - b) / d : M === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360) : 0, M ? d / M : 0, M]; };
 const unhsv = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(5) + f(3) + f(1); };
 const ratio = (a, b) => a.map((v, i) => (v + 0.002) / (b[i] + 0.002)), rel = (t, k) => ratio(t[k], t.skin), mean = (L) => L[0].map((_, i) => Math.exp(L.reduce((s, c) => s + Math.log(Math.max(1e-4, c[i])), 0) / L.length));
 // 눈썹 막대 한 칸이 굵기(mass)와 짙기(peak)를 바꾸는 정도(client/dev/fit.js 로 잰 것)
 export const BROW_GAIN = { bwT: [0.00055, -0.0014], bwD: [0.00058, 0.0075] };
-const FLAT = { hue: [9, 33], sat: [0.1, 0.6], val: [0.36, 1] };
+const FLAT = { hue: [9, 28], sat: [0.1, 0.6], val: [0.36, 1] };
 
 // f: 지금 얼굴, now: { skin, hair, lip } 지금 칠한 색(#rrggbb), photo·mine: readTone 들(사진마다 하나씩 짝)
 export function matchTone(f, now, photo, mine) {
@@ -51,19 +69,30 @@ export function matchTone(f, now, photo, mine) {
     o.bwT = clamp(Math.round((f.bwT | 0) + clamp((x * C - y * B) / q, -9, 9)), -FINE, FINE) || 0; o.bwD = clamp(Math.round((f.bwD | 0) + clamp((y * A - x * B) / q, -9, 9)), -FINE, FINE) || 0;
     const br = mean(photo.filter((p) => p.brow).map((p) => ratio(p.brow.rgb, p.skin))), hr = pick('hair'); if (!bareTop && hr && lum(hr[0]) > lum(br) * 2.2) o.cBw = codeOf(toHex(br.map((v, i) => clamp(v * base[i] * 0.7, 0.01, 0.5))));
   }
-  // 눈동자: 빛깔의 갈래를 고르고, 그 색을 내 그림과의 차이만큼 옮긴다
-  const ir = photo.filter((p) => p.iris).map((p) => rel(p, 'iris')); if (ir.length) { const [a, b, v] = hsv(toHex(mean(ir).map((x, i) => x * base[i]))); o.cE1 = ''; o.cE2 = ''; o.eye2 = 0; o.eyeC = v > 0.3 && b > 0.18 && a > 170 && a < 260 ? 2 : v > 0.28 && b > 0.2 && a > 65 && a < 170 ? 1 : v > 0.42 && b > 0.35 && (a < 50 || a > 330) ? 0 : v > 0.42 && b < 0.18 ? 11 : v < 0.17 || (b < 0.3 && v < 0.34) ? 5 : 4;
-    // 실눈이라 내 그림의 눈동자를 제대로 재지 못했으면(살빛만큼 밝으면) 갈래까지만 믿는다
-    const c = now.iris && mine.every((m) => m.iris && lum(m.iris) < lum(m.skin) * 0.5) && paint('iris', now.iris); if (c) { const [x, y, z] = hsv(c), dark = o.eyeC === 5 || o.eyeC === 4; o.cE1 = codeOf(unhsv(dark ? (x > 200 ? 18 : clamp(x, 14, 36)) : x, clamp(y, 0.08, 0.72), clamp(z, 0.15, 0.9))); } }
   return o;
 }
 
 // 사람 빛깔 → 만화 빛깔: 살빛은 밝고 맑게, 머리카락은 너무 까맣지 않게, 눈동자는 더 또렷하게
 export function toonTone(o) {
   const r = { ...o }, lift = (hex, fn) => { const c = hsv(hex); return codeOf(unhsv(...fn(c[0] > 200 ? c[0] - 360 : c[0], c[1], c[2]).map((v, i) => (i ? v : (v + 360) % 360)))); };
-  if (o.cSk) r.cSk = lift(hexOf(o.cSk), (h, s, v) => [clamp(h, 14, 27), clamp(Math.max(s * 0.8, 0.1 + (1 - v) * 0.75), 0.09, 0.52), clamp(1 - (1 - v) * 0.62, 0.5, 1)]);
-  if (o.cHr) r.cHr = lift(hexOf(o.cHr), (h, s, v) => [h, s * 0.85, clamp(v * 1.05 + 0.05, 0.13, 0.95)]);
+  if (o.cSk) r.cSk = lift(hexOf(o.cSk), (h, s, v) => [clamp(h, 14, 22), clamp(Math.max(s * 0.8, 0.1 + (1 - v) * 0.75), 0.09, 0.52), clamp(1 - (1 - v) * 0.62, 0.5, 1)]);
+  if (o.cHr) r.cHr = lift(hexOf(o.cHr), (h, s, v) => [h, s > 0.45 ? Math.min(0.85, s) : s * 0.9, clamp(v * (s > 0.45 ? 1.18 : 1.05) + 0.05, 0.13, 0.95)]);
   if (o.cBw) r.cBw = lift(hexOf(o.cBw), (h, s, v) => [h, s * 0.8, clamp(v * 1.1 + 0.05, 0.12, 0.7)]);
-  if (o.cE1) r.cE1 = lift(hexOf(o.cE1), (h, s, v) => (o.eyeC === 4 || o.eyeC === 5 ? [clamp(h, 16, 28), clamp(s * 0.5 + 0.3, 0.42, 0.6), clamp(v * 0.7 + 0.24, 0.32, 0.6)] : o.eyeC === 0 ? [clamp(h, 18, 34), clamp(s * 0.6 + 0.15, 0.35, 0.62), clamp(v * 0.9 + 0.08, 0.35, 0.72)] : [h, clamp(s * 1.15 + 0.06, 0.12, 0.75), clamp(v * 1.35 + 0.12, 0.3, 0.92)]));
   return r;
+}
+// 살빛: 사진의 밝기와 짙기로 얼마나 그을렸는지만 읽고(0 뽀얀 ~ 1 짙은), 색은 만화에 어울리는 맑은 살빛 가운데에서 고른다. 어둡게 찍힌 사진에서도 얼굴이 칙칙해지지 않는다
+const FAIR = [[0.2, '#fbe6dc'], [0.38, '#f9dccb'], [0.46, '#f6d1b8'], [0.53, '#ecbd99'], [0.61, '#d9a17a'], [0.7, '#bb7f5a'], [0.8, '#9f6746'], [0.95, '#74462f']];
+export function skinOf(tones) {
+  const [h0, s, v] = hsv(toHex(mean(tones.map((t) => t.skin)))), h = h0 > 200 ? h0 - 360 : h0, red = h < 13 ? 0.7 : 1, d = clamp(s * red * 1.1 + (1 - v) * 0.42, FAIR[0][0], FAIR.at(-1)[0]), i = Math.max(1, FAIR.findIndex((q) => q[0] >= d)), [a, b] = [FAIR[i - 1], FAIR[i]], k = (d - a[0]) / (b[0] - a[0]), [x, y] = [toLin(a[1]), toLin(b[1])], c = hsv(toHex(x.map((p, j) => p + (y[j] - p) * k)));
+  return codeOf(unhsv(clamp(c[0], 16, 24), c[1], c[2]));
+}
+// 머리빛: 머리카락 자리에서 고른 색. 사진이 어두우면 살빛을 보고 밝힌다. 검은 머리의 붉은 기는 덜고, 물들인 머리는 맑게
+export function hairOf(tone, tones) {
+  const [h, s, v0] = hsv(toHex(tone)), face = hsv(toHex(mean(tones.map((t) => t.skin))))[2], v = v0 * clamp(0.9 / face, 0.95, 1.25); return codeOf(v < 0.29 ? unhsv(h, s * 0.6, 0.13 + v * 0.45) : unhsv(h, s > 0.5 ? Math.min(0.84, s * 1.04) : s * 0.95, clamp(s < 0.18 ? v * 0.95 : v * 1.18 + 0.02, 0.24, 0.96)));
+}
+// 눈동자: 사진의 눈동자가 맑고 옅으면 푸른·잿빛·풀빛 가운데 하나로, 아니면 갈색의 짙기를 고른다 → { eyeC 갈래, cE1 만화에 칠할 색 }
+export function irisOf(tones) {
+  const L = tones.map((t) => t.iris).filter(Boolean), one = (eyeC, hex) => ({ eyeC, cE1: codeOf(hex), cE2: '', eye2: 0 }); if (!L.length) return one(4, '#5a3c30');
+  const [h, s, v] = hsv(toHex(mean(L))); if (v > 0.34 && s < 0.21) return h > 165 && h < 275 || s < 0.1 ? (s > 0.1 || v > 0.44 ? one(2, '#6f9fd0') : one(11, '#8a9fb4')) : one(1, h > 60 && h < 165 ? '#6f9a78' : '#8c9478');
+  return h > 165 && h < 275 && s > 0.2 && v > 0.3 ? one(2, '#5f97d6') : h > 65 && h < 165 && s > 0.2 && v > 0.28 ? one(1, '#5f9a6c') : v > 0.46 && s > 0.42 ? one(0, '#a5713d') : v > 0.3 ? one(4, '#7a4f38') : one(5, '#543a30');
 }
