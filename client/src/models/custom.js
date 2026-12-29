@@ -2,6 +2,7 @@
 import { FACE_PARTS, FINE, POS, DECAL_MAX, amount } from '@shared/face.js';
 import { STYLE } from './facedraw.js';
 import { toonOf } from './tooncustom.js';
+import { CUTS } from './haircut.js';
 
 export const SKIN = ['#ffe2d0', '#fddac2', '#fff0e6', '#f3cba8', '#ffd9cc', '#f7ece8', '#dfa980', '#c58a62', '#a06a4a', '#7c4f38'];
 export const EYE = ['#c9822e', '#3fa063', '#3f9fe6', '#b06cf0', '#8a4a34', '#3c3a48', '#2f62c8', '#d0403f', '#35b7a6', '#e8709c', '#e6b422', '#8a97a8'];
@@ -13,8 +14,20 @@ export const HAIR = [
 // 물들이는 색(머리끝·색 가닥). 0 은 물들이지 않음
 export const DYE = [null, '#f4f5fb', '#ff9ab8', '#e0443a', '#f08a3a', '#f2c84a', '#9ad65a', '#6fe0c0', '#4db4ff', '#a878f0', '#26242e'];
 // 머리 모양과 앞머리: models/hair.js 의 이름과 설정
-const BACK = [{ back: 'spiky' }, { back: 'pony' }, { back: 'long' }, { back: 'short' }, { back: 'bob' }, { back: 'braid' }, { back: 'bun' }, { back: 'topknot' }, { back: 'twin' }, { back: 'long', knot: 1 }, { back: 'wolf' }, { back: 'long', wave: 0.012 }, { back: 'pony', low: 1 }, { back: 'pony', aside: 1 }, { back: 'twin', plait: 1 }, { back: 'buns' }, { back: 'long', lock: 2.5 }, { back: 'mop' }, { back: 'crown' }];
-const BANG = ['down', 'see', 'curtain', 'up', 'comma', 'blunt', 'veil', 'crop', 'trio', 'slick'];
+const BACK = [{ back: 'spiky' }, { back: 'pony' }, { back: 'long' }, { back: 'short' }, { back: 'bob' }, { back: 'braid' }, { back: 'bun' }, { back: 'topknot' }, { back: 'twin' }, { back: 'long', knot: 1 }, { back: 'wolf' }, { back: 'long', wave: 0.012 }, { back: 'pony', low: 1 }, { back: 'pony', aside: 1 }, { back: 'twin', plait: 1 }, { back: 'buns' }, { back: 'long', lock: 2.5 }, { back: 'mop' }, { back: 'crown' },
+  // cut: 만화풍 머리에서 쓰는 가위질(models/haircut.js). back 은 멀리서 쓰는 성긴 모습과 흔들리는 본이 따르는 바탕이다
+{ back: 'short', cut: 'two' }, { back: 'short', cut: 'buzz' }, { back: 'short', cut: 'crew' }, { back: 'spiky', cut: 'burr' }, { back: 'short', cut: 'crest' }, { back: 'short', cut: 'guile' }, { back: 'mop', cut: 'curl' },
+  { back: 'short', cut: 'dandy' }, { back: 'mop', cut: 'bowl' }, { back: 'mop', cut: 'perm' }, { back: 'wolf', cut: 'leaf' }, { back: 'spiky', cut: 'gust' }, { back: 'short', cut: 'half' }, { back: 'long', cut: 'mullet' },
+  { back: 'short', cut: 'tail' }, { back: 'short', cut: 'halfknot' }, { back: 'short', cut: 'slickback' }, { back: 'mop', cut: 'medium' }, { back: 'short', cut: 'pixie' }, { back: 'bob', cut: 'blunt' },
+  { back: 'bob', cut: 'aline' }, { back: 'bob', cut: 'wavebob' }, { back: 'bob', cut: 'inward' }, { back: 'bob', cut: 'outward' }, { back: 'long', cut: 'hush' }, { back: 'long', cut: 'hime' }, { back: 'long', cut: 'barrel' },
+  { back: 'long', cut: 'crimp' }, { back: 'long', cut: 'drape' }, { back: 'long', cut: 'tucked' }, { back: 'bun', cut: 'topbun' }, { back: 'bun', cut: 'loosebun' }, { back: 'long', cut: 'halfpony' },
+  { back: 'long', cut: 'ribbon' }, { back: 'long', cut: 'plaitband' }, { back: 'pony', cut: 'sideplait', aside: 1 }, { back: 'pony', cut: 'highplait' }, { back: 'pony', cut: 'bubble' }, { back: 'twin', cut: 'lowtwin', low: 1 },
+  { back: 'twin', cut: 'puff', tl: 0.62 }, { back: 'buns', cut: 'lowbuns' }, { back: 'crown', cut: 'gache' }, { back: 'long', cut: 'locs' }];
+// 넘긴 앞머리와 함께 옆머리도 넘기는 묶은 머리, 넘겨도 옆머리가 남는 긴 머리와 단발
+const TIED = [1, 5, 6, 7, 12, 18, ...BACK.flatMap((b, i) => (['tail', 'topbun', 'loosebun', 'sideplait', 'highplait', 'bubble', 'lowtwin', 'lowbuns', 'gache'].includes(b.cut) ? [i] : []))], LOOSE = BACK.flatMap((b, i) => (b.cut && (b.back === 'long' || b.back === 'bob') ? [i] : []));
+// 앞머리를 스스로 정한 머리 모양(고른 앞머리가 보이지 않는다)
+export const OWNS = BACK.flatMap((b, i) => (CUTS[b.cut]?.own ? [i] : []));
+const BANG = ['down', 'see', 'curtain', 'up', 'comma', 'blunt', 'veil', 'crop', 'trio', 'slick', 'side', 'baby', 'arch', 'curly', 'ripple', 'lift', 'spike', 'wisp', 'slant', 'cover'];
 const KIN = [null, 'tiger', 'fox', 'dokkaebi', 'dragon'], IMP = ['B', 'A', 'C'];
 export const TALL = [0.915, 0.945, 0.972, 1, 1.026, 1.052, 1.08];
 export const HEIGHT_CM = [[165, 170, 175, 180, 185, 189, 194], [158, 163, 168, 173, 177, 182, 187]];      // [남, 여]
@@ -35,7 +48,10 @@ const EYES = [
 ];
 const BROW = [{}, { browW: 0.86, '+browAng': 0.03, '+browArch': 0.01 }, { browW: 1.42, browL: 1.04 }, { browW: 0.62, '+browArch': 0.012 }, { '+browAng': -0.045, '+browArch': 0.022, '+browGap': 0.03 }, { '+browAng': 0.05, '+browArch': 0.024, '+browGap': 0.012 }, { '=browArch': 0.002, '=browAng': 0.0, browW: 1.12 }, { browL: 0.62, browW: 1.3, '+browArch': 0.02, '+browGap': 0.02 }, { '+browAng': 0.022, browW: 1.1, '=browCut': 1 }, { browL: 1.12, browW: 0.78, '+browAng': 0.035, '+browArch': -0.012 }];
 const MOUTH = [{}, { '+smile': 0.024, mouthW: 1.16 }, { '+smile': -0.02, mouthW: 1.06 }, { '=lipK': 1.35, '+lipA': 0.4 }, { mouthW: 0.74, '+smile': 0.004 }, { '+smile': 0.012, mouthW: 0.92, '=lipB': 0.9, '=lipK': 1.15, '+lipA': 0.3 }, { mouthW: 1.22, '=lipK': 0.8 }, { '+smile': -0.008, mouthW: 0.84, '=lipK': 1.2, '=lipU': 0.8, '=lipL': 1.3, '+lipA': 0.3 }];
-const BEARD = [null, 'mus', 'full', 'stub'];
+const BEARD = [null, 'mus', 'full', 'stub', 'full', 'mus', 'stub', 'full', 'stub', 'full', 'full', 'full', 'stub', 'mus', 'mus', 'mus'],
+  tufted = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), t = r * 0.3 + g * 0.59 + b * 0.11 > 140 ? 0.12 : 0.78; return '#' + [[r, 26], [g, 18], [b, 20]].map(([v, d]) => Math.round(v + (d - v) * t).toString(16).padStart(2, '0')).join(''); },      // 가닥은 빛을 받아 떠 보이므로 얼굴에 그린 수염보다 짙게
+  // 턱에서 늘어지는 가닥이 있는 수염(models/hats.js 의 realBeard)
+  TUFT = { 2: 'full', 6: 'goat', 7: 'ring', 10: 'bushy', 11: 'long', 14: 'sage' };
 function tune(out, base, m) {
   for (const q in m) {
     const n = q.slice(1), at = (key) => out[key] ?? base[key] ?? 0;
@@ -75,8 +91,8 @@ export function applyFace(spec, f) {
   if (f.cBw) spec.brow = hexOf(f.cBw);
   // 머리: 앞머리를 넘기고 뒤를 묶으면 옆머리도 함께 넘긴다
   spec.hairdo = { ...BACK[f.hair], bang: BANG[f.bang], tip: hexOf(f.cTp) || DYE[f.tip] || undefined, streak: hexOf(f.cSt) || DYE[f.streak] || undefined };
-  if (f.bang === 3 && [1, 5, 6, 7, 12, 18].includes(f.hair)) spec.hairdo.lock = 0;
-  if (f.bang === 9 && ![2, 4, 9, 11, 13, 16].includes(f.hair)) spec.hairdo.lock = 0;
+  if (f.bang === 3 && TIED.includes(f.hair)) spec.hairdo.lock = 0;
+  if ((f.bang === 9 || f.bang === 17) && ![2, 4, 9, 11, 13, 16, ...LOOSE].includes(f.hair)) spec.hairdo.lock = 0;
   for (const q of ['hrL', 'hrS', 'hrB', 'hrV', 'hrW', 'hrH', 'hrG']) if (f[q]) spec.hairdo[q] = v(q);
   // 얼굴: 얼굴형과 인상 위에 막대로 민 만큼 더한다
   const eyeS = v('eyeS'), up = (id, a, b) => side(v(id), a, b);
@@ -101,7 +117,7 @@ export function applyFace(spec, f) {
   if (f.ink) { face.ink = f.ink; if (f.cIk) face.inkC = hexOf(f.cIk); }
   if (f.mark) face.deco = f.mark;
   if (f.beard) face.beard = BEARD[f.beard];
-  spec.beard = f.beard === 2 ? hair : null;
+  const tuft = TUFT[f.beard]; spec.beard = !tuft ? null : tuft === 'long' || tuft === 'sage' ? 'long' : hair; if (tuft) { spec.beardColor = spec.beard === 'long' ? tufted(hair) : (spec.beard = tufted(hair)); spec.beardCut = tuft; spec.beardK = 1 + v('bdL') * (v('bdL') < 0 ? 0.55 : 0.8); }
   // 얼굴이 어두우면 혈색과 입술도 따라 짙어진다
   if (f.cSk ? dark < 0.66 : f.skin >= 6) { face.blush = 0.1; face.lip = (f.cSk ? dark < 0.45 : f.skin >= 8) ? '#a4564c' : '#c0685a'; face.mouthCol = '#6e2c2a'; }
   // 화장과 눈동자

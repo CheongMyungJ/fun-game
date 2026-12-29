@@ -1,8 +1,8 @@
 // 꾸미기: 온 화면이 거울이 되고, 오른쪽 판에서 갈래마다 고르고 밀어 빚는다. 캐릭터를 만들 때와 침선장에게서 함께 쓴다.
 //   const ed = openFaceRoom({ classId, seed, code, look: (부호, 맨머리로) => 모습 글, title, done: '이 모습으로', ok(부호, 화면), back(부호), draft: 하다 만 모습을 간직할 이름, clothes: [[이름, look], …] }); … ed.close()
 import './facedit.css';
-import { FACE_PARTS, TOUCH, FINE, POS, DECALS, DECAL_MAX, PRESETS, usePreset, FACE_TYPES, useType, plainFace, withKin, parseFace, encodeFace, firstFace, randomFace, kindred, refine, renewFace } from '@shared/face.js';
-import { SWATCH, HEIGHT_CM, hexOf, codeOf } from '../models/custom.js';
+import { FACE_PARTS, HAIR_KINDS, TOUCH, FINE, POS, DECALS, DECAL_MAX, PRESETS, usePreset, FACE_TYPES, useType, plainFace, withKin, parseFace, encodeFace, firstFace, randomFace, kindred, refine, renewFace } from '@shared/face.js';
+import { SWATCH, HEIGHT_CM, OWNS, hexOf, codeOf } from '../models/custom.js';
 import { decalIcon, DECAL_COLOR } from '../models/decal.js';
 import { FaceStage, LIGHTS } from './facestage.js';
 import { axis } from './facehandles.js';
@@ -25,15 +25,15 @@ const TABS = [
     ['jaw', '턱선', ['xjaw', 'rJc', 'rJl', 'jwY', 'rNd']], ['chin', '턱 끝', ['xchin', 'cnW', 'rCt', 'cnZ', 'rPg']], ['nose', '코', ['xnose', 'nsY', 'nsW', 'nsU', 'nsT', 'nbZ', 'nbH']],
     ['mouth', '입', ['mouth', 'xlipW', 'mtY', 'lpC', 'lpU', 'lpL', 'lpB', 'lpZ', 'rMd', 'rPl']],
     ['brow', '눈썹', ['brow', 'bwY', 'bwG', 'bwL', 'bwT', 'bwA', 'bwC', 'bwD', ['cBw']]], ['ear', '귀', ['erS', 'erP', 'erO', 'rEl', 'rEy']], ['skew', '좌우 다르게', ['yBr', 'yEy', 'yEs', 'yCk', 'yNo', 'yMo', 'yJw']],
-    ['flesh', '살결', ['rFl', 'rGl', 'rFk']], ['beard', '점·수염', ['mark', 'beard']], ['touch', '손끝으로', ['@touch']]]],
+    ['flesh', '살결', ['rFl', 'rGl', 'rFk']], ['beard', '점·수염', ['mark', 'beard', 'bdD', 'bdL']], ['touch', '손끝으로', ['@touch']]]],
   ['eye', '눈', [['shape', '눈매', ['eye', 'xeyeS', 'eyW', 'eyH', 'xeyeT', 'xeyeG', 'xeyeY', 'rEz']], ['corner', '눈꼬리', ['rEc', 'rEa', 'eyI', 'rEd', 'rEb']], ['lid', '눈꺼풀', ['crA', 'crH', 'rE1', 'rE2', 'rE3', 'eyP', 'eyZ', 'eyL', 'bgA', 'rEh']], ['iris', '눈동자', [['cE1', 'eyeC'], ['cE2', 'eye2'], 'irM', 'hlM', 'irS', 'puS', 'irY', 'rIw']], ['lash', '속눈썹', ['lsL', 'lsD', 'laT']]]],
   ['make', '화장', [['m_eye', '눈화장', ['mkS', 'mkSa', ['cSh']]], ['m_line', '눈매', ['mkL', ['cLn']]], ['m_blush', '볼', ['mkB', 'mkBa', ['cBl']]], ['m_lip', '입술', ['mkP', 'mkPa', ['cLp']]]]],
   ['deco', '무늬', [['stamp', '찍는 무늬', ['@stamp']], ['ink', '문신', ['ink', ['cIk']]]]],
-  ['hair', '머리', [['style', '모양', ['hair']], ['bang', '앞머리', ['bang', 'hrB', 'hrH']], ['len', '길이·숱', ['hrL', 'hrS', 'hrV', 'hrW', 'hrG']], ['tint', '색', [['cHr', 'hairC'], ['cTp', 'tip'], ['cSt', 'streak']]]]],
+  ['hair', '머리', [['style', '모양', ['@hair']], ['bang', '앞머리', ['@own', 'bang', 'hrB', 'hrH']], ['len', '길이·숱', ['hrL', 'hrS', 'hrV', 'hrW', 'hrG']], ['tint', '색', [['cHr', 'hairC'], ['cTp', 'tip'], ['cSt', 'streak']]]]],
   ['body', '몸', [['shape_b', '체형', ['sex', 'tall', 'shape', 'xmus', 'xfat']], ['upper', '윗몸', ['xsho', 'shY', 'cst', 'nkT', 'nkL', 'amT', 'amL', 'hnS']], ['lower', '아랫몸', ['xwai', 'hpW', 'thT', 'cfT', 'lgL', 'ftS']], ['skin', '피부', [['cSk', 'skin']]]]],
   ['vault', '보관함', [['vault', '보관함', ['@vault']]]],
 ];
-const PICS = { kin: 'face', hair: 'hair', bang: 'face', imp: 'face', head: 'face', eye: 'eye', brow: 'brow', mouth: 'mouth', beard: 'mouth', mark: 'face', ink: 'face', irM: 'iris', hlM: 'iris', mkS: 'eye', mkL: 'eye', mkB: 'cheek', mkP: 'mouth' };       // 내 얼굴에 얹은 작은 사진으로 고르는 항목과 찍는 자리
+const PICS = { kin: 'face', hair: 'hair', bang: 'face', imp: 'face', head: 'face', eye: 'eye', brow: 'brow', mouth: 'mouth', beard: 'near', mark: 'face', ink: 'face', irM: 'iris', hlM: 'iris', mkS: 'eye', mkL: 'eye', mkB: 'cheek', mkP: 'mouth' };       // 내 얼굴에 얹은 작은 사진으로 고르는 항목과 찍는 자리
 // 정해진 색이 없는 항목에 내놓는 색
 const QUICK = {
   cSh: ['#b4606c', '#8a4a8a', '#5a3a6a', '#c8743a', '#3a6aa0', '#2f8a7a', '#c03a4a', '#d8b04a', '#4a4450', '#f0c8d8'], cLn: ['#1c181c', '#4a2c22', '#7a1f2c', '#5a2a7a', '#1f4a8a', '#1f6a5a', '#c8a03a', '#f4f4fa'],
@@ -127,7 +127,13 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   const plain = (c) => (c ? /#[0-9a-f]{6}/.exec(c)?.[0] : null);
 
   // ---------------------------------------------------------- 특별한 칸
+  // 머리 모양: 갈래를 먼저 고르고 그 안에서 고른다. 처음에는 지금 머리가 든 갈래를 연다
+  let kind = -1;
+  const hairPics = () => { const p = PART.hair, at = HAIR_KINDS.findIndex(([, l]) => l.includes(f.hair)); if (kind < 0) kind = Math.max(0, at); const L = HAIR_KINDS[kind][1], btns = L.map((i) => h('button', { type: 'button', class: 'fe-pic', role: 'radio', 'aria-label': `${p.name} ${p.opts[i]}`, onclick: () => put('hair', i) }, pic({ ...f, hair: i }, 'hair'), h('span', null, p.opts[i])));
+    const tabs = HAIR_KINDS.map(([name, l], i) => h('button', { type: 'button', class: 'fe-chip' + (i === kind ? ' on' : ''), 'aria-pressed': i === kind, onclick: () => { if (kind !== i) { kind = i; draw(); } } }, name, h('small', null, ` ${l.length}`))); rows.push(() => { btns.forEach((b, j) => { b.classList.toggle('on', L[j] === f.hair); b.setAttribute('aria-checked', L[j] === f.hair); }); tabs.forEach((b, i) => b.classList.toggle('used', i !== kind && HAIR_KINDS[i][1].includes(f.hair))); });
+    return h('div', { class: 'fe-row' }, h('div', { class: 'fe-opts fe-kinds' }, tabs), h('div', { class: 'fe-opts pics', role: 'radiogroup', 'aria-label': p.name }, btns)); };
   const EXTRA = {
+    '@hair': hairPics, '@own': () => { const n = h('p', { class: 'fe-note' }, `'${PART.hair.opts[f.hair]}'은 이마 모양이 정해져 있어서 앞머리를 바꾸어도 그대로입니다. 다른 머리 모양을 고르면 앞머리도 바꿀 수 있습니다.`); n.hidden = !OWNS.includes(f.hair); return n; },
     '@preset': () => {
       const sexes = PART.sex.opts.map((n, i) => h('button', { type: 'button', class: 'fe-chip', onclick: () => { if (f.sex === i) return; const g = { ...f, sex: i }; if (i) g.beard = 0; if (g.hair === (i ? 7 : 6)) g.hair = i ? 6 : 7; set(g); draw(true); } }, n));
       rows.push(() => sexes.forEach((b, i) => b.classList.toggle('on', f.sex === i)));
@@ -175,7 +181,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   let P = null, FIT = null; const TRY = 3;
   // 고른 후보를 입힌다. all: 머리와 빛깔까지 모두, 아니면 닮은 정도(막대)만
   const wearing = (all) => { const g = P.list[P.at].f, o = { ...(all ? plainFace(f) : f) }; if (all) for (const id of FIT.WORN) o[id] = g[id]; for (const id of FIT.BARS) o[id] = Math.max(-FINE, Math.min(FINE, Math.round(g[id] * P.mix))) || 0; return o; };
-  const fresh = () => ({ shots: [], sel: 0, mix: 1, color: true, hair: true, alpha: 0.5, busy: 0, err: '', note: '', list: null, at: 0, turn: 0, path: [] });
+  const fresh = () => ({ shots: [], sel: 0, mix: 1, color: true, hair: true, marks: true, alpha: 0.5, busy: 0, err: '', note: '', list: null, at: 0, turn: 0, path: [] });
   const retrace = () => { const q = P?.shots[P.sel]; stage.setTrace(q?.pose ? { cv: q.cv, pose: q.pose, alpha: P.alpha, on: P.on } : null); traceBar.hidden = !q?.pose; traceBar.classList.toggle('on', !!P?.on); traceIn.value = Math.round((P?.alpha ?? 0.5) * 100); };
   function photoPanel() {
     P ||= fresh(); const pickIn = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { const files = [...pickIn.files]; pickIn.value = ''; if (files.length) addPhotos(files); } });
@@ -192,11 +198,13 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
     const deals = P.list && h('div', { class: 'fe-deal' }, h('div', { class: 'fe-shot' }, (() => { const q = P.shots[P.sel], c = h('canvas', { width: 220, height: 220 }); c.getContext('2d').drawImage(q.cv, 60, 40, q.cv.width - 120, q.cv.height - 120, 0, 0, 220, 220); return c; })(), h('span', null, '사진')),
       h('div', { class: 'fe-opts pics two' }, P.list.map((q, i) => h('button', { type: 'button', class: 'fe-pic' + (i === P.at ? ' on' : ''), 'aria-pressed': i === P.at, disabled: !!P.busy, onclick: () => { P.at = i; P.mix = 1; set(wearing(true)); draw(true); } }, pic(q.f, 'near'), h('span', null, q.name)))));
     const more = P.list && h('div', { class: 'fe-opts' }, h('button', { type: 'button', class: 'btn small fe-more', disabled: !!P.busy, onclick: () => { P.path.push([P.how, P.turn, P.at]); deal(P.list[P.at].how, P.turn + 1, 0); } }, '고른 얼굴에서 더 다듬기'), P.turn ? h('button', { type: 'button', class: 'fe-chip', disabled: !!P.busy, onclick: () => { const q = P.path.pop(); if (q) deal(...q); } }, '앞 후보로') : null);
+    // 앞모습만으로는 묶은 자리나 뒷모습을 알 수 없다. 사진과 가까운 머리를 늘어놓고 바로 고르게 한다
+    const near = P.hair && P.S?.hair?.list, hairs = P.list && near ? h('div', { class: 'fe-row' }, lab('사진과 가까운 머리'), h('div', { class: 'fe-opts pics three' }, near.map((q, i) => { const on = P.list[P.at].how.hair === i; return h('button', { type: 'button', class: 'fe-pic' + (on ? ' on' : ''), 'aria-pressed': on, disabled: !!P.busy, onclick: () => { if (!on) deal({ ...P.list[P.at].how, hair: i }, P.turn, 0, { stay: true }); } }, pic({ ...f, ...FIT.dress(P.S.hair, i) }, 'hair'), h('span', null, PART.hair.opts[q.hair])); }))) : null;
     const mine = [who, h('div', { class: 'fe-opts pics four' }, shots)], wait = P.busy ? [bar, says] : [], warn = P.note && !P.busy ? h('p', { class: 'fe-note warn' }, P.note) : null;
     if (!P.list) return [pickIn, ...mine, ...wait, err].filter(Boolean);
     return [pickIn, err, h('p', { class: 'fe-note' }, P.turn ? '더 닮은 쪽을 고르세요. 갈수록 조금씩 바뀝니다.' : '사진과 제일 닮은 얼굴을 고르세요.'), deals, ...(P.busy ? wait : [more]), warn,
-      h('div', { class: 'fe-slide' }, h('span', { class: 'fe-name' }, '닮은 정도'), input, val), h('div', { class: 'fe-opts' }, also('hair', '머리 모양도'), also('color', '살빛·머리빛도')), ...mine, h('div', { class: 'fe-opts' }, h('button', { type: 'button', class: 'fe-chip', disabled: !!P.busy, onclick: () => fitNow() }, '처음부터 다시 맞추기')),
-      h('p', { class: 'fe-note' }, "만화 얼굴이라 사진과 똑같아지지는 않고, 얼굴선과 눈매, 쌍꺼풀, 눈썹, 입, 머리 모양과 빛깔처럼 그 사람다운 점을 옮깁니다. 묶은 머리는 앞모습만으로 알기 어려우니 다르면 '머리'에서 골라 주세요. 왼쪽 아래 '사진'을 누르면 사진을 겹쳐 놓고 마저 다듬을 수 있습니다."), h('p', { class: 'fe-note' }, '남의 사진은 허락을 받고 쓰고, 그 사람인 척하지 말아 주세요.')].filter(Boolean);
+      h('div', { class: 'fe-slide' }, h('span', { class: 'fe-name' }, '닮은 정도'), input, val), h('div', { class: 'fe-opts' }, also('hair', '머리 모양도'), also('color', '살빛·머리빛도'), also('marks', f.sex ? '점도' : '수염·점도')), hairs, ...mine, h('div', { class: 'fe-opts' }, h('button', { type: 'button', class: 'fe-chip', disabled: !!P.busy, onclick: () => fitNow() }, '처음부터 다시 맞추기')),
+      h('p', { class: 'fe-note' }, "만화 얼굴이라 사진과 똑같아지지는 않고, 얼굴선과 눈매, 쌍꺼풀, 눈썹, 입, 머리 모양과 빛깔, 수염과 점처럼 그 사람다운 점을 옮깁니다. 묶은 머리는 앞모습만으로 알기 어려우니 다르면 '사진과 가까운 머리'나 '머리'에서 골라 주세요. 왼쪽 아래 '사진'을 누르면 사진을 겹쳐 놓고 마저 다듬을 수 있습니다."), h('p', { class: 'fe-note' }, '남의 사진은 허락을 받고 쓰고, 그 사람인 척하지 말아 주세요.')].filter(Boolean);
   }
   const step = (v, t) => { P.busy = Math.max(0.01, v); P.step = t || P.step || ''; P.show?.(); };
   async function openFit() { if (FIT) return FIT; const [a, b] = await Promise.all([import('../fit/index.js'), import('../fit/find.js')]); return (FIT = { ...a, ...b }); }
@@ -211,7 +219,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   async function fitNow(go) {
     if (P.busy && !go) return; const me = P; P.err = go ? P.err : ''; step(0.6, '얼굴을 재고 있습니다'); draw(true);
     try {
-      const F = await openFit(), finder = await F.openFinder(), base = plainFace(f); if (P.base) for (const id of F.WORN) if (id[0] === 'h' || id[0] === 'c' || id === 'bang' || id === 'tip' || id === 'streak') base[id] = P.base[id]; if (base.hair === (f.sex ? 7 : 6)) base.hair = f.sex ? 6 : 7; P.base = base;       // 머리와 빛깔은 사진을 맞추기 전의 것을 간직한다
+      const F = await openFit(), finder = await F.openFinder(), base = plainFace(f); if (P.base) for (const id of F.WORN) if (/^(h|c|bang|beard|bd[DL]|tip|streak|d\d)/.test(id)) base[id] = P.base[id]; if (base.hair === (f.sex ? 7 : 6)) base.hair = f.sex ? 6 : 7; P.base = base;       // 머리와 빛깔, 수염과 무늬는 사진을 맞추기 전의 것을 간직한다
       const S = await F.study({ finder, views: P.shots, f: base, tell: (v) => step(0.6 + v * 0.25) }); if (closed || P !== me) return; P.S = S;
       P.shots.forEach((q, i) => { q.pose = S.poses[i]; }); P.sel = Math.min(P.sel, P.shots.length - 1); P.on = false; P.path = []; P.mix = 1;
       P.note = P.shots.some((q) => q.px < 110) ? '얼굴이 작게 나온 사진이라 덜 닮을 수 있습니다. 더 크게 나온 사진이 있으면 바꿔 보세요.' : S.mood > 0.45 ? '웃는 사진이라 입가가 조금 다를 수 있습니다. 덤덤한 사진을 더하면 나아집니다.' : ''; await deal(F.PLAIN, 0, 0, { go: true });
@@ -220,7 +228,7 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   // 후보 넷을 빚어 늘어놓는다. how: 바탕이 되는 고르기, turn: 몇 번째 다듬기인가, at: 골라 둘 것
   async function deal(how, turn, at = 0, { go, stay } = {}) {
     if (P.busy && !go) return; const me = P, F = FIT, L = []; step(0.86, '닮은 얼굴 넷을 빚고 있습니다'); draw(true);
-    try { for (const [name, h1] of F.four(P.S, how, turn, P.hair)) { await new Promise((r) => setTimeout(r, 0)); if (closed || P !== me) return; L.push({ name, how: h1, f: F.carve(P.S, { ...P.base, sex: f.sex }, h1, { color: P.color, hair: P.hair }) }); step(0.86 + L.length * 0.035); } } catch (e) { console.error('얼굴을 빚지 못함', e); P.err = '맞추지 못했습니다. 다른 사진으로 해 보세요.'; P.busy = 0; draw(true); return; }
+    try { for (const [name, h1] of F.four(P.S, how, turn, P.hair)) { await new Promise((r) => setTimeout(r, 0)); if (closed || P !== me) return; L.push({ name, how: h1, f: F.carve(P.S, { ...P.base, sex: f.sex }, h1, { color: P.color, hair: P.hair, marks: P.marks }) }); step(0.86 + L.length * 0.035); } } catch (e) { console.error('얼굴을 빚지 못함', e); P.err = '맞추지 못했습니다. 다른 사진으로 해 보세요.'; P.busy = 0; draw(true); return; }
     P.list = L; P.how = how; P.turn = turn; P.at = Math.min(at, L.length - 1); P.busy = 0; set(wearing(true)); retrace(); draw(stay);
   }
   // 보관함: 이 기기에 열두 모습까지. 부호를 복사해 다른 사람과 나눌 수도 있다
@@ -240,8 +248,8 @@ export function openFaceRoom({ classId, seed, code, look, title, done = '이 모
   const partsOf = (id) => TABS.find(([q]) => q === id)[2];
   function draw(keep) {
     const P = partsOf(tab), at0 = Math.min(sub[tab] || 0, P.length - 1), [region, , ids] = P[at0];
-    rail.replaceChildren(...TABS.map(([id, name]) => h('button', { type: 'button', role: 'tab', class: id === tab ? 'on' : '', 'aria-selected': id === tab, onclick: () => { if (id !== tab) { tab = id; closePop(); draw(); } } }, name)));
-    subs.hidden = P.length < 2; subs.replaceChildren(...P.map(([, name], i) => h('button', { type: 'button', class: i === at0 ? 'on' : '', onclick: () => { if (i !== at0) { sub[tab] = i; draw(); } } }, name)));
+    rail.replaceChildren(...TABS.map(([id, name]) => h('button', { type: 'button', role: 'tab', class: id === tab ? 'on' : '', 'aria-selected': id === tab, onclick: () => { if (id !== tab) { tab = id; kind = -1; closePop(); draw(); } } }, name)));
+    subs.hidden = P.length < 2; subs.replaceChildren(...P.map(([, name], i) => h('button', { type: 'button', class: i === at0 ? 'on' : '', onclick: () => { if (i !== at0) { sub[tab] = i; kind = -1; draw(); } } }, name)));
     rows = []; const out = [], sl = ids.filter((id) => typeof id === 'string' && PART[id]?.ends);
     for (const id of ids) {
       if (Array.isArray(id)) out.push(paint(id)); else if (id[0] === '@') out.push(EXTRA[id]()); else if (PART[id].ends) out.push(slide(id)); else out.push(choice(PART[id]));

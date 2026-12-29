@@ -53,7 +53,7 @@ export function toonOf(f, c, at = (id) => amount(f, id)) {
   const ba = 1 + at('mkBa') * (at('mkBa') < 0 ? 0.8 : 0.9); look.blush = c.bl || null; look.blushS = f.mkB || (c.bl || f.mkBa ? 3 : 0); look.blushA = look.blushS === 1 ? 0 : cl((L.blushA + (look.blushS ? 0.12 : 0)) * ba, 0, 0.95);
   const la = 1 + at('mkPa') * (at('mkPa') < 0 ? 0.75 : 0.6), P = f.mkP || (c.lp || f.mkPa > 0 ? 2 : 0); look.lip = c.lp || null; look.lipS = P; look.lipA = P === 1 ? 0 : cl((P ? 0.78 : L.lipA) * la);
   look.irisM = f.irM || (f.kin && f.kin !== 3 ? 2 : 0); look.hl = f.hlM; if (f.mark === 4) look.freck += 0.7; else if (f.mark) look.mark = f.mark;
-  if (f.beard === 3) look.stub = 1; else if (f.beard) look.beard = f.beard; if (f.beard) look.beardC = hairL > 0.55 ? mixC(c.hair, '#8a7a80', 0.2) : null;
+  if (f.beard) Object.assign(look, { beard: f.beard, beardD: at('bdD'), beardL: at('bdL'), beardC: hairL > 0.55 ? mixC(c.hair, '#8a7a80', 0.2) : null });
   if (f.ink) { look.ink = f.ink; look.inkC = c.ink || null; } if (c.decals) look.decals = c.decals;
   return { fem, w, base, look };
 }

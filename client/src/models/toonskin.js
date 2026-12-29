@@ -4,6 +4,7 @@ import { toonData } from './toondata.js';
 import { PLANE } from './toonface.js';
 import { drawInk } from './face.js';
 import { drawDecals } from './decal.js';
+import { drawBeard } from './toonbeard.js';
 
 const PI = Math.PI, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 export const mixC = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -23,7 +24,7 @@ const SPOT = { f: { ey: 0.557, my: 0.756, ex: 0.152, ny: 0.665, ku: 3.294, v0: 0
 export const LOOK0 = {
   skin: '#fff0e6', fem: 1, brow: '#2a2228', eyeL: '#b0503c', eyeR: null, irisX: 1, irisY: 1, pupil: 1, irisM: 0, hl: 0, white: 0, line: '#1a1118', lineT: 1, lineLow: 1, wing: 0, lash: 1, lashLow: 0,
   crease: 0.5, creaseH: 0, bag: 0, shade: null, shadeA: 0, shadeS: 0, blush: null, blushA: 0.4, blushS: 0, flush: 0, lip: null, lipA: 0.28, lipS: 0, lipU: 1, lipL: 1, lipB: 0, mouthW: 0.045, smile: 0.7, mouthD: 1,
-  bT: 12, bL: 1, bA: 0, bC: 22, bD: 1, cut: 0, noseA: 0.75, noseW: 1, freck: 0, gloss: 0, age: 0, fold: 0, stub: 0, beard: 0, beardC: null, mark: 0, ink: 0, inkC: null, decals: null,
+  bT: 12, bL: 1, bA: 0, bC: 22, bD: 1, cut: 0, noseA: 0.75, noseW: 1, freck: 0, gloss: 0, age: 0, fold: 0, beard: 0, beardC: null, beardD: 0, beardL: 0, mark: 0, ink: 0, inkC: null, decals: null,
 };
 const rnd = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
 const soft = (g, x, y, rx, ry, c, a, k = 0) => { if (a <= 0) return; g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, k, 0, 0, 1); r.addColorStop(0, al(c, a)); r.addColorStop(0.55, al(c, a * 0.45)); r.addColorStop(1, al(c, 0)); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); };
@@ -65,7 +66,7 @@ function skin(g, o) {
   // 코
   const nx = 0.5, ny = m.ny; g.fillStyle = al(line, o.noseA); g.beginPath(); g.ellipse(nx + 0.002, ny, 0.0044 * o.noseW, 0.0058, 0.3, 0, 7); g.fill(); soft(g, nx + 0.009, ny + 0.006, 0.02 * o.noseW, 0.015, glow, 0.55); if (o.noseW > 1.12) for (const s of [-1, 1]) { g.fillStyle = al(line, 0.5); g.beginPath(); g.ellipse(nx + s * 0.018 * o.noseW, ny + 0.007, 0.0035, 0.0028, 0, 0, 7); g.fill(); }
   // 수염 자국과 수염
-  const hc = o.beardC || mixC(o.brow, '#1a1214', 0.2); if (o.stub) { const R = rnd(5); soft(g, 0.5, m.my + 0.045, 0.16, 0.06, hc, 0.2 * o.stub); soft(g, 0.5, m.my - 0.03, 0.09, 0.025, hc, 0.16 * o.stub); g.fillStyle = al(hc, 0.4); for (let i = 0; i < 360; i++) { const x = (R() - 0.5) * 0.36, y = m.my - 0.045 + R() * 0.13; if (Math.abs(x) < 0.06 && Math.abs(y - m.my) < 0.018) continue; if (y < m.my && Math.abs(x) > 0.1 + (y - m.my + 0.045) * 2) continue; g.beginPath(); g.arc(0.5 + x, y, 0.0014, 0, 7); g.fill(); } }
+  const hc = o.beardC || mixC(o.brow, '#1a1214', 0.2), whisk = () => { g.save(); g.translate(0.5, m.my); drawBeard(g, { kind: o.beard, col: hc, hi: mixC(hc, '#ffffff', 0.2), deep: o.beardD, size: o.beardL, al }); g.restore(); }; if (o.beard === 3) whisk();
   // 입술과 입
   const mw = o.mouthW, my = m.my, up = o.smile * 0.0098, lipC = o.lip || (dark < 0.5 ? '#a8433c' : o.fem ? '#d9626a' : '#c0685c'), lips = (k = 1, t = 1) => { g.beginPath(); g.moveTo(nx - mw * 0.86 * k, my - up * 0.4); g.quadraticCurveTo(nx - mw * 0.35 * k, my - (0.0147 + 0.003 * o.lipB) * o.lipU * t, nx, my - 0.0098 * o.lipU * t * (1 - 0.35 * o.lipB)); g.quadraticCurveTo(nx + mw * 0.35 * k, my - (0.0147 + 0.003 * o.lipB) * o.lipU * t, nx + mw * 0.86 * k, my - up * 0.4); g.quadraticCurveTo(nx, my + 0.0264 * o.lipL * t, nx - mw * 0.86 * k, my - up * 0.4); };
   if (o.lipA > 0.01) {
@@ -75,7 +76,7 @@ function skin(g, o) {
   }
   g.strokeStyle = al(mixC(line, lipC, o.lipA > 0.6 ? 0.25 : 0), 0.9); g.lineWidth = 0.0049 * o.mouthD; g.beginPath(); g.moveTo(nx - mw, my - up); g.quadraticCurveTo(nx - mw * 0.45, my + up * 0.35, nx, my); g.quadraticCurveTo(nx + mw * 0.45, my + up * 0.35, nx + mw, my - up); g.stroke();
   if (o.lipL > 1.02 || !o.fem) { g.strokeStyle = al(glow, 0.5); g.lineWidth = 0.0036; g.beginPath(); g.moveTo(nx - 0.015, my + 0.027 * Math.max(0.9, o.lipL)); g.quadraticCurveTo(nx, my + 0.032 * Math.max(0.9, o.lipL), nx + 0.015, my + 0.027 * Math.max(0.9, o.lipL)); g.stroke(); }
-  if (o.beard === 1 || o.beard === 2) { g.fillStyle = hc; for (const s of [-1, 1]) stroke(g, [[nx + s * 0.006, my - 0.032], [nx + s * 0.03, my - 0.033], [nx + s * 0.058, my - 0.014], [nx + s * 0.076, my + 0.012]], (t) => 0.021 * Math.sin(PI * Math.min(1, 0.2 + 0.8 * t)) + 0.0015); if (o.beard === 2) { const e = [[0.32, -0.19], [0.29, -0.07], [0.25, 0.004], [0.185, 0.046], [0.125, 0.054], [0.086, 0.034], [0.062, 0.046], [0.03, 0.036], [0, 0.034]], P = [...e.map(([x, y]) => [nx - x, my + y]), ...e.slice(0, -1).reverse().map(([x, y]) => [nx + x, my + y])]; g.beginPath(); curve(g, P); g.lineTo(0.9, 1); g.lineTo(0.1, 1); g.closePath(); g.fill(); } }
+  if (o.beard && o.beard !== 3) whisk();
   // 볼과 콧등의 윤기
   if (o.gloss > 0) { soft(g, nx - 0.004, ny - 0.03, 0.009, 0.03, '#ffffff', 0.8 * o.gloss); two(0.19, 0.075, 0.05, 0.018, '#ffffff', 0.55 * o.gloss); }
   // 문신·흉터·찍은 무늬: 옛 얼굴판의 자리를 그대로 옮긴다

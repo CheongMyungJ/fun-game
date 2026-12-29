@@ -20,11 +20,16 @@ const BASIC = [
   { id: 'brow', name: '눈썹', group: 'face', opts: ['단정한', '날렵한', '짙은', '가는', '처진', '치켜든', '일자', '짧은', '끊긴', '길고 가는'] },
   { id: 'mouth', name: '입매', group: 'face', opts: ['담담한', '미소', '다문', '도톰한', '작은', '앵두', '시원한', '뾰로통한'] },
   { id: 'mark', name: '점과 흉터', group: 'face', opts: ['없음', '눈물점', '뺨 흉터', '눈가 흉터', '주근깨', '붉은 눈화장', '이마 꽃무늬', '뺨 줄무늬', '큰 흉터'] },
-  { id: 'beard', name: '수염', group: 'face', opts: ['없음', '콧수염', '턱수염', '수염 자국'] },
+  { id: 'beard', name: '수염', group: 'face', opts: ['없음', '콧수염', '턱수염', '수염 자국', '짧게 다듬은 수염', '팔자수염', '턱 끝 수염', '입가를 두른 수염', '구레나룻', '턱선을 두른 수염', '덥수룩한 수염', '긴 턱수염', '아랫입술 밑 수염', '가는 콧수염', '선비 수염', '끝을 만 콧수염'] },
   { id: 'eye', name: '눈 모양', group: 'eye', opts: ['인상대로', '크고 맑은', '날카로운', '순한', '나른한', '고양이', '웃는', '또렷한', '여우', '반달', '강아지', '가늘고 긴'] },
   { id: 'eyeC', name: '눈 색', group: 'eye', opts: EYE_COLORS },
-  { id: 'hair', name: '머리 모양', group: 'hair', opts: ['뻗친 머리', '높이 묶은 머리', '긴 머리', '짧은 머리', '단발', '땋은 머리', '쪽 찐 머리', '상투', '양 갈래', '반묶음', '층진 머리', '굽이치는 긴 머리', '낮게 묶은 머리', '옆으로 늘어뜨린 머리', '쌍땋은 머리', '양쪽 말아 올린 머리', '앞으로 내린 긴 머리', '더벅머리', '얹은머리'] },
-  { id: 'bang', name: '앞머리', group: 'hair', opts: ['쓸어내린', '성긴', '가르마', '넘긴', '휘어 넘긴', '가지런한', '한쪽 눈을 덮는', '짧게 자른', '가운데 한 가닥', '말끔히 넘긴'] },
+  { id: 'hair', name: '머리 모양', group: 'hair', opts: ['뻗친 머리', '높이 묶은 머리', '긴 머리', '짧은 머리', '단발', '땋은 머리', '쪽 찐 머리', '상투', '양 갈래', '반묶음', '층진 머리', '굽이치는 긴 머리', '낮게 묶은 머리', '옆으로 늘어뜨린 머리', '쌍땋은 머리', '양쪽 말아 올린 머리', '앞으로 내린 긴 머리', '더벅머리', '얹은머리',
+    '투블록', '바싹 깎은 머리', '스포츠머리', '밤송이머리', '닭볏머리', '가일 머리', '뽀글머리', '단정한 짧은 머리', '바가지머리', '굽슬 파마', '잎사귀 머리', '바람머리', '반쪽 민 머리', '뒤만 긴 머리', '짧은 꽁지머리',
+    '반상투', '뒤로 넘긴 머리', '귀를 덮는 머리', '짧은 커트', '칼단발', '앞이 긴 단발', '물결 단발', '안으로 말린 어깨 머리', '밖으로 뻗친 어깨 머리', '층을 낸 긴 머리', '앞옆을 자른 긴 머리', '탐스럽게 만 긴 머리',
+    '꼬불꼬불 긴 머리', '한쪽으로 넘긴 긴 머리', '귀 뒤로 넘긴 긴 머리', '위로 틀어 올린 머리', '느슨하게 틀어 올린 머리', '반묶음 꽁지', '댕기 반묶음', '벼머리', '옆으로 땋아 내린 머리', '높이 묶어 땋은 머리',
+    '마디마디 묶은 머리', '낮은 양 갈래', '짧은 양 갈래', '낮은 양쪽 쪽', '크게 얹은머리', '가닥가닥 땋은 머리'] },
+  { id: 'bang', name: '앞머리', group: 'hair', opts: ['쓸어내린', '성긴', '가르마', '넘긴', '휘어 넘긴', '가지런한', '한쪽 눈을 덮는', '짧게 자른', '가운데 한 가닥', '말끔히 넘긴',
+    '옆으로 길게 넘긴', '이마 위 일자', '둥글게 자른', '곱슬곱슬한', '물결 가르마', '세워 가른', '뾰족뾰족 갈라진', '옆 가닥만 내린', '비스듬히 자른', '두 눈을 덮는'] },
   { id: 'hairC', name: '머리 색', group: 'hair', opts: ['먹빛', '갈빛', '남빛', '보랏빛 먹', '검은', '짙은 밤색', '붉은 갈색', '단풍', '금갈색', '은빛', '흰눈', '쪽빛', '옥빛', '자줏빛', '분홍', '벚꽃 먹'] },
   { id: 'imp', name: '인상', group: 'face', opts: ['갸름한', '맑은', '강한'] },
   { id: 'kin', name: '핏줄', group: 'kin', opts: ['사람', '범', '여우', '도깨비', '용'] },
@@ -105,14 +110,18 @@ export const TOUCH = [
   ['이마 옆', 0.45, 0.72], ['눈썹 앞', 0.16, 0.38], ['눈썹 산', 0.36, 0.44], ['눈썹 끝', 0.55, 0.36], ['콧볼', 0.15, -0.14], ['광대', 0.55, 0.0], ['앞볼', 0.32, -0.14], ['볼 옆', 0.6, -0.3], ['입꼬리', 0.21, -0.47], ['턱 모서리', 0.55, -0.55], ['턱선', 0.35, -0.75], ['윗입술 옆', 0.1, -0.41], ['아랫입술 옆', 0.11, -0.55],
 ];
 const TOUCHED = TOUCH.flatMap(([name, x], i) => ['x', 'y', 'z'].filter((q) => x || q !== 'x').map((q) => ({ id: `t${i.toString(36)}${q}`, name: `${name} ${{ x: '좌우', y: '위아래', z: '앞뒤' }[q]}`, group: 'touch', ends: { x: ['안으로', '밖으로'], y: ['아래로', '위로'], z: ['들어가게', '나오게'] }[q], fine: 1 })));
-export const FACE_PARTS = [...BASIC, ...FINER, ...REAL, ...TOUCHED];
+// 뒤늦게 더한 막대
+const LATE = fine('face', { bdD: ['수염 진하기', '옅게', '짙게'], bdL: ['수염 크기', '작게', '크게'] });
+export const FACE_PARTS = [...BASIC, ...FINER, ...REAL, ...TOUCHED, ...LATE];
 export const DECAL_MAX = 4;
+// 머리 모양이 예순둘이라 화면에서는 갈래를 나누어 고른다
+export const HAIR_KINDS = [['짧은 머리', [0, 3, 26, 19, 24, 35, 36, 37, 17, 28, 25, 29, 30, 27, 21, 20, 22, 23, 31]], ['단발·어깨', [4, 38, 39, 10, 40, 41, 42]], ['긴 머리', [2, 16, 11, 9, 48, 43, 44, 45, 46, 47, 13, 51, 52, 32]], ['묶은 머리', [1, 12, 6, 7, 34, 33, 49, 50, 56, 8, 57, 58, 59, 15, 18, 60]], ['땋은 머리', [5, 14, 53, 54, 55, 61]]];
 export const FACE_GROUPS = [['kin', '핏줄'], ['face', '얼굴'], ['eye', '눈'], ['make', '화장'], ['deco', '무늬'], ['hair', '머리'], ['body', '몸']];
 const pack = (v) => (v > 0 ? v * 2 - 1 : -v * 2), unpack = (n) => (n % 2 ? (n + 1) / 2 : -n / 2 || 0);
 const reach = (p) => (p.pos ? POS : p.fine ? FINE : STEPS), wide = (p) => (p.col ? 3 : p.pos ? 2 : 1);
 const AT = {}; let len = 0;                                  // 항목 → 부호에서의 자리
 for (const p of FACE_PARTS) { AT[p.id] = len; len += wide(p); }
-export const FACE_LEN = len, FACE_LEN0 = BASIC.length;      // 부호의 가장 긴 길이, 세밀한 항목이 생기기 전의 길이
+export const FACE_LEN = len + 1, FACE_LEN0 = BASIC.length;      // 부호의 가장 긴 길이, 세밀한 항목이 생기기 전의 길이
 
 // 막대가 가리키는 정도(-1 ~ 1, 촘촘한 막대는 그보다 조금 더). 옛 아홉 칸 막대와 그것을 이어받은 촘촘한 막대를 더한 값
 export const REACH = 1.25;
@@ -137,10 +146,12 @@ export function defaultFace(classId, skin = 0) {
   return Object.fromEntries(FACE_PARTS.map((p) => [p.id, p.id === 'tall' ? 3 : p.id === 'shape' ? 1 : p.id === 'skin' ? skin & 3 : p.col ? '' : 0]).map(([k, v]) => [k, CLASS_FACE[classId]?.[k] ?? v]));
 }
 const Z = (n, w) => n.toString(36).padStart(w, '0');
-const write = (p, v) => (p.col ? v || '000' : Z(p.ends || p.pos ? pack(v | 0) : v | 0, wide(p)));
+// 서른여섯 가지가 넘는 항목은 넘친 자리(서른여섯이 몇 번)를 부호 맨 끝에 한 글자씩 적는다. 옛 부호에는 없으니 0 으로 읽는다(항목을 더할 때는 이 자리가 밀리지 않게 이 뒤에 이어 적을 것)
+const HIGH = FACE_PARTS.filter((p) => p.opts?.length > 36);
+const write = (p, v) => (p.col ? v || '000' : Z(p.ends || p.pos ? pack(v | 0) : HIGH.includes(p) ? v % 36 : v | 0, wide(p)));
 // 뒤쪽의 고르지 않은 항목은 적지 않는다. 세밀한 항목을 건드리지 않은 모습의 부호는 옛 부호와 같다
 export function encodeFace(f) {
-  const s = FACE_PARTS.map((p) => write(p, f[p.id])).join('');
+  const s = FACE_PARTS.map((p) => write(p, f[p.id])).join('') + HIGH.map((p) => Z(Math.floor((f[p.id] | 0) / 36), 1)).join('');
   return s.slice(0, Math.max(FACE_LEN0, s.search(/0*$/)));
 }
 
@@ -151,7 +162,7 @@ export function parseFace(code) {
   for (const p of FACE_PARTS) {
     const w = wide(p), c = code.slice(AT[p.id], AT[p.id] + w).padEnd(w, '0');
     if (p.col) { out[p.id] = c === '000' ? '' : c; continue; }
-    const v = parseInt(c, 36);
+    const v = parseInt(c, 36) + (HIGH.includes(p) ? 36 * parseInt(code[len + HIGH.indexOf(p)] || '0', 36) : 0);
     if (!(v < (p.opts ? p.opts.length : p.turn ? 36 : reach(p) * 2 + 1))) return null;
     out[p.id] = p.opts || p.turn ? v : unpack(v);
   }
@@ -201,7 +212,7 @@ export const FACE_TYPES = [
   { name: '두루미상', f: { imp: 0, eye: 11, crA: -4, eyW: 6, eyH: -2, rHh: 5, rHw: -4, rFh: 4, nsY: 4, nbZ: 5, nsW: -5, nsT: -4, xchin: 3, lpU: -3, brow: 9, bwT: -2, nkL: 6 }, m: { nkL: 2 } },
   { name: '나이 든 얼굴', f: { imp: 2, eye: 4, rAg: 15, rLa: 7, rEf: 7, rFt: -4, rEh: -5, chZ: -5, bwD: -2, rTo: 9, rNd: 4, lpU: -5 } },
 ];
-const HOLD = new Set(['sex', 'tall', 'shape', 'skin', 'cSk', 'kin', 'ink', 'cIk', 'mark', 'beard', 'eyeC', 'eye2', 'cE1', 'cE2', 'cBw', 'irM', 'hlM', 'hdS', 'real']);
+const HOLD = new Set(['sex', 'tall', 'shape', 'skin', 'cSk', 'kin', 'ink', 'cIk', 'mark', 'beard', 'bdD', 'bdL', 'eyeC', 'eye2', 'cE1', 'cE2', 'cBw', 'irM', 'hlM', 'hdS', 'real']);
 // 얼굴과 눈을 아무것도 빚지 않은 처음으로(색과 점·수염은 그대로)
 export function plainFace(cur) { const f = { ...cur, real: 1 }; for (const p of FACE_PARTS) if (['face', 'eye', 'touch'].includes(p.group) && !HOLD.has(p.id)) f[p.id] = p.col ? '' : 0; return f; }
 export function useType(cur, i) {

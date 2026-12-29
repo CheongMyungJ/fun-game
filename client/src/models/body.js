@@ -95,7 +95,7 @@ function planExtras(s, d, L) {
     chain('hair', 'hair', 'head', [hc[0], hc[1] - R * 0.55, hc[2] - R * 0.92], [0, -1, -0.16], 0.17 * hl, 3, { letter: true, grav: 1, hold: 0.4, drag: 0.1, k: 60, damp: 6, max: 1.2, next: { hold: 0.2, max: 0.9 }, limit: (v) => { if (v.z > 0.0) v.z = 0.0; } });
   }
   if (hs === 'twin') {
-    const y = lowPony ? -0.5 : underHat(s) || s.cover ? -0.34 : 0.4;
+    const y = lowPony ? -0.5 : s.hairdo.low ? -0.62 : underHat(s) || s.cover ? -0.34 : 0.4;
     for (const [Ln, x] of SIDES) chain('twin' + Ln, 'twin' + Ln, 'head', [hc[0] + x * R * (y > 0 ? 0.98 : 0.94), hc[1] + R * y, hc[2] - R * (y > 0 ? 0.46 : 0.36)], [x * 0.24, -1, -0.12], 0.165 * hl, 2, { letter: true, grav: 1, hold: 0.6, drag: 0.12, k: 56, damp: 5.5, max: 1.3, next: { hold: 0.3, max: 1 }, limit: (v) => { if (v.x * x < 0.1) v.x = x * 0.1; } });
   }
   if (s.hat === 'headband') {
@@ -271,7 +271,7 @@ export function buildBody(spec) {
   if (s.beard) {
     const bc = typeof s.beard === 'string' && s.beard[0] === '#' ? s.beard : (s.beardColor || s.hair);
     const long = s.beard === 'long';
-    if (real) realBeard(B, ctx, bc, long, long && [hc[0], hc[1] - R * 0.98, hc[2] + R * 0.6]);
+    if (real) realBeard(B, ctx, bc, long, long && [hc[0], hc[1] - R * 0.98, hc[2] + R * 0.6], s.beardCut, s.beardK);
     else if (long) {
       B.sweep([{ p: [0, 0.03, -0.012], rx: 0.04, rz: 0.02, col: bc }, { p: [0, -0.05, 0.0], rx: 0.036, rz: 0.018 }, { p: [0, -0.13, 0.004], rx: 0.024, rz: 0.012 }, { p: [0, -0.2, 0.0], rx: 0.006, rz: 0.004, col: shade(bc, -0.05) }], { seg: 8, bone: 'beard', capStart: 'round', capEnd: 'round' });
     } else {

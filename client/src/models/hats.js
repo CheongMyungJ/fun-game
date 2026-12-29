@@ -52,14 +52,18 @@ export function kerchief(B, ctx, color, low = 0.36, knot = true) {
   for (const s of [1, -1]) B.sweep([{ p: [x + s * R * 0.1, y - R * 0.3, z - R * 1.14], rx: R * 0.06, rz: R * 0.03, col: color }, { p: [x + s * R * 0.3, y - R * 0.62, z - R * 1.22], rx: R * 0.13, rz: R * 0.025 }, { p: [x + s * R * 0.4, y - R * 1.0, z - R * 1.14], rx: R * 0.1, rz: R * 0.02 }], { seg: 8, bone: 'head', ref: [0, 0, -1], capEnd: 'flat' });
 }
 // 닮게 빚은 얼굴의 수염: 턱 밑에서 가는 가닥이 겹겹이 흘러내린다. at: 흔들리는 수염 본의 자리(긴 수염만)
-export function realBeard(B, ctx, bc, long, at) {
+// cut: 수염의 가지(없으면 온 턱을 덮은 것), k: 길이
+const TUFTS = { goat: [[-60, 5, 7, 0.24, 0.028], [-66, 5, 8, 0.32, 0.03], [-72, 4, 7, 0.26, 0.028]], ring: [[-62, 7, 12, 0.18, 0.026], [-69, 7, 13, 0.2, 0.026]], bushy: [[-54, 12, 36, 0.3, 0.042], [-61, 13, 35, 0.46, 0.046], [-68, 11, 30, 0.44, 0.046], [-74, 7, 20, 0.36, 0.044]], long: [[-57, 9, 26, 0.75, 0.06], [-63, 10, 28, 1.15, 0.068], [-69, 8, 26, 1.05, 0.068]], sage: [[-61, 5, 6, 0.95, 0.03], [-66, 5, 7, 1.25, 0.032], [-71, 4, 6, 1.0, 0.03]] };
+export function realBeard(B, ctx, bc, long, at, cut, k = 1) {
   const R = ctx.d.headR, hc = ctx.hc, r = ((n) => () => ((n = (n * 16807) % 2147483647) / 2147483647))(long ? 811 : 377), o = at ? hc.map((v, i) => v - at[i]) : hc;
-  const rows = long ? [[-50, 7, 26, 1.05, 0.085], [-57, 8, 34, 1.25, 0.085], [-64, 7, 34, 1.1, 0.08]] : [[-60, 9, 20, 0.2, 0.026], [-66, 11, 27, 0.26, 0.026], [-72, 9, 26, 0.24, 0.026]];
+  const rows = TUFTS[cut] || (long ? [[-50, 7, 26, 1.05, 0.085], [-57, 8, 34, 1.25, 0.085], [-64, 7, 34, 1.1, 0.08]] : [[-60, 9, 20, 0.2, 0.026], [-66, 11, 27, 0.26, 0.026], [-72, 9, 26, 0.24, 0.026]]);
   for (const [el, n, span, len, w] of rows) for (let i = 0; i < n; i++) {
-    const u = (i / (n - 1)) * 2 - 1, a = (u * span + (r() - 0.5) * 5) * D2R, p = headPt(ctx, a, (el + (r() - 0.5) * 3) * D2R, 0.985), l = R * len * (1 - 0.42 * u * u) * (0.85 + r() * 0.3), x = p[0] * (long ? 0.62 : 0.8) + (r() - 0.5) * R * 0.05, c = mix(bc, r() < 0.5 ? shade(bc, 0.1) : shade(bc, -0.05), 0.6);
+    const u = (i / (n - 1)) * 2 - 1, a = (u * span + (r() - 0.5) * 5) * D2R, p = headPt(ctx, a, (el + (r() - 0.5) * 3) * D2R, 0.985), l = R * len * k * (1 - 0.42 * u * u) * (0.85 + r() * 0.3), x = p[0] * (long ? 0.62 : 0.8) + (r() - 0.5) * R * 0.05, c = mix(bc, r() < 0.5 ? shade(bc, 0.1) : shade(bc, -0.05), 0.6);
     lock(B, o, p, [p[0] * 1.06, p[1] - l * 0.5, p[2] + R * (long ? 0.12 : 0.04)], [x, p[1] - l, p[2] - R * (long ? 0.02 + 0.1 * r() : 0.02)], R * w, R * (long ? 0.034 : 0.016), c, mix(c, shade(bc, 0.12), 0.5), { line: false, n: long ? 7 : 4, prof: [0.45, 0.95, 1, 0.8, 0.5, 0.06], seg: long ? 6 : 4, bone: at ? 'beard' : 'head', ref: [p[0] * 0.4, 0.05 * R, R] });
   }
-  if (long) for (const s of [1, -1]) for (let i = 0; i < 5; i++) {
+  // 선비 수염: 입꼬리에서 가늘게 흘러내리는 콧수염
+  if (cut === 'sage') for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const p = headPt(ctx, s * (12 + i * 1.4) * D2R, (-44 - i * 0.8) * D2R, 1.0), l = R * k * (0.62 - i * 0.12); lock(B, hc, p, [p[0] + s * R * 0.09, p[1] - l * 0.3, p[2] + R * 0.05], [p[0] + s * R * 0.06, p[1] - l, p[2] - R * 0.02], R * 0.022, R * 0.014, bc, shade(bc, 0.06), { line: false, n: 6, seg: 5, prof: [0.5, 1, 0.95, 0.7, 0.35, 0.05], ref: [s * 0.3 * R, 0, R] }); }
+  else if (long && !cut) for (const s of [1, -1]) for (let i = 0; i < 5; i++) {
     const k = i / 4, p = headPt(ctx, s * lerp(3, 15, k) * D2R, lerp(-40, -43, k) * D2R, 1.0), l = R * lerp(0.42, 0.72, k);
     lock(B, hc, p, [p[0] + s * R * 0.12, p[1] - l * 0.28, p[2] + R * 0.07], [p[0] + s * R * lerp(0.1, 0.2, k), p[1] - l, p[2] - R * 0.03], R * 0.05, R * 0.026, mix(bc, shade(bc, 0.1), r()), shade(bc, 0.06), { line: false, n: 6, seg: 6, prof: [0.5, 1, 0.95, 0.7, 0.35, 0.05], ref: [s * 0.3 * R, 0, R] });
   }

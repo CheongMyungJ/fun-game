@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { FACE_PARTS, FACE_TYPES, PRESETS, FINE, firstFace, defaultFace, plainFace, useType, usePreset, randomFace, refine, encodeFace, parseFace, renewFace, FACE_ERA } from '../../shared/face.js';
+import { FACE_PARTS, HAIR_KINDS, FACE_TYPES, PRESETS, FINE, firstFace, defaultFace, plainFace, useType, usePreset, randomFace, refine, encodeFace, parseFace, renewFace, FACE_ERA } from '../../shared/face.js';
 import { CLASS_IDS } from '../../shared/classes.js';
 import { handleFace } from '../../server/game/items.js';
 
@@ -28,7 +28,7 @@ test('막대마다 게임 속 얼굴이 정말 움직인다: 모양이나 그림
   const ids = new Set(FACE_PARTS.filter((p) => p.ends).map((p) => p.id)), fine = (p) => p.ends && (TOON_BARS.has(p.id) || (p.id[0] === 'x' && TOON_BARS.has(p.id.slice(1))) || p.group === 'touch'), wild = (v) => Object.fromEntries(FACE_PARTS.filter((p) => p.ends).map((p, i) => [p.id, (i % 3 === 1 ? -v : v) * FINE]));
   for (const id of TOON_BARS) assert.ok(ids.has(id), id + ' 라는 막대가 없다');
   // 꾸미기 화면이 내놓는 얼굴·눈 막대는 모두 이 얼굴이 알아듣는 것이어야 한다
-  const tabs = readFileSync(new URL('../../client/src/ui/facedit.js', import.meta.url), 'utf8').split('const TABS = [')[1].split('\n];')[0], shown = FACE_PARTS.filter((p) => p.ends && (p.group === 'face' || p.group === 'eye') && p.id !== 'hdS' && tabs.includes(`'${p.id}'`)); assert.ok(shown.length > 60); for (const p of shown) assert.ok(fine(p), `${p.id}(${p.name}) 막대는 보이는데 얼굴이 움직이지 않는다`);
+  const tabs = readFileSync(new URL('../../client/src/ui/facedit.js', import.meta.url), 'utf8').split('const TABS = [')[1].split('\n];')[0], shown = FACE_PARTS.filter((p) => p.ends && (p.group === 'face' || p.group === 'eye') && !['hdS', 'bdD', 'bdL'].includes(p.id) && tabs.includes(`'${p.id}'`)); assert.ok(shown.length > 60); for (const p of shown) assert.ok(fine(p), `${p.id}(${p.name}) 막대는 보이는데 얼굴이 움직이지 않는다`);
   for (const sex of [0, 1]) { const f = plain(sex), P = toon(f);
     for (const p of FACE_PARTS) if (fine(p)) { const a = toon({ ...f, [p.id]: -FINE }), b = toon({ ...f, [p.id]: FINE }), n = Math.max(far(a.P, P.P), far(b.P, P.P)); assert.ok((n > 0.0006 || a.look !== b.look) && n < 0.05, `${p.id} (${sex}) 움직임 ${(n * 1000).toFixed(2)}mm`); }
     for (const v of [-1, 1]) for (const q of toon({ ...f, ...wild(v) }).P) assert.ok(Number.isFinite(q) && Math.abs(q) < 0.35); }
@@ -101,7 +101,7 @@ test('사진 맞추기: 머리 자리를 보고 머리 모양과 앞머리를 �
   for (const sex of [0, 1]) {
     for (const bg of [0, 1, 4, 5, 7]) { const o = hairs.choose({ bang: real(BANGS[sex][bg]), back: real(BACKS[sex][sex ? 2 : 3]), wave: 10 }, sex); assert.equal(o.list[0].bang, bg, `앞머리 ${sex}:${bg}`); assert.ok(o.list.length > 2 && new Set(o.list.map((q) => q.hair)).size === o.list.length); assert.notEqual(o.list[1].bang, bg, '둘째는 앞머리도 다르게'); }
     const bare = BANGS[sex][0].map((r) => r.map(() => 0)), none = BACKS[sex][0].map((r) => r.map((q) => q.map(() => 0))), fall = real(BACKS[sex][2]).map((r, i) => (hairs.LINES[i] > 1.5 ? r.map((q) => q.map(() => NaN)) : r)), long = hairs.choose({ bang: bare, back: fall, wave: 10 }, sex), curly = hairs.choose({ bang: bare, back: fall, wave: 40 }, sex), crop = hairs.choose({ bang: bare, back: none, wave: NaN }, sex);
-    assert.equal(long.list[0].hair, 2); assert.equal(curly.list[0].hair, 11); assert.ok(sex ? [12, 6].includes(crop.list[0].hair) : crop.list[0].hair === 3); assert.ok([2, 3, 9].includes(long.list[0].bang), '훤한 이마');
+    assert.ok([2, 16, 48, 9].includes(long.list[0].hair), '긴 머리 ' + long.list[0].hair); assert.ok([11, 46, 43].includes(curly.list[0].hair), '굽이친 머리 ' + curly.list[0].hair); assert.ok(HAIR_KINDS[sex ? 3 : 0][1].includes(crop.list[0].hair), '짧거나 묶은 머리 ' + crop.list[0].hair); assert.ok([2, 3, 9].includes(long.list[0].bang), '훤한 이마');
     for (const o of [long, curly, crop]) for (let i = 0; i < 3; i++) { const d = hairs.dress(o, i), f = { ...plain(sex), ...d }; assert.deepEqual(parseFace(encodeFace(f)), f); }
   }
 });

@@ -9,6 +9,8 @@ import { hairOf, irisOf, matchTone, readLid, readTone, skinOf, toonTone } from '
 import { TONE0 } from './habit.js';
 import { HANDS, aim, bare, chase, odds, ofFace, ofToon } from './ruler.js';
 import { dress, readHair } from './hair.js';
+export { dress };
+import { beardOf, molesOf, readBeard, readMoles, spotOf } from './marks.js';
 
 const SPAN = 3, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -71,8 +73,15 @@ export async function study({ finder, views, f, tell = () => {} }) {
   const front = got.poses.map((p) => Math.max(0.02, Math.max(0, p.R[8]) ** 6)), all = front.reduce((a, b) => a + b), M = seen.map((q, i) => still(q, got.poses[i], human)), now = Object.fromEntries(Object.keys(M[0]).map((k) => [k, M.reduce((t, m, i) => t + (m[k] * front[i]) / all, 0)]));
   const tones = views.map((q, i) => readTone(q.cv, seen[i].pts)), some = tones.map((t) => t.brow).filter(Boolean), lids = views.map((q, i) => readLid(q.cv, seen[i].pts)), best = front.indexOf(Math.max(...front)); now.browK = some.length ? avg(some.map((b) => b.mass)) : NaN; await pause(); tell(0.6);
   const deep = carry(look(human), USUAL[fem]); for (const id of ODD) deep[id] = (got.v[id] || 0) * 0.8;
-  const out = { fem, z: odds(now, fem), now, deep, tones, dark: some.length ? avg(some.map((b) => b.peak)) : NaN, lid: lids[best] || lids.find(Boolean) || null, poses: got.poses, err: got.err, mood: Math.min(...seen.map((q) => { const m = moodOf(q.mood); return Math.max(m.smile, m.jaw); })), hair: null };
-  out.kinds = kinds(out, f); await pause(); tell(0.75); try { out.hair = finder.hair ? await readHair(finder, views, seen, got.poses, fem) : null; } catch (e) { console.warn('머리 모양을 읽지 못함', e); } tell(1); return out;
+  const out = { fem, z: odds(now, fem), now, deep, tones, dark: some.length ? avg(some.map((b) => b.peak)) : NaN, lid: lids[best] || lids.find(Boolean) || null, poses: got.poses, err: got.err, mood: Math.min(...seen.map((q) => { const m = moodOf(q.mood); return Math.max(m.smile, m.jaw); })), hair: null, beard: null, moles: [] };
+  out.kinds = kinds(out, f); await pause(); tell(0.75); try { out.hair = finder.hair ? await readHair(finder, views, seen, got.poses, fem) : null; } catch (e) { console.warn('머리 모양을 읽지 못함', e); } tell(0.9); await pause();
+  try { Object.assign(out, marks(views, seen, front, fem, out.hair?.cover)); } catch (e) { console.warn('수염과 점을 읽지 못함', e); } tell(1); return out;
+}
+// 수염은 앞을 보는 사진들을 견주어 재고, 점은 가장 앞을 보는 사진에서 찾는다. cover: { view 사진의 차례, at(x, y) 머리카락인 정도 }
+function marks(views, seen, front, fem, cover) {
+  const best = cover?.view ?? front.indexOf(Math.max(...front)), img = (q) => q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, q.cv.width, q.cv.height), P = seen[best].pts; let beard = null;
+  if (!fem) { const L = views.map((q, i) => [front[i], readBeard(img(q), seen[i].pts, q.px)]).filter(([w], i) => i === best || w > 0.5 * front[best]), all = L.reduce((t, [w]) => t + w, 0); beard = Object.fromEntries(Object.keys(L[0][1]).map((k) => [k, L.reduce((t, [w, b]) => t + (b[k] * w) / all, 0)])); }
+  const half = Math.hypot(P[454][0] - P[234][0], P[454][1] - P[234][1]) / 2 || 1, moles = views[best].px < 180 ? [] : readMoles(img(views[best]), P, { hair: cover?.at, bearded: beardOf(beard).beard > 0 }).map((g) => ({ ...g, at: spotOf(P, g.x, g.y), size: (g.r / half) * 0.95 })); return { beard, moles };
 }
 // 눈·눈썹·입: 막대를 가장 덜 움직이고도 과녁에 닿는 모양부터 차례로. 쌍꺼풀이 뚜렷하면 쌍꺼풀 있는 눈을 앞에 둔다
 const CREASED = { 4: 0.4, 7: 1, 9: 0.5 }, SLIT = { 2: 0.3, 5: 0.2, 11: 0.6 }, PARTS = {
@@ -89,16 +98,16 @@ export function kinds(S, f) {
   const [one, ...rest] = o.eye, far = (i) => (KIN[i] === KIN[one] ? 1 : 0); o.eye = [one, ...rest.filter((i) => !far(i)), ...rest.filter(far)]; return o;
 }
 // carve 가 정하는 것들. BARS: 닮음의 세기를 따라 늘고 주는 막대, WORN: 고른 얼굴에서 옮겨 입힐 것 모두
-export const BARS = [...new Set([...HANDS, ...ids, ...ODD, 'bwD'])], WORN = [...BARS, 'imp', 'head', 'eye', 'brow', 'mouth', 'crA', 'crH', 'hair', 'bang', 'hrV', 'hrL', 'hrW', 'hrB', 'hrS', 'hrH', 'tip', 'streak', 'cTp', 'cSt', 'cHr', 'cSk', 'cLp', 'mkP', 'cBw', 'cE1', 'cE2', 'eye2', 'eyeC'];
+export const BARS = [...new Set([...HANDS, ...ids, ...ODD, 'bwD'])], WORN = [...BARS, 'imp', 'head', 'eye', 'brow', 'mouth', 'crA', 'crH', 'hair', 'bang', 'hrV', 'hrL', 'hrW', 'hrB', 'hrS', 'hrH', 'tip', 'streak', 'cTp', 'cSt', 'cHr', 'cSk', 'cLp', 'mkP', 'cBw', 'cE1', 'cE2', 'eye2', 'eyeC', 'beard', 'bdD', 'bdL', ...[0, 1, 2, 3].flatMap((i) => [...'kxysarmc'].map((q) => `d${i}${q}`))];
 export const PLAIN = { much: 1.25, eyes: 1, line: 1, brows: 1, eye: 0, hair: 0 };
 const LINE = ['tall', 'w0', 'w1', 'w2', 'w3', 'w4'], bars = (v) => Object.fromEntries(Object.entries(v).map(([id, x]) => [id, clamp(Math.round(x * FINE), -FINE, FINE) || 0]));
 // 읽어 둔 것(S)으로 얼굴을 빚는다. how: 닮음의 세기 much, 부위마다의 세기 eyes·line·brows, 몇째로 가까운 눈·머리를 쓸지 eye·hair
-export function carve(S, f, how = PLAIN, { color = true, hair = true } = {}) {
+export function carve(S, f, how = PLAIN, { color = true, hair = true, marks = true } = {}) {
   const q = { ...PLAIN, ...how }, only = {}; for (const k of PARTS.eye.keys.concat('eyeG')) only[k] = q.eyes; for (const k of LINE) only[k] = q.line; for (const k of PARTS.brow.keys) only[k] = q.brows;
   const g = { ...bare({ ...plainFace(f), sex: S.fem }), eye: S.kinds.eye[Math.min(q.eye, S.kinds.eye.length - 1)], brow: S.kinds.brow[0], mouth: S.kinds.mouth[0] }, T = aim(S.z, g, q.much, only), c = creased(S.lid);
   if (q.eye) { const M = ofToon(g); for (const k of PARTS.eye.keys) T[k] += (M[k] - T[k]) * 0.45; } const r = chase(g, T);      // 다른 눈매를 고르면 그 모양다움을 반쯤 남긴다
   Object.assign(g, bars(r.v), bars(Object.fromEntries(Object.entries(S.deep).map(([k, v]) => [k, v * q.much])))); if (S.lid) Object.assign(g, bars({ crA: c * 1.7 - 0.8, crH: c > 0.2 ? clamp((S.lid.high - 0.11) * 4, -0.6, 0.9) : 0 })); if (Number.isFinite(S.dark)) g.bwD = clamp(Math.round((((S.dark - 0.54) / 0.15) * 0.35 * q.brows + (S.fem ? 0.1 : 0.3)) * FINE), -FINE, FINE) || 0;
-  if (color) Object.assign(g, tinted(S, g)); if (hair && S.hair) Object.assign(g, dress(S.hair, q.hair, S.fem)); return g;
+  if (color) Object.assign(g, tinted(S, g)); if (hair && S.hair) Object.assign(g, dress(S.hair, q.hair, S.fem)); if (S.fem) g.beard = 0; else if (marks && S.beard) Object.assign(g, beardOf(S.beard)); if (marks) Object.assign(g, molesOf(S.moles || [], g)); return g;
 }
 // 빛깔: 사진과 우리 얼굴 바탕을 똑같이 재어 살빛보다 얼마나 짙은지를 옮긴다. 머리빛은 머리카락 자리 전체에서 고른 색이 있으면 그것을 쓴다
 function tinted(S, f) {
