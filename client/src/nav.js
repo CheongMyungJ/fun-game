@@ -265,6 +265,7 @@ export class Navigator {
     return this.go({ type: 'point', x: p.x, z: p.z, r: 1.5, label, area: '' });
   }
   toQuest(id) {
+    this.game.hud?.todo.follow(id);
     if (birdReady(id)) { openPanel('letter', id); return true; }
     const g = questGoal(id);
     const active = () => !!state.quests.active?.[id];

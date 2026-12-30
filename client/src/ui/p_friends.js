@@ -32,7 +32,7 @@ export function friendsView(ctx) {
 
   function render() {
     const { list, reqs, sent } = state.friends, on = list.filter((f) => f.on), off = list.filter((f) => !f.on);
-    return h('div', { class: 'fr' },
+    return h('div', { class: 'frs' },
       h('div', { class: 'fr-add' }, name, h('button', { class: 'btn small primary', onclick: add }, '신청'),
         h('span', { class: 'pn-count' }, `친구 ${list.length} / ${FRIENDS.max}${list.length ? ` · 접속 ${on.length}` : ''}`)),
       h('div', { class: 'pp scroll', 'data-scroll': 'fr' },

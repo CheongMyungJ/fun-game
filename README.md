@@ -87,6 +87,7 @@
   - 보물마다 그것만의 힘이 있습니다. 하늘에서 커다란 방망이가 떨어지고, 그림자 범이 함께 뛰어들고, 지나간 자리에 불비가 내립니다. 모양과 둘레의 빛이 달라 멀리서도 알아봅니다
 - **사냥 살림**: 싸움을 멈추면 **숨을 골라** 체력이 저절로 차고, 약값이 사냥 벌이에 맞습니다. 자동사냥은 가까운 상대가 없으면 **그 사냥터를 두루 돌며** 이어 갑니다. 자동사냥을 끄면 잡은 수와 번 돈, 쓴 약값을 **사냥 결과**로 보여 주고, 안 쓰는 장비는 고른 등급까지 줍는 대로 팔거나 분해합니다
 - **화면 따라 돌기**: 걷거나 싸울 때 캐릭터가 바라보는 쪽으로 화면이 천천히 돕니다. 손으로 돌리면 잠깐 멈추고, 작은 지도 아래 단추나 설정에서 켜고 끕니다
+- **싸울 때 화면 비우기**: 왼쪽 할 일은 따라가는 임무와 곁의 일만 펼치고 나머지는 「외 N개」로 접습니다. 싸우는 동안에는 메뉴와 안내를 더 줄이고, 끝나면 되돌립니다(설정에서 끌 수 있습니다)
 - **화면 밖 공격 알림**: 보이지 않는 곳에서 나를 노리면 그쪽 가장자리에 붉은 초승달이 뜨고 그쪽 귀에 소리가 납니다. 설정에서 끌 수 있습니다
 - **가방**: 64칸에서 시작해 엽전으로 16칸씩 160칸까지 늘립니다. 재료와 물고기는 한 칸에 999개까지 쌓이고, 단추 하나로 정리합니다
 - **생김새 빚기**: 온 화면을 쓰는 거울 앞에서 맑은 만화풍 얼굴을 다듬습니다. 얼굴에 뜨는 점을 손가락으로 끌면 그 자리가 움직이고, 얼굴과 눈만 막대 100개(이마·관자·광대·턱선·턱 끝·콧대·콧방울·인중·입술 산·눈꼬리·쌍꺼풀·눈 밑·귀, 좌우 다르게까지)로 고칩니다. '손끝으로'에서는 얼굴 스물한 곳을 막대 이름에 매이지 않고 앞뒤·위아래·옆으로 옮깁니다. 피부의 결·윤기·주근깨와 나이, 화장, 눈동자 색과 무늬, 찍는 무늬 27종, 머리 모양 예순둘(짧은 머리·단발·긴 머리·묶은 머리·땋은 머리)과 앞머리 스물, 그 길이·숱·굽이, 수염 열다섯 가지의 크기와 짙기도 따로 고릅니다. **핏줄**을 고르면 범·여우·도깨비·용의 귀나 뿔, 꼬리, 눈동자가 생깁니다
@@ -215,6 +216,7 @@
 | ![눈동자 색과 무늬 고르기](docs/screenshots/175-face-eye.jpg) | ![얼굴에 무늬 붙이기](docs/screenshots/176-face-deco.jpg) |
 | ![갈래로 나눈 머리 모양 예순둘](docs/screenshots/185-hair-styles.jpg) | ![수염 열다섯 가지와 점](docs/screenshots/186-beard.jpg) |
 | ![자동 이동 안내의 축지 단추](docs/screenshots/187-chukji.jpg) | ![병풍처럼 접히는 땅](docs/screenshots/188-chukji-fold.jpg) |
+| ![싸울 때 비운 화면](docs/screenshots/189-lean.jpg) | |
 | ![머리 색 고르기](docs/screenshots/177-face-hair.jpg) | ![밤의 뱃속: 미로와 별등](docs/screenshots/182-maze.jpg) |
 | ![위에서 본 다섯 던전](docs/screenshots/183-dungeon-maps.jpg) | ![새 전설 보물 셋을 갖춘 검객](docs/screenshots/184-relic-new.jpg) |
 
@@ -464,7 +466,7 @@ client/     Three.js 클라이언트 (Vite)
   src/sfx.js, hitsound.js  합성 효과음, 타격음
   src/music.js, music/  배경 음악: 연주기 · score(악보와 편곡) · where(땅과 싸움에 맞는 곡) · snd/, pack, samples(악기 녹음과 자리표)
                 instruments, worker(녹음을 못 받을 때 대신할 합성 악기)
-  src/relicfx.js  전설 보물의 힘을 그리는 연출   src/flank.js  화면 밖 공격 알림   src/chukji.js  축지 짚신   src/ledger.js  사냥 장부
+  src/relicfx.js  전설 보물의 힘을 그리는 연출   src/flank.js  화면 밖 공격 알림   src/chukji.js  축지 짚신   src/ui/todo.js  할 일 목록   src/ledger.js  사냥 장부
   dev/          모델·UI 를 따로 띄워 보는 개발용 화면
 test/         단위 검사(unit), 통합 검사(play, online, deeper, together), 시계를 손으로 돌리는 작은 세계(sim), 부하 시험(load)
 tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/squeeze.js  빌드한 파일을 미리 압축    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구    tools/toonbake.mjs  만화 얼굴과 머리 가닥을 toon.bin 으로 굽는 도구    tools/headbake.mjs  사진 맞추기의 사람 머리를 head.bin 으로 줄이는 도구    tools/averface.mjs  갈래마다 고른 얼굴 재기    tools/hairsign.mjs  머리 모양마다 덮는 자리를 재어 두는 도구

@@ -93,12 +93,14 @@ const scatter = (world, sc) => { for (const m of [...sc.mons]) removeMonster(wor
 const keyOf = (p, id) => p.id + ':' + id;
 function open(world, p, q, i) {
   const o = q.obj[i], k = KIND[o.type];
-  const sc = { key: keyOf(p, q.id), p, q, i, o, k, lv: sceneLevel(q, p.lv), x: 0, z: 0, props: new Set(), mons: new Set(), hud: null, sent: '', sentAt: 0, wait: 0 };
+  const sc = { key: keyOf(p, q.id), p, q, i, o, k, lv: sceneLevel(q, p.lv), x: 0, z: 0, props: new Set(), mons: new Set(), hud: null, sent: '', sentAt: 0, wait: 0, seen: new Set() };
   [sc.x, sc.z] = k.spot(o, progress(sc), sc);
   world.scenes.set(sc.key, sc);
   k.start(world, sc);
   return sc;
 }
+// 이 사람의 화면에서 현장 표시를 걷는다. 그새 같은 임무의 자기 현장을 차렸으면 그대로 둔다
+function over(world, sc, q, ok = false) { if (!q.gone && !world.scenes.has(keyOf(q, sc.q.id))) world.send(q, { t: 'sc', id: sc.q.id, s: 'end', ok: ok ? 1 : 0 }); }
 export function stop(world, sc, ok = false) {
   if (world.scenes.get(sc.key) !== sc) return;
   world.scenes.delete(sc.key);
@@ -107,7 +109,9 @@ export function stop(world, sc, ok = false) {
   if (c?.sc === sc) { c.lost = null; carryEnd(world, sc.p); }
   if (sc.p.riddle?.sc === sc) sc.p.riddle = null;
   if (sc.p.act?.sc === sc) actOver(world, sc.p);
-  tell(world, sc, { s: 'end', ok: ok ? 1 : 0 });
+  // 표시를 본 사람 모두에게 끝을 알린다. 파티원은 목표를 마친 순간 이 현장의 사람이 아니게 되므로 본 사람으로 센다
+  for (const q of new Set([sc.p, ...sc.seen])) over(world, sc, q, ok);
+  sc.seen.clear();
   // 마친 자리는 잠깐 두었다가 치운다
   const left = [...sc.props];
   if (!ok) for (const e of left) removePawn(world, e);
@@ -118,7 +122,7 @@ function fail(world, sc, why) {
   line(world, sc, why, 1);
   scatter(world, sc);
   for (const e of [...sc.props]) { if (!e.dead) { drop(world, sc, e); continue; } sc.props.delete(e); world.schedule(world.now + 1500, () => removePawn(world, e)); }
-  sc.hud = null; sc.wait = world.now + RETRY * 1000;
+  sc.wait = world.now + RETRY * 1000; sc.hud = { txt: '잠시 뒤 다시 시작합니다', until: sc.wait };
 }
 
 // 한 사람의 임무를 훑어 차릴 현장을 찾는다
@@ -142,10 +146,13 @@ export function updateScenes(world, now, dt) {
     for (const m of sc.mons) if (m.dead) sc.mons.delete(m);
     if (sc.wait) { if (now >= sc.wait) { sc.wait = 0; sc.k.start(world, sc); } }
     else sc.k.tick?.(world, sc, now, dt);
+    if (world.scenes.get(sc.key) !== sc) continue;      // 이번 틱에 끝났다. 끝난 뒤에 모습을 또 보내면 화면에 남는다
     if (sc.hud && now >= sc.sentAt) {
       sc.sentAt = now + 250;
       const s = JSON.stringify({ t: 'sc', s: 'on', id: sc.q.id, k: sc.o.type, x: Math.round(sc.x), z: Math.round(sc.z), ...sc.hud });
-      if (s !== sc.sent) { sc.sent = s; for (const q of members(world, sc)) world.send(q, s); }
+      const here = new Set(members(world, sc)), fresh = s !== sc.sent; sc.sent = s;
+      for (const q of sc.seen) if (!here.has(q)) { sc.seen.delete(q); over(world, sc, q); }        // 멀어졌거나 파티를 떠난 사람
+      for (const q of here) if (fresh || !sc.seen.has(q)) { sc.seen.add(q); world.send(q, s); }
     }
   }
 }

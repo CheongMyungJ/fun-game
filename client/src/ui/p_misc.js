@@ -224,6 +224,7 @@ export function settingsPanel(ctx) {
         row('카메라 감도', '화면을 끌어 시점을 돌리는 빠르기', seg(SENS, nearest, (v) => saveSettings({ camSens: v }))),
         row('화면 따라 돌기', '걷거나 싸울 때 캐릭터가 바라보는 쪽으로 화면이 저절로 돕니다. 손으로 돌리면 잠깐 멈춥니다. 작은 지도 아래 단추로도 켜고 끕니다.', toggle(s.camFollow !== false, (v) => saveSettings({ camFollow: v }))),
         row('저절로 축지', '자동 이동을 시작하고 3초가 지나면 축지 짚신을 알아서 신습니다. 끄면 이동 안내의 「축지」를 누를 때만 씁니다.', toggle(!!s.chukAuto, (v) => saveSettings({ chukAuto: v }))),
+        row('싸울 때 화면 비우기', '싸우는 동안에는 따라가는 임무 하나만 남기고 나머지 안내와 단추를 줄입니다. 싸움이 끝나면 돌아옵니다.', toggle(s.lean !== false, (v) => saveSettings({ lean: v }))),
         row('자동 물약', '체력이 낮아지면 가방의 약초탕을 알아서 마십니다.', toggle(s.autoPotion, (v) => saveSettings({ autoPotion: v }))),
         row('자동 구르기', '자동사냥을 할 때 크게 다칠 공격만 굴러서 피합니다. 끄면 걸어서만 비켜섭니다.', toggle(s.autoDodge !== false, (v) => saveSettings({ autoDodge: v }))),
         row('화면 밖 공격 알림', '보이지 않는 곳에서 오는 공격의 방향을 화면에 띄우고 그쪽에서 소리를 냅니다.', toggle(s.flank !== false, (v) => saveSettings({ flank: v }))),

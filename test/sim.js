@@ -33,6 +33,11 @@ export class Sim {
     this.run(0.1);
     return p;
   }
+  // 이 사람의 화면에 남아 있어야 할 현장 표시와 실제로 남은 표시가 같은가. 다르면 그 임무 id 를 돌려준다
+  staleScenes(p) {
+    const on = new Set(); for (const m of p.out) if (m.t === 'sc') { if (m.s === 'on') on.add(m.id); else if (m.s === 'end') on.delete(m.id); }
+    return [...on].filter((id) => ![...this.w.scenes.values()].some((c) => c.q.id === id && c.seen?.has(p)));
+  }
   // 몬스터 하나. o 는 createMonster 와 같다
   mob(id, x, z, o = {}, def = null) { const m = createMonster(this.w, def || MONSTERS[id], x, z, o); m.awake = true; return m; }
   send(p, msg) { handleMessage(this.w, p, msg); }

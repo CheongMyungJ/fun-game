@@ -69,11 +69,11 @@ export function talkPanel(ctx, npcId) {
   function menu() {
     const rows = M.rows(), live = rows.filter((r) => r.kind !== 'lock'), lock = rows.length - live.length;
     const jobs = M.tabs().filter(([k]) => k !== 'quest');
-    return h('div', { class: 'tk-menu scroll', 'data-scroll': 'tk' },
+    return [h('div', { class: 'tk-menu scroll', 'data-scroll': 'tk' },
       live.map(({ q, kind }) => choice({ cls: kind, sign: SIGN[kind], text: q.name, sub: kind === 'done' ? '마칠 수 있습니다' : kind === 'new' ? `Lv.${q.lv}` : '하는 중' }, () => { view = q.id; ctx.refresh(); })),
       lock && !live.length ? h('small', { class: 'tk-lock' }, `Lv.${Math.min(...rows.map((r) => r.q.lv))}에 새 임무가 있습니다`) : null,
-      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(k === 'ferry' && { magpie: 'magpie', turtle: 'd_turtle', moon: 'moonboat' }[FERRY[npc.id]?.by] || TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null,
-      choice({ cls: 'bye', icon: uiIcon('close'), text: '이만 가 볼게요' }, ctx.close));
+      jobs.length ? h('div', { class: 'tk-jobs' + (jobs.length > 1 ? ' two' : '') }, jobs.map(([k, name, n]) => choice({ icon: mark(k === 'ferry' && { magpie: 'magpie', turtle: 'd_turtle', moon: 'moonboat' }[FERRY[npc.id]?.by] || TAB_ICON[k] || 'bag'), text: name, dot: !!n }, () => open(k)))) : null),
+      choice({ cls: 'bye', icon: uiIcon('close'), text: '이만 가 볼게요' }, ctx.close)];      // 할 일이 많아 밀어 올려야 해도 나가는 단추는 늘 보인다
   }
   // 상으로 받을 옷 고르기: 왼쪽 거울에 입어 본 모습이 비친다
   const picksOf = (r) => (r?.kind === 'done' && r.q.reward.pick ? r.q.reward.pick.filter((id) => dressable(id, state.me.classId) && !state.dress.own.includes(id)) : []);
@@ -115,6 +115,7 @@ export function talkPanel(ctx, npcId) {
           h('div', { class: 'tk-name' }, h('b', null, npc.name), h('small', null, `${npc.title} · ${npcPlace(npc)}`)),
           T.el, T.more));
     },
+    afterRender(el) { const m = el.querySelector('.tk-menu'); if (!m) return; const f = () => m.classList.toggle('more', m.scrollTop + m.clientHeight < m.scrollHeight - 6); m.onscroll = f; f(); },
     destroy() { mirror?.destroy(); mirror = null; T.stop(); },
   };
 }

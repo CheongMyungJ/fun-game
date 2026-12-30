@@ -55,5 +55,6 @@ for (const part of Object.keys(SETS)) test('처음부터 끝까지: ' + part, ()
     q.obj.forEach((o, i) => { if (HERE.has(o.type)) play(s, p, id, o, i); else p.q.active[id][i] = o.n; if (o.type !== 'collect') assert.ok(p.q.active[id][i] >= o.n, `${id} ${i}번째 ${o.type} ${p.q.active[id][i]}/${o.n}`); });
     const e = NPC_BY_ID[q.turnIn]; assert.ok(npcHere(e, [...p.q.done]), id + ' 받는 이가 자리에 있다'); s.put(p, e.x + 1.5, e.z + 1); p.mv = 0; s.run(0.4); const xp = p.xp, gold = p.gold;
     s.send(p, { t: 'qTurnIn', id }); assert.ok(!p.q.active[id], `${id} 마치기: ` + JSON.stringify([currentObj(q, p.q.active[id] || []), s.got(p, 'sys').at(-1)])); assert.ok(p.gold > gold && (p.xp !== xp || q.rep), id + ' 상'); assert.deepEqual(s.errors, [], id);
+    s.run(0.6); assert.deepEqual(s.staleScenes(p), [], id + ' 마친 뒤에도 남은 현장 표시');
   }
 });

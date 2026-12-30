@@ -21,3 +21,4 @@
 .hg-soon i { grid-row: span 2; color: var(--c); opacity: 0.85; } .hg-soon svg { width: 26px; height: 26px; display: block; } .hg-soon b { font-size: 13px; line-height: 1.3; } .hg-soon em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--gold); white-space: nowrap; } .hg-soon small { grid-column: 2 / -1; font-size: 11px; line-height: 1.35; color: var(--paper-dim); }
 @media (max-width: 760px) { .hg-soon { grid-template-columns: 1fr 1fr; } .hg-row small { display: none; } }
 @media (max-height: 340px) { .hg-big { height: 134px; } }
+@media (max-width: 720px) { .hg-in { right: 54px; } .hg-in p { -webkit-line-clamp: 3; letter-spacing: -0.02em; } }

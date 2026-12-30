@@ -19,6 +19,8 @@ const touch = (s, p, e, sec = 3) => { s.put(p, e.x + 1.4, e.z); p.mv = 0; s.send
 // 손에 닿는 현장의 몬스터를 모두 쓰러뜨린다
 const slayAll = (s, p, scene) => { for (const m of [...scene.mons]) if (!m.dead) killMonster(s.w, m, p); };
 const tireless = (s, p) => { p.stats.mhp = 1e6; p.hp = 1e6; };
+// 남은 표시가 없는지 본다(끝난 직후의 한 틱까지 돌린 뒤)
+const clean = (s) => { s.run(0.6); for (const p of s.w.players.values()) assert.deepEqual(s.staleScenes(p), [], '남은 표시'); };
 const lines = (s, p) => s.got(p, 'sc', (m) => m.s === 'line').map((m) => m.txt);
 
 test('임무 자료: 자리마다 걸어갈 수 있고 이름이 모두 있다', () => {
@@ -62,7 +64,7 @@ test('자취 쫓기: 하나를 살피면 다음 것이 나타나고, 다 살피�
   const m = [...s.w.monsters.values()].find((x) => x.sc);
   assert.ok(m && m.def.name === '애꾸눈 잿빛 늑대'); assert.equal(s.w.entityMsg(m).nm, '애꾸눈');
   killMonster(s.w, m, p); s.run(1.2);
-  assert.deepEqual(p.q.active.m3, [4, 1]); assert.equal(s.w.scenes.size, 0); assert.deepEqual(s.errors, []);
+  assert.deepEqual(p.q.active.m3, [4, 1]); assert.equal(s.w.scenes.size, 0); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('등불 잇기: 늦으면 처음부터', () => {
@@ -73,7 +75,7 @@ test('등불 잇기: 늦으면 처음부터', () => {
   s.run(27); assert.equal(p.q.active.m11[0], 0);
   s.put(p, 232, -100); s.run(7);
   for (let i = 0; i < 5; i++) touch(s, p, props(s, 'beacon')[0], 1);
-  assert.equal(p.q.active.m11[0], 5); assert.deepEqual(s.errors, []);
+  assert.equal(p.q.active.m11[0], 5); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('길동무: 가까이 있어야 걷고, 덮치는 놈을 물리치면 끝까지 간다. 쓰러지면 가던 데부터 다시', () => {
@@ -87,7 +89,19 @@ test('길동무: 가까이 있어야 걷고, 덮치는 놈을 물리치면 끝�
   s.run(7); assert.ok(c.at > 30 && !c.e.dead, '덮친 자리 가까이에서 다시 시작');
   const t0 = s.t;
   s.run(150, () => { if (!p.q.active.m8[0]) { s.put(p, c.e.x + 2, c.e.z); slayAll(s, p, c); } return p.q.active.m8[0] === 1; });
-  assert.equal(p.q.active.m8[0], 1); assert.ok((s.t - t0) / 1000 < 70); assert.deepEqual(s.errors, []);
+  assert.equal(p.q.active.m8[0], 1); assert.ok((s.t - t0) / 1000 < 70); assert.deepEqual(s.errors, []); clean(s);
+});
+
+test('현장 표시: 어느 순간에 끝나도 화면에 남지 않고, 멀어진 파티원에게서도 걷힌다', () => {
+  for (let k = 0; k < 8; k++) {
+    const s = new Sim(), a = s.join('swordsman', 12, [-204, 52]), b = s.join('archer', 12, [-206, 54]);
+    tireless(s, a); tireless(s, b); s.send(a, { t: 'partyReq', id: b.id }); s.send(b, { t: 'partyAns', id: a.id, ok: 1 }); s.run(0.2 + k * 0.1);
+    give(s, a, 'm8'); give(s, b, 'm8'); s.run(1.5); const c = sc(s, a, 'm8') || sc(s, b, 'm8');
+    assert.ok(s.got(b, 'sc', (m) => m.s === 'on').length, '파티원도 본다');
+    if (k === 0) { s.put(b, -330, 60); s.run(0.6); assert.deepEqual(s.staleScenes(b), [], '멀어진 사람'); s.put(b, -206, 54); s.run(0.6); assert.ok(c.seen.has(b), '돌아오면 다시 보인다'); }
+    c.wave = 9; c.d = c.len - 1.2 - k * 0.11; s.run(4, () => { if (a.q.active.m8[0]) return true; s.put(a, c.e.x + 2, c.e.z); s.put(b, c.e.x - 2, c.e.z); });
+    assert.equal(a.q.active.m8[0], 1); s.run(0.6); assert.deepEqual([s.staleScenes(a), s.staleScenes(b)], [[], []], '끝난 때 ' + k); assert.deepEqual(s.errors, []);
+  }
 });
 
 test('뒤밟기: 돌아볼 때 움직이면 들키고, 멈추면 끝까지 따라간다', () => {
@@ -104,7 +118,7 @@ test('뒤밟기: 돌아볼 때 움직이면 들키고, 멈추면 끝까지 따�
   s.put(p, -300, -204); p.mv = 0; s.run(8);
   c = sc(s, p, 'm9'); s.run(120, follow(true)); assert.equal(p.q.active.m9[0], 1);
   assert.equal(p.q.active.m9.length, 3); p.q.active.m9[1] = 1;      // 창호지 엿보기는 acts.test.js 에서
-  s.put(p, -216, -262); s.run(2); assert.ok([...s.w.monsters.values()].some((m) => m.def.tag === '둔갑한')); assert.deepEqual(s.errors, []);
+  s.put(p, -216, -262); s.run(2); assert.ok([...s.w.monsters.values()].some((m) => m.def.tag === '둔갑한')); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('수수께끼: 맞히면 다음 장승, 틀리면 장승귀가 나온다', () => {
@@ -118,7 +132,7 @@ test('수수께끼: 맞히면 다음 장승, 틀리면 장승귀가 나온다', 
   };
   answer(false); assert.equal(p.q.active.m7[0], 0); assert.equal(sc(s, p, 'm7').mons.size, 1); s.run(7);
   for (let i = 0; i < 3; i++) answer(true);
-  assert.equal(p.q.active.m7[0], 3); assert.deepEqual(s.errors, []);
+  assert.equal(p.q.active.m7[0], 3); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('되찾기: 집어 들면 둘레의 놈들이 덤빈다', () => {
@@ -129,7 +143,7 @@ test('되찾기: 집어 들면 둘레의 놈들이 덤빈다', () => {
   touch(s, p, near); assert.equal(p.q.active.m5[0], 1); assert.equal(m.target, p.id);
   p.stats.mhp = p.hp = 1e6; for (const x of [...s.w.monsters.values()]) killMonster(s.w, x, p);
   for (let i = 0; i < 3; i++) { const e = props(s, 'sack')[0]; touch(s, p, e); for (const x of [...s.w.monsters.values()]) if (!x.dead) killMonster(s.w, x, p); }
-  assert.equal(p.q.active.m5[0], 4); assert.deepEqual(s.errors, []);
+  assert.equal(p.q.active.m5[0], 4); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('나르기: 무기를 쓰면 내려놓고, 맞으면 금이 가고, 늦으면 처음부터', () => {
@@ -145,7 +159,7 @@ test('나르기: 무기를 쓰면 내려놓고, 맞으면 금이 가고, 늦으�
   // 늦음
   const r = s.join('archer', 5, [-20, 204]); tireless(s, r); give(s, r, 'l11'); s.run(1.2);
   touch(s, r, props(s, 'parcel')[0], 1); s.run(61); assert.equal(r.carry, null); assert.equal(r.q.active.l11[0], 0);
-  s.run(6); assert.equal(props(s, 'parcel').length, 1); assert.deepEqual(s.errors, []);
+  s.run(6); assert.equal(props(s, 'parcel').length, 1); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('지키기: 버티면 끝, 무너지면 다시', () => {
@@ -154,7 +168,7 @@ test('지키기: 버티면 끝, 무너지면 다시', () => {
   let c = sc(s, p, 'm2'); touch(s, p, props(s, 'gong')[0], 1.2); assert.ok(c.until);
   s.run(60, () => c.wait); assert.ok(c.wait, '내버려 두면 무너진다');
   s.run(6); touch(s, p, props(s, 'gong')[0], 1.2);
-  s.run(45, () => { slayAll(s, p, c); return p.q.active.m2[1] === 1; }); assert.equal(p.q.active.m2[1], 1); assert.deepEqual(s.errors, []);
+  s.run(45, () => { slayAll(s, p, c); return p.q.active.m2[1] === 1; }); assert.equal(p.q.active.m2[1], 1); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('현장은 멀어지면 걷히고, 파티원은 한 현장을 함께 쓴다', () => {
@@ -165,8 +179,9 @@ test('현장은 멀어지면 걷히고, 파티원은 한 현장을 함께 쓴다
   const c = [...s.w.scenes.values()][0];
   s.run(120, () => { if (a.q.active.m8[0]) return true; s.put(a, c.e.x + 2, c.e.z); s.put(b, c.e.x - 2, c.e.z); slayAll(s, a, c); return false; });
   assert.equal(a.q.active.m8[0], 1); assert.equal(b.q.active.m8[0], 1);
+  s.run(0.6); assert.deepEqual(s.staleScenes(a), [], '마친 사람의 화면'); assert.deepEqual(s.staleScenes(b), [], '함께 마친 파티원의 화면');
   give(s, a, 'r2'); s.put(a, -262, -112); s.run(1.2); assert.equal(s.w.scenes.size, 1);
-  s.put(a, 0, 200); s.run(0.3); assert.equal(s.w.scenes.size, 0); s.run(3); assert.equal(s.w.pawns.size, 0); assert.deepEqual(s.errors, []);
+  s.put(a, 0, 200); s.run(0.3); assert.equal(s.w.scenes.size, 0); s.run(3); assert.equal(s.w.pawns.size, 0); assert.deepEqual(s.errors, []); clean(s);
 });
 
 test('되풀이 부탁: 하루에 한 번, 보상은 레벨을 따른다', () => {

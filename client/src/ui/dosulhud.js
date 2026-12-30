@@ -37,7 +37,7 @@ export class DosulHud {
   }
   get shut() { return !!(state.run || state.room || state.duel || state.me?.dead); }
   refresh() {
-    if (!state.me) return;
+    if (!state.me) return; if (state.run && this.el?.isConnected && !this.el.classList.contains('new')) this.el.remove();
     const f = this.game.ents.me?.beast || '', list = state.dos.f, key = f + list.join() + this.shut + state.dos.tal + !!state.run?.pro + !!state.room + !!state.duel;
     if (key === this.key) return; this.key = key;
     this.form.classList.toggle('hidden', !list.length || this.shut); this.form.classList.toggle('on', !!f);
@@ -47,6 +47,8 @@ export class DosulHud {
     if (this.shut || f) this.close();
   }
   close() { this.pop.classList.add('hidden'); }
+  // 싸움이 시작되면 소문은 걷고, 싸움이 끝난 뒤에 다시 들려준다
+  hush() { if (!this.el?.isConnected || this.el.classList.contains('new')) return; this.el.remove(); clearTimeout(this.to); this.called = ''; }
   tapForm() {
     const g = this.game, f = g.ents.me?.beast || '', list = state.dos.f;
     if (!list.length || this.shut) return;
@@ -85,7 +87,7 @@ export class DosulHud {
   }
   // 할미가 새로 할 이야기가 생기면 한 번씩 알려 준다. 누르면 찾아간다
   call() {
-    const me = this.game.ents.me, Q = state.quests; if (!me || !Q || this.wait || this.game.hands || this.game.netting.held || this.el?.isConnected || isPanelOpen() || state.run || state.room || state.duel || state.me.dead || this.game.foughtAt && this.game.ents.clock - this.game.foughtAt < 6) return;
+    const me = this.game.ents.me, Q = state.quests; if (!me || !Q || this.wait || this.game.hands || this.game.netting.held || this.el?.isConnected || !this.hud.q('.hud-scene').classList.contains('hidden') || this.hud.bossEnt || state.van?.trip || isPanelOpen() || state.run || state.room || state.duel || state.me.dead || this.game.foughtAt && this.game.ents.clock - this.game.foughtAt < 6) return;
     const done = Q.done || [], q = TALES.find((o) => !done.includes(o.id)); if (!q || q.id in (Q.active || {}) || q.lv > state.me.lv || this.called === q.id) return;
     this.called = q.id; if (Math.hypot(me.x - GRANNY.x, me.z - GRANNY.z) < 40) return;
     const first = q.id === TALES[0].id;
@@ -98,7 +100,9 @@ export class DosulHud {
     const s = SECRET_BY_ID[m.id]; if (!s) return; const list = secretsOf(s.k), n = list.filter((x) => state.dos.s.includes(x.id)).length;
     this.game.sfx.play('secret'); setTimeout(() => this.card({ art: s.k === 'tal' ? 't_' + s.pat : { rock: 'f_beom', sky: 'f_du', deep: 'f_su', den: 'f_yeo' }[s.k], kind: SECRET_KINDS[s.k].name, name: s.name, text: s.text, foot: `${SECRET_KINDS[s.k].name} ${n} / ${list.length} · 숨은 자리 ${m.n} / ${Object.keys(SECRET_BY_ID).length}` }), s.k === 'tal' ? 2300 : 700);
   }
-  card({ cls = '', art, kind, name, text, foot, tap }) {
+  card(o) { this.hud.lane(() => this._card(o), Math.min(8, 4 + o.text.length * 0.062)); }
+  _card({ cls = '', art, kind, name, text, foot, tap }) {
+    if (kind === '소문' && (state.run || state.room || state.van?.trip || this.hud.lean)) { this.called = ''; return; }
     this.el?.remove(); clearTimeout(this.to);
     const el = this.el = h('div', { class: 'dz-card ' + cls }, h('i', { html: skillArt(art) }), h('div', null, h('small', null, kind), h('b', null, name), h('p', null, text), h('span', null, foot)));
     this.hud.el.append(el); this.to = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 3600 + text.length * 62);
