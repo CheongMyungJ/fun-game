@@ -119,6 +119,7 @@
 //  mkLow     { item, r? }                      같은 물건(장비는 같은 등급)의 가장 싼 값 묻기
 //  mkSell    { slot, item, n, price }          가방 칸의 물건 올리기. item: 그 칸의 물건 id(가방이 그사이 바뀌었으면 하지 않는다), price: 한 개 값
 //  mkBuy     { id, n, price }                  사기(마을 안에서만). price: 화면에서 본 한 개 값          mkCancel { id }   거두기
+//  chuk { x, z, r? }                          축지 짚신을 신고 (x, z) 로 간다(자동 이동의 목적지 앞. shared/chukji.js)
 //  dailyClaim { i: 0|1|2|'bonus' }             일일 의뢰 보상 받기    attClaim {}   출석 보상 받기
 //  duelReq   { id }                            대상 플레이어에게 결투 신청
 //  duelAns   { id, ok }                        id(신청자)의 결투 신청에 응답
@@ -283,6 +284,7 @@
 //            { s:'bought', id, n } | { s:'miss', id, left }             샀음 / 못 샀음(left: 남은 수, 0 이면 없어짐). 까닭은 sys 로
 //  awk       { s:'in', at } | { s:'go', until, m: 그림자의 엔티티 id } | { s:'seize' } 무기를 빼앗음 | { s:'won', sec } | { s:'time' } | { s:'down' }
 //            { s:'end', why:'win'|'dead'|'time'|'quit', sec, rec?, awk } | { s:'on', awk }     그림자 겨루기와 각성. awk: { on: 각성했나, best: 가장 빠른 초 }
+//  chuk      { s:'ok', n } 내가 닿았다(닳은 켤레)  { s:'no' } 거절(까닭은 sys)  { s:'out'|'in', id, x, z } 곁의 누가 땅을 접고 떠났다/나타났다
 //  daily     { daily, att }                    일일 의뢰·출석 갱신(CharState 의 같은 이름 칸과 같은 모양)
 //  sys       { text, kind? }                   시스템 알림. kind: 'info'|'good'|'warn'
 //  bimu      비무 대회. { s:'rec', b } 내 기록 | { s:'info', b, rank, list, top, last } 순위 | { s:'q', sec, some } 찾는 중 | { s:'qx' } 그만둠

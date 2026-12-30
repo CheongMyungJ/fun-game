@@ -56,7 +56,7 @@ export function dailyQuests(day, lv, out = '', land = 3) {
   ];
 }
 // 모두 끝냈을 때 덤
-export function dailyBonus(lv) { return { gold: 60 + lv * 20, items: lv < 5 ? [['pot_hp1', 5], ['stone_a', 1]] : [['stone_w', 1], ['stone_a', 1]] }; }
+export function dailyBonus(lv) { return { gold: 60 + lv * 20, items: lv < 5 ? [['pot_hp1', 5], ['stone_a', 1], ['chuk_sin', 3]] : [['stone_w', 1], ['stone_a', 1], ['chuk_sin', 5]] }; }
 export function dailyLabel(o) {
   switch (o.type) {
     case 'kill': return `${MONSTERS[o.target].name} 처치`;
@@ -88,10 +88,10 @@ export function dailyLabel(o) {
 // 출석: 이레마다 되풀이
 export const ATTENDANCE = [
   { items: [['pot_hp1', 10]] },
-  { gold: 200, items: [] },
+  { gold: 200, items: [['chuk_sin', 10]] },
   { items: [['bait', 15], ['pot_mp1', 5]] },
   { items: [['stone_a', 1]] },
-  { gold: 400, items: [['pot_hp2', 5]] },
+  { gold: 400, items: [['pot_hp2', 5], ['chuk_sin', 10]] },
   { items: [['stone_w', 1]] },
   { gold: 800, items: [['food_feast', 1], ['stone_w', 1], ['stone_a', 1]] },
 ];

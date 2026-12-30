@@ -118,7 +118,7 @@ export class PlayerController {
   update(dt) {
     const ent = this.ent, me = state.me;
     if (!ent || !me) return;
-    this.t += dt; this.dtNow = dt;
+    this.t += dt; this.dtNow = dt; this.face = '';
     const F = this.game.forms;
     if (me.sta < STAMINA_MAX && !F.tired) me.sta = Math.min(STAMINA_MAX, me.sta + STAMINA_REGEN * (1 + (me.mods?.sta || 0)) * dt);
     if (me.dead) { ent.model.setMove(0); this.vx = this.vz = this.rv = 0; this.drag = null; return; }
@@ -153,6 +153,7 @@ export class PlayerController {
     this.inputMoving = moving;
     if (moving && this.gripping) this.game.dun.titan.grip(false);
     this.moveYaw = moving ? Math.atan2(wx, wz) : ent.r;
+    this.face = manual ? 'hand' : moving && nav.active ? 'walk' : moving || this.action || state.auto ? 'fight' : '';      // 화면 따라 돌기(engine/camera.js)
 
     if (this.game.inn.sit) { if (moving) this.game.inn.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
     if (this.game.home.sit) { if (moving) this.game.home.stand(); else { ent.model.setMove(0); this.sendMove(dt, false); this._late(dt); return; } }
@@ -318,6 +319,7 @@ export class PlayerController {
   forcePos(x, z, r) {
     const ent = this.ent, far = Math.hypot(x - ent.x, z - ent.z) > 8;
     ent.x = ent.tx = x; ent.z = ent.tz = z;
+    if (state.me) { state.me.x = x; state.me.z = z; }        // 뒤이어 길을 다시 찾을 때 옛 자리에서 시작하지 않게
     if (r !== undefined) ent.r = ent.tr = r;
     this.action = null; this.dodge = null; this.buffer = null; this.vx = this.vz = 0; this.rv *= 0.4;
     this.lastSent = { x, z, r: ent.r, m: -1 }; this.drag = null; ent.jump = null;   // -1: 옮겨진 자리를 한 번 되알린다. 오가던 옛 위치를 서버가 뒤늦게 받아들였을 수 있다

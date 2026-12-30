@@ -32,7 +32,7 @@ import { DREAMS, RULES, depthName } from '@shared/dreamhunt.js';
 import { INSIGHT, insightCost, insightLeft } from '@shared/insight.js';
 import { PERKS, rankName } from '@shared/lifeskill.js';
 import { BREWS, BREW_Q } from '@shared/brew.js';
-import { state, events, serverNow, countItem, load, loadMap, store, storeMap } from '../state.js';
+import { state, events, saveSettings, serverNow, countItem, load, loadMap, store, storeMap } from '../state.js';
 import { net } from '../net.js';
 import { dungeonReady } from './p_dungeon.js';
 import { ST_STEALTH, ST_SHAM } from '@shared/protocol.js';
@@ -89,6 +89,7 @@ const HTML = `
   <div class="map-zone"></div>
   <div class="map-time"></div>
 </div>
+<button class="cam-follow" aria-label="화면 따라 돌기">${uiIcon('follow')}</button>
 <div class="hud-menu">
   <button data-panel="inventory">${uiIcon('bag')}가방<i class="dot d-bag hidden"></i></button>
   <button data-panel="quests">${uiIcon('scroll')}임무<i class="dot d-quest hidden"></i></button>
@@ -118,7 +119,7 @@ const HTML = `
 <div class="hud-center"></div>
 <div class="hud-channel hidden"><span></span><div class="bar"><i></i></div></div>
 <div class="hud-carry hidden"><i></i><b></b><span></span></div>
-<div class="hud-nav hidden"><span class="nav-ic">${uiIcon('walk')}</span><b></b><em></em><button class="nav-stop">멈춤</button></div>
+<div class="hud-nav hidden"><span class="nav-ic">${uiIcon('walk')}</span><b></b><em></em><button class="nav-chuk hidden">${itemIcon('chuk_sin')}<span></span></button><button class="nav-stop">멈춤</button></div>
 <div class="hud-notice hidden"></div>
 <div class="hud-fish hidden"><div class="fish-icon">${uiIcon('hook')}</div><div class="fish-text"></div></div>
 <div class="hud-focus"></div>
@@ -251,6 +252,9 @@ export class Hud {
     press(this.q('.duel-quit'), () => net.send({ t: 'duelQuit' }));
 
     press(this.q('.nav-stop'), () => g.nav.stop());
+    press(this.q('.nav-chuk'), () => { g.chuk.go(); });
+    press(this.q('.cam-follow'), () => { const on = state.settings.camFollow === false; saveSettings({ camFollow: on }); g.sfx.play('ui'); this.toast(on ? '화면이 바라보는 쪽으로 저절로 돕니다.' : '화면을 손으로만 돌립니다.'); });
+    const follow = () => this.q('.cam-follow').classList.toggle('on', state.settings.camFollow !== false); events.on('settings', follow); follow();
     press(this.q('.menu-save'), () => { this.q('.hud-more').classList.add('hidden'); this.setSaving(true); });
     for (const b of this.q('.hl-tabs').children) press(b, () => this.setLeftTab(b.dataset.tab));
     // 임무를 누르면 그곳으로 간다
@@ -1066,6 +1070,8 @@ export class Hud {
     el.classList.toggle('hidden', !n); this.q('.emo-btn')?.classList.toggle('under', !!n);
     if (!n) return;
     el.querySelector('b').textContent = n.waiting ? `${n.label} 캐는 중` : `${josa(n.label, '으로')} 이동 중`;
+    const c = this.game.chuk?.view(), b = el.querySelector('.nav-chuk'); b.classList.toggle('hidden', !c); el.classList.toggle('wide', !!c);
+    if (c) { b.classList.toggle('lack', c.have < c.cost); b.lastChild.textContent = c.sec ? `${c.sec}초 뒤` : `축지 ${c.have < c.cost ? c.have + '/' : ''}${c.cost}`; }
     el.querySelector('em').textContent = n.waiting ? '' : n.dist >= 1 ? Math.round(n.dist) + 'm' : '';
   }
 

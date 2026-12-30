@@ -77,6 +77,7 @@ import { NightMarket } from './nm/index.js';
 import { Fest } from './fest/index.js';
 import { Vil } from './gv/index.js';
 import { Caravan } from './van/index.js';
+import { Chukji } from './chukji.js';
 import { ST_COMBAT, ST_DEAD } from '@shared/protocol.js';
 import { markCode } from '@shared/gvil.js';
 
@@ -111,7 +112,7 @@ export class Game {
     this.beat = new BeatHud(this.hud.el, () => this.player.hitBeat());
     this.home = new Home(this); this.vil = new Vil(this);
     this.inn = new Inn(this);
-    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.tg = new Sangun(this); this.nm = new NightMarket(this); this.fest = new Fest(this); this.caravan = new Caravan(this); this.trace = new Trace(this); this.sights = new Sights(this); this.acts = new Acts(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
+    this.emotes = new Emotes(this); this.photo = new Photo(this); this.tale = new Tale(this); this.fold = new Fold(this); this.tg = new Sangun(this); this.nm = new NightMarket(this); this.fest = new Fest(this); this.caravan = new Caravan(this); this.chuk = new Chukji(this); this.trace = new Trace(this); this.sights = new Sights(this); this.acts = new Acts(this); this.dream = new Dream(this); this.arena = new Arena(this); this.relics = new RelicFx(this); this.flank = new Flank(this, uiRoot); this.ledger = new Ledger();
     this.hud.show(false);
     this.dangers = [];          // 진행 중인 몬스터 공격 예고
     this.mode = 'idle';         // 'idle' | 'title' | 'play' | 'hold'(다시 접속하는 중)
@@ -731,6 +732,7 @@ export class Game {
     const real = dt;
     dt = this._warp(dt); this.brush.update(dt); this.brush.before(dt);
     const y = this.ents.floorOf(me);
+    if (state.settings.camFollow !== false && !pose && !tale && !St.on && !this.fold.on && this.player.ent) this.cam.follow(real, this.player.face, this.player.face === 'fight' ? this.player.ent.r : this.player.moveYaw, this.input.camTouches.size > 0);
     this.cam.update(dt, me.x, y, me.z);
     this.scatter.setFade(this.cam.curDist);
     this.world.camera.updateMatrixWorld();
@@ -744,7 +746,7 @@ export class Game {
     this.arts.update(dt); this.relics.update(dt);
     this.dun.update(dt);
     dt = real;
-    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'vil', 'emotes', 'nm', 'fest', 'caravan', 'trace', 'arena', 'sights', 'acts']) this._safe(k, dt);
+    for (const k of ['mare', 'jine', 'gogae', 'inn', 'home', 'vil', 'emotes', 'nm', 'fest', 'caravan', 'chuk', 'trace', 'arena', 'sights', 'acts']) this._safe(k, dt);
 
     // 날씨와 낮밤
     this.weather.update(this.brush.air(dt), this.world.camera, me, this.world.night, this.canvas.height, this.ents.map.values());

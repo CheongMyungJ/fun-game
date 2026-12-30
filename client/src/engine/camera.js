@@ -3,6 +3,14 @@ import { groundAt } from './terrain.js';
 import { buildingHeightAt } from './scatter.js';
 import { clamp } from '@shared/noise.js';
 
+// 화면 따라 돌기. wait: 손으로 돌린 뒤 쉬는 ms, 나머지: 가장 빠르게 도는 빠르기(라디안/초)
+export const FOLLOW = { wait: 2200, hand: 1.15, walk: 1.7, fight: 1.1 };
+// 막대는 화면을 기준으로 밀기 때문에 옆으로 밀면 계속 돈다: 옆이 가장 빠르고, 곧장 앞이나 뒤로 달릴 때는 돌지 않는다
+export function followHand(a) {
+  const d = Math.abs(a) - 0.24; if (d <= 0) return 0;
+  return Math.sign(a) * FOLLOW.hand * Math.sin(Math.min(1, d / (Math.PI - 0.24)) * Math.PI);
+}
+
 export class FollowCamera {
   constructor(camera) {
     this.camera = camera;
@@ -28,6 +36,7 @@ export class FollowCamera {
     this.free = null;           // 캐릭터를 떠나 자유롭게 본다 { x, y, z, yaw, pitch, dist } (집 꾸미기)
     this.arena = null;          // 산만 한 상대와 싸울 때 { far, lift, wide, solid(x, y, z) 몸속인가 }
     this.af = this.al = this.aw = 0;
+    this.fv = this.fx = this.fz = 0;      // 따라 도는 빠르기, 싸우며 바라본 쪽의 어림
     this.look = null;           // 잠깐 정해 둔 곳을 본다 { yaw, pitch, x, z, dist, up 바라보는 높이를 더하거나 뺀 만큼 } (들말을 길들일 때, 길에서 만난 일)
   }
 
@@ -35,6 +44,24 @@ export class FollowCamera {
     this.turnedAt = performance.now(); if (!this.look) this.eye = undefined;
     this.yaw -= dx * 0.0052 * sens;
     this.pitch = clamp(this.pitch + dy * 0.004 * sens, 0.08, 1.2);
+  }
+  // 화면 따라 돌기: 캐릭터가 바라보는 쪽(to)으로 천천히 돈다. update 바로 앞에서 부른다
+  // how: 'hand' 막대로 달리는 중 | 'walk' 저절로 걷는 중 | 'fight' 싸우는 중 | '' 가만히.  held: 손가락으로 화면을 쥐고 있다
+  follow(dt, how, to, held = false) {
+    const now = performance.now(); if (held) this.turnedAt = now;
+    let want = 0;
+    if (how !== 'fight') this.fx = this.fz = 0;
+    if (how && !this.look && !this.free && now - (this.turnedAt || -1e9) > FOLLOW.wait) {
+      let a = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw));
+      if (how === 'hand') want = followHand(a);
+      else if (how === 'walk') want = clamp(a * 1.7, -FOLLOW.walk, FOLLOW.walk);
+      else {      // 둘러싸여 이리저리 휘두를 때 화면이 휘둘리지 않게, 요 얼마 동안 바라본 쪽을 어림해 따른다
+        const e = 1 - Math.exp(-dt * 2.2); this.fx += (Math.sin(to) - this.fx) * e; this.fz += (Math.cos(to) - this.fz) * e;
+        if (Math.hypot(this.fx, this.fz) > 0.5) { const m = Math.atan2(this.fx, this.fz); a = Math.atan2(Math.sin(m - this.yaw), Math.cos(m - this.yaw)); want = Math.sign(a) * clamp((Math.abs(a) - 0.5) * 1.3, 0, FOLLOW.fight); }
+      }
+    }
+    this.fv += (want - this.fv) * (1 - Math.exp(-dt * (want ? 3.5 : 9)));
+    if (Math.abs(this.fv) > 0.002) this.yaw += this.fv * dt; else this.fv = 0;
   }
   zoom(delta) { this.targetDist = clamp(this.targetDist + delta, 5, 16); }
   addShake(v) { this.shake = Math.min(0.9, this.shake + v * this.k); }

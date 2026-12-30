@@ -100,6 +100,7 @@ add('food_insam', { name: '인삼죽', type: 'consum', icon: '🥣', use: { heal
 add('food_jeon', { name: '해물전', type: 'consum', icon: '🥞', use: { buff: { id: 'food', name: '해물전', dur: 600, def: 0.15 } }, value: 36, desc: '10분간 방어력 15% 증가.' });
 add('food_feast', { name: '산해진미 한 상', type: 'consum', icon: '🍱', use: { heal: 300, buff: { id: 'food', name: '산해진미', dur: 900, atk: 0.1, def: 0.1, mhp: 0.1, regen: 4 } }, value: 150, desc: '15분간 공격력·방어력·최대 체력 10% 증가, 초당 체력 4 회복.' });
 add('carrot', { name: '홍당무', type: 'consum', icon: '🥕', noUse: true, value: 3, buy: 12, desc: '말이 무척 좋아한다. 마구간에서 먹이면 배가 부르고 조금 자란다. 들말을 길들일 때 하나를 내밀면 훨씬 얌전해진다.' });
+add('chuk_sin', { name: '축지 짚신', type: 'consum', icon: '🥿', noUse: true, value: 6, buy: 60, desc: '신고 한 걸음 내디디면 땅이 접힌다. 자동 이동 중에 「축지」를 누르면 목적지 앞까지 단숨에 간다. 100m에 한 켤레씩 닳고, 아무리 멀어도 열다섯 켤레면 된다.' });
 add('food_kimchi', { name: '김치', type: 'consum', icon: '🥬', use: { buff: { id: 'food', name: '김치', dur: 900, crit: 0.04, regen: 2 } }, value: 34, desc: '15분간 치명타 확률 4% 증가, 초당 체력 2 회복.' });
 add('food_clam', { name: '조개탕', type: 'consum', icon: '🍲', use: { heal: 200, buff: { id: 'food', name: '조개탕', dur: 900, def: 0.1, regen: 7 } }, value: 60, desc: '15분간 방어력 10% 증가, 초당 체력 7 회복.' });
 add('food_hobak', { name: '호박죽', type: 'consum', icon: '🎃', use: { heal: 160, buff: { id: 'food', name: '호박죽', dur: 900, mhp: 0.1, regen: 6 } }, value: 48, desc: '15분간 최대 체력 10% 증가, 초당 체력 6 회복.' });
@@ -417,13 +418,13 @@ export const TRADE = { stockMax: 15, restockSec: 40, demandDrop: 0.015, demandMi
 
 // ------------------------------------------------------------ 상점 (item.buy 가격으로 판매)
 export const SHOPS = {
-  general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait', 'carrot'],
+  general: ['pot_hp1', 'pot_hp2', 'pot_hp3', 'pot_mp1', 'pot_mp2', 'bait', 'carrot', 'chuk_sin'],
   clay: ['chalheuk'],
   food: ['food_fish', 'food_ssuk', 'pot_hp1', 'nuruk'],
-  general2: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'bait', 'carrot'],
-  general3: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'stone_w', 'stone_a', 'bait', 'carrot'],
-  general4: ['pot_hp4', 'pot_mp3', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot'],
-  general5: ['pot_hp4', 'pot_hp5', 'pot_mp3', 'pot_mp4', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot'],
+  general2: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'bait', 'carrot', 'chuk_sin'],
+  general3: ['pot_hp3', 'pot_hp4', 'pot_mp2', 'pot_mp3', 'stone_w', 'stone_a', 'bait', 'carrot', 'chuk_sin'],
+  general4: ['pot_hp4', 'pot_mp3', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot', 'chuk_sin'],
+  general5: ['pot_hp4', 'pot_hp5', 'pot_mp3', 'pot_mp4', 'stone_w', 'stone_a', 'food_gomtang', 'bait', 'carrot', 'chuk_sin'],
   food3: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3', 'nuruk'],
   food2: ['food_gomtang', 'food_fish', 'food_ssuk', 'pot_hp3', 'nuruk'],
   fish: ['bait'],
@@ -447,6 +448,7 @@ export const SHOPS = {
 const R = (id, station, life, lv, xp, out, ins) => ({ id, station, life, lv, xp, out, in: ins });
 export const RECIPES = [
   R('r_geumjul', 'forge', 'craft', 8, 60, { id: 'geumjul', n: 1 }, [{ id: 'jip', n: 5 }, { id: 'pepper', n: 3 }, { id: 'pine_log', n: 3 }]),
+  R('r_chuk_sin', 'forge', 'craft', 2, 14, { id: 'chuk_sin', n: 3 }, [{ id: 'jip', n: 4 }, { id: 'essence', n: 1 }]),
   R('r_food_fish', 'cook', 'cook', 1, 8, { id: 'food_fish', n: 1 }, [{ tag: 'fish', n: 1 }]),
   R('r_food_ssuk', 'cook', 'cook', 1, 8, { id: 'food_ssuk', n: 1 }, [{ id: 'ssuk', n: 3 }]),
   R('r_pot_hp1', 'cook', 'cook', 1, 6, { id: 'pot_hp1', n: 2 }, [{ id: 'ssuk', n: 2 }]),
@@ -573,7 +575,7 @@ export function starterKit(classId) {
   const kind = Object.keys(WEAPON_KINDS).find((k) => WEAPON_KINDS[k].cls === classId);
   return {
     equipment: { weapon: { id: `w_${kind}_1`, r: 0, e: 0 }, head: null, body: { id: 'a_body_1', r: 0, e: 0 }, feet: null, acc: null },
-    inventory: [{ id: 'pot_hp1', n: 5 }, { id: 'pot_mp1', n: 3 }],
+    inventory: [{ id: 'pot_hp1', n: 5 }, { id: 'pot_mp1', n: 3 }, { id: 'chuk_sin', n: 5 }],
     gold: 50,
   };
 }
