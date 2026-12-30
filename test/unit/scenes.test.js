@@ -42,7 +42,7 @@ function stageOk(st, at) {
   for (const [type, x, z] of st.props || []) { assert.ok(PROPS.has(type), at + ' 기물 ' + type); assert.equal(isWater(...W(x, z)), type === 'flamp', `${at} ${type} 의 자리`); }
 }
 
-test('열두 마당 모두 여는 장면과 닫는 장면이 있고, 등장인물과 몸짓이 실제로 있다', () => {
+test('열다섯 마당 모두 여는 장면과 닫는 장면이 있고, 등장인물과 몸짓이 실제로 있다', () => {
   assert.deepEqual(Object.keys(SCENES).sort(), Object.values(TALES).flatMap((T) => T.ch.map((c) => c.id)).sort());
   assert.ok(ACTORS.size > 15 && PROPS.size > 10 && FACES.size > 8, [ACTORS.size, PROPS.size, FACES.size].join());
   for (const v of all()) {

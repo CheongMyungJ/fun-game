@@ -144,7 +144,7 @@ function options(world, p, foe, at, d, now) {
     if (a.art?.k === 'trap') { fit = d < 10 ? 0.8 : 0; dd = Math.max(1, d * 0.45); }
     // 무당: 꺼진 신불부터 켜고, 다 모이면 큰 신을 부른다. 기는 상대 둘레에 있을 때만 거둔다
     if (a.god) fit *= godsFull(world, p) ? 1.8 : lit(p, a, now) ? 0.6 : 1.25;
-    if (a.art?.k === 'gut') fit = d < 9 && !world.zones.some((z) => z.p === p && z.k === 'gut') ? 1.3 : 0;
+    if (a.art?.k === 'gut') fit = d < 9 && !world.zones.some((z) => z.p === p && z.k === 'gut' && !z.mate) ? 1.3 : 0;
     if (a.art?.k === 'reap') fit = world.zones.filter((z) => z.p === p && z.k === 'pole' && Math.hypot(z.x - at.x, z.z - at.z) < 4).length * 1.1 + (d < 5 ? 0.3 : 0);
     if (a.art?.k === 'doll' && d > 6) fit = 0.4;
     if (!fit) continue;

@@ -144,6 +144,7 @@ export class HomeScene {
       const { k, i, o, n, seed } = h.userData, t = this.t + seed;
       if (k === 'munpagi') waveFlag(o, t);
       else if (k === 'swing') o.rotation.x = swings?.i === i ? swings.a : Math.sin(t * 1.1) * 0.035;
+      else if (k === 'k_ari') { if (h.userData.pet > 0) h.userData.pet -= dt; const w = h.userData.pet > 0 ? h.userData.pet * 0.32 : 0; o.rotation.x = Math.sin(t * (w ? 11 : 1.3)) * (0.03 + w); }
       else if (k === 'k_geumeum') { o.scale.set(1, 1 + Math.sin(t * 2.2) * 0.012, 1); o.rotation.y = Math.sin(t * 0.23) * 0.35; o.rotation.z = h.userData.pet > 0 ? Math.sin(t * 9) * 0.05 : 0; if (h.userData.pet > 0) h.userData.pet -= dt; }
       else {        // 잉어: 연못을 느긋하게 돈다
         const a = t * (0.32 + n * 0.07) * (n ? -1 : 1), rx = 1.05 - n * 0.35, rz = 0.72 - n * 0.2;

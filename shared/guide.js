@@ -93,7 +93,7 @@ export const ACTS = [
       return todo.length ? { k: 'day', t: `오늘 아직 안 한 놀이: ${todo.map((s) => PLAY[s.act].name).join(', ')}`, go } : { k: 'free', t: `볼거리 ${S.sg.s.length}/${SIGHTS.length}`, go };
     } },
   { id: 'mates', lv: 2, cat: 'folk', ic: 'g_mates', c: '#7fd08a', name: '동료', line: '함께 싸우고, 정이 들면 저마다의 이야기를 들려준다',
-    look(S) { const n = MATE_IDS.filter((k) => S.mates?.own?.[k]).length; return n ? { k: 'free', t: n < MATE_IDS.length ? `함께하는 동료 ${n}명 · 다음은 ${MATES[MATE_IDS.find((k) => !S.mates.own[k])].name}` : '네 사람 모두와 함께합니다', go: { panel: 'mates' } } : start(S, ['f1']) || { k: 'new', t: '범골 촌장의 이야기를 따라가면 만납니다', go: { panel: 'mates' } }; } },
+    look(S) { const n = MATE_IDS.filter((k) => S.mates?.own?.[k]).length; return n ? { k: 'free', t: n < MATE_IDS.length ? `함께하는 동료 ${n}명 · 다음은 ${MATES[MATE_IDS.find((k) => !S.mates.own[k])].name}` : '다섯 사람 모두와 함께합니다', go: { panel: 'mates' } } : start(S, ['f1']) || { k: 'new', t: '범골 촌장의 이야기를 따라가면 만납니다', go: { panel: 'mates' } }; } },
   { id: 'chest', lv: 4, cat: 'play', ic: 'g_chest', c: '#e0a860', name: '궤짝 찾기', line: '들판 구석에 숨은 보물 궤짝', look: () => ({ k: 'free', t: '가까운 궤짝으로 데려다줍니다', go: { obj: { type: 'chest' } } }) },
   { id: 'tal', lv: 4, cat: 'fight', ic: 'g_tal', c: '#ff9a5c', name: '부적 그리기', line: '싸우다 말고 시간을 늦춰, 손가락으로 무늬를 긋는다',
     look(S) { if (!S.dos?.tal) return start(S, ['z1', 'z2']) || { k: 'off' }; const nx = PATTERN_IDS.find((k) => PATTERNS[k].lv > S.me.lv); return { k: 'free', t: nx ? `레벨 ${PATTERNS[nx].lv}에 ${josa(`'${PATTERNS[nx].name}'`, '을')} 익힙니다` : '여섯 무늬를 모두 익혔습니다', go: { panel: 'dosul', arg: { tab: 'tal' } } }; } },

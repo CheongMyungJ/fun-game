@@ -18,7 +18,7 @@ import { craftView, costumeMirror } from './craft.js';
 const send = (a, o) => net.send({ t: 'home', a, ...o });
 const WHERE = { in: '방 안', out: '마당', any: '방·마당' };
 const CATS = [['all', '모두', () => true], ['in', '방 안', (f) => f.at !== 'out'], ['out', '마당', (f) => f.at !== 'in'], ['lamp', '등불', (f) => f.lamp], ['do', '쓰는 것', (f) => f.use && f.use !== 'lamp' || f.station]];
-const DOES = { sit: '앉아서 쉴 수 있습니다', play: '만지면 가락을 탑니다', lamp: '켜고 끌 수 있습니다', pet: '쓰다듬을 수 있습니다' };
+const DOES = { sit: '앉아서 쉴 수 있습니다', play: '만지면 가락을 탑니다', lamp: '켜고 끌 수 있습니다', pet: '쓰다듬을 수 있습니다', ring: '흔들면 방울이 웁니다' };
 const STATION = { cook: '집에서 음식을 만들 수 있습니다', sew: '집에서 옷을 지을 수 있습니다', forge: '집에서 장비를 만들 수 있습니다', clay: '집에서 그릇을 빚고 구울 수 있습니다', brew: '집에서 술과 장을 담글 수 있습니다' };
 const WORK = { cook: '음식 만들기', sew: '옷 짓기', forge: '쇠 두드리기', brew: '담그기' };
 

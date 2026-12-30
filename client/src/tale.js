@@ -37,6 +37,7 @@ const NUDGE = {
   bawu: ['나 할 말 있는데. 밥 얘기 아니고.', '됐다! 잠깐 앉아 봐. 얘기 좀 하자.'],
   yeoul: ['…잠깐 시간 있어? 물이 이상한 말을 해.', '끝났어. …잠깐만 여기 있어 줄래?'],
   geumeum: ['할 얘기가 있어. 귀 좀 빌리지.', '끝났군. 잠깐 얘기 좀 하지.'],
+  ari: ['손님, 저기… 이건 복채 안 받는 얘긴데요. 들어 줄래요?', '다 됐다! 손님, 잠깐만요. 할 말이 있어요.'],
 };
 const L = (cls, look, name) => ({ make: () => createCharacter({ classId: cls, look, seed: strHash(name) }), name });
 const N = (npc, name) => ({ make: () => createCharacter({ npcLook: npc, seed: strHash(name) }), name });
@@ -195,7 +196,7 @@ export class Tale {
     const id = MATES[k] && k;
     if (id) return { make: () => createCharacter({ classId: MATES[id].cls, look: wornLook(id, state.mates.own[id]), seed: strHash(MATES[id].name) }), name: MATES[id].name };
     return {
-      choseung: L(CHOSEUNG.cls, CHOSEUNG.lk.split('.').map((v, i) => (i === 2 ? 'x' : v)).join('.'), CHOSEUNG.name), jangbaek: N('warrior', '두령 장백'), noeul: N('ferry', '뱃사공 노을'), chief: N('elder', '촌장'), manseok: N('trader', '객주 만석'),
+      choseung: L(CHOSEUNG.cls, CHOSEUNG.lk.split('.').map((v, i) => (i === 2 ? 'x' : v)).join('.'), CHOSEUNG.name), jangbaek: N('warrior', '두령 장백'), noeul: N('ferry', '뱃사공 노을'), chief: N('elder', '촌장'), manseok: N('trader', '객주 만석'), yeonhwa: N('shaman', '무녀 연화'),
       wolf: B('wolf', '붉은 끈'), pup1: B('wolf', '새끼 늑대', { red: false, scale: 0.44 }), pup2: B('wolf', '새끼 늑대', { red: false, scale: 0.4 }), pup3: B('wolf', '새끼 늑대', { red: false, scale: 0.36 }),
       yacha: { make: () => createMonster('yacha'), name: '외뿔 야차', need: 'yacha', fat: 0.8 },
       dokkaebi: { make: () => createMonster('dokkaebi'), name: '꺼벙이 도깨비', need: 'dokkaebi', fat: 0.6 },
@@ -206,7 +207,7 @@ export class Tale {
   async _stage(st, soft) {
     const g = this.game, me = g.ents.me, key = this.key;
     const { EXTRAS } = await import('./taletext.js');
-    for (const [k, [cls, look, name]] of Object.entries(EXTRAS)) (this.extra ||= {})[k] ||= L(cls, look, name);
+    for (const [k, [cls, look, name, ghost]] of Object.entries(EXTRAS)) (this.extra ||= {})[k] ||= { ...L(cls, look, name), ghost: !!ghost };
     this._clear(); g.scatter?.setClear({ x: st.at[0], z: st.at[1], r: st.open ?? 8.5 }); g.grass?.setTrim(true); this.set = { r: 0, day: 0.36, sky: 'clear', ...st }; this.speaker = this.heard = ''; this.shot = null;
     const need = new Set(Object.keys(st.cast).map((k) => this._actor(k)?.need).filter(Boolean)); await Promise.all([...need].map(whenMonster)); if (this.key !== key) return;
     for (const [k, [x, z, turn = 0, how]] of Object.entries(st.cast)) {

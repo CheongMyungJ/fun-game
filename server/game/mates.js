@@ -1,7 +1,7 @@
 // 동료: 주인을 따라다니며 함께 싸우는 사람. 자료와 말은 shared/mates.js
 //   p.mates 저장되는 것, p.band 지금 곁에 나와 있는 동료들(pawns.js 의 'e' 이면서 mate 가 있다)
 //   동료가 준 피해와 잡은 몬스터는 모두 주인의 것으로 친다. 가만히 있는 몬스터는 건드리지 않는다
-import { MATES, MATE_IDS, MATE, BOND, BOND_AT, BOND_MAX, GIFT, GIFT_ITEMS, bondRank, giftValue, mateKit, mateSeats } from '../../shared/mates.js';
+import { MATES, MATE_IDS, MATE, ARTS, BOND, BOND_AT, BOND_MAX, GIFT, GIFT_ITEMS, bondRank, giftValue, mateKit, mateSeats } from '../../shared/mates.js';
 import { AFTER, cleanTale, taleEnd, wornLook, lookHas } from '../../shared/matestory.js';
 import { CLASSES } from '../../shared/classes.js';
 import { ITEMS } from '../../shared/items.js';
@@ -29,6 +29,7 @@ import { recalc } from './player.js';
 import { countItem, removeItem } from './inventory.js';
 import { rideSpeed } from './horse.js';
 import { gridOf, onTop } from './aoi.js';
+import { addZone } from './arts.js';
 import { jineHurt } from './jine.js';
 import { r2, clamp, normAngle } from './util.js';
 
@@ -422,6 +423,32 @@ function tryHeal(world, e, now, s) {
   return true;
 }
 
+// 굿판: 주인이 싸우는 자리에 편다. 안에 있는 우리 편은 공격력이 오른다(godarts.js). 폈으면 true
+function tryGut(world, e, m, now) {
+  const p = e.p;
+  if (p.dead || dist(p, m) > 15 || !(m.def.boss || m.def.elite) && e.list.length < 2 && m.hp < m.mhp * 0.6) return false;
+  const a = buildAction(e.classId, 'mu_gut', null);
+  cast(world, e, a, m, now);
+  const seq = e.seq, d = dist(p, m) || 1, k = Math.min(2, d * 0.4) / d, G = ARTS.gut;
+  world.schedule(now + 260, () => { if (!e.gone && !e.dead && e.seq === seq && !p.gone && !p.dead) addZone(world, p, { k: 'gut', rad: G.rad, dur: G.dur, atk: G.atk(e.rank) }, p.x + (m.x - p.x) * k, p.z + (m.z - p.z) * k, 0, { mate: e }); });
+  return true;
+}
+// 살 날리기: 맞은 적은 한동안 누구에게나 더 아프게 맞는다. 이미 더 크게 약해져 있으면 아껴 둔다. 날렸으면 true
+function trySal(world, e, m, now) {
+  const A = ARTS.sal, pct = A.weak(e.rank);
+  if (m.orb || now < m.weakUntil && m.weakPct >= pct || !(m.def.boss || m.def.elite || m.jine) && m.hp < m.mhp * 0.6) return false;
+  const seq = ++e.seq;
+  e.busyUntil = now + 800; e.going = false;
+  halt(world, e, Math.atan2(m.x - e.x, m.z - e.z));
+  world.sendNear(e, { t: 'mateSal', id: e.id, to: m.id, dur: A.dur });
+  world.schedule(now + 460, () => {
+    if (e.gone || e.dead || e.seq !== seq || m.dead || world.now < m.weakUntil && m.weakPct >= pct) return;
+    m.weakUntil = world.now + A.dur * 1000; m.weakPct = pct;
+  });
+  return true;
+}
+const TRY = { gut: tryGut, sal: trySal };
+
 // 예고된 공격의 자리에 서 있으면 터지기 직전에 몸을 뺀다
 function tryDodge(world, e, now, list) {
   if (now < e.dodgeAt) return false;
@@ -478,7 +505,9 @@ function fight(world, e, m, list, now, dt) {
     if (now < (e.cds[s.k] || 0) || s.k === 'heal' || gap > s.far) continue;
     if (s.crowd && !(m.def.boss || m.def.elite) && list.filter((o) => dist(o, m) < 4).length < s.crowd) continue;
     if (s.taunt && !list.some((o) => o.target !== e.id && dist(o, e) < 4.5)) continue;
+    if (TRY[s.k] && !TRY[s.k](world, e, m, now)) continue;
     e.cds[s.k] = now + s.cd * 1000 * (0.9 + Math.random() * 0.25);
+    if (TRY[s.k]) return;
     if (s.taunt) e.tauntUntil = now + 900;
     return cast(world, e, buildAction(e.classId, s.k, null), m, now);
   }

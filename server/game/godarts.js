@@ -24,7 +24,7 @@ export function godCalled(world, p, a, r, gx, gz) {
     if (!l.includes(a.god)) p.gods = { l: [...l, a.god], until: now + LIGHT.sec * 1000 }; else p.gods.until = now + LIGHT.sec * 1000;
   }
   tellGods(world, p);
-  const zn = world.zones.find((z) => z.k === 'gut' && z.p === p && now >= z.from && now < z.until && Math.hypot(p.x - z.x, p.z - z.z) < z.art.rad);
+  const zn = world.zones.find((z) => z.k === 'gut' && z.p === p && !z.mate && now >= z.from && now < z.until && Math.hypot(p.x - z.x, p.z - z.z) < z.art.rad);
   if (!zn) return;
   // 신은 처음 내려온 자리에 다시 내려온다
   const x = gx ?? p.x + Math.sin(r) * (a.move?.dist || 0), z = gz ?? p.z + Math.cos(r) * (a.move?.dist || 0), wait = 0.6;
@@ -42,7 +42,7 @@ export function castGodArt(world, p, a, r, gx, gz, seq) {
       world.sendNear(p, { t: 'art', id: p.id, k: 'doll', n: 1, until: p.doll.until });
       return true;
     case 'gut':
-      world.schedule(now + 260, () => { if (cutOff(p, seq)) return; for (const z of world.zones.filter((o) => o.p === p && o.k === 'gut')) endZone(world, z, 0); addZone(world, p, art, p.x, p.z); });
+      world.schedule(now + 260, () => { if (cutOff(p, seq)) return; for (const z of world.zones.filter((o) => o.p === p && o.k === 'gut' && !o.mate)) endZone(world, z, 0); addZone(world, p, art, p.x, p.z); });
       return true;
     case 'pole':
       world.schedule(now + 400, () => {
@@ -71,10 +71,15 @@ export const JIN_MAX = 26;
 export function updateGodZone(world, zn, now) {
   const { p, art } = zn;
   if (zn.k === 'gut') {
-    if (now >= zn.until || p.dead) { endZone(world, zn, 0); return true; }
+    const e = zn.mate;      // 동료 아리가 편 굿판
+    if (now >= zn.until || p.dead || e && (e.gone || e.dead)) { endZone(world, zn, 0); return true; }
     if (now < zn.next) return true;
     zn.next = now + 700;
-    for (const q of friendsNear(world, p, zn.x, zn.z, art.rad)) addBuff(world, q, { id: 'gut', name: '굿판', atk: art.atk }, 1.5);
+    for (const q of friendsNear(world, p, zn.x, zn.z, art.rad)) {
+      if (e && q.buffs.some((b) => (b.id === 'gut' || b.id === 'mgut' && b.atk > art.atk) && now < b.until)) continue;      // 더 센 굿판에 이미 들어 있다
+      if (!e) q.buffs = q.buffs.filter((b) => b.id !== 'mgut');
+      addBuff(world, q, { id: e ? 'mgut' : 'gut', name: e ? '아리의 굿판' : '굿판', atk: art.atk }, 1.5);
+    }
     return true;
   }
   if (zn.k !== 'pole') return false;

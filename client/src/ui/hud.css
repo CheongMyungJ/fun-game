@@ -54,7 +54,7 @@
 .plate.p-mon.mad .pl-name { color: #ff7a63; } .plate.p-mon.mad .pl-name::before { content: '날뜀 '; color: #ffb3a4; font-size: 9.5px; }
 .plate.p-ally { color: #b9f7cd; } .plate.p-ally .pl-hp { width: 74px; height: 5px; } .plate.p-ally .pl-hp i { background: var(--good); }
 .plate.p-mate .pl-name { font-weight: 700; } .plate.p-mate:not(.mine) { opacity: 0.8; } .plate.p-mate .pl-hp { width: 60px; } .plate.p-mate:has(.pl-say) { z-index: 4; opacity: 1; }
-.pl-say { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); width: max-content; max-width: 200px; padding: 5px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1b2430; font-size: 12px; font-weight: 600; line-height: 1.4; text-shadow: none; word-break: keep-all; box-shadow: 0 2px 8px rgba(6, 10, 16, 0.3); animation: sayin 0.2s ease-out; }
+.pl-say { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); width: max-content; max-width: 200px; padding: 5px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1b2430; font-size: 12px; font-weight: 600; line-height: 1.4; text-shadow: none; white-space: normal; text-align: center; word-break: keep-all; box-shadow: 0 2px 8px rgba(6, 10, 16, 0.3); animation: sayin 0.2s ease-out; }
 .pl-say::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: rgba(255, 255, 255, 0.95); border-bottom: 0; }
 .plate .pl-ti { font-size: 10px; font-weight: 600; color: var(--gold); line-height: 1.15; } .plate .pl-ti:empty { display: none; }
 .plate .pl-gn { font-size: 10px; font-weight: 500; color: #d5dbe4; line-height: 1.15; } .plate .pl-gn:empty { display: none; }

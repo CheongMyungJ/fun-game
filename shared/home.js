@@ -29,7 +29,7 @@ export const cozyRank = (v) => { let r = 0; while (r + 1 < COZY.length && v >= C
 
 // ---------------------------------------------------------------- 가구
 // at: 'in' 방 안, 'out' 마당, 'any' 어디나.  w·d 차지하는 너비와 깊이(m), c 아늑함, lv 필요한 제작 레벨
-// soft 밟고 다닌다(1 바닥에 까는 것, 2 그 위에 놓는 방석과 이부자리. 층이 다르면 겹쳐도 된다), lamp 밤에 빛난다, sit 앉는 높이, use 만지면 하는 일('sit' | 'play' | 'lamp' | 'pet'), station 집에서 쓰는 작업대, from 만들 수 없고 얻기만 한다
+// soft 밟고 다닌다(1 바닥에 까는 것, 2 그 위에 놓는 방석과 이부자리. 층이 다르면 겹쳐도 된다), lamp 밤에 빛난다, sit 앉는 높이, use 만지면 하는 일('sit' | 'play' | 'lamp' | 'pet' | 'ring'), station 집에서 쓰는 작업대, from 만들 수 없고 얻기만 한다
 export const FURN = {};
 const F = (id, name, at, w, d, c, lv, gold, mats, o = {}) => { FURN[id] = { id, name, at, w, d, c, lv, gold, mats, ...o }; };
 F('bedding', '이부자리', 'in', 2.2, 1.3, 6, 1, 60, { boar_hide: 4, ssuk: 8 }, { use: 'sit', sit: 0.2, soft: 2, desc: '폭신한 솜이불과 베개.' });
@@ -84,6 +84,7 @@ F('k_sol', '솔이의 솔방울 바구니', 'any', 0.8, 0.8, 8, 0, 0, null, { fr
 F('k_bawu', '바우의 통나무 의자', 'any', 0.9, 0.9, 8, 0, 0, null, { from: 'bawu', use: 'sit', sit: 0.42, desc: '바우가 앉아도 부서지지 않는다.' });
 F('k_yeoul', '여울의 물그릇 등', 'any', 0.7, 0.7, 8, 0, 0, null, { from: 'yeoul', lamp: 0.9, use: 'lamp', cold: 1, desc: '물 위에 작은 등불이 떠 있다.' });
 F('k_geumeum', '그믐이 데려온 고양이', 'any', 0.8, 0.8, 8, 0, 0, null, { from: 'geumeum', use: 'pet', desc: '훔친 것이 아니라 따라온 것이라고 우긴다.' });
+F('k_ari', '아리의 방울 걸이', 'any', 0.8, 0.8, 8, 0, 0, null, { from: 'ari', use: 'ring', desc: '바람이 없는 날에도 가끔 혼자 운다. 아리는 자기가 안 그랬다고 한다.' });
 F('byeong', '작은 그림 병풍', 'in', 2.8, 0.6, 16, 0, 0, null, { fromText: '병풍 도장 여섯', desc: '쥐와 먹 장수와 등불이 폭마다 산다. 밤에는 자리를 조금씩 바꾼다.' });
 F('haepan', '해돋이 가리개', 'in', 1.8, 0.5, 14, 0, 0, null, { fromText: '새해 해맞이 잔치', lamp: 0.6, desc: '바다 위로 첫 해가 떠오르는 한 폭. 보고 있으면 이마가 따뜻하다.' });
 F('yutsang', '윷판 상', 'in', 1.1, 0.9, 12, 0, 0, null, { fromText: '설날 잔치', desc: '한 판 벌여 놓고 손님을 기다린다.' });
@@ -152,6 +153,7 @@ export const JOBS = {
   ore: { name: '광석 캐기', best: 'bawu', life: 'gather', items: [['iron_ore', 1, 5], ['copper_ore', 4, 3], ['jade', 7, 0.7]], say: '곡괭이를 메고 굴로 갔습니다.' },
   fish: { name: '낚시', best: 'yeoul', life: 'fish', items: [['crucian', 1, 5], ['carp', 1, 3], ['mackerel', 3, 3], ['seabream', 5, 2]], say: '낚싯대를 들고 물가로 갔습니다.' },
   trade: { name: '봇짐장수', best: 'geumeum', life: 'trade', items: null, say: '봇짐을 지고 장터로 갔습니다.' },
+  gosa: { name: '고사', best: 'ari', life: 'gather', items: [['ssal', 1, 5], ['kong', 1, 3], ['pumpkin', 3, 3], ['yeongji', 6, 1.2]], say: '방울을 들고 이웃 마을 고사를 지내 주러 갔습니다.' },
 };
 export const JOB_IDS = Object.keys(JOBS);
 export const JOB_HOURS = [1, 4, 8];

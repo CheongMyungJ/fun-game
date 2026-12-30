@@ -24,7 +24,7 @@ import { Hud } from './ui/hud.js';
 import { Sfx } from './sfx.js';
 import { Music } from './music.js';
 import { moodOf } from './music/where.js';
-import { playMend, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, playCold, cancelMonsterAttack } from './combatfx.js';
+import { playMend, playSal, playAction, playMonsterAttack, playMonsterProjectiles, playHit, playDeath, playLevelUp, playDodge, playHazard, playForm, clearHazards, playEvade, playBroken, playPhase, playPerk, playCold, cancelMonsterAttack } from './combatfx.js';
 import { untilContact } from './impact.js';
 import { playPull, makeCrow } from './reedfx.js';
 import { playBolt, playPop, darkness } from './mirifx.js';
@@ -464,6 +464,7 @@ export class Game {
     // 동료의 말과 약손
     net.on('mateSay', (m) => E.say(E.get(m.id), m.txt));
     net.on('mateHeal', (m) => { const ent = E.get(m.id), to = E.get(m.to); if (ent) playMend(this, ent, to); });
+    net.on('mateSal', (m) => { const ent = E.get(m.id), to = E.get(m.to); if (ent && to) playSal(this, ent, to, m.dur); });
     net.on('matk', (m) => { const ent = E.get(m.id); if (!ent || ent.kind !== 'm') return; if (ent.def.ghost) this.dun.titan?.attack(ent, m); else playMonsterAttack(this, ent, m); });
     net.on('proj', (m) => playMonsterProjectiles(this, E.get(m.id), m));
     net.on('haz', (m) => playHazard(this, E.get(m.id), m));

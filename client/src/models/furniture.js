@@ -387,6 +387,12 @@ const MAKE = {
     P.cyl('#f8f2e4', 0.09, 0.06, 0.05, 10, 0.02, 0.31, 0.02); P.K.Lm.cone(0.04, 0.12, 7, '#ffd07a', { pos: P.p(0.02, 0.4, 0.02), color2: '#ffffff' }); for (const [x, z] of [[-0.14, 0.1], [0.13, -0.12]]) P.K.D.orb(0.05, '#ffc8dc', { pos: P.p(x, 0.295, z), scale: [1, 0.3, 1] }, 6, 4);
   },
   k_geumeum(P) { P.cyl('#8a5a9a', 0.36, 0.33, 0.1, 16, 0, 0.05, 0); P.cyl('#b98acc', 0.29, 0.29, 0.04, 16, 0, 0.11, 0); },
+  k_ari(P) {
+    const w = '#a8323a', d = '#7a2430';
+    for (const s of [1, -1]) { P.box(w, 0.06, 0.98, 0.06, s * 0.34, 0.53, 0); P.box(d, 0.09, 0.07, 0.42, s * 0.34, 0.035, 0); P.B.tube(P.p(s * 0.34, 0.36, 0), P.p(s * 0.34, 0.05, 0.17), 0.022, 0.022, 5, d); P.orb(C.gold, 0.042, s * 0.34, 1.05, 0, null, 8, 6); }
+    P.box(w, 0.86, 0.065, 0.075, 0, 0.96, 0); P.box(d, 0.66, 0.04, 0.05, 0, 0.2, 0);
+    ['#e8503a', '#3a6ad0', '#f6d040', '#f4f1e8', '#2f9a7c'].forEach((c, i) => { for (const s of [1, -1]) P.det(c, 0.026, 0.4 - i * 0.03, 0.01, s * (0.3 - i * 0.012), 0.74 + i * 0.015, 0.045 + i * 0.004, [0, 0, s * (0.05 + i * 0.05)]); });
+  },
 };
 
 // 따로 움직이는 부분: 그네의 줄과 발판(원점 = 매단 자리), 고양이, 잉어
@@ -399,6 +405,10 @@ const MOVE = {
     for (const s of [1, -1]) { P.B.cone(0.055, 0.1, 5, f, { pos: P.p(s * 0.085, 0.65, 0.04), rot: [0, 0, -s * 0.25] }); P.K.D.orb(0.03, '#f4d24a', { pos: P.p(s * 0.058, 0.535, 0.177), scale: [1, 1, 0.5] }, 8, 6); P.K.D.orb(0.013, '#16141a', { pos: P.p(s * 0.058, 0.535, 0.193), scale: [0.7, 1.5, 0.5] }, 6, 5); P.orb(w, 0.05, s * 0.08, 0.15, 0.17, [0.9, 0.7, 1.3], 7, 5); }
     P.K.D.orb(0.013, '#f08a9a', { pos: P.p(0, 0.495, 0.212) }, 6, 4); P.cyl('#d2452e', 0.1, 0.1, 0.025, 12, 0, 0.415, 0.05); P.orb(C.gold, 0.026, 0, 0.395, 0.155, null, 7, 5);
     let p = null; for (let i = 0; i < 8; i++) { const a = i * 0.32, q = P.p(Math.sin(a + 2.7) * 0.25, 0.15 + i * 0.004, Math.cos(a + 2.7) * 0.25); if (p) P.B.tube(p, q, 0.036, 0.034, 6, i > 5 ? w : f); p = q; }
+  },
+  k_ari(P) {      // 매단 방울 일곱(원점 = 가로대)
+    P.B.tube(P.p(-0.24, 0, 0), P.p(0, -0.05, 0), 0.012, 0.012, 5, '#d2452e'); P.B.tube(P.p(0, -0.05, 0), P.p(0.24, 0, 0), 0.012, 0.012, 5, '#d2452e');
+    for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.075, y = -0.17 - (3 - Math.abs(i - 3)) * 0.05; P.B.tube(P.p(x, -0.02, 0), P.p(x, y + 0.04, 0), 0.006, 0.006, 4, '#d2452e'); P.orb('#ffd76a', 0.046, x, y, 0, [1, 1.08, 1], 10, 8); P.det('#8a5a1a', 0.05, 0.009, 0.05, x, y - 0.022, 0); }
   },
   pond(P) {
     P.B.orb(0.13, '#f4774a', { scale: [0.5, 0.34, 1.35], color2: '#ffb48a' }, 10, 6); P.B.orb(0.06, '#fff4ea', { pos: [0, 0.028, 0.05], scale: [0.7, 0.4, 1] }, 7, 4);
@@ -447,7 +457,7 @@ export function createFurniture(kind) {
 export function createMove(kind) {
   if (kind === 'munpagi') return furnFlag();
   const m = makeGroup(furnGeo(kind).move, kind + '_move');
-  if (kind === 'swing') m.position.y = PIVOT;
+  if (kind === 'swing') m.position.y = PIVOT; else if (kind === 'k_ari') m.position.y = 0.94;
   if (kind === 'pond') m.position.set(0.6, 0.06, 0.2);
   return m;
 }

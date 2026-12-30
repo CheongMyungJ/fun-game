@@ -31,8 +31,9 @@ const SAY = {
   bawu: ['장작은 내가 패 뒀다.', '지붕이 튼튼하군. 좋은 집이야.', '밥은 먹었나?', '담이 낮아서… 내가 서 있으면 되겠지.', '마루가 삐걱거리면 말해라. 고쳐 놓으마.'],
   yeoul: ['찻물이 막 끓었어요.', '이 집은 물소리가 멀리서 들려 좋네요.', '텃밭의 싹이 어제보다 한 뼘 컸어요.', '오늘 밤은 달이 마루까지 들어오겠어요.', '아픈 데는 없지요? 손 좀 줘 봐요.'],
   geumeum: ['문은 잠가 뒀어. 버릇이라.', '지붕이 제일 편한 자리야.', '고양이? 나는 모르는 일이야.', '…이런 집에서 자 보는 건 오랜만이네.', '발소리 듣고 넌 줄 알았어.'],
+  ari: ['이 집 터가 좋네요! 신령님은 아니고 제 생각이요.', '부뚜막에 호박죽 올려 뒀어요. 반은 제 거예요.', '마당이 넓으니까 굿 한판 벌여도 되겠어요.', '방울 걸이 만지면 소리 나요. 만져 봐요, 얼른!', '손님이라고 부르니까 이상한가? 여긴 손님 집인데.'],
 };
-const NIGHT_SAY = ['이제 그만 자자.', '등불은 끄고 자.', '오늘 하루도 고생했어.'];
+const NIGHT_SAY = ['이제 그만 자자.', '등불은 끄고 자.', '오늘 하루도 고생했어.'], NIGHT_OF = { ari: ['밤에는 방울을 천으로 싸 둬요. 이웃도 자야죠.', '좋은 꿈 꾸세요! 안 좋으면 제가 풀어 드릴게요.'] };
 
 export class Home {
   constructor(game) {
@@ -152,7 +153,7 @@ export class Home {
       const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - hw), Math.max(0, Math.abs(dx * s + dz * c) - hd));
       if (d > 1.15) return;
       const W = f.station ? { cook: ['음식 만들기', 'pot'], sew: ['옷 짓기', 'needle'], forge: ['쇠 두드리기', 'anvil'], clay: ['그릇 빚기', 'pot'], brew: ['담그기', 'pot'] }[f.station]
-        : f.use === 'lamp' ? [this.dark.has(it.slice(0, 3).join('|')) ? '등 켜기' : '등 끄기', 'lantern'] : { sit: [it[0] === 'swing' ? '그네 타기' : '앉기', 'sit'], play: ['거문고 타기', 'note'], pet: ['쓰다듬기', 'heart'] }[f.use];
+        : f.use === 'lamp' ? [this.dark.has(it.slice(0, 3).join('|')) ? '등 켜기' : '등 끄기', 'lantern'] : { sit: [it[0] === 'swing' ? '그네 타기' : '앉기', 'sit'], play: ['거문고 타기', 'note'], pet: ['쓰다듬기', 'heart'], ring: ['방울 흔들기', 'note'] }[f.use];
       add(d + 0.25 + (f.use === 'lamp' ? 0.3 : 0), { act: 'furn', i, k: it[0], label: W[0], icon: W[1] });
     });
     return best;
@@ -192,6 +193,7 @@ export class Home {
     if (f.station) { g.input.reset(); face(item[1], item[2]); openPanel('home', { tab: 'work', station: f.station }); return; }
     if (f.use === 'lamp') { const k = item.slice(0, 3).join('|'); if (!this.dark.delete(k)) this.dark.add(k); g.sfx.play(this.dark.has(k) ? 'snuff' : 'ignite'); this.show(); g.player._itKey = null; return; }
     if (f.use === 'pet') { face(item[1], item[2]); g.ents.me.model.play('gather', 1); g.sfx.play('purr'); this._glint([item[1], item[2]], '#ffb0c8', 8, 0.9); for (const h of this.scene.moves) if (h.userData.i === it.i) h.userData.pet = 2.5; return; }
+    if (f.use === 'ring') { face(item[1], item[2]); g.ents.me.model.play('gather', 1); g.sfx.play('mbellRun'); this._glint([item[1], item[2]], '#ffe08a', 8, 1); for (const h of this.scene.moves) if (h.userData.i === it.i) h.userData.pet = 1.6; return; }
     this._sit(it.i, item, f);
   }
 
@@ -243,7 +245,7 @@ export class Home {
       const [id, lk] = d, m = createCharacter({ classId: MATES[id].cls, look: lk, seed: strHash(MATES[id].name) });
       m._weaponHidden = true; for (const w of m.weaponMeshes) w.visible = false;
       const p = this._spot() || { x: rand(-5, 5), z: rand(2, 8) };
-      a = { key, kind: 'mate', id, model: m, x: p.x, z: p.z, r: rand(-3, 3), v: 0, wait: rand(0.5, 3), to: null, path: [], sp: { sol: 1.7, bawu: 1.3, yeoul: 1.35, geumeum: 1.55 }[id] || 1.5, height: m.height || 1.8 };
+      a = { key, kind: 'mate', id, model: m, x: p.x, z: p.z, r: rand(-3, 3), v: 0, wait: rand(0.5, 3), to: null, path: [], sp: { sol: 1.7, bawu: 1.3, yeoul: 1.35, geumeum: 1.55, ari: 1.6 }[id] || 1.5, height: m.height || 1.8 };
       m.inWorld = true;
     } else {
       const [look, name, i] = d, [coat, tack] = look.split('.'), m = createHorse(coat, Number(tack) || 1);
@@ -294,7 +296,7 @@ export class Home {
     if (it && !FURN[it[0]].soft) { const b = boxOf(it), p = pushOut([b[0] + Math.sin(b[4]) * (b[3] + 0.5), b[1] + Math.cos(b[4]) * (b[3] + 0.5)], 0.4, this.boxes); a.x = p[0]; a.z = p[1]; }
   }
 
-  _line(a) { const night = this.game.world.night > 0.6; return night && Math.random() < 0.4 ? pick(NIGHT_SAY) : pick(SAY[a.id] || NIGHT_SAY); }
+  _line(a) { const night = this.game.world.night > 0.6; return night && Math.random() < 0.4 ? pick(NIGHT_OF[a.id] || NIGHT_SAY) : pick(SAY[a.id] || NIGHT_SAY); }
   _talk(a, txt) {
     a.bubble?.remove();
     const el = document.createElement('div');

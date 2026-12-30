@@ -873,6 +873,22 @@ export function playMend(game, ent, to) {
   });
 }
 
+// 아리의 살 날리기: 붉은 살이 날아가 박히고, 풀릴 때까지 맞은 적의 둘레에 붉은 고리가 뛴다
+export function playSal(game, ent, to, dur) {
+  const { fx, ents, sfx } = game, c = '#ff5a8c', near = () => ents.me && Math.hypot(to.x - ents.me.x, to.z - ents.me.z) < 30;
+  ent.r = ent.tr = Math.atan2(to.x - ent.x, to.z - ent.z);
+  ent.model.play?.('castFwd', 0.8);
+  fx.charge(ent.x + Math.sin(ent.r) * 0.5, ent.y + 1.4, ent.z + Math.cos(ent.r) * 0.5, 0.34, { color: c, rad: 1.2 });
+  ents.schedule(ent, 0.36, () => {
+    if (!to.group || to.dead) return;
+    const R = (to.radius || 0.6) + 0.5, h = (to.height || 1.8) * 0.55;
+    fx.arcBolt(ent.x, ent.y + 1.4, ent.z, to.x, to.y + h, to.z, { color: c, width: 0.4, life: 0.32 });
+    if (near()) sfx.play('mbell', { rate: 0.8 });
+    ents.schedule(to, 0.1, () => { fx.ringBB(to.x, to.y + h, to.z, { color: c, size: R * 2.2, life: 0.26 }); fx.shards(to.x, to.y + h, to.z, { color: c, color2: '#ffd0e0', n: 9, speed: 4.5, size: 0.18, gravity: 5, life: 0.6 }); });
+    for (let i = 0; i < Math.floor(dur); i++) ents.schedule(to, 0.5 + i, () => { if (!to.dead) { fx.ring(to.x, to.z, { rad: R + 0.35, color: c, life: 0.6, width: 0.5, teeth: 9 }); fx.glints(to.x, to.y + h, to.z, { color: c, n: 3, rad: R * 0.8, life: 0.7, size: 0.34, rise: -0.8 }); } });
+  });
+}
+
 // 채집·낚시 성공: 반짝이는 별
 export function playSparkle(game, x, y, z, color = '#fff3b0') {
   const P = game.fx;

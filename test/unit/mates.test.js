@@ -1,7 +1,7 @@
 // 동료: 자료가 맞는지, 어디에 몇이 따라오는지, 함께 싸우고 쓰러지고 정이 드는지
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MATES, MATE_IDS, BOND, BOND_AT, BOND_MAX, BOND_GIVES, BOND_NAMES, GIFT, GIFT_ITEMS, MATE, bondRank, bondNext, giftValue, mateKit, mateLook, mateSeats } from '../../shared/mates.js';
+import { MATES, MATE_IDS, ARTS, BOND, BOND_AT, BOND_MAX, BOND_GIVES, BOND_NAMES, GIFT, GIFT_ITEMS, MATE, bondRank, bondNext, giftValue, mateKit, mateLook, mateSeats } from '../../shared/mates.js';
 import { CLASSES, SKILLS } from '../../shared/classes.js';
 import { QUEST_BY_ID, QUESTS } from '../../shared/quests.js';
 import { ITEMS, RECIPES } from '../../shared/items.js';
@@ -11,6 +11,7 @@ import { DUNGEON } from '../../shared/dungeons.js';
 import { sanitizeMates, joinMate } from '../../server/game/mates.js';
 import { killMonster } from '../../server/game/monsters.js';
 import { hurtPawn } from '../../server/game/pawns.js';
+import { addBuff } from '../../server/game/player.js';
 import { roomPos } from '../../shared/dungeons.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { Sim } from '../sim.js';
@@ -21,22 +22,22 @@ const calm = (m, hp) => { m.atkReady = m.atkReady.map(() => Infinity); if (hp) m
 const clean = (s) => assert.deepEqual(s.errors.filter((e) => /동료|mates|TypeError|ReferenceError/.test(e)), []);
 
 test('동료 자료: 생김새, 기술, 말, 임무가 모두 이어져 있다', () => {
-  assert.equal(new Set(MATE_IDS.map((id) => MATES[id].cls)).size, 4, '네 직업이 고루 있다');
+  assert.equal(new Set(MATE_IDS.map((id) => MATES[id].cls)).size, 5, '다섯 직업이 고루 있다');
   for (const id of MATE_IDS) {
     const d = MATES[id], q = QUEST_BY_ID[d.quest];
     assert.ok(CLASSES[d.cls]); assert.equal(q.reward.mate, id); assert.equal(d.story.length, BOND_MAX);
     for (const lk of d.look) { const L = parseLook(lk); assert.ok(L.body && L.weapon, id + ' 차림'); assert.ok(L.fc, id + ' 얼굴'); }
     assert.notEqual(d.look[0], d.look[1]);
-    for (const k of d.kit) assert.ok(k.k === 'heal' || CLASSES[d.cls].skills.includes(k.k) || CLASSES[d.cls].ult === k.k, `${id} 기술 ${k.k}`);
+    for (const k of d.kit) assert.ok(ARTS[k.k] || CLASSES[d.cls].skills.includes(k.k) || CLASSES[d.cls].ult === k.k, `${id} 기술 ${k.k}`);
     assert.ok(mateKit(id, 1).length >= 1 && mateKit(id, 3).length > mateKit(id, 2).length, id + ' 3단계에 새 기술');
     for (const k of ['join', 'fight', 'strong', 'kill', 'hurt', 'down', 'rise', 'ownerDown', 'warn', 'dungeon', 'boss', 'ride', 'rain', 'snow', 'fog', 'night', 'town', 'idle', 'like', 'gift', 'up'])
       assert.ok(d.say[k]?.length && d.say[k].every((t) => t.length <= 40), `${id} 말 ${k}`);
     const [coat, tack] = d.horse.split('.'); assert.ok(COATS[coat] && ['1', '2', '3'].includes(tack), id + ' 말');
     assert.ok(GIFT_ITEMS.includes(d.like)); assert.equal(giftValue(id, d.like), GIFT.like);
   }
-  assert.equal(new Set(MATE_IDS.map((id) => MATES[id].like)).size, 4, '좋아하는 음식이 서로 다르다');
+  assert.equal(new Set(MATE_IDS.map((id) => MATES[id].like)).size, 5, '좋아하는 음식이 서로 다르다');
   for (const f of GIFT_ITEMS) assert.ok(ITEMS[f] && RECIPES.some((r) => r.out.id === f), f + ' 는 만들 수 있다');
-  assert.equal(QUESTS.filter((q) => q.reward.mate).length, 4);
+  assert.equal(QUESTS.filter((q) => q.reward.mate).length, 5);
   assert.ok(BOND_NAMES.length === BOND_MAX && BOND_GIVES.length === BOND_MAX && BOND_AT.length === BOND_MAX);
   assert.deepEqual([bondRank(0), bondRank(79.9), bondRank(80), bondRank(1e9)], [1, 1, 2, 5]);
   assert.deepEqual(bondNext(100), [20, 220]); assert.equal(bondNext(BOND_AT.at(-1)), null);
@@ -103,6 +104,34 @@ test('여울은 다친 주인을 고쳐 준다', () => {
   const s = new Sim(), p = s.join('swordsman', 14, [X, Z], own(['yeoul', 900])); s.mob('boar', X, Z + 25);
   p.hp = p.stats.mhp * 0.3; const hp = p.hp; s.run(4);
   assert.ok(p.out.some((x) => x.t === 'mateHeal' && x.to === p.id)); assert.ok(p.hp > hp + p.stats.mhp * 0.05); clean(s);
+});
+
+test('아리의 굿판: 안에 선 우리 편의 공격력이 오르고, 내 굿판이 있으면 겹치지 않는다', () => {
+  const s = new Sim(), p = s.join('swordsman', 20, [X, Z], own(['ari'])), e = p.band[0], atk = p.stats.atk, m = calm(s.mob('boar', X, Z + 3), 1e6);
+  s.cast(p, 'b0', s.face(p, m)); s.run(3);
+  const zn = s.w.zones.find((z) => z.k === 'gut'); assert.ok(zn && zn.mate === e && zn.p === p); assert.ok(p.out.some((x) => x.t === 'cast' && x.id === e.id && x.k === 'mu_gut'));
+  assert.ok(Math.abs(p.stats.atk / atk - 1 - ARTS.gut.atk(1)) < 0.03, `${p.stats.atk} / ${atk}`); assert.ok(p.buffs.some((b) => b.id === 'mgut'));
+  s.run(1.1); assert.ok(Math.abs(e.atk / (p.stats.atk * MATES.ari.f.atk) - 1) < 0.02, '아리도 함께 세진다');
+  addBuff(s.w, p, { id: 'gut', name: '굿판', atk: 0.15 }, 3); p.buffs = p.buffs.filter((b) => b.id !== 'mgut'); s.run(1.5); assert.ok(!p.buffs.some((b) => b.id === 'mgut'), '더 센 굿판이 있으면 물러난다');
+  s.put(p, X, Z - 40); s.run(3); assert.equal(p.stats.atk, atk, '벗어나면 사라진다');
+  s.send(p, { t: 'mateGo', id: 'ari', slot: -1 }); s.run(0.5); assert.ok(!s.w.zones.length, '아리가 쉬면 굿판도 걷힌다'); clean(s);
+});
+
+test('아리의 살 날리기: 3단계에 열리고, 맞은 적은 더 아프게 맞으며, 더 센 것을 덮어쓰지 않는다', () => {
+  for (const xp of [0, BOND_AT[2]]) {
+    const s = new Sim(), p = s.join('archer', 20, [X, Z], own(['ari', xp])), m = calm(s.mob('boar', X, Z + 6), 1e6);
+    s.cast(p, 'b0', s.face(p, m)); let pct = 0; s.run(12, () => { if (s.t < m.weakUntil) pct = m.weakPct; return false; });
+    assert.equal(p.out.some((x) => x.t === 'mateSal' && x.to === m.id), xp > 0); assert.equal(pct, xp ? ARTS.sal.weak(3) : 0); clean(s);
+  }
+  const s = new Sim(), p = s.join('archer', 20, [X, Z], own(['ari', BOND_AT[2]])), m = calm(s.mob('boar', X, Z + 6), 1e6); m.weakUntil = s.t + 1e6; m.weakPct = 0.3;
+  s.cast(p, 'b0', s.face(p, m)); s.run(8); assert.equal(m.weakPct, 0.3); assert.ok(!p.out.some((x) => x.t === 'mateSal')); clean(s);
+});
+
+test('무당의 굿판과 아리의 굿판은 서로 걷지 않고, 아리의 굿판에서는 신이 되풀이되지 않는다', () => {
+  const s = new Sim(), p = s.join('mudang', 30, [X, Z], own(['ari'])), m = calm(s.mob('boar', X, Z + 3), 1e6);
+  s.cast(p, 'b0', s.face(p, m)); s.run(2); const mine = s.w.zones.find((z) => z.mate); assert.ok(mine);
+  s.cast(p, 'mu_jang', s.face(p, m)); s.run(2); assert.ok(!p.out.some((x) => x.t === 'fx' && x.f === 'godecho'), '되울림은 내 굿판에서만');
+  s.cast(p, 'mu_gut', 0); s.run(1); assert.ok(s.w.zones.includes(mine) && s.w.zones.some((z) => z.k === 'gut' && !z.mate)); clean(s);
 });
 
 test('정: 함께 싸우면 들고, 단계마다 힘이 붙고, 음식은 하루 세 번', () => {

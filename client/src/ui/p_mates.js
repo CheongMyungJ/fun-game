@@ -1,5 +1,5 @@
 // 동료 창: 함께 다닐 사람 고르기, 정과 그에 따라 열리는 것, 음식 나누기, 이야기. 새 동료를 맞는 창
-import { MATES, MATE_IDS, BOND_NAMES, BOND_GIVES, GIFT, GIFT_ITEMS, bondRank, bondNext, giftValue, mateLook } from '@shared/mates.js';
+import { MATES, MATE_IDS, ARTS, BOND_NAMES, BOND_GIVES, GIFT, GIFT_ITEMS, bondRank, bondNext, giftValue, mateLook } from '@shared/mates.js';
 import { TALES, taleAt, taleDone, wornLook, lookHas, looksOf } from '@shared/matestory.js';
 import { SKILLS, CLASSES } from '@shared/classes.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
@@ -20,9 +20,10 @@ export const mateRank = (id) => bondRank(state.mates.own[id]?.xp || 0);
 export const matePic = (id) => playerPic(MATES[id].cls, state.mates.own[id] ? wornLook(id, state.mates.own[id]) : mateLook(id, 1), MATES[id].name);
 const LOOKS = ['첫 옷', '정든 옷', '이야기 옷'];
 const giftsLeft = (id) => { const m = state.mates.own[id]; return GIFT.perDay - (m?.day === dayKey(serverNow()) ? m.n : 0); };
-const skillName = (k) => (k === 'heal' ? '약손' : SKILLS[k].name);
+const skillName = (k) => (ARTS[k] || SKILLS[k]).name;
 const DOES = { ar_rapid: '화살 다섯 대를 잇달아 쏩니다', ar_rain: '몰려 있는 적에게 화살비를 내립니다', sw_roar: '둘레의 적이 잠시 바우만 보게 합니다', sw_spin: '빙글 돌며 둘레를 벱니다', sw_tiger: '뛰어들어 크게 내리칩니다',
-  heal: '많이 다친 사람의 체력을 되찾아 줍니다', mg_fire: '불부적을 던집니다', mg_thunder: '몰려 있는 적에게 벼락을 내립니다', as_stab: '파고들어 찌르고, 큰 기술을 모으는 적을 끊습니다', as_flurry: '눈 깜짝할 새 몰아 벱니다', as_storm: '칼바람으로 둘레를 휩씁니다' };
+  heal: '많이 다친 사람의 체력을 되찾아 줍니다', mg_fire: '불부적을 던집니다', mg_thunder: '몰려 있는 적에게 벼락을 내립니다', as_stab: '파고들어 찌르고, 큰 기술을 모으는 적을 끊습니다', as_flurry: '눈 깜짝할 새 몰아 벱니다', as_storm: '칼바람으로 둘레를 휩씁니다',
+  gut: '내 둘레에 굿판을 펴서, 안에 있는 우리 편의 공격력을 높입니다', mu_dong: '몰려 있는 적의 발을 물로 붙잡습니다', mu_jang: '부채꼴로 불길을 내뿜습니다', sal: '맞은 적은 한동안 누구에게나 더 큰 피해를 입습니다' };
 
 export function matesPanel(ctx, arg) {
   const first = () => state.mates.on[0] || MATE_IDS.find((id) => state.mates.own[id]) || MATE_IDS[0];

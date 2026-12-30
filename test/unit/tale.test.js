@@ -16,14 +16,14 @@ import { killMonster } from '../../server/game/monsters.js';
 import { sanitizeMates, joinMate, setBond, speak } from '../../server/game/mates.js';
 import { pruneTales, setTale } from '../../server/game/tale.js';
 
-const START = { sol: [-140, 130], bawu: [150, -30], yeoul: [150, 178], geumeum: [-50, 188] };
+const START = { sol: [-140, 130], bawu: [150, -30], yeoul: [150, 178], geumeum: [-50, 188], ari: [-120, 262] };
 const friend = (s, id, lv = 30, at = START[id], bond = BOND_AT[3]) => { const p = s.join('swordsman', lv, at); joinMate(s.w, p, id); setBond(s.w, p, id, bond); s.run(0.3); return p; };
 const tireless = (s, p) => { p.stats.mhp = 1e6; p.hp = 1e6; };
 const say = (s, p, m) => s.send(p, { t: 'tale', ...m });
 const mate = (p, id) => p.band.find((e) => e.mate === id);
 
 test('이야기 자료: 자리마다 걸어갈 수 있고, 두 갈래의 보상이 같다', () => {
-  assert.equal(TALE_QUESTS.length, 24); assert.deepEqual(Object.keys(TALES), MATE_IDS);
+  assert.equal(TALE_QUESTS.length, 30); assert.deepEqual(Object.keys(TALES), MATE_IDS);
   for (const q of TALE_QUESTS) {
     assert.equal(QUEST_BY_ID[q.id], q); assert.ok(!QUESTS.includes(q)); assert.ok(q.progress && q.name && CHAPTER[q.tale]);
     const ok = (x, z, w) => assert.ok(walkable(x, z) && !insideSolid(x, z, 0.4) && plotDist(x, z) > 2, `${q.id} ${w} (${x},${z})`);
@@ -113,7 +113,7 @@ test('이야기를 마친 동료는 그 뒤의 말을 한다', () => {
   s.run(1); for (let i = 0; i < 60; i++) speak(s.w, e, 'idle', true); for (const m of s.got(p, 'mateSay')) said.add(m.txt); assert.ok(AFTER.yeoul.b.some((t) => said.has(t))); assert.ok(!AFTER.yeoul.a.some((t) => said.has(t))); assert.deepEqual(s.errors, []);
 });
 
-// ---------------------------------------------------------------- 스물네 갈래를 모두 들판에서 해 본다
+// ---------------------------------------------------------------- 서른 갈래를 모두 들판에서 해 본다
 const sc = (s, p, id) => s.w.scenes.get(p.id + ':' + id);
 const things = (s) => [...s.w.pawns.values()].filter((e) => e.kind === 'o' && e.usable !== false && !e.gone && e.use && [...s.w.scenes.values()].some((c) => c.props.has(e)));       // 곁에 우연히 나타난 풀벌레 채 같은 것은 빼고 임무의 것만
 const slayAll = (s, p) => { for (const m of [...s.w.monsters.values()]) if (!m.dead && Math.hypot(m.x - p.x, m.z - p.z) < 40) killMonster(s.w, m, p); };
@@ -136,7 +136,7 @@ function run(s, p, id) {
   });
 }
 for (const id of MATE_IDS) for (const w of ['a', 'b']) test(`${MATES[id].name}의 이야기 ${w}: 처음부터 끝까지`, () => {
-  const s = new Sim(), p = friend(s, id, 30); tireless(s, p);
+  const s = new Sim(), p = friend(s, id, 33); tireless(s, p);
   for (const c of TALES[id].ch) {
     say(s, p, { a: 'start', m: id, w }); assert.ok(p.q.active[c.id + w], c.id + w);
     run(s, p, c.id + w); s.run(8, () => !p.carry && mate(p, id) && !mate(p, id).dead && Math.hypot(mate(p, id).x - p.x, mate(p, id).z - p.z) < 12); tireless(s, p);

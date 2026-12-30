@@ -1,7 +1,7 @@
-// 동료: 임무로 만나 함께 다니는 네 사람. 플레이어와 같은 기술로 싸우고, 함께 싸우고 음식을 나누면 정이 든다.
+// 동료: 임무로 만나 함께 다니는 다섯 사람. 플레이어와 같은 기술로 싸우고, 함께 싸우고 음식을 나누면 정이 든다.
 //   저장 자료 p.mates = { own: { 동료 id: { xp 정, day 음식을 준 날, n 그날 준 횟수 } }, on: [길동무, 던전 동무] }
 //   들판에서는 첫째(길동무)만 따라나선다. 던전에서는 빈자리를 둘까지 채운다(mateSeats)
-//   kit: [{ k 기술, cd 다시 쓰기까지 초, need 필요한 정의 단계, far 이만큼은 가까워야 쓴다 }]. 'heal' 은 동료만 쓰는 약손
+//   kit: [{ k 기술, cd 다시 쓰기까지 초, need 필요한 정의 단계, far 이만큼은 가까워야 쓴다 }]. 동료만 쓰는 재주는 ARTS 에 있다
 //   aura: 정이 둘째 단계가 되면 곁에 있는 동안 주인이 얻는 능력(gear.js 의 MOD_KEYS)
 import { encodeFace, FACE_PARTS } from './face.js';
 
@@ -14,6 +14,12 @@ export const BOND = { kill: 1, elite: 5, boss: 30, dungeon: 60, event: 12 };
 export const GIFT = { perDay: 3, like: 40, other: 15 };
 export const GIFT_ITEMS = ['food_fish', 'food_ssuk', 'food_insam', 'food_jeon', 'food_kimchi', 'food_hobak', 'food_bibim', 'food_feast'];
 export const giftValue = (id, item) => (item === MATES[id].like || item === 'food_feast' ? GIFT.like : GIFT.other);
+// 동료만 쓰는 재주. heal 약손 | gut 굿판: 주인이 선 자리에 펴고, 안에 있는 우리 편의 공격력이 오른다 | sal 살 날리기: 맞은 적은 한동안 모두에게 더 아프게 맞는다. rank 는 정의 단계
+export const ARTS = {
+  heal: { name: '약손' },
+  gut: { name: '굿판', rad: 6.5, dur: 10, atk: (rank) => 0.09 + 0.01 * rank },
+  sal: { name: '살 날리기', dur: 8, weak: (rank) => 0.06 + 0.02 * rank },
+};
 export const MATE = { max: 2, riseSec: 14, crew: 4, sting: 0.12 };   // sting: 최대 체력의 이만큼이 안 되는 공격은 대개 구르지 않고 견딘다
 
 const face = (o) => encodeFace(Object.fromEntries(FACE_PARTS.map((p) => [p.id, o[p.id] || (p.id === 'real' ? 1 : 0)])));
@@ -25,6 +31,7 @@ const F = {
   bawu: face({ sex: 0, tall: 6, shape: 3, skin: 3, imp: 2, kin: 1, ink: 1, brow: 2, mouth: 1, mark: 8, beard: 3, eyeC: 10, hair: 10, bang: 3, hairC: 1, streak: 4, mus: 2 }),
   yeoul: face({ sex: 1, tall: 3, shape: 0, skin: 2, kin: 4, ink: 4, brow: 3, eye: 3, eyeC: 8, hair: 11, bang: 2, hairC: 9, tip: 7 }),
   geumeum: face({ sex: 0, tall: 4, shape: 1, skin: 5, head: 3, brow: 1, mouth: 2, mark: 1, eyeC: 10, eye2: 4, hair: 3, bang: 4, hairC: 3, streak: 9 }),
+  ari: face({ sex: 1, tall: 2, shape: 1, skin: 1, imp: 1, eye: 6, eyeC: 5, brow: 5, mouth: 1, mark: 1, hair: 14, bang: 5, hairC: 4, mkB: 5, mkP: 2, cLp: 'ysr' }),
 };
 
 export const MATES = {
@@ -146,6 +153,36 @@ export const MATES = {
       night: ['이제야 눈이 편하군.', '달이 밝으면 손해 보는 기분이야.'], town: ['저 집은 자물쇠가 헐거워. 그냥 그렇다고.', '객주는 피해 가자.'],
       idle: ['네 주머니, 끈이 풀렸어. 안 가져갔어.', '발소리를 죽이는 법, 알려 줄까?', '심심하면 저 새 깃털 하나 뽑아 올까?', '…아무 말도 안 했어.'],
       like: ['해물전이라. 이건 못 훔치지.'], gift: ['공짜라면야.'], up: ['등을 보여도 되는 사람은 처음이군.'],
+    },
+  },
+  ari: {
+    id: 'ari', name: '아리', cls: 'mudang', role: '흥을 돋우고 살을 날리는 춤꾼', quest: 'f5', where: '범골 무녀의 부탁(Lv.20)', like: 'food_hobak', horse: 'wora.1',
+    desc: '신이 한 번도 내려온 적 없는 무당. 그래도 방울을 놓은 적은 없다. 목청과 넉살로는 온 언덕에서 으뜸이다.',
+    f: { atk: 0.36, hp: 0.95, def: 0.9 }, dodge: 0.6, keep: [3.6, 6.4],
+    kit: [{ k: 'gut', cd: 26, need: 1, far: 13 }, { k: 'mu_dong', cd: 13, need: 1, far: 12 }, { k: 'mu_jang', cd: 9, need: 1, far: 6 }, { k: 'sal', cd: 19, need: 3, far: 13 }],
+    aura: { cdr: 0.03 }, auraText: '재사용 대기 -3%',
+    look: [look({ weapon: '2', body: '2', acc: 'pouch' }, F.ari), look({ weapon: 'lotus', head: 'hwagwan', body: 'saekdong', feet: 'kkotsin', acc: 'bell' }, F.ari)],
+    story: [
+      '사흘 동안 방울을 흔들고 있었다. 신은 안 왔지만 요괴는 많이 왔다. “그래도 누가 오긴 왔잖아요.” 아리는 그걸로 됐다고 했다.',
+      '장단만 있으면 무엇이든 굿이 된다고 한다. 설거지 굿, 빨래 굿, 늦잠 굿. 그중 늦잠 굿은 효험이 확실하단다.',
+      '복채를 받은 날이면 꼭 반을 떼어 어느 집 담 너머로 던진다. 까닭을 물으니 신령님이 시켰다고 했다. 신령님은 그런 말을 한 적이 없다.',
+      '신어머니가 입던 무복을 물려 입었다. 소매가 두 뼘이나 길었다. 아리는 줄이지 않고 두 번 접었다. “자랄 데가 남아 있으면 좋잖아요.”',
+      '“복채는 그만 내도 돼요.” 여태 한 번도 낸 적이 없다고 하자, 그러니까 외상이 엄청나게 밀렸다며 웃었다. “평생 갚으러 다니세요.”',
+    ],
+    say: {
+      join: ['손님, 복채는 외상도 돼요! 자, 어디부터 갈까요?'],
+      fight: ['얼쑤! 한판 놀아 봅시다!', '자, 장단 들어갑니다!', '액운아, 썩 물러가라!'],
+      strong: ['에구머니, 크다! …신령님, 듣고 계시죠?', '저런 건 살부터 맞아야 돼요.'],
+      kill: ['잡귀 하나 나갔습니다!', '에헤라, 시원하다!', '이 맛에 굿하지!'],
+      hurt: ['손님, 피! 피 나요!', '복채도 안 받았는데 쓰러지면 안 돼요!'],
+      down: ['아이고… 장단이 끊겼네…'], rise: ['다시 갑니다! 덩 덕쿵!'], ownerDown: ['일어나요, 손님! 굿 아직 안 끝났어요!'],
+      f_beom: ['산신님! …이 아니라 손님이네. 절할 뻔했잖아요.', '수염 한 가닥만요. 부적에 붙이면 직방인데.'], f_su: ['용왕님 심부름꾼이신가? 아, 손님이구나.', '물고기 잡으면 고사상에 올릴래요?'], f_du: ['거기서 신령님 보이면 안부 좀 전해 줘요!'], f_yeo: ['여우한테는 굿값 안 받아요. 떼먹거든요.'], tal4: ['어머, 저보다 용하시네. 동업할래요?'],
+      warn: ['큰 액이 와요! 비켜요!', '발밑! 발밑에 살!'],
+      dungeon: ['무섭냐고요? 무서우니까 노래 부르는 거예요.'], boss: ['이건 굿 한 판으로는 안 되겠는데요.'],
+      ride: ['말방울 소리에 맞춰서 한 가락 뽑을까요?'], rain: ['비 오는 날 굿은 값을 두 배로 받아야 돼요.'], snow: ['눈 오는 날은 방울 소리가 멀리 가요.'], fog: ['안 보이면 제 방울 소리만 따라오세요!'],
+      night: ['밤에는 살살 흔들게요. 귀신도 자야죠.', '별점 봐 드릴까요? 전부 좋대요.'], town: ['점 보세요! 맞으면 복채, 틀리면 웃고!', '저 집 잔치하나 봐요. 떡 냄새 나요.'],
+      idle: ['오늘 운세요? 동쪽이 좋대요. 제가 거기 가고 싶거든요.', '방울이 하나 비었어요. 아, 그냥 그렇다고요.', '흥이 나야 발이 나가죠. 덩 덕쿵, 덩 덕쿵.', '신령님이 그러시는데… 배고프시대요.'],
+      like: ['호박죽! 신령님보다 제가 먼저 먹을래요!'], gift: ['고수레! 한 숟갈은 땅에, 나머지는 제 입에!'], up: ['손님은 오늘부터 단골이에요!'],
     },
   },
 };

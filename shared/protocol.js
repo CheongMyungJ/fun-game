@@ -191,6 +191,7 @@
 //            { s:'who', who:[이름] } 안에 있는 사람   { s:'out' } 나왔다   { s:'my', h: Home } 밖에 있을 때 바뀐 내 집   { s:'new' } 집이 생겼다
 //            { s:'made', k, n } 가구를 지었다   { s:'job', m, k, h, items, gold, early, gift } 동료가 가져온 것   { s:'book', list:[{ n, w, help, at }] } 방명록
 //  mateSay   { id, m, txt }                    동료 m(엔티티 id)이 하는 말    mateHeal { id, to } 여울의 약손
+//  mateSal   { id, to, dur }                    아리가 to 에게 살을 날린다. dur 초 동안 더 아프게 맞는다
 //  ride      { id, h, why?, no?, up? }         누가 말을 탔다. h: '털빛.마구'(''이면 내렸다). why: 'fall' 떨어짐 | 'act' 손을 쓰느라. no: 탈 수 없다(본인에게만), up: 탄 채로 모습만 바뀜
 //  dash      { id, until, at? }                질주가 끝나는 때. at: 다시 쓸 수 있는 때(본인에게만)      hup { id } 말이 자랐다
 //  bolt      { a, b, w } | { a, b, z: 1, x, y } 해파리 a 가 b 에게 별벼락을 잇는다(w 초 뒤) / 떨어졌다
