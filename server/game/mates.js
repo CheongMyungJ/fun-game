@@ -31,10 +31,13 @@ import { rideSpeed } from './horse.js';
 import { gridOf, onTop } from './aoi.js';
 import { addZone } from './arts.js';
 import { jineHurt } from './jine.js';
+import { duoOpen } from './duo.js';
+import { petKill } from './pets.js';
 import { r2, clamp, normAngle } from './util.js';
 
 const FAR = 32;                 // 이보다 멀어지면 곁으로 옮겨 온다
-const CRUMB = 1.3, CRUMBS = 26; // 주인이 지나온 자리. 막힌 곳에서는 이 길을 따라온다
+export const CRUMB = 1.3;
+const CRUMBS = 26; // 주인이 지나온 자리. 막힌 곳에서는 이 길을 따라온다
 const LEAD = 0.5;               // 달리는 주인을 몇 초 앞서 내다보나
 const SIGHT = 17;               // 주인 둘레 이만큼 안의 싸움에 낀다
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -159,6 +162,7 @@ export function bondAll(world, p, kind, lv = p.lv) {
   p.matesAt ||= world.now + 15000;        // 조금씩 오르는 것은 모아서 알린다
 }
 export function mateKill(world, p, m) {
+  petKill(world, p, m);
   if (!p.band?.length) return;
   bondAll(world, p, m.def.boss ? 'boss' : m.def.elite ? 'elite' : 'kill', m.def.lv);
   if (m.def.boss || m.def.elite ? Math.random() < 0.8 : Math.random() < 0.1) speakOne(world, p, 'kill');
@@ -237,7 +241,7 @@ function rise(world, e) {
 }
 
 // ---------------------------------------------------------------- 걷기
-const canStand = (e, x, z) => (e.run?.dun ? dunWalk(e.run.dun, e.run.open, x, z, 0.3) && titanWalk(e.run.tt, onTop(e), x, z, 0.35) : walkable(x, z) && !insideSolid(x, z, 0.35) && (!e.run?.gv || vilWalk(e.run.gv.g.vil, x - VIL.x, z - VIL.z, 0.3)));
+export const canStand = (e, x, z) => (e.run?.dun ? dunWalk(e.run.dun, e.run.open, x, z, 0.3) && titanWalk(e.run.tt, onTop(e), x, z, 0.35) : walkable(x, z) && !insideSolid(x, z, 0.35) && (!e.run?.gv || vilWalk(e.run.gv.g.vil, x - VIL.x, z - VIL.z, 0.3)));
 function halt(world, e, r = e.r) {
   if (!e.mv && Math.abs(normAngle(r - e.r)) < 0.06) return;
   e.mv = 0; e.r = r;
@@ -386,14 +390,14 @@ export function mateHit(world, e, m, h, k, fromX, fromZ, r) {
   addPoise(world, p, m, h.mult * 0.4 + (h.stun || 0));
   checkPhase(world, m); if (m.def.cap) capHurt(world, m);
   if (m.st & ST_STEALTH) { m.stalkAt = now + 9000; world.setSt(m, m.st & ~ST_STEALTH); }
-  if (MATES[e.mate].cut && !basic) cutAttack(world, p, m);
+  if (MATES[e.mate]?.cut && !basic) cutAttack(world, p, m);
   let stunned = 0;
   if (h.stun) stunned = stunMonster(world, m, h.stun * 0.7);
   if (stunned) msg.stun = r2(stunned);
   if (h.kb && knockback(world, m, fromX, fromZ, h.kb * 0.6, r)) msg.kb = [r2(m.x), r2(m.z)];
   if (h.slow) { m.slowUntil = now + h.slow.dur * 1000; m.slowPct = h.slow.pct; }
   if (m.poiseMax) msg.po = Math.min(100, Math.round((m.poise / m.poiseMax) * 100));
-  engage(world, m, e);
+  engage(world, m, e.pet ? p : e);
   world.sendNear(m, msg);
   if (stunned) world.setSt(m, m.st | ST_STUN);
   // 바우의 호령: 잠시 이쪽을 보게 한다
@@ -507,6 +511,7 @@ function fight(world, e, m, list, now, dt) {
     if (s.taunt && !list.some((o) => o.target !== e.id && dist(o, e) < 4.5)) continue;
     if (TRY[s.k] && !TRY[s.k](world, e, m, now)) continue;
     e.cds[s.k] = now + s.cd * 1000 * (0.9 + Math.random() * 0.25);
+    duoOpen(world, p, e, m);
     if (TRY[s.k]) return;
     if (s.taunt) e.tauntUntil = now + 900;
     return cast(world, e, buildAction(e.classId, s.k, null), m, now);
@@ -605,6 +610,7 @@ export function matesSecond(world, p, now) {
   speakOne(world, p, Math.random() < 0.65 ? pool[0] : pick(pool));
 }
 export const mateCall = speakOne;
+export { step as stepPawn, follow as followPawn, jump as jumpPawn, foes as foesOf, halt as haltPawn };
 
 // 우두머리나 정예가 큰 기술을 모으기 시작하면 알려 준다
 export function mateWarn(world, m, t, windup) {

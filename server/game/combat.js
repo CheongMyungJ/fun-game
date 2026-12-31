@@ -44,6 +44,8 @@ import { standUp } from './inn.js';
 import { dismount, rideMoved, rideHurt, endTame } from './horse.js';
 import { beastWalk, beastHeight, beastMoved, formHurt, releaseForm } from './form.js';
 import { closeDraw } from './talisman.js';
+import { duoCast } from './duo.js';
+import { petCut } from './pets.js';
 import { DRAW } from '../../shared/talisman.js';
 import { perk } from '../../shared/forms.js';
 import { isNum, r2, clamp, normAngle } from './util.js';
@@ -220,6 +222,7 @@ export function handleCast(world, p, msg) {
   if (a.healParty) for (const q of friendsNear(world, p, p.x, p.z, a.healParty)) { if (q === p) continue; q.hp = Math.min(q.stats.mhp, q.hp + q.stats.mhp * a.heal); world.sendVitals(q); world.sendHp(q); }
   if (a.heal) { p.hp = Math.min(p.stats.mhp, p.hp + p.stats.mhp * a.heal); world.sendVitals(p); world.sendHp(p); }
   if (a.ult) onUlt(world, p);
+  if (p.duoWin) duoCast(world, p, a, !!msg.au);
   if (a.art) castArt(world, p, a, r, gx, gz, seq);
   if (a.god) godCalled(world, p, a, r, gx, gz);
   if (p.duel?.ring) ringCast(world, p, a, r, gx, gz);
@@ -494,7 +497,7 @@ export function updateProjectiles(world, now, dt) {
 // soft: 하던 일(기물에 손대기)을 끊지 않는 피해
 export function damagePlayer(world, srcId, p, dmg, soft) {
   if (p.dead || world.now < p.graceUntil) return;
-  const cut = guardCut(world, p) * (p.draw && world.now < p.draw.until ? 1 - DRAW.cut : 1);
+  const cut = guardCut(world, p) * petCut(world, p) * (p.taming || p.draw && world.now < p.draw.until ? 1 - DRAW.cut : 1);
   if (cut < 1) dmg = Math.max(1, Math.round(dmg * cut));
   if (p.doll) dollHurt(world, p, dmg);
   if (p.run?.pro) dmg = proHurt(world, p, srcId);

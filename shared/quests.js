@@ -14,6 +14,7 @@
 //   { type:'place'|'sow'|'reap'|'job'|'visit', n }    집에 가구 놓기, 텃밭에 심기·거두기, 동료에게 일 맡기기, 놀러 가기
 //   { type:'homelv', lv, n:1 }                          집을 lv 급으로 고쳐 짓기
 //   { type:'shadow', n:1 }  제 그림자와 겨뤄 이기기(각성)    { type:'swap', n }  싸우며 무기 바꾸기
+//   { type:'pet', n }  요괴 길들이기    { type:'petfeed', n }  요괴 먹이기    { type:'petlv', lv, n:1 }  요괴를 lv 까지 키우기    { type:'duo', pet?, n }  합동기(duo.js)
 //   { type:'tame', n }  들말 길들이기    { type:'feed', n }  말에게 먹이 주기    { type:'ride', n }  말을 타고 달린 거리(m)
 // 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
 //   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
@@ -429,6 +430,16 @@ export const QUESTS = [
   Q('z2', '불꽃 한 획', 'granny_beomgol', 4, 'z1', [{ type: 'tal', k: 'fire', n: 2 }, { type: 'mark', k: 'tal', n: 1 }],
     { xp: 320, gold: 100, items: [['essence', 10]] },
     { offer: '세모를 그으면 불꽃일세. 요괴 앞에서 두 번 그어 보고, 달못 가는 길의 꺼진 석등에도 불을 붙여 주게. 밤길이 어두우면 나쁜 것이 꼬이거든.', progress: '오른쪽 아래 붓 단추를 누르고 세모를 한 번에 긋게. 꺼진 석등 앞에서는 먹이 줄지 않아.', done: '불빛이 여기까지 보이는구먼. 손끝이 야무지네. 이거 가르칠 맛이 나는걸.' }),
+  // 요괴 길들이기(pets.js): yo1 을 받으면 부적을 요괴에게 붙일 수 있다
+  Q('yo1', '때리지 말고 붙이게', 'granny_beomgol', 6, 'z2', [{ type: 'pet', n: 1 }],
+    { xp: 520, gold: 140, items: [['food_ssuk', 3], ['pot_hp1', 5]] },
+    { offer: '요괴라고 다 나쁜 놈인가. 할미 어릴 적에는 마루 밑에 도깨비 한 마리쯤은 다 키웠네. 힘을 좀 빼놓고, 부적을 이마에 붙여 봐. 그놈이 좋아하는 걸 손에 쥐고 있으면 더 좋고.', progress: '너무 때리면 쓰러지고, 덜 때리면 안 붙어. 반쯤 지쳤을 때 "길들이기"가 뜰 걸세.', done: '호, 벌써 자네 바짓가랑이를 물고 있구먼. 이름이나 하나 지어 주게. 이름을 부르면 안 떠난다네.' }),
+  Q('yo2', '한솥밥', 'granny_beomgol', 7, 'yo1', [{ type: 'petfeed', n: 2 }, { type: 'petlv', lv: 3, n: 1 }],
+    { xp: 700, gold: 180, items: [['honey', 4], ['bait', 10]] },
+    { offer: '데려왔으면 먹여야지. 놈마다 입맛이 달라서, 엉뚱한 걸 주면 콧방귀만 뀔 걸세. 여기저기 데리고 다니면서 뭘 좋아하는지 알아보게.', progress: '요괴첩을 열면 먹이를 줄 수 있네. 함께 싸워도 자라고.', done: '볼살이 올랐네! 자네 말고 요괴 말이야.' }),
+  Q('yo3', '둘이서 한 번에', 'granny_beomgol', 10, 'yo2', [{ type: 'petlv', lv: 5, n: 1 }, { type: 'duo', pet: 1, n: 2 }],
+    { xp: 1500, gold: 360, items: [['essence', 16]] },
+    { offer: '오래 데리고 다니면 숨 쉬는 때가 같아지지. 그놈이 재주를 부리는 바로 그때, 자네도 기술을 이어 보게. 하나에 하나를 더하면 둘이 아니라는 걸 알게 될 거야.', progress: '요괴가 5레벨은 되어야 숨이 맞네. 기술 단추에 고리가 돌면 그때 누르게.', done: '여기까지 번쩍하더구먼. 할미도 옛날 생각이 나네. 그 도깨비, 지금은 어디서 뭘 하려나.' }),
   Q('z3', '범이 벗어 둔 것', 'granny_beomgol', 7, 'z2', [{ type: 'track', prop: 'trace', pts: [[-63, 222], [-71, 206], [-75, 190]], label: '커다란 발자국 쫓기',
       say: ['내 손바닥 두 개를 합친 것만 한 발자국. 서쪽 위로 갔다.', '발자국 옆에 사람 신발 자국이 나란하다. 싸운 흔적은 없다.', '발자국이 커다란 바위 앞에서 끊겼다. 위로 뛰어오른 모양이다.'], n: 3 }],
     { xp: 620, gold: 160, items: [['essence', 12]], form: 'beom' },
@@ -731,6 +742,10 @@ export function objectiveLabel(o) {
     case 'shadow': return '제단에서 그림자와 겨루기';
     case 'swap': return '둘째 무기로 바꿔 쥐기';
     case 'tame': return '들말 길들이기';
+    case 'pet': return '약해진 요괴에게 부적을 붙여 길들이기';
+    case 'petfeed': return '길들인 요괴에게 먹이 주기';
+    case 'petlv': return `요괴 한 마리를 ${o.lv}레벨까지 키우기`;
+    case 'duo': return o.pet ? '길들인 요괴와 합동기 쓰기' : '합동기 쓰기';
     case 'bug': return o.k ? `${BUGS[o.k].name} 잡기` : '풀벌레 잡기';
     case 'clay': return o.k ? `${POTS[o.k].name} 빚기` : '그릇 빚어 굽기';
     case 'clayBest': return '명품 그릇 구워 내기';

@@ -48,6 +48,7 @@ import { updateScenes, scanScenes } from './errand.js';
 import { homeLeave } from './home.js';
 import { createShells, formSecond, releaseForm } from './form.js';
 import { closeDraw } from './talisman.js';
+import { updatePets, petsSecond, syncPet, clearPet, endTaming } from './pets.js';
 import { landNo } from '../../shared/world.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
 import { dayKey } from '../../shared/daily.js';
@@ -71,6 +72,7 @@ export class World {
     this.cheats = !!cheats;
     this.quiet = !!quiet;
     this.eliteChance = quiet ? 0 : ELITE_CHANCE;
+    this.rares = new Set();                       // 드문 빛깔의 요괴(pets.js)
     this.failAt = new Map();
     this.grid = new Grid();
     this.nextId = 1;
@@ -268,6 +270,8 @@ export class World {
       if (e.form) o.fm = e.form;
       if (e.jy) o.jy = e.jy;
       if (e.mare) o.mr = 1;
+      if (e.tint) o.tv = e.tint;
+      if (e.tired) o.tr = Math.max(0, Math.round((e.tired - this.now) / 1000));
       return o;
     }
     if (e.kind === 'h') return horseMsg(e);
@@ -311,7 +315,7 @@ export class World {
     const msg = { t: 'pos', x: r2(x), z: r2(z), up: onTop(p) ? 1 : undefined };
     if (r !== undefined) msg.r = r2(r);
     this.send(p, msg);
-    syncBand(this, p);
+    syncBand(this, p); syncPet(this, p);
   }
 
   // ------------------------------------------------------------ 접속/종료
@@ -365,7 +369,7 @@ export class World {
     stopLife(this, p, null);
     if (p.tame) endTame(this, p, '');
     clearArts(this, p);
-    clearBand(this, p);
+    clearBand(this, p); endTaming(this, p); clearPet(this, p);
     vanLeave(this, p);
     this.savePlayer(p);           // 시련에 있었으면 들어가기 전 자리로 저장된다
     homeLeave(this, p); clearBugs(this, p);
@@ -420,7 +424,7 @@ export class World {
     try { updateHorses(this, now, dt); } catch (e) { this.fail('말 갱신', e); }
     try { updateBugs(this, now, dt); } catch (e) { this.fail('풀벌레 갱신', e); }
     if (this.vans.size) updateVans(this, now, dt);
-    try { updateMates(this, now, dt); } catch (e) { this.fail('동료 갱신', e); }
+    try { updateMates(this, now, dt); updatePets(this, now, dt); } catch (e) { this.fail('동료 갱신', e); }
     if (this.scenes.size) { try { updateScenes(this, now, dt); } catch (e) { this.fail('임무 현장 갱신', e); } }
     if (this.bots.size) { try { updateBots(this, now, dt); } catch (e) { this.fail('본뜬 상대 갱신', e); } }
     if (this.duels.size) { try { updateDuels(this, now); } catch (e) { this.fail('결투 갱신', e); } }
@@ -508,6 +512,7 @@ export class World {
     try { updateFest(this, now); } catch (e) { this.fail('절기 잔치', e); }
     try { jineSecond(this, now); } catch (e) { this.fail('천 마디 지네', e); }
     sightsSecond(this, now);
+    try { petsSecond(this, now); } catch (e) { this.fail('길들인 요괴', e); }
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);
     if (day !== this.day) {

@@ -16,6 +16,7 @@ import { CROPS, HOMES, grown, jobDone } from './home.js';
 import { FORM_IDS, FORMS, SECRETS } from './forms.js';
 import { PATTERN_IDS, PATTERNS } from './talisman.js';
 import { MATES, MATE_IDS } from './mates.js';
+import { BOOK, PET, PET_IDS, kindsOf, petLv, petName } from './pets.js';
 import { GUILD } from './guild.js';
 import { FISH_IDS } from './fishing.js';
 import { DEEDS } from './deeds.js';
@@ -94,6 +95,13 @@ export const ACTS = [
     } },
   { id: 'mates', lv: 2, cat: 'folk', ic: 'g_mates', c: '#7fd08a', name: '동료', line: '함께 싸우고, 정이 들면 저마다의 이야기를 들려준다',
     look(S) { const n = MATE_IDS.filter((k) => S.mates?.own?.[k]).length; return n ? { k: 'free', t: n < MATE_IDS.length ? `함께하는 동료 ${n}명 · 다음은 ${MATES[MATE_IDS.find((k) => !S.mates.own[k])].name}` : '다섯 사람 모두와 함께합니다', go: { panel: 'mates' } } : start(S, ['f1']) || { k: 'new', t: '범골 촌장의 이야기를 따라가면 만납니다', go: { panel: 'mates' } }; } },
+  { id: 'pet', lv: 6, cat: 'play', ic: 'g_pet', c: '#8fd0ff', name: '요괴 길들이기', line: '지친 요괴에게 부적을 그려 붙여 벗으로 삼고, 데리고 다니며 키운다',
+    look(S, now) {
+      const P = S.pets, go = { panel: 'pets' }; if (!P) return { k: 'off' }; const n = kindsOf(P); if (!n) return start(S, ['z1', 'z2', 'yo1']) || { k: 'new', t: '지친 요괴에게 부적을 붙여 보세요', go: { obj: { type: 'pet' } } };
+      const b = BOOK[P.got]; if (b && n >= b.n) return { k: 'ready', t: `요괴첩 ${b.n}종을 채운 상 받기`, go };
+      const o = P.own[P.on]; if (!o) return { k: 'free', t: `요괴첩 ${n} / ${PET_IDS.length}. 데리고 다닐 요괴를 골라 보세요`, go };
+      const fed = o.day === dayKey(now) ? o.g : 0; return { k: fed < PET.perDay && petLv(o.xp) < 10 ? 'day' : 'free', t: `${petName(P, P.on)} Lv.${petLv(o.xp)} · 요괴첩 ${n} / ${PET_IDS.length}`, n: fed, of: PET.perDay, go };
+    } },
   { id: 'chest', lv: 4, cat: 'play', ic: 'g_chest', c: '#e0a860', name: '궤짝 찾기', line: '들판 구석에 숨은 보물 궤짝', look: () => ({ k: 'free', t: '가까운 궤짝으로 데려다줍니다', go: { obj: { type: 'chest' } } }) },
   { id: 'tal', lv: 4, cat: 'fight', ic: 'g_tal', c: '#ff9a5c', name: '부적 그리기', line: '싸우다 말고 시간을 늦춰, 손가락으로 무늬를 긋는다',
     look(S) { if (!S.dos?.tal) return start(S, ['z1', 'z2']) || { k: 'off' }; const nx = PATTERN_IDS.find((k) => PATTERNS[k].lv > S.me.lv); return { k: 'free', t: nx ? `레벨 ${PATTERNS[nx].lv}에 ${josa(`'${PATTERNS[nx].name}'`, '을')} 익힙니다` : '여섯 무늬를 모두 익혔습니다', go: { panel: 'dosul', arg: { tab: 'tal' } } }; } },

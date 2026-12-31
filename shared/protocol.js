@@ -54,6 +54,8 @@
 //  mateGo    { id, slot: 0|1|-1 }              동료 고르기(mates.js). 0 길동무 | 1 던전 동무 | -1 쉬게 하기
 //  mateGift  { id, item }                      동료와 음식 나누기(하루 세 번)
 //  mateWear  { id, w: 1|2|3 }                  동료의 옷 고르기(matestory.js wornLook)
+//  pet       요괴 길들이기(pets.js). { a:'open', id } 지친 요괴 앞에 앉기   { a:'give', item } 좋아할 만한 것 건네기   { a:'go' } 붓 들기   { a:'draw', p:[[x,y],…] }   { a:'close' }
+//            { a:'on', id|'' } 데리고 다니기   { a:'feed', id, item }   { a:'hue', id, w } 빛깔 입히기   { a:'size', id, z }   { a:'name', id, n }   { a:'claim' } 요괴첩을 채운 상
 //  tale      { a:'start', m, w:'a'|'b' }       동료 m 의 다음 마당 열기(고른 말에 따라 들판의 일이 다르다)
 //            { a:'end', m, e:'a'|'b'? }        다 했으면 마당 닫기   ← { t:'taleEnd', m, c: 마당, full? } + loot
 //  emo       { k }                          감정 표현(emotes.js 의 이름). 빈 글이면 이어지던 몸짓을 그만둔다   ← { t:'emo', id, k } 둘레 사람에게
@@ -191,6 +193,12 @@
 //            { s:'who', who:[이름] } 안에 있는 사람   { s:'out' } 나왔다   { s:'my', h: Home } 밖에 있을 때 바뀐 내 집   { s:'new' } 집이 생겼다
 //            { s:'made', k, n } 가구를 지었다   { s:'job', m, k, h, items, gold, early, gift } 동료가 가져온 것   { s:'book', list:[{ n, w, help, at }] } 방명록
 //  mateSay   { id, m, txt }                    동료 m(엔티티 id)이 하는 말    mateHeal { id, to } 여울의 약손
+//  pet       { s:'set', pets } 내 요괴들(CharState.pets 와 같은 모양)   { s:'open', id, m, v, mind, pats:[무늬 셋], sec, known, ease } 앞에 앉았다   { s:'give', item, like, v, mind }
+//            { s:'sheet', i, pat, sec, mind } 이번에 그릴 부적   { s:'miss', k? } 다른 무늬   { s:'tag', k, g, sc, v, mind } 붙었다   { s:'late', mind } 늦었다   { s:'ok', id, m, v, fresh, hue }   { s:'no', mind }   { s:'shut' }
+//            { s:'up', m, lv } 자랐다   { s:'fed', m, like, v }   { s:'coin', id, n } 금전을 물어 왔다   { s:'rare'|'tired', id, m, v, x, z } 빛깔이 다른 요괴가 보인다 / 지쳐 주저앉았다
+//  petAct    { id, k, x, z, r, g?, dur? }       길들인 요괴의 몸짓. k: 'b' 툭 치기 | PET_ARTS 의 재주
+//  petFx     { id?, g, s:'on'|'tag'|'off'|'ok'|'tired', k?, r?, v?, dur? }  누가(id) 요괴 g 를 달래는 모습
+//  duo       합동기(duo.js). { s:'open', k, by, g, beat, sec } 이을 틈이 열렸다   { s:'fire', k, id, by, x, z, r, g?, p } 터졌다(둘레 모두에게)   { s:'did', k, n, fresh, p, cd } 내가 터뜨렸다
 //  mateSal   { id, to, dur }                    아리가 to 에게 살을 날린다. dur 초 동안 더 아프게 맞는다
 //  ride      { id, h, why?, no?, up? }         누가 말을 탔다. h: '털빛.마구'(''이면 내렸다). why: 'fall' 떨어짐 | 'act' 손을 쓰느라. no: 탈 수 없다(본인에게만), up: 탄 채로 모습만 바뀜
 //  dash      { id, until, at? }                질주가 끝나는 때. at: 다시 쓸 수 있는 때(본인에게만)      hup { id } 말이 자랐다
@@ -318,6 +326,7 @@
 //               hs: { list: [{ id, c: 털빛, n: 이름, lv, xp, full: 배부름 }], on: 부를 말의 id } (shared/horses.js),
 //               home: 우리 집(shared/home.js newHome),
 //               ms: { own: { [동료]: { xp: 정, day, n: 그날 음식을 나눈 횟수 } }, on: [길동무, 던전 동무] } (shared/mates.js),
+//               pets: { on: 데리고 다니는 요괴, own: { [요괴]: { xp, n, v: 가진 빛깔 비트, w: 입힌 빛깔, z: 몸집, day, g, nm } }, like, got } (shared/pets.js), duo: { [합동기]: 횟수 } (shared/duo.js),
 //               dun: { day, got: { [던전]: 1 }, n: { [던전|던전+]: 깬 횟수 }, best: { [던전|던전+]: 초 } },
 //               trial: { best: 최고 층, wk: 주(월요일), wf: 이번 주 층, last: 아직 보상을 받지 않은 지난주 층 },
 //               daily: { day, lv, p:[진행 3], c:[받음 3], b:덤 받음 }, att: { n: 누적 출석, can: 오늘 받을 수 있나 }, gm? }

@@ -6,6 +6,7 @@ import { changeOf } from '../models/custom.js';
 import { createFurniture, workKind } from '../models/furniture.js';
 import { createMonster } from '../models/monster.js';
 import { createCalf } from '../models/calf.js';
+import { petBeast } from '../models/petbeast.js';
 import { whenMonster } from '../models/bank.js';
 import { parseLook } from '@shared/looks.js';
 import { parseFace } from '@shared/face.js';
@@ -13,7 +14,7 @@ import { strHash } from '../models/util.js';
 import { Studio, makeRenderer } from './studio.js';
 import { h } from './dom.js';
 
-const SIZE = 208, FURN = 144, KEEP = 90, IDLE_MS = 15000;
+const SIZE = 208, FURN = 144, KEEP = 140, IDLE_MS = 15000;
 const HORN = [0, 0.03, 0.1, 0.1, 0.17];      // 핏줄마다 머리 위로 더 솟은 만큼
 const done = new Map();       // 모습 → 다 그린 캔버스
 const waiting = new Map();    // 모습 → { spec, els }
@@ -46,6 +47,18 @@ function drawBeast({ mon, calf }) {
   studio.cam.far = span * 8; studio.aim(c.y, span, 1, span * 0.16, c.x); studio.render(renderer); studio.cam.far = 30;
   studio.scene.remove(m.group); m.dispose?.();
   return snap(BEAST);
+}
+
+// 길들인 요괴: 작은 몸을 비스듬히
+const PETP = 132;
+function drawPet({ pet, hue }) {
+  renderer.setPixelRatio(1); renderer.setSize(PETP, PETP, false);
+  const m = petBeast(pet, { hue }); m.group.rotation.y = -0.42; studio.scene.add(m.group); m.setMove?.(0); for (let i = 0; i < 10; i++) m.update(1 / 24);
+  const box = new THREE.Box3(), v = new THREE.Vector3(); m.group.updateMatrixWorld(true);
+  m.group.traverse((o) => { if (!o.isSkinnedMesh || !o.visible) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 9) box.expandByPoint(o.localToWorld(o.getVertexPosition(i, v))); });
+  if (box.isEmpty()) box.setFromObject(m.group); const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()); studio.aim(c.y, Math.max(s.y, s.x) * 1.12, 1, 0.1, c.x); studio.render(renderer);
+  studio.scene.remove(m.group); m.dispose?.();
+  return snap(PETP);
 }
 
 // 감정 표현의 작은 그림: 캐릭터를 한 번만 만들어 자세만 바꿔 가며 찍는다
@@ -106,6 +119,7 @@ function draw(spec) {
   renderer ||= makeRenderer();
   studio ||= new Studio(20);
   if (spec.furn) return drawFurn(spec.furn);
+  if (spec.pet) return drawPet(spec);
   if (spec.mon || spec.calf !== undefined) return drawBeast(spec);
   if (spec.emo) return drawEmo(spec);
   if (spec.crop) return drawCrop(spec);
@@ -175,5 +189,6 @@ export const npcPic = (id, npcLook) => picture('npc|' + npcLook + '|' + (strHash
 export const moodPic = (id, npcLook, mood) => picture(`mood|${npcLook}|${mood}|${strHash(id) % 60}`, { npcLook, seed: strHash(id), mood });
 // 우두머리는 모양이 다 빚어진 뒤에 찍는다
 export function monPic(id) { const el = h('canvas', { class: 'pic' }); whenMonster(id).then(() => fill(el, 'mon|' + id, { mon: id })); return el; }
+export function petPic(id, hue = 0) { const el = h('canvas', { class: 'pic' }); whenMonster(id).then(() => fill(el, `pet|${id}|${hue}`, { pet: id, hue })); return el; }
 export const calfPic = (stage) => picture('calf|' + stage, { calf: stage });
 export const furnPic = (kind, pots) => { const k = workKind(kind, pots); return picture('furn|' + k, { furn: k }); };

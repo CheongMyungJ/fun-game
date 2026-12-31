@@ -8,6 +8,7 @@ import { glide } from './glide.js';
 import { strHash, Builder, baseMaterial, addOutline } from './models/util.js';
 import { createMonster } from './models/monster.js';
 import { tameBeast } from './models/friendbeast.js';
+import { petBeast } from './models/petbeast.js';
 import { monsterReady, whenMonster, warmMonsters } from './models/bank.js';
 import { createShade } from './models/shade.js';
 import { createBandit } from './models/bandit.js';
@@ -108,6 +109,7 @@ export class Entities {
     this.game = game;
     this.scene = game.world.scene;
     this.map = new Map();
+    this.pals = new Set();       // 둘레의 길들인 요괴들
     this.crew = new Set();       // 둘레의 동료들(내 것과 남의 것)
     this.props = new Set();      // 기물(부딪히는 것)
     this.npcs = [];
@@ -165,7 +167,7 @@ export class Entities {
   // 그 몸이 딛고 선 높이. 섬거북 싸움에서는 땅과 등, 두 층이 겹쳐 있다
   floorOf(ent) { return ent.leapY ?? ent.altY ?? Math.max(floorAt(ent.x, ent.z, ent.deck), -0.9); }
   // 내가 칠 수 있는 몬스터인가: 같은 층에 있고, 몸이 과녁인 것
-  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.def.ghost && !ent.def.hollow && !ent.deck === !this.me?.deck && (!ent.jn || jineSolid(ent)); }
+  canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.held && !(ent.tiredUntil > this.clock) && !ent.def.ghost && !ent.def.hollow && !ent.deck === !this.me?.deck && (!ent.jn || jineSolid(ent)); }
 
   spawnNpcs() {
     for (const n of NPCS) {
@@ -247,6 +249,7 @@ export class Entities {
         if (def.hollow) ent.plate.querySelector('.pl-hp').remove();      // 쓰러지지 않는 것
         if (ent.strong) this.setPoise(ent, e.po || 0);
         if (def.look.arch === 'orb') (this.game.mare.orbs ||= new Map()).set(ent.id, e.by || 0);
+        if (e.tv || e.tr) this.game.pets.born(ent, e.tv, e.tr);
         ent.mare = !!e.mr; if (e.mr) ent.plate?.classList.add('mare');
         this.game.dun.stage?.bind(ent); if (def.look.arch === 'jine') { ent.tj = e.jy || 0; this.game.jine.bind(ent); }
       } else if (e.k === 'n') {
@@ -264,7 +267,10 @@ export class Entities {
         if (e.mt) { ent.look = ent.wantLook = e.lk || ''; this.crew.add(ent); }
         const prop = PROPS[e.m];
         if (prop) { ent.look = prop; this._attach(ent, createProp(e.m)); ent.radius = prop.rad || 0.8; ent.model.setState?.(0, true, this.game, ent); this.props.add(ent); }
-        else if (e.m.startsWith('m:')) {                    // 몬스터의 모습을 한 길동무(붉은 끈)
+        else if (e.pt) {                                      // 길들인 요괴
+          ent.pet = e.m.slice(2); ent.hue = e.v || 0; ent.size = e.sz || 0; ent.radius = 0.35; this.pals.add(ent); this._attach(ent, monsterReady(ent.pet) ? petBeast(ent.pet, { hue: ent.hue, z: ent.size }) : new StandIn({ ...MONSTERS[ent.pet], radius: 0.3 }));
+          if (ent.model.standIn) whenMonster(ent.pet).then(() => this._arrive(ent));
+        } else if (e.m.startsWith('m:')) {                    // 몬스터의 모습을 한 길동무(붉은 끈)
           const [mid, sc] = e.m.slice(2).split('*'); ent.mid = mid; ent.mini = +sc || 1; this._attach(ent, monsterReady(ent.mid) ? tameBeast(ent.mid, { red: ent.mid === 'wolf', scale: ent.mini }) : new StandIn(MONSTERS[ent.mid]));
           if (ent.model.standIn) whenMonster(ent.mid).then(() => this._arrive(ent));
         } else if (e.m === 'van') { this._attach(ent, createVan(e.lk)); this.game.caravan.park(ent); }
@@ -273,7 +279,7 @@ export class Entities {
           this._attach(ent, PUPIL_LOOK[e.nl] ? createCharacter({ classId: e.c, look: PUPIL_LOOK[e.nl], seed: 3 }) : createCharacter({ classId: e.c || 'swordsman', npcLook: e.nl, look: e.lk || '', seed: strHash(e.n || 'x') }));
           if (e.m === 'decoy') { ent.model.setStealth?.(true); ent.ghost = true; } else if (e.gh) ent.model.setStealth?.(true);
         }
-        if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp && e.m !== 'van' ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
+        if (e.m !== 'decoy' && e.m !== 'laurel') ent.plate = this._plate('p-ally' + (e.pt ? ' p-pet' : '') + (e.mt ? ' p-mate' + (e.own === state.me?.id ? ' mine' : '') : ''), `<div class="pl-name">${esc(ent.name)}</div>${e.mhp && e.m !== 'van' && !e.pt ? '<div class="pl-hp"><b></b><i></i></div>' : ''}`);
         if (e.rd) { ent.y = this.floorOf(ent); this.game.riding.mount(ent, e.rd, false); }
       } else if (e.k === 'o') {
         // 놀이로 푸는 임무의 상대는 사람(n:생김새)이나 짐승(m:몬스터*크기)의 모습으로 선다
@@ -333,12 +339,13 @@ export class Entities {
   // 뒤에서 빚던 모양이 다 되었다: 빈자리에 진짜 몸을 세운다
   _arrive(ent) {
     if (this.map.get(ent.id) !== ent || !ent.model.standIn) return;
-    const o = ent.group, m = ent.ally || ent.mon ? tameBeast(ent.mon || ent.mid, { red: ent.mid === 'wolf', scale: ent.mini || 1 }) : createMonster(ent.mid), g = m.group, k = o.scale.x;
+    const o = ent.group, m = ent.pet ? petBeast(ent.pet, { hue: ent.hue, z: ent.size }) : ent.ally || ent.mon ? tameBeast(ent.mon || ent.mid, { red: ent.mid === 'wolf', scale: ent.mini || 1 }) : createMonster(ent.mid), g = m.group, k = o.scale.x;
     m.inWorld = true; g.rotation.order = 'YXZ'; g.position.copy(o.position); g.rotation.copy(o.rotation); g.scale.multiplyScalar(k); g.visible = o.visible;
     this.scene.remove(o); this.scene.add(g);
     ent.model = m; ent.group = g; ent.height = (m.height || ent.height) * k; ent.olOn = true;
     if (ent.form) m.setForm?.(ent.form, true);
     if (ent.def) this._bear(ent, true);
+    if (ent.tint) this.game.pets.born(ent, ent.tint);
     if (ent.st & ST_STEALTH) m.setStealth(true);
     if (ent.dead) m.setDead(true, true);
     this.game.dun.stage?.bind(ent);
@@ -389,7 +396,7 @@ export class Entities {
   }
 
   _destroy(ent) {
-    this.props.delete(ent); this.crew.delete(ent);
+    this.props.delete(ent); this.crew.delete(ent); this.pals.delete(ent);
     this.game.riding.drop(ent); this.game.forms.drop(ent); this.game.relics?.drop(ent);
     if (ent.trails) { for (const t of ent.trails) this.game.fx.freeTrail(t); ent.trails = null; }
     if (ent.group) this.scene.remove(ent.group);

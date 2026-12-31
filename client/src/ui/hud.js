@@ -47,6 +47,8 @@ import { mark } from './marks.js';
 import { skillArt } from './skillart.js';
 import { playerPic } from './portrait.js';
 import { matePic } from './p_mates.js';
+import { petPic } from './portrait.js';
+import { petLv, HUES } from '@shared/pets.js';
 import { questGoal } from '../nav.js';
 import { guildWaiting } from './p_guild.js';
 import { homeNews, mineRoom } from '../homeinfo.js';
@@ -266,7 +268,7 @@ export class Hud {
     this._tap(this.q('.hud-run'), '.run-rules', () => { g.sfx.play('ui'); g.input.reset(); openPanel('huntQuit'); });
     this._tap(this.q('.hud-pick'), '.pk', (it) => { if (it.classList.contains('out')) return; for (const o of this.q('.hud-pick').querySelectorAll('.pk')) o.classList.add('out'); it.classList.add('chosen'); net.send({ t: 'trialPick', id: it.dataset.b }); });
     this.q('.hud-pick').addEventListener('pointerdown', (e) => e.stopPropagation());
-    this._tap(this.q('.hud-mates'), '.mt-chip', (it) => { g.input.reset(); openPanel('mates', it.dataset.m); });
+    this._tap(this.q('.hud-mates'), '.mt-chip', (it) => { g.input.reset(); if (it.dataset.pet) openPanel('pets', it.dataset.pet); else openPanel('mates', it.dataset.m); });
     this._tap(this.q('.hud-party'), '.pf', (it) => { const m = state.party?.m.find((x) => x.cid === +it.dataset.cid); g.input.reset(); if (m) openPanel('player', { cid: m.cid, name: m.n, classId: m.c, lv: m.lv }); else openPanel('people', 'party'); });
     this._bindChat(press);
     this.saveTap = 0;
@@ -1355,10 +1357,11 @@ export class Hud {
   _tickMates() {
     const box = this.q('.hud-mates'), me = state.me, on = state.mates.on;
     const list = [...this.game.ents.crew].filter((e) => e.own === me.id).sort((a, b) => on.indexOf(a.mate) - on.indexOf(b.mate));
-    const key = list.map((e) => e.mate + e.wantLook).join();
+    const pet = this.game.pets.mine(), key = list.map((e) => e.mate + e.wantLook).join() + (pet ? '|' + pet.pet + pet.hue + (state.pets.own[pet.pet]?.xp > 0 ? petLv(state.pets.own[pet.pet].xp) : 1) : '');
     if (key !== this._mateKey) {
       this._mateKey = key;
       box.replaceChildren(...list.map((e) => { const b = document.createElement('button'); b.className = 'mt-chip'; b.dataset.m = e.mate; b.setAttribute('aria-label', e.name); b.append(matePic(e.mate), document.createElement('span')); return b; }));
+      if (pet) { const b = document.createElement('button'); b.className = 'mt-chip pet'; b.dataset.pet = pet.pet; b.setAttribute('aria-label', '요괴첩'); const n = document.createElement('span'); n.textContent = petLv(state.pets.own[pet.pet]?.xp || 0); b.append(petPic(pet.pet, pet.hue), n); box.append(b); }
     }
     list.forEach((e, i) => {
       const b = box.children[i], v = e.dead ? 0 : Math.max(0, Math.min(1, e.hp / Math.max(1, e.mhp)));
@@ -1463,9 +1466,9 @@ export class Hud {
     for (const e of this.game.ents.map.values()) {
       if (e.isMe) continue;
       if (e.def?.ghost || e.def?.hollow || !e.deck !== !me.deck && (e.kind === 'm' || e.kind === 'o')) continue;
-      if (e.kind === 'm') { if (!e.dead && !(e.st & (ST_STEALTH | ST_SHAM))) dot(e.x, e.z, e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.elite ? 3.6 : 2.4); }
+      if (e.kind === 'm') { if (!e.dead && !(e.st & (ST_STEALTH | ST_SHAM))) dot(e.x, e.z, e.tint ? HUES[e.tint].color : e.boss ? '#ff3b3b' : e.elite || e.def.flee ? '#ffb02a' : '#e2574a', e.boss ? 4.5 : e.tint ? 4.4 : e.elite ? 3.6 : 2.4); }
       else if (e.kind === 'p') dot(e.x, e.z, party && party.some((x) => x.id === e.id) ? '#7ef0a0' : '#6cc3ff', 3);
-      else if (e.kind === 'e') { if (!e.dead && !e.ghost && e.mid !== 'van' && (!e.mate || e.own === state.me.id)) dot(e.x, e.z, '#7ef0a0', e.mate ? 2.8 : 3.6); }
+      else if (e.kind === 'e') { if (!e.dead && !e.ghost && e.mid !== 'van' && (!e.mate && !e.pet || e.own === state.me.id)) dot(e.x, e.z, e.pet ? '#ffc0d8' : '#7ef0a0', e.pet ? 2.2 : e.mate ? 2.8 : 3.6); }
       else if (e.kind === 'o') { if (e.usable) dot(e.x, e.z, '#ffd84a', 3); }
       else if (e.kind === 'h') dot(e.x, e.z, '#d9a066', 3);
       else if (e.kind === 'npc') dot(e.x, e.z, e.mark === 'ready' || e.mark === 'offer' ? '#ffd84a' : '#f3e6c0', e.mark === 'ready' || e.mark === 'offer' ? 3.6 : 2.6);

@@ -1,4 +1,5 @@
 // 퀘스트: 수락/진행/완료
+import { petLv } from '../../shared/pets.js';
 import { STARS } from '../../shared/stars.js';
 import { recalc } from './player.js';
 import { foundOf, learnForm } from './form.js';
@@ -41,7 +42,8 @@ function matches(o, type, key) {
     case 'trial': case 'gogae': return key >= o.floor;
     case 'hunt': return key >= (o.d || 1);
     case 'event': return !o.kind || o.kind === key;
-    case 'homelv': return key >= o.lv;
+    case 'homelv': case 'petlv': return key >= o.lv;
+    case 'duo': return !o.pet || String(key).startsWith('pet_');
     case 'dungeon': return o.hard ? key === 'hard' : o.id === key;
     default: return true;   // fish, tradeSell, enhance, elite, chest
   }
@@ -90,7 +92,7 @@ export function handleQAccept(world, p, msg) {
   // 일에 쓸 물건을 쥐여 준다. 이미 가진 만큼은 뺀다(받았다 그만두기를 되풀이해도 쌓이지 않게)
   const give = (def.give || []).map(([id, n]) => ({ id, n: n - countItem(p.inv, id) })).filter((x) => x.n > 0);
   if (give.length && !canAddAll(p.inv, give)) return world.sys(p, '일에 쓸 물건을 넣을 자리가 없습니다. 가방을 비우고 다시 와 주세요.', 'warn');
-  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'gogae' && p.gg.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) ? o.n : 0));
+  p.q.active[def.id] = def.obj.map((o) => (o.type === 'mark' ? Math.min(o.n, foundOf(p, o.k)) : o.type === 'collect' ? Math.min(o.n, countItem(p.inv, o.item)) : (o.type === 'trial' && p.trial.best >= o.floor) || (o.type === 'gogae' && p.gg.best >= o.floor) || (o.type === 'homelv' && p.home.lv >= o.lv) || (o.type === 'petlv' && Object.values(p.pets.own).some((x) => petLv(x.xp) >= o.lv)) ? o.n : 0));
   if (give.length) { world.send(p, { t: 'loot', items: giveItems(world, p, give), gold: 0, xp: 0 }); world.sendInv(p); }
   p.sgAt = '';      // 이미 그 앞에 서 있어도 다시 센다
   world.sendQuests(p);

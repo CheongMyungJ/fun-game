@@ -13,6 +13,8 @@ import { strHash } from '../models/util.js';
 import { h, bar, tabs, fmt } from './dom.js';
 import { itemIcon, uiIcon } from './icons.js';
 import { DressView } from './dressview.js';
+import { DUOS, DUO_IDS, DUO_FX, DUO } from '@shared/duo.js';
+import { skillArt } from './skillart.js';
 import { playerPic } from './portrait.js';
 import { objectiveRows } from './p_info.js';
 
@@ -75,6 +77,12 @@ export function matesPanel(ctx, arg) {
         s.mode === 'lock' ? null : h('button', { class: 'btn small primary', onclick: go(() => (s.mode === 'go' ? ctx.game.nav.toQuest(s.q) : T.talk(id))) }, { start: '이야기 듣기', go: '길 안내', end: '마무리하기' }[s.mode]));
     }));
   }
+  // 이 동료와 쓸 수 있는 합동기. 다른 직업의 것도 이름은 보인다
+  function duos(id) {
+    const all = DUO_IDS.map((k) => DUOS[k]).filter((d) => d.mate === id).sort((a, b) => (b.cls === state.me.classId) - (a.cls === state.me.classId));
+    return h('div', { class: 'du-list' }, h('p', { class: 'muted small' }, `${josa(MATES[id].name, '이')} 재주를 부리면 기술 단추에 고리가 조여 옵니다. ${DUO.sec}초 안에 아무 기술이나 이으면 합동기가 터지고, 고리가 꼭 맞는 순간이면 ‘한마음’이 되어 더 셉니다.`),
+      all.map((d) => { const my = d.cls === state.me.classId, n = state.duo[d.id] || 0; return h('div', { class: 'du' + (my ? '' : ' dim'), style: { '--c': d.c } }, h('i', { html: skillArt('c_' + d.cls) }), h('div', null, h('b', null, d.name, h('small', null, `${CLASSES[d.cls].name} · ${DUO_FX[d.fx].name}`)), my ? h('p', null, d.line) : null), my ? h('em', null, n ? `${fmt(n)}번` : '아직') : null); }));
+  }
   function detail(id) {
     const d = MATES[id], m = state.mates.own[id], rank = bondRank(m.xp), next = bondNext(m.xp), i = state.mates.on.indexOf(id), left = giftsLeft(id);
     const go = (slot) => net.send({ t: 'mateGo', id, slot });
@@ -82,13 +90,13 @@ export function matesPanel(ctx, arg) {
     return h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'mtd' },
       h('h3', { class: 'mt-name' }, d.name, h('small', null, d.role)),
       h('div', { class: 'mt-bond' }, h('b', null, h('i', { html: uiIcon('heart') }), BOND_NAMES[rank - 1]), bar(next ? next[0] / next[1] : 1, 'bond', next ? `${fmt(Math.floor(next[0]))} / ${fmt(next[1])}` : '더 깊을 수 없습니다')),
-      tabs([['mate', '정'], ['story', '이야기', ctx.game?.tale?.ready(id) ? '!' : null]], tab, (k) => { tab = k; ctx.refresh(); }),
-      tab === 'story'
+      tabs([['mate', '정'], ['story', '이야기', ctx.game?.tale?.ready(id) ? '!' : null], ['duo', '합동기']], tab, (k) => { tab = k; ctx.refresh(); }),
+      tab === 'duo' ? duos(id) : tab === 'story'
         ? h('div', { class: 'mt-story' }, h('h4', null, `「${TALES[id].name}」`, h('small', null, taleDone(m) ? '모두 들었습니다' : `${taleAt(m)} / 3`)), chapters(id), h('h4', null, '정이 들며 들은 말'), d.story.map((t, k) => (k < rank ? h('p', null, h('b', null, BOND_NAMES[k]), t) : h('p', { class: 'lock' }, h('b', null, BOND_NAMES[k]), '정이 더 들면 들려줍니다.'))))
         : [h('ul', { class: 'mt-steps' }, BOND_GIVES.map((t, k) => h('li', { class: k < rank ? 'on' : '' }, h('i', null, k + 1), h('span', null, t, k === 1 ? h('small', null, d.auraText) : k === 2 ? h('small', null, skillName(d.kit.at(-1).k)) : k === 4 ? h('small', null, SKILLS[CLASSES[d.cls].ult].name) : null)))),
           h('dl', { class: 'mt-kit' }, d.kit.map((s) => [h('dt', { class: rank >= s.need ? '' : 'lock' }, skillName(s.k)), h('dd', { class: rank >= s.need ? '' : 'lock' }, DOES[s.k])])),
           h('p', { class: 'muted small' }, `좋아하는 음식은 ${ITEMS[d.like].name}. 함께 싸우고, 하루 ${GIFT.perDay}번까지 음식을 나누면 정이 듭니다. 산군의 시련은 순위를 겨루는 곳이라 함께 들어가지 못합니다.`)]),
-    tab === 'story' ? null : h('div', { class: 'mt-foods' }, h('span', null, left > 0 ? `나눠 먹기 ${left}번 남음` : '오늘은 배가 부릅니다'),
+    tab !== 'mate' ? null : h('div', { class: 'mt-foods' }, h('span', null, left > 0 ? `나눠 먹기 ${left}번 남음` : '오늘은 배가 부릅니다'),
       foods.length ? foods.map((f) => h('button', { class: 'mt-food' + (giftValue(id, f) === GIFT.like ? ' like' : ''), disabled: left <= 0, 'aria-label': ITEMS[f].name, title: ITEMS[f].name, onclick: () => net.send({ t: 'mateGift', id, item: f }) }, h('i', { html: itemIcon(f) }), h('em', null, countItem(f))))
         : h('small', null, '가진 음식이 없습니다. 주모에게서 만들어 보세요.')),
     h('div', { class: 'hz-acts' },

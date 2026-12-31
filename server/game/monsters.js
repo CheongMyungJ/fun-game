@@ -26,6 +26,8 @@ import { soak } from './skyfight.js';
 import { dunSteer } from './dunpath.js';
 import { bodyOf, hurtPawn } from './pawns.js';
 import { mateWarn } from './mates.js';
+import { petTired } from './pets.js';
+import { PETS, RARE, rollHue } from '../../shared/pets.js';
 import { tryParry, gainSpirit } from './arts.js';
 import { countDeed } from './deeds.js';
 import { FORM } from '../../shared/forms.js';
@@ -66,7 +68,8 @@ export function spawnMonster(world, slot) {
   if (!def.boss && def.lv >= 3 && Math.random() < world.eliteChance) def = eliteDef(def, ELITE_IDS[Math.floor(Math.random() * ELITE_IDS.length)]);
   const [x, z] = spotNear(def, sp.x, sp.z, sp.r);
   def = wildDef(def);
-  const m = createMonster(world, def, x, z, { slot });
+  const tint = !def.boss && !def.elite && PETS[sp.m] && world.eliteChance ? rollHue() : 0;
+  const m = createMonster(world, def, x, z, { slot, tint });
   slot.mon = m;
   if (def.boss) world.bossUp(m);
   return m;
@@ -88,6 +91,7 @@ export function createMonster(world, def, x, z, o = {}) {
     dmgBy: new Map(), nextScan: now + Math.random() * 400, nextWander: now + 2000 + Math.random() * 6000, wander: null,
   };
   if (def.sham) m.st = ST_SHAM;
+  if (o.tint) { m.tint = o.tint; m.hp = m.mhp = Math.round(def.hp * RARE.hp); world.rares.add(m); }
   if (def.cap) { m.armor = def.cap; m.form = 1; }
   world.monsters.set(m.id, m);
   gridOf(world, m).add(m);
@@ -445,6 +449,14 @@ function dismissCalled(world, m) {
   if (!m.def.phases) return;
   for (const c of world.monsters.values()) if (c.by === m.id && !c.dead) removeMonster(world, c);
 }
+// 벗이 된 요괴: 쓰러지는 모습 없이 자리에서 사라진다(보상과 나머지 셈은 pets.js)
+export function dropMonster(world, m) {
+  m.dead = true; m.hp = 0; m.state = 'dead'; m.cur = null; m.awake = false; m.mv = 0; m.st = ST_DEAD;
+  if (m.slot) m.slot.respawnAt = world.now + CORPSE_MS + m.slot.spawn.respawn * 1000;
+  if (m.ev) eventKill(world, m, world.players.get([...m.dmgBy.keys()][0]) || null);
+  if (m.sc) sceneKill(world, m);
+  world.schedule(world.now + CORPSE_MS, () => dropEntity(world, m));
+}
 // 보상 없이 치운다
 export function removeMonster(world, m) {
   if (m.dead) return;
@@ -672,6 +684,7 @@ function splitUp(world, m, killer) {
 }
 
 export function killMonster(world, m, killer, back = false) {
+  if (m.tint && petTired(world, m, killer)) return;
   const now = world.now;
   if (back && killer) gainSpirit(world, killer);
   // 동무가 쓰러지면 날뛰는 몬스터

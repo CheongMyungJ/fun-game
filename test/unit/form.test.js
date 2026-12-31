@@ -136,7 +136,8 @@ test('맞으면 풀린다(범은 버틴다). 다른 공간으로 가거나 쓰�
 });
 
 test('임무: 할미의 이야기를 차례로 하면 넷을 모두 얻는다', () => {
-  const z = QUESTS.filter((q) => q.giver === 'granny_beomgol'); assert.equal(z.length, 10);
+  const all = QUESTS.filter((q) => q.giver === 'granny_beomgol'), z = all.filter((q) => !q.id.startsWith('yo')); assert.equal(z.length, 10);
+  assert.deepEqual(all.filter((q) => q.id.startsWith('yo')).map((q) => q.prereq), ['z2', 'yo1', 'yo2'], '길들이기는 부적을 배운 뒤 갈라지는 다른 줄기');
   assert.deepEqual(z.map((q) => q.reward.form).filter(Boolean), FORM_IDS); assert.equal(z[0].reward.tal, 1);
   z.forEach((q, i) => { assert.equal(q.prereq, i ? z[i - 1].id : null); if (i) assert.ok(q.lv >= z[i - 1].lv); if (q.reward.form) assert.equal(q.lv, FORMS[q.reward.form].lv); });
   for (const q of z) for (const o of q.obj) if (o.type === 'mark') assert.ok(secretsOf(o.k).filter((s) => landNo(s.z) === 0).length >= o.n, q.id);

@@ -167,7 +167,8 @@ function objTip(o) {
 
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
-    case 'tal': return huntGoal(prey());
+    case 'tal': case 'pet': case 'duo': return huntGoal(prey());
+    case 'petfeed': case 'petlv': return { type: 'panel', panel: 'pets', label: '요괴첩', area: '' };
     case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
     case 'nm': return o.k === 'fish' && !state.nm.f ? fishGoal() : game.nm.goal(o.k);
     case 'fest': return game.fest.goal(o.k);
@@ -259,6 +260,7 @@ export class Navigator {
   get active() { return !!this.goal; }
 
   toNpc(id) { return this.go(npcGoal(id)); }
+  toMon(id) { return this.go(huntGoal(id)); }
   toPoint(x, z, label = '가리킨 곳') {
     const p = nearestWalkable(x, z);
     if (!p) { events.emit('sys', { text: '갈 수 없는 곳입니다.', kind: 'warn' }); return false; }

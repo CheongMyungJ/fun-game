@@ -12,6 +12,7 @@ import { hitArt, friendsNear } from './arts.js';
 import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { mateCall } from './mates.js';
+import { endTaming } from './pets.js';
 import { grantSecret, releaseForm, sendDos } from './form.js';
 import { r2 } from './util.js';
 
@@ -43,6 +44,9 @@ export function learnTal(world, p) {
 
 function problem(world, p) {
   if (!p.dos.tal) return '아직 부적을 배우지 않았습니다. 범골 서쪽의 묘한 할미를 찾아가 보세요.';
+  return handProblem(world, p);
+}
+export function handProblem(world, p) {
   if (p.dead || p.stunUntil > world.now) return '지금은 붓을 들 수 없습니다.';
   if (p.duel) return '결투에서는 부적을 쓰지 않습니다.';
   if (p.room || p.run?.pro) return '이곳에서는 부적을 쓸 수 없습니다.';
@@ -53,25 +57,26 @@ function problem(world, p) {
 // ---------------------------------------------------------------- 둘레의 시간을 늦춘다
 // 줄·해와 달처럼 때가 맞물린 싸움에서는 늦추지 않는다(덜 아픈 것은 그대로)
 const steady = (m) => m.def.still || m.run?.tt || m.run?.sky || m.run?.awk;
-function hold(world, p, until) {
+export function holdNear(world, p, until) {
   const list = monstersNear(world, p, p.x, p.z, DRAW.near).filter((m) => m.state !== 'return' && !steady(m));
   for (const m of list) { m.holdUntil = until; m.holdK = m.def.boss || m.def.elite ? DRAW.strong : DRAW.slow; m.holdBy = p.id; }
   if (list.length) world.sendNear(p, { t: 'hold', by: p.id, dur: r2((until - world.now) / 1000), g: list.map((m) => [m.id, m.holdK]) });
   return list.some((m) => m.state !== 'idle');
 }
-function unhold(world, p) {
+export function unholdNear(world, p) {
   const g = [];
   for (const m of monstersNear(world, p, p.x, p.z, DRAW.near + 14)) if (m.holdBy === p.id && m.holdUntil > world.now) { m.holdUntil = 0; g.push([m.id, 1]); }
   if (g.length) world.sendNear(p, { t: 'hold', by: p.id, dur: 0, g });
 }
 
 export function closeDraw(world, p, s = '') {
+  if (p.taming) endTaming(world, p);
   const d = p.draw;
   if (!d) return;
   p.draw = null;
   // 시간만 늦추고 아무것도 그리지 않으면 먹이 마른다(느린 시간을 공짜로 이어 쓰지 못하게)
   if (s !== 'done') { p.drawAt = world.now + 4000; if (d.held && !d.at && world.now - d.from > 1200) { spendInk(world, p); world.sys(p, '그리지 못한 부적 한 장이 말라 버렸습니다.', 'info'); } }
-  unhold(world, p);
+  unholdNear(world, p);
   world.sendNear(p, { t: 'brush', id: p.id, on: 0 }, p);
   world.send(p, { t: 'tal', s: s || 'close' });
 }
@@ -80,7 +85,7 @@ export function handleTal(world, p, msg) {
   const now = world.now;
   if (msg.a === 'close') return closeDraw(world, p);
   if (msg.a === 'open') {
-    if (p.draw && now < p.draw.until) return;
+    if (p.taming || p.draw && now < p.draw.until) return;
     const why = problem(world, p), at = spotAt(world, p), o = ink(world, p);
     if (why || (!at && o.n < 1)) { world.send(p, { t: 'tal', s: 'no' }); if (why) world.sys(p, why, 'warn'); else sendInk(world, p); return; }
     if (now < p.drawAt) return world.send(p, { t: 'tal', s: 'no' });
@@ -89,7 +94,7 @@ export function handleTal(world, p, msg) {
     p.parry = null; p.emo = null; p.mv = 0;
     const sec = at ? DRAW.sec * 3 : DRAW.sec;      // 들판의 부적 자리에서는 느긋하게
     p.drawAt = now + 900;
-    p.draw = { from: now, until: now + sec * 1000 + 350, at, held: hold(world, p, now + sec * 1000) };
+    p.draw = { from: now, until: now + sec * 1000 + 350, at, held: holdNear(world, p, now + sec * 1000) };
     world.send(p, { t: 'tal', s: 'open', sec, at: at?.id, ink: inkOut(world, p), pre: pre(world, p) });
     world.sendNear(p, { t: 'brush', id: p.id, on: 1 }, p);
     return;

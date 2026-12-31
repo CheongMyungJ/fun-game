@@ -9,6 +9,7 @@ import { newBuild } from '@shared/growth.js';
 import { newDress } from '@shared/looks.js';
 import { newHome } from '@shared/home.js';
 import { cleanDos } from '@shared/forms.js';
+import { cleanPets } from '@shared/pets.js';
 import { cleanFold } from '@shared/folding.js';
 import { cleanTg } from '@shared/sangun.js';
 import { cleanNm } from '@shared/nightmarket.js';
@@ -136,7 +137,7 @@ function applyWelcome(msg) {
   state.inv = c.inv || [];
   state.eq = c.eq || {};
   state.dress = c.dress || newDress(); state.face = c.face || ''; state.fv = c.fv ?? 9;
-  state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] };
+  state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] }; state.pets = c.pets || cleanPets(null); state.duo = c.duo || {};
   state.home = c.home || newHome(); state.room = null;
   state.ft = c.ft || cleanFt(null); state.van = cleanVan(c.van); state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.tg = cleanTg(c.tg); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.gg = c.gg || cleanGogae(null); state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0, eod: 0, sam: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.sg = cleanSg(c.sg); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
@@ -325,6 +326,8 @@ function dispatch(msg) {
     case 'dress': state.dress = msg.dress; events.emit('dress', msg); break;
     case 'horses': state.horses = msg.hs; events.emit('horses', msg); break;
     case 'mates': state.mates = msg.ms; events.emit('mates', msg); break;
+    case 'pet': if (msg.s === 'set') { state.pets = msg.pets; events.emit('pet', msg); } break;
+    case 'duo': if (msg.s === 'did') { state.duo[msg.k] = msg.n; events.emit('duo', msg); } break;
     case 'home': applyHome(msg); events.emit('home', msg); break;
     case 'dos': state.dos = msg.dos; events.emit('dos', msg); break;
     case 'ink': state.ink = msg.ink; events.emit('ink', msg); break;

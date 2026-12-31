@@ -396,7 +396,7 @@ export class PlayerController {
     if (this.cdLeft(k) > 0) return false;
     if (me.mp < def.mp) { if (!auto) events.emit('sys', { text: '내공이 부족합니다.', kind: 'warn' }); return false; }
     if (this.dodge || this.busy()) { this.buffer = { type: 'skill', k, auto }; return false; }
-    return this.startAction(k);
+    return this.startAction(k, auto);
   }
 
   pickTarget(maxRange, yaw) {
@@ -408,7 +408,7 @@ export class PlayerController {
     return t;
   }
 
-  startAction(k) {
+  startAction(k, auto = false) {
     if (this.game.arena.locked || this.game.vil.locked) return false;
     const ent = this.ent, me = state.me;
     let def = this.actionOf(k);
@@ -442,7 +442,7 @@ export class PlayerController {
     if (def.aim === 'ground' && d === undefined) d = def.aimDefault || 8;
     if (lunge && def.move && def.move.dist >= lunge.dist) lunge = null;
 
-    const msg = { t: 'cast', k, x: r2(ent.x), z: r2(ent.z), r: r3(r) };
+    const msg = { t: 'cast', k, x: r2(ent.x), z: r2(ent.z), r: r3(r) }; if (auto) msg.au = 1;      // 자동 사냥이 쓴 기술(합동기의 힘이 조금 덜하다)
     if (seek) {
       // 적의 등 뒤로(front: 코앞으로) 옮겨 가 마주 선다. 막힌 곳이면 갈 수 있는 데까지만
       const x0 = ent.x, z0 = ent.z, gap = seek.radius + (def.front ? 1.5 : 1.15);
@@ -541,6 +541,7 @@ export class PlayerController {
     else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
     if (!this.gather && !this.fishing && !this.game.hands && !this.game.acts.on && !ent.beast) it = this.game.caravan.interact(ent) || it;
     if (!it && !this.game.acts.on && !this.fishing && !this.game.hands && !ent.beast && !ent.horse?.van) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
+    if (!this.game.acts.on && !this.fishing && !this.gather && !this.game.hands && !this.game.brush.on && !ent.beast && !ent.horse?.van && (!it || it.type !== 'npc')) it = this.game.pets.interact(ent) || it;
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
@@ -560,6 +561,7 @@ export class PlayerController {
     if (it.type === 'sight') { this.attackHeld = false; this.game.sights.act(it); return; }
     if (it.type === 'soul') { if (this.busy() || this.dodge) return; this.attackHeld = false; this.game.riding.off(); this.game.trace.soothe(it.key); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
+    if (it.type === 'pet') { this.attackHeld = false; this.game.pets.begin(it.ent); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
     if (it.type === 'reel') {
       net.send({ t: 'fishCancel' }); this.endFishing();

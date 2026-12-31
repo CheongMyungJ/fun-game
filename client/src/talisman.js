@@ -53,9 +53,10 @@ export class Brush {
     this._show();
   }
   // 병풍 속에서: 서버를 거치지 않고, 알아본 무늬를 부른 쪽에 돌려준다. pat 이 있으면 그 무늬를 본보기로 보여 준다
-  ask(pat, cb) {
+  // o: { sec 초, title 제목, quit 그리지 않고 그만두었을 때 }.  cb(무늬, 읽은 것, 보낼 획)
+  ask(pat, cb, o = {}) {
     if (this.on) return;
-    this.practice = false; this.at = null; this.cb = cb; this.ready = true; this.sec = 14; this.pre = ''; this.guide = pat || ''; this.fix = pat || '';
+    this.practice = false; this.at = null; this.cb = cb; this.ask0 = o; this.ready = true; this.sec = o.sec || 14; this.pre = ''; this.guide = pat || ''; this.fix = pat || '';
     this._show();
   }
   nearSpot() {
@@ -63,7 +64,7 @@ export class Brush {
     for (const s of Object.values(SECRET_BY_ID)) if (s.k === 'tal' && !state.dos.s.includes(s.id) && Math.hypot(s.x - me.x, s.z - me.z) < TAL_REACH - 0.6) return s;
     return null;
   }
-  close() { if (!this.on) return; if (!this.practice && !this.cb) net.send({ t: 'tal', a: 'close' }); this._close(); this.game.sfx.play('talClose'); }
+  close() { if (!this.on) return; const quit = this.cb && this.ask0?.quit; if (!this.practice && !this.cb) net.send({ t: 'tal', a: 'close' }); this._close(); this.game.sfx.play('talClose'); quit?.(); }
 
   _show() {
     const g = this.game; this.on = true; this.t = 0; this.left = this.sec; this.pts = []; this.pid = null; this.sent = false; this.pend = null; this.res = null; this.sparks.length = 0;
@@ -124,7 +125,7 @@ export class Brush {
   }
   _say(text) {
     const P = PATTERNS[this.guide];
-    this.title.textContent = this.practice ? '부적 연습' : this.at ? this.at.name : '무늬를 그리세요';
+    this.title.textContent = this.practice ? '부적 연습' : this.at ? this.at.name : this.cb && this.ask0?.title || '무늬를 그리세요';
     this.sub.textContent = text || (P ? P.how : this.practice ? '아래에서 무늬를 고르면 본보기가 나옵니다' : '무늬를 누르면 본보기가 나옵니다');
   }
   _note(text) { if (!this.el) return; this.msg.textContent = text; this.msg.classList.remove('on'); void this.msg.offsetWidth; this.msg.classList.add('on'); }
@@ -141,7 +142,7 @@ export class Brush {
     if (this.at && read.id !== this.at.pat) return this._miss(`${josa(PATTERNS[read.id].name, '이', '가')} 아니라 ${PATTERNS[this.at.pat].name} 무늬가 어울리는 자리입니다.`);
     if (this.cb) {
       if (this.fix && read.id !== this.fix) return this._miss(`${josa(PATTERNS[read.id].name, '이', '가')} 아니라 ${PATTERNS[this.fix].name} 무늬가 어울리는 자리입니다.`);
-      const cb = this.cb; this._result(read); this.game.sfx.play(read.grade === 4 ? 'seal4' : 'seal'); this._close(); cb(read.id); return;
+      const cb = this.cb; this._result(read); this.game.sfx.play(read.grade === 4 ? 'seal4' : 'seal'); this._close(); cb(read.id, read, flat); return;
     }
     this.sent = true; this.read = read;
     if (this.ready) net.send({ t: 'tal', a: 'draw', p: flat }); else this.pend = flat;
