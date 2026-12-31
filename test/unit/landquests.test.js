@@ -21,7 +21,7 @@ const slay = (s, p, c) => { for (const m of [...c.mons]) if (!m.dead) killMonste
 function doAct(s, p, id, o, done) {
   if (o.k === 'photo') { s.put(p, ...o.at); s.run(1.5); s.send(p, { t: 'act', a: 'photo', id }); s.run(0.3); return; }
   for (let k = 0; k < 4 && !p.act && !done(); k++) { const e = things(s).find((x) => x.act); assert.ok(e, id + ' 놀이 자리'); touch(s, p, e, 1); }
-  assert.ok(p.act, id + ' 놀이 시작'); s.run(actMin(o) + 0.5); s.put(p, ...(actEnd(o) || o.at)); s.send(p, { t: 'act', a: 'end', v: o.k === 'fork' ? 0 : undefined }); s.run(0.3);
+  assert.ok(p.act, id + ' 놀이 시작'); s.run(actMin(o) + 0.5); s.put(p, ...(actEnd(o) || (o.k === 'listen' && o.pts.at(-1)) || o.at)); s.send(p, { t: 'act', a: 'end', v: o.k === 'fork' ? 0 : undefined }); s.run(0.3);
 }
 function play(s, p, id, o, i) {
   const have = () => p.q.active[id][i], done = () => have() >= o.n, scene = () => s.w.scenes.get(p.id + ':' + id), near = (x, z) => s.put(p, x + 1.5, z + 1);

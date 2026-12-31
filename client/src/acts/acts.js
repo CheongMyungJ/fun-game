@@ -21,7 +21,7 @@ export class Acts {
   constructor(game) {
     this.game = game; this.on = false; this.play = null; this.o = null;
     this.el = h('div', { id: 'act', class: 'hidden' }); game.uiRoot.append(this.el);
-    net.on('act', (m) => { if (m.s === 'go') this.start(m.id, m.i); else if (this.on) { this.close(); game.hud.toast('놀이가 끊겼습니다. 다시 말을 걸어 보세요.'); } });
+    net.on('act', (m) => { if (m.s === 'go') this.start(m.id, m.i); else { this.close(); game.hud.toast('놀이가 끊겼습니다. 다시 말을 걸어 보세요.'); } });      // 다 한 뒤에 서버가 받아 주지 않았을 때도 알린다
     events.on('welcome', () => { this.told = null; this.close(); }); events.on('q', () => this._birds());
     this.cam = h('button', { class: 'ac-shot hidden', onclick: () => { game.sfx.play('ui'); game.photo.open(); } }, h('i', { html: uiIcon('camera') }), h('span')); game.uiRoot.append(this.cam);
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.on && this.play?.live) this.play.pause?.(); });

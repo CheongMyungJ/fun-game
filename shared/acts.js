@@ -27,6 +27,8 @@ export const ACTS = {
 export const ACT_KEYS = Object.keys(ACTS);
 // 다 하고 서 있어야 할 자리
 export const actEnd = (o) => (o.to || (o.path ? o.path.at(-1) : null));
+// 다 했을 때 서 있어도 되는 거리: 끝나는 자리가 있으면 거기서, 없으면 놀이를 연 자리(at)에서. 돌아다니는 놀이는 가장 먼 자리까지 넉넉히 잡는다
+export const actFar = (o) => (actEnd(o) ? 9 : ACTS[o.k].field ? Math.max(60, ...[...(o.pts || []), ...(o.spots || [])].map((p) => Math.hypot(p[0] - o.at[0], p[1] - o.at[1]) + 20)) : 14);
 // 아무리 빨라도 이만큼은 걸린다(초). 길이가 있는 것은 길이로 잡는다
 export function actMin(o) {
   const A = ACTS[o.k], path = o.path || (o.to ? [o.at, o.to] : null); if (!path) return A.min;
