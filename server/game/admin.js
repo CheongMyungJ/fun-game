@@ -23,6 +23,8 @@ import { inkOut } from './talisman.js';
 import { MATES } from '../../shared/mates.js';
 import { joinMate, setBond } from './mates.js';
 import { setPet } from './pets.js';
+import { handleEosa, sendEosa } from './eosa.js';
+import { EO, TALE8 } from '../../shared/eosa.js';
 import { PETS, HUES, rollHue } from '../../shared/pets.js';
 import { setTale } from './tale.js';
 import { giveHome, homeChanged } from './home.js';
@@ -348,6 +350,11 @@ function cheat(world, p, cmd, a) {
       if (a[1] !== undefined) setBond(world, p, a[0], Number(a[1]) || 0);
       break;
     }
+    case 'eosa': {        // /eosa: 마패를 받고 이번 주 사건을 모두 되돌린다.  /eosa 0~2: 그 사건을 맡아 자리로 간다.  /eosa won: 싸움을 건너뛴다
+      if (!p.q.done.includes(EO.quest) && !(EO.quest in p.q.active)) { p.q.done.push(EO.quest); world.sendQuests(p); }
+      const e = p.eosa; if (a[0] === 'won') { if (e.cur?.st === 'raid') { e.cur.st = 'judge'; sendEosa(world, p, { ev: 'won' }); } break; }
+      e.d = [0, 0, 0]; if (/^[0-2]$/.test(a[0])) { e.cur = null; handleEosa(world, p, { a: 'start', k: +a[0] }); const t = TALE8[e.cur.t]; world.teleport(p, t.at[0], t.at[1]); } else sendEosa(world, p); break;
+    }
     case 'pet':           // /pet 요괴 [lv] [빛깔 0~3]: 벗으로 삼는다.  /pet rare 요괴 [빛깔]: 빛깔이 다른 요괴를 앞에 부른다
       if (a[0] === 'rare' && PETS[a[1]]) return void createMonster(world, wildDef(MONSTERS[a[1]]), p.x + Math.sin(p.r) * 6, p.z + Math.cos(p.r) * 6, { tint: Math.min(3, Math.max(1, Number(a[2]) || rollHue() || 1)) });
       if (!PETS[a[0]]) return world.sys(p, `요괴: ${Object.keys(PETS).join(', ')}`, 'warn');
@@ -360,6 +367,6 @@ function cheat(world, p, cmd, a) {
       world.sys(p, `x ${r2(p.x)}  z ${r2(p.z)}`);
       break;
     default:
-      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /die, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /mate 동료 [정], /pet 요괴 [lv] [빛깔], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
+      world.sys(p, '명령: /tp x z, /lv n, /gold n, /give id [n] [등급], /dress, /heal, /die, /kill [반경], /life 기술 lv, /mob 종류 [lv] [정예], /event 종류, /horse 털빛 [lv], /mate 동료 [정], /pet 요괴 [lv] [빛깔], /eosa [0~2|won], /sky clear|wet|mist, /rage, /floor n, /time 0~1, /pos', 'warn');
   }
 }

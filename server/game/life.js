@@ -114,7 +114,7 @@ function finishGather(world, p) {
     items.push({ id: find, n: 1 });
     world.sys(p, `${josa(ITEMS[find].name, '을')} 찾았습니다!`, 'good');
   }
-  const xp = lifeXp('gather', p.lv, all ? 1.25 : 1);
+  const xp = lifeXp('gather', p.lv, all ? 1.25 : g.hit ? 1 : BEAT.idle);         // 한 번도 두드리지 않았으면(골라 캐기에 맡겨 둔 채) 사냥의 고단한 때만큼만
   world.send(p, { t: 'loot', items, gold: 0, xp });
   world.sendInv(p); addXp(world, p, xp);
   addLifeXp(world, p, 'gather', type.xp * (all ? 1.25 : 1));

@@ -48,6 +48,7 @@ import { updateScenes, scanScenes } from './errand.js';
 import { homeLeave } from './home.js';
 import { createShells, formSecond, releaseForm } from './form.js';
 import { closeDraw } from './talisman.js';
+import { eosaSecond } from './eosa.js';
 import { updatePets, petsSecond, syncPet, clearPet, endTaming } from './pets.js';
 import { landNo } from '../../shared/world.js';
 import { togetherInit, togetherJoin, togetherLeave, updateTogether } from './together.js';
@@ -512,6 +513,7 @@ export class World {
     try { updateFest(this, now); } catch (e) { this.fail('절기 잔치', e); }
     try { jineSecond(this, now); } catch (e) { this.fail('천 마디 지네', e); }
     sightsSecond(this, now);
+    try { eosaSecond(this, now); } catch (e) { this.fail('암행어사', e); }
     try { petsSecond(this, now); } catch (e) { this.fail('길들인 요괴', e); }
     try { updateTogether(this, now); } catch (e) { this.fail('함께하기 갱신', e); }
     const day = dayKey(now);

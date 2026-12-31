@@ -1,5 +1,5 @@
 // 채집의 손맛: 캐는 동안 정해진 박자에 맞춰 누르면 덤을 얻고 빨리 끝난다. 누르지 않아도 예전처럼 캔다
-export const BEAT = { good: 230, fine: 110, first: 800, tail: 350, lag: 1500 };    // ms
+export const BEAT = { good: 230, fine: 110, first: 800, tail: 350, lag: 1500, idle: 0.4 };    // ms. idle: 손을 놓고 캔 몫의 경험치
 const COUNT = { herb: 2, ore: 3, wood: 3 };
 
 // 박자를 두드릴 때(ms). 종류마다 가락이 다르다: 약초는 느긋하게 두 번, 돌은 고르게 세 번, 나무는 점점 빠르게 세 번

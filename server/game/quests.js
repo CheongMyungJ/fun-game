@@ -43,6 +43,7 @@ function matches(o, type, key) {
     case 'hunt': return key >= (o.d || 1);
     case 'event': return !o.kind || o.kind === key;
     case 'homelv': case 'petlv': return key >= o.lv;
+    case 'eosa': return key >= (o.g || 1);
     case 'duo': return !o.pet || String(key).startsWith('pet_');
     case 'dungeon': return o.hard ? key === 'hard' : o.id === key;
     default: return true;   // fish, tradeSell, enhance, elite, chest

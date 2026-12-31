@@ -22,7 +22,7 @@ import { backPoint } from '../../server/game/form.js';
 // 화면 쪽 길 안내를 서버 없이 그대로 불러온다(그림·소리는 빈 껍데기)
 const root = new URL('../../', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`
-const root = ${JSON.stringify(root)}, keep = new Set(['state.js', 'pathfind.js', 'nav.js']);
+const root = ${JSON.stringify(root)}, keep = new Set(['state.js', 'pathfind.js', 'nav.js', 'pick.js']);
 export const resolve = (s, c, n) => { if (s.startsWith('@shared/')) return n(root + 'shared/' + s.slice(8), c);
   if (c.parentURL?.endsWith('/client/src/nav.js') && s.startsWith('.') && !keep.has(s.split('/').pop())) return { url: 'data:text/javascript,' + encodeURIComponent('export const openPanel=()=>{},closePanels=()=>{},myHorse=()=>null,net={send(){}};'), shortCircuit: true };
   return n(s, c); };

@@ -138,8 +138,8 @@ export class PlayerController {
     const nav = this.game.nav;
     if (this.stunned()) cmd = null;
     else if (nav.active) {
-      if (manual || this.attackHeld) nav.stop();
-      else cmd = nav.think(dt);
+      if (manual || (this.attackHeld && !nav.picking)) nav.stop();
+      else if (!this.attackHeld) cmd = nav.think(dt);
     } else if (state.auto) {
       if (manual || this.attackHeld) {
         this.autoPauseUntil = this.t + 1.0;
@@ -631,6 +631,7 @@ export class PlayerController {
         if (chest) this.game.fx.pillar(node.x, node.z, { color: '#ffd76a', rad: 0.9, height: 6, life: 0.9 });
       }
       this.endGather();
+      if (msg.s !== 'done' && /가방|이미/.test(msg.why || '') && !this.game.nav.picking) events.emit('sys', { text: msg.why, kind: 'warn' });
       events.emit('gathered', { ok: msg.s === 'done', why: msg.why });
     }
   }

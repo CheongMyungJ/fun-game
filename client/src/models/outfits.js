@@ -730,6 +730,8 @@ const COSTUME = {
         }
       });
     },
+    // 패랭이: 댓개비 갓에 흰 솜뭉치 둘(어사가 나그네로 꾸밀 때 쓴다)
+    paeraengi: (s) => { s.hat = 'paeraengi'; s.hatColor = '#dcc07a'; s.hatAccent = '#6e4f2a'; },
     satgat: (s) => {
       s.cover = 'cap'; s.brim = true;
       s.extras.push((B, ctx) => {
@@ -998,6 +1000,16 @@ const COSTUME = {
   },
   body: {
     dopo: robe({ coat: '#9fdccb', coat2: '#83c8b6', coatLen: 0.76, coatFlare: 0.31, trim: '#ffffff', hem: '#5aa894', sash: '#2f6f62', sashLen: 0.46, pants: '#f2f0e6', sleeve: 'wide', cuff: '#ffffff' }),
+    // 어사 도포: 빛바랜 도포에 덧댄 헝겊. 자락 안쪽과 끈만 비단이다
+    eosa: (s) => {
+      robe({ coat: '#b9c6cf', coat2: '#a3b2be', coatLen: 0.76, coatFlare: 0.31, trim: '#efe9da', hem: '#7f909e', sash: '#7a2f3c', sashLen: 0.5, pants: '#e6dfcf', sleeve: 'wide', cuff: '#efe9da' })(s);
+      s.extras.push((B, ctx) => {
+        const S = ctx.torso, K = ctx.coat, L = ctx.L, stitch = (w, h) => [[0, h * 0.5, w * 0.16, 0.0035], [0, -h * 0.5, w * 0.16, 0.0035], [w * 0.5, 0, 0.0035, h * 0.2], [-w * 0.5, 0, 0.0035, h * 0.2]].map(([x, y, a, b]) => ({ x, y, w: a, h: b, col: '#5a4a44', edge: '#5a4a44', lift: 0.0105 }));
+        const cloth = (T, a, f, w, h, col, rot = 0) => decal(B, T, a * D2R, f, [{ w, h, col, edge: shade(col, -0.12), rot, lift: 0.006 }, ...stitch(w, h)], { bulge: 0.002 });
+        cloth(S, 118, S.atY(L.yC - 0.02), 0.07, 0.06, '#8f7a5c', 0.1); cloth(S, 252, S.atY(L.yC + 0.03), 0.09, 0.07, '#7d8f7a', -0.08);
+        if (K) { cloth(K, 62, 1.1, 0.085, 0.075, '#7d8f7a', -0.1); cloth(K, 128, 1.9, 0.1, 0.09, '#8f7a5c', 0.12); cloth(K, 292, 1.5, 0.1, 0.085, '#a86a5a', 0.06); }
+      });
+    },
     cheollik: (s) => {
       robe({ coat: '#c2342e', coat2: '#b02c28', coatLen: 0.6, coatFlare: 0.31, pleats: true, collar: 'round', trim: '#fbf5e8', hem: '#2b3f74', sash: '#2b3f74', sashLen: 0.4, pants: '#ece6d8', bracer: '#23222c', bracerTrim: GOLD })(s);
       s.extras.push((B, ctx) => { const S = ctx.torso; decal(B, S, 90 * D2R, S.atY(ctx.L.yC + 0.035), [{ w: 0.12, h: 0.12, col: '#2b3f74', edge: GOLD, inset: 0.86, lift: 0.011 }, ...tigerBadge()], { bulge: 0.002 }); });
@@ -1173,6 +1185,17 @@ const COSTUME = {
   acc: {
     pouch(B) { cord(B, 0, -0.04, '#f7cf4a'); orbC(B, 0.044, '#d8302f', 0, -0.092, [1.05, 1, 0.55]); B.lathe([[0.02, 0], [0.03, 0.018], [0.034, 0.03]], 12, '#e8483f', { bone: 'charm', pos: [0, -0.058, 0.014], scale: [1, 1, 0.6] }); for (const sx of [1, -1]) tasselAt(B, sx * 0.026, -0.056, '#f7cf4a', 0.085, 0.034); orbC(B, 0.017, '#f7cf4a', 0, -0.092, [1, 1, 0.35], 0.034); },
     gourd(B) { cord(B, 0, -0.03, '#d8302f'); orbC(B, 0.024, '#c98a3e', 0, -0.054, [1, 1, 1], 0.02); orbC(B, 0.04, '#d89a4a', 0, -0.104, [1, 1, 0.95], 0.022); B.cyl(0.008, 0.01, 0.02, 8, '#7a4a28', { bone: 'charm', pos: [0, -0.026, 0.02] }); B.add(new THREE.TorusGeometry(0.02, 0.006, 6, 16), '#d8302f', { bone: 'charm', rot: [PI / 2, 0, 0], pos: [0, -0.073, 0.021] }); tasselAt(B, 0.02, -0.075, '#d8302f', 0.07, 0.044); },
+    // 마패: 말 세 마리를 돋을새김한 둥근 구리패
+    mapae(B) {
+      cord(B, 0, -0.045, '#7a2f3c', 0.0045); knot(B, -0.022, '#7a2f3c', 1.3);
+      B.lathe([[0, -0.007], [0.05, -0.007], [0.054, -0.003], [0.054, 0.003], [0.05, 0.007], [0.043, 0.007], [0.041, 0.004], [0, 0.004]], 28, '#c98a4a', { bone: 'charm', rot: [PI / 2, 0, 0], pos: [0, -0.1, 0.018] });
+      B.add(new THREE.TorusGeometry(0.009, 0.004, 6, 14), '#a86a34', { bone: 'charm', pos: [0, -0.044, 0.018] });
+      for (const [x, y] of [[0, -0.078], [-0.017, -0.108], [0.018, -0.112]]) {
+        const o = (r, dx, dy, sc) => B.orb(r, '#f0c07a', { bone: 'charm', pos: [x + dx, y + dy, 0.0225], scale: sc }, 8, 6);
+        o(0.009, 0, 0, [1.25, 0.72, 0.35]); o(0.005, 0.0105, 0.0065, [0.8, 1.3, 0.4]); o(0.004, 0.0145, 0.0105, [1.3, 0.7, 0.4]); for (const lx of [-0.008, -0.004, 0.005, 0.009]) o(0.0032, lx, -0.0085, [0.5, 1.7, 0.4]); o(0.0036, -0.0125, 0, [0.7, 1.5, 0.4]);
+      }
+      tasselAt(B, 0, -0.15, '#7a2f3c', 0.07);
+    },
     bell(B) { cord(B, 0, -0.04, '#3f74c8'); knot(B, -0.024, '#3f74c8', 1.2); for (const [x, y, r] of [[-0.028, -0.066, 0.022], [0.028, -0.066, 0.022], [0, -0.096, 0.026]]) { B.tube([0, -0.036, 0.014], [x, y + r * 0.8, 0.016], 0.003, 0.003, 5, '#3f74c8', { bone: 'charm' }); orbC(B, r, '#dfe8f2', x, y, [1, 1, 1], 0.018); B.box(r * 1.5, 0.004, 0.006, '#4a5468', { bone: 'charm', pos: [x, y - r * 0.35, 0.018 + r * 0.86] }); } tasselAt(B, 0, -0.124, '#3f74c8', 0.07); },
     coins(B) { cord(B, 0, -0.17, '#d8302f', 0.0045); knot(B, -0.02, '#d8302f', 1.2); [-0.05, -0.088, -0.126].forEach((y, i) => { B.lathe([[0.01, -0.004], [0.03, -0.004], [0.032, 0], [0.03, 0.004], [0.01, 0.004]], 18, i % 2 ? '#d9a84a' : '#e8bd5a', { bone: 'charm', rot: [PI / 2, 0, i % 2 ? 0.2 : -0.2], pos: [i % 2 ? 0.006 : -0.004, y, 0.016] }); }); tasselAt(B, 0, -0.166, '#d8302f', 0.06); },
   },

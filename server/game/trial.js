@@ -17,6 +17,7 @@ import { questCredit } from './quests.js';
 import { countDeed } from './deeds.js';
 import { chron } from './trace.js';
 import { gather } from './invite.js';
+import { eosaKill, eosaDeath, leaveEosa, eosaLeaveWorld, updateEosa } from './eosa.js';
 import { awkKill, awkDeath, leaveAwk, awkLeaveWorld, updateAwk } from './awaken.js';
 import { leaveFold, foldLeaveWorld, updateFold } from './folding.js';
 import { leaveTg, tgLeaveWorld, updateTg } from './sangun.js';
@@ -182,6 +183,7 @@ export function trialKill(world, m, killer) {
   if (run.dun) return dunKill(world, m, killer);
   if (run.pro) return proKill(world, m);
   if (run.awk) return awkKill(world, m);
+  if (run.eosa) return eosaKill(world, m);
   if (run.hunt) return huntKill(world, m, killer);
   if (killer) countDeed(world, killer, 'kill', 1);
   if (killer && m.def.elite) countDeed(world, killer, 'elite', 1);
@@ -244,6 +246,7 @@ export function trialDeath(world, p) {
   const run = p.run;
   if (run.dun) return dunDeath(world, p);
   if (run.awk) return awkDeath(world, p);
+  if (run.eosa) return eosaDeath(world, p);
   if (run.hunt) return huntDeath(world, p);
   if (run.gv) return vilDeath(world, p);
   p.mem.down = true;
@@ -253,7 +256,7 @@ export function trialDeath(world, p) {
 }
 
 // ---------------------------------------------------------------- 나가기
-export function leaveTrial(world, p) { if (p.run?.gv) exitVil(world, p); else if (p.run?.bimu) leaveBimu(world, p); else if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run?.fold) leaveFold(world, p, 'quit'); else if (p.run?.tg) leaveTg(world, p, 'quit'); else if (p.run?.hunt) leaveHunt(world, p); else if (p.run && !p.run.pro) exit(world, p, 'quit'); }
+export function leaveTrial(world, p) { if (p.run?.gv) exitVil(world, p); else if (p.run?.bimu) leaveBimu(world, p); else if (p.run?.dun) leaveDungeon(world, p); else if (p.run?.awk) leaveAwk(world, p); else if (p.run?.eosa) leaveEosa(world, p); else if (p.run?.fold) leaveFold(world, p, 'quit'); else if (p.run?.tg) leaveTg(world, p, 'quit'); else if (p.run?.hunt) leaveHunt(world, p); else if (p.run && !p.run.pro) exit(world, p, 'quit'); }
 export function handleTrialLeave(world, p) { leaveTrial(world, p); }
 
 function exit(world, p, why) {
@@ -303,6 +306,7 @@ export function trialLeaveWorld(world, p) {
   if (!run) return;
   if (run.dun) return dunLeaveWorld(world, p);
   if (run.awk) return awkLeaveWorld(world, p);
+  if (run.eosa) return eosaLeaveWorld(world, p);
   if (run.fold) return foldLeaveWorld(world, p);
   if (run.tg) return tgLeaveWorld(world, p);
   if (run.hunt) return huntLeaveWorld(world, p);
@@ -335,6 +339,7 @@ export function updateTrials(world, now) {
   for (const run of [...world.runs.values()]) {
     if (run.dun) continue;
     if (run.awk) { updateAwk(world, run, now); continue; }
+    if (run.eosa) { updateEosa(world, run, now); continue; }
     if (run.fold) { updateFold(world, run, now); continue; }
     if (run.tg) { updateTg(world, run, now); continue; }
     if (run.pro) { updatePro(world, run, now); continue; }

@@ -1085,10 +1085,11 @@ export class Hud {
     const el = this.q('.hud-nav');
     el.classList.toggle('hidden', !n); this.q('.emo-btn')?.classList.toggle('under', !!n);
     if (!n) return;
-    el.querySelector('b').textContent = n.waiting ? `${n.label} 캐는 중` : n.label;
+    const P = n.pick;
+    el.querySelector('b').textContent = P?.foe ? '덤비는 요괴부터 물리칩니다' : P?.back ? `${n.label} 돋기를 기다리는 중` : n.waiting ? `${n.label} 캐는 중` : n.label;
     const c = this.game.chuk?.view(), b = el.querySelector('.nav-chuk'); b.classList.toggle('hidden', !c); el.classList.toggle('wide', !!c);
     if (c) { b.classList.toggle('lack', c.have < c.cost); b.lastChild.textContent = c.sec ? `${c.sec}초 뒤` : `축지 ${c.have < c.cost ? c.have + '/' : ''}${c.cost}`; }
-    el.querySelector('em').textContent = n.waiting ? '' : n.dist >= 1 ? Math.round(n.dist) + 'm' : '';
+    el.querySelector('em').textContent = [P && !P.foe && (P.got || P.n) ? P.got + (P.n ? '/' + P.n : '개') : '', P?.back ? P.back + '초' : n.waiting || P?.foe ? '' : n.dist >= 1 ? Math.round(n.dist) + 'm' : ''].filter(Boolean).join(' · ');
   }
 
   onZone(a) {

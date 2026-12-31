@@ -569,7 +569,7 @@ export class Game {
 
   // 두 손이 묶여 있는가: 말을 길들이거나 잠자리채를 들고 있을 때
   get hands() { return this.riding.tame || this.netting.on || this.pets.on; }
-  onHit(m) { const me = this.ents.me?.id; if (m.s === me || m.g === me) this.foughtAt = this.ents.clock; playHit(this, m); }
+  onHit(m) { const me = this.ents.me?.id; if (m.s === me || m.g === me) this.foughtAt = this.ents.clock; if (m.g === me) this.nav.attacked(this.ents.get(m.s)); playHit(this, m); }
 
   // 던전에 들고 날 때는 시련과 같다. 나머지 연출은 dungeon.js
   _onDun(m) {

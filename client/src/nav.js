@@ -22,6 +22,8 @@ import { PANELS } from '@shared/folding.js';
 import { DAY_BY_ID } from '@shared/sangun.js';
 import { HUNT } from '@shared/dreamhunt.js';
 import { BUGS } from '@shared/bugs.js';
+import { TALE8 } from '@shared/eosa.js';
+import { Picker } from './pick.js';
 import { net } from './net.js';
 
 let NODES = null;
@@ -72,6 +74,8 @@ function fishGoal(item) {
 
 const herdGoal = (o) => ({ type: 'point', x: o.x, z: o.z, r: o.r * 0.7, label: '들말이 사는 곳', area: o.area, herd: true });
 
+// 맡은 사건이 벌어진 고을
+export function eosaGoal() { const c = state.eosa.cur, t = c && TALE8[c.t]; return t ? { type: 'point', x: t.at[0] + Math.sin(t.r) * 7, z: t.at[1] + Math.cos(t.r) * 7, r: 3, label: t.name, area: t.town } : null; }
 // 돌발 사건이 벌어진 곳
 export function eventGoal(id) {
   const e = id === undefined ? nearest([...state.events.values()]) : state.events.get(id);
@@ -168,6 +172,7 @@ function objTip(o) {
 function objectiveGoal(o, n = 0, id = '') {
   switch (o.type) {
     case 'tal': case 'pet': case 'duo': return huntGoal(prey());
+    case 'eosa': { const c = state.eosa.cur; return c ? eosaGoal() : { type: 'panel', panel: 'eosa', label: '암행어사', area: '' }; }
     case 'petfeed': case 'petlv': return { type: 'panel', panel: 'pets', label: '요괴첩', area: '' };
     case 'mark': return o.k === 'seal' ? foldGoal() : secretGoal(o.k);
     case 'nm': return o.k === 'fish' && !state.nm.f ? fishGoal() : game.nm.goal(o.k);
@@ -286,6 +291,15 @@ export class Navigator {
     return this.go(g, () => { const d = state.daily; return !d || d.day !== day || d.p[i] >= dailyOf(d)[i].obj.n; });
   }
 
+  // 골라 캐기(pick.js): 고른 것을 찾아다니며 이어서 캔다. n 은 하나마다 모을 수, 0 이면 멈출 때까지
+  toPick(items, n = 0) {
+    const P = new Picker(items, n); P.look(this.game.ents);
+    const g = P.items.length ? P.goal(lands) : null;
+    if (!g) { events.emit('sys', { text: '지금 캘 수 있는 자리가 없습니다.', kind: 'warn' }); return false; }
+    return this.go(g);
+  }
+  get picking() { return this.goal?.pick || this.over?.goal.pick || null; }
+
   toSight(id) { return this.go(sightGoal(SIGHT_BY_ID[id])); }
   toEvent(id) { return this.go(eventGoal(id)); }
   // 할 거리 길잡이에서 고른 것으로(shared/guide.js 의 go)
@@ -313,7 +327,7 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.run?.pro) return;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run?.gv ? '마을에 있는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.eosa ? '출두한' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run?.gv ? '마을에 있는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'tale') { this.game.tale.talk(goal.mate); return true; }                 // 동료 이야기의 마무리는 곁의 동료와
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다
@@ -348,6 +362,7 @@ export class Navigator {
 
   stop(why = '') {
     if (!this.goal) return;
+    const P = this.goal.pick; if (P && !this.over) { clearTimeout(this._gt); why = P.bye(why); this._foe = null; }
     this.goal = null; this.path = null; this.search = null; this.loop = null; this.waiting = 0; this.over = null;
     if (why) events.emit('sys', { text: why, kind: 'info' });
     events.emit('nav', null);
@@ -362,7 +377,7 @@ export class Navigator {
     for (let k = this.i; k < this.path.length; k++) { d += Math.hypot(this.path[k][0] - x, this.path[k][1] - z); x = this.path[k][0]; z = this.path[k][1]; }
     return d;
   }
-  _emit() { const g = this.goal; if (g) events.emit('nav', { label: g.label, dist: this.left(), waiting: this.waiting }); }
+  _emit() { const g = this.goal; if (g) events.emit('nav', { label: g.label, dist: this.left(), waiting: this.waiting, pick: g.pick ? { got: g.pick.got[g.item], n: g.pick.n, back: this.waiting === 2 ? g.pick.wait(g.node) : 0, foe: !!this._foe } : null }); }
 
   update(dt) {
     if (!this.goal) return;
@@ -378,6 +393,7 @@ export class Navigator {
         return;
       }
     }
+    if (this.goal.pick) this.goal.pick.count();
     this.emitT = (this.emitT || 0) + dt;
     if (this.emitT > 0.4) { this.emitT = 0; this._emit(); }
   }
@@ -385,7 +401,8 @@ export class Navigator {
   // PlayerController 가 매 프레임 묻는다. 어느 쪽으로 걸을지
   think(dt) {
     const out = this._out, me = this.game.player.ent, g = this.goal;
-    out.move = null;
+    out.move = null; out.attack = false; out.skill = null;
+    if (g?.pick && this._guard()) return this.game.player.autoThink();
     if (!g || !this.path || this.waiting || this.game.chuk?.cast) return out;
     if (this.game.player.dodgeDanger(out)) return out;
     const gd = Math.hypot(g.x - me.x, g.z - me.z);
@@ -483,7 +500,44 @@ export class Navigator {
     }
   }
 
+  // 캐는 동안 덤비는 것이 있으면 물리친다. 더 덤비지 않으면 하던 일을 잇는다
+  attacked(ent) {
+    const g = this.goal, p = this.game.player; if (!g?.pick || state.me.dead || ent?.kind !== 'm' || !this.game.ents.canHit(ent) || p.ent.horse) return;
+    if (!this._foe) { clearTimeout(this._gt); this.waiting = 0; p.cancelChannel(); p.autoTarget = ent; p.autoAnchor = { x: p.ent.x, z: p.ent.z, g: [] }; }
+    this._foe = ent; this._foeAt = performance.now();
+  }
+  _guard() {
+    const e = this._foe; if (!e) return false;
+    const p = this.game.player, t = p.autoTarget, ok = (o) => o && !o.dead && this.game.ents.get(o.id) === o && this.game.ents.canHit(o) && Math.hypot(o.x - p.ent.x, o.z - p.ent.z) < 22, late = performance.now() - this._foeAt;
+    if (!ok(t)) p.autoTarget = ok(e) ? e : null;
+    if (p.autoTarget && late < 12000 && !(p.autoTarget !== e && late > 2500)) return true;
+    this._foe = null; p.autoTarget = null; p.autoAnchor = null; this._start(this.goal.pick.goal(lands) || this.goal);
+    return false;
+  }
+  _pick() {
+    const p = this.game.player, g = this.goal, P = g.pick, ents = this.game.ents;
+    P.look(ents);
+    let node = null; for (const e of ents.map.values()) if (e.kind === 'n' && Math.hypot(e.x - g.x, e.z - g.z) < 1) { node = e; break; }
+    clearTimeout(this._gt);
+    if (node?.up) {
+      this.path = null; this.waiting = 1; this._emit(); p.gatherNode(node);
+      this._gt = setTimeout(() => { if (this.goal === g && this.waiting === 1 && !p.gather) { P.back.set(g.x + ',' + g.z, performance.now() + 15000); this._nextPick(); } }, 1500);
+      return;
+    }
+    if (!node) P.back.set(g.x + ',' + g.z, performance.now() + 20000);
+    this._nextPick();
+  }
+  _nextPick() {
+    const g = this.goal, P = g.pick;
+    if (P.done) { this.stop('다 모았습니다.'); return; }
+    P.look(this.game.ents);
+    const n = P.goal(lands); if (!n) { this.stop('더 캘 자리가 없습니다.'); return; }
+    // 곁의 자리가 다시 돋기를 기다린다
+    if (n.node === g.node && P.wait(n.node) > 0) { this.path = null; this.waiting = 2; this._emit(); clearTimeout(this._gt); this._gt = setTimeout(() => { if (this.goal === g && this.waiting === 2) this._pick(); }, 700); return; }
+    this.bad.clear(); this.tries = 0; this._start(n);
+  }
   _gather() {
+    if (this.goal.pick) { this._pick(); return; }
     const p = this.game.player, g = this.goal;
     let node = null;
     for (const e of this.game.ents.map.values()) if (e.kind === 'n' && e.up && Math.hypot(e.x - g.x, e.z - g.z) < 1) { node = e; break; }
@@ -499,6 +553,13 @@ export class Navigator {
   }
   _gathered({ ok, why }) {
     if (!this.goal || !this.waiting) return;
+    const P = this.goal.pick;
+    if (P) {
+      if (!ok && /가방/.test(why || '')) { this.stop(why); return; }
+      if (ok) P.took(this.goal.node); else P.back.set(this.goal.x + ',' + this.goal.z, performance.now() + 4000);
+      const goal = this.goal; clearTimeout(this._gt); this._gt = setTimeout(() => { if (this.goal === goal && this.waiting && !this._foe) this._nextPick(); }, 250);
+      return;
+    }
     if (!ok && !/캐 갔|열어 갔/.test(why || '')) { this.stop(); return; }
     // 임무 진행 수는 바로 뒤이어 온다
     const goal = this.goal;

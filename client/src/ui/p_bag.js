@@ -13,6 +13,8 @@ import { INSIGHT, insightCost } from '@shared/insight.js';
 import { dressable, lookString } from '@shared/looks.js';
 import { h, fmt, pct, fmtTime, itemTile, itemDetail, itemColor, itemLabel, coin, bar, confirmDialog, equipBlock, detailBox, tabs, fmtBig } from './dom.js';
 import { dressTab, newDressView } from './p_dress.js';
+import { openPanel } from './panels.js';
+import { PICKS } from '../pick.js';
 
 const bagUps = () => Math.round((state.inv.length - bagSize(0)) / BAG.step);      // 지금까지 늘린 횟수
 
@@ -63,6 +65,7 @@ export function inventoryPanel(ctx) {
           const wait = it.id.startsWith('pot_') ? Math.ceil(((state.cds?.potion || 0) - serverNow()) / 1000) : 0;
           acts.push(h('button', { class: 'btn gold', disabled: low || wait > 0, onclick: () => net.send({ t: 'use', slot }) }, wait > 0 ? `사용 (${wait}초)` : '사용'));
         }
+        if (PICKS[it.id]) acts.push(h('button', { class: 'btn', onclick: () => openPanel('life', 'pick:' + it.id) }, '캐러 가기'));
         acts.push(h('button', {
           class: 'btn', onclick: async () => {
             const n = await confirmDialog({

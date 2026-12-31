@@ -177,6 +177,7 @@ function wanted(p) {
   if (p.room) return [];                         // 집에서는 저마다 쉰다(home.js)
   if (!p.run) return p.mates.on.slice(0, 1);
   if (p.run.gv) return p.mates.on.slice(0, vilSeats(p.run, p));
+  if (p.run.eosa) return p.mates.on.slice(0, 1);
   if (!p.run.dun) return [];                     // 산군의 시련은 순위를 겨루는 곳이라 들어오지 못한다
   const here = p.run.mem.filter((x) => x.p), i = here.findIndex((x) => x.p === p);
   return p.mates.on.slice(0, mateSeats(here.length)[i] || 0);

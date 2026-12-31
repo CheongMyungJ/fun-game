@@ -14,7 +14,7 @@
 //   { type:'place'|'sow'|'reap'|'job'|'visit', n }    집에 가구 놓기, 텃밭에 심기·거두기, 동료에게 일 맡기기, 놀러 가기
 //   { type:'homelv', lv, n:1 }                          집을 lv 급으로 고쳐 짓기
 //   { type:'shadow', n:1 }  제 그림자와 겨뤄 이기기(각성)    { type:'swap', n }  싸우며 무기 바꾸기
-//   { type:'pet', n }  요괴 길들이기    { type:'petfeed', n }  요괴 먹이기    { type:'petlv', lv, n:1 }  요괴를 lv 까지 키우기    { type:'duo', pet?, n }  합동기(duo.js)
+//   { type:'pet', n }  요괴 길들이기    { type:'petfeed', n }  요괴 먹이기    { type:'petlv', lv, n:1 }  요괴를 lv 까지 키우기    { type:'duo', pet?, n }  합동기(duo.js)    { type:'eosa', g?, n }  암행어사 사건 풀기(eosa.js). g 별 이상
 //   { type:'tame', n }  들말 길들이기    { type:'feed', n }  말에게 먹이 주기    { type:'ride', n }  말을 타고 달린 거리(m)
 // 아래는 들판에 현장이 차려지는 목표다. 앞의 목표를 마쳐야 다음 목표의 현장이 열린다(server/game/errand.js).
 //   { type:'track', prop, pts:[[x,z]…], say:[글…], sec?, n:pts 수, label }  자취를 차례로 살핀다. sec 가 있으면 하나를 마친 뒤 그 안에 다음 것에 닿아야 한다
@@ -440,6 +440,13 @@ export const QUESTS = [
   Q('yo3', '둘이서 한 번에', 'granny_beomgol', 10, 'yo2', [{ type: 'petlv', lv: 5, n: 1 }, { type: 'duo', pet: 1, n: 2 }],
     { xp: 1500, gold: 360, items: [['essence', 16]] },
     { offer: '오래 데리고 다니면 숨 쉬는 때가 같아지지. 그놈이 재주를 부리는 바로 그때, 자네도 기술을 이어 보게. 하나에 하나를 더하면 둘이 아니라는 걸 알게 될 거야.', progress: '요괴가 5레벨은 되어야 숨이 맞네. 기술 단추에 고리가 돌면 그때 누르게.', done: '여기까지 번쩍하더구먼. 할미도 옛날 생각이 나네. 그 도깨비, 지금은 어디서 뭘 하려나.' }),
+  // 암행어사(eosa.js): eo1 을 받으면 마패가 생겨 이번 주 사건을 맡을 수 있다
+  Q('eo1', '해진 도포 한 벌', 'judge_ring', 12, null, [{ type: 'eosa', n: 1 }],
+    { xp: 2600, gold: 600, items: [['essence', 16]] },
+    { offer: '쉿, 목소리를 낮추게. 나는 심판을 보러 온 게 아닐세. 고을마다 수상한 일이 끊이지 않는데, 내 얼굴은 다들 알아서 말이야. 자네가 대신 가 주게. 여기 마패일세. 끝까지 품에 넣어 두게.', progress: '메뉴의 "암행어사"를 열면 이번 주에 들어온 사건이 있네. 사람 말은 거짓일 수 있지만 흔적은 거짓말을 못 해.', done: '출두 소리가 비무장까지 들렸네! 마패는 그대로 가지고 있게. 고을 일이란 게 한 주를 못 넘기고 또 생기거든.' }),
+  Q('eo2', '눈썹 하나 까딱 않고', 'judge_ring', 14, 'eo1', [{ type: 'eosa', g: 3, n: 1 }],
+    { xp: 4200, gold: 900, items: [['essence', 24], ['stone_a', 1]] },
+    { offer: '범인을 맞히는 것과 꼼짝 못 하게 하는 것은 다르네. 거짓말을 깨는 증거를 내밀어 보게. 너무 다그치지는 말고. 눈치를 채면 산적이 배로 모여.', progress: '범인은 두 가지를 거짓말하네. 그날 밤 있던 곳, 그리고 본 것. 하나는 다른 사람 말과, 하나는 흔적과 어긋나지.', done: '허허, 이제 내가 배워야겠구먼. 심판이나 열심히 봐야지.' }),
   Q('z3', '범이 벗어 둔 것', 'granny_beomgol', 7, 'z2', [{ type: 'track', prop: 'trace', pts: [[-63, 222], [-71, 206], [-75, 190]], label: '커다란 발자국 쫓기',
       say: ['내 손바닥 두 개를 합친 것만 한 발자국. 서쪽 위로 갔다.', '발자국 옆에 사람 신발 자국이 나란하다. 싸운 흔적은 없다.', '발자국이 커다란 바위 앞에서 끊겼다. 위로 뛰어오른 모양이다.'], n: 3 }],
     { xp: 620, gold: 160, items: [['essence', 12]], form: 'beom' },
@@ -745,6 +752,7 @@ export function objectiveLabel(o) {
     case 'pet': return '약해진 요괴에게 부적을 붙여 길들이기';
     case 'petfeed': return '길들인 요괴에게 먹이 주기';
     case 'petlv': return `요괴 한 마리를 ${o.lv}레벨까지 키우기`;
+    case 'eosa': return o.g ? '암행어사 사건을 별 셋으로 풀기' : '암행어사 사건 풀기';
     case 'duo': return o.pet ? '길들인 요괴와 합동기 쓰기' : '합동기 쓰기';
     case 'bug': return o.k ? `${BUGS[o.k].name} 잡기` : '풀벌레 잡기';
     case 'clay': return o.k ? `${POTS[o.k].name} 빚기` : '그릇 빚어 굽기';

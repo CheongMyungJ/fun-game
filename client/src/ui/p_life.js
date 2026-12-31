@@ -13,6 +13,7 @@ import { state } from '../state.js';
 import { h, fmt, bar, tabs } from './dom.js';
 import { mark } from './marks.js';
 import { itemIcon } from './icons.js';
+import { pickOnly, pickTab } from './p_pick.js';
 
 const LIFE_INFO = {
   bug: ['g_bug', '들판을 다니면 풀숲에 풀벌레가 나타납니다. 뛰면 달아나니 살금살금 다가가, 날개를 접는 순간 채를 휘두르세요. 해가 진 뒤에만 나오는 것도 있습니다.'],
@@ -74,16 +75,17 @@ const TOOL_OF = { gather: ['herb', 'ore', 'wood'], bug: ['bug'] };
 const toolRow = (key) => TOOL_OF[key] && h('div', { class: 'lf-tools' }, TOOL_OF[key].map((k) => { const t = toolOf(state.inv || [], k); return h('span', { class: t ? 'on' : '' }, h('i', { html: itemIcon(toolId(k, t || 1)) }), t ? ITEMS[toolId(k, t)].name : `${TOOL_KINDS[k]} 없음`, t ? h('small', null, `−${Math.round(TOOL_TIERS[t].cut * 100)}%`) : null); }));
 let tab = 'skills', cur = 'gather';
 export function lifePanel(ctx, arg) {
-  if (arg === 'fish' || arg === 'bugs' || arg === 'skills') tab = arg; else if (LIFE_SKILLS.includes(arg)) { tab = 'skills'; cur = arg; }
+  if (typeof arg === 'string' && arg.startsWith('pick:')) { pickOnly(arg.slice(5)); arg = 'pick'; }
+  if (arg === 'pick' || arg === 'fish' || arg === 'bugs' || arg === 'skills') tab = arg; else if (LIFE_SKILLS.includes(arg)) { tab = 'skills'; cur = arg; }
   return {
     title: '생활',
-    head: () => tabs([['skills', '생활 기술'], ['fish', '물고기 도감'], ['bugs', '풀벌레 도감']], tab, (k) => { tab = k; ctx.refresh(); }),
+    head: () => tabs([['skills', '생활 기술'], ['pick', '골라 캐기'], ['fish', '물고기 도감'], ['bugs', '풀벌레 도감']], tab, (k) => { tab = k; ctx.refresh(); }),
     render() {
-      if (tab === 'fish') return fishBook(); if (tab === 'bugs') return bugBook();
+      if (tab === 'pick') return pickTab(ctx, ctx.game); if (tab === 'fish') return fishBook(); if (tab === 'bugs') return bugBook();
       const st = state.life?.[cur] || { lv: 1, xp: 0 }, maxed = st.lv >= LIFE_MAX_LEVEL, need = lifeXpToNext(st.lv), r = rankNo(st.lv), sum = LIFE_SKILLS.reduce((a, k) => a + (state.life?.[k]?.lv || 1), 0);
       return h('div', { class: 'two lf' }, h('div', { class: 'lf-l' }, h('div', { class: 'lf-grid' }, LIFE_SKILLS.map((k) => { const s = state.life?.[k] || { lv: 1, xp: 0 }, c = LIFE_RANK_C[rankNo(s.lv)], u = s.lv >= LIFE_MAX_LEVEL ? 1 : s.xp / lifeXpToNext(s.lv); return h('button', { class: k === cur ? 'on' : '', style: { '--c': c, '--u': `${Math.round(u * 360)}deg` }, onclick: () => { cur = k; ctx.refresh(); } }, h('i', { html: mark(LIFE_INFO[k][0]) }), h('span', null, h('b', null, LIFE_NAMES[k]), h('small', null, rankName(s.lv))), h('em', null, s.lv)); })), h('p', { class: 'muted small' }, `생활 레벨 모두 더해 ${sum}`)),
         h('div', { class: 'side' }, h('div', { class: 'scroll lf-body', 'data-scroll': 'lf' + cur }, h('div', { class: 'lf-top', style: { '--c': LIFE_RANK_C[r] } }, h('i', { html: mark(LIFE_INFO[cur][0]) }), h('div', null, h('b', null, LIFE_NAMES[cur], h('em', null, `Lv.${st.lv} ${rankName(st.lv)}`)), bar(maxed ? 1 : st.xp / need, 'life', maxed ? '최고 레벨' : `${fmt(st.xp)} / ${fmt(need)}`))),
-          h('p', { class: 'lf-say' }, LIFE_INFO[cur][1]), h('small', { class: 'lf-hint' }, lifeHint(cur, st.lv)), toolRow(cur),
+          h('p', { class: 'lf-say' }, LIFE_INFO[cur][1]), h('small', { class: 'lf-hint' }, lifeHint(cur, st.lv)), toolRow(cur), cur === 'gather' ? h('button', { class: 'btn small', onclick: () => { tab = 'pick'; ctx.refresh(); } }, '골라 캐러 가기') : null,
           h('div', { class: 'lf-perks' }, PERKS[cur].map(([lv, n, s], i) => h('div', { class: hasPerk(state.life, cur, i) ? 'on' : '' }, h('em', null, lv), h('span', null, h('b', null, n), h('small', null, s))))))));
     },
   };

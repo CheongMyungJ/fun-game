@@ -198,6 +198,10 @@
 //            { s:'up', m, lv } 자랐다   { s:'fed', m, like, v }   { s:'coin', id, n } 금전을 물어 왔다   { s:'rare'|'tired', id, m, v, x, z } 빛깔이 다른 요괴가 보인다 / 지쳐 주저앉았다
 //  petAct    { id, k, x, z, r, g?, dur? }       길들인 요괴의 몸짓. k: 'b' 툭 치기 | PET_ARTS 의 재주
 //  petFx     { id?, g, s:'on'|'tag'|'off'|'ok'|'tired', k?, r?, v?, dur? }  누가(id) 요괴 g 를 달래는 모습
+//  eosa      암행어사(eosa.js). 보내기 { a:'start', k } 이번 주 사건 맡기   { a:'ask', q } 묻기·비추기(q: 'a0'~ 그날 밤, 's0'~ 본 것, 'h0'~ 손과 냄새, 't0'~ 흔적, 대문자는 캐묻기)
+//            { a:'name', i, key } 지목과 증거   { a:'raid' } 출두   { a:'judge', w:'a'|'b' } 판결   { a:'drop' }
+//  eosa      { s:'set', eosa, ev?:'start'|'got'|'named'|'won'|'paid', key?, warn?, bolt? } 내 기록과 맡은 사건(범인은 지목한 뒤에만 c 로 온다). 'paid' 에는 { t8, g, w, xp, gold, items, prize }
+//  eosaRun   출두한 밤의 싸움. { s:'in', at, n }   { s:'go', until, n, m 두령 }   { s:'left', n }   { s:'won', sec }   { s:'time'|'down' }   { s:'end', why }
 //  duo       합동기(duo.js). { s:'open', k, by, g, beat, sec } 이을 틈이 열렸다   { s:'fire', k, id, by, x, z, r, g?, p } 터졌다(둘레 모두에게)   { s:'did', k, n, fresh, p, cd } 내가 터뜨렸다
 //  mateSal   { id, to, dur }                    아리가 to 에게 살을 날린다. dur 초 동안 더 아프게 맞는다
 //  ride      { id, h, why?, no?, up? }         누가 말을 탔다. h: '털빛.마구'(''이면 내렸다). why: 'fall' 떨어짐 | 'act' 손을 쓰느라. no: 탈 수 없다(본인에게만), up: 탄 채로 모습만 바뀜

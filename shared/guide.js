@@ -16,6 +16,7 @@ import { CROPS, HOMES, grown, jobDone } from './home.js';
 import { FORM_IDS, FORMS, SECRETS } from './forms.js';
 import { PATTERN_IDS, PATTERNS } from './talisman.js';
 import { MATES, MATE_IDS } from './mates.js';
+import { EO, TALE8, eosaLeft } from './eosa.js';
 import { BOOK, PET, PET_IDS, kindsOf, petLv, petName } from './pets.js';
 import { GUILD } from './guild.js';
 import { FISH_IDS } from './fishing.js';
@@ -68,6 +69,8 @@ export const ACTS = [
     } },
   { id: 'fish', lv: 1, cat: 'life', ic: 'g_fish', c: '#4fb8e8', name: '낚시', line: '줄을 당기고 늦추며 낚고, 도감에 크기를 남긴다',
     look(S) { const b = S.life?.book || {}, n = FISH_IDS.filter((k) => b[k]).length; return { k: 'free', t: `도감 ${n} / ${FISH_IDS.length}`, go: { obj: { type: 'fish' } } }; } },
+  { id: 'pick', lv: 2, cat: 'life', ic: 'g_pick', c: '#7fcf6a', name: '골라 캐기', line: '원하는 약초·광석·나무를 고르면 스스로 돌아다니며 캔다',
+    look(S) { return { k: 'free', t: `채집 Lv.${S.life?.gather?.lv || 1}`, go: { panel: 'life', arg: 'pick' } }; } },
   { id: 'bug', lv: 3, cat: 'life', ic: 'g_bug', c: '#a6e36a', name: '풀벌레 채집', line: '살금살금 다가가 날개를 접는 순간 채를 휘두른다',
     look(S) { const B = S.life?.bugs || {}, n = BUG_IDS.filter((k) => B[k]).length, l = landNo(S.me.z || 0), left = BUG_IDS.filter((k) => !B[k] && BUGS[k].land === l).length; return { k: n ? 'free' : 'new', t: n ? `도감 ${n} / ${BUG_IDS.length}${left ? `, 이 땅에 못 본 것 ${left}종` : ''}` : '들판을 천천히 걸으면 풀숲에 나타납니다', go: { panel: 'life', arg: 'bugs' } }; } },
   { id: 'clay', lv: 4, cat: 'life', ic: 'g_clay', c: '#e8955a', name: '그릇 빚기', line: '물레에서 흙을 빚고 가마에 불을 땐다',
@@ -95,6 +98,12 @@ export const ACTS = [
     } },
   { id: 'mates', lv: 2, cat: 'folk', ic: 'g_mates', c: '#7fd08a', name: '동료', line: '함께 싸우고, 정이 들면 저마다의 이야기를 들려준다',
     look(S) { const n = MATE_IDS.filter((k) => S.mates?.own?.[k]).length; return n ? { k: 'free', t: n < MATE_IDS.length ? `함께하는 동료 ${n}명 · 다음은 ${MATES[MATE_IDS.find((k) => !S.mates.own[k])].name}` : '다섯 사람 모두와 함께합니다', go: { panel: 'mates' } } : start(S, ['f1']) || { k: 'new', t: '범골 촌장의 이야기를 따라가면 만납니다', go: { panel: 'mates' } }; } },
+  { id: 'eosa', lv: EO.lv, cat: 'play', ic: 'g_eosa', c: '#ffce7a', name: '암행어사', line: '주마다 새 사건. 정체를 숨기고 묻고 살펴 범인을 가려낸 뒤, 마패를 들고 출두한다',
+    look(S, now) {
+      const e = S.eosa, go = { panel: 'eosa' }; if (!e) return { k: 'off' }; const st = start(S, ['eo1']); if (st) return st; const left = eosaLeft(e, now), n = EO.per - left, c = e.cur;
+      if (c) return { k: 'ready', t: `${TALE8[c.t].name}: ${c.st === 'look' ? `남은 때 ${c.left}` : c.st === 'raid' ? '출두할 차례' : '판결을 기다립니다'}`, n, of: EO.per, go };
+      return left ? { k: 'day', t: `이번 주에 들어온 사건 ${left}가지`, n, of: EO.per, go } : { k: 'done', t: '이번 주 사건을 모두 풀었습니다', n, of: EO.per, go };
+    } },
   { id: 'pet', lv: 6, cat: 'play', ic: 'g_pet', c: '#8fd0ff', name: '요괴 길들이기', line: '지친 요괴에게 부적을 그려 붙여 벗으로 삼고, 데리고 다니며 키운다',
     look(S, now) {
       const P = S.pets, go = { panel: 'pets' }; if (!P) return { k: 'off' }; const n = kindsOf(P); if (!n) return start(S, ['z1', 'z2', 'yo1']) || { k: 'new', t: '지친 요괴에게 부적을 붙여 보세요', go: { obj: { type: 'pet' } } };

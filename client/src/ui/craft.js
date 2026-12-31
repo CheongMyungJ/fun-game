@@ -7,6 +7,8 @@ import { dressable } from '@shared/looks.js';
 import { h, itemTile, itemDetail } from './dom.js';
 import { itemIcon } from './icons.js';
 import { newDressView, tryLook } from './p_dress.js';
+import { openPanel } from './panels.js';
+import { PICKS } from '../pick.js';
 
 const TAG_NAMES = { fish: '아무 물고기', seafish: '아무 바닷물고기' };
 
@@ -70,7 +72,8 @@ export function craftView(ctx, npc, mirror) {
     const low = lifeLv(r) < r.lv;
     const inst = def.type === 'equip' ? { id: def.id, r: r.out.r || 0, e: 0 } : { id: def.id, n: r.out.n };
     const make = (n) => net.send({ t: 'craft', npc, recipe: r.id, n });
-    const ings = h('div', { class: 'ings' }, h('h4', null, '재료'), r.in.map((ing) => {
+    const dig = r.in.filter((x) => x.id && PICKS[x.id] && haveOf(x) < x.n).map((x) => x.id);
+    const ings = h('div', { class: 'ings' }, h('h4', null, '재료', dig.length ? h('button', { class: 'dig-link', onclick: () => openPanel('life', 'pick:' + dig.join()) }, '모자란 것 캐러 가기') : null), r.in.map((ing) => {
       const have = haveOf(ing);
       const name = ing.id ? ITEMS[ing.id].name : TAG_NAMES[ing.tag] || ing.tag;
       const icon = itemIcon(ing.id || 'crucian');

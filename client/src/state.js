@@ -62,6 +62,7 @@ export const state = {
   dress: newDress(),  // 옷장: { own: [모아 둔 겉모습의 물건 id], sel: { 부위: 물건 id | '-' | 'x' } } (shared/looks.js)
   quests: { active: {}, done: [], rep: {} },
   horses: { list: [], on: 0 },  // 내 말들 { list: [{ id, c 털빛, n 이름, lv, xp, full }], on: 부를 말 } (shared/horses.js)
+  eosa: { w: '', d: [0, 0, 0], cur: null, pt: 0, n: 0, best: {}, way: {}, pz: 0 },      // 암행어사(shared/eosa.js)
   pets: cleanPets(null),        // 길들인 요괴들(shared/pets.js)
   duo: {},                      // 써 본 합동기 { 이름: 횟수 } (shared/duo.js)
   mates: { own: {}, on: [] },   // 내 동료들 { own: { 동료 id: { xp 정, day, n } }, on: [길동무, 던전 동무] } (shared/mates.js)

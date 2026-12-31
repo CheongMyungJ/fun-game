@@ -192,7 +192,7 @@ function raresSecond(world, now) {
 }
 
 // ---------------------------------------------------------------- 데리고 다니기
-function wanted(p) { return p.gone || p.room || (p.run && !p.run.dun && !p.run.gv) || !has(p.pets.own, p.pets.on) ? '' : p.pets.on; }
+function wanted(p) { return p.gone || p.room || (p.run && !p.run.dun && !p.run.gv && !p.run.eosa) || !has(p.pets.own, p.pets.on) ? '' : p.pets.on; }
 function dismiss(world, e) {
   if (e.gone) return;
   world.sendNear(e, { t: 'leave', ids: [e.id] });

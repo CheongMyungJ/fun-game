@@ -1,4 +1,5 @@
 // 겉모습과 꾸미기 장비: 고르는 규칙, 얻는 길, 그림과 모델이 빠짐없이 있는가
+import { PRIZES } from '../../shared/eosa.js';
 import { GOODS_V } from '../../shared/gvil.js';
 import { GOGAE_FIRST } from '../../shared/gogae.js';
 import { SHOP as BIMU_SHOP } from '../../shared/bimu.js';
@@ -81,6 +82,7 @@ test('꾸미기 장비: 모두 적힌 곳에서 얻을 수 있고 능력치가 �
     else if (/잔치/.test(d.from)) assert.ok(FEST_IDS.some((f) => d.from.includes(FESTS[f].name) && FESTS[f].goods.some(([k]) => k === id)), id + ' 잔치');
     else if (/병풍 도장/.test(d.from)) assert.ok(FOLD_GIFTS.some((g) => g.id === id), id + ' 병풍');
     else if (/문파 마을 공로/.test(d.from)) assert.ok(GOODS_V.some((g) => g.id === id && g.once), id + ' 문파 마을');
+    else if (/암행어사 공적/.test(d.from)) assert.ok(PRIZES.some(([n, x]) => x === id && d.from.endsWith(String(n))), id + ' 암행어사');
     else if (/한식구/.test(d.from)) assert.ok(FRIEND.at(-1).gift.some(([x]) => x === id), id + ' 단골 선물');
     else assert.ok(CHEST_COSTUMES.ids.includes(id), id + ' 궤짝');
   }
