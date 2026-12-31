@@ -520,7 +520,8 @@ export function disposeMerged(g) { g.traverse((o) => { if (o.userData.own) o.geo
 const ROWS = [-0.72, 0, 0.72];
 function soil(P, wet) { const c = wet ? '#6a4a34' : '#8f6a48'; P.box(shade(c, -0.08), 3.3, 0.1, 2.3, 0, 0.03, 0); for (const z of ROWS) P.B.sweep([-1.56, -1.4, 1.4, 1.56].map((x, i) => ({ p: P.p(x, 0.06, z), rx: i % 3 ? 0.27 : 0.16, rz: i % 3 ? 0.17 : 0.08, col: c })), { seg: 8, ref: [0, 0, 1], capStart: 'round', capEnd: 'round' }); }
 const tuft = (P, x, z, n, len, wid, c0, c1, lean = 0.6, y = 0.21, bow = 0.25) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + x * 5 + z * 3; blade(P.K.D, P.p(x, y, z), [Math.sin(a) * lean, 1, Math.cos(a) * lean], len * (0.85 + (i % 3) * 0.12), wid, c0, c1, { bow }); } };
-const PLANT = {
+// shared/home.js 의 CROPS 마다 하나씩 있어야 한다(test/unit/beds.test.js). 빠지면 쑥 모양으로 그린다
+export const PLANT = {
   ssuk(P, x, z, k) { tuft(P, x, z, 8, 0.36 * k, 0.07, '#4f9a4a', '#a8dc8a', 0.85); tuft(P, x, z, 4, 0.42 * k, 0.06, '#6fb45c', '#cdeeb0', 0.3); },
   carrot(P, x, z, k) { tuft(P, x, z, 9, 0.44 * k, 0.045, '#4a9a44', '#8fd068', 0.55); if (k > 1) P.orb('#f0802a', 0.085, x, 0.2, z, [1, 0.7, 1], 9, 6); },
   cabbage(P, x, z, k) { for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + r * 0.5; blade(P.K.D, P.p(x, 0.17, z), [Math.sin(a) * (1.15 - r * 0.4), 0.55 + r * 0.5, Math.cos(a) * (1.15 - r * 0.4)], (0.36 - r * 0.05) * k, 0.15 * k, '#6fae52', r === 2 ? '#eef6b0' : '#b8e07c', { bow: -0.12, thin: 0.14, at: 0.55 }); } if (k > 1) P.orb('#e4f0a4', 0.14, x, 0.3, z, [1, 1, 1], 9, 7); },
@@ -528,6 +529,7 @@ const PLANT = {
   pumpkin(P, x, z, k) { for (let i = 0; i < 6; i++) { const a = i * 1.05 + z; P.B.add(new THREE.CylinderGeometry(0.17 * k, 0.05, 0.05, 7), '#4f9a44', { pos: P.p(x + Math.sin(a) * 0.3 * k, 0.2 + (i % 2) * 0.06, z + Math.cos(a) * 0.24 * k), rot: [0.2 * Math.cos(a), 0, -0.2 * Math.sin(a)], color2: '#7cc058' }); } if (k > 1) { P.B.lathe([[0.001, 0], [0.15, 0.01], [0.24, 0.1], [0.23, 0.2], [0.12, 0.27], [0.001, 0.25]], 10, '#e07a22', { pos: P.p(x, 0.15, z), flat: true, color2: '#ffae4a' }); P.cyl('#6a8a3a', 0.025, 0.035, 0.1, 6, x, 0.44, z, [0.2, 0, 0.2]); } },
   insam(P, x, z, k) { P.cyl('#7aa652', 0.013, 0.016, 0.34 * k, 5, x, 0.16 + 0.17 * k, z); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + x; for (let j = -1; j < 2; j++) blade(P.K.D, P.p(x + Math.sin(a) * 0.05, 0.16 + 0.32 * k, z + Math.cos(a) * 0.05), [Math.sin(a + j * 0.5), 0.12, Math.cos(a + j * 0.5)], 0.2 * k, 0.055, '#4f9a4a', '#9ad46a', { bow: 0.2 }); } if (k > 1) for (let i = 0; i < 8; i++) { const a = i * 2.4; P.K.D.orb(0.033, '#e2382a', { pos: P.p(x + Math.sin(a) * 0.05, 0.56 + (i % 3) * 0.035, z + Math.cos(a) * 0.05) }, 6, 5); } },
   rice(P, x, z, k) { const ripe = k > 1; tuft(P, x, z, 9, 0.56 * k, 0.036, ripe ? '#8a9a3c' : '#4f9a44', ripe ? '#e6c860' : '#a4d870', 0.42, 0.2, 0.5); if (ripe) for (let i = 0; i < 6; i++) { const a = i * 1.05 + x; for (let j = 0; j < 4; j++) P.orb('#f0c850', 0.028, x + Math.sin(a) * (0.17 + j * 0.03), 0.66 - j * 0.045, z + Math.cos(a) * (0.17 + j * 0.03), [1, 1.5, 1], 6, 4); } },
+  kong(P, x, z, k) { P.cyl('#6a9a48', 0.014, 0.02, 0.42 * k, 5, x, 0.16 + 0.21 * k, z); tuft(P, x, z, 7, 0.24 * k, 0.1, '#4a8f3e', '#94cc60', 1.2, 0.16 + 0.36 * k); tuft(P, x, z, 5, 0.22 * k, 0.1, '#4a8f3e', '#94cc60', 1.4, 0.16 + 0.18 * k); if (k > 1) for (let i = 0; i < 6; i++) { const a = i * 1.05 + x; P.orb('#d8c25a', 0.04, x + Math.sin(a) * 0.12, 0.3 + (i % 3) * 0.09, z + Math.cos(a) * 0.12, [0.7, 1.9, 0.7], 6, 5); } },
   yeongji(P, x, z, k) { P.cyl('#7a5236', 0.09, 0.09, 0.5, 8, x, 0.2, z, [0, 0.2, PI / 2]); for (const [dx, dz, h, r] of [[-0.12, 0.03, 0.26, 0.13], [0.1, -0.02, 0.18, 0.1], [0.02, 0.09, 0.13, 0.08]]) { P.cyl('#e8c892', 0.025, 0.03, h * k, 6, x + dx, 0.24 + h * k / 2, z + dz); P.B.orb(r * k, '#b0452e', { pos: P.p(x + dx, 0.25 + h * k, z + dz), scale: [1.15, 0.42, 0.9], color2: '#e08a4a' }, 9, 6); } },
 };
 const NX = { pumpkin: 3, cabbage: 4, yeongji: 3 };
@@ -540,7 +542,7 @@ export function bedGeo(kind, st, wet) {
   soil(P, wet);
   if (kind && CROPS[kind]) {
     const n = NX[kind] || 5;
-    ROWS.forEach((z, r) => { for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * (2.9 / n) + (r % 2) * 0.12; if (st === 0) tuft(P, x, z, 4, 0.21, 0.07, '#6fb45c', '#d6f4a8', 0.9, 0.22); else if (kind !== 'pumpkin' || r !== 1) PLANT[kind](P, x, z * (kind === 'pumpkin' ? 0.85 : 1), st === 2 ? 1.12 : 0.74); } });
+    ROWS.forEach((z, r) => { for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * (2.9 / n) + (r % 2) * 0.12; if (st === 0) tuft(P, x, z, 4, 0.21, 0.07, '#6fb45c', '#d6f4a8', 0.9, 0.22); else if (kind !== 'pumpkin' || r !== 1) (PLANT[kind] || PLANT.ssuk)(P, x, z * (kind === 'pumpkin' ? 0.85 : 1), st === 2 ? 1.12 : 0.74); } });
   }
   e = finishKit(K); e.line = outlineGeometry(e.hull);
   beds.set(key, e);
