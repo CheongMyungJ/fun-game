@@ -4,7 +4,7 @@ import { QUEST_BY_ID, SCENE_TYPES, RIDDLES, sceneLevel, currentObj, slayName } f
 import { MONSTERS, eliteDef, scaleDef } from '../../shared/monsters.js';
 import { NPC_BY_ID } from '../../shared/world.js';
 import { ST_STEALTH } from '../../shared/protocol.js';
-import { ACTS, FORKS, actMin, actEnd } from '../../shared/acts.js';
+import { FORKS, actMin, actEnd, actFar } from '../../shared/acts.js';
 import { josa } from '../../shared/josa.js';
 import { MATES, mateLook } from '../../shared/mates.js';
 import { createMonster, removeMonster, engage, spotNear } from './monsters.js';
@@ -463,8 +463,8 @@ export function handleAct(world, p, msg) {
   if (msg.a !== 'end') return actOver(world, p);
   if (world.scenes.get(sc.key) !== sc || p.dead) return actOver(world, p, 1);
   // 걸린 시간과 서 있는 자리가 맞아야 한다
-  const at = actEnd(o) || o.at, far = actEnd(o) ? 9 : ACTS[o.k].field ? 60 : 14;
-  if (world.now - a.at < actMin(o) * 900 || dist(p, at[0], at[1]) > far) return actOver(world, p, 1);
+  const at = actEnd(o) || o.at;
+  if (world.now - a.at < actMin(o) * 900 || dist(p, at[0], at[1]) > actFar(o)) return actOver(world, p, 1);
   if (o.k === 'fork') { if (!isInt(msg.v, 0, FORKS[o.id].opts.length - 1)) return; p.q.way[sc.q.id] = msg.v; }
   actOver(world, p);
   line(world, sc, o.say);

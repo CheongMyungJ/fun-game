@@ -75,6 +75,14 @@ test('나르는 놀이는 닿은 자리에서, 되풀이해도 한 번만 센다
   assert.deepEqual(s.errors, []);
 });
 
+test('소리를 끝까지 따라가면 그 자리에서 마쳐진다', () => {
+  for (const [q, o] of all.filter(([, x]) => x.k === 'listen')) {
+    const s = new Sim({ empty: true }), i = q.obj.indexOf(o), p = s.join('swordsman', 40, [0, 200]); begin(s, p, q.id, i);
+    touch(s, p); assert.ok(p.act, q.id); s.run(actMin(o) + 1); s.put(p, ...o.pts.at(-1)); s.run(0.3); s.send(p, { t: 'act', a: 'end' });
+    assert.equal(p.q.active[q.id][i], 1, q.id); assert.deepEqual(s.errors, []);
+  }
+});
+
 test('갈림길: 고른 것이 남고, 비둘기로 어디서나 마친다', () => {
   const s = new Sim({ empty: true }), p = s.join('archer', 12, [0, 200]); begin(s, p, 'u10', 0); touch(s, p); s.run(4);
   s.send(p, { t: 'act', a: 'end', v: 9 }); assert.equal(p.q.active.u10[0], 0, '없는 것은 고를 수 없다');
