@@ -22,6 +22,7 @@ import { buzz } from '../impact.js';
 import { changePassword, reissueRecovery, deleteAccount, legalLinks } from './account.js';
 import { VERSION, canInstall, install, isStandalone, isIos } from '../version.js';
 import { getMapCanvas, worldToMap, mapToWorld } from './mapimage.js';
+import { fitMap } from './mapfit.js';
 // 지도 이름표가 서로 덮지 않게 비켜 놓는 만큼
 const NUDGE = { dune: [-46, -18], salt: [10, -58] };
 
@@ -168,7 +169,7 @@ export function mapPanel(ctx, arg) {
         h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));
       return h('div', { class: 'map' }, map, legend);
     },
-    afterRender: updateArrow,
+    afterRender(el) { const m = el?.querySelector('.map-inner'); if (m) fitMap(m); updateArrow(); },
   };
 }
 

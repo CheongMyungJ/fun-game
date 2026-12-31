@@ -1168,11 +1168,11 @@ function getActionSet(key) {
 // ------------------------------------------------------------------ 캐릭터 모델
 // 몸(지오메트리)은 차림새마다 하나씩 만들어 나눠 쓴다. 아무도 쓰지 않는 몸은 최근 것만 남기고 지운다
 const bodyCache = new Map();
-const KEEP_IDLE = 10;
+const KEEP_IDLE = 10, KEEP_FOLK = 14;      // 노는 사람의 몸, 마을 사람의 몸
 let useClock = 0;
 function trimBodies() {
-  const idle = [...bodyCache].filter(([, b]) => !b.refs && !b.keep).sort((a, b) => b[1].used - a[1].used);
-  for (const [key, b] of [...idle.filter(([, b]) => b.solo), ...idle.filter(([, b]) => !b.solo).slice(KEEP_IDLE)]) {
+  const idle = [...bodyCache].filter(([, b]) => !b.refs).sort((a, b) => b[1].used - a[1].used), mine = idle.filter(([, b]) => !b.keep);
+  for (const [key, b] of [...mine.filter(([, b]) => b.solo), ...mine.filter(([, b]) => !b.solo).slice(KEEP_IDLE), ...idle.filter(([, b]) => b.keep).slice(KEEP_FOLK)]) {
     b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); dropFace(b.face); b.real?.dispose();
     bodyCache.delete(key);
   }
