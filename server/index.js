@@ -21,7 +21,7 @@ const MSG_BURST = 150;
 
 async function main() {
   const config = loadConfig();
-  const db = await openDb({ dataDir: config.dataDir, databaseUrl: config.databaseUrl, dbPoolMax: config.dbPoolMax, log });
+  const db = await openDb({ dataDir: config.dataDir, databaseUrl: config.databaseUrl, dbPoolMax: config.dbPoolMax, moveFrom: config.moveFrom, log });
   await db.clean();
   const metrics = createMetrics();
   let world;

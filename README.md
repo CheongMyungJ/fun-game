@@ -298,6 +298,7 @@ npm start         # http://localhost:8080
 | --- | --- | --- |
 | `PORT` | `8080` | 서버 포트 |
 | **`DATABASE_URL`** | 없음 | `postgres://…` 를 넣으면 Postgres 에 저장합니다. 비우면 SQLite |
+| `MOVE_FROM_DATABASE_URL` | 없음 | 옛 Postgres 주소. 서버를 켤 때 한 번, 비어 있는 `DATABASE_URL` 로 모든 자료를 옮깁니다. 옛 자료는 지우지 않습니다. 옮긴 뒤에는 이 변수를 지우세요 |
 | `DATA_DIR` | `./data` | SQLite 파일과 백업(`backups/`) 위치 |
 | **`ADMIN_USERS`** | 없음 | 관리자 아이디(쉼표로 여럿). 게임 채팅에 `/도움` 을 치면 관리자 명령이 나옵니다 |
 | **`OPERATOR_NAME`** `OPERATOR_CONTACT` `HOSTING_INFO` | 없음 | 약관·개인정보 처리방침에 들어갈 운영자 이름, 연락처, 이용하는 클라우드 회사와 서버가 있는 나라 |
