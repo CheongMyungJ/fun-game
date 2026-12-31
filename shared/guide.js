@@ -54,6 +54,17 @@ const STORY = QUESTS.filter((q) => /^mb?\d/.test(q.id));
 const STORY_LAST = Math.max(...STORY.map((q) => q.lv));
 export const storyNext = (S) => { const can = STORY.filter((q) => !has(S, q.id) && (!q.prereq || has(S, q.prereq))); return can.find((q) => on(S, q.id)) || can.filter((q) => q.lv <= S.me.lv).at(-1) || can[0] || null; };
 
+// 임무 창을 열었을 때 먼저 보일 곳 { tab, id }. ready: 다 해서 마치기만 하면 되는 임무들, daily: 오늘의 일에서 받을 것의 수
+//   처음 며칠(NEWBIE 레벨 아래)은 날마다 하는 일보다 큰 이야기가 먼저다. 나머지는 마칠 것 → 오늘의 일 → 하던 것 차례
+export const NEWBIE = 15;
+export function questFirst(S, ready = [], daily = 0) {
+  const act = Object.keys(S.quests.active || {}), q = storyNext(S), mine = q && on(S, q.id) ? q.id : null;
+  if (ready.length) return { tab: 'active', id: ready.includes(mine) ? mine : ready[0] };
+  if (S.me.lv < NEWBIE && q && (mine || q.lv <= S.me.lv)) return { tab: mine ? 'active' : 'avail', id: q.id };
+  if (daily) return { tab: 'daily', id: mine };
+  return act.length ? { tab: 'active', id: mine || act[0] } : { tab: q && q.lv <= S.me.lv ? 'avail' : 'active', id: q?.id || null };
+}
+
 // cat: play 놀이 | fight 싸움 | life 살림 | folk 사람.  ic: marks.js 의 그림
 const VIL_LV = GUILD.minLv;
 export const ACTS = [

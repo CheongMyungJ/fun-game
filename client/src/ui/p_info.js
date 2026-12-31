@@ -18,6 +18,7 @@ import { MATES } from '@shared/mates.js';
 import { FISH, FISH_AT, FISH_IDS, FISH_RANK, RODS, rodOf } from '@shared/fishing.js';
 import { FISH_SPOT_NAMES } from '@shared/world.js';
 import { renderDaily, dailyReady } from './p_people.js';
+import { questFirst } from '@shared/guide.js';
 
 // ------------------------------------------------------------ 임무 공용 함수
 export function npcWhere(npcId) {
@@ -92,8 +93,9 @@ export function riddlePanel(ctx, m) {
 
 // ------------------------------------------------------------ 임무
 export function questsPanel(ctx, arg) {
-  let tab = arg ? arg : dailyReady() && !Object.keys(state.quests.active || {}).some((id) => questComplete(QUEST_BY_ID[id])) ? 'daily' : 'active';
-  let sel = null;
+  const first = questFirst(state, Object.keys(state.quests.active || {}).filter((id) => QUEST_BY_ID[id] && questComplete(QUEST_BY_ID[id])), dailyReady());
+  let tab = arg || first.tab;
+  let sel = first.id;
   return {
     title: '임무',
     head() {
