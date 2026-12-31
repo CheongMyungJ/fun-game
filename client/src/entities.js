@@ -58,6 +58,9 @@ class StandIn {
 // 몸이 없어도 싸움은 흘러간다: 움직임을 시키는 말은 조용히 흘려듣는다(예고 표시와 피해량은 그대로 나온다)
 for (const k of ['play', 'update', 'setDead', 'setFar', 'setOutline', 'setStealth', 'setSpeed', 'setForm']) StandIn.prototype[k] ||= () => {};
 
+// 마을 사람의 몸(미터, 초): seen 부터 눈에 보이고, make 안이면 gap 마다 하나씩 미리 빚고, drop 을 벗어나면 치운다
+export const FOLK = { seen: 74, make: 125, drop: 210, gap: 0.3 };
+
 // 발밑에 고이는 둥근 그늘: 그림자를 끈 화면에서도 발이 땅에 붙어 보인다. 모두 그리기 한 번
 const SPOTS = 72;
 class ContactShadows {
@@ -169,22 +172,39 @@ export class Entities {
   // 내가 칠 수 있는 몬스터인가: 같은 층에 있고, 몸이 과녁인 것
   canHit(ent) { return ent.kind === 'm' && !ent.dead && !ent.held && !(ent.tiredUntil > this.clock) && !ent.def.ghost && !ent.def.hollow && !ent.deck === !this.me?.deck && (!ent.jn || jineSolid(ent)); }
 
+  // 마을 사람: 이름표와 자리는 처음부터 두고, 몸은 가까이 갔을 때 빚는다(folkNear). 여든이 넘는 몸을 한꺼번에 빚으면 켜는 데 오래 걸리고 메모리도 많이 든다
   spawnNpcs() {
     for (const n of NPCS) {
       const ent = this._base('npc:' + n.id, 'npc');
       ent.npc = n; ent.name = n.name; ent.x = ent.tx = n.x; ent.z = ent.tz = n.z; ent.r = ent.tr = n.r;
-      try { this._attach(ent, n.look === 'soedong' ? createCalf(growOf(state.hunt.fed)) : createCharacter({ classId: 'swordsman', npcLook: n.look, seed: strHash(n.id) })); if (n.look === 'soedong') this.calf = ent; } catch (e) { console.error('NPC 모델 실패', n.id, e); continue; }
+      this._attach(ent, new StandIn({})); if (n.look === 'soedong') this.calf = ent;
       ent.plate = this._plate('p-npc', `<div class="pl-mark"></div><div class="pl-title">${n.title}</div><div class="pl-name">${n.name}</div>`);
       ent.plate.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (this.onPlateTap) this.onPlateTap(ent); });
       (this._folk ||= []).push(ent);
     }
     this.refreshNpcMarkers();
   }
+  // 둘레의 마을 사람을 가까운 이부터 한 틀에 하나씩 빚고, 멀어진 이의 몸은 치운다. all: 보이는 거리의 이를 지금 모두 빚는다(화면이 가려져 있을 때)
+  folkNear(x, z, dt, all = false) {
+    this.folkT = (this.folkT || 0) - dt;
+    for (;;) {
+      let best = null, bd = FOLK.make;
+      for (const ent of this.npcs) {
+        const d = Math.hypot(ent.x - x, ent.z - z);
+        if (ent.model.standIn) { if (d < bd && !ent.noBody) { bd = d; best = ent; } } else if (d > FOLK.drop && ent !== this.talkTo?.ent) this._folkBody(ent, new StandIn({}));
+      }
+      if (!best || (all ? bd > FOLK.seen : bd > FOLK.seen && this.folkT > 0)) return;
+      this.folkT = FOLK.gap;
+      try { this._folkBody(best, best === this.calf ? createCalf(growOf(state.hunt.fed)) : createCharacter({ classId: 'swordsman', npcLook: best.npc.look, seed: strHash(best.npc.id) })); } catch (e) { best.noBody = true; console.error('NPC 모델 실패', best.npc.id, e); }
+      if (!all) return;
+    }
+  }
+  _folkBody(ent, m) { this.remodel(ent, m); ent.height = m.height || ent.height; }
 
   // 쇠동이는 내가 먹인 만큼 자라 보인다. 자란 만큼 다시 빚는다
   growCalf(quiet) {
-    const ent = this.calf, n = growOf(state.hunt.fed); if (!ent || ent.model.stage === n) return;
-    this.remodel(ent, createCalf(n)); ent.height = ent.model.height; if (quiet) return; ent.model.gesture(); this.game.fx.ring(ent.x, ent.z, { rad: 3, color: '#ffe0a0', life: 0.8 }); this.game.fx.glints(ent.x, ent.y + 1, ent.z, { color: '#ffe9a0', n: 16, rad: 1.2, life: 1, rise: 1.8 });
+    const ent = this.calf, n = growOf(state.hunt.fed); if (!ent || ent.model.standIn || ent.model.stage === n) return;
+    this._folkBody(ent, createCalf(n)); if (quiet) return; ent.model.gesture(); this.game.fx.ring(ent.x, ent.z, { rad: 3, color: '#ffe0a0', life: 0.8 }); this.game.fx.glints(ent.x, ent.y + 1, ent.z, { color: '#ffe9a0', n: 16, rad: 1.2, life: 1, rise: 1.8 });
   }
 
   addMe(me) {
@@ -708,7 +728,7 @@ export class Entities {
       const dist = me ? Math.hypot(ent.x - me.x, ent.z - me.z) : 0;
       if (ent.moodUntil) { if (this.clock > ent.moodUntil || ent.dead) { ent.moodUntil = 0; ent.plate?.classList.remove('mad'); } else if ((ent.moodT -= dt) <= 0) { ent.moodT = 0.12; fx.flames(ent.x, ent.y + ent.height * 0.4, ent.z, { n: 1, rad: ent.radius, size: 0.8 + ent.radius * 0.4, speed: 2.2, life: 0.5, color: '#ff3a2a', core: '#ffb07a' }); } }
       if (ent.cutUntil && this.clock > ent.cutUntil) this.setCut(ent, 0);
-      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost && !ent.fake && !(ent.jn && Math.abs(ent.yOff) > 0.4)) {
+      if (ent.kind !== 'n' && ent.kind !== 'o' && dist < 45 && ent.group.visible && !(ent.kind === 'npc' && ent.model.standIn) && !ent.dead && !(ent.st & (ST_STEALTH | ST_SHADE)) && (ent.y > -0.2 || ent.altY !== undefined) && !ent.def?.ghost && !ent.fake && !(ent.jn && Math.abs(ent.yOff) > 0.4)) {
         if (ent.altY !== undefined) { const g = floorAt(ent.x, ent.z, ent.deck), k = 1 - Math.min(0.75, (ent.y - g) / 26); if (ent.beast !== 'su' && g > -0.2) this.contact.add(ent.x, g, ent.z, 0.62 * k); }
         else if (ent.horse?.van || ent.model.van) { const s = Math.sin(ent.r), c = Math.cos(ent.r); this.contact.add(ent.x, ent.y, ent.z, 1.1); this.contact.add(ent.x + s * 2.3, ent.y, ent.z + c * 2.3, 0.8); }
         else if (ent.horse || ent.kind === 'h') { const s = Math.sin(ent.r) * 0.5, c = Math.cos(ent.r) * 0.5; this.contact.add(ent.x + s, ent.y, ent.z + c, 0.72); this.contact.add(ent.x - s, ent.y, ent.z - c, 0.72); }

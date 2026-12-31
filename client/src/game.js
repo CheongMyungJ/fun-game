@@ -278,6 +278,7 @@ export class Game {
     this.slowT = this.debt = 0;
     this.fx.clear?.();
     const ent = this.ents.addMe(me);
+    this.ents.folkNear(me.x, me.z, 0, true);
     this.player.bind(ent);
     if (!resumed) { this.cam.initialized = false; this.cam.yaw = (me.r || 0); }
     this.hud.show(true);
@@ -677,6 +678,7 @@ export class Game {
     this.world.sunDir.set(-0.2, 0.4, 0.9).normalize();      // 해는 산 너머에 있지만 앞쪽의 범에는 옆에서 노을빛이 닿는다
     (this.stage ||= new TitleScene(this.world)).update(dt);
     this.ents.me = null;
+    this.ents.folkNear(t.x, t.z, dt);
     for (const ent of this.ents.npcs) ent.model.update?.(dt);
     this.world.update(dt, { x: t.x, y: t.h, z: t.z });
     const c = cam.position;
@@ -744,6 +746,7 @@ export class Game {
     const L = this.cam.look;
     if (tale) { const f = tale.focus; this._setHole(f.x, f.y, f.z, f.r); } else if (this.home.decor.on) this._setHole(this.cam.tx, this.cam.ty - 50, this.cam.tz); else if (L) this._setHole((me.x + L.x) / 2, y + 1.1, (me.z + L.z) / 2, 2.7); else this._setHole(me.x, y + 1.0 + me.lift * 0.6, me.z);
     if (pose && this.photo.frozen) dt = 0; else { this.jine.pose(dt); this.ents.update(dt, this.world.camera); }
+    this.ents.folkNear(me.x, me.z, real);
     if (pose) this.photo.after(dt); else if (tale?.on) tale.after(dt); if (this.board.on || this.board.talkK >= 0) this.board.after(dt);
     this.riding.update(dt); this.angler.update(dt); this.netting.update(dt); this.forms.update(dt); this.wilds.update(dt, me);
     if (this.talking) this._talkHide(); else if (this.pro.cine) this.pro.veil();
