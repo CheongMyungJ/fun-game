@@ -541,7 +541,7 @@ export class PlayerController {
     else if (it?.type === 'node' && Math.hypot(it.ent.x - ent.x, it.ent.z - ent.z) > 1.7) it = this.game.sights.interact(ent) || it;       // 볼거리 앞의 풀과 돌은 바싹 다가섰을 때만
     if (!this.gather && !this.fishing && !this.game.hands && !this.game.acts.on && !ent.beast) it = this.game.caravan.interact(ent) || it;
     if (!it && !this.game.acts.on && !this.fishing && !this.game.hands && !ent.beast && !ent.horse?.van) it = this.game.tale.interact();      // 입질이 왔을 때 ‘이야기’ 단추가 튀어나오지 않게
-    if (!this.game.acts.on && !this.fishing && !this.gather && !this.game.hands && !this.game.brush.on && !ent.beast && !ent.horse?.van && (!it || it.type !== 'npc')) it = this.game.pets.interact(ent) || it;
+    if (!this.game.acts.on && !this.fishing && !this.gather && !this.game.hands && !this.game.brush.on && !ent.beast && !ent.horse?.van && (!it || it.type !== 'npc')) it = this.game.eosa.interact(ent) || this.game.pets.interact(ent) || it;
     const key = it ? it.type + ':' + (it.ent ? it.ent.id : it.key || '') + ':' + it.label : '';
     if (key !== this._itKey) { this._itKey = key; this.interactTarget = it; events.emit('interact', it); }
     else this.interactTarget = it;
@@ -561,6 +561,7 @@ export class PlayerController {
     if (it.type === 'sight') { this.attackHeld = false; this.game.sights.act(it); return; }
     if (it.type === 'soul') { if (this.busy() || this.dodge) return; this.attackHeld = false; this.game.riding.off(); this.game.trace.soothe(it.key); return; }
     if (it.type === 'tale') { this.attackHeld = false; this.game.sfx.play('ui'); this.game.tale.talk(it.key); return; }
+    if (it.type === 'eosa') { this.attackHeld = false; this.game.eosa.act(it); return; }
     if (it.type === 'pet') { this.attackHeld = false; this.game.pets.begin(it.ent); return; }
     if (it.type === 'inn') { this.attackHeld = false; this.game.inn.act(it); return; }
     if (it.type === 'reel') {

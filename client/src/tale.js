@@ -118,6 +118,23 @@ export class Tale {
       await this._finish(id, c, ctx, key);
     } catch (e) { console.error('이야기 장면 오류', e); if (this.key === key) { this.close(); this.game.hud.toast('이야기를 이어 가지 못했습니다. 다시 말을 걸어 보세요.'); } }
   }
+  // 다른 데서 지은 장면을 펼친다(암행어사). S: { small, name, sub 제목 석 줄, extra 배우, mate 마주 선 이, st:(ctx) => 무대 }
+  //   끝까지 보면 고른 것이 담긴 ctx 를 돌려주고 장면은 켜 둔 채로 둔다(이어서 close 를 부른다). 펼치지 못하거나 끊기면 null
+  async play(S) {
+    const g = this.game; if (this.on) return null; closePanels(); if (g.ents.me?.horse) g.riding.off();
+    const why = this._why(); if (why) { g.hud.toast(why); return null; }
+    const key = (this.key = {}), live = () => this.key === key && this.on, ctx = this.ctx = { pick: '', want: '', me: state.me.name };
+    this.on = true; this._ui(); this.veil.classList.add('on'); this._enter(); this.extra = { ...this.extra, ...S.extra }; this.mate = S.mate;
+    try {
+      if (S.name) { await this._head3(S); if (!live()) return null; }
+      const st = S.st(ctx); await this._stage(st); if (!live()) return null;
+      await this._run(st.go, key); return live() ? ctx : null;
+    } catch (e) { console.error('장면 오류', e); if (this.key === key) this.close(); return null; }
+  }
+  async _head3(S) {
+    this.titleEl.replaceChildren(h('small', null, S.small), h('b', null, S.name), S.sub ? h('span', null, S.sub) : null); this.titleEl.classList.add('on');
+    this.game.sfx.play('chime'); await this._sleep(1.9); this.titleEl.classList.remove('on'); if (!this.skip) await this._sleep(0.35);
+  }
   // 마당 닫기: 서버의 답을 받고 보상을 보여 준다
   async _finish(id, c, ctx, key) {
     this.box.classList.add('off'); this.veil.classList.add('half'); this.skipBtn.hidden = true;
@@ -181,13 +198,13 @@ export class Tale {
     await new Promise((ok) => { this.go = () => { if (!this.type.done) this.type.finish(); else ok(); }; this.end = ok; });
     this.go = this.end = null;
   }
-  _pick({ pick }, key) {
+  _pick({ pick, on }, key) {
     this.skip = false; this.skipBtn.hidden = false;
     return new Promise((ok) => {
       const want = this.ctx.want, box = h('div', { class: 'tl-picks' });
       pick.forEach(([label], i) => { const k = 'ab'[i]; box.append(h('button', { class: 'tk-pick' + (want === k ? ' was' : ''), disabled: !!want && want !== k, onclick: () => { this.game.sfx.play('ui'); box.remove(); this.el.classList.remove('asking'); this.ctx.pick = k; ok(pick[i][1]); } }, h('span', null, label, want === k ? h('small', null, '그날 고른 말') : null))); });
       this.el.append(box); this.el.classList.add('asking'); this.picks = box;
-      const a = this.cast.get(this.mate); if (a) { this.speaker = this.mate; this.heard = 'me'; this._shot(this.mate, { left: true, d: 2.3, to: 'me' }); }
+      const f = on || this.mate, a = this.cast.get(f); if (a) { this.speaker = f; if (f !== 'me') this.heard = 'me'; this._shot(f, { left: true, d: 2.3, to: f === 'me' ? this.mate : 'me' }); }
     }).then((then) => this._run(then || [], key));
   }
 

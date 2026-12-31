@@ -137,7 +137,7 @@ function applyWelcome(msg) {
   state.inv = c.inv || [];
   state.eq = c.eq || {};
   state.dress = c.dress || newDress(); state.face = c.face || ''; state.fv = c.fv ?? 9;
-  state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] }; state.pets = c.pets || cleanPets(null); state.duo = c.duo || {};
+  state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] }; state.pets = c.pets || cleanPets(null); state.duo = c.duo || {}; state.eosa = c.eosa || { w: '', d: [0, 0, 0], cur: null, pt: 0, n: 0, best: {}, way: {}, pz: 0 };
   state.home = c.home || newHome(); state.room = null;
   state.ft = c.ft || cleanFt(null); state.van = cleanVan(c.van); state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.tg = cleanTg(c.tg); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.gg = c.gg || cleanGogae(null); state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0, eod: 0, sam: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.sg = cleanSg(c.sg); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
@@ -253,6 +253,18 @@ function applyBimu(m) {
 }
 
 // 그림자 겨루기(직업 각성). 이것도 state.run 에 둔다(awk). seize: 그림자의 무기를 빼앗아 바꿔 쥘 수 있다
+// 암행어사의 출두
+function applyEosaRun(m) {
+  const r = state.run;
+  if (m.s === 'in') state.run = { eosa: true, phase: 'ready', at: m.at, until: 0, left: m.n, down: false };
+  else if (m.s === 'end') state.run = null;
+  else if (!r?.eosa) return;
+  else if (m.s === 'go') Object.assign(r, { phase: 'fight', until: m.until, left: m.n, mon: m.m });
+  else if (m.s === 'left') r.left = m.n;
+  else if (m.s === 'won') Object.assign(r, { phase: 'won', won: m.sec, until: 0, left: 0 });
+  else if (m.s === 'time') Object.assign(r, { phase: 'time', until: 0 });
+  else if (m.s === 'down') r.down = true;
+}
 function applyAwk(m) {
   if (m.awk) state.me.awk = m.awk;
   const r = state.run;
@@ -342,6 +354,8 @@ function dispatch(msg) {
       events.emit('deed', msg);
       break;
     case 'trial': applyTrial(msg); events.emit('trial', msg); break;
+    case 'eosa': state.eosa = msg.eosa; events.emit('eosa', msg); break;
+    case 'eosaRun': applyEosaRun(msg); events.emit('eosaRun', msg); break;
     case 'awk': applyAwk(msg); events.emit('awk', msg); break;
     case 'hunt': applyHunt(msg); events.emit('hunt', msg); break;
     case 'tidy': state.tidy = msg.tidy; events.emit('tidy', msg); break;

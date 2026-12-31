@@ -27,17 +27,17 @@ export const PLACES = ['주막', '방앗간', '빨래터', '당산나무 밑', '
 //   look: 겉모습(부위)과 얼굴. 신과 옷 빛과 키는 사건마다 달라진다
 const P = (id, name, job, sex, e, wear, face, cls = 'swordsman') => ({ id, name, job, sex, e, wear, face: { sex, real: 1, ...face }, cls });
 export const FOLK = [
-  P('deokbae', '덕배', '머슴', 0, 'yu', { body: '1', head: 'x' }, { shape: 2, skin: 3, head: 1, brow: 4, mouth: 1, hair: 7, bang: 9, eye: 3 }),
-  P('gopdan', '곱단', '주막 찬모', 1, 'yo', { body: 'baeja' }, { shape: 3, skin: 1, head: 1, mouth: 5, hair: 6, bang: 3, eye: 6, hairC: 1 }, 'archer'),
-  P('eoksoe', '억쇠', '나무꾼', 0, 'so', { body: '2', head: 'beomsu' }, { shape: 3, skin: 6, head: 2, brow: 2, mouth: 2, hair: 3, bang: 7, eye: 2, beard: 8 }),
+  P('deokbae', '덕배', '머슴', 0, 'yu', { body: 'night', head: 'x' }, { shape: 2, skin: 3, head: 1, brow: 4, mouth: 1, hair: 7, bang: 9, eye: 3 }),
+  P('gopdan', '곱단', '주막 찬모', 1, 'yo', { body: 'maehwa' }, { shape: 3, skin: 1, head: 1, mouth: 5, hair: 6, bang: 3, eye: 6, hairC: 1 }, 'archer'),
+  P('eoksoe', '억쇠', '나무꾼', 0, 'so', { body: 'snow', head: 'beomsu' }, { shape: 3, skin: 6, head: 2, brow: 2, mouth: 2, hair: 3, bang: 7, eye: 2, beard: 8 }),
   P('buni', '분이', '방물장수', 1, 'yo', { body: 'saekdong', back: 'pack' }, { shape: 1, skin: 0, head: 0, mouth: 1, hair: 5, bang: 2, eye: 5 }, 'mage'),
   P('heo', '허 생원', '글 읽는 선비', 0, 'ne', { body: 'dopo', head: 'gat' }, { shape: 0, skin: 2, head: 5, brow: 3, mouth: 2, hair: 7, bang: 9, eye: 11, beard: 5 }, 'mage'),
   P('owol', '오월', '바느질하는 이', 1, 'ni', { body: 'mosi' }, { shape: 0, skin: 5, head: 0, brow: 9, mouth: 4, hair: 6, bang: 3, eye: 3 }, 'mudang'),
   P('bangul', '방울', '놀이패 재주꾼', 1, 'ya', { body: 'boreum', acc: 'bell' }, { shape: 1, skin: 3, head: 4, mouth: 6, hair: 8, bang: 1, eye: 5, hairC: 6 }, 'assassin'),
-  P('dolsoe', '돌쇠', '떡메 치는 이', 0, 'so', { body: '3', head: 'x' }, { shape: 4, skin: 4, head: 1, brow: 6, mouth: 0, hair: 3, bang: 11, eye: 9, xcheek: 9 }),
+  P('dolsoe', '돌쇠', '떡메 치는 이', 0, 'so', { body: 'hangabim', head: 'x' }, { shape: 4, skin: 4, head: 1, brow: 6, mouth: 0, hair: 3, bang: 11, eye: 9, xcheek: 9 }),
   P('seo', '서씨 마님', '대갓집 마님', 1, 'ne', { body: 'seolbim', head: 'ayam' }, { shape: 1, skin: 2, head: 5, brow: 5, mouth: 2, hair: 6, bang: 3, eye: 2, rAg: 7 }, 'mage'),
-  P('bae', '배 서방', '소금 장수', 0, 'so', { body: '1', back: 'jige', head: 'satgat' }, { shape: 2, skin: 8, head: 2, brow: 0, mouth: 6, hair: 7, bang: 9, eye: 6, beard: 1 }),
-  P('chilwol', '칠월', '약방 심부름꾼', 1, 'yo', { body: '2', back: 'pack' }, { shape: 0, skin: 1, head: 4, brow: 4, mouth: 7, hair: 5, bang: 5, eye: 1 }, 'archer'),
+  P('bae', '배 서방', '소금 장수', 0, 'so', { body: 'cheollik', back: 'jige', head: 'satgat' }, { shape: 2, skin: 8, head: 2, brow: 0, mouth: 6, hair: 7, bang: 9, eye: 6, beard: 1 }),
+  P('chilwol', '칠월', '약방 심부름꾼', 1, 'yo', { body: 'boreum', back: 'pack' }, { shape: 0, skin: 1, head: 4, brow: 4, mouth: 7, hair: 5, bang: 5, eye: 1 }, 'archer'),
   P('go', '고 첨지', '셈 빠른 영감', 0, 'gu', { body: 'dopo', head: 'bokgeon' }, { shape: 0, skin: 4, head: 3, brow: 8, mouth: 0, hair: 7, bang: 9, eye: 4, beard: 6, hairC: 9, rAg: 14 }, 'mage'),
 ];
 
@@ -119,7 +119,7 @@ export const gradeOf = (r, wary) => (!r.right ? 1 : r.ev === 2 && wary < EO.wary
 // ---------------------------------------------------------------- 출두
 // 산적의 수: 눈치를 채였거나 증거가 엉뚱하면 더 모여 있다
 export const raidOf = (lv, r, wary) => ({ n: 3 + (lv >= 20 ? 1 : 0) + (wary >= EO.wary ? 2 : 0) + (r.right && r.ev === 0 ? 1 : 0), lv: Math.max(EO.lv, lv) });
-export const foeDef = (k, lv) => ({ ...scaleDef(MONSTERS[k], lv, k === 'bandit_chief' ? { hp: 1.5 } : { hp: 0.9 }), aggro: 60, leash: 200 });
+export const foeDef = (k, lv) => ({ ...scaleDef(MONSTERS[k], lv, k === 'bandit_chief' ? { hp: 2.6 } : { hp: 0.9 }), aggro: 60, leash: 200 });
 
 // ---------------------------------------------------------------- 보상과 공적
 const CUT = [0, 0.4, 0.75, 1];

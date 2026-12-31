@@ -422,6 +422,8 @@ export class Hud {
     events.on('duel', (m) => this.onDuel(m));
     events.on('dun', (m) => this.onDun(m));
     events.on('awk', (m) => this.onAwk(m));
+    events.on('eosaRun', (m) => { if (m.s === 'in' || m.s === 'end') { this.setLeftTab(this.leftTab); this.hideDeath?.(); } if (m.s === 'down') this.showDeath(0); this.refreshRun(); this.refreshRide(); });
+    events.on('eosa', () => { this.refreshQuests?.(); this.refreshDots(); });
     events.on('vig', () => this.refreshMe()); events.on('knot', (m) => { this.toast(`성장의 마디${m.k ? ` ${m.k}/4` : ''}를 지났습니다`, 'good'); for (const it of m.items || []) this.feed(`${itemIcon(it.id)}${ITEMS[it.id].name}${it.n > 1 ? ' ×' + it.n : ''}`); this.game.sfx.play('boon'); });
     events.on('hunt', (m) => this.onHunt(m)); events.on('ins', (m) => { this.refreshMe(); this.refreshDots(); if (m.got) this.onInsight(m); });
     events.on('stance', () => { if (this.ultBtn) this.refreshKit(true); });
@@ -892,7 +894,13 @@ export class Hud {
       this._tickRun();
       return;
     }
-    if (box.dataset.k === 'dun' || box.dataset.k === 'awk' || box.dataset.k === 'hunt' || box.dataset.k === 'gg' || box.dataset.k === 'gv') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
+    if (r.eosa) {
+      if (box.dataset.k !== 'eosa') { box.dataset.k = 'eosa'; box.style.removeProperty('--rc'); box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div>'; }
+      box.querySelector('b').textContent = '암행어사 출두';
+      box.children[1].textContent = r.phase === 'ready' ? '산적들이 몰려옵니다' : r.phase === 'won' ? '산적을 모두 잡았습니다' : r.phase === 'time' ? '산적이 달아났습니다' : `남은 산적 ${r.left}`;
+      this._tickRun(); return;
+    }
+    if (box.dataset.k === 'eosa' || box.dataset.k === 'dun' || box.dataset.k === 'awk' || box.dataset.k === 'hunt' || box.dataset.k === 'gg' || box.dataset.k === 'gv') { box.innerHTML = ''; box.dataset.k = ''; box.style.removeProperty('--rc'); }
     if (!box.firstChild) box.innerHTML = '<div class="run-top"><b></b><span class="run-time"></span><button class="run-quit">나가기</button></div><div class="run-what"></div><div class="run-boons"></div>';
     const what = r.phase === 'pick' ? (r.ch ? '가호를 고르세요' : r.wait ? `${r.wait}명이 가호를 고르는 중` : '잠시 숨을 고릅니다') : r.phase === 'ready' ? '곧 요괴가 몰려옵니다' : r.boss ? `${MONSTERS[r.boss].name}의 환영` : `남은 요괴 ${r.left}${r.ws > 1 ? ` · ${r.w}/${r.ws}물결` : ''}`;
     box.querySelector('b').textContent = r.f + '층';
@@ -1098,7 +1106,7 @@ export class Hud {
     if (state.run?.gv) { this.q('.map-zone').textContent = `${state.run.v.n} 마을`; return; }
     if (state.run?.hunt) a = { ...a, name: DREAMS[state.run.n].name };
     this.q('.map-zone').textContent = a.id === 'home' && state.room && !mineRoom() ? `${state.room.n}의 집` : a.name;
-    if (a.id === 'home' || state.run?.hunt) return;           // 들고 날 때 따로 알린다
+    if (a.id === 'home' || state.run?.hunt || state.run?.eosa) return;           // 들고 날 때 따로 알린다
     // 경계를 오갈 때 같은 지역 배너가 되풀이되지 않게 한다
     const now = performance.now();
     this._zoneSeen ||= {};
@@ -1176,7 +1184,7 @@ export class Hud {
       this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
       return;
     }
-    this.q('.death-sub').textContent = !run ? (this.game.jine.here ? '지네골 어귀에서 다시 일어나 이어 싸웁니다' : '가까운 마을에서 다시 일어납니다') : state.run.awk ? '그림자가 물러납니다' : left ? (state.run.gg ? '동료가 이 고개를 넘으면 다시 일어납니다' : '동료가 이 층을 넘으면 다시 일어납니다') : state.run.gg ? '밤길이 여기서 끝났습니다' : '시련이 끝났습니다';
+    this.q('.death-sub').textContent = !run ? (this.game.jine.here ? '지네골 어귀에서 다시 일어나 이어 싸웁니다' : '가까운 마을에서 다시 일어납니다') : state.run.eosa ? '역졸들이 어사를 부축해 물러납니다' : state.run.awk ? '그림자가 물러납니다' : left ? (state.run.gg ? '동료가 이 고개를 넘으면 다시 일어납니다' : '동료가 이 층을 넘으면 다시 일어납니다') : state.run.gg ? '밤길이 여기서 끝났습니다' : '시련이 끝났습니다';
     this.q('.death-btn').classList.toggle('hidden', run && !left);
     this.q('.hud-death').classList.toggle('run', run);
     this.q('.hud-death').classList.remove('hidden'); this.el.classList.add('dying');
@@ -1405,7 +1413,7 @@ export class Hud {
     if (on === this.lean) return; this.lean = on; this.el.classList.toggle('lean', on); if (on) this.dosul.hush(); this.todo.fit();
   }
   _tickClock() {
-    const d = this.game.dayNow ?? state.day;
+    const d = this.game.eosa.day ?? this.game.dayNow ?? state.day;
     const [icon, name] = d < 0.2 || d > 0.82 ? ['moon', '밤'] : d < 0.3 ? ['dawn', '새벽'] : d < 0.45 ? ['sun', '아침'] : d < 0.62 ? ['sun', '낮'] : d < 0.74 ? ['sun', '오후'] : ['sunset', '저녁'];
     const w = this.game.still ? 'still' : this.game.starry ? 'starry' : state.weather.k, [wi, wn] = w === 'rain' ? ['rain', '비 오는 '] : w === 'snow' ? ['snow', '눈 오는 '] : w === 'fog' ? ['fog', '안개 낀 '] : [icon, ''], all = this.game.starry ? '별이 지는 밤' : this.game.still ? '멈춘 저녁' : wn + name;
     if (this._clock !== all) { this._clock = all; this.q('.map-time').innerHTML = `${uiIcon(wi)}${all}`; }

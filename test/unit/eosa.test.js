@@ -89,6 +89,13 @@ test('서버: 지목하고 출두해 이기면 판결하고 상을 받는다', (
   s.send(p, { t: 'eosa', a: 'start', k: 0 }); assert.equal(p.eosa.cur, null, '이미 푼 사건'); s.send(p, { t: 'eosa', a: 'start', k: 1 }); assert.ok(p.eosa.cur); assert.deepEqual(s.errors, []);
 });
 
+test('서버: 마을 어귀에서도 산적이 다가와 싸운다', () => {
+  for (const t of TALES8) for (const at of [[0, 0], SPOTS_P[0], SPOTS_P[4]]) {
+    const { s, p } = setup(20); Object.assign(p.eosa.cur, { t: t.id, s: 7, got: ['t0'], i: 0, ev: 't0', st: 'raid' }); s.put(p, ...t.at); s.send(p, { t: 'eosa', a: 'raid' }); assert.ok(p.run?.eosa, t.id); s.run(2);
+    const [x, z] = siteAt(t, at), hp = (p.hp = p.stats.mhp); s.put(p, x, z); s.run(12, () => p.hp < hp); assert.ok(p.hp < hp, `${t.id} ${at}: 산적이 가만히 서 있다`); assert.deepEqual(s.errors, []);
+  }
+});
+
 test('서버: 쓰러지거나 끊기면 다시 출두할 수 있다', () => {
   const { s, p } = setup(20); s.send(p, { t: 'eosa', a: 'ask', q: 't0' }); s.send(p, { t: 'eosa', a: 'name', i: 0, key: 't0' }); s.send(p, { t: 'eosa', a: 'raid' }); s.run(2); assert.ok(p.run);
   s.send(p, { t: 'trialLeave' }); s.run(0.2); assert.equal(p.run, null); assert.equal(p.eosa.cur.st, 'raid'); assert.equal(p.grid, null);

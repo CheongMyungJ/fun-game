@@ -14,6 +14,7 @@ export function moodOf({ tale, run, flee, boss, area, dusk, cold, miri, night = 
   if (tale) return tale;
   if (run?.hunt) return run.phase === 'fight' ? 'doom' : 'dusk';
   if (run?.bimu) return 'bimu';
+  if (run?.eosa) return 'battle';
   if (run?.gg) return run.phase === 'fight' ? (run.boss ? 'doom' : 'battle') : dusk ? 'dusk' : miri ? 'starry' : cold ? 'snow' : 'night';
   if (run?.gv) { const R = run.raid; return !R || R.ask || R.end ? (night > 0.6 ? 'night' : 'town') : run.st === 'wave' ? (R.boss ? 'doom' : 'battle') : 'wild'; }
   if (flee) return 'doom';

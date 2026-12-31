@@ -46,6 +46,7 @@ export function monsterOk(def, x, z, run = null, up = false) {
   if (run?.hunt) return onQuilt(x - ALTAR.x, z - ALTAR.z, -1);
   if (run?.gg) return Math.hypot(x - run.gg.x, z - run.gg.z) < GOGAE.R - Math.min(1.5, def.radius || 0) && walkable(x, z);
   if (run?.gv) return vilMonOk(run, x, z, def.radius);
+  if (run?.eosa) return inBounds(x, z) && walkable(x, z);      // 출두: 마을 어귀에서도 싸운다
   if (!inBounds(x, z) || inTown(x, z)) return false;
   return terrainHeight(x, z) > (def.float ? -4 : def.amphibious ? -0.8 : 0.3);
 }
@@ -125,7 +126,7 @@ export function stepToward(world, m, tx, tz, speed, dt) {
 }
 
 function validTarget(t) {
-  return !!t && !t.dead && !t.gone && !t.away && !(t.st & ST_STEALTH) && (!t.isPlayer || !(t.nmIn || inTown(t.x, t.z)));
+  return !!t && !t.dead && !t.gone && !t.away && !(t.st & ST_STEALTH) && (!t.isPlayer || !(t.nmIn || (!t.run?.eosa && inTown(t.x, t.z))));
 }
 // 둔갑한 사람을 먼저 건드리지 않는 놈인가: 여우는 알아보지 못하고, 범 앞에서는 한참 약한 놈이 달아난다
 const timid = (m, p) => p.form === 'beom' && !m.def.boss && !m.def.elite && m.def.lv <= p.lv - FORM.bold;

@@ -21,7 +21,7 @@ const caseOf = (cur) => makeCase(cur.t, cur.s);
 export function eosaOut(e) {
   const { cur, ...o } = e; if (!cur) return { ...o, cur: null };
   const C = caseOf(cur), done = cur.st !== 'look';
-  return { ...o, cur: { k: cur.k, t: cur.t, st: cur.st, left: cur.left, wary: cur.wary, who: C.who.map((w) => ({ id: w.id, a: { shoe: w.a.shoe, cloth: w.a.cloth, tall: w.a.tall } })), got: cur.got.map((k) => reveal(C, k)), ...(done ? { i: cur.i, ev: cur.ev, c: C.c, ...judge(C, cur.i, cur.ev, cur.got) } : null) } };
+  return { ...o, cur: { k: cur.k, t: cur.t, st: cur.st, left: cur.left, wary: cur.wary, who: C.who.map((w) => ({ id: w.id, a: { shoe: w.a.shoe, cloth: w.a.cloth, tall: w.a.tall } })), got: cur.got.map((k) => reveal(C, k)), ...(done ? { i: cur.i, key: cur.ev, c: C.c, ...judge(C, cur.i, cur.ev, cur.got) } : null) } };
 }
 export const sendEosa = (world, p, more = {}) => world.send(p, { t: 'eosa', s: 'set', eosa: eosaOut(p.eosa), ...more });
 const no = (world, p, text) => world.sys(p, text, 'warn');
