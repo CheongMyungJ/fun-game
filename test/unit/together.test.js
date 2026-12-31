@@ -53,7 +53,7 @@ test('문파 의뢰: 업적을 세는 곳에서 함께 세고, 셋을 끝내면 
   const sent = [], saved = [];
   const row = (id, grade) => ({ id, name: 'p' + id, classId: 'mage', lv: 10, seen: 0, grade, joined: 0 });
   const world = {
-    now: Date.UTC(2026, 11, 22), players: new Map(), send: (p, o) => sent.push([p.charId, typeof o === 'string' ? JSON.parse(o) : o]), sys() {}, sendStats() {}, sendNear() {}, fail(w, e) { throw e; },
+    now: Date.UTC(2026, 11, 22), clock() { return this.now; }, players: new Map(), send: (p, o) => sent.push([p.charId, typeof o === 'string' ? JSON.parse(o) : o]), sys() {}, sendStats() {}, sendNear() {}, fail(w, e) { throw e; },
     db: { guildIdOf: async () => 7, loadGuild: async () => ({ id: 7, name: '청룡문', note: '', level: 1, xp: 0, week: null, members: [row(1, 2), row(2, 0)], asks: [] }), saveGuild: async (g) => { saved.push(structuredClone({ level: g.level, xp: g.xp, week: g.week })); } },
   };
   togetherInit(world);
