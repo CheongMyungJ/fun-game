@@ -13,10 +13,10 @@ export function parseWear(buf) {
   for (const k in h.surf) d.surf[k] = body(h.surf[k]);
   return d;
 }
-const FILE = new URL('./wear/wear.bin', import.meta.url).href, PIC = { uWearN: new URL('./wear/wearN.jpg', import.meta.url).href, uWearT: new URL('./wear/wearT.jpg', import.meta.url).href };
+const FILE = new URL('./wear/wear.bin', import.meta.url).href, PIC = { uWearN: [new URL('./wear/wearN.avif', import.meta.url).href, new URL('./wear/wearN.jpg', import.meta.url).href], uWearT: [new URL('./wear/wearT.avif', import.meta.url).href, new URL('./wear/wearT.jpg', import.meta.url).href] };      // avif 가 절반 크기다. 읽지 못하는 옛 브라우저만 jpg 를 받는다
 export const loadWear = (url = FILE) => (wait ||= fetch(url).then((r) => { if (!r.ok) throw new Error('wear ' + r.status); return r.arrayBuffer(); }).then((b) => (D = parseWear(b))).catch((e) => { wait = null; throw e; }));
 export function loadWearTex() {
-  return Promise.all(Object.keys(PIC).map((k) => new THREE.TextureLoader().loadAsync(PIC[k]).then((t) => { t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; wearTex[k].value = t; })));
+  return Promise.all(Object.keys(PIC).map((k) => new THREE.TextureLoader().loadAsync(PIC[k][0]).catch(() => new THREE.TextureLoader().loadAsync(PIC[k][1])).then((t) => { t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; wearTex[k].value = t; })));
 }
 
 const smooth = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
