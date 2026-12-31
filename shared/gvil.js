@@ -3,7 +3,7 @@
 //   자리는 빈터 한가운데를 (0, 0) 으로 하는 [x, z] 로 적는다(+x 동쪽 못, +z 남쪽 정문).
 //   문파의 자료 g.vil = { lv:{ 건물: 급 }, on: 짓는 중 { id, need:{w,s,f,m,k}, got:{…}, by:{ 캐릭터 id: 보탠 몫 } } | null, by:{ 건물: [지은 사람 이름] }, em:[무늬, 바탕빛, 무늬빛],
 //     best 가장 높이 막은 단계, spar:[[이름, 직업, 초당 피해, 캐릭터 id]], wk 허수아비 기록의 주, log:[[때, 이름, 한 일, 무엇]] }
-//   사람의 자료 p.gv = { m 공로, day, k 오늘 터다진 횟수, s 오늘의 몫을 받음, r 오늘 상을 받은 야습 수, b:{ 물건: 오늘 산 수 } }
+//   사람의 자료 p.gv = { m 공로, day, k 오늘 터다진 횟수, s 오늘의 몫을 받음, r 오늘 상을 받은 야습 수, t 오늘 힘을 실은 줄다리기 판 수, b:{ 물건: 오늘 산 수 } }
 import { ITEMS } from './items.js';
 import { MONSTERS } from './monsters.js';
 import { mulberry32 } from './noise.js';
@@ -91,12 +91,12 @@ export const GOODS_V = [
   { id: 'stone_w', n: 2, m: 24, day: 2 }, { id: 'stone_a', n: 2, m: 24, day: 2 }, { id: 'essence', n: 20, m: 12, day: 3 },
   { id: 'geumjul', n: 1, m: 90, day: 1 }, { furn: 'munpagi', n: 1, m: 120 }, { furn: 'buk', n: 1, m: 160 },
 ];
-export const GV0 = () => ({ m: 0, day: '', k: 0, s: 0, r: 0, b: {}, w: 0 });
+export const GV0 = () => ({ m: 0, day: '', k: 0, s: 0, r: 0, t: 0, b: {}, w: 0 });
 export function cleanGv(raw, day = '') {
   const o = raw && typeof raw === 'object' ? raw : {}, int = (v, hi) => (Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.floor(v))) : 0), g = GV0();
   g.m = int(o.m, 1e6); g.w = int(o.w, 1e6);
   if (typeof o.day === 'string' && o.day.length <= 12) g.day = o.day;
-  if (!day || g.day === day) { g.k = int(o.k, 99); g.s = o.s ? 1 : 0; g.r = int(o.r, 99); for (const [i] of GOODS_V.entries()) if (o.b?.[i] > 0) g.b[i] = int(o.b[i], 99); }
+  if (!day || g.day === day) { g.k = int(o.k, 99); g.s = o.s ? 1 : 0; g.r = int(o.r, 99); g.t = int(o.t, 99); for (const [i] of GOODS_V.entries()) if (o.b?.[i] > 0) g.b[i] = int(o.b[i], 99); }
   if (day) g.day = day;
   return g;
 }

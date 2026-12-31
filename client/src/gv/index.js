@@ -22,6 +22,8 @@ import { buzz } from '../impact.js';
 import { VilScene } from './scene.js';
 import { beatSpot } from './build.js';
 import { VilHud } from './hud.js';
+import { TugField } from './tug.js';
+import { ROPE } from '@shared/tug.js';
 
 const PI = Math.PI, { sin, cos, hypot, atan2, min, max, abs } = Math, rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const _v = new THREE.Vector3(), W = (x, z) => [VIL.x + x, VIL.z + z];
@@ -33,16 +35,16 @@ const NIGHT_SAY = ['등불 끄지 말고 자.', '북소리 나면 바로 깨워 
 
 export class Vil {
   constructor(game) {
-    this.game = game; this.scene = null; this.boxes = []; this.actors = []; this.queue = []; this.nightK = 0; this.t = 0; this.sayT = 7; this.beatN = -1; this.stone = null; this.tiger = null; this.hud = new VilHud(this, game.hud.el);
+    this.game = game; this.scene = null; this.boxes = []; this.actors = []; this.queue = []; this.nightK = 0; this.t = 0; this.sayT = 7; this.beatN = -1; this.stone = null; this.tiger = null; this.hud = new VilHud(this, game.hud.el); this.tug = new TugField(this, game.hud.el);
     events.on('gv', (m) => this.on(m)); events.on('welcome', () => { this.nightK = 0; });
   }
   init() { this.scene = new VilScene(this.game.world); this.scene.lot(true); }
   get run() { return state.run?.gv ? state.run : null; }
   get in() { return !!state.run?.gv; }
   get raid() { return this.run?.raid || null; }
-  clear() { this._strike(); if (this.scene) this.scene.show(null); this.nightK = 0; this.hud.clear(); }
+  clear() { this._strike(); if (this.scene) this.scene.show(null); this.nightK = 0; this.hud.clear(); this.tug.clear(); }
 
-  on(m) { const f = this['_on_' + m.s]; if (f) f.call(this, m); this.hud.on(m); }
+  on(m) { const f = this['_on_' + m.s]; if (f) f.call(this, m); this.hud.on(m); this.tug.on(m); }
   _halt() { const g = this.game; g.dangers.length = 0; g.nav.stop(); g.input.reset(); g.player.halt(); g.player.attackHeld = false; g.player.autoAnchor = null; }
   // ---------------------------------------------------------- 들고 나기
   _on_in(m) {
@@ -87,9 +89,10 @@ export class Vil {
   interact(ent) {
     if (state.room) return null; const [x, z] = toVil(ent.x, ent.z), it = (act, label, icon, more) => ({ type: 'gv', key: act, act, label, icon, ...more });
     if (!this.in) { if (state.run || hypot(x, z) > 46 || ent.beast) return null; return abs(x) < 3.4 && z > VGATE.z - 1.5 && z < VGATE.out + 1.6 || hypot(x - 5.2, z - 36.4) < 2.2 ? it('go', state.guild ? '문파 마을' : '빈터 살피기', 'gate') : null; }
-    const r = this.run, V = r.v; if (r.raid || r.beat?.who.includes(state.me.id)) return null; if (abs(x) < 3 && z > VGATE.z - 0.6) return it('out', '나가기', 'gate');
+    const r = this.run, V = r.v; if (r.raid || r.beat?.who.includes(state.me.id) || r.tug?.who.includes(state.me.id)) return null; if (abs(x) < 3 && z > VGATE.z - 0.6) return it('out', '나가기', 'gate');
     if (hypot(x - DRUM.x, z - DRUM.z) < 2.4) return it('drum', '북 치기', 'gv_drum'); if (hypot(x - BOARD.x, z - BOARD.z) < 2.3) return it('board', '알림판', 'scroll');
     const s = beatSpot(V); if (s && (V.on.got.k < V.on.need.k || r.beat) && hypot(x - s[0], z - s[1]) < 3.6) return it('beat', r.beat ? '함께 다지기' : '터 다지기', 'gv_beat');
+    if (!r.guest && x < 1.5 && x > -ROPE.half - 1 && abs(z - ROPE.z) < 1.9) return it('tug', r.tug ? '함께 당기기' : '줄 잡기', 'gv_tug');
     if (levelOf(V, 'forge')) { const [fx, fz, a] = BLD.forge.at; if (hypot(x - fx - sin(a) * 4, z - fz - cos(a) * 4) < 2.8) return it('forge', '쇠 두드리기', 'anvil'); }
     if (levelOf(V, 'hall')) { const [hx, hz] = BLD.hall.at; if (hypot(x - hx, z - hz - 5) < 2.6) return it('hall', '마을 일', 'scroll'); }
     return null;
@@ -107,6 +110,7 @@ export class Vil {
       case 'board': face(BOARD.x, BOARD.z); g.input.reset(); g.sfx.play('ui'); openPanel('vil'); break;
       case 'hall': g.input.reset(); g.sfx.play('ui'); openPanel('vil'); break;
       case 'forge': face(BLD.forge.at[0], BLD.forge.at[1]); g.input.reset(); g.sfx.play('clang'); openPanel('vilWork'); break;
+      case 'tug': net.send({ t: 'gv', a: 'tug' }); g.sfx.play('ui'); break;
       case 'beat': g.riding.off(); net.send({ t: 'gv', a: 'beat' }); g.sfx.play('ui'); break;
     }
   }
@@ -231,7 +235,7 @@ export class Vil {
     { const to = R && !R.end ? 1 : 0; this.nightK = to > this.nightK ? min(1, this.nightK + dt / 3.4) : max(0, this.nightK - dt / 4.2); }
     if (R?.next) R.next_ = R.next; if (this.laneT > 0 && (this.laneT -= dt) <= 0 && r) S.lane(r.st === 'wave' ? null : R?.next);
     S.update(dt, g.world.camera, me, R && !R.ask && !R.end ? R : null); if (S.smoke) S.smoke.update(dt, g.world.camera, state.day, g.world.night, g.world.scene.fog.color, g.canvas.height, g.world.viewDist);
-    if (!r) return; this._beating(dt); this._walk(dt); const T = this.tiger; if (T) { T.t += dt; T.m.update(dt); if (T.t > 2.7) this._tigerOff(); } this.hud.tick(dt);
+    if (!r) return; this._beating(dt); this.tug.update(dt); this._walk(dt); const T = this.tiger; if (T) { T.t += dt; T.m.update(dt); if (T.t > 2.7) this._tigerOff(); } this.hud.tick(dt);
   }
   // 미니맵: 목책, 건물, 길목
   map(ctx, C, k, me) {

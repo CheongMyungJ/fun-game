@@ -11,6 +11,7 @@ import { DUNGEONS, DUNGEON_IDS } from './dungeons.js';
 import { PANELS, SEAL_MAX, sealCount, panelOpen, doneToday } from './folding.js';
 import { NM, STALLS, SPOTS, taken, msToDusk } from './nightmarket.js';
 import { TRIAL, weekKey } from './trial.js';
+import { TUG } from './tug.js';
 import { GOGAE } from './gogae.js';
 import { CROPS, HOMES, grown, jobDone } from './home.js';
 import { FORM_IDS, FORMS, SECRETS } from './forms.js';
@@ -153,6 +154,11 @@ export const ACTS = [
       const p = S.gv || {}, d = p.day === dayKey(now), share = hasShare(V) && !(d && p.s), beat = V.on && V.on.got.k < V.on.need.k ? Math.max(0, BEATS.day - (d ? p.k : 0)) : 0, hall = levelOf(V, 'hall'), raid = hall ? Math.max(0, MERIT.day - (d ? p.r : 0)) : 0, of = (hasShare(V) ? 1 : 0) + (V.on && V.on.got.k < V.on.need.k ? BEATS.day : 0) + (hall ? MERIT.day : 0), left = (share ? 1 : 0) + beat + raid;
       const t = !hall && !V.on ? '첫 건물인 대청부터 짓기로 정해 보세요' : [share ? '오늘의 몫 받기' : '', beat ? `터다지기 ${beat}번` : '', raid ? `온 상을 받는 야습 ${raid}번` : ''].filter(Boolean).join(', ') || (V.on ? `${BLD[V.on.id].name} 짓는 중 ${Math.floor(doneOf(V.on) * 100)}%` : '오늘 할 일은 다 했습니다');
       return { k: !hall && !V.on ? 'new' : left ? 'day' : 'done', t, n: of - left, of, go: { panel: 'vil', arg: share || beat ? 'daily' : raid ? 'raid' : undefined } };
+    } },
+  { id: 'tug', lv: VIL_LV, cat: 'play', ic: 'g_tug', c: '#ffb06a', name: '문파 큰줄다리기', line: '한 주 동안 다른 문파와 줄 하나를 마주 당긴다. 구령에 맞춰 당기고 버틴다',
+    look(S, now) {
+      if (!S.guild) return { k: 'free', t: '문파에 들어가면 함께 당길 수 있습니다', go: { panel: 'people', arg: 'guild' } };
+      const p = S.gv || {}, n = p.day === dayKey(now) ? Math.min(TUG.day, p.t || 0) : 0, owe = S.tug?.owe; return { k: owe || n < TUG.day ? 'day' : 'done', t: owe ? '지난주 줄다리기의 상을 받으세요' : n < TUG.day ? `오늘 힘을 실을 수 있는 판 ${TUG.day - n}번 남음` : '오늘 힘은 다 실었습니다', n, of: TUG.day, go: { panel: 'vil', arg: 'tug' } };
     } },
   { id: 'home', lv: 6, cat: 'life', ic: 'g_home', c: '#f0b070', name: '우리 집', line: '빈집을 고쳐 꾸미고, 텃밭을 가꾸고, 동료에게 일을 맡긴다',
     look(S, now) {

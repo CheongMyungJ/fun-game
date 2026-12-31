@@ -12,6 +12,7 @@ import { later, refuse, tooFast } from './later.js';
 import { newOp } from './mail.js';
 import { recalc } from './player.js';
 import { closeVil } from './gvil.js';
+import { tugHello, tugGone, tugForget } from './tug.js';
 import { isInt } from './util.js';
 
 const SAVE_MS = 15000, IDLE_MS = 60000, WEEK_MS = 2500;
@@ -146,6 +147,7 @@ function attach(world, p, g) {
   p.guild = g; p.joins = [];
   changed(world, p);
   world.send(p, guildMsg(world, g, p));
+  tugHello(world, p);
 }
 // 문파에서 빠졌다(접속해 있으면 알린다)
 function detach(world, g, charId, text) {
@@ -200,6 +202,7 @@ export function updateGuilds(world, now) {
 export const flushGuilds = (world) => Promise.all([...world.guilds.values()].filter((g) => g.dirty).map((g) => save(world, g)));
 // 캐릭터가 지워졌다: DB 에는 이미 반영되었으니 다시 읽는다
 export function guildForget(world, charId) {
+  tugForget(world, charId);
   for (const g of world.guilds.values()) {
     if (!g.m.has(charId) && !g.asks.has(charId)) continue;
     inTurn(g, async () => {
@@ -394,7 +397,7 @@ export function handleGuildEnd(world, p) {
     if (g.m.size > 1) throw new Refused('last');
     await world.db.guildEnd(g.id);
     closeVil(world, g, '문파가 해산되어 마을을 비웠습니다.');
-    world.guilds.delete(g.id);
+    world.guilds.delete(g.id); tugGone(world, g.id);
     g.dirty = false;
     detach(world, g, p.charId, `「${g.name}」 문파를 해산했습니다.`);
   });
