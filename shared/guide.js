@@ -11,6 +11,7 @@ import { DUNGEONS, DUNGEON_IDS } from './dungeons.js';
 import { PANELS, SEAL_MAX, sealCount, panelOpen, doneToday } from './folding.js';
 import { NM, STALLS, SPOTS, taken, msToDusk } from './nightmarket.js';
 import { TRIAL, weekKey } from './trial.js';
+import { TUG } from './tug.js';
 import { GOGAE } from './gogae.js';
 import { CROPS, HOMES, grown, jobDone } from './home.js';
 import { FORM_IDS, FORMS, SECRETS } from './forms.js';
@@ -53,6 +54,17 @@ const BOSSES = [...new Set(SPAWNS.filter((s) => MONSTERS[s.m].boss).map((s) => s
 const STORY = QUESTS.filter((q) => /^mb?\d/.test(q.id));
 const STORY_LAST = Math.max(...STORY.map((q) => q.lv));
 export const storyNext = (S) => { const can = STORY.filter((q) => !has(S, q.id) && (!q.prereq || has(S, q.prereq))); return can.find((q) => on(S, q.id)) || can.filter((q) => q.lv <= S.me.lv).at(-1) || can[0] || null; };
+
+// 임무 창을 열었을 때 먼저 보일 곳 { tab, id }. ready: 다 해서 마치기만 하면 되는 임무들, daily: 오늘의 일에서 받을 것의 수
+//   처음 며칠(NEWBIE 레벨 아래)은 날마다 하는 일보다 큰 이야기가 먼저다. 나머지는 마칠 것 → 오늘의 일 → 하던 것 차례
+export const NEWBIE = 15;
+export function questFirst(S, ready = [], daily = 0) {
+  const act = Object.keys(S.quests.active || {}), q = storyNext(S), mine = q && on(S, q.id) ? q.id : null;
+  if (ready.length) return { tab: 'active', id: ready.includes(mine) ? mine : ready[0] };
+  if (S.me.lv < NEWBIE && q && (mine || q.lv <= S.me.lv)) return { tab: mine ? 'active' : 'avail', id: q.id };
+  if (daily) return { tab: 'daily', id: mine };
+  return act.length ? { tab: 'active', id: mine || act[0] } : { tab: q && q.lv <= S.me.lv ? 'avail' : 'active', id: q?.id || null };
+}
 
 // cat: play 놀이 | fight 싸움 | life 살림 | folk 사람.  ic: marks.js 의 그림
 const VIL_LV = GUILD.minLv;
@@ -142,6 +154,11 @@ export const ACTS = [
       const p = S.gv || {}, d = p.day === dayKey(now), share = hasShare(V) && !(d && p.s), beat = V.on && V.on.got.k < V.on.need.k ? Math.max(0, BEATS.day - (d ? p.k : 0)) : 0, hall = levelOf(V, 'hall'), raid = hall ? Math.max(0, MERIT.day - (d ? p.r : 0)) : 0, of = (hasShare(V) ? 1 : 0) + (V.on && V.on.got.k < V.on.need.k ? BEATS.day : 0) + (hall ? MERIT.day : 0), left = (share ? 1 : 0) + beat + raid;
       const t = !hall && !V.on ? '첫 건물인 대청부터 짓기로 정해 보세요' : [share ? '오늘의 몫 받기' : '', beat ? `터다지기 ${beat}번` : '', raid ? `온 상을 받는 야습 ${raid}번` : ''].filter(Boolean).join(', ') || (V.on ? `${BLD[V.on.id].name} 짓는 중 ${Math.floor(doneOf(V.on) * 100)}%` : '오늘 할 일은 다 했습니다');
       return { k: !hall && !V.on ? 'new' : left ? 'day' : 'done', t, n: of - left, of, go: { panel: 'vil', arg: share || beat ? 'daily' : raid ? 'raid' : undefined } };
+    } },
+  { id: 'tug', lv: VIL_LV, cat: 'play', ic: 'g_tug', c: '#ffb06a', name: '문파 큰줄다리기', line: '한 주 동안 다른 문파와 줄 하나를 마주 당긴다. 구령에 맞춰 당기고 버틴다',
+    look(S, now) {
+      if (!S.guild) return { k: 'free', t: '문파에 들어가면 함께 당길 수 있습니다', go: { panel: 'people', arg: 'guild' } };
+      const p = S.gv || {}, n = p.day === dayKey(now) ? Math.min(TUG.day, p.t || 0) : 0, owe = S.tug?.owe; return { k: owe || n < TUG.day ? 'day' : 'done', t: owe ? '지난주 줄다리기의 상을 받으세요' : n < TUG.day ? `오늘 힘을 실을 수 있는 판 ${TUG.day - n}번 남음` : '오늘 힘은 다 실었습니다', n, of: TUG.day, go: { panel: 'vil', arg: 'tug' } };
     } },
   { id: 'home', lv: 6, cat: 'life', ic: 'g_home', c: '#f0b070', name: '우리 집', line: '빈집을 고쳐 꾸미고, 텃밭을 가꾸고, 동료에게 일을 맡긴다',
     look(S, now) {

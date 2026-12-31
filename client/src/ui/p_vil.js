@@ -21,21 +21,23 @@ import { craftView, costumeMirror } from './craft.js';
 import { buildingPic } from '../gv/thumb.js';
 import { markSvg, flagTexture } from '../gv/emblem.js';
 import { GV_PIC } from '../gv/hud.js';
+import { TUG, ROPE, villageOf, tugPrize, msToNextWeek } from '@shared/tug.js';
+import { ropeBar, ropeNow, foeForce, foeName } from '../gv/tug.js';
 
 const send = (a, o) => net.send({ t: 'gv', a, ...o }), LV = ['', '첫째 급', '둘째 급', '셋째 급'];
-const today = () => { const g = state.gv; return g.day === dayKey(serverNow()) ? g : { ...g, k: 0, s: 0, r: 0, b: {} }; };
+const today = () => { const g = state.gv; return g.day === dayKey(serverNow()) ? g : { ...g, k: 0, s: 0, r: 0, t: 0, b: {} }; };
 const things = (l) => l.map((q) => h('span', { class: 'dl-it' }, h('i', { html: itemIcon(q.id) }), `${ITEMS[q.id].name}${q.n > 1 ? ` ×${q.n}` : ''}`));
 const KIND_IC = { w: 'pine_log', s: 'iron_ore', f: 'ssuk' };
 const kindIcon = (k) => (k === 'm' ? uiIcon('coin') : k === 'k' ? mark('fist') : itemIcon(KIND_IC[k]));
 // 지금 볼 마을: 들어와 있으면 그 마을, 아니면 우리 문파의 마을
 const vilNow = () => (state.run?.gv ? state.run.v : state.guild?.vil || null);
 // 몫이 남았는가(길잡이와 단추의 점)
-export const vilShareReady = () => !!state.guild?.vil && hasShare(state.guild.vil) && !today().s;
+export const vilShareReady = () => !!state.guild?.vil && (hasShare(state.guild.vil) && !today().s || !!state.tug?.owe);
 export const vilLeft = () => ({ share: vilShareReady() ? 1 : 0, beat: state.guild?.vil?.on && state.guild.vil.on.got.k < state.guild.vil.on.need.k ? Math.max(0, BEATS.day - today().k) : 0, raid: levelOf(state.guild?.vil, 'hall') ? Math.max(0, MERIT.day - today().r) : 0 });
 export const goVil = (id) => send('go', id === undefined ? null : { id });
 
 export function vilPanel(ctx, arg) {
-  const app = ctx.game?.app; let tab = arg === 'raid' ? 'raid' : arg === 'daily' ? 'daily' : 'build', sel = null, giving = false, pick = {}, gold = 0, em = null, st = 0;
+  const app = ctx.game?.app; let tab = arg === 'raid' ? 'raid' : arg === 'daily' ? 'daily' : arg === 'tug' ? 'tug' : 'build', sel = null, giving = false, pick = {}, gold = 0, em = null, st = 0;
   const inside = () => !!state.run?.gv, mine = () => !!state.guild && vilNow()?.id === state.guild.id, officer = () => mine() && state.guild.me >= 1, calm = () => !state.run?.raid;
   const need = () => { const v = vilNow(); return v?.on; };
 
@@ -87,6 +89,22 @@ export function vilPanel(ctx, arg) {
       h('h4', null, '막는 법'), h('p', { class: 'gw-how' }, '빛나는 자리에 팥으로 금줄·화톳불·허수아비·쇠뇌를 놓고, 문이 상하면 팥을 써서 고치세요. 요괴를 쓰러뜨리면 팥이 모입니다. 당산나무가 버티면 이깁니다. 혼자여도 동료 둘이 함께 섭니다.'), h('p', { class: 'muted small' }, `온 상은 하루 ${MERIT.day}번까지입니다. 오늘 ${Math.max(0, MERIT.day - T.r)}번 남았습니다.`))));
   }
 
+  // ---------------------------------------------------------- 큰줄다리기
+  function tug() {
+    const i = state.tug, T = today(), left = Math.max(0, TUG.day - (T.t || 0)), ms = msToNextWeek(serverNow()), dl = Math.floor(ms / 86400e3), hr = Math.floor(ms / 3600e3) % 24, P = tugPrize(1, TUG.full), Q = tugPrize(0, TUG.full), v = i?.foe?.v ? villageOf(i.foe.v) : null, k = ropeNow(i), rec = i?.me?.men || [];
+    if (!mine()) return h('div', { class: 'pn-empty' }, h('p', null, '줄다리기는 우리 문파 마을에서 봅니다.'));
+    const line = (n, x) => h('li', null, h('span', null, n), h('b', null, x));
+    return h('div', { class: 'two gw tgp' }, h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'gwu' },
+      i?.owe ? h('div', { class: 'tgp-owe' }, h('b', null, i.owe.won ? `지난주에 「${i.owe.foe}」 상대로 이겼습니다!` : `지난주에는 「${i.owe.foe}」에 졌습니다`), h('p', null, i.owe.won ? '이긴 몫을 받으세요.' : '애쓴 몫을 받으세요.')) : null,
+      i?.foe ? [h('div', { class: 'tgp-foe' }, h('div', { class: 'tgp-pic' }, v ? monPic(v.mon) : h('i', { html: markSvg(i.foe.em, { rx: 4 }) })), h('div', null, h('h3', null, foeName(i)), h('p', { class: 'muted' }, v ? v.say : `문파원 ${i.foe.sz}명. 이번 주 줄을 마주 잡은 문파입니다.`))), ropeBar(k, `${Math.round(i.me.f)}`, `${Math.round(foeForce(i))}`), h('p', null, h('b', null, k > 0.03 ? '우리 쪽으로 끌려오고 있습니다.' : k < -0.03 ? '상대 쪽으로 끌려가고 있습니다.' : '줄이 팽팽합니다.'), v ? ' 이웃 마을은 쉬지 않고 조금씩 당깁니다. 다른 문파가 줄을 잡으면 상대가 바뀝니다.' : '')]
+        : [h('h3', null, '이번 주 줄은 아직 비어 있습니다'), h('p', { class: 'muted' }, '누군가 처음 줄을 잡으면 상대가 정해집니다. 줄을 기다리는 문파가 있으면 그 문파와, 없으면 이웃 마을과 당깁니다.')],
+      h('ul', { class: 'gw-did' }, line('이번 주 줄다리기가 끝나기까지', dl ? `${dl}일 ${hr}시간` : `${hr}시간`), line('오늘 힘을 실을 수 있는 판', `${left} / ${TUG.day}`), line('우리 문파의 전적', `${i?.w || 0}승 ${i?.l || 0}패${i?.st > 1 ? ` · ${i.st}주 내리 이김` : ''}`))),
+    h('div', { class: 'gw-foot' }, i?.owe ? h('button', { class: 'btn gold', onclick: () => send('tugClaim') }, '상 받기') : null, !inside() ? goBtn(i?.owe ? '' : 'gold') : calm() ? h('button', { class: 'btn' + (i?.owe ? '' : ' gold'), onclick: () => { ctx.close(); app?.nav.toPoint(VIL.x + ROPE.x - 3, VIL.z + ROPE.z + 0.6, '줄다리기 줄'); } }, '줄 있는 데로 가기') : null)),
+    h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'gwu2' }, rec.length ? [h('h4', { style: { marginTop: 0 } }, '이번 주에 당긴 사람'), h('ol', { class: 'gw-rank' }, rec.map(([n, s, c, cl], x) => h('li', { class: n === state.me.name ? 'me' : '' }, h('em', null, x + 1), h('div', { class: 'ch-badge sm', style: { '--cc': CLASSES[cl]?.color || '#666' }, html: mark(CLASSES[cl] ? 'c_' + cl : 'person') }), h('b', null, n), h('span', null, `${fmt(s)} · ${c}판`))))] : null,
+      h('h4', null, '한 주가 끝나면'), h('ul', { class: 'gw-did' }, h('li', null, h('span', null, '이기면'), h('div', { class: 'dl-rw' }, h('span', { class: 'chip' }, `공로 +${P.m}`), things(P.items))), h('li', null, h('span', null, '지면'), h('div', { class: 'dl-rw' }, h('span', { class: 'chip' }, `공로 +${Q.m}`), things(Q.items)))), h('p', { class: 'muted small' }, `한 주에 ${TUG.full}판 넘게 당긴 사람이 온 몫을 받고, 이긴 문파는 문파 경험치도 얻습니다.`),
+      h('h4', null, '당기는 법'), h('p', { class: 'gw-how' }, '다가오는 구령이 고리에 겹칠 때 ‘당겨’와 ‘버텨’ 가운데 맞는 단추를 누르세요. 문파 사람이 함께 잡으면 한 사람마다 힘이 15%씩 더 실립니다. 사람이 많은 문파일수록 한 사람의 힘은 조금씩 덜 실립니다.'))));
+  }
+
   // ---------------------------------------------------------- 문장
   function emblem() {
     const V = vilNow(), can = officer(), e = (em ||= [...V.em]), cv = flagTexture(e).image, same = e.join() === V.em.join(); cv.classList.add('gw-flag');
@@ -95,7 +113,7 @@ export function vilPanel(ctx, arg) {
   }
 
   // ---------------------------------------------------------- 마을 이야기
-  const DID = { plan: (w) => `${josa(BLD[w.slice(0, -1)]?.name || '건물', '을')} ${+w.slice(-1) > 1 ? '고쳐 짓기로' : '짓기로'} 정했다`, give: (w) => `재료 ${w}몫을 보탰다`, beat: (w) => (+w > 1 ? `${w}명과 함께 터를 다졌다` : '터를 다졌다'), done: (w) => `${josa(BLD[w.slice(0, -1)]?.name || '건물', '이')} ${+w.slice(-1) > 1 ? LV[+w.slice(-1)] + '이 되었다' : '섰다'}`, win: (w) => `${w}째 밤을 막아 냈다` };
+  const DID = { plan: (w) => `${josa(BLD[w.slice(0, -1)]?.name || '건물', '을')} ${+w.slice(-1) > 1 ? '고쳐 짓기로' : '짓기로'} 정했다`, give: (w) => `재료 ${w}몫을 보탰다`, beat: (w) => (+w > 1 ? `${w}명과 함께 터를 다졌다` : '터를 다졌다'), done: (w) => `${josa(BLD[w.slice(0, -1)]?.name || '건물', '이')} ${+w.slice(-1) > 1 ? LV[+w.slice(-1)] + '이 되었다' : '섰다'}`, win: (w) => `${w}째 밤을 막아 냈다`, tug: (w) => `줄다리기에 힘 ${w}을 실었다` };
   function story() {
     const V = vilNow(); return h('div', { class: 'two gw' }, h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'gws' }, h('h3', null, `「${V.n}」 마을`), h('p', { class: 'muted' }, `${RANKS_V[rankOfVil(V)]} · 문파원 ${V.sz}명 · ${V.best ? `막아 낸 밤 ${V.best}` : '아직 막아 낸 밤이 없음'}`), h('h4', null, '마을 이야기'), V.log.length ? h('ul', { class: 'gw-log' }, [...V.log].reverse().map(([at, n, k, w]) => h('li', null, h('span', null, n ? h('b', null, n) : null, n ? ' · ' : '', DID[k]?.(w) || ''), h('small', null, ago(at))))) : h('p', { class: 'muted small' }, '아직 적을 이야기가 없습니다.'))),
       h('div', { class: 'side' }, h('div', { class: 'side-main scroll', 'data-scroll': 'gwt' }, h('h3', null, '이번 주 허수아비 솜씨'), h('p', { class: 'muted small' }, levelOf(V, 'yard') ? '연무장의 허수아비를 열다섯 초 동안 친 피해를 1초로 나눈 값입니다.' : '연무장을 지으면 허수아비를 치며 솜씨를 잴 수 있습니다.'), V.spar.length ? h('ol', { class: 'gw-rank' }, V.spar.map(([n, c, d], i) => h('li', { class: n === state.me.name ? 'me' : '' }, h('em', null, i + 1), h('div', { class: 'ch-badge sm', style: { '--cc': CLASSES[c]?.color || '#666' }, html: mark(CLASSES[c] ? 'c_' + c : 'person') }), h('b', null, n), h('span', null, fmt(d))))) : null)));
@@ -103,9 +121,9 @@ export function vilPanel(ctx, arg) {
 
   return {
     title: '문파 마을', tickMs: 15000,
-    head() { return vilNow() ? [tabs([['build', '짓기'], ['daily', '몫과 공로', vilShareReady() && mine() ? '●' : ''], ['raid', '야습'], ['mark', '문장'], ['story', '이야기']], tab, (k) => { tab = k; giving = false; ctx.refresh(); })] : []; },
-    onEvent(ev, m) { if (ev !== 'gv') return; if (m.s === 'gave') { ctx.notice(`재료를 보탰습니다.${m.m ? ` 공로 +${m.m}` : ''}`, 'good'); app?.sfx.play('thok'); giving = !!need() && giving; } else if (m.s === 'share') { app?.sfx.play('chest'); ctx.notice('오늘의 몫을 받았습니다.', 'good'); } else if (m.s === 'set' && m.ev?.k === 'mark') { em = null; ctx.notice('문장을 바꾸었습니다. 마을의 깃발이 모두 바뀝니다.', 'good'); } else if (m.s === 'set' && m.ev?.k === 'done') { giving = false; ctx.close(); } },
-    render() { const V = vilNow(); if (!V) return h('div', { class: 'pn-empty' }, h('p', null, '문파가 있어야 마을을 세울 수 있습니다.', h('br'), '문파를 세우거나 들어가면 범골 북쪽 못가의 빈터가 우리 마을이 됩니다.'), h('button', { class: 'btn primary', onclick: () => ctx.open('people', 'guild') }, '문파 보기')); return { build, daily, raid, mark: emblem, story }[tab](); },
+    head() { return vilNow() ? [tabs([['build', '짓기'], ['daily', '몫과 공로', hasShare(vilNow()) && !today().s && mine() ? '●' : ''], ['raid', '야습'], ['tug', '줄다리기', state.tug?.owe ? '●' : ''], ['mark', '문장'], ['story', '이야기']], tab, (k) => { tab = k; giving = false; ctx.refresh(); })] : []; },
+    onEvent(ev, m) { if (ev !== 'gv') return; if (m.s === 'gave') { ctx.notice(`재료를 보탰습니다.${m.m ? ` 공로 +${m.m}` : ''}`, 'good'); app?.sfx.play('thok'); giving = !!need() && giving; } else if (m.s === 'tugGot') { app?.sfx.play('chest'); ctx.notice(`줄다리기 상을 받았습니다. 공로 +${m.m}`, 'good'); } else if (m.s === 'share') { app?.sfx.play('chest'); ctx.notice('오늘의 몫을 받았습니다.', 'good'); } else if (m.s === 'set' && m.ev?.k === 'mark') { em = null; ctx.notice('문장을 바꾸었습니다. 마을의 깃발이 모두 바뀝니다.', 'good'); } else if (m.s === 'set' && m.ev?.k === 'done') { giving = false; ctx.close(); } },
+    render() { const V = vilNow(); if (!V) return h('div', { class: 'pn-empty' }, h('p', null, '문파가 있어야 마을을 세울 수 있습니다.', h('br'), '문파를 세우거나 들어가면 범골 북쪽 못가의 빈터가 우리 마을이 됩니다.'), h('button', { class: 'btn primary', onclick: () => ctx.open('people', 'guild') }, '문파 보기')); return { build, daily, raid, tug, mark: emblem, story }[tab](); },
   };
 }
 

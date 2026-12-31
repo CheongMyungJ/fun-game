@@ -217,7 +217,10 @@ function applyVil(m) {
   else if (m.s === 'set') { if (state.guild?.id === m.v.id) state.guild.vil = m.v; if (r?.v.id === m.v.id) r.v = m.v; }
   else if (m.s === 'in') state.run = { gv: true, v: m.v, guest: m.guest, res: m.res || [], st: m.st, who: [], raid: null, beat: null, spar: null, down: 0 };
   else if (m.s === 'out') state.run = null;
+  else if (m.s === 'tug') state.tug = m.i;
   if (!r) return;
+  if (m.s === 'tugGo') r.tug = { at: m.at, seed: m.seed, by: m.by, who: m.who };
+  else if (m.s === 'tugEnd') r.tug = null;
   if (m.s === 'res') r.res = m.res;
   else if (m.s === 'who') r.who = m.who;
   else if (m.s === 'beat') r.beat = { at: m.at, by: m.by, who: m.who };

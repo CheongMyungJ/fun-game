@@ -1,7 +1,7 @@
 // 할 거리 길잡이: 목록, 때에 맞는 알림, 오늘의 나들이
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, ACT_BY_ID, guideOf, soonOf, openedBy } from '../../shared/guide.js';
+import { ACTS, ACT_BY_ID, NEWBIE, guideOf, questFirst, soonOf, openedBy } from '../../shared/guide.js';
 import { QUESTS, QUEST_BY_ID } from '../../shared/quests.js';
 import { OUTINGS, OUTING_IDS, pickOuting, dailyOf, dailyQuests, dailyLabel, dayKey } from '../../shared/daily.js';
 import { cleanHunt, weekKey } from '../../shared/dreamhunt.js';
@@ -66,4 +66,13 @@ test('오늘의 나들이: 할 수 있는 것만 고르고 어제 것은 피한�
   const old = sanitizeDaily({ day: '2027-03-03', lv: 9, p: [1, 2, 3], c: [1, 0, 1], b: 0 });      // 나들이가 생기기 전에 저장된 하루
   assert.deepEqual([old.p.length, old.c.length, old.o, dailyOf(old).length], [4, 4, '', 3]);
   assert.equal(sanitizeDaily({ day: '2027-03-03', lv: 9, o: 'constructor' }).o, '');
+});
+
+test('임무 창: 새로 온 사람에게는 이야기 임무가 먼저, 익숙한 사람에게는 오늘의 일이 먼저 보인다', () => {
+  const at = (lv, active = {}, done = []) => ({ me: { lv }, quests: { active, done } });
+  assert.deepEqual(questFirst(at(1), [], 2), { tab: 'avail', id: 'm1' });
+  assert.deepEqual(questFirst(at(1, { l1: [0], m1: [0] }), [], 2), { tab: 'active', id: 'm1' }, '하던 이야기가 다른 임무보다 앞선다');
+  assert.deepEqual(questFirst(at(3, { l1: [9], m2: [0] }, ['m1']), ['l1'], 2), { tab: 'active', id: 'l1' }, '마칠 것이 있으면 그것부터');
+  const old = S(NEWBIE + 5); assert.equal(questFirst(old, [], 1).tab, 'daily'); assert.notEqual(questFirst(old, [], 0).tab, 'daily');
+  assert.equal(questFirst({ me: { lv: MAX_LEVEL }, quests: { active: {}, done: QUESTS.map((q) => q.id) } }, [], 0).tab, 'active');
 });

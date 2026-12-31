@@ -30,6 +30,7 @@ import { questCredit } from './quests.js';
 import { chron } from './trace.js';
 import { releaseForm, backPoint } from './form.js';
 import { later, tooFast } from './later.js';
+import { TUG_ACTS, tugHello, tugResume, updateTug, tugCheat } from './tug.js';
 import { isInt, r2, clamp, normAngle } from './util.js';
 
 const KEEP_MS = 60000, SPAR_SEC = 15, CROWD = 30, MAX_FIGHT = 8;
@@ -37,9 +38,9 @@ const say = (world, run, o) => { const s = JSON.stringify({ t: 'gv', ...o }); fo
 const tell = (world, p, o) => world.send(p, { t: 'gv', ...o });
 const here = (run) => run.mem.filter((x) => x.p);
 const wx = (x) => VIL.x + x, wz = (z) => VIL.z + z;
-const sendMe = (world, p) => tell(world, p, { s: 'me', gv: p.gv });
-const fresh = (world, p) => { const day = dayKey(world.now); if (p.gv.day !== day) { p.gv = cleanGv(p.gv, day); return true; } return false; };
-const mine = (p) => (p.run?.gv && p.guild && p.run.gv.g === p.guild ? p.run : null);
+export const sendMe = (world, p) => tell(world, p, { s: 'me', gv: p.gv });
+export const fresh = (world, p) => { const day = dayKey(world.now); if (p.gv.day !== day) { p.gv = cleanGv(p.gv, day); return true; } return false; };
+export const mine = (p) => (p.run?.gv && p.guild && p.run.gv.g === p.guild ? p.run : null);
 
 // ---------------------------------------------------------------- 알리기
 // 마을에 있는 사람(손님도)과 접속해 있는 문파원 모두에게 마을의 모습을 보낸다. ev: 방금 있었던 일
@@ -82,6 +83,7 @@ function enterVil(world, p, g) {
   tell(world, p, inMsg(run, p)); names(world, run);
   if (run.gv.beat) tell(world, p, beatMsg(run));
   if (run.gv.raid) tell(world, p, raidMsg(run));
+  tugResume(world, run, p); if (!p.mem.guest) tugHello(world, p);
   world.savePlayer(p);
 }
 function place(world, run, p) {
@@ -108,7 +110,7 @@ function shut(world, run) {
 }
 export function exitVil(world, p, why = '') {
   const run = p.run, mem = p.mem;
-  if (run.gv.beat) run.gv.beat.who.delete(p.charId);
+  run.gv.beat?.who.delete(p.charId); run.gv.tug?.who.delete(p.charId);
   detach(world, run, mem); backHome(world, p);
   tell(world, p, { s: 'out' }); if (why) world.sys(p, why, 'warn');
   world.savePlayer(p);
@@ -143,7 +145,8 @@ function go(world, p, msg) {
 const crowded = (world, p, g) => { if ((g.vrun?.mem.length || 0) < CROWD) return false; world.sys(p, '마을이 사람으로 가득 찼습니다.', 'warn'); return true; };
 
 // ---------------------------------------------------------------- 짓기
-const busy = (world, p, run) => (run.gv.raid || run.state !== 'calm' ? (world.sys(p, '야습이 끝난 뒤에 할 수 있습니다.', 'warn'), true) : false);
+export { say as vsay, tell as vtell, log as vlog };
+export const busy = (world, p, run) => (run.gv.raid || run.state !== 'calm' ? (world.sys(p, '야습이 끝난 뒤에 할 수 있습니다.', 'warn'), true) : false);
 function plan(world, p, msg) {
   const run = mine(p); if (!run || busy(world, p, run)) return;
   const g = p.guild; if (gradeOf(g, p) < 1) return world.sys(p, '무엇을 지을지는 장로와 문주가 정합니다.', 'warn');
@@ -201,6 +204,7 @@ const beatMsg = (run) => ({ s: 'beat', at: run.gv.beat.at, by: run.gv.beat.by, w
 function beat(world, p) {
   const run = p.run?.gv ? p.run : null; if (!run || busy(world, p, run)) return;
   const g = run.gv.g, on = g.vil.on, now = world.now; let B = run.gv.beat;
+  if (run.gv.tug) return world.sys(p, '줄다리기를 마친 뒤에 하세요.', 'warn');
   if (p.dead || !on) return on ? undefined : world.sys(p, '지금은 짓고 있는 것이 없습니다.', 'warn');
   if (on.got.k >= on.need.k && !B) return world.sys(p, '터는 이미 단단히 다졌습니다. 재료를 모아 주세요.', 'warn');
   if (B && now > B.at + 900) return world.sys(p, '한창 다지는 중입니다. 다음 판에 함께하세요.', 'warn');
@@ -292,7 +296,7 @@ function drum(world, p, msg) {
   if (run.state !== 'calm' || run.gv.raid) return world.sys(p, '이미 북이 울렸습니다.', 'warn');
   if (p.guild !== g) return world.sys(p, '북은 이 문파 사람만 칠 수 있습니다.', 'warn');
   if (!levelOf(g.vil, 'hall')) return world.sys(p, '대청을 세운 뒤에 야습을 막을 수 있습니다. 지킬 마을이 있어야지요.', 'warn');
-  if (run.gv.beat) return world.sys(p, '터다지기를 마친 뒤에 하세요.', 'warn');
+  if (run.gv.beat || run.gv.tug) return world.sys(p, `${run.gv.beat ? '터다지기' : '줄다리기'}를 마친 뒤에 하세요.`, 'warn');
   if (!isInt(st, 1, Math.min(RAID.max, g.vil.best + 1)) || tooFast(world, p, 'gvDrum', 5)) return;
   const out = guildPlayers(world, g).filter((q) => q.run !== run), now = world.now;
   run.state = 'ask'; run.until = now + (out.length ? RAID.joinSec : 3.2) * 1000;
@@ -555,6 +559,7 @@ export function updateVil(world, run, now) {
   if (run.state === 'closed') return;
   for (const m of run.dummies) if (m.dmgBy.size) sparTick(world, run, m, now);
   if (V.beat) { const B = V.beat; if (!B.who.size) V.beat = null; else if (now > B.at + beatAt(BEATS.n - 1) + 1100) beatEnd(world, run); }
+  updateTug(world, run, now);
   const R = V.raid; if (!R) return;
   if (!here(run).length) { if (run.state !== 'over') over(world, run, false); }
   if (run.state === 'ask') { if (now >= run.until) begin(world, run); return; }
@@ -583,13 +588,14 @@ export const vilSeats = (run, p) => { const l = here(run); return mateSeats(l.le
 export const vilStation = (p, station) => !!p.run?.gv && station === 'forge' && levelOf(p.run.gv.g.vil, 'forge') > 0 && Math.hypot(p.x - wx(BLD.forge.at[0]), p.z - wz(BLD.forge.at[1])) < 8;
 
 const ACTS = { go, out: (world, p) => { if (p.run?.gv) exitVil(world, p); }, plan, give, beat, hit, share, buy, mark, drum, gear, roar };
-export function handleVil(world, p, msg) { if (typeof msg.a === 'string' && Object.hasOwn(ACTS, msg.a)) ACTS[msg.a](world, p, msg); }
+export function handleVil(world, p, msg) { if (typeof msg.a === 'string' && Object.hasOwn(ACTS, msg.a)) ACTS[msg.a](world, p, msg); else if (typeof msg.a === 'string' && Object.hasOwn(TUG_ACTS, msg.a)) TUG_ACTS[msg.a](world, p, msg); }
 
 // ---------------------------------------------------------------- 시험용 명령: /gvil [in|lv 건물 급|full|on 건물|fill|raid 단계|win|lose|best n|merit n|beans n|wave]
 export function vilCheat(world, p, a) {
   const g = p.guild; if (!g) return world.sys(p, '문파가 있어야 합니다.', 'warn');
   const run = p.run?.gv ? p.run : null, n = Math.floor(Number(a[1])) || 0, V = g.vil;
   if (!a[0] || a[0] === 'in') { if (!run) enterVil(world, p, g); return; }
+  if (a[0] === 'tug') return tugCheat(world, p, a);
   if (a[0] === 'full') { for (const id of BLD_IDS) V.lv[id] = clamp(n || 3, 0, 3); V.on = null; } else if (a[0] === 'lv' && BLD[a[1]]) { V.lv[a[1]] = clamp(Number(a[2]) || 0, 0, 3); V.on = null; }
   else if (a[0] === 'on' && BLD[a[1]]) V.on = { id: a[1], need: costOf(a[1], Math.min(3, levelOf(V, a[1]) + 1), g.m.size), got: { w: 0, s: 0, f: 0, m: 0, k: 0 }, by: {} };
   else if (a[0] === 'fill' && V.on) { const k = Number(a[1]) || 1; for (const q of NEED_KEYS) V.on.got[q] = Math.round(V.on.need[q] * Math.min(1, k)); V.on.by[p.charId] = [p.name, 100]; raised(world, g); }
