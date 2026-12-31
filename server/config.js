@@ -17,12 +17,14 @@ const list = (env, name) => String(env[name] || '').split(',').map((s) => s.trim
 export function loadConfig(env = process.env) {
   const databaseUrl = env.DATABASE_URL || '';
   if (databaseUrl && !/^postgres(ql)?:\/\//.test(databaseUrl)) throw new Error('DATABASE_URL 은 postgres:// 로 시작해야 합니다.');
+  if (env.MOVE_FROM_DATABASE_URL && !(databaseUrl && /^postgres(ql)?:\/\//.test(env.MOVE_FROM_DATABASE_URL))) throw new Error('MOVE_FROM_DATABASE_URL 은 postgres:// 로 시작해야 하고, DATABASE_URL 도 함께 있어야 합니다.');
   return {
     port: int(env, 'PORT', 8080, 1, 65535),
     host: env.HOST || '0.0.0.0',
     dataDir: env.DATA_DIR || path.resolve(here, '../data'),
     distDir: path.resolve(here, '../dist'),
     databaseUrl,
+    moveFrom: env.MOVE_FROM_DATABASE_URL || '',      // 옛 Postgres 의 주소. 있으면 켤 때 한 번 databaseUrl 로 자료를 옮긴다
     dbPoolMax: int(env, 'DB_POOL_MAX', 5, 1, 50),
     cheats: flag(env, 'DEV_CHEATS'),
     quietWorld: flag(env, 'QUIET_WORLD'),      // 정예와 돌발 사건이 저절로 나오지 않게 한다(자동 시험용)

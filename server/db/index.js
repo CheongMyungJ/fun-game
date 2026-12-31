@@ -10,13 +10,18 @@ const SESSION_TTL = 30 * DAY;
 const REPORT_KEEP = 90 * DAY, AUDIT_KEEP = 365 * DAY, TRADE_KEEP = 90 * DAY, VISIT_KEEP = 120 * DAY;
 export const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');   // DB 가 새어도 로그인할 수 없게
 
-export async function openDb({ dataDir, databaseUrl, dbPoolMax, log }) {
+export async function openDb({ dataDir, databaseUrl, dbPoolMax, moveFrom, log }) {
   let d;
   if (databaseUrl) {
     const { openPostgres } = await import('./postgres.js');
     d = openPostgres(databaseUrl, { max: dbPoolMax, onError: (e) => log?.warn('DB 연결이 끊겼습니다(자동으로 다시 연결)', { err: e }) });
   } else d = openSqlite(dataDir);
   await migrate(d, (m) => log?.info('DB 스키마 적용', { id: m.id, name: m.name }));
+  if (databaseUrl && moveFrom && moveFrom !== databaseUrl) {
+    const { openPostgres } = await import('./postgres.js'), { moveDb } = await import('./move.js'), old = openPostgres(moveFrom, { max: 1, queryTimeout: 120000 });
+    // 옮기지 못하면 서버를 켜지 않는다. 빈 저장소로 게임이 열리면 기록이 사라진 것처럼 보이고, 두 곳에 나뉘어 쌓인다
+    try { const n = await moveDb(old, d); log?.info(n ? '저장소를 옮겼습니다' : '저장소는 이미 옮겨져 있습니다. MOVE_FROM_DATABASE_URL 을 지워도 됩니다', n || {}); } finally { await old.close().catch(() => {}); }
+  }
 
   const charRow = (c) => ({ id: c.id, name: c.name, classId: c.class_id, level: c.level });
   return {
