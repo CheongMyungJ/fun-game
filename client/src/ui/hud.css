@@ -202,7 +202,7 @@
 .hud-run { padding: calc(8 * var(--u)) calc(11 * var(--u)) calc(9 * var(--u)); background: rgba(12, 17, 24, 0.66); border-radius: 10px; pointer-events: auto; text-shadow: 0 1px 2px rgba(6, 10, 16, 0.7); margin-bottom: 5px; }
 .run-top { display: flex; align-items: center; gap: 8px; } .run-top b { font-weight: 800; font-size: calc(17 * var(--u)); color: #fff; }
 .run-time { flex: 1; font-size: calc(14 * var(--u)); font-weight: 700; color: #d9e0ea; font-variant-numeric: tabular-nums; } .run-time.hurry { color: #ff7a63; animation: glowtext 0.6s infinite; }
-.run-quit { height: calc(24 * var(--u)); padding: 0 10px; border-radius: 6px; background: var(--fill-3); font-size: calc(10.5 * var(--u)); font-weight: 600; }
+.run-quit { position: relative; height: calc(24 * var(--u)); padding: 0 10px; border-radius: 6px; background: var(--fill-3); font-size: calc(10.5 * var(--u)); font-weight: 600; } .run-quit::after { content: ''; position: absolute; inset: -11px -8px; }
 .run-what { color: #dbe1ea; margin: 3px 0 5px; }
 .run-boons { display: flex; flex-wrap: wrap; gap: 4px; } .run-boons span { position: relative; width: calc(21 * var(--u)); height: calc(21 * var(--u)); display: grid; place-items: center; border-radius: 5px; background: rgba(255, 183, 74, 0.22); font-size: calc(12 * var(--u)); color: #ffdc9f; } .run-boons .rare { background: rgba(168, 120, 255, 0.34); color: #e6d6ff; }
 .run-boons i { position: absolute; right: -3px; bottom: -4px; min-width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 6px; background: #fff; color: #141a23; font: 800 calc(8.5 * var(--u))/calc(11 * var(--u)) var(--font); text-align: center; text-shadow: none; }

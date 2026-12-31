@@ -80,8 +80,8 @@ export function matesPanel(ctx, arg) {
   // 이 동료와 쓸 수 있는 합동기. 다른 직업의 것도 이름은 보인다
   function duos(id) {
     const all = DUO_IDS.map((k) => DUOS[k]).filter((d) => d.mate === id).sort((a, b) => (b.cls === state.me.classId) - (a.cls === state.me.classId));
-    return h('div', { class: 'du-list' }, h('p', { class: 'muted small' }, `${josa(MATES[id].name, '이')} 재주를 부리면 기술 단추에 고리가 조여 옵니다. ${DUO.sec}초 안에 아무 기술이나 이으면 합동기가 터지고, 고리가 꼭 맞는 순간이면 ‘한마음’이 되어 더 셉니다.`),
-      all.map((d) => { const my = d.cls === state.me.classId, n = state.duo[d.id] || 0; return h('div', { class: 'du' + (my ? '' : ' dim'), style: { '--c': d.c } }, h('i', { html: skillArt('c_' + d.cls) }), h('div', null, h('b', null, d.name, h('small', null, `${CLASSES[d.cls].name} · ${DUO_FX[d.fx].name}`)), my ? h('p', null, d.line) : null), my ? h('em', null, n ? `${fmt(n)}번` : '아직') : null); }));
+    return h('div', { class: 'du-list' }, h('p', { class: 'muted small' }, `${josa(MATES[id].name, '이')} 재주를 부린 뒤 ${DUO.sec}초 안에 기술을 이으면 터집니다. 단추의 고리가 꼭 맞는 순간이면 더 셉니다.`),
+      all.map((d) => { const my = d.cls === state.me.classId, n = state.duo[d.id] || 0; return h('div', { class: 'du' + (my ? '' : ' dim'), style: { '--c': d.c } }, h('i', { html: skillArt('c_' + d.cls) }), h('div', null, h('b', null, d.name, h('small', null, `${CLASSES[d.cls].name} · ${DUO_FX[d.fx].name}`)), my ? h('em', null, n ? `${fmt(n)}번 터뜨림` : '아직 못 터뜨림') : null), my ? h('p', null, d.line) : null); }));
   }
   function detail(id) {
     const d = MATES[id], m = state.mates.own[id], rank = bondRank(m.xp), next = bondNext(m.xp), i = state.mates.on.indexOf(id), left = giftsLeft(id);

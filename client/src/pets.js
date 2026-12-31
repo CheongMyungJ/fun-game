@@ -174,7 +174,7 @@ export class Pets {
   }
   exhaust(e, sec) { const g = this.game; e.tiredUntil = g.ents.clock + sec; e.model.stop?.(); e.timeline.length = 0; if (e.atkFx) { e.atkFx.dead = true; e.atkFx = null; } g.dangers = g.dangers.filter((d) => d.id !== e.id); if (g.player.target === e) g.player.target = null; g.sfx.play('found'); g.fx.pillar(e.x, e.z, { color: HUES[e.tint || 1].color, rad: 1.2, height: 14, life: 1.6 }); }
   // 몬스터가 나타날 때 entities.js 가 부른다
-  born(e, tint, tr) { if (tint) { e.tint = tint; dye(e.model, tint); this.rares.add(e); if (e.plate) { e.plate.classList.add('rare'); e.plate.style.setProperty('--rc', HUES[tint].color); e.plate.querySelector('.pl-name').prepend(HUES[tint].name + ' '); } } if (tr) this.exhaust(e, tr); }
+  born(e, tint, tr) { if (tint) { e.tint = tint; dye(e.model, tint); this.rares.add(e); if (e.plate && !e.plate.classList.contains('rare')) { e.plate.classList.add('rare'); e.plate.style.setProperty('--rc', HUES[tint].color); e.plate.querySelector('.pl-name').prepend(HUES[tint].name + ' '); } } if (tr) this.exhaust(e, tr); }
 
   // ---------------------------------------------------------- 드문 요괴 알림
   _found(m) {
