@@ -49,7 +49,7 @@ const PLAYS = QUESTS.filter((q) => !IDS.includes(q.id) && q.obj.some((o) => o.ty
 const SETS = { ...Object.fromEntries(['p', 'i', 'e', 'c', 'r'].map((k) => [k, IDS.filter((x) => x[0] === k)])), '놀이 1': PLAYS.filter((_, i) => i % 2), '놀이 2': PLAYS.filter((_, i) => i % 2 === 0) };
 for (const part of Object.keys(SETS)) test('처음부터 끝까지: ' + part, () => {
   for (const id of SETS[part]) {
-    const q = QUEST_BY_ID[id], n = NPC_BY_ID[q.giver], s = new Sim(), p = s.join('swordsman', Math.max(q.lv, 1) + 1, [n.x + 1.5, n.z + 1]); p.stats.mhp = p.hp = 1e7;
+    const q = QUEST_BY_ID[id], n = NPC_BY_ID[q.giver], s = new Sim(), p = s.join('swordsman', Math.min(Math.max(q.lv, 1) + 1, 49), [n.x + 1.5, n.z + 1]); p.stats.mhp = p.hp = 1e7;
     p.q.done.push(...chain(id)); assert.ok(npcHere(n, p.q.done), `${id} 맡기는 이가 자리에 있다`); s.run(0.3);
     s.send(p, { t: 'qAccept', id }); assert.ok(p.q.active[id], id + ' 맡기: ' + JSON.stringify(s.got(p, 'sys').at(-1) || s.got(p, 'err').at(-1) || ''));
     q.obj.forEach((o, i) => { if (HERE.has(o.type)) play(s, p, id, o, i); else p.q.active[id][i] = o.n; if (o.type !== 'collect') assert.ok(p.q.active[id][i] >= o.n, `${id} ${i}번째 ${o.type} ${p.q.active[id][i]}/${o.n}`); });
