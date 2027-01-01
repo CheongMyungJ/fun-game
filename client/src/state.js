@@ -19,6 +19,7 @@ import { cleanHunt } from '@shared/dreamhunt.js';
 import { cleanBimu } from '@shared/bimu.js';
 import { cleanGv } from '@shared/gvil.js';
 import { cleanGogae } from '@shared/gogae.js';
+import { cleanGwi } from '@shared/gwimun.js';
 import { cleanRel } from '@shared/relics.js';
 import { newTidy } from '@shared/tidy.js';
 
@@ -112,6 +113,7 @@ export const state = {
   jn: { day: '', n: 0, t: 0 }, jineOver: 0,      // 천 마디 지네를 잡은 기록(shared/jine.js), 화면이 아는 마지막으로 끝난 차례
   hunt: cleanHunt(null),        // 꿈사냥 기록(shared/dreamhunt.js)
   gg: cleanGogae(null),                 // 끝없는 고개의 기록(shared/gogae.js)
+  gwi: cleanGwi(null),                  // 귀문의 기록(shared/gwimun.js)
   tug: null,                            // 큰줄다리기의 판세(server/game/tug.js 의 info)
   gv: cleanGv(null),                    // 문파 마을의 공로와 오늘 한 일(shared/gvil.js)
   bimu: cleanBimu(null, 'swordsman'),   // 비무 대회 기록(shared/bimu.js)

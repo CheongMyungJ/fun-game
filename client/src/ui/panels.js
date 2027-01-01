@@ -38,6 +38,7 @@ import { huntQuitPanel, huntEndPanel, huntMsg } from './p_hunt.js';
 import { relicPanel, relicNewPanel } from './p_relic.js';
 import { tallyPanel, tidyPanel } from './p_thrift.js';
 import { gogaePanel, gogaeQuitPanel, gogaeEndPanel, gogaeMsg } from './p_gogae.js';
+import { gwiPanel, gwiQuitPanel, gwiEndPanel, gwiMsg } from './p_gwimun.js';
 import { eosaPanel } from './p_eosa.js';
 import { bimuPanel, bimuQuitPanel, bimuEndPanel, bimuMsg } from './p_bimu.js';
 
@@ -45,13 +46,13 @@ const REGISTRY = {
   inventory: inventoryPanel, character: characterPanel, skills: skillsPanel, quests: questsPanel,
   life: lifePanel, map: mapPanel, settings: settingsPanel, npc: npcPanel, talk: talkPanel, player: playerPanel, people: peoplePanel,
   bazaar: marketPanel, deeds: deedsPanel, trialQuit: trialQuitPanel, trialEnd: trialEndPanel, dungeon: dungeonPanel, dungeonEnd: dungeonEndPanel, riddle: riddlePanel, letter: letterPanel,
-  gogae: gogaePanel, gogaeQuit: gogaeQuitPanel, gogaeEnd: gogaeEndPanel,
+  gogae: gogaePanel, gogaeQuit: gogaeQuitPanel, gogaeEnd: gogaeEndPanel, gwimun: gwiPanel, gwimunQuit: gwiQuitPanel, gwimunEnd: gwiEndPanel,
   horse: horsePanel, horseNew: horseNewPanel, mates: matesPanel, mateNew: mateNewPanel, pets: petsPanel, petNew: petNewPanel, eosa: eosaPanel, home: homePanel, homeNote: homeNotePanel, dosul: dosulPanel, fold: foldPanel, sangun: sangunPanel, night: nightPanel, fest: festPanel, van: vanPanel, vanEnd: vanEndPanel, vil: vilPanel, vilWork: vilWorkPanel, vilEnd: vilEndPanel, guide: guidePanel, tales: tracePanel, relic: relicPanel, tally: tallyPanel, tidy: tidyPanel, relicNew: relicNewPanel, bimu: bimuPanel, bimuQuit: bimuQuitPanel, bimuEnd: bimuEndPanel, huntQuit: huntQuitPanel, huntEnd: huntEndPanel,
 };
 // 왼쪽 메뉴 레일: [패널, 그림, 이름]
 const RAIL = [
   ['inventory', 'bag', '가방'], ['character', 'person', '캐릭터'], ['skills', 'swords', '무공'], ['quests', 'scroll', '임무'],
-  ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['relic', 'g_relic', '보물'], ['bimu', 'g_bimu', '비무'], ['eosa', 'g_eosa', '암행어사'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['pets', 'g_pet', '요괴첩'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
+  ['guide', 'compass', '할 거리'], ['dungeon', 'hongsal', '던전'], ['gwimun', 'g_gwimun', '귀문'], ['relic', 'g_relic', '보물'], ['bimu', 'g_bimu', '비무'], ['eosa', 'g_eosa', '암행어사'], ['home', 'home', '우리 집'], ['mates', 'mate', '동료'], ['pets', 'g_pet', '요괴첩'], ['horse', 'horse', '말'], ['deeds', 'medal', '업적'], ['life', 'sprout', '생활'], ['dosul', 'brush', '도술'], ['map', 'map', '지도'], ['people', 'party', '사람들'], ['bazaar', 'shop', '장터'], ['settings', 'gear', '설정'],
 ];
 const REFRESH_EVENTS = ['tidy', 'rel', 'dos', 'fold', 'tg', 'me', 'inv', 'eq', 'q', 'life', 'buffs', 'cd', 'market', 'settings', 'daily', 'party', 'friends', 'guild', 'mail', 'blocks', 'boss', 'sk', 'deed', 'trial', 'dun', 'dress', 'horses', 'mates', 'pet', 'duo', 'eosa', 'home', 'awk', 'hunt', 'ins', 'fg'];
 const PASS_EVENTS = ['nm', 'fest', 'van', 'gv', 'craftOk', 'passed', 'starWoke', 'market', 'reroll', 'mk', 'guild', 'mateGift', 'home'];
@@ -81,6 +82,7 @@ export function initPanels({ game: g }) {
   events.on('hunt', onHunt);
   events.on('bimu', (m) => { bimuMsg(m); if (['info', 'rec', 'q', 'qx'].includes(m.s) && (cur?.name === 'bimu' || cur?.name === 'npc')) softRefresh(); });
   events.on('gg', onGogae);
+  events.on('gwi', onGwi);
   events.on('gv', onVil);
   events.on('dun', onDun);
   events.on('party', onParty);
@@ -284,6 +286,15 @@ function onGogae(msg) {
   if ((msg.s === 'rec' || msg.s === 'board') && (cur?.name === 'gogae' || cur?.name === 'npc')) softRefresh();
   if (msg.s !== 'req') return;
   showAsk({ kind: 'trial', seal: 'g_gogae', name: msg.n, text: ' 님이 끝없는 고개를 함께 넘자고 합니다.', hint: '어디에 있든 바로 첫 고개로 갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1, answer: (ok) => net.send({ t: 'trialAns', ok }) });
+}
+function onGwi(msg) {
+  gwiMsg(msg); if (!root) return;
+  if (msg.s === 'in') { if (ask?.kind === 'trial') hideAsk(); if (cur) closePanels(); }
+  if (msg.s === 'end' && cur?.name === 'gwimunEnd') closePanels();
+  if (['rec', 'board', 'lead', 'carved'].includes(msg.s) && ['gwimun', 'gwimunEnd', 'npc'].includes(cur?.name)) softRefresh();
+  if (msg.s === 'carved') notice(`새 능력을 새겼습니다: ${itemLabel(state.eq[msg.k])}`, 'good');
+  if (msg.s !== 'req') return;
+  showAsk({ kind: 'trial', seal: 'g_gwimun', name: msg.n, text: ` 님이 귀문 ${msg.k}단을 함께 닫자고 합니다.`, hint: '어디에 있든 바로 귀문 앞으로 갑니다. 끝나면 있던 자리로 돌아옵니다.', sec: msg.sec - 1, answer: (ok) => net.send({ t: 'trialAns', ok }) });
 }
 function onDun(msg) {
   if (!root) return;
