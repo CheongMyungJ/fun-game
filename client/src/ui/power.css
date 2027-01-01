@@ -1,0 +1,28 @@
+/* 전투력: 캐릭터 창의 큰 숫자, 바꾸기 전 견주기, 권장 전투력, 올랐을 때의 연출 */
+.pow-card { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; padding: 5px 11px; border-radius: 9px; background: linear-gradient(90deg, rgba(255, 196, 84, 0.24), rgba(255, 196, 84, 0.05)); }
+.pow-card span { flex: 1; font-size: 12px; color: #ffe2a6; }
+.pow-card b { font-size: 19px; font-weight: 800; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.pow-swap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 5px 9px; border-radius: 8px; background: rgba(255, 196, 84, 0.13); }
+.pow-swap span { flex: 1; font-size: 12px; color: #ffe2a6; white-space: nowrap; }
+.pow-swap b { font-variant-numeric: tabular-nums; }
+.pow-swap i { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--paper-dim); }
+.pow-swap i.up { color: var(--good); }
+.pow-swap i.down { color: var(--warn); }
+.chip.pow { font-variant-numeric: tabular-nums; }
+.chip.pow.near { background: rgba(255, 196, 84, 0.18); color: #ffdc96; }
+.itile .pup { position: absolute; left: 3px; bottom: 2px; font-size: 10px; font-weight: 800; line-height: 1; color: #7dffb0; text-shadow: 0 0 3px #0d1218, 0 1px 2px #0d1218, 0 0 2px #0d1218; }
+
+.pow-up {
+  position: fixed; z-index: 70; left: 50%; top: 57%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 7px 26px; pointer-events: none; white-space: nowrap;
+  color: #fff; text-shadow: 0 1px 3px rgba(20, 10, 0, 0.8); background: linear-gradient(90deg, transparent, rgba(84, 50, 8, 0.95) 20%, rgba(84, 50, 8, 0.95) 80%, transparent); animation: pow-in 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.pow-up span { font-size: 13px; color: #ffe2a6; }
+.pow-up b { font-size: 25px; font-weight: 800; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.pow-up i { font-style: normal; font-size: 15px; font-weight: 800; color: #8dffb8; }
+.pow-up.still { animation: none; }
+.pow-up.out { opacity: 0; transition: opacity 0.28s; }
+@keyframes pow-in { from { opacity: 0; transform: translateX(-50%) scale(0.8); } }
+:is(.dn-facts b, .boss-name small).pow-fit { color: #8fe6d6; }
+:is(.dn-facts b, .boss-name small).pow-near { color: #ffdc96; }
+:is(.dn-facts b, .boss-name small).pow-hard { color: #ffb0a5; }
+body.pro .pow-up, :is(.shooting, .telling) .pow-up { visibility: hidden; }      /* 첫 장면과 이야기, 사진을 찍는 동안에는 끼어들지 않는다 */

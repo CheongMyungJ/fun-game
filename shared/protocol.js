@@ -178,7 +178,7 @@
 //  revive    { id, x, z, hp }                  플레이어 부활
 //  st        { id, st }                        엔티티 상태 비트 변경 (아래 ST_*)
 //  lvup      { id, lv }                        누군가 레벨 업(연출)
-//  me        { hp?, mp?, sta?, rage?, mhp?, mmp?, atk?, def?, crit?, mods?, xp?, lv?, gold? }   내 수치 일부 갱신
+//  me        { hp?, mp?, sta?, rage?, mhp?, mmp?, atk?, def?, crit?, mods?, om?(몸에 밴 능력 배율)·pm?(곁의 동료와 요괴가 보태는 배율): 전투력 셈에 쓴다, xp?, lv?, gold? }   내 수치 일부 갱신
 //                                              mods: 장비 옵션·수련·칭호·가호가 더해 준 능력 { [MOD_KEYS]: 비율 }
 //  inv       { inv: [Slot|null] }              인벤토리 전체. 길이가 곧 가방의 칸 수(constants.js 의 bagSize)
 //  eq        { eq: { weapon, head, body, feet, acc } }

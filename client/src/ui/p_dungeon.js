@@ -1,4 +1,5 @@
 // 던전: 고르는 창(메뉴), 나가기 확인, 끝난 뒤의 결과 창
+import { fitOf, myPower } from '../power.js';
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { DUNGEON, DUNGEONS, DUNGEON_IDS, MODES, dungeonChest, lvAt, minAt, modeOpen, recKey } from '@shared/dungeons.js';
@@ -37,7 +38,7 @@ export function dungeonPanel(ctx, arg) {
       const party = state.party, lead = !party || party.m.find((x) => x.id === me.id)?.cid === party.lead;
       const low = me.lv < minAt(d, H), lv = lvAt(d, H), c = dungeonChest(lv, H, !doneToday(pick));
       const go = (solo) => { net.send({ t: 'dunGo', d: pick, hard: H, solo }); if (solo || !party) ctx.close(); };
-      const boss = MONSTERS[d.boss.m], best = state.dun.best[key], n = state.dun.n[key] || 0;
+      const boss = MONSTERS[d.boss.m], R = fitOf(lv, H === 2), best = state.dun.best[key], n = state.dun.n[key] || 0;
       return h('div', { class: 'two dunp' },
         h('div', { class: 'dn-list scroll', 'data-scroll': 'dn' }, DUNGEON_IDS.map((id) => {
           const x = DUNGEONS[id], shut = me.lv < x.minLv;
@@ -50,7 +51,7 @@ export function dungeonPanel(ctx, arg) {
           h('p', { class: 'id-desc' }, d.desc),
           H === 2 ? mareBox(d, boss) : h('p', { class: 'dn-tip' }, h('b', null, '이곳의 고비'), d.tip),
           h('div', { class: 'dn-facts' },
-            h('div', null, h('small', null, '우두머리'), h('b', null, boss.name)), h('div', null, h('small', null, '깬 횟수'), h('b', null, n ? `${n}번` : '—')), h('div', null, h('small', null, '가장 빠른 기록'), h('b', null, best ? mmss(best) : '—'))),
+            h('div', null, h('small', null, '권장 전투력'), h('b', { class: 'pow-' + R.fit }, fmt(R.rec))), h('div', null, h('small', null, '내 전투력'), h('b', null, fmt(myPower()))), h('div', null, h('small', null, '우두머리'), h('b', null, boss.name)), h('div', null, h('small', null, '깬 횟수'), h('b', null, n ? `${n}번` : '—')), h('div', null, h('small', null, '빠른 기록'), h('b', null, best ? mmss(best) : '—'))),
           h('div', { class: 'dn-rw' }, h('small', null, doneToday(pick) ? '보물 궤 (오늘의 첫 보상은 받았습니다)' : '보물 궤 · 오늘 처음 깨면 경험치가 많고 장비가 한 등급 좋습니다'),
             h('div', { class: 'dl-rw' }, coin(c.gold), h('span', { class: 'dl-it' }, h('i', { html: itemIcon('essence') }), `${ITEMS.essence.name} ×${c.essence}`), h('span', { class: 'dl-it' }, h('i', { html: itemIcon('stone_w') }), `강화석 ×${c.stones}`), c.iron ? h('span', { class: 'dl-it' }, h('i', { html: itemIcon('star_iron') }), `${ITEMS.star_iron.name} ×${c.iron}`) : null, h('span', { class: 'chip' }, `장비 ${c.gear}개`))),
           low ? h('p', { class: 'id-warn' }, `레벨 ${minAt(d, H)}부터 들어갈 수 있습니다.`)

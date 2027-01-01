@@ -224,6 +224,7 @@ export function createPlayer(id, ws, row, acc, now) {
   return p;
 }
 
+const sumMods = (list) => { const o = {}; for (const m of list) for (const [k, v] of Object.entries(m || {})) o[k] = (o[k] || 0) + v; for (const k in o) o[k] = Math.round(o[k] * 1e4) / 1e4; return o; };
 // 능력치 재계산 (레벨/장비/버프가 바뀌었을 때)
 export function recalc(p) {
   if (p.run?.bimu) {      // 비무장에서는 모두가 정해진 몸으로 선다
@@ -232,7 +233,10 @@ export function recalc(p) {
     return;
   }
   const boons = p.mem ? p.mem.boons : null, title = titleOf(p.title);
-  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [passiveMods(p.sk), boonMods(boons), title ? title.mods : {}, p.guild ? guildMods(p.guild.level) : {}, insightMods(p.ins), setMods(p.eq), starMods(p.q?.done), ...mateMods(p), ...petMods(p)]);
+  // own: 몸에 밴 힘, pals: 곁에 있는 동료와 요괴가 보태는 힘. 전투력(shared/power.js)을 화면에서 셈하도록 따로 모아 보낸다
+  const own = [passiveMods(p.sk), title ? title.mods : {}, p.guild ? guildMods(p.guild.level) : {}, insightMods(p.ins), starMods(p.q?.done)], pals = [...mateMods(p), ...petMods(p)];
+  p.ownMods = sumMods(own); p.palMods = sumMods(pals);
+  p.stats = playerStats(p.classId, p.lv, p.eq, p.buffs, [...own, boonMods(boons), setMods(p.eq), ...pals]);
   // 특별한 효과: 전설 장비의 고유 능력과 시련의 가호. 같은 이름이면 겹친다
   p.fx = {};
   for (const it of Object.values(p.eq)) if (it?.u) p.fx[it.u] = (p.fx[it.u] || 0) + 1;
@@ -259,7 +263,7 @@ export function charState(p, now) {
   return {
     id: p.charId, name: p.name, classId: p.classId, lv: p.lv, xp: p.xp, gold: p.gold,
     x: p.x, z: p.z, r: p.r, hp: Math.ceil(p.hp), mp: Math.floor(p.mp), sta: Math.floor(p.sta),
-    mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit,
+    mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit, om: p.ownMods, pm: p.palMods,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), vig: { v: p.vig.v, u: p.vig.u }, fg: p.fg, gm: p.role === 'admin' ? 1 : 0,
     sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, fv: p.fv, hs: horsesOut(p), ms: matesOut(p), pets: petsOut(p), duo: p.duo, eosa: eosaOut(p.eosa), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,

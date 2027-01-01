@@ -1,7 +1,8 @@
 // 전투 HUD: 상태 바, 스킬 버튼, 미니맵, 임무 추적, 알림, 채팅, 피해 숫자.
 import { FEST, FT, FESTS, leftToday } from '@shared/festival.js';
 import { wakeOf } from '@shared/forging.js';
-import { h, fmtBig } from './dom.js';
+import { h, fmt, fmtBig } from './dom.js';
+import { fitOf, watchPower } from '../power.js';
 import { WORDS } from '@shared/trace.js';
 import { josa } from '@shared/josa.js';
 import * as THREE from 'three';
@@ -376,7 +377,7 @@ export class Hud {
 
   // ---------------------------------------------------------- 이벤트
   _bindEvents() {
-    events.on('me', () => this.refreshMe());
+    events.on('me', () => this.refreshMe()); watchPower(this.game);
     events.on('inv', () => { this.refreshPotions(); this.refreshQuests(); this.refreshBag(); });
     for (const k of ['daily', 'sk', 'deed', 'cnt', 'friends', 'guild', 'mail']) events.on(k, () => this.refreshDots());
     events.on('friends', (m) => { if (m.s === 'on' && !m.quiet) { this.feed(`${uiIcon('party')}친구 ${esc(m.n)}님이 들어왔습니다`, 'good'); this.sysLine(`친구 ${m.n}님이 들어왔습니다.`); } });
@@ -1238,8 +1239,10 @@ export class Hud {
     if (n >= 2 || now < (this._habitAt || 0) || this._habitMid === ent.mid) return;
     this._habitMid = ent.mid; this._habitAt = now + 9000;
     seen[ent.mid] = n + 1; storeMap('th_habit', seen);
-    this.tip(def.name, def.habit, 7500);
+    this.tip(this._recOk(ent) ? `${def.name} · 권장 전투력 ${fmt(fitOf(ent.lv, ent.strong).rec)}` : def.name, def.habit, 7500);
   }
+  // 권장 전투력을 말해 줄 상대인가. 시련처럼 세기를 따로 정하는 무대에서는 말하지 않는다
+  _recOk(ent) { return !ent.ally && ent.mid !== 'gv_dummy' && (!state.run || !!this.game.dun?.run); }
   tip(title, text, ms = 7000) {
     const el = this.q('.hud-habit');
     el.innerHTML = `<b>${esc(title)}</b><span>${esc(text)}</span>`;
@@ -1353,6 +1356,7 @@ export class Hud {
       this.q('.hud-boss').classList.toggle('hidden', !boss);
       if (boss) {
         this.q('.boss-name').innerHTML = boss.boss ? `${esc(boss.name)}${boss.def.title ? `<small>${esc(boss.def.title)}</small>` : ''}` : `${esc(boss.name)} <small>Lv.${boss.lv} 정예</small>`;
+        if (this._recOk(boss)) { const r = fitOf(boss.lv, true); this.q('.boss-name').insertAdjacentHTML('beforeend', `<small class="pow-${r.fit}">권장 전투력 ${fmt(r.rec)}</small>`); }
         const g = boss.gap?.n ? boss.gap : null;      // 레벨이 많이 모자라면 왜 안 통하는지 알려 준다
         if (g) this.q('.boss-name').insertAdjacentHTML('beforeend', `<em>Lv.${boss.lv} 벅찬 상대 · 주는 피해 -${Math.round((1 - g.give) * 100)}% · 받는 피해 +${Math.round((g.take - 1) * 100)}%</em>`);
         if (g && boss.boss && this.gapSaid !== boss.id) { this.gapSaid = boss.id; this.sysLine(`${josa(boss.name, '은')} 레벨 ${boss.lv}입니다. 레벨 ${boss.lv - GAP.free}은 되어야 힘이 온전히 통합니다.`); }

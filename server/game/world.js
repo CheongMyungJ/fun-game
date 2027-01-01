@@ -228,7 +228,7 @@ export class World {
     const s = p.stats;
     const hp = Math.ceil(p.hp), mp = Math.floor(p.mp), sta = Math.floor(p.sta);
     p.sent.hp = hp; p.sent.mp = mp; p.sent.sta = sta;
-    this.send(p, { t: 'me', mods: modsOut(s.mods), hp, mp, sta, mhp: s.mhp, mmp: s.mmp, atk: s.atk, def: s.def, crit: s.crit, xp: p.xp, lv: p.lv, gold: p.gold });
+    this.send(p, { t: 'me', mods: modsOut(s.mods), om: p.ownMods, pm: p.palMods, hp, mp, sta, mhp: s.mhp, mmp: s.mmp, atk: s.atk, def: s.def, crit: s.crit, xp: p.xp, lv: p.lv, gold: p.gold });
   }
   sendVitals(p) {
     const hp = Math.ceil(p.hp), mp = Math.floor(p.mp), sta = Math.floor(p.sta);

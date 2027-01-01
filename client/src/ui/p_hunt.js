@@ -1,4 +1,5 @@
 // 꿈사냥의 창들: 쇠동이 앞의 세 갈래(꿈사냥·꿈쇠 장비·순위), 깨울지 묻는 창, 끝난 뒤의 결과. 그리고 무공 창의 깨달음 탭
+import { swapRow } from '../power.js';
 import './hunt.css';
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
@@ -68,7 +69,7 @@ export function forgeView(ctx) {
           h('button', { class: 'btn gold', disabled: !power || iron < WAKE.iron || ess < WAKE.essence, onclick: () => net.send({ t: 'hunt', a: 'wake', ...(sel[0] === 'e' ? { k: sel.slice(2) } : { i: +sel.slice(2) }), u: power }) }, power ? '전설로 깨우기' : '능력을 고르세요')));
     }
     const id = dreamItem(sel, me.classId), inst = { id, n: 1, r: 3, e: 0 }, cost = DREAM_COST[sel];
-    return h('div', { class: 'dg-one' }, itemDetail(inst, { compare: state.eq?.[sel], fresh: '영웅 등급으로 빚으며, 옵션 세 줄이 붙습니다.' }),
+    return h('div', { class: 'dg-one' }, itemDetail(inst, { swap: swapRow(inst), compare: state.eq?.[sel], fresh: '영웅 등급으로 빚으며, 옵션 세 줄이 붙습니다.' }),
       h('div', { class: 'dg-pay' }, h('div', { class: 'dl-rw' }, h('span', { class: 'dl-it' + (iron >= cost ? '' : ' no') }, h('i', { html: itemIcon(IRON) }), `${iron}/${cost}`), h('span', { class: me.gold >= DREAM_GOLD ? '' : 'dl-it no' }, coin(DREAM_GOLD))),
         h('button', { class: 'btn gold', disabled: iron < cost || me.gold < DREAM_GOLD, onclick: () => net.send({ t: 'hunt', a: 'forge', k: sel }) }, iron < cost ? `꿈쇠 ${cost - iron}개 모자람` : '빚어 달라고 하기')));
   };

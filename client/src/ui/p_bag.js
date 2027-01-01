@@ -1,4 +1,5 @@
 // 가방(인벤토리)·캐릭터(장비/능력치) 패널
+import { myPower, swapPower, swapRow } from '../power.js';
 import { josa } from '@shared/josa.js';
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
@@ -43,7 +44,7 @@ export function inventoryPanel(ctx) {
       const grid = h('div', { class: 'bag-grid' });
       for (let i = 0; i < inv.length; i++) {
         const it = inv[i];
-        grid.appendChild(itemTile(it, { selected: i === sel, onClick: it ? () => { sel = i; ctx.refresh(); } : null }));
+        grid.appendChild(itemTile(it, { selected: i === sel, up: it && !equipBlock(it, me) && swapPower(it)?.d > 0, onClick: it ? () => { sel = i; ctx.refresh(); } : null }));
       }
       const cost = BAG.costs[bagUps()];
       if (cost !== undefined) grid.appendChild(h('button', { class: 'bag-more', onclick: grow }, h('b', null, `가방 ${BAG.step}칸 늘리기`), coin(cost, me.gold < cost ? 'bad' : '')));
@@ -80,7 +81,7 @@ export function inventoryPanel(ctx) {
       return h('div', { class: 'bag' },
         h('div', { class: 'bag-left scroll', 'data-scroll': 'bag' }, grid),
         h('div', { class: 'bag-right' },
-          detailBox('bagd', itemDetail(it, { compare, me, extra, emptyText: '물건을 누르면 자세한 내용이 나오고, 쓰거나 입거나 버릴 수 있습니다.' }), acts)));
+          detailBox('bagd', itemDetail(it, { compare, swap: swapRow(it), me, extra, emptyText: '물건을 누르면 자세한 내용이 나오고, 쓰거나 입거나 버릴 수 있습니다.' }), acts)));
     },
   };
 }
@@ -118,7 +119,7 @@ export function characterPanel(ctx, arg) {
           h('small', null, `${cls.name} · ${cls.role}`),
           h('div', { class: 'ch-lv' }, h('em', null, 'Lv.' + me.lv),
             bar(maxed ? (state.ins.n >= INSIGHT.max ? 1 : state.ins.x / insightCost(state.ins.n)) : me.xp / need, 'xp', maxed ? `깨달음 ${state.ins.n}점` : `${fmtBig(me.xp)} / ${fmtBig(need)}`)),
-          vigorLine()));
+          vigorLine(), h('div', { class: 'pow-card' }, h('span', null, '전투력'), h('b', null, fmt(myPower())))));
 
       const slots = h('div', { class: 'ch-slots' }, EQUIP_SLOTS.map((s) => {
         const it = eq[s];
@@ -156,7 +157,7 @@ export function characterPanel(ctx, arg) {
       // 빈 칸을 누르면 가방에서 그 칸에 찰 수 있는 것을 보여 준다
       const fits = () => (state.inv || []).map((x, i) => [x, i]).filter(([x]) => x && ITEMS[x.id].type === 'equip' && ITEMS[x.id].slot === sel && !equipBlock(x, me));
       const empty = () => { const list = fits(); return h('div', { class: 'scroll', 'data-scroll': 'che' }, h('h4', null, `${EQUIP_SLOT_NAMES[sel]} 칸이 비어 있습니다`),
-        list.length ? h('div', { class: 'ch-fits' }, list.map(([x, i]) => h('button', { class: 'row', onclick: () => net.send({ t: 'equip', slot: i }) }, itemTile(x, { cls: 'mini' }), h('b', { style: { color: itemColor(x) } }, itemLabel(x)), h('em', null, '착용'))))
+        list.length ? h('div', { class: 'ch-fits' }, list.map(([x, i]) => h('button', { class: 'row', onclick: () => net.send({ t: 'equip', slot: i }) }, itemTile(x, { cls: 'mini' }), h('b', { style: { color: itemColor(x) } }, itemLabel(x)), h('i', { class: 'muted small' }, `전투력 ▲${fmt(Math.max(0, swapPower(x)?.d || 0))}`), h('em', null, '착용'))))
           : h('p', { class: 'muted' }, '가방에 이 칸에 찰 물건이 없습니다. 몬스터를 잡거나 대장간에서 만들 수 있습니다.')); };
       const right = sel && !it ? empty() : it
         ? detailBox('chd', itemDetail(it, { me }), [h('button', { class: 'btn', onclick: () => net.send({ t: 'unequip', eslot }) }, '해제')])

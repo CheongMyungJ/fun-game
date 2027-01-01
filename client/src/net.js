@@ -132,7 +132,7 @@ function applyWelcome(msg) {
   state.me = {
     id: msg.id, name: c.name, classId: c.classId, lv: c.lv, xp: c.xp, gold: c.gold, x: c.x, z: c.z, r: c.r || 0,
     hp: c.hp, mp: c.mp, sta: c.sta ?? 100, mhp: c.mhp, mmp: c.mmp, atk: c.atk, def: c.def, crit: c.crit, dead: !!c.dead, gm: !!c.gm,
-    rage: c.rage || 0, mods: c.mods || {}, awk: c.awk || { on: 0, best: 0 }, two: 0,
+    rage: c.rage || 0, mods: c.mods || {}, om: c.om || {}, pm: c.pm || {}, awk: c.awk || { on: 0, best: 0 }, two: 0,
   };
   state.inv = c.inv || [];
   state.eq = c.eq || {};

@@ -1,4 +1,5 @@
 // NPC 대화 패널: 임무, 상점(구매/판매), 요리·제작, 강화, 무역
+import { swapRow } from '../power.js';
 import { josa } from '@shared/josa.js';
 import { state, countItem, serverNow } from '../state.js';
 import { net } from '../net.js';
@@ -246,7 +247,7 @@ export function npcPanel(ctx, arg) {
     sync();
     const inst = def.type === 'equip' ? { id: def.id, r: 0, e: 0 } : { id: def.id };
     const detail = sideBox('nbd',
-      mirror(def, itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true })),
+      mirror(def, itemDetail(inst, { swap: swapRow(inst), compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true })),
       h('div', { class: 'buybar' },
         why || sold ? h('p', { class: 'muted small' }, why || sold) : SHOP_DAY[def.id] ? h('p', { class: 'muted small' }, `하루 ${SHOP_DAY[def.id]}개까지 살 수 있습니다. 더 많이는 던전과 우두머리에게서 얻습니다.`) : null,
         stackable && !sold ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
