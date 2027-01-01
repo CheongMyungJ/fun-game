@@ -436,7 +436,7 @@ shared/     서버와 클라이언트가 함께 쓰는 게임 데이터·공식�
   dungeons.js   던전 일곱 곳(방·장치·보상)    skyfight.js  첫 범과의 싸움에 쓰는 수          guild.js  문파      bazaar.js  장터
   trial.js      산군의 시련(층 구성·보상)         boons.js  가호        fieldevents.js  돌발 사건
   formulas.js   능력치·피해·강화·무역 가격 공식
-  power.js      전투력과 권장 전투력(보여 주기만 한다. 피해 공식을 고치면 여기도 함께. 27레벨부터의 요괴 세기와 권장 수치는 monsters.js 의 EDGE 하나를 따른다)
+  power.js      전투력과 권장 전투력(보여 주기만 한다. 피해 공식을 고치면 여기도 함께. 26레벨부터의 요괴 세기와 권장 수치는 monsters.js 의 EDGE 하나를 따르고, 그 잣대는 tools/growth.js 로 셈한다)
   geom.js       공격 판정 모양(서버 판정과 클라이언트의 미리 맞춰 보기가 함께 쓴다)
   protocol.js   HTTP / WebSocket 메시지 규약
 server/     Node.js 게임 서버 (판정은 모두 서버가 함)
@@ -494,7 +494,7 @@ client/     Three.js 클라이언트 (Vite)
   src/relicfx.js  전설 보물의 힘을 그리는 연출   src/flank.js  화면 밖 공격 알림   src/chukji.js  축지 짚신   src/ui/todo.js  할 일 목록   src/ledger.js  사냥 장부
   dev/          모델·UI 를 따로 띄워 보는 개발용 화면
 test/         단위 검사(unit), 통합 검사(play, online, deeper, together), 시계를 손으로 돌리는 작은 세계(sim), 부하 시험(load)
-tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/squeeze.js  빌드한 파일을 미리 압축    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구    tools/toonbake.mjs  만화 얼굴과 머리 가닥을 toon.bin 으로 굽는 도구    tools/headbake.mjs  사진 맞추기의 사람 머리를 head.bin 으로 줄이는 도구    tools/averface.mjs  갈래마다 고른 얼굴 재기    tools/hairsign.mjs  머리 모양마다 덮는 자리를 재어 두는 도구
+tools/admin.js 서버 밖에서 쓰는 관리 도구    tools/growth.js  레벨마다 보통으로 키운 사람의 장비와 전투력 셈하기    tools/squeeze.js  빌드한 파일을 미리 압축    tools/soundpack.py  악기 녹음을 다듬어 묶는 도구    tools/toonbake.mjs  만화 얼굴과 머리 가닥을 toon.bin 으로 굽는 도구    tools/headbake.mjs  사진 맞추기의 사람 머리를 head.bin 으로 줄이는 도구    tools/averface.mjs  갈래마다 고른 얼굴 재기    tools/hairsign.mjs  머리 모양마다 덮는 자리를 재어 두는 도구
 ```
 
 ### 구조 메모
