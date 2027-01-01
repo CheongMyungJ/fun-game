@@ -12,7 +12,7 @@
 //   orbs  : 구슬이 우두머리에게 흘러간다. 닿으면 우두머리가 낫고 세진다. 가는 길에 깨뜨린다
 //   chase : 싸우는 사람의 발밑을 잇달아 친다
 import { angleDiff } from './noise.js';
-import { MONSTERS, scaleDef } from './monsters.js';
+import { MONSTERS, scaleDef, edgeOf } from './monsters.js';
 
 export const MARE = {
   hp: 1.7, atk: 1.45,            // 그 레벨의 요괴에 더하는 몫
@@ -29,7 +29,8 @@ export const MARE = {
 
 // 그 레벨의 악몽 우두머리에 곱할 몫
 export function bossMul(id, lv) {
-  return { hp: Math.round(((MARE.boss * MARE.bossUp ** (lv - 42)) / scaleDef(MONSTERS[id], lv).hp) * 1000) / 1000, atk: Math.round((MARE.atk + MARE.atkUp * Math.max(0, lv - 43)) * 1000) / 1000 };
+  const g = edgeOf(lv);
+  return { hp: Math.round(((MARE.boss * g * MARE.bossUp ** (lv - 42)) / scaleDef(MONSTERS[id], lv).hp) * 1000) / 1000, atk: Math.round((MARE.atk + MARE.atkUp * Math.max(0, lv - 43)) * g * 1000) / 1000 };
 }
 // 던전과 들판의 악몽에 곱할 몫. was: 그 앞 단계의 체력
 export function mareMul(id, lv, was) {

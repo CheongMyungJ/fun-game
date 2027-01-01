@@ -1,5 +1,5 @@
 // 몬스터: 스폰, AI(배회 → 추격 → 예고 공격 → 경직 → 귀환), 우두머리 단계, 위험 지대, 사망 처리
-import { MONSTERS, ELITE_IDS, eliteDef, scaleDef, wildDef } from '../../shared/monsters.js';
+import { MONSTERS, ELITE_IDS, eliteDef, scaleDef, wildDef, edgeOf } from '../../shared/monsters.js';
 import { terrainHeight, inTown, inBounds, walkable, ALTAR } from '../../shared/world.js';
 import { insideSolid } from '../../shared/collision.js';
 import { ST_DEAD, ST_STUN, ST_STEALTH, ST_COMBAT, ST_BROKEN, ST_SHAM } from '../../shared/protocol.js';
@@ -434,7 +434,8 @@ export function checkPhase(world, m) {
   if (m.run?.awk) awkPhase(world, m);
 }
 function callHelp(world, m, call) {
-  const own = MONSTERS[call.m], base = scaleDef(m.def.wild ? wildDef(own) : own, Math.max(1, m.def.lv - 2), { hp: 0.6, atk: 0.8 });
+  const own = MONSTERS[call.m], lv = Math.max(1, m.def.lv - 2), g = m.def.wild ? edgeOf(lv) / edgeOf(own.lv) : m.run?.dun || m.mare ? edgeOf(lv) : 1;
+  const base = scaleDef(m.def.wild ? wildDef(own) : own, lv, { hp: 0.6 * g, atk: 0.8 * g });
   const def = { ...base, xp: Math.round(base.xp * 0.25), eq: { ...base.eq, p: 0 }, leash: m.def.leash + 10, aggro: 30 };
   for (let i = 0; i < call.n; i++) {
     const [x, z] = spotNear(def, m.x, m.z, 6, m.run);

@@ -785,11 +785,28 @@ export function wildOf(lv, boss) {
   if (i === 0) return L[0]; if (i < 0) return L.at(-1);
   const a = L[i - 1], b = L[i], k = (lv - a[0]) / (b[0] - a[0]); return [lv, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
+// 높은 땅의 기세: 스물여섯 레벨을 넘으면 장비의 옵션과 수련과 단련이 쌓여 사람이 위의 잣대보다 훨씬 세진다. 그만큼 요괴의 체력과 공격을 함께 올린다.
+//   잣대는 옵션이 보통으로 붙은 영웅 장비 +5에 점수를 고루 나눈 사람. 들판, 던전, 악몽, 권장 전투력(power.js)이 모두 이 하나를 따른다
+//   경험치·엽전·떨어뜨리는 것도 같은 몫만큼 늘려, 더 오래 걸리는 만큼 더 얻는다(richer)
+export const EDGE = [[26, 1], [30, 1.15], [34, 1.25], [38, 1.45], [41, 1.45], [44, 1.5], [47, 1.6], [50, 1.65]];
+export function edgeOf(lv) {
+  const i = EDGE.findIndex((q) => lv <= q[0]); if (i === 0) return 1; if (i < 0) return EDGE.at(-1)[1];
+  const [a, v] = EDGE[i - 1], [b, w] = EDGE[i]; return v + ((w - v) * (lv - a)) / (b - a);
+}
+export function richer(def, g) {
+  if (g <= 1) return def;
+  const up = (p) => (p < 1 ? Math.min(1, p * g) : p);
+  return { ...def, xp: Math.round(def.xp * g), gold: def.gold.map((v) => Math.round(v * g)), drops: def.drops.map((o) => ({ ...o, p: up(o.p) })), eq: def.eq && { ...def.eq, p: up(def.eq.p) } };
+}
 const wildCache = new Map();
 export function wildDef(def) {
   if (def.wild) return def;
   let d = wildCache.get(def);
-  if (!d) { const [, a, h] = wildOf(def.lv, def.boss), k = Math.max(1, a * (WILD.odd[def.id] || 1)); wildCache.set(def, d = { ...def, wild: k, atk: Math.round(def.atk * k), hp: Math.round(def.hp * h) }); }
+  if (!d) {
+    const [, a, h] = wildOf(def.lv, def.boss), g = edgeOf(def.lv), k = Math.max(1, a * (WILD.odd[def.id] || 1)) * g;
+    d = richer({ ...def, wild: k, atk: Math.round(def.atk * k), hp: Math.round(def.hp * h * g) }, g);
+    wildCache.set(def, d);
+  }
   return d;
 }
 

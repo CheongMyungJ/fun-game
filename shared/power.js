@@ -7,6 +7,7 @@ import { ITEMS } from './items.js';
 import { EQUIP_SLOTS, MAX_LEVEL } from './constants.js';
 import { playerStats, guardBase, gapOf, CRIT_MULT } from './formulas.js';
 import { setMods, setFx } from './dreamhunt.js';
+import { edgeOf } from './monsters.js';
 
 const SCALE = 10;
 const MIX = { basic: 0.4, skill: 0.5, ult: 0.1 };      // 온 피해에서 기본 공격, 기술, 필살기가 차지하는 몫(어림)
@@ -36,6 +37,7 @@ export function powerOf(c) {
 
 // ---------------------------------------------------------------- 권장 전투력
 // 들판의 기세(monsters.js 의 WILD)와 같은 잣대: 스무 레벨부터는 그 레벨에 찰 수 있는 가장 높은 단계의 영웅 장비 +5, 여덟 레벨은 고급 장비 +2, 첫 레벨은 처음 받은 무기와 옷. 그 사이는 고르게 잇는다
+// 옵션과 수련이 쌓이는 스물일곱 레벨부터는 요괴가 세진 만큼(edgeOf) 권하는 힘도 오른다
 const TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 10];
 const wear = (classId, lv, r, e, slots = EQUIP_SLOTS) => {
   const t = TIERS.filter((n) => ITEMS[`a_head_${n}`].lv <= lv).at(-1) || 1;
@@ -50,7 +52,7 @@ const REC = [];
 // 새 단계의 장비가 열리는 레벨에서 갑자기 뛰지 않게 앞뒤 두 레벨과 고르게 한다
 function recAt(lv) {
   const n = Math.max(1, Math.min(MAX_LEVEL, Math.round(lv)));
-  return (REC[n] ||= neat([-2, -1, 0, 1, 2].reduce((s, d) => s + CLASS_IDS.reduce((a, c) => a + refPower(c, Math.max(1, Math.min(MAX_LEVEL, n + d))), 0), 0) / 5 / CLASS_IDS.length));
+  return (REC[n] ||= neat([-2, -1, 0, 1, 2].reduce((s, d) => s + CLASS_IDS.reduce((a, c) => a + refPower(c, Math.max(1, Math.min(MAX_LEVEL, n + d))), 0), 0) / 5 / CLASS_IDS.length * edgeOf(n)));
 }
 export const STRONG = 1.15;      // 우두머리와 정예는 조금 더 높게 권한다
 export const recPower = (lv, strong = false) => (strong ? neat(recAt(lv) * STRONG) : recAt(lv));
