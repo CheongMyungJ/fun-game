@@ -17,3 +17,10 @@ test('한 이름의 틀은 한 파일에서만 정한다', () => {
   assert.ok(where.size > 300, `읽은 이름 ${where.size}가지`);
   assert.deepEqual([...where].filter(([, v]) => v.size > 1).map(([k, v]) => `${k}: ${[...v].join(', ')}`), []);
 });
+
+test('#hud 안에 단추를 띄우는 상태는 #hud 의 자식을 통째로 감추지 않는다', () => {
+  // taming 은 들말·낚시·잠자리채가 함께 쓰고 그 막대와 단추(.hud-tame)가 #hud 의 자식이다. 요괴 길들이기가 통째로 감추는 바람에 셋 다 멈춘 적이 있다
+  const css = files(SRC).map((f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  assert.doesNotMatch(css, /#hud\.taming\s*>\s*\*/);
+  assert.match(css, /#hud\.petting\s*>\s*\*/);
+});

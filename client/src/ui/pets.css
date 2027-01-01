@@ -1,5 +1,5 @@
-/* 요괴 길들이기: 건네기·부적 붙이기 장면 */
-#hud.taming > *:not(.hud-toasts):not(#dmg):not(.hud-status):not(.hud-center):not(.hud-cut) { visibility: hidden; }
+/* 요괴 길들이기: 건네기·부적 붙이기 장면. 화면 전체를 비우는 것은 petting 에만 건다(taming 은 들말·낚시·잠자리채도 쓰고, 그 단추들이 #hud 안에 있다) */
+#hud.petting > *:not(.hud-toasts):not(#dmg):not(.hud-status):not(.hud-center):not(.hud-cut) { visibility: hidden; }
 #tame { position: fixed; inset: 0; z-index: 27; pointer-events: none; color: #fff; user-select: none; -webkit-user-select: none; animation: tmin 0.22s; } #tame.out { opacity: 0; transition: opacity 0.24s; } #tame.out * { pointer-events: none; }
 @keyframes tmin { from { opacity: 0; } }
 #tame .ta-head { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); text-shadow: 0 1px 5px rgba(4, 8, 20, 0.95); transition: left 0.25s; }
