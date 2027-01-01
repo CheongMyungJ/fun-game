@@ -8,7 +8,7 @@ import { MARE, mareMul } from '../../shared/mare.js';
 import { weekCurse } from '../../shared/curses.js';
 import { weekKey } from '../../shared/trial.js';
 import { tierAt } from '../../shared/constants.js';
-import { MONSTERS, ELITE_IDS, eliteDef, scaleDef } from '../../shared/monsters.js';
+import { MONSTERS, ELITE_IDS, eliteDef, scaleDef, edgeOf, richer } from '../../shared/monsters.js';
 import { ITEMS } from '../../shared/items.js';
 import { xpShare, xpScale } from '../../shared/formulas.js';
 import { dayKey } from '../../shared/daily.js';
@@ -106,9 +106,10 @@ export const at = (run, i, a, d) => { const [x, z] = roomPos(run.dun, i); return
 
 // 도전하는 이들의 수와 어려움에 맞춘 몬스터 정의. mul: 체력에 더 곱할 것
 export function tuned(world, run, id, mul = 1) {
-  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still || run.hard, hard = run.hard === 2 && MONSTERS[id].boss ? mareMul(id, run.lv, scaleDef(MONSTERS[id], lvAt(run.dun, 1), { hp: DUNGEON.hard.hp }).hp) : modeMul(run.hard);
+  const k = heads(run), cu = curseMul(run), boss = MONSTERS[id].boss || MONSTERS[id].still || run.hard, g = edgeOf(run.lv), was = lvAt(run.dun, 1), mode = modeMul(run.hard);
+  const hard = run.hard === 2 && MONSTERS[id].boss ? mareMul(id, run.lv, scaleDef(MONSTERS[id], was, { hp: DUNGEON.hard.hp * edgeOf(was) }).hp) : { hp: mode.hp * g, atk: mode.atk * g };
   const hp = Math.round((boss ? 1 : 0.8) * mul * hard.hp * cu.hp * (1 + DUNGEON.hpPerPlayer * (k - 1) + DUNGEON.hpPerMate * mates(run)) * 1000) / 1000, atk = Math.round((boss ? 1 : 0.9) * (run.hard ? 1 : dunBite(run.lv)) * hard.atk * cu.atk * 1000) / 1000;
-  return scaleDef(MONSTERS[id], run.lv, { hp, atk });
+  return richer(scaleDef(MONSTERS[id], run.lv, { hp, atk }), g);
 }
 // 방 i 의 가장자리에서 몬스터를 부른다. 사람이 선 쪽은 피한다
 export function call(world, run, i, id, n, elites = 0, o = {}) {
