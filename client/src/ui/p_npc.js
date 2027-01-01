@@ -33,6 +33,8 @@ import { jineTime } from '@shared/jine.js';
 import { jineView } from './p_jine.js';
 import { gogaeView, gogaeBoard, askGogae, gogaeReady } from './p_gogae.js';
 import { GOGAE } from '@shared/gogae.js';
+import { GWI } from '@shared/gwimun.js';
+import { gwiReady } from './p_gwimun.js';
 import { bimuFight, bimuRank, bimuShop, askBimu, bimuReady } from './p_bimu.js';
 import { HUNT, firstLeft, growOf } from '@shared/dreamhunt.js';
 import { awakenTab, awakenOpen, canDuelShade } from './p_awaken.js';
@@ -111,6 +113,7 @@ export function npcMenu(npc) {
     if (has('jine')) t.push(['jine', '지네 이야기', jineTime(serverNow()).open && state.jineOver !== jineTime(serverNow()).no ? '!' : null]);
     if (has('gogae') && state.me.lv >= GOGAE.lv) { t.push(['gogae', '끝없는 고개', gogaeReady() ? '!' : null]); t.push(['gogaeR', '고개 순위']); }
     if (has('trial')) t.push(['trial', '시련', trialReady() ? '!' : null]);
+    if (has('gwimun') && state.me.lv >= GWI.lv) t.push(['gwimun', '귀문', gwiReady() ? '!' : null]);
     if (npc.id === SHADOW.npc && awakenOpen()) t.push(['awaken', '각성', !state.me.awk?.on && canDuelShade() ? '!' : null]);
     if (has('clay')) t.push(['clay', '그릇 빚기']);
     if (has('order') && state.me.lv >= ORDER.lv) { const L = state.life?.ord?.o?.[npc.town] || [], n = L.filter((x) => !x[2] && countItem(x[0]) >= x[1]).length; t.push(['order', '마을 부탁', n || null]); if (state.me.lv >= TRIBUTE.lv) t.push(['tribute', '진상 궤']); }
@@ -165,7 +168,7 @@ export function npcPanel(ctx, arg) {
   const dyer = has('sew') ? dyeView(ctx, npc.id) : null;
   const wake = awakenTab(ctx);
   const reroll = has('forge') ? rerollTab(ctx, npc) : null, salvage = has('forge') ? salvageTab(ctx, npc) : null, passer = has('forge') ? passTab(ctx, npc) : null, star = has('forge') ? starTab(ctx, npc) : null;
-  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropRoom(); else setTimeout(openFace, 0); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
+  const setTab = (k) => { if (k === 'bazaar') return ctx.open('bazaar'); if (k === 'stable') return ctx.open('horse'); if (k === 'home' || k === 'dosul' || k === 'gwimun') return ctx.open(k); tab = k; qty = 1; if (k !== 'face') dropRoom(); else setTimeout(openFace, 0); if (k !== 'dye') dyer?.drop(); if (k !== 'awaken') wake.drop(); if (k === 'trade') net.send({ t: 'tradeInfo', npc: npc.id }); if (k === 'drank') askBoard(); if (k === 'bimuR' || k === 'bimu') askBimu(); ctx.refresh(); };
   if (tab === 'trade') net.send({ t: 'tradeInfo', npc: npc.id });
   if (tab === 'drank') askBoard(); if (tab === 'bimu' || tab === 'bimuR') askBimu(); if (tab === 'gogae' || tab === 'gogaeR') askGogae();
 

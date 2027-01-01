@@ -44,7 +44,7 @@ const CORPSE_MS = 1500;
 export function monsterOk(def, x, z, run = null, up = false) {
   if (run?.dun) return dunWalk(run.dun, run.open, x, z, 0.3) && (!run.sky || inRoom(run.dun, 1, x, z, 3)) && titanWalk(run.tt, up, x, z, 0.4);
   if (run?.hunt) return onQuilt(x - ALTAR.x, z - ALTAR.z, -1);
-  if (run?.gg) return Math.hypot(x - run.gg.x, z - run.gg.z) < GOGAE.R - Math.min(1.5, def.radius || 0) && walkable(x, z);
+  const ring = run?.gg || run?.gwi; if (ring) return Math.hypot(x - ring.x, z - ring.z) < GOGAE.R - Math.min(1.5, def.radius || 0) && walkable(x, z);
   if (run?.gv) return vilMonOk(run, x, z, def.radius);
   if (run?.eosa) return inBounds(x, z) && walkable(x, z);      // 출두: 마을 어귀에서도 싸운다
   if (!inBounds(x, z) || inTown(x, z)) return false;

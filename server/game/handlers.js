@@ -41,6 +41,7 @@ import { handleClay } from './pottery.js';
 import { handleBrew } from './brewing.js';
 import { handleOrder } from './orders.js';
 import { handleGogae } from './gogae.js';
+import { handleGwi } from './gwimun.js';
 import { handleVil } from './gvil.js';
 import { handleTidy } from './tidy.js';
 import { handleRel } from './relics.js';
@@ -52,7 +53,7 @@ import { handleTg } from './sangun.js';
 import { handleRide, handleDash, handleHorseFeed, handleHorsePick, handleHorseName, handleHorseFree, handleTame, handleTamePull, handleTameQuit } from './horse.js';
 
 const H = new Map(Object.entries({
-  mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, pet: handlePet, eosa: handleEosa, fold: handleFold, hunt: handleHunt, bimu: handleBimu, jine: handleJine, gg: handleGogae, gv: handleVil, rel: handleRel, tidy: handleTidy, nm: handleNm, fest: handleFest, van: handleVan, chuk: handleChuk, tg: handleTg, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
+  mv: handleMv, form: handleForm, fact: handleFact, tal: handleTal, pet: handlePet, eosa: handleEosa, fold: handleFold, hunt: handleHunt, bimu: handleBimu, jine: handleJine, gg: handleGogae, gwi: handleGwi, gv: handleVil, rel: handleRel, tidy: handleTidy, nm: handleNm, fest: handleFest, van: handleVan, chuk: handleChuk, tg: handleTg, cast: handleCast, dodge: handleDodge, respawn: handleRespawn,
   bug: handleBug, clay: handleClay, brew: handleBrew, order: handleOrder, hag: handleHaggle,
   touch: handleTouch, gather: handleGather, gatherCancel: handleGatherCancel,
   fish: handleFish, fishReel: handleFishReel, fishPull: handleFishPull, fishCancel: handleFishCancel, gatherHit: handleGatherHit,

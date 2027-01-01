@@ -2,6 +2,7 @@
 import { PRIZES } from '../../shared/eosa.js';
 import { GOODS_V } from '../../shared/gvil.js';
 import { GOGAE_FIRST } from '../../shared/gogae.js';
+import { GWI_FIRST } from '../../shared/gwimun.js';
 import { SHOP as BIMU_SHOP } from '../../shared/bimu.js';
 import { CLUB, NM_GIFTS } from '../../shared/nightmarket.js';
 import test from 'node:test';
@@ -79,6 +80,7 @@ test('꾸미기 장비: 모두 적힌 곳에서 얻을 수 있고 능력치가 �
     else if (/도깨비 장/.test(d.from)) assert.ok(id === CLUB || NM_GIFTS.some((g) => g.id === id), id + ' 밤장');
     else if (/비무패/.test(d.from)) assert.ok(BIMU_SHOP.some((g) => g.id === id), id + ' 비무패');
     else if (/끝없는 고개/.test(d.from)) assert.ok(GOGAE_FIRST.some((g) => g.items.some(([x]) => x === id)), id + ' 끝없는 고개');
+    else if (/귀문/.test(d.from)) assert.ok(GWI_FIRST.some((g) => g.items.some(([x]) => x === id)), id + ' 귀문');
     else if (/잔치/.test(d.from)) assert.ok(FEST_IDS.some((f) => d.from.includes(FESTS[f].name) && FESTS[f].goods.some(([k]) => k === id)), id + ' 잔치');
     else if (/병풍 도장/.test(d.from)) assert.ok(FOLD_GIFTS.some((g) => g.id === id), id + ' 병풍');
     else if (/문파 마을 공로/.test(d.from)) assert.ok(GOODS_V.some((g) => g.id === id && g.once), id + ' 문파 마을');

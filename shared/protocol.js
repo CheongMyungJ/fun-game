@@ -29,6 +29,7 @@
 //  rel       { a:'make'|'grow', k: 보물 }        전설 보물 만들기·키우기
 //  tidy      { set: { r, how, up } } | { now: { r, how, up } }   장비 자동 정리 설정 바꾸기 / 가방에 있는 것 한꺼번에 치우기(shared/tidy.js)
 //  gg        { a, solo?, id? }                 끝없는 고개. a: go 떠나기(solo 혼자) | pay 범에게 값 치르기(id: 'tteok' 이나 내놓은 저주) | board 순위 | claim 지난주의 상.  나가기는 trialLeave
+//  gwi       { a, n?, solo?, i?, k?, u? }      귀문. a: go 열기(n 단, solo 혼자) | next 끝난 뒤 이어서(n 단) | board 순위 | claim 지난주의 상 | buy 귀문패로 바꾸기(i 번째) | carve 고유 능력 새기기(k 찬 부위, u 능력).  나가기는 trialLeave
 //  bimu      { a, i? }                         비무 대회. a: go 상대 찾기 | cancel | leave 물러나기 | info 순위 | claim 지난주의 상 | buy 비무패로 바꾸기(i 번째)
 //  cast      { k, x, z, r, d? }                동작 시전. k: 'b0'..(기본 콤보 단계) 또는 스킬 id. d: aim 'ground' 의 전방 거리
 //                                              필살기는 '<직업>_ult' 이고 기세(rage)가 100 이어야 한다
@@ -147,6 +148,8 @@
 //  gg        { s, … }                          끝없는 고개(shared/gogae.js). in 들어감 / toll 범이 값을 달라 함(고를 사람 who, 저주 opts, 끝 until) / paid 치른 값 /
 //                                              go 다음 고개로(곧 어두워진다) / pass 고개의 시작(자리 v, 우두머리 boss) / left 남은 요괴와 물결 / hurt 처음 맞음 / clear 넘음(얻은 떡 cakes) /
 //                                              time 시간이 다 됨 / end 결과 / rec 내 기록 / board 순위(solo·party) / req·wait 파티에 묻기.  가호 고르기는 trial 의 pick·picked 를 함께 쓴다
+//  gwi       { s, … }                          귀문(shared/gwimun.js). in 들어감(k 단, v 자리, kinds 요괴, lord 문지기, cu 저주, at 시작) / soul 모은 넋 v 와 닫히는 때 end / wake 문지기가 깨어남 / lord 나타남 /
+//                                              flame 넋불(no, k 종류) / gone 사라짐(by 집은 이) / fall 쓰러짐(at 일어날 때, 줄어든 end) / won·lost 결과 / lead 이제 내가 다음을 고름 / end 나감 / rec 내 기록 / board 순위 / req·wait 파티에 묻기 / carved 새겼음
 //  tg        { s, … }                          산군의 하루(shared/sangun.js). in 들어감(n 날) / go 시작 / end 끝(tg 내 기록, c 고른 일, end 이레의 끝, fresh 처음 본 끝, first 처음 산 날, pay 받은 것) / set 기록이 바뀜 / out 나감(why)
 //                                              보낼 때 { a: 'in', n } 들어가기 · go 화면이 준비됨 · mark(n 번째 자리에 닿음) · end(c 고른 일) · out · skin(k 털빛) · keep(n 마을에 남길 이야기)
 //  jine      { s, … }                          천 마디 지네(shared/jine.js). soon·open 알림(at, until) / set 지금 모습 통째로 / rise 솟아오름 / go 공격 시작(k 와 자리 pts, 방향 r, 때 w) / stop 거둠

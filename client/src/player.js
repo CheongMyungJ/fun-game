@@ -302,7 +302,7 @@ export class PlayerController {
     }
     // 비무장의 흰 줄 밖으로는 나가지 않는다
     if (state.run?.bimu) { const x = ent.x - RING.x, z = ent.z - RING.z, d = Math.hypot(x, z), R = RING.r - 0.35; if (d > R) { ent.x = RING.x + (x / d) * R; ent.z = RING.z + (z / d) * R; } }
-    { const v = state.run?.gg && this.game.gogae?.v; if (v) { const x = ent.x - v.x, z = ent.z - v.z, d = Math.hypot(x, z), R = GOGAE.R; if (d > R && d < R + 12) { ent.x = v.x + (x / d) * R; ent.z = v.z + (z / d) * R; } } }
+    { const v = state.run?.gg ? this.game.gogae?.v : state.run?.gwi ? this.game.gwimun?.v : null; if (v) { const x = ent.x - v.x, z = ent.z - v.z, d = Math.hypot(x, z), R = GOGAE.R; if (d > R && d < R + 12) { ent.x = v.x + (x / d) * R; ent.z = v.z + (z / d) * R; } } }
   }
 
   sendMove(dt, moving) {

@@ -21,6 +21,7 @@ import { cleanHunt } from '@shared/dreamhunt.js';
 import { cleanBimu } from '@shared/bimu.js';
 import { cleanGv } from '@shared/gvil.js';
 import { cleanGogae } from '@shared/gogae.js';
+import { cleanGwi } from '@shared/gwimun.js';
 import { cleanRel } from '@shared/relics.js';
 import { newTidy } from '@shared/tidy.js';
 
@@ -139,7 +140,7 @@ function applyWelcome(msg) {
   state.dress = c.dress || newDress(); state.face = c.face || ''; state.fv = c.fv ?? 9;
   state.horses = c.hs || { list: [], on: 0 }; state.mates = c.ms || { own: {}, on: [] }; state.pets = c.pets || cleanPets(null); state.duo = c.duo || {}; state.eosa = c.eosa || { w: '', d: [0, 0, 0], cur: null, pt: 0, n: 0, best: {}, way: {}, pz: 0 };
   state.home = c.home || newHome(); state.room = null;
-  state.ft = c.ft || cleanFt(null); state.van = cleanVan(c.van); state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.tg = cleanTg(c.tg); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.gg = c.gg || cleanGogae(null); state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0, eod: 0, sam: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.sg = cleanSg(c.sg); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
+  state.ft = c.ft || cleanFt(null); state.van = cleanVan(c.van); state.dos = c.dos || cleanDos(null); state.fold = c.fold || cleanFold(null); state.tg = cleanTg(c.tg); state.ins = c.ins || cleanInsight(null); state.hunt = c.hunt || cleanHunt(null); state.jn = c.jn || { day: '', n: 0, t: 0 }; state.gg = c.gg || cleanGogae(null); state.gwi = c.gwi || cleanGwi(null); state.rel = c.rel || cleanRel(null); state.tidy = c.tidy || newTidy(); state.rx = { heuk: 0, tig: 0, eod: 0, sam: 0 }; state.bimu = c.bimu || cleanBimu(null, c.classId); state.bimuQ = null; state.nm = c.nm || cleanNm(null); state.sg = cleanSg(c.sg); state.nmk = msg.nm ? { i: msg.nm.i, n: msg.nm.n, until: msg.now + msg.nm.left } : null; state.ink = c.ink || { n: 0, max: 3, at: 0, sec: 15 }; state.form = '';
   state.scenes.clear(); state.carry = null;
   state.quests = c.q || { active: {}, done: [], rep: {} };
   state.life = c.life || {};
@@ -193,6 +194,20 @@ function applyHunt(m) {
   else if (m.s === 'back') r.ids = [...r.ids, m.id];
   else if (m.s === 'fall') { r.lives = m.lives; if (m.id === state.me.id) Object.assign(r, { down: !m.at, rise: m.at || 0 }); }
   else if (m.s === 'won' || m.s === 'lost') Object.assign(r, { phase: 'over', won: m.s === 'won', until: 0, ring: null, down: false });
+}
+
+// 귀문(gwi). 이것도 state.run 에 둔다. k: 단, v: 자리, soul: 모은 넋(%), step: soul 넋 모으기 | wake | lord 문지기, until: 닫히는 때, rise: 내가 일어날 때, falls: 쓰러진 횟수
+function applyGwi(m) {
+  if (m.g) state.gwi = m.g;
+  if (m.s === 'in') state.run = { gwi: true, k: m.k, v: m.v, kinds: m.kinds, lord: m.lord, cu: m.cu || {}, m: m.m, at: m.at, phase: 'ready', step: 'soul', soul: 0, until: 0, rise: 0, falls: 0, lead: 0 };
+  else if (m.s === 'end') state.run = null;
+  const r = state.run; if (!r?.gwi) return;
+  if (m.end) r.until = m.end;
+  if (m.s === 'soul') Object.assign(r, { phase: 'fight', step: 'soul', soul: m.v });
+  else if (m.s === 'wake' || m.s === 'lord') Object.assign(r, { phase: 'fight', step: m.s, soul: 100 });
+  else if (m.s === 'fall') { r.falls++; if (m.id === state.me?.id) r.rise = m.at; }
+  else if (m.s === 'won' || m.s === 'lost') Object.assign(r, { phase: 'over', won: m.s === 'won', until: 0, lead: m.lead });
+  else if (m.s === 'lead') r.lead = 1;
 }
 
 // 끝없는 고개(gg). 이것도 state.run 에 둔다. 가호 고르기는 시련의 말(trial)을 함께 쓴다. k: 몇째 고개, v: 자리, tteok: 남은 떡, cu: 받은 저주
@@ -365,6 +380,7 @@ function dispatch(msg) {
     case 'rel': state.rel = msg.rel; events.emit('rel', msg); break;
     case 'rx': state.rx[msg.k] = msg.n; events.emit('rx', msg); break;
     case 'gg': applyGogae(msg); events.emit('gg', msg); break;
+    case 'gwi': applyGwi(msg); events.emit('gwi', msg); break;
     case 'gv': applyVil(msg); events.emit('gv', msg); break;
     case 'bimu': applyBimu(msg); events.emit('bimu', msg); break;
     case 'ins': state.ins = msg.ins; events.emit('ins', msg); break;
