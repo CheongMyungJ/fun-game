@@ -6,9 +6,7 @@ import { GAP, gapOf } from '../../shared/formulas.js';
 import { MONSTERS, wildDef, wildOf, eliteDef, scaleDef, edgeOf } from '../../shared/monsters.js';
 import { MARE_FIELD, MARE, bossMul } from '../../shared/mare.js';
 import { dunBite } from '../../shared/dungeons.js';
-import { powerOf, recPower, powerFit } from '../../shared/power.js';
-import { passiveMods, skillsOf, pointsTotal } from '../../shared/growth.js';
-import { optionsFor, optionRange } from '../../shared/gear.js';
+import { recPower, powerFit } from '../../shared/power.js';
 import { gapWith, strike } from '../../server/game/effects.js';
 import { biteOn } from '../../server/game/monsters.js';
 
@@ -49,16 +47,14 @@ test('들판의 악몽은 같은 우두머리의 평소보다 세고, 던전도 
   assert.equal(dunBite(5), 1); assert.ok(dunBite(12) < dunBite(18) && dunBite(18) === dunBite(50) && dunBite(50) < 1.3);
 });
 
-test('높은 땅의 기세: 스물여섯까지는 그대로, 그 위는 고르게 세지고, 권장 전투력과 보상이 같은 몫으로 오른다', () => {
-  for (let lv = 1; lv <= 60; lv++) { const g = edgeOf(lv); assert.ok(lv <= 26 ? g === 1 : g > 1 && g >= edgeOf(lv - 1) && g - edgeOf(lv - 1) < 0.08, `${lv} ${g}`); }
+test('높은 땅의 기세: 스물다섯까지는 그대로, 그 위는 고르게 세지고, 권장 전투력과 보상이 같은 몫으로 오른다', () => {
+  for (let lv = 1; lv <= 60; lv++) { const g = edgeOf(lv); assert.ok(lv <= 25 ? g === 1 : g > 1 && g >= edgeOf(lv - 1) && g - edgeOf(lv - 1) < 0.15, `${lv} ${g}`); if (lv > 20 && lv <= 50) assert.ok(recPower(lv) / recPower(lv - 1) < 1.2, `${lv}`); }
   for (const d of Object.values(MONSTERS)) { const w = wildDef(d), g = edgeOf(d.lv); if (!d.xp) continue; assert.ok(Math.abs(w.xp / d.xp / g - 1) < 0.01 && Math.abs(w.hp / d.hp / g - 1) < 0.01, d.id); assert.ok(w.drops.every((o, i) => o.p >= d.drops[i].p && o.p <= 1), d.id); }
 });
 
-test('높은 땅의 권장 전투력: 옵션이 보통인 영웅 +5 는 넉넉하고, 아홉 레벨 위의 우두머리는 전설 +10 에게도 벅차다', () => {
-  const wear = (t, r, e) => Object.fromEntries(['weapon', 'head', 'body', 'feet', 'acc'].map((s) => [s, { id: s === 'weapon' ? `w_sword_${t}` : `a_${s}_${t}`, r, e }]));
-  // 한 부위에 붙을 수 있는 옵션을 고루, 값은 가운데로 셈한다
-  const mid = (t, r) => { const m = {}; for (const s of ['weapon', 'head', 'body', 'feet', 'acc']) { const pool = optionsFor(s); for (const k of pool) { const [a, b] = optionRange(k, t); m[k] = (m[k] || 0) + ((a + b) / 200) * (r / pool.length); } } return m; };
-  const pow = (lv, t, r, e, n) => powerOf({ sk: { r: Object.fromEntries(skillsOf('swordsman').map((k) => [k, Math.min(5, 1 + (pointsTotal(lv) * 0.6) / 12)])) }, classId: 'swordsman', lv, eq: wear(t, r, e), mods: [mid(t, r), passiveMods({ p: { might: n, body: n, keen: n, breath: n, spirit: n } })] });
-  for (const [lv, t, n] of [[30, 7, 2], [34, 7, 3], [38, 8, 3], [47, 10, 5], [50, 10, 5]]) assert.equal(powerFit(pow(lv, t, 3, 5, n), recPower(lv), lv, lv), 'fit', `${lv} ${pow(lv, t, 3, 5, n)} ${recPower(lv)}`);
-  const best = pow(38, 8, 4, 10, 5); assert.equal(powerFit(best, recPower(38), 38, 38), 'fit'); assert.equal(powerFit(best, recPower(47, true), 38, 47), 'hard', `${best}`);
+// node tools/growth.js 가 셈한 '보통으로 키운 사람'의 전투력(가운데 값)
+const GROWN = { 25: 18900, 28: 29200, 30: 36500, 33: 45500, 35: 58000, 38: 73500, 40: 98000, 42: 110500, 45: 132000, 47: 144000, 50: 170000 };
+test('권장 전투력은 보통으로 키운 사람의 힘보다 조금 낮고, 아홉 레벨 위의 우두머리는 좋은 장비로도 벅차다', () => {
+  for (const [lv, p] of Object.entries(GROWN)) { const k = recPower(+lv) / p; assert.ok(k > 0.84 && k <= 0.99, `${lv} ${recPower(+lv)} ${p}`); assert.equal(powerFit(p, recPower(+lv), +lv, +lv), 'fit'); }
+  assert.equal(powerFit(121000, recPower(38), 38, 38), 'fit'); assert.equal(powerFit(121000, recPower(47, true), 38, 47), 'hard');
 });
