@@ -22,6 +22,7 @@ import { sendBlocks } from './social.js';
 import { traceState, restoreTrace } from './trace.js';
 import { huntState, restoreHunt } from './dreamhunt.js';
 import { gogaeState, restoreGogae } from './gogae.js';
+import { gwiState, restoreGwi } from './gwimun.js';
 import { tugState, restoreTug } from './tug.js';
 import { bimuState, restoreBimu, bimuJoin, bimuSecond, updateBimuQueue, unqueue, laurelOf } from './bimu.js';
 import { updateBots } from './bimubot.js';
@@ -164,13 +165,13 @@ export class World {
   }
 
   // ------------------------------------------------------------ 서버를 다시 켜도 이어지는 것(시세, 시각)
-  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this), trace: traceState(this), hunt: huntState(this), bimu: bimuState(this), gogae: gogaeState(this), tug: tugState(this) }; }
+  worldState() { return { market: { stock: this.market.stock, sold: this.market.sold }, dayBase: this.dayBase, trial: trialState(this), trace: traceState(this), hunt: huntState(this), bimu: bimuState(this), gogae: gogaeState(this), gwi: gwiState(this), tug: tugState(this) }; }
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
     restoreMarket(this.market, saved.market);
     if (Number.isFinite(saved.dayBase)) this.dayBase = saved.dayBase;
     restoreTrials(this, saved.trial);
-    restoreTrace(this, saved.trace); restoreHunt(this, saved.hunt); restoreBimu(this, saved.bimu); restoreGogae(this, saved.gogae); restoreTug(this, saved.tug);
+    restoreTrace(this, saved.trace); restoreHunt(this, saved.hunt); restoreBimu(this, saved.bimu); restoreGogae(this, saved.gogae); restoreGwi(this, saved.gwi); restoreTug(this, saved.tug);
   }
 
   saveAll() {

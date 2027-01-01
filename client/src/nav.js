@@ -196,6 +196,7 @@ function objectiveGoal(o, n = 0, id = '') {
     case 'trial': return roleGoal('trial');
     case 'hunt': return npcGoal(HUNT.npc);
     case 'gogae': return npcGoal('tteok_dusk');
+    case 'gwimun': return npcGoal('shaman_beomgol');
     case 'van': return game.caravan.goal();
     case 'gvil': return { type: 'point', x: VIL.x, z: VIL.z + VGATE.out, r: 3, label: '문파 마을', area: '' };
     case 'shadow': return npcGoal(SHADOW.npc);
@@ -327,7 +328,7 @@ export class Navigator {
     if (!goal || !state.me || state.me.dead) return false;
     const p = this.game.player;
     if (state.run?.pro) return;
-    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.eosa ? '출두한' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run?.gv ? '마을에 있는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
+    if (state.duel || state.run) { events.emit('sys', { text: `${state.run?.d ? '던전' : state.run?.eosa ? '출두한' : state.run?.awk ? '겨루기' : state.run?.hunt ? '꿈속' : state.run?.bimu ? '비무' : state.run?.gg ? '고개를 넘는' : state.run?.gwi ? '귀문을 닫는' : state.run?.gv ? '마을에 있는' : state.run ? '시련' : '결투'} 중에는 쓸 수 없습니다.`, kind: 'warn' }); return false; }
     if (goal.type === 'tale') { this.game.tale.talk(goal.mate); return true; }                 // 동료 이야기의 마무리는 곁의 동료와
     if (goal.type === 'panel') { openPanel(goal.panel, goal.arg); return true; }
     if (state.room) { this.game.home.out(() => this.go(goal, doneFn)); return true; }       // 집에서 나간 뒤에 길을 떠난다

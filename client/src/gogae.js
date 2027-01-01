@@ -22,8 +22,8 @@ const LOOK = [{ a: '#1c2a52', b: '#5a78b8', sky: { k: 'fog', v: 0.16 } }, { a: '
 const POSTS = 12, GATE = PI;      // 등불 장대의 수, 다음 고개로 가는 쪽
 
 // 싸움터 둘레를 도는 밤안개
-function fogWall(v) {
-  const L = LOOK[v.land], N = 72, g = new THREE.Group(), U = { t: { value: 0 }, k: { value: 0 }, a: { value: new THREE.Color(L.a) }, b: { value: new THREE.Color(L.b) } };
+export function fogWall(v, L = LOOK[v.land]) {
+  const N = 72, g = new THREE.Group(), U = { t: { value: 0 }, k: { value: 0 }, a: { value: new THREE.Color(L.a) }, b: { value: new THREE.Color(L.b) } };
   for (const [R, H, i] of [[GOGAE.R + 2.4, 3.4, 0], [GOGAE.R + 5.4, 6, 1], [GOGAE.R + 10, 10, 2]]) {
     const P = [], Q = [], I = []; for (let j = 0; j <= N; j++) { const a = (j / N) * TAU, x = v.x + sin(a) * R, z = v.z + cos(a) * R, y = groundAt(x, z) - 0.6; P.push(x, y, z, x + sin(a) * H * 0.3, y + H, z + cos(a) * H * 0.3); Q.push(j / N, 0, j / N, 1); if (j < N) { const k = j * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); geo.setIndex(I);
@@ -36,7 +36,7 @@ function fogWall(v) {
   g.U = U; return g;
 }
 // 등불 장대와 금줄: 장대마다 붉고 푸른 등이 하나씩, 사이는 흰 종이를 꽂은 새끼줄. 문이 되는 쪽은 비워 두고 장승 둘이 선다
-function ring(v) {
+export function ring(v, guard = true) {
   const g = new THREE.Group(), B = new Builder(), Lm = new Builder(), lamps = [], R = GOGAE.R + 0.9, at = (a, r = R) => { const x = sin(a) * r, z = cos(a) * r; return [x, groundAt(v.x + x, v.z + z), z]; }, ps = [];
   for (let i = 0; i < POSTS; i++) {
     const a = GATE + ((i + 0.5) / POSTS) * TAU, [x, y, z] = at(a), ix = -sin(a), iz = -cos(a), tilt = 0.04 * sin(i * 2.3); ps.push([x, y + 1.34, z]);
@@ -48,7 +48,7 @@ function ring(v) {
     const p = ps[i], q = ps[i + 1], n = 6; let last = p; for (let j = 1; j <= n; j++) { const t = j / n, w = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t - 0.42 * 4 * t * (1 - t) * 0.6, p[2] + (q[2] - p[2]) * t]; B.tube(last, w, 0.028, 0.028, 5, j % 2 ? '#d8b878' : '#c8a464'); last = w; if (j < n) { const a = atan2(q[0] - p[0], q[2] - p[2]); for (const s of [0, 1]) B.box(0.012, 0.17, 0.1, '#ffffff', { pos: [w[0] + sin(a) * (s ? 0.045 : -0.02), w[1] - 0.1 - s * 0.13, w[2] + cos(a) * (s ? 0.045 : -0.02)], rot: [s ? 0.25 : -0.2, a, 0], color2: '#dfe6f4' }); } }
   }
   const M = new THREE.Mesh(B.build(), baseMaterial()), G = new THREE.Mesh(Lm.build(), glowMaterial()); M.castShadow = true; M.receiveShadow = true; g.add(M, G);
-  for (const s of [1, -1]) { const j = createStructure('jangseung'), [x, y, z] = at(GATE + s * 0.2, R + 0.5); j.position.set(x, y - 0.05, z); j.rotation.y = -s * 0.24; j.scale.setScalar(1.15); g.add(j); const c = createStructure('cairn'), [cx, cy, cz] = at(GATE + s * 0.33, R + 1.6); c.position.set(cx, cy - 0.05, cz); c.scale.setScalar(1.1); g.add(c); }
+  if (guard) for (const s of [1, -1]) { const j = createStructure('jangseung'), [x, y, z] = at(GATE + s * 0.2, R + 0.5); j.position.set(x, y - 0.05, z); j.rotation.y = -s * 0.24; j.scale.setScalar(1.15); g.add(j); const c = createStructure('cairn'), [cx, cy, cz] = at(GATE + s * 0.33, R + 1.6); c.position.set(cx, cy - 0.05, cz); c.scale.setScalar(1.1); g.add(c); }
   g.position.set(v.x, 0, v.z); g.lamps = lamps; g.own = [M, G]; return g;
 }
 

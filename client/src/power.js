@@ -8,6 +8,8 @@ import { h, fmt } from './ui/dom.js';
 const calc = (c, pals) => powerOf({ classId: c.classId, lv: c.lv, eq: c.eq, sk: c.sk, mods: [c.om, pals] });
 const mine = () => ({ classId: state.me.classId, lv: state.me.lv, eq: state.eq || {}, sk: state.sk, om: state.me.om });
 export const myPower = () => (state.me ? calc(mine(), state.me.pm) : 0);
+// 동료와 요괴를 뺀 내 몸과 장비의 힘(귀문은 혼자 몸으로 들어간다). 서버의 셈과 같다
+export const bodyPower = () => (state.me ? calc(mine(), {}) : 0);
 // 이 장비로 바꾸면: { now, next, d }. 내가 찰 수 없는 직업의 것이면 null
 export function swapPower(inst) {
   const def = ITEMS[inst?.id], c = state.me && mine();

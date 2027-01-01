@@ -13,6 +13,7 @@ import { cleanRel } from '../../shared/relics.js';
 import { cleanTidy } from '../../shared/tidy.js';
 import { cleanJine } from '../../shared/jine.js';
 import { cleanGogae } from '../../shared/gogae.js';
+import { cleanGwi } from '../../shared/gwimun.js';
 import { cleanGv } from '../../shared/gvil.js';
 import { cleanBimu, rollBimuDay, rollBimuWeek, ringStats } from '../../shared/bimu.js';
 import { cleanNm, rollNm } from '../../shared/nightmarket.js';
@@ -152,7 +153,7 @@ export function sanitizeData(d, classId, lv) {
     hp: isNum(d.hp) ? d.hp : base.hp, mp: isNum(d.mp) ? d.mp : base.mp,
     inv: sanitizeInv(d.inv, bagSize(bag)), eq: sanitizeEq(d.eq), q: sanitizeQuests(d.q), life: sanitizeLife(d.life), food: sanitizeFood(d.food), rest: sanitizeFood(d.rest, 'rest'), drink: sanitizeFood(d.drink, 'drink'), wish: sanitizeFood(d.wish, 'fest'),
     daily: sanitizeDaily(d.daily), att: sanitizeAtt(d.att),
-    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), pets: cleanPets(d.pets), duo: cleanDuo(d.duo), eosa: cleanEosa(d.eosa), nm: d.nm, ft: d.ft, van: d.van, sg: d.sg, awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos), fold: cleanFold(d.fold), tg: cleanTg(d.tg), ins: cleanInsight(d.xv === PACE || !d.ins ? d.ins : { ...d.ins, x: ((d.ins.x || 0) / oldInsight(d.ins.n | 0)) * insightCost(d.ins.n | 0) }), hunt: cleanHunt(d.hunt), bimu: cleanBimu(d.bimu, classId), rel: cleanRel(d.rel), jn: cleanJine(d.jn), gg: cleanGogae(d.gg), gv: cleanGv(d.gv), tidy: cleanTidy(d.tidy),
+    sk: sanitizeBuild(d.sk, classId, lv), deeds: sanitizeDeeds(d.deeds), trial: sanitizeTrial(d.trial), dun: sanitizeDungeon(d.dun), horses: sanitizeHorses(d.horses), mates: sanitizeMates(d.mates), pets: cleanPets(d.pets), duo: cleanDuo(d.duo), eosa: cleanEosa(d.eosa), nm: d.nm, ft: d.ft, van: d.van, sg: d.sg, awk: cleanAwk(d.awk), home: sanitizeHome(d.home), pro: cleanPro(d.pro), dos: cleanDos(d.dos), fold: cleanFold(d.fold), tg: cleanTg(d.tg), ins: cleanInsight(d.xv === PACE || !d.ins ? d.ins : { ...d.ins, x: ((d.ins.x || 0) / oldInsight(d.ins.n | 0)) * insightCost(d.ins.n | 0) }), hunt: cleanHunt(d.hunt), bimu: cleanBimu(d.bimu, classId), rel: cleanRel(d.rel), jn: cleanJine(d.jn), gg: cleanGogae(d.gg), gwi: cleanGwi(d.gwi), gv: cleanGv(d.gv), tidy: cleanTidy(d.tidy),
   };
   pruneTales(out.q, out.mates);
   out.dress = sanitizeDress(d.dress, out.eq, classId);
@@ -188,7 +189,7 @@ export function createPlayer(id, ws, row, acc, now) {
     inv: d.inv, bag: d.bag, eq: d.eq, dress: d.dress, face: d.face, fv: d.fv, look: lookString(d.eq, d.dress, d.face), q: d.q, life: d.life, daily: d.daily, att: d.att, buffs: [], cds: {},
     sk: d.sk, deeds: d.deeds, title: d.deeds.title, trial: d.trial, dun: d.dun, carry: null, graceUntil: 0, fx: {}, rage: 0, rageAt: 0, counterUntil: 0, lastEvadeAt: 0,
     parry: null, orbs: null, hawk: null, store: null, awk: d.awk, pro: d.pro, two: 0, flowUntil: 0, wardUntil: 0, wardCut: 0, spirit: 0, spiritUntil: 0, tok: [],
-    rel: d.rel, jn: d.jn, gg: d.gg, gv: d.gv, tidy: d.tidy, rx: {},                                                                            // 전설 보물(relics.js). rx: 능력마다의 때와 셈
+    rel: d.rel, jn: d.jn, gg: d.gg, gwi: d.gwi, gv: d.gv, tidy: d.tidy, rx: {},                                                                            // 전설 보물(relics.js). rx: 능력마다의 때와 셈
     thunderAt: 0, echoN: 0, thornAt: 0, undyingAt: 0, foxAt: 0,
     grid: null, run: null, mem: null, ret: null, lastTrialAt: 0,
     actReadyAt: 0, iframeFrom: 0, iframeUntil: 0, stunUntil: 0, pullUntil: 0, stealthUntil: 0, duelHurt: 0,
@@ -266,7 +267,7 @@ export function charState(p, now) {
     mhp: p.stats.mhp, mmp: p.stats.mmp, atk: p.stats.atk, def: p.stats.def, crit: p.stats.crit, om: p.ownMods, pm: p.palMods,
     inv: p.inv, eq: p.eq, q: p.q, life: p.life, buffs: publicBuffs(p), cds: p.cds, dead: p.dead,
     daily: p.daily, att: attState(p, now), vig: { v: p.vig.v, u: p.vig.u }, fg: p.fg, gm: p.role === 'admin' ? 1 : 0,
-    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, fv: p.fv, hs: horsesOut(p), ms: matesOut(p), pets: petsOut(p), duo: p.duo, eosa: eosaOut(p.eosa), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
+    sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, dress: p.dress, face: p.face, fv: p.fv, hs: horsesOut(p), ms: matesOut(p), pets: petsOut(p), duo: p.duo, eosa: eosaOut(p.eosa), home: p.home, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gwi: p.gwi, gv: p.gv, tidy: p.tidy, ink: inkOut({ now }, p), pro: p.pro || undefined, rage: 0, mods: p.stats.mods,
   };
 }
 
@@ -282,7 +283,7 @@ export function saveData(p, now) {
   const at = p.ret || (p.form && p.safe ? { x: p.safe[0], z: p.safe[1], r: p.r } : p);       // 시련 안에서는 들어가기 전에 서 있던 자리를 남긴다
   return {
     xp: p.xp, xv: PACE, vig: p.vig, fg: p.fg, kn: p.kn, gold: p.gold, x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r: Math.round(at.r * 100) / 100,
-    hp: p.dead ? (p.ret ? Math.ceil(p.stats.mhp * 0.5) : 0) : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, fv: p.fv, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gv: p.gv, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), drink: keep('drink'), wish: keep('fest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p), pets: petsOut(p), duo: p.duo, eosa: p.eosa,
+    hp: p.dead ? (p.ret ? Math.ceil(p.stats.mhp * 0.5) : 0) : Math.max(1, Math.ceil(p.hp)), mp: Math.floor(p.mp), inv: p.inv, bag: p.bag, eq: p.eq, dress: p.dress, face: p.face, fv: p.fv, awk: p.awk, dos: p.dos, fold: p.fold, tg: p.tg, nm: p.nm, ft: p.ft, van: p.van, sg: p.sg, tr: p.tr, ins: p.ins, hunt: p.hunt, bimu: p.bimu, rel: p.rel, jn: p.jn, gg: p.gg, gwi: p.gwi, gv: p.gv, tidy: p.tidy, pro: p.pro || undefined, q: p.q, life: p.life, food: keep('food'), rest: keep('rest'), drink: keep('drink'), wish: keep('fest'), home: p.home, daily: p.daily, att: p.att, sk: p.sk, deeds: p.deeds, trial: p.trial, dun: p.dun, horses: saveHorses(p), mates: matesOut(p), pets: petsOut(p), duo: p.duo, eosa: p.eosa,
   };
 }
 
