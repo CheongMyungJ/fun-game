@@ -1,4 +1,5 @@
 // 장터: 사기, 팔기, 내 물건, 우편함
+import { swapRow } from '../power.js';
 import { state, serverNow } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS } from '@shared/items.js';
@@ -47,7 +48,7 @@ export function marketPanel(ctx, first) {
     const total = h('b', null), btn = h('button', { class: 'btn gold', onclick: () => { busy = true; net.send({ t: 'mkBuy', id: r.id, n: qty, price: r.price }); ctx.refresh(); } }, '사기');
     const sync = () => { const cost = r.price * qty; total.replaceChildren(coin(cost, me.gold < cost ? 'bad' : '')); btn.disabled = busy || !town || !!r.my || me.gold < cost; };
     sync();
-    return detailBox('mkd', itemDetail(r.it, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true }), [h('div', { class: 'buybar' },
+    return detailBox('mkd', itemDetail(r.it, { swap: swapRow(r.it), compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true }), [h('div', { class: 'buybar' },
       r.my ? h('p', { class: 'muted small' }, '내가 올린 물건입니다.') : !town ? h('p', { class: 'id-warn' }, '물건은 마을 안에서만 살 수 있습니다.') : null,
       r.it.n > 1 && !r.my ? qtyStepper(qty, 1, max, (v) => { qty = v; sync(); }) : null,
       h('div', { class: 'buybar-row' }, h('span', { class: 'muted' }, '가진 엽전 ', coin(me.gold)), h('i', { class: 'mk-sum' }, '모두'), total, btn))]);

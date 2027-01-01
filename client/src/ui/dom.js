@@ -90,6 +90,7 @@ export function itemTile(inst, opts = {}) {
   const n = opts.count != null ? opts.count : inst.n;
   if (n != null && (n > 1 || opts.count != null)) el.appendChild(h('span', { class: 'cnt' }, n));
   if (inst.e) { const w = wakeOf(inst.e); el.appendChild(h('span', { class: 'enh' + (w ? ' wk' : inst.e >= 7 ? ' hi' : ''), style: w ? { '--w': w.c } : null }, '+' + inst.e)); }
+  if (opts.up) el.appendChild(h('span', { class: 'pup', title: '전투력이 오릅니다' }, '▲'));
   if (opts.lock) el.appendChild(h('span', { class: 'lck', html: uiIcon('lock') }));
   if (opts.badge) el.appendChild(h('span', { class: 'bdg' }, opts.badge));
   return el;
@@ -146,7 +147,7 @@ export function confirmDialog(opts) {
 }
 
 // ------------------------------------------------------------ 아이템 상세
-// inst: 아이템, opts: { compare: 비교할 착용 장비, me: 내 캐릭터(착용 가능 여부), actions: [버튼...], extra: 노드 }
+// inst: 아이템, opts: { compare: 비교할 착용 장비, me: 내 캐릭터(착용 가능 여부), swap: 바꾸면 달라질 전투력(power.js 의 swapRow), actions: [버튼...], extra: 노드 }
 export function itemDetail(inst, opts = {}) {
   const def = inst && ITEMS[inst.id];
   if (!def) return h('div', { class: 'idetail none' }, h('i', { html: uiIcon('bag') }), h('p', null, opts.emptyText || '물건을 누르면 자세한 내용이 보입니다.'));
@@ -174,6 +175,7 @@ export function itemDetail(inst, opts = {}) {
         h('b', null, '+' + (isPct ? pct(v) : v)),
         d != null && Math.abs(d) > 1e-9 ? h('i', { class: d > 0 ? 'up' : 'down' }, (d > 0 ? '▲' : '▼') + (isPct ? pct(Math.abs(d)) : Math.abs(d))) : null));
     }
+    if (opts.swap) box.appendChild(opts.swap);
     box.appendChild(st);
     if (inst.o?.length) box.appendChild(h('div', { class: 'opts' }, inst.o.map((o) => optionLine(o, def.tier))));
     const uq = UNIQUES[def.relic ? 'r_' + def.relic : inst.u]; if (uq) box.appendChild(h('div', { class: 'uniq' }, h('b', null, def.relic ? uq.name : '고유 능력'), h('p', null, uq.desc)));

@@ -83,14 +83,6 @@ const NO_GAP = { n: 0, give: 1, take: 1 };
 const GAPS = Array.from({ length: GAP.max + 1 }, (_, n) => (n ? { n, give: (1 - GAP.give) ** n, take: (1 + GAP.take) ** n } : NO_GAP));
 export const gapOf = (lv, foe) => GAPS[Math.max(0, Math.min(GAP.max, foe - lv - GAP.free))] || NO_GAP;
 
-// 전투력: 장비와 성장을 한눈에 견주는 값(표시용)
-export function powerScore(s) {
-  const m = s.mods || {};
-  const dmg = s.atk * (1 + s.crit * (CRIT_MULT - 1 + (m.critd || 0))) * (1 + ((m.skill || 0) + (m.basic || 0) + (m.boss || 0)) * 0.4) / (1 - (m.cdr || 0) * 0.5);
-  const ehp = s.mhp * (1 + s.def / 50);
-  return Math.round(dmg * 6 + ehp * 0.55);
-}
-
 // 강화 물려주기: 같은 부위의 다른 장비에 강화를 옮긴다. 열에 셋은 흩어지고(올림), 옛 장비는 강화가 사라진 채 남는다. 옮길 수 없으면 null
 export const passLevel = (e) => e - Math.ceil(e * 0.3);
 export function passInfo(from, to) {

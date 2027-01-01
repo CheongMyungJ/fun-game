@@ -1,4 +1,5 @@
 // 지도·설정 패널
+import { myPower, recChip } from '../power.js';
 import { FEST, FESTS, festDay } from '@shared/festival.js';
 import { VAN, DEPOTS, STOPS } from '@shared/caravan.js';
 import { state, saveSettings, serverNow, setToken } from '../state.js';
@@ -9,7 +10,7 @@ import { FIELD_EVENTS } from '@shared/fieldevents.js';
 import { MONSTERS } from '@shared/monsters.js';
 import { QUEST_BY_ID } from '@shared/quests.js';
 import { CLASSES } from '@shared/classes.js';
-import { h, confirmDialog } from './dom.js';
+import { h, fmt, confirmDialog } from './dom.js';
 import { mark } from './marks.js';
 import { uiIcon } from './icons.js';
 import { josa } from '@shared/josa.js';
@@ -131,9 +132,10 @@ export function mapPanel(ctx, arg) {
       const map = h('div', { class: 'map-box' }, h('div', { class: 'map-inner' }, canvas, svg, marks, mates, arrow));
 
       bossRows.length = 0;
+      const pow = myPower();
       const bosses = SPAWNS.filter((s) => MONSTERS[s.m].boss && here(s)).map((s) => {
         const el = h('span'); bossRows.push([s.m, el]);
-        return h('div', { class: 'map-row' }, h('b', null, MONSTERS[s.m].name, h('small', null, ` Lv.${MONSTERS[s.m].lv}`)), el, goBtn(s.x, s.z + 16, MONSTERS[s.m].name));
+        return h('div', { class: 'map-row' }, h('b', null, MONSTERS[s.m].name, h('small', null, ` Lv.${MONSTERS[s.m].lv}`)), el, recChip(MONSTERS[s.m].lv, true, pow), goBtn(s.x, s.z + 16, MONSTERS[s.m].name));
       });
       const lands = h('div', { class: 'seg map-lands' }, LANDS.map((l, i) => h('button', { class: l === land ? 'on' : '', onclick: () => { land = l; focus = null; ctx.refresh(); } }, l.name, l !== LANDS[0] && state.me.lv < LAND_LV[i] ? h('small', null, ` Lv.${LAND_LV[i]}`) : null))),
         tabs = h('div', { class: 'seg map-tabs' }, [['land', '땅 안내'], ['sight', '볼거리 수첩']].map(([id, n]) => h('button', { class: tab === id ? 'on' : '', onclick: () => { tab = id; focus = null; ctx.refresh(); } }, n, id === 'sight' ? h('small', null, ` ${landFound(state.sg || { s: [] }, ln)}/${mine.length}`) : null)));
@@ -161,12 +163,12 @@ export function mapPanel(ctx, arg) {
           h('b', null, t.name), h('small', null, t.desc), focus === t.id ? goBtn(t.x, t.z, t.name) : null,
           focus === t.id ? h('span', { class: 'map-npcs' }, NPCS.filter((n) => n.town === t.id && npcHere(n, state.quests.done || [])).map((n) => h('em', null, `${n.title} ${n.name}`))) : null)),
         here(REED_CAMP) ? h('div', { class: 'map-row' }, h('b', null, '벼랑 주막', h('small', null, ' 바람벌의 쉼터')), goBtn(REED_CAMP.x, REED_CAMP.z, '벼랑 주막')) : null,
-        h('h4', null, '사냥터'),
+        h('h4', null, '사냥터', h('small', { class: 'muted' }, ` 내 전투력 ${fmt(pow)}`)),
         ZONES.filter((z) => here(z) && !z.calm).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) },
-          h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, lvText(z.lv)), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
+          h('b', null, z.name), h('span', { class: 'chip ' + levelClass(z.lv) }, lvText(z.lv)), recChip(Math.round((z.lv[0] + z.lv[1]) / 2), false, pow), focus === z.id ? goBtn(z.x, z.z, z.name) : null)),
         ZONES.some((z) => here(z) && z.calm) ? [h('h4', null, '쉬어 가는 곳'), ZONES.filter((z) => here(z) && z.calm).map((z) => h('button', { class: 'map-row' + (focus === z.id ? ' focus' : ''), onclick: pick(z.id) }, h('b', null, z.name), h('span', { class: 'chip' }, '몬스터 없음'), focus === z.id ? goBtn(z.x, z.z, z.name) : null))] : null,
         h('h4', null, '우두머리'), bosses,
-        h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다.'));
+        h('p', { class: 'map-tip' }, '지도를 누르면 그곳까지 걸어갑니다. 초록은 알맞은 곳, 붉은색은 아직 위험한 곳입니다. 권장 전투력은 길잡이일 뿐, 모자라도 어디든 갈 수 있습니다.'));
       return h('div', { class: 'map' }, map, legend);
     },
     afterRender(el) { const m = el?.querySelector('.map-inner'); if (m) fitMap(m); updateArrow(); },

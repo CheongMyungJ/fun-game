@@ -1,4 +1,5 @@
 // 물건 만들기 화면(요리·제작·옷 짓기). 마을의 장인 앞에서도, 집에 놓은 작업대 앞에서도 쓴다
+import { swapRow } from '../power.js';
 import { state, countItem } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, RECIPES, RECIPE_BY_ID, hasTag, RARITY } from '@shared/items.js';
@@ -81,7 +82,7 @@ export function craftView(ctx, npc, mirror) {
         h('span', { class: 'ing-ico', html: icon }), h('span', null, name), h('b', null, `${have} / ${ing.n}`));
     }));
     const detail = sideBox('ncd',
-      mirror(def, itemDetail(inst, { compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings, fresh: def.type === 'equip' && inst.r ? `만들면 무작위 옵션이 ${inst.r}개 붙습니다.` : null })),
+      mirror(def, itemDetail(inst, { swap: swapRow(inst), compare: def.type === 'equip' ? state.eq[def.slot] : null, me, noValue: true, extra: ings, fresh: def.type === 'equip' && inst.r ? `만들면 무작위 옵션이 ${inst.r}개 붙습니다.` : null })),
       h('div', { class: 'buybar' },
         low ? h('p', { class: 'id-warn' }, `${LIFE_NAMES[r.life]} 레벨 ${r.lv}이 필요합니다. (지금 Lv.${lifeLv(r)})`) : have ? h('p', { class: 'muted small' }, '이미 가지고 있는 옷입니다.') : null,
         h('div', { class: 'buybar-row craft' },

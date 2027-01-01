@@ -1,4 +1,5 @@
 // 대장간의 재련(옵션 다시 뽑기), 분해(기운 조각으로 되돌리기), 강화 물려주기, 별 깨우기
+import { swapRow } from '../power.js';
 import { state, countItem } from '../state.js';
 import { net } from '../net.js';
 import { ITEMS, RARITY } from '@shared/items.js';
@@ -75,7 +76,7 @@ export function salvageTab(ctx, npc) {
           h('div', { class: 'sv-pick' }, h('button', { class: 'btn small', onclick: all(0) }, '일반 모두'), h('button', { class: 'btn small', onclick: all(1) }, '고급까지 모두'), picked.size ? h('button', { class: 'btn small', onclick: () => { picked.clear(); ctx.refresh(); } }, '고르기 취소') : null)),
         h('div', { class: 'side' },
           h('div', { class: 'side-main scroll', 'data-scroll': 'nvd' },
-            show >= 0 ? itemDetail(inv[show], { me: state.me, compare: state.eq[ITEMS[inv[show].id].slot], noValue: true }) : h('p', { class: 'muted' }, '분해할 장비를 고르세요. 등급이 높을수록 기운 조각이 많이 나옵니다. 기운 조각은 재련에 씁니다.')),
+            show >= 0 ? itemDetail(inv[show], { swap: swapRow(inv[show]), me: state.me, compare: state.eq[ITEMS[inv[show].id].slot], noValue: true }) : h('p', { class: 'muted' }, '분해할 장비를 고르세요. 등급이 높을수록 기운 조각이 많이 나옵니다. 기운 조각은 재련에 씁니다.')),
           h('div', { class: 'buybar' },
             h('div', { class: 'dl-rw sv-got' }, picked.size ? [...got].map(([id, n]) => h('span', { class: 'dl-it' }, h('i', { html: itemIcon(id) }), `${ITEMS[id].name} ×${n}`)) : h('small', { class: 'muted' }, `가진 기운 조각 ${fmt(countItem(ESSENCE))}`)),
             h('div', { class: 'buybar-row' }, h('span', { class: 'muted small' }, picked.size ? `${picked.size}점 골랐습니다` : ''), h('button', { class: 'btn primary', disabled: !picked.size, onclick: go }, '분해')))));

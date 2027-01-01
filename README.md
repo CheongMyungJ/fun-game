@@ -436,6 +436,7 @@ shared/     서버와 클라이언트가 함께 쓰는 게임 데이터·공식�
   dungeons.js   던전 일곱 곳(방·장치·보상)    skyfight.js  첫 범과의 싸움에 쓰는 수          guild.js  문파      bazaar.js  장터
   trial.js      산군의 시련(층 구성·보상)         boons.js  가호        fieldevents.js  돌발 사건
   formulas.js   능력치·피해·강화·무역 가격 공식
+  power.js      전투력과 권장 전투력(보여 주기만 한다. 피해 공식을 고치면 여기도 함께)
   geom.js       공격 판정 모양(서버 판정과 클라이언트의 미리 맞춰 보기가 함께 쓴다)
   protocol.js   HTTP / WebSocket 메시지 규약
 server/     Node.js 게임 서버 (판정은 모두 서버가 함)
