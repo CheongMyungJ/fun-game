@@ -81,7 +81,7 @@ export class Pets {
     this._end(true); this._note(null);
     const T = this.T = { id: m.id, mid: m.m, v: m.v, mind: 0, shown: 0, pats: m.pats, sec: m.sec, left: m.sec, stage: 'offer', marks: [], gave: 0, known: !!m.known, ease: m.ease, i: 0, papers: [] }; T.mind = m.mind;
     g.input.reset(); g.player.halt?.(); g.player.target = null; me.r = Math.atan2(e.x - me.x, e.z - me.z); e.held = true; e.tr = e.r = Math.atan2(me.x - e.x, me.z - e.z); e.model.stop?.();
-    g.hud.setInteract(null); g.player._itKey = null; g.hud.el.classList.add('taming'); this._view(me, e); this._build(T); this._draw();
+    g.hud.setInteract(null); g.player._itKey = null; g.hud.el.classList.add('taming', 'petting'); this._view(me, e); this._build(T); this._draw();
     g.sfx.play('talOpen'); g.fx.sigil(e.x, e.z, { rad: e.radius + 1.6, color: PATTERNS[T.pats[0]].color, life: 1.6 }); g.ents.later(0.35, () => this.T === T && g.ents.say(e, PETS[m.m].say[0], 4.5));
   }
   // 둘이 비스듬히 함께 보이는 쪽. 나무나 바위가 덜 가리는 쪽으로 고른다
@@ -158,7 +158,7 @@ export class Pets {
   }
   _end(now = false, hold = 0) {
     const T = this.T, g = this.game; if (!T) return; this.T = null; const e = g.ents.get(T.id); if (e && !e.dead) { e.held = false; if (now || T.marks.length < TAME.sheets) this._drop(e, true); }
-    if (g.brush.cb) g.brush._close(); g.hud?.el.classList.remove('taming'); const el = this.el; this.el = null; if (el) { el.classList.add('out'); setTimeout(() => el.remove(), now ? 0 : 260); }
+    if (g.brush.cb) g.brush._close(); g.hud?.el.classList.remove('taming', 'petting'); const el = this.el; this.el = null; if (el) { el.classList.add('out'); setTimeout(() => el.remove(), now ? 0 : 260); }
     const L = g.cam.look, free = () => { if (g.cam.look === L) g.cam.look = null; }; if (hold) setTimeout(free, hold * 1000); else free();
     if (this.again && !now) { this.again = false; setTimeout(() => { if (!this.T && state.me && !state.me.dead && !state.auto && g.mode === 'play' && !g.player.inputMoving) g.player.setAuto(true); }, hold ? 2600 : 900); }
   }
