@@ -6,7 +6,7 @@ import { hangFlag, flagMaterial, plainFlag } from './vilwear.js';
 import { flagTexture } from '../gv/emblem.js';
 import { setAura } from './aura.js';
 import { compileAction, glowMaterial, makeToon, TAU, addOutline, outlineMaterial, lagCoefs, LEAD, setVeil } from './util.js';
-import { buildBody, refaceBody, Figure } from './body.js';
+import { buildBody, refaceBody, vHand, Figure } from './body.js';
 import { buildWeapon, getRodGeometry, getToolGeometry, GRIP_Y } from './weapons.js';
 import { dressSpec } from './outfits.js';
 import { parseLook } from '@shared/looks.js';
@@ -1173,7 +1173,7 @@ let useClock = 0;
 function trimBodies() {
   const idle = [...bodyCache].filter(([, b]) => !b.refs).sort((a, b) => b[1].used - a[1].used), mine = idle.filter(([, b]) => !b.keep);
   for (const [key, b] of [...mine.filter(([, b]) => b.solo), ...mine.filter(([, b]) => !b.solo).slice(KEEP_IDLE), ...idle.filter(([, b]) => b.keep).slice(KEEP_FOLK)]) {
-    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); dropFace(b.face); b.real?.dispose();
+    b.geometry.userData.outline?.dispose(); b.geometry.dispose(); b.glowGeometry?.dispose(); b.hand?.v?.userData.outline?.dispose(); b.hand?.v?.dispose(); dropFace(b.face); b.real?.dispose();
     bodyCache.delete(key);
   }
 }
@@ -1242,13 +1242,16 @@ class Character extends Figure {
     }
   }
 
-  // 감정 표현을 하는 동안 손을 편다. on: true 두 손, 'L' 왼손만(오른손은 주먹), false 두 주먹, undefined 본디대로
+  // 감정 표현을 하는 동안 손을 편다. on: true 두 손, 'L' 왼손만(오른손은 주먹), 'V' 오른손은 브이, false 두 주먹, undefined 본디대로
   _openHands(on) {
     this._opened = on !== undefined;
+    const v = on === 'V' && this.I.handOR !== undefined;
+    if (v && !this.vee) { this.vee = new THREE.Mesh(vHand(this.body), this.material); this.vee.castShadow = true; addOutline(this.vee, this.outlineMat || outlineMaterial()).visible = !this._stealth && this._outlineOn !== false; this.bones[this.I.handR].add(this.vee); }
+    if (this.vee) this.vee.visible = v;
     if (!this._opened) { this._handsFor(this.weaponKind); return; }
     for (const Ln of ['L', 'R']) {
-      const g = this.bones[this.I['handG' + Ln]], o = this.bones[this.I['handO' + Ln]], op = on === true || on === Ln;
-      if (g) { g.scale.setScalar(op ? 0.001 : 1); o.scale.setScalar(op ? 1 : 0.001); }
+      const g = this.bones[this.I['handG' + Ln]], o = this.bones[this.I['handO' + Ln]], op = on === true || on === Ln || (on === 'V' && Ln === 'L');
+      if (g) { g.scale.setScalar(op || (v && Ln === 'R') ? 0.001 : 1); o.scale.setScalar(op ? 1 : 0.001); }
     }
   }
 
@@ -1444,7 +1447,7 @@ class Character extends Figure {
   onStealth() { this._applyWeaponVis(); this._aura(); this.onOutline(!this._stealth && this._outlineOn !== false); }
 
   onOutline(on) {
-    for (const m of this.weaponMeshes) for (const c of m.children) if (c.userData.outline) c.visible = on;
+    for (const m of this.vee ? [...this.weaponMeshes, this.vee] : this.weaponMeshes) for (const c of m.children) if (c.userData.outline) c.visible = on;
     this.chain?.setOutline(on);
   }
 

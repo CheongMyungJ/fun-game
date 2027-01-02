@@ -24,6 +24,8 @@ export const EMOTES = [
   { id: 'mask', name: '탈춤', dur: 2, loop: true, face: 'laugh', say: 'note', npc: ['clap', ['낙양동천 이화정! 얼쑤!', '어깨가 절로 들썩이네.']] },
   { id: 'spin', name: '빙글춤', dur: 2, loop: true, face: 'joy', say: 'note', npc: ['clap', ['어지럽지도 않은가!', '옷자락이 꽃잎 같구먼.']] },
 ];
+// 사진 찍기에서만 고르는 자세. 사진 임무(pose)는 여기나 EMOTES 에 있는 것만 바랄 수 있다
+export const POSES = [['p_v', '브이'], ['p_back', '뒷짐'], ['p_hip', '허리에 손'], ['p_chin', '턱 괴기'], ['p_jump', '폴짝']];
 export const EMOTE = Object.fromEntries(EMOTES.map((e) => [e.id, e]));
 // 함께 추면 박자가 맞도록, 춤은 서버 시각에서 박자를 얻는다(초)
 export const BEAT = 1.76;
