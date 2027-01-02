@@ -121,6 +121,8 @@ async function build() {
   const errs = [];
   const imp = async (p) => { try { return await p(); } catch (e) { console.error(e); errs.push(String(e)); return null; } };
 
+  // 사람은 머리와 옷의 바탕 자료가 있어야 지을 수 있다(main.js 와 같은 차례)
+  { const T = await imp(() => import('../src/models/toondata.js')), W = await imp(() => import('../src/models/wear.js')); await imp(() => Promise.all([T.loadToon(), W.loadWear(), W.loadWearTex()])); }
   if (want('characters') || want('npcs')) {
     const C = await imp(() => import('../src/models/character.js'));
     if (C && want('characters')) {

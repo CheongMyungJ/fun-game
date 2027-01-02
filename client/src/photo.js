@@ -1,7 +1,7 @@
 // 사진 찍기: 내 캐릭터(와 동료)를 세워 놓고 자세·표정·배경·빛·색감·틀을 골라 찍는다.
 // 배경을 바꾸면 화면에서만 그곳으로 옮겨 간다(서버에는 알리지 않으며, 끝나면 서 있던 자리로 돌아온다).
 import * as THREE from 'three';
-import { EMOTES, EMOTE } from '@shared/emotes.js';
+import { EMOTES, EMOTE, POSES } from '@shared/emotes.js';
 import { MATES, MATE_IDS } from '@shared/mates.js';
 import { wornLook } from '@shared/matestory.js';
 import { kitOf, getAction } from '@shared/classes.js';
@@ -21,7 +21,6 @@ import { matePic } from './ui/p_mates.js';
 import { drawFrame, FRAMES } from './photoframe.js';
 import { PHOTO_SPOTS } from './photospots.js';
 
-const POSES = [['p_back', '뒷짐'], ['p_hip', '허리에 손'], ['p_chin', '턱 괴기'], ['p_jump', '폴짝']];
 export const HOLD = { wave: 1.2, bow: 0.95, deepbow: 3, point: 1.2, clap: 1.1, cheer: 1.1, laugh: 1.5, heart: 1.4, thumb: 1.2, flex: 1.4, wow: 0.9, shrug: 1.1, cry: 1.6, angry: 1.1, stretch: 1.7 };
 const FACES = [['', '자세대로'], ['none', '담담'], ['smile', '미소'], ['joy', '눈웃음'], ['laugh', '활짝'], ['bright', '반짝'], ['wink', '윙크'], ['proud', '흐뭇'], ['wow', '깜짝'], ['sad', '시무룩'], ['cry', '울음'], ['angry', '씩씩'], ['doze', '졸림']];
 const TIMES = [[null, '지금'], [0.268, '새벽'], [0.45, '한낮'], [0.735, '해 질 녘'], [0.92, '밤']];

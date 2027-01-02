@@ -293,7 +293,17 @@ export function buildBody(spec) {
   }
   const geometry = B.build();
   const face = faceTextures(facePaint(s, sk, fem), s.solo);
-  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, skin, gloss: s.hairdo?.hrG, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
+  return { rig, dims: d, geometry, glowGeometry, height: geometry.boundingBox.max.y, dangles: X.dangles, face, real, skin, hand: { fit: ctx.fit, far: !!s.far, v: null }, gloss: s.hairdo?.hrG, levels: L, sk, long: s.coatLen > 0.5 || !!s.skirt };
+}
+
+// 브이 손(오른손): 사진 자세에서만 쓰니 처음 쓸 때 짓고, 같은 몸끼리 나눠 쓴다. 빛깔(장갑·물들임)은 이미 지은 오른손에서 옮겨 온다
+export function vHand(body) {
+  const { hand, rig, geometry } = body; if (hand.v) return hand.v;
+  const B = new Builder(rig, { uv: true, plain: PLAIN_UV, trim: true }); hand.fit.put(B, 'handV', { col: '#ffffff', plain: true, mirror: true, far: hand.far, bone: 'handR' });
+  const g = B.geos[0], w = rig.world[rig.index.handR], A = geometry.attributes, at = rig.index.handOR, n = g.attributes.position.count; g.translate(-w.x, -w.y, -w.z); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight');
+  let i = 0; while (i < A.skinIndex.count - 1 && A.skinIndex.getX(i) !== at) i++;
+  for (const k of ['color', 'uv', 'aTrim']) { const q = g.attributes[k], s = q.itemSize; for (let j = 0; j < n * s; j++) q.array[j] = A[k].array[i * s + (j % s)]; }
+  return (hand.v = g);
 }
 
 const _hp = new THREE.Vector3();

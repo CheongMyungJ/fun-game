@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { EMOTES, EMOTE } from '../../shared/emotes.js';
+import { EMOTES, EMOTE, POSES } from '../../shared/emotes.js';
 import { walkable, areaAt } from '../../shared/world.js';
 import { Sim } from '../sim.js';
 
@@ -12,6 +12,7 @@ await (await import('../figure.js')).loadFigure();
 const { createCharacter } = await import('../../client/src/models/character.js');
 const { EXPRESSIONS } = await import('../../client/src/models/face.js');
 const { PHOTO_SPOTS } = await import('../../client/src/photospots.js');
+const { QUESTS } = await import('../../shared/quests.js');
 const { drawFrame, FRAMES } = await import('../../client/src/photoframe.js');
 
 test('감정 표현마다 몸짓과 표정이 있고, 화답하는 몸짓도 있다', () => {
@@ -54,4 +55,20 @@ test('사진 배경은 모두 설 수 있는 땅이고, 틀은 어떤 크기로�
   assert.equal(new Set(PHOTO_SPOTS.map((p) => p.id)).size, PHOTO_SPOTS.length); assert.equal(new Set(PHOTO_SPOTS.map((p) => p.name)).size, PHOTO_SPOTS.length);
   for (const p of PHOTO_SPOTS) { assert.ok(walkable(p.x, p.z), `${p.name} 에 설 수 있다`); assert.ok(areaAt(p.x, p.z).name); }
   for (const [k] of FRAMES) for (const [w, h] of [[2400, 1100], [1080, 1920], [400, 400]]) drawFrame(document.createElement('canvas').getContext('2d'), w, h, k, { name: '가나다', place: '달못', date: '2026. 1. 2.' });
+});
+
+test('사진 임무가 바라는 자세는 모두 사진기에서 고를 수 있다', () => {
+  const names = new Map([...POSES, ...EMOTES.map((e) => [e.id, e.name])]), want = QUESTS.flatMap((q) => q.obj.filter((o) => o.k === 'photo' && o.pose).map((o) => [q.id, o]));
+  assert.ok(want.length >= 4);
+  for (const [id, o] of want) assert.equal(names.get(o.pose), o.poseName, `${id} 의 ${o.poseName} 자세`);
+});
+
+test('브이 자세: 오른손만 브이 손으로 바뀌고, 그만두면 본디 손으로 돌아온다', () => {
+  for (const classId of ['swordsman', 'archer', 'mage', 'assassin', 'mudang']) {
+    const m = createCharacter({ classId }), big = (n) => m.bones[m.I[n]].scale.x > 0.5;
+    m.play('p_v', 2); m.update(0.05);
+    assert.ok(m.vee.visible && !big('handOR') && !big('handGR') && big('handOL'), classId);
+    m.play('p_back', 2); assert.ok(!m.vee.visible && big('handOR'), classId);
+    m.play('p_v', 2); m.stop(); assert.ok(!m.vee.visible && big('handOR') !== big('handGR'), classId); m.dispose();
+  }
 });
